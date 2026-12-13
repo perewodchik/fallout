@@ -1,5 +1,6 @@
 // Тело Клода в пустоши макета: исполнение намерений (как компаньонский ИИ) и «глаза» — снимок мира для модели.
 import * as THREE from 'three';
+import { audio } from '../audio.js';
 
 const DIRS = ['впереди', 'впереди-справа', 'справа', 'сзади-справа', 'сзади', 'сзади-слева', 'слева', 'впереди-слева'];
 const v3 = () => new THREE.Vector3();
@@ -145,5 +146,6 @@ export class KlodWorld {
     const hand = this.klod.root.getObjectByName('hand_r'); if (!hand) return;
     if (this.flash.parent !== hand) hand.add(this.flash); this.flash.position.set(0, 0.32, 0.05);
     this.flash.visible = true; this.flash.children[0].intensity = 12; this.flashT = 0.05;
+    audio.shot(this.me().distanceTo(this.camera.position));
   }
 }

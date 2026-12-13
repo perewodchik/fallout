@@ -11,6 +11,7 @@ import hudScreen from './screens/hud.js';
 import pipScreen from './screens/pip.js';
 import buildScreen from './screens/build.js';
 import hubScreen from './screens/hub.js';
+import { audio } from './audio.js';
 
 document.getElementById('app').appendChild(renderer.domElement);
 const post = createPost();
@@ -50,6 +51,7 @@ async function show(id) {
   post.set(view.scene, view.camera, { ...view.look, ...(s.background ? s.look : {}) });
   loading.classList.add('hide');
   history.replaceState(null, '', '#' + id);
+  audio.setScene(id);
 }
 
 // ---------- запуск ----------
@@ -62,6 +64,11 @@ await show(ctx.screens[start] ? start : 'menu');
 (async () => { for (const id of ['editor', 'escape']) await initScreen(id); await wasteReady; await initScreen('hud'); await initScreen('pip'); await initScreen('build'); await initScreen('hub'); window.__allReady = true; })();
 
 document.querySelectorAll('#mocknav button').forEach(b => b.onclick = () => show(b.dataset.s));
+// звук: браузер разрешает его только после первого действия пользователя
+addEventListener('pointerdown', () => audio.start()); addEventListener('keydown', () => audio.start());
+document.addEventListener('click', e => { if (e.target.closest('button, .bitem, .mainmenu li, .choices li, .ptabs span, .psub span, .chips button, .swatches i')) audio.click(); });
+const sb = document.getElementById('soundBtn'); const sbText = () => sb.textContent = audio.on ? '♪ Звук: вкл' : '♪ Звук: выкл';
+sbText(); sb.onclick = e => { e.stopPropagation(); audio.toggle(); sbText(); };
 const qs = document.getElementById('qualitySel');
 qs.innerHTML = Object.entries(QUALITY.presets).map(([k, p]) => `<option value="${k}" ${k === QUALITY.key ? 'selected' : ''}>Графика: ${p.name}</option>`).join('');
 qs.onchange = () => setQuality(qs.value);
@@ -87,7 +94,7 @@ let loopErr = false;
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
   const s = ctx.current; if (!s) return;
-  try { s.update(t, dt); if (!s.background) ctx.vault.update(t); }
+  try { s.update(t, dt); if (!s.background) ctx.vault.update(t); audio.update(); }
   catch (err) { if (!loopErr) console.error(err); loopErr = true; }
   post.render(t);
 });

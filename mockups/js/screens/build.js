@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { hero, P1, P2, KLOD } from '../cast.js';
 import { Klod, klodUI, bindKlodInput } from '../klod/klod.js';
 import { BaseWorld } from '../klod/base.js';
+import { audio } from '../audio.js';
 import { BuildZone, CATALOG, ITEM, RES, MATERIALS, CELL, LEVEL } from '../building.js';
 import { BUILD_ZONE, height } from '../world/wasteland.js';
 
@@ -110,7 +111,7 @@ export default function buildScreen(ctx) {
     if (delMode) { if (hoverDel) { note(`Разобрано: <b>${ITEM[hoverDel.type].name}</b>`); zone.remove(hoverDel.id); hoverDel = null; renderStats(); } return; }
     if (!placement || !status.ok) return;
     const p = await zone.build(sel.item, { ...placement, text: sel.text }, sel.material);
-    zone.recomputeSupport(); renderStats(); note(`Вы поставили: <b>${ITEM[p.type].name}</b>`);
+    zone.recomputeSupport(); renderStats(); audio.place(); note(`Вы поставили: <b>${ITEM[p.type].name}</b>`);
     if (p.type === 'bed') note('Точка возрождения обновлена: <b>кровать в лагере</b>');
   }
 
@@ -148,7 +149,7 @@ export default function buildScreen(ctx) {
       kc = await hero(KLOD, { anim: 'idle' });
       kc.root.position.copy(zone.origin).add(new THREE.Vector3(4.2, 0, 4.6)); kc.root.rotation.y = -2.4; zone.group.parent.add(kc.root);
       kWorld = new BaseWorld({ zone, klod: kc, camera, renderer: ctx.renderer, players: [{ id: 'p1', name: 'Вася', status: 'строит' }, { id: 'p2', name: 'Маша', status: 'ставит стену' }],
-        feed: note, onBuilt: () => renderStats() });
+        feed: note, onBuilt: q => { renderStats(); if (q) audio.place(); } });
       klod = new Klod({ world: kWorld, body: kWorld, ui: klodUI({ log: 'bKLog', state: 'bKState', lamp: 'bKLamp', mode: 'bKMode', card: 'bKCard' }), context: 'base', effort: 'medium' });
       bindKlodInput(klod, $('bKInput'), $('bKCard'), active);
       klod.ui.state('слушает');

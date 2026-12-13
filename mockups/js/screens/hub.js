@@ -4,6 +4,7 @@ import { hero, P1, P2, KLOD } from '../cast.js';
 import { createCharacter, SKIN_TONES, HAIR_COLORS } from '../character.js';
 import { buildRustford } from '../world/rustford.js';
 import { Devyatka, score } from '../minigames/devyatka.js';
+import { audio } from '../audio.js';
 
 const TRADERS = [
   ['Гриша', 'оружие, патроны, моды', 'открыт'], ['Бабка Фая', 'химия, стимуляторы, Рад-Вон', 'открыт'], ['Бакалея «Сытый брамин»', 'еда, вода, Ядер-Кола', 'открыт'],
@@ -22,7 +23,9 @@ export default function hubScreen(ctx) {
   const $ = id => document.getElementById(id);
 
   const cardHTML = (c, hidden) => hidden ? '<i class="card back"></i>' : `<i class="card ${c.red ? 'red' : ''}"><b>${c.r}</b><span>${c.s}</span></i>`;
+  let lastCards = 0;
   function renderGame(g) {
+    const n = (g.you?.length || 0) + (g.masha?.length || 0) + (g.dealer?.length || 0); if (n !== lastCards) { for (let i = 0; i < Math.min(3, Math.abs(n - lastCards)); i++) setTimeout(() => audio.card(), i * 90); lastCards = n; }
     const done = g.phase === 'done', show = done || g.phase === 'bet';
     const row = (name, cards, cls, extra = '') => `<div class="drow ${cls}"><div class="dname">${name}${extra}</div><div class="dcards">${(cards || []).map((c, i) => cardHTML(c, cls === 'dealer' && !done && i === 1)).join('')}</div><div class="dscore">${cards && (cls !== 'dealer' || done) ? score(cards) : ''}</div></div>`;
     $('dTable').innerHTML = row('Жора «Шулер»', g.dealer, 'dealer', ' <em>банкомёт</em>') + row('Маша', g.masha, 'masha', ` <em>${g.mashaCaps} кр.</em>`) + row('Вы', g.you, 'you', ` <em>${g.caps} кр.</em>`);

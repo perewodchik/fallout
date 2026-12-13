@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { hero, P1, P2, KLOD, MiniView } from '../cast.js';
 import { Klod } from '../klod/klod.js';
 import { KlodWorld } from '../klod/body.js';
+import { audio } from '../audio.js';
 import { roadX, height } from '../world/wasteland.js';
 
 const FEED = [
@@ -143,6 +144,7 @@ export default function hudScreen(ctx) {
       if (kFaceView) { const hb = kFace.root.getObjectByName('Head'); const hp = new THREE.Vector3(); hb.getWorldPosition(hp);
         kFaceView.camera.position.set(hp.x + 0.12, hp.y + 0.02, hp.z + 0.62); kFaceView.camera.lookAt(hp.x, hp.y - 0.01, hp.z); kFaceView.render(); }
       radar(k);
+      { const r = ctx.wasteland.spots.rad, d = Math.hypot(camera.position.x - r.x, camera.position.z - r.z); audio.geiger(d < 14 ? (14 - d) * 0.9 : 0.15); }
       document.getElementById('compassStrip').style.transform = `translateX(${-520 - Math.sin(k * 0.25) * 14}px)`;
       if ((feedT += dt) > 3.2) { feedT = 0; pushFeed(); }
     },
