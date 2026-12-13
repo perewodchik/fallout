@@ -244,3 +244,78 @@ export class BuildZone {
   /** Сериализация зоны (то, что хранит хост в world.json). */
   toJSON() { return [...this.pieces.values()].map(({ obj, support, ...p }) => p); }
 }
+
+// ---------- чертежи и решатель размещения (для игроков и для Клода) ----------
+// c — клетка [dx, dz, тип, уровень], e — ребро [dx, dz, сторона n/s/w/e, тип, уровень], f — свободный объект [x, z, тип, y, поворот] (метры от центра клетки 0,0)
+export const BLUEPRINTS = {
+  watchtower: { name: 'Сторожевая вышка', c: [[0, 0, 'foundation', 0], [0, 0, 'floor', 1]],
+    e: [[0, 0, 'n', 'wall', 0], [0, 0, 'e', 'wall', 0], [0, 0, 'w', 'wall', 0], [0, 0, 's', 'wall_door', 0], [0, 0, 'n', 'half_wall', 1], [0, 0, 'e', 'half_wall', 1], [0, 0, 'w', 'half_wall', 1], [0, 0, 's', 'half_wall', 1]],
+    f: [[0, 0, 'turret', LEVEL, 0]] },
+  bedroom: { name: 'Спальня на двоих', c: [[0, 0, 'foundation', 0], [1, 0, 'foundation', 0], [0, 0, 'floor', 1], [1, 0, 'floor', 1]],
+    e: [[0, 0, 'n', 'wall', 0], [1, 0, 'n', 'wall_window', 0], [0, 0, 's', 'wall_door', 0], [1, 0, 's', 'wall', 0], [0, 0, 'w', 'wall', 0], [1, 0, 'e', 'wall_window', 0]],
+    f: [[-0.1, 0, 'bed', 0, 0], [2.1, 0, 'bed', 0, 0], [1, -0.6, 'lamp', 0, 0]] },
+  bar: { name: 'Бар «Синие пижамы»', c: [[0, 0, 'foundation', 0], [1, 0, 'foundation', 0], [0, 1, 'foundation', 0], [1, 1, 'foundation', 0], [0, 0, 'floor', 1], [1, 0, 'floor', 1], [0, 1, 'floor', 1], [1, 1, 'floor', 1]],
+    e: [[0, 0, 'n', 'wall', 0], [1, 0, 'n', 'wall', 0], [0, 0, 'w', 'wall_window', 0], [0, 1, 'w', 'wall', 0], [1, 0, 'e', 'wall', 0], [1, 1, 'e', 'wall_window', 0]],
+    f: [[1, -0.4, 'radio', 0, Math.PI], [0.2, 1.2, 'chair', 0, 0.5], [1.8, 1.2, 'chair', 0, -0.5], [1, 2.95, 'neon', 2.3, 0], [0.2, -0.5, 'lamp', 0, 0]] },
+  perimeter: { name: 'Баррикады по краю', c: [], e: [0, 1, 2, 3, 4, 5].map(i => [i, 0, 'n', 'barricade', 0]), f: [] },
+  shed: { name: 'Сарай-склад', c: [[0, 0, 'foundation', 0], [0, 0, 'floor', 1]],
+    e: [[0, 0, 'n', 'wall', 0], [0, 0, 'e', 'wall', 0], [0, 0, 'w', 'wall', 0], [0, 0, 's', 'wall_door', 0]], f: [[0, -0.4, 'chest', 0, 0], [-0.6, 0.3, 'shelf', 0, Math.PI / 2]] },
+};
+const ROT_SIDE = { n: 'e', e: 's', s: 'w', w: 'n' };
+const rotCell = ([x, z], r) => { for (let i = 0; i < r; i++) [x, z] = [-z, x]; return [x, z]; };
+const sideEdge = (gx, gz, s) => s === 'n' ? { gx, gz, dir: 0 } : s === 's' ? { gx, gz: gz + 1, dir: 0 } : s === 'w' ? { gx, gz, dir: 1 } : { gx: gx + 1, gz, dir: 1 };
+
+/** Развернуть чертёж в список деталей для клетки (ox, oz) и поворота r (0–3, по 90°). */
+BuildZone.prototype.expandBlueprint = function (id, ox, oz, r, material = 'metal') {
+  const bp = BLUEPRINTS[id], out = [];
+  for (const [dx, dz, type, lv] of bp.c) { const [x, z] = rotCell([dx, dz], r); out.push({ type, kind: 'cell', material: type === 'foundation' ? 'concrete' : material, p: { gx: ox + x, gz: oz + z, lv } }); }
+  for (const [dx, dz, s0, type, lv] of bp.e) { const [x, z] = rotCell([dx, dz], r); let s = s0; for (let i = 0; i < r; i++) s = ROT_SIDE[s]; out.push({ type, kind: 'edge', material, p: { ...sideEdge(ox + x, oz + z, s), lv } }); }
+  const c0 = this.cellCenter(ox, oz);
+  for (const [fx, fz, type, y, rot] of bp.f) { const [x, z] = rotCell([fx, fz], r); out.push({ type, kind: 'free', material, p: { x: c0.x + x, y, z: c0.z + z, rot: rot - r * Math.PI / 2 } }); }
+  return out;
+};
+
+/** Решатель: где поставить чертёж ближе к точке anchor (локальные координаты зоны) со стороны dir. */
+BuildZone.prototype.planBlueprint = function (id, { anchor = new THREE.Vector3(), dir = null, material = 'metal', keepClear = false } = {}) {
+  const bp = BLUEPRINTS[id]; if (!bp) return { error: 'нет такого чертежа' };
+  const cost = {}; let load = 0;
+  const sample = this.expandBlueprint(id, 0, 0, 0, material);
+  for (const q of sample) { const it = ITEM[q.type]; load += it.load; for (const [r, n] of Object.entries(it.cost)) cost[r] = (cost[r] || 0) + n; }
+  const missing = Object.entries(cost).filter(([r, n]) => (this.stash[r] ?? 0) < n).map(([r, n]) => `${RES[r]} ${n - (this.stash[r] ?? 0)}`);
+  if (missing.length) return { error: 'не хватает материалов: ' + missing.join(', '), cost, load };
+  if (this.used + load > this.budget) return { error: `не хватает бюджета зоны: нужно ${load}, свободно ${this.budget - this.used}`, cost, load };
+  const taken = new Set([...this.pieces.values()].filter(p => p.kind !== 'free').map(p => this.key(p)));
+  const slabs = new Set([...this.pieces.values()].filter(p => p.kind === 'cell').map(p => `${p.gx},${p.gz}`));
+  const frees = [...this.pieces.values()].filter(p => p.kind === 'free');
+  const target = dir ? anchor.clone().addScaledVector(dir, 4) : anchor;
+  let best = null;
+  for (let r = 0; r < 4; r++) for (let gx = 0; gx < this.size; gx++) for (let gz = 0; gz < this.size; gz++) {
+    const list = this.expandBlueprint(id, gx, gz, r, material);
+    let ok = true; const cells = [];
+    for (const q of list) {
+      if (q.kind === 'free') continue;
+      const { gx: x, gz: z } = q.p;
+      if (q.kind === 'cell' && !this.inside(x, z)) { ok = false; break; }
+      if (q.kind === 'edge' && !(x >= 0 && z >= 0 && x <= this.size && z <= this.size)) { ok = false; break; }
+      if (taken.has(this.key({ ...q.p, kind: q.kind, type: q.type }))) { ok = false; break; }
+      if (q.kind === 'cell') { if (q.type === 'foundation' && slabs.has(`${x},${z}`)) { ok = false; break; } cells.push(this.cellCenter(x, z)); }
+    }
+    if (!ok) continue;
+    // свободный коридор перед воротами: не перекрывать вход
+    if (keepClear && dir && cells.some(c => { const v = c.clone().sub(anchor); const along = v.dot(dir); return along > -0.5 && along < 7 && Math.abs(v.x * dir.z - v.z * dir.x) < 1.6; })) continue;
+    // не ставить фундамент на чужую мебель
+    if (cells.length && frees.some(f => cells.some(c => Math.abs(f.x - c.x) < CELL / 2 + 0.3 && Math.abs(f.z - c.z) < CELL / 2 + 0.3))) continue;
+    const ctr = cells.length ? cells.reduce((a, c) => a.add(c), new THREE.Vector3()).multiplyScalar(1 / cells.length) : (() => { const e = list[0].p; return this.cellCenter(e.gx, e.gz); })();
+    let score = ctr.distanceTo(target);
+    if (dir) score += Math.max(0, -ctr.clone().sub(anchor).dot(dir)) * 3;   // не с той стороны — штраф
+    if (!best || score < best.score) best = { score, gx, gz, r, list, center: ctr };
+  }
+  if (!best) return { error: 'не нашёл свободного места в зоне', cost, load };
+  return { ...best, id, name: bp.name, cost, load, material };
+};
+
+/** Построить план по одной детали с паузой (тело Клода «работает»). */
+BuildZone.prototype.buildPlan = async function (plan, onPiece) {
+  for (const q of plan.list) { await this.build(q.type, q.p, q.material); onPiece?.(q); await new Promise(r => setTimeout(r, 220)); }
+  this.recomputeSupport();
+};

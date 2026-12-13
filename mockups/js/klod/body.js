@@ -88,6 +88,7 @@ export class KlodWorld {
       case 'ping': { const err = need(i.target); if (err) return { ok: false, text: err }; this.pings = [{ by: 'Клод', kind: i.kind, target: i.target }]; this.feed?.(`Клод пинг: <b>${name2(i.target)}</b>`); return { ok: true, text: 'метка поставлена' }; }
       case 'find': { const q = String(i.query || '').toLowerCase(); const found = [...this.ents.values()].filter(e => this.visible(e) && (e.name.toLowerCase().includes(q) || q.split(/\s+/).some(w => w.length > 3 && e.name.toLowerCase().includes(w.slice(0, 5)))));
         return { ok: true, text: found.length ? found.map(e => `${e.id}: ${e.name}, ${Math.round(this.rel(this.pos(e.id)).dist)} м ${this.rel(this.pos(e.id)).dir}`).join('; ') : 'ничего похожего не вижу' }; }
+      case 'choose_dialogue': return { ok: false, text: 'сейчас нет диалога с NPC' };
       case 'inventory': return { ok: true, text: Object.entries(this.inventory).map(([k, n]) => `${k} ×${n}`).join(', ') };
       default: return { ok: false, text: `тело пока не умеет «${name}»` };
     }

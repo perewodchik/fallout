@@ -18,11 +18,11 @@ async function klodRoute(req, res, p) {
   const k = await klodMod();
   if (p === '/api/klod/status') { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(await k.checkStatus())); return; }
   let body = ''; for await (const ch of req) body += ch;
-  const { messages, effort } = JSON.parse(body || '{}');
+  const { messages, effort, context } = JSON.parse(body || '{}');
   res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
   const ac = new AbortController(); req.on('close', () => ac.abort());
   const send = ev => res.write(`data: ${JSON.stringify(ev)}\n\n`);
-  try { await k.step(messages, { effort, send, signal: ac.signal }); }
+  try { await k.step(messages, { effort, context, send, signal: ac.signal }); }
   catch (e) { if (!ac.signal.aborted) { console.error('[klod]', e?.status ?? '', e?.message); send({ type: 'error', status: e?.status ?? 0, message: String(e?.message || e) }); } }
   res.end();
 }

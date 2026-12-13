@@ -259,9 +259,13 @@ input[type=range] { width: 100%; height: 18px; margin: 0; accent-color: var(--ac
 @keyframes blink { 50% { opacity: .3; } }
 .klodcard.off { border-left-color: #888; } .klodcard.ptt { outline: 2px solid #58e1ff; }
 .klodchat { position: absolute; left: 20px; top: 178px; width: 400px; pointer-events: auto; font-size: 13px; text-shadow: 0 1px 2px #000; }
-#kLog div { background: rgba(0,0,0,.42); padding: 2px 8px; margin-top: 2px; line-height: 1.35; } #kLog b { font-weight: 600; }
-#kLog .k b { color: #58e1ff; } #kLog .p b { color: var(--acc2); } #kLog .sys { color: var(--mut); font-size: 12px; }
+#kLog div, .klog div { background: rgba(0,0,0,.42); padding: 2px 8px; margin-top: 2px; line-height: 1.35; } #kLog b, .klog b { font-weight: 600; }
+#kLog .k b, .klog .k b { color: #58e1ff; } #kLog .p b, .klog .p b { color: var(--acc2); } #kLog .sys, .klog .sys { color: var(--mut); font-size: 12px; }
 .kinterim { min-height: 0; color: #9ee9ff; font-style: italic; padding: 0 8px; }
-#kInput { width: 100%; margin-top: 4px; font: 13px var(--b); color: #fff; background: rgba(0,0,0,.35); border: 1px solid rgba(88,225,255,.25); padding: 5px 8px; }
-#kInput:focus { outline: none; border-color: #58e1ff; background: rgba(0,0,0,.6); }
+#kInput, .kinput { width: 100%; margin-top: 4px; font: 13px var(--b); color: #fff; background: rgba(0,0,0,.35); border: 1px solid rgba(88,225,255,.25); padding: 5px 8px; }
+#kInput:focus, .kinput:focus { outline: none; border-color: #58e1ff; background: rgba(0,0,0,.6); }
 .feed .k { color: #58e1ff; }
+
+.bklod { position: absolute; right: 20px; bottom: 150px; width: 380px; pointer-events: auto; font-size: 13px; text-shadow: 0 1px 2px #000; }
+.bklod .klodcard { position: static; padding: 6px 12px; }
+.choices .klod { border-left-color: #9aa8b8; background: rgba(154,168,184,.08); } .choices .klod b { color: #bfe9ff; font-weight: 600; }

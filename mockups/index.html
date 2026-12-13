@@ -100,10 +100,11 @@
       <li class="check fail"><kbd>2</kbd><span>[Сила 7 ✖ у вас 5] «Отойди, или я вынесу тебя вместе с дверью».</span></li>
       <li><kbd>3</kbd><span>«Некогда. Маша, тяни!» <em>(бой)</em></span></li>
       <li class="duo"><kbd>4</kbd><span><b>Маша встревает</b> [Медицина 35 ✔] «Хват, у тебя пятый год тремор. Снаружи есть лекарства. Здесь — нет».</span></li>
+      <li class="klod"><kbd>5</kbd><span><b>Клод встревает</b> [Наука 60 ✔] «Офицер, терминал поста пишет: приказ «дверь закрыта навсегда» отменён в 2102-м. Его просто никто не прочитал».</span></li>
     </ol>
-    <div class="vote"><span>Напарник выбрал:</span><b class="pick" style="--c:#58d4ff">4</b><span class="muted">Разные ответы → «Монетка судьбы»</span><span class="timer" id="voteT">0:09</span></div>
+    <div class="vote"><span>Маша:</span><b class="pick" style="--c:#58d4ff">4</b><span>Клод советует:</span><b class="pick" style="--c:#9aa8b8">5</b><span class="muted">Разные ответы → «Монетка судьбы»</span><span class="timer" id="voteT">0:09</span></div>
   </div>
-  <footer class="hints"><span><kbd>1</kbd>–<kbd>4</kbd> ответ</span><span><kbd>Z</kbd> подсказать напарнику</span><span><kbd>Space</kbd> пропустить реплику</span></footer>
+  <footer class="hints"><span><kbd>1</kbd>–<kbd>5</kbd> ответ</span><span><kbd>Y</kbd> спросить Клода</span><span><kbd>Z</kbd> подсказать напарнику</span><span><kbd>Space</kbd> пропустить реплику</span></footer>
 </section>
 
 <!-- 4. HUD -->
@@ -177,6 +178,11 @@
   </aside>
   <aside class="bstash panel"><header>ОБЩИЙ СКЛАД</header><div id="bStash"></div><div class="muted note">Компоненты — из разборки хлама. Верстак видит склад в радиусе 30 м.</div></aside>
   <div class="bfeed" id="bFeed"></div>
+  <div class="bklod">
+    <div class="klodcard bk" id="bKCard"><div class="kinfo"><strong>К.Л.О.Д.</strong><span class="lamp l" id="bKLamp"></span><span id="bKState">слушает</span><div class="muted" id="bKMode">подключение…</div></div></div>
+    <div id="bKLog" class="klog"></div>
+    <input id="bKInput" class="kinput" placeholder="Enter — попросить Клода построить · Y — голосом">
+  </div>
   <div class="bsel panel" id="bSel"></div>
   <footer class="hints"><span><kbd>ЛКМ</kbd> поставить</span><span><kbd>R</kbd> повернуть</span><span><kbd>X</kbd> разобрать</span><span><kbd>Q</kbd><kbd>E</kbd> категория</span><span><kbd>ПКМ</kbd> вращать камеру</span><span><kbd>Колесо</kbd> зум</span><span><kbd>V</kbd> планировщик</span><span><kbd>B</kbd> выйти</span></footer>
 </section>

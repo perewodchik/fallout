@@ -129,6 +129,7 @@
 | **Транспорт** | `enter_vehicle(vehicle, seat)`, `drive_to(destination, style: careful/fast/chase)`, `follow_vehicle(vehicle)`, `exit_vehicle()`, `honk(melody?)`, `shoot_from_vehicle(target)` |
 | **Строительство** | `build(piece, material, placement)`, `build_blueprint(name, placement)`, `repair(target)`, `deconstruct(piece)`, `paint(piece, color)` — см. § 7 |
 | **Общение** | речь — обычный текст ответа (идёт в TTS); `emote(name)`, `ping(target, kind)`, `talk_to(npc)`, `choose_dialogue(option)` — Клод участвует в диалогах с NPC **своими навыками** («встревает» как третий голос), `trade(npc, buy[], sell[])` |
+| **Диалоги** | `choose_dialogue(option, reason)` — голос Клода в выборе ответа. Правило: **совет, а не решение** — игроки выбирают сами; при разных ответах решает «Монетка судьбы», а Клод — только если банда включила опцию «Клод решает споры». Свой вариант «Клод встревает» (проверка **его** навыков, например Наука 60) появляется в списке ответов |
 | **Справки** | `look(direction?)` — кадр с камеры; `find(query)` — ближайшие объекты/NPC по описанию; `map_query(place)`; `quest_log()`; `inventory(who)`; `stash()` |
 | **Память** | `remember(note)`, `recall(query)` — личная «долгая память» Клода о банде (см. § 8) |
 

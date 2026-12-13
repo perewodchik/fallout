@@ -1,6 +1,8 @@
 // 6. Строительство: лагерь банды у заправки «Атом-Ойл». Сетка, призрак, опора, бюджет, мебель, точки возрождения.
 import * as THREE from 'three';
-import { hero, P1, P2 } from '../cast.js';
+import { hero, P1, P2, KLOD } from '../cast.js';
+import { Klod, klodUI, bindKlodInput } from '../klod/klod.js';
+import { BaseWorld } from '../klod/base.js';
 import { BuildZone, CATALOG, ITEM, RES, MATERIALS, CELL, LEVEL } from '../building.js';
 import { BUILD_ZONE, height } from '../world/wasteland.js';
 
@@ -28,7 +30,7 @@ export default function buildScreen(ctx) {
   const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(2, 2);
   let zone, ghost, ghostKey = '', sel = { cat: 'structure', item: 'wall', material: 'metal', rot: 0, text: 'ПИЖАМЫ' };
   let hoverDel = null, status = { status: 'bad', reason: '' }, placement = null, planner = false;
-  let yaw = 0.8, pitch = 0.5, dist = 17, a, b, mashaGhost, feedT = 0;
+  let yaw = 0.8, pitch = 0.5, dist = 17, a, b, mashaGhost, feedT = 0, kc, kWorld, klod;
   const target = new THREE.Vector3();
   const $ = id => document.getElementById(id);
 
@@ -142,6 +144,16 @@ export default function buildScreen(ctx) {
       mashaGhost = await zone.makeGhost('wall', 'wood'); BuildZone.setGhostStatus(mashaGhost, 'ok', '#58d4ff');
       zone.transformFor({ kind: 'edge', gx: 6, gz: 3, dir: 1, lv: 0 }, mashaGhost); zone.group.add(mashaGhost);
       const tag = document.createElement('div'); tag.className = 'ghosttag'; tag.textContent = 'Маша ставит: Стена (дерево)'; $('s-build').appendChild(tag); this._tag = tag;
+      // Клод на площадке: строит по просьбе (план → «Так нормально?» → стройка)
+      kc = await hero(KLOD, { anim: 'idle' });
+      kc.root.position.copy(zone.origin).add(new THREE.Vector3(4.2, 0, 4.6)); kc.root.rotation.y = -2.4; zone.group.parent.add(kc.root);
+      kWorld = new BaseWorld({ zone, klod: kc, camera, renderer: ctx.renderer, players: [{ id: 'p1', name: 'Вася', status: 'строит' }, { id: 'p2', name: 'Маша', status: 'ставит стену' }],
+        feed: note, onBuilt: () => renderStats() });
+      klod = new Klod({ world: kWorld, body: kWorld, ui: klodUI({ log: 'bKLog', state: 'bKState', lamp: 'bKLamp', mode: 'bKMode', card: 'bKCard' }), context: 'base', effort: 'medium' });
+      bindKlodInput(klod, $('bKInput'), $('bKCard'), active);
+      klod.ui.state('слушает');
+      klod.ui.line('Клод', 'Склад проверил. Скажите, что построить — сначала покажу план.', 'k');
+      this.klod = klod;
       renderPalette(); renderStats(); await refreshGhost();
       addEventListener('pointermove', onMove); addEventListener('pointerdown', onDown); addEventListener('pointerup', onUp); addEventListener('wheel', onWheel, { passive: true });
       addEventListener('contextmenu', e => { if (active()) e.preventDefault(); });
@@ -161,7 +173,7 @@ export default function buildScreen(ctx) {
     },
     setText(t) { sel.text = t || 'ПИЖАМЫ'; refreshGhost(); },
     update(t, dt) {
-      ctx.wasteland.update(t, dt); zone.update(t); a.update(dt); b.update(dt);
+      ctx.wasteland.update(t, dt); zone.update(t); a.update(dt); b.update(dt); kc?.update(dt); kWorld?.update(t, dt);
       const p = planner ? 1.5 : pitch, d = planner ? 30 : dist;
       camera.position.set(target.x + Math.sin(yaw) * Math.cos(p) * d, target.y + Math.sin(p) * d, target.z + Math.cos(yaw) * Math.cos(p) * d);
       camera.lookAt(target);

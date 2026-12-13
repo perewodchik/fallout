@@ -4,14 +4,40 @@
 const PRICE = { in: 4, out: 20, cacheRead: 0.2, cacheWrite: 5 }; // $ за 1 млн токенов, claude-opus-5-5
 const esc = s => String(s).replace(/[<>&]/g, c => ({ '<': '‹', '>': '›', '&': '＆' }[c]));
 
+/** Интерфейс Клода из набора элементов страницы (карточка, чат, ввод). ids: { log, state, lamp, mode, cost, interim, card } */
+export function klodUI(ids) {
+  const $ = k => document.getElementById(ids[k]);
+  let live = null;
+  return {
+    state: s => { $('state').textContent = s; $('lamp').className = 'lamp ' + ({ 'слушает': 'l', 'думает': 't', 'говорит': 's' }[s] || ''); },
+    mode: (on, why) => { $('mode').textContent = on ? `онлайн · ${why}` : `запасной режим · ${why}`; $('card').classList.toggle('off', !on); },
+    cost: usd => { if ($('cost')) $('cost').textContent = `$${usd.toFixed(3)} за сессию`; },
+    line: (who, text, cls) => { const d = document.createElement('div'); d.className = cls; d.innerHTML = `<b>${who}:</b> ${String(text).replace(/</g, '&lt;')}`; $('log').appendChild(d); while ($('log').children.length > 7) $('log').firstChild.remove(); },
+    stream: delta => { if (!live) { live = document.createElement('div'); live.className = 'k'; live.innerHTML = '<b>Клод:</b> '; $('log').appendChild(live); } live.append(delta); },
+    streamEnd: () => { live = null; },
+    interim: t => { if ($('interim')) $('interim').textContent = t; },
+  };
+}
+
+/** Ввод: Enter — текст, удержание Y — голос. active() — активен ли экран. */
+export function bindKlodInput(klod, inputEl, cardEl, active, speaker = 'Вася') {
+  inputEl.addEventListener('keydown', e => { if (e.key === 'Enter') { const t = inputEl.value; inputEl.value = ''; inputEl.blur(); klod.hear(t, speaker); } if (e.key === 'Escape') inputEl.blur(); e.stopPropagation(); });
+  let ptt = false;
+  addEventListener('keydown', e => { if (!active() || e.target === inputEl) return;
+    if (e.key === 'Enter') { e.preventDefault(); inputEl.focus(); }
+    if ((e.key === 'y' || e.key === 'н') && !ptt) { ptt = true; klod.interrupt(); klod.ui.state('слушает'); cardEl.classList.add('ptt');
+      if (!klod.voice.listen(t => klod.hear(t, speaker))) klod.ui.line('Система', 'Распознавание речи недоступно в этом браузере — пишите через Enter (лучше всего Chrome или Edge).', 'sys'); } });
+  addEventListener('keyup', e => { if ((e.key === 'y' || e.key === 'н') && ptt) { ptt = false; cardEl.classList.remove('ptt'); klod.voice.stopListening(); } });
+}
+
 export class Klod {
   /**
    * world: { snapshot(): string, describe(id): string, lookingAt(): string|null, nearest(kind): entity|null, capture(): base64 jpeg }
    * body:  { exec(name, input): { ok, text } } — исполнение намерений, события через onEvent
    * ui:    { state(s), line(who, text, cls), cost(usd), mode(online, reason) }
    */
-  constructor({ world, body, ui }) {
-    Object.assign(this, { world, body, ui });
+  constructor({ world, body, ui, context = 'wasteland', effort = 'low' }) {
+    Object.assign(this, { world, body, ui, context, effort });
     this.messages = []; this.memory = []; this.online = false; this.busy = null; this.usd = 0; this.lastEventTurn = 0;
     this.voice = new Voice(ui);
     this.ready = fetch('api/klod/status').then(r => r.json()).then(s => { this.online = !!s.online; ui.mode(this.online, s.reason || s.model); })
@@ -65,7 +91,7 @@ export class Klod {
   }
 
   async callStep(signal) {
-    const res = await fetch('api/klod', { method: 'POST', signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: this.messages, effort: 'low' }) });
+    const res = await fetch('api/klod', { method: 'POST', signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: this.messages, effort: this.effort, context: this.context }) });
     const reader = res.body.getReader(), dec = new TextDecoder(); let buf = '', final = null;
     for (;;) {
       const { value, done } = await reader.read(); if (done) break;
@@ -117,6 +143,7 @@ export class Klod {
     const speech = /<speech speaker="([^"]*)">([\s\S]*)<\/speech>/.exec(userContent);
     if (!speech) return;
     const who = speech[1], t = speech[2].toLowerCase();
+    if (this.world.offline) return this.world.offline(who, t, line => this.say(line));
     const look = this.world.lookingAt(), threat = this.world.nearest('threat'), box = this.world.nearest('container');
     const act = (name, input, line) => { const r = this.body.exec(name, input); this.say(r.ok ? line : `Не выходит: ${r.text}.`); };
     if (/за мной|следуй|иди за|догоняй/.test(t)) act('follow', { target: who === 'Маша' ? 'p2' : 'p1', distance: 3 }, 'Иду следом.');

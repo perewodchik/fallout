@@ -1,11 +1,11 @@
 // 3. Побег из Убежища 77: тревога, Маша держит рычаг, Вася держит на мушке офицера Хвата. Диалог с проверками и «встреванием» напарника.
 import * as THREE from 'three';
-import { hero, P1, P2, GUARD } from '../cast.js';
+import { hero, P1, P2, GUARD, KLOD } from '../cast.js';
 
 export default function escapeScreen(ctx) {
   const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 200);
   const group = new THREE.Group();
-  let a, b, g1, g2, g3, t0 = 0;
+  let a, b, g1, g2, g3, kc, t0 = 0;
   const choices = [...document.querySelectorAll('#s-escape .choices li')];
   choices.forEach(li => li.addEventListener('mouseenter', () => { choices.forEach(c => c.classList.remove('sel')); li.classList.add('sel'); }));
 
@@ -25,13 +25,14 @@ export default function escapeScreen(ctx) {
       g1.root.position.set(-1.3, 0, -7.6); g1.root.rotation.y = 0.45;                       // офицер Хват у двери
       g2.root.position.set(-3.6, 0, -6.8); g2.root.rotation.y = 0.7;
       g3.root.position.set(-2.4, 0, -8.6); g3.root.rotation.y = 0.5;
-      group.add(a.root, b.root, g1.root, g2.root, g3.root);
+      kc = await hero(KLOD, { anim: 'talk' }); kc.root.position.set(-0.4, 0, -3.9); kc.root.rotation.y = Math.PI - 0.25;   // Клод встревает в разговор
+      group.add(a.root, b.root, g1.root, g2.root, g3.root, kc.root);
     },
     enter() { ctx.vault.setMode('alarm'); ctx.vault.scene.add(group); this.scene = ctx.vault.scene; t0 = null; choices[0].classList.add('sel'); },
     leave() { group.removeFromParent(); },
-    keydown(e) { const n = +e.key; if (n >= 1 && n <= 4) { choices.forEach(c => c.classList.remove('sel')); choices[n - 1].classList.add('sel'); } },
+    keydown(e) { const n = +e.key; if (n >= 1 && n <= 5) { choices.forEach(c => c.classList.remove('sel')); choices[n - 1].classList.add('sel'); } },
     update(t, dt) {
-      [a, b, g1, g2, g3].forEach(c => c.update(dt));
+      [a, b, g1, g2, g3, kc].forEach(c => c?.update(dt));
       if (t0 === null) t0 = t; const k = t - t0;
       // через плечо Васи на Хвата, гермодверь в кадре
       camera.position.set(2.05 + Math.sin(k * 0.7) * 0.02, 1.72 + Math.sin(k * 1.1) * 0.015, -1.35);
