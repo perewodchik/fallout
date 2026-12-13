@@ -9,6 +9,7 @@ import editorScreen from './screens/editor.js';
 import escapeScreen from './screens/escape.js';
 import hudScreen from './screens/hud.js';
 import pipScreen from './screens/pip.js';
+import buildScreen from './screens/build.js';
 
 document.getElementById('app').appendChild(renderer.domElement);
 const post = createPost();
@@ -34,7 +35,7 @@ async function show(id) {
   const token = ++switching;
   const s = ctx.screens[id];
   document.querySelectorAll('#mocknav button').forEach(b => b.classList.toggle('on', b.dataset.s === id));
-  const needsWaste = id === 'hud' || id === 'pip';
+  const needsWaste = id === 'hud' || id === 'pip' || id === 'build';
   if (!done[id] || (id === 'pip' && !done.hud)) loading.classList.remove('hide');
   if (needsWaste) { await wasteReady; if (id === 'pip') await initScreen('hud'); }
   await initScreen(id);
@@ -52,20 +53,23 @@ async function show(id) {
 
 // ---------- запуск ----------
 ctx.vault = await buildVault();
-for (const [id, make] of [['menu', menuScreen], ['editor', editorScreen], ['escape', escapeScreen], ['hud', hudScreen], ['pip', pipScreen]]) ctx.screens[id] = make(ctx);
+for (const [id, make] of [['menu', menuScreen], ['editor', editorScreen], ['escape', escapeScreen], ['hud', hudScreen], ['pip', pipScreen], ['build', buildScreen]]) ctx.screens[id] = make(ctx);
 const wasteReady = (async () => { ctx.wasteland = await buildWasteland(); })();
 const start = location.hash.slice(1);
 await show(ctx.screens[start] ? start : 'menu');
 // фоном догружаем остальное
-(async () => { for (const id of ['editor', 'escape']) await initScreen(id); await wasteReady; await initScreen('hud'); await initScreen('pip'); window.__allReady = true; })();
+(async () => { for (const id of ['editor', 'escape']) await initScreen(id); await wasteReady; await initScreen('hud'); await initScreen('pip'); await initScreen('build'); window.__allReady = true; })();
 
 document.querySelectorAll('#mocknav button').forEach(b => b.onclick = () => show(b.dataset.s));
+document.getElementById('bNeonInput').addEventListener('input', e => ctx.screens.build.setText(e.target.value.toUpperCase()));
 addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return;
-  const map = { 1: 'menu', 2: 'editor', 3: 'escape', 4: 'hud', 5: 'pip' };
+  const map = { 1: 'menu', 2: 'editor', 3: 'escape', 4: 'hud', 5: 'pip', 6: 'build' };
   if (map[e.key] && ctx.current?.id !== 'escape') return show(map[e.key]);
   if (e.key === 'Tab' && ctx.current?.id === 'hud') { e.preventDefault(); return show('pip'); }
   if (e.key === 'Tab' && ctx.current?.id === 'pip') { e.preventDefault(); return show('hud'); }
+  if ((e.key === 'b' || e.key === 'и') && ctx.current?.id === 'hud') return show('build');
+  if ((e.key === 'b' || e.key === 'и') && ctx.current?.id === 'build') return show('hud');
   ctx.current?.keydown?.(e);
 });
 

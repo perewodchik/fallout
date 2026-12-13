@@ -32,6 +32,7 @@
   <button data-s="escape"><kbd>3</kbd>Убежище · диалог</button>
   <button data-s="hud"><kbd>4</kbd>Пустошь · HUD</button>
   <button data-s="pip"><kbd>5</kbd>Браслет</button>
+  <button data-s="build"><kbd>6</kbd>Строительство</button>
 </nav>
 
 <!-- 1. ГЛАВНОЕ МЕНЮ + ЛОББИ -->
@@ -132,7 +133,7 @@
   <div class="radar"><canvas id="radar" width="200" height="200"></canvas><span class="radio">♪ Волна Пустоши · 96.6</span></div>
   <div class="weapon"><div class="wname">Пистолет охраны 10мм <span class="muted">· глушитель</span></div><div class="ammo">12<small>/84</small></div><div class="muted">▣ гранаты 3 · ✚ стимуляторы 5</div></div>
   <div class="subtitle"><b>DJ Кривой Лёня:</b> «…а синие пижамы снова у шоссе. Гули, прячьтесь — эти двое стреляют по всему, что шевелится».</div>
-  <footer class="hints"><span><kbd>Q</kbd> Прицел-Пульс</span><span><kbd>E</kbd> действие</span><span><kbd>Z</kbd> пинг</span><span><kbd>B</kbd> эмоции</span><span><kbd>Tab</kbd> браслет</span><span><kbd>V</kbd> вид</span></footer>
+  <footer class="hints"><span><kbd>Q</kbd> Прицел-Пульс</span><span><kbd>E</kbd> действие</span><span><kbd>Z</kbd> пинг</span><span><kbd>H</kbd> эмоции</span><span><kbd>B</kbd> стройка</span><span><kbd>Tab</kbd> браслет</span><span><kbd>V</kbd> вид</span></footer>
 </section>
 
 <!-- 5. БРАСЛЕТ -->
@@ -152,6 +153,26 @@
     </div>
   </div>
   <footer class="hints"><span><kbd>Q</kbd><kbd>E</kbd> разделы</span><span><kbd>Enter</kbd> использовать</span><span><kbd>R</kbd> передать напарнику</span><span><kbd>Tab</kbd> закрыть</span><span class="muted">мир не на паузе — напарник видит, что вы в браслете</span></footer>
+</section>
+
+<!-- 6. СТРОИТЕЛЬСТВО -->
+<section class="screen" id="s-build">
+  <div class="bzone panel">
+    <header><span id="bMode">СТРОИТЕЛЬСТВО</span><span class="tag ok">ЗОНА БАНДЫ</span></header>
+    <div class="bz"><b>Лагерь у «Атом-Ойл»</b><span class="muted">лагерь · 8×8 клеток · строят оба</span></div>
+    <div class="bz"><label>Бюджет зоны <span id="bBudgetT"></span></label><div class="bbar"><i id="bBudget"></i></div></div>
+    <div class="bz row2"><span>Энергия <span id="bPower"></span></span><span>Возрождение: <span id="bSpawn"></span></span></div>
+  </div>
+  <aside class="bpal panel">
+    <nav id="bTabs"></nav>
+    <div id="bItems"></div>
+    <div class="seg bmat" id="bMat"></div>
+    <div class="field" id="bNeon"><label>Текст вывески</label><input id="bNeonInput" value="ПИЖАМЫ" maxlength="12"></div>
+  </aside>
+  <aside class="bstash panel"><header>ОБЩИЙ СКЛАД</header><div id="bStash"></div><div class="muted note">Компоненты — из разборки хлама. Верстак видит склад в радиусе 30 м.</div></aside>
+  <div class="bfeed" id="bFeed"></div>
+  <div class="bsel panel" id="bSel"></div>
+  <footer class="hints"><span><kbd>ЛКМ</kbd> поставить</span><span><kbd>R</kbd> повернуть</span><span><kbd>X</kbd> разобрать</span><span><kbd>Q</kbd><kbd>E</kbd> категория</span><span><kbd>ПКМ</kbd> вращать камеру</span><span><kbd>Колесо</kbd> зум</span><span><kbd>V</kbd> планировщик</span><span><kbd>B</kbd> выйти</span></footer>
 </section>
 
 <script type="module" src="js/main.js"></script>

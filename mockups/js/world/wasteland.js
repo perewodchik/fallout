@@ -13,7 +13,18 @@ function vnoise(x, y) {
 }
 const fbm = (x, y, o = 4) => { let s = 0, a = 0.5, f = 1; for (let i = 0; i < o; i++) { s += a * vnoise(x * f, y * f); f *= 2.03; a *= 0.5; } return s; };
 export const roadX = z => 9 * Math.sin(z * 0.011) + 3 * Math.sin(z * 0.031);
+// площадка строительства банды (лагерь у заправки): ровная земля, без кустов и камней
+export const BUILD_ZONE = { x: roadX(-50) - 24, z: -50, half: 8 };
+function zoneMask(x, z, margin = 4) {
+  const dx = Math.max(0, Math.abs(x - BUILD_ZONE.x) - BUILD_ZONE.half), dz = Math.max(0, Math.abs(z - BUILD_ZONE.z) - BUILD_ZONE.half);
+  return 1 - THREE.MathUtils.smoothstep(Math.hypot(dx, dz), 0, margin);
+}
+let zoneBase = null;
 export function height(x, z) {
+  if (zoneBase === null) { zoneBase = 0; zoneBase = rawHeight(BUILD_ZONE.x, BUILD_ZONE.z); }
+  return THREE.MathUtils.lerp(rawHeight(x, z), zoneBase - 0.15, zoneMask(x, z));
+}
+function rawHeight(x, z) {
   const dr = Math.abs(x - roadX(z));
   const flat = THREE.MathUtils.smoothstep(dr, 7, 26);
   const dist = Math.hypot(x, z);
@@ -79,7 +90,7 @@ const T = (x, y, z, ry = 0, s = 1, rx = 0, rz = 0) => new THREE.Matrix4().compos
 const Ts = (x, y, z, ry, sx, sy, sz) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), new THREE.Vector3(sx, sy, sz));
 
 function scatter(n, seed, fn) { const r = rng(seed); const out = []; let guard = 0; while (out.length < n && guard++ < n * 20) { const m = fn(r); if (m) out.push(m); } return out; }
-const offRoad = (x, z, min = 8) => Math.abs(x - roadX(z)) > min;
+const offRoad = (x, z, min = 8) => Math.abs(x - roadX(z)) > min && zoneMask(x, z, 3) < 0.01;
 
 // ---------- процедурные текстуры ----------
 const grassTex = canvasTexture(256, 256, (g, w, h) => {
@@ -376,7 +387,7 @@ export async function buildWasteland() {
   scene.add(dust);
 
   return {
-    scene, sun, station, cars,
+    scene, sun, station, cars, groundMesh: ground,
     spots: { crate: new THREE.Vector3(rx(-3) - 4.5, 0, -3), rad: rad.position.clone(), fire: fire.position.clone() },
     update(t, dt) {
       flames.forEach((f, i) => { const k = (t * 1.6 + i / flames.length) % 1; f.position.set(Math.sin(i * 2.1 + t * 3) * 0.12, 0.2 + k * 0.9, Math.cos(i * 1.7 + t * 2.6) * 0.12); f.scale.set(0.55 * (1 - k * 0.6), 0.8 * (1 - k * 0.5), 1); f.material.opacity = 0.9 * (1 - k); });

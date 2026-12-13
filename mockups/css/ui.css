@@ -219,3 +219,31 @@ input[type=range] { width: 100%; height: 18px; margin: 0; accent-color: var(--ac
 .pmap .mk::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 4px; background: var(--amber); transform: rotate(45deg); }
 .pmap .mk.p2::before { background: #ffe39a; border-radius: 50%; transform: none; }
 .wave { width: 100%; height: 120px; }
+
+/* ---------- 6. строительство ---------- */
+.bzone { position: absolute; left: 20px; top: 16px; width: 330px; }
+.bz { padding: 6px 12px; font-size: 13px; } .bz b { display: block; font: 500 16px var(--h); letter-spacing: .03em; } .bz .muted { font-size: 12px; }
+.bz label { display: flex; justify-content: space-between; font-size: 12px; color: #cfc8b8; }
+.bbar { height: 6px; background: rgba(255,255,255,.1); margin-top: 3px; } .bbar i { display: block; height: 100%; background: linear-gradient(90deg, var(--acc), #ff8a3c); }
+.bz.row2 { display: flex; justify-content: space-between; font-size: 12px; color: #cfc8b8; padding-bottom: 10px; } .bz.row2 b { display: inline; font: 600 13px var(--h); color: var(--ok); } .bz.row2 b.neg { color: var(--bad); }
+.bpal { position: absolute; left: 20px; top: 170px; bottom: 44px; width: 330px; display: flex; flex-direction: column; }
+#bTabs { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--line2); }
+#bTabs button { height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font: 500 11px var(--b); color: #bdb6a6; background: none; border: 0; border-right: 1px solid var(--line2); cursor: pointer; }
+#bTabs button i { font-style: normal; font-size: 18px; } #bTabs button.on { background: var(--acc); color: #1b1404; }
+#bItems { flex: 1; overflow: auto; padding: 6px; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; align-content: start; }
+.bitem { padding: 7px 8px; border: 1px solid var(--line2); background: rgba(255,255,255,.03); cursor: pointer; }
+.bitem b { display: block; font: 500 13px var(--h); letter-spacing: .02em; } .bitem span { display: block; font-size: 11px; color: var(--mut); margin-top: 2px; } .bitem em { display: block; font-style: normal; font-size: 11px; color: var(--p2); margin-top: 2px; }
+.bitem:hover { border-color: var(--line); } .bitem.on { border-color: var(--acc); background: rgba(232,184,58,.12); } .bitem.on b { color: var(--acc2); }
+.bmat { margin: 6px; } .bmat button { font-size: 11px; line-height: 24px; }
+#bNeon { padding: 4px 8px 8px; } #bNeon input { width: 100%; font: 500 15px var(--h); letter-spacing: .1em; color: #ffd6f6; text-shadow: 0 0 8px #ff4fd8; background: rgba(0,0,0,.4); border: 1px solid rgba(255,79,216,.4); padding: 4px 8px; }
+.bstash { position: absolute; right: 20px; top: 16px; width: 230px; }
+#bStash { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; padding: 8px 12px; font-size: 12px; }
+#bStash div { display: flex; justify-content: space-between; } #bStash span { color: var(--mut); } #bStash b { font-weight: 500; }
+.bstash .note { font-size: 11px; padding: 0 12px 10px; }
+.bfeed { position: absolute; right: 20px; top: 200px; display: grid; gap: 3px; justify-items: end; font-size: 12px; text-shadow: 0 1px 2px #000; }
+.bfeed div { background: rgba(0,0,0,.45); padding: 2px 8px; animation: fin .4s; } .bfeed b { color: var(--acc2); font-weight: 500; }
+.bsel { position: absolute; left: 50%; bottom: 44px; transform: translateX(-50%); min-width: 420px; padding: 8px 14px 10px; }
+.bsel .name { font: 500 16px var(--h); letter-spacing: .03em; } .bsel .name .muted { font: 400 12px var(--b); }
+.bsel .cost { display: flex; gap: 12px; font-size: 12px; color: #d7d0c0; margin: 3px 0 5px; } .bsel .cost small { color: var(--mut); } .bsel .cost .lack { color: var(--bad); }
+.bsel .st { font-size: 13px; padding-left: 8px; border-left: 3px solid; } .bsel .st.ok { color: var(--ok); } .bsel .st.warn { color: var(--acc2); } .bsel .st.bad { color: #ff7a66; }
+.ghosttag { position: absolute; transform: translate(-50%, -100%); font-size: 12px; color: #001; background: var(--p2); padding: 1px 6px; white-space: nowrap; pointer-events: none; }
