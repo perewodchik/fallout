@@ -22,10 +22,10 @@ export default function menuScreen(ctx) {
   return {
     id: 'menu', camera, look: { bloom: 0.35, exposure: 1.0, vignette: 0.45 },
     async init() {
-      a = await hero(P1, { anim: 'idle' });
+      a = await hero(P1, { anim: 'sitTalk' });
       b = await hero(P2, { anim: 'talk' });
-      a.root.position.set(1.7, 0, -2.2); a.root.rotation.y = -0.45;
-      b.root.position.set(2.75, 0, -1.7); b.root.rotation.y = -0.9;
+      a.root.position.set(5.6, 0, 2.75); a.root.rotation.y = Math.PI;
+      b.root.position.set(4.2, 0, 1.9); b.root.rotation.y = -0.6;
       group.add(a.root, b.root);
       drawQR();
     },
@@ -41,8 +41,9 @@ export default function menuScreen(ctx) {
     update(t, dt) {
       a.update(dt); b.update(dt);
       if (t0 === null) t0 = t; const k = t - t0;
-      camera.position.set(-2.6 + Math.sin(k * 0.08) * 0.5, 1.5 + Math.sin(k * 0.11) * 0.06, 4.6);
-      camera.lookAt(1.2, 2.0, -6);
+      camera.position.set(-1.2 + Math.sin(k * 0.08) * 0.25, 2.3 + Math.sin(k * 0.11) * 0.04, 9.8);
+      camera.lookAt(6.6, 1.0, 1.6);
+      const W = innerWidth, H = innerHeight; camera.setViewOffset(W, H, W / 2 - (480 + (W - 400)) / 2, 0, W, H);
     },
   };
 }

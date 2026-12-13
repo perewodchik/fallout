@@ -67,6 +67,31 @@ async function scatterProps(root) {
     place('tool_cart', 6.2, 0, -1.5, -1.3), place('portable_generator', 7.3, 0, 1.5, -1.9),
     place('propane_tank', -7.8, 0, 2.6, 0), place('metal_trash_can', -7.6, 0, 5.2, 0.3),
   ]);
+  await furnish(root, place);
+}
+
+// жилые уголки атриума: зона отдыха справа, спальный уголок слева (модульная мебель «Купол-Строй»)
+const rugTex = canvasTexture(512, 320, (g, w, h) => {
+  g.fillStyle = '#7a2e26'; g.fillRect(0, 0, w, h); g.strokeStyle = '#d9a72a'; g.lineWidth = 10; g.strokeRect(16, 16, w - 32, h - 32);
+  g.lineWidth = 4; g.strokeRect(36, 36, w - 72, h - 72); g.fillStyle = '#d9a72a';
+  for (let i = 0; i < 3; i++) { g.save(); g.translate(w / 2, h / 2); g.rotate(i * Math.PI / 3); g.strokeStyle = '#e8c45a'; g.beginPath(); g.ellipse(0, 0, 70, 24, 0, 0, 7); g.stroke(); g.restore(); }
+  for (let i = 0; i < 2500; i++) { g.fillStyle = `rgba(30,10,5,${Math.random() * 0.18})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+});
+async function furnish(root, place) {
+  // зона отдыха: ковёр, диван, стол с телевизором и радиолой, книжный шкаф, кресло, лампа
+  const rug = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 2.6), new THREE.MeshStandardMaterial({ map: rugTex, roughness: 0.95 })); rug.rotation.x = -Math.PI / 2; rug.position.set(5.6, 0.01, 1.6); rug.receiveShadow = true; root.add(rug);
+  const bed = (x, z, r) => place('old_bed_frame', x, 0, z, r).then(o => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.16, 1.9), new THREE.MeshStandardMaterial({ color: '#4f6478', roughness: 0.95 })); m.position.set(0, 0.5, 0); m.castShadow = m.receiveShadow = true; o.add(m);
+    const p = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.12, 0.35), new THREE.MeshStandardMaterial({ color: '#d8cfbf', roughness: 1 })); p.position.set(0, 0.64, -0.72); o.add(p); });
+  await Promise.all([
+    place('Sofa_01', 5.6, 0, 3.0, Math.PI), place('WoodenTable_03', 5.6, 0, 0.9, 0), place('GreenChair_01', 7.4, 0, 1.4, -Math.PI / 2 + 0.3),
+    place('Television_01', 5.3, 0.78, 0.85, 0.15), place('boombox', 6.1, 0.78, 0.95, -0.3), place('wooden_bookshelf_worn', 8.55, 0, 3.4, -Math.PI / 2),
+    place('caged_hanging_light', 5.6, 4.2, 1.6, 0),
+    // спальный уголок у левой стены: две койки, тумба, стеллаж с вещами
+    bed(-7.9, -1.2, Math.PI / 2), bed(-7.9, 1.0, Math.PI / 2), place('Shelf_01', -8.55, 0, 3.2, Math.PI / 2), place('worn_metal_rack', -8.4, 0, -3.3, Math.PI / 2),
+    place('WoodenChair_01', -6.3, 0, 0, -Math.PI / 2 + 0.4), place('vintage_radio_transceiver', -8.5, 1.0, 3.2, Math.PI / 2),
+  ]);
+  const lamp = new THREE.PointLight('#ffd9a0', 10, 7, 1.8); lamp.position.set(5.6, 3.4, 1.6); root.add(lamp);
 }
 
 /**
