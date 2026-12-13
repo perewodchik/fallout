@@ -6,10 +6,20 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 export const ASSETS = new URL('../assets/', import.meta.url).href;
 
+// Пресеты качества: ?q=low|medium|high или выбор в навигаторе макета (сохраняется в localStorage)
+const Q_PRESETS = {
+  low: { name: 'Низкое', pixelRatio: 1, shadows: false, shadowMap: 1024, foliage: 0.3, bloom: false, dust: 300 },
+  medium: { name: 'Среднее', pixelRatio: 1.25, shadows: true, shadowMap: 2048, foliage: 0.6, bloom: true, dust: 800 },
+  high: { name: 'Высокое', pixelRatio: 1.75, shadows: true, shadowMap: 4096, foliage: 1, bloom: true, dust: 1400 },
+};
+const qKey = new URLSearchParams(location.search).get('q') || localStorage.getItem('db-quality') || 'high';
+export const QUALITY = { key: Q_PRESETS[qKey] ? qKey : 'high', ...(Q_PRESETS[qKey] || Q_PRESETS.high), presets: Q_PRESETS };
+export function setQuality(k) { localStorage.setItem('db-quality', k); const u = new URL(location.href); u.searchParams.delete('q'); location.href = u.href; }
+
 export const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY.pixelRatio));
 renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = QUALITY.shadows;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.AgXToneMapping;
 renderer.toneMappingExposure = 1.0;

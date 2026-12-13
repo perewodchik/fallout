@@ -209,10 +209,10 @@ export async function createCharacter(o = {}) {
   // телосложение: ширина плеч/грудной клетки и рост
   const scaleBone = (n, x, y = 1, z = x) => { const b = root.getObjectByName(n); if (b) b.scale.set(x, y, z); };
   function applyBuild(bd) {
-    const kx = 0.9 + bd * 0.22, kz = 0.95 + bd * 0.12;
+    const kx = 0.93 + bd * 0.13, kz = 0.96 + bd * 0.09;   // пределы подобраны: на краях плечи не раздуваются
     scaleBone('spine_03', kx, 1, kz);
     scaleBone('neck_01', 1 / kx, 1, 1 / kz);   // голова не раздувается вместе с грудью
-    for (const n of ['upperarm_l', 'upperarm_r', 'thigh_l', 'thigh_r']) scaleBone(n, 0.94 + bd * 0.14, 1, 0.94 + bd * 0.14);
+    for (const n of ['upperarm_l', 'upperarm_r', 'thigh_l', 'thigh_r']) scaleBone(n, 0.95 + bd * 0.1, 1, 0.95 + bd * 0.1);
   }
   applyBuild(o.build);
   root.scale.setScalar(o.height);

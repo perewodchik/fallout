@@ -272,3 +272,4 @@ input[type=range] { width: 100%; height: 18px; margin: 0; accent-color: var(--ac
 .pset span { cursor: pointer; opacity: .55; margin-left: 6px; } .pset span.on { opacity: 1; text-decoration: underline; text-underline-offset: 3px; }
 .pmem div, .pchat div { font-size: 13px; padding: 1px 0; } .pmem span[data-m] { cursor: pointer; opacity: .6; } .pmem span[data-m]:hover { opacity: 1; }
 .pchat span { opacity: .7; } .pinfo p { margin: 10px 0 4px; letter-spacing: .1em; }
+#qualitySel { font: 500 12px var(--b); color: #ccc; background: #222; border: 1px solid #555; margin-left: 6px; padding: 2px 4px; }

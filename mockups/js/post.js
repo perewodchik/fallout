@@ -5,7 +5,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { renderer } from './core.js';
+import { renderer, QUALITY } from './core.js';
 
 const GradeShader = {
   uniforms: {
@@ -37,7 +37,7 @@ export function createPost() {
   const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.28, 0.55, 0.9);
   const output = new OutputPass();
   const grade = new ShaderPass(GradeShader);
-  composer.addPass(renderPass); composer.addPass(bloom); composer.addPass(output); composer.addPass(grade);
+  composer.addPass(renderPass); if (QUALITY.bloom) composer.addPass(bloom); composer.addPass(output); composer.addPass(grade);
   return {
     composer, bloom, grade,
     set(scene, camera, look = {}) {

@@ -1,6 +1,6 @@
 // Пустошь: участок шоссе №7 у Солнечных Холмов на закате.
 import * as THREE from 'three';
-import { renderer, pbr, prop, propPick, loadGLTF, loadHDR, canvasTexture, rng } from '../core.js';
+import { renderer, pbr, prop, propPick, loadGLTF, loadHDR, canvasTexture, rng, QUALITY } from '../core.js';
 
 // ---------- рельеф ----------
 const R = rng(77);
@@ -232,7 +232,7 @@ export async function buildWasteland() {
   const sunDir = new THREE.Vector3(0.80, 0.30, 0.58).normalize();
   const sun = new THREE.DirectionalLight('#ffd2a0', 3.4);
   sun.position.copy(sunDir).multiplyScalar(80); sun.castShadow = true;
-  sun.shadow.mapSize.set(4096, 4096);
+  sun.shadow.mapSize.set(QUALITY.shadowMap, QUALITY.shadowMap);
   Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 220 });
   sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.04;
   scene.add(sun, sun.target);
@@ -289,7 +289,7 @@ export async function buildWasteland() {
   world.add(await instanced('dead_quiver_trunk', trees));
   const logs = scatter(16, 13, r => { const x = (r() - 0.5) * 200, z = 30 - r() * 200; if (!offRoad(x, z, 8)) return null; return T(x, at(x, z) - 0.05, z, r() * 6.3, 0.8 + r() * 0.5); });
   world.add(await instanced('dead_tree_trunk_02', logs));
-  const shrubT = scatter(900, 14, r => { const x = (r() - 0.5) * 260, z = 50 - r() * 280; if (!offRoad(x, z, 6)) return null; return T(x, at(x, z) - 0.05, z, r() * 6.3, 1.5 + r() * 2.5); });
+  const shrubT = scatter(Math.round(900 * QUALITY.foliage), 14, r => { const x = (r() - 0.5) * 260, z = 50 - r() * 280; if (!offRoad(x, z, 6)) return null; return T(x, at(x, z) - 0.05, z, r() * 6.3, 1.5 + r() * 2.5); });
   world.add(await instanced('shrub_04', shrubT, { shadow: false }));
   const bushT = scatter(160, 15, r => { const x = (r() - 0.5) * 220, z = 40 - r() * 220; if (!offRoad(x, z, 7)) return null; return T(x, at(x, z) - 0.1, z, r() * 6.3, 0.9 + r() * 0.8); });
   world.add(await instanced('wild_rooibos_bush', bushT, { pick: ['wild_rooibos_bush_a'] }));
@@ -307,7 +307,7 @@ export async function buildWasteland() {
     merged.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(16 * 3).fill(0).map((_, i) => i % 3 === 1 ? 1 : 0), 3));
     merged.setIndex([0, 2, 1, 2, 3, 1, 4, 6, 5, 6, 7, 5]);
     const mat = new THREE.MeshStandardMaterial({ map: grassTex, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 1, color: '#f0dcae' });
-    const pts = scatter(6000, 17, r => { const x = (r() - 0.5) * 170, z = 40 - r() * 170; if (!offRoad(x, z, 6.5)) return null; if (r() > 0.25 + 0.75 * Math.pow(vnoise(x * 0.06, z * 0.06), 2)) return null; const s = 0.28 + r() * 0.3; return Ts(x, at(x, z) - 0.03, z, r() * 6.3, s * 1.6, s, s * 1.6); });
+    const pts = scatter(Math.round(6000 * QUALITY.foliage), 17, r => { const x = (r() - 0.5) * 170, z = 40 - r() * 170; if (!offRoad(x, z, 6.5)) return null; if (r() > 0.25 + 0.75 * Math.pow(vnoise(x * 0.06, z * 0.06), 2)) return null; const s = 0.28 + r() * 0.3; return Ts(x, at(x, z) - 0.03, z, r() * 6.3, s * 1.6, s, s * 1.6); });
     const im = new THREE.InstancedMesh(merged, mat, pts.length); pts.forEach((m, i) => im.setMatrixAt(i, m)); im.receiveShadow = true; world.add(im);
   }
 
@@ -380,7 +380,7 @@ export async function buildWasteland() {
   const smoke = []; for (let i = 0; i < 14; i++) { const s = new THREE.Sprite(smokeMat.clone()); fire.add(s); smoke.push(s); }
 
   // пыль в воздухе
-  const dustN = 1400, dustPos = new Float32Array(dustN * 3), dr = rng(31);
+  const dustN = QUALITY.dust, dustPos = new Float32Array(dustN * 3), dr = rng(31);
   for (let i = 0; i < dustN; i++) { dustPos[i * 3] = (dr() - 0.5) * 80; dustPos[i * 3 + 1] = dr() * 8; dustPos[i * 3 + 2] = 10 - dr() * 70; }
   const dustGeo = new THREE.BufferGeometry(); dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
   const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ map: smokeTex, size: 0.09, color: '#f3dcb5', transparent: true, opacity: 0.55, depthWrite: false }));

@@ -1,6 +1,6 @@
 // Точка входа макета: загрузка, экраны, цикл.
 import * as THREE from 'three';
-import { renderer, progress } from './core.js';
+import { renderer, progress, QUALITY, setQuality } from './core.js';
 import { createPost } from './post.js';
 import { buildVault } from './world/vault.js';
 import { buildWasteland } from './world/wasteland.js';
@@ -61,6 +61,9 @@ await show(ctx.screens[start] ? start : 'menu');
 (async () => { for (const id of ['editor', 'escape']) await initScreen(id); await wasteReady; await initScreen('hud'); await initScreen('pip'); await initScreen('build'); window.__allReady = true; })();
 
 document.querySelectorAll('#mocknav button').forEach(b => b.onclick = () => show(b.dataset.s));
+const qs = document.getElementById('qualitySel');
+qs.innerHTML = Object.entries(QUALITY.presets).map(([k, p]) => `<option value="${k}" ${k === QUALITY.key ? 'selected' : ''}>Графика: ${p.name}</option>`).join('');
+qs.onchange = () => setQuality(qs.value);
 document.getElementById('bNeonInput').addEventListener('input', e => ctx.screens.build.setText(e.target.value.toUpperCase()));
 addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return;
