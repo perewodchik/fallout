@@ -88,3 +88,4 @@ renderer.setAnimationLoop(() => {
   post.render(t);
 });
 window.__ready = true;
+window.__ctx = ctx;   // для отладки и тестов (tools/shoot.mjs --eval)

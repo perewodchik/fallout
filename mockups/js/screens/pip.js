@@ -1,6 +1,6 @@
 // 5. Браслет «Пульс-3»: настоящая 3D-голограмма героя и предметов, карта, отрисованная из реального мира, вкладка дуэта.
 import * as THREE from 'three';
-import { hero, P1, P2, MiniView, holoMaterial } from '../cast.js';
+import { hero, P1, P2, KLOD, MiniView, holoMaterial } from '../cast.js';
 import { propPick, prop, renderer } from '../core.js';
 import { roadX } from '../world/wasteland.js';
 
@@ -11,10 +11,10 @@ const ITEMS = [
   { n: 'Полевая рация', q: '', w: '3.0', v: 260, kind: 'radio', st: [['Дальность', '2 км'], ['Частоты', '5'], ['Связь с напарником', 'да']], d: 'Работает, когда вы с напарником в разных зданиях.' },
   { n: 'Телевизор «Рубин-77»', q: '', w: '9.0', v: 15, kind: 'tv', st: [['Хлам', 'стекло 2, медь 1, электроника 2'], ['Метатель хлама', 'урон 36']], d: 'Идеальный снаряд для Метателя хлама.' },
 ];
-const SUBS = { stat: ['СОСТОЯНИЕ', 'ПРОФИЛЬ', 'ПЕРКИ'], inv: ['ОРУЖИЕ', 'БРОНЯ', 'ПОМОЩЬ', 'ХЛАМ', 'КВЕСТ'], data: ['КАРТА', 'КВЕСТЫ', 'КАССЕТЫ'], duo: ['НАПАРНИК', 'ОБЩЕЕ', 'ДОСКА ПОЗОРА'], radio: ['СТАНЦИИ'] };
+const SUBS = { stat: ['СОСТОЯНИЕ', 'ПРОФИЛЬ', 'ПЕРКИ'], inv: ['ОРУЖИЕ', 'БРОНЯ', 'ПОМОЩЬ', 'ХЛАМ', 'КВЕСТ'], data: ['КАРТА', 'КВЕСТЫ', 'КАССЕТЫ'], duo: ['НАПАРНИК', 'КЛОД', 'ДОСКА ПОЗОРА'], radio: ['СТАНЦИИ'] };
 
 export default function pipScreen(ctx) {
-  let holo, holoMat, me, buddy, itemRoot = new THREE.Group(), meGroup = new THREE.Group(), duoGroup = new THREE.Group(), mapURL = '', tab = 'stat', sel = 0, waveCtx = null;
+  let sub_ = 0, holo, holoMat, me, buddy, klodHolo, klodGroup = new THREE.Group(), itemRoot = new THREE.Group(), meGroup = new THREE.Group(), duoGroup = new THREE.Group(), mapURL = '', tab = 'stat', sel = 0, waveCtx = null;
   const itemCache = {};
   const body = document.getElementById('pBody'), sub = document.getElementById('pSub');
 
@@ -44,7 +44,7 @@ export default function pipScreen(ctx) {
   let mapXY;
 
   function mountHolo(el) { el.appendChild(holo.renderer.domElement); holo.el = el; holo._w = 0; }
-  function showGroup(g) { [meGroup, duoGroup, itemRoot].forEach(x => x.visible = x === g); }
+  function showGroup(g) { [meGroup, duoGroup, itemRoot, klodGroup].forEach(x => x.visible = x === g); }
 
   async function setItem(i) {
     sel = i; itemRoot.clear(); itemRoot.add(await itemModel(ITEMS[i].kind));
@@ -52,7 +52,9 @@ export default function pipScreen(ctx) {
 
   function render() {
     document.querySelectorAll('#pTabs span').forEach(s => s.classList.toggle('on', s.dataset.t === tab));
-    sub.innerHTML = SUBS[tab].map((s, i) => `<span class="${i ? '' : 'on'}">${s}</span>`).join('');
+    if (tab !== 'duo') sub_ = 0;
+    sub.innerHTML = SUBS[tab].map((s, i) => `<span data-i="${i}" class="${i === sub_ ? 'on' : ''}">${s}</span>`).join('');
+    sub.querySelectorAll('span').forEach(s => s.onclick = () => { if (tab === 'duo') { sub_ = +s.dataset.i; render(); } });
     body.className = 'pbody' + (tab === 'data' ? ' wide' : '');
     if (tab === 'stat') {
       body.innerHTML = `<div class="holo"><div class="view3d"></div>
@@ -79,6 +81,20 @@ export default function pipScreen(ctx) {
         <div class="pinfo"><div class="big">СОЛНЕЧНЫЕ ХОЛМЫ · ШОССЕ 7</div><table><tr><td>Пожарный пикап</td><td>СЮЖЕТ</td></tr><tr><td>Пропавший брамин</td><td>ПОБОЧ.</td></tr><tr><td>Жуки едят склад</td><td>ЗАКАЗ ×2</td></tr></table>
         <p>Карта отрисована сверху из реальной сцены. Метки напарника и врагов синхронизируются по сети.</p><p>▸ [Z] Поставить метку — Маша увидит её на компасе.</p></div>`;
       if (holo.renderer.domElement.parentNode) holo.renderer.domElement.remove();
+    } else if (tab === 'duo' && sub_ === 1) {
+      const k = ctx.screens.hud.klod, st = k?.settings || {};
+      const chat = (k?.log || []).slice(-6).map(l => `<div><span>${l.who}:</span> ${l.text.replace(/</g, '&lt;')}</div>`).join('') || '<div>пока тихо</div>';
+      body.innerHTML = `<div class="holo"><div class="view3d"></div></div><div class="pinfo"><div class="big">К.Л.О.Д. · ${k?.online ? 'ЯДРО CLAUDE ОНЛАЙН' : 'АВТОНОМНЫЙ РЕЖИМ'}</div>
+        <table><tr><td>Модель</td><td>${st.model || '—'}</td></tr><tr><td>Потрачено / лимит</td><td>$${(k?.usd || 0).toFixed(3)} / $${st.limitUsd}</td></tr>
+        <tr><td>Болтливость</td><td class="pset">${['молчун', 'обычный', 'трещотка'].map((n, i) => `<span data-c="${i}" class="${st.chatty === i ? 'on' : ''}">${n}</span>`).join(' ')}</td></tr>
+        <tr><td>Клод решает споры</td><td class="pset"><span data-d="1" class="${st.decidesDisputes ? 'on' : ''}">да</span> <span data-d="0" class="${st.decidesDisputes ? '' : 'on'}">нет</span></td></tr></table>
+        <p>ПАМЯТЬ О БАНДЕ</p><div class="pmem">${(k?.memory || []).map((m, i) => `<div>${m.replace(/</g, '&lt;')} <span data-m="${i}">[стереть]</span></div>`).join('') || '<div>пусто</div>'}</div>
+        <p>ПОСЛЕДНИЕ РЕПЛИКИ</p><div class="pchat">${chat}</div></div>`;
+      body.querySelectorAll('[data-c]').forEach(e => e.onclick = () => { k.settings.chatty = +e.dataset.c; render(); });
+      body.querySelectorAll('[data-d]').forEach(e => e.onclick = () => { k.settings.decidesDisputes = e.dataset.d === '1'; render(); });
+      body.querySelectorAll('[data-m]').forEach(e => e.onclick = () => { k.memory.splice(+e.dataset.m, 1); render(); });
+      mountHolo(body.querySelector('.view3d')); showGroup(klodGroup);
+      holo.camera.position.set(0, 1.0, 4.6); holo.camera.lookAt(0, 0.92, 0);
     } else if (tab === 'duo') {
       body.innerHTML = `<div class="holo"><div class="view3d"></div></div><div class="pinfo"><div class="big">ВАСЯ + МАША · «СИНИЕ ПИЖАМЫ»</div><table>
         <tr><td>Общий кошелёк</td><td>3 420 крышек</td></tr><tr><td>Тандем-залпов</td><td>41</td></tr><tr><td>Подъёмов из нокдауна</td><td>Маша 23 · Вася 4</td></tr><tr><td>Машин в гараже</td><td>2 / 4</td></tr><tr><td>Репутация банды</td><td>«Отморозки» ▮▮▮▯▯</td></tr></table>
@@ -106,8 +122,9 @@ export default function pipScreen(ctx) {
       const m2 = await hero(P1, { anim: 'pistolIdle', weapon: true }); m2.root.position.x = -0.55; m2.root.rotation.y = 0.3;
       buddy = await hero(P2, { anim: 'talk' }); buddy.root.position.x = 0.55; buddy.root.rotation.y = -0.3;
       duoGroup.add(m2.root, buddy.root); this._m2 = m2;
+      klodHolo = await hero(KLOD, { anim: 'idle', weapon: true }); klodGroup.add(klodHolo.root);
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.012, 6, 80), new THREE.MeshBasicMaterial()); ring.rotation.x = Math.PI / 2; meGroup.add(ring);
-      holo.scene.add(meGroup, duoGroup, itemRoot);
+      holo.scene.add(meGroup, duoGroup, itemRoot, klodGroup);
       mapXY = renderMap();
       render();
     },
@@ -121,7 +138,7 @@ export default function pipScreen(ctx) {
     update(t, dt) {
       ctx.screens.hud.update(t, dt);
       holoMat.userData.u.uTime.value = t;
-      me.update(dt); buddy.update(dt); this._m2.update(dt);
+      me.update(dt); buddy.update(dt); this._m2.update(dt); klodHolo?.update(dt); klodGroup.rotation.y = Math.sin(t * 0.4) * 0.6;
       meGroup.rotation.y = Math.sin(t * 0.4) * 0.6; itemRoot.rotation.y = t * 0.6; duoGroup.rotation.y = Math.sin(t * 0.3) * 0.25;
       if (holo.renderer.domElement.parentNode) holo.render();
       if (waveCtx) {

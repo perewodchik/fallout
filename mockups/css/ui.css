@@ -269,3 +269,6 @@ input[type=range] { width: 100%; height: 18px; margin: 0; accent-color: var(--ac
 .bklod { position: absolute; right: 20px; bottom: 150px; width: 380px; pointer-events: auto; font-size: 13px; text-shadow: 0 1px 2px #000; }
 .bklod .klodcard { position: static; padding: 6px 12px; }
 .choices .klod { border-left-color: #9aa8b8; background: rgba(154,168,184,.08); } .choices .klod b { color: #bfe9ff; font-weight: 600; }
+.pset span { cursor: pointer; opacity: .55; margin-left: 6px; } .pset span.on { opacity: 1; text-decoration: underline; text-underline-offset: 3px; }
+.pmem div, .pchat div { font-size: 13px; padding: 1px 0; } .pmem span[data-m] { cursor: pointer; opacity: .6; } .pmem span[data-m]:hover { opacity: 1; }
+.pchat span { opacity: .7; } .pinfo p { margin: 10px 0 4px; letter-spacing: .1em; }

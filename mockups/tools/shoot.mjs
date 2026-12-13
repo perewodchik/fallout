@@ -21,6 +21,7 @@ await p.goto(`${arg('url', 'http://localhost:8080')}/#${screen}`);
 await p.waitForFunction(s => document.querySelector(`#s-${s}.on`), screen, { timeout: 400000 });
 if (arg('mouse')) { const [x, y] = arg('mouse').split(',').map(Number); await p.mouse.move(x, y); }
 await p.waitForTimeout(3000);
+if (arg('eval')) { console.log('eval →', await p.evaluate(arg('eval'))); await p.waitForTimeout(2000); }
 for (const sel of (arg('click', '') || '').split('|').filter(Boolean)) { await p.evaluate(s => document.querySelector(s)?.click(), sel); await p.waitForTimeout(2500); }
 for (const cmd of (arg('say', '') || '').split('|').filter(Boolean)) {
   await p.evaluate(t => { const i = document.querySelector('.screen.on #kInput, .screen.on .kinput'); i.value = t; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); }, cmd);

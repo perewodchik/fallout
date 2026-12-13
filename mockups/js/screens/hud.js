@@ -89,8 +89,9 @@ export default function hudScreen(ctx) {
         streamEnd: () => { liveLine = null; },
         interim: t => { $('kInterim').textContent = t; },
       };
-      kWorld = new KlodWorld(ents, { klod: kc, camera, height, renderer: ctx.renderer, feed: html => pushFeed(['Клод', 'k', html]), onEvent: text => klod?.event(text) });
+      kWorld = new KlodWorld(ents, { klod: kc, camera, height, renderer: ctx.renderer, feed: html => pushFeed(['Клод', 'k', html]), onEvent: text => klod?.event(text), onReflex: text => klod?.reflex(text) });
       klod = new Klod({ world: kWorld, body: kWorld, ui });
+      klod.memory.push('Маша коллекционирует бутылки Ядер-Колы — не брать их без спроса', 'Вася дважды переехал меня на пикапе: про это можно шутить');
       this.klod = klod;
       ui.state('слушает');
       klod.ui.line('Клод', 'На связи. Держу дистанцию три метра. Если что — зовите голосом или пишите.', 'k');
@@ -126,7 +127,7 @@ export default function hudScreen(ctx) {
     update(t, dt) {
       if (t0 === null) t0 = t; const k = t - t0;
       ctx.wasteland.update(t, dt);
-      a.update(dt); b.update(dt); face?.update(dt); kc?.update(dt); kFace?.update(dt); kWorld?.update(t, dt);
+      a.update(dt); b.update(dt); face?.update(dt); kc?.update(dt); kFace?.update(dt); kWorld?.update(t, dt); klod?.tick(kWorld?.inCombat);
       // Маша бежит по кругу маршрута
       const u = (k * 0.035) % 1, p = path.getPointAt(u), p2 = path.getPointAt(Math.min(u + 0.01, 1));
       b.root.position.set(p.x, height(p.x, p.z), p.z); b.root.rotation.y = Math.atan2(p2.x - p.x, p2.z - p.z);

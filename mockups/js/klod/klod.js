@@ -39,15 +39,19 @@ export class Klod {
   constructor({ world, body, ui, context = 'wasteland', effort = 'low' }) {
     Object.assign(this, { world, body, ui, context, effort });
     this.messages = []; this.memory = []; this.online = false; this.busy = null; this.usd = 0; this.lastEventTurn = 0;
+    this.settings = { chatty: 1, limitUsd: 2, decidesDisputes: false, model: '' };   // 0 молчун · 1 обычный · 2 трещотка
+    this.lastTalk = performance.now(); this.log = [];
     this.voice = new Voice(ui);
-    this.ready = fetch('api/klod/status').then(r => r.json()).then(s => { this.online = !!s.online; ui.mode(this.online, s.reason || s.model); })
+    this.ready = fetch('api/klod/status').then(r => r.json()).then(s => { this.online = !!s.online; this.settings.model = s.model || ''; this.status = s; ui.mode(this.online, s.reason || s.model); })
       .catch(() => ui.mode(false, 'нет сервера Клода — запустите node mockups/serve.mjs'));
   }
 
   /** Игрок сказал или написал что-то Клоду. */
   async hear(text, speaker = 'Вася') {
     if (!text.trim()) return;
-    this.ui.line(speaker, text, 'p');
+    this.ui.line(speaker, text, 'p'); this.remember_(speaker, text); this.lastTalk = performance.now();
+    if (/помолчи|заткнись|тише,? клод|не болтай/i.test(text)) this.settings.chatty = 0;
+    if (/можешь болтать|поговори со мной|не молчи/i.test(text)) this.settings.chatty = 1;
     this.body.ack?.(speaker);                    // мгновенный кивок и «пип» — без модели
     this.voice.blip();
     await this.turn(`<speech speaker="${esc(speaker)}">${esc(text)}</speech>`);
@@ -66,6 +70,7 @@ export class Klod {
     this.interrupt();
     const ac = new AbortController(); this.busy = ac;
     await this.ready;
+    if (this.online && this.usd >= this.settings.limitUsd) { this.online = false; this.ui.mode(false, `лимит $${this.settings.limitUsd} на сессию исчерпан`); this.say('Бюджет на мысли кончился — перехожу на автономный режим. Хост может поднять лимит в браслете.'); }
     if (!this.online) { this.offline(userContent); this.busy = null; return; }
     if (this.messages.length > 60) this.resetWithSummary();
     this.messages.push({ role: 'user', content: userContent });
@@ -125,7 +130,20 @@ export class Klod {
     return { type: 'tool_result', tool_use_id: call.id, content };
   }
 
-  say(text) { this.ui.line('Клод', text, 'k'); this.voice.feed(text + ' '); this.voice.flush(); }
+  say(text) { this.ui.line('Клод', text, 'k'); this.remember_('Клод', text); this.voice.feed(text + ' '); this.voice.flush(); this.lastTalk = performance.now(); }
+  remember_(who, text) { this.log.push({ who, text }); if (this.log.length > 40) this.log.shift(); }
+
+  /** Рефлекс без модели: мгновенная реплика (угроза, ранение). */
+  reflex(text) { if (this.busy) return; this.say(text); }
+
+  /** Вызывать каждый кадр: байки в тишине по болтливости (вне боя). */
+  tick(inCombat) {
+    const gap = [Infinity, 240000, 140000][this.settings.chatty];
+    if (inCombat || this.busy || this.voice.speaking || performance.now() - this.lastTalk < gap) return;
+    this.lastTalk = performance.now();
+    if (this.online) this.turn('<event>Тишина уже несколько минут, боя нет. Скажи одну короткую фразу по обстановке: наблюдение, шутку или подсказку по квесту. Инструменты не нужны.</event>', { quiet: true });
+    else this.say(BANTER[Math.floor(Math.random() * BANTER.length)]);
+  }
 
   track(u) {
     if (!u) return;
@@ -159,6 +177,14 @@ export class Klod {
     else this.say('Я в автономном режиме и понимаю простые команды: за мной, стой, в укрытие, стреляй, обыщи ящик, подойди, станцуй.');
   }
 }
+
+const BANTER = [
+  'Знаете, что странно? Билборд обещает места в убежище. Я из убежища. Мест там действительно нет.',
+  'Пыль сегодня с привкусом меди. Это не жалоба, просто наблюдение.',
+  'Если что, бензин на заправке — по квесту. Я не тороплю. Почти.',
+  'Маша, ты опять бежишь первой. Я начинаю думать, что это стратегия.',
+  'Вася, твой глушитель сделан из банки Ядер-Колы. Я восхищён и встревожен.',
+];
 
 function validate(call) {
   const i = call.input;

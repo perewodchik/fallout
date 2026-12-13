@@ -125,6 +125,14 @@ export class KlodWorld {
         if (task.t > 2.2) { const got = e.items.splice(0); got.forEach(([n, c]) => this.inventory[n] = (this.inventory[n] || 0) + c); const txt = `обыскал ${e.name}: ${got.map(([n, c]) => `${n} ×${c}`).join(', ')}`; this.log(txt); this.feed?.(`Клод: <b>${txt}</b>`); this.onEvent?.(txt); e.note = 'пусто'; this.task = { mode: 'follow', target: 'p1', distance: 3 }; } }
     }
     else if (task.mode === 'emote') { this.play(task.name === 'dance' ? 'dance' : task.name === 'wave' || task.name === 'salute' ? 'talk' : 'idle'); if ((task.t += dt) > (task.name === 'dance' ? 5 : 2)) this.task = task.prev?.mode === 'emote' ? { mode: 'follow', target: 'p1', distance: 3 } : task.prev; }
+    // рефлекс без модели: предупредить о новой угрозе ближе 25 м
+    for (const e of this.ents.values()) if (e.kind === 'threat' && e.alive !== false) {
+      const d = this.pos(e.id).distanceTo(me);
+      if (d < 25 && !e.warned && (this.warnT ?? 0) <= 0) { const near = [...this.ents.values()].filter(x => x.kind === 'threat' && x.alive !== false && this.pos(x.id).distanceTo(me) < 35); near.forEach(x => x.warned = true); this.warnT = 30; const r = this.rel(this.pos(e.id)); this.onReflex?.(near.length > 1 ? `Гули, ${near.length} штуки! Ближайший ${r.dir}, ${Math.round(d)} метров.` : `Гуль ${r.dir}, ${Math.round(d)} метров!`); }
+      if (d > 32) e.warned = false;
+    }
+    this.warnT = (this.warnT ?? 0) - dt;
+    this.inCombat = this.task.mode === 'attack';
     // защитная стойка: отвечаем на угрозы в 14 м без команды
     if (this.stance !== 'passive' && task.mode !== 'attack' && task.mode !== 'loot' && task.mode !== 'emote') {
       const th = this.nearest('threat'); if (th && this.pos(th.id).distanceTo(me) < (this.stance === 'aggressive' ? 24 : 14)) { this.task = { mode: 'attack', target: th.id, rate: 0.6, auto: true }; this.log(`отстреливаюсь от ${th.name}`); }
