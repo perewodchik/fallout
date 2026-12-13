@@ -18,6 +18,8 @@
       /rooms         WorldRoom (открытый мир), InteriorRoom (интерьеры/миссии), LobbyRoom
       /sim           тик симуляции, физика, ECS-системы
       /ai            мозги NPC, навмеш, восприятие
+        /claude      ИИ-напарник Клод: цикл агента, снимок мира, инструменты, голос (см. systems/claude-companion.md)
+      /building      зоны строительства, проверка опоры, чертежи (см. systems/building.md)
       /quests        движок квестов (state machine из данных)
       /persistence   сохранения, автосейв, миграции версий
       /discovery     mDNS, QR-код ссылки

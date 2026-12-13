@@ -37,6 +37,8 @@
 - [Квесты, диалоги, репутация, карма](docs/systems/quests-dialogue.md)
 - [Интерфейс: HUD, браслет «Пульс-3», меню](docs/systems/ui-hud.md)
 - [ИИ противников и NPC](docs/systems/ai.md)
+- [**Строительство**: базы, лагеря, мебель, точки возрождения, чертежи](docs/systems/building.md)
+- [**Клод — ИИ-напарник с голосом** (Claude): голосовой чат, понимание речи, все действия игрока](docs/systems/claude-companion.md)
 - [Случайные события пустоши](docs/systems/world-events.md)
 
 ### Контент — `docs/content/`
