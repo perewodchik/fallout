@@ -1,0 +1,21 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0}</style>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;700&display=swap" rel="stylesheet">
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.170.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.170.0/examples/jsm/"}}</script></head>
+<body><script type="module">
+import * as THREE from 'three';
+import { renderer } from '../js/core.js';
+import { createPost } from '../js/post.js';
+import { createCharacter } from '../js/character.js';
+import { buildVault } from '../js/world/vault.js';
+document.body.appendChild(renderer.domElement);
+const q = new URLSearchParams(location.search);
+const v = await buildVault(); v.setMode(q.get('mode') || 'calm');
+const cam = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 100);
+cam.position.set(...(q.get('cam') || '0,1.7,7').split(',').map(Number)); cam.lookAt(...(q.get('look') || '0,2.2,-6').split(',').map(Number));
+const a = await createCharacter({ sex: 'm', beard: true, weapon: true, anim: 'aim' }); a.root.position.set(-1.2, 0, 1); a.root.rotation.y = -0.3; v.scene.add(a.root);
+const b = await createCharacter({ sex: 'f', hair: 'Hair_Buns', skin: '#c58c64', trim: '#58d4ff', anim: 'push' }); b.root.position.set(4.6, 0, -9.4); b.root.rotation.y = Math.PI; v.scene.add(b.root);
+const post = createPost(); post.set(v.scene, cam, { bloom: 0.4 });
+const clock = new THREE.Clock();
+function loop() { const dt = clock.getDelta(), t = clock.elapsedTime; a.update(dt); b.update(dt); v.update(t); post.render(t); requestAnimationFrame(loop); }
+loop(); setTimeout(() => window.__ready = true, 1500);
+</script></body></html>

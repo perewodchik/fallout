@@ -1,0 +1,86 @@
+// Точка входа макета: загрузка, экраны, цикл.
+import * as THREE from 'three';
+import { renderer, progress } from './core.js';
+import { createPost } from './post.js';
+import { buildVault } from './world/vault.js';
+import { buildWasteland } from './world/wasteland.js';
+import menuScreen from './screens/menu.js';
+import editorScreen from './screens/editor.js';
+import escapeScreen from './screens/escape.js';
+import hudScreen from './screens/hud.js';
+import pipScreen from './screens/pip.js';
+
+document.getElementById('app').appendChild(renderer.domElement);
+const post = createPost();
+const ctx = { renderer, post, screens: {}, current: null };
+const loading = document.getElementById('loading'), bar = document.getElementById('loadBar');
+progress.onChange = () => { bar.style.width = `${Math.round(100 * progress.done / Math.max(1, progress.total))}%`; };
+const TIPS = [
+  'Совет: вдвоём поднимать друга быстрее, чем ждать, пока он сам встанет. Он не встанет.',
+  'Совет: проверка навыка в диалоге берётся у лучшего из вас двоих — договоритесь о ролях.',
+  'Совет: если ответили по-разному — решает «Монетка судьбы». Проигравший получает утешительный бонус.',
+  'Совет: тандем копится, пока вы рядом. Двойной Прицел-Пульс — лучший способ встретить гулей.',
+];
+document.getElementById('loadTip').textContent = TIPS[Math.floor(Math.random() * TIPS.length)];
+
+const ready = {}, done = {};
+async function initScreen(id) {
+  if (!ready[id]) ready[id] = ctx.screens[id].init().then(() => { done[id] = true; });
+  return ready[id];
+}
+
+let switching = 0;
+async function show(id) {
+  const token = ++switching;
+  const s = ctx.screens[id];
+  document.querySelectorAll('#mocknav button').forEach(b => b.classList.toggle('on', b.dataset.s === id));
+  const needsWaste = id === 'hud' || id === 'pip';
+  if (!done[id] || (id === 'pip' && !done.hud)) loading.classList.remove('hide');
+  if (needsWaste) { await wasteReady; if (id === 'pip') await initScreen('hud'); }
+  await initScreen(id);
+  if (token !== switching) return;
+  ctx.current?.leave?.();
+  document.querySelectorAll('.screen').forEach(el => el.classList.toggle('on', el.id === 's-' + id));
+  ctx.current = s;
+  if (s.background) { ctx.screens[s.background].enter(); }
+  s.enter();
+  const view = s.background ? ctx.screens[s.background] : s;
+  post.set(view.scene, view.camera, { ...view.look, ...(s.background ? s.look : {}) });
+  loading.classList.add('hide');
+  history.replaceState(null, '', '#' + id);
+}
+
+// ---------- запуск ----------
+ctx.vault = await buildVault();
+for (const [id, make] of [['menu', menuScreen], ['editor', editorScreen], ['escape', escapeScreen], ['hud', hudScreen], ['pip', pipScreen]]) ctx.screens[id] = make(ctx);
+const wasteReady = (async () => { ctx.wasteland = await buildWasteland(); })();
+const start = location.hash.slice(1);
+await show(ctx.screens[start] ? start : 'menu');
+// фоном догружаем остальное
+(async () => { for (const id of ['editor', 'escape']) await initScreen(id); await wasteReady; await initScreen('hud'); await initScreen('pip'); window.__allReady = true; })();
+
+document.querySelectorAll('#mocknav button').forEach(b => b.onclick = () => show(b.dataset.s));
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  const map = { 1: 'menu', 2: 'editor', 3: 'escape', 4: 'hud', 5: 'pip' };
+  if (map[e.key] && ctx.current?.id !== 'escape') return show(map[e.key]);
+  if (e.key === 'Tab' && ctx.current?.id === 'hud') { e.preventDefault(); return show('pip'); }
+  if (e.key === 'Tab' && ctx.current?.id === 'pip') { e.preventDefault(); return show('hud'); }
+  ctx.current?.keydown?.(e);
+});
+
+addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight); post.resize();
+  Object.values(ctx.screens).forEach(s => { if (s.camera) { s.camera.aspect = innerWidth / innerHeight; s.camera.updateProjectionMatrix(); } });
+});
+
+const clock = new THREE.Clock();
+let loopErr = false;
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+  const s = ctx.current; if (!s) return;
+  try { s.update(t, dt); if (!s.background) ctx.vault.update(t); }
+  catch (err) { if (!loopErr) console.error(err); loopErr = true; }
+  post.render(t);
+});
+window.__ready = true;

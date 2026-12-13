@@ -1,0 +1,31 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;background:#333}</style>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.170.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.170.0/examples/jsm/"}}</script></head>
+<body><script type="module">
+import * as THREE from 'three';
+import { renderer } from '../js/core.js';
+import { createCharacter } from '../js/character.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+document.body.appendChild(renderer.domElement);
+const q = new URLSearchParams(location.search);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#556');
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+const sun = new THREE.DirectionalLight('#fff', 2); sun.position.set(2, 4, 5); scene.add(sun);
+const cam = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.1, 50);
+const anim = q.get('anim') || 'idle';
+const specs = [
+  { sex: 'm', anim, beard: true }, { sex: 'f', anim, hair: 'Hair_Buns', skin: '#c58c64' },
+  { sex: 'm', anim, hair: 'Hair_Buzzed', skin: '#6e4630', weapon: true, anim: q.get('anim2') || 'pistolIdle' }, { sex: 'm', anim: 'walk', ghoul: true },
+];
+const chars = [];
+for (let i = 0; i < specs.length; i++) {
+  const c = await createCharacter(specs[i]); c.root.position.x = (i - 1.5) * 0.9;
+  if (q.get('back')) c.root.rotation.y = Math.PI;
+  if (q.get('debug')) c.setDebug(true);
+  scene.add(c.root); chars.push(c);
+}
+const y = +(q.get('y') || 1.0), d = +(q.get('d') || 5.2);
+cam.position.set(0, y, d); cam.lookAt(0, y - (q.get('zoom') ? 0 : 0.1), 0);
+const clock = new THREE.Clock();
+function loop() { const dt = clock.getDelta(); chars.forEach(c => c.update(dt)); renderer.render(scene, cam); requestAnimationFrame(loop); }
+loop(); setTimeout(() => window.__ready = true, 800);
+</script></body></html>

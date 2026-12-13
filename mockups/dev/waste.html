@@ -1,0 +1,24 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0}</style>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;700&display=swap" rel="stylesheet">
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.170.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.170.0/examples/jsm/"}}</script></head>
+<body><script type="module">
+import * as THREE from 'three';
+import { renderer } from '../js/core.js';
+import { createPost } from '../js/post.js';
+import { createCharacter } from '../js/character.js';
+import { buildWasteland, roadX, height } from '../js/world/wasteland.js';
+document.body.appendChild(renderer.domElement);
+const q = new URLSearchParams(location.search);
+const w = await buildWasteland();
+const cam = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 1500);
+const px = roadX(0) - 1.2;
+const a = await createCharacter({ sex: 'm', beard: true, weapon: true, anim: 'aim' }); a.root.position.set(px, height(px, 0), 0); a.root.rotation.y = Math.PI + 0.25; w.scene.add(a.root);
+const b = await createCharacter({ sex: 'f', hair: 'Hair_Buns', skin: '#c58c64', trim: '#58d4ff', anim: 'jog' }); b.root.position.set(roadX(-6) + 2, 0.05, -6); b.root.rotation.y = Math.PI - 0.2; w.scene.add(b.root);
+for (let i = 0; i < 3; i++) { const g = await createCharacter({ sex: i == 1 ? 'f' : 'm', ghoul: true, anim: 'walk', animSpeed: 0.6 }); const z = -26 - i * 3, x = roadX(z) - 3 + i * 2.5; g.root.position.set(x, 0.05, z); g.root.rotation.y = 0.1; w.scene.add(g.root); w.g = (w.g || []).concat(g); }
+cam.position.set(...(q.get('cam') || `${px + 1.05},1.78,2.5`).split(',').map(Number)); cam.lookAt(...(q.get('look') || `${roadX(-30) + 3.5},1.0,-30`).split(',').map(Number));
+w.sun.target.position.set(px, 0, -15); w.sun.position.copy(w.sun.target.position).add(new THREE.Vector3(0.80, 0.30, 0.58).normalize().multiplyScalar(80));
+const post = createPost(); post.set(w.scene, cam, { bloom: 0.3, exposure: 1.0 });
+const clock = new THREE.Clock();
+function loop() { const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime; a.update(dt); b.update(dt); (w.g||[]).forEach(g => g.update(dt)); w.update(t, dt); post.render(t); requestAnimationFrame(loop); }
+loop(); setTimeout(() => window.__ready = true, 2000);
+</script></body></html>

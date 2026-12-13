@@ -3,137 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>АТОМНЫЙ УГАР — визуальные макеты</title>
+<title>DUST BUDDIES — макет</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=VT323&family=Russo+One&display=swap" rel="stylesheet">
-<style>
-  :root{
-    --amber:#FFB000; --amber-dim:#a87400; --amber-bg:rgba(30,18,0,.82);
-    --vault-blue:#2F5DA8; --vault-yellow:#E8B83A; --danger:#D9381E; --rad:#7CFF4F;
-  }
-  *{box-sizing:border-box}
-  html,body{margin:0;height:100%;overflow:hidden;background:#0d0f10;color:#eee;font-family:"VT323",ui-monospace,monospace}
-  #app{position:fixed;inset:0}
-  canvas.webgl{position:absolute;inset:0;display:block}
-  #labels{position:absolute;inset:0;pointer-events:none}
-  .label{font:20px "VT323",monospace;color:#fff;text-shadow:0 0 4px #000,0 0 2px #000;padding:0 6px;border-radius:3px;background:rgba(0,0,0,.35);white-space:nowrap}
-  .label .hp{display:block;height:4px;background:#333;margin-top:2px}
-  .label .hp i{display:block;height:100%}
-
-  /* верхние вкладки */
-  #tabs{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:6px;z-index:20}
-  #tabs button{font:22px "VT323",monospace;color:var(--amber);background:rgba(0,0,0,.6);border:1px solid var(--amber-dim);padding:4px 14px;cursor:pointer;letter-spacing:1px}
-  #tabs button.on{background:var(--amber);color:#1a1000}
-  #title{position:absolute;top:12px;left:16px;z-index:20;font:26px "Russo One",sans-serif;color:var(--vault-yellow);text-shadow:2px 2px 0 #1b2f57,0 0 12px rgba(232,184,58,.4);letter-spacing:1px}
-  #title small{display:block;font:16px "VT323",monospace;color:#9ab;letter-spacing:0;text-shadow:none}
-
-  /* ретро-оверлей */
-  #grain{position:absolute;inset:0;pointer-events:none;z-index:5;
-    background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55) 100%);}
-  .view{position:absolute;inset:0;pointer-events:none;z-index:10;display:none}
-  .view.on{display:block}
-  .view .pe{pointer-events:auto}
-
-  /* ===== Лайнап ===== */
-  #lineupCaption{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);text-align:center;color:#cfd8e3;font-size:22px;background:rgba(0,0,0,.45);padding:6px 16px;border-left:3px solid var(--vault-yellow)}
-
-  /* ===== Редактор ===== */
-  .panel{background:linear-gradient(#1c2d4d,#14203a);border:2px solid var(--vault-yellow);box-shadow:0 0 0 3px #0b1426,0 10px 30px rgba(0,0,0,.6);color:#e9eef6}
-  .panel h2{margin:0;padding:6px 12px;font:20px "Russo One",sans-serif;background:var(--vault-yellow);color:#1b2f57;letter-spacing:1px}
-  #edLeft{position:absolute;left:16px;top:70px;bottom:16px;width:330px;overflow:auto}
-  #edRight{position:absolute;right:16px;top:70px;bottom:16px;width:340px;overflow:auto}
-  .row{padding:6px 12px;border-bottom:1px dashed rgba(232,184,58,.25)}
-  .row label{display:flex;justify-content:space-between;font-size:20px;color:#bcd}
-  .row input[type=range]{width:100%;accent-color:var(--vault-yellow)}
-  .row select,.row input[type=text]{width:100%;font:20px "VT323",monospace;background:#0b1426;color:#fff;border:1px solid #47648f;padding:2px 6px}
-  .sw{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
-  .sw b{width:24px;height:24px;border:2px solid #0b1426;cursor:pointer;display:block}
-  .sw b.on{outline:2px solid var(--vault-yellow)}
-  .chk{display:flex;gap:12px;flex-wrap:wrap;font-size:20px}
-  .btns{display:flex;gap:8px;padding:10px 12px}
-  .btn{flex:1;font:20px "VT323",monospace;background:#0b1426;color:var(--vault-yellow);border:1px solid var(--vault-yellow);padding:4px;cursor:pointer}
-  .btn:hover{background:var(--vault-yellow);color:#0b1426}
-  .stat{display:grid;grid-template-columns:52px 1fr 26px 30px 26px;align-items:center;gap:6px;padding:3px 12px;font-size:21px}
-  .stat .bar{height:12px;background:#0b1426;border:1px solid #47648f;position:relative}
-  .stat .bar i{position:absolute;inset:0 auto 0 0;background:var(--vault-yellow)}
-  .stat button{font:20px "VT323";width:26px;background:#0b1426;color:#fff;border:1px solid #47648f;cursor:pointer}
-  .stat span{text-align:center}
-  .pool{padding:6px 12px;font-size:22px;color:var(--vault-yellow)}
-  .derived{padding:4px 12px 8px;font-size:19px;color:#9fb6d6;columns:2}
-  .skills{padding:4px 12px;font-size:19px}
-  .skills div{display:flex;justify-content:space-between;cursor:pointer;padding:1px 4px}
-  .skills div.tag{background:rgba(232,184,58,.2);color:var(--vault-yellow)}
-  .hint{font-size:17px;color:#8aa;padding:4px 12px}
-
-  /* ===== HUD ===== */
-  #hud{font-family:"VT323",monospace;color:var(--amber);text-shadow:0 0 6px rgba(255,176,0,.5)}
-  #compass{position:absolute;top:58px;left:50%;transform:translateX(-50%);width:640px;height:34px;border-bottom:2px solid var(--amber);overflow:hidden;background:linear-gradient(90deg,transparent,rgba(0,0,0,.35) 15%,rgba(0,0,0,.35) 85%,transparent)}
-  #compass .strip{position:absolute;top:4px;white-space:nowrap;font-size:22px;left:0}
-  #compass .mk{position:absolute;top:2px;font-size:20px}
-  #party{position:absolute;top:110px;left:16px;display:flex;flex-direction:column;gap:8px}
-  .pm{display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.4);padding:4px 10px 4px 4px;border-left:4px solid}
-  .pm .face{width:36px;height:36px;border:1px solid var(--amber);display:grid;place-items:center;font-size:22px;background:rgba(255,176,0,.1)}
-  .pm .nm{font-size:20px;line-height:1}
-  .pm .b{width:120px;height:7px;background:rgba(255,176,0,.2);margin-top:3px}
-  .pm .b i{display:block;height:100%;background:var(--amber)}
-  .pm.down .nm{color:var(--danger);animation:blink 1s infinite}
-  @keyframes blink{50%{opacity:.35}}
-  #cross{position:absolute;left:50%;top:50%;width:26px;height:26px;transform:translate(-50%,-50%)}
-  #cross:before,#cross:after{content:"";position:absolute;background:var(--amber);box-shadow:0 0 4px var(--amber)}
-  #cross:before{left:12px;top:0;width:2px;height:8px;box-shadow:0 18px 0 var(--amber)}
-  #cross:after{top:12px;left:0;height:2px;width:8px;box-shadow:18px 0 0 var(--amber)}
-  #bl{position:absolute;left:16px;bottom:16px;width:330px}
-  .meter{display:flex;align-items:center;gap:8px;font-size:22px}
-  .meter .t{width:36px}
-  .meter .seg{flex:1;height:14px;display:flex;gap:2px}
-  .meter .seg i{flex:1;background:var(--amber);opacity:.95}
-  .meter .seg i.off{opacity:.15}
-  #status{display:flex;gap:10px;margin-top:6px;font-size:20px}
-  #status span{border:1px solid var(--amber);padding:0 6px}
-  #status .rad{color:var(--rad);border-color:var(--rad);text-shadow:0 0 6px var(--rad)}
-  #br{position:absolute;right:16px;bottom:16px;text-align:right}
-  #br .ammo{font-size:54px;line-height:.9}
-  #br .ammo small{font-size:28px;opacity:.7}
-  #br .wname{font-size:22px}
-  #radio{position:absolute;top:58px;right:16px;font-size:20px;text-align:right}
-  #radio .eq{display:inline-flex;gap:2px;align-items:flex-end;height:14px;margin-right:6px}
-  #radio .eq i{width:3px;background:var(--amber);animation:eq .6s infinite alternate}
-  @keyframes eq{from{height:3px}to{height:14px}}
-  #feed{position:absolute;top:100px;right:16px;font-size:19px;text-align:right;color:#ffd38a}
-  #notify{position:absolute;left:16px;bottom:150px;font-size:21px}
-  #notify div{background:rgba(0,0,0,.45);padding:2px 8px;margin-top:4px;border-left:3px solid var(--amber);animation:slide .4s}
-  @keyframes slide{from{transform:translateX(-30px);opacity:0}}
-  #minimap{position:absolute;right:16px;bottom:120px;width:170px;height:170px;border:2px solid var(--amber);border-radius:50%;background:rgba(20,12,0,.55);overflow:hidden}
-  #minimap canvas{width:100%;height:100%}
-  #keys{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);font-size:18px;color:#ffcf6e;opacity:.85;text-align:center}
-  #keys b{border:1px solid var(--amber);padding:0 5px;margin:0 2px}
-  #sub{position:absolute;bottom:105px;max-width:640px;text-align:center;left:50%;transform:translateX(-50%);font-size:24px;color:#fff;text-shadow:0 0 4px #000;background:rgba(0,0,0,.35);padding:2px 10px}
-  #sub b{color:#9fd3ff}
-
-  /* ===== Браслет ===== */
-  #pipwrap{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.35)}
-  #pip{width:min(980px,94vw);height:min(640px,84vh);border-radius:26px;padding:22px;background:linear-gradient(145deg,#5b5f55,#2c2f2a 60%,#1c1e1b);box-shadow:inset 0 2px 0 rgba(255,255,255,.15),0 20px 60px rgba(0,0,0,.8);position:relative;pointer-events:auto}
-  #pip .brand{position:absolute;bottom:4px;left:30px;font:15px "Russo One";color:#c9c2a3;letter-spacing:3px}
-  #pip .knob{position:absolute;right:-18px;top:40%;width:34px;height:80px;border-radius:8px;background:linear-gradient(90deg,#3a3d36,#6b6f63,#3a3d36)}
-  #screen{position:relative;height:100%;border-radius:18px;overflow:hidden;background:radial-gradient(ellipse at center,#2a1a00 0%,#120b00 75%,#050300 100%);color:var(--amber);text-shadow:0 0 6px rgba(255,176,0,.7);box-shadow:inset 0 0 60px rgba(0,0,0,.9)}
-  #screen:after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.25) 0 1px,transparent 1px 3px);animation:flick 4s infinite}
-  @keyframes flick{0%,100%{opacity:.9}50%{opacity:1}52%{opacity:.75}}
-  #pipTabs{display:flex;justify-content:center;gap:26px;font-size:30px;padding:12px 0 4px;border-bottom:2px solid var(--amber);margin:0 22px}
-  #pipTabs span{cursor:pointer;opacity:.55}
-  #pipTabs span.on{opacity:1;border:2px solid var(--amber);border-bottom:none;padding:0 10px;margin-bottom:-2px;background:#120b00}
-  #pipSub{display:flex;justify-content:center;gap:22px;font-size:22px;padding:6px 0;opacity:.85}
-  #pipSub span.on{text-decoration:underline}
-  #pipBody{display:grid;grid-template-columns:1.1fr 1fr;gap:22px;padding:6px 30px;height:calc(100% - 130px)}
-  .pipList div{font-size:24px;padding:0 8px;display:flex;justify-content:space-between}
-  .pipList div.sel{background:var(--amber);color:#120b00;text-shadow:none}
-  .pipInfo{font-size:22px}
-  .pipInfo .big{font-size:30px}
-  .pipInfo table{width:100%;border-collapse:collapse}
-  .pipInfo td{border-bottom:1px solid rgba(255,176,0,.25);padding:2px 4px}
-  .pipInfo td:last-child{text-align:right}
-  #pipFoot{position:absolute;bottom:10px;left:22px;right:22px;display:flex;justify-content:space-between;font-size:22px;border-top:2px solid var(--amber);padding-top:4px}
-  #vitruv{display:block;margin:0 auto}
-</style>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&family=Roboto+Condensed:wght@400;500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/ui.css">
 <script type="importmap">
 { "imports": {
   "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
@@ -142,701 +15,145 @@
 </script>
 </head>
 <body>
-<div id="app">
-  <div id="title">АТОМНЫЙ УГАР<small>визуальные макеты · концепт</small></div>
-  <div id="tabs">
-    <button data-v="lineup" class="on">БАНДА</button>
-    <button data-v="editor">РЕДАКТОР</button>
-    <button data-v="hud">HUD · ПУСТОШЬ</button>
-    <button data-v="pip">БРАСЛЕТ «ПУЛЬС-3»</button>
-  </div>
-  <div id="labels"></div>
-  <div id="grain"></div>
+<div id="app"></div>
 
-  <!-- ЛАЙНАП -->
-  <div class="view on" id="v-lineup">
-    <div id="lineupCaption">Жители Убежища 77 в день побега · мышь — вращать камеру, колесо — зум</div>
-  </div>
-
-  <!-- РЕДАКТОР -->
-  <div class="view" id="v-editor">
-    <div id="edLeft" class="panel pe">
-      <h2>ВНЕШНОСТЬ</h2>
-      <div class="row"><label>Тип фигуры <span id="o_body_v"></span></label><input type="range" id="o_body" min="0" max="1" step="0.01" value="0.2"></div>
-      <div class="row"><label>Рост <span id="o_height_v"></span></label><input type="range" id="o_height" min="0.9" max="1.1" step="0.01" value="1"></div>
-      <div class="row"><label>Комплекция <span id="o_build_v"></span></label><input type="range" id="o_build" min="0" max="1" step="0.01" value="0.4"></div>
-      <div class="row"><label>Размер головы <span id="o_head_v"></span></label><input type="range" id="o_head" min="0.9" max="1.25" step="0.01" value="1.05"></div>
-      <div class="row"><label>Тон кожи</label><div class="sw" id="o_skin"></div></div>
-      <div class="row"><label>Причёска</label>
-        <select id="o_hair"><option value="pompadour">Помпадур</option><option value="bob">Каре 50-х</option><option value="buzz">Ёжик</option><option value="mohawk">Ирокез</option><option value="ponytail">Хвост</option><option value="bald">Лысый</option></select></div>
-      <div class="row"><label>Цвет волос</label><div class="sw" id="o_hairc"></div></div>
-      <div class="row"><label>Растительность</label>
-        <select id="o_beard"><option value="none">Нет</option><option value="stubble">Щетина</option><option value="mustache">Усы «Шериф»</option><option value="beard">Борода</option></select></div>
-      <h2>КОМБИНЕЗОН</h2>
-      <div class="row"><label>Цвет окантовки (цвет игрока)</label><div class="sw" id="o_trim"></div></div>
-      <div class="row"><label>Номер убежища</label><input type="text" id="o_num" value="77" maxlength="3"></div>
-      <div class="row"><label>Снаряжение</label>
-        <div class="chk"><label><input type="checkbox" id="o_armor"> наплечник</label><label><input type="checkbox" id="o_pack"> рюкзак</label><label><input type="checkbox" id="o_goggles"> очки-консервы</label></div></div>
-      <div class="btns"><button class="btn" id="b_rand">СЛУЧАЙНО</button><button class="btn" id="b_chaos">ХАОС</button></div>
-    </div>
-    <div id="edRight" class="panel pe">
-      <h2>ПРОФИЛЬ</h2>
-      <div class="pool">Свободные очки: <b id="pool">5</b></div>
-      <div id="stats"></div>
-      <div class="derived" id="derived"></div>
-      <h2>НАВЫКИ · выберите 3 профильных</h2>
-      <div class="skills" id="skills"></div>
-      <div class="hint">В коопе проверка навыка берётся у лучшего игрока рядом — собирайте разные роли.</div>
-      <div class="btns"><button class="btn">ПРЕДЫСТОРИЯ ▸</button><button class="btn">ГОТОВ ✔</button></div>
-    </div>
-  </div>
-
-  <!-- HUD -->
-  <div class="view" id="v-hud"><div id="hud">
-    <div id="compass"><div class="strip" id="cstrip"></div></div>
-    <div id="radio"><span class="eq"><i></i><i style="animation-delay:.2s"></i><i style="animation-delay:.4s"></i><i style="animation-delay:.1s"></i></span>♪ ВОЛНА ПУСТОШИ · 96.6</div>
-    <div id="feed">Вася задавил Петю. Снова.<br>Маша ▸ [10мм] ▸ Рейдер<br><span style="color:var(--rad)">☢ Радиобуря через 3 мин</span></div>
-    <div id="party">
-      <div class="pm" style="border-color:#E8B83A"><div class="face">☺</div><div><div class="nm">ВАСЯ «Руль»</div><div class="b"><i style="width:72%"></i></div></div></div>
-      <div class="pm down" style="border-color:#D9381E"><div class="face">✚</div><div><div class="nm">ПЕТЯ — НОКДАУН 0:21</div><div class="b"><i style="width:4%"></i></div></div></div>
-      <div class="pm" style="border-color:#5CE1FF"><div class="face">☻</div><div><div class="nm">МАША «Док»</div><div class="b"><i style="width:100%"></i></div></div></div>
-    </div>
-    <div id="cross"></div>
-    <div id="notify"><div>+25 крышек</div><div>Квест обновлён: «Пожарный пикап» — найти аккумулятор</div><div>Навык «Взлом» +1</div></div>
-    <div id="bl">
-      <div class="meter"><span class="t">ХП</span><div class="seg" id="hpSeg"></div></div>
-      <div class="meter" style="margin-top:4px"><span class="t">ОД</span><div class="seg" id="apSeg"></div></div>
-      <div id="status"><span class="rad">☢ 120 РАД</span><span>[СКРЫТ]</span><span>⚠ НОГА</span></div>
-    </div>
-    <div id="minimap"><canvas id="mm" width="170" height="170"></canvas></div>
-    <div id="br"><div class="wname">Пистолет охраны 10мм ◆ мод: глушитель</div><div class="ammo">12<small> / 84</small></div><div>Гранаты ▣ 3 · Стимуляторы ✚ 5</div></div>
-    <div id="sub"><b>DJ Кривой Лёня:</b> «...а ребята в синих пижамах опять что-то взорвали у Солнечных Холмов!»</div>
-    <div id="keys"><b>Q</b> Прицел-Пульс <b>E</b> поднять друга <b>Z</b> пинг <b>B</b> эмоции <b>Tab</b> браслет</div>
-  </div></div>
-
-  <!-- БРАСЛЕТ -->
-  <div class="view" id="v-pip"><div id="pipwrap"><div id="pip">
-    <div id="screen">
-      <div id="pipTabs"><span data-p="stat" class="on">СТАТ</span><span data-p="inv">ВЕЩИ</span><span data-p="data">ДАННЫЕ</span><span data-p="gang">БАНДА</span><span data-p="garage">ГАРАЖ</span></div>
-      <div id="pipSub"></div>
-      <div id="pipBody"></div>
-      <div id="pipFoot"><span>УР 7 ▮▮▮▮▮▮▯▯▯ 64%</span><span>ХП 160/180</span><span>ОД 88/88</span><span>КРЫШКИ 1 245</span><span>ВЕС 96/210</span></div>
-    </div>
-    <div class="knob"></div>
-    <div class="brand">КУПОЛ-ТЕХНИКА · ПУЛЬС-3</div>
-  </div></div></div>
+<!-- ЗАГРУЗКА -->
+<div id="loading">
+  <div class="logo big"><span class="atom"></span>DUST BUDDIES<small>a wasteland co-op</small></div>
+  <div class="bar"><i id="loadBar"></i></div>
+  <div class="tip" id="loadTip">Совет: вдвоём поднимать друга быстрее, чем ждать, пока он сам встанет. Он не встанет.</div>
 </div>
 
-<script type="module">
-import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+<!-- НАВИГАЦИЯ МАКЕТА (не часть игры) -->
+<nav id="mocknav">
+  <span class="cap">МАКЕТ</span>
+  <button data-s="menu"><kbd>1</kbd>Меню и лобби</button>
+  <button data-s="editor"><kbd>2</kbd>Редактор</button>
+  <button data-s="escape"><kbd>3</kbd>Убежище · диалог</button>
+  <button data-s="hud"><kbd>4</kbd>Пустошь · HUD</button>
+  <button data-s="pip"><kbd>5</kbd>Браслет</button>
+</nav>
 
-// ---------- базовая установка ----------
-const app = document.getElementById('app');
-const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
-renderer.domElement.className = 'webgl';
-app.prepend(renderer.domElement);
+<!-- 1. ГЛАВНОЕ МЕНЮ + ЛОББИ -->
+<section class="screen" id="s-menu">
+  <div class="logo"><span class="atom"></span>DUST BUDDIES<small>a wasteland co-op</small></div>
+  <ul class="mainmenu">
+    <li class="on">Продолжить <em>«Пожарный пикап» · 3 ч 12 мин</em></li>
+    <li>Новая игра</li>
+    <li>Подключиться к другу</li>
+    <li>Персонажи</li>
+    <li>Настройки</li>
+    <li>Выход</li>
+  </ul>
+  <aside class="panel lobby">
+    <header>ЛОББИ <span class="tag ok">ДУЭТ</span></header>
+    <div class="slot me"><b class="dot" style="--c:#e8b83a"></b><div><strong>Вася «Руль»</strong><span>Хост · ур. 7 · Водитель</span></div><span class="tag ok">ГОТОВ</span></div>
+    <div class="slot"><b class="dot" style="--c:#58d4ff"></b><div><strong>Маша «Док»</strong><span>192.168.1.14 · ур. 7 · Медик</span></div><span class="tag ok">ГОТОВА</span></div>
+    <div class="slot empty"><b class="dot"></b><div><strong>Свободно</strong><span>до 4 игроков · враги ×1.25 за каждого</span></div><span class="tag">+</span></div>
+    <div class="host">
+      <canvas id="qr" width="84" height="84"></canvas>
+      <div><div class="addr">http://192.168.1.10:7777</div><div class="muted">Код комнаты <b>4821</b> · пинг 2 мс · LAN</div><div class="muted">Напарник открывает ссылку в браузере — и всё.</div></div>
+    </div>
+    <div class="opts">
+      <label><input type="checkbox" checked> Огонь по своим: только взрывы и машины</label>
+      <label><input type="checkbox"> Мутатор: большие головы</label>
+    </div>
+    <button class="btn primary">НАЧАТЬ <kbd>Enter</kbd></button>
+  </aside>
+  <footer class="hints"><span><kbd>↑</kbd><kbd>↓</kbd> выбор</span><span><kbd>Enter</kbd> подтвердить</span><span><kbd>Esc</kbd> назад</span><span class="ver">v0.1 · макет · CC0-ассеты: Quaternius, Poly Haven</span></footer>
+</section>
 
-const pmrem = new THREE.PMREMGenerator(renderer);
-const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-const labelRenderer = new CSS2DRenderer({ element: document.getElementById('labels') });
-labelRenderer.setSize(innerWidth, innerHeight);
+<!-- 2. РЕДАКТОР -->
+<section class="screen" id="s-editor">
+  <header class="topbar"><span class="crumb">НОВЫЙ ЖИТЕЛЬ · МЕДОТСЕК УБЕЖИЩА 77</span><span class="muted">Доктор Мирский: «Ну-с, посмотрим, кем вы выросли».</span></header>
+  <div class="edwrap">
+    <nav class="rail" id="edRail">
+      <button data-p="body" class="on"><i>⚲</i>Тело</button>
+      <button data-p="hair"><i>✂</i>Волосы</button>
+      <button data-p="suit"><i>⚙</i>Комбинезон</button>
+      <button data-p="special"><i>★</i>ПРОФИЛЬ</button>
+      <button data-p="skills"><i>☰</i>Навыки</button>
+      <button data-p="bg"><i>✎</i>Предыстория</button>
+    </nav>
+    <div class="panel edpanel" id="edPanel"></div>
+  </div>
+  <aside class="panel edside">
+    <header>ЖИТЕЛЬ</header>
+    <div class="row"><input id="edName" value="Вася «Руль»" maxlength="22"></div>
+    <div class="derived" id="edDerived"></div>
+    <header>НАПАРНИК</header>
+    <div class="partner"><div class="view3d" id="partnerView"></div><div><strong>Маша «Док»</strong><span class="muted">выбирает навыки…</span><span class="tag warn">НЕ ГОТОВА</span></div></div>
+    <button class="btn primary">ГОТОВ <kbd>Enter</kbd></button>
+  </aside>
+  <footer class="hints"><span><kbd>ЛКМ</kbd> тянуть — вращать</span><span><kbd>Колесо</kbd> зум</span><span><kbd>F</kbd> лицо / в рост</span><span><kbd>R</kbd> случайно</span><span><kbd>Tab</kbd> раздел</span><span><kbd>Enter</kbd> готов</span></footer>
+</section>
 
-const composer = new EffectComposer(renderer);
-const renderPass = new RenderPass(new THREE.Scene(), new THREE.PerspectiveCamera());
-composer.addPass(renderPass);
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.35, 0.5, 0.86);
-composer.addPass(bloom);
-composer.addPass(new OutputPass());
+<!-- 3. УБЕЖИЩЕ: ДИАЛОГ ВО ВРЕМЯ ПОБЕГА -->
+<section class="screen" id="s-escape">
+  <div class="objective"><b>ПОБЕГ ИЗ УБЕЖИЩА 77</b><span>□ Открыть гермодверь · Маша держит рычаг <em id="leverT">0:14</em></span><span>□ Не дать охране сорвать рычаг</span></div>
+  <div class="dialog panel">
+    <div class="who"><strong>Офицер Хват</strong><span>Начальник охраны · Убежище 77</span></div>
+    <p class="line">«Опустите оружие, дети. Смотритель велел никого не выпускать. Снаружи — смерть. Я сам видел… ну, на плёнке».</p>
+    <ol class="choices">
+      <li class="check ok"><kbd>1</kbd><span>[Красноречие 40 ✔] «Плёнку снимали в 2077-м. Ты двести лет охраняешь кино, Хват».</span></li>
+      <li class="check fail"><kbd>2</kbd><span>[Сила 7 ✖ у вас 5] «Отойди, или я вынесу тебя вместе с дверью».</span></li>
+      <li><kbd>3</kbd><span>«Некогда. Маша, тяни!» <em>(бой)</em></span></li>
+      <li class="duo"><kbd>4</kbd><span><b>Маша встревает</b> [Медицина 35 ✔] «Хват, у тебя пятый год тремор. Снаружи есть лекарства. Здесь — нет».</span></li>
+    </ol>
+    <div class="vote"><span>Напарник выбрал:</span><b class="pick" style="--c:#58d4ff">4</b><span class="muted">Разные ответы → «Монетка судьбы»</span><span class="timer" id="voteT">0:09</span></div>
+  </div>
+  <footer class="hints"><span><kbd>1</kbd>–<kbd>4</kbd> ответ</span><span><kbd>Z</kbd> подсказать напарнику</span><span><kbd>Space</kbd> пропустить реплику</span></footer>
+</section>
 
-// ---------- утилиты ----------
-const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.75, metalness: 0.05, ...o });
-function canvasTex(w, h, draw) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
-  draw(c.getContext('2d'), w, h);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
-}
-function mesh(geo, mat, x = 0, y = 0, z = 0, parent) {
-  const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
-  if (parent) parent.add(m); return m;
-}
-const rnd = (a, b) => a + Math.random() * (b - a);
-const pick = a => a[Math.floor(Math.random() * a.length)];
+<!-- 4. HUD -->
+<section class="screen" id="s-hud">
+  <div class="compass"><div class="strip" id="compassStrip"></div><i class="needle"></i></div>
+  <div class="partnercard">
+    <div class="face" id="pFace"></div>
+    <div><strong>Маша «Док»</strong><div class="hpbar"><i style="width:82%"></i></div><span class="muted">12 м · бежит к заправке</span></div>
+  </div>
+  <div class="tandem"><span>ТАНДЕМ</span><div class="tbar"><i></i></div><span class="muted"><kbd>Q</kbd>+<kbd>Q</kbd> двойной Пульс</span></div>
+  <div class="tracker">
+    <b>ПОЖАРНЫЙ ПИКАП</b>
+    <span class="done">✔ Найти колесо</span>
+    <span>□ Аккумулятор — школа, каб. физики</span>
+    <span>□ Бензин — заправка «Атом-Ойл» <em>140 м</em></span>
+    <b class="side">ПОБОЧНОЕ · Пропавший брамин</b>
+  </div>
+  <div class="feed" id="feed"></div>
+  <div class="crosshair"><i></i><i></i><i></i><i></i></div>
+  <div class="hitinfo">Гуль-бродяга · ур. 4 <div class="ehp"><i style="width:64%"></i></div></div>
+  <div class="interact"><kbd>E</kbd> Обыскать: <b>Армейский ящик</b> <span class="muted">· ваш лут, у Маши свой</span></div>
+  <div class="vitals">
+    <div class="meter"><label>ХП</label><div class="segs" id="hpSegs"></div><span>148/180</span></div>
+    <div class="meter ap"><label>ОД</label><div class="segs" id="apSegs"></div><span>64/88</span></div>
+    <div class="status"><span class="rad">☢ 120</span><span>⚠ левая рука</span><span>СКРЫТ</span></div>
+  </div>
+  <div class="radar"><canvas id="radar" width="200" height="200"></canvas><span class="radio">♪ Волна Пустоши · 96.6</span></div>
+  <div class="weapon"><div class="wname">Пистолет охраны 10мм <span class="muted">· глушитель</span></div><div class="ammo">12<small>/84</small></div><div class="muted">▣ гранаты 3 · ✚ стимуляторы 5</div></div>
+  <div class="subtitle"><b>DJ Кривой Лёня:</b> «…а синие пижамы снова у шоссе. Гули, прячьтесь — эти двое стреляют по всему, что шевелится».</div>
+  <footer class="hints"><span><kbd>Q</kbd> Прицел-Пульс</span><span><kbd>E</kbd> действие</span><span><kbd>Z</kbd> пинг</span><span><kbd>B</kbd> эмоции</span><span><kbd>Tab</kbd> браслет</span><span><kbd>V</kbd> вид</span></footer>
+</section>
 
-// ---------- ПЕРСОНАЖ ----------
-const SKINS = ['#f3d2b8', '#e8b894', '#d49a6a', '#b87a4b', '#8d5a3b', '#5e3b26', '#9aa27a'];
-const HAIRC = ['#1b1410', '#3b2414', '#6b3e1f', '#a8692e', '#d9b36a', '#e6e0d0', '#b23a2a', '#3a6fd8'];
-const TRIMS = ['#E8B83A', '#E05A2B', '#5CE1FF', '#7CFF4F', '#F06BD0', '#FFFFFF'];
+<!-- 5. БРАСЛЕТ -->
+<section class="screen" id="s-pip">
+  <div class="pip">
+    <div class="bezel">
+      <div class="crt">
+        <nav class="ptabs" id="pTabs">
+          <span data-t="stat" class="on">СТАТ</span><span data-t="inv">ВЕЩИ</span><span data-t="data">ДАННЫЕ</span><span data-t="duo">ДУЭТ</span><span data-t="radio">РАДИО</span>
+        </nav>
+        <div class="psub" id="pSub"></div>
+        <div class="pbody" id="pBody"></div>
+        <footer class="pfoot"><span>УР 7 ▮▮▮▮▮▮▯▯▯▯ 64%</span><span>ХП 148/180</span><span>ОД 64/88</span><span>КРЫШКИ 1 245</span><span>ВЕС 96/210</span><span>17:42 · 13.10.2297</span></footer>
+      </div>
+      <div class="knobs"><i></i><i></i></div>
+      <div class="brand">КУПОЛ-ТЕХНИКА · ПУЛЬС-3</div>
+    </div>
+  </div>
+  <footer class="hints"><span><kbd>Q</kbd><kbd>E</kbd> разделы</span><span><kbd>Enter</kbd> использовать</span><span><kbd>R</kbd> передать напарнику</span><span><kbd>Tab</kbd> закрыть</span><span class="muted">мир не на паузе — напарник видит, что вы в браслете</span></footer>
+</section>
 
-function numberTex(num, trim) {
-  return canvasTex(256, 256, (g, w, h) => {
-    g.clearRect(0, 0, w, h);
-    g.fillStyle = trim; g.font = 'bold 150px "Russo One", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.lineWidth = 10; g.strokeStyle = '#1b2f57'; g.strokeText(num, w / 2, h / 2 + 8); g.fillText(num, w / 2, h / 2 + 8);
-  });
-}
-function patchTex(trim) {
-  return canvasTex(128, 128, (g, w, h) => {
-    g.fillStyle = '#1b2f57'; g.beginPath(); g.arc(64, 64, 60, 0, 7); g.fill();
-    g.strokeStyle = trim; g.lineWidth = 6; g.stroke();
-    g.strokeStyle = trim; g.lineWidth = 4;
-    for (let i = 0; i < 3; i++) { g.save(); g.translate(64, 64); g.rotate(i * Math.PI / 3); g.beginPath(); g.ellipse(0, 0, 38, 13, 0, 0, 7); g.stroke(); g.restore(); }
-    g.fillStyle = trim; g.beginPath(); g.arc(64, 64, 8, 0, 7); g.fill();
-  });
-}
-
-function makeCharacter(o = {}) {
-  o = Object.assign({ body: 0.2, height: 1, build: 0.4, head: 1.05, skin: SKINS[1], hair: 'pompadour', hairc: HAIRC[1], beard: 'none',
-    trim: TRIMS[0], num: '77', suit: '#3767b8', armor: false, pack: false, goggles: false, ghoul: false, name: null }, o);
-  const root = new THREE.Group();
-  const rig = new THREE.Group(); root.add(rig);
-  rig.scale.setScalar(o.height);
-
-  const fem = o.body, bld = o.build;
-  const suit = std(o.suit, { roughness: 0.82 });
-  const trimM = std(o.trim, { roughness: 0.5 });
-  const skin = std(o.skin, { roughness: 0.6 });
-  const dark = std('#2a2622', { roughness: 0.9 });
-  const leather = std('#5a3a22', { roughness: 0.85 });
-  const hairM = std(o.hairc, { roughness: 0.95 });
-
-  const shW = THREE.MathUtils.lerp(0.25, 0.21, fem) + bld * 0.05;  // плечи
-  const hipW = THREE.MathUtils.lerp(0.10, 0.12, fem) + bld * 0.02;
-
-  // ноги
-  const legs = [];
-  for (const s of [-1, 1]) {
-    const hip = new THREE.Group(); hip.position.set(s * hipW, 0.95, 0); rig.add(hip);
-    mesh(new THREE.CapsuleGeometry(0.085 + bld * 0.02, 0.36, 6, 12), suit, 0, -0.24, 0, hip);
-    const knee = new THREE.Group(); knee.position.y = -0.46; hip.add(knee);
-    mesh(new THREE.CapsuleGeometry(0.075 + bld * 0.015, 0.32, 6, 12), suit, 0, -0.2, 0, knee);
-    mesh(new THREE.CylinderGeometry(0.09, 0.095, 0.16, 12), dark, 0, -0.36, 0.0, knee);       // голенище
-    mesh(new THREE.BoxGeometry(0.15, 0.09, 0.27), dark, 0, -0.43, 0.05, knee);                // ботинок
-    legs.push({ hip, knee });
-  }
-  // таз и торс
-  mesh(new THREE.CapsuleGeometry(0.12 + hipW * 0.35, 0.06, 6, 14), suit, 0, 1.0, 0, rig).scale.set(1.05, 1, 0.75);
-  const torso = new THREE.Group(); torso.position.y = 1.0; rig.add(torso);
-  const chest = mesh(new THREE.CapsuleGeometry(0.19, 0.3, 8, 16), suit, 0, 0.27, 0, torso);
-  chest.scale.set((shW / 0.23) * (1 + bld * 0.1), 1, 0.72 + bld * 0.08 + fem * 0.04);
-  mesh(new THREE.TorusGeometry(0.17 + bld * 0.02, 0.025, 8, 24), leather, 0, 0.02, 0, torso).rotation.x = Math.PI / 2; // ремень
-  mesh(new THREE.BoxGeometry(0.06, 0.05, 0.02), std('#c9b26a', { metalness: 0.8, roughness: 0.3 }), 0, 0.02, 0.15, torso); // пряжка
-  mesh(new THREE.BoxGeometry(0.035, 0.42, 0.01), trimM, 0, 0.28, 0.145 + bld * 0.01, torso);   // молния-полоса
-  const collar = mesh(new THREE.TorusGeometry(0.085, 0.025, 8, 20), trimM, 0, 0.53, 0, torso); collar.rotation.x = Math.PI / 2;
-  // номер на спине
-  const numPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.26), new THREE.MeshStandardMaterial({ map: numberTex(o.num, o.trim), transparent: true, roughness: 0.8 }));
-  numPlane.position.set(0, 0.32, -0.155 - bld * 0.015); numPlane.rotation.y = Math.PI; torso.add(numPlane);
-  const patch = new THREE.Mesh(new THREE.CircleGeometry(0.045, 24), new THREE.MeshStandardMaterial({ map: patchTex(o.trim), roughness: 0.7 }));
-  patch.position.set(0.09, 0.4, 0.146 + bld * 0.01); torso.add(patch);
-
-  // руки
-  const arms = [];
-  for (const s of [-1, 1]) {
-    const sh = new THREE.Group(); sh.position.set(s * shW * (1 + bld * 0.1), 0.47, 0); torso.add(sh);
-    mesh(new THREE.SphereGeometry(0.08 + bld * 0.015, 12, 10), suit, 0, 0, 0, sh);
-    mesh(new THREE.CapsuleGeometry(0.06 + bld * 0.015, 0.24, 6, 10), suit, 0, -0.16, 0, sh);
-    const el = new THREE.Group(); el.position.y = -0.32; sh.add(el);
-    mesh(new THREE.CapsuleGeometry(0.052 + bld * 0.012, 0.2, 6, 10), suit, 0, -0.13, 0, el);
-    const cuff = mesh(new THREE.TorusGeometry(0.055 + bld * 0.012, 0.016, 6, 16), trimM, 0, -0.25, 0, el); cuff.rotation.x = Math.PI / 2;
-    mesh(new THREE.SphereGeometry(0.055, 10, 8), dark, 0, -0.3, 0.01, el).scale.set(0.9, 1.2, 0.7); // перчатка
-    if (s === 1) { // браслет на левой руке персонажа (смотрим со спины — левая = +x)
-      mesh(new THREE.BoxGeometry(0.11, 0.12, 0.1), std('#4a4d44', { metalness: 0.6, roughness: 0.4 }), 0, -0.16, 0.01, el);
-      mesh(new THREE.PlaneGeometry(0.07, 0.06), new THREE.MeshStandardMaterial({ color: '#FFB000', emissive: '#FFB000', emissiveIntensity: 1.6 }), 0.0, -0.16, 0.062, el);
-    }
-    arms.push({ sh, el });
-  }
-  // голова
-  const neck = mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.1, 10), skin, 0, 0.6, 0, torso);
-  const head = new THREE.Group(); head.position.y = 0.76; torso.add(head); head.scale.setScalar(o.head);
-  const skull = mesh(new THREE.SphereGeometry(0.12, 24, 18), skin, 0, 0, 0, head); skull.scale.set(0.92, 1.1 - fem * 0.03, 1.0);
-  mesh(new THREE.SphereGeometry(0.075, 16, 12), skin, 0, -0.07, 0.03, head).scale.set(1.0 - fem * 0.1, 0.8, 1.0); // челюсть
-  const eyeW = std('#f4f1ea', { roughness: 0.3 }), eyeB = std('#1a1510', { roughness: 0.2 });
-  for (const s of [-1, 1]) {
-    mesh(new THREE.SphereGeometry(0.019, 10, 8), eyeW, s * 0.042, 0.012, 0.102, head);
-    mesh(new THREE.SphereGeometry(0.01, 8, 6), eyeB, s * 0.042, 0.012, 0.118, head);
-    mesh(new THREE.BoxGeometry(0.045, 0.01, 0.01), hairM, s * 0.044, 0.045, 0.112, head).rotation.z = s * -0.12; // брови
-    mesh(new THREE.SphereGeometry(0.025, 8, 8), skin, s * 0.112, 0.0, 0, head).scale.set(0.5, 1, 0.8); // уши
-  }
-  mesh(new THREE.ConeGeometry(0.018, 0.05, 8), skin, 0, -0.015, 0.125, head).rotation.x = Math.PI / 2; // нос
-  mesh(new THREE.BoxGeometry(0.045, 0.008, 0.01), std('#8a4a3a'), 0, -0.058, 0.108, head); // рот
-
-  // волосы
-  const H = o.hair;
-  if (H === 'pompadour' || H === 'bob' || H === 'ponytail' || H === 'buzz') {
-    const cap = mesh(new THREE.SphereGeometry(0.128, 24, 16, 0, Math.PI * 2, 0, Math.PI * (H === 'buzz' ? 0.42 : 0.5)), hairM, 0, 0.012, -0.012, head);
-    cap.scale.set(0.98, 1.12, 1.06); cap.rotation.x = -0.45;
-  }
-  if (H === 'pompadour') { const p = mesh(new THREE.CapsuleGeometry(0.05, 0.12, 6, 12), hairM, 0, 0.115, 0.06, head); p.rotation.z = Math.PI / 2; p.scale.set(1, 1, 1.25); }
-  if (H === 'bob') { const b = mesh(new THREE.CylinderGeometry(0.135, 0.15, 0.14, 24, 1, true), hairM, 0, -0.02, -0.01, head); b.material = hairM.clone(); b.material.side = THREE.DoubleSide;
-    mesh(new THREE.TorusGeometry(0.135, 0.025, 8, 24, Math.PI), hairM, 0, -0.085, -0.01, head).rotation.set(Math.PI / 2, 0, Math.PI); }
-  if (H === 'ponytail') { const t = mesh(new THREE.CapsuleGeometry(0.035, 0.16, 6, 10), hairM, 0, -0.02, -0.15, head); t.rotation.x = 0.4; }
-  if (H === 'mohawk') for (let i = 0; i < 6; i++) mesh(new THREE.BoxGeometry(0.03, 0.07 - Math.abs(i - 2.5) * 0.006, 0.04), hairM, 0, 0.13 - Math.abs(i - 2.5) * 0.008, 0.09 - i * 0.04, head).rotation.x = -0.3 + i * 0.12;
-  // борода
-  if (o.beard === 'beard') mesh(new THREE.SphereGeometry(0.08, 16, 12, 0, Math.PI * 2, Math.PI * 0.35, Math.PI * 0.5), hairM, 0, -0.06, 0.035, head).scale.set(1, 1.1, 1);
-  if (o.beard === 'stubble') { const st = mesh(new THREE.SphereGeometry(0.077, 16, 12, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.4), std(o.hairc, { transparent: true, opacity: 0.45 }), 0, -0.07, 0.032, head); }
-  if (o.beard === 'mustache' || o.beard === 'beard') mesh(new THREE.BoxGeometry(0.07, 0.015, 0.02), hairM, 0, -0.045, 0.113, head);
-  // аксессуары
-  if (o.goggles) {
-    const gm = std('#3a3226'), gl = std('#7fd6c8', { metalness: 0.6, roughness: 0.1, emissive: '#123', emissiveIntensity: 0.4 });
-    mesh(new THREE.TorusGeometry(0.128, 0.012, 6, 30), gm, 0, 0.07, 0, head).rotation.x = Math.PI / 2 - 0.1;
-    for (const s of [-1, 1]) { const g = mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.03, 14), gl, s * 0.043, 0.085, 0.112, head); g.rotation.x = Math.PI / 2 - 0.6; }
-  }
-  if (o.armor) {
-    const sp = mesh(new THREE.SphereGeometry(0.11, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), leather, 0, 0.04, 0, arms[0].sh); sp.scale.set(1.1, 0.8, 1.1);
-    const strap = mesh(new THREE.BoxGeometry(0.05, 0.55, 0.32), leather, 0, 0.28, 0, torso); strap.rotation.z = 0.7; strap.scale.z = 0.95 + bld * 0.1;
-    mesh(new THREE.BoxGeometry(0.2, 0.18, 0.04), std('#6d6f6a', { metalness: 0.7, roughness: 0.5 }), 0, 0.32, 0.15, torso);
-  }
-  if (o.pack) {
-    mesh(new THREE.BoxGeometry(0.28, 0.34, 0.14), std('#6b6a45'), 0, 0.3, -0.22, torso);
-    mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.3, 12), std('#7a5c3a'), 0, 0.5, -0.24, torso).rotation.z = Math.PI / 2; // скатка
-  }
-  if (o.name) {
-    const div = document.createElement('div'); div.className = 'label';
-    div.innerHTML = `${o.name}<span class="hp"><i style="width:${o.hpPct ?? 100}%;background:${o.trim}"></i></span>`;
-    const lbl = new CSS2DObject(div); lbl.position.set(0, 2.05, 0); root.add(lbl); root.userData.label = lbl;
-  }
-  root.userData.parts = { legs, arms, torso, head, rig };
-  root.traverse(c => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
-  return root;
-}
-
-function animateChar(ch, t, mode = 'idle', phase = 0) {
-  const p = ch.userData.parts; if (!p) return;
-  const tt = t + phase;
-  if (mode === 'idle') {
-    p.torso.position.y = 1.0 + Math.sin(tt * 2) * 0.006;
-    p.arms[0].sh.rotation.set(Math.sin(tt * 1.3) * 0.04, 0, -0.12);
-    p.arms[1].sh.rotation.set(Math.sin(tt * 1.3 + 1) * 0.04, 0, 0.12);
-    p.arms[0].el.rotation.x = -0.15; p.arms[1].el.rotation.x = -0.15;
-    p.head.rotation.y = Math.sin(tt * 0.5) * 0.25;
-    p.legs.forEach(l => { l.hip.rotation.x = 0; l.knee.rotation.x = 0; });
-  } else if (mode === 'walk' || mode === 'run') {
-    const sp = mode === 'run' ? 9 : 5.5, amp = mode === 'run' ? 0.8 : 0.5;
-    const s = Math.sin(tt * sp);
-    p.legs[0].hip.rotation.x = s * amp; p.legs[1].hip.rotation.x = -s * amp;
-    p.legs[0].knee.rotation.x = Math.max(0, -s) * amp * 1.3; p.legs[1].knee.rotation.x = Math.max(0, s) * amp * 1.3;
-    p.arms[0].sh.rotation.set(-s * amp * 0.8, 0, -0.1); p.arms[1].sh.rotation.set(s * amp * 0.8, 0, 0.1);
-    p.arms[0].el.rotation.x = -0.4; p.arms[1].el.rotation.x = -0.4;
-    p.torso.position.y = 1.0 + Math.abs(Math.cos(tt * sp)) * 0.03;
-    p.torso.rotation.x = mode === 'run' ? 0.15 : 0.04;
-  } else if (mode === 'aim') {
-    p.arms[0].sh.rotation.set(-1.45, 0.25, 0); p.arms[1].sh.rotation.set(-1.35, -0.45, 0);
-    p.arms[0].el.rotation.x = -0.1; p.arms[1].el.rotation.x = -0.35;
-    p.torso.position.y = 1.0 + Math.sin(tt * 2) * 0.004;
-    p.legs[0].hip.rotation.x = 0.25; p.legs[1].hip.rotation.x = -0.2; p.legs[1].knee.rotation.x = 0.1;
-  } else if (mode === 'wave') {
-    p.arms[1].sh.rotation.set(0, 0, 2.6 + Math.sin(tt * 8) * 0.25); p.arms[1].el.rotation.x = -0.3;
-    p.arms[0].sh.rotation.set(0, 0, -0.12);
-    p.legs.forEach(l => { l.hip.rotation.x = 0; l.knee.rotation.x = 0; });
-  } else if (mode === 'ghoul') {
-    p.torso.rotation.x = 0.35; p.head.rotation.x = -0.3;
-    const s = Math.sin(tt * 3);
-    p.legs[0].hip.rotation.x = s * 0.35; p.legs[1].hip.rotation.x = -s * 0.35;
-    p.arms[0].sh.rotation.set(-1.0 + s * 0.2, 0, -0.2); p.arms[1].sh.rotation.set(-1.1 - s * 0.2, 0, 0.2);
-  }
-}
-
-function pistol() {
-  const g = new THREE.Group(); const m = std('#2b2b2b', { metalness: 0.7, roughness: 0.35 });
-  mesh(new THREE.BoxGeometry(0.035, 0.05, 0.2), m, 0, 0, 0.08, g);
-  mesh(new THREE.BoxGeometry(0.03, 0.1, 0.045), std('#5a3a22'), 0, -0.06, 0, g).rotation.x = 0.25;
-  return g;
-}
-
-// ---------- СЦЕНА 1: БАНДА (убежище) ----------
-function vaultBackdrop(scene, opts = {}) {
-  scene.background = new THREE.Color('#0e1626'); scene.environment = envTex; scene.environmentIntensity = 0.45;
-  scene.fog = new THREE.Fog('#0e1626', 14, 34);
-  const floorTex = canvasTex(512, 512, (g, w, h) => {
-    g.fillStyle = '#4a5260'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
-      g.fillStyle = (i + j) % 2 ? '#525b6a' : '#474f5d'; g.fillRect(i * 128 + 2, j * 128 + 2, 124, 124);
-      g.fillStyle = '#39404b'; for (let k = 0; k < 4; k++) { g.beginPath(); g.arc(i * 128 + 10 + (k % 2) * 108, j * 128 + 10 + (k > 1) * 108, 3, 0, 7); g.fill(); }
-    }
-    for (let n = 0; n < 900; n++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.08})`; g.fillRect(Math.random() * w, Math.random() * h, 3, 3); }
-  });
-  floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping; floorTex.repeat.set(8, 8);
-  const floor = mesh(new THREE.PlaneGeometry(40, 40), std('#ffffff', { map: floorTex, roughness: 0.55, metalness: 0.35 }));
-  floor.rotation.x = -Math.PI / 2; scene.add(floor);
-  // жёлтая разметка
-  const stripe = std('#E8B83A', { roughness: 0.6 });
-  for (const z of [2.6, -2.2]) { const s = mesh(new THREE.PlaneGeometry(16, 0.12), stripe, 0, 0.005, z, scene); s.rotation.x = -Math.PI / 2; }
-  // задняя стена с панелями
-  const wallTex = canvasTex(512, 256, (g, w, h) => {
-    g.fillStyle = '#2b4f8c'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 4; i++) { g.fillStyle = '#25467e'; g.fillRect(i * 128 + 6, 12, 116, h - 60); g.strokeStyle = '#3a66ad'; g.lineWidth = 3; g.strokeRect(i * 128 + 6, 12, 116, h - 60); }
-    g.fillStyle = '#E8B83A'; g.fillRect(0, h - 40, w, 14); g.fillStyle = '#1b2f57'; g.fillRect(0, h - 26, w, 26);
-  });
-  wallTex.wrapS = THREE.RepeatWrapping; wallTex.repeat.set(4, 1);
-  const wall = mesh(new THREE.PlaneGeometry(30, 7), std('#fff', { map: wallTex, roughness: 0.6, metalness: 0.2 }), 0, 3.5, -6, scene);
-  for (const x of [-15, 15]) { const sw = mesh(new THREE.PlaneGeometry(14, 7), std('#fff', { map: wallTex, roughness: 0.6 }), x, 3.5, 1, scene); sw.rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2; }
-  mesh(new THREE.PlaneGeometry(30, 14), std('#1d2a40'), 0, 7, 1, scene).rotation.x = Math.PI / 2;
-  // гермодверь-шестерня
-  const door = new THREE.Group(); door.position.set(opts.doorX ?? 0, 2.9, -5.85); scene.add(door);
-  const steel = std('#8d939a', { metalness: 0.85, roughness: 0.35 });
-  mesh(new THREE.TorusGeometry(2.55, 0.25, 12, 48), std('#5d636b', { metalness: 0.8, roughness: 0.4 }), 0, 0, 0, door);
-  const disc = mesh(new THREE.CylinderGeometry(2.3, 2.3, 0.4, 48), steel, 0, 0, 0.1, door); disc.rotation.x = Math.PI / 2;
-  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; const tooth = mesh(new THREE.BoxGeometry(0.5, 0.45, 0.42), steel, Math.cos(a) * 2.45, Math.sin(a) * 2.45, 0.1, door); tooth.rotation.z = a; }
-  const numT = canvasTex(512, 512, (g, w, h) => { g.fillStyle = '#E8B83A'; g.font = 'bold 300px "Russo One", Impact'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('77', w / 2, h / 2 + 20); });
-  mesh(new THREE.CircleGeometry(1.6, 48), new THREE.MeshStandardMaterial({ map: numT, transparent: true, roughness: 0.5, metalness: 0.3 }), 0, 0, 0.31, door);
-  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.1, 10), std('#3a3f46', { metalness: 0.9 }), Math.cos(a) * 1.95, Math.sin(a) * 1.95, 0.33, door).rotation.x = Math.PI / 2; }
-  // плакат
-  const poster = canvasTex(256, 360, (g, w, h) => {
-    g.fillStyle = '#efe3c2'; g.fillRect(0, 0, w, h); g.fillStyle = '#2F5DA8'; g.fillRect(10, 10, w - 20, h - 20);
-    g.fillStyle = '#efe3c2'; g.font = 'bold 34px "Russo One", Impact'; g.textAlign = 'center'; g.fillText('КУПОЛ —', w / 2, 60); g.fillText('ЭТО СЕМЬЯ!', w / 2, 100);
-    // Атомчик
-    g.strokeStyle = '#E8B83A'; g.lineWidth = 6; for (let i = 0; i < 3; i++) { g.save(); g.translate(w / 2, 220); g.rotate(i * Math.PI / 3); g.beginPath(); g.ellipse(0, 0, 80, 28, 0, 0, 7); g.stroke(); g.restore(); }
-    g.fillStyle = '#E8B83A'; g.beginPath(); g.arc(w / 2, 220, 38, 0, 7); g.fill();
-    g.fillStyle = '#1b2f57'; g.beginPath(); g.arc(w / 2 - 13, 212, 5, 0, 7); g.arc(w / 2 + 13, 212, 5, 0, 7); g.fill();
-    g.strokeStyle = '#1b2f57'; g.lineWidth = 4; g.beginPath(); g.arc(w / 2, 222, 18, 0.2, Math.PI - 0.2); g.stroke();
-    g.fillStyle = '#efe3c2'; g.font = '22px "VT323", monospace'; g.fillText('КУПОЛ-СТРОЙ · УБЕЖИЩЕ 77', w / 2, 330);
-  });
-  for (const x of [-7.5, 7.5]) mesh(new THREE.PlaneGeometry(1.5, 2.1), std('#fff', { map: poster, roughness: 0.9 }), x, 3.1, -5.95, scene);
-  // лампы
-  for (const x of [-6, 0, 6]) {
-    mesh(new THREE.BoxGeometry(2.2, 0.08, 0.3), new THREE.MeshStandardMaterial({ color: '#fff', emissive: '#e8f0ff', emissiveIntensity: 2.2 }), x, 6.9, 0, scene);
-  }
-  scene.add(new THREE.HemisphereLight('#b8c8ff', '#2b2b30', 0.7));
-  const key = new THREE.DirectionalLight('#fff3df', 2.2); key.position.set(4, 8, 6); key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048); key.shadow.camera.left = -8; key.shadow.camera.right = 8; key.shadow.camera.top = 8; key.shadow.camera.bottom = -4; key.shadow.bias = -0.0005; key.shadow.normalBias = 0.02;
-  scene.add(key);
-  const fill = new THREE.DirectionalLight('#ffe9cf', 1.2); fill.position.set(-2, 2, 8); scene.add(fill);
-  const rim = new THREE.DirectionalLight('#7fb0ff', 1.6); rim.position.set(-5, 4, -6); scene.add(rim);
-  const warn = new THREE.PointLight('#ff3b1f', 6, 10, 2); warn.position.set(-4.5, 5.6, -5); scene.add(warn);
-  mesh(new THREE.SphereGeometry(0.15, 12, 10), new THREE.MeshStandardMaterial({ color: '#f22', emissive: '#ff2a10', emissiveIntensity: 3 }), -4.5, 5.6, -5.6, scene);
-  return { warn };
-}
-
-const lineup = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.1, 100), chars: [] };
-const lineupFx = vaultBackdrop(lineup.scene);
-const crew = [
-  { name: 'ВАСЯ «Руль»', o: { body: 0.05, build: 0.75, hair: 'pompadour', hairc: HAIRC[0], skin: SKINS[1], beard: 'stubble', trim: TRIMS[0], armor: true, hpPct: 72 }, mode: 'idle', x: -2.1 },
-  { name: 'МАША «Док»', o: { body: 0.95, build: 0.2, height: 0.96, hair: 'bob', hairc: HAIRC[6], skin: SKINS[0], trim: TRIMS[2], pack: true }, mode: 'wave', x: -0.7 },
-  { name: 'ПЕТЯ «Гайка»', o: { body: 0.1, build: 0.35, height: 1.04, hair: 'mohawk', hairc: HAIRC[7], skin: SKINS[4], trim: TRIMS[1], goggles: true, hpPct: 4 }, mode: 'aim', x: 0.75, gun: true },
-  { name: 'ЛЮБА «Удача»', o: { body: 0.85, build: 0.55, hair: 'ponytail', hairc: HAIRC[3], skin: SKINS[2], trim: TRIMS[3], armor: true, goggles: true }, mode: 'idle', x: 2.15 },
-];
-crew.forEach((c, i) => {
-  const ch = makeCharacter({ ...c.o, name: c.name });
-  ch.position.set(c.x, 0, 0.4 + (i % 2) * 0.3); ch.rotation.y = -c.x * 0.12;
-  if (c.gun) { const g = pistol(); g.position.set(0, -0.3, 0.05); g.rotation.x = -Math.PI / 2 + 0.1; ch.userData.parts.arms[0].el.add(g); }
-  lineup.scene.add(ch); lineup.chars.push({ ch, mode: c.mode, phase: i * 1.7 });
-});
-// ящики и терминал для атмосферы
-const term = new THREE.Group(); term.position.set(4.4, 0, -1.2); term.rotation.y = -0.6; lineup.scene.add(term);
-mesh(new THREE.BoxGeometry(0.9, 1.1, 0.6), std('#c9c0a3', { roughness: 0.5 }), 0, 0.55, 0, term);
-mesh(new THREE.BoxGeometry(0.8, 0.6, 0.55), std('#bfb495'), 0, 1.4, -0.05, term);
-mesh(new THREE.PlaneGeometry(0.55, 0.4), new THREE.MeshStandardMaterial({ color: '#3cff6b', emissive: '#2dd55a', emissiveIntensity: 1.4 }), 0, 1.42, 0.231, term);
-for (let i = 0; i < 3; i++) mesh(new THREE.BoxGeometry(0.7, 0.7, 0.7), std(i % 2 ? '#6b5b3a' : '#4d5a3a'), -4.3 + i * 0.15, 0.35 + i * 0.7 * (i === 2 ? 1 : 0), -1.4 - (i === 1 ? 0.75 : 0), lineup.scene).rotation.y = i * 0.4;
-lineup.camera.position.set(0, 1.6, 6.2);
-const lineupCtl = new OrbitControls(lineup.camera, renderer.domElement);
-lineupCtl.target.set(0, 1.1, 0); lineupCtl.enableDamping = true; lineupCtl.minDistance = 2.5; lineupCtl.maxDistance = 12; lineupCtl.maxPolarAngle = Math.PI / 2 - 0.05;
-lineupCtl.update();
-
-// ---------- СЦЕНА 2: РЕДАКТОР ----------
-const editor = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.1, 100), ch: null };
-vaultBackdrop(editor.scene, { doorX: 6 });
-const podium = new THREE.Group(); editor.scene.add(podium);
-mesh(new THREE.CylinderGeometry(0.9, 1.0, 0.18, 40), std('#8d939a', { metalness: 0.8, roughness: 0.35 }), 0, 0.09, 0, podium);
-const ring = mesh(new THREE.TorusGeometry(0.92, 0.02, 8, 64), new THREE.MeshStandardMaterial({ color: '#E8B83A', emissive: '#E8B83A', emissiveIntensity: 1.5 }), 0, 0.18, 0, podium); ring.rotation.x = Math.PI / 2;
-const spot = new THREE.SpotLight('#fff1d6', 30, 12, 0.5, 0.6, 1.5); spot.position.set(0, 6, 2); spot.target.position.set(0, 1, 0); spot.castShadow = true; editor.scene.add(spot, spot.target);
-editor.camera.position.set(0, 1.35, 5.2);
-const edCtl = new OrbitControls(editor.camera, renderer.domElement);
-edCtl.target.set(0, 1.05, 0); edCtl.enableDamping = true; edCtl.enablePan = false; edCtl.minDistance = 1.4; edCtl.maxDistance = 7; edCtl.update();
-edCtl.enabled = false;
-
-const ed = { body: 0.2, height: 1, build: 0.4, head: 1.05, skin: SKINS[1], hair: 'pompadour', hairc: HAIRC[1], beard: 'none', trim: TRIMS[0], num: '77', armor: false, pack: false, goggles: false };
-function rebuildEditorChar() {
-  if (editor.ch) { podium.remove(editor.ch); editor.ch.traverse(c => { if (c.isMesh) { c.geometry.dispose(); } }); }
-  editor.ch = makeCharacter(ed); editor.ch.position.y = 0.18; podium.add(editor.ch);
-  for (const k of ['body', 'height', 'build', 'head']) document.getElementById(`o_${k}_v`).textContent = (+ed[k]).toFixed(2);
-}
-function swatches(id, list, key) {
-  const el = document.getElementById(id); el.innerHTML = '';
-  list.forEach(c => { const b = document.createElement('b'); b.style.background = c; if (ed[key] === c) b.className = 'on';
-    b.onclick = () => { ed[key] = c; swatches(id, list, key); rebuildEditorChar(); }; el.appendChild(b); });
-}
-function syncEditorUI() {
-  for (const k of ['body', 'height', 'build', 'head']) document.getElementById('o_' + k).value = ed[k];
-  document.getElementById('o_hair').value = ed.hair; document.getElementById('o_beard').value = ed.beard; document.getElementById('o_num').value = ed.num;
-  for (const k of ['armor', 'pack', 'goggles']) document.getElementById('o_' + k).checked = ed[k];
-  swatches('o_skin', SKINS, 'skin'); swatches('o_hairc', HAIRC, 'hairc'); swatches('o_trim', TRIMS, 'trim');
-}
-for (const k of ['body', 'height', 'build', 'head']) document.getElementById('o_' + k).oninput = e => { ed[k] = +e.target.value; rebuildEditorChar(); };
-document.getElementById('o_hair').onchange = e => { ed.hair = e.target.value; rebuildEditorChar(); };
-document.getElementById('o_beard').onchange = e => { ed.beard = e.target.value; rebuildEditorChar(); };
-document.getElementById('o_num').oninput = e => { ed.num = e.target.value || '77'; rebuildEditorChar(); };
-for (const k of ['armor', 'pack', 'goggles']) document.getElementById('o_' + k).onchange = e => { ed[k] = e.target.checked; rebuildEditorChar(); };
-document.getElementById('b_rand').onclick = () => {
-  Object.assign(ed, { body: Math.random(), height: rnd(0.94, 1.06), build: Math.random(), head: rnd(1, 1.1), skin: pick(SKINS), hair: pick(['pompadour', 'bob', 'buzz', 'mohawk', 'ponytail', 'bald']),
-    hairc: pick(HAIRC), beard: pick(['none', 'none', 'stubble', 'mustache', 'beard']), trim: pick(TRIMS), armor: Math.random() < .4, pack: Math.random() < .4, goggles: Math.random() < .4 });
-  syncEditorUI(); rebuildEditorChar();
-};
-document.getElementById('b_chaos').onclick = () => {
-  Object.assign(ed, { body: Math.random(), height: pick([0.9, 1.1]), build: pick([0, 1]), head: 1.25, skin: pick(SKINS), hair: pick(['mohawk', 'pompadour']), hairc: pick(HAIRC), beard: 'beard', trim: pick(TRIMS), armor: true, pack: true, goggles: true });
-  syncEditorUI(); rebuildEditorChar();
-};
-syncEditorUI(); rebuildEditorChar();
-
-// ПРОФИЛЬ
-const STATS = [['СИЛ', 'Сила'], ['ВОС', 'Восприятие'], ['ВЫН', 'Выносливость'], ['ИНТ', 'Интеллект'], ['ХАР', 'Харизма'], ['ЛОВ', 'Ловкость'], ['УДЧ', 'Удача']];
-const sv = Object.fromEntries(STATS.map(s => [s[0], 5])); let pool = 5;
-const SKILLS = [['Лёгкое оружие', 'ЛОВ'], ['Тяжёлое оружие', 'ВЫН'], ['Энергооружие', 'ВОС'], ['Рукопашный бой', 'СИЛ'], ['Взрывчатка', 'ВОС'], ['Взлом', 'ВОС'], ['Наука', 'ИНТ'],
-  ['Ремонт', 'ИНТ'], ['Медицина', 'ИНТ'], ['Скрытность', 'ЛОВ'], ['Красноречие', 'ХАР'], ['Торговля', 'ХАР'], ['Выживание', 'ВЫН'], ['Вождение', 'ЛОВ']];
-const tags = new Set(['Лёгкое оружие', 'Вождение', 'Ремонт']);
-function renderStats() {
-  const el = document.getElementById('stats'); el.innerHTML = '';
-  STATS.forEach(([k, n]) => {
-    const r = document.createElement('div'); r.className = 'stat'; r.title = n;
-    r.innerHTML = `<b>${k}</b><div class="bar"><i style="width:${sv[k] * 10}%"></i></div><button>−</button><span>${sv[k]}</span><button>+</button>`;
-    const [minus, plus] = r.querySelectorAll('button');
-    minus.onclick = () => { if (sv[k] > 1) { sv[k]--; pool++; renderStats(); } };
-    plus.onclick = () => { if (sv[k] < 10 && pool > 0) { sv[k]++; pool--; renderStats(); } };
-    el.appendChild(r);
-  });
-  document.getElementById('pool').textContent = pool;
-  document.getElementById('derived').innerHTML =
-    `ХП: ${100 + 20 * sv['ВЫН']}<br>ОД: ${60 + 4 * sv['ЛОВ']}<br>Вес: ${150 + 10 * sv['СИЛ']} кг<br>Навыки/ур: ${10 + sv['ИНТ']}<br>Крит: ${sv['УДЧ']}%<br>Сопр. рад: ${sv['ВЫН'] * 2}%`;
-  const sk = document.getElementById('skills'); sk.innerHTML = '';
-  SKILLS.forEach(([n, st]) => {
-    const val = 2 + 2 * sv[st] + Math.ceil(sv['УДЧ'] / 2) + (tags.has(n) ? 15 : 0);
-    const d = document.createElement('div'); d.className = tags.has(n) ? 'tag' : '';
-    d.innerHTML = `<span>${tags.has(n) ? '★ ' : ''}${n} <small style="opacity:.6">(${st})</small></span><span>${val}</span>`;
-    d.onclick = () => { if (tags.has(n)) tags.delete(n); else if (tags.size < 3) tags.add(n); renderStats(); };
-    sk.appendChild(d);
-  });
-}
-renderStats();
-
-// ---------- СЦЕНА 3: ПУСТОШЬ + HUD ----------
-const waste = { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 900), chars: [] };
-{
-  const s = waste.scene;
-  s.fog = new THREE.FogExp2('#cdb88f', 0.0085); s.environment = envTex; s.environmentIntensity = 0.35;
-  // небо
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(500, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, fog: false, depthWrite: false,
-    uniforms: { top: { value: new THREE.Color('#8fa7b3') }, mid: { value: new THREE.Color('#e3cf9f') }, bot: { value: new THREE.Color('#cdb88f') } },
-    vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: 'uniform vec3 top,mid,bot; varying vec3 vP; void main(){ float h=vP.y; vec3 c = h>0. ? mix(mid,top,smoothstep(0.,.55,h)) : bot; gl_FragColor=vec4(c,1.); }' }));
-  s.add(sky);
-  // солнце
-  const sun = new THREE.DirectionalLight('#ffe2b0', 3.0); sun.position.set(-60, 45, -30); sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, far: 200 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
-  s.add(sun); s.add(new THREE.HemisphereLight('#d9e2ff', '#8a6a45', 0.9));
-  mesh(new THREE.SphereGeometry(9, 24, 16), new THREE.MeshBasicMaterial({ color: '#fff4d0', fog: false }), -300, 220, -150, s);
-
-  // земля
-  const hgt = (x, z) => { const k = THREE.MathUtils.smoothstep(Math.abs(z), 5, 22);
-    return k * (Math.sin(x * 0.045) * Math.cos(z * 0.038) * 3.2 + Math.sin(x * 0.12 + z * 0.07) * 0.9 + Math.cos(z * 0.21 - x * 0.05) * 0.4) + Math.max(0, (-z - 120) * 0.12); };
-  const geo = new THREE.PlaneGeometry(700, 700, 220, 220); geo.rotateX(-Math.PI / 2);
-  const pos = geo.attributes.position, col = [];
-  const cA = new THREE.Color('#c9a66b'), cB = new THREE.Color('#8a6a45'), cC = new THREE.Color('#6f7b5a'), tmp = new THREE.Color();
-  for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), z = pos.getZ(i); const y = hgt(x, z); pos.setY(i, y);
-    const n = Math.sin(x * 0.3) * Math.cos(z * 0.27) * 0.5 + 0.5; tmp.copy(cA).lerp(cB, n * 0.6).lerp(cC, Math.max(0, Math.sin(x * 0.05 + z * 0.08)) * 0.35); col.push(tmp.r, tmp.g, tmp.b); }
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals();
-  const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 })); ground.receiveShadow = true; s.add(ground);
-  // дорога
-  const roadTex = canvasTex(256, 1024, (g, w, h) => {
-    g.fillStyle = '#4a4640'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 2500; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? 0 : 255},${Math.random() < .5 ? 0 : 230},0,${Math.random() * 0.06})`; g.fillRect(Math.random() * w, Math.random() * h, 4, 4); }
-    g.fillStyle = '#d8c070'; for (let y = 0; y < h; y += 128) g.fillRect(w / 2 - 4, y, 8, 70);
-    g.strokeStyle = 'rgba(20,18,15,.7)'; g.lineWidth = 2; for (let i = 0; i < 18; i++) { g.beginPath(); let x = Math.random() * w, y = Math.random() * h; g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += rnd(-20, 20); y += rnd(5, 30); g.lineTo(x, y); } g.stroke(); }
-  });
-  roadTex.wrapT = THREE.RepeatWrapping; roadTex.repeat.set(1, 20);
-  const road = mesh(new THREE.PlaneGeometry(9, 700), std('#fff', { map: roadTex, roughness: 0.9 }), 0, 0.03, 0, s); road.rotation.set(-Math.PI / 2, 0, Math.PI / 2);
-
-  // руины города на горизонте
-  const conc = std('#9a9184', { roughness: 0.95 }), concD = std('#6e675e', { roughness: 0.95 });
-  for (let i = 0; i < 60; i++) {
-    const x = rnd(-260, 260), z = rnd(-260, -150), w = rnd(8, 22), h = rnd(15, 70), d = rnd(8, 20);
-    const b = mesh(new THREE.BoxGeometry(w, h, d), Math.random() < .5 ? conc : concD, x, h / 2 + hgt(x, z) - 1, z, s);
-    for (let k = 0; k < 3; k++) mesh(new THREE.BoxGeometry(rnd(2, w * 0.5), rnd(2, 8), rnd(2, d * 0.6)), concD, x + rnd(-w / 3, w / 3), h + hgt(x, z) - 1 + rnd(0, 3), z + rnd(-d / 3, d / 3), s);
-  }
-  // билборд
-  const bb = new THREE.Group(); bb.position.set(22, hgt(22, -18), -18); bb.rotation.y = -0.35; s.add(bb);
-  for (const x of [-3.5, 3.5]) mesh(new THREE.BoxGeometry(0.3, 7, 0.3), std('#5b4a3a'), x, 3.5, 0, bb);
-  const bbTex = canvasTex(1024, 512, (g, w, h) => {
-    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#f3d27a'); gr.addColorStop(1, '#e08a3c'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
-    g.fillStyle = '#2F5DA8'; g.font = 'bold 92px "Russo One", Impact'; g.fillText('ВАШ ДОМ', 380, 170); g.fillText('ПОД КУПОЛОМ!', 380, 280);
-    g.font = '44px "VT323", monospace'; g.fillStyle = '#1b2f57'; g.fillText('Убежища «Купол-Строй» — места ещё есть*', 380, 360);
-    g.font = '26px "VT323"'; g.fillText('*мест нет с 2077 года', 380, 460);
-    g.strokeStyle = '#2F5DA8'; g.lineWidth = 12; for (let i = 0; i < 3; i++) { g.save(); g.translate(190, 256); g.rotate(i * Math.PI / 3); g.beginPath(); g.ellipse(0, 0, 150, 52, 0, 0, 7); g.stroke(); g.restore(); }
-    g.fillStyle = '#2F5DA8'; g.beginPath(); g.arc(190, 256, 62, 0, 7); g.fill(); g.fillStyle = '#f3d27a'; g.beginPath(); g.arc(168, 240, 9, 0, 7); g.arc(212, 240, 9, 0, 7); g.fill();
-    g.strokeStyle = '#f3d27a'; g.lineWidth = 7; g.beginPath(); g.arc(190, 258, 30, 0.2, Math.PI - 0.2); g.stroke();
-    g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 40; i++) { g.beginPath(); g.arc(rnd(0, w), rnd(0, h), rnd(3, 14), 0, 7); g.fill(); }
-    for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(rnd(0, w), h); g.lineTo(rnd(0, w), rnd(h * 0.6, h)); g.lineTo(rnd(0, w), h); g.fill(); }
-  });
-  mesh(new THREE.PlaneGeometry(9, 4.5), std('#fff', { map: bbTex, transparent: true, side: THREE.DoubleSide, roughness: 0.9 }), 0, 6, 0.2, bb);
-  // ЛЭП
-  for (let i = -6; i < 8; i++) { const x = i * 28, z = -9; const p = new THREE.Group(); p.position.set(x, 0, z); s.add(p);
-    mesh(new THREE.CylinderGeometry(0.18, 0.25, 10, 8), std('#4a3a2a'), 0, 5, 0, p); mesh(new THREE.BoxGeometry(3, 0.25, 0.25), std('#4a3a2a'), 0, 9.3, 0, p); if (i % 3 === 0) p.rotation.z = 0.12; }
-  // мёртвые деревья и камни
-  const bark = std('#4b3a2c');
-  for (let i = 0; i < 40; i++) { const x = rnd(-120, 120), z = rnd(-120, 60); if (Math.abs(z) < 8) continue; const t = new THREE.Group(); t.position.set(x, hgt(x, z), z); s.add(t);
-    mesh(new THREE.CylinderGeometry(0.12, 0.25, 4, 6), bark, 0, 2, 0, t);
-    for (let k = 0; k < 4; k++) { const br = mesh(new THREE.CylinderGeometry(0.04, 0.09, 2, 5), bark, 0, 2.5 + k * 0.4, 0, t); br.rotation.set(rnd(-1, 1), rnd(0, 6), rnd(0.6, 1.1)); br.position.x += Math.sin(k) * 0.5; } }
-  const rock = std('#8b7a62', { flatShading: true });
-  for (let i = 0; i < 80; i++) { const x = rnd(-150, 150), z = rnd(-140, 80); if (Math.abs(z) < 7) continue; const r = rnd(0.4, 2.6);
-    mesh(new THREE.DodecahedronGeometry(r, 0), rock, x, hgt(x, z) + r * 0.3, z, s).rotation.set(rnd(0, 3), rnd(0, 3), 0); }
-  // бочки (одна светится)
-  for (let i = 0; i < 4; i++) { const b = mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.9, 16), std(i === 0 ? '#c9b33a' : '#6a5a3a', { metalness: 0.4, roughness: 0.6 }), 7 + i * 0.75, 0.45, 6.2 + (i % 2) * 0.6, s); if (i === 3) b.rotation.z = Math.PI / 2; }
-  const glow = new THREE.PointLight('#7CFF4F', 6, 8, 2); glow.position.set(7, 1.2, 6.2); s.add(glow);
-  mesh(new THREE.CircleGeometry(0.9, 24), new THREE.MeshStandardMaterial({ color: '#4fbf2f', emissive: '#7CFF4F', emissiveIntensity: 1.8, transparent: true, opacity: 0.85 }), 7.5, 0.05, 7.4, s).rotation.x = -Math.PI / 2;
-
-  // пикап «Фермер-56» (пожарный)
-  const truck = new THREE.Group(); truck.position.set(3.2, 0, -3); truck.rotation.y = -0.35; s.add(truck);
-  const red = std('#b3261e', { metalness: 0.3, roughness: 0.45 }), chrome = std('#d6d6d6', { metalness: 1, roughness: 0.2 }), rust = std('#7a4a2a');
-  mesh(new THREE.BoxGeometry(2.1, 0.6, 5.2), red, 0, 0.85, 0, truck);
-  mesh(new THREE.BoxGeometry(1.9, 0.85, 1.6), red, 0, 1.55, 0.6, truck);
-  mesh(new THREE.BoxGeometry(1.8, 0.55, 0.05), std('#223', { metalness: 0.8, roughness: 0.1 }), 0, 1.65, 1.42, truck).rotation.x = -0.25;
-  mesh(new THREE.BoxGeometry(2.0, 0.35, 2.3), rust, 0, 1.3, -1.35, truck); // кузов борта
-  mesh(new THREE.BoxGeometry(2.2, 0.2, 0.25), chrome, 0, 0.6, 2.65, truck);
-  mesh(new THREE.BoxGeometry(1.2, 0.12, 0.25), new THREE.MeshStandardMaterial({ color: '#f22', emissive: '#f11', emissiveIntensity: 3 }), 0, 2.03, 0.6, truck); // мигалка
-  for (const x of [-0.7, 0.7]) mesh(new THREE.CircleGeometry(0.14, 16), new THREE.MeshStandardMaterial({ color: '#fff', emissive: '#fff6d0', emissiveIntensity: 2 }), x, 0.95, 2.61, truck);
-  for (const [x, z] of [[-1.05, 1.7], [1.05, 1.7], [-1.05, -1.6], [1.05, -1.6]]) { const w = mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.35, 20), std('#1d1d1d'), x, 0.45, z, truck); w.rotation.z = Math.PI / 2;
-    mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.37, 12), chrome, x, 0.45, z, truck).rotation.z = Math.PI / 2; }
-  const ladder = mesh(new THREE.BoxGeometry(0.5, 0.08, 3), chrome, 0, 2.05, -0.8, truck);
-
-  // персонажи
-  const me = makeCharacter({ body: 0.1, build: 0.5, hair: 'buzz', hairc: HAIRC[1], skin: SKINS[2], trim: TRIMS[0], armor: true, pack: true });
-  me.position.set(-1.2, 0, 7.5); me.rotation.y = Math.PI * 0.95; s.add(me);
-  const g1 = pistol(); g1.position.set(0, -0.3, 0.05); g1.rotation.x = -Math.PI / 2 + 0.1; me.userData.parts.arms[0].el.add(g1);
-  waste.chars.push({ ch: me, mode: 'aim', phase: 0 });
-  const vasya = makeCharacter({ name: 'ВАСЯ «Руль»', hpPct: 72, body: 0.05, build: 0.75, hair: 'pompadour', hairc: HAIRC[0], beard: 'stubble', trim: TRIMS[0], armor: true });
-  vasya.position.set(2.0, 0, -0.6); vasya.rotation.y = 2.6; s.add(vasya); waste.chars.push({ ch: vasya, mode: 'wave', phase: 1 });
-  const masha = makeCharacter({ name: 'МАША «Док»', body: 0.95, build: 0.2, height: 0.96, hair: 'bob', hairc: HAIRC[6], skin: SKINS[0], trim: TRIMS[2], pack: true });
-  masha.position.set(-3.5, 0, 0.5); masha.rotation.y = 0.6; s.add(masha); waste.chars.push({ ch: masha, mode: 'run', phase: 2, move: true });
-  const petya = makeCharacter({ name: 'ПЕТЯ — НОКДАУН', hpPct: 4, body: 0.1, hair: 'mohawk', hairc: HAIRC[7], skin: SKINS[4], trim: TRIMS[1], goggles: true });
-  petya.position.set(-5.5, 0.18, -2.2); petya.rotation.set(-Math.PI / 2, 0, 0.6); s.add(petya); waste.chars.push({ ch: petya, mode: 'idle', phase: 3 });
-  // гули
-  for (let i = 0; i < 3; i++) {
-    const gh = makeCharacter({ suit: '#5a4a38', skin: SKINS[6], hair: i === 1 ? 'buzz' : 'bald', hairc: '#3a3a2a', trim: '#4a3a2a', num: '', build: 0.1, body: 0.2 });
-    gh.position.set(-19 - i * 2.4, 0, -14 - i * 3); gh.rotation.y = 0.5; s.add(gh); waste.chars.push({ ch: gh, mode: 'ghoul', phase: i, ghoul: true });
-    const div = document.createElement('div'); div.className = 'label'; div.style.color = '#ff6a50'; div.innerHTML = 'Гуль-бродяга <small>ур.4</small><span class="hp"><i style="width:80%;background:#D9381E"></i></span>';
-    const l = new CSS2DObject(div); l.position.set(0, 2.0, 0); gh.add(l);
-  }
-  waste.camera.position.set(-0.4, 2.2, 10.6);
-  waste.camera.lookAt(-1.5, 1.2, -6);
-}
-
-// ---------- СЦЕНА 4: фон для браслета (размытый убежищный) ----------
-const pipScene = { scene: lineup.scene, camera: lineup.camera };
-
-// ---------- HUD динамика ----------
-function segs(id, n, on) { const el = document.getElementById(id); el.innerHTML = ''; for (let i = 0; i < n; i++) { const s = document.createElement('i'); if (i >= on) s.className = 'off'; el.appendChild(s); } }
-segs('hpSeg', 20, 15); segs('apSeg', 20, 11);
-const cstrip = document.getElementById('cstrip');
-const dirs = 'С · · · СВ · · · В · · · ЮВ · · · Ю · · · ЮЗ · · · З · · · СЗ · · · ';
-cstrip.innerHTML = (dirs + dirs + dirs).replace(/ЮВ/, '<span style="color:#fff">◆ ПОЖАРНАЯ ЧАСТЬ 120м</span>').replace(/ · В · /, ' · <span style="color:#5CE1FF">▲Маша</span> · ').replace(/З · · ·/, 'З <span style="color:#ff6a50">✕✕✕</span> · ·');
-const mm = document.getElementById('mm').getContext('2d');
-function drawMinimap(t) {
-  mm.clearRect(0, 0, 170, 170); mm.strokeStyle = 'rgba(255,176,0,.25)'; mm.lineWidth = 1;
-  for (let i = 0; i < 170; i += 17) { mm.beginPath(); mm.moveTo(i, 0); mm.lineTo(i, 170); mm.moveTo(0, i); mm.lineTo(170, i); mm.stroke(); }
-  mm.strokeStyle = 'rgba(255,176,0,.7)'; mm.lineWidth = 8; mm.beginPath(); mm.moveTo(0, 95); mm.lineTo(170, 80); mm.stroke();
-  mm.fillStyle = '#FFB000'; mm.beginPath(); mm.moveTo(85, 76); mm.lineTo(79, 92); mm.lineTo(91, 92); mm.fill();
-  mm.fillStyle = '#E8B83A'; mm.fillRect(100, 68, 7, 7); mm.fillStyle = '#5CE1FF'; mm.fillRect(62, 64, 7, 7);
-  mm.fillStyle = '#D9381E'; for (let i = 0; i < 3; i++) { mm.beginPath(); mm.arc(40 - i * 6, 30 + i * 5 + Math.sin(t * 2 + i) * 2, 3.5, 0, 7); mm.fill(); }
-  mm.strokeStyle = 'rgba(124,255,79,' + (0.5 + Math.sin(t * 4) * 0.3) + ')'; mm.lineWidth = 2; mm.beginPath(); mm.arc(108, 122, 14, 0, 7); mm.stroke();
-}
-
-// ---------- БРАСЛЕТ ----------
-const PIP = {
-  stat: { sub: ['СОСТОЯНИЕ', 'ПРОФИЛЬ', 'НАВЫКИ', 'ПЕРКИ'], body: () => `
-    <div><svg id="vitruv" width="300" height="330" viewBox="0 0 300 330" fill="none" stroke="#FFB000" stroke-width="3">
-      <circle cx="130" cy="52" r="30"/><path d="M118 50h4M138 50h4M118 66q12 10 24 0"/>
-      <path d="M130 82v120M130 100l-62 50M130 100l62 50M130 202l-40 100M130 202l40 100"/>
-      <rect x="95" y="6" width="70" height="7" fill="#FFB000"/><rect x="18" y="140" width="50" height="7" fill="#FFB000"/><rect x="192" y="140" width="50" height="7"/><rect x="192" y="140" width="22" height="7" fill="#FFB000"/>
-      <rect x="40" y="300" width="50" height="7" fill="#FFB000"/><rect x="170" y="300" width="50" height="7" fill="#FFB000"/><rect x="100" y="215" width="60" height="7" fill="#FFB000"/>
-      <text x="172" y="172" fill="#FFB000" stroke="none" font-size="16" font-family="VT323">ПОКАЛЕЧЕНА</text></svg></div>
-    <div class="pipInfo"><div class="big">ВАСЯ «РУЛЬ» · УР 7</div>
-      <table><tr><td>Радиация</td><td>120 РАД</td></tr><tr><td>Эффекты</td><td>Ядер-Кола: +ОД</td></tr><tr><td>Зависимости</td><td>нет</td></tr><tr><td>Карма</td><td>«Хулиган» (−120)</td></tr><tr><td>Розыск</td><td>Синдикат ☠☠</td></tr></table>
-      <p>Левая рука покалечена — разброс +50%. Используйте стимулятор (СТИМ ×5) или медбокс.</p>
-      <p>▸ [Применить стимулятор] &nbsp; ▸ [Медбокс]</p></div>` },
-  inv: { sub: ['ОРУЖИЕ', 'БРОНЯ', 'ПОМОЩЬ', 'ХЛАМ', 'ПАТРОНЫ'], body: () => `
-    <div class="pipList">${[['Пистолет охраны 10мм', '1'], ['Бейсбольная бита', '1'], ['Двухстволка', '1'], ['Метатель хлама', '1'], ['Осколочная граната', '3'], ['Сковорода «Дзынь»', '1']].map((r, i) => `<div class="${i === 0 ? 'sel' : ''}"><span>${i < 1 ? '■ ' : ''}${r[0]}</span><span>${r[1]}</span></div>`).join('')}</div>
-    <div class="pipInfo"><div class="big">ПИСТОЛЕТ ОХРАНЫ 10ММ</div><table>
-      <tr><td>Урон</td><td>18 ▲+3</td></tr><tr><td>Скорострельность</td><td>3.0</td></tr><tr><td>Магазин</td><td>12</td></tr><tr><td>Патроны</td><td>10мм (84)</td></tr><tr><td>Состояние</td><td>▮▮▮▮▮▮▯▯ 74%</td></tr><tr><td>Вес / цена</td><td>2.5 / 120</td></tr><tr><td>Моды</td><td>глушитель, большой магазин</td></tr></table>
-      <p>«Собственность Купол-Строй. Вернуть на пост охраны.»</p><p>▸ [Экипировать] ▸ [Передать другу] ▸ [Выбросить]</p></div>` },
-  data: { sub: ['КВЕСТЫ', 'КАРТА', 'КАССЕТЫ', 'РАДИО'], body: () => `
-    <div class="pipList"><div class="sel"><span>■ Пожарный пикап</span><span>СЮЖЕТ</span></div><div><span>Брод по колено</span><span>СЮЖЕТ</span></div><div><span>Пропавший брамин</span><span>ПОБОЧ.</span></div><div><span>Ракета Оси</span><span>ПОБОЧ.</span></div><div><span>Заказ: Жуки едят склад</span><span>×2 ДЕНЬ</span></div></div>
-    <div class="pipInfo"><div class="big">ПОЖАРНЫЙ ПИКАП</div><p>Вера оставила записку: машина в пожарной части Солнечных Холмов. Её нужно починить.</p>
-      <p>☑ Найти пожарную часть<br>☑ Найти колесо (Вася)<br>☐ Найти аккумулятор — школа, кабинет физики<br>☐ Найти бензин — «Атом-Маркет»<br>☐ Починить пикап [Ремонт 20]</p><p>Награда: пикап банды, 400 опыта</p></div>` },
-  gang: { sub: ['СОСТАВ', 'СКЛАД', 'БАЗА', 'ОГРАБЛЕНИЯ', 'ДОСКА ПОЗОРА'], body: () => `
-    <div class="pipList"><div class="sel"><span>■ ВАСЯ «Руль» — водитель</span><span>УР7</span></div><div><span>МАША «Док» — медик</span><span>УР7</span></div><div><span>ПЕТЯ «Гайка» — технарь</span><span>УР6</span></div><div><span>ЛЮБА «Удача» — болтун</span><span>УР7</span></div></div>
-    <div class="pipInfo"><div class="big">БАНДА «СИНИЕ ПИЖАМЫ»</div><table><tr><td>Кошелёк банды</td><td>3 420 крышек</td></tr><tr><td>Репутация</td><td>«Отморозки» ▮▮▮▯▯</td></tr><tr><td>База</td><td>Заправка «Атом-Ойл»</td></tr><tr><td>Машин в гараже</td><td>3 / 8</td></tr></table>
-      <p>ДОСКА ПОЗОРА:<br>☠ Петя — 14 смертей от своих гранат<br>🚗 Вася — сбил друзей: 9<br>🍺 Люба — проиграла в «Девятку» 800 крышек</p></div>` },
-  garage: { sub: ['МАШИНЫ', 'ТЮНИНГ', 'ВЫЗОВ'], body: () => `
-    <div class="pipList"><div class="sel"><span>■ Пикап «Фермер-56» (пожарный)</span><span>82%</span></div><div><span>Мотороллер «Колибри»</span><span>12%</span></div><div><span>Седан «Комета»</span><span>УНИЧТ.</span></div></div>
-    <div class="pipInfo"><div class="big">ПИКАП «ФЕРМЕР-56»</div><table><tr><td>Места</td><td>2 + 4 кузов</td></tr><tr><td>Топливо</td><td>▮▮▮▮▯▯ 61%</td></tr><tr><td>Прочность</td><td>410 / 500</td></tr><tr><td>Багажник</td><td>44 / 120 кг</td></tr><tr><td>Тюнинг</td><td>сирена, «плуг»</td></tr></table>
-      <p>▸ [Вызвать механика — 50 крышек, 2 мин]</p><p>Седан «Комета»: страховка — восстановление через 4:12</p></div>` },
-};
-let pipTab = 'stat';
-function renderPip() {
-  document.querySelectorAll('#pipTabs span').forEach(s => s.classList.toggle('on', s.dataset.p === pipTab));
-  document.getElementById('pipSub').innerHTML = PIP[pipTab].sub.map((s, i) => `<span class="${i === 0 ? 'on' : ''}">${s}</span>`).join('');
-  document.getElementById('pipBody').innerHTML = PIP[pipTab].body();
-}
-document.querySelectorAll('#pipTabs span').forEach(s => s.onclick = () => { pipTab = s.dataset.p; renderPip(); });
-renderPip();
-
-// ---------- переключение вкладок ----------
-const views = { lineup, editor, hud: waste, pip: pipScene };
-let current = 'lineup';
-function setView(v) {
-  current = v;
-  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
-  document.querySelectorAll('.view').forEach(el => el.classList.toggle('on', el.id === 'v-' + v));
-  lineupCtl.enabled = v === 'lineup'; edCtl.enabled = v === 'editor';
-  // метки: показываем только для активной сцены
-  [lineup.scene, waste.scene, editor.scene].forEach(sc => sc.traverse(o => { if (o.isCSS2DObject) { o.visible = (sc === views[v].scene) && v !== 'pip'; if (!o.visible) o.element.style.display = 'none'; } }));
-  renderer.domElement.style.filter = v === 'pip' ? 'blur(6px) brightness(.6)' : '';
-  renderPass.scene = views[v].scene; renderPass.camera = views[v].camera;
-}
-document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => setView(b.dataset.v));
-const hash = location.hash.replace('#', ''); setView(views[hash] ? hash : 'lineup');
-
-// ---------- цикл ----------
-const clock = new THREE.Clock();
-function loop() {
-  const t = clock.getElapsedTime();
-  if (current === 'lineup' || current === 'pip') {
-    lineup.chars.forEach(c => animateChar(c.ch, t, c.mode, c.phase));
-    lineupFx.warn.intensity = 4 + Math.sin(t * 6) * 3; lineupCtl.update();
-  } else if (current === 'editor') {
-    if (editor.ch) animateChar(editor.ch, t, 'idle');
-    podium.rotation.y += 0.003; edCtl.update();
-  } else if (current === 'hud') {
-    waste.chars.forEach(c => {
-      if (c.ch.rotation.x !== 0) return; // лежащий в нокдауне
-      animateChar(c.ch, t, c.mode, c.phase);
-      if (c.move) { c.ch.position.x = -3.5 + Math.sin(t * 0.4) * 1.5; c.ch.position.z = 0.5 + Math.cos(t * 0.4) * 1.5; c.ch.rotation.y = -t * 0.4 + Math.PI; }
-      if (c.ghoul) c.ch.position.z += 0.004;
-      if (c.ghoul && c.ch.position.z > -6) c.ch.position.z = -18;
-    });
-    drawMinimap(t);
-    cstrip.style.left = (-180 - Math.sin(t * 0.3) * 30) + 'px';
-  }
-  composer.render();
-  labelRenderer.render(views[current].scene, views[current].camera);
-  requestAnimationFrame(loop);
-}
-loop();
-addEventListener('resize', () => {
-  for (const v of [lineup, editor, waste]) { v.camera.aspect = innerWidth / innerHeight; v.camera.updateProjectionMatrix(); }
-  renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); labelRenderer.setSize(innerWidth, innerHeight);
-});
-window.__ready = true;
-</script>
+<script type="module" src="js/main.js"></script>
 </body>
 </html>
