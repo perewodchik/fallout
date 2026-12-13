@@ -10,6 +10,7 @@ import escapeScreen from './screens/escape.js';
 import hudScreen from './screens/hud.js';
 import pipScreen from './screens/pip.js';
 import buildScreen from './screens/build.js';
+import hubScreen from './screens/hub.js';
 
 document.getElementById('app').appendChild(renderer.domElement);
 const post = createPost();
@@ -53,12 +54,12 @@ async function show(id) {
 
 // ---------- запуск ----------
 ctx.vault = await buildVault();
-for (const [id, make] of [['menu', menuScreen], ['editor', editorScreen], ['escape', escapeScreen], ['hud', hudScreen], ['pip', pipScreen], ['build', buildScreen]]) ctx.screens[id] = make(ctx);
+for (const [id, make] of [['menu', menuScreen], ['editor', editorScreen], ['escape', escapeScreen], ['hud', hudScreen], ['pip', pipScreen], ['build', buildScreen], ['hub', hubScreen]]) ctx.screens[id] = make(ctx);
 const wasteReady = (async () => { ctx.wasteland = await buildWasteland(); })();
 const start = location.hash.slice(1);
 await show(ctx.screens[start] ? start : 'menu');
 // фоном догружаем остальное
-(async () => { for (const id of ['editor', 'escape']) await initScreen(id); await wasteReady; await initScreen('hud'); await initScreen('pip'); await initScreen('build'); window.__allReady = true; })();
+(async () => { for (const id of ['editor', 'escape']) await initScreen(id); await wasteReady; await initScreen('hud'); await initScreen('pip'); await initScreen('build'); await initScreen('hub'); window.__allReady = true; })();
 
 document.querySelectorAll('#mocknav button').forEach(b => b.onclick = () => show(b.dataset.s));
 const qs = document.getElementById('qualitySel');
@@ -67,7 +68,7 @@ qs.onchange = () => setQuality(qs.value);
 document.getElementById('bNeonInput').addEventListener('input', e => ctx.screens.build.setText(e.target.value.toUpperCase()));
 addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') return;
-  const map = { 1: 'menu', 2: 'editor', 3: 'escape', 4: 'hud', 5: 'pip', 6: 'build' };
+  const map = { 1: 'menu', 2: 'editor', 3: 'escape', 4: 'hud', 5: 'pip', 6: 'build', 7: 'hub' };
   if (map[e.key] && ctx.current?.id !== 'escape') return show(map[e.key]);
   if (e.key === 'Tab' && ctx.current?.id === 'hud') { e.preventDefault(); return show('pip'); }
   if (e.key === 'Tab' && ctx.current?.id === 'pip') { e.preventDefault(); return show('hud'); }

@@ -33,6 +33,7 @@
   <button data-s="hud"><kbd>4</kbd>Пустошь · HUD</button>
   <button data-s="pip"><kbd>5</kbd>Браслет</button>
   <button data-s="build"><kbd>6</kbd>Строительство</button>
+  <button data-s="hub"><kbd>7</kbd>Ржавый Брод</button>
   <select id="qualitySel" title="Качество графики"></select>
 </nav>
 
@@ -186,6 +187,27 @@
   </div>
   <div class="bsel panel" id="bSel"></div>
   <footer class="hints"><span><kbd>ЛКМ</kbd> поставить</span><span><kbd>R</kbd> повернуть</span><span><kbd>X</kbd> разобрать</span><span><kbd>Q</kbd><kbd>E</kbd> категория</span><span><kbd>ПКМ</kbd> вращать камеру</span><span><kbd>Колесо</kbd> зум</span><span><kbd>V</kbd> планировщик</span><span><kbd>B</kbd> выйти</span></footer>
+</section>
+
+<!-- 7. РЖАВЫЙ БРОД -->
+<section class="screen" id="s-hub">
+  <div class="hbanner"><b>РЖАВЫЙ БРОД</b><span>безопасная зона · стрельба = шериф · 21:40, тёплый вечер</span></div>
+  <aside class="panel htraders">
+    <header>РЫНОК «БАРЖА» <span class="tag ok">6 ТОРГОВЦЕВ</span></header>
+    <div id="hTraders"></div>
+    <header>ЦЕНЫ ДЛЯ ВАС</header>
+    <div id="hPrices"></div>
+  </aside>
+  <aside class="panel devyatka">
+    <header>«ДЕВЯТКА» · СТОЛ У «РЖАВОГО ЯКОРЯ» <span class="tag warn">ВДВОЁМ</span></header>
+    <div class="drules">Ближе к 9 — выигрыш. 10 и картинки — 0, туз — 1. При 5 и меньше можно взять карту. Натуральная 9 платит 3:2.</div>
+    <div id="dTable"></div>
+    <div class="dctrl"><span class="muted">Ставка</span><div class="seg" id="dBet"></div></div>
+    <div class="dbtns"><button class="btn" id="dDeal">РАЗДАТЬ <kbd>Space</kbd></button><button class="btn" id="dHit">ЕЩЁ КАРТУ <kbd>Space</kbd></button><button class="btn" id="dStand">ХВАТИТ <kbd>S</kbd></button></div>
+    <div class="dbtns"><button class="btn duo" id="dSignal">ЗНАК МАШЕ («Сговор») <kbd>Z</kbd></button><button class="btn" id="dReroll">Пересдать</button></div>
+    <div id="dLog"></div>
+  </aside>
+  <footer class="hints"><span><kbd>Space</kbd> раздать / ещё карту</span><span><kbd>S</kbd> хватит</span><span><kbd>Z</kbd> знак напарнику — Жора может заметить</span><span><kbd>E</kbd> торговать</span><span class="muted">Маша играет за тем же столом со своего ноутбука</span></footer>
 </section>
 
 <script type="module" src="js/main.js"></script>
