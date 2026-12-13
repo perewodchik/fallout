@@ -66,7 +66,7 @@ const emblemTex = canvasTexture(128, 128, (g) => {
 
 const HEADER = /* glsl */`
 uniform vec3 uSuit; uniform vec3 uTrim; uniform vec3 uSkin; uniform vec3 uBoot; uniform vec3 uGlove;
-uniform vec2 uNorm; uniform float uGhoul; uniform float uDirt; uniform float uDebug;
+uniform vec2 uNorm; uniform float uGhoul; uniform float uAndroid; uniform float uDirt; uniform float uDebug;
 uniform sampler2D uNumTex; uniform sampler2D uEmblem;
 varying vec3 vBind;
 float h3(vec3 p){ p = fract(p*0.3183099+.1); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
@@ -129,6 +129,11 @@ const COLOR = /* glsl */`
     col = mix(gskin, rags, clothes);
     col = mix(col, vec3(0.05, 0.04, 0.03), boot * 0.8);
   }
+  if (uAndroid > 0.5) {
+    vec3 chrome = vec3(0.58, 0.62, 0.68) * (0.55 + lum * 0.75);
+    float seam = (1.0 - smoothstep(0.002, 0.004, abs(P.x))) + band(P.y, 1.585, 1.59, 0.001);
+    col = mix(col, chrome * (1.0 - seam * 0.6), (1.0 - suit) * (1.0 - glove) * (1.0 - boot));
+  }
   if (uDebug > 0.5) col = vec3(head, suit, trim + glove * 0.5);
   diffuseColor.rgb = col;
 `;
@@ -138,7 +143,7 @@ function makeBodyMaterial(src, o) {
   const u = {
     uSuit: { value: new THREE.Color(o.suit) }, uTrim: { value: new THREE.Color(o.trim) }, uSkin: { value: skinTint(o.skin) },
     uBoot: { value: new THREE.Color('#2a1d14') }, uGlove: { value: new THREE.Color('#2b2a2a') },
-    uNorm: { value: NORM[o.sex] }, uGhoul: { value: o.ghoul ? 1 : 0 }, uDirt: { value: o.dirt ?? 0.35 }, uDebug: { value: 0 },
+    uNorm: { value: NORM[o.sex] }, uGhoul: { value: o.ghoul ? 1 : 0 }, uAndroid: { value: o.android ? 1 : 0 }, uDirt: { value: o.dirt ?? 0.35 }, uDebug: { value: 0 },
     uNumTex: { value: numberTexture(o.num) }, uEmblem: { value: emblemTex },
   };
   mat.userData.u = u;
@@ -147,7 +152,8 @@ function makeBodyMaterial(src, o) {
     sh.vertexShader = 'varying vec3 vBind;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vBind = position;');
     sh.fragmentShader = HEADER + sh.fragmentShader
       .replace('#include <map_fragment>', '#include <map_fragment>\n' + MASKS + COLOR)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.82 - trim * 0.25, suit); roughnessFactor = mix(roughnessFactor, 0.45, boot + belt * 0.5); roughnessFactor = mix(roughnessFactor, 0.95, uGhoul);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.82 - trim * 0.25, suit); roughnessFactor = mix(roughnessFactor, 0.45, boot + belt * 0.5); roughnessFactor = mix(roughnessFactor, 0.95, uGhoul); roughnessFactor = mix(roughnessFactor, 0.22, (1.0 - suit) * uAndroid);')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = mix(metalnessFactor, 0.92, (1.0 - suit) * (1.0 - glove) * (1.0 - boot) * uAndroid);')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(mix(normal, nonPerturbedNormal, suit * (1.0 - uGhoul) * 0.82));');
   };
   mat.customProgramCacheKey = () => 'vaultsuit';
@@ -192,10 +198,11 @@ export async function createCharacter(o = {}) {
     if (!m.isMesh) return;
     m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false;
     if (/Superhero/i.test(m.material.name)) { m.material = makeBodyMaterial(m.material, o); body = m; }
-    else if (/Hair/i.test(m.material.name)) { m.material = m.material.clone(); m.material.color.set(o.ghoul ? '#3a3a30' : o.hairColor); }
+    else if (/Hair/i.test(m.material.name)) { m.material = m.material.clone(); m.material.color.set(o.ghoul ? '#3a3a30' : o.hairColor); if (o.android) m.visible = false; }
+    else if (/Eye/i.test(m.material.name) && o.android) { m.material = m.material.clone(); m.material.emissive = new THREE.Color('#58e1ff'); m.material.emissiveIntensity = 2.5; }
   });
   const hairs = [];
-  if (o.hair && !o.ghoul) hairs.push(...attachSkinned(await loadGLTF(`chars/${o.hair}.glb`), root, o.hairColor));
+  if (o.hair && !o.ghoul && !o.android) hairs.push(...attachSkinned(await loadGLTF(`chars/${o.hair}.glb`), root, o.hairColor));
   if (o.beard && o.sex === 'm') hairs.push(...attachSkinned(await loadGLTF('chars/Hair_Beard.glb'), root, o.hairColor));
   if (o.ghoul && Math.random() < 0.5) hairs.push(...attachSkinned(await loadGLTF('chars/Hair_Long.glb'), root, '#4a463a'));
 

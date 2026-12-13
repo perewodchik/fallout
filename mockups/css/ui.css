@@ -247,3 +247,21 @@ input[type=range] { width: 100%; height: 18px; margin: 0; accent-color: var(--ac
 .bsel .cost { display: flex; gap: 12px; font-size: 12px; color: #d7d0c0; margin: 3px 0 5px; } .bsel .cost small { color: var(--mut); } .bsel .cost .lack { color: var(--bad); }
 .bsel .st { font-size: 13px; padding-left: 8px; border-left: 3px solid; } .bsel .st.ok { color: var(--ok); } .bsel .st.warn { color: var(--acc2); } .bsel .st.bad { color: #ff7a66; }
 .ghosttag { position: absolute; transform: translate(-50%, -100%); font-size: 12px; color: #001; background: var(--p2); padding: 1px 6px; white-space: nowrap; pointer-events: none; }
+
+/* ---------- Клод ---------- */
+.tandem { top: 84px; }
+.klodcard { position: absolute; left: 20px; top: 110px; display: flex; gap: 10px; align-items: center; padding: 6px 12px 6px 6px; background: var(--bg); border-left: 3px solid #58e1ff; pointer-events: none; }
+.klodcard .face { width: 52px; height: 52px; border: 1px solid rgba(88,225,255,.5); }
+.klodcard strong { font: 600 14px var(--h); letter-spacing: .12em; margin-right: 8px; }
+.klodcard .muted { font-size: 11px; max-width: 290px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.klodcard .lamp { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; background: #666; vertical-align: 1px; }
+.klodcard .lamp.l { background: #7cdb4a; box-shadow: 0 0 6px #7cdb4a; } .klodcard .lamp.t { background: #ffcf5c; box-shadow: 0 0 6px #ffcf5c; animation: blink .5s infinite; } .klodcard .lamp.s { background: #58e1ff; box-shadow: 0 0 8px #58e1ff; }
+@keyframes blink { 50% { opacity: .3; } }
+.klodcard.off { border-left-color: #888; } .klodcard.ptt { outline: 2px solid #58e1ff; }
+.klodchat { position: absolute; left: 20px; top: 178px; width: 400px; pointer-events: auto; font-size: 13px; text-shadow: 0 1px 2px #000; }
+#kLog div { background: rgba(0,0,0,.42); padding: 2px 8px; margin-top: 2px; line-height: 1.35; } #kLog b { font-weight: 600; }
+#kLog .k b { color: #58e1ff; } #kLog .p b { color: var(--acc2); } #kLog .sys { color: var(--mut); font-size: 12px; }
+.kinterim { min-height: 0; color: #9ee9ff; font-style: italic; padding: 0 8px; }
+#kInput { width: 100%; margin-top: 4px; font: 13px var(--b); color: #fff; background: rgba(0,0,0,.35); border: 1px solid rgba(88,225,255,.25); padding: 5px 8px; }
+#kInput:focus { outline: none; border-color: #58e1ff; background: rgba(0,0,0,.6); }
+.feed .k { color: #58e1ff; }

@@ -5,6 +5,7 @@ import { createCharacter, SKIN_TONES, HAIR_COLORS, TRIM_COLORS } from './charact
 
 export const P1 = { name: 'Вася «Руль»', sex: 'm', beard: true, hair: 'Hair_SimpleParted', hairColor: HAIR_COLORS[1], skin: SKIN_TONES[2], trim: TRIM_COLORS[0], build: 0.7, height: 1.0 };
 export const P2 = { name: 'Маша «Док»', sex: 'f', hair: 'Hair_Long', hairColor: HAIR_COLORS[3], skin: SKIN_TONES[3], trim: TRIM_COLORS[2], build: 0.35, height: 0.98 };
+export const KLOD = { name: 'К.Л.О.Д.', sex: 'm', android: true, hair: '', skin: '#c9ced6', suit: '#2a2e35', trim: '#58e1ff', num: 'К', build: 0.45, height: 1.02 };
 export const GUARD = { sex: 'm', hair: 'Hair_Buzzed', hairColor: HAIR_COLORS[0], skin: SKIN_TONES[1], suit: '#2f3540', trim: '#9aa4b2', build: 0.9, num: 'О', weapon: true };
 
 export const hero = (base, extra = {}) => createCharacter({ ...base, ...extra });

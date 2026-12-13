@@ -1,6 +1,8 @@
 // 4. Пустошь + HUD: Вася целится в гулей, Маша бежит к заправке, DJ комментирует.
 import * as THREE from 'three';
-import { hero, P1, P2, MiniView } from '../cast.js';
+import { hero, P1, P2, KLOD, MiniView } from '../cast.js';
+import { Klod } from '../klod/klod.js';
+import { KlodWorld } from '../klod/body.js';
 import { roadX, height } from '../world/wasteland.js';
 
 const FEED = [
@@ -14,7 +16,7 @@ const FEED = [
 export default function hudScreen(ctx) {
   const camera = new THREE.PerspectiveCamera(52, innerWidth / innerHeight, 0.1, 1500);
   const group = new THREE.Group();
-  let a, b, ghouls = [], face, faceView, t0 = 0, feedI = 0, feedT = 0;
+  let a, b, ghouls = [], face, faceView, t0 = 0, feedI = 0, feedT = 0, kc, kWorld, klod, kFace, kFaceView;
   const px = roadX(0) - 1.0;
 
   function compass() {
@@ -38,8 +40,8 @@ export default function hudScreen(ctx) {
     c.fillStyle = '#fff'; c.beginPath(); c.moveTo(0, -9); c.lineTo(6, 6); c.lineTo(0, 3); c.lineTo(-6, 6); c.fill();
     c.restore();
   }
-  function pushFeed() {
-    const [who, cls, txt] = FEED[feedI++ % FEED.length];
+  function pushFeed(item) {
+    const [who, cls, txt] = item || FEED[feedI++ % FEED.length];
     const el = document.getElementById('feed'); const d = document.createElement('div'); d.innerHTML = `<span class="${cls}">${who}</span> ${txt}`;
     el.prepend(d); while (el.children.length > 4) el.lastChild.remove();
   }
@@ -58,7 +60,54 @@ export default function hudScreen(ctx) {
         const g = await hero({ sex: i === 1 ? 'f' : 'm', ghoul: true, hair: '', build: 0.2 + i * 0.15 }, { anim: 'walk', animSpeed: 0.55 + i * 0.06 });
         g.start = new THREE.Vector3(roadX(-30) - 4 + i * 2.6, 0, -30 - (i % 2) * 3 - i);
         g.root.position.copy(g.start); g.speed = 0.45 + i * 0.05; group.add(g.root); ghouls.push(g);
+        g.hp = 3; g.alive = true; g.id = `e:ghoul_${17 + i}`;
+        g.hit = n => { if (!g.alive) return; g.hp -= n; if (g.hp <= 0) { g.alive = false; g.deadT = 0; g.play('death', { once: true, fade: 0.15 }); } };
       }
+      // Клод — андроид из Убежища 12, напарник на модели Claude
+      kc = await hero(KLOD, { anim: 'idle', weapon: true });
+      kc.root.position.set(px - 2.4, height(px - 2.4, -1.5), -1.5); kc.root.rotation.y = Math.PI; group.add(kc.root);
+      const ents = new Map();
+      const add = (id, kind, name, obj, extra = {}) => ents.set(id, { id, kind, name, obj, ...extra });
+      add('p1', 'party', 'Вася', a.root, { status: () => 'целится' });
+      add('p2', 'party', 'Маша', b.root, { status: () => 'бежит к заправке', down: () => false });
+      ghouls.forEach(g => add(g.id, 'threat', 'гуль-бродяга ур.4', g.root, { alive: true, hit: n => g.hit(n), state: () => g.alive ? 'бредёт к нам' : 'мёртв' }));
+      const crate = w.spots.crate;
+      add('e:crate_3', 'container', 'армейский ящик', new THREE.Vector3(crate.x, height(crate.x, crate.z), crate.z), { note: 'закрыт', items: [['Патроны 10мм', 24], ['Стимулятор', 1], ['Бутылка Ядер-Колы', 2]] });
+      w.cars.forEach((c, i) => add(`e:car_${i + 1}`, 'cover', 'машина под брезентом', c, { note: 'укрытие' }));
+      add('e:barrel_rad', 'landmark', 'радиоактивные бочки и лужа', w.spots.rad, { note: 'радиация, не подходить' });
+      add('e:campfire', 'landmark', 'костёр у лачуг', w.spots.fire);
+      add('e:station', 'landmark', 'заправка «Атом-Ойл»', w.station.group, { note: 'цель квеста: бензин' });
+      this.ents = ents;
+      const $ = id => document.getElementById(id);
+      let liveLine = null;
+      const ui = {
+        state: s => { $('kState').textContent = s; $('kLamp').className = 'lamp ' + ({ 'слушает': 'l', 'думает': 't', 'говорит': 's' }[s] || ''); },
+        mode: (on, why) => { $('kMode').textContent = on ? `онлайн · ${why}` : `запасной режим · ${why}`; $('klodCard').classList.toggle('off', !on); },
+        cost: usd => { $('kCost').textContent = `$${usd.toFixed(3)} за сессию`; },
+        line: (who, text, cls) => { const d = document.createElement('div'); d.className = cls; d.innerHTML = `<b>${who}:</b> ${text.replace(/</g, '&lt;')}`; $('kLog').appendChild(d); while ($('kLog').children.length > 7) $('kLog').firstChild.remove(); },
+        stream: delta => { if (!liveLine) { liveLine = document.createElement('div'); liveLine.className = 'k'; liveLine.innerHTML = '<b>Клод:</b> '; $('kLog').appendChild(liveLine); } liveLine.append(delta); },
+        streamEnd: () => { liveLine = null; },
+        interim: t => { $('kInterim').textContent = t; },
+      };
+      kWorld = new KlodWorld(ents, { klod: kc, camera, height, renderer: ctx.renderer, feed: html => pushFeed(['Клод', 'k', html]), onEvent: text => klod?.event(text) });
+      klod = new Klod({ world: kWorld, body: kWorld, ui });
+      this.klod = klod;
+      ui.state('слушает');
+      klod.ui.line('Клод', 'На связи. Держу дистанцию три метра. Если что — зовите голосом или пишите.', 'k');
+      // ввод: Enter — текст, удержание Y — голос
+      const input = $('kInput');
+      input.addEventListener('keydown', e => { if (e.key === 'Enter') { const t = input.value; input.value = ''; input.blur(); klod.hear(t, 'Вася'); } if (e.key === 'Escape') input.blur(); e.stopPropagation(); });
+      let ptt = false;
+      addEventListener('keydown', e => { if (ctx.current?.id !== 'hud' || e.target === input) return;
+        if (e.key === 'Enter') { e.preventDefault(); input.focus(); }
+        if ((e.key === 'y' || e.key === 'н') && !ptt) { ptt = true; klod.interrupt(); ui.state('слушает'); $('klodCard').classList.add('ptt');
+          if (!klod.voice.listen(t => klod.hear(t, 'Вася'))) ui.line('Система', 'Распознавание речи недоступно в этом браузере — пишите через Enter (лучше всего Chrome или Edge).', 'sys'); } });
+      addEventListener('keyup', e => { if ((e.key === 'y' || e.key === 'н') && ptt) { ptt = false; $('klodCard').classList.remove('ptt'); klod.voice.stopListening(); } });
+      // портрет Клода
+      kFaceView = new MiniView($('kFace'), { fov: 22 });
+      kFace = await hero(KLOD, { anim: 'talk' }); kFaceView.scene.add(kFace.root);
+      const kl = new THREE.DirectionalLight('#dfe9ff', 2.4); kl.position.set(1.5, 2, 2); kFaceView.scene.add(kl);
+      const kr = new THREE.DirectionalLight('#58e1ff', 2.5); kr.position.set(-2, 1.5, -1.5); kFaceView.scene.add(kr);
       w.scene.add(group);
       compass(); segs('hpSegs', 24, 20); segs('apSegs', 24, 17);
       // портрет напарника — отдельная мини-сцена
@@ -77,17 +126,21 @@ export default function hudScreen(ctx) {
     update(t, dt) {
       if (t0 === null) t0 = t; const k = t - t0;
       ctx.wasteland.update(t, dt);
-      a.update(dt); b.update(dt); face?.update(dt);
+      a.update(dt); b.update(dt); face?.update(dt); kc?.update(dt); kFace?.update(dt); kWorld?.update(t, dt);
       // Маша бежит по кругу маршрута
       const u = (k * 0.035) % 1, p = path.getPointAt(u), p2 = path.getPointAt(Math.min(u + 0.01, 1));
       b.root.position.set(p.x, height(p.x, p.z), p.z); b.root.rotation.y = Math.atan2(p2.x - p.x, p2.z - p.z);
-      ghouls.forEach(g => { g.update(dt); g.root.position.z += g.speed * dt; g.root.position.x += Math.sin(k * 0.6 + g.speed * 10) * 0.1 * dt;
+      ghouls.forEach(g => { g.update(dt); const e = this.ents?.get(g.id); if (e) e.alive = g.alive;
+        if (!g.alive) { if ((g.deadT += dt) > 12) { g.alive = true; g.hp = 3; g.root.position.copy(g.start); g.play('walk', { speed: 0.6 }); } return; }
+        g.root.position.z += g.speed * dt; g.root.position.x += Math.sin(k * 0.6 + g.speed * 10) * 0.1 * dt;
         if (g.root.position.z > -9) g.root.position.copy(g.start); g.root.position.y = height(g.root.position.x, g.root.position.z); g.root.rotation.y = 0.05; });
       // камера через плечо
       camera.position.set(px + 0.95 + Math.sin(k * 0.9) * 0.01, height(px, 0) + 1.74 + Math.sin(k * 1.4) * 0.008, 2.35);
       camera.lookAt(roadX(-30) + 2.6, 1.05, -30);
       if (faceView) { const hb = face.root.getObjectByName('Head'); const hp = new THREE.Vector3(); hb.getWorldPosition(hp);
         faceView.camera.position.set(hp.x + 0.12, hp.y + 0.02, hp.z + 0.62); faceView.camera.lookAt(hp.x, hp.y - 0.01, hp.z); faceView.render(); }
+      if (kFaceView) { const hb = kFace.root.getObjectByName('Head'); const hp = new THREE.Vector3(); hb.getWorldPosition(hp);
+        kFaceView.camera.position.set(hp.x + 0.12, hp.y + 0.02, hp.z + 0.62); kFaceView.camera.lookAt(hp.x, hp.y - 0.01, hp.z); kFaceView.render(); }
       radar(k);
       document.getElementById('compassStrip').style.transform = `translateX(${-520 - Math.sin(k * 0.25) * 14}px)`;
       if ((feedT += dt) > 3.2) { feedT = 0; pushFeed(); }
