@@ -13,6 +13,8 @@ export interface EnemyDef { id: string; name: string; level: number; hp: number;
 export const ENEMIES: Record<string, EnemyDef> = {
   // Гуль-бродяга (4 ур.): 60 ХП, DT 1 — 4 выстрела из 10мм при навыке 40 (balance.md §3); бьёт на 10–15% ХП игрока
   ghoul: { id: 'ghoul', name: 'Гуль-бродяга', level: 4, hp: 60, dt: 1, speed: 3.1, reach: 1.25, windup: 0.45, cooldown: 1.3, dmg: 26, xp: 40, aggro: 30 },
+  // Охрана с дубинками (техуровень, M01 стадия 1): против безоружных жителей — пинками; слабее обычной охраны
+  guardb: { id: 'guardb', name: 'Охранник с дубинкой', level: 2, hp: 38, dt: 1, speed: 3.2, reach: 1.4, windup: 0.5, cooldown: 1.3, dmg: 11, xp: 20, aggro: 16, human: true },
   // Охрана Убежища 77 (3 ур.): 10мм, держит 6–14 м; попадание ~5% ХП игрока — опасна числом, а не уроном
   guard: { id: 'guard', name: 'Охранник', level: 3, hp: 70, dt: 2, speed: 3.0, reach: 1.3, windup: 0.4, cooldown: 1.2, dmg: 14, xp: 30, aggro: 40, human: true,
     gun: { dmg: 11, rate: 1.1, near: 6, far: 14, acc: 0.55 } },

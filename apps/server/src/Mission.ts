@@ -1,16 +1,19 @@
-// Сценарий M01 (финальная часть побега): стадии, взаимодействия по E, диалог с Хватом, волны охраны у двери, чекпоинты, финал.
+// Сценарий M01 «Побег из Убежища 77» целиком: серверная (уровень 3) → свои комнаты и медотсек (уровень 2) → путь наверх
+// (лифт — громко, вентиляция с подсадкой — тихо) → код двери → офицер Хват → гермодверь → выход. Чекпоинты, итоги.
 // Данные — packages/shared/src/mission.ts; документ — docs/missions/m01-escape-vault-77.md
-import { INTERACT, STAGES, HVAT_DIALOG, HVAT_TALK_RADIUS, DOOR_TIME, DOOR_DECAY, DOOR_WAVES, WAVE_SIZE, MISSION_XP, CHECKPOINT, LOUDSPEAKER,
-  ENEMIES, EXIT_Z, SOLO_DOOR_K, HACK_TRIES, HACK_LOCKOUT, makePuzzle, hackDuds, likeness, pickZone, type MsgHack, PS, ES, STAT_KEYS, skillValue, setDoorOpen, type Interactable, type MsgQuest, type MsgDlg, type DlgCheck, type StatKey } from '@db/shared';
+import { INTERACT, STAGES, S, DIALOGS, HVAT_TALK_RADIUS, DOOR_TIME, DOOR_DECAY, DOOR_WAVES, WAVE_SIZE, MISSION_XP, CHECKPOINT, LOUDSPEAKER, ROOM_LOCKERS, ROOM_KIT, NPCS,
+  ENEMIES, EXIT_Z, SOLO_DOOR_K, HACK_TRIES, HACK_LOCKOUT, makePuzzle, hackDuds, likeness, pickZone, levelAt, regionAt, PS, ES, STAT_KEYS, skillValue, setDoorOpen,
+  START_INV, START_BG_ITEM, addItems,
+  type MsgHack, type Interactable, type MsgQuest, type MsgDlg, type DlgCheck, type StatKey, type Inv } from '@db/shared';
 import type { WorldRoom, Player, Enemy } from './WorldRoom.ts';
-import { START_INV, START_BG_ITEM, addItems } from '@db/shared';
-const WorldRoom_startInv = (p: Player) => addItems(addItems({}, START_INV), START_BG_ITEM[p.profile.bg] ?? {});
 
 const DT = 1 / 30;
 type Hvat = MsgQuest['hvat'];
+/** Стартовый набор главы: без оружия (пистолет — в своей комнате, стадия 2) */
+export const chapterStartInv = (bg: number): Inv => addItems(addItems({}, START_INV), START_BG_ITEM[bg] ?? {});
 
 export class Mission {
-  stage = 0;
+  stage: number = S.alarm;
   flags: Record<string, boolean> = {};
   hvat: Hvat = 'idle';
   door = 0;
@@ -19,8 +22,10 @@ export class Mission {
   wipeT = 0;
   alarm = false;
   t = 0;
+  stageT = 0;
+  smokeT = 0;
   done: MsgQuest['done'];
-  dlg: { node: string; speaker: string; endAt: number; result?: MsgDlg['result'] } | null = null;
+  dlg: { npc: string; node: string; speaker: string; endAt: number; result?: MsgDlg['result'] } | null = null;
   speakerLine = 0;
   speakerT = 0;
   stats = new Map<string, { kills: number; revives: number; downs: number }>();
@@ -31,7 +36,7 @@ export class Mission {
   /** «Отмычка»: кто вскрывает и где верный угол (уходит только ему) */
   pick: { id: string; picker: string; sweet: number } | null = null;
 
-  constructor(private room: WorldRoom) { setDoorOpen(false); }
+  constructor(private room: WorldRoom, start: number = S.alarm) { setDoorOpen(false); this.stage = start; this.enter(start); }
 
   // ——— состояние для клиентов ———
   state(): MsgQuest { return { stage: this.stage, flags: this.flags, hvat: this.hvat, wipe: this.wipe, ...(this.done ? { done: this.done } : {}) }; }
@@ -39,23 +44,37 @@ export class Mission {
   stat(id: string) { let s = this.stats.get(id); if (!s) { s = { kills: 0, revives: 0, downs: 0 }; this.stats.set(id, s); } return s; }
   spawnPoint(slot: number): [number, number] { const c = CHECKPOINT[Math.min(this.stage, CHECKPOINT.length - 1)]; return c[slot % c.length]; }
   say(who: string, text: string) { this.room.fx.push({ k: 'say', who, text }); }
+  /** Вошедший в середине главы (или после перезапуска) получает снаряжение своей комнаты, если оно уже должно у него быть */
+  ensureKit(p: Player) { if (this.stage >= S.med && !p.inv.pistol10) { addItems(p.inv, ROOM_KIT); p.looted.add(ROOM_LOCKERS[p.slot % 4].id); } }
 
   /** Для world.json: только то, что переживает перезапуск (враги и дверь — заново с начала стадии, как чекпоинт) */
   saveState() { return { stage: this.stage, flags: this.flags, hvat: this.hvat, wipe: this.wipe, done: !!this.done }; }
   restore(w: { stage: number; flags: Record<string, boolean>; hvat: string; wipe: number; done: boolean }) {
+    this.room.enemies = [];
     this.flags = { ...w.flags }; this.wipe = w.wipe | 0;
     if (w.done) { this.stage = STAGES.length; setDoorOpen(true); this.done = { seconds: 0, xp: 0, stats: [], pacifist: false }; return; }
-    this.hvat = w.stage >= 2 && (w.hvat === 'surrender' || w.hvat === 'dead') ? w.hvat as Hvat : 'idle';
+    this.hvat = w.stage >= S.door && (w.hvat === 'surrender' || w.hvat === 'dead') ? w.hvat as Hvat : 'idle';
     this.setStage(Math.max(0, Math.min(STAGES.length - 1, w.stage | 0)));
   }
 
   setStage(n: number) {
-    this.stage = n;
-    if (n === 1) this.spawnPost();
-    if (n === 3) { setDoorOpen(true); this.speakerLine = 0; this.speakerT = 1.5; }
+    this.stage = n; this.stageT = 0;
+    this.enter(n);
     if (n < STAGES.length) this.say('Цель', `${STAGES[n].title}: ${STAGES[n].goal}`);
     this.sync(); this.room.saveAll();
   }
+  /** Что появляется в начале стадии (и при перезапуске с чекпоинта) */
+  enter(n: number) {
+    const r = this.room;
+    if (n === S.alarm) {   // в техтоннеле — охрана с дубинками; у жителей ещё нет оружия, только пинок
+      for (const [x, z] of [[92, 10], [97, 9.6], [100, 10.4]].slice(0, Math.max(2, Math.round(2 * r.scale()[1])))) r.spawnAt(ENEMIES.guardb, x, z);
+    }
+    if (n === S.rooms && this.flags.l2guards) this.spawnL2();
+    if (n === S.hvat) this.spawnPost();
+    if (n === S.exit) { setDoorOpen(true); this.speakerLine = 0; this.speakerT = 1.5; }
+  }
+  /** Охрана на жилом уровне: появляется, когда кто-то забрал оружие из своей комнаты */
+  spawnL2() { const r = this.room; for (const [x, z] of [[178, 0.6], [178, -0.6], [176.5, 0]].slice(0, Math.max(2, Math.round(2 * r.scale()[1])))) r.spawnAt(ENEMIES.guard, x, z); }
 
   /** Хват и охрана у двери — пока не начался бой, стоят и следят */
   spawnPost() {
@@ -69,10 +88,11 @@ export class Mission {
   // ——— взаимодействия (удержание E) ———
   find(id: string) { return INTERACT.find(i => i.id === id); }
   canUse(p: Player, it: Interactable): string {
-    if (!it.stages.includes(this.stage)) return 'сейчас не нужно';
-    if (it.needs && !this.flags[it.needs]) return it.needs === 'code' ? 'Сначала добудьте код в офисе смотрителя' : 'Сначала введите код на терминале двери';
+    if (!it.stages.includes(this.stage)) return it.id === 'lift2' || it.id === 'vent' ? 'Сначала — к доктору Мирскому в медотсек' : 'сейчас не нужно';
+    if (it.needs && !this.flags[it.needs]) return ({ code: 'Сначала добудьте код в офисе смотрителя', unlocked: 'Сначала введите код на терминале двери', keycard: 'Нужна ключ-карта уровня 1 (у доктора)' } as Record<string, string>)[it.needs] ?? 'Нельзя';
     if (Math.hypot(p.s.x - it.x, p.s.z - it.z) > it.r + 0.4) return 'далеко';
     if (it.id === 'hvat' && this.hvat !== 'idle') return 'уже не до разговоров';
+    if (it.npc && this.dlg) return 'уже разговаривают';
     return '';
   }
   /** Чем пользуется игрок: своим навыком (у терминалов и сейфов — руками, не «лучший рядом»); если не хватает — грубым способом */
@@ -84,12 +104,14 @@ export class Mission {
     return null;
   }
   startUse(p: Player, id: string) {
-    const it = this.find(id); if (!it || p.state !== PS.Ok) return;
+    const it = this.find(id); if (!it || p.state !== PS.Ok || p.carrying) return;
     const why = this.canUse(p, it);
     if (why) { if (why !== 'далеко') this.room.fx.push({ k: 'deny', id, text: why }); return; }
     const m = this.method(p, it);
     if (!m) { const [sk, req] = it.skill!; this.room.fx.push({ k: 'deny', id, text: `Нужно: ${sk} ${req} (у ${p.name} — ${valueOf(p, sk)}). Пусть попробует напарник` }); return; }
-    if (it.id === 'hvat') { this.openDialog(p); return; }
+    if (it.npc) { this.openDialog(p, it.npc); return; }
+    if (it.id === 'vent') { this.vent(p); return; }
+    if (it.to && !it.hold) { this.travel(p, it); return; }
     if (it.hack && m.how) { this.openHack(p, it); return; }
     if (it.pick && m.how && !m.alarm) { this.openPick(p, it); return; }   // навыка хватает — мини-игра; иначе — грубый путь, если есть
     p.use = { id, t: 0, hold: m.hold, how: m.how };
@@ -100,6 +122,7 @@ export class Mission {
     const it = this.find(u.id)!;
     if (p.state !== PS.Ok || this.canUse(p, it)) { p.use = null; return; }
     if (it.lever) { if (this.room.players.size === 1) this.wedge = true; else this.door = Math.min(1, this.door + DT / DOOR_TIME); return; }
+    if (u.how === 'boost') return;                    // подсаживает — стоит, пока держит E
     u.t += DT;
     if (u.t < u.hold) return;
     p.use = null;
@@ -112,9 +135,53 @@ export class Mission {
       this.flags.code = true;
       this.say(p.name, it.id === 'office_term' ? 'Есть код: «Купол-77-Восход». Смотритель даже пароль не поменял.' : 'В сейфе — карточка с кодом двери и пачка Талонов Купола.');
       this.room.giveXp(40, it.id === 'office_term' ? 'Взлом терминала' : 'Сейф смотрителя');
-      this.setStage(1);
+      this.setStage(S.hvat);
     }
     if (it.id === 'door_term') { this.flags.unlocked = true; this.say('Терминал', 'КОД ПРИНЯТ. ГЕРМОДВЕРЬ: РУЧНОЙ ПРИВОД. ТРЕБУЕТСЯ УДЕРЖАНИЕ РЫЧАГА.'); this.sync(); }
+    if (it.id === 'lift2') this.travel(p, it);
+    if (it.id === 'vent') this.climb(p, it);
+  }
+
+  // ——— переходы между уровнями ———
+  teleport(p: Player, [x, z]: [number, number]) {
+    p.s = { ...p.s, x, z, y: 0, vx: 0, vy: 0, vz: 0, ground: true }; p.use = null;
+    const d = p.carrying ? this.room.players.get(p.carrying) : null; if (d) d.s = { ...d.s, x, z };
+  }
+  travel(p: Player, it: Interactable) {
+    this.teleport(p, it.to!);
+    if (it.id === 'lift2') {
+      this.flags.path = true;
+      if (!this.flags.liftAlarm) {   // лифт — громкий путь: охрана атриума встречает у коридора
+        this.flags.liftAlarm = true; this.say('Громкоговоритель', 'Лифт на уровень 1 без допуска! Охрана — к южному коридору!');
+        for (const [x, z] of [[-3, 7], [3, 7]]) this.room.spawnAt(ENEMIES.guard, x, z);
+      }
+      if (this.stage === S.path) this.setStage(S.code);
+    }
+  }
+  /** Вентиляция: один подсаживает (держит E), второй лезет; первый пролезший сбрасывает лестницу. Соло — подставить ящик (3 с) */
+  vent(p: Player) {
+    const it = this.find('vent')!;
+    if (this.flags.ladder) { this.climb(p, it); return; }
+    if (this.room.players.size === 1) { p.use = { id: 'vent', t: 0, hold: 3, how: 'Подставить ящик и залезть' }; return; }
+    const booster = [...this.room.players.values()].find(o => o !== p && o.use?.id === 'vent' && o.use.how === 'boost');
+    if (booster) { this.climb(p, it); booster.use = null; return; }
+    p.use = { id: 'vent', t: 0, hold: 0, how: 'boost' };
+    this.room.fx.push({ k: 'deny', id: 'vent', text: `${p.name} подсаживает — напарнику: E у вентиляции` });
+  }
+  climb(p: Player, it: Interactable) {
+    this.teleport(p, it.to!);
+    if (!this.flags.ladder) { this.flags.ladder = true; this.flags.path = true; this.say(p.name, 'Я наверху! Сбрасываю лестницу — лезьте.'); this.room.giveXp(30, 'Тихий путь'); }
+    if (this.stage === S.path) this.setStage(S.code); else this.sync();
+  }
+  /** Свой шкафчик в комнате жилого уровня: пистолет, патроны, стимулятор. Чужой — «это не ваша комната» */
+  roomLocker(p: Player, id: string): boolean {
+    const l = ROOM_LOCKERS.find(l => l.id === id); if (!l) return false;
+    if (Math.hypot(p.s.x - l.x, p.s.z - l.z) > 2) return true;
+    if (l.slot !== p.slot % 4) { this.room.fx.push({ k: 'deny', id, text: 'Это не ваша комната — ваш шкафчик: ' + ROOM_LOCKERS[p.slot % 4].name.replace('Шкафчик в комнате ', '') }); return true; }
+    if (p.looted.has(id)) return true;
+    p.looted.add(id); this.room.give(p, { ...ROOM_KIT }, l.name);
+    if (!this.flags.l2guards) { this.flags.l2guards = true; this.say('Громкоговоритель', 'Охрана — на жилой уровень! Заражённые вооружены!'); this.spawnL2(); this.sync(); }
+    return true;
   }
 
   // ——— «Подбор слова» ———
@@ -158,43 +225,54 @@ export class Mission {
   }
   closePick() { if (this.pick) { this.room.broadcast('pick', { open: false, id: this.pick.id, picker: '' }); this.pick = null; } }
 
-  // ——— диалог с Хватом ———
-  openDialog(p: Player) {
-    this.hvat = 'talk'; this.dlg = { node: 'start', speaker: p.id, endAt: 0 };
+  // ——— диалоги (Хват, доктор Мирский) ———
+  openDialog(p: Player, npc: string) {
+    if (npc === 'hvat') this.hvat = 'talk';
+    this.dlg = { npc, node: 'start', speaker: p.id, endAt: 0 };
     this.sendDlg(); this.sync();
   }
+  /** Где стоит собеседник: «лучший из вас рядом» — в радиусе 10 м от него */
+  npcPos(npc: string): [number, number] | null {
+    if (npc === 'hvat') { const e = this.room.enemies.find(e => e.def.id === 'hvat'); return e ? [e.x, e.z] : null; }
+    const n = NPCS.find(n => n.id === npc); return n ? [n.x, n.z] : null;
+  }
   checks(): DlgCheck[] {
-    const node = HVAT_DIALOG[this.dlg!.node], hv = this.room.enemies.find(e => e.def.id === 'hvat');
+    const d = this.dlg!, node = DIALOGS[d.npc][d.node], at = this.npcPos(d.npc);
     return (node.options ?? []).flatMap((o, i) => {
       if (!o.check) return [];
-      // «лучший из вас рядом»: в радиусе 10 м от Хвата; говорит тот, у кого навык выше
       let best: Player | null = null, bv = -1;
       for (const p of this.room.players.values()) {
-        if (p.state !== PS.Ok || (hv && Math.hypot(p.s.x - hv.x, p.s.z - hv.z) > HVAT_TALK_RADIUS)) continue;
+        if (p.state !== PS.Ok || (at && Math.hypot(p.s.x - at[0], p.s.z - at[1]) > HVAT_TALK_RADIUS)) continue;
         const v = valueOf(p, o.check.skill); if (v > bv) { bv = v; best = p; }
       }
       return [{ i, who: best?.name ?? '—', value: Math.max(0, bv), ok: bv >= o.check.req }];
     });
   }
-  sendDlg() { const d = this.dlg; this.room.broadcast('dlg', d ? { node: d.node, speaker: d.speaker, checks: this.checks(), ...(d.result ? { result: d.result } : {}) } : { node: null, speaker: '', checks: [] }); }
+  sendDlg() { const d = this.dlg; this.room.broadcast('dlg', d ? { npc: d.npc, node: d.node, speaker: d.speaker, checks: this.checks(), ...(d.result ? { result: d.result } : {}) } : { node: null, speaker: '', checks: [] }); }
   choose(p: Player, i: number) {
     const d = this.dlg; if (!d || d.speaker !== p.id || d.endAt) return;
-    const node = HVAT_DIALOG[d.node], o = node.options?.[i]; if (!o) return;
+    const tree = DIALOGS[d.npc], o = tree[d.node].options?.[i]; if (!o) return;
+    if (o.needFlag && !this.flags[o.needFlag]) return;
     let next = o.ok, ok = true, who = p.name;
     if (o.check) { const c = this.checks().find(c => c.i === i)!; ok = c.ok; who = c.who; next = ok ? o.ok : (o.fail ?? o.ok); }
     d.node = next; d.result = { i, ok, who };
-    if (HVAT_DIALOG[next].end) d.endAt = this.t + 4;   // дать прочитать ответ
+    if (tree[next].end) d.endAt = this.t + 4;   // дать прочитать ответ
     this.sendDlg();
   }
   endDialog() {
-    const end = HVAT_DIALOG[this.dlg!.node].end!;
+    const d = this.dlg!, end = DIALOGS[d.npc][d.node].end!;
     this.dlg = null; this.sendDlg();
     const r = this.room;
+    if (end === 'lisa' || end === 'nolisa') {   // доктор: стимуляторы каждому, ключ-карта, выбор про Лизу
+      this.flags.keycard = true; if (end === 'lisa') this.flags.lisa = true;
+      for (const p of r.players.values()) r.give(p, { stim: 2, card77: 1 }, 'Доктор Мирский');
+      this.setStage(S.path); return;
+    }
     if (end === 'surrender') {
       this.hvat = 'surrender';
       for (const e of r.enemies) if (e.passive) { e.leaving = true; }
       r.giveXp(75, 'Убеждение');
-      this.setStage(2);
+      this.setStage(S.door);
     } else if (end === 'duel') {
       this.hvat = 'duel';
       for (const e of r.enemies) if (e.passive) { if (e.def.id === 'hvat') e.passive = false; else e.leaving = true; }
@@ -208,24 +286,31 @@ export class Mission {
     this.sync();
   }
   /** Враг ранен: если стреляли в стоящую охрану — бой начался */
-  onEnemyHurt(e: Enemy) { if (e.passive && !e.leaving && this.stage === 1) this.startFight(); }
+  onEnemyHurt(e: Enemy) { if (e.passive && !e.leaving && this.stage === S.hvat) this.startFight(); }
   onEnemyKilled(e: Enemy, by: string) {
     this.stat(by).kills++;
-    if (e.def.id === 'hvat' && this.stage === 1) { this.hvat = 'dead'; this.say('Офицер Хват', 'Смотритель… соврал… и мне…'); this.setStage(2); }
+    if (e.def.id === 'hvat' && this.stage === S.hvat) { this.hvat = 'dead'; this.say('Офицер Хват', 'Смотритель… соврал… и мне…'); this.setStage(S.door); }
   }
 
   // ——— каждый тик ———
   update() {
     const r = this.room;
-    this.t += DT;
+    this.t += DT; this.stageT += DT;
     if (this.done) return;
     for (const p of r.players.values()) this.updateUse(p);
     // взламывающий отошёл или упал — сеанс закрывается
     if (this.hack?.open) { const hp = r.players.get(this.hack.hacker), it = this.find(this.hack.id)!; if (!hp || hp.state !== PS.Ok || Math.hypot(hp.s.x - it.x, hp.s.z - it.z) > it.r + 1.2) this.closeHack(); }
     if (this.pick) { const pp = r.players.get(this.pick.picker), it = this.find(this.pick.id)!; if (!pp || pp.state !== PS.Ok || Math.hypot(pp.s.x - it.x, pp.s.z - it.z) > it.r + 1.2) this.closePick(); }
     if (this.dlg?.endAt && this.t >= this.dlg.endAt) this.endDialog();
+    const alive = [...r.players.values()].filter(p => p.state === PS.Ok);
+    if (this.stage === S.alarm) {
+      // дым в серверной: через 40 с начинает жечь (2 ХП в секунду) — не задерживаться
+      if (this.stageT > 40 && (this.smokeT += DT) >= 1) { this.smokeT = 0; for (const p of alive) if (regionAt(p.s.x, p.s.z)?.id === 'server') r.hurt(p, 2, -1); }
+      if (alive.length && alive.every(p => levelAt(p.s.x) === 2)) this.setStage(S.rooms);
+    }
+    if (this.stage === S.rooms && r.players.size && [...r.players.values()].every(p => p.inv.pistol10 > 0)) this.setStage(S.med);
     // гермодверь: открывается, пока рычаг держат; без рычага — закрывается; волны охраны на порогах
-    if (this.stage === 2) {
+    if (this.stage === S.door) {
       const held = this.wedge || [...r.players.values()].some(p => p.use?.id === 'lever');
       if (this.wedge) this.door = Math.min(1, this.door + DT / (DOOR_TIME * SOLO_DOOR_K));   // соло: рычаг на клине
       else if (!held) this.door = Math.max(0, this.door - DOOR_DECAY * DT);
@@ -233,28 +318,28 @@ export class Mission {
         r.spawnWave(WAVE_SIZE[this.waves], this.waves % 2 ? 'office' : 'post'); this.waves++;
         this.say('Громкоговоритель', ['Охрана — к гермодвери! Остановить их!', 'Вторая группа — через пост! Не дайте открыть!', 'Всем постам: дверь не открывать любой ценой!'][this.waves - 1]);
       }
-      if (this.door >= 1) this.setStage(3);
+      if (this.door >= 1) this.setStage(S.exit);
     }
-    if (this.stage === 3) {
+    if (this.stage === S.exit) {
       this.speakerT -= DT;
       if (this.speakerT <= 0 && this.speakerLine < LOUDSPEAKER.length) { const [who, ...rest] = LOUDSPEAKER[this.speakerLine++].split(': '); this.say(who, rest.join(': ')); this.speakerT = 6; }
-      const alive = [...r.players.values()].filter(p => p.state === PS.Ok);
-      if (alive.length && alive.every(p => p.s.z < EXIT_Z)) this.finish();
+      if (alive.length && alive.every(p => p.s.z < EXIT_Z && levelAt(p.s.x) === 1)) this.finish();
     }
     // все лежат одновременно — перезапуск стадии с чекпоинта, без штрафа (пролог)
     const ps = [...r.players.values()];
-    if (this.stage >= 1 && ps.length && ps.every(p => p.state !== PS.Ok)) {
+    if (ps.length && ps.every(p => p.state !== PS.Ok)) {
       this.wipeT += DT;
       if (this.wipeT > 3) this.resetStage();
     } else this.wipeT = 0;
   }
   resetStage() {
     const r = this.room;
-    this.wipe++; this.wipeT = 0;
+    this.wipe++; this.wipeT = 0; this.stageT = 0;
     r.enemies = []; r.nades = [];
     for (const p of r.players.values()) r.respawn(p);
-    if (this.stage === 1) { this.hvat = 'idle'; this.dlg = null; this.sendDlg(); this.spawnPost(); }
-    if (this.stage === 2) { this.door = 0; this.waves = 0; this.wedge = false; }
+    if (this.stage === S.hvat) { this.hvat = 'idle'; this.dlg = null; this.sendDlg(); }
+    if (this.stage === S.door) { this.door = 0; this.waves = 0; this.wedge = false; }
+    this.enter(this.stage);
     this.say('Чекпоинт', 'Отряд пал — пробуем ещё раз с начала этапа');
     this.sync();
   }
@@ -268,12 +353,12 @@ export class Mission {
   }
   restart() {
     const r = this.room;
-    Object.assign(this, { stage: 0, flags: {}, hvat: 'idle', door: 0, waves: 0, wipe: 0, wipeT: 0, alarm: false, t: 0, done: undefined, dlg: null, wedge: false, hackLockUntil: 0 }); this.closeHack(); this.closePick();
+    Object.assign(this, { stage: S.alarm, flags: {}, hvat: 'idle', door: 0, waves: 0, wipe: 0, wipeT: 0, alarm: false, t: 0, done: undefined, dlg: null, wedge: false, hackLockUntil: 0 }); this.closeHack(); this.closePick();
     this.stats.clear(); setDoorOpen(false);
     r.enemies = []; r.nades = [];
     r.drops = []; r.sendDrops();
-    for (const p of r.players.values()) { r.respawn(p); p.inv = WorldRoom_startInv(p); p.looted.clear(); p.ammo = 12; r.sendInv(p); }
-    this.sendDlg(); this.setStage(0);
+    for (const p of r.players.values()) { p.inv = chapterStartInv(p.profile.bg); p.looted.clear(); p.ammo = 12; r.respawn(p); r.sendInv(p); }
+    this.sendDlg(); this.setStage(S.alarm);
   }
 }
 

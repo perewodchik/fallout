@@ -33,7 +33,7 @@ test('взрыв и Пульс', () => {
 import { rollLoot, invWeight, healAmount, ITEMS, START_INV } from './items.ts';
 test('предметы: лут, вес, лечение', () => {
   const l = rollLoot('guard', () => 0); assert.ok(l.ammo10 >= 6 && l.stim === 1);
-  assert.equal(invWeight(START_INV), 2.5 + 1);
+  assert.equal(invWeight(START_INV), 1, 'две гранаты по 0,5 кг (пистолет — в своей комнате)');
   assert.equal(healAmount(ITEMS.stim, 50), 90);
 });
 import { HACK_WORDS, makePuzzle, likeness, hackDump } from './hack.ts';

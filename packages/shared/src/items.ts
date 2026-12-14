@@ -23,7 +23,8 @@ export const CAT_NAMES: Record<ItemCat, string> = { weapon: 'Оружие', aid:
 export type Inv = Record<string, number>;
 
 /** Стартовый набор жителя (после побега из серверной у каждого есть пистолет «одолженный» у охраны — M01, стадия 2) */
-export const START_INV: Inv = { pistol10: 1, ammo10: 36, stim: 2, nade: 2, tape1: 1, pins: 3 };   // кассета найдена в серверной (M00)
+/** Начало главы: оружия нет (пистолет — в своей комнате, ROOM_KIT в mission.ts); кассета найдена в серверной (M00) */
+export const START_INV: Inv = { ammo10: 12, stim: 1, nade: 2, tape1: 1, pins: 3 };
 export const START_BG_ITEM: Record<number, Inv> = { 0: { card77: 1 }, 1: { baton: 1 }, 2: { tape: 2 }, 3: { stew: 3 }, 4: { ammo10: 12 }, 5: { cola: 1 } };
 
 export const invWeight = (inv: Inv) => Object.entries(inv).reduce((s, [id, n]) => s + (ITEMS[id]?.w ?? 0) * n, 0);
@@ -35,6 +36,7 @@ export function addItems(inv: Inv, add: Inv) { for (const [id, n] of Object.entr
 // ——— лут ———
 export interface LootRoll { item: string; chance: number; count: [number, number] }
 export const LOOT_TABLES: Record<string, LootRoll[]> = {
+  guardb: [{ item: 'baton', chance: 0.5, count: [1, 1] }, { item: 'stim', chance: 0.25, count: [1, 1] }, { item: 'talons', chance: 0.6, count: [2, 6] }, { item: 'pins', chance: 0.3, count: [1, 2] }],
   guard: [{ item: 'ammo10', chance: 1, count: [6, 12] }, { item: 'stim', chance: 0.2, count: [1, 1] }, { item: 'talons', chance: 0.6, count: [3, 8] }, { item: 'nade', chance: 0.1, count: [1, 1] }],
   hvat: [{ item: 'ammo10', chance: 1, count: [18, 24] }, { item: 'stim', chance: 1, count: [2, 2] }, { item: 'card77', chance: 1, count: [1, 1] }, { item: 'talons', chance: 1, count: [20, 30] }],
   ghoul: [{ item: 'can', chance: 0.4, count: [1, 2] }, { item: 'ammo10', chance: 0.3, count: [3, 6] }],

@@ -9,7 +9,7 @@ import { ENEMIES, PS, ES, DEFAULT_LOOK, DEFAULT_PROFILE, REVIVE_TIME, SERVER_HZ 
 function room() {
   const r = new WorldRoom() as any;
   r.broadcast = () => {}; r.setSimulationInterval = () => {}; r.setPatchRate = () => {}; r.onMessage = () => {};
-  WorldRoom.noEnemies = true; r.onCreate();
+  WorldRoom.noEnemies = true; WorldRoom.arena = true; r.onCreate();   // песочница: сразу с пистолетом, без сценария
   const join = (id: string) => r.onJoin({ sessionId: id, send: () => {} }, { name: id, look: DEFAULT_LOOK, profile: DEFAULT_PROFILE });
   return { r, join };
 }
@@ -133,10 +133,10 @@ test('перенос раненого: поднять, нести медленн
 test('инвентарь: перезарядка из запаса, стимулятор, лут с охранника и из шкафчика, автоподбор патронов', () => {
   const { r, join } = room(); join('A');
   const a = r.players.get('A');
-  assert.equal(a.inv.ammo10, 36); assert.equal(a.inv.nade, 2);
-  a.ammo = 0; r.reload('A'); run(r, 2); assert.equal(a.ammo, 12); assert.equal(a.inv.ammo10, 24);
+  assert.equal(a.inv.ammo10, 48); assert.equal(a.inv.nade, 2);
+  a.ammo = 0; r.reload('A'); run(r, 2); assert.equal(a.ammo, 12); assert.equal(a.inv.ammo10, 36);
   a.inv.ammo10 = 0; a.ammo = 3; r.reload('A'); run(r, 2); assert.equal(a.ammo, 3, 'без запаса — не перезарядиться');
-  a.hp = 50; r.useItem('A', 'stim'); run(r, 2.5); assert.ok(a.hp > 50 + 60, `вылечился: ${a.hp}`); assert.equal(a.inv.stim, 1);
+  a.hp = 50; r.useItem('A', 'stim'); run(r, 2.5); assert.ok(a.hp > 50 + 60, `вылечился: ${a.hp}`); assert.equal(a.inv.stim ?? 0, 0);
   // шкафчик: у каждого своё содержимое, второй раз пусто
   a.s.x = -16.4; a.s.z = 13.5; r.loot('A', 'locker_post1'); assert.ok(a.inv.ammo10 >= 12); const n = a.inv.ammo10; r.loot('A', 'locker_post1'); assert.equal(a.inv.ammo10, n);
   // охранник убит → сумка; патроны подбираются сами, остальное — E
@@ -150,8 +150,8 @@ test('передача предметов: рядом — да, далеко и 
   const { r, join } = room(); join('A'); join('B');
   const a = r.players.get('A'), b = r.players.get('B');
   a.s.x = 0; a.s.z = 0; b.s.x = 2; b.s.z = 0;
-  r.giveItem('A', 'stim', 'B'); assert.equal(a.inv.stim, 1); assert.equal(b.inv.stim, 3);
-  r.giveItem('A', 'ammo10', 'B'); assert.equal(b.inv.ammo10, 48);
+  r.giveItem('A', 'stim', 'B'); assert.equal(a.inv.stim ?? 0, 0); assert.equal(b.inv.stim, 2);
+  r.giveItem('A', 'ammo10', 'B'); assert.equal(b.inv.ammo10, 60);
   r.giveItem('A', 'tape1', 'B'); assert.equal(b.inv.tape1, 1, 'кассета не передаётся');
-  b.s.x = 20; r.giveItem('A', 'stim', 'B'); assert.equal(a.inv.stim, 1, 'далеко');
+  b.s.x = 20; r.giveItem('A', 'ammo10', 'B'); assert.equal(a.inv.ammo10, 36, 'далеко');
 });

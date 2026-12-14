@@ -15,7 +15,7 @@ export interface MsgRoster { players: RosterEntry[]; note?: string }
  *  p — [id, x, y, z, yaw, anim, vx, vy, vz, на земле] (скорости нужны клиенту для сверки предсказания; имя и внешность — в 'roster') */
 export type SnapPlayer = [string, number, number, number, number, Anim, number, number, number, 0 | 1,
   /*10 хп 0–1*/ number, /*11 состояние*/ PlayerState, /*12 патроны*/ number, /*13 перезарядка*/ 0 | 1, /*14 ревайв 0–1*/ number, /*15 таймер нокдауна/возрождения, с*/ number, /*16 прицел*/ 0 | 1,
-  /*17 ОД 0–1*/ number, /*18 гранат*/ number, /*19 в Пульсе*/ 0 | 1, /*20 его несут*/ 0 | 1, /*21 несёт раненого*/ 0 | 1, /*22 взаимодействие 0–1*/ number];
+  /*17 ОД 0–1*/ number, /*18 гранат*/ number, /*19 в Пульсе*/ 0 | 1, /*20 его несут*/ 0 | 1, /*21 несёт раненого*/ 0 | 1, /*22 взаимодействие 0–1*/ number, /*23 вооружён*/ 0 | 1];
 export const PS = { Ok: 0, Down: 1, Dead: 2 } as const;
 export type PlayerState = 0 | 1 | 2;
 /** Враг: [id, тип, x, z, yaw, состояние, хп 0–1] */
@@ -40,7 +40,7 @@ export interface MsgDrops { d: [number, number, number][] }
 export interface MsgHack { open: boolean; id: string; hacker: string; words: string[]; removed: string[]; log: { w: string; like: number }[]; tries: number; len: number; seed: number }
 /** 'pick' — только вскрывающему: верный угол и ширина зоны (локальная мини-игра); всем — кто вскрывает */
 export interface MsgPick { open: boolean; id: string; picker: string; sweet?: number; zone?: number; pins?: number }
-export interface MsgDlg { node: string | null; speaker: string; checks: DlgCheck[]; result?: { i: number; ok: boolean; who: string } }
+export interface MsgDlg { npc?: string; node: string | null; speaker: string; checks: DlgCheck[]; result?: { i: number; ok: boolean; who: string } }
 /** Клиент → сервер: выстрел. o — начало луча (камера), d — направление (с разбросом), vt — время мира, которое видел стрелок (лаг-компенсация), aim — прицеливается */
 export interface MsgFire { seq: number; o: [number, number, number]; d: [number, number, number]; vt: number }
 /** Сервер → клиенты: события боя для эффектов и интерфейса */
