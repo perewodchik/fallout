@@ -15,7 +15,7 @@ export interface MsgRoster { players: RosterEntry[]; note?: string }
  *  p — [id, x, y, z, yaw, anim, vx, vy, vz, на земле] (скорости нужны клиенту для сверки предсказания; имя и внешность — в 'roster') */
 export type SnapPlayer = [string, number, number, number, number, Anim, number, number, number, 0 | 1,
   /*10 хп 0–1*/ number, /*11 состояние*/ PlayerState, /*12 патроны*/ number, /*13 перезарядка*/ 0 | 1, /*14 ревайв 0–1*/ number, /*15 таймер нокдауна/возрождения, с*/ number, /*16 прицел*/ 0 | 1,
-  /*17 ОД 0–1*/ number, /*18 гранат*/ number, /*19 в Пульсе*/ 0 | 1, /*20 его несут*/ 0 | 1, /*21 несёт раненого*/ 0 | 1];
+  /*17 ОД 0–1*/ number, /*18 гранат*/ number, /*19 в Пульсе*/ 0 | 1, /*20 его несут*/ 0 | 1, /*21 несёт раненого*/ 0 | 1, /*22 взаимодействие 0–1*/ number];
 export const PS = { Ok: 0, Down: 1, Dead: 2 } as const;
 export type PlayerState = 0 | 1 | 2;
 /** Враг: [id, тип, x, z, yaw, состояние, хп 0–1] */
@@ -24,7 +24,15 @@ export const ES = { Idle: 0, Chase: 1, Attack: 2, Dead: 3 } as const;
 export type EnemyState = 0 | 1 | 2 | 3;
 /** Граната в полёте: [id, x, y, z] */
 export type SnapNade = [number, number, number, number];
-export interface MsgSnap { t: number; acks: Record<string, number>; p: SnapPlayer[]; e: SnapEnemy[]; g: SnapNade[] }
+export interface MsgSnap { t: number; acks: Record<string, number>; p: SnapPlayer[]; e: SnapEnemy[]; g: SnapNade[]; /** открытие гермодвери 0–1 */ d: number }
+/** Клиент → сервер: 'use' { id, on } — начать/прекратить взаимодействие (удержание E); 'say' { i } — выбрать реплику; 'restart' — заново */
+/** Сервер → клиенты: 'quest' — состояние миссии (при изменениях) */
+export interface QuestStats { id: string; name: string; kills: number; revives: number; downs: number }
+export interface MsgQuest { stage: number; flags: Record<string, boolean>; hvat: 'idle' | 'talk' | 'surrender' | 'fight' | 'duel' | 'dead'; wipe: number
+  done?: { seconds: number; xp: number; stats: QuestStats[]; pacifist: boolean } }
+/** 'dlg' — диалог: узел, кто говорит за отряд, результаты проверок (у лучшего рядом); null — закрыт */
+export interface DlgCheck { i: number; who: string; value: number; ok: boolean }
+export interface MsgDlg { node: string | null; speaker: string; checks: DlgCheck[]; result?: { i: number; ok: boolean; who: string } }
 /** Клиент → сервер: выстрел. o — начало луча (камера), d — направление (с разбросом), vt — время мира, которое видел стрелок (лаг-компенсация), aim — прицеливается */
 export interface MsgFire { seq: number; o: [number, number, number]; d: [number, number, number]; vt: number }
 /** Сервер → клиенты: события боя для эффектов и интерфейса */
@@ -38,7 +46,9 @@ export type Fx =
   | { k: 'kick'; by: string; hits: number; friend?: string }
   | { k: 'carry'; by: string; id: string; on: boolean }
   | { k: 'pulse'; by: string; eid: number; shots: number; chance: number } | { k: 'sync'; eid: number; by: string[] }
-  | { k: 'boom'; x: number; y: number; z: number; by: string; hits: number };
+  | { k: 'boom'; x: number; y: number; z: number; by: string; hits: number }
+  | { k: 'eshot'; eid: number; o: [number, number, number]; e: [number, number, number]; hit: boolean }
+  | { k: 'say'; who: string; text: string } | { k: 'used'; id: string; by: string; how: string } | { k: 'deny'; id: string; text: string };
 export interface MsgFx { fx: Fx[] }
 export interface MsgPong { t: number; st: number }           // 'pong'
 export const animOf = (vx: number, vz: number, ground: boolean, crouch: boolean): Anim => {

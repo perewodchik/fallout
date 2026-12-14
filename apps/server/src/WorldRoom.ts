@@ -1,12 +1,14 @@
-// Авторитетная комната мира: движение, бой (хитскан с лаг-компенсацией), гули, нокдаун и ревайв. См. docs/03-networking.md, docs/systems/combat.md
+// Авторитетная комната мира: движение, бой (хитскан с лаг-компенсацией), ИИ врагов, нокдаун и ревайв, миссия. См. docs/03-networking.md, docs/systems/combat.md
 import { Room, type Client } from 'colyseus';
+import { Mission } from './Mission.ts';
 import { MAX_PLAYERS, SERVER_HZ, SNAP_HZ, MAX_INPUTS_PER_TICK, INPUT_DT, TRIM_COLORS, WORLD, step, spawnState, sanitize, animOf, pushOut,
   sanitizeLook, validateProfile, randomProfile, derived, skillValue, WEAPONS, ENEMIES, damage, rayBox, rayBody, bodyPart, levelOf,
   KICK, GRENADE, PULSE, kickDamage, nadeLaunch, nadeStep, blastDamage, pulseChance, type Nade,
+  inSouthRooms, inCave, enemyHitChance, INTERACT, setDoorOpen,
   CARRY_SPEED, DOWN_TIME, REVIVE_TIME, REVIVE_HP, REVIVE_DIST, RESPAWN_TIME, DOWNED_SPEED, EYE, PS, ES,
   type PState, type Input, type MsgSnap, type MsgHello, type MsgRoster, type Look, type Profile, type Fx, type EnemyDef, type PlayerState, type EnemyState, type SnapEnemy } from '@db/shared';
 
-interface Player {
+export interface Player {
   id: string; name: string; color: string; slot: number; s: PState; queue: Input[]; ack: number; crouch: boolean; aim: boolean
   look: Look; profile: Profile; level: number; xp: number
   hp: number; maxHp: number; state: PlayerState; timer: number; ammo: number; reloadT: number; nextShot: number; gunSkill: number
@@ -14,9 +16,13 @@ interface Player {
   ap: number; apMax: number; nades: number; kickCd: number; meleeSkill: number; nadeSkill: number
   pulse: { eid: number; shots: number; next: number; chance: number } | null
   carrying: string; carriedBy: string
+  /** Удержание E на предмете миссии */
+  use: { id: string; t: number; hold: number; how: string } | null
 }
 interface Grenade extends Nade { id: number; by: string }
-interface Enemy { id: number; def: EnemyDef; x: number; z: number; yaw: number; hp: number; maxHp: number; state: EnemyState; t: number; target: string; hist: { t: number; x: number; z: number }[]; stun: number; pulsedBy: Map<string, number> }
+export interface Enemy { id: number; def: EnemyDef; x: number; z: number; yaw: number; hp: number; maxHp: number; state: EnemyState; t: number; target: string; hist: { t: number; x: number; z: number }[]; stun: number; pulsedBy: Map<string, number>
+  /** Охрана до начала боя — стоит и следит; уходящая (сдались) — идёт на пост и исчезает */
+  passive: boolean; leaving: boolean; fireT: number; strafe: number; strafeT: number }
 
 const LAG = Number(process.env.LAG_MS || 0);   // искусственный пинг (RTT) для проверки сетевого кода: по LAG/2 в каждую сторону
 const later = (fn: () => void) => (LAG ? setTimeout(fn, LAG / 2) : fn());
@@ -41,6 +47,9 @@ export class WorldRoom extends Room {
   fx: Fx[] = [];
   /** Отключить врагов (тесты движения/сети) */
   static noEnemies = !!process.env.NO_ENEMIES;
+  /** ARENA=1 — песочница M2: бесконечные гули из вентиляции, без сценария */
+  static arena = !!process.env.ARENA;
+  mission: Mission | null = null;
   static urls: string[] = [];
   static code = String(1000 + Math.floor(Math.random() * 9000));
 
@@ -57,11 +66,18 @@ export class WorldRoom extends Room {
     this.onMessage('reload', (client: Client) => later(() => this.reload(client.sessionId)));
     // отладка (только с DEBUG_CMDS=1): ранить себя — проверить нокдаун, ревайв и перенос без долгого боя
     if (process.env.DEBUG_CMDS) this.onMessage('dbg', (client: Client, msg: any) => { const p = this.players.get(client.sessionId); if (p && msg?.down && p.state === PS.Ok) { p.hp = 1; p.state = PS.Ok; const g = GOD; if (!g) this.hurt(p, 9999, -1); else { p.hp = 0; p.state = PS.Down; p.timer = DOWN_TIME; this.fx.push({ k: 'down', id: p.id }); } } });
+    this.onMessage('use', (client: Client, msg: any) => later(() => {
+      const p = this.players.get(client.sessionId); if (!p || !this.mission) return;
+      if (msg?.on) this.mission.startUse(p, String(msg.id)); else if (p.use && (!msg?.id || p.use.id === msg.id)) p.use = null;
+    }));
+    this.onMessage('say', (client: Client, msg: any) => later(() => { const p = this.players.get(client.sessionId); if (p && this.mission) this.mission.choose(p, Number(msg?.i)); }));
+    this.onMessage('restart', () => later(() => { if (this.mission?.done) this.mission.restart(); }));
     this.onMessage('carry', (client: Client) => later(() => this.carry(client.sessionId)));
     this.onMessage('kick', (client: Client, msg: any) => later(() => this.kick(client.sessionId, Number(msg?.yaw))));
     this.onMessage('nade', (client: Client, msg: any) => later(() => this.throwNade(client.sessionId, msg)));
     this.onMessage('pulse', (client: Client, msg: any) => later(() => this.startPulse(client.sessionId, Number(msg?.eid))));
     this.onMessage('ping', (client: Client, msg: any) => later(() => { const st = Date.now(); later(() => client.send('pong', { t: msg?.t, st })); }));   // туда и обратно — по LAG/2
+    if (WorldRoom.arena) setDoorOpen(false); else this.mission = new Mission(this);
     this.setSimulationInterval(() => this.update(), 1000 / SERVER_HZ);
   }
 
@@ -79,10 +95,12 @@ export class WorldRoom extends Room {
     const dv = derived(profile), maxHp = dv.hp;
     const p: Player = { id: client.sessionId, name, color: look.trim, slot, s: spawnState(slot), queue: [], ack: -1, crouch: false, aim: false, look, profile, level: 1, xp: 0,
       hp: maxHp, maxHp, state: PS.Ok, timer: 0, ammo: pistol.mag, reloadT: 0, nextShot: 0, gunSkill: skillValue(profile, pistol.skill), revive: 0, revivingId: '', reviveHeld: 0, lastHurt: 0,
-      carrying: '', carriedBy: '', ap: dv.ap, apMax: dv.ap, nades: GRENADE.perLife, kickCd: 0, meleeSkill: skillValue(profile, 'Рукопашный бой'), nadeSkill: skillValue(profile, 'Взрывчатка'), pulse: null };
+      use: null, carrying: '', carriedBy: '', ap: dv.ap, apMax: dv.ap, nades: GRENADE.perLife, kickCd: 0, meleeSkill: skillValue(profile, 'Рукопашный бой'), nadeSkill: skillValue(profile, 'Взрывчатка'), pulse: null };
     this.players.set(client.sessionId, p);
+    if (this.mission) { const [x, z] = this.mission.spawnPoint(slot); p.s = { ...p.s, x, z }; }
     const hello: MsgHello = { id: client.sessionId, urls: WorldRoom.urls, code: WorldRoom.code };
     client.send('hello', hello);
+    if (this.mission) { client.send('quest', this.mission.state()); }
     this.sendRoster(note);
     console.log(`[мир] вошёл ${name} (${client.sessionId}), игроков: ${this.players.size}`);
   }
@@ -135,13 +153,14 @@ export class WorldRoom extends Room {
 
   /** Урон врагу из любого источника: попадание, пинок, взрыв, Пульс. Возвращает true, если убит */
   damageEnemy(p: Player, e: Enemy, dmg: number, part: string, crit: boolean): boolean {
-    if (e.state === ES.Dead) return false;
+    if (e.state === ES.Dead || e.leaving) return false;
+    this.mission?.onEnemyHurt(e);
     e.hp -= dmg;
     if (e.state === ES.Idle) { e.state = ES.Chase; e.target = p.id; }
     e.stun = Math.max(e.stun, 0.12);                 // вздрагивает от попадания
     const kill = e.hp <= 0;
     this.fx.push({ k: 'hit', by: p.id, eid: e.id, dmg: Math.round(dmg), part, crit, kill, name: e.def.name });
-    if (kill) { e.hp = 0; e.state = ES.Dead; e.t = 8; this.giveXp(e.def.xp, e.def.name); }
+    if (kill) { e.hp = 0; e.state = ES.Dead; e.t = 8; this.giveXp(e.def.xp, e.def.name); this.mission?.onEnemyKilled(e, p.id); }
     return kill;
   }
 
@@ -257,24 +276,75 @@ export class WorldRoom extends Room {
     if (p.pulse) dmg *= PULSE.dmgTaken;              // в Пульсе — перекат, половина урона
     p.hp -= dmg; p.lastHurt = this.now();
     this.fx.push({ k: 'hurt', id: p.id, dmg, from });
-    if (p.hp <= 0) { this.drop(p); p.hp = 0; p.state = PS.Down; p.timer = DOWN_TIME; p.reloadT = 0; p.revive = 0; p.pulse = null; this.fx.push({ k: 'down', id: p.id }); }
+    if (p.hp <= 0) { this.drop(p); p.use = null; if (this.mission) this.mission.stat(p.id).downs++; p.hp = 0; p.state = PS.Down; p.timer = DOWN_TIME; p.reloadT = 0; p.revive = 0; p.pulse = null; this.fx.push({ k: 'down', id: p.id }); }
   }
 
   // ——— враги ———
+  scale(): [number, number] { return SCALE[Math.max(1, Math.min(4, this.players.size))]; }
+  spawnAt(def: EnemyDef, x: number, z: number, o: { passive?: boolean } = {}) {
+    const hp = Math.round(def.hp * this.scale()[0]);
+    const e: Enemy = { id: this.nextEnemyId++, def, x, z, yaw: Math.PI, hp, maxHp: hp, state: ES.Idle, t: 0, target: '', hist: [], stun: 0, pulsedBy: new Map(),
+      passive: !!o.passive, leaving: false, fireT: 1 + Math.random(), strafe: Math.random() < 0.5 ? 1 : -1, strafeT: 2 };
+    this.enemies.push(e); return e;
+  }
+  /** Волна охраны: выходят из поста (запад) или офиса (восток) южных помещений */
+  spawnWave(n: number, from: 'post' | 'office') {
+    const k = Math.max(1, Math.round(n * this.scale()[1]));
+    const base: [number, number] = from === 'post' ? [-11, 16.5] : [12, 13.5];
+    for (let i = 0; i < k; i++) this.spawnAt(ENEMIES.guard, base[0] + (i % 3 - 1) * 1.4, base[1] + Math.floor(i / 3) * 1.3);
+  }
+  /** Путевая точка: между южными помещениями и атриумом — через проходы, в пещеру — через проём двери */
+  waypoint(e: Enemy, tx: number, tz: number): [number, number] {
+    const eS = inSouthRooms(e.z), tS = inSouthRooms(tz);
+    if (eS !== tS) { const gx = eS ? e.x : tx; const g = WORLD.gaps.reduce((a, b) => Math.abs(b[0] - gx) < Math.abs(a[0] - gx) ? b : a); return eS ? [g[0], g[1] - 0.4] : [g[0], g[1] + 1.6]; }
+    if (inCave(tz) !== inCave(e.z) && WORLD.doorOpen) return inCave(e.z) ? [0, -10.4] : [0, -12.2];
+    return [tx, tz];
+  }
+  /** Есть ли прямая видимость (по ящикам и стенам) */
+  los(ax: number, az: number, bx: number, bz: number, y = 1.4) {
+    const dx = bx - ax, dz = bz - az, d = Math.hypot(dx, dz); if (d < 1e-3) return true;
+    const o = { x: ax, y, z: az }, dir = { x: dx / d, y: 0, z: dz / d };
+    for (const b of WORLD.boxes) if (rayBox(o, dir, b) < d - 0.4) return false;
+    return true;
+  }
+  moveEnemy(e: Enemy, tx: number, tz: number, speed: number) {
+    const dx = tx - e.x, dz = tz - e.z, d = Math.hypot(dx, dz); if (d < 1e-3) return;
+    const sp = Math.min(d, speed * DT);
+    e.x += (dx / d) * sp; e.z += (dz / d) * sp;
+    // расталкиваются между собой, не проходят сквозь стены
+    for (const o of this.enemies) if (o !== e && o.state !== ES.Dead) { const ox = e.x - o.x, oz = e.z - o.z, od = Math.hypot(ox, oz); if (od < 0.7 && od > 1e-4) { e.x += ox / od * (0.7 - od) * 0.5; e.z += oz / od * (0.7 - od) * 0.5; } }
+    pushOut(e, WORLD.boxes, 0.35);
+  }
+  /** Выстрел врага: шанс по дистанции и движению цели; дробь — несколько дробин с падением урона */
+  enemyFire(e: Enemy, tgt: Player, dist: number) {
+    const g = e.def.gun!;
+    const chance = enemyHitChance(g, dist, Math.hypot(tgt.s.vx, tgt.s.vz), tgt.crouch);
+    let dmg = 0;
+    for (let i = 0; i < (g.pellets ?? 1); i++) if (Math.random() < chance) dmg += g.dmg * (g.pellets ? Math.max(0.2, 1 - Math.max(0, dist - g.near) / g.far) : 1);
+    const hit = dmg > 0, ty = tgt.s.y + (hit ? 1.2 : 0.6 + Math.random()), sp = hit ? 0 : 1.4;
+    this.fx.push({ k: 'eshot', eid: e.id, o: [r2(e.x), 1.35, r2(e.z)], e: [r2(tgt.s.x + (Math.random() - 0.5) * sp), r2(ty), r2(tgt.s.z + (Math.random() - 0.5) * sp)], hit });
+    if (hit) this.hurt(tgt, dmg, e.id);
+  }
   updateEnemies() {
     const n = this.players.size; if (!n) { this.enemies = []; return; }
-    const [hpK, countK] = SCALE[Math.min(4, n)];
+    const [hpK, countK] = this.scale();
     const alive = this.enemies.filter(e => e.state !== ES.Dead).length;
     this.spawnCd -= DT;
-    if (!WorldRoom.noEnemies && alive < Math.round(BASE_GHOULS * countK) && this.spawnCd <= 0) { this.spawn(ENEMIES.ghoul, hpK); this.spawnCd = 4; }
+    if (WorldRoom.arena && !WorldRoom.noEnemies && alive < Math.round(BASE_GHOULS * countK) && this.spawnCd <= 0) { this.spawn(ENEMIES.ghoul, hpK); this.spawnCd = 4; }
     const targets = [...this.players.values()].filter(p => p.state === PS.Ok);
     for (const e of this.enemies) {
       e.hist.push({ t: this.now(), x: e.x, z: e.z }); if (e.hist.length > 16) e.hist.shift();
       if (e.state === ES.Dead) { e.t -= DT; continue; }
       if (e.stun > 0) { e.stun -= DT; continue; }      // оглушён пинком/взрывом или вздрогнул от попадания
-      // цель — ближайший стоящий на ногах: лежачих гули не добивают (у напарника есть шанс поднять)
+      if (e.leaving) {                                  // сдались — уходят на пост и исчезают
+        const [wx, wz] = this.waypoint(e, -11, 16); this.moveEnemy(e, wx, wz, e.def.speed); e.state = ES.Chase; e.yaw = Math.atan2(wx - e.x, wz - e.z);
+        if (inSouthRooms(e.z) && e.x < -5) { e.state = ES.Dead; e.t = 0; }   // дошёл до поста — исчез из сцены
+        continue;
+      }
+      // цель — ближайший стоящий на ногах: лежачих не добивают (у напарника есть шанс поднять)
       let tgt: Player | null = null, dist = Infinity;
-      for (const p of targets) { const dd = Math.hypot(p.s.x - e.x, p.s.z - e.z); if (dd < dist && dd < e.def.aggro) { dist = dd; tgt = p; } }
+      for (const p of targets) { if (p.carriedBy) continue; const dd = Math.hypot(p.s.x - e.x, p.s.z - e.z); if (dd < dist && dd < e.def.aggro) { dist = dd; tgt = p; } }
+      if (e.passive) { e.state = ES.Idle; if (tgt && dist < 14) e.yaw = Math.atan2(tgt.s.x - e.x, tgt.s.z - e.z); continue; }
       if (!tgt) { e.state = ES.Idle; e.target = ''; continue; }
       e.target = tgt.id;
       const dx = tgt.s.x - e.x, dz = tgt.s.z - e.z;
@@ -289,11 +359,20 @@ export class WorldRoom extends Room {
       }
       e.state = ES.Chase; e.t -= DT;
       if (dist < e.def.reach) { if (e.t <= 0) { e.state = ES.Attack; e.t = e.def.windup; this.fx.push({ k: 'atk', eid: e.id }); } continue; }
-      const sp = e.def.speed * DT;
-      e.x += (dx / dist) * sp; e.z += (dz / dist) * sp;
-      // расталкиваются между собой, не проходят сквозь стены
-      for (const o of this.enemies) if (o !== e && o.state !== ES.Dead) { const ox = e.x - o.x, oz = e.z - o.z, od = Math.hypot(ox, oz); if (od < 0.7 && od > 1e-4) { e.x += ox / od * (0.7 - od) * 0.5; e.z += oz / od * (0.7 - od) * 0.5; } }
-      pushOut(e, WORLD.boxes, 0.35);
+      const g = e.def.gun;
+      if (g) {
+        // стрелок: держит дистанцию near…far при прямой видимости, иначе идёт к цели; в бою — смещается вбок
+        const see = this.los(e.x, e.z, tgt.s.x, tgt.s.z);
+        e.fireT -= DT; e.strafeT -= DT; if (e.strafeT <= 0) { e.strafe = -e.strafe; e.strafeT = 1.5 + Math.random() * 2; }
+        if (see && dist <= g.far) {
+          if (dist < g.near * 0.7) this.moveEnemy(e, e.x - dx, e.z - dz, e.def.speed * 0.6);
+          else this.moveEnemy(e, e.x - dz / dist * e.strafe, e.z + dx / dist * e.strafe, e.def.speed * 0.35);
+          if (e.fireT <= 0) { this.enemyFire(e, tgt, dist); e.fireT = (1 / g.rate) * (0.8 + Math.random() * 0.4); }
+        } else { const [wx, wz] = this.waypoint(e, tgt.s.x, tgt.s.z); this.moveEnemy(e, wx, wz, e.def.speed); }
+        continue;
+      }
+      const [wx, wz] = this.waypoint(e, tgt.s.x, tgt.s.z);
+      this.moveEnemy(e, wx, wz, e.def.speed);
     }
     this.enemies = this.enemies.filter(e => e.state !== ES.Dead || e.t > 0);
   }
@@ -301,8 +380,7 @@ export class WorldRoom extends Room {
     // самая дальняя от игроков вентиляция
     let best = WORLD.vents[0], bd = -1;
     for (const v of WORLD.vents) { let m = Infinity; for (const p of this.players.values()) m = Math.min(m, Math.hypot(p.s.x - v[0], p.s.z - v[1])); if (m > bd) { bd = m; best = v; } }
-    const hp = Math.round(def.hp * hpK);
-    this.enemies.push({ id: this.nextEnemyId++, def, x: best[0] * 0.95, z: best[1] * 0.95, yaw: 0, hp, maxHp: hp, state: ES.Idle, t: 0, target: '', hist: [], stun: 0, pulsedBy: new Map() });
+    const e = this.spawnAt(def, best[0] * 0.95, best[1] * 0.95); e.hp = e.maxHp = Math.round(def.hp * hpK);
   }
 
   update() {
@@ -327,13 +405,14 @@ export class WorldRoom extends Room {
     this.updateRevives();
     this.updateEnemies();
     this.updateNades();
+    this.mission?.update();
     if (this.fx.length) { const fx = this.fx; this.fx = []; later(() => this.broadcast('fx', { fx })); }
     this.snapAcc += SNAP_HZ; if (this.snapAcc < SERVER_HZ) return; this.snapAcc -= SERVER_HZ;   // ровно SNAP_HZ снимков в секунду
-    const snap: MsgSnap = { t: this.tick, acks: {}, p: [], e: [], g: this.nades.map(n => [n.id, r2(n.x), r2(n.y), r2(n.z)]) };
+    const snap: MsgSnap = { t: this.tick, acks: {}, p: [], e: [], g: this.nades.map(n => [n.id, r2(n.x), r2(n.y), r2(n.z)]), d: r2(this.mission?.door ?? 0) };
     for (const p of this.players.values()) {
       snap.acks[p.id] = p.ack;
       snap.p.push([p.id, r3(p.s.x), r3(p.s.y), r3(p.s.z), r3(p.s.yaw), animOf(p.s.vx, p.s.vz, p.s.ground, p.crouch), r3(p.s.vx), r3(p.s.vy), r3(p.s.vz), p.s.ground ? 1 : 0,
-        r2(p.hp / p.maxHp), p.state, p.ammo, p.reloadT > 0 ? 1 : 0, r2(p.revive / REVIVE_TIME), Math.ceil(p.timer), p.aim ? 1 : 0, r2(p.ap / p.apMax), p.nades, p.pulse ? 1 : 0, p.carriedBy ? 1 : 0, p.carrying ? 1 : 0]);
+        r2(p.hp / p.maxHp), p.state, p.ammo, p.reloadT > 0 ? 1 : 0, r2(p.revive / REVIVE_TIME), Math.ceil(p.timer), p.aim ? 1 : 0, r2(p.ap / p.apMax), p.nades, p.pulse ? 1 : 0, p.carriedBy ? 1 : 0, p.carrying ? 1 : 0, p.use ? (p.use.hold ? r2(Math.min(1, p.use.t / p.use.hold)) : 1) : 0]);
     }
     for (const e of this.enemies) snap.e.push([e.id, e.def.id, r3(e.x), r3(e.z), r3(e.yaw), e.state, r2(e.hp / e.maxHp)] as SnapEnemy);
     later(() => this.broadcast('snap', snap));
@@ -347,11 +426,12 @@ export class WorldRoom extends Room {
       const helper = [...this.players.values()].find(h => h.state === PS.Ok && !h.carrying && h.reviveHeld && Math.hypot(h.s.x - d.s.x, h.s.z - d.s.z) < REVIVE_DIST);
       if (!helper) { d.revive = 0; d.revivingId = ''; continue; }
       d.revivingId = helper.id; d.revive += DT;
-      if (d.revive >= REVIVE_TIME) { d.state = PS.Ok; d.hp = Math.round(d.maxHp * REVIVE_HP); d.revive = 0; d.revivingId = ''; this.fx.push({ k: 'up', id: d.id, by: helper.id }); }
+      if (d.revive >= REVIVE_TIME) { if (this.mission) this.mission.stat(helper.id).revives++; d.state = PS.Ok; d.hp = Math.round(d.maxHp * REVIVE_HP); d.revive = 0; d.revivingId = ''; this.fx.push({ k: 'up', id: d.id, by: helper.id }); }
     }
   }
   respawn(p: Player) {
-    const s = spawnState(p.slot); p.s = { ...s, yaw: p.s.yaw }; p.state = PS.Ok; p.hp = p.maxHp; p.ammo = pistol.mag; p.timer = 0; p.nades = GRENADE.perLife; p.ap = p.apMax; p.pulse = null;
+    const s = spawnState(p.slot); p.s = { ...s, yaw: p.s.yaw }; p.state = PS.Ok; p.use = null; this.drop(p);
+    if (this.mission) { const [x, z] = this.mission.spawnPoint(p.slot); p.s.x = x; p.s.z = z; } p.hp = p.maxHp; p.ammo = pistol.mag; p.timer = 0; p.nades = GRENADE.perLife; p.ap = p.apMax; p.pulse = null;
     this.fx.push({ k: 'respawn', id: p.id });
   }
 }

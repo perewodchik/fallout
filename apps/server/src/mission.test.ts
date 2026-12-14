@@ -1,0 +1,96 @@
+// Сценарий M01 целиком: код → Хват (убеждение и бой) → дверь с волнами → выход; вайп и чекпоинт.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { WorldRoom } from './WorldRoom.ts';
+import { DEFAULT_LOOK, DEFAULT_PROFILE, SERVER_HZ, PS, ES, WORLD, INTERACT, DOOR_TIME, STAT_KEYS } from '@db/shared';
+
+function room() {
+  const r = new WorldRoom() as any;
+  const sent: any[] = [];
+  r.broadcast = (t: string, m: any) => sent.push([t, m]); r.setSimulationInterval = () => {}; r.setPatchRate = () => {}; r.onMessage = () => {};
+  WorldRoom.noEnemies = true; WorldRoom.arena = false; r.onCreate();
+  const join = (id: string, profile = DEFAULT_PROFILE) => r.onJoin({ sessionId: id, send: () => {} }, { name: id, look: DEFAULT_LOOK, profile });
+  return { r, join, sent };
+}
+const run = (r: any, sec: number) => { for (let i = 0; i < sec * SERVER_HZ; i++) r.update(); };
+const at = (r: any, id: string, itemId: string) => { const it = INTERACT.find(i => i.id === itemId)!; const p = r.players.get(id); p.s = { ...p.s, x: it.x + 0.5, z: it.z }; return p; };
+const fx = (sent: any[]) => sent.filter(([t]) => t === 'fx').flatMap(([, m]) => m.fx);
+// Красноречие при ХАР 10: 2 + 20 + ⌈УДЧ/2⌉ + профильный 15 + ⌈6/2⌉ = 40 (сумма характеристик — ровно 40, иначе сервер выдаст случайный ПРОФИЛЬ)
+const TALKER = { stats: { СИЛ: 4, ВОС: 5, ВЫН: 5, ИНТ: 6, ХАР: 10, ЛОВ: 4, УДЧ: 6 }, tags: ['Красноречие', 'Наука', 'Взлом'], bg: 2 };
+
+test('полный проход: терминал → убеждение Хвата → дверь → выход', () => {
+  const { r, join, sent } = room(); join('A', TALKER); join('B');
+  const m = r.mission;
+  assert.equal(m.stage, 0);
+  at(r, 'A', 'office_term'); m.startUse(r.players.get('A'), 'office_term'); run(r, 3.2);
+  assert.ok(m.flags.code); assert.equal(m.stage, 1);
+  assert.ok(r.enemies.some((e: any) => e.def.id === 'hvat' && e.passive), 'Хват на посту');
+  at(r, 'A', 'hvat'); m.startUse(r.players.get('A'), 'hvat');
+  assert.equal(m.hvat, 'talk');
+  m.choose(r.players.get('A'), 0);                       // Красноречие 40
+  run(r, 4.5);
+  assert.equal(m.hvat, 'surrender'); assert.equal(m.stage, 2);
+  run(r, 20);
+  assert.equal(r.enemies.filter((e: any) => e.state !== ES.Dead).length, 0, `охрана ушла: ${r.enemies.map((e: any) => `${e.x.toFixed(1)},${e.z.toFixed(1)}`).join(' ')}`);
+  // дверь: без кода терминала рычаг не работает
+  at(r, 'B', 'lever'); m.startUse(r.players.get('B'), 'lever');
+  run(r, 0.05); assert.ok(fx(sent).some((f: any) => f.k === 'deny'));
+  at(r, 'A', 'door_term'); m.startUse(r.players.get('A'), 'door_term'); run(r, 1.7);
+  assert.ok(m.flags.unlocked);
+  WorldRoom.noEnemies = true;
+  const b = at(r, 'B', 'lever'); m.startUse(b, 'lever');
+  const GOD = r.hurt; r.hurt = () => {};                  // волны охраны есть, но этот тест — про сценарий
+  run(r, DOOR_TIME * 0.5);
+  assert.ok(m.door > 0.4 && m.door < 0.6, `дверь ${m.door}`);
+  assert.ok(r.enemies.length >= 4, 'волны охраны пошли');
+  b.use = null; run(r, 2); const d1 = m.door; assert.ok(d1 < 0.5, 'без рычага закрывается');
+  m.startUse(b, 'lever'); run(r, DOOR_TIME * 0.7);
+  assert.equal(m.stage, 3); assert.ok(WORLD.doorOpen, 'проём открыт');
+  r.hurt = GOD; r.enemies = [];
+  for (const p of r.players.values()) p.s = { ...p.s, x: 0, z: -23 };
+  run(r, 0.2);
+  assert.ok(m.done, 'миссия пройдена'); assert.equal(m.done.stats.length, 2);
+});
+
+test('Хват: провал проверки — бой; убит — дальше к двери', () => {
+  const { r, join } = room(); join('A'); join('B');
+  const m = r.mission; m.flags.code = true; m.setStage(1);
+  at(r, 'A', 'hvat'); m.startUse(r.players.get('A'), 'hvat');
+  m.choose(r.players.get('A'), 0); run(r, 4.5);         // у A Красноречие ниже 40
+  assert.equal(m.hvat, 'fight');
+  assert.ok(r.enemies.every((e: any) => !e.passive));
+  const hv = r.enemies.find((e: any) => e.def.id === 'hvat');
+  r.damageEnemy(r.players.get('A'), hv, 9999, 'торс', false);
+  assert.equal(m.hvat, 'dead'); assert.equal(m.stage, 2);
+});
+
+test('выстрел по стоящей охране начинает бой', () => {
+  const { r, join } = room(); join('A');
+  const m = r.mission; m.flags.code = true; m.setStage(1);
+  const g = r.enemies.find((e: any) => e.def.id === 'guard');
+  r.damageEnemy(r.players.get('A'), g, 5, 'торс', false);
+  assert.equal(m.hvat, 'fight');
+});
+
+test('сейф без навыка — грубо и с тревогой; без навыка у терминала — отказ', () => {
+  const { r, join, sent } = room();
+  const weak = { stats: { СИЛ: 10, ВОС: 1, ВЫН: 10, ИНТ: 2, ХАР: 1, ЛОВ: 8, УДЧ: 8 }, tags: ['Рукопашный бой', 'Вождение', 'Тяжёлое оружие'], bg: 1 };
+  join('A', weak);
+  const m = r.mission;
+  at(r, 'A', 'office_term'); m.startUse(r.players.get('A'), 'office_term');
+  run(r, 0.05); assert.ok(fx(sent).some((f: any) => f.k === 'deny' && /Наука 25/.test(f.text)));
+  at(r, 'A', 'office_safe'); m.startUse(r.players.get('A'), 'office_safe');
+  assert.ok(m.alarm); assert.ok(r.enemies.length >= 2, 'охрана на тревогу');
+  r.hurt = () => {};
+  run(r, 10.5);
+  assert.equal(m.stage, 1);
+});
+
+test('вайп: все лежат — стадия начинается заново с чекпоинта', () => {
+  const { r, join } = room(); join('A'); join('B');
+  const m = r.mission; m.flags.code = true; m.flags.unlocked = true; m.setStage(2); m.door = 0.5;
+  for (const p of r.players.values()) r.hurt(p, 9999, 1);
+  run(r, 3.5);
+  assert.equal(m.wipe, 1); assert.equal(m.door, 0); assert.equal(m.stage, 2);
+  assert.ok([...r.players.values()].every((p: any) => p.state === PS.Ok && p.hp === p.maxHp));
+});

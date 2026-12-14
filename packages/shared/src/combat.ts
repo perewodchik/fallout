@@ -6,11 +6,24 @@ export const WEAPONS: Record<string, Weapon> = {
   pistol10: { id: 'pistol10', name: 'Пистолет охраны 10мм', dmg: 18, rate: 3.0, mag: 12, reload: 1.6, spread: 0.018, range: 60, skill: 'Лёгкое оружие' },
 };
 
-export interface EnemyDef { id: string; name: string; level: number; hp: number; dt: number; speed: number; reach: number; windup: number; cooldown: number; dmg: number; xp: number; aggro: number }
+/** Стрельба врага: урон, выстрелов в секунду, дистанции (держится между near и far), базовая меткость, дробь */
+export interface EnemyGun { dmg: number; rate: number; near: number; far: number; acc: number; pellets?: number }
+export interface EnemyDef { id: string; name: string; level: number; hp: number; dt: number; speed: number; reach: number; windup: number; cooldown: number; dmg: number; xp: number; aggro: number
+  gun?: EnemyGun; human?: boolean }
 export const ENEMIES: Record<string, EnemyDef> = {
   // Гуль-бродяга (4 ур.): 60 ХП, DT 1 — 4 выстрела из 10мм при навыке 40 (balance.md §3); бьёт на 10–15% ХП игрока
   ghoul: { id: 'ghoul', name: 'Гуль-бродяга', level: 4, hp: 60, dt: 1, speed: 3.1, reach: 1.25, windup: 0.45, cooldown: 1.3, dmg: 26, xp: 40, aggro: 30 },
+  // Охрана Убежища 77 (3 ур.): 10мм, держит 6–14 м; попадание ~5% ХП игрока — опасна числом, а не уроном
+  guard: { id: 'guard', name: 'Охранник', level: 3, hp: 70, dt: 2, speed: 3.0, reach: 1.3, windup: 0.4, cooldown: 1.2, dmg: 14, xp: 30, aggro: 40, human: true,
+    gun: { dmg: 11, rate: 1.1, near: 6, far: 14, acc: 0.55 } },
+  // Офицер Хват (мини-босс M01): дробовик, лезет ближе — 4–8 м
+  hvat: { id: 'hvat', name: 'Офицер Хват', level: 6, hp: 320, dt: 4, speed: 2.7, reach: 1.4, windup: 0.5, cooldown: 1.4, dmg: 30, xp: 150, aggro: 50, human: true,
+    gun: { dmg: 7, rate: 0.75, near: 3.5, far: 8, acc: 0.6, pellets: 6 } },
 };
+
+/** Шанс попадания врага: меткость падает с расстоянием, по бегущему и присевшему — ниже */
+export const enemyHitChance = (g: EnemyGun, dist: number, targetSpeed: number, crouch: boolean) =>
+  Math.max(0.08, Math.min(0.8, g.acc - dist / 40 - (targetSpeed > 4 ? 0.15 : targetSpeed > 1 ? 0.07 : 0) - (crouch ? 0.1 : 0)));
 
 // Игрок
 export const DOWN_TIME = 30;          // с — нокдаун до «смерти» (balance.md §2)

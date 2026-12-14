@@ -1,0 +1,219 @@
+// Сценарий M01 (финальная часть побега): стадии, взаимодействия по E, диалог с Хватом, волны охраны у двери, чекпоинты, финал.
+// Данные — packages/shared/src/mission.ts; документ — docs/missions/m01-escape-vault-77.md
+import { INTERACT, STAGES, HVAT_DIALOG, HVAT_TALK_RADIUS, DOOR_TIME, DOOR_DECAY, DOOR_WAVES, WAVE_SIZE, MISSION_XP, CHECKPOINT, LOUDSPEAKER,
+  ENEMIES, EXIT_Z, PS, ES, STAT_KEYS, skillValue, setDoorOpen, type Interactable, type MsgQuest, type MsgDlg, type DlgCheck, type StatKey } from '@db/shared';
+import type { WorldRoom, Player, Enemy } from './WorldRoom.ts';
+
+const DT = 1 / 30;
+type Hvat = MsgQuest['hvat'];
+
+export class Mission {
+  stage = 0;
+  flags: Record<string, boolean> = {};
+  hvat: Hvat = 'idle';
+  door = 0;
+  waves = 0;
+  wipe = 0;
+  wipeT = 0;
+  alarm = false;
+  t = 0;
+  done: MsgQuest['done'];
+  dlg: { node: string; speaker: string; endAt: number; result?: MsgDlg['result'] } | null = null;
+  speakerLine = 0;
+  speakerT = 0;
+  stats = new Map<string, { kills: number; revives: number; downs: number }>();
+
+  constructor(private room: WorldRoom) { setDoorOpen(false); }
+
+  // ——— состояние для клиентов ———
+  state(): MsgQuest { return { stage: this.stage, flags: this.flags, hvat: this.hvat, wipe: this.wipe, ...(this.done ? { done: this.done } : {}) }; }
+  sync() { this.room.broadcast('quest', this.state()); }
+  stat(id: string) { let s = this.stats.get(id); if (!s) { s = { kills: 0, revives: 0, downs: 0 }; this.stats.set(id, s); } return s; }
+  spawnPoint(slot: number): [number, number] { const c = CHECKPOINT[Math.min(this.stage, CHECKPOINT.length - 1)]; return c[slot % c.length]; }
+  say(who: string, text: string) { this.room.fx.push({ k: 'say', who, text }); }
+
+  setStage(n: number) {
+    this.stage = n;
+    if (n === 1) this.spawnPost();
+    if (n === 3) { setDoorOpen(true); this.speakerLine = 0; this.speakerT = 1.5; }
+    if (n < STAGES.length) this.say('Цель', `${STAGES[n].title}: ${STAGES[n].goal}`);
+    this.sync();
+  }
+
+  /** Хват и охрана у двери — пока не начался бой, стоят и следят */
+  spawnPost() {
+    const r = this.room, [, countK] = r.scale();
+    r.spawnAt(ENEMIES.hvat, 0, -3.5, { passive: true });
+    const spots: [number, number][] = [[-3, -5.5], [3, -5.5], [-7, -1.5], [7, -1.5], [-1.5, -8], [1.5, -8]];
+    const n = Math.max(2, Math.round(4 * countK));
+    for (let i = 0; i < n && i < spots.length; i++) r.spawnAt(ENEMIES.guard, spots[i][0], spots[i][1], { passive: true });
+  }
+
+  // ——— взаимодействия (удержание E) ———
+  find(id: string) { return INTERACT.find(i => i.id === id); }
+  canUse(p: Player, it: Interactable): string {
+    if (!it.stages.includes(this.stage)) return 'сейчас не нужно';
+    if (it.needs && !this.flags[it.needs]) return it.needs === 'code' ? 'Сначала добудьте код в офисе смотрителя' : 'Сначала введите код на терминале двери';
+    if (Math.hypot(p.s.x - it.x, p.s.z - it.z) > it.r + 0.4) return 'далеко';
+    if (it.id === 'hvat' && this.hvat !== 'idle') return 'уже не до разговоров';
+    return '';
+  }
+  /** Чем пользуется игрок: своим навыком (у терминалов и сейфов — руками, не «лучший рядом»); если не хватает — грубым способом */
+  method(p: Player, it: Interactable): { hold: number; how: string; alarm?: boolean } | null {
+    if (!it.skill) return { hold: it.hold, how: '' };
+    const [sk, req] = it.skill, v = valueOf(p, sk);
+    if (v >= req) return { hold: it.hold, how: `${sk} ${v}` };
+    if (it.fallback) return { hold: it.fallback.hold, how: it.fallback.label, alarm: it.fallback.alarm };
+    return null;
+  }
+  startUse(p: Player, id: string) {
+    const it = this.find(id); if (!it || p.state !== PS.Ok) return;
+    const why = this.canUse(p, it);
+    if (why) { if (why !== 'далеко') this.room.fx.push({ k: 'deny', id, text: why }); return; }
+    const m = this.method(p, it);
+    if (!m) { const [sk, req] = it.skill!; this.room.fx.push({ k: 'deny', id, text: `Нужно: ${sk} ${req} (у ${p.name} — ${valueOf(p, sk)}). Пусть попробует напарник` }); return; }
+    if (it.id === 'hvat') { this.openDialog(p); return; }
+    p.use = { id, t: 0, hold: m.hold, how: m.how };
+    if (m.alarm && !this.alarm) { this.alarm = true; this.say('Тревога', 'Скрежет металла слышно на весь уровень — охрана идёт в офис!'); this.room.spawnWave(3, 'office'); }
+  }
+  updateUse(p: Player) {
+    const u = p.use; if (!u) return;
+    const it = this.find(u.id)!;
+    if (p.state !== PS.Ok || this.canUse(p, it)) { p.use = null; return; }
+    if (it.lever) { this.door = Math.min(1, this.door + DT / DOOR_TIME); return; }
+    u.t += DT;
+    if (u.t < u.hold) return;
+    p.use = null;
+    this.complete(p, it, u.how);
+  }
+  complete(p: Player, it: Interactable, how: string) {
+    this.room.fx.push({ k: 'used', id: it.id, by: p.id, how });
+    if (it.id === 'office_term' || it.id === 'office_safe') {
+      if (this.flags.code) return;
+      this.flags.code = true;
+      this.say(p.name, it.id === 'office_term' ? 'Есть код: «Купол-77-Восход». Смотритель даже пароль не поменял.' : 'В сейфе — карточка с кодом двери и пачка Талонов Купола.');
+      this.room.giveXp(40, it.id === 'office_term' ? 'Взлом терминала' : 'Сейф смотрителя');
+      this.setStage(1);
+    }
+    if (it.id === 'door_term') { this.flags.unlocked = true; this.say('Терминал', 'КОД ПРИНЯТ. ГЕРМОДВЕРЬ: РУЧНОЙ ПРИВОД. ТРЕБУЕТСЯ УДЕРЖАНИЕ РЫЧАГА.'); this.sync(); }
+  }
+
+  // ——— диалог с Хватом ———
+  openDialog(p: Player) {
+    this.hvat = 'talk'; this.dlg = { node: 'start', speaker: p.id, endAt: 0 };
+    this.sendDlg(); this.sync();
+  }
+  checks(): DlgCheck[] {
+    const node = HVAT_DIALOG[this.dlg!.node], hv = this.room.enemies.find(e => e.def.id === 'hvat');
+    return (node.options ?? []).flatMap((o, i) => {
+      if (!o.check) return [];
+      // «лучший из вас рядом»: в радиусе 10 м от Хвата; говорит тот, у кого навык выше
+      let best: Player | null = null, bv = -1;
+      for (const p of this.room.players.values()) {
+        if (p.state !== PS.Ok || (hv && Math.hypot(p.s.x - hv.x, p.s.z - hv.z) > HVAT_TALK_RADIUS)) continue;
+        const v = valueOf(p, o.check.skill); if (v > bv) { bv = v; best = p; }
+      }
+      return [{ i, who: best?.name ?? '—', value: Math.max(0, bv), ok: bv >= o.check.req }];
+    });
+  }
+  sendDlg() { const d = this.dlg; this.room.broadcast('dlg', d ? { node: d.node, speaker: d.speaker, checks: this.checks(), ...(d.result ? { result: d.result } : {}) } : { node: null, speaker: '', checks: [] }); }
+  choose(p: Player, i: number) {
+    const d = this.dlg; if (!d || d.speaker !== p.id || d.endAt) return;
+    const node = HVAT_DIALOG[d.node], o = node.options?.[i]; if (!o) return;
+    let next = o.ok, ok = true, who = p.name;
+    if (o.check) { const c = this.checks().find(c => c.i === i)!; ok = c.ok; who = c.who; next = ok ? o.ok : (o.fail ?? o.ok); }
+    d.node = next; d.result = { i, ok, who };
+    if (HVAT_DIALOG[next].end) d.endAt = this.t + 4;   // дать прочитать ответ
+    this.sendDlg();
+  }
+  endDialog() {
+    const end = HVAT_DIALOG[this.dlg!.node].end!;
+    this.dlg = null; this.sendDlg();
+    const r = this.room;
+    if (end === 'surrender') {
+      this.hvat = 'surrender';
+      for (const e of r.enemies) if (e.passive) { e.leaving = true; }
+      r.giveXp(75, 'Убеждение');
+      this.setStage(2);
+    } else if (end === 'duel') {
+      this.hvat = 'duel';
+      for (const e of r.enemies) if (e.passive) { if (e.def.id === 'hvat') e.passive = false; else e.leaving = true; }
+      this.sync();
+    } else this.startFight();
+  }
+  startFight() {
+    if (this.hvat === 'fight' || this.hvat === 'dead' || this.hvat === 'surrender') return;
+    this.hvat = 'fight'; this.dlg = null; this.sendDlg();
+    for (const e of this.room.enemies) e.passive = false;
+    this.sync();
+  }
+  /** Враг ранен: если стреляли в стоящую охрану — бой начался */
+  onEnemyHurt(e: Enemy) { if (e.passive && !e.leaving && this.stage === 1) this.startFight(); }
+  onEnemyKilled(e: Enemy, by: string) {
+    this.stat(by).kills++;
+    if (e.def.id === 'hvat' && this.stage === 1) { this.hvat = 'dead'; this.say('Офицер Хват', 'Смотритель… соврал… и мне…'); this.setStage(2); }
+  }
+
+  // ——— каждый тик ———
+  update() {
+    const r = this.room;
+    this.t += DT;
+    if (this.done) return;
+    for (const p of r.players.values()) this.updateUse(p);
+    if (this.dlg?.endAt && this.t >= this.dlg.endAt) this.endDialog();
+    // гермодверь: открывается, пока рычаг держат; без рычага — закрывается; волны охраны на порогах
+    if (this.stage === 2) {
+      const held = [...r.players.values()].some(p => p.use?.id === 'lever');
+      if (!held) this.door = Math.max(0, this.door - DOOR_DECAY * DT);
+      while (this.waves < DOOR_WAVES.length && this.door >= DOOR_WAVES[this.waves] && held) {
+        r.spawnWave(WAVE_SIZE[this.waves], this.waves % 2 ? 'office' : 'post'); this.waves++;
+        this.say('Громкоговоритель', ['Охрана — к гермодвери! Остановить их!', 'Вторая группа — через пост! Не дайте открыть!', 'Всем постам: дверь не открывать любой ценой!'][this.waves - 1]);
+      }
+      if (this.door >= 1) this.setStage(3);
+    }
+    if (this.stage === 3) {
+      this.speakerT -= DT;
+      if (this.speakerT <= 0 && this.speakerLine < LOUDSPEAKER.length) { const [who, ...rest] = LOUDSPEAKER[this.speakerLine++].split(': '); this.say(who, rest.join(': ')); this.speakerT = 6; }
+      const alive = [...r.players.values()].filter(p => p.state === PS.Ok);
+      if (alive.length && alive.every(p => p.s.z < EXIT_Z)) this.finish();
+    }
+    // все лежат одновременно — перезапуск стадии с чекпоинта, без штрафа (пролог)
+    const ps = [...r.players.values()];
+    if (this.stage >= 1 && ps.length && ps.every(p => p.state !== PS.Ok)) {
+      this.wipeT += DT;
+      if (this.wipeT > 3) this.resetStage();
+    } else this.wipeT = 0;
+  }
+  resetStage() {
+    const r = this.room;
+    this.wipe++; this.wipeT = 0;
+    r.enemies = []; r.nades = [];
+    for (const p of r.players.values()) r.respawn(p);
+    if (this.stage === 1) { this.hvat = 'idle'; this.dlg = null; this.sendDlg(); this.spawnPost(); }
+    if (this.stage === 2) { this.door = 0; this.waves = 0; }
+    this.say('Чекпоинт', 'Отряд пал — пробуем ещё раз с начала этапа');
+    this.sync();
+  }
+  finish() {
+    const r = this.room;
+    r.giveXp(MISSION_XP, 'Побег из Убежища 77');
+    this.stage = STAGES.length;
+    this.done = { seconds: Math.round(this.t), xp: MISSION_XP, pacifist: false,
+      stats: [...r.players.values()].map(p => ({ id: p.id, name: p.name, ...this.stat(p.id) })) };
+    this.sync();
+  }
+  restart() {
+    const r = this.room;
+    Object.assign(this, { stage: 0, flags: {}, hvat: 'idle', door: 0, waves: 0, wipe: 0, wipeT: 0, alarm: false, t: 0, done: undefined, dlg: null });
+    this.stats.clear(); setDoorOpen(false);
+    r.enemies = []; r.nades = [];
+    for (const p of r.players.values()) r.respawn(p);
+    this.sendDlg(); this.setStage(0);
+  }
+}
+
+/** Значение навыка или характеристики игрока (в диалогах встречаются обе: «Красноречие 40», «СИЛ 7») */
+export function valueOf(p: Player, key: string) {
+  return (STAT_KEYS as readonly string[]).includes(key) ? p.profile.stats[key as StatKey] : skillValue(p.profile, key);
+}
+export { ES };
