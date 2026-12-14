@@ -1,6 +1,7 @@
 // Места пустоши (M6.5): кражи и розыск в поселениях, карманы, замки, клетки на Колесе, колодец желаний, задания старост,
 // торговый обоз на дороге. Данные — packages/shared/src/places.ts; документы — docs/systems/crime.md, docs/locations/*.md
-import { ENEMIES, ES, PS, DWELLERS, TOWNS, POCKETS, PLACE_DIALOGS, PLACE_WILD, WHEEL_GROUPS, SHOPS, CONVOY_PACK, WITNESS, ITEMS, wantedFlag, pocketChance, dwellerOf, levelAt,
+import { ENEMIES, ES, PS, DWELLERS, TOWNS, POCKETS, PLACE_DIALOGS, PLACE_WILD, WHEEL_GROUPS, SHOPS, CONVOY_PACK, WITNESS, ITEMS, INTERACT, wantedFlag, pocketChance, dwellerOf, levelAt,
+  dwellerPosAt, IZDELIE_BELL_WINDOW, IZDELIE_SCHEDULES, isBetween,
   type Town, type Interactable, type Container } from '@db/shared';
 import type { WorldRoom, Player, Enemy } from './WorldRoom.ts';
 import type { Mission } from './Mission.ts';
@@ -15,6 +16,10 @@ const TOWN_OF_TAG = new Map(PLACE_WILD.filter(g => g.town).map(g => [`wild:${g.i
 export class Towns {
   /** Обоз, который отдал груз и уходит: id врагов */
   fleeing = new Set<number>();
+  /** Сколько раз трогали «Изделие № 7» без допуска шерифа */
+  bombWarn = 0;
+  /** Кто и когда (t миссии) ударил в вечерний колокол Сторожей Тишины */
+  bellRings = new Map<string, number>();
   constructor(private m: Mission, private room: WorldRoom) {}
 
   wanted(t: Town | undefined) { return !!t && !!this.m.flags[wantedFlag(t)]; }
@@ -27,10 +32,11 @@ export class Towns {
     const r = this.room, c = p.crouch;
     for (const d of DWELLERS) {
       if (d.town !== t || d.id === except || !this.present(d)) continue;
-      const dx = p.s.x - d.x, dz = p.s.z - d.z, dist = Math.hypot(dx, dz);
+      const pos = dwellerPosAt(d, r.worldTime);
+      const dx = p.s.x - pos.x, dz = p.s.z - pos.z, dist = Math.hypot(dx, dz);
       if (dist > (c ? WITNESS.npcCrouch : WITNESS.npc) || dist < 1e-3) continue;
-      if ((Math.sin(d.yaw) * dx + Math.cos(d.yaw) * dz) / dist < 0.35) continue;   // за спиной — не видит
-      if (r.los(d.x, d.z, p.s.x, p.s.z)) return d.name;
+      if ((Math.sin(pos.yaw) * dx + Math.cos(pos.yaw) * dz) / dist < 0.35) continue;   // за спиной — не видит
+      if (r.los(pos.x, pos.z, p.s.x, p.s.z)) return d.name;
     }
     for (const e of this.guards(t)) {
       if (!e.passive) continue;
@@ -96,6 +102,9 @@ export class Towns {
     if (it.id.startsWith('puddle_')) {
       p.use = { id: it.id, t: 0, hold: it.hold, how: 'Набрать воды' }; return true;
     }
+    if (it.id === 'bomb_izdelie' || it.id === 'iz_bell' || it.id === 'iz_hatch') {
+      p.use = { id: it.id, t: 0, hold: it.hold, how: '' }; return true;
+    }
     if (this.room.routine.use(p, it)) return true;
     return false;
   }
@@ -140,6 +149,53 @@ export class Towns {
       r.give(p, { dirty_water: 1 }, 'лужа');
       return true;
     }
+    if (it.id === 'bomb_izdelie') {
+      const state = r.legends.get('izdelie_bomb');
+      if (state === 'defused') { this.m.say(p.name, '«Изделие № 7» молчит. Провода обесточены.'); return true; }
+      if (state === 'sun') { this.m.say(p.name, 'Корпус тёплый, внутри ровно гудит «Солнце-2».'); return true; }
+      if (!r.legends.get('izdelie_permit')) {
+        this.bombWarn++;
+        if (this.bombWarn === 1) {
+          this.m.say('Шериф Лаптев', 'Руки прочь от «Изделия № 7»! Ещё раз тронете без допуска — пойдёте под замок.');
+          r.fx.push({ k: 'deny', id: it.id, text: 'Предупреждение: не трогать бомбу без допуска шерифа Лаптева' });
+        } else {
+          this.setWanted('izdelie', 'Шериф Лаптев');
+        }
+        return true;
+      }
+      if (!p.inv.yolka_board) {
+        this.m.say(p.name, 'Лючок с разъёмом «Краб-4». Без платы контактов от Ёлки лучше не лезть.');
+        return true;
+      }
+      this.m.say(p.name, 'Плата Ёлки подходит. Внутри видна схема проводов — готовьтесь к работе.');
+      return true;
+    }
+    if (it.id === 'iz_bell') {
+      if (!isBetween(r.worldTime, IZDELIE_BELL_WINDOW.from, IZDELIE_BELL_WINDOW.to)) {
+        this.m.say('Колокол Сторожей', 'Тонкий жестяной звон разнёсся над воронкой. Вечерний звон собирают в 20:00 (с 19:30 до 21:00).');
+        return true;
+      }
+      this.bellRings.set(p.id, this.m.t);
+      const recent = [...this.bellRings.entries()].filter(([, t]) => this.m.t - t <= 8).map(([id]) => id);
+      const duo = recent.length >= 2;
+      const targets = duo ? recent.map(id => r.players.get(id)).filter((x): x is Player => !!x) : [p];
+      for (const pl of targets) {
+        if (!(pl.inv.silence_ribbon > 0)) r.give(pl, { silence_ribbon: 1 }, 'Сестра Мирра');
+      }
+      r.giveXp(duo ? 30 : 15, duo ? 'Вечерний звон вдвоём' : 'Вечерний звон');
+      this.m.say('Сестра Мирра', duo
+        ? 'Два удара — один ритм. Примите Ленты Тишины; пусть берегут вас от фона.'
+        : 'Колокол услышан. Возьмите Ленту Тишины — она смягчит фон пустоши.');
+      return true;
+    }
+    if (it.id === 'iz_hatch') {
+      if (!p.inv.reactor_card) {
+        r.fx.push({ k: 'deny', id: it.id, text: 'Люк «Солнце-2» заперт: нужен довоенный магнитный пропуск' });
+        return true;
+      }
+      this.m.say(p.name, 'Магнитный замок щёлкнул. Под люком видны кабели «Солнца-2».');
+      return true;
+    }
     if (this.room.routine.complete(p, it, how)) return true;
     return false;
   }
@@ -165,7 +221,18 @@ export class Towns {
       case 'convoy_trade': if (sp && this.convoyHere()) { sp.client?.send('panel', { kind: 'shop', id: 'convoy' }); this.m.eco.sendShop(sp, 'convoy'); } return;
       case 'convoy_yield': this.convoyYield(); return;
       case 'convoy_fight': this.convoyFight(); return;
+      case 'iz_permit': r.legends.set('izdelie_permit', true); r.giveXp(25, 'Допуск к «Изделию № 7»'); return;
+      case 'iz_yolka_board': if (sp && !sp.inv.yolka_board) { r.give(sp, { yolka_board: 1 }, 'Мастер Ёлка'); r.legends.set('izdelie_board', true); r.giveXp(25, 'Плата Ёлки'); } return;
+      case 'iz_penance': this.clearWanted('izdelie'); r.giveXp(10, 'Покаяние в часовне'); return;
+      case 'pyl_hush': if (!f.pyl_busted) { f.pyl_busted = true; if (sp) r.give(sp, { caps: 20 }, 'Аристарх Пыль'); r.giveXp(20, 'Раскусили подделку Пыля'); this.m.sync(); } return;
+      case 'fitil_talk': r.legends.set('fitil_offer', true); return;
     }
+  }
+
+  /** Выстрел в посёлке «Изделие» во время полуденной сирены («тихий час») → немедленный розыск */
+  onQuietHourShot(p: Player) {
+    this.m.say('Шериф Лаптев', `В тихий час — ни выстрела, ${p.name}! Ополчение, задержать!`);
+    this.setWanted('izdelie', 'Шериф Лаптев');
   }
 
   // ——— торговый обоз (событие 'convoy') ———
@@ -217,6 +284,13 @@ export class Towns {
 
   update() {
     const r = this.room, ps = [...r.players.values()].filter(p => p.state === PS.Ok && levelAt(p.s.x) === 4);
+    // Сдвигаем точки взаимодействия жителей с распорядком (Изделие) по часам долины
+    for (const id of Object.keys(IZDELIE_SCHEDULES)) {
+      const d = DWELLERS.find(x => x.id === id); if (!d) continue;
+      const pos = dwellerPosAt(d, r.worldTime);
+      const talk = INTERACT.find(i => i.id === `talk_${id}`); if (talk) { talk.x = pos.x; talk.z = pos.z; }
+      const pock = INTERACT.find(i => i.id === `pocket_${id}`); if (pock) { pock.x = pos.x - Math.sin(pos.yaw); pock.z = pos.z - Math.cos(pos.yaw); }
+    }
     const nearest = (x: number, z: number) => Math.min(Infinity, ...ps.map(p => Math.hypot(p.s.x - x, p.s.z - z)));
     // ополчение: никого рядом — назад на пост; розыск снят — снова мирные
     for (const e of r.enemies) {

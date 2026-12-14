@@ -26,6 +26,7 @@ export const CAMPFIRES: CampfireDef[] = [
   { id: 'camp_hutor', name: 'Костёр на Хуторе', x: 842, z: 145, seats: 6, town: 'hutor' },
   { id: 'camp_harbor', name: 'Костровище у Тихой Гавани', x: 660, z: 126, seats: 6 },
   { id: 'camp_barge', name: 'Жаровня на барже Брода', x: 482, z: -114, seats: 6 },
+  { id: 'camp_izdelie', name: 'Костёр на площади Изделия', x: 624, z: 5, seats: 6, town: 'izdelie' },
 ];
 
 export interface CookRecipe { out: string; name: string; t: number }

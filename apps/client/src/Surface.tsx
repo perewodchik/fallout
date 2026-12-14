@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
-import { inZone, RAMPS, PARKING, WORLD, SURF, ROAD, HOUSES, HOUSE_HALF, RIVER, DECK, BARGES, SALOON, NPCS, SKIN_TONES, PATHS, PLACES, CH1_LAST, RAD_SPOTS, SIREN_MASTS, MAILBOXES, POSTMAN_BOOTH, TRAFFIC_POS, STOPPED_CLOCK_SPOTS, SERVER_HZ, trafficState, levelAt, type Box, type Look, type Npc } from '@db/shared';
+import { inZone, RAMPS, PARKING, WORLD, SURF, ROAD, HOUSES, HOUSE_HALF, RIVER, DECK, BARGES, SALOON, NPCS, SKIN_TONES, PATHS, PLACES, CH1_LAST, RAD_SPOTS, SIREN_MASTS, MAILBOXES, POSTMAN_BOOTH, TRAFFIC_POS, STOPPED_CLOCK_SPOTS, SERVER_HZ, trafficState, levelAt, dwellerPosAt, type Box, type Look, type Npc } from '@db/shared';
 import { net } from './net';
 import { meterBox, pbr } from './pbr';
 import { BaseView, Station } from './baseView';
@@ -440,18 +440,31 @@ function SurfaceNpcs() {
 const NPC_EXTRA = { bracelet: false, weapon: false }, GUARD_EXTRA = { bracelet: false, weapon: true };
 function SNpc({ n }: { n: Npc }) {
   const look = useMemo(() => npcLook(n), [n]);
-  const ch = useCharacter(look, 'idle', n.id.startsWith('guard') || n.id === 'sheriff' ? GUARD_EXTRA : NPC_EXTRA);
+  const ch = useCharacter(look, 'idle', n.id.startsWith('guard') || n.id === 'sheriff' || n.id === 'laptev' ? GUARD_EXTRA : NPC_EXTRA);
   const [show, setShow] = useState(false), near = useRef(false);
+  const gRef = useRef<THREE.Group>(null!);
+  const cur = useRef({ x: n.x, z: n.z, yaw: n.yaw });
   useFrame((_, dt) => {
-    if (!ch) return;
+    if (!ch || !gRef.current) return;
+    const goal = dwellerPosAt(n, net.worldTimeNow());
+    const dx = goal.x - cur.current.x, dz = goal.z - cur.current.z, dist = Math.hypot(dx, dz);
+    const moving = dist > 0.15;
+    if (moving) {
+      const step = Math.min(dist, dt * 1.9);
+      cur.current.x += (dx / dist) * step; cur.current.z += (dz / dist) * step;
+      cur.current.yaw = Math.atan2(dx, dz);
+    } else {
+      cur.current.yaw = goal.yaw;
+    }
+    gRef.current.position.set(cur.current.x, 0, cur.current.z);
     const talk = !!net.dlg.node && net.dlg.npc === (DLG_OF[n.id] ?? n.id);
-    const clip = talk ? 'talk' : n.id.startsWith('guard') ? 'pistolIdle' : 'idle'; if (ch.anim !== clip) ch.play(clip, { fade: 0.3 });
-    moveLips(ch.face, n.name); ch.look(eyesOfNear(n.x, n.z));
-    ch.update(dt); ch.root.rotation.y = n.yaw;
-    const nn = Math.hypot(net.me.x - n.x, net.me.z - n.z) < 9; if (nn !== near.current) { near.current = nn; setShow(nn); }
+    const clip = moving ? 'walk' : talk ? 'talk' : n.id.startsWith('guard') ? 'pistolIdle' : 'idle'; if (ch.anim !== clip) ch.play(clip, { fade: 0.3 });
+    moveLips(ch.face, n.name); ch.look(eyesOfNear(cur.current.x, cur.current.z));
+    ch.update(dt); ch.root.rotation.y = cur.current.yaw;
+    const nn = Math.hypot(net.me.x - cur.current.x, net.me.z - cur.current.z) < 9; if (nn !== near.current) { near.current = nn; setShow(nn); }
   });
   return (
-    <group position={[n.x, 0, n.z]}>
+    <group ref={gRef} position={[n.x, 0, n.z]}>
       {ch && <primitive object={ch.root} />}
       {show && <Html position={[0, 2.1, 0]} center pointerEvents="none" zIndexRange={[40, 0]}><div className="nametag npc">{n.name}</div></Html>}
     </group>

@@ -11,6 +11,7 @@ import { net } from './net';
 import { meterBox, pbr } from './pbr';
 import { carModel } from './carModels';
 import { Inst, Sign, ribbon, type P } from './Surface';
+import { IzdelieBomb, IzdelieLandmarks, WagonGate } from './Izdelie';
 
 const PLACE_SET = new Set<Box>(PLACE_BOXES);
 /** Коробки мест рисуются здесь, а не в SurfaceBoxes */
@@ -165,7 +166,8 @@ function PBox({ b, i }: { b: Box; i: number }) {
   const geo = useMemo(() => meterBox(b.w, b.h, b.d), [b]);
   const at: [number, number, number] = [b.x, 0, b.z];
   switch (b.kind) {
-    case 'tyres': case 'wreck': return null;                                   // Tyres и Wrecks — инстансы
+    case 'tyres': case 'wreck': case 'bomb': return null;                                   // Tyres, Wrecks и «Изделие № 7» рисуются отдельно
+    case 'wagon': return <WagonGate b={b} />;
     case 'pile': return <Pile b={b} />;
     case 'hull': return b.w > 20 ? <Envelope b={b} /> : <mesh position={[b.x, b.h / 2, b.z]} geometry={geo} material={MAT.plate()} castShadow receiveShadow />;
     case 'hut': return <mesh position={[b.x, b.h / 2, b.z]} geometry={geo} material={MAT.planks()} castShadow receiveShadow />;
@@ -263,8 +265,8 @@ function Roofs() {
     return (
       <group key={h.id}>
         <mesh rotation-x={-Math.PI / 2} position={[h.x, 0.03, h.z]} receiveShadow material={scrap || hull ? MAT.plate() : MAT.planks()}><planeGeometry args={[h.w, h.d]} /></mesh>
-        <mesh position={[h.x + (along ? 0 : off * h.w), h.h + 0.08, h.z + (along ? off * h.d : 0)]} rotation={along ? [off > 0 ? 0.08 : -0.08, 0, 0] : [0, 0, off > 0 ? -0.08 : 0.08]}
-          material={hull ? MAT.plate() : MAT.ironRoof()} castShadow><boxGeometry args={[rw, 0.1, rd]} /></mesh>
+        {h.id !== 'iz_bar' && <mesh position={[h.x + (along ? 0 : off * h.w), h.h + 0.08, h.z + (along ? off * h.d : 0)]} rotation={along ? [off > 0 ? 0.08 : -0.08, 0, 0] : [0, 0, off > 0 ? -0.08 : 0.08]}
+          material={hull ? MAT.plate() : MAT.ironRoof()} castShadow><boxGeometry args={[rw, 0.1, rd]} /></mesh>}
         {h.kind === 'hut' && <mesh position={[h.x, h.h + 0.02, h.z]} material={MAT.darkPlanks()}><boxGeometry args={[h.w + 0.1, 0.12, h.d + 0.1]} /></mesh>}
       </group>
     );
@@ -407,6 +409,8 @@ export function Places() {
       <Roofs />
       <Gates />
       <Props />
+      <IzdelieBomb />
+      <IzdelieLandmarks />
     </group>
   );
 }

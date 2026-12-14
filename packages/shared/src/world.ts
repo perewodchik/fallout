@@ -4,7 +4,9 @@ export type BoxKind = 'wall' | 'pillar' | 'crate' | 'console' | 'door' | 'rock' 
   // поверхность (surface.ts): руины домов, река (непроходима, невысокая — стрелять над ней можно), хаб на мосту
   | 'ruin' | 'water' | 'bus' | 'stall' | 'board' | 'bench' | 'shack' | 'barrel' | 'fence' | 'pump' | 'build'   // bound — невидимая граница
   // места пустоши (places.ts): избы, стены из машин и покрышек, трейлеры, гора хлама, палатки, клетки, обломки дирижабля…
-  | 'hut' | 'tyres' | 'wreck' | 'container' | 'trailer' | 'pile' | 'tent' | 'cage' | 'hull' | 'scrap' | 'well' | 'kiosk' | 'tower' | 'hive';
+  | 'hut' | 'tyres' | 'wreck' | 'container' | 'trailer' | 'pile' | 'tent' | 'cage' | 'hull' | 'scrap' | 'well' | 'kiosk' | 'tower' | 'hive'
+  // посёлок «Изделие» (legends/izdelie.ts): бомба в воронке, вагоны-ворота
+  | 'bomb' | 'wagon';
 /** h — верх; y — низ (нет — от земли); pid — деталь базы; slab — плита: на неё заступают с колена */
 export interface Box { x: number; z: number; w: number; d: number; h: number; kind: BoxKind; y?: number; pid?: number; slab?: boolean }
 

@@ -73,6 +73,13 @@ export const ITEMS: Record<string, ItemDef> = {
   honey: { id: 'honey', name: 'Мёд пасечника', cat: 'aid', w: 0.4, price: 22, desc: '+35 ХП за 6 с. Пчёлы радиоактивные, мёд — нет. Почти.', heal: 35, healTime: 6 },
   prewar_letter: { id: 'prewar_letter', name: 'Довоенное письмо', cat: 'key', w: 0, price: 0, desc: 'Свежедоставленное Почтарём письмо из прошлого века. Записи — во вкладке ДАННЫЕ.' },
   prewar_fine: { id: 'prewar_fine', name: 'Штраф $25 (довоенный)', cat: 'junk', w: 0, price: 0, desc: 'Квитанция от регулировщика Жезла за проезд на красный. Бумага хрустит, как новая.' },
+  // посёлок «Изделие» (M6.5 П1–П3)
+  silence_ribbon: { id: 'silence_ribbon', name: 'Лента Тишины', cat: 'key', w: 0, price: 0, desc: 'Сшитая Сторожами лента с колокольчиком. +10% к защите от радиации.' },
+  laptev_key: { id: 'laptev_key', name: 'Ключ шерифа Лаптева', cat: 'key', w: 0, price: 0, desc: 'Латунный ключ от склада участка в Изделии.' },
+  fake_shard: { id: 'fake_shard', name: '«Осколок обшивки»', cat: 'junk', w: 0.3, price: 15, desc: 'Аристарх Пыль клянётся, что это кусок Изделия № 7. На деле — консервная жесть, потёртая напильником.' },
+  tape_spool: { id: 'tape_spool', name: 'Магнитная катушка', cat: 'part', w: 0.1, price: 35, desc: 'Довоенная плёночная катушка — годится для починки повреждённых «Голосов Медногорска».' },
+  yolka_board: { id: 'yolka_board', name: 'Плата контактов Ёлки', cat: 'key', w: 0.2, price: 0, desc: 'Переходник для шлейфа Изделия № 7. Без неё в корпус лезть опасно.' },
+  reactor_card: { id: 'reactor_card', name: 'Пропуск «Солнце-2»', cat: 'key', w: 0, price: 0, desc: 'Магнитная карта инженера Зотова от технического люка под Изделием.' },
   elec: { id: 'elec', name: 'Электроника', cat: 'part', w: 0.1, price: 10, desc: 'Компонент для крафта.' },
 };
 export const CAT_NAMES: Record<ItemCat, string> = { weapon: 'Оружие', aid: 'Помощь', ammo: 'Патроны', junk: 'Хлам', part: 'Компоненты', key: 'Ключевое', money: 'Деньги' };

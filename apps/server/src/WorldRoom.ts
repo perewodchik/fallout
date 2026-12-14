@@ -17,7 +17,7 @@ import { MAX_PLAYERS, SERVER_HZ, SNAP_HZ, MAX_INPUTS_PER_TICK, INPUT_DT, TRIM_CO
   pathStep, slabAt, levelAt, ceilAt, S, enemyHitChance, weaponOf, noiseOf, reloadTime, falloffMul, WEAPON_IDS, type Mods, type Weapon, INTERACT, setDoorOpen, VACUUM_ROUTE, VACUUM_LINES,
   GIVE_RADIUS, giveCount, canGive, ITEMS, START_INV, START_BG_ITEM, CONTAINERS, LOOT_RADIUS, PICKUP_RADIUS, invWeight, carryLimit, healAmount, addItems, rollLoot, type Inv, type MsgInv,
   CARRY_SPEED, DOWN_TIME, REVIVE_TIME, REVIVE_HP, REVIVE_DIST, RESPAWN_TIME, DOWNED_SPEED, EYE, PS, ES,
-  RAD_MAX, RAD_STEP, RAD_GLOW_TIER, radRate, radEffects, radResist, radCurePrice, sheltered, inHub,
+  RAD_MAX, RAD_STEP, RAD_GLOW_TIER, radRate, radEffects, radResist, radCurePrice, sheltered, inHub, placeAt,
   DAY_MINUTES, DEFAULT_DAY_MIN, START_WORLD_TIME, clockRateFor, wrapTime,
   type PState, type Input, type MsgSnap, type MsgHello, type MsgRoster, type MsgClock, type Look, type Profile, type Fx, type EnemyDef, type PlayerState, type EnemyState, type SnapEnemy } from '@db/shared';
 
@@ -311,6 +311,8 @@ export class WorldRoom extends Room {
     if (Math.hypot(o.x - eye.x, o.y - eye.y, o.z - eye.z) > (this.garage.of(id) ? 6.5 : 4.5)) return;   // луч должен начинаться у стрелка (камера за плечом)
     const gun = gunOf(p);
     p.ammo--; p.nextShot = Math.max(t, p.nextShot) + 1000 / gun.rate;
+    // «Тихий час» в посёлке «Изделие»: выстрел во время полуденной сирены — немедленный розыск
+    if (this.routine.sirenT > 0 && placeAt(p.s.x, p.s.z)?.id === 'izdelie') this.mission?.towns.onQuietHourShot(p);
     // дробь: остальные дробины — в конусе разумного разброса вокруг первой (не «наводка» по разным врагам)
     const dirs = [d];
     if (gun.pellets && Array.isArray(msg?.ds)) for (const raw of msg.ds.slice(0, gun.pellets - 1)) {

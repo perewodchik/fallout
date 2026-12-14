@@ -29,6 +29,10 @@ export const SHOPS: Record<string, Shop> = {
   lyusya: { id: 'lyusya', name: 'Барменша Люся', title: 'БАР «ШЕСТЕРЁНКА»', caps: 300, town: 'gora', stock: { cola: 12, water: 10, stew: 8, honey: 3 }, buys: ['aid', 'junk'] },
   rita: { id: 'rita', name: 'Торговка Рита', title: 'ГОРА МУСОРА · РИТА', caps: 500, town: 'gora', stock: { hunting: 1, shotgun: 1, ammo308: 30, shell12: 40, stim: 6, nade: 3, servo: 2 }, buys: ['weapon', 'ammo', 'aid', 'junk', 'part'] },
   efim: { id: 'efim', name: 'Пасечник Ефим', title: 'ХУТОР · МЁД', caps: 150, town: 'hutor', stock: { honey: 12, water: 6, venison: 3 }, buys: ['aid', 'junk'] },
+  // посёлок «Изделие» (M6.5 П1)
+  varvara: { id: 'varvara', name: 'Варвара Кнут', title: 'БАР «ПОСЛЕДНИЙ ЗВОНОК»', caps: 380, town: 'izdelie', stock: { cola: 10, water: 10, stew: 8, venison_roast: 4, camp_kit: 3, radshield: 2 }, buys: ['aid', 'junk'] },
+  yolka: { id: 'yolka', name: 'Мастер Ёлка', title: 'МАСТЕРСКАЯ ЁЛКИ', caps: 420, town: 'izdelie', stock: { steel: 24, copper: 14, elec: 8, screw: 18, spring: 10, fuse: 4, tape: 4, ammo10: 96, pins: 6 }, buys: ['junk', 'part', 'weapon'], bonus: { part: 1.25 } },
+  pyl: { id: 'pyl', name: 'Аристарх Пыль', title: 'ЛАВКА «ПОДЛИННИКИ ПРОШЛОГО»', caps: 480, town: 'izdelie', stock: { fake_shard: 4, tape_spool: 3, clock: 3, tube_radio: 2, phone: 2, radshield: 3, radaway: 2, ammo44: 24 }, buys: ['junk', 'part', 'aid'], bonus: { junk: 1.45 } },
   convoy: { id: 'convoy', name: 'Обозник Савва', title: 'ОБОЗ «МЕДНЫЙ ПУТЬ»', caps: 600, stock: { ammo10: 120, ammo556: 60, ammo44: 24, stim: 6, chem: 6, elec: 4, copper: 10, revolver44: 1, hunting: 1 }, buys: ['weapon', 'ammo', 'aid', 'junk', 'part'] },
 };
 /** Цены (inventory-economy.md): продажа = base × (0,3 + 0,004×Торговля + 0,02×ХАР); покупка = base × (1,6 − 0,004×Торговля − 0,02×ХАР). disc — скидка (спасли караван) */

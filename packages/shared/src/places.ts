@@ -6,16 +6,18 @@
 import { S } from './stages.ts';
 import { RAD_SPOTS } from './rad.ts';
 import { MAILBOXES, POSTMAN_BOOTH, MOWER_RECT, TRAFFIC_POS } from './routine.ts';
+import { IZDELIE, IZDELIE_PATH, IZDELIE_FINE, IZDELIE_HUTS, IZDELIE_PROPS, IZDELIE_DWELLERS, IZDELIE_INTERACT, IZDELIE_CONTAINERS, IZDELIE_GUARDS, IZDELIE_DIALOGS } from './legends/izdelie.ts';
 import type { Box, BoxKind } from './world.ts';
 import type { Interactable, Npc, NpcLook, DlgNode } from './mission.ts';
 import type { Container } from './items.ts';
 
 /** Поселения, где действует закон: кража на глазах — розыск, штраф платят старосте */
-export type Town = 'klyuch' | 'gora' | 'hutor';
+export type Town = 'klyuch' | 'gora' | 'hutor' | 'izdelie';
 export const TOWNS: Record<Town, { name: string; elder: string; fine: number }> = {
   klyuch: { name: 'Сухой Ключ', elder: 'agafya', fine: 100 },
   gora: { name: 'Гора Мусора', elder: 'gaika', fine: 150 },
   hutor: { name: 'Хутор Пасечника', elder: 'efim', fine: 80 },
+  izdelie: { name: 'Изделие', elder: 'laptev', fine: IZDELIE_FINE },
 };
 /** Флаг розыска в поселении (общий для отряда: «синих» запоминают всех вместе) */
 export const wantedFlag = (t: Town) => `wanted_${t}`;
@@ -30,6 +32,7 @@ export const PLACES: WastePlace[] = [
   { id: 'zeppelin', name: 'Обломки «Буревестника»', sub: 'дирижабль «Купол-Строй»', x: 814, z: -36, r: 34 },
   { id: 'hmyr', name: 'Застава Хмыря', sub: 'шлагбаум. Проезд — по договорённости', x: 662, z: 46, r: 18 },
   { id: 'hutor', name: 'Хутор Пасечника', sub: 'мёд, пчёлы и ружьё', x: 850, z: 142, r: 22, town: 'hutor' },
+  { id: 'izdelie', name: 'Посёлок «Изделие»', sub: 'воронка вокруг «Изделия № 7» и Сторожа Тишины', x: IZDELIE.cx, z: IZDELIE.cz, r: IZDELIE.r, town: 'izdelie' },
 ];
 export const placeAt = (x: number, z: number) => PLACES.find(p => Math.hypot(x - p.x, z - p.z) < p.r);
 
@@ -41,6 +44,7 @@ export const PATHS: [number, number][][] = [
   [[640, 47], [655, 90], [672, 124]],                              // к Тихой Гавани
   [[830, 60], [846, 100], [848, 128]],                             // к Хутору
   [[862, 50], [858, 10], [840, -16]],                              // к дирижаблю
+  IZDELIE_PATH,                                                    // к посёлку «Изделие»
 ];
 
 // ——— стены и постройки ———
@@ -76,6 +80,8 @@ export const HUTS: Hut[] = [
   { id: 'z_gondola', name: 'Гондола «Буревестника»', x: 818, z: -28, w: 10, d: 5, door: 's', kind: 'hull', h: 3 },
   // хутор
   { id: 'h_house', name: 'Изба пасечника', x: 858, z: 148, w: 8, d: 7, door: 'w', kind: 'hut', h: 3, town: 'hutor' },
+  // посёлок «Изделие» (M6.5 П1)
+  ...IZDELIE_HUTS,
 ];
 
 /** Стена из чередующихся машин и покрышек от (ax,az) до (bx,bz), вдоль оси; gaps — проёмы [от, до] по этой оси */
@@ -162,6 +168,12 @@ export const PLACE_BOXES: Box[] = [
   B(860.6, 150.2, 1.2, 0.8, 'locker', 1.1),
   ...[0, 1, 2].flatMap(i => [0, 1].map(j => B(838 + i * 3, 150 + j * 3, 0.8, 0.8, 'hive', 1.0))),
   B(846, 140, 1, 2.6, 'kiosk', 1.0),                                            // стол с мёдом
+  // ——— Посёлок «Изделие» (M6.5 П1) ———
+  ...scrapWall(IZDELIE.x0, IZDELIE.z0, IZDELIE.x1, IZDELIE.z0),
+  ...scrapWall(IZDELIE.x0, IZDELIE.z1, IZDELIE.x1, IZDELIE.z1, [IZDELIE.gate]),
+  ...scrapWall(IZDELIE.x0, IZDELIE.z0 + 0.3, IZDELIE.x0, IZDELIE.z1 - 0.3),
+  ...scrapWall(IZDELIE.x1, IZDELIE.z0 + 0.3, IZDELIE.x1, IZDELIE.z1 - 0.3),
+  ...IZDELIE_PROPS,
 ];
 
 /** Помещения мест (путь ИИ через дверь; open — двор под открытым небом, от бури не спасает) */
@@ -172,6 +184,7 @@ export const PLACE_REGIONS: { id: string; x0: number; x1: number; z0: number; z1
   }),
   { id: 'wheel', x0: WHEEL.x0, x1: WHEEL.x1, z0: WHEEL.z0, z1: WHEEL.z1, door: [WHEEL.x1, 0], out: [1, 0], open: true },
   { id: 'gora', x0: GORA.x0, x1: GORA.x1, z0: GORA.z0, z1: GORA.z1, door: [GORA.x0, 60], out: [-1, 0], open: true },
+  { id: 'izdelie', x0: IZDELIE.x0, x1: IZDELIE.x1, z0: IZDELIE.z0, z1: IZDELIE.z1, door: [IZDELIE.cx, IZDELIE.z1], out: [0, 1], open: true },
 ];
 
 // ——— жители ———
@@ -211,6 +224,8 @@ export const DWELLERS: Dweller[] = [
   // Хутор
   { id: 'efim', name: 'Пасечник Ефим', x: 847.6, z: 140, yaw: -Math.PI / 2, town: 'hutor', shop: 'efim', at: [844.6, 140], pockets: { honey: 1, caps: 15 },
     look: L('m', 0, 'Hair_Long', '#b8a888', '#c9b28a', '#5a5040', { mood: 'calm', beard: true, build: 0.7 }) },
+  // Посёлок «Изделие» (M6.5 П1)
+  ...IZDELIE_DWELLERS,
 ];
 /** Дети и пленники: карманов нет */
 const behind = (d: Dweller, k = 1.0): [number, number] => [d.x - Math.sin(d.yaw) * k, d.z - Math.cos(d.yaw) * k];
@@ -239,6 +254,8 @@ export const PLACE_INTERACT: PlaceUse[] = [
   { id: 'bot_postman', name: 'Почтарь (переговорить / взлом)', x: POSTMAN_BOOTH[0], z: POSTMAN_BOOTH[1], r: 2.2, hold: 1.5, skill: ['Наука', 30], hack: true, fallback: { hold: 0.6, label: 'Распишитесь в получении', alarm: false }, stages: SURF_ST, place: true },
   { id: 'bot_mower', name: 'Газонокос (взлом: режим изгороди)', x: MOWER_RECT.x0 + 4, z: MOWER_RECT.z0 + 2, r: 2.2, hold: 1.5, skill: ['Наука', 25], hack: true, stages: SURF_ST, place: true },
   { id: 'bot_traffic', name: 'Регулировщик Жезл (взлом / спор)', x: TRAFFIC_POS[0], z: TRAFFIC_POS[1], r: 2.4, hold: 1.5, skill: ['Наука', 35], hack: true, fallback: { hold: 0.8, label: 'Оспорить штраф (Красноречие 35)', alarm: false }, stages: SURF_ST, place: true },
+  // Посёлок «Изделие» (бомба, колокол, люк)
+  ...IZDELIE_INTERACT,
 ];
 
 /** Что лежит в карманах (у каждого игрока — своя попытка) */
@@ -278,6 +295,8 @@ export const PLACE_CONTAINERS: Container[] = [
   { id: 'hm_crate', name: 'Ящик Хмыря', x: 666.4, z: 42.8, items: { caps: 60, ammo10: 24, sawnoff: 1, shell12: 12 } },
   // Хутор
   { id: 'hu_store', name: 'Кладовая пасечника', x: 860.6, z: 149.4, items: { honey: 4, caps: 40, ammo308: 10 }, owner: 'hutor', lock: ['Взлом', 20] },
+  // Посёлок «Изделие»
+  ...IZDELIE_CONTAINERS,
 ];
 
 /** Гарнизоны и ополчение: группы как у зверей (Fauna WILD). town — ополчение (мирное, пока нет розыска); respawn 0 — один раз */
@@ -285,6 +304,7 @@ export const PLACE_WILD: { id: string; type: string; at: [number, number][]; res
   { id: 'klyuch_guard', type: 'militia', at: [[296, 108.6], [377, 114], [338, 117.6]], respawn: 600, town: 'klyuch' },
   { id: 'gora_guard', type: 'militia', at: [[729.6, 53], [729.6, 67], [826.4, 53], [770, 64]], respawn: 600, town: 'gora' },
   { id: 'hutor_guard', type: 'militia', at: [[842, 132]], respawn: 600, town: 'hutor' },
+  IZDELIE_GUARDS,
   { id: 'wheel_gate', type: 'raider_smg', at: [[354, -5], [354, 5]], respawn: 900 },
   { id: 'wheel_in', type: 'raider', at: [[338, 9], [326, -8]], respawn: 900 },
   { id: 'wheel_shot', type: 'raider_shot', at: [[320, 6], [332, -12]], respawn: 900 },
@@ -386,6 +406,7 @@ export const PLACE_DIALOGS: Record<string, Record<string, DlgNode>> = {
     bye: { who: 'Пасечник Ефим', text: 'Мёд от всех хворей. Кроме пули.', end: 'bye' },
     ...wanted('Пасечник Ефим', 'Вы у меня мёд таскали! Восемьдесят крышек — и забудем. Иначе сын стреляет без предупреждения.', TOWNS.hutor.fine, 40),
   },
+  ...IZDELIE_DIALOGS,
   // торговый обоз (случайное событие): поторговать, отнять груз или разойтись
   convoy: {
     start: { who: 'Обозник Савва', text: 'Обоз «Медный путь». Торгуем, не грабим. Пока что. Чего изволите?', options: [
