@@ -3,16 +3,20 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
-import { ES, ENEMIES, SKIN_TONES, GRENADE, PULSE, type Look } from '@db/shared';
+import { ES, ENEMIES, WEAPONS, SKIN_TONES, GRENADE, PULSE, type Look } from '@db/shared';
+import { gunshot } from './sfx';
 import { net, lerpAngle } from './net';
 import { useCharacter } from './char/useCharacter';
 import { Robot } from './robots';
+import { Creature } from './creatures';
 
 /** Состояние боевого интерфейса, общее для сцены и HUD (без перерисовок React) */
 export const combatUI = {
   pulseTarget: -1, pulseUntil: 0, chance: 0, syncAt: 0,
   arc: null as number[] | null, arcEnd: [0, 0, 0] as [number, number, number],
   shake: 0, flash: null as { text: string; at: number } | null,
+  /** Оптика в прицеле (затемнение вокруг круга); gap — раскрытие перекрестья по текущему разбросу, пикс. */
+  scope: false, gap: 5,
 };
 net.onFx(f => {
   if (f.k === 'pulse' && f.by === net.id) { combatUI.chance = f.chance; combatUI.pulseUntil = performance.now() + f.shots * PULSE.interval * 1000 + 500; }
@@ -51,7 +55,7 @@ export function Enemies() {
   });
   return (
     <>
-      {ids.map(id => ENEMIES[net.enemies.get(id)?.type ?? 'ghoul']?.robot ? <Robot key={id} id={id} /> : <Enemy key={id} id={id} />)}
+      {ids.map(id => { const d = ENEMIES[net.enemies.get(id)?.type ?? 'ghoul']; return d?.model ? <Creature key={id} id={id} /> : d?.robot ? <Robot key={id} id={id} /> : <Enemy key={id} id={id} />; })}
       <group name="enemies">{ids.map(id => <HitBox key={id} id={id} />)}</group>
     </>
   );
@@ -63,22 +67,30 @@ const hitMat = new THREE.MeshBasicMaterial({ visible: false });
 function HitBox({ id }: { id: number }) {
   const m = useRef<THREE.Mesh>(null!);
   // взломанные машины (aim у врага — «на нашей стороне») лучу не мешают — сервер их тоже пропускает
-  useFrame(() => { const v = net.enemies.get(id)?.view; if (v && m.current) { m.current.position.set(v.x, 0.92, v.z); m.current.visible = v.state !== ES.Dead && !v.aim; } });
+  // размер — по хитбоксу врага на сервере (рост, радиус, высота полёта): псы ниже, грузчик выше, дрон в воздухе
+  const def = ENEMIES[net.enemies.get(id)?.type ?? 'ghoul'], h = def?.h ?? 1.8, r = def?.r ?? 0.32, fly = def?.fly ?? 0;
+  useEffect(() => { m.current?.scale.set(r / 0.32, h / 1.84, r / 0.32); }, [h, r]);
+  useFrame(() => { const v = net.enemies.get(id)?.view; if (v && m.current) { m.current.position.set(v.x, fly || h / 2, v.z); m.current.visible = v.state !== ES.Dead && !v.aim; } });
   return <mesh ref={m} geometry={hitGeo} material={hitMat} />;
 }
 
+/** Блик оптики: четырёхлучевая звезда, размер на экране не зависит от расстояния */
+const glintMat = new THREE.SpriteMaterial({ sizeAttenuation: false, depthWrite: false, blending: THREE.AdditiveBlending, color: '#fff6d8',
+  map: (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!; const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    r.addColorStop(0, '#fff'); r.addColorStop(0.15, 'rgba(255,240,200,.9)'); r.addColorStop(1, 'rgba(255,240,200,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+    g.fillStyle = 'rgba(255,255,255,.8)'; g.fillRect(30, 0, 4, 64); g.fillRect(0, 30, 64, 4); return new THREE.CanvasTexture(c); })() });
 /** Внешность гуля — по номеру, чтобы у всех игроков один и тот же гуль выглядел одинаково */
 function ghoulLook(id: number): Look {
   return { sex: id % 3 === 0 ? 'f' : 'm', skin: SKIN_TONES[4 + (id % 3)], hair: '', hairColor: '#4a463a', beard: false, suit: '#3b3a2e', trim: '#3b3a2e', num: '', height: 0.94 + (id % 5) * 0.025, build: (id % 4) / 4, dirt: 1 };
 }
 const GHOUL = { ghoul: true, bracelet: false };
-const HUMAN = { weapon: true, bracelet: false }, MELEE = { weapon: false, bracelet: false };
+const MELEE = { weapon: false, bracelet: false };
 /** Охрана: тёмная форма с красной окантовкой; Хват — крупный, с бородой и ёжиком */
 function humanLook(id: number, type: string): Look {
   if (type === 'hvat') return { sex: 'm', skin: SKIN_TONES[2], hair: 'Hair_Buzzed', hairColor: '#3b2416', beard: true, suit: '#2a3340', trim: '#c9a227', num: '01', height: 1.06, build: 1, dirt: 0.2 };
   // рейдеры пустоши (M4): рваная кожа и ржавчина, без номера убежища; Шипастый — громила с бородой
   if (type === 'spiky') return { sex: 'm', skin: SKIN_TONES[3], hair: 'Hair_Long', hairColor: '#1a1008', beard: true, suit: '#3a2418', trim: '#8a8a8a', num: '', height: 1.1, build: 1, dirt: 0.9 };
-  if (type === 'raider' || type === 'raiderb') return { sex: id % 3 === 0 ? 'f' : 'm', skin: SKIN_TONES[(id * 5) % 7], hair: ['Hair_Long', id % 3 === 0 ? 'Hair_BuzzedFemale' : 'Hair_Buzzed', ''][id % 3], hairColor: ['#1c1410', '#8a3a1a', '#d8c08a'][id % 3],
+  if (type.startsWith('raider')) return { sex: id % 3 === 0 ? 'f' : 'm', skin: SKIN_TONES[(id * 5) % 7], hair: ['Hair_Long', id % 3 === 0 ? 'Hair_BuzzedFemale' : 'Hair_Buzzed', ''][id % 3], hairColor: ['#1c1410', '#8a3a1a', '#d8c08a'][id % 3],
     beard: id % 3 !== 0 && id % 2 === 0, suit: ['#4a3424', '#3a3a2a', '#5a2a1a'][id % 3], trim: ['#7a6a4a', '#a83a20', '#2a2a2a'][(id + 1) % 3], num: '', height: 0.96 + (id % 5) * 0.02, build: 0.3 + (id % 4) * 0.2, dirt: 0.75 };
   return { sex: id % 4 === 0 ? 'f' : 'm', skin: SKIN_TONES[(id * 3) % 6], hair: id % 4 === 0 ? 'Hair_BuzzedFemale' : 'Hair_Buzzed', hairColor: '#1c1410', beard: false,
     suit: '#2f3a4a', trim: '#b8322a', num: String(10 + (id % 80)), height: 0.97 + (id % 4) * 0.02, build: 0.4 + (id % 3) * 0.2, dirt: 0.1 };
@@ -88,16 +100,20 @@ function Enemy({ id }: { id: number }) {
   const g = useRef<THREE.Group>(null!);
   const type = net.enemies.get(id)?.type ?? 'ghoul', human = !!ENEMIES[type]?.human;
   const look = useMemo(() => human ? humanLook(id, type) : ghoulLook(id), [id, type, human]);
-  const ch = useCharacter(look, 'idle', human ? (type === 'raiderb' ? MELEE : HUMAN) : GHOUL);
+  // люди — со своим стволом в руках (обрез, автомат, винтовка…), стрелки-рейдеры — в противогазе; с дубинкой — без ствола
+  const extra = useMemo(() => !human ? GHOUL : type === 'raiderb' || type === 'guardb' ? MELEE : { weapon: ENEMIES[type]?.weapon ?? 'pistol10', mask: !!ENEMIES[type]?.mask, bracelet: false }, [human, type]);
+  const ch = useCharacter(look, 'idle', extra);
   const shotAt = useRef(0);
   const last = useRef<{ x: number; z: number } | null>(null), speed = useRef(0);
   const [hp, setHp] = useState(1), [dead, setDead] = useState(false);
   const def = ENEMIES[net.enemies.get(id)?.type ?? 'ghoul'];
-  const punchUntil = useRef(0);
+  const punchUntil = useRef(0), glintUntil = useRef(0);
+  const glint = useMemo(() => { const s = new THREE.Sprite(glintMat); s.scale.setScalar(0.035); s.position.set(0, 1.62, 0.25); s.visible = false; s.renderOrder = 20; return s; }, []);
   useEffect(() => net.onFx(f => {
     if (!ch) return;
     if (f.k === 'atk' && f.eid === id) { ch.play('punch', { once: true, fade: 0.1, speed: 1.3 }); punchUntil.current = performance.now() + 750; }
-    if (f.k === 'eshot' && f.eid === id) shotAt.current = performance.now();
+    if (f.k === 'eshot' && f.eid === id) { shotAt.current = performance.now(); glintUntil.current = 0; }
+    if (f.k === 'glint' && f.eid === id) { glintUntil.current = performance.now() + f.t * 1000; shotAt.current = performance.now(); }
     if (f.k === 'hit' && f.eid === id && !f.kill && performance.now() > punchUntil.current) { ch.play('hit', { once: true, fade: 0.05, speed: 1.6 }); punchUntil.current = performance.now() + 380; }
   }), [ch, id]);
   const [targeted, setTargeted] = useState(false);
@@ -120,10 +136,14 @@ function Enemy({ id }: { id: number }) {
     }
     ch.update(dt);
     ch.root.rotation.y = lerpAngle(ch.root.rotation.y, v.yaw, 1 - Math.exp(-dt * 10));
+    // блик прицела снайпера: мигает, пока он целится — время уйти за укрытие
+    const gl = performance.now() < glintUntil.current && v.state !== ES.Dead; glint.visible = gl;
+    if (gl) { glint.rotation.y = 0; glint.position.set(Math.sin(v.yaw) * 0.3, 1.6, Math.cos(v.yaw) * 0.3); glint.material.rotation += dt * 2; glint.scale.setScalar(0.03 + Math.abs(Math.sin(performance.now() / 90)) * 0.025); }
   });
   return (
     <group ref={g}>
       {ch ? <primitive object={ch.root} /> : <mesh position-y={0.9}><capsuleGeometry args={[0.3, 1, 4, 12]} /><meshStandardMaterial color="#4a5030" /></mesh>}
+      <primitive object={glint} />
       {targeted && !dead && <Html position={[0, 1.0, 0]} center pointerEvents="none" zIndexRange={[40, 0]}><div className="pulsebox"><i /><i /><i /><i /><b>{combatUI.chance ? `${Math.round(combatUI.chance * 100)}%` : ''}</b></div></Html>}
       {!dead && hp < 0.999 && (
         <Html position={[0, 2.05, 0]} center distanceFactor={9} pointerEvents="none" zIndexRange={[40, 0]}>
@@ -135,10 +155,24 @@ function Enemy({ id }: { id: number }) {
 }
 
 // ——— эффекты выстрелов ———
-interface Shot { from: THREE.Vector3; to: THREE.Vector3; hit: boolean; color: string }
+/** Звук чужого выстрела: громкость по расстоянию, сторона — по направлению от взгляда */
+function hear(cls: Parameters<typeof gunshot>[0], o: [number, number, number]) {
+  const dx = o[0] - net.me.x, dz = o[2] - net.me.z, d = Math.hypot(dx, dz); if (d > 140) return;
+  const cam = (window as any).__cam as THREE.Camera | undefined;
+  let pan = 0; if (cam && d > 0.5) { const yaw = new THREE.Euler().setFromQuaternion(cam.quaternion, 'YXZ').y; pan = (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / d; }
+  gunshot(cls, d, pan);
+}
+/** Чем стреляет враг: по оружию в руках, у машин — свой звук */
+function enemyShotClass(type?: string): Parameters<typeof gunshot>[0] {
+  const def = type ? ENEMIES[type] : undefined;
+  if (!def) return 'pistol';
+  if (def.robot) return def.static ? 'turret' : 'robot';
+  return WEAPONS[def.weapon ?? 'pistol10']?.cls ?? 'pistol';
+}
+interface Shot { from: THREE.Vector3; to: THREE.Vector3; hit: boolean; color: string; flash: boolean }
 const queue: Shot[] = [];
 /** Поставить трассер в очередь (свой выстрел — сразу, чужие — по событию сервера) */
-export function shotFx(from: THREE.Vector3, to: THREE.Vector3, hit: boolean, color = '#ffd27a') { queue.push({ from, to, hit, color }); }
+export function shotFx(from: THREE.Vector3, to: THREE.Vector3, hit: boolean, color = '#ffd27a', flash = true) { queue.push({ from, to, hit, color, flash }); }
 
 const TRACERS = 24, LIGHTS = 2;
 const unitCyl = new THREE.CylinderGeometry(1, 1, 1, 5, 1, true).translate(0, 0.5, 0).rotateX(Math.PI / 2);
@@ -212,9 +246,12 @@ export function Effects() {
   const lights = useMemo(() => Array.from({ length: LIGHTS }, () => ({ l: new THREE.PointLight('#ffb35a', 0, 7, 1.8), t: 0 })), []);
   const next = useRef(0), nextL = useRef(0);
   useEffect(() => net.onFx(f => {
-    if (f.k === 'eshot') { shotFx(new THREE.Vector3(...f.o), new THREE.Vector3(...f.e), f.hit, '#ff6a4a'); return; }
+    if (f.k === 'eshot') { shotFx(new THREE.Vector3(...f.o), new THREE.Vector3(...f.e), f.hit, '#ff6a4a'); hear(enemyShotClass(net.enemies.get(f.eid)?.type), f.o); return; }
     if (f.k !== 'shot' || f.by === net.id) return;
-    shotFx(new THREE.Vector3(...f.o), new THREE.Vector3(...f.e), f.hit > 0, net.roster.get(f.by)?.color);
+    const o = new THREE.Vector3(...f.o), col = net.roster.get(f.by)?.color;
+    shotFx(o, new THREE.Vector3(...f.e), f.hit > 0, col);
+    for (const e of f.es ?? []) shotFx(o, new THREE.Vector3(...e), false, col, false);   // остальные дробины
+    hear(WEAPONS[f.w ?? 'pistol10']?.cls ?? 'pistol', f.o);
   }), []);
   useFrame((_, dt) => {
     while (queue.length) {
@@ -225,7 +262,7 @@ export function Effects() {
       (tr.m.material as THREE.MeshBasicMaterial).color.set(q.color).lerp(new THREE.Color('#fff2c8'), 0.6);
       tr.m.visible = true; tr.t = 0; tr.life = 0.09;
       tr.s.position.copy(q.to); tr.s.visible = q.hit;
-      const L = lights[nextL.current++ % LIGHTS]; L.l.position.copy(q.from); L.l.intensity = 6; L.t = 0.06;
+      if (q.flash) { const L = lights[nextL.current++ % LIGHTS]; L.l.position.copy(q.from); L.l.intensity = 6; L.t = 0.06; }
     }
     for (const tr of tracers) {
       if (!tr.m.visible && !tr.s.visible) continue;

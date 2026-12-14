@@ -63,8 +63,15 @@ code { font: 13px var(--m); color: var(--acc2); }
 .capture { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); padding: 10px 18px; background: var(--bg); border: 1px solid var(--line); font-size: 14px; }
 .cross { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
 .cross i { position: absolute; width: 2px; height: 7px; background: rgba(255,255,255,.85); box-shadow: 0 0 0 1px rgba(0,0,0,.4); }
-.cross i:nth-child(1) { left: -1px; top: -12px; } .cross i:nth-child(2) { left: -1px; top: 5px; }
-.cross i:nth-child(3) { top: -1px; left: -12px; width: 7px; height: 2px; } .cross i:nth-child(4) { top: -1px; left: 5px; width: 7px; height: 2px; }
+.cross { --gap: 5px; }
+.cross i:nth-child(1) { left: -1px; top: calc(-7px - var(--gap)); } .cross i:nth-child(2) { left: -1px; top: var(--gap); }
+.cross i:nth-child(3) { top: -1px; left: calc(-7px - var(--gap)); width: 7px; height: 2px; } .cross i:nth-child(4) { top: -1px; left: var(--gap); width: 7px; height: 2px; }
+.cross i { transition: top .06s, left .06s; }
+/* оптика «Беркута»: чёрная виньетка вокруг круга, тонкая сетка с дальномерными штрихами */
+.scope { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 50%, transparent 0, transparent min(38vh, 38vw), #000 calc(min(38vh, 38vw) + 2px)); }
+.scope i { position: absolute; left: 50%; top: 50%; width: min(76vh, 76vw); height: min(76vh, 76vw); transform: translate(-50%, -50%); border-radius: 50%;
+  background: linear-gradient(#111, #111) center / 100% 1px no-repeat, linear-gradient(#111, #111) center / 1px 100% no-repeat,
+    repeating-linear-gradient(#111 0 1px, transparent 1px 22px) center / 9px 40% no-repeat; box-shadow: inset 0 0 40px rgba(0,0,0,.6); }
 .cross.hit { transform: rotate(45deg) scale(1.2); } .cross.hit i { background: #fff; } .cross.kill i { background: var(--bad); }
 .invitebox { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 480px; }
 .net3 { position: absolute; right: 18px; top: 52px; width: 330px; font: 12px/1.6 var(--m); }

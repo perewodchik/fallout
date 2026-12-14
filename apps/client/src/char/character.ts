@@ -132,7 +132,7 @@ const COLOR = /* glsl */`
   diffuseColor.rgb = col;
 `;
 
-export interface CharOpts extends Look { ghoul?: boolean; android?: boolean; bracelet?: boolean; anim?: string; weapon?: boolean }
+export interface CharOpts extends Look { ghoul?: boolean; android?: boolean; bracelet?: boolean; anim?: string; weapon?: boolean | string; mask?: boolean }
 
 function makeBodyMaterial(src: THREE.MeshStandardMaterial, o: CharOpts) {
   const mat = src.clone();
@@ -186,6 +186,23 @@ export async function makePistol() {
   // свои материалы у каждого экземпляра: вид от 1-го лица прячет материалы тела и не должен задеть чужие пистолеты
   inner.traverse(m => { const mm = m as THREE.Mesh; if (mm.isMesh) { mm.castShadow = true; mm.material = (mm.material as THREE.Material).clone(); } });
   return inner;
+}
+
+/** Модель ствола в той же системе, что и пистолет: ствол по +x, спуск в (0.053, 0.026). Стволы — Quaternius Ultimate Gun Pack (CC0), подогнаны под реальную длину */
+export async function makeWeapon(id: string) {
+  if (id === 'pistol10') return makePistol();
+  const g = await loadGLTF(`weapons/${id}.glb`);
+  const inner = g.scene.clone(true);
+  inner.traverse(m => { const mm = m as THREE.Mesh; if (mm.isMesh) { mm.castShadow = true; mm.material = (mm.material as THREE.Material).clone(); } });
+  return inner;
+}
+/** Ствол в правой руке персонажа (поза из анимаций пистолета) */
+async function attachWeapon(root: THREE.Object3D, id: string) {
+  const gun = new THREE.Group(), inner = await makeWeapon(id); gun.add(inner);
+  inner.position.set(-0.06, -0.01, 0);
+  gun.position.set(-0.02, 0.10, 0.03); gun.rotation.set(0, Math.PI, -Math.PI / 2);
+  gun.userData.id = id;
+  return gun;
 }
 
 export async function createCharacter(o: CharOpts) {
@@ -255,12 +272,26 @@ export async function createCharacter(o: CharOpts) {
   }
 
   // оружие в правой руке: «Пистолет охраны 10мм» (Poly Haven service_pistol, собран из частей модели)
-  if (o.weapon) {
-    const gun = new THREE.Group(), inner = await makePistol(); gun.add(inner);
-    inner.position.set(-0.06, -0.01, 0);
-    gun.position.set(-0.02, 0.10, 0.03); gun.rotation.set(0, Math.PI, -Math.PI / 2);
-    root.getObjectByName('hand_r')?.add(gun); root.userData.gun = gun;
+  // противогаз (Poly Haven Old Gas Mask) — рейдерам: шланг с фильтром у модели свисает на метр, оставляем только маску на лице
+  if (o.mask) {
+    const g = await loadGLTF('props/old_gas_mask.glb');
+    const src = g.scene.getObjectByProperty('isMesh', true) as THREE.Mesh | undefined;
+    const head = root.getObjectByName('Head');
+    if (src && head) {
+      const geo = src.geometry.toNonIndexed(), P = geo.attributes.position, keep: number[] = [];
+      for (let i = 0; i < P.count; i += 3) if (P.getY(i) > -0.13 && P.getY(i + 1) > -0.13 && P.getY(i + 2) > -0.13) keep.push(i, i + 1, i + 2);
+      const out = new THREE.BufferGeometry();
+      for (const [name, a] of Object.entries(geo.attributes)) { const n = a.itemSize, arr = new Float32Array(keep.length * n); keep.forEach((v, k) => { for (let j = 0; j < n; j++) arr[k * n + j] = a.array[v * n + j]; }); out.setAttribute(name, new THREE.BufferAttribute(arr, n)); }
+      const mask = new THREE.Mesh(out, (src.material as THREE.Material).clone()); mask.castShadow = true;
+      // по лицу в позе привязки: центр маски — между глазами и ртом, чуть шире головы
+      root.updateMatrixWorld(true); const hp = head.getWorldPosition(new THREE.Vector3());
+      mask.position.set(hp.x, hp.y + (o.sex === 'f' ? 0.095 : 0.065) * o.height, hp.z + 0.008 * o.height); mask.scale.setScalar(1.05 * o.height);
+      root.add(mask); head.attach(mask);
+    }
   }
+  const handR = root.getObjectByName('hand_r');
+  if (o.weapon) { const gun = await attachWeapon(root, o.weapon === true ? 'pistol10' : o.weapon); handR?.add(gun); root.userData.gun = gun; }
+  let weaponReq = 0;
 
   const mixer = new THREE.AnimationMixer(root);
   const spine = o.ghoul ? root.getObjectByName('spine_02') : null;
@@ -291,6 +322,16 @@ export async function createCharacter(o: CharOpts) {
         for (const mat of ([] as THREE.Material[]).concat(mm.material)) { mat.colorWrite = !on; mat.depthWrite = !on; }
       });
       if (root.userData.gun) root.userData.gun.visible = !on;
+    },
+    /** Сменить ствол в руке ('' — убрать). Загрузка асинхронная: побеждает последний запрос */
+    async setWeapon(id: string) {
+      const cur = root.userData.gun as THREE.Object3D | undefined;
+      if ((cur?.userData.id ?? '') === id) return;
+      const req = ++weaponReq;
+      const gun = id ? await attachWeapon(root, id) : null;
+      if (req !== weaponReq) return;
+      cur?.removeFromParent(); root.userData.gun = gun ?? undefined;
+      if (gun) { handR?.add(gun); gun.visible = !fp; if (fp) gun.traverse(m => { const mm = m as THREE.Mesh; if (mm.isMesh) { const mat = mm.material as THREE.Material; mat.colorWrite = false; mat.depthWrite = false; } }); }
     },
     setDebug(v: boolean) { u.uDebug.value = v ? 1 : 0; },
     /** Живое изменение без пересборки модели (редактор). Пол, причёска, борода — только через пересоздание. */

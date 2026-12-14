@@ -1,17 +1,78 @@
 // Бой: оружие, урон, хитскан, враги. Числа — docs/balance.md и docs/content/weapons.md, правила — docs/systems/combat.md
 import type { Box } from './world.ts';
 
-export interface Weapon { id: string; name: string; dmg: number; rate: number; mag: number; reload: number; spread: number; range: number; skill: string }
+/** Класс оружия: от него — поза и звук; hands 2 — длинное (приклад у плеча, левая рука у цевья в виде от 1-го лица) */
+export type WeaponClass = 'pistol' | 'revolver' | 'smg' | 'rifle' | 'shotgun' | 'sniper';
+export interface Weapon { id: string; name: string; dmg: number; rate: number; mag: number; reload: number; spread: number; range: number; skill: string
+  /** Патрон (предмет инвентаря) */
+  ammo: string; cls: WeaponClass; hands: 1 | 2
+  /** Дробь: столько дробин за выстрел, каждая — со своим разбросом и уроном dmg */
+  pellets?: number
+  /** Автоматический огонь (держать ЛКМ); иначе — одиночные (каждый выстрел — новое нажатие) */
+  auto?: boolean
+  /** Отдача: подброс ствола за выстрел (рад) и случайный увод вбок; ствол сам возвращается на ~60% */
+  kick: number; sway: number
+  /** Нарастание разброса от выстрела к выстрелу (очередь «уводит»), спадает за ~0,4 с */
+  bloom: number
+  /** Урон полный до falloff м, дальше линейно падает до 50% к range */
+  falloff: number
+  /** Поле зрения при ПКМ (градусы); scope — оптика: затемнение вокруг круга и дыхание */
+  zoom: number; scope?: boolean
+  /** Перезарядка по одному патрону (помпа, продольный затвор): reload — время на один патрон */
+  perRound?: boolean
+  /** Громкость выстрела: на сколько метров его слышат враги */
+  noise: number
+  /** Конец ствола в координатах модели (как у пистолета: ствол по +X, спуск в 0,053/0,026) — вспышка и трассер */
+  muzzle: [number, number, number] }
+/** Огнестрел игрока (docs/content/weapons.md): номера и названия — из каталога. Модели — Quaternius Ultimate Gun Pack (CC0), пистолет — Poly Haven */
 export const WEAPONS: Record<string, Weapon> = {
-  pistol10: { id: 'pistol10', name: 'Пистолет охраны 10мм', dmg: 18, rate: 3.0, mag: 12, reload: 1.6, spread: 0.018, range: 60, skill: 'Лёгкое оружие' },
+  pistol10: { id: 'pistol10', name: 'Пистолет охраны 10мм', dmg: 18, rate: 3.0, mag: 12, reload: 1.6, spread: 0.018, range: 60, skill: 'Лёгкое оружие',
+    ammo: 'ammo10', cls: 'pistol', hands: 1, kick: 0.012, sway: 0.006, bloom: 0.35, falloff: 25, zoom: 52, noise: 30, muzzle: [0.17, 0.06, 0] },
+  revolver44: { id: 'revolver44', name: 'Револьвер «Шериф» .44', dmg: 45, rate: 1.2, mag: 6, reload: 2.8, spread: 0.012, range: 70, skill: 'Лёгкое оружие',
+    ammo: 'ammo44', cls: 'revolver', hands: 1, kick: 0.05, sway: 0.016, bloom: 0.6, falloff: 30, zoom: 50, noise: 36, muzzle: [0.23, 0.09, 0] },
+  smg: { id: 'smg', name: 'Пистолет-пулемёт «Шершень» 10мм', dmg: 12, rate: 10, mag: 30, reload: 2.2, spread: 0.03, range: 45, skill: 'Лёгкое оружие',
+    ammo: 'ammo10', cls: 'smg', hands: 2, auto: true, kick: 0.0075, sway: 0.007, bloom: 0.12, falloff: 18, zoom: 55, noise: 30, muzzle: [0.32, 0.07, 0] },
+  rifle: { id: 'rifle', name: 'Штурмовая винтовка «А-49»', dmg: 16, rate: 8, mag: 30, reload: 2.6, spread: 0.02, range: 100, skill: 'Лёгкое оружие',
+    ammo: 'ammo556', cls: 'rifle', hands: 2, auto: true, kick: 0.011, sway: 0.006, bloom: 0.14, falloff: 45, zoom: 45, noise: 42, muzzle: [0.6, 0.065, 0] },
+  hunting: { id: 'hunting', name: 'Охотничья винтовка «Беркут»', dmg: 55, rate: 0.8, mag: 5, reload: 0.6, spread: 0.004, range: 160, skill: 'Лёгкое оружие',
+    ammo: 'ammo308', cls: 'sniper', hands: 2, kick: 0.07, sway: 0.012, bloom: 1, falloff: 120, zoom: 16, scope: true, perRound: true, noise: 48, muzzle: [0.84, 0.115, 0] },
+  sawnoff: { id: 'sawnoff', name: 'Обрез «Двухстволка»', dmg: 8, rate: 3, mag: 2, reload: 2.2, spread: 0.085, range: 25, skill: 'Лёгкое оружие',
+    ammo: 'shell12', cls: 'shotgun', hands: 2, pellets: 8, kick: 0.08, sway: 0.025, bloom: 0.5, falloff: 7, zoom: 60, noise: 40, muzzle: [0.59, 0.11, 0] },
+  shotgun: { id: 'shotgun', name: 'Помповый дробовик «Фермер»', dmg: 8, rate: 1.1, mag: 6, reload: 0.5, spread: 0.055, range: 35, skill: 'Лёгкое оружие',
+    ammo: 'shell12', cls: 'shotgun', hands: 2, pellets: 8, kick: 0.065, sway: 0.02, bloom: 0.5, falloff: 12, zoom: 55, perRound: true, noise: 40, muzzle: [0.76, 0.1, 0] },
 };
+/** Порядок в кольце выбора (колесо мыши) и номер в снимке (0 — без оружия) */
+export const WEAPON_IDS = ['pistol10', 'revolver44', 'smg', 'sawnoff', 'shotgun', 'rifle', 'hunting'];
+/** Перезарядка: обычная — целиком; по одному патрону — reload × недостающие + 0,3 с на подготовку */
+export const reloadTime = (w: Weapon, missing: number) => w.perRound ? 0.3 + w.reload * Math.max(1, missing) : w.reload;
+/** Множитель урона по дальности: до falloff — 1, к range — 0,5 */
+export const falloffMul = (w: Weapon, dist: number) => dist <= w.falloff ? 1 : Math.max(0.5, 1 - 0.5 * (dist - w.falloff) / Math.max(1, w.range - w.falloff));
+/** Разброс в момент выстрела (рад): навык, прицел, стойка, движение, очередь. Клиент считает его для своих лучей, сервер — для проверки дроби */
+export function spreadNow(w: Weapon, skill: number, o: { aim: boolean; crouch: boolean; speed: number; air: boolean; bloom: number }) {
+  let k = o.aim ? (w.scope ? 0.12 : 0.45) : w.hands === 2 ? 1.25 : 1;
+  if (o.crouch) k *= 0.75;
+  if (o.air) k *= 3; else if (o.speed > 4.6) k *= 2.4; else if (o.speed > 0.5) k *= w.scope && o.aim ? 6 : 1.6;
+  return spreadFor(w, skill) * k * (1 + o.bloom);
+}
 
 /** Стрельба врага: урон, выстрелов в секунду, дистанции (держится между near и far), базовая меткость, дробь */
-export interface EnemyGun { dmg: number; rate: number; near: number; far: number; acc: number; pellets?: number }
+export interface EnemyGun { dmg: number; rate: number; near: number; far: number; acc: number; pellets?: number
+  /** Очередь: столько выстрелов через 0,1 с, потом пауза 1/rate */
+  burst?: number
+  /** Снайпер: прежде чем выстрелить, столько секунд целится (видно блик) — можно успеть в укрытие */
+  aimT?: number }
 export interface EnemyDef { id: string; name: string; level: number; hp: number; dt: number; speed: number; reach: number; windup: number; cooldown: number; dmg: number; xp: number; aggro: number
   gun?: EnemyGun; human?: boolean
   /** Машина (турель, робот): своя модель, без лута-сумки с человека; static — не ходит */
-  robot?: boolean; static?: boolean }
+  robot?: boolean; static?: boolean
+  /** Хитбокс: рост и радиус (по умолчанию человек 1,8 × 0,32); fly — летает на такой высоте */
+  h?: number; r?: number; fly?: number
+  /** Зверь (без лута-сумки «с человека», своя добыча); prey — не нападает, убегает; flee — доля ХП, ниже которой убегает */
+  beast?: boolean; prey?: boolean; flee?: number
+  /** Оружие в руках (модель у людей) и противогаз */
+  weapon?: string; mask?: boolean
+  /** Модель машины/зверя (assets/creatures, assets/robots) */
+  model?: string }
 export const ENEMIES: Record<string, EnemyDef> = {
   // Гуль-бродяга (4 ур.): 60 ХП, DT 1 — 4 выстрела из 10мм при навыке 40 (balance.md §3); бьёт на 10–15% ХП игрока
   ghoul: { id: 'ghoul', name: 'Гуль-бродяга', level: 4, hp: 60, dt: 1, speed: 3.1, reach: 1.25, windup: 0.45, cooldown: 1.3, dmg: 26, xp: 40, aggro: 30 },
@@ -19,10 +80,10 @@ export const ENEMIES: Record<string, EnemyDef> = {
   guardb: { id: 'guardb', name: 'Охранник с дубинкой', level: 2, hp: 38, dt: 1, speed: 3.2, reach: 1.4, windup: 0.5, cooldown: 1.3, dmg: 11, xp: 20, aggro: 16, human: true },
   // Охрана Убежища 77 (3 ур.): 10мм, держит 6–14 м; попадание ~5% ХП игрока — опасна числом, а не уроном
   guard: { id: 'guard', name: 'Охранник', level: 3, hp: 70, dt: 2, speed: 3.0, reach: 1.3, windup: 0.4, cooldown: 1.2, dmg: 14, xp: 30, aggro: 40, human: true,
-    gun: { dmg: 11, rate: 1.1, near: 6, far: 14, acc: 0.55 } },
+    gun: { dmg: 11, rate: 1.1, near: 6, far: 14, acc: 0.55 }, weapon: 'pistol10' },
   // Офицер Хват (мини-босс M01): дробовик, лезет ближе — 4–8 м
   hvat: { id: 'hvat', name: 'Офицер Хват', level: 6, hp: 320, dt: 4, speed: 2.7, reach: 1.4, windup: 0.5, cooldown: 1.4, dmg: 30, xp: 150, aggro: 50, human: true,
-    gun: { dmg: 7, rate: 0.75, near: 3.5, far: 8, acc: 0.6, pellets: 6 } },
+    gun: { dmg: 7, rate: 0.75, near: 3.5, far: 8, acc: 0.6, pellets: 6 }, weapon: 'shotgun' },
   // Турель «Купол-Строй» у гермодвери (M01, 2 шт.): очереди с короткой дистанции, крепкая (DT 6) — проще взломать терминалом (Наука 30)
   turret: { id: 'turret', name: 'Турель', level: 4, hp: 140, dt: 6, speed: 0, reach: 0, windup: 0, cooldown: 1, dmg: 0, xp: 60, aggro: 22, robot: true, static: true,
     gun: { dmg: 6, rate: 3, near: 0, far: 20, acc: 0.45 } },
@@ -30,12 +91,43 @@ export const ENEMIES: Record<string, EnemyDef> = {
   vacuum: { id: 'vacuum', name: 'РУ-3 «Пылесос»', level: 1, hp: 90, dt: 3, speed: 1.6, reach: 1.3, windup: 0.6, cooldown: 1.0, dmg: 9, xp: 25, aggro: 5, robot: true },
   // Рейдеры пустоши (M02, пригород Солнечные Холмы): самопалы, держат 5–16 м, меткость хуже охраны
   raider: { id: 'raider', name: 'Рейдер', level: 4, hp: 50, dt: 1, speed: 3.2, reach: 1.3, windup: 0.45, cooldown: 1.2, dmg: 12, xp: 35, aggro: 32, human: true,
-    gun: { dmg: 8, rate: 1.0, near: 5, far: 16, acc: 0.45 } },
+    gun: { dmg: 8, rate: 1.0, near: 5, far: 16, acc: 0.45 }, weapon: 'pistol10' },
   // Рейдер с трубой: бежит в ближний бой
   raiderb: { id: 'raiderb', name: 'Рейдер с трубой', level: 3, hp: 45, dt: 1, speed: 3.5, reach: 1.4, windup: 0.45, cooldown: 1.2, dmg: 14, xp: 30, aggro: 28, human: true },
   // Шипастый — главарь рейдеров (награда на доске заказов): обрез, броня из дорожных знаков
   spiky: { id: 'spiky', name: 'Шипастый', level: 8, hp: 380, dt: 5, speed: 2.9, reach: 1.4, windup: 0.5, cooldown: 1.3, dmg: 32, xp: 200, aggro: 45, human: true,
-    gun: { dmg: 8, rate: 0.7, near: 3.5, far: 9, acc: 0.6, pellets: 6 } },
+    gun: { dmg: 8, rate: 0.7, near: 3.5, far: 9, acc: 0.6, pellets: 6 }, weapon: 'shotgun', mask: true },
+  // ——— рейдеры: разное оружие и повадки (docs/content/bestiary.md) ———
+  // С обрезом: бежит в упор, дробь страшна вблизи; в противогазе
+  raider_shot: { id: 'raider_shot', name: 'Рейдер с обрезом', level: 4, hp: 55, dt: 1, speed: 3.7, reach: 1.3, windup: 0.45, cooldown: 1.2, dmg: 12, xp: 40, aggro: 30, human: true,
+    gun: { dmg: 5, rate: 0.8, near: 2.5, far: 8, acc: 0.6, pellets: 7 }, weapon: 'sawnoff', mask: true },
+  // Автоматчик: очереди по 4, держит 6–16 м, меткость низкая — опасен, если стоять на открытом
+  raider_smg: { id: 'raider_smg', name: 'Рейдер-автоматчик', level: 5, hp: 55, dt: 2, speed: 3.1, reach: 1.3, windup: 0.45, cooldown: 1.2, dmg: 12, xp: 45, aggro: 34, human: true,
+    gun: { dmg: 5, rate: 0.9, near: 6, far: 16, acc: 0.32, burst: 4 }, weapon: 'smg' },
+  // Стрелок с охотничьей винтовкой: держится далеко (14–34 м), целится 1,2 с — блик прицела выдаёт его
+  raider_rifle: { id: 'raider_rifle', name: 'Рейдер-стрелок', level: 5, hp: 45, dt: 1, speed: 3.0, reach: 1.3, windup: 0.45, cooldown: 1.2, dmg: 10, xp: 50, aggro: 42, human: true,
+    gun: { dmg: 24, rate: 0.35, near: 14, far: 34, acc: 0.62, aimT: 1.2 }, weapon: 'hunting', mask: true },
+  // ——— звери пустоши ———
+  // Пустошный пёс: стаей, быстро, кусает; раненый (меньше 25%) — убегает
+  dog: { id: 'dog', name: 'Пустошный пёс', level: 3, hp: 40, dt: 0, speed: 6.2, reach: 1.3, windup: 0.3, cooldown: 1.0, dmg: 11, xp: 25, aggro: 26, beast: true, flee: 0.25, h: 0.95, r: 0.42, model: 'wolf' },
+  // Рак-переросток у реки: медленный, панцирь (DT 7) — нужен крупный калибр или голова
+  crab: { id: 'crab', name: 'Рак-переросток', level: 6, hp: 170, dt: 7, speed: 2.4, reach: 1.8, windup: 0.55, cooldown: 1.5, dmg: 28, xp: 90, aggro: 15, beast: true, h: 1.0, r: 0.75, model: 'crab' },
+  // Кожан (летучая мышь) в руинах: слабый, вёрткий, нападает роем
+  bat: { id: 'bat', name: 'Кожан', level: 2, hp: 16, dt: 0, speed: 5.2, reach: 1.5, windup: 0.25, cooldown: 1.2, dmg: 6, xp: 12, aggro: 16, beast: true, fly: 1.5, h: 0.8, r: 0.45, model: 'bat' },
+  // Олень пустоши: не нападает — убегает; добыча — мясо и шкура
+  deer: { id: 'deer', name: 'Олень пустоши', level: 1, hp: 55, dt: 0, speed: 7.5, reach: 1.5, windup: 0.4, cooldown: 1.5, dmg: 0, xp: 20, aggro: 18, beast: true, prey: true, h: 2.0, r: 0.45, model: 'stag' },
+  // ——— машины «Купол-Строй» на поверхности (пост у шоссе) ———
+  // Страж: ходит, бьёт очередями по 3, броня (DT 8)
+  sentry: { id: 'sentry', name: 'Страж «Купол-Строй»', level: 7, hp: 200, dt: 8, speed: 2.2, reach: 1.4, windup: 0.6, cooldown: 1.6, dmg: 24, xp: 140, aggro: 34, robot: true,
+    gun: { dmg: 8, rate: 0.8, near: 8, far: 22, acc: 0.5, burst: 3 }, h: 1.2, r: 0.7, model: 'robot_gunner' },
+  // Дрон-наблюдатель: летает, жалит одиночными, хрупкий
+  drone: { id: 'drone', name: 'Дрон-наблюдатель', level: 4, hp: 60, dt: 3, speed: 4.2, reach: 1.2, windup: 0.4, cooldown: 1.2, dmg: 0, xp: 50, aggro: 30, robot: true,
+    gun: { dmg: 6, rate: 1.4, near: 6, far: 18, acc: 0.45 }, fly: 2.4, h: 0.8, r: 0.6, model: 'robot_flyer' },
+  // Грузчик: тяжёлый погрузочный робот, ближний бой, DT 10 — гранаты и крупный калибр
+  loader: { id: 'loader', name: 'Грузчик «Купол-Строй»', level: 8, hp: 320, dt: 10, speed: 2.6, reach: 1.9, windup: 0.7, cooldown: 1.8, dmg: 38, xp: 180, aggro: 26, robot: true, h: 1.6, r: 0.9, model: 'robot_large' },
+  // Турель шоссе: спаренные стволы, очереди
+  turret2: { id: 'turret2', name: 'Турель поста', level: 5, hp: 160, dt: 6, speed: 0, reach: 0, windup: 0, cooldown: 1, dmg: 0, xp: 70, aggro: 26, robot: true, static: true,
+    gun: { dmg: 6, rate: 0.9, near: 0, far: 26, acc: 0.45, burst: 3 }, h: 1.1, r: 0.7, model: 'turret_double' },
 };
 
 /** Шанс попадания врага: меткость падает с расстоянием, по бегущему и присевшему — ниже */

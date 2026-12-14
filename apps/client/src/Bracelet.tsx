@@ -1,6 +1,6 @@
 // Браслет «Пульс-3» (Tab): СТАТ, ИНВЕНТАРЬ, ДАННЫЕ, ОТРЯД. Янтарный ЭЛТ-экран в корпусе — как в макете (mockups, экран 5).
 import { useEffect, useState } from 'react';
-import { ITEMS, CAT_NAMES, STATS, SKILLS, STAGES, CH1_LAST, BACKGROUNDS, PS, GIVE_RADIUS, derived, skillValue, xpTotal, healAmount, canGive, giveCount, type ItemCat } from '@db/shared';
+import { ITEMS, CAT_NAMES, STATS, SKILLS, STAGES, CH1_LAST, BACKGROUNDS, PS, GIVE_RADIUS, derived, skillValue, xpTotal, healAmount, canGive, giveCount, WEAPONS, type ItemCat } from '@db/shared';
 import { net } from './net';
 import { useHero } from './hero';
 import { useUI } from './store';
@@ -78,8 +78,8 @@ function Inventory() {
       <div className="plist inv">
         {CATS.map(c => { const list = ids.filter(id => ITEMS[id].cat === c); if (!list.length) return null; return (
           <div key={c} className="grp"><em>{CAT_NAMES[c]}</em>{list.map(id => (
-            <div key={id} className={it?.id === id ? 'sel' : ''} onClick={() => setSel(id)} onDoubleClick={() => ITEMS[id].heal && net.useItem(id)}>
-              <span>{ITEMS[id].name}{id === 'pistol10' ? ' (в руках)' : ''}</span><span>{inv[id]}</span></div>))}</div>); })}
+            <div key={id} className={it?.id === id ? 'sel' : ''} onClick={() => setSel(id)} onDoubleClick={() => ITEMS[id].heal ? net.useItem(id) : WEAPONS[id] && net.weapon(id)}>
+              <span>{ITEMS[id].name}{id === net.vitals.weapon ? ' (в руках)' : ''}</span><span>{inv[id]}</span></div>))}</div>); })}
         {!ids.length && <div>Пусто. Обыщите шкафчики и охрану.</div>}
       </div>
       {it && (
@@ -90,9 +90,16 @@ function Inventory() {
             <tr><td>Количество</td><td>{inv[it.id]}</td></tr>
             <tr><td>Вес</td><td>{it.w ? `${it.w} кг` : '—'}</td></tr>
             <tr><td>Цена</td><td>{it.price || '—'}</td></tr>
+            {WEAPONS[it.id] && (() => { const w = WEAPONS[it.id]; return <>
+              <tr><td>Урон</td><td>{w.pellets ? `${w.dmg} × ${w.pellets} дробин` : w.dmg}</td></tr>
+              <tr><td>Темп</td><td>{w.rate} выстр./с{w.auto ? ', автомат' : ''}</td></tr>
+              <tr><td>Магазин</td><td>{w.mag} · {ITEMS[w.ammo]?.name}</td></tr>
+              <tr><td>Дальность</td><td>{w.falloff} м полный урон, до {w.range} м</td></tr>
+            </>; })()}
             {it.heal && <tr><td>Лечение</td><td>+{healAmount(it, med)} ХП{it.id === 'stim' ? ` (Медицина ${med})` : ''}</td></tr>}
           </tbody></table>
           {it.heal && <button className="pbtn" disabled={!ok} onClick={() => net.useItem(it.id)}>[ИСПОЛЬЗОВАТЬ]{it.id === 'stim' ? ' · клавиша 3' : ''}</button>}
+          {WEAPONS[it.id] && <button className="pbtn" disabled={!ok || net.vitals.weapon === it.id} onClick={() => net.weapon(it.id)}>[ВЗЯТЬ В РУКИ] · колесо мыши, 1</button>}
           {it.id === 'nade' && <p>Бросок — удерживать G (дуга и круг поражения).</p>}
           {canGive(it.id) && <Give id={it.id} />}
         </div>

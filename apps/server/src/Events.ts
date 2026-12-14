@@ -43,7 +43,10 @@ export class Events {
     this.ev = { kind, name: def.name, x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, t: kind === 'storm' ? STORM : LIFE };
     const r = this.room, [, countK] = r.scale();
     const ring = (n: number, rad: number) => Array.from({ length: n }, (_, i) => [x + Math.cos(i * 2.4) * rad, z + Math.sin(i * 2.4) * rad] as [number, number]);
-    if (kind === 'caravan') for (const [ex, ez] of ring(Math.max(2, Math.round(3 * countK)), 6)) { const e = r.spawnAt(ENEMIES.raider, ex, ez); e.tag = 'ev'; }
+    const mob = (types: string[], n: number, rad: number) => ring(n, rad).forEach(([ex, ez], i) => { const e = r.spawnAt(ENEMIES[types[i % types.length]], ex, ez); e.tag = 'ev'; });
+    if (kind === 'caravan') mob(['raider', 'raider_shot', 'raider_smg'], Math.max(2, Math.round(3 * countK)), 6);   // налётчики с разным оружием
+    if (kind === 'dogs') mob(['dog'], Math.max(3, Math.round(4 * countK)), 3);
+    if (kind === 'drones') mob(['drone', 'drone', 'sentry'], Math.max(2, Math.round(3 * countK)), 5);
     if (kind === 'pack') for (const [ex, ez] of ring(Math.max(3, Math.round(4 * countK)), 4)) { const e = r.spawnAt(ENEMIES.ghoul, ex, ez); e.tag = 'ev'; }
     const it = INTERACT.find(i => i.id === 'event')!; it.x = this.ev.x; it.z = this.ev.z; it.name = def.name;
     this.m.say('Радио', def.radio);
@@ -105,6 +108,8 @@ export class Events {
     if (e.tag !== 'ev' || !this.ev) return;
     if (this.room.enemies.some(o => o.tag === 'ev' && o.state !== ES.Dead)) return;
     if (this.ev.kind === 'pack') { this.room.giveXp(40, 'Стая гулей'); this.end('Стая гулей разогнана.'); }
+    if (this.ev.kind === 'dogs') { this.room.giveXp(40, 'Стая псов'); this.end('Псы разбежались. Кого они гнали — уже не узнать.'); }
+    if (this.ev.kind === 'drones') { for (const p of this.room.players.values()) this.room.give(p, { servo: 1 }, 'патруль'); this.room.giveXp(60, 'Патруль «Купол-Строй»'); this.end('Патруль замолчал. В обломках — целые сервоприводы.'); }
     if (this.ev.kind === 'caravan') this.m.say('Караванщица Дуся', 'Ушли! Подойдите, синие, — с меня причитается.');
   }
 }

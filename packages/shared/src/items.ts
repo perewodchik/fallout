@@ -6,6 +6,17 @@ export interface ItemDef { id: string; name: string; cat: ItemCat; w: number; pr
 export const ITEMS: Record<string, ItemDef> = {
   pistol10: { id: 'pistol10', name: 'Пистолет охраны 10мм', cat: 'weapon', w: 2.5, price: 120, desc: 'Табельный пистолет охраны Убежища 77. Надёжный, как смотритель.' },
   ammo10: { id: 'ammo10', name: 'Патроны 10мм', cat: 'ammo', w: 0, price: 2, desc: 'Подбираются сами, когда проходите рядом.' },
+  // ——— огнестрел и патроны (docs/content/weapons.md) ———
+  revolver44: { id: 'revolver44', name: 'Револьвер «Шериф» .44', cat: 'weapon', w: 3.5, price: 350, desc: '45 урона, 6 в барабане. Отдача — как у мула.' },
+  smg: { id: 'smg', name: 'ПП «Шершень» 10мм', cat: 'weapon', w: 3.5, price: 400, desc: 'Автоматический огонь, 30 патронов 10мм. Ведите очередь короткими.' },
+  rifle: { id: 'rifle', name: 'Штурмовая винтовка «А-49»', cat: 'weapon', w: 7, price: 700, desc: 'Автомат 5.56: точен на дистанции, пока очередь короткая.' },
+  hunting: { id: 'hunting', name: 'Охотничья винтовка «Беркут»', cat: 'weapon', w: 6, price: 450, desc: 'Оптика ×4, .308, заряжается по патрону. Один выстрел — одно решение.' },
+  sawnoff: { id: 'sawnoff', name: 'Обрез «Двухстволка»', cat: 'weapon', w: 4, price: 150, desc: 'Два ствола, дробь 12к. В упор — страшно, дальше 10 м — щекотно.' },
+  shotgun: { id: 'shotgun', name: 'Помповый дробовик «Фермер»', cat: 'weapon', w: 6, price: 380, desc: '6 патронов 12к, заряжается по одному. Для ближнего боя и крупных тварей.' },
+  ammo44: { id: 'ammo44', name: 'Патроны .44', cat: 'ammo', w: 0, price: 5, desc: 'Для револьвера «Шериф».' },
+  ammo556: { id: 'ammo556', name: 'Патроны 5.56', cat: 'ammo', w: 0, price: 3, desc: 'Для винтовки «А-49».' },
+  ammo308: { id: 'ammo308', name: 'Патроны .308', cat: 'ammo', w: 0, price: 7, desc: 'Для «Беркута». Дорогие — не мажьте.' },
+  shell12: { id: 'shell12', name: 'Дробь 12к', cat: 'ammo', w: 0, price: 4, desc: 'Для обреза и «Фермера».' },
   nade: { id: 'nade', name: 'Осколочная граната', cat: 'weapon', w: 0.5, price: 40, desc: '70 урона в радиусе 5 м. Своих задевает слабее.' },
   stim: { id: 'stim', name: 'Стимулятор', cat: 'aid', w: 0, price: 50, desc: '+60 ХП за 2 с. Медицина усиливает.', heal: 60, healTime: 2 },
   stew: { id: 'stew', name: 'Тушёнка «Купол»', cat: 'aid', w: 0.5, price: 15, desc: '+30 ХП за 5 с. Вкус детства.', heal: 30, healTime: 5 },
@@ -40,6 +51,11 @@ export const ITEMS: Record<string, ItemDef> = {
   cloth: { id: 'cloth', name: 'Ткань', cat: 'part', w: 0.1, price: 2, desc: 'Компонент для крафта.' },
   plastic: { id: 'plastic', name: 'Пластмасса', cat: 'part', w: 0.1, price: 3, desc: 'Компонент для крафта.' },
   chem: { id: 'chem', name: 'Химреактивы', cat: 'part', w: 0.2, price: 8, desc: 'Компонент для крафта: химия и гранаты.' },
+  // ——— добыча со зверей и машин ———
+  venison: { id: 'venison', name: 'Оленина', cat: 'aid', w: 0.5, price: 14, desc: '+25 ХП за 6 с. Жёсткая, но честная.', heal: 25, healTime: 6 },
+  crabmeat: { id: 'crabmeat', name: 'Мясо рака', cat: 'aid', w: 0.6, price: 18, desc: '+35 ХП за 6 с. Светится чуть-чуть.', heal: 35, healTime: 6 },
+  hide: { id: 'hide', name: 'Шкура', cat: 'junk', w: 0.8, price: 9, desc: 'Разбирается: ткань. Бакалейщик берёт с охотой.' },
+  servo: { id: 'servo', name: 'Сервопривод «Купол-Строй»', cat: 'junk', w: 1.2, price: 30, desc: 'Разбирается: электроника, пружины, сталь.' },
   elec: { id: 'elec', name: 'Электроника', cat: 'part', w: 0.1, price: 10, desc: 'Компонент для крафта.' },
 };
 export const CAT_NAMES: Record<ItemCat, string> = { weapon: 'Оружие', aid: 'Помощь', ammo: 'Патроны', junk: 'Хлам', part: 'Компоненты', key: 'Ключевое', money: 'Деньги' };
@@ -65,7 +81,18 @@ export const LOOT_TABLES: Record<string, LootRoll[]> = {
   ghoul: [{ item: 'can', chance: 0.4, count: [1, 2] }, { item: 'ammo10', chance: 0.3, count: [3, 6] }, { item: 'rags', chance: 0.3, count: [1, 2] }],
   raider: [{ item: 'caps', chance: 1, count: [6, 18] }, { item: 'ammo10', chance: 0.8, count: [6, 12] }, { item: 'pipe', chance: 0.3, count: [1, 1] }, { item: 'stim', chance: 0.1, count: [1, 1] }, { item: 'cleaner', chance: 0.2, count: [1, 1] }],
   raiderb: [{ item: 'caps', chance: 1, count: [4, 12] }, { item: 'pipe', chance: 0.5, count: [1, 1] }, { item: 'rags', chance: 0.4, count: [1, 2] }, { item: 'bandage', chance: 0.2, count: [1, 1] }],
-  spiky: [{ item: 'caps', chance: 1, count: [60, 90] }, { item: 'ammo10', chance: 1, count: [24, 30] }, { item: 'stim', chance: 1, count: [2, 2] }, { item: 'elec', chance: 1, count: [2, 2] }],
+  spiky: [{ item: 'caps', chance: 1, count: [60, 90] }, { item: 'shotgun', chance: 1, count: [1, 1] }, { item: 'shell12', chance: 1, count: [12, 18] }, { item: 'stim', chance: 1, count: [2, 2] }, { item: 'elec', chance: 1, count: [2, 2] }],
+  raider_shot: [{ item: 'caps', chance: 1, count: [6, 16] }, { item: 'shell12', chance: 1, count: [4, 8] }, { item: 'sawnoff', chance: 0.25, count: [1, 1] }, { item: 'rags', chance: 0.3, count: [1, 1] }],
+  raider_smg: [{ item: 'caps', chance: 1, count: [8, 20] }, { item: 'ammo10', chance: 1, count: [12, 24] }, { item: 'smg', chance: 0.15, count: [1, 1] }, { item: 'stim', chance: 0.1, count: [1, 1] }],
+  raider_rifle: [{ item: 'caps', chance: 1, count: [10, 20] }, { item: 'ammo308', chance: 1, count: [3, 6] }, { item: 'hunting', chance: 0.15, count: [1, 1] }, { item: 'bandage', chance: 0.3, count: [1, 1] }],
+  dog: [{ item: 'hide', chance: 0.5, count: [1, 1] }],
+  crab: [{ item: 'crabmeat', chance: 1, count: [1, 2] }],
+  bat: [{ item: 'hide', chance: 0.15, count: [1, 1] }],
+  deer: [{ item: 'venison', chance: 1, count: [2, 3] }, { item: 'hide', chance: 1, count: [1, 1] }],
+  sentry: [{ item: 'ammo556', chance: 1, count: [15, 30] }, { item: 'servo', chance: 0.6, count: [1, 1] }, { item: 'elec', chance: 0.6, count: [1, 2] }],
+  drone: [{ item: 'elec', chance: 0.7, count: [1, 1] }, { item: 'fuse', chance: 0.5, count: [1, 1] }],
+  loader: [{ item: 'servo', chance: 1, count: [2, 3] }, { item: 'steel', chance: 1, count: [3, 5] }, { item: 'elec', chance: 1, count: [1, 2] }],
+  turret2: [{ item: 'ammo556', chance: 1, count: [10, 20] }, { item: 'elec', chance: 0.5, count: [1, 1] }],
 };
 export function rollLoot(table: string, rnd = Math.random): Inv {
   const out: Inv = {};
@@ -88,9 +115,15 @@ export const CONTAINERS: Container[] = [
   { id: 'h11_desk', name: 'Кухонный стол', x: 433, z: 107.8, items: { phone: 1, stew: 1, can: 2 } },
   { id: 'h13_locker', name: 'Шкаф', x: 453.8, z: 113, items: { tube_radio: 1, caps: 10 } },
   { id: 'road_crate', name: 'Ящик у дороги', x: 480, z: 93.8, items: { ammo10: 12, pipe: 1, fuse: 1 } },
+  // пост «Купол-Строй» у шоссе (восточнее дороги, у реки): склад охраны поста
+  { id: 'kupol_cache', name: 'Склад поста «Купол-Строй»', x: 566, z: -24.6, items: { rifle: 1, ammo556: 30, servo: 1 } },
+  // логово рейдеров на востоке (заказ «Шипастый»): ящик с дробью
+  { id: 'raider_stash', name: 'Рейдерская заначка', x: 572, z: 63, items: { shell12: 12, ammo44: 6, revolver44: 1 } },
 ];
 export const LOOT_RADIUS = 1.6, PICKUP_RADIUS = 1.4;
-/** Передать напарнику: рядом (до 5 м); патроны — пачкой по 12, остальное — по одному; ключевое и пистолет в руках не передаются */
+/** Передать напарнику: рядом (до 5 м); патроны — пачкой, остальное — по одному; ключевое и табельный пистолет не передаются (другие стволы — можно) */
 export const GIVE_RADIUS = 5;
-export const giveCount = (id: string, have: number) => Math.min(have, id === 'ammo10' ? 12 : id === 'talons' ? 10 : 1);
+/** Пачка патронов (передача, торговля) */
+export const AMMO_LOT: Record<string, number> = { ammo10: 12, ammo44: 6, ammo556: 15, ammo308: 5, shell12: 8 };
+export const giveCount = (id: string, have: number) => Math.min(have, AMMO_LOT[id] ?? (id === 'talons' ? 10 : 1));
 export const canGive = (id: string) => !!ITEMS[id] && ITEMS[id].cat !== 'key' && id !== 'pistol10';

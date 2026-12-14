@@ -136,7 +136,7 @@ export const DIALOGS2: Record<string, Record<string, DlgNode>> = {
 };
 
 /** Засада рейдеров (M02, стадия 5): приходят с шоссе на шум у дома №17 */
-export const RAIDER_SPAWNS: [number, number, string][] = [[524, 104, 'raider'], [522, 116, 'raider'], [526, 96, 'raiderb'], [520, 124, 'raiderb'], [530, 110, 'raider'], [528, 88, 'raider'], [532, 120, 'raiderb'], [519, 92, 'raider']];
+export const RAIDER_SPAWNS: [number, number, string][] = [[524, 104, 'raider'], [522, 116, 'raider_smg'], [526, 96, 'raiderb'], [520, 124, 'raiderb'], [530, 110, 'raider_shot'], [528, 88, 'raider'], [532, 120, 'raiderb'], [519, 92, 'raider_rifle']];
 /** Логово гулей под южной опорой моста (поручение шерифа) */
 export const GHOUL_DEN: [number, number][] = [[476, -50], [480, -53], [472, -55], [478, -59], [484, -50]];
 /** Награды главы 2 (каждому): M02 — после засады, M04 — за ответ о Вере */

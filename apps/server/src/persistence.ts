@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { ITEMS, MODS, type Inv, type Mods, type JobState } from '@db/shared';
 
 export const SAVE_VERSION = 1;
-export interface CharSave { v: number; name: string; xp: number; inv: Inv; looted: string[]; mods?: Mods; savedAt: string }
+export interface CharSave { v: number; name: string; xp: number; inv: Inv; looted: string[]; mods?: Mods; /** ствол в руках и патроны в магазинах */ weapon?: string; mags?: Record<string, number>; savedAt: string }
 export interface WorldSave { v: number; stage: number; flags: Record<string, boolean>; hvat: string; wipe: number; done: boolean; jobs?: JobState[]; savedAt: string }
 
 const okId = (id: unknown): id is string => typeof id === 'string' && /^[a-z0-9-]{8,40}$/i.test(id);

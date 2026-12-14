@@ -14,6 +14,8 @@ export class Economy {
   constructor(private m: Mission, private room: WorldRoom) {}
 
   /** Где торговец: у постоянных — их прилавок, у торгобота — точка события */
+  /** Моды меняют магазин пистолета: лишние патроны — не исчезают, просто не влезут (обрезаем заряженное) */
+  clampPistol(p: Player) { const mag = gunWith(p.mods).mag; if (p.weapon === 'pistol10') p.ammo = Math.min(p.ammo, mag); else if (p.mags.pistol10 !== undefined) p.mags.pistol10 = Math.min(p.mags.pistol10, mag); }
   shopNear(p: Player, shop: string) {
     if (shop === 'robot') return this.m.events.near(p, 'robot');
     return near(p, `shop_${shop}`);
@@ -64,13 +66,13 @@ export class Economy {
     for (const [k, n] of Object.entries(need.cost)) r.take(p, k, n);
     if (rec) { r.give(p, { ...rec.out }, 'верстак'); return; }
     p.mods[mod!.slot] = mod!.id;               // старый мод в этом слоте разбирается при замене
-    p.ammo = Math.min(p.ammo, gunWith(p.mods).mag);
+    this.clampPistol(p);
     r.fx.push({ k: 'used', id: 'bench', by: p.id, how: `Поставлен мод: ${mod!.name}` });
     r.sendInv(p);
   }
   unmod(p: Player, slot: string) {
     if (!near(p, 'bench') || !(slot in p.mods)) return;
-    delete (p.mods as Record<string, string>)[slot]; p.ammo = Math.min(p.ammo, gunWith(p.mods).mag); this.room.sendInv(p);
+    delete (p.mods as Record<string, string>)[slot]; this.clampPistol(p); this.room.sendInv(p);
   }
 
   // ——— доска заказов ———

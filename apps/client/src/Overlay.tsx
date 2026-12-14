@@ -8,7 +8,7 @@ import { combatUI } from './combat';
 import { MissionHud } from './MissionHud';
 import { Bracelet } from './Bracelet';
 import { useHero } from './hero';
-import { INPUT_HZ, SERVER_HZ, SNAP_HZ, INTERP_DELAY_MS, PS, WEAPONS, REVIVE_DIST, GRENADE, PULSE, ITEMS, xpTotal, derived, type Fx } from '@db/shared';
+import { INPUT_HZ, SERVER_HZ, SNAP_HZ, INTERP_DELAY_MS, PS, WEAPONS, WEAPON_IDS, REVIVE_DIST, GRENADE, PULSE, ITEMS, xpTotal, derived, type Fx } from '@db/shared';
 
 interface Feed { id: number; text: string; cls: string; at: number }
 let feedId = 0;
@@ -47,7 +47,8 @@ export function Overlay() {
     const t = setInterval(() => { force(n => n + 1); setFeed(f => f.filter(x => performance.now() - x.at < 7000)); }, 150);
     return () => { off(); offFx(); clearInterval(t); };
   }, [set]);
-  const s = net.stats, me = net.self, v = net.vitals, pistol = WEAPONS.pistol10;
+  const s = net.stats, me = net.self, v = net.vitals, gun = WEAPONS[v.weapon] ?? WEAPONS.pistol10, mods = v.weapon === 'pistol10' ? Object.values(net.inv.mods ?? {}).filter(Boolean).length : 0;
+  const guns = WEAPON_IDS.filter(w => (net.inv.items[w] ?? 0) > 0);
   const apMax = derived(useHero.getState().profile).ap;
   const players = [...net.roster.values()].map(p => {
     const self = p.id === net.id, r = net.remotes.get(p.id)?.view;
@@ -94,7 +95,8 @@ export function Overlay() {
       <div className={`ping ${q}`} title="Задержка до хоста">{Math.round(s.rtt)} мс</div>
       <div className="feed">{feed.map(f => <div key={f.id} className={f.cls}>{f.text}</div>)}</div>
       {!locked() && !pip && v.state === PS.Ok && <div className="capture">Щёлкните по экрану, чтобы управлять · <kbd>Esc</kbd> — отпустить мышь</div>}
-      {locked() && v.state === PS.Ok && <div className={`cross${now - hitAt.t < 180 ? ' hit' : ''}${hitAt.kill && now - hitAt.t < 300 ? ' kill' : ''}`}><i /><i /><i /><i /></div>}
+      {combatUI.scope && <div className="scope"><i /></div>}
+      {locked() && v.state === PS.Ok && !combatUI.scope && <div style={{ ['--gap' as string]: `${Math.round(combatUI.gap)}px` }} className={`cross${now - hitAt.t < 180 ? ' hit' : ''}${hitAt.kill && now - hitAt.t < 300 ? ' kill' : ''}`}><i /><i /><i /><i /></div>}
       {downed && !v.carrying && <div className="prompt"><kbd>E</kbd> удерживайте — поднять {downed.name} · <kbd>E</kbd><kbd>E</kbd> на плечо<div className="bar"><b style={{ width: `${downed.rv * 100}%` }} /></div></div>}
       {v.carrying && <div className="prompt">Несёте раненого — медленнее, без бега · <kbd>E</kbd><kbd>E</kbd> положить</div>}
       {v.state === PS.Down && <div className="downed"><b>ВЫ РАНЕНЫ</b><div>{v.carried ? 'Вас несут в безопасное место' : <>Напарник поднимет вас — пусть подойдёт и удерживает <kbd>E</kbd> 4 с</>}</div>
@@ -108,8 +110,9 @@ export function Overlay() {
       </div>
       {!v.armed && <div className="ammo"><div className="wname">БЕЗ ОРУЖИЯ</div><div className="rl"><kbd>F</kbd>пинок — оглушает и отбрасывает</div><div className="muted small">пистолет — в шкафчике вашей комнаты (жилой уровень)</div></div>}
       {v.armed && <div className="ammo">
-        <div className="wname">{pistol.name}{Object.values(net.inv.mods ?? {}).filter(Boolean).length ? ` · модов: ${Object.values(net.inv.mods ?? {}).filter(Boolean).length}` : ''}</div>
-        <div className="count"><b className={v.ammo <= 3 ? 'low' : ''}>{v.ammo}</b><span>/ {net.inv.items.ammo10 ?? 0}</span></div>
+        <div className="wname">{gun.name}{mods ? ` · модов: ${mods}` : ''}</div>
+        <div className="count"><b className={v.ammo <= Math.max(1, Math.floor(gun.mag / 4)) ? 'low' : ''}>{v.ammo}</b><span>/ {net.inv.items[gun.ammo] ?? 0}</span></div>
+        <div className="muted small">{ITEMS[gun.ammo]?.name}{gun.auto ? ' · автоматический' : ''}{guns.length > 1 ? <> · <kbd>колесо</kbd> <kbd>1</kbd> сменить ({guns.length})</> : ''}</div>
         <div className="nades">{Array.from({ length: Math.min(5, v.nades) }, (_, i) => <i key={i} className="on" />)}<span>× {v.nades} · <kbd>G</kbd>граната</span></div>
         {v.reloading ? <div className="rl">ПЕРЕЗАРЯДКА…</div> : v.ammo === 0 ? <div className="rl"><kbd>R</kbd>перезарядить</div> : <div className="muted small"><kbd>3</kbd>стимулятор × {net.inv.items.stim ?? 0}</div>}
       </div>}

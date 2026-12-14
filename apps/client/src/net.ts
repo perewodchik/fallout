@@ -1,17 +1,17 @@
 // Сеть клиента: подключение к комнате, предсказание своего движения, сверка со снимками сервера, интерполяция напарников и врагов,
 // стрельба с отметкой времени для лаг-компенсации. Схема и обоснование — docs/03-networking.md
 import { Client, type Room } from '@colyseus/sdk';
-import { PORT, ROOM, INPUT_DT, INTERP_DELAY_MS, SERVER_HZ, DOWNED_SPEED, CARRY_SPEED, PS, step, spawnState,
+import { PORT, ROOM, WEAPON_IDS, INPUT_DT, INTERP_DELAY_MS, SERVER_HZ, DOWNED_SPEED, CARRY_SPEED, PS, step, spawnState,
   type PState, type Input, type MsgHello, type MsgSnap, type MsgPong, type MsgRoster, type MsgFx, type Fx, type RosterEntry, type JoinOptions, type Anim,
   type PlayerState, type EnemyState, type MsgQuest, type MsgDlg, type MsgInv, type MsgHack, type MsgPick, type MsgShop, type MsgPanel, S, CH1_LAST, setDoorOpen, setGateOpen } from '@db/shared';
 
-export interface Frame { at: number; x: number; y: number; z: number; yaw: number; anim: Anim; state: number; hp: number; aim: boolean; rv: number; armed?: boolean }
+export interface Frame { at: number; x: number; y: number; z: number; yaw: number; anim: Anim; state: number; hp: number; aim: boolean; rv: number; armed?: boolean; weapon?: string }
 export interface Remote { id: string; frames: Frame[]; view: Frame }
 export interface EnemyView { id: number; type: string; frames: Frame[]; view: Frame }
 export interface NetStats { rtt: number; jitter: number; snapsPerSec: number; pending: number; corr: number; corrMax: number; sent: number; tick: number }
 export interface Sample { mx: number; mz: number; yaw: number; jump: boolean; sprint: boolean; crouch: boolean }
 /** Своё боевое состояние — только с сервера */
-export interface Vitals { hp: number; state: PlayerState; ammo: number; reloading: boolean; revive: number; timer: number; ap: number; nades: number; pulse: boolean; carried: boolean; carrying: boolean; use: number; armed: boolean }
+export interface Vitals { hp: number; state: PlayerState; ammo: number; reloading: boolean; revive: number; timer: number; ap: number; nades: number; pulse: boolean; carried: boolean; carrying: boolean; use: number; armed: boolean; weapon: string }
 
 const TICK_MS = 1000 / SERVER_HZ;
 
@@ -32,7 +32,7 @@ export class Net {
   /** Визуальное смещение после поправки сервера: гасится за ~0,1 с, чтобы не было рывка */
   offset = { x: 0, y: 0, z: 0 };
   anim: Anim = 'idle';
-  vitals: Vitals = { hp: 1, state: PS.Ok, ammo: 12, reloading: false, revive: 0, timer: 0, ap: 1, nades: 3, pulse: false, carried: false, carrying: false, use: 0, armed: false };
+  vitals: Vitals = { hp: 1, state: PS.Ok, ammo: 12, reloading: false, revive: 0, timer: 0, ap: 1, nades: 3, pulse: false, carried: false, carrying: false, use: 0, armed: false, weapon: '' };
   remotes = new Map<string, Remote>();
   enemies = new Map<number, EnemyView>();
   nades = new Map<number, { frames: Frame[]; view: Frame }>();
@@ -145,7 +145,9 @@ export class Net {
 
   /** Время мира, которое сейчас видит игрок (для лаг-компенсации выстрела) — то же, по которому интерполируются враги */
   viewTime() { return this.clockOffset === null ? 0 : performance.now() - this.clockOffset - INTERP_DELAY_MS; }
-  fire(o: [number, number, number], d: [number, number, number]) { this.room.send('fire', { seq: ++this.fireSeq, o, d, vt: this.viewTime() }); }
+  /** Выстрел: луч первой пули (или дробины) и, у дробовика, направления остальных дробин; w — из какого ствола (смена на лету) */
+  fire(o: [number, number, number], d: [number, number, number], ds?: [number, number, number][], w?: string) { this.room.send('fire', { seq: ++this.fireSeq, o, d, vt: this.viewTime(), ...(ds?.length ? { ds } : {}), ...(w ? { w } : {}) }); }
+  weapon(id: string) { this.room.send('weapon', { id }); }
   reload() { this.room.send('reload', {}); }
   kick(yaw: number) { this.room.send('kick', { yaw }); }
   nade(d: [number, number, number], power: number) { this.room.send('nade', { d, power }); }
@@ -178,10 +180,11 @@ export class Net {
     this.clockOffset = this.clockOffset === null || off < this.clockOffset ? off : this.clockOffset + 0.02;
     const at = m.t * TICK_MS;
     const seen = new Set<string>();
-    for (const [id, x, y, z, yaw, anim, vx, vy, vz, ground, hp, state, ammo, reloading, revive, timer, aim, ap, nades, pulse, carried, carrying, use, armed] of m.p) {
+    for (const [id, x, y, z, yaw, anim, vx, vy, vz, ground, hp, state, ammo, reloading, revive, timer, aim, ap, nades, pulse, carried, carrying, use, wn] of m.p) {
+      const weapon = wn ? WEAPON_IDS[wn - 1] ?? '' : '', armed = !!weapon;
       seen.add(id);
       if (id === this.room.sessionId) {
-        this.vitals = { hp, state, ammo, reloading: !!reloading, revive, timer, ap, nades, pulse: !!pulse, carried: !!carried, carrying: !!carrying, use, armed: !!armed };
+        this.vitals = { hp, state, ammo, reloading: !!reloading, revive, timer, ap, nades, pulse: !!pulse, carried: !!carried, carrying: !!carrying, use, armed, weapon };
         const ack = m.acks[id] ?? -1; this.ackSeq = ack;
         let s: PState = { x, y, z, vx, vy, vz, yaw, ground: !!ground };
         this.anim = anim;
@@ -200,7 +203,7 @@ export class Net {
         continue;
       }
       let r = this.remotes.get(id);
-      const f: Frame = { at, x, y, z, yaw, anim, state, hp, aim: !!aim, rv: revive, armed: !!armed };
+      const f: Frame = { at, x, y, z, yaw, anim, state, hp, aim: !!aim, rv: revive, armed, weapon };
       if (!r) { r = { id, frames: [], view: { ...f } }; this.remotes.set(id, r); }
       r.frames.push(f); if (r.frames.length > 30) r.frames.shift();
     }

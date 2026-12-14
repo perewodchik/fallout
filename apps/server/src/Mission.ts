@@ -9,6 +9,7 @@ import type { WorldRoom, Player, Enemy } from './WorldRoom.ts';
 import { Lisa } from './Lisa.ts';
 import { Chapter2 } from './Surface.ts';
 import { Economy } from './Economy.ts';
+import { Wildlife } from './Fauna.ts';
 import { Events } from './Events.ts';
 
 const DT = 1 / 30;
@@ -47,9 +48,11 @@ export class Mission {
 
   /** Глава 2 (поверхность), экономика хаба (M5), случайные события (M4) */
   ch2: Chapter2; eco: Economy; events: Events;
+  /** Звери и машины долины (M5): живут сами по себе, возвращаются через несколько минут */
+  wild: Wildlife;
 
   constructor(private room: WorldRoom, start: number = S.alarm) {
-    this.ch2 = new Chapter2(this, room); this.eco = new Economy(this, room); this.events = new Events(this, room);
+    this.ch2 = new Chapter2(this, room); this.eco = new Economy(this, room); this.events = new Events(this, room); this.wild = new Wildlife(room);
     setDoorOpen(false); setGateOpen(false); this.stage = start; this.enter(start);
   }
 
@@ -405,7 +408,7 @@ export class Mission {
   }
   onEnemyKilled(e: Enemy, by: string) {
     this.stat(by).kills++;
-    this.ch2.onEnemyKilled(e); this.eco.onEnemyKilled(e); this.events.onEnemyKilled(e);
+    this.ch2.onEnemyKilled(e); this.eco.onEnemyKilled(e); this.events.onEnemyKilled(e); this.wild.onEnemyKilled(e);
     if (e.def.id === 'vacuum') this.flags.vacuumGone = true;
     if (e.def.id === 'turret' && !this.room.enemies.some(o => o.def.id === 'turret' && o.state !== ES.Dead)) this.flags.turretsGone = true;
     if (e.def.id === 'hvat' && this.stage === S.hvat) { this.hvat = 'dead'; this.say('Офицер Хват', 'Смотритель… соврал… и мне…'); this.setStage(S.door); }
@@ -417,7 +420,7 @@ export class Mission {
     this.t += DT; this.stageT += DT;
     if (this.done) return;
     for (const p of r.players.values()) this.updateUse(p);
-    if (this.stage > CH1_LAST) { this.ch2.update(); this.eco.update(); this.events.update(); }
+    if (this.stage > CH1_LAST) { this.ch2.update(); this.eco.update(); this.events.update(); this.wild.update(); }
     this.lisa?.update(DT);
     // «Пылесос» ездит — точка взаимодействия едет с ним
     const v = this.vacuum(); if (v) { const it = this.find('vacuum')!; it.x = v.x; it.z = v.z; }
@@ -493,10 +496,10 @@ export class Mission {
     const r = this.room;
     Object.assign(this, { stage: S.alarm, flags: {}, hvat: 'idle', door: 0, waves: 0, wipe: 0, wipeT: 0, alarm: false, t: 0, done: undefined, dlg: null, wedge: false, hackLockUntil: 0, lisa: null, exitWarned: false, reactorAt: 0 }); this.closeHack(); this.closePick();
     this.stats.clear(); setDoorOpen(false); setGateOpen(false);
-    this.eco = new Economy(this, r); this.events = new Events(this, r);
+    this.eco = new Economy(this, r); this.events = new Events(this, r); this.wild = new Wildlife(r);
     r.enemies = []; r.nades = [];
     r.drops = []; r.sendDrops();
-    for (const p of r.players.values()) { p.inv = chapterStartInv(p.profile.bg); p.looted.clear(); p.ammo = 12; r.respawn(p); r.sendInv(p); }
+    for (const p of r.players.values()) { p.inv = chapterStartInv(p.profile.bg); p.looted.clear(); p.weapon = ''; p.mags = {}; p.ammo = 0; r.respawn(p); r.sendInv(p); }
     this.sendDlg(); this.setStage(S.alarm);
   }
 }
