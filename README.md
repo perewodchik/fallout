@@ -71,12 +71,15 @@ npm run host        # на ПК хоста; в терминале — адрес
 - [**Строительство**: базы, лагеря, мебель, точки возрождения, чертежи](docs/systems/building.md)
 - [**Клод — ИИ-напарник с голосом** (Claude): голосовой чат, понимание речи, все действия игрока](docs/systems/claude-companion.md)
 - [Случайные события пустоши](docs/systems/world-events.md)
+- [Механики заданий M6.5: обезвреживание вдвоём, суд, письма, пеленгация, перфокарты…](docs/systems/legends-mechanics.md)
 
 ### Контент — `docs/content/`
 - [Оружие (полный каталог)](docs/content/weapons.md)
 - [Броня и одежда](docs/content/armor.md)
 - [Транспорт (каталог машин)](docs/content/vehicle-catalog.md)
 - [Персонажи и фракции](docs/content/factions-npcs.md)
+- [Персонажи с историей (M6.5)](docs/content/characters-lore.md)
+- [История долины до Распада: наукоград Медногорск-7 и тайна бомбы](docs/lore/before-the-fall.md)
 - [Бестиарий: мутанты, гули, роботы](docs/content/bestiary.md)
 - [Предметы: химия, еда, хлам](docs/content/items.md)
 
@@ -84,7 +87,7 @@ npm run host        # на ПК хоста; в терминале — адрес
 См. [docs/locations/README.md](docs/locations/README.md) — карта мира и список.
 
 ### Миссии — `docs/missions/` (каждая отдельно)
-См. [docs/missions/README.md](docs/missions/README.md) — сюжетная линия, побочки, ограбления.
+См. [docs/missions/README.md](docs/missions/README.md) — сюжетная линия, побочки, ограбления, линия Медногорска L01–L10 (план работ — [docs/scope/m6-5-people-and-legends.md](docs/scope/m6-5-people-and-legends.md)).
 
 ### Визуальный макет — `mockups/`
 Живой 3D-макет на three.js (не игра, а «витрина» стиля и интерфейса):
