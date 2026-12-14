@@ -1,0 +1,1 @@
+{"name":"@db/server","version":"0.1.0","private":true,"type":"module","scripts":{"dev":"tsx watch src/index.ts","start":"tsx src/index.ts","test":"tsx --test src/*.test.ts"},"dependencies":{"@colyseus/ws-transport":"^0.18.5","@db/shared":"*","colyseus":"^0.18.12","express":"^4.21.0","qrcode-terminal":"^0.12.0","tsx":"^4.23.16"}}

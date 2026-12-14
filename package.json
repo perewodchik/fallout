@@ -1,0 +1,13 @@
+{
+  "name": "dust-buddies",
+  "private": true,
+  "type": "module",
+  "workspaces": ["packages/*", "apps/*"],
+  "scripts": {
+    "dev": "npm run dev -w @db/server & npm run dev -w @db/client",
+    "build": "npm run build -w @db/client",
+    "start": "npm run start -w @db/server",
+    "host": "npm run build && npm run start",
+    "test": "npm test -w @db/shared && npm test -w @db/server"
+  }
+}

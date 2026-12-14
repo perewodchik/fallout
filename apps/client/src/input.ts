@@ -1,0 +1,47 @@
+// Клавиатура и мышь (pointer lock). Раскладка — STATUS.md «Клавиши»; e.code не зависит от русской/английской раскладки.
+import type { Sample } from './net';
+
+const keys = new Set<string>();
+export const look = { yaw: 0, pitch: -0.18, sens: Number(localStorage.getItem('db.sens') || 0.0022) };
+export const sample: Sample = { mx: 0, mz: 0, yaw: 0, jump: false, sprint: false, crouch: false };
+let canvas: HTMLElement | null = null;
+const listeners: ((code: string) => void)[] = [];
+export const onKey = (fn: (code: string) => void) => { listeners.push(fn); return () => { listeners.splice(listeners.indexOf(fn), 1); }; };
+
+export const locked = () => !!canvas && document.pointerLockElement === canvas;
+export function bindInput(el: HTMLElement) {
+  canvas = el;
+  const down = (e: KeyboardEvent) => {
+    if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
+    if (e.code === 'Space' && !keys.has('Space')) sample.jump = true;
+    keys.add(e.code); listeners.forEach(f => f(e.code));
+    if (['Space', 'Tab', 'F3'].includes(e.code)) e.preventDefault();
+  };
+  const up = (e: KeyboardEvent) => keys.delete(e.code);
+  const move = (e: MouseEvent) => {
+    if (!locked()) return;
+    look.yaw -= e.movementX * look.sens;
+    look.pitch = Math.max(-1.2, Math.min(0.9, look.pitch - e.movementY * look.sens));
+  };
+  const click = () => { if (!locked()) el.requestPointerLock?.(); };
+  const blur = () => keys.clear();
+  window.addEventListener('keydown', down); window.addEventListener('keyup', up);
+  window.addEventListener('mousemove', move); window.addEventListener('blur', blur); el.addEventListener('click', click);
+  return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up);
+    window.removeEventListener('mousemove', move); window.removeEventListener('blur', blur); el.removeEventListener('click', click); canvas = null; };
+}
+
+/** Снять оси движения с клавиш. Без захвата мыши персонаж стоит (иначе ввод «утекает» в чат и меню). */
+export function readSample(): Sample {
+  const on = locked() || (window as any).__forceInput;
+  const k = (c: string) => (on && keys.has(c) ? 1 : 0);
+  sample.mx = k('KeyD') - k('KeyA');
+  sample.mz = k('KeyS') - k('KeyW');
+  sample.sprint = !!k('ShiftLeft') || !!k('ShiftRight');
+  sample.crouch = !!k('ControlLeft') || !!k('KeyC');
+  if (!on) sample.jump = false;
+  sample.yaw = look.yaw;
+  return sample;
+}
+/** Для автотестов: нажать/отпустить клавишу без настоящей клавиатуры */
+(window as any).__keys = { press: (c: string) => { if (c === 'Space') sample.jump = true; keys.add(c); }, release: (c: string) => keys.delete(c), look };
