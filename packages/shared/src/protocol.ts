@@ -47,6 +47,10 @@ export interface MsgClock { t: number; day: number; rate: number }
 export interface MsgRoutine { kind: RoutineKind; active: boolean; left?: number; text?: string }
 /** 'letters' — прочитанные довоенные письма игрока/отряда */
 export interface MsgLetters { ids: string[] }
+/** 'camp' — костры и состояние привала (А4) */
+export interface CampCookSnap { item: string; out: string; t: number; ready: boolean; burned: boolean }
+export interface CampFireSnap { id: string; name: string; x: number; z: number; kit?: boolean; burnLeft?: number; seated: string[]; watch: string[]; cooking: CampCookSnap[]; phase: 'idle' | 'rest' | 'wait'; restT: number; waitTo?: string; question?: string; harmonica: string[] }
+export interface MsgCamp { fires: CampFireSnap[]; rested: Record<string, number> }
 /** 'shop' — только покупателю: запас и касса торговца, скидка (спасли караван) */
 export interface MsgShop { id: string; items: Record<string, number>; caps: number; disc: number }
 /** 'panel' — только владельцу: открыть окно торговли, доски или верстака (по E) */

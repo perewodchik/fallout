@@ -431,6 +431,20 @@ input[type=range]::-moz-range-thumb { width: 10px; height: 18px; background: var
 .objective .new { animation: type .5s steps(14); } @keyframes type { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0); } }
 .ping { right: 36px; top: auto; bottom: 6px; background: none; border: 0; padding: 0; } .ping.ok, .ping.warn { display: none; } .ping.bad { color: var(--bad); }
 .vclock { position: absolute; right: 22px; top: 16px; font: 700 13px/22px var(--m); letter-spacing: .08em; padding: 1px 9px; border: 1px solid var(--a45); background: rgba(10, 9, 6, .52); color: var(--p); text-shadow: 0 0 6px var(--a45); pointer-events: none; }
+.restbadge { font: 700 12px/1 var(--m); padding: 2px 5px; border: 1px solid #f0a848; color: #ffd080; white-space: nowrap; }
+.hud.camp-rest .vitals, .hud.camp-rest .ammo, .hud.camp-rest .party, .hud.camp-rest .cross { opacity: 0.14; transition: opacity .8s; }
+.camp-veil { position: absolute; inset: 0; background: rgba(6, 5, 10, .72); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; pointer-events: none; z-index: 4; color: var(--p); font-family: var(--h); }
+.camp-veil b { font-size: 28px; letter-spacing: .16em; } .camp-veil span { font: 700 18px var(--m); opacity: .85; }
+.camp-question { position: absolute; top: 72px; left: 50%; transform: translateX(-50%); max-width: 560px; padding: 12px 20px; border: 1px solid var(--a45); background: rgba(14, 10, 6, .78); text-align: center; color: #ffe4b0; z-index: 6; pointer-events: none; }
+.camp-question small { display: block; font: 700 11px var(--h); letter-spacing: .18em; color: var(--p); margin-bottom: 4px; opacity: .8; }
+.camp-question div { font: 600 17px/1.35 var(--m); }
+.camp-bar { position: absolute; bottom: 26px; left: 50%; transform: translateX(-50%); background: rgba(12, 9, 5, .86); border: 1px solid var(--a45); padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; min-width: 440px; max-width: 92vw; pointer-events: auto; z-index: 6; }
+.camp-head { display: flex; justify-content: space-between; gap: 16px; font: 700 13px var(--h); letter-spacing: .08em; color: var(--p); }
+.camp-head span { font-family: var(--m); opacity: .8; }
+.camp-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.camp-actions button, .camp-mini { font: 700 12px/24px var(--h); padding: 0 10px; border: 1px solid var(--a45); background: rgba(255, 180, 60, .08); color: var(--p); cursor: pointer; pointer-events: auto; }
+.camp-actions button:hover:not(:disabled), .camp-actions button.on, .camp-actions button.ready { background: var(--p); color: var(--ink); }
+.camp-actions button:disabled { opacity: .45; cursor: default; } .camp-mini { margin-left: 10px; }
 .feed, .hud .feed { left: 36px; right: auto; top: 130px; bottom: auto; align-items: flex-start; font-size: 14px; }
 .feed div { background: none; border: 0; padding: 0; color: var(--p); animation: typel .25s steps(10); } @keyframes typel { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 .feed .xp, .feed .lvl { font-weight: 700; background: none; color: var(--p); } .feed .bad { color: var(--bad); } .feed .ok { color: var(--p); }

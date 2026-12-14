@@ -16,6 +16,7 @@ import { useCharacter } from './char/useCharacter';
 import { textTexture } from './Level';
 import { Html } from '@react-three/drei';
 import { Places, isPlaceBox } from './Places';
+import { Campfires } from './Campfire';
 
 const ASSETS = `${import.meta.env.BASE_URL}assets/`;
 const texLoader = new THREE.TextureLoader();
@@ -721,6 +722,7 @@ export function Surface() {
       <Props />
       <RadSpots />
       <OldWorldRoutine />
+      <Campfires />
       <HubLights />
       <SurfaceNpcs />
       <EventProp />

@@ -61,6 +61,7 @@ export const PIECES: Record<string, PieceDef> = Object.fromEntries([
   D('furn', 'free', 'shelf', 'Стеллаж', 1, { steel: 2, screw: 1 }, { size: [0.95, 0.6, 1.9] }),
   D('furn', 'free', 'tv', 'Телевизор', 1, { elec: 2, wood: 1 }, { size: [0.65, 0.55, 0.95] }),
   D('furn', 'free', 'plant', 'Растение в горшке', 1, { concrete: 1 }, { size: [0.7, 0.7, 0.85] }),
+  D('furn', 'free', 'campfire', 'Костёр', 2, { wood: 4, concrete: 2 }, { size: [1.3, 1.3, 0.5], use: 'привал и готовка', note: 'Постоянный костёр базы: лечение, жарка, отдых' }),
   D('power', 'free', 'generator', 'Генератор', 3, { steel: 5, copper: 3, elec: 1 }, { size: [0.85, 0.6, 0.6], power: 10 }),
   D('power', 'free', 'lamp', 'Торшер', 1, { copper: 1, glue: 1, steel: 1 }, { size: [0.4, 0.4, 1.7], power: -1 }),
   D('power', 'sign', 'neon', 'Неоновая вывеска', 1, { copper: 2, glue: 2, elec: 1 }, { power: -1, use: 'сменить надпись', note: 'Вешается на стену; свой текст до 12 букв' }),

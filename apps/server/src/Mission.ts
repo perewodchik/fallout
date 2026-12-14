@@ -75,12 +75,14 @@ export class Mission {
   ensureKit(p: Player) { if (this.stage >= S.med && !p.inv.pistol10) { addItems(p.inv, ROOM_KIT); p.looted.add(ROOM_LOCKERS[p.slot % 4].id); } }
 
   /** Для world.json: только то, что переживает перезапуск (враги и дверь — заново с начала стадии, как чекпоинт) */
-  saveState() { return { stage: this.stage, flags: this.flags, hvat: this.hvat, wipe: this.wipe, done: !!this.done, jobs: this.eco.saveState(), base: this.room.base.save(), time: Math.round(this.room.worldTime * 10) / 10, day: this.room.worldDay }; }
-  restore(w: { stage: number; flags: Record<string, boolean>; hvat: string; wipe: number; done: boolean; jobs?: JobState[]; base?: BaseSave; time?: number; day?: number }) {
+  saveState() { return { stage: this.stage, flags: this.flags, hvat: this.hvat, wipe: this.wipe, done: !!this.done, jobs: this.eco.saveState(), base: this.room.base.save(), time: Math.round(this.room.worldTime * 10) / 10, day: this.room.worldDay, respawnAt: this.room.camp.respawnAt || undefined, askedQ: this.room.camp.askedQ.length ? [...this.room.camp.askedQ] : undefined }; }
+  restore(w: { stage: number; flags: Record<string, boolean>; hvat: string; wipe: number; done: boolean; jobs?: JobState[]; base?: BaseSave; time?: number; day?: number; respawnAt?: string; askedQ?: number[] }) {
     this.room.enemies = [];
     this.flags = { ...w.flags }; this.wipe = w.wipe | 0;
     if (typeof w.time === 'number' && Number.isFinite(w.time)) this.room.worldTime = ((w.time % 1440) + 1440) % 1440;
     if (typeof w.day === 'number' && w.day >= 1) this.room.worldDay = Math.floor(w.day);
+    if (typeof w.respawnAt === 'string') this.room.camp.respawnAt = w.respawnAt;
+    if (Array.isArray(w.askedQ)) this.room.camp.askedQ = w.askedQ.filter(Number.isInteger);
     this.room.base.restore(w.base); this.eco.restore(w.jobs); setGateOpen(!!this.flags.gate);
     if (w.done) { this.stage = CH1_LAST; setDoorOpen(true); this.done = { seconds: 0, xp: 0, stats: [], pacifist: false }; return; }
     this.hvat = w.stage >= S.door && (w.hvat === 'surrender' || w.hvat === 'dead') ? w.hvat as Hvat : 'idle';
@@ -543,6 +545,7 @@ export class Mission {
 
 /** Значение навыка или характеристики игрока (в диалогах встречаются обе: «Красноречие 40», «СИЛ 7») */
 export function valueOf(p: Player, key: string) {
-  return (STAT_KEYS as readonly string[]).includes(key) ? p.profile.stats[key as StatKey] : skillValue(p.profile, key);
+  const base = (STAT_KEYS as readonly string[]).includes(key) ? p.profile.stats[key as StatKey] : skillValue(p.profile, key);
+  return base + (key === 'Красноречие' && p.rested ? 5 : 0);
 }
 export { ES };

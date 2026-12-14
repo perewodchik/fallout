@@ -208,11 +208,18 @@ function LocalPlayer() {
     }
     if (c === 'KeyE') {   // двойное E — взять раненого на плечо / положить; рядом с предметом миссии — взаимодействие
       const t = performance.now(); if (t - lastE.current < 320) { net.carry(); lastE.current = 0; } else lastE.current = t;
+      const mf = net.myFire();
+      if (mf) { net.campCmd({ do: 'stand' }); return; }
       const it = nearInteract(), car = nearCar(), downedNear = [...net.remotes.values(), ...(net.lisa ? [net.lisa] : [])].some(r => r.view.state === PS.Down && Math.hypot(r.view.x - net.me.x, r.view.z - net.me.z) < 1.8);
       if (it && !downedNear && !using.current) { net.use(it.id, true); using.current = it.id; }
       else if (!it && !downedNear && car) net.car('door');
+      else if (!it && !downedNear && net.nearFire()) { net.campCmd({ do: 'sit', id: net.nearFire()!.id }); if (document.pointerLockElement) document.exitPointerLock(); }
       else if (!it && !downedNear && nearPiece()) { net.build({ do: 'use', id: nearPiece()!.id }); sfx('pickup'); }
       else if (!it && !downedNear) { const l = nearLoot(); if (l) net.loot(l.id); }
+    }
+    if (c === 'KeyH' && ok) {
+      const mf = net.myFire();
+      if (mf) net.campCmd({ do: 'harmonica', id: mf.id });
     }
     if (c === 'KeyF' && ok) { { if (performance.now() - lastKick.current < 900) return; lastKick.current = performance.now(); } net.kick(look.yaw); vm.leg = 1; motion.current.kickAt = performance.now(); sfx('whooshBig'); faceFoe(KICK.reach); }
     if (c === 'KeyG' && ok && net.vitals.nades > 0 && nadeHold.current < 0) nadeHold.current = performance.now();
@@ -243,7 +250,8 @@ function LocalPlayer() {
     const a = net.prev, b = net.me, o = net.offset, m = motion.current, now = clock.elapsedTime;
     const x = car ? carAt.x : ride ? ride.x : a.x + (b.x - a.x) * alpha + o.x, y = car ? carAt.y : ride ? ride.y : a.y + (b.y - a.y) * alpha + o.y, z = car ? carAt.z : ride ? ride.z : a.z + (b.z - a.z) * alpha + o.z;
     g.current.position.set(x, y, z); if (car) g.current.quaternion.copy(car.pose.tilt); else g.current.quaternion.identity();
-    m.sit = car?.sit; m.anim = car ? 'idle' : net.anim; m.speed = car ? 0 : Math.hypot(b.vx, b.vz); m.state = net.vitals.state; m.armed = net.vitals.armed;
+    const myFire = net.myFire();
+    m.sit = car?.sit ?? (myFire ? 'sit' : undefined); m.anim = car || myFire ? 'idle' : net.anim; m.speed = car || myFire ? 0 : Math.hypot(b.vx, b.vz); m.state = net.vitals.state; m.armed = myFire ? false : net.vitals.armed;
     m.radGlow = net.vitals.rads >= RAD_GLOW_TIER ? Math.min(1, 0.5 + (net.vitals.rads - RAD_GLOW_TIER) / 400) : 0;
     if (weapon !== net.vitals.weapon) setWeapon(net.vitals.weapon);
     const hasStick = (net.inv.items.baton ?? 0) > 0; if (hasStick !== stick) setStick(hasStick);
@@ -252,6 +260,7 @@ function LocalPlayer() {
     // от 3-го лица тело разворачивается по ходу движения (как в экшенах); при прицеле, стрельбе и от 1-го лица — по взгляду
     m.carried = net.vitals.carried;
     if (m.carried) m.facing = b.yaw + Math.PI / 2;            // лежит поперёк плеч несущего
+    else if (myFire) m.facing = Math.atan2(myFire.x - x, myFire.z - z);
     else if (performance.now() < strikeUntil.current) m.facing = strikeYaw.current;
     else if (m.fp || m.aim) m.facing = look.yaw + Math.PI; else if (m.speed > 0.5) m.facing = Math.atan2(b.vx, b.vz);
     if (car) {   // сидим по ходу машины; в кузове — лицом, куда смотрим; взгляд поворачивается вместе с машиной
@@ -287,6 +296,14 @@ function LocalPlayer() {
       tmp.set(x + Math.sin(f + 0.22) * d, y + h + 0.05, z + Math.cos(f + 0.22) * d); camera.position.lerp(tmp, 1 - Math.exp(-dt * 8)); camera.lookAt(x, y + h, z);
       if (!cam.view?.enabled) cam.setViewOffset(innerWidth, innerHeight, -innerWidth * 0.2, 0, innerWidth, innerHeight);   // персонаж — справа от панели
       vm.on = false; if (cam.fov !== 45) { cam.fov = 45; cam.updateProjectionMatrix(); } return;
+    }
+    if (myFire && myFire.phase !== 'idle') {   // привал у костра: камера медленно облетает костёр на высоте 2 м
+      m.near = false; vm.on = false;
+      const ang = now * 0.14;
+      tmp.set(myFire.x + Math.sin(ang) * 4.2, 2.05, myFire.z + Math.cos(ang) * 4.2);
+      camera.position.lerp(tmp, 1 - Math.exp(-dt * 3.5));
+      camera.lookAt(myFire.x, 0.7, myFire.z);
+      return;
     }
     if (cam.view?.enabled) cam.clearViewOffset();
     if (m.fp) {
@@ -468,8 +485,10 @@ function RemotePlayer({ id }: { id: string }) {
     } else m.facing = v.yaw + Math.PI;
     last.current = { x: v.x, z: v.z };
     m.gaze = gazeAt.current.set(v.x - Math.sin(v.yaw) * 8, v.y + 1.6, v.z - Math.cos(v.yaw) * 8);
-    const car = riding(id, seatAt); m.sit = car?.sit;
-    if (car) { g.current.position.copy(seatAt); g.current.quaternion.copy(car.pose.tilt); m.speed = 0; m.anim = 'idle'; m.carried = false; m.facing = seatFacing(car.pose.yaw, m, v.yaw); } else g.current.quaternion.identity();
+    const car = riding(id, seatAt), rFire = net.camp.fires.find(f => f.seated.includes(id)); m.sit = car?.sit ?? (rFire ? 'sit' : undefined);
+    if (car) { g.current.position.copy(seatAt); g.current.quaternion.copy(car.pose.tilt); m.speed = 0; m.anim = 'idle'; m.carried = false; m.facing = seatFacing(car.pose.yaw, m, v.yaw); }
+    else if (rFire) { g.current.quaternion.identity(); m.speed = 0; m.anim = 'idle'; m.armed = false; m.facing = Math.atan2(rFire.x - v.x, rFire.z - v.z); }
+    else g.current.quaternion.identity();
     m.ride = ride?.pose; if (ride) { m.speed = 0; m.aim = false; if (ride.facing !== undefined) m.facing = ride.facing; }
   });
   if (!entry) return null;

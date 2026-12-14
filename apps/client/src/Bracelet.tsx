@@ -87,7 +87,7 @@ function Inventory() {
     const k = (e: KeyboardEvent) => {
       const cur = ids.includes(sel) ? sel : ids[0], i = ids.indexOf(cur); if (!cur) return;
       if (e.code === 'ArrowDown' || e.code === 'ArrowUp') { e.preventDefault(); setSel(ids[(i + (e.code === 'ArrowDown' ? 1 : -1) + ids.length) % ids.length]); sfx('tick'); }
-      if (e.code === 'Enter') { if (ITEMS[cur].heal || ITEMS[cur].radShield || ITEMS[cur].radCure) net.useItem(cur); else if (WEAPONS[cur]) net.weapon(cur); }
+      if (e.code === 'Enter') { if (ITEMS[cur].heal || ITEMS[cur].radShield || ITEMS[cur].radCure || cur === 'camp_kit') net.useItem(cur); else if (WEAPONS[cur]) net.weapon(cur); }
       const d = /^Digit([1-8])$/.exec(e.code); if (d && canSlot(cur)) { setSlot(+d[1], cur); sfx('ui'); upd(n => n + 1); }
     };
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
@@ -97,7 +97,7 @@ function Inventory() {
       <div className="plist inv">
         {CATS.map(c => { const list = ids.filter(id => ITEMS[id].cat === c); if (!list.length) return null; return (
           <div key={c} className="grp"><em>{CAT_NAMES[c]}</em>{list.map(id => (
-            <div key={id} className={it?.id === id ? 'sel' : ''} onClick={() => setSel(id)} onDoubleClick={() => (ITEMS[id].heal || ITEMS[id].radShield || ITEMS[id].radCure) ? net.useItem(id) : WEAPONS[id] && net.weapon(id)}>
+            <div key={id} className={it?.id === id ? 'sel' : ''} onClick={() => setSel(id)} onDoubleClick={() => (ITEMS[id].heal || ITEMS[id].radShield || ITEMS[id].radCure || id === 'camp_kit') ? net.useItem(id) : WEAPONS[id] && net.weapon(id)}>
               <span>{ITEMS[id].name}{id === net.vitals.weapon ? ' (в руках)' : ''}{slotOf(id) ? <span className="slot">[{slotOf(id)}]</span> : null}</span><span>{inv[id]}</span></div>))}</div>); })}
         {!ids.length && <div>Пусто. Обыщите шкафчики и охрану.</div>}
       </div>
@@ -120,7 +120,7 @@ function Inventory() {
             {it.radCure && <tr><td>Выводит</td><td>−{it.radCure} рад за {it.radCureTime ?? 10} с</td></tr>}
             {it.radShield && <tr><td>Защита</td><td>+40% от радиации ({Math.round(it.radShield / 60)} мин)</td></tr>}
           </tbody></table>
-          {(it.heal || it.radShield || it.radCure) && <button className="pbtn" disabled={!ok} onClick={() => net.useItem(it.id)}>[ИСПОЛЬЗОВАТЬ]</button>}
+          {(it.heal || it.radShield || it.radCure || it.id === 'camp_kit') && <button className="pbtn" disabled={!ok} onClick={() => net.useItem(it.id)}>[{it.id === 'camp_kit' ? 'РАЗВЕСТИ КОСТЁР' : 'ИСПОЛЬЗОВАТЬ'}]</button>}
           {(it.id === 'radaway' || it.id === 'stim') && <Inject id={it.id} />}
           {WEAPONS[it.id] && <button className="pbtn" disabled={!ok || net.vitals.weapon === it.id} onClick={() => net.weapon(it.id)}>[ВЗЯТЬ В РУКИ]</button>}
           {it.id === 'nade' && <p>Бросок — удерживать G (дуга и круг поражения).</p>}

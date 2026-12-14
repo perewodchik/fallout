@@ -3,7 +3,7 @@
 import { Client, type Room } from '@colyseus/sdk';
 import { PORT, ROOM, WEAPON_IDS, INPUT_DT, INTERP_DELAY_MS, SERVER_HZ, DOWNED_SPEED, CARRY_SPEED, PS, RAD_MAX, START_WORLD_TIME, wrapTime, step, spawnState,
   CARS, NPCS, carStep, carBlobs, carObstacles, seatPos, levelAt, type CarState, type CarType, type Blob,
-  type PState, type Input, type MsgHello, type MsgSnap, type MsgPong, type MsgRoster, type MsgClock, type MsgRoutine, type MsgLetters, type MsgFx, type Fx, type RosterEntry, type JoinOptions, type Anim,
+  type PState, type Input, type MsgHello, type MsgSnap, type MsgPong, type MsgRoster, type MsgClock, type MsgRoutine, type MsgLetters, type MsgCamp, type CampFireSnap, type MsgFx, type Fx, type RosterEntry, type JoinOptions, type Anim,
   type PlayerState, type EnemyState, type MsgQuest, type MsgDlg, type MsgInv, type MsgHack, type MsgPick, type MsgShop, type MsgPanel, type Look, type MsgBase, type MsgKlod, type Piece, type Inv, setBuilt, rideAt, S, CH1_LAST, setDoorOpen, setGateOpen } from '@db/shared';
 
 export interface Frame { at: number; x: number; y: number; z: number; yaw: number; anim: Anim; state: number; hp: number; aim: boolean; rv: number; armed?: boolean; weapon?: string; rads?: number; frozen?: boolean }
@@ -74,6 +74,16 @@ export class Net {
   /** Расписание старого мира (А3) и прочитанные письма */
   routine = { siren: false, sprinklers: false, garage: false, tv: false, lamps: false };
   letters: string[] = [];
+  /** Костры и состояние привала (А4) */
+  camp: MsgCamp = { fires: [], rested: {} };
+  campVersion = 0;
+  campCmd(msg: Record<string, unknown>) { this.room.send('camp', msg); }
+  myFire(): CampFireSnap | null { return this.camp.fires.find(f => f.seated.includes(this.id)) ?? null; }
+  nearFire(maxD = 4.2): CampFireSnap | null {
+    let best: CampFireSnap | null = null, bd = maxD;
+    for (const f of this.camp.fires) { const d = Math.hypot(f.x - this.me.x, f.z - this.me.z); if (d < bd) { bd = d; best = f; } }
+    return best;
+  }
   worldTimeNow() {
     if (!this.clock.at || !this.clock.rate) return this.clock.t;
     return wrapTime(this.clock.t + ((performance.now() - this.clock.at) / 1000) * this.clock.rate);
@@ -144,6 +154,7 @@ export class Net {
     this.room.onMessage('clock', (m: MsgClock) => { this.clock = { t: m.t, day: m.day, rate: m.rate, at: performance.now() }; });
     this.room.onMessage('routine', (m: MsgRoutine) => { this.routine = { ...this.routine, [m.kind]: m.active }; this.questVersion++; });
     this.room.onMessage('letters', (m: MsgLetters) => { this.letters = m.ids; this.questVersion++; });
+    this.room.onMessage('camp', (m: MsgCamp) => { this.camp = m; this.campVersion++; });
     this.room.onMessage('panel', (m: MsgPanel) => { this.panel = m; this.questVersion++; });
     this.room.onMessage('shop', (m: MsgShop) => { this.shop = m; this.questVersion++; });
     this.room.onMessage('dlg', (m: MsgDlg) => { this.dlg = m; this.questVersion++; });

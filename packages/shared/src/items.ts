@@ -63,6 +63,7 @@ export const ITEMS: Record<string, ItemDef> = {
   boiled_water: { id: 'boiled_water', name: 'Кипячёная вода', cat: 'aid', w: 0.5, price: 6, desc: '+12 ХП за 3 с, без радиации.', heal: 12, healTime: 3 },
   crab_roast: { id: 'crab_roast', name: 'Жареное мясо рака', cat: 'aid', w: 0.5, price: 24, desc: '+45 ХП за 5 с, +5 рад. После костра фонит втрое слабее.', heal: 45, healTime: 5, rads: 5 },
   venison_roast: { id: 'venison_roast', name: 'Жареная оленина', cat: 'aid', w: 0.5, price: 22, desc: '+40 ХП за 5 с. Горячая и сытная.', heal: 40, healTime: 5 },
+  camp_kit: { id: 'camp_kit', name: 'Набор для костра', cat: 'aid', w: 1.2, price: 15, desc: 'Доски и тряпьё. Развести свой костёр в пустоши (горит 10 мин, не ближе 40 м от поселений).' },
   hide: { id: 'hide', name: 'Шкура', cat: 'junk', w: 0.8, price: 9, desc: 'Разбирается: ткань. Бакалейщик берёт с охотой.' },
   servo: { id: 'servo', name: 'Сервопривод «Купол-Строй»', cat: 'junk', w: 1.2, price: 30, desc: 'Разбирается: электроника, пружины, сталь.' },
   // места пустоши (places.ts): ключи и мёд

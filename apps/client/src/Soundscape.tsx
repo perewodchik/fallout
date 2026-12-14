@@ -9,6 +9,7 @@ import { grunt } from './voice';
 import { sfx, ambience, type Sfx } from './sfx';
 import { tickGeiger, radBeep } from './geiger';
 import { updateCivilSiren } from './siren';
+import { updateCampAudio } from './campAudio';
 
 /** Звук из точки мира */
 export function at(name: Sfx, x: number, z: number, vol = 1) {
@@ -91,6 +92,14 @@ export function Soundscape() {
     }
     tickGeiger(dt, rate, lv === 4, pan);
     updateCivilSiren(net.routine.siren, m.x, m.z, lv === 4);
+    // привал у костра: треск огня, далёкий вой и гармошка на два голоса
+    let nearF = Infinity, harmN = 0;
+    for (const f of net.camp.fires) {
+      const d = Math.hypot(f.x - m.x, f.z - m.z);
+      if (d < nearF) { nearF = d; harmN = f.harmonica.length; }
+    }
+    const mf = net.myFire();
+    updateCampAudio(dt, lv === 4 ? nearF : 99, !!mf && mf.phase !== 'idle', harmN);
     // голос браслета о радиации (не чаще раза в 30 с)
     const tier = radEffects(v.rads).tier;
     if (t - radWarnAt.current > 30) {

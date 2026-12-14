@@ -12,7 +12,7 @@ import { Invite } from './Invite';
 import { combatUI } from './combat';
 import { MissionHud } from './MissionHud';
 import { Bracelet } from './Bracelet';
-import { INPUT_HZ, SERVER_HZ, SNAP_HZ, INTERP_DELAY_MS, PS, WEAPONS, REVIVE_DIST, ITEMS, radEffects, clockLabel, type Fx } from '@db/shared';
+import { INPUT_HZ, SERVER_HZ, SNAP_HZ, INTERP_DELAY_MS, PS, WEAPONS, REVIVE_DIST, ITEMS, COOK, radEffects, clockLabel, type Fx } from '@db/shared';
 
 interface Feed { id: number; text: string; cls: string; at: number }
 let feedId = 0;
@@ -77,8 +77,14 @@ export function Overlay() {
   const baseMax = me?.maxHp ?? 100, radEff = radEffects(v.rads), effMax = Math.max(1, Math.round(baseMax * radEff.maxHpMul));
   const hpPct = Math.round(v.hp * 100), radTailPct = Math.round((1 - radEff.maxHpMul) * 100), hpAbs = Math.round(v.hp * baseMax);
   const radCls = radEff.tier >= 3 ? 'r3' : radEff.tier === 2 ? 'r2' : radEff.tier === 1 ? 'r1' : 'r0';
+  const myFire = net.myFire(), nearFire = !myFire ? net.nearFire() : null;
+  const resting = !!myFire && myFire.phase !== 'idle';
+  const restedLeft = net.camp.rested[net.id] ?? 0;
+  const rawFood = Object.keys(COOK).filter(k => (net.inv.items[k] ?? 0) > 0);
   return (
-    <div className="hud">
+    <div className={`hud${resting ? ' camp-rest' : ''}`}>
+      {myFire?.phase === 'wait' && <div className="camp-veil"><b>ПЕРЕЖИДАЕМ…</b><span>ДЕНЬ {net.clock.day} · {clockLabel(net.worldTimeNow())}</span></div>}
+      {myFire?.question && <div className="camp-question"><small>ВОПРОС У КОСТРА</small><div>«{myFire.question}»</div></div>}
       <div className={`hurt${now - hurtAt < 350 ? ' on' : ''}`} />
       <div className={`pulsefx${v.pulse || (combatUI.pulseTarget >= 0 && now < combatUI.pulseUntil) ? ' on' : ''}`} />
       {now - combatUI.syncAt < 1600 && <div className="banner">СИНХРОННЫЙ ЗАЛП</div>}
@@ -111,6 +117,37 @@ export function Overlay() {
       {combatUI.scope && <div className="scope"><i /></div>}
       {locked() && v.state === PS.Ok && !combatUI.scope && <div style={{ ['--gap' as string]: `${Math.round(combatUI.gap)}px` }} className={`cross${v.armed ? '' : ' fist'}${now - hitAt.t < 180 ? ' hit' : ''}${hitAt.kill && now - hitAt.t < 300 ? ' kill' : ''}`}><i /><i /><i /><i /></div>}
       {downed && !v.carrying && <div className="prompt"><kbd>E</kbd> удерживайте — поднять {downed.name} · <kbd>E</kbd><kbd>E</kbd> на плечо<div className="bar"><b style={{ width: `${downed.rv * 100}%` }} /></div></div>}
+      {nearFire && !downed && !v.carrying && v.state === PS.Ok && (
+        <div className="prompt"><kbd>E</kbd> сесть у костра · {nearFire.name}
+          {nearFire.seated.length > 0 && <button className="camp-mini" onClick={() => net.campCmd({ do: 'watch', id: nearFire.id })}>
+            {nearFire.watch.includes(net.id) ? 'Сняться с часов' : 'Стоять на часах'}
+          </button>}
+        </div>
+      )}
+      {myFire && (
+        <div className="camp-bar">
+          <div className="camp-head"><b>{myFire.name}</b>
+            <span>{myFire.phase === 'idle' ? 'Ждём напарника рядом…' : myFire.phase === 'wait' ? 'Пережидаем…' : `Привал · ${Math.floor(myFire.restT)} с · сохранено`}</span>
+          </div>
+          <div className="camp-actions">
+            {rawFood.map(k => <button key={k} disabled={myFire.cooking.length >= 3} onClick={() => net.campCmd({ do: 'cook', id: myFire.id, item: k })}>Жарить: {ITEMS[k]?.name}</button>)}
+            {myFire.cooking.map((c, i) => (
+              <button key={i} className={c.ready ? 'ready' : ''} disabled={!c.ready} onClick={() => net.campCmd({ do: 'take', id: myFire.id, idx: i })}>
+                {c.burned ? `Сгорело: ${ITEMS[c.out]?.name}` : c.ready ? `Снять: ${ITEMS[c.out]?.name} ✓` : `${ITEMS[c.out]?.name} (${Math.max(0, Math.ceil(20 - c.t))} с)`}
+              </button>
+            ))}
+            {myFire.phase === 'rest' && <>
+              <button onClick={() => net.campCmd({ do: 'wait', id: myFire.id, to: 'morning' })}>До утра</button>
+              <button onClick={() => net.campCmd({ do: 'wait', id: myFire.id, to: 'noon' })}>До полудня</button>
+              <button onClick={() => net.campCmd({ do: 'wait', id: myFire.id, to: 'evening' })}>До вечера</button>
+            </>}
+            <button className={myFire.harmonica.includes(net.id) ? 'on' : ''} onClick={() => net.campCmd({ do: 'harmonica', id: myFire.id })}>
+              <kbd>H</kbd> {myFire.harmonica.includes(net.id) ? 'Убрать гармошку' : myFire.harmonica.length ? 'Подпевать!' : 'Гармошка'}
+            </button>
+            <button onClick={() => net.campCmd({ do: 'stand' })}><kbd>E</kbd> Встать</button>
+          </div>
+        </div>
+      )}
       {v.carrying && <div className="prompt">Несёте раненого — медленнее, без бега · <kbd>E</kbd><kbd>E</kbd> положить</div>}
       {v.state === PS.Down && (v.noRevive
         ? <div className="downed"><b>ЛУЧЕВАЯ БОЛЕЗНЬ</b><div>Смертельная доза радиации — ревайв невозможен.</div><div className="muted">Возрождение с 500 рад через {v.timer} с</div></div>
@@ -122,6 +159,7 @@ export function Overlay() {
       <div className="vitals">
         <div className="gline"><span>ХП</span><div className={`gauge${hpPct < 30 ? ' low' : ''}`}><b style={{ width: `${hpPct}%` }} />{radTailPct > 0 && <i className="radtail" style={{ width: `${radTailPct}%` }} />}</div><em>{hpAbs}/{effMax}</em>
           {(v.rads > 0 || v.radShield) && <span className={`radbadge ${radCls}`} title="Накопленная радиация">{v.rads > 0 ? `☢ ${v.rads}` : ''}{v.radShield ? ' 🛡' : ''}</span>}
+          {restedLeft > 0 && <span className="restbadge" title="Отдохнувший: +10% ОД, +5 Красноречие">🔥 {Math.ceil(restedLeft / 60)}м</span>}
         </div>
         <Compass />
       </div>
@@ -153,7 +191,7 @@ export function Overlay() {
       )}
       <MissionHud />
       <Chat />
-      {!locked() && !pip && !modalOpen() && !(window as any).__forceInput && <Pause />}
+      {!locked() && !pip && !modalOpen() && !myFire && !(window as any).__forceInput && <Pause />}
     </div>
   );
 }

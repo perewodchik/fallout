@@ -6,7 +6,7 @@ import { ITEMS, MODS, RAD_MAX, type Inv, type Mods, type JobState, type BaseSave
 
 export const SAVE_VERSION = 1;
 export interface CharSave { v: number; name: string; xp: number; inv: Inv; looted: string[]; mods?: Mods; /** ствол в руках и патроны в магазинах */ weapon?: string; mags?: Record<string, number>; /** накопленная радиация 0–1000 */ rads?: number; savedAt: string }
-export interface WorldSave { v: number; stage: number; flags: Record<string, boolean>; hvat: string; wipe: number; done: boolean; jobs?: JobState[]; /** база: детали и склад */ base?: BaseSave; /** часы долины (А2) */ time?: number; day?: number; savedAt: string }
+export interface WorldSave { v: number; stage: number; flags: Record<string, boolean>; hvat: string; wipe: number; done: boolean; jobs?: JobState[]; /** база: детали и склад */ base?: BaseSave; /** часы долины (А2) */ time?: number; day?: number; /** последний костёр привала (А4) и заданные вопросы */ respawnAt?: string; askedQ?: number[]; savedAt: string }
 
 const okId = (id: unknown): id is string => typeof id === 'string' && /^[a-z0-9-]{8,40}$/i.test(id);
 

@@ -7,6 +7,7 @@ import { Base } from './Base.ts';
 import { Lisa } from './Lisa.ts';
 import { KlodCrew } from './Klod.ts';
 import { Routine } from './Routine.ts';
+import { Camp } from './Camp.ts';
 import { updateBeast } from './Fauna.ts';
 import { fileURLToPath } from 'node:url';
 import { MAX_PLAYERS, SERVER_HZ, SNAP_HZ, MAX_INPUTS_PER_TICK, INPUT_DT, TRIM_COLORS, WORLD, step, spawnState, sanitize, animOf, pushOut, shove,
@@ -42,7 +43,7 @@ export interface Player {
   /** Ствол в руках ('' — без оружия), патроны в магазинах остальных стволов, предыдущий ствол (клавиша 1) */
   weapon: string; mags: Record<string, number>; prevWeapon: string
   /** Радиация (А1): накопленная доза 0–1000, базовое макс. ХП, таймер Рад-Щита, капельницы Рад-Вона, запрет ревайва (1000 рад), лимит бега при 600+ */
-  rads: number; baseMaxHp: number; radShieldT: number; radCures: { left: number; rate: number }[]; noRevive: boolean; sprintT: number; sprintCd: number
+  rads: number; baseMaxHp: number; radShieldT: number; radCures: { left: number; rate: number }[]; noRevive: boolean; sprintT: number; sprintCd: number; rested?: boolean
 }
 interface Grenade extends Nade { id: number; by: string }
 const SLIDE = 9;   // как быстро гаснет толчок, 1/с
@@ -106,6 +107,7 @@ export class WorldRoom extends Room {
   garage = new Garage(this);
   base = new Base(this);
   routine = new Routine(this);
+  camp = new Camp(this);
   static urls: string[] = [];
   /** Папка сохранений хоста (SAVE_DIR, по умолчанию apps/server/saves); null — без сохранений (тесты, NO_SAVE=1) */
   static saveDir: string | null = process.env.NO_SAVE ? null : process.env.SAVE_DIR || fileURLToPath(new URL('../saves', import.meta.url));
@@ -135,6 +137,8 @@ export class WorldRoom extends Room {
       if (msg?.do === 'door') g.toggle(p); else if (msg?.do === 'swap') g.swap(p); else if (msg?.do === 'horn') g.horn(p); else if (msg?.do === 'fix') g.fix(p); }));
     // стройка базы (Base.ts): поставить, снести, отменить, починить, склад, надпись
     this.onMessage('build', (client: Client, msg: any) => later(() => { const p = this.players.get(client.sessionId); if (p) this.base.on(p, msg); }));
+    // привал у костра (Camp.ts): сесть, встать, жарка, переждать, дозор, набор для костра, гармошка
+    this.onMessage('camp', (client: Client, msg: any) => later(() => { const p = this.players.get(client.sessionId); if (p) this.camp.on(p, msg); }));
     this.onMessage('reload', (client: Client) => later(() => this.reload(client.sessionId)));
     this.onMessage('weapon', (client: Client, msg: any) => later(() => this.switchWeapon(client.sessionId, String(msg?.id ?? ''))));
     // отладка (только с DEBUG_CMDS=1): ранить себя — проверить нокдаун, ревайв и перенос без долгого боя
@@ -228,6 +232,7 @@ export class WorldRoom extends Room {
     client.send('base', this.base.full()); if (this.klod) client.send('klod', this.klod.msg());
     client.send('clock', this.clockMsg());
     this.routine.sendSync((t, d) => client.send(t, d));
+    this.camp.send((t, d) => client.send(t, d));
     this.sendInv(p); client.send('drops', { d: this.drops.map(d => [d.id, r2(d.x), r2(d.z)]) });
     this.sendRoster(note);
     console.log(`[мир] вошёл ${name} (${client.sessionId}), игроков: ${this.players.size}`);
@@ -245,13 +250,14 @@ export class WorldRoom extends Room {
     p.offline = false; p.client = client; p.queue.length = 0; client.send('base', this.base.full()); if (this.klod) client.send('klod', this.klod.msg());
     client.send('clock', this.clockMsg());
     this.routine.sendSync((t, d) => client.send(t, d));
+    this.camp.send((t, d) => client.send(t, d));
     if (this.mission) { client.send('quest', this.mission.state()); if (this.mission.hack) { const { password, ...pub } = this.mission.hack; client.send('hack', pub); } }
     this.sendInv(p); client.send('drops', { d: this.drops.map(d => [d.id, r2(d.x), r2(d.z)]) });
     this.sendRoster(`${p.name}: снова на связи`); console.log(`[мир] вернулся ${p.name}`);
   }
   onLeave(client: Client) {
     const p = this.players.get(client.sessionId);
-    if (p) { this.garage.leave(p.id); this.drop(p); this.saveChar(p); } this.players.delete(client.sessionId); this.sendRoster();
+    if (p) { this.camp.leave(p.id); this.garage.leave(p.id); this.drop(p); this.saveChar(p); } this.players.delete(client.sessionId); this.sendRoster();
     console.log(`[мир] вышел ${p?.name ?? client.sessionId}, игроков: ${this.players.size}`);
   }
 
@@ -288,6 +294,7 @@ export class WorldRoom extends Room {
   // ——— стрельба ———
   fire(id: string, msg: any) {
     const p = this.players.get(id); if (!p || p.state !== PS.Ok || this.garage.of(id)?.[1] === 0) return;   // водитель держит руль
+    this.camp.leave(id);
     const t = this.now();
     if (!armed(p) || p.pulse || p.reloadT > 0 || p.ammo <= 0 || t < p.nextShot - 60) return;   // в Пульсе стреляет сервер       // допуск 60 мс на джиттер сети
     if (msg?.w && msg.w !== p.weapon) return;                                                    // выстрел из ствола, который уже убран (смена на лету)
@@ -536,6 +543,7 @@ export class WorldRoom extends Room {
   /** Использовать предмет: химия, еда (лечение во времени и возможная доза рад), Рад-Щит и Рад-Вон */
   useItem(id: string, item: string) {
     const p = this.players.get(id), def = ITEMS[item]; if (!p || !def || p.state !== PS.Ok || !(p.inv[item] > 0)) return;
+    if (item === 'camp_kit') { this.camp.placeKit(p); return; }
     if (def.radShield) {
       p.radShieldT = Math.max(p.radShieldT, def.radShield);
       this.take(p, item, 1); this.fx.push({ k: 'rad', id: p.id, what: 'shield' }); return;
@@ -862,6 +870,10 @@ export class WorldRoom extends Room {
       const radEff = radEffects(p.rads);
       for (let n = 0; n < MAX_INPUTS_PER_TICK && p.queue.length; n++) {
         const raw = p.queue.shift()!;
+        if (this.camp.seatedFire(p.id)) {
+          if (raw.mx || raw.mz || raw.jump) this.camp.leave(p.id);
+          else { p.s.yaw = raw.yaw; p.ack = raw.seq; continue; }
+        }
         let i = raw;
         if (radEff.sprintCap) {
           if (raw.sprint && (raw.mx || raw.mz) && p.sprintCd <= 0) {
@@ -918,6 +930,7 @@ export class WorldRoom extends Room {
     this.updateNades();
     this.mission?.update();
     this.routine.update();
+    this.camp.update();
     this.klod?.update(DT);
     this.base.update(DT);
     if (this.fx.length) { const fx = this.fx; this.fx = []; later(() => this.broadcast('fx', { fx })); }
@@ -961,7 +974,7 @@ export class WorldRoom extends Room {
     this.garage.leave(p.id);
     if (p.noRevive) { p.rads = 500; p.noRevive = false; this.syncRadHp(p); }
     const s = spawnState(p.slot), at = { x: p.s.x, z: p.s.z }; p.s = { ...s, yaw: p.s.yaw }; p.state = PS.Ok; p.use = null; this.drop(p);
-    if (this.mission) { const usual = this.mission.spawnPoint(p.slot), home = this.base.spawn(p, at.x, at.z, usual); if (home) { [p.s.x, p.s.y, p.s.z] = home; } else [p.s.x, p.s.z] = usual; } p.hp = p.maxHp; this.fixWeapon(p); if (p.weapon) p.ammo = gunOf(p).mag; p.timer = 0; p.ap = p.apMax; p.heals = []; p.radCures = []; p.pulse = null;
+    if (this.mission) { const usual = this.mission.spawnPoint(p.slot), campAt = levelAt(at.x) === 4 ? this.camp.respawnPoint(p.slot) : null, home = this.base.spawn(p, at.x, at.z, campAt ?? usual); if (home) { [p.s.x, p.s.y, p.s.z] = home; } else if (campAt) { [p.s.x, p.s.z] = campAt; } else [p.s.x, p.s.z] = usual; } p.hp = p.maxHp; this.fixWeapon(p); if (p.weapon) p.ammo = gunOf(p).mag; p.timer = 0; p.ap = p.apMax; p.heals = []; p.radCures = []; p.pulse = null;
     this.fx.push({ k: 'respawn', id: p.id });
   }
 }
