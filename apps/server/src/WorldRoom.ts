@@ -65,7 +65,8 @@ export class WorldRoom extends Room {
     this.onMessage('fire', (client: Client, msg: any) => later(() => this.fire(client.sessionId, msg)));
     this.onMessage('reload', (client: Client) => later(() => this.reload(client.sessionId)));
     // отладка (только с DEBUG_CMDS=1): ранить себя — проверить нокдаун, ревайв и перенос без долгого боя
-    if (process.env.DEBUG_CMDS) this.onMessage('dbg', (client: Client, msg: any) => { const p = this.players.get(client.sessionId); if (p && msg?.down && p.state === PS.Ok) { p.hp = 1; p.state = PS.Ok; const g = GOD; if (!g) this.hurt(p, 9999, -1); else { p.hp = 0; p.state = PS.Down; p.timer = DOWN_TIME; this.fx.push({ k: 'down', id: p.id }); } } });
+    if (process.env.DEBUG_CMDS) this.onMessage('dbg', (client: Client, msg: any) => { const p = this.players.get(client.sessionId); if (this.mission && Number.isInteger(msg?.stage)) { const m = this.mission; m.flags.code = true; if (msg.stage >= 3) m.flags.unlocked = true; m.setStage(msg.stage); if (msg.stage >= 3) m.door = 1; return; }
+      if (p && msg?.down && p.state === PS.Ok) { p.hp = 1; p.state = PS.Ok; const g = GOD; if (!g) this.hurt(p, 9999, -1); else { p.hp = 0; p.state = PS.Down; p.timer = DOWN_TIME; this.fx.push({ k: 'down', id: p.id }); } } });
     this.onMessage('use', (client: Client, msg: any) => later(() => {
       const p = this.players.get(client.sessionId); if (!p || !this.mission) return;
       if (msg?.on) this.mission.startUse(p, String(msg.id)); else if (p.use && (!msg?.id || p.use.id === msg.id)) p.use = null;

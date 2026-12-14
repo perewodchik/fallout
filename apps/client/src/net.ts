@@ -3,7 +3,7 @@
 import { Client, type Room } from '@colyseus/sdk';
 import { PORT, ROOM, INPUT_DT, INTERP_DELAY_MS, SERVER_HZ, DOWNED_SPEED, CARRY_SPEED, PS, step, spawnState,
   type PState, type Input, type MsgHello, type MsgSnap, type MsgPong, type MsgRoster, type MsgFx, type Fx, type RosterEntry, type JoinOptions, type Anim,
-  type PlayerState, type EnemyState } from '@db/shared';
+  type PlayerState, type EnemyState, type MsgQuest, type MsgDlg, STAGES, setDoorOpen } from '@db/shared';
 
 export interface Frame { at: number; x: number; y: number; z: number; yaw: number; anim: Anim; state: number; hp: number; aim: boolean; rv: number }
 export interface Remote { id: string; frames: Frame[]; view: Frame }
@@ -11,7 +11,7 @@ export interface EnemyView { id: number; type: string; frames: Frame[]; view: Fr
 export interface NetStats { rtt: number; jitter: number; snapsPerSec: number; pending: number; corr: number; corrMax: number; sent: number; tick: number }
 export interface Sample { mx: number; mz: number; yaw: number; jump: boolean; sprint: boolean; crouch: boolean }
 /** Своё боевое состояние — только с сервера */
-export interface Vitals { hp: number; state: PlayerState; ammo: number; reloading: boolean; revive: number; timer: number; ap: number; nades: number; pulse: boolean; carried: boolean; carrying: boolean }
+export interface Vitals { hp: number; state: PlayerState; ammo: number; reloading: boolean; revive: number; timer: number; ap: number; nades: number; pulse: boolean; carried: boolean; carrying: boolean; use: number }
 
 const TICK_MS = 1000 / SERVER_HZ;
 
@@ -32,10 +32,15 @@ export class Net {
   /** Визуальное смещение после поправки сервера: гасится за ~0,1 с, чтобы не было рывка */
   offset = { x: 0, y: 0, z: 0 };
   anim: Anim = 'idle';
-  vitals: Vitals = { hp: 1, state: PS.Ok, ammo: 12, reloading: false, revive: 0, timer: 0, ap: 1, nades: 3, pulse: false, carried: false, carrying: false };
+  vitals: Vitals = { hp: 1, state: PS.Ok, ammo: 12, reloading: false, revive: 0, timer: 0, ap: 1, nades: 3, pulse: false, carried: false, carrying: false, use: 0 };
   remotes = new Map<string, Remote>();
   enemies = new Map<number, EnemyView>();
   nades = new Map<number, { frames: Frame[]; view: Frame }>();
+  /** Миссия: стадия, флаги, Хват, итоги; дверь 0–1 — из снимков */
+  quest: MsgQuest = { stage: 0, flags: {}, hvat: 'idle', wipe: 0 };
+  questVersion = 0;
+  door = 0;
+  dlg: MsgDlg = { node: null, speaker: '', checks: [] };
   /** Отряд: имена, цвета, внешность (приходит при входе/выходе любого игрока) */
   roster = new Map<string, RosterEntry>();
   rosterVersion = 0;
@@ -80,6 +85,8 @@ export class Net {
     this.room.onMessage('roster', (m: MsgRoster) => { this.roster = new Map(m.players.map(p => [p.id, p])); this.rosterVersion++; if (m.note) this.onNote(m.note); });
     this.room.onMessage('snap', (m: MsgSnap) => this.onSnap(m));
     this.room.onMessage('fx', (m: MsgFx) => { for (const f of m.fx) this.fxListeners.forEach(l => l(f)); });
+    this.room.onMessage('quest', (m: MsgQuest) => { this.quest = m; this.questVersion++; setDoorOpen(m.stage >= 3 && m.stage < STAGES.length + 1); });
+    this.room.onMessage('dlg', (m: MsgDlg) => { this.dlg = m; this.questVersion++; });
     this.room.onMessage('pong', (m: MsgPong) => this.onPong(m));
     this.room.onLeave((code: number, reason?: string) => { clearInterval(this.pingTimer); this.onLeave(this.leaving ? 'выход' : reason || `соединение закрыто (${code})`); this.leaving = false; });
     this.pingTimer = window.setInterval(() => this.room.send('ping', { t: performance.now() }), 1000);
@@ -127,10 +134,13 @@ export class Net {
   nade(d: [number, number, number], power: number) { this.room.send('nade', { d, power }); }
   pulse(eid: number) { this.room.send('pulse', { eid }); }
   carry() { this.room.send('carry', {}); }
+  use(id: string, on: boolean) { this.room.send('use', { id, on }); }
+  say(i: number) { this.room.send('say', { i }); }
+  restart() { this.room.send('restart', {}); }
 
   private onSnap(m: MsgSnap) {
     const now = performance.now();
-    this.stats.tick = m.t;
+    this.stats.tick = m.t; this.door = m.d ?? 0;
     this.snapTimes.push(now); while (this.snapTimes.length && now - this.snapTimes[0] > 1000) this.snapTimes.shift();
     this.stats.snapsPerSec = this.snapTimes.length;
     // оценка часов сервера: берём минимальную задержку прихода, медленно «отпускаем» вверх (дрейф)
@@ -138,10 +148,10 @@ export class Net {
     this.clockOffset = this.clockOffset === null || off < this.clockOffset ? off : this.clockOffset + 0.02;
     const at = m.t * TICK_MS;
     const seen = new Set<string>();
-    for (const [id, x, y, z, yaw, anim, vx, vy, vz, ground, hp, state, ammo, reloading, revive, timer, aim, ap, nades, pulse, carried, carrying] of m.p) {
+    for (const [id, x, y, z, yaw, anim, vx, vy, vz, ground, hp, state, ammo, reloading, revive, timer, aim, ap, nades, pulse, carried, carrying, use] of m.p) {
       seen.add(id);
       if (id === this.room.sessionId) {
-        this.vitals = { hp, state, ammo, reloading: !!reloading, revive, timer, ap, nades, pulse: !!pulse, carried: !!carried, carrying: !!carrying };
+        this.vitals = { hp, state, ammo, reloading: !!reloading, revive, timer, ap, nades, pulse: !!pulse, carried: !!carried, carrying: !!carrying, use };
         const ack = m.acks[id] ?? -1; this.ackSeq = ack;
         let s: PState = { x, y, z, vx, vy, vz, yaw, ground: !!ground };
         this.anim = anim;

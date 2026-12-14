@@ -5,6 +5,7 @@ import { net } from './net';
 import { locked, onKey } from './input';
 import { Invite } from './Invite';
 import { combatUI } from './combat';
+import { MissionHud } from './MissionHud';
 import { useHero } from './hero';
 import { INPUT_HZ, SERVER_HZ, SNAP_HZ, INTERP_DELAY_MS, PS, WEAPONS, REVIVE_DIST, GRENADE, PULSE, xpTotal, derived, type Fx } from '@db/shared';
 
@@ -116,6 +117,7 @@ export function Overlay() {
           </tbody></table>
         </div>
       )}
+      <MissionHud />
       <Hints />
     </div>
   );

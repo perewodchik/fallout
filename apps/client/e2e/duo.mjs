@@ -1,5 +1,5 @@
 // E2E: два браузера входят в одну комнату, видят друг друга, движение одного видно другому.
-// Запуск: сервер хоста на :7777 (npm run host), затем  node apps/client/e2e/duo.mjs [--shots dir]
+// Запуск: сервер в режиме арены (ARENA=1 npm run start — гули из вентиляции), затем  node apps/client/e2e/duo.mjs [--shots dir]
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');   // Playwright стоит глобально (или npm i -D playwright)
 const URL = process.env.URL || 'http://localhost:7777/?q=low';

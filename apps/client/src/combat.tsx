@@ -29,7 +29,16 @@ export function pickPulseTarget(cam: THREE.PerspectiveCamera) {
     const d = Math.hypot(proj.x * cam.aspect, proj.y);
     if (d < 0.45 && (!best || d < best.d)) best = { id: e.id, d };
   }
-  return best;
+  if (best) return best;
+  // у перекрестья никого — ближайший враг впереди (до 15 м, в пределах ±60° от взгляда): вплотную камера из-за плеча «теряет» цель
+  const fx = -Math.sin(cam.rotation.y), fz = -Math.cos(cam.rotation.y);
+  let near: { id: number; d: number } | null = null;
+  for (const e of net.enemies.values()) {
+    const v = e.view; if (v.state === ES.Dead) continue;
+    const dx = v.x - net.me.x, dz = v.z - net.me.z, d = Math.hypot(dx, dz);
+    if (d < 15 && d > 0.01 && (dx * fx + dz * fz) / d > 0.5 && (!near || d < near.d)) near = { id: e.id, d };
+  }
+  return near;
 }
 
 // ——— враги ———
@@ -61,11 +70,20 @@ function ghoulLook(id: number): Look {
   return { sex: id % 3 === 0 ? 'f' : 'm', skin: SKIN_TONES[4 + (id % 3)], hair: '', hairColor: '#4a463a', beard: false, suit: '#3b3a2e', trim: '#3b3a2e', num: '', height: 0.94 + (id % 5) * 0.025, build: (id % 4) / 4, dirt: 1 };
 }
 const GHOUL = { ghoul: true, bracelet: false };
+const HUMAN = { weapon: true, bracelet: false };
+/** Охрана: тёмная форма с красной окантовкой; Хват — крупный, с бородой и ёжиком */
+function humanLook(id: number, type: string): Look {
+  if (type === 'hvat') return { sex: 'm', skin: SKIN_TONES[2], hair: 'Hair_Buzzed', hairColor: '#3b2416', beard: true, suit: '#2a3340', trim: '#c9a227', num: '01', height: 1.06, build: 1, dirt: 0.2 };
+  return { sex: id % 4 === 0 ? 'f' : 'm', skin: SKIN_TONES[(id * 3) % 6], hair: id % 4 === 0 ? 'Hair_BuzzedFemale' : 'Hair_Buzzed', hairColor: '#1c1410', beard: false,
+    suit: '#2f3a4a', trim: '#b8322a', num: String(10 + (id % 80)), height: 0.97 + (id % 4) * 0.02, build: 0.4 + (id % 3) * 0.2, dirt: 0.1 };
+}
 
 function Enemy({ id }: { id: number }) {
   const g = useRef<THREE.Group>(null!);
-  const look = useMemo(() => ghoulLook(id), [id]);
-  const ch = useCharacter(look, 'idle', GHOUL);
+  const type = net.enemies.get(id)?.type ?? 'ghoul', human = !!ENEMIES[type]?.human;
+  const look = useMemo(() => human ? humanLook(id, type) : ghoulLook(id), [id, type, human]);
+  const ch = useCharacter(look, 'idle', human ? HUMAN : GHOUL);
+  const shotAt = useRef(0);
   const last = useRef<{ x: number; z: number } | null>(null), speed = useRef(0);
   const [hp, setHp] = useState(1), [dead, setDead] = useState(false);
   const def = ENEMIES[net.enemies.get(id)?.type ?? 'ghoul'];
@@ -73,6 +91,7 @@ function Enemy({ id }: { id: number }) {
   useEffect(() => net.onFx(f => {
     if (!ch) return;
     if (f.k === 'atk' && f.eid === id) { ch.play('punch', { once: true, fade: 0.1, speed: 1.3 }); punchUntil.current = performance.now() + 750; }
+    if (f.k === 'eshot' && f.eid === id) shotAt.current = performance.now();
     if (f.k === 'hit' && f.eid === id && !f.kill && performance.now() > punchUntil.current) { ch.play('hit', { once: true, fade: 0.05, speed: 1.6 }); punchUntil.current = performance.now() + 380; }
   }), [ch, id]);
   const [targeted, setTargeted] = useState(false);
@@ -87,9 +106,11 @@ function Enemy({ id }: { id: number }) {
     if (!ch) return;
     if (v.state === ES.Dead) { if (ch.anim !== 'death') ch.play('death', { once: true, fade: 0.1 }); }
     else if (performance.now() > punchUntil.current) {   // удар доигрывается до конца
-      const clip = speed.current > 0.4 ? 'jog' : 'idle';
+      // люди с оружием: стоят — стойка или прицел (стреляли недавно), идут — шаг/трусца; гули — бег
+      const aiming = human && performance.now() - shotAt.current < 1500;
+      const clip = speed.current > 0.4 ? (human && speed.current < 2 ? 'walk' : 'jog') : human ? (aiming ? 'aim' : 'pistolIdle') : 'idle';
       if (ch.anim !== clip) ch.play(clip, { fade: 0.2 });
-      if (clip === 'jog') ch.speed(THREE.MathUtils.clamp(speed.current / 3.4, 0.6, 1.3));
+      if (clip === 'jog') ch.speed(THREE.MathUtils.clamp(speed.current / 3.4, 0.6, 1.3)); if (clip === 'walk') ch.speed(THREE.MathUtils.clamp(speed.current / 1.5, 0.6, 1.4));
     }
     ch.update(dt);
     ch.root.rotation.y = lerpAngle(ch.root.rotation.y, v.yaw, 1 - Math.exp(-dt * 10));
@@ -97,9 +118,9 @@ function Enemy({ id }: { id: number }) {
   return (
     <group ref={g}>
       {ch ? <primitive object={ch.root} /> : <mesh position-y={0.9}><capsuleGeometry args={[0.3, 1, 4, 12]} /><meshStandardMaterial color="#4a5030" /></mesh>}
-      {targeted && !dead && <Html position={[0, 1.0, 0]} center pointerEvents="none"><div className="pulsebox"><i /><i /><i /><i /><b>{combatUI.chance ? `${Math.round(combatUI.chance * 100)}%` : ''}</b></div></Html>}
+      {targeted && !dead && <Html position={[0, 1.0, 0]} center pointerEvents="none" zIndexRange={[40, 0]}><div className="pulsebox"><i /><i /><i /><i /><b>{combatUI.chance ? `${Math.round(combatUI.chance * 100)}%` : ''}</b></div></Html>}
       {!dead && hp < 0.999 && (
-        <Html position={[0, 2.05, 0]} center distanceFactor={9} pointerEvents="none">
+        <Html position={[0, 2.05, 0]} center distanceFactor={9} pointerEvents="none" zIndexRange={[40, 0]}>
           <div className="ehp"><b>{def?.name}</b><i style={{ width: `${Math.max(0, hp) * 100}%` }} /></div>
         </Html>
       )}
@@ -145,7 +166,7 @@ function NadeArc() {
 
 /** Взрывы: вспышка света, огненный шар, кольцо дыма */
 function Booms() {
-  const pool = useMemo(() => Array.from({ length: 4 }, () => {
+  const pool = useMemo(() => Array.from({ length: 2 }, () => {
     const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({ color: '#ffb347', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
     const smoke = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), new THREE.MeshStandardMaterial({ color: '#3a3530', transparent: true, depthWrite: false, roughness: 1 }));
     const light = new THREE.PointLight('#ff9a40', 0, 16, 1.6);
@@ -185,6 +206,7 @@ export function Effects() {
   const lights = useMemo(() => Array.from({ length: LIGHTS }, () => ({ l: new THREE.PointLight('#ffb35a', 0, 7, 1.8), t: 0 })), []);
   const next = useRef(0), nextL = useRef(0);
   useEffect(() => net.onFx(f => {
+    if (f.k === 'eshot') { shotFx(new THREE.Vector3(...f.o), new THREE.Vector3(...f.e), f.hit, '#ff6a4a'); return; }
     if (f.k !== 'shot' || f.by === net.id) return;
     shotFx(new THREE.Vector3(...f.o), new THREE.Vector3(...f.e), f.hit > 0, net.roster.get(f.by)?.color);
   }), []);

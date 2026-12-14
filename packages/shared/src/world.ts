@@ -1,6 +1,6 @@
 // Убежище 77, уровень 1 (вход) — по схеме docs/level-layouts.md §1: атриум с гермодверью, пещера за ней,
 // с юга — пост охраны, коридор (вход с жилого уровня) и офис смотрителя. Прямоугольники столкновений — общие для сервера и клиента.
-export type BoxKind = 'wall' | 'pillar' | 'crate' | 'console' | 'door' | 'rock' | 'desk' | 'locker' | 'safe' | 'terminal';
+export type BoxKind = 'wall' | 'pillar' | 'crate' | 'console' | 'door' | 'rock' | 'desk' | 'locker' | 'safe' | 'terminal' | 'bound';   // bound — невидимая граница
 export interface Box { x: number; z: number; w: number; d: number; h: number; kind: BoxKind }
 
 const W = (x: number, z: number, w: number, d: number, kind: BoxKind = 'wall', h = 7): Box => ({ x, z, w, d, h, kind });
@@ -29,7 +29,7 @@ const STATIC: Box[] = [
   W(10, 17.3, 3.2, 1.1, 'desk', 0.85), W(16.8, 18.6, 1.1, 0.9, 'safe', 1.3), W(17.6, 13.5, 0.7, 2.4, 'locker', 2.1),
   // пещера за гермодверью: каменные стены и валуны, выход на поверхность на севере
   W(-7.2, -18.6, 1.4, 14.6, 'rock', 6), W(7.2, -18.6, 1.4, 14.6, 'rock', 6), W(-4.6, -26.2, 4, 1.4, 'rock', 6), W(4.6, -26.2, 4, 1.4, 'rock', 6),
-  W(0, -28.6, 14, 1, 'rock', 6),   // за выходом — поверхность (следующая миссия), дальше не пройти
+  W(0, -28.6, 14, 1, 'bound', 6),   // за выходом — поверхность (следующая миссия), дальше не пройти
   W(-4.8, -14.5, 1.6, 1.4, 'rock', 1.4), W(4.2, -19, 1.8, 1.6, 'rock', 1.1), W(-3.5, -21.5, 1.4, 1.2, 'rock', 0.9),
 ];
 

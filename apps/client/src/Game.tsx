@@ -15,6 +15,8 @@ const pistol = WEAPONS.pistol10;
 export const LOW = (new URLSearchParams(location.search).get('q') || localStorage.getItem('db.quality')) === 'low';
 import { useCharacter } from './char/useCharacter';
 import { Overlay } from './Overlay';
+import { Level } from './Level';
+import { nearInteract } from './MissionHud';
 import { Viewmodel, vm } from './Viewmodel';
 
 export function Game() {
@@ -40,11 +42,17 @@ function Scene() {
   return (
     <>
       <hemisphereLight args={['#c9d8e6', '#2a2418', 0.55]} />
-      <directionalLight position={[6, 14, 8]} intensity={1.1} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004}
-        shadow-camera-left={-20} shadow-camera-right={20} shadow-camera-top={13} shadow-camera-bottom={-13} />
-      {[[-9, -5], [9, -5], [-9, 5], [9, 5], [0, 0]].map(([x, z], i) => <pointLight key={i} position={[x, 6.2, z]} intensity={14} distance={16} decay={1.6} color={i === 4 ? '#ffd38a' : '#dfe9ff'} />)}
+      <directionalLight position={[6, 14, 4]} intensity={1.1} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004}
+        shadow-camera-left={-20} shadow-camera-right={20} shadow-camera-top={30} shadow-camera-bottom={-30} />
+      {[[-9, -5], [9, -5], [-9, 5], [9, 5]].map(([x, z], i) => <pointLight key={i} position={[x, 6.2, z]} intensity={16} distance={17} decay={1.6} color="#dfe9ff" />)}
       <pointLight position={[0, 4.5, -9]} intensity={10} distance={10} color="#ffb000" />
-      <Atrium />
+      {/* южные помещения: пост (холодный), коридор, офис (тёплый) */}
+      <pointLight position={[-11, 5, 15.4]} intensity={9} distance={11} color="#cfe0ff" />
+      <pointLight position={[0, 5, 15.4]} intensity={6} distance={9} color="#dfe9ff" />
+      <pointLight position={[11, 5, 15.4]} intensity={9} distance={11} color="#ffd9a0" />
+      {/* пещера: дневной свет из выхода */}
+      <pointLight position={[0, 4, -24]} intensity={22} distance={18} decay={1.4} color="#fff0d0" />
+      <Level />
       <LocalPlayer />
       <Remotes />
       <Enemies />
@@ -52,94 +60,6 @@ function Scene() {
       <Viewmodel />
     </>
   );
-}
-
-// ——— уровень ———
-const MAT = {
-  wall: new THREE.MeshStandardMaterial({ color: '#56626c', metalness: 0.55, roughness: 0.55 }),
-  trim: new THREE.MeshStandardMaterial({ color: '#2f3840', metalness: 0.7, roughness: 0.4 }),
-  pillar: new THREE.MeshStandardMaterial({ color: '#6b7680', metalness: 0.6, roughness: 0.45 }),
-  crate: new THREE.MeshStandardMaterial({ color: '#7a5a36', metalness: 0.05, roughness: 0.85 }),
-  console: new THREE.MeshStandardMaterial({ color: '#3a4249', metalness: 0.6, roughness: 0.5 }),
-  door: new THREE.MeshStandardMaterial({ color: '#6f746e', metalness: 0.8, roughness: 0.35 }),
-  stripe: new THREE.MeshStandardMaterial({ color: '#e8b83a', metalness: 0.2, roughness: 0.6 }),
-  lamp: new THREE.MeshStandardMaterial({ color: '#fff3d6', emissive: '#fff0c8', emissiveIntensity: 2.2 }),
-  screen: new THREE.MeshStandardMaterial({ color: '#0a1a0a', emissive: '#59ff7a', emissiveIntensity: 1.2 }),
-};
-
-function floorTexture() {
-  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d')!;
-  g.fillStyle = '#3a3f43'; g.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '0,0,0'},${Math.random() * 0.05})`; g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2); }
-  g.strokeStyle = '#25292c'; g.lineWidth = 4; g.strokeRect(0, 0, 256, 256);
-  g.strokeStyle = 'rgba(255,255,255,.05)'; g.lineWidth = 1; g.strokeRect(5, 5, 246, 246);
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(18, 11); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
-}
-
-function Atrium() {
-  const floor = useMemo(floorTexture, []);
-  const { halfW, halfD } = WORLD;
-  return (
-    <group name="level">
-      <mesh rotation-x={-Math.PI / 2} receiveShadow><planeGeometry args={[halfW * 2, halfD * 2]} /><meshStandardMaterial map={floor} metalness={0.3} roughness={0.7} /></mesh>
-      {/* жёлтая разметка безопасности перед гермодверью */}
-      <mesh rotation-x={-Math.PI / 2} position={[0, 0.005, -8.3]}><ringGeometry args={[3.4, 3.7, 48, 1, 0, Math.PI]} /><primitive object={MAT.stripe} attach="material" /></mesh>
-      <mesh rotation-x={Math.PI / 2} position={[0, 7, 0]}><planeGeometry args={[halfW * 2, halfD * 2]} /><meshStandardMaterial color="#20262b" metalness={0.5} roughness={0.7} side={THREE.DoubleSide} /></mesh>
-      {WORLD.boxes.map((b, i) => <BoxView key={i} b={b} />)}
-      {/* светильники */}
-      {[-12, -6, 0, 6, 12].map(x => [-6, 0, 6].map(z => <mesh key={`${x}${z}`} position={[x, 6.95, z]}><boxGeometry args={[2.2, 0.06, 0.35]} /><primitive object={MAT.lamp} attach="material" /></mesh>))}
-      <VaultDoor />
-      <Sign />
-    </group>
-  );
-}
-
-function BoxView({ b }: { b: Box }) {
-  if (b.kind === 'door') return null;                         // рисуется отдельно — круглая гермодверь
-  const mat = MAT[b.kind as keyof typeof MAT] ?? MAT.wall;
-  return (
-    <group position={[b.x, 0, b.z]}>
-      <mesh position-y={b.h / 2} castShadow receiveShadow material={mat}><boxGeometry args={[b.w, b.h, b.d]} /></mesh>
-      {b.kind === 'wall' && <mesh position-y={1.0} material={MAT.trim}><boxGeometry args={[b.w + 0.02, 0.12, b.d + 0.04]} /></mesh>}
-      {b.kind === 'wall' && <mesh position-y={0.1} material={MAT.stripe}><boxGeometry args={[b.w + 0.02, 0.2, b.d + 0.04]} /></mesh>}
-      {b.kind === 'pillar' && <mesh position-y={1.3} material={MAT.stripe}><boxGeometry args={[b.w + 0.04, 0.16, b.d + 0.04]} /></mesh>}
-      {b.kind === 'console' && <mesh position={[0, b.h + 0.18, -0.12]} rotation-x={-0.5} material={MAT.screen}><boxGeometry args={[0.8, 0.45, 0.05]} /></mesh>}
-      {b.kind === 'console' && <mesh position={[0.35, b.h + 0.2, 0.15]} rotation-x={0.5} material={MAT.stripe}><cylinderGeometry args={[0.04, 0.04, 0.4]} /></mesh>}
-      {b.kind === 'crate' && <mesh position-y={b.h + 0.001} rotation-x={-Math.PI / 2} material={MAT.trim}><planeGeometry args={[b.w * 0.9, b.d * 0.9]} /></mesh>}
-    </group>
-  );
-}
-
-function VaultDoor() {
-  // гермодверь-шестерня Ø 6,4 м, утоплена в северную стену
-  const teeth = 14;
-  return (
-    <group position={[0, 3.3, -10.95]}>
-      <mesh rotation-x={Math.PI / 2} material={MAT.trim}><cylinderGeometry args={[3.55, 3.55, 0.3, 48]} /></mesh>
-      <mesh rotation-x={Math.PI / 2} position-z={0.25} material={MAT.door} castShadow><cylinderGeometry args={[3.2, 3.2, 0.5, 48]} /></mesh>
-      {Array.from({ length: teeth }, (_, i) => { const a = (i / teeth) * Math.PI * 2; return (
-        <mesh key={i} position={[Math.cos(a) * 3.2, Math.sin(a) * 3.2, 0.25]} rotation-z={a} material={MAT.door}><boxGeometry args={[0.5, 0.55, 0.5]} /></mesh>); })}
-      <mesh rotation-x={Math.PI / 2} position-z={0.52} material={MAT.stripe}><cylinderGeometry args={[1.25, 1.25, 0.06, 40]} /></mesh>
-      <mesh position-z={0.56}><planeGeometry args={[2.2, 2.2]} /><meshStandardMaterial map={useMemo(() => textTexture(['77'], 256, 256, { font: '700 150px Oswald, Bahnschrift, Arial Narrow, sans-serif', color: '#1b1404' }), [])} transparent metalness={0.3} roughness={0.6} /></mesh>
-    </group>
-  );
-}
-
-function Sign() {
-  const map = useMemo(() => textTexture(['УБЕЖИЩЕ 77 · АТРИУМ', '«Купол-Строй» — безопасность прежде всего'], 1024, 200,
-    { font: '700 72px Oswald, Bahnschrift, Arial Narrow, sans-serif', small: '500 30px Roboto Condensed, Segoe UI, sans-serif', color: '#e8b83a', bg: 'rgba(10,12,14,.85)', frame: true }), []);
-  return <mesh position={[-9, 4.6, -10.98]}><planeGeometry args={[5.6, 1.1]} /><meshStandardMaterial map={map} emissive="#ffffff" emissiveMap={map} emissiveIntensity={0.35} transparent /></mesh>;
-}
-
-/** Надписи на стенах — текстурой на плоскости: перекрываются персонажами и не «висят» поверх 3D, как DOM-подписи. */
-function textTexture(lines: string[], w: number, h: number, o: { font: string; small?: string; color: string; bg?: string; frame?: boolean }) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d')!;
-  if (o.bg) { g.fillStyle = o.bg; g.fillRect(0, 0, w, h); }
-  if (o.frame) { g.strokeStyle = o.color; g.lineWidth = 8; g.strokeRect(6, 6, w - 12, h - 12); }
-  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = o.color; g.font = o.font;
-  g.fillText(lines[0], w / 2, lines[1] ? h * 0.4 : h / 2);
-  if (lines[1]) { g.font = o.small || o.font; g.fillStyle = '#cfc8b8'; g.fillText(lines[1], w / 2, h * 0.76); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
 // ——— персонажи ———
@@ -178,7 +98,7 @@ function Avatar({ entry, motion, self }: { entry: RosterEntry; motion: React.Mut
   return (
     <>
       {ch ? <primitive object={ch.root} /> : <mesh position-y={0.9}><capsuleGeometry args={[0.3, 1, 4, 12]} /><meshStandardMaterial color={entry.color} transparent opacity={0.35} /></mesh>}
-      {!self && <Html position={[0, 2.1 * entry.look.height, 0]} center distanceFactor={10} pointerEvents="none"><div className="nametag" style={{ borderColor: entry.color }}>{entry.name}</div></Html>}
+      {!self && <Html position={[0, 2.1 * entry.look.height, 0]} center distanceFactor={10} pointerEvents="none" zIndexRange={[40, 0]}><div className="nametag" style={{ borderColor: entry.color }}>{entry.name}</div></Html>}
     </>
   );
 }
@@ -204,11 +124,13 @@ function LocalPlayer() {
   const gunSkill = useMemo(() => skillValue(useHero.getState().profile, pistol.skill), []);
   useEffect(() => { net.onFirstSnap = (s) => { look.yaw = s.yaw; motion.current.facing = s.yaw + Math.PI; }; }, []);
   const act = (name: string, ms: number) => { motion.current.act = name; motion.current.actUntil = performance.now() + ms; };
-  const nadeHold = useRef(-1), lastE = useRef(0);
+  const nadeHold = useRef(-1), lastE = useRef(0), using = useRef('');
   useEffect(() => onKey(c => {
     const ok = net.vitals.state === PS.Ok;
-    if (c === 'KeyE') {   // двойное E — взять раненого на плечо / положить
+    if (c === 'KeyE') {   // двойное E — взять раненого на плечо / положить; рядом с предметом миссии — взаимодействие
       const t = performance.now(); if (t - lastE.current < 320) { net.carry(); lastE.current = 0; } else lastE.current = t;
+      const it = nearInteract(), downedNear = [...net.remotes.values()].some(r => r.view.state === PS.Down && Math.hypot(r.view.x - net.me.x, r.view.z - net.me.z) < 1.8);
+      if (it && !downedNear && !using.current) { net.use(it.id, true); using.current = it.id; }
     }
     if (c === 'KeyF' && ok) { net.kick(look.yaw); act('punch', 550); motion.current.facing = look.yaw + Math.PI; }
     if (c === 'KeyG' && ok && net.vitals.nades > 0 && nadeHold.current < 0) nadeHold.current = performance.now();
@@ -225,7 +147,8 @@ function LocalPlayer() {
   useFrame(({ clock }, dt) => {
     net.interpolate();
     const ok = net.vitals.state === PS.Ok;
-    net.aim = ok && mouse.aim; net.reviveHeld = ok && held('KeyE');
+    if (using.current && (!held('KeyE') || !ok)) { net.use(using.current, false); using.current = ''; }
+    net.aim = ok && mouse.aim; net.reviveHeld = ok && held('KeyE') && !using.current;
     const alpha = net.update(dt, readSample());
     const a = net.prev, b = net.me, o = net.offset, m = motion.current, now = clock.elapsedTime;
     const x = a.x + (b.x - a.x) * alpha + o.x, y = a.y + (b.y - a.y) * alpha + o.y, z = a.z + (b.z - a.z) * alpha + o.z;
