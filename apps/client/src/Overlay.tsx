@@ -1,36 +1,91 @@
-// HUD M0: список игроков, подсказка захвата мыши, Tab — пригласить, F3 — сетевая диагностика.
-import { useEffect, useState } from 'react';
+// HUD: отряд с ХП, здоровье и патроны, нокдаун/ревайв, лента событий, маркер попадания, опыт; Tab — пригласить, F3 — сеть.
+import { useEffect, useRef, useState } from 'react';
 import { useUI } from './store';
 import { net } from './net';
 import { locked, onKey } from './input';
 import { Invite } from './Invite';
-import { INPUT_HZ, SERVER_HZ, SNAP_HZ, INTERP_DELAY_MS } from '@db/shared';
+import { INPUT_HZ, SERVER_HZ, SNAP_HZ, INTERP_DELAY_MS, PS, WEAPONS, REVIVE_DIST, xpTotal, type Fx } from '@db/shared';
+
+interface Feed { id: number; text: string; cls: string; at: number }
+let feedId = 0;
 
 export function Overlay() {
   const { net3, invite, note, set } = useUI();
   const [, force] = useState(0);
+  const [feed, setFeed] = useState<Feed[]>([]);
+  const [hitAt, setHitAt] = useState({ t: 0, kill: false });
+  const [hurtAt, setHurtAt] = useState(0);
+  const push = (text: string, cls = '') => setFeed(f => [...f.slice(-5), { id: ++feedId, text, cls, at: performance.now() }]);
+  const nameOf = (id: string) => net.roster.get(id)?.name ?? '?';
   useEffect(() => {
     const off = onKey((c) => {
       if (c === 'F3') set({ net3: !useUI.getState().net3 });
       if (c === 'Tab') { set({ invite: !useUI.getState().invite }); if (document.pointerLockElement) document.exitPointerLock(); }
     });
-    const t = setInterval(() => force(n => n + 1), 250);
-    return () => { off(); clearInterval(t); };
+    const offFx = net.onFx((f: Fx) => {
+      const me = net.id;
+      if (f.k === 'hit' && f.by === me) setHitAt({ t: performance.now(), kill: f.kill });
+      if (f.k === 'hit' && f.kill) push(`${nameOf(f.by)} → ${f.name}${f.part === 'голова' ? ' · в голову' : ''}${f.crit ? ' · крит' : ''}`, f.by === me ? 'mine' : '');
+      if (f.k === 'xp') push(`+${f.amount} ОП · ${f.why}`, 'xp');
+      if (f.k === 'level') push(`${nameOf(f.id)} — уровень ${f.level}!`, 'lvl');
+      if (f.k === 'down') push(f.id === me ? 'Вы ранены! Напарник может поднять вас' : `${nameOf(f.id)} ранен(а) — поднимите! [E]`, 'bad');
+      if (f.k === 'up') push(`${nameOf(f.by)} поднимает ${nameOf(f.id)}`, 'ok');
+      if (f.k === 'respawn') push(`${nameOf(f.id)} снова в строю (у входа)`, '');
+      if (f.k === 'hurt' && f.id === me) setHurtAt(performance.now());
+    });
+    const t = setInterval(() => { force(n => n + 1); setFeed(f => f.filter(x => performance.now() - x.at < 7000)); }, 150);
+    return () => { off(); offFx(); clearInterval(t); };
   }, [set]);
-  const s = net.stats, me = net.hello;
-  const players = [...net.roster.values()].map(p => ({ ...p, self: p.id === me?.id })).sort((a, b) => Number(b.self) - Number(a.self));
+  const s = net.stats, me = net.self, v = net.vitals, pistol = WEAPONS.pistol10;
+  const players = [...net.roster.values()].map(p => {
+    const self = p.id === net.id, r = net.remotes.get(p.id)?.view;
+    return { ...p, self, hp: self ? v.hp : r?.hp ?? 1, state: self ? v.state : r?.state ?? PS.Ok };
+  }).sort((a, b) => Number(b.self) - Number(a.self));
+  // лежащий рядом напарник — подсказка ревайва
+  let downed: { name: string; rv: number } | null = null;
+  if (v.state === PS.Ok) for (const r of net.remotes.values()) {
+    const w = r.view; if (w.state !== PS.Down) continue;
+    if (Math.hypot(w.x - net.me.x, w.z - net.me.z) < REVIVE_DIST) downed = { name: nameOf(r.id), rv: w.rv };
+  }
   const q = s.rtt < 30 ? 'ok' : s.rtt < 80 ? 'warn' : 'bad';
+  const now = performance.now();
+  const hpPct = Math.round(v.hp * 100), hpAbs = Math.round(v.hp * (me?.maxHp ?? 100));
+  const lvl = me?.level ?? 1, xp = me?.xp ?? 0, xpA = xpTotal(lvl), xpB = xpTotal(lvl + 1);
   return (
     <div className="hud">
+      <div className={`hurt${now - hurtAt < 350 ? ' on' : ''}`} />
+      {v.state !== PS.Ok && <div className="downed-bg" />}
       <div className="panel party">
         <header>ОТРЯД<span className="tag">{players.length}/4</span></header>
-        {players.map(p => <div key={p.id} className="member"><i style={{ background: p.color }} />{p.name}<span className="muted">{p.self ? ' · вы' : ''}</span><span className="lvl">ур. {p.level}</span></div>)}
+        {players.map(p => (
+          <div key={p.id} className={`member${p.state !== PS.Ok ? ' down' : ''}`}>
+            <i style={{ background: p.color }} />
+            <div className="mname">{p.name}<span className="muted">{p.self ? ' · вы' : ''}</span><span className="lvl">ур. {p.level}</span>
+              <div className="mhp"><b style={{ width: `${p.hp * 100}%` }} /></div>
+              {p.state === PS.Down && <div className="mstate">РАНЕН</div>}{p.state === PS.Dead && <div className="mstate">ВЫБЫЛ</div>}
+            </div>
+          </div>))}
         {players.length === 1 && <div className="muted small pad">Напарника нет — <kbd>Tab</kbd> пригласить</div>}
       </div>
       <div className={`ping ${q}`} title="Задержка до хоста">{Math.round(s.rtt)} мс</div>
-      {!locked() && !invite && <div className="capture">Щёлкните по экрану, чтобы управлять · <kbd>Esc</kbd> — отпустить мышь</div>}
-      {locked() && <div className="cross" />}
-      {invite && <div className="panel invitebox"><header>ПРИГЛАСИТЬ НАПАРНИКА<span className="muted"><kbd>Tab</kbd>закрыть</span></header><div className="body"><Invite urls={me?.urls} code={me?.code} /></div></div>}
+      <div className="feed">{feed.map(f => <div key={f.id} className={f.cls}>{f.text}</div>)}</div>
+      {!locked() && !invite && v.state === PS.Ok && <div className="capture">Щёлкните по экрану, чтобы управлять · <kbd>Esc</kbd> — отпустить мышь</div>}
+      {locked() && v.state === PS.Ok && <div className={`cross${now - hitAt.t < 180 ? ' hit' : ''}${hitAt.kill && now - hitAt.t < 300 ? ' kill' : ''}`}><i /><i /><i /><i /></div>}
+      {downed && <div className="prompt"><kbd>E</kbd> Удерживайте — поднять {downed.name}<div className="bar"><b style={{ width: `${downed.rv * 100}%` }} /></div></div>}
+      {v.state === PS.Down && <div className="downed"><b>ВЫ РАНЕНЫ</b><div>Напарник поднимет вас — пусть подойдёт и удерживает <kbd>E</kbd> 4 с</div>
+        <div className="bar"><b style={{ width: `${v.revive * 100}%` }} /></div><div className="muted">Без помощи — выбываете через {v.timer} с</div></div>}
+      {v.state === PS.Dead && <div className="downed"><b>ВЫБЫЛИ</b><div>Возрождение у входа в атриум через {v.timer} с</div></div>}
+      <div className="vitals">
+        <div className="hpline"><span>ХП</span><b>{hpAbs}</b><span className="muted">/ {me?.maxHp ?? '—'}</span></div>
+        <div className={`hpbar${hpPct < 30 ? ' low' : ''}`}><b style={{ width: `${hpPct}%` }} /></div>
+        <div className="xpline"><span>Ур. {lvl}</span><div className="xpbar"><b style={{ width: `${Math.min(100, (xp - xpA) / (xpB - xpA) * 100)}%` }} /></div><span className="muted">{xp - xpA} / {xpB - xpA} ОП</span></div>
+      </div>
+      <div className="ammo">
+        <div className="wname">{pistol.name}</div>
+        <div className="count"><b className={v.ammo <= 3 ? 'low' : ''}>{v.ammo}</b><span>/ {pistol.mag}</span></div>
+        {v.reloading ? <div className="rl">ПЕРЕЗАРЯДКА…</div> : v.ammo === 0 ? <div className="rl"><kbd>R</kbd>перезарядить</div> : <div className="muted small">запас ∞ (инвентарь — этап M3)</div>}
+      </div>
+      {invite && <div className="panel invitebox"><header>ПРИГЛАСИТЬ НАПАРНИКА<span className="muted"><kbd>Tab</kbd>закрыть</span></header><div className="body"><Invite urls={net.hello?.urls} code={net.hello?.code} /></div></div>}
       {note && <div className="note">{note}</div>}
       {net3 && (
         <div className="panel net3">
@@ -43,14 +98,19 @@ export function Overlay() {
             <tr><td>Ввод</td><td>{INPUT_HZ} Гц · ждут ответа {s.pending}</td></tr>
             <tr><td>Поправка</td><td>{(s.corr * 100).toFixed(1)} см (пик {(s.corrMax * 100).toFixed(1)})</td></tr>
             <tr><td>Интерполяция</td><td>{INTERP_DELAY_MS} мс</td></tr>
+            <tr><td>Врагов</td><td>{net.enemies.size}</td></tr>
             <tr><td>Позиция</td><td>{net.me.x.toFixed(2)}, {net.me.y.toFixed(2)}, {net.me.z.toFixed(2)}</td></tr>
-            <tr><td>Анимация</td><td>{net.anim}</td></tr>
           </tbody></table>
         </div>
       )}
-      <div className="hints"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>ходьба</span><span><kbd>Shift</kbd>бег</span><span><kbd>Space</kbd>прыжок</span>
-        <span><kbd>Ctrl</kbd>присесть</span><span><kbd>V</kbd>вид</span><span><kbd>Tab</kbd>пригласить</span><span><kbd>F3</kbd>сеть</span>
-        <button className="leave" onClick={() => { net.leave(); }}>ВЫЙТИ</button></div>
+      <Hints />
     </div>
   );
+}
+
+function Hints() {
+  const first = useRef(true);
+  return <div className="hints"><span><kbd>ЛКМ</kbd>огонь</span><span><kbd>ПКМ</kbd>прицел</span><span><kbd>R</kbd>перезарядка</span><span><kbd>E</kbd>поднять</span>
+    <span><kbd>Shift</kbd>бег</span><span><kbd>Space</kbd>прыжок</span><span><kbd>Ctrl</kbd>присесть</span><span><kbd>V</kbd>вид</span><span><kbd>Tab</kbd>пригласить</span><span><kbd>F3</kbd>сеть</span>
+    <button className="leave" onClick={() => { first.current = false; net.leave(); }}>ВЫЙТИ</button></div>;
 }

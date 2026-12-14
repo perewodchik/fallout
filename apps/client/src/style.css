@@ -52,13 +52,20 @@ code { font: 13px var(--m); color: var(--acc2); }
 .hud { position: fixed; inset: 0; pointer-events: none; }
 .hud .panel, .hud button { pointer-events: auto; }
 .party { position: absolute; left: 18px; top: 18px; width: 230px; }
-.member { display: flex; align-items: center; gap: 8px; padding: 6px 12px; font-size: 14px; }
-.member i { width: 10px; height: 10px; border-radius: 2px; }
+.member { display: flex; align-items: flex-start; gap: 8px; padding: 6px 12px; font-size: 14px; }
+.member > i { width: 10px; height: 10px; border-radius: 2px; margin-top: 4px; flex: none; }
+.mname { flex: 1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 4px; }
+.mhp { flex-basis: 100%; height: 4px; background: rgba(255,255,255,.08); margin-top: 4px; } .mhp b { display: block; height: 100%; background: var(--ok); transition: width .2s; }
+.member.down .mhp b { background: var(--bad); } .mstate { flex-basis: 100%; font: 600 10px var(--h); letter-spacing: .14em; color: var(--bad); margin-top: 3px; }
 .member + .member { border-top: 1px solid var(--line2); }
 .ping { position: absolute; right: 18px; top: 18px; font: 600 12px/22px var(--m); padding: 0 8px; background: var(--bg); border-left: 3px solid var(--ok); }
 .ping.warn { border-color: var(--acc); } .ping.bad { border-color: var(--bad); }
 .capture { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); padding: 10px 18px; background: var(--bg); border: 1px solid var(--line); font-size: 14px; }
-.cross { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: rgba(255,255,255,.8); box-shadow: 0 0 0 1px rgba(0,0,0,.5); }
+.cross { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+.cross i { position: absolute; width: 2px; height: 7px; background: rgba(255,255,255,.85); box-shadow: 0 0 0 1px rgba(0,0,0,.4); }
+.cross i:nth-child(1) { left: -1px; top: -12px; } .cross i:nth-child(2) { left: -1px; top: 5px; }
+.cross i:nth-child(3) { top: -1px; left: -12px; width: 7px; height: 2px; } .cross i:nth-child(4) { top: -1px; left: 5px; width: 7px; height: 2px; }
+.cross.hit { transform: rotate(45deg) scale(1.2); } .cross.hit i { background: #fff; } .cross.kill i { background: var(--bad); }
 .invitebox { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 480px; }
 .net3 { position: absolute; right: 18px; top: 52px; width: 330px; font: 12px/1.6 var(--m); }
 .net3 table { width: 100%; border-collapse: collapse; margin: 6px 0; }
@@ -129,3 +136,29 @@ input[type=range] { width: 100%; height: 18px; margin: 0; accent-color: var(--ac
 /* HUD: уровень, уведомление */
 .member .lvl { margin-left: auto; font-size: 11px; color: var(--mut); }
 .note { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); padding: 8px 16px; background: var(--bg); border-left: 3px solid var(--acc); font-size: 13px; }
+
+/* бой: здоровье, патроны, нокдаун */
+.vitals { position: absolute; left: 18px; bottom: 44px; width: 300px; }
+.hpline { display: flex; gap: 6px; align-items: baseline; font: 600 12px var(--h); letter-spacing: .1em; } .hpline b { font-size: 20px; color: #fff; letter-spacing: .02em; }
+.hpbar { height: 10px; background: rgba(0,0,0,.5); border: 1px solid rgba(255,255,255,.12); margin-top: 4px; } .hpbar b { display: block; height: 100%; background: linear-gradient(90deg, #5fb83a, #8ee05a); transition: width .15s; }
+.hpbar.low b { background: linear-gradient(90deg, #b8302a, #e0503a); animation: pulse .8s infinite alternate; }
+@keyframes pulse { to { opacity: .55; } }
+.xpline { display: flex; align-items: center; gap: 8px; margin-top: 8px; font: 500 11px var(--b); color: #cfc8b8; }
+.xpbar { flex: 1; height: 4px; background: rgba(255,255,255,.08); } .xpbar b { display: block; height: 100%; background: var(--acc); }
+.ammo { position: absolute; right: 18px; bottom: 44px; text-align: right; min-width: 200px; text-shadow: 0 1px 3px #000; }
+.ammo .wname { font: 600 12px var(--h); letter-spacing: .12em; color: var(--acc); }
+.ammo .count b { font: 700 40px/1 var(--h); color: #fff; } .ammo .count b.low { color: var(--bad); } .ammo .count span { font: 500 18px var(--h); color: var(--mut); margin-left: 6px; }
+.ammo .rl { font: 600 12px var(--h); letter-spacing: .14em; color: var(--acc2); }
+.feed { position: absolute; right: 18px; top: 50px; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; font-size: 13px; text-shadow: 0 1px 3px #000; }
+.feed div { background: rgba(0,0,0,.45); padding: 2px 10px; border-right: 2px solid rgba(255,255,255,.2); }
+.feed .mine { border-color: var(--acc); } .feed .xp { color: var(--acc2); border-color: var(--acc); } .feed .lvl { color: #fff; background: rgba(232,184,58,.35); border-color: var(--acc2); font-weight: 600; }
+.feed .bad { color: #ffb1a3; border-color: var(--bad); } .feed .ok { color: #b8f59a; border-color: var(--ok); }
+.prompt { position: absolute; left: 50%; top: 62%; transform: translateX(-50%); padding: 8px 16px; background: var(--bg); border: 1px solid var(--line); font-size: 14px; text-align: center; min-width: 280px; }
+.bar { height: 5px; background: rgba(255,255,255,.1); margin-top: 6px; } .bar b { display: block; height: 100%; background: var(--acc); }
+.downed { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); text-align: center; display: flex; flex-direction: column; gap: 6px; min-width: 380px; padding: 16px 24px; background: rgba(40,6,4,.6); border: 1px solid rgba(224,80,58,.5); }
+.downed > b { font: 700 28px var(--h); letter-spacing: .16em; color: #ff8a75; }
+.downed-bg { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 30%, rgba(120,0,0,.45) 100%); filter: grayscale(1); }
+.hurt { position: absolute; inset: 0; box-shadow: inset 0 0 120px rgba(200,20,10,.0); transition: box-shadow .35s; } .hurt.on { box-shadow: inset 0 0 140px rgba(200,20,10,.65); transition: none; }
+.ehp { width: 90px; text-align: center; font: 600 11px var(--b); color: #e6d9c0; text-shadow: 0 1px 2px #000; }
+.ehp b { display: block; font-weight: 600; margin-bottom: 2px; white-space: nowrap; }
+.ehp i { display: block; height: 5px; background: #d9452f; box-shadow: 0 0 0 1px rgba(0,0,0,.6); }

@@ -2,7 +2,7 @@
 // Запуск: сервер хоста на :7777 (npm run host), затем  node apps/client/e2e/duo.mjs [--shots dir]
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');   // Playwright стоит глобально (или npm i -D playwright)
-const URL = process.env.URL || 'http://localhost:7777';
+const URL = process.env.URL || 'http://localhost:7777/?q=low';
 const shots = process.argv.includes('--shots') ? process.argv[process.argv.indexOf('--shots') + 1] : null;
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const errors = [];
@@ -36,8 +36,9 @@ const before = await posA();
 await a.evaluate(() => window.__keys.press('KeyW'));
 await a.waitForTimeout(2000);
 await a.evaluate(() => window.__keys.release('KeyW'));
-await a.waitForTimeout(600);
-const after = await posA(), remote = await seenByB();
+// в headless без GPU кадры медленные — ждём, пока B увидит A там, где A остановился (не дольше 10 с)
+const t0 = Date.now(); let after, remote;
+do { await a.waitForTimeout(300); after = await posA(); remote = await seenByB(); } while (Math.hypot(after.x - remote.x, after.z - remote.z) > 0.05 && Date.now() - t0 < 10000);
 const moved = before.z - after.z, gap = Math.hypot(after.x - remote.x, after.z - remote.z);
 const st = await a.evaluate(() => ({ ...window.__net.stats }));
 const colors = await b.evaluate(() => [...window.__net.roster.values()].map(p => p.color));
@@ -52,6 +53,33 @@ if (shots) {
   await a.evaluate(() => { const n = window.__net, r = [...n.remotes.values()][0].view; window.__keys.look.yaw = Math.atan2(-(r.x - n.me.x), -(r.z - n.me.z)); window.__keys.look.pitch = -0.1; });
   await a.waitForTimeout(2500); await a.screenshot({ path: `${shots}/m1-fp.jpg`, quality: 85 });
 }
+// бой: ждём гулей, A и B наводятся на ближайшего (как игрок мышью) и стреляют, пока кто-то не упадёт
+const aimbot = (page) => page.evaluate(() => new Promise(done => {
+  const n = window.__net, cam = window.__cam, k = window.__keys, t0 = Date.now();
+  n.onFx(f => { if (f.k === 'hit' && f.kill) n.__killed = true; });
+  const iv = setInterval(() => {
+    const es = [...n.enemies.values()].map(e => e.view).filter(e => e.state !== 3);
+    if (es.length) {
+      es.sort((a, b) => Math.hypot(a.x - n.me.x, a.z - n.me.z) - Math.hypot(b.x - n.me.x, b.z - n.me.z));
+      const e = es[0], dx = e.x - cam.position.x, dy = 1.25 - cam.position.y, dz = e.z - cam.position.z;
+      k.look.yaw = Math.atan2(-dx, -dz); k.look.pitch = Math.atan2(dy, Math.hypot(dx, dz)); k.mouse.aim = true; k.mouse.fire = true;
+    } else k.mouse.fire = false;
+    if (Date.now() - t0 > 12000 || n.__killed) { clearInterval(iv); k.mouse.fire = false; k.mouse.aim = false; done(); }
+  }, 100);
+}));
+const kills = [];
+for (const p of [a, b]) p.on('console', () => {});
+await a.waitForFunction(() => window.__net.enemies.size > 0, null, { timeout: 15000 });
+const feedA = a.evaluate(() => new Promise(r => { const out = []; window.__net.onFx(f => { if (f.k === 'hit' || f.k === 'shot') out.push(f); }); const s0 = Date.now(), iv = setInterval(() => { if (window.__net.__killed || Date.now() - s0 > 12500) { clearInterval(iv); setTimeout(() => r(out), 200); } }, 100); }));
+const vit = (p) => p.evaluate(() => ({ ...window.__net.vitals, en: window.__net.enemies.size, x: +window.__net.me.x.toFixed(1), z: +window.__net.me.z.toFixed(1), id: window.__net.id, others: [...window.__net.remotes.values()].map(r => [r.id, +r.view.x.toFixed(1), +r.view.z.toFixed(1), r.view.state]) }));
+console.log('до боя', JSON.stringify(await vit(a)), JSON.stringify(await vit(b)));
+await Promise.all([aimbot(a), aimbot(b)]);
+console.log('после', JSON.stringify(await vit(a)), JSON.stringify(await vit(b)));
+const all = await feedA, hits = all.filter(f => f.k === 'hit');
+const killed = hits.filter(h => h.kill).length;
+console.log(`Бой: выстрелов ${all.length - hits.length} (в гулей ${all.filter(f => f.k === 'shot' && f.hit === 2).length}), попаданий ${hits.length}, убито гулей ${killed}`);
+if (killed < 1) errors.push('за 12 с вдвоём не убили ни одного гуля');
+if (shots) { await a.waitForTimeout(300); await a.screenshot({ path: `${shots}/m2-a.jpg`, quality: 85 }); await b.screenshot({ path: `${shots}/m2-b.jpg`, quality: 85 }); }
 await browser.close();
 const ok = moved > 3 && gap < 0.1 && errors.length === 0;
 if (errors.length) console.log('Ошибки консоли:\n' + errors.join('\n'));

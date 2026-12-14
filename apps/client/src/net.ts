@@ -1,13 +1,17 @@
-// Сеть клиента: подключение к комнате, предсказание своего движения, сверка со снимками сервера, интерполяция напарников.
-// Схема и обоснование — docs/03-networking.md
+// Сеть клиента: подключение к комнате, предсказание своего движения, сверка со снимками сервера, интерполяция напарников и врагов,
+// стрельба с отметкой времени для лаг-компенсации. Схема и обоснование — docs/03-networking.md
 import { Client, type Room } from '@colyseus/sdk';
-import { PORT, ROOM, INPUT_DT, INTERP_DELAY_MS, SERVER_HZ, step, spawnState,
-  type PState, type Input, type MsgHello, type MsgSnap, type MsgPong, type MsgRoster, type RosterEntry, type JoinOptions, type Anim } from '@db/shared';
+import { PORT, ROOM, INPUT_DT, INTERP_DELAY_MS, SERVER_HZ, DOWNED_SPEED, PS, step, spawnState,
+  type PState, type Input, type MsgHello, type MsgSnap, type MsgPong, type MsgRoster, type MsgFx, type Fx, type RosterEntry, type JoinOptions, type Anim,
+  type PlayerState, type EnemyState } from '@db/shared';
 
-export interface Frame { at: number; x: number; y: number; z: number; yaw: number; anim: Anim }
+export interface Frame { at: number; x: number; y: number; z: number; yaw: number; anim: Anim; state: number; hp: number; aim: boolean; rv: number }
 export interface Remote { id: string; frames: Frame[]; view: Frame }
+export interface EnemyView { id: number; type: string; frames: Frame[]; view: Frame }
 export interface NetStats { rtt: number; jitter: number; snapsPerSec: number; pending: number; corr: number; corrMax: number; sent: number; tick: number }
 export interface Sample { mx: number; mz: number; yaw: number; jump: boolean; sprint: boolean; crouch: boolean }
+/** Своё боевое состояние — только с сервера */
+export interface Vitals { hp: number; state: PlayerState; ammo: number; reloading: boolean; revive: number; timer: number }
 
 const TICK_MS = 1000 / SERVER_HZ;
 
@@ -28,50 +32,64 @@ export class Net {
   /** Визуальное смещение после поправки сервера: гасится за ~0,1 с, чтобы не было рывка */
   offset = { x: 0, y: 0, z: 0 };
   anim: Anim = 'idle';
+  vitals: Vitals = { hp: 1, state: PS.Ok, ammo: 12, reloading: false, revive: 0, timer: 0 };
   remotes = new Map<string, Remote>();
+  enemies = new Map<number, EnemyView>();
   /** Отряд: имена, цвета, внешность (приходит при входе/выходе любого игрока) */
   roster = new Map<string, RosterEntry>();
   rosterVersion = 0;
-  onNote: (text: string) => void = () => {};
+  /** Флаги, которые уходят вместе с вводом: прицеливание (видно напарнику) и удержание E (ревайв) */
+  aim = false;
+  reviveHeld = false;
   stats: NetStats = { rtt: 0, jitter: 0, snapsPerSec: 0, pending: 0, corr: 0, corrMax: 0, sent: 0, tick: 0 };
   onLeave: (reason: string) => void = () => {};
   onFirstSnap: (s: PState) => void = () => {};
+  onNote: (text: string) => void = () => {};
+  private fxListeners: ((f: Fx) => void)[] = [];
+  onFx(fn: (f: Fx) => void) { this.fxListeners.push(fn); return () => { this.fxListeners = this.fxListeners.filter(f => f !== fn); }; }
 
   private seq = 0;
+  private fireSeq = 0;
   private pending: Input[] = [];
   private outbox: Input[] = [];
+  private lastSent: Input[] = [];
+  private ackSeq = 0;
   private acc = 0;
   private gotFirst = false;
   private clockOffset: number | null = null;   // локальное время прихода минус время тика сервера (мин. оценка)
   private snapTimes: number[] = [];
   private pingTimer = 0;
   private lastRtt = 0;
+  private leaving = false;
+  private flagsDirty = false;
+  private lastFlags = '';
 
+  get id() { return this.room?.sessionId; }
   get self() { return this.roster.get(this.room?.sessionId); }
 
   async connect(opts: JoinOptions) {
     // повторный вход после «Выйти»: начинаем с чистого листа
-    this.remotes.clear(); this.roster.clear(); this.pending = []; this.outbox = []; this.lastSent = []; this.ackSeq = 0;
+    this.remotes.clear(); this.enemies.clear(); this.roster.clear(); this.pending = []; this.outbox = []; this.lastSent = []; this.ackSeq = 0;
     this.gotFirst = false; this.clockOffset = null; this.offset = { x: 0, y: 0, z: 0 }; this.stats.corrMax = 0;
     const client = new Client(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${serverAddress()}`);
-    const helloP = new Promise<MsgHello>((res) => { this.resolveHello = res; });
+    let resolveHello: (m: MsgHello) => void = () => {};
+    const helloP = new Promise<MsgHello>((res) => { resolveHello = res; });
     this.room = await client.joinOrCreate(ROOM, opts);
-    this.room.onMessage('hello', (m: MsgHello) => { this.hello = m; this.resolveHello(m); });
-    this.room.onMessage('roster', (m: MsgRoster) => {
-      this.roster = new Map(m.players.map(p => [p.id, p])); this.rosterVersion++;
-      if (m.note) this.onNote(m.note);
-    });
+    this.room.onMessage('hello', (m: MsgHello) => { this.hello = m; resolveHello(m); });
+    this.room.onMessage('roster', (m: MsgRoster) => { this.roster = new Map(m.players.map(p => [p.id, p])); this.rosterVersion++; if (m.note) this.onNote(m.note); });
     this.room.onMessage('snap', (m: MsgSnap) => this.onSnap(m));
+    this.room.onMessage('fx', (m: MsgFx) => { for (const f of m.fx) this.fxListeners.forEach(l => l(f)); });
     this.room.onMessage('pong', (m: MsgPong) => this.onPong(m));
     this.room.onLeave((code: number, reason?: string) => { clearInterval(this.pingTimer); this.onLeave(this.leaving ? 'выход' : reason || `соединение закрыто (${code})`); this.leaving = false; });
     this.pingTimer = window.setInterval(() => this.room.send('ping', { t: performance.now() }), 1000);
     this.hello = await Promise.race([helloP, new Promise<never>((_, rej) => setTimeout(() => rej(new Error('сервер не ответил')), 5000))]);
     return this.hello;
   }
-  private resolveHello: (m: MsgHello) => void = () => {};
 
-  private leaving = false;
   leave() { this.leaving = true; clearInterval(this.pingTimer); this.room?.leave(); }
+
+  /** Скорость своего движения: лёжа — ползком, «мёртв» (ждёт возрождения) — стоит */
+  private get mul() { return this.vitals.state === PS.Ok ? 1 : this.vitals.state === PS.Down ? DOWNED_SPEED : 0; }
 
   /** Вызывается каждый кадр: шаги предсказания с фиксированным dt = 1/60, отправка пачки вводов. Возвращает alpha для рендера. */
   update(dtSec: number, sample: Sample): number {
@@ -82,22 +100,28 @@ export class Net {
       const inp: Input = { seq: ++this.seq, ...sample };
       sample.jump = false;                        // прыжок — одно нажатие, не удержание
       this.prev = this.me;
-      this.me = step(this.me, inp, INPUT_DT);
+      this.me = step(this.me, inp, INPUT_DT, undefined, this.mul);
       this.pending.push(inp); this.outbox.push(inp);
     }
-    if (this.outbox.length) {
+    const flags = `${this.aim}|${this.reviveHeld}`;
+    if (flags !== this.lastFlags) { this.lastFlags = flags; this.flagsDirty = true; }
+    if (this.outbox.length || this.flagsDirty) {
       // к новым вводам добавляем 2 предыдущих неподтверждённых: потеря пакета не даёт рывка (сервер отбрасывает дубли)
       const resend = this.lastSent.filter(i => i.seq > this.ackSeq);
-      this.room.send('in', { inputs: [...resend, ...this.outbox] }); this.stats.sent += this.outbox.length;
-      this.lastSent = this.outbox.slice(-2); this.outbox = [];
+      this.room.send('in', { inputs: [...resend, ...this.outbox], aim: this.aim, revive: this.reviveHeld }); this.stats.sent += this.outbox.length;
+      if (this.outbox.length) this.lastSent = this.outbox.slice(-2);
+      this.outbox = []; this.flagsDirty = false;
     }
     const k = Math.exp(-dtSec * 12);                // затухание поправки
     this.offset.x *= k; this.offset.y *= k; this.offset.z *= k;
     this.stats.pending = this.pending.length;
     return this.acc / INPUT_DT;
   }
-  private ackSeq = 0;
-  private lastSent: Input[] = [];
+
+  /** Время мира, которое сейчас видит игрок (для лаг-компенсации выстрела) — то же, по которому интерполируются враги */
+  viewTime() { return this.clockOffset === null ? 0 : performance.now() - this.clockOffset - INTERP_DELAY_MS; }
+  fire(o: [number, number, number], d: [number, number, number]) { this.room.send('fire', { seq: ++this.fireSeq, o, d, vt: this.viewTime() }); }
+  reload() { this.room.send('reload', {}); }
 
   private onSnap(m: MsgSnap) {
     const now = performance.now();
@@ -107,20 +131,22 @@ export class Net {
     // оценка часов сервера: берём минимальную задержку прихода, медленно «отпускаем» вверх (дрейф)
     const off = now - m.t * TICK_MS;
     this.clockOffset = this.clockOffset === null || off < this.clockOffset ? off : this.clockOffset + 0.02;
+    const at = m.t * TICK_MS;
     const seen = new Set<string>();
-    for (const [id, x, y, z, yaw, anim, vx, vy, vz, ground] of m.p) {
+    for (const [id, x, y, z, yaw, anim, vx, vy, vz, ground, hp, state, ammo, reloading, revive, timer, aim] of m.p) {
       seen.add(id);
       if (id === this.room.sessionId) {
+        this.vitals = { hp, state, ammo, reloading: !!reloading, revive, timer };
         const ack = m.acks[id] ?? -1; this.ackSeq = ack;
         let s: PState = { x, y, z, vx, vy, vz, yaw, ground: !!ground };
         this.anim = anim;
         if (!this.gotFirst) { this.gotFirst = true; this.me = this.prev = s; this.seq = Math.max(this.seq, ack); this.onFirstSnap(s); continue; }
         // сверка: от состояния сервера заново проигрываем неподтверждённые вводы
         this.pending = this.pending.filter(i => i.seq > ack);
-        for (const i of this.pending) s = step(s, i, INPUT_DT);
+        for (const i of this.pending) s = step(s, i, INPUT_DT, undefined, this.mul);
         const dx = this.me.x - s.x, dy = this.me.y - s.y, dz = this.me.z - s.z, err = Math.hypot(dx, dy, dz);
         this.stats.corr = err; this.stats.corrMax = Math.max(this.stats.corrMax * 0.98, err);
-        if (err > 3) { this.offset = { x: 0, y: 0, z: 0 }; }                 // телепорт — без сглаживания
+        if (err > 3) { this.offset = { x: 0, y: 0, z: 0 }; }                 // телепорт (возрождение) — без сглаживания
         else if (err > 1e-3) { this.offset.x += dx; this.offset.y += dy; this.offset.z += dz; }
         s.yaw = this.me.yaw;                                                  // взгляд — всегда свой, без отката
         this.prev = { ...s, x: s.x - (this.me.x - this.prev.x), y: s.y - (this.me.y - this.prev.y), z: s.z - (this.me.z - this.prev.z) };
@@ -128,31 +154,28 @@ export class Net {
         continue;
       }
       let r = this.remotes.get(id);
-      const f: Frame = { at: m.t * TICK_MS, x, y, z, yaw, anim };
+      const f: Frame = { at, x, y, z, yaw, anim, state, hp, aim: !!aim, rv: revive };
       if (!r) { r = { id, frames: [], view: { ...f } }; this.remotes.set(id, r); }
       r.frames.push(f); if (r.frames.length > 30) r.frames.shift();
     }
     for (const id of this.remotes.keys()) if (!seen.has(id)) this.remotes.delete(id);
+    const seenE = new Set<number>();
+    for (const [id, type, x, z, yaw, state, hp] of m.e) {
+      seenE.add(id);
+      const f: Frame = { at, x, y: 0, z, yaw, anim: 'idle', state, hp, aim: false, rv: 0 };
+      let e = this.enemies.get(id);
+      if (!e) { e = { id, type, frames: [], view: { ...f } }; this.enemies.set(id, e); }
+      e.frames.push(f); if (e.frames.length > 30) e.frames.shift();
+    }
+    for (const id of this.enemies.keys()) if (!seenE.has(id)) this.enemies.delete(id);
   }
 
-  /** Положение напарников на момент «сейчас − 100 мс» по часам сервера: всегда между двумя настоящими снимками. */
+  /** Положение напарников и врагов на момент «сейчас − 100 мс» по часам сервера: всегда между двумя настоящими снимками. */
   interpolate() {
     if (this.clockOffset === null) return;
-    const t = performance.now() - this.clockOffset - INTERP_DELAY_MS;
-    for (const r of this.remotes.values()) {
-      const fr = r.frames; if (!fr.length) continue;
-      let a = fr[0], b = fr[fr.length - 1];
-      if (t <= a.at) { Object.assign(r.view, a); continue; }
-      if (t >= b.at) {                                 // снимки опаздывают — короткая экстраполяция, не дальше 150 мс
-        const p = fr[fr.length - 2]; const ext = Math.min(t - b.at, 150);
-        if (p && b.at > p.at) { const k = ext / (b.at - p.at); r.view = { ...b, x: b.x + (b.x - p.x) * k, z: b.z + (b.z - p.z) * k, y: b.y }; }
-        else Object.assign(r.view, b);
-        continue;
-      }
-      for (let i = fr.length - 1; i > 0; i--) if (fr[i - 1].at <= t) { a = fr[i - 1]; b = fr[i]; break; }
-      const k = (t - a.at) / (b.at - a.at || 1);
-      r.view = { at: t, x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, z: a.z + (b.z - a.z) * k, yaw: lerpAngle(a.yaw, b.yaw, k), anim: k < 0.5 ? a.anim : b.anim };
-    }
+    const t = this.viewTime();
+    for (const r of this.remotes.values()) interp(r, t);
+    for (const e of this.enemies.values()) interp(e, t);
   }
 
   private onPong(m: MsgPong) {
@@ -162,6 +185,22 @@ export class Net {
   }
 }
 
+function interp(r: { frames: Frame[]; view: Frame }, t: number) {
+  const fr = r.frames; if (!fr.length) return;
+  let a = fr[0], b = fr[fr.length - 1];
+  if (t <= a.at) { r.view = { ...a }; return; }
+  if (t >= b.at) {                                 // снимки опаздывают — короткая экстраполяция, не дальше 150 мс
+    const p = fr[fr.length - 2]; const ext = Math.min(t - b.at, 150);
+    if (p && b.at > p.at && b.state !== 3) { const k = ext / (b.at - p.at); r.view = { ...b, x: b.x + (b.x - p.x) * k, z: b.z + (b.z - p.z) * k }; }
+    else r.view = { ...b };
+    return;
+  }
+  for (let i = fr.length - 1; i > 0; i--) if (fr[i - 1].at <= t) { a = fr[i - 1]; b = fr[i]; break; }
+  const k = (t - a.at) / (b.at - a.at || 1);
+  r.view = { ...(k < 0.5 ? a : b), at: t, x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, z: a.z + (b.z - a.z) * k, yaw: lerpAngle(a.yaw, b.yaw, k), hp: b.hp, rv: b.rv };
+}
+
 export const lerpAngle = (a: number, b: number, k: number) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * k; };
+export type { EnemyState };
 export const net = new Net();
 (window as any).__net = net;   // для автотестов и отладки из консоли

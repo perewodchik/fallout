@@ -4,6 +4,9 @@ import type { Sample } from './net';
 const keys = new Set<string>();
 export const look = { yaw: 0, pitch: -0.18, sens: Number(localStorage.getItem('db.sens') || 0.0022) };
 export const sample: Sample = { mx: 0, mz: 0, yaw: 0, jump: false, sprint: false, crouch: false };
+/** Мышь: ЛКМ — огонь (удержание — с темпом оружия), ПКМ — прицел */
+export const mouse = { fire: false, aim: false };
+export const held = (code: string) => keys.has(code) && (locked() || !!(window as any).__forceInput);
 let canvas: HTMLElement | null = null;
 const listeners: ((code: string) => void)[] = [];
 export const onKey = (fn: (code: string) => void) => { listeners.push(fn); return () => { listeners.splice(listeners.indexOf(fn), 1); }; };
@@ -24,11 +27,16 @@ export function bindInput(el: HTMLElement) {
     look.pitch = Math.max(-1.2, Math.min(0.9, look.pitch - e.movementY * look.sens));
   };
   const click = () => { if (!locked()) el.requestPointerLock?.(); };
-  const blur = () => keys.clear();
+  const mdown = (e: MouseEvent) => { if (!locked()) return; if (e.button === 0) mouse.fire = true; if (e.button === 2) mouse.aim = true; };
+  const mup = (e: MouseEvent) => { if (e.button === 0) mouse.fire = false; if (e.button === 2) mouse.aim = false; };
+  const ctx = (e: Event) => e.preventDefault();
+  window.addEventListener('mousedown', mdown); window.addEventListener('mouseup', mup); el.addEventListener('contextmenu', ctx);
+  const blur = () => { keys.clear(); mouse.fire = mouse.aim = false; };
   window.addEventListener('keydown', down); window.addEventListener('keyup', up);
   window.addEventListener('mousemove', move); window.addEventListener('blur', blur); el.addEventListener('click', click);
   return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up);
-    window.removeEventListener('mousemove', move); window.removeEventListener('blur', blur); el.removeEventListener('click', click); canvas = null; };
+    window.removeEventListener('mousemove', move); window.removeEventListener('blur', blur); el.removeEventListener('click', click);
+    window.removeEventListener('mousedown', mdown); window.removeEventListener('mouseup', mup); el.removeEventListener('contextmenu', ctx); canvas = null; };
 }
 
 /** Снять оси движения с клавиш. Без захвата мыши персонаж стоит (иначе ввод «утекает» в чат и меню). */
@@ -44,4 +52,4 @@ export function readSample(): Sample {
   return sample;
 }
 /** Для автотестов: нажать/отпустить клавишу без настоящей клавиатуры */
-(window as any).__keys = { press: (c: string) => { if (c === 'Space') sample.jump = true; keys.add(c); }, release: (c: string) => keys.delete(c), look };
+(window as any).__keys = { press: (c: string) => { if (c === 'Space') sample.jump = true; keys.add(c); listeners.forEach(f => f(c)); }, release: (c: string) => keys.delete(c), look, mouse };

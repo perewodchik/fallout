@@ -6,3 +6,6 @@
 ## Quaternius — https://quaternius.com
 - `chars/Superhero_Male_FullBody.glb`, `chars/Superhero_Female_FullBody.glb`, `chars/Hair_*.glb` — Universal Base Characters (Standard)
 - `chars/anims.glb` — Universal Animation Library (Standard)
+
+## Poly Haven — https://polyhaven.com
+- `props/service_pistol.glb` — Service Pistol (модель оружия «Пистолет охраны 10мм»)

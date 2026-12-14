@@ -1,0 +1,72 @@
+// Бой: оружие, урон, хитскан, враги. Числа — docs/balance.md и docs/content/weapons.md, правила — docs/systems/combat.md
+import type { Box } from './world.ts';
+
+export interface Weapon { id: string; name: string; dmg: number; rate: number; mag: number; reload: number; spread: number; range: number; skill: string }
+export const WEAPONS: Record<string, Weapon> = {
+  pistol10: { id: 'pistol10', name: 'Пистолет охраны 10мм', dmg: 18, rate: 3.0, mag: 12, reload: 1.6, spread: 0.018, range: 60, skill: 'Лёгкое оружие' },
+};
+
+export interface EnemyDef { id: string; name: string; level: number; hp: number; dt: number; speed: number; reach: number; windup: number; cooldown: number; dmg: number; xp: number; aggro: number }
+export const ENEMIES: Record<string, EnemyDef> = {
+  // Гуль-бродяга (4 ур.): 60 ХП, DT 1 — 4 выстрела из 10мм при навыке 40 (balance.md §3); бьёт на 10–15% ХП игрока
+  ghoul: { id: 'ghoul', name: 'Гуль-бродяга', level: 4, hp: 60, dt: 1, speed: 3.1, reach: 1.25, windup: 0.45, cooldown: 1.3, dmg: 26, xp: 40, aggro: 30 },
+};
+
+// Игрок
+export const DOWN_TIME = 30;          // с — нокдаун до «смерти» (balance.md §2)
+export const REVIVE_TIME = 4;         // с — удержание E рядом
+export const REVIVE_HP = 0.25;        // встаёт с 25% ХП
+export const REVIVE_DIST = 1.8;
+export const RESPAWN_TIME = 6;        // с — после истечения нокдауна: у входа в атриум с полным ХП
+export const DOWNED_SPEED = 0.3;      // ползком — доля обычной скорости
+export const EYE = 1.6;
+
+/** Части тела по высоте попадания (доля роста): голова ×2, торс ×1, руки/ноги ×0.8 */
+export function bodyPart(yRel: number): ['голова' | 'торс' | 'ноги', number] {
+  if (yRel > 0.84) return ['голова', 2]; if (yRel > 0.5) return ['торс', 1]; return ['ноги', 0.8];
+}
+/** урон = базовый × (0.75 + 0.5×навык/100) × часть × крит; итог = max(урон×0.2, урон − DT) × (1 − DR) */
+export function damage(w: Weapon, skill: number, partMul: number, crit: boolean, dt: number, dr = 0) {
+  const raw = w.dmg * (0.75 + 0.5 * skill / 100) * partMul * (crit ? 1.5 : 1);
+  return Math.max(raw * 0.2, raw - dt) * (1 - dr);
+}
+/** Разброс по навыку: spread = base × (1.6 − skill/100) */
+export const spreadFor = (w: Weapon, skill: number) => w.spread * Math.max(0.3, 1.6 - skill / 100);
+
+/** XP(n) = 150 × n^1.6 — опыт, чтобы перейти на уровень n (2-й — 455); всего с начала — сумма (balance.md §1). Максимум 40 */
+export const xpFor = (n: number) => Math.round(150 * Math.pow(n, 1.6));
+export const xpTotal = (n: number) => { let s = 0; for (let k = 2; k <= n; k++) s += xpFor(k); return s; };
+export function levelOf(xp: number) { let n = 1; while (n < 40 && xp >= xpTotal(n + 1)) n++; return n; }
+
+// ——— геометрия попаданий ———
+export interface Vec3 { x: number; y: number; z: number }
+/** Луч против прямоугольника уровня (от пола до h). Возвращает расстояние или Infinity */
+export function rayBox(o: Vec3, d: Vec3, b: Box): number {
+  const min = [b.x - b.w / 2, 0, b.z - b.d / 2], max = [b.x + b.w / 2, b.h, b.z + b.d / 2], O = [o.x, o.y, o.z], D = [d.x, d.y, d.z];
+  let t0 = 0, t1 = Infinity;
+  for (let i = 0; i < 3; i++) {
+    if (Math.abs(D[i]) < 1e-9) { if (O[i] < min[i] || O[i] > max[i]) return Infinity; continue; }
+    let a = (min[i] - O[i]) / D[i], c = (max[i] - O[i]) / D[i]; if (a > c) [a, c] = [c, a];
+    t0 = Math.max(t0, a); t1 = Math.min(t1, c); if (t0 > t1) return Infinity;
+  }
+  return t0;
+}
+/** Луч против персонажа: вертикальный цилиндр (тело) + сфера (голова). Возвращает [расстояние, высота попадания] */
+export function rayBody(o: Vec3, d: Vec3, px: number, py: number, pz: number, height = 1.8, r = 0.32): [number, number] {
+  let best = Infinity, yHit = 0;
+  // голова
+  const hy = py + height * 0.9, hr = height * 0.09;
+  const ox = o.x - px, oy = o.y - hy, oz = o.z - pz;
+  const b = ox * d.x + oy * d.y + oz * d.z, c = ox * ox + oy * oy + oz * oz - hr * hr, disc = b * b - c;
+  if (disc >= 0) { const t = -b - Math.sqrt(disc); if (t > 0) { best = t; yHit = height * 0.92; } }
+  // тело: цилиндр по XZ, y от py до py+0.82·рост
+  const a2 = d.x * d.x + d.z * d.z;
+  if (a2 > 1e-9) {
+    const fx = o.x - px, fz = o.z - pz, b2 = fx * d.x + fz * d.z, c2 = fx * fx + fz * fz - r * r, disc2 = b2 * b2 - a2 * c2;
+    if (disc2 >= 0) {
+      const t = (-b2 - Math.sqrt(disc2)) / a2, y = o.y + d.y * t - py;
+      if (t > 0 && y >= 0 && y <= height * 0.82 && t < best) { best = t; yHit = y; }
+    }
+  }
+  return [best, yHit / height];
+}

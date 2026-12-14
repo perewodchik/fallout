@@ -13,7 +13,7 @@ export const loadGLTF = (path: string) => { if (!cache.has(path)) cache.set(path
 
 export const ANIM: Record<string, string> = {
   idle: 'Idle_Loop', talk: 'Idle_Talking_Loop', walk: 'Walk_Loop', jog: 'Jog_Fwd_Loop', sprint: 'Sprint_Loop', jump: 'Jump_Loop', land: 'Jump_Land',
-  pistolIdle: 'Pistol_Idle_Loop', dance: 'Dance_Loop', crouch: 'Crouch_Idle_Loop', crouchWalk: 'Crouch_Fwd_Loop', interact: 'Interact', formal: 'Walk_Formal_Loop',
+  pistolIdle: 'Pistol_Idle_Loop', aim: 'Pistol_Aim_Neutral', shoot: 'Pistol_Shoot', reload: 'Pistol_Reload', death: 'Death01', punch: 'Punch_Cross', hit: 'Hit_Chest', dance: 'Dance_Loop', crouch: 'Crouch_Idle_Loop', crouchWalk: 'Crouch_Fwd_Loop', interact: 'Interact', formal: 'Walk_Formal_Loop',
 };
 const BODY = { m: 'Superhero_Male_FullBody', f: 'Superhero_Female_FullBody' };
 // нормализация пропорций к мужскому телу (рост и размах рук в T-позе) — маски шейдера считаются в «мужских» координатах
@@ -132,7 +132,7 @@ const COLOR = /* glsl */`
   diffuseColor.rgb = col;
 `;
 
-export interface CharOpts extends Look { ghoul?: boolean; android?: boolean; bracelet?: boolean; anim?: string }
+export interface CharOpts extends Look { ghoul?: boolean; android?: boolean; bracelet?: boolean; anim?: string; weapon?: boolean }
 
 function makeBodyMaterial(src: THREE.MeshStandardMaterial, o: CharOpts) {
   const mat = src.clone();
@@ -240,7 +240,22 @@ export async function createCharacter(o: CharOpts) {
     g.position.set(0, 0.17, 0); arm.add(g);
   }
 
+  // оружие в правой руке: «Пистолет охраны 10мм» (Poly Haven service_pistol, собран из частей модели)
+  if (o.weapon) {
+    const g = await loadGLTF('props/service_pistol.glb');
+    const gun = new THREE.Group(), inner = new THREE.Group(); gun.add(inner);
+    for (const n of ['service_pistol_pistol_a', 'service_pistol_slide_a', 'service_pistol_hammer_a', 'service_pistol_trigger_a']) {
+      const src = g.scene.getObjectByName(n); if (!src) continue;
+      const c = src.clone(true); src.updateWorldMatrix(true, false); c.applyMatrix4(src.parent!.matrixWorld); inner.add(c);
+    }
+    inner.traverse(m => { if ((m as THREE.Mesh).isMesh) m.castShadow = true; });
+    inner.position.set(-0.06, -0.01, 0);
+    gun.position.set(-0.02, 0.10, 0.03); gun.rotation.set(0, Math.PI, -Math.PI / 2);
+    root.getObjectByName('hand_r')?.add(gun); root.userData.gun = gun;
+  }
+
   const mixer = new THREE.AnimationMixer(root);
+  const spine = o.ghoul ? root.getObjectByName('spine_02') : null;
   const clips = B.clips[o.sex];
   const head = root.getObjectByName('Head');
   let current: THREE.AnimationAction | null = null, currentName = '';
@@ -259,7 +274,7 @@ export async function createCharacter(o: CharOpts) {
     },
     /** Скорость текущего цикла без перезапуска (шаг под скорость движения — ноги не «скользят») */
     speed(s: number) { if (current) current.timeScale = s; },
-    update(dt: number) { mixer.update(dt); },
+    update(dt: number) { mixer.update(dt); if (spine) spine.rotation.x += 0.35; },   // гули сутулятся
     /** Вид от первого лица: голова (и волосы на её костях) схлопывается, чтобы не загораживать камеру; тень остаётся от тела */
     firstPerson(on: boolean) { head?.scale.setScalar(on ? 0.001 : 1); },
     setDebug(v: boolean) { u.uDebug.value = v ? 1 : 0; },

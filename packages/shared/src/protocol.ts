@@ -9,12 +9,30 @@ export interface MsgPing { t: number }                        // 'ping'
 /** Сервер → клиент */
 export interface MsgHello { id: string; urls: string[]; code: string }   // 'hello'
 /** 'roster' — «медленное» состояние отряда: рассылается при входе/выходе. color = окантовка (уникальна в комнате) */
-export interface RosterEntry { id: string; name: string; color: string; look: Look; level: number }
+export interface RosterEntry { id: string; name: string; color: string; look: Look; level: number; xp: number; maxHp: number }
 export interface MsgRoster { players: RosterEntry[]; note?: string }
 /** 'snap': t — тик сервера; acks — последний применённый seq по игрокам;
  *  p — [id, x, y, z, yaw, anim, vx, vy, vz, на земле] (скорости нужны клиенту для сверки предсказания; имя и внешность — в 'roster') */
-export type SnapPlayer = [string, number, number, number, number, Anim, number, number, number, 0 | 1];
-export interface MsgSnap { t: number; acks: Record<string, number>; p: SnapPlayer[] }
+export type SnapPlayer = [string, number, number, number, number, Anim, number, number, number, 0 | 1,
+  /*10 хп 0–1*/ number, /*11 состояние*/ PlayerState, /*12 патроны*/ number, /*13 перезарядка*/ 0 | 1, /*14 ревайв 0–1*/ number, /*15 таймер нокдауна/возрождения, с*/ number, /*16 прицел*/ 0 | 1];
+export const PS = { Ok: 0, Down: 1, Dead: 2 } as const;
+export type PlayerState = 0 | 1 | 2;
+/** Враг: [id, тип, x, z, yaw, состояние, хп 0–1] */
+export type SnapEnemy = [number, string, number, number, number, EnemyState, number];
+export const ES = { Idle: 0, Chase: 1, Attack: 2, Dead: 3 } as const;
+export type EnemyState = 0 | 1 | 2 | 3;
+export interface MsgSnap { t: number; acks: Record<string, number>; p: SnapPlayer[]; e: SnapEnemy[] }
+/** Клиент → сервер: выстрел. o — начало луча (камера), d — направление (с разбросом), vt — время мира, которое видел стрелок (лаг-компенсация), aim — прицеливается */
+export interface MsgFire { seq: number; o: [number, number, number]; d: [number, number, number]; vt: number }
+/** Сервер → клиенты: события боя для эффектов и интерфейса */
+export type Fx =
+  | { k: 'shot'; by: string; o: [number, number, number]; e: [number, number, number]; hit: 0 | 1 | 2 }   // 0 — мимо, 1 — стена, 2 — враг
+  | { k: 'hit'; by: string; eid: number; dmg: number; part: string; crit: boolean; kill: boolean; name: string }
+  | { k: 'hurt'; id: string; dmg: number; from: number }
+  | { k: 'atk'; eid: number }
+  | { k: 'down'; id: string } | { k: 'up'; id: string; by: string } | { k: 'respawn'; id: string }
+  | { k: 'xp'; amount: number; why: string } | { k: 'level'; id: string; level: number };
+export interface MsgFx { fx: Fx[] }
 export interface MsgPong { t: number; st: number }           // 'pong'
 export const animOf = (vx: number, vz: number, ground: boolean, crouch: boolean): Anim => {
   if (!ground) return 'jump'; const s = Math.hypot(vx, vz); if (crouch) return 'crouch'; return s > 4.5 ? 'run' : s > 0.3 ? 'walk' : 'idle';
