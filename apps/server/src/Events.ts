@@ -11,14 +11,13 @@ import { valueOf } from './Mission.ts';
 const DT = 1 / 30;
 const GAP: [number, number] = [120, 240];
 const LIFE = 150;                 // с — событие, до которого никто не дошёл, исчезает
-const STORM = 60, STORM_DPS = 1.5;
+const STORM = 60;
 
 export class Events {
   ev: MsgEvent | null = null;
   next = 90;                      // первое событие — через полторы минуты на поверхности
   /** Порядок событий: перемешанная колода, без повторов подряд */
   deck: EventKind[] = [];
-  stormHurtT = 0;
   constructor(private m: Mission, private room: WorldRoom) {}
 
   surfacePlayers() { return [...this.room.players.values()].filter(p => p.state === PS.Ok && levelAt(p.s.x) === 4 && !inHub(p.s.x, p.s.z)); }
@@ -67,8 +66,7 @@ export class Events {
       return;
     }
     e.t -= DT;
-    if (e.kind === 'storm') {   // радиобуря: вне укрытия (дома, автобусы, салун) — 1,5 ХП в секунду
-      if ((this.stormHurtT += DT) >= 1) { this.stormHurtT = 0; for (const p of this.room.players.values()) if (p.state === PS.Ok && levelAt(p.s.x) === 4 && !sheltered(p.s.x, p.s.z) && !inHub(p.s.x, p.s.z)) this.room.hurt(p, STORM_DPS, -1); }
+    if (e.kind === 'storm') {   // радиобуря: вне укрытия начисляет радиацию (WorldRoom.updateRads, 4 рад/с)
       if (e.t <= 0) this.end('Буря ушла за холмы. Счётчик на браслете затих.', 'Браслет');
       return;
     }

@@ -1,12 +1,12 @@
 // Сеть клиента: подключение к комнате, предсказание своего движения, сверка со снимками сервера, интерполяция напарников и врагов,
 // стрельба с отметкой времени для лаг-компенсации. Схема и обоснование — docs/03-networking.md
 import { Client, type Room } from '@colyseus/sdk';
-import { PORT, ROOM, WEAPON_IDS, INPUT_DT, INTERP_DELAY_MS, SERVER_HZ, DOWNED_SPEED, CARRY_SPEED, PS, step, spawnState,
+import { PORT, ROOM, WEAPON_IDS, INPUT_DT, INTERP_DELAY_MS, SERVER_HZ, DOWNED_SPEED, CARRY_SPEED, PS, RAD_MAX, step, spawnState,
   CARS, NPCS, carStep, carBlobs, carObstacles, seatPos, levelAt, type CarState, type CarType, type Blob,
   type PState, type Input, type MsgHello, type MsgSnap, type MsgPong, type MsgRoster, type MsgFx, type Fx, type RosterEntry, type JoinOptions, type Anim,
   type PlayerState, type EnemyState, type MsgQuest, type MsgDlg, type MsgInv, type MsgHack, type MsgPick, type MsgShop, type MsgPanel, type Look, type MsgBase, type MsgKlod, type Piece, type Inv, setBuilt, rideAt, S, CH1_LAST, setDoorOpen, setGateOpen } from '@db/shared';
 
-export interface Frame { at: number; x: number; y: number; z: number; yaw: number; anim: Anim; state: number; hp: number; aim: boolean; rv: number; armed?: boolean; weapon?: string }
+export interface Frame { at: number; x: number; y: number; z: number; yaw: number; anim: Anim; state: number; hp: number; aim: boolean; rv: number; armed?: boolean; weapon?: string; rads?: number }
 export interface Remote { id: string; frames: Frame[]; view: Frame }
 export interface EnemyView { id: number; type: string; frames: Frame[]; view: Frame }
 /** Машина в снимке и на экране */
@@ -15,7 +15,7 @@ export interface CarView { id: number; type: CarType; frames: CarFrame[]; view: 
 export interface NetStats { rtt: number; jitter: number; snapsPerSec: number; pending: number; corr: number; corrMax: number; sent: number; tick: number }
 export interface Sample { mx: number; mz: number; yaw: number; jump: boolean; sprint: boolean; crouch: boolean }
 /** Своё боевое состояние — только с сервера */
-export interface Vitals { hp: number; state: PlayerState; ammo: number; reloading: boolean; revive: number; timer: number; ap: number; nades: number; pulse: boolean; carried: boolean; carrying: boolean; use: number; armed: boolean; weapon: string }
+export interface Vitals { hp: number; state: PlayerState; ammo: number; reloading: boolean; revive: number; timer: number; ap: number; nades: number; pulse: boolean; carried: boolean; carrying: boolean; use: number; armed: boolean; weapon: string; rads: number; radShield: boolean; noRevive: boolean }
 
 const TICK_MS = 1000 / SERVER_HZ;
 
@@ -38,7 +38,7 @@ export class Net {
   /** Визуальное смещение после поправки сервера: гасится за ~0,1 с, чтобы не было рывка */
   offset = { x: 0, y: 0, z: 0 };
   anim: Anim = 'idle';
-  vitals: Vitals = { hp: 1, state: PS.Ok, ammo: 12, reloading: false, revive: 0, timer: 0, ap: 1, nades: 3, pulse: false, carried: false, carrying: false, use: 0, armed: false, weapon: '' };
+  vitals: Vitals = { hp: 1, state: PS.Ok, ammo: 12, reloading: false, revive: 0, timer: 0, ap: 1, nades: 3, pulse: false, carried: false, carrying: false, use: 0, armed: false, weapon: '', rads: 0, radShield: false, noRevive: false };
   remotes = new Map<string, Remote>();
   enemies = new Map<number, EnemyView>();
   /** Машины; своя (за рулём) — drive: предсказание с поправками, как у пешехода */
@@ -208,6 +208,8 @@ export class Net {
   say(i: number) { this.room.send('say', { i }); }
   restart() { this.room.send('restart', {}); }
   useItem(id: string) { this.room.send('item', { id }); }
+  injectItem(item: string, to: string) { this.room.send('inject', { item, to }); }
+  docCure() { this.room.send('doccure', {}); }
   loot(id: string) { this.room.send('loot', { id }); }
   guess(w: string) { this.room.send('guess', { w }); }
   hackQuit() { this.room.send('hackquit', {}); }
@@ -251,11 +253,12 @@ export class Net {
     for (const id of this.cars.keys()) if (!seenC.has(id)) { this.cars.delete(id); if (this.drive?.id === id) this.drive = null; }
     const seated = !!this.seatOf(myId);
     const seen = new Set<string>();
-    for (const [id, x, y, z, yaw, anim, vx, vy, vz, ground, hp, state, ammo, reloading, revive, timer, aim, ap, nades, pulse, carried, carrying, use, wn] of m.p) {
+    for (const [id, x, y, z, yaw, anim, vx, vy, vz, ground, hp, state, ammo, reloading, revive, timer, aim, ap, nades, pulse, carried, carrying, use, wn, rad01, rfl] of m.p) {
       const weapon = wn ? WEAPON_IDS[wn - 1] ?? '' : '', armed = !!weapon;
+      const rads = Math.round((rad01 ?? 0) * RAD_MAX);
       seen.add(id);
       if (id === this.room.sessionId) {
-        this.vitals = { hp, state, ammo, reloading: !!reloading, revive, timer, ap, nades, pulse: !!pulse, carried: !!carried, carrying: !!carrying, use, armed, weapon };
+        this.vitals = { hp, state, ammo, reloading: !!reloading, revive, timer, ap, nades, pulse: !!pulse, carried: !!carried, carrying: !!carrying, use, armed, weapon, rads, radShield: !!((rfl ?? 0) & 1), noRevive: !!((rfl ?? 0) & 2) };
         const ack = m.acks[id] ?? -1; this.ackSeq = ack;
         let s: PState = { x, y, z, vx, vy, vz, yaw, ground: !!ground };
         this.anim = anim;
@@ -276,7 +279,7 @@ export class Net {
         continue;
       }
       let r = this.remotes.get(id);
-      const f: Frame = { at, x, y, z, yaw, anim, state, hp, aim: !!aim, rv: revive, armed, weapon };
+      const f: Frame = { at, x, y, z, yaw, anim, state, hp, aim: !!aim, rv: revive, armed, weapon, rads };
       if (!r) { r = { id, frames: [], view: { ...f } }; this.remotes.set(id, r); }
       r.frames.push(f); if (r.frames.length > 30) r.frames.shift();
     }

@@ -91,6 +91,8 @@ export async function playBuffer(key: string, data: ArrayBuffer, radio = false) 
 }
 export const volume = () => Number(localStorage.getItem('db.volume') ?? 0.6);
 export function setVolume(v: number) { localStorage.setItem('db.volume', String(v)); if (master) master.gain.value = v; }
+/** Доступ к общему контексту и громкости для процедурных звуков (Гейгер, сирена, костёр) */
+export function audioGraph() { return ctx && master ? { ctx, master } : null; }
 
 // ——— фон места: запись гула машин в убежище, ветер на поверхности, и редкие звуки вокруг ———
 let amb: { kind: string; g: GainNode; stop: () => void } | null = null;

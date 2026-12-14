@@ -407,7 +407,13 @@ input[type=range]::-moz-range-thumb { width: 10px; height: 18px; background: var
 .hud { text-shadow: 0 0 2px #000, 0 1px 3px #000, 0 0 10px var(--a45); color: var(--p); }
 .gauge { position: relative; height: 15px; border: 2px solid var(--p); border-top: 0; padding: 2px 3px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.8)); }
 .gauge b { display: block; height: 9px; background: repeating-linear-gradient(90deg, var(--p) 0 5px, transparent 5px 7px); transition: width .18s steps(6); }
+.gauge .radtail { position: absolute; right: 3px; top: 2px; height: 9px; background: repeating-linear-gradient(90deg, #a61c1c 0 5px, transparent 5px 7px); pointer-events: none; transition: width .2s; }
 .gauge.low b { background: repeating-linear-gradient(90deg, var(--bad) 0 5px, transparent 5px 7px); animation: pulse .5s infinite alternate; }
+.radbadge { font: 700 13px/1 var(--m); padding: 2px 5px; border: 1px solid currentColor; white-space: nowrap; text-shadow: 0 0 6px currentColor; }
+.radbadge.r0 { color: #b8c890; } .radbadge.r1 { color: #f5d040; } .radbadge.r2 { color: #ff8c24; } .radbadge.r3 { color: #ff3824; animation: pulse .6s infinite alternate; }
+.docbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px; border-bottom: 1px solid var(--a22); background: rgba(166, 28, 28, 0.14); font: 600 13px var(--m); color: var(--p); }
+.crt.rad-glitch { animation: radGlitch 3.8s infinite; }
+@keyframes radGlitch { 0%, 92%, 100% { filter: none; } 93% { filter: hue-rotate(-14deg) contrast(1.2); transform: translateX(1px); } 95% { filter: hue-rotate(8deg); transform: translateX(-1px); } 97% { filter: none; transform: none; } }
 .vitals { left: 36px; bottom: 30px; width: 320px; } .ammo { right: 36px; bottom: 30px; width: 320px; text-align: right; }
 .gline { display: flex; align-items: center; gap: 10px; font: 700 18px/1 var(--h); } .gline .gauge { flex: 1; } .gline > span { min-width: 26px; }
 .gline > em { font: 500 14px var(--h); min-width: 62px; text-align: right; }

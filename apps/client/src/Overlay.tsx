@@ -12,7 +12,7 @@ import { Invite } from './Invite';
 import { combatUI } from './combat';
 import { MissionHud } from './MissionHud';
 import { Bracelet } from './Bracelet';
-import { INPUT_HZ, SERVER_HZ, SNAP_HZ, INTERP_DELAY_MS, PS, WEAPONS, REVIVE_DIST, ITEMS, type Fx } from '@db/shared';
+import { INPUT_HZ, SERVER_HZ, SNAP_HZ, INTERP_DELAY_MS, PS, WEAPONS, REVIVE_DIST, ITEMS, radEffects, type Fx } from '@db/shared';
 
 interface Feed { id: number; text: string; cls: string; at: number }
 let feedId = 0;
@@ -46,6 +46,13 @@ export function Overlay() {
       if (f.k === 'got' && f.id !== me && net.roster.get(f.id)) { /* чужой лут — не показываем */ }
       if (f.k === 'got' && f.id === me) push(`${f.from && net.roster.size > 1 && [...net.roster.values()].some(p => p.name === f.from) ? `${f.from} передаёт: ` : '+ '}${Object.entries(f.items).map(([i, n]) => `${ITEMS[i]?.name ?? i}${n > 1 ? ` ×${n}` : ''}`).join(', ')}`, 'ok');
       if (f.k === 'heal' && f.id === me) push(`${ITEMS[f.item]?.name}: лечение`, 'ok');
+      if (f.k === 'rad') {
+        if (f.what === 'shield' && f.id === me) push('Рад-Щит: +40% защиты на 3 мин', 'ok');
+        if (f.what === 'cure' && f.id === me) push('Рад-Вон: выводит радиацию', 'ok');
+        if (f.what === 'inject') push(`${nameOf(f.by ?? '')} вколол(а) Рад-Вон → ${nameOf(f.id)}`, 'ok');
+        if (f.what === 'doc' && f.id === me) push('Фельдшер Бинт: радиация выведена', 'ok');
+        if (f.what === 'dead') push(`${nameOf(f.id)}: смертельная доза радиации!`, 'bad');
+      }
       if (f.k === 'boom' && f.hits > 1) push(`${nameOf(f.by)}: граната задела ${f.hits}`, f.by === me ? 'mine' : '');
     });
     const t = setInterval(() => { force(n => n + 1); setFeed(f => f.filter(x => performance.now() - x.at < 7000)); }, 150);
@@ -67,7 +74,9 @@ export function Overlay() {
   const kw = net.klod?.view; if (v.state === PS.Ok && kw && kw.state === PS.Down && kw.y < 0.9 && Math.hypot(kw.x - net.me.x, kw.z - net.me.z) < REVIVE_DIST) downed = { name: 'Клода', rv: kw.rv };
   const q = s.rtt < 30 ? 'ok' : s.rtt < 80 ? 'warn' : 'bad';
   const now = performance.now();
-  const hpPct = Math.round(v.hp * 100), hpAbs = Math.round(v.hp * (me?.maxHp ?? 100));
+  const baseMax = me?.maxHp ?? 100, radEff = radEffects(v.rads), effMax = Math.max(1, Math.round(baseMax * radEff.maxHpMul));
+  const hpPct = Math.round(v.hp * 100), radTailPct = Math.round((1 - radEff.maxHpMul) * 100), hpAbs = Math.round(v.hp * baseMax);
+  const radCls = radEff.tier >= 3 ? 'r3' : radEff.tier === 2 ? 'r2' : radEff.tier === 1 ? 'r1' : 'r0';
   return (
     <div className="hud">
       <div className={`hurt${now - hurtAt < 350 ? ' on' : ''}`} />
@@ -102,13 +111,17 @@ export function Overlay() {
       {locked() && v.state === PS.Ok && !combatUI.scope && <div style={{ ['--gap' as string]: `${Math.round(combatUI.gap)}px` }} className={`cross${v.armed ? '' : ' fist'}${now - hitAt.t < 180 ? ' hit' : ''}${hitAt.kill && now - hitAt.t < 300 ? ' kill' : ''}`}><i /><i /><i /><i /></div>}
       {downed && !v.carrying && <div className="prompt"><kbd>E</kbd> удерживайте — поднять {downed.name} · <kbd>E</kbd><kbd>E</kbd> на плечо<div className="bar"><b style={{ width: `${downed.rv * 100}%` }} /></div></div>}
       {v.carrying && <div className="prompt">Несёте раненого — медленнее, без бега · <kbd>E</kbd><kbd>E</kbd> положить</div>}
-      {v.state === PS.Down && <div className="downed"><b>ВЫ РАНЕНЫ</b><div>{v.carried ? 'Вас несут в безопасное место' : <>Напарник поднимет вас — пусть подойдёт и удерживает <kbd>E</kbd> 4 с</>}</div>
-        <div className="bar"><b style={{ width: `${v.revive * 100}%` }} /></div><div className="muted">Без помощи — выбываете через {v.timer} с</div></div>}
+      {v.state === PS.Down && (v.noRevive
+        ? <div className="downed"><b>ЛУЧЕВАЯ БОЛЕЗНЬ</b><div>Смертельная доза радиации — ревайв невозможен.</div><div className="muted">Возрождение с 500 рад через {v.timer} с</div></div>
+        : <div className="downed"><b>ВЫ РАНЕНЫ</b><div>{v.carried ? 'Вас несут в безопасное место' : <>Напарник поднимет вас — пусть подойдёт и удерживает <kbd>E</kbd> 4 с</>}</div>
+          <div className="bar"><b style={{ width: `${v.revive * 100}%` }} /></div><div className="muted">Без помощи — выбываете через {v.timer} с</div></div>)}
       {v.state === PS.Dead && <div className="downed"><b>ВЫБЫЛИ</b><div>Возрождение у чекпоинта через {v.timer} с</div></div>}
       {net.offline && <div className="lost"><b>НЕТ СВЯЗИ</b>Возвращаемся к хосту. Житель ждёт на месте 45 секунд.</div>}
       <TargetBar />
       <div className="vitals">
-        <div className="gline"><span>ХП</span><div className={`gauge${hpPct < 30 ? ' low' : ''}`}><b style={{ width: `${hpPct}%` }} /></div><em>{hpAbs}/{me?.maxHp ?? '—'}</em></div>
+        <div className="gline"><span>ХП</span><div className={`gauge${hpPct < 30 ? ' low' : ''}`}><b style={{ width: `${hpPct}%` }} />{radTailPct > 0 && <i className="radtail" style={{ width: `${radTailPct}%` }} />}</div><em>{hpAbs}/{effMax}</em>
+          {(v.rads > 0 || v.radShield) && <span className={`radbadge ${radCls}`} title="Накопленная радиация">{v.rads > 0 ? `☢ ${v.rads}` : ''}{v.radShield ? ' 🛡' : ''}</span>}
+        </div>
         <Compass />
       </div>
       <div className="ammo">

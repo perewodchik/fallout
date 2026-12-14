@@ -93,6 +93,9 @@ export class Towns {
       if ((p.inv.caps ?? 0) < 1) return deny('Нет даже крышки');
       p.use = { id: it.id, t: 0, hold: it.hold, how: '' }; return true;
     }
+    if (it.id.startsWith('puddle_')) {
+      p.use = { id: it.id, t: 0, hold: it.hold, how: 'Набрать воды' }; return true;
+    }
     return false;
   }
   /** Бьют замок клетки — на шум сбегается всё Колесо */
@@ -130,6 +133,10 @@ export class Towns {
       if (x < 0.04) { r.give(p, { caps: 30 }, 'колодец'); this.m.say(p.name, 'Из колодца со звоном вылетела горсть крышек. Колодец вернул долг!'); }
       else if (x < 0.12) { r.give(p, { ammo10: 10 }, 'колодец'); this.m.say(p.name, 'Со дна поднялась ржавая банка с патронами. Странный колодец.'); }
       else this.m.say(p.name, ['Плюх. Тишина. Желание принято.', 'Крышка звякнула о сухое дно.', 'Где-то внизу кто-то сказал «спасибо». Наверное, эхо.'][Math.floor(Math.random() * 3)]);
+      return true;
+    }
+    if (it.id.startsWith('puddle_')) {
+      r.give(p, { dirty_water: 1 }, 'лужа');
       return true;
     }
     return false;

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
-import { inZone, RAMPS, PARKING, WORLD, SURF, ROAD, HOUSES, HOUSE_HALF, RIVER, DECK, BARGES, SALOON, NPCS, SKIN_TONES, PATHS, PLACES, CH1_LAST, levelAt, type Box, type Look, type Npc } from '@db/shared';
+import { inZone, RAMPS, PARKING, WORLD, SURF, ROAD, HOUSES, HOUSE_HALF, RIVER, DECK, BARGES, SALOON, NPCS, SKIN_TONES, PATHS, PLACES, CH1_LAST, RAD_SPOTS, levelAt, type Box, type Look, type Npc } from '@db/shared';
 import { net } from './net';
 import { meterBox, pbr } from './pbr';
 import { BaseView, Station } from './baseView';
@@ -523,6 +523,62 @@ function HubLights() {
   );
 }
 
+/** Источники радиации (А1): ржавые бочки Poly Haven с зелёной течью и светящиеся лужи с анимированным шейдером */
+function RadSpots() {
+  const barrels = useMemo(() => RAD_SPOTS.filter(s => s.kind === 'barrel').map((s, i) => [s.x, s.z, i * 1.1, 1] as P), []);
+  const puddles = useMemo(() => RAD_SPOTS.filter(s => s.kind === 'puddle'), []);
+  const barrelSpots = useMemo(() => RAD_SPOTS.filter(s => s.kind === 'barrel'), []);
+  const puddleMat = useMemo(() => new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    uniforms: { uTime: { value: 0 } },
+    vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `
+      uniform float uTime; varying vec2 vUv;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
+      float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+        return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
+      void main() {
+        vec2 c = vUv * 2.0 - 1.0;
+        float w = n(c * 3.5 + uTime * 0.25) * 0.22 + n(c * 7.0 - uTime * 0.4) * 0.1;
+        float d = length(c) + w - 0.14;
+        float alpha = smoothstep(0.95, 0.48, d);
+        if (alpha < 0.02) discard;
+        float pulse = 0.8 + 0.2 * sin(uTime * 2.2 + n(c * 4.0) * 6.0);
+        float core = smoothstep(0.65, 0.05, d);
+        vec3 darkEdge = vec3(0.08, 0.16, 0.06);
+        vec3 toxic = vec3(0.28, 0.92, 0.16) * pulse;
+        vec3 col = mix(darkEdge, toxic, core * 0.85 + n(c * 6.0 + uTime * 0.3) * 0.25);
+        gl_FragColor = vec4(col, alpha * 0.88);
+      }`,
+  }), []);
+  const oozeMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#38c824', emissive: '#4dff2e', emissiveIntensity: 1.5, roughness: 0.25, transparent: true, opacity: 0.82 }), []);
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime;
+    puddleMat.uniforms.uTime.value = t;
+    oozeMat.emissiveIntensity = 1.2 + Math.sin(t * 2.8) * 0.35;
+  });
+  return (
+    <group>
+      <Inst name="barrel_03" list={barrels} />
+      {barrelSpots.map((s, i) => (
+        <group key={s.id} position={[s.x, 0, s.z]}>
+          {/* зелёная лужица утечки и предупреждающая полоса на бочке */}
+          <mesh rotation-x={-Math.PI / 2} position={[0.25, 0.035, 0.15]} material={oozeMat}><circleGeometry args={[0.9 + (i % 3) * 0.15, 16]} /></mesh>
+          <mesh position={[0, 0.52, 0]} material={oozeMat}><cylinderGeometry args={[0.315, 0.315, 0.1, 16, 1, true]} /></mesh>
+          <mesh position={[0.42, 0.42, 0.12]} rotation={[0.2, i * 0.9, 1.35]} material={oozeMat}><cylinderGeometry args={[0.04, 0.06, 0.65, 8]} /></mesh>
+        </group>
+      ))}
+      {puddles.map(s => (
+        <mesh key={s.id} position={[s.x, 0.04, s.z]} rotation-x={-Math.PI / 2} material={puddleMat} raycast={() => null}>
+          <planeGeometry args={[s.r * 1.9, s.r * 1.9]} />
+        </mesh>
+      ))}
+      {/* ядро реактора «Буревестника»: слабое зелёное свечение в гондоле */}
+      <mesh position={[818, 0.05, -29]} rotation-x={-Math.PI / 2} material={puddleMat} raycast={() => null}><planeGeometry args={[5.5, 5.5]} /></mesh>
+    </group>
+  );
+}
+
 export function Surface() {
   return (
     <group name="surface">
@@ -535,6 +591,7 @@ export function Surface() {
       <Bridge />
       <CaveMouth />
       <Props />
+      <RadSpots />
       <HubLights />
       <SurfaceNpcs />
       <EventProp />

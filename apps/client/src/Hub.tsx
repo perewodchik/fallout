@@ -1,7 +1,7 @@
 // Окна хаба Ржавый Брод (M5): торговец, доска заказов, верстак. Открываются по E (сервер присылает 'panel'),
 // закрываются Esc или если отойти. Все цены и проверки — на сервере (packages/shared/src/economy.ts), здесь только вид и кнопки.
 import { useEffect, useState } from 'react';
-import { ITEMS, CAT_NAMES, SHOPS, JOBS, SALVAGE, RECIPES, MODS, slotName, gunMods, weaponOf, WEAPONS, WEAPON_IDS, INTERACT, buyPrice, sellPrice, canSellTo, lotSize, hasItems, skillValue,
+import { ITEMS, CAT_NAMES, SHOPS, JOBS, SALVAGE, RECIPES, MODS, slotName, gunMods, weaponOf, WEAPONS, WEAPON_IDS, INTERACT, buyPrice, sellPrice, canSellTo, lotSize, hasItems, skillValue, radCurePrice,
   type ItemCat, type Inv } from '@db/shared';
 import { net } from './net';
 import { NeonPanel, StockPanel } from './baseView';
@@ -53,11 +53,20 @@ function ShopPanel({ id }: { id: string }) {
   const [n, setN] = useState(1);
   if (!def) return null;
   const caps = inv.caps ?? 0, disc = s?.disc ?? 0;
+  const rads = net.vitals.rads, cureCost = radCurePrice(rads, prof, disc);
   const goods = sortIds(Object.keys(s?.items ?? {}).filter(k => (s!.items[k] ?? 0) >= lotSize(k)));
   const mine = sortIds(Object.keys(inv).filter(k => inv[k] >= lotSize(k) && canSellTo(def, k)));
   return (
     <div className="panel hub shop">
       <header>{def.title}<span className="tag warn">ВАШИ КРЫШКИ: {caps}</span></header>
+      {id === 'bint' && (
+        <div className="docbar">
+          <span>☢ ВЫВОД РАДИАЦИИ · у вас {rads} / 1000 рад</span>
+          <button disabled={rads <= 0 || caps < cureCost} onClick={() => net.docCure()}>
+            {rads <= 0 ? 'ВЫ ЧИСТЫ' : `ПРОКАПАТЬ · ${cureCost} КР.`}
+          </button>
+        </div>
+      )}
       <div className="hubcols">
         <div>
           <h4>ПРОДАЁТ{disc ? ` · скидка ${Math.round(disc * 100)}% (спасли караван)` : ''}</h4>

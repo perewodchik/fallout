@@ -5,7 +5,7 @@ import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import type { CharOpts } from './char/character';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { RIDES, WORLD, PS, WEAPONS, LISA, KLOD, SKIN_TONES, levelAt, ceilAt, weaponOf, WEAPON_IDS, GRENADE, skillValue, spreadNow, nadeLaunch, nadeStep, ITEMS, MELEE, KICK, meleeKind, meleeTarget, type Anim, type Box, type RosterEntry, type Look } from '@db/shared';
+import { RIDES, WORLD, PS, WEAPONS, LISA, KLOD, SKIN_TONES, levelAt, ceilAt, weaponOf, WEAPON_IDS, GRENADE, skillValue, spreadNow, nadeLaunch, nadeStep, ITEMS, MELEE, KICK, meleeKind, meleeTarget, radEffects, RAD_GLOW_TIER, type Anim, type Box, type RosterEntry, type Look } from '@db/shared';
 import { build, buildKey, nearPiece, placeNow } from './build';
 import { net, lerpAngle } from './net';
 import { bindInput, look, readSample, onKey, mouse, held } from './input';
@@ -92,7 +92,7 @@ function SunFollow() {
 
 // ——— персонажи ———
 /** Движение для анимации: передаётся через ref, чтобы не перерисовывать React каждый кадр */
-export interface Motion { /** камера вплотную к спине: тело не рисуем */ near?: boolean; anim: Anim; speed: number; facing: number; fp: boolean; state: number; aim: boolean; act?: string; actUntil?: number; actAt?: number; kickAt?: number; strike?: Strike; strikeAt?: number; landAt?: number; landK?: number; moveYaw?: number; pitch?: number; ride?: string; /** в машине: за рулём, сидит, стоит в кузове */ sit?: 'drive' | 'sit' | 'stand'; carried?: boolean; armed?: boolean; /** куда смотрит (точка мира) */ gaze?: THREE.Vector3 | null }
+export interface Motion { /** камера вплотную к спине: тело не рисуем */ near?: boolean; anim: Anim; speed: number; facing: number; fp: boolean; state: number; aim: boolean; act?: string; actUntil?: number; actAt?: number; kickAt?: number; strike?: Strike; strikeAt?: number; landAt?: number; landK?: number; moveYaw?: number; pitch?: number; ride?: string; /** в машине: за рулём, сидит, стоит в кузове */ sit?: 'drive' | 'sit' | 'stand'; carried?: boolean; armed?: boolean; /** куда смотрит (точка мира) */ gaze?: THREE.Vector3 | null; /** сила зелёного свечения радиации 0–1 (при 600+ рад) */ radGlow?: number }
 
 export function pickClip(m: Motion): [string, number, boolean?] {
   if (m.state !== PS.Ok) return ['death', 1, true];                       // лежит (нокдаун) — поза падения
@@ -130,6 +130,7 @@ function Avatar({ entry, motion, self, weapon = '', extra = UNARMED }: { extra?:
     const again = once && m.actAt && m.actAt !== acted.current; if (again) acted.current = m.actAt!;   // серия одинаковых ударов — клип с начала
     if (again) ch.play(clip, { fade: 0.08, once: true, restart: true, speed: 1.7 }); else if (ch.anim !== clip) ch.play(clip, clip === 'jump' ? { fade: 0.07, once: true, offset: 0.1, speed: 1.25 } : { fade: 0.18, once }); else if (!once && clip !== 'jump') ch.speed(THREE.MathUtils.clamp(ts, 0.6, 1.5) * (back ? -1 : 1));
     ch.update(dt);
+    ch.setRad(m.radGlow ?? 0);
     ch.root.rotation.y = lerpAngle(ch.root.rotation.y, m.facing, 1 - Math.exp(-dt * (m.fp || m.aim ? 30 : 12)));
     ch.firstPerson(m.fp || !!m.near);
     // на плече: поза падения уводит таз на метр в сторону — возвращаем его к точке над плечом несущего
@@ -243,6 +244,7 @@ function LocalPlayer() {
     const x = car ? carAt.x : ride ? ride.x : a.x + (b.x - a.x) * alpha + o.x, y = car ? carAt.y : ride ? ride.y : a.y + (b.y - a.y) * alpha + o.y, z = car ? carAt.z : ride ? ride.z : a.z + (b.z - a.z) * alpha + o.z;
     g.current.position.set(x, y, z); if (car) g.current.quaternion.copy(car.pose.tilt); else g.current.quaternion.identity();
     m.sit = car?.sit; m.anim = car ? 'idle' : net.anim; m.speed = car ? 0 : Math.hypot(b.vx, b.vz); m.state = net.vitals.state; m.armed = net.vitals.armed;
+    m.radGlow = net.vitals.rads >= RAD_GLOW_TIER ? Math.min(1, 0.5 + (net.vitals.rads - RAD_GLOW_TIER) / 400) : 0;
     if (weapon !== net.vitals.weapon) setWeapon(net.vitals.weapon);
     const hasStick = (net.inv.items.baton ?? 0) > 0; if (hasStick !== stick) setStick(hasStick);
     if (net.vitals.reloading !== wasReloading.current) { wasReloading.current = net.vitals.reloading; if (net.vitals.reloading) click(pistol.perRound ? 'shell' : 'mag'); else click(pistol.perRound ? 'bolt' : 'mag'); }
@@ -277,6 +279,7 @@ function LocalPlayer() {
     combatUI.scope = !!pistol.scope && net.vitals.armed && zoom.current > 0.85 && ok; if (Math.abs(cam.fov - fov) > 0.05) { cam.fov = fov; cam.updateProjectionMatrix(); }
     camera.rotation.set(look.pitch, look.yaw, 0, 'YXZ');
     if (combatUI.scope) { const k = m.anim === 'crouch' ? 0.4 : 1; camera.rotation.x += Math.sin(now * 1.1) * 0.004 * k; camera.rotation.y += Math.sin(now * 0.7 + 1) * 0.003 * k; }
+    if (radEffects(net.vitals.rads).sway && ok) { camera.rotation.x += Math.sin(now * 1.6) * 0.0045; camera.rotation.y += Math.cos(now * 1.1) * 0.0035; }
     const height = me?.look.height ?? 1;
     vm.on = !drv && (m.fp || !!m.near) && m.state === PS.Ok && !combatUI.scope; vm.baton = stick; vm.weapon = net.vitals.weapon; vm.aim = zoom.current; vm.speed = m.speed; vm.reload = net.vitals.reloading; if (me) { vm.suit = me.look.suit; vm.trim = me.look.trim; }
     if (net.panel?.kind === 'mirror') {   // перед зеркалом камера смотрит на своё лицо (колесо — не нужно: вкладка решает, лицо или весь рост)
@@ -454,6 +457,7 @@ function RemotePlayer({ id }: { id: string }) {
     g.current.position.set(ride ? ride.x : v.x, ride ? ride.y : v.y, ride ? ride.z : v.z);
     if ((v.weapon ?? '') !== weapon) setWeapon(v.weapon ?? '');
     const m = motion.current; m.anim = v.anim; m.state = v.state; m.armed = !!v.armed; m.aim = v.aim || performance.now() / 1000 - lastShot.current < 0.8;
+    const rr = v.rads ?? 0; m.radGlow = rr >= RAD_GLOW_TIER ? Math.min(1, 0.5 + (rr - RAD_GLOW_TIER) / 400) : 0;
     // скорость и направление — по интерполированному пути (снимок несёт только позицию и взгляд)
     if (last.current && dt > 0) {
       const dx = v.x - last.current.x, dz = v.z - last.current.z, sp = Math.hypot(dx, dz) / dt;

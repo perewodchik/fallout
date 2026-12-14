@@ -3,7 +3,7 @@ import type { Profile } from './profile.ts';
 import { PLACE_CONTAINERS, type Town } from './places.ts';
 
 export type ItemCat = 'weapon' | 'aid' | 'ammo' | 'junk' | 'part' | 'key' | 'money';
-export interface ItemDef { id: string; name: string; cat: ItemCat; w: number; price: number; desc: string; heal?: number; healTime?: number }
+export interface ItemDef { id: string; name: string; cat: ItemCat; w: number; price: number; desc: string; heal?: number; healTime?: number; rads?: number; radCure?: number; radCureTime?: number; radShield?: number }
 export const ITEMS: Record<string, ItemDef> = {
   pistol10: { id: 'pistol10', name: 'Пистолет охраны 10мм', cat: 'weapon', w: 2.5, price: 120, desc: 'Табельный пистолет охраны Убежища 67. Надёжный, как смотритель.' },
   ammo10: { id: 'ammo10', name: 'Патроны 10мм', cat: 'ammo', w: 0, price: 2, desc: 'Подбираются сами, когда проходите рядом.' },
@@ -39,7 +39,7 @@ export const ITEMS: Record<string, ItemDef> = {
   toaster: { id: 'toaster', name: 'Тостер', cat: 'junk', w: 1.5, price: 10, desc: 'Разбирается: сталь, медь, пружина.' },
   typewriter: { id: 'typewriter', name: 'Пишущая машинка', cat: 'junk', w: 4, price: 18, desc: 'Разбирается: пружины, винты, сталь.' },
   phone: { id: 'phone', name: 'Телефонный аппарат', cat: 'junk', w: 1.2, price: 12, desc: 'Разбирается: медь, пластмасса, электроника.' },
-  clock: { id: 'clock', name: 'Будильник «Заря»', cat: 'junk', w: 0.5, price: 6, desc: 'Разбирается: пружина, винты.' },
+  clock: { id: 'clock', name: 'Будильник «Заря»', cat: 'junk', w: 0.5, price: 6, desc: 'Стрелки застыли на 9:47. Заводить бесполезно. Разбирается: пружина, винты.' },
   tube_radio: { id: 'tube_radio', name: 'Ламповый приёмник', cat: 'junk', w: 3, price: 25, desc: 'Разбирается: электроника, медь, пластмасса. Вера бы починила.' },
   cleaner: { id: 'cleaner', name: 'Бутыль чистящего средства', cat: 'junk', w: 0.8, price: 8, desc: 'Разбирается: химреактивы, пластмасса.' },
   rags: { id: 'rags', name: 'Тряпьё', cat: 'junk', w: 0.3, price: 2, desc: 'Разбирается: ткань.' },
@@ -56,7 +56,13 @@ export const ITEMS: Record<string, ItemDef> = {
   chem: { id: 'chem', name: 'Химреактивы', cat: 'part', w: 0.2, price: 8, desc: 'Компонент для крафта: химия и гранаты.' },
   // ——— добыча со зверей и машин ———
   venison: { id: 'venison', name: 'Оленина', cat: 'aid', w: 0.5, price: 14, desc: '+25 ХП за 6 с. Жёсткая, но честная.', heal: 25, healTime: 6 },
-  crabmeat: { id: 'crabmeat', name: 'Мясо рака', cat: 'aid', w: 0.6, price: 18, desc: '+35 ХП за 6 с. Светится чуть-чуть.', heal: 35, healTime: 6 },
+  crabmeat: { id: 'crabmeat', name: 'Мясо рака', cat: 'aid', w: 0.6, price: 18, desc: '+35 ХП за 6 с, +15 рад. Лучше пожарить на костре.', heal: 35, healTime: 6, rads: 15 },
+  radshield: { id: 'radshield', name: 'Рад-Щит', cat: 'aid', w: 0.1, price: 60, desc: '+40% защиты от радиации на 3 мин.', radShield: 180 },
+  radaway: { id: 'radaway', name: 'Рад-Вон', cat: 'aid', w: 0.2, price: 80, desc: '−150 рад за 10 с (капельница). Можно вколоть напарнику рядом.', radCure: 150, radCureTime: 10 },
+  dirty_water: { id: 'dirty_water', name: 'Грязная вода', cat: 'aid', w: 0.5, price: 2, desc: '+10 ХП, +10 рад. Можно вскипятить на костре.', heal: 10, healTime: 3, rads: 10 },
+  boiled_water: { id: 'boiled_water', name: 'Кипячёная вода', cat: 'aid', w: 0.5, price: 6, desc: '+12 ХП за 3 с, без радиации.', heal: 12, healTime: 3 },
+  crab_roast: { id: 'crab_roast', name: 'Жареное мясо рака', cat: 'aid', w: 0.5, price: 24, desc: '+45 ХП за 5 с, +5 рад. После костра фонит втрое слабее.', heal: 45, healTime: 5, rads: 5 },
+  venison_roast: { id: 'venison_roast', name: 'Жареная оленина', cat: 'aid', w: 0.5, price: 22, desc: '+40 ХП за 5 с. Горячая и сытная.', heal: 40, healTime: 5 },
   hide: { id: 'hide', name: 'Шкура', cat: 'junk', w: 0.8, price: 9, desc: 'Разбирается: ткань. Бакалейщик берёт с охотой.' },
   servo: { id: 'servo', name: 'Сервопривод «Купол-Строй»', cat: 'junk', w: 1.2, price: 30, desc: 'Разбирается: электроника, пружины, сталь.' },
   // места пустоши (places.ts): ключи и мёд

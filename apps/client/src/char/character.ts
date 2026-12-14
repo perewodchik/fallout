@@ -73,7 +73,7 @@ float n3(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.-2.*f);
 `;
 const HEADER = /* glsl */`
 uniform vec3 uSuit; uniform vec3 uTrim; uniform vec3 uSkin; uniform vec3 uBoot; uniform vec3 uGlove;
-uniform vec2 uNorm; uniform float uGhoul; uniform float uAndroid; uniform float uDirt; uniform float uDebug;
+uniform vec2 uNorm; uniform float uGhoul; uniform float uAndroid; uniform float uDirt; uniform float uDebug; uniform float uRad;
 uniform sampler2D uNumTex; uniform sampler2D uEmblem;
 varying vec3 vBind; varying vec3 vRaw; uniform vec4 uFace; uniform vec4 uFaceAt;
 ${NOISE}float band(float v, float a, float b, float s){ return smoothstep(a-s,a+s,v)*(1.-smoothstep(b-s,b+s,v)); }
@@ -148,7 +148,7 @@ function makeBodyMaterial(src: THREE.MeshStandardMaterial, o: CharOpts, face: Fa
   const u = {
     uSuit: { value: new THREE.Color(o.suit) }, uTrim: { value: new THREE.Color(o.trim) }, uSkin: { value: skinTint(o.skin) },
     uBoot: { value: new THREE.Color('#2a1d14') }, uGlove: { value: new THREE.Color('#2b2a2a') },
-    uNorm: { value: NORM[o.sex] }, uGhoul: { value: o.ghoul ? 1 : 0 }, uAndroid: { value: o.android ? 1 : 0 }, uDirt: { value: o.dirt ?? 0.35 }, uDebug: { value: 0 },
+    uNorm: { value: NORM[o.sex] }, uGhoul: { value: o.ghoul ? 1 : 0 }, uAndroid: { value: o.android ? 1 : 0 }, uDirt: { value: o.dirt ?? 0.35 }, uDebug: { value: 0 }, uRad: { value: 0 },
     uNumTex: { value: numberTexture(o.num) }, uEmblem: { value: emblemTex }, uFace: face.uFace, uFaceAt: face.uFaceAt,
   };
   mat.userData.u = u;
@@ -159,6 +159,7 @@ function makeBodyMaterial(src: THREE.MeshStandardMaterial, o: CharOpts, face: Fa
       .replace('#include <map_fragment>', '#include <map_fragment>\n' + MASKS + COLOR)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.82 - trim * 0.25, suit); roughnessFactor = mix(roughnessFactor, 0.45, boot + belt * 0.5); roughnessFactor = mix(roughnessFactor, 0.95, uGhoul); roughnessFactor = mix(roughnessFactor, 0.22, (1.0 - suit) * uAndroid);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = mix(metalnessFactor, 0.92, (1.0 - suit) * (1.0 - glove) * (1.0 - boot) * uAndroid);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n if (uRad > 0.01) { vec3 vDir = normalize(vViewPosition); float rim = pow(1.0 - max(0.0, dot(normalize(normal), vDir)), 2.2); totalEmissiveRadiance += vec3(0.24, 1.0, 0.2) * rim * uRad * 1.5; }')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(mix(normal, nonPerturbedNormal, suit * (1.0 - uGhoul) * 0.82)); { float near = 1.0 - smoothstep(5.0, 11.0, -vViewPosition.z * -1.0); if (near > 0.0 && uGhoul < 0.5) normal = normalize(mix(normal, clothN(-vViewPosition, normal, clothH(P)), suit * near)); }');
   };
   mat.customProgramCacheKey = () => 'vaultsuit';
@@ -495,6 +496,8 @@ export async function createCharacter(o: CharOpts) {
       if (gun) { handR?.add(gun); gun.visible = !fp; if (fp) gun.traverse(m => { const mm = m as THREE.Mesh; if (mm.isMesh) { const mat = mm.material as THREE.Material; mat.colorWrite = false; mat.depthWrite = false; } }); }
     },
     setDebug(v: boolean) { u.uDebug.value = v ? 1 : 0; },
+    /** Зелёная радиационная кайма (при 600+ рад) */
+    setRad(v: number) { u.uRad.value = Math.max(0, Math.min(1, v)); },
     /** Живое изменение без пересборки модели (редактор). Пол, причёска, борода — только через пересоздание. */
     set(p: Partial<Look>) {
       if (p.suit) u.uSuit.value.set(p.suit);

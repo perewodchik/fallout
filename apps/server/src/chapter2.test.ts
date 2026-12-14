@@ -169,7 +169,7 @@ test('события пустоши: кукла-мина без навыка в�
   assert.ok(m.flags.caravan);
   assert.ok(buyPrice('stim', a.profile, 0.1) < buyPrice('stim', a.profile));
   m.events.start('storm', [506, 32]); run(r, 3.1);
-  assert.ok(a.hp < a.maxHp, 'снаружи — урон'); assert.equal(b.hp, b.maxHp, 'в доме — укрытие');
+  assert.ok(a.rads > 0, 'снаружи — радиация'); assert.equal(b.rads, 0, 'в доме — укрытие');
 });
 
 test('сохранение главы 2: ворота, заказы и моды переживают перезапуск', () => {

@@ -2,10 +2,10 @@
 // Внешность и ПРОФИЛЬ живут у игрока (браузер, экспорт файлом); опыт, уровень и инвентарь — у хоста, чтобы не подделывать.
 import { mkdirSync, readFileSync, writeFileSync, renameSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { ITEMS, MODS, type Inv, type Mods, type JobState, type BaseSave } from '@db/shared';
+import { ITEMS, MODS, RAD_MAX, type Inv, type Mods, type JobState, type BaseSave } from '@db/shared';
 
 export const SAVE_VERSION = 1;
-export interface CharSave { v: number; name: string; xp: number; inv: Inv; looted: string[]; mods?: Mods; /** ствол в руках и патроны в магазинах */ weapon?: string; mags?: Record<string, number>; savedAt: string }
+export interface CharSave { v: number; name: string; xp: number; inv: Inv; looted: string[]; mods?: Mods; /** ствол в руках и патроны в магазинах */ weapon?: string; mags?: Record<string, number>; /** накопленная радиация 0–1000 */ rads?: number; savedAt: string }
 export interface WorldSave { v: number; stage: number; flags: Record<string, boolean>; hvat: string; wipe: number; done: boolean; jobs?: JobState[]; /** база: детали и склад */ base?: BaseSave; savedAt: string }
 
 const okId = (id: unknown): id is string => typeof id === 'string' && /^[a-z0-9-]{8,40}$/i.test(id);
@@ -26,7 +26,7 @@ export class Saves {
     const inv: Inv = {}; for (const [k, n] of Object.entries(c.inv ?? {})) if (ITEMS[k] && Number.isInteger(n) && n > 0) inv[k] = Math.min(n, 9999);
     // моды — только известные и в своём слоте
     const mods: Mods = {}; for (const [slot, id] of Object.entries(c.mods ?? {})) if (MODS[id as string]?.slot === slot) (mods as Record<string, string>)[slot] = id as string;
-    return { ...c, xp: Math.max(0, Math.floor(+c.xp || 0)), inv, looted: Array.isArray(c.looted) ? c.looted.map(String) : [], mods };
+    return { ...c, xp: Math.max(0, Math.floor(+c.xp || 0)), rads: Math.max(0, Math.min(RAD_MAX, Math.round(+(c.rads ?? 0) || 0))), inv, looted: Array.isArray(c.looted) ? c.looted.map(String) : [], mods };
   }
   saveChar(id: unknown, c: Omit<CharSave, 'v' | 'savedAt'>) { if (okId(id)) this.write(join(this.dir, 'characters', `${id}.json`), { v: SAVE_VERSION, ...c, savedAt: new Date().toISOString() }); }
   loadWorld(): WorldSave | null { const w = this.read<WorldSave>(join(this.dir, 'world.json')); return w?.v === SAVE_VERSION ? w : null; }

@@ -1,6 +1,6 @@
 // Браслет «Пульс-3» (Tab): СТАТ, ИНВЕНТАРЬ, ДАННЫЕ, ОТРЯД. Янтарный ЭЛТ-экран в корпусе — как в макете (mockups, экран 5).
 import { useEffect, useState } from 'react';
-import { ITEMS, CAT_NAMES, STATS, SKILLS, STAGES, CH1_LAST, BACKGROUNDS, PS, GIVE_RADIUS, derived, skillValue, xpTotal, healAmount, canGive, giveCount, WEAPONS, type ItemCat } from '@db/shared';
+import { ITEMS, CAT_NAMES, STATS, SKILLS, STAGES, CH1_LAST, BACKGROUNDS, PS, GIVE_RADIUS, derived, skillValue, xpTotal, healAmount, canGive, giveCount, WEAPONS, radEffects, radResist, RAD_MAX, type ItemCat } from '@db/shared';
 import { net } from './net';
 import { useHero } from './hero';
 import { useUI } from './store';
@@ -24,12 +24,12 @@ export function Bracelet() {
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
   });
   const pick = (t: Tab) => { setTab(t); localStorage.setItem('db.pipTab', t); };
-  const me = net.self;
+  const me = net.self, glitch = net.vitals.rads >= 400;
   return (
     <div className="pipwrap">
       <div className="pip">
         <div className="bezel">
-          <div className="crt">
+          <div className={`crt${glitch ? ' rad-glitch' : ''}`}>
             <div className="ptabs">{TABS.map(([t, n]) => <span key={t} className={tab === t ? 'on' : ''} onClick={() => pick(t)}>{n}</span>)}</div>
             {tab === 'stat' && <Stat />}
             {tab === 'inv' && <Inventory />}
@@ -49,16 +49,23 @@ export function Bracelet() {
 function Stat() {
   const p = useHero(s => s.profile), me = net.self, d = derived(p);
   const lvl = me?.level ?? 1, xp = me?.xp ?? 0;
+  const rads = net.vitals.rads, re = radEffects(rads), res = Math.round(radResist(p, { shield: net.vitals.radShield, ribbon: (net.inv.items.silence_ribbon ?? 0) > 0 }) * 100);
+  const pen: string[] = [];
+  if (re.maxHpMul < 1) pen.push(`−${Math.round((1 - re.maxHpMul) * 100)}% макс. ХП`);
+  for (const [k, v] of Object.entries(re.special)) if (v) pen.push(`${v} ${k}`);
+  if (re.sprintCap) pen.push('бег не дольше 3 с');
   return (
     <div className="pbody">
       <div className="pinfo">
         <div className="big">ПРОФИЛЬ</div>
-        <table><tbody>{STATS.map(([k, n]) => <tr key={k}><td>{k} · {n}</td><td>{p.stats[k]}</td></tr>)}</tbody></table>
+        <table><tbody>{STATS.map(([k, n]) => <tr key={k}><td>{k} · {n}</td><td>{p.stats[k]}{re.special[k] ? ` (${re.special[k]})` : ''}</td></tr>)}</tbody></table>
         <p>Уровень {lvl} · опыт {xp - xpTotal(lvl)} / {xpTotal(lvl + 1) - xpTotal(lvl)}</p>
         <table><tbody>
-          <tr><td>Здоровье</td><td>{d.hp}</td></tr><tr><td>Очки действия (Пульс)</td><td>{d.ap}</td></tr>
+          <tr><td>Здоровье</td><td>{Math.round(d.hp * re.maxHpMul)}{re.maxHpMul < 1 ? ` / ${d.hp}` : ''}</td></tr><tr><td>Очки действия (Пульс)</td><td>{d.ap}</td></tr>
           <tr><td>Переносимый вес</td><td>{d.carry} кг</td></tr><tr><td>Крит</td><td>{d.crit}%</td></tr>
+          <tr><td>Радиация</td><td>{rads} / {RAD_MAX} (защита {res}%{net.vitals.radShield ? ', Щит' : ''})</td></tr>
         </tbody></table>
+        {pen.length > 0 && <p>Штрафы: {pen.join(', ')}. Вывести: Рад-Вон или Фельдшер Бинт (Гора Мусора).</p>}
       </div>
       <div className="pinfo">
         <div className="big">НАВЫКИ</div>
@@ -80,7 +87,7 @@ function Inventory() {
     const k = (e: KeyboardEvent) => {
       const cur = ids.includes(sel) ? sel : ids[0], i = ids.indexOf(cur); if (!cur) return;
       if (e.code === 'ArrowDown' || e.code === 'ArrowUp') { e.preventDefault(); setSel(ids[(i + (e.code === 'ArrowDown' ? 1 : -1) + ids.length) % ids.length]); sfx('tick'); }
-      if (e.code === 'Enter') { if (ITEMS[cur].heal) net.useItem(cur); else if (WEAPONS[cur]) net.weapon(cur); }
+      if (e.code === 'Enter') { if (ITEMS[cur].heal || ITEMS[cur].radShield || ITEMS[cur].radCure) net.useItem(cur); else if (WEAPONS[cur]) net.weapon(cur); }
       const d = /^Digit([1-8])$/.exec(e.code); if (d && canSlot(cur)) { setSlot(+d[1], cur); sfx('ui'); upd(n => n + 1); }
     };
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
@@ -90,7 +97,7 @@ function Inventory() {
       <div className="plist inv">
         {CATS.map(c => { const list = ids.filter(id => ITEMS[id].cat === c); if (!list.length) return null; return (
           <div key={c} className="grp"><em>{CAT_NAMES[c]}</em>{list.map(id => (
-            <div key={id} className={it?.id === id ? 'sel' : ''} onClick={() => setSel(id)} onDoubleClick={() => ITEMS[id].heal ? net.useItem(id) : WEAPONS[id] && net.weapon(id)}>
+            <div key={id} className={it?.id === id ? 'sel' : ''} onClick={() => setSel(id)} onDoubleClick={() => (ITEMS[id].heal || ITEMS[id].radShield || ITEMS[id].radCure) ? net.useItem(id) : WEAPONS[id] && net.weapon(id)}>
               <span>{ITEMS[id].name}{id === net.vitals.weapon ? ' (в руках)' : ''}{slotOf(id) ? <span className="slot">[{slotOf(id)}]</span> : null}</span><span>{inv[id]}</span></div>))}</div>); })}
         {!ids.length && <div>Пусто. Обыщите шкафчики и охрану.</div>}
       </div>
@@ -109,8 +116,12 @@ function Inventory() {
               <tr><td>Дальность</td><td>{w.falloff} м полный урон, до {w.range} м</td></tr>
             </>; })()}
             {it.heal && <tr><td>Лечение</td><td>+{healAmount(it, med)} ХП{it.id === 'stim' ? ` (Медицина ${med})` : ''}</td></tr>}
+            {it.rads && <tr><td>Радиация</td><td>+{it.rads} рад</td></tr>}
+            {it.radCure && <tr><td>Выводит</td><td>−{it.radCure} рад за {it.radCureTime ?? 10} с</td></tr>}
+            {it.radShield && <tr><td>Защита</td><td>+40% от радиации ({Math.round(it.radShield / 60)} мин)</td></tr>}
           </tbody></table>
-          {it.heal && <button className="pbtn" disabled={!ok} onClick={() => net.useItem(it.id)}>[ИСПОЛЬЗОВАТЬ]{it.id === 'stim' ? '' : ''}</button>}
+          {(it.heal || it.radShield || it.radCure) && <button className="pbtn" disabled={!ok} onClick={() => net.useItem(it.id)}>[ИСПОЛЬЗОВАТЬ]</button>}
+          {(it.id === 'radaway' || it.id === 'stim') && <Inject id={it.id} />}
           {WEAPONS[it.id] && <button className="pbtn" disabled={!ok || net.vitals.weapon === it.id} onClick={() => net.weapon(it.id)}>[ВЗЯТЬ В РУКИ]</button>}
           {it.id === 'nade' && <p>Бросок — удерживать G (дуга и круг поражения).</p>}
           {canSlot(it.id) && <p>Быстрый слот: нажмите цифру 1–8.</p>}
@@ -174,4 +185,10 @@ function Give({ id }: { id: string }) {
   if (!net.remotes.size) return null;
   if (!near.length) return <p>Передать можно напарнику рядом (до {GIVE_RADIUS} м).</p>;
   return <div className="give">{near.map(r => <button key={r.id} className="pbtn" onClick={() => net.giveItem(id, r.id)}>[ПЕРЕДАТЬ: {net.roster.get(r.id)?.name ?? '?'}{n > 1 ? ` ×${n}` : ''}]</button>)}</div>;
+}
+/** Вколоть Рад-Вон или стимулятор напарнику рядом (до 3 м) */
+function Inject({ id }: { id: string }) {
+  const near = [...net.remotes.values()].filter(r => Math.hypot(r.view.x - net.me.x, r.view.z - net.me.z) <= 3 && r.view.state === PS.Ok);
+  if (!near.length) return null;
+  return <div className="give">{near.map(r => <button key={r.id} className="pbtn" onClick={() => net.injectItem(id, r.id)}>[ВКОЛОТЬ: {net.roster.get(r.id)?.name ?? '?'}]</button>)}</div>;
 }

@@ -4,6 +4,7 @@
 // диалоги, торговцы, контейнеры (свои и чужие), карманы, клетки с пленными, гарнизоны и дороги.
 // Вид — apps/client/src/Places.tsx; кражи и розыск — apps/server/src/Towns.ts. Документы — docs/locations/*.md, docs/systems/crime.md
 import { S } from './stages.ts';
+import { RAD_SPOTS } from './rad.ts';
 import type { Box, BoxKind } from './world.ts';
 import type { Interactable, Npc, NpcLook, DlgNode } from './mission.ts';
 import type { Container } from './items.ts';
@@ -230,6 +231,8 @@ export const PLACE_INTERACT: PlaceUse[] = [
   { id: 'cage_rita', name: 'Клетка: торговка Рита', x: 314, z: 20, r: 1.6, hold: 3, skill: ['Взлом', 25], fallback: { hold: 8, label: 'Сбить замок прикладом', alarm: true }, stages: SURF_ST, place: true, gone: 'freed_rita' },
   // колодец желаний: бросить крышку
   { id: 'wish_well', name: 'Бросить крышку в колодец', x: 325, z: 114.6, r: 1.4, hold: 1, stages: SURF_ST, place: true },
+  // светящиеся лужи: набрать грязной воды во флягу (А1)
+  ...RAD_SPOTS.filter(s => s.kind === 'puddle').map(s => ({ id: `puddle_${s.id}`, name: 'Набрать грязной воды', x: s.x, z: s.z, r: 2.2, hold: 1.2, stages: SURF_ST, place: true })),
 ];
 
 /** Что лежит в карманах (у каждого игрока — своя попытка) */
@@ -251,7 +254,7 @@ export const PLACE_CONTAINERS: Container[] = [
   // Гора Мусора
   { id: 'g_vintik', name: 'Инструментальный ящик Винтика', x: 743.4, z: 50.6, items: { elec: 2, spring: 3, ammo10: 30 }, owner: 'gora' },
   { id: 'g_klepa', name: 'Жестянка Клёпы', x: 758.4, z: 50.6, items: { caps: 40, fuse: 2, copper: 3 }, owner: 'gora' },
-  { id: 'g_clinic', name: 'Аптечный шкаф', x: 754, z: 78.4, items: { stim: 3, bandage: 4, chem: 2 }, owner: 'gora', lock: ['Взлом', 25] },
+  { id: 'g_clinic', name: 'Аптечный шкаф', x: 754, z: 78.4, items: { stim: 3, bandage: 4, chem: 2, radshield: 2, radaway: 1 }, owner: 'gora', lock: ['Взлом', 25] },
   { id: 'g_bar', name: 'Касса «Шестерёнки»', x: 788.6, z: 79, items: { caps: 90, cola: 2 }, owner: 'gora' },
   { id: 'g_safe', name: 'Сейф Головы', x: 815.6, z: 82.4, items: { caps: 150, ammo556: 30, elec: 2, stim: 2 }, owner: 'gora', lock: ['Взлом', 45], key: 'safe_key' },
   { id: 'g_home', name: 'Шкафчик в контейнере', x: 735, z: 86.4, items: { cola: 1, stew: 1, caps: 12 }, owner: 'gora' },
@@ -262,7 +265,7 @@ export const PLACE_CONTAINERS: Container[] = [
   { id: 'h_tr3', name: 'Шкафчик в трейлере', x: 688, z: 134, items: { bandage: 2, rags: 2, phone: 1 } },
   { id: 'h_rita', name: 'Тайник Риты', x: 700, z: 137, items: { caps: 120, hunting: 1, ammo308: 10, stim: 2 }, needs: 'freed_rita' },
   // «Буревестник»
-  { id: 'z_safe', name: 'Сейф с электронным замком', x: 821, z: -28.2, items: { caps: 120, elec: 3, servo: 1, stim: 2, rifle: 1 }, lock: ['Наука', 35] },
+  { id: 'z_safe', name: 'Сейф с электронным замком', x: 821, z: -28.2, items: { caps: 120, elec: 3, servo: 1, stim: 2, rifle: 1, radshield: 2, radaway: 1 }, lock: ['Наука', 35] },
   { id: 'z_cargo1', name: 'Грузовой контейнер «Купол-Строй»', x: 797.6, z: -26, items: { steel: 8, screw: 6, servo: 1 } },
   { id: 'z_cargo2', name: 'Грузовой контейнер «Купол-Строй»', x: 829.6, z: -52, items: { chem: 4, glue: 2, elec: 2, stew: 3 } },
   // Застава Хмыря

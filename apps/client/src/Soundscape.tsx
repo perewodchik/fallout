@@ -1,12 +1,13 @@
 // Звуковая картина: события боя → звуки с расстоянием и стороной, шаги (свои, напарников, врагов), фон места, сердцебиение, сирена и гермодверь.
 import { useEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { ENEMIES, ES, RIDES, PS, S, levelAt, inCave } from '@db/shared';
+import { ENEMIES, ES, RIDES, PS, S, levelAt, inCave, sheltered, inHub, radRate, radEffects, RAD_FRIEND_TIER, RAD_FRIEND_R, RAD_VOICE } from '@db/shared';
 import { net } from './net';
 import { useUI } from './store';
 import { look } from './input';
 import { grunt } from './voice';
 import { sfx, ambience, type Sfx } from './sfx';
+import { tickGeiger, radBeep } from './geiger';
 
 /** Звук из точки мира */
 export function at(name: Sfx, x: number, z: number, vol = 1) {
@@ -18,6 +19,7 @@ const foe = (id: number) => net.enemies.get(id);
 
 export function Soundscape() {
   const walk = useRef(new Map<string | number, { x: number; z: number; d: number }>()), ground = useRef(true), heart = useRef(0), siren = useRef(0), door = useRef(0), lastDoor = useRef(0), stage = useRef(-1), amb = useRef(0);
+  const radWarnAt = useRef(-99), lastRadTier = useRef(0);
   useEffect(() => net.onFx(f => {
     const me = net.id;
     if (f.k === 'hit') {
@@ -44,6 +46,7 @@ export function Soundscape() {
     if (f.k === 'boom') at('boom', f.x, f.z, 1.4);
     if (f.k === 'got' && f.id === me) sfx('pickup');
     if (f.k === 'heal' && f.id === me) sfx('stim');
+    if (f.k === 'rad' && (f.id === me || f.by === me)) sfx(f.what === 'dead' ? 'down' : 'stim');
     if (f.k === 'deny') sfx('deny');
     if (f.k === 'used') sfx('granted');
     if (f.k === 'level' && f.id === me) sfx('level');
@@ -51,7 +54,7 @@ export function Soundscape() {
   }), []);
   useEffect(() => useUI.subscribe((s, p) => { if (s.pip !== p.pip) sfx(s.pip ? 'open' : 'close'); }), []);
   useEffect(() => () => ambience(''), []);
-  useFrame(({ clock }) => {
+  useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime, m = net.me, v = net.vitals;
     // шаги: звук через каждый пройденный шаг
     const tread = (id: string | number, x: number, z: number, stride: number, vol: number, own = false) => {
@@ -71,6 +74,36 @@ export function Soundscape() {
     if (Math.abs(net.door - lastDoor.current) > 0.001) { if (t > door.current) { door.current = t + 4; at('door', 0, -11, 1.6); } if (net.door >= 1 && lastDoor.current < 1) at('clank', 0, -11, 1.8); lastDoor.current = net.door; }
     if (q.stage !== stage.current) { if (stage.current >= 0) sfx('quest'); stage.current = q.stage; }
     if (t > amb.current) { amb.current = t + 0.5; const l = levelAt(m.x); ambience(l === 4 ? 'waste' : l === 3 ? m.z > 11.6 && m.x > 88 ? 'reactor' : 'tech' : inCave(m.z) ? 'cave' : 'vault'); }
+    // счётчик Гейгера: локальный фон + «фон» облучённого напарника рядом (только звук, без дозы)
+    const lv = levelAt(m.x);
+    let rate = radRate(m.x, m.z, { storm: q.ev?.kind === 'storm', sheltered: sheltered(m.x, m.z) || inHub(m.x, m.z), level: lv, reactor: net.reactor != null });
+    let pan = 0;
+    for (const r of net.remotes.values()) {
+      const rw = r.view;
+      if ((rw.rads ?? 0) >= RAD_FRIEND_TIER) {
+        const dx = rw.x - m.x, dz = rw.z - m.z, d = Math.hypot(dx, dz);
+        if (d < RAD_FRIEND_R) {
+          rate += 3.5 * (1 - d / RAD_FRIEND_R);
+          if (d > 0.3) pan = (dx * Math.cos(look.yaw) - dz * Math.sin(look.yaw)) / d;
+        }
+      }
+    }
+    tickGeiger(dt, rate, lv === 4, pan);
+    // голос браслета о радиации (не чаще раза в 30 с)
+    const tier = radEffects(v.rads).tier;
+    if (t - radWarnAt.current > 30) {
+      let msg = '', urgent = false;
+      if (tier >= 3 && lastRadTier.current < 3) { msg = RAD_VOICE.tier3; urgent = true; }
+      else if (tier >= 2 && lastRadTier.current < 2) { msg = RAD_VOICE.tier2; urgent = true; }
+      else if (tier >= 1 && lastRadTier.current < 1) { msg = RAD_VOICE.tier1; }
+      else if (rate >= 2.2) { msg = RAD_VOICE.elevated; }
+      if (msg) {
+        radWarnAt.current = t; radBeep(urgent);
+        useUI.getState().set({ note: `Браслет: ${msg}` });
+        setTimeout(() => { if (useUI.getState().note === `Браслет: ${msg}`) useUI.getState().set({ note: '' }); }, 5000);
+      }
+    }
+    lastRadTier.current = tier;
   });
   return null;
 }
