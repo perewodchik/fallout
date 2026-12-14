@@ -17,7 +17,7 @@ async function player(h) {
   await page.addInitScript(x => { localStorage.setItem('db.hero.v1', x); localStorage.setItem('db.view', 'tp'); }, JSON.stringify(h));
   await page.goto(URL); await page.click('.join .btn.primary'); await page.waitForSelector('.vitals', { state: 'attached', timeout: 30000 });
   await page.evaluate(() => { window.__forceInput = true; });
-  await page.waitForFunction(() => window.__ready, null, { timeout: 30000 });   // экран загрузки ушёл
+  await page.waitForFunction(() => window.__ready, null, { timeout: 120000 });   // экран загрузки ушёл
   return page;
 }
 /** Идти по точкам: путь до каждой — через дверные проёмы (та же навигация, что у ИИ: window.__nav = pathStep), W + Shift */

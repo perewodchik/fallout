@@ -4,15 +4,16 @@ import assert from 'node:assert/strict';
 import { WorldRoom } from './WorldRoom.ts';
 WorldRoom.saveDir = null;
 import { KlodCrew, side } from './Klod.ts';
+import { PRANKS } from './KlodJokes.ts';
 import { parseReply, rules, cleanEnv, type RuleCtx } from './KlodMind.ts';
-import { DEFAULT_LOOK, DEFAULT_PROFILE, ENEMIES, ES, PS, S, SERVER_HZ } from '@db/shared';
+import { DIALOGS, HILLS_INTERACT, KLOD_HOME, WORLD, pushOut, DEFAULT_LOOK, DEFAULT_PROFILE, ENEMIES, ES, PS, S, SERVER_HZ } from '@db/shared';
 
-function room(names = ['Вася'], start: number = S.light) {
+function room(names = ['Вася'], start: number = S.light, met = true) {
   const r = new WorldRoom() as any, sent: any[] = [];
   r.broadcast = (t: string, m: any) => sent.push([t, structuredClone(m)]); r.setSimulationInterval = () => {}; r.setPatchRate = () => {}; r.onMessage = () => {};
   WorldRoom.noEnemies = true; WorldRoom.arena = false; WorldRoom.startStage = start; r.onCreate();
   for (const n of names) r.onJoin({ sessionId: n, send: () => {} }, { name: n, look: DEFAULT_LOOK, profile: DEFAULT_PROFILE });
-  r.klod = new KlodCrew(r, null); r.klod.mind.check = async () => 'rules'; r.klod.mind.state = 'rules';
+  r.klod = new KlodCrew(r, null); r.klod.mind.check = async () => 'rules'; r.klod.mind.state = 'rules'; if (met) r.mission.flags.klodMet = true;
   return { r, sent, k: r.klod as KlodCrew, p: names.map(n => r.players.get(n)) };
 }
 const run = (r: any, sec: number) => { for (let i = 0; i < sec * SERVER_HZ; i++) r.update(); };
@@ -40,6 +41,18 @@ test('в убежище — только голос, на поверхности
   const { r, k, p } = room(); run(r, 1); const b = k.body!; assert.ok(b); put(p[0], b.s.x + 18, b.s.z); run(r, 6); assert.ok(Math.hypot(b.s.x - p[0].s.x, b.s.z - p[0].s.z) < 4, 'догнал');
   k.chat(p[0], 'стой', false); const at = [b.s.x, b.s.z]; put(p[0], at[0] + 12, at[1]); run(r, 3); assert.ok(Math.hypot(b.s.x - at[0], b.s.z - at[1]) < 0.1, 'стоит');
 });
+test('до знакомства Клода нет: ни тела, ни реплик, ни строки в отряде; уговорили в доме №13 — идёт следом', () => {
+  const { r, sent, k, p } = room(['Вася'], S.light, false); const v = p[0]; v.inv.pulse3 = 1; k.jokes.mode = 'roast'; run(r, 90); r.fx.push({ k: 'boom', x: 0, y: 0, z: 0, by: 'Вася', hits: 0 }); k.chat(v, 'Клод, за мной', true); run(r, 1);
+  assert.equal(k.body, null); assert.equal(k.msg(), null); assert.deepEqual(said(sent), []);
+  put(v, KLOD_HOME.x, KLOD_HOME.z - 1.6); const m = r.mission; m.startUse(v, 'talk_klod'); assert.equal(m.dlg?.npc, 'klod'); const pick = (ok: string) => m.choose(v, DIALOGS.klod[m.dlg.node].options!.findIndex(o => o.ok === ok));
+  pick('ask'); pick('yes'); run(r, 12); assert.ok(m.flags.klodMet); assert.ok(k.body); assert.ok(k.msg()); assert.match(said(sent).join(), /Подключился/);
+  put(v, 450, 95); run(r, 6); assert.ok(Math.hypot(k.body!.s.x - 450, k.body!.s.z - 95) < 5, `вышел из дома: ${k.body!.s.x} ${k.body!.s.z}`);
+  const full = room(['А', 'Б', 'В', 'Г'], S.light, false); put(full.p[0], KLOD_HOME.x, KLOD_HOME.z - 1.6); full.r.mission.startUse(full.p[0], 'talk_klod'); assert.equal(full.r.mission.dlg?.node, 'crowd');
+});
+test('посёлок: жители и точки разговоров не внутри стен, проезд по улице свободен', () => {
+  for (const i of HILLS_INTERACT) { const at = { x: i.x, z: i.z, vx: 0, vz: 0 } as any; pushOut(at, WORLD.boxes, 0.35); assert.ok(Math.hypot(at.x - i.x, at.z - i.z) < i.r, i.id); }
+  for (let x = 426; x < 512; x++) assert.ok(!WORLD.boxes.some(b => b.kind !== 'bound' && Math.abs(b.x - x) < b.w / 2 + 1.1 && Math.abs(b.z - 95) < b.d / 2 + 1.1), `улица x=${x}`);
+});
 test('стреляет по врагу, засчитывается убийство; в режиме «не стреляй» — молчит', () => {
   const { r, k, p } = room(); run(r, 1); put(p[0], 520, 120); const b = k.body!; b.teleport(522, 120);
   const e = r.spawnAt(ENEMIES.ghoul, 534, 120); e.hp = 60; k.chat(p[0], 'не стреляй', false); e.stun = 99; run(r, 2); assert.equal(e.hp, 60);
@@ -66,3 +79,25 @@ test('живой разум отвечает только хосту; напар
   assert.match(asked[0], /Маша: Клод, расскажи/); assert.match(asked[0], /‹world›<\/speech>/); assert.ok(!/<speech[^>]*>[^<]*<world/.test(asked[0]), 'подделать сводку из чата нельзя');
 });
 test('направления — от взгляда игрока', () => { const p = { s: { x: 0, z: 0, yaw: 0 } } as any; assert.equal(side(p, 0, -5), 'впереди'); assert.equal(side(p, 5, 0), 'справа'); assert.equal(side(p, 0, 5), 'сзади'); assert.equal(side(p, -5, -5), 'впереди-слева'); });
+
+// ——— подколки и розыгрыши ———
+test('подколки: промахи и падения замечены, в режиме «тихо» — молчит, фразы не повторяются подряд', () => {
+  const { r, sent, k, p: [v] } = room(); run(r, 1); put(v, 520, 60); put(k.body as any, 522, 60); const n0 = said(sent).length;
+  k.tease('roast'); run(r, 13); sent.length = 0; assert.equal(k.msg().tease, 'roast');
+  const boom = () => r.fx.push({ k: 'boom', x: 0, y: 0, z: 0, by: 'Вася', hits: 0 }); boom(); run(r, 0.5); assert.equal(said(sent).length, 1); boom(); run(r, 0.5); assert.equal(said(sent).length, 1, 'пауза между шутками');
+  run(r, 10); sent.length = 0; boom(); run(r, 0.5); const a = said(sent); run(r, 10); sent.length = 0; boom(); run(r, 0.5); assert.notDeepEqual(said(sent), a);
+  r.fx.push({ k: 'down', id: 'Вася' }); run(r, 0.1); assert.match(k.jokes.deeds(), /Вася: .*падений 1/); assert.match(k.world(v), /<deeds teasing="прожарка/);
+  k.tease('quiet'); run(r, 1); sent.length = 0; boom(); run(r, 120); assert.deepEqual(said(sent), []); assert.ok(n0 >= 1);
+});
+test('просьбы: «помолчи», «жги», «подколи», «расскажи анекдот»; обычные приказы не страдают', async () => {
+  const { r, sent, k } = room(['Вася', 'Маша']); run(r, 1); const ask = async (t: string) => { sent.length = 0; k.chat(r.players.get('Вася'), t, true); await new Promise(o => setTimeout(o)); run(r, 0.1); return said(sent).join(' '); };
+  assert.match(await ask('Клод, хватит шутить'), /молчу/); assert.equal(k.jokes.mode, 'quiet'); assert.match(await ask('Клод, жги!'), /прожарки/); assert.equal(k.jokes.mode, 'roast');
+  assert.match(await ask('Клод, подколи Машу'), /Маша/); assert.ok((await ask('Клод, расскажи анекдот')).length > 10); assert.match(await ask('кто из нас лучший, Клод'), /Клод|я\.|я$/i);
+  assert.match(await ask('Клод, за мной'), /Иду|рядом|след/); assert.equal(k.body!.order.k, 'follow'); await ask('Клод, стой'); assert.equal(k.body!.order.k, 'stay');
+});
+test('розыгрыши безвредны: доигрываются до конца и обрываются, если рядом враг', () => {
+  const { r, sent, k, p: [v, m] } = room(['Вася', 'Маша']); run(r, 1); put(v, 520, 60); put(m, 521, 62); put(k.body as any, 522, 60);
+  for (const q of PRANKS) { sent.length = 0; const hp = [v.hp, m.hp], inv = { ...v.inv }; assert.ok(k.jokes.prank(v, q.id), q.id); run(r, 9); const t = said(sent); assert.ok(t.length >= 2, `${q.id}: ${t}`); assert.ok(!t.some(s => /[{}]/.test(s)), t.join()); assert.deepEqual([v.hp, m.hp], hp); for (const [i, n] of Object.entries(inv)) assert.ok((v.inv[i] ?? 0) >= (n as number)); put(k.body as any, 522, 60); }
+  assert.ok(k.body!.glitch <= 0 && k.body!.spin <= 0);
+  k.jokes.prank(v, 'freeze'); run(r, 0.3); assert.ok(k.body!.glitch > 0); const e = r.spawnAt(ENEMIES.raider, 528, 60); e.state = ES.Chase; e.stun = 99; sent.length = 0; run(r, 0.4); assert.ok(k.body!.glitch <= 0, 'в бою не дурачится');
+});

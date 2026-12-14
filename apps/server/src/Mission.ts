@@ -1,7 +1,7 @@
 // Сценарий M01 «Побег из Убежища 67» целиком: серверная (уровень 3) → свои комнаты и медотсек (уровень 2) → путь наверх
 // (лифт, вентиляция с подсадкой или шахта после перегрузки реактора) → код двери → офицер Хват → гермодверь → выход. Чекпоинты, итоги.
 // Данные — packages/shared/src/mission.ts; документ — docs/missions/m01-escape-vault-67.md
-import { INTERACT, STAGES, S, DIALOGS, HVAT_TALK_RADIUS, DOOR_TIME, DOOR_DECAY, DOOR_WAVES, WAVE_SIZE, MISSION_XP, CHECKPOINT, LOUDSPEAKER, ROOM_LOCKERS, ROOM_KIT, NPCS,
+import { INTERACT, STAGES, S, DIALOGS, HVAT_TALK_RADIUS, DOOR_TIME, DOOR_DECAY, DOOR_WAVES, WAVE_SIZE, MISSION_XP, CHECKPOINT, LOUDSPEAKER, ROOM_LOCKERS, ROOM_PIPS, ROOM_KIT, NPCS,
   ENEMIES, EXIT_Z, SOLO_DOOR_K, HACK_TRIES, HACK_LOCKOUT, makePuzzle, hackDuds, likeness, pickZone, levelAt, regionAt, PS, ES, STAT_KEYS, skillValue, setDoorOpen,
   START_INV, START_BG_ITEM, addItems, TURRETS, VACUUM_LINES, REACTOR_TIME, REACTOR_RETRY, CH1_LAST, DIALOGS2, DLG_STARTS, setGateOpen,
   RIDES, PLACE_DIALOGS, type MsgHack, type Interactable, type MsgQuest, type MsgDlg, type DlgCheck, type StatKey, type Inv, type JobState, type BaseSave } from '@db/shared';
@@ -72,7 +72,7 @@ export class Mission {
   spawnPoint(slot: number): [number, number] { const c = CHECKPOINT[Math.min(this.stage, CHECKPOINT.length - 1)]; return c[slot % c.length]; }
   say(who: string, text: string) { this.room.fx.push({ k: 'say', who, text }); }
   /** Вошедший в середине главы (или после перезапуска) получает снаряжение своей комнаты, если оно уже должно у него быть */
-  ensureKit(p: Player) { if (this.stage >= S.med && !p.inv.pistol10) { addItems(p.inv, ROOM_KIT); p.looted.add(ROOM_LOCKERS[p.slot % 4].id); } }
+  ensureKit(p: Player) { if (this.stage >= S.med && !p.inv.pistol10) { addItems(p.inv, ROOM_KIT); p.looted.add(ROOM_LOCKERS[p.slot % 4].id); } if (this.stage >= S.med && !p.inv.pulse3) p.inv.pulse3 = 1; }
 
   /** Для world.json: только то, что переживает перезапуск (враги и дверь — заново с начала стадии, как чекпоинт) */
   saveState() { return { stage: this.stage, flags: this.flags, hvat: this.hvat, wipe: this.wipe, done: !!this.done, jobs: this.eco.saveState(), base: this.room.base.save() }; }
@@ -156,10 +156,11 @@ export class Mission {
   // ——— взаимодействия (удержание E) ———
   find(id: string) { return INTERACT.find(i => i.id === id); }
   canUse(p: Player, it: Interactable): string {
-    if (!it.stages.includes(this.stage)) return it.id === 'lift2' || it.id === 'vent' ? 'Сначала — к доктору Мирскому в медотсек' : 'сейчас не нужно';
+    if (!it.stages.includes(this.stage)) return it.id === 'vent' ? 'Сначала — к доктору Мирскому в медотсек' : 'сейчас не нужно';
     if (it.gone && this.flags[it.gone]) return 'уже не нужно';
-    if (it.needs && !this.flags[it.needs]) return ({ code: 'Сначала добудьте код в офисе смотрителя', unlocked: 'Сначала введите код на терминале двери', keycard: 'Нужна ключ-карта уровня 1 (у доктора)' } as Record<string, string>)[it.needs] ?? 'Нельзя';
-    if (Math.hypot(p.s.x - it.x, p.s.z - it.z) > it.r + 0.4) return 'далеко';
+    if (it.needs && !this.flags[it.needs]) return ({ code: 'Сначала добудьте код в офисе смотрителя', unlocked: 'Сначала введите код на терминале двери', keycard: 'Нужна ключ-карта уровня 1 (у доктора)', cargo: 'Подъёмник обесточен: откройте три вентиля охлаждения в реакторном зале' } as Record<string, string>)[it.needs] ?? 'Нельзя';
+    if (Math.hypot(p.s.x - it.x, p.s.z - it.z) > it.r + 1) return 'далеко';
+    if (it.id === 'cargo3' && !this.flags.keycard) return 'Подъёмник просит ключ-карту уровня 1 — она у доктора Мирского в медотсеке';
     if (it.id === 'hvat' && this.hvat !== 'idle') return 'уже не до разговоров';
     if (it.npc && this.dlg) return 'уже разговаривают';
     if (it.id === 'vacuum') { const v = this.vacuum(); if (!v || v.ally || v.off) return 'сейчас не нужно'; }
@@ -235,8 +236,7 @@ export class Mission {
       this.setStage(S.hvat);
     }
     if (it.id === 'door_term') { this.flags.unlocked = true; this.say('Терминал', 'КОД ПРИНЯТ. ГЕРМОДВЕРЬ: РУЧНОЙ ПРИВОД. ТРЕБУЕТСЯ УДЕРЖАНИЕ РЫЧАГА.'); this.sync(); }
-    if (it.id === 'lift2') this.travel(p, it);
-    if (it.id === 'vent') this.travel(p, it);
+    if (RIDES[it.id]) { this.travel(p, it); return; }
     if (it.id === 'turret_term') {
       this.flags.turrets = true;
       for (const e of this.room.enemies) if (e.def.id === 'turret' && e.state !== ES.Dead) { e.ally = true; e.passive = false; e.owner = p.id; e.target = ''; }
@@ -249,10 +249,22 @@ export class Mission {
       else { v.ally = true; v.owner = p.id; this.flags.vacuumAlly = true; this.say('Пылесос', VACUUM_LINES.hacked); this.room.giveXp(25, 'Взлом робота'); }
       this.sync();
     }
+    if (it.id === 'fire') { this.flags.fireOut = true; this.say(p.name, 'Потушено. Дым уходит — можно дышать.'); this.room.giveXp(15, 'Пожар в серверной'); this.sync(); }
+    if (it.id === 'guardian_log') {
+      this.flags.log = true; this.room.giveXp(30, 'Журнал «Опекуна»');
+      this.say('Опекун', 'ЗАПИСЬ 25 550. СНАРУЖИ: ВОЗДУХ — НОРМА. ФОН — НОРМА. ПРИКАЗ СМОТРИТЕЛЯ: ЖИТЕЛЯМ НЕ СООБЩАТЬ.');
+      this.say(p.name, 'Наверху можно жить. И давно. А нам врали — каждый день.'); this.sync();
+    }
+    if (it.id.startsWith('valve_')) {
+      this.flags[it.id] = true; const n = ['valve_w', 'valve_s', 'valve_e'].filter(v => this.flags[v]).length;
+      if (n < 3) this.say('Реакторная', `Контур ${n} из 3 открыт. Давление растёт.`);
+      else { this.flags.cargo = true; this.say('Реакторная', 'Турбины на рабочем ходу. ГРУЗОВОЙ ПОДЪЁМНИК: ПИТАНИЕ ЕСТЬ.'); this.room.giveXp(40, 'Питание подъёмника'); }
+      this.sync();
+    }
     if (it.id === 'reactor_term') {
-      this.flags.reactor = true; this.reactorAt = this.t + REACTOR_TIME;
+      this.flags.reactor = this.flags.cargo = true; this.reactorAt = this.t + REACTOR_TIME;
       this.say('Громкоговоритель', 'ВНИМАНИЕ! Перегрузка реактора! Персоналу — эвакуация на уровень 1, охране — обеспечить порядок в коридорах!');
-      this.say(p.name, 'Пять минут до взрыва. Аварийная лестница — в углу зала, бегом наверх!');
+      this.say(p.name, 'Пять минут до взрыва. Грузовой подъёмник за реактором — бегом!');
       this.room.giveXp(40, 'Перегрузка реактора'); this.sync();
     }
   }
@@ -266,6 +278,14 @@ export class Mission {
   travel(p: Player, it: Interactable) {
     if (p.ride) return;
     p.ride = { id: it.id, t: 0, done: false }; p.use = null; p.swing = null; p.s = { ...p.s, vx: 0, vz: 0 }; this.room.fx.push({ k: 'ride', by: p.id, id: it.id });
+  }
+  /** Смена у реактора: появляется один раз, когда кто-то впервые входит в зал */
+  reactorCrew() {
+    if (this.flags.hall3 || this.stage > CH1_LAST) return;
+    const p = [...this.room.players.values()].find(p => p.state === PS.Ok && !p.ride && levelAt(p.s.x) === 3 && p.s.z > 17.8); if (!p) return;
+    this.flags.hall3 = true; const armed = p.inv.pistol10 > 0, n = Math.max(2, Math.round(2 * this.room.scale()[1]));   // пока у отряда нет оружия — с дубинками
+    for (const [x, z] of ([[91, 36.5], [99, 34.5], [86.5, 29.5], [103, 37]] as [number, number][]).slice(0, n + (armed ? 1 : 0))) this.room.spawnAt(armed && x !== 99 ? ENEMIES.guard : ENEMIES.guardb, x, z);
+    this.say('Инженер', 'Посторонние в реакторном! Не стрелять в бассейн!'); this.sync();
   }
   updateRide(p: Player) {
     const r = p.ride; if (!r) return;
@@ -288,8 +308,8 @@ export class Mission {
       if (!this.flags.ladder) { this.flags.ladder = true; this.flags.path = true; this.say(p.name, 'Я наверху! Сбрасываю лестницу — лезьте.'); this.room.giveXp(30, 'Путь через вентиляцию'); }
       if (this.stage === S.path) this.setStage(S.code); else this.sync();
     }
-    if (it.id === 'reactor_ladder') {
-      if (!this.flags.path) { this.flags.path = true; this.say(p.name, 'Пост охраны пуст — все на эвакуации. Отлично.'); this.room.giveXp(30, 'Путь через реактор'); }
+    if (it.id === 'cargo3') {
+      if (!this.flags.path) { this.flags.path = true; this.say(p.name, this.flags.reactor ? 'Пост охраны пуст — все на эвакуации. Отлично.' : 'Грузовой выход прямо в посту охраны. Нас здесь не ждали.'); this.room.giveXp(30, 'Путь через реактор'); }
       if (this.stage === S.path) this.setStage(S.code); else this.sync();
     }
   }
@@ -305,6 +325,12 @@ export class Mission {
   }
   /** Свой шкафчик в комнате жилого уровня: пистолет, патроны, стимулятор. Чужой — «это не ваша комната» */
   roomLocker(p: Player, id: string): boolean {
+    const b = ROOM_PIPS.find(b => b.id === id);
+    if (b) {
+      if (Math.hypot(p.s.x - b.x, p.s.z - b.z) > 2.2 || p.inv.pulse3) return true;
+      if (b.slot !== p.slot % 4) { this.room.fx.push({ k: 'deny', id, text: 'Это браслет напарника — он настроен на чужой пульс. Ваш — в вашей комнате' }); return true; }
+      this.room.give(p, { pulse3: 1 }, 'стол'); this.room.sendRoster(); return true;
+    }
     const l = ROOM_LOCKERS.find(l => l.id === id); if (!l) return false;
     if (Math.hypot(p.s.x - l.x, p.s.z - l.z) > 2) return true;
     if (l.slot !== p.slot % 4) { this.room.fx.push({ k: 'deny', id, text: 'Это не ваша комната — ваш шкафчик: ' + ROOM_LOCKERS[p.slot % 4].name.replace('Шкафчик в комнате ', '') }); return true; }
@@ -397,7 +423,7 @@ export class Mission {
     }
     if (o.check) { const c = this.checks().find(c => c.i === i)!; ok = c.ok; who = c.who; next = ok ? o.ok : (o.fail ?? o.ok); }
     d.node = next; d.result = { i, ok, who };
-    if (tree[next].end) d.endAt = this.t + 4;   // дать прочитать ответ
+    if (tree[next].end) d.endAt = this.t + (d.npc === 'klod' ? 7 : 4);   // дать прочитать ответ
     this.sendDlg();
   }
   endDialog() {
@@ -468,13 +494,14 @@ export class Mission {
       const sp = r.players.get(this.dlg.speaker), at = this.npcPos(this.dlg.npc);
       if (!sp || sp.state !== PS.Ok || (at && Math.hypot(sp.s.x - at[0], sp.s.z - at[1]) > TALK_LEAVE)) { this.dlg = null; this.sendDlg(); this.sync(); }
     }
+    this.reactorCrew();
     const alive = [...r.players.values()].filter(p => p.state === PS.Ok);
     if (this.stage === S.alarm) {
       // дым в серверной: через 40 с начинает жечь (2 ХП в секунду) — не задерживаться
-      if (this.stageT > 40 && (this.smokeT += DT) >= 1) { this.smokeT = 0; for (const p of alive) if (regionAt(p.s.x, p.s.z)?.id === 'server') r.hurt(p, 2, -1); }
+      if (this.stageT > 40 && !this.flags.fireOut && (this.smokeT += DT) >= 1) { this.smokeT = 0; for (const p of alive) if (regionAt(p.s.x, p.s.z)?.id === 'server') r.hurt(p, 2, -1); }
       if (alive.length && alive.every(p => levelAt(p.s.x) === 2)) this.setStage(S.rooms);
     }
-    if (this.stage === S.rooms && r.players.size && [...r.players.values()].every(p => p.inv.pistol10 > 0)) this.setStage(S.med);
+    if (this.stage === S.rooms && r.players.size && [...r.players.values()].every(p => p.inv.pistol10 > 0 && p.inv.pulse3 > 0)) this.setStage(S.med);
     // гермодверь: открывается, пока рычаг держат; без рычага — закрывается; волны охраны на порогах
     if (this.stage === S.door) {
       const held = this.wedge || [...r.players.values()].some(p => p.use?.id === 'lever');
@@ -533,7 +560,7 @@ export class Mission {
     this.eco = new Economy(this, r); this.events = new Events(this, r); this.wild = new Wildlife(r); this.towns = new Towns(this, r);
     r.enemies = []; r.nades = [];
     r.drops = []; r.sendDrops();
-    for (const p of r.players.values()) { p.inv = chapterStartInv(p.profile.bg); p.looted.clear(); p.weapon = ''; p.mags = {}; p.ammo = 0; r.respawn(p); r.sendInv(p); }
+    for (const p of r.players.values()) { p.inv = chapterStartInv(p.profile.bg); p.looted.clear(); p.weapon = ''; p.mags = {}; p.ammo = 0; r.respawn(p); r.sendInv(p); } r.sendRoster();
     this.sendDlg(); this.setStage(S.alarm);
   }
 }

@@ -16,6 +16,7 @@ import { useCharacter } from './char/useCharacter';
 import { textTexture } from './Level';
 import { Html } from '@react-three/drei';
 import { Places, isPlaceBox } from './Places';
+import { Hills } from './Hills';
 
 const ASSETS = `${import.meta.env.BASE_URL}assets/`;
 const texLoader = new THREE.TextureLoader();
@@ -201,7 +202,7 @@ function Props() {
       <Inst name="portable_generator" list={[[508.8, -106.4, 0.6, 1], [519.5, -120.5, 0, 1]]} />
       <Inst name="worn_metal_rack" list={[[493.2, -77.6, Math.PI / 2, 1], [508.8, -126, -Math.PI / 2, 1], [523.6, -127, -Math.PI / 2, 1]]} />
       <Inst name="wooden_military_crate" list={[[493.4, -74.2, 1.6, 1], [493.4, -74.2, 1.5, 1, 0.46], [515.5, -128, 0, 1], [520, -128.2, 0.2, 1], [474.4, -45.5, 1, 1], [486, 92.6, 0.3, 1]]} />
-      <Inst name="barrel_03" list={[[491.5, -84, 0, 1], [508.6, -87, 1, 1], [515.2, -101.5, 0, 1], [477.6, -101, 2, 1], [470, -58, 0, 1.2], [461, 95.5, 0, 1.2], [497, 92, 0, 1.2], [502, -30, 0, 1.2]]} />
+      <Inst name="barrel_03" list={[[491.5, -84, 0, 1], [508.6, -87, 1, 1], [515.2, -101.5, 0, 1], [477.6, -101, 2, 1], [470, -58, 0, 1.2], [467, 100.6, 0, 1.2], [497, 92, 0, 1.2], [502, -30, 0, 1.2]]} />
       <Inst name="Barrel_01" list={[[491.6, -98, 0, 1], [508.4, -71.5, 0, 1], [524.2, -123, 0, 1], [479, -131.5, 0, 1]]} />
       <Inst name="wooden_picnic_table" list={[[499.5, -122, 0, 1], [499.5, -112, Math.PI, 1]]} />
       <Inst name="caged_hanging_light" list={[[500, -137, 0, 1, 3.3], [500, -143, 0, 1, 3.3]]} />
@@ -219,7 +220,7 @@ export function Sign({ text, pos, rot = 0, w = 3.6, sub, color = '#e8b83a', bg =
 
 /** Стены поверхности: дома пригорода (крашеный бетон), салун (доски); прочее — по виду коробки */
 function SurfaceBoxes() {
-  const boxes = useMemo(() => WORLD.boxes.filter(b => b.x > 250 && !isPlaceBox(b) && b.kind !== 'bound' && b.kind !== 'water' && b.kind !== 'build' && b.kind !== 'pump'), []);
+  const boxes = useMemo(() => WORLD.boxes.filter(b => b.x > 250 && !isPlaceBox(b) && b.kind !== 'bound' && b.kind !== 'water' && b.kind !== 'build' && b.kind !== 'pump' && b.kind !== 'prop'), []);
   return <>{boxes.map((b, i) => <SBox key={i} b={b} />)}</>;
 }
 const inSaloon = (b: Box) => b.x >= SALOON.x0 - 0.5 && b.x <= SALOON.x1 + 0.5 && b.z >= SALOON.z0 - 0.5 && b.z <= SALOON.z1 + 0.5;
@@ -326,16 +327,12 @@ function Board({ b }: { b: Box }) {
 }
 
 function Houses() {
-  return <>{HOUSES.map((h, i) => {
-    const ruined = !!h.holes?.length, doorZ = h.door === 'n' ? h.z - HOUSE_HALF : h.z + HOUSE_HALF, out = h.door === 'n' ? -1 : 1;
+  return <>{HOUSES.map(h => {
+    const doorZ = h.door === 'n' ? h.z - HOUSE_HALF : h.z + HOUSE_HALF, out = h.door === 'n' ? -1 : 1;
     return (
       <group key={h.n}>
         <mesh rotation-x={-Math.PI / 2} position={[h.x, 0.03, h.z]} receiveShadow material={M.planks()}><planeGeometry args={[HOUSE_HALF * 2, HOUSE_HALF * 2]} /></mesh>
-        {/* крыша: у целых домов — на 2/3 (дыра над чердаком), у разрушенных — обломок */}
-        <mesh position={[h.x - (ruined ? 2.5 : 1.5), 3.45, h.z]} rotation-z={ruined ? 0.25 : 0} material={pbr('rusty_corrugated_iron', 2, { color: '#8a6a5a', metal: 0.4 })} castShadow>
-          <boxGeometry args={[ruined ? 5 : 7.6, 0.1, HOUSE_HALF * 2 + 0.6]} /></mesh>
         <Sign text={`№${h.n}`} pos={[h.x + 1.6, 2.5, doorZ + out * 0.25]} rot={out < 0 ? Math.PI : 0} w={0.9} color="#1b3a73" bg="#e8dcc0" />
-        {i % 2 === 0 && <mesh position={[h.x - 3, 0.5, doorZ + out * 3]} material={M.planks()} castShadow><boxGeometry args={[3, 0.9, 0.08]} /></mesh>}
       </group>
     );
   })}</>;
@@ -439,12 +436,12 @@ function SurfaceNpcs() {
 const NPC_EXTRA = { bracelet: false, weapon: false }, GUARD_EXTRA = { bracelet: false, weapon: true };
 function SNpc({ n }: { n: Npc }) {
   const look = useMemo(() => npcLook(n), [n]);
-  const ch = useCharacter(look, 'idle', n.id.startsWith('guard') || n.id === 'sheriff' ? GUARD_EXTRA : NPC_EXTRA);
+  const ch = useCharacter(look, 'idle', n.id.startsWith('guard') || n.id === 'sheriff' || n.id === 'h_guard' ? GUARD_EXTRA : NPC_EXTRA);
   const [show, setShow] = useState(false), near = useRef(false);
   useFrame((_, dt) => {
     if (!ch) return;
     const talk = !!net.dlg.node && net.dlg.npc === (DLG_OF[n.id] ?? n.id);
-    const clip = talk ? 'talk' : n.id.startsWith('guard') ? 'pistolIdle' : 'idle'; if (ch.anim !== clip) ch.play(clip, { fade: 0.3 });
+    const clip = talk && !n.idle ? 'talk' : n.id.startsWith('guard') || n.id === 'h_guard' ? 'pistolIdle' : n.idle ?? 'idle'; if (ch.anim !== clip) ch.play(clip, { fade: 0.3 });
     moveLips(ch.face, n.name); ch.look(eyesOfNear(n.x, n.z));
     ch.update(dt); ch.root.rotation.y = n.yaw;
     const nn = Math.hypot(net.me.x - n.x, net.me.z - n.z) < 9; if (nn !== near.current) { near.current = nn; setShow(nn); }
@@ -531,7 +528,7 @@ export function Surface() {
       <Water />
       <SurfaceBoxes />
       <Places />
-      <Houses />
+      <Houses /><Hills />
       <Bridge />
       <CaveMouth />
       <Props />

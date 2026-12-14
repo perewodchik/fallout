@@ -1,10 +1,11 @@
 // Сеть клиента: подключение к комнате, предсказание своего движения, сверка со снимками сервера, интерполяция напарников и врагов,
 // стрельба с отметкой времени для лаг-компенсации. Схема и обоснование — docs/03-networking.md
 import { Client, type Room } from '@colyseus/sdk';
-import { PORT, ROOM, WEAPON_IDS, INPUT_DT, INTERP_DELAY_MS, SERVER_HZ, DOWNED_SPEED, CARRY_SPEED, PS, step, spawnState,
+import { getSlots, putSlots, onSlots, type Slots } from './slots';
+import { PORT, ROOM, WEAPON_IDS, INPUT_DT, INTERP_DELAY_MS, INTERP_MAX_MS, SERVER_HZ, DOWNED_SPEED, CARRY_SPEED, PS, step, spawnState,
   CARS, NPCS, carStep, carBlobs, carObstacles, seatPos, levelAt, type CarState, type CarType, type Blob,
   type PState, type Input, type MsgHello, type MsgSnap, type MsgPong, type MsgRoster, type MsgFx, type Fx, type RosterEntry, type JoinOptions, type Anim,
-  type PlayerState, type EnemyState, type MsgQuest, type MsgDlg, type MsgInv, type MsgHack, type MsgPick, type MsgShop, type MsgPanel, type Look, type MsgBase, type MsgKlod, type Piece, type Inv, setBuilt, rideAt, S, CH1_LAST, setDoorOpen, setGateOpen } from '@db/shared';
+  type PlayerState, type EnemyState, type MsgQuest, type MsgDlg, type MsgInv, type MsgHack, type MsgPick, type MsgShop, type MsgPanel, type Look, type MsgBase, type MsgKlod, type KlodTease, type Piece, type Inv, setBuilt, rideAt, S, CH1_LAST, setDoorOpen, setGateOpen } from '@db/shared';
 
 export interface Frame { at: number; x: number; y: number; z: number; yaw: number; anim: Anim; state: number; hp: number; aim: boolean; rv: number; armed?: boolean; weapon?: string }
 export interface Remote { id: string; frames: Frame[]; view: Frame }
@@ -64,6 +65,7 @@ export class Net {
   klod: { frames: Frame[]; view: Frame } | null = null;
   klodState: MsgKlod | null = null;
   /** Фраза отряду; toKlod — сказано прямо Клоду */
+  tease(mode: KlodTease) { this.room.send('tease', { mode }); }
   chat(text: string, toKlod = false) { this.room.send('chat', { text, klod: toKlod }); }
   reactor: number | null = null;
   /** Миссия: стадия, флаги, Хват, итоги; дверь 0–1 — из снимков */
@@ -105,6 +107,9 @@ export class Net {
   private acc = 0;
   private gotFirst = false;
   private clockOffset: number | null = null;   // локальное время прихода минус время тика сервера (мин. оценка)
+  private offs: [number, number][] = []; private wantOffset = 0; private wantDelay = INTERP_DELAY_MS; private slewAt = 0;
+  /** Буфер интерполяции сейчас, мс */
+  delay = INTERP_DELAY_MS;
   private snapTimes: number[] = [];
   private pingTimer = 0;
   private lastRtt = 0;
@@ -113,23 +118,28 @@ export class Net {
   private seated = false;
   private lastFlags = '';
 
-  get id() { return this.room?.sessionId; }
-  get self() { return this.roster.get(this.room?.sessionId); }
+  /** Чей это браслет: на телефоне — id жителя за ПК, в игре — своя сессия */
+  phone = '';
+  get id() { return this.phone || this.room?.sessionId; }
+  get self() { return this.roster.get(this.id); }
+  /** Браслет надет: без него нет ни экрана, ни карты, ни радио */
+  get hasPip() { return !!this.phone || (this.inv.items.pulse3 ?? 0) > 0; }
 
-  async connect(opts: JoinOptions) {
+  async connect(opts: JoinOptions | { pip: string; build?: string }) {
     // повторный вход после «Выйти»: начинаем с чистого листа
     this.remotes.clear(); this.enemies.clear(); this.cars.clear(); this.drive = null; carObstacles.length = 0; this.nades.clear(); this.roster.clear(); this.pending = []; this.outbox = []; this.lastSent = []; this.ackSeq = 0;
-    this.gotFirst = false; this.clockOffset = null; this.offset = { x: 0, y: 0, z: 0 }; this.stats.corrMax = 0;
+    this.gotFirst = false; this.clockOffset = null; this.offs = []; this.offset = { x: 0, y: 0, z: 0 }; this.stats.corrMax = 0;
     const client = new Client(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${serverAddress()}`);
     let resolveHello: (m: MsgHello) => void = () => {};
     const helloP = new Promise<MsgHello>((res) => { resolveHello = res; });
-    this.room = await client.joinOrCreate(ROOM, opts);
-    this.room.onMessage('hello', (m: MsgHello) => { this.hello = m; resolveHello(m); });
+    this.room = 'pip' in opts ? await client.join(ROOM, opts) : await client.joinOrCreate(ROOM, opts);   // телефон сам мир не создаёт
+    this.room.onMessage('hello', (m: MsgHello) => { this.hello = m; this.phone = m.phone ? m.id : ''; resolveHello(m); });
+    this.room.onMessage('slots', (m: Slots) => putSlots(m));
     this.room.onMessage('roster', (m: MsgRoster) => { this.roster = new Map(m.players.map(p => [p.id, p])); this.rosterVersion++; if (m.note) this.onNote(m.note); });
     this.room.onMessage('snap', (m: MsgSnap) => this.onSnap(m));
-    this.room.onMessage('fx', (m: MsgFx) => { for (const f of m.fx) if (f.k === 'ride') { const v = f.by === this.room.sessionId ? this.me : this.remotes.get(f.by)?.view; if (v) this.rides.set(f.by, { id: f.id, at: performance.now(), start: [v.x, v.y, v.z] }); }
+    this.room.onMessage('fx', (m: MsgFx) => { for (const f of m.fx) if (f.k === 'ride') { const v = f.by === this.id ? this.me : this.remotes.get(f.by)?.view; if (v) this.rides.set(f.by, { id: f.id, at: performance.now(), start: [v.x, v.y, v.z] }); }
       for (const f of m.fx) this.fxListeners.forEach(l => l(f)); });
-    this.room.onMessage('klod', (m: MsgKlod) => { this.klodState = m; });
+    this.room.onMessage('klod', (m: MsgKlod | null) => { this.klodState = m; });
     this.room.onMessage('base', (m: MsgBase) => this.onBase(m));
     this.room.onMessage('quest', (m: MsgQuest) => { this.quest = m; this.questVersion++; setDoorOpen(m.stage >= S.exit); setGateOpen(m.stage > CH1_LAST && !!m.flags.gate); });
     this.room.onMessage('panel', (m: MsgPanel) => { this.panel = m; this.questVersion++; });
@@ -146,13 +156,14 @@ export class Net {
     this.room.onLeave((code: number, reason?: string) => { clearInterval(this.pingTimer); this.onLeave(this.leaving ? 'выход' : reason || `соединение закрыто (${code})`); this.leaving = false; });
     this.pingTimer = window.setInterval(() => this.room.send('ping', { t: performance.now() }), 1000);
     this.hello = await Promise.race([helloP, new Promise<never>((_, rej) => setTimeout(() => rej(new Error('сервер не ответил')), 5000))]);
+    if (!this.phone) this.room.send('slots', getSlots());
     return this.hello;
   }
 
   leave() { this.leaving = true; clearInterval(this.pingTimer); this.room?.leave(); }
 
   /** Скорость своего движения: лёжа — ползком, «мёртв» (ждёт возрождения) — стоит */
-  private get mul() { const v = this.vitals; return v.carried || this.rides.has(this.room?.sessionId) ? 0 : v.state === PS.Ok ? (v.carrying ? CARRY_SPEED : this.inv.weight > this.inv.limit ? 0.999 : 1) : v.state === PS.Down ? DOWNED_SPEED : 0; }
+  private get mul() { const v = this.vitals; return v.carried || this.rides.has(this.id) ? 0 : v.state === PS.Ok ? (v.carrying ? CARRY_SPEED : this.inv.weight > this.inv.limit ? 0.999 : 1) : v.state === PS.Down ? DOWNED_SPEED : 0; }
 
   /** Вызывается каждый кадр: шаги предсказания с фиксированным dt = 1/60, отправка пачки вводов. Возвращает alpha для рендера. */
   update(dtSec: number, sample: Sample): number {
@@ -193,9 +204,9 @@ export class Net {
   }
 
   /** Время мира, которое сейчас видит игрок (для лаг-компенсации выстрела) — то же, по которому интерполируются враги */
-  viewTime() { return this.clockOffset === null ? 0 : performance.now() - this.clockOffset - INTERP_DELAY_MS; }
+  viewTime() { return this.clockOffset === null ? 0 : performance.now() - this.clockOffset - this.delay; }
   /** Выстрел: луч первой пули (или дробины) и, у дробовика, направления остальных дробин; w — из какого ствола (смена на лету) */
-  fire(o: [number, number, number], d: [number, number, number], ds?: [number, number, number][], w?: string) { this.room.send('fire', { seq: ++this.fireSeq, o, d, vt: this.viewTime(), ...(ds?.length ? { ds } : {}), ...(w ? { w } : {}) }); }
+  fire(o: [number, number, number], d: [number, number, number], ds?: [number, number, number][], w?: string, h?: ([number, number] | 0)[]) { this.room.send('fire', { seq: ++this.fireSeq, o, d, vt: this.viewTime(), ...(h?.some(Boolean) ? { h } : {}), ...(ds?.length ? { ds } : {}), ...(w ? { w } : {}) }); }
   weapon(id: string) { this.room.send('weapon', { id }); }
   reload() { this.room.send('reload', {}); }
   kick(yaw: number) { this.room.send('kick', { yaw }); }
@@ -227,11 +238,13 @@ export class Net {
     this.stats.tick = m.t; this.door = m.d ?? 0; this.reactor = m.rt ?? null;
     this.snapTimes.push(now); while (this.snapTimes.length && now - this.snapTimes[0] > 1000) this.snapTimes.shift();
     this.stats.snapsPerSec = this.snapTimes.length;
-    // оценка часов сервера: берём минимальную задержку прихода, медленно «отпускаем» вверх (дрейф)
-    const off = now - m.t * TICK_MS;
-    this.clockOffset = this.clockOffset === null || off < this.clockOffset ? off : this.clockOffset + 0.02;
+    // часы сервера: самая быстрая доставка за последние 2 с; буфер — по разбросу доставки. К новым значениям подходим плавно (interpolate)
+    const off = now - m.t * TICK_MS, w = this.offs; w.push([now, off]); while (now - w[0][0] > 2000) w.shift();
+    let lo = Infinity, hi = -Infinity; for (const [, o] of w) { lo = Math.min(lo, o); hi = Math.max(hi, o); }
+    this.wantOffset = lo; this.wantDelay = Math.min(INTERP_MAX_MS, Math.max(INTERP_DELAY_MS, hi - lo + 45));
+    if (this.clockOffset === null || Math.abs(lo - this.clockOffset) > 400) { this.clockOffset = lo; this.delay = this.wantDelay; }
     const at = m.t * TICK_MS;
-    const seenC = new Set<number>(), myId = this.room.sessionId;
+    const seenC = new Set<number>(), myId = this.id;
     for (const [id, type, x, y, z, yaw, vx, vy, vz, steer, nitro, hp, fl, seats] of m.c ?? []) {
       seenC.add(id); const f: CarFrame = { at, x, y, z, yaw, vx, vy, vz, steer, nitro, hp, ground: !!(fl & 1), hand: !!(fl & 2), boost: !!(fl & 4), fire: !!(fl & 8), gas: !!(fl & 16), brake: !!(fl & 32), seats };
       let c = this.cars.get(id); if (!c) { c = { id, type, frames: [], view: { ...f } }; this.cars.set(id, c); }
@@ -254,14 +267,14 @@ export class Net {
     for (const [id, x, y, z, yaw, anim, vx, vy, vz, ground, hp, state, ammo, reloading, revive, timer, aim, ap, nades, pulse, carried, carrying, use, wn] of m.p) {
       const weapon = wn ? WEAPON_IDS[wn - 1] ?? '' : '', armed = !!weapon;
       seen.add(id);
-      if (id === this.room.sessionId) {
+      if (id === this.id) {
         this.vitals = { hp, state, ammo, reloading: !!reloading, revive, timer, ap, nades, pulse: !!pulse, carried: !!carried, carrying: !!carrying, use, armed, weapon };
         const ack = m.acks[id] ?? -1; this.ackSeq = ack;
         let s: PState = { x, y, z, vx, vy, vz, yaw, ground: !!ground };
         this.anim = anim;
         if (carried) { this.pending = []; this.me = this.prev = s; this.offset = { x: 0, y: 0, z: 0 }; this.gotFirst = true; continue; }   // на плече — позиция только с сервера
         if (!this.gotFirst) { this.gotFirst = true; this.me = this.prev = s; this.seq = Math.max(this.seq, ack); this.onFirstSnap(s); continue; }
-        if (seated) { this.pending = this.pending.filter(i => i.seq > ack); if (!this.drive) { this.prev = this.me; this.me = { ...s, yaw: this.me.yaw }; } this.offset = { x: 0, y: 0, z: 0 }; this.seated = true; continue; }
+        if (seated) { this.pending = this.pending.filter(i => i.seq > ack); if (!this.drive || this.phone) { this.prev = this.me; this.me = this.phone ? s : { ...s, yaw: this.me.yaw }; } this.offset = { x: 0, y: 0, z: 0 }; this.seated = true; continue; }
         if (this.seated) { this.seated = false; this.pending = this.pending.filter(i => i.seq > ack); this.me = this.prev = { ...s, yaw: this.me.yaw }; continue; }   // вышел из машины
         // сверка: от состояния сервера заново проигрываем неподтверждённые вводы
         this.pending = this.pending.filter(i => i.seq > ack);
@@ -270,7 +283,7 @@ export class Net {
         this.stats.corr = err; this.stats.corrMax = Math.max(this.stats.corrMax * 0.98, err);
         if (err > 3) { this.offset = { x: 0, y: 0, z: 0 }; }                 // телепорт (возрождение) — без сглаживания
         else if (err > 1e-3) { this.offset.x += dx; this.offset.y += dy; this.offset.z += dz; }
-        s.yaw = this.me.yaw;                                                  // взгляд — всегда свой, без отката
+        if (!this.phone) s.yaw = this.me.yaw;                                                  // взгляд — всегда свой, без отката
         this.prev = { ...s, x: s.x - (this.me.x - this.prev.x), y: s.y - (this.me.y - this.prev.y), z: s.z - (this.me.z - this.prev.z) };
         this.me = s;
         continue;
@@ -313,6 +326,9 @@ export class Net {
   /** Положение напарников и врагов на момент «сейчас − 100 мс» по часам сервера: всегда между двумя настоящими снимками. */
   interpolate() {
     if (this.clockOffset === null) return;
+    // подстройка часов: не быстрее 6% хода — на глаз незаметно, рывков нет
+    const now = performance.now(), m = Math.min(60, now - this.slewAt) * 0.06; this.slewAt = now; const to = (v: number, w: number, k: number) => v + Math.max(-k, Math.min(k, w - v));
+    this.clockOffset = to(this.clockOffset, this.wantOffset, m); this.delay = to(this.delay, this.wantDelay, this.wantDelay > this.delay ? m : m / 6);
     const t = this.viewTime();
     for (const r of this.remotes.values()) interp(r, t);
     for (const e of this.enemies.values()) interp(e, t);
@@ -357,3 +373,4 @@ export type { EnemyState };
 export const net = new Net();
 (window as any).__net = net;   // для автотестов и отладки из консоли
 import('@db/shared').then(m => { (window as any).__nav = m.pathStep; });   // навигация через дверные проёмы — для ботов автотестов
+onSlots(s => net.room?.send('slots', s));   // назначил слот — браслет на другом экране узнаёт сразу

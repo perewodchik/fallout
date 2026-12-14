@@ -9,9 +9,11 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { WORLD, RIDES, S, levelAt, type Box } from '@db/shared';
 import { net } from './net';
+import { RoomPips } from './PipProp';
 import { Inst, type P } from './Surface';
 import { pbr } from './pbr';
 import { lampOf } from './lights';
+import { Reactor, CargoSign, cab } from './Reactor';
 
 const noRay = () => {};
 const FONT = 'Oswald, Bahnschrift, Arial Narrow, sans-serif';
@@ -37,6 +39,7 @@ const tinted = (m: THREE.MeshStandardMaterial, color: string, o: THREE.MeshStand
 function makeMats() {
   return {
     cream: std({ map: paint('#b7ae97', [0]), metalness: 0.15, roughness: 0.62 }), blue: std({ map: paint('#38597a', [0]), metalness: 0.25, roughness: 0.5 }),
+    slab: std({ map: paint('#8c8e88', [0]), metalness: 0.05, roughness: 0.88 }),
     tech: std({ map: paint('#7d8a88', [0]), metalness: 0.3, roughness: 0.58 }), green: std({ map: paint('#3c5a50', [0]), metalness: 0.25, roughness: 0.52 }),
     rib: std({ map: paint('#59646c'), metalness: 0.55, roughness: 0.45 }), dark: std({ color: '#23282c', metalness: 0.6, roughness: 0.5 }), black: std({ color: '#08090a', metalness: 0.2, roughness: 0.9 }),
     yellow: std({ map: paint('#d8a624'), metalness: 0.2, roughness: 0.55 }), hazard: std({ map: hazard(), metalness: 0.2, roughness: 0.6 }), red: std({ map: paint('#9a2a1e'), metalness: 0.3, roughness: 0.5 }),
@@ -52,12 +55,12 @@ function makeMats() {
   };
 }
 let mats: ReturnType<typeof makeMats> | null = null;
-const M = () => mats ??= makeMats();
-type Mat = keyof ReturnType<typeof makeMats>;
-type V3 = [number, number, number];
+export const M = () => mats ??= makeMats();
+export type Mat = keyof ReturnType<typeof makeMats>;
+export type V3 = [number, number, number];
 
 /** Сборщик неподвижной геометрии: сотни коробок и труб → один меш на материал */
-class Build {
+export class Build {
   private parts = new Map<Mat, THREE.BufferGeometry[]>();
   /** top — высота потолка: у пола и под потолком стены темнее (грязь и тень в углах) */
   constructor(private top = 0) {}
@@ -85,38 +88,38 @@ class Build {
     return this;
   }
   sphere(mat: Mat, x: number, y: number, z: number, r: number) { return this.add(mat, new THREE.SphereGeometry(r, 18, 12), [x, y, z]); }
-  torus(mat: Mat, x: number, y: number, z: number, r: number, t: number, rot?: V3, arc = Math.PI * 2) { return this.add(mat, new THREE.TorusGeometry(r, t, 8, 28, arc), [x, y, z], rot); }
+  torus(mat: Mat, x: number, y: number, z: number, r: number, t: number, rot?: V3, arc = Math.PI * 2) { return this.add(mat, new THREE.TorusGeometry(r, t, r > 2 ? 10 : 8, r > 2 ? 72 : r > 1 ? 44 : 28, arc), [x, y, z], rot); }
   meshes() {
     return [...this.parts].map(([k, gs]) => { const m = new THREE.Mesh(mergeGeometries(gs.map(g => { for (const a of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(a)) g.deleteAttribute(a); return g; })), M()[k]); m.castShadow = k !== 'glass' && k !== 'ceil'; m.receiveShadow = true; m.raycast = noRay; return m; });
   }
 }
-function Static({ make, top = 0 }: { make: (b: Build) => void; top?: number }) {
+export function Static({ make, top = 0 }: { make: (b: Build) => void; top?: number }) {
   const ms = useMemo(() => { const b = new Build(top); make(b); return b.meshes(); }, [make, top]);
   useEffect(() => () => ms.forEach(m => m.geometry.dispose()), [ms]);
   return <>{ms.map((m, i) => <primitive key={i} object={m} />)}</>;
 }
 
 // ——— стены ———
-interface Style { h: number; low: Mat; up: Mat; rib: number; dado: number; door: number }
+export interface Style { h: number; low: Mat; up: Mat; rib: number; dado: number; door: number }
 /** Одна стена из столкновений: светлый верх, цветной низ, полоса, плинтус, карниз, рёбра жёсткости */
-function wall(b: Build, w: Box, s: Style) {
+export function wall(b: Build, w: Box, s: Style) {
   const X = w.w >= w.d, len = X ? w.w : w.d, t = X ? w.d : w.w, put = (m: Mat, y: number, h: number, over: number) => b.box(m, w.x, y, w.z, X ? len + (over > 0.04 ? 0 : 0.002) : t + over * 2, h, X ? t + over * 2 : len + (over > 0.04 ? 0 : 0.002));
   put(s.up, s.h / 2, s.h, 0); put(s.low, s.dado / 2, s.dado, 0.03); put('dark', 0.09, 0.18, 0.055); put('yellow', s.dado + 0.04, 0.07, 0.04); put('rib', s.h - 0.14, 0.28, 0.06); if (s.h > 5) { put('rib', 3.55, 0.22, 0.05); put('dark', 3.4, 0.05, 0.06); }
   const n = Math.max(1, Math.round(len / s.rib)); if (len > 1.2) for (let i = 0; i <= n; i++) { const a = Math.max(-len / 2 + 0.08, Math.min(len / 2 - 0.08, -len / 2 + len * i / n)); b.box('rib', w.x + (X ? a : 0), s.h / 2, w.z + (X ? 0 : a), X ? 0.16 : t + 0.16, s.h, X ? t + 0.16 : 0.16); }
 }
 /** Проём: толстая рама, порог с разметкой и стена над ним. axis — вдоль чего идёт стена */
-function doorway(b: Build, x: number, z: number, w: number, axis: 'x' | 'z', s: Style, t = 0.5, H = s.door) {
+export function doorway(b: Build, x: number, z: number, w: number, axis: 'x' | 'z', s: Style, t = 0.5, H = s.door) {
   const X = axis === 'x', B = (m: Mat, a: number, y: number, l: number, h: number, d: number) => b.box(m, x + (X ? a : 0), y, z + (X ? 0 : a), X ? l : d, h, X ? d : l);
   if (s.h > H) B(s.up, 0, (s.h + H) / 2, w, s.h - H, t); B('rib', 0, s.h - 0.14, w, 0.28, t + 0.12);
   for (const k of [-1, 1]) { B('rib', k * (w / 2 - 0.03), H / 2, 0.22, H, t + 0.24); B('hazard', k * (w / 2 - 0.145), 0.8, 0.02, 1.3, t + 0.02); }
   B('rib', 0, H + 0.02, w + 0.16, 0.26, t + 0.24); B('steel', 0, 0.012, w - 0.2, 0.024, t + 0.5); B('hazard', 0, 0.013, w - 0.3, 0.026, 0.12);
 }
 /** Плафон под потолком: корпус, трубка, решётка */
-function tube(b: Build, x: number, y: number, z: number, len = 1.5, alongX = true, mat: Mat = 'lamp') {
+export function tube(b: Build, x: number, y: number, z: number, len = 1.5, alongX = true, mat: Mat = 'lamp') {
   const L = (m: Mat, dy: number, l: number, h: number, d: number, o = 0) => b.box(m, x + (alongX ? 0 : o), y + dy, z + (alongX ? o : 0), alongX ? l : d, h, alongX ? d : l);
   L('rib', -0.03, len + 0.16, 0.06, 0.34); L(mat, -0.085, len, 0.05, 0.12, -0.07); L(mat, -0.085, len, 0.05, 0.12, 0.07); for (const k of [-0.5, 0, 0.5]) b.box('dark', x + (alongX ? k * len : 0), y - 0.09, z + (alongX ? 0 : k * len), alongX ? 0.03 : 0.36, 0.09, alongX ? 0.36 : 0.03);
 }
-const wallsIn = (f: (b: Box) => boolean) => WORLD.boxes.filter(b => b.kind === 'wall' && f(b)).filter((b, i, a) => a.findIndex(o => o.x === b.x && o.z === b.z && o.w === b.w && o.d === b.d) === i);
+export const wallsIn = (f: (b: Box) => boolean) => WORLD.boxes.filter(b => b.kind === 'wall' && f(b)).filter((b, i, a) => a.findIndex(o => o.x === b.x && o.z === b.z && o.w === b.w && o.d === b.d) === i);
 
 // ——— картинки: плакаты, экраны, таблички ———
 /** Плакат «Купол-Строй» с Атомчиком — улыбающимся атомом */
@@ -142,15 +145,15 @@ const screenTex = (i: number, color = '#62ffa0') => canvas(512, 360, g => {
   SCREENS[i].forEach((t, k) => { g.globalAlpha = k ? 0.85 : 1; g.fillText(t, 26, 50 + k * 44); }); g.globalAlpha = 1; g.fillStyle = 'rgba(0,0,0,.28)'; for (let y = 0; y < 360; y += 4) g.fillRect(0, y, 512, 2);
 }, false);
 const cache = new Map<string, THREE.Texture>(); const tex = (k: string, f: () => THREE.Texture) => { if (!cache.has(k)) cache.set(k, f()); return cache.get(k)!; };
-function Poster({ pos, rot = 0, kind, s = 1 }: { pos: V3; rot?: number; kind: number; s?: number }) {
+export function Poster({ pos, rot = 0, kind, s = 1 }: { pos: V3; rot?: number; kind: number; s?: number }) {
   return <mesh position={pos} rotation-y={rot} raycast={noRay}><planeGeometry args={[0.78 * s, 1.1 * s]} /><meshStandardMaterial map={tex('poster' + kind, () => posterTex(kind))} roughness={0.85} polygonOffset polygonOffsetFactor={-2} /></mesh>;
 }
-function Screen({ pos, rot = [0, 0, 0], w = 0.6, h = 0.42, kind = 0, color }: { pos: V3; rot?: V3; w?: number; h?: number; kind?: number; color?: string }) {
+export function Screen({ pos, rot = [0, 0, 0], w = 0.6, h = 0.42, kind = 0, color }: { pos: V3; rot?: V3; w?: number; h?: number; kind?: number; color?: string }) {
   const map = tex(`scr${kind}${color ?? ''}`, () => screenTex(kind, color));
   return <mesh position={pos} rotation={new THREE.Euler(...rot, 'YXZ')} raycast={noRay}><planeGeometry args={[w, h]} /><meshStandardMaterial map={map} emissiveMap={map} emissive="#ffffff" emissiveIntensity={1.5} roughness={0.25} /></mesh>;
 }
 /** Трафарет на полу или стене: стрелка и надпись — куда ведёт проход */
-function Stencil({ text, pos, rot = [-Math.PI / 2, 0, 0], w = 2.2, h = 0.55, arrow = 0, color = '#e0ad2a' }: { text: string; pos: V3; rot?: V3; w?: number; h?: number; arrow?: -1 | 0 | 1; color?: string }) {
+export function Stencil({ text, pos, rot = [-Math.PI / 2, 0, 0], w = 2.2, h = 0.55, arrow = 0, color = '#e0ad2a' }: { text: string; pos: V3; rot?: V3; w?: number; h?: number; arrow?: -1 | 0 | 1; color?: string }) {
   const map = useMemo(() => canvas(1024, Math.round(1024 * h / w), g => {
     const H = g.canvas.height; g.fillStyle = color; g.textBaseline = 'middle'; g.textAlign = 'center'; const aw = arrow ? H * 0.9 : 0, room = 980 - aw; let px = H * 0.72; g.font = `700 ${px}px ${FONT}`; const tw = g.measureText(text).width; if (tw > room) g.font = `700 ${px *= room / tw}px ${FONT}`;
     g.fillText(text, 512 - arrow * aw / 2, H / 2); if (arrow) { g.save(); g.translate(arrow > 0 ? 1010 : 14, H / 2); g.scale(arrow, 1); g.beginPath(); g.moveTo(0, 0); g.lineTo(-H * 0.4, -H * 0.36); g.lineTo(-H * 0.4, -H * 0.13); g.lineTo(-H * 0.8, -H * 0.13); g.lineTo(-H * 0.8, H * 0.13); g.lineTo(-H * 0.4, H * 0.13); g.lineTo(-H * 0.4, H * 0.36); g.fill(); g.restore(); }
@@ -179,8 +182,8 @@ export function Colliders() {
   const ms = useMemo(() => {
     const mat = new THREE.MeshBasicMaterial({ visible: false }), add = (x: number, y: number, z: number, w: number, h: number, d: number) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.updateMatrixWorld(); return m; };
     const out = WORLD.boxes.filter(b => b.x < 250 && !['rock', 'door', 'bound'].includes(b.kind)).map(b => add(b.x, b.h / 2, b.z, b.w, b.h, b.d));
-    for (const [x0, x1, z0, z1, y] of [[-18.5, 18.5, -11.5, 11.5, 7], [-18.5, 18.5, 11.2, 19.8, 3.8], [-7.5, 7.5, -27, -11.2, 6], [67.8, 104.2, 3.8, 14.2, 4.2], [104.2, 109, 8.4, 11.6, 5.6], [87.8, 100.2, 11.5, 20.2, 6.4], [135, 185, -2.2, 9.5, 3.6], [149.8, 170.2, -12.5, -2, 3.6]]) out.push(add((x0 + x1) / 2, y + 0.1, (z0 + z1) / 2, x1 - x0, 0.2, z1 - z0));
-    for (const [x0, x1, z0, z1] of [[-18.5, 18.5, -28, 19.8], [67.8, 105, 3.8, 20.2], [139.6, 185, -12.5, 9.5]]) out.push(add((x0 + x1) / 2, -0.1, (z0 + z1) / 2, x1 - x0, 0.2, z1 - z0));
+    for (const [x0, x1, z0, z1, y] of [[-18.5, 18.5, -11.5, 11.5, 7], [-18.5, 18.5, 11.2, 19.8, 3.8], [-7.5, 7.5, -27, -11.2, 6], [67.8, 104.2, 3.8, 14.2, 4.2], [104.2, 109, 8.4, 11.6, 5.6], [87.8, 100.2, 11.5, 17.4, 4.2], [79.8, 108.2, 17.4, 41.2, 8], [102, 106, 41.2, 44.4, 2.9], [-15.4, -11.6, 19.7, 22.8, 2.9], [-1.6, 1.6, 19.7, 22.2, 2.6], [135, 185, -2.2, 9.5, 3.6], [149.8, 170.2, -12.5, -2, 3.6]]) out.push(add((x0 + x1) / 2, y + 0.1, (z0 + z1) / 2, x1 - x0, 0.2, z1 - z0));
+    for (const [x0, x1, z0, z1] of [[-18.5, 18.5, -28, 22.8], [67.8, 109, 3.8, 44.4], [139.6, 185, -12.5, 9.5]]) out.push(add((x0 + x1) / 2, -0.1, (z0 + z1) / 2, x1 - x0, 0.2, z1 - z0));
     for (const s of [-1, 1]) out.push(add(s * 16.9, 3.75, 0, 2.6, 0.3, 22));   // галереи атриума
     return out;
   }, []);
@@ -188,8 +191,7 @@ export function Colliders() {
 }
 
 // ——————————————————————————————— уровень 3: серверная, тоннель, реактор ———————————————————————————————
-const L3: Style = { h: 4.2, low: 'green', up: 'tech', rib: 2.2, dado: 1.2, door: 2.7 };
-const RX: Style = { ...L3, h: 6.4 };
+export const L3: Style = { h: 4.2, low: 'green', up: 'tech', rib: 2.2, dado: 1.2, door: 2.7 };
 const RACKS: [number, number, number, number][] = [];   // x, z, поворот лица, вид
 for (let i = 0; i < 10; i++) RACKS.push([70.56 + i * 1.12, 4.8, 0, i === 8 ? 2 : i % 3 === 1 ? 1 : 0]);
 for (let i = 0; i < 6; i++) RACKS.push([76.95 + i * 1.06, 13.25, Math.PI, i === 4 ? 1 : 0]);
@@ -197,10 +199,10 @@ const rackLeds: [number, number, number, number][] = [];
 for (const [x, z, r, kind] of RACKS) if (kind !== 2) { const s = r ? -1 : 1; for (let y = 0.42; y < 1.95; y += 0.17) if (kind === 0 || y < 0.9) for (let k = 0; k < 7; k++) if (rnd() < 0.8) rackLeds.push([x - 0.36 + k * 0.065, y, z + s * 0.517, r]); }
 
 function makeTech(b: Build) {
-  for (const w of wallsIn(w => w.x > 60 && w.x < 120)) wall(b, w, w.z > 11.4 && w.x > 87 && w.x < 101 ? RX : w.x > 104.2 ? { ...L3, h: 5.6 } : L3);
+  for (const w of wallsIn(w => w.x > 60 && w.x < 120)) if (w.z < 14.5 && !(w.z === 11.5 && w.x > 87 && w.x < 101 && w.w < 6) && !(w.z > 11.6 && w.x > 85)) wall(b, w, w.x > 104.2 ? { ...L3, h: 5.6 } : L3);
   doorway(b, 84, 10, 2.4, 'z', L3); doorway(b, 94, 11.5, 2.4, 'x', L3); doorway(b, 104, 10, 2.4, 'z', { ...L3, h: 5.6 }, 0.5, 3.78);
-  b.box('floorTech', 94, -0.05, 10, 20.4, 0.1, 3.2, undefined, 1.4); b.box('floorTech', 94, -0.05, 15.75, 12, 0.1, 8.7, undefined, 1.4); b.box('tile', 76, -0.05, 9, 16, 0.1, 10, undefined, 0.8);
-  b.box('ceil', 76, 4.28, 9, 16, 0.16, 10); b.box('ceil', 94, 4.28, 10, 20.4, 0.16, 3.4); b.box('ceil', 94, 6.48, 15.75, 12, 0.16, 8.7);
+  b.box('floorTech', 94, -0.05, 10, 20.4, 0.1, 3.2, undefined, 1.4); b.box('tile', 76, -0.05, 9, 16, 0.1, 10, undefined, 0.8);
+  b.box('ceil', 76, 4.28, 9, 16, 0.16, 10); b.box('ceil', 94, 4.28, 10, 20.4, 0.16, 3.4);
   // ——— серверная: фальшпол с решётками вдоль стоек, обдув снизу светится
   b.box('grate', 75.6, 0.012, 5.75, 11.2, 0.024, 0.55, undefined, 0.5); b.box('grate', 79.6, 0.012, 12.3, 6.4, 0.024, 0.55, undefined, 0.5);
   for (const [x, z, r, kind] of RACKS) {
@@ -236,12 +238,8 @@ function makeTech(b: Build) {
   for (const x of [86.8, 92, 96.2, 101.2]) tube(b, x, 4.19, 10, 1.2);
   // ——— лестница на жилой уровень: ступени, перила, дверь наверху
   stairs(b, 104.5, 10, 2.2, 1, 12, 0.3, 0.2); b.box('steel', 108.4, 2.36, 10, 0.5, 0.1, 2.3); b.box('rib', 108.62, 3.6, 10, 0.1, 2.5, 1.9); b.box('blue', 108.56, 3.5, 10, 0.08, 2.2, 1.5); b.box('hazard', 108.5, 2.6, 10, 0.04, 0.3, 1.5); b.box('lamp', 108.5, 4.85, 10, 0.1, 0.12, 1.3); b.box('ceil', 106.4, 5.68, 10, 4.8, 0.16, 3.3); tube(b, 106, 5.58, 10, 1.3);
-  // ——— реакторный зал
-  for (const x of [88.4, 92, 96, 99.6]) { b.box('rib', x, 3.2, 19.85, 0.3, 6.4, 0.2); b.box('rib', x, 6.25, 15.75, 0.22, 0.3, 8.4); } b.torus('yellow', 94, 0.02, 16.2, 2.6, 0.06, [Math.PI / 2, 0, 0]);
-  for (const [x, z] of [[92.6, 14.8], [95.4, 14.8], [92.6, 17.6], [95.4, 17.6]]) { b.cyl('copper', x, 5.2, z, 0.14, 2.4); b.sphere('copper', x, 4.05, z, 0.16); } b.pipe('copper', 92.6, 14.8, 95.4, 14.8, 4.1, 0.13, false); b.pipe('copper', 92.6, 17.6, 95.4, 17.6, 4.1, 0.13, false); b.pipe('pipe', 88.4, 12.2, 88.4, 19.7, 3.2, 0.2); b.pipe('pipe', 88.4, 12.2, 88.4, 19.7, 2.6, 0.12);
-  for (const x of [90.5, 97.5]) tube(b, x, 6.38, 13.6, 1.5); b.box('tech', 90.6, 0.5, 19.35, 2.4, 1.0, 0.7); b.box('dark', 90.6, 1.06, 19.2, 2.5, 0.05, 0.6, [0.2, 0, 0]); b.box('tech', 90.6, 1.75, 19.66, 2.4, 0.9, 0.16);
-  // аварийная лестница: скобы, дуги безопасности, светящийся люк в потолке
-  shaft(b, 99.3, 18.6, 6.4);
+  // рабочий стол у входа: бобины, журналы
+  b.box('wood', 72.4, 0.8, 12.9, 3, 0.07, 0.7); for (const k of [-1.35, 0, 1.35]) b.box('rib', 72.4 + k, 0.39, 12.9, 0.08, 0.78, 0.6); b.box('tech', 73.3, 0.4, 12.9, 0.8, 0.76, 0.6); for (const [x, y] of [[72.6, 0.86], [72.62, 0.9], [72.58, 0.94]]) b.cyl('black', x, y, 12.85, 0.17, 0.03, undefined, 0.17, 24); for (let i = 0; i < 5; i++) b.box((['red', 'blue', 'leather', 'green', 'yellow'] as Mat[])[i], 73.2 + i * 0.07, 0.98, 12.98, 0.055, 0.28, 0.2);
 }
 /** Бобина с лентой: тёмная намотка, стальной обод, трёхлучевая ступица. s = ±1 — смотрит вдоль z, 0 — на запад */
 function reel(b: Build, x: number, y: number, z: number, s: number, tape: number) {
@@ -255,27 +253,30 @@ function stairs(b: Build, x0: number, z: number, w: number, dir: 1 | -1, n: numb
   for (let i = 0; i < n; i++) { const x = x0 + dir * (i + 0.5) * run, y = up ? (i + 1) * rise : -(i + 1) * Math.abs(rise); b.box('steel', x, y - 0.04, z, run + 0.03, 0.08, w, undefined, 1); b.box('yellow', x - dir * (run / 2 - 0.02) * (up ? 1 : -1), y + 0.003, z, 0.05, 0.02, w); b.box('dark', x + dir * (run / 2 - 0.02), y - Math.abs(rise) / 2 * (up ? 1 : -1) - 0.02, z, 0.03, Math.abs(rise), w); }
   for (const s of [-1, 1]) { const zz = z + s * (w / 2 - 0.04); b.box('dark', mx, my - 0.12, zz, l, 0.3, 0.06, [0, 0, a]); b.cyl('rail', mx, my + 0.95, zz, 0.03, l, [0, 0, a + Math.PI / 2]); for (let i = 0; i <= n; i += 3) b.cyl('rail', x0 + dir * i * run, i * rise + 0.45, zz, 0.02, 1.0); }
 }
-/** Шахта с лестницей у стены и люком в потолке */
-function shaft(b: Build, x: number, z: number, h: number) {
-  for (const y of [2.4, 3.4, 4.4, 5.4]) b.torus('rail', x - 0.32, y, z, 0.5, 0.022, [Math.PI / 2, 0, 0]); for (const k of [-0.5, 0.5]) b.box('rail', x - 0.32 + (k > 0 ? 0 : -0.5), 3.9, z + (k > 0 ? 0.5 : 0), 0.03, 3.1, 0.03); b.box('rail', x - 0.32, 3.9, z - 0.5, 0.03, 3.1, 0.03);
-  b.torus('hazard', x - 0.35, h - 0.06, z, 0.62, 0.09, [Math.PI / 2, 0, 0]); b.cyl('sky', x - 0.35, h - 0.01, z, 0.55, 0.03, undefined, 0.55, 28); b.box('steel', x - 0.35, 0.012, z, 1.3, 0.024, 1.5, undefined, 0.7);
+/** Горящая стойка: языки пламени, пока не потушат */
+function RackFire() {
+  const g = useRef<THREE.Group>(null!), ms = useMemo(() => ['#ff8a20', '#ffc24a', '#ff5a18'].map(c => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending })), []);
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime; g.current.visible = net.quest.stage === S.alarm && !net.quest.flags.fireOut;
+    g.current.children.forEach((m, i) => { const k = Math.sin(t * (7 + i) + i * 2) * 0.5 + 0.5; m.scale.set(0.8 + k * 0.3, 0.7 + k * 0.7, 1); m.position.y = 0.5 + (i % 4) * 0.42 + m.scale.y * 0.2; m.rotation.z = Math.sin(t * 5 + i) * 0.2; });
+  });
+  return <group ref={g} position={[79.52, 0, 5.36]}>{Array.from({ length: 9 }, (_, i) => <mesh key={i} position={[((i * 37) % 10 - 5) * 0.075, 0, (i % 3) * 0.05]} material={ms[i % 3]} raycast={noRay}><coneGeometry args={[0.13, 0.62, 7]} /></mesh>)}</group>;
 }
 
 function Tech() {
   const props = useMemo(() => ({
-    chair: [[70.7, 7.6, -1.2], [70.9, 9.4, -1.9]] as P[], ext: [[83.5, 11.55, -Math.PI / 2], [103.5, 9.15, -Math.PI / 2], [88.5, 19.2, Math.PI / 2]] as P[], cam: [[83.6, 8.5, -2.3, 1, 3.4], [84.5, 9.1, 0.9, 1, 3.4]] as P[],
-    boxes: [[71.2, 13.4, 0.3], [71.6, 13.2, 1.1], [71.35, 13.35, 0.7, 1, 0.34], [98.9, 9.3, 0.4, 1, 1.0]] as P[], cart: [[74.4, 13.0, 0.05, 0.8]] as P[], power: [[86.8, 11.22, Math.PI, 1.6, 1.5], [98.4, 11.22, Math.PI, 1.6, 1.5], [68.3, 5.8, Math.PI / 2, 1.6, 1.6]] as P[], tool: [[81.9, 12.3, 2.6], [89, 13, 1]] as P[], shelf: [[93.9, 19.45, Math.PI]] as P[], truck: [[89.2, 12.4, 0.8]] as P[], lamp: [[84.32, 8.75, Math.PI / 2, 1, 2.3]] as P[], gen: [[98.2, 13.1, -0.4]] as P[], alarm: [[84.28, 11.35, Math.PI / 2, 1.6, 1.5]] as P[],
+    chair: [[70.7, 7.6, -1.2], [70.9, 9.4, -1.9]] as P[], ext: [[83.5, 11.55, -Math.PI / 2], [103.5, 9.15, -Math.PI / 2]] as P[], cam: [[83.6, 8.5, -2.3, 1, 3.4], [84.5, 9.1, 0.9, 1, 3.4]] as P[],
+    boxes: [[71.5, 12.95, 0.3, 0.9, 0.835], [98.9, 9.3, 0.4, 1, 1.0]] as P[], cart: [[75.1, 12.9, 0.05, 0.8]] as P[], power: [[86.8, 11.22, Math.PI, 1.6, 1.5], [98.4, 11.22, Math.PI, 1.6, 1.5], [68.3, 5.8, Math.PI / 2, 1.6, 1.6]] as P[], tool: [[81.9, 12.3, 2.6]] as P[], lamp: [[84.32, 8.75, Math.PI / 2, 1, 2.3]] as P[], alarm: [[84.28, 11.35, Math.PI / 2, 1.6, 1.5]] as P[],
   }), []);
   return (
     <>
       <Static make={makeTech} top={4.2} />
       <Leds at={rackLeds} near={[77, 9]} />
-      <GuardianCore />
+      <GuardianCore /><RackFire /><Reactor />
       <Screen pos={[69.03, 1.18, 7.3]} rot={[0, Math.PI / 2, 0]} kind={1} /><Screen pos={[69.03, 1.18, 8.6]} rot={[0, Math.PI / 2, 0]} kind={0} /><Screen pos={[69.03, 1.18, 9.9]} rot={[0, Math.PI / 2, 0]} kind={2} color="#ffb84a" />
-      <Screen pos={[90.6, 1.75, 19.57]} rot={[0, Math.PI, 0]} w={1.9} h={0.7} kind={1} color="#7fe3ff" />
-      <Inst name="SchoolChair_01" list={props.chair} /><Inst name="korean_fire_extinguisher_01" list={props.ext} /><Inst name="security_camera_01" list={props.cam} /><Inst name="cardboard_box_01" list={props.boxes} /><Inst name="industrial_storage_cart" list={props.cart} /><Inst name="power_box_01" list={props.power} /><Inst name="metal_toolbox" list={props.tool} /><Inst name="steel_frame_shelves_03" list={props.shelf} /><Inst name="hand_truck" list={props.truck} /><Inst name="portable_generator" list={props.gen} /><Inst name="fire_alarm" list={props.alarm} />
+      <Inst name="SchoolChair_01" list={props.chair} /><Inst name="korean_fire_extinguisher_01" list={props.ext} /><Inst name="security_camera_01" list={props.cam} /><Inst name="cardboard_box_01" list={props.boxes} /><Inst name="industrial_storage_cart" list={props.cart} /><Inst name="power_box_01" list={props.power} /><Inst name="metal_toolbox" list={props.tool} /><Inst name="fire_alarm" list={props.alarm} />
       <Poster pos={[68.27, 2.35, 11.6]} rot={Math.PI / 2} kind={0} s={1.15} /><Poster pos={[91.3, 1.95, 11.2]} rot={Math.PI} kind={3} s={0.8} /><Poster pos={[83.73, 2.2, 12.4]} rot={-Math.PI / 2} kind={1} />
-      <Stencil text="ВЫХОД · ЛЕСТНИЦА" pos={[81, 0.03, 10]} w={3.2} h={0.5} arrow={1} /><Stencil text="ЛЕСТНИЦА · УРОВЕНЬ 2" pos={[100.4, 0.03, 10]} w={3.6} h={0.5} arrow={1} /><Stencil text="РЕАКТОР" pos={[94, 0.03, 10.75]} w={1.6} h={0.4} /><Stencil text="2" pos={[108.5, 3.75, 10]} rot={[0, -Math.PI / 2, 0]} w={1} h={1} /><Stencil text="ЛЮК · УРОВЕНЬ 1" pos={[97.9, 0.03, 18.6]} rot={[-Math.PI / 2, 0, 0]} w={1.7} h={0.34} arrow={1} />
+      <Stencil text="ВЫХОД · ЛЕСТНИЦА" pos={[81, 0.03, 10]} w={3.2} h={0.5} arrow={1} /><Stencil text="ЛЕСТНИЦА · УРОВЕНЬ 2" pos={[100.4, 0.03, 10]} w={3.6} h={0.5} arrow={1} /><Stencil text="РЕАКТОР" pos={[94, 0.03, 10.75]} w={1.6} h={0.4} /><Stencil text="2" pos={[108.5, 3.75, 10]} rot={[0, -Math.PI / 2, 0]} w={1} h={1} />
       <Stencil text="03" pos={[84.27, 2.2, 8.2]} rot={[0, Math.PI / 2, 0]} w={0.8} h={0.8} />
       <Beacon pos={[83.6, 3.3, 10]} /><Beacon pos={[94, 3.75, 8.95]} /><Beacon pos={[103.5, 3.45, 8.95]} />
     </>
@@ -300,7 +301,7 @@ function GuardianCore() {
   );
 }
 /** Проблесковый маяк: крутится на тревоге и пока реактор идёт вразнос */
-function Beacon({ pos }: { pos: V3 }) {
+export function Beacon({ pos }: { pos: V3 }) {
   const g = useRef<THREE.Group>(null!), m = useMemo(() => new THREE.MeshStandardMaterial({ color: '#5a0d06', emissive: '#ff2a12', emissiveIntensity: 0 }), []);
   useFrame(({ clock }) => { const on = (net.quest.stage === S.alarm && levelAt(net.me.x) === 3) || net.reactor != null || (net.quest.stage === S.door && net.door > 0.01); g.current.rotation.y = clock.elapsedTime * 6; g.current.children[1].visible = on; m.emissiveIntensity = on ? 2.5 : 0.15; });
   return <group position={pos}><mesh raycast={noRay} material={M().dark}><cylinderGeometry args={[0.13, 0.15, 0.06, 16]} /></mesh><group ref={g}><mesh position-y={0.1} material={m} raycast={noRay}><sphereGeometry args={[0.1, 14, 10]} /></mesh><mesh position={[0, 0.1, 0.9]} rotation-x={-Math.PI / 2} raycast={noRay}><coneGeometry args={[0.5, 1.7, 16, 1, true]} /><meshBasicMaterial color="#ff3018" transparent opacity={0.1} depthWrite={false} side={THREE.DoubleSide} blending={THREE.AdditiveBlending} /></mesh></group></group>;
@@ -351,20 +352,20 @@ function Home() {
       <Poster pos={[148, 1.95, -1.72]} kind={0} /><Poster pos={[156, 1.95, -1.72]} kind={1} /><Poster pos={[164.4, 1.95, -1.72]} kind={2} /><Poster pos={[178.4, 1.95, -1.72]} kind={3} /><Plan pos={[151, 2.0, -1.71]} s={0.75} /><Plan pos={[179.6, 2.0, 1.71]} rot={Math.PI} s={0.75} /><Poster pos={[146.3, 1.9, 7.2]} rot={Math.PI / 2} kind={2} s={0.9} /><Poster pos={[163.7, 1.9, 7.2]} rot={-Math.PI / 2} kind={0} s={0.9} /><Poster pos={[160, 2.1, -11.97]} kind={0} s={1.5} /><Poster pos={[156, 2.0, -11.97]} kind={1} s={1.2} />
       <Screen pos={[173.98, 1.9, 6]} rot={[0, -Math.PI / 2, 0]} w={0.01} h={0.01} /><Screen pos={[150.34, 2.35, -8]} rot={[0, Math.PI / 2, 0]} w={3.9} h={0.85} kind={1} color="#ffcf7a" />
       <Stencil text="ВНИЗ · ТЕХТОННЕЛИ" pos={[142, 0.03, 0]} rot={[-Math.PI / 2, 0, 0]} w={2.8} h={0.46} arrow={-1} /><Stencil text="ЛИФТ · УРОВЕНЬ 1" pos={[179.8, 0.03, 0]} w={2.8} h={0.46} arrow={1} /><Stencil text="3" pos={[135.9, -0.9, 0]} rot={[0, Math.PI / 2, 0]} w={0.9} h={0.9} /><Stencil text="ВЕНТИЛЯЦИЯ" pos={[168.5, 2.88, -11.455]} rot={[0, 0, 0]} w={1.05} h={0.3} /><Stencil text="1" pos={[184.42, 1.75, -0.5]} rot={[0, -Math.PI / 2, 0]} w={0.6} h={0.6} />
-      <VentCover /><VentLadder /><VentCrate /><LiftDoors x={182} z={0} axis="z" open={t => t < 0.35 || t > RIDES.lift2.in} />
+      <RoomPips /><VentCover /><VentLadder /><VentCrate /><LiftDoors x={182} z={0} axis="z" on={['lift2', 'lift1']} open={(t, id) => id === 'lift2' ? t < 0.35 : t > RIDES.lift1.in} />
     </>
   );
 }
 /** Створки лифта: закрываются, когда кабина поехала, и открываются на месте. open(t) — по секундам сцены перехода */
-function LiftDoors({ x, z, axis, open, closed }: { x: number; z: number; axis: 'x' | 'z'; open: (t: number) => boolean; closed?: boolean }) {
-  const a = useRef<THREE.Mesh>(null!), b = useRef<THREE.Mesh>(null!), k = useRef(closed ? 0 : 1);
+export function LiftDoors({ x, z, axis, open, on, wide = 1.1, h = 2.48 }: { x: number; z: number; axis: 'x' | 'z'; open: (t: number, id: string) => boolean; on: string[]; wide?: number; h?: number }) {
+  const a = useRef<THREE.Mesh>(null!), b = useRef<THREE.Mesh>(null!), k = useRef(1);
   useFrame((_, dt) => {
-    let want = !closed; for (const r of net.rides.values()) if (r.id === 'lift2') { const t = (performance.now() - r.at) / 1000; want = open(t); }
-    k.current += Math.max(-dt * 2.2, Math.min(dt * 2.2, (want ? 1 : 0) - k.current)); const e = THREE.MathUtils.smootherstep(k.current, 0, 1) * 1.02, o = 0.55 + e;
+    let want = true; for (const r of net.rides.values()) if (on.includes(r.id)) want = open((performance.now() - r.at) / 1000, r.id) && want;
+    k.current += Math.max(-dt * 2.2, Math.min(dt * 2.2, (want ? 1 : 0) - k.current)); const e = THREE.MathUtils.smootherstep(k.current, 0, 1) * (wide - 0.08), o = wide / 2 + e;
     if (axis === 'z') { a.current.position.z = -o; b.current.position.z = o; } else { a.current.position.x = -o; b.current.position.x = o; }
   });
-  const g: V3 = axis === 'z' ? [0.07, 2.48, 1.1] : [1.1, 2.48, 0.07];
-  return <group position={[x, 1.25, z]}>{[a, b].map((r, i) => <mesh key={i} ref={r} raycast={noRay} material={M().doorLeaf} castShadow receiveShadow><boxGeometry args={g} /></mesh>)}</group>;
+  const g: V3 = axis === 'z' ? [0.07, h, wide] : [wide, h, 0.07];
+  return <group position={[x, h / 2 + 0.01, z]}>{[a, b].map((r, i) => <mesh key={i} ref={r} raycast={noRay} material={M().doorLeaf} castShadow receiveShadow><boxGeometry args={g} /></mesh>)}</group>;
 }
 /** В одиночку подсаживать некому: ящик стоит рядом с вентиляцией и встаёт под неё, когда игрок лезет */
 function VentCrate() {
@@ -386,14 +387,14 @@ function VentCover() {
 const L1: Style = { h: 7, low: 'blue', up: 'cream', rib: 3.7, dado: 1.3, door: 3.1 };
 const LOW1: Style = { ...L1, h: 3.8 };
 function makeEntry(b: Build) {
-  for (const w of wallsIn(w => w.x < 60)) wall(b, w, w.z > 12 ? LOW1 : L1);
+  for (const w of wallsIn(w => w.x < 60 && w.z < 19.6)) wall(b, w, w.z > 12 ? LOW1 : L1);
   for (const x of [-10, 0, 10]) doorway(b, x, 11.25, x ? 2 : 4, 'x', L1);
   // полы: плиты с «ковровой дорожкой» от лифта к двери и кругом в центре
   b.box('tile', 0, -0.05, 0, 36.4, 0.1, 22.4, undefined, 1.2); b.box('tile', 0, -0.05, 15.4, 8.4, 0.1, 8.2, undefined, 1.2); b.box('floorTech', -11.2, -0.05, 15.4, 14, 0.1, 8.2, undefined, 1.4); b.box('wood', 11.2, -0.05, 15.4, 14, 0.1, 8.2); b.box('red', 10, 0.012, 16.6, 5.4, 0.024, 3.6); b.box('yellow', 10, 0.008, 16.6, 5.7, 0.016, 3.9);
   for (const s of [-1, 1]) b.box('yellow', s * 1.6, 0.006, 6.6, 0.1, 0.012, 9); b.box('blue', 0, 0.003, 6.6, 3.1, 0.006, 9); b.cyl('blue', 0, 0.005, -1, 3.4, 0.01, undefined, 3.4, 56); b.add('yellow', new THREE.RingGeometry(3.4, 3.6, 64), [0, 0.012, -1], [-Math.PI / 2, 0, 0]); b.add('yellow', new THREE.RingGeometry(2.6, 2.68, 64), [0, 0.014, -1], [-Math.PI / 2, 0, 0]);
   b.box('ceil', 0, 7.08, 0, 36.6, 0.16, 22.6); b.box('ceil', 0, 3.88, 15.6, 36.6, 0.16, 8.2);
   // колонны: стальной сердечник, бетонная база, капитель и подкосы к балкам
-  for (const x of [-5.5, 5.5]) for (const z of [-4, 4]) { b.box('rib', x, 3.5, z, 0.62, 7, 0.62); b.box('concrete', x, 0.5, z, 0.92, 1.0, 0.92); b.box('hazard', x, 1.06, z, 0.9, 0.14, 0.9); b.box('blue', x, 2, z, 0.7, 1.7, 0.7); for (const k of [-1, 1]) { b.box('rib', x + k * 0.75, 6.2, z, 1.6, 0.16, 0.22, [0, 0, k * 0.75]); b.box('rib', x, 6.2, z + k * 0.75, 0.22, 0.16, 1.6, [-k * 0.75, 0, 0]); } b.box('lamp', x, 2.95, z, 0.74, 0.1, 0.74); }
+  for (const x of [-5.5, 5.5]) for (const z of [-4, 4]) { b.box('rib', x, 3.5, z, 0.62, 7, 0.62); b.box('slab', x, 0.5, z, 0.92, 1.0, 0.92); b.box('hazard', x, 1.06, z, 0.9, 0.14, 0.9); b.box('blue', x, 2, z, 0.7, 1.7, 0.7); for (const k of [-1, 1]) { b.box('rib', x + k * 0.75, 6.2, z, 1.6, 0.16, 0.22, [0, 0, k * 0.75]); b.box('rib', x, 6.2, z + k * 0.75, 0.22, 0.16, 1.6, [-k * 0.75, 0, 0]); } b.box('lamp', x, 2.95, z, 0.74, 0.1, 0.74); }
   for (const z of [-8, -4, 0, 4, 8]) { b.box('rib', 0, 6.78, z, 36, 0.4, 0.26); b.box('dark', 0, 6.56, z, 36, 0.05, 0.4); } for (const x of [-11, -5.5, 5.5, 11]) b.box('rib', x, 6.85, 0, 0.22, 0.26, 22);
   // «купол»: световой фонарь над центром — эмблема «Купол-Строй»
   for (const [r, y] of [[3.5, 6.5], [2.4, 6.75], [1.2, 6.9]]) b.torus('rib', 0, y, -1, r, 0.1, [Math.PI / 2, 0, 0]); for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; b.box('rib', Math.sin(a) * 2.3, 6.72, -1 + Math.cos(a) * 2.3, 0.08, 0.1, 2.5, [0.18, a, 0]); } b.torus('lamp', 0, 6.42, -1, 3.2, 0.07, [Math.PI / 2, 0, 0]); b.cyl('lamp', 0, 6.95, -1, 1.1, 0.04, undefined, 1.1, 32);
@@ -410,30 +411,36 @@ function makeEntry(b: Build) {
   for (const x of [-5.5, 5.5]) for (const s of [-1, 1]) { b.box('wood', x, 0.45, 4 + s * 0.68, 1.6, 0.06, 0.4); for (const k of [-0.6, 0.6]) b.box('rib', x + k, 0.22, 4 + s * 0.68, 0.06, 0.44, 0.34); }
   // ящики-укрытия: армейские, с обвязкой
   for (const c of WORLD.boxes.filter(c => c.kind === 'crate' && c.x < 60)) { b.box('green', c.x, c.h / 2, c.z, c.w, c.h, c.d); for (const y of [0.06, c.h - 0.05]) b.box('rib', c.x, y, c.z, c.w + 0.05, 0.1, c.d + 0.05); for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.box('rib', c.x + sx * (c.w / 2 - 0.03), c.h / 2, c.z + sz * (c.d / 2 - 0.03), 0.1, c.h, 0.1); b.box('yellow', c.x, c.h * 0.6, c.z, c.w + 0.012, 0.08, c.d + 0.012); }
+  // шкафы с костюмами химзащиты у двери, автоматы с газировкой, столики с шашками, доска объявлений, фонтанчик
+  b.box('rib', -7, 1.1, -10.72, 2.5, 2.2, 0.5); for (let i = 0; i < 3; i++) { const x = -7.8 + i * 0.8; b.box('black', x, 1.12, -10.46, 0.7, 1.96, 0.02); b.box('yellow', x, 1.05, -10.43, 0.46, 1.1, 0.06); for (const k of [-0.15, 0.15]) b.box('yellow', x + k, 0.4, -10.43, 0.17, 0.5, 0.06); b.sphere('yellow', x, 1.78, -10.4, 0.16); b.box('dark', x, 1.78, -10.26, 0.2, 0.12, 0.04); b.box('glass', x, 1.12, -10.4, 0.72, 2.0, 0.02); } b.box('hazard', -7, 2.28, -10.6, 2.5, 0.14, 0.3);
+  for (const [z, m] of [[-1.2, 'red'], [0.2, 'blue']] as [number, Mat][]) { b.box(m, 17.45, 1.05, z, 0.8, 2.1, 1.1); b.box('cold', 17.04, 1.45, z - 0.14, 0.03, 0.95, 0.66); for (let i = 0; i < 12; i++) b.cyl((['red', 'copper', 'green', 'yellow'] as Mat[])[i % 4], 17.0, 1.1 + Math.floor(i / 4) * 0.31, z - 0.38 + (i % 4) * 0.16, 0.045, 0.2); b.box('dark', 17.04, 1.4, z + 0.36, 0.03, 0.5, 0.2); b.box('black', 17.03, 0.42, z - 0.1, 0.03, 0.26, 0.7); b.box('lamp', 17.04, 2.0, z, 0.03, 0.14, 0.96); }
+  for (const [x, z] of [[9.5, 7.4], [-8.8, 6.6]]) { b.cyl('white', x, 0.76, z, 0.6, 0.06, undefined, 0.6, 32); b.cyl('rib', x, 0.38, z, 0.06, 0.74); b.cyl('rib', x, 0.03, z, 0.34, 0.06, undefined, 0.3, 24); b.box('checker', x, 0.8, z, 0.44, 0.02, 0.44, undefined, 0.22); for (let i = 0; i < 9; i++) b.cyl(i % 2 ? 'red' : 'black', x - 0.16 + (i % 3) * 0.16, 0.82, z - 0.16 + Math.floor(i / 3) * 0.16, 0.03, 0.02); }
+  b.box('wood', -17.95, 1.9, 2.6, 0.06, 1.5, 2.6); b.box('rib', -17.9, 2.68, 2.6, 0.1, 0.08, 2.7); b.box('rib', -17.9, 1.12, 2.6, 0.1, 0.08, 2.7); for (let i = 0; i < 14; i++) b.box((['white', 'cream', 'yellow', 'cloth'] as Mat[])[i % 4], -17.9, 1.45 + (i % 3) * 0.42 + rnd() * 0.08, 1.55 + (i % 7) * 0.34, 0.012, 0.3, 0.22, [rnd() * 0.2 - 0.1, 0, 0]);
+  b.box('tech', -17.75, 0.5, 5.2, 0.5, 1.0, 0.6); b.box('steel', -17.75, 1.02, 5.2, 0.52, 0.06, 0.62); b.cyl('rail', -17.8, 1.16, 5.2, 0.02, 0.24);
   // терминалы у боковых стен и пульт с рычагом у двери
   for (const [x, z, s] of [[-17.6, -2, 1], [17.6, -6, -1]]) { b.box('tech', x, 0.55, z, 0.8, 1.1, 1.2); b.box('dark', x + s * 0.02, 1.12, z, 0.86, 0.06, 1.26); b.box('tech', x - s * 0.12, 1.5, z, 0.5, 0.72, 1.0); b.box('dark', x + s * 0.14, 1.5, z, 0.04, 0.6, 0.86); b.box('dark', x + s * 0.28, 1.17, z, 0.26, 0.04, 0.8, [0, 0, -s * 0.15]); b.box('amber', x - s * 0.12, 1.92, z, 0.12, 0.1, 0.12); }
   b.box('tech', 4.6, 0.6, -9.8, 1.1, 1.2, 0.7); b.box('hazard', 4.6, 0.16, -9.8, 1.14, 0.3, 0.74); b.box('dark', 4.6, 1.23, -9.8, 1.2, 0.06, 0.8); b.box('dark', 4.35, 1.42, -10, 0.5, 0.36, 0.1, [-0.4, 0, 0]); b.box('rib', 4.95, 1.28, -9.75, 0.2, 0.1, 0.4);
-  // рама гермодвери: бетонный портал, рельс, ригели, гидравлика, отбойники
-  for (const s of [-1, 1]) { b.box('concrete', s * 4.25, 3.5, -10.75, 1.1, 7, 0.7); b.box('hazard', s * 3.75, 1.2, -10.52, 0.14, 2.4, 0.3); b.cyl('copper', s * 4.3, 3.1, -10.25, 0.12, 3.2); b.cyl('rib', s * 4.3, 1.2, -10.25, 0.18, 1.6); b.box('rib', s * 4.3, 4.8, -10.35, 0.44, 0.3, 0.4); for (const y of [2.2, 3.3, 4.4]) b.cyl('steel', s * 3.62, y, -10.6, 0.13, 0.5, [0, 0, Math.PI / 2]); } b.box('concrete', 0, 6.75, -10.75, 9.6, 0.5, 0.7); b.box('rib', -3.6, 0.04, -11.62, 14.6, 0.08, 0.5); b.box('hazard', 0, 0.014, -9.9, 7, 0.028, 0.5); b.torus('rib', 0, 3.3, -10.72, 3.42, 0.17);
+  // пилоны по бокам портала двери (сам портал — VaultDoor.tsx), балка над ним, разметка
+  for (const s of [-1, 1]) { b.box('slab', s * 4.95, 3.5, -10.72, 0.7, 7, 0.75); b.box('hazard', s * 4.95, 0.7, -10.32, 0.7, 1.4, 0.06); b.cyl('copper', s * 4.95, 3.4, -10.2, 0.1, 3.6); b.cyl('rib', s * 4.95, 1.7, -10.2, 0.16, 1.5); b.box('rib', s * 4.95, 5.2, -10.28, 0.5, 0.3, 0.34); } b.box('hazard', 0, 0.014, -9.9, 7, 0.028, 0.5);
   // пост охраны: стол дежурного с мониторами, карта, шкафы, оружейная пирамида
   b.box('tech', -11, 0.42, 15, 2.9, 0.84, 0.9); b.box('dark', -11, 0.87, 15, 3.1, 0.06, 1.05); for (const k of [-0.9, 0, 0.9]) { b.box('dark', -11 + k, 1.2, 14.8, 0.7, 0.54, 0.4); b.box('dark', -11 + k, 0.92, 14.9, 0.3, 0.06, 0.3); }
   for (const [x, z, w, d] of [[-17.6, 13.5, 0.7, 2.6], [-17.6, 17.5, 0.7, 2.6], [17.6, 13.5, 0.7, 2.4]]) { b.box(x < 0 ? 'blue' : 'wood', x, 1.05, z, w, 2.1, d); const f = x < 0 ? 1 : -1; for (let i = 0; i < 4; i++) { const zz = z - d / 2 + (i + 0.5) * d / 4; b.box(x < 0 ? 'rib' : 'wood', x + f * 0.36, 1.05, zz, 0.02, 1.96, d / 4 - 0.05); if (x < 0) for (const y of [1.7, 1.77, 1.84]) b.box('black', x + f * 0.375, y, zz, 0.01, 0.025, 0.34); b.box('yellow', x + f * 0.385, 1.1, zz + 0.2, 0.03, 0.14, 0.03); } }
   b.box('rib', -6.5, 1.05, 18.95, 3, 2.1, 0.4); b.box('dark', -6.5, 1.1, 18.72, 2.8, 1.8, 0.04); for (let i = 0; i < 6; i++) { b.box('black', -7.6 + i * 0.44, 1.15, 18.62, 0.06, 1.1, 0.1); b.box('wood', -7.6 + i * 0.44, 0.72, 18.6, 0.07, 0.36, 0.14, [0.12, 0, 0]); } b.box('yellow', -6.5, 1.5, 18.6, 2.8, 0.04, 0.06);
-  // люк аварийной лестницы в полу поста
-  b.cyl('black', -14.5, 0.02, 17.6, 0.5, 0.05, undefined, 0.5, 28); b.torus('hazard', -14.5, 0.07, 17.6, 0.58, 0.08, [Math.PI / 2, 0, 0]); b.cyl('steel', -14.5, 0.62, 18.27, 0.56, 0.08, [Math.PI / 2 - 0.25, 0, 0], 0.56, 28); b.torus('rib', -14.5, 0.66, 18.16, 0.18, 0.025, [-0.25, 0, 0]); for (const k of [-0.28, 0.28]) { b.cyl('rail', -14.5 + k, 0.5, 17.25, 0.025, 1.0); } b.pipe('rail', -14.78, 17.25, -14.22, 17.25, 1.0, 0.025, false);
+  // проёмы и кабины: грузовой подъёмник с реактора и лифт с жилого уровня
+  doorway(b, -13.5, 19.5, 3, 'x', LOW1, 0.5, 2.9); cab(b, -13.5, 21.1, 3, 3); doorway(b, 0, 19.5, 2.4, 'x', LOW1, 0.5, 2.55); cab(b, 0, 20.75, 2.4, 2.3, 2.6);
   // офис смотрителя: массивный стол, глобус, панели дерева, портрет, сейф
   b.box('wood', 10, 0.4, 17.3, 3.1, 0.8, 1.0); b.box('leather', 10, 0.83, 17.3, 3.3, 0.06, 1.2); b.box('rail', 10, 0.8, 17.3, 3.32, 0.03, 1.22); b.box('dark', 9.4, 1.1, 17.35, 0.6, 0.46, 0.42); for (const [x, z, w, d] of [[11.4, 19.2, 13.2, 0.06], [17.95, 16.9, 0.06, 3.8], [4.55, 15.4, 0.06, 7.4]]) b.box('wood', x, 0.75, z, w, 1.5, d); b.sphere('blue', 6.1, 1.05, 18.3, 0.3); b.cyl('rail', 6.1, 0.4, 18.3, 0.16, 0.8, undefined, 0.05); b.torus('rail', 6.1, 1.05, 18.3, 0.35, 0.02, [0, 0.4, 0]);
   b.box('dark', 16.8, 0.65, 18.6, 1.1, 1.3, 0.9); b.box('steel', 16.8, 0.65, 18.13, 0.94, 1.14, 0.05); b.torus('rail', 16.8, 0.7, 18.06, 0.14, 0.02); b.cyl('rail', 16.5, 0.7, 18.08, 0.045, 0.06, [Math.PI / 2, 0, 0]); b.box('rail', 11.3, 2.3, 19.2, 1.2, 1.5, 0.04);
   // вентиляция: сюда вылезают из кафетерия — короб под потолком, решётка лежит на полу
   b.box('rib', 13.5, 2.95, 12.0, 1.4, 0.9, 1.0); b.box('black', 13.5, 2.95, 12.52, 1.1, 0.66, 0.03); for (const [w, h, dx, dy] of [[1.3, 0.1, 0, 0.36], [1.3, 0.1, 0, -0.36], [0.1, 0.8, 0.6, 0], [0.1, 0.8, -0.6, 0]]) b.box('steel', 13.5 + dx, 2.95 + dy, 12.53, w, h, 0.08); b.box('rib', 9, 3.4, 11.95, 8.5, 0.6, 0.8); for (let i = 0; i < 7; i++) b.box('steel', 14.7, 0.05 + i * 0.002, 13.0 + i * 0.1, 1.0, 0.015, 0.06, [0.5, 0.3, 0]);
-  // двери лифта, на котором приезжают с жилого уровня
-  b.box('rib', 0, 1.4, 19.2, 3.0, 2.8, 0.14); b.box('cold', 0, 1.25, 19.12, 2.2, 2.5, 0.02); b.box('tech', 0, 1.1, 19.1, 2.0, 2.1, 0.02); b.box('rail', 0, 1.0, 19.07, 1.9, 0.05, 0.03); b.box('hazard', 0, 0.02, 18.85, 2.4, 0.03, 0.3); b.box('dark', 0, 2.66, 19.1, 0.9, 0.22, 0.04); b.box('amber', 0.28, 2.66, 19.07, 0.14, 0.12, 0.02); b.box('rib', 1.75, 1.3, 19.2, 0.2, 0.34, 0.08); b.cyl('amber', 1.75, 1.33, 19.14, 0.045, 0.03, [Math.PI / 2, 0, 0]);
+  // вызов лифта: табло этажа и кнопки
+  b.box('rib', 1.75, 1.3, 19.2, 0.2, 0.34, 0.08); b.cyl('amber', 1.75, 1.33, 19.14, 0.045, 0.03, [Math.PI / 2, 0, 0]); b.box('rib', -11.6, 1.3, 19.2, 0.24, 0.4, 0.08); b.cyl('amber', -11.6, 1.36, 19.14, 0.05, 0.03, [Math.PI / 2, 0, 0]);
   // пещера: настил, крепь из балок, прожектор у выхода
   b.box('rust', 0, 0.012, -13.6, 5, 0.024, 4.4, undefined, 2); for (const z of [-16, -20, -24]) { for (const s of [-1, 1]) b.box('wood', s * 5.7, 2.4, z, 0.34, 4.8, 0.34, [0, 0, s * 0.05]); b.box('wood', 0, 4.8, z, 12, 0.36, 0.36); } b.box('sky', 0, 3, -28, 6, 6, 0.1);
 }
 function Entry() {
   const P = useMemo(() => ({
-    ext: [[-4.6, 10.8, Math.PI], [4.55, 12.2, -Math.PI / 2], [-17.6, 9.6, Math.PI / 2]] as P[], cam: [[-17.6, -10.6, 0.8, 1.2, 3.1], [17.6, 10.6, -2.4, 1.2, 3.1], [3.9, 12, -0.7, 1, 3.1]] as P[], clock: [[0, 10.94, Math.PI, 3.4, 5.2], [-11, 19.2, Math.PI, 1.5, 2.7]] as P[], plant: [[2.7, 18.4, 0, 1.2], [-2.7, 18.4, 2, 1.2], [16.9, 16.2, 1, 1.2], [5.2, 12.3, 3, 1.2]] as P[], sofa: [[-13.5, 10.45, Math.PI], [6.2, 10.45, Math.PI], [14.5, 10.45, Math.PI]] as P[], chairs: [[10, 18.4, 0]] as P[],
+    ext: [[-4.6, 10.8, Math.PI], [4.55, 12.2, -Math.PI / 2], [-17.6, 9.6, Math.PI / 2]] as P[], cam: [[-17.6, -10.6, 0.8, 1.2, 3.1], [17.6, 10.6, -2.4, 1.2, 3.1], [3.9, 12, -0.7, 1, 3.1]] as P[], clock: [[0, 10.94, Math.PI, 3.4, 5.2], [-9.6, 19.2, Math.PI, 1.3, 3.1]] as P[], plant: [[2.7, 18.4, 0, 1.2], [-2.7, 18.4, 2, 1.2], [16.9, 16.2, 1, 1.2], [5.2, 12.3, 3, 1.2]] as P[], sofa: [[-13.5, 10.45, Math.PI], [6.2, 10.45, Math.PI], [14.5, 10.45, Math.PI]] as P[], chairs: [[10, 18.4, 0]] as P[],
     stool: [[-11.6, 16.2, 0, 0.55], [-10.2, 16.3, 1, 0.55]] as P[], cabinet: [[7.2, 18.9, Math.PI]] as P[], lamp: [[11.2, 17.4, 2.4, 0.9, 0.95]] as P[], phone: [[-4.55, 13.2, -Math.PI / 2, 1, 1.5], [8.6, 11.55, 0, 1, 1.5]] as P[], desk: [[-14.2, 12.3, 0, 0.9]] as P[], tool: [[-14, 12.3, 0.4, 1, 0.71], [6.4, -9.9, 1]] as P[], boxes: [[-16.9, 15.5, 0.3], [-16.8, 15.6, 1, 1, 0.34], [16.8, -10, 0.5], [16.3, -10.2, 1.3], [16.6, -10.1, 0.1, 1, 0.34]] as P[], cart: [[12.6, -9.9, 0.1, 0.9]] as P[], gen: [[-12, -10, 0.1]] as P[], barrels: [[-14, -10.3], [-13.3, -10.1, 1], [5.4, -15.6, 2]] as P[], alarm: [[-4.4, 10.97, Math.PI, 2, 1.6], [4.4, 10.97, Math.PI, 2, 1.6]] as P[], wl: [[-8, -10.97, 0, 1.6, 3.0], [8, -10.97, 0, 1.6, 3.0], [-14, -10.97, 0, 1.6, 3.0], [14, -10.97, 0, 1.6, 3.0], [-6, 10.97, Math.PI, 1.6, 2.6], [6, 10.97, Math.PI, 1.6, 2.6]] as P[], crate: [[4.9, -13.4, 0.2], [-5.2, -17.4, 1]] as P[],
   }), []);
   return (
@@ -443,21 +450,38 @@ function Entry() {
       <Screen pos={[-17.44, 1.5, -2]} rot={[0, Math.PI / 2, 0]} w={0.8} h={0.54} kind={0} /><Screen pos={[17.44, 1.5, -6]} rot={[0, -Math.PI / 2, 0]} w={0.8} h={0.54} kind={2} color="#ffb84a" /><Screen pos={[4.35, 1.44, -9.94]} rot={[-0.4, 0, 0]} w={0.44} h={0.3} kind={1} />
       {[-0.9, 0, 0.9].map((k, i) => <Screen key={k} pos={[-11 + k, 1.2, 15.01]} w={0.58} h={0.42} kind={i} />)}<Screen pos={[9.4, 1.11, 17.12]} rot={[0, Math.PI, 0]} w={0.48} h={0.34} kind={2} />
       <Poster pos={[-12.6, 2.1, -10.96]} kind={0} s={1.5} /><Poster pos={[-9.4, 2.1, -10.96]} kind={2} s={1.5} /><Poster pos={[9.6, 2.1, -10.96]} kind={1} s={1.5} /><Poster pos={[7.7, 2.1, 10.96]} rot={Math.PI} kind={0} s={1.3} /><Poster pos={[-13.9, 2.1, 10.96]} rot={Math.PI} kind={1} s={1.3} /><Poster pos={[-3.96, 2, 14.6]} rot={Math.PI / 2} kind={3} s={1.2} /><Poster pos={[3.96, 2, 14.6]} rot={-Math.PI / 2} kind={2} s={1.2} /><Poster pos={[11.3, 2.3, 19.17]} rot={Math.PI} kind={2} s={1.2} />
-      <Banner pos={[-11, 5.2, -10.8]} /><Banner pos={[11, 5.2, -10.8]} />
-      <Stencil text="67" pos={[0, 0.03, -1]} rot={[-Math.PI / 2, 0, 0]} w={3.4} h={2.6} /><Stencil text="ГЕРМОДВЕРЬ · НЕ СТОЯТЬ" pos={[0, 0.04, -8.9]} w={5} h={0.55} /><Stencil text="1" pos={[-2.1, 2.2, 19.2]} rot={[0, Math.PI, 0]} w={0.9} h={0.9} /><Plan pos={[-6.6, 2.2, 10.94]} rot={Math.PI} /><Plan pos={[-13, 2.2, 19.2]} rot={Math.PI} /><Plan pos={[-3.95, 2.1, 17.3]} rot={Math.PI / 2} s={0.8} /><Stencil text="ЛЮК В РЕАКТОРНЫЙ" pos={[-14.5, 0.03, 16.6]} rot={[-Math.PI / 2, Math.PI, 0]} w={1.9} h={0.3} /><Stencil text="ПОВЕРХНОСТЬ" pos={[0, 0.05, -14.6]} w={3.4} h={0.6} color="#d8d0b8" />
-      <LiftDoors x={0} z={19.02} axis="x" closed open={t => t > RIDES.lift2.in - 0.15 && t < RIDES.lift2.in + 1.2} />
+      <Atom /><Banner pos={[-11, 5.2, -10.8]} /><Banner pos={[11, 5.2, -10.8]} />
+      <Stencil text="67" pos={[0, 0.03, -1]} rot={[-Math.PI / 2, 0, 0]} w={3.4} h={2.6} /><Stencil text="ГЕРМОДВЕРЬ · НЕ СТОЯТЬ" pos={[0, 0.04, -8.9]} w={5} h={0.55} /><Stencil text="1" pos={[-2.1, 2.2, 19.2]} rot={[0, Math.PI, 0]} w={0.9} h={0.9} /><Plan pos={[-6.6, 2.2, 10.94]} rot={Math.PI} /><Plan pos={[-9.6, 2.0, 19.2]} rot={Math.PI} s={0.8} /><Plan pos={[-3.95, 2.1, 17.3]} rot={Math.PI / 2} s={0.8} /><Stencil text="ПОВЕРХНОСТЬ" pos={[0, 0.05, -14.6]} w={3.4} h={0.6} color="#d8d0b8" />
+      <LiftDoors x={0} z={19.6} axis="x" wide={1.2} on={['lift2', 'lift1']} open={(t, id) => id === 'lift1' ? t < 0.35 : t > RIDES.lift2.in} /><LiftDoors x={-13.5} z={19.6} axis="x" wide={1.5} h={2.86} on={['cargo1', 'cargo3']} open={(t, id) => id === 'cargo1' ? t < 0.35 : t > RIDES.cargo3.in} /><CargoSign pos={[-13.5, 3.2, 19.16]} rot={Math.PI} to="ПОДЪЁМНИК ↓ РЕАКТОР" />
       <Beacon pos={[-4.25, 5.2, -10.2]} /><Beacon pos={[4.25, 5.2, -10.2]} />
     </>
   );
 }
-/** Схема убежища на планшете: уровни, лестница, лифт, аварийная шахта — подсказывает, куда ведут переходы */
+/** Подвесной атом под световым фонарём атриума: электроны бегут по орбитам, на тревоге — красные */
+function Atom() {
+  const g = useRef<THREE.Group>(null!), es = useRef<THREE.Group>(null!), glow = useMemo(() => new THREE.MeshStandardMaterial({ color: '#123', emissive: '#8fe4ff', emissiveIntensity: 2.2 }), []);
+  const [red, gold, rib] = useMemo(() => [['#b8402c', 0.2], ['#d8a624', 0.4], ['#c9a227', 0.6]].map(([c, m]) => new THREE.MeshStandardMaterial({ color: c as string, metalness: m as number, roughness: 0.4 })), []);
+  const orbits = useMemo(() => [0, 1, 2].map(i => new THREE.Euler(Math.PI / 2 - 0.5, 0, i * Math.PI / 3 * 2, 'ZXY')), []), v = useMemo(() => new THREE.Vector3(), []);
+  useFrame(({ clock }) => { const t = clock.elapsedTime; g.current.rotation.y = t * 0.15; glow.emissive.set(net.reactor != null ? '#ff4a20' : '#8fe4ff'); es.current.children.forEach((m, i) => { const a = t * (0.9 + i * 0.22) + i * 2; m.position.copy(v.set(Math.cos(a) * 1.25, Math.sin(a) * 1.25, 0).applyEuler(orbits[i])); }); });
+  return (
+    <group position={[0, 5.2, -1]}>
+      <mesh position-y={0.9} material={rib} raycast={noRay}><cylinderGeometry args={[0.025, 0.025, 1.6, 8]} /></mesh>
+      <group ref={g}>
+        {Array.from({ length: 9 }, (_, i) => { const a = i * 2.4, y = 1 - (i + 0.5) * 2 / 9, q = Math.sqrt(1 - y * y); return <mesh key={i} position={[Math.cos(a) * q * 0.19, y * 0.19, Math.sin(a) * q * 0.19]} material={i % 2 ? red : gold} raycast={noRay}><sphereGeometry args={[0.15, 16, 12]} /></mesh>; })}
+        {orbits.map((r, i) => <mesh key={i} rotation={r} material={rib} raycast={noRay}><torusGeometry args={[1.25, 0.02, 8, 72]} /></mesh>)}
+        <group ref={es}>{orbits.map((_, i) => <mesh key={i} material={glow} raycast={noRay}><sphereGeometry args={[0.09, 16, 12]} /></mesh>)}</group>
+      </group>
+    </group>
+  );
+}
+/** Схема убежища на планшете: уровни, лестница, лифт, грузовой подъёмник — подсказывает, куда ведут переходы */
 function Plan({ pos, rot = 0, s = 1 }: { pos: V3; rot?: number; s?: number }) {
   const map = tex('plan', () => canvas(768, 512, g => {
     g.fillStyle = '#d7cba4'; g.fillRect(0, 0, 768, 512); g.strokeStyle = 'rgba(60,70,80,.18)'; g.lineWidth = 1; for (let i = 0; i < 768; i += 32) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 512); g.moveTo(0, i); g.lineTo(768, i); g.stroke(); }
     const T = (t: string, x: number, y: number, px: number, c = '#1f3346', al: CanvasTextAlign = 'left') => { g.fillStyle = c; g.font = `700 ${px}px ${FONT}`; g.textAlign = al; g.fillText(t, x, y); };
     T('СХЕМА УБЕЖИЩА 67', 384, 48, 34, '#8f2b1d', 'center'); g.lineWidth = 5; g.strokeStyle = '#1f3346';
     for (const [y, n, t, rooms] of [[90, '1', 'АТРИУМ · ПОСТ · ОФИС', 3], [230, '2', 'ЖИЛОЙ · МЕДОТСЕК · КАФЕТЕРИЙ', 5], [370, '3', 'СЕРВЕРНАЯ · РЕАКТОР', 2]] as [number, string, string, number][]) { g.fillStyle = 'rgba(56,89,122,.2)'; g.fillRect(130, y, 500, 84); g.strokeRect(130, y, 500, 84); for (let i = 1; i < rooms; i++) { g.beginPath(); g.moveTo(130 + 500 * i / rooms, y); g.lineTo(130 + 500 * i / rooms, y + 50); g.stroke(); } T(n, 80, y + 62, 60, '#8f2b1d', 'center'); T(t, 146, y + 74, 20); }
-    g.lineWidth = 9; g.strokeStyle = '#d08a1a'; g.beginPath(); g.moveTo(590, 174); g.lineTo(590, 230); g.stroke(); T('ЛИФТ', 606, 210, 22, '#a3600c'); g.beginPath(); for (let i = 0; i < 5; i++) { g.lineTo(160 + i * 16, 370 - i * 11); g.lineTo(160 + i * 16, 370 - (i + 1) * 11); } g.stroke(); T('ЛЕСТНИЦА', 248, 350, 22, '#a3600c'); g.setLineDash([14, 8]); g.strokeStyle = '#9a2a1e'; g.beginPath(); g.moveTo(660, 410); g.lineTo(700, 410); g.lineTo(700, 130); g.lineTo(630, 130); g.stroke(); g.setLineDash([]); g.save(); g.translate(728, 290); g.rotate(-Math.PI / 2); T('АВАРИЙНЫЙ ЛЮК', 0, 0, 22, '#9a2a1e', 'center'); g.restore(); T('ВЫ ЗДЕСЬ. ВЫ ВСЕГДА ЗДЕСЬ.', 384, 494, 20, '#1f3346', 'center');
+    g.lineWidth = 9; g.strokeStyle = '#d08a1a'; g.beginPath(); g.moveTo(590, 174); g.lineTo(590, 230); g.stroke(); T('ЛИФТ', 606, 210, 22, '#a3600c'); g.beginPath(); for (let i = 0; i < 5; i++) { g.lineTo(160 + i * 16, 370 - i * 11); g.lineTo(160 + i * 16, 370 - (i + 1) * 11); } g.stroke(); T('ЛЕСТНИЦА', 248, 350, 22, '#a3600c'); g.strokeStyle = '#9a2a1e'; g.beginPath(); g.moveTo(660, 410); g.lineTo(700, 410); g.lineTo(700, 130); g.lineTo(630, 130); g.stroke(); g.save(); g.translate(728, 290); g.rotate(-Math.PI / 2); T('ГРУЗОВОЙ ПОДЪЁМНИК', 0, 0, 22, '#9a2a1e', 'center'); g.restore(); T('ВЫ ЗДЕСЬ. ВЫ ВСЕГДА ЗДЕСЬ.', 384, 494, 20, '#1f3346', 'center');
     for (let i = 0; i < 200; i++) { g.fillStyle = `rgba(80,55,25,${rnd() * 0.12})`; g.fillRect(rnd() * 768, rnd() * 512, 3 + rnd() * 10, 2); }
   }, false));
   return <group position={pos} rotation-y={rot}><mesh raycast={noRay} material={M().dark}><boxGeometry args={[2.2 * s, 1.5 * s, 0.05]} /></mesh><mesh position-z={0.03} raycast={noRay}><planeGeometry args={[2.08 * s, 1.38 * s]} /><meshStandardMaterial map={map} roughness={0.8} /></mesh></group>;

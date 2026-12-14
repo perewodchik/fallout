@@ -7,7 +7,7 @@ import type { Input } from './movement.ts';
 
 export type CarType = 'farmer' | 'kometa' | 'sand';
 /** Место: смещение от центра машины (вправо, вверх, вперёд); open — сидит снаружи (кузов, турель): виден целиком и стреляет во все стороны */
-export interface Seat { x: number; y: number; z: number; name: string; open?: boolean; stand?: boolean }
+export interface Seat { x: number; y: number; z: number; name: string; open?: boolean; /** лавка: сидит лицом под этим углом к машине, а целится стоя */ face?: number }
 export interface CarDef {
   name: string; hp: number
   /** половина длины и ширины, высота крыши, м */ hl: number; hw: number; h: number
@@ -17,11 +17,11 @@ export interface CarDef {
 }
 export const CARS: Record<CarType, CarDef> = {
   farmer: { name: 'Пикап «Фермер-56»', hp: 500, hl: 2.5, hw: 0.98, h: 1.75, acc: 8, vmax: 22, grip: 7, turn: 0.56, base: 3.0, cover: 0.45,
-    seats: [{ x: -0.42, y: 0.34, z: 0.16, name: 'за рулём' }, { x: 0.42, y: 0.34, z: 0.16, name: 'в кабине' }, { x: -0.45, y: 0.74, z: -1.0, name: 'в кузове', open: true, stand: true }, { x: 0.45, y: 0.74, z: -1.0, name: 'в кузове', open: true, stand: true }, { x: -0.45, y: 0.74, z: -1.85, name: 'в кузове', open: true, stand: true }, { x: 0.45, y: 0.74, z: -1.85, name: 'в кузове', open: true, stand: true }] },
+    seats: [{ x: -0.42, y: 0.34, z: 0.16, name: 'за рулём' }, { x: 0.42, y: 0.34, z: 0.16, name: 'в кабине' }, { x: -0.6, y: 0.74, z: -1.05, name: 'в кузове', open: true, face: -Math.PI / 2 }, { x: 0.6, y: 0.74, z: -1.3, name: 'в кузове', open: true, face: Math.PI / 2 }, { x: -0.6, y: 0.74, z: -1.8, name: 'в кузове', open: true, face: -Math.PI / 2 }, { x: 0.6, y: 0.74, z: -2.05, name: 'в кузове', open: true, face: Math.PI / 2 }] },
   kometa: { name: 'Седан «Комета»', hp: 400, hl: 2.65, hw: 0.97, h: 1.42, acc: 10, vmax: 30, grip: 8.5, turn: 0.52, base: 3.05, cover: 0.35,
     seats: [{ x: -0.4, y: 0.09, z: 0.14, name: 'за рулём' }, { x: 0.4, y: 0.09, z: 0.14, name: 'впереди' }, { x: -0.42, y: 0.11, z: -0.78, name: 'сзади слева' }, { x: 0.42, y: 0.11, z: -0.78, name: 'сзади справа' }] },
   sand: { name: 'Багги «Пескоструй»', hp: 300, hl: 1.85, hw: 0.95, h: 1.7, acc: 12, vmax: 26, grip: 6, turn: 0.62, base: 2.5, cover: 0.7,
-    seats: [{ x: -0.34, y: 0.16, z: 0.02, name: 'за рулём', open: true }, { x: 0.34, y: 0.16, z: 0.02, name: 'рядом', open: true }, { x: 0, y: 0.74, z: -1.0, name: 'на стрелковой площадке', open: true, stand: true }] },
+    seats: [{ x: -0.34, y: 0.16, z: 0.02, name: 'за рулём', open: true }, { x: 0.34, y: 0.16, z: 0.02, name: 'рядом', open: true }, { x: 0, y: 0.74, z: -0.98, name: 'на стрелковой площадке', open: true, face: Math.PI }] },
 };
 /** Где стоят машины: у дороги, на улице посёлка и у старой мойки */
 export const PARKING: { type: CarType; x: number; z: number; yaw: number }[] = [

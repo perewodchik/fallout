@@ -15,11 +15,12 @@ export async function player(h) {
   await page.addInitScript(x => { localStorage.setItem('db.hero.v1', x); localStorage.setItem('db.view', 'tp'); }, JSON.stringify(h));
   await page.goto(URL); await page.click('.join .btn.primary'); await page.waitForSelector('.vitals', { state: 'attached', timeout: 30000 });
   await page.evaluate(() => { window.__forceInput = true; });
-  await page.waitForFunction(() => window.__ready, null, { timeout: 30000 });   // экран загрузки ушёл
+  await page.waitForFunction(() => window.__ready, null, { timeout: 120000 });   // экран загрузки ушёл
   return page;
 }
 /** Идти по точкам (W + Shift). Упёрся — обходит боком, как человек; не дошёл за ms — ошибка с местом, где застрял */
-export const walk = (page, pts, ms = 90000) => page.evaluate(([pts, ms]) => new Promise((done, fail) => {
+const SLOW = +(process.env.SLOW || 1);   // видеокарта занята — всё идёт медленнее
+export const walk = (page, pts, ms = 90000 * SLOW) => page.evaluate(([pts, ms]) => new Promise((done, fail) => {
   const n = window.__net, k = window.__keys, nav = window.__nav, t0 = Date.now(); let i = 0, lx = n.me.x, lz = n.me.z, still = 0, side = 1, dodge = 0;
   const stop = () => { clearInterval(iv); for (const c of ['KeyW', 'ShiftLeft', 'KeyA', 'KeyD']) k.release(c); };
   k.press('ShiftLeft');

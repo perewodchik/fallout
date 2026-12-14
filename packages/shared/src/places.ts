@@ -21,6 +21,7 @@ export const wantedFlag = (t: Town) => `wanted_${t}`;
 /** Места на карте: название при входе, метка на компасе, круг «здесь не устраивать событий» */
 export interface WastePlace { id: string; name: string; sub: string; x: number; z: number; r: number; town?: Town }
 export const PLACES: WastePlace[] = [
+  { id: 'hills', name: 'Солнечные Холмы', sub: 'посёлок. Отбились три дня назад', x: 461, z: 96, r: 45 },
   { id: 'klyuch', name: 'Сухой Ключ', sub: 'деревня у пересохшего колодца', x: 330, z: 114, r: 46, town: 'klyuch' },
   { id: 'wheel', name: 'Колесо', sub: 'логово банды Короля Покрышек', x: 330, z: 0, r: 40 },
   { id: 'gora', name: 'Гора Мусора', sub: 'город, который сам себя собрал', x: 778, z: 60, r: 62, town: 'gora' },

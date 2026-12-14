@@ -4,6 +4,7 @@
 import { S } from './stages.ts';
 import { BUILDER, PILES, PILE_HOLD } from './building.ts';
 import { SURF_SPAWN } from './surface.ts';
+import { HILLS_DIALOGS, HILLS_INTERACT, HILLS_NPCS } from './hills.ts';
 import type { Interactable, Stage, DlgNode, Npc, NpcLook } from './mission.ts';
 
 const SURF = [S.light, S.raiders, S.ford, S.gate, S.ask, S.hub];
@@ -28,6 +29,7 @@ export const CHECKPOINT2: [number, number][][] = [
 ];
 
 export const INTERACT2: Interactable[] = [
+  ...HILLS_INTERACT,
   { id: 'tape2', name: 'Тайник на чердаке дома №17', x: 492.6, z: 107.4, r: 1.6, hold: 2.5, stages: [S.light] },
   { id: 'gate', name: 'Стража у ворот', x: 500, z: -59, r: 3.2, hold: 0, npc: 'gate', stages: [S.ford, S.gate] },
   { id: 'sheriff', name: 'Шериф Колт', x: 486.4, z: -108.6, r: 2.2, hold: 0, npc: 'sheriff', stages: HUB },
@@ -56,6 +58,7 @@ export const INTERACT2: Interactable[] = [
 
 const L = (sex: 'm' | 'f', skin: number, hair: string, hairColor: string, suit: string, trim: string, o: NpcLook = {}) => ({ sex, skin, hair, hairColor, suit, trim, beard: false, height: 1, build: 0.5, dirt: 0.45, ...o });
 export const NPCS2: Npc[] = [
+  ...HILLS_NPCS,
   { id: 'guard_l', name: 'Стражник Брода', x: 497.6, z: -59.4, yaw: 0, stages: SURF, look: L('m', 3, 'Hair_Buzzed', '#2a1a10', '#5a4a32', '#8a6a3a', { mood: 'stern', beard: true, build: 0.8 }) },
   { id: 'guard_r', name: 'Стражница Брода', x: 502.4, z: -59.4, yaw: 0, stages: SURF, look: L('f', 1, 'Hair_BuzzedFemale', '#4a2a18', '#5a4a32', '#8a6a3a', { mood: 'stern', build: 0.6 }) },
   { id: 'sheriff', name: 'Шериф Колт', x: 485.4, z: -108.6, yaw: Math.PI / 2, stages: HUB, look: L('m', 2, 'Hair_SimpleParted', '#6a6a6a', '#4a3424', '#c9a227', { mood: 'stern', beard: true, height: 1.04, build: 0.7 }) },
@@ -76,11 +79,13 @@ export const DLG_STARTS: Record<string, [string, string][]> = {
   barman: [['veraInfo', 'after'], ['valetDone', 'paid'], ['barJob', 'wait']],
   valet: [['valetDone', 'done']],
   gate: [['gate', 'open']],
+  klod: [], h_marfa: [], h_guard: [], h_ded: [], h_lyonka: [],
 };
 /** Ответ про Веру — кто бы ни рассказал после услуги */
 export const VERA_ANSWER = 'Вера? Была здесь месяц назад. Чинила всем приёмники за еду, а потом ушла к радиовышке «Волна» на северном берегу. Говорила: «голос пустоши поможет найти детали».';
 
 export const DIALOGS2: Record<string, Record<string, DlgNode>> = {
+  ...HILLS_DIALOGS,
   gate: {
     start: { who: 'Стражник Брода', text: 'Стоять! Синие пижамы, да ещё со стволами наголо? В Брод с оружием в руках не ходят. Кто такие?',
       options: [

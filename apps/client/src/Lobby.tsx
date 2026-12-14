@@ -10,6 +10,7 @@ export function Lobby() {
   const { connecting, error, set } = useUI();
   const { name, look, profile } = useHero();
   const d = derived(profile);
+  useEffect(() => { if (sessionStorage.getItem('db.enter')) { sessionStorage.removeItem('db.enter'); void join(); } }, []);   // страница обновилась сама — сразу обратно в игру
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.code === 'Enter') join(); };
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
@@ -42,7 +43,7 @@ export function Lobby() {
         <div className="body"><Invite /></div>
       </div>
       <div className="hints"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>ходьба</span><span><kbd>Shift</kbd>бег</span><span><kbd>Space</kbd>прыжок</span>
-        <span><kbd>Ctrl</kbd>присесть</span><span><kbd>V</kbd>вид</span><span><kbd>Tab</kbd>браслет</span></div>
+        <span><kbd>Ctrl</kbd>присесть</span><span><kbd>V</kbd>вид</span><span><kbd>Tab</kbd>браслет (когда найдёте)</span></div>
     </div>
   );
 }

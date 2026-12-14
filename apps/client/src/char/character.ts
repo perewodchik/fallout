@@ -1,6 +1,7 @@
 // Персонаж игры: CC0 тело Quaternius + процедурный комбинезон в шейдере (по позициям вершин в позе привязки),
 // причёски на общем скелете, анимации из Universal Animation Library. Перенесено из макета mockups/js/character.js.
 import * as THREE from 'three';
+import { armRig, FOREND } from './arms';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -8,6 +9,10 @@ import type { Look } from '@db/shared';
 import { browMaterial, createFace, eyeMaterial, faceUniforms, faceVertex, MOUTH, type FaceUniforms } from './face';
 import { CLOTH_BUMP, CLOTH_VERTEX, shellMaterial, suitShell } from './suit';
 import { createRagdoll, type Impulse, type Ragdoll } from './ragdoll';
+
+// Лучи (камера не проходит сквозь стены, свои трассеры) не должны перебирать вершины тел: на пустоши это съедало почти весь кадр.
+// Попадания по людям и роботам считаются по простым капсулам (combat.tsx)
+THREE.SkinnedMesh.prototype.raycast = () => {};
 
 const ASSETS = `${import.meta.env.BASE_URL}assets/`;
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -28,6 +33,22 @@ const BODY = { m: 'Superhero_Male_FullBody', f: 'Superhero_Female_FullBody' };
 const NORM = { m: new THREE.Vector2(1, 1), f: new THREE.Vector2(0.834 / 0.929, 1.767 / 1.81) };
 
 type Clips = Record<string, THREE.AnimationClip>;
+/** Бег из набора — мультяшные выпады. Сводим размах к спокойному: доля, на которую кость подтягивается к своей средней позе за цикл */
+const TAME: Record<string, [RegExp, number][]> = {
+  Sprint_Loop: [[/^thigh/, 0.3], [/^calf/, 0.16], [/^foot|^ball/, 0.3], [/^spine|^pelvis/, 0.5], [/^clavicle/, 0.6], [/^upperarm/, 0.3], [/^neck|^Head/, 0.6]],
+  Jog_Fwd_Loop: [[/^thigh/, 0.28], [/^calf/, 0.14], [/^foot|^ball/, 0.3], [/^spine|^pelvis/, 0.5], [/^clavicle/, 0.6], [/^upperarm/, 0.35], [/^neck|^Head/, 0.6]],
+};
+function tame(c: THREE.AnimationClip) {
+  const rule = TAME[c.name]; if (!rule) return;
+  for (const t of c.tracks) {
+    const r = rule.find(r => r[0].test(t.name)); if (!r) continue; const v = t.values, n = t.getValueSize(), m = new Array(n).fill(0);
+    for (let i = 0; i < v.length; i += n) { let d = 0; if (n === 4) for (let j = 0; j < 4; j++) d += v[i + j] * v[j]; for (let j = 0; j < n; j++) m[j] += (d < 0 ? -1 : 1) * v[i + j]; }
+    const len = n === 4 ? Math.hypot(...m) : v.length / n; for (let j = 0; j < n; j++) m[j] /= len;
+    for (let i = 0; i < v.length; i += n) { let d = 0, l = 0; if (n === 4) for (let j = 0; j < 4; j++) d += v[i + j] * m[j]; for (let j = 0; j < n; j++) { v[i + j] += ((d < 0 ? -1 : 1) * m[j] - v[i + j]) * r[1]; l += v[i + j] ** 2; } if (n === 4) for (let j = 0; j < 4; j++) v[i + j] /= Math.sqrt(l); }
+  }
+}
+/** Выпрямить корпус и голову на бегу, рад: поясница, грудь, шея */
+const UPRIGHT: Record<string, [number, number, number]> = { sprint: [-0.2, -0.12, 0.08], jog: [-0.1, -0.08, 0.04] };
 let base: Promise<{ m: GLTF; f: GLTF; clips: { m: Clips; f: Clips } }> | null = null;
 export function loadCharacterBase() {
   return base ??= (async () => {
@@ -41,7 +62,7 @@ export function loadCharacterBase() {
         const c = clip.clone();
         c.tracks = c.tracks.filter(t => t.name.endsWith('.quaternion') || t.name === 'pelvis.position');
         c.tracks.forEach(t => { if (t.name === 'pelvis.position') for (let i = 0; i < t.values.length; i++) t.values[i] *= k; });
-        out[clip.name] = c;
+        tame(c); out[clip.name] = c;
       }
       return out;
     };
@@ -59,6 +80,12 @@ function numberTexture(num: string) {
     g.font = `900 ${num.length > 2 ? 120 : 170}px "Oswald", "Arial Black", Impact, sans-serif`; g.fillText(num, w / 2, h / 2 + 10);
   });
 }
+/** Экран браслета: человечек и полоски */
+const pulseTex = canvasTexture(160, 224, (g) => {
+  g.fillStyle = '#06140c'; g.fillRect(0, 0, 160, 224); g.strokeStyle = g.fillStyle = '#3dff8f'; g.lineWidth = 9; g.lineCap = 'round'; g.beginPath(); g.arc(80, 62, 19, 0, 7); g.fill();
+  g.beginPath(); g.moveTo(80, 88); g.lineTo(80, 136); g.lineTo(58, 182); g.moveTo(80, 136); g.lineTo(102, 182); g.moveTo(80, 98); g.lineTo(44, 124); g.moveTo(80, 98); g.lineTo(116, 124); g.stroke();
+  g.fillRect(16, 14, 128, 6); g.fillRect(16, 202, 90, 8); g.globalAlpha = 0.35; g.fillRect(106, 202, 38, 8); g.fillStyle = '#000'; for (let y = 0; y < 224; y += 5) g.fillRect(0, y, 160, 2);
+});
 const emblemTex = canvasTexture(128, 128, (g) => {
   g.clearRect(0, 0, 128, 128); g.strokeStyle = '#fff'; g.fillStyle = '#fff'; g.lineWidth = 7;
   g.beginPath(); g.arc(64, 64, 56, 0, 7); g.stroke(); g.lineWidth = 5;
@@ -141,7 +168,8 @@ ${MOUTH}  if (uGhoul > 0.5) {
   diffuseColor.rgb = col;
 `;
 
-export interface CharOpts extends Look { ghoul?: boolean; android?: boolean; bracelet?: boolean; anim?: string; weapon?: boolean | string; mask?: boolean }
+export interface CharOpts extends Look {
+  /** Только руки перед камерой: хват ставит fpArms.ts */ fpOnly?: boolean; ghoul?: boolean; android?: boolean; bracelet?: boolean; anim?: string; weapon?: boolean | string; mask?: boolean }
 
 function makeBodyMaterial(src: THREE.MeshStandardMaterial, o: CharOpts, face: FaceUniforms) {
   const mat = src.clone();
@@ -219,11 +247,13 @@ export async function makeWeapon(id: string) {
   inner.traverse(m => { const mm = m as THREE.Mesh; if (mm.isMesh) { mm.castShadow = true; mm.material = (mm.material as THREE.Material).clone(); } });
   return inner;
 }
+/** Сдвиг модели, чтобы рукоять легла в ладонь */
+const GRIP: Record<string, [number, number, number]> = { pistol10: [-0.01, 0.0, 0], baton: [0, -0.06, 0] };
 /** Ствол в правой руке персонажа (поза из анимаций пистолета) */
 async function attachWeapon(root: THREE.Object3D, id: string) {
   const gun = new THREE.Group(), inner = await makeWeapon(id); gun.add(inner);
-  inner.position.set(-0.06, -0.01, 0);
-  gun.position.set(-0.02, 0.10, 0.03); gun.rotation.set(0, Math.PI, -Math.PI / 2);
+  // кисть: +y — к пальцам, +z — вверх; ствол модели — по +x, значит, вдоль пальцев (и чуть вниз: в стойке кисть задрана)
+  { inner.position.set(...(GRIP[id] ?? [0, 0, 0]) as [number, number, number]); gun.position.set(-0.028, 0.075, 0.035); gun.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0))).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), id === 'baton' ? 0.15 : -0.13)); }
   gun.userData.id = id;
   return gun;
 }
@@ -260,11 +290,13 @@ export async function createCharacter(o: CharOpts) {
   // телосложение: ширина плеч/грудной клетки; рост — общий масштаб
   const scaleBone = (n: string, x: number, y = 1, z = x) => { const b = root.getObjectByName(n); if (b) b.scale.set(x, y, z); };
   const applyBuild = (bd: number) => {
-    const kx = 0.93 + bd * 0.13, kz = 0.96 + bd * 0.09;   // пределы подобраны: на краях плечи не раздуваются
+    const kx = 0.86 + bd * 0.13, kz = 0.92 + bd * 0.09;   // модель набора — «супергерой»: грудь и руки сужены до человеческих
     scaleBone('spine_03', kx, 1, kz); scaleBone('neck_01', 1 / kx, 1, 1 / kz);
-    for (const n of ['upperarm_l', 'upperarm_r', 'thigh_l', 'thigh_r']) scaleBone(n, 0.95 + bd * 0.1, 1, 0.95 + bd * 0.1);
+    for (const n of ['upperarm_l', 'upperarm_r', 'thigh_l', 'thigh_r']) scaleBone(n, (/^upper/.test(n) ? 0.86 : 0.91) + bd * 0.1, 1, (/^upper/.test(n) ? 0.86 : 0.91) + bd * 0.1);
   };
   applyBuild(o.build); root.scale.setScalar(o.height);
+  // шея: у модели она длинная и выдвинута вперёд — голова садится ниже и назад, сама голова чуть крупнее
+  { const n = root.getObjectByName('neck_01'), h = root.getObjectByName('Head'); if (n && h && !o.ghoul) { const k = o.sex === 'f' ? 0.74 : 0.64; h.position.multiplyScalar(k); h.scale.setScalar(1.05); } }
 
   // ботинки: геометрия по вершинам стопы в позе привязки, скиннится на тот же скелет (идёт за стопой и носком)
   {
@@ -280,7 +312,7 @@ export async function createCharacter(o: CharOpts) {
       const fi = bi('foot_' + side), ti = bi('ball_' + side);
       const idx: number[] = [], wts: number[] = [];
       for (let i = 0; i < gp.count; i++) {
-        const x = gp.getX(i) * sz.x * 0.55 + c.x, y = Math.max(gp.getY(i) * 0.088 + 0.03, 0.004), z = gp.getZ(i) * sz.z * 0.57 + c.z + 0.012;
+        const x = gp.getX(i) * sz.x * 0.5 + c.x, y = Math.max(gp.getY(i) * 0.08 + 0.028, 0.004), z = gp.getZ(i) * sz.z * 0.515 + c.z + 0.004;
         gp.setXYZ(i, x, y, z);
         const front = THREE.MathUtils.smoothstep(z, c.z + sz.z * 0.05, c.z + sz.z * 0.3);
         idx.push(fi, ti < 0 ? fi : ti, 0, 0); wts.push(1 - front, front, 0, 0);
@@ -297,8 +329,8 @@ export async function createCharacter(o: CharOpts) {
   if (o.bracelet && !o.ghoul) {
     const arm = root.getObjectByName('lowerarm_l')!, g = new THREE.Group();
     const metal = new THREE.MeshStandardMaterial({ color: '#4b4d45', metalness: 0.8, roughness: 0.38 });
-    const box = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.13, 0.08), metal); box.castShadow = true; g.add(box);
-    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.07), new THREE.MeshStandardMaterial({ color: '#ffb000', emissive: '#ffb000', emissiveIntensity: 2.2 }));
+    const box = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.12, 0.078), metal); box.castShadow = true; g.add(box);
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 0.07), new THREE.MeshStandardMaterial({ map: pulseTex, emissiveMap: pulseTex, emissive: '#ffffff', emissiveIntensity: 1.3, roughness: 0.3 })); g.name = 'bracelet';
     screen.position.set(0, 0, 0.041); g.add(screen);
     const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.02, 12), metal); knob.rotation.z = Math.PI / 2; knob.position.set(0.045, 0.03, 0); g.add(knob);
     g.position.set(0, 0.17, 0); arm.add(g);
@@ -407,6 +439,38 @@ export async function createCharacter(o: CharOpts) {
     const k = 1 - Math.exp(-dt * 6); hy += (wy - hy) * k; hp2 += (wp - hp2) * k;
     if (Math.abs(hy) > 0.01 || Math.abs(hp2) > 0.01) { if (neck) { turn(neck, UP, hy * 0.4); pitch(neck, hp2 * 0.4); } if (head) { turn(head, UP, hy * 0.6); pitch(head, hp2 * 0.6); } }
   };
+  // длинный ствол держат двумя руками: в прицеле приклад у плеча, без прицела — стволом вниз-влево поперёк груди
+  const rig = armRig(root), HANDS = new Set(['idle', 'pistolIdle', 'aim', 'walk', 'jog', 'sprint', 'crouch', 'crouchWalk']); let longW = 0, aimW = 0;
+  const gl = new THREE.Vector3(), gr = new THREE.Vector3(), gq = new THREE.Quaternion(), ge = new THREE.Euler(), g1 = new THREE.Vector3(1, 1, 1), gm = new THREE.Matrix4(), barrel = new THREE.Quaternion().setFromAxisAngle(UP, -Math.PI / 2);
+  const applyLong = (dt: number) => {
+    const gun = root.userData.gun as THREE.Object3D | undefined, fore = gun && FOREND[gun.userData.id]; if (o.fpOnly) return;
+    const on = !!fore && HANDS.has(currentName) && !strike, up = currentName === 'aim' || stanceName === 'aim' || stanceName === ANIM.aim; longW = THREE.MathUtils.clamp(longW + (on ? dt : -dt) / 0.16, 0, 1); aimW = THREE.MathUtils.damp(aimW, up ? 1 : 0, 14, dt);
+    if (!fore || longW <= 0) return; root.updateMatrixWorld(true); root.getWorldQuaternion(qR);
+    rig.L.up.getWorldPosition(gl); rig.R.up.getWorldPosition(gr); gl.lerp(gr, 0.5); const L = THREE.MathUtils.lerp, run = currentName === 'sprint' ? 1 : 0;   // от середины плеч, в осях персонажа: +x влево, +z вперёд
+    gr.set(L(-0.14, -0.13, aimW), L(-0.27, 0.0, aimW), L(0.2, 0.3, aimW)).applyQuaternion(qR).multiplyScalar(root.scale.x).add(gl);
+    gq.copy(qR).multiply(barrel).multiply(new THREE.Quaternion().setFromEuler(ge.set(0, L(0.75 + run * 0.15, 0, aimW), L(-0.5 + run * 0.75, pitchNow, aimW), 'YZX')));
+    rig.hold(gun!, gm.compose(gr, gq, g1), fore, longW);
+  };
+  // прыжок и приземление — без клипа набора (там поза «сидя в воздухе»): толчок, ноги чуть поджаты, к земле выпрямляются
+  let air = false, airT = 0, airW = 0, landT = 9, landK = 0, upW = 0; const upNow = [0, 0, 0];
+  const legL = { th: root.getObjectByName('thigh_l'), ca: root.getObjectByName('calf_l'), fo: root.getObjectByName('foot_l') };
+  const applyAir = (dt: number) => {
+    airW += ((air ? 1 : 0) - airW) * (1 - Math.exp(-dt * (air ? 22 : 16))); if (air) airT += dt;
+    if (airW > 0.01) {
+      const w = airW, tuck = ease(0.06, 0.26, airT) * (1 - 0.65 * ease(0.34, 0.58, airT));
+      pitch(legL.th, -(0.12 + 0.55 * tuck) * w); pitch(legL.ca, (0.2 + 0.75 * tuck) * w); pitch(legL.fo, 0.35 * w);
+      pitch(kb.thighR, (0.14 - 0.3 * tuck) * w); pitch(kb.calfR, (0.22 + 0.5 * tuck) * w); pitch(kb.footR, 0.45 * w); pitch(spine1, 0.08 * w);
+      root.getWorldQuaternion(qR); FWD.set(0, 0, 1).applyQuaternion(qR); turn(kb.armL!, FWD, 0.22 * w); if (!stance) turn(kb.armR!, FWD, -0.16 * w);
+    }
+    landT += dt; if (landT > 0.45) return; const w = Math.sin(Math.min(1, landT / 0.1) * Math.PI / 2) * (1 - ease(0.1, 0.45, landT)) * landK;
+    const bend = 0.75 * w; pelvis.position.y -= 0.13 * w; pelvis.updateMatrixWorld(true);
+    for (const [th, ca, fo] of [[legL.th, legL.ca, legL.fo], [kb.thighR, kb.calfR, kb.footR]]) { pitch(th, -bend); pitch(ca, bend * 1.75); pitch(fo, -bend * 0.75); }
+    pitch(spine1, 0.22 * w);
+  };
+  const applyUpright = (dt: number) => {
+    const u = UPRIGHT[currentName], k = 1 - Math.exp(-dt * 10); upW += ((u ? 1 : 0) - upW) * k; for (let i = 0; i < 3; i++) upNow[i] += ((u?.[i] ?? 0) - upNow[i]) * k; if (upW < 0.01) return;
+    pitch(spine1, upNow[0]); pitch(spine2, upNow[1]); pitch(neck, upNow[2]);
+  };
   const ease = (a: number, b: number, x: number) => THREE.MathUtils.smoothstep(x, a, b);
   const applyKick = (dt: number) => {
     if (kickT < 0) return;
@@ -451,7 +515,9 @@ export async function createCharacter(o: CharOpts) {
       if (k >= 1) strike = null;   // сильный удар сбивает собственный замах
     },
     /** Приземление: приседает тем глубже, чем выше прыгал */
-    land(k = 0.5) { react = layer('Jump_Land', { t: 0.06, to: 0.5, speed: 1.6, after: 1.6, fadeIn: 0.04, fadeOut: 0.22, max: k }); },
+    land(k = 0.5) { landT = 0; landK = Math.min(1, 0.35 + k); },
+    /** В воздухе: поза прыжка поверх текущей */
+    air(on: boolean) { if (on && !air) airT = 0; air = on; },
     /** Поза рук поверх ходьбы ('' — отпустить): прицел на бегу */
     stance(name: string) { if (name !== stanceName) { stanceName = name; if (name) stance = layer(ANIM[name] || name, { w: stance?.w ?? 0 }); } },
     /** Ноги: идёт ли персонаж и куда относительно взгляда (рад); p — наклон корпуса за прицелом */
@@ -463,7 +529,7 @@ export async function createCharacter(o: CharOpts) {
       legsFree = THREE.MathUtils.lerp(legsFree, moving ? 0 : 1, 1 - Math.exp(-dt * 14));
       legsYaw = THREE.MathUtils.lerp(legsYaw, legsWant, 1 - Math.exp(-dt * 12)); pitchNow = THREE.MathUtils.lerp(pitchNow, pitchWant, 1 - Math.exp(-dt * 16));
       if (Math.abs(legsYaw) > 0.01) { turn(pelvis, UP, legsYaw); turn(spine1, UP, -legsYaw); }
-      applyGait(dt);
+      applyUpright(dt); applyGait(dt); applyAir(dt);
       if (stance) { stance.w += (stanceName ? dt : -dt) / 0.14; stance.w = Math.min(1, stance.w); if (stance.w <= 0) stance = null; else applyLayer(stance, 0); }
       if (strike) { if (tick(strike, dt)) applyLayer(strike, legsFree); else strike = null; }
       if (react) { if (tick(react, dt)) applyLayer(react, Math.max(0.35, legsFree)); else react = null; }
@@ -472,8 +538,8 @@ export async function createCharacter(o: CharOpts) {
         flinchT += dt; const f = Math.min(1, flinchT / 0.05) * Math.exp(-Math.max(0, flinchT - 0.05) * 9) * flinchK;
         if (flinchT > 0.5) flinchT = -1; else { turn(spine1, flinchAxis, 0.3 * f); if (head) turn(head, flinchAxis, 0.35 * f); }
       }
-      if (!o.ghoul) applyLook(dt);
-      applyKick(dt); if (spine) spine.rotation.x += 0.35;
+      if (!o.ghoul) { pitch(neck, -0.2); pitch(head, 0.17); applyLook(dt); }   // шея модели выдвинута вперёд — ставим её прямее, взгляд остаётся горизонтальным
+      applyLong(dt); applyKick(dt); if (spine) spine.rotation.x += 0.35;
     },   // гули сутулятся
     /** Вид от 1-го лица: своё тело не рисуется, но отбрасывает тень (в кадре — отдельные руки с оружием, см. Viewmodel) */
     firstPerson(on: boolean) {

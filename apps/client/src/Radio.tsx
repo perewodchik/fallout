@@ -2,12 +2,17 @@
 // (шаблоны по флагам квеста). Музыка — своя, процедурная (WebAudio: свинг-аккорды, бас, щёточки, треск пластинки), без чужих треков.
 // В убежище «Волна» ловится помехами, на поверхности «Купол» глушится. Документ — docs/07-audio-radio.md
 import { useEffect, useState } from 'react';
+import { create } from 'zustand';
 import { CH1_LAST, levelAt, JOBS, EVENTS } from '@db/shared';
 import { net } from './net';
 import { onKey } from './input';
 
-type Station = 'dome' | 'wave';
-const STATIONS: [Station, string][] = [['dome', 'РАДИО «КУПОЛ» · 67,7'], ['wave', 'ВОЛНА ПУСТОШИ · 104,2']];
+export type Station = 'dome' | 'wave';
+/** Что играет: общее для клавиши N и вкладки «Радио» браслета */
+export const useRadio = create<{ st: Station | null; line: number }>(() => ({ st: null, line: 0 }));
+export const radioVol = () => Number(localStorage.getItem('db.radioVol') || 0.6);
+export function setRadioVol(v: number) { localStorage.setItem('db.radioVol', String(v)); if (out) out.gain.value = v; }
+export const STATIONS: [Station, string][] = [['dome', 'РАДИО «КУПОЛ» · 67,7'], ['wave', 'ВОЛНА ПУСТОШИ · 104,2']];
 
 const DOME = [
   '«Купол-Строй» напоминает: дверь убежища — ваш лучший друг. Не открывайте её без смотрителя.',
@@ -73,7 +78,7 @@ function schedule(st: Station, clean: boolean) {
 function start(st: Station, clean: () => boolean) {
   stop();
   ctx ??= new AudioContext(); void ctx.resume();
-  out = ctx.createGain(); out.gain.value = Number(localStorage.getItem('db.radioVol') || 0.6);
+  out = ctx.createGain(); out.gain.value = radioVol();
   const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200;     // «транзисторный» звук
   out.connect(lp).connect(ctx.destination);
   const spb = 60 / (st === 'dome' ? 96 : 132);
@@ -81,21 +86,26 @@ function start(st: Station, clean: () => boolean) {
 }
 function stop() { clearInterval(timer); if (out) { const o = out; o.gain.setTargetAtTime(0, ctx!.currentTime, 0.05); setTimeout(() => o.disconnect(), 300); out = null; } }
 
+const surface = () => levelAt(net.me.x) === 4;
+/** Приём: «Купол» — только под землёй, «Волна» — только на поверхности; иначе помехи */
+export const clean = (st: Station) => st === 'dome' ? !surface() : surface();
+/** Что сейчас говорят на станции */
+export function radioLine(st: Station, line: number) {
+  const ok = clean(st), lines = st === 'dome' ? DOME : waveLines();
+  return ok ? (st === 'wave' ? 'Кривой Лёня: ' : '') + lines[line % lines.length] : st === 'dome' ? 'Ш-ш-ш… «Купол-Строй» напоми… ш-ш… (сюда сигнал убежища не достаёт)' : 'Ш-ш-ш… (под землёй ловятся только помехи — «Волна» слышна на поверхности)';
+}
+/** Играет выбранную станцию и листает реплики: одна на экран — в игре или на телефоне */
+export function RadioEngine() {
+  const st = useRadio(s => s.st);
+  useEffect(() => { if (st) start(st, () => clean(st)); else stop(); return () => stop(); }, [st]);
+  useEffect(() => { if (!st) return; const t = setInterval(() => useRadio.setState(s => ({ line: s.line + 1 })), 11000); return () => clearInterval(t); }, [st]);
+  return null;
+}
 export function Radio() {
-  const [st, setSt] = useState<Station | null>(null);
-  const [line, setLine] = useState(0);
-  useEffect(() => onKey(c => { if (c === 'KeyN') setSt(s => s === null ? 'dome' : s === 'dome' ? 'wave' : null); }), []);
-  // приём: «Купол» — только под землёй, «Волна» — только на поверхности; иначе помехи
-  const surface = () => levelAt(net.me.x) === 4;
-  const clean = () => st === 'dome' ? !surface() : surface();
-  useEffect(() => { if (st) start(st, clean); else stop(); return () => stop(); }, [st]);
-  useEffect(() => { if (!st) return; const t = setInterval(() => setLine(n => n + 1), 11000); return () => clearInterval(t); }, [st]);
-  if (!st) return null;
-  const ok = clean(), lines = st === 'dome' ? DOME : waveLines();
-  return (
-    <div className="panel radio">
-      <b>{STATIONS.find(s => s[0] === st)![1]}</b> <span className="muted">· <kbd>N</kbd>{st === 'dome' ? 'след. станция' : 'выключить'}</span>
-      <div>{ok ? (st === 'wave' ? 'Кривой Лёня: ' : '') + lines[line % lines.length] : st === 'dome' ? 'Ш-ш-ш… «Купол-Строй» напоми… ш-ш… (сюда сигнал убежища не достаёт)' : 'Ш-ш-ш… (под землёй волну не поймать — поднимитесь на поверхность)'}</div>
-    </div>
-  );
+  const { st, line } = useRadio();
+  useEffect(() => onKey(c => { if (c === 'KeyN' && net.hasPip) useRadio.setState(s => ({ st: s.st === null ? 'dome' : s.st === 'dome' ? 'wave' : null })); }), []);
+  return <><RadioEngine />{st && <div className="panel radio">
+    <b>{STATIONS.find(s => s[0] === st)![1]}</b> <span className="muted">· <kbd>N</kbd>{st === 'dome' ? 'след. станция' : 'выключить'}</span>
+    <div>{radioLine(st, line)}</div>
+  </div>}</>;
 }

@@ -101,15 +101,15 @@ test('«Пылесос»: взлом (Наука 20) — гоняет охран
   }
 });
 
-test('реактор: перегрузка — таймер, меньше охраны, аварийная лестница на пост; не успели — чекпоинт и ещё 2 минуты', () => {
+test('реактор: перегрузка — таймер, меньше охраны, подъёмник на пост; не успели — чекпоинт и ещё 2 минуты', () => {
   const { r, join } = room(S.path); join('A', SCI);
   const m = r.mission, a = r.players.get('A');
   assert.equal(m.reactorLeft(), undefined);
-  // без перегрузки лестница не пускает
-  place(a, 98.6, 18.6); m.startUse(a, 'reactor_ladder'); run(r, 0.1); assert.ok(a.s.x > 90, 'лестница закрыта');
-  place(a, 90.6, 18.3); m.startUse(a, 'reactor_term'); run(r, 5.3);
+  // без тока подъёмник не едет
+  m.flags.keycard = true; m.flags.hall3 = true; place(a, 104, 42.2); m.startUse(a, 'cargo3'); run(r, 1); assert.ok(a.s.x > 90 && !a.ride, 'подъёмник обесточен');
+  place(a, 87, 19.6); m.startUse(a, 'reactor_term'); run(r, 5.3);
   assert.ok(m.flags.reactor); assert.ok(Math.abs(m.reactorLeft() - REACTOR_TIME) < 1, `таймер ${m.reactorLeft()}`);
-  place(a, 98.6, 18.6); m.startUse(a, 'reactor_ladder'); run(r, rideTime('reactor_ladder') + 0.1);
+  place(a, 104, 42.2); m.startUse(a, 'cargo3'); run(r, 0.9 + rideTime('cargo3') + 0.1);
   assert.ok(a.s.x < 0 && a.s.z > 11, 'на посту охраны уровня 1'); assert.equal(m.stage, S.code);
   assert.ok(!r.enemies.some((e: any) => e.def.id === 'guard'), 'лифтовой засады нет — охрана на эвакуации');
   m.setStage(S.hvat);
@@ -118,4 +118,16 @@ test('реактор: перегрузка — таймер, меньше охр
   m.reactorAt = m.t + 0.05; const wipe = m.wipe; run(r, 0.2);
   assert.equal(m.wipe, wipe + 1, 'взрыв — перезапуск этапа');
   assert.ok(Math.abs(m.reactorLeft() - REACTOR_RETRY) < 1, 'аварийные стержни: ещё 2 минуты');
+});
+
+test('реакторный зал: три вентиля дают ток подъёмнику, смена выходит один раз; по убежищу ходят туда и обратно', () => {
+  const { r, join } = room(S.path); join('A'); join('B'); const m = r.mission, a = r.players.get('A'), b = r.players.get('B'); m.flags.keycard = true; m.flags.liftAlarm = true;
+  place(a, 94, 19); run(r, 0.1); const crew = r.enemies.filter((e: any) => e.x > 80 && e.x < 108 && e.z > 17).length; assert.ok(m.flags.hall3 && crew >= 2, 'смена у реактора'); run(r, 0.5); assert.equal(r.enemies.filter((e: any) => e.x > 80 && e.x < 108 && e.z > 17).length, crew, 'второй раз не выходит');
+  r.enemies = [];
+  for (const id of ['valve_w', 'valve_s', 'valve_e']) { assert.ok(!m.flags.cargo); const it = INTERACT.find(i => i.id === id)!; place(a, it.x, it.z); m.startUse(a, id); run(r, 2.7); assert.ok(m.flags[id], id); }
+  assert.ok(m.flags.cargo, 'ток есть');
+  const go = (p: any, id: string, hold: number) => { const it = INTERACT.find(i => i.id === id)!; place(p, it.x, it.z); m.startUse(p, id); run(r, hold + rideTime(id) + 0.2); };
+  go(a, 'cargo3', 0.8); assert.ok(a.s.x < 0 && a.s.z > 11 && a.s.z < 19, 'на посту'); assert.equal(m.stage, S.code);
+  go(a, 'lift1', 1.2); assert.ok(a.s.x > 170 && a.s.x < 182, 'лифтом вниз на жилой'); go(a, 'stairs2', 0); assert.ok(a.s.x > 90 && a.s.x < 105, 'в техтоннели'); go(a, 'stairs3', 0); assert.ok(a.s.x > 139, 'и обратно');
+  go(b, 'lift2', 1.2); assert.ok(b.s.x < 10 && b.s.z < 19); go(b, 'cargo1', 0.8); assert.ok(b.s.x > 100 && b.s.z < 41, 'подъёмником к реактору'); assert.equal(m.stage, S.code, 'прогулка стадию не меняет');
 });

@@ -6,6 +6,7 @@ const need = (ok, why) => { if (!ok) throw new Error(why); };
 const ids = p => p.evaluate(() => [...window.__net.base.pieces.values()].map(q => `${q.id}${q.t}`).sort().join());
 try {
   const a = await player(VASYA), b = await player(MASHA); await until(a, () => window.__net.roster.size === 2);
+  await a.evaluate(() => window.__net.room.send('dbg', { flags: ['klodMet'] }));   // Клода уже уговорили в Солнечных Холмах
   await until(a, () => !!window.__net.klod, 15000); await until(b, () => !!window.__net.klod, 15000); console.log('Клод виден обоим');
   for (const p of [a, b]) await p.evaluate(() => window.__net.onFx(f => { if (f.k === 'deny') (window.__deny ??= []).push(f.text); }));   // отказы сервера — в отчёт об ошибке
   for (const p of [a, b]) await dbg(p, { give: { steel: 300, wood: 300, concrete: 300, screw: 300, copper: 40, elec: 40, glue: 30, cloth: 40, ammo10: 300 } });

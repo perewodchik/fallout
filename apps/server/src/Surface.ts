@@ -1,6 +1,6 @@
 // Глава 2 на сервере: M02 «Первый свет» (дом №17, засада рейдеров) и M04 «Брод по колено» (ворота, расспросы о Вере, услуги).
 // Данные — packages/shared/src/chapter2.ts; документы — docs/missions/m02-first-light.md, m04-rustford.md. Машин нет (M6).
-import { S, ENEMIES, ES, PS, SURF_SPAWN, RAIDER_SPAWNS, GHOUL_DEN, REWARD_M02, REWARD_M04, REWARD_SERVICE, LEAK, DLG_STARTS,
+import { S, ENEMIES, ES, PS, SURF_SPAWN, RAIDER_SPAWNS, GHOUL_DEN, REWARD_M02, REWARD_M04, REWARD_SERVICE, LEAK, DLG_STARTS, KLOD, HILLS,
   setGateOpen, type Interactable } from '@db/shared';
 import type { WorldRoom, Player, Enemy } from './WorldRoom.ts';
 import type { Mission } from './Mission.ts';
@@ -39,6 +39,9 @@ export class Chapter2 {
   update() {
     const m = this.m, r = this.room;
     const alive = [...r.players.values()].filter(p => p.state === PS.Ok);
+    if (!m.flags.hills && alive.some(p => Math.hypot(p.s.x - HILLS.gate[0], p.s.z - HILLS.gate[1]) < 9)) {
+      m.flags.hills = true; m.say('Кузьмич', m.flags.klodMet ? 'Свои! Проходите.' : 'Стой! А, синие… Проходите. Марфа у костра, лавка напротив. В тринадцатый не стучите: там железный мыслитель, заговорит до смерти.'); m.sync();
+    }
     if (m.stage === S.raiders && m.stageT > 2 && !r.enemies.some(e => e.tag === 'ambush' && e.state !== ES.Dead)) {
       for (const p of r.players.values()) r.give(p, { caps: REWARD_M02.caps }, 'рейдеры');
       r.giveXp(REWARD_M02.xp, 'Первый свет');
@@ -99,13 +102,14 @@ export class Chapter2 {
     m.setStage(S.hub);
   }
   /** С какого узла начинать разговор */
-  startNode(npc: string): string { for (const [f, node] of DLG_STARTS[npc] ?? []) if (this.m.flags[f]) return node; return 'start'; }
+  startNode(npc: string): string { if (npc === 'klod' && this.room.players.size > KLOD.maxPlayers) return 'crowd'; for (const [f, node] of DLG_STARTS[npc] ?? []) if (this.m.flags[f]) return node; return 'start'; }
   /** Конец разговора главы 2; true — обработан */
   endDialog(npc: string, node: string, end: string, speaker: Player | undefined): boolean {
     const m = this.m, r = this.room;
     if (node === 'paid' && !m.flags.veraInfo) { this.veraFound(); return true; }
     switch (end) {
       case 'gate': m.flags.gate = true; setGateOpen(true); r.giveXp(50, 'Ворота Брода'); m.setStage(S.ask); return true;
+      case 'klod_join': m.flags.klodMet = true; m.sync(); r.giveXp(40, 'Клод в отряде'); r.klod?.meet(speaker); return true;
       case 'sheriff_job': m.flags.sheriffJob = true; this.spawnDen(); m.sync(); return true;
       case 'mayor_job': m.flags.mayorJob = true; m.sync(); return true;
       case 'barman_job': m.flags.barJob = true; m.sync(); return true;

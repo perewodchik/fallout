@@ -35,22 +35,32 @@ export interface Interactable {
 }
 /** Пути наверх открыты и после первого поднявшегося — отставший напарник не застрянет внизу */
 const LATER = [S.path, S.code, S.hvat, S.door, S.exit];
+/** Внутри убежища лестницы, лифт и подъёмник работают всю первую главу: между уровнями можно ходить свободно */
+const VAULT = [S.alarm, S.rooms, S.med, ...LATER];
 export const INTERACT: Interactable[] = [
   // зеркала в жилых комнатах: сменить облик (любой житель, сколько угодно раз)
   ...[140, 146, 152, 158].map((x, i): Interactable => ({ id: `mirror_${i}`, name: 'Зеркало', x: x + 0.95, z: 5.1, r: 0.95, hold: 0, mirror: true, stages: [S.rooms, S.med, S.path] })),
   // уровень 3 — лестница из техтоннеля на жилой уровень
-  { id: 'stairs3', name: 'Лестница на жилой уровень', x: 103.1, z: 10, r: 2, hold: 0, to: [142, 0], stages: [S.alarm, S.rooms, S.med, S.path] },
+  { id: 'stairs3', name: 'Лестница на жилой уровень', x: 103.1, z: 10, r: 2, hold: 0, to: [142, 0], stages: VAULT },
   // уровень 2 — доктор, вентиляция (подсадка — выход сразу в офис), лифт на уровень 1 (ключ-карта, наверху встречает охрана)
   { id: 'doctor', name: 'Доктор Мирский', x: 170.4, z: 6, r: 2.4, hold: 0, npc: 'doctor', stages: [S.med] },
   { id: 'vent', name: 'Вентиляция в офис смотрителя', x: 168.5, z: -11.1, r: 2.2, hold: 0, to: [13.5, 13.6], stages: LATER },
-  { id: 'lift2', name: 'Лифт на уровень 1', x: 183.2, z: 0, r: 1.5, hold: 1.2, needs: 'keycard', to: [0, 17.6], stages: LATER },
-  { id: 'stairs2', name: 'Лестница в техтоннели', x: 140.5, z: 0, r: 1.4, hold: 0, to: [101, 10], stages: [S.rooms, S.med, S.path] },
+  { id: 'lift2', name: 'Лифт на уровень 1', x: 183.2, z: 0, r: 2.2, hold: 1.2, needs: 'keycard', to: [0, 17.6], stages: VAULT },
+  { id: 'lift1', name: 'Лифт на жилой уровень', x: 0, z: 20.6, r: 2, hold: 1.2, to: [180.4, 0], stages: VAULT },
+  { id: 'stairs2', name: 'Лестница в техтоннели', x: 140.5, z: 0, r: 1.4, hold: 0, to: [101, 10], stages: VAULT },
   // робот-уборщик: позицию держат по самому роботу (сервер — каждый тик, клиент — по снимку); взлом — Наука 20, без навыка — аварийная кнопка
   { id: 'vacuum', name: 'Робот-уборщик «Пылесос»', x: 150, z: -0.6, r: 1.9, hold: 3, skill: ['Наука', 20], fallback: { hold: 2, label: 'Нажать аварийный стоп — просто выключить', alarm: false },
     stages: [S.rooms, S.med, S.path] },
-  // уровень 3 — реактор: перегрузка (Наука 40) → эвакуация, охрана отвлечена, таймер 5 мин; аварийная лестница — на пост охраны уровня 1
-  { id: 'reactor_term', name: 'Пульт реактора', x: 90.6, z: 18.3, r: 1.6, hold: 5, skill: ['Наука', 40], stages: [S.path] },
-  { id: 'reactor_ladder', name: 'Аварийная лестница на уровень 1', x: 98.6, z: 18.6, r: 1.6, hold: 0, needs: 'reactor', to: [-14.5, 16.4], stages: LATER },
+  // серверная: потушить стойку, снять журнал «Опекуна» — по желанию, но с пользой
+  { id: 'fire', name: 'Горящая стойка', x: 79.5, z: 6.2, r: 1.7, hold: 2.5, gone: 'fireOut', stages: [S.alarm] },
+  { id: 'guardian_log', name: 'Пульт оператора «Опекуна»', x: 70.4, z: 8.6, r: 1.5, hold: 4, gone: 'log', stages: VAULT },
+  // уровень 3 — реакторный зал: три вентиля охлаждения дают ток подъёмнику; перегрузка (Наука 40) — эвакуация, охрана отвлечена, таймер 5 мин
+  { id: 'valve_w', name: 'Вентиль насосной', x: 82.1, z: 29.2, r: 1.5, hold: 2.5, gone: 'valve_w', stages: VAULT },
+  { id: 'valve_s', name: 'Вентиль бассейна', x: 94, z: 39.1, r: 1.5, hold: 2.5, gone: 'valve_s', stages: VAULT },
+  { id: 'valve_e', name: 'Вентиль теплообменника', x: 105.9, z: 31.6, r: 1.5, hold: 2.5, gone: 'valve_e', stages: VAULT },
+  { id: 'reactor_term', name: 'Пульт реактора', x: 87, z: 19.8, r: 1.8, hold: 5, skill: ['Наука', 40], stages: [S.path] },
+  { id: 'cargo3', name: 'Грузовой подъёмник на уровень 1', x: 104, z: 42.2, r: 1.8, hold: 0.8, needs: 'cargo', to: [-13.5, 17.4], stages: VAULT },
+  { id: 'cargo1', name: 'Грузовой подъёмник к реактору', x: -13.5, z: 20.9, r: 1.7, hold: 0.8, needs: 'cargo', to: [104, 39.2], stages: VAULT },
   // уровень 1
   { id: 'office_term', name: 'Терминал смотрителя', x: 10, z: 16.3, r: 1.6, hold: 3, skill: ['Наука', 25], hack: true, stages: [S.code] },
   { id: 'office_safe', name: 'Сейф смотрителя', x: 16.6, z: 17.7, r: 1.6, hold: 3, skill: ['Взлом', 25], pick: true,
@@ -64,6 +74,23 @@ export const INTERACT: Interactable[] = [
   // места пустоши: жители, карманы, лавки, клетки на Колесе, колодец (places.ts)
   ...PLACE_INTERACT,
 ];
+/** Точки убежища, куда вести сейчас: цели стадии, а если игрок на другом уровне — переход в нужную сторону. null — точка не из убежища */
+const VAULT_SIDE = new Set(['stairs2', 'stairs3', 'lift1', 'lift2', 'vent', 'cargo1', 'cargo3', 'guardian_log', 'fire', 'valve_w', 'valve_s', 'valve_e', 'reactor_term', 'vacuum', 'turret_term']);
+export function vaultGoal(id: string, stage: number, f: Record<string, boolean>, lv: number): boolean | null {
+  if (!VAULT_SIDE.has(id)) return null;
+  const want = stage === S.alarm || stage === S.rooms || stage === S.med ? 2 : stage === S.path ? 0 : 1;   // 0 — путь наверх: годится и жилой уровень, и реактор
+  if (id === 'stairs3') return lv === 3 && (want === 2 || (want === 1 && !f.cargo));
+  if (id === 'lift2') return lv === 2 && !!f.keycard && want !== 2;
+  if (id === 'vent') return lv === 2 && want !== 2;
+  if (id === 'lift1') return lv === 1 && want === 2;
+  if (id === 'cargo3') return lv === 3 && !!f.cargo && !!f.keycard && want !== 2;
+  if (id.startsWith('valve_')) return lv === 3 && stage === S.path && !f[id] && !f.cargo;
+  if (id === 'fire') return stage === S.alarm && !f.fireOut;
+  if (id === 'guardian_log') return stage === S.alarm && !f.log;
+  if (id === 'reactor_term') return stage === S.path && !f.reactor;
+  if (id === 'turret_term') return !f.turrets && (stage === S.hvat || stage === S.door);
+  return false;
+}
 /** Свои комнаты на жилом уровне: шкафчик по слоту игрока (А1, Б2 — дуэт расходится в разные концы коридора, 08-duo-design) */
 export const ROOM_LOCKERS: { id: string; name: string; x: number; z: number; slot: number }[] = [
   { id: 'room_a1', name: 'Шкафчик в комнате А1', x: 144.8, z: 4, slot: 0 },
@@ -71,6 +98,8 @@ export const ROOM_LOCKERS: { id: string; name: string; x: number; z: number; slo
   { id: 'room_a2', name: 'Шкафчик в комнате А2', x: 150.8, z: 4, slot: 2 },
   { id: 'room_b1', name: 'Шкафчик в комнате Б1', x: 156.8, z: 4, slot: 3 },
 ];
+/** Браслеты «Пульс-3» — на столе в своей комнате; стадия «Свои комнаты» не закончится, пока его не наденет каждый */
+export const ROOM_PIPS = ROOM_LOCKERS.map(l => ({ id: l.id.replace('room_', 'pip_'), name: 'Браслет «Пульс-3»', x: l.x - 0.7, z: 8.5, y: 0.75, slot: l.slot }));
 /** Что лежит в своей комнате: «одолженный» у охраны пистолет, патроны, стимулятор */
 export const ROOM_KIT = { pistol10: 1, ammo10: 24, stim: 1 };
 /** NPC (не враги): где стоят и при каких условиях видны */
@@ -88,10 +117,10 @@ export const NPCS: Npc[] = [
 
 export interface Stage { id: string; title: string; goal: string; hint?: string }
 export const STAGES: Stage[] = [
-  { id: 'alarm', title: 'Тревога', goal: 'Вас засекли в серверной. Выбирайтесь через техтоннели к лестнице на жилой уровень', hint: 'Ствола пока нет: ЛКМ — удар, F — пинок (оглушает и отбрасывает). Дым в серверной — не задерживайтесь' },
-  { id: 'rooms', title: 'Свои комнаты', goal: 'Заберите снаряжение из своих комнат на жилом уровне', hint: 'У каждого — своя комната и свой шкафчик (А1, Б2…). Охрана уже на уровне' },
+  { id: 'alarm', title: 'Тревога', goal: 'Вас засекли в серверной. Выбирайтесь через техтоннели к лестнице на жилой уровень', hint: 'Ствола пока нет: ЛКМ — удар, F — пинок (оглушает и отбрасывает). Дым в серверной жжёт — потушите стойку или уходите' },
+  { id: 'rooms', title: 'Свои комнаты', goal: 'В своей комнате на жилом уровне: наденьте браслет «Пульс-3» и заберите снаряжение', hint: 'У каждого — своя комната (А1, Б2…): браслет лежит на столе под лампой, оружие — в шкафчике. Охрана уже на уровне' },
   { id: 'med', title: 'Медотсек', goal: 'Найдите доктора Мирского в медотсеке', hint: 'Доктор на вашей стороне. Рядом с ним — Лиза, дочь смотрителя' },
-  { id: 'path', title: 'Путь наверх', goal: 'Поднимитесь на уровень 1: лифт в конце коридора, вентиляция в кафетерии или перегрузка реактора на техуровне', hint: 'Лифт — наверху ждёт охрана. Вентиляция: один подсаживает (держит E), второй лезет. Реактор — Наука 40: охрану уведут на эвакуацию, но до взрыва 5 минут' },
+  { id: 'path', title: 'Путь наверх', goal: 'Поднимитесь на уровень 1: лифт в конце коридора, вентиляция в кафетерии или грузовой подъёмник за реактором', hint: 'Лифт — наверху ждёт охрана. Вентиляция: один подсаживает (держит E), второй лезет. Подъёмник: спуститесь в техтоннели и откройте в реакторном зале три вентиля' },
   { id: 'code', title: 'Код гермодвери', goal: 'Добудьте код в офисе смотрителя (юго-восток)', hint: 'Терминал — Наука 25 · сейф — Взлом 25 · без навыков сейф можно выломать, но поднимется тревога' },
   { id: 'hvat', title: 'Офицер Хват', goal: 'Хват с охраной перекрыл атриум — поговорите с ним (E)', hint: 'В разговоре проверка берётся у лучшего из вас рядом' },
   { id: 'door', title: 'Гермодверь', goal: 'Введите код на терминале у западной стены, затем держите рычаг', hint: 'Дверь открывается 20 с, пока рычаг держат. Турели у двери можно взломать — терминал у восточной стены (Наука 30)' },

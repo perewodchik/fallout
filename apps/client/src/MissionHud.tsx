@@ -1,7 +1,7 @@
 // HUD миссии: цель стадии, подсказка взаимодействия (удержание E), субтитры, диалог с выбором реплик, экран итогов.
 import { PIECES } from '@db/shared';
 import { useEffect, useRef, useState } from 'react';
-import { INTERACT, STAGES, DIALOGS, DOOR_WAVES, PS, ES, S, CH1_LAST, EVENTS, JOBS, STAT_KEYS, CONTAINERS, ROOM_LOCKERS, LOOT_RADIUS, HACK_TRIES, skillValue, hackDump, type Interactable, type StatKey }  from '@db/shared';
+import { INTERACT, STAGES, DIALOGS, DOOR_WAVES, PS, ES, S, CH1_LAST, EVENTS, JOBS, STAT_KEYS, CONTAINERS, ROOM_LOCKERS, ROOM_PIPS, LOOT_RADIUS, HACK_TRIES, skillValue, hackDump, type Interactable, type StatKey }  from '@db/shared';
 import { useMemo } from 'react';
 import { Lockpick } from './Lockpick';
 import { useUI } from './store';
@@ -22,7 +22,8 @@ export function interactHidden(it: Interactable): boolean {
   if (it.id === 'door_term' && f.unlocked) return true;
   if (it.id === 'turret_term' && f.turrets) return true;
   if (it.id === 'reactor_term' && f.reactor) return true;
-  if (it.id === 'reactor_ladder' && !f.reactor) return true;
+  if (it.gone && !it.place && f[it.gone]) return true;
+  if (it.id.startsWith('valve_') && f.cargo) return true;
   // глава 2: тайник уже взят, течь — только по поручению мэра, событие — по снимку квеста
   if (it.id === 'tape2' && f.tape2) return true;
   if (it.id.startsWith('leak_') && (!f.mayorJob || f.mayorDone)) return true;
@@ -54,11 +55,12 @@ export function nearInteract(): Interactable | null {
   return best;
 }
 /** Ближайший необысканный контейнер или сумка с лутом */
-export function nearLoot(): { id: string; name: string } | null {
+export function nearLoot(): { id: string; name: string; own?: boolean } | null {
   if (net.vitals.state !== PS.Ok) return null;
-  let best: { id: string; name: string } | null = null, bd = LOOT_RADIUS;
+  let best: ReturnType<typeof nearLoot> = null, bd = LOOT_RADIUS;
   // свой шкафчик в комнате жилого уровня (чужие — тоже видно, сервер ответит «не ваша комната»)
   for (const l of ROOM_LOCKERS) { if (net.inv.looted.includes(l.id)) continue; const d = Math.hypot(net.me.x - l.x, net.me.z - l.z); if (d < bd) { bd = d; best = { id: l.id, name: l.name + (ROOM_LOCKERS[mySlot()]?.id === l.id ? ' (ваш)' : ' (напарника)') }; } }
+  for (const b of ROOM_PIPS) { const own = mySlot() === b.slot; if (own ? net.hasPip : [...net.roster.values()].find(r => r.slot === b.slot)?.pip) continue; const d = Math.hypot(net.me.x - b.x, net.me.z - b.z); if (d < bd) { bd = d; best = { id: b.id, name: own ? 'надеть браслет «Пульс-3»' : 'браслет напарника', own }; } }
   for (const c of CONTAINERS) {
     if (net.inv.looted.includes(c.id) || (c.needs && !net.quest.flags[c.needs])) continue;
     const d = Math.hypot(net.me.x - c.x, net.me.z - c.z); if (d >= bd) continue;
@@ -69,8 +71,13 @@ export function nearLoot(): { id: string; name: string } | null {
   for (const [id, x, z] of net.drops) { const d = Math.hypot(net.me.x - x, net.me.z - z); if (d < bd) { bd = d; best = { id: `drop:${id}`, name: 'сумка' }; } }
   return best;
 }
-/** Мой слот (порядок входа) — по нему своя комната: 0 — А1, 1 — Б2, 2 — А2, 3 — Б1 */
-export const mySlot = () => Math.max(0, [...net.roster.keys()].indexOf(net.id ?? '')) % 4;
+/** Мой слот (его назначает сервер) — по нему своя комната: 0 — А1, 1 — Б2, 2 — А2, 3 — Б1 */
+/** Дела в своей комнате (стадия «Свои комнаты»): браслет — отдельным пунктом, чтобы не пропустить */
+export function roomTasks() {
+  const s = mySlot(), b = ROOM_PIPS[s], l = ROOM_LOCKERS[s], n = l.name.replace('Шкафчик в комнате ', '');
+  return [{ id: b.id, x: b.x, z: b.z, done: net.hasPip, text: `Наденьте браслет «Пульс-3» — на столе в комнате ${n}` }, { id: l.id, x: l.x, z: l.z, done: net.inv.looted.includes(l.id), text: `Заберите снаряжение из шкафчика ${n}` }];
+}
+export const mySlot = () => (net.self?.slot ?? 0) % 4;
 /** Номера реплик, которые видны отряду (реплика Лизы — только если она с вами): клавиши 1–4 идут по ним */
 export function visibleOptions(): number[] {
   const d = net.dlg; if (!d.node) return [];
@@ -117,6 +124,7 @@ export function MissionHud() {
         <div className="objective">
           <b className="new" key={st.id}>{st.title.toUpperCase()}</b>
           <span>{q.stage === S.door && q.flags.unlocked ? 'Держите рычаг у двери (E), остальные — прикрывайте' : st.goal}</span>
+          {q.stage === S.rooms && roomTasks().map(t => <em key={t.id} className={`task${t.done ? ' ok' : ''}`}>{t.done ? '☑' : '☐'} {t.text}</em>)}
           {st.hint && now - seen.current.at < 25000 && <em>{st.hint}</em>}
           {q.stage === S.door && <div className="doorbar"><b style={{ width: `${net.door * 100}%` }} />{DOOR_WAVES.map(w => <i key={w} style={{ left: `${w * 100}%` }} />)}<span>Гермодверь {Math.round(net.door * 100)}%</span></div>}
           {q.wipe > 0 && <em>Попыток с чекпоинта: {q.wipe}</em>}
@@ -127,7 +135,7 @@ export function MissionHud() {
       <CarHud /><BuildHud />
       {it && !net.seatOf(net.id!) && !net.dlg.node && !net.rides.has(net.id!) && <Prompt it={it} />}
       {!it && !net.dlg.node && !net.seatOf(net.id!) && !nearCar() && nearPiece() && !build.on && !net.panel && <div className="prompt"><kbd>E</kbd> {PIECES[nearPiece()!.t].use}</div>}
-      {!it && !net.dlg.node && !net.seatOf(net.id!) && !nearCar() && !nearPiece() && (() => { const l = nearLoot(); return l ? <div className="prompt"><kbd>E</kbd> обыскать: {l.name}</div> : null; })()}
+      {!it && !net.dlg.node && !net.seatOf(net.id!) && !nearCar() && !nearPiece() && (() => { const l = nearLoot(); return l ? <div className="prompt"><kbd>E</kbd> {l.own ? l.name : `обыскать: ${l.name}`}</div> : null; })()}
       {deny && now - deny.at < 3000 && <div className="flash">{deny.text}</div>}
       <div className="subs">{lines.filter(l => l.who !== 'Цель').map(l => <div key={l.id}><b>{l.who}:</b> {l.text}</div>)}</div>
       {net.dlg.node && <Dialog />}
@@ -152,8 +160,11 @@ function Prompt({ it }: { it: Interactable }) {
     check = `${sk} ${req} · у вас ${my}`;
     if (my < req) { bad = !it.fallback; if (it.fallback) { label = `удерживайте — ${it.fallback.label.toLowerCase()}`; check += ' — не хватает'; } else check += ' — не хватает, позовите напарника'; }
   }
-  if (it.needs && !net.quest.flags[it.needs]) { bad = true; check = ({ code: 'нужен код из офиса смотрителя', unlocked: 'сначала введите код на терминале двери', keycard: 'нужна ключ-карта уровня 1 — у доктора Мирского', mayorJob: 'сначала поговорите с мэром' } as Record<string, string>)[it.needs] ?? ''; }
-  if (it.id === 'lift2') check = check || 'наверху встретит охрана';
+  if (it.needs && !net.quest.flags[it.needs]) { bad = true; check = ({ code: 'нужен код из офиса смотрителя', unlocked: 'сначала введите код на терминале двери', keycard: 'нужна ключ-карта уровня 1 — у доктора Мирского', cargo: 'обесточен — откройте три вентиля в реакторном зале', mayorJob: 'сначала поговорите с мэром' } as Record<string, string>)[it.needs] ?? ''; }
+  if (it.id === 'lift2' && !net.quest.flags.liftAlarm) check = check || 'наверху встретит охрана';
+  if (it.id === 'fire') { label = 'удерживайте — потушить огнетушителем'; check = 'дым больше не будет жечь'; } if (it.id === 'guardian_log') { label = 'удерживайте — снять журнал «Опекуна»'; check = 'что на самом деле наверху?'; }
+  if (it.id.startsWith('valve_')) { label = `удерживайте — ${it.name.toLowerCase()}`; check = `открыто ${['valve_w', 'valve_s', 'valve_e'].filter(v => net.quest.flags[v]).length} из 3 — и подъёмник получит ток`; }
+  if (it.id === 'cargo3' && !check && !net.quest.flags.keycard) { bad = true; check = 'нужна ключ-карта уровня 1 — у доктора Мирского'; }
   if (it.id === 'vent') check = net.quest.flags.ladder ? 'лестница сброшена: сразу в офис смотрителя' : net.roster.size > 1 ? 'один подсаживает (держит E), второй лезет — сразу в офис' : 'подставить ящик и залезть — сразу в офис';
   if (it.id.startsWith('leak_')) check = net.roster.size > 1 ? 'вдвоём: один держит заплату, второй одновременно варит шов' : 'в одиночку — только шов, Ремонт 30, дольше';
   if (it.id === 'event' && net.quest.ev?.kind === 'doll') { const v = myValue('Взрывчатка'); check = v >= 25 ? `Взрывчатка ${v}: обезвредить` : `Взрывчатка ${v} < 25 — можно только пнуть и отбежать`; }

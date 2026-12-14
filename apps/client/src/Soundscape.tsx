@@ -34,8 +34,7 @@ export function Soundscape() {
       const own = f.by === me, p = own ? net.me : net.remotes.get(f.by)?.view, R = RIDES[f.id]; if (!p || !R) return; const { x, z } = p;
       const s = (name: Sfx, t: number, vol = 1) => setTimeout(() => own ? sfx(name, 0, 0, vol) : at(name, x, z, vol), t * 1000);
       if (f.id.startsWith('stairs')) { for (let t = 0.25; t < R.in + R.out - 0.2; t += 0.36) s('stepMetal', t, 0.8); s('doorOpen', R.in - 0.3, 0.7); }
-      else if (f.id === 'lift2') { s('doorOpen', 0.15); s('lift', 0.8); s('doorOpen', R.in); }
-      else if (f.id === 'reactor_ladder') { for (let t = 0.2; t < R.in; t += 0.42) s('ladder', t); s('hatch', R.in - 0.15); for (let t = R.in + 0.2; t < R.in + 0.9; t += 0.35) s('ladder', t); }
+      else if (/^(lift|cargo)/.test(f.id)) { s('doorOpen', 0.15); s('lift', 0.8); s('doorOpen', R.in); }
       else { s('grate', 0.1); s('creak', 1, 0.7); s('land', R.in + 0.55); }
     }
     if (f.k === 'hurt' && net.roster.has(f.id)) { const l = net.roster.get(f.id)!.look, v = net.remotes.get(f.id)?.view; if (f.id === me) grunt(l); else if (v) grunt(l, Math.hypot(v.x - net.me.x, v.z - net.me.z), 0, 0.8); }
@@ -70,7 +69,7 @@ export function Soundscape() {
     if (t > siren.current && !q.done && (q.stage === S.alarm || net.reactor != null)) { siren.current = t + 6; sfx('siren', 9); }
     if (Math.abs(net.door - lastDoor.current) > 0.001) { if (t > door.current) { door.current = t + 4; at('door', 0, -11, 1.6); } if (net.door >= 1 && lastDoor.current < 1) at('clank', 0, -11, 1.8); lastDoor.current = net.door; }
     if (q.stage !== stage.current) { if (stage.current >= 0) sfx('quest'); stage.current = q.stage; }
-    if (t > amb.current) { amb.current = t + 0.5; const l = levelAt(m.x); ambience(l === 4 ? 'waste' : l === 3 ? m.z > 11.6 && m.x > 88 ? 'reactor' : 'tech' : inCave(m.z) ? 'cave' : 'vault'); }
+    if (t > amb.current) { amb.current = t + 0.5; const l = levelAt(m.x); ambience(l === 4 ? 'waste' : l === 3 ? m.z > 16 ? 'reactor' : 'tech' : inCave(m.z) ? 'cave' : 'vault'); }
   });
   return null;
 }

@@ -26,7 +26,7 @@ const walk = (page, pts) => page.evaluate(pts => new Promise((done, fail) => {
   k.press('ShiftLeft');
   const iv = setInterval(() => {
     const [tx, tz] = pts[i];
-    if (Math.hypot(tx - n.me.x, tz - n.me.z) < 0.6) { if (++i >= pts.length) { clearInterval(iv); k.release('KeyW'); k.release('ShiftLeft'); done(true); } return; }
+    if (Math.hypot(tx - n.me.x, tz - n.me.z) < 0.6) { if (++i >= pts.length) { clearInterval(iv); k.release('KeyW'); k.release('ShiftLeft'); setTimeout(() => done(true), 450); } return; }
     const [x, z] = nav ? nav(n.me.x, n.me.z, tx, tz) : [tx, tz], dx = x - n.me.x, dz = z - n.me.z;
     k.look.yaw = Math.atan2(-dx, -dz); k.look.pitch = -0.2; k.press('KeyW');
     if (Date.now() - t0 > 120000) { clearInterval(iv); k.release('KeyW'); fail(new Error(`не дошёл до ${pts[i]} (${n.me.x.toFixed(1)}, ${n.me.z.toFixed(1)})`)); }
@@ -49,7 +49,10 @@ try {
   await until(a, () => window.__net.quest.stage === 1, 60000);
   console.log('жилой уровень, стадия 1');
   // 2. свои комнаты: Вася — А1, Маша — Б2
-  await Promise.all([walk(a, [[143, 0], [143, 3.6], [144.2, 4.2]]), walk(b, [[161, 0], [161, 3.6], [162.2, 4.2]])]);
+  await Promise.all([walk(a, [[143, 0], [143, 3.6], [143.9, 7.2]]), walk(b, [[161, 0], [161, 3.6], [161.9, 7.2]])]);
+  for (const p of [a, b]) await p.evaluate(() => { window.__keys.press('KeyE'); window.__keys.release('KeyE'); });
+  await Promise.all([a, b].map(p => p.waitForFunction(() => window.__net.hasPip, null, { timeout: 5000 })));
+  await Promise.all([walk(a, [[144.2, 4.2]]), walk(b, [[162.2, 4.2]])]);
   for (const p of [a, b]) await p.evaluate(() => { window.__keys.press('KeyE'); window.__keys.release('KeyE'); });
   await until(a, () => window.__net.quest.stage === 2, 60000);
   if (!(await armed(a)) || !(await armed(b))) errors.push('после своих комнат оба должны быть с пистолетом');
@@ -85,7 +88,7 @@ try {
   if (ld > 8) errors.push(`Лиза должна держаться рядом с отрядом, а она в ${ld.toFixed(1)} м`);
   await a.waitForTimeout(800); await shot(a, 'office');
   console.log(`Начало главы пройдено за ${Math.round((Date.now() - t0) / 1000)} с — оба в офисе смотрителя, стадия «Код гермодвери»`);
-} catch (e) { errors.push(String(e?.message || e)); }
+} catch (e) { errors.push(String(e?.stack || e)); for (const c of browser.contexts()) for (const p of c.pages()) errors.push(JSON.stringify(await p.evaluate(() => ({ x: window.__net.me.x, z: window.__net.me.z, st: window.__net.quest.stage, f: window.__net.quest.flags, ride: !!window.__net.rides.size })).catch(() => 0))); }
 await browser.close();
 if (errors.length) console.log('Ошибки:\n' + errors.join('\n'));
 console.log(errors.length ? 'E2E FAIL' : 'E2E OK'); process.exit(errors.length ? 1 : 0);

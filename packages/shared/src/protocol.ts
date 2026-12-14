@@ -5,13 +5,17 @@ import type { SnapCar } from './vehicles.ts';
 import type { JobState, EventKind, Mods } from './economy.ts';
 export type Anim = 'idle' | 'walk' | 'run' | 'crouch' | 'jump';
 /** Клиент → сервер. При входе: joinOrCreate(ROOM, JoinOptions) */
-export interface JoinOptions { name: string; look: Look; profile: Profile; /** ключ сохранения жителя у хоста */ heroId?: string }
+export interface JoinOptions { name: string; look: Look; profile: Profile; /** ключ сохранения жителя у хоста */ heroId?: string; /** сборка страницы: старая вкладка не должна играть с новым сервером */ build?: string }
+/** Сервер обновился, а вкладка осталась старой: текст отказа при входе (новая страница сама перезагрузится) */
+export const OLD_PAGE = 'Игра обновилась — обновите страницу (F5)';
 export interface MsgInputs { inputs: Input[] }               // 'in' — пачка вводов за кадр
 export interface MsgPing { t: number }                        // 'ping'
 /** Сервер → клиент */
-export interface MsgHello { id: string; urls: string[]; code: string }   // 'hello'
+export interface MsgHello { id: string; urls: string[]; code: string
+  /** Личный ключ браслета: ссылка для телефона <адрес>/#pip=<ключ>. У телефона здесь же — чей это браслет */
+  pip?: string; phone?: { profile: Profile; look: Look } }   // 'hello'
 /** 'roster' — «медленное» состояние отряда: рассылается при входе/выходе. color = окантовка (уникальна в комнате) */
-export interface RosterEntry { id: string; name: string; color: string; look: Look; level: number; xp: number; maxHp: number }
+export interface RosterEntry { id: string; name: string; color: string; look: Look; level: number; xp: number; maxHp: number; /** место в отряде 0–3: чья комната, кровать и браслет */ slot: number; /** браслет надет */ pip?: boolean; /** к браслету подключён телефон */ phone?: boolean }
 export interface MsgRoster { players: RosterEntry[]; note?: string }
 /** 'snap': t — тик сервера; acks — последний применённый seq по игрокам;
  *  p — [id, x, y, z, yaw, anim, vx, vy, vz, на земле] (скорости нужны клиенту для сверки предсказания; имя и внешность — в 'roster') */
@@ -58,7 +62,7 @@ export interface MsgDlg { npc?: string; node: string | null; speaker: string; ch
 /** Клиент → сервер: выстрел. o — начало луча (камера), d — направление (с разбросом), vt — время мира, которое видел стрелок (лаг-компенсация);
  *  ds — у дроби остальные дробины (направления), w — каким стволом стрелял (сервер сверяет с тем, что в руках).
  *  'weapon' { id } — взять ствол из инвентаря (колесо мыши, 1 — предыдущий) */
-export interface MsgFire { seq: number; o: [number, number, number]; d: [number, number, number]; vt: number; ds?: [number, number, number][]; w?: string }
+export interface MsgFire { seq: number; o: [number, number, number]; d: [number, number, number]; vt: number; ds?: [number, number, number][]; w?: string; /** в кого попал луч на экране стрелка: номер врага и высота попадания — по каждой пуле (0 — мимо) */ h?: ([number, number] | 0)[] }
 /** Сервер → клиенты: события боя для эффектов и интерфейса */
 export type Fx =
   | { k: 'shot'; by: string; o: [number, number, number]; e: [number, number, number]; hit: 0 | 1 | 2; w?: string; es?: [number, number, number][] }   // 0 — мимо, 1 — стена, 2 — враг; es — концы остальных дробин

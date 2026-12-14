@@ -30,7 +30,7 @@ export function Pause() {
       <nav className="pmenu">
         <h1>{first ? 'УБЕЖИЩЕ 67' : 'ПАУЗА'}</h1>
         <button className="btn primary" onClick={resume}>{first ? 'Начать' : 'Продолжить'}</button>
-        <button className="btn" onClick={() => useUI.getState().set({ pip: true })} disabled={net.vitals.state === PS.Dead}>Браслет «Пульс-3»</button>
+        <button className="btn" onClick={() => useUI.getState().set({ pip: true })} disabled={net.vitals.state === PS.Dead || !net.hasPip}>Браслет «Пульс-3»</button>
         <button className="btn" onClick={() => setPage(page === 'set' ? '' : 'set')}>Настройки</button>
         <button className="btn" onClick={() => setPage(page === 'keys' ? '' : 'keys')}>Управление</button>
         <button className="btn" onClick={() => net.leave()}>Выйти</button>
