@@ -6,14 +6,15 @@ import { locked, onKey } from './input';
 import { Invite } from './Invite';
 import { combatUI } from './combat';
 import { MissionHud } from './MissionHud';
+import { Bracelet } from './Bracelet';
 import { useHero } from './hero';
-import { INPUT_HZ, SERVER_HZ, SNAP_HZ, INTERP_DELAY_MS, PS, WEAPONS, REVIVE_DIST, GRENADE, PULSE, xpTotal, derived, type Fx } from '@db/shared';
+import { INPUT_HZ, SERVER_HZ, SNAP_HZ, INTERP_DELAY_MS, PS, WEAPONS, REVIVE_DIST, GRENADE, PULSE, ITEMS, xpTotal, derived, type Fx } from '@db/shared';
 
 interface Feed { id: number; text: string; cls: string; at: number }
 let feedId = 0;
 
 export function Overlay() {
-  const { net3, invite, note, set } = useUI();
+  const { net3, pip, note, set } = useUI();
   const [, force] = useState(0);
   const [feed, setFeed] = useState<Feed[]>([]);
   const [hitAt, setHitAt] = useState({ t: 0, kill: false });
@@ -23,7 +24,7 @@ export function Overlay() {
   useEffect(() => {
     const off = onKey((c) => {
       if (c === 'F3') set({ net3: !useUI.getState().net3 });
-      if (c === 'Tab') { set({ invite: !useUI.getState().invite }); if (document.pointerLockElement) document.exitPointerLock(); }
+      if (c === 'Tab') { set({ pip: !useUI.getState().pip }); if (document.pointerLockElement) document.exitPointerLock(); }
     });
     const offFx = net.onFx((f: Fx) => {
       const me = net.id;
@@ -38,6 +39,8 @@ export function Overlay() {
       if (f.k === 'carry' && f.on) push(`${nameOf(f.by)} взваливает ${nameOf(f.id)} на плечо`, 'ok');
       if (f.k === 'kick' && f.friend) push(`${nameOf(f.by)} пинает ${nameOf(f.friend)}!`, f.friend === me ? 'bad' : '');
       if (f.k === 'sync') push(`СИНХРОННЫЙ ЗАЛП: ${f.by.map(nameOf).join(' + ')} · урон +30%`, 'lvl');
+      if (f.k === 'got' && f.id === me) push(`+ ${Object.entries(f.items).map(([i, n]) => `${ITEMS[i]?.name ?? i}${n > 1 ? ` ×${n}` : ''}`).join(', ')}`, 'ok');
+      if (f.k === 'heal' && f.id === me) push(`${ITEMS[f.item]?.name}: лечение`, 'ok');
       if (f.k === 'boom' && f.hits > 1) push(`${nameOf(f.by)}: граната задела ${f.hits}`, f.by === me ? 'mine' : '');
     });
     const t = setInterval(() => { force(n => n + 1); setFeed(f => f.filter(x => performance.now() - x.at < 7000)); }, 150);
@@ -76,11 +79,11 @@ export function Overlay() {
               {p.state === PS.Down && <div className="mstate">РАНЕН</div>}{p.state === PS.Dead && <div className="mstate">ВЫБЫЛ</div>}
             </div>
           </div>))}
-        {players.length === 1 && <div className="muted small pad">Напарника нет — <kbd>Tab</kbd> пригласить</div>}
+        {players.length === 1 && <div className="muted small pad">Напарника нет — <kbd>Tab</kbd> браслет → ОТРЯД</div>}
       </div>
       <div className={`ping ${q}`} title="Задержка до хоста">{Math.round(s.rtt)} мс</div>
       <div className="feed">{feed.map(f => <div key={f.id} className={f.cls}>{f.text}</div>)}</div>
-      {!locked() && !invite && v.state === PS.Ok && <div className="capture">Щёлкните по экрану, чтобы управлять · <kbd>Esc</kbd> — отпустить мышь</div>}
+      {!locked() && !pip && v.state === PS.Ok && <div className="capture">Щёлкните по экрану, чтобы управлять · <kbd>Esc</kbd> — отпустить мышь</div>}
       {locked() && v.state === PS.Ok && <div className={`cross${now - hitAt.t < 180 ? ' hit' : ''}${hitAt.kill && now - hitAt.t < 300 ? ' kill' : ''}`}><i /><i /><i /><i /></div>}
       {downed && !v.carrying && <div className="prompt"><kbd>E</kbd> удерживайте — поднять {downed.name} · <kbd>E</kbd><kbd>E</kbd> на плечо<div className="bar"><b style={{ width: `${downed.rv * 100}%` }} /></div></div>}
       {v.carrying && <div className="prompt">Несёте раненого — медленнее, без бега · <kbd>E</kbd><kbd>E</kbd> положить</div>}
@@ -95,11 +98,11 @@ export function Overlay() {
       </div>
       <div className="ammo">
         <div className="wname">{pistol.name}</div>
-        <div className="count"><b className={v.ammo <= 3 ? 'low' : ''}>{v.ammo}</b><span>/ {pistol.mag}</span></div>
+        <div className="count"><b className={v.ammo <= 3 ? 'low' : ''}>{v.ammo}</b><span>/ {net.inv.items.ammo10 ?? 0}</span></div>
         <div className="nades">{Array.from({ length: GRENADE.perLife }, (_, i) => <i key={i} className={i < v.nades ? 'on' : ''} />)}<span><kbd>G</kbd>граната</span></div>
-        {v.reloading ? <div className="rl">ПЕРЕЗАРЯДКА…</div> : v.ammo === 0 ? <div className="rl"><kbd>R</kbd>перезарядить</div> : <div className="muted small">запас ∞ (инвентарь — этап M3)</div>}
+        {v.reloading ? <div className="rl">ПЕРЕЗАРЯДКА…</div> : v.ammo === 0 ? <div className="rl"><kbd>R</kbd>перезарядить</div> : <div className="muted small"><kbd>3</kbd>стимулятор × {net.inv.items.stim ?? 0}</div>}
       </div>
-      {invite && <div className="panel invitebox"><header>ПРИГЛАСИТЬ НАПАРНИКА<span className="muted"><kbd>Tab</kbd>закрыть</span></header><div className="body"><Invite urls={net.hello?.urls} code={net.hello?.code} /></div></div>}
+      {pip && <Bracelet />}
       {note && <div className="note">{note}</div>}
       {net3 && (
         <div className="panel net3">
@@ -126,6 +129,6 @@ export function Overlay() {
 function Hints() {
   const first = useRef(true);
   return <div className="hints"><span><kbd>ЛКМ</kbd>огонь</span><span><kbd>ПКМ</kbd>прицел</span><span><kbd>Q</kbd>Пульс</span><span><kbd>F</kbd>пинок</span><span><kbd>G</kbd>граната</span><span><kbd>R</kbd>перезарядка</span><span><kbd>E</kbd>поднять</span>
-    <span><kbd>Shift</kbd>бег</span><span><kbd>Ctrl</kbd>присесть</span><span><kbd>V</kbd>вид</span><span><kbd>Tab</kbd>пригласить</span><span><kbd>F3</kbd>сеть</span>
+    <span><kbd>Shift</kbd>бег</span><span><kbd>Ctrl</kbd>присесть</span><span><kbd>3</kbd>стимулятор</span><span><kbd>V</kbd>вид</span><span><kbd>Tab</kbd>браслет</span><span><kbd>F3</kbd>сеть</span>
     <button className="leave" onClick={() => { first.current = false; net.leave(); }}>ВЫЙТИ</button></div>;
 }

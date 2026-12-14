@@ -16,7 +16,8 @@ export const LOW = (new URLSearchParams(location.search).get('q') || localStorag
 import { useCharacter } from './char/useCharacter';
 import { Overlay } from './Overlay';
 import { Level } from './Level';
-import { nearInteract } from './MissionHud';
+import { nearInteract, nearLoot } from './MissionHud';
+import { useUI } from './store';
 import { Viewmodel, vm } from './Viewmodel';
 
 export function Game() {
@@ -58,6 +59,7 @@ function Scene() {
       <Enemies />
       <Effects />
       <Viewmodel />
+      <Drops />
     </>
   );
 }
@@ -126,11 +128,14 @@ function LocalPlayer() {
   const act = (name: string, ms: number) => { motion.current.act = name; motion.current.actUntil = performance.now() + ms; };
   const nadeHold = useRef(-1), lastE = useRef(0), using = useRef('');
   useEffect(() => onKey(c => {
+    if (useUI.getState().pip) return;                       // открыт браслет — игровые клавиши не действуют
     const ok = net.vitals.state === PS.Ok;
+    if (c === 'Digit3' && ok && !net.dlg.node) { if (net.inv.items.stim) net.useItem('stim'); else combatUI.flash = { text: 'Нет стимуляторов', at: performance.now() }; }
     if (c === 'KeyE') {   // двойное E — взять раненого на плечо / положить; рядом с предметом миссии — взаимодействие
       const t = performance.now(); if (t - lastE.current < 320) { net.carry(); lastE.current = 0; } else lastE.current = t;
       const it = nearInteract(), downedNear = [...net.remotes.values()].some(r => r.view.state === PS.Down && Math.hypot(r.view.x - net.me.x, r.view.z - net.me.z) < 1.8);
       if (it && !downedNear && !using.current) { net.use(it.id, true); using.current = it.id; }
+      else if (!it && !downedNear) { const l = nearLoot(); if (l) net.loot(l.id); }
     }
     if (c === 'KeyF' && ok) { net.kick(look.yaw); act('punch', 550); motion.current.facing = look.yaw + Math.PI; }
     if (c === 'KeyG' && ok && net.vitals.nades > 0 && nadeHold.current < 0) nadeHold.current = performance.now();
@@ -270,4 +275,12 @@ function RemotePlayer({ id }: { id: string }) {
   });
   if (!entry) return null;
   return <group ref={g}><Avatar entry={entry} motion={motion} /></group>;
+}
+
+/** Сумки с лутом на полу (с убитых врагов) */
+const bagGeo = new THREE.BoxGeometry(0.45, 0.22, 0.3), bagMat = new THREE.MeshStandardMaterial({ color: '#5a4a2e', roughness: 0.9 });
+function Drops() {
+  const [v, setV] = useState(0);
+  useFrame(() => { if (net.questVersion !== v) setV(net.questVersion); });
+  return <>{net.drops.map(([id, x, z]) => <mesh key={id} geometry={bagGeo} material={bagMat} position={[x, 0.11, z]} rotation-y={id} castShadow />)}</>;
 }

@@ -1,6 +1,6 @@
 // HUD миссии: цель стадии, подсказка взаимодействия (удержание E), субтитры, диалог с выбором реплик, экран итогов.
 import { useEffect, useState } from 'react';
-import { INTERACT, STAGES, HVAT_DIALOG, DOOR_WAVES, PS, STAT_KEYS, skillValue, type Interactable, type StatKey } from '@db/shared';
+import { INTERACT, STAGES, HVAT_DIALOG, DOOR_WAVES, PS, STAT_KEYS, CONTAINERS, LOOT_RADIUS, skillValue, type Interactable, type StatKey } from '@db/shared';
 import { net } from './net';
 import { useHero } from './hero';
 import { onKey } from './input';
@@ -16,6 +16,14 @@ export function nearInteract(): Interactable | null {
     const d = Math.hypot(net.me.x - it.x, net.me.z - it.z);
     if (d <= it.r && d < bd) { bd = d; best = it; }
   }
+  return best;
+}
+/** Ближайший необысканный контейнер или сумка с лутом */
+export function nearLoot(): { id: string; name: string } | null {
+  if (net.vitals.state !== PS.Ok) return null;
+  let best: { id: string; name: string } | null = null, bd = LOOT_RADIUS;
+  for (const c of CONTAINERS) { if (net.inv.looted.includes(c.id)) continue; const d = Math.hypot(net.me.x - c.x, net.me.z - c.z); if (d < bd) { bd = d; best = { id: c.id, name: c.name }; } }
+  for (const [id, x, z] of net.drops) { const d = Math.hypot(net.me.x - x, net.me.z - z); if (d < bd) { bd = d; best = { id: `drop:${id}`, name: 'сумка' }; } }
   return best;
 }
 const myValue = (key: string) => { const p = useHero.getState().profile; return (STAT_KEYS as readonly string[]).includes(key) ? p.stats[key as StatKey] : skillValue(p, key); };
@@ -56,6 +64,7 @@ export function MissionHud() {
         </div>
       )}
       {it && !net.dlg.node && <Prompt it={it} />}
+      {!it && !net.dlg.node && (() => { const l = nearLoot(); return l ? <div className="prompt"><kbd>E</kbd> обыскать: {l.name}</div> : null; })()}
       {deny && now - deny.at < 3000 && <div className="flash">{deny.text}</div>}
       <div className="subs">{lines.map(l => <div key={l.id}><b>{l.who}:</b> {l.text}</div>)}</div>
       {net.dlg.node && <Dialog />}

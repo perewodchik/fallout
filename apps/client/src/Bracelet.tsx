@@ -1,0 +1,142 @@
+// Браслет «Пульс-3» (Tab): СТАТ, ИНВЕНТАРЬ, ДАННЫЕ, ОТРЯД. Янтарный ЭЛТ-экран в корпусе — как в макете (mockups, экран 5).
+import { useEffect, useState } from 'react';
+import { ITEMS, CAT_NAMES, STATS, SKILLS, STAGES, BACKGROUNDS, PS, derived, skillValue, xpTotal, healAmount, type ItemCat } from '@db/shared';
+import { net } from './net';
+import { useHero } from './hero';
+import { useUI } from './store';
+import { Invite } from './Invite';
+
+type Tab = 'stat' | 'inv' | 'data' | 'squad';
+const TABS: [Tab, string][] = [['stat', 'СТАТ'], ['inv', 'ИНВЕНТАРЬ'], ['data', 'ДАННЫЕ'], ['squad', 'ОТРЯД']];
+const CATS: ItemCat[] = ['weapon', 'aid', 'ammo', 'key', 'money', 'junk'];
+
+export function Bracelet() {
+  const [tab, setTab] = useState<Tab>((localStorage.getItem('db.pipTab') as Tab) || 'inv');
+  const [, force] = useState(0);
+  useEffect(() => { const t = setInterval(() => force(n => n + 1), 200); return () => clearInterval(t); }, []);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (e.code === 'KeyQ' || e.code === 'KeyE') { const i = TABS.findIndex(t => t[0] === tab), j = (i + (e.code === 'KeyE' ? 1 : TABS.length - 1)) % TABS.length; pick(TABS[j][0]); }
+      if (e.code === 'Escape') useUI.getState().set({ pip: false });
+    };
+    window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
+  });
+  const pick = (t: Tab) => { setTab(t); localStorage.setItem('db.pipTab', t); };
+  const me = net.self;
+  return (
+    <div className="pipwrap">
+      <div className="pip">
+        <div className="bezel">
+          <div className="crt">
+            <div className="ptabs">{TABS.map(([t, n]) => <span key={t} className={tab === t ? 'on' : ''} onClick={() => pick(t)}>{n}</span>)}</div>
+            {tab === 'stat' && <Stat />}
+            {tab === 'inv' && <Inventory />}
+            {tab === 'data' && <Data />}
+            {tab === 'squad' && <Squad />}
+            <div className="pfoot"><span>{me?.name ?? ''} · УР. {me?.level ?? 1}</span><span>ХП {Math.round(net.vitals.hp * (me?.maxHp ?? 0))}/{me?.maxHp}</span>
+              <span>ВЕС {net.inv.weight}/{net.inv.limit} КГ</span><span>ТАЛОНЫ {net.inv.items.talons ?? 0}</span><span>[Q]/[E] РАЗДЕЛЫ · [TAB] ЗАКРЫТЬ</span></div>
+          </div>
+          <div className="knobs"><i /><i /><i /></div>
+          <div className="brand">«КУПОЛ-СТРОЙ» · ПУЛЬС-3</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Stat() {
+  const p = useHero(s => s.profile), me = net.self, d = derived(p);
+  const lvl = me?.level ?? 1, xp = me?.xp ?? 0;
+  return (
+    <div className="pbody">
+      <div className="pinfo">
+        <div className="big">ПРОФИЛЬ</div>
+        <table><tbody>{STATS.map(([k, n]) => <tr key={k}><td>{k} · {n}</td><td>{p.stats[k]}</td></tr>)}</tbody></table>
+        <p>Уровень {lvl} · опыт {xp - xpTotal(lvl)} / {xpTotal(lvl + 1) - xpTotal(lvl)}</p>
+        <table><tbody>
+          <tr><td>Здоровье</td><td>{d.hp}</td></tr><tr><td>Очки действия (Пульс)</td><td>{d.ap}</td></tr>
+          <tr><td>Переносимый вес</td><td>{d.carry} кг</td></tr><tr><td>Крит</td><td>{d.crit}%</td></tr>
+        </tbody></table>
+      </div>
+      <div className="pinfo">
+        <div className="big">НАВЫКИ</div>
+        <div className="plist">{SKILLS.map(([n]) => <div key={n} className={p.tags.includes(n) ? 'tag' : ''}><span>{p.tags.includes(n) ? '★ ' : ''}{n}</span><span>{skillValue(p, n)}</span></div>)}</div>
+        <p>Предыстория: {BACKGROUNDS[p.bg][0]} — {BACKGROUNDS[p.bg][1]}</p>
+      </div>
+    </div>
+  );
+}
+
+function Inventory() {
+  const inv = net.inv.items, med = skillValue(useHero.getState().profile, 'Медицина');
+  const ids = Object.keys(inv).filter(id => ITEMS[id] && inv[id] > 0).sort((a, b) => CATS.indexOf(ITEMS[a].cat) - CATS.indexOf(ITEMS[b].cat) || ITEMS[a].name.localeCompare(ITEMS[b].name));
+  const [sel, setSel] = useState(ids[0] ?? '');
+  const it = ITEMS[sel] && inv[sel] ? ITEMS[sel] : ITEMS[ids[0]];
+  const ok = net.vitals.state === PS.Ok;
+  return (
+    <div className="pbody wide">
+      <div className="plist inv">
+        {CATS.map(c => { const list = ids.filter(id => ITEMS[id].cat === c); if (!list.length) return null; return (
+          <div key={c} className="grp"><em>{CAT_NAMES[c]}</em>{list.map(id => (
+            <div key={id} className={it?.id === id ? 'sel' : ''} onClick={() => setSel(id)} onDoubleClick={() => ITEMS[id].heal && net.useItem(id)}>
+              <span>{ITEMS[id].name}{id === 'pistol10' ? ' (в руках)' : ''}</span><span>{inv[id]}</span></div>))}</div>); })}
+        {!ids.length && <div>Пусто. Обыщите шкафчики и охрану.</div>}
+      </div>
+      {it && (
+        <div className="pinfo">
+          <div className="big">{it.name}</div>
+          <p>{it.desc}</p>
+          <table><tbody>
+            <tr><td>Количество</td><td>{inv[it.id]}</td></tr>
+            <tr><td>Вес</td><td>{it.w ? `${it.w} кг` : '—'}</td></tr>
+            <tr><td>Цена</td><td>{it.price || '—'}</td></tr>
+            {it.heal && <tr><td>Лечение</td><td>+{healAmount(it, med)} ХП{it.id === 'stim' ? ` (Медицина ${med})` : ''}</td></tr>}
+          </tbody></table>
+          {it.heal && <button className="pbtn" disabled={!ok} onClick={() => net.useItem(it.id)}>[ИСПОЛЬЗОВАТЬ]{it.id === 'stim' ? ' · клавиша 3' : ''}</button>}
+          {it.id === 'nade' && <p>Бросок — удерживать G (дуга и круг поражения).</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Data() {
+  const q = net.quest, st = STAGES[Math.min(q.stage, STAGES.length - 1)];
+  return (
+    <div className="pbody">
+      <div className="pinfo">
+        <div className="big">M01 · ПОБЕГ ИЗ УБЕЖИЩА 77</div>
+        <div className="plist">{STAGES.map((s, i) => <div key={s.id} className={i === q.stage ? 'sel' : ''}><span>{i < q.stage || q.done ? '☑' : i === q.stage ? '▶' : '☐'} {s.title}</span></div>)}</div>
+        {!q.done && <p>{st.goal}</p>}
+        {!q.done && st.hint && <p>{st.hint}</p>}
+        {q.done && <p>Глава пройдена. Впереди — пустошь.</p>}
+      </div>
+      <div className="pinfo">
+        <div className="big">ЗАПИСИ</div>
+        {net.inv.items.tape1 ? <p>КАССЕТА ВЕРЫ №1: «Если вы это слышите — смотритель солгал. Дверь можно открыть изнутри. Код у него в офисе. Не верьте Хвату… хотя нет. Хвату — верьте. Он просто боится.»</p> : <p>Нет записей.</p>}
+        {q.flags.code && <p>КОД ГЕРМОДВЕРИ: «КУПОЛ-77-ВОСХОД».</p>}
+        {q.hvat === 'surrender' && <p>ХВАТ: отпустил нас. Сказал, что слышал запись Веры.</p>}
+      </div>
+    </div>
+  );
+}
+
+function Squad() {
+  return (
+    <div className="pbody">
+      <div className="pinfo">
+        <div className="big">ОТРЯД</div>
+        <table><tbody>{[...net.roster.values()].map(p => {
+          const self = p.id === net.id, v = self ? net.vitals : net.remotes.get(p.id)?.view;
+          const state = self ? net.vitals.state : (v as any)?.state ?? 0;
+          return <tr key={p.id}><td>{p.name}{self ? ' (вы)' : ''} · ур. {p.level}</td><td>{state === PS.Ok ? `ХП ${Math.round(((v as any)?.hp ?? 1) * 100)}%` : state === PS.Down ? 'РАНЕН' : 'ВЫБЫЛ'}</td></tr>;
+        })}</tbody></table>
+        <p>Проверки в диалогах берутся у лучшего из вас рядом — разные навыки выгоднее одинаковых.</p>
+      </div>
+      <div className="pinfo">
+        <div className="big">ПРИГЛАСИТЬ</div>
+        <div className="pinvite"><Invite urls={net.hello?.urls} code={net.hello?.code} /></div>
+      </div>
+    </div>
+  );
+}

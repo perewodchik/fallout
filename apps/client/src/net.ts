@@ -3,7 +3,7 @@
 import { Client, type Room } from '@colyseus/sdk';
 import { PORT, ROOM, INPUT_DT, INTERP_DELAY_MS, SERVER_HZ, DOWNED_SPEED, CARRY_SPEED, PS, step, spawnState,
   type PState, type Input, type MsgHello, type MsgSnap, type MsgPong, type MsgRoster, type MsgFx, type Fx, type RosterEntry, type JoinOptions, type Anim,
-  type PlayerState, type EnemyState, type MsgQuest, type MsgDlg, STAGES, setDoorOpen } from '@db/shared';
+  type PlayerState, type EnemyState, type MsgQuest, type MsgDlg, type MsgInv, STAGES, setDoorOpen } from '@db/shared';
 
 export interface Frame { at: number; x: number; y: number; z: number; yaw: number; anim: Anim; state: number; hp: number; aim: boolean; rv: number }
 export interface Remote { id: string; frames: Frame[]; view: Frame }
@@ -41,6 +41,9 @@ export class Net {
   questVersion = 0;
   door = 0;
   dlg: MsgDlg = { node: null, speaker: '', checks: [] };
+  /** Свой инвентарь (только с сервера) и сумки с лутом на полу */
+  inv: MsgInv = { items: {}, weight: 0, limit: 200, looted: [] };
+  drops: [number, number, number][] = [];
   /** Отряд: имена, цвета, внешность (приходит при входе/выходе любого игрока) */
   roster = new Map<string, RosterEntry>();
   rosterVersion = 0;
@@ -87,6 +90,8 @@ export class Net {
     this.room.onMessage('fx', (m: MsgFx) => { for (const f of m.fx) this.fxListeners.forEach(l => l(f)); });
     this.room.onMessage('quest', (m: MsgQuest) => { this.quest = m; this.questVersion++; setDoorOpen(m.stage >= 3 && m.stage < STAGES.length + 1); });
     this.room.onMessage('dlg', (m: MsgDlg) => { this.dlg = m; this.questVersion++; });
+    this.room.onMessage('inv', (m: MsgInv) => { this.inv = m; this.questVersion++; });
+    this.room.onMessage('drops', (m: { d: [number, number, number][] }) => { this.drops = m.d; this.questVersion++; });
     this.room.onMessage('pong', (m: MsgPong) => this.onPong(m));
     this.room.onLeave((code: number, reason?: string) => { clearInterval(this.pingTimer); this.onLeave(this.leaving ? 'выход' : reason || `соединение закрыто (${code})`); this.leaving = false; });
     this.pingTimer = window.setInterval(() => this.room.send('ping', { t: performance.now() }), 1000);
@@ -97,7 +102,7 @@ export class Net {
   leave() { this.leaving = true; clearInterval(this.pingTimer); this.room?.leave(); }
 
   /** Скорость своего движения: лёжа — ползком, «мёртв» (ждёт возрождения) — стоит */
-  private get mul() { const v = this.vitals; return v.carried ? 0 : v.state === PS.Ok ? (v.carrying ? CARRY_SPEED : 1) : v.state === PS.Down ? DOWNED_SPEED : 0; }
+  private get mul() { const v = this.vitals; return v.carried ? 0 : v.state === PS.Ok ? (v.carrying ? CARRY_SPEED : this.inv.weight > this.inv.limit ? 0.999 : 1) : v.state === PS.Down ? DOWNED_SPEED : 0; }
 
   /** Вызывается каждый кадр: шаги предсказания с фиксированным dt = 1/60, отправка пачки вводов. Возвращает alpha для рендера. */
   update(dtSec: number, sample: Sample): number {
@@ -137,6 +142,8 @@ export class Net {
   use(id: string, on: boolean) { this.room.send('use', { id, on }); }
   say(i: number) { this.room.send('say', { i }); }
   restart() { this.room.send('restart', {}); }
+  useItem(id: string) { this.room.send('item', { id }); }
+  loot(id: string) { this.room.send('loot', { id }); }
 
   private onSnap(m: MsgSnap) {
     const now = performance.now();

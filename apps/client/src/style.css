@@ -208,3 +208,42 @@ input[type=range] { width: 100%; height: 18px; margin: 0; accent-color: var(--ac
 .stats { width: 100%; border-collapse: collapse; font-size: 14px; }
 .stats th { text-align: left; font: 600 11px var(--h); letter-spacing: .12em; color: var(--mut); border-bottom: 1px solid var(--line2); padding: 4px 6px; }
 .stats td { padding: 5px 6px; border-bottom: 1px solid var(--line2); }
+
+/* браслет «Пульс-3» — стиль из макета (mockups/css/ui.css, экран 5) */
+:root { --amber: #ffb000; }
+.pipwrap { position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(0,0,0,.35), rgba(0,0,0,.8)); pointer-events: auto; z-index: 5; }
+.pip { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -52%); width: min(1180px, 94vw); height: min(700px, 84vh); }
+.bezel { position: absolute; inset: 0; border-radius: 28px; padding: 26px 64px 34px 26px;
+  background: linear-gradient(160deg, #6b6d62 0%, #3d3f37 35%, #2b2c27 70%, #3a3b34 100%);
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.18), inset 0 -3px 0 rgba(0,0,0,.4), 0 30px 80px rgba(0,0,0,.8); }
+.bezel::before { content: ""; position: absolute; inset: 8px; border-radius: 22px; border: 1px solid rgba(0,0,0,.45); pointer-events: none; }
+.knobs { position: absolute; right: 16px; top: 120px; display: grid; gap: 26px; }
+.knobs i { width: 34px; height: 34px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #8a8c80, #2e2f2a 70%); box-shadow: 0 3px 6px rgba(0,0,0,.6); }
+.brand { position: absolute; left: 34px; bottom: 9px; font: 600 11px var(--h); letter-spacing: .4em; color: #c7c1a6; opacity: .8; }
+.crt { position: relative; height: 100%; border-radius: 16px; overflow: hidden; color: var(--amber); font-family: var(--m); text-shadow: 0 0 6px rgba(255,176,0,.65);
+  background: radial-gradient(ellipse at 50% 45%, #2b1a02 0%, #160d01 65%, #080500 100%); box-shadow: inset 0 0 70px rgba(0,0,0,.95); }
+.crt::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 3;
+  background: repeating-linear-gradient(0deg, rgba(0,0,0,.28) 0 1px, transparent 1px 3px), radial-gradient(ellipse at center, transparent 60%, rgba(0,0,0,.5) 100%);
+  animation: flick 5s infinite; }
+@keyframes flick { 0%, 100% { opacity: .9; } 47% { opacity: 1; } 48% { opacity: .75; } 49% { opacity: 1; } }
+.ptabs { display: flex; justify-content: center; gap: 34px; padding: 14px 0 0; margin: 0 26px; border-bottom: 2px solid var(--amber); font-size: 22px; letter-spacing: .08em; }
+.ptabs span { cursor: pointer; opacity: .5; padding: 0 10px 2px; } .ptabs span.on { opacity: 1; border: 2px solid var(--amber); border-bottom: 0; background: #160d01; margin-bottom: -2px; }
+.psub { display: flex; justify-content: center; gap: 22px; padding: 6px 0; font-size: 14px; opacity: .85; } .psub span { cursor: pointer; } .psub span.on { text-decoration: underline; text-underline-offset: 4px; }
+.pbody { position: absolute; left: 28px; right: 28px; top: 92px; bottom: 44px; display: grid; grid-template-columns: 1fr 1fr; gap: 26px; }
+.pbody.wide { grid-template-columns: 1.35fr 1fr; }
+.pfoot { position: absolute; left: 22px; right: 22px; bottom: 10px; display: flex; justify-content: space-between; font-size: 13px; border-top: 2px solid var(--amber); padding-top: 4px; }
+.plist div { display: flex; justify-content: space-between; padding: 1px 8px; font-size: 15px; cursor: pointer; }
+.plist div.sel, .plist div:hover { background: var(--amber); color: #170d00; text-shadow: none; }
+.pinfo { font-size: 14px; } .pinfo .big { font-size: 22px; margin-bottom: 6px; }
+.pinfo table { width: 100%; border-collapse: collapse; } .pinfo td { border-bottom: 1px solid rgba(255,176,0,.25); padding: 3px 4px; } .pinfo td:last-child { text-align: right; }
+.plist { overflow: auto; }
+.plist .grp em { display: block; font-style: normal; font-size: 12px; opacity: .65; padding: 6px 8px 2px; letter-spacing: .12em; text-transform: uppercase; }
+.plist div.tag { font-weight: 600; }
+.plist.inv { max-height: 100%; }
+.pbtn { margin-top: 10px; font: 16px var(--m); color: var(--amber); background: transparent; border: 1px solid var(--amber); padding: 4px 12px; cursor: pointer; text-shadow: inherit; }
+.pbtn:hover:not(:disabled) { background: var(--amber); color: #170d00; text-shadow: none; } .pbtn:disabled { opacity: .4; cursor: default; }
+.pinvite .invite img { filter: sepia(1) saturate(3) hue-rotate(-10deg); }
+.pinvite .url { color: var(--amber); background: transparent; border-color: rgba(255,176,0,.4); font-family: var(--m); }
+.plist .grp { display: block; padding: 0; cursor: default; }
+.plist .grp:hover { background: none; color: inherit; text-shadow: inherit; }
+.plist .grp > div { display: flex; justify-content: space-between; }
