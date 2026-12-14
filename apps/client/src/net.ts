@@ -3,7 +3,7 @@
 import { Client, type Room } from '@colyseus/sdk';
 import { PORT, ROOM, INPUT_DT, INTERP_DELAY_MS, SERVER_HZ, DOWNED_SPEED, CARRY_SPEED, PS, step, spawnState,
   type PState, type Input, type MsgHello, type MsgSnap, type MsgPong, type MsgRoster, type MsgFx, type Fx, type RosterEntry, type JoinOptions, type Anim,
-  type PlayerState, type EnemyState, type MsgQuest, type MsgDlg, type MsgInv, type MsgHack, type MsgPick, S, setDoorOpen } from '@db/shared';
+  type PlayerState, type EnemyState, type MsgQuest, type MsgDlg, type MsgInv, type MsgHack, type MsgPick, type MsgShop, type MsgPanel, S, CH1_LAST, setDoorOpen, setGateOpen } from '@db/shared';
 
 export interface Frame { at: number; x: number; y: number; z: number; yaw: number; anim: Anim; state: number; hp: number; aim: boolean; rv: number; armed?: boolean }
 export interface Remote { id: string; frames: Frame[]; view: Frame }
@@ -48,6 +48,9 @@ export class Net {
   inv: MsgInv = { items: {}, weight: 0, limit: 200, looted: [] };
   drops: [number, number, number][] = [];
   pick: MsgPick = { open: false, id: '', picker: '' };
+  /** Хаб (M5): открытое окно — торговец, доска заказов или верстак; запас торговца */
+  panel: MsgPanel | null = null;
+  shop: MsgShop | null = null;
   hack: MsgHack = { open: false, id: '', hacker: '', words: [], removed: [], log: [], tries: 0, len: 0, seed: 0 };
   /** Отряд: имена, цвета, внешность (приходит при входе/выходе любого игрока) */
   roster = new Map<string, RosterEntry>();
@@ -93,7 +96,9 @@ export class Net {
     this.room.onMessage('roster', (m: MsgRoster) => { this.roster = new Map(m.players.map(p => [p.id, p])); this.rosterVersion++; if (m.note) this.onNote(m.note); });
     this.room.onMessage('snap', (m: MsgSnap) => this.onSnap(m));
     this.room.onMessage('fx', (m: MsgFx) => { for (const f of m.fx) this.fxListeners.forEach(l => l(f)); });
-    this.room.onMessage('quest', (m: MsgQuest) => { this.quest = m; this.questVersion++; setDoorOpen(m.stage >= S.exit); });
+    this.room.onMessage('quest', (m: MsgQuest) => { this.quest = m; this.questVersion++; setDoorOpen(m.stage >= S.exit); setGateOpen(m.stage > CH1_LAST && !!m.flags.gate); });
+    this.room.onMessage('panel', (m: MsgPanel) => { this.panel = m; this.questVersion++; });
+    this.room.onMessage('shop', (m: MsgShop) => { this.shop = m; this.questVersion++; });
     this.room.onMessage('dlg', (m: MsgDlg) => { this.dlg = m; this.questVersion++; });
     this.room.onMessage('inv', (m: MsgInv) => { this.inv = m; this.questVersion++; });
     this.room.onMessage('drops', (m: { d: [number, number, number][] }) => { this.drops = m.d; this.questVersion++; });
@@ -155,6 +160,13 @@ export class Net {
   hackQuit() { this.room.send('hackquit', {}); }
   giveItem(id: string, to: string) { this.room.send('giveitem', { id, to }); }
   pickResult(r: 'ok' | 'break' | 'quit') { this.room.send('pickres', { r }); }
+  next() { this.room.send('next', {}); }
+  trade(shop: string, item: string, n: number, sell: boolean) { this.room.send('trade', { shop, item, n, sell }); }
+  salvage(item: string) { this.room.send('salvage', { item }); }
+  craft(id: string) { this.room.send('craft', { id }); }
+  unmod(slot: string) { this.room.send('unmod', { slot }); }
+  job(id: string, act: 'take' | 'turnin') { this.room.send('job', { id, act }); }
+  closePanel() { this.panel = null; this.shop = null; this.questVersion++; }
 
   private onSnap(m: MsgSnap) {
     const now = performance.now();

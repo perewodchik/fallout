@@ -1,6 +1,7 @@
 // Сообщения клиент ↔ сервер (Colyseus сам упаковывает в msgpack). См. docs/03-networking.md
 import type { Input } from './movement.ts';
 import type { Look, Profile } from './profile.ts';
+import type { JobState, EventKind, Mods } from './economy.ts';
 export type Anim = 'idle' | 'walk' | 'run' | 'crouch' | 'jump';
 /** Клиент → сервер. При входе: joinOrCreate(ROOM, JoinOptions) */
 export interface JoinOptions { name: string; look: Look; profile: Profile; /** ключ сохранения жителя у хоста */ heroId?: string }
@@ -32,11 +33,19 @@ export interface MsgSnap { t: number; acks: Record<string, number>; p: SnapPlaye
 /** Сервер → клиенты: 'quest' — состояние миссии (при изменениях) */
 export interface QuestStats { id: string; name: string; kills: number; revives: number; downs: number }
 export interface MsgQuest { stage: number; flags: Record<string, boolean>; hvat: 'idle' | 'talk' | 'surrender' | 'fight' | 'duel' | 'dead'; wipe: number
-  done?: { seconds: number; xp: number; stats: QuestStats[]; pacifist: boolean } }
+  done?: { seconds: number; xp: number; stats: QuestStats[]; pacifist: boolean }
+  /** Глава 2: заказы доски и текущее случайное событие пустоши */
+  jobs?: JobState[]; ev?: MsgEvent | null }
+/** Случайное событие: вид, имя, где, секунд до конца */
+export interface MsgEvent { kind: EventKind; name: string; x: number; z: number; t: number }
+/** 'shop' — только покупателю: запас и касса торговца, скидка (спасли караван) */
+export interface MsgShop { id: string; items: Record<string, number>; caps: number; disc: number }
+/** 'panel' — только владельцу: открыть окно торговли, доски или верстака (по E) */
+export interface MsgPanel { kind: 'shop' | 'board' | 'bench'; id: string }
 /** 'dlg' — диалог: узел, кто говорит за отряд, результаты проверок (у лучшего рядом); null — закрыт */
 export interface DlgCheck { i: number; who: string; value: number; ok: boolean }
 /** 'inv' — только владельцу: инвентарь, вес, предел, какие контейнеры уже обысканы им */
-export interface MsgInv { items: Record<string, number>; weight: number; limit: number; looted: string[] }
+export interface MsgInv { items: Record<string, number>; weight: number; limit: number; looted: string[]; /** моды пистолета */ mods?: Mods }
 /** 'drops' — всем: сумки с лутом с убитых врагов [id, x, z] */
 export interface MsgDrops { d: [number, number, number][] }
 /** 'hack' — всем: экран взлома терминала (пароль на клиент не уходит) */

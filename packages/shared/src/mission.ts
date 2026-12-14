@@ -1,8 +1,9 @@
 // M01 «Побег из Убежища 77» целиком (docs/missions/m01-escape-vault-77.md): серверная → жилой уровень → медотсек → путь наверх → код → Хват → дверь → выход.
 // Данные общие: сервер ведёт сценарий, клиент показывает цели, подсказки и диалоги.
 
-/** Номера стадий — по имени, чтобы не путаться при добавлении новых */
-export const S = { alarm: 0, rooms: 1, med: 2, path: 3, code: 4, hvat: 5, door: 6, exit: 7 } as const;
+import { S } from './stages.ts';
+import { STAGES2, CHECKPOINT2, INTERACT2, NPCS2, DIALOGS2 } from './chapter2.ts';
+export { S };
 
 export interface Interactable {
   id: string; name: string; x: number; z: number; r: number
@@ -24,6 +25,8 @@ export interface Interactable {
   npc?: string
   /** Перемещение на другой уровень: куда и на какую стадию переводит (лифт, лестница, вентиляция) */
   to?: [number, number]
+  /** Хаб (M5): торговец (ключ в SHOPS), доска заказов, верстак — открывают панели вместо удержания */
+  shop?: string; board?: boolean; bench?: boolean
 }
 /** Пути наверх открыты и после первого поднявшегося — отставший напарник не застрянет внизу */
 const LATER = [S.path, S.code, S.hvat, S.door, S.exit];
@@ -49,6 +52,8 @@ export const INTERACT: Interactable[] = [
   { id: 'door_term', name: 'Терминал гермодвери', x: -16.9, z: -2, r: 1.6, hold: 1.5, needs: 'code', stages: [S.door] },
   { id: 'turret_term', name: 'Терминал турелей', x: 16.9, z: -6, r: 1.6, hold: 3, skill: ['Наука', 30], hack: true, stages: [S.hvat, S.door, S.exit] },
   { id: 'lever', name: 'Рычаг гермодвери', x: 4.6, z: -9.1, r: 1.5, hold: 0, lever: true, needs: 'unlocked', stages: [S.door] },
+  // глава 2 — поверхность (chapter2.ts)
+  ...INTERACT2,
 ];
 /** Свои комнаты на жилом уровне: шкафчик по слоту игрока (А1, Б2 — дуэт расходится в разные концы коридора, 08-duo-design) */
 export const ROOM_LOCKERS: { id: string; name: string; x: number; z: number; slot: number }[] = [
@@ -60,9 +65,13 @@ export const ROOM_LOCKERS: { id: string; name: string; x: number; z: number; slo
 /** Что лежит в своей комнате: «одолженный» у охраны пистолет, патроны, стимулятор */
 export const ROOM_KIT = { pistol10: 1, ammo10: 24, stim: 1 };
 /** NPC (не враги): где стоят и при каких условиях видны */
-export const NPCS = [
+export interface NpcLook { sex?: 'm' | 'f'; skin?: number; hair?: string; hairColor?: string; beard?: boolean; suit?: string; trim?: string; height?: number; build?: number; dirt?: number }
+/** NPC (не враги): где стоят; stages — на каких стадиях видны (нет — всегда, по правилам Npcs.tsx); look — внешность на клиенте */
+export interface Npc { id: string; name: string; x: number; z: number; yaw: number; stages?: number[]; look?: NpcLook; idle?: string }
+export const NPCS: Npc[] = [
   { id: 'doctor', name: 'Доктор Мирский', x: 170.4, z: 6, yaw: -Math.PI / 2 },
   { id: 'lisa_med', name: 'Лиза Глухова', x: 166.5, z: 6.2, yaw: Math.PI / 2 },
+  ...NPCS2,
 ];
 
 export interface Stage { id: string; title: string; goal: string; hint?: string }
@@ -75,7 +84,10 @@ export const STAGES: Stage[] = [
   { id: 'hvat', title: 'Офицер Хват', goal: 'Хват с охраной перекрыл атриум — поговорите с ним (E)', hint: 'В разговоре проверка берётся у лучшего из вас рядом' },
   { id: 'door', title: 'Гермодверь', goal: 'Введите код на терминале у западной стены, затем держите рычаг', hint: 'Дверь открывается 20 с, пока рычаг держат. Турели у двери можно взломать — терминал у восточной стены (Наука 30)' },
   { id: 'exit', title: 'Наружу', goal: 'Выйдите через пещеру на поверхность', hint: 'Все живые игроки должны дойти до выхода' },
+  ...STAGES2,
 ];
+/** Глава 1 (побег) — стадии до S.exit включительно; дальше — поверхность (глава 2) */
+export const CH1_LAST = S.exit;
 /** Турели у гермодвери: молчат, пока идёт разговор с Хватом; со стадии «Гермодверь» или с началом боя — огонь */
 export const TURRETS: [number, number][] = [[-9.5, -10.3], [9.5, -10.3]];
 /** Маршрут робота-уборщика по коридору жилого уровня (туда-обратно) */
@@ -104,11 +116,15 @@ export const CHECKPOINT: [number, number][][] = [
   C1, C1,                                                    // код, Хват — коридор уровня 1
   [[-2, 6], [2, 6], [-4, 7], [4, 7]],                        // дверь — атриум
   [[-1.5, -13], [1.5, -13], [-1.5, -14.5], [1.5, -14.5]],    // наружу — пещера
+  ...CHECKPOINT2,
 ];
 
 // ——— диалог с Хватом (вместо Ink — граф в данных; формат совместим с переносом в Ink позже) ———
-export interface DlgOption { text: string; check?: { skill: string; req: number }; ok: string; fail?: string; /** реплика доступна только с флагом миссии */ needFlag?: string }
-export interface DlgNode { who: string; text: string; options?: DlgOption[]; end?: 'surrender' | 'fight' | 'duel' | 'lisa' | 'nolisa' }
+export interface DlgOption { text: string; check?: { skill: string; req: number }; ok: string; fail?: string; /** реплика доступна только с флагом миссии */ needFlag?: string
+  /** заплатить крышками (у говорящего): не хватает — переход в fail */
+  pay?: number }
+/** end — исход разговора: глава 1 — surrender/fight/duel/lisa/nolisa; глава 2 — ключи в Mission.endDialog (gate, sheriff_job, …) */
+export interface DlgNode { who: string; text: string; options?: DlgOption[]; end?: string }
 export const HVAT_DIALOG: Record<string, DlgNode> = {
   start: { who: 'Офицер Хват', text: 'Стоять! Смотритель сказал: вы заражены внешним влиянием. Руки за голову — медленно. Без глупостей, я вас с пелёнок знаю.',
     options: [
@@ -135,7 +151,7 @@ export const DOCTOR_DIALOG: Record<string, DlgNode> = {
   take: { who: 'Лиза Глухова', text: 'Наконец-то. Я пойду за вами — держитесь впереди, я прикрою стимуляторами. Только не бросайте меня, если что.', end: 'lisa' },
   leave: { who: 'Лиза Глухова', text: 'Понятно. Тогда я останусь и расскажу всем правду. Кто-то же должен. Идите.', end: 'nolisa' },
 };
-export const DIALOGS: Record<string, Record<string, DlgNode>> = { hvat: {} as Record<string, DlgNode>, doctor: DOCTOR_DIALOG };
+export const DIALOGS: Record<string, Record<string, DlgNode>> = { hvat: {} as Record<string, DlgNode>, doctor: DOCTOR_DIALOG, ...DIALOGS2 };
 export const HVAT_TALK_RADIUS = 10;
 
 /** Лиза-компаньон (флаг lisa): ходит за отрядом, держится за спинами, лечит упавшего стимулятором раз в 60 с; её можно ранить и нести.

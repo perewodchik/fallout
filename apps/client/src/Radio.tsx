@@ -1,0 +1,101 @@
+// Радио браслета (клавиша N): «Купол» — пропаганда убежищ, «Волна Пустоши» — DJ Кривой Лёня с новостями о делах отряда
+// (шаблоны по флагам квеста). Музыка — своя, процедурная (WebAudio: свинг-аккорды, бас, щёточки, треск пластинки), без чужих треков.
+// В убежище «Волна» ловится помехами, на поверхности «Купол» глушится. Документ — docs/07-audio-radio.md
+import { useEffect, useState } from 'react';
+import { CH1_LAST, levelAt, JOBS, EVENTS } from '@db/shared';
+import { net } from './net';
+import { onKey } from './input';
+
+type Station = 'dome' | 'wave';
+const STATIONS: [Station, string][] = [['dome', 'РАДИО «КУПОЛ» · 77,7'], ['wave', 'ВОЛНА ПУСТОШИ · 104,2']];
+
+const DOME = [
+  '«Купол-Строй» напоминает: дверь убежища — ваш лучший друг. Не открывайте её без смотрителя.',
+  'Минутка бодрости! Три приседания — и вы на шаг ближе к счастливому завтра под куполом.',
+  'Радиация не страшна тому, кто слушается старших. Смотритель всегда старше.',
+  'Сегодня в кафетерии — паста «Восход». Помните: всё, что не съедено, вернётся завтра.',
+  'Внимание жителям: слухи о «внешнем мире» сильно преувеличены. Мир — это мы.',
+];
+/** Новости Лёни: что отряд сделал (флаги) — свежие сверху; остальное — болтовня */
+function waveLines(): string[] {
+  const q = net.quest, f = q.flags, done = (id: string) => q.jobs?.some(j => j.id === id && j.state === 'done');
+  const news: string[] = [];
+  if (q.stage > CH1_LAST) news.push('Говорят, из Убежища 77 вышли какие-то ребята в синих пижамах. Синие пижамы, люди! В пустоши! Держите им дверь, если что.');
+  if (f.tape2) news.push('В Солнечных Холмах снова пальба. Рейдеры пришли за лёгкой добычей, а добыча оказалась не лёгкой. Синие пижамы — один, рейдеры — ноль.');
+  if (f.gate) news.push('Стража Брода пустила чужаков. Сёма из салуна уже ставит им отдельный стакан. Не разбейте, он у него один.');
+  if (f.veraInfo) news.push('Кто-то в Броде расспрашивает про девушку с магнитофоном. Её видели у радиовышки «Волна». Да-да, у моей вышки. Привет, Вера, если слышишь!');
+  if (f.sheriffDone) news.push('Гули под мостом больше не воют. Шериф Колт улыбнулся. Записываю дату: такое бывает раз в год.');
+  if (f.mayorDone) news.push('Баржа мэра больше не тонет. Мэр Ковыль говорит — его заслуга. Мэр Ковыль всегда так говорит.');
+  if (f.valetDone) news.push('Валет проиграл в «Девятку». Валет! Проиграл! Кто-то из новеньких считает карты лучше него.');
+  if (f.caravan) news.push('Караван у шоссе отбился — помогли проходящие. Торговцы Брода теперь делают им скидку. Мне бы так.');
+  if (done('spiky')) news.push('Шипастого больше нет. Рейдеры на востоке долины ищут нового главаря. Кандидатов мало — желающих жить больше.');
+  if (done('roadpost')) news.push('Пошлины на шоссе №7 отменены. Не мэром — пулями. Ездите спокойно.');
+  if (done('watertower')) news.push('Водокачка снова наша. Пейте воду, ребята. Только кипятите. И не спрашивайте, что там плавало.');
+  if (q.ev) news.push(`Срочно с дороги: ${EVENTS[q.ev.kind].name.toLowerCase()}. ${EVENTS[q.ev.kind].radio}`);
+  const chat = [
+    'Это Кривой Лёня, Волна Пустоши. Если вы меня слышите — вы живы. Поздравляю, это уже немало.',
+    'Совет дня: не пейте из реки Медянки. Совет дня номер два: не ешьте то, что пьёт из реки Медянки.',
+    `На доске заказов Брода — работа: ${JOBS.map(j => j.title.split(':').pop()!.trim().toLowerCase()).slice(0, 3).join(', ')}. Крышки сами себя не заработают.`,
+    'А сейчас — музыка. Её написал мой сосед. Сосед — это я.',
+  ];
+  return [...news.reverse().slice(0, 3), ...chat];
+}
+
+// ——— процедурная музыка ———
+let ctx: AudioContext | null = null, out: GainNode | null = null, timer = 0, beat = 0;
+const PROG = [[0, 4, 7, 11], [5, 9, 12, 16], [2, 5, 9, 12], [7, 11, 14, 17]];   // Imaj7–IVmaj7–ii7–V7
+function note(f: number, t: number, len: number, type: OscillatorType, vol: number) {
+  const o = ctx!.createOscillator(), g = ctx!.createGain();
+  o.type = type; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0008, t + len);
+  o.connect(g).connect(out!); o.start(t); o.stop(t + len + 0.05);
+}
+function noise(t: number, len: number, vol: number, hp = 4000) {
+  const b = ctx!.createBuffer(1, Math.max(1, Math.floor(ctx!.sampleRate * len)), ctx!.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+  const s = ctx!.createBufferSource(), f = ctx!.createBiquadFilter(), g = ctx!.createGain();
+  f.type = 'highpass'; f.frequency.value = hp; g.gain.value = vol; s.buffer = b; s.connect(f).connect(g).connect(out!); s.start(t);
+}
+function schedule(st: Station, clean: boolean) {
+  if (!ctx || !out) return;
+  const bpm = st === 'dome' ? 96 : 132, spb = 60 / bpm, root = st === 'dome' ? 261.6 : 220, t0 = ctx.currentTime + 0.05;
+  for (let i = 0; i < 4; i++) {
+    const b = beat++, t = t0 + i * spb, chord = PROG[Math.floor(b / 8) % 4], hz = (s: number) => root * Math.pow(2, s / 12);
+    const swing = b % 2 ? spb * 0.16 : 0;
+    if (clean) {
+      if (b % 2 === 0) chord.forEach(s => note(hz(s), t, spb * 1.6, st === 'dome' ? 'sine' : 'triangle', 0.035));                        // аккорд
+      note(hz(chord[(b >> 1) % 4] - 24), t, spb * 0.9, 'triangle', 0.09);                                                              // шагающий бас
+      if (st === 'wave' && Math.random() < 0.55) note(hz(chord[Math.floor(Math.random() * 4)] + 12 + (Math.random() < 0.3 ? 2 : 0)), t + swing, spb * 0.6, 'square', 0.018);   // мелодия
+      noise(t + swing, 0.06, 0.05);                                                                                                     // щёточки
+    }
+    if (Math.random() < (clean ? 0.25 : 1)) noise(t + Math.random() * spb, clean ? 0.01 : spb, clean ? 0.04 : 0.06, clean ? 2000 : 300);   // треск / помехи
+  }
+}
+function start(st: Station, clean: () => boolean) {
+  stop();
+  ctx ??= new AudioContext(); void ctx.resume();
+  out = ctx.createGain(); out.gain.value = Number(localStorage.getItem('db.radioVol') || 0.6);
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200;     // «транзисторный» звук
+  out.connect(lp).connect(ctx.destination);
+  const spb = 60 / (st === 'dome' ? 96 : 132);
+  schedule(st, clean()); timer = window.setInterval(() => schedule(st, clean()), spb * 4000);
+}
+function stop() { clearInterval(timer); if (out) { const o = out; o.gain.setTargetAtTime(0, ctx!.currentTime, 0.05); setTimeout(() => o.disconnect(), 300); out = null; } }
+
+export function Radio() {
+  const [st, setSt] = useState<Station | null>(null);
+  const [line, setLine] = useState(0);
+  useEffect(() => onKey(c => { if (c === 'KeyN') setSt(s => s === null ? 'dome' : s === 'dome' ? 'wave' : null); }), []);
+  // приём: «Купол» — только под землёй, «Волна» — только на поверхности; иначе помехи
+  const surface = () => levelAt(net.me.x) === 4;
+  const clean = () => st === 'dome' ? !surface() : surface();
+  useEffect(() => { if (st) start(st, clean); else stop(); return () => stop(); }, [st]);
+  useEffect(() => { if (!st) return; const t = setInterval(() => setLine(n => n + 1), 11000); return () => clearInterval(t); }, [st]);
+  if (!st) return null;
+  const ok = clean(), lines = st === 'dome' ? DOME : waveLines();
+  return (
+    <div className="panel radio">
+      <b>{STATIONS.find(s => s[0] === st)![1]}</b> <span className="muted">· <kbd>N</kbd>{st === 'dome' ? 'след. станция' : 'выключить'}</span>
+      <div>{ok ? (st === 'wave' ? 'Кривой Лёня: ' : '') + lines[line % lines.length] : st === 'dome' ? 'Ш-ш-ш… «Купол-Строй» напоми… ш-ш… (сюда сигнал убежища не достаёт)' : 'Ш-ш-ш… (под землёй волну не поймать — поднимитесь на поверхность)'}</div>
+    </div>
+  );
+}

@@ -1,7 +1,11 @@
 // Убежище 77, уровень 1 (вход) — по схеме docs/level-layouts.md §1: атриум с гермодверью, пещера за ней,
 // с юга — пост охраны, коридор (вход с жилого уровня) и офис смотрителя. Прямоугольники столкновений — общие для сервера и клиента.
-export type BoxKind = 'wall' | 'pillar' | 'crate' | 'console' | 'door' | 'rock' | 'desk' | 'locker' | 'safe' | 'terminal' | 'bound' | 'bed' | 'server' | 'pipe' | 'vent' | 'reactor' | 'ladder';   // bound — невидимая граница
+export type BoxKind = 'wall' | 'pillar' | 'crate' | 'console' | 'door' | 'rock' | 'desk' | 'locker' | 'safe' | 'terminal' | 'bound' | 'bed' | 'server' | 'pipe' | 'vent' | 'reactor' | 'ladder'
+  // поверхность (surface.ts): руины домов, река (непроходима, невысокая — стрелять над ней можно), хаб на мосту
+  | 'ruin' | 'water' | 'bus' | 'stall' | 'board' | 'bench' | 'shack' | 'barrel' | 'fence';   // bound — невидимая граница
 export interface Box { x: number; z: number; w: number; d: number; h: number; kind: BoxKind }
+
+import { SURFACE_BOXES, SURFACE_REGIONS, GATE_BOX } from './surface.ts';
 
 const W = (x: number, z: number, w: number, d: number, kind: BoxKind = 'wall', h = 7): Box => ({ x, z, w, d, h, kind });
 /** Гермодверь: пока не открыта — стена в проёме северной стены атриума */
@@ -51,7 +55,7 @@ const LEVEL2: Box[] = [
 ];
 
 const STATIC: Box[] = [
-  ...LEVEL3, ...LEVEL2,
+  ...LEVEL3, ...LEVEL2, ...SURFACE_BOXES,
   // атриум 36 × 22: северная стена с проёмом гермодвери (x −3,6…3,6)
   W(-11.05, -11.25, 14.9, 0.5), W(11.05, -11.25, 14.9, 0.5),
   // южная стена атриума с проходами: пост охраны (x −11…−9), коридор (−2…2), офис (9…11)
@@ -89,17 +93,25 @@ export const WORLD = {
   /** Проходы из южных помещений в атриум — путевые точки для ИИ (идти в проход, потом к цели) */
   gaps: [[-10, 10.4], [0, 10.4], [10, 10.4]] as [number, number][],
   /** Текущий набор столкновений (гермодверь убирается, когда открыта — setDoorOpen) */
-  boxes: [...STATIC, DOOR_BOX] as Box[],
+  boxes: [...STATIC, DOOR_BOX, GATE_BOX] as Box[],
   doorOpen: false,
+  gateOpen: false,
 };
+const rebuild = () => { WORLD.boxes = [...STATIC, ...(WORLD.doorOpen ? [] : [DOOR_BOX]), ...(WORLD.gateOpen ? [] : [GATE_BOX])]; };
 /** Открыть/закрыть гермодверь для столкновений. Вызывают и сервер, и клиент — по состоянию миссии. */
 export function setDoorOpen(open: boolean) {
   if (WORLD.doorOpen === open) return;
-  WORLD.doorOpen = open;
-  WORLD.boxes = open ? [...STATIC] : [...STATIC, DOOR_BOX];
+  WORLD.doorOpen = open; rebuild();
 }
-/** Уровень по координате X: 1 — вход (−20…20), 3 — технический (60…110), 2 — жилой (135…185). ИИ не видит и не ходит сквозь уровни */
-export const levelAt = (x: number) => x < 40 ? 1 : x < 120 ? 3 : 2;
+/** Ворота Ржавого Брода (автобусы разъезжаются, когда стража пускает) */
+export function setGateOpen(open: boolean) {
+  if (WORLD.gateOpen === open) return;
+  WORLD.gateOpen = open; rebuild();
+}
+/** Уровень по координате X: 1 — вход (−20…20), 3 — технический (60…110), 2 — жилой (135…185), 4 — поверхность (400…600). ИИ не видит и не ходит сквозь уровни */
+export const levelAt = (x: number) => x < 40 ? 1 : x < 120 ? 3 : x < 250 ? 2 : 4;
+/** Потолок уровня (для лучей и гранат): под открытым небом — нет */
+export const ceilAt = (x: number) => levelAt(x) === 4 ? 80 : 7;
 
 /** Помещения с дверными проёмами — для путевых точек ИИ: из комнаты — через её проём, в комнату — через проём цели.
  *  hub — общее пространство уровня (атриум, коридор, тоннель); door — точка в проёме, out — шаг наружу (в хаб) */
@@ -120,6 +132,8 @@ export const REGIONS: Region[] = [
   { id: 'b2', x0: 158, x1: 164, z0: 2.25, z1: 9.25, door: [161, 2.25], out: [0, -1] },
   { id: 'med', x0: 164, x1: 174, z0: 2.25, z1: 9.25, door: [169, 2.25], out: [0, -1] },
   { id: 'cafe', x0: 150, x1: 170, z0: -12, z1: -2.25, door: [159.5, -2.25], out: [0, 1] },
+  // поверхность: дома пригорода и салун
+  ...SURFACE_REGIONS,
 ];
 export const regionAt = (x: number, z: number) => REGIONS.find(r => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1);
 /** Следующая точка пути от (x,z) к цели (tx,tz) на одном уровне, с учётом дверных проёмов */

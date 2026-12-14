@@ -4,18 +4,20 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { WORLD, PS, WEAPONS, LISA, SKIN_TONES, levelAt, GRENADE, skillValue, spreadFor, nadeLaunch, nadeStep, type Anim, type Box, type RosterEntry, type Look } from '@db/shared';
+import { WORLD, PS, WEAPONS, LISA, SKIN_TONES, levelAt, ceilAt, gunWith, GRENADE, skillValue, spreadFor, nadeLaunch, nadeStep, type Anim, type Box, type RosterEntry, type Look } from '@db/shared';
 import { net, lerpAngle } from './net';
 import { bindInput, look, readSample, onKey, mouse, held } from './input';
 import { useHero } from './hero';
 import { Enemies, Effects, shotFx, combatUI, pickPulseTarget } from './combat';
 
-const pistol = WEAPONS.pistol10;
+/** Пистолет с модами верстака (M5): темп, разброс, магазин, дальность */
+const gunNow = () => gunWith(net.inv.mods);
 /** ?q=low — без теней и с пониженным разрешением (слабые ПК, автотесты без GPU) */
 export const LOW = (new URLSearchParams(location.search).get('q') || localStorage.getItem('db.quality')) === 'low';
 import { useCharacter } from './char/useCharacter';
 import { Overlay } from './Overlay';
 import { Level } from './Level';
+import { SurfaceSky } from './Surface';
 import { nearInteract, nearLoot } from './MissionHud';
 import { useUI } from './store';
 import { Viewmodel, vm } from './Viewmodel';
@@ -46,6 +48,7 @@ function Scene() {
       <SunFollow />
       <LevelLights />
       <Level />
+      <SurfaceSky />
       <LocalPlayer />
       <Remotes />
       <Enemies />
@@ -89,7 +92,14 @@ function LevelLights() {
 /** Направленный свет (тени) ходит за игроком: уровни разнесены по карте, одна тень на всё — слишком мутная */
 function SunFollow() {
   const l = useRef<THREE.DirectionalLight>(null!);
-  useFrame(() => { const x = net.me.x, z = net.me.z; l.current.position.set(x + 6, 14, z + 4); l.current.target.position.set(x, 0, z); l.current.target.updateMatrixWorld(); });
+  useFrame(() => {
+    const x = net.me.x, z = net.me.z, out = levelAt(x) === 4, L = l.current;
+    // на поверхности — низкое жаркое солнце пустоши и тень пошире; в убежище — «технический» верхний свет
+    if (out) { L.position.set(x - 30, 42, z + 24); L.intensity = 2.4; L.color.set('#ffe2b8'); } else { L.position.set(x + 6, 14, z + 4); L.intensity = 1.1; L.color.set('#ffffff'); }
+    const sc = L.shadow.camera, half = out ? 40 : 22;
+    if (sc.right !== half) { sc.left = -half; sc.right = half; sc.top = half; sc.bottom = -half; sc.far = out ? 120 : 60; sc.updateProjectionMatrix(); }
+    L.target.position.set(x, 0, z); L.target.updateMatrixWorld();
+  });
   return <directionalLight ref={l} intensity={1.1} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004}
     shadow-camera-left={-22} shadow-camera-right={22} shadow-camera-top={22} shadow-camera-bottom={-22} />;
 }
@@ -154,12 +164,12 @@ function LocalPlayer() {
   const { camera, scene } = useThree();
   const roster = useRoster();
   const me = roster.get(net.room?.sessionId);
-  const gunSkill = useMemo(() => skillValue(useHero.getState().profile, pistol.skill), []);
+  const gunSkill = useMemo(() => skillValue(useHero.getState().profile, WEAPONS.pistol10.skill), []);
   useEffect(() => { net.onFirstSnap = (s) => { look.yaw = s.yaw; motion.current.facing = s.yaw + Math.PI; }; }, []);
   const act = (name: string, ms: number) => { motion.current.act = name; motion.current.actUntil = performance.now() + ms; };
   const nadeHold = useRef(-1), lastE = useRef(0), using = useRef('');
   useEffect(() => onKey(c => {
-    if (useUI.getState().pip) return;                       // открыт браслет — игровые клавиши не действуют
+    if (useUI.getState().pip || net.panel) return;          // открыт браслет или окно хаба — игровые клавиши не действуют
     const ok = net.vitals.state === PS.Ok;
     if (c === 'Digit3' && ok && !net.dlg.node) { if (net.inv.items.stim) net.useItem('stim'); else combatUI.flash = { text: 'Нет стимуляторов', at: performance.now() }; }
     if (c === 'KeyE') {   // двойное E — взять раненого на плечо / положить; рядом с предметом миссии — взаимодействие
@@ -178,10 +188,11 @@ function LocalPlayer() {
       else combatUI.flash = { text: 'Прицел-Пульс: нет цели в прицеле', at: performance.now() };
     }
     if (c === 'KeyV') { motion.current.fp = !motion.current.fp; localStorage.setItem('db.view', motion.current.fp ? 'fp' : 'tp'); }
-    if (c === 'KeyR' && net.vitals.state === PS.Ok && !net.vitals.reloading && net.vitals.ammo < pistol.mag) net.reload();
+    if (c === 'KeyR' && net.vitals.state === PS.Ok && !net.vitals.reloading && net.vitals.ammo < gunNow().mag) net.reload();
   }), []);
   useFrame(({ clock }, dt) => {
     net.interpolate();
+    const pistol = gunNow();
     const ok = net.vitals.state === PS.Ok;
     if (using.current && (!held('KeyE') || !ok)) { net.use(using.current, false); using.current = ''; }
     net.aim = ok && mouse.aim; net.reviveHeld = ok && held('KeyE') && !using.current;
@@ -229,7 +240,7 @@ function LocalPlayer() {
       else if (!held('KeyG')) { net.nade([r3(fwd.x), r3(fwd.y), r3(fwd.z)], power); nadeHold.current = -1; act('interact', 500); }
       else {
         const n = nadeLaunch(start, fwd, power), pts: number[] = [];
-        for (let i = 0; i < 60 && n.t < GRENADE.fuse; i++) { pts.push(n.x, n.y, n.z); nadeStep(n, 1 / 30, WORLD.boxes); }
+        for (let i = 0; i < 60 && n.t < GRENADE.fuse; i++) { pts.push(n.x, n.y, n.z); nadeStep(n, 1 / 30, WORLD.boxes, ceilAt(n.x)); }
         combatUI.arc = pts; combatUI.arcEnd = [n.x, n.y, n.z];
       }
     }

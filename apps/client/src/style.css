@@ -292,3 +292,40 @@ body.modal .nametag, body.modal .ehp, body.modal .pulsebox { display: none; }
 .pltext { font: 400 19px/1.5 var(--b); color: #efe5cf; }
 .plhint { margin-top: 16px; padding-top: 10px; border-top: 1px solid var(--line2); font-size: 13px; color: var(--mut); }
 .plfoot { position: fixed; bottom: 18px; left: 24px; right: 24px; display: flex; justify-content: space-between; font-size: 12px; color: var(--mut); }
+
+/* хаб Ржавый Брод (M5): торговец, доска заказов, верстак */
+.hubwrap { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.45); pointer-events: auto; z-index: 5; }
+.hub { width: min(1040px, 94vw); max-height: 84vh; display: flex; flex-direction: column; }
+.hub > header .tags { display: flex; gap: 4px; }
+.hub > header .tags button, .hub footer button { font: 600 11px/22px var(--h); letter-spacing: .1em; color: var(--mut); background: transparent; border: 1px solid var(--line2); padding: 0 10px; cursor: pointer; }
+.hub > header .tags button.on, .hub footer button.on { color: #1b1404; background: var(--acc); border-color: var(--acc); }
+.hubcols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; padding: 12px 14px; min-height: 0; overflow: hidden; flex: 1; }
+.hubcols > div { display: flex; flex-direction: column; min-height: 0; }
+.hub h4 { margin: 0 0 6px; font: 600 11px/20px var(--h); letter-spacing: .14em; color: var(--mut); }
+.hublist { overflow: auto; display: flex; flex-direction: column; gap: 3px; min-height: 0; }
+.hub > .hublist { padding: 12px 14px; }
+.hublist.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 8px; }
+.hrow2 { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 4px 8px; background: rgba(255,255,255,.03); border: 1px solid var(--line2); }
+.hrow2 em, .job em { font-style: normal; color: var(--mut); font-size: 12px; }
+.hrow2 b { font: 600 13px var(--m); color: var(--acc2); }
+.hub button:not(.on) { font: 600 11px/24px var(--h); letter-spacing: .1em; color: var(--tx); background: rgba(232,184,58,.08); border: 1px solid var(--line); padding: 0 10px; cursor: pointer; }
+.hub button:hover:not(:disabled) { border-color: var(--acc); background: rgba(232,184,58,.2); }
+.hub button:disabled { opacity: .4; cursor: default; }
+.hub footer { display: flex; gap: 10px; align-items: center; padding: 8px 14px; border-top: 1px solid var(--line2); font-size: 12px; }
+.hub footer .muted:last-child { margin-left: auto; }
+.job, .recipe { padding: 8px 10px; background: rgba(255,255,255,.03); border: 1px solid var(--line2); display: flex; flex-direction: column; gap: 4px; }
+.job > div, .recipe > div { display: flex; justify-content: space-between; gap: 10px; }
+.job b, .recipe b { font: 600 15px var(--h); letter-spacing: .04em; color: var(--acc2); }
+.job > div span, .recipe > div span { color: var(--mut); font-size: 12px; }
+.job p, .recipe p { margin: 0; font-size: 13px; } .recipe p.ok { color: var(--ok); } .recipe p.bad { color: #ff9c8a; }
+.job.done { opacity: .55; } .job.active { border-color: var(--line); } .recipe.on { border-color: var(--acc); }
+.job button, .recipe button { align-self: flex-start; }
+.gun { width: 100%; border-collapse: collapse; font-size: 13px; } .gun td { border-bottom: 1px solid var(--line2); padding: 4px 6px; } .gun td:nth-child(2) { color: var(--acc2); }
+/* событие пустоши и радио */
+.evlabel { position: absolute; left: 50%; top: 92px; transform: translateX(-50%); font: 600 13px var(--h); letter-spacing: .12em; color: var(--acc2); background: rgba(10,12,14,.7);
+  border: 1px solid var(--line); padding: 4px 12px; }
+.evlabel span { color: var(--mut); font-weight: 400; margin-left: 8px; letter-spacing: 0; }
+.radio { position: absolute; left: 18px; bottom: 44px; width: 330px; font-size: 12px; padding: 6px 10px; }
+.radio b { color: var(--acc2); font: 600 12px var(--h); letter-spacing: .12em; }
+.storm { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 40%, rgba(120,200,60,.25)); animation: storm 1.4s infinite; }
+@keyframes storm { 50% { opacity: .55; } }

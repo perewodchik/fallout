@@ -9,3 +9,6 @@
 
 ## Poly Haven — https://polyhaven.com
 - `props/service_pistol.glb` — Service Pistol (модель оружия «Пистолет охраны 10мм»)
+- `props/*.glb` поверхности (M4): Barrel 01, Barrel 03, Shelf 01, Television 01, Wooden Table 03, Caged Hanging Light, Concrete Road Barrier, Dead Tree Trunk 02, Dry Branches Medium 01, Fire Hydrant, Metal Jerrycan, Metal Tool Chest, Namaqualand Boulder 02 и 05, Old Military Crate, Old Tyre, Portable Generator, Propane Tank, Rusted Wheel Rim 01, Street Lamp 01, Tool Cart, Utility Box 01, Vintage Radio Transceiver, Wild Rooibos Bush, Wooden Military Crate, Wooden Picnic Table, Worn Metal Rack
+- `tex/*` (Diffuse, ARM, нормали GL; пересжаты в WebP): Dry Ground Rocks, Sand 01, Road Damaged, Rusty Corrugated Iron, Cracked Concrete Wall, Weathered Planks, Rusty Metal 02, Painted Metal Shutter, Metal Plate
+- `hdri/wasteland_clouds_puresky_2k.hdr` — Wasteland Clouds (Pure Sky), небо поверхности

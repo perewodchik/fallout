@@ -1,6 +1,6 @@
 // Браслет «Пульс-3» (Tab): СТАТ, ИНВЕНТАРЬ, ДАННЫЕ, ОТРЯД. Янтарный ЭЛТ-экран в корпусе — как в макете (mockups, экран 5).
 import { useEffect, useState } from 'react';
-import { ITEMS, CAT_NAMES, STATS, SKILLS, STAGES, BACKGROUNDS, PS, GIVE_RADIUS, derived, skillValue, xpTotal, healAmount, canGive, giveCount, type ItemCat } from '@db/shared';
+import { ITEMS, CAT_NAMES, STATS, SKILLS, STAGES, CH1_LAST, BACKGROUNDS, PS, GIVE_RADIUS, derived, skillValue, xpTotal, healAmount, canGive, giveCount, type ItemCat } from '@db/shared';
 import { net } from './net';
 import { useHero } from './hero';
 import { useUI } from './store';
@@ -8,7 +8,7 @@ import { Invite } from './Invite';
 
 type Tab = 'stat' | 'inv' | 'data' | 'squad';
 const TABS: [Tab, string][] = [['stat', 'СТАТ'], ['inv', 'ИНВЕНТАРЬ'], ['data', 'ДАННЫЕ'], ['squad', 'ОТРЯД']];
-const CATS: ItemCat[] = ['weapon', 'aid', 'ammo', 'key', 'money', 'junk'];
+const CATS: ItemCat[] = ['weapon', 'aid', 'ammo', 'key', 'money', 'part', 'junk'];
 
 export function Bracelet() {
   const [tab, setTab] = useState<Tab>((localStorage.getItem('db.pipTab') as Tab) || 'inv');
@@ -34,7 +34,7 @@ export function Bracelet() {
             {tab === 'data' && <Data />}
             {tab === 'squad' && <Squad />}
             <div className="pfoot"><span>{me?.name ?? ''} · УР. {me?.level ?? 1}</span><span>ХП {Math.round(net.vitals.hp * (me?.maxHp ?? 0))}/{me?.maxHp}</span>
-              <span>ВЕС {net.inv.weight}/{net.inv.limit} КГ</span><span>ТАЛОНЫ {net.inv.items.talons ?? 0}</span><span>[Q]/[E] РАЗДЕЛЫ · [TAB] ЗАКРЫТЬ</span></div>
+              <span>ВЕС {net.inv.weight}/{net.inv.limit} КГ</span><span>{net.quest.stage > CH1_LAST ? `КРЫШКИ ${net.inv.items.caps ?? 0}` : `ТАЛОНЫ ${net.inv.items.talons ?? 0}`}</span><span>[Q]/[E] РАЗДЕЛЫ · [TAB] ЗАКРЫТЬ</span></div>
           </div>
           <div className="knobs"><i /><i /><i /></div>
           <div className="brand">«КУПОЛ-СТРОЙ» · ПУЛЬС-3</div>
@@ -102,21 +102,26 @@ function Inventory() {
 }
 
 function Data() {
-  const q = net.quest, st = STAGES[Math.min(q.stage, STAGES.length - 1)];
+  const q = net.quest, st = STAGES[Math.min(q.stage, STAGES.length - 1)], ch2 = q.stage > CH1_LAST;
+  // глава 1 — стадии 0…CH1_LAST, глава 2 (M02 «Первый свет» и M04 «Ржавый Брод») — остальные
+  const list = STAGES.map((s, i) => ({ s, i })).filter(({ i }) => ch2 ? i > CH1_LAST : i <= CH1_LAST);
   return (
     <div className="pbody">
       <div className="pinfo">
-        <div className="big">M01 · ПОБЕГ ИЗ УБЕЖИЩА 77</div>
-        <div className="plist">{STAGES.map((s, i) => <div key={s.id} className={i === q.stage ? 'sel' : ''}><span>{i < q.stage || q.done ? '☑' : i === q.stage ? '▶' : '☐'} {s.title}</span></div>)}</div>
+        <div className="big">{ch2 ? 'ГЛАВА 2 · ПЕРВЫЙ СВЕТ · РЖАВЫЙ БРОД' : 'M01 · ПОБЕГ ИЗ УБЕЖИЩА 77'}</div>
+        <div className="plist">{list.map(({ s, i }) => <div key={s.id} className={i === q.stage ? 'sel' : ''}><span>{i < q.stage || q.done ? '☑' : i === q.stage ? '▶' : '☐'} {s.title}</span></div>)}</div>
         {!q.done && <p>{st.goal}</p>}
         {!q.done && st.hint && <p>{st.hint}</p>}
         {q.done && <p>Глава пройдена. Впереди — пустошь.</p>}
       </div>
       <div className="pinfo">
         <div className="big">ЗАПИСИ</div>
-        {net.inv.items.tape1 ? <p>КАССЕТА ВЕРЫ №1: «Если вы это слышите — смотритель солгал. Дверь можно открыть изнутри. Код у него в офисе. Не верьте Хвату… хотя нет. Хвату — верьте. Он просто боится.»</p> : <p>Нет записей.</p>}
-        {q.flags.code && <p>КОД ГЕРМОДВЕРИ: «КУПОЛ-77-ВОСХОД».</p>}
+        {!net.inv.items.tape1 && !q.flags.tape2 && <p>Нет записей.</p>}
+        {!!net.inv.items.tape1 && <p>КАССЕТА ВЕРЫ №1: «Если вы это слышите — смотритель солгал. Дверь можно открыть изнутри. Код у него в офисе. Не верьте Хвату… хотя нет. Хвату — верьте. Он просто боится.»</p>}
+        {q.flags.code && !ch2 && <p>КОД ГЕРМОДВЕРИ: «КУПОЛ-77-ВОСХОД».</p>}
         {q.hvat === 'surrender' && <p>ХВАТ: отпустил нас. Сказал, что слышал запись Веры.</p>}
+        {q.flags.tape2 && <p>КАССЕТА ВЕРЫ №2: «Я иду в Ржавый Брод. Если вы за мной — спросите обо мне на мосту.»</p>}
+        {q.flags.veraInfo && <p>ВЕРА: была в Ржавом Броде и ушла к радиовышке «Волна». Шериф, мэр и бармен знают больше — им нужна помощь.</p>}
       </div>
     </div>
   );

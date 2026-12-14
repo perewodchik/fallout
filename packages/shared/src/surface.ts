@@ -1,0 +1,113 @@
+// Поверхность (M4 «Пустошь», глава 2): долина у выхода из пещеры Убежища 77, пригород Солнечные Холмы,
+// шоссе №7 и хаб Ржавый Брод на мосту через реку Медянку. Мир один — поверхность сдвинута по X (500 ± 100), см. levelAt.
+// Здесь только геометрия столкновений и точки; вид — apps/client/src/Surface.tsx. Описание — docs/locations/rustford.md, docs/missions/m02-first-light.md
+import type { Box, BoxKind } from './world.ts';
+
+const W = (x: number, z: number, w: number, d: number, kind: BoxKind = 'ruin', h = 3.2): Box => ({ x, z, w, d, h, kind });
+
+/** Границы долины: дальше — холмы (декор) */
+export const SURF = { x0: 400, x1: 600, z0: -158, z1: 172, cx: 500 };
+/** Выход из пещеры (юг долины) — точки появления отряда, лицом на север */
+export const SURF_SPAWN: [number, number][] = [[498.6, 158], [501.4, 158], [498.6, 160.4], [501.4, 160.4]];
+/** Обзорная площадка над долиной: здесь браслет находит карту */
+export const OVERLOOK: [number, number] = [500, 138];
+/** Шоссе №7 — ломаная (для вида и случайных событий «на дороге») */
+export const ROAD: [number, number][] = [[512, 172], [516, 130], [513, 95], [508, 40], [503, -20], [500, -62]];
+/** Ближайшая точка шоссе и расстояние до него */
+export function roadDist(x: number, z: number): number {
+  let best = Infinity;
+  for (let i = 0; i < ROAD.length - 1; i++) {
+    const [ax, az] = ROAD[i], [bx, bz] = ROAD[i + 1], dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
+    best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t));
+  }
+  return best;
+}
+
+/** Дома пригорода: номер, центр, сторона двери (к улице), проломы в стенах (руины) */
+export interface House { n: number; x: number; z: number; door: 'n' | 's'; holes?: ['n' | 's' | 'w' | 'e', number, number][] }
+export const HOUSES: House[] = [
+  { n: 12, x: 430, z: 80, door: 's', holes: [['w', 78, 3]] },
+  { n: 14, x: 450, z: 80, door: 's' },
+  { n: 16, x: 470, z: 80, door: 's', holes: [['n', 468, 4]] },
+  { n: 11, x: 430, z: 110, door: 'n', holes: [['e', 112, 2.5]] },
+  { n: 13, x: 450, z: 110, door: 'n' },
+  { n: 15, x: 470, z: 110, door: 'n', holes: [['s', 472, 3]] },
+  { n: 17, x: 490, z: 110, door: 'n' },
+];
+export const HOUSE_HALF = 5;
+/** Стены дома с проёмом двери и проломами */
+function house(h: House): Box[] {
+  const out: Box[] = [], t = 0.4, x0 = h.x - HOUSE_HALF, x1 = h.x + HOUSE_HALF, z0 = h.z - HOUSE_HALF, z1 = h.z + HOUSE_HALF;
+  const gaps: ['n' | 's' | 'w' | 'e', number, number][] = [[h.door, h.x, 1.8], ...(h.holes ?? [])];
+  for (const s of ['n', 's', 'w', 'e'] as const) {
+    const horiz = s === 'n' || s === 's', a0 = horiz ? x0 : z0, a1 = horiz ? x1 : z1, fixed = s === 'n' ? z0 : s === 's' ? z1 : s === 'w' ? x0 : x1;
+    const cuts = gaps.filter(g => g[0] === s).map(g => [g[1] - g[2] / 2, g[1] + g[2] / 2]).sort((a, b) => a[0] - b[0]);
+    let from = a0 - t / 2;
+    for (const [c0, c1] of [...cuts, [a1 + t / 2, a1 + t / 2]]) {
+      if (c0 - from > 0.05) { const mid = (from + c0) / 2, len = c0 - from; out.push(horiz ? W(mid, fixed, len, t) : W(fixed, mid, t, len)); }
+      from = c1;
+    }
+  }
+  return out;
+}
+
+/** Река Медянка (непроходима, по ней не пройти — только мост и баржи) и хаб на мосту */
+export const RIVER = { z0: -150, z1: -66 };
+export const DECK = { x0: 492, x1: 508 };                                 // настил моста
+export const BARGES = [{ x0: 476, x1: 488, z0: -130, z1: -100, gz: -110 }, { x0: 512, x1: 524, z0: -130, z1: -100, gz: -112 }];   // gz — трап на баржу
+const water = (x0: number, x1: number, z0: number, z1: number): Box => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, h: 1.2, kind: 'water' });
+function river(): Box[] {
+  const { z0, z1 } = RIVER, [bw, be] = BARGES, g = 2;
+  return [
+    water(SURF.x0, bw.x0, z0, z1), water(be.x1, SURF.x1, z0, z1),
+    water(bw.x0, DECK.x0, z0, bw.z0), water(bw.x0, DECK.x0, bw.z1, z1),           // над и под западной баржей
+    water(bw.x1, DECK.x0, bw.z0, bw.gz - g), water(bw.x1, DECK.x0, bw.gz + g, bw.z1),   // между баржей и мостом, кроме трапа
+    water(DECK.x1, be.x1, z0, be.z0), water(DECK.x1, be.x1, be.z1, z1),
+    water(DECK.x1, be.x0, be.z0, be.gz - g), water(DECK.x1, be.x0, be.gz + g, be.z1),
+  ];
+}
+/** Ворота Ржавого Брода — два автобуса; проход закрыт, пока стража не пустит (флаг gate) */
+export const GATE_BOX: Box = { x: 500, z: -63, w: 12, d: 0.8, h: 3.4, kind: 'bound' };
+/** Салун «Ржавый Якорь» в северном конце моста */
+export const SALOON = { x0: 493, x1: 507, z0: -146, z1: -130 };
+
+export const SURFACE_BOXES: Box[] = [
+  // границы долины (невидимые) и скалы у выхода из пещеры
+  W(SURF.cx, SURF.z1, 200, 1, 'bound', 6), W(SURF.cx, SURF.z0, 200, 1, 'bound', 6), W(SURF.x0, 7, 1, 330, 'bound', 6), W(SURF.x1, 7, 1, 330, 'bound', 6),
+  W(492.5, 166, 7, 9, 'rock', 7), W(507.5, 166, 7, 9, 'rock', 7), W(500, 170.5, 10, 2, 'rock', 7),
+  W(486, 150, 4, 3, 'rock', 1.6), W(517, 142, 3, 2.4, 'rock', 1.1), W(476, 128, 5, 3.4, 'rock', 2.4), W(526, 112, 4, 4, 'rock', 2.2),
+  // пригород: дома и мебель внутри (укрытия)
+  ...HOUSES.flatMap(house),
+  W(487, 113.6, 2.2, 1.0, 'bed', 0.55), W(493.6, 113.2, 1.2, 1.6, 'locker', 2), W(486.5, 106.8, 1.4, 0.6, 'desk', 0.85),   // дом №17
+  W(447, 83.5, 2, 1, 'bed', 0.55), W(466, 76.4, 1.4, 0.7, 'locker', 2), W(433, 107, 1.6, 0.8, 'desk', 0.85), W(453, 113, 1.2, 1.4, 'locker', 2),
+  W(461, 95.5, 1.2, 1.2, 'barrel', 1.1), W(480, 93, 2.6, 1.2, 'crate', 1.0), W(442, 94, 3, 0.4, 'fence', 1.2), W(497, 92, 1.0, 1.0, 'barrel', 1.1),
+  // шоссе: бетонные блоки и бочки — укрытия для засады
+  W(512, 70, 3, 0.8, 'crate', 1.0), W(507, 20, 3, 0.8, 'crate', 1.0), W(502, -30, 1, 1, 'barrel', 1.1), W(509, -40, 2.4, 0.8, 'crate', 1.0),
+  // опора моста на южном берегу — логово гулей (поручение шерифа)
+  W(482, -56, 2.4, 2.4, 'pillar', 4), W(474, -52, 2.4, 2.4, 'pillar', 4), W(478, -46, 2.6, 1.0, 'crate', 1.0), W(470, -58, 1.0, 1.0, 'barrel', 1.1),
+  // река и хаб
+  ...river(),
+  W(489.5, -62, 9, 2.6, 'bus', 3.2), W(510.5, -62, 9, 2.6, 'bus', 3.2),                 // ворота-автобусы
+  W(506.6, -68.6, 0.3, 2.4, 'board', 2.2),                                                // доска заказов у ворот
+  W(493.8, -76, 1, 2.8, 'stall', 0.95), W(493.8, -90, 1, 2.8, 'stall', 0.95),             // прилавки: Гриша, Тимофей
+  W(506.2, -80, 1, 2.8, 'stall', 0.95), W(506.2, -94, 1, 2.8, 'stall', 0.95),             // Бабка Фая, Жора
+  W(506.6, -104, 1.2, 2.4, 'bench', 0.95),                                                // верстак
+  W(482, -124, 5, 4, 'shack', 2.8), W(482, -104.5, 4, 3, 'shack', 2.8),                  // западная баржа: ночлежка, шерифская
+  W(518, -126, 5, 4, 'shack', 2.8), W(521, -103, 4, 3.4, 'shack', 2.8),                  // восточная баржа: склад, мэрия-кран
+  // салун: стены с дверью на юг, стойка и стол «Девятки»
+  W(500, SALOON.z0, 14.4, 0.4), W(SALOON.x0, -138, 0.4, 16), W(SALOON.x1, -138, 0.4, 16), W(495.8, SALOON.z1, 5.6, 0.4), W(504.2, SALOON.z1, 5.6, 0.4),
+  W(500, -143.2, 6, 0.8, 'desk', 1.1), W(496, -136, 1.6, 1.6, 'desk', 0.8), W(504.5, -136, 1.4, 1.4, 'desk', 0.8),
+  W(500, -152, 16, 1, 'bound', 6),                                                          // северный конец моста — следующая глава
+];
+
+/** Помещения поверхности (для путевых точек ИИ): дома и салун */
+export const SURFACE_REGIONS = [
+  ...HOUSES.map(h => ({ id: `house${h.n}`, x0: h.x - HOUSE_HALF, x1: h.x + HOUSE_HALF, z0: h.z - HOUSE_HALF, z1: h.z + HOUSE_HALF,
+    door: [h.x, h.door === 'n' ? h.z - HOUSE_HALF : h.z + HOUSE_HALF] as [number, number], out: [0, h.door === 'n' ? -1 : 1] as [number, number] })),
+  { id: 'saloon', x0: SALOON.x0, x1: SALOON.x1, z0: SALOON.z0, z1: SALOON.z1, door: [500, SALOON.z1] as [number, number], out: [0, 1] as [number, number] },
+];
+/** Где игрок «в укрытии» (под крышей): дома, салун, лачуги — для радиобури */
+export const sheltered = (x: number, z: number) => SURFACE_REGIONS.some(r => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1);
+/** В хабе (за воротами, на мосту и баржах) — безопасная зона: случайных событий нет */
+export const inHub = (x: number, z: number) => z < -63.5 && z > RIVER.z0 - 2 && x > 470 && x < 530;

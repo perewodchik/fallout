@@ -8,3 +8,7 @@ export * from './mission.ts';
 export * from './items.ts';
 export * from './hack.ts';
 export * from './gost.ts';
+export * from './stages.ts';
+export * from './surface.ts';
+export * from './chapter2.ts';
+export * from './economy.ts';

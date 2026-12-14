@@ -72,10 +72,14 @@ function ghoulLook(id: number): Look {
   return { sex: id % 3 === 0 ? 'f' : 'm', skin: SKIN_TONES[4 + (id % 3)], hair: '', hairColor: '#4a463a', beard: false, suit: '#3b3a2e', trim: '#3b3a2e', num: '', height: 0.94 + (id % 5) * 0.025, build: (id % 4) / 4, dirt: 1 };
 }
 const GHOUL = { ghoul: true, bracelet: false };
-const HUMAN = { weapon: true, bracelet: false };
+const HUMAN = { weapon: true, bracelet: false }, MELEE = { weapon: false, bracelet: false };
 /** Охрана: тёмная форма с красной окантовкой; Хват — крупный, с бородой и ёжиком */
 function humanLook(id: number, type: string): Look {
   if (type === 'hvat') return { sex: 'm', skin: SKIN_TONES[2], hair: 'Hair_Buzzed', hairColor: '#3b2416', beard: true, suit: '#2a3340', trim: '#c9a227', num: '01', height: 1.06, build: 1, dirt: 0.2 };
+  // рейдеры пустоши (M4): рваная кожа и ржавчина, без номера убежища; Шипастый — громила с бородой
+  if (type === 'spiky') return { sex: 'm', skin: SKIN_TONES[3], hair: 'Hair_Long', hairColor: '#1a1008', beard: true, suit: '#3a2418', trim: '#8a8a8a', num: '', height: 1.1, build: 1, dirt: 0.9 };
+  if (type === 'raider' || type === 'raiderb') return { sex: id % 3 === 0 ? 'f' : 'm', skin: SKIN_TONES[(id * 5) % 7], hair: ['Hair_Long', id % 3 === 0 ? 'Hair_BuzzedFemale' : 'Hair_Buzzed', ''][id % 3], hairColor: ['#1c1410', '#8a3a1a', '#d8c08a'][id % 3],
+    beard: id % 3 !== 0 && id % 2 === 0, suit: ['#4a3424', '#3a3a2a', '#5a2a1a'][id % 3], trim: ['#7a6a4a', '#a83a20', '#2a2a2a'][(id + 1) % 3], num: '', height: 0.96 + (id % 5) * 0.02, build: 0.3 + (id % 4) * 0.2, dirt: 0.75 };
   return { sex: id % 4 === 0 ? 'f' : 'm', skin: SKIN_TONES[(id * 3) % 6], hair: id % 4 === 0 ? 'Hair_BuzzedFemale' : 'Hair_Buzzed', hairColor: '#1c1410', beard: false,
     suit: '#2f3a4a', trim: '#b8322a', num: String(10 + (id % 80)), height: 0.97 + (id % 4) * 0.02, build: 0.4 + (id % 3) * 0.2, dirt: 0.1 };
 }
@@ -84,7 +88,7 @@ function Enemy({ id }: { id: number }) {
   const g = useRef<THREE.Group>(null!);
   const type = net.enemies.get(id)?.type ?? 'ghoul', human = !!ENEMIES[type]?.human;
   const look = useMemo(() => human ? humanLook(id, type) : ghoulLook(id), [id, type, human]);
-  const ch = useCharacter(look, 'idle', human ? HUMAN : GHOUL);
+  const ch = useCharacter(look, 'idle', human ? (type === 'raiderb' ? MELEE : HUMAN) : GHOUL);
   const shotAt = useRef(0);
   const last = useRef<{ x: number; z: number } | null>(null), speed = useRef(0);
   const [hp, setHp] = useState(1), [dead, setDead] = useState(false);

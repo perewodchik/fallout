@@ -28,6 +28,14 @@ export const ENEMIES: Record<string, EnemyDef> = {
     gun: { dmg: 6, rate: 3, near: 0, far: 20, acc: 0.45 } },
   // Робот-уборщик РУ-3 «Пылесос» (жилой уровень): патрулирует коридор, увидел жителя — зовёт охрану; взломанный — «пылесосит» охранников
   vacuum: { id: 'vacuum', name: 'РУ-3 «Пылесос»', level: 1, hp: 90, dt: 3, speed: 1.6, reach: 1.3, windup: 0.6, cooldown: 1.0, dmg: 9, xp: 25, aggro: 5, robot: true },
+  // Рейдеры пустоши (M02, пригород Солнечные Холмы): самопалы, держат 5–16 м, меткость хуже охраны
+  raider: { id: 'raider', name: 'Рейдер', level: 4, hp: 50, dt: 1, speed: 3.2, reach: 1.3, windup: 0.45, cooldown: 1.2, dmg: 12, xp: 35, aggro: 32, human: true,
+    gun: { dmg: 8, rate: 1.0, near: 5, far: 16, acc: 0.45 } },
+  // Рейдер с трубой: бежит в ближний бой
+  raiderb: { id: 'raiderb', name: 'Рейдер с трубой', level: 3, hp: 45, dt: 1, speed: 3.5, reach: 1.4, windup: 0.45, cooldown: 1.2, dmg: 14, xp: 30, aggro: 28, human: true },
+  // Шипастый — главарь рейдеров (награда на доске заказов): обрез, броня из дорожных знаков
+  spiky: { id: 'spiky', name: 'Шипастый', level: 8, hp: 380, dt: 5, speed: 2.9, reach: 1.4, windup: 0.5, cooldown: 1.3, dmg: 32, xp: 200, aggro: 45, human: true,
+    gun: { dmg: 8, rate: 0.7, near: 3.5, far: 9, acc: 0.6, pellets: 6 } },
 };
 
 /** Шанс попадания врага: меткость падает с расстоянием, по бегущему и присевшему — ниже */

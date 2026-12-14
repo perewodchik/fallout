@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { MAX_PLAYERS, SERVER_HZ, SNAP_HZ, MAX_INPUTS_PER_TICK, INPUT_DT, TRIM_COLORS, WORLD, step, spawnState, sanitize, animOf, pushOut,
   sanitizeLook, validateProfile, randomProfile, derived, skillValue, WEAPONS, ENEMIES, damage, rayBox, rayBody, bodyPart, levelOf,
   KICK, GRENADE, PULSE, kickDamage, nadeLaunch, nadeStep, blastDamage, pulseChance, type Nade,
-  pathStep, levelAt, S, enemyHitChance, INTERACT, setDoorOpen, VACUUM_ROUTE, VACUUM_LINES,
+  pathStep, levelAt, ceilAt, S, enemyHitChance, gunWith, shotNoise, type Mods, type Weapon, INTERACT, setDoorOpen, VACUUM_ROUTE, VACUUM_LINES,
   GIVE_RADIUS, giveCount, canGive, ITEMS, START_INV, START_BG_ITEM, CONTAINERS, LOOT_RADIUS, PICKUP_RADIUS, invWeight, carryLimit, healAmount, addItems, rollLoot, type Inv, type MsgInv,
   CARRY_SPEED, DOWN_TIME, REVIVE_TIME, REVIVE_HP, REVIVE_DIST, RESPAWN_TIME, DOWNED_SPEED, EYE, PS, ES,
   type PState, type Input, type MsgSnap, type MsgHello, type MsgRoster, type Look, type Profile, type Fx, type EnemyDef, type PlayerState, type EnemyState, type SnapEnemy } from '@db/shared';
@@ -26,6 +26,8 @@ export interface Player {
   carrying: string; carriedBy: string
   /** Удержание E на предмете миссии */
   use: { id: string; t: number; hold: number; how: string } | null
+  /** Моды пистолета (верстак, M5) — сохраняются с жителем */
+  mods: Mods
 }
 interface Grenade extends Nade { id: number; by: string }
 export interface Enemy { id: number; def: EnemyDef; x: number; z: number; yaw: number; hp: number; maxHp: number; state: EnemyState; t: number; target: string; hist: { t: number; x: number; z: number }[]; stun: number; pulsedBy: Map<string, number>
@@ -34,7 +36,11 @@ export interface Enemy { id: number; def: EnemyDef; x: number; z: number; yaw: n
   /** Взломан — на стороне отряда (турели, «Пылесос»): бьёт охрану, игроки его не трогают */
   ally: boolean; owner: string
   /** «Пылесос» выключен аварийной кнопкой; sayT — пауза между репликами робота */
-  off: boolean; sayT: number }
+  off: boolean; sayT: number
+  /** Метка сценария: засада, логово, заказ (job:id), событие (ev) — по ней считают, что все побеждены */
+  tag: string
+  /** Услышал выстрел: столько секунд ищет стрелка дальше обычного (60 м) */
+  alert: number }
 /** Кого могут атаковать враги: игрок или Лиза-компаньон */
 export type Target = Player | Lisa;
 
@@ -47,6 +53,8 @@ const REWIND_MAX_MS = 350;
 const SCALE: Record<number, [number, number]> = { 1: [0.8, 0.75], 2: [1, 1], 3: [1.25, 1.3], 4: [1.5, 1.6] };
 const BASE_GHOULS = 3;
 const pistol = WEAPONS.pistol10;
+/** Пистолет игрока с его модами */
+const gunOf = (p: Player): Weapon => gunWith(p.mods);
 
 export class WorldRoom extends Room {
   maxClients = MAX_PLAYERS;
@@ -98,6 +106,13 @@ export class WorldRoom extends Room {
     this.onMessage('pickres', (client: Client, msg: any) => later(() => { const p = this.players.get(client.sessionId); if (p && this.mission) this.mission.pickResult(p, String(msg?.r)); }));
     this.onMessage('hackquit', (client: Client) => later(() => { if (this.mission?.hack?.hacker === client.sessionId) this.mission.closeHack(); }));
     this.onMessage('restart', () => later(() => { if (this.mission?.done) this.mission.restart(); }));
+    this.onMessage('next', () => later(() => { if (this.mission?.done) this.mission.ch2.start(); }));
+    // хаб (M5): торговля, верстак, доска заказов — сервер проверяет, что игрок рядом
+    this.onMessage('trade', (client: Client, msg: any) => later(() => { const p = this.players.get(client.sessionId); if (p && this.mission) this.mission.eco.trade(p, String(msg?.shop), String(msg?.item), Number(msg?.n), !!msg?.sell); }));
+    this.onMessage('salvage', (client: Client, msg: any) => later(() => { const p = this.players.get(client.sessionId); if (p && this.mission) this.mission.eco.salvage(p, String(msg?.item)); }));
+    this.onMessage('craft', (client: Client, msg: any) => later(() => { const p = this.players.get(client.sessionId); if (p && this.mission) this.mission.eco.craft(p, String(msg?.id)); }));
+    this.onMessage('unmod', (client: Client, msg: any) => later(() => { const p = this.players.get(client.sessionId); if (p && this.mission) this.mission.eco.unmod(p, String(msg?.slot)); }));
+    this.onMessage('job', (client: Client, msg: any) => later(() => { const p = this.players.get(client.sessionId); if (p && this.mission) this.mission.eco.job(p, String(msg?.id), String(msg?.act)); }));
     this.onMessage('item', (client: Client, msg: any) => later(() => this.useItem(client.sessionId, String(msg?.id))));
     this.onMessage('giveitem', (client: Client, msg: any) => later(() => this.giveItem(client.sessionId, String(msg?.id), String(msg?.to))));
     this.onMessage('loot', (client: Client, msg: any) => later(() => this.loot(client.sessionId, String(msg?.id))));
@@ -129,13 +144,13 @@ export class WorldRoom extends Room {
     const p: Player = { id: client.sessionId, name, color: look.trim, slot, s: spawnState(slot), queue: [], ack: -1, crouch: false, aim: false, look, profile, level: 1, xp: 0,
       hp: maxHp, maxHp, state: PS.Ok, timer: 0, ammo: pistol.mag, reloadT: 0, nextShot: 0, gunSkill: skillValue(profile, pistol.skill), revive: 0, revivingId: '', reviveHeld: 0, lastHurt: 0,
       use: null, carrying: '', carriedBy: '', ap: dv.ap, apMax: dv.ap, kickCd: 0, medSkill: skillValue(profile, 'Медицина'),
-      heroId: '', inv: WorldRoom.startInv(profile), looted: new Set(), heals: [], client, meleeSkill: skillValue(profile, 'Рукопашный бой'), nadeSkill: skillValue(profile, 'Взрывчатка'), pulse: null };
+      heroId: '', inv: WorldRoom.startInv(profile), looted: new Set(), heals: [], client, mods: {}, meleeSkill: skillValue(profile, 'Рукопашный бой'), nadeSkill: skillValue(profile, 'Взрывчатка'), pulse: null };
     // прогресс жителя — с диска хоста (тот же житель с другой вкладки одновременно — гостем, чтобы сейвы не затирали друг друга)
     const hid = String(options?.heroId ?? '');
     if (this.saves && hid && ![...this.players.values()].some(o => o.heroId === hid)) {
       p.heroId = hid;
       const c = this.saves.loadChar(hid);
-      if (c) { p.xp = c.xp; p.level = levelOf(c.xp); p.inv = c.inv; p.looted = new Set(c.looted); console.log(`[сохранения] ${name}: уровень ${p.level}, предметов ${Object.keys(c.inv).length}`); }
+      if (c) { p.xp = c.xp; p.level = levelOf(c.xp); p.inv = c.inv; p.looted = new Set(c.looted); p.mods = c.mods ?? {}; p.ammo = Math.min(p.ammo, gunOf(p).mag); console.log(`[сохранения] ${name}: уровень ${p.level}, предметов ${Object.keys(c.inv).length}`); }
     }
     this.players.set(client.sessionId, p);
     this.mission?.ensureKit(p);
@@ -154,7 +169,7 @@ export class WorldRoom extends Room {
     console.log(`[мир] вышел ${p?.name ?? client.sessionId}, игроков: ${this.players.size}`);
   }
 
-  saveChar(p: Player) { if (this.saves && p.heroId) this.saves.saveChar(p.heroId, { name: p.name, xp: p.xp, inv: p.inv, looted: [...p.looted] }); }
+  saveChar(p: Player) { if (this.saves && p.heroId) this.saves.saveChar(p.heroId, { name: p.name, xp: p.xp, inv: p.inv, looted: [...p.looted], mods: p.mods }); }
   /** Сохранить всё: мир и всех жителей (смена стадии, раз в 2 мин, выход, остановка сервера) */
   saveAll() {
     if (!this.saves) return;
@@ -181,13 +196,14 @@ export class WorldRoom extends Room {
     const d = { x: d0.x / dl, y: d0.y / dl, z: d0.z / dl };
     const eye = { x: p.s.x, y: p.s.y + EYE * p.look.height, z: p.s.z };
     if (Math.hypot(o.x - eye.x, o.y - eye.y, o.z - eye.z) > 4.5) return;   // луч должен начинаться у стрелка (камера за плечом)
-    p.ammo--; p.nextShot = Math.max(t, p.nextShot) + 1000 / pistol.rate;
+    const gun = gunOf(p);
+    p.ammo--; p.nextShot = Math.max(t, p.nextShot) + 1000 / gun.rate;
     // начало — точка луча камеры, ближайшая к глазам: всё, что между камерой и стрелком, не задевается
     const t0 = Math.max(0, (eye.x - o.x) * d.x + (eye.y - o.y) * d.y + (eye.z - o.z) * d.z);
     const s = { x: o.x + d.x * t0, y: o.y + d.y * t0, z: o.z + d.z * t0 };
-    let wall = pistol.range;
+    let wall = gun.range;
     for (const b of WORLD.boxes) wall = Math.min(wall, rayBox(s, d, b));
-    wall = Math.min(wall, d.y < 0 ? s.y / -d.y : Infinity, d.y > 0 ? (7 - s.y) / d.y : Infinity);   // пол и потолок
+    wall = Math.min(wall, d.y < 0 ? s.y / -d.y : Infinity, d.y > 0 ? (ceilAt(s.x) - s.y) / d.y : Infinity);   // пол и потолок (под открытым небом — высоко)
     // лаг-компенсация: враги — там, где их видел стрелок (интерполяция на 100 мс назад + пинг), но не дальше 350 мс
     const vt = Math.max(t - REWIND_MAX_MS, Math.min(t, Number(msg?.vt) || t));
     let best: Enemy | null = null, bestT = wall, bestY = 0;
@@ -198,13 +214,19 @@ export class WorldRoom extends Room {
       if (ht < bestT) { best = e; bestT = ht; bestY = hy; }
     }
     const end: [number, number, number] = [r2(s.x + d.x * bestT), r2(s.y + d.y * bestT), r2(s.z + d.z * bestT)];
-    this.fx.push({ k: 'shot', by: id, o: [r2(eye.x), r2(eye.y - 0.2), r2(eye.z)], e: end, hit: best ? 2 : bestT < pistol.range ? 1 : 0 });
+    this.fx.push({ k: 'shot', by: id, o: [r2(eye.x), r2(eye.y - 0.2), r2(eye.z)], e: end, hit: best ? 2 : bestT < gun.range ? 1 : 0 });
+    this.noise(p);
     if (!best) return;
     const [part, mul] = bodyPart(bestY);
     const crit = Math.random() * 100 < p.profile.stats['УДЧ'];
-    this.damageEnemy(p, best, damage(pistol, p.gunSkill, mul, crit, best.def.dt), part, crit);
+    this.damageEnemy(p, best, damage(gun, p.gunSkill, mul, crit, best.def.dt), part, crit);
   }
 
+  /** Шум выстрела: враги поблизости (30 м, с глушителем — 6 м) идут на звук и ищут стрелка дальше обычного */
+  noise(p: Player) {
+    const r = shotNoise(p.mods);
+    for (const e of this.enemies) if (e.state !== ES.Dead && !e.ally && !e.passive && !e.def.robot && levelAt(e.x) === levelAt(p.s.x) && Math.hypot(e.x - p.s.x, e.z - p.s.z) < r) e.alert = 8;
+  }
   /** Урон врагу из любого источника: попадание, пинок, взрыв, Пульс. Возвращает true, если убит */
   damageEnemy(p: Player, e: Enemy, dmg: number, part: string, crit: boolean): boolean {
     if (e.state === ES.Dead || e.leaving || e.ally) return false;
@@ -270,7 +292,7 @@ export class WorldRoom extends Room {
     this.nades.push({ ...nadeLaunch({ x: sx, y: p.s.y + 1.55 * h, z: sz }, d, Number(msg?.power) || 1), id: this.nextNadeId++, by: id });
   }
   updateNades() {
-    for (const n of this.nades) nadeStep(n, DT, WORLD.boxes);
+    for (const n of this.nades) nadeStep(n, DT, WORLD.boxes, ceilAt(n.x));
     for (const n of this.nades.filter(n => n.t >= GRENADE.fuse)) {
       const p = this.players.get(n.by);
       let hits = 0;
@@ -312,17 +334,17 @@ export class WorldRoom extends Room {
     if (hit) {
       const t = this.now(), synced = [...e.pulsedBy].some(([o, at]) => o !== p.id && t - at < (PULSE.syncWindow + 1.5) * 1000);
       const crit = Math.random() * 100 < p.profile.stats['УДЧ'] * 2;   // в Пульсе крит вдвое чаще
-      this.damageEnemy(p, e, damage(pistol, p.gunSkill, 1, crit, e.def.dt) * (synced ? PULSE.syncBonus : 1), 'торс', crit);
+      this.damageEnemy(p, e, damage(gunOf(p), p.gunSkill, 1, crit, e.def.dt) * (synced ? PULSE.syncBonus : 1), 'торс', crit);
     }
     if (q.shots <= 0) p.pulse = null;
   }
   reload(id: string) {
-    const p = this.players.get(id); if (!p || p.state !== PS.Ok || !p.inv.pistol10 || p.reloadT > 0 || p.ammo >= pistol.mag) return;
+    const p = this.players.get(id); if (!p || p.state !== PS.Ok || !p.inv.pistol10 || p.reloadT > 0 || p.ammo >= gunOf(p).mag) return;
     if (!(p.inv.ammo10 > 0)) { this.fx.push({ k: 'deny', id: 'reload', text: 'Нет патронов 10мм — обыщите охрану и шкафчики' }); return; }
-    p.reloadT = pistol.reload;
+    p.reloadT = gunOf(p).reload;
   }
   finishReload(p: Player) {
-    const n = Math.min(pistol.mag - p.ammo, p.inv.ammo10 ?? 0);
+    const n = Math.min(gunOf(p).mag - p.ammo, p.inv.ammo10 ?? 0);
     p.ammo += n; this.take(p, 'ammo10', n);
   }
 
@@ -334,7 +356,7 @@ export class WorldRoom extends Room {
     if (!Object.keys(items).length) return;
     addItems(p.inv, items); this.fx.push({ k: 'got', id: p.id, items, from }); this.sendInv(p);
   }
-  sendInv(p: Player) { const m: MsgInv = { items: p.inv, weight: Math.round(invWeight(p.inv) * 10) / 10, limit: carryLimit(p.profile), looted: [...p.looted] }; p.client?.send('inv', m); }
+  sendInv(p: Player) { const m: MsgInv = { items: p.inv, weight: Math.round(invWeight(p.inv) * 10) / 10, limit: carryLimit(p.profile), looted: [...p.looted], mods: p.mods }; p.client?.send('inv', m); }
   sendDrops() { this.broadcast('drops', { d: this.drops.map(d => [d.id, r2(d.x), r2(d.z)]) }); }
   /** Использовать предмет: химия и еда — лечение во времени */
   useItem(id: string, item: string) {
@@ -395,7 +417,7 @@ export class WorldRoom extends Room {
   spawnAt(def: EnemyDef, x: number, z: number, o: { passive?: boolean } = {}) {
     const hp = Math.round(def.hp * this.scale()[0]);
     const e: Enemy = { id: this.nextEnemyId++, def, x, z, yaw: Math.PI, hp, maxHp: hp, state: ES.Idle, t: 0, target: '', hist: [], stun: 0, pulsedBy: new Map(),
-      passive: !!o.passive, leaving: false, fireT: 1 + Math.random(), strafe: Math.random() < 0.5 ? 1 : -1, strafeT: 2, ally: false, owner: '', off: false, sayT: 0 };
+      passive: !!o.passive, leaving: false, fireT: 1 + Math.random(), strafe: Math.random() < 0.5 ? 1 : -1, strafeT: 2, ally: false, owner: '', off: false, sayT: 0, tag: '', alert: 0 };
     this.enemies.push(e); return e;
   }
   /** Волна охраны: выходят из поста (запад) или офиса (восток) южных помещений */
@@ -453,7 +475,9 @@ export class WorldRoom extends Room {
       if (e.def.id === 'vacuum') { this.updateVacuum(e); continue; }
       // цель — ближайший стоящий на ногах: лежачих не добивают (у напарника есть шанс поднять)
       let tgt: Target | null = null, dist = Infinity;
-      for (const p of targets) { if (p.carriedBy || levelAt(p.s.x) !== levelAt(e.x)) continue; const dd = Math.hypot(p.s.x - e.x, p.s.z - e.z); if (dd < dist && dd < e.def.aggro) { dist = dd; tgt = p; } }
+      if (e.alert > 0) e.alert -= DT;
+      const aggro = e.alert > 0 ? Math.max(60, e.def.aggro) : e.def.aggro;
+      for (const p of targets) { if (p.carriedBy || levelAt(p.s.x) !== levelAt(e.x)) continue; const dd = Math.hypot(p.s.x - e.x, p.s.z - e.z); if (dd < dist && dd < aggro) { dist = dd; tgt = p; } }
       if (e.passive) { e.state = ES.Idle; if (tgt && dist < 14) e.yaw = Math.atan2(tgt.s.x - e.x, tgt.s.z - e.z); continue; }
       if (!tgt) { e.state = ES.Idle; e.target = ''; continue; }
       e.target = tgt.id;
@@ -625,7 +649,7 @@ export class WorldRoom extends Room {
   }
   respawn(p: Player) {
     const s = spawnState(p.slot); p.s = { ...s, yaw: p.s.yaw }; p.state = PS.Ok; p.use = null; this.drop(p);
-    if (this.mission) { const [x, z] = this.mission.spawnPoint(p.slot); p.s.x = x; p.s.z = z; } p.hp = p.maxHp; p.ammo = pistol.mag; p.timer = 0; p.ap = p.apMax; p.heals = []; p.pulse = null;
+    if (this.mission) { const [x, z] = this.mission.spawnPoint(p.slot); p.s.x = x; p.s.z = z; } p.hp = p.maxHp; p.ammo = gunOf(p).mag; p.timer = 0; p.ap = p.apMax; p.heals = []; p.pulse = null;
     this.fx.push({ k: 'respawn', id: p.id });
   }
 }

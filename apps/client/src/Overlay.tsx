@@ -99,7 +99,7 @@ export function Overlay() {
       {v.carrying && <div className="prompt">Несёте раненого — медленнее, без бега · <kbd>E</kbd><kbd>E</kbd> положить</div>}
       {v.state === PS.Down && <div className="downed"><b>ВЫ РАНЕНЫ</b><div>{v.carried ? 'Вас несут в безопасное место' : <>Напарник поднимет вас — пусть подойдёт и удерживает <kbd>E</kbd> 4 с</>}</div>
         <div className="bar"><b style={{ width: `${v.revive * 100}%` }} /></div><div className="muted">Без помощи — выбываете через {v.timer} с</div></div>}
-      {v.state === PS.Dead && <div className="downed"><b>ВЫБЫЛИ</b><div>Возрождение у входа в атриум через {v.timer} с</div></div>}
+      {v.state === PS.Dead && <div className="downed"><b>ВЫБЫЛИ</b><div>Возрождение у чекпоинта через {v.timer} с</div></div>}
       <div className="vitals">
         <div className="hpline"><span>ХП</span><b>{hpAbs}</b><span className="muted">/ {me?.maxHp ?? '—'}</span></div>
         <div className={`hpbar${hpPct < 30 ? ' low' : ''}`}><b style={{ width: `${hpPct}%` }} /></div>
@@ -108,7 +108,7 @@ export function Overlay() {
       </div>
       {!v.armed && <div className="ammo"><div className="wname">БЕЗ ОРУЖИЯ</div><div className="rl"><kbd>F</kbd>пинок — оглушает и отбрасывает</div><div className="muted small">пистолет — в шкафчике вашей комнаты (жилой уровень)</div></div>}
       {v.armed && <div className="ammo">
-        <div className="wname">{pistol.name}</div>
+        <div className="wname">{pistol.name}{Object.values(net.inv.mods ?? {}).filter(Boolean).length ? ` · модов: ${Object.values(net.inv.mods ?? {}).filter(Boolean).length}` : ''}</div>
         <div className="count"><b className={v.ammo <= 3 ? 'low' : ''}>{v.ammo}</b><span>/ {net.inv.items.ammo10 ?? 0}</span></div>
         <div className="nades">{Array.from({ length: Math.min(5, v.nades) }, (_, i) => <i key={i} className="on" />)}<span>× {v.nades} · <kbd>G</kbd>граната</span></div>
         {v.reloading ? <div className="rl">ПЕРЕЗАРЯДКА…</div> : v.ammo === 0 ? <div className="rl"><kbd>R</kbd>перезарядить</div> : <div className="muted small"><kbd>3</kbd>стимулятор × {net.inv.items.stim ?? 0}</div>}
@@ -140,6 +140,6 @@ export function Overlay() {
 function Hints() {
   const first = useRef(true);
   return <div className="hints"><span><kbd>ЛКМ</kbd>огонь</span><span><kbd>ПКМ</kbd>прицел</span><span><kbd>Q</kbd>Пульс</span><span><kbd>F</kbd>пинок</span><span><kbd>G</kbd>граната</span><span><kbd>R</kbd>перезарядка</span><span><kbd>E</kbd>поднять</span>
-    <span><kbd>Shift</kbd>бег</span><span><kbd>Ctrl</kbd>присесть</span><span><kbd>3</kbd>стимулятор</span><span><kbd>V</kbd>вид</span><span><kbd>Tab</kbd>браслет</span><span><kbd>F3</kbd>сеть</span>
+    <span><kbd>Shift</kbd>бег</span><span><kbd>Ctrl</kbd>присесть</span><span><kbd>3</kbd>стимулятор</span><span><kbd>V</kbd>вид</span><span><kbd>Tab</kbd>браслет</span><span><kbd>N</kbd>радио</span><span><kbd>F3</kbd>сеть</span>
     <button className="leave" onClick={() => { first.current = false; net.leave(); }}>ВЫЙТИ</button></div>;
 }

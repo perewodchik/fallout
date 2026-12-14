@@ -3,10 +3,13 @@
 // Данные — packages/shared/src/mission.ts; документ — docs/missions/m01-escape-vault-77.md
 import { INTERACT, STAGES, S, DIALOGS, HVAT_TALK_RADIUS, DOOR_TIME, DOOR_DECAY, DOOR_WAVES, WAVE_SIZE, MISSION_XP, CHECKPOINT, LOUDSPEAKER, ROOM_LOCKERS, ROOM_KIT, NPCS,
   ENEMIES, EXIT_Z, SOLO_DOOR_K, HACK_TRIES, HACK_LOCKOUT, makePuzzle, hackDuds, likeness, pickZone, levelAt, regionAt, PS, ES, STAT_KEYS, skillValue, setDoorOpen,
-  START_INV, START_BG_ITEM, addItems, TURRETS, VACUUM_LINES, REACTOR_TIME, REACTOR_RETRY,
-  type MsgHack, type Interactable, type MsgQuest, type MsgDlg, type DlgCheck, type StatKey, type Inv } from '@db/shared';
+  START_INV, START_BG_ITEM, addItems, TURRETS, VACUUM_LINES, REACTOR_TIME, REACTOR_RETRY, CH1_LAST, DIALOGS2, DLG_STARTS, setGateOpen,
+  type MsgHack, type Interactable, type MsgQuest, type MsgDlg, type DlgCheck, type StatKey, type Inv, type JobState } from '@db/shared';
 import type { WorldRoom, Player, Enemy } from './WorldRoom.ts';
 import { Lisa } from './Lisa.ts';
+import { Chapter2 } from './Surface.ts';
+import { Economy } from './Economy.ts';
+import { Events } from './Events.ts';
 
 const DT = 1 / 30;
 type Hvat = MsgQuest['hvat'];
@@ -42,10 +45,19 @@ export class Mission {
   /** Перегруз реактора: момент взрыва (время миссии t), 0 — реактор в норме */
   reactorAt = 0;
 
-  constructor(private room: WorldRoom, start: number = S.alarm) { setDoorOpen(false); this.stage = start; this.enter(start); }
+  /** Глава 2 (поверхность), экономика хаба (M5), случайные события (M4) */
+  ch2: Chapter2; eco: Economy; events: Events;
+
+  constructor(private room: WorldRoom, start: number = S.alarm) {
+    this.ch2 = new Chapter2(this, room); this.eco = new Economy(this, room); this.events = new Events(this, room);
+    setDoorOpen(false); setGateOpen(false); this.stage = start; this.enter(start);
+  }
 
   // ——— состояние для клиентов ———
-  state(): MsgQuest { return { stage: this.stage, flags: this.flags, hvat: this.hvat, wipe: this.wipe, ...(this.done ? { done: this.done } : {}) }; }
+  state(): MsgQuest {
+    return { stage: this.stage, flags: this.flags, hvat: this.hvat, wipe: this.wipe, ...(this.done ? { done: this.done } : {}),
+      ...(this.stage > CH1_LAST ? { jobs: this.eco.jobs, ev: this.events.ev } : {}) };
+  }
   sync() { this.room.broadcast('quest', this.state()); }
   stat(id: string) { let s = this.stats.get(id); if (!s) { s = { kills: 0, revives: 0, downs: 0 }; this.stats.set(id, s); } return s; }
   spawnPoint(slot: number): [number, number] { const c = CHECKPOINT[Math.min(this.stage, CHECKPOINT.length - 1)]; return c[slot % c.length]; }
@@ -54,11 +66,12 @@ export class Mission {
   ensureKit(p: Player) { if (this.stage >= S.med && !p.inv.pistol10) { addItems(p.inv, ROOM_KIT); p.looted.add(ROOM_LOCKERS[p.slot % 4].id); } }
 
   /** Для world.json: только то, что переживает перезапуск (враги и дверь — заново с начала стадии, как чекпоинт) */
-  saveState() { return { stage: this.stage, flags: this.flags, hvat: this.hvat, wipe: this.wipe, done: !!this.done }; }
-  restore(w: { stage: number; flags: Record<string, boolean>; hvat: string; wipe: number; done: boolean }) {
+  saveState() { return { stage: this.stage, flags: this.flags, hvat: this.hvat, wipe: this.wipe, done: !!this.done, jobs: this.eco.saveState() }; }
+  restore(w: { stage: number; flags: Record<string, boolean>; hvat: string; wipe: number; done: boolean; jobs?: JobState[] }) {
     this.room.enemies = [];
     this.flags = { ...w.flags }; this.wipe = w.wipe | 0;
-    if (w.done) { this.stage = STAGES.length; setDoorOpen(true); this.done = { seconds: 0, xp: 0, stats: [], pacifist: false }; return; }
+    this.eco.restore(w.jobs); setGateOpen(!!this.flags.gate);
+    if (w.done) { this.stage = CH1_LAST; setDoorOpen(true); this.done = { seconds: 0, xp: 0, stats: [], pacifist: false }; return; }
     this.hvat = w.stage >= S.door && (w.hvat === 'surrender' || w.hvat === 'dead') ? w.hvat as Hvat : 'idle';
     this.setStage(Math.max(0, Math.min(STAGES.length - 1, w.stage | 0)));
     if (this.flags.lisa && this.stage >= S.path) { const [x, z] = this.spawnPoint(3); this.lisa = new Lisa(this.room, x, z); }
@@ -84,6 +97,7 @@ export class Mission {
     if (n === S.rooms || n === S.med || n === S.path) this.spawnVacuum();
     if (n >= S.hvat && n <= S.exit) this.spawnTurrets(n);
     if (n === S.exit) { setDoorOpen(true); this.speakerLine = 0; this.speakerT = 1.5; }
+    if (n > CH1_LAST) { setDoorOpen(true); this.ch2.enter(n); }
   }
   /** Охрана на жилом уровне: появляется, когда кто-то забрал оружие из своей комнаты */
   spawnL2() { const r = this.room; for (const [x, z] of [[178, 0.6], [178, -0.6], [176.5, 0]].slice(0, Math.max(2, Math.round(2 * r.scale()[1])))) r.spawnAt(ENEMIES.guard, x, z); }
@@ -141,6 +155,8 @@ export class Mission {
     if (it.id === 'vacuum') { const v = this.vacuum(); if (!v || v.ally || v.off) return 'сейчас не нужно'; }
     if (it.id === 'turret_term' && this.flags.turrets) return 'Турели уже работают на вас';
     if (it.id === 'reactor_term' && this.flags.reactor) return 'Реактор уже идёт в разнос — уходите!';
+    if (it.id === 'event' && !this.events.ev) return 'сейчас не нужно';
+    if (it.id.startsWith('leak') && this.flags.mayorDone) return 'Течь заварена';
     return '';
   }
   /** Чем пользуется игрок: своим навыком (у терминалов и сейфов — руками, не «лучший рядом»); если не хватает — грубым способом */
@@ -155,6 +171,18 @@ export class Mission {
     const it = this.find(id); if (!it || p.state !== PS.Ok || p.carrying) return;
     const why = this.canUse(p, it);
     if (why) { if (why !== 'далеко') this.room.fx.push({ k: 'deny', id, text: why }); return; }
+    // хаб (M5): торговцы, доска, верстак — окно у игрока; торгобот — тоже торговец
+    if (it.shop || it.board || it.bench || (it.id === 'event' && this.events.ev?.kind === 'robot')) {
+      const shop = it.shop ?? (it.id === 'event' ? 'robot' : '');
+      p.client?.send('panel', { kind: shop ? 'shop' : it.board ? 'board' : 'bench', id: shop || it.id });
+      if (shop) this.eco.sendShop(p, shop);
+      return;
+    }
+    if (it.id === 'event' || it.id.startsWith('leak')) {
+      const em = it.id === 'event' ? this.events.use(p) : this.ch2.method(p, it)!;
+      if (typeof em === 'string') { this.room.fx.push({ k: 'deny', id: it.id, text: em }); return; }
+      p.use = { id: it.id, t: 0, hold: em.hold, how: em.how }; return;
+    }
     const m = this.method(p, it);
     if (!m) { const [sk, req] = it.skill!; this.room.fx.push({ k: 'deny', id, text: `Нужно: ${sk} ${req} (у ${p.name} — ${valueOf(p, sk)}). Пусть попробует напарник` }); return; }
     if (it.npc) { this.openDialog(p, it.npc); return; }
@@ -171,6 +199,7 @@ export class Mission {
     if (p.state !== PS.Ok || this.canUse(p, it)) { p.use = null; return; }
     if (it.lever) { if (this.room.players.size === 1) this.wedge = true; else this.door = Math.min(1, this.door + DT / DOOR_TIME); return; }
     if (u.how === 'boost') return;                    // подсаживает — стоит, пока держит E
+    if (!this.ch2.holdOk(p, it)) return;               // течь: ждём, пока напарник возьмётся за вторую точку
     u.t += DT;
     if (u.t < u.hold) return;
     p.use = null;
@@ -178,6 +207,8 @@ export class Mission {
   }
   complete(p: Player, it: Interactable, how: string) {
     this.room.fx.push({ k: 'used', id: it.id, by: p.id, how });
+    if (it.id === 'event') { this.events.complete(p, how); return; }
+    if (this.ch2.complete(p, it)) return;
     if (it.id === 'office_term' || it.id === 'office_safe') {
       if (this.flags.code) return;
       this.flags.code = true;
@@ -303,7 +334,8 @@ export class Mission {
       const l = this.lisa, at = this.npcPos('hvat');
       this.flags.lisaNear = !!(l?.ok() && at && Math.hypot(l.s.x - at[0], l.s.z - at[1]) <= HVAT_TALK_RADIUS);
     }
-    this.dlg = { npc, node: 'start', speaker: p.id, endAt: 0 };
+    const node = DLG_STARTS[npc] ? this.ch2.startNode(npc) : 'start';
+    this.dlg = { npc, node, speaker: p.id, endAt: DIALOGS[npc][node].end ? this.t + 5 : 0 };   // реплика без вариантов — прочитать и закрыть
     this.sendDlg(); this.sync();
   }
   /** Где стоит собеседник: «лучший из вас рядом» — в радиусе 10 м от него */
@@ -329,6 +361,10 @@ export class Mission {
     const tree = DIALOGS[d.npc], o = tree[d.node].options?.[i]; if (!o) return;
     if (o.needFlag && !this.flags[o.needFlag]) return;
     let next = o.ok, ok = true, who = p.name;
+    if (o.pay && !this.ch2.pay(p, o.pay)) {   // не хватает крышек: у стражи — своя реплика, у остальных — подсказка
+      if (!tree.broke) { this.room.fx.push({ k: 'deny', id: 'dlg', text: `Нужно ${o.pay} крышек` }); return; }
+      d.node = 'broke'; d.result = { i, ok: false, who }; this.sendDlg(); return;
+    }
     if (o.check) { const c = this.checks().find(c => c.i === i)!; ok = c.ok; who = c.who; next = ok ? o.ok : (o.fail ?? o.ok); }
     d.node = next; d.result = { i, ok, who };
     if (tree[next].end) d.endAt = this.t + 4;   // дать прочитать ответ
@@ -338,6 +374,7 @@ export class Mission {
     const d = this.dlg!, end = DIALOGS[d.npc][d.node].end!;
     this.dlg = null; this.sendDlg();
     const r = this.room;
+    if (DIALOGS2[d.npc]) { this.ch2.endDialog(d.npc, d.node, end, r.players.get(d.speaker)); return; }
     if (end === 'lisa' || end === 'nolisa') {   // доктор: стимуляторы каждому, ключ-карта, выбор про Лизу
       this.flags.keycard = true; if (end === 'lisa') { this.flags.lisa = true; const n = NPCS.find(n => n.id === 'lisa_med')!; this.lisa = new Lisa(r, n.x, n.z); }
       for (const p of r.players.values()) r.give(p, { stim: 2, card77: 1 }, 'Доктор Мирский');
@@ -368,6 +405,7 @@ export class Mission {
   }
   onEnemyKilled(e: Enemy, by: string) {
     this.stat(by).kills++;
+    this.ch2.onEnemyKilled(e); this.eco.onEnemyKilled(e); this.events.onEnemyKilled(e);
     if (e.def.id === 'vacuum') this.flags.vacuumGone = true;
     if (e.def.id === 'turret' && !this.room.enemies.some(o => o.def.id === 'turret' && o.state !== ES.Dead)) this.flags.turretsGone = true;
     if (e.def.id === 'hvat' && this.stage === S.hvat) { this.hvat = 'dead'; this.say('Офицер Хват', 'Смотритель… соврал… и мне…'); this.setStage(S.door); }
@@ -379,6 +417,7 @@ export class Mission {
     this.t += DT; this.stageT += DT;
     if (this.done) return;
     for (const p of r.players.values()) this.updateUse(p);
+    if (this.stage > CH1_LAST) { this.ch2.update(); this.eco.update(); this.events.update(); }
     this.lisa?.update(DT);
     // «Пылесос» ездит — точка взаимодействия едет с ним
     const v = this.vacuum(); if (v) { const it = this.find('vacuum')!; it.x = v.x; it.z = v.z; }
@@ -436,6 +475,8 @@ export class Mission {
     if (this.stage === S.hvat) { this.hvat = 'idle'; this.dlg = null; this.sendDlg(); }
     if (this.stage === S.door) { this.door = 0; this.waves = 0; this.wedge = false; }
     if (this.lisa) { const [x, z] = this.spawnPoint(3); this.lisa.reset(x, z); }
+    for (const j of this.eco.jobs) if (j.state === 'active') j.state = 'open';   // враги заказов исчезли — заказ снова на доске
+    if (this.events.ev) this.events.end();
     this.enter(this.stage);
     this.say('Чекпоинт', 'Отряд пал — пробуем ещё раз с начала этапа');
     this.sync();
@@ -443,7 +484,7 @@ export class Mission {
   finish() {
     const r = this.room;
     r.giveXp(MISSION_XP, 'Побег из Убежища 77');
-    this.stage = STAGES.length;
+    this.stage = CH1_LAST;
     this.done = { seconds: Math.round(this.t), xp: MISSION_XP, pacifist: false,
       stats: [...r.players.values()].map(p => ({ id: p.id, name: p.name, ...this.stat(p.id) })) };
     this.sync(); r.saveAll();
@@ -451,7 +492,8 @@ export class Mission {
   restart() {
     const r = this.room;
     Object.assign(this, { stage: S.alarm, flags: {}, hvat: 'idle', door: 0, waves: 0, wipe: 0, wipeT: 0, alarm: false, t: 0, done: undefined, dlg: null, wedge: false, hackLockUntil: 0, lisa: null, exitWarned: false, reactorAt: 0 }); this.closeHack(); this.closePick();
-    this.stats.clear(); setDoorOpen(false);
+    this.stats.clear(); setDoorOpen(false); setGateOpen(false);
+    this.eco = new Economy(this, r); this.events = new Events(this, r);
     r.enemies = []; r.nades = [];
     r.drops = []; r.sendDrops();
     for (const p of r.players.values()) { p.inv = chapterStartInv(p.profile.bg); p.looted.clear(); p.ammo = 12; r.respawn(p); r.sendInv(p); }

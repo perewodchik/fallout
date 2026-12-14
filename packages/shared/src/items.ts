@@ -1,7 +1,7 @@
 // Предметы и инвентарь (весовой, патроны и ключевое — без веса). Числа — docs/content/items.md, docs/systems/inventory-economy.md
 import type { Profile } from './profile.ts';
 
-export type ItemCat = 'weapon' | 'aid' | 'ammo' | 'junk' | 'key' | 'money';
+export type ItemCat = 'weapon' | 'aid' | 'ammo' | 'junk' | 'part' | 'key' | 'money';
 export interface ItemDef { id: string; name: string; cat: ItemCat; w: number; price: number; desc: string; heal?: number; healTime?: number }
 export const ITEMS: Record<string, ItemDef> = {
   pistol10: { id: 'pistol10', name: 'Пистолет охраны 10мм', cat: 'weapon', w: 2.5, price: 120, desc: 'Табельный пистолет охраны Убежища 77. Надёжный, как смотритель.' },
@@ -18,8 +18,31 @@ export const ITEMS: Record<string, ItemDef> = {
   tape: { id: 'tape', name: 'Изолента', cat: 'junk', w: 0.1, price: 8, desc: 'Чинит всё. Почти.' },
   can: { id: 'can', name: 'Пустая банка', cat: 'junk', w: 0.1, price: 1, desc: 'Хлам для крафта.' },
   fuse: { id: 'fuse', name: 'Предохранитель', cat: 'junk', w: 0.2, price: 12, desc: 'Хлам для крафта: электроника.' },
+  // ——— поверхность (M4–M5) ———
+  caps: { id: 'caps', name: 'Крышки', cat: 'money', w: 0, price: 1, desc: 'Деньги пустоши. Наконец-то настоящие.' },
+  tape2: { id: 'tape2', name: 'Кассета Веры №2', cat: 'key', w: 0, price: 0, desc: '«Я иду в Ржавый Брод. Если вы за мной — спросите обо мне на мосту.»' },
+  parcel: { id: 'parcel', name: 'Посылка для Пахома', cat: 'key', w: 0, price: 0, desc: 'Заказ с доски: отнести отшельнику на западе долины. Не трясти.' },
+  water: { id: 'water', name: 'Очищенная вода', cat: 'aid', w: 0.5, price: 10, desc: '+15 ХП за 3 с.', heal: 15, healTime: 3 },
+  bandage: { id: 'bandage', name: 'Бинт', cat: 'aid', w: 0.1, price: 12, desc: '+25 ХП за 4 с.', heal: 25, healTime: 4 },
+  toaster: { id: 'toaster', name: 'Тостер', cat: 'junk', w: 1.5, price: 10, desc: 'Разбирается: сталь, медь, пружина.' },
+  typewriter: { id: 'typewriter', name: 'Пишущая машинка', cat: 'junk', w: 4, price: 18, desc: 'Разбирается: пружины, винты, сталь.' },
+  phone: { id: 'phone', name: 'Телефонный аппарат', cat: 'junk', w: 1.2, price: 12, desc: 'Разбирается: медь, пластмасса, электроника.' },
+  clock: { id: 'clock', name: 'Будильник «Заря»', cat: 'junk', w: 0.5, price: 6, desc: 'Разбирается: пружина, винты.' },
+  tube_radio: { id: 'tube_radio', name: 'Ламповый приёмник', cat: 'junk', w: 3, price: 25, desc: 'Разбирается: электроника, медь, пластмасса. Вера бы починила.' },
+  cleaner: { id: 'cleaner', name: 'Бутыль чистящего средства', cat: 'junk', w: 0.8, price: 8, desc: 'Разбирается: химреактивы, пластмасса.' },
+  rags: { id: 'rags', name: 'Тряпьё', cat: 'junk', w: 0.3, price: 2, desc: 'Разбирается: ткань.' },
+  pipe: { id: 'pipe', name: 'Обрезок трубы', cat: 'junk', w: 1, price: 4, desc: 'Разбирается: сталь.' },
+  steel: { id: 'steel', name: 'Сталь', cat: 'part', w: 0.2, price: 3, desc: 'Компонент для крафта.' },
+  copper: { id: 'copper', name: 'Медь', cat: 'part', w: 0.1, price: 5, desc: 'Компонент для крафта.' },
+  spring: { id: 'spring', name: 'Пружина', cat: 'part', w: 0.05, price: 4, desc: 'Компонент для крафта.' },
+  screw: { id: 'screw', name: 'Винты', cat: 'part', w: 0.05, price: 3, desc: 'Компонент для крафта.' },
+  glue: { id: 'glue', name: 'Клей', cat: 'part', w: 0.1, price: 6, desc: 'Компонент для крафта.' },
+  cloth: { id: 'cloth', name: 'Ткань', cat: 'part', w: 0.1, price: 2, desc: 'Компонент для крафта.' },
+  plastic: { id: 'plastic', name: 'Пластмасса', cat: 'part', w: 0.1, price: 3, desc: 'Компонент для крафта.' },
+  chem: { id: 'chem', name: 'Химреактивы', cat: 'part', w: 0.2, price: 8, desc: 'Компонент для крафта: химия и гранаты.' },
+  elec: { id: 'elec', name: 'Электроника', cat: 'part', w: 0.1, price: 10, desc: 'Компонент для крафта.' },
 };
-export const CAT_NAMES: Record<ItemCat, string> = { weapon: 'Оружие', aid: 'Помощь', ammo: 'Патроны', junk: 'Хлам', key: 'Ключевое', money: 'Деньги' };
+export const CAT_NAMES: Record<ItemCat, string> = { weapon: 'Оружие', aid: 'Помощь', ammo: 'Патроны', junk: 'Хлам', part: 'Компоненты', key: 'Ключевое', money: 'Деньги' };
 export type Inv = Record<string, number>;
 
 /** Стартовый набор жителя (после побега из серверной у каждого есть пистолет «одолженный» у охраны — M01, стадия 2) */
@@ -39,7 +62,10 @@ export const LOOT_TABLES: Record<string, LootRoll[]> = {
   guardb: [{ item: 'baton', chance: 0.5, count: [1, 1] }, { item: 'stim', chance: 0.25, count: [1, 1] }, { item: 'talons', chance: 0.6, count: [2, 6] }, { item: 'pins', chance: 0.3, count: [1, 2] }],
   guard: [{ item: 'ammo10', chance: 1, count: [6, 12] }, { item: 'stim', chance: 0.2, count: [1, 1] }, { item: 'talons', chance: 0.6, count: [3, 8] }, { item: 'nade', chance: 0.1, count: [1, 1] }],
   hvat: [{ item: 'ammo10', chance: 1, count: [18, 24] }, { item: 'stim', chance: 1, count: [2, 2] }, { item: 'card77', chance: 1, count: [1, 1] }, { item: 'talons', chance: 1, count: [20, 30] }],
-  ghoul: [{ item: 'can', chance: 0.4, count: [1, 2] }, { item: 'ammo10', chance: 0.3, count: [3, 6] }],
+  ghoul: [{ item: 'can', chance: 0.4, count: [1, 2] }, { item: 'ammo10', chance: 0.3, count: [3, 6] }, { item: 'rags', chance: 0.3, count: [1, 2] }],
+  raider: [{ item: 'caps', chance: 1, count: [6, 18] }, { item: 'ammo10', chance: 0.8, count: [6, 12] }, { item: 'pipe', chance: 0.3, count: [1, 1] }, { item: 'stim', chance: 0.1, count: [1, 1] }, { item: 'cleaner', chance: 0.2, count: [1, 1] }],
+  raiderb: [{ item: 'caps', chance: 1, count: [4, 12] }, { item: 'pipe', chance: 0.5, count: [1, 1] }, { item: 'rags', chance: 0.4, count: [1, 2] }, { item: 'bandage', chance: 0.2, count: [1, 1] }],
+  spiky: [{ item: 'caps', chance: 1, count: [60, 90] }, { item: 'ammo10', chance: 1, count: [24, 30] }, { item: 'stim', chance: 1, count: [2, 2] }, { item: 'elec', chance: 1, count: [2, 2] }],
 };
 export function rollLoot(table: string, rnd = Math.random): Inv {
   const out: Inv = {};
@@ -54,6 +80,14 @@ export const CONTAINERS: Container[] = [
   { id: 'rack_post', name: 'Оружейная пирамида', x: -6.5, z: 18.2, items: { ammo10: 24, baton: 1 } },
   { id: 'office_locker', name: 'Шкаф смотрителя', x: 17, z: 13.5, items: { cola: 2, talons: 40, fuse: 1 } },
   { id: 'crate_atrium', name: 'Ящик снабжения', x: 12.5, z: -1.6, items: { stim: 1, fuse: 1, ammo10: 8 } },
+  // поверхность: пригород Солнечные Холмы (у каждого своё содержимое)
+  { id: 'h17_locker', name: 'Шкаф в доме №17', x: 493, z: 113.2, items: { caps: 15, bandage: 2, clock: 1 } },
+  { id: 'h17_desk', name: 'Письменный стол', x: 486.5, z: 107.6, items: { typewriter: 1, glue: 1 } },
+  { id: 'h14_bed', name: 'Тумбочка у кровати', x: 447, z: 82.4, items: { caps: 8, cleaner: 1, rags: 2 } },
+  { id: 'h16_locker', name: 'Шкаф', x: 466.8, z: 76.4, items: { toaster: 1, fuse: 1, water: 1 } },
+  { id: 'h11_desk', name: 'Кухонный стол', x: 433, z: 107.8, items: { phone: 1, stew: 1, can: 2 } },
+  { id: 'h13_locker', name: 'Шкаф', x: 453.8, z: 113, items: { tube_radio: 1, caps: 10 } },
+  { id: 'road_crate', name: 'Ящик у дороги', x: 480, z: 93.8, items: { ammo10: 12, pipe: 1, fuse: 1 } },
 ];
 export const LOOT_RADIUS = 1.6, PICKUP_RADIUS = 1.4;
 /** Передать напарнику: рядом (до 5 м); патроны — пачкой по 12, остальное — по одному; ключевое и пистолет в руках не передаются */

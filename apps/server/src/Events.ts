@@ -1,0 +1,110 @@
+// Случайные события пустоши (M4): раз в 2–4 минуты, пока отряд на поверхности и вне Брода, где-то у шоссе впереди что-то происходит.
+// Пешком (машины — M6). Документ — docs/systems/world-events.md
+import { ENEMIES, ES, PS, ROAD, RIVER, SURF, inHub, sheltered, levelAt, INTERACT, S, EVENTS, type EventKind, type MsgEvent } from '@db/shared';
+import type { WorldRoom, Player, Enemy } from './WorldRoom.ts';
+import type { Mission } from './Mission.ts';
+import { valueOf } from './Mission.ts';
+
+const DT = 1 / 30;
+const GAP: [number, number] = [120, 240];
+const LIFE = 150;                 // с — событие, до которого никто не дошёл, исчезает
+const STORM = 60, STORM_DPS = 1.5;
+
+export class Events {
+  ev: MsgEvent | null = null;
+  next = 90;                      // первое событие — через полторы минуты на поверхности
+  /** Порядок событий: перемешанная колода, без повторов подряд */
+  deck: EventKind[] = [];
+  stormHurtT = 0;
+  constructor(private m: Mission, private room: WorldRoom) {}
+
+  surfacePlayers() { return [...this.room.players.values()].filter(p => p.state === PS.Ok && levelAt(p.s.x) === 4 && !inHub(p.s.x, p.s.z)); }
+  near(p: Player, kind: EventKind) { const e = this.ev; return !!e && e.kind === kind && Math.hypot(p.s.x - e.x, p.s.z - e.z) < 3.2; }
+
+  /** Точка у шоссе в 25–55 м от игрока, не в реке и не в Броде */
+  place(p: Player): [number, number] | null {
+    for (let tries = 0; tries < 40; tries++) {
+      const i = Math.floor(Math.random() * (ROAD.length - 1)), [ax, az] = ROAD[i], [bx, bz] = ROAD[i + 1], t = Math.random();
+      const x = ax + (bx - ax) * t + (Math.random() - 0.5) * 10, z = az + (bz - az) * t;
+      const d = Math.hypot(x - p.s.x, z - p.s.z);
+      if (d < 25 || d > 55 || z < RIVER.z1 + 8 || z > SURF.z1 - 20 || inHub(x, z) || sheltered(x, z)) continue;
+      return [x, z];
+    }
+    return null;
+  }
+  draw(): EventKind {
+    if (!this.deck.length) { this.deck = (Object.keys(EVENTS) as EventKind[]).sort(() => Math.random() - 0.5); if (this.deck[0] === this.ev?.kind) this.deck.push(this.deck.shift()!); }
+    return this.deck.shift()!;
+  }
+  start(kind: EventKind = this.draw(), at?: [number, number]) {
+    const ps = this.surfacePlayers(); if (!ps.length && !at) return;
+    const pt = at ?? this.place(ps[Math.floor(Math.random() * ps.length)]); if (!pt) return;
+    const def = EVENTS[kind], [x, z] = pt;
+    this.ev = { kind, name: def.name, x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, t: kind === 'storm' ? STORM : LIFE };
+    const r = this.room, [, countK] = r.scale();
+    const ring = (n: number, rad: number) => Array.from({ length: n }, (_, i) => [x + Math.cos(i * 2.4) * rad, z + Math.sin(i * 2.4) * rad] as [number, number]);
+    if (kind === 'caravan') for (const [ex, ez] of ring(Math.max(2, Math.round(3 * countK)), 6)) { const e = r.spawnAt(ENEMIES.raider, ex, ez); e.tag = 'ev'; }
+    if (kind === 'pack') for (const [ex, ez] of ring(Math.max(3, Math.round(4 * countK)), 4)) { const e = r.spawnAt(ENEMIES.ghoul, ex, ez); e.tag = 'ev'; }
+    const it = INTERACT.find(i => i.id === 'event')!; it.x = this.ev.x; it.z = this.ev.z; it.name = def.name;
+    this.m.say('Радио', def.radio);
+    this.m.sync();
+  }
+  end(text?: string, who = 'Пустошь') { if (text) this.m.say(who, text); this.ev = null; const it = INTERACT.find(i => i.id === 'event')!; it.x = it.z = -9999; this.next = GAP[0] + Math.random() * (GAP[1] - GAP[0]); this.m.sync(); }
+
+  update() {
+    const m = this.m;
+    if (m.stage < S.ford || m.done) return;
+    const e = this.ev;
+    if (!e) {
+      if (this.surfacePlayers().length && (this.next -= DT) <= 0) this.start();
+      return;
+    }
+    e.t -= DT;
+    if (e.kind === 'storm') {   // радиобуря: вне укрытия (дома, автобусы, салун) — 1,5 ХП в секунду
+      if ((this.stormHurtT += DT) >= 1) { this.stormHurtT = 0; for (const p of this.room.players.values()) if (p.state === PS.Ok && levelAt(p.s.x) === 4 && !sheltered(p.s.x, p.s.z) && !inHub(p.s.x, p.s.z)) this.room.hurt(p, STORM_DPS, -1); }
+      if (e.t <= 0) this.end('Буря ушла за холмы. Счётчик на браслете затих.', 'Браслет');
+      return;
+    }
+    if (e.t <= 0) { this.room.enemies = this.room.enemies.filter(x => x.tag !== 'ev'); this.end(); }
+  }
+  /** Подошли и нажали E у события */
+  use(p: Player): { hold: number; how: string } | string {
+    const e = this.ev; if (!e) return 'сейчас не нужно';
+    const def = EVENTS[e.kind];
+    if (!def.use) return def.hint ?? 'сейчас не нужно';
+    if (e.kind === 'caravan' && this.room.enemies.some(x => x.tag === 'ev' && x.state !== ES.Dead)) return 'Сначала отбейте караван';
+    if (e.kind === 'doll') { const v = valueOf(p, 'Взрывчатка'); return v >= 25 ? { hold: 3, how: `Взрывчатка ${v}: обезвредить` } : { hold: 1.2, how: 'Взять куклу (без навыка)' }; }
+    return { hold: 1.2, how: '' };
+  }
+  complete(p: Player, how: string) {
+    const e = this.ev, r = this.room; if (!e) return;
+    switch (e.kind) {
+      case 'caravan':
+        this.m.flags.caravan = true;
+        for (const o of r.players.values()) r.give(o, { caps: 40 }, 'караван');
+        r.giveXp(60, 'Спасли караван');
+        this.end('Спасибо, синие! В Броде скажу всем — у торговцев вам скидка.', 'Караванщица Дуся'); return;
+      case 'doll':
+        if (how.startsWith('Взрывчатка')) { r.give(p, { chem: 2, steel: 1, elec: 1 }, 'кукла-мина'); r.giveXp(40, 'Обезвредили мину'); this.end('Внутри куклы — самодельный заряд. Был.', p.name); return; }
+        r.fx.push({ k: 'boom', x: e.x, y: 0.3, z: e.z, by: p.id, hits: 0 });
+        for (const o of r.players.values()) { const d = Math.hypot(o.s.x - e.x, o.s.z - e.z); if (d < 5) r.hurt(o, 35 * (1 - d / 5) + 5, -1); }
+        this.end('Кукла щёлкнула. Рейдерский юмор.', p.name); return;
+      case 'corpse':
+        r.give(p, { caps: 25, ammo10: 12, stim: 1 }, 'путник');
+        this.end('В кармане — записка: «Не ходите к вышке ночью». Подпись размыта.', p.name); return;
+      case 'robot': return;   // торгобот: открывается торговля (клиент — по событию)
+      case 'picnic':
+        r.give(p, { stew: 2, cola: 1, water: 1 }, 'пикник');
+        this.end('Тут кто-то собирался поесть. Не дождался.', p.name); return;
+      case 'prophet':
+        r.giveXp(30, 'Выслушали проповедника');
+        this.end('«Ржавчина — это время, которое ест железо. Не бойтесь её — она честнее людей». Он уходит на восток.', 'Проповедник Ржавчины'); return;
+    }
+  }
+  onEnemyKilled(e: Enemy) {
+    if (e.tag !== 'ev' || !this.ev) return;
+    if (this.room.enemies.some(o => o.tag === 'ev' && o.state !== ES.Dead)) return;
+    if (this.ev.kind === 'pack') { this.room.giveXp(40, 'Стая гулей'); this.end('Стая гулей разогнана.'); }
+    if (this.ev.kind === 'caravan') this.m.say('Караванщица Дуся', 'Ушли! Подойдите, синие, — с меня причитается.');
+  }
+}

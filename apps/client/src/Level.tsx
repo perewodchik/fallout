@@ -5,6 +5,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { WORLD, INTERACT, STAGES, ROOM_LOCKERS, S, type Box, type Interactable } from '@db/shared';
 import { mySlot, interactHidden } from './MissionHud';
+import { Surface } from './Surface';
 import { net } from './net';
 import { Npcs } from './Npcs';
 
@@ -64,7 +65,7 @@ export function Level() {
   const floor = useMemo(() => tileTexture('#3a3f43', '#25292c', 18, 11), []);
   const roomFloor = useMemo(() => tileTexture('#33302b', '#1f1c18', 18, 4), []);
   const rock = useMemo(rockTexture, []);
-  const boxes = useMemo(() => WORLD.boxes.filter(b => b.kind !== 'door'), []);
+  const boxes = useMemo(() => WORLD.boxes.filter(b => b.kind !== 'door' && b.x < 250), []);
   return (
     <group name="level">
       {/* полы: атриум, южные помещения, пещера */}
@@ -87,6 +88,7 @@ export function Level() {
       <mesh position={[0, 3, -27.9]}><planeGeometry args={[5.4, 6]} /><meshBasicMaterial color="#f4e2c0" /></mesh>
       <Markers />
       <Lower />
+      <Surface />
     </group>
   );
 }
@@ -185,7 +187,7 @@ function Sign({ text, pos, rot = 0, small }: { text: string[]; pos: [number, num
 
 /** Маркеры целей текущей стадии: янтарный ромб над предметом */
 function Markers() {
-  const items = useMemo(() => [...INTERACT.filter(it => it.id !== 'stairs2'), ...ROOM_LOCKERS.map(l => ({ id: l.id, x: l.x, z: l.z, stages: [S.rooms], needs: undefined } as unknown as Interactable))].map(it => {
+  const items = useMemo(() => [...INTERACT.filter(it => it.id !== 'stairs2' && !it.shop && !it.board && !it.bench), ...ROOM_LOCKERS.map(l => ({ id: l.id, x: l.x, z: l.z, stages: [S.rooms], needs: undefined } as unknown as Interactable))].map(it => {
     const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.16), new THREE.MeshBasicMaterial({ color: '#ffcf5c', transparent: true, opacity: 0.9, depthTest: false }));
     m.renderOrder = 5; return { it, m };
   }), []);
