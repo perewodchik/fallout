@@ -30,3 +30,9 @@ test('взрыв и Пульс', () => {
   assert.ok(blastDamage(0, 50) === GRENADE.dmg);
   assert.ok(pulseChance(35, 5, 10) > 0.5 && pulseChance(35, 5, 10) < 0.95);
 });
+import { rollLoot, invWeight, healAmount, ITEMS, START_INV } from './items.ts';
+test('предметы: лут, вес, лечение', () => {
+  const l = rollLoot('guard', () => 0); assert.ok(l.ammo10 >= 6 && l.stim === 1);
+  assert.equal(invWeight(START_INV), 2.5 + 1);
+  assert.equal(healAmount(ITEMS.stim, 50), 90);
+});

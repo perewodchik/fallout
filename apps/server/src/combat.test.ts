@@ -88,7 +88,7 @@ test('граната: взрыв ранит гулей в радиусе и сл
   const [near, far] = r.enemies; near.x = 0; near.z = 0; far.x = 0; far.z = -15; near.stun = far.stun = 10;   // стоят на месте
   let boom: any = null; r.broadcast = (t: string, m: any) => { if (t === 'fx') boom = m.fx.find((f: any) => f.k === 'boom') ?? boom; };
   r.throwNade('A', { d: [0, 0.15, -1], power: 0.62 });
-  assert.equal(a.nades, 2);
+  assert.equal(a.inv.nade, 1, 'граната ушла из инвентаря');
   run(r, 3);
   assert.ok(boom, 'взорвалась');
   assert.ok(Math.hypot(boom.x, boom.z) < 3, `упала рядом с гулем: ${boom.x}, ${boom.z}`);
@@ -127,4 +127,20 @@ test('перенос раненого: поднять, нести медленн
   assert.equal(a.carrying, ''); assert.ok(b.s.y < 0.1, 'положил');
   a.reviveHeld = 1; run(r, 4.3);
   assert.equal(b.state, PS.Ok);
+});
+
+test('инвентарь: перезарядка из запаса, стимулятор, лут с охранника и из шкафчика, автоподбор патронов', () => {
+  const { r, join } = room(); join('A');
+  const a = r.players.get('A');
+  assert.equal(a.inv.ammo10, 36); assert.equal(a.inv.nade, 2);
+  a.ammo = 0; r.reload('A'); run(r, 2); assert.equal(a.ammo, 12); assert.equal(a.inv.ammo10, 24);
+  a.inv.ammo10 = 0; a.ammo = 3; r.reload('A'); run(r, 2); assert.equal(a.ammo, 3, 'без запаса — не перезарядиться');
+  a.hp = 50; r.useItem('A', 'stim'); run(r, 2.5); assert.ok(a.hp > 50 + 60, `вылечился: ${a.hp}`); assert.equal(a.inv.stim, 1);
+  // шкафчик: у каждого своё содержимое, второй раз пусто
+  a.s.x = -16.4; a.s.z = 13.5; r.loot('A', 'locker_post1'); assert.ok(a.inv.ammo10 >= 12); const n = a.inv.ammo10; r.loot('A', 'locker_post1'); assert.equal(a.inv.ammo10, n);
+  // охранник убит → сумка; патроны подбираются сами, остальное — E
+  const g = r.spawnAt(ENEMIES.guard, 0, 5); r.damageEnemy(a, g, 9999, 'торс', false);
+  assert.equal(r.drops.length, 1);
+  a.s.x = 0; a.s.z = 5.5; const before = a.inv.ammo10; run(r, 0.1); assert.ok(a.inv.ammo10 > before, 'автоподбор патронов');
+  if (r.drops.length) { r.loot('A', `drop:${r.drops[0].id}`); assert.equal(r.drops.length, 0); }
 });

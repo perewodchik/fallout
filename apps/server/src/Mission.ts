@@ -3,6 +3,8 @@
 import { INTERACT, STAGES, HVAT_DIALOG, HVAT_TALK_RADIUS, DOOR_TIME, DOOR_DECAY, DOOR_WAVES, WAVE_SIZE, MISSION_XP, CHECKPOINT, LOUDSPEAKER,
   ENEMIES, EXIT_Z, PS, ES, STAT_KEYS, skillValue, setDoorOpen, type Interactable, type MsgQuest, type MsgDlg, type DlgCheck, type StatKey } from '@db/shared';
 import type { WorldRoom, Player, Enemy } from './WorldRoom.ts';
+import { START_INV, START_BG_ITEM, addItems } from '@db/shared';
+const WorldRoom_startInv = (p: Player) => addItems(addItems({}, START_INV), START_BG_ITEM[p.profile.bg] ?? {});
 
 const DT = 1 / 30;
 type Hvat = MsgQuest['hvat'];
@@ -207,7 +209,8 @@ export class Mission {
     Object.assign(this, { stage: 0, flags: {}, hvat: 'idle', door: 0, waves: 0, wipe: 0, wipeT: 0, alarm: false, t: 0, done: undefined, dlg: null });
     this.stats.clear(); setDoorOpen(false);
     r.enemies = []; r.nades = [];
-    for (const p of r.players.values()) r.respawn(p);
+    r.drops = []; r.sendDrops();
+    for (const p of r.players.values()) { r.respawn(p); p.inv = WorldRoom_startInv(p); p.looted.clear(); p.ammo = 12; r.sendInv(p); }
     this.sendDlg(); this.setStage(0);
   }
 }

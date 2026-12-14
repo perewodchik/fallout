@@ -32,6 +32,10 @@ export interface MsgQuest { stage: number; flags: Record<string, boolean>; hvat:
   done?: { seconds: number; xp: number; stats: QuestStats[]; pacifist: boolean } }
 /** 'dlg' — диалог: узел, кто говорит за отряд, результаты проверок (у лучшего рядом); null — закрыт */
 export interface DlgCheck { i: number; who: string; value: number; ok: boolean }
+/** 'inv' — только владельцу: инвентарь, вес, предел, какие контейнеры уже обысканы им */
+export interface MsgInv { items: Record<string, number>; weight: number; limit: number; looted: string[] }
+/** 'drops' — всем: сумки с лутом с убитых врагов [id, x, z] */
+export interface MsgDrops { d: [number, number, number][] }
 export interface MsgDlg { node: string | null; speaker: string; checks: DlgCheck[]; result?: { i: number; ok: boolean; who: string } }
 /** Клиент → сервер: выстрел. o — начало луча (камера), d — направление (с разбросом), vt — время мира, которое видел стрелок (лаг-компенсация), aim — прицеливается */
 export interface MsgFire { seq: number; o: [number, number, number]; d: [number, number, number]; vt: number }
@@ -48,6 +52,7 @@ export type Fx =
   | { k: 'pulse'; by: string; eid: number; shots: number; chance: number } | { k: 'sync'; eid: number; by: string[] }
   | { k: 'boom'; x: number; y: number; z: number; by: string; hits: number }
   | { k: 'eshot'; eid: number; o: [number, number, number]; e: [number, number, number]; hit: boolean }
+  | { k: 'got'; id: string; items: Record<string, number>; from: string } | { k: 'heal'; id: string; item: string }
   | { k: 'say'; who: string; text: string } | { k: 'used'; id: string; by: string; how: string } | { k: 'deny'; id: string; text: string };
 export interface MsgFx { fx: Fx[] }
 export interface MsgPong { t: number; st: number }           // 'pong'
