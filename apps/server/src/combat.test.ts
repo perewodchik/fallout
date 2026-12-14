@@ -111,3 +111,20 @@ test('Прицел-Пульс: тратит ОД, стреляет очеред�
   assert.equal(fx.filter(f => f.k === 'shot').length, 8, 'по 4 выстрела');
   assert.equal(a.pulse, null); assert.equal(a.ammo, 8);
 });
+
+test('перенос раненого: поднять, нести медленнее, положить и поднять ревайвом', () => {
+  const { r, join } = room(); join('A'); join('B');
+  const a = r.players.get('A'), b = r.players.get('B');
+  r.hurt(b, 9999, 1); b.s.x = a.s.x + 1; b.s.z = a.s.z;
+  r.carry('A');
+  assert.equal(a.carrying, 'B'); assert.equal(b.carriedBy, 'A');
+  let seq = 0; const z0 = a.s.z;
+  for (let i = 0; i < 30; i++) { a.queue.push({ seq: ++seq, mx: 0, mz: -1, yaw: 0, jump: false, sprint: true, crouch: false }, { seq: ++seq, mx: 0, mz: -1, yaw: 0, jump: false, sprint: true, crouch: false }); r.update(); }
+  const moved = z0 - a.s.z;
+  assert.ok(moved > 1.5 && moved < 3.4 * 0.75, `несёт медленнее и без спринта: ${moved.toFixed(2)} м за 1 с`);
+  assert.ok(Math.abs(b.s.z - a.s.z) < 0.01 && b.s.y > 1, 'раненый на плече');
+  r.carry('A');
+  assert.equal(a.carrying, ''); assert.ok(b.s.y < 0.1, 'положил');
+  a.reviveHeld = 1; run(r, 4.3);
+  assert.equal(b.state, PS.Ok);
+});

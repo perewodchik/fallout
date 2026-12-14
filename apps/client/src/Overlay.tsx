@@ -34,6 +34,7 @@ export function Overlay() {
       if (f.k === 'up') push(`${nameOf(f.by)} поднимает ${nameOf(f.id)}`, 'ok');
       if (f.k === 'respawn') push(`${nameOf(f.id)} снова в строю (у входа)`, '');
       if (f.k === 'hurt' && f.id === me) setHurtAt(performance.now());
+      if (f.k === 'carry' && f.on) push(`${nameOf(f.by)} взваливает ${nameOf(f.id)} на плечо`, 'ok');
       if (f.k === 'kick' && f.friend) push(`${nameOf(f.by)} пинает ${nameOf(f.friend)}!`, f.friend === me ? 'bad' : '');
       if (f.k === 'sync') push(`СИНХРОННЫЙ ЗАЛП: ${f.by.map(nameOf).join(' + ')} · урон +30%`, 'lvl');
       if (f.k === 'boom' && f.hits > 1) push(`${nameOf(f.by)}: граната задела ${f.hits}`, f.by === me ? 'mine' : '');
@@ -80,8 +81,9 @@ export function Overlay() {
       <div className="feed">{feed.map(f => <div key={f.id} className={f.cls}>{f.text}</div>)}</div>
       {!locked() && !invite && v.state === PS.Ok && <div className="capture">Щёлкните по экрану, чтобы управлять · <kbd>Esc</kbd> — отпустить мышь</div>}
       {locked() && v.state === PS.Ok && <div className={`cross${now - hitAt.t < 180 ? ' hit' : ''}${hitAt.kill && now - hitAt.t < 300 ? ' kill' : ''}`}><i /><i /><i /><i /></div>}
-      {downed && <div className="prompt"><kbd>E</kbd> Удерживайте — поднять {downed.name}<div className="bar"><b style={{ width: `${downed.rv * 100}%` }} /></div></div>}
-      {v.state === PS.Down && <div className="downed"><b>ВЫ РАНЕНЫ</b><div>Напарник поднимет вас — пусть подойдёт и удерживает <kbd>E</kbd> 4 с</div>
+      {downed && !v.carrying && <div className="prompt"><kbd>E</kbd> удерживайте — поднять {downed.name} · <kbd>E</kbd><kbd>E</kbd> на плечо<div className="bar"><b style={{ width: `${downed.rv * 100}%` }} /></div></div>}
+      {v.carrying && <div className="prompt">Несёте раненого — медленнее, без бега · <kbd>E</kbd><kbd>E</kbd> положить</div>}
+      {v.state === PS.Down && <div className="downed"><b>ВЫ РАНЕНЫ</b><div>{v.carried ? 'Вас несут в безопасное место' : <>Напарник поднимет вас — пусть подойдёт и удерживает <kbd>E</kbd> 4 с</>}</div>
         <div className="bar"><b style={{ width: `${v.revive * 100}%` }} /></div><div className="muted">Без помощи — выбываете через {v.timer} с</div></div>}
       {v.state === PS.Dead && <div className="downed"><b>ВЫБЫЛИ</b><div>Возрождение у входа в атриум через {v.timer} с</div></div>}
       <div className="vitals">

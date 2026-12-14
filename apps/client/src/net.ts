@@ -1,7 +1,7 @@
 // Сеть клиента: подключение к комнате, предсказание своего движения, сверка со снимками сервера, интерполяция напарников и врагов,
 // стрельба с отметкой времени для лаг-компенсации. Схема и обоснование — docs/03-networking.md
 import { Client, type Room } from '@colyseus/sdk';
-import { PORT, ROOM, INPUT_DT, INTERP_DELAY_MS, SERVER_HZ, DOWNED_SPEED, PS, step, spawnState,
+import { PORT, ROOM, INPUT_DT, INTERP_DELAY_MS, SERVER_HZ, DOWNED_SPEED, CARRY_SPEED, PS, step, spawnState,
   type PState, type Input, type MsgHello, type MsgSnap, type MsgPong, type MsgRoster, type MsgFx, type Fx, type RosterEntry, type JoinOptions, type Anim,
   type PlayerState, type EnemyState } from '@db/shared';
 
@@ -11,7 +11,7 @@ export interface EnemyView { id: number; type: string; frames: Frame[]; view: Fr
 export interface NetStats { rtt: number; jitter: number; snapsPerSec: number; pending: number; corr: number; corrMax: number; sent: number; tick: number }
 export interface Sample { mx: number; mz: number; yaw: number; jump: boolean; sprint: boolean; crouch: boolean }
 /** Своё боевое состояние — только с сервера */
-export interface Vitals { hp: number; state: PlayerState; ammo: number; reloading: boolean; revive: number; timer: number; ap: number; nades: number; pulse: boolean }
+export interface Vitals { hp: number; state: PlayerState; ammo: number; reloading: boolean; revive: number; timer: number; ap: number; nades: number; pulse: boolean; carried: boolean; carrying: boolean }
 
 const TICK_MS = 1000 / SERVER_HZ;
 
@@ -32,7 +32,7 @@ export class Net {
   /** Визуальное смещение после поправки сервера: гасится за ~0,1 с, чтобы не было рывка */
   offset = { x: 0, y: 0, z: 0 };
   anim: Anim = 'idle';
-  vitals: Vitals = { hp: 1, state: PS.Ok, ammo: 12, reloading: false, revive: 0, timer: 0, ap: 1, nades: 3, pulse: false };
+  vitals: Vitals = { hp: 1, state: PS.Ok, ammo: 12, reloading: false, revive: 0, timer: 0, ap: 1, nades: 3, pulse: false, carried: false, carrying: false };
   remotes = new Map<string, Remote>();
   enemies = new Map<number, EnemyView>();
   nades = new Map<number, { frames: Frame[]; view: Frame }>();
@@ -90,7 +90,7 @@ export class Net {
   leave() { this.leaving = true; clearInterval(this.pingTimer); this.room?.leave(); }
 
   /** Скорость своего движения: лёжа — ползком, «мёртв» (ждёт возрождения) — стоит */
-  private get mul() { return this.vitals.state === PS.Ok ? 1 : this.vitals.state === PS.Down ? DOWNED_SPEED : 0; }
+  private get mul() { const v = this.vitals; return v.carried ? 0 : v.state === PS.Ok ? (v.carrying ? CARRY_SPEED : 1) : v.state === PS.Down ? DOWNED_SPEED : 0; }
 
   /** Вызывается каждый кадр: шаги предсказания с фиксированным dt = 1/60, отправка пачки вводов. Возвращает alpha для рендера. */
   update(dtSec: number, sample: Sample): number {
@@ -101,7 +101,7 @@ export class Net {
       const inp: Input = { seq: ++this.seq, ...sample };
       sample.jump = false;                        // прыжок — одно нажатие, не удержание
       this.prev = this.me;
-      this.me = step(this.me, inp, INPUT_DT, undefined, this.mul);
+      if (!this.vitals.carried) this.me = step(this.me, inp, INPUT_DT, undefined, this.mul);   // на плече — позиция только от сервера
       this.pending.push(inp); this.outbox.push(inp);
     }
     const flags = `${this.aim}|${this.reviveHeld}`;
@@ -126,6 +126,7 @@ export class Net {
   kick(yaw: number) { this.room.send('kick', { yaw }); }
   nade(d: [number, number, number], power: number) { this.room.send('nade', { d, power }); }
   pulse(eid: number) { this.room.send('pulse', { eid }); }
+  carry() { this.room.send('carry', {}); }
 
   private onSnap(m: MsgSnap) {
     const now = performance.now();
@@ -137,13 +138,14 @@ export class Net {
     this.clockOffset = this.clockOffset === null || off < this.clockOffset ? off : this.clockOffset + 0.02;
     const at = m.t * TICK_MS;
     const seen = new Set<string>();
-    for (const [id, x, y, z, yaw, anim, vx, vy, vz, ground, hp, state, ammo, reloading, revive, timer, aim, ap, nades, pulse] of m.p) {
+    for (const [id, x, y, z, yaw, anim, vx, vy, vz, ground, hp, state, ammo, reloading, revive, timer, aim, ap, nades, pulse, carried, carrying] of m.p) {
       seen.add(id);
       if (id === this.room.sessionId) {
-        this.vitals = { hp, state, ammo, reloading: !!reloading, revive, timer, ap, nades, pulse: !!pulse };
+        this.vitals = { hp, state, ammo, reloading: !!reloading, revive, timer, ap, nades, pulse: !!pulse, carried: !!carried, carrying: !!carrying };
         const ack = m.acks[id] ?? -1; this.ackSeq = ack;
         let s: PState = { x, y, z, vx, vy, vz, yaw, ground: !!ground };
         this.anim = anim;
+        if (carried) { this.pending = []; this.me = this.prev = s; this.offset = { x: 0, y: 0, z: 0 }; this.gotFirst = true; continue; }   // на плече — позиция только с сервера
         if (!this.gotFirst) { this.gotFirst = true; this.me = this.prev = s; this.seq = Math.max(this.seq, ack); this.onFirstSnap(s); continue; }
         // сверка: от состояния сервера заново проигрываем неподтверждённые вводы
         this.pending = this.pending.filter(i => i.seq > ack);

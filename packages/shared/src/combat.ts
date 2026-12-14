@@ -19,6 +19,7 @@ export const REVIVE_HP = 0.25;        // встаёт с 25% ХП
 export const REVIVE_DIST = 1.8;
 export const RESPAWN_TIME = 6;        // с — после истечения нокдауна: у входа в атриум с полным ХП
 export const DOWNED_SPEED = 0.3;      // ползком — доля обычной скорости
+export const CARRY_SPEED = 0.7;       // с раненым на плече — медленнее, без спринта и прыжков
 export const EYE = 1.6;
 
 /** Части тела по высоте попадания (доля роста): голова ×2, торс ×1, руки/ноги ×0.8 */

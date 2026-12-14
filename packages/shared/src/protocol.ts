@@ -15,7 +15,7 @@ export interface MsgRoster { players: RosterEntry[]; note?: string }
  *  p — [id, x, y, z, yaw, anim, vx, vy, vz, на земле] (скорости нужны клиенту для сверки предсказания; имя и внешность — в 'roster') */
 export type SnapPlayer = [string, number, number, number, number, Anim, number, number, number, 0 | 1,
   /*10 хп 0–1*/ number, /*11 состояние*/ PlayerState, /*12 патроны*/ number, /*13 перезарядка*/ 0 | 1, /*14 ревайв 0–1*/ number, /*15 таймер нокдауна/возрождения, с*/ number, /*16 прицел*/ 0 | 1,
-  /*17 ОД 0–1*/ number, /*18 гранат*/ number, /*19 в Пульсе*/ 0 | 1];
+  /*17 ОД 0–1*/ number, /*18 гранат*/ number, /*19 в Пульсе*/ 0 | 1, /*20 его несут*/ 0 | 1, /*21 несёт раненого*/ 0 | 1];
 export const PS = { Ok: 0, Down: 1, Dead: 2 } as const;
 export type PlayerState = 0 | 1 | 2;
 /** Враг: [id, тип, x, z, yaw, состояние, хп 0–1] */
@@ -36,6 +36,7 @@ export type Fx =
   | { k: 'down'; id: string } | { k: 'up'; id: string; by: string } | { k: 'respawn'; id: string }
   | { k: 'xp'; amount: number; why: string } | { k: 'level'; id: string; level: number }
   | { k: 'kick'; by: string; hits: number; friend?: string }
+  | { k: 'carry'; by: string; id: string; on: boolean }
   | { k: 'pulse'; by: string; eid: number; shots: number; chance: number } | { k: 'sync'; eid: number; by: string[] }
   | { k: 'boom'; x: number; y: number; z: number; by: string; hits: number };
 export interface MsgFx { fx: Fx[] }

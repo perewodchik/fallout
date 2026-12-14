@@ -144,7 +144,7 @@ function textTexture(lines: string[], w: number, h: number, o: { font: string; s
 
 // ——— персонажи ———
 /** Движение для анимации: передаётся через ref, чтобы не перерисовывать React каждый кадр */
-export interface Motion { anim: Anim; speed: number; facing: number; fp: boolean; state: number; aim: boolean; act?: string; actUntil?: number }
+export interface Motion { anim: Anim; speed: number; facing: number; fp: boolean; state: number; aim: boolean; act?: string; actUntil?: number; carried?: boolean }
 
 export function pickClip(m: Motion): [string, number, boolean?] {
   if (m.state !== PS.Ok) return ['death', 1, true];                       // лежит (нокдаун) — поза падения
@@ -168,6 +168,12 @@ function Avatar({ entry, motion, self }: { entry: RosterEntry; motion: React.Mut
     ch.update(dt);
     ch.root.rotation.y = lerpAngle(ch.root.rotation.y, m.facing, 1 - Math.exp(-dt * (m.fp || m.aim ? 30 : 12)));
     ch.firstPerson(m.fp);
+    // на плече: поза падения уводит таз на метр в сторону — возвращаем его к точке над плечом несущего
+    ch.root.position.set(0, 0, 0);
+    if (m.carried) {
+      const pelvis = ch.root.getObjectByName('pelvis');
+      if (pelvis) { ch.root.parent?.updateMatrixWorld(true); pelvis.getWorldPosition(pw); ch.root.parent!.getWorldPosition(gw); ch.root.position.set(gw.x - pw.x, 0.25 - (pw.y - gw.y), gw.z - pw.z); }
+    }
   });
   return (
     <>
@@ -177,6 +183,7 @@ function Avatar({ entry, motion, self }: { entry: RosterEntry; motion: React.Mut
   );
 }
 const WEAPON = { weapon: true };
+const pw = new THREE.Vector3(), gw = new THREE.Vector3();
 
 const ray = new THREE.Raycaster();
 const tmp = new THREE.Vector3(), dir = new THREE.Vector3(), headPos = new THREE.Vector3(), fwd = new THREE.Vector3(), muzzle = new THREE.Vector3();
@@ -197,9 +204,12 @@ function LocalPlayer() {
   const gunSkill = useMemo(() => skillValue(useHero.getState().profile, pistol.skill), []);
   useEffect(() => { net.onFirstSnap = (s) => { look.yaw = s.yaw; motion.current.facing = s.yaw + Math.PI; }; }, []);
   const act = (name: string, ms: number) => { motion.current.act = name; motion.current.actUntil = performance.now() + ms; };
-  const nadeHold = useRef(-1);
+  const nadeHold = useRef(-1), lastE = useRef(0);
   useEffect(() => onKey(c => {
     const ok = net.vitals.state === PS.Ok;
+    if (c === 'KeyE') {   // двойное E — взять раненого на плечо / положить
+      const t = performance.now(); if (t - lastE.current < 320) { net.carry(); lastE.current = 0; } else lastE.current = t;
+    }
     if (c === 'KeyF' && ok) { net.kick(look.yaw); act('punch', 550); motion.current.facing = look.yaw + Math.PI; }
     if (c === 'KeyG' && ok && net.vitals.nades > 0 && nadeHold.current < 0) nadeHold.current = performance.now();
     if (c === 'KeyQ' && ok && !net.vitals.pulse && (net.vitals.ammo <= 0 || net.vitals.reloading)) {
@@ -223,7 +233,9 @@ function LocalPlayer() {
     m.anim = net.anim; m.speed = Math.hypot(b.vx, b.vz); m.state = net.vitals.state;
     m.aim = net.aim || now - lastShot.current < 0.8;
     // от 3-го лица тело разворачивается по ходу движения (как в экшенах); при прицеле, стрельбе и от 1-го лица — по взгляду
-    if (m.fp || m.aim) m.facing = look.yaw + Math.PI; else if (m.speed > 0.5) m.facing = Math.atan2(b.vx, b.vz);
+    m.carried = net.vitals.carried;
+    if (m.carried) m.facing = b.yaw + Math.PI / 2;            // лежит поперёк плеч несущего
+    else if (m.fp || m.aim) m.facing = look.yaw + Math.PI; else if (m.speed > 0.5) m.facing = Math.atan2(b.vx, b.vz);
     if (!b.ground) m.anim = 'jump';
     zoom.current = THREE.MathUtils.lerp(zoom.current, net.aim ? 1 : 0, 1 - Math.exp(-dt * 12));
     const cam = camera as THREE.PerspectiveCamera;
@@ -327,7 +339,9 @@ function RemotePlayer({ id }: { id: string }) {
     if (last.current && dt > 0) {
       const dx = v.x - last.current.x, dz = v.z - last.current.z, sp = Math.hypot(dx, dz) / dt;
       m.speed = THREE.MathUtils.lerp(m.speed, sp, 1 - Math.exp(-dt * 10));
-      if (m.aim) m.facing = v.yaw + Math.PI; else if (sp > 0.5) m.facing = Math.atan2(dx, dz);
+      m.carried = v.y > 0.9 && v.state === PS.Down;
+      if (m.carried) m.facing = v.yaw + Math.PI / 2;   // его несут на плече
+      else if (m.aim) m.facing = v.yaw + Math.PI; else if (sp > 0.5) m.facing = Math.atan2(dx, dz);
     } else m.facing = v.yaw + Math.PI;
     last.current = { x: v.x, z: v.z };
   });
