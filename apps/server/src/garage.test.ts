@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WorldRoom } from './WorldRoom.ts';
 WorldRoom.saveDir = null;
-import { CARS, CAR_FUSE, ENEMIES, DEFAULT_LOOK, DEFAULT_PROFILE, ES, INPUT_DT, PS, S, SERVER_HZ, RAMPS, carSpeed, carState, carStep, groundAt, spawnState, step, type Input } from '@db/shared';
+import { CARS, CAR_FUSE, ENEMIES, DEFAULT_LOOK, DEFAULT_PROFILE, ES, INPUT_DT, PS, S, SERVER_HZ, RAMPS, carSpeed, carState, carStep, groundAt, spawnState, step, SURF, type Input } from '@db/shared';
 
 function room(ids = ['A']) {
   const r = new WorldRoom() as any;
@@ -51,7 +51,7 @@ test('борта защищают: урон сидящему меньше, ча�
   const { r, p: [a] } = room(); const c = field(r, a, 'kometa'); const hp = a.hp; r.hurt(a, 40, 5); assert.ok(hp - a.hp < 20); assert.ok(c.hp < c.def.hp);
 });
 test('в Ржавый Брод машина не въезжает, за край карты — тоже', () => {
-  const { r, p: [a] } = room(); const c = field(r, a, 'kometa'); c.s = carState(500, -30, 0); drive(r, a, 4, { mz: -1, sprint: true }); assert.ok(c.s.z > -60); c.s = carState(420, 30, Math.PI / 2); drive(r, a, 4, { mz: -1, sprint: true }); assert.ok(c.s.x > 400);
+  const { r, p: [a] } = room(); const c = field(r, a, 'kometa'); c.s = carState(500, -30, 0); drive(r, a, 4, { mz: -1, sprint: true }); assert.ok(c.s.z > -60); c.s = carState(SURF.x0 + 16, 60, Math.PI / 2); drive(r, a, 4, { mz: -1, sprint: true }); assert.ok(c.s.x > SURF.x0);
 });
 test('трамплин: машина взлетает; пешком на него можно подняться', () => {
   const R = RAMPS[0]; let s = carState(R.x, R.z + 24, R.yaw), top = 0, air = 0; for (let i = 0; i < 60 * 4; i++) { s = carStep(s, { mx: 0, mz: -1, jump: false, sprint: false }, INPUT_DT, CARS.sand); top = Math.max(top, s.y); if (!s.ground) air++; }

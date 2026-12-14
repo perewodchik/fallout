@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
-import { inZone, RAMPS, PARKING, WORLD, SURF, ROAD, HOUSES, HOUSE_HALF, RIVER, DECK, BARGES, SALOON, NPCS, SKIN_TONES, CH1_LAST, levelAt, type Box, type Look, type Npc } from '@db/shared';
+import { inZone, RAMPS, PARKING, WORLD, SURF, ROAD, HOUSES, HOUSE_HALF, RIVER, DECK, BARGES, SALOON, NPCS, SKIN_TONES, PATHS, PLACES, CH1_LAST, levelAt, type Box, type Look, type Npc } from '@db/shared';
 import { net } from './net';
 import { meterBox, pbr } from './pbr';
 import { BaseView, Station } from './baseView';
@@ -15,6 +15,7 @@ import { eyesOfNear } from './gaze';
 import { useCharacter } from './char/useCharacter';
 import { textTexture } from './Level';
 import { Html } from '@react-three/drei';
+import { Places, isPlaceBox } from './Places';
 
 const ASSETS = `${import.meta.env.BASE_URL}assets/`;
 const texLoader = new THREE.TextureLoader();
@@ -95,7 +96,7 @@ function Terrain() {
 }
 
 /** Лента дороги по ломаной: асфальт road_damaged, v — по длине в метрах */
-function ribbon(pts: [number, number][], width: number, y: number) {
+export function ribbon(pts: [number, number][], width: number, y: number) {
   const pos: number[] = [], uv: number[] = [], idx: number[] = []; let len = 0;
   for (let i = 0; i < pts.length; i++) {
     const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1;
@@ -149,6 +150,8 @@ function scatter(n: number, seed: number, pad = 6): P[] {
     if (HOUSES.some(h => Math.abs(x - h.x) < HOUSE_HALF + pad && Math.abs(z - h.z) < HOUSE_HALF + pad)) continue;
     if (WORLD.boxes.some(b => b.x > 250 && b.kind !== 'bound' && Math.abs(x - b.x) < b.w / 2 + 1.5 && Math.abs(z - b.z) < b.d / 2 + 1.5) || inZone(x, z, 3)) continue;
     let near = Infinity; for (let i = 0; i < ROAD.length - 1; i++) { const [ax, az] = ROAD[i], [bx, bz] = ROAD[i + 1], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); near = Math.min(near, Math.hypot(x - ax - dx * t, z - az - dz * t)); }
+    for (const path of PATHS) for (let i = 0; i < path.length - 1; i++) { const [ax, az] = path[i], [bx, bz] = path[i + 1], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); near = Math.min(near, Math.hypot(x - ax - dx * t, z - az - dz * t) + 2); }
+    if (PLACES.some(p => Math.hypot(x - p.x, z - p.z) < p.r + 4)) continue;
     if (near < pad || RAMPS.some(r => Math.hypot(x - r.x, z - r.z) < 12) || PARKING.some(p => Math.hypot(x - p.x, z - p.z) < 5)) continue;
     out.push([x, z, r() * 6.28, 0.7 + r() * 0.7]);
   }
@@ -209,14 +212,14 @@ function Props() {
 }
 
 // ——— постройки ———
-function Sign({ text, pos, rot = 0, w = 3.6, sub, color = '#e8b83a', bg = 'rgba(20,14,8,.92)' }: { text: string; pos: [number, number, number]; rot?: number; w?: number; sub?: string; color?: string; bg?: string }) {
+export function Sign({ text, pos, rot = 0, w = 3.6, sub, color = '#e8b83a', bg = 'rgba(20,14,8,.92)' }: { text: string; pos: [number, number, number]; rot?: number; w?: number; sub?: string; color?: string; bg?: string }) {
   const map = useMemo(() => textTexture(sub ? [text, sub] : [text], 1024, 220, { font: '700 96px Oswald, Bahnschrift, Arial Narrow, sans-serif', small: '500 44px Roboto Condensed, Segoe UI, sans-serif', color, bg, frame: true }), [text, sub, color, bg]);
   return <mesh position={pos} rotation-y={rot}><planeGeometry args={[w, w * 220 / 1024]} /><meshStandardMaterial map={map} roughness={0.8} side={THREE.DoubleSide} /></mesh>;
 }
 
 /** Стены поверхности: дома пригорода (крашеный бетон), салун (доски); прочее — по виду коробки */
 function SurfaceBoxes() {
-  const boxes = useMemo(() => WORLD.boxes.filter(b => b.x > 250 && b.kind !== 'bound' && b.kind !== 'water' && b.kind !== 'build' && b.kind !== 'pump'), []);
+  const boxes = useMemo(() => WORLD.boxes.filter(b => b.x > 250 && !isPlaceBox(b) && b.kind !== 'bound' && b.kind !== 'water' && b.kind !== 'build' && b.kind !== 'pump'), []);
   return <>{boxes.map((b, i) => <SBox key={i} b={b} />)}</>;
 }
 const inSaloon = (b: Box) => b.x >= SALOON.x0 - 0.5 && b.x <= SALOON.x1 + 0.5 && b.z >= SALOON.z0 - 0.5 && b.z <= SALOON.z1 + 0.5;
@@ -430,7 +433,8 @@ function SurfaceNpcs() {
   useFrame(() => { if (net.questVersion !== v.current) { v.current = net.questVersion; force(n => n + 1); } });
   const st = net.quest.stage;
   if (st <= CH1_LAST) return null;
-  return <>{NPCS.filter(n => n.look && n.stages?.includes(st)).map(n => <SNpc key={n.id} n={n} />)}</>;
+  const f = net.quest.flags;
+  return <>{NPCS.filter(n => n.look && n.stages?.includes(st) && (!n.show || f[n.show]) && (!n.gone || !f[n.gone])).map(n => <SNpc key={n.id} n={n} />)}</>;
 }
 const NPC_EXTRA = { bracelet: false, weapon: false }, GUARD_EXTRA = { bracelet: false, weapon: true };
 function SNpc({ n }: { n: Npc }) {
@@ -466,7 +470,16 @@ function EventProp() {
       <mesh position={[0, 1.1, 0]} material={M.planks()} castShadow><boxGeometry args={[1.8, 0.8, 3.2]} /></mesh>
       <mesh position={[0, 1.7, 0]} rotation-x={Math.PI / 2} castShadow><cylinderGeometry args={[0.95, 0.95, 3.0, 16, 1, true, 0, Math.PI]} /><meshStandardMaterial color="#cdbb94" side={THREE.DoubleSide} roughness={0.95} /></mesh>
       {[-1.1, 1.1].flatMap(z => [-1, 1].map(s => <mesh key={`${z}${s}`} position={[s * 0.95, 0.45, z]} rotation-z={Math.PI / 2} material={M.planks()}><cylinderGeometry args={[0.45, 0.45, 0.1, 14]} /></mesh>))}
-      <Inst name="wooden_military_crate" list={[[ev.x + 1.6, ev.z + 0.5, 0.4, 1], [ev.x - 1.8, ev.z - 1, 1.2, 1]]} />
+      <Inst name="wooden_military_crate" list={[[1.6, 0.5, 0.4, 1], [-1.8, -1, 1.2, 1]]} />
+    </group>;
+    case 'convoy': return <group position={at}>
+      <mesh position={[0, 1.1, 0]} material={M.planks()} castShadow><boxGeometry args={[2, 0.9, 3.8]} /></mesh>
+      <mesh position={[0, 1.8, -0.2]} rotation-x={Math.PI / 2} castShadow><cylinderGeometry args={[1.05, 1.05, 3.0, 16, 1, true, 0, Math.PI]} /><meshStandardMaterial color="#4a7a7a" side={THREE.DoubleSide} roughness={0.95} /></mesh>
+      {[-1.3, 1.3].flatMap(z => [-1, 1].map(s => <mesh key={`${z}${s}`} position={[s * 1.05, 0.5, z]} rotation-z={Math.PI / 2} material={M.rust()}><cylinderGeometry args={[0.5, 0.5, 0.12, 16]} /></mesh>))}
+      <mesh position={[0, 0.9, 2.6]} rotation-x={-0.3} material={M.rust()}><boxGeometry args={[0.1, 0.1, 1.8]} /></mesh>
+      <Sign text="МЕДНЫЙ ПУТЬ" sub="торг на привале" pos={[1.03, 1.15, 0]} rot={Math.PI / 2} w={2.4} color="#e8c070" />
+      <Inst name="wooden_military_crate" list={[[2, 1.2, 0.3, 1], [-2.1, -0.6, 1.1, 1], [-2.3, 1, 0.4, 0.8]]} />
+      <Inst name="metal_jerrycan" list={[[1.6, -1.4, 0, 1]]} />
     </group>;
     case 'doll': return <group position={at}>
       <mesh position={[0, 0.25, 0]} castShadow><boxGeometry args={[0.22, 0.32, 0.14]} /><meshStandardMaterial color="#e86aa0" /></mesh>
@@ -485,7 +498,7 @@ function EventProp() {
       <Sign text="ЛАРЁК" pos={[0, 1.4, 0.46]} w={0.9} />
     </group>;
     case 'picnic': return <group position={at}>
-      <Inst name="wooden_picnic_table" list={[[ev.x, ev.z, 0.6, 1]]} />
+      <Inst name="wooden_picnic_table" list={[[0, 0, 0.6, 1]]} />
       <mesh rotation-x={-Math.PI / 2} position={[1.8, 0.03, 0.4]}><planeGeometry args={[1.6, 1.2]} /><meshStandardMaterial color="#b8322a" roughness={1} /></mesh>
     </group>;
     case 'prophet': return <group position={at}><ProphetNpc /></group>;
@@ -517,6 +530,7 @@ export function Surface() {
       <Roads />
       <Water />
       <SurfaceBoxes />
+      <Places />
       <Houses />
       <Bridge />
       <CaveMouth />

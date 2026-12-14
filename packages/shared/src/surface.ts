@@ -2,11 +2,12 @@
 // шоссе №7 и хаб Ржавый Брод на мосту через реку Медянку. Мир один — поверхность сдвинута по X (500 ± 100), см. levelAt.
 // Здесь только геометрия столкновений и точки; вид — apps/client/src/Surface.tsx. Описание — docs/locations/rustford.md, docs/missions/m02-first-light.md
 import type { Box, BoxKind } from './world.ts';
+import { PLACE_BOXES, PLACE_REGIONS } from './places.ts';
 
 const W = (x: number, z: number, w: number, d: number, kind: BoxKind = 'ruin', h = 3.2): Box => ({ x, z, w, d, h, kind });
 
 /** Границы долины: дальше — холмы (декор) */
-export const SURF = { x0: 400, x1: 600, z0: -158, z1: 172, cx: 500 };
+export const SURF = { x0: 280, x1: 880, z0: -158, z1: 172, cx: 580 };
 /** Выход из пещеры (юг долины) — точки появления отряда, лицом на север */
 export const SURF_SPAWN: [number, number][] = [[498.6, 158], [501.4, 158], [498.6, 160.4], [501.4, 160.4]];
 /** Обзорная площадка над долиной: здесь браслет находит карту */
@@ -74,7 +75,10 @@ export const SALOON = { x0: 493, x1: 507, z0: -146, z1: -130 };
 
 export const SURFACE_BOXES: Box[] = [
   // границы долины (невидимые) и скалы у выхода из пещеры
-  W(SURF.cx, SURF.z1, 200, 1, 'bound', 6), W(SURF.cx, SURF.z0, 200, 1, 'bound', 6), W(SURF.x0, 7, 1, 330, 'bound', 6), W(SURF.x1, 7, 1, 330, 'bound', 6),
+  W(SURF.cx, SURF.z1, SURF.x1 - SURF.x0, 1, 'bound', 6), W(SURF.cx, SURF.z0, SURF.x1 - SURF.x0, 1, 'bound', 6),
+  W(SURF.x0, (SURF.z0 + SURF.z1) / 2, 1, SURF.z1 - SURF.z0, 'bound', 6), W(SURF.x1, (SURF.z0 + SURF.z1) / 2, 1, SURF.z1 - SURF.z0, 'bound', 6),
+  // места пустоши за долиной (places.ts): деревня, город, логово рейдеров, трейлеры, дирижабль, застава, хутор
+  ...PLACE_BOXES,
   W(492.5, 166, 7, 9, 'rock', 7), W(507.5, 166, 7, 9, 'rock', 7), W(500, 170.5, 10, 2, 'rock', 7),
   W(486, 150, 4, 3, 'rock', 1.6), W(517, 142, 3, 2.4, 'rock', 1.1), W(476, 128, 5, 3.4, 'rock', 2.4), W(526, 112, 4, 4, 'rock', 2.2),
   // пригород: дома и мебель внутри (укрытия)
@@ -108,8 +112,10 @@ export const SURFACE_REGIONS = [
   ...HOUSES.map(h => ({ id: `house${h.n}`, x0: h.x - HOUSE_HALF, x1: h.x + HOUSE_HALF, z0: h.z - HOUSE_HALF, z1: h.z + HOUSE_HALF,
     door: [h.x, h.door === 'n' ? h.z - HOUSE_HALF : h.z + HOUSE_HALF] as [number, number], out: [0, h.door === 'n' ? -1 : 1] as [number, number] })),
   { id: 'saloon', x0: SALOON.x0, x1: SALOON.x1, z0: SALOON.z0, z1: SALOON.z1, door: [500, SALOON.z1] as [number, number], out: [0, 1] as [number, number] },
-];
+  // избы и дворы мест пустоши; дворы (open) — для пути ИИ, от бури не спасают
+  ...PLACE_REGIONS,
+] as { id: string; x0: number; x1: number; z0: number; z1: number; door?: [number, number]; out?: [number, number]; open?: boolean }[];
 /** Где игрок «в укрытии» (под крышей): дома, салун, лачуги — для радиобури */
-export const sheltered = (x: number, z: number) => SURFACE_REGIONS.some(r => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1);
+export const sheltered = (x: number, z: number) => SURFACE_REGIONS.some(r => !r.open && x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1);
 /** В хабе (за воротами, на мосту и баржах) — безопасная зона: случайных событий нет */
 export const inHub = (x: number, z: number) => z < -63.5 && z > RIVER.z0 - 2 && x > 470 && x < 530;

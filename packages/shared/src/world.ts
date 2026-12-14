@@ -2,7 +2,9 @@
 // с юга — пост охраны, коридор (вход с жилого уровня) и офис смотрителя. Прямоугольники столкновений — общие для сервера и клиента.
 export type BoxKind = 'wall' | 'pillar' | 'crate' | 'console' | 'door' | 'rock' | 'desk' | 'locker' | 'safe' | 'terminal' | 'bound' | 'bed' | 'server' | 'pipe' | 'vent' | 'reactor' | 'ladder' | 'core' | 'tape'
   // поверхность (surface.ts): руины домов, река (непроходима, невысокая — стрелять над ней можно), хаб на мосту
-  | 'ruin' | 'water' | 'bus' | 'stall' | 'board' | 'bench' | 'shack' | 'barrel' | 'fence' | 'pump' | 'build';   // bound — невидимая граница
+  | 'ruin' | 'water' | 'bus' | 'stall' | 'board' | 'bench' | 'shack' | 'barrel' | 'fence' | 'pump' | 'build'   // bound — невидимая граница
+  // места пустоши (places.ts): избы, стены из машин и покрышек, трейлеры, гора хлама, палатки, клетки, обломки дирижабля…
+  | 'hut' | 'tyres' | 'wreck' | 'container' | 'trailer' | 'pile' | 'tent' | 'cage' | 'hull' | 'scrap' | 'well' | 'kiosk' | 'tower' | 'hive';
 /** h — верх; y — низ (нет — от земли); pid — деталь базы; slab — плита: на неё заступают с колена */
 export interface Box { x: number; z: number; w: number; d: number; h: number; kind: BoxKind; y?: number; pid?: number; slab?: boolean }
 
@@ -150,17 +152,23 @@ export const REGIONS: Region[] = [
   ...SURFACE_REGIONS,
 ];
 export const regionAt = (x: number, z: number) => REGIONS.find(r => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1);
-/** Следующая точка пути от (x,z) к цели (tx,tz) на одном уровне, с учётом дверных проёмов */
+/** Вложенные помещения (изба во дворе города): в чьих границах лежит помещение — тот двор его «родитель» */
+const within = (o: Region, r: Region) => o !== r && o.x0 <= r.x0 && r.x1 <= o.x1 && o.z0 <= r.z0 && r.z1 <= o.z1;
+const PARENT = new Map(REGIONS.map(r => [r, REGIONS.find(o => within(o, r))]));
+const insideOf = (outer: Region, r: Region | undefined) => { for (let p = r; p; p = PARENT.get(p)) if (p === outer) return true; return false; };
+/** Следующая точка пути от (x,z) к цели (tx,tz) на одном уровне, с учётом дверных проёмов (и вложенных помещений) */
 export function pathStep(x: number, z: number, tx: number, tz: number): [number, number] {
   const re = regionAt(x, z), rt = regionAt(tx, tz);
   if (re === rt) return [tx, tz];
   // у самого проёма (ближе 1,2 м к его центру) — проходить насквозь, иначе на границе путь «дрожит» туда-обратно
-  if (re?.door) {   // выйти из своей комнаты: к проёму, у проёма — наружу
+  if (re?.door && !insideOf(re, rt)) {   // выйти из своей комнаты (если цель не внутри неё): к проёму, у проёма — наружу
     const [dx, dz] = re.door, [ox, oz] = re.out!;
     return Math.hypot(x - dx, z - dz) < 1.2 ? [dx + ox * 1.6, dz + oz * 1.6] : [dx - ox * 0.5, dz - oz * 0.5];
   }
-  if (rt?.door) {   // войти в комнату цели: к проёму снаружи, у проёма — внутрь
-    const [dx, dz] = rt.door, [ox, oz] = rt.out!;
+  // войти: в ближайшее к нам помещение по цепочке «двор → изба»
+  let e = rt; while (e && PARENT.get(e) && PARENT.get(e) !== re) e = PARENT.get(e);
+  if (e?.door) {   // войти в комнату цели: к проёму снаружи, у проёма — внутрь
+    const [dx, dz] = e.door, [ox, oz] = e.out!;
     return Math.hypot(x - dx, z - dz) < 1.2 ? [dx - ox * 1.6, dz - oz * 1.6] : [dx + ox * 0.6, dz + oz * 0.6];
   }
   return [tx, tz];

@@ -1,6 +1,9 @@
 // Случайные события пустоши (M4): раз в 2–4 минуты, пока отряд на поверхности и вне Брода, где-то у шоссе впереди что-то происходит.
 // Пешком (машины — M6). Документ — docs/systems/world-events.md
-import { ENEMIES, ES, PS, ROAD, RIVER, SURF, inHub, sheltered, levelAt, INTERACT, S, EVENTS, type EventKind, type MsgEvent } from '@db/shared';
+import { ENEMIES, ES, PS, ROAD, PATHS, RIVER, SURF, inHub, sheltered, placeAt, levelAt, INTERACT, S, EVENTS, type EventKind, type MsgEvent } from '@db/shared';
+
+/** Дороги пустоши: шоссе и дороги к местам — по отрезкам */
+const SEGS = [ROAD, ...PATHS].flatMap(path => path.slice(1).map((b, i) => [path[i], b] as [[number, number], [number, number]]));
 import type { WorldRoom, Player, Enemy } from './WorldRoom.ts';
 import type { Mission } from './Mission.ts';
 import { valueOf } from './Mission.ts';
@@ -21,13 +24,13 @@ export class Events {
   surfacePlayers() { return [...this.room.players.values()].filter(p => p.state === PS.Ok && levelAt(p.s.x) === 4 && !inHub(p.s.x, p.s.z)); }
   near(p: Player, kind: EventKind) { const e = this.ev; return !!e && e.kind === kind && Math.hypot(p.s.x - e.x, p.s.z - e.z) < 3.2; }
 
-  /** Точка у шоссе в 25–55 м от игрока, не в реке и не в Броде */
+  /** Точка у дороги в 25–55 м от игрока: не в реке, не в Броде и не в поселении */
   place(p: Player): [number, number] | null {
     for (let tries = 0; tries < 40; tries++) {
-      const i = Math.floor(Math.random() * (ROAD.length - 1)), [ax, az] = ROAD[i], [bx, bz] = ROAD[i + 1], t = Math.random();
+      const [[ax, az], [bx, bz]] = SEGS[Math.floor(Math.random() * SEGS.length)], t = Math.random();
       const x = ax + (bx - ax) * t + (Math.random() - 0.5) * 10, z = az + (bz - az) * t;
       const d = Math.hypot(x - p.s.x, z - p.s.z);
-      if (d < 25 || d > 55 || z < RIVER.z1 + 8 || z > SURF.z1 - 20 || inHub(x, z) || sheltered(x, z)) continue;
+      if (d < 25 || d > 55 || z < RIVER.z1 + 8 || z > SURF.z1 - 20 || x < SURF.x0 + 6 || x > SURF.x1 - 6 || inHub(x, z) || sheltered(x, z) || placeAt(x, z)) continue;
       return [x, z];
     }
     return null;
@@ -47,6 +50,7 @@ export class Events {
     if (kind === 'caravan') mob(['raider', 'raider_shot', 'raider_smg'], Math.max(2, Math.round(3 * countK)), 6);   // налётчики с разным оружием
     if (kind === 'dogs') mob(['dog'], Math.max(3, Math.round(4 * countK)), 3);
     if (kind === 'drones') mob(['drone', 'drone', 'sentry'], Math.max(2, Math.round(3 * countK)), 5);
+    if (kind === 'convoy') this.m.towns.spawnConvoy(x, z);   // обоз на привале: мирный, пока не тронуть
     if (kind === 'pack') for (const [ex, ez] of ring(Math.max(3, Math.round(4 * countK)), 4)) { const e = r.spawnAt(ENEMIES.ghoul, ex, ez); e.tag = 'ev'; }
     const it = INTERACT.find(i => i.id === 'event')!; it.x = this.ev.x; it.z = this.ev.z; it.name = def.name;
     this.m.say('Радио', def.radio);

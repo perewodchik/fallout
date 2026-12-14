@@ -4,13 +4,14 @@
 import { INTERACT, STAGES, S, DIALOGS, HVAT_TALK_RADIUS, DOOR_TIME, DOOR_DECAY, DOOR_WAVES, WAVE_SIZE, MISSION_XP, CHECKPOINT, LOUDSPEAKER, ROOM_LOCKERS, ROOM_KIT, NPCS,
   ENEMIES, EXIT_Z, SOLO_DOOR_K, HACK_TRIES, HACK_LOCKOUT, makePuzzle, hackDuds, likeness, pickZone, levelAt, regionAt, PS, ES, STAT_KEYS, skillValue, setDoorOpen,
   START_INV, START_BG_ITEM, addItems, TURRETS, VACUUM_LINES, REACTOR_TIME, REACTOR_RETRY, CH1_LAST, DIALOGS2, DLG_STARTS, setGateOpen,
-  RIDES, type MsgHack, type Interactable, type MsgQuest, type MsgDlg, type DlgCheck, type StatKey, type Inv, type JobState, type BaseSave } from '@db/shared';
+  RIDES, PLACE_DIALOGS, type MsgHack, type Interactable, type MsgQuest, type MsgDlg, type DlgCheck, type StatKey, type Inv, type JobState, type BaseSave } from '@db/shared';
 import type { WorldRoom, Player, Enemy } from './WorldRoom.ts';
 import { Lisa } from './Lisa.ts';
 import { Chapter2 } from './Surface.ts';
 import { Economy } from './Economy.ts';
 import { Wildlife } from './Fauna.ts';
 import { Events } from './Events.ts';
+import { Towns } from './Towns.ts';
 
 const DT = 1 / 30;
 type Hvat = MsgQuest['hvat'];
@@ -51,11 +52,13 @@ export class Mission {
 
   /** Глава 2 (поверхность), экономика хаба (M5), случайные события (M4) */
   ch2: Chapter2; eco: Economy; events: Events;
+  /** Места пустоши (M6.5): кражи и розыск, клетки, обоз */
+  towns: Towns;
   /** Звери и машины долины (M5): живут сами по себе, возвращаются через несколько минут */
   wild: Wildlife;
 
-  constructor(private room: WorldRoom, start: number = S.alarm) {
-    this.ch2 = new Chapter2(this, room); this.eco = new Economy(this, room); this.events = new Events(this, room); this.wild = new Wildlife(room);
+  constructor(public room: WorldRoom, start: number = S.alarm) {
+    this.ch2 = new Chapter2(this, room); this.eco = new Economy(this, room); this.events = new Events(this, room); this.wild = new Wildlife(room); this.towns = new Towns(this, room);
     setDoorOpen(false); setGateOpen(false); this.stage = start; this.enter(start);
   }
 
@@ -154,6 +157,7 @@ export class Mission {
   find(id: string) { return INTERACT.find(i => i.id === id); }
   canUse(p: Player, it: Interactable): string {
     if (!it.stages.includes(this.stage)) return it.id === 'lift2' || it.id === 'vent' ? 'Сначала — к доктору Мирскому в медотсек' : 'сейчас не нужно';
+    if (it.gone && this.flags[it.gone]) return 'уже не нужно';
     if (it.needs && !this.flags[it.needs]) return ({ code: 'Сначала добудьте код в офисе смотрителя', unlocked: 'Сначала введите код на терминале двери', keycard: 'Нужна ключ-карта уровня 1 (у доктора)' } as Record<string, string>)[it.needs] ?? 'Нельзя';
     if (Math.hypot(p.s.x - it.x, p.s.z - it.z) > it.r + 0.4) return 'далеко';
     if (it.id === 'hvat' && this.hvat !== 'idle') return 'уже не до разговоров';
@@ -181,6 +185,9 @@ export class Mission {
     // хаб (M5): торговцы, доска, верстак — окно у игрока; торгобот — тоже торговец
     if (it.id === 'builder') { p.client?.send('panel', { kind: 'stock', id: 'builder' }); return; }
     if (it.mirror) { p.client?.send('panel', { kind: 'mirror', id: it.id }); return; }
+    // места пустоши: карманы, клетки, колодец; лавка поселения в розыске не обслуживает
+    if (this.towns.use(p, it)) return;
+    if (it.id === 'event' && this.events.ev?.kind === 'convoy') { if (this.towns.convoyHere()) this.openDialog(p, 'convoy'); return; }
     if (it.shop || it.board || it.bench || (it.id === 'event' && this.events.ev?.kind === 'robot')) {
       const shop = it.shop ?? (it.id === 'event' ? 'robot' : '');
       p.client?.send('panel', { kind: shop ? 'shop' : it.board ? 'board' : 'bench', id: shop || it.id });
@@ -218,6 +225,7 @@ export class Mission {
     this.room.fx.push({ k: 'used', id: it.id, by: p.id, how });
     if (it.id === 'event') { this.events.complete(p, how); return; }
     if (it.id.startsWith('pile')) { this.room.base.pile(p, it.id); return; }
+    if (this.towns.complete(p, it, how)) return;
     if (this.ch2.complete(p, it)) return;
     if (it.id === 'office_term' || it.id === 'office_safe') {
       if (this.flags.code) return;
@@ -355,13 +363,14 @@ export class Mission {
       const l = this.lisa, at = this.npcPos('hvat');
       this.flags.lisaNear = !!(l?.ok() && at && Math.hypot(l.s.x - at[0], l.s.z - at[1]) <= HVAT_TALK_RADIUS);
     }
-    const node = DLG_STARTS[npc] ? this.ch2.startNode(npc) : 'start';
+    const node = this.towns.startNode(npc) ?? (DLG_STARTS[npc] ? this.ch2.startNode(npc) : 'start');
     this.dlg = { npc, node, speaker: p.id, endAt: DIALOGS[npc][node].end ? this.t + 5 : 0 };   // реплика без вариантов — прочитать и закрыть
     this.sendDlg(); this.sync();
   }
   /** Где стоит собеседник: «лучший из вас рядом» — в радиусе 10 м от него */
   npcPos(npc: string): [number, number] | null {
     if (npc === 'hvat') { const e = this.room.enemies.find(e => e.def.id === 'hvat'); return e ? [e.x, e.z] : null; }
+    if (npc === 'convoy') return this.towns.convoyPos();
     const n = NPCS.find(n => n.id === npc) ?? INTERACT.find(i => i.npc === npc); return n ? [n.x, n.z] : null;   // «стража у ворот» — точка, а не один человек
   }
   checks(): DlgCheck[] {
@@ -395,6 +404,7 @@ export class Mission {
     const d = this.dlg!, end = DIALOGS[d.npc][d.node].end!;
     this.dlg = null; this.sendDlg();
     const r = this.room;
+    if (PLACE_DIALOGS[d.npc]) { this.towns.endDialog(d.npc, end, r.players.get(d.speaker)); return; }
     if (DIALOGS2[d.npc]) { this.ch2.endDialog(d.npc, d.node, end, r.players.get(d.speaker)); return; }
     if (end === 'lisa' || end === 'nolisa') {   // доктор: стимуляторы каждому, ключ-карта, выбор про Лизу
       this.flags.keycard = true; if (end === 'lisa') { this.flags.lisa = true; const n = NPCS.find(n => n.id === 'lisa_med')!; this.lisa = new Lisa(r, n.x, n.z); }
@@ -420,13 +430,14 @@ export class Mission {
   }
   /** Враг ранен: если стреляли в стоящую охрану — бой начался */
   onEnemyHurt(e: Enemy) {
+    if (this.stage > CH1_LAST) this.towns.onEnemyHurt(e);
     if (e.passive && !e.leaving && this.stage === S.hvat) this.startFight();
     if (e.def.id === 'vacuum') this.vacuumAlarm();
     if (e.def.id === 'turret' && e.passive && this.stage !== S.hvat) this.activateTurrets();   // стреляли по спящей турели — проснулись обе
   }
   onEnemyKilled(e: Enemy, by: string) {
     this.stat(by).kills++;
-    this.ch2.onEnemyKilled(e); this.eco.onEnemyKilled(e); this.events.onEnemyKilled(e); this.wild.onEnemyKilled(e);
+    this.ch2.onEnemyKilled(e); this.eco.onEnemyKilled(e); this.events.onEnemyKilled(e); this.wild.onEnemyKilled(e); this.towns.onEnemyKilled(e);
     if (e.def.id === 'vacuum') this.flags.vacuumGone = true;
     if (e.def.id === 'turret' && !this.room.enemies.some(o => o.def.id === 'turret' && o.state !== ES.Dead)) this.flags.turretsGone = true;
     if (e.def.id === 'hvat' && this.stage === S.hvat) { this.hvat = 'dead'; this.say('Офицер Хват', 'Смотритель… соврал… и мне…'); this.setStage(S.door); }
@@ -438,7 +449,7 @@ export class Mission {
     this.t += DT; this.stageT += DT;
     if (this.done) return;
     for (const p of r.players.values()) { this.updateRide(p); this.updateUse(p); }
-    if (this.stage > CH1_LAST) { this.ch2.update(); this.eco.update(); this.events.update(); this.wild.update(); }
+    if (this.stage > CH1_LAST) { this.ch2.update(); this.eco.update(); this.events.update(); this.wild.update(); this.towns.update(); }
     this.lisa?.update(DT);
     // «Пылесос» ездит — точка взаимодействия едет с ним
     const v = this.vacuum(); if (v) { const it = this.find('vacuum')!; it.x = v.x; it.z = v.z; }
@@ -519,7 +530,7 @@ export class Mission {
     const r = this.room;
     Object.assign(this, { stage: S.alarm, flags: {}, hvat: 'idle', door: 0, waves: 0, wipe: 0, wipeT: 0, alarm: false, t: 0, done: undefined, dlg: null, wedge: false, hackLockUntil: 0, lisa: null, exitWarned: false, reactorAt: 0 }); this.closeHack(); this.closePick();
     this.stats.clear(); setDoorOpen(false); setGateOpen(false);
-    this.eco = new Economy(this, r); this.events = new Events(this, r); this.wild = new Wildlife(r);
+    this.eco = new Economy(this, r); this.events = new Events(this, r); this.wild = new Wildlife(r); this.towns = new Towns(this, r);
     r.enemies = []; r.nades = [];
     r.drops = []; r.sendDrops();
     for (const p of r.players.values()) { p.inv = chapterStartInv(p.profile.bg); p.looted.clear(); p.weapon = ''; p.mags = {}; p.ammo = 0; r.respawn(p); r.sendInv(p); }

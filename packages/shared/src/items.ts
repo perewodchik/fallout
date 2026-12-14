@@ -1,5 +1,6 @@
 // Предметы и инвентарь (весовой, патроны и ключевое — без веса). Числа — docs/content/items.md, docs/systems/inventory-economy.md
 import type { Profile } from './profile.ts';
+import { PLACE_CONTAINERS, type Town } from './places.ts';
 
 export type ItemCat = 'weapon' | 'aid' | 'ammo' | 'junk' | 'part' | 'key' | 'money';
 export interface ItemDef { id: string; name: string; cat: ItemCat; w: number; price: number; desc: string; heal?: number; healTime?: number }
@@ -58,6 +59,11 @@ export const ITEMS: Record<string, ItemDef> = {
   crabmeat: { id: 'crabmeat', name: 'Мясо рака', cat: 'aid', w: 0.6, price: 18, desc: '+35 ХП за 6 с. Светится чуть-чуть.', heal: 35, healTime: 6 },
   hide: { id: 'hide', name: 'Шкура', cat: 'junk', w: 0.8, price: 9, desc: 'Разбирается: ткань. Бакалейщик берёт с охотой.' },
   servo: { id: 'servo', name: 'Сервопривод «Купол-Строй»', cat: 'junk', w: 1.2, price: 30, desc: 'Разбирается: электроника, пружины, сталь.' },
+  // места пустоши (places.ts): ключи и мёд
+  king_key: { id: 'king_key', name: 'Ключ Короля Покрышек', cat: 'key', w: 0, price: 0, desc: 'Висел у Короля на шее, на верёвочке. Открывает сундук у трона.' },
+  barn_key: { id: 'barn_key', name: 'Ключ от амбара', cat: 'key', w: 0, price: 0, desc: 'Ключ старосты Агафьи от амбара Сухого Ключа. Она носит его в кармане фартука.' },
+  safe_key: { id: 'safe_key', name: 'Ключ от сейфа Головы', cat: 'key', w: 0, price: 0, desc: 'Голова Гайка трогает его, когда врёт.' },
+  honey: { id: 'honey', name: 'Мёд пасечника', cat: 'aid', w: 0.4, price: 22, desc: '+35 ХП за 6 с. Пчёлы радиоактивные, мёд — нет. Почти.', heal: 35, healTime: 6 },
   elec: { id: 'elec', name: 'Электроника', cat: 'part', w: 0.1, price: 10, desc: 'Компонент для крафта.' },
 };
 export const CAT_NAMES: Record<ItemCat, string> = { weapon: 'Оружие', aid: 'Помощь', ammo: 'Патроны', junk: 'Хлам', part: 'Компоненты', key: 'Ключевое', money: 'Деньги' };
@@ -95,6 +101,12 @@ export const LOOT_TABLES: Record<string, LootRoll[]> = {
   drone: [{ item: 'elec', chance: 0.7, count: [1, 1] }, { item: 'fuse', chance: 0.5, count: [1, 1] }],
   loader: [{ item: 'servo', chance: 1, count: [2, 3] }, { item: 'steel', chance: 1, count: [3, 5] }, { item: 'elec', chance: 1, count: [1, 2] }],
   turret2: [{ item: 'ammo556', chance: 1, count: [10, 20] }, { item: 'elec', chance: 0.5, count: [1, 1] }],
+  // места пустоши (places.ts)
+  militia: [{ item: 'caps', chance: 1, count: [5, 15] }, { item: 'ammo556', chance: 1, count: [10, 20] }, { item: 'rifle', chance: 0.1, count: [1, 1] }, { item: 'bandage', chance: 0.4, count: [1, 1] }],
+  raider_tower: [{ item: 'caps', chance: 1, count: [8, 18] }, { item: 'ammo308', chance: 1, count: [4, 8] }, { item: 'hunting', chance: 0.2, count: [1, 1] }],
+  tireking: [{ item: 'king_key', chance: 1, count: [1, 1] }, { item: 'caps', chance: 1, count: [80, 120] }, { item: 'shotgun', chance: 1, count: [1, 1] }, { item: 'shell12', chance: 1, count: [16, 24] }, { item: 'stim', chance: 1, count: [2, 2] }],
+  convoy_trader: [{ item: 'caps', chance: 1, count: [60, 120] }, { item: 'ammo44', chance: 1, count: [12, 18] }, { item: 'chem', chance: 1, count: [2, 4] }, { item: 'elec', chance: 0.6, count: [1, 2] }, { item: 'stim', chance: 0.6, count: [1, 2] }],
+  convoy_guard: [{ item: 'caps', chance: 1, count: [10, 25] }, { item: 'ammo10', chance: 1, count: [20, 30] }, { item: 'smg', chance: 0.25, count: [1, 1] }],
 };
 export function rollLoot(table: string, rnd = Math.random): Inv {
   const out: Inv = {};
@@ -102,7 +114,13 @@ export function rollLoot(table: string, rnd = Math.random): Inv {
   return out;
 }
 /** Контейнеры уровня 1: содержимое у каждого игрока своё (инстансный лут — не надо делить) */
-export interface Container { id: string; name: string; x: number; z: number; items: Inv }
+export interface Container { id: string; name: string; x: number; z: number; items: Inv
+  /** Чужое (places.ts): взять на глазах жителей или ополчения — розыск в поселении */
+  owner?: Town
+  /** Заперто: навык [название, порог] или ключ-предмет */
+  lock?: [string, number]; key?: string
+  /** Появляется только с флагом (тайник Риты — после её освобождения) */
+  needs?: string }
 export const CONTAINERS: Container[] = [
   { id: 'locker_post1', name: 'Шкафчик охраны', x: -17, z: 13.5, items: { ammo10: 12, stim: 1 } },
   { id: 'locker_post2', name: 'Шкафчик охраны', x: -17, z: 17.5, items: { nade: 1, stew: 1, pins: 2 } },
@@ -121,6 +139,8 @@ export const CONTAINERS: Container[] = [
   { id: 'kupol_cache', name: 'Склад поста «Купол-Строй»', x: 566, z: -24.6, items: { rifle: 1, ammo556: 30, servo: 1 } },
   // логово рейдеров на востоке (заказ «Шипастый»): ящик с дробью
   { id: 'raider_stash', name: 'Рейдерская заначка', x: 572, z: 63, items: { shell12: 12, ammo44: 6, revolver44: 1 } },
+  // места пустоши: деревня, город, Колесо, трейлеры, дирижабль, застава, хутор (places.ts)
+  ...PLACE_CONTAINERS,
 ];
 export const LOOT_RADIUS = 1.6, PICKUP_RADIUS = 1.4;
 /** Передать напарнику: рядом (до 5 м); патроны — пачкой, остальное — по одному; ключевое и табельный пистолет не передаются (другие стволы — можно) */

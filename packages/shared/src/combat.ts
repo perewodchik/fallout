@@ -128,6 +128,21 @@ export const ENEMIES: Record<string, EnemyDef> = {
   // Турель шоссе: спаренные стволы, очереди
   turret2: { id: 'turret2', name: 'Турель поста', level: 5, hp: 160, dt: 6, speed: 0, reach: 0, windup: 0, cooldown: 1, dmg: 0, xp: 70, aggro: 26, robot: true, static: true,
     gun: { dmg: 6, rate: 0.9, near: 0, far: 26, acc: 0.45, burst: 3 }, h: 1.1, r: 0.7, model: 'turret_double' },
+  // ——— места пустоши (places.ts, docs/content/bestiary.md) ———
+  // Ополченец поселения: мирный, пока нет розыска; винтовка, короткие очереди, держит дистанцию
+  militia: { id: 'militia', name: 'Ополченец', level: 5, hp: 90, dt: 3, speed: 3.0, reach: 1.3, windup: 0.45, cooldown: 1.2, dmg: 12, xp: 45, aggro: 40, human: true,
+    gun: { dmg: 6, rate: 0.8, near: 8, far: 24, acc: 0.5, burst: 3 }, weapon: 'rifle' },
+  // Стрелок на вышке Колеса: стоит на площадке 3,2 м, бьёт издалека, целится 1,4 с
+  raider_tower: { id: 'raider_tower', name: 'Рейдер на вышке', level: 5, hp: 45, dt: 1, speed: 0, reach: 0, windup: 0, cooldown: 1, dmg: 0, xp: 55, aggro: 45, human: true, static: true,
+    gun: { dmg: 22, rate: 0.35, near: 0, far: 45, acc: 0.58, aimT: 1.4 }, weapon: 'hunting', mask: true, fly: 3.2 },
+  // Король Покрышек: главарь Колеса — дробовик, броня из покрышек (DT 6), ключ от сундука на шее
+  tireking: { id: 'tireking', name: 'Король Покрышек', level: 9, hp: 600, dt: 6, speed: 2.7, reach: 1.5, windup: 0.5, cooldown: 1.3, dmg: 34, xp: 350, aggro: 40, human: true,
+    gun: { dmg: 8, rate: 0.8, near: 3.5, far: 11, acc: 0.6, pellets: 7 }, weapon: 'shotgun', mask: true },
+  // Обозник и охрана торгового обоза (случайное событие): мирные, пока их не тронуть
+  convoy_trader: { id: 'convoy_trader', name: 'Обозник Савва', level: 4, hp: 80, dt: 2, speed: 3.0, reach: 1.3, windup: 0.45, cooldown: 1.2, dmg: 10, xp: 40, aggro: 30, human: true,
+    gun: { dmg: 14, rate: 0.6, near: 6, far: 20, acc: 0.5 }, weapon: 'revolver44' },
+  convoy_guard: { id: 'convoy_guard', name: 'Охранник обоза', level: 5, hp: 85, dt: 3, speed: 3.1, reach: 1.3, windup: 0.45, cooldown: 1.2, dmg: 12, xp: 50, aggro: 36, human: true,
+    gun: { dmg: 5, rate: 0.9, near: 6, far: 18, acc: 0.4, burst: 4 }, weapon: 'smg' },
 };
 
 /** Шанс попадания врага: меткость падает с расстоянием, по бегущему и присевшему — ниже */

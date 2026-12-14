@@ -514,6 +514,8 @@ export class WorldRoom extends Room {
     const c = CONTAINERS.find(c => c.id === what);
     if (c) {
       if (p.looted.has(c.id) || Math.hypot(p.s.x - c.x, p.s.z - c.z) > LOOT_RADIUS + 0.4) return;
+      // места пустоши: заперто (навык или ключ), чужое (кража на глазах — розыск), тайник по флагу
+      const why = this.mission?.towns.container(p, c); if (why) { this.fx.push({ k: 'deny', id: c.id, text: why }); return; }
       p.looted.add(c.id); this.give(p, { ...c.items }, c.name); return;
     }
     const d = this.drops.find(d => `drop:${d.id}` === what);
@@ -571,9 +573,9 @@ export class WorldRoom extends Room {
   /** Путевая точка: через дверные проёмы помещений (world.ts REGIONS) */
   waypoint(e: Enemy, tx: number, tz: number): [number, number] { return pathStep(e.x, e.z, tx, tz); }
   /** Есть ли прямая видимость (по ящикам и стенам) */
-  los(ax: number, az: number, bx: number, bz: number, y = 1.4) {
-    const dx = bx - ax, dz = bz - az, d = Math.hypot(dx, dz); if (d < 1e-3) return true;
-    const o = { x: ax, y, z: az }, dir = { x: dx / d, y: 0, z: dz / d };
+  los(ax: number, az: number, bx: number, bz: number, y = 1.4, by = y) {
+    const dx = bx - ax, dy = by - y, dz = bz - az, d = Math.hypot(dx, dy, dz); if (d < 1e-3) return true;
+    const o = { x: ax, y, z: az }, dir = { x: dx / d, y: dy / d, z: dz / d };
     for (const b of WORLD.boxes) if (rayBox(o, dir, b) < d - 0.4) return false;
     return true;
   }
@@ -594,7 +596,7 @@ export class WorldRoom extends Room {
     for (let i = 0; i < (g.pellets ?? 1); i++) if (Math.random() < chance) dmg += g.dmg * (g.pellets ? Math.max(0.2, 1 - Math.max(0, dist - g.near) / g.far) : 1);
     const hit = dmg > 0, ty = tgt.s.y + (hit ? 1.2 : 0.6 + Math.random()), sp = hit ? 0 : 1.4;
     const [h, , fly] = bodyOf(e.def);
-    this.fx.push({ k: 'eshot', eid: e.id, o: [r2(e.x), r2(fly || h * 0.75), r2(e.z)], e: [r2(tgt.s.x + (Math.random() - 0.5) * sp), r2(ty), r2(tgt.s.z + (Math.random() - 0.5) * sp)], hit });
+    this.fx.push({ k: 'eshot', eid: e.id, o: [r2(e.x), r2(e.def.human && fly ? fly + 1.45 : fly || h * 0.75), r2(e.z)], e: [r2(tgt.s.x + (Math.random() - 0.5) * sp), r2(ty), r2(tgt.s.z + (Math.random() - 0.5) * sp)], hit });
     if (hit) this.hurt(tgt, dmg, e.id);
   }
   /** Темп стрельбы врага: одиночные, очереди (burst — через 0,1 с), снайпер сначала целится aimT с (блик виден игрокам) */
@@ -655,7 +657,8 @@ export class WorldRoom extends Room {
       const g = e.def.gun;
       if (g) {
         // стрелок: держит дистанцию near…far при прямой видимости, иначе идёт к цели; в бою — смещается вбок
-        const see = this.los(e.x, e.z, tgt.s.x, tgt.s.z);
+        // стрелок на вышке смотрит сверху: стены из машин и покрышек ему не помеха
+        const see = e.def.human && e.def.fly ? this.los(e.x, e.z, tgt.s.x, tgt.s.z, e.def.fly + 1.45, tgt.s.y + 1.4) : this.los(e.x, e.z, tgt.s.x, tgt.s.z);
         if (e.def.static) {   // турель: не ходит, бьёт очередями всё, что видит
           this.gunTick(e, tgt, dist, see && dist <= g.far);
           continue;

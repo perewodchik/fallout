@@ -1,6 +1,6 @@
 // Компас под шкалой здоровья: стороны света, цель (ромб), напарники (их цвет), враги рядом (риски). Холст — чтобы ход был плавным, без React.
 import { useEffect, useRef } from 'react';
-import { INTERACT, ROOM_LOCKERS, ES, S, levelAt } from '@db/shared';
+import { INTERACT, ROOM_LOCKERS, ES, S, PLACES, levelAt } from '@db/shared';
 import { net } from './net';
 import { look } from './input';
 import { phosphor } from './settings';
@@ -15,7 +15,7 @@ function goals(): { x: number; z: number }[] {
   const q = net.quest, lv = levelAt(net.me.x); if (q.done) return [];
   if (q.stage === S.rooms) { const l = ROOM_LOCKERS[mySlot()]; if (l && !net.inv.looted.includes(l.id)) return [l]; }
   if (q.stage === S.exit) return [{ x: 0, z: -24 }];
-  return INTERACT.filter(i => i.stages.includes(q.stage) && levelAt(i.x) === lv && !i.shop && !i.board && !i.bench && !['stairs2', 'vacuum', 'event'].includes(i.id) && (!i.needs || q.flags[i.needs]) && !interactHidden(i));
+  return INTERACT.filter(i => i.stages.includes(q.stage) && levelAt(i.x) === lv && !i.shop && !i.board && !i.bench && !i.place && !['stairs2', 'vacuum', 'event'].includes(i.id) && (!i.needs || q.flags[i.needs]) && !interactHidden(i));
 }
 
 export function Compass() {
@@ -39,6 +39,17 @@ export function Compass() {
         const a = bearing(v.x, v.z); if (seen(a)) { g.fillStyle = '#ff5a3a'; g.fillRect(X(a) - 2, 1, 4, 8); }
       }
       for (const r of net.remotes.values()) { const a = bearing(r.view.x, r.view.z); if (!seen(a)) continue; g.fillStyle = net.roster.get(r.id)?.color ?? col; g.fillRect(X(a) - 3, 2, 6, 6); }
+      // места пустоши в 250 м: полый треугольник и первое слово названия
+      if (levelAt(net.me.x) === 4) {
+        g.font = '600 10px Iosevka, monospace'; g.strokeStyle = col; g.globalAlpha = 0.7; g.lineWidth = 1.5;
+        for (const p of PLACES) {
+          const d = Math.hypot(p.x - net.me.x, p.z - net.me.z); if (d < p.r || d > 250) continue;
+          const a = bearing(p.x, p.z); if (!seen(a)) continue; const x = X(a);
+          g.beginPath(); g.moveTo(x - 4, 2); g.lineTo(x + 4, 2); g.lineTo(x, 9); g.closePath(); g.stroke();
+          g.fillStyle = col; g.fillText(p.name.replace(/[«»]/g, '').split(' ')[0].toUpperCase(), x, 34);
+        }
+        g.globalAlpha = 1; g.font = '700 14px Iosevka, monospace';
+      }
       g.fillStyle = col;
       for (const t of goals()) {   // цель за краем обзора — прижата к краю компаса
         const x = Math.max(8, Math.min(W - 8, X(bearing(t.x, t.z))));

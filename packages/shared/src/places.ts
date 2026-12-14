@@ -1,0 +1,399 @@
+// Обитаемая пустошь (M6.5): места за пределами старой долины — деревня Сухой Ключ, логово рейдеров «Колесо», город
+// Гора Мусора, трейлерный парк Тихая Гавань, рухнувший дирижабль «Буревестник», застава Хмыря и Хутор Пасечника.
+// Здесь всё, что нужно и серверу, и клиенту: стены (столкновения), помещения (путь ИИ и укрытие от бури), жители и их
+// диалоги, торговцы, контейнеры (свои и чужие), карманы, клетки с пленными, гарнизоны и дороги.
+// Вид — apps/client/src/Places.tsx; кражи и розыск — apps/server/src/Towns.ts. Документы — docs/locations/*.md, docs/systems/crime.md
+import { S } from './stages.ts';
+import type { Box, BoxKind } from './world.ts';
+import type { Interactable, Npc, NpcLook, DlgNode } from './mission.ts';
+import type { Container } from './items.ts';
+
+/** Поселения, где действует закон: кража на глазах — розыск, штраф платят старосте */
+export type Town = 'klyuch' | 'gora' | 'hutor';
+export const TOWNS: Record<Town, { name: string; elder: string; fine: number }> = {
+  klyuch: { name: 'Сухой Ключ', elder: 'agafya', fine: 100 },
+  gora: { name: 'Гора Мусора', elder: 'gaika', fine: 150 },
+  hutor: { name: 'Хутор Пасечника', elder: 'efim', fine: 80 },
+};
+/** Флаг розыска в поселении (общий для отряда: «синих» запоминают всех вместе) */
+export const wantedFlag = (t: Town) => `wanted_${t}`;
+
+/** Места на карте: название при входе, метка на компасе, круг «здесь не устраивать событий» */
+export interface WastePlace { id: string; name: string; sub: string; x: number; z: number; r: number; town?: Town }
+export const PLACES: WastePlace[] = [
+  { id: 'klyuch', name: 'Сухой Ключ', sub: 'деревня у пересохшего колодца', x: 330, z: 114, r: 46, town: 'klyuch' },
+  { id: 'wheel', name: 'Колесо', sub: 'логово банды Короля Покрышек', x: 330, z: 0, r: 40 },
+  { id: 'gora', name: 'Гора Мусора', sub: 'город, который сам себя собрал', x: 778, z: 60, r: 62, town: 'gora' },
+  { id: 'harbor', name: 'Тихая Гавань', sub: 'трейлерный парк. Тихо — потому что гули', x: 681, z: 140, r: 26 },
+  { id: 'zeppelin', name: 'Обломки «Буревестника»', sub: 'дирижабль «Купол-Строй»', x: 814, z: -36, r: 34 },
+  { id: 'hmyr', name: 'Застава Хмыря', sub: 'шлагбаум. Проезд — по договорённости', x: 662, z: 46, r: 18 },
+  { id: 'hutor', name: 'Хутор Пасечника', sub: 'мёд, пчёлы и ружьё', x: 850, z: 142, r: 22, town: 'hutor' },
+];
+export const placeAt = (x: number, z: number) => PLACES.find(p => Math.hypot(x - p.x, z - p.z) < p.r);
+
+/** Дороги к местам (вид и случайные события) — ломаные, как ROAD */
+export const PATHS: [number, number][][] = [
+  [[418, 95], [400, 100], [375, 110], [296, 112]],                 // на запад, через Сухой Ключ
+  [[372, 110], [371, 60], [368, 10], [360, 0]],                    // ответвление к Колесу
+  [[508, 40], [560, 41], [610, 44], [660, 48], [700, 54], [726, 60], [830, 60], [862, 50]],   // на восток, через Гору Мусора
+  [[640, 47], [655, 90], [672, 124]],                              // к Тихой Гавани
+  [[830, 60], [846, 100], [848, 128]],                             // к Хутору
+  [[862, 50], [858, 10], [840, -16]],                              // к дирижаблю
+];
+
+// ——— стены и постройки ———
+const B = (x: number, z: number, w: number, d: number, kind: BoxKind, h = 3): Box => ({ x, z, w, d, h, kind });
+type Side = 'n' | 's' | 'w' | 'e';
+/** Стены прямоугольной постройки с дверным проёмом (как дома пригорода) */
+function walls(x: number, z: number, w: number, d: number, door: Side, kind: BoxKind, h: number, dw = 1.8): Box[] {
+  const out: Box[] = [], t = 0.3, x0 = x - w / 2, x1 = x + w / 2, z0 = z - d / 2, z1 = z + d / 2;
+  for (const s of ['n', 's', 'w', 'e'] as const) {
+    const horiz = s === 'n' || s === 's', a0 = horiz ? x0 : z0, a1 = horiz ? x1 : z1, fixed = s === 'n' ? z0 : s === 's' ? z1 : s === 'w' ? x0 : x1;
+    const mid0 = horiz ? x : z, cut = s === door ? [mid0 - dw / 2, mid0 + dw / 2] : null;
+    const parts = cut ? [[a0 - t / 2, cut[0]], [cut[1], a1 + t / 2]] : [[a0 - t / 2, a1 + t / 2]];
+    for (const [p0, p1] of parts) { const m = (p0 + p1) / 2, len = p1 - p0; out.push(horiz ? B(m, fixed, len, t, kind, h) : B(fixed, m, t, len, kind, h)); }
+  }
+  return out;
+}
+/** Постройка: стены, помещение для ИИ (вход через дверь) и укрытие от бури */
+export interface Hut { id: string; name?: string; x: number; z: number; w: number; d: number; door: Side; kind: BoxKind; h: number; town?: Town }
+export const HUTS: Hut[] = [
+  // Сухой Ключ: северный ряд (двери на юг, к улице z = 112), южный ряд (двери на север), амбар
+  { id: 'k_luka', name: 'Дом Луки', x: 305, z: 100, w: 8, d: 7, door: 's', kind: 'hut', h: 3, town: 'klyuch' },
+  { id: 'k_mitrich', name: 'Дом Митрича', x: 325, z: 100, w: 8, d: 7, door: 's', kind: 'hut', h: 3, town: 'klyuch' },
+  { id: 'k_senka', name: 'Дом Сеньки', x: 345, z: 100, w: 8, d: 7, door: 's', kind: 'hut', h: 3, town: 'klyuch' },
+  { id: 'k_south1', x: 315, z: 124, w: 8, d: 7, door: 'n', kind: 'hut', h: 3, town: 'klyuch' },
+  { id: 'k_elder', name: 'Изба старосты', x: 335, z: 124, w: 10, d: 8, door: 'n', kind: 'hut', h: 3.4, town: 'klyuch' },
+  { id: 'k_south3', x: 355, z: 124, w: 8, d: 7, door: 'n', kind: 'hut', h: 3, town: 'klyuch' },
+  { id: 'k_barn', name: 'Амбар', x: 287, z: 99, w: 9, d: 8, door: 's', kind: 'hut', h: 4, town: 'klyuch' },
+  // Гора Мусора: южнее улицы z = 60 — медпункт, бар «Шестерёнка», дом Головы
+  { id: 'g_clinic', name: 'Медпункт', x: 750, z: 76, w: 10, d: 8, door: 'n', kind: 'scrap', h: 3, town: 'gora' },
+  { id: 'g_bar', name: 'Бар «Шестерёнка»', x: 785, z: 76, w: 12, d: 9, door: 'n', kind: 'scrap', h: 3.4, town: 'gora' },
+  { id: 'g_gaika', name: 'Дом Головы', x: 812, z: 80, w: 9, d: 8, door: 'n', kind: 'scrap', h: 3.2, town: 'gora' },
+  // дирижабль: уцелевшая гондола, вход с юга
+  { id: 'z_gondola', name: 'Гондола «Буревестника»', x: 818, z: -28, w: 10, d: 5, door: 's', kind: 'hull', h: 3 },
+  // хутор
+  { id: 'h_house', name: 'Изба пасечника', x: 858, z: 148, w: 8, d: 7, door: 'w', kind: 'hut', h: 3, town: 'hutor' },
+];
+
+/** Стена из чередующихся машин и покрышек от (ax,az) до (bx,bz), вдоль оси; gaps — проёмы [от, до] по этой оси */
+function junkWall(ax: number, az: number, bx: number, bz: number, gaps: [number, number][] = []): Box[] {
+  const out: Box[] = [], alongX = az === bz, a0 = alongX ? Math.min(ax, bx) : Math.min(az, bz), a1 = alongX ? Math.max(ax, bx) : Math.max(az, bz), fixed = alongX ? az : ax;
+  const runs: [number, number][] = []; let from = a0;
+  for (const [g0, g1] of [...gaps].sort((a, b) => a[0] - b[0])) { runs.push([from, g0]); from = g1; }
+  runs.push([from, a1]);
+  for (const [r0, r1] of runs) {
+    let a = r0, i = 0;
+    while (r1 - a > 0.1) {
+      const car = i++ % 2 === 0, len = Math.min(car ? 5 : 2, r1 - a), kind: BoxKind = car && len >= 3.5 ? 'wreck' : 'tyres';
+      const m = a + len / 2, thick = kind === 'wreck' ? 2.2 : 2;
+      out.push(alongX ? B(m, fixed, len, thick, kind, kind === 'wreck' ? 1.6 : 2.2) : B(fixed, m, thick, len, kind, kind === 'wreck' ? 1.6 : 2.2));
+      a += len;
+    }
+  }
+  return out;
+}
+/** Стена из листов железа и контейнеров (Гора Мусора) */
+function scrapWall(ax: number, az: number, bx: number, bz: number, gaps: [number, number][] = []): Box[] {
+  const out: Box[] = [], alongX = az === bz, a0 = alongX ? Math.min(ax, bx) : Math.min(az, bz), a1 = alongX ? Math.max(ax, bx) : Math.max(az, bz), fixed = alongX ? az : ax;
+  let from = a0; const runs: [number, number][] = [];
+  for (const [g0, g1] of gaps) { runs.push([from, g0]); from = g1; }
+  runs.push([from, a1]);
+  for (const [r0, r1] of runs) {
+    let a = r0, i = 0;
+    while (r1 - a > 0.1) {
+      const cont = i++ % 3 === 1, len = Math.min(cont ? 6 : 8, r1 - a), kind: BoxKind = cont && len >= 5 ? 'container' : 'scrap', m = a + len / 2, thick = kind === 'container' ? 2.4 : 0.5, h = kind === 'container' ? 2.6 : 3.2;
+      out.push(alongX ? B(m, fixed, len, thick, kind, h) : B(fixed, m, thick, len, kind, h));
+      a += len;
+    }
+  }
+  return out;
+}
+
+/** Колесо: прямоугольник из машин и покрышек, ворота на востоке */
+export const WHEEL = { x0: 302, x1: 358, z0: -28, z1: 28, gate: [-3, 3] as [number, number] };
+/** Гора Мусора: стены, ворота на западе и востоке, улица z = 60 */
+export const GORA = { x0: 726, x1: 830, z0: 22, z1: 98, gate: [56, 64] as [number, number] };
+/** Вышки Колеса: на площадке — стрелок (высота площадки — fly у raider_tower) */
+export const TOWERS: [number, number][] = [[352, -11], [352, 11], [307, -23]];
+/** Поля Сухого Ключа (изгородь и грядки) */
+export const FIELDS = { x0: 300, x1: 360, z0: 134, z1: 152, gate: 330 };
+
+export const PLACE_BOXES: Box[] = [
+  ...HUTS.flatMap(h => walls(h.x, h.z, h.w, h.d, h.door, h.kind, h.h)),
+  // ——— Сухой Ключ ———
+  B(325, 113, 1.6, 1.6, 'well', 1.0),                                           // колодец посреди улицы
+  B(352, 106.4, 3, 1, 'kiosk', 1.0),                                            // прилавок Луки
+  B(337.5, 127.2, 1.4, 0.8, 'locker', 1.1),                                     // сундук старосты
+  B(284, 96, 2.4, 1.2, 'crate', 1.2),                                           // закрома в амбаре
+  B(302, 97.6, 1.4, 0.8, 'locker', 1.1), B(322, 97.6, 1.4, 0.8, 'locker', 1.1), B(348, 97.6, 1.2, 0.8, 'locker', 1.1),
+  // изгородь полей: проход с севера у ворот
+  B((FIELDS.x0 + FIELDS.gate - 1.5) / 2, FIELDS.z0, FIELDS.gate - 1.5 - FIELDS.x0, 0.2, 'fence', 1.1), B((FIELDS.gate + 1.5 + FIELDS.x1) / 2, FIELDS.z0, FIELDS.x1 - FIELDS.gate - 1.5, 0.2, 'fence', 1.1),
+  B((FIELDS.x0 + FIELDS.x1) / 2, FIELDS.z1, FIELDS.x1 - FIELDS.x0, 0.2, 'fence', 1.1), B(FIELDS.x0, (FIELDS.z0 + FIELDS.z1) / 2, 0.2, FIELDS.z1 - FIELDS.z0, 'fence', 1.1), B(FIELDS.x1, (FIELDS.z0 + FIELDS.z1) / 2, 0.2, FIELDS.z1 - FIELDS.z0, 'fence', 1.1),
+  // ——— Колесо ———
+  ...junkWall(WHEEL.x0, WHEEL.z0, WHEEL.x1, WHEEL.z0), ...junkWall(WHEEL.x0, WHEEL.z1, WHEEL.x1, WHEEL.z1),
+  ...junkWall(WHEEL.x0, WHEEL.z0 + 1.1, WHEEL.x0, WHEEL.z1 - 1.1), ...junkWall(WHEEL.x1, WHEEL.z0 + 1.1, WHEEL.x1, WHEEL.z1 - 1.1, [WHEEL.gate]),
+  B(308, 0, 2.4, 3.2, 'tyres', 2.6),                                            // трон из покрышек
+  B(322, -18, 4, 3, 'tent', 2.2), B(336, -18, 4, 3, 'tent', 2.2), B(322, 18, 4, 3, 'tent', 2.2), B(336, 18, 4, 3, 'tent', 2.2),
+  B(312, -20, 2.6, 2.6, 'cage', 2.4), B(312, 20, 2.6, 2.6, 'cage', 2.4),           // клетки с пленными
+  B(305.6, 7, 1.4, 0.9, 'locker', 1.0),                                         // сундук Короля
+  B(343, -6, 1.2, 1.2, 'crate', 1.0), B(328, 12, 1.2, 1.2, 'crate', 1.0), B(346, 8, 2.4, 1.0, 'tyres', 1.2), B(318, -6, 2.2, 1.0, 'tyres', 1.2),
+  ...TOWERS.map(([x, z]) => B(x, z, 1, 1, 'tower', 3.2)),
+  // ——— Гора Мусора ———
+  ...scrapWall(GORA.x0, GORA.z0, GORA.x1, GORA.z0), ...scrapWall(GORA.x0, GORA.z1, GORA.x1, GORA.z1),
+  ...scrapWall(GORA.x0, GORA.z0 + 0.3, GORA.x0, GORA.z1 - 0.3, [GORA.gate]), ...scrapWall(GORA.x1, GORA.z0 + 0.3, GORA.x1, GORA.z1 - 0.3, [GORA.gate]),
+  B(745, 52, 3, 1, 'kiosk', 1.0), B(760, 52, 3, 1, 'kiosk', 1.0), B(775, 52, 3, 1, 'kiosk', 1.0),          // Винтик, Клёпа, (Рита)
+  B(805, 32, 14, 10, 'pile', 6),                                                // сама Гора: хлам до неба
+  B(790, 40, 6, 2.4, 'container', 2.6), B(735, 34, 2.4, 6, 'container', 2.6), B(735, 88, 6, 2.4, 'container', 2.6), B(765, 90, 6, 2.4, 'container', 2.6), B(820, 46, 2.4, 6, 'container', 2.6),
+  B(785, 77.6, 6, 0.8, 'desk', 1.1),                                            // стойка бара
+  B(754, 79.2, 1.2, 0.7, 'locker', 1.8), B(815.6, 83.2, 1, 0.8, 'safe', 1.2), B(788.6, 79.6, 1, 0.6, 'locker', 1.1),
+  // ——— Тихая Гавань ———
+  B(664, 134, 3, 7, 'trailer', 2.8), B(672, 137, 3, 7, 'trailer', 2.8), B(690, 134, 3, 7, 'trailer', 2.8), B(698, 137, 3, 7, 'trailer', 2.8), B(681, 152, 7, 3, 'trailer', 2.8),
+  // ——— «Буревестник» ———
+  B(806, -42, 40, 9, 'hull', 7),                                                // оболочка дирижабля (лежит на боку)
+  B(796, -26, 2.4, 6, 'container', 2.6), B(832, -24, 6, 2.4, 'container', 2.6), B(828, -52, 2.4, 6, 'container', 2.6),
+  B(821, -29, 1, 0.8, 'safe', 1.2),
+  // ——— Застава Хмыря: машины поперёк дороги, проезд посередине ———
+  B(655, 41, 2.2, 5, 'wreck', 1.6), B(655, 55.5, 2.2, 5, 'wreck', 1.6), B(663, 41.5, 2, 2, 'tyres', 2.2), B(663, 54.5, 2, 2, 'tyres', 2.2),
+  B(668, 37, 4, 3, 'tent', 2.2), B(666.4, 41.6, 1.2, 1.2, 'crate', 1.0),
+  // ——— Хутор ———
+  B(860.6, 150.2, 1.2, 0.8, 'locker', 1.1),
+  ...[0, 1, 2].flatMap(i => [0, 1].map(j => B(838 + i * 3, 150 + j * 3, 0.8, 0.8, 'hive', 1.0))),
+  B(846, 140, 1, 2.6, 'kiosk', 1.0),                                            // стол с мёдом
+];
+
+/** Помещения мест (путь ИИ через дверь; open — двор под открытым небом, от бури не спасает) */
+export const PLACE_REGIONS: { id: string; x0: number; x1: number; z0: number; z1: number; door?: [number, number]; out?: [number, number]; open?: boolean }[] = [
+  ...HUTS.map(h => {
+    const o: [number, number] = h.door === 'n' ? [0, -1] : h.door === 's' ? [0, 1] : h.door === 'w' ? [-1, 0] : [1, 0];
+    return { id: h.id, x0: h.x - h.w / 2, x1: h.x + h.w / 2, z0: h.z - h.d / 2, z1: h.z + h.d / 2, door: [h.x + o[0] * h.w / 2, h.z + o[1] * h.d / 2] as [number, number], out: o };
+  }),
+  { id: 'wheel', x0: WHEEL.x0, x1: WHEEL.x1, z0: WHEEL.z0, z1: WHEEL.z1, door: [WHEEL.x1, 0], out: [1, 0], open: true },
+  { id: 'gora', x0: GORA.x0, x1: GORA.x1, z0: GORA.z0, z1: GORA.z1, door: [GORA.x0, 60], out: [-1, 0], open: true },
+];
+
+// ——— жители ———
+const SURF_ST = [S.light, S.raiders, S.ford, S.gate, S.ask, S.hub];
+const L = (sex: 'm' | 'f', skin: number, hair: string, hairColor: string, suit: string, trim: string, o: NpcLook = {}): NpcLook => ({ sex, skin, hair, hairColor, suit, trim, beard: false, height: 1, build: 0.5, dirt: 0.55, ...o });
+/** Житель места: разговор (talk — ключ диалога), торговля (shop, at — где стоит покупатель), карманы (pockets) */
+export interface Dweller { id: string; name: string; x: number; z: number; yaw: number; town?: Town; look: NpcLook
+  talk?: boolean; shop?: string; at?: [number, number]; pockets?: Record<string, number>; show?: string; gone?: string }
+export const DWELLERS: Dweller[] = [
+  // Сухой Ключ
+  { id: 'agafya', name: 'Староста Агафья', x: 336.5, z: 125.4, yaw: Math.PI, town: 'klyuch', talk: true, pockets: { barn_key: 1, caps: 12 },
+    look: L('f', 1, 'Hair_Long', '#c8c0b0', '#5a3a4a', '#d8c8a0', { mood: 'stern', height: 0.94, build: 0.4 }) },
+  { id: 'luka', name: 'Фермер Лука', x: 352, z: 105.2, yaw: 0, town: 'klyuch', shop: 'luka', at: [352, 107.6], pockets: { caps: 30, water: 1 },
+    look: L('m', 2, 'Hair_SimpleParted', '#6a4a2a', '#6d7a3a', '#c9b28a', { mood: 'smile', beard: true, build: 0.8 }) },
+  { id: 'mitrich', name: 'Дед Митрич', x: 327.6, z: 113, yaw: -Math.PI / 2, town: 'klyuch', talk: true, pockets: { clock: 1, caps: 6 },
+    look: L('m', 0, 'Hair_Long', '#e8e8e8', '#4a4030', '#8a7a5a', { mood: 'smile', beard: true, height: 0.93, build: 0.3, dirt: 0.7 }) },
+  { id: 'senka', name: 'Сенька', x: 318, z: 113.5, yaw: Math.PI / 2, town: 'klyuch', talk: true, show: 'freed_senka',
+    look: L('m', 1, 'Hair_Buzzed', '#8a5a2a', '#5a5a3a', '#a8a080', { mood: 'worried', height: 0.88, build: 0.2, dirt: 0.8 }) },
+  // Колесо: пленники в клетках (уходят, когда их освободили)
+  { id: 'senka_cage', name: 'Сенька (в клетке)', x: 312, z: -20, yaw: Math.PI / 2, look: L('m', 1, 'Hair_Buzzed', '#8a5a2a', '#5a5a3a', '#a8a080', { mood: 'worried', height: 0.88, build: 0.2, dirt: 0.9 }), gone: 'freed_senka' },
+  { id: 'rita_cage', name: 'Торговка Рита (в клетке)', x: 312, z: 20, yaw: Math.PI / 2, look: L('f', 3, 'Hair_Long', '#2a1a10', '#8a4a2a', '#e8d7b0', { mood: 'worried', build: 0.5, dirt: 0.8 }), gone: 'freed_rita' },
+  // Гора Мусора
+  { id: 'vintik', name: 'Механик Винтик', x: 745, z: 50.6, yaw: 0, town: 'gora', shop: 'vintik', at: [745, 53.8], pockets: { spring: 2, ammo10: 12, caps: 25 },
+    look: L('m', 3, 'Hair_Buzzed', '#1a1008', '#3a3a3a', '#c9a227', { mood: 'stern', build: 0.6, dirt: 0.8 }) },
+  { id: 'klepa', name: 'Старьёвщица Клёпа', x: 760, z: 50.6, yaw: 0, town: 'gora', shop: 'klepa', at: [760, 53.8], pockets: { fuse: 1, copper: 2, caps: 18 },
+    look: L('f', 0, 'Hair_BuzzedFemale', '#b8322a', '#6a5a3a', '#4a8a8a', { mood: 'smile', build: 0.4 }) },
+  { id: 'rita', name: 'Торговка Рита', x: 775, z: 50.6, yaw: 0, town: 'gora', shop: 'rita', at: [775, 53.8], show: 'freed_rita',
+    look: L('f', 3, 'Hair_Long', '#2a1a10', '#8a4a2a', '#e8d7b0', { mood: 'smile', build: 0.5 }) },
+  { id: 'bint', name: 'Фельдшер Бинт', x: 750, z: 77.6, yaw: Math.PI, town: 'gora', shop: 'bint', at: [750, 75.6], pockets: { stim: 1, bandage: 1 },
+    look: L('m', 1, 'Hair_SimpleParted', '#3a2a1a', '#d8d0c0', '#b8322a', { mood: 'calm', build: 0.3, dirt: 0.2 }) },
+  { id: 'lyusya', name: 'Барменша Люся', x: 785, z: 78.9, yaw: Math.PI, town: 'gora', shop: 'lyusya', at: [785, 76.2], pockets: { caps: 40, cola: 1 },
+    look: L('f', 2, 'Hair_Long', '#d8a050', '#7a2a3a', '#e8d7b0', { mood: 'smile', build: 0.6 }) },
+  { id: 'gaika', name: 'Голова Гайка', x: 812, z: 81.4, yaw: Math.PI, town: 'gora', talk: true, pockets: { safe_key: 1, caps: 20 },
+    look: L('f', 4, 'Hair_BuzzedFemale', '#1a1a1a', '#2a4a5a', '#c9a227', { mood: 'stern', height: 1.04, build: 0.7, dirt: 0.3 }) },
+  { id: 'osya', name: 'Мальчишка Ося', x: 795, z: 53, yaw: Math.PI / 2, town: 'gora', talk: true,
+    look: L('m', 2, 'Hair_Buzzed', '#3a2a1a', '#6a4a3a', '#a8a080', { mood: 'smile', height: 0.82, build: 0.15, dirt: 0.9 }) },
+  // Хутор
+  { id: 'efim', name: 'Пасечник Ефим', x: 847.6, z: 140, yaw: -Math.PI / 2, town: 'hutor', shop: 'efim', at: [844.6, 140], pockets: { honey: 1, caps: 15 },
+    look: L('m', 0, 'Hair_Long', '#b8a888', '#c9b28a', '#5a5040', { mood: 'calm', beard: true, build: 0.7 }) },
+];
+/** Дети и пленники: карманов нет */
+const behind = (d: Dweller, k = 1.0): [number, number] => [d.x - Math.sin(d.yaw) * k, d.z - Math.cos(d.yaw) * k];
+const front = (d: Dweller, k = 1.2): [number, number] => [d.x + Math.sin(d.yaw) * k, d.z + Math.cos(d.yaw) * k];
+
+export const PLACE_NPCS: Npc[] = DWELLERS.map(d => ({ id: d.id, name: d.name, x: d.x, z: d.z, yaw: d.yaw, stages: SURF_ST, look: d.look, town: d.town, show: d.show, gone: d.gone }));
+
+type PlaceUse = Interactable
+export const PLACE_INTERACT: PlaceUse[] = [
+  ...DWELLERS.flatMap(d => {
+    const out: PlaceUse[] = [];
+    if (d.talk) out.push({ id: `talk_${d.id}`, name: d.name, x: d.x, z: d.z, r: 2.2, hold: 0, npc: d.id, stages: SURF_ST, needs: d.show, place: true, town: d.town });
+    if (d.shop) { const [x, z] = d.at ?? front(d); out.push({ id: `shop_${d.shop}`, name: d.name, x, z, r: 1.8, hold: 0, shop: d.shop, stages: SURF_ST, needs: d.show, place: true, town: d.town }); }
+    if (d.pockets) { const [x, z] = behind(d); out.push({ id: `pocket_${d.id}`, name: `Обчистить карманы: ${d.name}`, x, z, r: 0.9, hold: 2.5, stages: SURF_ST, needs: d.show, place: true, town: d.town }); }
+    return out;
+  }),
+  // клетки на Колесе: Взлом 25 — тихо; без навыка — сбить замок (громко: гарнизон поднимается)
+  { id: 'cage_senka', name: 'Клетка: Сенька', x: 314, z: -20, r: 1.6, hold: 3, skill: ['Взлом', 25], fallback: { hold: 8, label: 'Сбить замок прикладом', alarm: true }, stages: SURF_ST, place: true, gone: 'freed_senka' },
+  { id: 'cage_rita', name: 'Клетка: торговка Рита', x: 314, z: 20, r: 1.6, hold: 3, skill: ['Взлом', 25], fallback: { hold: 8, label: 'Сбить замок прикладом', alarm: true }, stages: SURF_ST, place: true, gone: 'freed_rita' },
+  // колодец желаний: бросить крышку
+  { id: 'wish_well', name: 'Бросить крышку в колодец', x: 325, z: 114.6, r: 1.4, hold: 1, stages: SURF_ST, place: true },
+];
+
+/** Что лежит в карманах (у каждого игрока — своя попытка) */
+export const POCKETS: Record<string, Record<string, number>> = Object.fromEntries(DWELLERS.filter(d => d.pockets).map(d => [`pocket_${d.id}`, d.pockets!]));
+export const dwellerOf = (useId: string) => DWELLERS.find(d => useId === `pocket_${d.id}` || useId === `talk_${d.id}` || (d.shop && useId === `shop_${d.shop}`));
+
+// ——— контейнеры: свои у каждого игрока; owner — чужое (кража на глазах — розыск), lock — навык или ключ, needs — флаг ———
+export const PLACE_CONTAINERS: Container[] = [
+  // Сухой Ключ
+  { id: 'k_barn', name: 'Амбарные закрома', x: 284, z: 97.4, items: { stew: 4, water: 4, cloth: 6, wood: 10, caps: 30 }, owner: 'klyuch', lock: ['Взлом', 40], key: 'barn_key' },
+  { id: 'k_elder', name: 'Сундук старосты', x: 337.5, z: 126.2, items: { caps: 80, stim: 1, ammo44: 12, pins: 3 }, owner: 'klyuch', lock: ['Взлом', 30] },
+  { id: 'k_luka', name: 'Погреб Луки', x: 302, z: 98.6, items: { venison: 2, water: 3, caps: 25, glue: 1 }, owner: 'klyuch' },
+  { id: 'k_mitrich', name: 'Сундучок Митрича', x: 322, z: 98.6, items: { tube_radio: 1, cola: 2, clock: 1 }, owner: 'klyuch' },
+  { id: 'k_senka', name: 'Сундук Сеньки', x: 348, z: 98.6, items: { caps: 15, bandage: 2, pins: 2 }, owner: 'klyuch' },
+  // Колесо
+  { id: 'w_king', name: 'Сундук Короля Покрышек', x: 305.6, z: 8, items: { caps: 200, smg: 1, ammo10: 60, stim: 3, chem: 4 }, lock: ['Взлом', 50], key: 'king_key' },
+  { id: 'w_crate1', name: 'Рейдерский ящик', x: 343, z: -4.8, items: { ammo10: 24, shell12: 8, stew: 2 } },
+  { id: 'w_crate2', name: 'Ящик с хабаром', x: 328, z: 13.2, items: { caps: 40, pipe: 1, toaster: 1, cola: 1 } },
+  // Гора Мусора
+  { id: 'g_vintik', name: 'Инструментальный ящик Винтика', x: 743.4, z: 50.6, items: { elec: 2, spring: 3, ammo10: 30 }, owner: 'gora' },
+  { id: 'g_klepa', name: 'Жестянка Клёпы', x: 758.4, z: 50.6, items: { caps: 40, fuse: 2, copper: 3 }, owner: 'gora' },
+  { id: 'g_clinic', name: 'Аптечный шкаф', x: 754, z: 78.4, items: { stim: 3, bandage: 4, chem: 2 }, owner: 'gora', lock: ['Взлом', 25] },
+  { id: 'g_bar', name: 'Касса «Шестерёнки»', x: 788.6, z: 79, items: { caps: 90, cola: 2 }, owner: 'gora' },
+  { id: 'g_safe', name: 'Сейф Головы', x: 815.6, z: 82.4, items: { caps: 150, ammo556: 30, elec: 2, stim: 2 }, owner: 'gora', lock: ['Взлом', 45], key: 'safe_key' },
+  { id: 'g_home', name: 'Шкафчик в контейнере', x: 735, z: 86.4, items: { cola: 1, stew: 1, caps: 12 }, owner: 'gora' },
+  { id: 'g_pile', name: 'Склон Горы (хлам)', x: 805, z: 38, items: { steel: 6, screw: 4, spring: 2, plastic: 3, copper: 2 } },
+  // Тихая Гавань
+  { id: 'h_tr1', name: 'Шкафчик в трейлере', x: 666, z: 134, items: { cola: 1, stew: 2, caps: 20 } },
+  { id: 'h_tr2', name: 'Бардачок трейлера', x: 674, z: 137, items: { ammo10: 12, pins: 2, clock: 1 } },
+  { id: 'h_tr3', name: 'Шкафчик в трейлере', x: 688, z: 134, items: { bandage: 2, rags: 2, phone: 1 } },
+  { id: 'h_rita', name: 'Тайник Риты', x: 700, z: 137, items: { caps: 120, hunting: 1, ammo308: 10, stim: 2 }, needs: 'freed_rita' },
+  // «Буревестник»
+  { id: 'z_safe', name: 'Сейф с электронным замком', x: 821, z: -28.2, items: { caps: 120, elec: 3, servo: 1, stim: 2, rifle: 1 }, lock: ['Наука', 35] },
+  { id: 'z_cargo1', name: 'Грузовой контейнер «Купол-Строй»', x: 797.6, z: -26, items: { steel: 8, screw: 6, servo: 1 } },
+  { id: 'z_cargo2', name: 'Грузовой контейнер «Купол-Строй»', x: 829.6, z: -52, items: { chem: 4, glue: 2, elec: 2, stew: 3 } },
+  // Застава Хмыря
+  { id: 'hm_crate', name: 'Ящик Хмыря', x: 666.4, z: 42.8, items: { caps: 60, ammo10: 24, sawnoff: 1, shell12: 12 } },
+  // Хутор
+  { id: 'hu_store', name: 'Кладовая пасечника', x: 860.6, z: 149.4, items: { honey: 4, caps: 40, ammo308: 10 }, owner: 'hutor', lock: ['Взлом', 20] },
+];
+
+/** Гарнизоны и ополчение: группы как у зверей (Fauna WILD). town — ополчение (мирное, пока нет розыска); respawn 0 — один раз */
+export const PLACE_WILD: { id: string; type: string; at: [number, number][]; respawn: number; town?: Town }[] = [
+  { id: 'klyuch_guard', type: 'militia', at: [[296, 108.6], [377, 114], [338, 117.6]], respawn: 600, town: 'klyuch' },
+  { id: 'gora_guard', type: 'militia', at: [[729.6, 53], [729.6, 67], [826.4, 53], [770, 64]], respawn: 600, town: 'gora' },
+  { id: 'hutor_guard', type: 'militia', at: [[842, 132]], respawn: 600, town: 'hutor' },
+  { id: 'wheel_gate', type: 'raider_smg', at: [[354, -5], [354, 5]], respawn: 900 },
+  { id: 'wheel_in', type: 'raider', at: [[338, 9], [326, -8]], respawn: 900 },
+  { id: 'wheel_shot', type: 'raider_shot', at: [[320, 6], [332, -12]], respawn: 900 },
+  { id: 'wheel_pipe', type: 'raiderb', at: [[316, -12], [340, 18]], respawn: 900 },
+  { id: 'wheel_tower', type: 'raider_tower', at: TOWERS, respawn: 900 },
+  { id: 'wheel_king', type: 'tireking', at: [[311, 0]], respawn: 0 },
+  { id: 'harbor', type: 'ghoul', at: [[676, 141], [684, 143], [680, 147], [669, 146], [693, 146]], respawn: 400 },
+  { id: 'zep_s', type: 'sentry', at: [[800, -22], [826, -20]], respawn: 900 },
+  { id: 'zep_d', type: 'drone', at: [[810, -18], [822, -52]], respawn: 600 },
+  { id: 'zep_l', type: 'loader', at: [[836, -36]], respawn: 900 },
+  { id: 'hmyr', type: 'raider', at: [[660, 44], [659, 51]], respawn: 600 },
+  { id: 'hmyr_s', type: 'raider_rifle', at: [[669, 34]], respawn: 600 },
+  { id: 'hmyr_b', type: 'raider_shot', at: [[663, 48]], respawn: 600 },
+];
+/** Группы Колеса — их поднимает тревога у клеток */
+export const WHEEL_GROUPS = PLACE_WILD.filter(g => g.id.startsWith('wheel')).map(g => g.id);
+
+// ——— диалоги жителей ———
+/** Штраф старосте: общий кусок для трёх поселений */
+const wanted = (who: string, text: string, fine: number, req: number): Record<string, DlgNode> => ({
+  wanted: { who, text, options: [
+    { text: `[Заплатить ${fine} крышек] Виноваты. Вот.`, pay: fine, ok: 'paid' },
+    { text: 'Это недоразумение — мы же вам помогаем!', check: { skill: 'Красноречие', req }, ok: 'talked', fail: 'nope' },
+    { text: 'Ещё посмотрим.', ok: 'threat' },
+  ] },
+  paid: { who, text: 'Ладно. Забыто. Ополчение опустит стволы. Но я за вами смотрю.', end: 'fine' },
+  talked: { who, text: '…Может, и недоразумение. Скажу своим, чтоб не стреляли. В последний раз.', end: 'fine' },
+  nope: { who, text: 'Языком чесать — не крышки платить. Проваливайте, пока целы.', end: 'bye' },
+  threat: { who, text: 'Посмотрим. Только смотреть будете через прицел ополченца.', end: 'bye' },
+  broke: { who, text: 'Пустые карманы? Тогда и чужие не трогайте.', end: 'bye' },
+});
+export const PLACE_DIALOGS: Record<string, Record<string, DlgNode>> = {
+  agafya: {
+    start: { who: 'Староста Агафья', text: 'Путники? Да ещё в синем. Воду пейте, кур не трогайте — кур у нас нет, но всё равно не трогайте. Чего надо?', options: [
+      { text: 'Что это за место?', ok: 'about' },
+      { text: 'Говорят, у вас беда.', ok: 'senka' },
+      { text: 'Ничего. Хорошего дня.', ok: 'bye' },
+    ] },
+    about: { who: 'Староста Агафья', text: 'Сухой Ключ. Колодец без воды да три грядки. Живём тихо, пока рейдеры с Колеса не придут за «налогом». Лука торгует, Митрич болтает, я за всех отвечаю.', options: [
+      { text: 'А что за Колесо?', ok: 'wheel' },
+      { text: 'Понятно.', ok: 'bye' },
+    ] },
+    wheel: { who: 'Староста Агафья', text: 'Логово к северу отсюда, по тропе: стена из машин и покрышек. Главный там — Король Покрышек, сидит на троне из шин, ключ от сундука на шее носит. Голова Гайка с Горы Мусора за его голову крышки обещала.', options: [
+      { text: 'Учтём.', ok: 'bye' },
+    ] },
+    senka: { who: 'Староста Агафья', text: 'Внука моего, Сеньку, рейдеры увели — за недоимку. Держат в клетке на Колесе. Вытащите мальчишку — отдам, что скопила.', options: [
+      { text: 'Вытащим.', ok: 'senka_ok' },
+      { text: 'Не наше дело.', ok: 'bye' },
+    ] },
+    senka_ok: { who: 'Староста Агафья', text: 'Храни вас Ключ. Клетки у них в западном углу. Замок хлипкий, но если бить — сбежится вся банда.', end: 'senka_job' },
+    senka_back: { who: 'Староста Агафья', text: 'Сенька дома! Живой, только тощий. Вот, берите: сто двадцать крышек и стимулятор. Больше нет, хоть режьте.', end: 'senka_reward' },
+    bye: { who: 'Староста Агафья', text: 'Ступайте. И в колодец не плюйте — он и так сухой.', end: 'bye' },
+    ...wanted('Староста Агафья', 'Вы! Мне всё про вас рассказали. Воров в Ключе не жалуют: штраф — сто крышек, или ополченцы проводят вас за околицу. Насовсем.', TOWNS.klyuch.fine, 50),
+  },
+  mitrich: {
+    start: { who: 'Дед Митрич', text: 'А, синенькие! Знаете, почему колодец зовут Сухим Ключом? Воды в нём нет с позапрошлой войны. А мы всё равно черпаем. Из принципа.', options: [
+      { text: 'Что слышно в округе?', ok: 'rumors' },
+      { text: 'Бывай, дед.', ok: 'bye' },
+    ] },
+    rumors: { who: 'Дед Митрич', text: 'Король Покрышек ключ от сундука на шее носит, на верёвочке. В Тихой Гавани, в трейлерах, живут гули: мирные, пока не проголодаются. А на востоке с неба упал дирижабль «Буревестник», железные сторожа до сих пор его стерегут.', options: [
+      { text: 'Дирижабль?', ok: 'zep' },
+      { text: 'Спасибо.', ok: 'bye' },
+    ] },
+    zep: { who: 'Дед Митрич', text: 'Купол-Строевский. Летел, гудел, упал. В гондоле, говорят, сейф с электрическим замком: учёному человеку сам откроется. А ещё на дороге к Горе Мусора — застава Хмыря. Хмырь берёт пошлину. Свинцом.', options: [
+      { text: 'Учтём.', ok: 'bye' },
+    ] },
+    bye: { who: 'Дед Митрич', text: 'Заходите. Я тут всегда. Мне идти некуда.', end: 'bye' },
+  },
+  senka: {
+    start: { who: 'Сенька', text: 'Спасибо, что вытащили! Король там орал про какую-то «налоговую реформу». Бабушка вам что-то приготовила, зайдите к ней.', end: 'bye' },
+  },
+  gaika: {
+    start: { who: 'Голова Гайка', text: 'Добро пожаловать на Гору Мусора, единственный город, который сам себя собрал. Правило одно: чужое не трогать. Остальное обсудим.', options: [
+      { text: 'Что у вас есть?', ok: 'about' },
+      { text: 'Кто такой Король Покрышек?', ok: 'king' },
+      { text: 'Пока.', ok: 'bye' },
+    ] },
+    about: { who: 'Голова Гайка', text: 'Винтик продаёт и чинит стволы, Клёпа — хлам, Бинт штопает, у Люси в «Шестерёнке» наливают. Тронете чужое — ополчение дважды не спрашивает.', options: [{ text: 'Понял.', ok: 'bye' }] },
+    king: { who: 'Голова Гайка', text: 'Сидит в Колесе, южнее Сухого Ключа. Его ребята сожгли наш обоз. Принесёте весть, что Король больше не король, — двести крышек из городской кассы.', options: [
+      { text: 'Берёмся.', ok: 'king_ok' },
+      { text: 'Подумаем.', ok: 'bye' },
+    ] },
+    king_ok: { who: 'Голова Гайка', text: 'Вот и славно. Только не лезьте в ворота в лоб: у них вышки по углам и стрелки на них.', end: 'king_job' },
+    bounty: { who: 'Голова Гайка', text: 'Говорят, трон на Колесе опустел. Город держит слово: двести крышек. И выпейте у Люси за счёт города.', end: 'king_bounty' },
+    bye: { who: 'Голова Гайка', text: 'Не трогайте чужого — и живите сколько влезет.', end: 'bye' },
+    ...wanted('Голова Гайка', 'Воры в моём городе? Штраф — сто пятьдесят крышек. Или будете объясняться с ополчением.', TOWNS.gora.fine, 60),
+  },
+  osya: {
+    start: { who: 'Мальчишка Ося', text: 'Дядь, дай крышку! Ну дай. Я за это кое-что знаю.', options: [
+      { text: '[Дать 5 крышек] Держи.', pay: 5, ok: 'tip' },
+      { text: 'Иди играй.', ok: 'bye' },
+    ] },
+    tip: { who: 'Мальчишка Ося', text: 'Винтик после обеда спит прямо за прилавком, спиной к улице. А у Головы ключ от сейфа в кармане, она его щупает, когда врёт. Я ничего не говорил!', end: 'bye' },
+    bye: { who: 'Мальчишка Ося', text: 'Жадина-говядина!', end: 'bye' },
+    broke: { who: 'Мальчишка Ося', text: 'Сами без крышек? Эх, синие…', end: 'bye' },
+  },
+  efim: {
+    start: { who: 'Пасечник Ефим', text: 'Пчёлы злые, я добрый. Мёд будете?', end: 'bye' },
+    bye: { who: 'Пасечник Ефим', text: 'Мёд от всех хворей. Кроме пули.', end: 'bye' },
+    ...wanted('Пасечник Ефим', 'Вы у меня мёд таскали! Восемьдесят крышек — и забудем. Иначе сын стреляет без предупреждения.', TOWNS.hutor.fine, 40),
+  },
+  // торговый обоз (случайное событие): поторговать, отнять груз или разойтись
+  convoy: {
+    start: { who: 'Обозник Савва', text: 'Обоз «Медный путь». Торгуем, не грабим. Пока что. Чего изволите?', options: [
+      { text: 'Покажи товар.', ok: 'trade' },
+      { text: 'Отдавай груз, и разойдёмся живыми.', check: { skill: 'Красноречие', req: 45 }, ok: 'yield', fail: 'fight' },
+      { text: '[Хрустнуть пальцами] Груз — нам.', check: { skill: 'СИЛ', req: 7 }, ok: 'yield', fail: 'fight' },
+      { text: 'Счастливого пути.', ok: 'bye' },
+    ] },
+    trade: { who: 'Обозник Савва', text: 'Вот это разговор. Смотрите, только руками не трогайте.', end: 'convoy_trade' },
+    yield: { who: 'Обозник Савва', text: 'Ладно, ладно! Забирайте тюк, жизнь дороже. Ребята, уходим!', end: 'convoy_yield' },
+    fight: { who: 'Обозник Савва', text: 'Ах вот вы как. Охрана, к бою!', end: 'convoy_fight' },
+    bye: { who: 'Обозник Савва', text: 'И вам не хворать.', end: 'bye' },
+  },
+};
+/** Что достаётся за ограбленный без боя обоз */
+export const CONVOY_PACK = { caps: 120, stim: 2, ammo556: 30, chem: 3, elec: 2, copper: 4 };
+/** Шанс обчистить карманы: Проворство, присевшему легче */
+export const pocketChance = (agility: number, crouch: boolean) => Math.max(0.1, Math.min(0.95, 0.35 + agility / 100 + (crouch ? 0.25 : 0)));
+/** Свидетели: жители видят на 12 м (присевшего — на 6), ополчение — на 16 м (присевшего — на 8) */
+export const WITNESS = { npc: 12, npcCrouch: 6, guard: 16, guardCrouch: 8 };

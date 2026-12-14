@@ -95,6 +95,12 @@ function humanLook(id: number, type: string): Look {
   if (type === 'hvat') return { sex: 'm', skin: SKIN_TONES[2], hair: 'Hair_Buzzed', hairColor: '#3b2416', beard: true, suit: '#2a3340', trim: '#c9a227', num: '01', height: 1.06, build: 1, dirt: 0.2 };
   // рейдеры пустоши (M4): рваная кожа и ржавчина, без номера убежища; Шипастый — громила с бородой
   if (type === 'spiky') return { sex: 'm', skin: SKIN_TONES[3], hair: 'Hair_Long', hairColor: '#1a1008', beard: true, suit: '#3a2418', trim: '#8a8a8a', num: '', height: 1.1, build: 1, dirt: 0.9 };
+  // ополчение поселений: латаные куртки, повязка цвета поселения; Король Покрышек — громила; обоз — торговец и охрана
+  if (type === 'militia') return { sex: id % 3 === 1 ? 'f' : 'm', skin: SKIN_TONES[(id * 3) % 7], hair: id % 3 === 1 ? 'Hair_BuzzedFemale' : ['Hair_SimpleParted', 'Hair_Buzzed'][id % 2], hairColor: ['#3a2a1a', '#6a4a2a', '#1c1410'][id % 3],
+    beard: id % 4 === 0, suit: ['#5a5a3a', '#4a5a4a', '#6a5a3a'][id % 3], trim: '#c9a227', num: '', height: 0.97 + (id % 4) * 0.02, build: 0.5 + (id % 3) * 0.15, dirt: 0.5 };
+  if (type === 'tireking') return { sex: 'm', skin: SKIN_TONES[4], hair: '', hairColor: '#1a1008', beard: true, suit: '#1a1816', trim: '#d8a624', num: '', height: 1.14, build: 1, dirt: 0.8 };
+  if (type === 'convoy_trader') return { sex: 'm', skin: SKIN_TONES[1], hair: 'Hair_Long', hairColor: '#8a7a6a', beard: true, suit: '#7a5a3a', trim: '#4a8a8a', num: '', height: 1, build: 0.7, dirt: 0.5 };
+  if (type === 'convoy_guard') return { sex: id % 2 ? 'f' : 'm', skin: SKIN_TONES[(id * 5) % 7], hair: id % 2 ? 'Hair_BuzzedFemale' : 'Hair_Buzzed', hairColor: '#2a1a10', beard: false, suit: '#3a4a5a', trim: '#4a8a8a', num: '', height: 1, build: 0.7, dirt: 0.4 };
   if (type.startsWith('raider')) return { sex: id % 3 === 0 ? 'f' : 'm', skin: SKIN_TONES[(id * 5) % 7], hair: ['Hair_Long', id % 3 === 0 ? 'Hair_BuzzedFemale' : 'Hair_Buzzed', ''][id % 3], hairColor: ['#1c1410', '#8a3a1a', '#d8c08a'][id % 3],
     beard: id % 3 !== 0 && id % 2 === 0, suit: ['#4a3424', '#3a3a2a', '#5a2a1a'][id % 3], trim: ['#7a6a4a', '#a83a20', '#2a2a2a'][(id + 1) % 3], num: '', height: 0.96 + (id % 5) * 0.02, build: 0.3 + (id % 4) * 0.2, dirt: 0.75 };
   return { sex: id % 4 === 0 ? 'f' : 'm', skin: SKIN_TONES[(id * 3) % 6], hair: id % 4 === 0 ? 'Hair_BuzzedFemale' : 'Hair_Buzzed', hairColor: '#1c1410', beard: false,
@@ -129,7 +135,7 @@ function Enemy({ id }: { id: number }) {
   const [targeted, setTargeted] = useState(false);
   useFrame((_, dt) => {
     const v = net.enemies.get(id)?.view; if (!v || !g.current) return;
-    g.current.position.set(v.x, slabAt(v.x, v.z), v.z);
+    g.current.position.set(v.x, slabAt(v.x, v.z) + (human ? def?.fly ?? 0 : 0), v.z);
     if (last.current && dt > 0) speed.current = THREE.MathUtils.lerp(speed.current, Math.hypot(v.x - last.current.x, v.z - last.current.z) / dt, 1 - Math.exp(-dt * 8));
     if (last.current && dt > 0 && v.state !== ES.Dead) { const k = 1 - Math.exp(-dt * 10); vel.current[0] += ((v.x - last.current.x) / dt - vel.current[0]) * k; vel.current[1] += ((v.z - last.current.z) / dt - vel.current[1]) * k; }
     last.current = { x: v.x, z: v.z };

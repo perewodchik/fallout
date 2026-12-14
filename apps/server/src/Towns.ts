@@ -1,0 +1,230 @@
+// Места пустоши (M6.5): кражи и розыск в поселениях, карманы, замки, клетки на Колесе, колодец желаний, задания старост,
+// торговый обоз на дороге. Данные — packages/shared/src/places.ts; документы — docs/systems/crime.md, docs/locations/*.md
+import { ENEMIES, ES, PS, DWELLERS, TOWNS, POCKETS, PLACE_DIALOGS, PLACE_WILD, WHEEL_GROUPS, SHOPS, CONVOY_PACK, WITNESS, ITEMS, wantedFlag, pocketChance, dwellerOf, levelAt,
+  type Town, type Interactable, type Container } from '@db/shared';
+import type { WorldRoom, Player, Enemy } from './WorldRoom.ts';
+import type { Mission } from './Mission.ts';
+import { valueOf } from './Mission.ts';
+
+const DT = 1 / 30;
+const HOME_FAR = 40;     // м — ополчение без нарушителя ближе этого возвращается на пост
+const FLEE_GONE = 40;    // м — сбежавший обоз исчезает, когда от всех игроков дальше этого
+const guardTag = (t: Town) => `wild:${t}_guard`;
+const TOWN_OF_TAG = new Map(PLACE_WILD.filter(g => g.town).map(g => [`wild:${g.id}`, g.town!]));
+
+export class Towns {
+  /** Обоз, который отдал груз и уходит: id врагов */
+  fleeing = new Set<number>();
+  constructor(private m: Mission, private room: WorldRoom) {}
+
+  wanted(t: Town | undefined) { return !!t && !!this.m.flags[wantedFlag(t)]; }
+  /** Жители, которых сейчас видно (пленники ушли, Сенька дома — только с флагом) */
+  present(d: { show?: string; gone?: string }) { return (!d.show || this.m.flags[d.show]) && !(d.gone && this.m.flags[d.gone]); }
+  guards(t: Town) { return this.room.enemies.filter(e => e.tag === guardTag(t) && e.state !== ES.Dead); }
+
+  /** Кто видит игрока в поселении (кроме жертвы): житель — лицом к нему, ополченец — кругом; присевшего — вдвое ближе */
+  witness(p: Player, t: Town, except = ''): string | null {
+    const r = this.room, c = p.crouch;
+    for (const d of DWELLERS) {
+      if (d.town !== t || d.id === except || !this.present(d)) continue;
+      const dx = p.s.x - d.x, dz = p.s.z - d.z, dist = Math.hypot(dx, dz);
+      if (dist > (c ? WITNESS.npcCrouch : WITNESS.npc) || dist < 1e-3) continue;
+      if ((Math.sin(d.yaw) * dx + Math.cos(d.yaw) * dz) / dist < 0.35) continue;   // за спиной — не видит
+      if (r.los(d.x, d.z, p.s.x, p.s.z)) return d.name;
+    }
+    for (const e of this.guards(t)) {
+      if (!e.passive) continue;
+      const dist = Math.hypot(p.s.x - e.x, p.s.z - e.z);
+      if (dist <= (c ? WITNESS.guardCrouch : WITNESS.guard) && r.los(e.x, e.z, p.s.x, p.s.z)) return e.def.name;
+    }
+    return null;
+  }
+  /** Розыск: ополчение поселения берётся за оружие; снять — штраф или уговор у старосты */
+  setWanted(t: Town, who: string) {
+    const f = wantedFlag(t);
+    for (const e of this.guards(t)) { e.passive = false; e.alert = Math.max(e.alert, 10); }
+    if (this.m.flags[f]) return;
+    this.m.flags[f] = true;
+    this.m.say(who, ['Вор! Держи вора!', 'Ах вы ж… Ополчение, сюда!', 'Руки прочь! Караул!'][Math.floor(Math.random() * 3)]);
+    this.room.fx.push({ k: 'deny', id: 'crime', text: `Розыск: ${TOWNS[t].name}. Ополчение стреляет. Штраф — у старосты` });
+    this.m.sync();
+  }
+  clearWanted(t: Town) {
+    delete this.m.flags[wantedFlag(t)];
+    for (const e of this.guards(t)) { e.passive = true; e.alert = 0; e.target = ''; e.state = ES.Idle; }
+    this.m.sync();
+  }
+
+  // ——— контейнеры: чужое, запертое, тайное ———
+  /** Можно ли открыть контейнер. Строка — отказ; '' — можно (и кража засчитана, если видели) */
+  container(p: Player, c: Container): string {
+    if (c.needs && !this.m.flags[c.needs]) return 'нечего искать';
+    if (c.lock && !(c.key && p.inv[c.key])) {
+      const [sk, req] = c.lock, v = valueOf(p, sk);
+      if (v < req) return `Заперто: нужно ${sk} ${req}${c.key ? ` или ${ITEMS[c.key]?.name ?? 'ключ'}` : ''} (у ${p.name} — ${v})`;
+    }
+    if (c.owner) { const w = this.witness(p, c.owner); if (w) this.setWanted(c.owner, w); }
+    return '';
+  }
+
+  // ——— взаимодействия мест ———
+  /** Перехват E у точек мест: true — обработано здесь */
+  use(p: Player, it: Interactable): boolean {
+    if (!it.place) return false;
+    const r = this.room, deny = (text: string) => { r.fx.push({ k: 'deny', id: it.id, text }); return true; };
+    if (it.shop) {
+      const shop = SHOPS[it.shop];
+      if (!this.wanted(shop?.town)) return false;
+      const d = dwellerOf(it.id);
+      if (d && d.id === TOWNS[shop.town!].elder) { this.m.openDialog(p, d.id); return true; }   // староста-торговец (Ефим) — сразу о штрафе
+      return deny(`Воров не обслуживаем. Штраф — старосте: ${TOWNS[shop.town!].name}`);
+    }
+    if (it.id.startsWith('pocket_')) {
+      if (p.looted.has(it.id)) return deny('Карманы уже пусты');
+      p.use = { id: it.id, t: 0, hold: it.hold, how: 'Обчистить карманы' }; return true;
+    }
+    if (it.id.startsWith('cage_')) {
+      const m = this.m.method(p, it)!;
+      p.use = { id: it.id, t: 0, hold: m.hold, how: m.how };
+      if (m.alarm) this.alarmWheel(p);
+      return true;
+    }
+    if (it.id === 'wish_well') {
+      if ((p.inv.caps ?? 0) < 1) return deny('Нет даже крышки');
+      p.use = { id: it.id, t: 0, hold: it.hold, how: '' }; return true;
+    }
+    return false;
+  }
+  /** Бьют замок клетки — на шум сбегается всё Колесо */
+  alarmWheel(p: Player) {
+    for (const e of this.room.enemies) if (WHEEL_GROUPS.some(g => e.tag === `wild:${g}`) && e.state !== ES.Dead) { e.passive = false; e.alert = Math.max(e.alert, 12); }
+    this.m.say(p.name, 'Звон на всё Колесо. Сейчас набегут!');
+  }
+  complete(p: Player, it: Interactable, how: string): boolean {
+    if (!it.place) return false;
+    const r = this.room, f = this.m.flags;
+    if (it.id.startsWith('pocket_')) {
+      const d = dwellerOf(it.id)!;
+      if (Math.random() < pocketChance(valueOf(p, 'Проворство'), p.crouch)) {
+        p.looted.add(it.id); r.give(p, { ...POCKETS[it.id] }, d.name); r.giveXp(10, 'Карманная кража');
+        if (d.town) { const w = this.witness(p, d.town, d.id); if (w) this.setWanted(d.town, w); }
+      } else {
+        r.fx.push({ k: 'deny', id: it.id, text: `${d.name} заметил руку в кармане` });
+        if (d.town) this.setWanted(d.town, d.name);
+      }
+      return true;
+    }
+    if (it.id === 'cage_senka' || it.id === 'cage_rita') {
+      const who = it.id === 'cage_senka' ? 'senka' : 'rita';
+      if (f[`freed_${who}`]) return true;
+      f[`freed_${who}`] = true;
+      r.giveXp(50, who === 'senka' ? 'Освободили Сеньку' : 'Освободили Риту');
+      this.m.say(who === 'senka' ? 'Сенька' : 'Торговка Рита', who === 'senka'
+        ? 'Свобода! Бегу к бабушке в Сухой Ключ — заходите, она отблагодарит!'
+        : 'Ну наконец-то. Открою лавку на Горе Мусора — для вас скидок не обещаю, но товар будет. А в Тихой Гавани, у дальнего трейлера, моя заначка. Берите, заслужили.');
+      this.m.sync(); return true;
+    }
+    if (it.id === 'wish_well') {
+      r.take(p, 'caps', 1);
+      const x = Math.random();
+      if (x < 0.04) { r.give(p, { caps: 30 }, 'колодец'); this.m.say(p.name, 'Из колодца со звоном вылетела горсть крышек. Колодец вернул долг!'); }
+      else if (x < 0.12) { r.give(p, { ammo10: 10 }, 'колодец'); this.m.say(p.name, 'Со дна поднялась ржавая банка с патронами. Странный колодец.'); }
+      else this.m.say(p.name, ['Плюх. Тишина. Желание принято.', 'Крышка звякнула о сухое дно.', 'Где-то внизу кто-то сказал «спасибо». Наверное, эхо.'][Math.floor(Math.random() * 3)]);
+      return true;
+    }
+    return false;
+  }
+
+  // ——— диалоги ———
+  /** С какой реплики начать разговор с жителем (розыск, награды); undefined — не житель мест */
+  startNode(npc: string): string | undefined {
+    const tree = PLACE_DIALOGS[npc]; if (!tree) return undefined;
+    const f = this.m.flags, town = (Object.keys(TOWNS) as Town[]).find(t => TOWNS[t].elder === npc);
+    if (town && f[wantedFlag(town)] && tree.wanted) return 'wanted';
+    if (npc === 'agafya' && f.freed_senka && !f.senka_paid) return 'senka_back';
+    if (npc === 'gaika' && f.kingDead && !f.king_paid) return 'bounty';
+    return 'start';
+  }
+  endDialog(npc: string, end: string, sp: Player | undefined) {
+    const r = this.room, f = this.m.flags;
+    switch (end) {
+      case 'fine': { const t = (Object.keys(TOWNS) as Town[]).find(t => TOWNS[t].elder === npc); if (t) this.clearWanted(t); r.giveXp(10, 'Уладили дело со старостой'); return; }
+      case 'senka_job': f.senka_job = true; this.m.sync(); return;
+      case 'king_job': f.king_job = true; this.m.sync(); return;
+      case 'senka_reward': if (f.senka_paid) return; f.senka_paid = true; if (sp) r.give(sp, { caps: 120, stim: 1 }, 'Староста Агафья'); r.giveXp(100, 'Сенька дома'); this.m.sync(); return;
+      case 'king_bounty': if (f.king_paid) return; f.king_paid = true; if (sp) r.give(sp, { caps: 200 }, 'Голова Гайка'); r.giveXp(100, 'Награда за Короля'); this.m.sync(); return;
+      case 'convoy_trade': if (sp && this.convoyHere()) { sp.client?.send('panel', { kind: 'shop', id: 'convoy' }); this.m.eco.sendShop(sp, 'convoy'); } return;
+      case 'convoy_yield': this.convoyYield(); return;
+      case 'convoy_fight': this.convoyFight(); return;
+    }
+  }
+
+  // ——— торговый обоз (событие 'convoy') ———
+  convoyHere() { return this.m.events.ev?.kind === 'convoy' && this.convoy().length > 0; }
+  convoy() { return this.room.enemies.filter(e => e.tag === 'ev' && e.state !== ES.Dead && !this.fleeing.has(e.id)); }
+  convoyPos(): [number, number] | null {
+    const t = this.room.enemies.find(e => e.tag === 'ev' && e.def.id === 'convoy_trader' && e.state !== ES.Dead), ev = this.m.events.ev;
+    return t ? [t.x, t.z] : ev ? [ev.x, ev.z] : null;
+  }
+  /** Обоз на привале: обозник и охрана — мирные, пока их не тронуть */
+  spawnConvoy(x: number, z: number) {
+    const r = this.room, [, k] = r.scale();
+    const add = (type: string, ex: number, ez: number) => { const e = r.spawnAt(ENEMIES[type], ex, ez, { passive: true }); e.tag = 'ev'; };
+    add('convoy_trader', x + 1.6, z);
+    for (let i = 0; i < Math.max(2, Math.round(2 * k)); i++) add('convoy_guard', x - 1.5 + Math.cos(i * 2.3) * 3, z + Math.sin(i * 2.3) * 3);
+  }
+  /** Отдали груз без боя: тюк на землю, обоз уходит */
+  convoyYield() {
+    const r = this.room, ev = this.m.events.ev; if (!ev || ev.kind !== 'convoy') return;
+    r.drops.push({ id: r.nextDropId++, x: ev.x, z: ev.z, items: { ...CONVOY_PACK } }); r.sendDrops();
+    for (const e of this.convoy()) { this.fleeing.add(e.id); e.passive = true; }
+    r.giveXp(50, 'Обоз отдал груз');
+    this.m.events.end('Тюк на земле, обоз — к горизонту. Савва оглядывается и плюёт.', 'Пустошь');
+  }
+  convoyFight() {
+    for (const e of this.convoy()) { e.passive = false; e.alert = Math.max(e.alert, 10); }
+    this.m.say('Обозник Савва', 'Ну, синие, сами напросились!');
+  }
+
+  // ——— события боя ———
+  onEnemyHurt(e: Enemy) {
+    if (!e.passive) return;
+    const t = TOWN_OF_TAG.get(e.tag);
+    if (t) { this.setWanted(t, e.def.name); return; }
+    if (e.tag === 'ev' && this.m.events.ev?.kind === 'convoy' && !this.fleeing.has(e.id)) this.convoyFight();
+  }
+  onEnemyKilled(e: Enemy) {
+    this.fleeing.delete(e.id);
+    if (e.def.id === 'tireking' && !this.m.flags.kingDead) {
+      this.m.flags.kingDead = true;
+      this.m.say('Король Покрышек', 'Моё… Колесо…');
+      this.room.giveXp(150, 'Король Покрышек повержен'); this.m.sync();
+    }
+    if (e.tag === 'ev' && this.m.events.ev?.kind === 'convoy' && !this.convoy().length) {
+      this.room.giveXp(40, 'Разграбили обоз');
+      this.m.events.end('Обоз «Медный путь» больше никуда не едет.', 'Пустошь');
+    }
+  }
+
+  update() {
+    const r = this.room, ps = [...r.players.values()].filter(p => p.state === PS.Ok && levelAt(p.s.x) === 4);
+    const nearest = (x: number, z: number) => Math.min(Infinity, ...ps.map(p => Math.hypot(p.s.x - x, p.s.z - z)));
+    // ополчение: никого рядом — назад на пост; розыск снят — снова мирные
+    for (const e of r.enemies) {
+      const t = TOWN_OF_TAG.get(e.tag); if (!t || e.state === ES.Dead) continue;
+      if (!this.wanted(t) && !e.passive) { e.passive = true; e.alert = 0; }
+      const [hx, hz] = e.home, away = Math.hypot(e.x - hx, e.z - hz);
+      if ((e.passive || nearest(e.x, e.z) > HOME_FAR) && away > 0.8) {
+        const [wx, wz] = r.waypoint(e, hx, hz); r.moveEnemy(e, wx, wz, e.def.speed * 0.6); e.yaw = Math.atan2(wx - e.x, wz - e.z); e.state = ES.Chase;
+      }
+    }
+    // обоз уходит прочь от отряда и пропадает за горизонтом
+    for (const e of r.enemies) {
+      if (!this.fleeing.has(e.id) || e.state === ES.Dead) continue;
+      const near = ps.reduce<Player | null>((b, p) => !b || Math.hypot(p.s.x - e.x, p.s.z - e.z) < Math.hypot(b.s.x - e.x, b.s.z - e.z) ? p : b, null);
+      if (!near || Math.hypot(near.s.x - e.x, near.s.z - e.z) > FLEE_GONE) { r.enemies = r.enemies.filter(o => o !== e); this.fleeing.delete(e.id); continue; }
+      let dx = e.x - near.s.x, dz = e.z - near.s.z; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
+      r.moveEnemy(e, e.x + dx * 3, e.z + dz * 3, e.def.speed * 0.8); e.yaw = Math.atan2(dx, dz); e.state = ES.Chase;
+    }
+  }
+}

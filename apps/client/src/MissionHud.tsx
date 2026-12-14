@@ -27,6 +27,8 @@ export function interactHidden(it: Interactable): boolean {
   if (it.id === 'tape2' && f.tape2) return true;
   if (it.id.startsWith('leak_') && (!f.mayorJob || f.mayorDone)) return true;
   if (net.base.piles.includes(it.id)) return true;
+  // места пустоши (M6): житель ещё не пришёл (needs), пленник уже свободен (gone), карманы уже пусты
+  if (it.place) { if (it.needs && !f[it.needs]) return true; if (it.gone && f[it.gone]) return true; if (it.id.startsWith('pocket_') && net.inv.looted.includes(it.id)) return true; }
   if (it.id === 'event') {
     const ev = net.quest.ev; if (!ev || !EVENTS[ev.kind].use) return true;
     it.x = ev.x; it.z = ev.z; it.name = ev.name;
@@ -57,7 +59,13 @@ export function nearLoot(): { id: string; name: string } | null {
   let best: { id: string; name: string } | null = null, bd = LOOT_RADIUS;
   // свой шкафчик в комнате жилого уровня (чужие — тоже видно, сервер ответит «не ваша комната»)
   for (const l of ROOM_LOCKERS) { if (net.inv.looted.includes(l.id)) continue; const d = Math.hypot(net.me.x - l.x, net.me.z - l.z); if (d < bd) { bd = d; best = { id: l.id, name: l.name + (ROOM_LOCKERS[mySlot()]?.id === l.id ? ' (ваш)' : ' (напарника)') }; } }
-  for (const c of CONTAINERS) { if (net.inv.looted.includes(c.id)) continue; const d = Math.hypot(net.me.x - c.x, net.me.z - c.z); if (d < bd) { bd = d; best = { id: c.id, name: c.name }; } }
+  for (const c of CONTAINERS) {
+    if (net.inv.looted.includes(c.id) || (c.needs && !net.quest.flags[c.needs])) continue;
+    const d = Math.hypot(net.me.x - c.x, net.me.z - c.z); if (d >= bd) continue;
+    // чужое и запертое — видно в подсказке: кража на глазах — розыск, замок — навык или ключ
+    const lock = c.lock && !(c.key && (net.inv.items[c.key] ?? 0) > 0) ? ` (заперто: ${c.lock[0]} ${c.lock[1]}${c.key ? ' или ключ' : ''})` : c.key && (net.inv.items[c.key] ?? 0) > 0 ? ' (есть ключ)' : '';
+    bd = d; best = { id: c.id, name: c.name + lock + (c.owner ? ' · чужое' : '') };
+  }
   for (const [id, x, z] of net.drops) { const d = Math.hypot(net.me.x - x, net.me.z - z); if (d < bd) { bd = d; best = { id: `drop:${id}`, name: 'сумка' }; } }
   return best;
 }

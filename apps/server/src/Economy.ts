@@ -21,6 +21,7 @@ export class Economy {
   }
   shopNear(p: Player, shop: string) {
     if (shop === 'robot') return this.m.events.near(p, 'robot');
+    if (shop === 'convoy') { const at = this.m.towns.convoyPos(); return this.m.towns.convoyHere() && !!at && Math.hypot(p.s.x - at[0], p.s.z - at[1]) < 5; }
     return near(p, `shop_${shop}`);
   }
   sendShop(p: Player, shop: string) {

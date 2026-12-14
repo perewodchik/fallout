@@ -4,6 +4,7 @@ import { useUI } from './store';
 import { net } from './net';
 import { locked, onKey } from './input';
 import { Compass } from './Compass';
+import { PlaceBanner } from './Places';
 import { Pause, modalOpen } from './Pause';
 import { Chat, KlodRow } from './chat';
 import { TargetBar } from './TargetBar';
@@ -72,6 +73,7 @@ export function Overlay() {
       <div className={`hurt${now - hurtAt < 350 ? ' on' : ''}`} />
       <div className={`pulsefx${v.pulse || (combatUI.pulseTarget >= 0 && now < combatUI.pulseUntil) ? ' on' : ''}`} />
       {now - combatUI.syncAt < 1600 && <div className="banner">СИНХРОННЫЙ ЗАЛП</div>}
+      <PlaceBanner />
       {combatUI.loading && <><div className="ridefade" /><div className="ridelabel mid">УБЕЖИЩЕ 67<br /><small>прогреваем лампы…</small></div></>}
       {combatUI.ride && <><div className="ridefade" style={{ opacity: combatUI.fade }} /><div className="ridelabel">{combatUI.ride}</div></>}
       {combatUI.flash && now - combatUI.flash.at < 1500 && <div className="flash">{combatUI.flash.text}</div>}

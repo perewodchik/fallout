@@ -4,13 +4,16 @@ import { ITEMS, AMMO_LOT, type Inv } from './items.ts';
 import { WEAPONS, type Weapon } from './combat.ts';
 import type { Profile } from './profile.ts';
 import { skillValue } from './profile.ts';
+import type { Town } from './places.ts';
 
 // ——— торговля ———
 export interface Shop { id: string; name: string; title: string; caps: number
   /** Что продаёт: предмет → запас (обновляется при перезапуске хоста) */
   stock: Inv
   /** Что покупает: категории; × к цене продажи (коллекционер платит за хлам больше) */
-  buys: string[]; bonus?: Record<string, number> }
+  buys: string[]; bonus?: Record<string, number>
+  /** Лавка поселения (places.ts): в розыске не обслуживают */
+  town?: Town }
 export const SHOPS: Record<string, Shop> = {
   grisha: { id: 'grisha', name: 'Оружейник Гриша', title: 'ОРУЖИЕ · ГРИША', caps: 500, stock: { ammo10: 240, ammo44: 36, shell12: 64, ammo556: 90, ammo308: 20, nade: 6, pistol10: 2, revolver44: 1, sawnoff: 2, shotgun: 1, smg: 1, hunting: 1 }, buys: ['weapon', 'ammo'] },
   faya: { id: 'faya', name: 'Бабка Фая', title: 'ХИМИЯ · БАБКА ФАЯ', caps: 350, stock: { stim: 8, bandage: 10, chem: 12, glue: 6 }, buys: ['aid', 'part'] },
@@ -18,6 +21,15 @@ export const SHOPS: Record<string, Shop> = {
   // торгобот «Ларёк» — случайное событие у шоссе: немного всего и дороже нет
   robot: { id: 'robot', name: 'Торгобот «Ларёк»', title: 'ТОРГОБОТ «ЛАРЁК»', caps: 200, stock: { ammo10: 48, stim: 2, nade: 1, bandage: 3, glue: 2 }, buys: ['junk', 'weapon', 'ammo'] },
   zhora: { id: 'zhora', name: 'Коллекционер Жора', title: 'ХЛАМ · КОЛЛЕКЦИОНЕР', caps: 600, stock: { steel: 40, wood: 40, concrete: 30, spring: 10, screw: 16, plastic: 12, copper: 8, elec: 4 }, buys: ['junk', 'part', 'money'], bonus: { junk: 1.5 } },
+  // ——— места пустоши (places.ts) ———
+  luka: { id: 'luka', name: 'Фермер Лука', title: 'СУХОЙ КЛЮЧ · ЛУКА', caps: 200, town: 'klyuch', stock: { venison: 6, water: 10, stew: 6, cloth: 12, wood: 20 }, buys: ['aid', 'junk'], bonus: { aid: 1.2 } },
+  vintik: { id: 'vintik', name: 'Механик Винтик', title: 'ГОРА МУСОРА · ОРУЖИЕ', caps: 600, town: 'gora', stock: { ammo10: 200, ammo556: 120, ammo308: 30, shell12: 48, ammo44: 30, rifle: 1, smg: 1, revolver44: 1, nade: 4 }, buys: ['weapon', 'ammo'] },
+  klepa: { id: 'klepa', name: 'Старьёвщица Клёпа', title: 'ГОРА МУСОРА · ХЛАМ', caps: 400, town: 'gora', stock: { steel: 30, screw: 20, spring: 12, copper: 10, plastic: 12, elec: 6, glue: 6, tape: 4 }, buys: ['junk', 'part'], bonus: { junk: 1.4 } },
+  bint: { id: 'bint', name: 'Фельдшер Бинт', title: 'ГОРА МУСОРА · МЕДПУНКТ', caps: 350, town: 'gora', stock: { stim: 10, bandage: 12, chem: 8, water: 6 }, buys: ['aid', 'part'] },
+  lyusya: { id: 'lyusya', name: 'Барменша Люся', title: 'БАР «ШЕСТЕРЁНКА»', caps: 300, town: 'gora', stock: { cola: 12, water: 10, stew: 8, honey: 3 }, buys: ['aid', 'junk'] },
+  rita: { id: 'rita', name: 'Торговка Рита', title: 'ГОРА МУСОРА · РИТА', caps: 500, town: 'gora', stock: { hunting: 1, shotgun: 1, ammo308: 30, shell12: 40, stim: 6, nade: 3, servo: 2 }, buys: ['weapon', 'ammo', 'aid', 'junk', 'part'] },
+  efim: { id: 'efim', name: 'Пасечник Ефим', title: 'ХУТОР · МЁД', caps: 150, town: 'hutor', stock: { honey: 12, water: 6, venison: 3 }, buys: ['aid', 'junk'] },
+  convoy: { id: 'convoy', name: 'Обозник Савва', title: 'ОБОЗ «МЕДНЫЙ ПУТЬ»', caps: 600, stock: { ammo10: 120, ammo556: 60, ammo44: 24, stim: 6, chem: 6, elec: 4, copper: 10, revolver44: 1, hunting: 1 }, buys: ['weapon', 'ammo', 'aid', 'junk', 'part'] },
 };
 /** Цены (inventory-economy.md): продажа = base × (0,3 + 0,004×Торговля + 0,02×ХАР); покупка = base × (1,6 − 0,004×Торговля − 0,02×ХАР). disc — скидка (спасли караван) */
 export function buyPrice(item: string, p: Profile, disc = 0) {
@@ -119,7 +131,7 @@ export const JOB_COOLDOWN = 600;
 export interface JobState { id: string; state: 'open' | 'active' | 'done'; left?: number; t?: number }
 
 // ——— случайные события пустоши (docs/systems/world-events.md) ———
-export type EventKind = 'caravan' | 'doll' | 'corpse' | 'robot' | 'picnic' | 'storm' | 'pack' | 'prophet' | 'dogs' | 'drones';
+export type EventKind = 'caravan' | 'doll' | 'corpse' | 'robot' | 'picnic' | 'storm' | 'pack' | 'prophet' | 'dogs' | 'drones' | 'convoy';
 export interface EventDef { name: string; radio: string; use?: boolean; hint?: string }
 export const EVENTS: Record<EventKind, EventDef> = {
   caravan: { name: 'Караван под обстрелом', radio: 'Слышна стрельба у шоссе — кто-то зовёт на помощь!', use: true },
@@ -131,5 +143,6 @@ export const EVENTS: Record<EventKind, EventDef> = {
   pack: { name: 'Стая гулей', radio: 'Вой со стороны шоссе. Гули идут стаей.' },
   prophet: { name: 'Проповедник Ржавчины', radio: 'У дороги кто-то громко проповедует. Ржавчине.', use: true },
   dogs: { name: 'Стая псов', radio: 'Лай и визг у дороги — пустошные псы кого-то загнали.' },
+  convoy: { name: 'Торговый обоз на привале', radio: 'На дороге впереди стоит обоз: телега, двое с автоматами и торговец. Мирные. Пока что.', use: true, hint: 'E — поговорить с обозником' },
   drones: { name: 'Патруль «Купол-Строй»', radio: 'Браслет ловит чужую частоту: «ПАТРУЛЬ. НАРУШИТЕЛИ БУДУТ УСТРАНЕНЫ». Дроны над шоссе.' },
 };

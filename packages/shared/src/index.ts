@@ -17,3 +17,4 @@ export * from './surface.ts';
 export * from './chapter2.ts';
 export * from './economy.ts';
 export * from './klod.ts';
+export * from './places.ts';

@@ -1,6 +1,6 @@
 // Звери и машины пустоши (M5): поведение зверей и стаи, которые живут в долине сами по себе и возвращаются через несколько минут.
 // Документ — docs/content/bestiary.md
-import { ENEMIES, ES, PS, levelAt } from '@db/shared';
+import { ENEMIES, ES, PS, PLACE_WILD, levelAt, wantedFlag, type Town } from '@db/shared';
 import type { WorldRoom, Enemy, Target } from './WorldRoom.ts';
 
 const DT = 1 / 30;
@@ -51,7 +51,7 @@ export function updateBeast(room: WorldRoom, e: Enemy, targets: Target[]): boole
 }
 
 /** Где живут звери и машины. respawn — через сколько секунд стая возвращается, если её перебили */
-export const WILD: { id: string; type: string; at: [number, number][]; respawn: number }[] = [
+export const WILD: { id: string; type: string; at: [number, number][]; respawn: number; town?: Town }[] = [
   { id: 'dogs', type: 'dog', at: [[446, -14], [449, -10], [443, -8], [451, -16]], respawn: 240 },
   { id: 'crab_w', type: 'crab', at: [[452, -62]], respawn: 300 },
   { id: 'crab_e', type: 'crab', at: [[548, -61], [556, -63]], respawn: 300 },
@@ -63,6 +63,8 @@ export const WILD: { id: string; type: string; at: [number, number][]; respawn: 
   { id: 'kupol', type: 'sentry', at: [[568, -18]], respawn: 600 },
   { id: 'kupol_l', type: 'loader', at: [[570, -28]], respawn: 600 },
   { id: 'kupol_d', type: 'drone', at: [[560, -12], [574, -14]], respawn: 400 },
+  // места пустоши (places.ts): гарнизон Колеса, гули Тихой Гавани, машины у дирижабля, застава Хмыря, ополчение поселений
+  ...PLACE_WILD,
 ];
 const FAR = 45;           // м — стая появляется, только если рядом никого нет (не на глазах)
 
@@ -78,14 +80,17 @@ export class Wildlife {
       const tag = 'wild:' + g.id;
       if (r.enemies.some(e => e.tag === tag && e.state !== ES.Dead)) continue;
       const w = this.wait.get(g.id) ?? 0; if (w > 0) { this.wait.set(g.id, w - 1); continue; }
+      if (g.id === 'wheel_king' && r.mission?.flags.kingDead) continue;   // Король Покрышек — один на всю игру
       if (ps.some(p => g.at.some(([x, z]) => Math.hypot(p.s.x - x, p.s.z - z) < FAR))) continue;
-      for (const [x, z] of g.at) { const e = r.spawnAt(ENEMIES[g.type], x, z); e.tag = tag; }
+      // ополчение поселения — мирное, пока отряд не в розыске; стоит лицом к улице
+      const calm = !!g.town && !r.mission?.flags[wantedFlag(g.town)];
+      for (const [x, z] of g.at) { const e = r.spawnAt(ENEMIES[g.type], x, z, { passive: calm }); e.tag = tag; }
     }
   }
   /** Перебили всю группу — вернётся через respawn */
   onEnemyKilled(e: Enemy) {
     if (!e.tag.startsWith('wild:')) return;
     const id = e.tag.slice(5), g = WILD.find(w => w.id === id); if (!g) return;
-    if (!this.room.enemies.some(o => o !== e && o.tag === e.tag && o.state !== ES.Dead)) this.wait.set(id, g.respawn * (0.9 + Math.random() * 0.2));
+    if (!this.room.enemies.some(o => o !== e && o.tag === e.tag && o.state !== ES.Dead)) this.wait.set(id, g.respawn ? g.respawn * (0.9 + Math.random() * 0.2) : Infinity);
   }
 }

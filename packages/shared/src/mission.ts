@@ -3,6 +3,7 @@
 
 import { S } from './stages.ts';
 import { STAGES2, CHECKPOINT2, INTERACT2, NPCS2, DIALOGS2 } from './chapter2.ts';
+import { PLACE_INTERACT, PLACE_NPCS, PLACE_DIALOGS, type Town } from './places.ts';
 export { S };
 
 export interface Interactable {
@@ -29,6 +30,8 @@ export interface Interactable {
   to?: [number, number]
   /** Хаб (M5): торговец (ключ в SHOPS), доска заказов, верстак — открывают панели вместо удержания */
   shop?: string; board?: boolean; bench?: boolean
+  /** Места пустоши (places.ts): place — не цель сюжета (компас молчит); gone — исчезает, когда флаг поднят; town — чьё (кражи) */
+  place?: boolean; gone?: string; town?: Town
 }
 /** Пути наверх открыты и после первого поднявшегося — отставший напарник не застрянет внизу */
 const LATER = [S.path, S.code, S.hvat, S.door, S.exit];
@@ -58,6 +61,8 @@ export const INTERACT: Interactable[] = [
   { id: 'lever', name: 'Рычаг гермодвери', x: 4.6, z: -9.1, r: 1.5, hold: 0, lever: true, needs: 'unlocked', stages: [S.door] },
   // глава 2 — поверхность (chapter2.ts)
   ...INTERACT2,
+  // места пустоши: жители, карманы, лавки, клетки на Колесе, колодец (places.ts)
+  ...PLACE_INTERACT,
 ];
 /** Свои комнаты на жилом уровне: шкафчик по слоту игрока (А1, Б2 — дуэт расходится в разные концы коридора, 08-duo-design) */
 export const ROOM_LOCKERS: { id: string; name: string; x: number; z: number; slot: number }[] = [
@@ -71,11 +76,14 @@ export const ROOM_KIT = { pistol10: 1, ammo10: 24, stim: 1 };
 /** NPC (не враги): где стоят и при каких условиях видны */
 export interface NpcLook { sex?: 'm' | 'f'; skin?: number; hair?: string; hairColor?: string; beard?: boolean; suit?: string; trim?: string; height?: number; build?: number; dirt?: number; mood?: 'calm' | 'smile' | 'stern' | 'worried' }
 /** NPC (не враги): где стоят; stages — на каких стадиях видны (нет — всегда, по правилам Npcs.tsx); look — внешность на клиенте */
-export interface Npc { id: string; name: string; x: number; z: number; yaw: number; stages?: number[]; look?: NpcLook; idle?: string }
+export interface Npc { id: string; name: string; x: number; z: number; yaw: number; stages?: number[]; look?: NpcLook; idle?: string
+  /** Места пустоши: town — житель поселения; show — виден только с флагом; gone — исчезает с флагом */
+  town?: Town; show?: string; gone?: string }
 export const NPCS: Npc[] = [
   { id: 'doctor', name: 'Доктор Мирский', x: 170.4, z: 6, yaw: -Math.PI / 2 },
   { id: 'lisa_med', name: 'Лиза Глухова', x: 166.5, z: 6.2, yaw: Math.PI / 2 },
   ...NPCS2,
+  ...PLACE_NPCS,
 ];
 
 export interface Stage { id: string; title: string; goal: string; hint?: string }
@@ -155,7 +163,7 @@ export const DOCTOR_DIALOG: Record<string, DlgNode> = {
   take: { who: 'Лиза Глухова', text: 'Наконец-то. Я пойду за вами — держитесь впереди, я прикрою стимуляторами. Только не бросайте меня, если что.', end: 'lisa' },
   leave: { who: 'Лиза Глухова', text: 'Понятно. Тогда я останусь и расскажу всем правду. Кто-то же должен. Идите.', end: 'nolisa' },
 };
-export const DIALOGS: Record<string, Record<string, DlgNode>> = { hvat: {} as Record<string, DlgNode>, doctor: DOCTOR_DIALOG, ...DIALOGS2 };
+export const DIALOGS: Record<string, Record<string, DlgNode>> = { hvat: {} as Record<string, DlgNode>, doctor: DOCTOR_DIALOG, ...DIALOGS2, ...PLACE_DIALOGS };
 export const HVAT_TALK_RADIUS = 10;
 
 /** Лиза-компаньон (флаг lisa): ходит за отрядом, держится за спинами, лечит упавшего стимулятором раз в 60 с; её можно ранить и нести.
