@@ -1,6 +1,7 @@
 // HUD миссии: цель стадии, подсказка взаимодействия (удержание E), субтитры, диалог с выбором реплик, экран итогов.
 import { useEffect, useState } from 'react';
-import { INTERACT, STAGES, HVAT_DIALOG, DOOR_WAVES, PS, STAT_KEYS, CONTAINERS, LOOT_RADIUS, skillValue, type Interactable, type StatKey } from '@db/shared';
+import { INTERACT, STAGES, HVAT_DIALOG, DOOR_WAVES, PS, STAT_KEYS, CONTAINERS, LOOT_RADIUS, HACK_TRIES, skillValue, hackDump, type Interactable, type StatKey } from '@db/shared';
+import { useMemo } from 'react';
 import { net } from './net';
 import { useHero } from './hero';
 import { onKey } from './input';
@@ -50,7 +51,7 @@ export function MissionHud() {
   const q = net.quest, st = STAGES[Math.min(q.stage, STAGES.length - 1)], now = performance.now();
   const it = nearInteract();
   // диалог: говорящему нужна мышь — отпускаем захват
-  const myDialog = !!net.dlg.node && net.dlg.speaker === net.id;
+  const myDialog = (!!net.dlg.node && net.dlg.speaker === net.id) || (net.hack.open && net.hack.hacker === net.id);
   useEffect(() => { if ((myDialog || q.done) && document.pointerLockElement) document.exitPointerLock(); }, [myDialog, q.done]);
   return (
     <>
@@ -68,6 +69,7 @@ export function MissionHud() {
       {deny && now - deny.at < 3000 && <div className="flash">{deny.text}</div>}
       <div className="subs">{lines.map(l => <div key={l.id}><b>{l.who}:</b> {l.text}</div>)}</div>
       {net.dlg.node && <Dialog />}
+      {net.hack.open && (net.hack.hacker === net.id || nearTerminal(net.hack.id)) && <Hack />}
       {q.done && <Done />}
     </>
   );
@@ -75,7 +77,7 @@ export function MissionHud() {
 
 function Prompt({ it }: { it: Interactable }) {
   const v = net.vitals;
-  let check = '', bad = false, label = it.lever ? 'удерживайте — открывать дверь' : it.hold ? `удерживайте — ${it.name.toLowerCase()}` : `поговорить: ${it.name}`;
+  let check = '', bad = false, label = it.hack ? `взломать: ${it.name.toLowerCase()} («Подбор слова»)` : it.lever ? 'удерживайте — открывать дверь' : it.hold ? `удерживайте — ${it.name.toLowerCase()}` : `поговорить: ${it.name}`;
   if (it.skill) {
     const [sk, req] = it.skill, my = myValue(sk);
     check = `${sk} ${req} · у вас ${my}`;
@@ -125,6 +127,46 @@ function Done() {
           <div className="muted small">Дальше — M02 «Первый свет»: пустошь, машины и Ржавый Брод (этап M4).</div>
           <button className="btn primary" onClick={() => net.restart()}>ПРОЙТИ ЕЩЁ РАЗ</button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+const nearTerminal = (id: string) => { const it = INTERACT.find(i => i.id === id); return !!it && Math.hypot(net.me.x - it.x, net.me.z - it.z) < 6; };
+
+/** «Подбор слова»: память терминала с мусором символов; кликнуть слово — попытка. Напарник видит то же и подсказывает */
+function Hack() {
+  const h = net.hack, mine = h.hacker === net.id, hacker = net.roster.get(h.hacker)?.name ?? '';
+  const rows = useMemo(() => hackDump(h.words, h.seed), [h.words, h.seed]);
+  const [hover, setHover] = useState(-1);
+  useEffect(() => {
+    if (!mine) return;
+    const k = (e: KeyboardEvent) => { if (e.code === 'Escape') net.hackQuit(); };
+    window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
+  }, [mine]);
+  const tried = new Set(h.log.map(l => l.w));
+  const half = rows.length / 2;
+  const col = (from: number) => rows.slice(from, from + half).map((r, i) => (
+    <div key={i} className="hrow"><span className="addr">{r.addr}</span>{r.cells.map((c, j) => {
+      if (c.word === undefined) return <span key={j}>{c.c}</span>;
+      const w = h.words[c.word], dead = h.removed.includes(w) || tried.has(w);
+      return <span key={j} data-w={w} className={`hw${hover === c.word ? ' hov' : ''}${dead ? ' dead' : ''}`}
+        onMouseEnter={() => setHover(c.word!)} onMouseLeave={() => setHover(-1)} onClick={() => mine && !dead && net.guess(w)}>{dead ? '.' : c.c}</span>;
+    })}</div>));
+  return (
+    <div className="hackwrap">
+      <div className="hack">
+        <div className="hhead">ТЕРМИНАЛ «КУПОЛ-СТРОЙ» · ПАРОЛЬ: {h.len} БУКВ · ПОПЫТКИ: {Array.from({ length: HACK_TRIES }, (_, i) => <i key={i} className={i < h.tries ? 'on' : ''} />)}
+          <span>{mine ? '[ESC] ОТКЛЮЧИТЬСЯ' : `ВЗЛАМЫВАЕТ: ${hacker.toUpperCase()} — ПОДСКАЗЫВАЙТЕ`}</span></div>
+        <div className="hbody">
+          <div className="hcol">{col(0)}</div><div className="hcol">{col(half)}</div>
+          <div className="hlog">
+            {h.log.map(l => <div key={l.w}>&gt;{l.w}<br />&gt;{l.like === h.len ? 'ДОСТУП РАЗРЕШЁН' : `Отказ. Совпадений: ${l.like}/${h.len}`}</div>)}
+            {h.removed.length > 0 && <div className="muted">&gt;Наука: отсеяно ложных слов — {h.removed.length}</div>}
+            <div>&gt;{hover >= 0 ? h.words[hover] : ''}<b className="cur">▌</b></div>
+          </div>
+        </div>
+        <div className="hfoot">Совпадение — буква на том же месте. Слово с совпадениями сужает круг: пароль совпадёт с ним ровно столько же раз.</div>
       </div>
     </div>
   );

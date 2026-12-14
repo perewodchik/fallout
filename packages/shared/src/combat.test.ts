@@ -36,3 +36,13 @@ test('предметы: лут, вес, лечение', () => {
   assert.equal(invWeight(START_INV), 2.5 + 1);
   assert.equal(healAmount(ITEMS.stim, 50), 90);
 });
+import { HACK_WORDS, makePuzzle, likeness, hackDump } from './hack.ts';
+test('«Подбор слова»: слова одной длины, пароль среди кандидатов, есть похожие, дамп содержит все слова', () => {
+  for (const [len, ws] of Object.entries(HACK_WORDS)) assert.ok(ws.every(w => w.length === +len));
+  for (let i = 0; i < 50; i++) {
+    const p = makePuzzle(25); assert.equal(p.words.length, 10); assert.ok(p.words.includes(p.password));
+    assert.ok(p.words.filter(w => w !== p.password && likeness(w, p.password) > 0).length >= 2);
+    const rows = hackDump(p.words, i); const text = rows.map(r => r.cells.map(c => c.c).join('')).join('');
+    for (const w of p.words) assert.ok(text.includes(w), `${w} в дампе`);
+  }
+});

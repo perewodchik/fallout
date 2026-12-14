@@ -3,7 +3,7 @@
 import { Client, type Room } from '@colyseus/sdk';
 import { PORT, ROOM, INPUT_DT, INTERP_DELAY_MS, SERVER_HZ, DOWNED_SPEED, CARRY_SPEED, PS, step, spawnState,
   type PState, type Input, type MsgHello, type MsgSnap, type MsgPong, type MsgRoster, type MsgFx, type Fx, type RosterEntry, type JoinOptions, type Anim,
-  type PlayerState, type EnemyState, type MsgQuest, type MsgDlg, type MsgInv, STAGES, setDoorOpen } from '@db/shared';
+  type PlayerState, type EnemyState, type MsgQuest, type MsgDlg, type MsgInv, type MsgHack, STAGES, setDoorOpen } from '@db/shared';
 
 export interface Frame { at: number; x: number; y: number; z: number; yaw: number; anim: Anim; state: number; hp: number; aim: boolean; rv: number }
 export interface Remote { id: string; frames: Frame[]; view: Frame }
@@ -44,6 +44,7 @@ export class Net {
   /** Свой инвентарь (только с сервера) и сумки с лутом на полу */
   inv: MsgInv = { items: {}, weight: 0, limit: 200, looted: [] };
   drops: [number, number, number][] = [];
+  hack: MsgHack = { open: false, id: '', hacker: '', words: [], removed: [], log: [], tries: 0, len: 0, seed: 0 };
   /** Отряд: имена, цвета, внешность (приходит при входе/выходе любого игрока) */
   roster = new Map<string, RosterEntry>();
   rosterVersion = 0;
@@ -92,6 +93,7 @@ export class Net {
     this.room.onMessage('dlg', (m: MsgDlg) => { this.dlg = m; this.questVersion++; });
     this.room.onMessage('inv', (m: MsgInv) => { this.inv = m; this.questVersion++; });
     this.room.onMessage('drops', (m: { d: [number, number, number][] }) => { this.drops = m.d; this.questVersion++; });
+    this.room.onMessage('hack', (m: MsgHack) => { this.hack = m.open ? m : { ...this.hack, open: false }; this.questVersion++; });
     this.room.onMessage('pong', (m: MsgPong) => this.onPong(m));
     this.room.onLeave((code: number, reason?: string) => { clearInterval(this.pingTimer); this.onLeave(this.leaving ? 'выход' : reason || `соединение закрыто (${code})`); this.leaving = false; });
     this.pingTimer = window.setInterval(() => this.room.send('ping', { t: performance.now() }), 1000);
@@ -144,6 +146,8 @@ export class Net {
   restart() { this.room.send('restart', {}); }
   useItem(id: string) { this.room.send('item', { id }); }
   loot(id: string) { this.room.send('loot', { id }); }
+  guess(w: string) { this.room.send('guess', { w }); }
+  hackQuit() { this.room.send('hackquit', {}); }
 
   private onSnap(m: MsgSnap) {
     const now = performance.now();

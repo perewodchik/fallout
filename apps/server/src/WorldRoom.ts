@@ -77,6 +77,8 @@ export class WorldRoom extends Room {
       if (msg?.on) this.mission.startUse(p, String(msg.id)); else if (p.use && (!msg?.id || p.use.id === msg.id)) p.use = null;
     }));
     this.onMessage('say', (client: Client, msg: any) => later(() => { const p = this.players.get(client.sessionId); if (p && this.mission) this.mission.choose(p, Number(msg?.i)); }));
+    this.onMessage('guess', (client: Client, msg: any) => later(() => { const p = this.players.get(client.sessionId); if (p && this.mission) this.mission.guess(p, String(msg?.w)); }));
+    this.onMessage('hackquit', (client: Client) => later(() => { if (this.mission?.hack?.hacker === client.sessionId) this.mission.closeHack(); }));
     this.onMessage('restart', () => later(() => { if (this.mission?.done) this.mission.restart(); }));
     this.onMessage('item', (client: Client, msg: any) => later(() => this.useItem(client.sessionId, String(msg?.id))));
     this.onMessage('loot', (client: Client, msg: any) => later(() => this.loot(client.sessionId, String(msg?.id))));
@@ -109,7 +111,7 @@ export class WorldRoom extends Room {
     if (this.mission) { const [x, z] = this.mission.spawnPoint(slot); p.s = { ...p.s, x, z }; }
     const hello: MsgHello = { id: client.sessionId, urls: WorldRoom.urls, code: WorldRoom.code };
     client.send('hello', hello);
-    if (this.mission) { client.send('quest', this.mission.state()); }
+    if (this.mission) { client.send('quest', this.mission.state()); if (this.mission.hack) { const { password, ...pub } = this.mission.hack; client.send('hack', pub); } }
     this.sendInv(p); client.send('drops', { d: this.drops.map(d => [d.id, r2(d.x), r2(d.z)]) });
     this.sendRoster(note);
     console.log(`[мир] вошёл ${name} (${client.sessionId}), игроков: ${this.players.size}`);

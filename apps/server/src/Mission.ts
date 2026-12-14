@@ -1,7 +1,7 @@
 // Сценарий M01 (финальная часть побега): стадии, взаимодействия по E, диалог с Хватом, волны охраны у двери, чекпоинты, финал.
 // Данные — packages/shared/src/mission.ts; документ — docs/missions/m01-escape-vault-77.md
 import { INTERACT, STAGES, HVAT_DIALOG, HVAT_TALK_RADIUS, DOOR_TIME, DOOR_DECAY, DOOR_WAVES, WAVE_SIZE, MISSION_XP, CHECKPOINT, LOUDSPEAKER,
-  ENEMIES, EXIT_Z, PS, ES, STAT_KEYS, skillValue, setDoorOpen, type Interactable, type MsgQuest, type MsgDlg, type DlgCheck, type StatKey } from '@db/shared';
+  ENEMIES, EXIT_Z, SOLO_DOOR_K, HACK_TRIES, HACK_LOCKOUT, makePuzzle, hackDuds, likeness, type MsgHack, PS, ES, STAT_KEYS, skillValue, setDoorOpen, type Interactable, type MsgQuest, type MsgDlg, type DlgCheck, type StatKey } from '@db/shared';
 import type { WorldRoom, Player, Enemy } from './WorldRoom.ts';
 import { START_INV, START_BG_ITEM, addItems } from '@db/shared';
 const WorldRoom_startInv = (p: Player) => addItems(addItems({}, START_INV), START_BG_ITEM[p.profile.bg] ?? {});
@@ -24,6 +24,10 @@ export class Mission {
   speakerLine = 0;
   speakerT = 0;
   stats = new Map<string, { kills: number; revives: number; downs: number }>();
+  /** Взлом терминала: головоломка живёт на сервере, клиенты видят слова и подсказки без пароля */
+  hack: (MsgHack & { password: string }) | null = null;
+  hackLockUntil = 0;
+  wedge = false;
 
   constructor(private room: WorldRoom) { setDoorOpen(false); }
 
@@ -75,6 +79,7 @@ export class Mission {
     const m = this.method(p, it);
     if (!m) { const [sk, req] = it.skill!; this.room.fx.push({ k: 'deny', id, text: `Нужно: ${sk} ${req} (у ${p.name} — ${valueOf(p, sk)}). Пусть попробует напарник` }); return; }
     if (it.id === 'hvat') { this.openDialog(p); return; }
+    if (it.hack && m.how) { this.openHack(p, it); return; }   // навыка хватает — мини-игра; иначе — грубый путь, если есть
     p.use = { id, t: 0, hold: m.hold, how: m.how };
     if (m.alarm && !this.alarm) { this.alarm = true; this.say('Тревога', 'Скрежет металла слышно на весь уровень — охрана идёт в офис!'); this.room.spawnWave(3, 'office'); }
   }
@@ -82,7 +87,7 @@ export class Mission {
     const u = p.use; if (!u) return;
     const it = this.find(u.id)!;
     if (p.state !== PS.Ok || this.canUse(p, it)) { p.use = null; return; }
-    if (it.lever) { this.door = Math.min(1, this.door + DT / DOOR_TIME); return; }
+    if (it.lever) { if (this.room.players.size === 1) this.wedge = true; else this.door = Math.min(1, this.door + DT / DOOR_TIME); return; }
     u.t += DT;
     if (u.t < u.hold) return;
     p.use = null;
@@ -98,6 +103,29 @@ export class Mission {
       this.setStage(1);
     }
     if (it.id === 'door_term') { this.flags.unlocked = true; this.say('Терминал', 'КОД ПРИНЯТ. ГЕРМОДВЕРЬ: РУЧНОЙ ПРИВОД. ТРЕБУЕТСЯ УДЕРЖАНИЕ РЫЧАГА.'); this.sync(); }
+  }
+
+  // ——— «Подбор слова» ———
+  openHack(p: Player, it: Interactable) {
+    if (this.t < this.hackLockUntil) { this.room.fx.push({ k: 'deny', id: it.id, text: `Терминал заблокирован: ${Math.ceil(this.hackLockUntil - this.t)} с` }); return; }
+    if (this.hack?.open) { if (this.hack.hacker !== p.id) this.room.fx.push({ k: 'deny', id: it.id, text: 'Терминал уже взламывает напарник — подсказывайте!' }); return; }
+    const pz = makePuzzle(it.skill![1]);
+    const duds = pz.words.filter(w => w !== pz.password).sort(() => Math.random() - 0.5).slice(0, hackDuds(valueOf(p, it.skill![0]), it.skill![1]));
+    this.hack = { open: true, id: it.id, hacker: p.id, words: pz.words, removed: duds, log: [], tries: HACK_TRIES, len: pz.len, seed: Math.floor(Math.random() * 1e6), password: pz.password };
+    this.sendHack();
+  }
+  sendHack() { const h = this.hack; const { password, ...pub } = h ?? ({} as any); this.room.broadcast('hack', h ? { ...pub, open: h.open } : { open: false }); }
+  closeHack() { if (this.hack) { this.hack.open = false; this.sendHack(); this.hack = null; } }
+  guess(p: Player, w: string) {
+    const h = this.hack; if (!h?.open || h.hacker !== p.id || !h.words.includes(w) || h.removed.includes(w) || h.log.some(l => l.w === w)) return;
+    if (w === h.password) {
+      h.log.push({ w, like: h.len }); this.sendHack(); this.closeHack();
+      this.complete(p, this.find(h.id)!, `Наука ${valueOf(p, 'Наука')}`);
+      return;
+    }
+    h.tries--; h.log.push({ w, like: likeness(w, h.password) });
+    if (h.tries <= 0) { this.hackLockUntil = this.t + HACK_LOCKOUT; this.room.fx.push({ k: 'deny', id: h.id, text: `ТЕРМИНАЛ ЗАБЛОКИРОВАН на ${HACK_LOCKOUT} с` }); this.closeHack(); return; }
+    this.sendHack();
   }
 
   // ——— диалог с Хватом ———
@@ -162,11 +190,14 @@ export class Mission {
     this.t += DT;
     if (this.done) return;
     for (const p of r.players.values()) this.updateUse(p);
+    // взламывающий отошёл или упал — сеанс закрывается
+    if (this.hack?.open) { const hp = r.players.get(this.hack.hacker), it = this.find(this.hack.id)!; if (!hp || hp.state !== PS.Ok || Math.hypot(hp.s.x - it.x, hp.s.z - it.z) > it.r + 1.2) this.closeHack(); }
     if (this.dlg?.endAt && this.t >= this.dlg.endAt) this.endDialog();
     // гермодверь: открывается, пока рычаг держат; без рычага — закрывается; волны охраны на порогах
     if (this.stage === 2) {
-      const held = [...r.players.values()].some(p => p.use?.id === 'lever');
-      if (!held) this.door = Math.max(0, this.door - DOOR_DECAY * DT);
+      const held = this.wedge || [...r.players.values()].some(p => p.use?.id === 'lever');
+      if (this.wedge) this.door = Math.min(1, this.door + DT / (DOOR_TIME * SOLO_DOOR_K));   // соло: рычаг на клине
+      else if (!held) this.door = Math.max(0, this.door - DOOR_DECAY * DT);
       while (this.waves < DOOR_WAVES.length && this.door >= DOOR_WAVES[this.waves] && held) {
         r.spawnWave(WAVE_SIZE[this.waves], this.waves % 2 ? 'office' : 'post'); this.waves++;
         this.say('Громкоговоритель', ['Охрана — к гермодвери! Остановить их!', 'Вторая группа — через пост! Не дайте открыть!', 'Всем постам: дверь не открывать любой ценой!'][this.waves - 1]);
@@ -192,7 +223,7 @@ export class Mission {
     r.enemies = []; r.nades = [];
     for (const p of r.players.values()) r.respawn(p);
     if (this.stage === 1) { this.hvat = 'idle'; this.dlg = null; this.sendDlg(); this.spawnPost(); }
-    if (this.stage === 2) { this.door = 0; this.waves = 0; }
+    if (this.stage === 2) { this.door = 0; this.waves = 0; this.wedge = false; }
     this.say('Чекпоинт', 'Отряд пал — пробуем ещё раз с начала этапа');
     this.sync();
   }
@@ -206,7 +237,7 @@ export class Mission {
   }
   restart() {
     const r = this.room;
-    Object.assign(this, { stage: 0, flags: {}, hvat: 'idle', door: 0, waves: 0, wipe: 0, wipeT: 0, alarm: false, t: 0, done: undefined, dlg: null });
+    Object.assign(this, { stage: 0, flags: {}, hvat: 'idle', door: 0, waves: 0, wipe: 0, wipeT: 0, alarm: false, t: 0, done: undefined, dlg: null, wedge: false, hackLockUntil: 0 }); this.closeHack();
     this.stats.clear(); setDoorOpen(false);
     r.enemies = []; r.nades = [];
     r.drops = []; r.sendDrops();

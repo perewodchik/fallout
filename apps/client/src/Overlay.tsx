@@ -99,7 +99,7 @@ export function Overlay() {
       <div className="ammo">
         <div className="wname">{pistol.name}</div>
         <div className="count"><b className={v.ammo <= 3 ? 'low' : ''}>{v.ammo}</b><span>/ {net.inv.items.ammo10 ?? 0}</span></div>
-        <div className="nades">{Array.from({ length: GRENADE.perLife }, (_, i) => <i key={i} className={i < v.nades ? 'on' : ''} />)}<span><kbd>G</kbd>граната</span></div>
+        <div className="nades">{Array.from({ length: Math.min(5, v.nades) }, (_, i) => <i key={i} className="on" />)}<span>× {v.nades} · <kbd>G</kbd>граната</span></div>
         {v.reloading ? <div className="rl">ПЕРЕЗАРЯДКА…</div> : v.ammo === 0 ? <div className="rl"><kbd>R</kbd>перезарядить</div> : <div className="muted small"><kbd>3</kbd>стимулятор × {net.inv.items.stim ?? 0}</div>}
       </div>
       {pip && <Bracelet />}

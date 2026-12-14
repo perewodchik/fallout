@@ -21,7 +21,7 @@ async function player(h) {
 }
 /** Идти по точкам: разворот к точке, W (+Shift), пока не ближе 0,6 м; застрял у угла — шаг в сторону */
 const walk = (page, pts) => page.evaluate(pts => new Promise((done, fail) => {
-  const n = window.__net, k = window.__keys, t0 = Date.now(); let i = 0, last = { x: n.me.x, z: n.me.z, t: Date.now() }, side = 0;
+  const n = window.__net, k = window.__keys, t0 = Date.now(); let i = 0, last = { x: n.me.x, z: n.me.z, t: Date.now() }, side = 0, stuck = 0;
   k.press('ShiftLeft');
   const iv = setInterval(() => {
     const [x, z] = pts[i], dx = x - n.me.x, dz = z - n.me.z;
@@ -30,7 +30,8 @@ const walk = (page, pts) => page.evaluate(pts => new Promise((done, fail) => {
       k.look.yaw = Math.atan2(-dx, -dz); k.look.pitch = -0.2; k.press('KeyW');
       if (Date.now() - last.t > 1500) {
         const moved = Math.hypot(n.me.x - last.x, n.me.z - last.z);
-        if (moved < 0.3 && !side) { side = Date.now(); k.press(Math.random() < 0.5 ? 'KeyA' : 'KeyD'); }
+        if (moved < 0.3 && !side) { side = Date.now(); k.press(Math.random() < 0.5 ? 'KeyA' : 'KeyD'); if (++stuck >= 2 && i > 0) { i--; stuck = 0; } }   // упёрся дважды — назад к прошлой точке
+        else if (moved >= 0.3) stuck = 0;
         last = { x: n.me.x, z: n.me.z, t: Date.now() };
       }
       if (side && Date.now() - side > 600) { k.release('KeyA'); k.release('KeyD'); side = 0; }
@@ -47,11 +48,21 @@ try {
   await until(a, () => window.__net.roster.size === 2);
   console.log('стадия', await stage(a));
   // 1. офис смотрителя: Вася — к терминалу, Маша — за ним
-  await Promise.all([walk(a, [[0, 13], [0, 9], [10, 9], [10, 12.5], [10, 15.6]]), walk(b, [[0, 13], [0, 9], [8, 9]])]);
-  await a.evaluate(() => window.__keys.press('KeyE'));
-  await a.waitForTimeout(1200); await shot(a, 'terminal');
+  await Promise.all([walk(a, [[0, 13], [0, 9], [10, 9], [10, 12.5], [10, 15.6]]), walk(b, [[0, 13], [0, 9], [9.5, 9], [9.5, 12.2], [8.2, 14]])]);
+  // «Подбор слова»: бот кликает слово, согласное со всеми подсказками терминала (как сделал бы игрок)
+  await a.evaluate(() => { window.__keys.press('KeyE'); window.__keys.release('KeyE'); });
+  await until(a, () => window.__net.hack.open);
+  await a.waitForTimeout(600); await shot(a, 'hack'); await shot(b, 'hack-partner');
+  for (let i = 0; i < 6 && !(await a.evaluate(() => window.__net.quest.flags.code)); i++) {
+    const w = await a.evaluate(() => {
+      const h = window.__net.hack, like = (x, y) => [...x].filter((c, i) => y[i] === c).length;
+      return h.words.find(w => !h.removed.includes(w) && !h.log.some(l => l.w === w) && h.log.every(l => like(w, l.w) === l.like));
+    });
+    if (!w) break;
+    await a.click(`.hw[data-w="${w}"]`);
+    await a.waitForTimeout(700);
+  }
   await until(a, () => window.__net.quest.flags.code === true);
-  await a.evaluate(() => window.__keys.release('KeyE'));
   console.log('код получен, стадия', await stage(a));
   // 2. Хват: подойти и заговорить, выбрать убеждение (1)
   await walk(a, [[10, 9], [0, -0.6]]);
@@ -63,7 +74,7 @@ try {
   await until(a, () => window.__net.quest.stage === 2, 30000);
   console.log('Хват:', await a.evaluate(() => window.__net.quest.hvat));
   // 3. дверь: Вася вводит код, Маша держит рычаг
-  await Promise.all([walk(a, [[-8, 1], [-16.3, -2]]), walk(b, [[6, 0], [4.6, -8.5]])]);
+  await Promise.all([walk(a, [[-8, 1], [-16.3, -2]]), walk(b, [[9.5, 12.2], [9.5, 9], [6, 0], [4.6, -8.5]])]);
   await a.evaluate(() => window.__keys.press('KeyE'));
   await until(a, () => window.__net.quest.flags.unlocked === true);
   await a.evaluate(() => window.__keys.release('KeyE'));

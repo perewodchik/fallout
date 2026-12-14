@@ -13,9 +13,11 @@ export interface Interactable {
   stages: number[]
   /** Нужен флаг миссии */
   needs?: string
+  /** Терминал с мини-игрой «Подбор слова» (вместо удержания) */
+  hack?: boolean
 }
 export const INTERACT: Interactable[] = [
-  { id: 'office_term', name: 'Терминал смотрителя', x: 10, z: 16.3, r: 1.6, hold: 3, skill: ['Наука', 25], stages: [0] },
+  { id: 'office_term', name: 'Терминал смотрителя', x: 10, z: 16.3, r: 1.6, hold: 3, skill: ['Наука', 25], hack: true, stages: [0] },
   { id: 'office_safe', name: 'Сейф смотрителя', x: 16.6, z: 17.7, r: 1.6, hold: 3, skill: ['Взлом', 25],
     fallback: { hold: 10, label: 'Выломать дверцу ломом — громко', alarm: true }, stages: [0] },
   { id: 'hvat', name: 'Офицер Хват', x: 0, z: -3.5, r: 3.2, hold: 0, stages: [1] },
@@ -35,6 +37,8 @@ export const DOOR_DECAY = 0.03;         // доля в секунду — зак
 export const DOOR_WAVES = [0.02, 0.35, 0.7];   // при какой доле открытия идёт волна охраны
 export const WAVE_SIZE = [3, 3, 4];     // охранников в волне (× масштаб отряда)
 export const MISSION_XP = 250;
+/** Соло: рычаг фиксируется клином — держать не нужно, но дверь идёт в 1,5 раза дольше (08-duo-design) */
+export const SOLO_DOOR_K = 1.5;
 export const CHECKPOINT: [number, number][][] = [
   [[-1.2, 15.5], [1.2, 15.5], [-1.2, 17.5], [1.2, 17.5]],   // 0, 1 — коридор
   [[-1.2, 15.5], [1.2, 15.5], [-1.2, 17.5], [1.2, 17.5]],

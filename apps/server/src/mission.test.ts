@@ -22,7 +22,8 @@ test('полный проход: терминал → убеждение Хва�
   const { r, join, sent } = room(); join('A', TALKER); join('B');
   const m = r.mission;
   assert.equal(m.stage, 0);
-  at(r, 'A', 'office_term'); m.startUse(r.players.get('A'), 'office_term'); run(r, 3.2);
+  at(r, 'A', 'office_term'); m.startUse(r.players.get('A'), 'office_term');
+  assert.ok(m.hack?.open, 'открылся «Подбор слова»'); m.guess(r.players.get('A'), m.hack.password); run(r, 0.1);
   assert.ok(m.flags.code); assert.equal(m.stage, 1);
   assert.ok(r.enemies.some((e: any) => e.def.id === 'hvat' && e.passive), 'Хват на посту');
   at(r, 'A', 'hvat'); m.startUse(r.players.get('A'), 'hvat');
@@ -93,4 +94,29 @@ test('вайп: все лежат — стадия начинается зано
   run(r, 3.5);
   assert.equal(m.wipe, 1); assert.equal(m.door, 0); assert.equal(m.stage, 2);
   assert.ok([...r.players.values()].every((p: any) => p.state === PS.Ok && p.hp === p.maxHp));
+});
+
+test('«Подбор слова»: подсказки совпадений, только взламывающий, блокировка после 4 промахов', () => {
+  const { r, join, sent } = room(); join('A', TALKER); join('B');
+  const m = r.mission, a = r.players.get('A'), b = at(r, 'B', 'office_term');
+  at(r, 'A', 'office_term'); m.startUse(a, 'office_term');
+  const h = m.hack, wrong = h.words.filter((w: string) => w !== h.password && !h.removed.includes(w));
+  const pub = sent.filter(([t]) => t === 'hack').at(-1)[1];
+  assert.equal(pub.password, undefined, 'пароль не уходит клиентам');
+  m.guess(b, wrong[0]); assert.equal(h.log.length, 0, 'напарник только подсказывает');
+  for (let i = 0; i < 3; i++) m.guess(a, wrong[i]);
+  assert.equal(h.tries, 1); assert.ok(h.log.every((l: any) => l.like < h.len));
+  m.guess(a, wrong[3]);
+  assert.equal(m.hack, null); assert.ok(m.hackLockUntil > m.t);
+  m.startUse(a, 'office_term'); assert.equal(m.hack, null, 'заблокирован');
+  run(r, 16); m.startUse(a, 'office_term'); assert.ok(m.hack?.open, 'снова можно');
+});
+
+test('соло: рычаг на клине — дверь открывается без удержания, в 1,5 раза дольше', () => {
+  const { r, join } = room(); join('A');
+  const m = r.mission; m.flags.code = true; m.flags.unlocked = true; m.setStage(2);
+  r.hurt = () => {};
+  const a = at(r, 'A', 'lever'); m.startUse(a, 'lever'); run(r, 0.1); a.use = null;
+  run(r, DOOR_TIME); assert.ok(m.door > 0.6 && m.door < 0.7, `дверь ${m.door}`);
+  run(r, DOOR_TIME * 0.6); assert.equal(m.stage, 3);
 });
