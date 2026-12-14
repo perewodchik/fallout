@@ -25,13 +25,15 @@ export interface Interactable {
   /** Перемещение на другой уровень: куда и на какую стадию переводит (лифт, лестница, вентиляция) */
   to?: [number, number]
 }
+/** Пути наверх открыты и после первого поднявшегося — отставший напарник не застрянет внизу */
+const LATER = [S.path, S.code, S.hvat, S.door, S.exit];
 export const INTERACT: Interactable[] = [
   // уровень 3 — лестница из техтоннеля на жилой уровень
   { id: 'stairs3', name: 'Лестница на жилой уровень', x: 102.6, z: 10, r: 1.6, hold: 0, to: [142, 0], stages: [S.alarm, S.rooms, S.med, S.path] },
   // уровень 2 — доктор, вентиляция (тихий путь, подсадка), лифт на уровень 1 (громкий путь, ключ-карта)
   { id: 'doctor', name: 'Доктор Мирский', x: 170.4, z: 6, r: 2.4, hold: 0, npc: 'doctor', stages: [S.med] },
-  { id: 'vent', name: 'Вентиляция в офис смотрителя', x: 168.5, z: -11.1, r: 1.6, hold: 0, to: [13.5, 13.6], stages: [S.path] },
-  { id: 'lift2', name: 'Лифт на уровень 1', x: 180.6, z: 0, r: 1.6, hold: 1.2, needs: 'keycard', to: [0, 17.6], stages: [S.path] },
+  { id: 'vent', name: 'Вентиляция в офис смотрителя', x: 168.5, z: -11.1, r: 2.2, hold: 0, to: [13.5, 13.6], stages: LATER },
+  { id: 'lift2', name: 'Лифт на уровень 1', x: 180.6, z: 0, r: 1.6, hold: 1.2, needs: 'keycard', to: [0, 17.6], stages: LATER },
   { id: 'stairs2', name: 'Лестница в техтоннели', x: 141.2, z: 0, r: 1.2, hold: 0, to: [101, 10], stages: [S.rooms, S.med, S.path] },
   // уровень 1
   { id: 'office_term', name: 'Терминал смотрителя', x: 10, z: 16.3, r: 1.6, hold: 3, skill: ['Наука', 25], hack: true, stages: [S.code] },

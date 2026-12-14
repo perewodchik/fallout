@@ -1,8 +1,9 @@
 // HUD миссии: цель стадии, подсказка взаимодействия (удержание E), субтитры, диалог с выбором реплик, экран итогов.
 import { useEffect, useState } from 'react';
-import { INTERACT, STAGES, HVAT_DIALOG, DOOR_WAVES, PS, STAT_KEYS, CONTAINERS, LOOT_RADIUS, HACK_TRIES, skillValue, hackDump, type Interactable, type StatKey } from '@db/shared';
+import { INTERACT, STAGES, DIALOGS, DOOR_WAVES, PS, S, STAT_KEYS, CONTAINERS, ROOM_LOCKERS, LOOT_RADIUS, HACK_TRIES, skillValue, hackDump, type Interactable, type StatKey } from '@db/shared';
 import { useMemo } from 'react';
 import { Lockpick } from './Lockpick';
+import { useUI } from './store';
 import { net } from './net';
 import { useHero } from './hero';
 import { onKey } from './input';
@@ -24,9 +25,19 @@ export function nearInteract(): Interactable | null {
 export function nearLoot(): { id: string; name: string } | null {
   if (net.vitals.state !== PS.Ok) return null;
   let best: { id: string; name: string } | null = null, bd = LOOT_RADIUS;
+  // свой шкафчик в комнате жилого уровня (чужие — тоже видно, сервер ответит «не ваша комната»)
+  for (const l of ROOM_LOCKERS) { if (net.inv.looted.includes(l.id)) continue; const d = Math.hypot(net.me.x - l.x, net.me.z - l.z); if (d < bd) { bd = d; best = { id: l.id, name: l.name + (ROOM_LOCKERS[mySlot()]?.id === l.id ? ' (ваш)' : ' (напарника)') }; } }
   for (const c of CONTAINERS) { if (net.inv.looted.includes(c.id)) continue; const d = Math.hypot(net.me.x - c.x, net.me.z - c.z); if (d < bd) { bd = d; best = { id: c.id, name: c.name }; } }
   for (const [id, x, z] of net.drops) { const d = Math.hypot(net.me.x - x, net.me.z - z); if (d < bd) { bd = d; best = { id: `drop:${id}`, name: 'сумка' }; } }
   return best;
+}
+/** Мой слот (порядок входа) — по нему своя комната: 0 — А1, 1 — Б2, 2 — А2, 3 — Б1 */
+export const mySlot = () => Math.max(0, [...net.roster.keys()].indexOf(net.id ?? '')) % 4;
+/** Номера реплик, которые видны отряду (реплика Лизы — только если она с вами): клавиши 1–4 идут по ним */
+export function visibleOptions(): number[] {
+  const d = net.dlg; if (!d.node) return [];
+  const node = DIALOGS[d.npc ?? 'hvat'][d.node];
+  return (node.options ?? []).flatMap((o, i) => (o.needFlag && !net.quest.flags[o.needFlag] ? [] : [i]));
 }
 const myValue = (key: string) => { const p = useHero.getState().profile; return (STAT_KEYS as readonly string[]).includes(key) ? p.stats[key as StatKey] : skillValue(p, key); };
 
@@ -44,7 +55,7 @@ export function MissionHud() {
     });
     const offKey = onKey(c => {
       const d = net.dlg; if (!d.node || d.speaker !== net.id) return;
-      const m = /^Digit([1-4])$/.exec(c); if (m) net.say(+m[1] - 1);
+      const m = /^Digit([1-4])$/.exec(c); if (m) { const vis = visibleOptions(); const i = vis[+m[1] - 1]; if (i !== undefined) net.say(i); }
     });
     const t = setInterval(() => { force(n => n + 1); setLines(l => l.filter(x => performance.now() - x.at < 7000)); }, 150);
     return () => { off(); offKey(); clearInterval(t); };
@@ -54,14 +65,17 @@ export function MissionHud() {
   // диалог: говорящему нужна мышь — отпускаем захват
   const myDialog = (!!net.dlg.node && net.dlg.speaker === net.id) || (net.hack.open && net.hack.hacker === net.id) || (net.pick.open && net.pick.picker === net.id);
   useEffect(() => { if ((myDialog || q.done) && document.pointerLockElement) document.exitPointerLock(); }, [myDialog, q.done]);
+  // открыто окно (диалог, взлом, итоги, браслет) — 3D-подписи над головами прячем, чтобы не лезли поверх
+  const modal = !!net.dlg.node || net.hack.open || net.pick.open || !!q.done || useUI.getState().pip;
+  useEffect(() => { document.body.classList.toggle('modal', modal); }, [modal]);
   return (
     <>
       {!q.done && (
         <div className="objective">
           <b>{st.title.toUpperCase()}</b>
-          <span>{q.stage === 2 && q.flags.unlocked ? 'Держите рычаг у двери (E), остальные — прикрывайте' : st.goal}</span>
+          <span>{q.stage === S.door && q.flags.unlocked ? 'Держите рычаг у двери (E), остальные — прикрывайте' : st.goal}</span>
           {st.hint && <em>{st.hint}</em>}
-          {q.stage === 2 && <div className="doorbar"><b style={{ width: `${net.door * 100}%` }} />{DOOR_WAVES.map(w => <i key={w} style={{ left: `${w * 100}%` }} />)}<span>Гермодверь {Math.round(net.door * 100)}%</span></div>}
+          {q.stage === S.door && <div className="doorbar"><b style={{ width: `${net.door * 100}%` }} />{DOOR_WAVES.map(w => <i key={w} style={{ left: `${w * 100}%` }} />)}<span>Гермодверь {Math.round(net.door * 100)}%</span></div>}
           {q.wipe > 0 && <em>Попыток с чекпоинта: {q.wipe}</em>}
         </div>
       )}
@@ -80,13 +94,15 @@ export function MissionHud() {
 
 function Prompt({ it }: { it: Interactable }) {
   const v = net.vitals;
-  let check = '', bad = false, label = it.pick ? `вскрыть: ${it.name.toLowerCase()} («Отмычка»)` : it.hack ? `взломать: ${it.name.toLowerCase()} («Подбор слова»)` : it.lever ? 'удерживайте — открывать дверь' : it.hold ? `удерживайте — ${it.name.toLowerCase()}` : `поговорить: ${it.name}`;
+  let check = '', bad = false, label = it.npc ? `поговорить: ${it.name}` : it.id === 'vent' ? (net.quest.flags.ladder ? 'залезть по лестнице в вентиляцию' : net.roster.size > 1 ? 'удерживайте — подсадить напарника · или E, пока подсаживают вас' : 'удерживайте — подставить ящик и залезть') : it.to ? (it.hold ? `удерживайте — ${it.name.toLowerCase()}` : it.name) : it.pick ? `вскрыть: ${it.name.toLowerCase()} («Отмычка»)` : it.hack ? `взломать: ${it.name.toLowerCase()} («Подбор слова»)` : it.lever ? 'удерживайте — открывать дверь' : it.hold ? `удерживайте — ${it.name.toLowerCase()}` : `поговорить: ${it.name}`;
   if (it.skill) {
     const [sk, req] = it.skill, my = myValue(sk);
     check = `${sk} ${req} · у вас ${my}`;
     if (my < req) { bad = !it.fallback; if (it.fallback) { label = `удерживайте — ${it.fallback.label.toLowerCase()}`; check += ' — не хватает'; } else check += ' — не хватает, позовите напарника'; }
   }
-  if (it.needs && !net.quest.flags[it.needs]) { bad = true; check = it.needs === 'code' ? 'нужен код из офиса смотрителя' : 'сначала введите код на терминале двери'; }
+  if (it.needs && !net.quest.flags[it.needs]) { bad = true; check = ({ code: 'нужен код из офиса смотрителя', unlocked: 'сначала введите код на терминале двери', keycard: 'нужна ключ-карта уровня 1 — у доктора Мирского' } as Record<string, string>)[it.needs] ?? ''; }
+  if (it.id === 'lift2') check = check || 'громкий путь: наверху встретит охрана';
+  if (it.id === 'vent') check = 'тихий путь: прямо в офис смотрителя';
   return (
     <div className={`prompt${bad ? ' bad' : ''}`}>
       <kbd>E</kbd> {label}{check && <div className="muted small">{check}</div>}
@@ -96,22 +112,23 @@ function Prompt({ it }: { it: Interactable }) {
 }
 
 function Dialog() {
-  const d = net.dlg, node = HVAT_DIALOG[d.node!], mine = d.speaker === net.id;
+  const d = net.dlg, node = DIALOGS[d.npc ?? 'hvat'][d.node!], mine = d.speaker === net.id;
   const speaker = net.roster.get(d.speaker)?.name ?? '';
   return (
     <div className="panel dialog">
       <div className="who"><strong>{node.who}</strong><span>говорит с отрядом · отвечает {mine ? 'вы' : speaker}</span></div>
       {d.result && <div className={`res ${d.result.ok ? 'ok' : 'bad'}`}>{d.result.who}: {d.result.ok ? 'успех' : 'провал'}</div>}
       <div className="line">{node.text}</div>
-      {node.options && <div className="opts">{node.options.map((o, i) => {
+      {node.options && <div className="opts">{visibleOptions().map((i, n) => {
+        const o = node.options![i];
         const c = d.checks.find(c => c.i === i);
         return (
           <button key={i} disabled={!mine} onClick={() => net.say(i)}>
-            <kbd>{i + 1}</kbd>
+            <kbd>{n + 1}</kbd>
             {o.check && <span className={`chk ${c?.ok ? 'ok' : 'bad'}`}>[{o.check.skill} {o.check.req} · {c?.who} {c?.value}]</span>} {o.text}
           </button>);
       })}</div>}
-      {!mine && node.options && <div className="muted small">Реплику выбирает {speaker}. Проверки — по лучшему из вас рядом с Хватом.</div>}
+      {!mine && node.options && <div className="muted small">Реплику выбирает {speaker}. Проверки — по лучшему из вас рядом.</div>}
     </div>
   );
 }

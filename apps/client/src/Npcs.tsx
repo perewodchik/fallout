@@ -1,0 +1,55 @@
+// NPC главы 1: доктор Мирский и Лиза Глухова. Не враги и не игроки — стоят, говорят (E), видны по стадии и выбору отряда.
+import { useMemo, useRef, useState } from 'react';
+import { useFrame } from '@react-three/fiber';
+import { Html } from '@react-three/drei';
+import * as THREE from 'three';
+import { NPCS, S, SKIN_TONES, type Look } from '@db/shared';
+import { net } from './net';
+import { useCharacter } from './char/useCharacter';
+
+const LOOKS: Record<string, Look> = {
+  doctor: { sex: 'm', skin: SKIN_TONES[1], hair: 'Hair_SimpleParted', hairColor: '#e9e3d6', beard: true, suit: '#e6e3d9', trim: '#8fb3c9', num: '', height: 1.0, build: 0.35, dirt: 0 },
+  lisa: { sex: 'f', skin: SKIN_TONES[0], hair: 'Hair_Long', hairColor: '#d8b46e', beard: false, suit: '#2d5fb0', trim: '#f2f2f2', num: '77', height: 0.96, build: 0.3, dirt: 0.05 },
+};
+const EXTRA = { bracelet: true, weapon: false };
+
+/** Где Лиза: в медотсеке до разговора с доктором (и если осталась), наверху в атриуме — если ушла с отрядом */
+function lisaPos(): [number, number, number] | null {
+  const q = net.quest; if (q.done) return null;
+  if (q.stage <= S.med || !q.flags.lisa) return [166.5, 6.2, Math.PI / 2];
+  if (q.stage >= S.code && q.stage < S.exit) return [-2.4, 1.2, Math.PI];
+  return null;   // идёт «другим коридором»
+}
+
+export function Npcs() {
+  const [, force] = useState(0);
+  const v = useRef(0);
+  useFrame(() => { if (net.questVersion !== v.current) { v.current = net.questVersion; force(n => n + 1); } });
+  const doc = NPCS.find(n => n.id === 'doctor')!, lisa = lisaPos();
+  return (
+    <>
+      <Npc look={LOOKS.doctor} name="Доктор Мирский" pos={[doc.x, 0, doc.z]} yaw={doc.yaw} talk={net.dlg.npc === 'doctor' && !!net.dlg.node} />
+      {lisa && <Npc look={LOOKS.lisa} name="Лиза Глухова" pos={[lisa[0], 0, lisa[1]]} yaw={lisa[2]} talk={net.dlg.npc === 'doctor' && net.dlg.node === 'take'} />}
+    </>
+  );
+}
+
+function Npc({ look, name, pos, yaw, talk }: { look: Look; name: string; pos: [number, number, number]; yaw: number; talk: boolean }) {
+  const ch = useCharacter(look, 'idle', EXTRA);
+  const g = useRef<THREE.Group>(null!);
+  const near = useRef(false);
+  const [show, setShow] = useState(false);
+  useFrame((_, dt) => {
+    if (!ch) return;
+    const clip = talk ? 'talk' : 'idle'; if (ch.anim !== clip) ch.play(clip, { fade: 0.3 });
+    ch.update(dt); ch.root.rotation.y = yaw;
+    const n = Math.hypot(net.me.x - pos[0], net.me.z - pos[2]) < 9; if (n !== near.current) { near.current = n; setShow(n); }
+  });
+  const label = useMemo(() => name, [name]);
+  return (
+    <group ref={g} position={pos}>
+      {ch && <primitive object={ch.root} />}
+      {show && <Html position={[0, 2.1, 0]} center distanceFactor={10} pointerEvents="none" zIndexRange={[40, 0]}><div className="nametag npc">{label}</div></Html>}
+    </group>
+  );
+}

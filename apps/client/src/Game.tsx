@@ -4,7 +4,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { WORLD, PS, WEAPONS, GRENADE, skillValue, spreadFor, nadeLaunch, nadeStep, type Anim, type Box, type RosterEntry } from '@db/shared';
+import { WORLD, PS, WEAPONS, levelAt, GRENADE, skillValue, spreadFor, nadeLaunch, nadeStep, type Anim, type Box, type RosterEntry } from '@db/shared';
 import { net, lerpAngle } from './net';
 import { bindInput, look, readSample, onKey, mouse, held } from './input';
 import { useHero } from './hero';
@@ -43,16 +43,8 @@ function Scene() {
   return (
     <>
       <hemisphereLight args={['#c9d8e6', '#2a2418', 0.55]} />
-      <directionalLight position={[6, 14, 4]} intensity={1.1} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004}
-        shadow-camera-left={-20} shadow-camera-right={20} shadow-camera-top={30} shadow-camera-bottom={-30} />
-      {[[-9, -5], [9, -5], [-9, 5], [9, 5]].map(([x, z], i) => <pointLight key={i} position={[x, 6.2, z]} intensity={16} distance={17} decay={1.6} color="#dfe9ff" />)}
-      <pointLight position={[0, 4.5, -9]} intensity={10} distance={10} color="#ffb000" />
-      {/* южные помещения: пост (холодный), коридор, офис (тёплый) */}
-      <pointLight position={[-11, 5, 15.4]} intensity={9} distance={11} color="#cfe0ff" />
-      <pointLight position={[0, 5, 15.4]} intensity={6} distance={9} color="#dfe9ff" />
-      <pointLight position={[11, 5, 15.4]} intensity={9} distance={11} color="#ffd9a0" />
-      {/* пещера: дневной свет из выхода */}
-      <pointLight position={[0, 4, -24]} intensity={22} distance={18} decay={1.4} color="#fff0d0" />
+      <SunFollow />
+      <LevelLights />
       <Level />
       <LocalPlayer />
       <Remotes />
@@ -64,9 +56,47 @@ function Scene() {
   );
 }
 
+
+/** Свет — только уровня, где стоит игрок: 18 точечных источников сразу слишком тяжелы для слабых ПК */
+function LevelLights() {
+  const [lv, setLv] = useState(1);
+  useFrame(() => { const l = levelAt(net.me.x); if (l !== lv) setLv(l); });
+  return (
+    <>
+      <group visible={lv === 1}>
+      {[[-9, -5], [9, -5], [-9, 5], [9, 5]].map(([x, z], i) => <pointLight key={i} position={[x, 6.2, z]} intensity={16} distance={17} decay={1.6} color="#dfe9ff" />)}
+      <pointLight position={[0, 4.5, -9]} intensity={10} distance={10} color="#ffb000" />
+      {/* южные помещения: пост (холодный), коридор, офис (тёплый) */}
+      <pointLight position={[-11, 5, 15.4]} intensity={9} distance={11} color="#cfe0ff" />
+      <pointLight position={[0, 5, 15.4]} intensity={6} distance={9} color="#dfe9ff" />
+      <pointLight position={[11, 5, 15.4]} intensity={9} distance={11} color="#ffd9a0" />
+      {/* пещера: дневной свет из выхода */}
+      <pointLight position={[0, 4, -24]} intensity={22} distance={18} decay={1.4} color="#fff0d0" />
+      </group>
+      <group visible={lv === 3}>
+      <pointLight position={[76, 3.6, 9]} intensity={8} distance={14} color="#9fd8ff" />
+      <pointLight position={[95, 3.6, 10]} intensity={6} distance={14} color="#ffcf8a" />
+      </group>
+      <group visible={lv === 2}>
+      <pointLight position={[150, 3.2, 2]} intensity={9} distance={16} color="#ffe2b0" />
+      <pointLight position={[170, 3.2, 3]} intensity={9} distance={16} color="#e6f4ff" />
+      <pointLight position={[160, 3.2, -7]} intensity={7} distance={14} color="#ffe2b0" />
+      </group>
+    </>
+  );
+}
+
+/** Направленный свет (тени) ходит за игроком: уровни разнесены по карте, одна тень на всё — слишком мутная */
+function SunFollow() {
+  const l = useRef<THREE.DirectionalLight>(null!);
+  useFrame(() => { const x = net.me.x, z = net.me.z; l.current.position.set(x + 6, 14, z + 4); l.current.target.position.set(x, 0, z); l.current.target.updateMatrixWorld(); });
+  return <directionalLight ref={l} intensity={1.1} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004}
+    shadow-camera-left={-22} shadow-camera-right={22} shadow-camera-top={22} shadow-camera-bottom={-22} />;
+}
+
 // ——— персонажи ———
 /** Движение для анимации: передаётся через ref, чтобы не перерисовывать React каждый кадр */
-export interface Motion { anim: Anim; speed: number; facing: number; fp: boolean; state: number; aim: boolean; act?: string; actUntil?: number; carried?: boolean }
+export interface Motion { anim: Anim; speed: number; facing: number; fp: boolean; state: number; aim: boolean; act?: string; actUntil?: number; carried?: boolean; armed?: boolean }
 
 export function pickClip(m: Motion): [string, number, boolean?] {
   if (m.state !== PS.Ok) return ['death', 1, true];                       // лежит (нокдаун) — поза падения
@@ -76,11 +106,11 @@ export function pickClip(m: Motion): [string, number, boolean?] {
   if (m.speed > 4.6) return ['sprint', m.speed / 6.2];
   if (m.speed > 2.1) return ['jog', m.speed / 3.6];
   if (m.speed > 0.3) return ['walk', m.speed / 1.5];
-  return [m.aim ? 'aim' : 'pistolIdle', 1];
+  return [m.armed === false ? 'idle' : m.aim ? 'aim' : 'pistolIdle', 1];
 }
 
-function Avatar({ entry, motion, self }: { entry: RosterEntry; motion: React.MutableRefObject<Motion>; self?: boolean }) {
-  const ch = useCharacter(entry.look, 'pistolIdle', WEAPON);
+function Avatar({ entry, motion, self, armed = true }: { entry: RosterEntry; motion: React.MutableRefObject<Motion>; self?: boolean; armed?: boolean }) {
+  const ch = useCharacter(entry.look, 'pistolIdle', armed ? WEAPON : UNARMED);
   useEffect(() => { if (ch && self) (window as any).__me = ch; }, [ch, self]);
   useFrame((_, dt) => {
     if (!ch) return;
@@ -104,7 +134,7 @@ function Avatar({ entry, motion, self }: { entry: RosterEntry; motion: React.Mut
     </>
   );
 }
-const WEAPON = { weapon: true };
+const WEAPON = { weapon: true }, UNARMED = { weapon: false };
 const pw = new THREE.Vector3(), gw = new THREE.Vector3();
 
 const ray = new THREE.Raycaster();
@@ -117,6 +147,7 @@ function useRoster() {
 }
 
 function LocalPlayer() {
+  const [armed, setArmed] = useState(net.vitals.armed);
   const g = useRef<THREE.Group>(null!);
   const motion = useRef<Motion>({ anim: 'idle', speed: 0, facing: look.yaw + Math.PI, fp: localStorage.getItem('db.view') === 'fp', state: PS.Ok, aim: false });
   const camDist = useRef(3.6), zoom = useRef(0), nextShot = useRef(0), lastShot = useRef(-9), bloom = useRef(0);
@@ -158,7 +189,8 @@ function LocalPlayer() {
     const a = net.prev, b = net.me, o = net.offset, m = motion.current, now = clock.elapsedTime;
     const x = a.x + (b.x - a.x) * alpha + o.x, y = a.y + (b.y - a.y) * alpha + o.y, z = a.z + (b.z - a.z) * alpha + o.z;
     g.current.position.set(x, y, z);
-    m.anim = net.anim; m.speed = Math.hypot(b.vx, b.vz); m.state = net.vitals.state;
+    m.anim = net.anim; m.speed = Math.hypot(b.vx, b.vz); m.state = net.vitals.state; m.armed = net.vitals.armed;
+    if (armed !== net.vitals.armed) setArmed(net.vitals.armed);
     m.aim = net.aim || now - lastShot.current < 0.8;
     // от 3-го лица тело разворачивается по ходу движения (как в экшенах); при прицеле, стрельбе и от 1-го лица — по взгляду
     m.carried = net.vitals.carried;
@@ -170,7 +202,7 @@ function LocalPlayer() {
     const fov = 70 - 18 * zoom.current; if (Math.abs(cam.fov - fov) > 0.05) { cam.fov = fov; cam.updateProjectionMatrix(); }
     camera.rotation.set(look.pitch, look.yaw, 0, 'YXZ');
     const height = me?.look.height ?? 1;
-    vm.on = m.fp && m.state === PS.Ok; vm.speed = m.speed; vm.reload = net.vitals.reloading; if (me) { vm.suit = me.look.suit; vm.trim = me.look.trim; }
+    vm.on = m.fp && m.state === PS.Ok && net.vitals.armed; vm.speed = m.speed; vm.reload = net.vitals.reloading; if (me) { vm.suit = me.look.suit; vm.trim = me.look.trim; }
     if (m.fp) {
       const head = g.current.getObjectByName('Head');
       g.current.updateMatrixWorld(true);
@@ -214,7 +246,7 @@ function LocalPlayer() {
     // стрельба: удержание ЛКМ — огонь с темпом оружия; разброс зависит от навыка, прицела и движения
     bloom.current = Math.max(0, bloom.current - dt * 2.5);
     const v = net.vitals;
-    if (mouse.fire && ok && !v.reloading && !v.pulse && nadeHold.current < 0 && now >= nextShot.current) {
+    if (mouse.fire && ok && v.armed && !v.reloading && !v.pulse && nadeHold.current < 0 && now >= nextShot.current) {
       if (v.ammo <= 0) { net.reload(); nextShot.current = now + 0.4; }
       else {
         nextShot.current = now + 1 / pistol.rate; lastShot.current = now;
@@ -236,7 +268,7 @@ function LocalPlayer() {
       }
     }
   });
-  return <group ref={g}>{me && <Avatar entry={me} motion={motion} self />}</group>;
+  return <group ref={g}>{me && <Avatar entry={me} motion={motion} self armed={armed} />}</group>;
 }
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
 
@@ -250,6 +282,7 @@ function Remotes() {
 }
 
 function RemotePlayer({ id }: { id: string }) {
+  const [armed, setArmed] = useState(true);
   const g = useRef<THREE.Group>(null!);
   const motion = useRef<Motion>({ anim: 'idle', speed: 0, facing: 0, fp: false, state: PS.Ok, aim: false });
   const last = useRef<{ x: number; z: number } | null>(null), lastShot = useRef(-9);
@@ -262,7 +295,8 @@ function RemotePlayer({ id }: { id: string }) {
   useFrame((_, dt) => {
     const v = net.remotes.get(id)?.view; if (!v || !g.current) return;
     g.current.position.set(v.x, v.y, v.z);
-    const m = motion.current; m.anim = v.anim; m.state = v.state; m.aim = v.aim || performance.now() / 1000 - lastShot.current < 0.8;
+    if (!!v.armed !== armed) setArmed(!!v.armed);
+    const m = motion.current; m.anim = v.anim; m.state = v.state; m.armed = !!v.armed; m.aim = v.aim || performance.now() / 1000 - lastShot.current < 0.8;
     // скорость и направление — по интерполированному пути (снимок несёт только позицию и взгляд)
     if (last.current && dt > 0) {
       const dx = v.x - last.current.x, dz = v.z - last.current.z, sp = Math.hypot(dx, dz) / dt;
@@ -274,7 +308,7 @@ function RemotePlayer({ id }: { id: string }) {
     last.current = { x: v.x, z: v.z };
   });
   if (!entry) return null;
-  return <group ref={g}><Avatar entry={entry} motion={motion} /></group>;
+  return <group ref={g}><Avatar entry={entry} motion={motion} armed={armed} /></group>;
 }
 
 /** Сумки с лутом на полу (с убитых врагов) */

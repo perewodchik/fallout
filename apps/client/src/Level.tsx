@@ -3,8 +3,10 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { WORLD, INTERACT, STAGES, type Box } from '@db/shared';
+import { WORLD, INTERACT, STAGES, ROOM_LOCKERS, S, type Box, type Interactable } from '@db/shared';
+import { mySlot } from './MissionHud';
 import { net } from './net';
+import { Npcs } from './Npcs';
 
 const MAT = {
   wall: new THREE.MeshStandardMaterial({ color: '#56626c', metalness: 0.55, roughness: 0.55 }),
@@ -22,6 +24,12 @@ const MAT = {
   lamp: new THREE.MeshStandardMaterial({ color: '#fff3d6', emissive: '#fff0c8', emissiveIntensity: 2.2 }),
   screen: new THREE.MeshStandardMaterial({ color: '#0a1a0a', emissive: '#59ff7a', emissiveIntensity: 1.2 }),
   red: new THREE.MeshStandardMaterial({ color: '#400', emissive: '#ff3020', emissiveIntensity: 1.5 }),
+  bed: new THREE.MeshStandardMaterial({ color: '#7d8a92', metalness: 0.3, roughness: 0.7 }),
+  blanket: new THREE.MeshStandardMaterial({ color: '#2d5fb0', roughness: 0.9 }),
+  server: new THREE.MeshStandardMaterial({ color: '#23292e', metalness: 0.7, roughness: 0.4 }),
+  leds: new THREE.MeshStandardMaterial({ color: '#031', emissive: '#3bff7a', emissiveIntensity: 1.6 }),
+  pipe: new THREE.MeshStandardMaterial({ color: '#6b5a3e', metalness: 0.8, roughness: 0.45 }),
+  vent: new THREE.MeshStandardMaterial({ color: '#3a3f42', metalness: 0.7, roughness: 0.5 }),
 };
 
 function tileTexture(base: string, line: string, rx: number, rz: number, speck = 0.05) {
@@ -77,6 +85,7 @@ export function Level() {
       {/* выход на поверхность: дневной свет из проёма */}
       <mesh position={[0, 3, -27.9]}><planeGeometry args={[5.4, 6]} /><meshBasicMaterial color="#f4e2c0" /></mesh>
       <Markers />
+      <Lower />
     </group>
   );
 }
@@ -85,6 +94,7 @@ function BoxView({ b, i }: { b: Box; i: number }) {
   if (b.kind === 'bound') return null;
   if (b.kind === 'rock') return <Rock b={b} seed={i} />;
   const mat = MAT[b.kind as keyof typeof MAT] ?? MAT.wall;
+  if (b.kind === 'pipe') return <mesh position={[b.x, b.h / 2 + 1.2, b.z]} rotation-z={Math.PI / 2} material={mat} castShadow><cylinderGeometry args={[b.d * 0.6, b.d * 0.6, b.w, 14]} /></mesh>;
   return (
     <group position={[b.x, 0, b.z]}>
       <mesh position-y={b.h / 2} castShadow receiveShadow material={mat}><boxGeometry args={[b.w, b.h, b.d]} /></mesh>
@@ -98,6 +108,10 @@ function BoxView({ b, i }: { b: Box; i: number }) {
       {b.kind === 'desk' && <mesh position={[0, b.h + 0.24, 0.06]} material={MAT.screen}><planeGeometry args={[0.44, 0.3]} /></mesh>}
       {b.kind === 'safe' && <mesh position={[0, b.h * 0.55, -b.d / 2 - 0.01]} rotation-x={Math.PI / 2} material={MAT.stripe}><cylinderGeometry args={[0.12, 0.12, 0.04, 20]} /></mesh>}
       {b.kind === 'locker' && [0.25, 0.5, 0.75].map(k => <mesh key={k} position={[0, b.h * k, 0]} material={MAT.trim}><boxGeometry args={[b.w + 0.02, 0.03, b.d + 0.02]} /></mesh>)}
+      {b.kind === 'bed' && <mesh position-y={b.h + 0.06} material={MAT.blanket}><boxGeometry args={[b.w * 0.95, 0.12, b.d * 0.7]} /></mesh>}
+      {b.kind === 'server' && [0.4, 0.9, 1.4, 1.9].map(y => <mesh key={y} position={[0, y, b.d / 2 + 0.01]} material={MAT.leds}><planeGeometry args={[b.w * 0.7, 0.05]} /></mesh>)}
+      {b.kind === 'server' && [0.4, 0.9, 1.4, 1.9].map(y => <mesh key={-y} position={[0, y, -b.d / 2 - 0.01]} rotation-y={Math.PI} material={MAT.leds}><planeGeometry args={[b.w * 0.7, 0.05]} /></mesh>)}
+      {b.kind === 'vent' && [0.4, 0.8, 1.2, 1.6].map(y => <mesh key={y} position={[0, y, 0.16]} material={MAT.trim}><boxGeometry args={[b.w * 0.9, 0.06, 0.04]} /></mesh>)}
       {b.kind === 'crate' && <mesh position-y={b.h + 0.001} rotation-x={-Math.PI / 2} material={MAT.trim}><planeGeometry args={[b.w * 0.9, b.d * 0.9]} /></mesh>}
     </group>
   );
@@ -128,7 +142,7 @@ function VaultDoor() {
   const g = useRef<THREE.Group>(null!);
   const label = useMemo(() => textTexture(['77'], 256, 256, { font: '700 150px Oswald, Bahnschrift, Arial Narrow, sans-serif', color: '#1b1404' }), []);
   useFrame((_, dt) => {
-    const target = net.quest.stage >= 3 ? 1 : net.door;
+    const target = net.quest.stage >= S.exit ? 1 : net.door;
     const cur = g.current.userData.k ?? 0, k = cur + (target - cur) * Math.min(1, dt * 4);
     g.current.userData.k = k;
     g.current.position.set(-k * 7.2, 3.3, -10.95 - k * 0.9); g.current.rotation.z = k * 2.2;
@@ -151,7 +165,7 @@ function VaultDoor() {
 }
 function AlarmLamp() {
   const m = useRef<THREE.Mesh>(null!);
-  useFrame(({ clock }) => { const on = net.quest.stage === 2 && net.door > 0.01; m.current.visible = !on || Math.sin(clock.elapsedTime * 8) > 0; });
+  useFrame(({ clock }) => { const on = net.quest.stage === S.door && net.door > 0.01; m.current.visible = !on || Math.sin(clock.elapsedTime * 8) > 0; });
   return <mesh ref={m} position={[0, 6.6, -10.9]} material={MAT.red}><sphereGeometry args={[0.22, 16, 10]} /></mesh>;
 }
 
@@ -163,17 +177,57 @@ function Sign({ text, pos, rot = 0, small }: { text: string[]; pos: [number, num
 
 /** Маркеры целей текущей стадии: янтарный ромб над предметом */
 function Markers() {
-  const items = useMemo(() => INTERACT.map(it => {
+  const items = useMemo(() => [...INTERACT.filter(it => it.id !== 'stairs2'), ...ROOM_LOCKERS.map(l => ({ id: l.id, x: l.x, z: l.z, stages: [S.rooms], needs: undefined } as unknown as Interactable))].map(it => {
     const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.16), new THREE.MeshBasicMaterial({ color: '#ffcf5c', transparent: true, opacity: 0.9, depthTest: false }));
     m.renderOrder = 5; return { it, m };
   }), []);
   useFrame(({ clock }) => {
     const q = net.quest;
     for (const { it, m } of items) {
-      const active = it.stages.includes(q.stage) && (!it.needs || q.flags[it.needs]) && q.stage < STAGES.length && !(it.id === 'door_term' && q.flags.unlocked) && !(it.id === 'hvat');
+      const own = it.id.startsWith('room_') ? ROOM_LOCKERS[mySlot()]?.id === it.id && !net.inv.looted.includes(it.id) : true;   // своя комната — только свой шкафчик
+      const active = own && it.stages.includes(q.stage) && (!it.needs || q.flags[it.needs]) && q.stage < STAGES.length && !(it.id === 'door_term' && q.flags.unlocked) && !(it.id === 'hvat') && !(it.id === 'vent' && q.flags.ladder);
       m.visible = active;
       m.position.set(it.x, 2.1 + Math.sin(clock.elapsedTime * 2.5) * 0.08, it.z); m.rotation.y = clock.elapsedTime * 1.5;
     }
   });
   return <>{items.map(({ m }, i) => <primitive key={i} object={m} />)}</>;
+}
+
+/** Уровни 3 (технический) и 2 (жилой): полы, потолки, лампы, таблички, дым в серверной, NPC */
+function Lower() {
+  const tech = useMemo(() => tileTexture('#2c3032', '#1a1d1f', 18, 5, 0.08), []);
+  const home = useMemo(() => tileTexture('#3b3530', '#26211c', 21, 11), []);
+  return (
+    <>
+      {/* уровень 3: серверная и тоннель */}
+      <mesh rotation-x={-Math.PI / 2} position={[86, 0.001, 9]} receiveShadow><planeGeometry args={[36, 10]} /><meshStandardMaterial map={tech} metalness={0.4} roughness={0.7} /></mesh>
+      <mesh rotation-x={Math.PI / 2} position={[86, 4.2, 9]}><planeGeometry args={[36, 10]} /><meshStandardMaterial color="#15191c" side={THREE.DoubleSide} /></mesh>
+      {[72, 78, 90, 98].map(x => <mesh key={x} position={[x, 4.15, x < 85 ? 9 : 10]}><boxGeometry args={[1.4, 0.05, 0.25]} /><primitive object={MAT.lamp} attach="material" /></mesh>)}
+      <Sign text={['СЕРВЕРНАЯ «ОПЕКУН-УЗЕЛ»']} pos={[76, 3.2, 4.27]} small />
+      <Sign text={['ЛЕСТНИЦА → ЖИЛОЙ УРОВЕНЬ']} pos={[103.73, 3, 10]} rot={-Math.PI / 2} small />
+      <Smoke />
+      {/* уровень 2: коридор, комнаты, медотсек, кафетерий */}
+      <mesh rotation-x={-Math.PI / 2} position={[161, 0.001, -1.5]} receiveShadow><planeGeometry args={[42, 22]} /><meshStandardMaterial map={home} metalness={0.15} roughness={0.85} /></mesh>
+      <mesh rotation-x={Math.PI / 2} position={[161, 3.6, -1.5]}><planeGeometry args={[42, 22]} /><meshStandardMaterial color="#2a2622" side={THREE.DoubleSide} /></mesh>
+      {[144, 152, 160, 168, 176].map(x => <mesh key={x} position={[x, 3.55, 0]}><boxGeometry args={[1.6, 0.05, 0.3]} /><primitive object={MAT.lamp} attach="material" /></mesh>)}
+      {[['А1', 143], ['А2', 149], ['Б1', 155], ['Б2', 161], ['МЕДОТСЕК', 169]].map(([t, x]) => <Sign key={t as string} text={[t as string]} pos={[x as number, 2.85, 1.98]} rot={Math.PI} small />)}
+      <Sign text={['КАФЕТЕРИЙ']} pos={[159.5, 2.85, -1.98]} small />
+      <Sign text={['ЛИФТ → УРОВЕНЬ 1']} pos={[181.73, 2.6, 0]} rot={-Math.PI / 2} small />
+      <Sign text={['← ТЕХТОННЕЛИ']} pos={[140.27, 2.6, 0]} rot={Math.PI / 2} small />
+      <Npcs />
+    </>
+  );
+}
+
+/** Дым в серверной на стадии «Тревога»: полупрозрачные клубы под потолком, со временем гуще */
+function Smoke() {
+  const puffs = useMemo(() => Array.from({ length: 14 }, (_, i) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshBasicMaterial({ color: '#6e6a66', transparent: true, opacity: 0, depthWrite: false }));
+    m.position.set(69.5 + (i % 7) * 2.2, 2.6 + (i % 3) * 0.4, 5.5 + Math.floor(i / 7) * 6); m.scale.set(2.2, 0.9, 2.2); return m;
+  }), []);
+  useFrame(({ clock }) => {
+    const on = net.quest.stage === S.alarm && !net.quest.done;
+    for (const [i, m] of puffs.entries()) { m.visible = on; (m.material as THREE.MeshBasicMaterial).opacity = on ? 0.16 + 0.06 * Math.sin(clock.elapsedTime * 0.7 + i) : 0; m.position.y += Math.sin(clock.elapsedTime + i) * 0.002; }
+  });
+  return <>{puffs.map((m, i) => <primitive key={i} object={m} />)}</>;
 }

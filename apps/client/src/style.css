@@ -272,3 +272,5 @@ input[type=range] { width: 100%; height: 18px; margin: 0; accent-color: var(--ac
 .pickhelp { display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
 .filebtn { display: block; text-align: center; } .filebtn input { display: none; }
 .give { display: flex; flex-wrap: wrap; gap: 8px; }
+.nametag.npc { border-color: #8fb3c9; color: #dfe9ef; }
+body.modal .nametag, body.modal .ehp, body.modal .pulsebox { display: none; }

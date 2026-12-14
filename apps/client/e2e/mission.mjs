@@ -1,5 +1,5 @@
 // E2E: два «бота» проходят главу 1 (финал побега) целиком — как игроки, клавишами: идти, удерживать E, выбирать реплику.
-// Сервер: GOD_MODE=1 npm run start (без урона — проверяется сценарий, бой проверяет duo.mjs).  node apps/client/e2e/mission.mjs [--shots dir]
+// Сервер: NO_SAVE=1 GOD_MODE=1 START_STAGE=code npm run start (финал главы; начало — e2e/chapter.mjs).  node apps/client/e2e/mission.mjs [--shots dir]
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const URL = process.env.URL || 'http://localhost:7777/?q=low';
@@ -19,23 +19,15 @@ async function player(h) {
   await page.evaluate(() => { window.__forceInput = true; });
   return page;
 }
-/** Идти по точкам: разворот к точке, W (+Shift), пока не ближе 0,6 м; застрял у угла — шаг в сторону */
+/** Идти по точкам: путь до каждой — через дверные проёмы (та же навигация, что у ИИ: window.__nav = pathStep), W + Shift */
 const walk = (page, pts) => page.evaluate(pts => new Promise((done, fail) => {
-  const n = window.__net, k = window.__keys, t0 = Date.now(); let i = 0, last = { x: n.me.x, z: n.me.z, t: Date.now() }, side = 0, stuck = 0;
+  const n = window.__net, k = window.__keys, nav = window.__nav, t0 = Date.now(); let i = 0;
   k.press('ShiftLeft');
   const iv = setInterval(() => {
-    const [x, z] = pts[i], dx = x - n.me.x, dz = z - n.me.z;
-    if (Math.hypot(dx, dz) < 0.6) { if (++i >= pts.length) { clearInterval(iv); ['KeyW', 'KeyA', 'KeyD', 'ShiftLeft'].forEach(c => k.release(c)); done(true); return; } }
-    else {
-      k.look.yaw = Math.atan2(-dx, -dz); k.look.pitch = -0.2; k.press('KeyW');
-      if (Date.now() - last.t > 1500) {
-        const moved = Math.hypot(n.me.x - last.x, n.me.z - last.z);
-        if (moved < 0.3 && !side) { side = Date.now(); k.press(Math.random() < 0.5 ? 'KeyA' : 'KeyD'); if (++stuck >= 2 && i > 0) { i--; stuck = 0; } }   // упёрся дважды — назад к прошлой точке
-        else if (moved >= 0.3) stuck = 0;
-        last = { x: n.me.x, z: n.me.z, t: Date.now() };
-      }
-      if (side && Date.now() - side > 600) { k.release('KeyA'); k.release('KeyD'); side = 0; }
-    }
+    const [tx, tz] = pts[i];
+    if (Math.hypot(tx - n.me.x, tz - n.me.z) < 0.6) { if (++i >= pts.length) { clearInterval(iv); k.release('KeyW'); k.release('ShiftLeft'); done(true); } return; }
+    const [x, z] = nav ? nav(n.me.x, n.me.z, tx, tz) : [tx, tz], dx = x - n.me.x, dz = z - n.me.z;
+    k.look.yaw = Math.atan2(-dx, -dz); k.look.pitch = -0.2; k.press('KeyW');
     if (Date.now() - t0 > 120000) { clearInterval(iv); k.release('KeyW'); fail(new Error(`не дошёл до ${pts[i]} (${n.me.x.toFixed(1)}, ${n.me.z.toFixed(1)})`)); }
   }, 40);
 }), pts);
@@ -65,13 +57,14 @@ try {
   await until(a, () => window.__net.quest.flags.code === true);
   console.log('код получен, стадия', await stage(a));
   // 2. Хват: подойти и заговорить, выбрать убеждение (1)
-  await walk(a, [[10, 9], [0, -0.6]]);
+  await walk(a, [[10, 9], [0, -1.5]]);
   await until(a, () => window.__net.enemies.size > 0);
   await a.evaluate(() => { window.__keys.press('KeyE'); window.__keys.release('KeyE'); });
+  console.log('у Хвата', JSON.stringify(await a.evaluate(() => ({ me: [window.__net.me.x, window.__net.me.z], st: window.__net.quest.stage, hv: window.__net.quest.hvat, en: window.__net.enemies.size, dlg: window.__net.dlg }))));
   await until(a, () => !!window.__net.dlg.node);
   await a.waitForTimeout(800); await shot(b, 'dialog');
   await a.evaluate(() => window.__keys.press('Digit1'));
-  await until(a, () => window.__net.quest.stage === 2, 30000);
+  await until(a, () => window.__net.quest.stage === 6, 30000);
   console.log('Хват:', await a.evaluate(() => window.__net.quest.hvat));
   // 3. дверь: Вася вводит код, Маша держит рычаг
   await Promise.all([walk(a, [[-8, 1], [-16.3, -2]]), walk(b, [[9.5, 12.2], [9.5, 9], [6, 0], [4.6, -8.5]])]);
@@ -81,7 +74,7 @@ try {
   await b.evaluate(() => window.__keys.press('KeyE'));
   await until(b, () => window.__net.door > 0.45, 90000);
   await shot(b, 'door');
-  await until(b, () => window.__net.quest.stage === 3, 90000);
+  await until(b, () => window.__net.quest.stage === 7, 90000);
   await b.evaluate(() => window.__keys.release('KeyE'));
   console.log('дверь открыта, врагов', await b.evaluate(() => window.__net.enemies.size));
   // 4. выход через пещеру

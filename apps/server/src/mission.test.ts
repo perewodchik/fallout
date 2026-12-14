@@ -171,3 +171,11 @@ test('лифт: нужна ключ-карта, на уровне 1 встреч
   at(r, 'A', 'hvat'); m.startUse(a, 'hvat'); m.choose(a, 0); run(r, 4.5);
   assert.equal(m.hvat, 'surrender');
 });
+
+test('отставший напарник поднимается по лестнице в вентиляции и после смены стадии', () => {
+  const { r, join } = room(S.path); join('A'); join('B');
+  const m = r.mission, a = at(r, 'A', 'vent'), b = at(r, 'B', 'vent');
+  m.startUse(a, 'vent'); m.startUse(b, 'vent');
+  assert.equal(m.stage, S.code);
+  m.startUse(a, 'vent'); assert.ok(levelAt(a.s.x) === 1, 'Вася тоже наверху');
+});

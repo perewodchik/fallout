@@ -97,12 +97,13 @@ export function Overlay() {
         <div className="apline"><span>ОД</span><div className="apbar"><b style={{ width: `${v.ap * 100}%` }} /></div><span className="muted">{Math.floor(v.ap * apMax / PULSE.apPerShot) >= 1 ? <><kbd>Q</kbd>Пульс · {Math.min(PULSE.maxShots, Math.floor(v.ap * apMax / PULSE.apPerShot))}</> : 'копится'}</span></div>
         <div className="xpline"><span>Ур. {lvl}</span><div className="xpbar"><b style={{ width: `${Math.min(100, (xp - xpA) / (xpB - xpA) * 100)}%` }} /></div><span className="muted">{xp - xpA} / {xpB - xpA} ОП</span></div>
       </div>
-      <div className="ammo">
+      {!v.armed && <div className="ammo"><div className="wname">БЕЗ ОРУЖИЯ</div><div className="rl"><kbd>F</kbd>пинок — оглушает и отбрасывает</div><div className="muted small">пистолет — в шкафчике вашей комнаты (жилой уровень)</div></div>}
+      {v.armed && <div className="ammo">
         <div className="wname">{pistol.name}</div>
         <div className="count"><b className={v.ammo <= 3 ? 'low' : ''}>{v.ammo}</b><span>/ {net.inv.items.ammo10 ?? 0}</span></div>
         <div className="nades">{Array.from({ length: Math.min(5, v.nades) }, (_, i) => <i key={i} className="on" />)}<span>× {v.nades} · <kbd>G</kbd>граната</span></div>
         {v.reloading ? <div className="rl">ПЕРЕЗАРЯДКА…</div> : v.ammo === 0 ? <div className="rl"><kbd>R</kbd>перезарядить</div> : <div className="muted small"><kbd>3</kbd>стимулятор × {net.inv.items.stim ?? 0}</div>}
-      </div>
+      </div>}
       {pip && <Bracelet />}
       {note && <div className="note">{note}</div>}
       {net3 && (
