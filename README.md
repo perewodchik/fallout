@@ -80,6 +80,7 @@ npm run host        # на ПК хоста; в терминале — адрес
 - [Персонажи и фракции](docs/content/factions-npcs.md)
 - [Персонажи с историей (M6.5)](docs/content/characters-lore.md)
 - [Дома персонажей: интерьеры, сундуки, пропы (M6.5)](docs/content/homes-and-props.md)
+- [Союз Южных Общин: персонажи и их дома (M6.5)](docs/content/union-characters.md)
 - [История долины до Распада: наукоград Медногорск-7 и тайна бомбы](docs/lore/before-the-fall.md)
 - [Бестиарий: мутанты, гули, роботы](docs/content/bestiary.md)
 - [Предметы: химия, еда, хлам](docs/content/items.md)
@@ -88,7 +89,7 @@ npm run host        # на ПК хоста; в терминале — адрес
 См. [docs/locations/README.md](docs/locations/README.md) — карта мира и список.
 
 ### Миссии — `docs/missions/` (каждая отдельно)
-См. [docs/missions/README.md](docs/missions/README.md) — сюжетная линия, побочки, ограбления, линия Медногорска L01–L10 (план работ — [docs/scope/m6-5-people-and-legends.md](docs/scope/m6-5-people-and-legends.md)).
+См. [docs/missions/README.md](docs/missions/README.md) — сюжетная линия, побочки, ограбления, линия Медногорска L01–L10 и линия «Союз» R01–R07 (план работ — [docs/scope/m6-5-people-and-legends.md](docs/scope/m6-5-people-and-legends.md)).
 
 ### Визуальный макет — `mockups/`
 Живой 3D-макет на three.js (не игра, а «витрина» стиля и интерфейса):
