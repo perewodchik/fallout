@@ -16,3 +16,17 @@ test('хитскан: голова, торс, промах, стена', () => {
   assert.equal(rayBox(o, fwd, { x: 0, z: 2, w: 2, d: 0.5, h: 1, kind: 'crate' }), Infinity, 'над низким ящиком');
 });
 test('уровни', () => { assert.equal(levelOf(0), 1); assert.equal(xpFor(2), 455); assert.equal(levelOf(454), 1); assert.equal(levelOf(455), 2); assert.ok(Math.abs(xpTotal(5) - 4400) < 400); assert.ok(Math.abs(xpTotal(10) - 26000) < 500); });
+import { nadeLaunch, nadeStep, blastDamage, GRENADE, pulseChance } from './combat.ts';
+test('граната: летит дугой, отскакивает от стены, не уходит сквозь пол', () => {
+  const n = nadeLaunch({ x: 0, y: 1.5, z: 0 }, { x: 0, y: 0, z: -1 }, 1);
+  const wall = { x: 0, z: -6, w: 10, d: 0.5, h: 7, kind: 'wall' as const };
+  let minZ = 0;
+  while (n.t < GRENADE.fuse) { nadeStep(n, 1 / 30, [wall]); minZ = Math.min(minZ, n.z); assert.ok(n.y >= GRENADE.r - 1e-9); }
+  assert.ok(minZ > -5.8, `не прошла сквозь стену: ${minZ}`);
+  assert.ok(n.z > -5.8 && n.z < 0);
+});
+test('взрыв и Пульс', () => {
+  assert.equal(blastDamage(GRENADE.radius + 1, 50), 0);
+  assert.ok(blastDamage(0, 50) === GRENADE.dmg);
+  assert.ok(pulseChance(35, 5, 10) > 0.5 && pulseChance(35, 5, 10) < 0.95);
+});

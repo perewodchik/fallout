@@ -68,3 +68,46 @@ test('мусорный выстрел и выстрел издалека отк�
   r.fire('A', { o: 'x', d: [0, 0, 0] }); r.fire('A', { o: [50, 1, 50], d: [0, 0, -1] }); r.fire('A', null);
   assert.equal(a.ammo, 12);
 });
+
+test('пинок: гуль отлетает и оглушён, напарник отталкивается без урона', () => {
+  const { r, join } = room(); join('A'); join('B');
+  const a = r.players.get('A'), b = r.players.get('B');
+  a.s.x = 0; a.s.z = 0; b.s.x = 3; b.s.z = 0;
+  r.spawn(ENEMIES.ghoul, 1); const e = r.enemies[0]; e.x = 0; e.z = -1.2;
+  r.kick('A', 0);                                   // yaw 0 — смотрит в −z
+  assert.ok(e.z < -3, `отлетел: ${e.z}`); assert.ok(e.stun > 0.5); assert.ok(e.hp < e.maxHp);
+  r.kick('A', 0); assert.ok(e.z < -3 && e.z > -7, 'второй пинок — после перезарядки');
+  a.kickCd = 0; b.s.x = 0; b.s.z = -1; const hp = b.hp;
+  r.kick('A', 0); assert.ok(b.s.z < -2.5, 'напарник отлетел'); assert.equal(b.hp, hp);
+});
+
+test('граната: взрыв ранит гулей в радиусе и слегка — своих', () => {
+  const { r, join } = room(); join('A');
+  const a = r.players.get('A'); a.s.x = 0; a.s.z = 6;
+  r.spawn(ENEMIES.ghoul, 1); r.spawn(ENEMIES.ghoul, 1);
+  const [near, far] = r.enemies; near.x = 0; near.z = 0; far.x = 0; far.z = -15; near.stun = far.stun = 10;   // стоят на месте
+  let boom: any = null; r.broadcast = (t: string, m: any) => { if (t === 'fx') boom = m.fx.find((f: any) => f.k === 'boom') ?? boom; };
+  r.throwNade('A', { d: [0, 0.15, -1], power: 0.62 });
+  assert.equal(a.nades, 2);
+  run(r, 3);
+  assert.ok(boom, 'взорвалась');
+  assert.ok(Math.hypot(boom.x, boom.z) < 3, `упала рядом с гулем: ${boom.x}, ${boom.z}`);
+  assert.ok(near.hp < near.maxHp, 'ближний ранен'); assert.equal(far.hp, far.maxHp, 'дальний цел');
+  assert.equal(a.hp, a.maxHp, 'бросивший далеко — цел');
+});
+
+test('Прицел-Пульс: тратит ОД, стреляет очередью; двое по одной цели — синхронный залп', () => {
+  const { r, join } = room(); join('A'); join('B');
+  const a = r.players.get('A'), b = r.players.get('B');
+  a.s.x = -1; a.s.z = 6; b.s.x = 1; b.s.z = 6;
+  r.spawn(ENEMIES.ghoul, 3); const e = r.enemies[0]; e.x = 0; e.z = 0; e.state = ES.Idle;
+  const fx: any[] = []; r.broadcast = (t: string, m: any) => { if (t === 'fx') fx.push(...m.fx); };
+  const ap0 = a.ap;
+  r.startPulse('A', e.id); r.startPulse('B', e.id);
+  r.update();
+  assert.ok(a.ap < ap0 - 60, 'ОД потрачены');
+  assert.ok(fx.some(f => f.k === 'sync'), 'синхронный залп');
+  run(r, 1.5);
+  assert.equal(fx.filter(f => f.k === 'shot').length, 8, 'по 4 выстрела');
+  assert.equal(a.pulse, null); assert.equal(a.ammo, 8);
+});

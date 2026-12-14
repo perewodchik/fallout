@@ -11,7 +11,7 @@ export interface EnemyView { id: number; type: string; frames: Frame[]; view: Fr
 export interface NetStats { rtt: number; jitter: number; snapsPerSec: number; pending: number; corr: number; corrMax: number; sent: number; tick: number }
 export interface Sample { mx: number; mz: number; yaw: number; jump: boolean; sprint: boolean; crouch: boolean }
 /** Своё боевое состояние — только с сервера */
-export interface Vitals { hp: number; state: PlayerState; ammo: number; reloading: boolean; revive: number; timer: number }
+export interface Vitals { hp: number; state: PlayerState; ammo: number; reloading: boolean; revive: number; timer: number; ap: number; nades: number; pulse: boolean }
 
 const TICK_MS = 1000 / SERVER_HZ;
 
@@ -32,9 +32,10 @@ export class Net {
   /** Визуальное смещение после поправки сервера: гасится за ~0,1 с, чтобы не было рывка */
   offset = { x: 0, y: 0, z: 0 };
   anim: Anim = 'idle';
-  vitals: Vitals = { hp: 1, state: PS.Ok, ammo: 12, reloading: false, revive: 0, timer: 0 };
+  vitals: Vitals = { hp: 1, state: PS.Ok, ammo: 12, reloading: false, revive: 0, timer: 0, ap: 1, nades: 3, pulse: false };
   remotes = new Map<string, Remote>();
   enemies = new Map<number, EnemyView>();
+  nades = new Map<number, { frames: Frame[]; view: Frame }>();
   /** Отряд: имена, цвета, внешность (приходит при входе/выходе любого игрока) */
   roster = new Map<string, RosterEntry>();
   rosterVersion = 0;
@@ -69,7 +70,7 @@ export class Net {
 
   async connect(opts: JoinOptions) {
     // повторный вход после «Выйти»: начинаем с чистого листа
-    this.remotes.clear(); this.enemies.clear(); this.roster.clear(); this.pending = []; this.outbox = []; this.lastSent = []; this.ackSeq = 0;
+    this.remotes.clear(); this.enemies.clear(); this.nades.clear(); this.roster.clear(); this.pending = []; this.outbox = []; this.lastSent = []; this.ackSeq = 0;
     this.gotFirst = false; this.clockOffset = null; this.offset = { x: 0, y: 0, z: 0 }; this.stats.corrMax = 0;
     const client = new Client(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${serverAddress()}`);
     let resolveHello: (m: MsgHello) => void = () => {};
@@ -122,6 +123,9 @@ export class Net {
   viewTime() { return this.clockOffset === null ? 0 : performance.now() - this.clockOffset - INTERP_DELAY_MS; }
   fire(o: [number, number, number], d: [number, number, number]) { this.room.send('fire', { seq: ++this.fireSeq, o, d, vt: this.viewTime() }); }
   reload() { this.room.send('reload', {}); }
+  kick(yaw: number) { this.room.send('kick', { yaw }); }
+  nade(d: [number, number, number], power: number) { this.room.send('nade', { d, power }); }
+  pulse(eid: number) { this.room.send('pulse', { eid }); }
 
   private onSnap(m: MsgSnap) {
     const now = performance.now();
@@ -133,10 +137,10 @@ export class Net {
     this.clockOffset = this.clockOffset === null || off < this.clockOffset ? off : this.clockOffset + 0.02;
     const at = m.t * TICK_MS;
     const seen = new Set<string>();
-    for (const [id, x, y, z, yaw, anim, vx, vy, vz, ground, hp, state, ammo, reloading, revive, timer, aim] of m.p) {
+    for (const [id, x, y, z, yaw, anim, vx, vy, vz, ground, hp, state, ammo, reloading, revive, timer, aim, ap, nades, pulse] of m.p) {
       seen.add(id);
       if (id === this.room.sessionId) {
-        this.vitals = { hp, state, ammo, reloading: !!reloading, revive, timer };
+        this.vitals = { hp, state, ammo, reloading: !!reloading, revive, timer, ap, nades, pulse: !!pulse };
         const ack = m.acks[id] ?? -1; this.ackSeq = ack;
         let s: PState = { x, y, z, vx, vy, vz, yaw, ground: !!ground };
         this.anim = anim;
@@ -168,6 +172,14 @@ export class Net {
       e.frames.push(f); if (e.frames.length > 30) e.frames.shift();
     }
     for (const id of this.enemies.keys()) if (!seenE.has(id)) this.enemies.delete(id);
+    const seenG = new Set<number>();
+    for (const [id, x, y, z] of m.g ?? []) {
+      seenG.add(id);
+      const f: Frame = { at, x, y, z, yaw: 0, anim: 'idle', state: 0, hp: 1, aim: false, rv: 0 };
+      let g = this.nades.get(id); if (!g) { g = { frames: [], view: { ...f } }; this.nades.set(id, g); }
+      g.frames.push(f); if (g.frames.length > 10) g.frames.shift();
+    }
+    for (const id of this.nades.keys()) if (!seenG.has(id)) this.nades.delete(id);
   }
 
   /** Положение напарников и врагов на момент «сейчас − 100 мс» по часам сервера: всегда между двумя настоящими снимками. */
@@ -176,6 +188,7 @@ export class Net {
     const t = this.viewTime();
     for (const r of this.remotes.values()) interp(r, t);
     for (const e of this.enemies.values()) interp(e, t);
+    for (const g of this.nades.values()) interp(g, t);
   }
 
   private onPong(m: MsgPong) {

@@ -4,11 +4,11 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { WORLD, PS, WEAPONS, skillValue, spreadFor, type Anim, type Box, type RosterEntry } from '@db/shared';
+import { WORLD, PS, WEAPONS, GRENADE, skillValue, spreadFor, nadeLaunch, nadeStep, type Anim, type Box, type RosterEntry } from '@db/shared';
 import { net, lerpAngle } from './net';
 import { bindInput, look, readSample, onKey, mouse, held } from './input';
 import { useHero } from './hero';
-import { Enemies, Effects, shotFx } from './combat';
+import { Enemies, Effects, shotFx, combatUI, pickPulseTarget } from './combat';
 
 const pistol = WEAPONS.pistol10;
 /** ?q=low — без теней и с пониженным разрешением (слабые ПК, автотесты без GPU) */
@@ -142,10 +142,11 @@ function textTexture(lines: string[], w: number, h: number, o: { font: string; s
 
 // ——— персонажи ———
 /** Движение для анимации: передаётся через ref, чтобы не перерисовывать React каждый кадр */
-export interface Motion { anim: Anim; speed: number; facing: number; fp: boolean; state: number; aim: boolean }
+export interface Motion { anim: Anim; speed: number; facing: number; fp: boolean; state: number; aim: boolean; act?: string; actUntil?: number }
 
 export function pickClip(m: Motion): [string, number, boolean?] {
   if (m.state !== PS.Ok) return ['death', 1, true];                       // лежит (нокдаун) — поза падения
+  if (m.act && performance.now() < (m.actUntil ?? 0)) return [m.act, 1.4, true];   // пинок, бросок гранаты
   if (m.anim === 'jump') return ['jump', 1];
   if (m.anim === 'crouch') return m.speed > 0.3 ? ['crouchWalk', m.speed / 1.5] : ['crouch', 1];
   if (m.speed > 4.6) return ['sprint', m.speed / 6.2];
@@ -193,7 +194,17 @@ function LocalPlayer() {
   const me = roster.get(net.room?.sessionId);
   const gunSkill = useMemo(() => skillValue(useHero.getState().profile, pistol.skill), []);
   useEffect(() => { net.onFirstSnap = (s) => { look.yaw = s.yaw; motion.current.facing = s.yaw + Math.PI; }; }, []);
+  const act = (name: string, ms: number) => { motion.current.act = name; motion.current.actUntil = performance.now() + ms; };
+  const nadeHold = useRef(-1);
   useEffect(() => onKey(c => {
+    const ok = net.vitals.state === PS.Ok;
+    if (c === 'KeyF' && ok) { net.kick(look.yaw); act('punch', 550); motion.current.facing = look.yaw + Math.PI; }
+    if (c === 'KeyG' && ok && net.vitals.nades > 0 && nadeHold.current < 0) nadeHold.current = performance.now();
+    if (c === 'KeyQ' && ok && !net.vitals.pulse) {
+      const t = pickPulseTarget(camera as THREE.PerspectiveCamera);
+      if (t) { net.pulse(t.id); combatUI.pulseTarget = t.id; combatUI.pulseUntil = performance.now() + 1500; combatUI.chance = 0; }
+      else combatUI.flash = { text: 'Прицел-Пульс: нет цели в прицеле', at: performance.now() };
+    }
     if (c === 'KeyV') { motion.current.fp = !motion.current.fp; localStorage.setItem('db.view', motion.current.fp ? 'fp' : 'tp'); }
     if (c === 'KeyR' && net.vitals.state === PS.Ok && !net.vitals.reloading && net.vitals.ammo < pistol.mag) net.reload();
   }), []);
@@ -231,10 +242,34 @@ function LocalPlayer() {
       camDist.current = want < camDist.current ? want : THREE.MathUtils.lerp(camDist.current, want, 1 - Math.exp(-dt * 6));
       camera.position.copy(pivot).addScaledVector(back, camDist.current);
     }
+    // граната: удержание G — дуга броска (дольше держишь — дальше), отпустил — бросок
+    combatUI.arc = null;
+    if (nadeHold.current >= 0) {
+      const power = Math.min(1, 0.4 + (performance.now() - nadeHold.current) / 900);
+      camera.getWorldDirection(fwd);
+      const start = { x: x + Math.cos(look.yaw) * 0.3, y: y + 1.55 * height, z: z - Math.sin(look.yaw) * 0.3 };
+      if (!ok) nadeHold.current = -1;
+      else if (!held('KeyG')) { net.nade([r3(fwd.x), r3(fwd.y), r3(fwd.z)], power); nadeHold.current = -1; act('interact', 500); }
+      else {
+        const n = nadeLaunch(start, fwd, power), pts: number[] = [];
+        for (let i = 0; i < 60 && n.t < GRENADE.fuse; i++) { pts.push(n.x, n.y, n.z); nadeStep(n, 1 / 30, WORLD.boxes); }
+        combatUI.arc = pts; combatUI.arcEnd = [n.x, n.y, n.z];
+      }
+    }
+    // Прицел-Пульс: камера сама наводится на цель, пока сервер ведёт очередь
+    const pt = combatUI.pulseTarget >= 0 && performance.now() < combatUI.pulseUntil ? net.enemies.get(combatUI.pulseTarget)?.view : undefined;
+    if (pt && pt.state !== 3) {
+      const dx = pt.x - camera.position.x, dy = 1.2 - camera.position.y, dz = pt.z - camera.position.z;
+      const k = 1 - Math.exp(-dt * 10);
+      look.yaw = lerpAngle(look.yaw, Math.atan2(-dx, -dz), k); look.pitch = THREE.MathUtils.lerp(look.pitch, Math.atan2(dy, Math.hypot(dx, dz)), k);
+      m.aim = true; m.facing = look.yaw + Math.PI;
+    } else if (performance.now() > combatUI.pulseUntil) combatUI.pulseTarget = -1;
+    // тряска камеры от близких взрывов
+    if (combatUI.shake > 0) { camera.rotation.x += (Math.random() - 0.5) * combatUI.shake * 0.05; camera.rotation.y += (Math.random() - 0.5) * combatUI.shake * 0.05; combatUI.shake = Math.max(0, combatUI.shake - dt * 2.5); }
     // стрельба: удержание ЛКМ — огонь с темпом оружия; разброс зависит от навыка, прицела и движения
     bloom.current = Math.max(0, bloom.current - dt * 2.5);
     const v = net.vitals;
-    if (mouse.fire && ok && !v.reloading && now >= nextShot.current) {
+    if (mouse.fire && ok && !v.reloading && !v.pulse && nadeHold.current < 0 && now >= nextShot.current) {
       if (v.ammo <= 0) { net.reload(); nextShot.current = now + 0.4; }
       else {
         nextShot.current = now + 1 / pistol.rate; lastShot.current = now;
@@ -274,7 +309,10 @@ function RemotePlayer({ id }: { id: string }) {
   const last = useRef<{ x: number; z: number } | null>(null), lastShot = useRef(-9);
   const roster = useRoster();
   const entry = roster.get(id);
-  useEffect(() => net.onFx(f => { if (f.k === 'shot' && f.by === id) lastShot.current = performance.now() / 1000; }), [id]);
+  useEffect(() => net.onFx(f => {
+    if (f.k === 'shot' && f.by === id) lastShot.current = performance.now() / 1000;
+    if (f.k === 'kick' && f.by === id) { motion.current.act = 'punch'; motion.current.actUntil = performance.now() + 550; }
+  }), [id]);
   useFrame((_, dt) => {
     const v = net.remotes.get(id)?.view; if (!v || !g.current) return;
     g.current.position.set(v.x, v.y, v.z);

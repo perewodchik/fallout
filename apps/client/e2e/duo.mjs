@@ -80,6 +80,28 @@ const killed = hits.filter(h => h.kill).length;
 console.log(`Бой: выстрелов ${all.length - hits.length} (в гулей ${all.filter(f => f.k === 'shot' && f.hit === 2).length}), попаданий ${hits.length}, убито гулей ${killed}`);
 if (killed < 1) errors.push('за 12 с вдвоём не убили ни одного гуля');
 if (shots) { await a.waitForTimeout(300); await a.screenshot({ path: `${shots}/m2-a.jpg`, quality: 85 }); await b.screenshot({ path: `${shots}/m2-b.jpg`, quality: 85 }); }
+
+// способности: A — Прицел-Пульс (Q) по гулю в прицеле, B — граната (удержание G)
+const aimAt = (page) => page.evaluate(() => new Promise(done => {
+  const n = window.__net, cam = window.__cam, k = window.__keys, t0 = Date.now();
+  const iv = setInterval(() => {
+    const e = [...n.enemies.values()].map(e => e.view).filter(e => e.state !== 3).sort((a, b) => Math.hypot(a.x - n.me.x, a.z - n.me.z) - Math.hypot(b.x - n.me.x, b.z - n.me.z))[0];
+    if (e) { const dx = e.x - cam.position.x, dy = 0.6 - cam.position.y, dz = e.z - cam.position.z; k.look.yaw = Math.atan2(-dx, -dz); k.look.pitch = Math.atan2(dy, Math.hypot(dx, dz)) + 0.12; }
+    if (Date.now() - t0 > 1500) { clearInterval(iv); done(!!e); }
+  }, 100);
+}));
+const abil = a.evaluate(() => new Promise(r => { const got = new Set(), t0 = Date.now(); window.__net.onFx(f => got.add(f.k)); const iv = setInterval(() => { if ((got.has('pulse') && got.has('boom')) || Date.now() - t0 > 25000) { clearInterval(iv); r([...got]); } }, 200); }));
+await a.waitForFunction(() => [...window.__net.enemies.values()].some(e => e.view.state !== 3), null, { timeout: 20000 });
+await Promise.all([aimAt(a), aimAt(b)]);
+await a.evaluate(() => window.__keys.press('KeyQ'));
+await b.evaluate(() => window.__keys.press('KeyG')); await b.waitForTimeout(700);
+if (shots) await b.screenshot({ path: `${shots}/m2-arc.jpg`, quality: 85 });
+await b.evaluate(() => window.__keys.release('KeyG'));
+if (shots) { await a.waitForTimeout(500); await a.screenshot({ path: `${shots}/m2-pulse.jpg`, quality: 85 }); await b.waitForTimeout(1800); await b.screenshot({ path: `${shots}/m2-boom.jpg`, quality: 85 }); }
+const got = await abil;
+console.log('Способности: события', got.join(','));
+if (!got.includes('pulse')) errors.push('Прицел-Пульс не сработал');
+if (!got.includes('boom')) errors.push('граната не взорвалась');
 await browser.close();
 const ok = moved > 3 && gap < 0.1 && errors.length === 0;
 if (errors.length) console.log('Ошибки консоли:\n' + errors.join('\n'));

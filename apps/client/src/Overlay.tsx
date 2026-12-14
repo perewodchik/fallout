@@ -4,7 +4,9 @@ import { useUI } from './store';
 import { net } from './net';
 import { locked, onKey } from './input';
 import { Invite } from './Invite';
-import { INPUT_HZ, SERVER_HZ, SNAP_HZ, INTERP_DELAY_MS, PS, WEAPONS, REVIVE_DIST, xpTotal, type Fx } from '@db/shared';
+import { combatUI } from './combat';
+import { useHero } from './hero';
+import { INPUT_HZ, SERVER_HZ, SNAP_HZ, INTERP_DELAY_MS, PS, WEAPONS, REVIVE_DIST, GRENADE, PULSE, xpTotal, derived, type Fx } from '@db/shared';
 
 interface Feed { id: number; text: string; cls: string; at: number }
 let feedId = 0;
@@ -32,11 +34,15 @@ export function Overlay() {
       if (f.k === 'up') push(`${nameOf(f.by)} поднимает ${nameOf(f.id)}`, 'ok');
       if (f.k === 'respawn') push(`${nameOf(f.id)} снова в строю (у входа)`, '');
       if (f.k === 'hurt' && f.id === me) setHurtAt(performance.now());
+      if (f.k === 'kick' && f.friend) push(`${nameOf(f.by)} пинает ${nameOf(f.friend)}!`, f.friend === me ? 'bad' : '');
+      if (f.k === 'sync') push(`СИНХРОННЫЙ ЗАЛП: ${f.by.map(nameOf).join(' + ')} · урон +30%`, 'lvl');
+      if (f.k === 'boom' && f.hits > 1) push(`${nameOf(f.by)}: граната задела ${f.hits}`, f.by === me ? 'mine' : '');
     });
     const t = setInterval(() => { force(n => n + 1); setFeed(f => f.filter(x => performance.now() - x.at < 7000)); }, 150);
     return () => { off(); offFx(); clearInterval(t); };
   }, [set]);
   const s = net.stats, me = net.self, v = net.vitals, pistol = WEAPONS.pistol10;
+  const apMax = derived(useHero.getState().profile).ap;
   const players = [...net.roster.values()].map(p => {
     const self = p.id === net.id, r = net.remotes.get(p.id)?.view;
     return { ...p, self, hp: self ? v.hp : r?.hp ?? 1, state: self ? v.state : r?.state ?? PS.Ok };
@@ -54,6 +60,9 @@ export function Overlay() {
   return (
     <div className="hud">
       <div className={`hurt${now - hurtAt < 350 ? ' on' : ''}`} />
+      <div className={`pulsefx${v.pulse || (combatUI.pulseTarget >= 0 && now < combatUI.pulseUntil) ? ' on' : ''}`} />
+      {now - combatUI.syncAt < 1600 && <div className="banner">СИНХРОННЫЙ ЗАЛП</div>}
+      {combatUI.flash && now - combatUI.flash.at < 1500 && <div className="flash">{combatUI.flash.text}</div>}
       {v.state !== PS.Ok && <div className="downed-bg" />}
       <div className="panel party">
         <header>ОТРЯД<span className="tag">{players.length}/4</span></header>
@@ -78,11 +87,13 @@ export function Overlay() {
       <div className="vitals">
         <div className="hpline"><span>ХП</span><b>{hpAbs}</b><span className="muted">/ {me?.maxHp ?? '—'}</span></div>
         <div className={`hpbar${hpPct < 30 ? ' low' : ''}`}><b style={{ width: `${hpPct}%` }} /></div>
+        <div className="apline"><span>ОД</span><div className="apbar"><b style={{ width: `${v.ap * 100}%` }} /></div><span className="muted">{Math.floor(v.ap * apMax / PULSE.apPerShot) >= 1 ? <><kbd>Q</kbd>Пульс · {Math.min(PULSE.maxShots, Math.floor(v.ap * apMax / PULSE.apPerShot))}</> : 'копится'}</span></div>
         <div className="xpline"><span>Ур. {lvl}</span><div className="xpbar"><b style={{ width: `${Math.min(100, (xp - xpA) / (xpB - xpA) * 100)}%` }} /></div><span className="muted">{xp - xpA} / {xpB - xpA} ОП</span></div>
       </div>
       <div className="ammo">
         <div className="wname">{pistol.name}</div>
         <div className="count"><b className={v.ammo <= 3 ? 'low' : ''}>{v.ammo}</b><span>/ {pistol.mag}</span></div>
+        <div className="nades">{Array.from({ length: GRENADE.perLife }, (_, i) => <i key={i} className={i < v.nades ? 'on' : ''} />)}<span><kbd>G</kbd>граната</span></div>
         {v.reloading ? <div className="rl">ПЕРЕЗАРЯДКА…</div> : v.ammo === 0 ? <div className="rl"><kbd>R</kbd>перезарядить</div> : <div className="muted small">запас ∞ (инвентарь — этап M3)</div>}
       </div>
       {invite && <div className="panel invitebox"><header>ПРИГЛАСИТЬ НАПАРНИКА<span className="muted"><kbd>Tab</kbd>закрыть</span></header><div className="body"><Invite urls={net.hello?.urls} code={net.hello?.code} /></div></div>}
@@ -110,7 +121,7 @@ export function Overlay() {
 
 function Hints() {
   const first = useRef(true);
-  return <div className="hints"><span><kbd>ЛКМ</kbd>огонь</span><span><kbd>ПКМ</kbd>прицел</span><span><kbd>R</kbd>перезарядка</span><span><kbd>E</kbd>поднять</span>
-    <span><kbd>Shift</kbd>бег</span><span><kbd>Space</kbd>прыжок</span><span><kbd>Ctrl</kbd>присесть</span><span><kbd>V</kbd>вид</span><span><kbd>Tab</kbd>пригласить</span><span><kbd>F3</kbd>сеть</span>
+  return <div className="hints"><span><kbd>ЛКМ</kbd>огонь</span><span><kbd>ПКМ</kbd>прицел</span><span><kbd>Q</kbd>Пульс</span><span><kbd>F</kbd>пинок</span><span><kbd>G</kbd>граната</span><span><kbd>R</kbd>перезарядка</span><span><kbd>E</kbd>поднять</span>
+    <span><kbd>Shift</kbd>бег</span><span><kbd>Ctrl</kbd>присесть</span><span><kbd>V</kbd>вид</span><span><kbd>Tab</kbd>пригласить</span><span><kbd>F3</kbd>сеть</span>
     <button className="leave" onClick={() => { first.current = false; net.leave(); }}>ВЫЙТИ</button></div>;
 }

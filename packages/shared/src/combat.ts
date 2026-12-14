@@ -70,3 +70,43 @@ export function rayBody(o: Vec3, d: Vec3, px: number, py: number, pz: number, he
   }
   return [best, yHit / height];
 }
+
+// ——— пинок (F) ———
+/** Удар ногой: урон + отброс + оглушение; задевает и напарника (отталкивает, без урона) — docs/systems/combat.md «Ближний бой» */
+export const KICK = { dmg: 4, reach: 1.8, cone: 0.35, knock: 2.6, stun: 1.0, cooldown: 0.9, friendPush: 2.2 };
+/** Урон пинка: кулачный урон × (1 + СИЛ/5) × навык Рукопашный бой */
+export const kickDamage = (str: number, melee: number) => KICK.dmg * (1 + str / 5) * (0.75 + 0.5 * melee / 100);
+
+// ——— граната (G) ———
+export const GRENADE = { dmg: 70, radius: 5, fuse: 2.4, speed: 13, up: 4, gravity: 18, bounce: 0.35, friendly: 0.25, perLife: 3, r: 0.08 };
+export interface Nade { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number }
+/** Шаг полёта гранаты (общий для сервера и предпросмотра дуги на клиенте): гравитация, отскок от пола, стен и ящиков */
+export function nadeStep(n: Nade, dt: number, boxes: Box[], ceil = 7) {
+  n.vy -= GRENADE.gravity * dt;
+  const px = n.x, pz = n.z;
+  n.x += n.vx * dt; n.y += n.vy * dt; n.z += n.vz * dt; n.t += dt;
+  if (n.y < GRENADE.r) { n.y = GRENADE.r; n.vy = -n.vy * GRENADE.bounce; n.vx *= 0.7; n.vz *= 0.7; }
+  if (n.y > ceil - GRENADE.r) { n.y = ceil - GRENADE.r; n.vy = -Math.abs(n.vy) * GRENADE.bounce; }
+  for (const b of boxes) {
+    if (n.y > b.h + GRENADE.r) continue;
+    const inX = n.x > b.x - b.w / 2 - GRENADE.r && n.x < b.x + b.w / 2 + GRENADE.r, inZ = n.z > b.z - b.d / 2 - GRENADE.r && n.z < b.z + b.d / 2 + GRENADE.r;
+    if (!inX || !inZ) continue;
+    // откуда прилетели: если сверху — на крышу ящика, иначе отскок по оси, по которой вошли
+    if (n.y - n.vy * dt >= b.h) { n.y = b.h + GRENADE.r; n.vy = -n.vy * GRENADE.bounce; n.vx *= 0.7; n.vz *= 0.7; continue; }
+    const wasInX = px > b.x - b.w / 2 - GRENADE.r && px < b.x + b.w / 2 + GRENADE.r;
+    if (!wasInX) { n.x = px; n.vx = -n.vx * GRENADE.bounce; } else { n.z = pz; n.vz = -n.vz * GRENADE.bounce; }
+  }
+}
+/** Бросок: из точки у плеча по направлению взгляда, сила 0.4–1 (удержание G) */
+export function nadeLaunch(o: Vec3, d: Vec3, power: number): Nade {
+  const p = Math.max(0.4, Math.min(1, power)), l = Math.hypot(d.x, d.y, d.z) || 1;
+  return { x: o.x, y: o.y, z: o.z, vx: d.x / l * GRENADE.speed * p, vy: d.y / l * GRENADE.speed * p + GRENADE.up * p, vz: d.z / l * GRENADE.speed * p, t: 0 };
+}
+/** Урон взрыва на расстоянии: линейный спад до края радиуса; навык Взрывчатка — как у оружия */
+export const blastDamage = (dist: number, skill: number) => dist >= GRENADE.radius ? 0 : GRENADE.dmg * (1 - dist / GRENADE.radius) * (0.75 + 0.5 * skill / 100);
+
+// ——— Прицел-Пульс (Q) ———
+/** Личный «замедленный» прицел: очередь до 4 идеальных выстрелов за 1,2 с по одной цели, −50% входящего урона, тратит ОД (docs/systems/combat.md) */
+export const PULSE = { apPerShot: 20, maxShots: 4, interval: 0.3, apRegen: 6, dmgTaken: 0.5, syncWindow: 1.0, syncBonus: 1.3, range: 40 };
+/** Шанс попадания в Пульсе: навык оружия и ВОС, падает с расстоянием */
+export const pulseChance = (skill: number, per: number, dist: number) => Math.max(0.1, Math.min(0.95, 0.45 + skill / 200 + per * 0.03 - dist / 60));

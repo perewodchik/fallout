@@ -2,6 +2,7 @@
 import { Room, type Client } from 'colyseus';
 import { MAX_PLAYERS, SERVER_HZ, SNAP_HZ, MAX_INPUTS_PER_TICK, INPUT_DT, TRIM_COLORS, WORLD, step, spawnState, sanitize, animOf, pushOut,
   sanitizeLook, validateProfile, randomProfile, derived, skillValue, WEAPONS, ENEMIES, damage, rayBox, rayBody, bodyPart, levelOf,
+  KICK, GRENADE, PULSE, kickDamage, nadeLaunch, nadeStep, blastDamage, pulseChance, type Nade,
   DOWN_TIME, REVIVE_TIME, REVIVE_HP, REVIVE_DIST, RESPAWN_TIME, DOWNED_SPEED, EYE, PS, ES,
   type PState, type Input, type MsgSnap, type MsgHello, type MsgRoster, type Look, type Profile, type Fx, type EnemyDef, type PlayerState, type EnemyState, type SnapEnemy } from '@db/shared';
 
@@ -10,8 +11,11 @@ interface Player {
   look: Look; profile: Profile; level: number; xp: number
   hp: number; maxHp: number; state: PlayerState; timer: number; ammo: number; reloadT: number; nextShot: number; gunSkill: number
   revive: number; revivingId: string; reviveHeld: number; lastHurt: number
+  ap: number; apMax: number; nades: number; kickCd: number; meleeSkill: number; nadeSkill: number
+  pulse: { eid: number; shots: number; next: number; chance: number } | null
 }
-interface Enemy { id: number; def: EnemyDef; x: number; z: number; yaw: number; hp: number; maxHp: number; state: EnemyState; t: number; target: string; hist: { t: number; x: number; z: number }[] }
+interface Grenade extends Nade { id: number; by: string }
+interface Enemy { id: number; def: EnemyDef; x: number; z: number; yaw: number; hp: number; maxHp: number; state: EnemyState; t: number; target: string; hist: { t: number; x: number; z: number }[]; stun: number; pulsedBy: Map<string, number> }
 
 const LAG = Number(process.env.LAG_MS || 0);   // искусственный пинг (RTT) для проверки сетевого кода: по LAG/2 в каждую сторону
 const later = (fn: () => void) => (LAG ? setTimeout(fn, LAG / 2) : fn());
@@ -27,6 +31,8 @@ export class WorldRoom extends Room {
   maxClients = MAX_PLAYERS;
   players = new Map<string, Player>();
   enemies: Enemy[] = [];
+  nades: Grenade[] = [];
+  nextNadeId = 1;
   nextEnemyId = 1;
   spawnCd = 5;                 // первые гули — через 5 с после входа: успеть осмотреться
   tick = 0;
@@ -48,6 +54,9 @@ export class WorldRoom extends Room {
     }));
     this.onMessage('fire', (client: Client, msg: any) => later(() => this.fire(client.sessionId, msg)));
     this.onMessage('reload', (client: Client) => later(() => this.reload(client.sessionId)));
+    this.onMessage('kick', (client: Client, msg: any) => later(() => this.kick(client.sessionId, Number(msg?.yaw))));
+    this.onMessage('nade', (client: Client, msg: any) => later(() => this.throwNade(client.sessionId, msg)));
+    this.onMessage('pulse', (client: Client, msg: any) => later(() => this.startPulse(client.sessionId, Number(msg?.eid))));
     this.onMessage('ping', (client: Client, msg: any) => later(() => { const st = Date.now(); later(() => client.send('pong', { t: msg?.t, st })); }));   // туда и обратно — по LAG/2
     this.setSimulationInterval(() => this.update(), 1000 / SERVER_HZ);
   }
@@ -63,9 +72,10 @@ export class WorldRoom extends Room {
     if (taken.has(look.trim)) { const was = look.trim; look.trim = TRIM_COLORS.find(c => !taken.has(c))!; note = `${name}: окантовка ${was} занята — выдана ${look.trim}`; }
     // неверный ПРОФИЛЬ (подделка или старая версия клиента) — не отказываем во входе, выдаём случайный корректный
     const profile = validateProfile(options?.profile) ?? randomProfile();
-    const maxHp = derived(profile).hp;
+    const dv = derived(profile), maxHp = dv.hp;
     const p: Player = { id: client.sessionId, name, color: look.trim, slot, s: spawnState(slot), queue: [], ack: -1, crouch: false, aim: false, look, profile, level: 1, xp: 0,
-      hp: maxHp, maxHp, state: PS.Ok, timer: 0, ammo: pistol.mag, reloadT: 0, nextShot: 0, gunSkill: skillValue(profile, pistol.skill), revive: 0, revivingId: '', reviveHeld: 0, lastHurt: 0 };
+      hp: maxHp, maxHp, state: PS.Ok, timer: 0, ammo: pistol.mag, reloadT: 0, nextShot: 0, gunSkill: skillValue(profile, pistol.skill), revive: 0, revivingId: '', reviveHeld: 0, lastHurt: 0,
+      ap: dv.ap, apMax: dv.ap, nades: GRENADE.perLife, kickCd: 0, meleeSkill: skillValue(profile, 'Рукопашный бой'), nadeSkill: skillValue(profile, 'Взрывчатка'), pulse: null };
     this.players.set(client.sessionId, p);
     const hello: MsgHello = { id: client.sessionId, urls: WorldRoom.urls, code: WorldRoom.code };
     client.send('hello', hello);
@@ -88,7 +98,7 @@ export class WorldRoom extends Room {
   fire(id: string, msg: any) {
     const p = this.players.get(id); if (!p || p.state !== PS.Ok) return;
     const t = this.now();
-    if (p.reloadT > 0 || p.ammo <= 0 || t < p.nextShot - 60) return;       // допуск 60 мс на джиттер сети
+    if (p.pulse || p.reloadT > 0 || p.ammo <= 0 || t < p.nextShot - 60) return;   // в Пульсе стреляет сервер       // допуск 60 мс на джиттер сети
     const o = vec(msg?.o), d0 = vec(msg?.d); if (!o || !d0) return;
     const dl = Math.hypot(d0.x, d0.y, d0.z); if (dl < 0.5) return;
     const d = { x: d0.x / dl, y: d0.y / dl, z: d0.z / dl };
@@ -115,12 +125,96 @@ export class WorldRoom extends Room {
     if (!best) return;
     const [part, mul] = bodyPart(bestY);
     const crit = Math.random() * 100 < p.profile.stats['УДЧ'];
-    const dmg = damage(pistol, p.gunSkill, mul, crit, best.def.dt);
-    best.hp -= dmg;
-    if (best.state === ES.Idle) { best.state = ES.Chase; best.target = id; }
-    const kill = best.hp <= 0;
-    this.fx.push({ k: 'hit', by: id, eid: best.id, dmg: Math.round(dmg), part, crit, kill, name: best.def.name });
-    if (kill) { best.hp = 0; best.state = ES.Dead; best.t = 8; this.giveXp(best.def.xp, best.def.name); }
+    this.damageEnemy(p, best, damage(pistol, p.gunSkill, mul, crit, best.def.dt), part, crit);
+  }
+
+  /** Урон врагу из любого источника: попадание, пинок, взрыв, Пульс. Возвращает true, если убит */
+  damageEnemy(p: Player, e: Enemy, dmg: number, part: string, crit: boolean): boolean {
+    if (e.state === ES.Dead) return false;
+    e.hp -= dmg;
+    if (e.state === ES.Idle) { e.state = ES.Chase; e.target = p.id; }
+    e.stun = Math.max(e.stun, 0.12);                 // вздрагивает от попадания
+    const kill = e.hp <= 0;
+    this.fx.push({ k: 'hit', by: p.id, eid: e.id, dmg: Math.round(dmg), part, crit, kill, name: e.def.name });
+    if (kill) { e.hp = 0; e.state = ES.Dead; e.t = 8; this.giveXp(e.def.xp, e.def.name); }
+    return kill;
+  }
+
+  /** Пинок: конус перед игроком; враги — урон, отброс, оглушение; напарник — просто отлетает (без урона) */
+  kick(id: string, yaw: number) {
+    const p = this.players.get(id); if (!p || p.state !== PS.Ok || p.kickCd > 0 || !Number.isFinite(yaw)) return;
+    p.kickCd = KICK.cooldown;
+    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    let hits = 0, friend: string | undefined;
+    const inCone = (x: number, z: number) => { const dx = x - p.s.x, dz = z - p.s.z, d = Math.hypot(dx, dz); return d < KICK.reach && d > 1e-3 && (dx * fx + dz * fz) / d > KICK.cone ? d : 0; };
+    for (const e of this.enemies) {
+      if (e.state === ES.Dead || !inCone(e.x, e.z)) continue;
+      hits++;
+      e.x += fx * KICK.knock; e.z += fz * KICK.knock; pushOut(e, WORLD.boxes, 0.35);
+      e.stun = KICK.stun; if (e.state === ES.Attack) e.state = ES.Chase;
+      this.damageEnemy(p, e, kickDamage(p.profile.stats['СИЛ'], p.meleeSkill), 'торс', false);
+    }
+    for (const o of this.players.values()) {
+      if (o === p || o.state !== PS.Ok || !inCone(o.s.x, o.s.z)) continue;
+      o.s = { ...o.s, x: o.s.x + fx * KICK.friendPush, z: o.s.z + fz * KICK.friendPush, vy: 3, ground: false };   // «дружеский пинок»
+      pushOut(o.s, WORLD.boxes, 0.35); friend = o.id;
+    }
+    this.fx.push({ k: 'kick', by: id, hits, ...(friend ? { friend } : {}) });
+  }
+
+  throwNade(id: string, msg: any) {
+    const p = this.players.get(id); if (!p || p.state !== PS.Ok || p.nades <= 0) return;
+    const d = vec(msg?.d); if (!d) return;
+    p.nades--;
+    const h = p.look.height, sx = p.s.x + Math.cos(p.s.yaw) * 0.3, sz = p.s.z - Math.sin(p.s.yaw) * 0.3;
+    this.nades.push({ ...nadeLaunch({ x: sx, y: p.s.y + 1.55 * h, z: sz }, d, Number(msg?.power) || 1), id: this.nextNadeId++, by: id });
+  }
+  updateNades() {
+    for (const n of this.nades) nadeStep(n, DT, WORLD.boxes);
+    for (const n of this.nades.filter(n => n.t >= GRENADE.fuse)) {
+      const p = this.players.get(n.by);
+      let hits = 0;
+      for (const e of this.enemies) {
+        const dmg = blastDamage(Math.hypot(e.x - n.x, 0.9 - n.y, e.z - n.z), p?.nadeSkill ?? 30);
+        if (dmg > 0 && e.state !== ES.Dead && p) { hits++; e.stun = 0.8; this.damageEnemy(p, e, Math.max(dmg * 0.2, dmg - e.def.dt), 'торс', false); }
+      }
+      // взрывы бьют и своих (×0,25 — настройка мира по умолчанию), включая бросившего
+      for (const o of this.players.values()) { const dmg = blastDamage(Math.hypot(o.s.x - n.x, o.s.y + 0.9 - n.y, o.s.z - n.z), p?.nadeSkill ?? 30) * GRENADE.friendly; if (dmg > 0) this.hurt(o, dmg, -1); }
+      this.fx.push({ k: 'boom', x: r2(n.x), y: r2(n.y), z: r2(n.z), by: n.by, hits });
+    }
+    this.nades = this.nades.filter(n => n.t < GRENADE.fuse);
+  }
+
+  /** Прицел-Пульс: очередь идеальных выстрелов по выбранной цели; двое по одной цели за 1 с — «Синхронный залп» */
+  startPulse(id: string, eid: number) {
+    const p = this.players.get(id); if (!p || p.state !== PS.Ok || p.pulse || p.reloadT > 0) return;
+    const e = this.enemies.find(x => x.id === eid && x.state !== ES.Dead); if (!e) return;
+    const dist = Math.hypot(e.x - p.s.x, e.z - p.s.z); if (dist > PULSE.range) return;
+    const shots = Math.min(PULSE.maxShots, Math.floor(p.ap / PULSE.apPerShot), p.ammo); if (shots < 1) return;
+    p.ap -= shots * PULSE.apPerShot;
+    const chance = pulseChance(p.gunSkill, p.profile.stats['ВОС'], dist);
+    p.pulse = { eid, shots, next: 0.15, chance };
+    this.fx.push({ k: 'pulse', by: id, eid, shots, chance: r2(chance) });
+    const t = this.now();
+    for (const [other, at] of e.pulsedBy) if (other !== id && t - at < PULSE.syncWindow * 1000) this.fx.push({ k: 'sync', eid, by: [other, id] });
+    e.pulsedBy.set(id, t);
+  }
+  updatePulse(p: Player) {
+    const q = p.pulse; if (!q) return;
+    q.next -= DT; if (q.next > 0) return;
+    const e = this.enemies.find(x => x.id === q.eid);
+    if (!e || e.state === ES.Dead || p.state !== PS.Ok || p.ammo <= 0) { p.pulse = null; return; }
+    q.next = PULSE.interval; q.shots--; p.ammo--;
+    const eye = { x: p.s.x, y: p.s.y + EYE * p.look.height - 0.2, z: p.s.z };
+    const hit = Math.random() < q.chance;
+    const tx = e.x + (hit ? 0 : (Math.random() - 0.5) * 1.6), tz = e.z + (hit ? 0 : (Math.random() - 0.5) * 1.6);
+    this.fx.push({ k: 'shot', by: p.id, o: [r2(eye.x), r2(eye.y), r2(eye.z)], e: [r2(tx), hit ? 1.2 : 0.6, r2(tz)], hit: hit ? 2 : 1 });
+    if (hit) {
+      const t = this.now(), synced = [...e.pulsedBy].some(([o, at]) => o !== p.id && t - at < (PULSE.syncWindow + 1.5) * 1000);
+      const crit = Math.random() * 100 < p.profile.stats['УДЧ'] * 2;   // в Пульсе крит вдвое чаще
+      this.damageEnemy(p, e, damage(pistol, p.gunSkill, 1, crit, e.def.dt) * (synced ? PULSE.syncBonus : 1), 'торс', crit);
+    }
+    if (q.shots <= 0) p.pulse = null;
   }
   reload(id: string) { const p = this.players.get(id); if (p && p.state === PS.Ok && p.reloadT <= 0 && p.ammo < pistol.mag) p.reloadT = pistol.reload; }
 
@@ -136,9 +230,10 @@ export class WorldRoom extends Room {
 
   hurt(p: Player, dmg: number, from: number) {
     if (p.state !== PS.Ok || GOD) return;
+    if (p.pulse) dmg *= PULSE.dmgTaken;              // в Пульсе — перекат, половина урона
     p.hp -= dmg; p.lastHurt = this.now();
     this.fx.push({ k: 'hurt', id: p.id, dmg, from });
-    if (p.hp <= 0) { p.hp = 0; p.state = PS.Down; p.timer = DOWN_TIME; p.reloadT = 0; p.revive = 0; this.fx.push({ k: 'down', id: p.id }); }
+    if (p.hp <= 0) { p.hp = 0; p.state = PS.Down; p.timer = DOWN_TIME; p.reloadT = 0; p.revive = 0; p.pulse = null; this.fx.push({ k: 'down', id: p.id }); }
   }
 
   // ——— враги ———
@@ -152,6 +247,7 @@ export class WorldRoom extends Room {
     for (const e of this.enemies) {
       e.hist.push({ t: this.now(), x: e.x, z: e.z }); if (e.hist.length > 16) e.hist.shift();
       if (e.state === ES.Dead) { e.t -= DT; continue; }
+      if (e.stun > 0) { e.stun -= DT; continue; }      // оглушён пинком/взрывом или вздрогнул от попадания
       // цель — ближайший стоящий на ногах: лежачих гули не добивают (у напарника есть шанс поднять)
       let tgt: Player | null = null, dist = Infinity;
       for (const p of targets) { const dd = Math.hypot(p.s.x - e.x, p.s.z - e.z); if (dd < dist && dd < e.def.aggro) { dist = dd; tgt = p; } }
@@ -182,7 +278,7 @@ export class WorldRoom extends Room {
     let best = WORLD.vents[0], bd = -1;
     for (const v of WORLD.vents) { let m = Infinity; for (const p of this.players.values()) m = Math.min(m, Math.hypot(p.s.x - v[0], p.s.z - v[1])); if (m > bd) { bd = m; best = v; } }
     const hp = Math.round(def.hp * hpK);
-    this.enemies.push({ id: this.nextEnemyId++, def, x: best[0] * 0.95, z: best[1] * 0.95, yaw: 0, hp, maxHp: hp, state: ES.Idle, t: 0, target: '', hist: [] });
+    this.enemies.push({ id: this.nextEnemyId++, def, x: best[0] * 0.95, z: best[1] * 0.95, yaw: 0, hp, maxHp: hp, state: ES.Idle, t: 0, target: '', hist: [], stun: 0, pulsedBy: new Map() });
   }
 
   update() {
@@ -191,19 +287,22 @@ export class WorldRoom extends Room {
     for (const p of this.players.values()) {
       const mul = p.state === PS.Ok ? 1 : p.state === PS.Down ? DOWNED_SPEED : 0;
       for (let n = 0; n < MAX_INPUTS_PER_TICK && p.queue.length; n++) { const i = p.queue.shift()!; p.s = step(p.s, i, INPUT_DT, WORLD.boxes, mul); p.ack = i.seq; p.crouch = i.crouch; }
+      p.ap = Math.min(p.apMax, p.ap + PULSE.apRegen * DT); if (p.kickCd > 0) p.kickCd -= DT;
+      this.updatePulse(p);
       if (p.reloadT > 0) { p.reloadT -= DT; if (p.reloadT <= 0) { p.reloadT = 0; p.ammo = pistol.mag; } }
       if (p.state === PS.Down) { p.timer -= DT; if (p.timer <= 0) { p.state = PS.Dead; p.timer = RESPAWN_TIME; p.revive = 0; } }
       else if (p.state === PS.Dead) { p.timer -= DT; if (p.timer <= 0) this.respawn(p); }
     }
     this.updateRevives();
     this.updateEnemies();
+    this.updateNades();
     if (this.fx.length) { const fx = this.fx; this.fx = []; later(() => this.broadcast('fx', { fx })); }
     this.snapAcc += SNAP_HZ; if (this.snapAcc < SERVER_HZ) return; this.snapAcc -= SERVER_HZ;   // ровно SNAP_HZ снимков в секунду
-    const snap: MsgSnap = { t: this.tick, acks: {}, p: [], e: [] };
+    const snap: MsgSnap = { t: this.tick, acks: {}, p: [], e: [], g: this.nades.map(n => [n.id, r2(n.x), r2(n.y), r2(n.z)]) };
     for (const p of this.players.values()) {
       snap.acks[p.id] = p.ack;
       snap.p.push([p.id, r3(p.s.x), r3(p.s.y), r3(p.s.z), r3(p.s.yaw), animOf(p.s.vx, p.s.vz, p.s.ground, p.crouch), r3(p.s.vx), r3(p.s.vy), r3(p.s.vz), p.s.ground ? 1 : 0,
-        r2(p.hp / p.maxHp), p.state, p.ammo, p.reloadT > 0 ? 1 : 0, r2(p.revive / REVIVE_TIME), Math.ceil(p.timer), p.aim ? 1 : 0]);
+        r2(p.hp / p.maxHp), p.state, p.ammo, p.reloadT > 0 ? 1 : 0, r2(p.revive / REVIVE_TIME), Math.ceil(p.timer), p.aim ? 1 : 0, r2(p.ap / p.apMax), p.nades, p.pulse ? 1 : 0]);
     }
     for (const e of this.enemies) snap.e.push([e.id, e.def.id, r3(e.x), r3(e.z), r3(e.yaw), e.state, r2(e.hp / e.maxHp)] as SnapEnemy);
     later(() => this.broadcast('snap', snap));
@@ -220,7 +319,7 @@ export class WorldRoom extends Room {
     }
   }
   respawn(p: Player) {
-    const s = spawnState(p.slot); p.s = { ...s, yaw: p.s.yaw }; p.state = PS.Ok; p.hp = p.maxHp; p.ammo = pistol.mag; p.timer = 0;
+    const s = spawnState(p.slot); p.s = { ...s, yaw: p.s.yaw }; p.state = PS.Ok; p.hp = p.maxHp; p.ammo = pistol.mag; p.timer = 0; p.nades = GRENADE.perLife; p.ap = p.apMax; p.pulse = null;
     this.fx.push({ k: 'respawn', id: p.id });
   }
 }

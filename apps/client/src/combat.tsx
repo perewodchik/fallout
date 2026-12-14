@@ -3,9 +3,33 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
-import { ES, ENEMIES, SKIN_TONES, type Look } from '@db/shared';
+import { ES, ENEMIES, SKIN_TONES, GRENADE, PULSE, type Look } from '@db/shared';
 import { net, lerpAngle } from './net';
 import { useCharacter } from './char/useCharacter';
+
+/** Состояние боевого интерфейса, общее для сцены и HUD (без перерисовок React) */
+export const combatUI = {
+  pulseTarget: -1, pulseUntil: 0, chance: 0, syncAt: 0,
+  arc: null as number[] | null, arcEnd: [0, 0, 0] as [number, number, number],
+  shake: 0, flash: null as { text: string; at: number } | null,
+};
+net.onFx(f => {
+  if (f.k === 'pulse' && f.by === net.id) { combatUI.chance = f.chance; combatUI.pulseUntil = performance.now() + f.shots * PULSE.interval * 1000 + 500; }
+  if (f.k === 'sync' && f.by.includes(net.id)) combatUI.syncAt = performance.now();
+  if (f.k === 'boom') { const d = Math.hypot(f.x - net.me.x, f.z - net.me.z); combatUI.shake = Math.max(combatUI.shake, Math.max(0, 1 - d / 18)); }
+});
+const proj = new THREE.Vector3();
+/** Цель Пульса — живой враг ближе всего к перекрестью (в пределах ~20° и дальности) */
+export function pickPulseTarget(cam: THREE.PerspectiveCamera) {
+  let best: { id: number; d: number } | null = null;
+  for (const e of net.enemies.values()) {
+    const v = e.view; if (v.state === ES.Dead || Math.hypot(v.x - net.me.x, v.z - net.me.z) > PULSE.range) continue;
+    proj.set(v.x, 1.2, v.z).project(cam); if (proj.z > 1) continue;
+    const d = Math.hypot(proj.x * cam.aspect, proj.y);
+    if (d < 0.45 && (!best || d < best.d)) best = { id: e.id, d };
+  }
+  return best;
+}
 
 // ——— враги ———
 export function Enemies() {
@@ -45,13 +69,19 @@ function Enemy({ id }: { id: number }) {
   const [hp, setHp] = useState(1), [dead, setDead] = useState(false);
   const def = ENEMIES[net.enemies.get(id)?.type ?? 'ghoul'];
   const punchUntil = useRef(0);
-  useEffect(() => net.onFx(f => { if (f.k === 'atk' && f.eid === id && ch) { ch.play('punch', { once: true, fade: 0.1, speed: 1.3 }); punchUntil.current = performance.now() + 750; } }), [ch, id]);
+  useEffect(() => net.onFx(f => {
+    if (!ch) return;
+    if (f.k === 'atk' && f.eid === id) { ch.play('punch', { once: true, fade: 0.1, speed: 1.3 }); punchUntil.current = performance.now() + 750; }
+    if (f.k === 'hit' && f.eid === id && !f.kill && performance.now() > punchUntil.current) { ch.play('hit', { once: true, fade: 0.05, speed: 1.6 }); punchUntil.current = performance.now() + 380; }
+  }), [ch, id]);
+  const [targeted, setTargeted] = useState(false);
   useFrame((_, dt) => {
     const v = net.enemies.get(id)?.view; if (!v || !g.current) return;
     g.current.position.set(v.x, 0, v.z);
     if (last.current && dt > 0) speed.current = THREE.MathUtils.lerp(speed.current, Math.hypot(v.x - last.current.x, v.z - last.current.z) / dt, 1 - Math.exp(-dt * 8));
     last.current = { x: v.x, z: v.z };
     if (Math.abs(v.hp - hp) > 0.001) setHp(v.hp);
+    const tg = combatUI.pulseTarget === id && performance.now() < combatUI.pulseUntil; if (tg !== targeted) setTargeted(tg);
     if ((v.state === ES.Dead) !== dead) setDead(v.state === ES.Dead);
     if (!ch) return;
     if (v.state === ES.Dead) { if (ch.anim !== 'death') ch.play('death', { once: true, fade: 0.1 }); }
@@ -66,6 +96,7 @@ function Enemy({ id }: { id: number }) {
   return (
     <group ref={g}>
       {ch ? <primitive object={ch.root} /> : <mesh position-y={0.9}><capsuleGeometry args={[0.3, 1, 4, 12]} /><meshStandardMaterial color="#4a5030" /></mesh>}
+      {targeted && !dead && <Html position={[0, 1.0, 0]} center pointerEvents="none"><div className="pulsebox"><i /><i /><i /><i /><b>{combatUI.chance ? `${Math.round(combatUI.chance * 100)}%` : ''}</b></div></Html>}
       {!dead && hp < 0.999 && (
         <Html position={[0, 2.05, 0]} center distanceFactor={9} pointerEvents="none">
           <div className="ehp"><b>{def?.name}</b><i style={{ width: `${Math.max(0, hp) * 100}%` }} /></div>
@@ -84,6 +115,63 @@ export function shotFx(from: THREE.Vector3, to: THREE.Vector3, hit: boolean, col
 const TRACERS = 24, LIGHTS = 2;
 const unitCyl = new THREE.CylinderGeometry(1, 1, 1, 5, 1, true).translate(0, 0.5, 0).rotateX(Math.PI / 2);
 const sparkGeo = new THREE.SphereGeometry(0.06, 8, 6);
+
+function Grenades() {
+  const [ids, setIds] = useState<number[]>([]);
+  useFrame(() => { const now = [...net.nades.keys()]; if (now.length !== ids.length || now.some((id, i) => id !== ids[i])) setIds(now); });
+  return <>{ids.map(id => <Grenade key={id} id={id} />)}</>;
+}
+const nadeGeo = new THREE.SphereGeometry(GRENADE.r * 1.2, 12, 8), nadeMat = new THREE.MeshStandardMaterial({ color: '#3d4a2a', metalness: 0.6, roughness: 0.5 });
+function Grenade({ id }: { id: number }) {
+  const m = useRef<THREE.Mesh>(null!);
+  useFrame(({ clock }) => { const v = net.nades.get(id)?.view; if (v && m.current) { m.current.position.set(v.x, v.y, v.z); m.current.rotation.x = clock.elapsedTime * 9; } });
+  return <mesh ref={m} geometry={nadeGeo} material={nadeMat} castShadow />;
+}
+
+/** Дуга броска при удержании G и место падения */
+function NadeArc() {
+  const line = useMemo(() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(180), 3));
+    const l = new THREE.Line(g, new THREE.LineDashedMaterial({ color: '#ffcf5c', dashSize: 0.25, gapSize: 0.15, transparent: true, opacity: 0.9 })); l.frustumCulled = false; return l; }, []);
+  const ring = useRef<THREE.Mesh>(null!);
+  useFrame(() => {
+    const a = combatUI.arc; line.visible = !!a; ring.current.visible = !!a; if (!a) return;
+    const pos = line.geometry.attributes.position as THREE.BufferAttribute; (pos.array as Float32Array).set(a.slice(0, 180));
+    pos.needsUpdate = true; line.geometry.setDrawRange(0, a.length / 3); line.computeLineDistances();
+    ring.current.position.set(combatUI.arcEnd[0], 0.03, combatUI.arcEnd[2]);
+  });
+  return <><primitive object={line} /><mesh ref={ring} rotation-x={-Math.PI / 2}><ringGeometry args={[GRENADE.radius - 0.12, GRENADE.radius, 48]} /><meshBasicMaterial color="#e0503a" transparent opacity={0.5} /></mesh></>;
+}
+
+/** Взрывы: вспышка света, огненный шар, кольцо дыма */
+function Booms() {
+  const pool = useMemo(() => Array.from({ length: 4 }, () => {
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({ color: '#ffb347', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const smoke = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), new THREE.MeshStandardMaterial({ color: '#3a3530', transparent: true, depthWrite: false, roughness: 1 }));
+    const light = new THREE.PointLight('#ff9a40', 0, 16, 1.6);
+    ball.visible = smoke.visible = false;
+    return { ball, smoke, light, t: 9 };
+  }), []);
+  const next = useRef(0);
+  useEffect(() => net.onFx(f => {
+    if (f.k !== 'boom') return;
+    const b = pool[next.current++ % pool.length]; b.t = 0;
+    for (const o of [b.ball, b.smoke, b.light]) o.position.set(f.x, Math.max(0.4, f.y), f.z);
+    b.ball.visible = b.smoke.visible = true;
+  }), [pool]);
+  useFrame((_, dt) => {
+    for (const b of pool) {
+      if (b.t > 3) continue;
+      b.t += dt;
+      const k = Math.min(1, b.t / 0.25);
+      b.ball.scale.setScalar(0.3 + k * GRENADE.radius * 0.45); (b.ball.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 1 - b.t / 0.35);
+      b.smoke.scale.setScalar(0.5 + Math.min(1, b.t / 1.5) * GRENADE.radius * 0.5); b.smoke.position.y += dt * 0.6;
+      (b.smoke.material as THREE.MeshStandardMaterial).opacity = Math.max(0, 0.75 * (1 - b.t / 3));
+      b.light.intensity = Math.max(0, 60 * (1 - b.t / 0.4));
+      if (b.t > 3) b.ball.visible = b.smoke.visible = false;
+    }
+  });
+  return <>{pool.map((b, i) => <group key={i}><primitive object={b.ball} /><primitive object={b.smoke} /><primitive object={b.light} /></group>)}</>;
+}
 
 export function Effects() {
   // пулы объектов: число источников света не меняется — без перекомпиляции шейдеров
@@ -120,5 +208,6 @@ export function Effects() {
     }
     for (const L of lights) { L.t -= dt; if (L.t <= 0) L.l.intensity = 0; }
   });
-  return <>{tracers.map((t, i) => <group key={i}><primitive object={t.m} /><primitive object={t.s} /></group>)}{lights.map((L, i) => <primitive key={i} object={L.l} />)}</>;
+  return <>{tracers.map((t, i) => <group key={i}><primitive object={t.m} /><primitive object={t.s} /></group>)}{lights.map((L, i) => <primitive key={i} object={L.l} />)}
+    <Grenades /><NadeArc /><Booms /></>;
 }
