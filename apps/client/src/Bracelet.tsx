@@ -1,6 +1,6 @@
 // Браслет «Пульс-3» (Tab): СТАТ, ИНВЕНТАРЬ, ДАННЫЕ, ОТРЯД. Янтарный ЭЛТ-экран в корпусе — как в макете (mockups, экран 5).
 import { useEffect, useState } from 'react';
-import { ITEMS, CAT_NAMES, STATS, SKILLS, STAGES, CH1_LAST, BACKGROUNDS, PS, GIVE_RADIUS, derived, skillValue, xpTotal, healAmount, canGive, giveCount, WEAPONS, radEffects, radResist, RAD_MAX, clockLabel, clockPhase, LETTERS, type ItemCat } from '@db/shared';
+import { ITEMS, CAT_NAMES, STATS, SKILLS, STAGES, CH1_LAST, BACKGROUNDS, PS, GIVE_RADIUS, derived, skillValue, xpTotal, healAmount, canGive, giveCount, WEAPONS, radEffects, radResist, RAD_MAX, clockLabel, clockPhase, LETTERS, VOICE_TAPES, ZOTOV_JOURNALS, COLLECTIBLE_TAPE_IDS, tapeById, journalById, tapeDisplayText, type ItemCat } from '@db/shared';
 import { net } from './net';
 import { useHero } from './hero';
 import { useUI } from './store';
@@ -163,21 +163,90 @@ function Data() {
 
 function Voices() {
   const { tapes } = net.legends;
-  const total = tapes.found.length + tapes.journals.length;
+  const repSkill = skillValue(useHero.getState().profile, 'Ремонт');
+  const hasSpool = (net.inv.items.tape_spool ?? 0) > 0;
+  const foundTapes = VOICE_TAPES.filter(t => tapes.found.includes(t.id));
+  const foundJournals = ZOTOV_JOURNALS.filter(j => tapes.journals.includes(j.id));
+  const colCount = COLLECTIBLE_TAPE_IDS.filter(id => tapes.found.includes(id)).length;
+  const defaultSel = foundTapes[0] ? `t:${foundTapes[0].id}` : foundJournals[0] ? `j:${foundJournals[0].id}` : '';
+  const [sel, setSel] = useState(defaultSel);
+  const activeSel = (sel.startsWith('t:') && tapes.found.includes(sel.slice(2))) || (sel.startsWith('j:') && tapes.journals.includes(sel.slice(2))) ? sel : defaultSel;
+  const curTape = activeSel.startsWith('t:') ? tapeById(activeSel.slice(2)) : undefined;
+  const curJournal = activeSel.startsWith('j:') ? journalById(activeSel.slice(2)) : undefined;
+  const isRepaired = curTape ? tapes.repaired.includes(curTape.id) : false;
+  const needsRepair = !!(curTape?.damaged && !isRepaired);
+
   return (
     <div className="pbody">
       <div className="pinfo">
-        <div className="big">ГОЛОСА МЕДНОГОРСКА · {tapes.found.length} / 12</div>
-        {!total && <p>Плёнок пока нет. Ищите довоенные кассеты и записи журнала Зотова по долине и в посёлке «Изделие».</p>}
-        {tapes.found.length > 0 && (
-          <div className="plist">
-            {tapes.found.map(id => <div key={id}><span>{tapes.listened.includes(id) ? '▶ ' : '● '}{id}</span><span>{tapes.repaired.includes(id) ? 'починена' : 'целая'}</span></div>)}
-          </div>
+        <div className="big">ГОЛОСА МЕДНОГОРСКА · {colCount} / 12</div>
+        {!foundTapes.length && !foundJournals.length && (
+          <p>Плёнок пока нет. Ищите довоенные кассеты и записи журнала Зотова по долине и в посёлке «Изделие».</p>
         )}
+        <div className="plist">
+          {foundTapes.length > 0 && (
+            <div className="grp">
+              <em>МАГНИТНЫЕ ПЛЁНКИ</em>
+              {foundTapes.map(t => {
+                const dmg = t.damaged && !tapes.repaired.includes(t.id);
+                const heard = tapes.listened.includes(t.id);
+                return (
+                  <div key={t.id} className={activeSel === `t:${t.id}` ? 'sel' : ''} onClick={() => { setSel(`t:${t.id}`); sfx('tick'); }}>
+                    <span>{dmg ? '⚠ ' : heard ? '▶ ' : '● '}{t.num >= 1 && t.num <= 12 ? `№${t.num} ` : ''}{t.title}</span>
+                    <span>{t.year}</span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {foundJournals.length > 0 && (
+            <div className="grp">
+              <em>ЖУРНАЛ ГОРДЕЯ ЗОТОВА ({foundJournals.length}/5)</em>
+              {foundJournals.map(j => (
+                <div key={j.id} className={activeSel === `j:${j.id}` ? 'sel' : ''} onClick={() => { setSel(`j:${j.id}`); sfx('tick'); }}>
+                  <span>№{j.num} · {j.title}</span>
+                  <span>{j.date.split(' ')[0]}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
       <div className="pinfo">
-        <div className="big">ПРОИГРЫВАТЕЛЬ</div>
-        <p>Выберите плёнку слева, чтобы прослушать запись. Можно включить громко — услышит весь отряд рядом.</p>
+        {curTape ? (
+          <>
+            <div className="big">{curTape.title}</div>
+            <p>{curTape.who} · {curTape.year} · {curTape.place} ({curTape.duration} с)</p>
+            <p>{tapeDisplayText(curTape, isRepaired)}</p>
+            {needsRepair && (
+              <p>Лента повреждена. Нужен Ремонт 40 (у вас {repSkill}) или Магнитная катушка{hasSpool ? ' (есть в рюкзаке)' : ' (лавка Пыля)'}.</p>
+            )}
+            <div className="give">
+              {needsRepair && (
+                <button className="pbtn" disabled={repSkill < 40 && !hasSpool} onClick={() => { net.legendsCmd({ do: 'repair', id: curTape.id }); sfx('ui'); }}>
+                  [ПОЧИНИТЬ ЛЕНТУ]
+                </button>
+              )}
+              <button className="pbtn" onClick={() => { net.legendsCmd({ do: 'play', id: curTape.id, loud: false }); sfx('ui'); }}>
+                [СЛУШАТЬ]
+              </button>
+              <button className="pbtn" onClick={() => { net.legendsCmd({ do: 'play', id: curTape.id, loud: true }); sfx('ui'); }}>
+                [НА ГРОМКУЮ · ОТРЯДУ]
+              </button>
+            </div>
+          </>
+        ) : curJournal ? (
+          <>
+            <div className="big">ЖУРНАЛ ЗОТОВА · №{curJournal.num}</div>
+            <p>{curJournal.date} · {curJournal.place}</p>
+            <p>{curJournal.text}</p>
+          </>
+        ) : (
+          <>
+            <div className="big">ПРОИГРЫВАТЕЛЬ</div>
+            <p>Соберите все 12 голосов Медногорска, чтобы услышать полную финальную запись Гордея Зотова.</p>
+          </>
+        )}
       </div>
     </div>
   );

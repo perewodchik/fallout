@@ -2,9 +2,10 @@
 // прогресс плёнок и дел для браслета, реплики-реакции NPC на флаги.
 import {
   EMPTY_TAPES, isEffectDue, npcReaction, sanitizeCases, sanitizeDelayed, sanitizeTapes, sanitizeWorldFlags, scheduleAt,
+  COLLECTIBLE_TAPE_IDS, tapeById, journalById, tapeDisplayText, skillValue,
   type CaseEntry, type DelayedEffect, type FlagValue, type LegendsSave, type MsgLegends, type TapeProgress, type WorldFlags,
 } from '@db/shared';
-import type { WorldRoom } from '../WorldRoom.ts';
+import type { WorldRoom, Player } from '../WorldRoom.ts';
 
 export type EffectHandler = (effect: DelayedEffect) => void;
 
@@ -119,6 +120,87 @@ export class Legends {
     const before = this.cases.length;
     this.cases = this.cases.filter(c => c.caseId !== caseId);
     if (this.cases.length !== before) { this.sync(); this.room.saveAll(); }
+  }
+
+  // ——— «Голоса Медногорска» (П2): подбор, починка, прослушивание и «на громкую» ———
+  findTape(p: Player, tapeId: string): boolean {
+    const t = tapeById(tapeId); if (!t) return false;
+    if (this.tapes.found.includes(tapeId)) {
+      this.room.fx.push({ k: 'deny', id: `tape_${tapeId}`, text: 'Эта плёнка уже в коллекции браслета' });
+      return false;
+    }
+    this.tapes.found.push(tapeId);
+    this.room.giveXp(20, `Плёнка: ${t.title}`);
+    this.room.mission?.say(p.name, t.damaged
+      ? `Нашёл плёнку «${t.title}» (${t.year}). Лента повреждена — почините в браслете (Ремонт 40 или катушка).`
+      : `Нашёл плёнку «${t.title}» (${t.year}). Можно прослушать во вкладке ГОЛОСА.`);
+    // Все 12 коллекционных плёнок → открываем полную финальную запись Зотова
+    if (COLLECTIBLE_TAPE_IDS.every(id => this.tapes.found.includes(id)) && !this.tapes.found.includes('zotov_final')) {
+      this.tapes.found.push('zotov_final');
+      this.flags.mednogorsk_all_tapes = true;
+      this.room.giveXp(100, 'Собраны все 12 «Голосов Медногорска»');
+      this.room.mission?.say('Пульс-3', 'Все 12 голосов Медногорска собраны! Разблокирована полная финальная запись Гордея Зотова.');
+    }
+    this.sync(); this.room.saveAll();
+    return true;
+  }
+
+  findJournal(p: Player, jId: string): boolean {
+    const j = journalById(jId); if (!j) return false;
+    if (this.tapes.journals.includes(jId)) {
+      this.room.fx.push({ k: 'deny', id: `journal_${jId}`, text: 'Эта запись журнала уже сохранена' });
+      return false;
+    }
+    this.tapes.journals.push(jId);
+    this.room.giveXp(15, `Журнал Зотова №${j.num}`);
+    this.room.mission?.say('Журнал Зотова', `${j.date} — «${j.title}»: ${j.text}`);
+    this.sync(); this.room.saveAll();
+    return true;
+  }
+
+  repairTape(p: Player, tapeId: string): boolean {
+    const t = tapeById(tapeId);
+    if (!t || !t.damaged || !this.tapes.found.includes(tapeId) || this.tapes.repaired.includes(tapeId)) return false;
+    const rep = skillValue(p.profile, 'Ремонт');
+    if (rep < 40) {
+      if ((p.inv.tape_spool ?? 0) < 1) {
+        this.room.fx.push({ k: 'deny', id: 'legends', text: `Нужен Ремонт 40 (у ${p.name} — ${rep}) или Магнитная катушка (лавка Пыля)` });
+        return false;
+      }
+      this.room.take(p, 'tape_spool', 1);
+    }
+    this.tapes.repaired.push(tapeId);
+    this.room.giveXp(25, `Починена плёнка: ${t.title}`);
+    if (tapeId === 'zotov_tape') {
+      this.flags.zotov_tape_repaired = true;
+      for (const pl of this.room.players.values()) {
+        if (!pl.inv.reactor_card) this.room.give(pl, { reactor_card: 1 }, 'Футляр плёнки Зотова');
+      }
+      this.room.mission?.say('Пульс-3', 'Внутри футляра плёнки Зотова найден магнитный пропуск от люка «Солнце-2»!');
+    }
+    this.sync(); this.room.saveAll();
+    return true;
+  }
+
+  playTape(p: Player, tapeId: string, loud = false): boolean {
+    const t = tapeById(tapeId);
+    if (!t || !this.tapes.found.includes(tapeId)) return false;
+    if (!this.tapes.listened.includes(tapeId)) this.tapes.listened.push(tapeId);
+    const repaired = this.tapes.repaired.includes(tapeId);
+    const line = tapeDisplayText(t, repaired);
+    if (loud) {
+      this.playing = { id: tapeId, by: p.name, at: this.room.now() };
+      this.room.mission?.say(`${t.who} (${t.year})`, line);
+    }
+    this.sync(); this.room.saveAll();
+    return true;
+  }
+
+  /** Обработка сетевой команды 'legends' от клиента */
+  on(p: Player, msg: any) {
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.do === 'repair' && typeof msg.id === 'string') this.repairTape(p, msg.id);
+    if (msg.do === 'play' && typeof msg.id === 'string') this.playTape(p, msg.id, !!msg.loud);
   }
 
   state(): MsgLegends {

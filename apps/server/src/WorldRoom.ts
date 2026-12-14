@@ -141,6 +141,8 @@ export class WorldRoom extends Room {
     this.onMessage('build', (client: Client, msg: any) => later(() => { const p = this.players.get(client.sessionId); if (p) this.base.on(p, msg); }));
     // привал у костра (Camp.ts): сесть, встать, жарка, переждать, дозор, набор для костра, гармошка
     this.onMessage('camp', (client: Client, msg: any) => later(() => { const p = this.players.get(client.sessionId); if (p) this.camp.on(p, msg); }));
+    // M6.5 «Люди и легенды»: плёнки, дела, мини-игры
+    this.onMessage('legends', (client: Client, msg: any) => later(() => { const p = this.players.get(client.sessionId); if (p) this.legends.on(p, msg); }));
     this.onMessage('reload', (client: Client) => later(() => this.reload(client.sessionId)));
     this.onMessage('weapon', (client: Client, msg: any) => later(() => this.switchWeapon(client.sessionId, String(msg?.id ?? ''))));
     // отладка (только с DEBUG_CMDS=1): ранить себя — проверить нокдаун, ревайв и перенос без долгого боя

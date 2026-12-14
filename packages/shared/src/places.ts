@@ -7,6 +7,7 @@ import { S } from './stages.ts';
 import { RAD_SPOTS } from './rad.ts';
 import { MAILBOXES, POSTMAN_BOOTH, MOWER_RECT, TRAFFIC_POS } from './routine.ts';
 import { IZDELIE, IZDELIE_PATH, IZDELIE_FINE, IZDELIE_HUTS, IZDELIE_PROPS, IZDELIE_DWELLERS, IZDELIE_INTERACT, IZDELIE_CONTAINERS, IZDELIE_GUARDS, IZDELIE_DIALOGS } from './legends/izdelie.ts';
+import { TAPE_INTERACT } from './legends/tapes.ts';
 import type { Box, BoxKind } from './world.ts';
 import type { Interactable, Npc, NpcLook, DlgNode } from './mission.ts';
 import type { Container } from './items.ts';
@@ -254,8 +255,9 @@ export const PLACE_INTERACT: PlaceUse[] = [
   { id: 'bot_postman', name: 'Почтарь (переговорить / взлом)', x: POSTMAN_BOOTH[0], z: POSTMAN_BOOTH[1], r: 2.2, hold: 1.5, skill: ['Наука', 30], hack: true, fallback: { hold: 0.6, label: 'Распишитесь в получении', alarm: false }, stages: SURF_ST, place: true },
   { id: 'bot_mower', name: 'Газонокос (взлом: режим изгороди)', x: MOWER_RECT.x0 + 4, z: MOWER_RECT.z0 + 2, r: 2.2, hold: 1.5, skill: ['Наука', 25], hack: true, stages: SURF_ST, place: true },
   { id: 'bot_traffic', name: 'Регулировщик Жезл (взлом / спор)', x: TRAFFIC_POS[0], z: TRAFFIC_POS[1], r: 2.4, hold: 1.5, skill: ['Наука', 35], hack: true, fallback: { hold: 0.8, label: 'Оспорить штраф (Красноречие 35)', alarm: false }, stages: SURF_ST, place: true },
-  // Посёлок «Изделие» (бомба, колокол, люк)
+  // Посёлок «Изделие» (бомба, колокол, люк) и «Голоса Медногорска» (плёнки и журнал Зотова)
   ...IZDELIE_INTERACT,
+  ...TAPE_INTERACT,
 ];
 
 /** Что лежит в карманах (у каждого игрока — своя попытка) */

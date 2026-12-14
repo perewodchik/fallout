@@ -102,7 +102,7 @@ export class Towns {
     if (it.id.startsWith('puddle_')) {
       p.use = { id: it.id, t: 0, hold: it.hold, how: 'Набрать воды' }; return true;
     }
-    if (it.id === 'bomb_izdelie' || it.id === 'iz_bell' || it.id === 'iz_hatch') {
+    if (it.id === 'bomb_izdelie' || it.id === 'iz_bell' || it.id === 'iz_hatch' || it.id.startsWith('tape_') || it.id.startsWith('journal_')) {
       p.use = { id: it.id, t: 0, hold: it.hold, how: '' }; return true;
     }
     if (this.room.routine.use(p, it)) return true;
@@ -194,6 +194,14 @@ export class Towns {
         return true;
       }
       this.m.say(p.name, 'Магнитный замок щёлкнул. Под люком видны кабели «Солнца-2».');
+      return true;
+    }
+    if (it.id.startsWith('tape_')) {
+      r.legends.findTape(p, it.id.slice(5));
+      return true;
+    }
+    if (it.id.startsWith('journal_')) {
+      r.legends.findJournal(p, it.id.slice(8));
       return true;
     }
     if (this.room.routine.complete(p, it, how)) return true;

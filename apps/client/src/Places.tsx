@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { PLACE_BOXES, HUTS, PATHS, TOWNS, WHEEL, GORA, placeAt, wantedFlag, levelAt, type Box, type CarType, type Town } from '@db/shared';
+import { PLACE_BOXES, HUTS, PATHS, TOWNS, WHEEL, GORA, VOICE_TAPES, ZOTOV_JOURNALS, placeAt, wantedFlag, levelAt, type Box, type CarType, type Town } from '@db/shared';
 import { net } from './net';
 import { meterBox, pbr } from './pbr';
 import { carModel } from './carModels';
@@ -411,6 +411,35 @@ export function Places() {
       <Props />
       <IzdelieBomb />
       <IzdelieLandmarks />
+      <VoicePickups />
+    </group>
+  );
+}
+
+/** Видимые в пустоши катушки «Голосов Медногорска» и тетради журнала Зотова (пропадают после подбора) */
+function VoicePickups() {
+  const [, force] = useState(0);
+  const ver = useRef(-1);
+  useFrame(() => {
+    if (net.legendsVersion !== ver.current) { ver.current = net.legendsVersion; force(n => n + 1); }
+  });
+  const foundT = net.legends.tapes.found, foundJ = net.legends.tapes.journals;
+  const reelMat = useMemo(() => std({ color: '#d8a642', emissive: '#ffae2a', emissiveIntensity: 0.45, metalness: 0.5, roughness: 0.4 }), []);
+  const bookMat = useMemo(() => std({ color: '#3b6486', emissive: '#3574a8', emissiveIntensity: 0.35, roughness: 0.7 }), []);
+  return (
+    <group name="voice-pickups">
+      {VOICE_TAPES.filter(t => t.x !== undefined && t.z !== undefined && !foundT.includes(t.id)).map(t => (
+        <group key={t.id} position={[t.x!, 0.14, t.z!]}>
+          <mesh material={std({ color: '#2b2824', roughness: 0.8 })} castShadow><boxGeometry args={[0.36, 0.08, 0.24]} /></mesh>
+          <mesh position={[-0.08, 0.05, 0]} material={reelMat}><cylinderGeometry args={[0.065, 0.065, 0.04, 12]} /></mesh>
+          <mesh position={[0.08, 0.05, 0]} material={reelMat}><cylinderGeometry args={[0.065, 0.065, 0.04, 12]} /></mesh>
+        </group>
+      ))}
+      {ZOTOV_JOURNALS.filter(j => !foundJ.includes(j.id)).map(j => (
+        <mesh key={j.id} position={[j.x, 0.08, j.z]} rotation={[0, j.num * 0.7, 0]} material={bookMat} castShadow>
+          <boxGeometry args={[0.28, 0.06, 0.36]} />
+        </mesh>
+      ))}
     </group>
   );
 }
