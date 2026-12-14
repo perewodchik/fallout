@@ -250,12 +250,12 @@ input[type=range] { width: 100%; height: 18px; margin: 0; accent-color: var(--ac
 .ptabs { display: flex; justify-content: center; gap: 34px; padding: 14px 0 0; margin: 0 26px; border-bottom: 2px solid var(--amber); font-size: 22px; letter-spacing: .08em; }
 .ptabs span { cursor: pointer; opacity: .5; padding: 0 10px 2px; } .ptabs span.on { opacity: 1; border: 2px solid var(--amber); border-bottom: 0; background: color-mix(in srgb, var(--p) 7%, #010201); margin-bottom: -2px; }
 .psub { display: flex; justify-content: center; gap: 22px; padding: 6px 0; font-size: 14px; opacity: .85; } .psub span { cursor: pointer; } .psub span.on { text-decoration: underline; text-underline-offset: 4px; }
-.pbody { position: absolute; left: 28px; right: 28px; top: 92px; bottom: 44px; display: grid; grid-template-columns: 1fr 1fr; gap: 26px; }
+.pbody { position: absolute; left: 28px; right: 28px; top: 92px; bottom: 44px; display: grid; grid-template-columns: 1fr 1fr; gap: 26px; overflow: hidden; }
 .pbody.wide { grid-template-columns: 1.35fr 1fr; }
 .pfoot { position: absolute; left: 22px; right: 22px; bottom: 10px; display: flex; justify-content: space-between; font-size: 13px; border-top: 2px solid var(--amber); padding-top: 4px; }
-.plist div { display: flex; justify-content: space-between; padding: 1px 8px; font-size: 15px; cursor: pointer; }
+.plist div { display: flex; justify-content: space-between; padding: 1px 8px; font-size: 14px; line-height: 1.35; cursor: pointer; }
 .plist div.sel, .plist div:hover { background: var(--amber); color: var(--ink); text-shadow: none; }
-.pinfo { font-size: 14px; } .pinfo .big { font-size: 22px; margin-bottom: 6px; }
+.pinfo { font-size: 14px; overflow: auto; min-height: 0; } .pinfo .big { font-size: 20px; margin-bottom: 5px; } .pinfo p { margin: 5px 0; line-height: 1.35; }
 .pinfo table { width: 100%; border-collapse: collapse; } .pinfo td { border-bottom: 1px solid var(--a45); padding: 3px 4px; } .pinfo td:last-child { text-align: right; }
 .plist { overflow: auto; }
 .plist .grp em { display: block; font-style: normal; font-size: 12px; opacity: .65; padding: 6px 8px 2px; letter-spacing: .12em; text-transform: uppercase; }
@@ -427,12 +427,13 @@ input[type=range]::-moz-range-thumb { width: 10px; height: 18px; background: var
 .party { left: 36px; top: 26px; width: 210px; background: none; border: 0; } .party .member { padding: 0 0 8px; border: 0 !important; font-size: 14px; }
 .party .member > i { border-radius: 0; width: 6px; height: 28px; margin: 2px 2px 0 0; }
 .mhp { background: none; border-bottom: 1px solid var(--a45); height: 7px; } .mhp b { height: 5px; background: var(--p); } .mstate { font: 700 12px var(--h); letter-spacing: 0; }
-.objective { right: 36px; top: 26px; width: 340px; font-size: 14px; } .objective b { font: 700 16px var(--h); letter-spacing: .02em; } .objective em { color: var(--p); opacity: .75; font-size: 13px; }
+.objective { right: 36px; top: 40px; width: 340px; font-size: 14px; } .objective b { font: 700 16px var(--h); letter-spacing: .02em; } .objective em { color: var(--p); opacity: .75; font-size: 13px; }
 .objective .new { animation: type .5s steps(14); } @keyframes type { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0); } }
 .ping { right: 36px; top: auto; bottom: 6px; background: none; border: 0; padding: 0; } .ping.ok, .ping.warn { display: none; } .ping.bad { color: var(--bad); }
-.vclock { position: absolute; right: 22px; top: 16px; font: 700 13px/22px var(--m); letter-spacing: .08em; padding: 1px 9px; border: 1px solid var(--a45); background: rgba(10, 9, 6, .52); color: var(--p); text-shadow: 0 0 6px var(--a45); pointer-events: none; }
+.vclock { position: absolute; right: 36px; top: 8px; font: 700 12px/20px var(--m); letter-spacing: .08em; padding: 1px 8px; border: 1px solid var(--a45); background: rgba(10, 9, 6, .58); color: var(--p); text-shadow: 0 0 6px var(--a45); pointer-events: none; }
 .restbadge { font: 700 12px/1 var(--m); padding: 2px 5px; border: 1px solid #f0a848; color: #ffd080; white-space: nowrap; }
 .hud.camp-rest .vitals, .hud.camp-rest .ammo, .hud.camp-rest .party, .hud.camp-rest .cross { opacity: 0.14; transition: opacity .8s; }
+.hud.camp-rest .subs { bottom: 138px; }
 .camp-veil { position: absolute; inset: 0; background: rgba(6, 5, 10, .72); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; pointer-events: none; z-index: 4; color: var(--p); font-family: var(--h); }
 .camp-veil b { font-size: 28px; letter-spacing: .16em; } .camp-veil span { font: 700 18px var(--m); opacity: .85; }
 .camp-question { position: absolute; top: 72px; left: 50%; transform: translateX(-50%); max-width: 560px; padding: 12px 20px; border: 1px solid var(--a45); background: rgba(14, 10, 6, .78); text-align: center; color: #ffe4b0; z-index: 6; pointer-events: none; }

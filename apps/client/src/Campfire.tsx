@@ -27,9 +27,9 @@ function OneCampfire({ fire }: { fire: CampFireSnap }) {
     const a = (i / 10) * Math.PI * 2;
     return [Math.sin(a) * 0.62, Math.cos(a) * 0.62, a] as [number, number, number];
   }), []);
-  const benches = useMemo(() => fire.kit ? [] : [0, 2, 4].map(i => {
+  const benches = useMemo(() => fire.kit ? [] : [0, 1, 2, 3, 4, 5].map(i => {
     const a = (i / 6) * Math.PI * 2 + 0.35;
-    return [Math.sin(a) * 1.75, Math.cos(a) * 1.75, a] as [number, number, number];
+    return [Math.sin(a) * 1.72, Math.cos(a) * 1.72, a] as [number, number, number];
   }), [fire.kit]);
 
   useFrame(({ clock }) => {
@@ -80,10 +80,10 @@ function OneCampfire({ fire }: { fire: CampFireSnap }) {
         </mesh>
       ))}
       <pointLight ref={light} position={[0, 0.95, 0]} color="#ff9340" distance={16} decay={2} intensity={0} />
-      {/* брёвна для сидения вокруг стационарных костровищ */}
-      {benches.map(([x, z, a], i) => (
-        <mesh key={`b-${i}`} position={[x, 0.18, z]} rotation={[0, a + Math.PI / 2, Math.PI / 2]} material={logMat} castShadow receiveShadow>
-          <cylinderGeometry args={[0.18, 0.2, 1.35, 10]} />
+      {/* брёвна-скамейки по кругу вокруг стационарных костровищ (касательно к кругу) */}
+      {benches.filter((_, i) => i % 2 === 0 || i === 1).map(([x, z, a], i) => (
+        <mesh key={`b-${i}`} position={[x, 0.2, z]} rotation={[0, a, Math.PI / 2]} material={logMat} castShadow receiveShadow>
+          <cylinderGeometry args={[0.19, 0.21, 1.35, 10]} />
         </mesh>
       ))}
       {/* еда, которая жарится прямо на углях */}

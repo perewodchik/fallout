@@ -563,10 +563,9 @@ function RadSpots() {
       <Inst name="barrel_03" list={barrels} />
       {barrelSpots.map((s, i) => (
         <group key={s.id} position={[s.x, 0, s.z]}>
-          {/* зелёная лужица утечки и предупреждающая полоса на бочке */}
-          <mesh rotation-x={-Math.PI / 2} position={[0.25, 0.035, 0.15]} material={oozeMat}><circleGeometry args={[0.9 + (i % 3) * 0.15, 16]} /></mesh>
+          {/* органичная светящаяся лужица утечки и предупреждающая полоса на бочке */}
+          <mesh rotation-x={-Math.PI / 2} position={[0.22, 0.035, 0.14]} material={puddleMat} raycast={() => null}><planeGeometry args={[2.1 + (i % 3) * 0.3, 2.1 + (i % 3) * 0.3]} /></mesh>
           <mesh position={[0, 0.52, 0]} material={oozeMat}><cylinderGeometry args={[0.315, 0.315, 0.1, 16, 1, true]} /></mesh>
-          <mesh position={[0.42, 0.42, 0.12]} rotation={[0.2, i * 0.9, 1.35]} material={oozeMat}><cylinderGeometry args={[0.04, 0.06, 0.65, 8]} /></mesh>
         </group>
       ))}
       {puddles.map(s => (

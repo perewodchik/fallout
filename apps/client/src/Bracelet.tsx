@@ -65,7 +65,7 @@ function Stat() {
           <tr><td>Переносимый вес</td><td>{d.carry} кг</td></tr><tr><td>Крит</td><td>{d.crit}%</td></tr>
           <tr><td>Радиация</td><td>{rads} / {RAD_MAX} (защита {res}%{net.vitals.radShield ? ', Щит' : ''})</td></tr>
         </tbody></table>
-        {pen.length > 0 && <p>Штрафы: {pen.join(', ')}. Вывести: Рад-Вон или Фельдшер Бинт (Гора Мусора).</p>}
+        {pen.length > 0 && <p>☢ Штрафы: {pen.join(', ')} (Рад-Вон / Бинт)</p>}
       </div>
       <div className="pinfo">
         <div className="big">НАВЫКИ</div>
