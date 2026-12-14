@@ -4,7 +4,7 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { WORLD, INTERACT, STAGES, ROOM_LOCKERS, S, type Box, type Interactable } from '@db/shared';
-import { mySlot } from './MissionHud';
+import { mySlot, interactHidden } from './MissionHud';
 import { net } from './net';
 import { Npcs } from './Npcs';
 
@@ -30,6 +30,7 @@ const MAT = {
   leds: new THREE.MeshStandardMaterial({ color: '#031', emissive: '#3bff7a', emissiveIntensity: 1.6 }),
   pipe: new THREE.MeshStandardMaterial({ color: '#6b5a3e', metalness: 0.8, roughness: 0.45 }),
   vent: new THREE.MeshStandardMaterial({ color: '#3a3f42', metalness: 0.7, roughness: 0.5 }),
+  ladder: new THREE.MeshStandardMaterial({ color: '#c9a227', metalness: 0.6, roughness: 0.5 }),
 };
 
 function tileTexture(base: string, line: string, rx: number, rz: number, speck = 0.05) {
@@ -93,6 +94,13 @@ export function Level() {
 function BoxView({ b, i }: { b: Box; i: number }) {
   if (b.kind === 'bound') return null;
   if (b.kind === 'rock') return <Rock b={b} seed={i} />;
+  if (b.kind === 'reactor') return <ReactorCore b={b} />;
+  if (b.kind === 'ladder') return (
+    <group position={[b.x, 0, b.z]}>
+      {[-0.55, 0.55].map(z => <mesh key={z} position={[0, b.h / 2, z]} material={MAT.ladder}><boxGeometry args={[0.08, b.h, 0.08]} /></mesh>)}
+      {Array.from({ length: Math.floor(b.h / 0.35) }, (_, k) => <mesh key={k} position={[0, 0.3 + k * 0.35, 0]} material={MAT.ladder}><boxGeometry args={[0.05, 0.05, 1.1]} /></mesh>)}
+    </group>
+  );
   const mat = MAT[b.kind as keyof typeof MAT] ?? MAT.wall;
   if (b.kind === 'pipe') return <mesh position={[b.x, b.h / 2 + 1.2, b.z]} rotation-z={Math.PI / 2} material={mat} castShadow><cylinderGeometry args={[b.d * 0.6, b.d * 0.6, b.w, 14]} /></mesh>;
   return (
@@ -185,7 +193,7 @@ function Markers() {
     const q = net.quest;
     for (const { it, m } of items) {
       const own = it.id.startsWith('room_') ? ROOM_LOCKERS[mySlot()]?.id === it.id && !net.inv.looted.includes(it.id) : true;   // своя комната — только свой шкафчик
-      const active = own && it.stages.includes(q.stage) && (!it.needs || q.flags[it.needs]) && q.stage < STAGES.length && !(it.id === 'door_term' && q.flags.unlocked) && !(it.id === 'hvat') && !(it.id === 'vent' && q.flags.ladder);
+      const active = own && it.stages.includes(q.stage) && (!it.needs || q.flags[it.needs]) && q.stage < STAGES.length && !interactHidden(it) && !(it.id === 'hvat') && !(it.id === 'vent' && q.flags.ladder);
       m.visible = active;
       m.position.set(it.x, 2.1 + Math.sin(clock.elapsedTime * 2.5) * 0.08, it.z); m.rotation.y = clock.elapsedTime * 1.5;
     }
@@ -206,6 +214,12 @@ function Lower() {
       <Sign text={['СЕРВЕРНАЯ «ОПЕКУН-УЗЕЛ»']} pos={[76, 3.2, 4.27]} small />
       <Sign text={['ЛЕСТНИЦА → ЖИЛОЙ УРОВЕНЬ']} pos={[103.73, 3, 10]} rot={-Math.PI / 2} small />
       <Smoke />
+      {/* реакторный зал к югу от тоннеля: потолок выше — активная зона в 5 м */}
+      <mesh rotation-x={-Math.PI / 2} position={[94, 0.002, 15.75]} receiveShadow><planeGeometry args={[12, 8.5]} /><meshStandardMaterial map={tech} color="#8a8f80" metalness={0.4} roughness={0.7} /></mesh>
+      <mesh rotation-x={Math.PI / 2} position={[94, 6.4, 15.75]}><planeGeometry args={[12, 8.5]} /><meshStandardMaterial color="#121517" side={THREE.DoubleSide} /></mesh>
+      {[90, 98].map(x => <mesh key={x} position={[x, 6.35, 15.75]}><boxGeometry args={[1.4, 0.05, 0.25]} /><primitive object={MAT.lamp} attach="material" /></mesh>)}
+      <Sign text={['РЕАКТОРНЫЙ ЗАЛ ↓']} pos={[97.6, 3, 11.22]} rot={Math.PI} small />
+      <Sign text={['АВАРИЙНЫЙ ВЫХОД ↑ УРОВЕНЬ 1']} pos={[99.73, 3.4, 16.2]} rot={-Math.PI / 2} small />
       {/* уровень 2: коридор, комнаты, медотсек, кафетерий */}
       <mesh rotation-x={-Math.PI / 2} position={[161, 0.001, -1.5]} receiveShadow><planeGeometry args={[42, 22]} /><meshStandardMaterial map={home} metalness={0.15} roughness={0.85} /></mesh>
       <mesh rotation-x={Math.PI / 2} position={[161, 3.6, -1.5]}><planeGeometry args={[42, 22]} /><meshStandardMaterial color="#2a2622" side={THREE.DoubleSide} /></mesh>
@@ -216,6 +230,30 @@ function Lower() {
       <Sign text={['← ТЕХТОННЕЛИ']} pos={[140.27, 2.6, 0]} rot={Math.PI / 2} small />
       <Npcs />
     </>
+  );
+}
+
+/** Активная зона реактора: корпус, кольца, светящееся ядро. Перегрузка (флаг reactor) — ядро краснеет и пульсирует, мигает аварийный свет */
+const coreMat = new THREE.MeshStandardMaterial({ color: '#0a2030', emissive: '#4fd6ff', emissiveIntensity: 1.6, transparent: true, opacity: 0.85 });
+function ReactorCore({ b }: { b: Box }) {
+  const light = useRef<THREE.PointLight>(null!);
+  useFrame(({ clock }) => {
+    const hot = !!net.quest.flags.reactor, t = clock.elapsedTime;
+    coreMat.emissive.set(hot ? '#ff4a20' : '#4fd6ff');
+    coreMat.emissiveIntensity = hot ? 1.6 + Math.sin(t * 9) * 0.9 : 1.4 + Math.sin(t * 1.5) * 0.2;
+    if (light.current) { light.current.color.set(hot ? '#ff5530' : '#5fd8ff'); light.current.intensity = hot ? (Math.sin(t * 6) > 0 ? 22 : 6) : 10; }
+  });
+  const r = Math.min(b.w, b.d) / 2;
+  return (
+    <group position={[b.x, 0, b.z]}>
+      <mesh position-y={0.25} material={MAT.trim} castShadow><cylinderGeometry args={[r, r * 1.05, 0.5, 28]} /></mesh>
+      <mesh position-y={b.h / 2} material={coreMat}><cylinderGeometry args={[r * 0.55, r * 0.55, b.h - 0.8, 24]} /></mesh>
+      {[0.25, 0.5, 0.75].map(k => <mesh key={k} position-y={b.h * k + 0.2} material={MAT.pipe}><torusGeometry args={[r * 0.72, 0.09, 8, 28]} /></mesh>)}
+      {[0, 1, 2, 3].map(k => <mesh key={k} position={[Math.cos(k * Math.PI / 2) * r * 0.8, b.h / 2, Math.sin(k * Math.PI / 2) * r * 0.8]} material={MAT.trim}><boxGeometry args={[0.18, b.h - 0.6, 0.18]} /></mesh>)}
+      <mesh position-y={b.h - 0.2} material={MAT.trim}><cylinderGeometry args={[r * 0.9, r * 0.9, 0.4, 28]} /></mesh>
+      <mesh position-y={0.52} rotation-x={-Math.PI / 2} material={MAT.stripe}><ringGeometry args={[r * 1.08, r * 1.3, 32]} /></mesh>
+      <pointLight ref={light} position-y={2.5} distance={12} decay={1.6} />
+    </group>
   );
 }
 

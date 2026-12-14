@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { ES, ENEMIES, SKIN_TONES, GRENADE, PULSE, type Look } from '@db/shared';
 import { net, lerpAngle } from './net';
 import { useCharacter } from './char/useCharacter';
+import { Robot } from './robots';
 
 /** Состояние боевого интерфейса, общее для сцены и HUD (без перерисовок React) */
 export const combatUI = {
@@ -24,7 +25,7 @@ const proj = new THREE.Vector3();
 export function pickPulseTarget(cam: THREE.PerspectiveCamera) {
   let best: { id: number; d: number } | null = null;
   for (const e of net.enemies.values()) {
-    const v = e.view; if (v.state === ES.Dead || Math.hypot(v.x - net.me.x, v.z - net.me.z) > PULSE.range) continue;
+    const v = e.view; if (v.state === ES.Dead || v.aim || Math.hypot(v.x - net.me.x, v.z - net.me.z) > PULSE.range) continue;
     proj.set(v.x, 1.2, v.z).project(cam); if (proj.z > 1) continue;
     const d = Math.hypot(proj.x * cam.aspect, proj.y);
     if (d < 0.45 && (!best || d < best.d)) best = { id: e.id, d };
@@ -34,7 +35,7 @@ export function pickPulseTarget(cam: THREE.PerspectiveCamera) {
   const fx = -Math.sin(cam.rotation.y), fz = -Math.cos(cam.rotation.y);
   let near: { id: number; d: number } | null = null;
   for (const e of net.enemies.values()) {
-    const v = e.view; if (v.state === ES.Dead) continue;
+    const v = e.view; if (v.state === ES.Dead || v.aim) continue;
     const dx = v.x - net.me.x, dz = v.z - net.me.z, d = Math.hypot(dx, dz);
     if (d < 15 && d > 0.01 && (dx * fx + dz * fz) / d > 0.5 && (!near || d < near.d)) near = { id: e.id, d };
   }
@@ -50,7 +51,7 @@ export function Enemies() {
   });
   return (
     <>
-      {ids.map(id => <Enemy key={id} id={id} />)}
+      {ids.map(id => ENEMIES[net.enemies.get(id)?.type ?? 'ghoul']?.robot ? <Robot key={id} id={id} /> : <Enemy key={id} id={id} />)}
       <group name="enemies">{ids.map(id => <HitBox key={id} id={id} />)}</group>
     </>
   );
@@ -61,7 +62,8 @@ const hitGeo = new THREE.CapsuleGeometry(0.32, 1.2, 2, 8);
 const hitMat = new THREE.MeshBasicMaterial({ visible: false });
 function HitBox({ id }: { id: number }) {
   const m = useRef<THREE.Mesh>(null!);
-  useFrame(() => { const v = net.enemies.get(id)?.view; if (v && m.current) { m.current.position.set(v.x, 0.92, v.z); m.current.visible = v.state !== ES.Dead; } });
+  // взломанные машины (aim у врага — «на нашей стороне») лучу не мешают — сервер их тоже пропускает
+  useFrame(() => { const v = net.enemies.get(id)?.view; if (v && m.current) { m.current.position.set(v.x, 0.92, v.z); m.current.visible = v.state !== ES.Dead && !v.aim; } });
   return <mesh ref={m} geometry={hitGeo} material={hitMat} />;
 }
 

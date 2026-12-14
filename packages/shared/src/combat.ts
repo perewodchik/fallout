@@ -9,7 +9,9 @@ export const WEAPONS: Record<string, Weapon> = {
 /** Стрельба врага: урон, выстрелов в секунду, дистанции (держится между near и far), базовая меткость, дробь */
 export interface EnemyGun { dmg: number; rate: number; near: number; far: number; acc: number; pellets?: number }
 export interface EnemyDef { id: string; name: string; level: number; hp: number; dt: number; speed: number; reach: number; windup: number; cooldown: number; dmg: number; xp: number; aggro: number
-  gun?: EnemyGun; human?: boolean }
+  gun?: EnemyGun; human?: boolean
+  /** Машина (турель, робот): своя модель, без лута-сумки с человека; static — не ходит */
+  robot?: boolean; static?: boolean }
 export const ENEMIES: Record<string, EnemyDef> = {
   // Гуль-бродяга (4 ур.): 60 ХП, DT 1 — 4 выстрела из 10мм при навыке 40 (balance.md §3); бьёт на 10–15% ХП игрока
   ghoul: { id: 'ghoul', name: 'Гуль-бродяга', level: 4, hp: 60, dt: 1, speed: 3.1, reach: 1.25, windup: 0.45, cooldown: 1.3, dmg: 26, xp: 40, aggro: 30 },
@@ -21,6 +23,11 @@ export const ENEMIES: Record<string, EnemyDef> = {
   // Офицер Хват (мини-босс M01): дробовик, лезет ближе — 4–8 м
   hvat: { id: 'hvat', name: 'Офицер Хват', level: 6, hp: 320, dt: 4, speed: 2.7, reach: 1.4, windup: 0.5, cooldown: 1.4, dmg: 30, xp: 150, aggro: 50, human: true,
     gun: { dmg: 7, rate: 0.75, near: 3.5, far: 8, acc: 0.6, pellets: 6 } },
+  // Турель «Купол-Строй» у гермодвери (M01, 2 шт.): очереди с короткой дистанции, крепкая (DT 6) — проще взломать терминалом (Наука 30)
+  turret: { id: 'turret', name: 'Турель', level: 4, hp: 140, dt: 6, speed: 0, reach: 0, windup: 0, cooldown: 1, dmg: 0, xp: 60, aggro: 22, robot: true, static: true,
+    gun: { dmg: 6, rate: 3, near: 0, far: 20, acc: 0.45 } },
+  // Робот-уборщик РУ-3 «Пылесос» (жилой уровень): патрулирует коридор, увидел жителя — зовёт охрану; взломанный — «пылесосит» охранников
+  vacuum: { id: 'vacuum', name: 'РУ-3 «Пылесос»', level: 1, hp: 90, dt: 3, speed: 1.6, reach: 1.3, windup: 0.6, cooldown: 1.0, dmg: 9, xp: 25, aggro: 5, robot: true },
 };
 
 /** Шанс попадания врага: меткость падает с расстоянием, по бегущему и присевшему — ниже */

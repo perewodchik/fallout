@@ -33,7 +33,7 @@ test('полный проход: терминал → убеждение Хва�
   run(r, 4.5);
   assert.equal(m.hvat, 'surrender'); assert.equal(m.stage, S.door);
   run(r, 20);
-  assert.equal(r.enemies.filter((e: any) => e.state !== ES.Dead).length, 0, `охрана ушла: ${r.enemies.map((e: any) => `${e.x.toFixed(1)},${e.z.toFixed(1)}`).join(' ')}`);
+  assert.equal(r.enemies.filter((e: any) => e.state !== ES.Dead && !e.def.robot).length, 0, `охрана ушла (турели остаются): ${r.enemies.map((e: any) => `${e.x.toFixed(1)},${e.z.toFixed(1)}`).join(' ')}`);
   // дверь: без кода терминала рычаг не работает
   at(r, 'B', 'lever'); m.startUse(r.players.get('B'), 'lever');
   run(r, 0.05); assert.ok(fx(sent).some((f: any) => f.k === 'deny'));

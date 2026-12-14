@@ -3,7 +3,7 @@
 // Данные — packages/shared/src/mission.ts; документ — docs/missions/m01-escape-vault-77.md
 import { INTERACT, STAGES, S, DIALOGS, HVAT_TALK_RADIUS, DOOR_TIME, DOOR_DECAY, DOOR_WAVES, WAVE_SIZE, MISSION_XP, CHECKPOINT, LOUDSPEAKER, ROOM_LOCKERS, ROOM_KIT, NPCS,
   ENEMIES, EXIT_Z, SOLO_DOOR_K, HACK_TRIES, HACK_LOCKOUT, makePuzzle, hackDuds, likeness, pickZone, levelAt, regionAt, PS, ES, STAT_KEYS, skillValue, setDoorOpen,
-  START_INV, START_BG_ITEM, addItems,
+  START_INV, START_BG_ITEM, addItems, TURRETS, VACUUM_LINES, REACTOR_TIME, REACTOR_RETRY,
   type MsgHack, type Interactable, type MsgQuest, type MsgDlg, type DlgCheck, type StatKey, type Inv } from '@db/shared';
 import type { WorldRoom, Player, Enemy } from './WorldRoom.ts';
 import { Lisa } from './Lisa.ts';
@@ -39,6 +39,8 @@ export class Mission {
   /** Лиза-компаньон: появляется, если отряд взял её у доктора (флаг lisa) */
   lisa: Lisa | null = null;
   exitWarned = false;
+  /** Перегруз реактора: момент взрыва (время миссии t), 0 — реактор в норме */
+  reactorAt = 0;
 
   constructor(private room: WorldRoom, start: number = S.alarm) { setDoorOpen(false); this.stage = start; this.enter(start); }
 
@@ -60,9 +62,10 @@ export class Mission {
     this.hvat = w.stage >= S.door && (w.hvat === 'surrender' || w.hvat === 'dead') ? w.hvat as Hvat : 'idle';
     this.setStage(Math.max(0, Math.min(STAGES.length - 1, w.stage | 0)));
     if (this.flags.lisa && this.stage >= S.path) { const [x, z] = this.spawnPoint(3); this.lisa = new Lisa(this.room, x, z); }
+    if (this.flags.reactor) this.reactorAt = this.t + REACTOR_RETRY;   // после перезапуска сервера — запас аварийных стержней
   }
   /** Перегруз реактора: секунд до взрыва (undefined — реактор в норме) */
-  reactorLeft(): number | undefined { return undefined; }
+  reactorLeft(): number | undefined { return this.reactorAt && !this.done ? Math.max(0, this.reactorAt - this.t) : undefined; }
 
   setStage(n: number) {
     this.stage = n; this.stageT = 0;
@@ -78,17 +81,52 @@ export class Mission {
     }
     if (n === S.rooms && this.flags.l2guards) this.spawnL2();
     if (n === S.hvat) this.spawnPost();
+    if (n === S.rooms || n === S.med || n === S.path) this.spawnVacuum();
+    if (n >= S.hvat && n <= S.exit) this.spawnTurrets(n);
     if (n === S.exit) { setDoorOpen(true); this.speakerLine = 0; this.speakerT = 1.5; }
   }
   /** Охрана на жилом уровне: появляется, когда кто-то забрал оружие из своей комнаты */
   spawnL2() { const r = this.room; for (const [x, z] of [[178, 0.6], [178, -0.6], [176.5, 0]].slice(0, Math.max(2, Math.round(2 * r.scale()[1])))) r.spawnAt(ENEMIES.guard, x, z); }
 
-  /** Хват и охрана у двери — пока не начался бой, стоят и следят */
+  /** Робот-уборщик РУ-3 «Пылесос» на жилом уровне (один на главу: сломан — не возвращается) */
+  vacuum(): Enemy | undefined { return this.room.enemies.find(e => e.def.id === 'vacuum' && e.state !== ES.Dead); }
+  spawnVacuum() {
+    if (this.flags.vacuumGone || this.vacuum()) return;
+    const e = this.room.spawnAt(ENEMIES.vacuum, 150, -0.6); e.strafe = 1;
+    if (this.flags.vacuumAlly) { e.ally = true; e.owner = [...this.room.players.keys()][0] ?? ''; }
+    if (this.flags.vacuumOff) e.off = true;
+  }
+  /** «Пылесос» заметил жителя (или его ударили): охрана идёт на жилой уровень раньше, чем вы взяли оружие */
+  vacuumAlarm() {
+    if (this.flags.vacuumAlarm) return;
+    this.flags.vacuumAlarm = true; this.say('Пылесос', VACUUM_LINES.alarm);
+    if (!this.flags.l2guards) { this.flags.l2guards = true; this.spawnL2(); }
+    this.sync();
+  }
+  /** Две турели у гермодвери: молчат (как охрана), пока дверь не тронули; смотритель включает их вместе с первой волной; взломаны — за отряд */
+  spawnTurrets(n: number) {
+    const r = this.room, have = r.enemies.filter(e => e.def.id === 'turret' && e.state !== ES.Dead);
+    if (!have.length && !this.flags.turretsGone) for (const [x, z] of TURRETS) {
+      const e = r.spawnAt(ENEMIES.turret, x, z, { passive: n !== S.exit }); e.yaw = 0; have.push(e);
+    }
+    for (const e of have) {
+      if (this.flags.turrets) { e.ally = true; e.passive = false; e.owner ||= [...r.players.keys()][0] ?? ''; }
+      else if (n === S.exit) e.passive = false;
+    }
+  }
+  activateTurrets() {
+    const ts = this.room.enemies.filter(e => e.def.id === 'turret' && e.state !== ES.Dead && !e.ally && e.passive);
+    if (!ts.length) return;
+    for (const e of ts) e.passive = false;
+    this.say('Смотритель', 'Турели у гермодвери — огонь по нарушителям!');
+  }
+
+  /** Хват и охрана у двери — пока не начался бой, стоят и следят. Реактор в разносе — половина поста на эвакуации */
   spawnPost() {
     const r = this.room, [, countK] = r.scale();
     r.spawnAt(ENEMIES.hvat, 0, -3.5, { passive: true });
     const spots: [number, number][] = [[-3, -5.5], [3, -5.5], [-7, -1.5], [7, -1.5], [-1.5, -8], [1.5, -8]];
-    const n = Math.max(2, Math.round(4 * countK));
+    const n = this.flags.reactor ? Math.max(1, Math.round(2 * countK)) : Math.max(2, Math.round(4 * countK));
     for (let i = 0; i < n && i < spots.length; i++) r.spawnAt(ENEMIES.guard, spots[i][0], spots[i][1], { passive: true });
   }
 
@@ -100,6 +138,9 @@ export class Mission {
     if (Math.hypot(p.s.x - it.x, p.s.z - it.z) > it.r + 0.4) return 'далеко';
     if (it.id === 'hvat' && this.hvat !== 'idle') return 'уже не до разговоров';
     if (it.npc && this.dlg) return 'уже разговаривают';
+    if (it.id === 'vacuum') { const v = this.vacuum(); if (!v || v.ally || v.off) return 'сейчас не нужно'; }
+    if (it.id === 'turret_term' && this.flags.turrets) return 'Турели уже работают на вас';
+    if (it.id === 'reactor_term' && this.flags.reactor) return 'Реактор уже идёт в разнос — уходите!';
     return '';
   }
   /** Чем пользуется игрок: своим навыком (у терминалов и сейфов — руками, не «лучший рядом»); если не хватает — грубым способом */
@@ -147,6 +188,24 @@ export class Mission {
     if (it.id === 'door_term') { this.flags.unlocked = true; this.say('Терминал', 'КОД ПРИНЯТ. ГЕРМОДВЕРЬ: РУЧНОЙ ПРИВОД. ТРЕБУЕТСЯ УДЕРЖАНИЕ РЫЧАГА.'); this.sync(); }
     if (it.id === 'lift2') this.travel(p, it);
     if (it.id === 'vent') this.climb(p, it);
+    if (it.id === 'turret_term') {
+      this.flags.turrets = true;
+      for (const e of this.room.enemies) if (e.def.id === 'turret' && e.state !== ES.Dead) { e.ally = true; e.passive = false; e.owner = p.id; e.target = ''; }
+      this.say('Терминал', 'ПРОТОКОЛ «ДРУГ-ВРАГ» ПЕРЕЗАПИСАН. ЦЕЛИ ТУРЕЛЕЙ: СЛУЖБА ПОРЯДКА.');
+      this.room.giveXp(40, 'Взлом турелей'); this.sync();
+    }
+    if (it.id === 'vacuum') {
+      const v = this.vacuum(); if (!v) return;
+      if (how === this.find('vacuum')!.fallback!.label) { v.off = true; this.flags.vacuumOff = true; this.say('Пылесос', VACUUM_LINES.off); }
+      else { v.ally = true; v.owner = p.id; this.flags.vacuumAlly = true; this.say('Пылесос', VACUUM_LINES.hacked); this.room.giveXp(25, 'Взлом робота'); }
+      this.sync();
+    }
+    if (it.id === 'reactor_term') {
+      this.flags.reactor = true; this.reactorAt = this.t + REACTOR_TIME;
+      this.say('Громкоговоритель', 'ВНИМАНИЕ! Перегрузка реактора! Персоналу — эвакуация на уровень 1, охране — обеспечить порядок в коридорах!');
+      this.say(p.name, 'Пять минут до взрыва. Аварийная лестница — в углу зала, бегом наверх!');
+      this.room.giveXp(40, 'Перегрузка реактора'); this.sync();
+    }
   }
 
   // ——— переходы между уровнями ———
@@ -158,11 +217,15 @@ export class Mission {
     this.teleport(p, it.to!);
     if (it.id === 'lift2') {
       this.flags.path = true;
-      if (!this.flags.liftAlarm) {   // лифт — громкий путь: охрана атриума встречает у коридора
+      if (!this.flags.liftAlarm && !this.flags.reactor) {   // лифт — громкий путь: охрана атриума встречает у коридора (при эвакуации ей не до вас)
         this.flags.liftAlarm = true; this.say('Громкоговоритель', 'Лифт на уровень 1 без допуска! Охрана — к южному коридору!');
         for (const [x, z] of [[-3, 7], [3, 7]]) this.room.spawnAt(ENEMIES.guard, x, z);
       }
       if (this.stage === S.path) this.setStage(S.code);
+    }
+    if (it.id === 'reactor_ladder') {
+      if (!this.flags.path) { this.flags.path = true; this.say(p.name, 'Пост охраны пуст — все на эвакуации. Отлично.'); this.room.giveXp(30, 'Путь через реактор'); }
+      if (this.stage === S.path) this.setStage(S.code); else this.sync();
     }
   }
   /** Вентиляция: один подсаживает (держит E), второй лезет; первый пролезший сбрасывает лестницу. Соло — подставить ящик (3 с) */
@@ -282,12 +345,12 @@ export class Mission {
     }
     if (end === 'surrender') {
       this.hvat = 'surrender';
-      for (const e of r.enemies) if (e.passive) { e.leaving = true; }
+      for (const e of r.enemies) if (e.passive && !e.def.robot) { e.leaving = true; }
       r.giveXp(75, 'Убеждение');
       this.setStage(S.door);
     } else if (end === 'duel') {
       this.hvat = 'duel';
-      for (const e of r.enemies) if (e.passive) { if (e.def.id === 'hvat') e.passive = false; else e.leaving = true; }
+      for (const e of r.enemies) if (e.passive && !e.def.robot) { if (e.def.id === 'hvat') e.passive = false; else e.leaving = true; }
       this.sync();
     } else this.startFight();
   }
@@ -298,9 +361,15 @@ export class Mission {
     this.sync();
   }
   /** Враг ранен: если стреляли в стоящую охрану — бой начался */
-  onEnemyHurt(e: Enemy) { if (e.passive && !e.leaving && this.stage === S.hvat) this.startFight(); }
+  onEnemyHurt(e: Enemy) {
+    if (e.passive && !e.leaving && this.stage === S.hvat) this.startFight();
+    if (e.def.id === 'vacuum') this.vacuumAlarm();
+    if (e.def.id === 'turret' && e.passive && this.stage !== S.hvat) this.activateTurrets();   // стреляли по спящей турели — проснулись обе
+  }
   onEnemyKilled(e: Enemy, by: string) {
     this.stat(by).kills++;
+    if (e.def.id === 'vacuum') this.flags.vacuumGone = true;
+    if (e.def.id === 'turret' && !this.room.enemies.some(o => o.def.id === 'turret' && o.state !== ES.Dead)) this.flags.turretsGone = true;
     if (e.def.id === 'hvat' && this.stage === S.hvat) { this.hvat = 'dead'; this.say('Офицер Хват', 'Смотритель… соврал… и мне…'); this.setStage(S.door); }
   }
 
@@ -311,6 +380,14 @@ export class Mission {
     if (this.done) return;
     for (const p of r.players.values()) this.updateUse(p);
     this.lisa?.update(DT);
+    // «Пылесос» ездит — точка взаимодействия едет с ним
+    const v = this.vacuum(); if (v) { const it = this.find('vacuum')!; it.x = v.x; it.z = v.z; }
+    // реактор: не успели уйти — взрыв, отряд с начала этапа, аварийные стержни дают ещё время
+    if (this.reactorAt && this.t >= this.reactorAt) {
+      this.reactorAt = this.t + REACTOR_RETRY;
+      this.say('Реактор', 'КРИТИЧЕСКИЙ ВЫБРОС! …Сработали аварийные стержни — до следующего выброса две минуты.');
+      this.resetStage(); return;
+    }
     // взламывающий отошёл или упал — сеанс закрывается
     if (this.hack?.open) { const hp = r.players.get(this.hack.hacker), it = this.find(this.hack.id)!; if (!hp || hp.state !== PS.Ok || Math.hypot(hp.s.x - it.x, hp.s.z - it.z) > it.r + 1.2) this.closeHack(); }
     if (this.pick) { const pp = r.players.get(this.pick.picker), it = this.find(this.pick.id)!; if (!pp || pp.state !== PS.Ok || Math.hypot(pp.s.x - it.x, pp.s.z - it.z) > it.r + 1.2) this.closePick(); }
@@ -328,7 +405,8 @@ export class Mission {
       if (this.wedge) this.door = Math.min(1, this.door + DT / (DOOR_TIME * SOLO_DOOR_K));   // соло: рычаг на клине
       else if (!held) this.door = Math.max(0, this.door - DOOR_DECAY * DT);
       while (this.waves < DOOR_WAVES.length && this.door >= DOOR_WAVES[this.waves] && held) {
-        r.spawnWave(WAVE_SIZE[this.waves], this.waves % 2 ? 'office' : 'post'); this.waves++;
+        if (!this.waves) this.activateTurrets();
+        r.spawnWave(this.flags.reactor ? Math.ceil(WAVE_SIZE[this.waves] / 2) : WAVE_SIZE[this.waves], this.waves % 2 ? 'office' : 'post'); this.waves++;
         this.say('Громкоговоритель', ['Охрана — к гермодвери! Остановить их!', 'Вторая группа — через пост! Не дайте открыть!', 'Всем постам: дверь не открывать любой ценой!'][this.waves - 1]);
       }
       if (this.door >= 1) this.setStage(S.exit);
@@ -372,7 +450,7 @@ export class Mission {
   }
   restart() {
     const r = this.room;
-    Object.assign(this, { stage: S.alarm, flags: {}, hvat: 'idle', door: 0, waves: 0, wipe: 0, wipeT: 0, alarm: false, t: 0, done: undefined, dlg: null, wedge: false, hackLockUntil: 0, lisa: null, exitWarned: false }); this.closeHack(); this.closePick();
+    Object.assign(this, { stage: S.alarm, flags: {}, hvat: 'idle', door: 0, waves: 0, wipe: 0, wipeT: 0, alarm: false, t: 0, done: undefined, dlg: null, wedge: false, hackLockUntil: 0, lisa: null, exitWarned: false, reactorAt: 0 }); this.closeHack(); this.closePick();
     this.stats.clear(); setDoorOpen(false);
     r.enemies = []; r.nades = [];
     r.drops = []; r.sendDrops();

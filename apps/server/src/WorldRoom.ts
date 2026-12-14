@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { MAX_PLAYERS, SERVER_HZ, SNAP_HZ, MAX_INPUTS_PER_TICK, INPUT_DT, TRIM_COLORS, WORLD, step, spawnState, sanitize, animOf, pushOut,
   sanitizeLook, validateProfile, randomProfile, derived, skillValue, WEAPONS, ENEMIES, damage, rayBox, rayBody, bodyPart, levelOf,
   KICK, GRENADE, PULSE, kickDamage, nadeLaunch, nadeStep, blastDamage, pulseChance, type Nade,
-  pathStep, levelAt, S, enemyHitChance, INTERACT, setDoorOpen,
+  pathStep, levelAt, S, enemyHitChance, INTERACT, setDoorOpen, VACUUM_ROUTE, VACUUM_LINES,
   GIVE_RADIUS, giveCount, canGive, ITEMS, START_INV, START_BG_ITEM, CONTAINERS, LOOT_RADIUS, PICKUP_RADIUS, invWeight, carryLimit, healAmount, addItems, rollLoot, type Inv, type MsgInv,
   CARRY_SPEED, DOWN_TIME, REVIVE_TIME, REVIVE_HP, REVIVE_DIST, RESPAWN_TIME, DOWNED_SPEED, EYE, PS, ES,
   type PState, type Input, type MsgSnap, type MsgHello, type MsgRoster, type Look, type Profile, type Fx, type EnemyDef, type PlayerState, type EnemyState, type SnapEnemy } from '@db/shared';
@@ -32,7 +32,9 @@ export interface Enemy { id: number; def: EnemyDef; x: number; z: number; yaw: n
   /** Охрана до начала боя — стоит и следит; уходящая (сдались) — идёт на пост и исчезает */
   passive: boolean; leaving: boolean; fireT: number; strafe: number; strafeT: number
   /** Взломан — на стороне отряда (турели, «Пылесос»): бьёт охрану, игроки его не трогают */
-  ally: boolean }
+  ally: boolean; owner: string
+  /** «Пылесос» выключен аварийной кнопкой; sayT — пауза между репликами робота */
+  off: boolean; sayT: number }
 /** Кого могут атаковать враги: игрок или Лиза-компаньон */
 export type Target = Player | Lisa;
 
@@ -190,7 +192,7 @@ export class WorldRoom extends Room {
     const vt = Math.max(t - REWIND_MAX_MS, Math.min(t, Number(msg?.vt) || t));
     let best: Enemy | null = null, bestT = wall, bestY = 0;
     for (const e of this.enemies) {
-      if (e.state === ES.Dead) continue;
+      if (e.state === ES.Dead || e.ally) continue;   // свои роботы лучу не мешают
       const [x, z] = posAt(e, vt);
       const [ht, hy] = rayBody(s, d, x, 0, z, 1.8);
       if (ht < bestT) { best = e; bestT = ht; bestY = hy; }
@@ -205,7 +207,7 @@ export class WorldRoom extends Room {
 
   /** Урон врагу из любого источника: попадание, пинок, взрыв, Пульс. Возвращает true, если убит */
   damageEnemy(p: Player, e: Enemy, dmg: number, part: string, crit: boolean): boolean {
-    if (e.state === ES.Dead || e.leaving) return false;
+    if (e.state === ES.Dead || e.leaving || e.ally) return false;
     this.mission?.onEnemyHurt(e);
     e.hp -= dmg;
     if (e.state === ES.Idle) { e.state = ES.Chase; e.target = p.id; }
@@ -246,9 +248,9 @@ export class WorldRoom extends Room {
     let hits = 0, friend: string | undefined;
     const inCone = (x: number, z: number) => { const dx = x - p.s.x, dz = z - p.s.z, d = Math.hypot(dx, dz); return d < KICK.reach && d > 1e-3 && (dx * fx + dz * fz) / d > KICK.cone ? d : 0; };
     for (const e of this.enemies) {
-      if (e.state === ES.Dead || !inCone(e.x, e.z)) continue;
+      if (e.state === ES.Dead || e.ally || !inCone(e.x, e.z)) continue;
       hits++;
-      e.x += fx * KICK.knock; e.z += fz * KICK.knock; pushOut(e, WORLD.boxes, 0.35);
+      if (!e.def.static) { e.x += fx * KICK.knock; e.z += fz * KICK.knock; pushOut(e, WORLD.boxes, 0.35); }
       e.stun = KICK.stun; if (e.state === ES.Attack) e.state = ES.Chase;
       this.damageEnemy(p, e, kickDamage(p.profile.stats['СИЛ'], p.meleeSkill), 'торс', false);
     }
@@ -274,7 +276,7 @@ export class WorldRoom extends Room {
       let hits = 0;
       for (const e of this.enemies) {
         const dmg = blastDamage(Math.hypot(e.x - n.x, 0.9 - n.y, e.z - n.z), p?.nadeSkill ?? 30);
-        if (dmg > 0 && e.state !== ES.Dead && p) { hits++; e.stun = 0.8; this.damageEnemy(p, e, Math.max(dmg * 0.2, dmg - e.def.dt), 'торс', false); }
+        if (dmg > 0 && e.state !== ES.Dead && !e.ally && p) { hits++; e.stun = 0.8; this.damageEnemy(p, e, Math.max(dmg * 0.2, dmg - e.def.dt), 'торс', false); }
       }
       // взрывы бьют и своих (×0,25 — настройка мира по умолчанию), включая бросившего
       for (const o of this.players.values()) { const dmg = blastDamage(Math.hypot(o.s.x - n.x, o.s.y + 0.9 - n.y, o.s.z - n.z), p?.nadeSkill ?? 30) * GRENADE.friendly; if (dmg > 0) this.hurt(o, dmg, -1); }
@@ -286,7 +288,7 @@ export class WorldRoom extends Room {
   /** Прицел-Пульс: очередь идеальных выстрелов по выбранной цели; двое по одной цели за 1 с — «Синхронный залп» */
   startPulse(id: string, eid: number) {
     const p = this.players.get(id); if (!p || p.state !== PS.Ok || !p.inv.pistol10 || p.pulse || p.reloadT > 0) return;
-    const e = this.enemies.find(x => x.id === eid && x.state !== ES.Dead); if (!e) return;
+    const e = this.enemies.find(x => x.id === eid && x.state !== ES.Dead && !x.ally); if (!e) return;
     const dist = Math.hypot(e.x - p.s.x, e.z - p.s.z); if (dist > PULSE.range) return;
     const shots = Math.min(PULSE.maxShots, Math.floor(p.ap / PULSE.apPerShot), p.ammo); if (shots < 1) return;
     p.ap -= shots * PULSE.apPerShot;
@@ -393,7 +395,7 @@ export class WorldRoom extends Room {
   spawnAt(def: EnemyDef, x: number, z: number, o: { passive?: boolean } = {}) {
     const hp = Math.round(def.hp * this.scale()[0]);
     const e: Enemy = { id: this.nextEnemyId++, def, x, z, yaw: Math.PI, hp, maxHp: hp, state: ES.Idle, t: 0, target: '', hist: [], stun: 0, pulsedBy: new Map(),
-      passive: !!o.passive, leaving: false, fireT: 1 + Math.random(), strafe: Math.random() < 0.5 ? 1 : -1, strafeT: 2, ally: false };
+      passive: !!o.passive, leaving: false, fireT: 1 + Math.random(), strafe: Math.random() < 0.5 ? 1 : -1, strafeT: 2, ally: false, owner: '', off: false, sayT: 0 };
     this.enemies.push(e); return e;
   }
   /** Волна охраны: выходят из поста (запад) или офиса (восток) южных помещений */
@@ -447,6 +449,8 @@ export class WorldRoom extends Room {
         if (e.z > 11.4 && e.x < -5) { e.state = ES.Dead; e.t = 0; }   // дошёл до поста — исчез из сцены
         continue;
       }
+      if (e.ally) { this.updateAlly(e); continue; }
+      if (e.def.id === 'vacuum') { this.updateVacuum(e); continue; }
       // цель — ближайший стоящий на ногах: лежачих не добивают (у напарника есть шанс поднять)
       let tgt: Target | null = null, dist = Infinity;
       for (const p of targets) { if (p.carriedBy || levelAt(p.s.x) !== levelAt(e.x)) continue; const dd = Math.hypot(p.s.x - e.x, p.s.z - e.z); if (dd < dist && dd < e.def.aggro) { dist = dd; tgt = p; } }
@@ -469,6 +473,11 @@ export class WorldRoom extends Room {
       if (g) {
         // стрелок: держит дистанцию near…far при прямой видимости, иначе идёт к цели; в бою — смещается вбок
         const see = this.los(e.x, e.z, tgt.s.x, tgt.s.z);
+        if (e.def.static) {   // турель: не ходит, бьёт очередями всё, что видит
+          e.fireT -= DT;
+          if (see && dist <= g.far && e.fireT <= 0) { this.enemyFire(e, tgt, dist); e.fireT = (1 / g.rate) * (0.8 + Math.random() * 0.4); }
+          continue;
+        }
         e.fireT -= DT; e.strafeT -= DT; if (e.strafeT <= 0) { e.strafe = -e.strafe; e.strafeT = 1.5 + Math.random() * 2; }
         if (see && dist <= g.far) {
           if (dist < g.near * 0.7) this.moveEnemy(e, e.x - dx, e.z - dz, e.def.speed * 0.6);
@@ -481,6 +490,61 @@ export class WorldRoom extends Room {
       this.moveEnemy(e, wx, wz, e.def.speed);
     }
     this.enemies = this.enemies.filter(e => e.state !== ES.Dead || e.t > 0);
+  }
+  /** Взломанные машины: турель стреляет по охране в зоне видимости, «Пылесос» гоняется за охраной и «чистит» (урон + оглушение) */
+  updateAlly(e: Enemy) {
+    const owner = this.players.get(e.owner) ?? [...this.players.values()][0]; if (!owner) return;
+    const g = e.def.gun, range = e.def.static ? g!.far : 14;
+    let foe: Enemy | null = null, fd = Infinity;
+    for (const o of this.enemies) {
+      if (o === e || o.ally || o.state === ES.Dead || o.passive || o.leaving || o.def.robot || levelAt(o.x) !== levelAt(e.x)) continue;
+      const d = Math.hypot(o.x - e.x, o.z - e.z);
+      if (d < fd && d < range && (!e.def.static || this.los(e.x, e.z, o.x, o.z))) { fd = d; foe = o; }
+    }
+    e.target = '';
+    if (e.def.static) {
+      e.state = ES.Idle; e.fireT -= DT;
+      if (!foe || !g) return;
+      e.yaw = Math.atan2(foe.x - e.x, foe.z - e.z); e.state = ES.Chase;
+      if (e.fireT > 0) return;
+      e.fireT = (1 / g.rate) * (0.8 + Math.random() * 0.4);
+      const hit = Math.random() < Math.max(0.25, 0.75 - fd / 40), sp = hit ? 0 : 1.2;
+      this.fx.push({ k: 'eshot', eid: e.id, o: [r2(e.x), 1.35, r2(e.z)], e: [r2(foe.x + (Math.random() - 0.5) * sp), hit ? 1.2 : 0.6, r2(foe.z + (Math.random() - 0.5) * sp)], hit });
+      if (hit) this.damageEnemy(owner, foe, Math.max(g.dmg * 0.2, g.dmg - foe.def.dt), 'торс', false);
+      return;
+    }
+    e.sayT -= DT;
+    if (foe) {
+      e.yaw = Math.atan2(foe.x - e.x, foe.z - e.z);
+      if (fd > e.def.reach) { const [wx, wz] = this.waypoint(e, foe.x, foe.z); this.moveEnemy(e, wx, wz, e.def.speed * 1.4); e.state = ES.Chase; return; }
+      e.state = ES.Attack; e.t -= DT;
+      if (e.t > 0) return;
+      e.t = e.def.cooldown; foe.stun = Math.max(foe.stun, 1.1);
+      this.fx.push({ k: 'atk', eid: e.id });
+      this.damageEnemy(owner, foe, Math.max(e.def.dmg * 0.3, e.def.dmg - foe.def.dt), 'ноги', false);
+      if (e.sayT <= 0 && this.mission) { e.sayT = 7; this.mission.say('Пылесос', VACUUM_LINES.work[Math.floor(Math.random() * VACUUM_LINES.work.length)]); }
+      return;
+    }
+    // охраны рядом нет — едет за ближайшим жителем на своём уровне
+    let lead: Player | null = null, ld = Infinity;
+    for (const p of this.players.values()) { if (p.state !== PS.Ok || levelAt(p.s.x) !== levelAt(e.x)) continue; const d = Math.hypot(p.s.x - e.x, p.s.z - e.z); if (d < ld) { ld = d; lead = p; } }
+    e.state = ES.Idle;
+    if (lead && ld > 2.6) { const [wx, wz] = this.waypoint(e, lead.s.x, lead.s.z); this.moveEnemy(e, wx, wz, e.def.speed); e.yaw = Math.atan2(wx - e.x, wz - e.z); e.state = ES.Chase; }
+  }
+  /** «Пылесос» на службе Купола: катается по коридору; заметил жителя впереди (не пригнувшегося, 4,5 м) — зовёт охрану. Сам не дерётся */
+  updateVacuum(e: Enemy) {
+    e.state = ES.Idle;
+    if (e.off || [...this.players.values()].some(p => p.use?.id === 'vacuum')) return;   // выключен или его как раз взламывают
+    const [tx, tz] = VACUUM_ROUTE[e.strafe > 0 ? 1 : 0];
+    if (Math.hypot(tx - e.x, tz - e.z) < 0.3) e.strafe = -e.strafe;
+    this.moveEnemy(e, tx, tz, e.def.speed); e.yaw = Math.atan2(tx - e.x, tz - e.z); e.state = ES.Chase;
+    if (this.mission?.flags.vacuumAlarm) return;
+    const fx = Math.sin(e.yaw), fz = Math.cos(e.yaw);
+    for (const p of this.players.values()) {
+      if (p.state !== PS.Ok || p.crouch || levelAt(p.s.x) !== levelAt(e.x)) continue;
+      const dx = p.s.x - e.x, dz = p.s.z - e.z, d = Math.hypot(dx, dz);
+      if (d < 4.5 && d > 1e-3 && (dx * fx + dz * fz) / d > 0.4 && this.los(e.x, e.z, p.s.x, p.s.z)) { this.mission?.vacuumAlarm(); return; }
+    }
   }
   spawn(def: EnemyDef, hpK: number) {
     // самая дальняя от игроков вентиляция

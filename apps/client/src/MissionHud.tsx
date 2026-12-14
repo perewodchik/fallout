@@ -1,6 +1,6 @@
 // HUD миссии: цель стадии, подсказка взаимодействия (удержание E), субтитры, диалог с выбором реплик, экран итогов.
 import { useEffect, useState } from 'react';
-import { INTERACT, STAGES, DIALOGS, DOOR_WAVES, PS, S, STAT_KEYS, CONTAINERS, ROOM_LOCKERS, LOOT_RADIUS, HACK_TRIES, skillValue, hackDump, type Interactable, type StatKey } from '@db/shared';
+import { INTERACT, STAGES, DIALOGS, DOOR_WAVES, PS, ES, S, STAT_KEYS, CONTAINERS, ROOM_LOCKERS, LOOT_RADIUS, HACK_TRIES, skillValue, hackDump, type Interactable, type StatKey } from '@db/shared';
 import { useMemo } from 'react';
 import { Lockpick } from './Lockpick';
 import { useUI } from './store';
@@ -8,6 +8,20 @@ import { net } from './net';
 import { useHero } from './hero';
 import { onKey } from './input';
 
+/** Скрыть точку, которая уже не нужна (терминал взломан, лестница ещё закрыта…). «Пылесос» ездит — точку ведём по роботу из снимка */
+export function interactHidden(it: Interactable): boolean {
+  const f = net.quest.flags;
+  if (it.id === 'door_term' && f.unlocked) return true;
+  if (it.id === 'turret_term' && f.turrets) return true;
+  if (it.id === 'reactor_term' && f.reactor) return true;
+  if (it.id === 'reactor_ladder' && !f.reactor) return true;
+  if (it.id === 'vacuum') {
+    const v = [...net.enemies.values()].find(e => e.type === 'vacuum' && e.view.state !== ES.Dead);
+    if (!v || v.view.aim || f.vacuumOff) return true;
+    it.x = v.view.x; it.z = v.view.z;
+  }
+  return false;
+}
 /** Ближайший предмет, с которым можно взаимодействовать сейчас (та же проверка, что на сервере, кроме навыка) */
 export function nearInteract(): Interactable | null {
   const q = net.quest; if (net.vitals.state !== PS.Ok || q.done) return null;
@@ -15,7 +29,7 @@ export function nearInteract(): Interactable | null {
   for (const it of INTERACT) {
     if (!it.stages.includes(q.stage)) continue;
     if (it.id === 'hvat' && q.hvat !== 'idle') continue;
-    if (it.id === 'door_term' && q.flags.unlocked) continue;
+    if (interactHidden(it)) continue;
     const d = Math.hypot(net.me.x - it.x, net.me.z - it.z);
     if (d <= it.r && d < bd) { bd = d; best = it; }
   }
@@ -77,6 +91,7 @@ export function MissionHud() {
           {st.hint && <em>{st.hint}</em>}
           {q.stage === S.door && <div className="doorbar"><b style={{ width: `${net.door * 100}%` }} />{DOOR_WAVES.map(w => <i key={w} style={{ left: `${w * 100}%` }} />)}<span>Гермодверь {Math.round(net.door * 100)}%</span></div>}
           {q.wipe > 0 && <em>Попыток с чекпоинта: {q.wipe}</em>}
+          {net.reactor != null && <div className={`reactor${net.reactor < 60 ? ' crit' : ''}`}>РЕАКТОР · ДО ВЫБРОСА {Math.floor(net.reactor / 60)}:{String(Math.floor(net.reactor % 60)).padStart(2, '0')}</div>}
         </div>
       )}
       {it && !net.dlg.node && <Prompt it={it} />}
