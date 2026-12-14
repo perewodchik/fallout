@@ -36,3 +36,15 @@ export function hackDump(words: string[], seed: number, cols = 2, rowsPer = 12, 
   for (let r = 0; r < cols * rowsPer; r++) rows.push({ addr: '0x' + (0xF4A0 + r * width).toString(16).toUpperCase(), cells: chars.slice(r * width, (r + 1) * width) });
   return rows;
 }
+
+// ——— «Отмычка» (сейфы и замки, навык Взлом) ———
+/** Верный угол шпильки скрыт (−80…80°). Цилиндр поворачивается тем дальше, чем ближе угол; давить дальше — шпилька гнётся и ломается.
+ *  Ширина «верной зоны» растёт с навыком сверх требования. Дальше 90° цилиндр — замок открыт. */
+export const PICK = { full: 90, breakTime: 1.1, turnSpeed: 160, back: 260 };
+export const pickZone = (skill: number, req: number) => Math.min(24, 5 + Math.max(0, skill - req) * 0.35);
+/** Насколько можно повернуть цилиндр при данном угле шпильки: в зоне — до конца, дальше — линейно меньше */
+export function pickMaxTurn(angle: number, sweet: number, zone: number) {
+  const d = Math.abs(angle - sweet);
+  if (d <= zone) return PICK.full;
+  return Math.max(0, PICK.full * (1 - (d - zone) / 45));
+}

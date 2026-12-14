@@ -262,3 +262,11 @@ input[type=range] { width: 100%; height: 18px; margin: 0; accent-color: var(--ac
 .hlog { display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; min-height: 300px; border-left: 1px solid rgba(125,255,154,.25); padding-left: 14px; }
 .cur { animation: blink 1s steps(2) infinite; font-weight: normal; } @keyframes blink { 50% { opacity: 0; } }
 .hfoot { margin-top: 8px; font-size: 12px; opacity: .7; }
+
+/* «Отмычка» */
+.pickbox { width: 620px; pointer-events: auto; }
+.pickbox .body { flex-direction: row; align-items: center; gap: 20px; }
+.picksvg { width: 300px; height: 300px; flex: none; }
+.lockring { fill: #1a1d1f; stroke: #4c5458; stroke-width: 6; } .lockcyl { fill: #3a4045; stroke: #6c767c; stroke-width: 3; }
+.lockslot { fill: #0c0e10; } .lockbar { fill: #555e64; } .pin { fill: #d8d2c0; } .tension { fill: #8a6a1a; }
+.pickhelp { display: flex; flex-direction: column; gap: 8px; font-size: 14px; }

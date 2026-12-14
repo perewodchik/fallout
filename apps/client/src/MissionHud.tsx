@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { INTERACT, STAGES, HVAT_DIALOG, DOOR_WAVES, PS, STAT_KEYS, CONTAINERS, LOOT_RADIUS, HACK_TRIES, skillValue, hackDump, type Interactable, type StatKey } from '@db/shared';
 import { useMemo } from 'react';
+import { Lockpick } from './Lockpick';
 import { net } from './net';
 import { useHero } from './hero';
 import { onKey } from './input';
@@ -51,7 +52,7 @@ export function MissionHud() {
   const q = net.quest, st = STAGES[Math.min(q.stage, STAGES.length - 1)], now = performance.now();
   const it = nearInteract();
   // диалог: говорящему нужна мышь — отпускаем захват
-  const myDialog = (!!net.dlg.node && net.dlg.speaker === net.id) || (net.hack.open && net.hack.hacker === net.id);
+  const myDialog = (!!net.dlg.node && net.dlg.speaker === net.id) || (net.hack.open && net.hack.hacker === net.id) || (net.pick.open && net.pick.picker === net.id);
   useEffect(() => { if ((myDialog || q.done) && document.pointerLockElement) document.exitPointerLock(); }, [myDialog, q.done]);
   return (
     <>
@@ -69,6 +70,8 @@ export function MissionHud() {
       {deny && now - deny.at < 3000 && <div className="flash">{deny.text}</div>}
       <div className="subs">{lines.map(l => <div key={l.id}><b>{l.who}:</b> {l.text}</div>)}</div>
       {net.dlg.node && <Dialog />}
+      {net.pick.open && net.pick.picker === net.id && net.pick.sweet !== undefined && <Lockpick st={net.pick} />}
+      {net.pick.open && net.pick.picker !== net.id && <div className="flash">{net.roster.get(net.pick.picker)?.name} вскрывает сейф — прикройте</div>}
       {net.hack.open && (net.hack.hacker === net.id || nearTerminal(net.hack.id)) && <Hack />}
       {q.done && <Done />}
     </>
@@ -77,7 +80,7 @@ export function MissionHud() {
 
 function Prompt({ it }: { it: Interactable }) {
   const v = net.vitals;
-  let check = '', bad = false, label = it.hack ? `взломать: ${it.name.toLowerCase()} («Подбор слова»)` : it.lever ? 'удерживайте — открывать дверь' : it.hold ? `удерживайте — ${it.name.toLowerCase()}` : `поговорить: ${it.name}`;
+  let check = '', bad = false, label = it.pick ? `вскрыть: ${it.name.toLowerCase()} («Отмычка»)` : it.hack ? `взломать: ${it.name.toLowerCase()} («Подбор слова»)` : it.lever ? 'удерживайте — открывать дверь' : it.hold ? `удерживайте — ${it.name.toLowerCase()}` : `поговорить: ${it.name}`;
   if (it.skill) {
     const [sk, req] = it.skill, my = myValue(sk);
     check = `${sk} ${req} · у вас ${my}`;

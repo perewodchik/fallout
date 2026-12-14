@@ -78,6 +78,7 @@ export class WorldRoom extends Room {
     }));
     this.onMessage('say', (client: Client, msg: any) => later(() => { const p = this.players.get(client.sessionId); if (p && this.mission) this.mission.choose(p, Number(msg?.i)); }));
     this.onMessage('guess', (client: Client, msg: any) => later(() => { const p = this.players.get(client.sessionId); if (p && this.mission) this.mission.guess(p, String(msg?.w)); }));
+    this.onMessage('pickres', (client: Client, msg: any) => later(() => { const p = this.players.get(client.sessionId); if (p && this.mission) this.mission.pickResult(p, String(msg?.r)); }));
     this.onMessage('hackquit', (client: Client) => later(() => { if (this.mission?.hack?.hacker === client.sessionId) this.mission.closeHack(); }));
     this.onMessage('restart', () => later(() => { if (this.mission?.done) this.mission.restart(); }));
     this.onMessage('item', (client: Client, msg: any) => later(() => this.useItem(client.sessionId, String(msg?.id))));

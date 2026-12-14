@@ -15,10 +15,12 @@ export interface Interactable {
   needs?: string
   /** Терминал с мини-игрой «Подбор слова» (вместо удержания) */
   hack?: boolean
+  /** Замок с мини-игрой «Отмычка» */
+  pick?: boolean
 }
 export const INTERACT: Interactable[] = [
   { id: 'office_term', name: 'Терминал смотрителя', x: 10, z: 16.3, r: 1.6, hold: 3, skill: ['Наука', 25], hack: true, stages: [0] },
-  { id: 'office_safe', name: 'Сейф смотрителя', x: 16.6, z: 17.7, r: 1.6, hold: 3, skill: ['Взлом', 25],
+  { id: 'office_safe', name: 'Сейф смотрителя', x: 16.6, z: 17.7, r: 1.6, hold: 3, skill: ['Взлом', 25], pick: true,
     fallback: { hold: 10, label: 'Выломать дверцу ломом — громко', alarm: true }, stages: [0] },
   { id: 'hvat', name: 'Офицер Хват', x: 0, z: -3.5, r: 3.2, hold: 0, stages: [1] },
   { id: 'door_term', name: 'Терминал гермодвери', x: -16.9, z: -2, r: 1.6, hold: 1.5, needs: 'code', stages: [2] },

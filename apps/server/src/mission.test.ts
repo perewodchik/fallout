@@ -120,3 +120,14 @@ test('соло: рычаг на клине — дверь открывается
   run(r, DOOR_TIME); assert.ok(m.door > 0.6 && m.door < 0.7, `дверь ${m.door}`);
   run(r, DOOR_TIME * 0.6); assert.equal(m.stage, 3);
 });
+
+test('«Отмычка»: верный угол уходит только вскрывающему, сломанная шпилька тратится, открыл — код', () => {
+  const { r, join } = room(); join('A', TALKER);
+  const m = r.mission, a = at(r, 'A', 'office_safe');
+  const got: any[] = []; a.client.send = (t: string, msg: any) => got.push([t, msg]);
+  m.startUse(a, 'office_safe');
+  const pk = got.find(([t]) => t === 'pick')?.[1];
+  assert.ok(pk?.open && Number.isFinite(pk.sweet) && pk.zone > 5, 'мини-игра открыта');
+  m.pickResult(a, 'break'); assert.equal(a.inv.pins, 2);
+  m.pickResult(a, 'ok'); assert.ok(m.flags.code); assert.equal(m.stage, 1);
+});

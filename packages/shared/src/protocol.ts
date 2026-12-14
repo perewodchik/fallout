@@ -38,6 +38,8 @@ export interface MsgInv { items: Record<string, number>; weight: number; limit: 
 export interface MsgDrops { d: [number, number, number][] }
 /** 'hack' — всем: экран взлома терминала (пароль на клиент не уходит) */
 export interface MsgHack { open: boolean; id: string; hacker: string; words: string[]; removed: string[]; log: { w: string; like: number }[]; tries: number; len: number; seed: number }
+/** 'pick' — только вскрывающему: верный угол и ширина зоны (локальная мини-игра); всем — кто вскрывает */
+export interface MsgPick { open: boolean; id: string; picker: string; sweet?: number; zone?: number; pins?: number }
 export interface MsgDlg { node: string | null; speaker: string; checks: DlgCheck[]; result?: { i: number; ok: boolean; who: string } }
 /** Клиент → сервер: выстрел. o — начало луча (камера), d — направление (с разбросом), vt — время мира, которое видел стрелок (лаг-компенсация), aim — прицеливается */
 export interface MsgFire { seq: number; o: [number, number, number]; d: [number, number, number]; vt: number }

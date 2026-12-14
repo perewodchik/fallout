@@ -1,7 +1,7 @@
 // Сценарий M01 (финальная часть побега): стадии, взаимодействия по E, диалог с Хватом, волны охраны у двери, чекпоинты, финал.
 // Данные — packages/shared/src/mission.ts; документ — docs/missions/m01-escape-vault-77.md
 import { INTERACT, STAGES, HVAT_DIALOG, HVAT_TALK_RADIUS, DOOR_TIME, DOOR_DECAY, DOOR_WAVES, WAVE_SIZE, MISSION_XP, CHECKPOINT, LOUDSPEAKER,
-  ENEMIES, EXIT_Z, SOLO_DOOR_K, HACK_TRIES, HACK_LOCKOUT, makePuzzle, hackDuds, likeness, type MsgHack, PS, ES, STAT_KEYS, skillValue, setDoorOpen, type Interactable, type MsgQuest, type MsgDlg, type DlgCheck, type StatKey } from '@db/shared';
+  ENEMIES, EXIT_Z, SOLO_DOOR_K, HACK_TRIES, HACK_LOCKOUT, makePuzzle, hackDuds, likeness, pickZone, type MsgHack, PS, ES, STAT_KEYS, skillValue, setDoorOpen, type Interactable, type MsgQuest, type MsgDlg, type DlgCheck, type StatKey } from '@db/shared';
 import type { WorldRoom, Player, Enemy } from './WorldRoom.ts';
 import { START_INV, START_BG_ITEM, addItems } from '@db/shared';
 const WorldRoom_startInv = (p: Player) => addItems(addItems({}, START_INV), START_BG_ITEM[p.profile.bg] ?? {});
@@ -28,6 +28,8 @@ export class Mission {
   hack: (MsgHack & { password: string }) | null = null;
   hackLockUntil = 0;
   wedge = false;
+  /** «Отмычка»: кто вскрывает и где верный угол (уходит только ему) */
+  pick: { id: string; picker: string; sweet: number } | null = null;
 
   constructor(private room: WorldRoom) { setDoorOpen(false); }
 
@@ -79,7 +81,8 @@ export class Mission {
     const m = this.method(p, it);
     if (!m) { const [sk, req] = it.skill!; this.room.fx.push({ k: 'deny', id, text: `Нужно: ${sk} ${req} (у ${p.name} — ${valueOf(p, sk)}). Пусть попробует напарник` }); return; }
     if (it.id === 'hvat') { this.openDialog(p); return; }
-    if (it.hack && m.how) { this.openHack(p, it); return; }   // навыка хватает — мини-игра; иначе — грубый путь, если есть
+    if (it.hack && m.how) { this.openHack(p, it); return; }
+    if (it.pick && m.how && !m.alarm) { this.openPick(p, it); return; }   // навыка хватает — мини-игра; иначе — грубый путь, если есть
     p.use = { id, t: 0, hold: m.hold, how: m.how };
     if (m.alarm && !this.alarm) { this.alarm = true; this.say('Тревога', 'Скрежет металла слышно на весь уровень — охрана идёт в офис!'); this.room.spawnWave(3, 'office'); }
   }
@@ -127,6 +130,24 @@ export class Mission {
     if (h.tries <= 0) { this.hackLockUntil = this.t + HACK_LOCKOUT; this.room.fx.push({ k: 'deny', id: h.id, text: `ТЕРМИНАЛ ЗАБЛОКИРОВАН на ${HACK_LOCKOUT} с` }); this.closeHack(); return; }
     this.sendHack();
   }
+
+  // ——— «Отмычка» ———
+  openPick(p: Player, it: Interactable) {
+    if (this.pick) { if (this.pick.picker !== p.id) this.room.fx.push({ k: 'deny', id: it.id, text: 'Сейф уже вскрывает напарник' }); return; }
+    if (!(p.inv.pins > 0)) { this.room.fx.push({ k: 'deny', id: it.id, text: 'Нет шпилек — поищите в шкафчиках охраны' }); return; }
+    this.pick = { id: it.id, picker: p.id, sweet: Math.round(Math.random() * 160 - 80) };
+    p.client?.send('pick', { open: true, id: it.id, picker: p.id, sweet: this.pick.sweet, zone: pickZone(valueOf(p, it.skill![0]), it.skill![1]), pins: p.inv.pins });
+    this.room.broadcast('pick', { open: true, id: it.id, picker: p.id }, { except: p.client ?? undefined } as any);
+  }
+  /** Итог от клиента: сломал шпильку / открыл / бросил. Мини-игра локальная (LAN-кооп) — сервер проверяет, что вскрывает тот же игрок рядом */
+  pickResult(p: Player, r: string) {
+    const k = this.pick; if (!k || k.picker !== p.id) return;
+    const it = this.find(k.id)!;
+    if (r === 'break') { this.room.take(p, 'pins', 1); if (!(p.inv.pins > 0)) { this.closePick(); this.room.fx.push({ k: 'deny', id: it.id, text: 'Шпильки кончились' }); } else p.client?.send('pick', { open: true, id: it.id, picker: p.id, sweet: k.sweet, zone: pickZone(valueOf(p, it.skill![0]), it.skill![1]), pins: p.inv.pins }); return; }
+    if (r === 'ok' && Math.hypot(p.s.x - it.x, p.s.z - it.z) < it.r + 1.2) { this.closePick(); this.complete(p, it, `Взлом ${valueOf(p, 'Взлом')}`); return; }
+    this.closePick();
+  }
+  closePick() { if (this.pick) { this.room.broadcast('pick', { open: false, id: this.pick.id, picker: '' }); this.pick = null; } }
 
   // ——— диалог с Хватом ———
   openDialog(p: Player) {
@@ -192,6 +213,7 @@ export class Mission {
     for (const p of r.players.values()) this.updateUse(p);
     // взламывающий отошёл или упал — сеанс закрывается
     if (this.hack?.open) { const hp = r.players.get(this.hack.hacker), it = this.find(this.hack.id)!; if (!hp || hp.state !== PS.Ok || Math.hypot(hp.s.x - it.x, hp.s.z - it.z) > it.r + 1.2) this.closeHack(); }
+    if (this.pick) { const pp = r.players.get(this.pick.picker), it = this.find(this.pick.id)!; if (!pp || pp.state !== PS.Ok || Math.hypot(pp.s.x - it.x, pp.s.z - it.z) > it.r + 1.2) this.closePick(); }
     if (this.dlg?.endAt && this.t >= this.dlg.endAt) this.endDialog();
     // гермодверь: открывается, пока рычаг держат; без рычага — закрывается; волны охраны на порогах
     if (this.stage === 2) {
@@ -237,7 +259,7 @@ export class Mission {
   }
   restart() {
     const r = this.room;
-    Object.assign(this, { stage: 0, flags: {}, hvat: 'idle', door: 0, waves: 0, wipe: 0, wipeT: 0, alarm: false, t: 0, done: undefined, dlg: null, wedge: false, hackLockUntil: 0 }); this.closeHack();
+    Object.assign(this, { stage: 0, flags: {}, hvat: 'idle', door: 0, waves: 0, wipe: 0, wipeT: 0, alarm: false, t: 0, done: undefined, dlg: null, wedge: false, hackLockUntil: 0 }); this.closeHack(); this.closePick();
     this.stats.clear(); setDoorOpen(false);
     r.enemies = []; r.nades = [];
     r.drops = []; r.sendDrops();

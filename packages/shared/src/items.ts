@@ -14,6 +14,7 @@ export const ITEMS: Record<string, ItemDef> = {
   tape1: { id: 'tape1', name: 'Кассета Веры №1', cat: 'key', w: 0, price: 0, desc: '«Если вы это слышите — смотритель солгал. Дверь можно открыть…»' },
   card77: { id: 'card77', name: 'Ключ-карта «77»', cat: 'key', w: 0, price: 0, desc: 'Пропуск уровня 1. Пригодится, если придётся вернуться.' },
   baton: { id: 'baton', name: 'Дубинка охраны', cat: 'weapon', w: 2, price: 30, desc: 'Ближний бой — следующий этап (пока для продажи).' },
+  pins: { id: 'pins', name: 'Шпильки', cat: 'junk', w: 0, price: 3, desc: 'Для «Отмычки»: ломаются, если давить не туда.' },
   tape: { id: 'tape', name: 'Изолента', cat: 'junk', w: 0.1, price: 8, desc: 'Чинит всё. Почти.' },
   can: { id: 'can', name: 'Пустая банка', cat: 'junk', w: 0.1, price: 1, desc: 'Хлам для крафта.' },
   fuse: { id: 'fuse', name: 'Предохранитель', cat: 'junk', w: 0.2, price: 12, desc: 'Хлам для крафта: электроника.' },
@@ -22,7 +23,7 @@ export const CAT_NAMES: Record<ItemCat, string> = { weapon: 'Оружие', aid:
 export type Inv = Record<string, number>;
 
 /** Стартовый набор жителя (после побега из серверной у каждого есть пистолет «одолженный» у охраны — M01, стадия 2) */
-export const START_INV: Inv = { pistol10: 1, ammo10: 36, stim: 2, nade: 2, tape1: 1 };   // кассета найдена в серверной (M00)
+export const START_INV: Inv = { pistol10: 1, ammo10: 36, stim: 2, nade: 2, tape1: 1, pins: 3 };   // кассета найдена в серверной (M00)
 export const START_BG_ITEM: Record<number, Inv> = { 0: { card77: 1 }, 1: { baton: 1 }, 2: { tape: 2 }, 3: { stew: 3 }, 4: { ammo10: 12 }, 5: { cola: 1 } };
 
 export const invWeight = (inv: Inv) => Object.entries(inv).reduce((s, [id, n]) => s + (ITEMS[id]?.w ?? 0) * n, 0);
@@ -47,7 +48,7 @@ export function rollLoot(table: string, rnd = Math.random): Inv {
 export interface Container { id: string; name: string; x: number; z: number; items: Inv }
 export const CONTAINERS: Container[] = [
   { id: 'locker_post1', name: 'Шкафчик охраны', x: -17, z: 13.5, items: { ammo10: 12, stim: 1 } },
-  { id: 'locker_post2', name: 'Шкафчик охраны', x: -17, z: 17.5, items: { nade: 1, stew: 1 } },
+  { id: 'locker_post2', name: 'Шкафчик охраны', x: -17, z: 17.5, items: { nade: 1, stew: 1, pins: 2 } },
   { id: 'rack_post', name: 'Оружейная пирамида', x: -6.5, z: 18.2, items: { ammo10: 24, baton: 1 } },
   { id: 'office_locker', name: 'Шкаф смотрителя', x: 17, z: 13.5, items: { cola: 2, talons: 40, fuse: 1 } },
   { id: 'crate_atrium', name: 'Ящик снабжения', x: 12.5, z: -1.6, items: { stim: 1, fuse: 1, ammo10: 8 } },
