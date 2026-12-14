@@ -15,6 +15,7 @@ const pistol = WEAPONS.pistol10;
 export const LOW = (new URLSearchParams(location.search).get('q') || localStorage.getItem('db.quality')) === 'low';
 import { useCharacter } from './char/useCharacter';
 import { Overlay } from './Overlay';
+import { Viewmodel, vm } from './Viewmodel';
 
 export function Game() {
   return (
@@ -48,6 +49,7 @@ function Scene() {
       <Remotes />
       <Enemies />
       <Effects />
+      <Viewmodel />
     </>
   );
 }
@@ -200,7 +202,9 @@ function LocalPlayer() {
     const ok = net.vitals.state === PS.Ok;
     if (c === 'KeyF' && ok) { net.kick(look.yaw); act('punch', 550); motion.current.facing = look.yaw + Math.PI; }
     if (c === 'KeyG' && ok && net.vitals.nades > 0 && nadeHold.current < 0) nadeHold.current = performance.now();
-    if (c === 'KeyQ' && ok && !net.vitals.pulse) {
+    if (c === 'KeyQ' && ok && !net.vitals.pulse && (net.vitals.ammo <= 0 || net.vitals.reloading)) {
+      combatUI.flash = { text: 'Прицел-Пульс: нужен заряженный магазин', at: performance.now() }; if (!net.vitals.reloading) net.reload();
+    } else if (c === 'KeyQ' && ok && !net.vitals.pulse) {
       const t = pickPulseTarget(camera as THREE.PerspectiveCamera);
       if (t) { net.pulse(t.id); combatUI.pulseTarget = t.id; combatUI.pulseUntil = performance.now() + 1500; combatUI.chance = 0; }
       else combatUI.flash = { text: 'Прицел-Пульс: нет цели в прицеле', at: performance.now() };
@@ -226,6 +230,7 @@ function LocalPlayer() {
     const fov = 70 - 18 * zoom.current; if (Math.abs(cam.fov - fov) > 0.05) { cam.fov = fov; cam.updateProjectionMatrix(); }
     camera.rotation.set(look.pitch, look.yaw, 0, 'YXZ');
     const height = me?.look.height ?? 1;
+    vm.on = m.fp && m.state === PS.Ok; vm.speed = m.speed; vm.reload = net.vitals.reloading; if (me) { vm.suit = me.look.suit; vm.trim = me.look.trim; }
     if (m.fp) {
       const head = g.current.getObjectByName('Head');
       g.current.updateMatrixWorld(true);
@@ -280,7 +285,8 @@ function LocalPlayer() {
         net.fire([r3(p.x), r3(p.y), r3(p.z)], [r3(fwd.x), r3(fwd.y), r3(fwd.z)]);
         net.vitals.ammo--;                                   // предсказание счётчика; сервер поправит следующим снимком
         // свой трассер — сразу (не ждём сервер): от ствола до первой преграды по лучу камеры
-        const gun = g.current.getObjectByName('hand_r'); if (gun) gun.getWorldPosition(muzzle); else muzzle.set(x, y + 1.4, z);
+        vm.kick = 1;
+        const gun = g.current.getObjectByName('hand_r'); if (m.fp) muzzle.copy(camera.position).add(dir.set(0.17, -0.12, -0.7).applyQuaternion(camera.quaternion)); else if (gun) gun.getWorldPosition(muzzle); else muzzle.set(x, y + 1.4, z);
         ray.set(p, fwd); ray.far = pistol.range;
         const hits = ray.intersectObjects([scene.getObjectByName('level')!, scene.getObjectByName('enemies')!].filter(Boolean), true);
         const end = hits[0]?.point ?? p.clone().addScaledVector(fwd, pistol.range);

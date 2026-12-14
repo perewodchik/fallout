@@ -175,6 +175,19 @@ function attachSkinned(gltf: GLTF, char: THREE.Object3D, color: string) {
 
 export type Character = Awaited<ReturnType<typeof createCharacter>>;
 
+/** Пистолет охраны 10мм из частей модели Poly Haven (магазин в модели лежит отдельно — не берём) */
+export async function makePistol() {
+  const g = await loadGLTF('props/service_pistol.glb');
+  const inner = new THREE.Group();
+  for (const n of ['service_pistol_pistol_a', 'service_pistol_slide_a', 'service_pistol_hammer_a', 'service_pistol_trigger_a']) {
+    const src = g.scene.getObjectByName(n); if (!src) continue;
+    const c = src.clone(true); src.updateWorldMatrix(true, false); c.applyMatrix4(src.parent!.matrixWorld); inner.add(c);
+  }
+  // свои материалы у каждого экземпляра: вид от 1-го лица прячет материалы тела и не должен задеть чужие пистолеты
+  inner.traverse(m => { const mm = m as THREE.Mesh; if (mm.isMesh) { mm.castShadow = true; mm.material = (mm.material as THREE.Material).clone(); } });
+  return inner;
+}
+
 export async function createCharacter(o: CharOpts) {
   o = { bracelet: true, anim: 'idle', ...o };
   const B = await loadCharacterBase();
@@ -183,7 +196,8 @@ export async function createCharacter(o: CharOpts) {
   let body!: THREE.SkinnedMesh;
   root.traverse(obj => {
     const m = obj as THREE.Mesh; if (!m.isMesh) return;
-    const mat = m.material as THREE.MeshStandardMaterial;
+    const mat = (m.material as THREE.MeshStandardMaterial).clone();   // свои материалы у каждого персонажа (вид от 1-го лица меняет их)
+    m.material = mat;
     m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false;
     if (/Superhero/i.test(mat.name)) { m.material = makeBodyMaterial(mat, o); body = m as THREE.SkinnedMesh; }
     else if (/Hair/i.test(mat.name)) { m.material = mat.clone(); (m.material as THREE.MeshStandardMaterial).color.set(o.ghoul ? '#3a3a30' : o.hairColor); if (o.android) m.visible = false; }
@@ -242,13 +256,7 @@ export async function createCharacter(o: CharOpts) {
 
   // оружие в правой руке: «Пистолет охраны 10мм» (Poly Haven service_pistol, собран из частей модели)
   if (o.weapon) {
-    const g = await loadGLTF('props/service_pistol.glb');
-    const gun = new THREE.Group(), inner = new THREE.Group(); gun.add(inner);
-    for (const n of ['service_pistol_pistol_a', 'service_pistol_slide_a', 'service_pistol_hammer_a', 'service_pistol_trigger_a']) {
-      const src = g.scene.getObjectByName(n); if (!src) continue;
-      const c = src.clone(true); src.updateWorldMatrix(true, false); c.applyMatrix4(src.parent!.matrixWorld); inner.add(c);
-    }
-    inner.traverse(m => { if ((m as THREE.Mesh).isMesh) m.castShadow = true; });
+    const gun = new THREE.Group(), inner = await makePistol(); gun.add(inner);
     inner.position.set(-0.06, -0.01, 0);
     gun.position.set(-0.02, 0.10, 0.03); gun.rotation.set(0, Math.PI, -Math.PI / 2);
     root.getObjectByName('hand_r')?.add(gun); root.userData.gun = gun;
@@ -258,7 +266,7 @@ export async function createCharacter(o: CharOpts) {
   const spine = o.ghoul ? root.getObjectByName('spine_02') : null;
   const clips = B.clips[o.sex];
   const head = root.getObjectByName('Head');
-  let current: THREE.AnimationAction | null = null, currentName = '';
+  let current: THREE.AnimationAction | null = null, currentName = '', fp = false;
   const u = (body.material as THREE.Material).userData.u;
   const ch = {
     root, mixer, body, hairs, opts: o, head,
@@ -275,8 +283,15 @@ export async function createCharacter(o: CharOpts) {
     /** Скорость текущего цикла без перезапуска (шаг под скорость движения — ноги не «скользят») */
     speed(s: number) { if (current) current.timeScale = s; },
     update(dt: number) { mixer.update(dt); if (spine) spine.rotation.x += 0.35; },   // гули сутулятся
-    /** Вид от первого лица: голова (и волосы на её костях) схлопывается, чтобы не загораживать камеру; тень остаётся от тела */
-    firstPerson(on: boolean) { head?.scale.setScalar(on ? 0.001 : 1); },
+    /** Вид от 1-го лица: своё тело не рисуется, но отбрасывает тень (в кадре — отдельные руки с оружием, см. Viewmodel) */
+    firstPerson(on: boolean) {
+      if (fp === on) return; fp = on;
+      root.traverse(m => {
+        const mm = m as THREE.Mesh; if (!mm.isMesh) return;
+        for (const mat of ([] as THREE.Material[]).concat(mm.material)) { mat.colorWrite = !on; mat.depthWrite = !on; }
+      });
+      if (root.userData.gun) root.userData.gun.visible = !on;
+    },
     setDebug(v: boolean) { u.uDebug.value = v ? 1 : 0; },
     /** Живое изменение без пересборки модели (редактор). Пол, причёска, борода — только через пересоздание. */
     set(p: Partial<Look>) {

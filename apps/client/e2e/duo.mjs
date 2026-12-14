@@ -92,12 +92,20 @@ const aimAt = (page) => page.evaluate(() => new Promise(done => {
 }));
 const abil = a.evaluate(() => new Promise(r => { const got = new Set(), t0 = Date.now(); window.__net.onFx(f => got.add(f.k)); const iv = setInterval(() => { if ((got.has('pulse') && got.has('boom')) || Date.now() - t0 > 25000) { clearInterval(iv); r([...got]); } }, 200); }));
 await a.waitForFunction(() => [...window.__net.enemies.values()].some(e => e.view.state !== 3), null, { timeout: 20000 });
-await Promise.all([aimAt(a), aimAt(b)]);
-await a.evaluate(() => window.__keys.press('KeyQ'));
-await b.evaluate(() => window.__keys.press('KeyG')); await b.waitForTimeout(700);
-if (shots) await b.screenshot({ path: `${shots}/m2-arc.jpg`, quality: 85 });
-await b.evaluate(() => window.__keys.release('KeyG'));
-if (shots) { await a.waitForTimeout(500); await a.screenshot({ path: `${shots}/m2-pulse.jpg`, quality: 85 }); await b.waitForTimeout(1800); await b.screenshot({ path: `${shots}/m2-boom.jpg`, quality: 85 }); }
+// способности применяет тот, кто стоит на ногах (без GOD_MODE гули могут успеть кого-то сбить)
+const okOf = (p) => p.evaluate(() => window.__net.vitals.state === 0);
+const t1 = Date.now(); while (!(await okOf(a)) && !(await okOf(b)) && Date.now() - t1 < 40000) await a.waitForTimeout(500);
+const [qp, gp] = (await okOf(a)) ? [a, (await okOf(b)) ? b : a] : [b, b];
+for (const p of [a, b]) await p.evaluate(() => window.__keys.press('KeyR'));
+await a.waitForTimeout(2500);   // перезарядка 1,6 с
+await Promise.all([aimAt(qp), gp !== qp ? aimAt(gp) : null]);
+await qp.evaluate(() => window.__keys.press('KeyQ'));
+console.log('Пульс:', qp === a ? 'A' : 'B', JSON.stringify(await qp.evaluate(() => ({ ui: window.__combatUI.flash?.text, tg: window.__combatUI.pulseTarget, v: window.__net.vitals, en: [...window.__net.enemies.values()].filter(e => e.view.state !== 3).length }))));
+await gp.waitForTimeout(gp === qp ? 1500 : 0);
+await gp.evaluate(() => window.__keys.press('KeyG')); await gp.waitForTimeout(700);
+if (shots) await gp.screenshot({ path: `${shots}/m2-arc.jpg`, quality: 85 });
+await gp.evaluate(() => window.__keys.release('KeyG'));
+if (shots) { await qp.waitForTimeout(500); await qp.screenshot({ path: `${shots}/m2-pulse.jpg`, quality: 85 }); await gp.waitForTimeout(1800); await gp.screenshot({ path: `${shots}/m2-boom.jpg`, quality: 85 }); }
 const got = await abil;
 console.log('Способности: события', got.join(','));
 if (!got.includes('pulse')) errors.push('Прицел-Пульс не сработал');

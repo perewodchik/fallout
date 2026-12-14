@@ -18,6 +18,7 @@ net.onFx(f => {
   if (f.k === 'sync' && f.by.includes(net.id)) combatUI.syncAt = performance.now();
   if (f.k === 'boom') { const d = Math.hypot(f.x - net.me.x, f.z - net.me.z); combatUI.shake = Math.max(combatUI.shake, Math.max(0, 1 - d / 18)); }
 });
+(window as any).__combatUI = combatUI;
 const proj = new THREE.Vector3();
 /** Цель Пульса — живой враг ближе всего к перекрестью (в пределах ~20° и дальности) */
 export function pickPulseTarget(cam: THREE.PerspectiveCamera) {
