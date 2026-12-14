@@ -20,7 +20,7 @@ export function Overlay() {
   const [hitAt, setHitAt] = useState({ t: 0, kill: false });
   const [hurtAt, setHurtAt] = useState(0);
   const push = (text: string, cls = '') => setFeed(f => [...f.slice(-5), { id: ++feedId, text, cls, at: performance.now() }]);
-  const nameOf = (id: string) => net.roster.get(id)?.name ?? '?';
+  const nameOf = (id: string) => id === 'lisa' ? 'Лиза' : net.roster.get(id)?.name ?? '?';
   useEffect(() => {
     const off = onKey((c) => {
       if (c === 'F3') set({ net3: !useUI.getState().net3 });
@@ -59,6 +59,8 @@ export function Overlay() {
     const w = r.view; if (w.state !== PS.Down) continue;
     if (Math.hypot(w.x - net.me.x, w.z - net.me.z) < REVIVE_DIST) downed = { name: nameOf(r.id), rv: w.rv };
   }
+  const lw = net.lisa?.view;
+  if (v.state === PS.Ok && lw && lw.state === PS.Down && lw.y < 0.9 && Math.hypot(lw.x - net.me.x, lw.z - net.me.z) < REVIVE_DIST) downed = { name: 'Лизу', rv: lw.rv };
   const q = s.rtt < 30 ? 'ok' : s.rtt < 80 ? 'warn' : 'bad';
   const now = performance.now();
   const hpPct = Math.round(v.hp * 100), hpAbs = Math.round(v.hp * (me?.maxHp ?? 100));
@@ -80,6 +82,13 @@ export function Overlay() {
               {p.state === PS.Down && <div className="mstate">РАНЕН</div>}{p.state === PS.Dead && <div className="mstate">ВЫБЫЛ</div>}
             </div>
           </div>))}
+        {lw && <div className={`member${lw.state !== PS.Ok ? ' down' : ''}`}>
+          <i style={{ background: '#f2f2f2' }} />
+          <div className="mname">Лиза<span className="muted"> · медик</span>
+            <div className="mhp"><b style={{ width: `${lw.hp * 100}%` }} /></div>
+            {lw.state === PS.Down && <div className="mstate">{lw.y > 0.9 ? 'НА ПЛЕЧЕ' : 'РАНЕНА'}</div>}
+          </div>
+        </div>}
         {players.length === 1 && <div className="muted small pad">Напарника нет — <kbd>Tab</kbd> браслет → ОТРЯД</div>}
       </div>
       <div className={`ping ${q}`} title="Задержка до хоста">{Math.round(s.rtt)} мс</div>

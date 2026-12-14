@@ -3,7 +3,7 @@ import { useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
-import { NPCS, S, SKIN_TONES, type Look } from '@db/shared';
+import { NPCS, SKIN_TONES, type Look } from '@db/shared';
 import { net } from './net';
 import { useCharacter } from './char/useCharacter';
 
@@ -13,12 +13,10 @@ const LOOKS: Record<string, Look> = {
 };
 const EXTRA = { bracelet: true, weapon: false };
 
-/** Где Лиза: в медотсеке до разговора с доктором (и если осталась), наверху в атриуме — если ушла с отрядом */
+/** Где стоит Лиза-NPC: в медотсеке до разговора с доктором и если осталась. Ушла с отрядом — она компаньон (Game.tsx → Companion) */
 function lisaPos(): [number, number, number] | null {
-  const q = net.quest; if (q.done) return null;
-  if (q.stage <= S.med || !q.flags.lisa) return [166.5, 6.2, Math.PI / 2];
-  if (q.stage >= S.code && q.stage < S.exit) return [-2.4, 1.2, Math.PI];
-  return null;   // идёт «другим коридором»
+  const q = net.quest; if (q.done || q.flags.lisa || net.lisa) return null;
+  return [166.5, 6.2, Math.PI / 2];
 }
 
 export function Npcs() {

@@ -4,7 +4,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { WORLD, PS, WEAPONS, levelAt, GRENADE, skillValue, spreadFor, nadeLaunch, nadeStep, type Anim, type Box, type RosterEntry } from '@db/shared';
+import { WORLD, PS, WEAPONS, LISA, SKIN_TONES, levelAt, GRENADE, skillValue, spreadFor, nadeLaunch, nadeStep, type Anim, type Box, type RosterEntry, type Look } from '@db/shared';
 import { net, lerpAngle } from './net';
 import { bindInput, look, readSample, onKey, mouse, held } from './input';
 import { useHero } from './hero';
@@ -164,7 +164,7 @@ function LocalPlayer() {
     if (c === 'Digit3' && ok && !net.dlg.node) { if (net.inv.items.stim) net.useItem('stim'); else combatUI.flash = { text: 'Нет стимуляторов', at: performance.now() }; }
     if (c === 'KeyE') {   // двойное E — взять раненого на плечо / положить; рядом с предметом миссии — взаимодействие
       const t = performance.now(); if (t - lastE.current < 320) { net.carry(); lastE.current = 0; } else lastE.current = t;
-      const it = nearInteract(), downedNear = [...net.remotes.values()].some(r => r.view.state === PS.Down && Math.hypot(r.view.x - net.me.x, r.view.z - net.me.z) < 1.8);
+      const it = nearInteract(), downedNear = [...net.remotes.values(), ...(net.lisa ? [net.lisa] : [])].some(r => r.view.state === PS.Down && Math.hypot(r.view.x - net.me.x, r.view.z - net.me.z) < 1.8);
       if (it && !downedNear && !using.current) { net.use(it.id, true); using.current = it.id; }
       else if (!it && !downedNear) { const l = nearLoot(); if (l) net.loot(l.id); }
     }
@@ -278,7 +278,26 @@ function Remotes() {
     const now = [...net.remotes.keys()];
     if (now.length !== ids.length || now.some((id, i) => id !== ids[i])) setIds(now);
   });
-  return <>{ids.map(id => <RemotePlayer key={id} id={id} />)}</>;
+  const [lisa, setLisa] = useState(false);
+  useFrame(() => { if (!!net.lisa !== lisa) setLisa(!!net.lisa); });
+  return <>{ids.map(id => <RemotePlayer key={id} id={id} />)}{lisa && <Companion />}</>;
+}
+
+/** Лиза-компаньон: тот же аватар, что у игроков (поза ранения, на плече у несущего), позиция — из снимков сервера */
+const LISA_ENTRY: RosterEntry = { id: 'lisa', name: 'Лиза', color: '#f2f2f2', level: 1, xp: 0, maxHp: LISA.hp,
+  look: { ...LISA.look, skin: SKIN_TONES[0], beard: false, dirt: 0.05 } as Look };
+function Companion() {
+  const g = useRef<THREE.Group>(null!);
+  const motion = useRef<Motion>({ anim: 'idle', speed: 0, facing: 0, fp: false, state: PS.Ok, aim: false, armed: false });
+  useFrame((_, dt) => {
+    const v = net.lisa?.view; if (!v || !g.current) return;
+    g.current.position.set(v.x, v.y, v.z);
+    const m = motion.current, sp = v.anim === 'run' ? 5 : v.anim === 'walk' ? 2.5 : 0;
+    m.anim = v.anim; m.state = v.state; m.speed = THREE.MathUtils.lerp(m.speed, sp, 1 - Math.exp(-dt * 10));
+    m.carried = v.y > 0.9 && v.state === PS.Down;
+    m.facing = m.carried ? v.yaw + Math.PI / 2 : v.yaw + Math.PI;
+  });
+  return <group ref={g}><Avatar entry={LISA_ENTRY} motion={motion} armed={false} /></group>;
 }
 
 function RemotePlayer({ id }: { id: string }) {

@@ -161,15 +161,16 @@ test('начало главы: серверная → лестница → св�
   assert.equal(m.stage, S.code);
 });
 
-test('лифт: нужна ключ-карта, на уровне 1 встречает охрана; реплика Лизы убеждает Хвата', () => {
+test('лифт: нужна ключ-карта, на уровне 1 встречает охрана', () => {
   const { r, join, sent } = room(S.path); join('A');
   const m = r.mission, a = at(r, 'A', 'lift2');
   m.startUse(a, 'lift2'); run(r, 0.05); assert.ok(fx(sent).some((f: any) => f.k === 'deny' && /ключ-карта/.test(f.text)));
   m.flags.keycard = true; m.startUse(a, 'lift2'); run(r, 1.4);
   assert.equal(m.stage, S.code); assert.ok(m.flags.liftAlarm); assert.ok(r.enemies.filter((e: any) => e.def.id === 'guard').length >= 2);
+  // реплика Лизы для Хвата (её проверяет lisa.test.ts) — только когда сама Лиза рядом: флага мало
   r.enemies = []; m.flags.lisa = true; m.flags.code = true; m.setStage(S.hvat);
-  at(r, 'A', 'hvat'); m.startUse(a, 'hvat'); m.choose(a, 0); run(r, 4.5);
-  assert.equal(m.hvat, 'surrender');
+  at(r, 'A', 'hvat'); m.startUse(a, 'hvat'); assert.equal(m.flags.lisaNear, false);
+  m.choose(a, 0); run(r, 0.1); assert.equal(m.hvat, 'talk', 'реплика недоступна');
 });
 
 test('отставший напарник поднимается по лестнице в вентиляции и после смены стадии', () => {

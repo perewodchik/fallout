@@ -18,13 +18,16 @@ export type SnapPlayer = [string, number, number, number, number, Anim, number, 
   /*17 ОД 0–1*/ number, /*18 гранат*/ number, /*19 в Пульсе*/ 0 | 1, /*20 его несут*/ 0 | 1, /*21 несёт раненого*/ 0 | 1, /*22 взаимодействие 0–1*/ number, /*23 вооружён*/ 0 | 1];
 export const PS = { Ok: 0, Down: 1, Dead: 2 } as const;
 export type PlayerState = 0 | 1 | 2;
-/** Враг: [id, тип, x, z, yaw, состояние, хп 0–1] */
-export type SnapEnemy = [number, string, number, number, number, EnemyState, number];
+/** Враг: [id, тип, x, z, yaw, состояние, хп 0–1, флаги: 1 — на нашей стороне (взломан)] */
+export type SnapEnemy = [number, string, number, number, number, EnemyState, number, number?];
+/** Лиза-компаньон: [x, y, z, yaw, анимация, состояние (PS), хп 0–1, ревайв 0–1] */
+export type SnapLisa = [number, number, number, number, Anim, PlayerState, number, number];
 export const ES = { Idle: 0, Chase: 1, Attack: 2, Dead: 3 } as const;
 export type EnemyState = 0 | 1 | 2 | 3;
 /** Граната в полёте: [id, x, y, z] */
 export type SnapNade = [number, number, number, number];
-export interface MsgSnap { t: number; acks: Record<string, number>; p: SnapPlayer[]; e: SnapEnemy[]; g: SnapNade[]; /** открытие гермодвери 0–1 */ d: number }
+export interface MsgSnap { t: number; acks: Record<string, number>; p: SnapPlayer[]; e: SnapEnemy[]; g: SnapNade[]; /** открытие гермодвери 0–1 */ d: number
+  /** Лиза, если идёт с отрядом */ l?: SnapLisa; /** перегруз реактора: секунд до взрыва */ rt?: number }
 /** Клиент → сервер: 'use' { id, on } — начать/прекратить взаимодействие (удержание E); 'say' { i } — выбрать реплику; 'restart' — заново */
 /** Сервер → клиенты: 'quest' — состояние миссии (при изменениях) */
 export interface QuestStats { id: string; name: string; kills: number; revives: number; downs: number }

@@ -36,6 +36,9 @@ export class Net {
   remotes = new Map<string, Remote>();
   enemies = new Map<number, EnemyView>();
   nades = new Map<number, { frames: Frame[]; view: Frame }>();
+  /** Лиза-компаньон (если идёт с отрядом); rt — секунд до взрыва реактора (перегруз) */
+  lisa: { frames: Frame[]; view: Frame } | null = null;
+  reactor: number | null = null;
   /** Миссия: стадия, флаги, Хват, итоги; дверь 0–1 — из снимков */
   quest: MsgQuest = { stage: 0, flags: {}, hvat: 'idle', wipe: 0 };
   questVersion = 0;
@@ -155,7 +158,7 @@ export class Net {
 
   private onSnap(m: MsgSnap) {
     const now = performance.now();
-    this.stats.tick = m.t; this.door = m.d ?? 0;
+    this.stats.tick = m.t; this.door = m.d ?? 0; this.reactor = m.rt ?? null;
     this.snapTimes.push(now); while (this.snapTimes.length && now - this.snapTimes[0] > 1000) this.snapTimes.shift();
     this.stats.snapsPerSec = this.snapTimes.length;
     // оценка часов сервера: берём минимальную задержку прихода, медленно «отпускаем» вверх (дрейф)
@@ -191,9 +194,9 @@ export class Net {
     }
     for (const id of this.remotes.keys()) if (!seen.has(id)) this.remotes.delete(id);
     const seenE = new Set<number>();
-    for (const [id, type, x, z, yaw, state, hp] of m.e) {
+    for (const [id, type, x, z, yaw, state, hp, flags] of m.e) {
       seenE.add(id);
-      const f: Frame = { at, x, y: 0, z, yaw, anim: 'idle', state, hp, aim: false, rv: 0 };
+      const f: Frame = { at, x, y: 0, z, yaw, anim: 'idle', state, hp, aim: !!((flags ?? 0) & 1), rv: 0 };   // aim у врага — «на нашей стороне» (взломан)
       let e = this.enemies.get(id);
       if (!e) { e = { id, type, frames: [], view: { ...f } }; this.enemies.set(id, e); }
       e.frames.push(f); if (e.frames.length > 30) e.frames.shift();
@@ -207,6 +210,11 @@ export class Net {
       g.frames.push(f); if (g.frames.length > 10) g.frames.shift();
     }
     for (const id of this.nades.keys()) if (!seenG.has(id)) this.nades.delete(id);
+    if (m.l) {
+      const [x, y, z, yaw, anim, state, hp, rv] = m.l, f: Frame = { at, x, y, z, yaw, anim, state, hp, aim: false, rv };
+      if (!this.lisa) this.lisa = { frames: [], view: { ...f } };
+      this.lisa.frames.push(f); if (this.lisa.frames.length > 30) this.lisa.frames.shift();
+    } else this.lisa = null;
   }
 
   /** Положение напарников и врагов на момент «сейчас − 100 мс» по часам сервера: всегда между двумя настоящими снимками. */
@@ -216,6 +224,7 @@ export class Net {
     for (const r of this.remotes.values()) interp(r, t);
     for (const e of this.enemies.values()) interp(e, t);
     for (const g of this.nades.values()) interp(g, t);
+    if (this.lisa) interp(this.lisa, t);
   }
 
   private onPong(m: MsgPong) {

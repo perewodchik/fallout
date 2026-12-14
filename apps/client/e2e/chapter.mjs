@@ -62,6 +62,7 @@ try {
   await a.evaluate(() => window.__keys.press('Digit1'));
   await until(a, () => window.__net.quest.stage === 3, 30000);
   console.log('доктор: ключ-карта', await a.evaluate(() => window.__net.quest.flags.keycard), 'Лиза с нами', await a.evaluate(() => window.__net.quest.flags.lisa));
+  await until(a, () => !!window.__net.lisa, 5000);   // Лиза-компаньон в снимках
   // 4. вентиляция в кафетерии: Вася подсаживает (держит E), Маша лезет (E), потом по лестнице — Вася
   await Promise.all([walk(a, [[169, 3.6], [169, 0], [159.5, 0], [159.5, -4], [166, -9], [167.6, -10.2]]), walk(b, [[168, 0], [159.5, 0], [159.5, -4], [166, -8.6], [169.2, -10.2]])]);
   await a.evaluate(() => window.__keys.press('KeyE'));
@@ -76,6 +77,11 @@ try {
   await a.evaluate(() => { window.__keys.press('KeyE'); window.__keys.release('KeyE'); });
   await until(a, () => window.__net.me.x < 30, 30000);
   await until(a, () => window.__net.quest.stage === 4, 10000);
+  // Лиза догоняет отряд наверху (служебная лестница) и держится рядом
+  await until(a, () => window.__net.lisa && window.__net.lisa.view.x < 30, 15000);
+  await a.waitForTimeout(2500);
+  const ld = await a.evaluate(() => { const n = window.__net, l = n.lisa.view; return Math.hypot(l.x - n.me.x, l.z - n.me.z); });
+  if (ld > 8) errors.push(`Лиза должна держаться рядом с отрядом, а она в ${ld.toFixed(1)} м`);
   await a.waitForTimeout(800); await shot(a, 'office');
   console.log(`Начало главы пройдено за ${Math.round((Date.now() - t0) / 1000)} с — оба в офисе смотрителя, стадия «Код гермодвери»`);
 } catch (e) { errors.push(String(e?.message || e)); }

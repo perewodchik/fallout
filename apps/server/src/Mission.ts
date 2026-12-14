@@ -6,6 +6,7 @@ import { INTERACT, STAGES, S, DIALOGS, HVAT_TALK_RADIUS, DOOR_TIME, DOOR_DECAY, 
   START_INV, START_BG_ITEM, addItems,
   type MsgHack, type Interactable, type MsgQuest, type MsgDlg, type DlgCheck, type StatKey, type Inv } from '@db/shared';
 import type { WorldRoom, Player, Enemy } from './WorldRoom.ts';
+import { Lisa } from './Lisa.ts';
 
 const DT = 1 / 30;
 type Hvat = MsgQuest['hvat'];
@@ -35,6 +36,9 @@ export class Mission {
   wedge = false;
   /** «Отмычка»: кто вскрывает и где верный угол (уходит только ему) */
   pick: { id: string; picker: string; sweet: number } | null = null;
+  /** Лиза-компаньон: появляется, если отряд взял её у доктора (флаг lisa) */
+  lisa: Lisa | null = null;
+  exitWarned = false;
 
   constructor(private room: WorldRoom, start: number = S.alarm) { setDoorOpen(false); this.stage = start; this.enter(start); }
 
@@ -55,7 +59,10 @@ export class Mission {
     if (w.done) { this.stage = STAGES.length; setDoorOpen(true); this.done = { seconds: 0, xp: 0, stats: [], pacifist: false }; return; }
     this.hvat = w.stage >= S.door && (w.hvat === 'surrender' || w.hvat === 'dead') ? w.hvat as Hvat : 'idle';
     this.setStage(Math.max(0, Math.min(STAGES.length - 1, w.stage | 0)));
+    if (this.flags.lisa && this.stage >= S.path) { const [x, z] = this.spawnPoint(3); this.lisa = new Lisa(this.room, x, z); }
   }
+  /** Перегруз реактора: секунд до взрыва (undefined — реактор в норме) */
+  reactorLeft(): number | undefined { return undefined; }
 
   setStage(n: number) {
     this.stage = n; this.stageT = 0;
@@ -145,7 +152,7 @@ export class Mission {
   // ——— переходы между уровнями ———
   teleport(p: Player, [x, z]: [number, number]) {
     p.s = { ...p.s, x, z, y: 0, vx: 0, vy: 0, vz: 0, ground: true }; p.use = null;
-    const d = p.carrying ? this.room.players.get(p.carrying) : null; if (d) d.s = { ...d.s, x, z };
+    const d = p.carrying ? this.room.carried(p) : null; if (d) d.s = { ...d.s, x, z };
   }
   travel(p: Player, it: Interactable) {
     this.teleport(p, it.to!);
@@ -227,7 +234,12 @@ export class Mission {
 
   // ——— диалоги (Хват, доктор Мирский) ———
   openDialog(p: Player, npc: string) {
-    if (npc === 'hvat') this.hvat = 'talk';
+    if (npc === 'hvat') {
+      this.hvat = 'talk';
+      // реплика Лизы — только если она с вами, на ногах и рядом с Хватом
+      const l = this.lisa, at = this.npcPos('hvat');
+      this.flags.lisaNear = !!(l?.ok() && at && Math.hypot(l.s.x - at[0], l.s.z - at[1]) <= HVAT_TALK_RADIUS);
+    }
     this.dlg = { npc, node: 'start', speaker: p.id, endAt: 0 };
     this.sendDlg(); this.sync();
   }
@@ -264,7 +276,7 @@ export class Mission {
     this.dlg = null; this.sendDlg();
     const r = this.room;
     if (end === 'lisa' || end === 'nolisa') {   // доктор: стимуляторы каждому, ключ-карта, выбор про Лизу
-      this.flags.keycard = true; if (end === 'lisa') this.flags.lisa = true;
+      this.flags.keycard = true; if (end === 'lisa') { this.flags.lisa = true; const n = NPCS.find(n => n.id === 'lisa_med')!; this.lisa = new Lisa(r, n.x, n.z); }
       for (const p of r.players.values()) r.give(p, { stim: 2, card77: 1 }, 'Доктор Мирский');
       this.setStage(S.path); return;
     }
@@ -298,6 +310,7 @@ export class Mission {
     this.t += DT; this.stageT += DT;
     if (this.done) return;
     for (const p of r.players.values()) this.updateUse(p);
+    this.lisa?.update(DT);
     // взламывающий отошёл или упал — сеанс закрывается
     if (this.hack?.open) { const hp = r.players.get(this.hack.hacker), it = this.find(this.hack.id)!; if (!hp || hp.state !== PS.Ok || Math.hypot(hp.s.x - it.x, hp.s.z - it.z) > it.r + 1.2) this.closeHack(); }
     if (this.pick) { const pp = r.players.get(this.pick.picker), it = this.find(this.pick.id)!; if (!pp || pp.state !== PS.Ok || Math.hypot(pp.s.x - it.x, pp.s.z - it.z) > it.r + 1.2) this.closePick(); }
@@ -323,7 +336,12 @@ export class Mission {
     if (this.stage === S.exit) {
       this.speakerT -= DT;
       if (this.speakerT <= 0 && this.speakerLine < LOUDSPEAKER.length) { const [who, ...rest] = LOUDSPEAKER[this.speakerLine++].split(': '); this.say(who, rest.join(': ')); this.speakerT = 6; }
-      if (alive.length && alive.every(p => p.s.z < EXIT_Z && levelAt(p.s.x) === 1)) this.finish();
+      const out = (s: { x: number; z: number }) => s.z < EXIT_Z && levelAt(s.x) === 1;
+      if (alive.length && alive.every(p => out(p.s))) {
+        // Лиза с отрядом — уходим только вместе с ней (на ногах или на плече)
+        if (!this.lisa || out(this.lisa.s)) this.finish();
+        else if (!this.exitWarned) { this.exitWarned = true; this.say('Лиза', this.lisa.state === PS.Ok ? 'Подождите меня!' : 'Я здесь… ранена. Не уходите без меня!'); this.room.fx.push({ k: 'deny', id: 'exit', text: 'Лиза осталась позади — без неё не уйдём' }); }
+      }
     }
     // все лежат одновременно — перезапуск стадии с чекпоинта, без штрафа (пролог)
     const ps = [...r.players.values()];
@@ -339,6 +357,7 @@ export class Mission {
     for (const p of r.players.values()) r.respawn(p);
     if (this.stage === S.hvat) { this.hvat = 'idle'; this.dlg = null; this.sendDlg(); }
     if (this.stage === S.door) { this.door = 0; this.waves = 0; this.wedge = false; }
+    if (this.lisa) { const [x, z] = this.spawnPoint(3); this.lisa.reset(x, z); }
     this.enter(this.stage);
     this.say('Чекпоинт', 'Отряд пал — пробуем ещё раз с начала этапа');
     this.sync();
@@ -353,7 +372,7 @@ export class Mission {
   }
   restart() {
     const r = this.room;
-    Object.assign(this, { stage: S.alarm, flags: {}, hvat: 'idle', door: 0, waves: 0, wipe: 0, wipeT: 0, alarm: false, t: 0, done: undefined, dlg: null, wedge: false, hackLockUntil: 0 }); this.closeHack(); this.closePick();
+    Object.assign(this, { stage: S.alarm, flags: {}, hvat: 'idle', door: 0, waves: 0, wipe: 0, wipeT: 0, alarm: false, t: 0, done: undefined, dlg: null, wedge: false, hackLockUntil: 0, lisa: null, exitWarned: false }); this.closeHack(); this.closePick();
     this.stats.clear(); setDoorOpen(false);
     r.enemies = []; r.nades = [];
     r.drops = []; r.sendDrops();
