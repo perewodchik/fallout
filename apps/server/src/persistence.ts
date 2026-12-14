@@ -1,0 +1,32 @@
+// Сохранения у хоста (docs/03-networking.md §Отключения): world.json — мир и миссия, characters/<uuid>.json — прогресс жителя.
+// Внешность и ПРОФИЛЬ живут у игрока (браузер, экспорт файлом); опыт, уровень и инвентарь — у хоста, чтобы не подделывать.
+import { mkdirSync, readFileSync, writeFileSync, renameSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { ITEMS, type Inv } from '@db/shared';
+
+export const SAVE_VERSION = 1;
+export interface CharSave { v: number; name: string; xp: number; inv: Inv; looted: string[]; savedAt: string }
+export interface WorldSave { v: number; stage: number; flags: Record<string, boolean>; hvat: string; wipe: number; done: boolean; savedAt: string }
+
+const okId = (id: unknown): id is string => typeof id === 'string' && /^[a-z0-9-]{8,40}$/i.test(id);
+
+export class Saves {
+  constructor(public dir: string) { mkdirSync(join(dir, 'characters'), { recursive: true }); }
+  private read<T>(file: string): T | null {
+    try { return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) as T : null; } catch (e) { console.warn('[сохранения] повреждён файл', file, e); return null; }
+  }
+  /** Запись атомарно: во временный файл и переименование — выключение посреди записи не портит сейв */
+  private write(file: string, data: unknown) { const tmp = file + '.tmp'; writeFileSync(tmp, JSON.stringify(data, null, 1)); renameSync(tmp, file); }
+
+  loadChar(id: unknown): CharSave | null {
+    if (!okId(id)) return null;
+    const c = this.read<CharSave>(join(this.dir, 'characters', `${id}.json`));
+    if (!c || c.v !== SAVE_VERSION) return null;
+    // предметы из старых версий, которых больше нет, — выбрасываем
+    const inv: Inv = {}; for (const [k, n] of Object.entries(c.inv ?? {})) if (ITEMS[k] && Number.isInteger(n) && n > 0) inv[k] = Math.min(n, 9999);
+    return { ...c, xp: Math.max(0, Math.floor(+c.xp || 0)), inv, looted: Array.isArray(c.looted) ? c.looted.map(String) : [] };
+  }
+  saveChar(id: unknown, c: Omit<CharSave, 'v' | 'savedAt'>) { if (okId(id)) this.write(join(this.dir, 'characters', `${id}.json`), { v: SAVE_VERSION, ...c, savedAt: new Date().toISOString() }); }
+  loadWorld(): WorldSave | null { const w = this.read<WorldSave>(join(this.dir, 'world.json')); return w?.v === SAVE_VERSION ? w : null; }
+  saveWorld(w: Omit<WorldSave, 'v' | 'savedAt'>) { this.write(join(this.dir, 'world.json'), { v: SAVE_VERSION, ...w, savedAt: new Date().toISOString() }); }
+}

@@ -150,6 +150,7 @@ export class Net {
   loot(id: string) { this.room.send('loot', { id }); }
   guess(w: string) { this.room.send('guess', { w }); }
   hackQuit() { this.room.send('hackquit', {}); }
+  giveItem(id: string, to: string) { this.room.send('giveitem', { id, to }); }
   pickResult(r: 'ok' | 'break' | 'quit') { this.room.send('pickres', { r }); }
 
   private onSnap(m: MsgSnap) {

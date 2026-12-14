@@ -22,6 +22,8 @@ app.get('/api/info', (_req, res) => { res.set('Access-Control-Allow-Origin', '*'
 const server = new Server({ transport, greet: false });
 server.define(ROOM, WorldRoom);
 await server.listen(port, '0.0.0.0');
+// Ctrl+C — сохранить мир и жителей перед выходом
+process.on('SIGINT', async () => { console.log('\n  Сохраняю и выключаюсь…'); await server.gracefullyShutdown(true); process.exit(0); });
 
 console.log(`\n  DUST BUDDIES — сервер хоста запущен (код комнаты ${WorldRoom.code})`);
 console.log(`  На этом ПК:      http://localhost:${port}`);

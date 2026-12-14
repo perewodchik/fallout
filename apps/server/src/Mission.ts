@@ -40,12 +40,21 @@ export class Mission {
   spawnPoint(slot: number): [number, number] { const c = CHECKPOINT[Math.min(this.stage, CHECKPOINT.length - 1)]; return c[slot % c.length]; }
   say(who: string, text: string) { this.room.fx.push({ k: 'say', who, text }); }
 
+  /** Для world.json: только то, что переживает перезапуск (враги и дверь — заново с начала стадии, как чекпоинт) */
+  saveState() { return { stage: this.stage, flags: this.flags, hvat: this.hvat, wipe: this.wipe, done: !!this.done }; }
+  restore(w: { stage: number; flags: Record<string, boolean>; hvat: string; wipe: number; done: boolean }) {
+    this.flags = { ...w.flags }; this.wipe = w.wipe | 0;
+    if (w.done) { this.stage = STAGES.length; setDoorOpen(true); this.done = { seconds: 0, xp: 0, stats: [], pacifist: false }; return; }
+    this.hvat = w.stage >= 2 && (w.hvat === 'surrender' || w.hvat === 'dead') ? w.hvat as Hvat : 'idle';
+    this.setStage(Math.max(0, Math.min(STAGES.length - 1, w.stage | 0)));
+  }
+
   setStage(n: number) {
     this.stage = n;
     if (n === 1) this.spawnPost();
     if (n === 3) { setDoorOpen(true); this.speakerLine = 0; this.speakerT = 1.5; }
     if (n < STAGES.length) this.say('Цель', `${STAGES[n].title}: ${STAGES[n].goal}`);
-    this.sync();
+    this.sync(); this.room.saveAll();
   }
 
   /** Хват и охрана у двери — пока не начался бой, стоят и следят */
@@ -255,7 +264,7 @@ export class Mission {
     this.stage = STAGES.length;
     this.done = { seconds: Math.round(this.t), xp: MISSION_XP, pacifist: false,
       stats: [...r.players.values()].map(p => ({ id: p.id, name: p.name, ...this.stat(p.id) })) };
-    this.sync();
+    this.sync(); r.saveAll();
   }
   restart() {
     const r = this.room;

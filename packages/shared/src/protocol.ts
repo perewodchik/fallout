@@ -3,7 +3,7 @@ import type { Input } from './movement.ts';
 import type { Look, Profile } from './profile.ts';
 export type Anim = 'idle' | 'walk' | 'run' | 'crouch' | 'jump';
 /** Клиент → сервер. При входе: joinOrCreate(ROOM, JoinOptions) */
-export interface JoinOptions { name: string; look: Look; profile: Profile }
+export interface JoinOptions { name: string; look: Look; profile: Profile; /** ключ сохранения жителя у хоста */ heroId?: string }
 export interface MsgInputs { inputs: Input[] }               // 'in' — пачка вводов за кадр
 export interface MsgPing { t: number }                        // 'ping'
 /** Сервер → клиент */

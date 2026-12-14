@@ -270,3 +270,5 @@ input[type=range] { width: 100%; height: 18px; margin: 0; accent-color: var(--ac
 .lockring { fill: #1a1d1f; stroke: #4c5458; stroke-width: 6; } .lockcyl { fill: #3a4045; stroke: #6c767c; stroke-width: 3; }
 .lockslot { fill: #0c0e10; } .lockbar { fill: #555e64; } .pin { fill: #d8d2c0; } .tension { fill: #8a6a1a; }
 .pickhelp { display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+.filebtn { display: block; text-align: center; } .filebtn input { display: none; }
+.give { display: flex; flex-wrap: wrap; gap: 8px; }

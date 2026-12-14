@@ -39,7 +39,8 @@ export function Overlay() {
       if (f.k === 'carry' && f.on) push(`${nameOf(f.by)} взваливает ${nameOf(f.id)} на плечо`, 'ok');
       if (f.k === 'kick' && f.friend) push(`${nameOf(f.by)} пинает ${nameOf(f.friend)}!`, f.friend === me ? 'bad' : '');
       if (f.k === 'sync') push(`СИНХРОННЫЙ ЗАЛП: ${f.by.map(nameOf).join(' + ')} · урон +30%`, 'lvl');
-      if (f.k === 'got' && f.id === me) push(`+ ${Object.entries(f.items).map(([i, n]) => `${ITEMS[i]?.name ?? i}${n > 1 ? ` ×${n}` : ''}`).join(', ')}`, 'ok');
+      if (f.k === 'got' && f.id !== me && net.roster.get(f.id)) { /* чужой лут — не показываем */ }
+      if (f.k === 'got' && f.id === me) push(`${f.from && net.roster.size > 1 && [...net.roster.values()].some(p => p.name === f.from) ? `${f.from} передаёт: ` : '+ '}${Object.entries(f.items).map(([i, n]) => `${ITEMS[i]?.name ?? i}${n > 1 ? ` ×${n}` : ''}`).join(', ')}`, 'ok');
       if (f.k === 'heal' && f.id === me) push(`${ITEMS[f.item]?.name}: лечение`, 'ok');
       if (f.k === 'boom' && f.hits > 1) push(`${nameOf(f.by)}: граната задела ${f.hits}`, f.by === me ? 'mine' : '');
     });

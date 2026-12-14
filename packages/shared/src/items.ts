@@ -54,3 +54,7 @@ export const CONTAINERS: Container[] = [
   { id: 'crate_atrium', name: 'Ящик снабжения', x: 12.5, z: -1.6, items: { stim: 1, fuse: 1, ammo10: 8 } },
 ];
 export const LOOT_RADIUS = 1.6, PICKUP_RADIUS = 1.4;
+/** Передать напарнику: рядом (до 5 м); патроны — пачкой по 12, остальное — по одному; ключевое и пистолет в руках не передаются */
+export const GIVE_RADIUS = 5;
+export const giveCount = (id: string, have: number) => Math.min(have, id === 'ammo10' ? 12 : id === 'talons' ? 10 : 1);
+export const canGive = (id: string) => !!ITEMS[id] && ITEMS[id].cat !== 'key' && id !== 'pistol10';

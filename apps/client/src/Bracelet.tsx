@@ -1,6 +1,6 @@
 // Браслет «Пульс-3» (Tab): СТАТ, ИНВЕНТАРЬ, ДАННЫЕ, ОТРЯД. Янтарный ЭЛТ-экран в корпусе — как в макете (mockups, экран 5).
 import { useEffect, useState } from 'react';
-import { ITEMS, CAT_NAMES, STATS, SKILLS, STAGES, BACKGROUNDS, PS, derived, skillValue, xpTotal, healAmount, type ItemCat } from '@db/shared';
+import { ITEMS, CAT_NAMES, STATS, SKILLS, STAGES, BACKGROUNDS, PS, GIVE_RADIUS, derived, skillValue, xpTotal, healAmount, canGive, giveCount, type ItemCat } from '@db/shared';
 import { net } from './net';
 import { useHero } from './hero';
 import { useUI } from './store';
@@ -94,6 +94,7 @@ function Inventory() {
           </tbody></table>
           {it.heal && <button className="pbtn" disabled={!ok} onClick={() => net.useItem(it.id)}>[ИСПОЛЬЗОВАТЬ]{it.id === 'stim' ? ' · клавиша 3' : ''}</button>}
           {it.id === 'nade' && <p>Бросок — удерживать G (дуга и круг поражения).</p>}
+          {canGive(it.id) && <Give id={it.id} />}
         </div>
       )}
     </div>
@@ -139,4 +140,13 @@ function Squad() {
       </div>
     </div>
   );
+}
+
+/** Передать напарнику, который стоит рядом (до 5 м) */
+function Give({ id }: { id: string }) {
+  const near = [...net.remotes.values()].filter(r => Math.hypot(r.view.x - net.me.x, r.view.z - net.me.z) <= GIVE_RADIUS && r.view.state === PS.Ok);
+  const n = giveCount(id, net.inv.items[id] ?? 0);
+  if (!net.remotes.size) return null;
+  if (!near.length) return <p>Передать можно напарнику рядом (до {GIVE_RADIUS} м).</p>;
+  return <div className="give">{near.map(r => <button key={r.id} className="pbtn" onClick={() => net.giveItem(id, r.id)}>[ПЕРЕДАТЬ: {net.roster.get(r.id)?.name ?? '?'}{n > 1 ? ` ×${n}` : ''}]</button>)}</div>;
 }

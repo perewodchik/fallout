@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WorldRoom } from './WorldRoom.ts';
+WorldRoom.saveDir = null;   // тесты не пишут сохранения на диск
 import { ENEMIES, PS, ES, DEFAULT_LOOK, DEFAULT_PROFILE, REVIVE_TIME, SERVER_HZ } from '@db/shared';
 
 /** Комната без сети: вызываем методы напрямую */
@@ -143,4 +144,14 @@ test('инвентарь: перезарядка из запаса, стимул
   assert.equal(r.drops.length, 1);
   a.s.x = 0; a.s.z = 5.5; const before = a.inv.ammo10; run(r, 0.1); assert.ok(a.inv.ammo10 > before, 'автоподбор патронов');
   if (r.drops.length) { r.loot('A', `drop:${r.drops[0].id}`); assert.equal(r.drops.length, 0); }
+});
+
+test('передача предметов: рядом — да, далеко и ключевое — нет', () => {
+  const { r, join } = room(); join('A'); join('B');
+  const a = r.players.get('A'), b = r.players.get('B');
+  a.s.x = 0; a.s.z = 0; b.s.x = 2; b.s.z = 0;
+  r.giveItem('A', 'stim', 'B'); assert.equal(a.inv.stim, 1); assert.equal(b.inv.stim, 3);
+  r.giveItem('A', 'ammo10', 'B'); assert.equal(b.inv.ammo10, 48);
+  r.giveItem('A', 'tape1', 'B'); assert.equal(b.inv.tape1, 1, 'кассета не передаётся');
+  b.s.x = 20; r.giveItem('A', 'stim', 'B'); assert.equal(a.inv.stim, 1, 'далеко');
 });

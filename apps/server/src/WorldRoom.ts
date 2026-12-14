@@ -1,11 +1,13 @@
 // Авторитетная комната мира: движение, бой (хитскан с лаг-компенсацией), ИИ врагов, нокдаун и ревайв, миссия. См. docs/03-networking.md, docs/systems/combat.md
 import { Room, type Client } from 'colyseus';
 import { Mission } from './Mission.ts';
+import { Saves } from './persistence.ts';
+import { fileURLToPath } from 'node:url';
 import { MAX_PLAYERS, SERVER_HZ, SNAP_HZ, MAX_INPUTS_PER_TICK, INPUT_DT, TRIM_COLORS, WORLD, step, spawnState, sanitize, animOf, pushOut,
   sanitizeLook, validateProfile, randomProfile, derived, skillValue, WEAPONS, ENEMIES, damage, rayBox, rayBody, bodyPart, levelOf,
   KICK, GRENADE, PULSE, kickDamage, nadeLaunch, nadeStep, blastDamage, pulseChance, type Nade,
   inSouthRooms, inCave, enemyHitChance, INTERACT, setDoorOpen,
-  ITEMS, START_INV, START_BG_ITEM, CONTAINERS, LOOT_RADIUS, PICKUP_RADIUS, invWeight, carryLimit, healAmount, addItems, rollLoot, type Inv, type MsgInv,
+  GIVE_RADIUS, giveCount, canGive, ITEMS, START_INV, START_BG_ITEM, CONTAINERS, LOOT_RADIUS, PICKUP_RADIUS, invWeight, carryLimit, healAmount, addItems, rollLoot, type Inv, type MsgInv,
   CARRY_SPEED, DOWN_TIME, REVIVE_TIME, REVIVE_HP, REVIVE_DIST, RESPAWN_TIME, DOWNED_SPEED, EYE, PS, ES,
   type PState, type Input, type MsgSnap, type MsgHello, type MsgRoster, type Look, type Profile, type Fx, type EnemyDef, type PlayerState, type EnemyState, type SnapEnemy } from '@db/shared';
 
@@ -16,6 +18,8 @@ export interface Player {
   revive: number; revivingId: string; reviveHeld: number; lastHurt: number
   ap: number; apMax: number; kickCd: number; meleeSkill: number; nadeSkill: number; medSkill: number
   /** Инвентарь (патроны в запасе, гранаты, химия…), обысканные им контейнеры, лечение во времени */
+  /** Ключ сохранения жителя (из браузера игрока); пусто — гость без сохранения */
+  heroId: string
   inv: Inv; looted: Set<string>; heals: { left: number; rate: number }[]; client: Client | null
   pulse: { eid: number; shots: number; next: number; chance: number } | null
   carrying: string; carriedBy: string
@@ -56,6 +60,10 @@ export class WorldRoom extends Room {
   static arena = !!process.env.ARENA;
   mission: Mission | null = null;
   static urls: string[] = [];
+  /** Папка сохранений хоста (SAVE_DIR, по умолчанию apps/server/saves); null — без сохранений (тесты, NO_SAVE=1) */
+  static saveDir: string | null = process.env.NO_SAVE ? null : process.env.SAVE_DIR || fileURLToPath(new URL('../saves', import.meta.url));
+  saves: Saves | null = null;
+  autosaveT = 0;
   static code = String(1000 + Math.floor(Math.random() * 9000));
 
   onCreate() {
@@ -82,13 +90,18 @@ export class WorldRoom extends Room {
     this.onMessage('hackquit', (client: Client) => later(() => { if (this.mission?.hack?.hacker === client.sessionId) this.mission.closeHack(); }));
     this.onMessage('restart', () => later(() => { if (this.mission?.done) this.mission.restart(); }));
     this.onMessage('item', (client: Client, msg: any) => later(() => this.useItem(client.sessionId, String(msg?.id))));
+    this.onMessage('giveitem', (client: Client, msg: any) => later(() => this.giveItem(client.sessionId, String(msg?.id), String(msg?.to))));
     this.onMessage('loot', (client: Client, msg: any) => later(() => this.loot(client.sessionId, String(msg?.id))));
     this.onMessage('carry', (client: Client) => later(() => this.carry(client.sessionId)));
     this.onMessage('kick', (client: Client, msg: any) => later(() => this.kick(client.sessionId, Number(msg?.yaw))));
     this.onMessage('nade', (client: Client, msg: any) => later(() => this.throwNade(client.sessionId, msg)));
     this.onMessage('pulse', (client: Client, msg: any) => later(() => this.startPulse(client.sessionId, Number(msg?.eid))));
     this.onMessage('ping', (client: Client, msg: any) => later(() => { const st = Date.now(); later(() => client.send('pong', { t: msg?.t, st })); }));   // туда и обратно — по LAG/2
-    if (WorldRoom.arena) setDoorOpen(false); else this.mission = new Mission(this);
+    if (WorldRoom.saveDir) this.saves = new Saves(WorldRoom.saveDir);
+    if (WorldRoom.arena) setDoorOpen(false); else {
+      this.mission = new Mission(this);
+      const w = process.env.NEW_GAME ? null : this.saves?.loadWorld(); if (w) { this.mission.restore(w); console.log(`[сохранения] мир загружен: стадия ${w.stage}`); }
+    }
     this.setSimulationInterval(() => this.update(), 1000 / SERVER_HZ);
   }
 
@@ -107,7 +120,14 @@ export class WorldRoom extends Room {
     const p: Player = { id: client.sessionId, name, color: look.trim, slot, s: spawnState(slot), queue: [], ack: -1, crouch: false, aim: false, look, profile, level: 1, xp: 0,
       hp: maxHp, maxHp, state: PS.Ok, timer: 0, ammo: pistol.mag, reloadT: 0, nextShot: 0, gunSkill: skillValue(profile, pistol.skill), revive: 0, revivingId: '', reviveHeld: 0, lastHurt: 0,
       use: null, carrying: '', carriedBy: '', ap: dv.ap, apMax: dv.ap, kickCd: 0, medSkill: skillValue(profile, 'Медицина'),
-      inv: WorldRoom.startInv(profile), looted: new Set(), heals: [], client, meleeSkill: skillValue(profile, 'Рукопашный бой'), nadeSkill: skillValue(profile, 'Взрывчатка'), pulse: null };
+      heroId: '', inv: WorldRoom.startInv(profile), looted: new Set(), heals: [], client, meleeSkill: skillValue(profile, 'Рукопашный бой'), nadeSkill: skillValue(profile, 'Взрывчатка'), pulse: null };
+    // прогресс жителя — с диска хоста (тот же житель с другой вкладки одновременно — гостем, чтобы сейвы не затирали друг друга)
+    const hid = String(options?.heroId ?? '');
+    if (this.saves && hid && ![...this.players.values()].some(o => o.heroId === hid)) {
+      p.heroId = hid;
+      const c = this.saves.loadChar(hid);
+      if (c) { p.xp = c.xp; p.level = levelOf(c.xp); p.inv = c.inv; p.looted = new Set(c.looted); console.log(`[сохранения] ${name}: уровень ${p.level}, предметов ${Object.keys(c.inv).length}`); }
+    }
     this.players.set(client.sessionId, p);
     if (this.mission) { const [x, z] = this.mission.spawnPoint(slot); p.s = { ...p.s, x, z }; }
     const hello: MsgHello = { id: client.sessionId, urls: WorldRoom.urls, code: WorldRoom.code };
@@ -120,9 +140,20 @@ export class WorldRoom extends Room {
 
   onLeave(client: Client) {
     const p = this.players.get(client.sessionId);
-    if (p) this.drop(p); this.players.delete(client.sessionId); this.sendRoster();
+    if (p) { this.drop(p); this.saveChar(p); } this.players.delete(client.sessionId); this.sendRoster();
     console.log(`[мир] вышел ${p?.name ?? client.sessionId}, игроков: ${this.players.size}`);
   }
+
+  saveChar(p: Player) { if (this.saves && p.heroId) this.saves.saveChar(p.heroId, { name: p.name, xp: p.xp, inv: p.inv, looted: [...p.looted] }); }
+  /** Сохранить всё: мир и всех жителей (смена стадии, раз в 2 мин, выход, остановка сервера) */
+  saveAll() {
+    if (!this.saves) return;
+    try {
+      if (this.mission) this.saves.saveWorld(this.mission.saveState());
+      for (const p of this.players.values()) this.saveChar(p);
+    } catch (e) { console.warn('[сохранения] не удалось записать', e); }
+  }
+  onDispose() { this.saveAll(); }
 
   sendRoster(note = '') {
     const msg: MsgRoster = { players: [...this.players.values()].map(p => ({ id: p.id, name: p.name, color: p.color, look: p.look, level: p.level, xp: p.xp, maxHp: p.maxHp })), ...(note ? { note } : {}) };
@@ -311,6 +342,13 @@ export class WorldRoom extends Room {
     if (!d || Math.hypot(p.s.x - d.x, p.s.z - d.z) > LOOT_RADIUS + 0.4) return;
     this.drops = this.drops.filter(x => x !== d); this.give(p, d.items, 'сумка'); this.sendDrops();
   }
+  /** Передать предмет напарнику рядом */
+  giveItem(from: string, item: string, to: string) {
+    const a = this.players.get(from), b = this.players.get(to);
+    if (!a || !b || a === b || a.state !== PS.Ok || !canGive(item) || !(a.inv[item] > 0) || Math.hypot(a.s.x - b.s.x, a.s.z - b.s.z) > GIVE_RADIUS) return;
+    const n = giveCount(item, a.inv[item]);
+    this.take(a, item, n); this.give(b, { [item]: n }, a.name);
+  }
   dropLoot(e: Enemy) {
     const items = rollLoot(e.def.id); if (!Object.keys(items).length) return;
     this.drops.push({ id: this.nextDropId++, x: e.x, z: e.z, items }); this.sendDrops();
@@ -441,6 +479,7 @@ export class WorldRoom extends Room {
 
   update() {
     this.tick++;
+    if ((this.autosaveT += DT) >= 120) { this.autosaveT = 0; this.saveAll(); }
     // движение: каждый тик (1/30 с) — до MAX_INPUTS_PER_TICK вводов по 1/60 с; нормальный клиент присылает ~2
     for (const p of this.players.values()) {
       // перегруз — без бега и прыжков (множитель < 1); то же правило в предсказании клиента

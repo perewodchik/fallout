@@ -27,6 +27,12 @@ export function Lobby() {
           </div>
           <button className="btn primary" disabled={connecting} onClick={join}>{connecting ? 'ПОДКЛЮЧЕНИЕ…' : <><kbd>Enter</kbd>ВОЙТИ</>}</button>
           <button className="btn" onClick={() => set({ screen: 'editor', error: '' })}>РЕДАКТОР ЖИТЕЛЯ</button>
+          <div className="row2">
+            <button className="btn" onClick={() => useHero.getState().exportFile()} title="Файл с внешностью и ПРОФИЛЕМ — перенести на другой ПК">ЭКСПОРТ</button>
+            <label className="btn filebtn" title="Загрузить жителя из файла">ИМПОРТ<input type="file" accept=".json,application/json" onChange={async e => {
+              const f = e.target.files?.[0]; if (!f) return; const err = useHero.getState().importFile(await f.text()); set({ error: err }); e.target.value = ''; }} /></label>
+          </div>
+          <div className="muted small">Опыт и вещи хранятся у хоста — у каждого хоста свой прогресс жителя.</div>
           {error && <div className="err">{error}</div>}
           <div className="muted small">Сервер: {serverAddress()} · дуэт — эталон, максимум 4 игрока</div>
         </div>

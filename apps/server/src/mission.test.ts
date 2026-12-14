@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WorldRoom } from './WorldRoom.ts';
+WorldRoom.saveDir = null;   // тесты не пишут сохранения на диск
 import { DEFAULT_LOOK, DEFAULT_PROFILE, SERVER_HZ, PS, ES, WORLD, INTERACT, DOOR_TIME, STAT_KEYS } from '@db/shared';
 
 function room() {

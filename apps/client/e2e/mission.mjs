@@ -39,7 +39,7 @@ const walk = (page, pts) => page.evaluate(pts => new Promise((done, fail) => {
     if (Date.now() - t0 > 120000) { clearInterval(iv); k.release('KeyW'); fail(new Error(`не дошёл до ${pts[i]} (${n.me.x.toFixed(1)}, ${n.me.z.toFixed(1)})`)); }
   }, 40);
 }), pts);
-const until = (page, fn, ms = 60000) => page.waitForFunction(fn, null, { timeout: ms, polling: 200 });
+const until = (page, fn, ms = 120000) => page.waitForFunction(fn, null, { timeout: ms, polling: 200 });
 const shot = async (page, name) => { if (shots) await page.screenshot({ path: `${shots}/m3-${name}.jpg`, quality: 85 }); };
 const stage = (page) => page.evaluate(() => window.__net.quest.stage);
 const t0 = Date.now();

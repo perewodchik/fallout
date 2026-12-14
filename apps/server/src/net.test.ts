@@ -6,6 +6,7 @@ import { WebSocketTransport } from '@colyseus/ws-transport';
 import { Client } from '@colyseus/sdk';
 import { ROOM, DEFAULT_LOOK, DEFAULT_PROFILE } from '@db/shared';
 import { WorldRoom } from './WorldRoom.ts';
+WorldRoom.saveDir = null;   // тесты не пишут сохранения на диск
 
 test('два игрока видят друг друга, сервер применяет ввод', async () => {
   const server = new Server({ transport: new WebSocketTransport(), greet: false });
