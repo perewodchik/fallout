@@ -3,10 +3,10 @@
 import { Client, type Room } from '@colyseus/sdk';
 import { PORT, ROOM, WEAPON_IDS, INPUT_DT, INTERP_DELAY_MS, SERVER_HZ, DOWNED_SPEED, CARRY_SPEED, PS, RAD_MAX, START_WORLD_TIME, wrapTime, step, spawnState,
   CARS, NPCS, carStep, carBlobs, carObstacles, seatPos, levelAt, type CarState, type CarType, type Blob,
-  type PState, type Input, type MsgHello, type MsgSnap, type MsgPong, type MsgRoster, type MsgClock, type MsgFx, type Fx, type RosterEntry, type JoinOptions, type Anim,
+  type PState, type Input, type MsgHello, type MsgSnap, type MsgPong, type MsgRoster, type MsgClock, type MsgRoutine, type MsgLetters, type MsgFx, type Fx, type RosterEntry, type JoinOptions, type Anim,
   type PlayerState, type EnemyState, type MsgQuest, type MsgDlg, type MsgInv, type MsgHack, type MsgPick, type MsgShop, type MsgPanel, type Look, type MsgBase, type MsgKlod, type Piece, type Inv, setBuilt, rideAt, S, CH1_LAST, setDoorOpen, setGateOpen } from '@db/shared';
 
-export interface Frame { at: number; x: number; y: number; z: number; yaw: number; anim: Anim; state: number; hp: number; aim: boolean; rv: number; armed?: boolean; weapon?: string; rads?: number }
+export interface Frame { at: number; x: number; y: number; z: number; yaw: number; anim: Anim; state: number; hp: number; aim: boolean; rv: number; armed?: boolean; weapon?: string; rads?: number; frozen?: boolean }
 export interface Remote { id: string; frames: Frame[]; view: Frame }
 export interface EnemyView { id: number; type: string; frames: Frame[]; view: Frame }
 /** Машина в снимке и на экране */
@@ -71,6 +71,9 @@ export class Net {
   questVersion = 0;
   /** Часы долины (А2): синхронизируются сервером раз в 10 с, между пакетами — плавная интерполяция */
   clock = { t: START_WORLD_TIME, day: 1, rate: 0, at: 0 };
+  /** Расписание старого мира (А3) и прочитанные письма */
+  routine = { siren: false, sprinklers: false, garage: false, tv: false, lamps: false };
+  letters: string[] = [];
   worldTimeNow() {
     if (!this.clock.at || !this.clock.rate) return this.clock.t;
     return wrapTime(this.clock.t + ((performance.now() - this.clock.at) / 1000) * this.clock.rate);
@@ -139,6 +142,8 @@ export class Net {
     this.room.onMessage('base', (m: MsgBase) => this.onBase(m));
     this.room.onMessage('quest', (m: MsgQuest) => { this.quest = m; this.questVersion++; setDoorOpen(m.stage >= S.exit); setGateOpen(m.stage > CH1_LAST && !!m.flags.gate); });
     this.room.onMessage('clock', (m: MsgClock) => { this.clock = { t: m.t, day: m.day, rate: m.rate, at: performance.now() }; });
+    this.room.onMessage('routine', (m: MsgRoutine) => { this.routine = { ...this.routine, [m.kind]: m.active }; this.questVersion++; });
+    this.room.onMessage('letters', (m: MsgLetters) => { this.letters = m.ids; this.questVersion++; });
     this.room.onMessage('panel', (m: MsgPanel) => { this.panel = m; this.questVersion++; });
     this.room.onMessage('shop', (m: MsgShop) => { this.shop = m; this.questVersion++; });
     this.room.onMessage('dlg', (m: MsgDlg) => { this.dlg = m; this.questVersion++; });
@@ -294,7 +299,7 @@ export class Net {
     const seenE = new Set<number>();
     for (const [id, type, x, z, yaw, state, hp, flags] of m.e) {
       seenE.add(id);
-      const f: Frame = { at, x, y: 0, z, yaw, anim: 'idle', state, hp, aim: !!((flags ?? 0) & 1), rv: 0 };   // aim у врага — «на нашей стороне» (взломан)
+      const f: Frame = { at, x, y: 0, z, yaw, anim: 'idle', state, hp, aim: !!((flags ?? 0) & 1), rv: 0, frozen: !!((flags ?? 0) & 2) };   // aim — свой (взломан); frozen — гуль замер от сирены
       let e = this.enemies.get(id);
       if (!e) { e = { id, type, frames: [], view: { ...f } }; this.enemies.set(id, e); }
       e.frames.push(f); if (e.frames.length > 30) e.frames.shift();

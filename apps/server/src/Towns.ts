@@ -96,6 +96,7 @@ export class Towns {
     if (it.id.startsWith('puddle_')) {
       p.use = { id: it.id, t: 0, hold: it.hold, how: 'Набрать воды' }; return true;
     }
+    if (this.room.routine.use(p, it)) return true;
     return false;
   }
   /** Бьют замок клетки — на шум сбегается всё Колесо */
@@ -139,6 +140,7 @@ export class Towns {
       r.give(p, { dirty_water: 1 }, 'лужа');
       return true;
     }
+    if (this.room.routine.complete(p, it, how)) return true;
     return false;
   }
 

@@ -1,6 +1,6 @@
 // Браслет «Пульс-3» (Tab): СТАТ, ИНВЕНТАРЬ, ДАННЫЕ, ОТРЯД. Янтарный ЭЛТ-экран в корпусе — как в макете (mockups, экран 5).
 import { useEffect, useState } from 'react';
-import { ITEMS, CAT_NAMES, STATS, SKILLS, STAGES, CH1_LAST, BACKGROUNDS, PS, GIVE_RADIUS, derived, skillValue, xpTotal, healAmount, canGive, giveCount, WEAPONS, radEffects, radResist, RAD_MAX, clockLabel, clockPhase, type ItemCat } from '@db/shared';
+import { ITEMS, CAT_NAMES, STATS, SKILLS, STAGES, CH1_LAST, BACKGROUNDS, PS, GIVE_RADIUS, derived, skillValue, xpTotal, healAmount, canGive, giveCount, WEAPONS, radEffects, radResist, RAD_MAX, clockLabel, clockPhase, LETTERS, type ItemCat } from '@db/shared';
 import { net } from './net';
 import { useHero } from './hero';
 import { useUI } from './store';
@@ -147,12 +147,13 @@ function Data() {
       </div>
       <div className="pinfo">
         <div className="big">ЗАПИСИ · ДЕНЬ {net.clock.day}, {clockLabel(net.worldTimeNow())} ({clockPhase(net.worldTimeNow())})</div>
-        {!net.inv.items.tape1 && !q.flags.tape2 && <p>Нет записей.</p>}
+        {!net.inv.items.tape1 && !q.flags.tape2 && !net.letters.length && <p>Нет записей.</p>}
         {!!net.inv.items.tape1 && <p>КАССЕТА ВЕРЫ №1: «Если вы это слышите — смотритель солгал. Дверь можно открыть изнутри. Код у него в офисе. Не верьте Хвату… хотя нет. Хвату — верьте. Он просто боится.»</p>}
         {q.flags.code && !ch2 && <p>КОД ГЕРМОДВЕРИ: «КУПОЛ-67-ВОСХОД».</p>}
         {q.hvat === 'surrender' && <p>ХВАТ: отпустил нас. Сказал, что слышал запись Веры.</p>}
         {q.flags.tape2 && <p>КАССЕТА ВЕРЫ №2: «Я иду в Ржавый Брод. Если вы за мной — спросите обо мне на мосту.»</p>}
         {q.flags.veraInfo && <p>ВЕРА: была в Ржавом Броде и ушла к радиовышке «Волна». Шериф, мэр и бармен знают больше — им нужна помощь.</p>}
+        {net.letters.map(id => { const l = LETTERS.find(x => x.id === id); return l ? <p key={id}>ПИСЬМО · {l.title.toUpperCase()}: {l.body}</p> : null; })}
       </div>
     </div>
   );

@@ -13,6 +13,10 @@ const M = {
   stripe: new THREE.MeshStandardMaterial({ color: '#e8b83a', metalness: 0.2, roughness: 0.6 }),
   shell: new THREE.MeshStandardMaterial({ color: '#d9d2bd', metalness: 0.2, roughness: 0.45 }),
   brush: new THREE.MeshStandardMaterial({ color: '#3d3226', roughness: 1 }),
+  postBlue: new THREE.MeshStandardMaterial({ color: '#2e5c8a', metalness: 0.45, roughness: 0.5 }),
+  mowerGreen: new THREE.MeshStandardMaterial({ color: '#3d6e3a', metalness: 0.35, roughness: 0.55 }),
+  mowerOrange: new THREE.MeshStandardMaterial({ color: '#d66824', metalness: 0.35, roughness: 0.5 }),
+  white: new THREE.MeshStandardMaterial({ color: '#e6e2d5', metalness: 0.2, roughness: 0.5 }),
 };
 const lampMat = () => new THREE.MeshStandardMaterial({ color: '#200', emissive: '#ff3020', emissiveIntensity: 2 });
 /** Цвет лампы: свой (взломан) — зелёный, чужой — красный, спит/выключен — тусклый жёлтый */
@@ -20,7 +24,11 @@ function lampColor(ally: boolean, active: boolean) { return ally ? '#45ff7a' : a
 
 export function Robot({ id }: { id: number }) {
   const type = net.enemies.get(id)?.type ?? 'turret';
-  return type === 'turret' ? <Turret id={id} /> : <Vacuum id={id} />;
+  if (type === 'turret') return <Turret id={id} />;
+  if (type === 'postman') return <Postman id={id} />;
+  if (type === 'mower') return <Mower id={id} />;
+  if (type === 'traffic_bot') return <TrafficBot id={id} />;
+  return <Vacuum id={id} />;
 }
 
 function useHp(id: number) {
@@ -110,6 +118,98 @@ function Vacuum({ id }: { id: number }) {
         ))}
       </group>
       <HpBar id={id} hp={st.hp} dead={st.dead} ally={st.ally} y={1.3} />
+    </group>
+  );
+}
+
+/** Почтарь (А3): синий почтовый шкаф на колёсиках, жёлтая щель для писем, флажок и маячок */
+function Postman({ id }: { id: number }) {
+  const g = useRef<THREE.Group>(null!), body = useRef<THREE.Group>(null!), flag = useRef<THREE.Mesh>(null!);
+  const lamp = useMemo(lampMat, []), st = useHp(id);
+  useFrame(({ clock }, dt) => {
+    const v = net.enemies.get(id)?.view; if (!v || !g.current) return;
+    st.sync(v); g.current.position.set(v.x, 0, v.z);
+    const dead = v.state === ES.Dead;
+    body.current.rotation.y = lerpAngle(body.current.rotation.y, v.yaw, 1 - Math.exp(-dt * 8));
+    body.current.rotation.z = THREE.MathUtils.lerp(body.current.rotation.z, dead ? 1.25 : 0, 1 - Math.exp(-dt * 6));
+    if (flag.current) flag.current.rotation.x = dead ? 0 : Math.sin(clock.elapsedTime * 5) * 0.25;
+    lamp.emissive.set(dead ? '#000' : v.aim ? '#45ff7a' : '#40b8ff');
+  });
+  return (
+    <group ref={g}>
+      <group ref={body}>
+        <mesh position-y={0.62} material={M.postBlue} castShadow><boxGeometry args={[0.56, 0.84, 0.46]} /></mesh>
+        <mesh position={[0, 1.07, 0]} material={M.stripe} castShadow><boxGeometry args={[0.6, 0.08, 0.5]} /></mesh>
+        <mesh position={[0, 0.85, 0.24]} material={M.dark}><boxGeometry args={[0.38, 0.06, 0.04]} /></mesh>
+        <mesh position={[0, 1.2, 0]} material={M.body} castShadow><cylinderGeometry args={[0.14, 0.16, 0.22, 12]} /></mesh>
+        <mesh position={[0, 1.34, 0]} material={lamp}><sphereGeometry args={[0.055, 10, 8]} /></mesh>
+        <mesh ref={flag} position={[0.32, 0.95, 0]} material={M.stripe}><boxGeometry args={[0.04, 0.26, 0.14]} /></mesh>
+        {[-0.26, 0.26].map(x => <mesh key={x} position={[x, 0.14, 0]} rotation-z={Math.PI / 2} material={M.dark}><cylinderGeometry args={[0.14, 0.14, 0.1, 12]} /></mesh>)}
+      </group>
+      <HpBar id={id} hp={st.hp} dead={st.dead} ally={st.ally} y={1.55} />
+    </group>
+  );
+}
+
+/** Газонокос (А3): приземистый зелёно-оранжевый корпус, вращающийся нож снизу, выхлопная труба */
+function Mower({ id }: { id: number }) {
+  const g = useRef<THREE.Group>(null!), body = useRef<THREE.Group>(null!), blade = useRef<THREE.Mesh>(null!);
+  const lamp = useMemo(lampMat, []), st = useHp(id);
+  useFrame(({ clock }, dt) => {
+    const v = net.enemies.get(id)?.view; if (!v || !g.current) return;
+    st.sync(v); g.current.position.set(v.x, 0, v.z);
+    const dead = v.state === ES.Dead, active = v.state !== ES.Idle || v.aim;
+    body.current.rotation.y = lerpAngle(body.current.rotation.y, v.yaw, 1 - Math.exp(-dt * 9));
+    body.current.rotation.z = THREE.MathUtils.lerp(body.current.rotation.z, dead ? 1.4 : active ? Math.sin(clock.elapsedTime * 35) * 0.025 : 0, 1 - Math.exp(-dt * 6));
+    if (blade.current && !dead && active) blade.current.rotation.y += dt * 24;
+    lamp.emissive.set(dead ? '#000' : v.aim ? '#45ff7a' : active ? '#ffaa20' : '#4a4a30');
+  });
+  return (
+    <group ref={g}>
+      <group ref={body}>
+        <mesh position-y={0.28} material={M.mowerGreen} castShadow><boxGeometry args={[0.78, 0.28, 0.92]} /></mesh>
+        <mesh position={[0, 0.46, -0.08]} material={M.mowerOrange} castShadow><boxGeometry args={[0.56, 0.2, 0.58]} /></mesh>
+        <mesh position={[0.24, 0.65, -0.25]} material={M.dark}><cylinderGeometry args={[0.04, 0.05, 0.34, 8]} /></mesh>
+        <mesh position={[0, 0.62, 0.12]} material={lamp}><sphereGeometry args={[0.055, 10, 8]} /></mesh>
+        <mesh ref={blade} position-y={0.08} material={M.body}><boxGeometry args={[0.88, 0.03, 0.1]} /></mesh>
+        {[-0.4, 0.4].flatMap(x => [-0.32, 0.32].map(z => <mesh key={`${x}${z}`} position={[x, 0.12, z]} rotation-z={Math.PI / 2} material={M.dark}><cylinderGeometry args={[0.12, 0.12, 0.08, 10]} /></mesh>))}
+      </group>
+      <HpBar id={id} hp={st.hp} dead={st.dead} ally={st.ally} y={1.1} />
+    </group>
+  );
+}
+
+/** Регулировщик Жезл (А3): полосатая будка на одном колесе с машущей рукой и жезлом */
+function TrafficBot({ id }: { id: number }) {
+  const g = useRef<THREE.Group>(null!), body = useRef<THREE.Group>(null!), arm = useRef<THREE.Group>(null!);
+  const lamp = useMemo(lampMat, []), st = useHp(id);
+  useFrame(({ clock }, dt) => {
+    const v = net.enemies.get(id)?.view; if (!v || !g.current) return;
+    st.sync(v); g.current.position.set(v.x, 0, v.z);
+    const dead = v.state === ES.Dead;
+    body.current.rotation.y = lerpAngle(body.current.rotation.y, v.yaw, 1 - Math.exp(-dt * 8));
+    body.current.rotation.z = THREE.MathUtils.lerp(body.current.rotation.z, dead ? 1.35 : 0, 1 - Math.exp(-dt * 6));
+    if (arm.current && !dead) arm.current.rotation.x = -0.6 + Math.sin(clock.elapsedTime * (v.state === ES.Chase ? 11 : 3.2)) * 0.55;
+    lamp.emissive.set(dead ? '#000' : v.aim ? '#45ff7a' : v.state === ES.Chase ? '#ff2020' : '#ffb830');
+  });
+  return (
+    <group ref={g}>
+      <group ref={body}>
+        <mesh position-y={0.18} rotation-z={Math.PI / 2} material={M.dark} castShadow><cylinderGeometry args={[0.18, 0.18, 0.16, 14]} /></mesh>
+        <mesh position-y={0.42} material={M.body} castShadow><cylinderGeometry args={[0.12, 0.18, 0.36, 12]} /></mesh>
+        <mesh position-y={0.88} material={M.white} castShadow><cylinderGeometry args={[0.26, 0.22, 0.62, 16]} /></mesh>
+        <mesh position-y={0.88} material={M.dark}><cylinderGeometry args={[0.265, 0.245, 0.12, 16]} /></mesh>
+        <mesh position-y={1.3} material={M.postBlue} castShadow><sphereGeometry args={[0.22, 14, 10]} /></mesh>
+        <mesh position={[0, 1.34, 0.17]} material={M.stripe}><boxGeometry args={[0.26, 0.08, 0.08]} /></mesh>
+        <mesh position={[0, 1.54, 0]} material={lamp}><sphereGeometry args={[0.055, 10, 8]} /></mesh>
+        <group ref={arm} position={[0.3, 1.05, 0]}>
+          <mesh position={[0, -0.18, 0.12]} rotation-x={-0.6} material={M.body}><cylinderGeometry args={[0.04, 0.04, 0.42, 8]} /></mesh>
+          {/* полосатый жезл */}
+          <mesh position={[0, -0.02, 0.44]} rotation-x={Math.PI / 2} material={M.white}><cylinderGeometry args={[0.03, 0.03, 0.42, 8]} /></mesh>
+          <mesh position={[0, -0.02, 0.5]} rotation-x={Math.PI / 2} material={M.dark}><cylinderGeometry args={[0.032, 0.032, 0.12, 8]} /></mesh>
+        </group>
+      </group>
+      <HpBar id={id} hp={st.hp} dead={st.dead} ally={st.ally} y={1.85} />
     </group>
   );
 }

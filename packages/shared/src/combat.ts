@@ -63,8 +63,8 @@ export interface EnemyGun { dmg: number; rate: number; near: number; far: number
   aimT?: number }
 export interface EnemyDef { id: string; name: string; level: number; hp: number; dt: number; speed: number; reach: number; windup: number; cooldown: number; dmg: number; xp: number; aggro: number
   gun?: EnemyGun; human?: boolean
-  /** Машина (турель, робот): своя модель, без лута-сумки с человека; static — не ходит */
-  robot?: boolean; static?: boolean
+  /** Машина (турель, робот): своя модель, без лута-сумки с человека; static — не ходит; civil — довоенный гражданский робот */
+  robot?: boolean; static?: boolean; civil?: boolean
   /** Хитбокс: рост и радиус (по умолчанию человек 1,8 × 0,32); fly — летает на такой высоте */
   h?: number; r?: number; fly?: number
   /** Зверь (без лута-сумки «с человека», своя добыча); prey — не нападает, убегает; flee — доля ХП, ниже которой убегает */
@@ -89,6 +89,10 @@ export const ENEMIES: Record<string, EnemyDef> = {
     gun: { dmg: 6, rate: 3, near: 0, far: 20, acc: 0.45 } },
   // Робот-уборщик РУ-3 «Пылесос» (жилой уровень): патрулирует коридор, увидел жителя — зовёт охрану; взломанный — «пылесосит» охранников
   vacuum: { id: 'vacuum', name: 'РУ-3 «Пылесос»', level: 1, hp: 90, dt: 3, speed: 1.6, reach: 1.3, windup: 0.6, cooldown: 1.0, dmg: 9, xp: 25, aggro: 5, robot: true },
+  // гражданские роботы старого мира (А3, docs/systems/old-world-routine.md)
+  postman: { id: 'postman', name: 'Почтарь', level: 1, hp: 95, dt: 4, speed: 2.2, reach: 1.2, windup: 0.5, cooldown: 1.5, dmg: 5, xp: 20, aggro: 0, robot: true, civil: true, h: 1.3, r: 0.45 },
+  mower: { id: 'mower', name: 'Газонокос', level: 1, hp: 90, dt: 4, speed: 2.5, reach: 1.3, windup: 0.2, cooldown: 1.2, dmg: 15, xp: 25, aggro: 0, robot: true, civil: true, h: 0.75, r: 0.5 },
+  traffic_bot: { id: 'traffic_bot', name: 'Регулировщик Жезл', level: 1, hp: 115, dt: 5, speed: 4.5, reach: 1.4, windup: 0.4, cooldown: 1.4, dmg: 8, xp: 30, aggro: 0, robot: true, civil: true, h: 1.55, r: 0.45 },
   // Рейдеры пустоши (M02, пригород Солнечные Холмы): самопалы, держат 5–16 м, меткость хуже охраны
   raider: { id: 'raider', name: 'Рейдер', level: 4, hp: 50, dt: 1, speed: 3.2, reach: 1.3, windup: 0.45, cooldown: 1.2, dmg: 12, xp: 35, aggro: 32, human: true,
     gun: { dmg: 8, rate: 1.0, near: 5, far: 16, acc: 0.45 }, weapon: 'pistol10' },

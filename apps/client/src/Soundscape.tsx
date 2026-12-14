@@ -8,6 +8,7 @@ import { look } from './input';
 import { grunt } from './voice';
 import { sfx, ambience, type Sfx } from './sfx';
 import { tickGeiger, radBeep } from './geiger';
+import { updateCivilSiren } from './siren';
 
 /** Звук из точки мира */
 export function at(name: Sfx, x: number, z: number, vol = 1) {
@@ -53,7 +54,7 @@ export function Soundscape() {
     if (f.k === 'pulse' && f.by === me) sfx('pulse');
   }), []);
   useEffect(() => useUI.subscribe((s, p) => { if (s.pip !== p.pip) sfx(s.pip ? 'open' : 'close'); }), []);
-  useEffect(() => () => ambience(''), []);
+  useEffect(() => () => { ambience(''); updateCivilSiren(false, 0, 0, false); }, []);
   useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime, m = net.me, v = net.vitals;
     // шаги: звук через каждый пройденный шаг
@@ -89,6 +90,7 @@ export function Soundscape() {
       }
     }
     tickGeiger(dt, rate, lv === 4, pan);
+    updateCivilSiren(net.routine.siren, m.x, m.z, lv === 4);
     // голос браслета о радиации (не чаще раза в 30 с)
     const tier = radEffects(v.rads).tier;
     if (t - radWarnAt.current > 30) {

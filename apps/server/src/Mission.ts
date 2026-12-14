@@ -441,6 +441,7 @@ export class Mission {
     this.stat(by).kills++;
     this.ch2.onEnemyKilled(e); this.eco.onEnemyKilled(e); this.events.onEnemyKilled(e); this.wild.onEnemyKilled(e); this.towns.onEnemyKilled(e);
     if (e.def.id === 'vacuum') this.flags.vacuumGone = true;
+    this.room.routine.onEnemyKilled(e);
     if (e.def.id === 'turret' && !this.room.enemies.some(o => o.def.id === 'turret' && o.state !== ES.Dead)) this.flags.turretsGone = true;
     if (e.def.id === 'hvat' && this.stage === S.hvat) { this.hvat = 'dead'; this.say('Офицер Хват', 'Смотритель… соврал… и мне…'); this.setStage(S.door); }
   }

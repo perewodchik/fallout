@@ -6,6 +6,7 @@ import { Garage } from './Garage.ts';
 import { Base } from './Base.ts';
 import { Lisa } from './Lisa.ts';
 import { KlodCrew } from './Klod.ts';
+import { Routine } from './Routine.ts';
 import { updateBeast } from './Fauna.ts';
 import { fileURLToPath } from 'node:url';
 import { MAX_PLAYERS, SERVER_HZ, SNAP_HZ, MAX_INPUTS_PER_TICK, INPUT_DT, TRIM_COLORS, WORLD, step, spawnState, sanitize, animOf, pushOut, shove,
@@ -104,6 +105,7 @@ export class WorldRoom extends Room {
   get pals(): Lisa[] { return [this.mission?.lisa, this.klod?.body].filter(Boolean) as Lisa[]; }
   garage = new Garage(this);
   base = new Base(this);
+  routine = new Routine(this);
   static urls: string[] = [];
   /** Папка сохранений хоста (SAVE_DIR, по умолчанию apps/server/saves); null — без сохранений (тесты, NO_SAVE=1) */
   static saveDir: string | null = process.env.NO_SAVE ? null : process.env.SAVE_DIR || fileURLToPath(new URL('../saves', import.meta.url));
@@ -145,6 +147,7 @@ export class WorldRoom extends Room {
       if (p && msg?.give) this.give(p, msg.give, 'отладка');
       if (p && typeof msg?.rads === 'number') this.setRads(p, msg.rads);
       if (typeof msg?.time === 'number') this.setWorldTime(msg.time);
+      if (msg?.siren) this.routine.startSiren(typeof msg.siren === 'number' ? msg.siren : 60);
       if (p && msg?.down && p.state === PS.Ok) { p.hp = 1; p.state = PS.Ok; const g = GOD; if (!g) this.hurt(p, 9999, -1); else { p.hp = 0; p.state = PS.Down; p.timer = DOWN_TIME; this.fx.push({ k: 'down', id: p.id }); } } });
     this.onMessage('use', (client: Client, msg: any) => later(() => {
       const p = this.players.get(client.sessionId); if (!p || !this.mission) return;
@@ -224,6 +227,7 @@ export class WorldRoom extends Room {
     if (this.mission) { client.send('quest', this.mission.state()); if (this.mission.hack) { const { password, ...pub } = this.mission.hack; client.send('hack', pub); } }
     client.send('base', this.base.full()); if (this.klod) client.send('klod', this.klod.msg());
     client.send('clock', this.clockMsg());
+    this.routine.sendSync((t, d) => client.send(t, d));
     this.sendInv(p); client.send('drops', { d: this.drops.map(d => [d.id, r2(d.x), r2(d.z)]) });
     this.sendRoster(note);
     console.log(`[мир] вошёл ${name} (${client.sessionId}), игроков: ${this.players.size}`);
@@ -240,6 +244,7 @@ export class WorldRoom extends Room {
     const p = this.players.get(client.sessionId); if (!p) return;
     p.offline = false; p.client = client; p.queue.length = 0; client.send('base', this.base.full()); if (this.klod) client.send('klod', this.klod.msg());
     client.send('clock', this.clockMsg());
+    this.routine.sendSync((t, d) => client.send(t, d));
     if (this.mission) { client.send('quest', this.mission.state()); if (this.mission.hack) { const { password, ...pub } = this.mission.hack; client.send('hack', pub); } }
     this.sendInv(p); client.send('drops', { d: this.drops.map(d => [d.id, r2(d.x), r2(d.z)]) });
     this.sendRoster(`${p.name}: снова на связи`); console.log(`[мир] вернулся ${p.name}`);
@@ -734,7 +739,10 @@ export class WorldRoom extends Room {
         continue;
       }
       if (e.ally) { this.updateAlly(e); continue; }
+      if (e.def.civil) continue;
       if (e.def.id === 'vacuum') { this.updateVacuum(e); continue; }
+      // сирена в полдень: гули на поверхности замирают на 60 с и смотрят вверх
+      if (this.routine.sirenT > 0 && e.def.id === 'ghoul' && levelAt(e.x) === 4) { e.state = ES.Idle; e.target = ''; continue; }
       if (e.def.beast && updateBeast(this, e, targets)) continue;   // звери: олени убегают, раненые псы удирают
       // цель — ближайший стоящий на ногах: лежачих не добивают (у напарника есть шанс поднять)
       let tgt: Target | null = null, dist = Infinity;
@@ -787,7 +795,7 @@ export class WorldRoom extends Room {
     const g = e.def.gun, range = e.def.static ? g!.far : 14;
     let foe: Enemy | null = null, fd = Infinity;
     for (const o of this.enemies) {
-      if (o === e || o.ally || o.state === ES.Dead || o.passive || o.leaving || o.def.robot || levelAt(o.x) !== levelAt(e.x)) continue;
+      if (o === e || o.ally || o.state === ES.Dead || o.passive || o.leaving || o.def.robot || o.def.civil || levelAt(o.x) !== levelAt(e.x)) continue;
       const d = Math.hypot(o.x - e.x, o.z - e.z);
       if (d < fd && d < range && (!e.def.static || this.los(e.x, e.z, o.x, o.z))) { fd = d; foe = o; }
     }
@@ -909,6 +917,7 @@ export class WorldRoom extends Room {
     this.updateEnemies();
     this.updateNades();
     this.mission?.update();
+    this.routine.update();
     this.klod?.update(DT);
     this.base.update(DT);
     if (this.fx.length) { const fx = this.fx; this.fx = []; later(() => this.broadcast('fx', { fx })); }
@@ -920,7 +929,10 @@ export class WorldRoom extends Room {
       snap.p.push([p.id, r3(p.s.x), r3(p.s.y), r3(p.s.z), r3(p.s.yaw), animOf(p.s.vx, p.s.vz, p.s.ground, p.crouch), r3(p.s.vx), r3(p.s.vy), r3(p.s.vz), p.s.ground ? 1 : 0,
         r2(p.hp / p.baseMaxHp), p.state, p.ammo, p.reloadT > 0 ? 1 : 0, r2(p.revive / REVIVE_TIME), Math.ceil(p.timer), p.aim ? 1 : 0, r2(p.ap / p.apMax), p.inv.nade ?? 0, p.pulse ? 1 : 0, p.carriedBy ? 1 : 0, p.carrying ? 1 : 0, p.use ? (p.use.hold ? r2(Math.min(1, p.use.t / p.use.hold)) : 1) : 0, armed(p) ? WEAPON_IDS.indexOf(p.weapon) + 1 : 0, r3(p.rads / RAD_MAX), rfl]);
     }
-    for (const e of this.enemies) snap.e.push((e.ally ? [e.id, e.def.id, r3(e.x), r3(e.z), r3(e.yaw), e.state, r2(e.hp / e.maxHp), 1] : [e.id, e.def.id, r3(e.x), r3(e.z), r3(e.yaw), e.state, r2(e.hp / e.maxHp)]) as SnapEnemy);
+    for (const e of this.enemies) {
+      const fl = (e.ally ? 1 : 0) | (this.routine.sirenT > 0 && e.def.id === 'ghoul' && levelAt(e.x) === 4 ? 2 : 0);
+      snap.e.push((fl ? [e.id, e.def.id, r3(e.x), r3(e.z), r3(e.yaw), e.state, r2(e.hp / e.maxHp), fl] : [e.id, e.def.id, r3(e.x), r3(e.z), r3(e.yaw), e.state, r2(e.hp / e.maxHp)]) as SnapEnemy);
+    }
     const l = this.mission?.lisa;
     if (l) snap.l = [r3(l.s.x), r3(l.s.y), r3(l.s.z), r3(l.s.yaw), l.anim(), l.state, r2(l.hp / l.maxHp), r2(l.revive / REVIVE_TIME)];
     const k = this.klod?.body; if (k) snap.k = [r3(k.s.x), r3(k.s.y), r3(k.s.z), r3(k.s.yaw), k.anim(), k.state, r2(k.hp / k.maxHp), r2(k.revive / REVIVE_TIME), k.aimT > 0 ? 1 : 0];

@@ -35,6 +35,7 @@ function waveLines(): string[] {
   if (q.ev) news.push(`Срочно с дороги: ${EVENTS[q.ev.kind].name.toLowerCase()}. ${EVENTS[q.ev.kind].radio}`);
   const chat = [
     'Это Кривой Лёня, Волна Пустоши. Если вы меня слышите — вы живы. Поздравляю, это уже немало.',
+    'Сирена отвыла — значит, мы ещё живы. Пора снова в путь.',
     'Совет дня: не пейте из реки Медянки. Совет дня номер два: не ешьте то, что пьёт из реки Медянки.',
     `На доске заказов Брода — работа: ${JOBS.map(j => j.title.split(':').pop()!.trim().toLowerCase()).slice(0, 3).join(', ')}. Крышки сами себя не заработают.`,
     'А сейчас — музыка. Её написал мой сосед. Сосед — это я.',
@@ -92,7 +93,7 @@ export function Radio() {
   useEffect(() => { if (st) start(st, clean); else stop(); return () => stop(); }, [st]);
   useEffect(() => { if (!st) return; const t = setInterval(() => setLine(n => n + 1), 11000); return () => clearInterval(t); }, [st]);
   if (!st) return null;
-  const ok = clean(), lines = st === 'dome' ? DOME : waveLines();
+  const ok = clean(), lines = st === 'dome' ? (net.routine.siren ? ['Это проверка системы оповещения. Это только проверка. Оставайтесь на местах.'] : DOME) : waveLines();
   return (
     <div className="panel radio">
       <b>{STATIONS.find(s => s[0] === st)![1]}</b> <span className="muted">· <kbd>N</kbd>{st === 'dome' ? 'след. станция' : 'выключить'}</span>

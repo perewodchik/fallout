@@ -5,6 +5,7 @@
 // Вид — apps/client/src/Places.tsx; кражи и розыск — apps/server/src/Towns.ts. Документы — docs/locations/*.md, docs/systems/crime.md
 import { S } from './stages.ts';
 import { RAD_SPOTS } from './rad.ts';
+import { MAILBOXES, POSTMAN_BOOTH, MOWER_RECT, TRAFFIC_POS } from './routine.ts';
 import type { Box, BoxKind } from './world.ts';
 import type { Interactable, Npc, NpcLook, DlgNode } from './mission.ts';
 import type { Container } from './items.ts';
@@ -233,6 +234,11 @@ export const PLACE_INTERACT: PlaceUse[] = [
   { id: 'wish_well', name: 'Бросить крышку в колодец', x: 325, z: 114.6, r: 1.4, hold: 1, stages: SURF_ST, place: true },
   // светящиеся лужи: набрать грязной воды во флягу (А1)
   ...RAD_SPOTS.filter(s => s.kind === 'puddle').map(s => ({ id: `puddle_${s.id}`, name: 'Набрать грязной воды', x: s.x, z: s.z, r: 2.2, hold: 1.2, stages: SURF_ST, place: true })),
+  // почтовые ящики Солнечных Холмов и гражданские роботы (А3)
+  ...MAILBOXES.map(m => ({ id: m.id, name: m.label, x: m.x, z: m.z, r: 1.6, hold: 0.8, stages: SURF_ST, place: true })),
+  { id: 'bot_postman', name: 'Почтарь (переговорить / взлом)', x: POSTMAN_BOOTH[0], z: POSTMAN_BOOTH[1], r: 2.2, hold: 1.5, skill: ['Наука', 30], hack: true, fallback: { hold: 0.6, label: 'Распишитесь в получении', alarm: false }, stages: SURF_ST, place: true },
+  { id: 'bot_mower', name: 'Газонокос (взлом: режим изгороди)', x: MOWER_RECT.x0 + 4, z: MOWER_RECT.z0 + 2, r: 2.2, hold: 1.5, skill: ['Наука', 25], hack: true, stages: SURF_ST, place: true },
+  { id: 'bot_traffic', name: 'Регулировщик Жезл (взлом / спор)', x: TRAFFIC_POS[0], z: TRAFFIC_POS[1], r: 2.4, hold: 1.5, skill: ['Наука', 35], hack: true, fallback: { hold: 0.8, label: 'Оспорить штраф (Красноречие 35)', alarm: false }, stages: SURF_ST, place: true },
 ];
 
 /** Что лежит в карманах (у каждого игрока — своя попытка) */

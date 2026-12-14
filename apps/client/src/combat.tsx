@@ -156,6 +156,7 @@ function Enemy({ id }: { id: number }) {
       if (clip === 'jog') ch.speed(THREE.MathUtils.clamp(speed.current / 3.4, 0.6, 1.3)); if (clip === 'walk') ch.speed(THREE.MathUtils.clamp(speed.current / 1.5, 0.6, 1.4));
     }
     ch.update(dt);
+    if (v.frozen && ch.head) ch.head.rotation.x -= 0.55;   // сирена в полдень: гули замирают и смотрят в небо
     ch.root.rotation.y = lerpAngle(ch.root.rotation.y, v.yaw, 1 - Math.exp(-dt * 10));
     // блик прицела снайпера: мигает, пока он целится — время уйти за укрытие
     const gl = performance.now() < glintUntil.current && v.state !== ES.Dead; glint.visible = gl;

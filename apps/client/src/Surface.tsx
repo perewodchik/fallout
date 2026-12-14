@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
-import { inZone, RAMPS, PARKING, WORLD, SURF, ROAD, HOUSES, HOUSE_HALF, RIVER, DECK, BARGES, SALOON, NPCS, SKIN_TONES, PATHS, PLACES, CH1_LAST, RAD_SPOTS, levelAt, type Box, type Look, type Npc } from '@db/shared';
+import { inZone, RAMPS, PARKING, WORLD, SURF, ROAD, HOUSES, HOUSE_HALF, RIVER, DECK, BARGES, SALOON, NPCS, SKIN_TONES, PATHS, PLACES, CH1_LAST, RAD_SPOTS, SIREN_MASTS, MAILBOXES, POSTMAN_BOOTH, TRAFFIC_POS, STOPPED_CLOCK_SPOTS, SERVER_HZ, trafficState, levelAt, type Box, type Look, type Npc } from '@db/shared';
 import { net } from './net';
 import { meterBox, pbr } from './pbr';
 import { BaseView, Station } from './baseView';
@@ -579,6 +579,134 @@ function RadSpots() {
   );
 }
 
+/** Мир, который не знает, что умер (А3): мачты сирены, почтовые ящики, светофор, часы 9:47, расписание */
+function OldWorldRoutine() {
+  const sirenBeacons = useRef<THREE.MeshStandardMaterial[]>([]);
+  const lightMats = useMemo(() => ({
+    red: new THREE.MeshStandardMaterial({ color: '#300', emissive: '#ff2418', emissiveIntensity: 0 }),
+    yellow: new THREE.MeshStandardMaterial({ color: '#320', emissive: '#ffbe20', emissiveIntensity: 0 }),
+    green: new THREE.MeshStandardMaterial({ color: '#031', emissive: '#28ff58', emissiveIntensity: 0 }),
+  }), []);
+  const tvMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#111618', emissive: '#68b8ff', emissiveIntensity: 0 }), []);
+  const nightLampMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#fff0c8', emissive: '#ffcf7a', emissiveIntensity: 0 }), []);
+  const flickLampMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#fff0c8', emissive: '#ffcf7a', emissiveIntensity: 0 }), []);
+  const garageRef = useRef<THREE.Mesh>(null!);
+  const sprayRef = useRef<THREE.Group>(null!);
+  const clockFace = useMemo(() => {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 128; const g = c.getContext('2d')!;
+    g.fillStyle = '#e8dfc8'; g.beginPath(); g.arc(64, 64, 60, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#3a3228'; g.lineWidth = 6; g.stroke();
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      g.beginPath(); g.moveTo(64 + Math.sin(a) * 46, 64 - Math.cos(a) * 46); g.lineTo(64 + Math.sin(a) * 54, 64 - Math.cos(a) * 54); g.lineWidth = i % 3 === 0 ? 4 : 2; g.stroke();
+    }
+    // стрелки навеки застыли на 9:47
+    const hAng = ((9 + 47 / 60) / 12) * Math.PI * 2, mAng = (47 / 60) * Math.PI * 2;
+    g.strokeStyle = '#181410'; g.lineWidth = 5; g.beginPath(); g.moveTo(64, 64); g.lineTo(64 + Math.sin(hAng) * 32, 64 - Math.cos(hAng) * 32); g.stroke();
+    g.lineWidth = 3; g.beginPath(); g.moveTo(64, 64); g.lineTo(64 + Math.sin(mAng) * 46, 64 - Math.cos(mAng) * 46); g.stroke();
+    g.fillStyle = '#8a2a1e'; g.beginPath(); g.arc(64, 64, 4, 0, Math.PI * 2); g.fill();
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  }, []);
+
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime, rt = net.routine;
+    // маяки мачт сирены
+    const sGlow = rt.siren ? 1.5 + Math.sin(t * 7) * 1.2 : 0;
+    for (const m of sirenBeacons.current) if (m) m.emissiveIntensity = sGlow;
+    // светофор (90 с цикл)
+    const tc = trafficState(net.stats.tick / SERVER_HZ);
+    lightMats.red.emissiveIntensity = tc === 'red' ? 3 : 0;
+    lightMats.yellow.emissiveIntensity = tc === 'yellow' ? 3 : 0;
+    lightMats.green.emissiveIntensity = tc === 'green' ? 3 : 0;
+    // вечерний телевизор в доме №12
+    tvMat.emissiveIntensity = rt.tv ? 1.4 + Math.sin(t * 17) * 0.35 : 0;
+    // ночные уличные фонари (3 из 8, один мигает)
+    nightLampMat.emissiveIntensity = rt.lamps ? 2.2 : 0;
+    flickLampMat.emissiveIntensity = rt.lamps ? (Math.sin(t * 19) * Math.sin(t * 7.3) > -0.35 ? 2.0 : 0.15) : 0;
+    // ворота гаража дома №14
+    if (garageRef.current) {
+      const open = rt.garage ? (Math.sin(t * 0.45) * 0.5 + 0.5) : 0;
+      garageRef.current.position.y = 1.2 + open * 1.65;
+    }
+    // разбрызгиватели на газонах (06:00)
+    if (sprayRef.current) {
+      sprayRef.current.visible = rt.sprinklers;
+      if (rt.sprinklers) sprayRef.current.rotation.y = t * 1.6;
+    }
+  });
+
+  return (
+    <group>
+      {/* 3 мачты-громкоговорителя гражданской обороны */}
+      {SIREN_MASTS.map(([x, z], i) => (
+        <group key={`siren-${i}`} position={[x, 0, z]}>
+          <mesh position-y={4.5} material={M.rust()} castShadow><cylinderGeometry args={[0.1, 0.18, 9, 8]} /></mesh>
+          <mesh position-y={8.4} material={M.plate()}><cylinderGeometry args={[0.32, 0.32, 0.25, 10]} /></mesh>
+          {[0, 2.1, 4.2].map((a, j) => (
+            <mesh key={j} position={[Math.sin(a) * 0.45, 8.65, Math.cos(a) * 0.45]} rotation={[Math.PI / 2, 0, -a]} material={M.rust()} castShadow>
+              <coneGeometry args={[0.26, 0.65, 10, 1, true]} />
+            </mesh>
+          ))}
+          <mesh position-y={9.15}><sphereGeometry args={[0.14, 10, 8]} />
+            <meshStandardMaterial ref={el => { if (el) sirenBeacons.current[i] = el; }} color="#401010" emissive="#ff3020" emissiveIntensity={0} />
+          </mesh>
+        </group>
+      ))}
+      {/* почтовые ящики Солнечных Холмов и будка Почтаря */}
+      {MAILBOXES.map(m => (
+        <group key={m.id} position={[m.x, 0, m.z]}>
+          <mesh position-y={0.55} material={M.planks()} castShadow><boxGeometry args={[0.09, 1.1, 0.09]} /></mesh>
+          <mesh position-y={1.16} material={M.shutter(m.house === 0 ? '#2e5c8a' : '#8c4a38')} castShadow><boxGeometry args={[0.26, 0.22, 0.44]} /></mesh>
+          <mesh position={[0.15, 1.24, 0.05]} material={M.shutter('#d84a32')}><boxGeometry args={[0.03, 0.16, 0.08]} /></mesh>
+        </group>
+      ))}
+      <group position={[POSTMAN_BOOTH[0], 0, POSTMAN_BOOTH[1]]}>
+        <mesh position-y={0.95} material={M.shutter('#2e5c8a')} castShadow><boxGeometry args={[1.3, 1.9, 0.12]} /></mesh>
+        <mesh position={[0, 1.92, 0.55]} material={M.rust()} castShadow><boxGeometry args={[1.5, 0.1, 1.3]} /></mesh>
+        <Sign text="ПОЧТА" pos={[0, 1.65, 0.1]} w={1.0} color="#ffd86a" />
+      </group>
+      {/* светофор на перекрёстке шоссе №7 */}
+      <group position={[TRAFFIC_POS[0] + 1.8, 0, TRAFFIC_POS[1] - 1.2]}>
+        <mesh position-y={2.4} material={M.rust()} castShadow><cylinderGeometry args={[0.08, 0.11, 4.8, 8]} /></mesh>
+        <mesh position={[-0.9, 4.5, 0]} rotation-z={Math.PI / 2} material={M.rust()}><cylinderGeometry args={[0.06, 0.06, 2.0, 8]} /></mesh>
+        <mesh position={[-1.6, 4.1, 0]} material={M.plate()} castShadow><boxGeometry args={[0.38, 1.05, 0.32]} /></mesh>
+        <mesh position={[-1.6, 4.42, 0.17]} material={lightMats.red}><circleGeometry args={[0.11, 12]} /></mesh>
+        <mesh position={[-1.6, 4.1, 0.17]} material={lightMats.yellow}><circleGeometry args={[0.11, 12]} /></mesh>
+        <mesh position={[-1.6, 3.78, 0.17]} material={lightMats.green}><circleGeometry args={[0.11, 12]} /></mesh>
+      </group>
+      {/* остановившиеся часы 9:47 */}
+      {STOPPED_CLOCK_SPOTS.map((c, i) => (
+        <mesh key={`clk-${i}`} position={[c.x, c.y, c.z]} rotation-y={c.ry}>
+          <circleGeometry args={[0.28, 20]} />
+          <meshStandardMaterial map={clockFace} roughness={0.6} />
+        </mesh>
+      ))}
+      {/* ворота гаража дома №14 (поднимаются в 07:00 и 19:00) */}
+      <mesh ref={garageRef} position={[454.8, 1.2, 85.2]} material={M.shutter('#a9bccb')} castShadow>
+        <boxGeometry args={[2.6, 2.2, 0.14]} />
+      </mesh>
+      {/* вечерний телевизор в доме №12 (светится в 18:00) */}
+      <group position={[430, 0.85, 76.5]}>
+        <mesh material={M.planks()} castShadow><boxGeometry args={[0.9, 0.65, 0.55]} /></mesh>
+        <mesh position={[0, 0.04, 0.285]} material={tvMat}><planeGeometry args={[0.62, 0.44]} /></mesh>
+      </group>
+      {/* ночные фонари Солнечных Холмов (3 из 8, один мигает) */}
+      <mesh position={[425, 3.9, 90.5]} material={nightLampMat}><sphereGeometry args={[0.2, 8, 6]} /></mesh>
+      <mesh position={[455, 3.9, 90.5]} material={flickLampMat}><sphereGeometry args={[0.2, 8, 6]} /></mesh>
+      <mesh position={[485, 3.9, 90.5]} material={nightLampMat}><sphereGeometry args={[0.2, 8, 6]} /></mesh>
+      {/* разбрызгиватели на газонах (06:00: облачка пыли + 1 ржавая струя) */}
+      <group ref={sprayRef} visible={false}>
+        {[[430, 86], [450, 86], [470, 86], [430, 104], [450, 104], [490, 104]].map(([x, z], i) => (
+          <mesh key={i} position={[x, 0.45, z]} raycast={() => null}>
+            <coneGeometry args={[i === 1 ? 0.9 : 1.4, 1.0, 10, 1, true]} />
+            <meshBasicMaterial color={i === 1 ? '#b8683a' : '#cbbca0'} transparent opacity={0.35} side={THREE.DoubleSide} depthWrite={false} />
+          </mesh>
+        ))}
+      </group>
+    </group>
+  );
+}
+
 export function Surface() {
   return (
     <group name="surface">
@@ -592,6 +720,7 @@ export function Surface() {
       <CaveMouth />
       <Props />
       <RadSpots />
+      <OldWorldRoutine />
       <HubLights />
       <SurfaceNpcs />
       <EventProp />

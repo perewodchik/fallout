@@ -3,6 +3,7 @@ import type { Input } from './movement.ts';
 import type { Look, Profile } from './profile.ts';
 import type { SnapCar } from './vehicles.ts';
 import type { JobState, EventKind, Mods } from './economy.ts';
+import type { RoutineKind } from './routine.ts';
 export type Anim = 'idle' | 'walk' | 'run' | 'crouch' | 'jump';
 /** Клиент → сервер. При входе: joinOrCreate(ROOM, JoinOptions) */
 export interface JoinOptions { name: string; look: Look; profile: Profile; /** ключ сохранения жителя у хоста */ heroId?: string }
@@ -42,6 +43,10 @@ export interface MsgQuest { stage: number; flags: Record<string, boolean>; hvat:
 export interface MsgEvent { kind: EventKind; name: string; x: number; z: number; t: number }
 /** 'clock' — часы долины (А2): минуты суток 0–1440, день (1+), текущая скорость (игр. мин/с) */
 export interface MsgClock { t: number; day: number; rate: number }
+/** 'routine' — расписание старого мира (А3): сирена, разбрызгиватели, гараж, ТВ, фонари, письма */
+export interface MsgRoutine { kind: RoutineKind; active: boolean; left?: number; text?: string }
+/** 'letters' — прочитанные довоенные письма игрока/отряда */
+export interface MsgLetters { ids: string[] }
 /** 'shop' — только покупателю: запас и касса торговца, скидка (спасли караван) */
 export interface MsgShop { id: string; items: Record<string, number>; caps: number; disc: number }
 /** 'panel' — только владельцу: открыть окно торговли, доски или верстака (по E) */

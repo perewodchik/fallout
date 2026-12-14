@@ -70,6 +70,8 @@ export const ITEMS: Record<string, ItemDef> = {
   barn_key: { id: 'barn_key', name: 'Ключ от амбара', cat: 'key', w: 0, price: 0, desc: 'Ключ старосты Агафьи от амбара Сухого Ключа. Она носит его в кармане фартука.' },
   safe_key: { id: 'safe_key', name: 'Ключ от сейфа Головы', cat: 'key', w: 0, price: 0, desc: 'Голова Гайка трогает его, когда врёт.' },
   honey: { id: 'honey', name: 'Мёд пасечника', cat: 'aid', w: 0.4, price: 22, desc: '+35 ХП за 6 с. Пчёлы радиоактивные, мёд — нет. Почти.', heal: 35, healTime: 6 },
+  prewar_letter: { id: 'prewar_letter', name: 'Довоенное письмо', cat: 'key', w: 0, price: 0, desc: 'Свежедоставленное Почтарём письмо из прошлого века. Записи — во вкладке ДАННЫЕ.' },
+  prewar_fine: { id: 'prewar_fine', name: 'Штраф $25 (довоенный)', cat: 'junk', w: 0, price: 0, desc: 'Квитанция от регулировщика Жезла за проезд на красный. Бумага хрустит, как новая.' },
   elec: { id: 'elec', name: 'Электроника', cat: 'part', w: 0.1, price: 10, desc: 'Компонент для крафта.' },
 };
 export const CAT_NAMES: Record<ItemCat, string> = { weapon: 'Оружие', aid: 'Помощь', ammo: 'Патроны', junk: 'Хлам', part: 'Компоненты', key: 'Ключевое', money: 'Деньги' };
@@ -113,6 +115,9 @@ export const LOOT_TABLES: Record<string, LootRoll[]> = {
   tireking: [{ item: 'king_key', chance: 1, count: [1, 1] }, { item: 'caps', chance: 1, count: [80, 120] }, { item: 'shotgun', chance: 1, count: [1, 1] }, { item: 'shell12', chance: 1, count: [16, 24] }, { item: 'stim', chance: 1, count: [2, 2] }],
   convoy_trader: [{ item: 'caps', chance: 1, count: [60, 120] }, { item: 'ammo44', chance: 1, count: [12, 18] }, { item: 'chem', chance: 1, count: [2, 4] }, { item: 'elec', chance: 0.6, count: [1, 2] }, { item: 'stim', chance: 0.6, count: [1, 2] }],
   convoy_guard: [{ item: 'caps', chance: 1, count: [10, 25] }, { item: 'ammo10', chance: 1, count: [20, 30] }, { item: 'smg', chance: 0.25, count: [1, 1] }],
+  postman: [{ item: 'steel', chance: 1, count: [2, 3] }, { item: 'spring', chance: 1, count: [2, 3] }, { item: 'caps', chance: 1, count: [30, 30] }],
+  mower: [{ item: 'steel', chance: 1, count: [2, 4] }, { item: 'spring', chance: 1, count: [1, 2] }, { item: 'elec', chance: 0.7, count: [1, 1] }],
+  traffic_bot: [{ item: 'steel', chance: 1, count: [3, 4] }, { item: 'elec', chance: 1, count: [1, 2] }, { item: 'servo', chance: 0.8, count: [1, 1] }],
 };
 export function rollLoot(table: string, rnd = Math.random): Inv {
   const out: Inv = {};
