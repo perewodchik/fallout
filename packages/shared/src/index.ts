@@ -7,3 +7,4 @@ export * from './combat.ts';
 export * from './mission.ts';
 export * from './items.ts';
 export * from './hack.ts';
+export * from './gost.ts';

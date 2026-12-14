@@ -278,3 +278,17 @@ input[type=range] { width: 100%; height: 18px; margin: 0; accent-color: var(--ac
 .give { display: flex; flex-wrap: wrap; gap: 8px; }
 .nametag.npc { border-color: #8fb3c9; color: #dfe9ef; }
 body.modal .nametag, body.modal .ehp, body.modal .pulsebox { display: none; }
+/* пролог M00: реплика наставника в редакторе, тест Г.О.С.Т., сцены дня рождения */
+.npcline { position: absolute; left: 50%; transform: translateX(-50%); top: 58px; max-width: 560px; padding: 6px 12px; font-size: 13px; color: #e6d9c0; background: rgba(10,14,16,.72); border: 1px solid var(--line2); pointer-events: none; text-align: center; }
+.npcline b { color: var(--acc); font-weight: 600; }
+.gostq { margin: 8px 12px; font: 500 15px/1.35 var(--h); color: #f0e6cf; }
+.pad { padding: 8px 12px; }
+.prologue { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(ellipse at 50% 40%, #3b3220 0%, #14110c 70%); cursor: pointer; user-select: none; }
+.prologue.night { background: radial-gradient(ellipse at 50% 40%, #2a0d0a 0%, #070606 70%); }
+.plcard { max-width: 720px; padding: 28px 34px; border: 1px solid var(--line); background: rgba(8,10,12,.7); animation: plIn .5s ease-out; }
+@keyframes plIn { from { opacity: 0; transform: translateY(10px); } }
+.plplace { font: 600 12px var(--h); letter-spacing: .25em; text-transform: uppercase; color: var(--acc); margin-bottom: 12px; }
+.plwho { font: 600 16px var(--h); color: var(--acc2); margin-bottom: 4px; }
+.pltext { font: 400 19px/1.5 var(--b); color: #efe5cf; }
+.plhint { margin-top: 16px; padding-top: 10px; border-top: 1px solid var(--line2); font-size: 13px; color: var(--mut); }
+.plfoot { position: fixed; bottom: 18px; left: 24px; right: 24px; display: flex; justify-content: space-between; font-size: 12px; color: var(--mut); }

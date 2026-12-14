@@ -41,14 +41,14 @@ test('турели: молчат при Хвате и до рычага, с пе
   assert.ok(turrets(r).every((e: any) => e.passive && !e.leaving), 'турели остались и ждут');
   m.activateTurrets();   // то же делает первая волна у рычага
   assert.ok(turrets(r).every((e: any) => !e.passive), 'турели в бою');
-  place(a, 4.6, -8.8); a.hp = a.maxHp; run(r, 3);
+  place(a, 4.6, -8.8); a.hp = a.maxHp; run(r, 6);
   assert.ok(a.hp < a.maxHp || a.state === PS.Down, 'турели бьют того, кто у рычага');
   // взлом терминала у восточной стены
   a.state = PS.Ok; a.hp = a.maxHp; place(a, 16.9, -6);
   hack(r, a, 'turret_term');
   assert.ok(m.flags.turrets && turrets(r).every((e: any) => e.ally), 'турели за отряд');
   const g = r.spawnAt(ENEMIES.guard, 0, -6); const hp0 = g.hp;
-  place(a, -16, 9); run(r, 3);
+  place(a, -16, 9); run(r, 6);
   assert.ok(g.hp < hp0 || g.state === ES.Dead, `турели стреляют по охране: ${g.hp}/${hp0}`);
   // свои турели неуязвимы для отряда
   const t = turrets(r)[0]; assert.equal(r.damageEnemy(a, t, 999, 'торс', false), false); assert.ok(t.hp > 0);

@@ -4,24 +4,41 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { SKIN_TONES, HAIR_COLORS, TRIM_COLORS, SUITS, HAIRSTYLES, STATS, SKILLS, BACKGROUNDS, STAT_MIN, STAT_MAX, TAGS,
-  freePoints, skillValue, derived, randomLook, randomProfile, type Look, type Profile } from '@db/shared';
+  freePoints, skillValue, derived, randomLook, randomProfile, GOST, GOST_TEACHER, gostResult, gostVerdict, type Look, type Profile } from '@db/shared';
 import { useHero } from './hero';
 import { useUI } from './store';
 import { useCharacter } from './char/useCharacter';
 import { join } from './join';
 
-type Tab = 'body' | 'hair' | 'suit' | 'stats' | 'skills' | 'bg';
-const TABS: [Tab, string][] = [['body', 'ТЕЛО'], ['hair', 'ВОЛОСЫ'], ['suit', 'КОМБИНЕЗОН'], ['stats', 'ПРОФИЛЬ'], ['skills', 'НАВЫКИ'], ['bg', 'ПРЕДЫСТОРИЯ']];
+type Tab = 'body' | 'hair' | 'suit' | 'stats' | 'gost' | 'skills' | 'bg';
+const TABS: [Tab, string][] = [['body', 'ТЕЛО'], ['hair', 'ВОЛОСЫ'], ['suit', 'КОМБИНЕЗОН'], ['stats', 'ПРОФИЛЬ'], ['gost', 'ТЕСТ Г.О.С.Т.'], ['skills', 'НАВЫКИ'], ['bg', 'ПРЕДЫСТОРИЯ']];
+/** Пролог M00: редактор — это «воспоминания» выпускника. Сцена и реплика наставника для каждой вкладки */
+const SCENES: Record<Tab, [string, string, string]> = {
+  body: ['медотсек · осмотр', 'Доктор Мирский', 'Ну-с, проверим, как вы выросли. Повернитесь. Ещё. Прекрасно — девятнадцать лет под землёй вам к лицу.'],
+  hair: ['медотсек · осмотр', 'Доктор Мирский', 'Причёска — единственное, что в убежище можно выбрать без заявления в трёх экземплярах.'],
+  suit: ['медотсек · осмотр', 'Доктор Мирский', 'Комбинезон по размеру? Цвет окантовки — ваш: по нему вас найдут… в списках, разумеется.'],
+  stats: ['спортзал · ПРОФИЛЬ', 'Тренер Кузьма', 'Семь тренажёров — семь характеристик! Гиря — сила, бинокль — восприятие, эспандер — ловкость. Очки не оставлять!'],
+  gost: ['класс · тест Г.О.С.Т.', GOST_TEACHER, 'Гражданский Оценочный Стандартный Тест. Шесть ситуаций, честные ответы. Списывать у соседа бесполезно — у него другой вариант.'],
+  skills: ['класс · профильные навыки', GOST_TEACHER, 'Тест подсказал, кем вам быть. Купол-Строй разрешает не согласиться. Один раз.'],
+  bg: ['атриум · личное дело', 'Смотритель', 'Ваше личное дело. Я лично прочитал каждое. Ну, почти каждое.'],
+};
+const PROLOGUE_KEY = (id: string) => `db.prologue.${id}`;
 const POSES: [string, string][] = [['idle', 'Стоит'], ['pistolIdle', 'Стойка'], ['dance', 'Танец'], ['talk', 'Болтает']];
 
 export function Editor() {
   const [tab, setTab] = useState<Tab>('body');
   const [pose, setPose] = useState('idle');
-  const { look, profile, name, setLook, setProfile, setName, save, saved } = useHero();
+  const { look, profile, name, setLook, setProfile, setName, save, saved, heroId } = useHero();
   const { connecting, error, set } = useUI();
   const free = freePoints(profile), tagsOk = profile.tags.length === TAGS;
   const problem = free > 0 ? `Распределите очки ПРОФИЛЯ: осталось ${free}` : free < 0 ? `Перерасход очков ПРОФИЛЯ: ${-free}` : !tagsOk ? `Выберите ${TAGS} профильных навыка (сейчас ${profile.tags.length})` : '';
-  const go = async () => { if (problem) { setTab(free ? 'stats' : 'skills'); return; } save(); await join(); };
+  // первый раз — сцена дня рождения и ночь в серверной (пролог M00), потом побег; повторно — сразу в игру
+  const go = async () => {
+    if (problem) { setTab(free ? 'stats' : 'skills'); return; }
+    save();
+    if (!localStorage.getItem(PROLOGUE_KEY(heroId))) { set({ screen: 'prologue' }); return; }
+    await join();
+  };
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.code === 'Enter' && (e.target as HTMLElement).tagName !== 'INPUT') go(); };
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
@@ -32,7 +49,8 @@ export function Editor() {
       <Canvas shadows dpr={[1, 2]} camera={{ fov: 30, near: 0.1, far: 60 }} gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping }}>
         <Medbay look={look} pose={pose} focus={focus} />
       </Canvas>
-      <div className="edtitle">ЖИТЕЛЬ УБЕЖИЩА 77<small>медотсек · регистрация</small></div>
+      <div className="edtitle">ЖИТЕЛЬ УБЕЖИЩА 77<small>{SCENES[tab][0]}</small></div>
+      <div className="npcline"><b>{SCENES[tab][1]}:</b> {SCENES[tab][2]}</div>
       <div className="edwrap">
         <nav className="panel edrail">{TABS.map(([t, n]) => <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{n}{t === 'stats' && free !== 0 && <i className="dot" />}{t === 'skills' && !tagsOk && <i className="dot" />}</button>)}</nav>
         <div className="panel edpanel">
@@ -60,6 +78,7 @@ export function Editor() {
             <div className="statdesc">Цвет окантовки — ваш цвет на компасе и в чате. Если напарник уже выбрал такой, сервер выдаст свободный.</div>
           </>}
           {tab === 'stats' && <Stats profile={profile} onChange={setProfile} />}
+          {tab === 'gost' && <Gost profile={profile} onApply={tags => { setProfile({ ...profile, tags }); setTab('skills'); }} />}
           {tab === 'skills' && <Skills profile={profile} onChange={setProfile} />}
           {tab === 'bg' && <>
             <h3>ПРЕДЫСТОРИЯ</h3>
@@ -127,6 +146,28 @@ function Skills({ profile, onChange }: { profile: Profile; onChange: (p: Profile
     {SKILLS.map(([n, a]) => { const on = profile.tags.includes(n); return (
       <div key={n} className={`skill${on ? ' tag2' : ''}`} onClick={() => toggle(n)}><span>{on ? '★ ' : ''}{n}<em>{a}</em></span><span>{skillValue(profile, n)}</span></div>); })}
     <div className="statdesc">Профильный навык +15. Проверки в диалогах берутся у лучшего из вас двоих рядом — договоритесь о ролях.</div>
+  </>;
+}
+/** Тест Г.О.С.Т.: 6 ситуаций, клавиши 1–4; итог — 3 рекомендованных профильных навыка (принять или выбрать самому) */
+function Gost({ profile, onApply }: { profile: Profile; onApply: (tags: string[]) => void }) {
+  const [ans, setAns] = useState<number[]>([]);
+  const i = ans.length, done = i >= GOST.length, rec = done ? gostResult(ans, profile) : [];
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { const m = /^Digit([1-4])$/.exec(e.code); if (m && !done && (e.target as HTMLElement).tagName !== 'INPUT') setAns(a => [...a, +m[1] - 1]); };
+    window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
+  }, [done]);
+  if (done) return <>
+    <h3>РЕЗУЛЬТАТ Г.О.С.Т.</h3>
+    {rec.map((n, k) => <div key={n} className="skill tag2"><span>★ {n}<em>{k === 0 ? 'ведущий' : 'рекомендован'}</em></span><span>{skillValue({ ...profile, tags: rec }, n)}</span></div>)}
+    <div className="statdesc"><b>{GOST_TEACHER}:</b> «{gostVerdict(rec[0])}»</div>
+    <div className="row2 pad"><button className="btn primary" onClick={() => onApply(rec)}>ПРИНЯТЬ НАВЫКИ</button><button className="btn" onClick={() => setAns([])}>ЗАНОВО</button></div>
+  </>;
+  const q = GOST[i];
+  return <>
+    <h3>ВОПРОС {i + 1} ИЗ {GOST.length}</h3>
+    <div className="gostq">{q.q}</div>
+    {q.a.map((a, k) => <div key={k} className="bgcard" onClick={() => setAns([...ans, k])}><b><kbd>{k + 1}</kbd> {a.text}</b></div>)}
+    <div className="statdesc">Тест только советует: профильные навыки можно поменять во вкладке НАВЫКИ.</div>
   </>;
 }
 function Derived({ profile }: { profile: Profile }) {
