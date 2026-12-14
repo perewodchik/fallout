@@ -7,7 +7,7 @@ import { Invite } from './Invite';
 import { INPUT_HZ, SERVER_HZ, SNAP_HZ, INTERP_DELAY_MS } from '@db/shared';
 
 export function Overlay() {
-  const { net3, invite, set } = useUI();
+  const { net3, invite, note, set } = useUI();
   const [, force] = useState(0);
   useEffect(() => {
     const off = onKey((c) => {
@@ -18,19 +18,20 @@ export function Overlay() {
     return () => { off(); clearInterval(t); };
   }, [set]);
   const s = net.stats, me = net.hello;
-  const players = [{ id: me?.id, name: me?.name, color: me?.color, self: true }, ...[...net.remotes.values()].map(r => ({ id: r.id, name: r.name, color: r.color, self: false }))];
+  const players = [...net.roster.values()].map(p => ({ ...p, self: p.id === me?.id })).sort((a, b) => Number(b.self) - Number(a.self));
   const q = s.rtt < 30 ? 'ok' : s.rtt < 80 ? 'warn' : 'bad';
   return (
     <div className="hud">
       <div className="panel party">
         <header>ОТРЯД<span className="tag">{players.length}/4</span></header>
-        {players.map(p => <div key={p.id} className="member"><i style={{ background: p.color }} />{p.name}{p.self && <span className="muted"> · вы</span>}</div>)}
+        {players.map(p => <div key={p.id} className="member"><i style={{ background: p.color }} />{p.name}<span className="muted">{p.self ? ' · вы' : ''}</span><span className="lvl">ур. {p.level}</span></div>)}
         {players.length === 1 && <div className="muted small pad">Напарника нет — <kbd>Tab</kbd> пригласить</div>}
       </div>
       <div className={`ping ${q}`} title="Задержка до хоста">{Math.round(s.rtt)} мс</div>
       {!locked() && !invite && <div className="capture">Щёлкните по экрану, чтобы управлять · <kbd>Esc</kbd> — отпустить мышь</div>}
       {locked() && <div className="cross" />}
       {invite && <div className="panel invitebox"><header>ПРИГЛАСИТЬ НАПАРНИКА<span className="muted"><kbd>Tab</kbd>закрыть</span></header><div className="body"><Invite urls={me?.urls} code={me?.code} /></div></div>}
+      {note && <div className="note">{note}</div>}
       {net3 && (
         <div className="panel net3">
           <header>СЕТЬ · F3</header>
@@ -48,7 +49,7 @@ export function Overlay() {
         </div>
       )}
       <div className="hints"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>ходьба</span><span><kbd>Shift</kbd>бег</span><span><kbd>Space</kbd>прыжок</span>
-        <span><kbd>Ctrl</kbd>присесть</span><span><kbd>Tab</kbd>пригласить</span><span><kbd>F3</kbd>сеть</span>
+        <span><kbd>Ctrl</kbd>присесть</span><span><kbd>V</kbd>вид</span><span><kbd>Tab</kbd>пригласить</span><span><kbd>F3</kbd>сеть</span>
         <button className="leave" onClick={() => { net.leave(); }}>ВЫЙТИ</button></div>
     </div>
   );

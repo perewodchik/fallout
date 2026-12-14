@@ -4,16 +4,18 @@ import assert from 'node:assert/strict';
 import { Server } from 'colyseus';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import { Client } from '@colyseus/sdk';
-import { ROOM } from '@db/shared';
+import { ROOM, DEFAULT_LOOK, DEFAULT_PROFILE } from '@db/shared';
 import { WorldRoom } from './WorldRoom.ts';
 
 test('два игрока видят друг друга, сервер применяет ввод', async () => {
   const server = new Server({ transport: new WebSocketTransport(), greet: false });
   server.define(ROOM, WorldRoom);
   await server.listen(7799, '127.0.0.1');
-  const a = await new Client('ws://127.0.0.1:7799').joinOrCreate(ROOM, { name: 'Вася' });
-  const b = await new Client('ws://127.0.0.1:7799').joinOrCreate(ROOM, { name: 'Маша' });
-  let lastA: any = null, lastB: any = null;
+  const a = await new Client('ws://127.0.0.1:7799').joinOrCreate(ROOM, { name: 'Вася', look: DEFAULT_LOOK, profile: DEFAULT_PROFILE });
+  // Маша — с той же окантовкой и поддельным ПРОФИЛЕМ (все 10)
+  const b = await new Client('ws://127.0.0.1:7799').joinOrCreate(ROOM, { name: 'Маша', look: { ...DEFAULT_LOOK, sex: 'f', hair: 'Hair_Long' }, profile: { stats: { СИЛ: 10, ВОС: 10, ВЫН: 10, ИНТ: 10, ХАР: 10, ЛОВ: 10, УДЧ: 10 }, tags: [], bg: 0 } });
+  let lastA: any = null, lastB: any = null, roster: any = null;
+  b.onMessage('roster', r => roster = r); a.onMessage('roster', () => {});
   a.onMessage('snap', s => lastA = s); b.onMessage('snap', s => lastB = s);
   a.onMessage('hello', () => {}); b.onMessage('hello', () => {}); a.onMessage('pong', () => {}); b.onMessage('pong', () => {});
   await new Promise(r => setTimeout(r, 300));
@@ -25,7 +27,10 @@ test('два игрока видят друг друга, сервер прим�
   assert.equal(lastB.p.length, 2, 'Маша видит двоих');
   assert.equal(lastB.acks[a.sessionId], 59, 'все 60 вводов применены');
   assert.ok(me[3] < z0 - 2.4, `Вася сдвинулся вперёд: ${z0} → ${me[3]}`);
-  assert.equal(me[6], 'Вася');
+  assert.equal(roster.players.length, 2);
+  const [va, ma] = [roster.players.find((p: any) => p.name === 'Вася'), roster.players.find((p: any) => p.name === 'Маша')];
+  assert.notEqual(va.color, ma.color, 'цвета игроков различаются');
+  assert.equal(ma.look.sex, 'f');
   // мусорный ввод не ломает сервер
   a.send('in', { inputs: [{ seq: 'x' }, null, { seq: 1e12, mx: 1e9, mz: NaN, yaw: 'q' }] });
   await new Promise(r => setTimeout(r, 200));

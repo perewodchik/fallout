@@ -8,4 +8,3 @@ export const INPUT_DT = 1 / INPUT_HZ;
 export const SNAP_HZ = 20;              // снимки сервер → клиенты
 export const INTERP_DELAY_MS = 100;     // буфер интерполяции чужих игроков
 export const MAX_INPUTS_PER_TICK = 4;   // защита от «ускорения» пачкой вводов
-export const PLAYER_COLORS = ['#e8b83a', '#58d4ff', '#e8662b', '#7cdb4a'];

@@ -1,4 +1,6 @@
 import { create } from 'zustand';
-export type Screen = 'lobby' | 'connecting' | 'game';
-interface UI { screen: Screen; error: string; net3: boolean; invite: boolean; set: (p: Partial<UI>) => void }
-export const useUI = create<UI>((set) => ({ screen: 'lobby', error: '', net3: false, invite: false, set: (p) => set(p) }));
+import { useHero } from './hero';
+export type Screen = 'lobby' | 'editor' | 'game';
+interface UI { screen: Screen; connecting: boolean; error: string; net3: boolean; invite: boolean; note: string; set: (p: Partial<UI>) => void }
+// первый запуск — сразу редактор жителя
+export const useUI = create<UI>((set) => ({ screen: useHero.getState().saved ? 'lobby' : 'editor', connecting: false, error: '', net3: false, invite: false, note: '', set: (p) => set(p) }));

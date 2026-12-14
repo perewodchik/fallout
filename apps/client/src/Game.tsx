@@ -4,9 +4,10 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { WORLD, type Anim, type Box } from '@db/shared';
-import { net } from './net';
-import { bindInput, look, readSample } from './input';
+import { WORLD, type Anim, type Box, type RosterEntry } from '@db/shared';
+import { net, lerpAngle } from './net';
+import { bindInput, look, readSample, onKey } from './input';
+import { useCharacter } from './char/useCharacter';
 import { Overlay } from './Overlay';
 
 export function Game() {
@@ -131,55 +132,78 @@ function textTexture(lines: string[], w: number, h: number, o: { font: string; s
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 
-// ——— персонажи (в M1 капсулы заменит модель с шейдером комбинезона) ———
-function Avatar({ color, anim, name, self }: { color: string; anim: Anim; name: string; self?: boolean }) {
-  const body = useRef<THREE.Group>(null!);
-  const suit = useMemo(() => new THREE.MeshStandardMaterial({ color: '#3d6fb0', metalness: 0.15, roughness: 0.6 }), []);
-  const stripe = useMemo(() => new THREE.MeshStandardMaterial({ color, metalness: 0.2, roughness: 0.5 }), [color]);
-  const skin = useMemo(() => new THREE.MeshStandardMaterial({ color: '#d9a982', roughness: 0.7 }), []);
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime, g = body.current; if (!g) return;
-    const moving = anim === 'walk' || anim === 'run';
-    const f = anim === 'run' ? 13 : 8.5;
-    g.position.y = moving ? Math.abs(Math.sin(t * f)) * (anim === 'run' ? 0.09 : 0.05) : Math.sin(t * 2) * 0.008;
-    g.scale.y = THREE.MathUtils.lerp(g.scale.y, anim === 'crouch' ? 0.7 : 1, 0.2);
-    g.rotation.x = THREE.MathUtils.lerp(g.rotation.x, anim === 'run' ? 0.18 : anim === 'walk' ? 0.06 : 0, 0.15);
+// ——— персонажи ———
+/** Движение для анимации: передаётся через ref, чтобы не перерисовывать React каждый кадр */
+interface Motion { anim: Anim; speed: number; facing: number; fp: boolean }
+
+function pickClip(m: Motion): [string, number] {
+  if (m.anim === 'jump') return ['jump', 1];
+  if (m.anim === 'crouch') return m.speed > 0.3 ? ['crouchWalk', m.speed / 1.5] : ['crouch', 1];
+  if (m.speed > 4.6) return ['sprint', m.speed / 6.2];
+  if (m.speed > 2.1) return ['jog', m.speed / 3.6];
+  if (m.speed > 0.3) return ['walk', m.speed / 1.5];
+  return ['idle', 1];
+}
+
+function Avatar({ entry, motion, self }: { entry: RosterEntry; motion: React.MutableRefObject<Motion>; self?: boolean }) {
+  const ch = useCharacter(entry.look);
+  useFrame((_, dt) => {
+    if (!ch) return;
+    const m = motion.current;
+    const [clip, ts] = pickClip(m);
+    if (ch.anim !== clip) ch.play(clip, { fade: clip === 'jump' ? 0.12 : 0.22 }); else ch.speed(THREE.MathUtils.clamp(ts, 0.6, 1.5));
+    ch.update(dt);
+    ch.root.rotation.y = lerpAngle(ch.root.rotation.y, m.facing, 1 - Math.exp(-dt * (m.fp ? 30 : 12)));
+    ch.firstPerson(m.fp);
   });
   return (
-    <group>
-      <group ref={body}>
-        <mesh position-y={0.85} castShadow material={suit}><capsuleGeometry args={[0.3, 0.9, 6, 16]} /></mesh>
-        <mesh position-y={1.12} castShadow material={stripe}><cylinderGeometry args={[0.305, 0.305, 0.1, 20]} /></mesh>
-        <mesh position-y={1.62} castShadow material={skin}><sphereGeometry args={[0.2, 20, 16]} /></mesh>
-        {/* «нос» — куда смотрит персонаж (модель смотрит в +z, поворот yaw + π) */}
-        <mesh position={[0, 1.62, 0.19]} material={stripe}><boxGeometry args={[0.22, 0.06, 0.06]} /></mesh>
-      </group>
-      {!self && <Html position={[0, 2.15, 0]} center distanceFactor={10} pointerEvents="none"><div className="nametag" style={{ borderColor: color }}>{name}</div></Html>}
-    </group>
+    <>
+      {ch ? <primitive object={ch.root} /> : <mesh position-y={0.9}><capsuleGeometry args={[0.3, 1, 4, 12]} /><meshStandardMaterial color={entry.color} transparent opacity={0.35} /></mesh>}
+      {!self && <Html position={[0, 2.1 * entry.look.height, 0]} center distanceFactor={10} pointerEvents="none"><div className="nametag" style={{ borderColor: entry.color }}>{entry.name}</div></Html>}
+    </>
   );
 }
 
 const ray = new THREE.Raycaster();
-const tmp = new THREE.Vector3(), dir = new THREE.Vector3();
+const tmp = new THREE.Vector3(), dir = new THREE.Vector3(), headPos = new THREE.Vector3();
+
+function useRoster() {
+  const [v, setV] = useState(0);
+  useFrame(() => { if (net.rosterVersion !== v) setV(net.rosterVersion); });
+  return net.roster;
+}
 
 function LocalPlayer() {
   const g = useRef<THREE.Group>(null!);
-  const [anim, setAnim] = useState<Anim>('idle');
+  const motion = useRef<Motion>({ anim: 'idle', speed: 0, facing: look.yaw + Math.PI, fp: localStorage.getItem('db.view') === 'fp' });
   const camDist = useRef(3.6);
   const { camera, scene } = useThree();
-  useEffect(() => { net.onFirstSnap = (s) => { look.yaw = s.yaw; }; }, []);
+  const roster = useRoster();
+  const me = roster.get(net.room?.sessionId);
+  useEffect(() => { net.onFirstSnap = (s) => { look.yaw = s.yaw; motion.current.facing = s.yaw + Math.PI; }; }, []);
+  useEffect(() => onKey(c => { if (c === 'KeyV') { motion.current.fp = !motion.current.fp; localStorage.setItem('db.view', motion.current.fp ? 'fp' : 'tp'); } }), []);
   useFrame((_, dt) => {
     net.interpolate();
     const alpha = net.update(dt, readSample());
-    const a = net.prev, b = net.me, o = net.offset;
+    const a = net.prev, b = net.me, o = net.offset, m = motion.current;
     const x = a.x + (b.x - a.x) * alpha + o.x, y = a.y + (b.y - a.y) * alpha + o.y, z = a.z + (b.z - a.z) * alpha + o.z;
     g.current.position.set(x, y, z);
-    g.current.rotation.y = look.yaw + Math.PI;
-    if (net.anim !== anim) setAnim(net.anim);
-    // камера: за правым плечом, не проходит сквозь стены
-    const crouch = net.anim === 'crouch' ? 0.45 : 0;
-    const pivot = tmp.set(x, y + 1.6 - crouch, z);
+    m.anim = net.anim; m.speed = Math.hypot(b.vx, b.vz);
+    // от 3-го лица тело разворачивается по ходу движения (как в экшенах), от 1-го — всегда по взгляду
+    if (m.fp) m.facing = look.yaw + Math.PI; else if (m.speed > 0.5) m.facing = Math.atan2(b.vx, b.vz);
+    if (!b.ground) m.anim = 'jump';
     camera.rotation.set(look.pitch, look.yaw, 0, 'YXZ');
+    const height = me?.look.height ?? 1;
+    if (m.fp) {
+      const head = g.current.getObjectByName('Head');
+      g.current.updateMatrixWorld(true);
+      if (head) head.getWorldPosition(headPos); else headPos.set(x, y + 1.6 * height, z);
+      camera.position.copy(headPos).add(dir.set(0, 0.06, -0.12).applyEuler(camera.rotation));
+      return;
+    }
+    // от 3-го лица: за правым плечом, камера не проходит сквозь стены
+    const crouch = m.anim === 'crouch' ? 0.45 : 0;
+    const pivot = tmp.set(x, y + 1.6 * height - crouch, z);
     const back = dir.set(0.45, 0.15, 1).applyEuler(camera.rotation).normalize();
     const level = scene.getObjectByName('level');
     let want = 3.6;
@@ -187,7 +211,7 @@ function LocalPlayer() {
     camDist.current = want < camDist.current ? want : THREE.MathUtils.lerp(camDist.current, want, 1 - Math.exp(-dt * 6));
     camera.position.copy(pivot).addScaledVector(back, camDist.current);
   });
-  return <group ref={g}><Avatar color={net.hello?.color ?? '#e8b83a'} anim={anim} name={net.hello?.name ?? ''} self /></group>;
+  return <group ref={g}>{me && <Avatar entry={me} motion={motion} self />}</group>;
 }
 
 function Remotes() {
@@ -201,13 +225,22 @@ function Remotes() {
 
 function RemotePlayer({ id }: { id: string }) {
   const g = useRef<THREE.Group>(null!);
-  const [anim, setAnim] = useState<Anim>('idle');
-  const r = net.remotes.get(id);
-  useFrame(() => {
+  const motion = useRef<Motion>({ anim: 'idle', speed: 0, facing: 0, fp: false });
+  const last = useRef<{ x: number; z: number } | null>(null);
+  const roster = useRoster();
+  const entry = roster.get(id);
+  useFrame((_, dt) => {
     const v = net.remotes.get(id)?.view; if (!v || !g.current) return;
-    g.current.position.set(v.x, v.y, v.z); g.current.rotation.y = v.yaw + Math.PI;
-    if (v.anim !== anim) setAnim(v.anim);
+    g.current.position.set(v.x, v.y, v.z);
+    const m = motion.current; m.anim = v.anim;
+    // скорость и направление — по интерполированному пути (снимок несёт только позицию и взгляд)
+    if (last.current && dt > 0) {
+      const dx = v.x - last.current.x, dz = v.z - last.current.z, sp = Math.hypot(dx, dz) / dt;
+      m.speed = THREE.MathUtils.lerp(m.speed, sp, 1 - Math.exp(-dt * 10));
+      if (sp > 0.5) m.facing = Math.atan2(dx, dz);
+    } else m.facing = v.yaw + Math.PI;
+    last.current = { x: v.x, z: v.z };
   });
-  if (!r) return null;
-  return <group ref={g}><Avatar color={r.color} anim={anim} name={r.name} /></group>;
+  if (!entry) return null;
+  return <group ref={g}><Avatar entry={entry} motion={motion} /></group>;
 }

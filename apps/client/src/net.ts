@@ -2,10 +2,10 @@
 // Схема и обоснование — docs/03-networking.md
 import { Client, type Room } from '@colyseus/sdk';
 import { PORT, ROOM, INPUT_DT, INTERP_DELAY_MS, SERVER_HZ, step, spawnState,
-  type PState, type Input, type MsgHello, type MsgSnap, type MsgPong, type Anim } from '@db/shared';
+  type PState, type Input, type MsgHello, type MsgSnap, type MsgPong, type MsgRoster, type RosterEntry, type JoinOptions, type Anim } from '@db/shared';
 
 export interface Frame { at: number; x: number; y: number; z: number; yaw: number; anim: Anim }
-export interface Remote { id: string; name: string; color: string; frames: Frame[]; view: Frame }
+export interface Remote { id: string; frames: Frame[]; view: Frame }
 export interface NetStats { rtt: number; jitter: number; snapsPerSec: number; pending: number; corr: number; corrMax: number; sent: number; tick: number }
 export interface Sample { mx: number; mz: number; yaw: number; jump: boolean; sprint: boolean; crouch: boolean }
 
@@ -29,6 +29,10 @@ export class Net {
   offset = { x: 0, y: 0, z: 0 };
   anim: Anim = 'idle';
   remotes = new Map<string, Remote>();
+  /** Отряд: имена, цвета, внешность (приходит при входе/выходе любого игрока) */
+  roster = new Map<string, RosterEntry>();
+  rosterVersion = 0;
+  onNote: (text: string) => void = () => {};
   stats: NetStats = { rtt: 0, jitter: 0, snapsPerSec: 0, pending: 0, corr: 0, corrMax: 0, sent: 0, tick: 0 };
   onLeave: (reason: string) => void = () => {};
   onFirstSnap: (s: PState) => void = () => {};
@@ -43,21 +47,31 @@ export class Net {
   private pingTimer = 0;
   private lastRtt = 0;
 
-  async connect(name: string) {
+  get self() { return this.roster.get(this.room?.sessionId); }
+
+  async connect(opts: JoinOptions) {
+    // повторный вход после «Выйти»: начинаем с чистого листа
+    this.remotes.clear(); this.roster.clear(); this.pending = []; this.outbox = []; this.lastSent = []; this.ackSeq = 0;
+    this.gotFirst = false; this.clockOffset = null; this.offset = { x: 0, y: 0, z: 0 }; this.stats.corrMax = 0;
     const client = new Client(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${serverAddress()}`);
     const helloP = new Promise<MsgHello>((res) => { this.resolveHello = res; });
-    this.room = await client.joinOrCreate(ROOM, { name });
+    this.room = await client.joinOrCreate(ROOM, opts);
     this.room.onMessage('hello', (m: MsgHello) => { this.hello = m; this.resolveHello(m); });
+    this.room.onMessage('roster', (m: MsgRoster) => {
+      this.roster = new Map(m.players.map(p => [p.id, p])); this.rosterVersion++;
+      if (m.note) this.onNote(m.note);
+    });
     this.room.onMessage('snap', (m: MsgSnap) => this.onSnap(m));
     this.room.onMessage('pong', (m: MsgPong) => this.onPong(m));
-    this.room.onLeave((code: number, reason?: string) => { clearInterval(this.pingTimer); this.onLeave(reason || `соединение закрыто (${code})`); });
+    this.room.onLeave((code: number, reason?: string) => { clearInterval(this.pingTimer); this.onLeave(this.leaving ? 'выход' : reason || `соединение закрыто (${code})`); this.leaving = false; });
     this.pingTimer = window.setInterval(() => this.room.send('ping', { t: performance.now() }), 1000);
     this.hello = await Promise.race([helloP, new Promise<never>((_, rej) => setTimeout(() => rej(new Error('сервер не ответил')), 5000))]);
     return this.hello;
   }
   private resolveHello: (m: MsgHello) => void = () => {};
 
-  leave() { clearInterval(this.pingTimer); this.room?.leave(); }
+  private leaving = false;
+  leave() { this.leaving = true; clearInterval(this.pingTimer); this.room?.leave(); }
 
   /** Вызывается каждый кадр: шаги предсказания с фиксированным dt = 1/60, отправка пачки вводов. Возвращает alpha для рендера. */
   update(dtSec: number, sample: Sample): number {
@@ -94,7 +108,7 @@ export class Net {
     const off = now - m.t * TICK_MS;
     this.clockOffset = this.clockOffset === null || off < this.clockOffset ? off : this.clockOffset + 0.02;
     const seen = new Set<string>();
-    for (const [id, x, y, z, yaw, anim, name, color, vx, vy, vz, ground] of m.p) {
+    for (const [id, x, y, z, yaw, anim, vx, vy, vz, ground] of m.p) {
       seen.add(id);
       if (id === this.room.sessionId) {
         const ack = m.acks[id] ?? -1; this.ackSeq = ack;
@@ -115,8 +129,8 @@ export class Net {
       }
       let r = this.remotes.get(id);
       const f: Frame = { at: m.t * TICK_MS, x, y, z, yaw, anim };
-      if (!r) { r = { id, name, color, frames: [], view: { ...f } }; this.remotes.set(id, r); }
-      r.name = name; r.color = color; r.frames.push(f); if (r.frames.length > 30) r.frames.shift();
+      if (!r) { r = { id, frames: [], view: { ...f } }; this.remotes.set(id, r); }
+      r.frames.push(f); if (r.frames.length > 30) r.frames.shift();
     }
     for (const id of this.remotes.keys()) if (!seen.has(id)) this.remotes.delete(id);
   }

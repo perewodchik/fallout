@@ -1,0 +1,101 @@
+// Внешность и ПРОФИЛЬ жителя: общие для редактора (клиент) и проверки (сервер). См. docs/systems/character-creator.md, stats-skills-perks.md
+
+export const SKIN_TONES = ['#ffe9dc', '#f3d0b6', '#e0b08c', '#c58c64', '#9a6644', '#6e4630', '#4a2e20'];
+export const HAIR_COLORS = ['#1c1410', '#3b2416', '#6a3f22', '#a86a34', '#d8b46e', '#e9e3d6', '#8e2c1f', '#2f4f8a'];
+/** Окантовка комбинезона = цвет игрока (метка на компасе, ник, маркеры). У двух игроков совпадать не может — сервер подберёт свободный. */
+export const TRIM_COLORS = ['#e8b83a', '#58d4ff', '#e8662b', '#7cdb4a', '#e85fc2', '#f2f2f2'];
+export const SUITS: [string, string][] = [['#2d5fb0', 'Классика 77'], ['#33466e', 'Ночная смена'], ['#6d6a3c', 'Техотсек'], ['#7a2e2a', 'Медблок']];
+export const HAIRSTYLES: Record<Sex, [string, string][]> = {
+  m: [['Hair_SimpleParted', 'Пробор'], ['Hair_Buzzed', 'Ёжик'], ['Hair_Long', 'Длинные'], ['', 'Лысый']],
+  f: [['Hair_Long', 'Длинные'], ['Hair_BuzzedFemale', 'Короткая'], ['Hair_SimpleParted', 'Пробор'], ['', 'Лысая']],   // «Пучки» выглядят как шлем — не используем
+};
+
+export type Sex = 'm' | 'f';
+export interface Look { sex: Sex; skin: string; hair: string; hairColor: string; beard: boolean; suit: string; trim: string; num: string; height: number; build: number; dirt: number }
+
+export const STAT_KEYS = ['СИЛ', 'ВОС', 'ВЫН', 'ИНТ', 'ХАР', 'ЛОВ', 'УДЧ'] as const;
+export type StatKey = typeof STAT_KEYS[number];
+export const STATS: [StatKey, string, string][] = [
+  ['СИЛ', 'Сила', 'Урон в ближнем бою, переносимый вес, переноска напарника бегом.'],
+  ['ВОС', 'Восприятие', 'Обнаружение врагов, точность, шанс в Прицел-Пульсе.'],
+  ['ВЫН', 'Выносливость', 'Здоровье, бег, сопротивление радиации.'],
+  ['ИНТ', 'Интеллект', 'Очки навыков за уровень, терминалы, крафт.'],
+  ['ХАР', 'Харизма', 'Цены, убеждение, бонусы напарнику рядом.'],
+  ['ЛОВ', 'Ловкость', 'Очки действия, перезарядка, скрытность.'],
+  ['УДЧ', 'Удача', 'Криты, лут, азартные игры, «Монетка судьбы».'],
+];
+export const SKILLS: [string, StatKey][] = [['Лёгкое оружие', 'ЛОВ'], ['Тяжёлое оружие', 'ВЫН'], ['Энергооружие', 'ВОС'], ['Рукопашный бой', 'СИЛ'], ['Взрывчатка', 'ВОС'], ['Взлом', 'ВОС'], ['Наука', 'ИНТ'],
+  ['Ремонт', 'ИНТ'], ['Медицина', 'ИНТ'], ['Скрытность', 'ЛОВ'], ['Красноречие', 'ХАР'], ['Торговля', 'ХАР'], ['Выживание', 'ВЫН'], ['Вождение', 'ЛОВ']];
+/** Предыстория: название, описание, навык с бонусом +10 (или null) */
+export const BACKGROUNDS: [string, string, string | null][] = [
+  ['Сын/дочь инженера', '+10 Ремонт, ключ-карта техотсека', 'Ремонт'], ['Хулиган из блока Б', '+10 Рукопашный бой, кастет', 'Рукопашный бой'],
+  ['Отличник', '+10 Наука, +5% опыта', 'Наука'], ['Дитя кухни', '+10 Выживание, 3 «Тушёнки Купол»', 'Выживание'],
+  ['Помощник охраны', '+10 Лёгкое оружие, охрана медлит', 'Лёгкое оружие'], ['Подкидыш с поверхности', '+5% сопр. радиации, пароль от терминала', null],
+];
+export const STAT_BASE = 5, STAT_FREE = 5, STAT_MIN = 1, STAT_MAX = 10, TAGS = 3;
+export const STAT_TOTAL = STAT_BASE * STAT_KEYS.length + STAT_FREE;
+
+export interface Profile { stats: Record<StatKey, number>; tags: string[]; bg: number }
+
+export const DEFAULT_LOOK: Look = { sex: 'm', skin: SKIN_TONES[1], hair: 'Hair_SimpleParted', hairColor: HAIR_COLORS[1], beard: false, suit: SUITS[0][0], trim: TRIM_COLORS[0], num: '77', height: 1, build: 0.5, dirt: 0.15 };
+export const DEFAULT_PROFILE: Profile = { stats: { СИЛ: 6, ВОС: 5, ВЫН: 6, ИНТ: 5, ХАР: 4, ЛОВ: 7, УДЧ: 7 }, tags: ['Лёгкое оружие', 'Вождение', 'Ремонт'], bg: 0 };
+
+export const statsUsed = (p: Profile) => STAT_KEYS.reduce((s, k) => s + p.stats[k], 0);
+export const freePoints = (p: Profile) => STAT_TOTAL - statsUsed(p);
+
+/** Значение навыка на 1-м уровне: 2 + 2×характеристика + ⌈удача/2⌉, профильный +15, предыстория +10 */
+export function skillValue(p: Profile, name: string): number {
+  const s = SKILLS.find(x => x[0] === name); if (!s) return 0;
+  return Math.min(100, 2 + 2 * p.stats[s[1]] + Math.ceil(p.stats['УДЧ'] / 2) + (p.tags.includes(name) ? 15 : 0) + (BACKGROUNDS[p.bg]?.[2] === name ? 10 : 0));
+}
+/** Производные величины (формулы — docs/systems/stats-skills-perks.md, docs/balance.md) */
+export function derived(p: Profile) {
+  const s = p.stats;
+  return { hp: 100 + 20 * s['ВЫН'], ap: 60 + 4 * s['ЛОВ'], carry: 150 + 10 * s['СИЛ'], skillPts: 10 + s['ИНТ'], crit: s['УДЧ'], radRes: s['ВЫН'] * 2 + (p.bg === 5 ? 5 : 0) };
+}
+
+const hex = (v: any, list: string[], d: string) => (typeof v === 'string' && list.includes(v) ? v : d);
+const num = (v: any, a: number, b: number, d: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : d);
+
+/** Сервер не доверяет клиенту: всё, что не из списков, заменяется значением по умолчанию. */
+export function sanitizeLook(raw: any): Look {
+  const d = DEFAULT_LOOK, r = raw && typeof raw === 'object' ? raw : {};
+  const sex: Sex = r.sex === 'f' ? 'f' : 'm';
+  const hairs = HAIRSTYLES[sex].map(h => h[0]);
+  return {
+    sex, skin: hex(r.skin, SKIN_TONES, d.skin), hair: hairs.includes(r.hair) ? r.hair : hairs[0], hairColor: hex(r.hairColor, HAIR_COLORS, d.hairColor),
+    beard: sex === 'm' && !!r.beard, suit: hex(r.suit, SUITS.map(s => s[0]), d.suit), trim: hex(r.trim, TRIM_COLORS, d.trim),
+    num: typeof r.num === 'string' ? r.num.replace(/[^0-9A-Za-zА-Яа-яЁё]/g, '').slice(0, 3) : d.num,
+    height: num(r.height, 0.92, 1.08, 1), build: num(r.build, 0, 1, 0.5), dirt: num(r.dirt, 0, 1, 0.15),
+  };
+}
+/** Корректный ПРОФИЛЬ или null: каждая характеристика 1–10, сумма = база + свободные (все очки потрачены), 3 разных профильных навыка. */
+export function validateProfile(raw: any): Profile | null {
+  if (!raw || typeof raw !== 'object' || !raw.stats) return null;
+  const stats = {} as Record<StatKey, number>;
+  for (const k of STAT_KEYS) { const v = raw.stats[k]; if (!Number.isInteger(v) || v < STAT_MIN || v > STAT_MAX) return null; stats[k] = v; }
+  const tags = Array.isArray(raw.tags) ? [...new Set(raw.tags.filter((t: any) => SKILLS.some(s => s[0] === t)))] as string[] : [];
+  const bg = Number.isInteger(raw.bg) && raw.bg >= 0 && raw.bg < BACKGROUNDS.length ? raw.bg : -1;
+  const p: Profile = { stats, tags, bg };
+  return statsUsed(p) === STAT_TOTAL && tags.length === TAGS && bg >= 0 ? p : null;
+}
+
+const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
+/** «Случайно» — правдоподобный житель; «Хаос» — крайние значения ради смеха */
+export function randomLook(chaos = false): Look {
+  const sex: Sex = Math.random() < 0.5 ? 'm' : 'f';
+  const ext = () => (Math.random() < 0.5 ? 0 : 1);
+  return { sex, skin: pick(SKIN_TONES), hair: pick(HAIRSTYLES[sex])[0], hairColor: chaos ? pick(HAIR_COLORS.slice(5)) : pick(HAIR_COLORS.slice(0, 6)), beard: sex === 'm' && Math.random() < 0.35,
+    suit: pick(SUITS)[0], trim: pick(TRIM_COLORS), num: chaos ? pick(['000', '666', '1', 'ЫЫЫ', '42']) : '77',
+    height: chaos ? 0.92 + ext() * 0.16 : 0.96 + Math.random() * 0.08, build: chaos ? ext() : 0.2 + Math.random() * 0.6, dirt: chaos ? 1 : Math.random() * 0.4 };
+}
+export function randomProfile(): Profile {
+  const stats = Object.fromEntries(STAT_KEYS.map(k => [k, STAT_BASE])) as Record<StatKey, number>;
+  for (let i = 0; i < STAT_FREE * 3; i++) {   // перекидываем очки случайно, сохраняя сумму
+    const a = pick([...STAT_KEYS]), b = pick([...STAT_KEYS]);
+    if (a !== b && stats[a] > 2 && stats[b] < 9) { stats[a]--; stats[b]++; }
+  }
+  let free = STAT_FREE; while (free > 0) { const k = pick([...STAT_KEYS]); if (stats[k] < STAT_MAX) { stats[k]++; free--; } }
+  const tags = [...SKILLS.map(s => s[0])].sort(() => Math.random() - 0.5).slice(0, TAGS);
+  return { stats, tags, bg: Math.floor(Math.random() * BACKGROUNDS.length) };
+}

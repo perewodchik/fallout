@@ -66,3 +66,66 @@ code { font: 13px var(--m); color: var(--acc2); }
 .leave { margin-left: auto; font: 600 11px/22px var(--h); letter-spacing: .12em; color: var(--mut); background: none; border: 1px solid var(--line2); cursor: pointer; padding: 0 10px; }
 .leave:hover { color: var(--bad); border-color: var(--bad); }
 .nametag { font: 600 13px/20px var(--b); color: #fff; padding: 0 8px; white-space: nowrap; background: rgba(0,0,0,.55); border-left: 3px solid; text-shadow: 0 1px 2px #000; }
+
+/* редактор жителя (как в макете, экран 2) */
+.editor { position: fixed; inset: 0; }
+.editor canvas { cursor: grab; } .editor canvas:active { cursor: grabbing; }
+.edtitle { position: absolute; left: 0; right: 0; top: 14px; text-align: center; font: 600 15px var(--h); letter-spacing: .2em; color: var(--acc); pointer-events: none; text-shadow: 0 1px 3px #000; }
+.edtitle small { display: block; font: 500 11px var(--b); letter-spacing: .3em; color: var(--mut); text-transform: uppercase; margin-top: 2px; }
+.edwrap { position: absolute; left: 16px; top: 56px; bottom: 44px; display: flex; }
+.edrail { display: flex; flex-direction: column; border-top-width: 2px; }
+.edrail button { position: relative; width: 112px; height: 42px; font: 600 11px var(--h); letter-spacing: .12em; color: #bdb6a6; background: none; border: 0; border-bottom: 1px solid var(--line2); cursor: pointer; text-align: left; padding: 0 12px; }
+.edrail button:hover { color: var(--acc2); }
+.edrail button.on { color: #1b1404; background: var(--acc); }
+.edrail .dot { position: absolute; right: 8px; top: 17px; width: 7px; height: 7px; border-radius: 50%; background: var(--bad); }
+.edpanel { width: 310px; overflow: auto; border-left: 0; }
+.edpanel h3 { font: 600 11px/26px var(--h); letter-spacing: .16em; color: var(--mut); margin: 8px 12px 0; border-bottom: 1px solid var(--line2); }
+.field { padding: 6px 12px; }
+.field > label { display: flex; justify-content: space-between; font-size: 12px; color: #cfc8b8; margin-bottom: 4px; }
+.field > label b { font-weight: 500; color: var(--acc2); }
+input[type=range] { width: 100%; height: 18px; margin: 0; accent-color: var(--acc); }
+.txt { width: 100%; font: 500 16px/34px var(--b); color: var(--tx); background: rgba(0,0,0,.35); border: 1px solid var(--line); padding: 0 10px; outline: none; }
+.txt:focus { border-color: var(--acc); }
+.swatches { display: flex; flex-wrap: wrap; gap: 5px; }
+.swatches i { width: 24px; height: 24px; border: 1px solid rgba(255,255,255,.15); cursor: pointer; }
+.swatches i.on { outline: 2px solid var(--acc); outline-offset: 1px; }
+.seg { display: flex; border: 1px solid var(--line2); }
+.seg button { flex: 1; font: 500 12px/28px var(--b); background: none; border: 0; color: #cfc8b8; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line2); }
+.seg button.on { background: rgba(232,184,58,.18); color: var(--acc2); }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chips button { font: 500 12px/26px var(--b); padding: 0 10px; background: rgba(255,255,255,.03); border: 1px solid var(--line2); color: #cfc8b8; cursor: pointer; }
+.chips button.on { border-color: var(--acc); color: var(--acc2); background: rgba(232,184,58,.12); }
+.statrow { display: grid; grid-template-columns: 36px 1fr 24px 22px 24px; gap: 6px; align-items: center; padding: 4px 12px; }
+.statrow b { font: 600 13px var(--h); letter-spacing: .05em; }
+.statrow .pips { display: flex; gap: 2px; } .statrow .pips i { flex: 1; height: 10px; background: rgba(255,255,255,.07); } .statrow .pips i.on { background: var(--acc); }
+.statrow button { width: 24px; height: 22px; background: rgba(255,255,255,.05); border: 1px solid var(--line2); color: #fff; cursor: pointer; font: 600 14px/1 var(--b); }
+.statrow button:disabled { opacity: .3; cursor: default; }
+.statrow span { text-align: center; font: 600 13px var(--h); }
+.statdesc { padding: 8px 12px 10px; font-size: 12px; color: var(--mut); min-height: 46px; } .statdesc b { color: var(--acc2); font-weight: 500; }
+.pool { padding: 8px 12px; font: 500 13px var(--h); letter-spacing: .06em; color: var(--mut); } .pool b { color: var(--acc2); } .pool.left b { color: var(--bad); }
+.skill { display: flex; justify-content: space-between; padding: 4px 12px; cursor: pointer; font-size: 13px; }
+.skill:hover { background: rgba(255,255,255,.04); }
+.skill.tag2 { color: var(--acc2); background: rgba(232,184,58,.08); }
+.skill em { font-style: normal; color: var(--mut); font-size: 11px; margin-left: 5px; }
+.bgcard { margin: 6px 12px; padding: 8px 10px; border: 1px solid var(--line2); cursor: pointer; }
+.bgcard:hover { border-color: var(--line); }
+.bgcard.on { border-color: var(--acc); background: rgba(232,184,58,.08); }
+.bgcard b { font: 500 14px var(--h); } .bgcard div { font-size: 12px; color: var(--mut); }
+.edside { position: absolute; right: 16px; top: 56px; width: 290px; }
+.lbl { display: flex; flex-direction: column; gap: 6px; font: 600 11px/1 var(--h); letter-spacing: .14em; color: var(--mut); text-transform: uppercase; }
+.derived { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 14px; font-size: 12px; }
+.derived span { display: flex; justify-content: space-between; color: var(--mut); } .derived b { color: var(--tx); font-weight: 500; }
+.row2 { display: flex; gap: 8px; }
+.warn { color: var(--acc2); background: rgba(232,184,58,.08); border-left: 2px solid var(--acc); padding: 7px 10px; font-size: 12px; }
+
+/* лобби: карточка жителя */
+.herocard { border-left: 3px solid; padding: 8px 12px; background: rgba(255,255,255,.03); display: flex; flex-direction: column; gap: 4px; }
+.hname { display: flex; justify-content: space-between; font: 600 20px var(--h); letter-spacing: .04em; }
+.hname span { font-size: 14px; letter-spacing: .1em; }
+.hstats { display: flex; gap: 10px; font: 600 11px var(--h); letter-spacing: .06em; color: var(--mut); margin-top: 2px; }
+.hstats b { color: var(--tx); margin-left: 3px; }
+
+/* HUD: уровень, уведомление */
+.member .lvl { margin-left: auto; font-size: 11px; color: var(--mut); }
+.note { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); padding: 8px 16px; background: var(--bg); border-left: 3px solid var(--acc); font-size: 13px; }
