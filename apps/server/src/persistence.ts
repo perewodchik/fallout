@@ -2,11 +2,11 @@
 // Внешность и ПРОФИЛЬ живут у игрока (браузер, экспорт файлом); опыт, уровень и инвентарь — у хоста, чтобы не подделывать.
 import { mkdirSync, readFileSync, writeFileSync, renameSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { ITEMS, MODS, RAD_MAX, type Inv, type Mods, type JobState, type BaseSave } from '@db/shared';
+import { ITEMS, MODS, RAD_MAX, type Inv, type Mods, type JobState, type BaseSave, type LegendsSave } from '@db/shared';
 
 export const SAVE_VERSION = 1;
 export interface CharSave { v: number; name: string; xp: number; inv: Inv; looted: string[]; mods?: Mods; /** ствол в руках и патроны в магазинах */ weapon?: string; mags?: Record<string, number>; /** накопленная радиация 0–1000 */ rads?: number; savedAt: string }
-export interface WorldSave { v: number; stage: number; flags: Record<string, boolean>; hvat: string; wipe: number; done: boolean; jobs?: JobState[]; /** база: детали и склад */ base?: BaseSave; /** часы долины (А2) */ time?: number; day?: number; /** последний костёр привала (А4) и заданные вопросы */ respawnAt?: string; askedQ?: number[]; savedAt: string }
+export interface WorldSave { v: number; stage: number; flags: Record<string, boolean>; hvat: string; wipe: number; done: boolean; jobs?: JobState[]; /** база: детали и склад */ base?: BaseSave; /** часы долины (А2) */ time?: number; day?: number; /** последний костёр привала (А4) и заданные вопросы */ respawnAt?: string; askedQ?: number[]; /** каркас M6.5: обобщённые флаги, отложенные эффекты, плёнки, дела */ legends?: LegendsSave; savedAt: string }
 
 const okId = (id: unknown): id is string => typeof id === 'string' && /^[a-z0-9-]{8,40}$/i.test(id);
 

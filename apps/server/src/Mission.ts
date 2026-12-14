@@ -4,7 +4,7 @@
 import { INTERACT, STAGES, S, DIALOGS, HVAT_TALK_RADIUS, DOOR_TIME, DOOR_DECAY, DOOR_WAVES, WAVE_SIZE, MISSION_XP, CHECKPOINT, LOUDSPEAKER, ROOM_LOCKERS, ROOM_KIT, NPCS,
   ENEMIES, EXIT_Z, SOLO_DOOR_K, HACK_TRIES, HACK_LOCKOUT, makePuzzle, hackDuds, likeness, pickZone, levelAt, regionAt, PS, ES, STAT_KEYS, skillValue, setDoorOpen,
   START_INV, START_BG_ITEM, addItems, TURRETS, VACUUM_LINES, REACTOR_TIME, REACTOR_RETRY, CH1_LAST, DIALOGS2, DLG_STARTS, setGateOpen,
-  RIDES, PLACE_DIALOGS, type MsgHack, type Interactable, type MsgQuest, type MsgDlg, type DlgCheck, type StatKey, type Inv, type JobState, type BaseSave } from '@db/shared';
+  RIDES, PLACE_DIALOGS, DWELLERS, type MsgHack, type Interactable, type MsgQuest, type MsgDlg, type DlgCheck, type StatKey, type Inv, type JobState, type BaseSave, type LegendsSave } from '@db/shared';
 import type { WorldRoom, Player, Enemy } from './WorldRoom.ts';
 import { Lisa } from './Lisa.ts';
 import { Chapter2 } from './Surface.ts';
@@ -75,14 +75,15 @@ export class Mission {
   ensureKit(p: Player) { if (this.stage >= S.med && !p.inv.pistol10) { addItems(p.inv, ROOM_KIT); p.looted.add(ROOM_LOCKERS[p.slot % 4].id); } }
 
   /** Для world.json: только то, что переживает перезапуск (враги и дверь — заново с начала стадии, как чекпоинт) */
-  saveState() { return { stage: this.stage, flags: this.flags, hvat: this.hvat, wipe: this.wipe, done: !!this.done, jobs: this.eco.saveState(), base: this.room.base.save(), time: Math.round(this.room.worldTime * 10) / 10, day: this.room.worldDay, respawnAt: this.room.camp.respawnAt || undefined, askedQ: this.room.camp.askedQ.length ? [...this.room.camp.askedQ] : undefined }; }
-  restore(w: { stage: number; flags: Record<string, boolean>; hvat: string; wipe: number; done: boolean; jobs?: JobState[]; base?: BaseSave; time?: number; day?: number; respawnAt?: string; askedQ?: number[] }) {
+  saveState() { return { stage: this.stage, flags: this.flags, hvat: this.hvat, wipe: this.wipe, done: !!this.done, jobs: this.eco.saveState(), base: this.room.base.save(), time: Math.round(this.room.worldTime * 10) / 10, day: this.room.worldDay, respawnAt: this.room.camp.respawnAt || undefined, askedQ: this.room.camp.askedQ.length ? [...this.room.camp.askedQ] : undefined, legends: this.room.legends.save() }; }
+  restore(w: { stage: number; flags: Record<string, boolean>; hvat: string; wipe: number; done: boolean; jobs?: JobState[]; base?: BaseSave; time?: number; day?: number; respawnAt?: string; askedQ?: number[]; legends?: LegendsSave }) {
     this.room.enemies = [];
     this.flags = { ...w.flags }; this.wipe = w.wipe | 0;
     if (typeof w.time === 'number' && Number.isFinite(w.time)) this.room.worldTime = ((w.time % 1440) + 1440) % 1440;
     if (typeof w.day === 'number' && w.day >= 1) this.room.worldDay = Math.floor(w.day);
     if (typeof w.respawnAt === 'string') this.room.camp.respawnAt = w.respawnAt;
     if (Array.isArray(w.askedQ)) this.room.camp.askedQ = w.askedQ.filter(Number.isInteger);
+    this.room.legends.restore(w.legends);
     this.room.base.restore(w.base); this.eco.restore(w.jobs); setGateOpen(!!this.flags.gate);
     if (w.done) { this.stage = CH1_LAST; setDoorOpen(true); this.done = { seconds: 0, xp: 0, stats: [], pacifist: false }; return; }
     this.hvat = w.stage >= S.door && (w.hvat === 'surrender' || w.hvat === 'dead') ? w.hvat as Hvat : 'idle';
@@ -368,6 +369,8 @@ export class Mission {
       this.flags.lisaNear = !!(l?.ok() && at && Math.hypot(l.s.x - at[0], l.s.z - at[1]) <= HVAT_TALK_RADIUS);
     }
     const node = this.towns.startNode(npc) ?? (DLG_STARTS[npc] ? this.ch2.startNode(npc) : 'start');
+    const whoLabel = DWELLERS.find(d => d.id === npc)?.name ?? NPCS.find(n => n.id === npc)?.name ?? npc;
+    this.room.legends.reactFor(npc, whoLabel);
     this.dlg = { npc, node, speaker: p.id, endAt: DIALOGS[npc][node].end ? this.t + 5 : 0 };   // реплика без вариантов — прочитать и закрыть
     this.sendDlg(); this.sync();
   }

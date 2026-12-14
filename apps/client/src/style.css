@@ -247,7 +247,7 @@ input[type=range] { width: 100%; height: 18px; margin: 0; accent-color: var(--ac
   background: repeating-linear-gradient(0deg, rgba(0,0,0,.28) 0 1px, transparent 1px 3px), radial-gradient(ellipse at center, transparent 60%, rgba(0,0,0,.5) 100%);
   animation: flick 5s infinite; }
 @keyframes flick { 0%, 100% { opacity: .9; } 47% { opacity: 1; } 48% { opacity: .75; } 49% { opacity: 1; } }
-.ptabs { display: flex; justify-content: center; gap: 34px; padding: 14px 0 0; margin: 0 26px; border-bottom: 2px solid var(--amber); font-size: 22px; letter-spacing: .08em; }
+.ptabs { display: flex; justify-content: center; gap: 20px; padding: 14px 0 0; margin: 0 24px; border-bottom: 2px solid var(--amber); font-size: 19px; letter-spacing: .07em; }
 .ptabs span { cursor: pointer; opacity: .5; padding: 0 10px 2px; } .ptabs span.on { opacity: 1; border: 2px solid var(--amber); border-bottom: 0; background: color-mix(in srgb, var(--p) 7%, #010201); margin-bottom: -2px; }
 .psub { display: flex; justify-content: center; gap: 22px; padding: 6px 0; font-size: 14px; opacity: .85; } .psub span { cursor: pointer; } .psub span.on { text-decoration: underline; text-underline-offset: 4px; }
 .pbody { position: absolute; left: 28px; right: 28px; top: 92px; bottom: 44px; display: grid; grid-template-columns: 1fr 1fr; gap: 26px; overflow: hidden; }

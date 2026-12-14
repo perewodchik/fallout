@@ -8,6 +8,7 @@ import { Lisa } from './Lisa.ts';
 import { KlodCrew } from './Klod.ts';
 import { Routine } from './Routine.ts';
 import { Camp } from './Camp.ts';
+import { Legends } from './legends/Legends.ts';
 import { updateBeast } from './Fauna.ts';
 import { fileURLToPath } from 'node:url';
 import { MAX_PLAYERS, SERVER_HZ, SNAP_HZ, MAX_INPUTS_PER_TICK, INPUT_DT, TRIM_COLORS, WORLD, step, spawnState, sanitize, animOf, pushOut, shove,
@@ -108,6 +109,7 @@ export class WorldRoom extends Room {
   base = new Base(this);
   routine = new Routine(this);
   camp = new Camp(this);
+  legends = new Legends(this);
   static urls: string[] = [];
   /** Папка сохранений хоста (SAVE_DIR, по умолчанию apps/server/saves); null — без сохранений (тесты, NO_SAVE=1) */
   static saveDir: string | null = process.env.NO_SAVE ? null : process.env.SAVE_DIR || fileURLToPath(new URL('../saves', import.meta.url));
@@ -150,7 +152,9 @@ export class WorldRoom extends Room {
       if (msg?.kill) for (const e of [...this.enemies]) if (p && e.state !== ES.Dead) this.damageEnemy(p, e, 9999, 'торс', false);
       if (p && msg?.give) this.give(p, msg.give, 'отладка');
       if (p && typeof msg?.rads === 'number') this.setRads(p, msg.rads);
-      if (typeof msg?.time === 'number') this.setWorldTime(msg.time);
+      if (typeof msg?.time === 'number') this.setWorldTime(msg.time, typeof msg?.day === 'number' ? msg.day : undefined);
+      if (Array.isArray(msg?.flag) && msg.flag.length >= 2) this.legends.set(String(msg.flag[0]), msg.flag[1]);
+      if (msg?.worldFlags && typeof msg.worldFlags === 'object') this.legends.setMany(msg.worldFlags);
       if (msg?.siren) this.routine.startSiren(typeof msg.siren === 'number' ? msg.siren : 60);
       if (p && msg?.down && p.state === PS.Ok) { p.hp = 1; p.state = PS.Ok; const g = GOD; if (!g) this.hurt(p, 9999, -1); else { p.hp = 0; p.state = PS.Down; p.timer = DOWN_TIME; this.fx.push({ k: 'down', id: p.id }); } } });
     this.onMessage('use', (client: Client, msg: any) => later(() => {
@@ -233,6 +237,7 @@ export class WorldRoom extends Room {
     client.send('clock', this.clockMsg());
     this.routine.sendSync((t, d) => client.send(t, d));
     this.camp.send((t, d) => client.send(t, d));
+    this.legends.send((t, d) => client.send(t, d));
     this.sendInv(p); client.send('drops', { d: this.drops.map(d => [d.id, r2(d.x), r2(d.z)]) });
     this.sendRoster(note);
     console.log(`[мир] вошёл ${name} (${client.sessionId}), игроков: ${this.players.size}`);
@@ -251,6 +256,7 @@ export class WorldRoom extends Room {
     client.send('clock', this.clockMsg());
     this.routine.sendSync((t, d) => client.send(t, d));
     this.camp.send((t, d) => client.send(t, d));
+    this.legends.send((t, d) => client.send(t, d));
     if (this.mission) { client.send('quest', this.mission.state()); if (this.mission.hack) { const { password, ...pub } = this.mission.hack; client.send('hack', pub); } }
     this.sendInv(p); client.send('drops', { d: this.drops.map(d => [d.id, r2(d.x), r2(d.z)]) });
     this.sendRoster(`${p.name}: снова на связи`); console.log(`[мир] вернулся ${p.name}`);
@@ -931,6 +937,7 @@ export class WorldRoom extends Room {
     this.mission?.update();
     this.routine.update();
     this.camp.update();
+    this.legends.step(this.worldDay, this.worldTime);
     this.klod?.update(DT);
     this.base.update(DT);
     if (this.fx.length) { const fx = this.fx; this.fx = []; later(() => this.broadcast('fx', { fx })); }

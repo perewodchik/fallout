@@ -3,7 +3,7 @@
 import { Client, type Room } from '@colyseus/sdk';
 import { PORT, ROOM, WEAPON_IDS, INPUT_DT, INTERP_DELAY_MS, SERVER_HZ, DOWNED_SPEED, CARRY_SPEED, PS, RAD_MAX, START_WORLD_TIME, wrapTime, step, spawnState,
   CARS, NPCS, carStep, carBlobs, carObstacles, seatPos, levelAt, type CarState, type CarType, type Blob,
-  type PState, type Input, type MsgHello, type MsgSnap, type MsgPong, type MsgRoster, type MsgClock, type MsgRoutine, type MsgLetters, type MsgCamp, type CampFireSnap, type MsgFx, type Fx, type RosterEntry, type JoinOptions, type Anim,
+  type PState, type Input, type MsgHello, type MsgSnap, type MsgPong, type MsgRoster, type MsgClock, type MsgRoutine, type MsgLetters, type MsgCamp, type CampFireSnap, type MsgLegends, EMPTY_TAPES, type MsgFx, type Fx, type RosterEntry, type JoinOptions, type Anim,
   type PlayerState, type EnemyState, type MsgQuest, type MsgDlg, type MsgInv, type MsgHack, type MsgPick, type MsgShop, type MsgPanel, type Look, type MsgBase, type MsgKlod, type Piece, type Inv, setBuilt, rideAt, S, CH1_LAST, setDoorOpen, setGateOpen } from '@db/shared';
 
 export interface Frame { at: number; x: number; y: number; z: number; yaw: number; anim: Anim; state: number; hp: number; aim: boolean; rv: number; armed?: boolean; weapon?: string; rads?: number; frozen?: boolean }
@@ -77,6 +77,10 @@ export class Net {
   /** Костры и состояние привала (А4) */
   camp: MsgCamp = { fires: [], rested: {} };
   campVersion = 0;
+  /** M6.5 «Люди и легенды»: флаги мира, плёнки Медногорска, дела */
+  legends: MsgLegends = { flags: {}, tapes: EMPTY_TAPES(), cases: [], playing: null };
+  legendsVersion = 0;
+  legendsCmd(msg: Record<string, unknown>) { this.room.send('legends', msg); }
   campCmd(msg: Record<string, unknown>) { this.room.send('camp', msg); }
   myFire(): CampFireSnap | null { return this.camp.fires.find(f => f.seated.includes(this.id)) ?? null; }
   nearFire(maxD = 4.2): CampFireSnap | null {
@@ -155,6 +159,7 @@ export class Net {
     this.room.onMessage('routine', (m: MsgRoutine) => { this.routine = { ...this.routine, [m.kind]: m.active }; this.questVersion++; });
     this.room.onMessage('letters', (m: MsgLetters) => { this.letters = m.ids; this.questVersion++; });
     this.room.onMessage('camp', (m: MsgCamp) => { this.camp = m; this.campVersion++; });
+    this.room.onMessage('legends', (m: MsgLegends) => { this.legends = m; this.legendsVersion++; this.questVersion++; });
     this.room.onMessage('panel', (m: MsgPanel) => { this.panel = m; this.questVersion++; });
     this.room.onMessage('shop', (m: MsgShop) => { this.shop = m; this.questVersion++; });
     this.room.onMessage('dlg', (m: MsgDlg) => { this.dlg = m; this.questVersion++; });

@@ -8,8 +8,8 @@ import { Invite } from './Invite';
 import { canSlot, setSlot, slotOf } from './slots';
 import { sfx } from './sfx';
 
-type Tab = 'stat' | 'inv' | 'data' | 'squad';
-const TABS: [Tab, string][] = [['stat', 'СТАТ'], ['inv', 'ИНВЕНТАРЬ'], ['data', 'ДАННЫЕ'], ['squad', 'ОТРЯД']];
+type Tab = 'stat' | 'inv' | 'data' | 'voices' | 'case' | 'squad';
+const TABS: [Tab, string][] = [['stat', 'СТАТ'], ['inv', 'ИНВЕНТАРЬ'], ['data', 'ДАННЫЕ'], ['voices', 'ГОЛОСА'], ['case', 'ДЕЛО'], ['squad', 'ОТРЯД']];
 const CATS: ItemCat[] = ['weapon', 'aid', 'ammo', 'key', 'money', 'part', 'junk'];
 
 export function Bracelet() {
@@ -34,6 +34,8 @@ export function Bracelet() {
             {tab === 'stat' && <Stat />}
             {tab === 'inv' && <Inventory />}
             {tab === 'data' && <Data />}
+            {tab === 'voices' && <Voices />}
+            {tab === 'case' && <CaseFile />}
             {tab === 'squad' && <Squad />}
             <div className="pfoot"><span>{me?.name ?? ''} · УР. {me?.level ?? 1}</span><span>ХП {Math.round(net.vitals.hp * (me?.maxHp ?? 0))}/{me?.maxHp}</span>
               <span>ВЕС {net.inv.weight}/{net.inv.limit} КГ</span><span>{net.quest.stage > CH1_LAST ? `КРЫШКИ ${net.inv.items.caps ?? 0}` : `ТАЛОНЫ ${net.inv.items.talons ?? 0}`}</span><span>Д{net.clock.day} {clockLabel(net.worldTimeNow())}</span><span>[Q] [E] РАЗДЕЛ  [TAB] ЗАКРЫТЬ</span></div>
@@ -154,6 +156,56 @@ function Data() {
         {q.flags.tape2 && <p>КАССЕТА ВЕРЫ №2: «Я иду в Ржавый Брод. Если вы за мной — спросите обо мне на мосту.»</p>}
         {q.flags.veraInfo && <p>ВЕРА: была в Ржавом Броде и ушла к радиовышке «Волна». Шериф, мэр и бармен знают больше — им нужна помощь.</p>}
         {net.letters.map(id => { const l = LETTERS.find(x => x.id === id); return l ? <p key={id}>ПИСЬМО · {l.title.toUpperCase()}: {l.body}</p> : null; })}
+      </div>
+    </div>
+  );
+}
+
+function Voices() {
+  const { tapes } = net.legends;
+  const total = tapes.found.length + tapes.journals.length;
+  return (
+    <div className="pbody">
+      <div className="pinfo">
+        <div className="big">ГОЛОСА МЕДНОГОРСКА · {tapes.found.length} / 12</div>
+        {!total && <p>Плёнок пока нет. Ищите довоенные кассеты и записи журнала Зотова по долине и в посёлке «Изделие».</p>}
+        {tapes.found.length > 0 && (
+          <div className="plist">
+            {tapes.found.map(id => <div key={id}><span>{tapes.listened.includes(id) ? '▶ ' : '● '}{id}</span><span>{tapes.repaired.includes(id) ? 'починена' : 'целая'}</span></div>)}
+          </div>
+        )}
+      </div>
+      <div className="pinfo">
+        <div className="big">ПРОИГРЫВАТЕЛЬ</div>
+        <p>Выберите плёнку слева, чтобы прослушать запись. Можно включить громко — услышит весь отряд рядом.</p>
+      </div>
+    </div>
+  );
+}
+
+function CaseFile() {
+  const cases = net.legends.cases;
+  const [sel, setSel] = useState(cases[0]?.id ?? '');
+  const cur = cases.find(c => c.id === sel) ?? cases[0];
+  const KIND: Record<string, string> = { clue: 'УЛИКА', witness: 'СВИДЕТЕЛЬ', manual: 'СХЕМА', note: 'ЗАМЕТКА' };
+  return (
+    <div className="pbody">
+      <div className="pinfo">
+        <div className="big">ДЕЛО</div>
+        {!cases.length && <p>Активных дел и инструкций нет. Улики, показания и технические схемы появятся здесь по ходу заданий.</p>}
+        {cases.length > 0 && (
+          <div className="plist">
+            {cases.map(c => (
+              <div key={c.id} className={cur?.id === c.id ? 'sel' : ''} onClick={() => setSel(c.id)}>
+                <span>{c.title}</span><span>{KIND[c.kind] ?? 'ЗАПИСЬ'}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="pinfo">
+        <div className="big">{cur ? cur.title : 'МАТЕРИАЛЫ'}</div>
+        {cur ? (<><p>{cur.body}</p>{cur.meta && <p>{cur.meta}</p>}</>) : <p>В дуэте схемы и показания иногда делятся между напарниками — сверяйтесь голосом или в чате.</p>}
       </div>
     </div>
   );

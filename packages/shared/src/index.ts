@@ -22,3 +22,4 @@ export * from './rad.ts';
 export * from './clock.ts';
 export * from './routine.ts';
 export * from './campfire.ts';
+export * from './legends/index.ts';

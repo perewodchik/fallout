@@ -2,7 +2,7 @@
 // (шаблоны по флагам квеста). Музыка — своя, процедурная (WebAudio: свинг-аккорды, бас, щёточки, треск пластинки), без чужих треков.
 // В убежище «Волна» ловится помехами, на поверхности «Купол» глушится. Документ — docs/07-audio-radio.md
 import { useEffect, useState } from 'react';
-import { CH1_LAST, levelAt, JOBS, EVENTS } from '@db/shared';
+import { CH1_LAST, levelAt, JOBS, EVENTS, npcReactions } from '@db/shared';
 import { net } from './net';
 import { onKey } from './input';
 
@@ -33,6 +33,7 @@ function waveLines(): string[] {
   if (done('roadpost')) news.push('Пошлины на шоссе №7 отменены. Не мэром — пулями. Ездите спокойно.');
   if (done('watertower')) news.push('Водокачка снова наша. Пейте воду, ребята. Только кипятите. И не спрашивайте, что там плавало.');
   if (q.ev) news.push(`Срочно с дороги: ${EVENTS[q.ev.kind].name.toLowerCase()}. ${EVENTS[q.ev.kind].radio}`);
+  for (const r of npcReactions('dj', net.legends.flags, f)) news.push(r.line);
   const chat = [
     'Это Кривой Лёня, Волна Пустоши. Если вы меня слышите — вы живы. Поздравляю, это уже немало.',
     'Сирена отвыла — значит, мы ещё живы. Пора снова в путь.',
