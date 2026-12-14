@@ -1,62 +1,110 @@
-// Звуки выстрелов без файлов: синтез в WebAudio (шумовой «хлопок» + низкий удар + хвост эха). У каждого класса оружия — свой характер.
-// Громкость и яркость падают с расстоянием, звук смещается влево-вправо по направлению на источник.
+// Звуки игры: записанные сэмплы (CC0, список — public/assets/CREDITS.md), проигрываются через WebAudio.
+// Громкость и яркость падают с расстоянием, звук смещается в сторону источника; у каждого места свой отзвук.
 import type { WeaponClass } from '@db/shared';
 
-let ctx: AudioContext | null = null, noise: AudioBuffer | null = null, master: GainNode | null = null;
+/** Имя звука → сколько записей-вариантов в public/assets/sfx (имя_1.ogg … или имя.ogg) */
+const BANK = {
+  shot_pistol: 2, shot_revolver: 1, shot_smg: 2, shot_rifle: 2, shot_shotgun: 2, shot_sniper: 2, shot_turret: 1, shot_robot: 1, shot_far: 3, boom: 1,
+  mag: 1, shell: 2, bolt: 1, dry: 1, holster: 1, whoosh: 4, whooshBig: 2, punch: 5, baton: 3, kickHit: 2, flesh: 3, metalHit: 4, fall: 2,
+  hurt: 3, down: 1, manHit: 4, manDie: 3, growl: 4, ghoulHit: 3, ghoulDie: 2, bark: 2, yelp: 2, beast: 3,
+  step: 6, stepMetal: 6, stepSand: 6, jump: 2, land: 2, pickup: 3, stim: 1, tick: 2, ui: 2, open: 1, close: 1, deny: 1, key: 4, granted: 1, quest: 1, level: 1, pulse: 1, heart: 1, siren: 1,
+  door: 1, clank: 1, hatch: 1, doorOpen: 1, doorSlam: 1, ladder: 3, lift: 1, grate: 1, steam: 1, spark: 2, creak: 3, drip: 2,
+  car_farmer: 1, car_kometa: 1, car_sand: 1, car_hum: 1, car_gravel: 1, car_skid: 1, horn_farmer: 1, horn_kometa: 1, horn_sand: 1,
+  amb_vault: 1, amb_tech: 1, amb_cave: 1, amb_waste: 1, amb_reactor: 1,
+};
+export type Sfx = keyof typeof BANK;
+const BASE = `${import.meta.env.BASE_URL}assets/sfx/`;
+const files = (n: Sfx) => BANK[n] > 1 ? Array.from({ length: BANK[n] }, (_, i) => `${n}_${i + 1}`) : [n];
+
+let ctx: AudioContext | null = null, master: GainNode | null = null, wet: GainNode | null = null, room: ConvolverNode | null = null;
+const raw = new Map<string, Promise<ArrayBuffer>>(), ready = new Map<string, AudioBuffer>(), last = new Map<string, number>();
+for (const n of Object.keys(BANK) as Sfx[]) for (const f of files(n)) { const p = fetch(`${BASE}${f}.ogg`).then(r => { if (!r.ok) throw new Error(`${r.status}`); return r.arrayBuffer(); }); p.catch(e => console.error('звук не загрузился', f, e)); raw.set(f, p); }
+
 function audio() {
   if (!ctx) {
     try { ctx = new AudioContext(); } catch { return null; }
-    master = ctx.createGain(); master.gain.value = Number(localStorage.getItem('db.volume') ?? 0.6); master.connect(ctx.destination);
-    noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
-    const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    // громкий залп не должен «рвать» динамики — общий ограничитель
+    const limit = ctx.createDynamicsCompressor(); limit.threshold.value = -9; limit.ratio.value = 6; limit.attack.value = 0.002; limit.release.value = 0.18;
+    master = ctx.createGain(); master.gain.value = volume(); master.connect(limit).connect(ctx.destination);
+    room = ctx.createConvolver(); wet = ctx.createGain(); wet.gain.value = 0; room.connect(wet).connect(master); space('vault');
+    for (const [f, p] of raw) p.then(b => ctx!.decodeAudioData(b)).then(b => ready.set(f, b)).catch(() => { /* об ошибке загрузки уже сказано */ });
   }
   if (ctx.state === 'suspended') void ctx.resume();
   return ctx;
 }
 // браузер разрешает звук только после действия игрока — будим контекст первым кликом
-addEventListener('mousedown', () => audio(), { once: true });
+for (const ev of ['mousedown', 'keydown'] as const) addEventListener(ev, () => audio());
 
-/** Характер выстрела: громкость, «яркость» хлопка (Гц), длина хлопка и хвоста (с), частота и сила удара */
-const SHOT: Record<WeaponClass | 'turret' | 'robot', { vol: number; bright: number; snap: number; tail: number; thump: number; body: number }> = {
-  pistol: { vol: 0.55, bright: 3800, snap: 0.07, tail: 0.25, thump: 140, body: 0.35 },
-  revolver: { vol: 0.8, bright: 3000, snap: 0.1, tail: 0.5, thump: 95, body: 0.6 },
-  smg: { vol: 0.45, bright: 4200, snap: 0.05, tail: 0.18, thump: 160, body: 0.25 },
-  rifle: { vol: 0.7, bright: 5200, snap: 0.06, tail: 0.4, thump: 120, body: 0.4 },
-  shotgun: { vol: 0.9, bright: 2200, snap: 0.13, tail: 0.6, thump: 70, body: 0.8 },
-  sniper: { vol: 1, bright: 6000, snap: 0.08, tail: 0.9, thump: 85, body: 0.7 },
-  turret: { vol: 0.5, bright: 4500, snap: 0.04, tail: 0.2, thump: 180, body: 0.2 },
-  robot: { vol: 0.5, bright: 5000, snap: 0.05, tail: 0.25, thump: 200, body: 0.25 },
-};
-
-/** Выстрел. dist — до слушателя (м), pan −1…1 — слева/справа */
-export function gunshot(cls: keyof typeof SHOT, dist = 0, pan = 0) {
-  const c = audio(); if (!c || !noise || !master) return;
-  const s = SHOT[cls] ?? SHOT.pistol, t = c.currentTime;
-  const near = 1 / (1 + dist / 12), far = Math.min(1, dist / 60);
-  const out = c.createStereoPanner(); out.pan.value = Math.max(-0.8, Math.min(0.8, pan)); out.connect(master);
-  // хлопок: шум через полосовой фильтр, вдали — глуше
-  const src = c.createBufferSource(); src.buffer = noise; src.playbackRate.value = 0.9 + Math.random() * 0.2;
-  const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = s.bright * (1 - far * 0.75); f.Q.value = 0.7;
-  const g = c.createGain(); const v = s.vol * near;
-  g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(v * 0.25, t + s.snap); g.gain.exponentialRampToValueAtTime(0.0005, t + s.snap + s.tail);
-  src.connect(f).connect(g).connect(out); src.start(t, Math.random() * 0.5); src.stop(t + s.snap + s.tail + 0.05);
-  // удар в грудь: короткий низкий тон с падающей частотой (вдали почти не слышен)
-  const o = c.createOscillator(); o.type = 'sine'; o.frequency.setValueAtTime(s.thump * 1.6, t); o.frequency.exponentialRampToValueAtTime(s.thump * 0.5, t + 0.12);
-  const og = c.createGain(); og.gain.setValueAtTime(s.body * near * (1 - far * 0.8), t); og.gain.exponentialRampToValueAtTime(0.0005, t + 0.18);
-  o.connect(og).connect(out); o.start(t); o.stop(t + 0.2);
-  // эхо пустоши/коридора: тихий отзвук через 0,1–0,25 с
-  const d = c.createDelay(1); d.delayTime.value = 0.12 + far * 0.15; const dg = c.createGain(); dg.gain.value = 0.22;
-  g.connect(d).connect(dg).connect(out);
+/** Отзвук места: длина хвоста (с), глухота (Гц) и доля отражённого звука */
+const SPACE = { vault: [1.5, 3600, 0.3], tech: [0.7, 4200, 0.22], cave: [2.1, 2200, 0.38], waste: [0.5, 1800, 0.05] } as const;
+function space(kind: keyof typeof SPACE) {
+  if (!ctx || !room || !wet) return;
+  const [len, cut, mix] = SPACE[kind], sr = ctx.sampleRate, b = ctx.createBuffer(2, sr * len, sr), k = Math.exp(-2 * Math.PI * cut / sr);
+  for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); let y = 0; for (let i = 0; i < d.length; i++) { y = y * k + (Math.random() * 2 - 1) * (1 - k); d[i] = y * Math.exp(-5.5 * i / d.length); } }
+  room.buffer = b; wet.gain.setTargetAtTime(mix, ctx.currentTime, 0.3);
 }
 
-/** Сухой щелчок (магазин пуст) и звуки перезарядки: металлические щелчки */
-export function click(kind: 'dry' | 'mag' | 'shell' | 'bolt' = 'dry') {
-  const c = audio(); if (!c || !noise || !master) return;
-  const t = c.currentTime, n = kind === 'bolt' ? 2 : 1;
-  for (let i = 0; i < n; i++) {
-    const src = c.createBufferSource(); src.buffer = noise;
-    const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = kind === 'shell' ? 1800 : kind === 'mag' ? 1200 : 2600; f.Q.value = 6;
-    const g = c.createGain(), at = t + i * 0.14; g.gain.setValueAtTime(0.35, at); g.gain.exponentialRampToValueAtTime(0.0005, at + 0.05);
-    src.connect(f).connect(g).connect(master); src.start(at, Math.random()); src.stop(at + 0.06);
-  }
+/** Сыграть звук. dist — метров до слушателя, pan −1…1, rate — высота. До первого действия игрока браузер звук не даёт — молчим */
+export function sfx(name: Sfx, dist = 0, pan = 0, vol = 1, rate = 1) {
+  if (dist > 60) return;
+  const c = ctx ?? audio(); if (!c || !master || !room || c.state !== 'running') return;
+  // вариант — случайный, но не тот же, что в прошлый раз: иначе серия звучит как пулемёт из одного сэмпла
+  const n = BANK[name], prev = last.get(name) ?? -1; let i = Math.floor(Math.random() * n); if (n > 1 && i === prev) i = (i + 1) % n; last.set(name, i);
+  const buf = ready.get(files(name)[i]); if (!buf) return;
+  const s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter(), p = c.createStereoPanner();
+  s.buffer = buf; s.playbackRate.value = rate * (name === 'siren' || name === 'door' ? 1 : 0.95 + Math.random() * 0.1);
+  g.gain.value = vol / (1 + dist / 8); p.pan.value = Math.max(-0.85, Math.min(0.85, pan)); f.type = 'lowpass'; f.frequency.value = Math.max(900, 20000 - dist * 450);
+  s.connect(f).connect(g).connect(p); p.connect(master); p.connect(room); s.start(); s.onended = () => p.disconnect();
 }
+
+/** Выстрел: вблизи — запись ствола, издалека — отдельная запись с дальней точки */
+export function gunshot(cls: WeaponClass | 'turret' | 'robot', dist = 0, pan = 0) {
+  const far = Math.min(1, Math.max(0, (dist - 12) / 25));
+  if (far < 1) sfx(`shot_${cls}` as Sfx, dist * 0.6, pan, 0.8 * (1 - far * 0.7));
+  if (far > 0) sfx('shot_far', dist * 0.35, pan, 0.8 * far);
+}
+/** Сухой щелчок (магазин пуст) и звуки перезарядки */
+export function click(kind: 'dry' | 'mag' | 'shell' | 'bolt' = 'dry') { sfx(kind); }
+
+/** Непрерывный звук (мотор, колёса): громкость, высота, сторона и глухота меняются на ходу */
+export interface Loop { set(vol: number, rate: number, pan?: number, cut?: number): void; stop(): void }
+export function loopSound(name: Sfx): Loop | null {
+  const c = ctx, buf = ready.get(name); if (!c || !master || !buf || c.state !== 'running') return null;
+  const s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter(), p = c.createStereoPanner();
+  s.buffer = buf; s.loop = true; g.gain.value = 0; f.type = 'lowpass'; s.connect(f).connect(g).connect(p).connect(master); s.start(0, Math.random() * buf.duration);
+  return {
+    set(vol, rate, pan = 0, cut = 20000) { const t = c.currentTime; g.gain.setTargetAtTime(vol, t, 0.05); s.playbackRate.setTargetAtTime(rate, t, 0.04); p.pan.setTargetAtTime(pan, t, 0.05); f.frequency.setTargetAtTime(cut, t, 0.08); },
+    stop() { g.gain.setTargetAtTime(0, c.currentTime, 0.08); setTimeout(() => { try { s.stop(); } catch { /* уже */ } p.disconnect(); }, 500); },
+  };
+}
+const decoded = new Map<string, AudioBuffer>();
+/** Речь: запись целиком, с измерителем громкости (по нему двигаются губы). radio — «через динамик» */
+export async function playBuffer(key: string, data: ArrayBuffer, radio = false) {
+  const c = ctx ?? audio(); if (!c || !master || !room || c.state !== 'running') return null;
+  if (!decoded.has(key)) decoded.set(key, await c.decodeAudioData(data.slice(0)));
+  const s = c.createBufferSource(), g = c.createGain(), an = c.createAnalyser(); s.buffer = decoded.get(key)!; an.fftSize = 512; g.gain.value = 1.25;
+  if (radio) { const hp = c.createBiquadFilter(), lp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 420; lp.type = 'lowpass'; lp.frequency.value = 2900; s.connect(hp).connect(lp).connect(g); } else s.connect(g);
+  g.connect(an); g.connect(master); const w = c.createGain(); w.gain.value = 0.35; g.connect(w).connect(room);
+  const buf = new Uint8Array(an.fftSize); s.start(); s.onended = () => { g.disconnect(); w.disconnect(); };
+  return { sec: s.buffer.duration, stop: () => { try { s.stop(); } catch { /* уже кончилось */ } },
+    level: () => { an.getByteTimeDomainData(buf); let m = 0; for (const v of buf) m += (v - 128) ** 2; return Math.min(1, Math.sqrt(m / buf.length) / 26); } };
+}
+export const volume = () => Number(localStorage.getItem('db.volume') ?? 0.6);
+export function setVolume(v: number) { localStorage.setItem('db.volume', String(v)); if (master) master.gain.value = v; }
+
+// ——— фон места: запись гула машин в убежище, ветер на поверхности, и редкие звуки вокруг ———
+let amb: { kind: string; g: GainNode; stop: () => void } | null = null;
+const RARE: Record<string, Sfx[]> = { vault: ['creak', 'steam', 'creak'], tech: ['spark', 'steam', 'creak'], reactor: ['steam', 'creak'], cave: ['drip', 'drip', 'creak'], waste: ['creak'] };
+export function ambience(kind: 'vault' | 'tech' | 'reactor' | 'cave' | 'waste' | '') {
+  if (amb?.kind === kind || !ctx || !master || ctx.state !== 'running') return;
+  const c = ctx, t = c.currentTime, buf = kind ? ready.get(`amb_${kind}`) : null; if (kind && !buf) return;   // ещё не загрузился — попробуем позже
+  if (amb) { const a = amb; a.g.gain.setTargetAtTime(0, t, 0.6); setTimeout(a.stop, 3000); amb = null; }
+  if (!kind || !buf) return;
+  space(kind === 'reactor' ? 'vault' : kind);
+  const g = c.createGain(), s = c.createBufferSource(); g.gain.value = 0; g.gain.setTargetAtTime(kind === 'waste' ? 0.5 : 0.28, t, 1.2); s.buffer = buf; s.loop = true; s.connect(g).connect(master); s.start();
+  const timer = window.setInterval(() => { if (c.state === 'running' && Math.random() < 0.3) { const r = RARE[kind]; sfx(r[Math.floor(Math.random() * r.length)], 10 + Math.random() * 16, Math.random() * 1.6 - 0.8, 0.6); } }, 5000);
+  amb = { kind, g, stop: () => { clearInterval(timer); try { s.stop(); } catch { /* уже остановлен */ } g.disconnect(); } };
+}
+// щелчок тумблера на любую кнопку интерфейса
+addEventListener('click', e => { if ((e.target as HTMLElement)?.closest?.('button,.bgcard,.skill,.ptabs span,.plist div,.swatches i,.filebtn')) sfx('ui'); });
+(window as any).__sfx = { play: sfx, names: Object.keys(BANK), ready: () => ready.size, total: raw.size, ctx: () => ctx, master: () => master };   // отладка и автотесты

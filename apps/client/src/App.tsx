@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import './settings';
 import { useUI } from './store';
 import { Lobby } from './Lobby';
 import { Editor } from './Editor';

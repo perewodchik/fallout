@@ -1,6 +1,6 @@
 // Экономика на сервере (M5): торговля, разбор хлама, верстак (химия и моды пистолета), доска заказов.
 // Числа и формулы — packages/shared/src/economy.ts; документы — docs/systems/inventory-economy.md, crafting-mods.md
-import { SHOPS, buyPrice, sellPrice, canSellTo, lotSize, SALVAGE, RECIPES, MODS, JOBS, JOB_COOLDOWN, hasItems, gunWith, ENEMIES, ES, PS, INTERACT, ITEMS,
+import { SHOPS, buyPrice, sellPrice, canSellTo, lotSize, SALVAGE, RECIPES, MODS, JOBS, JOB_COOLDOWN, hasItems, modGun, weaponOf, WEAPONS, ENEMIES, ES, PS, INTERACT, ITEMS,
   type Inv, type JobState, type MsgShop } from '@db/shared';
 import type { WorldRoom, Player, Enemy } from './WorldRoom.ts';
 import type { Mission } from './Mission.ts';
@@ -15,7 +15,10 @@ export class Economy {
 
   /** Где торговец: у постоянных — их прилавок, у торгобота — точка события */
   /** Моды меняют магазин пистолета: лишние патроны — не исчезают, просто не влезут (обрезаем заряженное) */
-  clampPistol(p: Player) { const mag = gunWith(p.mods).mag; if (p.weapon === 'pistol10') p.ammo = Math.min(p.ammo, mag); else if (p.mags.pistol10 !== undefined) p.mags.pistol10 = Math.min(p.mags.pistol10, mag); }
+  clampMag(p: Player, gun: string) {   // лишние патроны из укороченного магазина — обратно в сумку
+    const mag = weaponOf(gun, p.mods).mag, cur = p.weapon === gun ? p.ammo : p.mags[gun]; if (cur === undefined || cur <= mag) return;
+    const a = WEAPONS[gun].ammo; p.inv[a] = (p.inv[a] ?? 0) + cur - mag; if (p.weapon === gun) p.ammo = mag; else p.mags[gun] = mag;
+  }
   shopNear(p: Player, shop: string) {
     if (shop === 'robot') return this.m.events.near(p, 'robot');
     return near(p, `shop_${shop}`);
@@ -28,6 +31,8 @@ export class Economy {
   deny(text: string) { this.room.fx.push({ k: 'deny', id: 'trade', text }); }
 
   /** Купить (sell=false) или продать (sell=true) n лотов предмета */
+  /** Верстак Брода или свой, на базе */
+  atBench(p: Player) { return near(p, 'bench') || this.m.room.base.nearPiece(p, 'bench'); }
   trade(p: Player, shop: string, item: string, n: number, sell: boolean) {
     const def = SHOPS[shop], s = this.stock[shop], r = this.room;
     if (!def || !s || !ITEMS[item] || p.state !== PS.Ok || !this.shopNear(p, shop)) return;
@@ -51,28 +56,28 @@ export class Economy {
 
   // ——— верстак ———
   salvage(p: Player, item: string) {
-    const out = SALVAGE[item]; if (!out || !(p.inv[item] > 0) || p.state !== PS.Ok || !near(p, 'bench')) return;
+    const out = SALVAGE[item]; if (!out || !(p.inv[item] > 0) || p.state !== PS.Ok || !this.atBench(p)) return;
     this.room.take(p, item, 1); this.room.give(p, { ...out }, `разобрали: ${ITEMS[item].name}`);
   }
   craft(p: Player, id: string) {
-    if (p.state !== PS.Ok || !near(p, 'bench')) return;
+    if (p.state !== PS.Ok || !this.atBench(p)) return;
     const r = this.room, rec = RECIPES.find(x => x.id === id), mod = MODS[id];
     const need = rec ?? mod; if (!need) return;
     const [sk, req] = need.skill, v = valueOf(p, sk);
     if (v < req) { r.fx.push({ k: 'deny', id: 'craft', text: `Нужно: ${sk} ${req} (у ${p.name} — ${v}). Пусть сделает напарник` }); return; }
     if (!hasItems(p.inv, need.cost)) { r.fx.push({ k: 'deny', id: 'craft', text: 'Не хватает компонентов' }); return; }
-    if (mod && !p.inv.pistol10) { r.fx.push({ k: 'deny', id: 'craft', text: 'Нет пистолета — ставить не на что' }); return; }
+    if (mod && !p.inv[modGun(mod)]) { r.fx.push({ k: 'deny', id: 'craft', text: `Нет ствола: ${WEAPONS[modGun(mod)].name}` }); return; }
     if (mod && p.mods[mod.slot] === mod.id) return;
     for (const [k, n] of Object.entries(need.cost)) r.take(p, k, n);
     if (rec) { r.give(p, { ...rec.out }, 'верстак'); return; }
     p.mods[mod!.slot] = mod!.id;               // старый мод в этом слоте разбирается при замене
-    this.clampPistol(p);
+    this.clampMag(p, modGun(mod!));
     r.fx.push({ k: 'used', id: 'bench', by: p.id, how: `Поставлен мод: ${mod!.name}` });
     r.sendInv(p);
   }
   unmod(p: Player, slot: string) {
-    if (!near(p, 'bench') || !(slot in p.mods)) return;
-    delete (p.mods as Record<string, string>)[slot]; this.clampPistol(p); this.room.sendInv(p);
+    if (!this.atBench(p) || !(slot in p.mods)) return;
+    const gun = modGun(MODS[p.mods[slot]!]); delete p.mods[slot]; this.clampMag(p, gun); this.room.sendInv(p);
   }
 
   // ——— доска заказов ———

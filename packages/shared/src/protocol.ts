@@ -1,6 +1,7 @@
 // Сообщения клиент ↔ сервер (Colyseus сам упаковывает в msgpack). См. docs/03-networking.md
 import type { Input } from './movement.ts';
 import type { Look, Profile } from './profile.ts';
+import type { SnapCar } from './vehicles.ts';
 import type { JobState, EventKind, Mods } from './economy.ts';
 export type Anim = 'idle' | 'walk' | 'run' | 'crouch' | 'jump';
 /** Клиент → сервер. При входе: joinOrCreate(ROOM, JoinOptions) */
@@ -28,7 +29,7 @@ export type EnemyState = 0 | 1 | 2 | 3;
 /** Граната в полёте: [id, x, y, z] */
 export type SnapNade = [number, number, number, number];
 export interface MsgSnap { t: number; acks: Record<string, number>; p: SnapPlayer[]; e: SnapEnemy[]; g: SnapNade[]; /** открытие гермодвери 0–1 */ d: number
-  /** Лиза, если идёт с отрядом */ l?: SnapLisa; /** перегруз реактора: секунд до взрыва */ rt?: number }
+  /** Лиза, если идёт с отрядом */ l?: SnapLisa; /** Клод: то же и признак прицеливания */ k?: [...SnapLisa, 0 | 1]; /** перегруз реактора: секунд до взрыва */ rt?: number; /** машины (на поверхности) */ c?: SnapCar[] }
 /** Клиент → сервер: 'use' { id, on } — начать/прекратить взаимодействие (удержание E); 'say' { i } — выбрать реплику; 'restart' — заново */
 /** Сервер → клиенты: 'quest' — состояние миссии (при изменениях) */
 export interface QuestStats { id: string; name: string; kills: number; revives: number; downs: number }
@@ -41,7 +42,7 @@ export interface MsgEvent { kind: EventKind; name: string; x: number; z: number;
 /** 'shop' — только покупателю: запас и касса торговца, скидка (спасли караван) */
 export interface MsgShop { id: string; items: Record<string, number>; caps: number; disc: number }
 /** 'panel' — только владельцу: открыть окно торговли, доски или верстака (по E) */
-export interface MsgPanel { kind: 'shop' | 'board' | 'bench'; id: string }
+export interface MsgPanel { kind: 'shop' | 'board' | 'bench' | 'mirror' | 'stock' | 'neon'; id: string }
 /** 'dlg' — диалог: узел, кто говорит за отряд, результаты проверок (у лучшего рядом); null — закрыт */
 export interface DlgCheck { i: number; who: string; value: number; ok: boolean }
 /** 'inv' — только владельцу: инвентарь, вес, предел, какие контейнеры уже обысканы им */
@@ -61,18 +62,22 @@ export interface MsgFire { seq: number; o: [number, number, number]; d: [number,
 /** Сервер → клиенты: события боя для эффектов и интерфейса */
 export type Fx =
   | { k: 'shot'; by: string; o: [number, number, number]; e: [number, number, number]; hit: 0 | 1 | 2; w?: string; es?: [number, number, number][] }   // 0 — мимо, 1 — стена, 2 — враг; es — концы остальных дробин
-  | { k: 'hit'; by: string; eid: number; dmg: number; part: string; crit: boolean; kill: boolean; name: string }
+  | { k: 'hit'; by: string; eid: number; dmg: number; part: string; crit: boolean; kill: boolean; name: string; w?: string }
   | { k: 'hurt'; id: string; dmg: number; from: number }
   | { k: 'atk'; eid: number }
   | { k: 'down'; id: string } | { k: 'up'; id: string; by: string } | { k: 'respawn'; id: string }
   | { k: 'xp'; amount: number; why: string } | { k: 'level'; id: string; level: number }
-  | { k: 'kick'; by: string; hits: number; friend?: string }
+  | { k: 'kick'; by: string } | { k: 'bump'; by: string; id: string }   // bump — пинком достался напарник
+  | { k: 'melee'; by: string; w: 'fists' | 'baton' }
+  /** Переход между уровнями начался (rides.ts): модель и камеру ведёт клиент */ | { k: 'ride'; by: string; id: string }
   | { k: 'carry'; by: string; id: string; on: boolean }
   | { k: 'pulse'; by: string; eid: number; shots: number; chance: number } | { k: 'sync'; eid: number; by: string[] }
   | { k: 'boom'; x: number; y: number; z: number; by: string; hits: number }
   | { k: 'eshot'; eid: number; o: [number, number, number]; e: [number, number, number]; hit: boolean }
   /** Снайпер-рейдер целится: блик прицела на t секунд */ | { k: 'glint'; eid: number; t: number }
   | { k: 'got'; id: string; items: Record<string, number>; from: string } | { k: 'heal'; id: string; item: string }
+  /** База: поставили, снесли, починили, удар врага, пролом, сложили на склад */ | { k: 'build'; what: 'place' | 'plan' | 'remove' | 'fix' | 'hit' | 'break' | 'stock'; x: number; z: number; lv: number; by: string; t: string }
+  /** Машина: сели, вышли, гудок, удар, приземление, наезд, починили, загорелась; v — м/с */ | { k: 'car'; id: number; by: string; what: 'in' | 'out' | 'horn' | 'crash' | 'land' | 'ram' | 'fix' | 'fire'; v?: number }
   | { k: 'say'; who: string; text: string } | { k: 'used'; id: string; by: string; how: string } | { k: 'deny'; id: string; text: string };
 export interface MsgFx { fx: Fx[] }
 export interface MsgPong { t: number; st: number }           // 'pong'

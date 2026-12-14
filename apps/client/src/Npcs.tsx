@@ -5,11 +5,13 @@ import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { NPCS, SKIN_TONES, type Look } from '@db/shared';
 import { net } from './net';
+import { moveLips } from './voice';
+import { eyesOfNear } from './gaze';
 import { useCharacter } from './char/useCharacter';
 
 const LOOKS: Record<string, Look> = {
-  doctor: { sex: 'm', skin: SKIN_TONES[1], hair: 'Hair_SimpleParted', hairColor: '#e9e3d6', beard: true, suit: '#e6e3d9', trim: '#8fb3c9', num: '', height: 1.0, build: 0.35, dirt: 0 },
-  lisa: { sex: 'f', skin: SKIN_TONES[0], hair: 'Hair_Long', hairColor: '#d8b46e', beard: false, suit: '#2d5fb0', trim: '#f2f2f2', num: '77', height: 0.96, build: 0.3, dirt: 0.05 },
+  doctor: { sex: 'm', skin: SKIN_TONES[1], hair: 'Hair_SimpleParted', hairColor: '#e9e3d6', beard: true, suit: '#e6e3d9', trim: '#8fb3c9', num: '', height: 1.0, build: 0.35, dirt: 0, mood: 'calm', gait: 'tired' },
+  lisa: { sex: 'f', skin: SKIN_TONES[0], hair: 'Hair_Long', hairColor: '#d8b46e', beard: false, suit: '#2d5fb0', trim: '#f2f2f2', num: '67', height: 0.96, build: 0.3, dirt: 0.05, mood: 'worried' },
 };
 const EXTRA = { bracelet: true, weapon: false };
 
@@ -40,6 +42,7 @@ function Npc({ look, name, pos, yaw, talk }: { look: Look; name: string; pos: [n
   useFrame((_, dt) => {
     if (!ch) return;
     const clip = talk ? 'talk' : 'idle'; if (ch.anim !== clip) ch.play(clip, { fade: 0.3 });
+    moveLips(ch.face, name, name.split(' ')[0]); ch.look(eyesOfNear(pos[0], pos[2]));
     ch.update(dt); ch.root.rotation.y = yaw;
     const n = Math.hypot(net.me.x - pos[0], net.me.z - pos[2]) < 9; if (n !== near.current) { near.current = n; setShow(n); }
   });
@@ -47,7 +50,7 @@ function Npc({ look, name, pos, yaw, talk }: { look: Look; name: string; pos: [n
   return (
     <group ref={g} position={pos}>
       {ch && <primitive object={ch.root} />}
-      {show && <Html position={[0, 2.1, 0]} center distanceFactor={10} pointerEvents="none" zIndexRange={[40, 0]}><div className="nametag npc">{label}</div></Html>}
+      {show && <Html position={[0, 2.1, 0]} center pointerEvents="none" zIndexRange={[40, 0]}><div className="nametag npc">{label}</div></Html>}
     </group>
   );
 }

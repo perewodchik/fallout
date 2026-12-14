@@ -1,14 +1,14 @@
 // Лиза Глухова — компаньон отряда (M01, флаг lisa): ходит за игроками и держится за спинами, лечит упавшего стимулятором
 // раз в 60 с, её можно ранить — тогда лежит, пока не поднимут (E 4 с) или не унесут на плече (E дважды).
-// Данные и числа — LISA в packages/shared/src/mission.ts; документ — docs/missions/m01-escape-vault-77.md
+// Данные и числа — LISA в packages/shared/src/mission.ts; документ — docs/missions/m01-escape-vault-67.md
 import { LISA, PS, ES, REVIVE_HP, levelAt, pathStep, pushOut, animOf, WORLD, type PState, type PlayerState } from '@db/shared';
 import type { WorldRoom, Player } from './WorldRoom.ts';
 
 const GOD = !!process.env.GOD_MODE;   // отладка и скриншоты: игроков (и Лизу) не ранят
 
 export class Lisa {
-  readonly id = 'lisa';
-  readonly name = 'Лиза';
+  id: string = 'lisa';
+  name: string = 'Лиза';
   s: PState;
   crouch = false;
   carriedBy = '';
@@ -32,10 +32,12 @@ export class Lisa {
     if (this.state !== PS.Ok || this.carriedBy || GOD) return;
     this.hp -= dmg;
     this.room.fx.push({ k: 'hurt', id: this.id, dmg, from });
-    if (this.hp <= 0) { this.hp = 0; this.state = PS.Down; this.healing = ''; this.healT = 0; this.revive = 0; this.say('Ай!.. Я ранена — не бросайте меня! Поднимите (E) или несите (E дважды)'); }
+    if (this.hp <= 0) { this.hp = 0; this.state = PS.Down; this.healing = ''; this.healT = 0; this.revive = 0; this.say(this.downLine()); }
   }
+  protected downLine() { return 'Ай!.. Я ранена — не бросайте меня! Поднимите (E) или несите (E дважды)'; }
+  protected upLine() { return 'Спасибо… Я в порядке. Почти.'; }
   /** Подняли (игрок удержанием E) */
-  getUp(by: string) { this.state = PS.Ok; this.hp = Math.round(this.maxHp * REVIVE_HP); this.revive = 0; this.room.fx.push({ k: 'up', id: this.id, by }); this.say('Спасибо… Я в порядке. Почти.'); }
+  getUp(by: string) { this.state = PS.Ok; this.hp = Math.round(this.maxHp * REVIVE_HP); this.revive = 0; this.room.fx.push({ k: 'up', id: this.id, by }); this.say(this.upLine()); }
   /** Полностью на ногах (чекпоинт, загрузка) */
   reset(x: number, z: number) { this.teleport(x, z); this.state = PS.Ok; this.hp = this.maxHp; this.carriedBy = ''; this.revive = 0; this.healing = ''; this.healT = 0; this.awayT = 0; }
   teleport(x: number, z: number) { this.s = { ...this.s, x, z, y: 0, vx: 0, vy: 0, vz: 0, ground: true }; }
@@ -65,6 +67,10 @@ export class Lisa {
       return;
     }
     this.healing = ''; this.healT = 0;
+    // едут — садится к ним на свободное место; вышли все — выходит сама
+    const g = r.garage, seat = g.of(this.id), ride = here.map(p => g.of(p.id)).find(Boolean);
+    if (seat) { if (!seat[0].seats.some(id => id && id !== this.id)) g.leave(this.id); return; }
+    if (ride && ride[0].seats.includes('') && g.gap(ride[0], s.x, s.z) < 7 && Math.hypot(ride[0].s.vx, ride[0].s.vz) < 6) { ride[0].seats[ride[0].seats.lastIndexOf('')] = this.id; return; }
     // за спинами: ближайший игрок — между ней и врагом; врагов нет — просто рядом за ним
     const lead = here.sort((a, b) => dist(a.s, s) - dist(b.s, s))[0];
     const foe = this.room.enemies.filter(e => e.state !== ES.Dead && !e.passive && !e.leaving && !e.ally && levelAt(e.x) === lvl && Math.hypot(e.x - s.x, e.z - s.z) < LISA.retreat)

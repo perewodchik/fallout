@@ -1,42 +1,23 @@
-// Поверхность (M4, глава 2): долина у выхода из Убежища 77 — пригород Солнечные Холмы, шоссе №7, река Медянка и хаб
+// Поверхность (M4, глава 2): долина у выхода из Убежища 67 — пригород Солнечные Холмы, шоссе №7, река Медянка и хаб
 // Ржавый Брод на мосту. Столкновения — packages/shared/src/surface.ts (пол долины ровный, y = 0); здесь только вид:
 // рельеф холмов за границей долины, текстуры и модели Poly Haven (CC0, apps/client/public/assets/CREDITS.md), небо HDRI.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
-import { WORLD, SURF, ROAD, HOUSES, HOUSE_HALF, RIVER, DECK, BARGES, SALOON, NPCS, SKIN_TONES, CH1_LAST, levelAt, type Box, type Look, type Npc } from '@db/shared';
+import { inZone, RAMPS, PARKING, WORLD, SURF, ROAD, HOUSES, HOUSE_HALF, RIVER, DECK, BARGES, SALOON, NPCS, SKIN_TONES, CH1_LAST, levelAt, type Box, type Look, type Npc } from '@db/shared';
 import { net } from './net';
+import { meterBox, pbr } from './pbr';
+import { BaseView, Station } from './baseView';
 import { loadGLTF } from './char/character';
+import { moveLips } from './voice';
+import { eyesOfNear } from './gaze';
 import { useCharacter } from './char/useCharacter';
 import { textTexture } from './Level';
 import { Html } from '@react-three/drei';
 
 const ASSETS = `${import.meta.env.BASE_URL}assets/`;
 const texLoader = new THREE.TextureLoader();
-
-// ——— материалы: PBR-наборы Poly Haven; UV у наших коробок — в метрах, tile — метров на повтор ———
-const pbrCache = new Map<string, THREE.MeshStandardMaterial>();
-function pbr(name: string, tile = 2, o: { color?: string; metal?: number; rough?: number } = {}) {
-  const key = `${name}:${tile}:${JSON.stringify(o)}`;
-  if (pbrCache.has(key)) return pbrCache.get(key)!;
-  const load = (s: string, srgb = false) => {
-    const t = texLoader.load(`${ASSETS}tex/${name}_${s}.webp`); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / tile, 1 / tile); t.anisotropy = 8;
-    if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t;
-  };
-  const arm = load('arm');
-  const m = new THREE.MeshStandardMaterial({ map: load('Diffuse', true), normalMap: load('nor_gl'), roughnessMap: arm, metalnessMap: o.metal ? arm : null, aoMap: arm,
-    color: o.color ?? '#ffffff', metalness: o.metal ?? 0, roughness: o.rough ?? 1 });
-  pbrCache.set(key, m); return m;
-}
-/** Коробка с UV в метрах: текстура не растягивается на длинных стенах */
-function meterBox(w: number, h: number, d: number) {
-  const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv as THREE.BufferAttribute;
-  const dims: [number, number][] = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];   // +x −x +y −y +z −z
-  for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) { const i = f * 4 + k; uv.setXY(i, uv.getX(i) * dims[f][0], uv.getY(i) * dims[f][1]); }
-  g.setAttribute('uv1', uv.clone());
-  return g;
-}
 
 const M = {
   concrete: () => pbr('cracked_concrete_wall', 3),
@@ -135,8 +116,8 @@ function Roads() {
 }
 
 // ——— модели Poly Haven: инстансы по списку [x, z, поворот, масштаб, y] ———
-type P = [number, number, number?, number?, number?];
-function Inst({ name, list, shadow = true }: { name: string; list: P[]; shadow?: boolean }) {
+export type P = [number, number, number?, number?, number?];
+export function Inst({ name, list, shadow = true }: { name: string; list: P[]; shadow?: boolean }) {
   const [g, setG] = useState<THREE.Group | null>(null);
   useEffect(() => {
     let off = false;
@@ -146,6 +127,7 @@ function Inst({ name, list, shadow = true }: { name: string; list: P[]; shadow?:
       const grp = new THREE.Group();
       src.traverse(o => {
         const m = o as THREE.Mesh; if (!m.isMesh) return;
+        m.geometry.morphAttributes = {};   // у обода в файле лишние morph-цели: с экземплярами three падает на каждом кадре
         const im = new THREE.InstancedMesh(m.geometry, m.material, list.length), local = m.matrixWorld.clone(), t = new THREE.Matrix4();
         list.forEach(([x, z, ry = 0, s = 1, y = 0], i) => im.setMatrixAt(i, t.compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), new THREE.Vector3(s, s, s)).multiply(local)));
         im.castShadow = shadow; im.receiveShadow = true; im.computeBoundingSphere(); grp.add(im);
@@ -165,9 +147,9 @@ function scatter(n: number, seed: number, pad = 6): P[] {
     if (z < RIVER.z1 + 4) continue;                                                  // мост и река
     if (Math.abs(z - 95) < 6 && x < 516) continue;                                   // улица
     if (HOUSES.some(h => Math.abs(x - h.x) < HOUSE_HALF + pad && Math.abs(z - h.z) < HOUSE_HALF + pad)) continue;
-    if (WORLD.boxes.some(b => b.x > 250 && b.kind !== 'bound' && Math.abs(x - b.x) < b.w / 2 + 1.5 && Math.abs(z - b.z) < b.d / 2 + 1.5)) continue;
+    if (WORLD.boxes.some(b => b.x > 250 && b.kind !== 'bound' && Math.abs(x - b.x) < b.w / 2 + 1.5 && Math.abs(z - b.z) < b.d / 2 + 1.5) || inZone(x, z, 3)) continue;
     let near = Infinity; for (let i = 0; i < ROAD.length - 1; i++) { const [ax, az] = ROAD[i], [bx, bz] = ROAD[i + 1], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); near = Math.min(near, Math.hypot(x - ax - dx * t, z - az - dz * t)); }
-    if (near < pad) continue;
+    if (near < pad || RAMPS.some(r => Math.hypot(x - r.x, z - r.z) < 12) || PARKING.some(p => Math.hypot(x - p.x, z - p.z) < 5)) continue;
     out.push([x, z, r() * 6.28, 0.7 + r() * 0.7]);
   }
   return out;
@@ -234,7 +216,7 @@ function Sign({ text, pos, rot = 0, w = 3.6, sub, color = '#e8b83a', bg = 'rgba(
 
 /** Стены поверхности: дома пригорода (крашеный бетон), салун (доски); прочее — по виду коробки */
 function SurfaceBoxes() {
-  const boxes = useMemo(() => WORLD.boxes.filter(b => b.x > 250 && b.kind !== 'bound' && b.kind !== 'water'), []);
+  const boxes = useMemo(() => WORLD.boxes.filter(b => b.x > 250 && b.kind !== 'bound' && b.kind !== 'water' && b.kind !== 'build' && b.kind !== 'pump'), []);
   return <>{boxes.map((b, i) => <SBox key={i} b={b} />)}</>;
 }
 const inSaloon = (b: Box) => b.x >= SALOON.x0 - 0.5 && b.x <= SALOON.x1 + 0.5 && b.z >= SALOON.z0 - 0.5 && b.z <= SALOON.z1 + 0.5;
@@ -413,11 +395,17 @@ function Water() {
   return <mesh rotation-x={-Math.PI / 2} position={[SURF.cx, -0.55, (RIVER.z0 + RIVER.z1) / 2]} material={mat} raycast={() => null}><planeGeometry args={[1400, RIVER.z1 - RIVER.z0 + 10]} /></mesh>;
 }
 
+const CAVE = () => pbr('cracked_concrete_wall', 0.4, { color: '#a08058' }), BEAM = new THREE.MeshStandardMaterial({ color: '#5a412b', roughness: 0.9 }), LAMP = new THREE.MeshStandardMaterial({ color: '#ffd9a0', emissive: '#ffb650', emissiveIntensity: 3 });
 /** Выход из пещеры: тёмный проём в скале и табличка над обзорной площадкой */
 function CaveMouth() {
   return (
     <group>
-      <mesh position={[500, 2.4, 169.3]} rotation-y={Math.PI} material={dark}><planeGeometry args={[8, 5]} /></mesh>
+      {/* штольня: каменные стены и свод, крепь из балок, в глубине — темнота и свет дежурной лампы из убежища */}
+      {[[496.2, 2.3, 166.4, 1.6, 5.4, 6], [503.8, 2.3, 166.4, 1.6, 5.4, 6], [500, 5.3, 166.4, 9, 2, 6]].map(([x, y, z, w, h, d], i) => <mesh key={i} position={[x, y, z]} material={CAVE()} castShadow receiveShadow><boxGeometry args={[w, h, d]} /></mesh>)}
+      <mesh position={[500, 2.2, 169.2]} rotation-y={Math.PI} material={dark}><planeGeometry args={[6.4, 4.6]} /></mesh>
+      {[163.2, 166].map(z => <group key={z} position={[500, 0, z]}>{[-2.75, 2.75].map(x => <mesh key={x} position={[x, 2, 0]} material={BEAM} castShadow><boxGeometry args={[0.34, 4.1, 0.34]} /></mesh>)}<mesh position={[0, 4.15, 0]} material={BEAM} castShadow><boxGeometry args={[6.3, 0.36, 0.4]} /></mesh></group>)}
+      <mesh position={[500, 3.6, 165.7]} material={LAMP}><sphereGeometry args={[0.12, 12, 8]} /></mesh>
+      <Sign text="УБЕЖИЩЕ 67" sub="вход закрыт. навсегда" pos={[500, 4.95, 163.2]} rot={Math.PI} w={2.8} color="#e8b83a" bg="#1a1c1e" />
       <Sign text="СОЛНЕЧНЫЕ ХОЛМЫ ←" sub="шоссе №7 · Ржавый Брод ↑ 2 км" pos={[514, 2.6, 128]} rot={-0.3} w={4} color="#1b3a73" bg="#e2d6b4" />
       <Billboard />
     </group>
@@ -435,7 +423,7 @@ function Billboard() {
 
 // ——— NPC главы 2 и событие пустоши ———
 const npcLook = (n: Npc): Look => ({ sex: n.look?.sex ?? 'm', skin: SKIN_TONES[n.look?.skin ?? 1], hair: n.look?.hair ?? '', hairColor: n.look?.hairColor ?? '#2a2a2a', beard: !!n.look?.beard,
-  suit: n.look?.suit ?? '#5a4a32', trim: n.look?.trim ?? '#8a6a3a', num: '', height: n.look?.height ?? 1, build: n.look?.build ?? 0.5, dirt: n.look?.dirt ?? 0.4 });
+  suit: n.look?.suit ?? '#5a4a32', trim: n.look?.trim ?? '#8a6a3a', num: '', height: n.look?.height ?? 1, build: n.look?.build ?? 0.5, dirt: n.look?.dirt ?? 0.4, mood: n.look?.mood });
 const DLG_OF: Record<string, string> = { guard_l: 'gate', guard_r: 'gate' };
 function SurfaceNpcs() {
   const [, force] = useState(0), v = useRef(0);
@@ -453,13 +441,14 @@ function SNpc({ n }: { n: Npc }) {
     if (!ch) return;
     const talk = !!net.dlg.node && net.dlg.npc === (DLG_OF[n.id] ?? n.id);
     const clip = talk ? 'talk' : n.id.startsWith('guard') ? 'pistolIdle' : 'idle'; if (ch.anim !== clip) ch.play(clip, { fade: 0.3 });
+    moveLips(ch.face, n.name); ch.look(eyesOfNear(n.x, n.z));
     ch.update(dt); ch.root.rotation.y = n.yaw;
     const nn = Math.hypot(net.me.x - n.x, net.me.z - n.z) < 9; if (nn !== near.current) { near.current = nn; setShow(nn); }
   });
   return (
     <group position={[n.x, 0, n.z]}>
       {ch && <primitive object={ch.root} />}
-      {show && <Html position={[0, 2.1, 0]} center distanceFactor={10} pointerEvents="none" zIndexRange={[40, 0]}><div className="nametag npc">{n.name}</div></Html>}
+      {show && <Html position={[0, 2.1, 0]} center pointerEvents="none" zIndexRange={[40, 0]}><div className="nametag npc">{n.name}</div></Html>}
     </group>
   );
 }
@@ -516,8 +505,6 @@ function HubLights() {
   useFrame(() => { g.current.visible = levelAt(net.me.x) === 4 && net.me.z < -20; });
   return (
     <group ref={g}>
-      <pointLight position={[500, 2.8, -137]} intensity={14} distance={12} color="#ffbe70" decay={1.6} />
-      <pointLight position={[500, 2.8, -143]} intensity={10} distance={10} color="#ffbe70" decay={1.6} />
       {[-70, -100, -128].map(z => <mesh key={z} position={[492.6, 3.75, z]} material={lampMat}><sphereGeometry args={[0.16, 8, 6]} /></mesh>)}
     </group>
   );
@@ -537,6 +524,7 @@ export function Surface() {
       <HubLights />
       <SurfaceNpcs />
       <EventProp />
+      <Station /><BaseView />
     </group>
   );
 }

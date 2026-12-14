@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { createCharacter, SKIN_TONES, HAIR_COLORS, TRIM_COLORS, HAIRSTYLES } from '../character.js';
 import { P1, P2, MiniView } from '../cast.js';
 
-const SUITS = [['#2d5fb0', 'Классика 77'], ['#33466e', 'Ночная смена'], ['#6d6a3c', 'Техотсек'], ['#7a2e2a', 'Медблок']];
+const SUITS = [['#2d5fb0', 'Классика 67'], ['#33466e', 'Ночная смена'], ['#6d6a3c', 'Техотсек'], ['#7a2e2a', 'Медблок']];
 const STATS = [
   ['СИЛ', 'Сила', 'Урон в ближнем бою, переносимый вес, переноска напарника бегом.'],
   ['ВОС', 'Восприятие', 'Обнаружение врагов, точность, шанс в Прицел-Пульсе.'],
@@ -22,7 +22,7 @@ const BACKGROUNDS = [
 
 export default function editorScreen(ctx) {
   const camera = new THREE.PerspectiveCamera(28, innerWidth / innerHeight, 0.1, 100);
-  const st = { ...P1, suit: SUITS[0][0], num: '77', dirt: 0.15, stats: { СИЛ: 6, ВОС: 5, ВЫН: 6, ИНТ: 4, ХАР: 4, ЛОВ: 7, УДЧ: 3 }, pool: 0, tags: new Set(['Лёгкое оружие', 'Вождение', 'Ремонт']), bg: 0, tab: 'body', voice: 'mid', gait: 'swag', pose: 'idle' };
+  const st = { ...P1, suit: SUITS[0][0], num: '67', dirt: 0.15, stats: { СИЛ: 6, ВОС: 5, ВЫН: 6, ИНТ: 4, ХАР: 4, ЛОВ: 7, УДЧ: 3 }, pool: 0, tags: new Set(['Лёгкое оружие', 'Вождение', 'Ремонт']), bg: 0, tab: 'body', voice: 'mid', gait: 'swag', pose: 'idle' };
   let ch = null, buildToken = 0, yaw = 0.25, dist = 4.2, face = false, partner, pv;
   const panel = document.getElementById('edPanel');
 

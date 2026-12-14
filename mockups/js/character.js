@@ -188,7 +188,7 @@ function attachSkinned(gltf, char, color) {
  */
 export async function createCharacter(o = {}) {
   o = { sex: 'm', skin: SKIN_TONES[1], hair: 'Hair_SimpleParted', hairColor: HAIR_COLORS[1], beard: false, trim: TRIM_COLORS[0],
-    suit: '#2d5fb0', num: '77', height: 1, build: 0.5, ghoul: false, weapon: false, bracelet: true, anim: 'idle', ...o };
+    suit: '#2d5fb0', num: '67', height: 1, build: 0.5, ghoul: false, weapon: false, bracelet: true, anim: 'idle', ...o };
   const B = await loadCharacterBase();
   const src = B[o.sex];
   const root = SkeletonUtils.clone(src.scene);

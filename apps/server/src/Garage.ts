@@ -1,0 +1,115 @@
+// Машины на сервере: посадка и места, езда (физика — shared/vehicles.ts), удары, наезды, прочность, пожар и взрыв, ремонт.
+// Водитель предсказывает свою машину сам; остальные видят её по снимкам. См. docs/systems/vehicles.md
+import { CARS, CAR_BACK, CAR_ENTER, CAR_FIX, CAR_FUSE, CH1_LAST, ES, IDLE_CAR, INPUT_DT, NPCS, PARKING, PS, SERVER_HZ, WORLD, blastDamage, carBlobs, carLocal, carObstacles, carSpeed, carState, carStep, crashDamage,
+  levelAt, pushFromCar, pushOut, ramDamage, seatPos, type Blob, type CarDef, type CarInput, type CarState, type CarType, type SnapCar } from '@db/shared';
+import type { Player, WorldRoom } from './WorldRoom.ts';
+
+const DT = 1 / SERVER_HZ, r3 = (v: number) => Math.round(v * 1000) / 1000;
+export interface Car {
+  id: number; type: CarType; def: CarDef; s: CarState; hp: number; seats: string[]   // '' — свободно
+  /** горит, секунд до взрыва; взорвана, секунд до новой */ fuse: number; gone: number
+  input: CarInput; bump: Map<number, number>; safe: CarState; safeT: number; crashT: number; hornT: number; driver: string
+}
+
+export class Garage {
+  cars: Car[] = PARKING.map((p, i) => ({ id: i + 1, type: p.type, def: CARS[p.type], s: carState(p.x, p.z, p.yaw), hp: CARS[p.type].hp, seats: CARS[p.type].seats.map(() => ''), fuse: 0, gone: 0,
+    input: IDLE_CAR, bump: new Map(), safe: carState(p.x, p.z, p.yaw), safeT: 0, crashT: 0, hornT: 0, driver: '' }));
+  private npcs: Blob[] = [];
+  constructor(private room: WorldRoom) {}
+  get on() { return (this.room.mission?.stage ?? 0) > CH1_LAST; }
+  of(id: string): [Car, number] | null { for (const c of this.cars) { const i = c.seats.indexOf(id); if (i >= 0) return [c, i]; } return null; }
+  /** Помехи для машины: остальные машины и жители Пустоши (их не сбить) */
+  blobs(c: Car): Blob[] { return [...this.cars.filter(o => o !== c && !o.gone).flatMap(o => carBlobs(o.s, o.def)), ...this.npcs]; }
+
+  /** E: сесть в ближайшую (первый — за руль), в машине — выйти */
+  toggle(p: Player) {
+    if (this.of(p.id)) { this.leave(p.id); return; }
+    if (!this.on || p.state !== PS.Ok || p.carrying || p.carriedBy || p.use || p.ride) return;
+    const near = this.cars.filter(c => !c.gone && !c.fuse && this.gap(c, p.s.x, p.s.z) < CAR_ENTER && c.seats.includes('')).sort((a, b) => this.gap(a, p.s.x, p.s.z) - this.gap(b, p.s.x, p.s.z))[0];
+    if (!near) return;
+    if (Math.abs(carSpeed(near.s)) > 4) { this.room.fx.push({ k: 'deny', id: p.id, text: 'Сначала пусть остановится' }); return; }
+    const i = near.seats.indexOf(''); near.seats[i] = p.id; p.pulse = null; p.swing = null; this.seat(p, near, i);
+    this.room.fx.push({ k: 'car', id: near.id, by: p.id, what: 'in' });
+  }
+  gap(c: Car, x: number, z: number) { const [a, b] = carLocal(c.s, x, z); return Math.hypot(Math.max(0, Math.abs(a) - c.def.hw), Math.max(0, Math.abs(b) - c.def.hl)); }
+  /** Выйти: к свободному борту, на ходу — по инерции кубарем */
+  leave(id: string, thrown = false) {
+    const at = this.of(id); if (!at) return; const [c, i] = at; c.seats[i] = ''; if (i === 0) c.input = IDLE_CAR;
+    const who = this.room.players.get(id) ?? this.room.pals.find(l => l.id === id); if (!who) return;
+    const side = c.def.seats[i].x > 0 ? 1 : -1, cs = Math.cos(c.s.yaw), sn = Math.sin(c.s.yaw); let best: [number, number] = [c.s.x, c.s.z], err = Infinity;
+    for (const [a, b] of [[side * (c.def.hw + 0.55), c.def.seats[i].z], [-side * (c.def.hw + 0.55), c.def.seats[i].z], [0, -c.def.hl - 0.6], [0, c.def.hl + 0.6]]) {
+      const n = { x: c.s.x + cs * a - sn * b, z: c.s.z - sn * a - cs * b, y: c.s.y }, x = n.x, z = n.z; pushOut(n, WORLD.boxes, 0.35); const e = Math.hypot(n.x - x, n.z - z); if (e < err - 0.01) { err = e; best = [n.x, n.z]; }
+    }
+    who.s = { ...who.s, x: best[0], z: best[1], y: c.s.y + (thrown ? 0.6 : 0), vx: c.s.vx * 0.6, vz: c.s.vz * 0.6, vy: thrown ? 4 : 0, ground: false };
+    const v = Math.hypot(c.s.vx, c.s.vz); if (!thrown && v > 9 && 'heroId' in who) this.room.hurt(who, (v - 8) * 2.5, -1);
+    this.room.fx.push({ k: 'car', id: c.id, by: id, what: 'out' });
+  }
+  /** F: следующее свободное место */
+  swap(p: Player) { const at = this.of(p.id); if (!at) return; const [c, i] = at; for (let k = 1; k < c.seats.length; k++) { const j = (i + k) % c.seats.length; if (!c.seats[j]) { c.seats[i] = ''; c.seats[j] = p.id; if (i === 0) c.input = IDLE_CAR; this.seat(p, c, j); return; } } }
+  seat(p: { s: Player['s'] }, c: Car, i: number) { const [x, y, z] = seatPos(c.s, c.def.seats[i]); p.s = { ...p.s, x, y, z, vx: c.s.vx, vy: 0, vz: c.s.vz, ground: true }; }
+  horn(p: Player) {
+    const at = this.of(p.id); if (!at || at[1] !== 0 || at[0].hornT > 0) return; const c = at[0]; c.hornT = 0.8; this.room.fx.push({ k: 'car', id: c.id, by: p.id, what: 'horn' });
+    for (const e of this.room.enemies) if (!e.passive && !e.ally && Math.hypot(e.x - c.s.x, e.z - c.s.z) < 45) e.alert = Math.max(e.alert, 6);   // сигналят — значит, ужин приехал
+  }
+  /** R: починить сталью из сумки; целая и застряла — вернуть туда, где ехала нормально */
+  fix(p: Player) {
+    const at = this.of(p.id); if (!at || Math.abs(carSpeed(at[0].s)) > 1) return; const c = at[0];
+    if (c.hp < c.def.hp - 1) {
+      if ((p.inv[CAR_FIX.item] ?? 0) < CAR_FIX.n) { this.room.fx.push({ k: 'deny', id: p.id, text: `Ремонт: нужна сталь ×${CAR_FIX.n}` }); return; }
+      this.room.take(p, CAR_FIX.item, CAR_FIX.n); c.hp = Math.min(c.def.hp, c.hp + c.def.hp * CAR_FIX.hp); c.fuse = 0; this.room.fx.push({ k: 'car', id: c.id, by: p.id, what: 'fix' });
+    } else { c.s = { ...c.safe, vx: 0, vy: 0, vz: 0, steer: 0 }; }
+  }
+  hurt(c: Car, dmg: number) { if (c.gone || c.fuse || dmg <= 0) return; c.hp = Math.max(0, c.hp - dmg); if (c.hp <= 0) { c.fuse = CAR_FUSE; this.room.fx.push({ k: 'car', id: c.id, by: '', what: 'fire' }); } }
+  boom(c: Car) {
+    const { x, z, y } = c.s, ids = c.seats.filter(Boolean), by = c.driver; this.room.fx.push({ k: 'boom', x, y: y + 0.6, z, by, hits: 0 });
+    for (const id of ids) { this.leave(id, true); const p = this.room.players.get(id); if (p) this.room.hurt(p, 90, -1); }
+    c.gone = CAR_BACK; c.fuse = 0; c.input = IDLE_CAR; const killer = this.room.players.get(by);
+    for (const e of this.room.enemies) { const d = blastDamage(Math.hypot(e.x - x, e.z - z) * 0.7, 60) * 1.6; if (d > 0 && e.state !== ES.Dead && !e.ally && killer) this.room.damageEnemy(killer, e, d, 'торс', false); }
+    for (const p of this.room.players.values()) if (!ids.includes(p.id)) { const d = blastDamage(Math.hypot(p.s.x - x, p.s.z - z), 40) * 0.5; if (d > 0) this.room.hurt(p, d, -1); }
+    for (const o of this.cars) if (o !== c && !o.gone) this.hurt(o, blastDamage(Math.hypot(o.s.x - x, o.s.z - z) * 0.6, 60));
+  }
+  /** Шаг машины от ввода водителя (1/60 с) — вызывает комната, когда разбирает его очередь */
+  drive(c: Car, inp: CarInput) {
+    const hit = { hit: 0, land: 0, blob: 0 }; c.input = inp; c.s = carStep(c.s, c.fuse ? { ...inp, mz: 0, sprint: false } : inp, INPUT_DT, c.def, this.blobs(c), hit);
+    const v = Math.max(hit.hit, hit.blob, hit.land * 0.8); if (v < 3 || c.crashT > 0) return; c.crashT = 0.35; const d = crashDamage(v);
+    this.hurt(c, d.car); if (v > 5) this.room.fx.push({ k: 'car', id: c.id, by: c.seats[0], what: hit.land * 0.8 >= v ? 'land' : 'crash', v: r3(v) });
+    if (d.men) for (const id of c.seats) { const p = this.room.players.get(id); if (p) this.room.hurt(p, d.men, -1); }
+  }
+
+  update() {
+    if (!this.on) { carObstacles.length = 0; return; }
+    this.npcs = NPCS.filter(n => levelAt(n.x) === 4 && n.z > -62 && (!n.stages || n.stages.includes(this.room.mission!.stage))).map(n => ({ x: n.x, z: n.z, r: 0.35 }));
+    for (const c of this.cars) {
+      if (c.gone > 0) { if ((c.gone -= DT) <= 0) { const p = PARKING[c.id - 1]; c.gone = 0; c.s = carState(p.x, p.z, p.yaw); c.safe = c.s; c.hp = c.def.hp; } continue; }
+      if (c.fuse > 0 && (c.fuse -= DT) <= 0) { this.boom(c); continue; }
+      c.crashT -= DT; c.hornT -= DT;
+      const d = this.room.players.get(c.seats[0]); if (d) c.driver = d.id;
+      if (!d || d.offline) { this.drive(c, { ...IDLE_CAR, jump: true }); this.drive(c, { ...IDLE_CAR, jump: true }); }   // без водителя — на ручнике
+      const v = Math.hypot(c.s.vx, c.s.vz);
+      if (v > 4 && c.s.ground && c.crashT < -1 && (c.safeT += DT) > 1.5) { c.safeT = 0; c.safe = { ...c.s }; }
+      // наезд: отбрасываем и раним; свои и мирные просто отходят в сторону
+      const killer = this.room.players.get(c.driver);
+      for (const e of this.room.enemies) {
+        if (e.state === ES.Dead || e.def.fly || Math.abs(e.x - c.s.x) > 4 || Math.abs(e.z - c.s.z) > 4) continue;
+        const was = { x: e.x, z: e.z, y: 0 }; if (!pushFromCar(was, c.s, c.def, e.def.r ?? 0.32, v)) continue;
+        const dmg = e.ally ? 0 : ramDamage(v), now = this.room.now();
+        if (dmg && killer && now > (c.bump.get(e.id) ?? 0)) {
+          c.bump.set(e.id, now + 600); this.room.push(e, c.s.vx / v * Math.min(5, v * 0.3), c.s.vz / v * Math.min(5, v * 0.3)); e.stun = Math.max(e.stun, 1); this.room.fx.push({ k: 'car', id: c.id, by: c.driver, what: 'ram', v: r3(v) });
+          const heavy = Math.min(1, e.maxHp / 400); c.s.vx *= 1 - 0.25 * heavy - 0.05; c.s.vz *= 1 - 0.25 * heavy - 0.05; this.hurt(c, 4 + heavy * v * 2); this.room.damageEnemy(killer, e, dmg, 'торс', false, 'car');
+        }
+        if (!e.def.static && e.hp > 0) { e.x = was.x; e.z = was.z; pushOut(e, WORLD.boxes, 0.35); }
+      }
+      if (c.bump.size > 40) c.bump.clear();
+      for (const p of this.room.players.values()) if (!c.seats.includes(p.id) && !p.carriedBy && pushFromCar(p.s, c.s, c.def, 0.35, v)) pushOut(p.s, WORLD.boxes, 0.35);
+    }
+    // сидящие едут вместе с машиной
+    for (const c of this.cars) c.seats.forEach((id, i) => { if (!id) return; const p = this.room.players.get(id); if (p) { if (p.state !== PS.Ok) this.leave(id); else this.seat(p, c, i); } else if (this.room.pals.some(l => l.id === id)) { const l = this.room.pals.find(l => l.id === id)!; this.seat(l, c, i); l.s.yaw = c.s.yaw; } else c.seats[i] = ''; });
+    carObstacles.length = 0; for (const c of this.cars) if (!c.gone) carObstacles.push({ id: c.id, x: c.s.x, y: c.s.y, z: c.s.z, yaw: c.s.yaw, def: c.def, v: Math.hypot(c.s.vx, c.s.vz) });
+  }
+  /** Высадить всех и вернуть машины на места (чекпоинт, новая игра) */
+  reset() { for (const c of this.cars) { for (const id of [...c.seats]) if (id) this.leave(id); const p = PARKING[c.id - 1]; c.s = carState(p.x, p.z, p.yaw); c.safe = c.s; c.hp = c.def.hp; c.fuse = c.gone = 0; c.input = IDLE_CAR; } }
+  snap(): SnapCar[] {
+    return this.on ? this.cars.filter(c => !c.gone).map((c): SnapCar => { const s = c.s, i = c.input; return [c.id, c.type, r3(s.x), r3(s.y), r3(s.z), r3(s.yaw), r3(s.vx), r3(s.vy), r3(s.vz), r3(s.steer), r3(s.nitro), r3(c.hp / c.def.hp),
+      (s.ground ? 1 : 0) | (i.jump ? 2 : 0) | (i.sprint && i.mz < 0 && s.nitro > 0.01 ? 4 : 0) | (c.fuse ? 8 : 0) | (i.mz < 0 ? 16 : 0) | (i.mz > 0 ? 32 : 0), c.seats.map(x => x || 0)]; }) : [];
+  }
+}

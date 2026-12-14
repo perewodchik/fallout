@@ -1,14 +1,17 @@
 // HUD: отряд с ХП, здоровье и патроны, нокдаун/ревайв, лента событий, маркер попадания, опыт; Tab — пригласить, F3 — сеть.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useUI } from './store';
 import { net } from './net';
 import { locked, onKey } from './input';
+import { Compass } from './Compass';
+import { Pause, modalOpen } from './Pause';
+import { Chat, KlodRow } from './chat';
+import { TargetBar } from './TargetBar';
 import { Invite } from './Invite';
 import { combatUI } from './combat';
 import { MissionHud } from './MissionHud';
 import { Bracelet } from './Bracelet';
-import { useHero } from './hero';
-import { INPUT_HZ, SERVER_HZ, SNAP_HZ, INTERP_DELAY_MS, PS, WEAPONS, WEAPON_IDS, REVIVE_DIST, GRENADE, PULSE, ITEMS, xpTotal, derived, type Fx } from '@db/shared';
+import { INPUT_HZ, SERVER_HZ, SNAP_HZ, INTERP_DELAY_MS, PS, WEAPONS, REVIVE_DIST, ITEMS, type Fx } from '@db/shared';
 
 interface Feed { id: number; text: string; cls: string; at: number }
 let feedId = 0;
@@ -20,7 +23,7 @@ export function Overlay() {
   const [hitAt, setHitAt] = useState({ t: 0, kill: false });
   const [hurtAt, setHurtAt] = useState(0);
   const push = (text: string, cls = '') => setFeed(f => [...f.slice(-5), { id: ++feedId, text, cls, at: performance.now() }]);
-  const nameOf = (id: string) => id === 'lisa' ? 'Лиза' : net.roster.get(id)?.name ?? '?';
+  const nameOf = (id: string) => id === 'lisa' ? 'Лиза' : id === 'klod' ? 'Клод' : net.roster.get(id)?.name ?? '?';
   useEffect(() => {
     const off = onKey((c) => {
       if (c === 'F3') set({ net3: !useUI.getState().net3 });
@@ -37,7 +40,7 @@ export function Overlay() {
       if (f.k === 'respawn') push(`${nameOf(f.id)} снова в строю (у входа)`, '');
       if (f.k === 'hurt' && f.id === me) setHurtAt(performance.now());
       if (f.k === 'carry' && f.on) push(`${nameOf(f.by)} взваливает ${nameOf(f.id)} на плечо`, 'ok');
-      if (f.k === 'kick' && f.friend) push(`${nameOf(f.by)} пинает ${nameOf(f.friend)}!`, f.friend === me ? 'bad' : '');
+      if (f.k === 'bump') push(`${nameOf(f.by)} пинает ${nameOf(f.id)}!`, f.id === me ? 'bad' : '');
       if (f.k === 'sync') push(`СИНХРОННЫЙ ЗАЛП: ${f.by.map(nameOf).join(' + ')} · урон +30%`, 'lvl');
       if (f.k === 'got' && f.id !== me && net.roster.get(f.id)) { /* чужой лут — не показываем */ }
       if (f.k === 'got' && f.id === me) push(`${f.from && net.roster.size > 1 && [...net.roster.values()].some(p => p.name === f.from) ? `${f.from} передаёт: ` : '+ '}${Object.entries(f.items).map(([i, n]) => `${ITEMS[i]?.name ?? i}${n > 1 ? ` ×${n}` : ''}`).join(', ')}`, 'ok');
@@ -48,8 +51,6 @@ export function Overlay() {
     return () => { off(); offFx(); clearInterval(t); };
   }, [set]);
   const s = net.stats, me = net.self, v = net.vitals, gun = WEAPONS[v.weapon] ?? WEAPONS.pistol10, mods = v.weapon === 'pistol10' ? Object.values(net.inv.mods ?? {}).filter(Boolean).length : 0;
-  const guns = WEAPON_IDS.filter(w => (net.inv.items[w] ?? 0) > 0);
-  const apMax = derived(useHero.getState().profile).ap;
   const players = [...net.roster.values()].map(p => {
     const self = p.id === net.id, r = net.remotes.get(p.id)?.view;
     return { ...p, self, hp: self ? v.hp : r?.hp ?? 1, state: self ? v.state : r?.state ?? PS.Ok };
@@ -62,60 +63,60 @@ export function Overlay() {
   }
   const lw = net.lisa?.view;
   if (v.state === PS.Ok && lw && lw.state === PS.Down && lw.y < 0.9 && Math.hypot(lw.x - net.me.x, lw.z - net.me.z) < REVIVE_DIST) downed = { name: 'Лизу', rv: lw.rv };
+  const kw = net.klod?.view; if (v.state === PS.Ok && kw && kw.state === PS.Down && kw.y < 0.9 && Math.hypot(kw.x - net.me.x, kw.z - net.me.z) < REVIVE_DIST) downed = { name: 'Клода', rv: kw.rv };
   const q = s.rtt < 30 ? 'ok' : s.rtt < 80 ? 'warn' : 'bad';
   const now = performance.now();
   const hpPct = Math.round(v.hp * 100), hpAbs = Math.round(v.hp * (me?.maxHp ?? 100));
-  const lvl = me?.level ?? 1, xp = me?.xp ?? 0, xpA = xpTotal(lvl), xpB = xpTotal(lvl + 1);
   return (
     <div className="hud">
       <div className={`hurt${now - hurtAt < 350 ? ' on' : ''}`} />
       <div className={`pulsefx${v.pulse || (combatUI.pulseTarget >= 0 && now < combatUI.pulseUntil) ? ' on' : ''}`} />
       {now - combatUI.syncAt < 1600 && <div className="banner">СИНХРОННЫЙ ЗАЛП</div>}
+      {combatUI.loading && <><div className="ridefade" /><div className="ridelabel mid">УБЕЖИЩЕ 67<br /><small>прогреваем лампы…</small></div></>}
+      {combatUI.ride && <><div className="ridefade" style={{ opacity: combatUI.fade }} /><div className="ridelabel">{combatUI.ride}</div></>}
       {combatUI.flash && now - combatUI.flash.at < 1500 && <div className="flash">{combatUI.flash.text}</div>}
       {v.state !== PS.Ok && <div className="downed-bg" />}
-      <div className="panel party">
-        <header>ОТРЯД<span className="tag">{players.length}/4</span></header>
-        {players.map(p => (
+      <div className="party">
+        {players.filter(p => !p.self || p.state !== PS.Ok).map(p => (
           <div key={p.id} className={`member${p.state !== PS.Ok ? ' down' : ''}`}>
             <i style={{ background: p.color }} />
-            <div className="mname">{p.name}<span className="muted">{p.self ? ' · вы' : ''}</span><span className="lvl">ур. {p.level}</span>
+            <div className="mname">{p.name}<span className="lvl">ур. {p.level}</span>
               <div className="mhp"><b style={{ width: `${p.hp * 100}%` }} /></div>
               {p.state === PS.Down && <div className="mstate">РАНЕН</div>}{p.state === PS.Dead && <div className="mstate">ВЫБЫЛ</div>}
             </div>
           </div>))}
         {lw && <div className={`member${lw.state !== PS.Ok ? ' down' : ''}`}>
           <i style={{ background: '#f2f2f2' }} />
-          <div className="mname">Лиза<span className="muted"> · медик</span>
+          <div className="mname">Лиза<span className="lvl">медик</span>
             <div className="mhp"><b style={{ width: `${lw.hp * 100}%` }} /></div>
             {lw.state === PS.Down && <div className="mstate">{lw.y > 0.9 ? 'НА ПЛЕЧЕ' : 'РАНЕНА'}</div>}
           </div>
         </div>}
-        {players.length === 1 && <div className="muted small pad">Напарника нет — <kbd>Tab</kbd> браслет → ОТРЯД</div>}
+        <KlodRow />
       </div>
       <div className={`ping ${q}`} title="Задержка до хоста">{Math.round(s.rtt)} мс</div>
       <div className="feed">{feed.map(f => <div key={f.id} className={f.cls}>{f.text}</div>)}</div>
-      {!locked() && !pip && v.state === PS.Ok && <div className="capture">Щёлкните по экрану, чтобы управлять · <kbd>Esc</kbd> — отпустить мышь</div>}
       {combatUI.scope && <div className="scope"><i /></div>}
-      {locked() && v.state === PS.Ok && !combatUI.scope && <div style={{ ['--gap' as string]: `${Math.round(combatUI.gap)}px` }} className={`cross${now - hitAt.t < 180 ? ' hit' : ''}${hitAt.kill && now - hitAt.t < 300 ? ' kill' : ''}`}><i /><i /><i /><i /></div>}
+      {locked() && v.state === PS.Ok && !combatUI.scope && <div style={{ ['--gap' as string]: `${Math.round(combatUI.gap)}px` }} className={`cross${v.armed ? '' : ' fist'}${now - hitAt.t < 180 ? ' hit' : ''}${hitAt.kill && now - hitAt.t < 300 ? ' kill' : ''}`}><i /><i /><i /><i /></div>}
       {downed && !v.carrying && <div className="prompt"><kbd>E</kbd> удерживайте — поднять {downed.name} · <kbd>E</kbd><kbd>E</kbd> на плечо<div className="bar"><b style={{ width: `${downed.rv * 100}%` }} /></div></div>}
       {v.carrying && <div className="prompt">Несёте раненого — медленнее, без бега · <kbd>E</kbd><kbd>E</kbd> положить</div>}
       {v.state === PS.Down && <div className="downed"><b>ВЫ РАНЕНЫ</b><div>{v.carried ? 'Вас несут в безопасное место' : <>Напарник поднимет вас — пусть подойдёт и удерживает <kbd>E</kbd> 4 с</>}</div>
         <div className="bar"><b style={{ width: `${v.revive * 100}%` }} /></div><div className="muted">Без помощи — выбываете через {v.timer} с</div></div>}
       {v.state === PS.Dead && <div className="downed"><b>ВЫБЫЛИ</b><div>Возрождение у чекпоинта через {v.timer} с</div></div>}
+      {net.offline && <div className="lost"><b>НЕТ СВЯЗИ</b>Возвращаемся к хосту. Житель ждёт на месте 45 секунд.</div>}
+      <TargetBar />
       <div className="vitals">
-        <div className="hpline"><span>ХП</span><b>{hpAbs}</b><span className="muted">/ {me?.maxHp ?? '—'}</span></div>
-        <div className={`hpbar${hpPct < 30 ? ' low' : ''}`}><b style={{ width: `${hpPct}%` }} /></div>
-        <div className="apline"><span>ОД</span><div className="apbar"><b style={{ width: `${v.ap * 100}%` }} /></div><span className="muted">{Math.floor(v.ap * apMax / PULSE.apPerShot) >= 1 ? <><kbd>Q</kbd>Пульс · {Math.min(PULSE.maxShots, Math.floor(v.ap * apMax / PULSE.apPerShot))}</> : 'копится'}</span></div>
-        <div className="xpline"><span>Ур. {lvl}</span><div className="xpbar"><b style={{ width: `${Math.min(100, (xp - xpA) / (xpB - xpA) * 100)}%` }} /></div><span className="muted">{xp - xpA} / {xpB - xpA} ОП</span></div>
+        <div className="gline"><span>ХП</span><div className={`gauge${hpPct < 30 ? ' low' : ''}`}><b style={{ width: `${hpPct}%` }} /></div><em>{hpAbs}/{me?.maxHp ?? '—'}</em></div>
+        <Compass />
       </div>
-      {!v.armed && <div className="ammo"><div className="wname">БЕЗ ОРУЖИЯ</div><div className="rl"><kbd>F</kbd>пинок — оглушает и отбрасывает</div><div className="muted small">пистолет — в шкафчике вашей комнаты (жилой уровень)</div></div>}
-      {v.armed && <div className="ammo">
-        <div className="wname">{gun.name}{mods ? ` · модов: ${mods}` : ''}</div>
-        <div className="count"><b className={v.ammo <= Math.max(1, Math.floor(gun.mag / 4)) ? 'low' : ''}>{v.ammo}</b><span>/ {net.inv.items[gun.ammo] ?? 0}</span></div>
-        <div className="muted small">{ITEMS[gun.ammo]?.name}{gun.auto ? ' · автоматический' : ''}{guns.length > 1 ? <> · <kbd>колесо</kbd> <kbd>1</kbd> сменить ({guns.length})</> : ''}</div>
-        <div className="nades">{Array.from({ length: Math.min(5, v.nades) }, (_, i) => <i key={i} className="on" />)}<span>× {v.nades} · <kbd>G</kbd>граната</span></div>
-        {v.reloading ? <div className="rl">ПЕРЕЗАРЯДКА…</div> : v.ammo === 0 ? <div className="rl"><kbd>R</kbd>перезарядить</div> : <div className="muted small"><kbd>3</kbd>стимулятор × {net.inv.items.stim ?? 0}</div>}
-      </div>}
+      <div className="ammo">
+        <div className="gline"><span>ОД</span><div className="gauge"><b style={{ width: `${v.ap * 100}%` }} /></div></div>
+        {v.armed ? <>
+          <div className="count"><b className={v.ammo <= Math.max(1, Math.floor(gun.mag / 4)) ? 'low' : ''}>{v.ammo}</b><span>/ {net.inv.items[gun.ammo] ?? 0}</span></div>
+          <div className="wname">{v.reloading ? 'Перезарядка…' : v.ammo === 0 ? <><kbd>R</kbd>Перезарядить</> : <>{gun.name}{mods ? ` +${mods}` : ''}</>}</div>
+        </> : <><div className="count hand"><b>{(net.inv.items.baton ?? 0) > 0 ? 'ДУБИНКА' : 'КУЛАКИ'}</b></div><div className="wname"><kbd>ЛКМ</kbd>удар<kbd>F</kbd>пинок</div></>}
+        <div className="sub">{v.nades > 0 && <span>гранаты {v.nades}</span>}{(net.inv.items.stim ?? 0) > 0 && <span>стимуляторы {net.inv.items.stim}</span>}</div>
+      </div>
       {pip && <Bracelet />}
       {note && <div className="note">{note}</div>}
       {net3 && (
@@ -135,14 +136,9 @@ export function Overlay() {
         </div>
       )}
       <MissionHud />
-      <Hints />
+      <Chat />
+      {!locked() && !pip && !modalOpen() && !(window as any).__forceInput && <Pause />}
     </div>
   );
 }
 
-function Hints() {
-  const first = useRef(true);
-  return <div className="hints"><span><kbd>ЛКМ</kbd>огонь</span><span><kbd>ПКМ</kbd>прицел</span><span><kbd>Q</kbd>Пульс</span><span><kbd>F</kbd>пинок</span><span><kbd>G</kbd>граната</span><span><kbd>R</kbd>перезарядка</span><span><kbd>E</kbd>поднять</span>
-    <span><kbd>Shift</kbd>бег</span><span><kbd>Ctrl</kbd>присесть</span><span><kbd>3</kbd>стимулятор</span><span><kbd>V</kbd>вид</span><span><kbd>Tab</kbd>браслет</span><span><kbd>N</kbd>радио</span><span><kbd>F3</kbd>сеть</span>
-    <button className="leave" onClick={() => { first.current = false; net.leave(); }}>ВЫЙТИ</button></div>;
-}

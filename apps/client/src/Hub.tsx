@@ -1,9 +1,11 @@
 // Окна хаба Ржавый Брод (M5): торговец, доска заказов, верстак. Открываются по E (сервер присылает 'panel'),
 // закрываются Esc или если отойти. Все цены и проверки — на сервере (packages/shared/src/economy.ts), здесь только вид и кнопки.
 import { useEffect, useState } from 'react';
-import { ITEMS, CAT_NAMES, SHOPS, JOBS, SALVAGE, RECIPES, MODS, SLOT_NAMES, INTERACT, buyPrice, sellPrice, canSellTo, lotSize, hasItems, gunWith, skillValue,
-  type ItemCat, type ModSlot, type Inv } from '@db/shared';
+import { ITEMS, CAT_NAMES, SHOPS, JOBS, SALVAGE, RECIPES, MODS, slotName, gunMods, weaponOf, WEAPONS, WEAPON_IDS, INTERACT, buyPrice, sellPrice, canSellTo, lotSize, hasItems, skillValue,
+  type ItemCat, type Inv } from '@db/shared';
 import { net } from './net';
+import { NeonPanel, StockPanel } from './baseView';
+import { MirrorPanel } from './Mirror';
 import { useHero } from './hero';
 
 const CATS: ItemCat[] = ['weapon', 'ammo', 'aid', 'part', 'junk', 'money'];
@@ -14,6 +16,8 @@ const costText = (c: Inv) => Object.entries(c).map(([id, n]) => `${ITEMS[id]?.na
 function panelPoint(): [number, number] | null {
   const p = net.panel; if (!p) return null;
   if (p.kind === 'shop' && p.id === 'robot') return net.quest.ev ? [net.quest.ev.x, net.quest.ev.z] : null;
+  // предметы базы: сундук, свой верстак, вывеска
+  if (p.kind === 'neon' || p.kind === 'stock' || p.kind === 'bench') { let best: [number, number] | null = null, bd = 4.5; for (const q of net.base.pieces.values()) { const d = Math.hypot(q.x - net.me.x, q.z - net.me.z); if ((p.kind === 'neon' ? q.id === +p.id : q.t === (p.kind === 'stock' ? 'chest' : 'bench')) && d < bd) { bd = d; best = [q.x, q.z]; } } if (best) return best; }
   const it = INTERACT.find(i => p.kind === 'shop' ? i.shop === p.id : i.id === p.id);
   return it ? [it.x, it.z] : null;
 }
@@ -33,10 +37,13 @@ export function HubPanel() {
   useEffect(() => { if (net.panel && document.pointerLockElement) document.exitPointerLock(); }, [net.panel]);
   const p = net.panel; if (!p) return null;
   return (
-    <div className="hubwrap">
+    <div className={p.kind === 'mirror' ? 'hubwrap left' : 'hubwrap'}>
+      {p.kind === 'mirror' && <MirrorPanel />}
       {p.kind === 'shop' && <ShopPanel id={p.id} />}
       {p.kind === 'board' && <BoardPanel />}
       {p.kind === 'bench' && <BenchPanel />}
+      {p.kind === 'stock' && <StockPanel />}
+      {p.kind === 'neon' && <NeonPanel id={p.id} />}
     </div>
   );
 }
@@ -102,18 +109,21 @@ function BoardPanel() {
 type BTab = 'salvage' | 'chem' | 'mods';
 function BenchPanel() {
   const [tab, setTab] = useState<BTab>('mods');
-  const inv = net.inv.items, prof = useHero.getState().profile, mods = net.inv.mods ?? {}, gun = gunWith(mods);
+  const inv = net.inv.items, prof = useHero.getState().profile, mods = net.inv.mods ?? {};
+  const guns = WEAPON_IDS.filter(w => inv[w]), [pickGun, setGun] = useState(net.vitals.weapon || 'pistol10');
+  const gid = guns.includes(pickGun) ? pickGun : guns[0] ?? 'pistol10', gun = weaponOf(gid, mods), list = gunMods(gid), slots = [...new Set(list.map(m => m.slot))];
   const skillOk = (s: [string, number]) => skillValue(prof, s[0]) >= s[1];
   const need = (s: [string, number]) => `${s[0]} ${s[1]} · у вас ${skillValue(prof, s[0])}`;
   return (
     <div className="panel hub bench">
-      <header>ВЕРСТАК<span className="tags">{([['mods', 'МОДЫ ПИСТОЛЕТА'], ['chem', 'ХИМИЯ И ПРИПАСЫ'], ['salvage', 'РАЗБОР ХЛАМА']] as [BTab, string][]).map(([t, n]) =>
+      <header>ВЕРСТАК<span className="tags">{([['mods', 'МОДЫ ОРУЖИЯ'], ['chem', 'ХИМИЯ И ПРИПАСЫ'], ['salvage', 'РАЗБОР ХЛАМА']] as [BTab, string][]).map(([t, n]) =>
         <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{n}</button>)}</span></header>
       {tab === 'mods' && <div className="hubcols">
         <div>
-          <h4>ПИСТОЛЕТ ОХРАНЫ 10ММ</h4>
+          {guns.length > 1 && <div className="gunpick">{guns.map(w => <button key={w} className={w === gid ? 'on' : ''} onClick={() => setGun(w)}>{WEAPONS[w].name}</button>)}</div>}
+          <h4>{gun.name}</h4>
           <table className="gun"><tbody>
-            {(Object.keys(SLOT_NAMES) as ModSlot[]).map(sl => <tr key={sl}><td>{SLOT_NAMES[sl]}</td><td>{mods[sl] ? MODS[mods[sl]!].name : '— заводской —'}</td>
+            {slots.map(sl => <tr key={sl}><td>{slotName(sl)}</td><td>{mods[sl] ? MODS[mods[sl]!].name : '— заводской —'}</td>
               <td>{mods[sl] && <button onClick={() => net.unmod(sl)}>СНЯТЬ</button>}</td></tr>)}
             <tr><td>Урон</td><td colSpan={2}>{gun.dmg.toFixed(1)}</td></tr>
             <tr><td>Магазин</td><td colSpan={2}>{gun.mag}</td></tr>
@@ -122,10 +132,10 @@ function BenchPanel() {
           </tbody></table>
           <p className="muted small">Снятый мод не возвращается — компоненты уходят в дело. Проверка навыка — у того, кто ставит: попросите напарника с Ремонтом.</p>
         </div>
-        <div className="hublist">{Object.values(MODS).map(m => {
+        <div className="hublist">{list.map(m => {
           const on = mods[m.slot] === m.id, ok = skillOk(m.skill), have = hasItems(inv, m.cost);
           return <div key={m.id} className={`recipe${on ? ' on' : ''}`}>
-            <div><b>{m.name}</b><span>{SLOT_NAMES[m.slot]}</span></div>
+            <div><b>{m.name}</b><span>{slotName(m.slot)}</span></div>
             <p>{m.desc}</p>
             <p className={ok ? 'ok' : 'bad'}>{need(m.skill)}</p><p className={have ? 'ok' : 'bad'}>{costText(m.cost)}</p>
             <button disabled={on || !ok || !have} onClick={() => net.craft(m.id)}>{on ? 'СТОИТ' : 'ПОСТАВИТЬ'}</button>

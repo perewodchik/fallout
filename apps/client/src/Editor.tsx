@@ -3,12 +3,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { SKIN_TONES, HAIR_COLORS, TRIM_COLORS, SUITS, HAIRSTYLES, STATS, SKILLS, BACKGROUNDS, STAT_MIN, STAT_MAX, TAGS,
+import { SKIN_TONES, MOODS, GAITS, VOICES, HAIR_COLORS, TRIM_COLORS, SUITS, HAIRSTYLES, STATS, SKILLS, BACKGROUNDS, STAT_MIN, STAT_MAX, TAGS,
   freePoints, skillValue, derived, randomLook, randomProfile, GOST, GOST_TEACHER, gostResult, gostVerdict, type Look, type Profile } from '@db/shared';
 import { useHero } from './hero';
 import { useUI } from './store';
 import { useCharacter } from './char/useCharacter';
 import { join } from './join';
+import { grunt } from './voice';
 
 type Tab = 'body' | 'hair' | 'suit' | 'stats' | 'gost' | 'skills' | 'bg';
 const TABS: [Tab, string][] = [['body', 'ТЕЛО'], ['hair', 'ВОЛОСЫ'], ['suit', 'КОМБИНЕЗОН'], ['stats', 'ПРОФИЛЬ'], ['gost', 'ТЕСТ Г.О.С.Т.'], ['skills', 'НАВЫКИ'], ['bg', 'ПРЕДЫСТОРИЯ']];
@@ -46,37 +47,15 @@ export function Editor() {
   const focus = tab === 'hair' ? 'face' : 'body';
   return (
     <div className="editor">
-      <Canvas shadows dpr={[1, 2]} camera={{ fov: 30, near: 0.1, far: 60 }} gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping }}>
+      <Canvas shadows="percentage" dpr={[1, 2]} camera={{ fov: 30, near: 0.1, far: 60 }} gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping }}>
         <Medbay look={look} pose={pose} focus={focus} />
       </Canvas>
-      <div className="edtitle">ЖИТЕЛЬ УБЕЖИЩА 77<small>{SCENES[tab][0]}</small></div>
+      <div className="edtitle">ЖИТЕЛЬ УБЕЖИЩА 67<small>{SCENES[tab][0]}</small></div>
       <div className="npcline"><b>{SCENES[tab][1]}:</b> {SCENES[tab][2]}</div>
       <div className="edwrap">
         <nav className="panel edrail">{TABS.map(([t, n]) => <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{n}{t === 'stats' && free !== 0 && <i className="dot" />}{t === 'skills' && !tagsOk && <i className="dot" />}</button>)}</nav>
         <div className="panel edpanel">
-          {tab === 'body' && <>
-            <h3>ТЕЛО</h3>
-            <Seg label="Тип фигуры" value={look.sex} opts={[['m', 'Мужской'], ['f', 'Женский']]} onPick={v => setLook({ sex: v, hair: HAIRSTYLES[v][0][0], beard: v === 'f' ? false : look.beard })} />
-            <Slider label="Рост" value={look.height} min={0.92} max={1.08} step={0.01} fmt={v => `${Math.round(v * 178)} см`} onChange={v => setLook({ height: v })} />
-            <Slider label="Телосложение" value={look.build} min={0} max={1} step={0.01} fmt={v => v < 0.33 ? 'худощавое' : v < 0.66 ? 'среднее' : 'крепкое'} onChange={v => setLook({ build: v })} />
-            <Swatches label="Тон кожи" value={look.skin} list={SKIN_TONES} onPick={v => setLook({ skin: v })} />
-            <h3>ПОЗА НА ПОДИУМЕ</h3>
-            <Seg label="" value={pose} opts={POSES} onPick={setPose} />
-          </>}
-          {tab === 'hair' && <>
-            <h3>ВОЛОСЫ</h3>
-            <Seg label="Причёска" value={look.hair} opts={HAIRSTYLES[look.sex]} onPick={v => setLook({ hair: v })} wrap />
-            <Swatches label="Цвет" value={look.hairColor} list={HAIR_COLORS} onPick={v => setLook({ hairColor: v })} />
-            {look.sex === 'm' && <Seg label="Борода" value={look.beard} opts={[[false, 'Нет'], [true, 'Есть']]} onPick={v => setLook({ beard: v })} />}
-          </>}
-          {tab === 'suit' && <>
-            <h3>КОМБИНЕЗОН</h3>
-            <Swatches label="Ткань" value={look.suit} list={SUITS.map(s => s[0])} titles={SUITS.map(s => s[1])} onPick={v => setLook({ suit: v })} />
-            <Swatches label="Окантовка — ваш цвет в игре" value={look.trim} list={TRIM_COLORS} onPick={v => setLook({ trim: v })} />
-            <div className="field"><label>Номер на спине</label><input className="txt" maxLength={3} value={look.num} onChange={e => setLook({ num: e.target.value.replace(/[^0-9A-Za-zА-Яа-яЁё]/g, '') })} /></div>
-            <Slider label="Потёртость" value={look.dirt} min={0} max={1} step={0.01} fmt={v => `${Math.round(v * 100)}%`} onChange={v => setLook({ dirt: v })} />
-            <div className="statdesc">Цвет окантовки — ваш цвет на компасе и в чате. Если напарник уже выбрал такой, сервер выдаст свободный.</div>
-          </>}
+          <LookFields tab={tab} look={look} setLook={setLook} pose={pose} setPose={setPose} />
           {tab === 'stats' && <Stats profile={profile} onChange={setProfile} />}
           {tab === 'gost' && <Gost profile={profile} onApply={tags => { setProfile({ ...profile, tags }); setTab('skills'); }} />}
           {tab === 'skills' && <Skills profile={profile} onChange={setProfile} />}
@@ -101,12 +80,44 @@ export function Editor() {
           {saved && <button className="btn" onClick={() => { save(); set({ screen: 'lobby', error: '' }); }}>СОХРАНИТЬ И НАЗАД</button>}
         </div>
       </div>
-      <div className="hints"><span>Перетаскивание — повернуть</span><span>Колесо — приблизить</span><span><kbd>Enter</kbd>в убежище</span><span className="ver">v0.2 · M1</span></div>
+      <div className="hints"><span>Перетаскивание — повернуть</span><span>Колесо — приблизить</span><span><kbd>Enter</kbd>в убежище</span></div>
     </div>
   );
 }
 
 // ——— элементы панели ———
+/** Вкладки внешности: редактор жителя и зеркало в игре */
+export function LookFields({ tab, look, setLook, pose, setPose }: { tab: string; look: Look; setLook: (p: Partial<Look>) => void; pose?: string; setPose?: (p: string) => void }) {
+  return <>
+          {tab === 'body' && <>
+            <h3>ТЕЛО</h3>
+            <Seg label="Тип фигуры" value={look.sex} opts={[['m', 'Мужской'], ['f', 'Женский']]} onPick={v => setLook({ sex: v, hair: HAIRSTYLES[v][0][0], beard: v === 'f' ? false : look.beard })} />
+            <Slider label="Рост" value={look.height} min={0.92} max={1.08} step={0.01} fmt={v => `${Math.round(v * 178)} см`} onChange={v => setLook({ height: v })} />
+            <Slider label="Телосложение" value={look.build} min={0} max={1} step={0.01} fmt={v => v < 0.33 ? 'худощавое' : v < 0.66 ? 'среднее' : 'крепкое'} onChange={v => setLook({ build: v })} />
+            <Swatches label="Тон кожи" value={look.skin} list={SKIN_TONES} onPick={v => setLook({ skin: v })} />
+            <h3>ХАРАКТЕР</h3>
+            <Seg label="Выражение лица" value={look.mood ?? 'calm'} opts={MOODS.map(m => [m[0], m[1]])} onPick={v => setLook({ mood: v })} wrap />
+            <Seg label="Походка" value={look.gait ?? 'plain'} opts={GAITS.map(m => [m[0], m[1]])} onPick={v => { setLook({ gait: v }); setPose?.('walk'); }} wrap />
+            <Seg label="Голос" value={look.voice ?? 'mid'} opts={VOICES.map(m => [m[0], m[1]])} onPick={v => { setLook({ voice: v }); grunt({ ...look, voice: v }); }} wrap />
+            {setPose && <><h3>ПОЗА НА ПОДИУМЕ</h3>
+            <Seg label="" value={pose ?? 'idle'} opts={POSES} onPick={setPose} /></>}
+          </>}
+          {tab === 'hair' && <>
+            <h3>ВОЛОСЫ</h3>
+            <Seg label="Причёска" value={look.hair} opts={HAIRSTYLES[look.sex]} onPick={v => setLook({ hair: v })} wrap />
+            <Swatches label="Цвет" value={look.hairColor} list={HAIR_COLORS} onPick={v => setLook({ hairColor: v })} />
+            {look.sex === 'm' && <Seg label="Борода" value={look.beard} opts={[[false, 'Нет'], [true, 'Есть']]} onPick={v => setLook({ beard: v })} />}
+          </>}
+          {tab === 'suit' && <>
+            <h3>КОМБИНЕЗОН</h3>
+            <Swatches label="Ткань" value={look.suit} list={SUITS.map(s => s[0])} titles={SUITS.map(s => s[1])} onPick={v => setLook({ suit: v })} />
+            <Swatches label="Окантовка — ваш цвет в игре" value={look.trim} list={TRIM_COLORS} onPick={v => setLook({ trim: v })} />
+            <div className="field"><label>Номер на спине</label><input className="txt" maxLength={3} value={look.num} onChange={e => setLook({ num: e.target.value.replace(/[^0-9A-Za-zА-Яа-яЁё]/g, '') })} /></div>
+            <Slider label="Потёртость" value={look.dirt} min={0} max={1} step={0.01} fmt={v => `${Math.round(v * 100)}%`} onChange={v => setLook({ dirt: v })} />
+            <div className="statdesc">Цвет окантовки — ваш цвет на компасе и в чате. Если напарник уже выбрал такой, сервер выдаст свободный.</div>
+          </>}
+  </>;
+}
 function Seg<T extends string | boolean>({ label, value, opts, onPick, wrap }: { label: string; value: T; opts: [T, string][]; onPick: (v: T) => void; wrap?: boolean }) {
   return <div className="field">{label && <label>{label}</label>}<div className={wrap ? 'chips' : 'seg'}>{opts.map(([v, t]) => <button key={String(v)} className={v === value ? 'on' : ''} onClick={() => onPick(v)}>{t}</button>)}</div></div>;
 }
@@ -198,7 +209,7 @@ function Medbay({ look, pose, focus }: { look: Look; pose: string; focus: 'face'
   useFrame((_, dt) => {
     if (!ch) return;
     ch.update(dt);
-    ch.root.rotation.y = yaw.current;
+    ch.root.rotation.y = yaw.current; ch.look(camera.position);
     // камера: персонаж чуть правее центра (слева панель), высота — по фокусу
     const h = (focus === 'face' ? 1.62 : 1.0) * look.height;
     const d = dist.current;

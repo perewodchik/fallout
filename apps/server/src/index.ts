@@ -19,6 +19,7 @@ if (existsSync(dist)) app.use(express.static(dist));
 else app.get('/', (_req, res) => { res.type('text').send('Клиент не собран: выполните npm run build (или npm run dev для разработки).'); });
 app.get('/api/info', (_req, res) => { res.set('Access-Control-Allow-Origin', '*'); res.json({ urls: WorldRoom.urls, code: WorldRoom.code }); });
 
+WorldRoom.klodOn = !process.env.NO_KLOD;
 const server = new Server({ transport, greet: false });
 server.define(ROOM, WorldRoom);
 await server.listen(port, '0.0.0.0');

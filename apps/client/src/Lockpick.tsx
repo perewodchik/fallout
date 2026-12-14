@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { PICK, pickMaxTurn, type MsgPick } from '@db/shared';
 import { net } from './net';
+import { sfx } from './sfx';
 
 export function Lockpick({ st }: { st: MsgPick }) {
   const svg = useRef<SVGSVGElement>(null);
@@ -31,8 +32,8 @@ export function Lockpick({ st }: { st: MsgPick }) {
       const max = pickMaxTurn(c.angle, st.sweet!, st.zone!);
       if (c.turning) {
         c.turn = Math.min(max, c.turn + PICK.turnSpeed * dt);
-        if (c.turn >= PICK.full - 0.5) { c.done = true; net.pickResult('ok'); }
-        else if (c.turn >= max - 0.5) { c.stress += dt; if (c.stress >= PICK.breakTime) { c.stress = 0; c.turn = 0; net.pickResult('break'); } }
+        if (c.turn >= PICK.full - 0.5) { c.done = true; sfx('clank'); net.pickResult('ok'); }
+        else if (c.turn >= max - 0.5) { c.stress += dt; if (c.stress >= PICK.breakTime) { c.stress = 0; c.turn = 0; sfx('metalHit'); net.pickResult('break'); } }
       } else { c.turn = Math.max(0, c.turn - PICK.back * dt); c.stress = Math.max(0, c.stress - dt * 2); }
       force(n => n + 1); raf = requestAnimationFrame(tick);
     };

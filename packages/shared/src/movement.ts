@@ -1,5 +1,7 @@
 // Движение персонажа — детерминированная функция. Сервер — истина, клиент — предсказание тем же кодом.
 import { WORLD, type Box } from './world.ts';
+import { stairsAt } from './building.ts';
+import { carObstacles, groundAt, pushFromCar } from './vehicles.ts';
 
 export interface PState { x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; ground: boolean }
 /** Ввод одного шага: mx/mz — оси движения относительно взгляда (−1…1), yaw — куда смотрит камера. */
@@ -25,17 +27,30 @@ export function step(s: PState, inp: Input, dt: number, boxes: Box[] = WORLD.box
   n.vy -= GRAVITY * dt;
   n.x += n.vx * dt; n.z += n.vz * dt; n.y += n.vy * dt;
   // пол и верх ящиков
-  let floor = 0;
-  for (const b of boxes) if (b.h < 1.5 && overlapXZ(n.x, n.z, b, RADIUS * 0.6) && s.y >= b.h - 0.05) floor = Math.max(floor, b.h);
+  let floor = groundAt(n.x, n.z); if (floor > s.y + 0.45) { n.x = s.x; n.z = s.z; floor = groundAt(n.x, n.z); }   // в торец трамплина не зайти, по склону — можно
+  for (const b of boxes) {
+    if (b.kind === 'build') {   // постройки: стоять можно на любой высоте, на плиту — заступить; головой — в потолок
+      if (Math.abs(b.x - n.x) > b.w / 2 + 0.3 || Math.abs(b.z - n.z) > b.d / 2 + 0.3) continue;
+      if (overlapXZ(n.x, n.z, b, b.slab ? 0.01 : RADIUS * 0.6) && s.y >= b.h - (b.slab ? 0.45 : 0.05)) floor = Math.max(floor, b.h);
+      else if (n.vy > 0 && b.y && s.y + 1.75 <= b.y && n.y + 1.75 > b.y) { n.y = b.y - 1.75; n.vy = 0; }
+    } else if (b.h < 1.5 && overlapXZ(n.x, n.z, b, RADIUS * 0.6) && s.y >= b.h - 0.05) floor = Math.max(floor, b.h);
+  }
+  floor = Math.max(floor, stairsAt(n.x, n.z, s.y));
   if (n.y <= floor) { n.y = floor; n.vy = 0; n.ground = true; } else n.ground = false;
+  for (const c of carObstacles) if (Math.abs(c.x - n.x) < 4 && Math.abs(c.z - n.z) < 4) pushFromCar(n, c, c.def, RADIUS, c.v);
   pushOut(n, boxes, RADIUS);
   return n;
 }
 
 /** Выталкивание круга из препятствий (общая для игроков и врагов); гасит скорость в сторону стены, если она есть */
+/** Отбросить тело: короткими шагами, чтобы пинок не пробивал тонкие стены насквозь */
+export function shove(n: { x: number; z: number; y?: number }, dx: number, dz: number, boxes: Box[], r: number) {
+  const k = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.15));
+  for (let i = 0; i < k; i++) { n.x += dx / k; n.z += dz / k; pushOut(n, boxes, r); }
+}
 export function pushOut(n: { x: number; z: number; y?: number; vx?: number; vz?: number }, boxes: Box[], RADIUS: number) {
   for (const b of boxes) {
-    if ((n.y ?? 0) >= b.h - 0.05) continue;
+    if ((n.y ?? 0) >= b.h - (b.slab ? 0.5 : 0.05) || b.y && (n.y ?? 0) + 1.7 <= b.y) continue;
     const cx = Math.max(b.x - b.w / 2, Math.min(n.x, b.x + b.w / 2)), cz = Math.max(b.z - b.d / 2, Math.min(n.z, b.z + b.d / 2));
     const dx = n.x - cx, dz = n.z - cz, d2 = dx * dx + dz * dz;
     if (d2 < RADIUS * RADIUS) {

@@ -35,7 +35,7 @@ function useHp(id: number) {
 function HpBar({ id, hp, dead, ally, y }: { id: number; hp: number; dead: boolean; ally: boolean; y: number }) {
   const def = ENEMIES[net.enemies.get(id)?.type ?? 'turret'];
   if (dead || hp >= 0.999) return null;
-  return <Html position={[0, y, 0]} center distanceFactor={9} pointerEvents="none" zIndexRange={[40, 0]}><div className={`ehp${ally ? ' ally' : ''}`}><b>{def?.name}{ally ? ' · свой' : ''}</b><i style={{ width: `${Math.max(0, hp) * 100}%` }} /></div></Html>;
+  return <Html position={[0, y, 0]} center distanceFactor={9} pointerEvents="none" zIndexRange={[40, 0]}><div className={`ehp${ally ? ' ally' : ''}`}>{ally && <b>{def?.name} · свой</b>}<i style={{ width: `${Math.max(0, hp) * 100}%` }} /></div></Html>;
 }
 
 /** Турель: тумба на полу, поворотная голова с двумя стволами, лампа «друг/враг», вспышка на выстреле */

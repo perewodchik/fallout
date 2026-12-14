@@ -9,6 +9,8 @@ interface Hero { name: string; look: Look; profile: Profile; heroId: string; sav
 
 const KEY = 'db.hero.v1';
 const stored = (() => { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { return null; } })();
+// убежище переименовано из 77 в 67: старый номер по умолчанию меняется один раз (дальше игрок волен вписать любой)
+const renum = !!stored?.look && !stored.v; if (renum && stored.look.num === '77') stored.look.num = '67';
 /** crypto.randomUUID есть только в «безопасном контексте» (https/localhost) — по LAN-адресу http его нет */
 const newId = () => 'h-' + Array.from({ length: 4 }, () => Math.random().toString(36).slice(2, 8)).join('-');
 
@@ -21,7 +23,7 @@ export const useHero = create<Hero>((set, get) => ({
   setLook: (p) => set({ look: { ...get().look, ...p } }),
   setProfile: (profile) => set({ profile }),
   setName: (name) => set({ name }),
-  save: () => { const { name, look, profile, heroId } = get(); localStorage.setItem(KEY, JSON.stringify({ name, look, profile, heroId })); set({ saved: true }); },
+  save: () => { const { name, look, profile, heroId } = get(); localStorage.setItem(KEY, JSON.stringify({ v: 2, name, look, profile, heroId })); set({ saved: true }); },
   exportFile: () => {
     const { name, look, profile, heroId } = get();
     const blob = new Blob([JSON.stringify({ game: 'dust-buddies', v: 1, name, look, profile, heroId }, null, 1)], { type: 'application/json' });
@@ -36,4 +38,4 @@ export const useHero = create<Hero>((set, get) => ({
     } catch { return 'Файл не читается'; }
   },
 }));
-if (stored && !stored.heroId) useHero.getState().save();   // старый сейв без ключа — закрепить ключ сразу
+if (stored && (!stored.heroId || renum)) useHero.getState().save();   // старый сейв без ключа — закрепить ключ сразу

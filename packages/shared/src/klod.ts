@@ -1,0 +1,28 @@
+// К.Л.О.Д. — напарник с живым умом: числа тела, приказы, места. Тело и разум — apps/server/src/Klod.ts и KlodMind.ts,
+// документ — docs/systems/claude-companion.md.
+import type { NewPiece } from './building.ts';
+
+export const KLOD = { id: 'klod', name: 'Клод', hp: 160, walk: 2.4, run: 5.4, keep: 2.6,
+  /** бой: дальность, выстрелов в секунду, урон */ range: 34, rate: 2.2, dmg: 13, weapon: 'pistol10',
+  /** сам встаёт после перезагрузки, с */ reboot: 25, healTime: 4,
+  /** в отряде из 4 игроков его нет — баланс */ maxPlayers: 3 } as const;
+
+export const KLOD_ACTS = ['follow', 'stay', 'goto', 'attack', 'stance', 'loot', 'revive', 'give', 'plan', 'build', 'cancel', 'remember'] as const;
+export type KlodAct = (typeof KLOD_ACTS)[number];
+/** Приказ телу. target — id из сводки; item — предмет, материал или стойка; text — заметка */
+export interface KlodDo { act: KlodAct; target?: string; item?: string; count?: number; text?: string }
+export interface KlodReply { say: string; do: KlodDo[] }
+export type Stance = 'aggressive' | 'defensive' | 'passive';
+
+/** Разум: live — Claude по подписке хоста, login — программа есть, но вход не выполнен, rules — по правилам, limit — лимит подписки */
+export type KlodMindState = 'live' | 'login' | 'rules' | 'limit';
+/** Сервер → клиенты 'klod': чем занят разум и план постройки (голубой призрак) */
+export interface MsgKlod { mind: KlodMindState; think: boolean; plan: NewPiece[] | null; doing: string }
+
+/** Места поверхности, куда его можно послать */
+export const KLOD_PLACES: { id: string; name: string; x: number; z: number; re: RegExp }[] = [
+  { id: 'station', name: 'база у заправки «Атом-Ойл»', x: 523, z: 63, re: /заправк|баз[аеуы]|атом/i },
+  { id: 'hills', name: 'пригород Солнечные Холмы', x: 478, z: 96, re: /пригород|холм|дом[ауе]?(?![а-я])/i },
+  { id: 'gate', name: 'ворота Моста', x: 500, z: -58, re: /ворот|мост/i },
+  { id: 'cave', name: 'пещера у выхода из убежища', x: 500, z: 152, re: /пещер|выход/i },
+];

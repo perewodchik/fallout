@@ -3,10 +3,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
-import { ES, ENEMIES, WEAPONS, SKIN_TONES, GRENADE, PULSE, type Look } from '@db/shared';
+import { slabAt, ES, ENEMIES, WEAPONS, SKIN_TONES, GRENADE, PULSE, type Look } from '@db/shared';
 import { gunshot } from './sfx';
 import { net, lerpAngle } from './net';
 import { useCharacter } from './char/useCharacter';
+import type { Impulse } from './char/ragdoll';
 import { Robot } from './robots';
 import { Creature } from './creatures';
 
@@ -14,11 +15,15 @@ import { Creature } from './creatures';
 export const combatUI = {
   pulseTarget: -1, pulseUntil: 0, chance: 0, syncAt: 0,
   arc: null as number[] | null, arcEnd: [0, 0, 0] as [number, number, number],
+  /** переход между уровнями: затемнение 0…1 и подпись */ fade: 0, ride: '', /** первый вход: картинка ещё собирается */ loading: true,
   shake: 0, flash: null as { text: string; at: number } | null,
   /** Оптика в прицеле (затемнение вокруг круга); gap — раскрытие перекрестья по текущему разбросу, пикс. */
   scope: false, gap: 5,
 };
+/** Последний взрыв: убитые им отлетают от него, а не от бросившего */
+let boomAt: { x: number; z: number; at: number } | null = null;
 net.onFx(f => {
+  if (f.k === 'boom') boomAt = { x: f.x, z: f.z, at: performance.now() };
   if (f.k === 'pulse' && f.by === net.id) { combatUI.chance = f.chance; combatUI.pulseUntil = performance.now() + f.shots * PULSE.interval * 1000 + 500; }
   if (f.k === 'sync' && f.by.includes(net.id)) combatUI.syncAt = performance.now();
   if (f.k === 'boom') { const d = Math.hypot(f.x - net.me.x, f.z - net.me.z); combatUI.shake = Math.max(combatUI.shake, Math.max(0, 1 - d / 18)); }
@@ -84,7 +89,7 @@ function ghoulLook(id: number): Look {
   return { sex: id % 3 === 0 ? 'f' : 'm', skin: SKIN_TONES[4 + (id % 3)], hair: '', hairColor: '#4a463a', beard: false, suit: '#3b3a2e', trim: '#3b3a2e', num: '', height: 0.94 + (id % 5) * 0.025, build: (id % 4) / 4, dirt: 1 };
 }
 const GHOUL = { ghoul: true, bracelet: false };
-const MELEE = { weapon: false, bracelet: false };
+const MELEE = { weapon: 'baton', bracelet: false };
 /** Охрана: тёмная форма с красной окантовкой; Хват — крупный, с бородой и ёжиком */
 function humanLook(id: number, type: string): Look {
   if (type === 'hvat') return { sex: 'm', skin: SKIN_TONES[2], hair: 'Hair_Buzzed', hairColor: '#3b2416', beard: true, suit: '#2a3340', trim: '#c9a227', num: '01', height: 1.06, build: 1, dirt: 0.2 };
@@ -99,38 +104,48 @@ function humanLook(id: number, type: string): Look {
 function Enemy({ id }: { id: number }) {
   const g = useRef<THREE.Group>(null!);
   const type = net.enemies.get(id)?.type ?? 'ghoul', human = !!ENEMIES[type]?.human;
-  const look = useMemo(() => human ? humanLook(id, type) : ghoulLook(id), [id, type, human]);
+  const look = useMemo((): Look => human ? { ...humanLook(id, type), mood: 'stern', gait: (['plain', 'swagger', 'plain', 'tired', 'swagger'] as const)[id % 5] } : ghoulLook(id), [id, type, human]);
   // люди — со своим стволом в руках (обрез, автомат, винтовка…), стрелки-рейдеры — в противогазе; с дубинкой — без ствола
   const extra = useMemo(() => !human ? GHOUL : type === 'raiderb' || type === 'guardb' ? MELEE : { weapon: ENEMIES[type]?.weapon ?? 'pistol10', mask: !!ENEMIES[type]?.mask, bracelet: false }, [human, type]);
   const ch = useCharacter(look, 'idle', extra);
-  const shotAt = useRef(0);
+  const shotAt = useRef(0), lastHit = useRef<(Impulse & { at: number }) | null>(null), vel = useRef<[number, number]>([0, 0]);
   const last = useRef<{ x: number; z: number } | null>(null), speed = useRef(0);
   const [hp, setHp] = useState(1), [dead, setDead] = useState(false);
   const def = ENEMIES[net.enemies.get(id)?.type ?? 'ghoul'];
-  const punchUntil = useRef(0), glintUntil = useRef(0);
+  const glintUntil = useRef(0);
   const glint = useMemo(() => { const s = new THREE.Sprite(glintMat); s.scale.setScalar(0.035); s.position.set(0, 1.62, 0.25); s.visible = false; s.renderOrder = 20; return s; }, []);
   useEffect(() => net.onFx(f => {
     if (!ch) return;
-    if (f.k === 'atk' && f.eid === id) { ch.play('punch', { once: true, fade: 0.1, speed: 1.3 }); punchUntil.current = performance.now() + 750; }
+    if (f.k === 'atk' && f.eid === id) { ch.strike(type === 'raiderb' || type === 'guardb' ? 'baton' : id % 2 ? 'punch' : 'jab', def.windup); }
     if (f.k === 'eshot' && f.eid === id) { shotAt.current = performance.now(); glintUntil.current = 0; }
     if (f.k === 'glint' && f.eid === id) { glintUntil.current = performance.now() + f.t * 1000; shotAt.current = performance.now(); }
-    if (f.k === 'hit' && f.eid === id && !f.kill && performance.now() > punchUntil.current) { ch.play('hit', { once: true, fade: 0.05, speed: 1.6 }); punchUntil.current = performance.now() + 380; }
+    if (f.k === 'hit' && f.eid === id && f.kill) {   // чем убили — так и упадёт: пуля толкает слегка, дробь и взрыв отбрасывают
+      const v = net.enemies.get(id)?.view, by = f.by === net.room?.sessionId ? net.me : net.remotes.get(f.by)?.view, bm = boomAt && performance.now() - boomAt.at < 250 ? boomAt : null;
+      if (v) { const src = bm ?? by, dx = v.x - (src?.x ?? v.x), dz = v.z - (src?.z ?? v.z + 1), d = Math.hypot(dx, dz) || 1, k = bm ? 7 : f.w ? 3.6 : Math.min(4.5, 1.2 + f.dmg / 22);
+        lastHit.current = { x: dx / d * k, y: bm ? 4.5 : f.w ? 1.2 : 0.5, z: dz / d * k, part: f.part, at: performance.now() }; }
+    }
+    if (f.k === 'hit' && f.eid === id && !f.kill) { const v = net.enemies.get(id)?.view, by = f.by === net.room?.sessionId ? net.me : net.remotes.get(f.by)?.view; if (v) ch.flinch(v.x - (by?.x ?? v.x), v.z - (by?.z ?? v.z + 1), def.hp >= 300 ? 0.45 : f.w ? 1.15 : 0.8); }
   }), [ch, id]);
   const [targeted, setTargeted] = useState(false);
   useFrame((_, dt) => {
     const v = net.enemies.get(id)?.view; if (!v || !g.current) return;
-    g.current.position.set(v.x, 0, v.z);
+    g.current.position.set(v.x, slabAt(v.x, v.z), v.z);
     if (last.current && dt > 0) speed.current = THREE.MathUtils.lerp(speed.current, Math.hypot(v.x - last.current.x, v.z - last.current.z) / dt, 1 - Math.exp(-dt * 8));
+    if (last.current && dt > 0 && v.state !== ES.Dead) { const k = 1 - Math.exp(-dt * 10); vel.current[0] += ((v.x - last.current.x) / dt - vel.current[0]) * k; vel.current[1] += ((v.z - last.current.z) / dt - vel.current[1]) * k; }
     last.current = { x: v.x, z: v.z };
     if (Math.abs(v.hp - hp) > 0.001) setHp(v.hp);
     const tg = combatUI.pulseTarget === id && performance.now() < combatUI.pulseUntil; if (tg !== targeted) setTargeted(tg);
     if ((v.state === ES.Dead) !== dead) setDead(v.state === ES.Dead);
     if (!ch) return;
-    if (v.state === ES.Dead) { if (ch.anim !== 'death') ch.play('death', { once: true, fade: 0.1 }); }
-    else if (performance.now() > punchUntil.current) {   // удар доигрывается до конца
+    if (v.state === ES.Dead) {
+      if (!ch.rag) { const h = lastHit.current && performance.now() - lastHit.current.at < 1500 ? lastHit.current : { x: 0, y: 0, z: 0 }; g.current.updateWorldMatrix(true, true); ch.ragdoll({ ...h, vx: vel.current[0], vz: vel.current[1] }); }
+      ch.update(dt); glint.visible = false; return;
+    }
+    {   // удар и вздрагивание — слоями поверх ходьбы
       // люди с оружием: стоят — стойка или прицел (стреляли недавно), идут — шаг/трусца; гули — бег
       const aiming = human && performance.now() - shotAt.current < 1500;
-      const clip = speed.current > 0.4 ? (human && speed.current < 2 ? 'walk' : 'jog') : human ? (aiming ? 'aim' : 'pistolIdle') : 'idle';
+      const move = speed.current > 0.4; ch.gait(move); ch.stance(aiming && move ? 'aim' : '');
+      const clip = move ? (human && speed.current < 2 ? 'walk' : 'jog') : human ? (type === 'raiderb' || type === 'guardb' ? 'guard' : aiming ? 'aim' : 'pistolIdle') : 'idle';
       if (ch.anim !== clip) ch.play(clip, { fade: 0.2 });
       if (clip === 'jog') ch.speed(THREE.MathUtils.clamp(speed.current / 3.4, 0.6, 1.3)); if (clip === 'walk') ch.speed(THREE.MathUtils.clamp(speed.current / 1.5, 0.6, 1.4));
     }
@@ -142,12 +157,12 @@ function Enemy({ id }: { id: number }) {
   });
   return (
     <group ref={g}>
-      {ch ? <primitive object={ch.root} /> : <mesh position-y={0.9}><capsuleGeometry args={[0.3, 1, 4, 12]} /><meshStandardMaterial color="#4a5030" /></mesh>}
+      {ch && <primitive object={ch.root} />}
       <primitive object={glint} />
       {targeted && !dead && <Html position={[0, 1.0, 0]} center pointerEvents="none" zIndexRange={[40, 0]}><div className="pulsebox"><i /><i /><i /><i /><b>{combatUI.chance ? `${Math.round(combatUI.chance * 100)}%` : ''}</b></div></Html>}
       {!dead && hp < 0.999 && (
         <Html position={[0, 2.05, 0]} center distanceFactor={9} pointerEvents="none" zIndexRange={[40, 0]}>
-          <div className="ehp"><b>{def?.name}</b><i style={{ width: `${Math.max(0, hp) * 100}%` }} /></div>
+          <div className="ehp"><i style={{ width: `${Math.max(0, hp) * 100}%` }} /></div>
         </Html>
       )}
     </group>

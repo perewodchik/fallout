@@ -4,19 +4,20 @@ import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const URL = process.env.URL || 'http://localhost:7777/?q=low';
 const shots = process.argv.includes('--shots') ? process.argv[process.argv.indexOf('--shots') + 1] : null;
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await chromium.launch({ channel: process.env.CHANNEL || undefined, args: process.env.GPU ? ['--use-angle=d3d11', '--ignore-gpu-blocklist'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const errors = [];
-const hero = (name, sex, trim, profile) => ({ name, look: { sex, hair: sex === 'f' ? 'Hair_Long' : 'Hair_SimpleParted', hairColor: sex === 'f' ? '#8e2c1f' : '#3b2416', trim, num: '77' }, profile });
+const hero = (name, sex, trim, profile) => ({ name, look: { sex, hair: sex === 'f' ? 'Hair_Long' : 'Hair_SimpleParted', hairColor: sex === 'f' ? '#8e2c1f' : '#3b2416', trim, num: '67' }, profile });
 // Вася — технарь-болтун (Наука 32, Красноречие 40), Маша — боец
 const VASYA = hero('Вася', 'm', '#e8b83a', { stats: { СИЛ: 4, ВОС: 5, ВЫН: 5, ИНТ: 6, ХАР: 10, ЛОВ: 4, УДЧ: 6 }, tags: ['Красноречие', 'Наука', 'Взлом'], bg: 2 });
 const MASHA = hero('Маша', 'f', '#58d4ff', { stats: { СИЛ: 7, ВОС: 6, ВЫН: 7, ИНТ: 4, ХАР: 4, ЛОВ: 7, УДЧ: 5 }, tags: ['Лёгкое оружие', 'Медицина', 'Вождение'], bg: 4 });
 async function player(h) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on('console', m => { if (m.type() === 'error') errors.push(`${h.name}: ${m.text()}`); });
-  page.on('pageerror', e => errors.push(`${h.name}: ${e.message}`));
+  page.on('pageerror', e => errors.push(`${h.name}: ${e.message} ${(e.stack || "").split("\n").slice(1, 4).join(" ")}`));
   await page.addInitScript(x => { localStorage.setItem('db.hero.v1', x); localStorage.setItem('db.view', 'tp'); }, JSON.stringify(h));
-  await page.goto(URL); await page.click('.join .btn.primary'); await page.waitForSelector('.party', { timeout: 30000 });
+  await page.goto(URL); await page.click('.join .btn.primary'); await page.waitForSelector('.vitals', { state: 'attached', timeout: 30000 });
   await page.evaluate(() => { window.__forceInput = true; });
+  await page.waitForFunction(() => window.__ready, null, { timeout: 30000 });   // экран загрузки ушёл
   return page;
 }
 /** Идти по точкам: путь до каждой — через дверные проёмы (та же навигация, что у ИИ: window.__nav = pathStep), W + Shift */

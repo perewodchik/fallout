@@ -18,3 +18,19 @@
 - `props/*.glb` поверхности (M4): Barrel 01, Barrel 03, Shelf 01, Television 01, Wooden Table 03, Caged Hanging Light, Concrete Road Barrier, Dead Tree Trunk 02, Dry Branches Medium 01, Fire Hydrant, Metal Jerrycan, Metal Tool Chest, Namaqualand Boulder 02 и 05, Old Military Crate, Old Tyre, Portable Generator, Propane Tank, Rusted Wheel Rim 01, Street Lamp 01, Tool Cart, Utility Box 01, Vintage Radio Transceiver, Wild Rooibos Bush, Wooden Military Crate, Wooden Picnic Table, Worn Metal Rack
 - `tex/*` (Diffuse, ARM, нормали GL; пересжаты в WebP): Dry Ground Rocks, Sand 01, Road Damaged, Rusty Corrugated Iron, Cracked Concrete Wall, Weathered Planks, Rusty Metal 02, Painted Metal Shutter, Metal Plate
 - `hdri/wasteland_clouds_puresky_2k.hdr` — Wasteland Clouds (Pure Sky), небо поверхности
+
+- `props/*.glb` убежища: Arm Chair 01, Cardboard Box 01, Desk Lamp Arm 01, Drawer Cabinet, Fire Alarm, Hand Truck, Industrial Storage Cart, Industrial Wall Lamp, Korean Fire Extinguisher 01, Medical Box, Metal Office Desk, Metal Stool 01, Metal Toolbox, Potted Plant 02, Power Box 01, School Chair 01, Security Camera 01, Sofa 02, Steel Frame Shelves 03, Vintage Telephone Wall Clock, Wall Clock, Wheelchair 01 (упрощены, текстуры пересжаты в WebP)
+
+## Звуки — https://opengameart.org (`sfx/*.ogg`: вырезаны из наборов, приведены к одной громкости)
+- The Free Firearm Sound Library — выстрелы
+- rubberduck: 80 CC0 creature SFX, 100 CC0 metal and wood SFX, 100 CC0 SFX, 100 CC0 SFX #2, 75 CC0 breaking / falling / hit SFX, 30 CC0 SFX loops, 80 CC0 RPG SFX, 25 CC0 bang / firework SFX — удары, механизмы, фон, твари
+- Monster Sound Effects Pack; Zombies Sound Pack — гули и звери
+- Fantozzi's Footsteps — шаги
+- 37 hits/punches (independent.nu); Impact (qubodup); Swish — bamboo stick weapon swhoshes — удары и замахи
+- Male Grunt/Yelling sounds (две лицензии, CC0 или OGA-BY — берём по CC0); RPG Sound Pack (artisticdude); 50 RPG sound effects (Kenney)
+- Gun reload sounds; wind1; Heartbeat sounds
+- Моторы машин — свои, синтезированы скриптом `apps/client/tools/engine/make.py`
+
+## Шрифты (SIL Open Font License 1.1 — единственное исключение из CC0)
+- Iosevka — Belleve Invis (npm `@fontsource/iosevka`)
+- Oswald — The Oswald Project Authors (npm `@fontsource/oswald`)

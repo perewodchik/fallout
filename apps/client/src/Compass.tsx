@@ -1,0 +1,51 @@
+// Компас под шкалой здоровья: стороны света, цель (ромб), напарники (их цвет), враги рядом (риски). Холст — чтобы ход был плавным, без React.
+import { useEffect, useRef } from 'react';
+import { INTERACT, ROOM_LOCKERS, ES, S, levelAt } from '@db/shared';
+import { net } from './net';
+import { look } from './input';
+import { phosphor } from './settings';
+import { interactHidden, mySlot } from './MissionHud';
+
+const W = 320, H = 44, FOV = Math.PI * 0.95;
+const SIDES = ['С', 'СВ', 'В', 'ЮВ', 'Ю', 'ЮЗ', 'З', 'СЗ'];
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
+/** Куда идти сейчас: точки взаимодействия текущей стадии на своём уровне */
+function goals(): { x: number; z: number }[] {
+  const q = net.quest, lv = levelAt(net.me.x); if (q.done) return [];
+  if (q.stage === S.rooms) { const l = ROOM_LOCKERS[mySlot()]; if (l && !net.inv.looted.includes(l.id)) return [l]; }
+  if (q.stage === S.exit) return [{ x: 0, z: -24 }];
+  return INTERACT.filter(i => i.stages.includes(q.stage) && levelAt(i.x) === lv && !i.shop && !i.board && !i.bench && !['stairs2', 'vacuum', 'event'].includes(i.id) && (!i.needs || q.flags[i.needs]) && !interactHidden(i));
+}
+
+export function Compass() {
+  const ref = useRef<HTMLCanvasElement>(null!);
+  useEffect(() => {
+    const c = ref.current, g = c.getContext('2d')!, k = Math.min(2, devicePixelRatio || 1); c.width = W * k; c.height = H * k;
+    let raf = 0;
+    const draw = () => {
+      raf = requestAnimationFrame(draw);
+      const col = phosphor(), head = -look.yaw, half = W / 2 - 6;
+      const X = (a: number) => W / 2 + wrap(a - head) / (FOV / 2) * half, seen = (a: number) => Math.abs(wrap(a - head)) < FOV / 2;
+      const bearing = (x: number, z: number) => Math.atan2(x - net.me.x, -(z - net.me.z));
+      g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, W, H);
+      g.fillStyle = col; g.shadowColor = 'rgba(0,0,0,.9)'; g.shadowBlur = 3;
+      g.fillRect(0, 10, W, 2); g.fillRect(0, 4, 2, 14); g.fillRect(W - 2, 4, 2, 14);
+      g.textAlign = 'center'; g.textBaseline = 'top'; g.font = '700 14px Iosevka, monospace';
+      for (let i = 0; i < 24; i++) { const a = i * Math.PI / 12; if (seen(a)) g.fillRect(X(a) - 1, 12, 2, i % 3 ? 4 : 8); }
+      SIDES.forEach((n, i) => { const a = i * Math.PI / 4; if (seen(a)) g.fillText(n, X(a), 23); });
+      for (const e of net.enemies.values()) {   // враги в 25 м
+        const v = e.view; if (v.state === ES.Dead || v.aim || Math.hypot(v.x - net.me.x, v.z - net.me.z) > 25) continue;
+        const a = bearing(v.x, v.z); if (seen(a)) { g.fillStyle = '#ff5a3a'; g.fillRect(X(a) - 2, 1, 4, 8); }
+      }
+      for (const r of net.remotes.values()) { const a = bearing(r.view.x, r.view.z); if (!seen(a)) continue; g.fillStyle = net.roster.get(r.id)?.color ?? col; g.fillRect(X(a) - 3, 2, 6, 6); }
+      g.fillStyle = col;
+      for (const t of goals()) {   // цель за краем обзора — прижата к краю компаса
+        const x = Math.max(8, Math.min(W - 8, X(bearing(t.x, t.z))));
+        g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 6, 7); g.lineTo(x, 14); g.lineTo(x - 6, 7); g.closePath(); g.fill();
+      }
+    };
+    draw(); return () => cancelAnimationFrame(raf);
+  }, []);
+  return <canvas ref={ref} className="compass" />;
+}

@@ -5,15 +5,23 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { Look } from '@db/shared';
+import { browMaterial, createFace, eyeMaterial, faceUniforms, faceVertex, MOUTH, type FaceUniforms } from './face';
+import { CLOTH_BUMP, CLOTH_VERTEX, shellMaterial, suitShell } from './suit';
+import { createRagdoll, type Impulse, type Ragdoll } from './ragdoll';
 
 const ASSETS = `${import.meta.env.BASE_URL}assets/`;
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map<string, Promise<GLTF>>();
-export const loadGLTF = (path: string) => { if (!cache.has(path)) cache.set(path, loader.loadAsync(ASSETS + path)); return cache.get(path)!; };
+export const loadGLTF = (path: string) => { if (!cache.has(path)) cache.set(path, loader.loadAsync(ASSETS + path).then(plainGlass)); return cache.get(path)!; };
+/** Стекло с преломлением заставляет three рисовать всю сцену лишний раз (и собирать вдвое больше шейдеров) — обычное полупрозрачное не хуже */
+function plainGlass(g: GLTF) {
+  g.scene.traverse(o => { const m = (o as THREE.Mesh).material as THREE.MeshPhysicalMaterial | undefined; if (m && !Array.isArray(m) && m.transmission > 0) { m.transmission = 0; m.transparent = true; m.opacity = 0.28; m.depthWrite = false; m.roughness = Math.min(m.roughness, 0.15); } });
+  return g;
+}
 
 export const ANIM: Record<string, string> = {
-  idle: 'Idle_Loop', talk: 'Idle_Talking_Loop', walk: 'Walk_Loop', jog: 'Jog_Fwd_Loop', sprint: 'Sprint_Loop', jump: 'Jump_Loop', land: 'Jump_Land',
-  pistolIdle: 'Pistol_Idle_Loop', aim: 'Pistol_Aim_Neutral', shoot: 'Pistol_Shoot', reload: 'Pistol_Reload', death: 'Death01', punch: 'Punch_Cross', hit: 'Hit_Chest', dance: 'Dance_Loop', crouch: 'Crouch_Idle_Loop', crouchWalk: 'Crouch_Fwd_Loop', interact: 'Interact', formal: 'Walk_Formal_Loop',
+  idle: 'Idle_Loop', talk: 'Idle_Talking_Loop', walk: 'Walk_Loop', jog: 'Jog_Fwd_Loop', sprint: 'Sprint_Loop', jump: 'Jump_Start', land: 'Jump_Land',
+  pistolIdle: 'Pistol_Idle_Loop', aim: 'Pistol_Aim_Neutral', shoot: 'Pistol_Shoot', reload: 'Pistol_Reload', death: 'Death01', punch: 'Punch_Cross', jab: 'Punch_Jab', baton: 'Sword_Attack', guard: 'Sword_Idle', kick: 'Idle_Loop', hit: 'Hit_Chest', dance: 'Dance_Loop', crouch: 'Crouch_Idle_Loop', crouchWalk: 'Crouch_Fwd_Loop', interact: 'Interact', climb: 'Push_Loop', formal: 'Walk_Formal_Loop', drive: 'Driving_Loop', sit: 'Sitting_Idle_Loop',
 };
 const BODY = { m: 'Superhero_Male_FullBody', f: 'Superhero_Female_FullBody' };
 // нормализация пропорций к мужскому телу (рост и размах рук в T-позе) — маски шейдера считаются в «мужских» координатах
@@ -58,17 +66,18 @@ const emblemTex = canvasTexture(128, 128, (g) => {
   g.beginPath(); g.arc(64, 64, 9, 0, 7); g.fill();
 });
 
+const NOISE = /* glsl */`float h3(vec3 p){ p = fract(p*0.3183099+.1); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+float n3(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.-2.*f);
+  return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),
+             mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }
+`;
 const HEADER = /* glsl */`
 uniform vec3 uSuit; uniform vec3 uTrim; uniform vec3 uSkin; uniform vec3 uBoot; uniform vec3 uGlove;
 uniform vec2 uNorm; uniform float uGhoul; uniform float uAndroid; uniform float uDirt; uniform float uDebug;
 uniform sampler2D uNumTex; uniform sampler2D uEmblem;
-varying vec3 vBind;
-float h3(vec3 p){ p = fract(p*0.3183099+.1); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
-float n3(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.-2.*f);
-  return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),
-             mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }
-float band(float v, float a, float b, float s){ return smoothstep(a-s,a+s,v)*(1.-smoothstep(b-s,b+s,v)); }
-`;
+varying vec3 vBind; varying vec3 vRaw; uniform vec4 uFace; uniform vec4 uFaceAt;
+${NOISE}float band(float v, float a, float b, float s){ return smoothstep(a-s,a+s,v)*(1.-smoothstep(b-s,b+s,v)); }
+${CLOTH_BUMP}`;
 
 const MASKS = /* glsl */`
   vec3 P = vec3(vBind.x / uNorm.x, vBind.y / uNorm.y, vBind.z);
@@ -82,7 +91,7 @@ const MASKS = /* glsl */`
   float boot = 1.0 - smoothstep(0.285, 0.292, P.y);
   float suit = (1.0 - head) * (1.0 - glove) * (1.0 - boot);
   // отделка
-  float collar = band(P.y, neckY - 0.03, neckY + 0.01, 0.003) * (1.0 - isArm) * (1.0 - head);
+  float collar = band(P.y, neckY - 0.03 + 0.33 * ax, neckY + 0.012, 0.003) * (1.0 - isArm) * (1.0 - head);
   float cuff = band(ax, 0.665, 0.700, 0.003) * isArm;
   float zip = (1.0 - smoothstep(0.009, 0.012, ax)) * step(0.0, P.z) * band(P.y, 0.93, neckY, 0.003);
   float bootTop = band(P.y, 0.262, 0.292, 0.003);
@@ -113,7 +122,7 @@ const COLOR = /* glsl */`
   col = mix(col, uBoot * (0.8 + 0.3 * n), boot);
   col = mix(col, uBoot * 0.55, bootTop);
   col = mix(col, vec3(0.02), sole);
-  if (uGhoul > 0.5) {
+${MOUTH}  if (uGhoul > 0.5) {
     float rot = smoothstep(0.4, 0.8, n3(P * 9.0) * 0.7 + n * 0.3);
     vec3 gskin = mix(vec3(0.11, 0.12, 0.06), vec3(0.20, 0.05, 0.035), rot) * (0.5 + lum * 0.7);
     gskin = mix(gskin, vec3(0.30, 0.28, 0.18), smoothstep(0.8, 0.95, n));
@@ -134,23 +143,23 @@ const COLOR = /* glsl */`
 
 export interface CharOpts extends Look { ghoul?: boolean; android?: boolean; bracelet?: boolean; anim?: string; weapon?: boolean | string; mask?: boolean }
 
-function makeBodyMaterial(src: THREE.MeshStandardMaterial, o: CharOpts) {
+function makeBodyMaterial(src: THREE.MeshStandardMaterial, o: CharOpts, face: FaceUniforms) {
   const mat = src.clone();
   const u = {
     uSuit: { value: new THREE.Color(o.suit) }, uTrim: { value: new THREE.Color(o.trim) }, uSkin: { value: skinTint(o.skin) },
     uBoot: { value: new THREE.Color('#2a1d14') }, uGlove: { value: new THREE.Color('#2b2a2a') },
     uNorm: { value: NORM[o.sex] }, uGhoul: { value: o.ghoul ? 1 : 0 }, uAndroid: { value: o.android ? 1 : 0 }, uDirt: { value: o.dirt ?? 0.35 }, uDebug: { value: 0 },
-    uNumTex: { value: numberTexture(o.num) }, uEmblem: { value: emblemTex },
+    uNumTex: { value: numberTexture(o.num) }, uEmblem: { value: emblemTex }, uFace: face.uFace, uFaceAt: face.uFaceAt,
   };
   mat.userData.u = u;
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, u);
-    sh.vertexShader = 'varying vec3 vBind;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vBind = position;');
+    sh.vertexShader = 'varying vec3 vBind; varying vec3 vRaw; uniform vec2 uNorm; uniform float uGhoul; uniform float uAndroid;\n' + faceVertex(sh.vertexShader).replace('transformed = faceMorph(transformed);', `transformed = faceMorph(transformed); vBind = vRaw = position;${CLOTH_VERTEX}`);
     sh.fragmentShader = HEADER + sh.fragmentShader
       .replace('#include <map_fragment>', '#include <map_fragment>\n' + MASKS + COLOR)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.82 - trim * 0.25, suit); roughnessFactor = mix(roughnessFactor, 0.45, boot + belt * 0.5); roughnessFactor = mix(roughnessFactor, 0.95, uGhoul); roughnessFactor = mix(roughnessFactor, 0.22, (1.0 - suit) * uAndroid);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = mix(metalnessFactor, 0.92, (1.0 - suit) * (1.0 - glove) * (1.0 - boot) * uAndroid);')
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(mix(normal, nonPerturbedNormal, suit * (1.0 - uGhoul) * 0.82));');
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(mix(normal, nonPerturbedNormal, suit * (1.0 - uGhoul) * 0.82)); { float near = 1.0 - smoothstep(5.0, 11.0, -vViewPosition.z * -1.0); if (near > 0.0 && uGhoul < 0.5) normal = normalize(mix(normal, clothN(-vViewPosition, normal, clothH(P)), suit * near)); }');
   };
   mat.customProgramCacheKey = () => 'vaultsuit';
   return mat;
@@ -173,6 +182,13 @@ function attachSkinned(gltf: GLTF, char: THREE.Object3D, color: string) {
   return out;
 }
 
+/** Длительность пинка, с */
+export const KICK_TIME = 0.6;
+/** Удары: с какой секунды клипа начинать, когда в клипе касание и где он кончается. Скорость подбирается так, чтобы касание совпало с уроном (hitAt) */
+export const STRIKE = { jab: { clip: 'Punch_Jab', from: 0.08, hit: 0.2, to: 0.84 }, punch: { clip: 'Punch_Cross', from: 0.1, hit: 0.28, to: 0.96 }, baton: { clip: 'Sword_Attack', from: 0.16, hit: 0.42, to: 1.25 } };
+export type Strike = keyof typeof STRIKE;
+interface Layer { tracks: { bone: THREE.Object3D; pos: boolean; it: THREE.Interpolant; upper: boolean }[]; t: number; to: number; speed: number; after: number; hit: number; w: number; max: number; fadeIn: number; fadeOut: number; hold: number; legs: number }
+
 export type Character = Awaited<ReturnType<typeof createCharacter>>;
 
 /** Пистолет охраны 10мм из частей модели Poly Haven (магазин в модели лежит отдельно — не берём) */
@@ -191,6 +207,13 @@ export async function makePistol() {
 /** Модель ствола в той же системе, что и пистолет: ствол по +x, спуск в (0.053, 0.026). Стволы — Quaternius Ultimate Gun Pack (CC0), подогнаны под реальную длину */
 export async function makeWeapon(id: string) {
   if (id === 'pistol10') return makePistol();
+  if (id === 'baton') {   // дубинка: рукоять в кулаке, ударная часть — вверх от большого пальца
+    const inner = new THREE.Group(), rubber = new THREE.MeshStandardMaterial({ color: '#16181a', roughness: 0.55 }), ring = new THREE.MeshStandardMaterial({ color: '#b9a050', metalness: 0.8, roughness: 0.4 });
+    const bar = new THREE.Mesh(new THREE.CapsuleGeometry(0.019, 0.46, 4, 12), rubber); bar.position.y = 0.2;
+    const guard = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.014, 14), ring); guard.position.y = 0.07;
+    for (const m of [bar, guard]) m.castShadow = true;
+    inner.add(bar, guard); return inner;
+  }
   const g = await loadGLTF(`weapons/${id}.glb`);
   const inner = g.scene.clone(true);
   inner.traverse(m => { const mm = m as THREE.Mesh; if (mm.isMesh) { mm.castShadow = true; mm.material = (mm.material as THREE.Material).clone(); } });
@@ -207,19 +230,29 @@ async function attachWeapon(root: THREE.Object3D, id: string) {
 
 export async function createCharacter(o: CharOpts) {
   o = { bracelet: true, anim: 'idle', ...o };
+  if (o.mask) o = { ...o, hair: '', beard: false };   // маска — шлемом на всю голову: волосы и борода под ней
   const B = await loadCharacterBase();
   const root = SkeletonUtils.clone(B[o.sex].scene) as THREE.Object3D;
   root.name = 'character';
-  let body!: THREE.SkinnedMesh;
+  let body!: THREE.SkinnedMesh; const faceU = faceUniforms(o.sex), eyes: THREE.Mesh[] = [];
   root.traverse(obj => {
     const m = obj as THREE.Mesh; if (!m.isMesh) return;
     const mat = (m.material as THREE.MeshStandardMaterial).clone();   // свои материалы у каждого персонажа (вид от 1-го лица меняет их)
     m.material = mat;
     m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false;
-    if (/Superhero/i.test(mat.name)) { m.material = makeBodyMaterial(mat, o); body = m as THREE.SkinnedMesh; }
-    else if (/Hair/i.test(mat.name)) { m.material = mat.clone(); (m.material as THREE.MeshStandardMaterial).color.set(o.ghoul ? '#3a3a30' : o.hairColor); if (o.android) m.visible = false; }
+    if (/Superhero/i.test(mat.name)) { m.material = makeBodyMaterial(mat, o, faceU); body = m as THREE.SkinnedMesh; }
+    else if (/Hair/i.test(mat.name)) { m.material = mat.clone(); (m.material as THREE.MeshStandardMaterial).color.set(o.ghoul ? '#3a3a30' : o.hairColor); browMaterial(m.material as THREE.MeshStandardMaterial, faceU); if (o.android) m.visible = false; }
     else if (/Eye/i.test(mat.name) && o.android) { const e = mat.clone(); e.emissive = new THREE.Color('#58e1ff'); e.emissiveIntensity = 2.5; m.material = e; }
+    else if (/Eye/i.test(mat.name) && !o.ghoul) eyes.push(m);
   });
+  for (const e of eyes) eyeMaterial(e.material as THREE.MeshStandardMaterial, faceU, (body.material as THREE.Material).userData.u.uSkin);
+  const face = createFace(faceU, o.mood);
+  // ворот, карманы, ремень, наколенники — накладной геометрией поверх тела
+  let shell: THREE.SkinnedMesh | null = null;
+  if (!o.ghoul && !o.android) {
+    shell = new THREE.SkinnedMesh(suitShell(o.sex, body, NORM[o.sex]), shellMaterial((body.material as THREE.Material).userData.u, NOISE));
+    shell.castShadow = shell.receiveShadow = true; shell.frustumCulled = false; body.parent!.add(shell); shell.bind(body.skeleton, body.bindMatrix);
+  }
   const hairs: THREE.SkinnedMesh[] = [];
   if (o.hair && !o.ghoul && !o.android) hairs.push(...attachSkinned(await loadGLTF(`chars/${o.hair}.glb`), root, o.hairColor));
   if (o.beard && o.sex === 'm') hairs.push(...attachSkinned(await loadGLTF('chars/Hair_Beard.glb'), root, o.hairColor));
@@ -278,14 +311,18 @@ export async function createCharacter(o: CharOpts) {
     const src = g.scene.getObjectByProperty('isMesh', true) as THREE.Mesh | undefined;
     const head = root.getObjectByName('Head');
     if (src && head) {
-      const geo = src.geometry.toNonIndexed(), P = geo.attributes.position, keep: number[] = [];
+      // файл сжат: координаты — целые числа, настоящий размер задаёт матрица узла. Сначала разворачиваем, потом режем
+      const geo = new THREE.BufferGeometry(), flat = src.geometry.index ? src.geometry.toNonIndexed() : src.geometry;
+      for (const [name, a] of Object.entries(flat.attributes)) { const arr = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let j = 0; j < a.itemSize; j++) arr[i * a.itemSize + j] = a.getComponent(i, j); geo.setAttribute(name, new THREE.BufferAttribute(arr, a.itemSize)); }
+      src.updateWorldMatrix(true, false); geo.applyMatrix4(src.matrixWorld);
+      const P = geo.attributes.position, keep: number[] = [];
       for (let i = 0; i < P.count; i += 3) if (P.getY(i) > -0.13 && P.getY(i + 1) > -0.13 && P.getY(i + 2) > -0.13) keep.push(i, i + 1, i + 2);
       const out = new THREE.BufferGeometry();
       for (const [name, a] of Object.entries(geo.attributes)) { const n = a.itemSize, arr = new Float32Array(keep.length * n); keep.forEach((v, k) => { for (let j = 0; j < n; j++) arr[k * n + j] = a.array[v * n + j]; }); out.setAttribute(name, new THREE.BufferAttribute(arr, n)); }
       const mask = new THREE.Mesh(out, (src.material as THREE.Material).clone()); mask.castShadow = true;
       // по лицу в позе привязки: центр маски — между глазами и ртом, чуть шире головы
       root.updateMatrixWorld(true); const hp = head.getWorldPosition(new THREE.Vector3());
-      mask.position.set(hp.x, hp.y + (o.sex === 'f' ? 0.095 : 0.065) * o.height, hp.z + 0.008 * o.height); mask.scale.setScalar(1.05 * o.height);
+      mask.position.set(hp.x, hp.y + (o.sex === 'f' ? 0.125 : 0.078) * o.height, hp.z + 0.021 * o.height); mask.scale.set(1.12 * o.height, 1.13 * o.height, 1.16 * o.height);
       root.add(mask); head.attach(mask);
     }
   }
@@ -297,15 +334,99 @@ export async function createCharacter(o: CharOpts) {
   const spine = o.ghoul ? root.getObjectByName('spine_02') : null;
   const clips = B.clips[o.sex];
   const head = root.getObjectByName('Head');
+  // пинок: готового клипа в наборе нет — замах и удар правой ногой поверх стойки (доворот костей в осях персонажа)
+  const kb = { thighR: root.getObjectByName('thigh_r'), calfR: root.getObjectByName('calf_r'), footR: root.getObjectByName('foot_r'), spine: root.getObjectByName('spine_01'), armL: root.getObjectByName('upperarm_l'), armR: root.getObjectByName('upperarm_r') };
+  let kickT = -1;
+  // слои поверх ходьбы: удар, стойка, прицел, вздрагивание, приземление. Ноги остаются от ходьбы, если персонаж движется
+  const pelvis = root.getObjectByName('pelvis')!, spine1 = root.getObjectByName('spine_01')!;
+  const posed: [THREE.Object3D, THREE.Quaternion][] = []; root.traverse(b => { if ((b as THREE.Bone).isBone) posed.push([b, b.quaternion.clone()]); });
+  const pelvisPos = pelvis.position.clone();
+  const LEGS = /^(thigh|calf|foot|ball)/;
+  const layer = (name: string, p: Partial<Layer> = {}): Layer | null => {
+    const clip = clips[name]; if (!clip) return null;
+    const tracks = clip.tracks.map(t => { const [bn, prop] = t.name.split('.'), bone = root.getObjectByName(bn)!; return { bone, pos: prop === 'position', it: (t as any).createInterpolant(undefined) as THREE.Interpolant, upper: bone !== pelvis && !LEGS.test(bn) }; }).filter(t => t.bone && t.bone.name !== 'root');
+    return { tracks, t: 0, to: clip.duration, speed: 1, after: 1, hit: 0, w: 0, max: 1, fadeIn: 0.07, fadeOut: 0.2, hold: 0, legs: 1, ...p };
+  };
+  let rag: Ragdoll | null = null;
+  let strike: Layer | null = null, react: Layer | null = null, stance: Layer | null = null, stanceName = '', legsFree = 0, moving = false;
+  const lq = new THREE.Quaternion(), lv = new THREE.Vector3(), pClip = new THREE.Quaternion();
+  const applyLayer = (L: Layer, legs: number) => {
+    const w = L.w * L.max, lw = w * legs; if (w < 0.001) return;
+    const t = Math.min(L.t, L.to); let has = false;
+    for (const k of L.tracks) if (k.bone === pelvis) { const v = k.it.evaluate(t) as unknown as number[]; if (k.pos) pelvis.position.lerp(lv.fromArray(v), lw); else { pClip.fromArray(v); has = true; pelvis.quaternion.slerp(pClip, lw); } }
+    for (const k of L.tracks) {
+      if (k.bone === pelvis || k.pos) continue;
+      lq.fromArray(k.it.evaluate(t) as unknown as number[]);
+      // корпус — относительно мира, а не таза: в беге таз повёрнут иначе, и без поправки удар уходил бы вбок
+      if (k.bone === spine1 && has) lq.premultiply(pClip).premultiply(qP.copy(pelvis.quaternion).invert());
+      k.bone.quaternion.slerp(lq, k.upper ? w : lw);
+    }
+  };
+  /** Продвинуть слой; вернёт false, когда он отыграл и погас */
+  const tick = (L: Layer, dt: number) => {
+    L.t += dt * (L.t < L.hit ? L.speed : L.after);
+    if (L.t < L.to) L.w = Math.min(1, L.w + dt / L.fadeIn); else if ((L.hold -= dt) < 0) L.w -= dt / L.fadeOut;
+    return L.w > 0;
+  };
+  // вздрагивание от удара: корпус и голову ведёт по направлению удара, гаснет за ~0,35 с
+  const flinchAxis = new THREE.Vector3(); let flinchT = -1, flinchK = 1;
+  // ноги по ходу движения, корпус — по взгляду (бег боком и спиной с поднятым стволом)
+  let legsYaw = 0, legsWant = 0, pitchWant = 0, pitchNow = 0;
+  const turn = (b: THREE.Object3D, ax: THREE.Vector3, a: number) => {
+    if (Math.abs(a) < 1e-3) return; qW.setFromAxisAngle(ax, a);
+    b.parent!.updateWorldMatrix(true, false); b.parent!.getWorldQuaternion(qP); b.quaternion.premultiply(qP.clone().invert().multiply(qW).multiply(qP)); b.updateMatrixWorld(true);
+  };
+  const UP = new THREE.Vector3(0, 1, 0);
+  const qW = new THREE.Quaternion(), qP = new THREE.Quaternion(), qR = new THREE.Quaternion(), axis = new THREE.Vector3();
+  /** Повернуть кость на угол a вокруг оси «вправо» персонажа (тангаж), независимо от ориентации самой кости */
+  const pitch = (b: THREE.Object3D | undefined, a: number) => {
+    if (!b || !a) return;
+    root.getWorldQuaternion(qR); turn(b, axis.set(1, 0, 0).applyQuaternion(qR), a);
+  };
+  // походка: поверх шага — осанка, раскачка таза и плеч, размах рук (у каждого жителя своя)
+  const GAIT = { plain: [0, 0, 0, 0, 0], swagger: [-0.12, 0.2, 0.26, 0.3, 0.12], march: [-0.16, -0.04, -0.06, -0.04, -0.14], tired: [0.42, 0.08, -0.06, 0.06, 0.45], bouncy: [-0.05, 0.08, 0.14, 0.12, -0.14] } as const;   // наклон корпуса, крен таза, разворот плеч, руки в стороны, наклон головы
+  let gaitOn = 0; const FWD = new THREE.Vector3(), spine2 = root.getObjectByName('spine_02')!;
+  const applyGait = (dt: number) => {
+    const [lean, roll, twist, arms, nod] = GAIT[o.gait ?? 'plain'], walk = currentName === 'walk' || currentName === 'jog' || currentName === 'sprint', calm = walk || currentName === 'idle' || currentName === 'pistolIdle' || currentName === 'talk';
+    gaitOn += ((calm ? walk ? 1 : 0.6 : 0) - gaitOn) * (1 - Math.exp(-dt * 8)); if (gaitOn < 0.01 || (o.gait ?? 'plain') === 'plain') return;
+    const ph = current && walk ? current.time / current.getClip().duration * Math.PI * 2 : 0, w = gaitOn, sw = walk ? Math.sin(ph) : 0;
+    root.getWorldQuaternion(qR); FWD.set(0, 0, 1).applyQuaternion(qR);
+    turn(pelvis, FWD, roll * sw * w); turn(spine1, FWD, -roll * 1.5 * sw * w); turn(spine2, UP, twist * sw * w); pitch(spine2, lean * w);
+    turn(kb.armL!, FWD, arms * w); turn(kb.armR!, FWD, -arms * w); if (head) pitch(head, (nod - lean * 0.5) * w);
+    if (o.gait === 'bouncy' && walk) pelvis.position.y += Math.abs(Math.sin(ph)) * 0.07 * w;
+    if (o.gait === 'tired') pelvis.position.y -= 0.035 * w;
+  };
+  // взгляд: голова и немного шея поворачиваются к собеседнику или туда, куда смотрит игрок
+  let lookAt: THREE.Vector3 | null = null, hy = 0, hp2 = 0; const lv3 = new THREE.Vector3(), neck = root.getObjectByName('neck_01');
+  const applyLook = (dt: number) => {
+    let wy = 0, wp = 0;
+    if (lookAt && head) {
+      head.getWorldPosition(lv3); const dx = lookAt.x - lv3.x, dy = lookAt.y - lv3.y, dz = lookAt.z - lv3.z; root.getWorldQuaternion(qR); FWD.set(0, 0, 1).applyQuaternion(qR);
+      const a = Math.atan2(dx, dz) - Math.atan2(FWD.x, FWD.z), y = Math.atan2(Math.sin(a), Math.cos(a)); if (Math.abs(y) < 1.9) { wy = THREE.MathUtils.clamp(y, -1.05, 1.05); wp = THREE.MathUtils.clamp(-Math.atan2(dy, Math.hypot(dx, dz)), -0.4, 0.4); }
+    }
+    const k = 1 - Math.exp(-dt * 6); hy += (wy - hy) * k; hp2 += (wp - hp2) * k;
+    if (Math.abs(hy) > 0.01 || Math.abs(hp2) > 0.01) { if (neck) { turn(neck, UP, hy * 0.4); pitch(neck, hp2 * 0.4); } if (head) { turn(head, UP, hy * 0.6); pitch(head, hp2 * 0.6); } }
+  };
+  const ease = (a: number, b: number, x: number) => THREE.MathUtils.smoothstep(x, a, b);
+  const applyKick = (dt: number) => {
+    if (kickT < 0) return;
+    kickT += dt; const t = kickT / KICK_TIME; if (t >= 1) { kickT = -1; return; }
+    const lift = ease(0, 0.28, t) * (1 - ease(0.62, 1, t)), snap = ease(0.24, 0.42, t) * (1 - ease(0.55, 0.85, t));
+    pitch(kb.spine, -0.35 * lift); pitch(kb.thighR, -1.15 * lift - 0.35 * snap + 0.35 * lift);
+    pitch(kb.calfR, 1.5 * lift * (1 - snap)); pitch(kb.footR, -0.35 * snap);
+    pitch(kb.armL, -0.5 * lift); pitch(kb.armR, 0.4 * lift);
+  };
   let current: THREE.AnimationAction | null = null, currentName = '', fp = false;
   const u = (body.material as THREE.Material).userData.u;
   const ch = {
-    root, mixer, body, hairs, opts: o, head,
+    root, mixer, body, hairs, opts: o, head, face,
+    /** Куда смотрит (точка мира); null — прямо перед собой */
+    look(p: THREE.Vector3 | null) { lookAt = p; },
     get anim() { return currentName; },
-    play(name: string, { fade = 0.25, speed = 1, once = false, offset = 0 } = {}) {
+    play(name: string, { fade = 0.25, speed = 1, once = false, offset = 0, restart = false } = {}) {
       const clip = clips[ANIM[name] || name]; if (!clip) { console.warn('нет анимации', name); return null; }
       const a = mixer.clipAction(clip);
-      if (a === current) { a.timeScale = speed; return a; }
+      if (a === current) { a.timeScale = speed; if (restart) { a.reset(); a.play(); } return a; }
       a.reset(); a.timeScale = speed; a.time = offset * clip.duration;
       a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity); a.clampWhenFinished = once;
       if (current) current.crossFadeTo(a, fade, false);
@@ -313,7 +434,47 @@ export async function createCharacter(o: CharOpts) {
     },
     /** Скорость текущего цикла без перезапуска (шаг под скорость движения — ноги не «скользят») */
     speed(s: number) { if (current) current.timeScale = s; },
-    update(dt: number) { mixer.update(dt); if (spine) spine.rotation.x += 0.35; },   // гули сутулятся
+    /** Обмякнуть: дальше телом управляет физика (ragdoll.ts). Обратно — только новый персонаж */
+    ragdoll(i: Impulse) { if (!rag) { rag = createRagdoll(root, i); face.flash('pain', 0.5); setTimeout(() => { face.closed = true; }, 450); } return rag; },
+    get rag() { return rag; },
+    /** Пинок правой ногой (поверх текущей анимации) */
+    kick() { kickT = 0; strike = null; },
+    /** Удар: касание ровно через hitAt секунд; ноги — от ходьбы, если персонаж движется. После удара руки ещё держат стойку */
+    strike(k: Strike, hitAt: number) {
+      const s = STRIKE[k], L = layer(s.clip, { t: s.from, hit: s.hit, to: s.to, speed: (s.hit - s.from) / hitAt, after: 1.35, fadeIn: Math.min(0.08, hitAt * 0.6), fadeOut: 0.3, hold: k === 'baton' ? 0.15 : 0.9 });
+      face.flash('effort', 0.45); if (L) { if (strike) L.w = strike.w * 0.6; strike = L; }
+    },
+    /** Вздрогнуть от попадания: (dx, dz) — куда летел удар в мире, k — сила */
+    flinch(dx: number, dz: number, k = 1) {
+      const d = Math.hypot(dx, dz) || 1; flinchAxis.set(dz / d, 0, -dx / d); flinchT = 0; flinchK = k; face.flash('pain', 0.35 + k * 0.2);
+      react = layer('Hit_Chest', { speed: 0.75, after: 0.75, fadeIn: 0.045, fadeOut: 0.18, max: Math.min(1, 0.55 + k * 0.35) });
+      if (k >= 1) strike = null;   // сильный удар сбивает собственный замах
+    },
+    /** Приземление: приседает тем глубже, чем выше прыгал */
+    land(k = 0.5) { react = layer('Jump_Land', { t: 0.06, to: 0.5, speed: 1.6, after: 1.6, fadeIn: 0.04, fadeOut: 0.22, max: k }); },
+    /** Поза рук поверх ходьбы ('' — отпустить): прицел на бегу */
+    stance(name: string) { if (name !== stanceName) { stanceName = name; if (name) stance = layer(ANIM[name] || name, { w: stance?.w ?? 0 }); } },
+    /** Ноги: идёт ли персонаж и куда относительно взгляда (рад); p — наклон корпуса за прицелом */
+    gait(isMoving: boolean, yaw = 0, p = 0) { moving = isMoving; legsWant = yaw; pitchWant = p; },
+    update(dt: number) {
+      face.update(dt); if (rag) { rag.update(dt); return; }   // микшер не трогает кость, если клип замер, — поэтому добавки снимаем до него, иначе они копятся и тело заваливается
+      for (const [b, q] of posed) b.quaternion.copy(q); pelvis.position.copy(pelvisPos);
+      mixer.update(dt); for (const [b, q] of posed) q.copy(b.quaternion); pelvisPos.copy(pelvis.position);
+      legsFree = THREE.MathUtils.lerp(legsFree, moving ? 0 : 1, 1 - Math.exp(-dt * 14));
+      legsYaw = THREE.MathUtils.lerp(legsYaw, legsWant, 1 - Math.exp(-dt * 12)); pitchNow = THREE.MathUtils.lerp(pitchNow, pitchWant, 1 - Math.exp(-dt * 16));
+      if (Math.abs(legsYaw) > 0.01) { turn(pelvis, UP, legsYaw); turn(spine1, UP, -legsYaw); }
+      applyGait(dt);
+      if (stance) { stance.w += (stanceName ? dt : -dt) / 0.14; stance.w = Math.min(1, stance.w); if (stance.w <= 0) stance = null; else applyLayer(stance, 0); }
+      if (strike) { if (tick(strike, dt)) applyLayer(strike, legsFree); else strike = null; }
+      if (react) { if (tick(react, dt)) applyLayer(react, Math.max(0.35, legsFree)); else react = null; }
+      if (Math.abs(pitchNow) > 0.01) pitch(root.getObjectByName('spine_02'), -pitchNow);
+      if (flinchT >= 0) {
+        flinchT += dt; const f = Math.min(1, flinchT / 0.05) * Math.exp(-Math.max(0, flinchT - 0.05) * 9) * flinchK;
+        if (flinchT > 0.5) flinchT = -1; else { turn(spine1, flinchAxis, 0.3 * f); if (head) turn(head, flinchAxis, 0.35 * f); }
+      }
+      if (!o.ghoul) applyLook(dt);
+      applyKick(dt); if (spine) spine.rotation.x += 0.35;
+    },   // гули сутулятся
     /** Вид от 1-го лица: своё тело не рисуется, но отбрасывает тень (в кадре — отдельные руки с оружием, см. Viewmodel) */
     firstPerson(on: boolean) {
       if (fp === on) return; fp = on;
@@ -342,12 +503,13 @@ export async function createCharacter(o: CharOpts) {
       if (p.dirt !== undefined) u.uDirt.value = p.dirt;
       if (p.num !== undefined) { u.uNumTex.value.dispose(); u.uNumTex.value = numberTexture(p.num || ' '); }
       if (p.hairColor) { const hc = p.hairColor; hairs.forEach(h => (h.material as THREE.MeshStandardMaterial).color.set(hc)); root.traverse(m => { const mm = m as THREE.Mesh; if (mm.isMesh && /Hair/i.test((mm.material as THREE.Material).name)) (mm.material as THREE.MeshStandardMaterial).color.set(hc); }); }
+      if (p.mood) face.mood = p.mood;
       if (p.height !== undefined) root.scale.setScalar(p.height);
       if (p.build !== undefined) applyBuild(p.build);
       Object.assign(o, p);
     },
     dispose() {
-      mixer.stopAllAction(); root.removeFromParent();
+      mixer.stopAllAction(); rag?.dispose(); root.removeFromParent();
       root.traverse(m => { const mm = m as THREE.Mesh; if (mm.isMesh && (mm.material as THREE.Material).userData?.u) { (mm.material as THREE.Material).dispose(); u.uNumTex.value.dispose(); } });
     },
   };

@@ -1,0 +1,10 @@
+// Быстрые слоты 1–8: ствол, дубинка или химия. Назначаются в браслете (ИНВЕНТАРЬ: выбрать предмет и нажать цифру), хранятся на этом ПК.
+import { ITEMS, WEAPONS } from '@db/shared';
+export type Slots = Record<number, string>;
+export const getSlots = (): Slots => { try { return { 3: 'stim', ...JSON.parse(localStorage.getItem('db.slots') || '{}') }; } catch { return { 3: 'stim' }; } };
+export const canSlot = (id: string) => !!WEAPONS[id] || id === 'baton' || !!ITEMS[id]?.heal;
+export const slotOf = (id: string) => Number(Object.entries(getSlots()).find(([, v]) => v === id)?.[0] ?? 0);
+export function setSlot(n: number, id: string) {
+  const s = getSlots(); for (const k of Object.keys(s)) if (s[+k] === id) s[+k] = '';
+  s[n] = id; localStorage.setItem('db.slots', JSON.stringify(s));
+}

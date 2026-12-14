@@ -15,6 +15,7 @@ export class Chapter2 {
     const m = this.m, r = this.room;
     m.done = undefined; r.enemies = []; r.nades = []; r.drops = []; r.sendDrops();
     m.setStage(S.light);
+    r.garage.reset();
     for (const p of r.players.values()) { m.teleport(p, SURF_SPAWN[p.slot % 4]); r.respawn(p); }
     if (m.lisa) m.lisa.reset(SURF_SPAWN[3][0] + 1.5, SURF_SPAWN[3][1]);
     m.say('Лиза', m.lisa ? 'Небо… Оно не кончается. Я думала, потолок просто очень высокий.' : 'Небо. Настоящее.');

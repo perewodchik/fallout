@@ -1,10 +1,10 @@
-// Сценарий M01 «Побег из Убежища 77» целиком: серверная (уровень 3) → свои комнаты и медотсек (уровень 2) → путь наверх
-// (лифт — громко, вентиляция с подсадкой — тихо) → код двери → офицер Хват → гермодверь → выход. Чекпоинты, итоги.
-// Данные — packages/shared/src/mission.ts; документ — docs/missions/m01-escape-vault-77.md
+// Сценарий M01 «Побег из Убежища 67» целиком: серверная (уровень 3) → свои комнаты и медотсек (уровень 2) → путь наверх
+// (лифт, вентиляция с подсадкой или шахта после перегрузки реактора) → код двери → офицер Хват → гермодверь → выход. Чекпоинты, итоги.
+// Данные — packages/shared/src/mission.ts; документ — docs/missions/m01-escape-vault-67.md
 import { INTERACT, STAGES, S, DIALOGS, HVAT_TALK_RADIUS, DOOR_TIME, DOOR_DECAY, DOOR_WAVES, WAVE_SIZE, MISSION_XP, CHECKPOINT, LOUDSPEAKER, ROOM_LOCKERS, ROOM_KIT, NPCS,
   ENEMIES, EXIT_Z, SOLO_DOOR_K, HACK_TRIES, HACK_LOCKOUT, makePuzzle, hackDuds, likeness, pickZone, levelAt, regionAt, PS, ES, STAT_KEYS, skillValue, setDoorOpen,
   START_INV, START_BG_ITEM, addItems, TURRETS, VACUUM_LINES, REACTOR_TIME, REACTOR_RETRY, CH1_LAST, DIALOGS2, DLG_STARTS, setGateOpen,
-  type MsgHack, type Interactable, type MsgQuest, type MsgDlg, type DlgCheck, type StatKey, type Inv, type JobState } from '@db/shared';
+  RIDES, type MsgHack, type Interactable, type MsgQuest, type MsgDlg, type DlgCheck, type StatKey, type Inv, type JobState, type BaseSave } from '@db/shared';
 import type { WorldRoom, Player, Enemy } from './WorldRoom.ts';
 import { Lisa } from './Lisa.ts';
 import { Chapter2 } from './Surface.ts';
@@ -16,6 +16,9 @@ const DT = 1 / 30;
 type Hvat = MsgQuest['hvat'];
 /** Стартовый набор главы: без оружия (пистолет — в своей комнате, стадия 2) */
 export const chapterStartInv = (bg: number): Inv => addItems(addItems({}, START_INV), START_BG_ITEM[bg] ?? {});
+
+/** Отошёл от собеседника дальше, м — разговор прерывается */
+const TALK_LEAVE = 7;
 
 export class Mission {
   stage: number = S.alarm;
@@ -69,11 +72,11 @@ export class Mission {
   ensureKit(p: Player) { if (this.stage >= S.med && !p.inv.pistol10) { addItems(p.inv, ROOM_KIT); p.looted.add(ROOM_LOCKERS[p.slot % 4].id); } }
 
   /** Для world.json: только то, что переживает перезапуск (враги и дверь — заново с начала стадии, как чекпоинт) */
-  saveState() { return { stage: this.stage, flags: this.flags, hvat: this.hvat, wipe: this.wipe, done: !!this.done, jobs: this.eco.saveState() }; }
-  restore(w: { stage: number; flags: Record<string, boolean>; hvat: string; wipe: number; done: boolean; jobs?: JobState[] }) {
+  saveState() { return { stage: this.stage, flags: this.flags, hvat: this.hvat, wipe: this.wipe, done: !!this.done, jobs: this.eco.saveState(), base: this.room.base.save() }; }
+  restore(w: { stage: number; flags: Record<string, boolean>; hvat: string; wipe: number; done: boolean; jobs?: JobState[]; base?: BaseSave }) {
     this.room.enemies = [];
     this.flags = { ...w.flags }; this.wipe = w.wipe | 0;
-    this.eco.restore(w.jobs); setGateOpen(!!this.flags.gate);
+    this.room.base.restore(w.base); this.eco.restore(w.jobs); setGateOpen(!!this.flags.gate);
     if (w.done) { this.stage = CH1_LAST; setDoorOpen(true); this.done = { seconds: 0, xp: 0, stats: [], pacifist: false }; return; }
     this.hvat = w.stage >= S.door && (w.hvat === 'surrender' || w.hvat === 'dead') ? w.hvat as Hvat : 'idle';
     this.setStage(Math.max(0, Math.min(STAGES.length - 1, w.stage | 0)));
@@ -160,6 +163,7 @@ export class Mission {
     if (it.id === 'reactor_term' && this.flags.reactor) return 'Реактор уже идёт в разнос — уходите!';
     if (it.id === 'event' && !this.events.ev) return 'сейчас не нужно';
     if (it.id.startsWith('leak') && this.flags.mayorDone) return 'Течь заварена';
+    if (it.id.startsWith('pile') && this.room.base.pileBusy(it.id)) return 'Здесь уже всё разобрано — загляните позже';
     return '';
   }
   /** Чем пользуется игрок: своим навыком (у терминалов и сейфов — руками, не «лучший рядом»); если не хватает — грубым способом */
@@ -171,10 +175,12 @@ export class Mission {
     return null;
   }
   startUse(p: Player, id: string) {
-    const it = this.find(id); if (!it || p.state !== PS.Ok || p.carrying) return;
+    const it = this.find(id); if (!it || p.state !== PS.Ok || p.carrying || p.ride || this.room.garage.of(p.id)) return;
     const why = this.canUse(p, it);
     if (why) { if (why !== 'далеко') this.room.fx.push({ k: 'deny', id, text: why }); return; }
     // хаб (M5): торговцы, доска, верстак — окно у игрока; торгобот — тоже торговец
+    if (it.id === 'builder') { p.client?.send('panel', { kind: 'stock', id: 'builder' }); return; }
+    if (it.mirror) { p.client?.send('panel', { kind: 'mirror', id: it.id }); return; }
     if (it.shop || it.board || it.bench || (it.id === 'event' && this.events.ev?.kind === 'robot')) {
       const shop = it.shop ?? (it.id === 'event' ? 'robot' : '');
       p.client?.send('panel', { kind: shop ? 'shop' : it.board ? 'board' : 'bench', id: shop || it.id });
@@ -211,17 +217,18 @@ export class Mission {
   complete(p: Player, it: Interactable, how: string) {
     this.room.fx.push({ k: 'used', id: it.id, by: p.id, how });
     if (it.id === 'event') { this.events.complete(p, how); return; }
+    if (it.id.startsWith('pile')) { this.room.base.pile(p, it.id); return; }
     if (this.ch2.complete(p, it)) return;
     if (it.id === 'office_term' || it.id === 'office_safe') {
       if (this.flags.code) return;
       this.flags.code = true;
-      this.say(p.name, it.id === 'office_term' ? 'Есть код: «Купол-77-Восход». Смотритель даже пароль не поменял.' : 'В сейфе — карточка с кодом двери и пачка Талонов Купола.');
+      this.say(p.name, it.id === 'office_term' ? 'Есть код: «Купол-67-Восход». Смотритель даже пароль не поменял.' : 'В сейфе — карточка с кодом двери и пачка Талонов Купола.');
       this.room.giveXp(40, it.id === 'office_term' ? 'Взлом терминала' : 'Сейф смотрителя');
       this.setStage(S.hvat);
     }
     if (it.id === 'door_term') { this.flags.unlocked = true; this.say('Терминал', 'КОД ПРИНЯТ. ГЕРМОДВЕРЬ: РУЧНОЙ ПРИВОД. ТРЕБУЕТСЯ УДЕРЖАНИЕ РЫЧАГА.'); this.sync(); }
     if (it.id === 'lift2') this.travel(p, it);
-    if (it.id === 'vent') this.climb(p, it);
+    if (it.id === 'vent') this.travel(p, it);
     if (it.id === 'turret_term') {
       this.flags.turrets = true;
       for (const e of this.room.enemies) if (e.def.id === 'turret' && e.state !== ES.Dead) { e.ally = true; e.passive = false; e.owner = p.id; e.target = ''; }
@@ -247,15 +254,31 @@ export class Mission {
     p.s = { ...p.s, x, z, y: 0, vx: 0, vy: 0, vz: 0, ground: true }; p.use = null;
     const d = p.carrying ? this.room.carried(p) : null; if (d) d.s = { ...d.s, x, z };
   }
+  /** Начать переход: сцена на rides.ts, уровень меняется посередине */
   travel(p: Player, it: Interactable) {
+    if (p.ride) return;
+    p.ride = { id: it.id, t: 0, done: false }; p.use = null; p.swing = null; p.s = { ...p.s, vx: 0, vz: 0 }; this.room.fx.push({ k: 'ride', by: p.id, id: it.id });
+  }
+  updateRide(p: Player) {
+    const r = p.ride; if (!r) return;
+    if (p.state !== PS.Ok) { p.ride = null; return; }   // ранили на ступенях — сцена прервана, герой там, где стоит
+    r.t += DT; const R = RIDES[r.id];
+    if (!r.done && r.t >= R.in) { r.done = true; this.arrive(p, this.find(r.id)!); }
+    if (r.t >= R.in + R.out) p.ride = null;
+  }
+  arrive(p: Player, it: Interactable) {
     this.teleport(p, it.to!);
     if (it.id === 'lift2') {
       this.flags.path = true;
-      if (!this.flags.liftAlarm && !this.flags.reactor) {   // лифт — громкий путь: охрана атриума встречает у коридора (при эвакуации ей не до вас)
+      if (!this.flags.liftAlarm && !this.flags.reactor) {   // на лифт срабатывает допуск: охрана атриума встречает у коридора (при эвакуации ей не до вас)
         this.flags.liftAlarm = true; this.say('Громкоговоритель', 'Лифт на уровень 1 без допуска! Охрана — к южному коридору!');
         for (const [x, z] of [[-3, 7], [3, 7]]) this.room.spawnAt(ENEMIES.guard, x, z);
       }
       if (this.stage === S.path) this.setStage(S.code);
+    }
+    if (it.id === 'vent') {
+      if (!this.flags.ladder) { this.flags.ladder = true; this.flags.path = true; this.say(p.name, 'Я наверху! Сбрасываю лестницу — лезьте.'); this.room.giveXp(30, 'Путь через вентиляцию'); }
+      if (this.stage === S.path) this.setStage(S.code); else this.sync();
     }
     if (it.id === 'reactor_ladder') {
       if (!this.flags.path) { this.flags.path = true; this.say(p.name, 'Пост охраны пуст — все на эвакуации. Отлично.'); this.room.giveXp(30, 'Путь через реактор'); }
@@ -265,17 +288,12 @@ export class Mission {
   /** Вентиляция: один подсаживает (держит E), второй лезет; первый пролезший сбрасывает лестницу. Соло — подставить ящик (3 с) */
   vent(p: Player) {
     const it = this.find('vent')!;
-    if (this.flags.ladder) { this.climb(p, it); return; }
+    if (this.flags.ladder) { this.travel(p, it); return; }
     if (this.room.players.size === 1) { p.use = { id: 'vent', t: 0, hold: 3, how: 'Подставить ящик и залезть' }; return; }
     const booster = [...this.room.players.values()].find(o => o !== p && o.use?.id === 'vent' && o.use.how === 'boost');
-    if (booster) { this.climb(p, it); booster.use = null; return; }
+    if (booster) { this.travel(p, it); booster.use = null; return; }
     p.use = { id: 'vent', t: 0, hold: 0, how: 'boost' };
     this.room.fx.push({ k: 'deny', id: 'vent', text: `${p.name} подсаживает — напарнику: E у вентиляции` });
-  }
-  climb(p: Player, it: Interactable) {
-    this.teleport(p, it.to!);
-    if (!this.flags.ladder) { this.flags.ladder = true; this.flags.path = true; this.say(p.name, 'Я наверху! Сбрасываю лестницу — лезьте.'); this.room.giveXp(30, 'Тихий путь'); }
-    if (this.stage === S.path) this.setStage(S.code); else this.sync();
   }
   /** Свой шкафчик в комнате жилого уровня: пистолет, патроны, стимулятор. Чужой — «это не ваша комната» */
   roomLocker(p: Player, id: string): boolean {
@@ -344,7 +362,7 @@ export class Mission {
   /** Где стоит собеседник: «лучший из вас рядом» — в радиусе 10 м от него */
   npcPos(npc: string): [number, number] | null {
     if (npc === 'hvat') { const e = this.room.enemies.find(e => e.def.id === 'hvat'); return e ? [e.x, e.z] : null; }
-    const n = NPCS.find(n => n.id === npc); return n ? [n.x, n.z] : null;
+    const n = NPCS.find(n => n.id === npc) ?? INTERACT.find(i => i.npc === npc); return n ? [n.x, n.z] : null;   // «стража у ворот» — точка, а не один человек
   }
   checks(): DlgCheck[] {
     const d = this.dlg!, node = DIALOGS[d.npc][d.node], at = this.npcPos(d.npc);
@@ -419,7 +437,7 @@ export class Mission {
     const r = this.room;
     this.t += DT; this.stageT += DT;
     if (this.done) return;
-    for (const p of r.players.values()) this.updateUse(p);
+    for (const p of r.players.values()) { this.updateRide(p); this.updateUse(p); }
     if (this.stage > CH1_LAST) { this.ch2.update(); this.eco.update(); this.events.update(); this.wild.update(); }
     this.lisa?.update(DT);
     // «Пылесос» ездит — точка взаимодействия едет с ним
@@ -434,6 +452,11 @@ export class Mission {
     if (this.hack?.open) { const hp = r.players.get(this.hack.hacker), it = this.find(this.hack.id)!; if (!hp || hp.state !== PS.Ok || Math.hypot(hp.s.x - it.x, hp.s.z - it.z) > it.r + 1.2) this.closeHack(); }
     if (this.pick) { const pp = r.players.get(this.pick.picker), it = this.find(this.pick.id)!; if (!pp || pp.state !== PS.Ok || Math.hypot(pp.s.x - it.x, pp.s.z - it.z) > it.r + 1.2) this.closePick(); }
     if (this.dlg?.endAt && this.t >= this.dlg.endAt) this.endDialog();
+    // говорящий ушёл, упал или вышел — разговор прерван: иначе он висел бы вечно и никто в отряде не смог бы начать новый
+    else if (this.dlg && !this.dlg.endAt && this.dlg.npc !== 'hvat') {
+      const sp = r.players.get(this.dlg.speaker), at = this.npcPos(this.dlg.npc);
+      if (!sp || sp.state !== PS.Ok || (at && Math.hypot(sp.s.x - at[0], sp.s.z - at[1]) > TALK_LEAVE)) { this.dlg = null; this.sendDlg(); this.sync(); }
+    }
     const alive = [...r.players.values()].filter(p => p.state === PS.Ok);
     if (this.stage === S.alarm) {
       // дым в серверной: через 40 с начинает жечь (2 ХП в секунду) — не задерживаться
@@ -486,7 +509,7 @@ export class Mission {
   }
   finish() {
     const r = this.room;
-    r.giveXp(MISSION_XP, 'Побег из Убежища 77');
+    r.giveXp(MISSION_XP, 'Побег из Убежища 67');
     this.stage = CH1_LAST;
     this.done = { seconds: Math.round(this.t), xp: MISSION_XP, pacifist: false,
       stats: [...r.players.values()].map(p => ({ id: p.id, name: p.name, ...this.stat(p.id) })) };

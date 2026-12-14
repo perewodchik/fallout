@@ -1,12 +1,18 @@
 // HUD миссии: цель стадии, подсказка взаимодействия (удержание E), субтитры, диалог с выбором реплик, экран итогов.
-import { useEffect, useState } from 'react';
-import { INTERACT, STAGES, DIALOGS, DOOR_WAVES, PS, ES, S, CH1_LAST, EVENTS, JOBS, STAT_KEYS, CONTAINERS, ROOM_LOCKERS, LOOT_RADIUS, HACK_TRIES, skillValue, hackDump, type Interactable, type StatKey } from '@db/shared';
+import { PIECES } from '@db/shared';
+import { useEffect, useRef, useState } from 'react';
+import { INTERACT, STAGES, DIALOGS, DOOR_WAVES, PS, ES, S, CH1_LAST, EVENTS, JOBS, STAT_KEYS, CONTAINERS, ROOM_LOCKERS, LOOT_RADIUS, HACK_TRIES, skillValue, hackDump, type Interactable, type StatKey }  from '@db/shared';
 import { useMemo } from 'react';
 import { Lockpick } from './Lockpick';
 import { useUI } from './store';
+import { CarHud, nearCar } from './cars';
+import { speak, hush } from './voice';
 import { net } from './net';
 import { useHero } from './hero';
+import { BuildHud } from './baseView';
+import { build, nearPiece } from './build';
 import { onKey } from './input';
+import { sfx } from './sfx';
 import { HubPanel } from './Hub';
 import { Radio } from './Radio';
 
@@ -20,6 +26,7 @@ export function interactHidden(it: Interactable): boolean {
   // глава 2: тайник уже взят, течь — только по поручению мэра, событие — по снимку квеста
   if (it.id === 'tape2' && f.tape2) return true;
   if (it.id.startsWith('leak_') && (!f.mayorJob || f.mayorDone)) return true;
+  if (net.base.piles.includes(it.id)) return true;
   if (it.id === 'event') {
     const ev = net.quest.ev; if (!ev || !EVENTS[ev.kind].use) return true;
     it.x = ev.x; it.z = ev.z; it.name = ev.name;
@@ -73,16 +80,21 @@ export function MissionHud() {
   const [deny, setDeny] = useState<{ text: string; at: number } | null>(null);
   useEffect(() => {
     const off = net.onFx(f => {
+      if (f.k === 'say') void speak(f.who, f.text);
       if (f.k === 'say') setLines(l => [...l.slice(-2), { id: ++lineId, who: f.who, text: f.text, at: performance.now() }]);
       if (f.k === 'deny') setDeny({ text: f.text, at: performance.now() });
     });
     const offKey = onKey(c => {
       const d = net.dlg; if (!d.node || d.speaker !== net.id) return;
-      const m = /^Digit([1-4])$/.exec(c); if (m) { const vis = visibleOptions(); const i = vis[+m[1] - 1]; if (i !== undefined) net.say(i); }
+      const m = /^Digit([1-4])$/.exec(c); if (m) { const vis = visibleOptions(); const i = vis[+m[1] - 1]; if (i !== undefined) { sfx('key'); net.say(i); } }
     });
     const t = setInterval(() => { force(n => n + 1); setLines(l => l.filter(x => performance.now() - x.at < 7000)); }, 150);
     return () => { off(); offKey(); clearInterval(t); };
   }, []);
+  // реплика собеседника — вслух; разговор закрыт — замолчал
+  const line = net.dlg.node ? DIALOGS[net.dlg.npc ?? 'hvat']?.[net.dlg.node] : null, said = useRef<unknown>(null);
+  useEffect(() => { if (line) { said.current = line; void speak(line.who, line.text); } else if (said.current) { said.current = null; hush(); } }, [line]);
+  const seen = useRef({ stage: -1, at: 0 }); if (seen.current.stage !== net.quest.stage) seen.current = { stage: net.quest.stage, at: performance.now() };
   const q = net.quest, st = STAGES[Math.min(q.stage, STAGES.length - 1)], now = performance.now();
   const it = nearInteract();
   // диалог: говорящему нужна мышь — отпускаем захват
@@ -95,19 +107,21 @@ export function MissionHud() {
     <>
       {!q.done && (
         <div className="objective">
-          <b>{st.title.toUpperCase()}</b>
+          <b className="new" key={st.id}>{st.title.toUpperCase()}</b>
           <span>{q.stage === S.door && q.flags.unlocked ? 'Держите рычаг у двери (E), остальные — прикрывайте' : st.goal}</span>
-          {st.hint && <em>{st.hint}</em>}
+          {st.hint && now - seen.current.at < 25000 && <em>{st.hint}</em>}
           {q.stage === S.door && <div className="doorbar"><b style={{ width: `${net.door * 100}%` }} />{DOOR_WAVES.map(w => <i key={w} style={{ left: `${w * 100}%` }} />)}<span>Гермодверь {Math.round(net.door * 100)}%</span></div>}
           {q.wipe > 0 && <em>Попыток с чекпоинта: {q.wipe}</em>}
           {q.stage > CH1_LAST && (q.jobs ?? []).filter(j => j.state === 'active').map(j => <em key={j.id} className="job">▸ Заказ: {JOBS.find(d => d.id === j.id)?.title}</em>)}
           {net.reactor != null && <div className={`reactor${net.reactor < 60 ? ' crit' : ''}`}>РЕАКТОР · ДО ВЫБРОСА {Math.floor(net.reactor / 60)}:{String(Math.floor(net.reactor % 60)).padStart(2, '0')}</div>}
         </div>
       )}
-      {it && !net.dlg.node && <Prompt it={it} />}
-      {!it && !net.dlg.node && (() => { const l = nearLoot(); return l ? <div className="prompt"><kbd>E</kbd> обыскать: {l.name}</div> : null; })()}
+      <CarHud /><BuildHud />
+      {it && !net.seatOf(net.id!) && !net.dlg.node && !net.rides.has(net.id!) && <Prompt it={it} />}
+      {!it && !net.dlg.node && !net.seatOf(net.id!) && !nearCar() && nearPiece() && !build.on && !net.panel && <div className="prompt"><kbd>E</kbd> {PIECES[nearPiece()!.t].use}</div>}
+      {!it && !net.dlg.node && !net.seatOf(net.id!) && !nearCar() && !nearPiece() && (() => { const l = nearLoot(); return l ? <div className="prompt"><kbd>E</kbd> обыскать: {l.name}</div> : null; })()}
       {deny && now - deny.at < 3000 && <div className="flash">{deny.text}</div>}
-      <div className="subs">{lines.map(l => <div key={l.id}><b>{l.who}:</b> {l.text}</div>)}</div>
+      <div className="subs">{lines.filter(l => l.who !== 'Цель').map(l => <div key={l.id}><b>{l.who}:</b> {l.text}</div>)}</div>
       {net.dlg.node && <Dialog />}
       {net.pick.open && net.pick.picker === net.id && net.pick.sweet !== undefined && <Lockpick st={net.pick} />}
       {net.pick.open && net.pick.picker !== net.id && <div className="flash">{net.roster.get(net.pick.picker)?.name} вскрывает сейф — прикройте</div>}
@@ -123,7 +137,7 @@ export function MissionHud() {
 
 function Prompt({ it }: { it: Interactable }) {
   const v = net.vitals;
-  let check = '', bad = false, label = it.shop ? `торговать: ${it.name}` : it.board ? 'доска заказов' : it.bench ? 'верстак: моды, химия, разбор хлама' : it.id === 'hermit' ? `поговорить: ${it.name}`
+  let check = '', bad = false, label = it.id === 'builder' ? 'склад базы: материалы для стройки' : it.mirror ? 'зеркало: сменить облик' : it.shop ? `торговать: ${it.name}` : it.board ? 'доска заказов' : it.bench ? 'верстак: моды, химия, разбор хлама' : it.id === 'hermit' ? `поговорить: ${it.name}`
     : it.id === 'event' ? (net.quest.ev?.kind === 'robot' ? `торговать: ${it.name}` : `удерживайте — ${it.name.toLowerCase()}`) : it.npc ? `поговорить: ${it.name}` : it.id === 'vent' ? (net.quest.flags.ladder ? 'залезть по лестнице в вентиляцию' : net.roster.size > 1 ? 'удерживайте — подсадить напарника · или E, пока подсаживают вас' : 'удерживайте — подставить ящик и залезть') : it.to ? (it.hold ? `удерживайте — ${it.name.toLowerCase()}` : it.name) : it.pick ? `вскрыть: ${it.name.toLowerCase()} («Отмычка»)` : it.hack ? `взломать: ${it.name.toLowerCase()} («Подбор слова»)` : it.lever ? 'удерживайте — открывать дверь' : it.hold ? `удерживайте — ${it.name.toLowerCase()}` : `поговорить: ${it.name}`;
   if (it.skill) {
     const [sk, req] = it.skill, my = myValue(sk);
@@ -131,8 +145,8 @@ function Prompt({ it }: { it: Interactable }) {
     if (my < req) { bad = !it.fallback; if (it.fallback) { label = `удерживайте — ${it.fallback.label.toLowerCase()}`; check += ' — не хватает'; } else check += ' — не хватает, позовите напарника'; }
   }
   if (it.needs && !net.quest.flags[it.needs]) { bad = true; check = ({ code: 'нужен код из офиса смотрителя', unlocked: 'сначала введите код на терминале двери', keycard: 'нужна ключ-карта уровня 1 — у доктора Мирского', mayorJob: 'сначала поговорите с мэром' } as Record<string, string>)[it.needs] ?? ''; }
-  if (it.id === 'lift2') check = check || 'громкий путь: наверху встретит охрана';
-  if (it.id === 'vent') check = 'тихий путь: прямо в офис смотрителя';
+  if (it.id === 'lift2') check = check || 'наверху встретит охрана';
+  if (it.id === 'vent') check = net.quest.flags.ladder ? 'лестница сброшена: сразу в офис смотрителя' : net.roster.size > 1 ? 'один подсаживает (держит E), второй лезет — сразу в офис' : 'подставить ящик и залезть — сразу в офис';
   if (it.id.startsWith('leak_')) check = net.roster.size > 1 ? 'вдвоём: один держит заплату, второй одновременно варит шов' : 'в одиночку — только шов, Ремонт 30, дольше';
   if (it.id === 'event' && net.quest.ev?.kind === 'doll') { const v = myValue('Взрывчатка'); check = v >= 25 ? `Взрывчатка ${v}: обезвредить` : `Взрывчатка ${v} < 25 — можно только пнуть и отбежать`; }
   return (
@@ -173,7 +187,7 @@ function Done() {
       <div className="panel donebox">
         <header>ГЛАВА 1 ПРОЙДЕНА<span className="tag warn">+{d.xp} ОП</span></header>
         <div className="body">
-          <div className="donetitle">Побег из Убежища 77</div>
+          <div className="donetitle">Побег из Убежища 67</div>
           <div className="muted">Гермодверь закрылась за спиной. Впереди — пещера и пустошь. Время: {m}:{String(s).padStart(2, '0')}{net.quest.wipe ? ` · попыток с чекпоинта: ${net.quest.wipe}` : ''}</div>
           <table className="stats"><thead><tr><th>Житель</th><th>Убито</th><th>Поднял</th><th>Падал</th></tr></thead>
             <tbody>{d.stats.map(p => <tr key={p.id}><td style={{ color: net.roster.get(p.id)?.color }}>{p.name}</td><td>{p.kills}</td><td>{p.revives}</td><td>{p.downs}</td></tr>)}</tbody></table>
@@ -205,7 +219,7 @@ function Hack() {
       if (c.word === undefined) return <span key={j}>{c.c}</span>;
       const w = h.words[c.word], dead = h.removed.includes(w) || tried.has(w);
       return <span key={j} data-w={w} className={`hw${hover === c.word ? ' hov' : ''}${dead ? ' dead' : ''}`}
-        onMouseEnter={() => setHover(c.word!)} onMouseLeave={() => setHover(-1)} onClick={() => mine && !dead && net.guess(w)}>{dead ? '.' : c.c}</span>;
+        onMouseEnter={() => { if (mine && !dead && hover !== c.word) sfx('tick'); setHover(c.word!); }} onMouseLeave={() => setHover(-1)} onClick={() => { if (mine && !dead) { sfx('key'); net.guess(w); } }}>{dead ? '.' : c.c}</span>;
     })}</div>));
   return (
     <div className="hackwrap">

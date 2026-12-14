@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WorldRoom } from './WorldRoom.ts';
 WorldRoom.saveDir = null;
-import { DEFAULT_LOOK, DEFAULT_PROFILE, SERVER_HZ, PS, ES, ENEMIES, S, REACTOR_TIME, REACTOR_RETRY, INTERACT, skillValue } from '@db/shared';
+import { DEFAULT_LOOK, DEFAULT_PROFILE, SERVER_HZ, PS, ES, ENEMIES, S, REACTOR_TIME, REACTOR_RETRY, rideTime, INTERACT, skillValue } from '@db/shared';
 
 const SCI = { stats: { СИЛ: 4, ВОС: 5, ВЫН: 5, ИНТ: 10, ХАР: 6, ЛОВ: 5, УДЧ: 5 }, tags: ['Наука', 'Взлом', 'Красноречие'], bg: 2 };
 function room(start: number) {
@@ -109,7 +109,7 @@ test('реактор: перегрузка — таймер, меньше охр
   place(a, 98.6, 18.6); m.startUse(a, 'reactor_ladder'); run(r, 0.1); assert.ok(a.s.x > 90, 'лестница закрыта');
   place(a, 90.6, 18.3); m.startUse(a, 'reactor_term'); run(r, 5.3);
   assert.ok(m.flags.reactor); assert.ok(Math.abs(m.reactorLeft() - REACTOR_TIME) < 1, `таймер ${m.reactorLeft()}`);
-  place(a, 98.6, 18.6); m.startUse(a, 'reactor_ladder'); run(r, 0.1);
+  place(a, 98.6, 18.6); m.startUse(a, 'reactor_ladder'); run(r, rideTime('reactor_ladder') + 0.1);
   assert.ok(a.s.x < 0 && a.s.z > 11, 'на посту охраны уровня 1'); assert.equal(m.stage, S.code);
   assert.ok(!r.enemies.some((e: any) => e.def.id === 'guard'), 'лифтовой засады нет — охрана на эвакуации');
   m.setStage(S.hvat);

@@ -1,4 +1,4 @@
-// Убежище 77: атриум с гермодверью. Режимы света: calm (меню), alarm (побег), medbay (редактор).
+// Убежище 67: атриум с гермодверью. Режимы света: calm (меню), alarm (побег), medbay (редактор).
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { renderer, pbr, prop, canvasTexture, rng } from '../core.js';
@@ -40,7 +40,7 @@ export function posterTex(kind = 0) {
     g.font = '700 64px Oswald, Impact, sans-serif';
     g.fillText(kind === 0 ? 'КУПОЛ —' : 'ДВЕРЬ', w / 2, 100); g.fillText(kind === 0 ? 'ЭТО СЕМЬЯ!' : 'ЗАКРЫТА —', w / 2, 170);
     if (kind === 1) g.fillText('ВЫ В БЕЗОПАСНОСТИ', w / 2, 590);
-    g.font = '400 30px Oswald, sans-serif'; g.fillText('КУПОЛ-СТРОЙ · УБЕЖИЩЕ 77', w / 2, h - 60);
+    g.font = '400 30px Oswald, sans-serif'; g.fillText('КУПОЛ-СТРОЙ · УБЕЖИЩЕ 67', w / 2, h - 60);
     // износ
     for (let i = 0; i < 1600; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? '60,40,20' : '255,250,230'},${Math.random() * 0.12})`; g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 4, 1 + Math.random() * 4); }
     g.globalCompositeOperation = 'destination-out';
@@ -154,7 +154,7 @@ export async function buildVault() {
   for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.12, 12), toothMat); bolt.rotation.x = Math.PI / 2; bolt.position.set(Math.cos(a) * 2.35, Math.sin(a) * 2.35, 0.28); gear.add(bolt); }
   const numTex = canvasTexture(1024, 1024, (g, w, h) => {
     g.clearRect(0, 0, w, h); g.fillStyle = '#e2ac2c'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.font = '700 620px Oswald, Impact, sans-serif'; g.fillText('77', w / 2, h / 2 + 30);
+    g.font = '700 620px Oswald, Impact, sans-serif'; g.fillText('67', w / 2, h / 2 + 30);
     g.globalCompositeOperation = 'destination-out';
     for (let i = 0; i < 2500; i++) { g.fillStyle = `rgba(0,0,0,${Math.random()})`; g.fillRect(Math.random() * w, Math.random() * h, Math.random() * 14, Math.random() * 5); }
   });
@@ -176,7 +176,7 @@ export async function buildVault() {
     const sc = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.5), new THREE.MeshStandardMaterial({ map: terminalTex(lines), emissive: '#ffffff', emissiveMap: terminalTex(lines), emissiveIntensity: 1.3, roughness: 0.2 }));
     sc.position.set(0, 1.42, 0.28); t.add(sc); return t;
   };
-  mkTerm(-W / 2 + 0.7, -1.5, Math.PI / 2, ['КУПОЛ-СТРОЙ ТЕРМИНАЛ v2.07', '> ДВЕРЬ 77: ЗАБЛОКИРОВАНА', '> ДОСТУП: СМОТРИТЕЛЬ', '> ЖИТЕЛЕЙ: 412', '> ВНЕШНЯЯ СРЕДА: ???', '> _']);
+  mkTerm(-W / 2 + 0.7, -1.5, Math.PI / 2, ['КУПОЛ-СТРОЙ ТЕРМИНАЛ v2.07', '> ДВЕРЬ 67: ЗАБЛОКИРОВАНА', '> ДОСТУП: СМОТРИТЕЛЬ', '> ЖИТЕЛЕЙ: 412', '> ВНЕШНЯЯ СРЕДА: ???', '> _']);
   mkTerm(W / 2 - 0.7, 3.5, -Math.PI / 2, ['ДИАГНОСТИКА РЕАКТОРА', 'ТЕМП: 341 К   [НОРМА]', 'ВОДООЧИСТКА: 61%', 'ВЕНТИЛЯЦИЯ: ОК', '', 'ВНИМАНИЕ: ФИЛЬТР Б-2']);
 
   // плакаты

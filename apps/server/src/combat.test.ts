@@ -75,11 +75,13 @@ test('пинок: гуль отлетает и оглушён, напарник 
   const a = r.players.get('A'), b = r.players.get('B');
   a.s.x = 0; a.s.z = 0; b.s.x = 3; b.s.z = 0;
   r.spawn(ENEMIES.ghoul, 1); const e = r.enemies[0]; e.x = 0; e.z = -1.2;
-  r.kick('A', 0);                                   // yaw 0 — смотрит в −z
-  assert.ok(e.z < -3, `отлетел: ${e.z}`); assert.ok(e.stun > 0.5); assert.ok(e.hp < e.maxHp);
-  r.kick('A', 0); assert.ok(e.z < -3 && e.z > -7, 'второй пинок — после перезарядки');
+  const wait = (s: number) => { for (let i = 0; i < s * SERVER_HZ; i++) r.update(); };
+  r.kick('A', 0); assert.equal(e.hp, e.maxHp, 'нога ещё летит'); wait(0.25);   // yaw 0 — смотрит в −z
+  assert.ok(e.stun > 0.5); assert.ok(e.hp < e.maxHp);
+  const h = e.hp; r.kick('A', 0); wait(0.4); assert.equal(e.hp, h, 'второй пинок — после перезарядки');
+  assert.ok(e.z < -1.9 && e.z > -2.9, `сдвинулся примерно на метр, не улетел: ${e.z}`); e.x = 9;
   a.kickCd = 0; b.s.x = 0; b.s.z = -1; const hp = b.hp;
-  r.kick('A', 0); assert.ok(b.s.z < -2.5, 'напарник отлетел'); assert.equal(b.hp, hp);
+  r.kick('A', 0); wait(0.3); assert.ok(b.s.z < -1.8, 'напарник отлетел'); assert.equal(b.hp, hp);
 });
 
 test('граната: взрыв ранит гулей в радиусе и слегка — своих', () => {

@@ -17,7 +17,7 @@ export const SHOPS: Record<string, Shop> = {
   timofey: { id: 'timofey', name: 'Бакалейщик Тимофей', title: 'БАКАЛЕЯ', caps: 250, stock: { stew: 10, water: 12, cola: 6, cloth: 10 }, buys: ['aid', 'junk'], bonus: { aid: 1.3 } },
   // торгобот «Ларёк» — случайное событие у шоссе: немного всего и дороже нет
   robot: { id: 'robot', name: 'Торгобот «Ларёк»', title: 'ТОРГОБОТ «ЛАРЁК»', caps: 200, stock: { ammo10: 48, stim: 2, nade: 1, bandage: 3, glue: 2 }, buys: ['junk', 'weapon', 'ammo'] },
-  zhora: { id: 'zhora', name: 'Коллекционер Жора', title: 'ХЛАМ · КОЛЛЕКЦИОНЕР', caps: 600, stock: { steel: 20, spring: 10, screw: 16, plastic: 12, copper: 8, elec: 4 }, buys: ['junk', 'part', 'money'], bonus: { junk: 1.5 } },
+  zhora: { id: 'zhora', name: 'Коллекционер Жора', title: 'ХЛАМ · КОЛЛЕКЦИОНЕР', caps: 600, stock: { steel: 40, wood: 40, concrete: 30, spring: 10, screw: 16, plastic: 12, copper: 8, elec: 4 }, buys: ['junk', 'part', 'money'], bonus: { junk: 1.5 } },
 };
 /** Цены (inventory-economy.md): продажа = base × (0,3 + 0,004×Торговля + 0,02×ХАР); покупка = base × (1,6 − 0,004×Торговля − 0,02×ХАР). disc — скидка (спасли караван) */
 export function buyPrice(item: string, p: Profile, disc = 0) {
@@ -41,9 +41,10 @@ export const SALVAGE: Record<string, Inv> = {
   hide: { cloth: 2 }, servo: { elec: 1, spring: 2, steel: 1 },
 };
 
-// ——— верстак: моды пистолета и химия ———
-export type ModSlot = 'barrel' | 'mag' | 'grip';
-export interface ModDef { id: string; name: string; slot: ModSlot; desc: string; skill: [string, number]; cost: Inv
+// ——— верстак: моды стволов и химия ———
+/** Слот пистолета — без приставки (так лежит в старых сохранениях), остальных стволов — «ствол:слот» */
+export type ModSlot = string;
+export interface ModDef { id: string; name: string; /** какой ствол; нет — пистолет */ gun?: string; slot: ModSlot; desc: string; skill: [string, number]; cost: Inv
   dmg?: number; spread?: number; range?: number; mag?: number; reload?: number; silent?: boolean }
 export const MODS: Record<string, ModDef> = {
   barrel_long: { id: 'barrel_long', name: 'Длинный ствол', slot: 'barrel', desc: '+10% урона, −25% разброса, +20% дальности', skill: ['Ремонт', 25], cost: { steel: 2, screw: 2 }, dmg: 1.1, spread: 0.75, range: 1.2 },
@@ -51,25 +52,40 @@ export const MODS: Record<string, ModDef> = {
   mag_big: { id: 'mag_big', name: 'Большой магазин', slot: 'mag', desc: '18 патронов вместо 12', skill: ['Ремонт', 30], cost: { steel: 2, spring: 2 }, mag: 18 },
   mag_fast: { id: 'mag_fast', name: 'Быстрый магазин', slot: 'mag', desc: 'Перезарядка на 40% быстрее', skill: ['Ремонт', 20], cost: { spring: 1, plastic: 1, screw: 1 }, reload: 0.6 },
   grip: { id: 'grip', name: 'Прорезиненная рукоять', slot: 'grip', desc: '−20% разброса (меньше отдача)', skill: ['Ремонт', 15], cost: { cloth: 1, glue: 1, plastic: 1 }, spread: 0.8 },
+  revolver_barrel: { id: 'revolver_barrel', name: 'Усиленный ствол', gun: 'revolver44', slot: 'revolver44:barrel', desc: '+12% урона, +15% дальности', skill: ['Ремонт', 35], cost: { steel: 3, screw: 1 }, dmg: 1.12, range: 1.15 },
+  revolver_loader: { id: 'revolver_loader', name: 'Скорозарядник', gun: 'revolver44', slot: 'revolver44:mag', desc: 'Перезарядка на 45% быстрее', skill: ['Ремонт', 30], cost: { spring: 2, plastic: 1 }, reload: 0.55 },
+  smg_silencer: { id: 'smg_silencer', name: 'Глушитель', gun: 'smg', slot: 'smg:barrel', desc: 'Выстрел слышно только в 8 м. −8% урона', skill: ['Ремонт', 45], cost: { steel: 2, cloth: 2, glue: 2, screw: 1 }, dmg: 0.92, silent: true },
+  smg_drum: { id: 'smg_drum', name: 'Барабан на 50', gun: 'smg', slot: 'smg:mag', desc: '50 патронов вместо 30, перезарядка на 20% дольше', skill: ['Ремонт', 40], cost: { steel: 3, spring: 3 }, mag: 50, reload: 1.2 },
+  smg_grip: { id: 'smg_grip', name: 'Передняя рукоять', gun: 'smg', slot: 'smg:grip', desc: '−30% разброса', skill: ['Ремонт', 30], cost: { plastic: 2, glue: 1, screw: 1 }, spread: 0.7 },
+  rifle_barrel: { id: 'rifle_barrel', name: 'Тяжёлый ствол', gun: 'rifle', slot: 'rifle:barrel', desc: '+12% урона, −15% разброса', skill: ['Ремонт', 50], cost: { steel: 4, screw: 2 }, dmg: 1.12, spread: 0.85 },
+  rifle_mag: { id: 'rifle_mag', name: 'Магазин на 45', gun: 'rifle', slot: 'rifle:mag', desc: '45 патронов вместо 30', skill: ['Ремонт', 45], cost: { steel: 3, spring: 2 }, mag: 45 },
+  hunting_barrel: { id: 'hunting_barrel', name: 'Прецизионный ствол', gun: 'hunting', slot: 'hunting:barrel', desc: '+15% урона, −40% разброса', skill: ['Ремонт', 50], cost: { steel: 3, screw: 3 }, dmg: 1.15, spread: 0.6 },
+  hunting_mag: { id: 'hunting_mag', name: 'Магазин на 8', gun: 'hunting', slot: 'hunting:mag', desc: '8 патронов вместо 5', skill: ['Ремонт', 40], cost: { steel: 2, spring: 2 }, mag: 8 },
+  sawnoff_choke: { id: 'sawnoff_choke', name: 'Чок', gun: 'sawnoff', slot: 'sawnoff:barrel', desc: '−30% разброса дроби', skill: ['Ремонт', 25], cost: { steel: 1, screw: 1 }, spread: 0.7 },
+  shotgun_choke: { id: 'shotgun_choke', name: 'Чок', gun: 'shotgun', slot: 'shotgun:barrel', desc: '−30% разброса дроби, +15% дальности', skill: ['Ремонт', 30], cost: { steel: 2, screw: 1 }, spread: 0.7, range: 1.15 },
+  shotgun_tube: { id: 'shotgun_tube', name: 'Удлинённый подствольник', gun: 'shotgun', slot: 'shotgun:mag', desc: '9 патронов вместо 6', skill: ['Ремонт', 35], cost: { steel: 2, spring: 2 }, mag: 9 },
 };
-export const SLOT_NAMES: Record<ModSlot, string> = { barrel: 'Ствол', mag: 'Магазин', grip: 'Рукоять' };
+export const modGun = (m: ModDef) => m.gun ?? 'pistol10';
+export const gunMods = (gun: string) => Object.values(MODS).filter(m => modGun(m) === gun);
+const SLOTS: Record<string, string> = { barrel: 'Ствол', mag: 'Магазин', grip: 'Рукоять' };
+export const slotName = (s: ModSlot) => SLOTS[s.split(':').pop()!] ?? s;
 export type Mods = Partial<Record<ModSlot, string>>;
-/** Пистолет с модами: сервер (урон, магазин, перезарядка) и клиент (разброс, интерфейс) считают одинаково */
+/** Ствол с его модами: сервер (урон, магазин, перезарядка) и клиент (разброс, интерфейс) считают одинаково */
 export function gunWith(mods: Mods | undefined, base: Weapon = WEAPONS.pistol10): Weapon {
   const w = { ...base };
   for (const id of Object.values(mods ?? {})) {
-    const m = id ? MODS[id] : undefined; if (!m) continue;
+    const m = id ? MODS[id] : undefined; if (!m || modGun(m) !== base.id) continue;
     if (m.dmg) w.dmg *= m.dmg; if (m.spread) w.spread *= m.spread; if (m.range) w.range *= m.range; if (m.mag) w.mag = m.mag; if (m.reload) w.reload *= m.reload;
   }
   return w;
 }
-export const isSilent = (mods: Mods | undefined) => Object.values(mods ?? {}).some(id => id && MODS[id]?.silent);
+export const isSilent = (mods: Mods | undefined, gun = 'pistol10') => Object.values(mods ?? {}).some(id => id && MODS[id]?.silent && modGun(MODS[id]) === gun);
 /** Шум выстрела: враги в этом радиусе слышат и идут на стрелка (глушитель — 6 м) */
 export const shotNoise = (mods: Mods | undefined) => isSilent(mods) ? 6 : 30;
-/** Ствол в руках: моды верстака — только у пистолета (на остальное — позже, STATUS.md) */
-export function weaponOf(id: string, mods?: Mods): Weapon { const b = WEAPONS[id] ?? WEAPONS.pistol10; return b.id === 'pistol10' ? gunWith(mods, b) : { ...b }; }
+/** Ствол в руках с модами верстака */
+export function weaponOf(id: string, mods?: Mods): Weapon { return gunWith(mods, WEAPONS[id] ?? WEAPONS.pistol10); }
 /** Шум выстрела ствола: пистолет — 30 м (с глушителем 6), винтовки громче */
-export const noiseOf = (id: string, mods?: Mods) => (WEAPONS[id] ?? WEAPONS.pistol10).id === 'pistol10' ? shotNoise(mods) : WEAPONS[id].noise;
+export const noiseOf = (id: string, mods?: Mods) => (WEAPONS[id] ?? WEAPONS.pistol10).id === 'pistol10' ? shotNoise(mods) : isSilent(mods, id) ? 8 : WEAPONS[id].noise;
 
 export interface Recipe { id: string; name: string; desc: string; skill: [string, number]; cost: Inv; out: Inv }
 export const RECIPES: Recipe[] = [

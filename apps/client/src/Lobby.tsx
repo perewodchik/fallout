@@ -16,9 +16,9 @@ export function Lobby() {
   }, []);
   return (
     <div className="lobby">
-      <div className="logo"><span className="atom" />DUST BUDDIES<small>кооператив на пустоши</small></div>
+      <div className="logo">DUST BUDDIES<small>«Купол-Строй» · единая система допуска · терминал 67</small></div>
       <div className="panel join">
-        <header>ВХОД В УБЕЖИЩЕ 77<span className="tag warn">M1 · персонаж</span></header>
+        <header>ВХОД В УБЕЖИЩЕ 67</header>
         <div className="body">
           <div className="herocard" style={{ borderColor: look.trim }}>
             <div className="hname">{name || 'Житель'}<span style={{ color: look.trim }}>№ {look.num || '—'}</span></div>
@@ -34,7 +34,7 @@ export function Lobby() {
           </div>
           <div className="muted small">Опыт и вещи хранятся у хоста — у каждого хоста свой прогресс жителя.</div>
           {error && <div className="err">{error}</div>}
-          <div className="muted small">Сервер: {serverAddress()} · дуэт — эталон, максимум 4 игрока</div>
+          <div className="muted small">Сервер: {serverAddress()} · до 4 игроков</div>
         </div>
       </div>
       <div className="panel side">
@@ -42,7 +42,7 @@ export function Lobby() {
         <div className="body"><Invite /></div>
       </div>
       <div className="hints"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>ходьба</span><span><kbd>Shift</kbd>бег</span><span><kbd>Space</kbd>прыжок</span>
-        <span><kbd>Ctrl</kbd>присесть</span><span><kbd>V</kbd>вид</span><span><kbd>Tab</kbd>пригласить</span><span><kbd>F3</kbd>сеть</span><span className="ver">v0.2 · M1</span></div>
+        <span><kbd>Ctrl</kbd>присесть</span><span><kbd>V</kbd>вид</span><span><kbd>Tab</kbd>браслет</span></div>
     </div>
   );
 }

@@ -4,7 +4,7 @@ import type { Profile } from './profile.ts';
 export type ItemCat = 'weapon' | 'aid' | 'ammo' | 'junk' | 'part' | 'key' | 'money';
 export interface ItemDef { id: string; name: string; cat: ItemCat; w: number; price: number; desc: string; heal?: number; healTime?: number }
 export const ITEMS: Record<string, ItemDef> = {
-  pistol10: { id: 'pistol10', name: 'Пистолет охраны 10мм', cat: 'weapon', w: 2.5, price: 120, desc: 'Табельный пистолет охраны Убежища 77. Надёжный, как смотритель.' },
+  pistol10: { id: 'pistol10', name: 'Пистолет охраны 10мм', cat: 'weapon', w: 2.5, price: 120, desc: 'Табельный пистолет охраны Убежища 67. Надёжный, как смотритель.' },
   ammo10: { id: 'ammo10', name: 'Патроны 10мм', cat: 'ammo', w: 0, price: 2, desc: 'Подбираются сами, когда проходите рядом.' },
   // ——— огнестрел и патроны (docs/content/weapons.md) ———
   revolver44: { id: 'revolver44', name: 'Револьвер «Шериф» .44', cat: 'weapon', w: 3.5, price: 350, desc: '45 урона, 6 в барабане. Отдача — как у мула.' },
@@ -23,8 +23,8 @@ export const ITEMS: Record<string, ItemDef> = {
   cola: { id: 'cola', name: 'Ядер-Кола', cat: 'aid', w: 1, price: 20, desc: '+20 ХП и +20 ОД.', heal: 20, healTime: 3 },
   talons: { id: 'talons', name: 'Талоны Купола', cat: 'money', w: 0, price: 1, desc: 'Ходят только в убежищах. Снаружи — бумага.' },
   tape1: { id: 'tape1', name: 'Кассета Веры №1', cat: 'key', w: 0, price: 0, desc: '«Если вы это слышите — смотритель солгал. Дверь можно открыть…»' },
-  card77: { id: 'card77', name: 'Ключ-карта «77»', cat: 'key', w: 0, price: 0, desc: 'Пропуск уровня 1. Пригодится, если придётся вернуться.' },
-  baton: { id: 'baton', name: 'Дубинка охраны', cat: 'weapon', w: 2, price: 30, desc: 'Ближний бой — следующий этап (пока для продажи).' },
+  card77: { id: 'card77', name: 'Ключ-карта «67»', cat: 'key', w: 0, price: 0, desc: 'Пропуск уровня 1. Пригодится, если придётся вернуться.' },
+  baton: { id: 'baton', name: 'Дубинка охраны', cat: 'weapon', w: 2, price: 30, desc: 'Ближний бой: уберите ствол (X) и бейте ЛКМ. Сильнее и длиннее кулака.' },
   pins: { id: 'pins', name: 'Шпильки', cat: 'junk', w: 0, price: 3, desc: 'Для «Отмычки»: ломаются, если давить не туда.' },
   tape: { id: 'tape', name: 'Изолента', cat: 'junk', w: 0.1, price: 8, desc: 'Чинит всё. Почти.' },
   can: { id: 'can', name: 'Пустая банка', cat: 'junk', w: 0.1, price: 1, desc: 'Хлам для крафта.' },
@@ -44,6 +44,8 @@ export const ITEMS: Record<string, ItemDef> = {
   rags: { id: 'rags', name: 'Тряпьё', cat: 'junk', w: 0.3, price: 2, desc: 'Разбирается: ткань.' },
   pipe: { id: 'pipe', name: 'Обрезок трубы', cat: 'junk', w: 1, price: 4, desc: 'Разбирается: сталь.' },
   steel: { id: 'steel', name: 'Сталь', cat: 'part', w: 0.2, price: 3, desc: 'Компонент для крафта.' },
+  wood: { id: 'wood', name: 'Доски', cat: 'part', w: 0.3, price: 2, desc: 'Материал для строительства базы.' },
+  concrete: { id: 'concrete', name: 'Бетон', cat: 'part', w: 0.5, price: 3, desc: 'Материал для строительства базы.' },
   copper: { id: 'copper', name: 'Медь', cat: 'part', w: 0.1, price: 5, desc: 'Компонент для крафта.' },
   spring: { id: 'spring', name: 'Пружина', cat: 'part', w: 0.05, price: 4, desc: 'Компонент для крафта.' },
   screw: { id: 'screw', name: 'Винты', cat: 'part', w: 0.05, price: 3, desc: 'Компонент для крафта.' },

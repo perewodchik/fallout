@@ -1,10 +1,10 @@
 // E2E: два браузера входят в одну комнату, видят друг друга, движение одного видно другому.
-// Запуск: сервер в режиме арены (ARENA=1 npm run start — гули из вентиляции), затем  node apps/client/e2e/duo.mjs [--shots dir]
+// Запуск: сервер в режиме арены (ARENA=1 GOD_MODE=1 npm run start — гули из вентиляции; без GOD_MODE ботов могут сбить раньше, чем они применят способности), затем  node apps/client/e2e/duo.mjs [--shots dir]
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');   // Playwright стоит глобально (или npm i -D playwright)
 const URL = process.env.URL || 'http://localhost:7777/?q=low';
 const shots = process.argv.includes('--shots') ? process.argv[process.argv.indexOf('--shots') + 1] : null;
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await chromium.launch({ channel: process.env.CHANNEL || undefined, args: process.env.GPU ? ['--use-angle=d3d11', '--ignore-gpu-blocklist'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const errors = [];
 // A проходит через редактор (первый запуск), B — житель уже сохранён (лобби → «Войти»), с той же окантовкой: сервер выдаст другую
 async function player(name, saved) {
@@ -19,17 +19,18 @@ async function player(name, saved) {
     await page.click('text=ВОЛОСЫ'); await page.click('.chips >> text=Ёжик'); await page.click('text=ПРОФИЛЬ');
     await page.waitForTimeout(shots ? 4000 : 500);
     if (shots) await page.screenshot({ path: `${shots}/m1-editor.jpg`, quality: 85 });
-    await page.click('.edside .btn.primary');
+    await page.click('.edside .btn.primary'); await page.waitForSelector('.prologue'); await page.keyboard.press('Escape');
   }
-  await page.waitForSelector('.party', { timeout: 20000 });
+  await page.waitForSelector('.vitals', { state: 'attached', timeout: 20000 });
   await page.evaluate(() => { window.__forceInput = true; });
+  await page.waitForFunction(() => window.__ready, null, { timeout: 30000 });   // экран загрузки ушёл
   return page;
 }
 const MASHA = { name: 'Маша', look: { sex: 'f', skin: '#e0b08c', hair: 'Hair_Long', hairColor: '#8e2c1f', beard: false, suit: '#2d5fb0', trim: '#e8b83a', num: '12', height: 0.97, build: 0.4, dirt: 0.1 },
   profile: { stats: { СИЛ: 4, ВОС: 7, ВЫН: 5, ИНТ: 8, ХАР: 6, ЛОВ: 5, УДЧ: 5 }, tags: ['Наука', 'Медицина', 'Взлом'], bg: 2 } };
 const a = await player('Вася'), b = await player('Маша', MASHA);
-await a.waitForFunction(() => document.querySelectorAll('.member').length === 2, null, { timeout: 10000 });
-await b.waitForFunction(() => document.querySelectorAll('.member').length === 2, null, { timeout: 10000 });
+await a.waitForFunction(() => document.querySelectorAll('.member').length === 1, null, { timeout: 10000 });
+await b.waitForFunction(() => document.querySelectorAll('.member').length === 1, null, { timeout: 10000 });
 const posA = () => a.evaluate(() => { const n = window.__net; return { x: n.me.x, z: n.me.z }; });
 const seenByB = () => b.evaluate(() => { const r = [...window.__net.remotes.values()][0]; return { x: r.view.x, z: r.view.z }; });
 const before = await posA();
@@ -62,7 +63,7 @@ const aimbot = (page) => page.evaluate(() => new Promise(done => {
     if (es.length) {
       es.sort((a, b) => Math.hypot(a.x - n.me.x, a.z - n.me.z) - Math.hypot(b.x - n.me.x, b.z - n.me.z));
       const e = es[0], dx = e.x - cam.position.x, dy = 1.25 - cam.position.y, dz = e.z - cam.position.z;
-      k.look.yaw = Math.atan2(-dx, -dz); k.look.pitch = Math.atan2(dy, Math.hypot(dx, dz)); k.mouse.aim = true; k.mouse.fire = true;
+      k.look.yaw = Math.atan2(-dx, -dz); k.look.pitch = Math.atan2(dy, Math.hypot(dx, dz)); k.mouse.aim = true; k.mouse.fire = true; k.mouse.clicks++;   // пистолет — по нажатию
     } else k.mouse.fire = false;
     if (Date.now() - t0 > 12000 || n.__killed) { clearInterval(iv); k.mouse.fire = false; k.mouse.aim = false; done(); }
   }, 100);

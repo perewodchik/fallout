@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WorldRoom } from './WorldRoom.ts';
 WorldRoom.saveDir = null;   // тесты не пишут сохранения на диск
-import { DEFAULT_LOOK, DEFAULT_PROFILE, SERVER_HZ, PS, ES, WORLD, INTERACT, DOOR_TIME, STAT_KEYS, S, levelAt } from '@db/shared';
+import { DEFAULT_LOOK, DEFAULT_PROFILE, SERVER_HZ, PS, ES, WORLD, INTERACT, DOOR_TIME, STAT_KEYS, S, levelAt, rideTime } from '@db/shared';
 
 function room(start: number = S.code) {
   const r = new WorldRoom() as any;
@@ -142,7 +142,8 @@ test('начало главы: серверная → лестница → св�
   assert.ok(!fx(sent).some((f: any) => f.k === 'shot'), 'без пистолета не стрелять');
   r.enemies = [];
   for (const id of ['A', 'B']) { const p = at(r, id, 'stairs3'); m.startUse(p, 'stairs3'); }
-  run(r, 0.1);
+  run(r, 0.5); assert.ok(a.ride && a.s.x < 110 && m.stage === S.alarm, 'ещё поднимаемся по ступеням');
+  run(r, rideTime('stairs3')); assert.equal(a.ride, null);
   assert.equal(m.stage, S.rooms); assert.ok(a.s.x > 130, 'на жилом уровне');
   // чужой шкафчик не даёт ничего, свой — пистолет; появляется охрана
   a.s = { ...a.s, x: 162.6, z: 4.5 }; r.loot('A', 'room_b2'); assert.ok(!a.inv.pistol10, 'Б2 — комната Маши');
@@ -156,7 +157,7 @@ test('начало главы: серверная → лестница → св�
   assert.equal(m.stage, S.path); assert.ok(m.flags.keycard && m.flags.lisa); assert.ok(b.inv.card77 >= 1); assert.ok(b.inv.stim >= 2);
   // вентиляция: одному не залезть — он подсаживает; второй лезет; лестница — первый тоже может
   at(r, 'A', 'vent'); m.startUse(a, 'vent'); assert.equal(a.use?.how, 'boost');
-  at(r, 'B', 'vent'); m.startUse(b, 'vent');
+  at(r, 'B', 'vent'); m.startUse(b, 'vent'); run(r, rideTime('vent') + 0.1);
   assert.ok(levelAt(b.s.x) === 1 && b.s.z > 11.4, 'Маша в офисе смотрителя'); assert.ok(m.flags.ladder);
   assert.equal(m.stage, S.code);
 });
@@ -165,7 +166,7 @@ test('лифт: нужна ключ-карта, на уровне 1 встреч
   const { r, join, sent } = room(S.path); join('A');
   const m = r.mission, a = at(r, 'A', 'lift2');
   m.startUse(a, 'lift2'); run(r, 0.05); assert.ok(fx(sent).some((f: any) => f.k === 'deny' && /ключ-карта/.test(f.text)));
-  m.flags.keycard = true; m.startUse(a, 'lift2'); run(r, 1.4);
+  m.flags.keycard = true; m.startUse(a, 'lift2'); run(r, 1.4 + rideTime('lift2'));
   assert.equal(m.stage, S.code); assert.ok(m.flags.liftAlarm); assert.ok(r.enemies.filter((e: any) => e.def.id === 'guard').length >= 2);
   // реплика Лизы для Хвата (её проверяет lisa.test.ts) — только когда сама Лиза рядом: флага мало
   r.enemies = []; m.flags.lisa = true; m.flags.code = true; m.setStage(S.hvat);
@@ -176,7 +177,7 @@ test('лифт: нужна ключ-карта, на уровне 1 встреч
 test('отставший напарник поднимается по лестнице в вентиляции и после смены стадии', () => {
   const { r, join } = room(S.path); join('A'); join('B');
   const m = r.mission, a = at(r, 'A', 'vent'), b = at(r, 'B', 'vent');
-  m.startUse(a, 'vent'); m.startUse(b, 'vent');
+  m.startUse(a, 'vent'); m.startUse(b, 'vent'); run(r, rideTime('vent') + 0.1);
   assert.equal(m.stage, S.code);
-  m.startUse(a, 'vent'); assert.ok(levelAt(a.s.x) === 1, 'Вася тоже наверху');
+  m.startUse(a, 'vent'); run(r, rideTime('vent') + 0.1); assert.ok(levelAt(a.s.x) === 1, 'Вася тоже наверху');
 });

@@ -5,6 +5,8 @@ import { net } from './net';
 import { useHero } from './hero';
 import { useUI } from './store';
 import { Invite } from './Invite';
+import { canSlot, setSlot, slotOf } from './slots';
+import { sfx } from './sfx';
 
 type Tab = 'stat' | 'inv' | 'data' | 'squad';
 const TABS: [Tab, string][] = [['stat', 'СТАТ'], ['inv', 'ИНВЕНТАРЬ'], ['data', 'ДАННЫЕ'], ['squad', 'ОТРЯД']];
@@ -34,7 +36,7 @@ export function Bracelet() {
             {tab === 'data' && <Data />}
             {tab === 'squad' && <Squad />}
             <div className="pfoot"><span>{me?.name ?? ''} · УР. {me?.level ?? 1}</span><span>ХП {Math.round(net.vitals.hp * (me?.maxHp ?? 0))}/{me?.maxHp}</span>
-              <span>ВЕС {net.inv.weight}/{net.inv.limit} КГ</span><span>{net.quest.stage > CH1_LAST ? `КРЫШКИ ${net.inv.items.caps ?? 0}` : `ТАЛОНЫ ${net.inv.items.talons ?? 0}`}</span><span>[Q]/[E] РАЗДЕЛЫ · [TAB] ЗАКРЫТЬ</span></div>
+              <span>ВЕС {net.inv.weight}/{net.inv.limit} КГ</span><span>{net.quest.stage > CH1_LAST ? `КРЫШКИ ${net.inv.items.caps ?? 0}` : `ТАЛОНЫ ${net.inv.items.talons ?? 0}`}</span><span>[Q] [E] РАЗДЕЛ  [TAB] ЗАКРЫТЬ</span></div>
           </div>
           <div className="knobs"><i /><i /><i /></div>
           <div className="brand">«КУПОЛ-СТРОЙ» · ПУЛЬС-3</div>
@@ -73,13 +75,23 @@ function Inventory() {
   const [sel, setSel] = useState(ids[0] ?? '');
   const it = ITEMS[sel] && inv[sel] ? ITEMS[sel] : ITEMS[ids[0]];
   const ok = net.vitals.state === PS.Ok;
+  const [, upd] = useState(0);
+  useEffect(() => {   // стрелки — выбор, цифра — быстрый слот, Enter — применить
+    const k = (e: KeyboardEvent) => {
+      const cur = ids.includes(sel) ? sel : ids[0], i = ids.indexOf(cur); if (!cur) return;
+      if (e.code === 'ArrowDown' || e.code === 'ArrowUp') { e.preventDefault(); setSel(ids[(i + (e.code === 'ArrowDown' ? 1 : -1) + ids.length) % ids.length]); sfx('tick'); }
+      if (e.code === 'Enter') { if (ITEMS[cur].heal) net.useItem(cur); else if (WEAPONS[cur]) net.weapon(cur); }
+      const d = /^Digit([1-8])$/.exec(e.code); if (d && canSlot(cur)) { setSlot(+d[1], cur); sfx('ui'); upd(n => n + 1); }
+    };
+    window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
+  });
   return (
     <div className="pbody wide">
       <div className="plist inv">
         {CATS.map(c => { const list = ids.filter(id => ITEMS[id].cat === c); if (!list.length) return null; return (
           <div key={c} className="grp"><em>{CAT_NAMES[c]}</em>{list.map(id => (
             <div key={id} className={it?.id === id ? 'sel' : ''} onClick={() => setSel(id)} onDoubleClick={() => ITEMS[id].heal ? net.useItem(id) : WEAPONS[id] && net.weapon(id)}>
-              <span>{ITEMS[id].name}{id === net.vitals.weapon ? ' (в руках)' : ''}</span><span>{inv[id]}</span></div>))}</div>); })}
+              <span>{ITEMS[id].name}{id === net.vitals.weapon ? ' (в руках)' : ''}{slotOf(id) ? <span className="slot">[{slotOf(id)}]</span> : null}</span><span>{inv[id]}</span></div>))}</div>); })}
         {!ids.length && <div>Пусто. Обыщите шкафчики и охрану.</div>}
       </div>
       {it && (
@@ -98,9 +110,10 @@ function Inventory() {
             </>; })()}
             {it.heal && <tr><td>Лечение</td><td>+{healAmount(it, med)} ХП{it.id === 'stim' ? ` (Медицина ${med})` : ''}</td></tr>}
           </tbody></table>
-          {it.heal && <button className="pbtn" disabled={!ok} onClick={() => net.useItem(it.id)}>[ИСПОЛЬЗОВАТЬ]{it.id === 'stim' ? ' · клавиша 3' : ''}</button>}
-          {WEAPONS[it.id] && <button className="pbtn" disabled={!ok || net.vitals.weapon === it.id} onClick={() => net.weapon(it.id)}>[ВЗЯТЬ В РУКИ] · колесо мыши, 1</button>}
+          {it.heal && <button className="pbtn" disabled={!ok} onClick={() => net.useItem(it.id)}>[ИСПОЛЬЗОВАТЬ]{it.id === 'stim' ? '' : ''}</button>}
+          {WEAPONS[it.id] && <button className="pbtn" disabled={!ok || net.vitals.weapon === it.id} onClick={() => net.weapon(it.id)}>[ВЗЯТЬ В РУКИ]</button>}
           {it.id === 'nade' && <p>Бросок — удерживать G (дуга и круг поражения).</p>}
+          {canSlot(it.id) && <p>Быстрый слот: нажмите цифру 1–8.</p>}
           {canGive(it.id) && <Give id={it.id} />}
         </div>
       )}
@@ -115,7 +128,7 @@ function Data() {
   return (
     <div className="pbody">
       <div className="pinfo">
-        <div className="big">{ch2 ? 'ГЛАВА 2 · ПЕРВЫЙ СВЕТ · РЖАВЫЙ БРОД' : 'M01 · ПОБЕГ ИЗ УБЕЖИЩА 77'}</div>
+        <div className="big">{ch2 ? 'ГЛАВА 2 · ПЕРВЫЙ СВЕТ · РЖАВЫЙ БРОД' : 'M01 · ПОБЕГ ИЗ УБЕЖИЩА 67'}</div>
         <div className="plist">{list.map(({ s, i }) => <div key={s.id} className={i === q.stage ? 'sel' : ''}><span>{i < q.stage || q.done ? '☑' : i === q.stage ? '▶' : '☐'} {s.title}</span></div>)}</div>
         {!q.done && <p>{st.goal}</p>}
         {!q.done && st.hint && <p>{st.hint}</p>}
@@ -125,7 +138,7 @@ function Data() {
         <div className="big">ЗАПИСИ</div>
         {!net.inv.items.tape1 && !q.flags.tape2 && <p>Нет записей.</p>}
         {!!net.inv.items.tape1 && <p>КАССЕТА ВЕРЫ №1: «Если вы это слышите — смотритель солгал. Дверь можно открыть изнутри. Код у него в офисе. Не верьте Хвату… хотя нет. Хвату — верьте. Он просто боится.»</p>}
-        {q.flags.code && !ch2 && <p>КОД ГЕРМОДВЕРИ: «КУПОЛ-77-ВОСХОД».</p>}
+        {q.flags.code && !ch2 && <p>КОД ГЕРМОДВЕРИ: «КУПОЛ-67-ВОСХОД».</p>}
         {q.hvat === 'surrender' && <p>ХВАТ: отпустил нас. Сказал, что слышал запись Веры.</p>}
         {q.flags.tape2 && <p>КАССЕТА ВЕРЫ №2: «Я иду в Ржавый Брод. Если вы за мной — спросите обо мне на мосту.»</p>}
         {q.flags.veraInfo && <p>ВЕРА: была в Ржавом Броде и ушла к радиовышке «Волна». Шериф, мэр и бармен знают больше — им нужна помощь.</p>}

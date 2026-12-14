@@ -179,3 +179,11 @@ test('сохранение главы 2: ворота, заказы и моды 
   const r2 = room(S.light).r; r2.mission.restore(w);
   assert.equal(r2.mission.stage, S.hub); assert.ok(WORLD.gateOpen); assert.equal(r2.mission.eco.jobs[0].state, 'done');
 });
+
+test('говорящий ушёл посреди разговора — диалог закрывается, и напарник может начать свой', () => {
+  const { r, join } = room(S.ford); join('A'); join('B');
+  const m = r.mission, a = at(r, 'A', 'gate'); run(r, 0.1);
+  m.startUse(a, 'gate'); assert.ok(m.dlg, 'разговор начат'); run(r, 1); assert.ok(m.dlg, 'рядом — продолжается');
+  a.s = { ...a.s, x: 500, z: -40 }; run(r, 0.1); assert.equal(m.dlg, null, 'ушёл — прерван');
+  const b = at(r, 'B', 'gate'); m.startUse(b, 'gate'); assert.equal(m.dlg?.speaker, 'B');
+});

@@ -17,8 +17,8 @@ export function bindInput(el: HTMLElement) {
   const down = (e: KeyboardEvent) => {
     if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
     if (e.code === 'Space' && !keys.has('Space')) sample.jump = true;
-    keys.add(e.code); listeners.forEach(f => f(e.code));
-    if (['Space', 'Tab', 'F3'].includes(e.code)) e.preventDefault();
+    if (['Space', 'Tab', 'F3'].includes(e.code) || (e.ctrlKey && locked())) e.preventDefault();
+    keys.add(e.code); if (!e.repeat) listeners.forEach(f => f(e.code));   // автоповтор — не новое нажатие
   };
   const up = (e: KeyboardEvent) => keys.delete(e.code);
   const move = (e: MouseEvent) => {

@@ -78,7 +78,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   ghoul: { id: 'ghoul', name: 'Гуль-бродяга', level: 4, hp: 60, dt: 1, speed: 3.1, reach: 1.25, windup: 0.45, cooldown: 1.3, dmg: 26, xp: 40, aggro: 30 },
   // Охрана с дубинками (техуровень, M01 стадия 1): против безоружных жителей — пинками; слабее обычной охраны
   guardb: { id: 'guardb', name: 'Охранник с дубинкой', level: 2, hp: 38, dt: 1, speed: 3.2, reach: 1.4, windup: 0.5, cooldown: 1.3, dmg: 11, xp: 20, aggro: 16, human: true },
-  // Охрана Убежища 77 (3 ур.): 10мм, держит 6–14 м; попадание ~5% ХП игрока — опасна числом, а не уроном
+  // Охрана Убежища 67 (3 ур.): 10мм, держит 6–14 м; попадание ~5% ХП игрока — опасна числом, а не уроном
   guard: { id: 'guard', name: 'Охранник', level: 3, hp: 70, dt: 2, speed: 3.0, reach: 1.3, windup: 0.4, cooldown: 1.2, dmg: 14, xp: 30, aggro: 40, human: true,
     gun: { dmg: 11, rate: 1.1, near: 6, far: 14, acc: 0.55 }, weapon: 'pistol10' },
   // Офицер Хват (мини-босс M01): дробовик, лезет ближе — 4–8 м
@@ -165,7 +165,7 @@ export function levelOf(xp: number) { let n = 1; while (n < 40 && xp >= xpTotal(
 export interface Vec3 { x: number; y: number; z: number }
 /** Луч против прямоугольника уровня (от пола до h). Возвращает расстояние или Infinity */
 export function rayBox(o: Vec3, d: Vec3, b: Box): number {
-  const min = [b.x - b.w / 2, 0, b.z - b.d / 2], max = [b.x + b.w / 2, b.h, b.z + b.d / 2], O = [o.x, o.y, o.z], D = [d.x, d.y, d.z];
+  const min = [b.x - b.w / 2, b.y ?? 0, b.z - b.d / 2], max = [b.x + b.w / 2, b.h, b.z + b.d / 2], O = [o.x, o.y, o.z], D = [d.x, d.y, d.z];
   let t0 = 0, t1 = Infinity;
   for (let i = 0; i < 3; i++) {
     if (Math.abs(D[i]) < 1e-9) { if (O[i] < min[i] || O[i] > max[i]) return Infinity; continue; }
@@ -196,9 +196,29 @@ export function rayBody(o: Vec3, d: Vec3, px: number, py: number, pz: number, he
 
 // ——— пинок (F) ———
 /** Удар ногой: урон + отброс + оглушение; задевает и напарника (отталкивает, без урона) — docs/systems/combat.md «Ближний бой» */
-export const KICK = { dmg: 4, reach: 1.8, cone: 0.35, knock: 2.6, stun: 1.0, cooldown: 0.9, friendPush: 2.2 };
+export const KICK = { dmg: 5, reach: 2.2, cone: 0.15, knock: 1.1, stun: 0.9, cooldown: 0.9, friendPush: 1.2, hitAt: 0.2 };
 /** Урон пинка: кулачный урон × (1 + СИЛ/5) × навык Рукопашный бой */
 export const kickDamage = (str: number, melee: number) => KICK.dmg * (1 + str / 5) * (0.75 + 0.5 * melee / 100);
+
+// ——— ближний бой (ЛКМ без огнестрела): кулаки и дубинка ———
+// hitAt — когда удар долетает (с): урон, звук и вздрагивание — в этот миг, а не по нажатию. knock — на сколько врага сдвигает (м), плавно.
+/** Кого достанет удар: из врагов в секторе — ближе и прямее. Общая для сервера (урон) и клиента (куда развернуться). */
+export function meleeTarget<T extends { x: number; z: number }>(x: number, z: number, yaw: number, reach: number, cone: number, list: Iterable<T>, extra: (t: T) => number = () => 0): T | null {
+  const fx = -Math.sin(yaw), fz = -Math.cos(yaw); let best: T | null = null, bs = Infinity;
+  for (const t of list) {
+    const dx = t.x - x, dz = t.z - z, d = Math.hypot(dx, dz), c = d < 0.4 ? 1 : (dx * fx + dz * fz) / d;
+    if (d > reach + extra(t) || c < cone) continue;
+    const s = d + (1 - c) * 1.5; if (s < bs) { bs = s; best = t; }
+  }
+  return best;
+}
+export const MELEE = {
+  fists: { dmg: 7, reach: 2.1, cone: 0.1, knock: 0.12, stun: 0.45, cooldown: 0.46, hitAt: 0.12 },
+  baton: { dmg: 13, reach: 2.4, cone: 0.1, knock: 0.25, stun: 0.6, cooldown: 0.78, hitAt: 0.2 },
+};
+export type MeleeKind = keyof typeof MELEE;
+export const meleeKind = (inv: Record<string, number>): MeleeKind => (inv.baton ?? 0) > 0 ? 'baton' : 'fists';
+export const meleeDamage = (k: MeleeKind, str: number, melee: number) => MELEE[k].dmg * (1 + str / 10) * (0.75 + 0.5 * melee / 100);
 
 // ——— граната (G) ———
 export const GRENADE = { dmg: 70, radius: 5, fuse: 2.4, speed: 13, up: 4, gravity: 18, bounce: 0.35, friendly: 0.25, perLife: 3, r: 0.08 };
@@ -211,7 +231,7 @@ export function nadeStep(n: Nade, dt: number, boxes: Box[], ceil = 7) {
   if (n.y < GRENADE.r) { n.y = GRENADE.r; n.vy = -n.vy * GRENADE.bounce; n.vx *= 0.7; n.vz *= 0.7; }
   if (n.y > ceil - GRENADE.r) { n.y = ceil - GRENADE.r; n.vy = -Math.abs(n.vy) * GRENADE.bounce; }
   for (const b of boxes) {
-    if (n.y > b.h + GRENADE.r) continue;
+    if (n.y > b.h + GRENADE.r || b.y && n.y < b.y - GRENADE.r) continue;
     const inX = n.x > b.x - b.w / 2 - GRENADE.r && n.x < b.x + b.w / 2 + GRENADE.r, inZ = n.z > b.z - b.d / 2 - GRENADE.r && n.z < b.z + b.d / 2 + GRENADE.r;
     if (!inX || !inZ) continue;
     // откуда прилетели: если сверху — на крышу ящика, иначе отскок по оси, по которой вошли

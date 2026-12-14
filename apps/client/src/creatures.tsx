@@ -117,7 +117,7 @@ export function Creature({ id }: { id: number }) {
       {m ? <primitive object={m.root} /> : null}
       {!dead && hp < 0.999 && (
         <Html position={[0, top, 0]} center distanceFactor={9} pointerEvents="none" zIndexRange={[40, 0]}>
-          <div className="ehp"><b>{def.name}</b><i style={{ width: `${Math.max(0, hp) * 100}%` }} /></div>
+          <div className="ehp"><i style={{ width: `${Math.max(0, hp) * 100}%` }} /></div>
         </Html>
       )}
     </group>
