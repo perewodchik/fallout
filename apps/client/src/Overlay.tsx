@@ -12,7 +12,7 @@ import { Invite } from './Invite';
 import { combatUI } from './combat';
 import { MissionHud } from './MissionHud';
 import { Bracelet } from './Bracelet';
-import { INPUT_HZ, SERVER_HZ, SNAP_HZ, INTERP_DELAY_MS, PS, WEAPONS, REVIVE_DIST, ITEMS, radEffects, type Fx } from '@db/shared';
+import { INPUT_HZ, SERVER_HZ, SNAP_HZ, INTERP_DELAY_MS, PS, WEAPONS, REVIVE_DIST, ITEMS, radEffects, clockLabel, type Fx } from '@db/shared';
 
 interface Feed { id: number; text: string; cls: string; at: number }
 let feedId = 0;
@@ -106,6 +106,7 @@ export function Overlay() {
         <KlodRow />
       </div>
       <div className={`ping ${q}`} title="Задержка до хоста">{Math.round(s.rtt)} мс</div>
+      <div className="vclock" title="Часы долины (браслет «Пульс-3»)">ДЕНЬ {net.clock.day} · {clockLabel(net.worldTimeNow())}</div>
       <div className="feed">{feed.map(f => <div key={f.id} className={f.cls}>{f.text}</div>)}</div>
       {combatUI.scope && <div className="scope"><i /></div>}
       {locked() && v.state === PS.Ok && !combatUI.scope && <div style={{ ['--gap' as string]: `${Math.round(combatUI.gap)}px` }} className={`cross${v.armed ? '' : ' fist'}${now - hitAt.t < 180 ? ' hit' : ''}${hitAt.kill && now - hitAt.t < 300 ? ' kill' : ''}`}><i /><i /><i /><i /></div>}

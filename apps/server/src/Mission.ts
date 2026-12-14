@@ -75,10 +75,12 @@ export class Mission {
   ensureKit(p: Player) { if (this.stage >= S.med && !p.inv.pistol10) { addItems(p.inv, ROOM_KIT); p.looted.add(ROOM_LOCKERS[p.slot % 4].id); } }
 
   /** Для world.json: только то, что переживает перезапуск (враги и дверь — заново с начала стадии, как чекпоинт) */
-  saveState() { return { stage: this.stage, flags: this.flags, hvat: this.hvat, wipe: this.wipe, done: !!this.done, jobs: this.eco.saveState(), base: this.room.base.save() }; }
-  restore(w: { stage: number; flags: Record<string, boolean>; hvat: string; wipe: number; done: boolean; jobs?: JobState[]; base?: BaseSave }) {
+  saveState() { return { stage: this.stage, flags: this.flags, hvat: this.hvat, wipe: this.wipe, done: !!this.done, jobs: this.eco.saveState(), base: this.room.base.save(), time: Math.round(this.room.worldTime * 10) / 10, day: this.room.worldDay }; }
+  restore(w: { stage: number; flags: Record<string, boolean>; hvat: string; wipe: number; done: boolean; jobs?: JobState[]; base?: BaseSave; time?: number; day?: number }) {
     this.room.enemies = [];
     this.flags = { ...w.flags }; this.wipe = w.wipe | 0;
+    if (typeof w.time === 'number' && Number.isFinite(w.time)) this.room.worldTime = ((w.time % 1440) + 1440) % 1440;
+    if (typeof w.day === 'number' && w.day >= 1) this.room.worldDay = Math.floor(w.day);
     this.room.base.restore(w.base); this.eco.restore(w.jobs); setGateOpen(!!this.flags.gate);
     if (w.done) { this.stage = CH1_LAST; setDoorOpen(true); this.done = { seconds: 0, xp: 0, stats: [], pacifist: false }; return; }
     this.hvat = w.stage >= S.door && (w.hvat === 'surrender' || w.hvat === 'dead') ? w.hvat as Hvat : 'idle';

@@ -40,6 +40,8 @@ export interface MsgQuest { stage: number; flags: Record<string, boolean>; hvat:
   jobs?: JobState[]; ev?: MsgEvent | null }
 /** Случайное событие: вид, имя, где, секунд до конца */
 export interface MsgEvent { kind: EventKind; name: string; x: number; z: number; t: number }
+/** 'clock' — часы долины (А2): минуты суток 0–1440, день (1+), текущая скорость (игр. мин/с) */
+export interface MsgClock { t: number; day: number; rate: number }
 /** 'shop' — только покупателю: запас и касса торговца, скидка (спасли караван) */
 export interface MsgShop { id: string; items: Record<string, number>; caps: number; disc: number }
 /** 'panel' — только владельцу: открыть окно торговли, доски или верстака (по E) */

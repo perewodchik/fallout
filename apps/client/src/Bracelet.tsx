@@ -1,6 +1,6 @@
 // Браслет «Пульс-3» (Tab): СТАТ, ИНВЕНТАРЬ, ДАННЫЕ, ОТРЯД. Янтарный ЭЛТ-экран в корпусе — как в макете (mockups, экран 5).
 import { useEffect, useState } from 'react';
-import { ITEMS, CAT_NAMES, STATS, SKILLS, STAGES, CH1_LAST, BACKGROUNDS, PS, GIVE_RADIUS, derived, skillValue, xpTotal, healAmount, canGive, giveCount, WEAPONS, radEffects, radResist, RAD_MAX, type ItemCat } from '@db/shared';
+import { ITEMS, CAT_NAMES, STATS, SKILLS, STAGES, CH1_LAST, BACKGROUNDS, PS, GIVE_RADIUS, derived, skillValue, xpTotal, healAmount, canGive, giveCount, WEAPONS, radEffects, radResist, RAD_MAX, clockLabel, clockPhase, type ItemCat } from '@db/shared';
 import { net } from './net';
 import { useHero } from './hero';
 import { useUI } from './store';
@@ -36,7 +36,7 @@ export function Bracelet() {
             {tab === 'data' && <Data />}
             {tab === 'squad' && <Squad />}
             <div className="pfoot"><span>{me?.name ?? ''} · УР. {me?.level ?? 1}</span><span>ХП {Math.round(net.vitals.hp * (me?.maxHp ?? 0))}/{me?.maxHp}</span>
-              <span>ВЕС {net.inv.weight}/{net.inv.limit} КГ</span><span>{net.quest.stage > CH1_LAST ? `КРЫШКИ ${net.inv.items.caps ?? 0}` : `ТАЛОНЫ ${net.inv.items.talons ?? 0}`}</span><span>[Q] [E] РАЗДЕЛ  [TAB] ЗАКРЫТЬ</span></div>
+              <span>ВЕС {net.inv.weight}/{net.inv.limit} КГ</span><span>{net.quest.stage > CH1_LAST ? `КРЫШКИ ${net.inv.items.caps ?? 0}` : `ТАЛОНЫ ${net.inv.items.talons ?? 0}`}</span><span>Д{net.clock.day} {clockLabel(net.worldTimeNow())}</span><span>[Q] [E] РАЗДЕЛ  [TAB] ЗАКРЫТЬ</span></div>
           </div>
           <div className="knobs"><i /><i /><i /></div>
           <div className="brand">«КУПОЛ-СТРОЙ» · ПУЛЬС-3</div>
@@ -146,7 +146,7 @@ function Data() {
         {q.done && <p>Глава пройдена. Впереди — пустошь.</p>}
       </div>
       <div className="pinfo">
-        <div className="big">ЗАПИСИ</div>
+        <div className="big">ЗАПИСИ · ДЕНЬ {net.clock.day}, {clockLabel(net.worldTimeNow())} ({clockPhase(net.worldTimeNow())})</div>
         {!net.inv.items.tape1 && !q.flags.tape2 && <p>Нет записей.</p>}
         {!!net.inv.items.tape1 && <p>КАССЕТА ВЕРЫ №1: «Если вы это слышите — смотритель солгал. Дверь можно открыть изнутри. Код у него в офисе. Не верьте Хвату… хотя нет. Хвату — верьте. Он просто боится.»</p>}
         {q.flags.code && !ch2 && <p>КОД ГЕРМОДВЕРИ: «КУПОЛ-67-ВОСХОД».</p>}

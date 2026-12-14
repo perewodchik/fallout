@@ -430,6 +430,7 @@ input[type=range]::-moz-range-thumb { width: 10px; height: 18px; background: var
 .objective { right: 36px; top: 26px; width: 340px; font-size: 14px; } .objective b { font: 700 16px var(--h); letter-spacing: .02em; } .objective em { color: var(--p); opacity: .75; font-size: 13px; }
 .objective .new { animation: type .5s steps(14); } @keyframes type { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0); } }
 .ping { right: 36px; top: auto; bottom: 6px; background: none; border: 0; padding: 0; } .ping.ok, .ping.warn { display: none; } .ping.bad { color: var(--bad); }
+.vclock { position: absolute; right: 22px; top: 16px; font: 700 13px/22px var(--m); letter-spacing: .08em; padding: 1px 9px; border: 1px solid var(--a45); background: rgba(10, 9, 6, .52); color: var(--p); text-shadow: 0 0 6px var(--a45); pointer-events: none; }
 .feed, .hud .feed { left: 36px; right: auto; top: 130px; bottom: auto; align-items: flex-start; font-size: 14px; }
 .feed div { background: none; border: 0; padding: 0; color: var(--p); animation: typel .25s steps(10); } @keyframes typel { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 .feed .xp, .feed .lvl { font-weight: 700; background: none; color: var(--p); } .feed .bad { color: var(--bad); } .feed .ok { color: var(--p); }

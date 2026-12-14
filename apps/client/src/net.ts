@@ -1,9 +1,9 @@
 // Сеть клиента: подключение к комнате, предсказание своего движения, сверка со снимками сервера, интерполяция напарников и врагов,
 // стрельба с отметкой времени для лаг-компенсации. Схема и обоснование — docs/03-networking.md
 import { Client, type Room } from '@colyseus/sdk';
-import { PORT, ROOM, WEAPON_IDS, INPUT_DT, INTERP_DELAY_MS, SERVER_HZ, DOWNED_SPEED, CARRY_SPEED, PS, RAD_MAX, step, spawnState,
+import { PORT, ROOM, WEAPON_IDS, INPUT_DT, INTERP_DELAY_MS, SERVER_HZ, DOWNED_SPEED, CARRY_SPEED, PS, RAD_MAX, START_WORLD_TIME, wrapTime, step, spawnState,
   CARS, NPCS, carStep, carBlobs, carObstacles, seatPos, levelAt, type CarState, type CarType, type Blob,
-  type PState, type Input, type MsgHello, type MsgSnap, type MsgPong, type MsgRoster, type MsgFx, type Fx, type RosterEntry, type JoinOptions, type Anim,
+  type PState, type Input, type MsgHello, type MsgSnap, type MsgPong, type MsgRoster, type MsgClock, type MsgFx, type Fx, type RosterEntry, type JoinOptions, type Anim,
   type PlayerState, type EnemyState, type MsgQuest, type MsgDlg, type MsgInv, type MsgHack, type MsgPick, type MsgShop, type MsgPanel, type Look, type MsgBase, type MsgKlod, type Piece, type Inv, setBuilt, rideAt, S, CH1_LAST, setDoorOpen, setGateOpen } from '@db/shared';
 
 export interface Frame { at: number; x: number; y: number; z: number; yaw: number; anim: Anim; state: number; hp: number; aim: boolean; rv: number; armed?: boolean; weapon?: string; rads?: number }
@@ -69,6 +69,12 @@ export class Net {
   /** Миссия: стадия, флаги, Хват, итоги; дверь 0–1 — из снимков */
   quest: MsgQuest = { stage: 0, flags: {}, hvat: 'idle', wipe: 0 };
   questVersion = 0;
+  /** Часы долины (А2): синхронизируются сервером раз в 10 с, между пакетами — плавная интерполяция */
+  clock = { t: START_WORLD_TIME, day: 1, rate: 0, at: 0 };
+  worldTimeNow() {
+    if (!this.clock.at || !this.clock.rate) return this.clock.t;
+    return wrapTime(this.clock.t + ((performance.now() - this.clock.at) / 1000) * this.clock.rate);
+  }
   door = 0;
   dlg: MsgDlg = { node: null, speaker: '', checks: [] };
   /** Свой инвентарь (только с сервера) и сумки с лутом на полу */
@@ -132,6 +138,7 @@ export class Net {
     this.room.onMessage('klod', (m: MsgKlod) => { this.klodState = m; });
     this.room.onMessage('base', (m: MsgBase) => this.onBase(m));
     this.room.onMessage('quest', (m: MsgQuest) => { this.quest = m; this.questVersion++; setDoorOpen(m.stage >= S.exit); setGateOpen(m.stage > CH1_LAST && !!m.flags.gate); });
+    this.room.onMessage('clock', (m: MsgClock) => { this.clock = { t: m.t, day: m.day, rate: m.rate, at: performance.now() }; });
     this.room.onMessage('panel', (m: MsgPanel) => { this.panel = m; this.questVersion++; });
     this.room.onMessage('shop', (m: MsgShop) => { this.shop = m; this.questVersion++; });
     this.room.onMessage('dlg', (m: MsgDlg) => { this.dlg = m; this.questVersion++; });

@@ -19,3 +19,4 @@ export * from './economy.ts';
 export * from './klod.ts';
 export * from './places.ts';
 export * from './rad.ts';
+export * from './clock.ts';

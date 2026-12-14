@@ -15,7 +15,8 @@ import { MAX_PLAYERS, SERVER_HZ, SNAP_HZ, MAX_INPUTS_PER_TICK, INPUT_DT, TRIM_CO
   GIVE_RADIUS, giveCount, canGive, ITEMS, START_INV, START_BG_ITEM, CONTAINERS, LOOT_RADIUS, PICKUP_RADIUS, invWeight, carryLimit, healAmount, addItems, rollLoot, type Inv, type MsgInv,
   CARRY_SPEED, DOWN_TIME, REVIVE_TIME, REVIVE_HP, REVIVE_DIST, RESPAWN_TIME, DOWNED_SPEED, EYE, PS, ES,
   RAD_MAX, RAD_STEP, RAD_GLOW_TIER, radRate, radEffects, radResist, radCurePrice, sheltered, inHub,
-  type PState, type Input, type MsgSnap, type MsgHello, type MsgRoster, type Look, type Profile, type Fx, type EnemyDef, type PlayerState, type EnemyState, type SnapEnemy } from '@db/shared';
+  DAY_MINUTES, DEFAULT_DAY_MIN, START_WORLD_TIME, clockRateFor, wrapTime,
+  type PState, type Input, type MsgSnap, type MsgHello, type MsgRoster, type MsgClock, type Look, type Profile, type Fx, type EnemyDef, type PlayerState, type EnemyState, type SnapEnemy } from '@db/shared';
 
 export interface Player {
   id: string; name: string; color: string; slot: number; s: PState; queue: Input[]; ack: number; crouch: boolean; aim: boolean
@@ -109,6 +110,12 @@ export class WorldRoom extends Room {
   saves: Saves | null = null;
   autosaveT = 0;
   radAcc = 0;
+  /** Часы долины (А2): минуты суток 0–1440, день (1+), скорость (игр. мин/с), ускорение (привал) */
+  worldTime = START_WORLD_TIME;
+  worldDay = 1;
+  clockBaseRate = clockRateFor(Number(process.env.DAY_MIN) || DEFAULT_DAY_MIN);
+  clockBoost = 1;
+  clockSyncT = 0;
   static code = String(1000 + Math.floor(Math.random() * 9000));
 
   onCreate() {
@@ -137,6 +144,7 @@ export class WorldRoom extends Room {
       if (msg?.kill) for (const e of [...this.enemies]) if (p && e.state !== ES.Dead) this.damageEnemy(p, e, 9999, 'торс', false);
       if (p && msg?.give) this.give(p, msg.give, 'отладка');
       if (p && typeof msg?.rads === 'number') this.setRads(p, msg.rads);
+      if (typeof msg?.time === 'number') this.setWorldTime(msg.time);
       if (p && msg?.down && p.state === PS.Ok) { p.hp = 1; p.state = PS.Ok; const g = GOD; if (!g) this.hurt(p, 9999, -1); else { p.hp = 0; p.state = PS.Down; p.timer = DOWN_TIME; this.fx.push({ k: 'down', id: p.id }); } } });
     this.onMessage('use', (client: Client, msg: any) => later(() => {
       const p = this.players.get(client.sessionId); if (!p || !this.mission) return;
@@ -215,6 +223,7 @@ export class WorldRoom extends Room {
     client.send('hello', hello);
     if (this.mission) { client.send('quest', this.mission.state()); if (this.mission.hack) { const { password, ...pub } = this.mission.hack; client.send('hack', pub); } }
     client.send('base', this.base.full()); if (this.klod) client.send('klod', this.klod.msg());
+    client.send('clock', this.clockMsg());
     this.sendInv(p); client.send('drops', { d: this.drops.map(d => [d.id, r2(d.x), r2(d.z)]) });
     this.sendRoster(note);
     console.log(`[мир] вошёл ${name} (${client.sessionId}), игроков: ${this.players.size}`);
@@ -230,6 +239,7 @@ export class WorldRoom extends Room {
   onReconnect(client: Client) {
     const p = this.players.get(client.sessionId); if (!p) return;
     p.offline = false; p.client = client; p.queue.length = 0; client.send('base', this.base.full()); if (this.klod) client.send('klod', this.klod.msg());
+    client.send('clock', this.clockMsg());
     if (this.mission) { client.send('quest', this.mission.state()); if (this.mission.hack) { const { password, ...pub } = this.mission.hack; client.send('hack', pub); } }
     this.sendInv(p); client.send('drops', { d: this.drops.map(d => [d.id, r2(d.x), r2(d.z)]) });
     this.sendRoster(`${p.name}: снова на связи`); console.log(`[мир] вернулся ${p.name}`);
@@ -256,6 +266,19 @@ export class WorldRoom extends Room {
     this.broadcast('roster', msg);
   }
   now() { return this.tick * TICK_MS; }
+  clockMsg(): MsgClock { return { t: Math.round(this.worldTime * 10) / 10, day: this.worldDay, rate: this.players.size > 0 ? this.clockBaseRate * this.clockBoost : 0 }; }
+  sendClock() { this.broadcast('clock', this.clockMsg()); }
+  setWorldTime(mins: number, day?: number) {
+    this.worldTime = wrapTime(mins);
+    if (day !== undefined && day >= 1) this.worldDay = Math.floor(day);
+    this.sendClock();
+  }
+  advanceClock(dt: number) {
+    if (!this.players.size) return;
+    this.worldTime += this.clockBaseRate * this.clockBoost * dt;
+    while (this.worldTime >= DAY_MINUTES) { this.worldTime -= DAY_MINUTES; this.worldDay++; }
+    if ((this.clockSyncT += dt) >= 10) { this.clockSyncT = 0; this.sendClock(); }
+  }
 
   // ——— стрельба ———
   fire(id: string, msg: any) {
@@ -822,6 +845,7 @@ export class WorldRoom extends Room {
 
   update() {
     this.tick++;
+    this.advanceClock(DT);
     if ((this.autosaveT += DT) >= 120) { this.autosaveT = 0; this.saveAll(); }
     // движение: каждый тик (1/30 с) — до MAX_INPUTS_PER_TICK вводов по 1/60 с; нормальный клиент присылает ~2
     for (const p of this.players.values()) {
