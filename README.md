@@ -79,6 +79,7 @@ npm run host        # на ПК хоста; в терминале — адрес
 - [Транспорт (каталог машин)](docs/content/vehicle-catalog.md)
 - [Персонажи и фракции](docs/content/factions-npcs.md)
 - [Персонажи с историей (M6.5)](docs/content/characters-lore.md)
+- [Дома персонажей: интерьеры, сундуки, пропы (M6.5)](docs/content/homes-and-props.md)
 - [История долины до Распада: наукоград Медногорск-7 и тайна бомбы](docs/lore/before-the-fall.md)
 - [Бестиарий: мутанты, гули, роботы](docs/content/bestiary.md)
 - [Предметы: химия, еда, хлам](docs/content/items.md)
