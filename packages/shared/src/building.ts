@@ -71,8 +71,10 @@ export const pieceCost = (d: PieceDef, m: Mat): Inv => d.mat ? { ...d.cost, [MAT
 export const pieceHp = (d: PieceDef, m: Mat) => d.id === 'foundation' ? 900 : d.mat ? MATS[m].hp : d.kind === 'free' ? 120 : 110;
 
 /** Деталь. Клетка/ребро: gx, gz, lv (dir 0 — северное ребро клетки, 1 — западное). Мебель и вывески: x, z в мире, lv — этаж, rot — радианы */
-export interface Piece { id: number; t: string; m: Mat; gx: number; gz: number; lv: number; dir: number; x: number; z: number; rot: number; hp: number; by?: string; text?: string }
-export type NewPiece = Omit<Piece, 'id' | 'hp' | 'by'>;
+/** Краски базы: 0 — без краски. Краска ложится поверх материала: ржавчина и щербины остаются видны */
+export const PAINTS: [name: string, hex: string][] = [['без краски', '#ffffff'], ['синяя, как пижама', '#5f8fd0'], ['жёлтая дорожная', '#f0c040'], ['красная «Атом-Ойл»', '#d8553c'], ['мятная', '#8fd0b0'], ['кремовая', '#f2e2bc'], ['песочная', '#cfa870'], ['тёмная', '#6a6a70']];
+export interface Piece { /** номер краски в PAINTS */ c?: number; id: number; t: string; m: Mat; gx: number; gz: number; lv: number; dir: number; x: number; z: number; rot: number; hp: number; by?: string; text?: string }
+export type NewPiece = Omit<Piece, 'id' | 'hp' | 'by' | 'c'>;
 export const isSlab = (t: string) => t === 'foundation' || t === 'floor' || t === 'roof';
 const WALLS = ['wall', 'door', 'window', 'half'];
 /** Высота пола этажа: 0-й — верх фундамента */

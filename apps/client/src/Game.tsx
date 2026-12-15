@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import type { CharOpts } from './char/character';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { RIDES, WORLD, PS, WEAPONS, LISA, KLOD, SKIN_TONES, levelAt, ceilAt, weaponOf, WEAPON_IDS, GRENADE, skillValue, spreadNow, nadeLaunch, nadeStep, ITEMS, MELEE, KICK, meleeKind, meleeTarget, radEffects, RAD_GLOW_TIER, type Anim, type Box, type RosterEntry, type Look } from '@db/shared';
-import { build, buildKey, nearPiece, placeNow } from './build';
+import { build, buildKey, nearPiece, placeNow, topCamera } from './build';
 import { KLOD_LOOK } from './klodLook';
 import { Spark } from './Spark';
 import { net, lerpAngle } from './net';
@@ -312,6 +312,7 @@ function LocalPlayer() {
       return;
     }
     if (cam.view?.enabled) cam.clearViewOffset();
+    if (topCamera(camera)) { m.near = false; vm.on = false; } else
     if (m.fp) {
       const head = g.current.getObjectByName('Head');
       g.current.updateMatrixWorld(true);

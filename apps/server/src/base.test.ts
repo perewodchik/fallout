@@ -70,3 +70,10 @@ test('куча завала даёт материалы и потом восст
   for (const m of [null, {}, { do: 'place' }, { do: 'place', p: { t: '__proto__' } }, { do: 'plan', id: 'constructor' }, { do: 'stock', item: 'x', n: 1e9 }, { do: 'place', p: { t: 'bed', x: NaN, z: 'q', rot: Infinity } }, { do: 'text', id: -1 }]) r.base.on(a, m);
   assert.equal(r.base.pieces.size, 0); setBuilt([]); assert.equal(BUILT.boxes.length, 0);
 });
+test('покраска: видна всем, сохраняется, чужой номер краски и дальняя стена не проходят', () => {
+  const { r, p: [a], said } = room(); put(r, a, 'foundation'); const w = put(r, a, 'wall')!, sent: any[] = []; r.broadcast = (t: string, m: any) => sent.push([t, structuredClone(m)]);
+  r.base.on(a, { do: 'paint', id: w.id, c: 2 }); assert.equal(sent.find(([t]) => t === 'base')?.[1].add[0].c, 2);
+  const save = JSON.parse(JSON.stringify(r.base.save())); r.base.restore(save); assert.equal(r.base.pieces.get(w.id).c, 2, 'после загрузки');
+  r.base.on(a, { do: 'paint', id: w.id, c: 1e9 }); assert.ok(r.base.pieces.get(w.id).c < 20); r.base.on(a, { do: 'paint', id: w.id, c: 'x' }); assert.equal(r.base.pieces.get(w.id).c, undefined, 'смыли');
+  at(a, 4, 30); r.base.on(a, { do: 'paint', id: w.id, c: 3 }); assert.equal(r.base.pieces.get(w.id).c, undefined); assert.match(said.at(-1)!, /Далеко/);
+});

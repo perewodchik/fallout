@@ -1,6 +1,6 @@
 // База банды на сервере: стройка, склад, опора, турели, налёт, точки возрождения. Правила — packages/shared/src/building.ts,
 // описание — docs/systems/building.md. Сервер решает всё: клиент присылает желание («поставить стену сюда»), в ответ идут изменения.
-import { BASE, BASE_CX, BASE_CZ, BASE_STOCK, BUILDER, BUILT, Grid, PIECES, PILES, PILE_BACK, BLUEPRINTS, MATS, SALVAGE, ITEMS, ENEMIES, ES, PS, S, LEVEL, SLAB,
+import { BASE, BASE_CX, BASE_CZ, BASE_STOCK, BUILDER, BUILT, Grid, PIECES, PILES, PILE_BACK, PAINTS, BLUEPRINTS, MATS, SALVAGE, ITEMS, ENEMIES, ES, PS, S, LEVEL, SLAB,
   addItems, basePath, cellAt, cellCenter, checkPlace, checkPlan, expandPlan, inZone, lacking, levelAt, levelY, pieceBoxes, pieceCost, pieceHp, planCost, powerOf, pushOut, setBuilt, unsupported, WORLD,
   type BaseSave, type Inv, type Mat, type MsgBase, type NewPiece, type Piece } from '@db/shared';
 import type { WorldRoom, Player, Enemy } from './WorldRoom.ts';
@@ -41,6 +41,7 @@ export class Base {
     if (what === 'place') this.place(p, m);
     else if (what === 'plan') this.plan(p, m);
     else if (what === 'remove') this.remove(p, num(m.id, 0, 1e9));
+    else if (what === 'paint') this.paint(p, num(m.id, 0, 1e9), num(m.c, 0, PAINTS.length - 1) | 0);
     else if (what === 'undo') this.undo(p);
     else if (what === 'fix') this.fix(p, num(m.id, 0, 1e9));
     else if (what === 'use') this.use(p, num(m.id, 0, 1e9));
@@ -94,6 +95,8 @@ export class Base {
     const l = this.last.get(p.id); while (l?.length) { const [t, ...ids] = l.pop()!; if (this.now - t > UNDO) break; const alive = ids.filter(i => this.pieces.has(i)); if (!alive.length) continue; this.take(p, alive); return; }
     this.deny(p, 'Отменять нечего');
   }
+  /** Покрасить деталь: бесплатно, цвет видят все и он сохраняется */
+  private paint(p: Player, id: number, c: number) { const q = this.pieces.get(id); if (!q || (q.c ?? 0) === c) return; if (!this.reach(p, q)) { this.deny(p, 'Далеко'); return; } if (c) q.c = c; else delete q.c; this.sync([q]); }
   private remove(p: Player, id: number) { const q = this.pieces.get(id); if (!q) return; if (!this.reach(p, q)) { this.deny(p, 'Далеко'); return; } if (this.raid) { this.deny(p, 'Идёт налёт — разбирать нельзя'); return; } this.take(p, [id]); }
   /** Разобрать детали и всё, что на них держалось; материалы — на склад */
   private take(p: Player, ids: number[]) {

@@ -1,7 +1,7 @@
 // Режим строительства: что выбрано, куда смотрит игрок, можно ли поставить. Решает сервер (Base.ts), здесь — тот же расчёт
 // из packages/shared/src/building.ts, чтобы призрак сразу был зелёным, жёлтым или красным.
 import * as THREE from 'three';
-import { BASE, BLUEPRINTS, BUILD_CATS, BUILT, CELL, LEVEL, MAT_IDS, PIECES, PS, SLAB, WORLD, cellAt, cellCenter, checkPlace, checkPlan, expandPlan, inZone, levelAt, levelY, pieceHp, rayBox,
+import { BASE, BLUEPRINTS, BUILD_CATS, BUILT, CELL, LEVEL, MAT_IDS, PAINTS, PIECES, PS, SLAB, WORLD, cellAt, cellCenter, checkPlace, checkPlan, expandPlan, inZone, levelAt, levelY, pieceHp, rayBox,
   type BuildCat, type Mat, type NewPiece, type Piece, type Place } from '@db/shared';
 import { net } from './net';
 import { look } from './input';
@@ -11,19 +11,41 @@ export interface Entry { id: string; name: string; plan?: boolean }
 export const entries = (cat: BuildCat): Entry[] => cat === 'plan' ? Object.entries(BLUEPRINTS).map(([id, b]) => ({ id, name: b.name, plan: true })) : Object.values(PIECES).filter(p => p.cat === cat);
 export const build = {
   on: false, cat: 'frame' as BuildCat, idx: { frame: 0, fence: 0, furn: 0, power: 0, plan: 0 } as Record<BuildCat, number>, mat: 'metal' as Mat, turn: 0,
-  ghost: [] as NewPiece[], place: { ok: false, why: '' } as Place, /** деталь под прицелом — снести или починить */ aim: null as Piece | null, rev: 0,
+  ghost: [] as NewPiece[], place: { ok: false, why: '' } as Place, /** деталь под прицелом — снести или починить */ aim: null as Piece | null, rev: 0, /** краска в руках */ paint: 1,
+  /** камера планировщика: курсор на земле и взгляд, с которым в неё вошли */ top: false, cur: { x: 0, z: 0 }, yaw: 0, pitch: 0,
   get entry(): Entry { const l = entries(this.cat); return l[this.idx[this.cat] % l.length]; },
 };
 /** Строить можно в зоне базы и рядом с ней */
 export const canBuild = () => net.vitals.state === PS.Ok && !net.quest.done && levelAt(net.me.x) === 4 && inZone(net.me.x, net.me.z, 5) && !net.seatOf(net.id);
-export function toggleBuild(on = !build.on) { if (on && !canBuild()) return false; if (build.on === on) return false; build.on = on; build.ghost = []; build.aim = null; sfx(on ? 'open' : 'close'); return true; }
+export function toggleBuild(on = !build.on) { if (on && !canBuild()) return false; if (build.on === on) return false; if (!on) topView(false); build.on = on; build.ghost = []; build.aim = null; sfx(on ? 'open' : 'close'); return true; }
 
+/** Камера планировщика: вид сверху, мышь водит курсор, а не взгляд. Дальше вытянутой руки строить нельзя и отсюда */
+export function topView(on: boolean) {
+  if (build.top === on) return; build.top = on;
+  if (on) { build.yaw = look.yaw; build.pitch = look.pitch; build.cur = { x: net.me.x - Math.sin(look.yaw) * 3, z: net.me.z - Math.cos(look.yaw) * 3 }; } else look.pitch = build.pitch;
+  sfx('tick');
+}
+const TOP_REACH = 10;
+/** Поставить камеру над игроком. true — вид сверху включён */
+export function topCamera(cam: THREE.Camera): boolean {
+  if (!build.on || !build.top) return false;
+  // движение мыши, накопленное во взгляде, превращаем в сдвиг курсора
+  const k = 0.012 / look.sens, r = (build.yaw - look.yaw) * k, f = (look.pitch - build.pitch) * k, s = Math.sin(build.yaw), c = Math.cos(build.yaw); look.yaw = build.yaw; look.pitch = build.pitch = -0.2;
+  build.cur.x += r * c - f * s; build.cur.z += -r * s - f * c;
+  const dx = build.cur.x - net.me.x, dz = build.cur.z - net.me.z, l = Math.hypot(dx, dz); if (l > TOP_REACH) { build.cur.x = net.me.x + dx / l * TOP_REACH; build.cur.z = net.me.z + dz / l * TOP_REACH; }
+  cam.position.set(net.me.x, net.me.y + 19, net.me.z); cam.rotation.set(-Math.PI / 2 + 0.001, build.yaw, 0, 'YXZ'); return true;
+}
+/** Чем красить деталь под прицелом: той же краской, а уже такая — следующей */
+export const nextPaint = (a: Piece) => (a.c ?? 0) === build.paint ? (build.paint + 1) % PAINTS.length : build.paint;
 const quarter = () => Math.round(look.yaw / (Math.PI / 2)), snap = (v: number) => Math.round(v * 4) / 4;
 const o = new THREE.Vector3(), d = new THREE.Vector3(), p = new THREE.Vector3();
 /** Луч взгляда: первая преграда (земля, стена, плита) не дальше 8 м от игрока */
 function aimAt(cam: THREE.Camera) {
-  cam.getWorldDirection(d); o.copy(cam.position); const eye = net.me.y + 1.5, skip = Math.max(0, (net.me.x - o.x) * d.x + (eye - o.y) * d.y + (net.me.z - o.z) * d.z) + 0.3; o.addScaledVector(d, skip);
-  let far = 8, box: { pid?: number } | null = null; const org = { x: o.x, y: o.y, z: o.z }, dir = { x: d.x, y: d.y, z: d.z };
+  if (build.top) { o.set(build.cur.x, net.me.y + 14, build.cur.z); d.set(0, -1, 0); return cast(40); }
+  cam.getWorldDirection(d); o.copy(cam.position); const eye = net.me.y + 1.5, skip = Math.max(0, (net.me.x - o.x) * d.x + (eye - o.y) * d.y + (net.me.z - o.z) * d.z) + 0.3; o.addScaledVector(d, skip); return cast(8);
+}
+function cast(max: number) {
+  let far = max, box: { pid?: number } | null = null; const org = { x: o.x, y: o.y, z: o.z }, dir = { x: d.x, y: d.y, z: d.z };
   if (d.y < 0) { const t = o.y / -d.y; if (t < far) far = t; }
   for (const b of WORLD.boxes) { if (Math.abs(b.x - o.x) > b.w / 2 + 8 || Math.abs(b.z - o.z) > b.d / 2 + 8 || b.kind === 'bound') continue; const t = rayBox(org, dir, b); if (t < far) { far = t; box = b; } }
   return { far, box };
@@ -41,7 +63,7 @@ export function updateBuild(cam: THREE.Camera) {
   if (e.plan) { const l = expandPlan(e.id, gx, gz, ((build.turn - quarter()) % 4 + 8) % 4, build.mat); set(l, checkPlan(l, g, have)); return; }
   const def = PIECES[e.id], q = { ...blank(), t: e.id, gx, gz, lv: lvOf(p.y) }, test = (n: NewPiece) => checkPlace(n, g, have);
   if (def.id === 'floor' || def.id === 'roof') {   // перекрытие: луч проходит плоскость этажа — первая подходящая клетка на его пути
-    for (let t = 0.2; t < Math.min(8, far + 1.5); t += 0.2) { const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t, lv = Math.round((y - SLAB) / LEVEL); if (lv < 1 || Math.abs(y - levelY(lv)) > 0.6) continue; const [a, b] = cellAt(x, z), n = { ...q, gx: a, gz: b, lv }, r = test(n); if (r.ok) { set([n], r); return; } }
+    for (let t = 0.2; t < (build.top ? far + 1.5 : Math.min(8, far + 1.5)); t += 0.2) { const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t, lv = Math.round((y - SLAB) / LEVEL); if (lv < 1 || Math.abs(y - levelY(lv)) > 0.6) continue; const [a, b] = cellAt(x, z), n = { ...q, gx: a, gz: b, lv }, r = test(n); if (r.ok) { set([n], r); return; } }
     q.lv = Math.max(1, lvOf(p.y - 0.4) + 1); const n = q.lv > 3 ? { ...q, lv: 3 } : q; set([n], test(n)); return;
   }
   if (def.kind === 'cell') { if (def.id === 'foundation') q.lv = 0; q.rot = (quarter() + build.turn) * Math.PI / 2; set([q], test(q)); return; }
@@ -73,10 +95,12 @@ export function buildKey(c: string): boolean {
   else if (/^Digit[1-5]$/.test(c)) { build.cat = BUILD_CATS[+c[5] - 1][0]; build.turn = 0; sfx('key', 0, 0, 0.6); }
   else if (c === 'KeyR') { build.turn++; sfx('tick', 0, 0, 0.5); }
   else if (c === 'KeyT') { build.mat = MAT_IDS[(MAT_IDS.indexOf(build.mat) + 1) % MAT_IDS.length]; sfx('key', 0, 0, 0.6); }
+  else if (c === 'KeyV') topView(!build.top);
+  else if (c === 'KeyF') { const a = build.aim; if (a) { build.paint = nextPaint(a); net.build({ do: 'paint', id: a.id, c: build.paint }); sfx('key', 0, 0, 0.6); } }
   else if (c === 'KeyZ') net.build({ do: 'undo' });
   else if (c === 'KeyX') { if (build.aim) net.build({ do: 'remove', id: build.aim.id }); }
   else if (c === 'KeyE') { const a = build.aim; if (a && a.hp < pieceHp(PIECES[a.t], a.m)) net.build({ do: 'fix', id: a.id }); else return false; }
-  else return !['KeyV', 'KeyN', 'Tab', 'KeyM'].includes(c);
+  else return !['KeyN', 'Tab', 'KeyM'].includes(c);
   return true;
 }
 /** Предмет базы, которым можно воспользоваться (кровать, сундук, верстак, колокол, вывеска) */

@@ -3,12 +3,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { BASE, BASE_CX, BASE_CZ, BLUEPRINTS, BUILDER, BUILD_CATS, CELL, ITEMS, LEVEL, MATS, PIECES, PILES, SLAB, cellCenter, lacking, levelY, pieceCost, pieceHp, planCost, powerOf, usedLoad, inZone,
+import { BASE, BASE_CX, BASE_CZ, BLUEPRINTS, BUILDER, BUILD_CATS, CELL, ITEMS, LEVEL, MATS, PAINTS, PIECES, PILES, SLAB, cellCenter, lacking, levelY, pieceCost, pieceHp, planCost, powerOf, usedLoad, inZone,
   type Inv, type Mat, type NewPiece, type Piece } from '@db/shared';
 import { net } from './net';
 import { meterBox, pbr } from './pbr';
 import { loadGLTF } from './char/character';
-import { build, canBuild, entries, updateBuild } from './build';
+import { build, canBuild, entries, nextPaint, updateBuild } from './build';
 
 // ——— материалы ———
 const WALL: Record<Mat, () => THREE.Material> = { metal: () => pbr('rusty_corrugated_iron', 2, { metal: 0.5 }), wood: () => pbr('weathered_planks', 2), concrete: () => pbr('cracked_concrete_wall', 3) };
@@ -72,6 +72,7 @@ const at = (gx: number, gz: number) => { for (const q of net.base.pieces.values(
 const slabUnder = (p: NewPiece) => Math.max(at(Math.floor((p.x - BASE.x0) / CELL), Math.floor((p.z - BASE.z0) / CELL)), (build.ghost.includes(p) && build.entry.plan) || net.klodState?.plan?.includes(p) ? SLAB : 0);
 const groundY = (p: NewPiece) => PIECES[p.t].cat === 'fence' ? Math.max(at(p.gx, p.gz), p.dir === 0 ? at(p.gx, p.gz - 1) : at(p.gx - 1, p.gz)) : SLAB;
 
+const paintCol = new THREE.Color();
 /** Вся база одной группой; пересобирается, когда что-то изменилось */
 export function BaseView() {
   const root = useRef<THREE.Group>(null!), seen = useRef(-1), models = useRef(new Map<string, THREE.Group>()), neons = useRef<THREE.MeshStandardMaterial[]>([]), [, redo] = useState(0), { camera } = useThree(), shake = useRef(new Map<number, number>());
@@ -79,7 +80,7 @@ export function BaseView() {
   const rebuild = () => {
     const g = root.current; for (const c of [...g.children]) { c.removeFromParent(); (c as THREE.InstancedMesh).dispose?.(); if (c.userData.own) { const m = (c as THREE.Mesh).material as THREE.MeshStandardMaterial; m.map?.dispose(); m.dispose(); } } neons.current = [];
     const groups = new Map<string, Piece[]>(); for (const p of net.base.pieces.values()) { const k = `${p.t}:${p.m}`; (groups.get(k) ?? groups.set(k, []).get(k)!).push(p); }
-    const put = (geo: THREE.BufferGeometry, mat: THREE.Material | THREE.Material[], local: THREE.Matrix4, list: Piece[]) => { const im = new THREE.InstancedMesh(geo, mat, list.length), m = new THREE.Matrix4(); list.forEach((p, i) => im.setMatrixAt(i, placeOf(p, m).multiply(local))); im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); g.add(im); };
+    const put = (geo: THREE.BufferGeometry, mat: THREE.Material | THREE.Material[], local: THREE.Matrix4, list: Piece[]) => { const im = new THREE.InstancedMesh(geo, mat, list.length), m = new THREE.Matrix4(); list.forEach((p, i) => im.setMatrixAt(i, placeOf(p, m).multiply(local))); if (list.some(p => p.c)) list.forEach((p, i) => im.setColorAt(i, paintCol.set(PAINTS[p.c ?? 0]?.[1] ?? '#ffffff'))); im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); g.add(im); };
     for (const list of groups.values()) { const { t, m } = list[0];
       if (t === 'turret') continue;                                                         // турель с током рисует combat.tsx, без тока — тумба ниже
       for (const q of parts(t, m)) put(q.geo, q.mat, q.at, list);
@@ -232,7 +233,7 @@ export function BuildHud() {
           <div className="stat"><label>НАГРУЗКА</label><i><b style={{ width: `${usedLoad(list) / BASE.budget * 100}%` }} /></i><span>{usedLoad(list)} / {BASE.budget}</span><label>ТОК</label><span className={need > make ? 'bad' : ''}>{need} / {make}{need > make ? ' · не хватает' : ''}</span>
             {a && <><label>ПОД ПРИЦЕЛОМ</label><span>{PIECES[a.t].name} · {Math.ceil(a.hp / full * 100)}%</span></>}</div>
         </div>
-        <footer><kbd>ЛКМ</kbd>поставить <kbd>Колесо</kbd>деталь <kbd>R</kbd>повернуть <kbd>T</kbd>материал {a ? <><kbd>X</kbd>разобрать </> : null}{a && a.hp < full ? <><kbd>E</kbd>починить </> : null}<kbd>Z</kbd>отменить <kbd>B</kbd>закончить</footer>
+        <footer><kbd>ЛКМ</kbd>поставить <kbd>Колесо</kbd>деталь <kbd>R</kbd>повернуть <kbd>T</kbd>материал {a ? <><kbd>X</kbd>разобрать <kbd>F</kbd>покрасить: {PAINTS[nextPaint(a)][0]} </> : null}{a && a.hp < full ? <><kbd>E</kbd>починить </> : null}<kbd>V</kbd>{build.top ? 'обычный вид' : 'вид сверху'} <kbd>Z</kbd>отменить <kbd>B</kbd>закончить</footer>
       </div>
     </>
   );
