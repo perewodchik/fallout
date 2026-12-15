@@ -50,6 +50,36 @@ interface DreamBodyState {
   sinceSec: number;
 }
 
+/** Что разрешено в полях команд: клиенту не верим, чужое значение отбрасывает всю команду */
+const ONE_OF: Record<string, Record<string, readonly unknown[]>> = {
+  open_hub: { vault: ['156', '174', '189', '163'] },
+  v156_restore_portrait: { scout: ['lapina', 'vetrov', 'garanin'] },
+  v156_council: { outcome: ['open', 'ksenia', 'secret'] },
+  v174_airlock_enter: { cabin: [0, 1] },
+  v174_day_of_count: { approach: ['calm', 'airlock', 'scare'] },
+  v174_deck_d: { outcome: ['truth', 'silent', 'blackmail'] },
+  v189_automat_choice: { outcome: ['fair', 'fair_quiet', 'rigged_band', 'stolen'] },
+  v189_croupier_dispute: { dispute: [1, 2, 3], mode: ['fair', 'clubs', 'bribe'] },
+  v189_race_sabotage: { kind: ['feed', 'scare'] },
+  v163_exit_dream: { reason: [undefined, 'edge', 'sleep', 'manual'] },
+  v163_fire_item: { itemId: ['banner', 'bugle', 'wood', 'matches', 'song'] },
+  v163_task_choice: { task: [1, 2, 3, 4, 5], mode: ['do', 'refuse', 'save', 'forgive'] },
+  v163_isolate_staff: { staffId: ['ada', 'klava', 'stepan', 'palych'] },
+  v163_glitch_node: { node: [0, 1, 2] },
+  v163_ending: { ending: ['freed', 'jailed', 'executed', 'tortured', 'collapsed'] },
+};
+/** Поля-строки и целые числа; со знаком «?» — можно не присылать */
+const TEXT: Record<string, readonly string[]> = {
+  open_terminal: ['id'], terminal_password: ['id', 'password'], terminal_hack: ['id'], terminal_action: ['id', 'actionId'], open_safe: ['id'], safe_code: ['id', 'code'], safe_pick: ['id'],
+  loot_container: ['id'], quest_start: ['questId'], quest_advance: ['questId', 'choice?'], v163_mic_say: ['text'], v163_wallboard_write: ['text'],
+};
+const WHOLE: Record<string, readonly string[]> = { v189_race_bet: ['runnerId', 'chips'], v189_race_sabotage: ['runnerId'], v163_enter_dream: ['capsule?'], v163_guest_help: ['guestNum'] };
+function validCmd(msg: any): boolean {
+  const rule = <T,>(t: Record<string, T>): T | undefined => Object.hasOwn(t, msg.do) ? t[msg.do] : undefined;
+  const all = (list: readonly string[] | undefined, ok: (v: unknown) => boolean) => (list ?? []).every(f => { const v = msg[f.replace('?', '')]; return (v === undefined && f.endsWith('?')) || ok(v); });
+  return Object.entries(rule(ONE_OF) ?? {}).every(([f, ok]) => ok.includes(msg[f])) && all(rule(TEXT), v => typeof v === 'string') && all(rule(WHOLE), v => Number.isSafeInteger(v));
+}
+
 export interface VaultsSave {
   flags: VaultFlags;
   unlockedTerminals: string[];
@@ -204,7 +234,7 @@ export class VaultsController {
 
   /** Главный обработчик сетевых команд клиента ('vaults') */
   on(p: Player, msg: VaultClientCmd): void {
-    if (!msg || typeof msg !== 'object') return;
+    if (!msg || typeof msg !== 'object' || typeof msg.do !== 'string' || !validCmd(msg)) return;
     this.notes.delete(p.id);
 
     switch (msg.do) {
@@ -716,7 +746,8 @@ export class VaultsController {
       this.sync(p.id);
       return;
     }
-    this.v174FilterBlocks = Math.min(3, this.v174FilterBlocks + 1);
+    if (this.v174FilterBlocks >= 3) { this.note(p, 'Фильтр-сердце уже исправно.'); this.sync(p.id); return; }
+    this.v174FilterBlocks += 1;
     if (this.v174FilterBlocks >= 3) {
       this.setFlag('v174_filter_fixed', true);
       this.say('Инженер Остап Гуль', 'Фильтр-сердце снова в зелёной зоне! Чистой воды хватит ещё на сто лет.');
@@ -1013,7 +1044,7 @@ export class VaultsController {
 
   private v163HelpGuest(p: Player, guestNum: number) {
     const guest = VAULT_163.guests12.find(g => g.num === guestNum);
-    if (!guest) return;
+    if (!guest || this.helpedGuests.has(guestNum)) return;
     if (guest.layer === 'vault174' && (p.inv.v174_sych_letter ?? 0) <= 0 && !this.lootedContainers.has('c174_sych_desk')) {
       this.note(p, 'Для Лены Сыч нужно письмо её отца — доктора Мартына Сыча из Убежища 174!');
       this.sync(p.id);

@@ -330,7 +330,9 @@ export class CourtController {
       }
 
       case 'court_reset_board': {
-        const seed = typeof msg.seed === 'number' ? msg.seed : (this.room.worldDay * 131 + Math.floor(this.room.worldTime));
+        // главное дело (L03) и уже открытое с доски сначала доводят до приговора; номер дела выбирает сервер — одно и то же не пересудить
+        if (this.state.phase !== 'done') { this.room.fx.push({ k: 'deny', id: p.id, text: 'Сначала закончите текущее дело' }); return true; }
+        const seed = this.room.worldDay * 1440 + Math.floor(this.room.worldTime); if (seed === this.boardSeed) return true;
         this.boardSeed = seed;
         this.def = generateBoardCase(seed);
         this.state = createCaseState(this.def);

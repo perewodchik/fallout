@@ -34,6 +34,20 @@ function defaultR01Scores(): Record<R01CandidateId, Record<R01VoterGroup['id'], 
   };
 }
 
+/** Развязки заданий: только эти значения, иначе команда не действует */
+const CHOICES: Record<string, Record<string, readonly unknown[]>> = {
+  r03_resolve: { choice: ['return', 'release', 'bravina', 'betray_polyn'] },
+  r04_start: { role: [undefined, 'rod', 'theodolite'] },
+  r05_decide: { choice: ['bravina', 'gumenyuk', 'radio', 'syndicate'] },
+  r06_start: { role: [undefined, 'inspector', 'guide'] },
+  r06_guide: { act: ['forge', 'distract'] },
+  r06_inspect: { act: ['search_cart', 'approve', 'detain', 'bribe'] },
+  r07_toggle: { clauseId: R07_CLAUSES.map(c => c.id) },
+  r07_lobby: { delId: R07_DELEGATIONS.map(d => d.id) },
+  r07_favor: { delId: R07_DELEGATIONS.map(d => d.id) },
+  r07_assault: { choice: ['defend_dam', 'aid_union', 'mutiny', 'force_withdraw'] },
+};
+
 export class UnionController {
   rep = 0;
   bondRate: number = UNION_FACTION.baseRate;
@@ -675,6 +689,7 @@ export class UnionController {
       this.say(grp.leaderName, `Спасибо, ребята! Группа «${grp.name}» запомнит, кто реально помогает (+18 голосов).`);
     } else if (kind === 'dirt') {
       const target = String(payload?.target ?? 'gumenyuk') as R01CandidateId;
+      if (!Object.hasOwn(R01_CANDIDATES, target)) return false;
       if (target === 'bravina' && !p.inv.union_secret_order) { this.deny('union', 'Нужен секретный приказ Совета из сейфа Бравиной'); return false; }
       if (target === 'gumenyuk' && !p.inv.union_assault_plan) { this.deny('union', 'Нужен план штурма Ясного из стола Гуменюка'); return false; }
       for (const g of R01_GROUPS) this.r01.scores[target][g.id] = Math.max(5, this.r01.scores[target][g.id] - 24);
@@ -1252,6 +1267,8 @@ export class UnionController {
       return false;
     }
 
+    if (Object.hasOwn(CHOICES, cmd) && !Object.entries(CHOICES[cmd]).every(([f, ok]) => ok.includes(msg[f]))) return false;
+
     // Открытие/закрытие панели HUD
     if (cmd === 'union_open') {
       this.openTabs.set(p.id, (msg.tab as UnionTab) ?? 'exchange');
@@ -1276,7 +1293,7 @@ export class UnionController {
     if (cmd === 'r02_heist') return this.r02HeistAction(p, msg.step, msg);
 
     // R01
-    if (cmd === 'r01_start') return this.r01Start(p, (msg.candidate as R01CandidateId) ?? 'bravina');
+    if (cmd === 'r01_start') return this.r01Start(p, Object.hasOwn(R01_CANDIDATES, String(msg.candidate)) ? msg.candidate as R01CandidateId : 'bravina');
     if (cmd === 'r01_act') return this.r01Action(p, msg.kind, msg);
 
     // R03

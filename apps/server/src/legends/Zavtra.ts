@@ -7,7 +7,7 @@ import { isBetween, skillValue } from '@db/shared';
 import {
   CASINOS, CASINO_IDS, CHIP_ITEM_ID, CHIP_RATES, RACERS, SEKACH_NPCS, SPORTLOTO_PRICE,
   addCasinoSuspicion, calcRaceOdds, checkCasinoAccess, createBlackjackShoe, createRng, createSekachGame,
-  emptyCasinoRecord, makeGameSeed, playDice, playRoulette, playSlots, playSportloto, recordCasinoResult,
+  emptyCasinoRecord, makeGameSeed, playDice, playRoulette, ROULETTE_BET_KINDS, playSlots, playSportloto, recordCasinoResult,
   resetDailyIfNeeded, settleRaceBet, shoeNeedsReshuffle, shoeTrueCount, simulateRace, startBlackjackRound,
   stepBlackjackRound, stepSekachGame,
   type BlackjackAction, type BlackjackRound, type BlackjackShoe, type CasinoGameId, type CasinoId,
@@ -506,7 +506,7 @@ export class ZavtraController {
     if (!this.takeChipsOrCredit(p, casino, amount, !!msg.credit)) return;
 
     const bet: RouletteBet = {
-      kind: msg.kind ?? 'red',
+      kind: ROULETTE_BET_KINDS.includes(msg.kind) ? msg.kind : 'red',
       amount,
       target: typeof msg.target === 'number' ? msg.target : undefined,
       target2: typeof msg.target2 === 'number' ? msg.target2 : undefined,
@@ -713,7 +713,7 @@ export class ZavtraController {
   // ——— 5. «СЕКАЧ» С ПОВАДКАМИ И ДУЭТОМ (МЕХАНИКА 24, Z04) ———
 
   private cmdSekachStart(p: Player, msg: any) {
-    const npcId = SEKACH_NPCS[String(msg.npcId)] ? String(msg.npcId) : 'erast';
+    const npcId = Object.hasOwn(SEKACH_NPCS, String(msg.npcId)) ? String(msg.npcId) : 'erast';
     const npc = SEKACH_NPCS[npcId];
     const rec = this.recOf(p.id, npc.casino);
     const access = checkCasinoAccess(npc.casino, rec, this.room.worldDay, { disguised: this.isDisguised(p) });
@@ -1062,11 +1062,12 @@ export class ZavtraController {
   }
 
   private cmdZ03StartDebt(_p: Player) {
-    if (this.debtBargu > 0) return;
+    if (this.debtBargu > 0 || this.leg.get('z03_outcome')) return;
     this.addDebt(2000, 'Вы проснулись на вершине «Колеса Обозрения» с распиской на 2 000 жетонов');
   }
 
   private cmdZ03Resolve(p: Player, msg: any) {
+    if (this.debtBargu <= 0) { this.deny(p, 'Это дело уже закрыто'); return; }
     const path = String(msg.path ?? 'expose');
     if (path === 'pay') {
       const owe = Math.max(2000, this.debtBargu);
@@ -1112,6 +1113,7 @@ export class ZavtraController {
   }
 
   private cmdZ05Resolve(p: Player, msg: any) {
+    if (this.leg.get('race_fixed')) { this.deny(p, 'Это дело уже закрыто'); return; }
     const path = String(msg.path ?? 'ally');
     const val = path === 'betray_nina' ? 'nina' : path === 'report_law' ? 'law' : path === 'own_racer' ? 'custom' : 'ally';
     this.leg.set('race_fixed', val);
@@ -1137,10 +1139,10 @@ export class ZavtraController {
     const weaponMap: Record<string, number> = { saw: 20, hammer: 28, flame: 32, salute: 38 };
     const coreMap: Record<string, number> = { std: 10, guide3: 25, reactor: 30 };
     const cardMap: Record<string, number> = { balanced: 10, aggro: 15, acrobat: 24 };
-    const ch = chassisMap[msg.chassis] ? String(msg.chassis) : this.ringRobot.chassis;
-    const wp = weaponMap[msg.weapon] ? String(msg.weapon) : this.ringRobot.weapon;
-    const cr = coreMap[msg.core] ? String(msg.core) : this.ringRobot.core;
-    const cd = cardMap[msg.card] ? String(msg.card) : this.ringRobot.card;
+    const ch = Object.hasOwn(chassisMap, String(msg.chassis)) ? String(msg.chassis) : this.ringRobot.chassis;
+    const wp = Object.hasOwn(weaponMap, String(msg.weapon)) ? String(msg.weapon) : this.ringRobot.weapon;
+    const cr = Object.hasOwn(coreMap, String(msg.core)) ? String(msg.core) : this.ringRobot.core;
+    const cd = Object.hasOwn(cardMap, String(msg.card)) ? String(msg.card) : this.ringRobot.card;
     this.ringRobot = {
       ...this.ringRobot,
       chassis: ch, weapon: wp, core: cr, card: cd,
@@ -1151,6 +1153,7 @@ export class ZavtraController {
   }
 
   private cmdZ06Fight(p: Player, msg: any) {
+    if (this.ringRobot.wonCup || this.leg.get('ring_robot_built') === 'thrown') { this.deny(p, 'Это дело уже закрыто'); return; }
     const throwForGvozd = !!msg.throwForGvozd;
     if (throwForGvozd) {
       this.ringRobot.built = true;
@@ -1187,6 +1190,7 @@ export class ZavtraController {
   }
 
   private cmdZ07Resolve(p: Player, msg: any) {
+    if (this.conZ07.outcome) { this.deny(p, 'Это дело уже закрыто'); return; }
     const path = String(msg.path ?? 'outplay');
     const val = path === 'done' ? 'done' : path === 'foiled' ? 'foiled' : path === 'bravina' ? 'reported' : 'outplayed';
     this.conZ07.outcome = val;
@@ -1207,6 +1211,7 @@ export class ZavtraController {
   }
 
   private cmdZ08Resolve(p: Player, msg: any) {
+    if (this.leg.get('arms_side')) { this.deny(p, 'Это дело уже закрыто'); return; }
     const side = (['everyone', 'raiders', 'union', 'order', 'nobody'].includes(msg.side) ? msg.side : 'nobody');
     this.leg.set('arms_side', side);
     this.room.giveXp(1600, 'Z08: Оружейная палата');
@@ -1242,6 +1247,7 @@ export class ZavtraController {
   }
 
   private cmdZ09Resolve(_p: Player, msg: any) {
+    if (this.crowd.outcome) return;
     const path = ['fed', 'stormed', 'crushed', 'leader_gvozd', 'leader_ada'].includes(msg.path) ? String(msg.path) : 'leader_ada';
     this.crowd.outcome = path;
     this.leg.set('slum_uprising', path);
@@ -1260,6 +1266,7 @@ export class ZavtraController {
   }
 
   private cmdZ10Resolve(p: Player, msg: any) {
+    if (this.leg.get('z10_outcome')) { this.deny(p, 'Это дело уже закрыто'); return; }
     const path = String(msg.path ?? 'charter');
     const freed = path !== 'deal';
     this.leg.setMany({ shop_freed: freed, z10_outcome: path, zavtra_tech_access: true });
@@ -1282,8 +1289,8 @@ export class ZavtraController {
 
   private cmdZ11Board(p: Player, msg: any) {
     const stage = String(msg.stage) as HeistStageId;
-    const stageDef = COSMOS_HEIST_BOARD[stage];
-    if (!stageDef) return;
+    const stageDef = Object.hasOwn(COSMOS_HEIST_BOARD, stage) ? COSMOS_HEIST_BOARD[stage] : null;
+    if (!stageDef || this.heist.outcome) return;
     const opt = stageDef.options.find(o => o.id === msg.optionId);
     if (!opt) return;
     if (opt.needFlag && !this.leg.get(opt.needFlag)) {
@@ -1364,6 +1371,7 @@ export class ZavtraController {
   }
 
   private cmdZ13Climb(p: Player) {
+    if (this.z13.apt58Open) return;
     this.z13.apt58Open = true;
     this.leg.setMany({ z13_apt58_open: true, zavtra_tech_access: true });
     this.room.give(p, { gen_pass_1: 1, luchinsky_jacket: 1, mech_bird: 1 }, 'Квартира 58 Шпиля (Z13)');
@@ -1395,6 +1403,7 @@ export class ZavtraController {
   }
 
   private cmdZ13Core947(p: Player) {
+    if (this.z13.core947Found) return;
     this.z13.core947Found = true;
     this.z13.memoryShocked = true;
     this.blackoutLeftSec = Math.max(this.blackoutLeftSec, 25);

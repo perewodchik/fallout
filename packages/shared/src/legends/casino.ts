@@ -351,6 +351,8 @@ export type RouletteBetKind =
   | 'column'     // колонка 1, 2, 3 (2:1)
   | 'red' | 'black' | 'even' | 'odd' | 'low' | 'high'; // 1:1
 
+export const ROULETTE_BET_KINDS: readonly RouletteBetKind[] = ['straight', 'zero', 'split', 'dozen', 'column', 'red', 'black', 'even', 'odd', 'low', 'high'];
+
 export interface RouletteBet {
   kind: RouletteBetKind;
   amount: number;
