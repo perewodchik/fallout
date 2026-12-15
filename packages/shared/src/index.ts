@@ -27,5 +27,6 @@ export * from './campfire.ts';
 export * from './legends/index.ts';
 export * from './vaults/framework.ts';
 export * from './vaults/vaultsData.ts';
+export * from './vaults/v156.ts';
 export * from './ground.ts';
 export * from './terrain.ts';   // последним: рельеф обходит всё, что построено выше

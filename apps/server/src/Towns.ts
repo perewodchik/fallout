@@ -1,7 +1,7 @@
 // Места пустоши (M6.5): кражи и розыск в поселениях, карманы, замки, клетки на Колесе, колодец желаний, задания старост,
 // торговый обоз на дороге. Данные — packages/shared/src/places.ts; документы — docs/systems/crime.md, docs/locations/*.md
 import { ENEMIES, ES, PS, DWELLERS, TOWNS, POCKETS, PLACE_DIALOGS, PLACE_WILD, WHEEL_GROUPS, SHOPS, CONVOY_PACK, WITNESS, ITEMS, INTERACT, wantedFlag, pocketChance, dwellerOf, levelAt,
-  dwellerPosAt, IZDELIE_BELL_WINDOW, IZDELIE_SCHEDULES, isBetween,
+  dwellerPosAt, IZDELIE_BELL_WINDOW, IZDELIE_SCHEDULES, V156_SCHEDULES, isBetween,
   type Town, type Interactable, type Container } from '@db/shared';
 import type { WorldRoom, Player, Enemy } from './WorldRoom.ts';
 import type { Mission } from './Mission.ts';
@@ -253,6 +253,7 @@ export class Towns {
   }
   endDialog(npc: string, end: string, sp: Player | undefined) {
     const r = this.room, f = this.m.flags;
+    if (end.startsWith('v156_')) { r.vaults.v156DialogEnd(end, sp); return; }   // Убежище 156: исходы разговоров и совета
     switch (end) {
       case 'fine': { const t = (Object.keys(TOWNS) as Town[]).find(t => TOWNS[t].elder === npc); if (t) this.clearWanted(t); r.giveXp(10, 'Уладили дело со старостой'); return; }
       case 'senka_job': f.senka_job = true; this.m.sync(); return;
@@ -334,7 +335,7 @@ export class Towns {
   update() {
     const r = this.room, ps = [...r.players.values()].filter(p => p.state === PS.Ok && levelAt(p.s.x) === 4);
     // Сдвигаем точки взаимодействия жителей с распорядком (Изделие) по часам долины
-    for (const id of Object.keys(IZDELIE_SCHEDULES)) {
+    for (const id of [...Object.keys(IZDELIE_SCHEDULES), ...Object.keys(V156_SCHEDULES)]) {
       const d = DWELLERS.find(x => x.id === id); if (!d) continue;
       const pos = dwellerPosAt(d, r.worldTime);
       const talk = INTERACT.find(i => i.id === `talk_${id}`); if (talk) { talk.x = pos.x; talk.z = pos.z; }

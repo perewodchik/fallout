@@ -1078,17 +1078,10 @@ export function VaultsHud({ state, onCmd }: { state?: MsgVaults | null; onCmd?: 
             {/* Спец-панели убежища */}
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {vid === '156' && (
-                <>
-                  <button className="pbtn" onClick={() => cmd({ do: 'v156_switch_radio' })}>[Подменить бобину: живой эфир DJ Лёни]</button>
-                  {VAULT_156.scouts2237.map(sc => (
-                    <button key={sc.id} className="pbtn" disabled={v.v156.restoredPortraits.includes(sc.id)} onClick={() => cmd({ do: 'v156_restore_portrait', scout: sc.id })}>
-                      {v.v156.restoredPortraits.includes(sc.id) ? `✓ ${sc.name}` : `[Портрет: ${sc.name}]`}
-                    </button>
-                  ))}
-                  <button className="pbtn" onClick={() => cmd({ do: 'v156_council', outcome: 'open' })}>[Совет: Открыть дверь]</button>
-                  <button className="pbtn" onClick={() => cmd({ do: 'v156_council', outcome: 'ksenia' })}>[Совет: Ксения]</button>
-                  <button className="pbtn" onClick={() => cmd({ do: 'v156_council', outcome: 'secret' })}>[Совет: Сохранить тайну]</button>
-                </>
+                <div className="legsub" style={{ margin: 0 }}>
+                  Домофон шипит: «Убежище закрыто. Поверхность заражена. Расходитесь». Терминалы, сейфы и ящики — внутри, рядом с ними; совет собирается за столом в атриуме.
+                  {v.flags.v156_found ? ' Люк в овраге за деревней ведёт в трубу под убежищем.' : ' Говорят, у Митрича в Сухом Ключе есть что рассказать про овраг.'}
+                </div>
               )}
               {vid === '174' && <button className="pbtn" onClick={() => cmd({ do: 'open_airlock174' })}>[ШЛЮЗ, ФИЛЬТР-СЕРДЦЕ И ДЕНЬ СЧЁТА →]</button>}
               {vid === '189' && (
@@ -1100,8 +1093,8 @@ export function VaultsHud({ state, onCmd }: { state?: MsgVaults | null; onCmd?: 
               {vid === '163' && <button className="pbtn" onClick={() => cmd({ do: 'open_dream163' })}>[КАПСУЛЫ СНА «СЛАДКИЙ СОН» И ПУЛЬТ →]</button>}
             </div>
 
-            {/* Терминалы и сейфы */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+            {/* Терминалы и сейфы (в 156 — только на месте, внутри убежища) */}
+            {vid !== '156' && <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
               <div>
                 <div style={{ fontWeight: 700, color: theme.crtColor, marginBottom: 4 }}>ТЕРМИНАЛЫ ({terms.length}):</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -1122,10 +1115,10 @@ export function VaultsHud({ state, onCmd }: { state?: MsgVaults | null; onCmd?: 
                   ))}
                 </div>
               </div>
-            </div>
+            </div>}
 
             {/* Контейнеры (хозяин / тайники по ВОС) */}
-            <div>
+            {vid !== '156' && <div>
               <div style={{ fontWeight: 700, color: theme.crtColor, marginBottom: 4 }}>КОНТЕЙНЕРЫ И ТАЙНИКИ ({containers.length}):</div>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 {containers.map(c => {
@@ -1137,7 +1130,7 @@ export function VaultsHud({ state, onCmd }: { state?: MsgVaults | null; onCmd?: 
                   );
                 })}
               </div>
-            </div>
+            </div>}
 
             {/* Задания убежища */}
             <div>
@@ -1149,7 +1142,7 @@ export function VaultsHud({ state, onCmd }: { state?: MsgVaults | null; onCmd?: 
                   return (
                     <div key={q.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                       <span><b>{done ? '✓ ' : ''}{q.title}</b> — {q.summary}</span>
-                      {!done && (
+                      {!done && (vid !== '156' || !qst) && (
                         <button className="pbtn" onClick={() => cmd({ do: qst?.status === 'active' ? 'quest_advance' : 'quest_start', questId: q.id })}>
                           {qst?.status === 'active' ? `[Этап ${qst.stage}/${q.steps.length} →]` : '[Начать]'}
                         </button>

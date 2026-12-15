@@ -1,7 +1,7 @@
 // Единый серверный контроллер 4 убежищ «Купол-Строя»: 156 «Тихий Эфир», 174 «Долгий Счёт», 189 «Чёт-Нечет» и 163 «Сладкий Сон».
 // Убежище 67 не затрагивается. Обрабатывает команды 'vaults', терминалы с паролями, сейфы «код или Взлом», контейнеры с хозяином и ВОС,
 // задания, парный шлюз 174, Автомат Судьбы и тараканьи бега 189, вход/выход в сон 163, связь слоёв и 5 концовок 163.
-import { ITEMS, skillValue, type FlagValue, type Inv } from '@db/shared';
+import { ITEMS, ENEMIES, DWELLERS, V156, V156_INTERACT, V156_LINKS, dwellerPosAt, isBetween, setV156Doors, skillValue, type FlagValue, type Inv } from '@db/shared';
 import type { Player, WorldRoom } from '../WorldRoom.ts';
 import {
   canSeeStash,
@@ -128,6 +128,12 @@ export class VaultsController {
   // 156
   private restoredPortraits = new Set<string>();
   private councilVotes = new Map<string, V156DoorOutcome>();
+  // Убежище 156 в мире (В1): часы контроллера, засов портрета (кнопка + лампа), «Юры нет у пульта», зеркало флагов в миссию
+  private v156T = 0;
+  private v156Button = -99;
+  private v156Lamp = -99;
+  private v156YuraAway = -99;
+  private v156MirrorT = 0;
 
   // 174
   private v174DaysLeft = VAULT_174.defaultCountdownDays;
@@ -197,19 +203,7 @@ export class VaultsController {
 
   /** Быстрая точка входа из обработчика взаимодействий E для VAULT_INTERACT */
   onInteract(p: Player, interactId: string): boolean {
-    if (interactId === 'vault_156_door') { this.openPanel(p, 'vault_hub', '156'); return true; }
-    if (interactId === 'vault_156_hatch') {
-      const per = p.profile.stats['ВОС'] ?? 5;
-      if (per < 5 && !this.flags.v156_mitrich_hint && !this.flags.v156_found) {
-        this.deny(p, interactId, 'В кустах оврага что-то гудит, но вход не виден (нужно ВОС 5 или подсказка деда Митрича).');
-        return true;
-      }
-      this.setFlag('v156_found', true);
-      this.completeQuest('q156_voices', 'found');
-      this.say('Убежище 156', `${p.name} обнаружил люк тайного хода смотрителя в овраге! Проход в архив 156 открыт.`);
-      this.openPanel(p, 'vault_hub', '156');
-      return true;
-    }
+    if (interactId.startsWith('vault_156_') || interactId === 'v156c_council') return this.v156Interact(p, interactId);
     if (interactId === 'vault_174_door') { this.openPanel(p, 'vault_hub', '174'); return true; }
     if (interactId === 'vault_174_cabin_a') { this.enterAirlockCabin(p, 0); return true; }
     if (interactId === 'vault_174_cabin_b') { this.enterAirlockCabin(p, 1); return true; }
@@ -236,6 +230,7 @@ export class VaultsController {
   on(p: Player, msg: VaultClientCmd): void {
     if (!msg || typeof msg !== 'object' || typeof msg.do !== 'string' || !validCmd(msg)) return;
     this.notes.delete(p.id);
+    if (!this.v156Near(p, msg)) return;
 
     switch (msg.do) {
       case 'open_hub':
@@ -283,13 +278,14 @@ export class VaultsController {
         return;
       // 156
       case 'v156_switch_radio':
-        this.v156SwitchRadio(p);
+        this.v156TryRadio(p);
         return;
       case 'v156_restore_portrait':
-        this.v156RestorePortrait(p, msg.scout);
+        this.v156Board(p, msg.scout);
         return;
       case 'v156_council':
-        this.v156Council(p, msg.outcome);
+        this.note(p, 'Совет созывают у стола в атриуме Убежища 156: положите на стол хотя бы одну улику.');
+        this.sync(p.id);
         return;
       // 174
       case 'open_airlock174':
@@ -385,6 +381,10 @@ export class VaultsController {
 
   /** Тик сервера (вызывается из WorldRoom) */
   step(dt: number): void {
+    // 0. Убежище 156: свои часы и зеркало флагов в миссию (двери, жители, совет)
+    this.v156T += dt;
+    this.v156MirrorT -= dt;
+    if (this.v156MirrorT <= 0) { this.v156MirrorT = 0.5; this.mirror156(); }
     // 1. Синхронизация обратного отсчёта Убежища 174 с часами долины
     if (this.room.worldDay !== this.v174LastDaySynced) {
       const diff = Math.max(0, this.room.worldDay - this.v174LastDaySynced);
@@ -500,11 +500,12 @@ export class VaultsController {
       this.sync(p.id);
       return;
     }
-    if (act.doneFlag) this.setFlag(act.doneFlag as keyof VaultFlags, true);
-    if (act.id === 'live_radio') {
-      this.v156SwitchRadio(p);
+    if (act.id === 'live_radio') {   // живой эфир — только тумблером в радиорубке, при Юре не выйдет
+      this.v156TryRadio(p);
       return;
     }
+    if (act.doneFlag) this.setFlag(act.doneFlag as keyof VaultFlags, true);
+    if (act.id === 'open_archive_door') this.v156PortraitOpened(p);
     this.say(term.name, `${p.name}: выполнено — «${act.label}».`);
     this.note(p, `Выполнено: ${act.label}.`);
     this.sync();
@@ -584,7 +585,10 @@ export class VaultsController {
       this.say(`Убежище ${c.vault}`, `ТРЕВОГА! ${p.name} вскрыл «${c.name}» раньше срока!`);
     } else if (c.owner) {
       this.note(p, `Взято чужое имущество (владелец: ${c.owner}) — будьте осторожны со свидетелями.`);
+      const towns = this.room.mission?.towns;
+      if (c.vault === '156' && towns) { const w = towns.witness(p, 'v156'); if (w) towns.setWanted('v156', w); }
     }
+    if (id === 'c156_reel_crate') this.setFlag('v156_clue_reel', true);
     this.lootedContainers.add(id);
     const loot: Inv = { ...c.fixed };
     if (c.randomTable) this.rollTableInto(loot, c.randomTable);
@@ -611,6 +615,7 @@ export class VaultsController {
   private advanceQuest(p: Player, questId: string, choice?: string) {
     const def = vaultQuestById(questId);
     if (!def) return;
+    if (def.vault === '156') { this.note(p, 'Задания Убежища 156 идут сами: делайте дело внутри убежища.'); this.sync(p.id); return; }
     const st = this.quests[questId] ?? { id: questId, vault: def.vault, stage: 0, status: 'available' as const };
     if (st.status === 'done') return;
     st.status = 'active';
@@ -670,27 +675,223 @@ export class VaultsController {
     this.room.saveAll();
   }
 
-  private v156Council(p: Player, outcome: Exclude<V156DoorOutcome, 'closed'>) {
-    this.councilVotes.set(p.id, outcome);
-    const speech = skillValue(p.profile, 'Красноречие');
-    const bonus = (this.flags.v156_news ? 20 : 0) + (this.flags.v156_portraits ? 20 : 0);
-    if (outcome === 'open' && speech + bonus < 60 && !this.flags.v156_clue_decree) {
-      this.note(p, `Совет сомневается: нужно Красноречие 60 (сейчас ${speech} + бонус ${bonus}) или подлинник «Наказа».`);
-      this.sync(p.id);
-      return;
-    }
+  private v156Council(p: Player | undefined, outcome: Exclude<V156DoorOutcome, 'closed'>) {
+    if (this.flags.v156_door !== 'closed') return;   // совет уже решил
+    if (p) this.councilVotes.set(p.id, outcome);
     this.setFlag('v156_door', outcome);
     this.completeQuest('q156_door', outcome);
     if (outcome === 'open') {
+      this.setFlag('v156_gate_open', true);
       this.say('Убежище 156', 'Гермодверь 156 открыта! Дед Захар выходит первым, а Тамара открывает столовую в Сухом Ключе.');
     } else if (outcome === 'ksenia') {
+      this.setFlag('v156_gate_open', true);
       this.say('Ксения Вершинина', 'Отец ушёл в отставку. Мы будем открывать дверь постепенно — по дню в неделю.');
     } else {
-      this.giveVaultItems(p, { caps: 300 }, 'Смотритель Вершинин');
+      const to = p ?? [...this.room.players.values()][0];
+      if (to) this.giveVaultItems(to, { caps: 300 }, 'Смотритель Вершинин');
       this.say('Платон Вершинин', 'Тайна сохранена. Отряд становится нашим новым торговым связным у люка в овраге (+300 крышек).');
     }
     this.sync();
     this.room.saveAll();
+  }
+
+  // ——— Убежище 156 в мире (В1): точки E, двери, лестницы, эфир, Доска почёта, исходы разговоров ———
+  /** Точка E внутри или у Убежища 156 (точки — vaults/v156.ts) */
+  private v156Interact(p: Player, id: string): boolean {
+    const link = V156_LINKS[id];
+    if (link?.container) { this.tryLootContainer(p, link.container); return true; }
+    if (link?.terminal) { this.openPanel(p, 'terminal', '156', link.terminal); return true; }
+    if (link?.safe) { this.openPanel(p, 'safe', '156', link.safe); return true; }
+    const stair = V156.stairs[id];
+    if (stair) { this.room.mission?.teleport(p, stair.to); return true; }
+    const f = this.flags;
+    switch (id) {
+      case 'vault_156_door': {   // гермодверь снаружи: открыта — внутрь, в шлюз; закрыта — домофон
+        if (this.v156GateOpen()) { this.room.mission?.teleport(p, V156.gateIn); this.note(p, 'Шлюз Убежища 156. Гермоворота открыты.'); this.sync(p.id); }
+        else this.openPanel(p, 'vault_hub', '156');
+        return true;
+      }
+      case 'vault_156_hatch': {
+        const per = p.profile.stats['ВОС'] ?? 5;
+        if (per < 5 && !f.v156_mitrich_hint && !f.v156_found) {
+          this.deny(p, id, 'В кустах оврага что-то гудит, но люка не видно (нужно ВОС 5 или слух от деда Митрича).');
+          return true;
+        }
+        if (!f.v156_found) {
+          this.setFlag('v156_found', true);
+          const q = this.quests.q156_voices; if (q && q.status !== 'done') { q.status = 'active'; q.stage = Math.max(q.stage, 2); }
+          this.say('Убежище 156', `${p.name} нашёл в кустах люк. Снизу пахнет сыростью и… кофе?`);
+        }
+        this.room.mission?.teleport(p, V156.pipeIn);
+        if (!f.v156_bats) {   // гнездо в трубе: летучие мыши вместо кротокрысов (модели кротокрыса пока нет)
+          this.setFlag('v156_bats', true);
+          for (const [x, z] of V156.bats) this.room.spawnAt(ENEMIES.bat, x, z);
+        }
+        this.sync();
+        return true;
+      }
+      case 'vault_156_pipe_hatch': this.room.mission?.teleport(p, V156.ravine); return true;
+      case 'vault_156_exit': this.room.mission?.teleport(p, V156.surfaceDoor); return true;
+      case 'vault_156_vent': this.room.mission?.teleport(p, V156.ventOut); this.note(p, 'Решётка вентшахты поддалась: вы в овраге.'); this.sync(p.id); return true;
+      case 'vault_156_archive_button':
+      case 'vault_156_archive_lamp': {
+        if (f.v156_archive_unlocked) { this.note(p, 'Засов портрета уже снят.'); this.sync(p.id); return true; }
+        if (id === 'vault_156_archive_button') this.v156Button = this.v156T; else this.v156Lamp = this.v156T;
+        const win = this.room.players.size > 1 ? V156.portraitWindow : V156.portraitWindowSolo;
+        if (Math.abs(this.v156Button - this.v156Lamp) <= win) { this.v156PortraitOpened(p); return true; }
+        this.note(p, id === 'vault_156_archive_button' ? 'Щелчок под столом… и тишина. Похоже, нужно одновременно с чем-то ещё.' : 'Зелёная лампа мигнула. Где-то щёлкнуло и стихло.');
+        this.sync(p.id);
+        return true;
+      }
+      case 'vault_156_portrait': {
+        if (f.v156_archive_unlocked) { this.note(p, 'Портрет первого смотрителя повёрнут: проход между архивом и кабинетом открыт.'); this.sync(p.id); }
+        else this.deny(p, id, 'Портрет не поддаётся: засов открывают из архива.');
+        return true;
+      }
+      case 'vault_156_receiver': {
+        if (!f.v156_cloth) { this.setFlag('v156_cloth', true); this.note(p, 'Под тряпкой — живой приёмник. В наушниках: «…это «Волна Пустоши», с вами Кривой Лёня!»'); this.sync(); }
+        else { this.note(p, 'Приёмник шипит «Волной Пустоши». Осталось переключить тумблер эфира атриума.'); this.sync(p.id); }
+        return true;
+      }
+      case 'vault_156_toggle': this.v156TryRadio(p); return true;
+      case 'vault_156_board': this.v156Board(p); return true;
+      case 'vault_156_gate': {
+        if (this.v156GateOpen()) { this.note(p, 'Гермоворота «156» открыты.'); this.sync(p.id); return true; }
+        if (f.v156_door === 'open' || f.v156_door === 'ksenia' || f.v156_door_unlocked) {
+          this.setFlag('v156_gate_open', true);
+          this.say('Убежище 156', 'Гермоворота «156» с воем уходят в стену. Впервые за двести лет.');
+          this.mirror156(); this.sync(); this.room.saveAll();
+        } else this.deny(p, id, 'Пульт заблокирован смотрителем. Открыть ворота может только решение совета.');
+        return true;
+      }
+      case 'vault_156_mirror': return false;   // зеркало парикмахерской — обычная смена причёски
+      case 'vault_156_soil': {
+        if ((p.inv.v156_soil_bag ?? 0) > 0) { this.deny(p, id, 'Мешок уже полон.'); return true; }
+        this.giveVaultItems(p, { v156_soil_bag: 1 }, 'Овраг у люка');
+        this.note(p, 'Живая земля: червяк, корешки, запах дождя. Оля будет счастлива.'); this.sync(p.id);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Гермоворота изнутри открыты (решение совета или пульт) */
+  private v156GateOpen() { const d = this.flags.v156_door; return !!this.flags.v156_gate_open || d === 'open' || d === 'ksenia'; }
+
+  /** Засов портрета снят: проход архив ↔ кабинет, «Голоса из оврага» пройдены */
+  private v156PortraitOpened(p: Player) {
+    this.setFlag('v156_archive_unlocked', true);
+    this.completeQuest('q156_voices', 'found');
+    this.say('Убежище 156', `Засов щёлкнул: портрет первого смотрителя повернулся. ${p.name} — в кабинете Вершинина.`);
+    this.mirror156(); this.sync(); this.room.saveAll();
+  }
+
+  /** «Вечер новостей»: тряпка снята, вечер, Юры нет у пульта (занят разговором с напарником, ушёл к Тамаре или спит) */
+  private v156TryRadio(p: Player) {
+    const f = this.flags;
+    if (f.v156_news) { this.note(p, 'Атриум уже слушает «Волну Пустоши».'); this.sync(p.id); return; }
+    if (!f.v156_cloth) { this.deny(p, 'vault_156_toggle', 'Тумблер переключает эфир на… бобину хрипов. Где-то должен быть живой приёмник.'); return; }
+    if (!isBetween(this.room.worldTime, V156.newsFrom, V156.newsTo)) { this.deny(p, 'vault_156_toggle', `Атриум слушает эфир только вечером (${V156.newsFrom}–${V156.newsTo}). Сейчас там пусто.`); return; }
+    const yura = DWELLERS.find(d => d.id === 'v156_ogarkov')!, at = dwellerPosAt(yura, this.room.worldTime);
+    const dlg = this.room.mission?.dlg;
+    const busy = !!dlg && dlg.npc === 'v156_ogarkov' && dlg.speaker !== p.id;
+    const away = this.v156YuraAway > this.v156T || Math.hypot(at.x - 1145.2, at.z - 9) > 4;
+    if (!busy && !away) { this.deny(p, 'vault_156_toggle', 'Юра хлопает вас по руке: «Эй! Это мой пульт!» Нужно, чтобы кто-то его отвлёк.'); return; }
+    this.v156SwitchRadio(p);
+  }
+
+  /** Доска почёта: вернуть имена тех разведчиков 2237, для кого есть доказательство */
+  private v156Board(p: Player, only?: 'lapina' | 'vetrov' | 'garanin') {
+    const have = (id: string) => [...this.room.players.values()].some(o => (o.inv[id] ?? 0) > 0 && Math.hypot(o.s.x - p.s.x, o.s.z - p.s.z) < 8);
+    const proof: Record<'lapina' | 'vetrov' | 'garanin', boolean> = { lapina: have('v156_scout_badge'), vetrov: have('v156_medcard'), garanin: !!this.flags.v156_clue_2237 };
+    const todo = (Object.keys(proof) as (keyof typeof proof)[]).filter(k => proof[k] && !this.restoredPortraits.has(k) && (!only || only === k));
+    if (!todo.length) {
+      const left = VAULT_156.scouts2237.filter(s => !this.restoredPortraits.has(s.id)).map(s => `${s.name} — ${s.source}`);
+      this.note(p, left.length ? `Пустые рамки. Нужны доказательства: ${left.join('; ')}.` : 'Все три портрета на месте.');
+      this.sync(p.id);
+      return;
+    }
+    for (const k of todo) this.v156RestorePortrait(p, k);
+  }
+
+  /** Исход разговора с жителем 156 (концовки v156_* из V156_DIALOGS, их передаёт Towns.endDialog) */
+  v156DialogEnd(end: string, sp: Player | undefined) {
+    const take = (p: Player, id: string) => { if ((p.inv[id] ?? 0) <= 0) return false; p.inv[id] -= 1; if (p.inv[id] <= 0) delete p.inv[id]; this.room.sendInv(p); return true; };
+    switch (end) {
+      case 'v156_mitrich_hint': {
+        this.setFlag('v156_mitrich_hint', true);
+        const q = this.quests.q156_voices; if (q && q.status === 'available') { q.status = 'active'; q.stage = 1; }
+        break;
+      }
+      case 'v156_ksenia_hint': case 'v156_dymov_ok': case 'v156_zahar_hint': case 'v156_tamara_hint': this.setFlag(end, true); break;
+      case 'v156_yura_away': this.v156YuraAway = this.v156T + V156.yuraAway; this.say('Радист Юра', 'Минутку! Никому не трогать пульт!'); break;
+      case 'v156_medcard':
+        if (sp && !this.flags.v156_medcard_given) { this.setFlag('v156_medcard_given', true); this.giveVaultItems(sp, { v156_medcard: 1 }, 'Доктор Белова'); }
+        break;
+      case 'v156_coffee_give':
+        if (sp && this.quests.q156_coffee?.status !== 'done') {
+          if (!take(sp, 'v156_coffee')) { this.note(sp, 'Кофе у вас нет. Банка «Утро» есть в мешке с мукой у Тамары… или в НЗ смотрителя.'); break; }
+          this.completeQuest('q156_coffee', 'done'); this.applyQuestOutcomeSideEffects(sp, 'q156_coffee', 'done');
+        }
+        break;
+      case 'v156_soil_give':
+        if (sp && this.quests.q156_soil?.status !== 'done') {
+          if (!take(sp, 'v156_soil_bag')) { this.note(sp, 'Мешка земли у вас нет: живая земля — в овраге у люка.'); break; }
+          this.completeQuest('q156_soil', 'bloom'); this.applyQuestOutcomeSideEffects(sp, 'q156_soil', 'bloom');
+          this.say('Садовница Оля', 'Сад зацветёт! Тамара обещала скидку героям.');
+        }
+        break;
+      case 'v156_bullies':
+        if (sp && !this.flags.v156_drawing) { this.setFlag('v156_drawing', true); this.giveVaultItems(sp, { v156_drawing: 1 }, 'Гоша Пестов'); }
+        break;
+      case 'v156_drawing_give':
+        if (sp && this.quests.q156_bullies?.status !== 'done') {
+          take(sp, 'v156_drawing');
+          this.completeQuest('q156_bullies', 'resolved'); this.applyQuestOutcomeSideEffects(sp, 'q156_bullies', 'resolved');
+        }
+        break;
+      case 'v156_council_open': this.v156Council(sp, 'open'); break;
+      case 'v156_council_ksenia': this.v156Council(sp, 'ksenia'); break;
+      case 'v156_council_secret': this.v156Council(sp, 'secret'); break;
+      default: return;
+    }
+    this.mirror156();
+    if (sp) this.sync(sp.id);
+    this.sync();
+    this.room.saveAll();
+  }
+
+  /** Команды панелей для объектов 156: только рядом с самим объектом (ящик, терминал, сейф, тумблер, доска) */
+  private v156Near(p: Player, msg: any): boolean {
+    const near = (x: number, z: number, r = 4) => Math.hypot(p.s.x - x, p.s.z - z) <= r;
+    const pt = (id: string) => V156_INTERACT.find(i => i.id === id)!;
+    const obj = (o: { vault: VaultId; x: number; z: number } | undefined) => !o || o.vault !== '156' || near(o.x, o.z);
+    switch (msg.do) {
+      case 'open_terminal': case 'terminal_password': case 'terminal_hack': case 'terminal_action': return obj(vaultTerminalById(msg.id));
+      case 'open_safe': case 'safe_code': case 'safe_pick': return obj(vaultSafeById(msg.id));
+      case 'loot_container': return obj(vaultContainerById(msg.id));
+      case 'v156_switch_radio': { const t = pt('vault_156_toggle'); return near(t.x, t.z); }
+      case 'v156_restore_portrait': { const b = pt('vault_156_board'); return near(b.x, b.z, 5); }
+    }
+    return true;
+  }
+
+  /** Флаги 156 → флаги миссии (видны клиенту: двери, жители show/gone, реплики needFlag, точка совета) */
+  mirror156() {
+    const m = this.room.mission, f = this.flags; if (!m) return;
+    const door = f.v156_door, gate = this.v156GateOpen();
+    const want: Record<string, boolean> = {};
+    for (const [k, v] of Object.entries(f)) if (k.startsWith('v156_') && typeof v === 'boolean') want[k] = v;
+    Object.assign(want, {
+      v156_door_open: door === 'open', v156_door_ksenia: door === 'ksenia', v156_door_secret: door === 'secret',
+      v156_gate_open: gate, v156_portrait_open: !!f.v156_archive_unlocked,
+      v156_evidence: !!(f.v156_clue_decree || f.v156_clue_reel || f.v156_clue_2237) && door === 'closed',
+      v156_drawing_held: !!f.v156_drawing && this.quests.q156_bullies?.status !== 'done',
+    });
+    setV156Doors(!!f.v156_archive_unlocked, gate);
+    if (Object.entries(want).every(([k, v]) => !!m.flags[k] === v)) return;   // миссию могли сбросить — сверяем с её флагами, а не с прошлым разом
+    for (const [k, v] of Object.entries(want)) { if (v) m.flags[k] = true; else delete m.flags[k]; }
+    m.sync();
   }
 
   // ——— Убежище 174: Шлюз на 2 кабины, ремонт фильтра вдвоём, День Счёта, Ярус «Д» ———
@@ -1408,6 +1609,7 @@ export class VaultsController {
     if (d.v163Stress === 0 || d.v163Stress === 1 || d.v163Stress === 2 || d.v163Stress === 3) this.flags.v163_stress = d.v163Stress;
     // По спецификации 163: при загрузке сохранения все просыпаются в капсулах (keep-флаги сохранены)
     this.dreamers.clear();
+    this.mirror156();
     this.sync();
   }
 

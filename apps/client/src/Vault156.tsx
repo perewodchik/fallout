@@ -1,0 +1,214 @@
+// Убежище 156 «Тихий Эфир» (уровень 6, x 1100–1350): вид. Столкновения, помещения, точки E и жители — packages/shared/src/vaults/v156.ts.
+// Ярус 1: труба тайного хода, архив, кабинет и радиорубка смотрителя, атриум с кафе и Доской почёта, пост охраны, шлюз с гермоворотами.
+// Ярус 2: жилые блоки, класс, медотсек, сад, парикмахерская, клуб, спортзал, покои смотрителя. Ярус 3: реактор, водоочистка, мастерская, склад, техтоннель.
+// Палитра «Тихого Эфира»: бирюзовый низ стен, песочный верх, оранжевые полосы; лампы тёплые. Мебель — процедурные коробки (моделей пока нет).
+import { useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import * as THREE from 'three';
+import { NPCS, V156, V156_BOXES, ROOMS2, ROOMS3, ceil156, levelAt, setV156Doors, type Box, type Room156 } from '@db/shared';
+import { net } from './net';
+import { Build, M, Static, Stencil, Screen, Poster, doorway, tube, wall, wallsIn, type Mat, type Style, type V3 } from './Vault';
+import { SNpc } from './Surface';
+import { useVaultsState } from './VaultsExtra';
+
+const noRay = () => {};
+const FONT = 'Oswald, Bahnschrift, Arial Narrow, sans-serif';
+const S156: Style = { h: 4.4, low: 'teal', up: 'sand', rib: 2.4, dado: 1.2, door: 2.6 };
+const PIPE: Style = { h: 4.4, low: 'concrete', up: 'concrete', rib: 2.4, dado: 0.4, door: 3 };
+let seed = 156; const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+function canvas(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')!);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+
+/** Полы и потолки: [x0, x1, z0, z1, материал пола] (потолок — по ceil156) */
+type Rect = [number, number, number, number, Mat];
+const room = (r: Room156, m: Mat): Rect => [r.x0, r.x1, r.side === 'n' ? r.z : 2, r.side === 'n' ? -2 : r.z, m];
+const floorOf = (id: string): Mat => id === 'reactor' || id === 'water' || id === 'shop' || id === 'store' || id === 'tunnel' ? 'floorTech' : id === 'garden' ? 'concrete' : id === 'club' || id === 'suite' || /^[abv]\d$/.test(id) ? 'wood' : 'tile';
+const RECTS: Rect[] = [
+  [1100, 1131, -1.6, 1.6, 'concrete'], [1131, 1142, -5, 5, 'wood'], [1142, 1154, -5, 5, 'wood'], [1142, 1154, 5, 11, 'floorTech'],
+  [1154, 1182, -12, 12, 'tile'], [1165, 1171, 12, 16, 'floorTech'], [1182, 1194, -6, 6, 'floorTech'], [1194, 1205, -3, 3, 'grate'],
+  [1214, 1292, -2, 2, 'tile'], ...ROOMS2.map(r => room(r, floorOf(r.id))),
+  [1305, 1345, -2, 2, 'floorTech'], ...ROOMS3.map(r => room(r, floorOf(r.id))),
+];
+/** Проёмы: x, z, ширина, вдоль чего стена */
+const DOORS: [number, number, number, 'x' | 'z'][] = [
+  [1131, 0, 2.7, 'z'], [1154, 0, 2.2, 'z'], [1154, 8, 1.6, 'z'], [1168, 12, 5.5, 'x'], [1182, 0, 3, 'z'], [1194, 0, 2.4, 'z'],
+  ...[...ROOMS2, ...ROOMS3].map(r => [r.door, r.side === 'n' ? -2 : 2, r.id === 'garden' || r.id === 'club' || r.id === 'reactor' ? 2.6 : 1.8, 'x'] as [number, number, number, 'x']),
+];
+/** Лестницы: проём на грани стены (x, z), стена вдоль axis, dir — куда «вглубь» от игрока, down — вниз */
+const STAIRS: [number, number, 'x' | 'z', 1 | -1, boolean][] = [[1168, 15.75, 'x', 1, true], [1214.25, 0, 'z', -1, false], [1291.75, 0, 'z', 1, true], [1305.25, 0, 'z', -1, false]];
+/** Лампы под потолком (плафоны); свет — lights.tsx LEVELS[6.x] */
+const TUBES: [number, number, boolean?][] = [[1110, 0], [1124, 0], [1136.5, 0], [1148, 0], [1148, 8], [1161, -6], [1175, -6], [1161, 6], [1175, 6], [1188, 0], [1199, 0],
+  ...[1220, 1233, 1246, 1259, 1272, 1285].map(x => [x, 0] as [number, number]), ...ROOMS2.map(r => [(r.x0 + r.x1) / 2, (r.z + Math.sign(r.z) * 2) / 2] as [number, number]),
+  ...[1310, 1325, 1340].map(x => [x, 0] as [number, number]), ...ROOMS3.map(r => [(r.x0 + r.x1) / 2, (r.z + Math.sign(r.z) * 2) / 2] as [number, number])];
+
+const ceilOver = (b: Box) => { const X = b.w >= b.d, o = 0.7; return Math.max(ceil156(b.x + (X ? 0 : o), b.z + (X ? o : 0)), ceil156(b.x - (X ? 0 : o), b.z - (X ? o : 0))); };
+
+function furniture(b: Build, f: Box) {
+  const { x, z, w, d, h } = f, top = (m: Mat) => b.box(m, x, h - 0.03, z, w + 0.06, 0.06, d + 0.06);
+  switch (f.kind) {
+    case 'desk': b.box('wood', x, (h - 0.06) / 2, z, w - 0.12, h - 0.06, d - 0.12); top('dark'); b.box('orange', x, 0.12, z, w - 0.1, 0.06, d - 0.1); break;
+    case 'locker': b.box('teal', x, h / 2, z, w, h, d); for (let i = 0, n = Math.max(1, Math.round(Math.max(w, d) / 0.6)); i < n; i++) { const a = -0.5 + (i + 0.5) / n, X = w >= d; b.box('rib', x + (X ? a * w : 0), h / 2, z + (X ? 0 : a * d), X ? 0.03 : d + 0.02, h - 0.1, X ? d + 0.02 : 0.03); } b.box('orange', x, h - 0.1, z, w + 0.02, 0.06, d + 0.02); break;
+    case 'safe': b.box('dark', x, h / 2, z, w, h, d); b.cyl('steel', x, h * 0.6, z + d / 2 + 0.02, 0.12, 0.04, [Math.PI / 2, 0, 0]); break;
+    case 'terminal': b.box('tech', x, h / 2, z, w, h, d); b.box('black', x, h * 0.75, z, w * 0.8, h * 0.3, d + 0.02); break;
+    case 'tape': b.box('tech', x, h / 2, z, w, h, d); for (let i = 0; i < Math.floor(w / 0.9); i++) for (const y of [1.4, 1.75]) b.cyl('black', x - w / 2 + 0.45 + i * 0.9, y, z - d / 2 - 0.01, 0.15, 0.03, [Math.PI / 2, 0, 0], 0.15, 20); break;
+    case 'console': b.box('tech', x, h / 2, z, w, h, d); b.box('dark', x + 0.2, h + 0.08, z, 0.5, 0.06, d - 0.1, [0, 0, 0.35]); for (let i = 0; i < 10; i++) b.box(i % 4 ? 'white' : 'orange', x + 0.2, h + 0.13, z - d / 2 + 0.25 + i * (d - 0.5) / 9, 0.05, 0.04, 0.05); break;
+    case 'bench2': b.box('wood', x, h, z, w, 0.06, d); for (const k of [-0.42, 0.42]) b.box('rib', x + k * w, h / 2, z, 0.06, h, d - 0.06); break;
+    case 'board': b.box('wood', x, h / 2 + 0.4, z, w, h - 0.8, d); break;
+    case 'pillar': b.box('teal', x, 3.25, z, w, 6.5, d); b.box('slab', x, 0.5, z, w + 0.3, 1, d + 0.3); b.box('orange', x, 1.06, z, w + 0.28, 0.1, d + 0.28); b.box('rib', x, 6.3, z, w + 0.4, 0.4, d + 0.4); break;
+    case 'bed': b.box('rib', x, h * 0.35, z, w, h * 0.7, d); b.box('cloth', x, h * 0.75, z, w - 0.08, 0.16, d - 0.1); b.box('white', x, h * 0.8, z - Math.sign(z) * (d / 2 - 0.3), w - 0.2, 0.12, 0.4); if (h > 1) { b.box('cloth', x, h, z, w - 0.08, 0.14, d - 0.1); for (const s of [-1, 1]) b.box('rib', x + s * w / 2, h / 2 + 0.1, z, 0.06, h + 0.2, d); } break;
+    case 'crate': if (Math.abs(z) > 4 && x > 1250 && x < 1262) { b.box('green', x, h / 2, z, w, h, d); b.box('soil', x, h - 0.04, z, w - 0.12, 0.08, d - 0.12); for (let k = 0; k < 30; k++) { const px = x - w / 2 + 0.15 + rnd() * (w - 0.3), pz = z - d / 2 + 0.15 + rnd() * (d - 0.3), hh = 0.15 + rnd() * 0.3; b.box('leaf', px, h + hh / 2, pz, 0.14, hh, 0.004, [rnd() * 0.6 - 0.3, rnd() * 3, 0]); } b.box('grow', x, 2.3, z, w * 0.8, 0.04, d * 0.9); } else b.box('crateBox', x, h / 2, z, w, h, d); break;
+    case 'frame': b.box('rib', x, h / 2, z, w, 0.08, d); for (const s of [-1, 1]) b.box('steel', x + s * (w / 2 - 0.05), h / 2, z, 0.08, h, 0.08); b.box('steel', x, h - 0.04, z, w, 0.08, 0.08); b.box('black', x, 0.5, z, w * 0.7, 0.2, d * 0.7); break;
+    case 'reactor': b.cyl('teal', x, 0.6, z, w / 2, 1.2, undefined, w / 2 + 0.1, 28); b.cyl('rib', x, 3.2, z, w / 2 - 0.4, 4, undefined, w / 2 - 0.4, 28); b.cyl('orange', x, 1.3, z, w / 2 + 0.02, 0.12, undefined, w / 2 + 0.02, 28); b.cyl('rib', x, 5.4, z, w / 2, 0.6, undefined, w / 2, 28); break;
+    case 'tank': b.cyl('pipe', x, h / 2, z, w / 2, h, undefined, w / 2, 20); b.cyl('orange', x, h * 0.7, z, w / 2 + 0.02, 0.1, undefined, w / 2 + 0.02, 20); break;
+    case 'vent': b.box('rib', x, h / 2, z, w, h, d); b.box('grate', x, h / 2, z - d / 2 - 0.01, w - 0.2, h - 0.2, 0.02, undefined, 0.5); break;
+    default: b.box('tech', x, h / 2, z, w, h, d);
+  }
+}
+
+function make156(b: Build) {
+  for (const w of wallsIn(w => w.x >= 1099 && w.x < 1500)) wall(b, w, w.x < 1131 ? PIPE : { ...S156, h: ceilOver(w) });
+  for (const [x, z, w, axis] of DOORS) doorway(b, x, z, w, axis, { ...S156, h: Math.max(ceil156(x + 0.6, z + 0.6), ceil156(x - 0.6, z - 0.6)) });
+  for (const [x0, x1, z0, z1, m] of RECTS) {
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, h = ceil156(cx, cz);
+    b.box(m, cx, -0.05, cz, x1 - x0 + 0.5, 0.1, z1 - z0 + 0.5, undefined, m === 'wood' ? 1.4 : 1.2); b.box('ceil', cx, h + 0.08, cz, x1 - x0 + 0.5, 0.16, z1 - z0 + 0.5);
+  }
+  for (const f of V156_BOXES) if (f.kind !== 'wall') furniture(b, f);
+  for (const [x, z] of TUBES) tube(b, x, ceil156(x, z) - 0.1, z, 1.4, Math.abs(z) < 3);
+  // труба тайного хода: бетонные кольца, лужи, скобы-лестница к люку
+  for (let x = 1102; x < 1131; x += 2.4) { b.box('rib', x, 2.2, -1.42, 0.3, 4.4, 0.2); b.box('rib', x, 2.2, 1.42, 0.3, 4.4, 0.2); b.box('rib', x, 4.25, 0, 0.3, 0.3, 3.2); }
+  for (let y = 0.5; y < 4.2; y += 0.42) b.box('steel', 1100.35, y, 0, 0.06, 0.05, 0.8); b.cyl('dark', 1101.2, 4.4, 0, 0.6, 0.1); b.box('glass', 1112, 0.005, 0.3, 2.4, 0.01, 1.4); b.pipe('rust', 1100.4, -1.2, 1131, -1.2, 3.6, 0.12);
+  // архив: стол с зелёной лампой, папки
+  b.cyl('green', 1137, 0.95, 3.0, 0.16, 0.2, undefined, 0.05); b.cyl('dark', 1137, 0.84, 3.0, 0.1, 0.04);
+  for (let i = 0; i < 24; i++) b.box((['cream', 'teal', 'orange', 'white'] as Mat[])[i % 4], 1132.4 + (i % 8) * 0.32, 0.5 + Math.floor(i / 8) * 0.7, -4.15, 0.22, 0.5, 0.36);
+  // кабинет: ковёр, кресло, аквариум
+  b.box('red', 1148.6, 0.006, -0.6, 4.6, 0.012, 3.2); b.box('leather', 1148.6, 0.5, -3.2, 0.8, 1.0, 0.7); b.box('glass', 1146, 1.4, 4.4, 1.9, 0.6, 0.5); b.box('cold', 1146, 1.12, 4.4, 1.8, 0.04, 0.45);
+  // атриум: эмблема на полу, кафе (кофемашина, витрина), столики-табуреты, лестничная клетка
+  b.cyl('teal', 1168, 0.004, 0, 4.2, 0.008, undefined, 4.2, 64); b.add('orange', new THREE.RingGeometry(4.2, 4.45, 72), [1168, 0.012, 0], [-Math.PI / 2, 0, 0]);
+  b.box('steel', 1156, 1.35, 8.5, 0.5, 0.6, 0.4); b.box('glass', 1158, 1.3, 8.2, 1.4, 0.5, 0.3); b.box('teal', 1157, 2.8, 11.7, 4.2, 0.5, 0.4); b.box('dark', 1155.2, 1, 11.4, 0.9, 2, 0.7);
+  for (const [x, z] of [[1161, 5.6], [1164.4, 8.6]]) for (const [dx, dz] of [[0.9, 0], [-0.9, 0], [0, 0.9]]) { b.cyl('rib', x + dx, 0.25, z + dz, 0.04, 0.5); b.cyl('orange', x + dx, 0.5, z + dz, 0.2, 0.05, undefined, 0.2, 16); }
+  for (let i = 0; i < 10; i++) b.box('steel', 1168, 0.12 - i * 0.0001 + 0.0001, 12.6 + i * 0.32, 5.6, 0.04, 0.3); b.box('black', 1168, -0.5, 15.2, 5.8, 0.05, 1.6);
+  // пост охраны: решётка оружейной, мониторы дежурного; шлюз: разметка и душ
+  for (let k = 0; k < 9; k++) b.box('steel', 1184.4 + k * 0.4, 1.1, -5.12, 0.04, 2.2, 0.04); b.box('hazard', 1199, 0.01, 0, 3.6, 0.02, 0.5);
+  b.cyl('steel', 1196, 2.6, -2.4, 0.03, 0.6); b.cyl('rib', 1196, 2.3, -2.4, 0.18, 0.06, undefined, 0.1);
+  // жилой ярус: двери-шторки, коврики; сад — фитолампы; клуб — экран; класс — доска мелом
+  for (const r of ROOMS2) b.box('orange', r.door, 0.008, r.side === 'n' ? -2.8 : 2.8, 1.4, 0.016, 0.9);
+  // лестницы между ярусами: проём в торцевой стене, за ним уходящие в темноту ступени
+  for (const [x, z, axis, dir, down] of STAIRS) {
+    const X = axis === 'x', B = (m: Mat, a: number, y: number, depth: number, w: number, h: number, d: number) => b.box(m, x + (X ? a : depth), y, z + (X ? depth : a), X ? w : d, h, X ? d : w);
+    B('black', 0, 1.3, dir * 0.27, 2.2, 2.6, 0.02); B('hazard', 0, 2.68, dir * 0.28, 2.5, 0.16, 0.04); for (const k of [-1.18, 1.18]) B('hazard', k, 1.3, dir * 0.28, 0.14, 2.6, 0.04);
+    for (let i = 0; i < 5; i++) B('steel', 0, down ? 0.02 - i * 0.22 : 0.12 + i * 0.22, dir * (0.45 + i * 0.3) - dir * 0.6, 2, 0.06, 0.3);
+  }
+  // технический ярус: трубы под потолком, пульт реактора, цистерны водоочистки связаны трубами
+  b.pipe('pipe', 1305, -1.4, 1345, -1.4, 3.8, 0.14); b.pipe('copper', 1305, 1.5, 1345, 1.5, 3.6, 0.08); b.pipe('orange', 1328, -6.5, 1332.5, -6.5, 2.6, 0.09);
+  b.pipe('pipe', 1214, -1.6, 1292, -1.6, 3.9, 0.1); b.pipe('copper', 1154, -11.6, 1182, -11.6, 6, 0.08);
+}
+
+/** Поворотный портрет первого смотрителя (тайная дверь архива): открыт — повёрнут ребром */
+function Portrait() {
+  const g = useRef<THREE.Group>(null!), k = useRef(0);
+  const map = useMemo(() => canvas(256, 480, c => {
+    c.fillStyle = '#3a2a18'; c.fillRect(0, 0, 256, 480); c.fillStyle = '#c9a227'; c.fillRect(10, 10, 236, 460); c.fillStyle = '#2b3236'; c.fillRect(26, 26, 204, 380);
+    c.fillStyle = '#1f5a66'; c.beginPath(); c.ellipse(128, 300, 80, 110, 0, Math.PI, 0); c.fill(); c.fillRect(48, 300, 160, 106);
+    c.fillStyle = '#d8b48a'; c.beginPath(); c.ellipse(128, 170, 52, 64, 0, 0, 7); c.fill(); c.fillStyle = '#5a5a5a'; c.beginPath(); c.ellipse(128, 120, 54, 26, 0, Math.PI, 0); c.fill();
+    c.fillStyle = '#2b2018'; for (const x of [108, 148]) { c.beginPath(); c.arc(x, 168, 5, 0, 7); c.fill(); } c.fillRect(112, 204, 32, 4); c.fillStyle = '#e88234'; c.fillRect(110, 250, 36, 60);
+    c.fillStyle = '#c9a227'; c.textAlign = 'center'; c.font = `700 26px ${FONT}`; c.fillText('ПЕРВЫЙ СМОТРИТЕЛЬ', 128, 440); c.font = `500 18px ${FONT}`; c.fillText('«ТИШИНА — ЭТО ПОРЯДОК»', 128, 462);
+  }), []);
+  useFrame((_, dt) => { const open = net.quest.flags.v156_portrait_open ? 1 : 0; k.current += (open - k.current) * (1 - Math.exp(-dt * 3)); g.current.rotation.y = k.current * Math.PI / 2; });
+  return <group ref={g} position={[1142, 0, 0]}>
+    <mesh position={[0, 1.5, 0]} material={M().wood} raycast={noRay}><boxGeometry args={[0.22, 3, 1.6]} /></mesh>
+    {[1, -1].map(s => <mesh key={s} position={[s * 0.115, 1.6, 0]} rotation-y={s * Math.PI / 2} raycast={noRay}><planeGeometry args={[1.4, 2.6]} /><meshStandardMaterial map={map} roughness={0.7} /></mesh>)}
+  </group>;
+}
+/** Гермоворота «156»: шестерёнка откатывается в стену (на юг) */
+function Gate() {
+  const g = useRef<THREE.Group>(null!), k = useRef(0);
+  useFrame((_, dt) => { const open = net.quest.flags.v156_gate_open ? 1 : 0; k.current += (open - k.current) * (1 - Math.exp(-dt * 0.8)); g.current.position.z = k.current * 3.8; g.current.rotation.x = -k.current * Math.PI * 1.2; });
+  return <group position={[1202, 2.1, 0]}><group ref={g}>
+    <mesh rotation-z={Math.PI / 2} material={M().doorLeaf} raycast={noRay}><cylinderGeometry args={[2, 2, 0.55, 12]} /></mesh>
+    <mesh position-x={-0.3} rotation-z={Math.PI / 2} material={M().orange} raycast={noRay}><cylinderGeometry args={[1.3, 1.3, 0.04, 12]} /></mesh>
+    <mesh position-x={-0.33} rotation-y={-Math.PI / 2} raycast={noRay}><planeGeometry args={[1.4, 0.7]} /><meshStandardMaterial map={useMemo(() => canvas(256, 128, c => { c.fillStyle = '#1f5a66'; c.fillRect(0, 0, 256, 128); c.fillStyle = '#ffd7a3'; c.textAlign = 'center'; c.font = `700 96px ${FONT}`; c.fillText('156', 128, 100); }), [])} /></mesh>
+  </group></group>;
+}
+/** Доска почёта: двенадцать рамок, три — пустые, пока их не вернут */
+function Board() {
+  const v = useVaultsState(), restored = v?.v156.restoredPortraits ?? [], key = restored.slice().sort().join(',');
+  const map = useMemo(() => canvas(1024, 440, c => {
+    c.fillStyle = '#5a3a22'; c.fillRect(0, 0, 1024, 440); c.fillStyle = '#e88234'; c.textAlign = 'center'; c.font = `700 52px ${FONT}`; c.fillText('ДОСКА ПОЧЁТА · УБЕЖИЩЕ 156', 512, 60);
+    const empty = ['lapina', 'vetrov', 'garanin'].map(id => !key.split(',').includes(id));
+    for (let i = 0; i < 12; i++) {
+      const x = 40 + (i % 6) * 162, y = 90 + Math.floor(i / 6) * 170, hole = i === 3 ? empty[0] : i === 7 ? empty[1] : i === 10 ? empty[2] : false;
+      c.fillStyle = '#c9a227'; c.fillRect(x, y, 136, 150); c.fillStyle = hole ? '#111' : '#d9cfb8'; c.fillRect(x + 8, y + 8, 120, 134);
+      if (!hole) { c.fillStyle = '#1f5a66'; c.beginPath(); c.ellipse(x + 68, y + 130, 46, 40, 0, Math.PI, 0); c.fill(); c.fillStyle = '#d8b48a'; c.beginPath(); c.arc(x + 68, y + 62, 26, 0, 7); c.fill(); }
+      else { c.strokeStyle = '#444'; c.lineWidth = 2; c.strokeRect(x + 20, y + 20, 96, 110); }
+    }
+  }), [key]);
+  return <mesh position={[1168, 1.7, -11.44]} raycast={noRay}><planeGeometry args={[5.8, 2.5]} /><meshStandardMaterial map={map} roughness={0.8} /></mesh>;
+}
+/** Лампа «ЭФИР» над пультом радиорубки и динамики атриума: горят, пока идёт живой эфир */
+function OnAir() {
+  const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#102010', emissive: '#40ff70', emissiveIntensity: 0 }), []);
+  useFrame(({ clock }) => { mat.emissiveIntensity = net.quest.flags.v156_news ? 1.6 + Math.sin(clock.elapsedTime * 4) * 0.4 : 0.05; });
+  return <>{[[1144.3, 2.4, 7.6], [1168, 5.8, -11.3], [1155, 5.4, 0]].map((p, i) => <mesh key={i} position={p as V3} material={mat} raycast={noRay}><boxGeometry args={i ? [0.9, 0.3, 0.12] : [0.6, 0.2, 0.6]} /></mesh>)}</>;
+}
+/** Невидимые простые коробки для лучей камеры и выстрелов (как Colliders в Vault.tsx) */
+function Colliders156() {
+  const ms = useMemo(() => {
+    const mat = new THREE.MeshBasicMaterial({ visible: false }), add = (x: number, y: number, z: number, w: number, h: number, d: number) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.updateMatrixWorld(); return m; };
+    const out = V156_BOXES.map(b => add(b.x, Math.min(b.h, 6.5) / 2, b.z, b.w, Math.min(b.h, 6.5), b.d));
+    for (const [x0, x1, z0, z1] of RECTS) { const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; out.push(add(cx, ceil156(cx, cz) + 0.1, cz, x1 - x0 + 0.5, 0.2, z1 - z0 + 0.5), add(cx, -0.1, cz, x1 - x0 + 0.5, 0.2, z1 - z0 + 0.5)); }
+    return out;
+  }, []);
+  return <group name="colliders156">{ms.map((m, i) => <primitive key={i} object={m} />)}</group>;
+}
+/** Жители 156: только с уровня 6 (вышедшие наружу — Surface) */
+function Dwellers156() {
+  const list = useMemo(() => NPCS.filter(n => n.look && levelAt(n.x) === 6), []);
+  return <>{list.map(n => <Gate156Npc key={n.id} id={n.id} />)}</>;
+}
+function Gate156Npc({ id }: { id: string }) {
+  const n = NPCS.find(x => x.id === id)!, g = useRef<THREE.Group>(null!);
+  useFrame(() => { const f = net.quest.flags; g.current.visible = (!n.show || !!f[n.show]) && (!n.gone || !f[n.gone]); });
+  return <group ref={g}><SNpc n={n} /></group>;
+}
+
+/** Всё Убежище 156 (внутри OnLevel 6): заодно держит столкновения портрета и ворот в такт флагам */
+export function Vault156() {
+  useFrame(() => { const f = net.quest.flags; setV156Doors(!!f.v156_portrait_open, !!f.v156_gate_open); });
+  const tier = useRef<THREE.Group[]>([]);
+  useFrame(() => { const t = V156.tier(net.me.x); tier.current.forEach((g, i) => { if (g) g.visible = i + 1 === t; }); });
+  return <group name="vault156">
+    <Static make={make156} top={4.4} />
+    <Colliders156 />
+    <group ref={g => { if (g) tier.current[0] = g; }}>
+      <Portrait /><Gate /><Board /><OnAir />
+      <Stencil text="156" pos={[1168, 0.03, 0]} w={3} h={2.2} color="#e88234" />
+      <Stencil text="ТИШИНА — ЭТО ПОРЯДОК" pos={[1168, 5.2, 11.72]} rot={[0, Math.PI, 0]} w={8} h={0.8} color="#e88234" />
+      <Stencil text="ЖИЛОЙ ЯРУС ↓" pos={[1168, 3.0, 11.7]} rot={[0, Math.PI, 0]} w={3} h={0.5} color="#ffd7a3" />
+      <Stencil text="ПОСТ · ШЛЮЗ" pos={[1179.5, 0.03, 0]} rot={[-Math.PI / 2, 0, -Math.PI / 2]} w={2.6} h={0.5} arrow={1} />
+      <Stencil text="КАБИНЕТ СМОТРИТЕЛЯ" pos={[1154.3, 3, 0]} rot={[0, Math.PI / 2, 0]} w={3} h={0.4} color="#ffd7a3" />
+      <Stencil text="РАДИОРУБКА" pos={[1154.3, 2.4, 8]} rot={[0, Math.PI / 2, 0]} w={1.8} h={0.36} color="#ffd7a3" />
+      <Stencil text="АРХИВ" pos={[1131.3, 3.6, 0]} rot={[0, Math.PI / 2, 0]} w={1.4} h={0.4} color="#c9bfa6" />
+      <Screen pos={[1144.82, 1.25, 7.6]} rot={[0, Math.PI / 2, -0.3]} w={0.7} h={0.4} kind={1} color="#7fffb0" />
+      <Poster pos={[1181.7, 2.2, -8]} rot={-Math.PI / 2} kind={2} s={1.3} /><Poster pos={[1154.3, 2.2, -8]} rot={Math.PI / 2} kind={0} s={1.3} />
+    </group>
+    <group ref={g => { if (g) tier.current[1] = g; }}>
+      {ROOMS2.map(r => <Stencil key={r.id} text={r.name.toUpperCase()} pos={[r.door, 3.05, r.side === 'n' ? -1.72 : 1.72]} rot={[0, r.side === 'n' ? 0 : Math.PI, 0]} w={Math.min(5, 0.42 * r.name.length)} h={0.42} color="#ffd7a3" />)}
+      <Stencil text="АТРИУМ ↑" pos={[1215.6, 0.03, 0]} rot={[-Math.PI / 2, 0, Math.PI / 2]} w={2} h={0.5} />
+      <Stencil text="ТЕХЯРУС ↓" pos={[1290.6, 0.03, 0]} rot={[-Math.PI / 2, 0, -Math.PI / 2]} w={2} h={0.5} />
+      <Poster pos={[1238, 2.2, -2.27]} kind={1} s={1.1} /><Poster pos={[1266, 2.2, 2.27]} rot={Math.PI} kind={3} s={1.1} />
+    </group>
+    <group ref={g => { if (g) tier.current[2] = g; }}>
+      {ROOMS3.map(r => <Stencil key={r.id} text={r.name.toUpperCase()} pos={[r.door, 3.05, r.side === 'n' ? -1.72 : 1.72]} rot={[0, r.side === 'n' ? 0 : Math.PI, 0]} w={Math.min(5, 0.42 * r.name.length)} h={0.42} color="#ffd7a3" />)}
+      <Stencil text="ЖИЛОЙ ЯРУС ↑" pos={[1306.6, 0.03, 0]} rot={[-Math.PI / 2, 0, Math.PI / 2]} w={2.4} h={0.5} />
+      <ReactorGlow />
+    </group>
+    <Dwellers156 />
+  </group>;
+}
+function ReactorGlow() {
+  const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#0a2a30', emissive: '#4fe0d0', emissiveIntensity: 1.6 }), []);
+  useFrame(({ clock }) => { mat.emissiveIntensity = 1.4 + Math.sin(clock.elapsedTime * 1.3) * 0.3; });
+  return <mesh position={[1316, 2.6, -7.5]} material={mat} raycast={noRay}><cylinderGeometry args={[1.1, 1.1, 2.2, 24]} /></mesh>;
+}

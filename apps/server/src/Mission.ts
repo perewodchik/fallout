@@ -4,7 +4,7 @@
 import { INTERACT, STAGES, S, DIALOGS, HVAT_TALK_RADIUS, DOOR_TIME, DOOR_DECAY, DOOR_WAVES, WAVE_SIZE, MISSION_XP, CHECKPOINT, LOUDSPEAKER, ROOM_LOCKERS, ROOM_PIPS, ROOM_KIT, NPCS,
   ENEMIES, EXIT_Z, SOLO_DOOR_K, HACK_TRIES, HACK_LOCKOUT, makePuzzle, hackDuds, likeness, pickZone, setPrologueDoors, RANGE_SPAWN, levelAt, regionAt, PS, ES, STAT_KEYS, skillValue, setDoorOpen,
   START_INV, START_BG_ITEM, addItems, TURRETS, VACUUM_LINES, REACTOR_TIME, REACTOR_RETRY, CH1_LAST, DIALOGS2, DLG_STARTS, setGateOpen,
-  RIDES, floorAt, PLACE_DIALOGS, DWELLERS, type MsgHack, type Interactable, type MsgQuest, type MsgDlg, type DlgCheck, type StatKey, type Inv, type JobState, type BaseSave, type LegendsSave } from '@db/shared';
+  RIDES, floorAt, PLACE_DIALOGS, DWELLERS, dwellerPosAt, type MsgHack, type Interactable, type MsgQuest, type MsgDlg, type DlgCheck, type StatKey, type Inv, type JobState, type BaseSave, type LegendsSave } from '@db/shared';
 import type { WorldRoom, Player, Enemy } from './WorldRoom.ts';
 import { Lisa } from './Lisa.ts';
 import { Chapter2 } from './Surface.ts';
@@ -414,6 +414,7 @@ export class Mission {
   npcPos(npc: string): [number, number] | null {
     if (npc === 'hvat') { const e = this.room.enemies.find(e => e.def.id === 'hvat'); return e ? [e.x, e.z] : null; }
     if (npc === 'convoy') return this.towns.convoyPos();
+    const dw = DWELLERS.find(d => d.id === npc); if (dw) { const at = dwellerPosAt(dw, this.room.worldTime); return [at.x, at.z]; }   // житель с распорядком — там, где он сейчас
     const n = NPCS.find(n => n.id === npc) ?? INTERACT.find(i => i.npc === npc); return n ? [n.x, n.z] : null;   // «стража у ворот» — точка, а не один человек
   }
   checks(): DlgCheck[] {

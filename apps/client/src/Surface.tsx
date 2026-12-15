@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
-import { terrainAt, isWildBox, inZone, RAMPS, PARKING, WORLD, SURF, ROAD, HOUSES, HOUSE_HALF, RIVER, DECK, BARGES, SALOON, NPCS, SKIN_TONES, PATHS, PLACES, CH1_LAST, RAD_SPOTS, SIREN_MASTS, MAILBOXES, POSTMAN_BOOTH, TRAFFIC_POS, STOPPED_CLOCK_SPOTS, SERVER_HZ, trafficState, levelAt, dwellerPosAt, type Box, type Look, type Npc } from '@db/shared';
+import { terrainAt, isWildBox, inZone, RAMPS, PARKING, WORLD, SURF, ROAD, HOUSES, HOUSE_HALF, RIVER, DECK, BARGES, SALOON, NPCS, SKIN_TONES, PATHS, PLACES, CH1_LAST, RAD_SPOTS, SIREN_MASTS, MAILBOXES, POSTMAN_BOOTH, TRAFFIC_POS, STOPPED_CLOCK_SPOTS, SERVER_HZ, trafficState, levelAt, dwellerPosAt, pathStep, V156, type Box, type Look, type Npc } from '@db/shared';
 import { net } from './net';
 import { meterBox, pbr } from './pbr';
 import { BaseView, Station } from './baseView';
@@ -350,10 +350,11 @@ function SurfaceNpcs() {
   const st = net.quest.stage;
   if (st <= CH1_LAST) return null;
   const f = net.quest.flags;
-  return <>{NPCS.filter(n => n.look && n.stages?.includes(st) && (!n.show || f[n.show]) && (!n.gone || !f[n.gone])).map(n => <SNpc key={n.id} n={n} />)}</>;
+  return <>{NPCS.filter(n => n.look && levelAt(n.x) !== 6 && n.stages?.includes(st) && (!n.show || f[n.show]) && (!n.gone || !f[n.gone])).map(n => <SNpc key={n.id} n={n} />)}</>;
 }
 const NPC_EXTRA = { bracelet: false, weapon: false }, GUARD_EXTRA = { bracelet: false, weapon: true };
-function SNpc({ n }: { n: Npc }) {
+/** Житель: идёт к точке своего распорядка (dwellerPosAt). В Убежище 156 — через дверные проёмы (pathStep), а на другой ярус — сразу (лестницы — переходы) */
+export function SNpc({ n }: { n: Npc }) {
   const look = useMemo(() => npcLook(n), [n]);
   const ch = useCharacter(look, 'idle', n.id.startsWith('guard') || n.id === 'sheriff' || n.id === 'laptev' || n.id === 'h_guard' ? GUARD_EXTRA : NPC_EXTRA);
   const [show, setShow] = useState(false), near = useRef(false);
@@ -361,8 +362,10 @@ function SNpc({ n }: { n: Npc }) {
   const cur = useRef({ x: n.x, z: n.z, yaw: n.yaw });
   useFrame((_, dt) => {
     if (!ch || !gRef.current) return;
-    const goal = dwellerPosAt(n, net.worldTimeNow());
-    const dx = goal.x - cur.current.x, dz = goal.z - cur.current.z, dist = Math.hypot(dx, dz);
+    const goal = dwellerPosAt(n, net.worldTimeNow()), vault = levelAt(n.x) === 6;
+    if (vault && (V156.tier(goal.x) !== V156.tier(cur.current.x) || Math.hypot(goal.x - cur.current.x, goal.z - cur.current.z) > 40)) { cur.current.x = goal.x; cur.current.z = goal.z; }
+    const [tx, tz] = vault ? pathStep(cur.current.x, cur.current.z, goal.x, goal.z) : [goal.x, goal.z];
+    const dx = tx - cur.current.x, dz = tz - cur.current.z, dist = Math.hypot(dx, dz);
     const moving = dist > 0.15;
     if (moving) {
       const step = Math.min(dist, dt * 1.9);

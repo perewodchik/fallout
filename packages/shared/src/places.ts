@@ -17,17 +17,19 @@ import { VALLEY_LEGENDS_NPCS, HOMES_INTERACT, HOMES_DIALOGS } from './legends/ho
 import { ELEVATOR_PATH, UNION_PLACES, UNION_HUTS, UNION_PROPS, UNION_DWELLERS, UNION_INTERACT, UNION_CONTAINERS, UNION_GUARDS, UNION_DIALOGS } from './legends/union.ts';
 import { ZAVTRA_INTERACT } from './legends/zavtra.ts';
 import { VAULT_BOXES, VAULT_INTERACT } from './vaults/vaultsData.ts';
+import { V156_DWELLERS, V156_INTERACT, V156_DIALOGS, V156_MITRICH } from './vaults/v156.ts';
 import type { Box, BoxKind } from './world.ts';
 import type { Interactable, Npc, NpcLook, DlgNode } from './mission.ts';
 import type { Container } from './items.ts';
 
 /** Поселения, где действует закон: кража на глазах — розыск, штраф платят старосте */
-export type Town = 'klyuch' | 'gora' | 'hutor' | 'izdelie';
+export type Town = 'klyuch' | 'gora' | 'hutor' | 'izdelie' | 'v156';
 export const TOWNS: Record<Town, { name: string; elder: string; fine: number }> = {
   klyuch: { name: 'Сухой Ключ', elder: 'agafya', fine: 100 },
   gora: { name: 'Гора Мусора', elder: 'gaika', fine: 150 },
   hutor: { name: 'Хутор Пасечника', elder: 'efim', fine: 80 },
   izdelie: { name: 'Изделие', elder: 'laptev', fine: IZDELIE_FINE },
+  v156: { name: 'Убежище 156', elder: 'v156_vershinin', fine: 120 },
 };
 /** Флаг розыска в поселении (общий для отряда: «синих» запоминают всех вместе) */
 export const wantedFlag = (t: Town) => `wanted_${t}`;
@@ -248,6 +250,8 @@ export const DWELLERS: Dweller[] = [
   ...IZDELIE_DWELLERS,
   ...VALLEY_LEGENDS_NPCS.filter(n => !n.existingInIzdelie).map(n => ({ id: n.id, name: n.name, x: n.x, z: n.z, yaw: n.yaw, town: n.town, talk: true, look: n.look, pockets: n.pockets })),
   ...UNION_DWELLERS,
+  // Убежище 156 «Тихий Эфир» (В1): жители внутри (town v156), после совета — у двери и в Сухом Ключе
+  ...V156_DWELLERS.map(d => ({ ...d, town: (d.id === 'v156_zahar_out' ? undefined : d.id === 'v156_tamara_klyuch' ? 'klyuch' : 'v156') as Town | undefined })),
 ];
 /** Дети и пленники: карманов нет */
 const behind = (d: Dweller, k = 1.0): [number, number] => [d.x - Math.sin(d.yaw) * k, d.z - Math.cos(d.yaw) * k];
@@ -288,6 +292,7 @@ export const PLACE_INTERACT: PlaceUse[] = [
   ...UNION_INTERACT,
   ...ZAVTRA_INTERACT,
   ...VAULT_INTERACT,
+  ...V156_INTERACT,
 ];
 
 /** Что лежит в карманах (у каждого игрока — своя попытка) */
@@ -400,12 +405,14 @@ export const PLACE_DIALOGS: Record<string, Record<string, DlgNode>> = {
     ] },
     rumors: { who: 'Дед Митрич', text: 'Король Покрышек ключ от сундука на шее носит, на верёвочке. В Тихой Гавани, в трейлерах, живут гули: мирные, пока не проголодаются. А на востоке с неба упал дирижабль «Буревестник», железные сторожа до сих пор его стерегут.', options: [
       { text: 'Дирижабль?', ok: 'zep' },
+      { text: 'А в овраге за деревней что?', ok: 'v156' },
       { text: 'Спасибо.', ok: 'bye' },
     ] },
     zep: { who: 'Дед Митрич', text: 'Купол-Строевский. Летел, гудел, упал. В гондоле, говорят, сейф с электрическим замком: учёному человеку сам откроется. А ещё на дороге к Горе Мусора — застава Хмыря. Хмырь берёт пошлину. Свинцом.', options: [
       { text: 'Учтём.', ok: 'bye' },
     ] },
     bye: { who: 'Дед Митрич', text: 'Заходите. Я тут всегда. Мне идти некуда.', end: 'bye' },
+    ...V156_MITRICH,
   },
   senka: {
     start: { who: 'Сенька', text: 'Спасибо, что вытащили! Король там орал про какую-то «налоговую реформу». Бабушка вам что-то приготовила, зайдите к ней.', end: 'bye' },
@@ -443,6 +450,8 @@ export const PLACE_DIALOGS: Record<string, Record<string, DlgNode>> = {
   ...IZDELIE_DIALOGS,
   ...HOMES_DIALOGS,
   ...UNION_DIALOGS,
+  ...V156_DIALOGS,
+  v156_vershinin: { ...V156_DIALOGS.v156_vershinin, ...wanted('Смотритель Платон Вершинин', 'Кража в моём убежище? Сто двадцать крышек в фонд порядка. Или Дымов проводит вас к люку.', TOWNS.v156.fine, 55) },
   // торговый обоз (случайное событие): поторговать, отнять груз или разойтись
   convoy: {
     start: { who: 'Обозник Савва', text: 'Обоз «Медный путь». Торгуем, не грабим. Пока что. Чего изволите?', options: [

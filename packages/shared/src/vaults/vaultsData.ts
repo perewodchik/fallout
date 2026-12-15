@@ -4,6 +4,7 @@ import { S } from '../stages.ts';
 import type { Box, BoxKind } from '../world.ts';
 import type { Interactable } from '../mission.ts';
 import type { ItemDef } from '../items.ts';
+import { v156At } from './v156.ts';
 import type {
   SuitId,
   VaultContainer,
@@ -161,6 +162,9 @@ export const VAULT_ITEMS: Record<string, ItemDef> = {
   v156_pie: { id: 'v156_pie', name: 'Пирог «Купольный»', cat: 'aid', w: 0.5, price: 45, desc: '+55 ХП и тёплый аромат кухни Тамары Букиной.', heal: 55, healTime: 4 },
   v156_talon: { id: 'v156_talon', name: 'Талоны Эфира', cat: 'money', w: 0, price: 1, desc: 'Внутренняя валюта Убежища 156 (обмен 1:1 у Тамары).' },
   v156_seeds: { id: 'v156_seeds', name: 'Семена «Помидор Купольный»', cat: 'part', w: 0.1, price: 20, desc: 'Выведены Олей Ким в саду гидропоники 156.' },
+  v156_medcard: { id: 'v156_medcard', name: 'Медкарта Ильи Ветрова (2237)', cat: 'key', w: 0, price: 0, desc: '★ Прививка от столбняка «перед выходом наверх». Доктор Белова хранила её тридцать лет.' },
+  v156_soil_bag: { id: 'v156_soil_bag', name: 'Мешок живой земли', cat: 'part', w: 2, price: 5, desc: 'Земля из оврага у люка 156. Для сада Оли Ким.' },
+  v156_drawing: { id: 'v156_drawing', name: 'Рисунок Тёмы «Солнце»', cat: 'key', w: 0, price: 0, desc: 'Жёлтое солнце с лицом Атомчика. Отобрали близнецы Пестовы.' },
   atomchik_int: { id: 'atomchik_int', name: 'Книжка-пупс «Атомчик» (ИНТ)', cat: 'key', w: 0, price: 120, desc: 'Редкий выпуск из класса 156. +1 ИНТ.' },
 
   // Убежище 174
@@ -912,6 +916,18 @@ export const VAULT_CONTAINERS: VaultContainer[] = [
     id: 'c156_class_desk', vault: '156', room: 'Класс', kind: 'desk', name: 'Стол учителя Пыжова',
     x: 374, z: 140.2, fixed: { atomchik_int: 1, v156_seeds: 5 }, loreItems: ['Книжка-пупс «Атомчик» (+1 ИНТ)'],
   },
+  {
+    id: 'c156_denounce', vault: '156', room: 'Атриум', kind: 'locker', name: 'Ящик «Сигнал смотрителю»',
+    x: 0, z: 0, owner: 'Платон Вершинин', lock: { skill: 'Взлом', req: 30 }, fixed: { v156_talon: 15 }, loreItems: ['Доносы Гриши Пестова, по одному в неделю'],
+  },
+  {
+    id: 'c156_cafe_fridge', vault: '156', room: 'Кафетерий', kind: 'fridge', name: 'Холодильник кафе',
+    x: 0, z: 0, owner: 'Тамара Букина', fixed: { stew: 2, cola: 1 },
+  },
+  {
+    id: 'c156_armory', vault: '156', room: 'Пост охраны', kind: 'locker', name: 'Клетка-оружейная',
+    x: 0, z: 0, owner: 'Карп Дымов', lock: { skill: 'Взлом', req: 50 }, fixed: { ammo10: 24, baton: 1 },
+  },
   // 174
   {
     id: 'c174_varya_stash', vault: '174', room: 'Ячейка №17 (Варя)', kind: 'stash', name: 'Тайник в подушке Вари',
@@ -978,8 +994,8 @@ export const VAULT_QUESTS: VaultQuestDef[] = [
 // =========================================================================
 export const VAULT_INTERACT: Interactable[] = [
   // Убежище 156
-  { id: 'vault_156_door', name: 'Убежище 156 «Тихий Эфир» (домофон / меню)', x: 374, z: 140.4, r: 2.6, hold: 0, stages: SURF_STAGES, place: true },
-  { id: 'vault_156_hatch', name: 'Люк тайного хода в овраге (156)', x: 369.2, z: 146, r: 2.2, hold: 1.2, stages: SURF_STAGES, place: true },
+  { id: 'vault_156_door', name: 'Убежище 156 «Тихий Эфир» (гермодверь, домофон)', x: 374, z: 140.4, r: 2.6, hold: 0, stages: SURF_STAGES, place: true },
+  { id: 'vault_156_hatch', name: 'Люк в кустах (156)', x: 369.2, z: 146, r: 2.2, hold: 1.2, stages: SURF_STAGES, place: true },
   // Убежище 174
   { id: 'vault_174_door', name: 'Убежище 174 «Долгий Счёт» (табло и шлюз)', x: 435, z: -40.5, r: 2.8, hold: 0, stages: SURF_STAGES, place: true },
   { id: 'vault_174_cabin_a', name: 'Кабина дезактивации А (174)', x: 430.5, z: -37.2, r: 1.9, hold: 0, stages: SURF_STAGES, place: true },
@@ -997,3 +1013,9 @@ export const vaultTerminalById = (id: string) => VAULT_TERMINALS.find(t => t.id 
 export const vaultSafeById = (id: string) => VAULT_SAFES.find(s => s.id === id);
 export const vaultContainerById = (id: string) => VAULT_CONTAINERS.find(c => c.id === id);
 export const vaultQuestById = (id: string) => VAULT_QUESTS.find(q => q.id === id);
+
+// Убежище 156 построено в мире (В1): терминалы, сейфы и контейнеры стоят внутри (точки — vaults/v156.ts)
+for (const o of [...VAULT_TERMINALS, ...VAULT_SAFES, ...VAULT_CONTAINERS]) {
+  if (o.vault !== '156') continue;
+  const at = v156At(o.id); if (at) { o.x = at[0]; o.z = at[1]; }
+}

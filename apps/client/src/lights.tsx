@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { extend, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { levelAt } from '@db/shared';
+import { levelAt, V156 } from '@db/shared';
 import { net } from './net';
 import { combatUI } from './combat';
 
@@ -19,6 +19,11 @@ const LEVELS: Record<number, L[]> = {
   4: [[500, 2.8, -137, 14, 12, '#ffbe70', 1.6], [500, 2.8, -143, 10, 10, '#ffbe70', 1.6],
     [460, 1.3, 104.4, 16, 12, '#ff9a40', 1.6], [499.4, 1.6, 90.2, 8, 8, '#ff9a40', 1.6], [450, 2.2, 109.6, 14, 9, '#ff9a70', 1.5], [449.2, 1.9, 113.2, 6, 6, '#ff8a5c', 1.6], [460, 2.4, 85.6, 8, 8, '#ffd9a0', 1.6]],
 };
+/** Убежище 156 — по ярусу (6 + ярус / 10): тёплые лампы, зелёный эфир в рубке, сиреневые фитолампы сада, бирюзовый реактор */
+LEVELS[6.1] = [[1110, 3.6, 0, 4, 9, '#ffb36a'], [1124, 3.6, 0, 4, 9, '#ffb36a'], [1136.5, 3.8, 0, 9, 10, '#b8ffb0', 1.5], [1148, 3.8, -1, 10, 11, LAMP, 1.5], [1148, 3.8, 8, 7, 9, '#a8ffc0', 1.5],
+  [1161, 5.6, -6, 16, 15, WARM, 1.5], [1175, 5.6, -6, 16, 15, WARM, 1.5], [1161, 5.6, 6, 16, 15, WARM, 1.5], [1175, 5.6, 6, 16, 15, WARM, 1.5], [1168, 5.9, 0, 14, 14, '#ffe2b8', 1.5], [1188, 3.8, 0, 10, 11, LAMP, 1.5], [1199, 3.6, 0, 7, 8, '#ff9a50', 1.5]];
+LEVELS[6.2] = [...[1220, 1233, 1246, 1259, 1272, 1285].map((x): L => [x, 3.8, 0, 9, 11, WARM, 1.5]), [1222, 3.8, -5.5, 8, 9, LAMP, 1.5], [1222, 3.8, 5.5, 8, 9, '#e6f4ff', 1.5], [1256, 3.6, 5.5, 10, 10, '#e09aff', 1.5], [1276, 3.8, 5.5, 8, 10, '#ffb070', 1.5], [1286, 3.8, 5.5, 7, 9, LAMP, 1.5], [1286, 3.8, -5.5, 7, 9, '#e6f4ff', 1.5]];
+LEVELS[6.3] = [[1310, 3.8, 0, 8, 11, '#e6f4ff', 1.5], [1325, 3.8, 0, 8, 11, '#e6f4ff', 1.5], [1340, 3.8, 0, 6, 10, '#ffb36a', 1.5], [1316, 4.5, -7.5, 16, 14, '#4fe0d0', 1.5], [1330, 3.8, -5.5, 8, 10, '#cfe9ff', 1.5], [1314, 3.8, 5.5, 8, 10, LAMP, 1.5], [1326, 3.8, 5.5, 7, 9, WARM, 1.5], [1338, 3.6, 5.5, 5, 8, '#ff9a50', 1.5]];
 /** В тире лампы реакторного зала переезжают сюда: оттуда зал не виден, а лишние источники стоят кадров */
 LEVELS[3.5] = [...LEVELS[3].slice(0, 8), [90.5, 3.6, 5.4, 13, 11, WARM, 1.5], [97.5, 3.6, 5.4, 13, 11, WARM, 1.5], [91, 3.6, -5, 16, 13, '#e6f4ff', 1.5], [97, 3.6, -5, 16, 13, '#e6f4ff', 1.5]];
 /** Сколько точечных ламп считает шейдер: каждая лишняя стоит ~3 мс на кадр (M2, 720p), а видно от силы пять-шесть. На поверхности — мало, под землёй — все лампы уровня */
@@ -48,7 +53,7 @@ export const lampOf = (id: string) => named.get(id);
 export function LevelLights() {
   const lv = useRef(0);
   useFrame(() => {
-    const at = levelAt(net.me.x), l = at === 3 && net.me.z < 8.5 && net.me.x > 86.5 ? 3.5 : at; if (l === lv.current) return; lv.current = l; named.clear();
+    const at = levelAt(net.me.x), l = at === 3 && net.me.z < 8.5 && net.me.x > 86.5 ? 3.5 : at === 6 ? 6 + V156.tier(net.me.x) / 10 : at; if (l === lv.current) return; lv.current = l; named.clear();
     pool.forEach((p, i) => { const s = LEVELS[l]?.[i]; if (!s) { p.intensity = 0; return; } p.position.set(s[0], s[1], s[2]); p.intensity = s[3]; p.distance = s[4]; p.color.set(s[5]); p.decay = s[6] ?? 2; if (s[7]) named.set(s[7], p); });
   });
   return <>{pool.map((p, i) => <primitive key={i} object={p} />)}{spare.map((p, i) => <primitive key={`s${i}`} object={p} />)}</>;

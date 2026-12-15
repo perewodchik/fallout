@@ -13,6 +13,7 @@ export interface Box { x: number; z: number; w: number; d: number; h: number; ki
 import { BUILT, Grid, pieceBoxes, type Piece } from './building.ts';
 import { M00_DOORS, m00Closed, type M00Door } from './prologue.ts';
 import { SURFACE_BOXES, SURFACE_REGIONS, GATE_BOX } from './surface.ts';
+import { V156_BOXES, V156_REGIONS, V156_PORTRAIT_BOX, V156_GATE_BOX, ceil156 } from './vaults/v156.ts';
 
 const W = (x: number, z: number, w: number, d: number, kind: BoxKind = 'wall', h = 7): Box => ({ x, z, w, d, h, kind });
 /** Гермодверь: пока не открыта — стена в проёме северной стены атриума */
@@ -82,7 +83,7 @@ const LEVEL2: Box[] = [
 ];
 
 const STATIC: Box[] = [
-  ...LEVEL3, ...LEVEL2, ...SURFACE_BOXES,
+  ...LEVEL3, ...LEVEL2, ...SURFACE_BOXES, ...V156_BOXES,
   // атриум 36 × 22: северная стена с проёмом гермодвери (x −3,6…3,6)
   W(-11.05, -11.25, 14.9, 0.5), W(11.05, -11.25, 14.9, 0.5), W(-7, -10.72, 2.5, 0.5, 'locker', 2.2), W(17.5, -0.5, 0.8, 2.5, 'locker', 2.1), W(9.5, 7.4, 1.0, 1.0, 'desk', 0.8), W(-8.8, 6.6, 1.0, 1.0, 'desk', 0.8),
   W(-2.8, -11.25, 1.6, 0.5, 'frame'), W(2.8, -11.25, 1.6, 0.5, 'frame'),
@@ -125,16 +126,18 @@ export const WORLD = {
   /** Проходы из южных помещений в атриум — путевые точки для ИИ (идти в проход, потом к цели) */
   gaps: [[-10, 10.4], [0, 10.4], [10, 10.4]] as [number, number][],
   /** Текущий набор столкновений (гермодверь убирается, когда открыта — setDoorOpen) */
-  boxes: [...STATIC, DOOR_BOX, GATE_BOX] as Box[],
+  boxes: [...STATIC, DOOR_BOX, GATE_BOX, V156_PORTRAIT_BOX, V156_GATE_BOX] as Box[],
   doorOpen: false,
   gateOpen: false,
   /** Закрытые двери пролога (prologue.ts) */
   m00: [] as M00Door[],
+  /** Убежище 156: поворотный портрет архива и гермоворота изнутри (открыты ли) */
+  v156: { portrait: false, gate: false },
 };
 let wild: Box[] = [];
 /** Камни и столбы пустоши (terrain.ts): добавляются один раз, когда посчитан рельеф */
 export function addWild(b: Box[]) { wild = b; rebuild(); }
-const rebuild = () => { WORLD.boxes = [...STATIC, ...wild, ...(WORLD.doorOpen ? [] : [DOOR_BOX]), ...(WORLD.gateOpen ? [] : [GATE_BOX]), ...WORLD.m00.map(d => M00_DOORS[d]), ...BUILT.boxes]; };
+const rebuild = () => { WORLD.boxes = [...STATIC, ...wild, ...(WORLD.doorOpen ? [] : [DOOR_BOX]), ...(WORLD.gateOpen ? [] : [GATE_BOX]), ...WORLD.m00.map(d => M00_DOORS[d]), ...(WORLD.v156.portrait ? [] : [V156_PORTRAIT_BOX]), ...(WORLD.v156.gate ? [] : [V156_GATE_BOX]), ...BUILT.boxes]; };
 /** Постройки базы изменились: столкновения, лестницы, путь врагов */
 export function setBuilt(list: Iterable<Piece>) {
   BUILT.grid = new Grid(list); BUILT.boxes = BUILT.grid.list.flatMap(pieceBoxes); BUILT.stairs = BUILT.grid.list.filter(p => p.t === 'stairs'); BUILT.rev++; rebuild();
@@ -154,10 +157,16 @@ export function setGateOpen(open: boolean) {
   if (WORLD.gateOpen === open) return;
   WORLD.gateOpen = open; rebuild();
 }
-/** Уровень по координате X: 1 — вход (−20…20), 3 — технический (60…110), 2 — жилой (135…185), 4 — поверхность (400…600). ИИ не видит и не ходит сквозь уровни */
-export const levelAt = (x: number) => x < 40 ? 1 : x < 120 ? 3 : x < 250 ? 2 : 4;
+/** Убежище 156: портрет и гермоворота — по флагам (вызывают и сервер, и клиент) */
+export function setV156Doors(portrait: boolean, gate: boolean) {
+  if (WORLD.v156.portrait === portrait && WORLD.v156.gate === gate) return;
+  WORLD.v156 = { portrait, gate }; rebuild();
+}
+/** Уровень по координате X: 1 — вход (−20…20), 3 — технический (60…110), 2 — жилой (135…185), 4 — поверхность (400…600), 6 — Убежище 156 (1100…1500).
+ *  ИИ не видит и не ходит сквозь уровни */
+export const levelAt = (x: number) => x < 40 ? 1 : x < 120 ? 3 : x < 250 ? 2 : x >= 1100 && x < 1500 ? 6 : 4;
 /** Потолок уровня (для лучей и гранат): под открытым небом — нет */
-export const ceilAt = (x: number, z = 0) => levelAt(x) === 3 && z > 17.5 ? 8 : [7, 7, 3.6, 4.2, 80][levelAt(x)];
+export const ceilAt = (x: number, z = 0) => { const l = levelAt(x); return l === 6 ? ceil156(x, z) : l === 3 && z > 17.5 ? 8 : [7, 7, 3.6, 4.2, 80][l]; };
 
 /** Помещения с дверными проёмами — для путевых точек ИИ: из комнаты — через её проём, в комнату — через проём цели.
  *  hub — общее пространство уровня (атриум, коридор, тоннель); door — точка в проёме, out — шаг наружу (в хаб) */
@@ -186,6 +195,8 @@ export const REGIONS: Region[] = [
   { id: 'cafe', x0: 150, x1: 170, z0: -12, z1: -2.25, door: [159.5, -2.25], out: [0, 1] },
   // поверхность: дома пригорода и салун
   ...SURFACE_REGIONS,
+  // Убежище 156: хабы — атриум и коридоры ярусов
+  ...V156_REGIONS,
 ];
 export const regionAt = (x: number, z: number) => REGIONS.find(r => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1);
 /** Вложенные помещения (изба во дворе города): в чьих границах лежит помещение — тот двор его «родитель» */

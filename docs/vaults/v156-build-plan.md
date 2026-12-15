@@ -1,6 +1,6 @@
 # В1 · Убежище 156 «Тихий Эфир» — план постройки в мире (где остановились)
 
-Статус: **разведка кода закончена, план утверждён, кода ещё нет.** Ветка: `claude/friendly-galileo-d65rld` (влит main 08c6279).
+Статус: **построено по плану (15.12.2026), см. раздел «Реализация» в vault-156.md; глазами в браузере не проверено.** Ветка: `claude/friendly-galileo-d65rld` (влит main 08c6279).
 Источник дизайна — `docs/vaults/vault-156.md`. Каркас В0 уже есть: `packages/shared/src/vaults/{framework,vaultsData}.ts`,
 `apps/server/src/vaults/VaultsController.ts`, панели в `apps/client/src/VaultsExtra.tsx` (хаб `vault_hub`).
 

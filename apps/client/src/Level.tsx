@@ -12,6 +12,7 @@ import { net } from './net';
 import { Npcs } from './Npcs';
 import { lampOf } from './lights';
 import { Colliders, OnLevel, Vault } from './Vault';
+import { Vault156 } from './Vault156';
 
 const MAT = {
   wall: new THREE.MeshStandardMaterial({ color: '#56626c', metalness: 0.55, roughness: 0.55 }),
@@ -76,6 +77,7 @@ export function Level() {
       <Markers />
       <Lower />
       <OnLevel n={4}><Surface /></OnLevel>
+      <OnLevel n={6}><Vault156 /></OnLevel>
     </group>
   );
 }
