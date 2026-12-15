@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { ITEMS, CAT_NAMES, SHOPS, JOBS, SALVAGE, RECIPES, MODS, slotName, gunMods, weaponOf, WEAPONS, WEAPON_IDS, INTERACT, buyPrice, sellPrice, canSellTo, lotSize, hasItems, skillValue, radCurePrice,
   type ItemCat, type Inv } from '@db/shared';
 import { net } from './net';
+import { myProfile } from './prog';
 import { NeonPanel, StockPanel } from './baseView';
 import { MirrorPanel } from './Mirror';
 import { useHero } from './hero';
@@ -49,7 +50,7 @@ export function HubPanel() {
 }
 
 function ShopPanel({ id }: { id: string }) {
-  const def = SHOPS[id], s = net.shop, prof = useHero.getState().profile, inv = net.inv.items;
+  const def = SHOPS[id], s = net.shop, prof = myProfile(), inv = net.inv.items;
   const [n, setN] = useState(1);
   if (!def) return null;
   const caps = inv.caps ?? 0, disc = s?.disc ?? 0;
@@ -118,7 +119,7 @@ function BoardPanel() {
 type BTab = 'salvage' | 'chem' | 'mods';
 function BenchPanel() {
   const [tab, setTab] = useState<BTab>('mods');
-  const inv = net.inv.items, prof = useHero.getState().profile, mods = net.inv.mods ?? {};
+  const inv = net.inv.items, prof = myProfile(), mods = net.inv.mods ?? {};
   const guns = WEAPON_IDS.filter(w => inv[w]), [pickGun, setGun] = useState(net.vitals.weapon || 'pistol10');
   const gid = guns.includes(pickGun) ? pickGun : guns[0] ?? 'pistol10', gun = weaponOf(gid, mods), list = gunMods(gid), slots = [...new Set(list.map(m => m.slot))];
   const skillOk = (s: [string, number]) => skillValue(prof, s[0]) >= s[1];

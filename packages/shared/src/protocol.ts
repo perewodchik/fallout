@@ -1,6 +1,7 @@
 // Сообщения клиент ↔ сервер (Colyseus сам упаковывает в msgpack). См. docs/03-networking.md
 import type { Input } from './movement.ts';
 import type { Look, Profile } from './profile.ts';
+import type { ProgView } from './progression.ts';
 import type { SnapCar } from './vehicles.ts';
 import type { JobState, EventKind, Mods } from './economy.ts';
 import type { RoutineKind } from './routine.ts';
@@ -63,7 +64,8 @@ export interface MsgPanel { kind: 'shop' | 'board' | 'bench' | 'mirror' | 'stock
 export interface DlgCheck { i: number; who: string; value: number; ok: boolean }
 /** 'inv' — только владельцу: инвентарь, вес, предел, какие контейнеры уже обысканы им */
 export interface MsgInv { items: Record<string, number>; weight: number; limit: number; looted: string[]; /** моды пистолета */ mods?: Mods
-  /** патроны в магазинах стволов, которые сейчас не в руках */ mags?: Record<string, number> }
+  /** патроны в магазинах стволов, которые сейчас не в руках */ mags?: Record<string, number>
+  /** прокачка: вложенные очки, перки и сколько очков ещё свободно */ prog?: ProgView }
 /** 'drops' — всем: сумки с лутом с убитых врагов [id, x, z] */
 export interface MsgDrops { d: [number, number, number][] }
 /** 'hack' — всем: экран взлома терминала (пароль на клиент не уходит) */
@@ -83,6 +85,7 @@ export type Fx =
   | { k: 'atk'; eid: number }
   | { k: 'down'; id: string } | { k: 'up'; id: string; by: string } | { k: 'respawn'; id: string }
   | { k: 'xp'; amount: number; why: string } | { k: 'level'; id: string; level: number }
+  /** перк: взят или сработал («Везунчик») */ | { k: 'perk'; id: string; text: string }
   | { k: 'kick'; by: string } | { k: 'bump'; by: string; id: string }   // bump — пинком достался напарник
   | { k: 'melee'; by: string; w: 'fists' | 'baton' }
   /** Переход между уровнями начался (rides.ts): модель и камеру ведёт клиент */ | { k: 'ride'; by: string; id: string }

@@ -102,7 +102,12 @@ export const isSilent = (mods: Mods | undefined, gun = 'pistol10') => Object.val
 /** Шум выстрела: враги в этом радиусе слышат и идут на стрелка (глушитель — 6 м) */
 export const shotNoise = (mods: Mods | undefined) => isSilent(mods) ? 6 : 30;
 /** Ствол в руках с модами верстака */
-export function weaponOf(id: string, mods?: Mods): Weapon { return gunWith(mods, WEAPONS[id] ?? WEAPONS.pistol10); }
+/** Ствол с модами; perks — перки стрелка («Ковбой»: револьвер и охотничья винтовка на 20% быстрее) */
+export function weaponOf(id: string, mods?: Mods, perks?: string[]): Weapon {
+  const w = gunWith(mods, WEAPONS[id] ?? WEAPONS.pistol10);
+  if (perks?.includes('cowboy') && (w.cls === 'revolver' || w.cls === 'sniper')) w.rate *= 1.2;
+  return w;
+}
 /** Шум выстрела ствола: пистолет — 30 м (с глушителем 6), винтовки громче */
 export const noiseOf = (id: string, mods?: Mods) => (WEAPONS[id] ?? WEAPONS.pistol10).id === 'pistol10' ? shotNoise(mods) : isSilent(mods, id) ? 8 : WEAPONS[id].noise;
 

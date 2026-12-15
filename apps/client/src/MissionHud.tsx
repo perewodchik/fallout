@@ -7,6 +7,7 @@ import { Lockpick } from './Lockpick';
 import { useUI } from './store';
 import { CarHud, nearCar } from './cars';
 import { speak, hush } from './voice';
+import { myProfile } from './prog';
 import { net } from './net';
 import { useHero } from './hero';
 import { BuildHud } from './baseView';
@@ -86,7 +87,7 @@ export function visibleOptions(): number[] {
   const node = DIALOGS[d.npc ?? 'hvat'][d.node];
   return (node.options ?? []).flatMap((o, i) => (o.needFlag && !net.quest.flags[o.needFlag] ? [] : [i]));
 }
-const myValue = (key: string) => { const p = useHero.getState().profile; return (STAT_KEYS as readonly string[]).includes(key) ? p.stats[key as StatKey] : skillValue(p, key); };
+const myValue = (key: string) => { const p = myProfile(); return (STAT_KEYS as readonly string[]).includes(key) ? p.stats[key as StatKey] : skillValue(p, key); };
 
 interface Line { id: number; who: string; text: string; at: number }
 let lineId = 0;
