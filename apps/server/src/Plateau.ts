@@ -1,7 +1,7 @@
 // Город «Завтра» на Восточном плато (П18а): турникеты Арки, касса, камера хранения оружия (Правило 1), монорельс по флагу
 // «Стрела» ходит, Клод — следом при переходе. Сами переходы — обычные сцены Mission.travel (rides.ts).
 // Данные сектора — packages/shared/src/legends/plateau.ts; документ — docs/locations/zavtra.md
-import { NO_FRISK_PASSES, PLATEAU_CLOSED, TURNSTILE_PASSES, WEAPONS, isBetween, type Interactable } from '@db/shared';
+import { NO_FRISK_PASSES, PLATEAU_CLOSED, TURNSTILE_PASSES, WEAPONS, PLATEAU_X0, PETRUSHKAS, RECRUITER, DIRECTOR_HOURLY, DIRECTOR_OPEN, DIRECTOR_CLOSE, PETRUSHKA_LINES, RECRUITER_LINES, inPlateau, isBetween, type Interactable } from '@db/shared';
 import type { WorldRoom, Player } from './WorldRoom.ts';
 import type { Mission } from './Mission.ts';
 
@@ -9,8 +9,37 @@ import type { Mission } from './Mission.ts';
 interface Locker { inv: Record<string, number>; mags: Record<string, number> }
 const lockerKey = (p: Player) => `zp_locker_${p.heroId || p.name}`;
 
+/** Где слышно репродукторы: всё плато (центр и радиус в метрах) */
+const ALL_PLATEAU: [number, number, number] = [PLATEAU_X0, 100, 520];
+
 export class Plateau {
   constructor(private m: Mission, private room: WorldRoom) {}
+  private hour = -1; private said = 0;
+  private quiet = new Map<string, number>();   // кто и когда говорил в последний раз (Петрушки, вербовщик)
+
+  private near(who: string, text: string, near: [number, number, number]) { this.room.fx.push({ k: 'say', who, text, near }); }
+
+  /** Каждый тик: Директор по репродукторам в начале часа, «Петрушки» ночью, вербовщик днём — только если на плато кто-то есть */
+  update() {
+    const ps = [...this.room.players.values()].filter(p => inPlateau(p.s.x));
+    const hour = Math.floor(this.room.worldTime / 60) % 24;
+    if (hour !== this.hour) {
+      const first = this.hour < 0; this.hour = hour;
+      if (!first && ps.length) {
+        if (hour === 9) this.near('Директор', DIRECTOR_OPEN, ALL_PLATEAU);
+        else if (hour === 23) this.near('Директор', DIRECTOR_CLOSE, ALL_PLATEAU);
+        else if (hour > 9 && hour < 23) this.near('Директор', DIRECTOR_HOURLY[this.said++ % DIRECTOR_HOURLY.length], ALL_PLATEAU);
+      }
+    }
+    if (!ps.length) return;
+    const t = this.m.t, night = isBetween(this.room.worldTime, '22:00', '06:00');
+    const call = (id: string, x: number, z: number, r: number, lines: string[], who: string, gap: number) => {
+      if (!ps.some(p => Math.hypot(p.s.x - x, p.s.z - z) < r) || t - (this.quiet.get(id) ?? -1e9) < gap) return;
+      this.quiet.set(id, t); this.near(who, lines[Math.floor(Math.random() * lines.length)], [x, z, r + 10]);
+    };
+    if (night) PETRUSHKAS.forEach(([x, z], i) => call(`petr${i}`, PLATEAU_X0 + x, z, 7, PETRUSHKA_LINES, 'Робот «Петрушка»', 40));
+    else call('recruiter', PLATEAU_X0 + RECRUITER.x, RECRUITER.z, RECRUITER.r, RECRUITER_LINES, 'Вербовщик Союза', 60);
+  }
 
   private deny(p: Player, it: Interactable, text: string) { this.room.fx.push({ k: 'deny', id: it.id, text }); }
   private locker(p: Player): Locker | null {

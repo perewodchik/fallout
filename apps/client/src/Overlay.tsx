@@ -45,6 +45,8 @@ export function Overlay() {
       if (f.k === 'hit' && f.kill) push(`${nameOf(f.by)} → ${f.name}${f.part === 'голова' ? ' · в голову' : ''}${f.crit ? ' · крит' : ''}`, f.by === me ? 'mine' : '');
       if (f.k === 'xp') push(`+${f.amount} ОП · ${f.why}`, 'xp');
       if (f.k === 'level') push(`${nameOf(f.id)} — уровень ${f.level}!`, 'lvl');
+      if (f.k === 'level' && f.id === me) push(f.level % 2 === 0 ? 'Новые очки навыков и перк — браслет [TAB] → СТАТ' : 'Новые очки навыков — браслет [TAB] → СТАТ → НАВЫКИ', 'lvl');
+      if (f.k === 'perk') push(f.text, 'lvl');
       if (f.k === 'down') push(f.id === me ? 'Вы ранены! Напарник может поднять вас' : `${nameOf(f.id)} ранен(а) — поднимите! [E]`, 'bad');
       if (f.k === 'up') push(`${nameOf(f.by)} поднимает ${nameOf(f.id)}`, 'ok');
       if (f.k === 'respawn') push(`${nameOf(f.id)} снова в строю (у входа)`, '');

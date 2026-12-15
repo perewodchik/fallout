@@ -23,7 +23,7 @@ export const PLATEAU = {
   /** Проём Арки в южной стене и линия турникетов */
   arch: { x0: -16, x1: 16, z: 230 },
   /** Проспект Республик: ось и ширина */
-  prospect: { z: 0, x0: -280, x1: 280, w: 40 },
+  prospect: { z: 0, x0: -280, x1: 280, w: 40, tram: 9.5, walk: 14, beds: 17.5, lamps: 19.5 },   // поперёк: фонтаны |z|<7, колеи, тротуар толпы, клумбы и скамьи, фонари
   /** Аллея от Арки к Проспекту и фонтан «Дружба» */
   alley: { x: 0, w: 24, z0: 20, z1: 226 },
   druzhba: [0, 110] as [number, number],
@@ -105,6 +105,78 @@ export const TOLK_STALLS: [number, number][] = [];
 for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) TOLK_STALLS.push([P.tolkuchka.x - 27 + i * 18, P.tolkuchka.z - 16 + j * 16]);
 /** Опоры монорельса: от края плато к станции */
 export const RAIL_PILLARS: number[] = [-334, -312, -290, -268];
+// Мелочь улиц — у неё есть столкновения, поэтому раскладка общая с сервером. Поперёк Проспекта у каждого своя полоса
+// (фонтаны |z|<7, колеи, тротуар толпы, клумбы и скамьи, фонари), вдоль клумбы и скамьи чередуются и не встают на фонари
+export const PROSPECT_LAMPS: number[] = []; for (let x = -270; x <= 270; x += 18) PROSPECT_LAMPS.push(x);
+export const PROSPECT_BEDS: [number, number][] = [], PROSPECT_BENCHES: [number, number][] = [];
+for (const s of [-1, 1]) for (let i = 0, x = -264 + (s > 0 ? 6 : 0); x <= 264; i++, x += 12) { if (PROSPECT_LAMPS.some(l => Math.abs(l - x) < 3)) continue; (i % 2 ? PROSPECT_BENCHES : PROSPECT_BEDS).push([x, s]); }
+/** аллея от Арки: фонари и кадки не встают в чашу «Дружбы» и друг на друга */
+export const ALLEY_LAMPS: number[] = [], ALLEY_PLANTS: number[] = [];
+for (let z = 30; z < 222; z += 16) if (Math.abs(z - P.druzhba[1]) > 15) ALLEY_LAMPS.push(z);
+for (let z = 38; z < 220; z += 12) if (Math.abs(z - P.druzhba[1]) > 32 && ALLEY_LAMPS.every(l => Math.abs(l - z) > 5)) ALLEY_PLANTS.push(z);
+/** Сто первый: фонари и бочки вдоль главной улицы, жаровни, фургоны караванщиков во дворе станции */
+export const SLUM_LAMPS: number[] = []; for (let x = -300; x < 300; x += 46) SLUM_LAMPS.push(x);
+export const FIRE_BARRELS: number[] = []; for (let x = -294; x < 300; x += 38) if (Math.abs(x) > 62) FIRE_BARRELS.push(x);
+export const SLUM_BARRELS: [number, number, number][] = (() => { const r = rng(9), out: [number, number, number][] = []; for (let i = 0; i < 30; i++) { const x = -300 + r() * 600, z = P.road.z + (r() < 0.5 ? -1 : 1) * (8.6 + r()); const near = z > P.road.z ? SLUM_LAMPS : FIRE_BARRELS; if ((Math.abs(x) > 62 || z > P.road.z) && near.every(n => Math.abs(n - x) > 1.6) && out.every(o => Math.hypot(o[0] - x, o[1] - z) > 1)) out.push([x, z, r() * 6]); } return out; })();
+export const CARAVANS: [number, number][] = [0, 1, 2, 3].map(i => [-252 + i * 12, 333 + (i % 2) * 6]);
+
+// ——— жизнь города: репродукторы, афиши, вербовщик, «Петрушки», гирлянды, быт трущоб ———
+/** Репродукторы висят на каждом третьем фонаре Проспекта и на всех фонарях аллеи */
+export const SPEAKERS: [number, number, number][] = [   // x, z, куда смотрит рупор (рад)
+  ...PROSPECT_LAMPS.filter((_, i) => i % 3 === 1).flatMap(x => [[x, -P.prospect.lamps, 0], [x, P.prospect.lamps, Math.PI]] as [number, number, number][]),
+  ...ALLEY_LAMPS.filter((_, i) => i % 2 === 0).flatMap(z => [[-13, z, Math.PI / 2], [13, z, -Math.PI / 2]] as [number, number, number][]),
+];
+/** Рекламные тумбы с афишами: за тротуаром Проспекта, по обе стороны */
+export const POSTER_POSTS: [number, number][] = [-245, -175, -105, -35, 35, 105, 175, 245].flatMap(x => [[x, 25], [x + 20, -25]] as [number, number][]);
+/** Вербовщик Союза Южных Общин с плакатом — у выхода аллеи на Проспект */
+export const RECRUITER = { x: -28, z: 27, yaw: Math.PI, r: 6 };
+/** Роботы-аниматоры «Петрушки» Парка Чудес: днём машут, ночью зовут играть */
+export const PETRUSHKAS: [number, number, number][] = [[152, 94, 0.6], [180, 112, 0], [206, 112, -0.4]];
+/** Гирлянды парка: столбы вокруг карусели и вдоль южной аллеи парка; работает половина лампочек */
+export const GARLAND_POLES: [number, number][] = [
+  ...Array.from({ length: 8 }, (_, i) => [P.carousel[0] + Math.cos(i / 8 * Math.PI * 2) * 12, P.carousel[1] + Math.sin(i / 8 * Math.PI * 2) * 12] as [number, number]),
+  ...[150, 164, 178, 192, 206, 220, 234, 248].map(x => [x, 58] as [number, number]),
+];
+/** Быт трущоб: у боковых стен лачуг — генераторы, баллоны, канистры, тачки, коробки; верёвки с бельём перед фасадами */
+export type Clutter = 'portable_generator' | 'propane_tank' | 'metal_jerrycan' | 'hand_truck' | 'cardboard_box_01';
+export const SLUM_CLUTTER: [number, number, number, Clutter][] = [];
+export const LAUNDRY: [number, number, number][] = [];   // x0, x1, z — верёвка перед фасадом
+{
+  const r = rng(56), kinds: Clutter[] = ['portable_generator', 'propane_tank', 'metal_jerrycan', 'hand_truck', 'cardboard_box_01'];
+  for (const [x, z, w, d] of SLUM_SHACKS) {
+    if (r() < 0.55) { const s = r() < 0.5 ? -1 : 1; SLUM_CLUTTER.push([x + s * (w / 2 + 0.7), z - d / 4 + r() * d / 2, r() * 6, kinds[Math.floor(r() * kinds.length)]]); }
+    if (r() < 0.4) LAUNDRY.push([x - w / 2 + 1, x + w / 2 - 1, z + d / 2 + 1.4]);
+  }
+}
+/** Голос Директора по громкоговорителю: правила Выставки каждый час, с шутками */
+export const DIRECTOR_HOURLY = [
+  'Говорит Дирекция! Правило номер один: оружие — в камеру хранения. Кто пронёс пистолет — я его не вижу. Пока.',
+  'Товарищи посетители! Правило номер два: не драться. Для драк есть Яма, там и билеты дешевле.',
+  'Внимание! Фонтан «Дружба» — не касса. Бросайте крышки на удачу, но не ныряйте за ними. Особенно вы, в синем.',
+  'Правило номер четыре: не мусорить, не плевать. Уборщик «Метёлка» уже идёт за вами. Он не устаёт. Никогда.',
+  'Дорогие гости! Сегодня в «Авроре» — «Завтра — это мы». Билеты в кассе театра. Аплодисменты — бесплатно.',
+  'Напоминаю: часы на Шпиле показывают девять сорок семь. Это не поломка. Это традиция!',
+  'В зале «Автоматика» — новые автоматы «Спутник». Выигрыш гарантирован! Кому-нибудь. Когда-нибудь.',
+  'Колесо обозрения работает! Высота — сорок метров, вид — на всю долину, страховка — за отдельную плату.',
+  'Товарищи! Сберкасса меняет крышки на жетоны по честному курсу. Честность курса проверена Дирекцией.',
+  'Правило номер три: деньги Выставки — только жетоны. Крышки оставьте для Сто первого километра, там их любят.',
+  'Потерявшийся мальчик Вова ждёт маму у Справочного бюро. Вова, тебе сорок лет. Иди домой.',
+  'Говорит Дирекция! Если вы слышите это объявление — вы всё ещё в будущем. Поздравляю!',
+];
+export const DIRECTOR_OPEN = 'Доброе утро, Выставка! Девять ноль-ноль, турникеты открыты. Завтра наступило — снова!';
+export const DIRECTOR_CLOSE = 'Правило номер пять: Выставка закрывается в двадцать три ноль-ноль. Спасибо, что были в будущем. Выход — через Арку!';
+export const PETRUSHKA_LINES = [
+  'Ку-ку! Детки, идите играть! Карусель крутится всю ночь!',
+  'Почему такой грустный, товарищ? В комнате смеха все смеются. Все. Всегда.',
+  'Хи-хи. Билетик есть? А не нужен! Пойдём со мной, покажу секрет.',
+  'Я видел, как ты смотришь на «Комету». Она тоже на тебя смотрит.',
+  'Ночью в парке так хорошо! Никто не мешает. Никто не уходит.',
+];
+export const RECRUITER_LINES = [
+  'Союз Южных Общин! Земля, вода и честный труд. Здесь вам только жетоны, а у нас — будущее без счётчиков.',
+  'Брат, сестра! Бросай рулетку — бери лопату. Элеватор ждёт рабочие руки.',
+  'Директор кормит вас огнями, Зинаида — хлебом. Выбирай сам.',
+];
 /** Домики Квартала Будущего: центры */
 export const FUTURE_HOUSES: [number, number][] = P.houses.rows.flatMap(z => Array.from({ length: P.houses.n }, (_, i) => [P.houses.x0 + i * P.houses.dx, z] as [number, number]));
 
@@ -147,6 +219,22 @@ export const PLATEAU_BOXES: Box[] = (() => {
   box(P.station.x, P.station.z, P.station.w, P.station.d, 'pavilion', P.station.h);
   for (const x of RAIL_PILLARS) box(x, P.rail.z, 2.2, 2.2, 'pillar', P.rail.h);
   for (const [x, z] of TOLK_STALLS) box(x, z, 5, 3, 'stall', 2.4);
+  // мелочь улиц: клумбы и скамьи, столбы фонарей, кадки, бочки, жаровни, фургоны — сквозь них не пройти
+  const Pr = P.prospect;
+  for (const [x, s] of PROSPECT_BEDS) box(x, s * Pr.beds, 3, 1.4, 'bench', 0.7);
+  for (const [x, s] of PROSPECT_BENCHES) box(x, s * Pr.beds, 2.2, 1.8, 'bench', 0.8);
+  for (const x of PROSPECT_LAMPS) for (const s of [-1, 1]) box(x, s * Pr.lamps, 0.4, 0.4, 'pillar', 6);
+  for (const z of ALLEY_LAMPS) for (const s of [-1, 1]) box(s * 13, z, 0.4, 0.4, 'pillar', 6);
+  for (const z of ALLEY_PLANTS) for (const s of [-1, 1]) box(s * 11, z, 1, 1, 'barrel', 1.1);
+  for (const x of SLUM_LAMPS) box(x, P.road.z + 9.5, 0.4, 0.4, 'pillar', 5);
+  for (const [x, z] of SLUM_BARRELS) box(x, z, 0.7, 0.7, 'barrel', 0.9);
+  for (const x of FIRE_BARRELS) box(x, P.road.z - 9, 0.9, 0.9, 'barrel', 1);
+  for (const [x, z] of CARAVANS) box(x, z, 7, 3.2, 'stall', 2.6);
+  for (const [x, z] of POSTER_POSTS) box(x, z, 1.8, 1.8, 'pillar', 3.4);
+  box(RECRUITER.x, RECRUITER.z, 0.8, 0.8, 'barrel', 1.8);
+  for (const [x, z] of PETRUSHKAS) box(x, z, 1, 1, 'barrel', 2);
+  for (const [x, z] of GARLAND_POLES) box(x, z, 0.3, 0.3, 'pillar', 5);
+  for (const [x, z, , k] of SLUM_CLUTTER) box(x, z, k === 'cardboard_box_01' ? 0.8 : 1, 1, 'barrel', 1);
   box(P.bar.x, P.bar.z, P.bar.w, P.bar.d, 'pavilion', P.bar.h);
   const Y = P.yama, hs = Y.s / 2;
   box(Y.x, Y.z - hs, Y.s, 0.6, 'fence', 1.6); box(Y.x, Y.z + hs, Y.s, 0.6, 'fence', 1.6); box(Y.x + hs, Y.z, 0.6, Y.s, 'fence', 1.6);
@@ -222,9 +310,9 @@ export const insideExpo = (x: number, z: number) => inPlateau(x) && Math.abs(x -
 /** Узлы маршрутов: петли по Проспекту, аллее, кварталу и главной улице трущоб */
 export const CROWD_LOOPS: { pts: [number, number][]; inside: boolean; n: number }[] = [
   // Проспект: по северной и южной стороне, туда и обратно
-  { pts: [[-270, -15], [270, -15], [270, 15], [-270, 15]], inside: true, n: 46 },
+  { pts: [[-270, -14], [270, -14], [270, 14], [-270, 14]], inside: true, n: 46 },
   // аллея от Арки к Проспекту вокруг «Дружбы»
-  { pts: [[-9, 218], [-9, 128], [-16, 110], [-9, 92], [-9, 24], [9, 24], [9, 92], [16, 110], [9, 128], [9, 218]], inside: true, n: 22 },
+  { pts: [[-8, 218], [-8, 140], [-19, 126], [-19, 94], [-8, 80], [-8, 24], [8, 24], [8, 80], [19, 94], [19, 126], [8, 140], [8, 218]], inside: true, n: 22 },
   // Парк Чудес и автоматы
   { pts: [[30, 40], [110, 40], [112, 112], [176, 160], [262, 160], [262, 40], [30, 40]], inside: true, n: 12 },
   { pts: [[-30, 40], [-110, 40], [-110, 150], [-230, 150], [-240, 40], [-30, 40]], inside: true, n: 10 },
@@ -233,5 +321,5 @@ export const CROWD_LOOPS: { pts: [number, number][]; inside: boolean; n: number 
   // главная улица Сто первого: от Серпантина к Арке и к Котловану
   { pts: [[-320, 282], [300, 282], [300, 288], [-320, 288]], inside: false, n: 26 },
   { pts: [[-40, 250], [40, 250], [40, 270], [-40, 270]], inside: false, n: 10 },
-  { pts: [[-96, 310], [-24, 310], [-24, 364], [-96, 364]], inside: false, n: 12 },
+  { pts: [[-92, 314], [-28, 314], [-28, 327], [-92, 327], [-92, 343], [-28, 343], [-28, 360], [-92, 360]], inside: false, n: 12 },   // змейкой по проходам между лотками
 ];

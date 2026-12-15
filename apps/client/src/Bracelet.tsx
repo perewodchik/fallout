@@ -1,8 +1,9 @@
 // Браслет «Пульс-3» (Tab): СТАТ, ИНВЕНТАРЬ, ДАННЫЕ, КАРТА, РАДИО, СВЯЗЬ. Экран в корпусе — как в макете (mockups, экран 5).
 // PipScreen — сам экран: он же открывается на телефоне (Phone.tsx), поэтому всё берёт из net и ничего не знает о мыши и 3D.
 import { useEffect, useState } from 'react';
-import { ITEMS, STATS, SKILLS, m00Goal, STAGES, S, CH1_LAST, BACKGROUNDS, PS, GIVE_RADIUS, JOBS, derived, skillValue, xpTotal, healAmount, canGive, giveCount, weaponOf, WEAPONS, radEffects, radResist, RAD_MAX, clockLabel, clockPhase, LETTERS, VOICE_TAPES, ZOTOV_JOURNALS, COLLECTIBLE_TAPE_IDS, tapeById, journalById, tapeDisplayText, type ItemCat, type KlodTease } from '@db/shared';
+import { ITEMS, STATS, SKILLS, m00Goal, STAGES, S, CH1_LAST, BACKGROUNDS, PS, GIVE_RADIUS, JOBS, derived, skillValue, xpTotal, PERKS, perkBlock, rankOf, emptyProg, STAT_KEYS, healAmount, canGive, giveCount, weaponOf, WEAPONS, radEffects, radResist, RAD_MAX, clockLabel, clockPhase, LETTERS, VOICE_TAPES, ZOTOV_JOURNALS, COLLECTIBLE_TAPE_IDS, tapeById, journalById, tapeDisplayText, type ItemCat, type KlodTease } from '@db/shared';
 import { net } from './net';
+import { myProfile, sendProg } from './prog';
 import { useHero } from './hero';
 import { useUI } from './store';
 import { Invite, PhoneLink } from './Invite';
@@ -71,7 +72,7 @@ export function PipScreen({ phone = false }: { phone?: boolean }) {
 
 /** Радиация жителя: доза, защита и штрафы */
 function radInfo() {
-  const p = useHero.getState().profile, rads = net.vitals.rads, re = radEffects(rads), has = (id: string) => (net.inv.items[id] ?? 0) > 0;
+  const p = myProfile(), rads = net.vitals.rads, re = radEffects(rads), has = (id: string) => (net.inv.items[id] ?? 0) > 0;
   const res = Math.round(radResist(p, { shield: net.vitals.radShield, ribbon: has('silence_ribbon'), robe: has('light_robe') }) * 100), pen: string[] = [];
   if (re.maxHpMul < 1) pen.push(`−${Math.round((1 - re.maxHpMul) * 100)}% макс. ХП`);
   for (const [k, v] of Object.entries(re.special)) if (v) pen.push(`${v} ${k}`);
@@ -84,12 +85,12 @@ const Sub = <T extends string>({ list, at, set }: { list: readonly T[]; at: T; s
 
 // ——— СТАТ ———
 function Stat() {
-  const [sub, setSub] = useState<'СОСТОЯНИЕ' | 'ПРОФИЛЬ' | 'НАВЫКИ'>('СОСТОЯНИЕ');
-  return <><Sub list={['СОСТОЯНИЕ', 'ПРОФИЛЬ', 'НАВЫКИ'] as const} at={sub} set={setSub} />{sub === 'СОСТОЯНИЕ' ? <Status /> : sub === 'ПРОФИЛЬ' ? <Special /> : <Skills />}</>;
+  const [sub, setSub] = useState<'СОСТОЯНИЕ' | 'ПРОФИЛЬ' | 'НАВЫКИ' | 'ПЕРКИ'>('СОСТОЯНИЕ');
+  return <><Sub list={['СОСТОЯНИЕ', 'ПРОФИЛЬ', 'НАВЫКИ', 'ПЕРКИ'] as const} at={sub} set={setSub} />{sub === 'СОСТОЯНИЕ' ? <Status /> : sub === 'ПРОФИЛЬ' ? <Special /> : sub === 'НАВЫКИ' ? <Skills /> : <Perks />}</>;
 }
 function Status() {
   const me = net.self, v = net.vitals, max = me?.maxHp ?? 0, w = v.weapon ? weaponOf(v.weapon, net.inv.mods) : null, heavy = net.inv.weight > net.inv.limit;
-  const stick = (net.inv.items.baton ?? 0) > 0, med = skillValue(useHero.getState().profile, 'Медицина'), rad = radInfo();
+  const stick = (net.inv.items.baton ?? 0) > 0, med = skillValue(myProfile(), 'Медицина'), rad = radInfo(), prog = net.inv.prog;
   return (
     <div className="pbody status">
       <div className="pcol">
@@ -108,6 +109,7 @@ function Status() {
           {heavy && <p>Перегруз: идёте шагом. Оставьте лишнее.</p>}
           {v.state === PS.Down && <p>Вы ранены. До потери сознания {Math.ceil(v.timer)} с.</p>}
           {v.carried && <p>Вас несут на плече. Держитесь.</p>}
+          {prog && (prog.skillPts > 0 || prog.perkPts > 0) && <p>Новый уровень: {[prog.skillPts > 0 && `очков навыков — ${prog.skillPts} (НАВЫКИ)`, prog.perkPts > 0 && 'можно взять перк (ПЕРКИ)'].filter(Boolean).join(', ')}.</p>}
           {v.hp >= 0.999 && v.state === PS.Ok && !heavy && <p>Вы в полном порядке.</p>}
           {v.hp < 0.999 && v.hp > 0.35 && v.state === PS.Ok && <p>Царапины. До свадьбы заживёт — свадеб в пустоши мало.</p>}
           {v.hp <= 0.35 && v.state === PS.Ok && <p className="low">Тяжёлые раны. Нажмите на человечка — стимулятор.</p>}
@@ -119,7 +121,7 @@ function Status() {
 const Bar = ({ name, k, text, bad }: { name: string; k: number; text: string; bad?: boolean }) => <div className={`pbar${bad ? ' low' : ''}`}><em>{name}</em><span>{text}</span><i><b style={{ width: `${Math.max(0, Math.min(1, k)) * 100}%` }} /></i></div>;
 
 function Special() {
-  const p = useHero(s => s.profile), me = net.self, d = derived(p), lvl = me?.level ?? 1, xp = me?.xp ?? 0, { re } = radInfo();
+  useHero(s => s.profile); const p = myProfile(), me = net.self, d = derived(p), lvl = me?.level ?? 1, xp = me?.xp ?? 0, { re } = radInfo();
   return (
     <div className="pbody">
       <div className="pinfo scroll">{STATS.map(([k, n]) => <div key={k} className="prow"><span>{n}</span><span className="ppips">{Array.from({ length: 10 }, (_, i) => <i key={i} className={i < p.stats[k] ? 'on' : ''} />)}</span><b>{p.stats[k]}{re.special[k] ? ` (${re.special[k]})` : ''}</b></div>)}</div>
@@ -134,14 +136,47 @@ function Special() {
     </div>
   );
 }
+/** Навыки; со свободными очками — кнопка «+» у каждого (Shift — сразу +5) */
 function Skills() {
-  const p = useHero(s => s.profile);
-  return <div className="pbody one"><div className="pinfo scroll pskills">{SKILLS.map(([n]) => { const v = skillValue(p, n), tag = p.tags.includes(n); return <div key={n} className={`prow${tag ? ' tag' : ''}`}><span>{tag ? '★ ' : ''}{n}</span><i className="pline"><b style={{ width: `${v}%` }} /></i><b>{v}</b></div>; })}</div></div>;
+  useHero(s => s.profile); const p = myProfile(), pts = net.inv.prog?.skillPts ?? 0;
+  const add = (n: string, e: { shiftKey: boolean }) => { sendProg({ k: 'skill', skill: n, n: e.shiftKey ? 5 : 1 }); sfx('tick'); };
+  return (
+    <div className="pbody one"><div className="pinfo scroll pskills">
+      {pts > 0 && <p className="pfree">Свободных очков навыков: <b>{pts}</b> · нажмите «+» у навыка (с Shift — сразу 5)</p>}
+      {SKILLS.map(([n]) => { const v = skillValue(p, n), tag = p.tags.includes(n), up = p.up?.[n] ?? 0;
+        return <div key={n} className={`prow${tag ? ' tag' : ''}`}><span>{tag ? '★ ' : ''}{n}{up > 0 && <em className="pup"> +{up}</em>}</span><i className="pline"><b style={{ width: `${v}%` }} /></i><b>{v}</b>
+          {pts > 0 && <button className="pplus" disabled={v >= 100} onClick={e => add(n, e)}>+</button>}</div>; })}
+    </div></div>
+  );
+}
+/** Перки: взятые и доступные; перк — раз в 2 уровня, «Тренированный» спрашивает характеристику */
+function Perks() {
+  useHero(s => s.profile);
+  const base = useHero.getState().profile, prog = net.inv.prog ?? { ...emptyProg(), skillPts: 0, perkPts: 0 }, lvl = net.self?.level ?? 1;
+  const [pickStat, setPickStat] = useState(false);
+  const take = (id: string, stat?: string) => { sendProg({ k: 'perk', id, ...(stat ? { stat } : {}) }); setPickStat(false); sfx('key'); };
+  const mine = PERKS.filter(d => prog.perks.includes(d.id));
+  return (
+    <div className="pbody one"><div className="pinfo scroll">
+      <p className="pfree">{prog.perkPts > 0 ? <>Можно взять перк: <b>{prog.perkPts}</b></> : `Следующий перк — на ${Math.floor(lvl / 2) * 2 + 2}-м уровне`}</p>
+      {mine.length > 0 && <>{mine.map(d => <div key={d.id} className="prow perk on"><span><b>{d.name}</b>{rankOf(prog, d.id) > 1 ? ` ×${rankOf(prog, d.id)}` : ''} — {d.text}</span></div>)}<hr /></>}
+      {PERKS.filter(d => rankOf(prog, d.id) < (d.ranks ?? 1)).map(d => {
+        const why = perkBlock(base, prog, lvl, d.id), req = [`${d.level * (rankOf(prog, d.id) + 1)} ур.`, d.stat && `${d.stat[0]} ${d.stat[1]}`, d.skill && `${d.skill[0]} ${d.skill[1]}`].filter(Boolean).join(' · ');
+        return (
+          <div key={d.id} className={`prow perk${why ? ' off' : ''}`}>
+            <span><b>{d.name}</b> <em>({req})</em> — {d.text}{why && prog.perkPts > 0 ? <em className="pwhy"> {why}.</em> : null}
+              {d.pickStat && pickStat && !why && <span className="pstats">{STAT_KEYS.map(k => <button key={k} className="pplus" disabled={myProfile().stats[k] >= 10} onClick={() => take(d.id, k)}>{k}</button>)}</span>}</span>
+            {!why && <button className="pbtn" onClick={() => d.pickStat ? setPickStat(!pickStat) : take(d.id)}>{d.pickStat && pickStat ? 'ОТМЕНА' : 'ВЗЯТЬ'}</button>}
+          </div>
+        );
+      })}
+    </div></div>
+  );
 }
 
 // ——— ИНВЕНТАРЬ ———
 function Inventory() {
-  const inv = net.inv.items, med = skillValue(useHero.getState().profile, 'Медицина');
+  const inv = net.inv.items, med = skillValue(myProfile(), 'Медицина');
   const [group, setGroup] = useState('ВСЁ'), [sel, setSel] = useState(''), [, upd] = useState(0), [open, setOpen] = useState(false);   // open — карточка предмета на телефоне
   const cats = GROUPS.find(g => g[0] === group)![1];
   const ids = Object.keys(inv).filter(id => ITEMS[id] && inv[id] > 0 && cats.includes(ITEMS[id].cat)).sort((a, b) => cats.indexOf(ITEMS[a].cat) - cats.indexOf(ITEMS[b].cat) || ITEMS[a].name.localeCompare(ITEMS[b].name));
@@ -235,7 +270,7 @@ function Data() {
 
 function Voices() {
   const { tapes } = net.legends;
-  const repSkill = skillValue(useHero.getState().profile, 'Ремонт');
+  const repSkill = skillValue(myProfile(), 'Ремонт');
   const hasSpool = (net.inv.items.tape_spool ?? 0) > 0;
   const foundTapes = VOICE_TAPES.filter(t => tapes.found.includes(t.id));
   const foundJournals = ZOTOV_JOURNALS.filter(j => tapes.journals.includes(j.id));

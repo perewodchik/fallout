@@ -112,6 +112,8 @@ export class MednogorskController {
   private l08QuizIdx = -1;
   private l08QuizScore = 0;
   private l08QuizDone = false;
+  /** Награда первого урока Алтына к опыту всей банды: учитель +5%, чудак +3% */
+  get altynXpPct(): number { if (!this.l08QuizDone) return 0; return this.l08Persona === 'teacher' ? 5 : this.l08Persona === 'eccentric' ? 3 : 0; }
 
   // — L09 «Чужое лицо» —
   private l09Open = false;

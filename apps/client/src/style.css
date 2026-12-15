@@ -632,3 +632,11 @@ input[type=range]::-moz-range-thumb { width: 10px; height: 18px; background: var
 @media (hover: none) { .pman:hover .pmancap { background: var(--a10); color: inherit; } .ptabs span:hover, .psub span:hover { opacity: .6; } .ptabs span.on:hover, .psub span.on:hover { opacity: 1; } }
 .klodthink { font: 600 14px/18px Consolas, monospace; color: #ff8a5c; white-space: nowrap; text-shadow: 0 0 8px rgba(255,120,60,.7), 0 1px 2px #000; }
 body.modal .klodthink { display: none; }
+/* прокачка: свободные очки, «+» у навыков, перки (Bracelet.tsx → СТАТ) */
+.pfree { margin: 4px 0 10px; font-size: 16px; column-span: all; } .pfree b { color: var(--amber); }
+.pup { font-style: normal; opacity: .7; font-size: 14px; }
+.pplus { min-width: 26px; height: 24px; font: 700 16px/1 var(--m); color: var(--amber); background: transparent; border: 1px solid var(--amber); cursor: pointer; text-shadow: inherit; padding: 0 5px; }
+.pplus:hover:not(:disabled) { background: var(--amber); color: var(--ink); text-shadow: none; } .pplus:disabled { opacity: .3; cursor: default; }
+.prow.perk { align-items: flex-start; font-size: 15px; line-height: 1.35; } .prow.perk .pbtn { margin-top: 0; flex: none; } .prow.perk.off { opacity: .55; } .prow.perk.on b { color: var(--amber); }
+.prow.perk em { font-style: normal; opacity: .75; } .pwhy { display: block; } .pstats { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.pinfo hr { border: 0; border-top: 1px solid var(--a45); margin: 8px 0; }

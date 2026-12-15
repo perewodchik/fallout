@@ -9,13 +9,14 @@ import { floorAt, terrainAt, RIDES, WORLD, PS, WEAPONS, LISA, KLOD, SKIN_TONES, 
 import { build, buildKey, nearPiece, placeNow, topCamera } from './build';
 import { KLOD_LOOK } from './klodLook';
 import { Spark } from './Spark';
+import { myProfile } from './prog';
 import { net, lerpAngle } from './net';
 import { bindInput, look, readSample, onKey, mouse, held } from './input';
 import { useHero } from './hero';
 import { Enemies, Effects, shotFx, combatUI, pickPulseTarget } from './combat';
 
 /** Ствол в руках (у пистолета — с модами верстака M5): темп, разброс, магазин, дальность, отдача */
-const gunNow = () => weaponOf(net.vitals.weapon || 'pistol10', net.inv.mods);
+const gunNow = () => weaponOf(net.vitals.weapon || 'pistol10', net.inv.mods, net.inv.prog?.perks);
 import { gunshot, click, sfx } from './sfx';
 /** Стволы в инвентаре — по порядку кольца выбора */
 const owned = () => WEAPON_IDS.filter(w => (net.inv.items[w] ?? 0) > 0);
@@ -180,7 +181,6 @@ function LocalPlayer() {
   const { camera, scene } = useThree();
   const roster = useRoster();
   const me = roster.get(net.room?.sessionId);
-  const gunSkill = useMemo(() => skillValue(useHero.getState().profile, WEAPONS.pistol10.skill), []);
   /** Сменить ствол: сервер подтвердит снимком; предыдущий — для клавиши 1 */
   const prevWeapon = useRef('');
   const switchTo = (id: string) => { const cur = net.vitals.weapon; if (!id || id === cur || net.vitals.pulse) return; prevWeapon.current = cur; net.weapon(id); sfx('holster'); combatUI.flash = { text: WEAPONS[id].name, at: performance.now() }; };
@@ -371,7 +371,7 @@ function LocalPlayer() {
     const rec = Math.min(recoil.current, dt * (4 * recoil.current + 0.02)); recoil.current -= rec; look.pitch -= rec;
     const want = build.on ? false : w.auto ? mouse.fire : now - queued.current < 0.25;
     {   // перекрестье раскрывается по текущему разбросу (как он будет при выстреле)
-      const sp = spreadNow(w, gunSkill, { aim: net.aim, crouch: m.anim === 'crouch', speed: m.speed, air: !b.ground, bloom: bloom.current });
+      const sp = spreadNow(w, skillValue(myProfile(), w.skill), { aim: net.aim, crouch: m.anim === 'crouch', speed: m.speed, air: !b.ground, bloom: bloom.current });
       combatUI.gap = THREE.MathUtils.clamp(sp * innerHeight / 2 / Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)), 3, 60);
     }
     // без ствола ЛКМ — удар: кулаки (левой-правой) или дубинка; зажата — серия
@@ -389,7 +389,7 @@ function LocalPlayer() {
       else {
         nextShot.current = now + 1 / w.rate; lastShot.current = now;
         const crouch = m.anim === 'crouch';
-        const spread = spreadNow(w, gunSkill, { aim: net.aim, crouch, speed: m.speed, air: !b.ground, bloom: bloom.current });
+        const spread = spreadNow(w, skillValue(myProfile(), w.skill), { aim: net.aim, crouch, speed: m.speed, air: !b.ground, bloom: bloom.current });
         camera.getWorldDirection(fwd);
         const center = jitter(fwd.clone(), w.pellets ? spread * 0.5 : spread);   // дробь: ошибка прицела сдвигает всё облако
         const dirs = w.pellets ? Array.from({ length: w.pellets }, () => jitter(center.clone(), w.spread)) : [center];

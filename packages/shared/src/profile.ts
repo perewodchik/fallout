@@ -41,7 +41,8 @@ export const BACKGROUNDS: [string, string, string | null][] = [
 export const STAT_BASE = 5, STAT_FREE = 5, STAT_MIN = 1, STAT_MAX = 10, TAGS = 3;
 export const STAT_TOTAL = STAT_BASE * STAT_KEYS.length + STAT_FREE;
 
-export interface Profile { stats: Record<StatKey, number>; tags: string[]; bg: number }
+export interface Profile { stats: Record<StatKey, number>; tags: string[]; bg: number
+  /** прокачка (progression.ts): вложенные очки навыков и взятые перки — ставит только сервер, из сохранения */ up?: Record<string, number>; perks?: string[] }
 
 export const DEFAULT_LOOK: Look = { sex: 'm', skin: SKIN_TONES[1], hair: 'Hair_SimpleParted', hairColor: HAIR_COLORS[1], beard: false, suit: SUITS[0][0], trim: TRIM_COLORS[0], num: '67', height: 1, build: 0.5, dirt: 0.15, mood: 'calm', gait: 'plain', voice: 'mid' };
 export const DEFAULT_PROFILE: Profile = { stats: { СИЛ: 6, ВОС: 5, ВЫН: 6, ИНТ: 5, ХАР: 4, ЛОВ: 7, УДЧ: 7 }, tags: ['Лёгкое оружие', 'Вождение', 'Ремонт'], bg: 0 };
@@ -49,15 +50,15 @@ export const DEFAULT_PROFILE: Profile = { stats: { СИЛ: 6, ВОС: 5, ВЫН:
 export const statsUsed = (p: Profile) => STAT_KEYS.reduce((s, k) => s + p.stats[k], 0);
 export const freePoints = (p: Profile) => STAT_TOTAL - statsUsed(p);
 
-/** Значение навыка на 1-м уровне: 2 + 2×характеристика + ⌈удача/2⌉, профильный +15, предыстория +10 */
+/** Значение навыка: 2 + 2×характеристика + ⌈удача/2⌉, профильный +15, предыстория +10, плюс вложенные очки прокачки */
 export function skillValue(p: Profile, name: string): number {
   const s = SKILLS.find(x => x[0] === name); if (!s) return 0;
-  return Math.min(100, 2 + 2 * p.stats[s[1]] + Math.ceil(p.stats['УДЧ'] / 2) + (p.tags.includes(name) ? 15 : 0) + (BACKGROUNDS[p.bg]?.[2] === name ? 10 : 0));
+  return Math.min(100, 2 + 2 * p.stats[s[1]] + Math.ceil(p.stats['УДЧ'] / 2) + (p.tags.includes(name) ? 15 : 0) + (BACKGROUNDS[p.bg]?.[2] === name ? 10 : 0) + (p.up?.[name] ?? 0));
 }
 /** Производные величины (формулы — docs/systems/stats-skills-perks.md, docs/balance.md) */
 export function derived(p: Profile) {
   const s = p.stats;
-  return { hp: 100 + 20 * s['ВЫН'], ap: 60 + 4 * s['ЛОВ'], carry: 150 + 10 * s['СИЛ'], skillPts: 10 + s['ИНТ'], crit: s['УДЧ'], radRes: s['ВЫН'] * 2 + (p.bg === 5 ? 5 : 0) };
+  return { hp: 100 + 20 * s['ВЫН'] + (p.perks?.includes('tough') ? 30 : 0), ap: 60 + 4 * s['ЛОВ'], carry: 150 + 10 * s['СИЛ'], skillPts: 10 + s['ИНТ'], crit: s['УДЧ'], radRes: s['ВЫН'] * 2 + (p.bg === 5 ? 5 : 0) };
 }
 
 const hex = (v: any, list: string[], d: string) => (typeof v === 'string' && list.includes(v) ? v : d);

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WorldRoom } from './WorldRoom.ts';
 WorldRoom.saveDir = null;
-import { DEFAULT_LOOK, DEFAULT_PROFILE, SERVER_HZ, WORLD, INTERACT, S, PLATEAU, PLATEAU_X0, PLATEAU_BOXES, PLATEAU_INTERACT, RIDES, levelAt, insideExpo, shove, type Box } from '@db/shared';
+import { DEFAULT_LOOK, DEFAULT_PROFILE, SERVER_HZ, WORLD, INTERACT, S, PLATEAU, PLATEAU_X0, PLATEAU_BOXES, PLATEAU_INTERACT, CROWD_LOOPS, PETRUSHKAS, RECRUITER, RIDES, levelAt, insideExpo, shove, type Box } from '@db/shared';
 
 function room() {
   const r = new WorldRoom() as any;
@@ -62,6 +62,18 @@ test('плато: от Серпантина, канализации и моно�
   }
 });
 
+test('плато: толпа и трамвай не ходят сквозь фонтаны, лотки, скамьи и лачуги; мелочь улиц не стоит друг в друге', () => {
+  const solid = PLATEAU_BOXES.filter(b => b.kind !== 'bound'), X0 = PLATEAU_X0;
+  const inBox = (x: number, z: number, m: number) => solid.find(b => Math.abs(b.x - X0 - x) < b.w / 2 + m && Math.abs(b.z - z) < b.d / 2 + m);
+  CROWD_LOOPS.forEach((l, li) => l.pts.forEach((a, i) => { const b = l.pts[(i + 1) % l.pts.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / L, dz = (b[1] - a[1]) / L;
+    for (let s = 0; s <= L; s += 0.5) for (const lat of [-1.6, 0, 1.6]) { const x = a[0] + dx * s - dz * lat, z = a[1] + dz * s + dx * lat, h = inBox(x, z, 0.3);
+      assert.ok(!h, `маршрут толпы ${li}, отрезок ${i}: (${x.toFixed(1)}, ${z.toFixed(1)}) внутри ${h?.kind}`); } }));
+  for (const s of [-1, 1]) for (let x = -270; x <= 270; x++) { const h = inBox(x, s * PLATEAU.prospect.tram, 1.2); assert.ok(!h, `трамвай на x ${x} задевает ${h?.kind}`); }
+  const small = new Set(['bench', 'barrel', 'pillar', 'stall']);
+  for (const a of PLATEAU_BOXES) if (small.has(a.kind)) for (const b of PLATEAU_BOXES) if (a !== b && b.kind !== 'bound' && !(a.kind === 'pillar' && a.h > 10) && !(b.kind === 'pillar' && b.h > 10))
+    assert.ok(!(Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.z - b.z) < (a.d + b.d) / 2), `${a.kind} (${(a.x - X0).toFixed(1)}, ${a.z.toFixed(1)}) стоит в ${b.kind}`);
+});
+
 test('плато: Серпантин наверх и обратно — сценой, Клод не остаётся внизу', () => {
   const { r, join } = room(); join('A'); const a = r.players.get('A'), m = r.mission;
   put(a, ...PLATEAU.surfSerp); m.startUse(a, 'zp_up'); run(r, 6);
@@ -109,4 +121,17 @@ test('Арка: ночью закрыто; с Почётным пропуско�
   assert.ok(denied(sent, /закрыта/)); assert.ok(!insideExpo(a.s.x, a.s.z));
   r.worldTime = 10 * 60; m.startUse(a, 'zp_turn_in'); run(r, 4);
   assert.ok(insideExpo(a.s.x, a.s.z)); assert.equal(a.inv.rifle, 1, 'Почётного не досматривают');
+});
+
+test('плато: Директор говорит в репродукторы в начале часа, «Петрушки» зовут ночью, вербовщик — днём; слышно только рядом', () => {
+  const { r, join, sent } = room(); join('A'); const a = r.players.get('A');
+  const says = (who: RegExp) => fx(sent).filter((f: any) => f.k === 'say' && who.test(f.who));
+  put(a, ...L(0, 150)); r.worldTime = 11 * 60 + 59.5; run(r, 0.2); sent.length = 0;
+  r.worldTime = 12 * 60 + 0.5; run(r, 0.2);
+  const d = says(/Директор/); assert.equal(d.length, 1, 'одно объявление в начале часа'); assert.ok(d[0].near && d[0].near[2] > 300, 'слышно на всём плато');
+  run(r, 2); assert.equal(says(/Директор/).length, 1, 'не повторяет в тот же час');
+  put(a, ...L(RECRUITER.x + 2, RECRUITER.z)); run(r, 0.5); assert.equal(says(/Вербовщик/).length, 1, 'вербовщик днём');
+  r.worldTime = 1 * 60; const [px, pz] = PETRUSHKAS[0]; put(a, ...L(px + 3, pz)); run(r, 0.5);
+  assert.ok(says(/Петрушка/).length >= 1, '«Петрушка» зовёт ночью');
+  sent.length = 0; put(a, 600, 0); r.worldTime = 15 * 60 + 0.5; run(r, 0.5); assert.equal(says(/Директор/).length, 0, 'в долине Директора не слышно');
 });

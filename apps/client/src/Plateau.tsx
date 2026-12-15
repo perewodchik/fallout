@@ -8,81 +8,17 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { Kit, Built, MT, rnd, W, noRay, type MK } from './PlateauKit';
+import { PlateauLife } from './PlateauLife';
 import {
-  PLATEAU, PLATEAU_X0, PLATEAU_BOXES, SLUM_SHACKS, TOLK_STALLS, RAIL_PILLARS, FUTURE_HOUSES, CROWD_LOOPS, ZAVTRA,
+  PLATEAU, PLATEAU_X0, PLATEAU_BOXES, SLUM_SHACKS, PROSPECT_LAMPS, PROSPECT_BEDS, PROSPECT_BENCHES, ALLEY_LAMPS, ALLEY_PLANTS, SLUM_LAMPS, SLUM_BARRELS, FIRE_BARRELS, CARAVANS, TOLK_STALLS, RAIL_PILLARS, FUTURE_HOUSES, CROWD_LOOPS, ZAVTRA,
   inPlateau, isBetween, randomLook, type Look,
 } from '@db/shared';
 import { net } from './net';
-import { pbr } from './pbr';
 import { Inst, Sign, type P as InstP } from './Surface';
 import { useCharacter } from './char/useCharacter';
 
-const X0 = PLATEAU_X0, P = PLATEAU;
-const W = (x: number) => X0 + x;
-const noRay = () => {};
-
-// ——— материалы ———
-const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial(o);
-const neon = (c: string, k = 2.4) => std({ color: c, emissive: c, emissiveIntensity: k, roughness: 0.4 });
-function makeMats() {
-  return {
-    concrete: pbr('cracked_concrete_wall', 3, { color: '#dcd3bc' }), cream: std({ color: '#e8dfc8', roughness: 0.72 }), white: std({ color: '#f1eee4', roughness: 0.55 }),
-    paving: pbr('cracked_concrete_wall', 4, { color: '#b8b09c' }), road: pbr('road_damaged', 8, { color: '#a49c8c' }), sand: pbr('sand_01', 7, { color: '#c9b48e' }),
-    dirt: pbr('dry_ground_rocks', 6, { color: '#a08a6c' }), rock: pbr('dry_ground_rocks', 10, { color: '#9a7f62' }),
-    steel: pbr('metal_plate', 2, { color: '#a7b0bb', metal: 0.7, rough: 0.4 }), dark: std({ color: '#1d2430', metalness: 0.7, roughness: 0.45 }), black: std({ color: '#0b0c0e', roughness: 0.9 }),
-    gold: std({ color: '#e0b040', metalness: 0.82, roughness: 0.28, emissive: '#5a3a06', emissiveIntensity: 0.3 }),
-    glass: std({ color: '#6fc3e0', transparent: true, opacity: 0.42, roughness: 0.08, metalness: 0.3, side: THREE.DoubleSide, depthWrite: false }),
-    water: std({ color: '#2b7d9c', transparent: true, opacity: 0.82, roughness: 0.06, metalness: 0.2 }),
-    red: std({ color: '#b5382b', roughness: 0.55 }), blue: std({ color: '#2f5f90', roughness: 0.5, metalness: 0.2 }), teal: std({ color: '#2f8f88', roughness: 0.5 }),
-    mint: std({ color: '#9ad4bd', roughness: 0.6 }), pink: std({ color: '#e08aa4', roughness: 0.6 }), sky: std({ color: '#86b8d8', roughness: 0.6 }), mustard: std({ color: '#d9a62c', roughness: 0.6 }),
-    rust: pbr('rusty_metal_02', 2, { color: '#b08070', metal: 0.5 }), iron: pbr('rusty_corrugated_iron', 2, { color: '#a89584', metal: 0.4 }), planks: pbr('weathered_planks', 1.6),
-    shutter: pbr('painted_metal_shutter', 2, { color: '#9fb0b8', metal: 0.4 }), canvasR: std({ color: '#a8463a', roughness: 0.95, side: THREE.DoubleSide }), canvasG: std({ color: '#5d7a48', roughness: 0.95, side: THREE.DoubleSide }),
-    cyan: neon('#38e8ff'), pinkN: neon('#ff4fa8'), goldN: neon('#ffc23d'), redN: neon('#ff3b30', 2.8), greenN: neon('#3dff8a'), lampN: neon('#fff1cf', 2), pit: std({ color: '#3a2e24', roughness: 1 }),
-  };
-}
-type Mats = ReturnType<typeof makeMats>; type MK = keyof Mats;
-let mats: Mats | null = null; const MT = () => mats ??= makeMats();
-const SHADOWLESS = new Set<MK>(['glass', 'water', 'cyan', 'pinkN', 'goldN', 'redN', 'greenN', 'lampN', 'sand', 'road', 'paving', 'dirt', 'pit']);
-
-/** Сборщик: сотни деталей → один меш на материал. UV — в метрах (текстура не тянется). Координаты — мировые */
-class Kit {
-  parts = new Map<MK, THREE.BufferGeometry[]>();
-  add(m: MK, g: THREE.BufferGeometry, x: number, y: number, z: number, rot: [number, number, number] = [0, 0, 0]) {
-    g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot, 'YXZ')), new THREE.Vector3(1, 1, 1)));
-    const ng = g.index ? g.toNonIndexed() : g; for (const a of Object.keys(ng.attributes)) if (!['position', 'normal', 'uv'].includes(a)) ng.deleteAttribute(a);
-    if (!this.parts.has(m)) this.parts.set(m, []); this.parts.get(m)!.push(ng); return this;
-  }
-  box(m: MK, x: number, y: number, z: number, w: number, h: number, d: number, ry = 0, _uv = 0) {
-    const g = new THREE.BoxGeometry(w, h, d), n = g.attributes.normal, p = g.attributes.position, t = g.attributes.uv;
-    for (let i = 0; i < p.count; i++) { const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), X = p.getX(i) + x, Y = p.getY(i) + y, Z = p.getZ(i) + z; t.setXY(i, ax > 0.5 ? Z : X, ay > 0.5 ? Z : Y); }   // UV в метрах, плитку задаёт материал (pbr tile)
-    return this.add(m, g, x, y, z, [0, ry, 0]);
-  }
-  /** Плоскость земли (в метрах UV) */
-  ground(m: MK, x0: number, z0: number, x1: number, z1: number, y = 0) {
-    const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0, 1, 1); g.rotateX(-Math.PI / 2); const p = g.attributes.position, t = g.attributes.uv;
-    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; for (let i = 0; i < p.count; i++) t.setXY(i, (p.getX(i) + cx) / 1, (p.getZ(i) + cz) / 1);
-    return this.add(m, g, cx, y, cz);
-  }
-  cyl(m: MK, x: number, y: number, z: number, r: number, h: number, r2 = r, seg = 16, rot?: [number, number, number], open = false) {
-    const g = new THREE.CylinderGeometry(r2, r, h, seg, 1, open), t = g.attributes.uv; for (let i = 0; i < t.count; i++) t.setXY(i, t.getX(i) * Math.PI * 2 * Math.max(r, r2), t.getY(i) * h);
-    return this.add(m, g, x, y, z, rot);
-  }
-  sphere(m: MK, x: number, y: number, z: number, r: number, half = false) {
-    const g = new THREE.SphereGeometry(r, 28, 16, 0, Math.PI * 2, 0, half ? Math.PI / 2 : Math.PI), t = g.attributes.uv; for (let i = 0; i < t.count; i++) t.setXY(i, t.getX(i) * r * 3, t.getY(i) * r * 1.5);
-    return this.add(m, g, x, y, z);
-  }
-  torus(m: MK, x: number, y: number, z: number, R: number, r: number, rot: [number, number, number] = [0, 0, 0], arc = Math.PI * 2) { return this.add(m, new THREE.TorusGeometry(R, r, 8, Math.max(24, Math.round(R * 6)), arc), x, y, z, rot); }
-  meshes() {
-    const M = MT();
-    return [...this.parts].map(([k, gs]) => { const m = new THREE.Mesh(mergeGeometries(gs), M[k]); m.castShadow = !SHADOWLESS.has(k); m.receiveShadow = true; m.raycast = noRay; return m; });
-  }
-}
-function Built({ make }: { make: (k: Kit) => void }) {
-  const ms = useMemo(() => { const k = new Kit(); make(k); return k.meshes(); }, [make]);
-  useEffect(() => () => ms.forEach(m => m.geometry.dispose()), [ms]);
-  return <>{ms.map((m, i) => <primitive key={i} object={m} />)}</>;
-}
-const rnd = (seed: number) => { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); };
+const X0 = PLATEAU_X0, P = PLATEAU, Pr = P.prospect;
 
 // ——— земля, обрыв, стена, Арка ———
 function makeGround(k: Kit) {
@@ -154,13 +90,14 @@ function makeProspect(k: Kit) {
   k.cyl('concrete', W(dx), 5, dz, 2.6, 10, 2.2, 16); k.sphere('gold', W(dx), 11.8, dz, 2.2); k.torus('gold', W(dx), 11.8, dz, 3.2, 0.12, [Math.PI / 2, 0, 0]); k.torus('gold', W(dx), 11.8, dz, 3.2, 0.12, [Math.PI / 2, 1.05, 0]); k.torus('gold', W(dx), 11.8, dz, 3.2, 0.12, [Math.PI / 2, -1.05, 0]);
   for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; k.box('gold', W(dx + Math.cos(a) * 3.2), 10.6, dz + Math.sin(a) * 3.2, 0.7, 2.4, 0.5, -a); }
   // фонари-шары вдоль Проспекта и аллеи
-  for (let x = -270; x <= 270; x += 18) for (const s of [-1, 1]) { k.cyl('dark', W(x), 3, s * 19, 0.12, 6, 0.18, 8); k.sphere('lampN', W(x), 6.3, s * 19, 0.45); }
-  for (let z = 30; z < 222; z += 16) for (const s of [-1, 1]) { k.cyl('dark', W(s * 13), 3, z, 0.12, 6, 0.18, 8); k.sphere('lampN', W(s * 13), 6.3, z, 0.45); }
+  for (const x of PROSPECT_LAMPS) for (const s of [-1, 1]) { k.cyl('dark', W(x), 3, s * Pr.lamps, 0.12, 6, 0.18, 8); k.sphere('lampN', W(x), 6.3, s * Pr.lamps, 0.45); }
+  for (const z of ALLEY_LAMPS) for (const s of [-1, 1]) { k.cyl('dark', W(s * 13), 3, z, 0.12, 6, 0.18, 8); k.sphere('lampN', W(s * 13), 6.3, z, 0.45); }
   // трамвайные пути (две колеи) и остановки-навесы
-  for (const s of [-1, 1]) for (const o of [-0.72, 0.72]) k.box('steel', W(0), 0.05, s * 6 + o, 560, 0.08, 0.12, 0, 4);
-  for (const x of [-180, -60, 60, 180]) { k.box('white', W(x), 3, -11.5, 8, 0.25, 3); for (const ox of [-3.5, 3.5]) k.cyl('steel', W(x + ox), 1.5, -12.4, 0.08, 3, 0.08, 8); k.box('glass', W(x), 1.6, -12.9, 8, 2.4, 0.05); }
+  for (const s of [-1, 1]) for (const o of [-0.72, 0.72]) k.box('steel', W(0), 0.05, s * Pr.tram + o, 560, 0.08, 0.12, 0, 4);
+  // остановки: узкий навес между колеёй и тротуаром — ни трамвай, ни толпа сквозь него не идут
+  for (const x of [-180, -60, 60, 180]) for (const s of [-1, 1]) { const z = s * (Pr.tram + 2.1); k.box('white', W(x + s * 30), 3, z, 8, 0.25, 1.4); for (const ox of [-3.5, 3.5]) k.cyl('steel', W(x + s * 30 + ox), 1.5, z + s * 0.5, 0.08, 3, 0.08, 8); k.box('glass', W(x + s * 30), 1.8, z + s * 0.62, 8, 2, 0.05); }
   // клумбы и скамьи
-  for (let i = 0; i < 40; i++) { const x = -260 + i * 13.5 + r() * 2, s = i % 2 ? 1 : -1; if (P.fountains.some(f => Math.abs(f - x) < 9)) continue; k.box('cream', W(x), 0.3, s * 16.5, 3, 0.6, 1.4); k.box('canvasG', W(x), 0.68, s * 16.5, 2.6, 0.2, 1); }
+  for (const [x, s] of PROSPECT_BEDS) { k.box('cream', W(x), 0.3, s * Pr.beds, 3, 0.6, 1.4); k.box('canvasG', W(x), 0.68, s * Pr.beds, 2.6, 0.2, 1); }
   // плакаты «Завтра»: стелы на перекрёстке аллеи
   for (const s of [-1, 1]) { k.box('dark', W(s * 22), 4, 24, 0.8, 8, 3); k.box(s < 0 ? 'cyan' : 'pinkN', W(s * 22), 4, 24, 0.85, 7.4, 0.12); }
 }
@@ -251,9 +188,9 @@ function makeSlum(k: Kit) {
   k.box('concrete', W((P.edge.x0 + St.x) / 2 - 8), P.rail.h + 0.6, P.rail.z, St.x - P.edge.x0 + 4, 1.2, 2.4, 0, 3); k.box('steel', W((P.edge.x0 + St.x) / 2 - 8), P.rail.h + 1.5, P.rail.z, St.x - P.edge.x0 + 4, 0.6, 0.8);
   for (const x of RAIL_PILLARS) k.box('concrete', W(x), P.rail.h / 2, P.rail.z, 2.2, P.rail.h, 2.2, 0, 3);
   k.box('white', W(St.x - 4), P.rail.h + 2.4, P.rail.z + 0.2, 14, 3, 3); k.box('blue', W(St.x - 4), P.rail.h + 2.4, P.rail.z + 1.75, 14, 1, 0.1);   // вагон «Стрелы» у платформы
-  for (let i = 0; i < 4; i++) { k.box('planks', W(-300 + i * 9), 1.4, 328 + (i % 2) * 6, 7, 2.2, 3); k.cyl('canvasR', W(-300 + i * 9), 2.6, 328 + (i % 2) * 6, 1.6, 7, 1.6, 10, [0, 0, Math.PI / 2], true); }
+  for (const [x, z] of CARAVANS) { k.box('planks', W(x), 1.4, z, 7, 2.2, 3); k.cyl('canvasR', W(x), 2.6, z, 1.6, 7, 1.6, 10, [0, 0, Math.PI / 2], true); for (const s of [-1, 1]) k.cyl('dark', W(x + s * 2.4), 0.55, z + 1.6, 0.55, 0.15, 0.55, 12, [Math.PI / 2, 0, 0]); }
   // дым и свет: бочки-жаровни вдоль улицы
-  for (let x = -300; x < 300; x += 38) k.cyl('rust', W(x + 6), 0.5, P.road.z - 9, 0.45, 1, 0.45, 12);
+  for (const x of FIRE_BARRELS) { k.cyl('rust', W(x), 0.5, P.road.z - 9, 0.45, 1, 0.45, 12); k.cyl('goldN', W(x), 1.02, P.road.z - 9, 0.38, 0.05, 0.38, 10); }
 }
 
 // ——— то, что движется: колесо, карусель, трамвай, фонтанные струи, вывески ———
@@ -289,8 +226,8 @@ function Movers() {
         {cabins.map((a, i) => <mesh key={i} position={[Math.cos(a) * P.wheel.r, Math.sin(a) * P.wheel.r - 1.4, 1.2]} material={i % 3 ? M.sky : M.pink} castShadow><boxGeometry args={[1.8, 2.2, 1.8]} /></mesh>)}
       </group>
       <group ref={carousel} position={[W(P.carousel[0]), 0, P.carousel[1]]}>{carParts.map((m, i) => <primitive key={i} object={m} />)}</group>
-      <group ref={tram} position={[W(0), 0, -6]}>{tramParts.map((m, i) => <primitive key={i} object={m} />)}</group>
-      <group ref={tram2} position={[W(0), 0, 6]} rotation-y={Math.PI}>{tram2Parts.map((m, i) => <primitive key={i} object={m} />)}</group>
+      <group ref={tram} position={[W(0), 0, -Pr.tram]}>{tramParts.map((m, i) => <primitive key={i} object={m} />)}</group>
+      <group ref={tram2} position={[W(0), 0, Pr.tram]} rotation-y={Math.PI}>{tram2Parts.map((m, i) => <primitive key={i} object={m} />)}</group>
       <group ref={jets}>
         {[...P.fountains.map(x => [x, 0, 3.4]), [P.druzhba[0] + 7, P.druzhba[1], 4], [P.druzhba[0] - 7, P.druzhba[1], 4], [P.druzhba[0], P.druzhba[1] + 7, 4], [P.druzhba[0], P.druzhba[1] - 7, 4]].map(([x, z, h], i) =>
           <mesh key={i} position={[W(x), 0.8 + h / 2, z]} material={M.water}><cylinderGeometry args={[0.12, 0.35, h, 8, 1, true]} /></mesh>)}
@@ -438,13 +375,13 @@ function Robots() {
 function Props() {
   const r = rnd(9);
   const lamps: InstP[] = [], barrels: InstP[] = [], tyres: InstP[] = [], crates: InstP[] = [], barriers: InstP[] = [], benches: InstP[] = [], plants: InstP[] = [];
-  for (let x = -300; x < 300; x += 46) lamps.push([W(x), P.road.z + 9.5, 0]);
-  for (let i = 0; i < 30; i++) barrels.push([W(-300 + r() * 600), P.road.z + (r() < 0.5 ? -1 : 1) * (8.6 + r()), r() * 6]);
+  for (const x of SLUM_LAMPS) lamps.push([W(x), P.road.z + 9.5, 0]);
+  for (const [x, z, ry] of SLUM_BARRELS) barrels.push([W(x), z, ry]);
   for (let a = 0; a < Math.PI * 2; a += 0.35) tyres.push([W(P.yama.x + Math.cos(a) * (P.yama.s / 2 - 1.2)), P.yama.z + Math.sin(a) * (P.yama.s / 2 - 1.2), a]);
   for (const [x, z] of TOLK_STALLS) { crates.push([W(x - 1.5), z + 2.1, r() * 3]); if (r() < 0.6) crates.push([W(x + 1.6), z + 2.2, r() * 3]); }
   for (let i = 0; i < 8; i++) barriers.push([W(-338 + i * 2.4), 296, 0]);
-  for (let x = -250; x < 260; x += 34) benches.push([W(x + 6), -16.5, 0], [W(x - 4), 16.5, Math.PI]);
-  for (let z = 40; z < 220; z += 24) plants.push([W(-11), z, 0, 1.6], [W(11), z, 0, 1.6]);
+  for (const [x, s] of PROSPECT_BENCHES) benches.push([W(x), s * Pr.beds, s < 0 ? 0 : Math.PI]);
+  for (const z of ALLEY_PLANTS) plants.push([W(-11), z, 0, 1.6], [W(11), z, 0, 1.6]);
   return <>
     <Inst name="street_lamp_01" list={lamps} /><Inst name="Barrel_01" list={barrels} /><Inst name="old_tyre" list={tyres} />
     <Inst name="wooden_military_crate" list={crates} /><Inst name="concrete_road_barrier" list={barriers} /><Inst name="wooden_picnic_table" list={benches} /><Inst name="potted_plant_02" list={plants} />
@@ -468,7 +405,7 @@ export function Plateau() {
   return (
     <group ref={g} name="plateau">
       <Built make={ground} /><Built make={wall} /><Built make={pros} /><Built make={pav} /><Built make={slum} />
-      <Movers /><Signs /><Colliders /><Crowd /><Robots /><Props /><Lights />
+      <Movers /><Signs /><Colliders /><Crowd /><Robots /><Props /><Lights /><PlateauLife />
       {Array.from({ length: SLOTS }, (_, i) => <Passer key={i} slot={i} />)}
     </group>
   );
