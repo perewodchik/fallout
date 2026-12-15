@@ -82,3 +82,11 @@ test('Устойчивость: каждая точка E на поверхно�
   }
   assert.ok(done > 40, `сработало точек: ${done}`);
 });
+
+test('Союз: каждая точка и каждая реплика открывает свой раздел терминала', () => {
+  const { r, a } = mk(), u = r.legends.union, open = () => u.view(a.id).openTab;
+  for (const [id, tab] of Object.entries({ union_kpp: 'kpp', union_exchange: 'exchange', union_elections: 'elections', union_archive: 'diary', union_treaty_table: 'treaty', union_boundary_post: 'boundary', union_surrender_post: 'laws' })) {
+    const it = INTERACT.find(i => i.id === id); assert.ok(it, `точка ${id} есть`); r.mission.towns.complete(a, it, ''); assert.equal(open(), tab, id);
+  }
+  for (const [n, tab] of Object.entries({ r01: 'elections', r03: 'walker', r07: 'treaty', 'мусор': 'exchange' })) { u.on(a, { do: 'union_open', tab: n }); assert.equal(open(), tab); }
+});

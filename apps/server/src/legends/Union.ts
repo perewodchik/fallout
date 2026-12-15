@@ -48,6 +48,9 @@ const CHOICES: Record<string, Record<string, readonly unknown[]>> = {
   r07_assault: { choice: ['defend_dam', 'aid_union', 'mutiny', 'force_withdraw'] },
 };
 
+/** Точки мира и диалоги открывают терминал по номеру задания */
+const TAB_OF: Record<string, UnionTab> = { r01: 'elections', r02: 'exchange', r03: 'walker', r04: 'boundary', r05: 'diary', r06: 'kpp', r07: 'treaty', laws: 'laws' };
+
 export class UnionController {
   rep = 0;
   bondRate: number = UNION_FACTION.baseRate;
@@ -1271,7 +1274,8 @@ export class UnionController {
 
     // Открытие/закрытие панели HUD
     if (cmd === 'union_open') {
-      this.openTabs.set(p.id, (msg.tab as UnionTab) ?? 'exchange');
+      const t = String(msg.tab ?? ''), tab = Object.hasOwn(TAB_OF, t) ? TAB_OF[t] : t as UnionTab;
+      this.openTabs.set(p.id, Object.values(TAB_OF).includes(tab) ? tab : 'exchange');
       this.syncPlayer(p);
       return true;
     }

@@ -791,7 +791,7 @@ export function UnionHud({ view: extView, forceTab = null, onClose }: UnionHudPr
                 background: activeTab === t.id ? 'rgba(255,196,80,.24)' : 'transparent',
                 borderColor: activeTab === t.id ? 'var(--amber)' : 'rgba(255,196,80,.35)',
               }}
-              onClick={() => { setLocalTab(t.id); sfx('tick'); }}
+              onClick={() => { setLocalTab(t.id); net.legendsCmd({ do: 'union_open', tab: t.id }); sfx('tick'); }}
             >
               {t.label}
             </button>
