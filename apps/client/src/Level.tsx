@@ -13,6 +13,7 @@ import { Npcs } from './Npcs';
 import { lampOf } from './lights';
 import { Colliders, OnLevel, Vault } from './Vault';
 import { Vault156 } from './Vault156';
+import { Plateau, OffPlateau } from './Plateau';
 
 const MAT = {
   wall: new THREE.MeshStandardMaterial({ color: '#56626c', metalness: 0.55, roughness: 0.55 }),
@@ -76,7 +77,7 @@ export function Level() {
       <Sign text={['ОФИС СМОТРИТЕЛЯ']} pos={[10, 3.75, 10.9]} rot={Math.PI} small size={0.8} />
       <Markers />
       <Lower />
-      <OnLevel n={4}><Surface /></OnLevel>
+      <OnLevel n={4}><OffPlateau><Surface /></OffPlateau><Plateau /></OnLevel>
       <OnLevel n={6}><Vault156 /></OnLevel>
     </group>
   );

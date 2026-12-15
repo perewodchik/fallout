@@ -16,6 +16,7 @@ import { MEDNOGORSK_PLACES, MEDNOGORSK_INTERACT } from './legends/mednogorsk.ts'
 import { VALLEY_LEGENDS_NPCS, HOMES_INTERACT, HOMES_DIALOGS } from './legends/homes.ts';
 import { ELEVATOR_PATH, UNION_PLACES, UNION_HUTS, UNION_PROPS, UNION_DWELLERS, UNION_INTERACT, UNION_CONTAINERS, UNION_GUARDS, UNION_DIALOGS } from './legends/union.ts';
 import { ZAVTRA_INTERACT } from './legends/zavtra.ts';
+import { PLATEAU_INTERACT } from './legends/plateau.ts';
 import { VAULT_BOXES, VAULT_INTERACT } from './vaults/vaultsData.ts';
 import { V156_DWELLERS, V156_INTERACT, V156_DIALOGS, V156_MITRICH } from './vaults/v156.ts';
 import type { Box, BoxKind } from './world.ts';
@@ -291,6 +292,7 @@ export const PLACE_INTERACT: PlaceUse[] = [
   ...HOMES_INTERACT,
   ...UNION_INTERACT,
   ...ZAVTRA_INTERACT,
+  ...PLATEAU_INTERACT,
   ...VAULT_INTERACT,
   ...V156_INTERACT,
 ];

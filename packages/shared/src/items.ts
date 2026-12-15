@@ -5,6 +5,7 @@ import { MEDNOGORSK_ITEMS } from './legends/mednogorsk.ts';
 import { HOMES_ITEMS } from './legends/homes.ts';
 import { UNION_ITEMS } from './legends/union.ts';
 import { ZAVTRA_ITEMS } from './legends/zavtra.ts';
+import { PLATEAU_ITEMS } from './legends/plateau.ts';
 import { VAULT_ITEMS } from './vaults/vaultsData.ts';
 import { PLACE_CONTAINERS, type Town } from './places.ts';
 
@@ -101,6 +102,7 @@ export const ITEMS: Record<string, ItemDef> = {
   ...HOMES_ITEMS,
   ...UNION_ITEMS,
   ...ZAVTRA_ITEMS,
+  ...PLATEAU_ITEMS,
   ...VAULT_ITEMS,
 };
 export const CAT_NAMES: Record<ItemCat, string> = { weapon: 'Оружие', aid: 'Помощь', ammo: 'Патроны', junk: 'Хлам', part: 'Компоненты', key: 'Ключевое', money: 'Деньги' };
