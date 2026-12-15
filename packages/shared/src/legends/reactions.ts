@@ -1,4 +1,5 @@
 // Реплики-реакции NPC на флаги мира M6.5 (docs/scope/m6-5-people-and-legends.md#п0-каркас-этапа, docs/content/characters-lore.md).
+import { flagSeen } from './flags.ts';
 import type { FlagValue, WorldFlags } from './flags.ts';
 import { MEDNOGORSK_REACTIONS } from './mednogorsk.ts';
 import { EXTRA_NPC_REACTIONS } from './homes.ts';
@@ -109,8 +110,8 @@ export function npcReactions(npc: string, worldFlags: WorldFlags, boolFlags: Rec
   const out: NpcReaction[] = [];
   for (const r of NPC_REACTIONS) {
     if (r.npc !== npc) continue;
-    const cur = r.flag in worldFlags ? worldFlags[r.flag] : boolFlags[r.flag];
-    if (cur === r.value) out.push(r);
+    const cur = flagSeen(r.flag, worldFlags, boolFlags);
+    if (cur === r.value || (r.flag in worldFlags && worldFlags[r.flag] === r.value)) out.push(r);
   }
   return out.sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0));
 }

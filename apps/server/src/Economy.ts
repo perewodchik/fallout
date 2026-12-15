@@ -1,6 +1,6 @@
 // Экономика на сервере (M5): торговля, разбор хлама, верстак (химия и моды пистолета), доска заказов.
 // Числа и формулы — packages/shared/src/economy.ts; документы — docs/systems/inventory-economy.md, crafting-mods.md
-import { SHOPS, buyPrice, sellPrice, canSellTo, lotSize, SALVAGE, RECIPES, MODS, JOBS, JOB_COOLDOWN, hasItems, modGun, weaponOf, WEAPONS, ENEMIES, ES, PS, INTERACT, ITEMS,
+import { SHOPS, shopDisc, buyPrice, sellPrice, canSellTo, lotSize, SALVAGE, RECIPES, MODS, JOBS, JOB_COOLDOWN, hasItems, modGun, weaponOf, WEAPONS, ENEMIES, ES, PS, INTERACT, ITEMS,
   type Inv, type JobState, type MsgShop } from '@db/shared';
 import type { WorldRoom, Player, Enemy } from './WorldRoom.ts';
 import type { Mission } from './Mission.ts';
@@ -26,7 +26,7 @@ export class Economy {
   }
   sendShop(p: Player, shop: string) {
     const s = this.stock[shop]; if (!s) return;
-    const msg: MsgShop = { id: shop, items: s.items, caps: s.caps, disc: this.m.flags.caravan ? 0.1 : 0 };
+    const msg: MsgShop = { id: shop, items: s.items, caps: s.caps, disc: this.disc(shop) };
     p.client?.send('shop', msg);
   }
   deny(text: string) { this.room.fx.push({ k: 'deny', id: 'trade', text }); }
@@ -47,13 +47,15 @@ export class Economy {
       r.take(p, item, n * lot); s.caps -= price; s.items[item] = (s.items[item] ?? 0) + n * lot; r.give(p, { caps: price }, def.name);
     } else {
       const left = Math.floor((s.items[item] ?? 0) / lot); n = Math.min(n, left); if (n < 1) { this.deny('Этого больше нет'); return; }
-      const price = buyPrice(item, p.profile, this.m.flags.caravan ? 0.1 : 0) * lot * n;
+      const price = buyPrice(item, p.profile, this.disc(shop)) * lot * n;
       if ((p.inv.caps ?? 0) < price) { this.deny(`Не хватает крышек: нужно ${price}`); return; }
       r.take(p, 'caps', price); s.caps += price; s.items[item] -= n * lot; if (s.items[item] <= 0) delete s.items[item];
       r.give(p, { [item]: n * lot }, def.name);
     }
     this.sendShop(p, shop);
   }
+
+  private disc(shop: string) { return shopDisc(shop, !!this.m.flags.caravan, this.room.legends.get('altyn_persona')); }
 
   // ——— верстак ———
   salvage(p: Player, item: string) {

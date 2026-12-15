@@ -21,7 +21,7 @@ import {
   isUnionCurfew, scoreSpeech, tallyElection, unionBroadcastLine, unionRepTier, visibleCluesFor,
   type R01CandidateId, type R01Concern, type R01Decree, type R01VoterGroup,
   type R02HeistStep, type R07ClauseId, type R07DelegationId,
-  type UnionSave, type UnionTab, type UnionView,
+  type R06Verdict, type UnionSave, type UnionTab, type UnionView,
 } from '../../../../packages/shared/src/legends/union.ts';
 import type { WorldRoom, Player } from '../WorldRoom.ts';
 import type { Legends } from './Legends.ts';
@@ -49,7 +49,7 @@ const CHOICES: Record<string, Record<string, readonly unknown[]>> = {
 };
 
 /** Точки мира и диалоги открывают терминал по номеру задания */
-const TAB_OF: Record<string, UnionTab> = { r01: 'elections', r02: 'exchange', r03: 'walker', r04: 'boundary', r05: 'diary', r06: 'kpp', r07: 'treaty', laws: 'laws' };
+const TAB_OF: Record<string, UnionTab> = { r01: 'elections', r02: 'exchange', r03: 'walker', r04: 'boundary', r05: 'diary', r06: 'kpp', r07: 'treaty', laws: 'laws', board: 'board', heist: 'heist', photo: 'photo' };
 
 export class UnionController {
   rep = 0;
@@ -138,7 +138,10 @@ export class UnionController {
     score: 0,
     warnings: 0,
     escapedRefugees: 0,
+    last: null as R06Verdict | null,
   };
+  /** Сколько мешков отправил игрок за день: работа на зерновом лифте */
+  private sacks = new Map<string, { day: number; n: number }>();
 
   // R07 «Водный договор»
   r07 = {
@@ -312,8 +315,8 @@ export class UnionController {
         const w = (this.weaponWarn.get(p.id) ?? 0) + 1;
         this.weaponWarn.set(p.id, w);
         if (w === 1) {
-          this.say('Патруль Элеватора', `${p.name}! Уберите оружие в кобуру (X) на территории башен! Повторное нарушение — розыск и конфискация.`);
-        } else if (w >= 4) {
+          this.say('Патруль Элеватора', `${p.name}! Уберите оружие в кобуру (X) на территории башен! Через десять секунд — розыск и конфискация.`);
+        } else if (w >= 12) {
           // Конфискация и розыск
           const conf = p.weapon;
           p.holstered = true;
@@ -359,13 +362,25 @@ export class UnionController {
   // ——— Законы: фотобудка, явка с повинной, поручительство, торговля в башнях ———
 
   takePhotoPass(p: Player): boolean {
-    if (p.inv.union_pass_temp && p.inv.union_photo) {
-      this.deny('union_photobooth', 'У вас уже есть пропуск временного жителя и фото отряда');
-      return false;
-    }
-    this.giveItems(p, { union_pass_temp: 1, union_photo: 1 }, 'Фотобудка Элеватора');
-    this.say('Фотобудка', 'Щёлк! Выдан бесплатный «Пропуск временного жителя» и карточка отряда на память.');
+    // Сниматься можно сколько угодно раз; пропуск и карточка выдаются, если их ещё нет
+    const got: Inv = {};
+    if (!p.inv.union_pass_temp) got.union_pass_temp = 1;
+    if (!p.inv.union_photo) got.union_photo = 1;
+    if (Object.keys(got).length) this.giveItems(p, got, 'Фотобудка Элеватора');
+    this.say('Фотобудка', got.union_pass_temp ? 'Щёлк! Снимок готов. Пропуск временного жителя выдан.' : 'Щёлк! Снимок готов. Пропуск у вас уже есть.');
+    this.openTabs.set(p.id, 'photo');
     this.sync();
+    return true;
+  }
+
+  /** Работа грузчика на зерновом лифте: 15 облигаций за мешок, четыре мешка в день */
+  loadSack(p: Player): boolean {
+    const was = this.sacks.get(p.id), n = was?.day === this.room.worldDay ? was.n : 0;
+    if (n >= 4) { this.deny('union_lift', 'Четыре мешка за день — норма выполнена. Приходите завтра'); return false; }
+    this.sacks.set(p.id, { day: this.room.worldDay, n: n + 1 });
+    this.giveItems(p, { union_bond: 15 }, `Зерновой лифт: мешок ${n + 1} из 4`);
+    if (n === 3) this.addRep(2, `${p.name} выполнил норму на зерновом лифте`);
+    else this.sync();
     return true;
   }
 
@@ -450,7 +465,7 @@ export class UnionController {
   }
 
   r02RuinCaps(p: Player): boolean {
-    if (this.leg.get('r02_outcome')) { this.deny('union', 'Валютная война R02 уже завершена'); return false; }
+    if (this.leg.get('r02_outcome')) { this.deny('union', 'Валютная война уже завершена'); return false; }
     if ((p.inv.caps ?? 0) < R02_CONFIG.ruinCapsCost) {
       this.deny('union', `Нужно ${R02_CONFIG.ruinCapsCost} крышек, чтобы выкупить и утопить запас Гайки`);
       return false;
@@ -460,7 +475,7 @@ export class UnionController {
     this.recalcRates(false);
     this.scheduleGoraSync();
     this.giveParty({ union_bond: 1500 }, 'Казначей Эммануил Шпак');
-    this.room.giveXp(R02_CONFIG.xpReward, 'R02: Облигации победили крышки');
+    this.room.giveXp(R02_CONFIG.xpReward, 'Облигации победили крышки');
     this.addRep(25, 'Казначей Шпак ликует: крышки подорваны');
     this.say('Казначей Эммануил Шпак', 'Победа бумаги над металлоломом! Вот ваши 1500 облигаций. Скоро вся долина будет считать по Хартии!');
     this.sync();
@@ -468,7 +483,7 @@ export class UnionController {
   }
 
   r02CrashBonds(p: Player): boolean {
-    if (this.leg.get('r02_outcome')) { this.deny('union', 'Валютная война R02 уже завершена'); return false; }
+    if (this.leg.get('r02_outcome')) { this.deny('union', 'Валютная война уже завершена'); return false; }
     if (!p.inv.union_emission_book) {
       this.deny('union', 'Нужна «Настоящая книга эмиссии» из хранилища казначейства Шпака');
       return false;
@@ -476,7 +491,7 @@ export class UnionController {
     this.leg.set('r02_outcome', 'bonds_crash');
     this.recalcRates(true);
     this.giveParty({ caps: 1500 }, 'Голова Гайка (Гора Мусора)');
-    this.room.giveXp(R02_CONFIG.xpReward, 'R02: Крах облигаций Союза');
+    this.room.giveXp(R02_CONFIG.xpReward, 'Крах облигаций Союза');
     this.addRep(-30, 'Книга эмиссии оглашена в эфире DJ Лёни');
     this.say('DJ Кривой Лёня', 'Срочный выпуск! Облигаций Союза напечатано втрое больше, чем хлеба в башнях! У казначейства паника — курс рухнул!');
     this.sync();
@@ -493,7 +508,7 @@ export class UnionController {
     this.counterfeitHeat = Math.min(100, this.counterfeitHeat + R02_CONFIG.counterfeitHeatStep);
     if (!this.leg.get('r02_outcome')) {
       this.leg.set('r02_outcome', 'counterfeit');
-      this.room.giveXp(R02_CONFIG.xpReward, 'R02: Подпольная типография');
+      this.room.giveXp(R02_CONFIG.xpReward, 'Подпольная типография');
     }
     this.recalcRates(false);
     this.scheduleGoraSync();
@@ -567,7 +582,7 @@ export class UnionController {
       this.giveParty(loot, 'Ограбление Казначейства СЮО');
       this.leg.setMany({ union_bank_robbed: true, r02_outcome: 'heist' });
       this.recalcRates(true);
-      this.room.giveXp(R02_CONFIG.xpReward, 'R02: Набег на Казначейство Союза');
+      this.room.giveXp(R02_CONFIG.xpReward, 'Набег на Казначейство Союза');
       this.addRep(-60, 'Ограбление Казначейства и угон бронедрезины');
       this.setWanted('Громкоговоритель Элеватора', 'ТРЕВОГА! Хранилище пусто, бандиты уходят по ж/д ветке на бронедрезине!');
       this.sync();
@@ -632,7 +647,7 @@ export class UnionController {
       return true;
     }
 
-    if (!this.r01.active || this.r01.done) { this.deny('union', 'Сначала начните избирательную кампанию R01'); return false; }
+    if (!this.r01.active || this.r01.done) { this.deny('union', 'Сначала начните избирательную кампанию'); return false; }
     const cand: R01CandidateId = this.r01.playerCandidates.get(p.id) ?? this.r01.candidate ?? 'bravina';
 
     if (kind === 'claque') {
@@ -739,7 +754,7 @@ export class UnionController {
     this.r01.done = true;
     this.r01.winner = winner;
     this.leg.setMany({ r01_winner: winner, perk_orator: true });
-    this.room.giveXp(R01_CONFIG.xpReward, `R01: Итоги выборов (${R01_CANDIDATES[winner].name})`);
+    this.room.giveXp(R01_CONFIG.xpReward, `Итоги выборов (${R01_CANDIDATES[winner].name})`);
     this.giveParty({ union_citizen_card: 1, union_pass_night: 1 }, 'Избирком Союза');
     this.addRep(winner === 'gang' ? 30 : 20, `Выборы завершены: победитель — ${R01_CANDIDATES[winner].name}`);
     this.say('Избирком Элеватора', `Фасоль подсчитана! Бравина: ${beans.bravina}, Гуменюк: ${beans.gumenyuk}, Банда: ${beans.gang}. Комендант Поста — ${R01_CANDIDATES[winner].name}!`);
@@ -752,7 +767,7 @@ export class UnionController {
   // ============================================================================
 
   r03Start(): boolean {
-    if (this.r03.done) { this.deny('union', 'Задание R03 «Ходок» уже завершено'); return false; }
+    if (this.r03.done) { this.deny('union', 'Задание «Ходок» уже завершено'); return false; }
     if (!this.r03.active) {
       this.r03.active = true;
       this.r03.startDay = this.room.worldDay;
@@ -808,7 +823,7 @@ export class UnionController {
       ...(choice === 'release' ? { polyn_companion: true } : {}),
       ...(choice === 'bravina' ? { union_garrison_split: true } : {}),
     });
-    this.room.giveXp(R03_HIGHWAY_ENCOUNTER.xpReward, 'R03: Судьба рядового Юрко');
+    this.room.giveXp(R03_HIGHWAY_ENCOUNTER.xpReward, 'Судьба рядового Юрко');
 
     if (choice === 'return') {
       this.giveParty({ union_pass_officer: 1, union_bond: 200 }, 'Капитан Тарас Гуменюк');
@@ -834,7 +849,7 @@ export class UnionController {
   // ============================================================================
 
   r04Start(p: Player, role?: 'rod' | 'theodolite'): boolean {
-    if (this.r04.done) { this.deny('union', 'Спор о меже R04 уже решён'); return false; }
+    if (this.r04.done) { this.deny('union', 'Спор о меже уже решён'); return false; }
     this.r04.active = true;
     const total = this.room.players.size;
     if (total <= 1) {
@@ -899,7 +914,7 @@ export class UnionController {
     this.r04.done = true;
     this.r04.outcome = res.outcome;
     this.leg.set('r04_border', res.outcome);
-    this.room.giveXp(R04_CONFIG.xpReward, `R04: Межа (${res.outcome})`);
+    this.room.giveXp(R04_CONFIG.xpReward, `Межа (${res.outcome})`);
     this.giveParty({ theodolite: 1 }, 'Евсей-картограф');
 
     if (res.outcome === 'fair') {
@@ -924,7 +939,7 @@ export class UnionController {
     if (this.r05.done) { this.deny('union', 'Судьба дневника Ани Зотовой уже решена'); return false; }
     const hasAccess = !!(this.leg.get('union_archive_access') || this.leg.get('r01_winner') || p.inv.anya_diary || p.inv.union_citizen_card || skillValue(p.profile, 'Красноречие') >= 50);
     if (!hasAccess) {
-      this.deny('union', 'Нужен допуск Бравиной в архив (после R01 или Красноречие 50)');
+      this.deny('union', 'Нужен допуск Бравиной в архив (после или Красноречие 50)');
       return false;
     }
     this.r05.active = true;
@@ -968,7 +983,7 @@ export class UnionController {
     this.r05.done = true;
     this.r05.outcome = choice;
     this.leg.set('r05_diary', choice);
-    this.room.giveXp(R05_CONFIG.xpReward, `R05: Дневник Ани Зотовой (${choice})`);
+    this.room.giveXp(R05_CONFIG.xpReward, `Дневник Ани Зотовой (${choice})`);
     this.giveParty({ anya_diary_copy: 1 }, 'Архивариус Ефим Летописец');
 
     if (choice === 'bravina') {
@@ -993,8 +1008,9 @@ export class UnionController {
   // ============================================================================
 
   r06Start(p: Player, role?: 'inspector' | 'guide'): boolean {
-    if (this.r06.done) { this.deny('union', 'Задание R06 «Призыв» уже завершено'); return false; }
+    if (this.r06.done) { this.deny('union', 'Задание «Призыв» уже завершено'); return false; }
     this.r06.active = true;
+    this.r06.last = null;
     if (this.room.players.size <= 1) {
       this.r06.roles.set(p.id, 'solo');
     } else {
@@ -1048,8 +1064,10 @@ export class UnionController {
     const check = checkPaperAgainstRule(t, rule, this.room.worldDay, this.r06.forgedCurrent);
     const hasUnseenContraband = !!t.hiddenCargo && !this.r06.hiddenSearched;
 
+    const verdict = (ok: boolean, text: string, pay = 0) => { this.r06.last = { name: t.name, ok, text, pay }; };
     if (act === 'bribe') {
       if (!t.bribeBonds) { this.deny('union', 'Этот путник не предлагает взятку'); return false; }
+      verdict(false, 'Вы взяли взятку и пропустили нарушителя. Деньги ваши, выговор тоже.', t.bribeBonds);
       this.giveItems(p, { union_bond: t.bribeBonds }, `Взятка на КПП (${t.name})`);
       this.r06.warnings++;
       if (t.isDraftTarget || t.isBreakout) this.r06.escapedRefugees += t.isBreakout ? 20 : 1;
@@ -1060,18 +1078,22 @@ export class UnionController {
         this.r06.score++;
         this.giveItems(p, { union_bond: R06_CONFIG.inspectorPayPerCase }, 'Жалованье КПП');
         this.say('КПП «Ворота»', `Пропущен: ${t.name}.`);
+        verdict(true, 'Бумаги в порядке, решение верное.', R06_CONFIG.inspectorPayPerCase);
       } else {
         this.r06.warnings++;
         this.say('Старший смены', `Выговор! Пропущен нарушитель (${check.violations[0] ?? 'подделка'}).`);
+        verdict(false, `${t.isDraftTarget || t.isBreakout ? 'Люди ушли на волю. По уставу это нарушение' : 'Пропускать было нельзя'}: ${(check.violations[0] ?? 'подделка').toLowerCase()}.`);
       }
     } else if (act === 'detain') {
       if (!check.shouldApprove) {
         this.r06.score++;
         this.giveItems(p, { union_bond: R06_CONFIG.inspectorPayPerCase }, 'Премия КПП');
         this.say('КПП «Ворота»', `Задержан нарушитель: ${t.name} (${check.violations[0]}).`);
+        verdict(true, `Верно, причина: ${check.violations[0].toLowerCase()}.`, R06_CONFIG.inspectorPayPerCase);
       } else {
         this.r06.warnings++;
         this.say('Старший смены', `Жалоба! Задержан добросовестный путник (${t.name}).`);
+        verdict(false, 'Бумаги были в порядке, задерживать было не за что.');
       }
     }
 
@@ -1098,7 +1120,7 @@ export class UnionController {
     const outcome = sabotaged ? 'draft_sabotaged' : 'draft_passed';
     this.r06.outcome = outcome;
     this.leg.set('r06_outcome', outcome);
-    this.room.giveXp(R06_CONFIG.xpReward, `R06: Итог призыва (${outcome})`);
+    this.room.giveXp(R06_CONFIG.xpReward, `Итог призыва (${outcome})`);
     if (sabotaged) {
       this.addRep(-10, `Большой прорыв удался: выведено ${this.r06.escapedRefugees} беженцев! Гарнизон ослаблен, Бравина тайно благодарит`);
       this.say('Лагерь беженцев', 'Люди ушли в Сухой Ключ и Ковчег! Вся долина запомнит доброту банды.');
@@ -1113,7 +1135,7 @@ export class UnionController {
   // ============================================================================
 
   r07Start(): boolean {
-    if (this.r07.done) { this.deny('union', 'Водный договор R07 уже завершён'); return false; }
+    if (this.r07.done) { this.deny('union', 'Водный договор уже завершён'); return false; }
     if (!this.r07.active) {
       this.r07.active = true;
       this.r07.startDay = this.room.worldDay;
@@ -1201,7 +1223,7 @@ export class UnionController {
     this.r07.outcome = outcome;
     this.leg.setMany({ union_treaty: outcome, free_valley_water: true });
     this.recalcRates(true);
-    this.room.giveXp(R07_CONFIG.xpReward, 'R07: Водный договор подписан');
+    this.room.giveXp(R07_CONFIG.xpReward, 'Водный договор подписан');
     this.addRep(ev.canSignFull ? 35 : 15, ev.canSignFull ? 'Водный договор подписан ВСЕМИ общинами!' : 'Подписан частичный Водный договор');
     this.say('Водный конгресс', ev.canSignFull
       ? 'Исторический мир! По долине ставят столбы с двумя флагами, вода бесплатна, а «Ясное» под общей охраной!'
@@ -1222,12 +1244,12 @@ export class UnionController {
     if (choice === 'mutiny') {
       const ok = !!(p.inv.union_assault_plan || this.leg.get('r03_outcome') === 'release' || this.leg.get('r03_outcome') === 'bravina');
       if (!ok) {
-        this.deny('union', 'Для остановки штурма изнутри нужен план штурма или поддержка Полыни / показания Юрко (R03)');
+        this.deny('union', 'Для остановки штурма изнутри нужен план штурма или поддержка Полыни / показания Юрко');
         return false;
       }
     }
     if (choice === 'force_withdraw' && this.leg.get('r02_outcome') !== 'bonds_crash') {
-      this.deny('union', 'Союз отзовёт войска сам только при обрушенных облигациях (R02)');
+      this.deny('union', 'Союз отзовёт войска сам только при обрушенных облигациях');
       return false;
     }
     this.leg.cancel('union_r07_assault');
@@ -1243,7 +1265,7 @@ export class UnionController {
     this.r07.outcome = outcome;
     this.leg.set('union_treaty', outcome);
     this.recalcRates(true);
-    this.room.giveXp(R07_CONFIG.xpReward, `R07: Финал линии Союза (${outcome})`);
+    this.room.giveXp(R07_CONFIG.xpReward, `Финал линии Союза (${outcome})`);
 
     if (outcome === 'assault_mutiny') {
       this.addRep(25, 'Солдаты опустили винтовки! Полынь и свидетельство о караване остановили кровопролитие');
@@ -1285,6 +1307,7 @@ export class UnionController {
       return true;
     }
     if (cmd === 'union_photo') return this.takePhotoPass(p);
+    if (cmd === 'union_work') return this.loadSack(p);
     if (cmd === 'union_surrender') return this.surrender(p);
     if (cmd === 'union_vouch') return this.vouchClearWanted(p);
 
@@ -1433,6 +1456,7 @@ export class UnionController {
         score: this.r06.score,
         warnings: this.r06.warnings,
         escapedRefugees: this.r06.escapedRefugees,
+        last: this.r06.last,
       },
       r07: {
         active: this.r07.active,

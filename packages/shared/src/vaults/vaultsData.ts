@@ -28,7 +28,7 @@ export const VAULT_ENTRANCES: Record<VaultId, VaultEntrance> = {
     title: 'Убежище 156 «Тихий Эфир»',
     subtitle: 'Бетонный оголовок с радиоантенной у холма за Сухим Ключом',
     x: 374,
-    z: 138,
+    z: 538,
     yaw: Math.PI * 0.85,
     radius: 16,
     minLevel: 6,
@@ -39,22 +39,22 @@ export const VAULT_ENTRANCES: Record<VaultId, VaultEntrance> = {
       id: 'v156_ravine_hatch',
       name: 'Люк тайного хода смотрителя (овраг 156)',
       x: 368,
-      z: 146,
+      z: 546,
       perReq: 5,
       hintFlag: 'v156_mitrich_hint',
     },
     boxes: [
-      B(374, 136, 7.6, 4.4, 'rock', 4.8),
-      B(374, 139.2, 5.2, 0.8, 'door', 3.8),
-      B(368, 146, 1.4, 1.4, 'crate', 0.6),
+      B(374, 536, 7.6, 4.4, 'rock', 4.8),
+      B(374, 539.2, 5.2, 0.8, 'door', 3.8),
+      B(368, 546, 1.4, 1.4, 'crate', 0.6),
     ],
   },
   '174': {
     vault: '174',
     title: 'Убежище 174 «Долгий Счёт»',
     subtitle: 'Скала Тишь с внешним табло-счётчиком и двумя кабинами дезактивации',
-    x: 435,
-    z: -42,
+    x: 545,
+    z: 518,
     yaw: 0,
     radius: 18,
     minLevel: 4,
@@ -64,23 +64,23 @@ export const VAULT_ENTRANCES: Record<VaultId, VaultEntrance> = {
     altEntrance: {
       id: 'v174_deck_d_hatch',
       name: 'Заросший люк яруса «Д» на склоне Тиши',
-      x: 426,
-      z: -48,
+      x: 536,
+      z: 512,
       hintFlag: 'v174_deck_d_key',
     },
     boxes: [
-      B(435, -45.5, 11, 5.4, 'rock', 6.4),
-      B(435, -42.2, 5.4, 0.9, 'door', 4.2),
-      B(430.5, -38.8, 2.2, 2.4, 'console', 2.8),
-      B(439.5, -38.8, 2.2, 2.4, 'console', 2.8),
+      B(545, 514.5, 11, 5.4, 'rock', 6.4),
+      B(545, 517.8, 5.4, 0.9, 'door', 4.2),
+      B(540.5, 521.2, 2.2, 2.4, 'console', 2.8),
+      B(549.5, 521.2, 2.2, 2.4, 'console', 2.8),
     ],
   },
   '189': {
     vault: '189',
     title: 'Убежище 189 «Чёт-Нечет»',
     subtitle: 'Метро-павильон и ломбард с неоновой вывеской «ЧЁТ-НЕЧЕТ» и Автоматом Судьбы',
-    x: 712,
-    z: -32,
+    x: 862,
+    z: 608,
     yaw: -Math.PI / 2,
     radius: 18,
     minLevel: 12,
@@ -90,14 +90,14 @@ export const VAULT_ENTRANCES: Record<VaultId, VaultEntrance> = {
     altEntrance: {
       id: 'v189_metro_door',
       name: 'Служебная дверь метро «Линия-1» (189)',
-      x: 705,
-      z: -37,
+      x: 855,
+      z: 603,
       keycard: 'card_curator_189',
     },
     boxes: [
-      B(712, -35.2, 9.6, 5.4, 'ruin', 4.6),
-      B(712, -31.8, 4.2, 0.8, 'door', 3.4),
-      B(716.6, -29.8, 1.8, 1.4, 'console', 2.4),
+      B(862, 604.8, 9.6, 5.4, 'ruin', 4.6),
+      B(862, 608.2, 4.2, 0.8, 'door', 3.4),
+      B(866.6, 610.2, 1.8, 1.4, 'console', 2.4),
     ],
   },
   '163': {
@@ -105,7 +105,7 @@ export const VAULT_ENTRANCES: Record<VaultId, VaultEntrance> = {
     title: 'Убежище 163 «Сладкий Сон»',
     subtitle: 'Полуразрушенный купол лагеря «Утро» со стеклянными капсулами сна внутри',
     x: 718,
-    z: 148,
+    z: 628,
     yaw: Math.PI,
     radius: 18,
     minLevel: 12,
@@ -116,12 +116,12 @@ export const VAULT_ENTRANCES: Record<VaultId, VaultEntrance> = {
       id: 'v163_cellar_hatch',
       name: 'Подвал клуба лагеря «Утро» → Зал капсул',
       x: 722,
-      z: 151,
+      z: 631,
     },
     boxes: [
-      B(718, 145.5, 9.2, 4.2, 'ruin', 4.2),
-      B(714, 150.5, 1.6, 4.4, 'ruin', 3.2),
-      B(722, 150.5, 1.6, 4.4, 'ruin', 3.2),
+      B(718, 625.5, 9.2, 4.2, 'ruin', 4.2),
+      B(714, 630.5, 1.6, 4.4, 'ruin', 3.2),
+      B(722, 630.5, 1.6, 4.4, 'ruin', 3.2),
     ],
   },
 };
@@ -657,7 +657,7 @@ export const VAULT_163 = {
 export const VAULT_TERMINALS: VaultTerminal[] = [
   // 156
   {
-    id: 'term_156_archive', vault: '156', room: 'Архив смотрителей', name: 'Терминал архива 156', x: 372, z: 139,
+    id: 'term_156_archive', vault: '156', room: 'Архив смотрителей', name: 'Терминал архива 156', x: 372, z: 539,
     scienceReq: 50, password: 'ЗИНАИДА', passwordHint: 'Имя покойной жены смотрителя из дневника в кабинете',
     entries: [
       { id: 'decree', title: 'Наказ смотрителю (2066)', lines: [
@@ -689,7 +689,7 @@ export const VAULT_TERMINALS: VaultTerminal[] = [
     ],
   },
   {
-    id: 'term_156_overseer', vault: '156', room: 'Кабинет смотрителя', name: 'Терминал Платона Вершинина', x: 374, z: 138,
+    id: 'term_156_overseer', vault: '156', room: 'Кабинет смотрителя', name: 'Терминал Платона Вершинина', x: 374, z: 538,
     scienceReq: 35, password: 'ЭФИР', passwordHint: 'Позывной радиорубки 156',
     entries: [
       { id: 'suspects', title: 'Список неблагонадёжных', lines: [
@@ -708,7 +708,7 @@ export const VAULT_TERMINALS: VaultTerminal[] = [
     ],
   },
   {
-    id: 'term_156_radio', vault: '156', room: 'Радиорубка', name: 'Пульт «Голоса Поверхности»', x: 376, z: 138,
+    id: 'term_156_radio', vault: '156', room: 'Радиорубка', name: 'Пульт «Голоса Поверхности»', x: 376, z: 538,
     scienceReq: 20, password: 'ВОЛНА', passwordHint: 'Название настоящей радиостанции пустоши',
     entries: [
       { id: 'reels', title: 'Список бобин и частот', lines: [
@@ -723,7 +723,7 @@ export const VAULT_TERMINALS: VaultTerminal[] = [
   },
   // 174
   {
-    id: 'term_174_overseer', vault: '174', room: 'Кабинет смотрительницы', name: 'Терминал Евдокии Рябовой', x: 435, z: -42,
+    id: 'term_174_overseer', vault: '174', room: 'Кабинет смотрительницы', name: 'Терминал Евдокии Рябовой', x: 545, z: 518,
     scienceReq: 40, password: 'НОЛЬ', passwordHint: 'Записка на столе: «пароль — то, чем всё кончится»',
     entries: [
       { id: 'hodok', title: 'Протокол ходока', lines: [
@@ -752,7 +752,7 @@ export const VAULT_TERMINALS: VaultTerminal[] = [
     ],
   },
   {
-    id: 'term_174_filter', vault: '174', room: 'Водоочистка', name: 'Терминал «Фильтра-сердца»', x: 437, z: -41,
+    id: 'term_174_filter', vault: '174', room: 'Водоочистка', name: 'Терминал «Фильтра-сердца»', x: 547, z: 519,
     scienceReq: 30, password: 'ЧИСТО', passwordHint: 'Девиз на вымпеле Зала Счёта',
     entries: [
       { id: 'status', title: 'Ресурс фильтра: 3%', lines: [
@@ -767,7 +767,7 @@ export const VAULT_TERMINALS: VaultTerminal[] = [
   },
   // 189
   {
-    id: 'term_189_automat', vault: '189', room: 'Зал Жребия', name: 'Терминал Автомата Судьбы', x: 712, z: -32,
+    id: 'term_189_automat', vault: '189', room: 'Зал Жребия', name: 'Терминал Автомата Судьбы', x: 862, z: 608,
     scienceReq: 60, password: 'ПИКИ55', passwordHint: 'Подкрученный вес масти из замеров Фрола и тетради Аси',
     keyBonus: { itemId: 'key_189_frol', reducedReq: 30 },
     entries: [
@@ -810,7 +810,7 @@ export const VAULT_TERMINALS: VaultTerminal[] = [
   },
   // 163
   {
-    id: 'term_163_console', vault: '163', room: 'Пультовая Кречета', name: 'Терминал пульта «Сладкий Сон»', x: 718, z: 148,
+    id: 'term_163_console', vault: '163', room: 'Пультовая Кречета', name: 'Терминал пульта «Сладкий Сон»', x: 718, z: 628,
     scienceReq: 60, password: 'ПОДЪЁМ', passwordHint: 'Главное слово с плаката у ворот лагеря «Утро»',
     entries: [
       { id: 'shift', title: 'Сводка смены №31 417', lines: [
@@ -829,7 +829,7 @@ export const VAULT_TERMINALS: VaultTerminal[] = [
     ],
   },
   {
-    id: 'term_163_lab', vault: '163', room: 'Лаборатория «Сон»', name: 'Терминал лаборатории «Сон»', x: 720, z: 149,
+    id: 'term_163_lab', vault: '163', room: 'Лаборатория «Сон»', name: 'Терминал лаборатории «Сон»', x: 720, z: 629,
     scienceReq: 40, password: 'УТРО', passwordHint: 'Название лагеря отдыха',
     entries: [
       { id: 'exit_rule', title: 'Как выйти из симуляции', lines: [
@@ -849,35 +849,35 @@ export const VAULT_TERMINALS: VaultTerminal[] = [
 // =========================================================================
 export const VAULT_SAFES: VaultSafe[] = [
   {
-    id: 'safe_156_archive', vault: '156', room: 'Архив смотрителей', name: 'Сейф «Купол-Строя» (156)', x: 372.5, z: 138.5,
+    id: 'safe_156_archive', vault: '156', room: 'Архив смотрителей', name: 'Сейф «Купол-Строя» (156)', x: 372.5, z: 538.5,
     lockpickReq: 75, code: '2066', codeSource: 'Год основания «Купол-Строя» из «Наказа смотрителю» в терминале архива',
     fixed: { v156_decree: 1, card_curator_174: 1, card_curator_163: 1, card_curator_189: 1, caps: 300 },
     loreItems: ['Подлинник «Наказа смотрителю»', '3 ключ-карты кураторов (174, 163, 189)'],
     randomTable: 'v156_common', unlockFlag: 'v156_clue_decree',
   },
   {
-    id: 'safe_156_overseer', vault: '156', room: 'Кабинет смотрителя', name: 'Сейф Платона Вершинина', x: 374.5, z: 138.5,
+    id: 'safe_156_overseer', vault: '156', room: 'Кабинет смотрителя', name: 'Сейф Платона Вершинина', x: 374.5, z: 538.5,
     lockpickReq: 50, code: '0915', codeSource: 'День рождения Ксении (15.09) из её личного дела в классе',
     owner: 'Убежище 156',
     fixed: { card_156_overseer: 1, pistol_ether: 1, ammo10: 24 },
     loreItems: ['Ключ-карта смотрителя 156', 'Уникальный пистолет «Эфир» 10мм'],
   },
   {
-    id: 'safe_174_overseer', vault: '174', room: 'Кабинет смотрительницы', name: 'Сейф Евдокии Рябовой', x: 435.5, z: -41.5,
+    id: 'safe_174_overseer', vault: '174', room: 'Кабинет смотрительницы', name: 'Сейф Евдокии Рябовой', x: 545.5, z: 518.5,
     lockpickReq: 60, code: '17', codeSource: 'Номер жилой ячейки дочери Вари (№17)',
     owner: 'Убежище 174',
     fixed: { card_174_reserve: 1, v174_kupol_letter: 1, caps: 150 },
     loreItems: ['Ключ-карта склада НЗ 174', 'Подлинник «Письма Купол-Строя»'],
   },
   {
-    id: 'safe_189_tuz', vault: '189', room: 'Номер 6 (гостиница)', name: 'Сейф посланника «Туза»', x: 711.5, z: -31.5,
+    id: 'safe_189_tuz', vault: '189', room: 'Номер 6 (гостиница)', name: 'Сейф посланника «Туза»', x: 861.5, z: 608.5,
     lockpickReq: 65, code: '2121', codeSource: 'Выгравировано на зажигалке «Туза»',
     owner: 'Синдикат «Сияние»',
     fixed: { caps: 400, smg: 1, v189_white_jacket: 1 },
     loreItems: ['Предложение Синдиката', 'Белый пиджак Синдиката'],
   },
   {
-    id: 'safe_189_vault', vault: '189', room: 'Хранилище фишек', name: 'Круглая дверь-сейф Хранилища 189', x: 713.5, z: -32.5,
+    id: 'safe_189_vault', vault: '189', room: 'Хранилище фишек', name: 'Круглая дверь-сейф Хранилища 189', x: 863.5, z: 607.5,
     lockpickReq: 70, code: '4712', dynamicCode: 'yesterday_ticket', codeSource: 'Число со вчерашнего лотерейного билета в корзине Зала Жребия (меняется каждый день)',
     owner: 'Все масти 189',
     fixed: { v189_chips: 600, stim: 2, ammo10: 30 },
@@ -885,14 +885,14 @@ export const VAULT_SAFES: VaultSafe[] = [
     randomTable: 'v189_common',
   },
   {
-    id: 'safe_189_curator', vault: '189', room: 'Бетонный ярус (кабинет куратора)', name: 'Сейф куратора 189', x: 714.5, z: -33.5,
+    id: 'safe_189_curator', vault: '189', room: 'Бетонный ярус (кабинет куратора)', name: 'Сейф куратора 189', x: 864.5, z: 606.5,
     lockpickReq: 75, code: '1890', codeSource: 'Номер проекта на бланке «Директивы 189»',
     fixed: { v189_directive: 1, key_189_pull: 1, v189_revolver_even: 1, caps: 300 },
     loreItems: ['Директива куратора 189', 'Ключ рычага «ТЯНУТЬ»', 'Револьвер «Чёт» .44'],
     unlockFlag: 'v189_clue_directive',
   },
   {
-    id: 'safe_163_console', vault: '163', room: 'Пультовая Кречета', name: 'Сейф пультовой 163', x: 718.5, z: 147.5,
+    id: 'safe_163_console', vault: '163', room: 'Пультовая Кречета', name: 'Сейф пультовой 163', x: 718.5, z: 627.5,
     lockpickReq: 70, code: '0615', codeSource: 'Вечная дата «15 июня» с календаря столовой во сне',
     fixed: { key_163_grate: 1, v163_dossier: 1, v163_bugle_wakeup: 1, caps: 250 },
     loreItems: ['Ключ от решётки капсулы Кречета', 'Личное дело Кречета', 'Горн «Подъём»'],
@@ -913,30 +913,30 @@ export const VAULT_CONTAINERS: VaultContainer[] = [
   // 156
   {
     id: 'c156_reel_crate', vault: '156', room: 'Радиорубка', kind: 'crate', name: 'Ящик бобин «Голоса Поверхности»',
-    x: 375.5, z: 137.5, owner: 'Убежище 156', fixed: { v156_reel_2080: 1 }, loreItems: ['Бобина «Последний эфир 2080»'],
+    x: 375.5, z: 537.5, owner: 'Убежище 156', fixed: { v156_reel_2080: 1 }, loreItems: ['Бобина «Последний эфир 2080»'],
   },
   {
     id: 'c156_tamara_stash', vault: '156', room: 'Блок В1 (Тамара)', kind: 'stash', name: 'Мешок с мукой (тайник Тамары)',
-    x: 373, z: 140, owner: 'Тамара Букина', perReq: 6, hintFlag: 'v156_tamara_hint', fixed: { v156_coffee: 1 },
+    x: 373, z: 540, owner: 'Тамара Букина', perReq: 6, hintFlag: 'v156_tamara_hint', fixed: { v156_coffee: 1 },
     loreItems: ['Банка кофе «Утро»'],
   },
   {
     id: 'c156_zahar_chest', vault: '156', room: 'Блок А4 (Дед Захар)', kind: 'chest', name: 'Коробка значков деда Захара',
-    x: 373.2, z: 139.6, owner: 'Дед Захар', lock: { skill: 'Взлом', req: 20 }, fixed: { v156_scout_badge: 1 },
+    x: 373.2, z: 539.6, owner: 'Дед Захар', lock: { skill: 'Взлом', req: 20 }, fixed: { v156_scout_badge: 1 },
     loreItems: ['Значок разведчицы 2237'],
   },
   {
     id: 'c156_nz_store', vault: '156', room: 'Склад (НЗ смотрителя)', kind: 'locker', name: 'Кладовая «НЗ смотрителя»',
-    x: 376, z: 139, owner: 'Платон Вершинин', keycard: 'overseer', fixed: { v156_coffee: 2, cola: 1, stim: 2 },
+    x: 376, z: 539, owner: 'Платон Вершинин', keycard: 'overseer', fixed: { v156_coffee: 2, cola: 1, stim: 2 },
     randomTable: 'v156_common',
   },
   {
     id: 'c156_workshop', vault: '156', room: 'Мастерская Щербака', kind: 'locker', name: 'Шкафчик Щербака',
-    x: 375, z: 139.5, owner: 'Борис Щербак', lock: { skill: 'Взлом', req: 35 }, fixed: { electro_prod: 1, steel: 4, elec: 2 },
+    x: 375, z: 539.5, owner: 'Борис Щербак', lock: { skill: 'Взлом', req: 35 }, fixed: { electro_prod: 1, steel: 4, elec: 2 },
   },
   {
     id: 'c156_class_desk', vault: '156', room: 'Класс', kind: 'desk', name: 'Стол учителя Пыжова',
-    x: 374, z: 140.2, fixed: { atomchik_int: 1, v156_seeds: 5 }, loreItems: ['Книжка-пупс «Атомчик» (+1 ИНТ)'],
+    x: 374, z: 540.2, fixed: { atomchik_int: 1, v156_seeds: 5 }, loreItems: ['Книжка-пупс «Атомчик» (+1 ИНТ)'],
   },
   {
     id: 'c156_denounce', vault: '156', room: 'Атриум', kind: 'locker', name: 'Ящик «Сигнал смотрителю»',
@@ -953,37 +953,37 @@ export const VAULT_CONTAINERS: VaultContainer[] = [
   // 174
   {
     id: 'c174_varya_stash', vault: '174', room: 'Ячейка №17 (Варя)', kind: 'stash', name: 'Тайник в подушке Вари',
-    x: 434.2, z: -41, owner: 'Варя Рябова', perReq: 6, fixed: { v174_full_chronicle: 1 }, loreItems: ['Честная Летопись'],
+    x: 544.2, z: 519, owner: 'Варя Рябова', perReq: 6, fixed: { v174_full_chronicle: 1 }, loreItems: ['Честная Летопись'],
   },
   {
     id: 'c174_sych_desk', vault: '174', room: 'Ячейка №4 (доктор Сыч)', kind: 'desk', name: 'Стол доктора Сыча',
-    x: 436.2, z: -41, owner: 'Доктор Сыч', fixed: { v174_sych_letter: 1, radshield: 2 }, loreItems: ['Анализы за 220 лет (0 заражений)', 'Письмо дочери Лене'],
+    x: 546.2, z: 519, owner: 'Доктор Сыч', fixed: { v174_sych_letter: 1, radshield: 2 }, loreItems: ['Анализы за 220 лет (0 заражений)', 'Письмо дочери Лене'],
   },
   {
     id: 'c174_school_desk', vault: '174', room: 'Школа «Устава»', kind: 'desk', name: 'Стол Златы Арсеньевны',
-    x: 434.8, z: -40.5, fixed: { atomchik_per: 1, v174_norma_token: 6 },
+    x: 544.8, z: 519.5, fixed: { atomchik_per: 1, v174_norma_token: 6 },
   },
   {
     id: 'c174_reserve', vault: '174', room: 'Склад НЗ', kind: 'crate', name: 'Контейнеры Склада НЗ «День Счёта»',
-    x: 436.8, z: -42.8, owner: 'Убежище 174', keycard: 'overseer', lock: { skill: 'Взлом', req: 80 }, crimeBeforeFlag: 'v174_open',
+    x: 546.8, z: 517.2, owner: 'Убежище 174', keycard: 'overseer', lock: { skill: 'Взлом', req: 80 }, crimeBeforeFlag: 'v174_open',
     fixed: { hunting: 1, ammo308: 30, v174_new_world_kit: 1, v174_overseer_mask: 1 }, randomTable: 'v174_common',
   },
   {
     id: 'c174_deck_d', vault: '174', room: 'Ярус «Д»', kind: 'chest', name: 'Сундук беглецов 2117 года',
-    x: 426.5, z: -47.5, fixed: { v174_nika_diary: 1, key_174_deck_d: 1 }, loreItems: ['Дневник Ники Озеровой', 'Ключ яруса «Д»'],
+    x: 536.5, z: 512.5, fixed: { v174_nika_diary: 1, key_174_deck_d: 1 }, loreItems: ['Дневник Ники Озеровой', 'Ключ яруса «Д»'],
   },
   // 189
   {
     id: 'c189_sema_stash', vault: '189', room: 'Бар «Последняя ставка»', kind: 'stash', name: 'Тайник под доской пари',
-    x: 711, z: -30.8, owner: 'Сёма Бубнов', perReq: 6, fixed: { v189_chips: 40 }, loreItems: ['Тетрадь долгов Сёмы Синдикату'],
+    x: 861, z: 609.2, owner: 'Сёма Бубнов', perReq: 6, fixed: { v189_chips: 40 }, loreItems: ['Тетрадь долгов Сёмы Синдикату'],
   },
   {
     id: 'c189_izolda_chest', vault: '189', room: 'Крыло Пик', kind: 'chest', name: 'Фамильный комод мадам Изольды',
-    x: 713, z: -30.5, owner: 'Мадам Изольда', lock: { skill: 'Взлом', req: 50 }, fixed: { v189_rigged_deck: 1, v189_chips: 150, v189_spades_blank: 1 },
+    x: 863, z: 609.5, owner: 'Мадам Изольда', lock: { skill: 'Взлом', req: 50 }, fixed: { v189_rigged_deck: 1, v189_chips: 150, v189_spades_blank: 1 },
   },
   {
     id: 'c189_frol_locker', vault: '189', room: 'Крыло Треф', kind: 'locker', name: 'Шкафчик Фрола и тумбочка Аси',
-    x: 710.5, z: -32.2, fixed: { key_189_frol: 1, v189_frol_notes: 1, v189_roach_feed: 2 },
+    x: 860.5, z: 607.8, fixed: { key_189_frol: 1, v189_frol_notes: 1, v189_roach_feed: 2 },
   },
   {
     id: 'c189_asya_nightstand', vault: '189', room: 'Крыло Треф', kind: 'nightstand', name: 'Тумбочка Аси',
@@ -1023,20 +1023,20 @@ export const VAULT_CONTAINERS: VaultContainer[] = [
   },
   {
     id: 'c189_archive_desk', vault: '189', room: 'Архив ставок', kind: 'desk', name: 'Картотека споров 189',
-    x: 713.8, z: -31.8, fixed: { atomchik_lck: 1, v189_hearts_pie: 1 }, randomTable: 'v189_common',
+    x: 863.8, z: 608.2, fixed: { atomchik_lck: 1, v189_hearts_pie: 1 }, randomTable: 'v189_common',
   },
   // 163
   {
     id: 'c163_reception', vault: '163', room: 'Приёмная «Утро»', kind: 'desk', name: 'Стойка регистратора «Утро»',
-    x: 717.5, z: 149.2, fixed: { v163_arrival_log: 1, card_163_staff: 1 }, loreItems: ['Журнал заезда (64 имени)'],
+    x: 717.5, z: 629.2, fixed: { v163_arrival_log: 1, card_163_staff: 1 }, loreItems: ['Журнал заезда (64 имени)'],
   },
   {
     id: 'c163_real_counselor', vault: '163', room: 'Реальная вожатская', kind: 'desk', name: 'Стол вожатской (руины)',
-    x: 716.2, z: 147.8, fixed: { atomchik_163: 1, stim: 2 }, randomTable: 'v163_real',
+    x: 716.2, z: 627.8, fixed: { atomchik_163: 1, stim: 2 }, randomTable: 'v163_real',
   },
   {
     id: 'c163_medpost', vault: '163', room: 'Медпост сиделок', kind: 'locker', name: 'Шкаф сиделок «Нянек»',
-    x: 719.8, z: 149.5, keycard: 'tech', lock: { skill: 'Взлом', req: 40 }, fixed: { stim: 3, chem: 3 }, randomTable: 'v163_real',
+    x: 719.8, z: 629.5, keycard: 'tech', lock: { skill: 'Взлом', req: 40 }, fixed: { stim: 3, chem: 3 }, randomTable: 'v163_real',
   },
 ];
 
@@ -1052,18 +1052,18 @@ export const VAULT_QUESTS: VaultQuestDef[] = [
 // =========================================================================
 export const VAULT_INTERACT: Interactable[] = [
   // Убежище 156
-  { id: 'vault_156_door', name: 'Убежище 156 «Тихий Эфир» (гермодверь, домофон)', x: 374, z: 140.4, r: 2.6, hold: 0, stages: SURF_STAGES, place: true },
-  { id: 'vault_156_hatch', name: 'Люк в кустах (156)', x: 369.2, z: 146, r: 2.2, hold: 1.2, stages: SURF_STAGES, place: true },
+  { id: 'vault_156_door', name: 'Убежище 156 «Тихий Эфир» (гермодверь, домофон)', x: 374, z: 540.4, r: 2.6, hold: 0, stages: SURF_STAGES, place: true },
+  { id: 'vault_156_hatch', name: 'Люк в кустах (156)', x: 369.2, z: 546, r: 2.2, hold: 1.2, stages: SURF_STAGES, place: true },
   // Убежище 174
-  { id: 'vault_174_door', name: 'Убежище 174 «Долгий Счёт» (табло и шлюз)', x: 435, z: -40.5, r: 2.8, hold: 0, stages: SURF_STAGES, place: true },
-  { id: 'vault_174_cabin_a', name: 'Кабина дезактивации А (174)', x: 430.5, z: -37.2, r: 1.9, hold: 0, stages: SURF_STAGES, place: true },
-  { id: 'vault_174_cabin_b', name: 'Кабина дезактивации Б (174)', x: 439.5, z: -37.2, r: 1.9, hold: 0, stages: SURF_STAGES, place: true },
+  { id: 'vault_174_door', name: 'Убежище 174 «Долгий Счёт» (табло и шлюз)', x: 545, z: 519.5, r: 2.8, hold: 0, stages: SURF_STAGES, place: true },
+  { id: 'vault_174_cabin_a', name: 'Кабина дезактивации А (174)', x: 540.5, z: 522.8, r: 1.9, hold: 0, stages: SURF_STAGES, place: true },
+  { id: 'vault_174_cabin_b', name: 'Кабина дезактивации Б (174)', x: 549.5, z: 522.8, r: 1.9, hold: 0, stages: SURF_STAGES, place: true },
   // Убежище 189
-  { id: 'vault_189_door', name: 'Убежище 189 «Чёт-Нечет» (ломбард, лестница вниз)', x: 712, z: -30.2, r: 2.8, hold: 0, stages: SURF_STAGES, place: true },
-  { id: 'vault_189_metro', name: 'Служебный ход метро «Линия-1» (189)', x: 705, z: -37, r: 2.0, hold: 1.2, skill: ['Взлом', 60], stages: SURF_STAGES, place: true },
+  { id: 'vault_189_door', name: 'Убежище 189 «Чёт-Нечет» (ломбард, лестница вниз)', x: 862, z: 609.8, r: 2.8, hold: 0, stages: SURF_STAGES, place: true },
+  { id: 'vault_189_metro', name: 'Служебный ход метро «Линия-1» (189)', x: 855, z: 603, r: 2.0, hold: 1.2, skill: ['Взлом', 60], stages: SURF_STAGES, place: true },
   // Убежище 163
-  { id: 'vault_163_dome', name: 'Убежище 163 «Сладкий Сон» (купол и капсулы)', x: 718, z: 150.2, r: 2.8, hold: 0, stages: SURF_STAGES, place: true },
-  { id: 'vault_163_capsule', name: 'Лечь в капсулу сна (лагерь «Утро»)', x: 723.3, z: 151, r: 2.2, hold: 0, stages: SURF_STAGES, place: true },
+  { id: 'vault_163_dome', name: 'Убежище 163 «Сладкий Сон» (купол и капсулы)', x: 718, z: 630.2, r: 2.8, hold: 0, stages: SURF_STAGES, place: true },
+  { id: 'vault_163_capsule', name: 'Лечь в капсулу сна (лагерь «Утро»)', x: 723.3, z: 631, r: 2.2, hold: 0, stages: SURF_STAGES, place: true },
 ];
 
 export const vaultTerminalById = (id: string) => VAULT_TERMINALS.find(t => t.id === id);

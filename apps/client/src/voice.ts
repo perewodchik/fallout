@@ -1,13 +1,13 @@
-// Голоса. Реплики персонажей — записи public/assets/voice/<ключ>.ogg (делает apps/client/tools/voice; нет записи — остаются субтитры),
+// Голоса. Реплики персонажей — записи из папки «озвучка» (сервер отдаёт их по /voice, см. apps/server/src/Voice.ts; нет записи — остаются субтитры),
 // вскрики жителя — записанные выкрики с высотой под выбранный голос. Пока голос звучит, рот персонажа двигается по его громкости.
 import { voiceKey, type Look, type Sex, type Voice } from '@db/shared';
 import type { Face } from './char/face';
 import { playBuffer, sfx, volume } from './sfx';
 
-const BASE = `${import.meta.env.BASE_URL}assets/voice/`;
-let list: Promise<Set<string>> | null = null;
-/** Какие реплики озвучены: список лежит рядом с записями */
-const index = () => list ??= fetch(`${BASE}index.json`).then(r => r.ok && /json/.test(r.headers.get('content-type') ?? '') ? r.json() : []).then((a: string[]) => new Set(a), () => new Set<string>());
+const BASE = '/voice/';
+let list: Promise<Record<string, string>> | null = null, listAt = 0;
+/** Какие реплики озвучены: ключ → адрес записи. Раз в минуту спрашиваем заново — новые файлы подхватываются на ходу */
+const index = () => { if (!list || performance.now() - listAt > 60_000) { listAt = performance.now(); const was = list; list = fetch(`${BASE}index.json`).then(r => r.ok && /json/.test(r.headers.get('content-type') ?? '') ? r.json() : {}).catch(() => was ?? {}); } return list; };
 const cache = new Map<string, Promise<ArrayBuffer>>();
 export interface Speech { who: string; until: number; level?: () => number }
 /** Кто сейчас говорит — по нему двигаются губы */
@@ -18,14 +18,14 @@ export async function speak(who: string, text: string) {
   stopLast?.(); stopLast = null;
   const sp: Speech = { who, until: performance.now() + Math.min(7, 0.8 + text.length / 15) * 1000 }; speaking.set(who, sp);
   if (who === 'Клод') { sayAloud(text, sp); return; }
-  const key = voiceKey(who, text); if (!(await index()).has(key)) return;
+  const key = (await index())[voiceKey(who, text)]; if (!key || speaking.get(who) !== sp) return;
   try {
-    if (!cache.has(key)) cache.set(key, fetch(`${BASE}${key}.ogg`).then(r => r.arrayBuffer()));
+    if (!cache.has(key)) cache.set(key, fetch(BASE + key).then(r => { if (!r.ok) throw new Error(`запись ${key}: ${r.status}`); return r.arrayBuffer(); }));
     const radio = /радио|терминал|громкоговор|кассета|пылесос|реактор/i.test(who);
     const p = await playBuffer(key, await cache.get(key)!, radio); if (!p) return;
     if (speaking.get(who) !== sp) { p.stop(); return; }
     sp.until = performance.now() + p.sec * 1000; sp.level = p.level; stopLast = p.stop;
-  } catch (e) { console.warn('голос не проигрался', who, e); }
+  } catch (e) { cache.delete(key); console.warn('голос не проигрался', who, e); }
 }
 /** Клод говорит что угодно, записей для него нет: читает голос Windows через браузер */
 function sayAloud(text: string, sp: Speech) {

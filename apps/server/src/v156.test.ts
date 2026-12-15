@@ -107,7 +107,7 @@ test('156: Доска почёта, кофе, земля, рисунок и со
   assert.ok(!WORLD.boxes.some(b => b.kind === 'door' && b.x === 1202), 'ворота открыты');
   r.vaults.v156DialogEnd('v156_council_secret', a); assert.equal(r.vaults.flags.v156_door, 'open', 'совет решает один раз');
   // снаружи — через дверь прямо в шлюз
-  put(a, 374, 141); use(r, a, 'vault_156_door'); assert.equal(levelAt(a.s.x), 6, 'в шлюзе');
+  put(a, 374, 541); use(r, a, 'vault_156_door'); assert.equal(levelAt(a.s.x), 6, 'в шлюзе');
   // сохранение и восстановление
   const save = JSON.parse(JSON.stringify(r.vaults.save()));
   const { r: r2 } = room(); r2.vaults.restore(save); run(r2, 0.6);
@@ -116,7 +116,7 @@ test('156: Доска почёта, кофе, земля, рисунок и со
 
 test('156: ящики и терминалы — только рядом; кража на глазах — розыск в убежище', () => {
   const { r, join } = room(); const a = join('A');
-  put(a, 374, 141); r.vaults.on(a, { do: 'loot_container', id: 'c156_class_desk' });
+  put(a, 374, 541); r.vaults.on(a, { do: 'loot_container', id: 'c156_class_desk' });
   assert.ok(!r.vaults.lootedContainers.has('c156_class_desk'), 'с поверхности — нельзя');
   r.vaults.on(a, { do: 'open_terminal', id: 'term_156_overseer' }); assert.equal(r.vaults.view('A').activePanel, null);
   use(r, a, 'vault_156_c_class_desk'); assert.ok(r.vaults.lootedContainers.has('c156_class_desk') && a.inv.atomchik_int === 1);

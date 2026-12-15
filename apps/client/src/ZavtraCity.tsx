@@ -103,7 +103,7 @@ export function ZavtraHorizon3D() {
   const counterTex = useMemo(() => makeCounterTexture(visitors), [visitors]);
 
   const wheelCabins = useMemo(() => Array.from({ length: 18 }, (_, i) => (i / 18) * Math.PI * 2), []);
-  const prospektLamps = useMemo(() => [876, 892, 908, 924, 940], []);
+  const prospektLamps = useMemo(() => [1066, 1082, 1098, 1114, 1130], []);
 
   useFrame(({ clock }, delta) => {
     const t = clock.elapsedTime;
@@ -280,11 +280,11 @@ export function ZavtraHorizon3D() {
       {/* === 4. ПЛАТО И СВЕТЯЩИЙСЯ ПРОСПЕКТ РЕСПУБЛИК === */}
       <group>
         {/* Поверхность Восточного плато под ансамблем */}
-        <mesh position={[938, -0.25, 16]} material={std({ color: '#2b2a29', roughness: 0.92 })} receiveShadow>
+        <mesh position={[1128, -0.25, 146]} material={std({ color: '#2b2a29', roughness: 0.92 })} receiveShadow>
           <boxGeometry args={[145, 0.5, 150]} />
         </mesh>
         {/* Светящаяся ось Проспекта Республик */}
-        <mesh position={[908, 0.04, 16]}>
+        <mesh position={[1098, 0.04, 146]}>
           <boxGeometry args={[86, 0.08, 12]} />
           <meshStandardMaterial color="#1b2638" emissive="#0ea5e9" emissiveIntensity={0.28 * glow} roughness={0.6} />
         </mesh>
@@ -303,7 +303,7 @@ export function ZavtraHorizon3D() {
           </group>
         ))}
         {/* Фонтан «Дружба Республик» на проспекте */}
-        <group position={[912, 0, 16]}>
+        <group position={[1102, 0, 146]}>
           <mesh position-y={0.6} material={concrete}><cylinderGeometry args={[5.4, 6.0, 1.2, 24]} /></mesh>
           <mesh position-y={1.25}>
             <cylinderGeometry args={[4.8, 4.8, 0.15, 24]} />

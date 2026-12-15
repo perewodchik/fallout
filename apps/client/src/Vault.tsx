@@ -54,7 +54,7 @@ function makeMats() {
     teal: std({ map: paint('#2a5661', [0]), metalness: 0.25, roughness: 0.52 }),
     // Убежище 189 «Чёт-Нечет»: изумрудный низ, винный ковролин, латунь, зелёное сукно
     emerald: std({ map: paint('#1d4f40', [0]), metalness: 0.2, roughness: 0.55 }), wine: std({ map: paint('#4a1c24', [0]), metalness: 0.05, roughness: 0.85 }),
-    gold: std({ color: '#d9ab3f', metalness: 0.8, roughness: 0.35 }), felt: std({ map: paint('#175442', [0]), metalness: 0, roughness: 0.95 }), orange: std({ map: paint('#e88234'), metalness: 0.2, roughness: 0.5 }), sand: std({ map: paint('#c9bfa6', [0]), metalness: 0.1, roughness: 0.66 }),
+    gold: std({ color: '#d9ab3f', metalness: 0.8, roughness: 0.35 }), felt: std({ map: paint('#175442', [0]), metalness: 0, roughness: 0.95 }), orange: std({ map: paint('#e88234'), metalness: 0.2, roughness: 0.5 }), sand: std({ map: paint('#c9bfa6', [0]), metalness: 0.1, roughness: 0.66 }), burlap: std({ map: paint('#8f7a52', [0]), roughness: 0.96 }), hay: std({ map: paint('#b08a3a', [0]), roughness: 1 }),
     grate: std({ map: canvas(128, 128, g => { g.fillStyle = '#50585c'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#0a0c0d'; for (let x = 6; x < 128; x += 16) for (let y = 4; y < 128; y += 32) g.fillRect(x, y, 9, 24); }), metalness: 0.6, roughness: 0.5 }),
   };
 }

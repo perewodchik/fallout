@@ -1,6 +1,7 @@
 // M01 «Побег из Убежища 67» целиком (docs/missions/m01-escape-vault-67.md): серверная → жилой уровень → медотсек → путь наверх → код → Хват → дверь → выход.
 // Данные общие: сервер ведёт сценарий, клиент показывает цели, подсказки и диалоги.
 
+import type { SuitKind } from './power.ts';
 import { S } from './stages.ts';
 import { STAGES2, CHECKPOINT2, INTERACT2, NPCS2, DIALOGS2 } from './chapter2.ts';
 import { PLACE_INTERACT, PLACE_NPCS, PLACE_DIALOGS, type Town } from './places.ts';
@@ -114,7 +115,7 @@ export interface NpcLook { sex?: 'm' | 'f'; skin?: number; hair?: string; hairCo
 /** NPC (не враги): где стоят; stages — на каких стадиях видны (нет — всегда, по правилам Npcs.tsx); look — внешность на клиенте */
 export interface Npc { id: string; name: string; x: number; z: number; yaw: number; stages?: number[]; look?: NpcLook; idle?: string
   /** Места пустоши: town — житель поселения; show — виден только с флагом; gone — исчезает с флагом */
-  town?: Town; show?: string; gone?: string }
+  town?: Town; show?: string; gone?: string; /** ходит в силовой броне */ power?: SuitKind }
 export const NPCS: Npc[] = [
   { id: 'doctor', name: 'Доктор Мирский', x: 170.4, z: 6, yaw: -Math.PI / 2 },
   { id: 'lisa_med', name: 'Лиза Глухова', x: 166.5, z: 6.2, yaw: Math.PI / 2 },

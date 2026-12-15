@@ -42,7 +42,7 @@ export function Viewmodel() {
     if (look && key.current !== rebuildKey(look)) {   // внешность сменилась (зеркало) — новые руки
       const k = key.current = rebuildKey(look); void createFpArms(look).then(a => { if (key.current !== k) return a.dispose(); arms.current?.dispose(); arms.current = a; root.add(a.root); s.last = ''; s.pip = undefined; });
     }
-    const a = arms.current; root.visible = vm.on && !!a; const pip = a && (s.pip ??= a.root.getObjectByName('bracelet') ?? null); if (pip) pip.visible = net.hasPip;
+    const a = arms.current; root.visible = vm.on && !!a; const pip = a && (s.pip ??= a.root.getObjectByName('bracelet') ?? null); if (pip) pip.visible = net.hasPip && !net.suitOf(net.id!); a?.ch.setPower(net.suitOf(net.id!)?.kind ?? '', true);
     vm.leg = Math.max(0, vm.leg - dt / 0.5); vm.kick = Math.max(0, vm.kick - dt * 7); leg.g.visible = vm.on && vm.leg > 0;
     if (leg.g.visible) {   // замах снизу → удар вперёд → назад
       const k = Math.sin(Math.min(1, (1 - vm.leg) * 1.15) * Math.PI); if (look) leg.suit.color.set(look.suit);

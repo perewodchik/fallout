@@ -99,7 +99,7 @@ export class L01Quest {
     this.cancelTimers();
     const r = this.room, leg = r.legends;
     leg.set('izdelie_bomb', 'dead');
-    r.giveXp(L01.xp, 'L01: «Изделие № 7» обезврежено');
+    r.giveXp(L01.xp, '«Изделие № 7» обезврежено');
     for (const p of r.players.values()) {
       r.give(p, { caps: L01.defuseCaps, steady_hand: 1, ...(!p.inv.reactor_card ? { reactor_card: 1 } : {}) }, 'Шериф Лаптев');
     }
@@ -167,8 +167,8 @@ export class L01Quest {
     this.cancelTimers();
     const r = this.room, leg = r.legends;
     leg.setMany({ izdelie_bomb: 'blown', witnesses_ally: true });
-    r.fx.push({ k: 'boom', x: 624, y: 2, z: -18, by: 'l01', hits: 0 });
-    r.giveXp(L01.xp, 'L01: «Изделие № 7» взорвано');
+    r.fx.push({ k: 'boom', x: 750, y: 2, z: -18, by: 'l01', hits: 0 });
+    r.giveXp(L01.xp, '«Изделие № 7» взорвано');
     for (const p of r.players.values()) {
       r.give(p, { caps: L01.blowCaps, light_robe: 1 }, 'Свидетели Воронки');
     }
@@ -198,7 +198,7 @@ export class L01Quest {
     this.cancelTimers();
     const r = this.room, leg = r.legends;
     leg.setMany({ izdelie_bomb: 'sun', sun2_keycard: true });
-    r.giveXp(L01.xp, 'L01: Зажгли «Солнце-2»');
+    r.giveXp(L01.xp, 'Зажгли «Солнце-2»');
     for (const p of r.players.values()) {
       r.give(p, { caps: L01.sunCapsChunk }, 'Посёлок «Изделие»');
     }

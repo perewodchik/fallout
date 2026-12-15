@@ -4,7 +4,7 @@
 import { INTERACT, STAGES, S, DIALOGS, HVAT_TALK_RADIUS, DOOR_TIME, DOOR_DECAY, DOOR_WAVES, WAVE_SIZE, MISSION_XP, CHECKPOINT, LOUDSPEAKER, ROOM_LOCKERS, ROOM_PIPS, ROOM_KIT, NPCS,
   ENEMIES, EXIT_Z, SOLO_DOOR_K, HACK_TRIES, HACK_LOCKOUT, makePuzzle, hackDuds, likeness, pickZone, setPrologueDoors, RANGE_SPAWN, levelAt, regionAt, PS, ES, STAT_KEYS, skillValue, setDoorOpen,
   START_INV, START_BG_ITEM, addItems, TURRETS, VACUUM_LINES, REACTOR_TIME, REACTOR_RETRY, CH1_LAST, DIALOGS2, DLG_STARTS, setGateOpen,
-  RIDES, floorAt, PLACE_DIALOGS, DWELLERS, dwellerPosAt, type MsgHack, type Interactable, type MsgQuest, type MsgDlg, type DlgCheck, type StatKey, type Inv, type JobState, type BaseSave, type LegendsSave } from '@db/shared';
+  RIDES, floorAt, PLACE_DIALOGS, DWELLERS, dwellerPosAt, type MsgHack, type Interactable, type MsgQuest, type MsgDlg, type DlgCheck, type StatKey, type Inv, type JobState, type PowerSuit, type BaseSave, type LegendsSave } from '@db/shared';
 import type { WorldRoom, Player, Enemy } from './WorldRoom.ts';
 import { Lisa } from './Lisa.ts';
 import { Chapter2 } from './Surface.ts';
@@ -82,15 +82,15 @@ export class Mission {
   ensureKit(p: Player) { if (this.stage >= S.med && !p.inv.pistol10) { addItems(p.inv, ROOM_KIT); p.looted.add(ROOM_LOCKERS[p.slot % 4].id); } if (this.stage >= S.med && !p.inv.pulse3) p.inv.pulse3 = 1; }
 
   /** Для world.json: только то, что переживает перезапуск (враги и дверь — заново с начала стадии, как чекпоинт) */
-  saveState() { return { stage: this.stage, flags: this.flags, hvat: this.hvat, wipe: this.wipe, done: !!this.done, jobs: this.eco.saveState(), base: this.room.base.save(), time: Math.round(this.room.worldTime * 10) / 10, day: this.room.worldDay, respawnAt: this.room.camp.respawnAt || undefined, askedQ: this.room.camp.askedQ.length ? [...this.room.camp.askedQ] : undefined, legends: this.room.legends.save(), vaults: this.room.vaults.save() }; }
-  restore(w: { stage: number; flags: Record<string, boolean>; hvat: string; wipe: number; done: boolean; jobs?: JobState[]; base?: BaseSave; time?: number; day?: number; respawnAt?: string; askedQ?: number[]; legends?: LegendsSave; vaults?: any }) {
+  saveState() { return { stage: this.stage, flags: this.flags, hvat: this.hvat, wipe: this.wipe, done: !!this.done, jobs: this.eco.saveState(), base: this.room.base.save(), suits: this.room.power.save(), time: Math.round(this.room.worldTime * 10) / 10, day: this.room.worldDay, respawnAt: this.room.camp.respawnAt || undefined, askedQ: this.room.camp.askedQ.length ? [...this.room.camp.askedQ] : undefined, legends: this.room.legends.save(), vaults: this.room.vaults.save() }; }
+  restore(w: { stage: number; flags: Record<string, boolean>; hvat: string; wipe: number; done: boolean; jobs?: JobState[]; suits?: PowerSuit[]; base?: BaseSave; time?: number; day?: number; respawnAt?: string; askedQ?: number[]; legends?: LegendsSave; vaults?: any }) {
     this.room.enemies = [];
     this.flags = { ...w.flags }; this.wipe = w.wipe | 0;
     if (typeof w.time === 'number' && Number.isFinite(w.time)) this.room.worldTime = ((w.time % 1440) + 1440) % 1440;
     if (typeof w.day === 'number' && w.day >= 1) this.room.worldDay = Math.floor(w.day);
     if (typeof w.respawnAt === 'string') this.room.camp.respawnAt = w.respawnAt;
     if (Array.isArray(w.askedQ)) this.room.camp.askedQ = w.askedQ.filter(Number.isInteger);
-    this.room.legends.restore(w.legends);
+    this.room.legends.restore(w.legends); this.room.power.restore(w.suits);
     if (w.vaults) this.room.vaults.restore(w.vaults);
     this.room.base.restore(w.base); this.eco.restore(w.jobs); setGateOpen(!!this.flags.gate);
     if (w.done) { this.stage = CH1_LAST; setDoorOpen(true); this.done = { seconds: 0, xp: 0, stats: [], pacifist: false }; return; }
@@ -351,13 +351,11 @@ export class Mission {
       if (b.slot !== p.slot % 4) { this.room.fx.push({ k: 'deny', id, text: 'Это браслет напарника — он настроен на чужой пульс. Ваш — в вашей комнате' }); return true; }
       this.room.give(p, { pulse3: 1 }, 'стол'); this.room.sendRoster(); return true;
     }
-    const l = ROOM_LOCKERS.find(l => l.id === id); if (!l) return false;
-    if (Math.hypot(p.s.x - l.x, p.s.z - l.z) > 2) return true;
-    if (l.slot !== p.slot % 4) { this.room.fx.push({ k: 'deny', id, text: 'Это не ваша комната — ваш шкафчик: ' + ROOM_LOCKERS[p.slot % 4].name.replace('Шкафчик в комнате ', '') }); return true; }
-    if (p.looted.has(id)) return true;
-    p.looted.add(id); this.room.give(p, { ...ROOM_KIT }, l.name);
+    return false;
+  }
+  /** Первый открытый шкафчик — охрана выходит на жилой уровень */
+  lockerOpened() {
     if (!this.flags.l2guards) { this.flags.l2guards = true; this.say('Громкоговоритель', 'Охрана — на жилой уровень! Заражённые вооружены!'); this.spawnL2(); this.sync(); }
-    return true;
   }
 
   // ——— «Подбор слова» ———
@@ -587,7 +585,7 @@ export class Mission {
     this.eco = new Economy(this, r); this.events = new Events(this, r); this.wild = new Wildlife(r); this.towns = new Towns(this, r);
     r.enemies = []; r.nades = [];
     r.drops = []; r.sendDrops();
-    for (const p of r.players.values()) { p.inv = chapterStartInv(p.profile.bg); p.looted.clear(); p.weapon = ''; p.mags = {}; p.ammo = 0; r.respawn(p); r.sendInv(p); } r.sendRoster();
+    for (const p of r.players.values()) { p.inv = chapterStartInv(p.profile.bg); p.looted.clear(); p.boxes = {}; p.weapon = ''; p.mags = {}; p.ammo = 0; r.respawn(p); r.sendInv(p); } r.sendRoster();
     this.sendDlg(); this.setStage(S.alarm);
   }
 }

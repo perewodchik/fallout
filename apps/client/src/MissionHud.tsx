@@ -9,6 +9,7 @@ import { CarHud, nearCar } from './cars';
 import { speak, hush } from './voice';
 import { myProfile } from './prog';
 import { net } from './net';
+import { nearSuit, SuitHud, SuitPrompt } from './Arsenal';
 import { useHero } from './hero';
 import { BuildHud } from './baseView';
 import { build, nearPiece } from './build';
@@ -18,6 +19,7 @@ import { HubPanel } from './Hub';
 import { Radio } from './Radio';
 
 /** Скрыть точку, которая уже не нужна (терминал взломан, лестница ещё закрыта…). «Пылесос» ездит — точку ведём по роботу из снимка */
+const BOTS: Record<string, string> = { bot_postman: 'postman', bot_mower: 'mower', bot_traffic: 'traffic_bot' };
 export function interactHidden(it: Interactable): boolean {
   const f = net.quest.flags;
   // пролог M00: видны только его точки, и только на своём шаге
@@ -37,6 +39,14 @@ export function interactHidden(it: Interactable): boolean {
     const ev = net.quest.ev; if (!ev || !EVENTS[ev.kind].use) return true;
     it.x = ev.x; it.z = ev.z; it.name = ev.name;
   }
+  const bot = BOTS[it.id]; if (bot) { const e = [...net.enemies.values()].find(e => e.type === bot && e.view.state !== ES.Dead); if (!e) return true; it.x = e.view.x; it.z = e.view.z; }
+  if (it.id.startsWith('card_') && net.mednogorsk?.l08?.taken?.includes(it.id.slice(5))) return true;
+  if (it.id === 'school_safe' && ['pc_doubt', 'pc_war_truth', 'pc_ask_why'].every(c => net.mednogorsk?.l08?.taken?.includes(c))) return true;
+  if (it.id.startsWith('union_track_')) { const r = net.union?.r03; return !r?.active || !r.visibleClues.some((c: { id: string; inspected: boolean }) => c.id === it.id.slice(12) && !c.inspected); }
+  if (it.id.startsWith('union_stake_')) { const r = net.union?.r04; return !r?.active || r.stakesDone.includes(it.id.slice(12)); }
+  if (it.id === 'l09_stash' && net.mednogorsk?.l09?.stashLooted) return true;
+  if (it.id === 'l09_cages' && (net.mednogorsk?.l09?.prisonersFreed ?? 0) >= 3) return true;
+  if (it.id === 'l09_zhgut' && net.mednogorsk?.l09?.zhgutEscorted) return true;
   if (it.id === 'vacuum') {
     const v = [...net.enemies.values()].find(e => e.type === 'vacuum' && e.view.state !== ES.Dead);
     if (!v || v.view.aim || f.vacuumOff) return true;
@@ -94,6 +104,8 @@ let lineId = 0;
 
 /** Текущая цель (как в блоке «Цель» на экране) — нужна и паузе */
 export const objectiveNow = () => (net.quest.stage === S.alarm && m00Goal(net.quest.flags)) || STAGES[Math.min(net.quest.stage, STAGES.length - 1)];
+/** Первая буква — строчная, имена внутри не трогаем */
+const low = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
 export function MissionHud() {
   const [, force] = useState(0);
   const [lines, setLines] = useState<Line[]>([]);
@@ -141,10 +153,11 @@ export function MissionHud() {
           {net.reactor != null && <div className={`reactor${net.reactor < 60 ? ' crit' : ''}`}>РЕАКТОР · ДО ВЫБРОСА {Math.floor(net.reactor / 60)}:{String(Math.floor(net.reactor % 60)).padStart(2, '0')}</div>}
         </div>
       )}
-      <CarHud /><BuildHud />
+      <CarHud /><BuildHud /><SuitHud />
+      {!it && !net.dlg.node && <SuitPrompt />}
       {it && !net.seatOf(net.id!) && !net.dlg.node && !net.rides.has(net.id!) && <Prompt it={it} />}
       {!it && !net.dlg.node && !net.seatOf(net.id!) && !nearCar() && nearPiece() && !build.on && !net.panel && <div className="prompt"><kbd>{kb('KeyE')}</kbd> {PIECES[nearPiece()!.t].use}</div>}
-      {!it && !net.dlg.node && !net.seatOf(net.id!) && !nearCar() && !nearPiece() && (() => { const l = nearLoot(); return l ? <div className="prompt"><kbd>{kb('KeyE')}</kbd> {l.own ? l.name : `обыскать: ${l.name}`}</div> : null; })()}
+      {!it && !net.dlg.node && !net.seatOf(net.id!) && !nearCar() && !nearPiece() && !nearSuit() && (() => { const l = nearLoot(); return l ? l.own ? <div className="prompt"><kbd>{kb('KeyE')}</kbd> {l.name}</div> : <LootPrompt name={l.name} /> : null; })()}
       {deny && now - deny.at < 3000 && <div className="flash">{deny.text}</div>}
       <div className="subs">{lines.filter(l => l.who !== 'Цель').map(l => <div key={l.id}><b>{l.who}:</b> {l.text}</div>)}</div>
       {net.dlg.node && <Dialog />}
@@ -160,19 +173,28 @@ export function MissionHud() {
   );
 }
 
+/** Две кнопки у любой добычи: заглянуть и выбрать — или забрать всё сразу */
+function LootPrompt({ name }: { name: string }) {
+  return <div className="prompt loot"><div className="lootwhat">{name}</div><span><kbd>{kb('KeyE')}</kbd> обыскать</span><span><kbd>{kb('KeyZ')}</kbd> взять всё</span></div>;
+}
+/** Хозяйский сундук или тайник — точка с E, но обыскивается как обычный ящик */
+const boxOf = (it: Interactable | null) => !it ? '' : it.id.startsWith('home_box_') ? `home:${it.id.slice(9)}` : it.id.startsWith('home_stash_') ? `stash:${it.id.slice(11)}` : '';
+export function lootTarget(): string { const it = nearInteract(); if (it) return boxOf(it); const l = nearLoot(); return l && !l.own ? l.id : ''; }
+
 function Prompt({ it }: { it: Interactable }) {
+  if (boxOf(it)) return <LootPrompt name={it.name} />;
   const v = net.vitals;
   let check = '', bad = false, label = it.id === 'builder' ? 'склад базы: материалы для стройки' : it.mirror ? 'зеркало: сменить облик' : it.shop ? `торговать: ${it.name}` : it.board ? 'доска заказов' : it.bench ? 'верстак: моды, химия, разбор хлама' : it.id === 'hermit' ? `поговорить: ${it.name}`
-    : it.id === 'event' ? (net.quest.ev?.kind === 'robot' ? `торговать: ${it.name}` : `удерживайте — ${it.name.toLowerCase()}`) : it.npc ? `поговорить: ${it.name}` : it.id === 'vent' ? (net.quest.flags.ladder ? 'залезть по лестнице в вентиляцию' : net.roster.size > 1 ? 'удерживайте — подсадить напарника · или E, пока подсаживают вас' : 'удерживайте — подставить ящик и залезть') : it.to ? (it.hold ? `удерживайте — ${it.name.toLowerCase()}` : it.name) : it.pick ? `вскрыть: ${it.name.toLowerCase()} («Отмычка»)` : it.hack ? `взломать: ${it.name.toLowerCase()} («Подбор слова»)` : it.lever ? 'удерживайте — открывать дверь' : it.hold ? `удерживайте — ${it.name.toLowerCase()}` : `поговорить: ${it.name}`;
+    : it.id === 'event' ? (net.quest.ev?.kind === 'robot' ? `торговать: ${it.name}` : `удерживайте — ${low(it.name)}`) : it.npc ? `поговорить: ${it.name}` : it.id === 'vent' ? (net.quest.flags.ladder ? 'залезть по лестнице в вентиляцию' : net.roster.size > 1 ? 'удерживайте — подсадить напарника · или E, пока подсаживают вас' : 'удерживайте — подставить ящик и залезть') : it.to ? (it.hold ? `удерживайте — ${low(it.name)}` : it.name) : it.pick ? `вскрыть: ${low(it.name)} («Отмычка»)` : it.hack ? `взломать: ${low(it.name)} («Подбор слова»)` : it.lever ? 'удерживайте — открывать дверь' : it.hold ? `удерживайте — ${low(it.name)}` : it.id.startsWith('talk_') ? `поговорить: ${it.name}` : it.name;
   if (it.skill) {
     const [sk, req] = it.skill, my = myValue(sk);
     check = `${sk} ${req} · у вас ${my}`;
-    if (my < req) { bad = !it.fallback; if (it.fallback) { label = `удерживайте — ${it.fallback.label.toLowerCase()}`; check += ' — не хватает'; } else check += ' — не хватает, позовите напарника'; }
+    if (my < req) { bad = !it.fallback; if (it.fallback) { label = `удерживайте — ${low(it.fallback.label)}`; check += ' — не хватает'; } else check += ' — не хватает, позовите напарника'; }
   }
   if (it.needs && !net.quest.flags[it.needs]) { bad = true; check = ({ code: 'нужен код из офиса смотрителя', unlocked: 'сначала введите код на терминале двери', keycard: 'нужна ключ-карта уровня 1 — у доктора Мирского', cargo: 'обесточен — откройте три вентиля в реакторном зале', mayorJob: 'сначала поговорите с мэром' } as Record<string, string>)[it.needs] ?? ''; }
   if (it.id === 'lift2' && !net.quest.flags.liftAlarm) check = check || 'наверху встретит охрана';
   if (it.id === 'fire') { label = 'удерживайте — потушить огнетушителем'; check = 'дым больше не будет жечь'; } if (it.id === 'guardian_log') { label = 'удерживайте — снять журнал «Опекуна»'; check = 'что на самом деле наверху?'; }
-  if (it.id.startsWith('valve_')) { label = `удерживайте — ${it.name.toLowerCase()}`; check = `открыто ${['valve_w', 'valve_s', 'valve_e'].filter(v => net.quest.flags[v]).length} из 3 — и подъёмник получит ток`; }
+  if (it.id.startsWith('valve_')) { label = `удерживайте — ${low(it.name)}`; check = `открыто ${['valve_w', 'valve_s', 'valve_e'].filter(v => net.quest.flags[v]).length} из 3 — и подъёмник получит ток`; }
   if (it.id === 'cargo3' && !check && !net.quest.flags.keycard) { bad = true; check = 'нужна ключ-карта уровня 1 — у доктора Мирского'; }
   if (it.id === 'vent') check = net.quest.flags.ladder ? 'лестница сброшена: сразу в офис смотрителя' : net.roster.size > 1 ? 'один подсаживает (держит E), второй лезет — сразу в офис' : 'подставить ящик и залезть — сразу в офис';
   if (it.id.startsWith('leak_')) check = net.roster.size > 1 ? 'вдвоём: один держит заплату, второй одновременно варит шов' : 'в одиночку — только шов, Ремонт 30, дольше';

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
-import { V189, terrainAt, isWildBox, inZone, RAMPS, PARKING, WORLD, SURF, ROAD, HOUSES, HOUSE_HALF, RIVER, DECK, BARGES, SALOON, NPCS, SKIN_TONES, PATHS, PLACES, CH1_LAST, RAD_SPOTS, SIREN_MASTS, MAILBOXES, POSTMAN_BOOTH, TRAFFIC_POS, STOPPED_CLOCK_SPOTS, SERVER_HZ, trafficState, levelAt, dwellerPosAt, pathStep, V156, type Box, type Look, type Npc } from '@db/shared';
+import { V189, terrainAt, isWildBox, inZone, RAMPS, PARKING, WORLD, SURF, ROAD, HOUSES, HOUSE_HALF, RIVER, DECK, BARGES, SALOON, NPCS, SKIN_TONES, PATHS, PLACES, CH1_LAST, RAD_SPOTS, SIREN_MASTS, MAILBOXES, TRAFFIC_POS, STOPPED_CLOCK_SPOTS, SERVER_HZ, trafficState, levelAt, dwellerPosAt, pathStep, V156, type Box, type Look, type Npc } from '@db/shared';
 import { net } from './net';
 import { meterBox, pbr } from './pbr';
 import { BaseView, Station } from './baseView';
@@ -19,6 +19,8 @@ import { Places, isPlaceBox } from './Places';
 import { Campfires } from './Campfire';
 import { Hills } from './Hills';
 import { Wasteland } from './Wasteland';
+import { River, isPier } from './River';
+import { VaultGate, isGateRock } from './VaultGate';
 
 const ASSETS = `${import.meta.env.BASE_URL}assets/`;
 const texLoader = new THREE.TextureLoader();
@@ -147,7 +149,8 @@ function houseOf(b: Box) { return HOUSES.findIndex(h => Math.abs(b.x - h.x) <= H
 
 function SBox({ b }: { b: Box }) {
   const geo = useMemo(() => meterBox(b.w, b.h, b.d), [b]);
-  if (b.kind === 'rock') return <RockProp b={b} />;
+  if (b.kind === 'rock') return isGateRock(b) ? null : <RockProp b={b} />;
+  if (isPier(b)) return null;
   if (b.kind === 'bus') return <Bus b={b} />;
   if (b.kind === 'stall') return <Stall b={b} />;
   if (b.kind === 'shack') return <Shack b={b} />;
@@ -308,23 +311,11 @@ function Gate() {
   return <><group ref={l} position={[494, 0, -62.6]}>{leaf}</group><group ref={r} position={[506, 0, -62.6]} rotation-y={0}><group position={[-6, 0, 0]}>{leaf}</group></group></>;
 }
 
-function Water() {
-  const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#4a5a44', roughness: 0.12, metalness: 0.35, transparent: true, opacity: 0.88 }), []);
-  useFrame(({ clock }) => { mat.color.setHSL(0.25, 0.12, 0.3 + Math.sin(clock.elapsedTime * 0.4) * 0.01); });
-  return <mesh rotation-x={-Math.PI / 2} position={[SURF.cx, -0.55, (RIVER.z0 + RIVER.z1) / 2]} material={mat} raycast={() => null}><planeGeometry args={[1400, RIVER.z1 - RIVER.z0 + 10]} /></mesh>;
-}
-
-const CAVE = () => pbr('cracked_concrete_wall', 0.4, { color: '#a08058' }), BEAM = new THREE.MeshStandardMaterial({ color: '#5a412b', roughness: 0.9 }), LAMP = new THREE.MeshStandardMaterial({ color: '#ffd9a0', emissive: '#ffb650', emissiveIntensity: 3 });
 /** Выход из пещеры: тёмный проём в скале и табличка над обзорной площадкой */
 function CaveMouth() {
   return (
     <group>
-      {/* штольня: каменные стены и свод, крепь из балок, в глубине — темнота и свет дежурной лампы из убежища */}
-      {[[496.2, 2.3, 166.4, 1.6, 5.4, 6], [503.8, 2.3, 166.4, 1.6, 5.4, 6], [500, 5.3, 166.4, 9, 2, 6]].map(([x, y, z, w, h, d], i) => <mesh key={i} position={[x, y, z]} material={CAVE()} castShadow receiveShadow><boxGeometry args={[w, h, d]} /></mesh>)}
-      <mesh position={[500, 2.2, 169.2]} rotation-y={Math.PI} material={dark}><planeGeometry args={[6.4, 4.6]} /></mesh>
-      {[163.2, 166].map(z => <group key={z} position={[500, 0, z]}>{[-2.75, 2.75].map(x => <mesh key={x} position={[x, 2, 0]} material={BEAM} castShadow><boxGeometry args={[0.34, 4.1, 0.34]} /></mesh>)}<mesh position={[0, 4.15, 0]} material={BEAM} castShadow><boxGeometry args={[6.3, 0.36, 0.4]} /></mesh></group>)}
-      <mesh position={[500, 3.6, 165.7]} material={LAMP}><sphereGeometry args={[0.12, 12, 8]} /></mesh>
-      <Sign text="УБЕЖИЩЕ 67" sub="вход закрыт. навсегда" pos={[500, 4.95, 163.2]} rot={Math.PI} w={2.8} color="#e8b83a" bg="#1a1c1e" />
+      <VaultGate />
       <Sign text="СОЛНЕЧНЫЕ ХОЛМЫ ←" sub="шоссе №7 · Ржавый Брод ↑ 2 км" pos={[514, 2.6, 128]} rot={-0.3} w={4} color="#1b3a73" bg="#e2d6b4" />
       <Billboard />
     </group>
@@ -352,11 +343,11 @@ function SurfaceNpcs() {
   const f = net.quest.flags;
   return <>{NPCS.filter(n => n.look && levelAt(n.x) !== 6 && levelAt(n.x) !== 7 && n.stages?.includes(st) && (!n.show || f[n.show]) && (!n.gone || !f[n.gone])).map(n => <SNpc key={n.id} n={n} />)}</>;
 }
-const NPC_EXTRA = { bracelet: false, weapon: false }, GUARD_EXTRA = { bracelet: false, weapon: true };
+const POWER_EXTRA = { bracelet: false, weapon: 'rifle', power: 'molot' as const }, NPC_EXTRA = { bracelet: false, weapon: false }, GUARD_EXTRA = { bracelet: false, weapon: true };
 /** Житель: идёт к точке своего распорядка (dwellerPosAt). В Убежище 156 — через дверные проёмы (pathStep), а на другой ярус — сразу (лестницы — переходы) */
 export function SNpc({ n }: { n: Npc }) {
   const look = useMemo(() => npcLook(n), [n]);
-  const ch = useCharacter(look, 'idle', n.id.startsWith('guard') || n.id === 'sheriff' || n.id === 'laptev' || n.id === 'h_guard' ? GUARD_EXTRA : NPC_EXTRA);
+  const ch = useCharacter(look, 'idle', n.id.startsWith('guard') || n.id === 'sheriff' || n.id === 'laptev' || n.id === 'h_guard' ? GUARD_EXTRA : n.power ? POWER_EXTRA : NPC_EXTRA);
   const [show, setShow] = useState(false), near = useRef(false);
   const gRef = useRef<THREE.Group>(null!);
   const cur = useRef({ x: n.x, z: n.z, yaw: n.yaw });
@@ -505,7 +496,7 @@ function RadSpots() {
         </mesh>
       ))}
       {/* ядро реактора «Буревестника»: слабое зелёное свечение в гондоле */}
-      <mesh position={[818, 0.05, -29]} rotation-x={-Math.PI / 2} material={puddleMat} raycast={() => null}><planeGeometry args={[5.5, 5.5]} /></mesh>
+      <mesh position={[1008, 0.05, 261]} rotation-x={-Math.PI / 2} material={puddleMat} raycast={() => null}><planeGeometry args={[5.5, 5.5]} /></mesh>
     </group>
   );
 }
@@ -583,7 +574,7 @@ function OldWorldRoutine() {
           </mesh>
         </group>
       ))}
-      {/* почтовые ящики Солнечных Холмов и будка Почтаря */}
+      {/* почтовые ящики Солнечных Холмов; будка Почтаря — в Points.tsx */}
       {MAILBOXES.map(m => (
         <group key={m.id} position={[m.x, 0, m.z]}>
           <mesh position-y={0.55} material={M.planks()} castShadow><boxGeometry args={[0.09, 1.1, 0.09]} /></mesh>
@@ -591,11 +582,6 @@ function OldWorldRoutine() {
           <mesh position={[0.15, 1.24, 0.05]} material={M.shutter('#d84a32')}><boxGeometry args={[0.03, 0.16, 0.08]} /></mesh>
         </group>
       ))}
-      <group position={[POSTMAN_BOOTH[0], 0, POSTMAN_BOOTH[1]]}>
-        <mesh position-y={0.95} material={M.shutter('#2e5c8a')} castShadow><boxGeometry args={[1.3, 1.9, 0.12]} /></mesh>
-        <mesh position={[0, 1.92, 0.55]} material={M.rust()} castShadow><boxGeometry args={[1.5, 0.1, 1.3]} /></mesh>
-        <Sign text="ПОЧТА" pos={[0, 1.65, 0.1]} w={1.0} color="#ffd86a" />
-      </group>
       {/* светофор на перекрёстке шоссе №7 */}
       <group position={[TRAFFIC_POS[0] + 1.8, 0, TRAFFIC_POS[1] - 1.2]}>
         <mesh position-y={2.4} material={M.rust()} castShadow><cylinderGeometry args={[0.08, 0.11, 4.8, 8]} /></mesh>
@@ -642,7 +628,7 @@ export function Surface() {
   return (
     <group name="surface">
       <Wasteland />
-      <Water />
+      <River />
       <SurfaceBoxes />
       <Places />
       <Houses /><Hills />

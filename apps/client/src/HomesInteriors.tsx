@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { ITEMS, levelAt } from '@db/shared';
+import { ITEMS, PATHS, PAVED, RIVER, ROAD, SURF, levelAt } from '@db/shared';
 import {
   CHARACTER_HOMES,
   EVSEY_DISCOVERIES,
@@ -189,32 +189,22 @@ function makeEvseyMapTexture() {
   for (let y = 64; y < 640; y += 64) {
     g.beginPath(); g.moveTo(0, y); g.lineTo(1024, y); g.stroke();
   }
-  // Река Медянка
+  // Река, шоссе и дороги — по настоящей карте долины, в той же рамке, что и булавки
+  const X = (x: number) => 44 + (x - SURF.x0) / (SURF.x1 - SURF.x0) * 936, Y = (z: number) => 44 + (z - SURF.z0) / (SURF.z1 - SURF.z0) * 552;
+  const line = (l: readonly (readonly [number, number])[]) => { g.beginPath(); l.forEach(([x, z], i) => i ? g.lineTo(X(x), Y(z)) : g.moveTo(X(x), Y(z))); g.stroke(); };
   g.fillStyle = 'rgba(66, 118, 134, 0.45)';
-  g.fillRect(0, 88, 1024, 62);
-  g.fillStyle = '#2f4b54';
-  g.font = 'italic 22px serif';
-  g.fillText('р. МЕДЯНКА', 640, 126);
-  // Шоссе №7 и дороги
-  g.strokeStyle = '#5a432b';
-  g.lineWidth = 5;
-  g.beginPath();
-  g.moveTo(450, 620); g.lineTo(455, 380); g.lineTo(450, 110);
-  g.stroke();
-  g.setLineDash([12, 8]);
-  g.lineWidth = 3;
-  g.beginPath();
-  g.moveTo(450, 480); g.lineTo(145, 520); g.lineTo(145, 320);
-  g.moveTo(455, 380); g.lineTo(595, 285); g.lineTo(840, 420);
-  g.stroke();
+  g.fillRect(14, Y(RIVER.z0), 996, Y(RIVER.z1) - Y(RIVER.z0));
+  g.fillStyle = '#2f4b54'; g.font = 'italic 22px serif';
+  g.fillText('р. МЕДЯНКА', 640, Y(-100));
+  g.strokeStyle = '#5a432b'; g.lineJoin = 'round';
+  g.lineWidth = 6; line(ROAD);
+  g.lineWidth = 4; for (const p of PAVED) line(p);
+  g.lineWidth = 2; g.setLineDash([9, 7]); for (const p of PATHS) if (!PAVED.includes(p)) line(p);
   g.setLineDash([]);
   // Заголовок Евсея
-  g.fillStyle = '#2d2114';
-  g.font = '700 32px Oswald, sans-serif';
-  g.fillText('КАРТА ДОЛИНЫ ЕВСЕЯ · СТАРЫЕ И НОВЫЕ ИМЕНА', 34, 48);
-  g.strokeStyle = '#3b2b1a';
-  g.lineWidth = 8;
-  g.strokeRect(10, 10, 1004, 620);
+  g.fillStyle = '#2d2114'; g.font = '700 26px Oswald, sans-serif';
+  g.fillText('КАРТА ДОЛИНЫ ЕВСЕЯ · СТАРЫЕ И НОВЫЕ ИМЕНА', 400, 612);
+  g.strokeStyle = '#3b2b1a'; g.lineWidth = 8; g.strokeRect(10, 10, 1004, 620);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
@@ -1000,103 +990,6 @@ export function HomesHud() {
     );
   }
 
-  // ——— 2) Окно обыска хозяйского сундука и тайника по Восприятию ———
-  if (panel?.kind === 'container') {
-    const c: OwnerContainer | undefined = containerById(panel.containerId);
-    if (!c) return null;
-    const isLooted = (view?.lootedContainers ?? []).includes(c.id);
-    const isStashLooted = (view?.lootedStashes ?? []).includes(c.id);
-    const canSeeStash = !!c.stash && (playerPer >= c.stash.perReq || (view?.visibleStashes ?? []).includes(c.id));
-
-    return (
-      <div className="hackwrap">
-        <div className="legbox narrow">
-          <div className="leghead">
-            <b>{c.name.toUpperCase()}</b>
-            <span>ХОЗЯИН: {c.ownerName.toUpperCase()}</span>
-          </div>
-
-          <p className="legsub">
-            {c.lock
-              ? `Замок: ${c.lock[0]} ${c.lock[1]}${c.key ? ` или ключ (${itemLabel(c.key)})` : ''}${c.alarmOnFail ? ' · ОСТОРОЖНО: самодельный звонок!' : ''}`
-              : 'Замка нет — но вещи принадлежат хозяину дома.'}
-          </p>
-
-          <div style={{ border: '1px solid var(--a22)', padding: '8px 10px', marginBottom: 10 }}>
-            <div style={{ fontSize: 12, opacity: 0.8, marginBottom: 6 }}>СОДЕРЖИМОЕ КОНТЕЙНЕРА:</div>
-            {isLooted ? (
-              <div style={{ opacity: 0.65 }}>Контейнер уже пуст.</div>
-            ) : (
-              Object.entries(c.fixed).map(([id, qty]) => {
-                const isLore = c.loreItems.includes(id);
-                return (
-                  <div key={id} style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0' }}>
-                    <span>{itemLabel(id)} ×{qty}</span>
-                    {isLore && <b style={{ color: '#ffd447' }}>★ ЛОР-ПРЕДМЕТ</b>}
-                  </div>
-                );
-              })
-            )}
-            {c.loreItems.length > 0 && !isLooted && (
-              <div className="legnote bad" style={{ marginTop: 8 }}>
-                Внимание: хозяин заметит пропажу личной вещи на следующий игровой день — слух пойдёт по барам!
-              </div>
-            )}
-            <button
-              className="pbtn"
-              disabled={isLooted}
-              onClick={() => { net.legendsCmd({ do: 'homes_loot', id: c.id, stash: false }); sfx('ui'); }}
-            >
-              {isLooted ? '[ПУСТО]' : '[ЗАБРАТЬ СОДЕРЖИМОЕ]'}
-            </button>
-          </div>
-
-          {c.stash && (
-            <div style={{ border: '1px solid var(--a45)', padding: '8px 10px' }}>
-              <div style={{ fontSize: 12, color: canSeeStash ? '#ffd447' : 'var(--mut)', marginBottom: 4 }}>
-                {canSeeStash
-                  ? `✦ ОБНАРУЖЕН ТАЙНИК (ВОС ${playerPer} / ТРЕБ. ${c.stash.perReq})`
-                  : `Скрытый осмотр (нужно ВОС ${c.stash.perReq} или наводка Евсея; у вас ВОС ${playerPer})`}
-              </div>
-              {canSeeStash ? (
-                <>
-                  <div className="legsub">{c.stash.hint}</div>
-                  {isStashLooted ? (
-                    <div style={{ opacity: 0.65 }}>Тайник уже обчищен.</div>
-                  ) : (
-                    <>
-                      {Object.entries(c.stash.items).map(([id, qty]) => (
-                        <div key={id} style={{ display: 'flex', justifyContent: 'space-between', padding: '2px 0' }}>
-                          <span>{itemLabel(id)} ×{qty}</span>
-                          {c.stash!.loreItems.includes(id) && <b style={{ color: '#ffd447' }}>★ ТАЙНА</b>}
-                        </div>
-                      ))}
-                      <button
-                        className="pbtn"
-                        onClick={() => { net.legendsCmd({ do: 'homes_loot', id: c.id, stash: true }); sfx('ui'); }}
-                      >
-                        [ОБЫСКАТЬ ТАЙНИК]
-                      </button>
-                    </>
-                  )}
-                </>
-              ) : (
-                <div style={{ fontSize: 12, opacity: 0.7 }}>
-                  Ничего необычного не бросается в глаза. Повысьте Восприятие или купите слух у Евсея в Ржавом Броде.
-                </div>
-              )}
-            </div>
-          )}
-
-          <div className="legfoot">
-            <span>{c.town ? 'Поселение с законом: не попадайтесь на глаза свидетелям' : 'Дикая зона'}</span>
-            <button className="pbtn" onClick={() => openHomesPanel(null)}>[ЗАКРЫТЬ · ESC]</button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   // ——— 3) Компактная плашка при нахождении внутри одного из 11 домов ———
   if (levelAt(net.me.x) !== 4) return null;
   const curHome: CharacterHome | null = homeAt(net.me.x, net.me.z);
@@ -1106,9 +999,6 @@ export function HomesHud() {
   const homeContainers = curHome
     ? OWNER_CONTAINERS.filter((c) => c.homeId === curHome.id)
     : [];
-  const nearBox = homeContainers.find(
-    (c) => Math.hypot(net.me.x - c.x, net.me.z - c.z) < 2.6 || (c.stash && Math.hypot(net.me.x - c.stash.x, net.me.z - c.stash.z) < 2.4),
-  );
   const hasSpottedStash = homeContainers.some(
     (c) => c.stash && !(view?.lootedStashes ?? []).includes(c.id) && (playerPer >= c.stash.perReq || (view?.visibleStashes ?? []).includes(c.id)),
   );
@@ -1140,11 +1030,6 @@ export function HomesHud() {
       {nearEvseyMap && (
         <button className="pbtn" style={{ marginTop: 0, fontSize: 12, padding: '2px 8px' }} onClick={() => openHomesPanel({ kind: 'map' })}>
           [КАРТА ЕВСЕЯ]
-        </button>
-      )}
-      {nearBox && (
-        <button className="pbtn" style={{ marginTop: 0, fontSize: 12, padding: '2px 8px' }} onClick={() => openHomesPanel({ kind: 'container', containerId: nearBox.id })}>
-          [ОБЫСКАТЬ: {nearBox.name}]
         </button>
       )}
     </div>

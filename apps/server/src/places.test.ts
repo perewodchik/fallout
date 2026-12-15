@@ -37,14 +37,16 @@ test('места: всё в границах поверхности и не на
 test('места: жители, точки E и тайники не внутри стен, до них можно дойти', () => {
   const boxes = WORLD.boxes.filter(b => b.x > 250 && solid(b));
   for (const d of DWELLERS) assert.ok(!boxes.some(b => b.kind !== 'cage' && inside(d.x, d.z, b)), `житель ${d.id} не в стене`);   // пленники — в клетках
-  for (const it of PLACE_INTERACT) assert.ok(!boxes.some(b => inside(it.x, it.z, b, 0.25)), `точка ${it.id} не в стене`);
+  // предмет может лежать на мебели (карта на парте), если рядом, в радиусе E, есть где встать
+  const stand = (x: number, z: number, r: number) => Array.from({ length: 16 }, (_, i) => [x + Math.cos(i * Math.PI / 8) * r, z + Math.sin(i * Math.PI / 8) * r]).some(([x, z]) => !boxes.some(b => inside(x, z, b, 0.35)));
+  for (const it of PLACE_INTERACT) { const at = boxes.filter(b => inside(it.x, it.z, b, 0.25)); assert.ok(at.every(b => b.kind === 'prop') && (!at.length || stand(it.x, it.z, it.r * 0.9)), `точка ${it.id} не в стене`); }
   // тайник можно стоять рядом: в радиусе подбора есть свободное место
   for (const c of PLACE_CONTAINERS) {
     const free = Array.from({ length: 16 }, (_, i) => [c.x + Math.cos(i * Math.PI / 8) * 1.2, c.z + Math.sin(i * Math.PI / 8) * 1.2]).some(([x, z]) => !boxes.some(b => inside(x, z, b, 0.35)));
     assert.ok(free, `к тайнику ${c.id} можно подойти`);
   }
   // в каждую постройку ведёт путь: из точки у дороги — к сундуку внутри
-  for (const [from, to] of [[[372, 110], [337.5, 125]], [[700, 60], [815, 81]], [[700, 60], [780, 75]], [[372, 60], [306, 6]]] as [number, number][][]) {
+  for (const [from, to] of [[[372, 380], [337.5, 395]], [[880, 60], [995, 81]], [[880, 60], [960, 75]], [[372, 60], [306, 6]]] as [number, number][][]) {
     let [x, z] = from, steps = 0;
     while (Math.hypot(x - to[0], z - to[1]) > 1.2 && steps++ < 1500) {
       const [wx, wz] = pathStep(x, z, to[0], to[1]), d = Math.hypot(wx - x, wz - z) || 1, k = Math.min(1, 0.4 / d);
@@ -124,7 +126,7 @@ test('Колесо: клетка открыта отмычкой — Сеньк�
   assert.equal(kings.length, 1, 'Король один');
   r.damageEnemy(a, kings[0], 99999, 'торс', false); run(r, 0.1);
   assert.ok(m.flags.kingDead);
-  put(a, 600, 140); run(r, 2.5);
+  put(a, 710, 340); run(r, 2.5);
   assert.ok(!r.enemies.some((e: any) => e.def.id === 'tireking' && e.state !== ES.Dead), 'Король не воскресает');
   const gk = INTERACT.find(i => i.id === 'talk_gaika')!; put(a, gk.x, gk.z); const c2 = a.inv.caps;
   m.startUse(a, 'talk_gaika'); run(r, 0.1); assert.equal(m.dlg?.node, 'bounty'); run(r, 8);

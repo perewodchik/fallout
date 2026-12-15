@@ -1,0 +1,78 @@
+// Река Медянка: вода с рябью и отражением неба, илистые берега с неровной кромкой, камыш, старые опоры моста.
+import { useMemo } from 'react';
+import { useFrame } from '@react-three/fiber';
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { DECK, RIVER, SURF, noise2, wildRng } from '@db/shared';
+import { meterBox, pbr } from './pbr';
+import { SKY } from './Sky';
+
+export const WATER_Y = -0.55;
+/** На сколько метров от берега отступает вода: кромка неровная, с мысами и заводями */
+export const shore = (x: number, north: boolean) => 2.6 + noise2(x / 11 + (north ? 70 : 0), 3.5) * 5 + noise2(x / 3.1, north ? 9 : 2) * 1.3;
+/** Высота берега; into — метры от границы реки внутрь русла */
+export const bankY = (x: number, into: number, north: boolean) => {
+  if (into <= 0) return 0; const s = shore(x, north), k = into / s;
+  return (k < 1 ? WATER_Y * k * k * (1.6 - 0.6 * k) : WATER_Y - (1 - Math.exp(-(into - s) / 5)) * 2.4) + (noise2(x / 1.9, into / 1.9) - 0.5) * 0.14 * Math.min(1, into / 1.5);
+};
+
+export function Water() {
+  const mat = useMemo(() => {
+    const m = new THREE.MeshStandardMaterial({ color: '#2f3a2c', roughness: 0.16, metalness: 0, transparent: true, envMapIntensity: 0.9, depthWrite: false }), u = { uT: { value: 0 }, uZ: { value: new THREE.Vector2(RIVER.z0, RIVER.z1) } }; m.userData.u = u;
+    m.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, u);
+      sh.vertexShader = 'varying vec3 vW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.)).xyz;');
+      sh.fragmentShader = `varying vec3 vW; uniform float uT; uniform vec2 uZ;
+float wh(vec2 p){ p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float wn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(wh(i), wh(i+vec2(1,0)), f.x), mix(wh(i+vec2(0,1)), wh(i+vec2(1,1)), f.x), f.y); }
+float waves(vec2 p){ return wn(p * vec2(.35, .8) + vec2(uT * .35, 0.)) + .5 * wn(p * vec2(1.1, 2.1) + vec2(uT * .7, uT * .12)) + .25 * wn(p * vec2(3.1, 4.7) + vec2(uT * 1.1, -uT * .2)); }
+` + sh.fragmentShader
+        .replace('#include <normal_fragment_maps>', `float wd = length(vW - cameraPosition), wk = .34 / (1. + wd * .03); vec2 wp = vW.xz; float w0 = waves(wp);
+        vec3 wN = normalize(vec3(-(waves(wp + vec2(.12, 0.)) - w0) * wk / .12, 1., -(waves(wp + vec2(0., .12)) - w0) * wk / .12)); normal = normalize((viewMatrix * vec4(wN, 0.)).xyz);`)
+        .replace('#include <map_fragment>', `float rim = min(vW.z - uZ.x, uZ.y - vW.z), deep = smoothstep(2., 15., rim); float silt = wn(vW.xz * vec2(.05, .16) + vec2(uT * .04, 0.));
+        diffuseColor.rgb = mix(vec3(.17, .145, .085), vec3(.045, .066, .05), deep) * (.8 + .45 * silt); diffuseColor.a = mix(.72, .95, deep);
+        float line = smoothstep(.72, .9, wn(vW.xz * vec2(.22, 1.5) + vec2(uT * .5, 0.))) * .05; diffuseColor.rgb += line;`);
+    }; return m;
+  }, []);
+  useFrame(({ clock }) => { mat.userData.u.uT.value = clock.elapsedTime; mat.envMapIntensity = 0.35 + 0.5 * Math.min(1, SKY.light.r); });
+  return <mesh rotation-x={-Math.PI / 2} position={[SURF.cx, WATER_Y, (RIVER.z0 + RIVER.z1) / 2]} material={mat} raycast={() => null} receiveShadow><planeGeometry args={[2600, RIVER.z1 - RIVER.z0 + 4]} /></mesh>;
+}
+
+/** Камыш у кромки: пучки стеблей, у воды густо, на мысах пусто */
+function Reeds() {
+  const list = useMemo(() => {
+    const r = wildRng(67), blades: THREE.BufferGeometry[] = [];
+    for (let i = 0; i < 9; i++) { const h = 1 + r() * 0.9, g = new THREE.PlaneGeometry(0.045, h, 1, 3).translate(0, h / 2, 0), p = g.attributes.position, b = (r() - 0.5) * 0.7; for (let k = 0; k < p.count; k++) p.setX(k, p.getX(k) + b * (p.getY(k) / h) ** 2 * 0.6); g.rotateY(r() * 6.28).translate((r() - 0.5) * 0.7, 0, (r() - 0.5) * 0.7); blades.push(g); if (i % 3 === 0) blades.push(new THREE.CylinderGeometry(0.03, 0.03, 0.2, 5).toNonIndexed().translate(0, h + 0.02, 0).rotateY(0) as THREE.BufferGeometry); }
+    const geo = mergeGeometries(blades.map(g => g.index ? g.toNonIndexed() : g))!, mat = new THREE.MeshStandardMaterial({ color: '#8b7f4c', roughness: 1, side: THREE.DoubleSide }), byCell = new Map<number, THREE.Matrix4[]>(), q = new THREE.Quaternion(), e = new THREE.Euler();
+    for (let x = SURF.x0 - 10; x < SURF.x1 + 10; x += 1.1) for (const north of [false, true]) {
+      if (x > DECK.x0 - 4 && x < DECK.x1 + 4 || noise2(x / 14 + (north ? 40 : 0), 6) < 0.46 || r() < 0.3) continue;
+      const into = shore(x, north) * (0.85 + r() * 0.45), z = north ? RIVER.z0 + into : RIVER.z1 - into, k = 0.7 + r() * 0.7, c = Math.floor(x / 90);
+      (byCell.get(c) ?? byCell.set(c, []).get(c)!).push(new THREE.Matrix4().compose(new THREE.Vector3(x + r(), bankY(x, into, north) - 0.05, z), q.setFromEuler(e.set(0, r() * 6.28, 0)), new THREE.Vector3(k, k, k)));
+    }
+    return [...byCell.values()].map(ms => { const im = new THREE.InstancedMesh(geo, mat, ms.length); ms.forEach((m, i) => im.setMatrixAt(i, m)); im.receiveShadow = true; im.raycast = () => {}; im.computeBoundingSphere(); return im; });
+  }, []);
+  return <>{list.map((m, i) => <primitive key={i} object={m} />)}</>;
+}
+
+const PIERS: [number, number, number][] = [[482, -56, 0], [474, -52, 0.04]];
+export const isPier = (b: { x: number; z: number; kind?: string }) => b.kind === 'pillar' && PIERS.some(([x, z]) => Math.abs(b.x - x) < 0.1 && Math.abs(b.z - z) < 0.1);
+/** Опоры недостроенного моста: бетонные быки на фундаменте, ригель, торчащая арматура и упавшая плита — под ними гульё логово */
+export function OldPiers() {
+  const conc = pbr('cracked_concrete_wall', 2.2, { color: '#b8afa0' }), rust = pbr('rusty_metal_02', 1, { metal: 0.6 });
+  const rods = useMemo(() => { const r = wildRng(12), out: THREE.BufferGeometry[] = []; for (let i = 0; i < 12; i++) out.push(new THREE.CylinderGeometry(0.018, 0.018, 0.9 + r() * 0.8, 5).rotateZ((r() - 0.5) * 0.9).rotateX((r() - 0.5) * 0.9).translate((i % 4 - 1.5) * 0.45, 0.35, (Math.floor(i / 4) - 1) * 0.45)); return mergeGeometries(out)!; }, []);
+  const slab = useMemo(() => meterBox(8.6, 0.42, 3.2), []), cap = useMemo(() => meterBox(3.2, 0.7, 2.7), []), foot = useMemo(() => meterBox(2.9, 0.5, 2.9), []);
+  return <>{PIERS.map(([x, z, tilt], i) => (
+    <group key={i} position={[x, 0, z]} rotation-z={tilt}>
+      <mesh geometry={foot} position-y={0.1} material={conc} castShadow receiveShadow />
+      {[-0.62, 0.62].map(dz => <mesh key={dz} position={[0, 2, dz]} material={conc} castShadow receiveShadow><cylinderGeometry args={[0.52, 0.6, 3.9, 18]} /></mesh>)}
+      {[0.9, 2.1, 3.3].map(y => <mesh key={y} position={[0, y, 0]} material={conc} castShadow><boxGeometry args={[0.55, 0.28, 1.3]} /></mesh>)}
+      <mesh geometry={cap} position={[0, 4.2, 0]} material={conc} castShadow receiveShadow />
+      <mesh geometry={rods} position={[0, 4.6, 0]} material={rust} castShadow />
+    </group>
+  ))}
+    {/* пролёт: одним концом лежит на опоре, другим рухнул на землю */}
+    <mesh geometry={slab} position={[477.8, 4.82, -54.1]} rotation={[0, 0.46, 0.05]} material={conc} castShadow receiveShadow />
+    <mesh geometry={slab} position={[487.6, 2.35, -57.4]} rotation={[0.03, -0.16, -0.52]} material={conc} castShadow receiveShadow />
+  </>;
+}
+export function River() { return <><Water /><Reeds /><OldPiers /></>; }

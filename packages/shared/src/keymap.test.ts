@@ -6,7 +6,7 @@ test('клавиши: по умолчанию ничего не переводи
   const t = remapTable(defaultBinds());
   assert.equal(t.size, 0);
   assert.equal(remapCode(t, 'KeyE'), 'KeyE');
-  assert.equal(remapCode(t, 'KeyJ'), 'KeyJ');
+  assert.equal(remapCode(t, 'KeyL'), 'KeyL');
   assert.equal(new Set(KEY_ACTIONS.map(a => a.code)).size, KEY_ACTIONS.length, 'у действий по умолчанию нет повторов');
 });
 
@@ -19,10 +19,10 @@ test('клавиши: занятая клавиша меняется места�
   assert.equal(remapCode(t, 'KeyE'), 'KeyF', 'нажали E — игра видит пинок');
   assert.equal(remapCode(t, 'KeyF'), 'KeyE', 'нажали F — игра видит действие');
   // граната на свободную J: G больше ничего не делает
-  r = rebind(defaultBinds(), 'nade', 'KeyJ');
+  r = rebind(defaultBinds(), 'nade', 'KeyL');
   assert.equal(r.swapped, null);
   t = remapTable(r.binds);
-  assert.equal(remapCode(t, 'KeyJ'), 'KeyG');
+  assert.equal(remapCode(t, 'KeyL'), 'KeyG');
   assert.equal(remapCode(t, 'KeyG'), '');
   assert.equal(remapCode(t, 'KeyW'), 'KeyW');
 });
@@ -32,7 +32,7 @@ test('клавиши: Esc и цифры не отдаются, испорчен�
   assert.equal(rebind(defaultBinds(), 'use', 'Digit3').binds.use, 'KeyE');
   assert.deepEqual(cleanBinds(null), defaultBinds());
   assert.deepEqual(cleanBinds({ use: 'KeyF' }), defaultBinds(), 'две функции на одной клавише — сброс');
-  assert.equal(cleanBinds({ use: 'KeyJ', bogus: 'KeyK' }).use, 'KeyJ');
+  assert.equal(cleanBinds({ use: 'KeyL', bogus: 'KeyK' }).use, 'KeyL');
   assert.equal(cleanBinds({ use: 42 }).use, 'KeyE');
 });
 

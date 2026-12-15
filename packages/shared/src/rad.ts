@@ -29,16 +29,16 @@ export const RAD_SPOTS: RadSpot[] = [
   { id: 'rad_b_road', kind: 'barrel', x: 524, z: 34, power: 6, r: 4 },
   { id: 'rad_b_hills', kind: 'barrel', x: 424, z: 72, power: 6, r: 4 },
   { id: 'rad_b_wheel', kind: 'barrel', x: 364, z: -14, power: 6, r: 4 },
-  { id: 'rad_b_harbor', kind: 'barrel', x: 694, z: 126, power: 6, r: 4 },
-  { id: 'rad_b_zep', kind: 'barrel', x: 804, z: -22, power: 6, r: 4 },
-  { id: 'rad_b_gora', kind: 'barrel', x: 716, z: 44, power: 6, r: 4 },
+  { id: 'rad_b_harbor', kind: 'barrel', x: 833, z: 316, power: 6, r: 4 },
+  { id: 'rad_b_zep', kind: 'barrel', x: 994, z: 268, power: 6, r: 4 },
+  { id: 'rad_b_gora', kind: 'barrel', x: 896, z: 44, power: 6, r: 4 },
   // Светящиеся лужи (3 рад/с, радиус 3 м — можно набрать грязной воды по E)
   { id: 'rad_p_bridge_e', kind: 'puddle', x: 514, z: -74, power: 3, r: 3 },
   { id: 'rad_p_bridge_w', kind: 'puddle', x: 486, z: -74, power: 3, r: 3 },
   { id: 'rad_p_road', kind: 'puddle', x: 528, z: 12, power: 3, r: 3 },
-  { id: 'rad_p_harbor', kind: 'puddle', x: 674, z: 124, power: 3, r: 3 },
+  { id: 'rad_p_harbor', kind: 'puddle', x: 813, z: 314, power: 3, r: 3 },
   // Обломки «Буревестника»: гондола и реактор (8 рад/с в 12 м, ядро 3 м — 20 рад/с)
-  { id: 'rad_zeppelin', kind: 'zone', x: 818, z: -29, power: 8, r: 12, core: { power: 20, r: 3 } },
+  { id: 'rad_zeppelin', kind: 'zone', x: 1008, z: 261, power: 8, r: 12, core: { power: 20, r: 3 } },
   // Реакторный зал Убежища 67 — только при перегрузке реактора
   { id: 'rad_reactor', kind: 'zone', x: 94, z: 16.2, power: 5, r: 8, level: 3, needsReactor: true },
 ];

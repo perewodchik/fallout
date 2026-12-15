@@ -27,6 +27,7 @@ export class Garage {
     if (!this.on || p.state !== PS.Ok || p.carrying || p.carriedBy || p.use || p.ride) return;
     const near = this.cars.filter(c => !c.gone && !c.fuse && this.gap(c, p.s.x, p.s.z) < CAR_ENTER && c.seats.includes('')).sort((a, b) => this.gap(a, p.s.x, p.s.z) - this.gap(b, p.s.x, p.s.z))[0];
     if (!near) return;
+    if (this.room.power.of(p.id)) { this.room.fx.push({ k: 'deny', id: p.id, text: 'В силовой броне в машину не влезть. J — выйти из брони' }); return; }
     if (Math.abs(carSpeed(near.s)) > 4) { this.room.fx.push({ k: 'deny', id: p.id, text: 'Сначала пусть остановится' }); return; }
     const i = near.seats.indexOf(''); near.seats[i] = p.id; p.pulse = null; p.swing = null; this.seat(p, near, i);
     this.room.fx.push({ k: 'car', id: near.id, by: p.id, what: 'in' });

@@ -17,8 +17,8 @@ export const V189 = {
   /** Ярусы по Z: 1 — гостиница (север), 2 — Устав, 3 — бетонный (юг) */
   tier: (z: number) => z < -30 ? 1 : z < 30 ? 2 : 3,
   /** Куда выходят: из ломбарда — к павильону на поверхности, из служебной двери — в перегон метро */
-  surfaceOut: [712, -28.2] as [number, number],
-  metroOut: [705, -35.2] as [number, number],
+  surfaceOut: [862, 611.8] as [number, number],
+  metroOut: [855, 604.8] as [number, number],
   /** Куда попадают: с улицы — к подножию лестницы ломбарда, из метро — в служебный тамбур яруса 2 */
   hotelIn: [1356.4, -48] as [number, number],
   metroIn: [1357.4, -2.4] as [number, number],

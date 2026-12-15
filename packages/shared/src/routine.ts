@@ -51,15 +51,15 @@ export const MAILBOXES: MailboxDef[] = [
   { id: 'mailbox_16', house: 16, label: 'Почтовый ящик · дом №16', x: 470, z: 87.5 },
 ];
 
-export const POSTMAN_BOOTH: [number, number] = [509.5, 90.5];
-export const MOWER_RECT = { x0: 669, x1: 693, z0: 139, z1: 147 };
+export const POSTMAN_BOOTH: [number, number] = [507, 102];
+export const MOWER_RECT = { x0: 808, x1: 832, z0: 329, z1: 337 };
 
 /** Остановившиеся часы (9:47) в мире */
 export const STOPPED_CLOCK_SPOTS: { x: number; y: number; z: number; ry: number }[] = [
   { x: 486.2, y: 2.0, z: 114.7, ry: Math.PI },   // дом №17
   { x: 430, y: 2.0, z: 75.3, ry: 0 },            // дом №12
   { x: 500, y: 2.5, z: -145.6, ry: 0 },          // салун «Ржавый Якорь»
-  { x: 785, y: 2.5, z: 80.2, ry: Math.PI },      // бар «Шестерёнка» на Горе Мусора
+  { x: 965, y: 2.5, z: 80.2, ry: Math.PI },      // бар «Шестерёнка» на Горе Мусора
 ];
 
 /** Шаблоны довоенных писем, которые Почтарь кладёт в ящики */

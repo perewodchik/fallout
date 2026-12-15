@@ -22,6 +22,8 @@ export const KEY_ACTIONS: KeyAction[] = [
   { id: 'reload', group: 'fight', code: 'KeyR', label: 'Перезарядка' },
   { id: 'use', group: 'act', code: 'KeyE', label: 'Действие, обыскать', hint: 'держать — поднять раненого, E E — на плечо' },
   { id: 'emote', group: 'act', code: 'KeyH', label: 'Гармошка, гудок' },
+  { id: 'lootall', group: 'act', code: 'KeyZ', label: 'Взять всё из ящика', hint: 'не открывая; в стройке — отменить' },
+  { id: 'suitout', group: 'act', code: 'KeyJ', label: 'Выйти из силовой брони' },
   { id: 'build', group: 'act', code: 'KeyB', label: 'Стройка на базе' },
   { id: 'view', group: 'act', code: 'KeyV', label: 'Вид от 1-го или 3-го лица' },
   { id: 'pip', group: 'pip', code: 'Tab', label: 'Браслет «Пульс-3»' },

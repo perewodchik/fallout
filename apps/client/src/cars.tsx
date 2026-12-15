@@ -174,7 +174,7 @@ function Car({ id, type }: { id: number; type: CarType }) {
   useEffect(() => () => { for (const l of Object.values(snd.current)) l?.stop(); snd.current = {}; }, []);
   useFrame((_, dt) => {
     const c = net.cars.get(id), p = poses.get(id); if (!c || !p) return; const f = net.drive?.id === id ? { ...c.frames[c.frames.length - 1], ...net.drive.s } : c.view, d = CARS[type];
-    root.current.position.set(p.x, p.y, p.z); root.current.rotation.set(p.pitch, p.yaw, 0, 'YXZ'); body.current.position.y = p.by; body.current.rotation.set(p.bp, 0, p.br); helm.current.rotation.z = -p.steer * 2.2;
+    root.current.position.set(p.x, p.y, p.z); root.current.rotation.set(p.pitch, p.yaw, p.roll, 'YXZ'); body.current.position.y = p.by; body.current.rotation.set(p.bp, 0, p.br); helm.current.rotation.z = -p.steer * 2.2;
     M.wheels.forEach((w, i) => { const g = wh.current[i]; if (!g) return; g.rotation.y = w.steer ? -p.steer * d.turn * 0.95 : 0; g.children[0].rotation.x = p.spin / w.r; });
     [-1, 1].forEach((s, i) => { const g = doors.current[i], h = holes.current[i]; if (!g || !h) return; const v = doorAt(id, s); g.visible = h.visible = v > 0.01; g.rotation.y = s * v * 1.1; });
     const on = !!f.seats[0], hurt = 1 - f.hp; paint.userData.u.uHurt.value = f.fire ? 1 : Math.max(0, hurt - 0.15); head.emissiveIntensity = on ? 3 : 0.15; tail.emissiveIntensity = on ? f.brake || f.hand ? 3.5 : 0.9 : 0.2;

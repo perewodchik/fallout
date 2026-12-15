@@ -17,9 +17,9 @@ export const V156 = {
   tier: (x: number) => x < 1205 ? 1 : x < 1300 ? 2 : 3,
   atrium: { x0: 1154, x1: 1182, z0: -12, z1: 12 },
   /** Куда выходят: из трубы в овраг, через вентшахту в овраг, из ниши за гермоворотами к двери на поверхности */
-  ravine: [369.2, 147.8] as [number, number],
-  ventOut: [365.4, 147.2] as [number, number],
-  surfaceDoor: [374, 142.6] as [number, number],
+  ravine: [369.2, 547.8] as [number, number],
+  ventOut: [365.4, 547.2] as [number, number],
+  surfaceDoor: [374, 542.6] as [number, number],
   /** Куда попадают изнутри: люк → начало трубы, дверь с поверхности → шлюз */
   pipeIn: [1102.6, 0] as [number, number],
   gateIn: [1198.5, 0] as [number, number],
@@ -39,7 +39,7 @@ export const V156 = {
   /** Летучие мыши в трубе при первом входе */
   bats: [[1111, 0.6], [1117, -0.5], [1124, 0.4]] as [number, number][],
   /** Где копать живую землю для Оли (овраг у люка) */
-  soil: [366, 149.4] as [number, number],
+  soil: [366, 549.4] as [number, number],
 };
 export const in156 = (x: number) => x >= V156.x0 && x < V156.x1;
 /** Потолок: атриум выше остальных помещений */
@@ -263,9 +263,9 @@ export const V156_DWELLERS: Dweller156[] = [
   { id: 'v156_remizov', name: 'Тёма Ремизов', x: 1221, z: -6, yaw: E, talk: true,
     look: L('m', 1, 'Hair_Buzzed', '#c8a060', { mood: 'smile', height: 0.7, build: 0.2 }) },
   // после совета: Захар выходит первым — стоит у двери снаружи; Тамара открывает столовую в Сухом Ключе
-  { id: 'v156_zahar_out', name: 'Дед Захар Лапин', x: 375.8, z: 144.2, yaw: 0, talk: true, show: 'v156_gate_open',
+  { id: 'v156_zahar_out', name: 'Дед Захар Лапин', x: 375.8, z: 544.2, yaw: 0, talk: true, show: 'v156_gate_open',
     look: L('m', 0, 'Hair_Long', '#e8e8e8', { mood: 'smile', beard: true, height: 0.92, build: 0.3 }) },
-  { id: 'v156_tamara_klyuch', name: 'Повар Тамара Букина', x: 332, z: 117.4, yaw: N, talk: true, show: 'v156_door_open',
+  { id: 'v156_tamara_klyuch', name: 'Повар Тамара Букина', x: 332, z: 387.4, yaw: N, talk: true, show: 'v156_door_open',
     look: L('f', 2, 'Hair_Long', '#a8642a', { suit: '#e0d8c8', trim: '#e88234', mood: 'smile', build: 0.85, height: 0.95 }) },
 ];
 /** Распорядок: день — на месте работы (x, z жителя), вечер новостей — в атриуме, ночь — в блоках (как IzSchedule) */

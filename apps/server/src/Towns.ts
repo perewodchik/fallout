@@ -63,15 +63,18 @@ export class Towns {
 
   // ——— контейнеры: чужое, запертое, тайное ———
   /** Можно ли открыть контейнер. Строка — отказ; '' — можно (и кража засчитана, если видели) */
-  container(p: Player, c: Container): string {
+  container(p: Player, c: Container): string { const why = this.lockOf(p, c); if (!why) this.stealFrom(p, c); return why; }
+  /** Почему ящик не открыть: нечего искать, замок без ключа и навыка; '' — открывается */
+  lockOf(p: Player, c: Container): string {
     if (c.needs && !this.m.flags[c.needs]) return 'нечего искать';
     if (c.lock && !(c.key && p.inv[c.key])) {
       const [sk, req] = c.lock, v = valueOf(p, sk);
       if (v < req) return `Заперто: нужно ${sk} ${req}${c.key ? ` или ${ITEMS[c.key]?.name ?? 'ключ'}` : ''} (у ${p.name} — ${v})`;
     }
-    if (c.owner) { const w = this.witness(p, c.owner); if (w) this.setWanted(c.owner, w); }
     return '';
   }
+  /** Взял чужое на глазах — розыск */
+  stealFrom(p: Player, c: Container) { if (c.owner) { const w = this.witness(p, c.owner); if (w) this.setWanted(c.owner, w); } }
 
   // ——— взаимодействия мест ———
   /** Перехват E у точек мест: true — обработано здесь */
@@ -102,7 +105,7 @@ export class Towns {
     if (it.id.startsWith('puddle_')) {
       p.use = { id: it.id, t: 0, hold: it.hold, how: 'Набрать воды' }; return true;
     }
-    if (it.id === 'bomb_izdelie' || it.id === 'iz_bell' || it.id === 'iz_hatch' || it.id.startsWith('tape_') || it.id.startsWith('journal_') || it.id.startsWith('show_') || it.id.startsWith('l03_') || it.id.startsWith('l04_') || it.id.startsWith('l06_') || it.id.startsWith('oko_') || it.id.startsWith('altyn_') || it.id.startsWith('l09_') || it.id.startsWith('vityaz_') || it.id.startsWith('strela_') || it.id.startsWith('volna_') || it.id.startsWith('home_') || it.id === 'evsey_map_board' || it.id === 'nyura_post_wall' || it.id.startsWith('union_') || it.id.startsWith('zavtra_') || it.id.startsWith('vault_')) {
+    if (it.id === 'bomb_izdelie' || it.id.startsWith('order_') || it.id === 'iz_bell' || it.id === 'iz_hatch' || it.id.startsWith('tape_') || it.id.startsWith('journal_') || it.id.startsWith('show_') || it.id.startsWith('l03_') || it.id.startsWith('l04_') || it.id.startsWith('l06_') || it.id.startsWith('oko_') || it.id.startsWith('altyn_') || it.id.startsWith('l09_') || it.id.startsWith('vityaz_') || it.id.startsWith('strela_') || it.id.startsWith('volna_') || it.id.startsWith('home_') || it.id === 'evsey_map_board' || it.id === 'nyura_post_wall' || it.id.startsWith('union_') || it.id.startsWith('zavtra_') || it.id.startsWith('vault_')) {
       if (it.hold <= 0) { this.complete(p, it, ''); return true; }
       p.use = { id: it.id, t: 0, hold: it.hold, how: '' }; return true;
     }
@@ -170,6 +173,11 @@ export class Towns {
       }
       return true;
     }
+    if (it.id === 'order_bench') { r.power.service(p); return true; }
+    if (it.id === 'order_wreck') {
+      if (f.order_core) return true; f.order_core = true; r.give(p, { power_cell: 1 }, 'дозор Ордена'); r.giveXp(60, 'Ячейка дозора');
+      this.m.say(p.name, 'Ячейка тёплая. На внутренней стороне нагрудника выцарапано: «Кремень. Если нашли — отнесите Ворону».'); this.m.sync(); return true;
+    }
     if (it.id === 'iz_bell') {
       if (!isBetween(r.worldTime, IZDELIE_BELL_WINDOW.from, IZDELIE_BELL_WINDOW.to)) {
         this.m.say('Колокол Сторожей', 'Тонкий жестяной звон разнёсся над воронкой. Вечерний звон собирают в 20:00 (с 19:30 до 21:00).');
@@ -224,7 +232,13 @@ export class Towns {
       const tabMap: Record<string, string> = {
         union_kpp: 'r06', union_exchange: 'r02', union_elections: 'r01', union_archive: 'r05',
         union_treaty_table: 'r07', union_boundary_post: 'r04', union_surrender_post: 'laws',
+        union_board: 'board', union_vault: 'heist', union_drezina: 'heist', union_gora: 'r02',
       };
+      const un = r.legends.union;
+      if (it.id.startsWith('union_track_')) { un.r03InspectClue(p, it.id.slice(12)); return true; }
+      if (it.id.startsWith('union_stake_')) { un.on(p, { do: 'union_open', tab: 'r04' }); return true; }
+      if (it.id === 'union_lift' && !['scouted', 'distracted'].includes(un.heistStep)) { un.loadSack(p); return true; }
+      if (it.id === 'union_lift') { un.on(p, { do: 'union_open', tab: 'heist' }); return true; }
       if (it.id === 'union_photobooth') r.legends.union.on(p, { do: 'union_photo' });
       else r.legends.union.on(p, { do: 'union_open', tab: tabMap[it.id] ?? 'r02' });
       return true;
@@ -247,6 +261,7 @@ export class Towns {
     const tree = PLACE_DIALOGS[npc]; if (!tree) return undefined;
     const f = this.m.flags, town = (Object.keys(TOWNS) as Town[]).find(t => TOWNS[t].elder === npc);
     if (town && f[wantedFlag(town)] && tree.wanted) return 'wanted';
+    if (npc === 'voron') return f.order_in ? 'in' : f.order_core ? 'back' : f.order_trial ? 'wait' : 'start';
     if (npc === 'agafya' && f.freed_senka && !f.senka_paid) return 'senka_back';
     if (npc === 'gaika' && f.kingDead && !f.king_paid) return 'bounty';
     return 'start';
@@ -257,6 +272,8 @@ export class Towns {
     if (end.startsWith('v189_')) { r.vaults.v189DialogEnd(end, sp); return; }   // Убежище 189: исходы разговоров, собрание у Автомата
     switch (end) {
       case 'fine': { const t = (Object.keys(TOWNS) as Town[]).find(t => TOWNS[t].elder === npc); if (t) this.clearWanted(t); r.giveXp(10, 'Уладили дело со старостой'); return; }
+      case 'order_trial': f.order_trial = true; this.m.sync(); return;
+      case 'order_join': if (f.order_in) return; f.order_in = true; if (sp) r.give(sp, { caps: 80 }, 'Командор Ворон'); r.giveXp(150, 'Послушники Ордена'); this.m.sync(); return;
       case 'senka_job': f.senka_job = true; this.m.sync(); return;
       case 'king_job': f.king_job = true; this.m.sync(); return;
       case 'senka_reward': if (f.senka_paid) return; f.senka_paid = true; if (sp) r.give(sp, { caps: 120, stim: 1 }, 'Староста Агафья'); r.giveXp(100, 'Сенька дома'); this.m.sync(); return;
@@ -270,6 +287,7 @@ export class Towns {
       case 'pyl_hush': if (!f.pyl_busted) { f.pyl_busted = true; if (sp) r.give(sp, { caps: 20 }, 'Аристарх Пыль'); r.giveXp(20, 'Раскусили подделку Пыля'); this.m.sync(); } return;
       case 'fitil_talk': r.legends.set('fitil_offer', true); return;
       case 'evsey_open_map': if (sp) r.legends.homes.on(sp, { do: 'homes_open_map' }); return;
+      case 'union_open_board': if (sp) r.legends.union.on(sp, { do: 'union_open', tab: 'board' }); return;
       case 'union_open_r01': if (sp) r.legends.union.on(sp, { do: 'union_open', tab: 'r01' }); return;
       case 'union_open_r02': if (sp) r.legends.union.on(sp, { do: 'union_open', tab: 'r02' }); return;
       case 'union_open_r03': if (sp) r.legends.union.on(sp, { do: 'union_open', tab: 'r03' }); return;

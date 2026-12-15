@@ -1247,7 +1247,7 @@ export class ArkController {
     if (species === 'sunflower_ksusha' && !this.leg.get('ark_alive')) {
       this.state.choice = 'keep_alive';
       this.leg.setMany({ ark_alive: true, ark_choice: 'keep_alive' });
-      this.room.giveXp(L06_ARK.xp, 'L06: Подсолнухи Ксюши посажены на солнце');
+      this.room.giveXp(L06_ARK.xp, 'Подсолнухи Ксюши посажены на солнце');
       this.room.mission?.say('Бабка Зоя', '…Солнце. Оно всё ещё тёплое… [Бабка Зоя впервые за 220 лет вышла из Ковчега и села у грядки Ксюши]');
 
       // Планируем уведомления по стадиям роста (+2 дня ростки, +5 дней стебли, +10 дней цветение)

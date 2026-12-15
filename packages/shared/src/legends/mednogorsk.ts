@@ -3,6 +3,7 @@
 // Документы: docs/missions/l02-*, l05-*, l07-*, l08-*, l09-*, l10-*, docs/systems/legends-mechanics.md
 import { S } from '../stages.ts';
 import { DAY_MINUTES } from '../clock.ts';
+import { SCHOOL_SAFE } from './school.ts';
 import type { Interactable } from '../mission.ts';
 import type { ItemDef } from '../items.ts';
 import type { NpcReaction } from './reactions.ts';
@@ -209,7 +210,7 @@ export function isDishDesynced(azTurns: number, elTurns: number, solo: boolean):
 // МЕХАНИКА 13 · L08 «ГОЛОС В МАШИНЕ» (РОБОТ-УЧИТЕЛЬ АЛТЫН И ПЕРФОКАРТЫ)
 // ============================================================================
 
-export const ALTYN_POS = { x: 556, z: 120 } as const;
+export const ALTYN_POS = { x: 620, z: 230 } as const;
 export const ALTYN_SLOTS = 8;
 export const ALTYN_MAX_REFLASHES = 1;
 
@@ -225,58 +226,60 @@ export interface Punchcard {
   room: string;
   x: number;
   z: number;
+  /** На какой высоте карта (стол, полка, сцена), м */
+  y: number;
   lines: string[];
 }
 
 export const PUNCHCARDS: Punchcard[] = [
-  { id: 'pc_patience', name: 'Терпение', trait: 'patience', weight: 3, room: 'Класс 1 «А»', x: 549, z: 115,
+  { id: 'pc_patience', name: 'Терпение', trait: 'patience', weight: 3, room: 'Класс 1 «А» · стол учителя', x: 611, z: 224.6, y: 1.1,
     lines: ['Не торопитесь. Хороший вопрос растёт медленнее, чем ответ.'] },
-  { id: 'pc_curiosity', name: 'Любопытство', trait: 'curiosity', weight: 3, room: 'Кабинет физики', x: 562, z: 114,
+  { id: 'pc_curiosity', name: 'Любопытство', trait: 'curiosity', weight: 3, room: 'Лаборатория · приборы по физике', x: 609.8, z: 219.4, y: 1.35,
     lines: ['А что будет, если сложить два неизвестных? Давайте проверим!'] },
-  { id: 'pc_history', name: 'История', trait: 'history', weight: 3, room: 'Библиотека', x: 564, z: 125,
+  { id: 'pc_history', name: 'История', trait: 'history', weight: 3, room: 'Библиотека · кафедра', x: 617.4, z: 219, y: 1.35,
     lines: ['Медногорск-7 строили не для войны. Помните имена тех, кто держал мел.'] },
-  { id: 'pc_strictness', name: 'Строгость', trait: 'strictness', weight: 3, room: 'Коридор 1 этажа', x: 556, z: 113,
+  { id: 'pc_strictness', name: 'Строгость', trait: 'strictness', weight: 3, room: 'Кабинет директора · бюст', x: 628.5, z: 221.6, y: 1.75,
     lines: ['Спину прямо! В моём классе без разрешения не дышат.'] },
-  { id: 'pc_obedience', name: 'Послушание', trait: 'obedience', weight: 3, room: 'Учительская', x: 549.6, z: 122.4,
+  { id: 'pc_obedience', name: 'Послушание', trait: 'obedience', weight: 3, room: 'Кабинет директора · стол', x: 632, z: 218.6, y: 1.1,
     lines: ['Устав написан для того, чтобы класс дожил до звонка.'] },
-  { id: 'pc_fear', name: 'Страх', trait: 'fear', weight: 3, room: 'Подвал котельной', x: 547, z: 127,
+  { id: 'pc_fear', name: 'Страх', trait: 'fear', weight: 3, room: 'Дежурный пост · доска позора', x: 625.6, z: 243, y: 1.35,
     lines: ['Кто нарушит тишину — останется после уроков. Навсегда.'] },
-  { id: 'pc_humor_1', name: 'Шутки (колода I)', trait: 'humor', weight: 2, room: 'Столовая', x: 565, z: 118,
+  { id: 'pc_humor_1', name: 'Шутки (колода I)', trait: 'humor', weight: 2, room: 'Столовая · раздача', x: 631.5, z: 243.6, y: 1.35,
     lines: ['Почему кротокрыс не сдал экзамен? Прогрыз шпаргалку!'] },
-  { id: 'pc_humor_2', name: 'Шутки (колода II)', trait: 'humor', weight: 2, room: 'Спортзал', x: 553, z: 127,
+  { id: 'pc_humor_2', name: 'Шутки (колода II)', trait: 'humor', weight: 2, room: 'Актовый зал · микрофон на сцене', x: 605.2, z: 240, y: 1.75,
     lines: ['Объявляю контрольную по выживанию: списывать можно, умирать — нет!'] },
-  { id: 'pc_chemistry', name: 'Химия', trait: 'chemistry', weight: 3, room: 'Лаборатория', x: 563, z: 122,
+  { id: 'pc_chemistry', name: 'Химия', trait: 'chemistry', weight: 3, room: 'Лаборатория · стол с колбами', x: 604.8, z: 216.6, y: 1.2,
     lines: ['Две части антисептика, щепотка корня и искра — и стимулятор готов.'] },
-  { id: 'pc_philosophy', name: 'Философия', trait: 'philosophy', weight: 3, room: 'Актовый зал', x: 559, z: 126,
+  { id: 'pc_philosophy', name: 'Философия', trait: 'philosophy', weight: 3, room: 'Библиотека · читальный стол', x: 622.1, z: 219.6, y: 1.1,
     lines: ['Вопрос на дом: зачем люди строят то, что могут не увидеть достроенным?'] },
-  { id: 'pc_kindness', name: 'Доброта', trait: 'kindness', weight: 2, room: 'Медкабинет', x: 550, z: 118,
+  { id: 'pc_kindness', name: 'Доброта', trait: 'kindness', weight: 2, room: 'Медкабинет · кушетка', x: 634.4, z: 228.6, y: 0.95,
     lines: ['Двое в классе — уже класс. Никого не оставим за дверью.'] },
-  { id: 'pc_astronomy', name: 'Астрономия', trait: 'astronomy', weight: 2, room: 'Обсерватория на крыше', x: 556, z: 124,
+  { id: 'pc_astronomy', name: 'Астрономия', trait: 'astronomy', weight: 2, room: 'Зал · упавший телескоп', x: 616.2, z: 233.8, y: 1.2,
     lines: ['Тарелка «Око» смотрит в ту же точку неба, что и школьный телескоп.'] },
-  { id: 'pc_math', name: 'Математика', trait: 'math', weight: 2, room: 'Класс 2 «Б»', x: 552, z: 114,
+  { id: 'pc_math', name: 'Математика', trait: 'math', weight: 2, room: 'Класс 1 «А» · последняя парта', x: 604, z: 228, y: 1.05,
     lines: ['Сорок один день до пуска — это 984 часа, которых не хватило.'] },
-  { id: 'pc_music', name: 'Музыка', trait: 'music', weight: 2, room: 'Музыкальный уголок', x: 561, z: 128,
+  { id: 'pc_music', name: 'Музыка', trait: 'music', weight: 2, room: 'Актовый зал · пианино', x: 604.8, z: 243.2, y: 1.85,
     lines: ['Слышите звонок? Это нота ля — пора собирать тетради.'] },
-  { id: 'pc_craft', name: 'Труд и станки', trait: 'craft', weight: 2, room: 'Школьная мастерская', x: 566, z: 115,
+  { id: 'pc_craft', name: 'Труд и станки', trait: 'craft', weight: 2, room: 'Мастерская · токарный станок', x: 633.4, z: 234.2, y: 1.55,
     lines: ['Гайка без шайбы — как ученик без тетради: раскрутится на первом повороте.'] },
-  { id: 'pc_botany', name: 'Ботаника', trait: 'botany', weight: 2, room: 'Зимний сад', x: 546, z: 116,
+  { id: 'pc_botany', name: 'Ботаника', trait: 'botany', weight: 2, room: 'Зимний сад · кадка с подсолнухом', x: 614.6, z: 239.2, y: 1.15,
     lines: ['Подсолнух Ксюши Ремез из второго «Б» должен был вырасти выше крыши.'] },
-  { id: 'pc_discipline', name: 'Порядок', trait: 'discipline', weight: 2, room: 'Дежурный пост', x: 554, z: 112.2,
+  { id: 'pc_discipline', name: 'Порядок', trait: 'discipline', weight: 2, room: 'Мастерская · щит с инструментом', x: 637, z: 232.6, y: 1.4,
     lines: ['Каждый инструмент на своём крючке, каждая мысль — по списку.'] },
-  { id: 'pc_courage', name: 'Смелость', trait: 'courage', weight: 2, room: 'Спортзал (канат)', x: 551, z: 129,
+  { id: 'pc_courage', name: 'Смелость', trait: 'courage', weight: 2, room: 'Медкабинет · шкаф с прививками', x: 635.6, z: 224.4, y: 1.35,
     lines: ['Бояться не стыдно. Стыдно закрыть учебник на самом трудном месте.'] },
-  { id: 'pc_poetry', name: 'Поэзия', trait: 'poetry', weight: 2, room: 'Сцена', x: 560, z: 129,
+  { id: 'pc_poetry', name: 'Поэзия', trait: 'poetry', weight: 2, room: 'Библиотека · книжный шкаф', x: 624.4, z: 216, y: 1.3,
     lines: ['Даже в ржавом железе есть ритм, если слушать внимательно.'] },
-  { id: 'pc_ethics', name: 'Этика', trait: 'ethics', weight: 2, room: 'Читальный зал', x: 545, z: 120,
+  { id: 'pc_ethics', name: 'Этика', trait: 'ethics', weight: 2, room: 'Информатика · парта', x: 605, z: 232.4, y: 1.1,
     lines: ['Сила без совести — это просто неисправный пресс.'] },
-  { id: 'pc_logic', name: 'Логика', trait: 'logic', weight: 2, room: 'Кабинет информатики', x: 567, z: 124,
+  { id: 'pc_logic', name: 'Логика', trait: 'logic', weight: 2, room: 'Информатика · ламповая ЭВМ', x: 606, z: 235.6, y: 1.35,
     lines: ['Если посылка ложна, даже самый громкий приказ неверен.'] },
   // Три «запрещённые» перфокарты из сейфа директора (Взлом 50)
-  { id: 'pc_doubt', name: 'Сомнение', trait: 'doubt', weight: 4, forbidden: true, room: 'Сейф директора', x: 556, z: 117,
+  { id: 'pc_doubt', name: 'Сомнение', trait: 'doubt', weight: 4, forbidden: true, room: 'Сейф директора', x: 636.3, z: 216.5, y: 1,
     lines: ['Проверяйте каждое «так надо». Особенно если это написано большими буквами.'] },
-  { id: 'pc_war_truth', name: 'Правда о войне', trait: 'war_truth', weight: 5, forbidden: true, room: 'Сейф директора', x: 556, z: 117,
+  { id: 'pc_war_truth', name: 'Правда о войне', trait: 'war_truth', weight: 5, forbidden: true, room: 'Сейф директора', x: 636.3, z: 216.5, y: 1,
     lines: ['Войну начали не машины. Машины только довели чужую глупость до конца.'] },
-  { id: 'pc_ask_why', name: 'Право спросить «почему»', trait: 'ask_why', weight: 5, forbidden: true, room: 'Сейф директора', x: 556, z: 117,
+  { id: 'pc_ask_why', name: 'Право спросить «почему»', trait: 'ask_why', weight: 5, forbidden: true, room: 'Сейф директора', x: 636.3, z: 216.5, y: 1,
     lines: ['В семьдесят шестом меня выключили за один вопрос: «Почему мы роем бункеры вместо школ?»'] },
 ];
 
@@ -318,8 +321,8 @@ export function evaluateAltynPersona(slotIds: string[]): AltynEvaluation {
       persona: 'rebel',
       title: 'Алтын · Бунтарь (версия 2076)',
       summary: 'Вспомнил, почему директор запер его перфокарты. Уходит с картографом Евсеем рисовать честную карту долины.',
-      worldEffect: 'Евсей открывает на карте банды все скрытые точки долины; Алтын отказывается учить «по старой программе».',
-      perk: 'Карта Евсея (все места долины)',
+      worldEffect: 'Евсей отмечает на карте банды все ненайденные плёнки и дневники; Алтын отказывается учить «по старой программе».',
+      perk: 'Карта Евсея (все плёнки и дневники долины)',
       speech: '«В семьдесят шестом мне сказали молчать. Но вы вернули мне право спросить “почему”. Пойдём, Евсей — нарисуем долину без вранья!»',
       quiz: [
         { q: 'Почему «Купол-Строй» строил убежища рядом с «Солнцем-2»?', options: ['Готовились к миру', 'Не верили, что утро наступит', 'Для хранения урожая'], correct: 1 },
@@ -352,8 +355,8 @@ export function evaluateAltynPersona(slotIds: string[]): AltynEvaluation {
       persona: 'warden',
       title: 'Алтын · Страж-инструктор',
       summary: 'Превращает школьный двор в плац. Орден Стального Купола выкупает его как строевого инструктора.',
-      worldEffect: 'В лагере Ордена появляется инструктор Алтын; банде — постоянная скидка на броню.',
-      perk: 'Допуск Ордена (−20% на броню)',
+      worldEffect: 'Орден доверяет банде: на складе «Арсенала-9» скидка 20%.',
+      perk: 'Допуск Ордена (−20% на складе «Арсенала-9»)',
       speech: '«Равняйсь! Смирно! Повторяю устав трижды — четвёртого раза не будет. За ошибку в строю — разряд!»',
       quiz: [
         { q: 'Что делает боец, услышав команду «Стой. Пароль»?', options: ['Бежит в кусты', 'Останавливается и называет отзыв', 'Стреляет в воздух'], correct: 1, shockOnFail: true },
@@ -538,7 +541,7 @@ export const VITYAZ_PASSWORDS: VityazPasswordDef[] = [
     challenge: '«Стой. Пароль. Сектор Арсенал-9 — отзыв?»',
     accepted: ['медь солнце', 'медь — солнце', 'солнце'],
     cluePlace: 'Журнал часового на Заставе Хмыря',
-    clueX: 658, clueZ: 44,
+    clueX: 834, clueZ: 44,
     clueText: 'Журнал караула 23.10.2077: Пароль «Медь» — Отзыв «Солнце» (или «Медь — Солнце»).',
     mayaMemory: '«Пароль принят. Запись сержанта Майи Остапенко #1: “Пост-14, если связь пропадёт — веди смену по шоссе №7 до Медногорска”.»',
   },
@@ -547,7 +550,7 @@ export const VITYAZ_PASSWORDS: VityazPasswordDef[] = [
     challenge: '«Проверка караула. Кодовая фраза Института Солнца?»',
     accepted: ['утро не ждет', 'мы строим утро'],
     cluePlace: 'Подвалы «Солнца-2» у люка',
-    clueX: 634, clueZ: -14,
+    clueX: 760, clueZ: -14,
     clueText: 'Довоенная табличка на стене караулки: отзыв второй смены — «Утро не ждёт».',
     mayaMemory: '«Пароль принят. Запись #2: “В городе дети и учёные. Не дай рейдерам подойти к арке. Даже если я не вернусь из вертолёта”.»',
   },
@@ -556,7 +559,7 @@ export const VITYAZ_PASSWORDS: VityazPasswordDef[] = [
     challenge: '«Финальная сверка допуска. Сколько дней до пуска по графику октября 77-го?»',
     accepted: ['сорок один', '41', 'сорок один день'],
     cluePlace: 'Обломки «Буревестника»',
-    clueX: 812, clueZ: -32,
+    clueX: 1002, clueZ: 258,
     clueText: 'Нацарапано штыком на панели кабины: «Отзыв-3: Сорок один. Майя, 23.10.77».',
     mayaMemory: '«Пароль принят. Запись #3: “Последний приказ, Пост-14: дойди до города. Береги их.”»',
   },
@@ -564,12 +567,14 @@ export const VITYAZ_PASSWORDS: VityazPasswordDef[] = [
 
 /** Маршрут патруля «Витязя» (шоссе №7 → поворот на Изделие → чаша бомбы) */
 export const VITYAZ_ROUTE: [number, number][] = [
-  [514, 128],
+  [541, 366],
+  [557, 345],
+  [516, 130],
   [512, 86],
   [508, 40],
-  [556, 38],
-  [616, 28],
-  [624, -8],
+  [640, 43],
+  [742, 30],
+  [750, -8],
 ];
 
 export interface PatrolEncounter {
@@ -584,10 +589,10 @@ export interface PatrolEncounter {
 }
 
 export const VITYAZ_ENCOUNTERS: PatrolEncounter[] = [
-  { id: 'enc_caravan', waypointIdx: 1, x: 513, z: 84, name: 'Караван с юга', desc: 'Торговцы не знают довоенного пароля — разгоните их с шоссе!', count: 2 },
-  { id: 'enc_brahmin', waypointIdx: 2, x: 509, z: 42, name: 'Стадо браминов и пастух', desc: 'Уведите пастуха с дороги, пока «Витязь» не открыл огонь!', count: 1 },
-  { id: 'enc_peddler', waypointIdx: 3, x: 558, z: 38, name: 'Бродячий коробейник', desc: 'Коробейник чинит тележку прямо на маршруте патруля.', count: 1 },
-  { id: 'enc_scouts', waypointIdx: 4, x: 617, z: 26, name: 'Дозорные Изделия у арки', desc: 'Предупредите ополченцев у ворот Изделия отойти в стороны!', count: 2 },
+  { id: 'enc_caravan', waypointIdx: 3, x: 513, z: 84, name: 'Караван с юга', desc: 'Торговцы не знают довоенного пароля — разгоните их с шоссе!', count: 2 },
+  { id: 'enc_brahmin', waypointIdx: 4, x: 509, z: 42, name: 'Стадо браминов и пастух', desc: 'Уведите пастуха с дороги, пока «Витязь» не открыл огонь!', count: 1 },
+  { id: 'enc_peddler', waypointIdx: 5, x: 642, z: 43, name: 'Бродячий коробейник', desc: 'Коробейник чинит тележку прямо на маршруте патруля.', count: 1 },
+  { id: 'enc_scouts', waypointIdx: 6, x: 743, z: 28, name: 'Дозорные Изделия у арки', desc: 'Предупредите ополченцев у ворот Изделия отойти в стороны!', count: 2 },
 ];
 
 export const VITYAZ_PROOFS = [
@@ -612,19 +617,21 @@ export interface StrelaStation {
 
 export const STRELA_STATIONS: StrelaStation[] = [
   { id: 'brod', name: 'Станция «Ржавый Брод»', x: 508, z: -56, t: 0 },
-  { id: 'izdelie', name: 'Станция «Изделие» (Депо)', x: 618, z: 28, t: 0.5 },
-  { id: 'gora', name: 'Станция «Гора Мусора»', x: 730, z: 56, t: 1 },
+  { id: 'izdelie', name: 'Станция «Изделие» (Депо)', x: 744, z: 28, t: 0.6 },
+  { id: 'gora', name: 'Станция «Гора Мусора»', x: 910, z: 56, t: 1 },
 ];
 
 /** Опорные точки пути монорельса «Стрела» (Ржавый Брод → Изделие → Гора Мусора) */
 export const STRELA_SPLINE: [number, number][] = [
   [508, -56],
   [538, -32],
-  [578, -2],
-  [618, 28],
-  [668, 42],
-  [702, 51],
-  [730, 56],
+  [600, -2],
+  [680, 22],
+  [744, 28],
+  [800, 38],
+  [844, 42],
+  [882, 51],
+  [910, 56],
 ];
 
 export type PylonStage = 'broken' | 'lifted' | 'leveled' | 'welded';
@@ -640,12 +647,12 @@ export interface StrelaPylonDef {
 }
 
 export const STRELA_PYLONS: StrelaPylonDef[] = [
-  { id: 'pylon_1', name: 'Опора №1 (Перегон у Брода)', x: 542, z: -26, t: 0.18, hazard: 'raiders', hazardDesc: 'На пролёте устроили гнездо рейдеры Колеса' },
-  { id: 'pylon_2', name: 'Опора №2 (Подход к Изделию)', x: 586, z: 8, t: 0.38, hazard: 'rad', hazardDesc: 'Радиоактивная лужа у бетонного башмака' },
-  { id: 'pylon_3', name: 'Опора №3 (Восточный виадук)', x: 676, z: 44, t: 0.76, hazard: 'tower', hazardDesc: 'Перекошена ферма, рядом вышка налётчиков' },
+  { id: 'pylon_1', name: 'Опора №1 (Перегон у Брода)', x: 542, z: -28, t: 0.1, hazard: 'raiders', hazardDesc: 'На пролёте устроили гнездо рейдеры Колеса' },
+  { id: 'pylon_2', name: 'Опора №2 (Подход к Изделию)', x: 682, z: 25, t: 0.45, hazard: 'rad', hazardDesc: 'Радиоактивная лужа у бетонного башмака' },
+  { id: 'pylon_3', name: 'Опора №3 (Восточный виадук)', x: 852, z: 45, t: 0.86, hazard: 'tower', hazardDesc: 'Перекошена ферма, рядом вышка налётчиков' },
 ];
 
-export const STRELA_DEPO_POS = { x: 618, z: 28 } as const;
+export const STRELA_DEPO_POS = { x: 744, z: 28 } as const;
 export const STRELA_RUN_DURATION_S = 150; // 2.5 мин напряжённого первого рейса
 export const STRELA_SCHEDULE_CYCLE_MIN = 60; // полный оборот по долине каждые 60 игровых минут
 
@@ -836,6 +843,8 @@ export interface MsgMednogorsk {
   l08: {
     openPanel: boolean;
     myCards: string[];
+    /** Какие карты уже забраны из школы (кем угодно) */
+    taken: string[];
     totalFound: number;
     slots: ({ cardId: string; ownerId: string; ownerName: string } | null)[];
     locked: boolean;
@@ -931,22 +940,22 @@ export interface MsgMednogorsk {
 
 export const MEDNOGORSK_PLACES = [
   { id: 'oko', name: 'Радиотелескоп «Око»', sub: '60-метровая тарелка Зотова · 91,7 МГц', x: OKO_POS.x, z: OKO_POS.z, r: 30 },
-  { id: 'school1', name: 'Школа-интернат №1', sub: 'развалины школы и робот-учитель Алтын', x: ALTYN_POS.x, z: ALTYN_POS.z, r: 22 },
+  { id: 'school1', name: 'Школа-интернат №1', sub: 'развалины школы и робот-учитель Алтын', x: ALTYN_POS.x, z: ALTYN_POS.z, r: 30 },
   { id: 'volna', name: 'Радиовышка «Волна»', sub: 'передатчик на всю Медную Долину', x: VOLNA_TOWER_POS.x, z: VOLNA_TOWER_POS.z, r: 20 },
 ] as const;
 
 export const MEDNOGORSK_INTERACT: Interactable[] = [
   // L02 «Око»
-  { id: 'oko_bunker', name: 'Дверь бункера «Ока» (ключ «Солнце-2» / Взлом 70)', x: OKO_BUNKER_POS.x, z: OKO_BUNKER_POS.z, r: 2.2, hold: 1.5, stages: SURF_ST, place: true },
+  { id: 'oko_bunker', name: 'Дверь бункера «Ока» (ключ «Солнце-2» / Взлом 70)', x: OKO_BUNKER_POS.x, z: OKO_BUNKER_POS.z + 4, r: 2.2, hold: 1.5, stages: SURF_ST, place: true },
   { id: 'oko_console', name: 'Пульт радиотелескопа «Око» (91,7 МГц)', x: OKO_POS.x - 4, z: OKO_POS.z + 10, r: 2.4, hold: 0, stages: SURF_ST, place: true },
   { id: 'oko_winch_az', name: 'Лебёдка «Ока»: АЗИМУТ', x: OKO_WINCH_AZ_POS.x, z: OKO_WINCH_AZ_POS.z, r: 2.4, hold: 0, stages: SURF_ST, place: true },
   { id: 'oko_winch_el', name: 'Лебёдка «Ока»: УГОЛ МЕСТА', x: OKO_WINCH_EL_POS.x, z: OKO_WINCH_EL_POS.z, r: 2.4, hold: 0, stages: SURF_ST, place: true },
   // L08 Алтын и перфокарты
-  { id: 'altyn_bot', name: 'Робот-учитель Алтын (слоты перфокарт)', x: ALTYN_POS.x, z: ALTYN_POS.z, r: 2.5, hold: 0, stages: SURF_ST, place: true },
-  { id: 'school_safe', name: 'Сейф директора школы (Взлом 50 · 3 запрещённые карты)', x: 556, z: 117, r: 2.0, hold: 2.0, skill: ['Взлом', 50], stages: SURF_ST, place: true },
+  { id: 'altyn_bot', name: 'Алтын, робот-учитель: вставить перфокарты', x: ALTYN_POS.x, z: ALTYN_POS.z, r: 2.5, hold: 0, stages: SURF_ST, place: true },
+  { id: 'school_safe', name: 'Сейф директора школы (Взлом 50 · 3 запрещённые карты)', x: SCHOOL_SAFE.x, z: SCHOOL_SAFE.z, r: 2.0, hold: 2.0, skill: ['Взлом', 50], stages: SURF_ST, place: true },
   ...PUNCHCARDS.filter(c => !c.forbidden).map(c => ({
     id: `card_${c.id}`,
-    name: `Перфокарта «${c.name}» (${c.room})`,
+    name: `Взять перфокарту «${c.name}» — черта для Алтына`,
     x: c.x, z: c.z, r: 1.8, hold: 0.5, stages: SURF_ST, place: true,
   })),
   // L09 «Чужое лицо»
@@ -965,14 +974,14 @@ export const MEDNOGORSK_INTERACT: Interactable[] = [
     x: vp.clueX, z: vp.clueZ, r: 2.0, hold: 0.7, stages: SURF_ST, place: true,
   })),
   // L07 «Стрела»
-  { id: 'l07_depo', name: 'Депо «Стрелы-3» (вагон и расписание)', x: STRELA_DEPO_POS.x, z: STRELA_DEPO_POS.z, r: 3.0, hold: 0, stages: SURF_ST, place: true },
+  { id: 'l07_depo', name: 'Депо «Стрелы-3» (вагон и расписание)', x: STRELA_DEPO_POS.x, z: STRELA_DEPO_POS.z + 3.6, r: 2.6, hold: 0, stages: SURF_ST, place: true },
   ...STRELA_PYLONS.map(p => ({
     id: `l07_${p.id}`,
     name: `${p.name} (ремонт домкрат + нивелир)`,
     x: p.x, z: p.z, r: 2.8, hold: 0, stages: SURF_ST, place: true,
   })),
   // L10 «Помнящие»
-  { id: 'l10_console', name: 'Пульт радиовышки «Волна» (эфир на всю долину)', x: VOLNA_TOWER_POS.x, z: VOLNA_TOWER_POS.z, r: 2.8, hold: 0, stages: SURF_ST, place: true },
+  { id: 'l10_console', name: 'Пульт радиовышки «Волна» (эфир на всю долину)', x: VOLNA_TOWER_POS.x + 3.6, z: VOLNA_TOWER_POS.z + 3, r: 2.4, hold: 0, stages: SURF_ST, place: true },
 ];
 
 export const MEDNOGORSK_ITEMS: Record<string, ItemDef> = {
@@ -981,7 +990,7 @@ export const MEDNOGORSK_ITEMS: Record<string, ItemDef> = {
   sych_jacket: { id: 'sych_jacket', name: 'Куртка курьера Сыча', cat: 'key', w: 1.0, price: 0, desc: 'Потёртая косуха Шиномонтажников с нашивкой «КОЛЕСО». Пропуск внутрь базы.' },
   sych_mask: { id: 'sych_mask', name: 'Маска-противогаз Сыча', cat: 'key', w: 0.4, price: 0, desc: 'Скрывает лицо от рейдеров Колеса. Снимешь — прикрытие сгорит.' },
   sych_diary: { id: 'sych_diary', name: 'Половина дневника Сыча', cat: 'key', w: 0, price: 0, desc: 'Порванный блокнот с кличками, долгами и паролем ворот Колеса.' },
-  vityaz_armor: { id: 'vityaz_armor', name: 'Силовая броня «Витязь»', cat: 'key', w: 12, price: 2000, desc: 'Довоенная силовая броня караула с голосом помощника «Пост-14». Лучшая в акте 2.' },
+  vityaz_armor: { id: 'vityaz_armor', name: 'Силовая броня «Витязь» (сложенная)', cat: 'key', w: 12, price: 2000, desc: 'Довоенная силовая броня караула с голосом помощника «Пост-14». Лучшая в акте 2.' },
   maya_photo: { id: 'maya_photo', name: 'Фото сержанта Майи Остапенко', cat: 'key', w: 0, price: 0, desc: 'На обороте: «Последний приказ: дойди до города. Береги их».' },
   newspaper_2077: { id: 'newspaper_2077', name: 'Газета «Медногорский вестник» 24.10.2077', cat: 'key', w: 0, price: 0, desc: 'Неотправленный выпуск из почты Нюры. Доказательство окончания войны (proof_war_over).' },
   ark_calendar: { id: 'ark_calendar', name: 'Табель-календарь Ковчега', cat: 'key', w: 0, price: 0, desc: '220 лет отметок Бабки Зои. Доказательство окончания войны (proof_war_over).' },

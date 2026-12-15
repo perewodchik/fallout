@@ -29,7 +29,8 @@ import type { Strike } from './char/character';
 import { Overlay } from './Overlay';
 import { Level } from './Level';
 import { SKY, SurfaceSky } from './Sky';
-import { nearInteract, nearLoot } from './MissionHud';
+import { nearSuit } from './Arsenal';
+import { lootTarget, nearInteract, nearLoot } from './MissionHud';
 import { useUI } from './store';
 import { Viewmodel, vm } from './Viewmodel';
 import { getSlots } from './slots';
@@ -43,7 +44,7 @@ export function Game() {
   return (
     <>
       <Canvas shadows={LOW ? false : 'percentage'} dpr={LOW ? 0.75 : [1, 2]} camera={{ fov: 70, near: 0.1, far: 120 }} gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
-        onCreated={({ gl, camera, scene }) => Object.assign(window, { __gl: gl, __cam: camera, __scene: scene })}>
+        onCreated={({ gl, camera, scene }) => Object.assign(window, { __THREE: THREE, __gl: gl, __cam: camera, __scene: scene })}>
         <Scene />
       </Canvas>
       <Overlay />
@@ -135,7 +136,7 @@ function Avatar({ entry, motion, self, weapon = '', extra = UNARMED }: { extra?:
     const again = once && m.actAt && m.actAt !== acted.current; if (again) acted.current = m.actAt!;   // серия одинаковых ударов — клип с начала
     if (again) ch.play(clip, { fade: 0.08, once: true, restart: true, speed: 1.7 }); else if (ch.anim !== clip) ch.play(clip, { fade: 0.18, once }); else if (!once && clip !== 'jump') ch.speed(THREE.MathUtils.clamp(ts, 0.6, 1.5) * (back ? -1 : 1));
     ch.update(dt);
-    ch.setRad(m.radGlow ?? 0);
+    ch.setRad(m.radGlow ?? 0); const suit = net.suitOf(entry.id); ch.setPower(suit?.kind ?? ''); if (suit) ch.powerLight(suit.cell > 0);
     ch.root.rotation.y = lerpAngle(ch.root.rotation.y, m.facing, 1 - Math.exp(-dt * (m.fp || m.aim ? 30 : 12)));
     ch.firstPerson(m.fp || !!m.near); const pip = ch.root.getObjectByName('bracelet'); if (pip) pip.visible = self ? net.hasPip : net.roster.get(entry.id)?.pip !== false;
     // на плече: поза падения уводит таз на метр в сторону — возвращаем его к точке над плечом несущего
@@ -218,11 +219,14 @@ function LocalPlayer() {
       if (mf) { net.campCmd({ do: 'stand' }); return; }
       const it = nearInteract(), car = nearCar(), downedNear = [...net.remotes.values(), ...(net.lisa ? [net.lisa] : [])].some(r => r.view.state === PS.Down && Math.hypot(r.view.x - net.me.x, r.view.z - net.me.z) < 1.8);
       if (it && !downedNear && !using.current) { net.use(it.id, true); using.current = it.id; }
+      else if (!it && !downedNear && nearSuit()) net.powerSuit('enter', nearSuit()!.id);
       else if (!it && !downedNear && car) net.car('door');
       else if (!it && !downedNear && net.nearFire()) { net.campCmd({ do: 'sit', id: net.nearFire()!.id }); if (document.pointerLockElement) document.exitPointerLock(); }
       else if (!it && !downedNear && nearPiece()) { net.build({ do: 'use', id: nearPiece()!.id }); sfx('pickup'); }
-      else if (!it && !downedNear) { const l = nearLoot(); if (l) net.loot(l.id); }
+      else if (!it && !downedNear) { const l = nearLoot(); if (l) { if (l.own) net.loot(l.id); else net.look(l.id); } }
     }
+    if (c === 'KeyJ' && net.suitOf(net.id!)) net.powerSuit('exit');
+    if (c === 'KeyZ' && ok && !net.dlg.node) { const id = lootTarget(); if (id) { net.loot(id); sfx('pickup'); } }   // взять всё, не открывая
     if (c === 'KeyH' && ok) {
       const mf = net.myFire();
       if (mf) net.campCmd({ do: 'harmonica', id: mf.id });
@@ -340,6 +344,7 @@ function LocalPlayer() {
       m.near = !car && m.state === PS.Ok && want < (m.near ? 0.95 : 0.6);
       if (m.near) camera.position.set(x, y + 1.62 * height - crouch, z).add(dir.set(0, 0.04, -0.1).applyEuler(camera.rotation));
     }
+    const free = (window as any).__free as number[] | null; if (free) { camera.position.set(free[0], free[1], free[2]); camera.lookAt(free[3], free[4], free[5]); }   // снимки мест: e2e/look-at.mjs
     // граната: удержание G — дуга броска (дольше держишь — дальше), отпустил — бросок
     combatUI.arc = null;
     if (nadeHold.current >= 0) {

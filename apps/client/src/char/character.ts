@@ -5,9 +5,10 @@ import { armRig, FOREND } from './arms';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
-import type { Look } from '@db/shared';
+import type { Look, SuitKind } from '@db/shared';
 import { browMaterial, createFace, eyeMaterial, faceUniforms, faceVertex, MOUTH, type FaceUniforms } from './face';
 import { CLOTH_BUMP, CLOTH_VERTEX, shellMaterial, suitShell } from './suit';
+import { wearPower, type PowerShell } from './power';
 import { createRagdoll, type Impulse, type Ragdoll } from './ragdoll';
 
 // Лучи (камера не проходит сквозь стены, свои трассеры) не должны перебирать вершины тел: на пустоши это съедало почти весь кадр.
@@ -169,7 +170,7 @@ ${MOUTH}  if (uGhoul > 0.5) {
 `;
 
 export interface CharOpts extends Look {
-  /** Только руки перед камерой: хват ставит fpArms.ts */ fpOnly?: boolean; ghoul?: boolean; android?: boolean; bracelet?: boolean; anim?: string; weapon?: boolean | string; mask?: boolean }
+  /** Только руки перед камерой: хват ставит fpArms.ts */ fpOnly?: boolean; /** в силовой броне */ power?: SuitKind; ghoul?: boolean; android?: boolean; bracelet?: boolean; anim?: string; weapon?: boolean | string; mask?: boolean }
 
 function makeBodyMaterial(src: THREE.MeshStandardMaterial, o: CharOpts, face: FaceUniforms) {
   const mat = src.clone();
@@ -361,7 +362,7 @@ export async function createCharacter(o: CharOpts) {
   }
   const handR = root.getObjectByName('hand_r');
   if (o.weapon) { const gun = await attachWeapon(root, o.weapon === true ? 'pistol10' : o.weapon); handR?.add(gun); root.userData.gun = gun; }
-  let weaponReq = 0;
+  let weaponReq = 0, power: { kind: SuitKind; shell: PowerShell } | null = null;
 
   const mixer = new THREE.AnimationMixer(root);
   const spine = o.ghoul ? root.getObjectByName('spine_02') : null;
@@ -561,6 +562,13 @@ export async function createCharacter(o: CharOpts) {
       cur?.removeFromParent(); root.userData.gun = gun ?? undefined;
       if (gun) { handR?.add(gun); gun.visible = !fp; if (fp) gun.traverse(m => { const mm = m as THREE.Mesh; if (mm.isMesh) { const mat = mm.material as THREE.Material; mat.colorWrite = false; mat.depthWrite = false; } }); }
     },
+    /** Надеть или снять силовую броню без пересборки персонажа: рост чуть больше, волосы — под шлем */
+    setPower(kind: SuitKind | '', arms = false) {
+      if ((power?.kind ?? '') === kind) return; power?.shell.remove(); power = null;
+      for (const h of hairs) h.visible = !kind; if (!arms) root.scale.setScalar((o.height ?? 1) * (kind ? 1.09 : 1));
+      if (kind) { const sk = body.skeleton; power = { kind, shell: wearPower(root, kind, n => { const i = sk.bones.findIndex(b => b.name === n); return i < 0 ? null : sk.boneInverses[i]; }, arms) }; if (fp && !arms) { fp = false; this.firstPerson(true); } }
+    },
+    powerLight(on: boolean, visor?: string) { power?.shell.light(on, visor); },
     setDebug(v: boolean) { u.uDebug.value = v ? 1 : 0; },
     /** Зелёная радиационная кайма (при 600+ рад) */
     setRad(v: number) { u.uRad.value = Math.max(0, Math.min(1, v)); },
@@ -573,7 +581,7 @@ export async function createCharacter(o: CharOpts) {
       if (p.num !== undefined) { u.uNumTex.value.dispose(); u.uNumTex.value = numberTexture(p.num || ' '); }
       if (p.hairColor) { const hc = p.hairColor; hairs.forEach(h => (h.material as THREE.MeshStandardMaterial).color.set(hc)); root.traverse(m => { const mm = m as THREE.Mesh; if (mm.isMesh && /Hair/i.test((mm.material as THREE.Material).name)) (mm.material as THREE.MeshStandardMaterial).color.set(hc); }); }
       if (p.mood) face.mood = p.mood;
-      if (p.height !== undefined) root.scale.setScalar(p.height);
+      if (p.height !== undefined) root.scale.setScalar(p.height * (power ? 1.09 : 1));
       if (p.build !== undefined) applyBuild(p.build);
       Object.assign(o, p);
     },
@@ -582,6 +590,7 @@ export async function createCharacter(o: CharOpts) {
       root.traverse(m => { const mm = m as THREE.Mesh; if (mm.isMesh && (mm.material as THREE.Material).userData?.u) { (mm.material as THREE.Material).dispose(); u.uNumTex.value.dispose(); } });
     },
   };
+  if (o.power) ch.setPower(o.power);
   ch.play(o.anim!, { fade: 0, offset: Math.random() });
   return ch;
 }

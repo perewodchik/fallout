@@ -234,7 +234,7 @@ export function BuildHud() {
           <div className="stat"><label>НАГРУЗКА</label><i><b style={{ width: `${usedLoad(list) / BASE.budget * 100}%` }} /></i><span>{usedLoad(list)} / {BASE.budget}</span><label>ТОК</label><span className={need > make ? 'bad' : ''}>{need} / {make}{need > make ? ' · не хватает' : ''}</span>
             {a && <><label>ПОД ПРИЦЕЛОМ</label><span>{PIECES[a.t].name} · {Math.ceil(a.hp / full * 100)}%</span></>}</div>
         </div>
-        <footer><kbd>ЛКМ</kbd>поставить <kbd>Колесо</kbd>деталь <kbd>{kb('KeyR')}</kbd>повернуть <kbd>T</kbd>материал {a ? <><kbd>{kb('KeyX')}</kbd>разобрать <kbd>{kb('KeyF')}</kbd>покрасить: {PAINTS[nextPaint(a)][0]} </> : null}{a && a.hp < full ? <><kbd>{kb('KeyE')}</kbd>починить </> : null}<kbd>{kb('KeyV')}</kbd>{build.top ? 'обычный вид' : 'вид сверху'} <kbd>Z</kbd>отменить <kbd>{kb('KeyB')}</kbd>закончить</footer>
+        <footer><kbd>ЛКМ</kbd>поставить <kbd>Колесо</kbd>деталь <kbd>{kb('KeyR')}</kbd>повернуть <kbd>T</kbd>материал {a ? <><kbd>{kb('KeyX')}</kbd>разобрать <kbd>{kb('KeyF')}</kbd>покрасить: {PAINTS[nextPaint(a)][0]} </> : null}{a && a.hp < full ? <><kbd>{kb('KeyE')}</kbd>починить </> : null}<kbd>{kb('KeyV')}</kbd>{build.top ? 'обычный вид' : 'вид сверху'} <kbd>{kb('KeyZ')}</kbd>отменить <kbd>{kb('KeyB')}</kbd>закончить</footer>
       </div>
     </>
   );

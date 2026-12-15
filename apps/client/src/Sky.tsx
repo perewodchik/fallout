@@ -34,7 +34,7 @@ function tick(dt: number) {
 const domeMat = () => new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, depthTest: true, fog: false,
   uniforms: { uZ: { value: SKY.zenith }, uH: { value: SKY.horizon }, uL: { value: SKY.light }, uSun: { value: SKY.sun }, uMoon: { value: SKY.dir }, uT: { value: 0 }, uN: { value: 0 }, uS: { value: 0 } },
-  vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position = p.xyww; }',
+  vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_Position = vec4(p.xy, p.w * 0.99999, p.w); }',
   fragmentShader: `varying vec3 vD; uniform vec3 uZ, uH, uL, uSun, uMoon; uniform float uT, uN, uS;
     float h2(vec2 p){ p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
     float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h2(i), h2(i+vec2(1,0)), f.x), mix(h2(i+vec2(0,1)), h2(i+vec2(1,1)), f.x), f.y); }

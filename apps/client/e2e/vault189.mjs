@@ -13,7 +13,7 @@ try {
   const a = await player(VASYA); await a.waitForTimeout(800);
   await dbg(a, { time: 12 * 60, give: { caps: 500, stim: 3 } });
   // ломбард у метро → лестница вниз, гостиница
-  await dbg(a, { at: [712, -29] }); await a.waitForTimeout(800); await shot(a, 'v189-pawnshop'); await use(a, 'vault_189_door'); await a.waitForTimeout(2000);
+  await dbg(a, { at: [862, 611] }); await a.waitForTimeout(800); await shot(a, 'v189-pawnshop'); await use(a, 'vault_189_door'); await a.waitForTimeout(2000);
   let [x, z] = await me(a); console.log('после ломбарда', x, z); if (x < 1350 || x > 1500 || z > -30) throw new Error(`дверь ломбарда не спустила в гостиницу: ${x}, ${z}`);
   await look(a, E); await a.waitForTimeout(800); await shot(a, 'v189-frame');
   await walk(a, [[1366, -48], [1380, -48]]); await shot(a, 'v189-lobby');
