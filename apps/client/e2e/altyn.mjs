@@ -9,4 +9,4 @@ for (const n of ['Математика', 'Терпение', 'Любопытст
 await a.click('.unchips.cards > span:has-text("Терпение") >> text=сделать главной'); await w(500); await shot(a, 'al_1');
 await a.click('text=Включить Алтына'); await w(700); await shot(a, 'al_2');
 for (let i = 0; i < 3; i++) { await a.click('.unacts .unact'); await w(500); } await shot(a, 'al_3');
-console.log(errors.filter(e => !/404|favicon/.test(e)).slice(0, 8).join('\n') || 'без ошибок'); await browser.close();
+console.log(errors.filter(e => !/Failed to load resource|favicon/.test(e)).slice(0, 8).join('\n') || 'без ошибок'); await browser.close();

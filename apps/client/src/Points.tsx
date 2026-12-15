@@ -116,7 +116,7 @@ function Leaks() {
 const PEOPLE = {
   sych: { sex: 'm' as const, skin: '#c69678', hair: 'Hair_Buzzed', hairColor: '#33261c', beard: true, suit: '#3a332c', trim: '#8a3a24', num: '', height: 1, build: 0.4, dirt: 0.8 },
   zhgut: { sex: 'm' as const, skin: '#d8a988', hair: 'Hair_SimpleParted', hairColor: '#6a4526', beard: true, suit: '#4a2f3a', trim: '#c9a227', num: '', height: 1.02, build: 0.2, dirt: 0.5 },
-  captive: { sex: 'f' as const, skin: '#c99a7c', hair: 'Hair_Buns', hairColor: '#3a2a20', beard: false, suit: '#6f6a5c', trim: '#55503f', num: '', height: 0.96, build: 0.15, dirt: 0.8 },
+  captive: { sex: 'f' as const, skin: '#c99a7c', hair: 'Hair_Long', hairColor: '#3a2a20', beard: false, suit: '#6f6a5c', trim: '#55503f', num: '', height: 0.96, build: 0.15, dirt: 0.8 },
 };
 /** Человек, который стоит или лежит на месте */
 function Person({ look, x, z, yaw = 0, anim = 'idle', show }: { look: keyof typeof PEOPLE; x: number; z: number; yaw?: number; anim?: string; show?: () => boolean }) {

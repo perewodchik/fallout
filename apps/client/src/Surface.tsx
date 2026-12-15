@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
-import { terrainAt, isWildBox, inZone, RAMPS, PARKING, WORLD, SURF, ROAD, HOUSES, HOUSE_HALF, RIVER, DECK, BARGES, SALOON, NPCS, SKIN_TONES, PATHS, PLACES, CH1_LAST, RAD_SPOTS, SIREN_MASTS, MAILBOXES, TRAFFIC_POS, STOPPED_CLOCK_SPOTS, SERVER_HZ, trafficState, levelAt, dwellerPosAt, pathStep, V156, type Box, type Look, type Npc } from '@db/shared';
+import { V189, terrainAt, isWildBox, inZone, RAMPS, PARKING, WORLD, SURF, ROAD, HOUSES, HOUSE_HALF, RIVER, DECK, BARGES, SALOON, NPCS, SKIN_TONES, PATHS, PLACES, CH1_LAST, RAD_SPOTS, SIREN_MASTS, MAILBOXES, TRAFFIC_POS, STOPPED_CLOCK_SPOTS, SERVER_HZ, trafficState, levelAt, dwellerPosAt, pathStep, V156, type Box, type Look, type Npc } from '@db/shared';
 import { net } from './net';
 import { meterBox, pbr } from './pbr';
 import { BaseView, Station } from './baseView';
@@ -141,7 +141,7 @@ export function Sign({ text, pos, rot = 0, w = 3.6, sub, color = '#e8b83a', bg =
 
 /** Стены поверхности: дома пригорода (крашеный бетон), салун (доски); прочее — по виду коробки */
 function SurfaceBoxes() {
-  const boxes = useMemo(() => WORLD.boxes.filter(b => b.x > 250 && b.x < 1900 && levelAt(b.x) !== 6 && !isPlaceBox(b) && !isWildBox(b) && b.kind !== 'bound' && b.kind !== 'water' && b.kind !== 'build' && b.kind !== 'pump' && b.kind !== 'prop'), []);
+  const boxes = useMemo(() => WORLD.boxes.filter(b => b.x > 250 && b.x < 1900 && levelAt(b.x) !== 6 && levelAt(b.x) !== 7 && !isPlaceBox(b) && !isWildBox(b) && b.kind !== 'bound' && b.kind !== 'water' && b.kind !== 'build' && b.kind !== 'pump' && b.kind !== 'prop'), []);
   return <>{boxes.map((b, i) => <SBox key={i} b={b} />)}</>;
 }
 const inSaloon = (b: Box) => b.x >= SALOON.x0 - 0.5 && b.x <= SALOON.x1 + 0.5 && b.z >= SALOON.z0 - 0.5 && b.z <= SALOON.z1 + 0.5;
@@ -341,7 +341,7 @@ function SurfaceNpcs() {
   const st = net.quest.stage;
   if (st <= CH1_LAST) return null;
   const f = net.quest.flags;
-  return <>{NPCS.filter(n => n.look && levelAt(n.x) !== 6 && n.stages?.includes(st) && (!n.show || f[n.show]) && (!n.gone || !f[n.gone])).map(n => <SNpc key={n.id} n={n} />)}</>;
+  return <>{NPCS.filter(n => n.look && levelAt(n.x) !== 6 && levelAt(n.x) !== 7 && n.stages?.includes(st) && (!n.show || f[n.show]) && (!n.gone || !f[n.gone])).map(n => <SNpc key={n.id} n={n} />)}</>;
 }
 const POWER_EXTRA = { bracelet: false, weapon: 'rifle', power: 'molot' as const }, NPC_EXTRA = { bracelet: false, weapon: false }, GUARD_EXTRA = { bracelet: false, weapon: true };
 /** Житель: идёт к точке своего распорядка (dwellerPosAt). В Убежище 156 — через дверные проёмы (pathStep), а на другой ярус — сразу (лестницы — переходы) */
@@ -353,8 +353,8 @@ export function SNpc({ n }: { n: Npc }) {
   const cur = useRef({ x: n.x, z: n.z, yaw: n.yaw });
   useFrame((_, dt) => {
     if (!ch || !gRef.current) return;
-    const goal = dwellerPosAt(n, net.worldTimeNow()), vault = levelAt(n.x) === 6;
-    if (vault && (V156.tier(goal.x) !== V156.tier(cur.current.x) || Math.hypot(goal.x - cur.current.x, goal.z - cur.current.z) > 40)) { cur.current.x = goal.x; cur.current.z = goal.z; }
+    const goal = dwellerPosAt(n, net.worldTimeNow()), lv = levelAt(n.x), vault = lv === 6 || lv === 7, tier = (x: number, z: number) => lv === 7 ? V189.tier(z) : V156.tier(x);
+    if (vault && (tier(goal.x, goal.z) !== tier(cur.current.x, cur.current.z) || Math.hypot(goal.x - cur.current.x, goal.z - cur.current.z) > 40)) { cur.current.x = goal.x; cur.current.z = goal.z; }
     const [tx, tz] = vault ? pathStep(cur.current.x, cur.current.z, goal.x, goal.z) : [goal.x, goal.z];
     const dx = tx - cur.current.x, dz = tz - cur.current.z, dist = Math.hypot(dx, dz);
     const moving = dist > 0.15;

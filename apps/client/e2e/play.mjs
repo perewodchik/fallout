@@ -18,4 +18,4 @@ await step('взять всё из окна', async () => { const was = await a.
 await a.keyboard.press('Escape'); await w(400); await dbg({ car: [440, 375, 0] }); await dbg({ at: [442.2, 375] }); await w(2500);
 await step('в машине', async () => { await tap(a, 'KeyE'); await until(a, () => !!window.__net.drive, 5000); });
 await w(1200); const y = await a.evaluate(() => window.__net.me.y); await free([440, y + 2.6, 388, 440, y + 0.8, 375]); await w(900); await shot(a, 'pl_car0'); await free(null); await w(700); await shot(a, 'pl_car1');
-console.log(errors.filter(e => !/404|favicon/.test(e)).slice(0, 8).join('\n') || 'без ошибок'); await browser.close();
+console.log(errors.filter(e => !/Failed to load resource|favicon/.test(e)).slice(0, 8).join('\n') || 'без ошибок'); await browser.close();

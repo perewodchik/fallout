@@ -441,12 +441,12 @@ export const UNION_DWELLERS: UnionDweller[] = [
   {
     id: 'u_sergeant', name: 'Сержант Груша', title: 'Старшая смены на воротах',
     x: 657.6, z: 329.4, yaw: -Math.PI / 2, talk: true, pockets: { union_bond: 12, ammo308: 5 },
-    look: L('f', 2, 'Hair_Buns', '#3a2a20', '#635c46', '#c9a227', { mood: 'stern', height: 1.0, build: 0.6, dirt: 0.3 }),
+    look: L('f', 2, 'Hair_Long', '#3a2a20', '#635c46', '#c9a227', { mood: 'stern', height: 1.0, build: 0.6, dirt: 0.3 }),
   },
   {
     id: 'u_cashier', name: 'Кассирша Нюра', title: 'Обменник на рынке «Две цены»',
     x: 664.6, z: 313.9, yaw: 0, talk: true, pockets: { union_bond: 20, caps: 15 },
-    look: L('f', 0, 'Hair_Buns', '#a08a70', '#4d6558', '#e2b548', { mood: 'smile', height: 0.94, build: 0.5, dirt: 0.15 }),
+    look: L('f', 0, 'Hair_Long', '#a08a70', '#4d6558', '#e2b548', { mood: 'smile', height: 0.94, build: 0.5, dirt: 0.15 }),
   },
   {
     id: 'u_fedor', name: 'Повар казармы Фёдор', title: 'Полевая кухня гарнизона',

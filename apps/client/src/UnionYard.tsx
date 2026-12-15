@@ -75,7 +75,7 @@ function Tracks() {
 const L = (sex: 'm' | 'f', skin: string, hair: string, hairColor: string, suit: string, trim: string, more: Partial<Look> = {}): Look => ({ sex, skin, hair, hairColor, beard: false, suit, trim, num: '', height: 1, build: 0.4, dirt: 0.5, ...more } as Look);
 const QUEUE: Record<string, Look> = {
   tr_settler: L('m', '#c69678', 'Hair_SimpleParted', '#8b8378', '#6e6442', '#d2b458', { beard: true, build: 0.6 }), tr_smuggler: L('m', '#d8a988', 'Hair_SimpleParted', '#2a2018', '#4a2f3a', '#c9a227', { build: 0.2 }),
-  tr_boy16: L('m', '#e0bf9f', 'Hair_SimpleParted', '#8a6a3e', '#5d5648', '#8a7e5c', { height: 0.92, build: 0.05 }), tr_expired: L('m', '#c99a7c', 'Hair_Buzzed', '#3a2a20', '#3a332c', '#8a3a24', { beard: true, build: 0.85, height: 1.05 }), tr_breakout: L('f', '#d8b08c', 'Hair_Buns', '#6a5a48', '#6f6a5c', '#55503f', { build: 0.5 }),
+  tr_boy16: L('m', '#e0bf9f', 'Hair_SimpleParted', '#8a6a3e', '#5d5648', '#8a7e5c', { height: 0.92, build: 0.05 }), tr_expired: L('m', '#c99a7c', 'Hair_Buzzed', '#3a2a20', '#3a332c', '#8a3a24', { beard: true, build: 0.85, height: 1.05 }), tr_breakout: L('f', '#d8b08c', 'Hair_Long', '#6a5a48', '#6f6a5c', '#55503f', { build: 0.5 }),
 };
 /** Человек на месте. Грузится, когда игрок близко */
 function Folk({ look, x, z, yaw, anim = 'idle' }: { look: Look; x: number; z: number; yaw: number; anim?: string }) {
@@ -102,7 +102,7 @@ function Queue() {
 const CROWD: [Look, number, number, number, string][] = [
   [L('m', '#c69678', 'Hair_Buzzed', '#33261c', '#635c46', '#c9a227', { build: 0.6 }), 678.2, 339, Math.PI, 'idle'], [L('m', '#e0bf9f', 'Hair_Buzzed', '#6a4526', '#635c46', '#c9a227'), 679.2, 339.1, Math.PI * 0.9, 'talk'],
   [L('f', '#d8b08c', 'Hair_Long', '#6a4526', '#5d5648', '#8a7e5c', { dirt: 0.8 }), 662.6, 354.8, 1.2, 'idle'], [L('m', '#b5835f', '', '#555', '#4d4a40', '#6f6a5c', { beard: true, dirt: 0.9 }), 665.4, 355.2, -1.4, 'talk'],
-  [L('f', '#c99a7c', 'Hair_Buns', '#241d18', '#4d6558', '#e2b548'), 671, 313.2, Math.PI, 'talk'], [L('m', '#d8b08c', 'Hair_SimpleParted', '#8b8378', '#24527a', '#d8b43c', { beard: true }), 688.6, 335.2, 2.6, 'talk'], [L('f', '#e0bf9f', 'Hair_Long', '#8a6a3e', '#7a3320', '#e2b548'), 689.4, 334.2, -0.6, 'idle'],
+  [L('f', '#c99a7c', 'Hair_Long', '#241d18', '#4d6558', '#e2b548'), 671, 313.2, Math.PI, 'talk'], [L('m', '#d8b08c', 'Hair_SimpleParted', '#8b8378', '#24527a', '#d8b43c', { beard: true }), 688.6, 335.2, 2.6, 'talk'], [L('f', '#e0bf9f', 'Hair_Long', '#8a6a3e', '#7a3320', '#e2b548'), 689.4, 334.2, -0.6, 'idle'],
 ];
 export function UnionYard() {
   return <group name="union-yard"><Static make={makeYard} /><Tracks /><Queue />

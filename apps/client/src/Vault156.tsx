@@ -71,7 +71,7 @@ function furniture(b: Build, f: Box) {
 }
 
 function make156(b: Build) {
-  for (const w of wallsIn(w => w.x >= 1099 && w.x < 1500)) wall(b, w, w.x < 1131 ? PIPE : { ...S156, h: ceilOver(w) });
+  for (const w of wallsIn(w => w.x >= 1099 && w.x < 1350)) wall(b, w, w.x < 1131 ? PIPE : { ...S156, h: ceilOver(w) });
   for (const [x, z, w, axis] of DOORS) doorway(b, x, z, w, axis, { ...S156, h: Math.max(ceil156(x + 0.6, z + 0.6), ceil156(x - 0.6, z - 0.6)) });
   for (const [x0, x1, z0, z1, m] of RECTS) {
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, h = ceil156(cx, cz);

@@ -1,7 +1,7 @@
 // Единый серверный контроллер 4 убежищ «Купол-Строя»: 156 «Тихий Эфир», 174 «Долгий Счёт», 189 «Чёт-Нечет» и 163 «Сладкий Сон».
 // Убежище 67 не затрагивается. Обрабатывает команды 'vaults', терминалы с паролями, сейфы «код или Взлом», контейнеры с хозяином и ВОС,
 // задания, парный шлюз 174, Автомат Судьбы и тараканьи бега 189, вход/выход в сон 163, связь слоёв и 5 концовок 163.
-import { ITEMS, ENEMIES, DWELLERS, V156, V156_INTERACT, V156_LINKS, dwellerPosAt, isBetween, setV156Doors, skillValue, type FlagValue, type Inv } from '@db/shared';
+import { ITEMS, ENEMIES, DWELLERS, ES, V156, V156_INTERACT, V156_LINKS, V189, V189_INTERACT, V189_LINKS, dwellerPosAt, isBetween, levelAt, setV156Doors, setV189Doors, skillValue, type FlagValue, type Inv } from '@db/shared';
 import type { Player, WorldRoom } from '../WorldRoom.ts';
 import {
   canSeeStash,
@@ -153,6 +153,22 @@ export class VaultsController {
   private v189LastRaceWinner: MsgVaults['v189']['races']['lastWinner'] = null;
   private v189Banned = new Set<string>();
   private v189SyndicateVotes = new Map<string, boolean>();
+  // Убежище 189 в мире (В4): часы, досмотр «банкомётов», номера, барабан, ночной налёт, бетонный ярус
+  private v189T = 0;
+  private v189MirrorT = 0;
+  private v189HealT = 0;
+  private v189DrawDay = -1;
+  /** Сдали оружие на рамке (в ярусах 1–2 не стреляют) */
+  private v189Disarmed = new Set<string>();
+  /** Пронесли ствол и попались: сколько раз выводили сетью; до какого дня бан */
+  private v189Strikes = new Map<string, number>();
+  private v189BanUntil = new Map<string, number>();
+  /** Номер гостиницы игрока (снят рулеткой) */
+  private v189Rooms = new Map<string, string>();
+  private v189PieDay = new Map<string, number>();
+  private v189Drum: { by: string; t: number } | null = null;
+  private v189HeistIds: number[] = [];
+  private v189T3Ids: number[] = [];
 
   // 163
   private dreamers = new Map<string, DreamBodyState>();
@@ -207,20 +223,7 @@ export class VaultsController {
     if (interactId === 'vault_174_door') { this.openPanel(p, 'vault_hub', '174'); return true; }
     if (interactId === 'vault_174_cabin_a') { this.enterAirlockCabin(p, 0); return true; }
     if (interactId === 'vault_174_cabin_b') { this.enterAirlockCabin(p, 1); return true; }
-    if (interactId === 'vault_189_door') { this.openPanel(p, 'vault_hub', '189'); return true; }
-    if (interactId === 'vault_189_automat') { this.openPanel(p, 'automat189', '189'); return true; }
-    if (interactId === 'vault_189_metro') {
-      const hasCard = (p.inv.card_curator_189 ?? 0) > 0;
-      const lp = skillValue(p.profile, 'Взлом');
-      if (!hasCard && lp < 60) {
-        this.deny(p, interactId, 'Служебная дверь метро 189 заперта: нужна ключ-карта куратора «189» или Взлом 60.');
-        return true;
-      }
-      this.setFlag('v189_metro_open', true);
-      this.say('Убежище 189', `${p.name} открыл служебный вход метро «Линия-1» в Убежище 189.`);
-      this.openPanel(p, 'vault_hub', '189');
-      return true;
-    }
+    if (interactId.startsWith('vault_189_')) return this.v189Interact(p, interactId);
     if (interactId === 'vault_163_dome') { this.openPanel(p, 'vault_hub', '163'); return true; }
     if (interactId === 'vault_163_capsule') { this.openPanel(p, 'dream163', '163'); return true; }
     return false;
@@ -230,7 +233,7 @@ export class VaultsController {
   on(p: Player, msg: VaultClientCmd): void {
     if (!msg || typeof msg !== 'object' || typeof msg.do !== 'string' || !validCmd(msg)) return;
     this.notes.delete(p.id);
-    if (!this.v156Near(p, msg)) return;
+    if (!this.v156Near(p, msg) || !this.v189Near(p, msg)) return;
 
     switch (msg.do) {
       case 'open_hub':
@@ -322,6 +325,7 @@ export class VaultsController {
         this.v189PullAutomat(p);
         return;
       case 'v189_automat_choice':
+        if (msg.outcome !== 'stolen' || !this.flags.v189_sell_offered) { this.note(p, 'Судьбу Автомата решают у него самого: собрание жителей, кулачок вдвоём через сервисную панель или сделка с «Тузом» в баре.'); this.sync(p.id); return; }
         this.v189AutomatOutcome(p, msg.outcome);
         return;
       case 'v189_croupier_dispute':
@@ -385,6 +389,7 @@ export class VaultsController {
     this.v156T += dt;
     this.v156MirrorT -= dt;
     if (this.v156MirrorT <= 0) { this.v156MirrorT = 0.5; this.mirror156(); }
+    this.v189Step(dt);
     // 1. Синхронизация обратного отсчёта Убежища 174 с часами долины
     if (this.room.worldDay !== this.v174LastDaySynced) {
       const diff = Math.max(0, this.room.worldDay - this.v174LastDaySynced);
@@ -587,8 +592,10 @@ export class VaultsController {
       this.note(p, `Взято чужое имущество (владелец: ${c.owner}) — будьте осторожны со свидетелями.`);
       const towns = this.room.mission?.towns;
       if (c.vault === '156' && towns) { const w = towns.witness(p, 'v156'); if (w) towns.setWanted('v156', w); }
+      if (c.vault === '189' && towns) { const w = towns.witness(p, 'v189'); if (w) towns.setWanted('v189', w); }
     }
     if (id === 'c156_reel_crate') this.setFlag('v156_clue_reel', true);
+    if (id === 'c189_sema_stash') this.setFlag('v189_clue_debt', true);
     this.lootedContainers.add(id);
     const loot: Inv = { ...c.fixed };
     if (c.randomTable) this.rollTableInto(loot, c.randomTable);
@@ -615,7 +622,7 @@ export class VaultsController {
   private advanceQuest(p: Player, questId: string, choice?: string) {
     const def = vaultQuestById(questId);
     if (!def) return;
-    if (def.vault === '156') { this.note(p, 'Задания Убежища 156 идут сами: делайте дело внутри убежища.'); this.sync(p.id); return; }
+    if (def.vault === '156' || def.vault === '189') { this.note(p, `Задания Убежища ${def.vault} идут сами: делайте дело внутри убежища.`); this.sync(p.id); return; }
     const st = this.quests[questId] ?? { id: questId, vault: def.vault, stage: 0, status: 'available' as const };
     if (st.status === 'done') return;
     st.status = 'active';
@@ -1008,6 +1015,12 @@ export class VaultsController {
       this.sync(p.id);
       return;
     }
+    if ((p.inv.key_189_pull ?? 0) <= 0) { this.deny(p, 'vault_189_automat_in', `Рычаг «ТЯНУТЬ» под пломбой. Жребий — каждое утро в ${V189.drawAt}; вне очереди — только ключом куратора.`); return; }
+    this.v189Draw(p.name);
+  }
+
+  /** Жребий: утром сам, вне очереди — ключом рычага */
+  private v189Draw(by?: string) {
     const w = this.currentAutomatWeights();
     const r = Math.random();
     let acc = 0;
@@ -1023,7 +1036,7 @@ export class VaultsController {
       clubs: 'Ночное дежурство у генератора Фрола',
     };
     const winner = this.flags.v189_automat === 'rigged_band' && suit === 'spades'
-      ? `Отряд (${p.name})`
+      ? `Отряд${by ? ` (${by})` : ''}`
       : VAULT_189.suitNames[suit];
     this.v189LastDraw = { suit, winner, decree: decrees[suit], day: this.room.worldDay };
     this.say('Автомат Судьбы (189)', `Барабан остановился: ${VAULT_189.suitNames[suit]} — ${decrees[suit]}!`);
@@ -1031,6 +1044,7 @@ export class VaultsController {
   }
 
   private v189AutomatOutcome(p: Player, outcome: 'fair' | 'fair_quiet' | 'rigged_band' | 'stolen') {
+    if (this.flags.v189_automat !== 'rigged_spades') { this.note(p, 'Судьба Автомата уже решена.'); this.sync(p.id); return; }
     if (outcome === 'stolen') {
       this.v189SyndicateVotes.set(p.id, true);
       if (this.room.players.size > 1 && this.v189SyndicateVotes.size < this.room.players.size) {
@@ -1039,7 +1053,9 @@ export class VaultsController {
         return;
       }
       this.setFlag('v189_syndicate', true);
+      this.setFlag('v189_tuz_gone', true);
       for (const pl of this.room.players.values()) this.giveVaultItems(pl, { caps: 1000 }, 'Посланник «Туз» (Синдикат)');
+      this.completeQuest('q189_ace', 'heist'); this.applyQuestOutcomeSideEffects(p, 'q189_ace', 'heist');
     }
     this.setFlag('v189_automat', outcome);
     this.completeQuest('q189_unfair', outcome);
@@ -1050,6 +1066,7 @@ export class VaultsController {
       stolen: 'Автомат Судьбы вывезен в казино «Звёздный Луч»! Отряд получил 1000 крышек от «Туза».',
     };
     this.say('Убежище 189', msgs[outcome]);
+    this.mirror189();
     this.sync();
     this.room.saveAll();
   }
@@ -1139,6 +1156,273 @@ export class VaultsController {
     this.completeQuest('q189_races', 'won');
     this.say('Ипподром 189', `Финиш! Победил ${winner.name}! Выплата отряду: ${totalPayout} фишек.`);
     this.sync();
+  }
+
+  // ——— Убежище 189 в мире (В4): вход с досмотром, касса и номера, Автомат, кулачок вдвоём, налёт, бетонный ярус ———
+  private v189Alive(ids: number[]) { return this.room.enemies.filter(e => ids.includes(e.id) && e.state !== ES.Dead); }
+  private v189Hostiles() { return this.v189Alive([...this.v189HeistIds, ...this.v189T3Ids]).some(e => levelAt(e.x) === 7 && V189.tier(e.z) < 3); }
+  private v189InHall(x: number, z: number) { const h = V189.hall; return levelAt(x) === 7 && x > h.x0 && x < h.x1 && z > h.z0 && z < h.z1; }
+
+  /** Точка E внутри или у Убежища 189 (точки — vaults/v189.ts) */
+  private v189Interact(p: Player, id: string): boolean {
+    const link = V189_LINKS[id];
+    if (link?.container) { this.tryLootContainer(p, link.container); return true; }
+    if (link?.terminal) { this.openPanel(p, 'terminal', '189', link.terminal); return true; }
+    if (link?.safe) { this.openPanel(p, 'safe', '189', link.safe); return true; }
+    const f = this.flags, m = this.room.mission;
+    const stair = V189.stairs[id];
+    if (stair) {
+      m?.teleport(p, stair.to);
+      if (id === 'vault_189_crack') this.v189EnterConcrete(p);
+      return true;
+    }
+    const chips = (n: number) => (p.inv.v189_chips ?? 0) >= n;
+    const roll = () => 1 + Math.floor(Math.random() * 6);
+    switch (id) {
+      case 'vault_189_door': {   // ломбард на поверхности: лестница вниз, в гостиницу, через рамку «банкомётов»
+        const ban = this.v189BanUntil.get(p.name) ?? -1;
+        if (ban > this.room.worldDay) { this.deny(p, id, `Банкомёт на лестнице мигает красным: «ГОСТЬ ${p.name.toUpperCase()} — БАН ДО ДНЯ ${ban}». Остаётся служебный ход метро.`); return true; }
+        m?.teleport(p, V189.hotelIn);
+        if (f.v189_bots_hacked) this.note(p, 'Банкомёты на рамке спят: протокол досмотра выключен. Стволы при вас.');
+        else if (skillValue(p.profile, 'Проворство') >= 40) { this.v189Disarmed.delete(p.id); this.note(p, 'Банкомёт сканирует… «ЧИСТО». Ствол вы пронесли (Проворство 40). Выстрел при свидетелях — и вас вынесут сетью.'); }
+        else { this.v189Disarmed.add(p.id); this.note(p, 'Банкомёты на рамке забирают стволы под расписку: в гостинице и Зале Жребия стрелять нечем. Отдадут на выходе.'); }
+        this.sync(p.id);
+        return true;
+      }
+      case 'vault_189_metro': {   // служебная дверь метро «Линия-1»: без досмотра
+        if (!f.v189_metro_open) {
+          const hasCard = (p.inv.card_curator_189 ?? 0) > 0;
+          if (!hasCard && skillValue(p.profile, 'Взлом') < 60) { this.deny(p, id, 'Служебная дверь метро 189 заперта: нужна ключ-карта куратора «189» или Взлом 60.'); return true; }
+          this.setFlag('v189_metro_open', true);
+          this.say('Убежище 189', `${p.name} открыл служебный вход метро «Линия-1» в Убежище 189.`);
+        }
+        this.v189Disarmed.delete(p.id);
+        m?.teleport(p, V189.metroIn);
+        this.note(p, 'Тамбур Зала Жребия. Здесь вас никто не досматривал.'); this.sync(p.id);
+        return true;
+      }
+      case 'vault_189_exit': this.v189Disarmed.delete(p.id); m?.teleport(p, V189.surfaceOut); this.note(p, 'Банкомёт на выходе возвращает сданное. «ПРИХОДИТЕ ЕЩЁ. КАЗИНО СКУЧАЕТ».'); this.sync(p.id); return true;
+      case 'vault_189_metro_door': this.v189Disarmed.delete(p.id); m?.teleport(p, V189.metroOut); return true;
+      case 'vault_189_frame':
+        this.note(p, f.v189_bots_hacked ? 'Рамка молчит: банкомёты взломаны.' : this.v189Disarmed.has(p.id) ? 'Ваш ствол в шкафу у кассы. Вернут на выходе.' : 'Рамка пищит, но банкомёт смотрит в другую сторону.');
+        this.sync(p.id); return true;
+      case 'vault_189_cash_buy':
+        if ((p.inv.caps ?? 0) < 20) { this.deny(p, id, 'Касса: 10 фишек стоят 20 крышек.'); return true; }
+        this.room.take(p, 'caps', 20); this.giveVaultItems(p, { v189_chips: 10 }, 'Касса «Чёт-Нечет»'); this.sync(p.id); return true;
+      case 'vault_189_cash_sell':
+        if (!chips(10)) { this.deny(p, id, 'Касса выкупает фишки десятками.'); return true; }
+        this.room.take(p, 'v189_chips', 10); this.giveVaultItems(p, { caps: 10 }, 'Касса «Чёт-Нечет»'); this.note(p, 'Касса выкупила 10 фишек за 10 крышек. Касса всегда в плюсе.'); this.sync(p.id); return true;
+      case 'vault_189_roulette': {
+        const had = this.v189Rooms.get(p.id);
+        if (had) { this.note(p, `Ваш ключ уже на руках: номер ${had.slice(1)}.`); this.sync(p.id); return true; }
+        const taken = new Set(this.v189Rooms.values()), free = ['n1', 'n2', 'n3', 'n4', 'n5'].filter(r => !taken.has(r));
+        if (!free.length) { this.deny(p, id, 'Все номера заняты. Ночуйте в баре.'); return true; }
+        const n = roll(), price = n * V189.roomPrice;
+        if ((p.inv.caps ?? 0) < price) { this.deny(p, id, `Кубик: ${n}. Номер стоит ${price} крышек — у вас не хватает.`); return true; }
+        const room = free[Math.floor(Math.random() * free.length)];
+        this.room.take(p, 'caps', price); this.v189Rooms.set(p.id, room);
+        this.note(p, `Рулетка: номер ${room.slice(1)}, кубик — ${n}, с вас ${price} крышек. Кровать отдыхает за вас.`); this.sync(p.id); return true;
+      }
+      case 'vault_189_bed_n1': case 'vault_189_bed_n2': case 'vault_189_bed_n3': case 'vault_189_bed_n4': case 'vault_189_bed_n5': {
+        const room = id.slice('vault_189_bed_'.length);
+        if (this.v189Rooms.get(p.id) !== room) { this.deny(p, id, 'Это не ваш номер. Ключ — у рулетки в холле.'); return true; }
+        p.hp = p.maxHp; this.note(p, 'Вы выспались на казённой перине. Здоровье восстановлено.'); this.sync(p.id); return true;
+      }
+      case 'vault_189_onearm': {
+        if (!chips(1)) { this.deny(p, id, 'Нужна 1 фишка.'); return true; }
+        this.room.take(p, 'v189_chips', 1);
+        const r = Math.random(), win = r < 0.04 ? 25 : r < 0.25 ? 2 : 0;
+        if (win) this.giveVaultItems(p, { v189_chips: win }, 'Однорукий бандит');
+        this.note(p, win >= 25 ? 'ДЖЕКПОТ! Три туза — 25 фишек!' : win ? 'Две вишни: 2 фишки.' : 'Лимон, бочонок, пика. Мимо.'); this.sync(p.id); return true;
+      }
+      case 'vault_189_dice': {
+        if (!chips(5)) { this.deny(p, id, 'Ставка в кости — 5 фишек.'); return true; }
+        this.room.take(p, 'v189_chips', 5);
+        const a = roll(), b = roll(), even = (a + b) % 2 === 0, bet = Math.random() < 0.5;   // вы ставите на чёт или нечет наугад
+        if (even === bet) this.giveVaultItems(p, { v189_chips: 10 }, 'Кости «чёт-нечет»');
+        this.note(p, `${a} + ${b} = ${a + b}, ${even ? 'чёт' : 'нечет'}. ${even === bet ? 'Угадали: +10 фишек.' : 'Не угадали.'}`); this.sync(p.id); return true;
+      }
+      case 'vault_189_board': this.openPanel(p, 'vault_hub', '189'); return true;
+      case 'vault_189_automat_in':
+        if (f.v189_automat === 'stolen') { this.note(p, 'На постаменте — только следы тележки. Автомат увезли в казино.'); this.sync(p.id); return true; }
+        this.openPanel(p, 'automat189', '189'); return true;
+      case 'vault_189_basket':
+        this.note(p, `В корзине — вчерашние билеты. На верхнем номер ${this.v189YesterdayCode}.`); this.sync(p.id); return true;
+      case 'vault_189_service': {
+        if (f.v189_automat === 'stolen') { this.note(p, 'Панели нет. Автомата нет.'); this.sync(p.id); return true; }
+        if (!f.v189_service_open) {
+          const key = (p.inv.key_189_frol ?? 0) > 0;
+          if (!key && skillValue(p.profile, 'Взлом') < 70) { this.deny(p, id, 'Сервисная панель на латунном замке: нужен ключ обслуживания Фрола или Взлом 70.'); return true; }
+          this.setFlag('v189_service_open', true);
+        }
+        this.setFlag('v189_service_known', true);
+        this.note(p, 'Под панелью — барабан и кулачок со смещённым грузиком на секторе Пик. Менять вдвоём: один держит барабан, второй меняет кулачок.');
+        this.mirror189(); this.sync(); return true;
+      }
+      case 'vault_189_drum':
+        if (!f.v189_service_open) { this.deny(p, id, 'Барабан закрыт сервисной панелью.'); return true; }
+        this.v189Drum = { by: p.id, t: this.v189T };
+        this.note(p, `Вы держите барабан: у напарника ${V189.drumHold} секунд, чтобы поменять кулачок.`); this.sync(p.id); return true;
+      case 'vault_189_cam_fair': case 'vault_189_cam_band': {
+        if (f.v189_automat !== 'rigged_spades') { this.note(p, 'Кулачок уже трогали: судьба Автомата решена.'); this.sync(p.id); return true; }
+        if (!f.v189_service_open) { this.deny(p, id, 'Сначала снимите сервисную панель сзади Автомата.'); return true; }
+        const solo = this.room.players.size <= 1, d = this.v189Drum;
+        if (!d || this.v189T - d.t > V189.drumHold || (!solo && d.by === p.id)) { this.deny(p, id, solo ? 'Барабан крутится: сначала застопорите его (точка «Держать барабан»).' : 'Барабан крутится: пусть напарник держит его, пока вы меняете кулачок.'); return true; }
+        if (skillValue(p.profile, 'Ремонт') < 40) { this.deny(p, id, 'Кулачок сидит туго: нужен Ремонт 40.'); return true; }
+        if (id === 'vault_189_cam_band' && (p.inv.v189_spades_blank ?? 0) <= 0) { this.deny(p, id, 'Чтобы сместить вес на отряд, нужен бланк жителя «Пики» (комод Изольды).'); return true; }
+        this.v189Drum = null;
+        this.v189AutomatOutcome(p, id === 'vault_189_cam_fair' ? 'fair_quiet' : 'rigged_band');
+        return true;
+      }
+      case 'vault_189_workbench': this.note(p, 'Верстак Фрола: замеры кулачка, напильники, детские рисунки Аси. «НЕ ТРОГАТЬ». ' + (f.v189_concrete ? 'Над ним теперь горит тёплая лампа.' : '')); this.sync(p.id); return true;
+      case 'vault_189_ticket': {
+        const day = this.room.worldDay;
+        if (this.v189PieDay.get(p.id) === day) { this.note(p, 'Сегодня вы уже тянули билет. Тётя Роза грозит половником.'); this.sync(p.id); return true; }
+        this.v189PieDay.set(p.id, day);
+        if (Math.random() < 0.5) this.giveVaultItems(p, { v189_hearts_pie: 1 }, 'Шведский стол');
+        else this.note(p, 'Билет «Трефа»: вам вчерашняя каша. Не расстраивайтесь, пирог дадут проигравшим.');
+        this.sync(p.id); return true;
+      }
+      case 'vault_189_races': case 'vault_189_track': this.openPanel(p, 'races189', '189'); return true;
+      case 'vault_189_plug': {
+        if (f.v189_plug) { this.note(p, 'Пробки больше нет: проход в кабинет куратора открыт.'); this.sync(p.id); return true; }
+        if (skillValue(p.profile, 'Взрывчатка') < 30) { this.deny(p, id, 'Бетонная пробка в двери кабинета. Нужна Взрывчатка 30, чтобы аккуратно её подорвать.'); return true; }
+        this.setFlag('v189_plug', true);
+        this.say('Убежище 189', `${p.name} подорвал бетонную пробку: дверь кабинета куратора открыта.`);
+        this.mirror189(); this.sync(); this.room.saveAll(); return true;
+      }
+      case 'vault_189_part': {
+        if (f.v189_part_taken) { this.note(p, 'Под бетоном пусто: деталь уже забрали.'); this.sync(p.id); return true; }
+        if (!f.v189_technik_dead) { this.deny(p, id, '«Техник» светится над реактором и не подпускает к детали.'); return true; }
+        this.setFlag('v189_part_taken', true);
+        this.giveVaultItems(p, { v189_reactor_part: 1 }, 'Реактор 189');
+        this.note(p, 'Регулятор реактора цел. Фрол будет рад.'); this.mirror189(); this.sync(); return true;
+      }
+    }
+    return false;
+  }
+
+  /** Первый спуск в бетонный ярус: гули из метро и светящийся «Техник» */
+  private v189EnterConcrete(p: Player) {
+    if (this.flags.v189_technik_dead || this.v189Alive(this.v189T3Ids).length) return;
+    this.v189T3Ids = [];
+    for (const [x, z] of V189.ghouls) { const e = this.room.spawnAt(ENEMIES.ghoul, x, z); e.tag = 'v189_t3'; this.v189T3Ids.push(e.id); }
+    const t = this.room.spawnAt(ENEMIES.v189_technik, V189.technik[0], V189.technik[1]); t.tag = 'v189_t3'; this.v189T3Ids.push(t.id);
+    this.say('Убежище 189', `${p.name} пролез в трещину. Внизу хрипят гули, а над реактором что-то светится зелёным.`);
+  }
+
+  /** Выстрел в ярусах 1–2 189: сданный ствол — нечем; пронесённый — сеть и вон (второй раз — бан на 3 дня) */
+  fireBlocked189(p: Player): boolean {
+    if (levelAt(p.s.x) !== 7 || V189.tier(p.s.z) === 3 || this.flags.v189_bots_hacked || this.v189Hostiles()) return false;
+    if (this.v189Disarmed.has(p.id)) { this.deny(p, 'vault_189_frame', 'Ствол сдан банкомётам на входе: в гостинице и Зале Жребия стрелять нечем.'); return true; }
+    const n = (this.v189Strikes.get(p.name) ?? 0) + 1;
+    this.v189Strikes.set(p.name, n);
+    this.room.mission?.teleport(p, V189.surfaceOut);
+    if (n >= 2) { this.v189BanUntil.set(p.name, this.room.worldDay + 3); this.say('Банкомёт охраны 189', `НАРУШЕНИЕ УСТАВА ПОВТОРНО. ГОСТЬ ${p.name.toUpperCase()} — БАН НА 3 ДНЯ.`); }
+    else this.say('Банкомёт охраны 189', `ВЫСТРЕЛ В ЗОНЕ УСТАВА! ${p.name} упакован в сеть и вынесен в ломбард. Следующий раз — бан.`);
+    this.sync();
+    return true;
+  }
+
+  /** Часы 189: утренний Жребий, ночной налёт «Туза», лечение гулей «Техником», зеркало флагов */
+  private v189Step(dt: number) {
+    this.v189T += dt;
+    const f = this.flags, t = this.room.worldTime, day = this.room.worldDay;
+    if (this.v189DrawDay !== day && isBetween(t, V189.drawAt, '08:30') && f.v189_automat !== 'stolen') { this.v189DrawDay = day; this.v189Draw(); }
+    // налёт Синдиката: после отказа «Тузу», ночью, если отряд в Зале Жребия
+    if (f.v189_ace_refused && this.quests.q189_ace?.status !== 'done' && !this.v189HeistIds.length && isBetween(t, V189.heistFrom, V189.heistTo)
+      && [...this.room.players.values()].some(pl => this.v189InHall(pl.s.x, pl.s.z))) {
+      for (const [x, z] of V189.thugs) { const e = this.room.spawnAt(ENEMIES.v189_thug, x, z); e.tag = 'v189_heist'; this.v189HeistIds.push(e.id); }
+      this.say('Убежище 189', 'Свет в Зале Жребия гаснет. Из тамбура метро — люди в белых пиджаках с тележкой: «Синдикат забирает своё!»');
+    }
+    if (this.v189HeistIds.length && !this.v189Alive(this.v189HeistIds).length) {
+      this.v189HeistIds = [];
+      if (this.quests.q189_ace?.status !== 'done') {
+        this.setFlag('v189_tuz_gone', true);
+        this.completeQuest('q189_ace', 'defended');
+        const any = [...this.room.players.values()][0]; if (any) this.applyQuestOutcomeSideEffects(any, 'q189_ace', 'defended');
+        this.say('Убежище 189', 'Громилы Синдиката лежат у Автомата. «Туз» и охрана исчезли из номера 6 до рассвета.');
+        this.mirror189(); this.sync(); this.room.saveAll();
+      }
+    }
+    // «Техник»: светится и подлечивает гулей рядом; убит — деталь можно брать
+    const tech = this.v189Alive(this.v189T3Ids).find(e => e.def.id === 'v189_technik');
+    if (this.v189T3Ids.length && !tech && !f.v189_technik_dead) { this.setFlag('v189_technik_dead', true); this.say('Убежище 189', 'Зелёное свечение над реактором погасло. «Техник» больше не встанет.'); this.room.saveAll(); }
+    this.v189HealT -= dt;
+    if (tech && this.v189HealT <= 0) {
+      this.v189HealT = 4;
+      for (const g of this.v189Alive(this.v189T3Ids)) if (g !== tech && Math.hypot(g.x - tech.x, g.z - tech.z) < 10) g.hp = Math.min(g.maxHp, g.hp + 12);
+    }
+    this.v189MirrorT -= dt;
+    if (this.v189MirrorT <= 0) { this.v189MirrorT = 0.5; this.mirror189(); }
+  }
+
+  /** Команды панелей 189: терминалы, сейфы, ящики, Автомат и ипподром — только рядом с самим объектом */
+  private v189Near(p: Player, msg: any): boolean {
+    const near = (x: number, z: number, r = 4) => Math.hypot(p.s.x - x, p.s.z - z) <= r;
+    const pt = (id: string) => V189_INTERACT.find(i => i.id === id)!;
+    const obj = (o: { vault: VaultId; x: number; z: number } | undefined) => !o || o.vault !== '189' || near(o.x, o.z);
+    switch (msg.do) {
+      case 'open_terminal': case 'terminal_password': case 'terminal_hack': case 'terminal_action': return obj(vaultTerminalById(msg.id));
+      case 'open_safe': case 'safe_code': case 'safe_pick': return obj(vaultSafeById(msg.id));
+      case 'loot_container': return obj(vaultContainerById(msg.id));
+      case 'v189_pull_automat': case 'v189_automat_choice': case 'v189_croupier_dispute': case 'open_automat189': { const a = pt('vault_189_automat_in'); return near(a.x, a.z, 8); }
+      case 'v189_race_bet': case 'v189_race_sabotage': case 'v189_race_run': case 'open_races189': { const r = pt('vault_189_races'), k = pt('vault_189_track'); return near(r.x, r.z, 8) || near(k.x, k.z, 8); }
+    }
+    return true;
+  }
+
+  /** Исход разговора с жителем 189 (концовки v189_* из V189_DIALOGS, их передаёт Towns.endDialog) */
+  v189DialogEnd(end: string, sp: Player | undefined) {
+    const take = (p: Player, id: string) => { if ((p.inv[id] ?? 0) <= 0) return false; p.inv[id] -= 1; if (p.inv[id] <= 0) delete p.inv[id]; this.room.sendInv(p); return true; };
+    const activate = (q: string) => { const st = this.quests[q]; if (!st || st.status === 'available') this.quests[q] = { id: q, vault: '189', stage: Math.max(1, st?.stage ?? 0), status: 'active' }; };
+    switch (end) {
+      case 'v189_sema_confess': this.setFlag('v189_sema_confessed', true); activate('q189_ace'); break;
+      case 'v189_izolda_ok': case 'v189_frol_hint': this.setFlag(end, true); activate('q189_unfair'); if (end === 'v189_frol_hint') this.setFlag('v189_service_known', true); break;
+      case 'v189_roza_pie':
+        if (sp && this.v189PieDay.get(sp.id + ':roza') !== this.room.worldDay) { this.v189PieDay.set(sp.id + ':roza', this.room.worldDay); this.giveVaultItems(sp, { v189_hearts_pie: 1 }, 'Тётя Роза'); }
+        activate('q189_concrete'); break;
+      case 'v189_concrete_start': activate('q189_concrete'); break;
+      case 'v189_part_give':
+        if (sp && this.quests.q189_concrete?.status !== 'done') {
+          if (!take(sp, 'v189_reactor_part')) { this.note(sp, 'Детали у вас нет: она под бетоном, у реактора.'); break; }
+          this.completeQuest('q189_concrete', 'warm'); this.applyQuestOutcomeSideEffects(sp, 'q189_concrete', 'warm');
+        }
+        break;
+      case 'v189_asya_book':
+        activate('q189_unfair');
+        if (sp && !this.flags.v189_asya_book_given) { this.setFlag('v189_asya_book_given', true); this.giveVaultItems(sp, { v189_asya_notebook: 1 }, 'Ася'); }
+        break;
+      case 'v189_bots_hack': this.setFlag('v189_bots_hacked', true); this.v189Disarmed.clear(); this.say('Банкомёт-Бар', 'ПРОТОКОЛ ДОСМОТРА ОТКЛЮЧЁН. СТВОЛЫ — ПОД ВАШУ ОТВЕТСТВЕННОСТЬ.'); break;
+      case 'v189_ace_refuse': this.setFlag('v189_ace_refused', true); activate('q189_ace'); break;
+      case 'v189_sell': if (sp) { this.setFlag('v189_sell_offered', true); this.v189AutomatOutcome(sp, 'stolen'); } break;
+      case 'v189_expose': if (sp) this.v189AutomatOutcome(sp, 'fair'); break;
+      default: return;
+    }
+    this.mirror189();
+    if (sp) this.sync(sp.id);
+    this.sync();
+    this.room.saveAll();
+  }
+
+  /** Флаги 189 → флаги миссии (видны клиенту: пробка, жители gone, реплики needFlag, точка собрания) */
+  mirror189() {
+    const m = this.room.mission, f = this.flags; if (!m) return;
+    const has = (id: string) => [...this.room.players.values()].some(o => (o.inv[id] ?? 0) > 0);
+    const undecided = f.v189_automat === 'rigged_spades';
+    const ev = [has('v189_asya_notebook'), has('v189_frol_notes'), !!f.v189_weights_known, has('v189_directive') || !!f.v189_clue_directive].filter(Boolean).length;
+    if ((f.v189_evidence_count ?? 0) !== ev) this.flags.v189_evidence_count = ev;
+    const want: Record<string, boolean> = {};
+    for (const [k, v] of Object.entries(f)) if (k.startsWith('v189_') && typeof v === 'boolean') want[k] = v;
+    Object.assign(want, {
+      v189_evidence: ev > 0 && undecided, v189_evidence_all: ev >= 4 && undecided,
+      v189_part_held: has('v189_reactor_part') && this.quests.q189_concrete?.status !== 'done',
+      v189_automat_stolen: f.v189_automat === 'stolen', v189_automat_fair: f.v189_automat === 'fair' || f.v189_automat === 'fair_quiet',
+    });
+    setV189Doors(!!f.v189_plug);
+    if (Object.entries(want).every(([k, v]) => !!m.flags[k] === v)) return;
+    for (const [k, v] of Object.entries(want)) { if (v) m.flags[k] = true; else delete m.flags[k]; }
+    m.sync();
   }
 
   // ——— Убежище 163: Сон, «Дежурный», 12 отдыхающих, П1–П5, Сбой, связь слоёв и 5 концовок ———
@@ -1610,6 +1894,7 @@ export class VaultsController {
     // По спецификации 163: при загрузке сохранения все просыпаются в капсулах (keep-флаги сохранены)
     this.dreamers.clear();
     this.mirror156();
+    this.mirror189();
     this.sync();
   }
 

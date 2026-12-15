@@ -5,6 +5,7 @@ import type { Box, BoxKind } from '../world.ts';
 import type { Interactable } from '../mission.ts';
 import type { ItemDef } from '../items.ts';
 import { v156At } from './v156.ts';
+import { v189At } from './v189.ts';
 import type {
   SuitId,
   VaultContainer,
@@ -189,6 +190,8 @@ export const VAULT_ITEMS: Record<string, ItemDef> = {
   v189_white_jacket: { id: 'v189_white_jacket', name: 'Белый пиджак Синдиката', cat: 'key', w: 1.0, price: 140, desc: 'Из номера «Туза». В казино «Звёздный Луч» принимают за своего.' },
   v189_spades_blank: { id: 'v189_spades_blank', name: 'Бланк жителя «Пики»', cat: 'key', w: 0, price: 0, desc: '★ Позволяет вписать отряд в привилегированную масть при подкрутке Автомата.' },
   v189_hearts_pie: { id: 'v189_hearts_pie', name: 'Пирог «Червонный»', cat: 'aid', w: 0.5, price: 40, desc: '+60 ХП. Тётя Роза кормит им всех проигравших.', heal: 60, healTime: 4 },
+  v189_frol_notes: { id: 'v189_frol_notes', name: 'Тетрадь замеров Фрола', cat: 'key', w: 0, price: 0, desc: '★ «Пики — 11 из 20 на этой неделе». Замеры кулачка и жребиев по неделям.' },
+  v189_reactor_part: { id: 'v189_reactor_part', name: 'Регулятор реактора 189', cat: 'key', w: 2.0, price: 0, desc: 'Деталь из-под бетона. Фрол Трефилов ждёт её в мастерской «Пломба».' },
   atomchik_lck: { id: 'atomchik_lck', name: 'Книжка-пупс «Атомчик» №7 (УДЧ)', cat: 'key', w: 0, price: 120, desc: 'Из архива ставок 189. +1 УДЧ.' },
 
   // Убежище 163 (реальные и сонные вещи)
@@ -786,6 +789,25 @@ export const VAULT_TERMINALS: VaultTerminal[] = [
       { id: 'disable_bots', label: 'Отключить досмотр оружия банкомётами', kind: 'disable_turrets', target: 'bots_189', doneFlag: 'v189_bots_hacked' },
     ],
   },
+  {
+    id: 'term_189_archive', vault: '189', room: 'Архив ставок', name: 'Терминал архива ставок', x: 0, z: 0,
+    scienceReq: 35, password: 'ДЕВЯТКА', passwordHint: 'Любимая игра Убежища 189 (на табличке над столом в баре)',
+    entries: [
+      { id: 'party', title: 'Великая партия 2240', lines: [
+        'Играли все 200. Ставка — дверь наверх.',
+        'Победители (32 жителя) ушли на поверхность.',
+        'Оставшиеся сделали верхний ярус гостиницей.',
+        'Реакторный ярус залит бетоном «на всякий случай».',
+      ] },
+      { id: 'clubs', title: 'Споры, которые проиграли Трефы', lines: [
+        '2153: спор о кошке — решено костями, кошка ушла к Пикам.',
+        '2190: спор о душе — решено «чёт-нечет», душ ушёл к Пикам.',
+        '2231: спор о Фроле — решено «Девяткой», Фрол — «сумасшедший».',
+        'Итого споров Треф: 1 204. Выиграно: 91.',
+      ] },
+    ],
+    actions: [],
+  },
   // 163
   {
     id: 'term_163_console', vault: '163', room: 'Пультовая Кречета', name: 'Терминал пульта «Сладкий Сон»', x: 718, z: 628,
@@ -961,7 +983,43 @@ export const VAULT_CONTAINERS: VaultContainer[] = [
   },
   {
     id: 'c189_frol_locker', vault: '189', room: 'Крыло Треф', kind: 'locker', name: 'Шкафчик Фрола и тумбочка Аси',
-    x: 860.5, z: 607.8, fixed: { key_189_frol: 1, v189_asya_notebook: 1, v189_roach_feed: 2 },
+    x: 860.5, z: 607.8, fixed: { key_189_frol: 1, v189_frol_notes: 1, v189_roach_feed: 2 },
+  },
+  {
+    id: 'c189_asya_nightstand', vault: '189', room: 'Крыло Треф', kind: 'nightstand', name: 'Тумбочка Аси',
+    x: 0, z: 0, owner: 'Ася Трефилова', fixed: { v189_asya_notebook: 1 }, loreItems: ['Тетрадь Аси (6 лет Жребиев)'],
+  },
+  {
+    id: 'c189_checked_guns', vault: '189', room: 'Касса и рамка досмотра', kind: 'locker', name: 'Шкаф сданного оружия гостей',
+    x: 0, z: 0, owner: 'Гости гостиницы', lock: { skill: 'Взлом', req: 50 }, fixed: { pistol10: 1, ammo10: 24 },
+  },
+  {
+    id: 'c189_bar_fridge', vault: '189', room: 'Бар «Последняя ставка»', kind: 'fridge', name: 'Холодильник бара',
+    x: 0, z: 0, fixed: { cola: 2 }, randomTable: 'v189_common',
+  },
+  {
+    id: 'c189_rosa_fridge', vault: '189', room: 'Крыло Червей', kind: 'fridge', name: 'Холодильник тёти Розы',
+    x: 0, z: 0, owner: 'Тётя Роза', fixed: { stew: 2, v189_hearts_pie: 1 },
+  },
+  {
+    id: 'c189_sema_crates', vault: '189', room: 'Крыло Бубен', kind: 'crate', name: 'Ящики Сёмы «на продажу»',
+    x: 0, z: 0, owner: 'Сёма Бубнов', fixed: { v189_chips: 25, spring: 2 }, randomTable: 'v189_common',
+  },
+  {
+    id: 'c189_kitchen_fridge', vault: '189', room: 'Кухня «Шведский стол»', kind: 'fridge', name: 'Холодильники «Шведского стола»',
+    x: 0, z: 0, fixed: { stew: 3, v189_hearts_pie: 1 },
+  },
+  {
+    id: 'c189_feed_crate', vault: '189', room: 'Ипподром', kind: 'crate', name: 'Ящик тараканьего корма',
+    x: 0, z: 0, fixed: { v189_roach_feed: 3 },
+  },
+  {
+    id: 'c189_bookie_desk', vault: '189', room: 'Ипподром', kind: 'desk', name: 'Стол букмекера',
+    x: 0, z: 0, owner: 'Букмекер Лёва', fixed: { v189_chips: 30 },
+  },
+  {
+    id: 'c189_curator_desk', vault: '189', room: 'Бетонный ярус (кабинет куратора)', kind: 'desk', name: 'Стол куратора 189',
+    x: 0, z: 0, fixed: { caps: 120, radaway: 1 }, loreItems: ['Бланк «Директивы 189» с номером проекта 1890'],
   },
   {
     id: 'c189_archive_desk', vault: '189', room: 'Архив ставок', kind: 'desk', name: 'Картотека споров 189',
@@ -1001,8 +1059,7 @@ export const VAULT_INTERACT: Interactable[] = [
   { id: 'vault_174_cabin_a', name: 'Кабина дезактивации А (174)', x: 540.5, z: 522.8, r: 1.9, hold: 0, stages: SURF_STAGES, place: true },
   { id: 'vault_174_cabin_b', name: 'Кабина дезактивации Б (174)', x: 549.5, z: 522.8, r: 1.9, hold: 0, stages: SURF_STAGES, place: true },
   // Убежище 189
-  { id: 'vault_189_door', name: 'Убежище 189 «Чёт-Нечет» (павильон метро)', x: 862, z: 609.8, r: 2.8, hold: 0, stages: SURF_STAGES, place: true },
-  { id: 'vault_189_automat', name: 'Автомат Судьбы (189)', x: 866.6, z: 611.6, r: 2.2, hold: 0, stages: SURF_STAGES, place: true },
+  { id: 'vault_189_door', name: 'Убежище 189 «Чёт-Нечет» (ломбард, лестница вниз)', x: 862, z: 609.8, r: 2.8, hold: 0, stages: SURF_STAGES, place: true },
   { id: 'vault_189_metro', name: 'Служебный ход метро «Линия-1» (189)', x: 855, z: 603, r: 2.0, hold: 1.2, skill: ['Взлом', 60], stages: SURF_STAGES, place: true },
   // Убежище 163
   { id: 'vault_163_dome', name: 'Убежище 163 «Сладкий Сон» (купол и капсулы)', x: 718, z: 630.2, r: 2.8, hold: 0, stages: SURF_STAGES, place: true },
@@ -1015,7 +1072,8 @@ export const vaultContainerById = (id: string) => VAULT_CONTAINERS.find(c => c.i
 export const vaultQuestById = (id: string) => VAULT_QUESTS.find(q => q.id === id);
 
 // Убежище 156 построено в мире (В1): терминалы, сейфы и контейнеры стоят внутри (точки — vaults/v156.ts)
+// Убежище 189 построено в мире (В4): так же — точки в vaults/v189.ts
 for (const o of [...VAULT_TERMINALS, ...VAULT_SAFES, ...VAULT_CONTAINERS]) {
-  if (o.vault !== '156') continue;
-  const at = v156At(o.id); if (at) { o.x = at[0]; o.z = at[1]; }
+  const at = o.vault === '156' ? v156At(o.id) : o.vault === '189' ? v189At(o.id) : null;
+  if (at) { o.x = at[0]; o.z = at[1]; }
 }

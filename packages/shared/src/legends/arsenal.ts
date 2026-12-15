@@ -39,7 +39,7 @@ export const FORT_DWELLERS: FortDweller[] = [
   { id: 'tigel', name: 'Оружейник Тигель', x: 483, z: 390.4, yaw: 0.4, town: 'arsenal' as const, talk: true, pockets: { screw: 4, caps: 14 },
     look: L('m', 1, '', '#2a1a10', '#4a3a2a', '#b5922f', { mood: 'calm', beard: true, height: 0.98, build: 0.9, dirt: 0.7 }) },
   { id: 'opis', name: 'Сестра Опись', x: 508.5, z: 356.6, yaw: 0, town: 'arsenal' as const, shop: 'opis', at: [508.5, 359.3] as [number, number], pockets: { caps: 30 },
-    look: L('f', 4, 'Hair_Buns', '#1c1410', '#2e343a', '#b5922f', { mood: 'calm', height: 0.95, build: 0.4, dirt: 0.1 }) },
+    look: L('f', 4, 'Hair_Long', '#1c1410', '#2e343a', '#b5922f', { mood: 'calm', height: 0.95, build: 0.4, dirt: 0.1 }) },
 ];
 /** Где лёг дозор: разбитый «Молот» в степи к юго-западу от форта */
 export const PATROL = { x: 438, z: 440 };

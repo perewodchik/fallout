@@ -21,7 +21,7 @@ const inside = (x: number, z: number, b: Box, pad = 0) => Math.abs(x - b.x) < b.
 const setTime = (r: any, hh: number, mm = 0) => { r.worldTime = hh * 60 + mm; };
 
 test('156: свой уровень, потолки, помещения и проходимость ярусов', () => {
-  assert.equal(levelAt(1150), 6); assert.equal(levelAt(1499), 6); assert.equal(levelAt(1600), 4); assert.equal(levelAt(900), 4);
+  assert.equal(levelAt(1150), 6); assert.equal(levelAt(1349), 6); assert.equal(levelAt(1499), 7); assert.equal(levelAt(1600), 4); assert.equal(levelAt(900), 4);
   assert.ok(ceilAt(1168, 0) > ceilAt(1150, 0), 'атриум выше кабинета');
   assert.ok(V156_BOXES.every(b => b.x > 1095 && b.x < 1350), 'стены — в полосе убежища');
   for (const reg of V156_REGIONS) assert.equal(regionAt((reg.x0 + reg.x1) / 2, (reg.z0 + reg.z1) / 2)?.id, reg.id, `помещение ${reg.id}`);

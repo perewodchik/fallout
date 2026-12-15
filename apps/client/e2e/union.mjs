@@ -8,4 +8,4 @@ await a.click('.unact.main:not(.warn)'); await w(600); await a.click('text=Ос�
 await dbg({ at: [666, 317] }); await w(800); await open('r02', 'exch'); await open('heist'); await open('r01', 'el0'); await cmd({ do: 'r01_start', candidate: 'gang' }); await w(500); await shot(a, 'u_el1');
 await open('r05', 'diary'); await open('r03', 'walk0'); await cmd({ do: 'r03_start' }); await w(500); await shot(a, 'u_walk1'); await open('r04', 'bound'); await cmd({ do: 'r07_start' }); await open('r07', 'treaty'); await open('laws');
 await cmd({ do: 'union_photo' }); await w(3500); await shot(a, 'u_photo');
-console.log(errors.filter(e => !/404|favicon/.test(e)).slice(0, 8).join('\n') || 'без ошибок'); await browser.close();
+console.log(errors.filter(e => !/Failed to load resource|favicon/.test(e)).slice(0, 8).join('\n') || 'без ошибок'); await browser.close();

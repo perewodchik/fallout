@@ -8,4 +8,4 @@ for (const s of list) {
   if (at !== last) { await dbg({ at: n(at) }); last = at; await a.waitForTimeout(4500); }
   await a.evaluate(f => { window.__free = f; }, cam ? [...n(cam), ...n(to)] : null); await a.waitForTimeout(700); await shot(a, name);
 }
-const er = errors.filter(e => !/404|favicon/.test(e)); console.log(er.length ? er.slice(0, 8).join('\n') : 'без ошибок'); await browser.close();
+const er = errors.filter(e => !/Failed to load resource|favicon/.test(e)); console.log(er.length ? er.slice(0, 8).join('\n') : 'без ошибок'); await browser.close();

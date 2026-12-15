@@ -15,4 +15,4 @@ for (const it of INTERACT.filter(i => i.place && Math.hypot(i.x - cx, i.z - cz) 
   await dbg({ at: [cx, cz + R + 6] }); await a.waitForFunction(() => !window.__net.dlg.node, null, { timeout: 7000 }).catch(() => console.log('!! разговор не закрылся'));   // ушёл — разговор прерван
   if (await a.evaluate(() => /ПАУЗА|Продолжить/i.test(document.body.innerText) && !!document.querySelector('.pause'))) await a.keyboard.press('Escape');
 }
-await shot(a, 'walk_end'); console.log(errors.filter(e => !/404|favicon/.test(e)).slice(0, 8).join('\n') || 'без ошибок'); await browser.close();
+await shot(a, 'walk_end'); console.log(errors.filter(e => !/Failed to load resource|favicon/.test(e)).slice(0, 8).join('\n') || 'без ошибок'); await browser.close();
