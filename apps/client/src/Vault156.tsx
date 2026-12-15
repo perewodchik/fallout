@@ -5,7 +5,7 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { NPCS, V156, V156_BOXES, ROOMS2, ROOMS3, ceil156, levelAt, setV156Doors, type Box, type Room156 } from '@db/shared';
+import { NPCS, V156, V156_BOXES, ROOMS2, ROOMS3, LIVING156, ceil156, levelAt, setV156Doors, type Box, type Room156 } from '@db/shared';
 import { net } from './net';
 import { Build, M, Static, Stencil, Screen, Poster, doorway, tube, wall, wallsIn, type Mat, type Style, type V3 } from './Vault';
 import { SNpc } from './Surface';
@@ -62,6 +62,9 @@ function furniture(b: Build, f: Box) {
     case 'frame': b.box('rib', x, h / 2, z, w, 0.08, d); for (const s of [-1, 1]) b.box('steel', x + s * (w / 2 - 0.05), h / 2, z, 0.08, h, 0.08); b.box('steel', x, h - 0.04, z, w, 0.08, 0.08); b.box('black', x, 0.5, z, w * 0.7, 0.2, d * 0.7); break;
     case 'reactor': b.cyl('teal', x, 0.6, z, w / 2, 1.2, undefined, w / 2 + 0.1, 28); b.cyl('rib', x, 3.2, z, w / 2 - 0.4, 4, undefined, w / 2 - 0.4, 28); b.cyl('orange', x, 1.3, z, w / 2 + 0.02, 0.12, undefined, w / 2 + 0.02, 28); b.cyl('rib', x, 5.4, z, w / 2, 0.6, undefined, w / 2, 28); break;
     case 'tank': b.cyl('pipe', x, h / 2, z, w / 2, h, undefined, w / 2, 20); b.cyl('orange', x, h * 0.7, z, w / 2 + 0.02, 0.1, undefined, w / 2 + 0.02, 20); break;
+    case 'tub': { b.cyl('orange', x, h * 0.36, z, w * 0.4, h * 0.72, undefined, w * 0.5, 16); b.cyl('soil', x, h * 0.72, z, w * 0.46, 0.04, undefined, w * 0.46, 16); b.cyl('wood', x, h + 0.35, z, 0.04, 0.8);
+      for (let k = 0; k < 14; k++) { const a = k * 2.4, y = h + 0.4 + rnd() * 0.9; b.box('leaf', x + Math.cos(a) * 0.22, y, z + Math.sin(a) * 0.22, 0.3, 0.22, 0.004, [rnd() * 0.8 - 0.4, a, 0.3]); } break; }
+    case 'barrel': b.cyl('rust', x, h / 2, z, w / 2, h, undefined, w / 2, 16); for (const y of [0.2, h - 0.2]) b.cyl('rib', x, y, z, w / 2 + 0.02, 0.05, undefined, w / 2 + 0.02, 16); b.cyl('hazard', x, h * 0.55, z, w / 2 + 0.01, 0.16, undefined, w / 2 + 0.01, 16); break;
     case 'vent': b.box('rib', x, h / 2, z, w, h, d); b.box('grate', x, h / 2, z - d / 2 - 0.01, w - 0.2, h - 0.2, 0.02, undefined, 0.5); break;
     default: b.box('tech', x, h / 2, z, w, h, d);
   }
@@ -75,6 +78,7 @@ function make156(b: Build) {
     b.box(m, cx, -0.05, cz, x1 - x0 + 0.5, 0.1, z1 - z0 + 0.5, undefined, m === 'wood' ? 1.4 : 1.2); b.box('ceil', cx, h + 0.08, cz, x1 - x0 + 0.5, 0.16, z1 - z0 + 0.5);
   }
   for (const f of V156_BOXES) if (f.kind !== 'wall') furniture(b, f);
+  decor(b);
   for (const [x, z] of TUBES) tube(b, x, ceil156(x, z) - 0.1, z, 1.4, Math.abs(z) < 3);
   // труба тайного хода: бетонные кольца, лужи, скобы-лестница к люку
   for (let x = 1102; x < 1131; x += 2.4) { b.box('rib', x, 2.2, -1.42, 0.3, 4.4, 0.2); b.box('rib', x, 2.2, 1.42, 0.3, 4.4, 0.2); b.box('rib', x, 4.25, 0, 0.3, 0.3, 3.2); }
@@ -86,8 +90,8 @@ function make156(b: Build) {
   b.box('red', 1148.6, 0.006, -0.6, 4.6, 0.012, 3.2); b.box('leather', 1148.6, 0.5, -3.2, 0.8, 1.0, 0.7); b.box('glass', 1146, 1.4, 4.4, 1.9, 0.6, 0.5); b.box('cold', 1146, 1.12, 4.4, 1.8, 0.04, 0.45);
   // атриум: эмблема на полу, кафе (кофемашина, витрина), столики-табуреты, лестничная клетка
   b.cyl('teal', 1168, 0.004, 0, 4.2, 0.008, undefined, 4.2, 64); b.add('orange', new THREE.RingGeometry(4.2, 4.45, 72), [1168, 0.012, 0], [-Math.PI / 2, 0, 0]);
-  b.box('steel', 1156, 1.35, 8.5, 0.5, 0.6, 0.4); b.box('glass', 1158, 1.3, 8.2, 1.4, 0.5, 0.3); b.box('teal', 1157, 2.8, 11.7, 4.2, 0.5, 0.4); b.box('dark', 1155.2, 1, 11.4, 0.9, 2, 0.7);
-  for (const [x, z] of [[1161, 5.6], [1164.4, 8.6]]) for (const [dx, dz] of [[0.9, 0], [-0.9, 0], [0, 0.9]]) { b.cyl('rib', x + dx, 0.25, z + dz, 0.04, 0.5); b.cyl('orange', x + dx, 0.5, z + dz, 0.2, 0.05, undefined, 0.2, 16); }
+  b.box('steel', 1158.5, 1.35, 8.5, 0.5, 0.6, 0.4); b.box('glass', 1160.5, 1.3, 8.2, 1.4, 0.5, 0.3); b.box('teal', 1159.5, 2.8, 11.7, 4.2, 0.5, 0.4); b.box('dark', 1155.2, 1, 11.4, 0.9, 2, 0.7);
+  for (const [x, z] of [[1163, 6.2], [1164.4, 8.6]]) for (const [dx, dz] of [[0.9, 0], [-0.9, 0], [0, 0.9]]) { b.cyl('rib', x + dx, 0.25, z + dz, 0.04, 0.5); b.cyl('orange', x + dx, 0.5, z + dz, 0.2, 0.05, undefined, 0.2, 16); }
   for (let i = 0; i < 10; i++) b.box('steel', 1168, 0.12 - i * 0.0001 + 0.0001, 12.6 + i * 0.32, 5.6, 0.04, 0.3); b.box('black', 1168, -0.5, 15.2, 5.8, 0.05, 1.6);
   // пост охраны: решётка оружейной, мониторы дежурного; шлюз: разметка и душ
   for (let k = 0; k < 9; k++) b.box('steel', 1184.4 + k * 0.4, 1.1, -5.12, 0.04, 2.2, 0.04); b.box('hazard', 1199, 0.01, 0, 3.6, 0.02, 0.5);
@@ -103,6 +107,49 @@ function make156(b: Build) {
   // технический ярус: трубы под потолком, пульт реактора, цистерны водоочистки связаны трубами
   b.pipe('pipe', 1305, -1.4, 1345, -1.4, 3.8, 0.14); b.pipe('copper', 1305, 1.5, 1345, 1.5, 3.6, 0.08); b.pipe('orange', 1328, -6.5, 1332.5, -6.5, 2.6, 0.09);
   b.pipe('pipe', 1214, -1.6, 1292, -1.6, 3.9, 0.1); b.pipe('copper', 1154, -11.6, 1182, -11.6, 6, 0.08);
+}
+
+/** Обжитость: у каждого жилого блока свой характер; атриум — громкоговорители и часы; внизу — кабели и инструмент */
+function decor(b: Build) {
+  const P = (m: Mat, x: number, y: number, z: number, w: number, h: number, d: number, rot?: V3) => b.box(m, x, y, z, w, h, d, rot);
+  for (const r of LIVING156) {
+    const sg = r.side === 'n' ? -1 : 1, tx = r.x0 + 1.3, tz = sg * 4.0, back = r.z - sg * 0.27, top = 0.78;
+    P('cloth', r.door, 0.006, sg * 6, 2.6, 0.012, 2.2); P('orange', r.door, 0.007, sg * 6, 2.2, 0.012, 1.8);   // коврик
+    b.cyl('rib', tx + 0.85, 0.22, tz, 0.04, 0.44); b.cyl('wood', tx + 0.85, 0.46, tz, 0.22, 0.05, undefined, 0.22, 14);   // табурет у столика
+    P('wood', r.x0 + 1.4, 1.9, back, 1.0, 0.7, 0.04); P('cream', r.x0 + 1.4, 1.9, back - sg * 0.025, 0.86, 0.56, 0.01);   // фото над койкой
+    switch (r.id) {
+      case 'a1': b.cyl('white', tx, top + 0.2, tz, 0.07, 0.4); b.cyl('orange', tx, top + 0.48, tz, 0, 0.16, undefined, 0.07); for (const k of [-0.6, 0, 0.6]) P(k ? 'blue' : 'yellow', r.x0 + 4 + k * 2.4, 1.5, back, 0.5, 0.36, 0.02); break;   // ракета Тёмы и рисунки
+      case 'a2': P('dark', tx, top + 0.06, tz, 0.5, 0.12, 0.4); b.cyl('black', tx, top + 0.13, tz, 0.17, 0.01); for (let k = 0; k < 8; k++) P(k % 2 ? 'teal' : 'red', tx - 0.4 + k * 0.03, 0.17, tz + sg * 0.75, 0.02, 0.32, 0.32); break;   // проигрыватель Ксении
+      case 'a3': for (const [dx, dz] of [[-0.25, -0.2], [0.2, 0.15], [0.25, -0.25]]) { b.cyl('orange', tx + dx, top + 0.08, tz + dz, 0.08, 0.16, undefined, 0.1); for (let k = 0; k < 6; k++) P('leaf', tx + dx, top + 0.24 + k * 0.03, tz + dz, 0.16, 0.12, 0.004, [0, k, 0.4]); } break;   // рассада Оли
+      case 'a4': for (let k = 0; k < 8; k++) P(k % 3 ? 'wood' : 'red', r.x0 + 3 + (k % 4) * 0.42, 1.4 + Math.floor(k / 4) * 0.42, back, 0.32, 0.32, 0.03); P('wood', 1256.4, 0.95, -8.2, 0.6, 0.3, 0.4); P('orange', 1256.4, 1.11, -8.2, 0.62, 0.04, 0.42); break;   // значки и коробка деда Захара
+      case 'v1': b.cyl('cream', 1264.2, 0.3, -7.6, 0.28, 0.6, undefined, 0.22, 10); for (const k of [-0.2, 0.2]) b.cyl('steel', tx + k, top + 0.1, tz, 0.13, 0.2, undefined, 0.13, 14); break;   // мешок муки и кастрюли Тамары
+      case 'v2': P('glass', r.x1 - 1.6, 1.6, back, 0.8, 1.1, 0.03); P('orange', r.x1 - 1.6, 1.6, back - sg * 0.01, 0.9, 1.2, 0.01); for (let k = 0; k < 4; k++) P(k % 2 ? 'red' : 'cream', tx, top + 0.01 + k * 0.012, tz, 0.3, 0.01, 0.42, [0, k * 0.3, 0]); break;   // зеркало и журналы Людочки
+      case 'v3': P('tech', tx, top + 0.14, tz, 0.6, 0.28, 0.32); for (let k = 0; k < 3; k++) b.cyl(k ? 'white' : 'amber', tx - 0.18 + k * 0.18, top + 0.18, tz - sg * 0.17, 0.035, 0.02, [Math.PI / 2, 0, 0]); b.cyl('steel', tx + 0.25, top + 0.6, tz, 0.01, 0.9); break;   // самодельный приёмник Юры
+      case 'b1': for (let k = 0; k < 3; k++) P('dark', r.x1 - 1.8 + k * 0.3, 1.3, back, 0.06, 1.1, 0.06, [0, 0, 0.1]); P('wood', r.x1 - 1.5, 1.85, back, 1.1, 0.08, 0.1); break;   // пирамида для дубинок Дымова
+      case 'b3': P('steel', tx - 0.2, top + 0.03, tz, 0.4, 0.05, 0.06, [0, 0.4, 0]); b.cyl('rust', tx + 0.2, top + 0.04, tz, 0.12, 0.06, undefined, 0.12, 8); P('red', tx, top + 0.08, tz + 0.25, 0.36, 0.16, 0.18); break;   // инструмент Щербака
+      case 'b4': for (const [dx, m] of [[-0.25, 'red'], [0.2, 'blue']] as [number, Mat][]) P(m, tx + dx, top + 0.1, tz, 0.16, 0.2, 0.16); P('red', r.x0 + 1.4, 1.06, r.z - sg * 1.2, 0.95, 0.05, 1.9); break;   // кубики и второй плед близнецов
+    }
+  }
+  // атриум: громкоговорители на колоннах (через них идёт «Последний эфир»), часы над Доской почёта
+  for (const [x, z] of [[1161, -5], [1175, -5], [1161, 5], [1175, 5]]) {   // раструб широким концом к центру атриума и чуть вниз
+    const l = Math.hypot(1168 - x, z), ux = (1168 - x) / l, uz = -z / l;
+    b.box('rib', x + ux * 0.5, 5.4, z + uz * 0.5, 0.12, 0.12, 0.12); b.cyl('steel', x + ux * 0.8, 5.33, z + uz * 0.8, 0.07, 0.55, [0, Math.atan2(uz, -ux), Math.PI / 2 + 0.3], 0.3, 12);
+  }
+  b.cyl('white', 1168, 3.4, -11.43, 0.45, 0.04, [Math.PI / 2, 0, 0], 0.45, 24); b.cyl('orange', 1168, 3.4, -11.44, 0.5, 0.03, [Math.PI / 2, 0, 0], 0.5, 24); P('black', 1168, 3.5, -11.4, 0.03, 0.3, 0.01); P('black', 1168.1, 3.4, -11.4, 0.22, 0.03, 0.01);
+  // коридор жилого яруса: доска объявлений, фонтанчик и кадки (только вид, без столкновений)
+  P('wood', 1234, 1.5, 1.76, 1.8, 1.0, 0.04); for (let k = 0; k < 5; k++) P(k % 2 ? 'cream' : 'white', 1233.4 + k * 0.3, 1.5 + (k % 2) * 0.15, 1.73, 0.22, 0.3, 0.01, [0, 0, (k - 2) * 0.05]); P('steel', 1266, 0.5, -1.6, 0.4, 1.0, 0.25); b.cyl('steel', 1266, 1.02, -1.55, 0.12, 0.05, undefined, 0.16, 14);
+  for (const [x, z] of [[1234, -1.5], [1258, -1.5], [1282, -1.5], [1242, 1.5], [1270, 1.5]]) furniture(b, { x, z, w: 0.45, d: 0.45, h: 0.7, kind: 'tub' });   // кадки у перегородок, вплотную к стене
+  // медотсек — красный крест и капельница; класс — глобус; парикмахерская — кресло-колпак; клуб — проектор под потолком; спортзал — маты
+  P('white', 1222, 2.1, 8.73, 1.0, 1.0, 0.02); P('red', 1222, 2.1, 8.72, 0.7, 0.22, 0.01); P('red', 1222, 2.1, 8.72, 0.22, 0.7, 0.01); b.cyl('steel', 1220.6, 0.9, 6.4, 0.015, 1.8); P('glass', 1220.6, 1.7, 6.4, 0.16, 0.24, 0.06);
+  b.cyl('rib', 1224.8, 0.92, -7.9, 0.03, 0.2); b.add('blue', new THREE.SphereGeometry(0.16, 16, 12), [1224.8, 1.15, -7.9]);
+  b.cyl('cream', 1264, 1.55, 8.0, 0.32, 0.4, undefined, 0.2, 18); b.cyl('steel', 1264, 1.25, 8.25, 0.02, 0.6);
+  P('dark', 1276, 3.55, 3.2, 0.5, 0.3, 0.6); b.cyl('glass', 1276, 3.55, 3.5, 0.08, 0.08, [Math.PI / 2, 0, 0]); b.cyl('rib', 1276, 3.9, 3.2, 0.02, 0.5);
+  P('blue', 1286, 0.03, -4.4, 2.6, 0.06, 1.4); P('teal', 1286, 0.031, -4.4, 2.2, 0.06, 1.0);
+  // мастерская — тиски и щит с инструментом; склад — консервы «Купол» на полках; техтоннель — кабельные лотки
+  P('steel', 1312, 1.05, 8.0, 0.26, 0.16, 0.2); P('dark', 1312, 1.17, 8.0, 0.36, 0.06, 0.08);
+  P('wood', 1314, 1.9, 8.74, 2.2, 1.0, 0.03); for (let k = 0; k < 6; k++) P(k % 2 ? 'steel' : 'red', 1313.2 + k * 0.32, 1.9, 8.71, 0.05, 0.5, 0.03, [0, 0, (k % 3 - 1) * 0.3]);
+  for (const sx of [1322.5, 1327.5]) for (let k = 0; k < 18; k++) b.cyl(k % 3 ? 'steel' : 'orange', sx - 1.2 + (k % 9) * 0.3, 0.9 + Math.floor(k / 9) * 0.75, 7.85, 0.07, 0.14, undefined, 0.07, 10);
+  for (const z of [3.2, 5.0]) { P('rib', 1338, 3.6, z, 12, 0.08, 0.5); for (const [dz, m] of [[-0.15, 'black'], [0, 'red'], [0.15, 'black']] as [number, Mat][]) b.pipe(m, 1332.2, z + dz, 1343.8, z + dz, 3.68, 0.04, false); }
 }
 
 /** Поворотный портрет первого смотрителя (тайная дверь архива): открыт — повёрнут ребром */

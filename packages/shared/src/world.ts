@@ -8,7 +8,9 @@ export type BoxKind = 'wall' | 'pillar' | 'crate' | 'console' | 'door' | 'rock' 
   // посёлок «Изделие» (legends/izdelie.ts): бомба в воронке, вагоны-ворота
   | 'bomb' | 'wagon'
   // город «Завтра» на плато (legends/plateau.ts): павильоны Выставки и дома квартала
-  | 'pavilion';
+  | 'pavilion'
+  // Убежище 156 (vaults/v156.ts): кадка с растением
+  | 'tub';
 /** h — верх; y — низ (нет — от земли); pid — деталь базы; slab — плита: на неё заступают с колена */
 export interface Box { x: number; z: number; w: number; d: number; h: number; kind: BoxKind; y?: number; pid?: number; slab?: boolean }
 
@@ -173,7 +175,8 @@ export const ceilAt = (x: number, z = 0) => { const l = levelAt(x); return l ===
 
 /** Помещения с дверными проёмами — для путевых точек ИИ: из комнаты — через её проём, в комнату — через проём цели.
  *  hub — общее пространство уровня (атриум, коридор, тоннель); door — точка в проёме, out — шаг наружу (в хаб) */
-export interface Region { id: string; x0: number; x1: number; z0: number; z1: number; door?: [number, number]; out?: [number, number] }
+/** in — id помещения, через которое в это входят (анфилада: комната за комнатой), если оно не охватывает это по границам */
+export interface Region { id: string; x0: number; x1: number; z0: number; z1: number; door?: [number, number]; out?: [number, number]; in?: string }
 export const REGIONS: Region[] = [
   // уровень 1: хаб — атриум
   { id: 'post', x0: -18, x1: -4.25, z0: 11.4, z1: 22.6, door: [-10, 11.25], out: [0, -1] },
@@ -204,7 +207,7 @@ export const REGIONS: Region[] = [
 export const regionAt = (x: number, z: number) => REGIONS.find(r => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1);
 /** Вложенные помещения (изба во дворе города): в чьих границах лежит помещение — тот двор его «родитель» */
 const within = (o: Region, r: Region) => o !== r && o.x0 <= r.x0 && r.x1 <= o.x1 && o.z0 <= r.z0 && r.z1 <= o.z1;
-const PARENT = new Map(REGIONS.map(r => [r, REGIONS.find(o => within(o, r))]));
+const PARENT = new Map(REGIONS.map(r => [r, r.in ? REGIONS.find(o => o.id === r.in) : REGIONS.find(o => within(o, r))]));
 const insideOf = (outer: Region, r: Region | undefined) => { for (let p = r; p; p = PARENT.get(p)) if (p === outer) return true; return false; };
 /** Следующая точка пути от (x,z) к цели (tx,tz) на одном уровне, с учётом дверных проёмов (и вложенных помещений) */
 export function pathStep(x: number, z: number, tx: number, tz: number): [number, number] {
