@@ -75,6 +75,10 @@ export interface EnemyDef { id: string; name: string; level: number; hp: number;
   /** Модель машины/зверя (assets/creatures, assets/robots) */
   model?: string }
 export const ENEMIES: Record<string, EnemyDef> = {
+  // Убежище 189: громила Синдиката «Сияние» (ночной налёт на Зал Жребия) и светящийся «Техник» бетонного яруса (лечит гулей рядом)
+  v189_thug: { id: 'v189_thug', name: 'Громила Синдиката', level: 5, hp: 75, dt: 2, speed: 3.1, reach: 1.3, windup: 0.45, cooldown: 1.2, dmg: 13, xp: 50, aggro: 36, human: true,
+    gun: { dmg: 10, rate: 1.2, near: 5, far: 13, acc: 0.5 }, weapon: 'pistol10' },
+  v189_technik: { id: 'v189_technik', name: '«Техник» (светящийся гуль)', level: 8, hp: 260, dt: 4, speed: 2.7, reach: 1.4, windup: 0.5, cooldown: 1.3, dmg: 30, xp: 220, aggro: 26 },
   // Гуль-бродяга (4 ур.): 60 ХП, DT 1 — 4 выстрела из 10мм при навыке 40 (balance.md §3); бьёт на 10–15% ХП игрока
   ghoul: { id: 'ghoul', name: 'Гуль-бродяга', level: 4, hp: 60, dt: 1, speed: 3.1, reach: 1.25, windup: 0.45, cooldown: 1.3, dmg: 26, xp: 40, aggro: 30 },
   // Охрана с дубинками (техуровень, M01 стадия 1): против безоружных жителей — пинками; слабее обычной охраны

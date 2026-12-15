@@ -357,6 +357,7 @@ export class WorldRoom extends Room {
     const t = this.now();
     if (!armed(p) || p.pulse || p.reloadT > 0 || p.ammo <= 0 || t < p.nextShot - Math.max(250, 1000 / gunOf(p).rate + 100)) return;   // в Пульсе стреляет сервер; выстрелы могут прийти пачкой — темп считаем в среднем, с запасом на один выстрел
     if (msg?.w && msg.w !== p.weapon) return;                                                    // выстрел из ствола, который уже убран (смена на лету)
+    if (this.vaults.fireBlocked189(p)) return;                                                  // Убежище 189: стволы сданы банкомётам, стрельба при свидетелях — сеть
     const o = vec(msg?.o), d0 = vec(msg?.d); if (!o || !d0) return;
     const norm = (v: { x: number; y: number; z: number }) => { const l = Math.hypot(v.x, v.y, v.z); return l < 0.5 ? null : { x: v.x / l, y: v.y / l, z: v.z / l }; };
     const d = norm(d0); if (!d) return;
