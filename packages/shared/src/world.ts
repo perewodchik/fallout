@@ -6,13 +6,16 @@ export type BoxKind = 'wall' | 'pillar' | 'crate' | 'console' | 'door' | 'rock' 
   // места пустоши (places.ts): избы, стены из машин и покрышек, трейлеры, гора хлама, палатки, клетки, обломки дирижабля…
   | 'hut' | 'tyres' | 'wreck' | 'container' | 'trailer' | 'pile' | 'tent' | 'cage' | 'hull' | 'scrap' | 'well' | 'kiosk' | 'tower' | 'hive'
   // посёлок «Изделие» (legends/izdelie.ts): бомба в воронке, вагоны-ворота
-  | 'bomb' | 'wagon';
+  | 'bomb' | 'wagon'
+  // город «Завтра» на плато (legends/plateau.ts): павильоны Выставки и дома квартала
+  | 'pavilion';
 /** h — верх; y — низ (нет — от земли); pid — деталь базы; slab — плита: на неё заступают с колена */
 export interface Box { x: number; z: number; w: number; d: number; h: number; kind: BoxKind; y?: number; pid?: number; slab?: boolean }
 
 import { BUILT, Grid, pieceBoxes, type Piece } from './building.ts';
 import { M00_DOORS, m00Closed, type M00Door } from './prologue.ts';
 import { SURFACE_BOXES, SURFACE_REGIONS, GATE_BOX } from './surface.ts';
+import { PLATEAU_BOXES } from './legends/plateau.ts';
 
 const W = (x: number, z: number, w: number, d: number, kind: BoxKind = 'wall', h = 7): Box => ({ x, z, w, d, h, kind });
 /** Гермодверь: пока не открыта — стена в проёме северной стены атриума */
@@ -82,7 +85,7 @@ const LEVEL2: Box[] = [
 ];
 
 const STATIC: Box[] = [
-  ...LEVEL3, ...LEVEL2, ...SURFACE_BOXES,
+  ...LEVEL3, ...LEVEL2, ...SURFACE_BOXES, ...PLATEAU_BOXES,
   // атриум 36 × 22: северная стена с проёмом гермодвери (x −3,6…3,6)
   W(-11.05, -11.25, 14.9, 0.5), W(11.05, -11.25, 14.9, 0.5), W(-7, -10.72, 2.5, 0.5, 'locker', 2.2), W(17.5, -0.5, 0.8, 2.5, 'locker', 2.1), W(9.5, 7.4, 1.0, 1.0, 'desk', 0.8), W(-8.8, 6.6, 1.0, 1.0, 'desk', 0.8),
   W(-2.8, -11.25, 1.6, 0.5, 'frame'), W(2.8, -11.25, 1.6, 0.5, 'frame'),

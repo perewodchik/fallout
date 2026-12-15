@@ -12,6 +12,7 @@ import { Economy } from './Economy.ts';
 import { Wildlife } from './Fauna.ts';
 import { Events } from './Events.ts';
 import { Towns } from './Towns.ts';
+import { Plateau } from './Plateau.ts';
 import { Prologue } from './Prologue.ts';
 
 const DT = 1 / 30;
@@ -57,12 +58,14 @@ export class Mission {
   ch2: Chapter2; eco: Economy; events: Events;
   /** Места пустоши (M6.5): кражи и розыск, клетки, обоз */
   towns: Towns;
+  /** Город «Завтра» на плато: турникеты Арки, касса, камера хранения */
+  plateau: Plateau;
   /** Звери и машины долины (M5): живут сами по себе, возвращаются через несколько минут */
   wild: Wildlife;
 
   constructor(public room: WorldRoom, start: number = S.alarm) {
     this.prologue = new Prologue(this, room); setPrologueDoors({});
-    this.ch2 = new Chapter2(this, room); this.eco = new Economy(this, room); this.events = new Events(this, room); this.wild = new Wildlife(room); this.towns = new Towns(this, room);
+    this.ch2 = new Chapter2(this, room); this.eco = new Economy(this, room); this.events = new Events(this, room); this.wild = new Wildlife(room); this.towns = new Towns(this, room); this.plateau = new Plateau(this, room);
     setDoorOpen(false); setGateOpen(false); this.stage = start; this.enter(start);
   }
 
@@ -199,6 +202,7 @@ export class Mission {
     if (it.id === 'builder') { p.client?.send('panel', { kind: 'stock', id: 'builder' }); return; }
     if (it.mirror) { p.client?.send('panel', { kind: 'mirror', id: it.id }); return; }
     // места пустоши: карманы, клетки, колодец; лавка поселения в розыске не обслуживает
+    if (this.plateau.use(p, it)) return;
     if (this.towns.use(p, it)) return;
     if (it.id === 'event' && this.events.ev?.kind === 'convoy') { if (this.towns.convoyHere()) this.openDialog(p, 'convoy'); return; }
     if (it.shop || it.board || it.bench || (it.id === 'event' && this.events.ev?.kind === 'robot')) {
@@ -311,6 +315,7 @@ export class Mission {
   }
   arrive(p: Player, it: Interactable) {
     this.teleport(p, it.to!);
+    this.plateau.arrive(p, it);
     if (it.id === 'lift2') {
       this.flags.path = true;
       if (!this.flags.liftAlarm && !this.flags.reactor) {   // на лифт срабатывает допуск: охрана атриума встречает у коридора (при эвакуации ей не до вас)

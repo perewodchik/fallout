@@ -14,3 +14,4 @@ export * from './homes.ts';
 export * from './union.ts';
 export * from './casino.ts';
 export * from './zavtra.ts';
+export * from './plateau.ts';
