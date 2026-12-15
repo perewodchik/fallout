@@ -338,7 +338,7 @@ export function IzdelieLandmarks() {
       </group>
 
       {/* Купол радиотелескопа над баром «Последний звонок» (600, 4) */}
-      <group position={[600, 3.4, 4]}>
+      <group position={[726, 3.4, 4]}>
         <mesh material={domeMat} castShadow receiveShadow>
           <sphereGeometry args={[5.4, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.48]} />
         </mesh>
@@ -376,7 +376,7 @@ export function IzdelieLandmarks() {
       </group>
 
       {/* Теплица рядом со школой (624, -44) */}
-      <group position={[634.5, 0, -44]}>
+      <group position={[760.5, 0, -44]}>
         <mesh position-y={1.2} rotation-z={Math.PI / 2} material={glass}>
           <cylinderGeometry args={[2.1, 2.1, 6.2, 12, 1, true, 0, Math.PI]} />
         </mesh>
@@ -394,14 +394,14 @@ export function IzdelieLandmarks() {
       </group>
 
       {/* Вывески основных зданий Изделия */}
-      <Sign text="УЧАСТОК ШЕРИФА" sub="шериф Лаптев · закон" pos={[642.7, 2.8, 4]} rot={-Math.PI / 2} w={3.6} color="#e8d8a8" bg="#232c36" />
-      <Sign text="ЧАСОВНЯ СТОРОЖЕЙ" sub="вечерний звон в 20:00" pos={[604.8, 2.9, -18]} rot={Math.PI / 2} w={3.8} color="#e5dac0" bg="#332c26" />
-      <Sign text="МАСТЕРСКАЯ ЁЛКИ" sub="ремонт · пайка · запчасти" pos={[643.2, 2.8, -18]} rot={-Math.PI / 2} w={3.8} color="#f0d378" bg="#26332c" />
-      <Sign text="ПОДЛИННИКИ ПРОШЛОГО" sub="лавка Аристарха Пыля" pos={[602, 2.6, -36.2]} w={4.2} color="#ebd8a0" bg="#3d2d20" />
-      <Sign text="ПОЧТА ИЗДЕЛИЯ" sub="письма долины · Нюра" pos={[646, 2.6, -36.2]} w={3.6} color="#e5eef6" bg="#233b54" />
+      <Sign text="УЧАСТОК ШЕРИФА" sub="шериф Лаптев · закон" pos={[768.7, 2.8, 4]} rot={-Math.PI / 2} w={3.6} color="#e8d8a8" bg="#232c36" />
+      <Sign text="ЧАСОВНЯ СТОРОЖЕЙ" sub="вечерний звон в 20:00" pos={[730.8, 2.9, -18]} rot={Math.PI / 2} w={3.8} color="#e5dac0" bg="#332c26" />
+      <Sign text="МАСТЕРСКАЯ ЁЛКИ" sub="ремонт · пайка · запчасти" pos={[769.2, 2.8, -18]} rot={-Math.PI / 2} w={3.8} color="#f0d378" bg="#26332c" />
+      <Sign text="ПОДЛИННИКИ ПРОШЛОГО" sub="лавка Аристарха Пыля" pos={[728, 2.6, -36.2]} w={4.2} color="#ebd8a0" bg="#3d2d20" />
+      <Sign text="ПОЧТА ИЗДЕЛИЯ" sub="письма долины · Нюра" pos={[772, 2.6, -36.2]} w={3.6} color="#e5eef6" bg="#233b54" />
 
       {/* Уличные фонарные столбы Изделия (загораются тёплым светом при запуске «Солнца-2») */}
-      {[[616, 10], [632, 10], [612, -8], [636, -8]].map(([lx, lz], i) => (
+      {[[742, 10], [758, 10], [738, -8], [762, -8]].map(([lx, lz], i) => (
         <group key={i} position={[lx, 0, lz]}>
           <mesh position-y={2.15} material={rust} castShadow><cylinderGeometry args={[0.06, 0.09, 4.3, 8]} /></mesh>
           <mesh position={[0.28, 4.2, 0]} material={rust}><boxGeometry args={[0.6, 0.08, 0.08]} /></mesh>

@@ -244,7 +244,32 @@ export class MednogorskController {
   // ВЗАИМОДЕЙСТВИЕ С ТОЧКАМИ В МИРЕ (MEDNOGORSK_INTERACT)
   // ============================================================================
 
-  interact(p: Player, id: string): boolean {
+  /** Кто сейчас смотрит в окно: само окно общее на мир, но показываем его только открывшему */
+  private viewers: Record<string, Set<string>> = {};
+  private openNow(): Record<string, boolean> {
+    return { l02: this.l02OpenPanel !== 'none', l08: this.l08Open, l09: this.l09Open, l05: this.l05Open, l07: this.l07Panel !== 'none', l10: this.l10Open };
+  }
+  private sees(k: string, id: string): boolean { const v = this.viewers[k]; return !v || v.has(id); }
+  /** Выполнить действие игрока и отметить, какие окна он открыл или закрыл */
+  private watch(p: Player, what: string, f: () => boolean): boolean {
+    const close = /^(l\d\d)_close$/.exec(what)?.[1];
+    if (close) {
+      const v = this.viewers[close]; v?.delete(p.id);
+      for (const id of [...(v ?? [])]) if (!this.room.players.has(id)) v!.delete(id);
+      if (v?.size) { this.sync(); return true; }   // окно ещё смотрит напарник
+      const done = f(); delete this.viewers[close]; return done;
+    }
+    const was = this.openNow(), key = /^(l\d\d)/.exec(what)?.[1] ?? (what.startsWith('oko') ? 'l02' : what === 'altyn_bot' ? 'l08' : '');
+    const mine = (k: string) => { (this.viewers[k] ??= new Set()).add(p.id); };
+    if (key && was[key]) mine(key);
+    const done = f(), now = this.openNow(); let again = false;
+    for (const k of Object.keys(now)) if (now[k] && !was[k]) { this.viewers[k] = new Set([p.id]); again = true; }
+    if (done && (again || (key && was[key]))) this.sync();
+    return done;
+  }
+
+  interact(p: Player, id: string): boolean { return this.watch(p, id, () => this.interactNow(p, id)); }
+  private interactNow(p: Player, id: string): boolean {
     // L02 «Око»
     if (id === 'oko_bunker') { this.l02OpenBunker(p, false); return true; }
     if (id === 'oko_console') { this.l02OpenPanel = 'dish'; this.sync(); return true; }
@@ -295,6 +320,9 @@ export class MednogorskController {
 
   on(p: Player, msg: any): boolean {
     if (!msg || typeof msg !== 'object' || typeof msg.do !== 'string') return false;
+    return this.watch(p, msg.do, () => this.onNow(p, msg));
+  }
+  private onNow(p: Player, msg: any): boolean {
     const act: string = msg.do;
 
     // — L02 —
@@ -467,7 +495,7 @@ export class MednogorskController {
     const tri = dfTriangulate(this.l02Readings, this.isSolo());
     if (tri.ok && !this.leg.get('oko_found')) {
       this.leg.set('oko_found', true);
-      this.room.giveXp(150, 'L02: Источник сигнала 91,7 МГц запеленгован');
+      this.room.giveXp(150, 'Источник сигнала 91,7 МГц запеленгован');
       this.say('Пульс-3', `Пеленги сошлись! Источник «пустошного дятла» (${OKO_FREQ}) — в северном лесу, около (${Math.round(tri.x!)}, ${Math.round(tri.z!)}).`);
     } else {
       this.say('Пульс-3', `${p.name}: пеленг на ${OKO_FREQ} — ${bearingDeg}° (±${noiseDeg}°). ${tri.hint}`);
@@ -531,7 +559,7 @@ export class MednogorskController {
       this.l02Locked = true;
       this.leg.set('oko_restored', true);
       this.say('Радиотелескоп «Око»', `Захват сигнала на ${OKO_FREQ}! Тарелка выведена в небо (${this.l02Az}° / ${this.l02El}°). Выберите ответ на пульте.`);
-      this.room.giveXp(250, 'L02: Тарелка «Око» наведена');
+      this.room.giveXp(250, 'Тарелка «Око» наведена');
     }
     this.sync();
     this.room.saveAll();
@@ -560,7 +588,7 @@ export class MednogorskController {
       kind: 'oko_signal_shift',
       setFlags: { oko_signal_stage: 2 },
     });
-    this.room.giveXp(1200, 'L02: Последний сеанс Зотова завершён');
+    this.room.giveXp(1200, 'Последний сеанс Зотова завершён');
     this.grantAll({ oko_antenna: 1, zotov_signal_tape: 1 }, 'Радиотелескоп «Око»');
     const summary = kind === 'zotov_tape' ? 'плёнка Гордея Зотова'
       : kind === 'voices' ? '«Голоса Медногорска»'
@@ -683,7 +711,7 @@ export class MednogorskController {
     this.l08QuizDone = false;
     this.leg.setMany({ altyn_persona: ev.persona, altyn_active: true });
     this.say(ev.title, ev.speech);
-    this.room.giveXp(700, `L08: Собрана личность Алтына (${ev.persona})`);
+    if (!this.l08Reflashes) this.room.giveXp(700, ev.title);
     this.sync();
     this.room.saveAll();
   }
@@ -847,7 +875,7 @@ export class MednogorskController {
     }
     this.l09PrisonersFreed++;
     this.addSuspicion(8, `${p.name} вывел пленного №${this.l09PrisonersFreed}/${L09_PRISONERS_TOTAL} под видом «на допрос к Королю».`);
-    this.room.giveXp(120, `L09: Выведен пленный (${this.l09PrisonersFreed}/${L09_PRISONERS_TOTAL})`);
+    this.room.giveXp(120, `Выведен пленный (${this.l09PrisonersFreed}/${L09_PRISONERS_TOTAL})`);
     this.sync();
     this.room.saveAll();
   }
@@ -879,7 +907,7 @@ export class MednogorskController {
     this.l09Active = false;
     const chase = this.l09Suspicion > 70 || this.l09Blown;
     this.leg.setMany({ l09_done: true, l09_outcome: chase ? 'chase' : 'clean' });
-    this.room.giveXp(1100, 'L09: «Чужое лицо» завершено');
+    this.room.giveXp(1100, '«Чужое лицо» завершено');
     this.say('Пульс-3', chase
       ? 'Вырвались с «Колеса» под погоню! Подозрение было выше 70 — берегитесь хвоста на шоссе!'
       : 'Чистый уход с базы «Колесо»! Прикрытие Сыча сработало безупречно.');
@@ -919,7 +947,7 @@ export class MednogorskController {
       this.l05PasswordsSolved++;
       this.l05TriesLeft = VITYAZ_MAX_TRIES;
       this.say('Пост-14 («Витязь»)', cur.mayaMemory);
-      this.room.giveXp(120, `L05: Пароль Пост-14 #${this.l05PasswordsSolved}`);
+      this.room.giveXp(120, `Пароль Пост-14 #${this.l05PasswordsSolved}`);
       if (this.l05Stage === 'challenge') {
         this.l05Stage = 'patrol';
         this.say('Пост-14 («Витязь»)', 'Свои опознаны. Продолжаю патруль по маршруту к Медногорску-7. Уберите гражданских с линии огня!');
@@ -950,7 +978,7 @@ export class MednogorskController {
     const enc = VITYAZ_ENCOUNTERS.find(e => e.id === encId);
     if (!enc) return;
     this.l05Cleared.add(encId);
-    this.room.giveXp(80, `L05: Уведены с пути — ${enc.name}`);
+    this.room.giveXp(80, `Уведены с пути — ${enc.name}`);
     this.say(p.name, `Успели увести «${enc.name}» с дороги до подхода «Витязя»!`);
     this.sync();
     this.room.saveAll();
@@ -970,7 +998,7 @@ export class MednogorskController {
   }
 
   private l05Decide(p: Player, outcome: VityazOutcome) {
-    if (this.l05Outcome) return;
+    if (this.l05Outcome || !['guard_izdelie', 'join_gang', 'sold_order', 'destroyed'].includes(outcome)) return;
     if ((outcome === 'guard_izdelie' || outcome === 'join_gang') && this.l05Proofs.size < 3) {
       this.deny('l05_vityaz', 'Сначала предъявите все 3 доказательства окончания войны!');
       return;
@@ -983,9 +1011,9 @@ export class MednogorskController {
       vityaz_innocents: this.l05Innocents,
       izdelie_guarded: outcome === 'guard_izdelie',
     });
-    this.room.giveXp(1600, `L05: Последний патруль (${outcome})`);
+    this.room.giveXp(1600, 'Последний патруль «Витязя»');
     if (outcome === 'guard_izdelie') {
-      this.l05X = 621; this.l05Z = -14;
+      this.l05X = 747; this.l05Z = -14;
       this.say('Пост-14 («Витязь»)', clean
         ? '«Приказ выполнен. Смена окончена. Остаюсь охранять город навсегда.» Изделие под защитой!'
         : `«Приказ выполнен… с потерями среди гражданских (${this.l05Innocents}). Остаюсь у воронки искупать вину.»`);
@@ -1058,7 +1086,7 @@ export class MednogorskController {
       return;
     }
     py.stage = 'welded';
-    this.room.giveXp(140, `L07: Опора ${pylonId} закреплена`);
+    this.room.giveXp(140, `Опора монорельса закреплена: ${Object.values(this.l07Pylons).filter(x => x.stage === 'welded').length} из ${Object.keys(this.l07Pylons).length}`);
     const allDone = Object.values(this.l07Pylons).every(x => x.stage === 'welded');
     this.say('Мастер Ёлка', allDone
       ? 'Все опоры стоят как струна! Возвращайтесь в депо Изделия — запускаем первый рейс «Стрелы»!'
@@ -1098,7 +1126,7 @@ export class MednogorskController {
   private l07ShootThreat(p: Player) {
     if (!this.l07RideActive || this.l07Threats <= 0) return;
     this.l07Threats--;
-    this.room.giveXp(35, 'L07: Отражён налёт на «Стрелу»');
+    this.room.giveXp(35, 'Отражён налёт на «Стрелу»');
     this.say('Стрела-3', `${p.name} снял нападающего с пролёта! Осталось угроз: ${this.l07Threats}.`);
     this.sync();
   }
@@ -1108,7 +1136,7 @@ export class MednogorskController {
     this.l07Running = true;
     this.l07PowerMode = this.leg.get('izdelie_bomb') === 'sun' ? 'sun2' : 'generators';
     this.leg.setMany({ strela_running: true, strela_power: this.l07PowerMode });
-    this.room.giveXp(1400, 'L07: Монорельс «Стрела» запущен!');
+    this.room.giveXp(1400, 'Монорельс «Стрела» запущен!');
     this.grantAll({ strela_pass: 1, mural_paint: 1 }, 'Депо «Стрелы»');
     this.say('Тётя Гайка', '«Стрела» дошла до Горы Мусора! Весь базар сбежался! Кому отдадим управление линией — Сборщикам, Изделию или Синдикату?');
     this.l07Panel = 'schedule';
@@ -1145,7 +1173,7 @@ export class MednogorskController {
 
   private l07FastTravel(p: Player, stationId: 'brod' | 'izdelie' | 'gora') {
     if (!this.l07Running) return;
-    const targets = { brod: [508, -56], izdelie: [618, 28], gora: [730, 56] } as const;
+    const targets = { brod: [508, -56], izdelie: [744, 28], gora: [910, 56] } as const;
     const [tx, tz] = targets[stationId];
     p.s.x = tx; p.s.z = tz; p.s.vx = 0; p.s.vz = 0;
     this.say('Монорельс «Стрела»', `${p.name} прибыл на станцию «${stationId === 'brod' ? 'Ржавый Брод' : stationId === 'izdelie' ? 'Изделие' : 'Гора Мусора'}» (проезд для банды бесплатный).`);
@@ -1186,7 +1214,7 @@ export class MednogorskController {
   private l10ClearJammer(p: Player) {
     if (!this.l10Live || this.l10Jammers <= 0) return;
     this.l10Jammers--;
-    this.room.giveXp(50, 'L10: Снят глушитель Свидетелей');
+    this.room.giveXp(50, 'Снят глушитель Свидетелей');
     this.say('Радиовышка «Волна»', `${p.name} сбил глушитель Свидетелей! Сигнал чистый.`);
     this.sync();
   }
@@ -1204,7 +1232,7 @@ export class MednogorskController {
       ...(this.l10CustomSpeech ? { l10_custom_speech: this.l10CustomSpeech } : {}),
       ...(ending === 'remembering' ? { oko_signal_stage: 3, izdelie_monument: true, evsey_zotov_map: true } : {}),
     });
-    this.room.giveXp(2000, `L10: Финал долины — ${endDef.title}`);
+    this.room.giveXp(2000, `Финал долины — ${endDef.title}`);
     this.grantAll({ voice_of_valley: 1 }, 'Радиовышка «Волна»');
     this.say('Эфир Медной Долины', `${endDef.title}: ${endDef.epilogue}`);
     this.sync();
@@ -1379,7 +1407,7 @@ export class MednogorskController {
 
     return {
       l02: {
-        openPanel: this.l02OpenPanel,
+        openPanel: this.sees('l02', playerId) ? this.l02OpenPanel : 'none',
         readings: this.l02Readings,
         tri,
         bunkerOpen: this.l02BunkerOpen,
@@ -1395,8 +1423,9 @@ export class MednogorskController {
         signalStage: this.l02SignalStage,
       },
       l08: {
-        openPanel: this.l08Open,
+        openPanel: this.l08Open && this.sees('l08', playerId),
         myCards,
+        taken: [...this.l08Owned.values()].flat(),
         totalFound,
         slots: this.l08Slots.map(s => (s ? { ...s } : null)),
         locked: this.l08Locked,
@@ -1410,7 +1439,7 @@ export class MednogorskController {
         quizQuestion: ev && this.l08QuizIdx >= 0 ? ev.quiz[this.l08QuizIdx] ?? null : null,
       },
       l09: {
-        openPanel: this.l09Open,
+        openPanel: this.l09Open && this.sees('l09', playerId),
         active: this.l09Active,
         hasDisguise: this.l09HasDisguise,
         wearingMask: this.l09WearingMask,
@@ -1428,7 +1457,7 @@ export class MednogorskController {
         completed: this.l09Completed,
       },
       l05: {
-        openPanel: this.l05Open,
+        openPanel: this.l05Open && this.sees('l05', playerId),
         stage: this.l05Stage,
         x: Math.round(this.l05X * 10) / 10,
         z: Math.round(this.l05Z * 10) / 10,
@@ -1445,7 +1474,7 @@ export class MednogorskController {
         outcome: this.l05Outcome,
       },
       l07: {
-        openPanel: this.l07Panel,
+        openPanel: this.sees('l07', playerId) ? this.l07Panel : 'none',
         activePylonId: this.l07ActivePylon,
         pylons: Object.fromEntries(Object.entries(this.l07Pylons).map(([k, v]) => [k, { ...v }])),
         depoRepaired: this.l07DepoRepaired,
@@ -1467,7 +1496,7 @@ export class MednogorskController {
         scheduleText,
       },
       l10: {
-        openPanel: this.l10Open,
+        openPanel: this.l10Open && this.sees('l10', playerId),
         ready: readiness.ready,
         missing: readiness.missing,
         slots: [...this.l10Slots],
@@ -1609,6 +1638,9 @@ export class MednogorskController {
       this.l05Z = typeof raw.l05.z === 'number' ? raw.l05.z : VITYAZ_ROUTE[0][1];
       this.l05Yaw = typeof raw.l05.yaw === 'number' ? raw.l05.yaw : 0;
       this.l05Waypoint = Number(raw.l05.waypoint ?? 0);
+      // карту раздвинули: сохранённая точка могла остаться на старом маршруте — ставим на ближайший отрезок нового
+      const near = VITYAZ_ROUTE.reduce((b, [x, z], i) => { const d = Math.hypot(x - this.l05X, z - this.l05Z); return d < b.d ? { d, i } : b; }, { d: 1e9, i: 0 });
+      if (raw.l05.outcome === 'guard_izdelie') { this.l05X = 747; this.l05Z = -14; } else if (near.d > 160 || this.l05Waypoint === 0) { this.l05X = VITYAZ_ROUTE[0][0]; this.l05Z = VITYAZ_ROUTE[0][1]; this.l05Waypoint = 0; }
       this.l05TriesLeft = Number(raw.l05.triesLeft ?? VITYAZ_MAX_TRIES);
       this.l05PasswordsSolved = Number(raw.l05.passwordsSolved ?? 0);
       this.l05Clues = new Set(raw.l05.cluesFound ?? []);

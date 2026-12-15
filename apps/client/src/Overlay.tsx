@@ -16,7 +16,7 @@ import { LuckyShowHud } from './LuckyShow';
 import { QuestsP46Hud } from './QuestsP46';
 import { MednogorskHud } from './MednogorskWorld';
 import { HomesHud } from './HomesInteriors';
-import { UnionHud } from './UnionElevator';
+import { UnionHud } from './UnionPanel';
 import { ZavtraHud } from './ZavtraCity';
 import { VaultsHud } from './VaultsExtra';
 import { Bracelet } from './Bracelet';

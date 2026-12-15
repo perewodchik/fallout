@@ -2,10 +2,10 @@
 // стрельба с отметкой времени для лаг-компенсации. Схема и обоснование — docs/03-networking.md
 import { Client, type Room } from '@colyseus/sdk';
 import { getSlots, putSlots, onSlots, type Slots } from './slots';
-import { PORT, ROOM, WEAPON_IDS, INPUT_DT, INTERP_DELAY_MS, INTERP_MAX_MS, SERVER_HZ, DOWNED_SPEED, CARRY_SPEED, PS, RAD_MAX, START_WORLD_TIME, wrapTime, step, spawnState,
+import { DEAD_SUIT_SPEED, type PowerSuit, PORT, ROOM, WEAPON_IDS, INPUT_DT, INTERP_DELAY_MS, INTERP_MAX_MS, SERVER_HZ, DOWNED_SPEED, CARRY_SPEED, PS, RAD_MAX, START_WORLD_TIME, wrapTime, step, spawnState,
   CARS, NPCS, carStep, carBlobs, carObstacles, seatPos, levelAt, type CarState, type CarType, type Blob,
   type PState, type Input, type MsgHello, type MsgSnap, type MsgPong, type MsgRoster, type MsgClock, type MsgRoutine, type MsgLetters, type MsgCamp, type CampFireSnap, type MsgLegends, type MsgDefuse, type MsgPower, type MsgBlowVote, EMPTY_TAPES, type MsgFx, type Fx, type RosterEntry, type JoinOptions, type Anim,
-  type PlayerState, type EnemyState, type MsgQuest, type MsgDlg, type MsgInv, type MsgHack, type MsgPick, type MsgShop, type MsgPanel, type Look, type MsgBase, type MsgKlod, type KlodTease, type Piece, type Inv, setBuilt, rideAt, S, CH1_LAST, setDoorOpen, setGateOpen, setPrologueDoors } from '@db/shared';
+  type PlayerState, type EnemyState, type MsgQuest, type MsgDlg, type MsgInv, type MsgHack, type MsgPick, type MsgShop, type MsgPanel, MsgLootBox, type Look, type MsgBase, type MsgKlod, type KlodTease, type Piece, type Inv, setBuilt, rideAt, S, CH1_LAST, setDoorOpen, setGateOpen, setPrologueDoors } from '@db/shared';
 
 export interface Frame { at: number; x: number; y: number; z: number; yaw: number; anim: Anim; state: number; hp: number; aim: boolean; rv: number; armed?: boolean; weapon?: string; rads?: number; frozen?: boolean }
 export interface Remote { id: string; frames: Frame[]; view: Frame }
@@ -27,6 +27,8 @@ export function serverAddress(): string {
   return location.port === String(PORT) || !import.meta.env.DEV ? location.host : `${location.hostname}:${PORT}`;
 }
 
+/** Открыто ли окно заданий Медногорска (тарелка, Алтын, ворота, «Витязь», «Стрела», эфир) */
+export const medOpen = (m: any) => !!m && ([m.l02?.openPanel, m.l07?.openPanel].some(v => v && v !== 'none') || [m.l05, m.l08, m.l09, m.l10].some(v => !!v?.openPanel));
 export class Net {
   room!: Room;
   /** Связь потеряна, идёт возвращение */
@@ -110,6 +112,10 @@ export class Net {
   /** Свой инвентарь (только с сервера) и сумки с лутом на полу */
   inv: MsgInv = { items: {}, weight: 0, limit: 200, looted: [] };
   drops: [number, number, number][] = [];
+  lootBox: MsgLootBox | null = null;
+  /** Силовая броня: все костюмы мира; suitOf — в каком игрок */
+  suits: PowerSuit[] = [];
+  suitOf(id: string) { return this.suits.find(s => s.by === id); }
   pick: MsgPick = { open: false, id: '', picker: '' };
   /** Хаб (M5): открытое окно — торговец, доска заказов или верстак; запас торговца */
   panel: MsgPanel | null = null;
@@ -184,7 +190,7 @@ export class Net {
     this.room.onMessage('defuse', (m: MsgDefuse) => { this.defuse = m; this.legendsVersion++; this.questVersion++; if (m.open && document.pointerLockElement) document.exitPointerLock(); });
     this.room.onMessage('power', (m: MsgPower) => { this.power = m; this.legendsVersion++; this.questVersion++; if (m.open && document.pointerLockElement) document.exitPointerLock(); });
     this.room.onMessage('blowvote', (m: MsgBlowVote) => { this.blowVote = m; this.legendsVersion++; this.questVersion++; if (m.open && document.pointerLockElement) document.exitPointerLock(); });
-    this.room.onMessage('mednogorsk', (m: any) => { this.mednogorsk = m; this.legendsVersion++; });
+    this.room.onMessage('mednogorsk', (m: any) => { const was = medOpen(this.mednogorsk); this.mednogorsk = m; this.legendsVersion++; if (!was && medOpen(m) && document.pointerLockElement) document.exitPointerLock(); });
     this.room.onMessage('court', (m: any) => { this.court = m; this.legendsVersion++; if (m?.open && document.pointerLockElement) document.exitPointerLock(); });
     this.room.onMessage('mail', (m: any) => { this.mail = m; this.legendsVersion++; if (m?.open && document.pointerLockElement) document.exitPointerLock(); });
     this.room.onMessage('ark', (m: any) => { this.ark = m; this.legendsVersion++; if (m?.open && document.pointerLockElement) document.exitPointerLock(); });
@@ -192,6 +198,8 @@ export class Net {
     this.room.onMessage('union', (m: any) => { this.union = m; this.legendsVersion++; if (m?.openTab && document.pointerLockElement) document.exitPointerLock(); });
     this.room.onMessage('zavtra', (m: any) => { this.zavtra = m; this.legendsVersion++; });
     this.room.onMessage('vaults', (m: any) => { this.vaults = m; this.legendsVersion++; if (m?.panel && document.pointerLockElement) document.exitPointerLock(); });
+    this.room.onMessage('suits', (m: { s: PowerSuit[] }) => { const key = (l: PowerSuit[]) => l.map(s => s.id + s.by).join(); const ch = key(m.s) !== key(this.suits); this.suits = m.s; if (ch) this.rosterVersion++; });
+    this.room.onMessage('lootbox', (m: MsgLootBox) => { this.lootBox = m; this.questVersion++; });
     this.room.onMessage('panel', (m: MsgPanel) => { this.panel = m; this.questVersion++; });
     this.room.onMessage('shop', (m: MsgShop) => { this.shop = m; this.questVersion++; });
     this.room.onMessage('dlg', (m: MsgDlg) => { this.dlg = m; this.questVersion++; });
@@ -213,7 +221,7 @@ export class Net {
   leave() { this.leaving = true; clearInterval(this.pingTimer); this.room?.leave(); }
 
   /** Скорость своего движения: лёжа — ползком, «мёртв» (ждёт возрождения) — стоит */
-  private get mul() { const v = this.vitals; return v.carried || this.rides.has(this.id) ? 0 : v.state === PS.Ok ? (v.carrying ? CARRY_SPEED : this.inv.weight > this.inv.limit ? 0.999 : 1) : v.state === PS.Down ? DOWNED_SPEED : 0; }
+  private get mul() { const v = this.vitals; return v.carried || this.rides.has(this.id) ? 0 : v.state === PS.Ok ? (v.carrying ? CARRY_SPEED : Math.min((this.suitOf(this.id)?.cell ?? 1) <= 0 ? DEAD_SUIT_SPEED : 1, this.inv.weight > this.inv.limit ? 0.999 : 1)) : v.state === PS.Down ? DOWNED_SPEED : 0; }
 
   /** Вызывается каждый кадр: шаги предсказания с фиксированным dt = 1/60, отправка пачки вводов. Возвращает alpha для рендера. */
   update(dtSec: number, sample: Sample): number {
@@ -271,7 +279,11 @@ export class Net {
   useItem(id: string) { this.room.send('item', { id }); }
   injectItem(item: string, to: string) { this.room.send('inject', { item, to }); }
   docCure() { this.room.send('doccure', {}); }
+  powerSuit(what: 'enter' | 'exit', id = '') { this.room.send('power', { do: what, id }); }
   loot(id: string) { this.room.send('loot', { id }); }
+  /** «Обыскать»: сервер откроет окно с содержимым */
+  look(id: string) { this.room.send('look', { id }); }
+  lootTake(id: string, item: string, n = 0) { this.room.send('lootTake', { id, item, n }); }
   guess(w: string) { this.room.send('guess', { w }); }
   hackQuit() { this.room.send('hackquit', {}); }
   giveItem(id: string, to: string) { this.room.send('giveitem', { id, to }); }
@@ -283,7 +295,7 @@ export class Net {
   unmod(slot: string) { this.room.send('unmod', { slot }); }
   job(id: string, act: 'take' | 'turnin') { this.room.send('job', { id, act }); }
   setLook(look: Look) { this.room.send('look', { look }); }
-  closePanel() { this.panel = null; this.shop = null; this.questVersion++; }
+  closePanel() { if (this.panel?.kind === 'loot') this.room.send('lootClose'); this.panel = null; this.lootBox = null; this.shop = null; this.questVersion++; }
 
   private onSnap(m: MsgSnap) {
     const now = performance.now();

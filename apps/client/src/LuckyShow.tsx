@@ -350,7 +350,7 @@ export function LuckyShow3D() {
     const list: { x: number; z: number; col: string; empty?: boolean }[] = [];
     for (let row = 0; row < 3; row++) {
       for (let col = 0; col < 6; col++) {
-        const x = 595.4 + row * 1.45;
+        const x = 721.4 + row * 1.45;
         const z = -32.4 + col * 1.36;
         // Пустое кресло в первом ряду для Гордея Зотова!
         const empty = row === 0 && col === 2;

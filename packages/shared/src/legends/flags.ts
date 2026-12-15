@@ -128,3 +128,11 @@ export function sanitizeCases(raw: unknown): CaseEntry[] {
   }
   return out;
 }
+
+/** Как долина отзывается о характере Алтына: реакции и карта Евсея написаны по этим словам */
+const ALTYN_TALK: Record<string, string> = { teacher: 'free', philosopher: 'curious', eccentric: 'curious', warden: 'strict' };
+/** Значение флага мира, каким его видят жители */
+export function flagSeen(flag: string, world: WorldFlags, bool: Record<string, boolean> = {}): FlagValue | undefined {
+  const v = flag in world ? world[flag] : bool[flag];
+  return flag === 'altyn_persona' && typeof v === 'string' ? ALTYN_TALK[v] ?? v : v;
+}

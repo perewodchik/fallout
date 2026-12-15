@@ -79,10 +79,17 @@ export function loopSound(name: Sfx): Loop | null {
 }
 const decoded = new Map<string, AudioBuffer>();
 /** Речь: запись целиком, с измерителем громкости (по нему двигаются губы). radio — «через динамик» */
+/** Выравнивание громкости записей: тихий микрофон и громкий звучат одинаково (по средней громкости речи, без перегруза) */
+const gains = new WeakMap<AudioBuffer, number>();
+function evenGain(b: AudioBuffer) {
+  let k = gains.get(b); if (k !== undefined) return k; const d = b.getChannelData(0); let peak = 0, sum = 0, n = 0;
+  for (let i = 0; i < d.length; i++) { const a = Math.abs(d[i]); if (a > peak) peak = a; if (a > 0.01) { sum += a * a; n++; } }
+  k = n ? Math.min(6, 0.16 / Math.sqrt(sum / n), 1 / peak) : 1; gains.set(b, k); return k;
+}
 export async function playBuffer(key: string, data: ArrayBuffer, radio = false) {
   const c = ctx ?? audio(); if (!c || !master || !room || c.state !== 'running') return null;
   if (!decoded.has(key)) decoded.set(key, await c.decodeAudioData(data.slice(0)));
-  const s = c.createBufferSource(), g = c.createGain(), an = c.createAnalyser(); s.buffer = decoded.get(key)!; an.fftSize = 512; g.gain.value = 1.25;
+  const s = c.createBufferSource(), g = c.createGain(), an = c.createAnalyser(); s.buffer = decoded.get(key)!; an.fftSize = 512; g.gain.value = 1.25 * evenGain(s.buffer);
   if (radio) { const hp = c.createBiquadFilter(), lp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 420; lp.type = 'lowpass'; lp.frequency.value = 2900; s.connect(hp).connect(lp).connect(g); } else s.connect(g);
   g.connect(an); g.connect(master); const w = c.createGain(); w.gain.value = 0.35; g.connect(w).connect(room);
   const buf = new Uint8Array(an.fftSize); s.start(); s.onended = () => { g.disconnect(); w.disconnect(); };

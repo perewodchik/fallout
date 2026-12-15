@@ -10,21 +10,21 @@ import type { Container } from '../items.ts';
 
 /** Границы и центр посёлка «Изделие» на поверхности (свободный сектор восточнее шоссе №7, южнее Медянки) */
 export const IZDELIE = {
-  cx: 624, cz: -18, r: 44,
-  x0: 584, x1: 664, z0: -56, z1: 20,
-  gate: [608.5, 639.5] as [number, number],
+  cx: 750, cz: -18, r: 44,
+  x0: 710, x1: 790, z0: -56, z1: 20,
+  gate: [734.5, 765.5] as [number, number],
   /** Координаты центра бомбы «Изделие № 7» */
-  bomb: [624, -18] as [number, number],
+  bomb: [750, -18] as [number, number],
   /** Координаты люка «Солнце-2» у края лужи */
-  hatch: [631.5, -18] as [number, number],
+  hatch: [757.5, -18] as [number, number],
   /** Колокол Сторожей Тишины у часовни */
-  bell: [610.5, -18] as [number, number],
+  bell: [736.5, -18] as [number, number],
   /** Арка «МЫ СТРОИМ УТРО» над воротами */
-  arch: [624, 19.6] as [number, number],
+  arch: [750, 19.6] as [number, number],
 };
 
 /** Тропа от восточной дороги к воротам Изделия */
-export const IZDELIE_PATH: [number, number][] = [[610, 44], [616, 32], [624, 24], [624, 10]];
+export const IZDELIE_PATH: [number, number][] = [[736, 46], [742, 32], [750, 24], [750, 10]];
 
 export const IZDELIE_FINE = 120;
 export const IZDELIE_BELL_WINDOW = { from: '19:30', to: '21:00' }; // вечерний звон в 20:00
@@ -41,34 +41,34 @@ export interface IzHut {
 
 export const IZDELIE_HUTS: IzHut[] = [
   // Верхнее кольцо (у южных ворот)
-  { id: 'iz_bar', name: 'Бар «Последний звонок»', x: 600, z: 4, w: 12, d: 9, door: 'e', kind: 'scrap', h: 3.4, town: 'izdelie' },
-  { id: 'iz_sheriff', name: 'Участок шерифа Лаптева', x: 648, z: 4, w: 10, d: 8, door: 'w', kind: 'hut', h: 3.4, town: 'izdelie' },
+  { id: 'iz_bar', name: 'Бар «Последний звонок»', x: 726, z: 4, w: 12, d: 9, door: 'e', kind: 'scrap', h: 3.4, town: 'izdelie' },
+  { id: 'iz_sheriff', name: 'Участок шерифа Лаптева', x: 774, z: 4, w: 10, d: 8, door: 'w', kind: 'hut', h: 3.4, town: 'izdelie' },
   // Нижнее кольцо (вокруг чаши воронки)
-  { id: 'iz_chapel', name: 'Часовня Сторожей Тишины', x: 600, z: -18, w: 9, d: 8, door: 'e', kind: 'hut', h: 3.6, town: 'izdelie' },
-  { id: 'iz_workshop', name: 'Мастерская Ёлки', x: 648, z: -18, w: 9, d: 8, door: 'w', kind: 'scrap', h: 3.2, town: 'izdelie' },
+  { id: 'iz_chapel', name: 'Часовня Сторожей Тишины', x: 726, z: -18, w: 9, d: 8, door: 'e', kind: 'hut', h: 3.6, town: 'izdelie' },
+  { id: 'iz_workshop', name: 'Мастерская Ёлки', x: 774, z: -18, w: 9, d: 8, door: 'w', kind: 'scrap', h: 3.2, town: 'izdelie' },
   // Северная дуга (лавка, школа, почта)
-  { id: 'iz_shop', name: 'Лавка «Подлинники прошлого»', x: 602, z: -40, w: 9, d: 7, door: 's', kind: 'hut', h: 3.0, town: 'izdelie' },
-  { id: 'iz_school', name: 'Школа и теплица', x: 624, z: -44, w: 10, d: 7, door: 's', kind: 'hut', h: 3.2, town: 'izdelie' },
-  { id: 'iz_post', name: 'Почта Изделия', x: 646, z: -40, w: 9, d: 7, door: 's', kind: 'hut', h: 3.0, town: 'izdelie' },
+  { id: 'iz_shop', name: 'Лавка «Подлинники прошлого»', x: 728, z: -40, w: 9, d: 7, door: 's', kind: 'hut', h: 3.0, town: 'izdelie' },
+  { id: 'iz_school', name: 'Школа и теплица', x: 750, z: -44, w: 10, d: 7, door: 's', kind: 'hut', h: 3.2, town: 'izdelie' },
+  { id: 'iz_post', name: 'Почта Изделия', x: 772, z: -40, w: 9, d: 7, door: 's', kind: 'hut', h: 3.0, town: 'izdelie' },
 ];
 
 /** Объекты внутри Изделия (без стен изб и периметра — они добавляются в places.ts) */
 export const IZDELIE_PROPS: Box[] = [
   // Ворота-вагоны по бокам от проёма [618, 630]
-  B(613, 20, 8, 2.8, 'wagon', 3.4),
-  B(635, 20, 8, 2.8, 'wagon', 3.4),
+  B(739, 20, 8, 2.8, 'wagon', 3.4),
+  B(761, 20, 8, 2.8, 'wagon', 3.4),
   // «Изделие № 7» в центре чаши
-  B(624, -18, 2.8, 5.6, 'bomb', 3.4),
+  B(750, -18, 2.8, 5.6, 'bomb', 3.4),
   // Внутри построек
-  B(599, 5.6, 5.6, 0.8, 'desk', 1.1),          // стойка бара «Последний звонок»
-  B(595.4, 7.6, 1.0, 0.8, 'safe', 1.2),        // сейф Варвары
-  B(651.8, 6.8, 1.2, 0.8, 'locker', 1.6),      // склад шерифа Лаптева
-  B(602.5, -15.4, 0.8, 0.8, 'crate', 0.9),     // кружка подаяний в часовне
-  B(651.4, -18, 1.0, 2.4, 'bench', 0.95),      // верстак Ёлки
-  B(651.2, -15.2, 1.2, 0.8, 'locker', 1.1),    // инструментальный ящик Ёлки
-  B(602, -40.8, 4.4, 0.8, 'kiosk', 1.0),       // прилавок Пыля
-  B(598.8, -42.4, 1.2, 0.8, 'locker', 1.2),    // задник лавки Пыля
-  B(649.4, -42.2, 1.2, 0.8, 'crate', 1.0),     // почтовые мешки Нюры
+  B(725, 5.6, 5.6, 0.8, 'desk', 1.1),          // стойка бара «Последний звонок»
+  B(721.4, 7.6, 1.0, 0.8, 'safe', 1.2),        // сейф Варвары
+  B(777.8, 6.8, 1.2, 0.8, 'locker', 1.6),      // склад шерифа Лаптева
+  B(728.5, -15.4, 0.8, 0.8, 'crate', 0.9),     // кружка подаяний в часовне
+  B(777.4, -18, 1.0, 2.4, 'bench', 0.95),      // верстак Ёлки
+  B(777.2, -15.2, 1.2, 0.8, 'locker', 1.1),    // инструментальный ящик Ёлки
+  B(728, -40.8, 4.4, 0.8, 'kiosk', 1.0),       // прилавок Пыля
+  B(724.8, -42.4, 1.2, 0.8, 'locker', 1.2),    // задник лавки Пыля
+  B(775.4, -42.2, 1.2, 0.8, 'crate', 1.0),     // почтовые мешки Нюры
 ];
 
 export interface IzSchedule { from: string; to: string; x: number; z: number; yaw: number }
@@ -77,19 +77,19 @@ export interface IzSchedule { from: string; to: string; x: number; z: number; ya
 export const IZDELIE_SCHEDULES: Record<string, IzSchedule[]> = {
   laptev: [
     // Вечером (19:00–23:30) заходит к бару «Последний звонок»
-    { from: '19:00', to: '23:30', x: 608.5, z: 4, yaw: -Math.PI / 2 },
+    { from: '19:00', to: '23:30', x: 734.5, z: 4, yaw: -Math.PI / 2 },
   ],
   mirra: [
     // Вечерний звон (19:30–21:00) — выходит к колоколу у чаши
-    { from: '19:30', to: '21:00', x: 608.8, z: -16.8, yaw: Math.PI / 2 },
+    { from: '19:30', to: '21:00', x: 734.8, z: -16.8, yaw: Math.PI / 2 },
   ],
   fitil: [
     // Вечером и ночью (20:00–05:00) переходит ближе к часовне и шепчет прохожим
-    { from: '20:00', to: '05:00', x: 607.5, z: -13.5, yaw: 0.4 },
+    { from: '20:00', to: '05:00', x: 733.5, z: -13.5, yaw: 0.4 },
   ],
   kirill: [
     // Вечером (18:00–22:00) сидит ближе к костру у входа
-    { from: '18:00', to: '22:00', x: 620.5, z: 5.5, yaw: 0.7 },
+    { from: '18:00', to: '22:00', x: 746.5, z: 5.5, yaw: 0.7 },
   ],
 };
 
@@ -110,53 +110,53 @@ export interface IzDweller {
 }
 /** 8 именных жителей посёлка «Изделие» */
 export const IZDELIE_DWELLERS: IzDweller[] = [
-  { id: 'laptev', name: 'Шериф Лаптев', x: 641.2, z: 4, yaw: -Math.PI / 2, town: 'izdelie' as const, talk: true,
+  { id: 'laptev', name: 'Шериф Лаптев', x: 767.2, z: 4, yaw: -Math.PI / 2, town: 'izdelie' as const, talk: true,
     pockets: { laptev_key: 1, caps: 24 },
     look: L('m', 1, 'Hair_SimpleParted', '#b4aea0', '#3a4654', '#c9a227', { mood: 'stern', beard: true, height: 1.03, build: 0.7, dirt: 0.35 }) },
-  { id: 'mirra', name: 'Сестра Мирра', x: 598.8, z: -18, yaw: Math.PI / 2, town: 'izdelie' as const, talk: true,
+  { id: 'mirra', name: 'Сестра Мирра', x: 724.8, z: -18, yaw: Math.PI / 2, town: 'izdelie' as const, talk: true,
     pockets: { silence_ribbon: 1, caps: 10 },
     look: L('f', 0, 'Hair_Long', '#dad5ca', '#4e4842', '#d2be88', { mood: 'calm', height: 0.96, build: 0.35, dirt: 0.25 }) },
-  { id: 'varvara', name: 'Варвара Кнут', x: 599, z: 6.9, yaw: Math.PI, town: 'izdelie' as const, talk: true, shop: 'varvara', at: [599, 4.2] as [number, number],
+  { id: 'varvara', name: 'Варвара Кнут', x: 725, z: 6.9, yaw: Math.PI, town: 'izdelie' as const, talk: true, shop: 'varvara', at: [725, 4.2] as [number, number],
     pockets: { caps: 45, cola: 1 },
     look: L('f', 2, 'Hair_BuzzedFemale', '#6e281d', '#6e2e2a', '#e0b868', { mood: 'stern', height: 1.02, build: 0.65, dirt: 0.3 }) },
-  { id: 'yolka', name: 'Мастер Ёлка', x: 648.4, z: -18, yaw: -Math.PI / 2, town: 'izdelie' as const, talk: true, shop: 'yolka', at: [646.4, -18] as [number, number],
+  { id: 'yolka', name: 'Мастер Ёлка', x: 774.4, z: -18, yaw: -Math.PI / 2, town: 'izdelie' as const, talk: true, shop: 'yolka', at: [772.4, -18] as [number, number],
     pockets: { elec: 2, pins: 2, caps: 18 },
     look: L('f', 1, 'Hair_SimpleParted', '#2e241b', '#3b5848', '#d4a33a', { mood: 'smile', height: 0.94, build: 0.4, dirt: 0.7 }) },
-  { id: 'pyl', name: 'Аристарх Пыль', x: 602, z: -42.0, yaw: 0, town: 'izdelie' as const, talk: true, shop: 'pyl', at: [602, -39.2] as [number, number],
+  { id: 'pyl', name: 'Аристарх Пыль', x: 728, z: -42, yaw: 0, town: 'izdelie' as const, talk: true, shop: 'pyl', at: [728, -39.2] as [number, number],
     pockets: { fake_shard: 1, caps: 36 },
     look: L('m', 0, 'Hair_SimpleParted', '#9a8f7c', '#6a5438', '#c8a862', { mood: 'smile', beard: true, height: 0.97, build: 0.45, dirt: 0.35 }) },
-  { id: 'fitil', name: 'Брат Фитиль', x: 617.5, z: -18, yaw: Math.PI / 2, town: 'izdelie' as const, talk: true,
+  { id: 'fitil', name: 'Брат Фитиль', x: 743.5, z: -18, yaw: Math.PI / 2, town: 'izdelie' as const, talk: true,
     pockets: { fuse: 2, caps: 8 },
     look: L('m', 2, 'Hair_Buzzed', '#1f1916', '#3d3632', '#c85028', { mood: 'worried', height: 0.99, build: 0.3, dirt: 0.6 }) },
-  { id: 'nyura', name: 'Нюра «Марка»', x: 646, z: -41.5, yaw: 0, town: 'izdelie' as const, talk: true,
+  { id: 'nyura', name: 'Нюра «Марка»', x: 772, z: -41.5, yaw: 0, town: 'izdelie' as const, talk: true,
     pockets: { prewar_letter: 1, caps: 14 },
     look: L('f', 1, 'Hair_Long', '#5e3c22', '#325270', '#d9caa0', { mood: 'smile', height: 0.95, build: 0.45, dirt: 0.3 }) },
-  { id: 'kirill', name: 'Кирилл', x: 624, z: -38.2, yaw: 0, town: 'izdelie' as const, talk: true,
+  { id: 'kirill', name: 'Кирилл', x: 750, z: -38.2, yaw: 0, town: 'izdelie' as const, talk: true,
     look: L('m', 1, 'Hair_Buzzed', '#4d3622', '#52624a', '#b6a880', { mood: 'calm', height: 0.86, build: 0.2, dirt: 0.55 }) },
 ];
 
 /** Особые точки взаимодействия в Изделии (бомба, колокол, люк «Солнца-2») */
 export const IZDELIE_INTERACT: Interactable[] = [
-  { id: 'bomb_izdelie', name: 'Осмотреть «Изделие № 7»', x: 624, z: -13.8, r: 2.4, hold: 1.5, stages: SURF_ST, place: true, town: 'izdelie' },
+  { id: 'bomb_izdelie', name: 'Осмотреть «Изделие № 7»', x: 750, z: -13.8, r: 2.4, hold: 1.5, stages: SURF_ST, place: true, town: 'izdelie' },
   { id: 'iz_bell', name: 'Ударить в колокол Сторожей Тишины', x: IZDELIE.bell[0], z: IZDELIE.bell[1], r: 2.0, hold: 1.2, stages: SURF_ST, place: true, town: 'izdelie' },
   { id: 'iz_hatch', name: 'Технический люк «Солнце-2»', x: IZDELIE.hatch[0], z: IZDELIE.hatch[1], r: 2.0, hold: 1.5, stages: SURF_ST, place: true, town: 'izdelie' },
 ];
 
 /** Контейнеры Изделия (кружка подаяний, сейф Варвары, склад шерифа и др.) */
 export const IZDELIE_CONTAINERS: Container[] = [
-  { id: 'iz_alms', name: 'Кружка подаяний часовни', x: 602.5, z: -16.4, items: { caps: 42, water: 1 }, owner: 'izdelie' },
-  { id: 'iz_varvara_safe', name: 'Сейф Варвары Кнут', x: 596.6, z: 7.6, items: { caps: 180, revolver44: 1, ammo44: 18, radaway: 1 }, owner: 'izdelie', lock: ['Взлом', 40] },
-  { id: 'iz_sheriff_stash', name: 'Склад шерифа Лаптева', x: 650.4, z: 6.8, items: { ammo556: 40, shell12: 16, stim: 2, radshield: 2, caps: 75 }, owner: 'izdelie', lock: ['Взлом', 35], key: 'laptev_key' },
-  { id: 'iz_yolka_box', name: 'Ящик с запчастями Ёлки', x: 649.8, z: -15.2, items: { elec: 3, copper: 4, screw: 6, pins: 3 }, owner: 'izdelie' },
-  { id: 'iz_pyl_box', name: 'Задник лавки Пыля', x: 600.0, z: -42.4, items: { tape_spool: 1, clock: 2, tube_radio: 1, caps: 55 }, owner: 'izdelie', lock: ['Взлом', 25] },
-  { id: 'iz_post_box', name: 'Мешки старой почты', x: 648.0, z: -42.2, items: { prewar_letter: 1, cloth: 3, caps: 18 }, owner: 'izdelie' },
+  { id: 'iz_alms', name: 'Кружка подаяний часовни', x: 728.5, z: -16.4, items: { caps: 42, water: 1 }, owner: 'izdelie' },
+  { id: 'iz_varvara_safe', name: 'Сейф Варвары Кнут', x: 722.6, z: 7.6, items: { caps: 180, revolver44: 1, ammo44: 18, radaway: 1 }, owner: 'izdelie', lock: ['Взлом', 40] },
+  { id: 'iz_sheriff_stash', name: 'Склад шерифа Лаптева', x: 776.4, z: 6.8, items: { ammo556: 40, shell12: 16, stim: 2, radshield: 2, caps: 75 }, owner: 'izdelie', lock: ['Взлом', 35], key: 'laptev_key' },
+  { id: 'iz_yolka_box', name: 'Ящик с запчастями Ёлки', x: 775.8, z: -15.2, items: { elec: 3, copper: 4, screw: 6, pins: 3 }, owner: 'izdelie' },
+  { id: 'iz_pyl_box', name: 'Задник лавки Пыля', x: 726, z: -42.4, items: { tape_spool: 1, clock: 2, tube_radio: 1, caps: 55 }, owner: 'izdelie', lock: ['Взлом', 25] },
+  { id: 'iz_post_box', name: 'Мешки старой почты', x: 774, z: -42.2, items: { prewar_letter: 1, cloth: 3, caps: 18 }, owner: 'izdelie' },
 ];
 
 /** Ополчение Изделия */
 export const IZDELIE_GUARDS: { id: string; type: string; at: [number, number][]; respawn: number; town: 'izdelie' } = {
   id: 'izdelie_guard',
   type: 'militia',
-  at: [[620, 16.5], [628, 16.5], [640, 1]],
+  at: [[746, 16.5], [754, 16.5], [766, 1]],
   respawn: 600,
   town: 'izdelie',
 };

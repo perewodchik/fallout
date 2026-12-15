@@ -62,7 +62,7 @@ export interface EnemyGun { dmg: number; rate: number; near: number; far: number
   burst?: number
   /** Снайпер: прежде чем выстрелить, столько секунд целится (видно блик) — можно успеть в укрытие */
   aimT?: number }
-export interface EnemyDef { id: string; name: string; level: number; hp: number; dt: number; speed: number; reach: number; windup: number; cooldown: number; dmg: number; xp: number; aggro: number
+export interface EnemyDef { /** в силовой броне (вид) */ power?: 'molot' | 'vityaz'; id: string; name: string; level: number; hp: number; dt: number; speed: number; reach: number; windup: number; cooldown: number; dmg: number; xp: number; aggro: number
   gun?: EnemyGun; human?: boolean
   /** Машина (турель, робот): своя модель, без лута-сумки с человека; static — не ходит; civil — довоенный гражданский робот */
   robot?: boolean; static?: boolean; civil?: boolean
@@ -143,6 +143,9 @@ export const ENEMIES: Record<string, EnemyDef> = {
   // Стрелок на вышке Колеса: стоит на площадке 3,2 м, бьёт издалека, целится 1,4 с
   raider_tower: { id: 'raider_tower', name: 'Рейдер на вышке', level: 5, hp: 45, dt: 1, speed: 0, reach: 0, windup: 0, cooldown: 1, dmg: 0, xp: 55, aggro: 45, human: true, static: true,
     gun: { dmg: 22, rate: 0.35, near: 0, far: 45, acc: 0.58, aimT: 1.4 }, weapon: 'hunting', mask: true, fly: 3.2 },
+  // Паладин Ордена: в «Молоте», мирный, пока не тронут форт
+  paladin: { id: 'paladin', name: 'Паладин Ордена', level: 9, hp: 340, dt: 9, speed: 2.7, reach: 1.5, windup: 0.5, cooldown: 1.3, dmg: 30, xp: 120, aggro: 40, human: true,
+    gun: { dmg: 9, rate: 0.8, near: 8, far: 26, acc: 0.55, burst: 4 }, weapon: 'rifle', power: 'molot' },
   // Король Покрышек: главарь Колеса — дробовик, броня из покрышек (DT 6), ключ от сундука на шее
   tireking: { id: 'tireking', name: 'Король Покрышек', level: 9, hp: 600, dt: 6, speed: 2.7, reach: 1.5, windup: 0.5, cooldown: 1.3, dmg: 34, xp: 350, aggro: 40, human: true,
     gun: { dmg: 8, rate: 0.8, near: 3.5, far: 11, acc: 0.6, pellets: 7 }, weapon: 'shotgun', mask: true },

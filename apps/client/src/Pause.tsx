@@ -1,18 +1,18 @@
 // Пауза (Esc или мышь отпущена): продолжить, настройки экрана и звука, управление, выход. Мир не останавливается — игра сетевая.
 import { useEffect, useState } from 'react';
 import { PS } from '@db/shared';
-import { net } from './net';
+import { medOpen, net } from './net';
 import { useUI } from './store';
 import { look } from './input';
 import { volume, setVolume, sfx } from './sfx';
 import { TUBES, tube, setTube } from './settings';
 
 /** Открыто другое окно (диалог, взлом, торговля, итоги, мини-игры M6.5, убежища) — пауза не нужна */
-export const modalOpen = () => !!net.panel || (!!net.dlg.node && net.dlg.speaker === net.id) || (net.hack.open && net.hack.hacker === net.id) || (net.pick.open && net.pick.picker === net.id) || net.defuse.open || net.power.open || net.blowVote.open || !!net.court?.open || !!net.mail?.open || !!net.ark?.open || !!net.homes?.openPanel || !!net.union?.openTab || !!net.vaults?.panel || !!net.quest.done;
+export const modalOpen = () => !!net.panel || (!!net.dlg.node && net.dlg.speaker === net.id) || (net.hack.open && net.hack.hacker === net.id) || (net.pick.open && net.pick.picker === net.id) || net.defuse.open || net.power.open || net.blowVote.open || !!net.court?.open || !!net.mail?.open || !!net.ark?.open || !!net.homes?.openPanel || !!net.union?.openTab || medOpen(net.mednogorsk) || !!net.vaults?.panel || !!net.quest.done;
 
 const KEYS: [string, string][] = [
   ['W A S D', 'ходьба; Shift — бег, Space — прыжок, Ctrl или C — присесть'], ['ЛКМ', 'огонь, без ствола — удар'], ['ПКМ', 'прицел'], ['F', 'пинок: отбрасывает и оглушает'], ['X', 'убрать или достать ствол'],
-  ['E', 'действие, обыскать; держать — поднять раненого'], ['E E', 'взять раненого на плечо, положить'], ['Q', 'Прицел-Пульс'], ['G', 'граната: держать — дальше'], ['R', 'перезарядка'],
+  ['E', 'действие, обыскать; держать — поднять раненого'], ['Z', 'взять всё из ящика, не открывая'], ['J', 'выйти из силовой брони'], ['E E', 'взять раненого на плечо, положить'], ['Q', 'Прицел-Пульс'], ['G', 'граната: держать — дальше'], ['R', 'перезарядка'],
   ['1 … 8', 'быстрые слоты, назначаются в браслете'], ['Колесо', 'сменить ствол'], ['Tab', 'браслет «Пульс-3»'], ['V', 'вид от 1-го или 3-го лица'], ['N', 'радио'], ['F3', 'сеть'], ['Enter', 'написать отряду или Клоду: «за мной», «стой», «стреляй», «обыщи», «поставь вышку» — и просто поговорить'], ['Y', 'держать — сказать Клоду голосом (Chrome, Edge)'],
 ];
 

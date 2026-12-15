@@ -113,7 +113,7 @@ function Enemy({ id }: { id: number }) {
   const type = net.enemies.get(id)?.type ?? 'ghoul', human = !!ENEMIES[type]?.human;
   const look = useMemo((): Look => human ? { ...humanLook(id, type), mood: 'stern', gait: (['plain', 'swagger', 'plain', 'tired', 'swagger'] as const)[id % 5] } : ghoulLook(id), [id, type, human]);
   // люди — со своим стволом в руках (обрез, автомат, винтовка…), стрелки-рейдеры — в противогазе; с дубинкой — без ствола
-  const extra = useMemo(() => !human ? GHOUL : type === 'raiderb' || type === 'guardb' ? MELEE : { weapon: ENEMIES[type]?.weapon ?? 'pistol10', mask: !!ENEMIES[type]?.mask, bracelet: false }, [human, type]);
+  const extra = useMemo(() => !human ? GHOUL : type === 'raiderb' || type === 'guardb' ? MELEE : { weapon: ENEMIES[type]?.weapon ?? 'pistol10', mask: !!ENEMIES[type]?.mask, bracelet: false, power: ENEMIES[type]?.power }, [human, type]);
   const ch = useCharacter(look, 'idle', extra);
   const shotAt = useRef(0), lastHit = useRef<(Impulse & { at: number }) | null>(null), vel = useRef<[number, number]>([0, 0]);
   const last = useRef<{ x: number; z: number } | null>(null), speed = useRef(0);

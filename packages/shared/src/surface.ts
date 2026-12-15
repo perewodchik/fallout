@@ -2,19 +2,21 @@
 // шоссе №7 и хаб Ржавый Брод на мосту через реку Медянку. Мир один — поверхность сдвинута по X (500 ± 100), см. levelAt.
 // Здесь только геометрия столкновений и точки; вид — apps/client/src/Surface.tsx. Описание — docs/locations/rustford.md, docs/missions/m02-first-light.md
 import type { Box, BoxKind } from './world.ts';
-import { PLACE_BOXES, PLACE_REGIONS } from './places.ts';
+import { HUTS, PLACE_BOXES, PLACE_REGIONS } from './places.ts';
 import { HILLS_BOXES } from './hills.ts';
+import { SCHOOL, SCHOOL_BOXES } from './legends/school.ts';
+import { ELEVATOR } from './legends/union.ts';
 
 const W = (x: number, z: number, w: number, d: number, kind: BoxKind = 'ruin', h = 3.2): Box => ({ x, z, w, d, h, kind });
 
 /** Границы долины: дальше — холмы (декор) */
-export const SURF = { x0: 280, x1: 880, z0: -158, z1: 172, cx: 580 };
+export const SURF = { x0: 262, x1: 1070, z0: -158, z1: 700, cx: 666, cz: 271 };
 /** Выход из пещеры (юг долины) — точки появления отряда, лицом на север */
 export const SURF_SPAWN: [number, number][] = [[498.6, 158], [501.4, 158], [498.6, 160.4], [501.4, 160.4]];
 /** Обзорная площадка над долиной: здесь браслет находит карту */
 export const OVERLOOK: [number, number] = [500, 138];
 /** Шоссе №7 — ломаная (для вида и случайных событий «на дороге») */
-export const ROAD: [number, number][] = [[512, 172], [516, 130], [513, 95], [508, 40], [503, -20], [500, -62]];
+export const ROAD: [number, number][] = [[600, 700], [592, 610], [584, 520], [572, 430], [556, 340], [545, 270], [534, 205], [525, 162], [516, 130], [513, 95], [508, 40], [503, -20], [500, -62]];
 /** Ближайшая точка шоссе и расстояние до него */
 export function roadDist(x: number, z: number): number {
   let best = Infinity;
@@ -74,14 +76,21 @@ export const GATE_BOX: Box = { x: 500, z: -63, w: 12, d: 0.8, h: 3.4, kind: 'bou
 /** Салун «Ржавый Якорь» в северном конце моста */
 export const SALOON = { x0: 493, x1: 507, z0: -146, z1: -130 };
 
+/** Полы: дома пригорода, постройки мест, плац форта, школа, площадь Поста № 3 — здесь не растёт трава */
+const FLOORS: [number, number, number, number][] = [
+  ...HOUSES.map(h => [h.x - HOUSE_HALF, h.z - HOUSE_HALF, h.x + HOUSE_HALF, h.z + HOUSE_HALF] as [number, number, number, number]), ...HUTS.map(h => [h.x - h.w / 2, h.z - h.d / 2, h.x + h.w / 2, h.z + h.d / 2] as [number, number, number, number]),
+  [494, 361, 530, 392], [SCHOOL.x0, SCHOOL.z0, SCHOOL.x1, SCHOOL.z1 + 3], [ELEVATOR.x0, ELEVATOR.z0 + 4, ELEVATOR.x1, ELEVATOR.z1],
+];
+export const indoors = (x: number, z: number) => FLOORS.some(f => x > f[0] && x < f[2] && z > f[1] && z < f[3]);
+
 export const SURFACE_BOXES: Box[] = [
   // границы долины (невидимые) и скалы у выхода из пещеры
   W(SURF.cx, SURF.z1, SURF.x1 - SURF.x0, 1, 'bound', 6), W(SURF.cx, SURF.z0, SURF.x1 - SURF.x0, 1, 'bound', 6),
   W(SURF.x0, (SURF.z0 + SURF.z1) / 2, 1, SURF.z1 - SURF.z0, 'bound', 6), W(SURF.x1, (SURF.z0 + SURF.z1) / 2, 1, SURF.z1 - SURF.z0, 'bound', 6),
   // места пустоши за долиной (places.ts): деревня, город, логово рейдеров, трейлеры, дирижабль, застава, хутор
-  ...PLACE_BOXES,
-  W(492.5, 166, 7, 9, 'rock', 7), W(507.5, 166, 7, 9, 'rock', 7), W(500, 170.5, 10, 2, 'rock', 7),
-  W(486, 150, 4, 3, 'rock', 1.6), W(517, 142, 3, 2.4, 'rock', 1.1), W(476, 128, 5, 3.4, 'rock', 2.4), W(526, 112, 4, 4, 'rock', 2.2),
+  ...PLACE_BOXES, ...SCHOOL_BOXES,
+  W(492.5, 166, 7, 9, 'rock', 7), W(507.5, 166, 7, 9, 'rock', 7), W(500, 170.5, 10, 2, 'rock', 7), W(500, 179, 32, 13, 'rock', 11), W(500, 181, 23, 20, 'rock', 11),   // гора над убежищем: обходится кругом
+  W(486, 150, 4, 3, 'rock', 1.6), W(508, 145, 3, 2.4, 'rock', 1.1), W(476, 128, 5, 3.4, 'rock', 2.4), W(526, 112, 4, 4, 'rock', 2.2),
   // пригород: дома и мебель внутри (укрытия)
   ...HOUSES.flatMap(house),
   W(487, 113.6, 2.2, 1.0, 'bed', 0.55), W(493.6, 113.2, 1.2, 1.6, 'locker', 2), W(486.5, 106.8, 1.4, 0.6, 'desk', 0.85),   // дом №17

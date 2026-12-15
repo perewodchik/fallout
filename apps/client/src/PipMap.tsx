@@ -1,7 +1,8 @@
 // Карта браслета: три уровня убежища и пустошь. Рисуется из тех же столкновений, что и мир (WORLD.boxes), — не разойдётся с уровнем.
 // Тянуть — мышью или пальцем, масштаб — колесо, щипок или кнопки. Стрелка — вы, цветные — напарники, ромб — цель.
 import { useEffect, useRef, useState } from 'react';
-import { ROOMS2, ROOMS3, WORLD, SURF, ROAD, PATHS, RIVER, DECK, HOUSES, PLACES, PS, ES, levelAt, type Box } from '@db/shared';
+import { PATROL, ROOMS2, ROOMS3, WORLD, SURF, ROAD, PATHS, RIVER, DECK, HOUSES, PLACES, PS, ES, levelAt, type Box } from '@db/shared';
+import { VOICE_TAPES, ZOTOV_JOURNALS } from '../../../packages/shared/src/legends/tapes.ts';
 import { net } from './net';
 import { phosphor } from './settings';
 import { goals } from './Compass';
@@ -14,8 +15,9 @@ const VIEWS: Record<Lv, View> = {
   3: { name: 'Уровень 3 · технический', x0: 64, x1: 112, z0: -11, z1: 47, labels: [['ТИР', 94, -2], ['СЕРВЕРНАЯ', 76, 8.6], ['ТОННЕЛЬ', 91, 8.9], ['ЛЕСТНИЦА', 105.6, 10], ['САНПРОПУСКНИК', 94, 14.6], ['РЕАКТОР', 94, 24.2], ['ПОДЪЁМНИК', 104, 43]] },
   6: { name: 'Убежище 156', x0: 1098, x1: 1347, z0: -14, z1: 17, labels: [['ТРУБА', 1115, 0], ['АРХИВ', 1136.5, 0], ['КАБИНЕТ', 1148, 0], ['РУБКА', 1148, 8], ['АТРИУМ', 1168, 0], ['ПОСТ', 1188, 0], ['ШЛЮЗ', 1199, 0],
     ...[...ROOMS2, ...ROOMS3].map((r): [string, number, number] => [r.name.split(' · ')[0].toUpperCase(), (r.x0 + r.x1) / 2, r.side === 'n' ? r.z / 2 - 1 : r.z / 2 + 1]), ['ЖИЛОЙ ЯРУС', 1252, 0], ['ТЕХЯРУС', 1325, 0]] },
-  4: { name: 'Пустошь', ...SURF, labels: [['ШОССЕ №7', 519, 20], ['СОЛНЕЧНЫЕ ХОЛМЫ', 455, 95], ['РЖАВЫЙ БРОД', 500, -106], ['р. МЕДЯНКА', 390, -106], ['р. МЕДЯНКА', 640, -106], ['УБЕЖИЩЕ 67', 500, 166]] },
+  4: { name: 'Пустошь', ...SURF, labels: [['ШОССЕ №7', 519, 20], ['СОЛНЕЧНЫЕ ХОЛМЫ', 455, 95], ['РЖАВЫЙ БРОД', 500, -106], ['р. МЕДЯНКА', 390, -106], ['р. МЕДЯНКА', 640, -106], ['УБЕЖИЩЕ 67', 500, 166], ['ШОССЕ №7', 600, 470], ['ВОСТОЧНОЕ ШОССЕ', 660, 34], ['ЮЖНАЯ ДОРОГА', 720, 420], ['ЗАПАДНАЯ ДОРОГА', 470, 322], ['р. МЕДЯНКА', 890, -106]] },
 };
+const HIDDEN = [...VOICE_TAPES, ...ZOTOV_JOURNALS].filter(t => t.x !== undefined && levelAt(t.x) === 4).map(t => ({ id: t.id, x: t.x, z: t.z, title: 'title' in t ? t.title : 'Дневник Зотова' }));
 const SKIP = new Set(['bound', 'water']), THICK = new Set(['wall', 'ruin', 'hut', 'rock', 'tyres', 'container', 'hull', 'frame']);
 
 export function PipMap() {
@@ -41,7 +43,7 @@ export function PipMap() {
       for (let x = Math.ceil(v.x0 / step) * step; x <= v.x1; x += step) { g.moveTo(X(x), Z(v.z0)); g.lineTo(X(x), Z(v.z1)); } for (let z = Math.ceil(v.z0 / step) * step; z <= v.z1; z += step) { g.moveTo(X(v.x0), Z(z)); g.lineTo(X(v.x1), Z(z)); } g.stroke();
       const line = (p: [number, number][], w: number) => { g.lineWidth = w; g.beginPath(); p.forEach(([x, z], i) => i ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z))); g.stroke(); };
       if (lv === 4) {
-        g.globalAlpha = 0.16; g.fillRect(X(SURF.x0), Z(RIVER.z0), (SURF.x1 - SURF.x0) * o.k, (RIVER.z1 - RIVER.z0) * o.k); g.globalAlpha = 0.35; for (let i = 0; i < 26; i++) { const x = SURF.x0 + 14 + i * 23, z = RIVER.z0 + 12 + (i * 37 % 60); line([[x, z], [x + 4, z - 1.5], [x + 8, z], [x + 12, z - 1.5]], 1); }
+        g.globalAlpha = 0.16; g.fillRect(X(SURF.x0), Z(RIVER.z0), (SURF.x1 - SURF.x0) * o.k, (RIVER.z1 - RIVER.z0) * o.k); g.globalAlpha = 0.35; for (let i = 0; i < 34; i++) { const x = SURF.x0 + 14 + i * 23, z = RIVER.z0 + 12 + (i * 37 % 60); line([[x, z], [x + 4, z - 1.5], [x + 8, z], [x + 12, z - 1.5]], 1); }
         g.globalAlpha = 1; g.fillStyle = '#03100a'; g.fillRect(X(DECK.x0), Z(RIVER.z0), (DECK.x1 - DECK.x0) * o.k, (RIVER.z1 - RIVER.z0) * o.k); g.fillStyle = col; g.globalAlpha = 0.6; g.lineWidth = 1.5; g.strokeRect(X(DECK.x0), Z(RIVER.z0), (DECK.x1 - DECK.x0) * o.k, (RIVER.z1 - RIVER.z0) * o.k);
         g.globalAlpha = 0.4; line(ROAD, Math.max(3, 8 * o.k)); g.globalAlpha = 0.28; for (const p of PATHS) line(p, Math.max(1.5, 4 * o.k)); g.globalAlpha = 0.5; g.lineWidth = 1.5; g.strokeRect(X(v.x0), Z(v.z0), (v.x1 - v.x0) * o.k, (v.z1 - v.z0) * o.k);
         for (const p of PLACES) { g.globalAlpha = 0.5; g.setLineDash([4, 5]); g.beginPath(); g.arc(X(p.x), Z(p.z), p.r * o.k, 0, 7); g.stroke(); g.setLineDash([]); }
@@ -54,6 +56,8 @@ export function PipMap() {
       const text = (s: string, x: number, z: number, px = 12, a = 0.95) => { g.globalAlpha = a; g.font = `700 ${px}px Iosevka, monospace`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 4; g.strokeStyle = '#020a06'; g.strokeText(s, X(x), Z(z)); g.fillText(s, X(x), Z(z)); g.strokeStyle = col; };
       for (const [s, x, z] of v.labels) text(s, x, z, lv === 4 ? 11 : Math.max(10, Math.min(14, o.k * 0.8)), lv === 4 ? 0.7 : 0.95);
       if (lv === 4) for (const p of PLACES) text(p.name.toUpperCase(), p.x, p.z, 12);
+      // Алтын-бунтарь с Евсеем отметили ненайденные плёнки и дневники
+      if (lv === 4 && net.legends.flags.altyn_persona === 'rebel') for (const t of HIDDEN) { if (net.legends.tapes.found.includes(t.id) || net.legends.tapes.journals.includes(t.id)) continue; g.globalAlpha = 0.9; g.lineWidth = 1.5; g.strokeRect(X(t.x!) - 4, Z(t.z!) - 3, 8, 6); if (o.k > 1.6) text(t.title, t.x!, t.z! + 11 / o.k, 10, 0.8); }
       // сумки, машины, враги рядом, событие
       g.globalAlpha = 0.8; for (const [, x, z] of net.drops) if (levelAt(x) === lv) g.fillRect(X(x) - 2, Z(z) - 2, 4, 4);
       for (const k of net.cars.values()) if (lv === 4) { g.save(); g.translate(X(k.view.x), Z(k.view.z)); g.rotate(-k.view.yaw); g.strokeRect(-3, -5, 6, 10); g.restore(); }
@@ -62,6 +66,7 @@ export function PipMap() {
       // цели: ромб; за краем экрана — прижат к рамке
       const pulse = 1 + Math.sin(now / 260) * 0.18; g.globalAlpha = 1;
       for (const t of goals(lv)) { const x = Math.max(10, Math.min(W - 10, X(t.x))), z = Math.max(10, Math.min(H - 10, Z(t.z))), s = 7 * pulse; g.beginPath(); g.moveTo(x, z - s); g.lineTo(x + s, z); g.lineTo(x, z + s); g.lineTo(x - s, z); g.closePath(); g.fillStyle = '#020a06'; g.fill(); g.fillStyle = col; g.lineWidth = 2.5; g.stroke(); g.fillRect(x - 1.5, z - 1.5, 3, 3); }
+      if (lv === 4 && net.quest.flags.order_trial && !net.quest.flags.order_core) text('РАЗБИТЫЙ ДОЗОР', PATROL.x, PATROL.z + 16 / o.k, 11);
       // люди: стрелка по взгляду
       const man = (x: number, z: number, yaw: number, cl: string, big: boolean, down: boolean, name = '') => { if (levelAt(x) !== lv) return; const s = big ? 9 : 7; g.globalAlpha = 1; g.save(); g.translate(X(x), Z(z)); g.rotate(-yaw); g.fillStyle = cl; g.strokeStyle = '#020a06'; g.lineWidth = 2; g.beginPath(); if (down) { g.rect(-s * 0.6, -s * 0.6, s * 1.2, s * 1.2); } else { g.moveTo(0, -s); g.lineTo(s * 0.72, s * 0.8); g.lineTo(0, s * 0.35); g.lineTo(-s * 0.72, s * 0.8); } g.closePath(); g.stroke(); g.fill(); g.restore(); g.strokeStyle = g.fillStyle = col; if (name) text(name, x, z + 15 / o.k, 10); };
       for (const r of net.remotes.values()) { const p = net.roster.get(r.id); man(r.view.x, r.view.z, r.view.yaw, p?.color ?? col, false, r.view.state !== PS.Ok, p?.name); }

@@ -152,48 +152,48 @@ const SURF_ST = [S.light, S.raiders, S.ford, S.gate, S.ask, S.hub];
  * лавкой Пыля (z=-43.5..-36.5) и западной стеной (x=584), без единого пересечения с IZDELIE_HUTS.
  */
 export const SHOW_PAVILION = {
-  x: 595,
+  x: 721,
   z: -29,
   w: 14,
   d: 10,
   h: 4.4,
   door: 'e' as const,
   /** Крышная мачта с красной лампой «МЕДЬ-ТВ · 7 КАНАЛ» */
-  mast: [595, -29] as [number, number],
+  mast: [721, -29] as [number, number],
   /** Вход с верхнего кольца (восточная дверь) */
-  entrance: [602.4, -29] as [number, number],
+  entrance: [728.4, -29] as [number, number],
   /** Касса билетов (Пыль) */
-  kiosk: [600.6, -32.2] as [number, number],
+  kiosk: [726.6, -32.2] as [number, number],
   /** Окно ставок (Варвара) */
-  betWindow: [600.6, -25.8] as [number, number],
+  betWindow: [726.6, -25.8] as [number, number],
   /** Зрительный зал (манекены + жители) */
-  hall: [596.8, -29] as [number, number],
+  hall: [722.8, -29] as [number, number],
   /** Сцена */
-  stage: [591.2, -29] as [number, number],
+  stage: [717.2, -29] as [number, number],
   /** Ведущий Лев Улыбин */
-  host: [593.0, -29] as [number, number],
+  host: [719, -29] as [number, number],
   /** Кабины Раунда 1 и «Яма уныния» под ними */
-  boothA: [592.0, -32.0] as [number, number],
-  boothB: [592.0, -26.0] as [number, number],
-  pit: [592.0, -29.0] as [number, number],
+  boothA: [718, -32] as [number, number],
+  boothB: [718, -26] as [number, number],
+  pit: [718, -29] as [number, number],
   /** Колесо удачи/мутаторов */
-  wheel: [590.4, -29.0] as [number, number],
+  wheel: [716.4, -29] as [number, number],
   /** Три двери супер-игры */
   doors: [
-    [588.8, -31.8] as [number, number],
-    [588.8, -29.0] as [number, number],
-    [588.8, -26.2] as [number, number],
+    [714.8, -31.8] as [number, number],
+    [714.8, -29] as [number, number],
+    [714.8, -26.2] as [number, number],
   ],
   /** Аппаратная (журнал ведущего, Наука 50) */
-  controlRoom: [590.6, -33.2] as [number, number],
+  controlRoom: [716.6, -33.2] as [number, number],
   /** Склад призов (сейф, Взлом 75) */
-  prizeSafe: [590.6, -24.8] as [number, number],
+  prizeSafe: [716.6, -24.8] as [number, number],
   /** Площадка гаража павильона («Метеор-77» под брезентом до финала 2077) */
-  garageSpot: [605.8, -29.0] as [number, number],
+  garageSpot: [731.8, -29] as [number, number],
   /** Телевизор в баре «Последний звонок» (x=600, z=4) */
-  barTv: [599.2, 7.2] as [number, number],
+  barTv: [725.2, 7.2] as [number, number],
   /** Доска славы / позора в баре «Последний звонок» */
-  barBoard: [603.4, 7.6] as [number, number],
+  barBoard: [729.4, 7.6] as [number, number],
 };
 
 /** Постройка павильона для включения в HUTS / IZDELIE_HUTS (places.ts) */

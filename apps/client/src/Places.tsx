@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { PLACE_BOXES, HUTS, TOWNS, WHEEL, GORA, VOICE_TAPES, ZOTOV_JOURNALS, placeAt, wantedFlag, levelAt, type Box, type CarType, type Town } from '@db/shared';
+import { FORT, PLACE_BOXES, HUTS, TOWNS, WHEEL, GORA, VOICE_TAPES, ZOTOV_JOURNALS, placeAt, wantedFlag, levelAt, floorAt, type Box, type CarType, type Town } from '@db/shared';
 import { net } from './net';
 import { meterBox, pbr } from './pbr';
 import { carModel } from './carModels';
@@ -15,11 +15,16 @@ import { IzdelieBomb, IzdelieLandmarks, WagonGate } from './Izdelie';
 import { LuckyShow3D } from './LuckyShow';
 import { QuestsP46Props3D } from './QuestsP46';
 import { Mednogorsk3D } from './MednogorskWorld';
+import { Points } from './Points';
 import { HomesInteriors3D } from './HomesInteriors';
+import { Arsenal } from './Arsenal';
 import { UnionElevator3D } from './UnionElevator';
+import { UnionYard } from './UnionYard';
 import { ZavtraHorizon3D } from './ZavtraCity';
 import { VaultsSurface3D } from './VaultsExtra';
 
+/** Форт Ордена рисует Arsenal.tsx */
+const inFort = (b: Box) => b.x > FORT.x0 - 2 && b.x < FORT.x1 + 2 && b.z > FORT.z0 - 2 && b.z < FORT.z1 + 2;
 const PLACE_SET = new Set<Box>(PLACE_BOXES);
 /** Коробки мест рисуются здесь, а не в SurfaceBoxes */
 export const isPlaceBox = (b: Box) => PLACE_SET.has(b);
@@ -272,7 +277,7 @@ function Tower({ b }: { b: Box }) {
 
 // ——— крыши и полы построек: крыша на две трети, как у домов пригорода (камера видит, что внутри) ———
 function Roofs() {
-  return <>{HUTS.map(h => {
+  return <>{HUTS.filter(h => h.town !== 'arsenal').map(h => {
     const scrap = h.kind === 'scrap', hull = h.kind === 'hull';
     const along = h.door === 'n' || h.door === 's', cut = 0.34, off = (h.door === 'n' ? 1 : h.door === 's' ? -1 : h.door === 'w' ? 1 : -1) * cut / 2;
     const rw = along ? h.w + 0.6 : (h.w + 0.6) * (1 - cut), rd = along ? (h.d + 0.6) * (1 - cut) : h.d + 0.6;
@@ -293,7 +298,7 @@ function Gates() {
   return (
     <>
       {/* Сухой Ключ: указатель у въезда с востока */}
-      <group position={[366, 0, 107.5]}>
+      <group position={[366, 0, 377.5]}>
         {[-1, 1].map(s => <mesh key={s} position={[0, 1.4, s * 1.6]} material={MAT.planks()} castShadow><boxGeometry args={[0.14, 2.8, 0.14]} /></mesh>)}
         <Sign text="СУХОЙ КЛЮЧ" sub="живём тихо · не воруй" pos={[0.08, 2.4, 0]} rot={Math.PI / 2} w={3.6} color="#2a1a0a" bg="#d8c9a0" />
       </group>
@@ -312,17 +317,17 @@ function Gates() {
         {[-1, 1].map(s => <mesh key={`l${s}`} position={[i ? 0.3 : -0.3, 4.2, s * 3.6]} material={GLOW}><sphereGeometry args={[0.12, 8, 6]} /></mesh>)}
       </group>)}
       {/* вывески построек и прилавков */}
-      <Sign text="ШЕСТЕРЁНКА" sub="бар · ночлег" pos={[785, 2.9, 71.3]} rot={Math.PI} w={3.6} color="#e8b83a" />
-      <Sign text="МЕДПУНКТ" pos={[750, 2.5, 71.8]} rot={Math.PI} w={2.4} color="#b8322a" bg="#e8e0d0" />
-      <Sign text="ГОЛОВА" sub="приём по делу" pos={[812, 2.6, 75.8]} rot={Math.PI} w={2.2} color="#1b3a73" bg="#e8dcc0" />
-      <Sign text="РЕМОНТ" pos={[745, 2.2, 52.9]} w={1.8} />
-      <Sign text="СТАРЬЁ" pos={[760, 2.2, 52.9]} w={1.8} />
-      <Sign text="ПРИПАСЫ" pos={[775, 2.2, 52.9]} w={1.8} />
-      <Sign text="ОВОЩИ · ВОДА" pos={[352, 2.2, 107.2]} w={2.2} color="#2a1a0a" bg="#d8c9a0" />
-      <Sign text="ИЗБА СТАРОСТЫ" pos={[335, 2.7, 119.8]} rot={Math.PI} w={2.4} color="#2a1a0a" bg="#d8c9a0" />
-      <Sign text="МЁД" sub="Хутор Ефима" pos={[844.4, 1.9, 140]} rot={-Math.PI / 2} w={1.8} color="#2a1a0a" bg="#e8c860" />
-      <Sign text="ТИХАЯ ГАВАНЬ" sub="стучи, не входи" pos={[681, 2.2, 127]} rot={Math.PI} w={3} color="#4a8a8a" bg="rgba(14,20,20,.92)" />
-      <Sign text="ПРОЕЗД — 20 КРЫШЕК" sub="Застава Хмыря" pos={[652.6, 2.4, 48]} rot={-Math.PI / 2} w={3.4} color="#e85a2a" bg="rgba(20,10,6,.95)" />
+      <Sign text="ШЕСТЕРЁНКА" sub="бар · ночлег" pos={[965, 2.9, 71.3]} rot={Math.PI} w={3.6} color="#e8b83a" />
+      <Sign text="МЕДПУНКТ" pos={[930, 2.5, 71.8]} rot={Math.PI} w={2.4} color="#b8322a" bg="#e8e0d0" />
+      <Sign text="ГОЛОВА" sub="приём по делу" pos={[992, 2.6, 75.8]} rot={Math.PI} w={2.2} color="#1b3a73" bg="#e8dcc0" />
+      <Sign text="РЕМОНТ" pos={[925, 2.2, 52.9]} w={1.8} />
+      <Sign text="СТАРЬЁ" pos={[940, 2.2, 52.9]} w={1.8} />
+      <Sign text="ПРИПАСЫ" pos={[955, 2.2, 52.9]} w={1.8} />
+      <Sign text="ОВОЩИ · ВОДА" pos={[352, 2.2, 377.2]} w={2.2} color="#2a1a0a" bg="#d8c9a0" />
+      <Sign text="ИЗБА СТАРОСТЫ" pos={[335, 2.7, 389.8]} rot={Math.PI} w={2.4} color="#2a1a0a" bg="#d8c9a0" />
+      <Sign text="МЁД" sub="Хутор Ефима" pos={[984.4, 1.9, 530]} rot={-Math.PI / 2} w={1.8} color="#2a1a0a" bg="#e8c860" />
+      <Sign text="ТИХАЯ ГАВАНЬ" sub="стучи, не входи" pos={[820, 2.2, 317]} rot={Math.PI} w={3} color="#4a8a8a" bg="rgba(14,20,20,.92)" />
+      <Sign text="ПРОЕЗД — 20 КРЫШЕК" sub="Застава Хмыря" pos={[828.6, 2.4, 48]} rot={-Math.PI / 2} w={3.4} color="#e85a2a" bg="rgba(20,10,6,.95)" />
     </>
   );
 }
@@ -332,28 +337,28 @@ function Props() {
   const L = useMemo(() => {
     const r = rng(19), around = (x: number, z: number, n: number, rad: number): P[] => Array.from({ length: n }, () => [x + (r() - 0.5) * rad, z + (r() - 0.5) * rad, r() * 6.3, 0.9 + r() * 0.2]);
     return {
-      barrels: [[330, 95.5, 0, 1], [286, 103.5, 0, 1], [741, 49, 0, 1], [778, 49.5, 0.6, 1], [800, 46, 0, 1], [824, 55, 0, 1], [348, -24, 0, 1], [330, 23, 0, 1], [660, 46, 0, 1], [799, -21, 0, 1], [694, 128, 0, 1]] as P[],
-      fireBarrels: [[330, 0, 0, 1], [770, 66, 0, 1], [676, 144, 0, 1]] as P[],
-      crates: [...around(342, 12, 3, 4), ...around(790, 44, 3, 3), [282, 102, 0.3, 1], [800, -28, 0.2, 1], [826, -48, 1, 1]] as P[],
-      milCrates: [[346, -11, 0.4, 1], [320, 6, 1.1, 1], [669, 40, 0.3, 1], [803, -30, 0.2, 1]] as P[],
-      jerry: [[343.6, 10, 0, 1], [741.6, 53.6, 0, 1], [661, 50, 0.4, 1], [690, 141, 0, 1]] as P[],
-      generators: [[791, 67, Math.PI / 2, 1], [356, 26, 0, 1], [812, -20, 0, 1]] as P[],
-      propane: [[748, 54, 0, 1], [814, 86, 0, 1]] as P[],
-      tables: [[781, 81, 0, 1], [789, 81, 0, 1], [327, 116, 0.3, 1]] as P[],
-      picnic: [[675, 145, 0.5, 1]] as P[],
-      stools: [[783, 75.8, 0, 1], [786, 75.8, 0, 1], [788.5, 75.8, 0, 1]] as P[],
-      shelves: [[791, 80.4, Math.PI, 1], [747, 79.6, Math.PI, 1], [758, 79.6, Math.PI, 1]] as P[],
-      medical: [[752, 79.6, 0, 1], [748, 74, 0, 1]] as P[],
-      radio: [[814, 83.6, Math.PI, 1], [303, 4, 0, 1]] as P[],
-      lamps: [[331, 111, 0, 1], [756, 56.6, 0, 1], [796, 63.4, Math.PI, 1], [744, 66, 0, 1]] as P[],
-      sofa: [[308.5, 4.5, -Math.PI / 2, 1], [679, 147, 0.4, 1]] as P[],
-      armchair: [[810, 83, Math.PI, 1], [306, -4, -Math.PI / 2 + 0.3, 1]] as P[],
-      cabinets: [[808, 76.8, 0, 1], [339, 127.2, Math.PI, 1]] as P[],
-      rims: [...around(316, -2, 4, 8), ...around(808, 40, 4, 8)] as P[],
-      deadTrees: [[290, 120, 0.4, 1.2], [362, 140, 1.4, 1], [700, 120, 2.2, 1.1], [868, 120, 0.2, 1.1], [840, 160, 3, 1]] as P[],
-      boulders: [[675, 30, 0.4, 1.4], [690, 68, 1, 1.1], [870, 30, 2.1, 1.5], [784, -60, 1.4, 1.6]] as P[],
-      carts: [[772, 66, 0.6, 1], [669, 50, 1.2, 1]] as P[],
-      boxes: [...around(762, 55, 4, 3), ...around(684, 142, 3, 5)] as P[],
+      barrels: [[330, 365.5, 0, 1], [286, 373.5, 0, 1], [921, 49, 0, 1], [958, 49.5, 0.6, 1], [980, 46, 0, 1], [1004, 55, 0, 1], [348, -24, 0, 1], [330, 23, 0, 1], [836, 46, 0, 1], [989, 269, 0, 1], [833, 318, 0, 1]] as P[],
+      fireBarrels: [[330, 0, 0, 1], [950, 66, 0, 1], [815, 334, 0, 1]] as P[],
+      crates: [...around(342, 12, 3, 4), ...around(970, 44, 3, 3), [282, 372, 0.3, 1], [990, 262, 0.2, 1], [1016, 242, 1, 1]] as P[],
+      milCrates: [[346, -11, 0.4, 1], [320, 6, 1.1, 1], [845, 40, 0.3, 1], [993, 260, 0.2, 1]] as P[],
+      jerry: [[343.6, 10, 0, 1], [921.6, 53.6, 0, 1], [837, 50, 0.4, 1], [829, 331, 0, 1]] as P[],
+      generators: [[971, 67, Math.PI / 2, 1], [356, 26, 0, 1], [1002, 270, 0, 1]] as P[],
+      propane: [[928, 54, 0, 1], [994, 86, 0, 1]] as P[],
+      tables: [[961, 81, 0, 1], [969, 81, 0, 1], [327, 386, 0.3, 1]] as P[],
+      picnic: [[814, 335, 0.5, 1]] as P[],
+      stools: [[963, 75.8, 0, 1], [966, 75.8, 0, 1], [968.5, 75.8, 0, 1]] as P[],
+      shelves: [[971, 80.4, Math.PI, 1], [927, 79.6, Math.PI, 1], [938, 79.6, Math.PI, 1]] as P[],
+      medical: [[932, 79.6, 0, 1], [928, 74, 0, 1]] as P[],
+      radio: [[994, 83.6, Math.PI, 1], [303, 4, 0, 1]] as P[],
+      lamps: [[331, 381, 0, 1], [936, 56.6, 0, 1], [976, 63.4, Math.PI, 1], [924, 66, 0, 1]] as P[],
+      sofa: [[308.5, 4.5, -Math.PI / 2, 1], [818, 337, 0.4, 1]] as P[],
+      armchair: [[990, 83, Math.PI, 1], [306, -4, -Math.PI / 2 + 0.3, 1]] as P[],
+      cabinets: [[988, 76.8, 0, 1], [339, 397.2, Math.PI, 1]] as P[],
+      rims: [...around(316, -2, 4, 8), ...around(988, 40, 4, 8)] as P[],
+      deadTrees: [[290, 390, 0.4, 1.2], [362, 410, 1.4, 1], [839, 310, 2.2, 1.1], [1008, 510, 0.2, 1.1], [980, 550, 3, 1]] as P[],
+      boulders: [[851, 30, 0.4, 1.4], [866, 68, 1, 1.1], [1060, 160, 2.1, 1.5], [974, 230, 1.4, 1.6]] as P[],
+      carts: [[952, 66, 0.6, 1], [845, 50, 1.2, 1]] as P[],
+      boxes: [...around(942, 55, 4, 3), ...around(823, 332, 3, 5)] as P[],
     };
   }, []);
   return (
@@ -400,7 +405,7 @@ function FireGlow({ list }: { list: P[] }) {
 function Fields() {
   const { soil, sprouts } = useMemo(() => {
     const rows: THREE.Matrix4[] = [], sp: THREE.Matrix4[] = [], r = rng(3);
-    for (let z = 137; z < 150; z += 2.2) {
+    for (let z = 407; z < 420; z += 2.2) {
       rows.push(new THREE.Matrix4().compose(new THREE.Vector3(330, 0.08, z), new THREE.Quaternion(), new THREE.Vector3(54, 0.16, 1.1)));
       for (let x = 305; x < 356; x += 1.3 + r()) sp.push(new THREE.Matrix4().compose(new THREE.Vector3(x, 0.3, z + (r() - 0.5) * 0.3), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, r() * 6, 0)), new THREE.Vector3(1, 0.6 + r() * 0.8, 1)));
     }
@@ -418,7 +423,9 @@ export function Places() {
     <group name="places">
       <Tyres />
       <Wrecks />
-      {PLACE_BOXES.map((b, i) => <PBox key={i} b={b} i={i} />)}
+      {PLACE_BOXES.map((b, i) => inFort(b) || b.kind === 'prop' ? null : <PBox key={i} b={b} i={i} />)}
+      <Arsenal />
+      <Points />
       <Roofs />
       <Gates />
       <Props />
@@ -429,6 +436,7 @@ export function Places() {
       <Mednogorsk3D />
       <HomesInteriors3D />
       <UnionElevator3D />
+      <UnionYard />
       <ZavtraHorizon3D />
       <VaultsSurface3D />
       <VoicePickups />
@@ -446,18 +454,22 @@ function VoicePickups() {
   const foundT = net.legends.tapes.found, foundJ = net.legends.tapes.journals;
   const reelMat = useMemo(() => std({ color: '#d8a642', emissive: '#ffae2a', emissiveIntensity: 0.45, metalness: 0.5, roughness: 0.4 }), []);
   const bookMat = useMemo(() => std({ color: '#3b6486', emissive: '#3574a8', emissiveIntensity: 0.35, roughness: 0.7 }), []);
+  const tapeBox = useMemo(() => std({ color: '#6a5236', roughness: 0.85 }), []), tapeCase = useMemo(() => std({ color: '#3f5a5c', metalness: 0.3, roughness: 0.5 }), []);
   return (
     <group name="voice-pickups">
       {VOICE_TAPES.filter(t => t.x !== undefined && t.z !== undefined && !foundT.includes(t.id)).map(t => (
-        <group key={t.id} position={[t.x!, 0.14, t.z!]}>
-          <mesh material={std({ color: '#2b2824', roughness: 0.8 })} castShadow><boxGeometry args={[0.36, 0.08, 0.24]} /></mesh>
-          <mesh position={[-0.08, 0.05, 0]} material={reelMat}><cylinderGeometry args={[0.065, 0.065, 0.04, 12]} /></mesh>
-          <mesh position={[0.08, 0.05, 0]} material={reelMat}><cylinderGeometry args={[0.065, 0.065, 0.04, 12]} /></mesh>
+        <group key={t.id} position={[t.x!, floorAt(t.x!, t.z!), t.z!]} rotation-y={t.x! * 1.7}>
+          {/* переносной катушечный магнитофон на ящичке: корпус, ручка, две катушки, лампа записи */}
+          <mesh position-y={0.12} material={tapeBox} castShadow><boxGeometry args={[0.6, 0.24, 0.44]} /></mesh>
+          <mesh position-y={0.32} material={tapeCase} castShadow><boxGeometry args={[0.5, 0.16, 0.34]} /></mesh>
+          {[-0.12, 0.12].map(x => <mesh key={x} position={[x, 0.42, -0.02]} material={reelMat}><cylinderGeometry args={[0.1, 0.1, 0.03, 20]} /></mesh>)}
+          <mesh position={[0, 0.33, 0.18]} material={tapeBox}><boxGeometry args={[0.3, 0.07, 0.02]} /></mesh>
+          <mesh position={[0.2, 0.34, 0.18]} material={reelMat}><sphereGeometry args={[0.018, 10, 8]} /></mesh>
         </group>
       ))}
       {ZOTOV_JOURNALS.filter(j => !foundJ.includes(j.id)).map(j => (
-        <mesh key={j.id} position={[j.x, 0.08, j.z]} rotation={[0, j.num * 0.7, 0]} material={bookMat} castShadow>
-          <boxGeometry args={[0.28, 0.06, 0.36]} />
+        <mesh key={j.id} position={[j.x, floorAt(j.x, j.z) + 0.08, j.z]} rotation={[0, j.num * 0.7, 0]} material={bookMat} castShadow>
+          <boxGeometry args={[0.34, 0.09, 0.46]} />
         </mesh>
       ))}
     </group>

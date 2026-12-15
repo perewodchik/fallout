@@ -66,7 +66,7 @@ test('П3 L01 Путь А (дуэт): раздельная видимость п
   }
   assert.equal(r.legends.get('izdelie_bomb'), 'dead');
   assert.ok(a.inv.caps >= 300 && a.inv.steady_hand === 1 && a.inv.reactor_card === 1);
-  assert.equal(izdelieBombRad(624, -18, r.legends.get('izdelie_bomb')), 0);
+  assert.equal(izdelieBombRad(750, -18, r.legends.get('izdelie_bomb')), 0);
 });
 
 test('П3 L01 соло: видит провода и инструкцию с таймером ×0,5; 3 ошибки дают розыск', () => {
@@ -116,7 +116,7 @@ test('П3 L01 Путь Б: голосование дуэта (нет — отм�
   assert.equal(r.legends.get('witnesses_ally'), true);
   assert.ok(a.inv.caps >= 500 && a.inv.light_robe === 1);
   assert.ok(radResist(a.profile, { robe: true }) >= 0.6, 'Риза Света даёт +50% защиты от радиации');
-  assert.ok(izdelieBombRad(624, -18, 'blown') >= 10, 'стеклянная воронка сильно фонит');
+  assert.ok(izdelieBombRad(750, -18, 'blown') >= 10, 'стеклянная воронка сильно фонит');
 });
 
 test('П3 L01 Путь В: разводка питания «Солнце-2» (бюджет 10 МВт и порядок) → izdelie_bomb=sun', () => {
@@ -151,7 +151,7 @@ test('П3 L01 Путь Г: 10 игровых дней без решения → 
   const a = r.players.get('A');
   r.setWorldTime(10 * 60, 1);
   // Входим в Изделие → стартует 10-дневный таймер
-  a.s = { ...a.s, x: 624, z: 4 };
+  a.s = { ...a.s, x: 750, z: 4 };
   r.legends.step(r.worldDay, r.worldTime);
   assert.equal(r.legends.get('izdelie_bomb'), 'sleep');
 

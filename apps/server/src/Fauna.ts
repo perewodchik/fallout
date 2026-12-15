@@ -57,6 +57,11 @@ export const WILD: { id: string; type: string; at: [number, number][]; respawn: 
   { id: 'crab_e', type: 'crab', at: [[548, -61], [556, -63]], respawn: 300 },
   { id: 'deer', type: 'deer', at: [[562, 128], [566, 122], [558, 118]], respawn: 240 },
   { id: 'bats12', type: 'bat', at: [[424, 58], [428, 60], [431, 57]], respawn: 300 },
+  // юг и восток долины: между поселениями пустошь живая
+  { id: 'dogs_s', type: 'dog', at: [[470, 250], [474, 254], [467, 256]], respawn: 300 }, { id: 'dogs_e', type: 'dog', at: [[860, 300], [864, 296], [857, 304], [866, 305]], respawn: 300 }, { id: 'dogs_far', type: 'dog', at: [[640, 520], [645, 524], [637, 526]], respawn: 300 },
+  { id: 'deer_s', type: 'deer', at: [[640, 260], [646, 254], [636, 252]], respawn: 300 }, { id: 'deer_far', type: 'deer', at: [[930, 560], [936, 566], [926, 570]], respawn: 300 }, { id: 'deer_w', type: 'deer', at: [[440, 480], [446, 486]], respawn: 300 },
+  { id: 'bats_s', type: 'bat', at: [[690, 224], [694, 230]], respawn: 300 }, { id: 'ghoul_s', type: 'ghoul', at: [[466, 630], [460, 622], [471, 619]], respawn: 420 }, { id: 'ghoul_e', type: 'ghoul', at: [[882, 384], [876, 376]], respawn: 420 },
+  { id: 'raid_s', type: 'raider', at: [[596, 560], [579, 566]], respawn: 600 }, { id: 'raid_s2', type: 'raider_rifle', at: [[600, 572]], respawn: 600 },
   { id: 'bats16', type: 'bat', at: [[468, 56], [472, 58]], respawn: 300 },
   // заброшенный пост «Купол-Строй» у шоссе: машины всё ещё охраняют склад
   { id: 'kupol_t', type: 'turret2', at: [[561, -22]], respawn: 900 },

@@ -266,7 +266,7 @@ export class ZavtraController {
     }
     if (this.visitorsCount >= ZAVTRA.targetVisitors && !this.leg.get('z14_ready')) {
       this.leg.set('z14_ready', true);
-      this.room.giveXp(1500, 'Z12: Миллионный посетитель');
+      this.room.giveXp(1500, 'Миллионный посетитель');
       this.say('Директор', 'МИЛЛИОН! Миллион посетителей!! Товарищи… я столько лет гладил эту ленточку! Объявляю Торжественное открытие в Шаре Шпиля (60-й этаж)!');
     }
   }
@@ -1008,7 +1008,7 @@ export class ZavtraController {
       this.guide7.recruited = true;
       this.leg.set('guide7_companion', true);
       this.leg.set('zavtra_orbita_open', true);
-      this.room.giveXp(900, 'Z02: Экскурсия для бедных (Гид-7 завербован)');
+      this.room.giveXp(900, 'Экскурсия для бедных (Гид-7 завербован)');
       for (const pl of this.room.players.values()) this.room.give(pl, { zavtra_guidebook: 1 }, 'Гид-7');
       this.say('Гид-7', 'Экскурсия окончена! Это было по-настоящему! Принимайте меня в банду — я открою вам любую служебную дверь Выставки!');
     }
@@ -1055,7 +1055,7 @@ export class ZavtraController {
     if (!this.leg.get('zavtra_entered')) {
       this.leg.setMany({ zavtra_entered: true, zavtra_entry_route: route });
       this.addVisitors(Math.max(1, this.room.players.size), 'Новый посетитель');
-      this.room.giveXp(400, 'Z01: Входной билет в город «Завтра»');
+      this.room.giveXp(400, 'Входной билет в город «Завтра»');
       for (const pl of this.room.players.values()) this.giveChips(pl, 50, 'Приветственный бонус Выставки');
       this.say('Директор', `Товарищи посетители! Вы — ${this.visitorsCount.toLocaleString('ru-RU')}-й гость Выставки! Добро пожаловать в будущее!`);
     }
@@ -1095,7 +1095,7 @@ export class ZavtraController {
       this.say('Эраст Вольный', 'Подпись фальшивая — почерк моей бывшей актрисы! Долг аннулирован, а труппа ждёт вас на Z07.');
     }
     this.leg.cancel('zavtra_z03_collectors');
-    this.room.giveXp(1100, 'Z03: Колесо Обозрения');
+    this.room.giveXp(1100, 'Колесо Обозрения');
   }
 
   private cmdZ04Resolve(p: Player, msg: any) {
@@ -1106,7 +1106,7 @@ export class ZavtraController {
     if (this.leg.get('card_champion')) return;
     this.leg.setMany({ card_champion: path === 'band_win' ? true : 'family', zavtra_orbita_open: true });
     this.giveChips(p, path === 'band_win' ? 1500 : 800, 'Турнир «Секача» в «Орбите» (Z04)');
-    this.room.giveXp(1500, 'Z04: Секач по-крупному');
+    this.room.giveXp(1500, 'Секач по-крупному');
     this.say('Скарлетт «Сияние»', path === 'band_win'
       ? 'Двадцать лет никто не обыгрывал меня за этим столом… Что ж. Место в Совете арендаторов ваше. Выпьем.'
       : 'Отличная игра. Ваша семья получает кресло в Совете.');
@@ -1117,7 +1117,7 @@ export class ZavtraController {
     const path = String(msg.path ?? 'ally');
     const val = path === 'betray_nina' ? 'nina' : path === 'report_law' ? 'law' : path === 'own_racer' ? 'custom' : 'ally';
     this.leg.set('race_fixed', val);
-    this.room.giveXp(1000, 'Z05: Электроипподром');
+    this.room.giveXp(1000, 'Электроипподром');
     if (val === 'ally') {
       this.giveChips(p, 600, 'Ося Каплун (Z05)');
       this.leg.scheduleIn('zavtra_z05_income', 7, 0, { kind: 'zavtra_z05_income' });
@@ -1160,7 +1160,7 @@ export class ZavtraController {
       this.ringRobot.wonCup = false;
       this.leg.set('ring_robot_built', 'thrown');
       this.crowd.anger = Math.min(100, this.crowd.anger + 15);
-      this.room.giveXp(1400, 'Z06: Железный ринг (ставка Гвоздя)');
+      this.room.giveXp(1400, 'Железный ринг (ставка Гвоздя)');
       this.say('Лёха «Гвоздь»', '«Молот» взял финал — наша ставка зашла! Котлован вооружён до зубов!');
       return;
     }
@@ -1168,7 +1168,7 @@ export class ZavtraController {
     this.ringRobot.built = true;
     this.ringRobot.wonCup = win;
     this.leg.set('ring_robot_built', win ? true : 'lost');
-    this.room.giveXp(1400, 'Z06: Железный ринг');
+    this.room.giveXp(1400, 'Железный ринг');
     if (win) {
       this.giveChips(p, 900, 'Кубок Ладыги (Железный ринг)');
       this.say('Мастер Ладыга', 'Вы одолели «Молота»! Кубок ваш, робот теперь сторожит вашу базу, а вот чертежи «Пахаря-1»!');
@@ -1195,7 +1195,7 @@ export class ZavtraController {
     const val = path === 'done' ? 'done' : path === 'foiled' ? 'foiled' : path === 'bravina' ? 'reported' : 'outplayed';
     this.conZ07.outcome = val;
     this.leg.set('con_attache', val);
-    this.room.giveXp(1300, 'Z07: Карнавальная ночь');
+    this.room.giveXp(1300, 'Карнавальная ночь');
     if (val === 'done') {
       this.giveChips(p, 750, 'Доля аферы «Карнавальная ночь»');
       this.say('Эраст Вольный', 'Занавес! Атташе подписал всё! Три тысячи облигаций и аплодисменты зала!');
@@ -1214,7 +1214,7 @@ export class ZavtraController {
     if (this.leg.get('arms_side')) { this.deny(p, 'Это дело уже закрыто'); return; }
     const side = (['everyone', 'raiders', 'union', 'order', 'nobody'].includes(msg.side) ? msg.side : 'nobody');
     this.leg.set('arms_side', side);
-    this.room.giveXp(1600, 'Z08: Оружейная палата');
+    this.room.giveXp(1600, 'Оружейная палата');
     this.giveChips(p, side === 'everyone' ? 1200 : 600, 'Оружейная палата (Z08)');
     const lines: Record<string, string> = {
       everyone: 'Ящики ушли всем трём фракциям. Бизнес цветёт, но в долине становится жарче.',
@@ -1251,7 +1251,7 @@ export class ZavtraController {
     const path = ['fed', 'stormed', 'crushed', 'leader_gvozd', 'leader_ada'].includes(msg.path) ? String(msg.path) : 'leader_ada';
     this.crowd.outcome = path;
     this.leg.set('slum_uprising', path);
-    this.room.giveXp(1800, 'Z09: Сто первый');
+    this.room.giveXp(1800, 'Сто первый');
     if (path === 'stormed' || path === 'leader_gvozd') {
       this.addVisitors(-1500, 'Бунт Сто первого');
       this.say('Лёха «Гвоздь»', 'Сто первый прорвал заслоны! Этот свет принадлежит тем, кто его моет каждое утро!');
@@ -1270,7 +1270,7 @@ export class ZavtraController {
     const path = String(msg.path ?? 'charter');
     const freed = path !== 'deal';
     this.leg.setMany({ shop_freed: freed, z10_outcome: path, zavtra_tech_access: true });
-    this.room.giveXp(2000, 'Z10: Подземный цех');
+    this.room.giveXp(2000, 'Подземный цех');
     if (freed) {
       this.addVisitors(-500, 'Освобождённые должники покинули Цех');
       this.room.give(p, { guard_uniform: 1, exhibition_charter: 1 }, 'Подземный цех (Z10)');
@@ -1334,7 +1334,7 @@ export class ZavtraController {
       this.room.give(pl, { sun1_report: 1, orbita_ball: 1, cosmos_gold_chip: clean ? 3 : 1 }, 'Ограбление «Космоса»');
     }
     this.leg.setMany({ cosmos_robbed: this.heist.outcome, sun1_report_found: true, zavtra_tech_access: true });
-    this.room.giveXp(3000, 'Z11: Ограбление «Космоса»');
+    this.room.giveXp(3000, 'Ограбление «Космоса»');
     if (clean) {
       this.say('Скарлетт «Сияние»', 'Пустой топливный бак… и ни одной царапины. Вы хороши. Но вы нашли мой отчёт «Пусть горит» — давайте поговорим как взрослые.');
     } else {
@@ -1383,8 +1383,8 @@ export class ZavtraController {
     if (this.z13.fragments.length >= 4 && !this.z13.tapeRestored) {
       this.z13.tapeRestored = true;
       this.leg.set('luchinsky_tape', true);
-      for (const pl of this.room.players.values()) this.room.give(pl, { luchinsky_tape_item: 1 }, 'Z13: Плёнка Лучинского');
-      this.room.giveXp(2200, 'Z13: Голос настоящего Лучинского');
+      for (const pl of this.room.players.values()) this.room.give(pl, { luchinsky_tape_item: 1 }, 'Плёнка Лучинского');
+      this.room.giveXp(2200, 'Голос настоящего Лучинского');
       this.say('Аркадий Лучинский (плёнка 23.10.2077)', '«Тот, кто придёт: открой ворота. Без билетов. Без счётчиков. Пусть будет праздник, за который никто не платит. А ленточку разрежьте вдвоём…»');
     }
   }
@@ -1464,7 +1464,7 @@ export class ZavtraController {
     this.spireFloor = 'orb_60';
     const def = ZAVTRA_ENDINGS[ending];
     this.leg.setMany({ opening_outcome: ending, z14_done: true });
-    this.room.giveXp(4000, `Z14: Торжественное открытие (${def.title})`);
+    this.room.giveXp(4000, `Торжественное открытие (${def.title})`);
     for (const pl of this.room.players.values()) {
       this.room.give(pl, { opening_scissors: 1 }, 'Шар Шпиля (Z14)');
     }

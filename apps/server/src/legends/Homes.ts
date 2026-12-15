@@ -19,6 +19,7 @@ import {
 } from '../../../../packages/shared/src/legends/homes.ts';
 import { npcReactions } from '../../../../packages/shared/src/legends/reactions.ts';
 import type { WorldRoom, Player } from '../WorldRoom.ts';
+import type { LootSource } from '../LootWindow.ts';
 import type { Legends } from './Legends.ts';
 
 const INTERACT_DIST = 4.5;
@@ -127,105 +128,50 @@ export class HomesController {
       this.discoveredStashes.add(c.id);
       this.room.mission?.say(p.name, `[ВОС ${this.perceptionOf(p)}] Заметил тайник: ${c.stash.hint}`);
     }
-    this.panels.set(p.id, { kind: 'container', containerId: c.id });
     this.sendTo(p);
-    return true;
+    return this.room.lootWin.look(p, `${distStash < distBox ? 'stash' : 'home'}:${c.id}`);
+  }
+
+  /** Что осталось в начатых сундуках и тайниках (общие на мир) */
+  private rest: Record<string, Inv> = {};
+  /** Источник для окна обыска: home:<id> — сундук, stash:<id> — тайник при нём */
+  lootSource(p: Player, what: string): LootSource | null {
+    const stash = what.startsWith('stash:'), c = containerById(what.slice(what.indexOf(':') + 1));
+    if (!c || (stash && !c.stash)) return null;
+    const at = stash ? c.stash! : c, done = stash ? this.lootedStashes : this.lootedContainers;
+    const base = { x: at.x, z: at.z, r: INTERACT_DIST, shared: true, foreign: true };
+    const closed = (why: string): LootSource => ({ ...base, name: c.name, items: {}, locked: () => why, onEmpty: () => {}, give: () => {} });
+    if (done.has(c.id)) return closed(stash ? 'Тайник уже пуст' : 'Уже обыскано');
+    if (stash && !this.canSpotStash(p, c.id)) return closed(`Тайник не обнаружен: нужно Восприятие ${c.stash!.perReq} (у ${p.name} — ${this.perceptionOf(p)}) или наводка`);
+    const items = this.rest[what] ??= stash ? { ...c.stash!.items } : this.rollHome(c), lore = stash ? c.stash!.loreItems : c.loreItems;
+    return { ...base, name: stash ? `Тайник: ${c.ownerName}` : `${c.name} · ${c.ownerName}`, items,
+      note: lore.length ? 'Личная вещь хозяина: пропажу заметят на следующий день' : '',
+      locked: () => stash ? '' : this.lockOf(p, c),
+      give: i => this.giveHomeItems(p, i, stash ? `Тайник: ${c.ownerName}` : c.name),
+      onTake: got => {
+        if (c.town) { const w = this.room.mission?.towns?.witness(p, c.town); if (w) this.room.mission?.towns?.setWanted(c.town, w); }
+        const stolen = lore.filter(id => got[id]); if (stolen.length) this.recordTheft(p, c, stolen);
+        if (stash && c.stash!.caseEntry) this.leg.addCaseEntry(c.stash!.caseEntry);
+        this.discoveredStashes[stash ? 'add' : 'has'](c.id);
+      },
+      onEmpty: () => { delete this.rest[what]; done.add(c.id); this.room.giveXp(stash ? 25 : 15, stash ? `Тайник в доме (${c.ownerName})` : `Обыск: ${c.name}`); this.syncAll(); this.room.saveAll(); } };
+  }
+  private rollHome(c: OwnerContainer): Inv {
+    const loot: Inv = { ...c.fixed };
+    if (c.lootTable) for (const [k, v] of Object.entries(rollLoot(c.lootTable))) loot[k] = (loot[k] ?? 0) + v;
+    return loot;
+  }
+  private lockOf(p: Player, c: OwnerContainer): string {
+    if (!c.lock || (c.key && (p.inv[c.key] ?? 0) > 0)) return '';
+    const [sk, req] = c.lock, val = skillValue(p.profile, sk); if (val >= req) return '';
+    if (c.alarmOnFail) { this.room.mission?.say(c.ownerName, 'Эй! Сработал мой звонок на замке! Кто там лезет в мастерскую?!'); if (c.town) this.room.mission?.towns?.setWanted(c.town, c.ownerName); }
+    const keyName = c.key ? (ITEMS[c.key]?.name ?? HOMES_ITEMS[c.key]?.name ?? 'ключ') : '';
+    return `Заперто: нужно ${sk} ${req}${keyName ? ` или ${keyName}` : ''} (у ${p.name} — ${val})`;
   }
 
   /** Забрать содержимое хозяйского контейнера (takeStash=false) или его тайника (takeStash=true) */
   lootContainer(p: Player, containerId: string, takeStash = false): boolean {
-    const c = containerById(containerId);
-    if (!c) return false;
-    const tx = takeStash && c.stash ? c.stash.x : c.x;
-    const tz = takeStash && c.stash ? c.stash.z : c.z;
-    if (Math.hypot(p.s.x - tx, p.s.z - tz) > INTERACT_DIST) {
-      this.room.fx.push({ k: 'deny', id: containerId, text: 'Слишком далеко' });
-      return false;
-    }
-
-    if (takeStash) {
-      if (!c.stash) return false;
-      if (!this.canSpotStash(p, c.id)) {
-        this.room.fx.push({
-          k: 'deny',
-          id: containerId,
-          text: `Тайник не обнаружен: нужно Восприятие ${c.stash.perReq} (у ${p.name} — ${this.perceptionOf(p)}) или наводка`,
-        });
-        return false;
-      }
-      if (this.lootedStashes.has(c.id)) {
-        this.room.fx.push({ k: 'deny', id: containerId, text: 'Тайник уже пуст' });
-        return false;
-      }
-      // Проверяем свидетелей, если дом в поселении с законом
-      if (c.town) {
-        const w = this.room.mission?.towns?.witness(p, c.town);
-        if (w) this.room.mission?.towns?.setWanted(c.town, w);
-      }
-      this.discoveredStashes.add(c.id);
-      this.lootedStashes.add(c.id);
-      this.giveHomeItems(p, { ...c.stash.items }, `Тайник: ${c.ownerName}`);
-      this.room.giveXp(25, `Тайник в доме (${c.ownerName})`);
-      if (c.stash.caseEntry) {
-        this.leg.addCaseEntry(c.stash.caseEntry);
-      }
-      if (c.stash.loreItems.length) {
-        this.recordTheft(p, c, c.stash.loreItems);
-      }
-      this.syncAll();
-      this.room.saveAll();
-      return true;
-    }
-
-    // Обычный хозяйский контейнер
-    if (this.lootedContainers.has(c.id)) {
-      this.room.fx.push({ k: 'deny', id: containerId, text: 'Уже обыскано' });
-      return false;
-    }
-
-    // Проверка замка и ключа
-    if (c.lock && !(c.key && (p.inv[c.key] ?? 0) > 0)) {
-      const [sk, req] = c.lock;
-      const val = skillValue(p.profile, sk);
-      if (val < req) {
-        if (c.alarmOnFail) {
-          this.room.mission?.say(c.ownerName, 'Эй! Сработал мой звонок на замке! Кто там лезет в мастерскую?!');
-          if (c.town) this.room.mission?.towns?.setWanted(c.town, c.ownerName);
-        }
-        const keyName = c.key ? (ITEMS[c.key]?.name ?? HOMES_ITEMS[c.key]?.name ?? 'ключ') : '';
-        this.room.fx.push({
-          k: 'deny',
-          id: containerId,
-          text: `Заперто: нужно ${sk} ${req}${keyName ? ` или ${keyName}` : ''} (у ${p.name} — ${val})`,
-        });
-        return false;
-      }
-    }
-
-    // Проверка свидетелей на месте
-    if (c.town) {
-      const w = this.room.mission?.towns?.witness(p, c.town);
-      if (w) this.room.mission?.towns?.setWanted(c.town, w);
-    }
-
-    const loot: Inv = { ...c.fixed };
-    if (c.lootTable) {
-      const rolled = rollLoot(c.lootTable);
-      for (const [k, v] of Object.entries(rolled)) loot[k] = (loot[k] ?? 0) + v;
-    }
-
-    this.lootedContainers.add(c.id);
-    this.giveHomeItems(p, loot, c.name);
-    this.room.giveXp(15, `Обыск: ${c.name}`);
-
-    // Особые флаги за кражу ключевых предметов
-    if (c.loreItems.length) {
-      this.recordTheft(p, c, c.loreItems);
-    }
-
-    this.syncAll();
-    this.room.saveAll();
-    return true;
+    return this.room.lootWin.take(p, `${takeStash ? 'stash' : 'home'}:${containerId}`);
   }
 
   /** Зафиксировать кражу лор-предмета и запланировать реакцию хозяина на следующий игровой день */
@@ -486,12 +432,13 @@ export class HomesController {
       soldDiscoveries: [...this.soldDiscoveries],
       boughtRumors: [...this.boughtRumors],
       rumors: this.rumors.map((r) => ({ ...r })),
+      rest: structuredClone(this.rest),
     };
   }
 
   restore(raw?: HomesSave) {
     this.panels.clear();
-    this.spokenExtra.clear();
+    this.spokenExtra.clear(); this.rest = {};
     if (!raw || typeof raw !== 'object') {
       this.thefts = [];
       this.lootedContainers.clear();
@@ -520,6 +467,7 @@ export class HomesController {
             by: String(t.by ?? '').slice(0, 40),
           }))
       : [];
+    this.rest = raw.rest && typeof raw.rest === 'object' ? structuredClone(raw.rest) : {};
     this.lootedContainers = new Set(strList(raw.lootedContainers));
     this.lootedStashes = new Set(strList(raw.lootedStashes));
     this.discoveredStashes = new Set(strList(raw.discoveredStashes));

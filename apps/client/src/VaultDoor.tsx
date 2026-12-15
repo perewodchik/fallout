@@ -12,7 +12,7 @@ const R = DOOR_HOLE.r, Y = DOOR_HOLE.y, ROLL = 7.6, ss = THREE.MathUtils.smooths
 /** Видимая часть окружности над полом: углы от центра, при которых точка радиуса r выше пола */
 const above = (a: number, r: number, gap = 0) => Y + Math.sin(a) * r > gap;
 
-function makePortal(b: Build) {
+export function makePortal(b: Build) {
   // плита с круглым отверстием во всю толщину стены
   const sh = new THREE.Shape([new THREE.Vector2(-3.95, -0.75), new THREE.Vector2(3.95, -0.75), new THREE.Vector2(3.95, 7), new THREE.Vector2(-3.95, 7)]), hole = new THREE.Path(); hole.absarc(0, Y, R, 0, Math.PI * 2, true); sh.holes.push(hole);
   const g = new THREE.ExtrudeGeometry(sh, { depth: 0.62, bevelEnabled: false, curveSegments: 48 }), t = g.attributes.uv; for (let i = 0; i < t.count; i++) t.setXY(i, t.getX(i) / 2, t.getY(i) / 2);
@@ -26,7 +26,7 @@ function makePortal(b: Build) {
   // порог: рельс-жёлоб, куда садится нижний край двери
   b.box('steel', 0, 0.012, -11.2, 4.1, 0.03, 1.3, undefined, 0.8); b.box('black', -3.8, 0.02, -12.05, 12.4, 0.02, 0.46); for (const z of [-12.34, -11.76]) b.box('rib', -3.8, 0.05, z, 12.6, 0.1, 0.12); for (let x = -9.6; x < 2.2; x += 0.55) b.box('rib', x, 0.032, -12.05, 0.14, 0.03, 0.46);
 }
-function makePlug(b: Build) {
+export function makePlug(b: Build) {
   // пробка входит в проём почти без зазора; фланец шире проёма на 35 см и прижат к порталу снаружи
   const q: [number, number, number] = [Math.PI / 2, 0, 0]; b.cyl('tech', 0, 0, 0.1, R - 0.02, 0.5, q, R - 0.02, 72); b.cyl('tech', 0, 0, -0.3, R + 0.35, 0.28, q, R + 0.35, 72);
   for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; b.box('rib', Math.cos(a) * (R + 0.42), Math.sin(a) * (R + 0.42), -0.3, 0.34, 0.6, 0.28, [0, 0, a]); }

@@ -29,7 +29,7 @@ export interface MsgBlowVote {
 
 /** Радиация от воронки «Изделия № 7» в зависимости от исхода L01 */
 export function izdelieBombRad(x: number, z: number, state: IzdelieBombState | string | undefined): number {
-  const d = Math.hypot(x - 624, z - (-18));
+  const d = Math.hypot(x - 750, z - (-18));
   if (state === 'dead' || state === 'defused' || state === 'sun') return 0;
   if (state === 'blown') return d < 14 ? 12 * (1 - d / 14) : 0;
   // Спит: лёгкий фон у самой лужи

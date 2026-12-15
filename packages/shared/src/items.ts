@@ -100,6 +100,7 @@ export const ITEMS: Record<string, ItemDef> = {
   ...SHOW_ITEMS,
   ...MEDNOGORSK_ITEMS,
   ...HOMES_ITEMS,
+  power_cell: { id: 'power_cell', name: 'Ядерная ячейка', cat: 'part', w: 3, price: 140, desc: 'Питание силовой брони. Применить в броне — заменить севшую. Если ячейка кончилась, броня возьмёт запасную из рюкзака сама.' },
   ...UNION_ITEMS,
   ...ZAVTRA_ITEMS,
   ...PLATEAU_ITEMS,

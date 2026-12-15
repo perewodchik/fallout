@@ -15,7 +15,7 @@ export function goals(lv = levelAt(net.me.x)): { x: number; z: number }[] {
   const q = net.quest; if (q.done) return [];
   if (q.stage === S.rooms && lv === 2) return roomTasks().filter(t => !t.done).slice(0, 1);
   if (q.stage === S.exit) return lv === 1 ? [{ x: 0, z: -24 }] : [];
-  return INTERACT.filter(i => i.stages.includes(q.stage) && levelAt(i.x) === lv && !i.shop && !i.board && !i.bench && !i.place && i.id !== 'event' && (!i.needs || q.flags[i.needs]) && !interactHidden(i) && vaultGoal(i.id, q.stage, q.flags, lv) !== false);
+  return INTERACT.filter(i => i.stages.includes(q.stage) && levelAt(i.x) === lv && !i.shop && !i.board && !i.bench && (!i.place || i.id === 'order_wreck' && !q.flags.order_core) && i.id !== 'event' && (!i.needs || q.flags[i.needs]) && !interactHidden(i) && vaultGoal(i.id, q.stage, q.flags, lv) !== false);
 }
 
 export function Compass() {

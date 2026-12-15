@@ -89,7 +89,7 @@ test('плато: Серпантин наверх и обратно — сцен
 test('плато: монорельс — только когда «Стрела» ходит', () => {
   const { r, join, sent } = room(); join('A'); const a = r.players.get('A'), m = r.mission;
   put(a, ...PLATEAU.surfRail); m.startUse(a, 'zp_rail_up'); run(r, 0.2);
-  assert.ok(denied(sent, /Монорельс стоит/)); assert.ok(a.s.x < 1000);
+  assert.ok(denied(sent, /Монорельс стоит/)); assert.ok(a.s.x < 1080);
   r.legends.set('strela_running', true); m.startUse(a, 'zp_rail_up'); run(r, 6);
   assert.ok(Math.hypot(a.s.x - L(...PLATEAU.arriveRail)[0], a.s.z - PLATEAU.arriveRail[1]) < 1, 'приехали на «Выставку»');
 });
@@ -133,5 +133,5 @@ test('плато: Директор говорит в репродукторы в
   put(a, ...L(RECRUITER.x + 2, RECRUITER.z)); run(r, 0.5); assert.equal(says(/Вербовщик/).length, 1, 'вербовщик днём');
   r.worldTime = 1 * 60; const [px, pz] = PETRUSHKAS[0]; put(a, ...L(px + 3, pz)); run(r, 0.5);
   assert.ok(says(/Петрушка/).length >= 1, '«Петрушка» зовёт ночью');
-  sent.length = 0; put(a, 600, 0); r.worldTime = 15 * 60 + 0.5; run(r, 0.5); assert.equal(says(/Директор/).length, 0, 'в долине Директора не слышно');
+  sent.length = 0; put(a, 726, 0); r.worldTime = 15 * 60 + 0.5; run(r, 0.5); assert.equal(says(/Директор/).length, 0, 'в долине Директора не слышно');
 });

@@ -11,7 +11,7 @@ try {
   const a = await player(VASYA); await a.waitForTimeout(800);
   await dbg(a, { time: 12 * 60, give: { caps: 500, stim: 3 } });
   // люк в овраге → труба
-  await dbg(a, { at: [369.2, 147.4] }); await a.waitForTimeout(800); await use(a, 'vault_156_hatch'); await a.waitForTimeout(2600);
+  await dbg(a, { at: [369.2, 547.4] }); await a.waitForTimeout(800); await use(a, 'vault_156_hatch'); await a.waitForTimeout(2600);
   let [x] = await me(a); console.log('после люка x =', x); if (x < 1100 || x > 1131) throw new Error(`люк не спустил в трубу: x ${x}`);
   await look(a, -Math.PI / 2); await a.waitForTimeout(800); await shot(a, 'v156-pipe');
   await walk(a, [[1128, 0], [1136, 1]]); await shot(a, 'v156-archive');

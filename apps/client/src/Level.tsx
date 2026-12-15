@@ -1,5 +1,6 @@
 // Уровень 1 Убежища 67: атриум, южные помещения (пост охраны, коридор, офис смотрителя), пещера за гермодверью.
 // Столкновения — packages/shared/src/world.ts; здесь только вид.
+import { Marks } from './Points';
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -76,6 +77,7 @@ export function Level() {
       <Sign text={['ЛИФТ · ЖИЛОЙ УРОВЕНЬ ↓']} pos={[0, 3.1, 18.95]} rot={Math.PI} small size={0.8} />
       <Sign text={['ОФИС СМОТРИТЕЛЯ']} pos={[10, 3.75, 10.9]} rot={Math.PI} small size={0.8} />
       <Markers />
+      <Marks />
       <Lower />
       <OnLevel n={4}><OffPlateau><Surface /></OffPlateau><Plateau /></OnLevel>
       <OnLevel n={6}><Vault156 /></OnLevel>
@@ -136,7 +138,7 @@ function Sign({ text, pos, rot = 0, small, size = 1 }: { text: string[]; pos: [n
 
 /** Маркеры целей текущей стадии: янтарный ромб над предметом */
 function Markers() {
-  const items = useMemo(() => [...INTERACT.filter(it => !it.shop && !it.board && !it.bench), ...[...ROOM_LOCKERS, ...ROOM_PIPS].map(l => ({ id: l.id, x: l.x, z: l.z, stages: [S.rooms], needs: undefined } as unknown as Interactable))].map(it => {
+  const items = useMemo(() => [...INTERACT.filter(it => !it.shop && !it.board && !it.bench && !it.place), ...[...ROOM_LOCKERS, ...ROOM_PIPS].map(l => ({ id: l.id, x: l.x, z: l.z, stages: [S.rooms], needs: undefined } as unknown as Interactable))].map(it => {
     const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.16), new THREE.MeshBasicMaterial({ color: '#ffcf5c', transparent: true, opacity: 0.9, depthTest: false }));
     m.renderOrder = 5; return { it, m };
   }), []);

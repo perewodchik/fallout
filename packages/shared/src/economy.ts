@@ -36,6 +36,7 @@ export const SHOPS: Record<string, Shop> = {
   yolka: { id: 'yolka', name: 'Мастер Ёлка', title: 'МАСТЕРСКАЯ ЁЛКИ', caps: 420, town: 'izdelie', stock: { steel: 24, copper: 14, elec: 8, screw: 18, spring: 10, fuse: 4, tape: 4, ammo10: 96, pins: 6 }, buys: ['junk', 'part', 'weapon'], bonus: { part: 1.25 } },
   pyl: { id: 'pyl', name: 'Аристарх Пыль', title: 'ЛАВКА «ПОДЛИННИКИ ПРОШЛОГО»', caps: 480, town: 'izdelie', stock: { fake_shard: 4, tape_spool: 3, clock: 3, tube_radio: 2, phone: 2, radshield: 3, radaway: 2, ammo44: 24 }, buys: ['junk', 'part', 'aid'], bonus: { junk: 1.45 } },
   convoy: { id: 'convoy', name: 'Обозник Савва', title: 'ОБОЗ «МЕДНЫЙ ПУТЬ»', caps: 600, stock: { ammo10: 120, ammo556: 60, ammo44: 24, stim: 6, chem: 6, elec: 4, copper: 10, revolver44: 1, hunting: 1 }, buys: ['weapon', 'ammo', 'aid', 'junk', 'part'] },
+  opis: { id: 'opis', name: 'Сестра Опись', title: 'АРСЕНАЛ-9 · СКЛАД ОРДЕНА', caps: 700, town: 'arsenal', stock: { power_cell: 4, ammo556: 180, ammo308: 30, nade: 6, stim: 6, radaway: 3, servo: 3, elec: 8 }, buys: ['weapon', 'ammo', 'part', 'junk'], bonus: { part: 1.3 } },
   ...UNION_SHOPS,
 };
 /** Цены (inventory-economy.md): продажа = base × (0,3 + 0,004×Торговля + 0,02×ХАР); покупка = base × (1,6 − 0,004×Торговля − 0,02×ХАР). disc — скидка (спасли караван) */
@@ -43,6 +44,8 @@ export function buyPrice(item: string, p: Profile, disc = 0) {
   const base = ITEMS[item]?.price ?? 0, k = Math.max(1.05, 1.6 - 0.004 * skillValue(p, 'Торговля') - 0.02 * p.stats['ХАР']);
   return Math.max(1, Math.round(base * k * (1 - disc)));
 }
+/** Скидка покупателю: 10% за спасённый караван; склад Ордена — 20%, если Алтын стал Стражем */
+export const shopDisc = (shop: string, caravan: boolean, persona?: unknown) => Math.max(caravan ? 0.1 : 0, shop === 'opis' && persona === 'warden' ? 0.2 : 0);
 export function sellPrice(item: string, p: Profile, shop?: Shop) {
   const def = ITEMS[item]; if (!def || def.cat === 'key' || item === 'caps') return 0;
   const k = Math.min(0.95, 0.3 + 0.004 * skillValue(p, 'Торговля') + 0.02 * p.stats['ХАР']);

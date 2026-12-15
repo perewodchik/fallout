@@ -3,8 +3,7 @@
 // 1) Mednogorsk3D() — многодетальные процедурные 3D-модели:
 //    — 60-метровая тарелка радиотелескопа «Око» с вращающейся чашей, фермами, бункером и лебёдками (вопрос #5)
 //    — кружащая стая птиц-трещоток с анимированными крыльями (вопрос #6)
-//    — робот-учитель Алтын с 8-слотовым перфокарточным экраном и школьной доской (вопрос #3)
-//    — силовая броня «Витязь» (Пост-14) с наплечниками, визором и реактивным ранцем (вопрос #2)
+//    — школа и робот-учитель Алтын — School.tsx; силовая броня «Витязь» — та же, что у игрока (char/power.ts)
 //    — бетонные опоры, станции с мозаиками и обтекаемый вагон монорельса «Стрела-3» по расписанию (вопрос #4)
 //    — радиовышка «Волна» с импульсами финального эфира (L10)
 // 2) MednogorskHud() — компактные ретро-CRT панели всех 6 заданий и 9 механик.
@@ -12,7 +11,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { levelAt, VOICE_TAPES } from '@db/shared';
+import { levelAt, terrainAt, VOICE_TAPES } from '@db/shared';
 import {
   ALTYN_POS, ALTYN_SLOTS, L09_GATE_PASS, L09_OVERLOOK_POS, L09_PRISONERS_TOTAL, L09_SYCH_POS,
   L10_ENDINGS, L10_TAPE_SLOTS, OKO_BUNKER_POS, OKO_FREQ, OKO_INIT_AZ, OKO_INIT_EL, OKO_POS,
@@ -23,6 +22,9 @@ import {
 import { net } from './net';
 import { pbr } from './pbr';
 import { sfx } from './sfx';
+import { AltynPanel } from './AltynPanel';
+import { School } from './School';
+import { createCharacter } from './char/character';
 
 // ============================================================================
 // ЛЁГКИЙ СТОР СОСТОЯНИЯ (для простой 1-строчной интеграции в net.ts)
@@ -135,28 +137,6 @@ function makeMosaicTexture(stationName: string, mural: StrelaMural | null) {
     g.fillStyle = '#ffd15c'; g.font = '700 18px monospace';
     g.fillText(tag[mural], 256, 240);
   }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
-function makeChalkboardTexture() {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 256;
-  const g = c.getContext('2d')!;
-  g.fillStyle = '#1f3628'; g.fillRect(0, 0, 512, 256);
-  g.strokeStyle = '#6c4b2c'; g.lineWidth = 14; g.strokeRect(7, 7, 498, 242);
-  g.fillStyle = 'rgba(236,242,226,0.88)'; g.font = '600 22px monospace';
-  g.fillText('23 ОКТЯБРЯ 2077 · ШКОЛА №1', 30, 52);
-  g.font = '700 28px sans-serif';
-  g.fillText('ТЕМА УРОКА: МЫ СТРОИМ УТРО', 30, 102);
-  g.font = 'italic 18px serif';
-  g.fillStyle = 'rgba(255,226,130,0.82)';
-  g.fillText('Ксюша Ремез, 2 «Б» — мой подсолнух!', 30, 155);
-  // Меловой рисунок подсолнуха
-  g.strokeStyle = '#9be07a'; g.lineWidth = 3;
-  g.beginPath(); g.moveTo(420, 225); g.lineTo(420, 150); g.stroke();
-  g.fillStyle = '#f2c849'; g.beginPath(); g.arc(420, 140, 20, 0, Math.PI * 2); g.fill();
-  g.fillStyle = '#47331a'; g.beginPath(); g.arc(420, 140, 9, 0, Math.PI * 2); g.fill();
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -387,193 +367,26 @@ function RattlebirdFlock({ agitated }: { agitated: boolean }) {
 }
 
 // ============================================================================
-// 3. РОБОТ-УЧИТЕЛЬ АЛТЫН И РУИНЫ ШКОЛЫ №1 (L08 — вопрос #3)
-// ============================================================================
-
-function AltynTeacherBot({ l08 }: { l08?: MsgMednogorsk['l08'] }) {
-  const headRef = useRef<THREE.Group>(null!);
-  const armRef = useRef<THREE.Group>(null!);
-  const cream = useMemo(() => std({ color: '#d8ceb0', metalness: 0.32, roughness: 0.52 }), []);
-  const teal = useMemo(() => std({ color: '#2f6a6b', metalness: 0.42, roughness: 0.48 }), []);
-  const brass = useMemo(() => std({ color: '#b58d3e', metalness: 0.72, roughness: 0.35 }), []);
-  const dark = useMemo(() => std({ color: '#222628', metalness: 0.7, roughness: 0.5 }), []);
-  const wallMat = useMemo(() => pbr('cracked_concrete_wall', 2.5, { color: '#8f8474' }), []);
-  const chalkTex = useMemo(makeChalkboardTexture, []);
-  const chalkMat = useMemo(() => new THREE.MeshStandardMaterial({ map: chalkTex, roughness: 0.85 }), [chalkTex]);
-
-  const faceColor = l08?.persona === 'teacher' ? '#4cff88'
-    : l08?.persona === 'philosopher' ? '#58e1ff'
-    : l08?.persona === 'warden' ? '#ff4a3a'
-    : l08?.persona === 'rebel' ? '#ffe066'
-    : '#ffb845';
-
-  useFrame(({ clock }) => {
-    if (levelAt(net.me.x) !== 4) return;
-    const t = clock.elapsedTime;
-    if (headRef.current) headRef.current.rotation.y = Math.sin(t * 0.9) * 0.28;
-    if (armRef.current) armRef.current.rotation.x = -0.35 + Math.sin(t * 2.2) * 0.16;
-  });
-
-  return (
-    <group position={[ALTYN_POS.x, 0, ALTYN_POS.z]}>
-      {/* Угол руин Школы-интерната №1 + классная доска и сейф директора */}
-      <mesh position={[0, 2.1, -3.4]} material={wallMat} castShadow receiveShadow><boxGeometry args={[9.6, 4.2, 0.45]} /></mesh>
-      <mesh position={[-4.6, 1.8, -0.4]} material={wallMat} castShadow receiveShadow><boxGeometry args={[0.45, 3.6, 6.2]} /></mesh>
-      <mesh position={[0, 2.15, -3.12]} material={chalkMat}><planeGeometry args={[4.4, 2.2]} /></mesh>
-      {/* Сейф директора */}
-      <mesh position={[0, 0.65, -2.5]} material={dark} castShadow><boxGeometry args={[1.1, 1.3, 0.9]} /></mesh>
-      <mesh position={[0, 0.72, -2.02]} material={brass}><torusGeometry args={[0.16, 0.03, 8, 14]} /></mesh>
-
-      {/* Робот-учитель Алтын (модель «Наставник») */}
-      <group position={[0, 0, 0]}>
-        {/* Гусенично-колёсная тележка с латунным бампером */}
-        <mesh position-y={0.28} material={dark} castShadow><boxGeometry args={[1.05, 0.36, 0.95]} /></mesh>
-        {[-0.48, 0.48].map((wx, i) => (
-          <mesh key={i} position={[wx, 0.24, 0]} rotation-z={Math.PI / 2} material={brass}><cylinderGeometry args={[0.24, 0.24, 0.16, 14]} /></mesh>
-        ))}
-        <mesh position-y={0.62} material={teal} castShadow><cylinderGeometry args={[0.22, 0.32, 0.44, 14]} /></mesh>
-
-        {/* Корпус с отсеком перфокарт (8 слотов со светодиодами!) */}
-        <mesh position-y={1.32} material={cream} castShadow><boxGeometry args={[0.92, 1.04, 0.68]} /></mesh>
-        <mesh position={[0, 1.86, 0]} material={teal}><boxGeometry args={[0.98, 0.1, 0.74]} /></mesh>
-        {/* Рамка перфокарточного считывателя */}
-        <mesh position={[0, 1.32, 0.36]} material={dark}><boxGeometry args={[0.74, 0.56, 0.06]} /></mesh>
-        {Array.from({ length: ALTYN_SLOTS }, (_, i) => {
-          const slot = l08?.slots?.[i];
-          const card = slot ? punchcardById(slot.cardId) : null;
-          const col = !slot ? '#262926' : card?.forbidden ? '#ff4a4a' : '#4dff88';
-          const row = Math.floor(i / 4), colIdx = i % 4;
-          return (
-            <mesh key={i} position={[-0.24 + colIdx * 0.16, 1.44 - row * 0.22, 0.40]}>
-              <boxGeometry args={[0.11, 0.14, 0.03]} />
-              <meshStandardMaterial color="#151515" emissive={col} emissiveIntensity={slot ? 1.9 : 0.2} />
-            </mesh>
-          );
-        })}
-
-        {/* Левая и правая гофрированные руки; в правой — указка */}
-        <group position={[-0.58, 1.52, 0]}>
-          <mesh position-y={-0.25} material={teal} castShadow><cylinderGeometry args={[0.1, 0.09, 0.62, 10]} /></mesh>
-          <mesh position={[0, -0.58, 0.14]} material={brass}><sphereGeometry args={[0.11, 10, 8]} /></mesh>
-        </group>
-        <group ref={armRef} position={[0.58, 1.52, 0]}>
-          <mesh position-y={-0.25} material={teal} castShadow><cylinderGeometry args={[0.1, 0.09, 0.62, 10]} /></mesh>
-          <mesh position={[0, -0.52, 0.42]} rotation-x={Math.PI / 2} material={brass}><cylinderGeometry args={[0.025, 0.015, 0.85, 8]} /></mesh>
-        </group>
-
-        {/* Поворотная голова-телевизор с CRT-лицом и школьным звонком-антенной */}
-        <group ref={headRef} position-y={2.2}>
-          <mesh material={cream} castShadow><boxGeometry args={[0.68, 0.52, 0.56]} /></mesh>
-          <mesh position={[0, 0, 0.29]}><planeGeometry args={[0.52, 0.36]} /><meshStandardMaterial color="#0b140d" emissive={faceColor} emissiveIntensity={1.5} /></mesh>
-          {/* Наушники-динамики */}
-          {[-0.38, 0.38].map((ex, i) => <mesh key={i} position={[ex, 0, 0]} rotation-z={Math.PI / 2} material={brass}><cylinderGeometry args={[0.14, 0.14, 0.08, 12]} /></mesh>)}
-          {/* Антенна и колокольчик */}
-          <mesh position-y={0.44} material={dark}><cylinderGeometry args={[0.02, 0.02, 0.38, 6]} /></mesh>
-          <mesh position-y={0.66} material={brass}><coneGeometry args={[0.11, 0.15, 12]} /></mesh>
-        </group>
-      </group>
-    </group>
-  );
-}
-
-// ============================================================================
-// 4. СИЛОВАЯ БРОНЯ «ВИТЯЗЬ» / ПОСТ-14 (L05 — вопрос #2)
+// 4. СИЛОВАЯ БРОНЯ «ВИТЯЗЬ» / ПОСТ-14 (L05): та же броня, что носит игрок, — идёт, стоит и целится обычными движениями
 // ============================================================================
 
 function VityazPowerArmor({ l05 }: { l05?: MsgMednogorsk['l05'] }) {
-  const rootRef = useRef<THREE.Group>(null!);
-  const lLegRef = useRef<THREE.Group>(null!);
-  const rLegRef = useRef<THREE.Group>(null!);
-  const torsoRef = useRef<THREE.Group>(null!);
-
-  const olive = useMemo(() => std({ color: '#4c5945', metalness: 0.68, roughness: 0.44 }), []);
-  const steel = useMemo(() => std({ color: '#585e62', metalness: 0.78, roughness: 0.38 }), []);
-  const dark = useMemo(() => std({ color: '#222628', metalness: 0.82, roughness: 0.46 }), []);
-  const starRed = useMemo(() => std({ color: '#a82c24', metalness: 0.35, roughness: 0.55 }), []);
-  const hazard = useMemo(() => std({ color: '#d8a428', metalness: 0.25, roughness: 0.6 }), []);
-  const visorMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#1a0a04', emissive: '#ffaa2b', emissiveIntensity: 2.6 }), []);
-  const coreMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#0d1a26', emissive: '#48c8ff', emissiveIntensity: 2.2 }), []);
-
-  useFrame(({ clock }, dt) => {
-    if (levelAt(net.me.x) !== 4 || !rootRef.current) return;
-    const tx = l05?.x ?? VITYAZ_ROUTE[0][0];
-    const tz = l05?.z ?? VITYAZ_ROUTE[0][1];
-    const tyaw = l05?.yaw ?? 0;
-    const lerpK = 1 - Math.exp(-dt * 6);
-    rootRef.current.position.x = THREE.MathUtils.lerp(rootRef.current.position.x, tx, lerpK);
-    rootRef.current.position.z = THREE.MathUtils.lerp(rootRef.current.position.z, tz, lerpK);
-    rootRef.current.rotation.y = tyaw;
-
-    const marching = l05?.stage === 'patrol';
-    const hostile = l05?.stage === 'hostile';
-    visorMat.emissive.set(hostile ? '#ff2b2b' : l05?.outcome === 'guard_izdelie' ? '#58ff8a' : '#ffaa2b');
-    const t = clock.elapsedTime;
-    const stride = marching ? Math.sin(t * 5.2) * 0.42 : 0;
-    if (lLegRef.current) lLegRef.current.rotation.x = stride;
-    if (rLegRef.current) rLegRef.current.rotation.x = -stride;
-    if (torsoRef.current) torsoRef.current.position.y = 1.48 + (marching ? Math.abs(Math.sin(t * 5.2)) * 0.08 : Math.sin(t * 1.4) * 0.02);
+  const root = useRef<THREE.Group>(null!), ch = useRef<Awaited<ReturnType<typeof createCharacter>> | null>(null), last = useRef({ x: 0, z: 0, v: 0 });
+  const gone = l05?.outcome === 'join_gang' || l05?.outcome === 'sold_order' || l05?.outcome === 'destroyed';
+  useEffect(() => {
+    if (gone) return; let dead = false;
+    void createCharacter({ sex: 'm', skin: '#3a3a38', hair: '', hairColor: '#111', beard: false, suit: '#22252a', trim: '#22252a', num: '', height: 1.04, build: 0.8, dirt: 0.6, power: 'vityaz', bracelet: false, weapon: 'rifle' }).then(c => { if (dead) return c.dispose(); ch.current = c; c.powerLight(true); root.current.add(c.root); });
+    return () => { dead = true; ch.current?.dispose(); ch.current = null; };
+  }, [gone]);
+  useFrame((_, dt) => {
+    const c = ch.current, g = root.current; if (levelAt(net.me.x) !== 4 || !g || !c) return;
+    const tx = l05?.x ?? VITYAZ_ROUTE[0][0], tz = l05?.z ?? VITYAZ_ROUTE[0][1], k = 1 - Math.exp(-dt * 6), p = g.position, far = Math.hypot(tx - p.x, tz - p.z) > 25;
+    p.x = far ? tx : THREE.MathUtils.lerp(p.x, tx, k); p.z = far ? tz : THREE.MathUtils.lerp(p.z, tz, k); p.y = terrainAt(p.x, p.z);
+    let d = (l05?.yaw ?? 0) - g.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); g.rotation.y += d * k;
+    const v = Math.hypot(p.x - last.current.x, p.z - last.current.z) / Math.max(dt, 0.001); last.current = { x: p.x, z: p.z, v: THREE.MathUtils.lerp(last.current.v, far ? 0 : v, 1 - Math.exp(-dt * 5)) };
+    const clip = last.current.v > 0.4 ? 'walk' : l05?.stage === 'hostile' ? 'aim' : 'idle'; if (c.anim !== clip) c.play(clip, { fade: 0.25 }); c.update(dt);
   });
-
-  const gone = l05?.outcome === 'join_gang' || l05?.outcome === 'sold_order';
-  if (gone) return null;
-
-  return (
-    <group ref={rootRef} position={[VITYAZ_ROUTE[0][0], 0, VITYAZ_ROUTE[0][1]]}>
-      {/* Левая и правая мощные бронированные ноги с гидроприводами */}
-      {[[-0.27, lLegRef], [0.27, rLegRef]].map(([lx, ref], idx) => (
-        <group key={idx} ref={ref as any} position={[lx as number, 1.05, 0]}>
-          <mesh position-y={-0.28} material={olive} castShadow><boxGeometry args={[0.34, 0.56, 0.38]} /></mesh>
-          <mesh position={[0, -0.58, 0.14]} material={steel}><boxGeometry args={[0.3, 0.22, 0.2]} /></mesh>
-          <mesh position-y={-0.82} material={steel} castShadow><cylinderGeometry args={[0.17, 0.21, 0.52, 10]} /></mesh>
-          <mesh position={[0, -1.0, 0.08]} material={dark} castShadow><boxGeometry args={[0.36, 0.18, 0.54]} /></mesh>
-        </group>
-      ))}
-
-      {/* Верхняя часть корпуса */}
-      <group ref={torsoRef} position-y={1.48}>
-        {/* Кираса, пояс и бронепластины */}
-        <mesh material={olive} castShadow><boxGeometry args={[0.92, 0.88, 0.58]} /></mesh>
-        <mesh position={[0, 0.1, 0.31]} material={steel} castShadow><boxGeometry args={[0.76, 0.56, 0.12]} /></mesh>
-        <mesh position={[0, 0.16, 0.39]} material={starRed}><boxGeometry args={[0.22, 0.22, 0.04]} /></mesh>
-        <mesh position={[0, -0.34, 0]} material={hazard}><boxGeometry args={[0.96, 0.12, 0.62]} /></mesh>
-
-        {/* Массивные купольные наплечники «Витязя» */}
-        {[-0.66, 0.66].map((sx, idx) => (
-          <group key={idx} position={[sx, 0.34, 0]}>
-            <mesh material={olive} castShadow><sphereGeometry args={[0.34, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.68]} /></mesh>
-            <mesh position-y={-0.06} material={hazard}><cylinderGeometry args={[0.35, 0.36, 0.08, 14]} /></mesh>
-            {/* Бронированная рука + перчатка */}
-            <mesh position={[idx ? 0.06 : -0.06, -0.44, 0.08]} rotation-x={-0.3} material={steel} castShadow><cylinderGeometry args={[0.14, 0.13, 0.68, 10]} /></mesh>
-            <mesh position={[idx ? 0.04 : -0.04, -0.78, 0.28]} material={dark} castShadow><boxGeometry args={[0.24, 0.24, 0.3]} /></mesh>
-          </group>
-        ))}
-
-        {/* Караульная винтовка поперёк груди */}
-        <mesh position={[0.12, -0.18, 0.52]} rotation={[0, 0.2, 0.14]} material={dark} castShadow><boxGeometry args={[1.18, 0.14, 0.14]} /></mesh>
-
-        {/* Шлем с узким светящимся визором, респиратором и радиоантенной */}
-        <group position-y={0.68}>
-          <mesh material={olive} castShadow><sphereGeometry args={[0.29, 14, 12]} /></mesh>
-          <mesh position={[0, -0.08, 0.12]} material={steel}><boxGeometry args={[0.42, 0.26, 0.34]} /></mesh>
-          <mesh position={[0, 0.03, 0.30]} material={visorMat}><boxGeometry args={[0.34, 0.085, 0.05]} /></mesh>
-          <mesh position={[0.26, 0.14, 0.06]} material={hazard}><cylinderGeometry args={[0.06, 0.06, 0.12, 8]} /></mesh>
-          <mesh position={[-0.26, 0.45, -0.1]} material={dark}><cylinderGeometry args={[0.015, 0.02, 0.72, 6]} /></mesh>
-        </group>
-
-        {/* Реактивный ранец и термоядерный блок за спиной */}
-        <group position={[0, 0.1, -0.46]}>
-          <mesh material={steel} castShadow><boxGeometry args={[0.72, 0.78, 0.38]} /></mesh>
-          <mesh position-y={0.08} material={coreMat}><cylinderGeometry args={[0.16, 0.16, 0.46, 12]} /></mesh>
-          {[-0.24, 0.24].map((tx, i) => (
-            <group key={i} position={[tx, -0.22, -0.16]} rotation-x={0.25}>
-              <mesh material={dark} castShadow><cylinderGeometry args={[0.11, 0.15, 0.42, 10]} /></mesh>
-              <mesh position-y={-0.22} material={coreMat}><cylinderGeometry args={[0.1, 0.08, 0.08, 10]} /></mesh>
-            </group>
-          ))}
-        </group>
-      </group>
-    </group>
-  );
+  return gone ? null : <group ref={root} position={[VITYAZ_ROUTE[0][0], 0, VITYAZ_ROUTE[0][1]]} />;
 }
 
 // ============================================================================
@@ -754,20 +567,14 @@ function VolnaRadioTower({ l10 }: { l10?: MsgMednogorsk['l10'] }) {
         </mesh>
       </group>
 
-      {/* Ориентиры L09: сумка Сыча у шоссе и тренога с биноклем на холме */}
-      <group position={[L09_SYCH_POS.x, 0, L09_SYCH_POS.z]}>
-        <mesh position-y={0.35} material={std({ color: '#4d3624', roughness: 0.9 })} castShadow><boxGeometry args={[1.1, 0.5, 0.65]} /></mesh>
-        <mesh position={[0.7, 0.2, 0.3]} material={std({ color: '#2b2d2a', metalness: 0.6 })}><cylinderGeometry args={[0.32, 0.32, 0.18, 12]} /></mesh>
-      </group>
-      <group position={[L09_OVERLOOK_POS.x, 0, L09_OVERLOOK_POS.z]}>
-        <mesh position-y={0.85} material={steel}><cylinderGeometry args={[0.04, 0.36, 1.7, 3]} /></mesh>
-        <mesh position={[0, 1.72, 0]} rotation-y={-2.2} material={std({ color: '#2b3033', metalness: 0.7 })}><boxGeometry args={[0.32, 0.16, 0.42]} /></mesh>
-      </group>
     </group>
   );
 }
 
-/** Главный 3D-компонент Медногорской линии для сцены Surface.tsx */
+// ============================================================================
+// 7. СБОРКА
+// ============================================================================
+
 export function Mednogorsk3D({ state: propState }: { state?: MsgMednogorsk }) {
   const st = useMednogorskState(propState);
   const agitated = !!(st?.l02.desyncWarn || (st?.l02.birdsActive ?? 0) > 0);
@@ -775,7 +582,7 @@ export function Mednogorsk3D({ state: propState }: { state?: MsgMednogorsk }) {
     <group name="mednogorsk-world">
       <OkoTelescope l02={st?.l02} />
       <RattlebirdFlock agitated={agitated} />
-      <AltynTeacherBot l08={st?.l08} />
+      <School l08={st?.l08} />
       <VityazPowerArmor l05={st?.l05} />
       <StrelaMonorail l07={st?.l07} />
       <VolnaRadioTower l10={st?.l10} />
@@ -810,7 +617,6 @@ export function MednogorskHud({
   const [replyText, setReplyText] = useState('');
   const [passInput, setPassInput] = useState('');
   const [l10Speech, setL10Speech] = useState('');
-  const [selSlot, setSelSlot] = useState(0);
 
   const send = (msg: Record<string, unknown>) => {
     sfx('ui');
@@ -932,83 +738,7 @@ export function MednogorskHud({
   }
 
   // — 2. L08: Сборщик перфокарт Алтына + Первый урок —
-  if (st.l08.openPanel) {
-    const { myCards, slots, locked, reflashable, personaTitle, quizQuestion, quizDone } = {
-      ...st.l08,
-      reflashable: st.l08.reflashesLeft > 0,
-    };
-    return (
-      <div className="hackwrap">
-        <div className="legbox">
-          <div className="leghead">
-            <b>РОБОТ-УЧИТЕЛЬ АЛТЫН · ПЕРФОКАРТЫ</b>
-            <span>{personaTitle ?? `НАЙДЕНО ${st.l08.totalFound}/${PUNCHCARDS.length}`}</span>
-          </div>
-          {locked && quizQuestion ? (
-            <div className="legacts">
-              <div className="legtitle">ПЕРВЫЙ УРОК · ВОПРОС {st.l08.quizIdx + 1}</div>
-              <div className="legmanual">{quizQuestion.q}</div>
-              {quizQuestion.options.map((opt, idx) => (
-                <button key={idx} className="pbtn" onClick={() => send({ do: 'l08_quiz_answer', choice: idx })}>
-                  [{idx + 1}] {opt}
-                </button>
-              ))}
-            </div>
-          ) : (
-            <div className="legbody split">
-              <div className="legcol">
-                <div className="legtitle">СЛОТЫ В ГРУДИ АЛТЫНА (1 = ГЛАВНАЯ ЧЕРТА)</div>
-                <div className="pwrgrid">
-                  {slots.map((s, i) => {
-                    const card = s ? punchcardById(s.cardId) : null;
-                    return (
-                      <button
-                        key={i}
-                        className={`pwrnode${s ? ' on' : ''}`}
-                        style={{ outline: selSlot === i ? '2px solid #59ff88' : 'none' }}
-                        onClick={() => {
-                          if (!locked && s && s.ownerId === net.id) send({ do: 'l08_slot_clear', slot: i });
-                          else setSelSlot(i);
-                        }}
-                      >
-                        <span>#{i + 1} {card ? card.name : '— пусто —'}</span>
-                        <b>{s ? `${s.ownerName}${card?.forbidden ? ' · 2076' : ''}` : 'выбрать слот'}</b>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-              <div className="legcol">
-                <div className="legtitle">ВАШИ ПЕРФОКАРТЫ ({myCards.length}) → В СЛОТ #{selSlot + 1}</div>
-                <p className="legsub">Каждый игрок вставляет только свои найденные карты. Узнаваемые сочетания: Учитель, Философ, Страж, Бунтарь.</p>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, maxHeight: 185, overflowY: 'auto' }}>
-                  {myCards.map(id => {
-                    const c = punchcardById(id);
-                    if (!c) return null;
-                    return (
-                      <button key={id} className="pbtn" disabled={locked} onClick={() => send({ do: 'l08_slot_set', slot: selSlot, cardId: id })}>
-                        {c.forbidden ? '★ ' : ''}{c.name}
-                      </button>
-                    );
-                  })}
-                  {myCards.length === 0 && <span className="legsub">Соберите перфокарты в классах школы-интерната №1!</span>}
-                </div>
-              </div>
-            </div>
-          )}
-          {st.l08.speech && <div className="legnote">{st.l08.speech}</div>}
-          <div className="legfoot">
-            <div style={{ display: 'flex', gap: 8 }}>
-              {!locked && <button className="pbtn" onClick={() => send({ do: 'l08_commit' })}>[ЗАПУСТИТЬ АЛТЫНА]</button>}
-              {locked && reflashable && <button className="pbtn" onClick={() => send({ do: 'l08_reflash' })}>[ПЕРЕПРОШИТЬ (ОСТАЛОСЬ {st.l08.reflashesLeft})]</button>}
-              {quizDone && <span>Урок пройден ({st.l08.quizScore} верных)</span>}
-            </div>
-            <button className="pbtn" onClick={() => send({ do: 'l08_close' })}>[ЗАКРЫТЬ · ESC]</button>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  if (st.l08.openPanel) return <AltynPanel s={st.l08} send={send} />;
 
   // — 3. L09: Прикрытие на «Колесе» и порванный дневник Сыча —
   if (st.l09.openPanel) {

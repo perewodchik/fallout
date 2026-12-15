@@ -25,24 +25,24 @@ const L = (
 
 export const ZAVTRA = {
   /** Главная точка перехода у восточной кромки долины — Арка-ладони и Серпантин */
-  gate: [866, 20] as [number, number],
+  gate: [1056, 150] as [number, number],
   /** Конечная станция монорельса «Стрела» — станция «Выставка» */
-  station: [860, 12] as [number, number],
+  station: [1050, 142] as [number, number],
   /** Выход из старой канализации Гранд-Сити в Котлован */
-  sewer: [868, 28] as [number, number],
+  sewer: [1058, 158] as [number, number],
   /** Справочное бюро у Арки — позиция Гида-7 */
-  guideBooth: [863.5, 17.5] as [number, number],
+  guideBooth: [1053.5, 147.5] as [number, number],
   /** Уличный киоск-казино и автомат «Спутник» у врат Выставки */
-  plazaCasino: [862.5, 22.5] as [number, number],
+  plazaCasino: [1052.5, 152.5] as [number, number],
   /** Ориентиры панорамы плато (3D-ансамбль, виден с шоссе и из Ржавого Брода) */
-  spire: [945, 16] as [number, number],
-  cosmosRocket: [922, -6] as [number, number],
-  ferrisWheel: [936, 48] as [number, number],
-  auroraTheater: [962, 34] as [number, number],
-  automaticsHall: [912, 38] as [number, number],
-  izobilieDome: [914, -22] as [number, number],
-  futureQuarter: [966, -16] as [number, number],
-  healthPavilion: [984, -8] as [number, number],
+  spire: [1135, 146] as [number, number],
+  cosmosRocket: [1112, 124] as [number, number],
+  ferrisWheel: [1126, 178] as [number, number],
+  auroraTheater: [1152, 164] as [number, number],
+  automaticsHall: [1102, 168] as [number, number],
+  izobilieDome: [1104, 108] as [number, number],
+  futureQuarter: [1156, 114] as [number, number],
+  healthPavilion: [1174, 122] as [number, number],
   /** Начальное значение табло-счётчика посетителей */
   startVisitors: 981406,
   targetVisitors: 1000000,
@@ -73,20 +73,20 @@ export interface ZavtraDistrict {
 }
 
 export const ZAVTRA_DISTRICTS: ZavtraDistrict[] = [
-  { id: 'arch',           name: 'Арка «Завтра»',            sub: 'Две бетонные ладони с солнцем, 12 турникетов и табло-счётчик', insideWall: false, x: 866, z: 20, owner: 'Директор' },
-  { id: 'station',        name: 'Станция «Выставка»',       sub: 'Конечная монорельса «Стрела», караван-двор, миссия Союза',    insideWall: false, x: 860, z: 12, owner: 'Союз / Караваны' },
-  { id: 'slum_101',       name: 'Сто первый километр',      sub: 'Трущоба за южной стеной, Котлован, Толкучка, «Яма», клиника Ады', insideWall: false, x: 882, z: 46, owner: 'Лёха «Гвоздь» / Ада' },
-  { id: 'prospekt',       name: 'Проспект Республик',       sub: 'Аллея 600 м, фонтан «Дружба», трамвайчик, киоск «Правда Завтра»', insideWall: true,  x: 924, z: 16, owner: 'Директор' },
-  { id: 'spire',          name: 'Шпиль Прогресса',          sub: '60 этажей стали и стекла, шар-обсерватория, часы на 9:47',    insideWall: true,  x: 945, z: 16, owner: 'Директор' },
-  { id: 'cosmos',         name: 'Казино «Космос»',          sub: 'Ракета 70 м на ферме, бар «Невесомость», бак-хранилище',      insideWall: true,  x: 922, z: -6, owner: 'Синдикат «Сияние»' },
-  { id: 'aurora',         name: 'Театр-казино «Аврора»',    sub: 'Зал на 800 мест, поворотная сцена, «Секач» и аферы',          insideWall: true,  x: 962, z: 34, owner: 'Труппа «Карнавальная ночь»' },
-  { id: 'wheel',          name: '«Колесо Обозрения»',       sub: '90-метровое колесо с 36 кабинками-столами и ломбардом',       insideWall: true,  x: 936, z: 48, owner: 'Семья Баргузиных' },
-  { id: 'automatics',     name: 'Павильон «Автоматика»',    sub: 'Железный ринг боёв роботов и Оружейная палата',               insideWall: true,  x: 912, z: 38, owner: 'Артель «Золотые Руки»' },
-  { id: 'izobilie',       name: 'Павильон «Изобилие»',      sub: 'Крытый рынок, Сберкасса Выставки, столовая будущего',         insideWall: true,  x: 914, z: -22, owner: 'Свободный рынок' },
-  { id: 'future_quarter', name: 'Квартал Будущего',         sub: '24 «умных» дома-автомата богатых арендаторов',                insideWall: true,  x: 966, z: -16, owner: 'Семьи-арендаторы' },
-  { id: 'wonder_park',    name: 'Парк Чудес',               sub: 'Электроипподром, карусель «Спутник», комната смеха, «Комета»', insideWall: true,  x: 954, z: 54, owner: 'Ося Каплун / Пятаки' },
-  { id: 'health_shop',    name: '«Здоровье» и Подземный цех', sub: 'Спа «Радон-люкс» наверху и 60 должников на конвейере внизу', insideWall: true,  x: 984, z: -8, owner: 'Директор / Баргузины' },
-  { id: 'depot',          name: 'Технический район и депо', sub: '300 спящих роботов, грузовики-автоматы, узлы пневмопочты',    insideWall: true,  x: 924, z: -40, owner: 'Директор' },
+  { id: 'arch',           name: 'Арка «Завтра»',            sub: 'Две бетонные ладони с солнцем, 12 турникетов и табло-счётчик', insideWall: false, x: 1056, z: 150, owner: 'Директор' },
+  { id: 'station',        name: 'Станция «Выставка»',       sub: 'Конечная монорельса «Стрела», караван-двор, миссия Союза',    insideWall: false, x: 1050, z: 142, owner: 'Союз / Караваны' },
+  { id: 'slum_101',       name: 'Сто первый километр',      sub: 'Трущоба за южной стеной, Котлован, Толкучка, «Яма», клиника Ады', insideWall: false, x: 1072, z: 176, owner: 'Лёха «Гвоздь» / Ада' },
+  { id: 'prospekt',       name: 'Проспект Республик',       sub: 'Аллея 600 м, фонтан «Дружба», трамвайчик, киоск «Правда Завтра»', insideWall: true,  x: 1114, z: 146, owner: 'Директор' },
+  { id: 'spire',          name: 'Шпиль Прогресса',          sub: '60 этажей стали и стекла, шар-обсерватория, часы на 9:47',    insideWall: true,  x: 1135, z: 146, owner: 'Директор' },
+  { id: 'cosmos',         name: 'Казино «Космос»',          sub: 'Ракета 70 м на ферме, бар «Невесомость», бак-хранилище',      insideWall: true,  x: 1112, z: 124, owner: 'Синдикат «Сияние»' },
+  { id: 'aurora',         name: 'Театр-казино «Аврора»',    sub: 'Зал на 800 мест, поворотная сцена, «Секач» и аферы',          insideWall: true,  x: 1152, z: 164, owner: 'Труппа «Карнавальная ночь»' },
+  { id: 'wheel',          name: '«Колесо Обозрения»',       sub: '90-метровое колесо с 36 кабинками-столами и ломбардом',       insideWall: true,  x: 1126, z: 178, owner: 'Семья Баргузиных' },
+  { id: 'automatics',     name: 'Павильон «Автоматика»',    sub: 'Железный ринг боёв роботов и Оружейная палата',               insideWall: true,  x: 1102, z: 168, owner: 'Артель «Золотые Руки»' },
+  { id: 'izobilie',       name: 'Павильон «Изобилие»',      sub: 'Крытый рынок, Сберкасса Выставки, столовая будущего',         insideWall: true,  x: 1104, z: 108, owner: 'Свободный рынок' },
+  { id: 'future_quarter', name: 'Квартал Будущего',         sub: '24 «умных» дома-автомата богатых арендаторов',                insideWall: true,  x: 1156, z: 114, owner: 'Семьи-арендаторы' },
+  { id: 'wonder_park',    name: 'Парк Чудес',               sub: 'Электроипподром, карусель «Спутник», комната смеха, «Комета»', insideWall: true,  x: 1144, z: 184, owner: 'Ося Каплун / Пятаки' },
+  { id: 'health_shop',    name: '«Здоровье» и Подземный цех', sub: 'Спа «Радон-люкс» наверху и 60 должников на конвейере внизу', insideWall: true,  x: 1174, z: 122, owner: 'Директор / Баргузины' },
+  { id: 'depot',          name: 'Технический район и депо', sub: '300 спящих роботов, грузовики-автоматы, узлы пневмопочты',    insideWall: true,  x: 1114, z: 90, owner: 'Директор' },
 ];
 
 export type SpireFloorId = 'vestibule' | 'directorate' | 'hotel_orbita' | 'machine_halls' | 'apt_58' | 'orb_60';
@@ -890,7 +890,7 @@ export const ZAVTRA_INTERACT: Interactable[] = [
   { id: 'zavtra_sewer',   name: 'Люк старой канализации → Котлован (Сто первый)',   x: ZAVTRA.sewer[0],       z: ZAVTRA.sewer[1],       r: 3.0, hold: 1.0, stages: SURF_ST, place: true },
   { id: 'zavtra_guide7',  name: 'Справочное бюро · Робот Гид-7 (Экскурсия Z02)',    x: ZAVTRA.guideBooth[0],  z: ZAVTRA.guideBooth[1],  r: 3.0, hold: 0, stages: SURF_ST, place: true },
   { id: 'zavtra_casino',  name: 'Выставочный зал · 4 казино и Сберкасса жетонов',   x: ZAVTRA.plazaCasino[0], z: ZAVTRA.plazaCasino[1], r: 3.2, hold: 0, stages: SURF_ST, place: true },
-  { id: 'zavtra_spire',   name: 'Терминал Шпиля Прогресса · Директор и Z12–Z14',    x: 868.5,                 z: 16.5,                  r: 3.0, hold: 0, stages: SURF_ST, place: true },
+  { id: 'zavtra_spire',   name: 'Терминал Шпиля Прогресса · Директор и Z12–Z14',    x: 1058.5,                 z: 146.5,                  r: 3.0, hold: 0, stages: SURF_ST, place: true },
 ];
 
 /** Снимок состояния города «Завтра» и всех 4 казино для конкретного игрока (сервер → клиент) */

@@ -8,6 +8,8 @@ import { myProfile } from './prog';
 import { NeonPanel, StockPanel } from './baseView';
 import { MirrorPanel } from './Mirror';
 import { useHero } from './hero';
+import { ItemIcon } from './icons';
+import { sfx } from './sfx';
 
 const CATS: ItemCat[] = ['weapon', 'ammo', 'aid', 'part', 'junk', 'money'];
 const sortIds = (ids: string[]) => ids.filter(id => ITEMS[id]).sort((a, b) => CATS.indexOf(ITEMS[a].cat) - CATS.indexOf(ITEMS[b].cat) || ITEMS[a].name.localeCompare(ITEMS[b].name));
@@ -16,6 +18,7 @@ const costText = (c: Inv) => Object.entries(c).map(([id, n]) => `${ITEMS[id]?.na
 /** Точка, у которой открыто окно: для торгобота — событие */
 function panelPoint(): [number, number] | null {
   const p = net.panel; if (!p) return null;
+  if (p.kind === 'loot') return net.lootBox ? [net.lootBox.x, net.lootBox.z] : [net.me.x, net.me.z];
   if (p.kind === 'shop' && p.id === 'robot') return net.quest.ev ? [net.quest.ev.x, net.quest.ev.z] : null;
   // предметы базы: сундук, свой верстак, вывеска
   if (p.kind === 'neon' || p.kind === 'stock' || p.kind === 'bench') { let best: [number, number] | null = null, bd = 4.5; for (const q of net.base.pieces.values()) { const d = Math.hypot(q.x - net.me.x, q.z - net.me.z); if ((p.kind === 'neon' ? q.id === +p.id : q.t === (p.kind === 'stock' ? 'chest' : 'bench')) && d < bd) { bd = d; best = [q.x, q.z]; } } if (best) return best; }
@@ -40,11 +43,40 @@ export function HubPanel() {
   return (
     <div className={p.kind === 'mirror' ? 'hubwrap left' : 'hubwrap'}>
       {p.kind === 'mirror' && <MirrorPanel />}
+      {p.kind === 'loot' && <LootPanel />}
       {p.kind === 'shop' && <ShopPanel id={p.id} />}
       {p.kind === 'board' && <BoardPanel />}
       {p.kind === 'bench' && <BenchPanel />}
       {p.kind === 'stock' && <StockPanel />}
       {p.kind === 'neon' && <NeonPanel id={p.id} />}
+    </div>
+  );
+}
+
+/** Обыск: слева — что лежит, по строке на предмет; клик — забрать всю стопку, «1» — одну штуку */
+function LootPanel() {
+  const b = net.lootBox, left = b ? sortIds(Object.keys(b.items)).concat(Object.keys(b.items).filter(k => !ITEMS[k])) : [];
+  const total = left.reduce((s, k) => s + (ITEMS[k]?.w ?? 0) * b!.items[k], 0), over = net.inv.weight + total > net.inv.limit;
+  const all = () => { if (b) { net.loot(b.id); sfx('pickup'); } net.closePanel(); }, take = (k: string, n = 0) => { net.lootTake(b!.id, k, n); sfx('pickup'); };
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.code === 'KeyZ') { e.preventDefault(); all(); } else if (e.code === 'KeyE' && !e.repeat) net.closePanel(); };
+    window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
+  });
+  useEffect(() => { if (b && !left.length) { const t = setTimeout(() => net.closePanel(), 350); return () => clearTimeout(t); } }, [b, left.length]);
+  if (!b) return null;
+  return (
+    <div className="panel hub lootbox">
+      <header>{b.name.toUpperCase()}{b.foreign && <span className="tag warn">ЧУЖОЕ</span>}</header>
+      {b.note && <p className="lootnote">{b.note}</p>}
+      <div className="hublist">
+        {left.map(k => <div key={k} className="hrow2 lootrow" onClick={() => take(k)} title={ITEMS[k]?.desc}>
+          <span className="lootname"><ItemIcon id={k} size={34} /><span>{ITEMS[k]?.name ?? k}<em>{ITEMS[k]?.w ? `${(ITEMS[k].w * b.items[k]).toFixed(1)} кг` : 'без веса'}{(net.inv.items[k] ?? 0) > 0 ? ` · у вас ${net.inv.items[k]}` : ''}</em></span></span>
+          <b>×{b.items[k]}</b>
+          <span className="two">{b.items[k] > 1 && <button onClick={e => { e.stopPropagation(); take(k, 1); }}>1 ШТ.</button>}<button onClick={e => { e.stopPropagation(); take(k); }}>ВЗЯТЬ</button></span>
+        </div>)}
+        {!left.length && <p className="muted">Пусто.</p>}
+      </div>
+      <footer><button className="on" disabled={!left.length} onClick={all}>ВЗЯТЬ ВСЁ [Z]</button><button onClick={() => net.closePanel()}>ЗАКРЫТЬ [E]</button><span className={over ? 'muted bad' : 'muted'}>Вес: {net.inv.weight.toFixed(1)} из {net.inv.limit}{total ? ` · здесь ${total.toFixed(1)}` : ''}</span></footer>
     </div>
   );
 }
@@ -70,7 +102,7 @@ function ShopPanel({ id }: { id: string }) {
       )}
       <div className="hubcols">
         <div>
-          <h4>ПРОДАЁТ{disc ? ` · скидка ${Math.round(disc * 100)}% (спасли караван)` : ''}</h4>
+          <h4>ПРОДАЁТ{disc ? ` · скидка ${Math.round(disc * 100)}%` : ''}</h4>
           <div className="hublist">{goods.map(k => {
             const lot = lotSize(k), price = buyPrice(k, prof, disc) * lot, left = Math.floor(s!.items[k] / lot);
             return <div key={k} className="hrow2" title={ITEMS[k].desc}>

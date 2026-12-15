@@ -7,6 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { PORT, ROOM } from '@db/shared';
 import { WorldRoom } from './WorldRoom.ts';
+import { serveVoice } from './Voice.ts';
 
 const port = Number(process.env.PORT || PORT);
 const dist = process.env.CLIENT_DIST || fileURLToPath(new URL('../../client/dist', import.meta.url));
@@ -17,6 +18,7 @@ WorldRoom.urls = ips.map(ip => `http://${ip}:${port}`);
 
 const transport = new WebSocketTransport();
 const app = transport.getExpressApp();
+serveVoice(app);
 if (existsSync(dist)) app.use(express.static(dist));
 else app.get('/', (_req, res) => { res.type('text').send('Клиент не собран: выполните npm run build (или npm run dev для разработки).'); });
 app.get('/api/info', (_req, res) => { res.set('Access-Control-Allow-Origin', '*'); res.json({ urls: WorldRoom.urls, code: WorldRoom.code }); });

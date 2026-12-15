@@ -27,7 +27,7 @@ const put = (p: any, x: number, z: number) => { p.s = { ...p.s, x, z, vx: 0, vz:
 test('П1 Изделие: посёлок достижим по тропе, жители ходят по распорядку', () => {
   assert.equal(placeAt(IZDELIE.cx, IZDELIE.cz)?.id, 'izdelie');
   // Путь от восточной дороги через ворота-вагоны к бомбе и в бар «Последний звонок»
-  for (const to of [[624, -13.5], [602, 4], [602, -18], [646, 4]] as [number, number][]) {
+  for (const to of [[750, -13.5], [728, 4], [728, -18], [772, 4]] as [number, number][]) {
     let [x, z] = [610, 44], steps = 0;
     while (Math.hypot(x - to[0], z - to[1]) > 1.5 && steps++ < 1800) {
       const [wx, wz] = pathStep(x, z, to[0], to[1]);
@@ -50,10 +50,10 @@ test('П1 Изделие: выстрел во время «тихого часа
   const { r, join } = mkRoom(); join('A');
   const a = r.players.get('A');
   a.inv.pistol10 = 1; a.inv.ammo10 = 24; a.weapon = 'pistol10'; a.ammo = 12;
-  put(a, 624, 2);
+  put(a, 750, 2);
   assert.ok(!r.mission.flags[wantedFlag('izdelie')]);
   r.routine.startSiren(60);
-  r.fire('A', { seq: 1, o: [624, 1.6, 2], d: [0, 0, -1], vt: r.now(), w: 'pistol10' });
+  r.fire('A', { seq: 1, o: [750, 1.6, 2], d: [0, 0, -1], vt: r.now(), w: 'pistol10' });
   assert.ok(r.mission.flags[wantedFlag('izdelie')], 'выстрел под сирену в Изделии вызывает розыск');
 });
 

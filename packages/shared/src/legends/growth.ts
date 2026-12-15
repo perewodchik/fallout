@@ -100,20 +100,20 @@ export interface GardenSpot {
 /** Подготовленные клумбы и грядки по долине (Сухой Ключ, Изделие, Гора Мусора, Хутор, база) */
 export const GARDEN_SPOTS: GardenSpot[] = [
   // Сухой Ключ — прямо у входа в Ковчег и на огороде деревни
-  { id: 'spot_klyuch_ark1', name: 'Солнечная клумба у Ковчега №1', place: 'klyuch', placeLabel: 'Сухой Ключ', x: 318.8, z: 130.4 },
-  { id: 'spot_klyuch_ark2', name: 'Солнечная клумба у Ковчега №2', place: 'klyuch', placeLabel: 'Сухой Ключ', x: 322.2, z: 130.4 },
-  { id: 'spot_klyuch_f1', name: 'Грядка Сухого Ключа (запад)', place: 'klyuch', placeLabel: 'Сухой Ключ', x: 312, z: 138 },
-  { id: 'spot_klyuch_f2', name: 'Грядка Сухого Ключа (центр)', place: 'klyuch', placeLabel: 'Сухой Ключ', x: 320, z: 138 },
-  { id: 'spot_klyuch_f3', name: 'Грядка Сухого Ключа (восток)', place: 'klyuch', placeLabel: 'Сухой Ключ', x: 338, z: 138 },
-  { id: 'spot_klyuch_f4', name: 'Огород старосты Агафьи', place: 'klyuch', placeLabel: 'Сухой Ключ', x: 346, z: 138 },
+  { id: 'spot_klyuch_ark1', name: 'Солнечная клумба у Ковчега №1', place: 'klyuch', placeLabel: 'Сухой Ключ', x: 318.8, z: 400.4 },
+  { id: 'spot_klyuch_ark2', name: 'Солнечная клумба у Ковчега №2', place: 'klyuch', placeLabel: 'Сухой Ключ', x: 322.2, z: 400.4 },
+  { id: 'spot_klyuch_f1', name: 'Грядка Сухого Ключа (запад)', place: 'klyuch', placeLabel: 'Сухой Ключ', x: 312, z: 408 },
+  { id: 'spot_klyuch_f2', name: 'Грядка Сухого Ключа (центр)', place: 'klyuch', placeLabel: 'Сухой Ключ', x: 320, z: 408 },
+  { id: 'spot_klyuch_f3', name: 'Грядка Сухого Ключа (восток)', place: 'klyuch', placeLabel: 'Сухой Ключ', x: 338, z: 408 },
+  { id: 'spot_klyuch_f4', name: 'Огород старосты Агафьи', place: 'klyuch', placeLabel: 'Сухой Ключ', x: 346, z: 408 },
   // Посёлок «Изделие» — у школы/теплицы и края чаши
-  { id: 'spot_iz_school1', name: 'Аллея у школы Изделия (запад)', place: 'izdelie', placeLabel: 'Изделие', x: 618, z: -37.2 },
-  { id: 'spot_iz_school2', name: 'Аллея у школы Изделия (восток)', place: 'izdelie', placeLabel: 'Изделие', x: 630, z: -37.2 },
-  { id: 'spot_iz_crater1', name: 'Клумба у чаши Изделия (запад)', place: 'izdelie', placeLabel: 'Изделие', x: 615.5, z: -24.5 },
-  { id: 'spot_iz_crater2', name: 'Клумба у чаши Изделия (восток)', place: 'izdelie', placeLabel: 'Изделие', x: 632.5, z: -24.5 },
+  { id: 'spot_iz_school1', name: 'Аллея у школы Изделия (запад)', place: 'izdelie', placeLabel: 'Изделие', x: 744, z: -37.2 },
+  { id: 'spot_iz_school2', name: 'Аллея у школы Изделия (восток)', place: 'izdelie', placeLabel: 'Изделие', x: 756, z: -37.2 },
+  { id: 'spot_iz_crater1', name: 'Клумба у чаши Изделия (запад)', place: 'izdelie', placeLabel: 'Изделие', x: 741.5, z: -24.5 },
+  { id: 'spot_iz_crater2', name: 'Клумба у чаши Изделия (восток)', place: 'izdelie', placeLabel: 'Изделие', x: 758.5, z: -24.5 },
   // Другие места долины
-  { id: 'spot_gora_gaika', name: 'Клумба у дома Головы Гайки', place: 'gora', placeLabel: 'Гора Мусора', x: 804, z: 78 },
-  { id: 'spot_hutor_bees', name: 'Клеверная поляна у ульев', place: 'hutor', placeLabel: 'Хутор Пасечника', x: 844, z: 146 },
+  { id: 'spot_gora_gaika', name: 'Клумба у дома Головы Гайки', place: 'gora', placeLabel: 'Гора Мусора', x: 984, z: 78 },
+  { id: 'spot_hutor_bees', name: 'Клеверная поляна у ульев', place: 'hutor', placeLabel: 'Хутор Пасечника', x: 984, z: 536 },
   { id: 'spot_base_yard', name: 'Грядка на базе банды', place: 'base', placeLabel: 'Заправка «Атом-Ойл»', x: 514, z: 52 },
 ];
 
@@ -151,11 +151,11 @@ export function foodDiscountForPlace(plots: GrowthPlot[], place: GrowthPlot['pla
 
 export const ARK_BUNKER = {
   /** Люк бункера «Семенной Ковчег» под Сухим Ключом */
-  entrance: [315, 130] as [number, number],
+  entrance: [315, 400] as [number, number],
   /** Колодец желаний в Сухом Ключе (places.ts: 325, 113) */
-  well: [325, 113] as [number, number],
+  well: [325, 383] as [number, number],
   /** Где сидит/стоит Бабка Зоя снаружи, когда ark_alive = true (рядом с подсолнухами у Ковчега) */
-  zoyaOutside: [319.2, 131.9] as [number, number],
+  zoyaOutside: [319.2, 401.9] as [number, number],
   zoyaYaw: Math.PI,
 } as const;
 

@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { ASPHALT, GROUND, HOLES, PATHS, POLES, RIVER, ROCKS, SCENES, SURF, TREES, asphaltDist, contentDist, levelAt, noise2, rayTerrain, roughAt, scenePoint, terrainAt, wildRng, type WildScene } from '@db/shared';
+import { bankY } from './River';
+import { ASPHALT, GROUND, HOLES, PATHS, PAVED, POLES, RIVER, ROCKS, SCENES, SURF, TREES, asphaltDist, contentDist, levelAt, noise2, rayTerrain, roughAt, scenePoint, indoors, terrainAt, wildRng, type WildScene } from '@db/shared';
 import { net } from './net';
 import { meterBox, pbr } from './pbr';
 import { textTexture } from './Level';
@@ -42,7 +43,7 @@ function roadMap() {
     // обкусанные края и выкрошенные куски
     for (const a of ASPHALT) for (let i = 1; i < a.line.length; i++) { const [ax, az] = a.line[i - 1], [bx, bz] = a.line[i], l = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / l, nz = (bx - ax) / l; for (let t = 0; t < l; t += 0.8 + rnd() * 2.2) { const s = rnd() < 0.5 ? -1 : 1, o = s * (a.w / 2 - rnd() * rnd() * 1.1 + 0.15); blob(g, ax + (bx - ax) * t / l + nx * o, az + (bz - az) * t / l + nz * o, 0.25 + rnd() * 0.75); } }
   });
-  const track = layer(g => { for (const p of PATHS) { g.lineWidth = 4.6; g.globalAlpha = 0.45; path(g, p); g.stroke(); } g.globalAlpha = 1; for (const p of PATHS) for (const s of [-0.95, 0.95]) { g.save(); g.lineWidth = 0.75; g.globalAlpha = 0.8; g.beginPath(); p.forEach(([x, z], i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); const X = x - (b[1] - a[1]) / l * s, Z = z + (b[0] - a[0]) / l * s; i ? g.lineTo(X, Z) : g.moveTo(X, Z); }); g.stroke(); g.restore(); } });
+  const track = layer(g => { const dirt = PATHS.filter(p => !PAVED.includes(p)); for (const p of dirt) { g.lineWidth = 4.6; g.globalAlpha = 0.45; path(g, p); g.stroke(); } g.globalAlpha = 1; for (const p of dirt) for (const s of [-0.95, 0.95]) { g.save(); g.lineWidth = 0.75; g.globalAlpha = 0.8; g.beginPath(); p.forEach(([x, z], i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); const X = x - (b[1] - a[1]) / l * s, Z = z + (b[0] - a[0]) / l * s; i ? g.lineTo(X, Z) : g.moveTo(X, Z); }); g.stroke(); g.restore(); } });
   const paint = layer(g => { g.lineWidth = 0.2; g.setLineDash([3, 5]); path(g, ASPHALT[0].line); g.stroke(); g.setLineDash([]); g.lineWidth = 0.14; for (const s of [-4, 4]) { g.beginPath(); ASPHALT[0].line.forEach(([x, z], i) => i ? g.lineTo(x + s, z) : g.moveTo(x + s, z)); g.stroke(); } });
   const px = new Uint8Array(W * H * 4); for (let i = 0; i < W * H; i++) { px[i * 4] = road[i * 4 + 3]; px[i * 4 + 1] = track[i * 4 + 3]; px[i * 4 + 2] = paint[i * 4 + 3]; px[i * 4 + 3] = 255; }
   const t = new THREE.DataTexture(px, W, H); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
@@ -113,7 +114,7 @@ function landGeo(x0: number, z0: number, nx: number, nz: number, st: number, h: 
 const CHUNK = 36;
 function Land() {
   const { group, chunks } = useMemo(() => {
-    const mat = groundMaterial(), group = new THREE.Group(), chunks: { x: number; z: number; fine: THREE.Mesh | null; rough: THREE.Mesh; x0: number; z0: number; nx: number; nz: number }[] = [];
+    const mat = groundMaterial(), group = Object.assign(new THREE.Group(), { name: 'land' }), chunks: { x: number; z: number; fine: THREE.Mesh | null; rough: THREE.Mesh; x0: number; z0: number; nx: number; nz: number }[] = [];
     const none = () => null, add = (g: THREE.BufferGeometry) => { const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.raycast = none; group.add(m); return m; };
     for (let z = RIVER.z1; z < SURF.z1 + PAD; z += CHUNK) for (let x = SURF.x0 - PAD; x < SURF.x1 + PAD; x += CHUNK) {
       const nx = Math.min(CHUNK, SURF.x1 + PAD - x), nz = Math.min(CHUNK, SURF.z1 + PAD - z);
@@ -121,8 +122,10 @@ function Land() {
     }
     // дальние холмы: под ближней сеткой опущены, чтобы не просвечивали в ложбинах
     const far = (x: number, z: number) => { const out = Math.hypot(Math.max(0, SURF.x0 - x, x - SURF.x1), Math.max(0, SURF.z0 - z, z - SURF.z1)), y = out > 0 ? landAt(x, z) : outer(x, z, 0); return y - (z > RIVER.z1 + 4 && out < PAD - 4 ? 5 : 0); };
-    add(landGeo(SURF.cx - 750, 7 - 750, 150, 150, 10, far));
-    add(landGeo(SURF.x0 - 2, SURF.z0 - 2, 75, 2, 8, () => 0).translate(0, 0, 0));
+    add(landGeo(SURF.cx - 900, SURF.cz - 900, 180, 180, 10, far));
+    // берега: мелкая сетка с неровной кромкой, уходит под воду
+    const bank = (x: number, z: number, north: boolean) => { const out = Math.max(0, SURF.x0 - x, x - SURF.x1), y = bankY(x, north ? z - RIVER.z0 : RIVER.z1 - z, north); return out > 0 ? y + (landAt(x, z) - y) * sst(out, 0, 18) : y; };
+    for (let x = SURF.x0 - PAD; x < SURF.x1 + PAD; x += 48) { const n = Math.min(48, SURF.x1 + PAD - x); add(landGeo(x, RIVER.z1 - 26, n, 26, 1, (a, b) => bank(a, b, false))); add(landGeo(x, SURF.z0 - 2, n, 36, 1, (a, b) => bank(a, b, true))); }
     // пули, камера и прицел: луч считаем по самой карте высот, без перебора треугольников
     const ray = new THREE.Mesh(); ray.raycast = (rc, hits) => { const o = rc.ray.origin, d = rc.ray.direction; if (levelAt(o.x) !== 4) return; const t = rayTerrain(o, d, Math.min(rc.far, 900)); if (t >= rc.near && t <= rc.far) hits.push({ distance: t, point: o.clone().addScaledVector(d, t), object: ray }); }; group.add(ray);
     return { group, chunks };
@@ -142,7 +145,7 @@ function Land() {
 }
 
 // ——— валуны: шар, обтёсанный случайными плоскостями, — угловатые, как выветренный песчаник ———
-function rockGeo(seed: number, detail: number) {
+export function rockGeo(seed: number, detail: number) {
   const r = wildRng(seed), g = mergeVertices(new THREE.IcosahedronGeometry(1, detail).deleteAttribute('uv').deleteAttribute('normal')), p = g.attributes.position, v = new THREE.Vector3();
   const cuts = Array.from({ length: 13 }, () => ({ n: new THREE.Vector3(r() * 2 - 1, r() * 1.6 - 0.5, r() * 2 - 1).normalize(), d: 0.6 + r() * 0.26 }));
   for (let i = 0; i < p.count; i++) {
@@ -151,7 +154,7 @@ function rockGeo(seed: number, detail: number) {
   }
   g.computeBoundingBox(); const b = g.boundingBox!, c = b.getCenter(new THREE.Vector3()), z = b.getSize(new THREE.Vector3()); g.translate(-c.x, -b.min.y, -c.z); g.scale(1 / z.x, 1 / z.y, 1 / z.z); g.computeVertexNormals(); return g;
 }
-const rockMat = (() => { let m: THREE.MeshStandardMaterial | null = null; return () => {
+export const rockMat = (() => { let m: THREE.MeshStandardMaterial | null = null; return () => {
   if (m) return m; const t = pbr('cracked_concrete_wall', 1); m = new THREE.MeshStandardMaterial({ color: '#8f7d68', roughness: 0.95, envMapIntensity: 0.7 });
   m.onBeforeCompile = sh => { sh.uniforms.uTex = { value: t.map };
     sh.vertexShader = 'varying vec3 vP, vR;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -231,7 +234,7 @@ function Scatter() {
   const { group, kinds } = useMemo(() => {
     const cross = (w: number, n: number) => mergeGeometries(Array.from({ length: n }, (_, i) => new THREE.PlaneGeometry(w, 1).translate(0, 0.5, 0).rotateY(i * Math.PI / n)))!, K = LOW ? 0.35 : 1, group = new THREE.Group(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3();
     const at = (x: number, z: number, y: number, ry: number, sx: number, sy: number, tilt = 0) => m.compose(p.set(x, terrainAt(x, z) + y, z), q.setFromEuler(e.set(tilt, ry, tilt * 0.6)), s.set(sx, sy, sx));
-    const wild = (x: number, z: number) => x > SURF.x0 && x < SURF.x1 && z > RIVER.z1 + 2 && z < SURF.z1;
+    const wild = (x: number, z: number) => x > SURF.x0 && x < SURF.x1 && z > RIVER.z1 + 2 && z < SURF.z1 && !(Math.abs(x - 500) < (z > 161 ? 17 : 4.6) && z > 159 && z < 192) && !indoors(x, z);   /* не в штольне, не в скале убежища и не сквозь пол */
     const kinds: Kind[] = []; const add = (geo: THREE.BufferGeometry, mat: THREE.Material, per: number, far: number, shadow: boolean, put: Kind['put']) => { const n = Math.ceil(per * K), side = Math.ceil(far / CELL) * 2 + 1, im = new THREE.InstancedMesh(geo, mat, n * side * side); im.count = 0; im.frustumCulled = false; im.castShadow = shadow; im.receiveShadow = true; im.raycast = () => {}; group.add(im); kinds.push({ mesh: im, per: n, seed: kinds.length * 977 + 13, far, put }); };
     // ковыль: куртинами, гуще в низинах, редко у жилья, не на дороге
     add(cross(1, 2), tuftMat('grass'), 130, 70, false, (x, z, r) => { if (!wild(x, z)) return null; const c = contentDist(x, z), clump = noise2(x / 9, z / 9) * 0.65 + noise2(x / 33 + 8, z / 33) * 0.6; if (r() > (clump - 0.42) * 2.6 * (c > 3 ? 1 : 0.28) || roughAt(x, z) < 0.3 || (c < 1 && r() < 0.6)) return null; const k = 0.34 + r() * r() * 0.5; return at(x, z, -0.03, r() * 3.1, k * 1.25, k); });
@@ -268,7 +271,7 @@ function mosaicTex() {
     const d = Math.hypot(x - 170, y - 150), a = Math.atan2(y - 150, x - 170), hill = 205 + Math.sin(x / 60) * 16; let h = 196, s = 32, l = 58;
     if (d < 46) { h = 42; s = 78; l = 60; } else if (d < 150 && Math.floor((a + 7) / 0.26) % 2) { h = 30; s = 62; l = 62; }
     if (y > hill) { h = 44; s = 52; l = 46 + (Math.floor(x / 20) % 2) * 9; } if (y > hill + 42) { h = 14; s = 45; l = 38; }
-    for (const [bx, by] of [[330, 60], [372, 84], [414, 58], [300, 100]]) if (Math.abs(Math.abs(x - bx) * 0.55 - (by - y) - 6) < 6 && Math.abs(x - bx) < 26) { s = 8; l = 92; }
+    for (const [bx, by] of [[330, 60], [372, 84], [414, 58], [300, 370]]) if (Math.abs(Math.abs(x - bx) * 0.55 - (by - y) - 6) < 6 && Math.abs(x - bx) < 26) { s = 8; l = 92; }
     g.fillStyle = `hsl(${h + r() * 10 - 5} ${s}% ${l + r() * 14 - 7}%)`; g.fillRect(x + 1, y + 1, T - 1.6, T - 1.6);
   }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;

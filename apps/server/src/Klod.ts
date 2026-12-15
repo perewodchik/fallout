@@ -83,11 +83,11 @@ export class Klod extends Lisa {
     if (!aboard) { end('Пассажиры вышли. Стою.'); return; }
     const v = Math.hypot(c.s.vx, c.s.vz), d = steer(c.s, o.path, o.i); o.i = d.i;
     if (d.left < 5) { c.pilot = { mx: 0, mz: 0, jump: true, sprint: false }; if (v < 0.6) { const free = c.seats.lastIndexOf(''); if (free > 0) { c.seats[0] = ''; c.seats[free] = this.id; } end('Приехали. Чаевые — хорошим поведением.'); } return; }
-    if (o.back > 0) { o.back -= dt; c.pilot = { mx: -d.input.mx, mz: 1, jump: false, sprint: false }; if (o.back <= 0) o.path = carPath(c.s.x, c.s.z, o.x, o.z, g.cars.filter(q => q !== c && !q.gone).map(q => ({ x: q.s.x, z: q.s.z, r: q.def.hl }))) ?? o.path, o.i = 0; return; }
+    if (o.back > 0) { o.back -= dt; c.pilot = { mx: Math.ceil(o.tries) % 3 === 0 ? d.input.mx : -d.input.mx, mz: 1, jump: false, sprint: false }; if (o.back <= 0) o.path = carPath(c.s.x, c.s.z, o.x, o.z, g.cars.filter(q => q !== c && !q.gone).map(q => ({ x: q.s.x, z: q.s.z, r: q.def.hl }))) ?? o.path, o.i = 0; return; }
     // человек перед капотом — тормозим и ждём
     const ahead = [...r.players.values(), ...r.pals].some(p => { if (c.seats.includes(p.id)) return false; const dx = p.s.x - c.s.x, dz = p.s.z - c.s.z, f = -dx * Math.sin(c.s.yaw) - dz * Math.cos(c.s.yaw), w = dx * Math.cos(c.s.yaw) - dz * Math.sin(c.s.yaw); return f > 0 && f < c.def.hl + 2 + v * v / 24 && Math.abs(w) < c.def.hw + 0.7; });
     if (ahead) { c.pilot = { ...d.input, mz: v > 0.5 ? 1 : 0, jump: v <= 0.5 }; return; }
-    if (v < 0.7) { if ((o.stuck += dt) > 1.5) { o.stuck = 0; if (++o.tries > 6) { end('Застряли. Дальше — либо пешком, либо вы за рулём.'); return; } o.back = 1.1; } } else o.stuck = 0;
+    if (v < 0.7) { if ((o.stuck += dt) > 1.5) { o.stuck = 0; if ((o.tries = Math.ceil(o.tries) + 1) > 7) { end('Застряли. Дальше — либо пешком, либо вы за рулём.'); return; } o.back = 1.1 + o.tries * 0.45; } } else { o.stuck = 0; if (v > 5) o.tries = Math.max(0, o.tries - dt * 0.25); }
     c.pilot = d.input;
   }
   override moveTo(x: number, z: number, speed: number, dt: number) { super.moveTo(x, z, speed, dt); this.s.y = floorAt(this.s.x, this.s.z); }
