@@ -51,7 +51,7 @@ export function Bracelet() {
 function Stat() {
   const p = useHero(s => s.profile), me = net.self, d = derived(p);
   const lvl = me?.level ?? 1, xp = me?.xp ?? 0;
-  const rads = net.vitals.rads, re = radEffects(rads), res = Math.round(radResist(p, { shield: net.vitals.radShield, ribbon: (net.inv.items.silence_ribbon ?? 0) > 0 }) * 100);
+  const rads = net.vitals.rads, re = radEffects(rads), res = Math.round(radResist(p, { shield: net.vitals.radShield, ribbon: (net.inv.items.silence_ribbon ?? 0) > 0, robe: (net.inv.items.light_robe ?? 0) > 0 }) * 100);
   const pen: string[] = [];
   if (re.maxHpMul < 1) pen.push(`−${Math.round((1 - re.maxHpMul) * 100)}% макс. ХП`);
   for (const [k, v] of Object.entries(re.special)) if (v) pen.push(`${v} ${k}`);

@@ -550,3 +550,30 @@ input[type=range]::-moz-range-thumb { width: 10px; height: 18px; background: var
 .placebanner span { display: block; margin-top: 4px; font: 500 15px var(--h); letter-spacing: .18em; text-transform: uppercase; color: var(--p); opacity: .75; }
 @keyframes placein { 0% { opacity: 0; transform: translate(-50%, 8px); } 12%, 75% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; } }
 .wanted { position: absolute; left: 50%; top: 9%; transform: translateX(-50%); padding: 4px 12px; font: 600 14px var(--h); letter-spacing: .12em; color: #ff6a4a; border: 1px solid rgba(255,106,74,.6); background: rgba(30,6,4,.7); pointer-events: none; }
+/* Механики M6.5 (обезвреживание вдвоём, разводка питания, голосование) */
+.legbox { width: min(860px, 92vw); padding: 18px 22px; background: rgba(12, 16, 14, .96); border: 2px solid var(--amber); box-shadow: 0 24px 70px rgba(0,0,0,.85), inset 0 0 40px rgba(0,0,0,.8); color: var(--amber); font: 14px/1.4 var(--m); text-shadow: 0 0 5px var(--a45); }
+.legbox.narrow { width: min(580px, 92vw); }
+.leghead { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-bottom: 1px solid var(--a45); padding-bottom: 8px; margin-bottom: 12px; font-size: 16px; letter-spacing: .06em; }
+.legbody.split { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.legtitle { font-size: 13px; letter-spacing: .1em; opacity: .85; margin-bottom: 8px; }
+.legsub { margin: 0 0 10px; opacity: .85; font-size: 13px; }
+.wires { display: flex; flex-direction: column; gap: 8px; }
+.wirerow { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border: 1px solid var(--a45); background: rgba(255, 196, 80, .05); }
+.wirerow .pbtn { margin-top: 0; margin-left: auto; font-size: 13px; padding: 3px 10px; }
+.wirecol { width: 22px; height: 10px; border: 1px solid rgba(255,255,255,.4); flex: none; }
+.wirename { font-weight: 600; letter-spacing: .04em; }
+.legmanual { padding: 12px 14px; border: 1px dashed var(--amber); background: rgba(255, 196, 80, .06); font-size: 15px; line-height: 1.5; }
+.legnote { margin-top: 10px; padding: 6px 10px; border-left: 3px solid var(--amber); background: rgba(255, 196, 80, .08); font-size: 13px; }
+.legnote.bad { border-color: #e85a3a; color: #ff9a7a; }
+.legfoot { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; padding-top: 8px; border-top: 1px solid var(--a45); font-size: 12px; }
+.legfoot .pbtn { margin-top: 0; font-size: 13px; padding: 3px 10px; }
+.legacts { display: flex; flex-direction: column; gap: 8px; }
+.legacts .pbtn { margin-top: 0; text-align: left; }
+.pwrbar { height: 10px; border: 1px solid var(--amber); margin-bottom: 10px; background: rgba(0,0,0,.5); }
+.pwrbar b { display: block; height: 100%; background: var(--amber); transition: width .15s; }
+.pwrgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pwrnode { display: flex; flex-direction: column; gap: 3px; text-align: left; padding: 8px 10px; border: 1px solid var(--a45); background: rgba(255, 196, 80, .04); color: var(--amber); font: 13px var(--m); cursor: pointer; }
+.pwrnode.on { background: rgba(255, 196, 80, .2); border-color: var(--amber); }
+.pwrnode b { font-size: 12px; opacity: .85; }
+.votelist { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
+.votelist div { display: flex; justify-content: space-between; padding: 4px 8px; border-bottom: 1px solid var(--a45); }

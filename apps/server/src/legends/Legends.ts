@@ -6,6 +6,9 @@ import {
   type CaseEntry, type DelayedEffect, type FlagValue, type LegendsSave, type MsgLegends, type TapeProgress, type WorldFlags,
 } from '@db/shared';
 import type { WorldRoom, Player } from '../WorldRoom.ts';
+import { DefuseController } from './Defuse.ts';
+import { PowerController } from './Power.ts';
+import { L01Quest } from './L01.ts';
 
 export type EffectHandler = (effect: DelayedEffect) => void;
 
@@ -15,11 +18,18 @@ export class Legends {
   tapes: TapeProgress = EMPTY_TAPES();
   cases: CaseEntry[] = [];
   playing: MsgLegends['playing'] = null;
+  defuse: DefuseController;
+  power: PowerController;
+  l01: L01Quest;
   private handlers = new Map<string, EffectHandler[]>();
   /** Какие пары npc+flag+value уже озвучили в текущей сессии, чтобы не спамить на каждый клик */
   private spoken = new Set<string>();
 
-  constructor(private room: WorldRoom) {}
+  constructor(private room: WorldRoom) {
+    this.defuse = new DefuseController(room);
+    this.power = new PowerController(room);
+    this.l01 = new L01Quest(room, this);
+  }
 
   get(key: string): FlagValue | undefined {
     if (key in this.flags) return this.flags[key];
@@ -72,8 +82,11 @@ export class Legends {
     this.handlers.set(kind, list);
   }
 
-  /** Вызывается из тика комнаты: проверяет очередь отложенных эффектов по часам долины */
-  step(day: number, min: number) {
+  /** Вызывается из тика комнаты: проверяет очередь отложенных эффектов, мини-игры и таймер L01 */
+  step(day: number, min: number, dt = 1 / 30) {
+    this.defuse.update(dt);
+    this.power.update(dt);
+    this.l01.checkEntry();
     if (!this.delayed.length) return;
     const due: DelayedEffect[] = [];
     const keep: DelayedEffect[] = [];
@@ -201,6 +214,14 @@ export class Legends {
     if (!msg || typeof msg !== 'object') return;
     if (msg.do === 'repair' && typeof msg.id === 'string') this.repairTape(p, msg.id);
     if (msg.do === 'play' && typeof msg.id === 'string') this.playTape(p, msg.id, !!msg.loud);
+    if (msg.do === 'defuse_cut' && typeof msg.wire === 'number') this.defuse.cut(p, msg.wire);
+    if (msg.do === 'defuse_abort') this.defuse.abort(p);
+    if (msg.do === 'power_toggle' && typeof msg.node === 'string') this.power.toggle(p, msg.node);
+    if (msg.do === 'power_close') this.power.close();
+    if (msg.do === 'l01_defuse') this.l01.startDefuse(p);
+    if (msg.do === 'l01_blow_vote') this.l01.startBlowVote(p);
+    if (msg.do === 'l01_vote' && typeof msg.yes === 'boolean') this.l01.castBlowVote(p, msg.yes);
+    if (msg.do === 'l01_sun') this.l01.startSunPower(p);
   }
 
   state(): MsgLegends {
@@ -218,7 +239,12 @@ export class Legends {
   }
 
   sync() { this.room.broadcast('legends', this.state()); }
-  send(sendFn: (type: string, data: unknown) => void) { sendFn('legends', this.state()); }
+  send(sendFn: (type: string, data: unknown) => void, playerId?: string) {
+    sendFn('legends', this.state());
+    if (this.defuse.active && playerId) sendFn('defuse', this.defuse.viewFor(playerId));
+    if (this.power.active) sendFn('power', this.power.view());
+    if (this.l01.vote) sendFn('blowvote', this.l01.voteMsg());
+  }
 
   save(): LegendsSave {
     return {

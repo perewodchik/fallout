@@ -80,6 +80,8 @@ export const ITEMS: Record<string, ItemDef> = {
   tape_spool: { id: 'tape_spool', name: 'Магнитная катушка', cat: 'part', w: 0.1, price: 35, desc: 'Довоенная плёночная катушка — годится для починки повреждённых «Голосов Медногорска».' },
   yolka_board: { id: 'yolka_board', name: 'Плата контактов Ёлки', cat: 'key', w: 0.2, price: 0, desc: 'Переходник для шлейфа Изделия № 7. Без неё в корпус лезть опасно.' },
   reactor_card: { id: 'reactor_card', name: 'Пропуск «Солнце-2»', cat: 'key', w: 0, price: 0, desc: 'Магнитная карта инженера Зотова от технического люка под Изделием.' },
+  light_robe: { id: 'light_robe', name: 'Риза Света', cat: 'key', w: 1.5, price: 0, desc: 'Свинцово-тканая накидка Свидетелей Воронки. +50% к защите от радиации.' },
+  steady_hand: { id: 'steady_hand', name: 'Жетон «Твёрдая рука»', cat: 'key', w: 0, price: 0, desc: 'Награда шерифа Лаптева за обезвреживание «Изделия № 7». +10 к Взрывчатке.' },
   elec: { id: 'elec', name: 'Электроника', cat: 'part', w: 0.1, price: 10, desc: 'Компонент для крафта.' },
 };
 export const CAT_NAMES: Record<ItemCat, string> = { weapon: 'Оружие', aid: 'Помощь', ammo: 'Патроны', junk: 'Хлам', part: 'Компоненты', key: 'Ключевое', money: 'Деньги' };

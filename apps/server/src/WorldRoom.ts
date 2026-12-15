@@ -17,7 +17,7 @@ import { MAX_PLAYERS, SERVER_HZ, SNAP_HZ, MAX_INPUTS_PER_TICK, INPUT_DT, TRIM_CO
   pathStep, slabAt, levelAt, ceilAt, S, enemyHitChance, weaponOf, noiseOf, reloadTime, falloffMul, WEAPON_IDS, type Mods, type Weapon, INTERACT, setDoorOpen, VACUUM_ROUTE, VACUUM_LINES,
   GIVE_RADIUS, giveCount, canGive, ITEMS, START_INV, START_BG_ITEM, CONTAINERS, LOOT_RADIUS, PICKUP_RADIUS, invWeight, carryLimit, healAmount, addItems, rollLoot, type Inv, type MsgInv,
   CARRY_SPEED, DOWN_TIME, REVIVE_TIME, REVIVE_HP, REVIVE_DIST, RESPAWN_TIME, DOWNED_SPEED, EYE, PS, ES,
-  RAD_MAX, RAD_STEP, RAD_GLOW_TIER, radRate, radEffects, radResist, radCurePrice, sheltered, inHub, placeAt,
+  RAD_MAX, RAD_STEP, RAD_GLOW_TIER, radRate, radEffects, radResist, radCurePrice, sheltered, inHub, placeAt, izdelieBombRad,
   DAY_MINUTES, DEFAULT_DAY_MIN, START_WORLD_TIME, clockRateFor, wrapTime,
   type PState, type Input, type MsgSnap, type MsgHello, type MsgRoster, type MsgClock, type Look, type Profile, type Fx, type EnemyDef, type PlayerState, type EnemyState, type SnapEnemy } from '@db/shared';
 
@@ -239,7 +239,7 @@ export class WorldRoom extends Room {
     client.send('clock', this.clockMsg());
     this.routine.sendSync((t, d) => client.send(t, d));
     this.camp.send((t, d) => client.send(t, d));
-    this.legends.send((t, d) => client.send(t, d));
+    this.legends.send((t, d) => client.send(t, d), client.sessionId);
     this.sendInv(p); client.send('drops', { d: this.drops.map(d => [d.id, r2(d.x), r2(d.z)]) });
     this.sendRoster(note);
     console.log(`[мир] вошёл ${name} (${client.sessionId}), игроков: ${this.players.size}`);
@@ -258,7 +258,7 @@ export class WorldRoom extends Room {
     client.send('clock', this.clockMsg());
     this.routine.sendSync((t, d) => client.send(t, d));
     this.camp.send((t, d) => client.send(t, d));
-    this.legends.send((t, d) => client.send(t, d));
+    this.legends.send((t, d) => client.send(t, d), client.sessionId);
     if (this.mission) { client.send('quest', this.mission.state()); if (this.mission.hack) { const { password, ...pub } = this.mission.hack; client.send('hack', pub); } }
     this.sendInv(p); client.send('drops', { d: this.drops.map(d => [d.id, r2(d.x), r2(d.z)]) });
     this.sendRoster(`${p.name}: снова на связи`); console.log(`[мир] вернулся ${p.name}`);
@@ -626,9 +626,10 @@ export class WorldRoom extends Room {
     for (const p of this.players.values()) {
       if (p.state !== PS.Ok) continue;
       const lv = levelAt(p.s.x);
-      const rate = radRate(p.s.x, p.s.z, { storm, sheltered: sheltered(p.s.x, p.s.z) || inHub(p.s.x, p.s.z), level: lv, reactor });
+      const bombRad = lv === 4 ? izdelieBombRad(p.s.x, p.s.z, String(this.legends.get('izdelie_bomb') ?? 'sleep')) : 0;
+      const rate = radRate(p.s.x, p.s.z, { storm, sheltered: sheltered(p.s.x, p.s.z) || inHub(p.s.x, p.s.z), level: lv, reactor }) + bombRad;
       if (rate <= 0) continue;
-      const res = radResist(p.profile, { shield: p.radShieldT > 0, ribbon: (p.inv.silence_ribbon ?? 0) > 0 });
+      const res = radResist(p.profile, { shield: p.radShieldT > 0, ribbon: (p.inv.silence_ribbon ?? 0) > 0, robe: (p.inv.light_robe ?? 0) > 0 });
       this.addRads(p, rate * RAD_STEP * (1 - res));
     }
   }
@@ -941,7 +942,7 @@ export class WorldRoom extends Room {
     this.mission?.update();
     this.routine.update();
     this.camp.update();
-    this.legends.step(this.worldDay, this.worldTime);
+    this.legends.step(this.worldDay, this.worldTime, DT);
     this.klod?.update(DT);
     this.base.update(DT);
     if (this.fx.length) { const fx = this.fx; this.fx = []; later(() => this.broadcast('fx', { fx })); }

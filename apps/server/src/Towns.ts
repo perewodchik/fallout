@@ -151,23 +151,21 @@ export class Towns {
     }
     if (it.id === 'bomb_izdelie') {
       const state = r.legends.get('izdelie_bomb');
-      if (state === 'defused') { this.m.say(p.name, '«Изделие № 7» молчит. Провода обесточены.'); return true; }
+      if (state === 'dead' || state === 'defused') { this.m.say(p.name, '«Изделие № 7» молчит. Провода обесточены.'); return true; }
       if (state === 'sun') { this.m.say(p.name, 'Корпус тёплый, внутри ровно гудит «Солнце-2».'); return true; }
-      if (!r.legends.get('izdelie_permit')) {
-        this.bombWarn++;
-        if (this.bombWarn === 1) {
-          this.m.say('Шериф Лаптев', 'Руки прочь от «Изделия № 7»! Ещё раз тронете без допуска — пойдёте под замок.');
-          r.fx.push({ k: 'deny', id: it.id, text: 'Предупреждение: не трогать бомбу без допуска шерифа Лаптева' });
-        } else {
-          this.setWanted('izdelie', 'Шериф Лаптев');
-        }
+      if (state === 'blown') { this.m.say(p.name, 'Стеклянная воронка всё ещё дымится.'); return true; }
+      // Если игрок поговорил с Фитилём или имеет допуск шерифа — открываем панель выбора действий у лючка бомбы
+      if (r.legends.get('izdelie_permit') || r.legends.get('fitil_offer')) {
+        p.client?.send('panel', { kind: 'bomb', id: 'l01' });
         return true;
       }
-      if (!p.inv.yolka_board) {
-        this.m.say(p.name, 'Лючок с разъёмом «Краб-4». Без платы контактов от Ёлки лучше не лезть.');
-        return true;
+      this.bombWarn++;
+      if (this.bombWarn === 1) {
+        this.m.say('Шериф Лаптев', 'Руки прочь от «Изделия № 7»! Ещё раз тронете без допуска — пойдёте под замок.');
+        r.fx.push({ k: 'deny', id: it.id, text: 'Предупреждение: не трогать бомбу без допуска шерифа Лаптева' });
+      } else {
+        this.setWanted('izdelie', 'Шериф Лаптев');
       }
-      this.m.say(p.name, 'Плата Ёлки подходит. Внутри видна схема проводов — готовьтесь к работе.');
       return true;
     }
     if (it.id === 'iz_bell') {
@@ -189,11 +187,7 @@ export class Towns {
       return true;
     }
     if (it.id === 'iz_hatch') {
-      if (!p.inv.reactor_card) {
-        r.fx.push({ k: 'deny', id: it.id, text: 'Люк «Солнце-2» заперт: нужен довоенный магнитный пропуск' });
-        return true;
-      }
-      this.m.say(p.name, 'Магнитный замок щёлкнул. Под люком видны кабели «Солнца-2».');
+      r.legends.l01.startSunPower(p);
       return true;
     }
     if (it.id.startsWith('tape_')) {

@@ -549,6 +549,6 @@ export class Mission {
 /** Значение навыка или характеристики игрока (в диалогах встречаются обе: «Красноречие 40», «СИЛ 7») */
 export function valueOf(p: Player, key: string) {
   const base = (STAT_KEYS as readonly string[]).includes(key) ? p.profile.stats[key as StatKey] : skillValue(p.profile, key);
-  return base + (key === 'Красноречие' && p.rested ? 5 : 0);
+  return base + (key === 'Красноречие' && p.rested ? 5 : 0) + (key === 'Взрывчатка' && (p.inv.steady_hand ?? 0) > 0 ? 10 : 0);
 }
 export { ES };

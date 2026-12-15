@@ -88,13 +88,14 @@ export function radEffects(rads: number): RadEffect {
 export interface RadResistOpts {
   shield?: boolean;
   ribbon?: boolean;
+  robe?: boolean;
   armorRes?: number;
 }
 
-/** Защита от радиации 0–0,85: ВЫН × 2% + Рад-Щит 40% + Лента Тишины 10% + броня */
+/** Защита от радиации 0–0,85: ВЫН × 2% + Рад-Щит 40% + Лента Тишины 10% + Риза Света 50% + броня */
 export function radResist(profile: Profile, opts: RadResistOpts = {}): number {
   const base = (profile.stats['ВЫН'] ?? 5) * 0.02;
-  const total = base + (opts.shield ? 0.4 : 0) + (opts.ribbon ? 0.1 : 0) + (opts.armorRes ?? 0);
+  const total = base + (opts.shield ? 0.4 : 0) + (opts.ribbon ? 0.1 : 0) + (opts.robe ? 0.5 : 0) + (opts.armorRes ?? 0);
   return Math.max(0, Math.min(RAD_RES_CAP, Math.round(total * 1000) / 1000));
 }
 

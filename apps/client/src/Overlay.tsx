@@ -11,6 +11,7 @@ import { TargetBar } from './TargetBar';
 import { Invite } from './Invite';
 import { combatUI } from './combat';
 import { MissionHud } from './MissionHud';
+import { LegendsHud } from './LegendsHud';
 import { Bracelet } from './Bracelet';
 import { INPUT_HZ, SERVER_HZ, SNAP_HZ, INTERP_DELAY_MS, PS, WEAPONS, REVIVE_DIST, ITEMS, COOK, radEffects, clockLabel, type Fx } from '@db/shared';
 
@@ -190,6 +191,7 @@ export function Overlay() {
         </div>
       )}
       <MissionHud />
+      <LegendsHud />
       <Chat />
       {!locked() && !pip && !modalOpen() && !myFire && !(window as any).__forceInput && <Pause />}
     </div>

@@ -174,10 +174,10 @@ export function IzdelieBomb() {
     if (levelAt(net.me.x) !== 4) return;
     const t = clock.elapsedTime;
     puddleMat.uniforms.uTime.value = t;
-    puddleMat.uniforms.uMode.value = bombState === 'defused' ? 1 : bombState === 'sun' ? 2 : bombState === 'blown' ? 3 : 0;
+    puddleMat.uniforms.uMode.value = (bombState === 'dead' || bombState === 'defused') ? 1 : bombState === 'sun' ? 2 : bombState === 'blown' ? 3 : 0;
     if (ledRef.current) {
       if (bombState === 'sun') { ledRef.current.emissive.set('#ffd46b'); ledRef.current.emissiveIntensity = 3.2; }
-      else if (bombState === 'defused') { ledRef.current.emissive.set('#141414'); ledRef.current.emissiveIntensity = 0; }
+      else if (bombState === 'dead' || bombState === 'defused') { ledRef.current.emissive.set('#141414'); ledRef.current.emissiveIntensity = 0; }
       else { ledRef.current.emissive.set('#ff8e2b'); ledRef.current.emissiveIntensity = 0.8 + 0.7 * Math.sin(t * 2.4); }
     }
     if (bellsRef.current) {

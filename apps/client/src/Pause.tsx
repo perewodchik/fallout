@@ -7,8 +7,8 @@ import { look } from './input';
 import { volume, setVolume, sfx } from './sfx';
 import { TUBES, tube, setTube } from './settings';
 
-/** Открыто другое окно (диалог, взлом, торговля, итоги) — пауза не нужна */
-export const modalOpen = () => !!net.panel || (!!net.dlg.node && net.dlg.speaker === net.id) || (net.hack.open && net.hack.hacker === net.id) || (net.pick.open && net.pick.picker === net.id) || !!net.quest.done;
+/** Открыто другое окно (диалог, взлом, торговля, итоги, мини-игры M6.5) — пауза не нужна */
+export const modalOpen = () => !!net.panel || (!!net.dlg.node && net.dlg.speaker === net.id) || (net.hack.open && net.hack.hacker === net.id) || (net.pick.open && net.pick.picker === net.id) || net.defuse.open || net.power.open || net.blowVote.open || !!net.quest.done;
 
 const KEYS: [string, string][] = [
   ['W A S D', 'ходьба; Shift — бег, Space — прыжок, Ctrl или C — присесть'], ['ЛКМ', 'огонь, без ствола — удар'], ['ПКМ', 'прицел'], ['F', 'пинок: отбрасывает и оглушает'], ['X', 'убрать или достать ствол'],
