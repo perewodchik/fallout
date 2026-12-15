@@ -1,7 +1,45 @@
 // Клавиатура и мышь (pointer lock). Раскладка — STATUS.md «Клавиши»; e.code не зависит от русской/английской раскладки.
+// Игрок может переназначить клавиши (keymap в @db/shared): физический код переводится в «родной», и остальной код видит KeyE, KeyF… как раньше.
 import type { Sample } from './net';
+import { cleanBinds, rebind as rebindPure, remapTable, remapCode, keyLabel, defaultBinds, KEY_ACTIONS, type Binds } from '@db/shared';
+import { prefs } from './settings';
+
+/** Свои клавиши игрока (db.keys) и таблица перевода */
+function loadBinds(): Binds { try { return cleanBinds(JSON.parse(localStorage.getItem('db.keys') || 'null')); } catch { return defaultBinds(); } }
+export let binds = loadBinds();
+let table = remapTable(binds);
+const keyListeners: (() => void)[] = [];
+/** Подписаться на смену клавиш (подсказки перерисовываются) */
+export const onBinds = (fn: () => void) => { keyListeners.push(fn); return () => { keyListeners.splice(keyListeners.indexOf(fn), 1); }; };
+function setBinds(b: Binds) { binds = b; table = remapTable(b); localStorage.setItem('db.keys', JSON.stringify(b)); keys.clear(); keyListeners.forEach(f => f()); }
+/** Повесить действие на клавишу; занятая клавиша меняется местами — вернёт, с каким действием */
+export function rebindKey(id: string, code: string): string | null { const r = rebindPure(binds, id, code); setBinds(r.binds); return r.swapped; }
+export const resetKeys = () => setBinds(defaultBinds());
+/** Подпись клавиши действия по родному коду (KeyE → то, что игрок назначил на «Действие») */
+export const kb = (nativeCode: string) => { const a = KEY_ACTIONS.find(x => x.code === nativeCode); return keyLabel(a ? binds[a.id] : nativeCode); };
+
+/** Почему мышь отпущена: panel — игра сама открыла окно (вернём захват, когда окно закроется), esc — игрок нажал Esc, away — ушли из окна */
+export const release = { reason: 'esc' as 'esc' | 'panel' | 'away', at: 0 };
+let byGame = -1e9;
+const exitLock = document.exitPointerLock?.bind(document);
+if (exitLock) document.exitPointerLock = () => { byGame = performance.now(); exitLock(); };
+/** Окно открыто из меню паузы — после него вернуться в игру, а не в паузу */
+export const markPanel = () => { release.reason = 'panel'; release.at = performance.now(); };
+document.addEventListener('pointerlockchange', () => {
+  if (document.pointerLockElement) return;
+  release.at = performance.now();
+  release.reason = release.at - byGame < 600 ? 'panel' : document.hasFocus() && document.visibilityState === 'visible' ? 'esc' : 'away';
+});
+/** Захватить мышь снова. Браузер может отказать (нужен щелчок) — тогда игрок увидит плашку «Щёлкните, чтобы продолжить». */
+export function relock(): Promise<boolean> {
+  const c = canvas ?? document.querySelector('canvas[data-engine]') as HTMLElement | null;
+  if (!c?.requestPointerLock) return Promise.resolve(false);
+  try { const r = c.requestPointerLock() as unknown as Promise<void> | undefined; return r && typeof r.then === 'function' ? r.then(() => true, () => false) : Promise.resolve(true); }
+  catch { return Promise.resolve(false); }
+}
 
 const keys = new Set<string>();
+let crouchOn = false;
 export const look = { yaw: 0, pitch: -0.18, sens: Number(localStorage.getItem('db.sens') || 0.0022) };
 export const sample: Sample = { mx: 0, mz: 0, yaw: 0, jump: false, sprint: false, crouch: false };
 /** Мышь: ЛКМ — огонь (автомат — удержание, остальное — каждый выстрел новым нажатием, clicks — счётчик нажатий), ПКМ — прицел */
@@ -15,26 +53,29 @@ export const locked = () => !!canvas && document.pointerLockElement === canvas;
 export function bindInput(el: HTMLElement) {
   canvas = el;
   const down = (e: KeyboardEvent) => {
-    if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
-    if (e.code === 'Space' && !keys.has('Space')) sample.jump = true;
-    if (['Space', 'Tab', 'F3'].includes(e.code) || (e.ctrlKey && locked())) e.preventDefault();
-    keys.add(e.code); if (!e.repeat) listeners.forEach(f => f(e.code));   // автоповтор — не новое нажатие
+    if ((e.target as HTMLElement)?.tagName === 'INPUT' || (e.target as HTMLElement)?.tagName === 'TEXTAREA' || capturing) return;
+    const c = remapCode(table, e.code);
+    if (['Space', 'Tab', 'F3'].includes(e.code) || ['Space', 'Tab'].includes(c) || (e.ctrlKey && locked())) e.preventDefault();
+    if (!c) return;   // действие этой клавиши переехало на другую
+    if (c === 'Space' && !keys.has('Space')) sample.jump = true;
+    if (!e.repeat && (c === 'KeyC' || c === 'ControlLeft') && prefs.crouchToggle && (locked() || (window as any).__forceInput)) crouchOn = !crouchOn;
+    keys.add(c); if (!e.repeat) listeners.forEach(f => f(c));   // автоповтор — не новое нажатие
   };
-  const up = (e: KeyboardEvent) => keys.delete(e.code);
+  const up = (e: KeyboardEvent) => keys.delete(remapCode(table, e.code));
   const move = (e: MouseEvent) => {
     if (!locked()) return;
     look.yaw -= e.movementX * look.sens;
-    look.pitch = Math.max(-1.2, Math.min(0.9, look.pitch - e.movementY * look.sens));
+    look.pitch = Math.max(-1.2, Math.min(0.9, look.pitch - e.movementY * look.sens * (prefs.invertY ? -1 : 1)));
   };
   const click = () => { if (!locked()) el.requestPointerLock?.(); };
-  const mdown = (e: MouseEvent) => { if (!locked()) return; if (e.button === 0) { mouse.fire = true; mouse.clicks++; } if (e.button === 2) mouse.aim = true; };
-  const mup = (e: MouseEvent) => { if (e.button === 0) mouse.fire = false; if (e.button === 2) mouse.aim = false; };
+  const mdown = (e: MouseEvent) => { if (!locked()) return; if (e.button === 0) { mouse.fire = true; mouse.clicks++; } if (e.button === 2) mouse.aim = prefs.aimToggle ? !mouse.aim : true; };
+  const mup = (e: MouseEvent) => { if (e.button === 0) mouse.fire = false; if (e.button === 2 && !prefs.aimToggle) mouse.aim = false; };
   const ctx = (e: Event) => e.preventDefault();
   // колесо — смена ствола: слушатели получают WheelUp / WheelDown
   const wheel = (e: WheelEvent) => { if (!locked() || !e.deltaY) return; listeners.forEach(f => f(e.deltaY > 0 ? 'WheelDown' : 'WheelUp')); };
   window.addEventListener('wheel', wheel);
   window.addEventListener('mousedown', mdown); window.addEventListener('mouseup', mup); el.addEventListener('contextmenu', ctx);
-  const blur = () => { keys.clear(); mouse.fire = mouse.aim = false; };
+  const blur = () => { keys.clear(); mouse.fire = mouse.aim = false; crouchOn = false; };
   window.addEventListener('keydown', down); window.addEventListener('keyup', up);
   window.addEventListener('mousemove', move); window.addEventListener('blur', blur); el.addEventListener('click', click);
   return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up);
@@ -49,10 +90,14 @@ export function readSample(): Sample {
   sample.mx = k('KeyD') - k('KeyA');
   sample.mz = k('KeyS') - k('KeyW');
   sample.sprint = !!k('ShiftLeft') || !!k('ShiftRight');
-  sample.crouch = !!k('ControlLeft') || !!k('KeyC');
+  sample.crouch = prefs.crouchToggle ? !!on && crouchOn : !!k('ControlLeft') || !!k('KeyC');
+  if (prefs.crouchToggle && sample.sprint && sample.mz < 0) crouchOn = false;   // рванул вперёд бегом — встал
   if (!on) sample.jump = false;
   sample.yaw = look.yaw;
   return sample;
 }
+/** Окно «Управление» ждёт новую клавишу: игра в это время ничего не слышит */
+let capturing = false;
+export const setCapturing = (on: boolean) => { capturing = on; if (on) keys.clear(); };
 /** Для автотестов: нажать/отпустить клавишу без настоящей клавиатуры */
 (window as any).__keys = { press: (c: string) => { if (c === 'Space') sample.jump = true; keys.add(c); listeners.forEach(f => f(c)); }, release: (c: string) => keys.delete(c), look, mouse };

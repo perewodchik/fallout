@@ -12,7 +12,7 @@ import { net } from './net';
 import { useHero } from './hero';
 import { BuildHud } from './baseView';
 import { build, nearPiece } from './build';
-import { onKey } from './input';
+import { onKey, kb } from './input';
 import { sfx } from './sfx';
 import { HubPanel } from './Hub';
 import { Radio } from './Radio';
@@ -92,6 +92,8 @@ const myValue = (key: string) => { const p = myProfile(); return (STAT_KEYS as r
 interface Line { id: number; who: string; text: string; at: number }
 let lineId = 0;
 
+/** Текущая цель (как в блоке «Цель» на экране) — нужна и паузе */
+export const objectiveNow = () => (net.quest.stage === S.alarm && m00Goal(net.quest.flags)) || STAGES[Math.min(net.quest.stage, STAGES.length - 1)];
 export function MissionHud() {
   const [, force] = useState(0);
   const [lines, setLines] = useState<Line[]>([]);
@@ -116,7 +118,7 @@ export function MissionHud() {
   const at = net.quest.stage + (net.quest.flags.m00 ? Object.keys(net.quest.flags).filter(k => k.startsWith('m00')).length / 100 : 0);
   const seen = useRef({ stage: -1, at: 0 }); if (seen.current.stage !== at) seen.current = { stage: at, at: performance.now() };
   const step = net.quest.stage === S.alarm ? m00Step(net.quest.flags) : null;
-  const q = net.quest, st = (net.quest.stage === S.alarm && m00Goal(net.quest.flags)) || STAGES[Math.min(q.stage, STAGES.length - 1)], now = performance.now();
+  const q = net.quest, st = objectiveNow(), now = performance.now();
   const it = nearInteract();
   // диалог: говорящему нужна мышь — отпускаем захват
   const myDialog = (!!net.dlg.node && net.dlg.speaker === net.id) || (net.hack.open && net.hack.hacker === net.id) || (net.pick.open && net.pick.picker === net.id);
@@ -141,8 +143,8 @@ export function MissionHud() {
       )}
       <CarHud /><BuildHud />
       {it && !net.seatOf(net.id!) && !net.dlg.node && !net.rides.has(net.id!) && <Prompt it={it} />}
-      {!it && !net.dlg.node && !net.seatOf(net.id!) && !nearCar() && nearPiece() && !build.on && !net.panel && <div className="prompt"><kbd>E</kbd> {PIECES[nearPiece()!.t].use}</div>}
-      {!it && !net.dlg.node && !net.seatOf(net.id!) && !nearCar() && !nearPiece() && (() => { const l = nearLoot(); return l ? <div className="prompt"><kbd>E</kbd> {l.own ? l.name : `обыскать: ${l.name}`}</div> : null; })()}
+      {!it && !net.dlg.node && !net.seatOf(net.id!) && !nearCar() && nearPiece() && !build.on && !net.panel && <div className="prompt"><kbd>{kb('KeyE')}</kbd> {PIECES[nearPiece()!.t].use}</div>}
+      {!it && !net.dlg.node && !net.seatOf(net.id!) && !nearCar() && !nearPiece() && (() => { const l = nearLoot(); return l ? <div className="prompt"><kbd>{kb('KeyE')}</kbd> {l.own ? l.name : `обыскать: ${l.name}`}</div> : null; })()}
       {deny && now - deny.at < 3000 && <div className="flash">{deny.text}</div>}
       <div className="subs">{lines.filter(l => l.who !== 'Цель').map(l => <div key={l.id}><b>{l.who}:</b> {l.text}</div>)}</div>
       {net.dlg.node && <Dialog />}
@@ -177,7 +179,7 @@ function Prompt({ it }: { it: Interactable }) {
   if (it.id === 'event' && net.quest.ev?.kind === 'doll') { const v = myValue('Взрывчатка'); check = v >= 25 ? `Взрывчатка ${v}: обезвредить` : `Взрывчатка ${v} < 25 — можно только пнуть и отбежать`; }
   return (
     <div className={`prompt${bad ? ' bad' : ''}`}>
-      <kbd>E</kbd> {label}{check && <div className="muted small">{check}</div>}
+      <kbd>{kb('KeyE')}</kbd> {label}{check && <div className="muted small">{check}</div>}
       {v.use > 0 && <div className="bar"><b style={{ width: `${v.use * 100}%` }} /></div>}
     </div>
   );

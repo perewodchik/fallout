@@ -9,6 +9,7 @@ import { net } from './net';
 import { meterBox, pbr } from './pbr';
 import { loadGLTF } from './char/character';
 import { build, canBuild, entries, nextPaint, updateBuild } from './build';
+import { kb } from './input';
 
 // ——— материалы ———
 const WALL: Record<Mat, () => THREE.Material> = { metal: () => pbr('rusty_corrugated_iron', 2, { metal: 0.5 }), wood: () => pbr('weathered_planks', 2), concrete: () => pbr('cracked_concrete_wall', 3) };
@@ -216,7 +217,7 @@ function Cost({ cost }: { cost: Inv }) { const have = (r: string) => (net.base.s
 export function BuildHud() {
   const raid = net.base.raid, list = [...net.base.pieces.values()], { make, need } = powerOf(list);
   const top = raid ? <div className="raid">НАЛЁТ · ВРАГОВ: {raid.left}</div> : null;
-  if (!build.on) return <>{top}{canBuild() && inZone(net.me.x, net.me.z, 2) && !net.panel && !net.dlg.node && <div className="buildtip"><kbd>B</kbd> строить</div>}</>;
+  if (!build.on) return <>{top}{canBuild() && inZone(net.me.x, net.me.z, 2) && !net.panel && !net.dlg.node && <div className="buildtip"><kbd>{kb('KeyB')}</kbd> строить</div>}</>;
   const e = build.entry, d = e.plan ? null : PIECES[e.id], bp = e.plan ? BLUEPRINTS[e.id] : null, cost = d ? pieceCost(d, build.mat) : planCost(build.ghost), a = build.aim, full = a ? pieceHp(PIECES[a.t], a.m) : 0;
   const items = entries(build.cat), cur = build.idx[build.cat], from = Math.max(0, Math.min(items.length - 7, cur - 3));
   return (
@@ -233,7 +234,7 @@ export function BuildHud() {
           <div className="stat"><label>НАГРУЗКА</label><i><b style={{ width: `${usedLoad(list) / BASE.budget * 100}%` }} /></i><span>{usedLoad(list)} / {BASE.budget}</span><label>ТОК</label><span className={need > make ? 'bad' : ''}>{need} / {make}{need > make ? ' · не хватает' : ''}</span>
             {a && <><label>ПОД ПРИЦЕЛОМ</label><span>{PIECES[a.t].name} · {Math.ceil(a.hp / full * 100)}%</span></>}</div>
         </div>
-        <footer><kbd>ЛКМ</kbd>поставить <kbd>Колесо</kbd>деталь <kbd>R</kbd>повернуть <kbd>T</kbd>материал {a ? <><kbd>X</kbd>разобрать <kbd>F</kbd>покрасить: {PAINTS[nextPaint(a)][0]} </> : null}{a && a.hp < full ? <><kbd>E</kbd>починить </> : null}<kbd>V</kbd>{build.top ? 'обычный вид' : 'вид сверху'} <kbd>Z</kbd>отменить <kbd>B</kbd>закончить</footer>
+        <footer><kbd>ЛКМ</kbd>поставить <kbd>Колесо</kbd>деталь <kbd>{kb('KeyR')}</kbd>повернуть <kbd>T</kbd>материал {a ? <><kbd>{kb('KeyX')}</kbd>разобрать <kbd>{kb('KeyF')}</kbd>покрасить: {PAINTS[nextPaint(a)][0]} </> : null}{a && a.hp < full ? <><kbd>{kb('KeyE')}</kbd>починить </> : null}<kbd>{kb('KeyV')}</kbd>{build.top ? 'обычный вид' : 'вид сверху'} <kbd>Z</kbd>отменить <kbd>{kb('KeyB')}</kbd>закончить</footer>
       </div>
     </>
   );

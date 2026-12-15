@@ -37,6 +37,7 @@ import { Soundscape } from './Soundscape';
 import { Cars, boarding, nearCar, riding, updateCarPoses, type Step } from './cars';
 import { mirrorUI, Mirrors } from './Mirror';
 import { LevelLights, Warmup, useLamps } from './lights';
+import { prefs } from './settings';
 
 export function Game() {
   return (
@@ -289,7 +290,7 @@ function LocalPlayer() {
     else { if (air.current) { m.landAt = performance.now(); m.landK = THREE.MathUtils.clamp(-fall.current / 14, 0.2, 0.75) * (m.speed > 1 ? 0.6 : 1); } air.current = false; fall.current = 0; }
     zoom.current = THREE.MathUtils.lerp(zoom.current, net.aim ? 1 : 0, 1 - Math.exp(-dt * 12));
     const cam = camera as THREE.PerspectiveCamera;
-    const fov = (drv ? Math.min(12, Math.max(0, Math.abs(car?.pose.speed ?? 0) - 8) * 0.6) : 0) + 70 - (70 - (net.vitals.armed ? pistol.zoom : 52)) * zoom.current;
+    const fov = (drv ? Math.min(12, Math.max(0, Math.abs(car?.pose.speed ?? 0) - 8) * 0.6) : 0) + prefs.fov - (prefs.fov - (net.vitals.armed ? pistol.zoom : 52)) * zoom.current;   // угол обзора — в настройках
     // оптика: в прицеле видно, как дышит стрелок; пригнулся — ствол спокойнее
     combatUI.scope = !!pistol.scope && net.vitals.armed && zoom.current > 0.85 && ok; if (Math.abs(cam.fov - fov) > 0.05) { cam.fov = fov; cam.updateProjectionMatrix(); }
     camera.rotation.set(look.pitch, look.yaw, 0, 'YXZ');

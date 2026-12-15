@@ -5,7 +5,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CARS, CAR_ENTER, CAR_FIX, PS, RAMPS, carLocal, carSpeed, groundAt, levelAt, roughAt, terrainAt, type CarType } from '@db/shared';
 import { carModel } from './carModels';
-import { look } from './input';
+import { look, kb } from './input';
 import { net, type CarView } from './net';
 import { useUI } from './store';
 import { loopSound, sfx, type Loop, type Sfx } from './sfx';
@@ -257,16 +257,16 @@ export function Cars() {
 let satAt = 0;
 export function CarHud() {
   const seat = net.seatOf(net.id ?? ''); if (net.panel || net.dlg.node || useUI.getState().pip) return null;
-  if (!seat) { const c = levelAt(net.me.x) === 4 ? nearCar() : null; satAt = performance.now(); return c ? <div className="prompt carprompt"><kbd>E</kbd> {c.view.seats[0] ? 'сесть пассажиром' : 'за руль'}: {CARS[c.type].name}</div> : null; }
+  if (!seat) { const c = levelAt(net.me.x) === 4 ? nearCar() : null; satAt = performance.now(); return c ? <div className="prompt carprompt"><kbd>{kb('KeyE')}</kbd> {c.view.seats[0] ? 'сесть пассажиром' : 'за руль'}: {CARS[c.type].name}</div> : null; }
   const [c, i] = seat, d = CARS[c.type], f = c.frames[c.frames.length - 1], v = Math.round(Math.abs(poses.get(c.id)?.speed ?? 0) * 3.6), nitro = net.drive?.s.nitro ?? f.nitro, steel = net.inv.items[CAR_FIX.item] ?? 0;
   const bar = (k: number, n = 14) => <span className="segs">{Array.from({ length: n }, (_, j) => <i key={j} className={j < Math.round(k * n) ? 'on' : ''} />)}</span>;
   return (
     <div className={`carhud${f.hp < 0.35 ? ' bad' : ''}`}>
       <b>{v}</b><u>км/ч</u><em>{d.name} · {d.seats[i].name}</em>
       <label>КОРПУС {bar(f.hp)}</label>{i === 0 && <label>ФОРСАЖ {bar(nitro)}</label>}
-      {f.fire ? <strong>ГОРИМ! [E] — НАРУЖУ</strong> : performance.now() - satAt < 9000 && <small>{i === 0
-        ? <><kbd>W</kbd><kbd>S</kbd> газ, тормоз <kbd>Пробел</kbd> ручник <kbd>Shift</kbd> форсаж <kbd>H</kbd> гудок <kbd>R</kbd> {f.hp < 0.99 ? `ремонт (сталь ${steel}/${CAR_FIX.n})` : 'если застряли'}</>
-        : <><kbd>ПКМ</kbd> целиться</>} <kbd>F</kbd> пересесть <kbd>E</kbd> выйти</small>}
+      {f.fire ? <strong>ГОРИМ! [{kb('KeyE')}] — НАРУЖУ</strong> : performance.now() - satAt < 9000 && <small>{i === 0
+        ? <><kbd>{kb('KeyW')}</kbd><kbd>{kb('KeyS')}</kbd> газ, тормоз <kbd>{kb('Space')}</kbd> ручник <kbd>{kb('ShiftLeft')}</kbd> форсаж <kbd>{kb('KeyH')}</kbd> гудок <kbd>{kb('KeyR')}</kbd> {f.hp < 0.99 ? `ремонт (сталь ${steel}/${CAR_FIX.n})` : 'если застряли'}</>
+        : <><kbd>ПКМ</kbd> целиться</>} <kbd>{kb('KeyF')}</kbd> пересесть <kbd>{kb('KeyE')}</kbd> выйти</small>}
     </div>
   );
 }

@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import { CH1_LAST, levelAt, JOBS, EVENTS, npcReactions } from '@db/shared';
 import { net } from './net';
-import { onKey } from './input';
+import { onKey, kb } from './input';
 
 export type Station = 'dome' | 'wave';
 /** Что играет: общее для клавиши N и вкладки «Радио» браслета */
@@ -108,7 +108,7 @@ export function Radio() {
   const { st, line } = useRadio();
   useEffect(() => onKey(c => { if (c === 'KeyN' && net.hasPip) useRadio.setState(s => ({ st: s.st === null ? 'dome' : s.st === 'dome' ? 'wave' : null })); }), []);
   return <><RadioEngine />{st && <div className="panel radio">
-    <b>{STATIONS.find(s => s[0] === st)![1]}</b> <span className="muted">· <kbd>N</kbd>{st === 'dome' ? 'след. станция' : 'выключить'}</span>
+    <b>{STATIONS.find(s => s[0] === st)![1]}</b> <span className="muted">· <kbd>{kb('KeyN')}</kbd>{st === 'dome' ? 'след. станция' : 'выключить'}</span>
     <div>{radioLine(st, line)}</div>
   </div>}</>;
 }

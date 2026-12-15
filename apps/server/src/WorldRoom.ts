@@ -1,5 +1,5 @@
 // Авторитетная комната мира: движение, бой (хитскан с лаг-компенсацией), ИИ врагов, нокдаун и ревайв, миссия. См. docs/03-networking.md, docs/systems/combat.md
-import { OLD_PAGE, bodyBase } from '@db/shared';
+import { OLD_PAGE, bodyBase, STAGES, CH1_LAST } from '@db/shared';
 import { Room, type Client } from 'colyseus';
 import { Mission, chapterStartInv } from './Mission.ts';
 import { Saves } from './persistence.ts';
@@ -138,8 +138,20 @@ export class WorldRoom extends Room {
   clockBoost = 1;
   clockSyncT = 0;
   static code = String(1000 + Math.floor(Math.random() * 9000));
+  /** Работающая комната — для /api/info (начальный экран показывает, кто в игре и где сюжет) */
+  static live: WorldRoom | null = null;
+  /** Кратко для начального экрана: кто в игре, глава и цель, уровень жителя у этого хоста */
+  static info(hero?: string) {
+    const r = WorldRoom.live, m = r?.mission; if (!r || !m) return { players: [], chapter: 0, stage: '', level: 0 };
+    const players = [...r.players.values()].filter(p => !p.offline).map(p => ({ name: p.name, color: p.color, level: p.level }));
+    const st = STAGES[Math.min(m.stage, STAGES.length - 1)];
+    const on = hero ? [...r.players.values()].find(p => p.heroId === hero) : undefined;
+    const saved = hero && !on ? r.saves?.loadChar(hero) : null;
+    return { players, chapter: m.stage > CH1_LAST ? 2 : 1, stage: m.done ? 'Глава пройдена' : st?.title ?? '', level: on ? on.level : saved ? levelOf(saved.xp) : 0 };
+  }
 
   onCreate() {
+    WorldRoom.live = this;
     this.setPatchRate(null);                       // состояние шлём своими снимками, без схемы Colyseus
     this.onMessage('in', (client: Client, msg: any) => later(() => {
       const p = this.players.get(client.sessionId); if (!p || !Array.isArray(msg?.inputs)) return;
@@ -335,7 +347,7 @@ export class WorldRoom extends Room {
       for (const p of this.players.values()) this.saveChar(p);
     } catch (e) { console.warn('[сохранения] не удалось записать', e); }
   }
-  onDispose() { this.saveAll(); this.klod?.mind.stop(); }
+  onDispose() { if (WorldRoom.live === this) WorldRoom.live = null; this.saveAll(); this.klod?.mind.stop(); }
 
   sendRoster(note = '') {
     const msg: MsgRoster = { players: [...this.players.values()].map(p => ({ id: p.id, name: p.name, color: p.color, look: p.look, level: p.level, xp: p.xp, maxHp: p.baseMaxHp, slot: p.slot, pip: p.inv.pulse3 > 0, phone: [...this.phones.values()].some(f => f.owner === p.id) })), ...(note ? { note } : {}) };

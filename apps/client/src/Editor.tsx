@@ -11,11 +11,20 @@ import { useCharacter } from './char/useCharacter';
 import { join } from './join';
 import { grunt } from './voice';
 
-type Tab = 'body' | 'hair' | 'suit' | 'stats' | 'gost' | 'skills' | 'bg';
-const TABS: [Tab, string][] = [['body', 'ТЕЛО'], ['hair', 'ВОЛОСЫ'], ['suit', 'КОМБИНЕЗОН'], ['stats', 'ПРОФИЛЬ'], ['gost', 'ТЕСТ Г.О.С.Т.'], ['skills', 'НАВЫКИ'], ['bg', 'ПРЕДЫСТОРИЯ']];
+type Tab = 'body' | 'hair' | 'suit' | 'manner' | 'stats' | 'gost' | 'skills' | 'bg';
+/** Шаги по порядку, сгруппированы: внешность → личность → личное дело */
+const GROUPS: [string, [Tab, string][]][] = [
+  ['ВНЕШНОСТЬ', [['body', 'Тело'], ['hair', 'Волосы'], ['suit', 'Комбинезон'], ['manner', 'Манеры']]],
+  ['ЛИЧНОСТЬ', [['stats', 'ПРОФИЛЬ'], ['gost', 'Тест Г.О.С.Т.'], ['skills', 'Навыки']]],
+  ['ЛИЧНОЕ ДЕЛО', [['bg', 'Предыстория']]],
+];
+const TABS: [Tab, string][] = GROUPS.flatMap(g => g[1]);
+/** Камера медотсека: кнопки «Лицо / Рост / Спина», Q и E поворачивают, мышь тянет */
+const edCam = { yaw: 0.35, dist: 4.4, focus: 'body' as 'face' | 'body' };
 /** Пролог M00: редактор — это «воспоминания» выпускника. Сцена и реплика наставника для каждой вкладки */
 const SCENES: Record<Tab, [string, string, string]> = {
   body: ['медотсек · осмотр', 'Доктор Мирский', 'Ну-с, проверим, как вы выросли. Повернитесь. Ещё. Прекрасно — девятнадцать лет под землёй вам к лицу.'],
+  manner: ['медотсек · осмотр', 'Доктор Мирский', 'Улыбнитесь. Нет, не так. Пройдитесь до двери и обратно: по походке я узнаю о вас больше, чем по анализам.'],
   hair: ['медотсек · осмотр', 'Доктор Мирский', 'Причёска — единственное, что в убежище можно выбрать без заявления в трёх экземплярах.'],
   suit: ['медотсек · осмотр', 'Доктор Мирский', 'Комбинезон по размеру? Цвет окантовки — ваш: по нему вас найдут… в списках, разумеется.'],
   stats: ['спортзал · ПРОФИЛЬ', 'Тренер Кузьма', 'Семь тренажёров — семь характеристик! Гиря — сила, бинокль — восприятие, эспандер — ловкость. Очки не оставлять!'],
@@ -27,8 +36,13 @@ const PROLOGUE_KEY = (id: string) => `db.prologue.${id}`;
 const POSES: [string, string][] = [['idle', 'Стоит'], ['pistolIdle', 'Стойка'], ['dance', 'Танец'], ['talk', 'Болтает']];
 
 export function Editor() {
-  const [tab, setTab] = useState<Tab>('body');
+  const [tab, setTabRaw] = useState<Tab>('body');
+  const [seen, setSeen] = useState<Set<Tab>>(() => new Set(useHero.getState().saved ? TABS.map(t => t[0]) : ['body']));
+  const [view, setView] = useState<'face' | 'body' | 'back'>('body');
+  const setTab = (t: Tab) => { setTabRaw(t); setSeen(v => new Set(v).add(t)); camTo(t === 'hair' ? 'face' : t === 'suit' && view === 'back' ? 'back' : 'body'); };
+  const camTo = (v: 'face' | 'body' | 'back') => { setView(v); edCam.focus = v === 'face' ? 'face' : 'body'; edCam.dist = v === 'face' ? 1.5 : 4.4; edCam.yaw = v === 'back' ? Math.PI + 0.35 : v === 'face' ? 0.15 : 0.35; };
   const [pose, setPose] = useState('idle');
+  useEffect(() => { camTo('body'); }, []);
   const { look, profile, name, setLook, setProfile, setName, save, saved, heroId } = useHero();
   const { connecting, error, set } = useUI();
   const free = freePoints(profile), tagsOk = profile.tags.length === TAGS;
@@ -40,22 +54,39 @@ export function Editor() {
     if (!localStorage.getItem(PROLOGUE_KEY(heroId))) { set({ screen: 'prologue' }); return; }
     await join();
   };
+  // отмена: Ctrl+Z возвращает прошлую внешность, ПРОФИЛЬ и имя (подряд идущие движения ползунка — один шаг)
+  const hist = useRef<{ look: Look; profile: Profile; name: string }[]>([]), last = useRef({ look, profile, name, at: 0 }), undoing = useRef(false);
+  const [, bumpHist] = useState(0);
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.code === 'Enter' && (e.target as HTMLElement).tagName !== 'INPUT') go(); };
+    const p = last.current; if (p.look === look && p.profile === profile && p.name === name) return;
+    if (undoing.current) undoing.current = false;
+    else if (performance.now() - p.at > 500) { hist.current = [...hist.current.slice(-49), { look: p.look, profile: p.profile, name: p.name }]; bumpHist(n => n + 1); }
+    last.current = { look, profile, name, at: performance.now() };
+  }, [look, profile, name]);
+  const undo = () => { const h = hist.current.pop(); if (!h) return; undoing.current = true; setLook(h.look); setProfile(h.profile); setName(h.name); bumpHist(n => n + 1); };
+  const idx = TABS.findIndex(t => t[0] === tab), step = (d: number) => setTab(TABS[Math.max(0, Math.min(TABS.length - 1, idx + d))][0]);
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      const t = (e.target as HTMLElement).tagName; if (t === 'INPUT' || t === 'TEXTAREA') return;
+      if (e.code === 'KeyZ' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); undo(); return; }
+      if (e.code === 'KeyQ') edCam.yaw -= 0.5; if (e.code === 'KeyE') edCam.yaw += 0.5;
+      if (e.code === 'Enter' && t !== 'BUTTON') go();   // Enter на кнопке — это нажатие кнопки, а не «в убежище»
+    };
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
   });
-  const focus = tab === 'hair' ? 'face' : 'body';
+  const mark = (t: Tab) => (t === 'stats' && free !== 0) || (t === 'skills' && !tagsOk) ? 'bad' : seen.has(t) ? 'ok' : '';
   return (
     <div className="editor">
       <Canvas shadows="percentage" dpr={[1, 2]} camera={{ fov: 30, near: 0.1, far: 60 }} gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping }}>
-        <Medbay look={look} pose={pose} focus={focus} />
+        <Medbay look={look} pose={pose} />
       </Canvas>
       <div className="edtitle">ЖИТЕЛЬ УБЕЖИЩА 67<small>{SCENES[tab][0]}</small></div>
       <div className="npcline"><b>{SCENES[tab][1]}:</b> {SCENES[tab][2]}</div>
       <div className="edwrap">
-        <nav className="panel edrail">{TABS.map(([t, n]) => <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{n}{t === 'stats' && free !== 0 && <i className="dot" />}{t === 'skills' && !tagsOk && <i className="dot" />}</button>)}</nav>
+        <nav className="panel edrail">{GROUPS.map(([g, list]) => <div key={g} className="edgroup"><small>{g}</small>
+          {list.map(([t, n]) => <button key={t} className={`${tab === t ? 'on' : ''} ${mark(t)}`} onClick={() => setTab(t)}><i className="mk">{mark(t) === 'bad' ? '!' : mark(t) === 'ok' ? '✓' : '○'}</i>{n}</button>)}</div>)}</nav>
         <div className="panel edpanel">
-          <LookFields tab={tab} look={look} setLook={setLook} pose={pose} setPose={setPose} />
+          <LookFields tab={tab} look={look} setLook={setLook} pose={pose} setPose={setPose} split />
           {tab === 'stats' && <Stats profile={profile} onChange={setProfile} />}
           {tab === 'gost' && <Gost profile={profile} onApply={tags => { setProfile({ ...profile, tags }); setTab('skills'); }} />}
           {tab === 'skills' && <Skills profile={profile} onChange={setProfile} />}
@@ -63,6 +94,11 @@ export function Editor() {
             <h3>ПРЕДЫСТОРИЯ</h3>
             {BACKGROUNDS.map(([n, d], i) => <div key={n} className={`bgcard${profile.bg === i ? ' on' : ''}`} onClick={() => setProfile({ ...profile, bg: i })}><b>{n}</b><div>{d}</div></div>)}
           </>}
+          <div className="edsteps">
+            <button className="btn" disabled={idx === 0} onClick={() => step(-1)}>← Назад</button>
+            <span>шаг {idx + 1} из {TABS.length}</span>
+            {idx < TABS.length - 1 ? <button className="btn" onClick={() => step(1)}>Далее →</button> : <button className="btn primary" disabled={connecting} onClick={go}>В убежище</button>}
+          </div>
         </div>
       </div>
       <div className="panel edside">
@@ -71,6 +107,7 @@ export function Editor() {
           <label className="lbl">Имя<input className="txt" maxLength={20} value={name} placeholder="Житель" onChange={e => setName(e.target.value)} /></label>
           <Derived profile={profile} />
           <div className="row2">
+            <button className="btn" disabled={!hist.current.length} onClick={undo} title="Ctrl+Z">ОТМЕНИТЬ</button>
             <button className="btn" onClick={() => setLook(randomLook())} title="Правдоподобная внешность">СЛУЧАЙНО</button>
             <button className="btn" onClick={() => { setLook(randomLook(true)); setProfile(randomProfile()); }} title="Крайние значения ради смеха">ХАОС</button>
           </div>
@@ -80,14 +117,16 @@ export function Editor() {
           {saved && <button className="btn" onClick={() => { save(); set({ screen: 'lobby', error: '' }); }}>СОХРАНИТЬ И НАЗАД</button>}
         </div>
       </div>
-      <div className="hints"><span>Перетаскивание — повернуть</span><span>Колесо — приблизить</span><span><kbd>Enter</kbd>в убежище</span></div>
+      <div className="edcam">{([['face', 'Лицо'], ['body', 'Рост'], ['back', 'Спина']] as const).map(([v, n]) => <button key={v} className={view === v ? 'on' : ''} onClick={() => camTo(v)}>{n}</button>)}<span><kbd>Q</kbd><kbd>E</kbd> повернуть · колесо — ближе</span></div>
+      <div className="hints"><span>Перетаскивание — повернуть</span><span><kbd>Ctrl</kbd><kbd>Z</kbd>отменить</span><span><kbd>Enter</kbd>в убежище</span></div>
     </div>
   );
 }
 
 // ——— элементы панели ———
 /** Вкладки внешности: редактор жителя и зеркало в игре */
-export function LookFields({ tab, look, setLook, pose, setPose }: { tab: string; look: Look; setLook: (p: Partial<Look>) => void; pose?: string; setPose?: (p: string) => void }) {
+export function LookFields({ tab, look, setLook, pose, setPose, split }: { tab: string; look: Look; setLook: (p: Partial<Look>) => void; pose?: string; setPose?: (p: string) => void; split?: boolean }) {
+  const manner = tab === 'manner' || (tab === 'body' && !split);   // в редакторе характер — отдельный шаг «Манеры», в зеркале — вместе с телом
   return <>
           {tab === 'body' && <>
             <h3>ТЕЛО</h3>
@@ -95,6 +134,8 @@ export function LookFields({ tab, look, setLook, pose, setPose }: { tab: string;
             <Slider label="Рост" value={look.height} min={0.92} max={1.08} step={0.01} fmt={v => `${Math.round(v * 178)} см`} onChange={v => setLook({ height: v })} />
             <Slider label="Телосложение" value={look.build} min={0} max={1} step={0.01} fmt={v => v < 0.33 ? 'худощавое' : v < 0.66 ? 'среднее' : 'крепкое'} onChange={v => setLook({ build: v })} />
             <Swatches label="Тон кожи" value={look.skin} list={SKIN_TONES} onPick={v => setLook({ skin: v })} />
+          </>}
+          {manner && <>
             <h3>ХАРАКТЕР</h3>
             <Seg label="Выражение лица" value={look.mood ?? 'calm'} opts={MOODS.map(m => [m[0], m[1]])} onPick={v => setLook({ mood: v })} wrap />
             <Seg label="Походка" value={look.gait ?? 'plain'} opts={GAITS.map(m => [m[0], m[1]])} onPick={v => { setLook({ gait: v }); setPose?.('walk'); }} wrap />
@@ -131,6 +172,7 @@ function Stats({ profile, onChange }: { profile: Profile; onChange: (p: Profile)
   const [hover, setHover] = useState(0);
   const free = freePoints(profile);
   const bump = (k: typeof STATS[number][0], d: number) => {
+    setHover(STATS.findIndex(x => x[0] === k));
     const v = profile.stats[k] + d; if (v < STAT_MIN || v > STAT_MAX || (d > 0 && free <= 0)) return;
     onChange({ ...profile, stats: { ...profile.stats, [k]: v } });
   };
@@ -183,36 +225,51 @@ function Gost({ profile, onApply }: { profile: Profile; onApply: (tags: string[]
 }
 function Derived({ profile }: { profile: Profile }) {
   const d = derived(profile);
-  return <div className="derived">{([['ХП', d.hp], ['ОД', d.ap], ['Вес', `${d.carry} кг`], ['Навыки/ур.', d.skillPts], ['Крит', `${d.crit}%`], ['Сопр. рад.', `${d.radRes}%`]] as [string, string | number][])
-    .map(([k, v]) => <span key={k}>{k}<b>{v}</b></span>)}</div>;
+  const rows = [['ХП', d.hp], ['ОД', d.ap], ['Вес', d.carry, ' кг'], ['Навыки/ур.', d.skillPts], ['Крит', d.crit, '%'], ['Сопр. рад.', d.radRes, '%']] as [string, number, string?][];
+  // что изменилось от последнего щелчка — подсвечивается на пару секунд со стрелкой
+  const prev = useRef(new Map<string, number>()), [moved, setMoved] = useState<Record<string, number>>({});
+  useEffect(() => {
+    const ch: Record<string, number> = {};
+    for (const [k, v] of rows) { const p = prev.current.get(k); if (p !== undefined && p !== v) ch[k] = v - p; prev.current.set(k, v); }
+    if (Object.keys(ch).length) { setMoved(ch); const t = setTimeout(() => setMoved({}), 1800); return () => clearTimeout(t); }
+  }, [d.hp, d.ap, d.carry, d.skillPts, d.crit, d.radRes]);
+  return <div className="derived">{rows.map(([k, v, u]) => <span key={k} className={moved[k] ? (moved[k] > 0 ? 'up' : 'down') : ''}>{k}<b>{moved[k] ? (moved[k] > 0 ? '▲ ' : '▼ ') : ''}{v}{u ?? ''}</b></span>)}</div>;
 }
 
 // ——— 3D: медотсек с подиумом ———
-function Medbay({ look, pose, focus }: { look: Look; pose: string; focus: 'face' | 'body' }) {
+/** Житель на подиуме — для начального экрана: тот же медотсек, без панелей */
+export function HeroStage({ look }: { look: Look }) {
+  useEffect(() => { edCam.focus = 'body'; edCam.dist = 4.4; edCam.yaw = 0.35; }, []);
+  return <Canvas className="stage3d" shadows="percentage" dpr={[1, 1.5]} camera={{ fov: 30, near: 0.1, far: 60 }} gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping }}>
+    <Medbay look={look} pose="idle" />
+  </Canvas>;
+}
+function Medbay({ look, pose }: { look: Look; pose: string }) {
   const { gl, scene, camera } = useThree();
   const ch = useCharacter(look, pose);
-  const yaw = useRef(0.35), dist = useRef(4.4), drag = useRef<number | null>(null);
+  const yaw = useRef(edCam.yaw), drag = useRef<number | null>(null);
   useEffect(() => { ch?.play(pose); }, [ch, pose]);
   useEffect(() => {
     const pm = new THREE.PMREMGenerator(gl); const env = pm.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = env; scene.environmentIntensity = 0.45; scene.background = new THREE.Color('#0d1114'); scene.fog = new THREE.Fog('#0d1114', 8, 20);
     const el = gl.domElement;
     const down = (e: PointerEvent) => { drag.current = e.clientX; el.setPointerCapture(e.pointerId); };
-    const move = (e: PointerEvent) => { if (drag.current !== null) { yaw.current += (e.clientX - drag.current) * 0.01; drag.current = e.clientX; } };
+    const move = (e: PointerEvent) => { if (drag.current !== null) { edCam.yaw += (e.clientX - drag.current) * 0.01; yaw.current = edCam.yaw; drag.current = e.clientX; } };
     const up = () => { drag.current = null; };
-    const wheel = (e: WheelEvent) => { dist.current = THREE.MathUtils.clamp(dist.current + e.deltaY * 0.002, 1.2, 5.5); };
+    const wheel = (e: WheelEvent) => { edCam.dist = THREE.MathUtils.clamp(edCam.dist + e.deltaY * 0.002, 1.2, 5.5); };
     el.addEventListener('pointerdown', down); el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('wheel', wheel, { passive: true });
     return () => { env.dispose(); pm.dispose(); el.removeEventListener('pointerdown', down); el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('wheel', wheel); };
   }, [gl, scene]);
-  useEffect(() => { dist.current = focus === 'face' ? 1.5 : 4.4; }, [focus]);
   const look3 = useMemo(() => new THREE.Vector3(), []);
   useFrame((_, dt) => {
     if (!ch) return;
     ch.update(dt);
+    yaw.current += (edCam.yaw - yaw.current) * (1 - Math.exp(-dt * 8));   // кнопки и Q/E поворачивают плавно
     ch.root.rotation.y = yaw.current; ch.look(camera.position);
+    const focus = edCam.focus;
     // камера: персонаж чуть правее центра (слева панель), высота — по фокусу
     const h = (focus === 'face' ? 1.62 : 1.0) * look.height;
-    const d = dist.current;
+    const d = edCam.dist;
     const target = look3.set(-0.18 * d / 4.4 - 0.05, h, 0);
     camera.position.lerp(new THREE.Vector3(target.x, h + 0.08, d), 1 - Math.exp(-dt * 6));
     camera.lookAt(target.x, THREE.MathUtils.lerp(h, camera.position.y - 0.08, 0.5), 0);

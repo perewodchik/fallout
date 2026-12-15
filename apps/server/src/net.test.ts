@@ -32,6 +32,10 @@ test('два игрока видят друг друга, сервер прим�
   const [va, ma] = [roster.players.find((p: any) => p.name === 'Вася'), roster.players.find((p: any) => p.name === 'Маша')];
   assert.notEqual(va.color, ma.color, 'цвета игроков различаются');
   assert.equal(ma.look.sex, 'f');
+  // начальный экран: /api/info знает, кто в игре и где сюжет
+  const info = WorldRoom.info();
+  assert.deepEqual(info.players.map(p => p.name).sort(), ['Вася', 'Маша']);
+  assert.equal(info.chapter, 1); assert.ok(info.stage.length > 0, 'название текущей цели');
   // мусорный ввод не ломает сервер
   a.send('in', { inputs: [{ seq: 'x' }, null, { seq: 1e12, mx: 1e9, mz: NaN, yaw: 'q' }] });
   await new Promise(r => setTimeout(r, 200));

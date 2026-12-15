@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useUI } from './store';
 import { net } from './net';
-import { locked, onKey } from './input';
+import { locked, onKey, kb } from './input';
 import { Compass } from './Compass';
 import { PlaceBanner } from './Places';
 import { Pause, modalOpen } from './Pause';
@@ -20,6 +20,7 @@ import { UnionHud } from './UnionElevator';
 import { ZavtraHud } from './ZavtraCity';
 import { VaultsHud } from './VaultsExtra';
 import { Bracelet } from './Bracelet';
+import { tipNow, holdTips } from './hints';
 import { floorAt, INPUT_HZ, SERVER_HZ, SNAP_HZ, PS, WEAPONS, REVIVE_DIST, ITEMS, COOK, radEffects, clockLabel, type Fx } from '@db/shared';
 
 interface Feed { id: number; text: string; cls: string; at: number }
@@ -33,6 +34,7 @@ export function Overlay() {
   const [hurtAt, setHurtAt] = useState(0);
   const push = (text: string, cls = '') => setFeed(f => [...f.slice(-5), { id: ++feedId, text, cls, at: performance.now() }]);
   const nameOf = (id: string) => id === 'lisa' ? 'Лиза' : id === 'klod' ? 'Клод' : net.roster.get(id)?.name ?? '?';
+  useEffect(() => { holdTips(20000); }, []);
   useEffect(() => {
     const off = onKey((c) => {
       if (c === 'F3') set({ net3: !useUI.getState().net3 });
@@ -45,9 +47,9 @@ export function Overlay() {
       if (f.k === 'hit' && f.kill) push(`${nameOf(f.by)} → ${f.name}${f.part === 'голова' ? ' · в голову' : ''}${f.crit ? ' · крит' : ''}`, f.by === me ? 'mine' : '');
       if (f.k === 'xp') push(`+${f.amount} ОП · ${f.why}`, 'xp');
       if (f.k === 'level') push(`${nameOf(f.id)} — уровень ${f.level}!`, 'lvl');
-      if (f.k === 'level' && f.id === me) push(f.level % 2 === 0 ? 'Новые очки навыков и перк — браслет [TAB] → СТАТ' : 'Новые очки навыков — браслет [TAB] → СТАТ → НАВЫКИ', 'lvl');
+      if (f.k === 'level' && f.id === me) push(f.level % 2 === 0 ? `Новые очки навыков и перк — браслет [${kb('Tab')}] → СТАТ` : `Новые очки навыков — браслет [${kb('Tab')}] → СТАТ → НАВЫКИ`, 'lvl');
       if (f.k === 'perk') push(f.text, 'lvl');
-      if (f.k === 'down') push(f.id === me ? 'Вы ранены! Напарник может поднять вас' : `${nameOf(f.id)} ранен(а) — поднимите! [E]`, 'bad');
+      if (f.k === 'down') push(f.id === me ? 'Вы ранены! Напарник может поднять вас' : `${nameOf(f.id)} ранен(а) — поднимите! [${kb('KeyE')}]`, 'bad');
       if (f.k === 'up') push(`${nameOf(f.by)} поднимает ${nameOf(f.id)}`, 'ok');
       if (f.k === 'respawn') push(`${nameOf(f.id)} снова в строю (у входа)`, '');
       if (f.k === 'hurt' && f.id === me) setHurtAt(performance.now());
@@ -92,6 +94,17 @@ export function Overlay() {
   const resting = !!myFire && myFire.phase !== 'idle';
   const restedLeft = net.camp.rested[net.id] ?? 0;
   const rawFood = Object.keys(COOK).filter(k => (net.inv.items[k] ?? 0) > 0);
+  const prog = net.inv.prog, pts = prog?.skillPts ?? 0, perk = prog?.perkPts ?? 0;
+  const busy = !locked() || pip || v.state !== PS.Ok || !!myFire || !!downed || !!net.dlg.node;
+  const tip = busy ? '' : tipNow([
+    ['pip', net.hasPip, () => `${kb('Tab')} — браслет «Пульс-3»: карта, вещи, навыки`],
+    ['armed', v.armed, () => `${kb('KeyR')} — перезарядка · ${kb('KeyX')} — убрать ствол · ПКМ — прицел`],
+    ['nade', v.nades > 0, () => `${kb('KeyG')} держать — граната летит дальше`],
+    ['klod', !!net.klod, () => `${kb('Enter')} — написать Клоду: «за мной», «стой», «обыщи»`],
+    ['pulse', v.armed && net.hasPip && [...net.enemies.values()].some(e => e.view.state !== 3 && Math.hypot(e.view.x - net.me.x, e.view.z - net.me.z) < 20), () => `${kb('KeyQ')} — Прицел-Пульс: браслет помогает попасть`],
+    ['kick', [...net.enemies.values()].some(e => e.view.state !== 3 && Math.hypot(e.view.x - net.me.x, e.view.z - net.me.z) < 4), () => `${kb('KeyF')} — пинок: отбрасывает и оглушает`],
+    ['view', true, () => `${kb('KeyV')} — вид от 1-го или 3-го лица`],
+  ]);
   return (
     <div className={`hud${resting ? ' camp-rest' : ''}`}>
       {myFire?.phase === 'wait' && <div className="camp-veil"><b>ПЕРЕЖИДАЕМ…</b><span>ДЕНЬ {net.clock.day} · {clockLabel(net.worldTimeNow())}</span></div>}
@@ -127,9 +140,9 @@ export function Overlay() {
       <div className="feed">{feed.map(f => <div key={f.id} className={f.cls}>{f.text}</div>)}</div>
       {combatUI.scope && <div className="scope"><i /></div>}
       {locked() && v.state === PS.Ok && !combatUI.scope && <div style={{ ['--gap' as string]: `${Math.round(combatUI.gap)}px` }} className={`cross${v.armed ? '' : ' fist'}${now - hitAt.t < 180 ? ' hit' : ''}${hitAt.kill && now - hitAt.t < 300 ? ' kill' : ''}`}><i /><i /><i /><i /></div>}
-      {downed && !v.carrying && <div className="prompt"><kbd>E</kbd> удерживайте — поднять {downed.name} · <kbd>E</kbd><kbd>E</kbd> на плечо<div className="bar"><b style={{ width: `${downed.rv * 100}%` }} /></div></div>}
+      {downed && !v.carrying && <div className="prompt"><kbd>{kb('KeyE')}</kbd> удерживайте — поднять {downed.name} · <kbd>{kb('KeyE')}</kbd><kbd>{kb('KeyE')}</kbd> на плечо<div className="bar"><b style={{ width: `${downed.rv * 100}%` }} /></div></div>}
       {nearFire && !downed && !v.carrying && v.state === PS.Ok && (
-        <div className="prompt"><kbd>E</kbd> сесть у костра · {nearFire.name}
+        <div className="prompt"><kbd>{kb('KeyE')}</kbd> сесть у костра · {nearFire.name}
           {nearFire.seated.length > 0 && <button className="camp-mini" onClick={() => net.campCmd({ do: 'watch', id: nearFire.id })}>
             {nearFire.watch.includes(net.id) ? 'Сняться с часов' : 'Стоять на часах'}
           </button>}
@@ -153,16 +166,16 @@ export function Overlay() {
               <button onClick={() => net.campCmd({ do: 'wait', id: myFire.id, to: 'evening' })}>До вечера</button>
             </>}
             <button className={myFire.harmonica.includes(net.id) ? 'on' : ''} onClick={() => net.campCmd({ do: 'harmonica', id: myFire.id })}>
-              <kbd>H</kbd> {myFire.harmonica.includes(net.id) ? 'Убрать гармошку' : myFire.harmonica.length ? 'Подпевать!' : 'Гармошка'}
+              <kbd>{kb('KeyH')}</kbd> {myFire.harmonica.includes(net.id) ? 'Убрать гармошку' : myFire.harmonica.length ? 'Подпевать!' : 'Гармошка'}
             </button>
-            <button onClick={() => net.campCmd({ do: 'stand' })}><kbd>E</kbd> Встать</button>
+            <button onClick={() => net.campCmd({ do: 'stand' })}><kbd>{kb('KeyE')}</kbd> Встать</button>
           </div>
         </div>
       )}
-      {v.carrying && <div className="prompt">Несёте раненого — медленнее, без бега · <kbd>E</kbd><kbd>E</kbd> положить</div>}
+      {v.carrying && <div className="prompt">Несёте раненого — медленнее, без бега · <kbd>{kb('KeyE')}</kbd><kbd>{kb('KeyE')}</kbd> положить</div>}
       {v.state === PS.Down && (v.noRevive
         ? <div className="downed"><b>ЛУЧЕВАЯ БОЛЕЗНЬ</b><div>Смертельная доза радиации — ревайв невозможен.</div><div className="muted">Возрождение с 500 рад через {v.timer} с</div></div>
-        : <div className="downed"><b>ВЫ РАНЕНЫ</b><div>{v.carried ? 'Вас несут в безопасное место' : <>Напарник поднимет вас — пусть подойдёт и удерживает <kbd>E</kbd> 4 с</>}</div>
+        : <div className="downed"><b>ВЫ РАНЕНЫ</b><div>{v.carried ? 'Вас несут в безопасное место' : <>Напарник поднимет вас — пусть подойдёт и удерживает «действие» 4 с</>}</div>
           <div className="bar"><b style={{ width: `${v.revive * 100}%` }} /></div><div className="muted">Без помощи — выбываете через {v.timer} с</div></div>)}
       {v.state === PS.Dead && <div className="downed"><b>ВЫБЫЛИ</b><div>Возрождение у чекпоинта через {v.timer} с</div></div>}
       {net.offline && <div className="lost"><b>НЕТ СВЯЗИ</b>Возвращаемся к хосту. Житель ждёт на месте 45 секунд.</div>}
@@ -178,10 +191,12 @@ export function Overlay() {
         <div className="gline"><span>ОД</span><div className="gauge"><b style={{ width: `${v.ap * 100}%` }} /></div></div>
         {v.armed ? <>
           <div className="count"><b className={v.ammo <= Math.max(1, Math.floor(gun.mag / 4)) ? 'low' : ''}>{v.ammo}</b><span>/ {net.inv.items[gun.ammo] ?? 0}</span></div>
-          <div className="wname">{v.reloading ? 'Перезарядка…' : v.ammo === 0 ? <><kbd>R</kbd>Перезарядить</> : <>{gun.name}{mods ? ` +${mods}` : ''}</>}</div>
-        </> : <><div className="count hand"><b>{(net.inv.items.baton ?? 0) > 0 ? 'ДУБИНКА' : 'КУЛАКИ'}</b></div><div className="wname"><kbd>ЛКМ</kbd>удар<kbd>F</kbd>пинок</div></>}
+          <div className="wname">{v.reloading ? 'Перезарядка…' : v.ammo === 0 ? <><kbd>{kb('KeyR')}</kbd>Перезарядить</> : <>{gun.name}{mods ? ` +${mods}` : ''}</>}</div>
+        </> : <><div className="count hand"><b>{(net.inv.items.baton ?? 0) > 0 ? 'ДУБИНКА' : 'КУЛАКИ'}</b></div><div className="wname"><kbd>ЛКМ</kbd>удар<kbd>{kb('KeyF')}</kbd>пинок</div></>}
         <div className="sub">{v.nades > 0 && <span>гранаты {v.nades}</span>}{(net.inv.items.stim ?? 0) > 0 && <span>стимуляторы {net.inv.items.stim}</span>}</div>
       </div>
+      {tip && <div className="tip">Впервые: {tip}</div>}
+      {(pts > 0 || perk > 0) && net.hasPip && !pip && <div className="ptsbadge" title="Браслет → СТАТ">▲ {pts > 0 ? `Очки навыков: ${pts}` : ''}{pts > 0 && perk > 0 ? ' · ' : ''}{perk > 0 ? 'можно взять перк' : ''} <kbd>{kb('Tab')}</kbd></div>}
       {pip && <Bracelet />}
       {note && <div className="note">{note}</div>}
       {net3 && (
