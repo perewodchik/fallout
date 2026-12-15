@@ -4,6 +4,7 @@
 import { S } from '../stages.ts';
 import { isBetween } from '../clock.ts';
 import { V156_SCHEDULES } from '../vaults/v156.ts';
+import { V189_SCHEDULES } from '../vaults/v189.ts';
 import type { Box, BoxKind } from '../world.ts';
 import type { Interactable, NpcLook, DlgNode } from '../mission.ts';
 import type { Container } from '../items.ts';
@@ -95,7 +96,7 @@ export const IZDELIE_SCHEDULES: Record<string, IzSchedule[]> = {
 
 /** Позиция жителя в заданное время суток (в минутах 0–1440) */
 export function dwellerPosAt(d: { id: string; x: number; z: number; yaw: number }, worldTime: number): { x: number; z: number; yaw: number } {
-  const list = IZDELIE_SCHEDULES[d.id] ?? V156_SCHEDULES[d.id];   // посёлок «Изделие» и Убежище 156
+  const list = IZDELIE_SCHEDULES[d.id] ?? V156_SCHEDULES[d.id] ?? V189_SCHEDULES[d.id];   // посёлок «Изделие», Убежища 156 и 189
   if (list) {
     for (const s of list) {
       if (isBetween(worldTime, s.from, s.to)) return { x: s.x, z: s.z, yaw: s.yaw };

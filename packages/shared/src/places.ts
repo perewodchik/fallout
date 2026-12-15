@@ -19,18 +19,20 @@ import { ZAVTRA_INTERACT } from './legends/zavtra.ts';
 import { PLATEAU_INTERACT } from './legends/plateau.ts';
 import { VAULT_BOXES, VAULT_INTERACT } from './vaults/vaultsData.ts';
 import { V156_DWELLERS, V156_INTERACT, V156_DIALOGS, V156_MITRICH } from './vaults/v156.ts';
+import { V189_DWELLERS, V189_INTERACT, V189_DIALOGS } from './vaults/v189.ts';
 import type { Box, BoxKind } from './world.ts';
 import type { Interactable, Npc, NpcLook, DlgNode } from './mission.ts';
 import type { Container } from './items.ts';
 
 /** Поселения, где действует закон: кража на глазах — розыск, штраф платят старосте */
-export type Town = 'klyuch' | 'gora' | 'hutor' | 'izdelie' | 'v156';
+export type Town = 'klyuch' | 'gora' | 'hutor' | 'izdelie' | 'v156' | 'v189';
 export const TOWNS: Record<Town, { name: string; elder: string; fine: number }> = {
   klyuch: { name: 'Сухой Ключ', elder: 'agafya', fine: 100 },
   gora: { name: 'Гора Мусора', elder: 'gaika', fine: 150 },
   hutor: { name: 'Хутор Пасечника', elder: 'efim', fine: 80 },
   izdelie: { name: 'Изделие', elder: 'laptev', fine: IZDELIE_FINE },
   v156: { name: 'Убежище 156', elder: 'v156_vershinin', fine: 120 },
+  v189: { name: 'Убежище 189', elder: 'v189_sema', fine: 100 },
 };
 /** Флаг розыска в поселении (общий для отряда: «синих» запоминают всех вместе) */
 export const wantedFlag = (t: Town) => `wanted_${t}`;
@@ -253,6 +255,8 @@ export const DWELLERS: Dweller[] = [
   ...UNION_DWELLERS,
   // Убежище 156 «Тихий Эфир» (В1): жители внутри (town v156), после совета — у двери и в Сухом Ключе
   ...V156_DWELLERS.map(d => ({ ...d, town: (d.id === 'v156_zahar_out' ? undefined : d.id === 'v156_tamara_klyuch' ? 'klyuch' : 'v156') as Town | undefined })),
+  // Убежище 189 «Чёт-Нечет» (В4): жители и гости (town v189; штраф за кражу берёт управляющий Сёма)
+  ...V189_DWELLERS.map(d => ({ ...d, town: 'v189' as Town })),
 ];
 /** Дети и пленники: карманов нет */
 const behind = (d: Dweller, k = 1.0): [number, number] => [d.x - Math.sin(d.yaw) * k, d.z - Math.cos(d.yaw) * k];
@@ -295,6 +299,7 @@ export const PLACE_INTERACT: PlaceUse[] = [
   ...PLATEAU_INTERACT,
   ...VAULT_INTERACT,
   ...V156_INTERACT,
+  ...V189_INTERACT,
 ];
 
 /** Что лежит в карманах (у каждого игрока — своя попытка) */
@@ -453,7 +458,9 @@ export const PLACE_DIALOGS: Record<string, Record<string, DlgNode>> = {
   ...HOMES_DIALOGS,
   ...UNION_DIALOGS,
   ...V156_DIALOGS,
+  ...V189_DIALOGS,
   v156_vershinin: { ...V156_DIALOGS.v156_vershinin, ...wanted('Смотритель Платон Вершинин', 'Кража в моём убежище? Сто двадцать крышек в фонд порядка. Или Дымов проводит вас к люку.', TOWNS.v156.fine, 55) },
+  v189_sema: { ...V189_DIALOGS.v189_sema, ...wanted('Сёма «Чёт» Бубнов', 'Ой-ой, у гостей пропадают вещи, а банкомёты всё пишут. Сто крышек в кассу — и я ничего не видел.', TOWNS.v189.fine, 50) },
   // торговый обоз (случайное событие): поторговать, отнять груз или разойтись
   convoy: {
     start: { who: 'Обозник Савва', text: 'Обоз «Медный путь». Торгуем, не грабим. Пока что. Чего изволите?', options: [
