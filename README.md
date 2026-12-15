@@ -66,6 +66,7 @@ npm run host        # на ПК хоста; в терминале — адрес
 - [Кооп и «совместный угар»: рэгдолл, переноска, ревайв, эмоции, пранки](docs/systems/coop-fun.md)
 - [Онлайн-прогрессия в духе GTA: деньги, недвижимость, гараж, розыск, ограбления](docs/systems/online-progression.md)
 - [Квесты, диалоги, репутация, карма](docs/systems/quests-dialogue.md)
+- [Заслуги (ачивки) и находки (коллекции)](docs/systems/achievements-collections.md)
 - [Интерфейс: HUD, браслет «Пульс-3», меню](docs/systems/ui-hud.md)
 - [ИИ противников и NPC](docs/systems/ai.md)
 - [**Строительство**: базы, лагеря, мебель, точки возрождения, чертежи](docs/systems/building.md)
