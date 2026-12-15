@@ -36,7 +36,7 @@
 ```bash
 npm install
 npm test                                                   # общий код + сервер (сейчас 15 + 24 теста)
-NO_SAVE=1 GOD_MODE=1 npm run start   →  node apps/client/e2e/chapter.mjs     # начало главы 1 двумя ботами
+NO_SAVE=1 GOD_MODE=1 START_STAGE=alarm npm run start   →  node apps/client/e2e/chapter.mjs     # начало главы 1 двумя ботами
 NO_SAVE=1 GOD_MODE=1 START_STAGE=code npm run start  →  node apps/client/e2e/mission.mjs   # финал главы 1
 NO_SAVE=1 ARENA=1 npm run start      →  node apps/client/e2e/duo.mjs         # бой, Пульс, граната
 ```

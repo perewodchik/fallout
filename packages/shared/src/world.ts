@@ -11,6 +11,7 @@ export type BoxKind = 'wall' | 'pillar' | 'crate' | 'console' | 'door' | 'rock' 
 export interface Box { x: number; z: number; w: number; d: number; h: number; kind: BoxKind; y?: number; pid?: number; slab?: boolean }
 
 import { BUILT, Grid, pieceBoxes, type Piece } from './building.ts';
+import { M00_DOORS, m00Closed, type M00Door } from './prologue.ts';
 import { SURFACE_BOXES, SURFACE_REGIONS, GATE_BOX } from './surface.ts';
 
 const W = (x: number, z: number, w: number, d: number, kind: BoxKind = 'wall', h = 7): Box => ({ x, z, w, d, h, kind });
@@ -38,7 +39,10 @@ function room(x0: number, x1: number, z0: number, z1: number, gaps: ['n' | 's' |
 /** Уровень 3 (технический, сдвиг по X = 80): серверная «Опекун-узел» и техтоннель к лестнице на жилой уровень — старт побега (M01, стадия 1) */
 const LEVEL3: Box[] = [
   ...room(68, 84, 4, 14, [['e', 10, 2.4]]),
-  ...room(84, 104, 8.5, 11.5, [['w', 10, 2.4], ['s', 94, 2.4], ['e', 10, 2.4]]),
+  ...room(84, 104, 8.5, 11.5, [['w', 10, 2.4], ['s', 94, 2.4], ['e', 10, 2.4], ['n', 94, 2.4]]),
+  // тир охраны (M00): дверь из тоннеля, стойка с оружием, стол дежурного, барьер, за ним мишени
+  W(87, -0.5, 0.5, 18), W(101, -0.5, 0.5, 18), W(94, -9.5, 14.5, 0.5),
+  W(94, 2, 13.5, 0.7, 'desk', 1.0), W(87.7, 4.8, 0.8, 2.2, 'locker', 2), W(88.4, 7.6, 1.8, 0.8, 'desk', 0.85),
   // лестничный марш на жилой уровень: видно ступени и дверь наверху; на саму лестницу пускает взаимодействие
   W(106.4, 8.55, 4.8, 0.5), W(106.4, 11.45, 4.8, 0.5), W(108.9, 10, 0.5, 3.4), W(105.3, 10, 0.5, 2.4, 'bound', 6),
   // санпропускник: из тоннеля к реактору — душевые кабины, скамья, шкафы с костюмами
@@ -124,8 +128,10 @@ export const WORLD = {
   boxes: [...STATIC, DOOR_BOX, GATE_BOX] as Box[],
   doorOpen: false,
   gateOpen: false,
+  /** Закрытые двери пролога (prologue.ts) */
+  m00: [] as M00Door[],
 };
-const rebuild = () => { WORLD.boxes = [...STATIC, ...(WORLD.doorOpen ? [] : [DOOR_BOX]), ...(WORLD.gateOpen ? [] : [GATE_BOX]), ...BUILT.boxes]; };
+const rebuild = () => { WORLD.boxes = [...STATIC, ...(WORLD.doorOpen ? [] : [DOOR_BOX]), ...(WORLD.gateOpen ? [] : [GATE_BOX]), ...WORLD.m00.map(d => M00_DOORS[d]), ...BUILT.boxes]; };
 /** Постройки базы изменились: столкновения, лестницы, путь врагов */
 export function setBuilt(list: Iterable<Piece>) {
   BUILT.grid = new Grid(list); BUILT.boxes = BUILT.grid.list.flatMap(pieceBoxes); BUILT.stairs = BUILT.grid.list.filter(p => p.t === 'stairs'); BUILT.rev++; rebuild();
@@ -134,6 +140,11 @@ export function setBuilt(list: Iterable<Piece>) {
 export function setDoorOpen(open: boolean) {
   if (WORLD.doorOpen === open) return;
   WORLD.doorOpen = open; rebuild();
+}
+/** Двери пролога M00: закрыты по флагам миссии — вызывают и сервер, и клиент */
+export function setPrologueDoors(flags: Record<string, boolean>) {
+  const want = m00Closed(flags); if (want.join() === WORLD.m00.join()) return;
+  WORLD.m00 = want; rebuild();
 }
 /** Ворота Ржавого Брода (автобусы разъезжаются, когда стража пускает) */
 export function setGateOpen(open: boolean) {
@@ -158,6 +169,7 @@ export const REGIONS: Region[] = [
   { id: 'cave', x0: -7, x1: 7, z0: -28, z1: -11.4, door: [0, -11.2], out: [0, 1] },
   // уровень 3: хаб — тоннель
   { id: 'server', x0: 68, x1: 84, z0: 4, z1: 14, door: [84, 10], out: [1, 0] },
+  { id: 'range', x0: 87, x1: 101, z0: -9.5, z1: 8.3, door: [94, 8.5], out: [0, 1] },
   { id: 'hall3', x0: 79.9, x1: 108.1, z0: 11.7, z1: 44.2, door: [94, 11.5], out: [0, -1] },
   { id: 'reactor', x0: 80, x1: 108, z0: 17.7, z1: 44.1, door: [94, 17.5], out: [0, -1] },
   { id: 'cargo3', x0: 102.4, x1: 105.6, z0: 41.2, z1: 44, door: [104, 41], out: [0, -1] },

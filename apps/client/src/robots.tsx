@@ -25,6 +25,7 @@ function lampColor(ally: boolean, active: boolean) { return ally ? '#45ff7a' : a
 export function Robot({ id }: { id: number }) {
   const type = net.enemies.get(id)?.type ?? 'turret';
   if (type === 'turret') return <Turret id={id} />;
+  if (type === 'target' || type === 'dummy') return <RangeTarget id={id} bag={type === 'dummy'} />;
   if (type === 'postman') return <Postman id={id} />;
   if (type === 'mower') return <Mower id={id} />;
   if (type === 'traffic_bot') return <TrafficBot id={id} />;
@@ -44,6 +45,32 @@ function HpBar({ id, hp, dead, ally, y }: { id: number; hp: number; dead: boolea
   const def = ENEMIES[net.enemies.get(id)?.type ?? 'turret'];
   if (dead || hp >= 0.999) return null;
   return <Html position={[0, y, 0]} center distanceFactor={9} pointerEvents="none" zIndexRange={[40, 0]}><div className={`ehp${ally ? ' ally' : ''}`}>{ally && <b>{def?.name} · свой</b>}<i style={{ width: `${Math.max(0, hp) * 100}%` }} /></div></Html>;
+}
+
+const TGT = { paper: new THREE.MeshStandardMaterial({ color: '#e4d9bd', roughness: 0.9 }), red: new THREE.MeshStandardMaterial({ color: '#b5301f', roughness: 0.8 }), sack: new THREE.MeshStandardMaterial({ color: '#9a7d52', roughness: 1 }), rope: new THREE.MeshStandardMaterial({ color: '#5b4526', roughness: 1 }) };
+/** Тир охраны: фанерная мишень с кругами или мешок-чучело. Качается от попадания, сбитая — ложится */
+function RangeTarget({ id, bag }: { id: number; bag: boolean }) {
+  const g = useRef<THREE.Group>(null!), body = useRef<THREE.Group>(null!), hitAt = useRef(0), st = useHp(id);
+  useEffect(() => net.onFx(f => { if (f.k === 'hit' && f.eid === id) hitAt.current = performance.now(); }), [id]);
+  useFrame((_, dt) => {
+    const v = net.enemies.get(id)?.view; if (!v || !g.current) return;
+    st.sync(v); g.current.position.set(v.x, 0, v.z);
+    const t = (performance.now() - hitAt.current) / 1000, swing = t < 0.8 ? Math.sin(t * 22) * 0.22 * (1 - t / 0.8) : 0;
+    body.current.rotation.x = THREE.MathUtils.lerp(body.current.rotation.x, v.state === ES.Dead ? -1.5 : swing, 1 - Math.exp(-dt * 10));
+  });
+  return (
+    <group ref={g}><group ref={body}>
+      <mesh position-y={0.5} material={TGT.rope} castShadow><cylinderGeometry args={[0.035, 0.05, 1, 8]} /></mesh>
+      {bag ? <>
+        <mesh position-y={1.08} material={TGT.sack} castShadow><capsuleGeometry args={[0.25, 0.42, 6, 14]} /></mesh><mesh position-y={1.6} material={TGT.sack} castShadow><sphereGeometry args={[0.16, 14, 10]} /></mesh>
+        {[0.94, 1.22].map(y => <mesh key={y} position-y={y} rotation-x={Math.PI / 2} material={TGT.rope}><torusGeometry args={[0.255, 0.018, 6, 20]} /></mesh>)}
+        <mesh position-y={1.28} rotation-z={Math.PI / 2} material={TGT.rope}><cylinderGeometry args={[0.03, 0.03, 0.9, 8]} /></mesh>
+      </> : <>
+        <mesh position-y={1.15} material={TGT.paper} castShadow><boxGeometry args={[0.66, 0.9, 0.04]} /></mesh><mesh position-y={1.68} material={TGT.paper} castShadow><boxGeometry args={[0.3, 0.26, 0.04]} /></mesh>
+        {([[0.27, TGT.red], [0.19, TGT.paper], [0.11, TGT.red]] as const).map(([r, m], i) => <mesh key={i} position={[0, 1.18, 0.024 + i * 0.003]} material={m}><circleGeometry args={[r, 28]} /></mesh>)}
+      </>}
+    </group><HpBar id={id} hp={st.hp} dead={st.dead} ally={false} y={2.05} /></group>
+  );
 }
 
 /** Турель: тумба на полу, поворотная голова с двумя стволами, лампа «друг/враг», вспышка на выстреле */

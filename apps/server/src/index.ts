@@ -24,6 +24,7 @@ app.get('/api/info', (_req, res) => { res.set('Access-Control-Allow-Origin', '*'
 // какую сборку страницы раздаём: вкладку, открытую до обновления, в мир не пускаем (другая карта и правила — застревания и выстрелы мимо)
 if (existsSync(dist)) WorldRoom.build = /assets\/(index-[\w-]+)\.js/.exec(readFileSync(`${dist}/index.html`, 'utf8'))?.[1] ?? '';
 WorldRoom.klodOn = !process.env.NO_KLOD;
+WorldRoom.prologue = !process.env.START_STAGE || process.env.START_STAGE === 'prologue';
 const server = new Server({ transport, greet: false });
 server.define(ROOM, WorldRoom);
 await server.listen(port, '0.0.0.0');

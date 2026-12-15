@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { WORLD, RIDES, S, levelAt, type Box } from '@db/shared';
+import { WORLD, RIDES, S, alarmOn, levelAt, type Box, type M00Door } from '@db/shared';
 import { net } from './net';
 import { RoomPips } from './PipProp';
 import { Inst, type P } from './Surface';
@@ -168,7 +168,7 @@ function Leds({ at, size = 0.022, near }: { at: [number, number, number, number]
   const next = useRef(0);
   useFrame(({ clock }) => {
     if (clock.elapsedTime < next.current || Math.hypot(net.me.x - near[0], net.me.z - near[1]) > 24) return; next.current = clock.elapsedTime + 0.13;
-    const hot = net.quest.stage === S.alarm, c = led; for (let k = 0; k < at.length / 5; k++) { const i = Math.floor(Math.random() * at.length), r = Math.random(); c.set(r < 0.35 ? '#0a1f14' : r < (hot ? 0.55 : 0.82) ? '#37ff8a' : r < (hot ? 0.72 : 0.96) ? '#ffb52e' : '#ff3a24'); m.setColorAt(i, c); } m.instanceColor!.needsUpdate = true;
+    const hot = alarmOn(net.quest.stage, net.quest.flags), c = led; for (let k = 0; k < at.length / 5; k++) { const i = Math.floor(Math.random() * at.length), r = Math.random(); c.set(r < 0.35 ? '#0a1f14' : r < (hot ? 0.55 : 0.82) ? '#37ff8a' : r < (hot ? 0.72 : 0.96) ? '#ffb52e' : '#ff3a24'); m.setColorAt(i, c); } m.instanceColor!.needsUpdate = true;
   });
   return <primitive object={m} />;
 }
@@ -182,8 +182,8 @@ export function Colliders() {
   const ms = useMemo(() => {
     const mat = new THREE.MeshBasicMaterial({ visible: false }), add = (x: number, y: number, z: number, w: number, h: number, d: number) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.updateMatrixWorld(); return m; };
     const out = WORLD.boxes.filter(b => b.x < 250 && !['rock', 'door', 'bound'].includes(b.kind)).map(b => add(b.x, b.h / 2, b.z, b.w, b.h, b.d));
-    for (const [x0, x1, z0, z1, y] of [[-18.5, 18.5, -11.5, 11.5, 7], [-18.5, 18.5, 11.2, 19.8, 3.8], [-7.5, 7.5, -27, -11.2, 6], [67.8, 104.2, 3.8, 14.2, 4.2], [104.2, 109, 8.4, 11.6, 5.6], [87.8, 100.2, 11.5, 17.4, 4.2], [79.8, 108.2, 17.4, 41.2, 8], [102, 106, 41.2, 44.4, 2.9], [-15.4, -11.6, 19.7, 22.8, 2.9], [-1.6, 1.6, 19.7, 22.2, 2.6], [135, 185, -2.2, 9.5, 3.6], [149.8, 170.2, -12.5, -2, 3.6]]) out.push(add((x0 + x1) / 2, y + 0.1, (z0 + z1) / 2, x1 - x0, 0.2, z1 - z0));
-    for (const [x0, x1, z0, z1] of [[-18.5, 18.5, -28, 22.8], [67.8, 109, 3.8, 44.4], [139.6, 185, -12.5, 9.5]]) out.push(add((x0 + x1) / 2, -0.1, (z0 + z1) / 2, x1 - x0, 0.2, z1 - z0));
+    for (const [x0, x1, z0, z1, y] of [[-18.5, 18.5, -11.5, 11.5, 7], [-18.5, 18.5, 11.2, 19.8, 3.8], [-7.5, 7.5, -27, -11.2, 6], [67.8, 104.2, 3.8, 14.2, 4.2], [86.8, 101.2, -9.8, 8.4, 4.2], [104.2, 109, 8.4, 11.6, 5.6], [87.8, 100.2, 11.5, 17.4, 4.2], [79.8, 108.2, 17.4, 41.2, 8], [102, 106, 41.2, 44.4, 2.9], [-15.4, -11.6, 19.7, 22.8, 2.9], [-1.6, 1.6, 19.7, 22.2, 2.6], [135, 185, -2.2, 9.5, 3.6], [149.8, 170.2, -12.5, -2, 3.6]]) out.push(add((x0 + x1) / 2, y + 0.1, (z0 + z1) / 2, x1 - x0, 0.2, z1 - z0));
+    for (const [x0, x1, z0, z1] of [[-18.5, 18.5, -28, 22.8], [67.8, 109, 3.8, 44.4], [86.8, 101.2, -9.8, 3.8], [139.6, 185, -12.5, 9.5]]) out.push(add((x0 + x1) / 2, -0.1, (z0 + z1) / 2, x1 - x0, 0.2, z1 - z0));
     for (const s of [-1, 1]) out.push(add(s * 16.9, 3.75, 0, 2.6, 0.3, 22));   // галереи атриума
     return out;
   }, []);
@@ -203,6 +203,14 @@ function makeTech(b: Build) {
   doorway(b, 84, 10, 2.4, 'z', L3); doorway(b, 94, 11.5, 2.4, 'x', L3); doorway(b, 104, 10, 2.4, 'z', { ...L3, h: 5.6 }, 0.5, 3.78);
   b.box('floorTech', 94, -0.05, 10, 20.4, 0.1, 3.2, undefined, 1.4); b.box('tile', 76, -0.05, 9, 16, 0.1, 10, undefined, 0.8);
   b.box('ceil', 76, 4.28, 9, 16, 0.16, 10); b.box('ceil', 94, 4.28, 10, 20.4, 0.16, 3.4);
+  // ——— тир охраны (M00): дверь из тоннеля, стойка, стол, барьер, дорожки к мишеням, пулеуловитель
+  doorway(b, 94, 8.5, 2.4, 'x', L3); b.box('floorTech', 94, -0.05, -0.5, 14.2, 0.1, 18, undefined, 1.4); b.box('ceil', 94, 4.28, -0.5, 14.2, 0.16, 18.2);
+  b.box('wood', 94, 0.98, 2, 13.5, 0.08, 0.74); b.box('tech', 94, 0.47, 2, 13.5, 0.94, 0.5); b.box('hazard', 94, 0.9, 2.28, 13.5, 0.1, 0.03); for (let x = 88; x <= 100; x += 2) b.box('rib', x, 0.5, 2, 0.12, 1, 0.72);
+  for (const x of [90.8, 94, 97.2]) { b.box('rib', x, 2.6, 2, 0.05, 3.2, 0.06); b.box('yellow', x, 0.012, -3.4, 0.07, 0.024, 10); }
+  for (let y = 0.3; y < 2.9; y += 0.42) b.box('wood', 94, y, -9.05, 13.4, 0.36, 0.34); b.box('dark', 94, 3.1, -9.0, 13.5, 0.14, 0.5);
+  b.box('tech', 87.6, 1, 4.8, 0.5, 2, 2.2); b.box('dark', 87.88, 1.1, 4.8, 0.06, 1.7, 2.0); for (let i = 0; i < 5; i++) { const z = 4 + i * 0.4; b.box('steel', 87.97, 1.5, z, 0.1, 0.06, 0.2); b.box('black', 87.98, 1.4, z - 0.06, 0.07, 0.18, 0.06); } b.box('green', 88.05, 0.35, 4.8, 0.5, 0.4, 1.6);
+  b.box('wood', 88.4, 0.82, 7.6, 1.8, 0.07, 0.8); for (const k of [-0.8, 0.8]) b.box('rib', 88.4 + k, 0.4, 7.6, 0.07, 0.8, 0.7); b.box('leather', 88.6, 0.875, 7.45, 0.42, 0.04, 0.3); b.box('white', 88.6, 0.9, 7.45, 0.36, 0.01, 0.26);
+  for (const x of [90.5, 94, 97.5]) { tube(b, x, 4.19, 5.6, 1.5); tube(b, x, 4.19, -5, 1.5, true, 'cold'); }
   // ——— серверная: фальшпол с решётками вдоль стоек, обдув снизу светится
   b.box('grate', 75.6, 0.012, 5.75, 11.2, 0.024, 0.55, undefined, 0.5); b.box('grate', 79.6, 0.012, 12.3, 6.4, 0.024, 0.55, undefined, 0.5);
   for (const [x, z, r, kind] of RACKS) {
@@ -233,8 +241,8 @@ function makeTech(b: Build) {
   // ——— тоннель: кольца-рёбра, трубы по стенам, кабели, решётка посередине
   for (const x of [85.6, 88, 90.4, 97.6, 100, 102.4]) { for (const z of [8.82, 11.18]) b.box('rib', x, 2.1, z, 0.3, 4.2, 0.2); b.box('rib', x, 3.98, 10, 0.3, 0.3, 2.6); for (const [z, r] of [[9.12, 0.7], [10.88, -0.7]]) b.box('rib', x, 3.62, z, 0.26, 0.95, 0.12, [r, 0, 0]); }
   b.box('grate', 94, 0.012, 10, 19.4, 0.024, 0.8, undefined, 0.5);
-  b.pipe('copper', 84.4, 9.0, 103.6, 9.0, 2.65, 0.1); b.pipe('pipe', 84.4, 9.02, 103.6, 9.02, 2.95, 0.13); b.pipe('red', 84.4, 8.9, 103.6, 8.9, 2.4, 0.045); b.pipe('pipe', 84.4, 11.02, 92.6, 11.02, 2.9, 0.12); b.pipe('pipe', 95.4, 11.02, 103.6, 11.02, 2.9, 0.12); b.pipe('copper', 84.4, 11.1, 92.6, 11.1, 2.6, 0.05); b.pipe('copper', 95.4, 11.1, 103.6, 11.1, 2.6, 0.05);
-  for (const y of [1.55, 1.63, 1.71]) b.pipe('black', 84.4, 8.83, 103.6, 8.83, y, 0.022); for (const x of [87, 99]) { b.torus('red', x, 2.65, 9.22, 0.17, 0.022); b.cyl('dark', x, 2.65, 9.14, 0.03, 0.2, [Math.PI / 2, 0, 0]); }
+  b.pipe('copper', 84.4, 9.0, 103.6, 9.0, 2.65, 0.1); b.pipe('pipe', 84.4, 9.02, 103.6, 9.02, 2.95, 0.13); b.pipe('red', 84.4, 8.9, 92.6, 8.9, 2.4, 0.045); b.pipe('red', 95.4, 8.9, 103.6, 8.9, 2.4, 0.045); b.pipe('pipe', 84.4, 11.02, 92.6, 11.02, 2.9, 0.12); b.pipe('pipe', 95.4, 11.02, 103.6, 11.02, 2.9, 0.12); b.pipe('copper', 84.4, 11.1, 92.6, 11.1, 2.6, 0.05); b.pipe('copper', 95.4, 11.1, 103.6, 11.1, 2.6, 0.05);
+  for (const y of [1.55, 1.63, 1.71]) { b.pipe('black', 84.4, 8.83, 92.6, 8.83, y, 0.022); b.pipe('black', 95.4, 8.83, 103.6, 8.83, y, 0.022); } for (const x of [87, 99]) { b.torus('red', x, 2.65, 9.22, 0.17, 0.022); b.cyl('dark', x, 2.65, 9.14, 0.03, 0.2, [Math.PI / 2, 0, 0]); }
   for (const x of [86.8, 92, 96.2, 101.2]) tube(b, x, 4.19, 10, 1.2);
   // ——— лестница на жилой уровень: ступени, перила, дверь наверху
   stairs(b, 104.5, 10, 2.2, 1, 12, 0.3, 0.2); b.box('steel', 108.4, 2.36, 10, 0.5, 0.1, 2.3); b.box('rib', 108.62, 3.6, 10, 0.1, 2.5, 1.9); b.box('blue', 108.56, 3.5, 10, 0.08, 2.2, 1.5); b.box('hazard', 108.5, 2.6, 10, 0.04, 0.3, 1.5); b.box('lamp', 108.5, 4.85, 10, 0.1, 0.12, 1.3); b.box('ceil', 106.4, 5.68, 10, 4.8, 0.16, 3.3); tube(b, 106, 5.58, 10, 1.3);
@@ -253,11 +261,30 @@ function stairs(b: Build, x0: number, z: number, w: number, dir: 1 | -1, n: numb
   for (let i = 0; i < n; i++) { const x = x0 + dir * (i + 0.5) * run, y = up ? (i + 1) * rise : -(i + 1) * Math.abs(rise); b.box('steel', x, y - 0.04, z, run + 0.03, 0.08, w, undefined, 1); b.box('yellow', x - dir * (run / 2 - 0.02) * (up ? 1 : -1), y + 0.003, z, 0.05, 0.02, w); b.box('dark', x + dir * (run / 2 - 0.02), y - Math.abs(rise) / 2 * (up ? 1 : -1) - 0.02, z, 0.03, Math.abs(rise), w); }
   for (const s of [-1, 1]) { const zz = z + s * (w / 2 - 0.04); b.box('dark', mx, my - 0.12, zz, l, 0.3, 0.06, [0, 0, a]); b.cyl('rail', mx, my + 0.95, zz, 0.03, l, [0, 0, a + Math.PI / 2]); for (let i = 0; i <= n; i += 3) b.cyl('rail', x0 + dir * i * run, i * rise + 0.45, zz, 0.02, 1.0); }
 }
+/** Створка двери пролога: закрыта по флагам миссии, открывается вверх; после пролога не видна */
+function M00DoorLeaf({ id, x, z, axis }: { id: M00Door; x: number; z: number; axis: 'x' | 'z' }) {
+  const g = useRef<THREE.Group>(null!), k = useRef(0);
+  useFrame((_, dt) => { const shut = WORLD.m00.includes(id) ? 1 : 0; k.current += (shut - k.current) * (1 - Math.exp(-dt * 5)); g.current.visible = k.current > 0.02; g.current.position.y = (1 - k.current) * 2.6; });
+  return <group ref={g} position={[x, 0, z]} rotation-y={axis === 'x' ? 0 : Math.PI / 2} visible={false}>
+    <mesh position-y={1.35} material={M().tech} raycast={noRay}><boxGeometry args={[2.36, 2.7, 0.14]} /></mesh>
+    {[0.5, 1.35, 2.2].map(y => <mesh key={y} position-y={y} material={M().rib} raycast={noRay}><boxGeometry args={[2.2, 0.14, 0.2]} /></mesh>)}
+    <mesh position-y={1.0} material={M().hazard} raycast={noRay}><boxGeometry args={[2.3, 0.22, 0.17]} /></mesh>
+  </group>;
+}
+/** Рычаг и кодовая панель у серверной: лампа зелёная, пока рычаг держат (или он на клине) */
+function M00Panel() {
+  const arm = useRef<THREE.Group>(null!), lamp = useMemo(() => new THREE.MeshStandardMaterial({ color: '#200', emissive: '#ff3020', emissiveIntensity: 2 }), []);
+  useFrame((_, dt) => { const f = net.quest.flags, on = !f.m00 || f.m00_wedge || f.m00_door || f.m00_held; arm.current.rotation.x += ((on ? 0.9 : -0.6) - arm.current.rotation.x) * (1 - Math.exp(-dt * 8)); lamp.emissive.set(on ? '#45ff7a' : '#ff3020'); });
+  return <>
+    <group position={[88.8, 1.15, 8.86]}><mesh material={M().dark} raycast={noRay}><boxGeometry args={[0.34, 0.5, 0.16]} /></mesh><group ref={arm} position-z={0.08}><mesh position-y={0.2} material={M().steel} raycast={noRay}><cylinderGeometry args={[0.022, 0.022, 0.42, 10]} /></mesh><mesh position-y={0.42} material={M().red} raycast={noRay}><sphereGeometry args={[0.05, 12, 8]} /></mesh></group></group>
+    <group position={[85, 1.35, 11.2]}><mesh material={M().dark} raycast={noRay}><boxGeometry args={[0.36, 0.5, 0.1]} /></mesh>{Array.from({ length: 9 }, (_, i) => <mesh key={i} position={[(i % 3 - 1) * 0.09, 0.02 - Math.floor(i / 3) * 0.09, -0.055]} material={M().white} raycast={noRay}><boxGeometry args={[0.06, 0.06, 0.03]} /></mesh>)}<mesh position={[0, 0.17, -0.055]} material={lamp} raycast={noRay}><boxGeometry args={[0.2, 0.06, 0.03]} /></mesh></group>
+  </>;
+}
 /** Горящая стойка: языки пламени, пока не потушат */
 function RackFire() {
   const g = useRef<THREE.Group>(null!), ms = useMemo(() => ['#ff8a20', '#ffc24a', '#ff5a18'].map(c => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending })), []);
   useFrame(({ clock }) => {
-    const t = clock.elapsedTime; g.current.visible = net.quest.stage === S.alarm && !net.quest.flags.fireOut;
+    const t = clock.elapsedTime; g.current.visible = alarmOn(net.quest.stage, net.quest.flags) && !net.quest.flags.fireOut;
     g.current.children.forEach((m, i) => { const k = Math.sin(t * (7 + i) + i * 2) * 0.5 + 0.5; m.scale.set(0.8 + k * 0.3, 0.7 + k * 0.7, 1); m.position.y = 0.5 + (i % 4) * 0.42 + m.scale.y * 0.2; m.rotation.z = Math.sin(t * 5 + i) * 0.2; });
   });
   return <group ref={g} position={[79.52, 0, 5.36]}>{Array.from({ length: 9 }, (_, i) => <mesh key={i} position={[((i * 37) % 10 - 5) * 0.075, 0, (i % 3) * 0.05]} material={ms[i % 3]} raycast={noRay}><coneGeometry args={[0.13, 0.62, 7]} /></mesh>)}</group>;
@@ -273,6 +300,8 @@ function Tech() {
       <Static make={makeTech} top={4.2} />
       <Leds at={rackLeds} near={[77, 9]} />
       <GuardianCore /><RackFire /><Reactor />
+      <M00DoorLeaf id="range" x={94} z={8.5} axis="x" /><M00DoorLeaf id="server" x={84} z={10} axis="z" /><M00DoorLeaf id="reactor" x={94} z={11.5} axis="x" /><M00Panel />
+      <Stencil text="ТИР" pos={[94, 0.03, 9.4]} w={1} h={0.4} /><Stencil text="НЕ ЗАХОДИТЬ ЗА БАРЬЕР" pos={[94, 0.03, 2.9]} w={4.4} h={0.42} color="#b5261a" /><Poster pos={[100.73, 2.2, 5.2]} rot={-Math.PI / 2} kind={2} s={1.1} />
       <Screen pos={[69.03, 1.18, 7.3]} rot={[0, Math.PI / 2, 0]} kind={1} /><Screen pos={[69.03, 1.18, 8.6]} rot={[0, Math.PI / 2, 0]} kind={0} /><Screen pos={[69.03, 1.18, 9.9]} rot={[0, Math.PI / 2, 0]} kind={2} color="#ffb84a" />
       <Inst name="SchoolChair_01" list={props.chair} /><Inst name="korean_fire_extinguisher_01" list={props.ext} /><Inst name="security_camera_01" list={props.cam} /><Inst name="cardboard_box_01" list={props.boxes} /><Inst name="industrial_storage_cart" list={props.cart} /><Inst name="power_box_01" list={props.power} /><Inst name="metal_toolbox" list={props.tool} /><Inst name="fire_alarm" list={props.alarm} />
       <Poster pos={[68.27, 2.35, 11.6]} rot={Math.PI / 2} kind={0} s={1.15} /><Poster pos={[91.3, 1.95, 11.2]} rot={Math.PI} kind={3} s={0.8} /><Poster pos={[83.73, 2.2, 12.4]} rot={-Math.PI / 2} kind={1} />
@@ -287,7 +316,7 @@ function GuardianCore() {
   const ring = useRef<THREE.Group>(null!), eye = useRef<THREE.Group>(null!);
   const glow = useMemo(() => new THREE.MeshStandardMaterial({ color: '#0a2028', emissive: '#58d8ff', emissiveIntensity: 1.8 }), []), tmp = useMemo(() => new THREE.Color(), []);
   useFrame(({ clock }, dt) => {
-    const t = clock.elapsedTime, hot = net.quest.stage === S.alarm && !net.quest.done; glow.emissive.lerp(tmp.set(hot ? '#ff3b1f' : '#58d8ff'), Math.min(1, dt * 3)); glow.emissiveIntensity = (hot ? 2 : 1.6) + Math.sin(t * (hot ? 7 : 1.4)) * 0.4;
+    const t = clock.elapsedTime, hot = alarmOn(net.quest.stage, net.quest.flags) && !net.quest.done; glow.emissive.lerp(tmp.set(hot ? '#ff3b1f' : '#58d8ff'), Math.min(1, dt * 3)); glow.emissiveIntensity = (hot ? 2 : 1.6) + Math.sin(t * (hot ? 7 : 1.4)) * 0.4;
     ring.current.rotation.y += dt * (hot ? 1.1 : 0.25); const light = lampOf('core'); if (light) { light.color.copy(glow.emissive); light.intensity = hot ? 9 + Math.sin(t * 7) * 4 : 9; }
     const a = Math.atan2(net.me.x - 77.6, net.me.z - 8.8); let d = a - eye.current.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); eye.current.rotation.y += d * Math.min(1, dt * 2.5);
   });
@@ -303,7 +332,7 @@ function GuardianCore() {
 /** Проблесковый маяк: крутится на тревоге и пока реактор идёт вразнос */
 export function Beacon({ pos }: { pos: V3 }) {
   const g = useRef<THREE.Group>(null!), m = useMemo(() => new THREE.MeshStandardMaterial({ color: '#5a0d06', emissive: '#ff2a12', emissiveIntensity: 0 }), []);
-  useFrame(({ clock }) => { const on = (net.quest.stage === S.alarm && levelAt(net.me.x) === 3) || net.reactor != null || (net.quest.stage === S.door && net.door > 0.01); g.current.rotation.y = clock.elapsedTime * 6; g.current.children[1].visible = on; m.emissiveIntensity = on ? 2.5 : 0.15; });
+  useFrame(({ clock }) => { const on = (alarmOn(net.quest.stage, net.quest.flags) && levelAt(net.me.x) === 3) || net.reactor != null || (net.quest.stage === S.door && net.door > 0.01); g.current.rotation.y = clock.elapsedTime * 6; g.current.children[1].visible = on; m.emissiveIntensity = on ? 2.5 : 0.15; });
   return <group position={pos}><mesh raycast={noRay} material={M().dark}><cylinderGeometry args={[0.13, 0.15, 0.06, 16]} /></mesh><group ref={g}><mesh position-y={0.1} material={m} raycast={noRay}><sphereGeometry args={[0.1, 14, 10]} /></mesh><mesh position={[0, 0.1, 0.9]} rotation-x={-Math.PI / 2} raycast={noRay}><coneGeometry args={[0.5, 1.7, 16, 1, true]} /><meshBasicMaterial color="#ff3018" transparent opacity={0.1} depthWrite={false} side={THREE.DoubleSide} blending={THREE.AdditiveBlending} /></mesh></group></group>;
 }
 

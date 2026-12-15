@@ -51,6 +51,13 @@ export const INTERACT: Interactable[] = [
   // робот-уборщик: позицию держат по самому роботу (сервер — каждый тик, клиент — по снимку); взлом — Наука 20, без навыка — аварийная кнопка
   { id: 'vacuum', name: 'Робот-уборщик «Пылесос»', x: 150, z: -0.6, r: 1.9, hold: 3, skill: ['Наука', 20], fallback: { hold: 2, label: 'Нажать аварийный стоп — просто выключить', alarm: false },
     stages: [S.rooms, S.med, S.path] },
+  // пролог M00 (prologue.ts): тир и ночная дверь; needs — шаг начался, gone — закрыт
+  { id: 'm00_rack', name: 'Стойка с учебными пистолетами', x: 88.5, z: 4.8, r: 1.6, hold: 0.4, needs: 'm00', gone: 'm00_night', stages: [S.alarm] },
+  { id: 'm00_skip', name: 'Сказаться больным — сразу отбой', x: 94, z: 7.5, r: 1.3, hold: 2.5, needs: 'm00', gone: 'm00_night', stages: [S.alarm] },
+  { id: 'm00_journal', name: 'Журнал дежурств', x: 88.6, z: 6.8, r: 1.6, hold: 1, needs: 'm00_night', gone: 'm00_code', stages: [S.alarm] },
+  { id: 'm00_lever', name: 'Рычаг двери серверной', x: 88.8, z: 9.3, r: 1.3, hold: 0, needs: 'm00_code', gone: 'm00_door', stages: [S.alarm] },
+  { id: 'm00_panel', name: 'Кодовая панель серверной', x: 85, z: 10.9, r: 1.3, hold: 3, needs: 'm00_code', gone: 'm00_door', stages: [S.alarm] },
+  { id: 'm00_tape', name: 'Кассета «Вера»', x: 72.4, z: 12.2, r: 1.6, hold: 1.5, needs: 'm00_door', gone: 'm00_tape', stages: [S.alarm] },
   // серверная: потушить стойку, снять журнал «Опекуна» — по желанию, но с пользой
   { id: 'fire', name: 'Горящая стойка', x: 79.5, z: 6.2, r: 1.7, hold: 2.5, gone: 'fireOut', stages: [S.alarm] },
   { id: 'guardian_log', name: 'Пульт оператора «Опекуна»', x: 70.4, z: 8.6, r: 1.5, hold: 4, gone: 'log', stages: VAULT },

@@ -1,7 +1,7 @@
 // HUD миссии: цель стадии, подсказка взаимодействия (удержание E), субтитры, диалог с выбором реплик, экран итогов.
 import { PIECES } from '@db/shared';
 import { useEffect, useRef, useState } from 'react';
-import { INTERACT, STAGES, DIALOGS, DOOR_WAVES, PS, ES, S, CH1_LAST, EVENTS, JOBS, STAT_KEYS, CONTAINERS, ROOM_LOCKERS, ROOM_PIPS, LOOT_RADIUS, HACK_TRIES, skillValue, hackDump, type Interactable, type StatKey }  from '@db/shared';
+import { m00Step, m00Goal, INTERACT, STAGES, DIALOGS, DOOR_WAVES, PS, ES, S, CH1_LAST, EVENTS, JOBS, STAT_KEYS, CONTAINERS, ROOM_LOCKERS, ROOM_PIPS, LOOT_RADIUS, HACK_TRIES, skillValue, hackDump, type Interactable, type StatKey }  from '@db/shared';
 import { useMemo } from 'react';
 import { Lockpick } from './Lockpick';
 import { useUI } from './store';
@@ -19,6 +19,8 @@ import { Radio } from './Radio';
 /** Скрыть точку, которая уже не нужна (терминал взломан, лестница ещё закрыта…). «Пылесос» ездит — точку ведём по роботу из снимка */
 export function interactHidden(it: Interactable): boolean {
   const f = net.quest.flags;
+  // пролог M00: видны только его точки, и только на своём шаге
+  if (it.id.startsWith('m00_') ? !f[it.needs!] || f[it.gone!] || (it.id === 'm00_lever' && f.m00_wedge) : f.m00) return true;
   if (it.id === 'door_term' && f.unlocked) return true;
   if (it.id === 'turret_term' && f.turrets) return true;
   if (it.id === 'reactor_term' && f.reactor) return true;
@@ -109,8 +111,10 @@ export function MissionHud() {
   // реплика собеседника — вслух; разговор закрыт — замолчал
   const line = net.dlg.node ? DIALOGS[net.dlg.npc ?? 'hvat']?.[net.dlg.node] : null, said = useRef<unknown>(null);
   useEffect(() => { if (line) { said.current = line; void speak(line.who, line.text); } else if (said.current) { said.current = null; hush(); } }, [line]);
-  const seen = useRef({ stage: -1, at: 0 }); if (seen.current.stage !== net.quest.stage) seen.current = { stage: net.quest.stage, at: performance.now() };
-  const q = net.quest, st = STAGES[Math.min(q.stage, STAGES.length - 1)], now = performance.now();
+  const at = net.quest.stage + (net.quest.flags.m00 ? Object.keys(net.quest.flags).filter(k => k.startsWith('m00')).length / 100 : 0);
+  const seen = useRef({ stage: -1, at: 0 }); if (seen.current.stage !== at) seen.current = { stage: at, at: performance.now() };
+  const step = net.quest.stage === S.alarm ? m00Step(net.quest.flags) : null;
+  const q = net.quest, st = (net.quest.stage === S.alarm && m00Goal(net.quest.flags)) || STAGES[Math.min(q.stage, STAGES.length - 1)], now = performance.now();
   const it = nearInteract();
   // диалог: говорящему нужна мышь — отпускаем захват
   const myDialog = (!!net.dlg.node && net.dlg.speaker === net.id) || (net.hack.open && net.hack.hacker === net.id) || (net.pick.open && net.pick.picker === net.id);
@@ -120,6 +124,7 @@ export function MissionHud() {
   useEffect(() => { document.body.classList.toggle('modal', modal); }, [modal]);
   return (
     <>
+      {step === 'night' && <div className="m00night"><b>Ночь</b><span>уровень 3 · 02:40</span></div>}
       {!q.done && (
         <div className="objective">
           <b className="new" key={st.id}>{st.title.toUpperCase()}</b>

@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.argv.includes('--shots') ? process.argv[process.argv.indexOf('--shots') + 1] : '', URL = process.env.URL || 'http://localhost:7777/?q=low', BASE = URL.split('?')[0];
 const errors = [], ok = (v, t) => { console.log(v ? 'да ' : 'НЕТ', t); if (!v) errors.push(t); };
-const browser = await chromium.launch({ channel: process.env.CHANNEL || undefined, args: process.env.GPU ? ['--use-angle=d3d11', '--ignore-gpu-blocklist'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await chromium.launch({ channel: process.env.CHANNEL || undefined, args: process.env.GPU ? [process.platform === 'darwin' ? '--use-angle=metal' : '--use-angle=d3d11', '--ignore-gpu-blocklist'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } }); page.on('pageerror', e => errors.push('ПК: ' + e.message));
 await page.addInitScript(x => localStorage.setItem('db.hero.v1', x), JSON.stringify({ name: 'Вася', look: { sex: 'm', hair: 'Hair_SimpleParted', hairColor: '#3b2416', trim: '#e8b83a', num: '67' }, profile: { stats: { СИЛ: 4, ВОС: 5, ВЫН: 5, ИНТ: 7, ХАР: 8, ЛОВ: 5, УДЧ: 6 }, tags: ['Красноречие', 'Взлом', 'Медицина'], bg: 1 } }));
 const phone = async key => { const c = await browser.newContext({ viewport: { width: 375, height: 812 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }), p = await c.newPage(); p.on('pageerror', e => errors.push('телефон: ' + e.message)); await p.goto(`${BASE}#pip=${key}`); return p; };

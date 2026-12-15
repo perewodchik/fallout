@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const URL = process.env.URL || 'http://localhost:7777/?q=low';
 const shots = process.argv.includes('--shots') ? process.argv[process.argv.indexOf('--shots') + 1] : null;
-const browser = await chromium.launch({ channel: process.env.CHANNEL || undefined, args: process.env.GPU ? ['--use-angle=d3d11', '--ignore-gpu-blocklist'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await chromium.launch({ channel: process.env.CHANNEL || undefined, args: process.env.GPU ? [process.platform === 'darwin' ? '--use-angle=metal' : '--use-angle=d3d11', '--ignore-gpu-blocklist'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const errors = [];
 const hero = (name, sex, trim, profile) => ({ name, look: { sex, hair: sex === 'f' ? 'Hair_Long' : 'Hair_SimpleParted', hairColor: sex === 'f' ? '#8e2c1f' : '#3b2416', trim, num: '67' }, profile });
 // Вася — технарь-болтун (Наука 32, Красноречие 40), Маша — боец

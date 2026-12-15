@@ -4,7 +4,7 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { VaultDoor } from './VaultDoor';
-import { WORLD, INTERACT, STAGES, ROOM_LOCKERS, ROOM_PIPS, S, vaultGoal, levelAt, type Box, type Interactable } from '@db/shared';
+import { WORLD, INTERACT, STAGES, ROOM_LOCKERS, ROOM_PIPS, S, alarmOn, vaultGoal, levelAt, type Box, type Interactable } from '@db/shared';
 import { roomTasks, interactHidden } from './MissionHud';
 import { Surface } from './Surface';
 import { pbr } from './pbr';
@@ -156,6 +156,7 @@ function Lower() {
       <Sign text={['СЕРВЕРНАЯ «ОПЕКУН-УЗЕЛ»']} pos={[84.32, 3.15, 10]} rot={Math.PI / 2} small size={0.75} />
       <Sign text={['ВЫХОД → ЛЕСТНИЦА']} pos={[83.68, 3.15, 10]} rot={-Math.PI / 2} small size={0.75} />
       <Sign text={['ЛЕСТНИЦА ↑ ЖИЛОЙ УРОВЕНЬ']} pos={[103.6, 4.02, 10]} rot={-Math.PI / 2} small size={0.5} />
+      <Sign text={['ТИР ОХРАНЫ']} pos={[94, 3.15, 8.82]} small size={0.75} />
       <Smoke />
       <Sign text={['РЕАКТОРНЫЙ ЗАЛ']} pos={[94, 3.15, 11.18]} rot={Math.PI} small size={0.75} />
       {[['А1', 143], ['А2', 149], ['Б1', 155], ['Б2', 161], ['МЕДОТСЕК', 169]].map(([t, x]) => <Sign key={t as string} text={[t as string]} pos={[x as number, 2.95, 1.68]} rot={Math.PI} small size={0.6} />)}
@@ -174,7 +175,7 @@ function Smoke() {
     m.renderOrder = 3; m.raycast = () => {}; return m;
   }), []);
   useFrame(({ clock }) => {
-    const on = net.quest.stage === S.alarm && !net.quest.done && !net.quest.flags.fireOut;
+    const on = alarmOn(net.quest.stage, net.quest.flags) && !net.quest.done && !net.quest.flags.fireOut;
     // клубы поднимаются из горелой стойки, растут и расползаются под потолком
     for (const [i, m] of puffs.entries()) {
       m.visible = on; const k = (clock.elapsedTime * 0.13 + i / puffs.length) % 1, a = i * 2.4, r = Math.max(0, k - 0.35) * 5;

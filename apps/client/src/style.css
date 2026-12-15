@@ -301,6 +301,9 @@ body.modal .nametag, body.modal .ehp, body.modal .pulsebox { display: none; }
 .gostq { margin: 8px 12px; font: 500 15px/1.35 var(--h); color: var(--tx); }
 .pad { padding: 8px 12px; }
 .prologue { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(ellipse at 50% 40%, #3b3220 0%, #14110c 70%); cursor: pointer; user-select: none; }
+.m00night { position: fixed; inset: 0; z-index: 45; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: #000; animation: m00night 4.2s ease-in-out both; pointer-events: none; }
+.m00night b { font-size: 46px; letter-spacing: .12em; text-transform: uppercase; } .m00night span { opacity: .7; }
+@keyframes m00night { 0% { opacity: 0; } 22%, 78% { opacity: 1; } 100% { opacity: 0; } }
 .prologue.night { background: radial-gradient(ellipse at 50% 40%, #2a0d0a 0%, #070606 70%); }
 .plcard { max-width: 720px; padding: 28px 34px; border: 1px solid var(--line); background: rgba(8,10,12,.7); animation: plIn .5s ease-out; }
 @keyframes plIn { from { opacity: 0; transform: translateY(10px); } }

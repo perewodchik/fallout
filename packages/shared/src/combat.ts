@@ -89,6 +89,9 @@ export const ENEMIES: Record<string, EnemyDef> = {
     gun: { dmg: 6, rate: 3, near: 0, far: 20, acc: 0.45 } },
   // Робот-уборщик РУ-3 «Пылесос» (жилой уровень): патрулирует коридор, увидел жителя — зовёт охрану; взломанный — «пылесосит» охранников
   vacuum: { id: 'vacuum', name: 'РУ-3 «Пылесос»', level: 1, hp: 90, dt: 3, speed: 1.6, reach: 1.3, windup: 0.6, cooldown: 1.0, dmg: 9, xp: 25, aggro: 5, robot: true },
+  // тир охраны (пролог M00): не нападают и опыта не дают
+  target: { id: 'target', name: 'Мишень', level: 1, hp: 14, dt: 0, speed: 0, reach: 0, windup: 0, cooldown: 1, dmg: 0, xp: 0, aggro: 0, robot: true, static: true, civil: true, h: 1.75, r: 0.36 },
+  dummy: { id: 'dummy', name: 'Манекен', level: 1, hp: 26, dt: 0, speed: 0, reach: 0, windup: 0, cooldown: 1, dmg: 0, xp: 0, aggro: 0, robot: true, static: true, civil: true, h: 1.75, r: 0.34 },
   // гражданские роботы старого мира (А3, docs/systems/old-world-routine.md)
   postman: { id: 'postman', name: 'Почтарь', level: 1, hp: 95, dt: 4, speed: 2.2, reach: 1.2, windup: 0.5, cooldown: 1.5, dmg: 5, xp: 20, aggro: 0, robot: true, civil: true, h: 1.3, r: 0.45 },
   mower: { id: 'mower', name: 'Газонокос', level: 1, hp: 90, dt: 4, speed: 2.5, reach: 1.3, windup: 0.2, cooldown: 1.2, dmg: 15, xp: 25, aggro: 0, robot: true, civil: true, h: 0.75, r: 0.5 },

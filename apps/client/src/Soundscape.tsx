@@ -1,7 +1,7 @@
 // Звуковая картина: события боя → звуки с расстоянием и стороной, шаги (свои, напарников, врагов), фон места, сердцебиение, сирена и гермодверь.
 import { useEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { ENEMIES, ES, RIDES, PS, S, levelAt, inCave, sheltered, inHub, radRate, radEffects, RAD_FRIEND_TIER, RAD_FRIEND_R, RAD_VOICE } from '@db/shared';
+import { ENEMIES, ES, RIDES, PS, S, alarmOn, levelAt, inCave, sheltered, inHub, radRate, radEffects, RAD_FRIEND_TIER, RAD_FRIEND_R, RAD_VOICE } from '@db/shared';
 import { net } from './net';
 import { useUI } from './store';
 import { look } from './input';
@@ -71,7 +71,7 @@ export function Soundscape() {
     if (v.state === PS.Down || (v.state === PS.Ok && v.hp < 0.3)) { if (t > heart.current) { heart.current = t + (v.state === PS.Down ? 1.1 : 0.85); sfx('heart'); } }
     // тревога: сирена, пока бегут с техуровня или реактор в разносе; дверь — гул механизма, пока едет
     const q = net.quest;
-    if (t > siren.current && !q.done && (q.stage === S.alarm || net.reactor != null)) { siren.current = t + 6; sfx('siren', 9); }
+    if (t > siren.current && !q.done && (alarmOn(q.stage, q.flags) || net.reactor != null)) { siren.current = t + 6; sfx('siren', 9); }
     if (Math.abs(net.door - lastDoor.current) > 0.001) { if (t > door.current) { door.current = t + 4; at('door', 0, -11, 1.6); } if (net.door >= 1 && lastDoor.current < 1) at('clank', 0, -11, 1.8); lastDoor.current = net.door; }
     if (q.stage !== stage.current) { if (stage.current >= 0) sfx('quest'); stage.current = q.stage; }
     if (t > amb.current) { amb.current = t + 0.5; const l = levelAt(m.x); ambience(l === 4 ? 'waste' : l === 3 ? m.z > 16 ? 'reactor' : 'tech' : inCave(m.z) ? 'cave' : 'vault'); }

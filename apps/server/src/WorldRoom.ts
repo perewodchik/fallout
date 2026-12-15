@@ -105,6 +105,8 @@ export class WorldRoom extends Room {
   /** ARENA=1 — песочница M2: бесконечные гули из вентиляции, без сценария */
   static arena = !!process.env.ARENA;
   /** START_STAGE=code (или номер) — начать главу с нужной стадии: разработка и автотесты */
+  /** Новый мир начинается с пролога M00 (тир и серверная): включает index.ts, тесты и START_STAGE — сразу со стадии */
+  static prologue = false;
   static startStage = ((v: string) => (S as Record<string, number>)[v] ?? (Number(v) || 0))(process.env.START_STAGE ?? '');
   mission: Mission | null = null;
   /** Напарник Клод: включает index.ts (в тестах по умолчанию его нет) */
@@ -211,7 +213,7 @@ export class WorldRoom extends Room {
     if (WorldRoom.saveDir) this.saves = new Saves(WorldRoom.saveDir);
     if (WorldRoom.arena) setDoorOpen(false); else {
       this.mission = new Mission(this, WorldRoom.startStage);
-      const w = process.env.NEW_GAME ? null : this.saves?.loadWorld(); if (w) { this.mission.restore(w); console.log(`[сохранения] мир загружен: стадия ${w.stage}`); }
+      const w = process.env.NEW_GAME ? null : this.saves?.loadWorld(); if (w) { this.mission.restore(w); console.log(`[сохранения] мир загружен: стадия ${w.stage}`); } else if (WorldRoom.prologue) this.mission.prologue.begin();
     }
     if (WorldRoom.klodOn && this.mission) this.klod = new KlodCrew(this, WorldRoom.saveDir);
     // быстрые слоты живут на ПК, но назначать их можно и с телефона: каждая сторона шлёт свои, вторая повторяет
@@ -534,7 +536,7 @@ export class WorldRoom extends Room {
         if (dmg > 0 && e.state !== ES.Dead && !e.ally && p) { hits++; e.stun = 0.8; this.damageEnemy(p, e, Math.max(dmg * 0.2, dmg - e.def.dt), 'торс', false); }
       }
       // взрывы бьют и своих (×0,25 — настройка мира по умолчанию), включая бросившего
-      for (const o of this.players.values()) { const dmg = blastDamage(Math.hypot(o.s.x - n.x, o.s.y + 0.9 - n.y, o.s.z - n.z), p?.nadeSkill ?? 30) * GRENADE.friendly; if (dmg > 0) this.hurt(o, dmg, -1); }
+      for (const o of this.players.values()) { const dmg = blastDamage(Math.hypot(o.s.x - n.x, o.s.y + 0.9 - n.y, o.s.z - n.z), p?.nadeSkill ?? 30) * GRENADE.friendly; if (dmg > 0 && !this.mission?.flags.m00) this.hurt(o, dmg, -1); }
       this.base.blast(n.x, n.y, n.z, d => blastDamage(d, p?.nadeSkill ?? 30));
       for (const c of this.garage.cars) if (!c.gone) this.garage.hurt(c, blastDamage(this.garage.gap(c, n.x, n.z), p?.nadeSkill ?? 30));
       this.fx.push({ k: 'boom', x: r2(n.x), y: r2(n.y), z: r2(n.z), by: n.by, hits });
@@ -722,6 +724,7 @@ export class WorldRoom extends Room {
 
   /** Опыт за убийство — каждому полностью, кооп не делит (balance.md) */
   giveXp(amount: number, why: string) {
+    if (!(amount > 0)) return;
     this.fx.push({ k: 'xp', amount, why });
     for (const p of this.players.values()) {
       p.xp += amount; const lv = levelOf(p.xp);

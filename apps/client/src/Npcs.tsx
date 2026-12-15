@@ -3,7 +3,7 @@ import { useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
-import { NPCS, SKIN_TONES, type Look } from '@db/shared';
+import { HVAT_RANGE, NPCS, SKIN_TONES, type Look } from '@db/shared';
 import { net } from './net';
 import { moveLips } from './voice';
 import { eyesOfNear } from './gaze';
@@ -11,6 +11,7 @@ import { useCharacter } from './char/useCharacter';
 
 const LOOKS: Record<string, Look> = {
   doctor: { sex: 'm', skin: SKIN_TONES[1], hair: 'Hair_SimpleParted', hairColor: '#e9e3d6', beard: true, suit: '#e6e3d9', trim: '#8fb3c9', num: '', height: 1.0, build: 0.35, dirt: 0, mood: 'calm', gait: 'tired' },
+  hvat: { sex: 'm', skin: SKIN_TONES[2], hair: 'Hair_Buzzed', hairColor: '#3b2416', beard: true, suit: '#2a3340', trim: '#c9a227', num: '01', height: 1.06, build: 1, dirt: 0.2, mood: 'stern' },
   lisa: { sex: 'f', skin: SKIN_TONES[0], hair: 'Hair_Long', hairColor: '#d8b46e', beard: false, suit: '#2d5fb0', trim: '#f2f2f2', num: '67', height: 0.96, build: 0.3, dirt: 0.05, mood: 'worried' },
 };
 const EXTRA = { bracelet: true, weapon: false };
@@ -29,6 +30,7 @@ export function Npcs() {
   return (
     <>
       <Npc look={LOOKS.doctor} name="Доктор Мирский" pos={[doc.x, 0, doc.z]} yaw={doc.yaw} talk={net.dlg.npc === 'doctor' && !!net.dlg.node} />
+      {net.quest.flags.m00 && !net.quest.flags.m00_night && <Npc look={LOOKS.hvat} name="Офицер Хват" pos={[HVAT_RANGE.x, 0, HVAT_RANGE.z]} yaw={HVAT_RANGE.yaw} talk={false} />}
       {lisa && <Npc look={LOOKS.lisa} name="Лиза Глухова" pos={[lisa[0], 0, lisa[1]]} yaw={lisa[2]} talk={net.dlg.npc === 'doctor' && net.dlg.node === 'take'} />}
     </>
   );

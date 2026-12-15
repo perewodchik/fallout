@@ -19,6 +19,8 @@ const LEVELS: Record<number, L[]> = {
   4: [[500, 2.8, -137, 14, 12, '#ffbe70', 1.6], [500, 2.8, -143, 10, 10, '#ffbe70', 1.6],
     [460, 1.3, 104.4, 16, 12, '#ff9a40', 1.6], [499.4, 1.6, 90.2, 8, 8, '#ff9a40', 1.6], [450, 2.2, 109.6, 14, 9, '#ff9a70', 1.5], [449.2, 1.9, 113.2, 6, 6, '#ff8a5c', 1.6], [460, 2.4, 85.6, 8, 8, '#ffd9a0', 1.6]],
 };
+/** В тире лампы реакторного зала переезжают сюда: оттуда зал не виден, а лишние источники стоят кадров */
+LEVELS[3.5] = [...LEVELS[3].slice(0, 8), [90.5, 3.6, 5.4, 13, 11, WARM, 1.5], [97.5, 3.6, 5.4, 13, 11, WARM, 1.5], [91, 3.6, -5, 16, 13, '#e6f4ff', 1.5], [97, 3.6, -5, 16, 13, '#e6f4ff', 1.5]];
 const N = Math.max(...Object.values(LEVELS).map(l => l.length));
 const pool = Array.from({ length: N }, () => new THREE.PointLight('#fff', 0, 1, 2));
 const named = new Map<string, THREE.PointLight>();
@@ -28,7 +30,7 @@ export const lampOf = (id: string) => named.get(id);
 export function LevelLights() {
   const lv = useRef(0);
   useFrame(() => {
-    const l = levelAt(net.me.x); if (l === lv.current) return; lv.current = l; named.clear();
+    const at = levelAt(net.me.x), l = at === 3 && net.me.z < 8.5 && net.me.x > 86.5 ? 3.5 : at; if (l === lv.current) return; lv.current = l; named.clear();
     pool.forEach((p, i) => { const s = LEVELS[l]?.[i]; if (!s) { p.intensity = 0; return; } p.position.set(s[0], s[1], s[2]); p.intensity = s[3]; p.distance = s[4]; p.color.set(s[5]); p.decay = s[6] ?? 2; if (s[7]) named.set(s[7], p); });
   });
   return <>{pool.map((p, i) => <primitive key={i} object={p} />)}</>;

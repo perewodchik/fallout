@@ -1,7 +1,7 @@
 // Браслет «Пульс-3» (Tab): СТАТ, ИНВЕНТАРЬ, ДАННЫЕ, КАРТА, РАДИО, СВЯЗЬ. Экран в корпусе — как в макете (mockups, экран 5).
 // PipScreen — сам экран: он же открывается на телефоне (Phone.tsx), поэтому всё берёт из net и ничего не знает о мыши и 3D.
 import { useEffect, useState } from 'react';
-import { ITEMS, STATS, SKILLS, STAGES, S, CH1_LAST, BACKGROUNDS, PS, GIVE_RADIUS, JOBS, derived, skillValue, xpTotal, healAmount, canGive, giveCount, weaponOf, WEAPONS, radEffects, radResist, RAD_MAX, clockLabel, clockPhase, LETTERS, VOICE_TAPES, ZOTOV_JOURNALS, COLLECTIBLE_TAPE_IDS, tapeById, journalById, tapeDisplayText, type ItemCat, type KlodTease } from '@db/shared';
+import { ITEMS, STATS, SKILLS, m00Goal, STAGES, S, CH1_LAST, BACKGROUNDS, PS, GIVE_RADIUS, JOBS, derived, skillValue, xpTotal, healAmount, canGive, giveCount, weaponOf, WEAPONS, radEffects, radResist, RAD_MAX, clockLabel, clockPhase, LETTERS, VOICE_TAPES, ZOTOV_JOURNALS, COLLECTIBLE_TAPE_IDS, tapeById, journalById, tapeDisplayText, type ItemCat, type KlodTease } from '@db/shared';
 import { net } from './net';
 import { useHero } from './hero';
 import { useUI } from './store';
@@ -206,7 +206,7 @@ function Inventory() {
 // ——— ДАННЫЕ ———
 function Data() {
   const [sub, setSub] = useState<'ЗАДАНИЯ' | 'ЗАПИСИ' | 'ГОЛОСА' | 'ДЕЛО'>('ЗАДАНИЯ');
-  const q = net.quest, st = STAGES[Math.min(q.stage, STAGES.length - 1)], ch2 = q.stage > CH1_LAST, jobs = (q.jobs ?? []).filter(j => j.state !== 'open');
+  const q = net.quest, st = (q.stage === S.alarm && m00Goal(q.flags)) || STAGES[Math.min(q.stage, STAGES.length - 1)], ch2 = q.stage > CH1_LAST, jobs = (q.jobs ?? []).filter(j => j.state !== 'open');
   // глава 1 — стадии 0…CH1_LAST, глава 2 (M02 «Первый свет» и M04 «Ржавый Брод») — остальные
   const list = STAGES.map((s, i) => ({ s, i })).filter(({ i }) => (ch2 ? i > CH1_LAST : i <= CH1_LAST) && i <= q.stage);
   const notes: [string, string][] = [];
