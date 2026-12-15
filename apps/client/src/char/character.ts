@@ -354,8 +354,8 @@ export async function createCharacter(o: CharOpts) {
       for (const [name, a] of Object.entries(geo.attributes)) { const n = a.itemSize, arr = new Float32Array(keep.length * n); keep.forEach((v, k) => { for (let j = 0; j < n; j++) arr[k * n + j] = a.array[v * n + j]; }); out.setAttribute(name, new THREE.BufferAttribute(arr, n)); }
       const mask = new THREE.Mesh(out, (src.material as THREE.Material).clone()); mask.castShadow = true;
       // по лицу в позе привязки: центр маски — между глазами и ртом, чуть шире головы
-      root.updateMatrixWorld(true); const hp = head.getWorldPosition(new THREE.Vector3());
-      mask.position.set(hp.x, hp.y + (o.sex === 'f' ? 0.125 : 0.078) * o.height, hp.z + 0.021 * o.height); mask.scale.set(1.12 * o.height, 1.13 * o.height, 1.16 * o.height);
+      root.updateMatrixWorld(true); const hp = root.worldToLocal(head.getWorldPosition(new THREE.Vector3()));   // в осях персонажа: рост уже в масштабе root, второй раз не умножать
+      mask.position.set(hp.x, hp.y + (o.sex === 'f' ? 0.1 : 0.095), hp.z + 0.021); mask.scale.set(1.12, 1.13, 1.16);
       root.add(mask); head.attach(mask);
     }
   }
