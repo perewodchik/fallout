@@ -1411,7 +1411,7 @@ export class VaultsController {
     const has = (id: string) => [...this.room.players.values()].some(o => (o.inv[id] ?? 0) > 0);
     const undecided = f.v189_automat === 'rigged_spades';
     const ev = [has('v189_asya_notebook'), has('v189_frol_notes'), !!f.v189_weights_known, has('v189_directive') || !!f.v189_clue_directive].filter(Boolean).length;
-    if (f.v189_evidence_count !== ev) this.flags.v189_evidence_count = ev;
+    if ((f.v189_evidence_count ?? 0) !== ev) this.flags.v189_evidence_count = ev;
     const want: Record<string, boolean> = {};
     for (const [k, v] of Object.entries(f)) if (k.startsWith('v189_') && typeof v === 'boolean') want[k] = v;
     Object.assign(want, {

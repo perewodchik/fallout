@@ -80,7 +80,7 @@ function make189(b: Build) {
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, h = ceil189(cx, cz);
     b.box(m, cx, -0.05, cz, x1 - x0 + 0.5, 0.1, z1 - z0 + 0.5, undefined, m === 'wood' ? 1.4 : 1.2); b.box(V189.tier(cz) === 3 ? 'concrete' : 'ceil', cx, h + 0.08, cz, x1 - x0 + 0.5, 0.16, z1 - z0 + 0.5);
   }
-  for (const f of V189_BOXES) if (f.kind !== 'wall') furniture(b, f);
+  for (const f of V189_BOXES) if (f.kind !== 'wall' && f.kind !== 'bound') furniture(b, f);
   for (const [x, z] of TUBES) tube(b, x, ceil189(x, z) - 0.1, z, 1.4, true, V189.tier(z) === 3 ? 'cold' : 'lamp');
   decor(b);
 }
@@ -163,7 +163,7 @@ function ReactorGlow() {
 function Colliders189() {
   const ms = useMemo(() => {
     const mat = new THREE.MeshBasicMaterial({ visible: false }), add = (x: number, y: number, z: number, w: number, h: number, d: number) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.updateMatrixWorld(); return m; };
-    const out = V189_BOXES.map(b => add(b.x, Math.min(b.h, 7.5) / 2, b.z, b.w, Math.min(b.h, 7.5), b.d));
+    const out = V189_BOXES.filter(b => b.kind !== 'bound').map(b => add(b.x, Math.min(b.h, 7.5) / 2, b.z, b.w, Math.min(b.h, 7.5), b.d));
     for (const [x0, x1, z0, z1] of RECTS) { const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; out.push(add(cx, ceil189(cx, cz) + 0.1, cz, x1 - x0 + 0.5, 0.2, z1 - z0 + 0.5), add(cx, -0.1, cz, x1 - x0 + 0.5, 0.2, z1 - z0 + 0.5)); }
     return out;
   }, []);
