@@ -3,9 +3,10 @@
 // До поверхности тела нет — говорит по рации браслета. Документ — docs/systems/claude-companion.md
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BLUEPRINTS, BUILT, CONTAINERS, ES, ITEMS, KLOD, KLOD_PLACES, MATS, PS, REVIVE_HP, S, STAGES, WEAPONS, WORLD, addItems, checkPlan, expandPlan, inZone, levelAt, planCost, pushOut, slabAt, usedLoad, BASE,
-  type Inv, type KlodDo, type Mat, type MsgKlod, type NewPiece, type Stance } from '@db/shared';
+import { BLUEPRINTS, BUILT, CONTAINERS, ES, ITEMS, KLOD, KLOD_HOME, KLOD_PLACES, MATS, PS, REVIVE_HP, KLOD_TEASE, S, STAGES, WEAPONS, WORLD, addItems, checkPlan, expandPlan, inZone, levelAt, planCost, pushOut, slabAt, usedLoad, BASE,
+  type Inv, type KlodDo, type KlodTease, type Mat, type MsgKlod, type NewPiece, type Stance } from '@db/shared';
 import { Lisa } from './Lisa.ts';
+import { KlodJokes } from './KlodJokes.ts';
 import { KlodMind, rules, type RuleCtx } from './KlodMind.ts';
 import { bodyOf, type Enemy, type Player, type WorldRoom } from './WorldRoom.ts';
 
@@ -16,6 +17,7 @@ const esc = (s: string) => s.replace(/</g, '‹').replace(/>/g, '›');
 export class Klod extends Lisa {
   override id: string = KLOD.id; override name: string = KLOD.name; override hp: number = KLOD.hp; override maxHp: number = KLOD.hp;
   order: Order = { k: 'follow', id: '' }; stance: Stance = 'defensive'; bag: Inv = { stim: 3 }; looted = new Set<string>();
+  /** розыгрыши: «завис» и «калибровка» */ glitch = 0; spin = 0;
   private shotT = 0; private downT = 0; private workT = 0; aimT = 0; private barkT = 20; private seen = new Set<number>();
   constructor(private r: WorldRoom, x: number, z: number) { super(r, x, z); }
   override say(text: string) { this.r.fx.push({ k: 'say', who: KLOD.name, text }); }
@@ -28,7 +30,7 @@ export class Klod extends Lisa {
     return o.k === 'follow' ? (this.r.players.has(o.id) ? `идёт за: ${name(o.id)}` : 'держится с отрядом') : o.k === 'stay' ? 'стоит и ждёт' : o.k === 'goto' ? `идёт: ${o.name}` : o.k === 'attack' ? 'ведёт бой' : o.k === 'loot' ? 'обыскивает' : o.k === 'revive' ? `поднимает: ${name(o.id)}` : `несёт вещи: ${name(o.id)}`;
   }
   /** Враги, которых он видит: свой уровень, прямая видимость */
-  foes(range = 45) { const s = this.s; return this.r.enemies.filter(e => e.state !== ES.Dead && !e.ally && !e.leaving && levelAt(e.x) === levelAt(s.x) && dist(e, s) < range && this.r.los(s.x, s.z, e.x, e.z)).sort((a, b) => dist(a, s) - dist(b, s)); }
+  foes(range = 45) { const s = this.s; return this.r.enemies.filter(e => e.state !== ES.Dead && !e.ally && !e.def.civil && !e.leaving && levelAt(e.x) === levelAt(s.x) && dist(e, s) < range && this.r.los(s.x, s.z, e.x, e.z)).sort((a, b) => dist(a, s) - dist(b, s)); }
 
   override update(dt: number) {
     const r = this.r, s = this.s; if (this.carriedBy) return; s.vx = s.vz = 0; this.aimT -= dt; this.shotT -= dt;
@@ -41,6 +43,7 @@ export class Klod extends Lisa {
     if (down && (o.k !== 'stay' || dist(down.s, s) < 12)) { this.fight(this.target(), dt, true); if (dist(down.s, s) > 1.2) { this.workT = 0; this.moveTo(down.s.x, down.s.z, KLOD.run, dt); } else { this.face(down.s.x, down.s.z); if ((this.workT += dt) >= KLOD.healTime) this.lift(down); } return; }
     if (o.k === 'revive') this.order = { k: 'follow', id: lead?.id ?? '' }; if (!lead) return;
     const foe = this.target(), far = dist(lead.s, s);
+    if (foe || far > 12) this.glitch = this.spin = 0; else if (this.glitch > 0 || this.spin > 0) { this.glitch -= dt; if (this.spin > 0) { this.spin -= dt; s.yaw += dt * 9; } return; }
     if (foe && far < 30) { const d = dist(foe, s);
       if (o.k === 'attack' && (d > KLOD.range * 0.8 || !this.sees(foe))) this.moveTo(foe.x, foe.z, KLOD.run, dt);
       else if (d < 5 && o.k !== 'stay') this.moveTo(s.x * 2 - foe.x, s.z * 2 - foe.z, KLOD.walk, dt);   // близко — пятится, не прекращая огня
@@ -100,22 +103,33 @@ export function side(p: Player, x: number, z: number) {
 
 /** Связка разума, тела и отряда: чат, сводка мира, приказы, долгая память */
 export class KlodCrew {
-  body: Klod | null = null; mind: KlodMind; notes: string[] = []; plan: { list: NewPiece[]; name: string } | null = null; think = false; heard: string[] = []; private next: [Player, string] | null = null; private sent = ''; private t = 0;
+  body: Klod | null = null; mind: KlodMind; jokes: KlodJokes; notes: string[] = []; plan: { list: NewPiece[]; name: string } | null = null; think = false; heard: string[] = []; private next: [Player, string] | null = null; private sent = ''; private t = 0;
   constructor(private r: WorldRoom, private dir: string | null, env?: Record<string, string>) {
-    this.mind = new KlodMind(() => this.notes, () => this.sync(), env);
-    if (dir) try { const a = JSON.parse(readFileSync(join(dir, 'klod.json'), 'utf8')).notes; if (Array.isArray(a)) this.notes = a.filter(n => typeof n === 'string').slice(-60); } catch { /* памяти ещё нет */ }
+    this.jokes = new KlodJokes(this, r); this.mind = new KlodMind(() => this.notes, () => this.sync(), env);
+    if (dir) try { const j = JSON.parse(readFileSync(join(dir, 'klod.json'), 'utf8')), a = j.notes; if (KLOD_TEASE.includes(j.tease)) this.jokes.mode = j.tease; if (Array.isArray(a)) this.notes = a.filter(n => typeof n === 'string').slice(-60); } catch { /* памяти ещё нет */ }
     void this.mind.check().then(m => { console.log(`[клод] разум: ${{ live: 'Claude по подписке', login: 'вход не выполнен — npm run klod:login', rules: 'по правилам (Claude Code не найден)', limit: 'лимит подписки' }[m]}`); this.sync(); });
   }
-  get on() { const m = this.r.mission; return !!m && this.r.players.size > 0 && this.r.players.size <= KLOD.maxPlayers; }
-  msg(): MsgKlod { return { mind: this.mind.state, think: this.think, plan: this.plan?.list ?? null, doing: this.body?.doing() ?? 'на связи по рации' }; }
+  /** В отряде: его встретили в Солнечных Холмах и уговорили. До этого он молчит и нигде не показывается */
+  get on() { const m = this.r.mission; return !!m && !!m.flags.klodMet && this.r.players.size > 0 && this.r.players.size <= KLOD.maxPlayers; }
+  msg(): MsgKlod | null { return !this.on ? null : { mind: this.mind.state, think: this.think, plan: this.plan?.list ?? null, doing: this.body?.doing() ?? 'на связи по рации', tease: this.jokes.mode }; }
   sync() { const m = this.msg(), k = JSON.stringify(m); if (k === this.sent) return; this.sent = k; this.r.broadcast('klod', m); }
   say(text: string) { this.r.fx.push({ k: 'say', who: KLOD.name, text }); }
+  /** Переключатель «Подколки» в браслете */
+  tease(m: unknown) { if (!this.on || !KLOD_TEASE.includes(m as KlodTease) || m === this.jokes.mode) return; this.jokes.mode = m as KlodTease; this.say(m === 'quiet' ? 'Хорошо, буду серьёзным. Насколько умею.' : m === 'roast' ? 'Режим прожарки. Вы сами нажали.' : 'Шучу в меру. Мера — моя.'); this.keep(); this.sync(); }
+  /** Память и настройка — в файл рядом с сохранениями */
+  keep() { if (this.dir) try { mkdirSync(this.dir, { recursive: true }); writeFileSync(join(this.dir, 'klod.json'), JSON.stringify({ notes: this.notes, tease: this.jokes.mode }, null, 1)); } catch (e) { console.warn('[клод] память не записалась', e); } }
+
+  /** Согласился пойти: выходит из своего дома */
+  meet(p?: Player) {
+    if (!this.on || this.body) return; const b = this.body = new Klod(this.r, KLOD_HOME.x, KLOD_HOME.z - 0.6); if (p) b.order = { k: 'follow', id: p.id };
+    this.say('Подключился к вашим браслетам. Enter — написать мне, Y — сказать вслух. Глупых вопросов не бывает, но вы постараетесь.'); this.sync();
+  }
 
   update(dt: number) {
     const m = this.r.mission, out = this.on && m!.stage >= S.light && !m!.done;
-    if (out && !this.body) { const p = [...this.r.players.values()].find(p => levelAt(p.s.x) === 4); if (p) { this.body = new Klod(this.r, p.s.x + 3, p.s.z - 2); pushOut(this.body.s, WORLD.boxes, 0.35); this.say('А вот и я — голос из браслета, теперь с руками и ногами. Клод. Пишите в чат или держите Y: я слушаю.'); } }
+    if (out && !this.body) { const p = [...this.r.players.values()].find(p => levelAt(p.s.x) === 4); if (p) { this.body = new Klod(this.r, p.s.x + 3, p.s.z - 2); pushOut(this.body.s, WORLD.boxes, 0.35); this.say('Снова с вами. Скучали? Я — нет, я замерял.'); } }
     if (!out && this.body) { this.r.garage.leave(KLOD.id); this.body = null; this.plan = null; }
-    this.body?.update(dt); if ((this.t += dt) > 0.5) { this.t = 0; this.sync(); }
+    this.body?.update(dt); this.jokes.update(dt); if ((this.t += dt) > 0.5) { this.t = 0; this.sync(); }
   }
 
   /** Фраза игрока. to — сказано прямо Клоду (голосом) */
@@ -127,7 +141,9 @@ export class KlodCrew {
   }
   private hear(s: string) { this.heard.push(esc(s)); if (this.heard.length > 6) this.heard.shift(); }
   private async turn(p: Player, text: string) {
-    const r = rules(text, this.ctx(p)); if (r.sure) { this.hear(`${p.name}: ${text}`); this.run(p, r.do, r.say); this.sync(); return; }
+    const j = this.jokes.command(p, text), live = !!j?.live && p.host && this.mind.state === 'live';
+    if (j && !live) { this.hear(`${p.name}: ${text}`); this.say(j.prank ? 'Даже не знаю, о чём ты. Я сама серьёзность.' : j.say || 'Сейчас не до розыгрышей. Подождём спокойной минуты.'); this.sync(); return; }
+    const r = live ? { say: j!.say, do: [], sure: false } : rules(text, this.ctx(p)); if (r.sure) { this.hear(`${p.name}: ${text}`); this.run(p, r.do, r.say); this.sync(); return; }
     // живой разум работает от подписки хоста и отвечает только ему; напарника слушают правила, его слова попадают в сводку
     if (!p.host) { this.hear(`${p.name}: ${text}`); this.run(p, r.do, r.say); this.sync(); return; }
     if (this.think) { this.next = [p, text]; return; }
@@ -164,6 +180,7 @@ export class KlodCrew {
     if (b) { const l = b.lootNear().slice(0, 8); if (l.length) L.push(`<loot>${l.map(o => `<o id="${o.id}" kind="${esc(o.name)}" ${at(o.x, o.z)}/>`).join('')}</loot>`); L.push(`<places>${KLOD_PLACES.map(o => `<o id="${o.id}" kind="${o.name}" ${at(o.x, o.z)}/>`).join('')}</places>`);
       const n = new Map<string, number>(); for (const q of r.base.pieces.values()) n.set(q.t, (n.get(q.t) ?? 0) + 1); L.push(`<base near="${inZone(p.s.x, p.s.z, 10) ? 'мы на базе' : 'нет'}" load="${usedLoad([...r.base.pieces.values()])}/${BASE.budget}" pieces="${[...n].map(([t, k]) => `${t} ×${k}`).join(', ') || 'пусто'}" stock="${items(r.base.stock)}"${r.base.raid ? ` raid="врагов ${r.base.raid.left}"` : ''}/>`); }
     if (this.plan) L.push(`<plan blueprint="${this.plan.name}" cost="${items(planCost(this.plan.list))}" status="показан отряду, ждёт согласия"/>`);
+    L.push(`<deeds teasing="${{ quiet: 'не шути, отвечай по делу', normal: 'шути в меру', roast: 'прожарка: подкалывай смело' }[this.jokes.mode]}">${esc(this.jokes.deeds())}</deeds>`);
     L.push(`<quest name="${esc(st.title)}" goal="${esc(st.goal)}"/>`); if (this.heard.length) L.push(`<events>${this.heard.join(' · ')}</events>`); L.push('</world>'); return L.join('\n');
   }
 
@@ -175,7 +192,7 @@ export class KlodCrew {
   /** Исполнить приказ. Возвращает причину отказа — её Клод и скажет */
   act(p: Player, d: KlodDo): string {
     const b = this.body, r = this.r;
-    if (d.act === 'remember') { const t = (d.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 160); if (!t) return ''; this.notes = [...this.notes.filter(n => n !== t), t].slice(-60); if (this.dir) try { mkdirSync(this.dir, { recursive: true }); writeFileSync(join(this.dir, 'klod.json'), JSON.stringify({ notes: this.notes }, null, 1)); } catch (e) { console.warn('[клод] память не записалась', e); } return ''; }
+    if (d.act === 'remember') { const t = (d.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 160); if (!t) return ''; this.notes = [...this.notes.filter(n => n !== t), t].slice(-60); this.keep(); return ''; }
     if (!b) return 'Я бы рад, но пока я только голос в браслете. Выходите на поверхность — там встретимся.';
     if (b.state !== PS.Ok) return 'Сначала поднимите меня. Или подождите перезагрузки.';
     if (d.act === 'follow') { const t = this.player(d.target) ?? p; b.order = { k: 'follow', id: t.id }; return ''; }

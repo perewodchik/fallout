@@ -71,10 +71,56 @@ export function updateCarPoses(dt: number) {
   }
 }
 /** Место сидящего в мире; null — пешком */
-export function riding(id: string, out: THREE.Vector3): { car: CarView; i: number; pose: Pose; sit: 'drive' | 'sit' | 'stand' } | null {
+export interface Ride { car: CarView; i: number; pose: Pose; sit: 'drive' | 'sit' | 'stand'; /** сидит на лавке: поворот относительно машины */ face: number }
+const rise = new Map<string, number>();   // лавка в кузове: 0 — сидит, 1 — встал и целится
+export function riding(id: string, out: THREE.Vector3, aim = false): Ride | null {
   const seat = net.seatOf(id); if (!seat) return null; const [car, i] = seat, pose = poses.get(car.id); if (!pose) return null; const s = CARS[car.type].seats[i];
-  out.set(s.x, s.y, -s.z).applyMatrix4(pose.m); return { car, i, pose, sit: i === 0 ? 'drive' : s.stand ? 'stand' : 'sit' };
+  let up = 0; if (s.face !== undefined) { up = rise.get(id) ?? 0; up += ((aim ? 1 : 0) - up) * 0.12; rise.set(id, up); }
+  out.set(s.x * (1 - 0.35 * up), s.y, -s.z).applyMatrix4(pose.m); return { car, i, pose, face: s.face ?? 0, sit: i === 0 ? 'drive' : s.face !== undefined && aim ? 'stand' : 'sit' };
 }
+
+// ——— посадка и высадка: подошёл к двери, открыл, сел (в кузов — перелез через борт); на сервере место занято сразу ———
+interface Trip { on: boolean; t0: number; from: THREE.Vector3; car: number; i: number; walk: number }
+const trips = new Map<string, Trip>(), last = new Map<string, { pos: THREE.Vector3; car: number; i: number }>(), door = new THREE.Vector3(), seatP = new THREE.Vector3();
+const ease = (k: number) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); }, INTO = 0.75, OUT = 0.6;
+export interface Step { facing?: number; clip: 'walk' | 'climb' | 'idle' | null; /** 0 — на земле, 1 — на месте */ k: number }
+/** Кадр посадки: правит pos (место в кадре). null — сидит или идёт сам. Вызывать каждый кадр для каждого, кто может ездить */
+export function boarding(id: string, car: Ride | null, pos: THREE.Vector3): Step | null {
+  const now = performance.now() / 1000, w = last.get(id);
+  if (!w) last.set(id, { pos: pos.clone(), car: car?.car.id ?? 0, i: car?.i ?? 0 });
+  else {
+    const cid = car?.car.id ?? 0;
+    if (cid && !w.car && w.pos.distanceTo(pos) < 7) { const p = car!.pose; gate(door, p, CARS[car!.car.type], car!.i); trips.set(id, { on: true, t0: now, from: w.pos.clone(), car: cid, i: car!.i, walk: THREE.MathUtils.clamp(Math.hypot(door.x - w.pos.x, door.z - w.pos.z) / 3, 0.15, 0.9) }); }
+    else if (!cid && w.car && Math.abs(poses.get(w.car)?.speed ?? 9) < 4 && w.pos.distanceTo(pos) < 5) trips.set(id, { on: false, t0: now, from: w.pos.clone(), car: w.car, i: w.i, walk: 0 });
+    w.car = cid; if (car) w.i = car.i; w.pos.copy(pos);
+  }
+  const t = trips.get(id); if (!t) return null; const c = net.cars.get(t.car), p = poses.get(t.car), age = now - t.t0; if (!c || !p || (t.on !== !!car)) { trips.delete(id); return null; }
+  const d = CARS[c.type], high = d.seats[t.i].face !== undefined; gate(door, p, d, t.i);
+  const inward = Math.atan2(p.x - door.x, p.z - door.z);
+  if (t.on) {
+    if (age < t.walk) { const k = age / t.walk, a = Math.atan2(door.x - t.from.x, door.z - t.from.z); pos.lerpVectors(t.from, door, k); return { facing: k < 0.7 ? a : inward, clip: 'walk', k: 0 }; }
+    const u = (age - t.walk) / INTO; if (u >= 1) { trips.delete(id); return null; } seatP.copy(pos); const k = ease(u);
+    pos.lerpVectors(door, seatP, high ? ease(u * 1.3 - 0.3) : k); pos.y = door.y + (seatP.y - door.y) * (high ? ease(u * 1.7) : k) + Math.sin(Math.min(1, u) * Math.PI) * (high ? 0.45 : 0.06);
+    return u < 0.45 ? { facing: inward, clip: high ? 'climb' : 'walk', k } : { clip: null, k };
+  }
+  const u = age / OUT; if (u >= 1) { trips.delete(id); return null; } const s = d.seats[t.i]; seatP.set(s.x, s.y, -s.z).applyMatrix4(p.m); const k = ease(u), foot = door.copy(pos);
+  pos.lerpVectors(seatP, foot, k); pos.y = seatP.y + (foot.y - seatP.y) * ease(u * 1.2 - 0.1) + Math.sin(u * Math.PI) * (high ? 0.35 : 0.06);
+  return { facing: inward + Math.PI, clip: high && u < 0.5 ? 'climb' : 'walk', k: 1 - k };
+}
+/** Точка у борта, откуда садятся: напротив места */
+function gate(out: THREE.Vector3, p: Pose, d: (typeof CARS)[CarType], i: number) { const s = d.seats[i], side = s.x > 0 ? 1 : -1; out.set(side * (d.hw + 0.5), 0, -s.z + (s.face === undefined ? 0.05 : 0)).applyMatrix4(p.m); out.y = p.y; }
+/** Насколько открыта дверь кабины (0–1): side −1 левая, 1 правая */
+function doorAt(car: number, side: number): number {
+  let v = 0; const now = performance.now() / 1000;
+  for (const t of trips.values()) {
+    const c = net.cars.get(t.car); if (t.car !== car || !c) continue; const s = CARS[c.type].seats[t.i]; if (s.open || (s.x > 0 ? 1 : -1) !== side) continue; const a = now - t.t0;
+    v = Math.max(v, t.on ? Math.min(ease((a - t.walk + 0.3) / 0.25), 1 - ease((a - t.walk - INTO * 0.75) / 0.25)) : Math.min(ease(a / 0.15 + 0.5), 1 - ease((a - OUT + 0.15) / 0.2)));
+  }
+  return v;
+}
+/** Двери: лист на петлях и тёмный проём под ним — видны, только пока открыты. [x борта, от, до (z), низ, верх] */
+const DOORS: Partial<Record<CarType, [number, number, number, number, number]>> = { farmer: [0.905, -0.72, 0.42, 0.48, 1.12], kometa: [0.955, -0.84, 0.2, 0.34, 0.93] };
+
 /** Машина, в которую можно сесть сейчас */
 export function nearCar(): CarView | null {
   if (net.vitals.state !== PS.Ok || net.vitals.carrying || net.seatOf(net.id)) return null; let best: CarView | null = null, bd = CAR_ENTER;
@@ -122,12 +168,13 @@ const DUST: [number, number, number] = [0.6, 0.45, 0.28];
 const GEARS: Record<CarType, number> = { farmer: 3, kometa: 4, sand: 4 };
 function Car({ id, type }: { id: number; type: CarType }) {
   const M = useMemo(() => carModel(type), [type]), paint = useMemo(() => paintMat(type), [type]), head = useMemo(() => MAT.head.clone(), []), tail = useMemo(() => MAT.tail.clone(), []);
-  const root = useRef<THREE.Group>(null!), body = useRef<THREE.Group>(null!), helm = useRef<THREE.Group>(null!), wh = useRef<(THREE.Group | null)[]>([]), acc = useRef(0), rpm = useRef(0), snd = useRef<Record<string, Loop | null>>({});
+  const root = useRef<THREE.Group>(null!), body = useRef<THREE.Group>(null!), helm = useRef<THREE.Group>(null!), wh = useRef<(THREE.Group | null)[]>([]), doors = useRef<(THREE.Group | null)[]>([]), holes = useRef<(THREE.Mesh | null)[]>([]), acc = useRef(0), rpm = useRef(0), snd = useRef<Record<string, Loop | null>>({});
   useEffect(() => () => { for (const l of Object.values(snd.current)) l?.stop(); snd.current = {}; }, []);
   useFrame((_, dt) => {
     const c = net.cars.get(id), p = poses.get(id); if (!c || !p) return; const f = net.drive?.id === id ? { ...c.frames[c.frames.length - 1], ...net.drive.s } : c.view, d = CARS[type];
     root.current.position.set(p.x, p.y, p.z); root.current.rotation.set(p.pitch, p.yaw, 0, 'YXZ'); body.current.position.y = p.by; body.current.rotation.set(p.bp, 0, p.br); helm.current.rotation.z = -p.steer * 2.2;
     M.wheels.forEach((w, i) => { const g = wh.current[i]; if (!g) return; g.rotation.y = w.steer ? -p.steer * d.turn * 0.95 : 0; g.children[0].rotation.x = p.spin / w.r; });
+    [-1, 1].forEach((s, i) => { const g = doors.current[i], h = holes.current[i]; if (!g || !h) return; const v = doorAt(id, s); g.visible = h.visible = v > 0.01; g.rotation.y = s * v * 1.1; });
     const on = !!f.seats[0], hurt = 1 - f.hp; paint.userData.u.uHurt.value = f.fire ? 1 : Math.max(0, hurt - 0.15); head.emissiveIntensity = on ? 3 : 0.15; tail.emissiveIntensity = on ? f.brake || f.hand ? 3.5 : 0.9 : 0.2;
     // пыль из-под колёс, выхлоп, дым повреждений, огонь форсажа и пожар
     const v = Math.abs(p.speed), slip = Math.abs(f.vx * Math.cos(p.yaw) - f.vz * Math.sin(p.yaw)), near = Math.hypot(p.x - net.me.x, p.z - net.me.z) < 90;
@@ -147,11 +194,16 @@ function Car({ id, type }: { id: number; type: CarType }) {
     loop(`car_${type}`, rpm.current > 0.15 ? (f.gas ? 0.5 : 0.3) * Math.min(1, rpm.current * 1.4) : 0, Math.max(0.35, rpm.current)); if (type === 'kometa') loop('car_hum', rpm.current * 0.16, 0.6 + rpm.current * 0.6);
     loop('car_gravel', f.ground ? Math.min(0.3, v * 0.014) : 0, 0.75 + v * 0.015); loop('car_skid', f.ground ? Math.min(0.4, Math.max(0, slip - 1.2) * 0.09) : 0, 0.9 + slip * 0.02);
   });
-  const big = M.wheels[2];
+  const big = M.wheels[2], D = DOORS[type];
+  const leaf = useMemo(() => { if (!D) return null; const [x, a, b, y0, y1] = D, box = (s: number, w: number, off: number, pad: number) => new THREE.BoxGeometry(w, y1 - y0 - pad, b - a - pad).translate(s * (x + off), (y0 + y1) / 2, (a + b) / 2); return [-1, 1].map(s => ({ s, skin: box(s, 0.03, 0.012, 0), trim: box(s, 0.03, -0.018, 0.08), hole: box(s, 0.012, 0.002, 0.03) })); }, [D]);
   return (
     <group ref={root} name={`car-${type}`}>
       <group ref={body}>
         {[...M.parts].map(([k, g]) => <mesh key={k} geometry={g} material={k === 'paint' ? paint : k === 'head' ? head : k === 'tail' ? tail : MAT[k]} castShadow={k !== 'glass' && k !== 'head' && k !== 'tail'} receiveShadow={k !== 'glass'} renderOrder={k === 'glass' ? 2 : 0} />)}
+        {leaf && D && leaf.map(({ s, skin, trim, hole }, i) => <group key={s}>
+          <mesh ref={m => { holes.current[i] = m; }} geometry={hole} material={MAT.dark} visible={false} />
+          <group ref={g => { doors.current[i] = g; }} position={[s * D[0], 0, D[1]]} visible={false}><group position={[-s * D[0], 0, -D[1]]}><mesh geometry={skin} material={paint} castShadow /><mesh geometry={trim} material={MAT.seat} />
+            <mesh material={MAT.chrome} position={[s * (D[0] + 0.035), D[4] - 0.14, D[2] - 0.12]}><boxGeometry args={[0.03, 0.03, 0.15]} /></mesh></group></group></group>)}
         <group position={[M.helm[0], M.helm[1], -M.helm[2]]} rotation-x={-M.helm[3]}>
           <group ref={helm}><mesh material={MAT.dark} castShadow><torusGeometry args={[0.17, 0.014, 8, 28]} /></mesh>{[0, 1, 2].map(i => <mesh key={i} material={MAT.chrome} rotation-z={i * 2.094 + 0.52}><boxGeometry args={[0.32, 0.014, 0.01]} /></mesh>)}</group>
           <mesh material={MAT.dark} position={[0, 0, -0.16]} rotation-x={Math.PI / 2}><cylinderGeometry args={[0.02, 0.025, 0.32, 10]} /></mesh>

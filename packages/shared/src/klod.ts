@@ -16,8 +16,11 @@ export type Stance = 'aggressive' | 'defensive' | 'passive';
 
 /** Разум: live — Claude по подписке хоста, login — программа есть, но вход не выполнен, rules — по правилам, limit — лимит подписки */
 export type KlodMindState = 'live' | 'login' | 'rules' | 'limit';
+/** Насколько он язвит: тихо — только отвечает, в меру, жги — режим прожарки. Меняют словами («помолчи», «жги») или в браслете */
+export const KLOD_TEASE = ['quiet', 'normal', 'roast'] as const;
+export type KlodTease = (typeof KLOD_TEASE)[number];
 /** Сервер → клиенты 'klod': чем занят разум и план постройки (голубой призрак) */
-export interface MsgKlod { mind: KlodMindState; think: boolean; plan: NewPiece[] | null; doing: string }
+export interface MsgKlod { mind: KlodMindState; think: boolean; plan: NewPiece[] | null; doing: string; tease: KlodTease }
 
 /** Места поверхности, куда его можно послать */
 export const KLOD_PLACES: { id: string; name: string; x: number; z: number; re: RegExp }[] = [

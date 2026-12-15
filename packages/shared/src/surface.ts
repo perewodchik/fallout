@@ -3,6 +3,7 @@
 // Здесь только геометрия столкновений и точки; вид — apps/client/src/Surface.tsx. Описание — docs/locations/rustford.md, docs/missions/m02-first-light.md
 import type { Box, BoxKind } from './world.ts';
 import { PLACE_BOXES, PLACE_REGIONS } from './places.ts';
+import { HILLS_BOXES } from './hills.ts';
 
 const W = (x: number, z: number, w: number, d: number, kind: BoxKind = 'ruin', h = 3.2): Box => ({ x, z, w, d, h, kind });
 
@@ -85,7 +86,8 @@ export const SURFACE_BOXES: Box[] = [
   ...HOUSES.flatMap(house),
   W(487, 113.6, 2.2, 1.0, 'bed', 0.55), W(493.6, 113.2, 1.2, 1.6, 'locker', 2), W(486.5, 106.8, 1.4, 0.6, 'desk', 0.85),   // дом №17
   W(447, 83.5, 2, 1, 'bed', 0.55), W(466, 76.4, 1.4, 0.7, 'locker', 2), W(433, 107, 1.6, 0.8, 'desk', 0.85), W(453, 113, 1.2, 1.4, 'locker', 2),
-  W(461, 95.5, 1.2, 1.2, 'barrel', 1.1), W(480, 93, 2.6, 1.2, 'crate', 1.0), W(442, 94, 3, 0.4, 'fence', 1.2), W(497, 92, 1.0, 1.0, 'barrel', 1.1),
+  W(467, 100.6, 1.2, 1.2, 'barrel', 1.1), W(480, 93, 2.6, 1.2, 'crate', 1.0), W(442, 91, 3, 0.4, 'fence', 1.2), W(497, 92, 1.0, 1.0, 'barrel', 1.1),
+  ...HILLS_BOXES,   // посёлок: баррикады, лавка, костёр, башня…
   // шоссе: бетонные блоки и бочки — укрытия для засады
   W(512, 70, 3, 0.8, 'crate', 1.0), W(507, 20, 3, 0.8, 'crate', 1.0), W(502, -30, 1, 1, 'barrel', 1.1), W(509, -40, 2.4, 0.8, 'crate', 1.0),
   // старая заправка «Атом-Ойл» рядом с базой: стойки навеса, колонки, столб вывески, верстак строителя

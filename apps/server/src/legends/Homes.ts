@@ -8,7 +8,6 @@ import {
   EVSEY_RUMORS,
   HOMES_ITEMS,
   OWNER_CONTAINERS,
-  allNpcReactions,
   buildEvseyMap,
   containerById,
   theftReactionFor,
@@ -18,6 +17,7 @@ import {
   type OwnerContainer,
   type TheftRecord,
 } from '../../../../packages/shared/src/legends/homes.ts';
+import { npcReactions } from '../../../../packages/shared/src/legends/reactions.ts';
 import type { WorldRoom, Player } from '../WorldRoom.ts';
 import type { Legends } from './Legends.ts';
 
@@ -369,7 +369,7 @@ export class HomesController {
         return theftLine;
       }
     }
-    const list = allNpcReactions(npcId, this.leg.flags, this.room.mission?.flags ?? {});
+    const list = npcReactions(npcId, this.leg.flags, this.room.mission?.flags ?? {});
     const best = list[0];
     if (!best) return null;
     const key = `${npcId}:${best.flag}:${String(best.value)}`;

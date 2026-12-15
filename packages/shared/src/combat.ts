@@ -49,10 +49,10 @@ export const reloadTime = (w: Weapon, missing: number) => w.perRound ? 0.3 + w.r
 export const falloffMul = (w: Weapon, dist: number) => dist <= w.falloff ? 1 : Math.max(0.5, 1 - 0.5 * (dist - w.falloff) / Math.max(1, w.range - w.falloff));
 /** Разброс в момент выстрела (рад): навык, прицел, стойка, движение, очередь. Клиент считает его для своих лучей, сервер — для проверки дроби */
 export function spreadNow(w: Weapon, skill: number, o: { aim: boolean; crouch: boolean; speed: number; air: boolean; bloom: number }) {
-  let k = o.aim ? (w.scope ? 0.12 : 0.45) : w.hands === 2 ? 1.25 : 1;
+  let k = o.aim ? (w.scope ? 0.12 : 0.35) : 1;
   if (o.crouch) k *= 0.75;
-  if (o.air) k *= 3; else if (o.speed > 4.6) k *= 2.4; else if (o.speed > 0.5) k *= w.scope && o.aim ? 6 : 1.6;
-  return spreadFor(w, skill) * k * (1 + o.bloom);
+  if (o.air) k *= 2.2; else if (o.speed > 4.6) k *= 1.7; else if (o.speed > 0.5) k *= w.scope && o.aim ? 6 : 1.2;
+  return spreadFor(w, skill) * k * (1 + o.bloom * 0.5);
 }
 
 /** Стрельба врага: урон, выстрелов в секунду, дистанции (держится между near и far), базовая меткость, дробь */
@@ -163,6 +163,8 @@ export const DOWNED_SPEED = 0.3;      // ползком — доля обычн�
 export const CARRY_SPEED = 0.7;       // с раненым на плече — медленнее, без спринта и прыжков
 export const EYE = 1.6;
 
+/** Высота низа тела врага: стрелок на вышке стоит на площадке, у летающих fly — середина корпуса (так они и нарисованы) */
+export const bodyBase = (d: EnemyDef) => !d.fly ? 0 : d.human ? d.fly : d.fly - (d.h ?? 0.5) / 2;
 /** Части тела по высоте попадания (доля роста): голова ×2, торс ×1, руки/ноги ×0.8 */
 export function bodyPart(yRel: number): ['голова' | 'торс' | 'ноги', number] {
   if (yRel > 0.84) return ['голова', 2]; if (yRel > 0.5) return ['торс', 1]; return ['ноги', 0.8];
@@ -172,8 +174,8 @@ export function damage(w: Weapon, skill: number, partMul: number, crit: boolean,
   const raw = w.dmg * (0.75 + 0.5 * skill / 100) * partMul * (crit ? 1.5 : 1);
   return Math.max(raw * 0.2, raw - dt) * (1 - dr);
 }
-/** Разброс по навыку: spread = base × (1.6 − skill/100) */
-export const spreadFor = (w: Weapon, skill: number) => w.spread * Math.max(0.3, 1.6 - skill / 100);
+/** Разброс по навыку: spread = base × (1.2 − 0.8 × skill/100) */
+export const spreadFor = (w: Weapon, skill: number) => w.spread * Math.max(0.3, 1.2 - 0.8 * skill / 100);
 
 /** XP(n) = 150 × n^1.6 — опыт, чтобы перейти на уровень n (2-й — 455); всего с начала — сумма (balance.md §1). Максимум 40 */
 export const xpFor = (n: number) => Math.round(150 * Math.pow(n, 1.6));
@@ -206,7 +208,7 @@ export function rayBody(o: Vec3, d: Vec3, px: number, py: number, pz: number, he
   if (a2 > 1e-9) {
     const fx = o.x - px, fz = o.z - pz, b2 = fx * d.x + fz * d.z, c2 = fx * fx + fz * fz - r * r, disc2 = b2 * b2 - a2 * c2;
     if (disc2 >= 0) {
-      const t = (-b2 - Math.sqrt(disc2)) / a2, y = o.y + d.y * t - py;
+      const inside = c2 < 0 && b2 < 0, t = inside ? 0.01 : (-b2 - Math.sqrt(disc2)) / a2, y = o.y + d.y * t - py;
       if (t > 0 && y >= 0 && y <= height * 0.82 && t < best) { best = t; yHit = y; }
     }
   }

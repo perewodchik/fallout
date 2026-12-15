@@ -14,6 +14,7 @@ export * from './voice.ts';
 export * from './building.ts';
 export * from './vehicles.ts';
 export * from './surface.ts';
+export * from './hills.ts';
 export * from './chapter2.ts';
 export * from './economy.ts';
 export * from './klod.ts';

@@ -1,7 +1,8 @@
 // Бой на сервере: попадание с лаг-компенсацией, убийство, опыт, нокдаун и ревайв.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { WorldRoom } from './WorldRoom.ts';
+import { WorldRoom, bodyOf } from './WorldRoom.ts';
+import * as shared from '@db/shared';
 WorldRoom.saveDir = null;   // тесты не пишут сохранения на диск
 import { ENEMIES, PS, ES, DEFAULT_LOOK, DEFAULT_PROFILE, REVIVE_TIME, SERVER_HZ } from '@db/shared';
 
@@ -156,4 +157,32 @@ test('передача предметов: рядом — да, далеко и 
   r.giveItem('A', 'ammo10', 'B'); assert.equal(b.inv.ammo10, 60);
   r.giveItem('A', 'tape1', 'B'); assert.equal(b.inv.tape1, 1, 'кассета не передаётся');
   b.s.x = 20; r.giveItem('A', 'ammo10', 'B'); assert.equal(a.inv.ammo10, 36, 'далеко');
+});
+
+test('попадание по экрану стрелка: засчитывается рядом с телом и поверх низкого ящика, но не издалека и не сквозь стену', () => {
+  const { r, join } = room(); join('A');
+  const a = r.players.get('A'); a.s.x = 0; a.s.z = 6; a.s.y = 0;
+  r.spawn(ENEMIES.ghoul, 1); const e = r.enemies[0]; e.x = 0; e.z = 0; e.state = ES.Idle; e.stun = 99; e.hp = e.maxHp = 900;
+  for (let i = 0; i < 4; i++) { e.x = 0; e.z = 0; r.update(); }
+  const shoot = (o: number[], d: number[], h?: unknown) => { const hp = e.hp; a.nextShot = 0; a.ammo = 12; r.fire('A', { o, d, vt: r.now(), h }); return hp - e.hp; };
+  assert.equal(shoot([0.6, 1.2, 6], [0, 0, -1]), 0, 'без подсказки — мимо');
+  assert.ok(shoot([0.6, 1.2, 6], [0, 0, -1], [[e.id, 1.2]]) > 0, 'рядом с телом — верим экрану');
+  assert.equal(shoot([2.5, 1.2, 6], [0, 0, -1], [[e.id, 1.2]]), 0, 'в стороне — нет');
+  assert.ok(shoot([0, 1.2, 6], [0, 0, -1]) > 0);
+  const { WORLD } = shared; const wall = { x: 0, z: 3, w: 4, d: 0.4, h: 3, kind: 'wall' as const }; WORLD.boxes.push(wall);
+  assert.equal(shoot([0, 1.2, 6], [0, 0, -1], [[e.id, 1.2]]), 0, 'стена держит'); wall.h = 1.3;
+  assert.ok(shoot([0, 1.2, 6], [0, 0, -1], [[e.id, 1.2]]) > 0, 'край низкого ящика не мешает'); WORLD.boxes.splice(WORLD.boxes.indexOf(wall), 1);
+});
+test('выстрелы, пришедшие пачкой из-за сети, не теряются', () => {
+  const { r, join } = room(); join('A'); const a = r.players.get('A'); run(r, 1); const was = a.ammo;
+  for (let i = 0; i < 2; i++) r.fire('A', { o: [a.s.x, 1.4, a.s.z], d: [0, 0, -1], vt: r.now() });
+  assert.equal(was - a.ammo, 2);
+});
+test('дрона бьём туда, где он нарисован: высота полёта — середина корпуса', () => {
+  const d = ENEMIES.drone, [, , base] = bodyOf(d); assert.ok(Math.abs(base + d.h! / 2 - d.fly!) < 1e-9); assert.equal(bodyOf(ENEMIES.raider_tower)[2], 3.2);
+});
+test('вернулся новой вкладкой — своё место в отряде, а не гость', () => {
+  const { r, join } = room(); join('A'); const a = r.players.get('A'); a.heroId = 'h1'; a.s.x = 1.5; a.client = { sessionId: 'A', send: () => {} }; r.allowReconnection = () => Promise.resolve(); r.onDrop(a.client);
+  r.onJoin({ sessionId: 'B', send: () => {} }, { name: 'A', look: DEFAULT_LOOK, profile: DEFAULT_PROFILE, heroId: 'h1' });
+  assert.equal(r.players.size, 1); assert.equal(r.players.get('B').slot, 0); assert.equal(r.players.get('B').s.x, 1.5);
 });

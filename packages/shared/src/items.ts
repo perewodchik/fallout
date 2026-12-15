@@ -60,6 +60,8 @@ export const ITEMS: Record<string, ItemDef> = {
   cloth: { id: 'cloth', name: 'Ткань', cat: 'part', w: 0.1, price: 2, desc: 'Компонент для крафта.' },
   plastic: { id: 'plastic', name: 'Пластмасса', cat: 'part', w: 0.1, price: 3, desc: 'Компонент для крафта.' },
   chem: { id: 'chem', name: 'Химреактивы', cat: 'part', w: 0.2, price: 8, desc: 'Компонент для крафта: химия и гранаты.' },
+  // свой браслет: лежит в комнате жителя; пока не подобран — ни экрана браслета, ни телефона
+  pulse3: { id: 'pulse3', name: 'Браслет «Пульс-3»', cat: 'key', w: 0, price: 0, desc: 'Личный браслет жителя: состояние, инвентарь, карта, радио. Снимается только вместе с рукой. Шутка. Наверное.' },
   // ——— добыча со зверей и машин ———
   venison: { id: 'venison', name: 'Оленина', cat: 'aid', w: 0.5, price: 14, desc: '+25 ХП за 6 с. Жёсткая, но честная.', heal: 25, healTime: 6 },
   crabmeat: { id: 'crabmeat', name: 'Мясо рака', cat: 'aid', w: 0.6, price: 18, desc: '+35 ХП за 6 с, +15 рад. Лучше пожарить на костре.', heal: 35, healTime: 6, rads: 15 },

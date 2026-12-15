@@ -1,21 +1,21 @@
 // Компас под шкалой здоровья: стороны света, цель (ромб), напарники (их цвет), враги рядом (риски). Холст — чтобы ход был плавным, без React.
 import { useEffect, useRef } from 'react';
-import { INTERACT, ROOM_LOCKERS, ES, S, PLACES, levelAt } from '@db/shared';
+import { INTERACT, ES, S, PLACES, levelAt, vaultGoal } from '@db/shared';
 import { net } from './net';
 import { look } from './input';
 import { phosphor } from './settings';
-import { interactHidden, mySlot } from './MissionHud';
+import { interactHidden, roomTasks } from './MissionHud';
 
 const W = 320, H = 44, FOV = Math.PI * 0.95;
 const SIDES = ['С', 'СВ', 'В', 'ЮВ', 'Ю', 'ЮЗ', 'З', 'СЗ'];
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** Куда идти сейчас: точки взаимодействия текущей стадии на своём уровне */
-function goals(): { x: number; z: number }[] {
-  const q = net.quest, lv = levelAt(net.me.x); if (q.done) return [];
-  if (q.stage === S.rooms) { const l = ROOM_LOCKERS[mySlot()]; if (l && !net.inv.looted.includes(l.id)) return [l]; }
-  if (q.stage === S.exit) return [{ x: 0, z: -24 }];
-  return INTERACT.filter(i => i.stages.includes(q.stage) && levelAt(i.x) === lv && !i.shop && !i.board && !i.bench && !i.place && !['stairs2', 'vacuum', 'event'].includes(i.id) && (!i.needs || q.flags[i.needs]) && !interactHidden(i));
+export function goals(lv = levelAt(net.me.x)): { x: number; z: number }[] {
+  const q = net.quest; if (q.done) return [];
+  if (q.stage === S.rooms && lv === 2) return roomTasks().filter(t => !t.done).slice(0, 1);
+  if (q.stage === S.exit) return lv === 1 ? [{ x: 0, z: -24 }] : [];
+  return INTERACT.filter(i => i.stages.includes(q.stage) && levelAt(i.x) === lv && !i.shop && !i.board && !i.bench && !i.place && i.id !== 'event' && (!i.needs || q.flags[i.needs]) && !interactHidden(i) && vaultGoal(i.id, q.stage, q.flags, lv) !== false);
 }
 
 export function Compass() {

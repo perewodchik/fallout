@@ -22,6 +22,7 @@ export const SHOPS: Record<string, Shop> = {
   // торгобот «Ларёк» — случайное событие у шоссе: немного всего и дороже нет
   robot: { id: 'robot', name: 'Торгобот «Ларёк»', title: 'ТОРГОБОТ «ЛАРЁК»', caps: 200, stock: { ammo10: 48, stim: 2, nade: 1, bandage: 3, glue: 2, radshield: 2, radaway: 1 }, buys: ['junk', 'weapon', 'ammo'] },
   zhora: { id: 'zhora', name: 'Коллекционер Жора', title: 'ХЛАМ · КОЛЛЕКЦИОНЕР', caps: 600, stock: { steel: 40, wood: 40, concrete: 30, spring: 10, screw: 16, plastic: 12, copper: 8, elec: 4 }, buys: ['junk', 'part', 'money'], bonus: { junk: 1.5 } },
+  tosya: { id: 'tosya', name: 'Лавочница Тося', title: 'СОЛНЕЧНЫЕ ХОЛМЫ · ТОСЯ', caps: 120, stock: { ammo10: 60, bandage: 5, stim: 2, water: 8, stew: 5, cloth: 6 }, buys: ['aid', 'junk', 'ammo'] },
   // ——— места пустоши (places.ts) ———
   luka: { id: 'luka', name: 'Фермер Лука', title: 'СУХОЙ КЛЮЧ · ЛУКА', caps: 200, town: 'klyuch', stock: { venison: 6, water: 10, stew: 6, cloth: 12, wood: 20, camp_kit: 3 }, buys: ['aid', 'junk'], bonus: { aid: 1.2 } },
   vintik: { id: 'vintik', name: 'Механик Винтик', title: 'ГОРА МУСОРА · ОРУЖИЕ', caps: 600, town: 'gora', stock: { ammo10: 200, ammo556: 120, ammo308: 30, shell12: 48, ammo44: 30, rifle: 1, smg: 1, revolver44: 1, nade: 4 }, buys: ['weapon', 'ammo'] },

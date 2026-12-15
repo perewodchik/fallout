@@ -3,14 +3,16 @@ import { Server } from 'colyseus';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import express from 'express';
 import { networkInterfaces } from 'node:os';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { PORT, ROOM } from '@db/shared';
 import { WorldRoom } from './WorldRoom.ts';
 
 const port = Number(process.env.PORT || PORT);
-const dist = fileURLToPath(new URL('../../client/dist', import.meta.url));
-const ips = Object.values(networkInterfaces()).flat().filter(i => i && i.family === 'IPv4' && !i.internal).map(i => i!.address);
+const dist = process.env.CLIENT_DIST || fileURLToPath(new URL('../../client/dist', import.meta.url));
+// домашняя сеть — первой: по этому адресу делается QR-код; виртуальные адаптеры (WSL, VirtualBox, VPN) телефону недоступны — в конец
+const rank = (name: string, ip: string) => (/vethernet|wsl|virtual|vmware|vbox|docker|tailscale|zerotier|hamachi|radmin|tap|tun|vpn/i.test(name) ? 10 : 0) + (ip.startsWith('169.254.') ? 20 : ip.startsWith('192.168.') ? 0 : ip.startsWith('10.') ? 1 : 2);
+const ips = Object.entries(networkInterfaces()).flatMap(([name, list]) => (list ?? []).filter(i => i.family === 'IPv4' && !i.internal).map(i => ({ ip: i.address, r: rank(name, i.address) }))).sort((a, b) => a.r - b.r).map(i => i.ip);
 WorldRoom.urls = ips.map(ip => `http://${ip}:${port}`);
 
 const transport = new WebSocketTransport();
@@ -19,6 +21,8 @@ if (existsSync(dist)) app.use(express.static(dist));
 else app.get('/', (_req, res) => { res.type('text').send('Клиент не собран: выполните npm run build (или npm run dev для разработки).'); });
 app.get('/api/info', (_req, res) => { res.set('Access-Control-Allow-Origin', '*'); res.json({ urls: WorldRoom.urls, code: WorldRoom.code }); });
 
+// какую сборку страницы раздаём: вкладку, открытую до обновления, в мир не пускаем (другая карта и правила — застревания и выстрелы мимо)
+if (existsSync(dist)) WorldRoom.build = /assets\/(index-[\w-]+)\.js/.exec(readFileSync(`${dist}/index.html`, 'utf8'))?.[1] ?? '';
 WorldRoom.klodOn = !process.env.NO_KLOD;
 const server = new Server({ transport, greet: false });
 server.define(ROOM, WorldRoom);

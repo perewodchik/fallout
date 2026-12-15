@@ -14,8 +14,10 @@ export interface Ride {
 export const RIDES: Record<string, Ride> = {
   stairs3: { in: 2.1, out: 1.3, from: [[104.4, 0, 10], [108, 2.4, 10]], to: [[137.2, -1.6, 0], [139.6, 0, 0], [142, 0, 0]], pose: 'walk', label: 'Подъём на жилой уровень' },
   stairs2: { in: 2, out: 1.3, from: [[139.6, 0, 0], [136.2, -2.3, 0]], to: [[107, 1.75, 10], [104.4, 0, 10], [101, 0, 10]], pose: 'walk', label: 'Спуск в техтоннели' },
-  lift2: { in: 2.8, out: 1.4, from: [[183.5, 0, 0]], to: [[0, 0, 18.55], [0, 0, 18.5], [0, 0, 17.6]], pose: 'stand', pose2: 'walk', face: -Math.PI / 2, label: 'Лифт на уровень 1' },
-  reactor_ladder: { in: 2.6, out: 1.5, from: [[98.72, 0, 18.6], [98.72, 5.4, 18.6]], to: [[-14.5, -1.8, 17.6], [-14.5, 0, 17.6], [-14.5, 0, 16.4]], pose: 'climb', pose2: 'climb', face: Math.PI / 2, label: 'Аварийная шахта на уровень 1' },
+  lift2: { in: 2.8, out: 1.4, from: [[183.5, 0, 0]], to: [[0, 0, 20.9], [0, 0, 20.85], [0, 0, 17.6]], pose: 'stand', pose2: 'walk', face: -Math.PI / 2, label: 'Лифт на уровень 1' },
+  lift1: { in: 2.8, out: 1.4, from: [[0, 0, 20.9]], to: [[183.5, 0, 0], [183.45, 0, 0], [180.4, 0, 0]], pose: 'stand', pose2: 'walk', face: Math.PI, label: 'Лифт на жилой уровень' },
+  cargo3: { in: 3.4, out: 1.6, from: [[104, 0, 42.7]], to: [[-13.5, 0, 21.2], [-13.5, 0, 21.15], [-13.5, 0, 17.4]], pose: 'stand', pose2: 'walk', face: Math.PI, label: 'Грузовой подъёмник на уровень 1' },
+  cargo1: { in: 3.4, out: 1.6, from: [[-13.5, 0, 21.2]], to: [[104, 0, 42.7], [104, 0, 42.65], [104, 0, 39.2]], pose: 'stand', pose2: 'walk', face: Math.PI, label: 'Грузовой подъёмник к реактору' },
   vent: { in: 1.9, out: 0.9, from: [[168.5, 0, -11.25], [168.5, 0.95, -11.4], [168.5, 1, -13]], to: [[13.5, 2.4, 12.5], [13.5, 0, 13.5], [13.5, 0, 13.6]], pose: 'crawl', pose2: 'drop', label: 'Вентиляция в офис смотрителя' },
 };
 export const rideTime = (id: string) => { const r = RIDES[id]; return r ? r.in + r.out : 0; };

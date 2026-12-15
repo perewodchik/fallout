@@ -6,5 +6,9 @@ export const canSlot = (id: string) => !!WEAPONS[id] || id === 'baton' || id ===
 export const slotOf = (id: string) => Number(Object.entries(getSlots()).find(([, v]) => v === id)?.[0] ?? 0);
 export function setSlot(n: number, id: string) {
   const s = getSlots(); for (const k of Object.keys(s)) if (s[+k] === id) s[+k] = '';
-  s[n] = id; localStorage.setItem('db.slots', JSON.stringify(s));
+  s[n] = id; putSlots(s); tell.forEach(f => f(s));
 }
+/** Слоты пришли с другого экрана (телефон ↔ ПК) */
+export const putSlots = (s: Slots) => localStorage.setItem('db.slots', JSON.stringify(s));
+const tell: ((s: Slots) => void)[] = [];
+export const onSlots = (f: (s: Slots) => void) => { tell.push(f); };

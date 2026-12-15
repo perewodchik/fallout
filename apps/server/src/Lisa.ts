@@ -73,7 +73,7 @@ export class Lisa {
     if (ride && ride[0].seats.includes('') && g.gap(ride[0], s.x, s.z) < 7 && Math.hypot(ride[0].s.vx, ride[0].s.vz) < 6) { ride[0].seats[ride[0].seats.lastIndexOf('')] = this.id; return; }
     // за спинами: ближайший игрок — между ней и врагом; врагов нет — просто рядом за ним
     const lead = here.sort((a, b) => dist(a.s, s) - dist(b.s, s))[0];
-    const foe = this.room.enemies.filter(e => e.state !== ES.Dead && !e.passive && !e.leaving && !e.ally && levelAt(e.x) === lvl && Math.hypot(e.x - s.x, e.z - s.z) < LISA.retreat)
+    const foe = this.room.enemies.filter(e => e.state !== ES.Dead && !e.passive && !e.leaving && !e.ally && !e.def.civil && levelAt(e.x) === lvl && Math.hypot(e.x - s.x, e.z - s.z) < LISA.retreat)
       .sort((a, b) => Math.hypot(a.x - s.x, a.z - s.z) - Math.hypot(b.x - s.x, b.z - s.z))[0];
     const [fx, fz] = foe ? [foe.x, foe.z] : [s.x, s.z];
     let dx = foe ? lead.s.x - fx : s.x - lead.s.x, dz = foe ? lead.s.z - fz : s.z - lead.s.z;

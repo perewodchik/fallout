@@ -56,8 +56,8 @@ export const WILD: { id: string; type: string; at: [number, number][]; respawn: 
   { id: 'crab_w', type: 'crab', at: [[452, -62]], respawn: 300 },
   { id: 'crab_e', type: 'crab', at: [[548, -61], [556, -63]], respawn: 300 },
   { id: 'deer', type: 'deer', at: [[562, 128], [566, 122], [558, 118]], respawn: 240 },
-  { id: 'bats12', type: 'bat', at: [[428, 79], [431, 82], [432, 77]], respawn: 300 },
-  { id: 'bats16', type: 'bat', at: [[469, 79], [472, 82]], respawn: 300 },
+  { id: 'bats12', type: 'bat', at: [[424, 58], [428, 60], [431, 57]], respawn: 300 },
+  { id: 'bats16', type: 'bat', at: [[468, 56], [472, 58]], respawn: 300 },
   // заброшенный пост «Купол-Строй» у шоссе: машины всё ещё охраняют склад
   { id: 'kupol_t', type: 'turret2', at: [[561, -22]], respawn: 900 },
   { id: 'kupol', type: 'sentry', at: [[568, -18]], respawn: 600 },

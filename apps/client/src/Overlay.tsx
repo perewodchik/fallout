@@ -20,7 +20,7 @@ import { UnionHud } from './UnionElevator';
 import { ZavtraHud } from './ZavtraCity';
 import { VaultsHud } from './VaultsExtra';
 import { Bracelet } from './Bracelet';
-import { INPUT_HZ, SERVER_HZ, SNAP_HZ, INTERP_DELAY_MS, PS, WEAPONS, REVIVE_DIST, ITEMS, COOK, radEffects, clockLabel, type Fx } from '@db/shared';
+import { INPUT_HZ, SERVER_HZ, SNAP_HZ, PS, WEAPONS, REVIVE_DIST, ITEMS, COOK, radEffects, clockLabel, type Fx } from '@db/shared';
 
 interface Feed { id: number; text: string; cls: string; at: number }
 let feedId = 0;
@@ -36,6 +36,7 @@ export function Overlay() {
   useEffect(() => {
     const off = onKey((c) => {
       if (c === 'F3') set({ net3: !useUI.getState().net3 });
+      if (c === 'Tab' && !net.hasPip) { combatUI.flash = { text: 'Браслета ещё нет: он на столе в вашей комнате на жилом уровне', at: performance.now() }; return; }
       if (c === 'Tab') { set({ pip: !useUI.getState().pip }); if (document.pointerLockElement) document.exitPointerLock(); }
     });
     const offFx = net.onFx((f: Fx) => {
@@ -191,7 +192,7 @@ export function Overlay() {
             <tr><td>Тик сервера</td><td>{s.tick} @ {SERVER_HZ} Гц</td></tr>
             <tr><td>Ввод</td><td>{INPUT_HZ} Гц · ждут ответа {s.pending}</td></tr>
             <tr><td>Поправка</td><td>{(s.corr * 100).toFixed(1)} см (пик {(s.corrMax * 100).toFixed(1)})</td></tr>
-            <tr><td>Интерполяция</td><td>{INTERP_DELAY_MS} мс</td></tr>
+            <tr><td>Интерполяция</td><td>{Math.round(net.delay)} мс</td></tr>
             <tr><td>Врагов</td><td>{net.enemies.size}</td></tr>
             <tr><td>Позиция</td><td>{net.me.x.toFixed(2)}, {net.me.y.toFixed(2)}, {net.me.z.toFixed(2)}</td></tr>
           </tbody></table>

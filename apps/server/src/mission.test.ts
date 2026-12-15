@@ -151,6 +151,11 @@ test('начало главы: серверная → лестница → св�
   assert.ok(m.flags.l2guards && r.enemies.some((e: any) => e.def.id === 'guard'));
   r.enemies = [];
   b.s = { ...b.s, x: 162.6, z: 4.5 }; r.loot('B', 'room_b2'); run(r, 0.1);
+  // браслет — отдельное дело: без него стадия не закончится; чужой не надеть, второй раз не взять
+  assert.equal(m.stage, S.rooms, 'снаряжение есть, браслетов нет');
+  a.s = { ...a.s, x: 162.1, z: 7.6 }; r.loot('A', 'pip_b2'); assert.ok(!a.inv.pulse3, 'браслет Маши на чужой руке не работает');
+  a.s = { ...a.s, x: 144.1, z: 7.6 }; r.loot('A', 'pip_a1'); r.loot('A', 'pip_a1'); assert.equal(a.inv.pulse3, 1); run(r, 0.1); assert.equal(m.stage, S.rooms, 'ждём второго');
+  b.s = { ...b.s, x: 162.1, z: 7.6 }; r.loot('B', 'pip_b2'); run(r, 0.1);
   assert.equal(m.stage, S.med);
   // доктор: ключ-карта, стимуляторы, Лиза с нами
   at(r, 'A', 'doctor'); m.startUse(a, 'doctor'); m.choose(a, 0); run(r, 4.5);
@@ -180,4 +185,18 @@ test('отставший напарник поднимается по лестн
   m.startUse(a, 'vent'); m.startUse(b, 'vent'); run(r, rideTime('vent') + 0.1);
   assert.equal(m.stage, S.code);
   m.startUse(a, 'vent'); run(r, rideTime('vent') + 0.1); assert.ok(levelAt(a.s.x) === 1, 'Вася тоже наверху');
+});
+
+test('телефон — экран браслета: видит инвентарь хозяина, применяет стимулятор за него, чужой ключ не подходит', () => {
+  const { r, join, sent } = room(S.med); join('A', TALKER); join('B'); const a = r.players.get('A'), b = r.players.get('B');
+  assert.ok(a.inv.pulse3 && a.pipKey && a.pipKey !== b.pipKey, 'ключ у каждого свой');
+  const got: [string, any][] = [], phone: any = { sessionId: 'ph', send: (t: string, m: any) => got.push([t, m]), leave: () => {} };
+  assert.throws(() => r.onJoin(phone, { pip: 'ffff' })); r.onJoin(phone, { pip: a.pipKey });
+  assert.equal(r.players.size, 2, 'телефон — не житель'); assert.equal(got.find(([t]) => t === 'hello')?.[1].id, 'A'); assert.equal(got.find(([t]) => t === 'inv')?.[1].items, a.inv);
+  a.hp = 10; a.inv.stim = 2; got.length = 0; r.useItem(r.who(phone), 'stim'); run(r, 2.5);
+  assert.equal(a.inv.stim, 1); assert.ok(a.hp > 40); assert.equal(got.find(([t]) => t === 'inv')?.[1].items.stim, 1, 'телефон сразу видит расход');
+  assert.equal(b.inv.stim, r.players.get('B').inv.stim);
+  // второй телефон вытесняет первый; хозяин вышел — телефон отключён
+  let off = 0; phone.leave = () => off++; const ph2: any = { sessionId: 'p2', send() {}, leave: () => off++ }; r.onJoin(ph2, { pip: a.pipKey }); assert.equal(off, 1); assert.equal(r.phones.size, 1);
+  r.onLeave({ sessionId: 'A' }); assert.equal(off, 2); assert.equal(r.phones.size, 0); void sent;
 });

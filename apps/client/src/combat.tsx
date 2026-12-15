@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
-import { slabAt, ES, ENEMIES, WEAPONS, SKIN_TONES, GRENADE, PULSE, type Look } from '@db/shared';
+import { bodyBase, slabAt, ES, ENEMIES, WEAPONS, SKIN_TONES, GRENADE, PULSE, type Look } from '@db/shared';
 import { gunshot } from './sfx';
 import { net, lerpAngle } from './net';
 import { useCharacter } from './char/useCharacter';
@@ -73,9 +73,9 @@ function HitBox({ id }: { id: number }) {
   const m = useRef<THREE.Mesh>(null!);
   // взломанные машины (aim у врага — «на нашей стороне») лучу не мешают — сервер их тоже пропускает
   // размер — по хитбоксу врага на сервере (рост, радиус, высота полёта): псы ниже, грузчик выше, дрон в воздухе
-  const def = ENEMIES[net.enemies.get(id)?.type ?? 'ghoul'], h = def?.h ?? 1.8, r = def?.r ?? 0.32, fly = def?.fly ?? 0;
+  const def = ENEMIES[net.enemies.get(id)?.type ?? 'ghoul'], h = def?.h ?? 1.8, r = def?.r ?? 0.32, base = def ? bodyBase(def) : 0;
   useEffect(() => { m.current?.scale.set(r / 0.32, h / 1.84, r / 0.32); }, [h, r]);
-  useFrame(() => { const v = net.enemies.get(id)?.view; if (v && m.current) { m.current.position.set(v.x, fly || h / 2, v.z); m.current.visible = v.state !== ES.Dead && !v.aim; } });
+  useFrame(() => { const v = net.enemies.get(id)?.view; if (v && m.current) { m.current.position.set(v.x, slabAt(v.x, v.z) + base + h / 2, v.z); m.current.userData.eid = id; m.current.visible = v.state !== ES.Dead && !v.aim; } });
   return <mesh ref={m} geometry={hitGeo} material={hitMat} />;
 }
 

@@ -7,7 +7,7 @@ import type { Interactable, NpcLook, DlgNode } from '../mission.ts';
 import type { ItemDef, Inv } from '../items.ts';
 import type { Town } from '../places.ts';
 import type { FlagValue, TapeProgress, WorldFlags } from './flags.ts';
-import { NPC_REACTIONS, type NpcReaction } from './reactions.ts';
+import type { NpcReaction } from './reactions.ts';
 
 const SURF_ST = [S.light, S.raiders, S.ford, S.gate, S.ask, S.hub];
 const HUB_ST = [S.ask, S.hub];
@@ -680,22 +680,6 @@ export function extraNpcReactions(
 ): NpcReaction[] {
   const out: NpcReaction[] = [];
   for (const r of EXTRA_NPC_REACTIONS) {
-    if (r.npc !== npc) continue;
-    const cur = r.flag in worldFlags ? worldFlags[r.flag] : boolFlags[r.flag];
-    if (cur === r.value) out.push(r);
-  }
-  return out.sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0));
-}
-
-/** Объединённый поиск реакций по базовой (reactions.ts) и расширенной (homes.ts) таблицам */
-export function allNpcReactions(
-  npc: string,
-  worldFlags: WorldFlags,
-  boolFlags: Record<string, boolean> = {},
-): NpcReaction[] {
-  const merged = [...NPC_REACTIONS, ...EXTRA_NPC_REACTIONS];
-  const out: NpcReaction[] = [];
-  for (const r of merged) {
     if (r.npc !== npc) continue;
     const cur = r.flag in worldFlags ? worldFlags[r.flag] : boolFlags[r.flag];
     if (cur === r.value) out.push(r);
