@@ -95,7 +95,7 @@ export type Fx =
   | { k: 'rad'; id: string; what: 'shield' | 'cure' | 'inject' | 'dead' | 'doc'; by?: string }
   /** База: поставили, снесли, починили, удар врага, пролом, сложили на склад */ | { k: 'build'; what: 'place' | 'plan' | 'remove' | 'fix' | 'hit' | 'break' | 'stock'; x: number; z: number; lv: number; by: string; t: string }
   /** Машина: сели, вышли, гудок, удар, приземление, наезд, починили, загорелась; v — м/с */ | { k: 'car'; id: number; by: string; what: 'in' | 'out' | 'horn' | 'crash' | 'land' | 'ram' | 'fix' | 'fire'; v?: number }
-  | { k: 'say'; who: string; text: string } | { k: 'used'; id: string; by: string; how: string } | { k: 'deny'; id: string; text: string };
+  | { k: 'say'; who: string; text: string; /** слышно только рядом: x, z, радиус (репродукторы, роботы) */ near?: [number, number, number] } | { k: 'used'; id: string; by: string; how: string } | { k: 'deny'; id: string; text: string };
 export interface MsgFx { fx: Fx[] }
 export interface MsgPong { t: number; st: number }           // 'pong'
 export const animOf = (vx: number, vz: number, ground: boolean, crouch: boolean): Anim => {

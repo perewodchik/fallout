@@ -500,6 +500,7 @@ export class Mission {
     this.t += DT; this.stageT += DT;
     if (this.done) return;
     for (const p of r.players.values()) { this.updateRide(p); this.updateUse(p); }
+    this.plateau.update();
     if (this.stage > CH1_LAST) { this.ch2.update(); this.eco.update(); this.events.update(); this.wild.update(); this.towns.update(); }
     this.lisa?.update(DT);
     // «Пылесос» ездит — точка взаимодействия едет с ним

@@ -97,6 +97,7 @@ export function MissionHud() {
   const [deny, setDeny] = useState<{ text: string; at: number } | null>(null);
   useEffect(() => {
     const off = net.onFx(f => {
+      if (f.k === 'say' && f.near && Math.hypot(net.me.x - f.near[0], net.me.z - f.near[1]) > f.near[2]) return;   // далеко — не слышно
       if (f.k === 'say') void speak(f.who, f.text);
       if (f.k === 'say') setLines(l => [...l.slice(-2), { id: ++lineId, who: f.who, text: f.text, at: performance.now() }]);
       if (f.k === 'deny') setDeny({ text: f.text, at: performance.now() });

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WorldRoom } from './WorldRoom.ts';
 WorldRoom.saveDir = null;
-import { DEFAULT_LOOK, DEFAULT_PROFILE, SERVER_HZ, WORLD, INTERACT, S, PLATEAU, PLATEAU_X0, PLATEAU_BOXES, PLATEAU_INTERACT, CROWD_LOOPS, RIDES, levelAt, insideExpo, shove, type Box } from '@db/shared';
+import { DEFAULT_LOOK, DEFAULT_PROFILE, SERVER_HZ, WORLD, INTERACT, S, PLATEAU, PLATEAU_X0, PLATEAU_BOXES, PLATEAU_INTERACT, CROWD_LOOPS, PETRUSHKAS, RECRUITER, RIDES, levelAt, insideExpo, shove, type Box } from '@db/shared';
 
 function room() {
   const r = new WorldRoom() as any;
@@ -121,4 +121,17 @@ test('Арка: ночью закрыто; с Почётным пропуско�
   assert.ok(denied(sent, /закрыта/)); assert.ok(!insideExpo(a.s.x, a.s.z));
   r.worldTime = 10 * 60; m.startUse(a, 'zp_turn_in'); run(r, 4);
   assert.ok(insideExpo(a.s.x, a.s.z)); assert.equal(a.inv.rifle, 1, 'Почётного не досматривают');
+});
+
+test('плато: Директор говорит в репродукторы в начале часа, «Петрушки» зовут ночью, вербовщик — днём; слышно только рядом', () => {
+  const { r, join, sent } = room(); join('A'); const a = r.players.get('A');
+  const says = (who: RegExp) => fx(sent).filter((f: any) => f.k === 'say' && who.test(f.who));
+  put(a, ...L(0, 150)); r.worldTime = 11 * 60 + 59.5; run(r, 0.2); sent.length = 0;
+  r.worldTime = 12 * 60 + 0.5; run(r, 0.2);
+  const d = says(/Директор/); assert.equal(d.length, 1, 'одно объявление в начале часа'); assert.ok(d[0].near && d[0].near[2] > 300, 'слышно на всём плато');
+  run(r, 2); assert.equal(says(/Директор/).length, 1, 'не повторяет в тот же час');
+  put(a, ...L(RECRUITER.x + 2, RECRUITER.z)); run(r, 0.5); assert.equal(says(/Вербовщик/).length, 1, 'вербовщик днём');
+  r.worldTime = 1 * 60; const [px, pz] = PETRUSHKAS[0]; put(a, ...L(px + 3, pz)); run(r, 0.5);
+  assert.ok(says(/Петрушка/).length >= 1, '«Петрушка» зовёт ночью');
+  sent.length = 0; put(a, 600, 0); r.worldTime = 15 * 60 + 0.5; run(r, 0.5); assert.equal(says(/Директор/).length, 0, 'в долине Директора не слышно');
 });
