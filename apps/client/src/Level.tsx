@@ -13,6 +13,7 @@ import { Npcs } from './Npcs';
 import { lampOf } from './lights';
 import { Colliders, OnLevel, Vault } from './Vault';
 import { Vault156 } from './Vault156';
+import { Vault189 } from './Vault189';
 import { Plateau, OffPlateau } from './Plateau';
 
 const MAT = {
@@ -79,6 +80,7 @@ export function Level() {
       <Lower />
       <OnLevel n={4}><OffPlateau><Surface /></OffPlateau><Plateau /></OnLevel>
       <OnLevel n={6}><Vault156 /></OnLevel>
+      <OnLevel n={7}><Vault189 /></OnLevel>
     </group>
   );
 }

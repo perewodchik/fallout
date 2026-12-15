@@ -795,7 +795,6 @@ export function VaultsHud({ state, onCmd }: { state?: MsgVaults | null; onCmd?: 
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
                 <button className="pbtn" onClick={() => { cmd({ do: 'v189_pull_automat' }); sfx('ui'); }}>[ТЯНУТЬ РЫЧАГ ЖРЕБИЯ]</button>
                 <button className="pbtn" onClick={() => cmd({ do: 'open_races189' })}>[ИППОДРОМ · ТАРАКАНЬИ БЕГА →]</button>
-                <span>Вчерашний билет (код хранилища): <b>{m.yesterdayCode}</b></span>
               </div>
               {m.lastDraw && (
                 <div style={{ padding: 8, border: `1px solid ${theme.crtColor}`, background: 'rgba(20,40,32,0.65)' }}>
@@ -825,12 +824,10 @@ export function VaultsHud({ state, onCmd }: { state?: MsgVaults | null; onCmd?: 
               </div>
               <div style={{ borderTop: '1px solid #d9ab3f44', paddingTop: 8 }}>
                 <div style={{ fontWeight: 700, marginBottom: 4 }}>СУДЬБА АВТОМАТА («НЕЧЕСТНЫЙ СЛУЧАЙ» — 4 ИСХОДА):</div>
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  <button className="pbtn" onClick={() => cmd({ do: 'v189_automat_choice', outcome: 'fair' })}>[Разоблачить при всех]</button>
-                  <button className="pbtn" onClick={() => cmd({ do: 'v189_automat_choice', outcome: 'fair_quiet' })}>[Тихо исправить кулачок]</button>
-                  <button className="pbtn" onClick={() => cmd({ do: 'v189_automat_choice', outcome: 'rigged_band' })}>[Подкрутить под отряд]</button>
+                <div className="legsub" style={{ margin: '0 0 6px' }}>Разоблачить — улики Сёме при всех на Сборе; тихо исправить или подкрутить — сменить кулачок в служебке, пока напарник держит барабан.</div>
+                {v.flags.v189_sell_offered && String(v.flags.v189_automat ?? 'rigged_spades') === 'rigged_spades' && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                   <button className="pbtn" onClick={() => cmd({ do: 'v189_automat_choice', outcome: 'stolen' })}>[Продать Синдикату (+1000 кр.)]</button>
-                </div>
+                </div>}
               </div>
             </div>
             {v.note && <div className="legnote">{v.note}</div>}
@@ -1085,16 +1082,15 @@ export function VaultsHud({ state, onCmd }: { state?: MsgVaults | null; onCmd?: 
               )}
               {vid === '174' && <button className="pbtn" onClick={() => cmd({ do: 'open_airlock174' })}>[ШЛЮЗ, ФИЛЬТР-СЕРДЦЕ И ДЕНЬ СЧЁТА →]</button>}
               {vid === '189' && (
-                <>
-                  <button className="pbtn" onClick={() => cmd({ do: 'open_automat189' })}>[АВТОМАТ СУДЬБЫ И КРУПЬЕ →]</button>
-                  <button className="pbtn" onClick={() => cmd({ do: 'open_races189' })}>[ТАРАКАНЬИ БЕГА →]</button>
-                </>
+                <div className="legsub" style={{ margin: 0 }}>
+                  Ломбард «Чёт-Нечет» у метро: лестница вниз, касса, рамка досмотра. Автомат Судьбы, бега, терминалы и сейфы — внутри, на месте.
+                </div>
               )}
               {vid === '163' && <button className="pbtn" onClick={() => cmd({ do: 'open_dream163' })}>[КАПСУЛЫ СНА «СЛАДКИЙ СОН» И ПУЛЬТ →]</button>}
             </div>
 
             {/* Терминалы и сейфы (в 156 — только на месте, внутри убежища) */}
-            {vid !== '156' && <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+            {vid !== '156' && vid !== '189' && <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
               <div>
                 <div style={{ fontWeight: 700, color: theme.crtColor, marginBottom: 4 }}>ТЕРМИНАЛЫ ({terms.length}):</div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -1118,7 +1114,7 @@ export function VaultsHud({ state, onCmd }: { state?: MsgVaults | null; onCmd?: 
             </div>}
 
             {/* Контейнеры (хозяин / тайники по ВОС) */}
-            {vid !== '156' && <div>
+            {vid !== '156' && vid !== '189' && <div>
               <div style={{ fontWeight: 700, color: theme.crtColor, marginBottom: 4 }}>КОНТЕЙНЕРЫ И ТАЙНИКИ ({containers.length}):</div>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 {containers.map(c => {
@@ -1142,7 +1138,7 @@ export function VaultsHud({ state, onCmd }: { state?: MsgVaults | null; onCmd?: 
                   return (
                     <div key={q.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                       <span><b>{done ? '✓ ' : ''}{q.title}</b> — {q.summary}</span>
-                      {!done && (vid !== '156' || !qst) && (
+                      {!done && ((vid !== '156' && vid !== '189') || !qst) && (
                         <button className="pbtn" onClick={() => cmd({ do: qst?.status === 'active' ? 'quest_advance' : 'quest_start', questId: q.id })}>
                           {qst?.status === 'active' ? `[Этап ${qst.stage}/${q.steps.length} →]` : '[Начать]'}
                         </button>
