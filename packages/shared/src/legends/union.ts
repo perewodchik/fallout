@@ -85,9 +85,9 @@ export const ELEVATOR_PATH: [number, number][] = [
 
 /** Сруб семьи Гречко у Сухого Ключа (R04: надел № 117 — восточнее полей Сухого Ключа, не пересекает r=46 и Пахома) */
 export const GRECHKO_HOMESTEAD = {
-  x: 378,
+  x: 388,
   z: 138,
-  cabin: { x: 378, z: 138, w: 7, d: 6 },
+  cabin: { x: 388, z: 138, w: 7, d: 6 },
   fieldCenter: [370, 144] as [number, number],
 };
 
@@ -157,7 +157,6 @@ export const UNION_PROPS: Box[] = [
   // Бронедрезина Союза на ж/д ветке
   B(588, 159, 8.2, 2.8, 'wagon', 3.2),
   // Сруб Гречко и сарай у Сухого Ключа
-  B(GRECHKO_HOMESTEAD.x, GRECHKO_HOMESTEAD.z, 7, 6, 'hut', 3.1),
   B(GRECHKO_HOMESTEAD.x + 5.2, GRECHKO_HOMESTEAD.z + 2.4, 2.4, 2.2, 'crate', 1.6),
 ];
 
@@ -411,13 +410,13 @@ export const UNION_DWELLERS: UnionDweller[] = [
   },
   {
     id: 'shpak', name: 'Казначей Эммануил Шпак', title: 'Глава казначейства (башня 2)',
-    x: 586, z: 129.8, yaw: 0, tower: 2, talk: true,
+    x: 587.9, z: 130, yaw: 0, tower: 2, talk: true,
     pockets: { shpak_abacus_code: 1, union_bond: 80 },
     look: L('m', 0, '', '#b8b0a0', '#3f474f', '#d8b43c', { mood: 'calm', height: 0.93, build: 0.35, dirt: 0.1 }),
   },
   {
     id: 'zinaida', name: 'Зинаида «Плакат»', title: 'Художница-агитатор (башня 4)',
-    x: 570.5, z: 145.5, yaw: Math.PI * 0.3, tower: 4, talk: true,
+    x: 569.5, z: 146.1, yaw: Math.PI * 0.3, tower: 4, talk: true,
     pockets: { cloth: 2, glue: 1, union_bond: 25 },
     look: L('f', 1, 'Hair_Long', '#7a3320', '#4d6558', '#e2b548', { mood: 'smile', height: 0.96, build: 0.45, dirt: 0.5 }),
   },
@@ -436,7 +435,7 @@ export const UNION_DWELLERS: UnionDweller[] = [
   },
   {
     id: 'grechko', name: 'Остап Гречко', title: 'Переселенец Союза (надел № 117 у Сухого Ключа)',
-    x: GRECHKO_HOMESTEAD.x - 4.4, z: GRECHKO_HOMESTEAD.z, yaw: -Math.PI / 2, talk: true,
+    x: GRECHKO_HOMESTEAD.x - 5, z: GRECHKO_HOMESTEAD.z, yaw: -Math.PI / 2, talk: true,
     pockets: { land_deed_117: 1, union_grain_sack: 1 },
     look: L('m', 2, 'Hair_SimpleParted', '#543c22', '#6e6442', '#d2b458', { mood: 'worried', beard: true, height: 1.0, build: 0.7, dirt: 0.55 }),
   },
@@ -634,23 +633,20 @@ export const UNION_DIALOGS: Record<string, Record<string, DlgNode>> = {
 /** Интерактивные точки Поста «Элеватор» и заданий R01–R07 */
 export const UNION_INTERACT: Interactable[] = [
   // Персонажи Союза
-  ...UNION_DWELLERS.map((d): Interactable => ({
-    id: `talk_${d.id}`, name: d.name, x: d.x, z: d.z, r: 2.3, hold: 0, npc: d.id, stages: SURF_ST, place: true, needs: d.show, gone: d.gone,
-  })),
   // Торговцы Союза
   { id: 'shop_union_market', name: 'Рынок «Две цены» (крышки и облигации)', x: 554, z: 112.5, r: 2.0, hold: 0, shop: 'union_market', stages: SURF_ST, place: true },
   { id: 'shop_union_quartermaster', name: 'Интендант СЮО (только облигации)', x: 574, z: 120.2, r: 2.0, hold: 0, shop: 'union_quartermaster', stages: SURF_ST, place: true },
   { id: 'shop_union_apothecary', name: 'Лазарет Союза (только облигации)', x: 586, z: 146.5, r: 2.0, hold: 0, shop: 'union_apothecary', stages: SURF_ST, place: true },
   // Специальные механики и объекты Элеватора
   { id: 'union_kpp', name: 'КПП «Ворота» · пост проверки документов (R06)', x: ELEVATOR.gate[0], z: ELEVATOR.gate[1], r: 2.6, hold: 0, stages: SURF_ST, place: true },
-  { id: 'union_photobooth', name: 'Фотобудка · получить пропуск и фото отряда', x: ELEVATOR.photobooth[0], z: ELEVATOR.photobooth[1], r: 1.8, hold: 1.5, stages: SURF_ST, place: true },
-  { id: 'union_exchange', name: 'Доска курса и обменник облигаций (R02)', x: ELEVATOR.market[0], z: ELEVATOR.market[1] + 2.2, r: 2.2, hold: 0, stages: SURF_ST, place: true },
+  { id: 'union_photobooth', name: 'Фотобудка · получить пропуск и фото отряда', x: ELEVATOR.photobooth[0] + 1.6, z: ELEVATOR.photobooth[1], r: 1.8, hold: 1.5, stages: SURF_ST, place: true },
+  { id: 'union_exchange', name: 'Доска курса и обменник облигаций (R02)', x: ELEVATOR.market[0], z: ELEVATOR.market[1] + 2.9, r: 2.2, hold: 0, stages: SURF_ST, place: true },
   { id: 'union_elections', name: 'Избирком и бидоны голосования (R01)', x: 594, z: 129, r: 2.2, hold: 0, stages: SURF_ST, place: true },
   { id: 'union_vault', name: 'Хранилище казначейства СЮО (R02 · ограбление)', x: 586, z: 130.6, r: 2.2, hold: 2.0, skill: ['Взлом', 80], stages: SURF_ST, place: true },
   { id: 'union_lift', name: 'Зерновой лифт · подъём на Проспект Хартии', x: ELEVATOR.grainLift[0], z: ELEVATOR.grainLift[1], r: 2.0, hold: 1.2, stages: SURF_ST, place: true },
   { id: 'union_archive', name: 'Архив Хартии · дневник Ани Зотовой (R05)', x: 598, z: 146.2, r: 2.2, hold: 0, stages: SURF_ST, place: true },
   { id: 'union_drezina', name: 'Бронедрезина Союза на ж/д ветке', x: ELEVATOR.drezina[0], z: ELEVATOR.drezina[1] - 2.2, r: 2.5, hold: 1.5, stages: SURF_ST, place: true },
-  { id: 'union_treaty_table', name: 'Стол Водного договора (R07)', x: TREATY_LOCATION.elevatorTable[0], z: TREATY_LOCATION.elevatorTable[1], r: 2.5, hold: 0, stages: SURF_ST, place: true },
+  { id: 'union_treaty_table', name: 'Стол Водного договора (R07)', x: TREATY_LOCATION.elevatorTable[0], z: TREATY_LOCATION.elevatorTable[1] + 1.2, r: 2.5, hold: 0, stages: SURF_ST, place: true },
   { id: 'union_boundary_post', name: 'Точка межевания надела № 117 (R04)', x: GRECHKO_HOMESTEAD.fieldCenter[0], z: GRECHKO_HOMESTEAD.fieldCenter[1], r: 2.8, hold: 0, stages: SURF_ST, place: true },
   { id: 'union_surrender_post', name: 'Дежурный патруль · явка с повинной', x: 569, z: 130, r: 2.2, hold: 0, stages: SURF_ST, place: true },
 ];

@@ -1195,7 +1195,7 @@ export const OWNER_CONTAINERS: OwnerContainer[] = [
     homeId: 'home_laptev',
     name: 'Шкафчик «Конфискат» Лаптева',
     kind: 'locker',
-    x: 651.2,
+    x: 650.7,
     z: 6.4,
     ownerId: 'laptev',
     ownerName: 'Шериф Лаптев',
@@ -1380,7 +1380,7 @@ export const OWNER_CONTAINERS: OwnerContainer[] = [
     homeId: 'home_yolka',
     name: 'Верстак и тетрадь Ёлки',
     kind: 'desk',
-    x: 651.2,
+    x: 650.5,
     z: -18.0,
     ownerId: 'yolka',
     ownerName: 'Мастер Ёлка',
@@ -1624,7 +1624,7 @@ export const OWNER_CONTAINERS: OwnerContainer[] = [
     name: 'Сундук у трона Короля Покрышек',
     kind: 'chest',
     x: 305.6,
-    z: 7.0,
+    z: 7.9,
     ownerId: 'king',
     ownerName: 'Король Покрышек',
     lock: ['Взлом', 50],
@@ -1870,9 +1870,7 @@ export const HOMES_ITEMS: Record<string, ItemDef> = {
 
 export const HOMES_INTERACT: Interactable[] = [
   // Новые персонажи долины (П13)
-  { id: 'talk_evsey', name: 'Картограф Евсей', x: 495, z: -84, r: 2.2, hold: 0, npc: 'evsey', stages: HUB_ST, place: true },
   { id: 'evsey_map_board', name: 'Карта долины Евсея (осмотреть)', x: 493.8, z: -84, r: 2.2, hold: 0, stages: HUB_ST, place: true },
-  { id: 'talk_zhgut', name: 'Жгут (рейдер-поэт)', x: 530, z: 26, r: 2.4, hold: 0, npc: 'zhgut', stages: SURF_ST, place: true },
   { id: 'nyura_post_wall', name: 'Почтовые ячейки Нюры (200 писем)', x: 646, z: -42.5, r: 2.0, hold: 0.8, stages: SURF_ST, place: true, town: 'izdelie' },
   // Хозяйские контейнеры (П14)
   ...OWNER_CONTAINERS.map((c): Interactable => ({

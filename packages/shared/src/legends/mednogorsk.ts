@@ -237,7 +237,7 @@ export const PUNCHCARDS: Punchcard[] = [
     lines: ['Медногорск-7 строили не для войны. Помните имена тех, кто держал мел.'] },
   { id: 'pc_strictness', name: 'Строгость', trait: 'strictness', weight: 3, room: 'Коридор 1 этажа', x: 556, z: 113,
     lines: ['Спину прямо! В моём классе без разрешения не дышат.'] },
-  { id: 'pc_obedience', name: 'Послушание', trait: 'obedience', weight: 3, room: 'Учительская', x: 548, z: 123,
+  { id: 'pc_obedience', name: 'Послушание', trait: 'obedience', weight: 3, room: 'Учительская', x: 549.6, z: 122.4,
     lines: ['Устав написан для того, чтобы класс дожил до звонка.'] },
   { id: 'pc_fear', name: 'Страх', trait: 'fear', weight: 3, room: 'Подвал котельной', x: 547, z: 127,
     lines: ['Кто нарушит тишину — останется после уроков. Навсегда.'] },
@@ -261,7 +261,7 @@ export const PUNCHCARDS: Punchcard[] = [
     lines: ['Гайка без шайбы — как ученик без тетради: раскрутится на первом повороте.'] },
   { id: 'pc_botany', name: 'Ботаника', trait: 'botany', weight: 2, room: 'Зимний сад', x: 546, z: 116,
     lines: ['Подсолнух Ксюши Ремез из второго «Б» должен был вырасти выше крыши.'] },
-  { id: 'pc_discipline', name: 'Порядок', trait: 'discipline', weight: 2, room: 'Дежурный пост', x: 554, z: 111,
+  { id: 'pc_discipline', name: 'Порядок', trait: 'discipline', weight: 2, room: 'Дежурный пост', x: 554, z: 112.2,
     lines: ['Каждый инструмент на своём крючке, каждая мысль — по списку.'] },
   { id: 'pc_courage', name: 'Смелость', trait: 'courage', weight: 2, room: 'Спортзал (канат)', x: 551, z: 129,
     lines: ['Бояться не стыдно. Стыдно закрыть учебник на самом трудном месте.'] },
@@ -410,7 +410,7 @@ export const L09_OVERLOOK_POS = { x: 374, z: -22 } as const; // холм сна�
 export const L09_GATE_POS = { x: 358, z: 0 } as const;       // ворота Колеса
 export const L09_STASH_POS = { x: 322, z: 0 } as const;      // общак Короля под троном
 export const L09_CAGES_POS = { x: 314, z: -14 } as const;    // клетки с пленными
-export const L09_ZHGUT_POS = { x: 336, z: -18 } as const;    // Жгут-поэт на Колесе
+export const L09_ZHGUT_POS = { x: 336, z: -15.9 } as const;    // Жгут-поэт на Колесе
 export const L09_FUEL_POS = { x: 344, z: 16 } as const;      // цистерны машин (саботаж)
 export const L09_GATE_PASS = 'Шина спит — колесо крутится';
 export const L09_PRISONERS_TOTAL = 3;

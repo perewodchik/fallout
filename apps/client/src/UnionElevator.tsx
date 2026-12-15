@@ -605,8 +605,6 @@ export function UnionElevator3D() {
 
       {/* Сруб семьи Гречко у Сухого Ключа + 6 межевых столбов (R04) */}
       <group position={[GRECHKO_HOMESTEAD.x, 0, GRECHKO_HOMESTEAD.z]}>
-        <mesh position-y={1.5} material={wood} castShadow receiveShadow><boxGeometry args={[6.8, 3.0, 5.8]} /></mesh>
-        <mesh position-y={3.6} rotation-y={Math.PI / 4} material={iron} castShadow><coneGeometry args={[5.4, 1.8, 4]} /></mesh>
         <mesh position={[0, 4.9, 0]} material={metal}><cylinderGeometry args={[0.04, 0.05, 2.2, 6]} /></mesh>
         <mesh position={[0.7, 5.5, 0]} material={flagMat}><planeGeometry args={[1.4, 0.9]} /></mesh>
         <Sign text="НАДЕЛ № 117" sub="СЕМЬЯ ГРЕЧКО · СЮО" pos={[-3.45, 2.1, 0]} rot={-Math.PI / 2} w={2.6} color="#f0dfa6" />

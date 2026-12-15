@@ -259,7 +259,7 @@ type PlaceUse = Interactable
 export const PLACE_INTERACT: PlaceUse[] = [
   ...DWELLERS.flatMap(d => {
     const out: PlaceUse[] = [];
-    if (d.talk) out.push({ id: `talk_${d.id}`, name: d.name, x: d.x, z: d.z, r: 2.2, hold: 0, npc: d.id, stages: SURF_ST, needs: d.show, place: true, town: d.town });
+    if (d.talk) out.push({ id: `talk_${d.id}`, name: d.name, x: d.x, z: d.z, r: 2.2, hold: 0, npc: d.id, stages: SURF_ST, needs: d.show, gone: d.gone, place: true, town: d.town });
     if (d.shop) { const [x, z] = d.at ?? front(d); out.push({ id: `shop_${d.shop}`, name: d.name, x, z, r: 1.8, hold: 0, shop: d.shop, stages: SURF_ST, needs: d.show, place: true, town: d.town }); }
     if (d.pockets) { const [x, z] = behind(d); out.push({ id: `pocket_${d.id}`, name: `Обчистить карманы: ${d.name}`, x, z, r: 0.9, hold: 2.5, stages: SURF_ST, needs: d.show, place: true, town: d.town }); }
     return out;

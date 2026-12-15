@@ -979,7 +979,7 @@ export const VAULT_QUESTS: VaultQuestDef[] = [
 export const VAULT_INTERACT: Interactable[] = [
   // Убежище 156
   { id: 'vault_156_door', name: 'Убежище 156 «Тихий Эфир» (домофон / меню)', x: 374, z: 140.4, r: 2.6, hold: 0, stages: SURF_STAGES, place: true },
-  { id: 'vault_156_hatch', name: 'Люк тайного хода в овраге (156)', x: 368, z: 146, r: 2.2, hold: 1.2, stages: SURF_STAGES, place: true },
+  { id: 'vault_156_hatch', name: 'Люк тайного хода в овраге (156)', x: 369.2, z: 146, r: 2.2, hold: 1.2, stages: SURF_STAGES, place: true },
   // Убежище 174
   { id: 'vault_174_door', name: 'Убежище 174 «Долгий Счёт» (табло и шлюз)', x: 435, z: -40.5, r: 2.8, hold: 0, stages: SURF_STAGES, place: true },
   { id: 'vault_174_cabin_a', name: 'Кабина дезактивации А (174)', x: 430.5, z: -37.2, r: 1.9, hold: 0, stages: SURF_STAGES, place: true },
@@ -990,7 +990,7 @@ export const VAULT_INTERACT: Interactable[] = [
   { id: 'vault_189_metro', name: 'Служебный ход метро «Линия-1» (189)', x: 705, z: -37, r: 2.0, hold: 1.2, skill: ['Взлом', 60], stages: SURF_STAGES, place: true },
   // Убежище 163
   { id: 'vault_163_dome', name: 'Убежище 163 «Сладкий Сон» (купол и капсулы)', x: 718, z: 150.2, r: 2.8, hold: 0, stages: SURF_STAGES, place: true },
-  { id: 'vault_163_capsule', name: 'Лечь в капсулу сна (лагерь «Утро»)', x: 722, z: 151, r: 2.2, hold: 0, stages: SURF_STAGES, place: true },
+  { id: 'vault_163_capsule', name: 'Лечь в капсулу сна (лагерь «Утро»)', x: 723.3, z: 151, r: 2.2, hold: 0, stages: SURF_STAGES, place: true },
 ];
 
 export const vaultTerminalById = (id: string) => VAULT_TERMINALS.find(t => t.id === id);

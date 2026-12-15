@@ -315,7 +315,7 @@ export const SHOW_INTERACT: Interactable[] = [
   {
     id: 'show_kiosk',
     name: 'Касса «Медь-ТВ» (билет / «Я участник»)',
-    x: SHOW_PAVILION.kiosk[0] + 0.9,
+    x: SHOW_PAVILION.kiosk[0] + 0.97,
     z: SHOW_PAVILION.kiosk[1],
     r: 2.2,
     hold: 0.6,
@@ -326,7 +326,7 @@ export const SHOW_INTERACT: Interactable[] = [
   {
     id: 'show_bets',
     name: 'Окно ставок Варвары',
-    x: SHOW_PAVILION.betWindow[0] + 0.9,
+    x: SHOW_PAVILION.betWindow[0] + 0.97,
     z: SHOW_PAVILION.betWindow[1],
     r: 2.2,
     hold: 0.6,
@@ -382,7 +382,7 @@ export const SHOW_INTERACT: Interactable[] = [
     id: 'show_bar_tv',
     name: 'Телевизор «Медь-ТВ» в баре',
     x: SHOW_PAVILION.barTv[0],
-    z: SHOW_PAVILION.barTv[1] - 1.1,
+    z: SHOW_PAVILION.barTv[1] - 0.9,
     r: 2.2,
     hold: 0.8,
     stages: SURF_ST,
