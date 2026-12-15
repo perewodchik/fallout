@@ -1,7 +1,7 @@
 // Лиза Глухова — компаньон отряда (M01, флаг lisa): ходит за игроками и держится за спинами, лечит упавшего стимулятором
 // раз в 60 с, её можно ранить — тогда лежит, пока не поднимут (E 4 с) или не унесут на плече (E дважды).
 // Данные и числа — LISA в packages/shared/src/mission.ts; документ — docs/missions/m01-escape-vault-67.md
-import { LISA, PS, ES, REVIVE_HP, levelAt, pathStep, pushOut, animOf, WORLD, type PState, type PlayerState } from '@db/shared';
+import { LISA, PS, ES, REVIVE_HP, levelAt, floorAt, pathStep, pushOut, animOf, WORLD, type PState, type PlayerState } from '@db/shared';
 import type { WorldRoom, Player } from './WorldRoom.ts';
 
 const GOD = !!process.env.GOD_MODE;   // отладка и скриншоты: игроков (и Лизу) не ранят
@@ -23,7 +23,7 @@ export class Lisa {
   /** Кого лечит сейчас (id игрока) */
   healing = '';
 
-  constructor(private room: WorldRoom, x: number, z: number) { this.s = { x, y: 0, z, vx: 0, vy: 0, vz: 0, yaw: 0, ground: true }; }
+  constructor(private room: WorldRoom, x: number, z: number) { this.s = { x, y: floorAt(x, z), z, vx: 0, vy: 0, vz: 0, yaw: 0, ground: true }; }
 
   say(text: string) { this.room.fx.push({ k: 'say', who: 'Лиза', text }); }
   ok() { return this.state === PS.Ok && !this.carriedBy; }
@@ -40,7 +40,7 @@ export class Lisa {
   getUp(by: string) { this.state = PS.Ok; this.hp = Math.round(this.maxHp * REVIVE_HP); this.revive = 0; this.room.fx.push({ k: 'up', id: this.id, by }); this.say(this.upLine()); }
   /** Полностью на ногах (чекпоинт, загрузка) */
   reset(x: number, z: number) { this.teleport(x, z); this.state = PS.Ok; this.hp = this.maxHp; this.carriedBy = ''; this.revive = 0; this.healing = ''; this.healT = 0; this.awayT = 0; }
-  teleport(x: number, z: number) { this.s = { ...this.s, x, z, y: 0, vx: 0, vy: 0, vz: 0, ground: true }; }
+  teleport(x: number, z: number) { this.s = { ...this.s, x, z, y: floorAt(x, z), vx: 0, vy: 0, vz: 0, ground: true }; }
 
   update(dt: number) {
     const r = this.room, s = this.s;
@@ -101,7 +101,7 @@ export class Lisa {
     const dx = wx - s.x, dz = wz - s.z, d = Math.hypot(dx, dz); if (d < 1e-3) return;
     const step = Math.min(d, speed * dt), x0 = s.x, z0 = s.z;
     s.x += dx / d * step; s.z += dz / d * step;
-    pushOut(s, WORLD.boxes, 0.35);
+    pushOut(s, WORLD.boxes, 0.35); s.y = floorAt(s.x, s.z);
     s.vx = (s.x - x0) / dt; s.vz = (s.z - z0) / dt;
     this.face(s.x + dx, s.z + dz);
   }

@@ -1,6 +1,6 @@
 // Дорога для машины под управлением Клода: A* по сетке поверхности. По шоссе и дорогам дешевле, вплотную к стенам — дороже.
 // Едет сама машина той же физикой, что у игроков (shared/vehicles.ts); здесь — куда рулить.
-import { CAR_STOP, PATHS, RAMPS, ROAD, SURF, WORLD, carLocal, carSpeed, type CarInput, type CarState } from '@db/shared';
+import { CAR_STOP, PATHS, RAMPS, ROAD, SURF, WORLD, carLocal, carSpeed, slopeAt, type CarInput, type CarState } from '@db/shared';
 
 const CELL = 2, X0 = SURF.x0 + 3, Z0 = -56, W = Math.floor((SURF.x1 - 3 - X0) / CELL), H = Math.floor((SURF.z1 - 3 - Z0) / CELL);
 const CLEAR = 1.7;      // м от центра машины до препятствия: полуширина и запас
@@ -27,6 +27,8 @@ function field(extra: { x: number; z: number; r: number }[]) {
   };
   for (const b of [...WORLD.boxes, ...CAR_STOP]) if (b.x > X0 - 40 && !b.slab && b.h > 0.06 && !(b.y && b.y > 2)) mark(b.x, b.z, b.w, b.d);
   for (const r of RAMPS) mark(r.x, r.z, Math.max(r.w, r.l), Math.max(r.w, r.l));
+  // крутые склоны — в объезд, если можно
+  for (let i = 0; i < f.length; i++) { if (f[i]) continue; const [sx, sz] = slopeAt(...at(i)); if (Math.hypot(sx, sz) > 0.38) f[i] = 1; }
   for (const e of extra) mark(e.x, e.z, e.r * 2, e.r * 2);
   return f;
 }

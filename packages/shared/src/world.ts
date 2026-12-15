@@ -131,7 +131,10 @@ export const WORLD = {
   /** Закрытые двери пролога (prologue.ts) */
   m00: [] as M00Door[],
 };
-const rebuild = () => { WORLD.boxes = [...STATIC, ...(WORLD.doorOpen ? [] : [DOOR_BOX]), ...(WORLD.gateOpen ? [] : [GATE_BOX]), ...WORLD.m00.map(d => M00_DOORS[d]), ...BUILT.boxes]; };
+let wild: Box[] = [];
+/** Камни и столбы пустоши (terrain.ts): добавляются один раз, когда посчитан рельеф */
+export function addWild(b: Box[]) { wild = b; rebuild(); }
+const rebuild = () => { WORLD.boxes = [...STATIC, ...wild, ...(WORLD.doorOpen ? [] : [DOOR_BOX]), ...(WORLD.gateOpen ? [] : [GATE_BOX]), ...WORLD.m00.map(d => M00_DOORS[d]), ...BUILT.boxes]; };
 /** Постройки базы изменились: столкновения, лестницы, путь врагов */
 export function setBuilt(list: Iterable<Piece>) {
   BUILT.grid = new Grid(list); BUILT.boxes = BUILT.grid.list.flatMap(pieceBoxes); BUILT.stairs = BUILT.grid.list.filter(p => p.t === 'stairs'); BUILT.rev++; rebuild();

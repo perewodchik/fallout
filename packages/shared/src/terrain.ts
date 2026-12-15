@@ -1,0 +1,170 @@
+// Рельеф пустоши: холмы, ложбины, сухое русло, ямы на дорогах, валуны. Считается один раз при загрузке из постоянных чисел —
+// сервер и клиент получают одно и то же. Всё, что построено (поселения, точки заданий, база), стоит на ровных площадках y = 0.
+// Описание — docs/systems/wasteland.md; вид — apps/client/src/Wasteland.tsx
+import { WORLD, addWild, type Box } from './world.ts';
+import { GROUND, terrainAt } from './ground.ts';
+import { SURF, ROAD, SURF_SPAWN, OVERLOOK, RIVER } from './surface.ts';
+import { PATHS, PLACES } from './places.ts';
+import { PARKING, RAMPS } from './vehicles.ts';
+import { INTERACT, NPCS } from './mission.ts';
+import { BASE, BASE_CX, BASE_CZ, CELL } from './building.ts';
+import { CAMPFIRES } from './campfire.ts';
+import { RAD_SPOTS } from './rad.ts';
+import { MAILBOXES, SIREN_MASTS, TRAFFIC_POS } from './routine.ts';
+import { STRELA_PYLONS } from './legends/mednogorsk.ts';
+
+type P = [number, number];
+const sst = (x: number, a: number, b: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const hash = (a: number, b: number) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+export function noise2(x: number, y: number): number {
+  const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g);
+  return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v;
+}
+export const wildRng = (seed: number) => { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+export function lineDist(l: P[], x: number, z: number): number {
+  let best = Infinity;
+  for (let i = 1; i < l.length; i++) { const [ax, az] = l[i - 1], dx = l[i][0] - ax, dz = l[i][1] - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t)); }
+  return best;
+}
+
+/** Асфальт: шоссе и улица пригорода (линия, ширина) */
+export const ASPHALT: { line: P[]; w: number }[] = [{ line: [[514, 176], ...ROAD, [500, -66]], w: 9 }, { line: [[418, 95], [460, 95.5], [513, 95]], w: 7 }];
+/** Сухие русла: линия, ширина, глубина */
+export const GULLIES: { line: P[]; w: number; d: number }[] = [
+  { line: [[392, 52], [412, 34], [430, 14], [452, -8], [470, -18], [488, -22]], w: 8, d: 2.6 },
+  { line: [[716, 160], [708, 128], [700, 100], [684, 80], [668, 66]], w: 8, d: 2.4 },
+  { line: [[562, 92], [586, 80], [604, 66], [622, 62]], w: 6, d: 1.9 },
+];
+
+/** Мизансцены: ровная площадка на своей высоте. Вид — Wasteland.tsx */
+export type SceneKind = 'stop' | 'jam' | 'chimneys' | 'fence' | 'tractor' | 'grave' | 'pipes' | 'pylon';
+export interface WildScene { kind: SceneKind; x: number; z: number; yaw: number; r: number }
+export const SCENES: WildScene[] = [   // yaw — только по осям: у коробок столкновений нет поворота
+  { kind: 'stop', x: 499, z: 8, yaw: Math.PI / 2, r: 5 }, { kind: 'jam', x: 503, z: -18, yaw: 0, r: 0 }, { kind: 'chimneys', x: 408, z: 60, yaw: 0, r: 10 },
+  { kind: 'fence', x: 644, z: 86, yaw: 0, r: 8 }, { kind: 'tractor', x: 742, z: 138, yaw: Math.PI / 2, r: 5 }, { kind: 'grave', x: 556, z: 68, yaw: 0, r: 3 },
+  { kind: 'pipes', x: 598, z: 74, yaw: 0, r: 6 }, { kind: 'pylon', x: 436, z: 36, yaw: Math.PI / 2, r: 6 }, { kind: 'fence', x: 398, z: -24, yaw: Math.PI / 2, r: 8 }, { kind: 'chimneys', x: 770, z: 152, yaw: Math.PI, r: 9 },
+];
+/** Точка в осях мизансцены (вправо, вперёд) → мир */
+export const scenePoint = (s: WildScene, a: number, b: number): P => { const sn = Math.sin(s.yaw), cs = Math.cos(s.yaw); return [s.x + cs * a + sn * b, s.z - sn * a + cs * b]; };
+
+/** Ямы в асфальте: x, z, радиус, глубина */
+export const HOLES: [number, number, number, number][] = (() => {
+  const r = wildRng(67), out: [number, number, number, number][] = [];
+  for (const { line, w } of ASPHALT) for (let i = 1; i < line.length; i++) {
+    const [ax, az] = line[i - 1], [bx, bz] = line[i], len = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / len, nz = (bx - ax) / len;
+    for (let t = 3 + r() * 4; t < len - 2; t += 3.5 + r() * 8) { const big = r() < 0.22, o = (r() - 0.5) * (w - 1.5); out.push([ax + (bx - ax) * t / len + nx * o, az + (bz - az) * t / len + nz * o, big ? 1.7 + r() * 1.2 : 0.8 + r() * 0.8, big ? 0.2 + r() * 0.12 : 0.09 + r() * 0.07]); }
+  }
+  return out;
+})();
+
+/** До ближайшего построенного места, м (сетка 3 м) */
+const CONTENT = (() => {
+  const rect: [number, number, number, number][] = WORLD.boxes.filter(b => b.x > 250 && b.kind !== 'bound' && b.kind !== 'water').map(b => [b.x, b.z, b.w / 2, b.d / 2]);
+  const add = (x: number, z: number, r: number) => { if (x > 250) rect.push([x, z, r, r]); };
+  for (const i of INTERACT) add(i.x, i.z, 1.5); for (const n of NPCS) add(n.x, n.z, 1.5); for (const f of CAMPFIRES) add(f.x, f.z, 4); for (const s of RAD_SPOTS) add(s.x, s.z, 2);
+  for (const m of MAILBOXES) add(m.x, m.z, 1); for (const [x, z] of SIREN_MASTS) add(x, z, 1.5); for (const p of STRELA_PYLONS) add(p.x, p.z, 2.5); for (const p of PARKING) add(p.x, p.z, 4);
+  // обстановка без столкновений, которую рисует клиент (кусты, вагонетка, навесы, стоянки событий)
+  for (const [x, z, r] of [[366, 107, 4], [352, 144, 6], [307, 146, 3], [702, 51, 4], [508, -51, 3], [605, 159, 6], [379, 150, 4], [529, 43, 4], [557, 51, 3], [375, -55, 4], [617, 58, 3], [709, 42, 3]]) add(x, z, r);
+  // у трамплина — укатанная полоса: разгон и приземление
+  for (const r of RAMPS) { const along = Math.abs(Math.cos(r.yaw)) > 0.5; rect.push([r.x, r.z, along ? 4 : 25, along ? 25 : 4]); }
+  for (const [x, z] of SURF_SPAWN) add(x, z, 2); add(...OVERLOOK, 4); add(...(TRAFFIC_POS as P), 2);
+  rect.push([BASE_CX, BASE_CZ, BASE.size * CELL / 2 + 1, BASE.size * CELL / 2 + 1]);
+  const C = 3, nx = Math.ceil((SURF.x1 - SURF.x0) / C) + 2, nz = Math.ceil((SURF.z1 - SURF.z0) / C) + 2, d = new Float32Array(nx * nz);
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    const x = SURF.x0 + i * C, z = SURF.z0 + j * C; let m = z - RIVER.z1 - 4;
+    for (const [a, b, w, h] of rect) { const dx = Math.max(0, Math.abs(a - x) - w), dz = Math.max(0, Math.abs(b - z) - h), q = dx * dx + dz * dz; if (m > 0 && q < m * m) m = Math.sqrt(q); }
+    // середина поселения ровная, край — неровный; стены держат себя сами
+    for (const p of PLACES) m = Math.min(m, Math.hypot(p.x - x, p.z - z) - p.r * (0.55 + 0.3 * noise2(x / 14, z / 14))); d[j * nx + i] = Math.max(0, m);
+  }
+  return { C, nx, nz, d };
+})();
+export function contentDist(x: number, z: number): number {
+  const { C, nx, nz, d } = CONTENT, fx = Math.max(0, Math.min(nx - 1.001, (x - SURF.x0) / C)), fz = Math.max(0, Math.min(nz - 1.001, (z - SURF.z0) / C)), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = j * nx + i;
+  return (d[k] * (1 - u) + d[k + 1] * u) * (1 - v) + (d[k + nx] * (1 - u) + d[k + nx + 1] * u) * v;
+}
+/** Расстояние до края асфальта и до колеи грунтовки (меньше нуля — на ней) */
+export const asphaltDist = (x: number, z: number) => Math.min(...ASPHALT.map(a => lineDist(a.line, x, z) - a.w / 2));
+export const trackDist = (x: number, z: number) => Math.min(...PATHS.map(p => lineDist(p as P[], x, z))) - 2.2;
+
+function height(x: number, z: number, road: number, track: number): number {
+  const c = contentDist(x, z), m = sst(c, 2, 19); if (m <= 0) return 0;
+  const swell = Math.pow(noise2(x / 46 + 3, z / 46), 1.5) * 9.5, mid = (noise2(x / 17, z / 17 + 9) - 0.5) * 2.6, small = (noise2(x / 6.5 + 5, z / 6.5) - 0.5) * 0.75 + (noise2(x / 2.7, z / 2.7) - 0.5) * 0.22;
+  let h = (swell + mid) * m + small * sst(c, 1, 8);
+  for (const g of GULLIES) { const d = lineDist(g.line, x, z) + (noise2(x / 9, z / 9) - 0.5) * 5; if (d < g.w) h -= (g.d + h * 0.6) * (1 - sst(d, g.w * 0.2, g.w)) * m; }
+  // дорога режет холмы, но и сама идёт волнами; грунтовка — почти по рельефу
+  const low = swell * 0.42 * m, kr = 1 - sst(road, 0.5, 13), kt = 1 - sst(track, 1, 10);
+  h += (swell * 0.6 * m + small * 0.25 * sst(c, 1, 8) - h) * kt; h += (low - h) * kr;
+  return h;
+}
+
+(function build() {
+  const G = GROUND; G.x0 = SURF.x0; G.z0 = SURF.z0; G.nx = SURF.x1 - SURF.x0 + 1; G.nz = SURF.z1 - SURF.z0 + 1; const h = new Float32Array(G.nx * G.nz), rough = new Uint8Array(G.nx * G.nz);
+  for (let j = 0; j < G.nz; j++) for (let i = 0; i < G.nx; i++) {
+    const x = G.x0 + i, z = G.z0 + j, rd = asphaltDist(x, z), tr = trackDist(x, z), edge = Math.min(i, j, G.nx - 1 - i, G.nz - 1 - j);
+    h[j * G.nx + i] = Math.min(height(x, z, rd, tr), 4 + edge * 0.4);   // у невидимой границы — ниже её верха
+    rough[j * G.nx + i] = Math.round(255 * Math.min(sst(rd, -0.5, 1.5), 0.35 + 0.65 * sst(Math.min(tr, contentDist(x, z) - 1), 0, 4)));
+  }
+  G.h = h; G.rough = rough;
+  for (const s of SCENES) { if (!s.r) continue; const y = terrainAt(s.x, s.z), R = s.r + 7; for (let x = Math.floor(s.x - R); x <= s.x + R; x++) for (let z = Math.floor(s.z - R); z <= s.z + R; z++) { const i = x - G.x0, j = z - G.z0; if (i < 0 || j < 0 || i >= G.nx || j >= G.nz || contentDist(x, z) < 1) continue; const k = (1 - sst(Math.hypot(x - s.x, z - s.z), s.r, R)) * sst(asphaltDist(x, z), 0, 2); h[j * G.nx + i] += (y - h[j * G.nx + i]) * k; } }
+  // круче ~32° не бывает: обрывы осыпаются
+  const lim = 0.62, W = G.nx; for (let n = 0; n < 2; n++) { for (let k = W + 1; k < h.length; k++) h[k] = Math.min(h[k], h[k - 1] + lim, h[k - W] + lim); for (let k = h.length - W - 2; k >= 0; k--) h[k] = Math.min(h[k], h[k + 1] + lim, h[k + W] + lim); }
+  for (const [x, z, r, d] of HOLES) for (let a = Math.floor(x - r); a <= x + r + 1; a++) for (let b = Math.floor(z - r); b <= z + r + 1; b++) { const i = a - G.x0, j = b - G.z0; if (i < 0 || j < 0 || i >= G.nx || j >= G.nz) continue; h[j * G.nx + i] -= d * (1 - sst(Math.hypot(a - x, b - z), r * 0.3, r + 0.25)); }
+  for (let k = 0; k < h.length; k++) { h[k] = Math.round(h[k] * 1000) / 1000; G.max = Math.max(G.max, h[k]); }
+})();
+
+/** Валун: вид растянут под коробку столкновений. v — форма (0–2) */
+export interface Rock { x: number; z: number; y: number; w: number; d: number; h: number; ry: number; v: number }
+export const ROCKS: Rock[] = (() => {
+  const r = wildRng(1961), out: Rock[] = []; let guard = 0, groups = 0;
+  while (groups < 62 && guard++ < 4000) {
+    const cx = SURF.x0 + 6 + r() * (SURF.x1 - SURF.x0 - 12), cz = -50 + r() * (SURF.z1 + 46); if (contentDist(cx, cz) < 7 || noise2(cx / 46 + 3, cz / 46) < 0.3 + r() * 0.2) continue;
+    groups++; const n = 2 + Math.floor(r() * 5), dir = r() * Math.PI;
+    for (let i = 0; i < n; i++) {
+      const t = (i - n / 2) * (2 + r() * 2), x = cx + Math.cos(dir) * t + (r() - 0.5) * 3, z = cz + Math.sin(dir) * t + (r() - 0.5) * 3, k = i ? 0.6 + r() * 1.1 : 1.4 + r() * 1.5, w = k * (1.3 + r() * 0.5), d = k * (1 + r() * 0.5), h = k * (0.75 + r() * 0.55), big = Math.max(w, d) / 2;
+      if (x < SURF.x0 + 3 || x > SURF.x1 - 3 || z > SURF.z1 - 3 || contentDist(x, z) < big + 2.5 || asphaltDist(x, z) < big + 1.5 || trackDist(x, z) < big + 1.5 || SCENES.some(s => Math.hypot(s.x - x, s.z - z) < s.r + big + 1) || out.some(o => Math.hypot(o.x - x, o.z - z) < (Math.max(o.w, o.d) / 2 + big) * 0.75)) continue;
+      out.push({ x, z, y: terrainAt(x, z), w, d, h, ry: r() * 0.7 - 0.35 + (r() < 0.5 ? Math.PI : 0), v: Math.floor(r() * 3) });
+    }
+  }
+  return out;
+})();
+
+/** Столбы с проводами: вдоль шоссе и через степь. fallen — лежит, провод оборван */
+export interface Pole { x: number; z: number; y: number; lean: number; dir: number; fallen: boolean; line: number }
+export const POLES: Pole[] = (() => {
+  const r = wildRng(404), out: Pole[] = [];
+  const lines: P[][] = [[[528, 168], [527, 128], [522, 78], [519, 30], [514, -18], [511, -56]], [[372, 78], [400, 40], [440, 22], [496, 30]], [[530, 30], [580, 56], [640, 58], [700, 70], [726, 90], [740, 120], [760, 164]]];
+  lines.forEach((l, li) => { for (let i = 1; i < l.length; i++) { const [ax, az] = l[i - 1], [bx, bz] = l[i], len = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(len / 24)), dir = Math.atan2(bx - ax, bz - az);
+    for (let k = i > 1 ? 1 : 0; k <= n; k++) { const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n; if (contentDist(x, z) < 1.6 || asphaltDist(x, z) < 1 || trackDist(x, z) < 1 || ROCKS.some(o => Math.hypot(o.x - x, o.z - z) < 2.5) || SCENES.some(s => Math.hypot(s.x - x, s.z - z) < s.r)) continue; out.push({ x, z, y: terrainAt(x, z), lean: (r() - 0.5) * 0.22, dir, fallen: r() < 0.13, line: li }); } } });
+  return out;
+})();
+
+/** Сухие деревья: стоят по ложбинам */
+export interface Tree { x: number; z: number; y: number; s: number; ry: number; v: number }
+export const TREES: Tree[] = (() => {
+  const r = wildRng(77), out: Tree[] = []; let guard = 0;
+  while (out.length < 85 && guard++ < 6000) {
+    const x = SURF.x0 + 5 + r() * (SURF.x1 - SURF.x0 - 10), z = -52 + r() * (SURF.z1 + 46); if (contentDist(x, z) < 4 || asphaltDist(x, z) < 3 || trackDist(x, z) < 2 || noise2(x / 30 + 40, z / 30) < 0.45 || Math.hypot((terrainAt(x + 2, z) - terrainAt(x - 2, z)) / 4, (terrainAt(x, z + 2) - terrainAt(x, z - 2)) / 4) > 0.4) continue;
+    if (ROCKS.some(o => Math.hypot(o.x - x, o.z - z) < 3) || POLES.some(o => Math.hypot(o.x - x, o.z - z) < 4) || SCENES.some(o => Math.hypot(o.x - x, o.z - z) < o.r + 2) || out.some(o => Math.hypot(o.x - x, o.z - z) < 3)) continue;
+    out.push({ x, z, y: terrainAt(x, z), s: 0.75 + r() * 0.7, ry: r() * 6.28, v: Math.floor(r() * 3) });
+  }
+  return out;
+})();
+
+/** Столкновения мизансцен в её осях: [вправо, вперёд, ширина, глубина, высота] */
+const SCENE_BOXES: Record<SceneKind, [number, number, number, number, number][]> = {
+  stop: [[0, -1.1, 4.4, 0.25, 2.6], [-2.1, 0, 0.25, 2.2, 2.6], [2.1, 0, 0.25, 2.2, 2.6]],
+  jam: [[-2, 0, 1.9, 4.6, 1.4], [2.2, 6.5, 1.9, 4.6, 1.4], [-1.7, 13, 1.9, 4.6, 1.4]],
+  chimneys: [[0, 0, 1.5, 1.2, 4.6], [6, 4, 1.4, 1.1, 3.4]],
+  fence: [[-6, 0, 2.9, 0.3, 2.4], [-3, 0, 2.9, 0.3, 2.4], [0, 0, 2.9, 0.3, 2.4], [6, 0, 2.9, 0.3, 2.4]],
+  tractor: [[0, 0, 2.2, 4.2, 1.9]], grave: [], pipes: [[0, 0, 1.6, 1.6, 1.5], [1.9, 0.4, 1.6, 1.6, 1.5], [-2.6, 2.4, 1.6, 1.6, 1.5]], pylon: [[-1.6, 0, 0.5, 0.5, 3], [1.6, 0, 0.5, 0.5, 3]],
+};
+export const WILD_BOXES: Box[] = [
+  ...ROCKS.map((o): Box => ({ x: o.x, z: o.z, w: o.w * 0.84, d: o.d * 0.84, h: o.y + o.h * 0.9, kind: 'rock' })),
+  ...POLES.filter(p => !p.fallen).map((p): Box => ({ x: p.x, z: p.z, w: 0.34, d: 0.34, h: p.y + 7, kind: 'pillar' })),
+  ...TREES.map((t): Box => ({ x: t.x, z: t.z, w: 0.3, d: 0.3, h: t.y + 2.6 * t.s, kind: 'pillar' })),
+  ...SCENES.flatMap(s => SCENE_BOXES[s.kind].map(([a, b, w, d, h]): Box => { const [x, z] = scenePoint(s, a, b), turn = Math.abs(Math.sin(s.yaw)) > 0.5; return { x, z, w: turn ? d : w, d: turn ? w : d, h: terrainAt(x, z) + h, kind: 'pillar' }; })),
+];
+const WILD = new Set<Box>(WILD_BOXES);
+/** Камни, столбы, деревья и мизансцены рисует Wasteland.tsx */
+export const isWildBox = (b: Box) => WILD.has(b);
+addWild(WILD_BOXES);

@@ -20,7 +20,7 @@ import { UnionHud } from './UnionElevator';
 import { ZavtraHud } from './ZavtraCity';
 import { VaultsHud } from './VaultsExtra';
 import { Bracelet } from './Bracelet';
-import { INPUT_HZ, SERVER_HZ, SNAP_HZ, PS, WEAPONS, REVIVE_DIST, ITEMS, COOK, radEffects, clockLabel, type Fx } from '@db/shared';
+import { floorAt, INPUT_HZ, SERVER_HZ, SNAP_HZ, PS, WEAPONS, REVIVE_DIST, ITEMS, COOK, radEffects, clockLabel, type Fx } from '@db/shared';
 
 interface Feed { id: number; text: string; cls: string; at: number }
 let feedId = 0;
@@ -79,8 +79,8 @@ export function Overlay() {
     if (Math.hypot(w.x - net.me.x, w.z - net.me.z) < REVIVE_DIST) downed = { name: nameOf(r.id), rv: w.rv };
   }
   const lw = net.lisa?.view;
-  if (v.state === PS.Ok && lw && lw.state === PS.Down && lw.y < 0.9 && Math.hypot(lw.x - net.me.x, lw.z - net.me.z) < REVIVE_DIST) downed = { name: 'Лизу', rv: lw.rv };
-  const kw = net.klod?.view; if (v.state === PS.Ok && kw && kw.state === PS.Down && kw.y < 0.9 && Math.hypot(kw.x - net.me.x, kw.z - net.me.z) < REVIVE_DIST) downed = { name: 'Клода', rv: kw.rv };
+  if (v.state === PS.Ok && lw && lw.state === PS.Down && lw.y - floorAt(lw.x, lw.z) < 0.9 && Math.hypot(lw.x - net.me.x, lw.z - net.me.z) < REVIVE_DIST) downed = { name: 'Лизу', rv: lw.rv };
+  const kw = net.klod?.view; if (v.state === PS.Ok && kw && kw.state === PS.Down && kw.y - floorAt(kw.x, kw.z) < 0.9 && Math.hypot(kw.x - net.me.x, kw.z - net.me.z) < REVIVE_DIST) downed = { name: 'Клода', rv: kw.rv };
   const q = s.rtt < 30 ? 'ok' : s.rtt < 80 ? 'warn' : 'bad';
   const now = performance.now();
   const baseMax = me?.maxHp ?? 100, radEff = radEffects(v.rads), effMax = Math.max(1, Math.round(baseMax * radEff.maxHpMul));
@@ -115,7 +115,7 @@ export function Overlay() {
           <i style={{ background: '#f2f2f2' }} />
           <div className="mname">Лиза<span className="lvl">медик</span>
             <div className="mhp"><b style={{ width: `${lw.hp * 100}%` }} /></div>
-            {lw.state === PS.Down && <div className="mstate">{lw.y > 0.9 ? 'НА ПЛЕЧЕ' : 'РАНЕНА'}</div>}
+            {lw.state === PS.Down && <div className="mstate">{lw.y - floorAt(lw.x, lw.z) > 0.9 ? 'НА ПЛЕЧЕ' : 'РАНЕНА'}</div>}
           </div>
         </div>}
         <KlodRow />

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
-import { inZone, RAMPS, PARKING, WORLD, SURF, ROAD, HOUSES, HOUSE_HALF, RIVER, DECK, BARGES, SALOON, NPCS, SKIN_TONES, PATHS, PLACES, CH1_LAST, RAD_SPOTS, SIREN_MASTS, MAILBOXES, POSTMAN_BOOTH, TRAFFIC_POS, STOPPED_CLOCK_SPOTS, SERVER_HZ, trafficState, levelAt, dwellerPosAt, type Box, type Look, type Npc } from '@db/shared';
+import { terrainAt, isWildBox, inZone, RAMPS, PARKING, WORLD, SURF, ROAD, HOUSES, HOUSE_HALF, RIVER, DECK, BARGES, SALOON, NPCS, SKIN_TONES, PATHS, PLACES, CH1_LAST, RAD_SPOTS, SIREN_MASTS, MAILBOXES, POSTMAN_BOOTH, TRAFFIC_POS, STOPPED_CLOCK_SPOTS, SERVER_HZ, trafficState, levelAt, dwellerPosAt, type Box, type Look, type Npc } from '@db/shared';
 import { net } from './net';
 import { meterBox, pbr } from './pbr';
 import { BaseView, Station } from './baseView';
@@ -18,6 +18,7 @@ import { Html } from '@react-three/drei';
 import { Places, isPlaceBox } from './Places';
 import { Campfires } from './Campfire';
 import { Hills } from './Hills';
+import { Wasteland } from './Wasteland';
 
 const ASSETS = `${import.meta.env.BASE_URL}assets/`;
 const texLoader = new THREE.TextureLoader();
@@ -34,90 +35,6 @@ const HOUSE_PAINT = ['#d9c9a4', '#b8c9b0', '#d6b3a0', '#a9bccb', '#d8d0b8', '#c9
 const dark = new THREE.MeshBasicMaterial({ color: '#0b0907' });
 const lampMat = new THREE.MeshStandardMaterial({ color: '#fff0c8', emissive: '#ffcf7a', emissiveIntensity: 2.4 });
 
-// ——— рельеф: холмы и столовые горы за границей долины, русло реки; пол долины — отдельная плоскость на y = 0 ———
-const perm = (() => { let s = 77; return Array.from({ length: 512 }, () => ((s = (s * 9301 + 49297) % 233280) / 233280)); })();
-function vnoise(x: number, y: number) {
-  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, h = (a: number, b: number) => perm[(((a * 374761393) ^ (b * 668265263)) >>> 0) % 512];
-  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
-  return (h(xi, yi) * (1 - u) + h(xi + 1, yi) * u) * (1 - v) + (h(xi, yi + 1) * (1 - u) + h(xi + 1, yi + 1) * u) * v;
-}
-const fbm = (x: number, y: number, o = 4) => { let s = 0, a = 0.5, f = 1; for (let i = 0; i < o; i++) { s += a * vnoise(x * f, y * f); f *= 2.03; a *= 0.5; } return s; };
-const sstep = (x: number, a: number, b: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const RIVER_BED = -2.6;
-function hillHeight(x: number, z: number) {
-  const dx = Math.max(0, SURF.x0 + 2 - x, x - SURF.x1 + 2), dz = Math.max(0, SURF.z0 + 2 - z, z - SURF.z1 + 2), out = Math.hypot(dx, dz);
-  let h = out <= 0 ? -0.05 : sstep(out, 0, 70) * (6 + fbm(x * 0.012, z * 0.012) * 46) + sstep(out, 120, 320) * Math.pow(fbm(x * 0.006 + 5, z * 0.006), 2) * 160 + (fbm(x * 0.08, z * 0.08) - 0.5) * 1.5 * sstep(out, 0, 10);
-  const inRiver = Math.min(z - RIVER.z0, RIVER.z1 - z);                 // русло тянется через холмы — каньон
-  if (inRiver > -6) h = THREE.MathUtils.lerp(h, RIVER_BED, sstep(inRiver, -6, 2));
-  return h;
-}
-
-function groundMaterial() {
-  const g = pbr('dry_ground_rocks', 4), sand = pbr('sand_01', 3);
-  const mat = new THREE.MeshStandardMaterial({ map: g.map, normalMap: g.normalMap, roughness: 0.95, metalness: 0 });
-  const u = { uSand: { value: sand.map } };
-  mat.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, u);
-    sh.vertexShader = 'varying vec3 vW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vW = (modelMatrix * vec4(position, 1.0)).xyz;');
-    sh.fragmentShader = 'varying vec3 vW; uniform sampler2D uSand;\nfloat gh(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }\nfloat gn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(gh(i),gh(i+vec2(1,0)),f.x),mix(gh(i+vec2(0,1)),gh(i+vec2(1,1)),f.x),f.y); }\n' + sh.fragmentShader
-      .replace('#include <map_fragment>', `
-        vec2 wuv = vW.xz / 4.0;
-        vec3 ground = mix(texture2D(map, wuv).rgb, texture2D(map, wuv * 0.23 + 0.37).rgb, smoothstep(0.3, 0.7, gn(vW.xz * 0.05)));
-        vec3 sandC = texture2D(uSand, vW.xz / 3.0).rgb * vec3(1.05, 0.98, 0.9);
-        float sandM = smoothstep(0.45, 0.7, gn(vW.xz * 0.018) * 0.8 + gn(vW.xz * 0.11) * 0.25);
-        vec3 col = mix(ground, sandC, sandM) * (0.82 + 0.32 * gn(vW.xz * 0.004));
-        col = mix(col, vec3(0.32, 0.27, 0.2), smoothstep(-0.3, -1.6, vW.y));   // мокрый ил у реки
-        diffuseColor.rgb *= col;`)
-      .replace('#include <normal_fragment_maps>', `
-        vec3 mapN = texture2D(normalMap, vW.xz / 4.0).xyz * 2.0 - 1.0; mapN.xy *= normalScale; normal = normalize(tbn * mapN);`);
-  };
-  mat.customProgramCacheKey = () => 'surface-ground';
-  return mat;
-}
-
-function Terrain() {
-  const { hills, floor, mat } = useMemo(() => {
-    const mat = groundMaterial();
-    const hills = new THREE.PlaneGeometry(1400, 1400, 140, 140); hills.rotateX(-Math.PI / 2); hills.translate(SURF.cx, 0, 7);
-    const p = hills.attributes.position;
-    for (let i = 0; i < p.count; i++) p.setY(i, hillHeight(p.getX(i), p.getZ(i)));
-    hills.computeVertexNormals();
-    // пол долины: две части — к югу и к северу от реки
-    const floor = [[SURF.x0 - 2, SURF.x1 + 2, RIVER.z1, SURF.z1 + 2], [SURF.x0 - 2, SURF.x1 + 2, SURF.z0 - 2, RIVER.z0]].map(([x0, x1, z0, z1]) => {
-      const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0); g.rotateX(-Math.PI / 2); g.translate((x0 + x1) / 2, 0, (z0 + z1) / 2); return g;
-    });
-    return { hills, floor, mat };
-  }, []);
-  return (
-    <>
-      {/* холмы лучу камеры не нужны (за границей долины не пройти) — без raycast, иначе 40 тыс. треугольников каждый кадр */}
-      <mesh geometry={hills} material={mat} receiveShadow raycast={() => null} />
-      {floor.map((g, i) => <mesh key={i} geometry={g} material={mat} receiveShadow />)}
-    </>
-  );
-}
-
-/** Лента дороги по ломаной: асфальт road_damaged, v — по длине в метрах */
-export function ribbon(pts: [number, number][], width: number, y: number) {
-  const pos: number[] = [], uv: number[] = [], idx: number[] = []; let len = 0;
-  for (let i = 0; i < pts.length; i++) {
-    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1;
-    const nx = -dz / l * width / 2, nz = dx / l * width / 2;
-    if (i) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
-    pos.push(pts[i][0] + nx, y, pts[i][1] + nz, pts[i][0] - nx, y, pts[i][1] - nz); uv.push(0, len / width, 1, len / width);
-    if (i) { const k = i * 2; idx.push(k - 2, k, k - 1, k - 1, k, k + 1); }
-  }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
-  g.computeVertexNormals(); if (g.attributes.normal.getY(0) < 0) { g.setIndex(idx.map((_, i) => idx[i - (i % 3) + [0, 2, 1][i % 3]])); g.computeVertexNormals(); }
-  return g;
-}
-function Roads() {
-  const road = useMemo(() => { const m = pbr('road_damaged', 1); m.map!.repeat.set(1, 1); return m; }, []);
-  const hw = useMemo(() => ribbon([[514, 176], ...ROAD, [500, -66]], 9, 0.02), []);
-  const street = useMemo(() => ribbon([[418, 95], [460, 95.5], [513, 95]], 7, 0.025), []);
-  return <><mesh geometry={hw} material={road} receiveShadow /><mesh geometry={street} material={road} receiveShadow /></>;
-}
-
 // ——— модели Poly Haven: инстансы по списку [x, z, поворот, масштаб, y] ———
 export type P = [number, number, number?, number?, number?];
 export function Inst({ name, list, shadow = true }: { name: string; list: P[]; shadow?: boolean }) {
@@ -128,17 +45,22 @@ export function Inst({ name, list, shadow = true }: { name: string; list: P[]; s
       if (off) return;
       const src = gl.scene; src.updateMatrixWorld(true);
       const grp = new THREE.Group();
+      // куски по 80 м: камера и солнце отсекают дальние целиком, а мелочь за полторы сотни метров не рисуем вовсе
+      const parts = new Map<string, P[]>(); for (const p of list) { const k = `${Math.floor(p[0] / 80)}:${Math.floor(p[1] / 80)}`; (parts.get(k) ?? parts.set(k, []).get(k)!).push(p); }
+      const size = new THREE.Box3().setFromObject(src).getSize(new THREE.Vector3()).length() * Math.max(...list.map(p => p[3] ?? 1), 0.1); grp.userData.far = Math.max(60, size * 75);
       src.traverse(o => {
         const m = o as THREE.Mesh; if (!m.isMesh) return;
         m.geometry.morphAttributes = {};   // у обода в файле лишние morph-цели: с экземплярами three падает на каждом кадре
-        const im = new THREE.InstancedMesh(m.geometry, m.material, list.length), local = m.matrixWorld.clone(), t = new THREE.Matrix4();
-        list.forEach(([x, z, ry = 0, s = 1, y = 0], i) => im.setMatrixAt(i, t.compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), new THREE.Vector3(s, s, s)).multiply(local)));
-        im.castShadow = shadow; im.receiveShadow = true; im.computeBoundingSphere(); grp.add(im);
+        const local = m.matrixWorld.clone(), t = new THREE.Matrix4();
+        for (const part of parts.values()) { const im = new THREE.InstancedMesh(m.geometry, m.material, part.length);
+        part.forEach(([x, z, ry = 0, s = 1, y = 0], i) => im.setMatrixAt(i, t.compose(new THREE.Vector3(x, terrainAt(x, z) + y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), new THREE.Vector3(s, s, s)).multiply(local)));
+        im.castShadow = shadow; im.receiveShadow = true; im.computeBoundingSphere(); grp.add(im); }
       });
       setG(grp);
     }).catch(() => {});
     return () => { off = true; };
   }, [name, list]);
+  useFrame(({ camera }) => { if (g) for (const c of g.children as THREE.InstancedMesh[]) { const s = c.boundingSphere!; c.visible = Math.hypot(s.center.x - camera.position.x, s.center.z - camera.position.z) - s.radius < g.userData.far; } });
   return g ? <primitive object={g} /> : null;
 }
 
@@ -168,8 +90,6 @@ function Props() {
     const edge = (n: number, seed: number) => scatter(n * 4, seed, 6).filter(([x, z]) => x < SURF.x0 + 25 || x > SURF.x1 - 25 || z > SURF.z1 - 20).slice(0, n);
     return {
       lamps: [...lampsStreet, ...lampsBridge],
-      boulders: edge(26, 11).map(([x, z, r, s]) => [x, z, r, (s ?? 1) * 3.2, -0.3] as P),
-      boulders2: edge(30, 23).map(([x, z, r, s]) => [x, z, r, (s ?? 1) * 2.4, -0.1] as P),
       trees: [...edge(10, 31), ...scatter(8, 37, 10)].map(([x, z, r, s]) => [x, z, r, (s ?? 1) * 1.2, -0.2] as P),
       branches: scatter(40, 41, 4), bushes: scatter(40, 53, 4).map(([x, z, r, s]) => [x, z, r, (s ?? 1) * 1.4] as P),
       rims: scatter(8, 67, 3),
@@ -182,8 +102,6 @@ function Props() {
   return (
     <>
       <Inst name="street_lamp_01" list={L.lamps} />
-      <Inst name="namaqualand_boulder_02" list={L.boulders} />
-      <Inst name="namaqualand_boulder_05" list={L.boulders2} />
       <Inst name="dead_tree_trunk_02" list={L.trees} />
       <Inst name="dry_branches_medium_01" list={L.branches} shadow={false} />
       <Inst name="wild_rooibos_bush" list={L.bushes} shadow={false} />
@@ -221,7 +139,7 @@ export function Sign({ text, pos, rot = 0, w = 3.6, sub, color = '#e8b83a', bg =
 
 /** Стены поверхности: дома пригорода (крашеный бетон), салун (доски); прочее — по виду коробки */
 function SurfaceBoxes() {
-  const boxes = useMemo(() => WORLD.boxes.filter(b => b.x > 250 && !isPlaceBox(b) && b.kind !== 'bound' && b.kind !== 'water' && b.kind !== 'build' && b.kind !== 'pump' && b.kind !== 'prop'), []);
+  const boxes = useMemo(() => WORLD.boxes.filter(b => b.x > 250 && !isPlaceBox(b) && !isWildBox(b) && b.kind !== 'bound' && b.kind !== 'water' && b.kind !== 'build' && b.kind !== 'pump' && b.kind !== 'prop'), []);
   return <>{boxes.map((b, i) => <SBox key={i} b={b} />)}</>;
 }
 const inSaloon = (b: Box) => b.x >= SALOON.x0 - 0.5 && b.x <= SALOON.x1 + 0.5 && b.z >= SALOON.z0 - 0.5 && b.z <= SALOON.z1 + 0.5;
@@ -453,7 +371,7 @@ function SNpc({ n }: { n: Npc }) {
     } else {
       cur.current.yaw = goal.yaw;
     }
-    gRef.current.position.set(cur.current.x, 0, cur.current.z);
+    gRef.current.position.set(cur.current.x, terrainAt(cur.current.x, cur.current.z), cur.current.z);
     const talk = !!net.dlg.node && net.dlg.npc === (DLG_OF[n.id] ?? n.id);
     const clip = moving ? 'walk' : talk && !n.idle ? 'talk' : n.id.startsWith('guard') || n.id === 'h_guard' ? 'pistolIdle' : n.idle ?? 'idle'; if (ch.anim !== clip) ch.play(clip, { fade: 0.3 });
     moveLips(ch.face, n.name); ch.look(eyesOfNear(cur.current.x, cur.current.z));
@@ -475,7 +393,7 @@ function EventProp() {
   const blink = useRef<THREE.Mesh>(null!);
   useFrame(({ clock }) => { if (blink.current) blink.current.visible = Math.sin(clock.elapsedTime * 9) > 0; });
   if (!ev) return null;
-  const at: [number, number, number] = [ev.x, 0, ev.z];
+  const at: [number, number, number] = [ev.x, terrainAt(ev.x, ev.z), ev.z];
   switch (ev.kind) {
     case 'caravan': return <group position={at}>
       <mesh position={[0, 1.1, 0]} material={M.planks()} castShadow><boxGeometry args={[1.8, 0.8, 3.2]} /></mesh>
@@ -720,8 +638,7 @@ function OldWorldRoutine() {
 export function Surface() {
   return (
     <group name="surface">
-      <Terrain />
-      <Roads />
+      <Wasteland />
       <Water />
       <SurfaceBoxes />
       <Places />
@@ -738,36 +655,4 @@ export function Surface() {
       <Station /><BaseView />
     </group>
   );
-}
-
-// ——— небо: HDRI Poly Haven на поверхности, тёмный туман в убежище ———
-let sky: Promise<THREE.DataTexture> | null = null;
-export function SurfaceSky() {
-  const { scene, gl, camera } = useThree();
-  const saved = useRef<{ bg: THREE.Color | THREE.Texture | null; env: THREE.Texture | null; fog: THREE.Fog | null; envI: number } | null>(null);
-  const outEnv = useRef<{ bg: THREE.Texture; env: THREE.Texture } | null>(null);
-  const [out, setOut] = useState(false);
-  useFrame(() => { const o = levelAt(net.me.x) === 4; if (o !== out) setOut(o); });
-  useEffect(() => {
-    const cam = camera as THREE.PerspectiveCamera;
-    if (!out) {
-      if (saved.current) { scene.background = saved.current.bg; scene.environment = saved.current.env; scene.fog = saved.current.fog; scene.environmentIntensity = saved.current.envI; }
-      cam.far = 120; cam.updateProjectionMatrix(); return;
-    }
-    saved.current = { bg: scene.background as THREE.Color, env: scene.environment, fog: scene.fog as THREE.Fog, envI: scene.environmentIntensity };
-    scene.fog = new THREE.Fog('#c8b496', 90, 520); scene.background = new THREE.Color('#c8b496'); scene.environmentIntensity = 0.7;
-    cam.far = 900; cam.updateProjectionMatrix();
-    let off = false;
-    sky ??= new HDRLoader().loadAsync(`${ASSETS}hdri/wasteland_clouds_puresky_2k.hdr`);
-    sky.then(t => {
-      if (off) return;
-      if (!outEnv.current) {
-        t.mapping = THREE.EquirectangularReflectionMapping;
-        const pm = new THREE.PMREMGenerator(gl); outEnv.current = { bg: t, env: pm.fromEquirectangular(t).texture }; pm.dispose();
-      }
-      scene.background = outEnv.current.bg; scene.backgroundIntensity = 0.9; scene.environment = outEnv.current.env;
-    }).catch(() => {});
-    return () => { off = true; };
-  }, [out, scene, gl, camera]);
-  return null;
 }

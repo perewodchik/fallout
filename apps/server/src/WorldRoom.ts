@@ -17,7 +17,7 @@ import { randomBytes } from 'node:crypto';
 import { MAX_PLAYERS, SERVER_HZ, SNAP_HZ, MAX_INPUTS_PER_TICK, INPUT_DT, TRIM_COLORS, WORLD, step, spawnState, sanitize, animOf, pushOut, shove,
   sanitizeLook, validateProfile, randomProfile, derived, skillValue, WEAPONS, ENEMIES, damage, rayBox, rayBody, bodyPart, levelOf,
   KICK, MELEE, meleeTarget, type MeleeKind, meleeKind, meleeDamage, GRENADE, PULSE, kickDamage, nadeLaunch, nadeStep, blastDamage, pulseChance, type Nade,
-  pathStep, slabAt, levelAt, ceilAt, S, enemyHitChance, weaponOf, noiseOf, reloadTime, falloffMul, WEAPON_IDS, type Mods, type Weapon, INTERACT, setDoorOpen, VACUUM_ROUTE, VACUUM_LINES,
+  pathStep, floorAt, terrainAt, rayTerrain, levelAt, ceilAt, S, enemyHitChance, weaponOf, noiseOf, reloadTime, falloffMul, WEAPON_IDS, type Mods, type Weapon, INTERACT, setDoorOpen, VACUUM_ROUTE, VACUUM_LINES,
   GIVE_RADIUS, giveCount, canGive, ITEMS, START_INV, START_BG_ITEM, CONTAINERS, LOOT_RADIUS, PICKUP_RADIUS, invWeight, carryLimit, healAmount, addItems, rollLoot, type Inv, type MsgInv,
   CARRY_SPEED, DOWN_TIME, REVIVE_TIME, REVIVE_HP, REVIVE_DIST, RESPAWN_TIME, DOWNED_SPEED, EYE, PS, ES,
   RAD_MAX, RAD_STEP, RAD_GLOW_TIER, radRate, radEffects, radResist, radCurePrice, sheltered, inHub, placeAt, izdelieBombRad,
@@ -162,7 +162,7 @@ export class WorldRoom extends Room {
     // отладка (только с DEBUG_CMDS=1): ранить себя — проверить нокдаун, ревайв и перенос без долгого боя
     if (process.env.DEBUG_CMDS) this.onMessage('dbg', (client: Client, msg: any) => { const p = this.players.get(client.sessionId); if (this.mission && Number.isInteger(msg?.stage)) { const m = this.mission; m.flags.code = true; if (msg.stage >= 3) m.flags.unlocked = true; m.setStage(msg.stage); for (const q of this.players.values()) { m.ensureKit(q); this.sendInv(q); } this.sendRoster(); if (msg.stage >= 3) m.door = 1; return; }
       if (p && Array.isArray(msg?.at)) this.garage.leave(p.id);
-      if (p && Array.isArray(msg?.at)) p.s = { ...p.s, x: +msg.at[0], z: +msg.at[1], y: 0 };
+      if (p && Array.isArray(msg?.at)) p.s = { ...p.s, x: +msg.at[0], z: +msg.at[1], y: floorAt(+msg.at[0], +msg.at[1]) };
       if (Array.isArray(msg?.flags)) for (const f of msg.flags) if (this.mission) { this.mission.flags[String(f)] = true; this.mission.sync(); }
       if (Array.isArray(msg?.spawn) && ENEMIES[msg.spawn[0]]) { const e = this.spawnAt(ENEMIES[msg.spawn[0]], +msg.spawn[1], +msg.spawn[2]); e.passive = !!msg.passive; e.yaw = +msg.yaw || 0; }
       if (msg?.kill) for (const e of [...this.enemies]) if (p && e.state !== ES.Dead) this.damageEnemy(p, e, 9999, 'торс', false);
@@ -385,17 +385,17 @@ export class WorldRoom extends Room {
     for (const dd of dirs) {
       let wall = gun.range;
       for (const b of WORLD.boxes) if (b.kind !== 'bound' && b.kind !== 'water') wall = Math.min(wall, rayBox(s, dd, b));   // невидимые границы и вода пулю не держат
-      wall = Math.min(wall, dd.y < 0 ? s.y / -dd.y : Infinity, dd.y > 0 ? (ceilAt(s.x, s.z) - s.y) / dd.y : Infinity);   // пол и потолок (под открытым небом — высоко)
+      wall = Math.min(wall, rayTerrain(s, dd, wall), dd.y > 0 ? (ceilAt(s.x, s.z) - s.y) / dd.y : Infinity);   // пол и потолок (под открытым небом — высоко)
       let best: Enemy | null = null, bestT = wall, bestY = 0;
       for (const { e, at: [x, z] } of live) {
         const [h, r, fly] = bodyOf(e.def);
-        const [ht, hy] = rayBody(s, dd, x, fly + slabAt(x, z), z, h, r);
+        const [ht, hy] = rayBody(s, dd, x, fly + floorAt(x, z), z, h, r);
         if (ht < bestT) { best = e; bestT = ht; bestY = hy; }
       }
       // стрелок видел попадание сам: верим его экрану, если луч правда шёл рядом с врагом и между ними нет стены
       const claim = !best && claims[dirs.indexOf(dd)]; if (claim) {
         const e = this.enemies.find(e => e.id === claim[0] && e.state !== ES.Dead && !e.ally), got = e && claimHit(s, dd, e, vt);
-        if (e && got && got <= gun.range && levelAt(e.x) === levelAt(s.x) && this.clear(s, dd, got)) { const [h, , fly] = bodyOf(e.def); best = e; bestT = got; bestY = Math.max(0.1, Math.min(1, (claim[1] - fly - slabAt(e.x, e.z)) / h)); }
+        if (e && got && got <= gun.range && levelAt(e.x) === levelAt(s.x) && this.clear(s, dd, got)) { const [h, , fly] = bodyOf(e.def); best = e; bestT = got; bestY = Math.max(0.1, Math.min(1, (claim[1] - fly - floorAt(e.x, e.z)) / h)); }
       }
       ends.push([r2(s.x + dd.x * bestT), r2(s.y + dd.y * bestT), r2(s.z + dd.z * bestT)]);
       const kind = best ? 2 : bestT < gun.range ? 1 : 0; if (dd === d) firstHit = kind;
@@ -412,6 +412,7 @@ export class WorldRoom extends Room {
 
   /** Нет ли стены на первых dist метрах луча. Низкие предметы (стол, ящик, ограда) не в счёт: их край на экране и в расчёте чуть разный */
   clear(s: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }, dist: number) {
+    if (rayTerrain(s, d, dist) < dist - 0.8) return false;
     for (const b of WORLD.boxes) if (b.h >= 2.2 && b.kind !== 'bound' && b.kind !== 'water' && rayBox(s, d, b.w > 0.3 && b.d > 0.3 ? { ...b, w: b.w - 0.2, d: b.d - 0.2 } : b) < dist - 0.5) return false;
     return true;
   }
@@ -532,7 +533,7 @@ export class WorldRoom extends Room {
       const p = this.players.get(n.by);
       let hits = 0;
       for (const e of this.enemies) {
-        const dmg = blastDamage(Math.hypot(e.x - n.x, 0.9 - n.y, e.z - n.z), p?.nadeSkill ?? 30);
+        const dmg = blastDamage(Math.hypot(e.x - n.x, floorAt(e.x, e.z) + 0.9 - n.y, e.z - n.z), p?.nadeSkill ?? 30);
         if (dmg > 0 && e.state !== ES.Dead && !e.ally && p) { hits++; e.stun = 0.8; this.damageEnemy(p, e, Math.max(dmg * 0.2, dmg - e.def.dt), 'торс', false); }
       }
       // взрывы бьют и своих (×0,25 — настройка мира по умолчанию), включая бросившего
@@ -567,7 +568,7 @@ export class WorldRoom extends Room {
     const eye = { x: p.s.x, y: p.s.y + EYE * p.look.height - 0.2, z: p.s.z };
     const hit = Math.random() < q.chance;
     const tx = e.x + (hit ? 0 : (Math.random() - 0.5) * 1.6), tz = e.z + (hit ? 0 : (Math.random() - 0.5) * 1.6);
-    this.fx.push({ k: 'shot', by: p.id, o: [r2(eye.x), r2(eye.y), r2(eye.z)], e: [r2(tx), hit ? 1.2 : 0.6, r2(tz)], hit: hit ? 2 : 1, w: p.weapon });
+    this.fx.push({ k: 'shot', by: p.id, o: [r2(eye.x), r2(eye.y), r2(eye.z)], e: [r2(tx), r2(floorAt(tx, tz) + (hit ? 1.2 : 0.6)), r2(tz)], hit: hit ? 2 : 1, w: p.weapon });
     if (hit) {
       const t = this.now(), synced = [...e.pulsedBy].some(([o, at]) => o !== p.id && t - at < (PULSE.syncWindow + 1.5) * 1000);
       const crit = Math.random() * 100 < p.profile.stats['УДЧ'] * 2;   // в Пульсе крит вдвое чаще
@@ -763,8 +764,10 @@ export class WorldRoom extends Room {
   waypoint(e: Enemy, tx: number, tz: number): [number, number] { return pathStep(e.x, e.z, tx, tz); }
   /** Есть ли прямая видимость (по ящикам и стенам) */
   los(ax: number, az: number, bx: number, bz: number, y = 1.4, by = y) {
+    y += terrainAt(ax, az); by += terrainAt(bx, bz);   // высоты — от земли в своей точке: гребень холма закрывает
     const dx = bx - ax, dy = by - y, dz = bz - az, d = Math.hypot(dx, dy, dz); if (d < 1e-3) return true;
     const o = { x: ax, y, z: az }, dir = { x: dx / d, y: dy / d, z: dz / d };
+    if (rayTerrain(o, dir, d) < d - 0.6) return false;
     for (const b of WORLD.boxes) if (rayBox(o, dir, b) < d - 0.4) return false;
     return true;
   }
@@ -785,7 +788,7 @@ export class WorldRoom extends Room {
     for (let i = 0; i < (g.pellets ?? 1); i++) if (Math.random() < chance) dmg += g.dmg * (g.pellets ? Math.max(0.2, 1 - Math.max(0, dist - g.near) / g.far) : 1);
     const hit = dmg > 0, ty = tgt.s.y + (hit ? 1.2 : 0.6 + Math.random()), sp = hit ? 0 : 1.4;
     const [h, , fly] = bodyOf(e.def);
-    this.fx.push({ k: 'eshot', eid: e.id, o: [r2(e.x), r2(e.def.human && fly ? fly + 1.45 : fly ? fly + h / 2 : h * 0.75), r2(e.z)], e: [r2(tgt.s.x + (Math.random() - 0.5) * sp), r2(ty), r2(tgt.s.z + (Math.random() - 0.5) * sp)], hit });
+    this.fx.push({ k: 'eshot', eid: e.id, o: [r2(e.x), r2(floorAt(e.x, e.z) + (e.def.human && fly ? fly + 1.45 : fly ? fly + h / 2 : h * 0.75)), r2(e.z)], e: [r2(tgt.s.x + (Math.random() - 0.5) * sp), r2(ty), r2(tgt.s.z + (Math.random() - 0.5) * sp)], hit });
     if (hit) this.hurt(tgt, dmg, e.id);
   }
   /** Темп стрельбы врага: одиночные, очереди (burst — через 0,1 с), снайпер сначала целится aimT с (блик виден игрокам) */
@@ -838,18 +841,18 @@ export class WorldRoom extends Room {
       if (e.state === ES.Attack) {
         e.t -= DT;
         if (e.t <= 0) {
-          if (dist < e.def.reach + 0.5 && Math.abs(tgt.s.y) < 1.6 && this.los(e.x, e.z, tgt.s.x, tgt.s.z)) this.hurt(tgt, e.def.dmg * (0.85 + Math.random() * 0.3), e.id);
+          if (dist < e.def.reach + 0.5 && Math.abs(tgt.s.y - terrainAt(tgt.s.x, tgt.s.z)) < 1.6 && this.los(e.x, e.z, tgt.s.x, tgt.s.z)) this.hurt(tgt, e.def.dmg * (0.85 + Math.random() * 0.3), e.id);
           e.state = ES.Chase; e.t = e.def.cooldown;
         }
         continue;
       }
       e.state = ES.Chase; e.t -= DT;
-      if (dist < e.def.reach && Math.abs(tgt.s.y) < 1.6 && this.los(e.x, e.z, tgt.s.x, tgt.s.z)) { if (e.t <= 0) { e.state = ES.Attack; e.t = e.def.windup; this.fx.push({ k: 'atk', eid: e.id }); } continue; }
+      if (dist < e.def.reach && Math.abs(tgt.s.y - terrainAt(tgt.s.x, tgt.s.z)) < 1.6 && this.los(e.x, e.z, tgt.s.x, tgt.s.z)) { if (e.t <= 0) { e.state = ES.Attack; e.t = e.def.windup; this.fx.push({ k: 'atk', eid: e.id }); } continue; }
       const g = e.def.gun;
       if (g) {
         // стрелок: держит дистанцию near…far при прямой видимости, иначе идёт к цели; в бою — смещается вбок
         // стрелок на вышке смотрит сверху: стены из машин и покрышек ему не помеха
-        const see = e.def.human && e.def.fly ? this.los(e.x, e.z, tgt.s.x, tgt.s.z, e.def.fly + 1.45, tgt.s.y + 1.4) : this.los(e.x, e.z, tgt.s.x, tgt.s.z);
+        const see = e.def.human && e.def.fly ? this.los(e.x, e.z, tgt.s.x, tgt.s.z, e.def.fly + 1.45, tgt.s.y - terrainAt(tgt.s.x, tgt.s.z) + 1.4) : this.los(e.x, e.z, tgt.s.x, tgt.s.z);
         if (e.def.static) {   // турель: не ходит, бьёт очередями всё, что видит
           this.gunTick(e, tgt, dist, see && dist <= g.far);
           continue;
@@ -863,7 +866,7 @@ export class WorldRoom extends Room {
         } else { const way = this.base.walk(e, tgt.s.x, tgt.s.z); if (way?.busy) continue; const [wx, wz] = way?.to ?? this.waypoint(e, tgt.s.x, tgt.s.z); this.moveEnemy(e, wx, wz, e.def.speed); this.gunTick(e, tgt, dist, false); }
         continue;
       }
-      if (tgt.s.y > 1.6 && dist < 4 && this.base.undermine(e)) continue;   // цель на крыше — ломает стены под ней
+      if (tgt.s.y - terrainAt(tgt.s.x, tgt.s.z) > 1.6 && dist < 4 && this.base.undermine(e)) continue;   // цель на крыше — ломает стены под ней
       const way = this.base.walk(e, tgt.s.x, tgt.s.z); if (way?.busy) continue;
       const [wx, wz] = way?.to ?? this.waypoint(e, tgt.s.x, tgt.s.z);
       this.moveEnemy(e, wx, wz, e.def.speed); if (way) e.yaw = Math.atan2(wx - e.x, wz - e.z);
@@ -888,7 +891,7 @@ export class WorldRoom extends Room {
       if (e.fireT > 0) return;
       e.fireT = (1 / g.rate) * (0.8 + Math.random() * 0.4);
       const hit = Math.random() < Math.max(0.25, 0.75 - fd / 40), sp = hit ? 0 : 1.2;
-      this.fx.push({ k: 'eshot', eid: e.id, o: [r2(e.x), e.def.id === 'turret' ? 1.35 : r2(bodyOf(e.def)[0] * 0.75), r2(e.z)], e: [r2(foe.x + (Math.random() - 0.5) * sp), hit ? 1.2 : 0.6, r2(foe.z + (Math.random() - 0.5) * sp)], hit });
+      this.fx.push({ k: 'eshot', eid: e.id, o: [r2(e.x), r2(floorAt(e.x, e.z) + (e.def.id === 'turret' ? 1.35 : bodyOf(e.def)[0] * 0.75)), r2(e.z)], e: [r2(foe.x + (Math.random() - 0.5) * sp), r2(floorAt(foe.x, foe.z) + (hit ? 1.2 : 0.6)), r2(foe.z + (Math.random() - 0.5) * sp)], hit });
       if (hit) this.damageEnemy(owner, foe, Math.max(g.dmg * 0.2, g.dmg - foe.def.dt), 'торс', false);
       return;
     }

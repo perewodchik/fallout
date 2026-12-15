@@ -1,7 +1,7 @@
 // Машины на сервере: посадка и места, езда (физика — shared/vehicles.ts), удары, наезды, прочность, пожар и взрыв, ремонт.
 // Водитель предсказывает свою машину сам; остальные видят её по снимкам. См. docs/systems/vehicles.md
 import { CARS, CAR_BACK, CAR_ENTER, CAR_FIX, CAR_FUSE, CH1_LAST, ES, IDLE_CAR, INPUT_DT, NPCS, PARKING, PS, SERVER_HZ, WORLD, blastDamage, carBlobs, carLocal, carObstacles, carSpeed, carState, carStep, crashDamage,
-  levelAt, pushFromCar, pushOut, ramDamage, seatPos, type Blob, type CarDef, type CarInput, type CarState, type CarType, type SnapCar } from '@db/shared';
+  levelAt, terrainAt, pushFromCar, pushOut, ramDamage, seatPos, type Blob, type CarDef, type CarInput, type CarState, type CarType, type SnapCar } from '@db/shared';
 import type { Player, WorldRoom } from './WorldRoom.ts';
 
 const DT = 1 / SERVER_HZ, r3 = (v: number) => Math.round(v * 1000) / 1000;
@@ -93,7 +93,7 @@ export class Garage {
       const killer = this.room.players.get(c.driver);
       for (const e of this.room.enemies) {
         if (e.state === ES.Dead || e.def.fly || Math.abs(e.x - c.s.x) > 4 || Math.abs(e.z - c.s.z) > 4) continue;
-        const was = { x: e.x, z: e.z, y: 0 }; if (!pushFromCar(was, c.s, c.def, e.def.r ?? 0.32, v)) continue;
+        const was = { x: e.x, z: e.z, y: terrainAt(e.x, e.z) }; if (!pushFromCar(was, c.s, c.def, e.def.r ?? 0.32, v)) continue;
         const dmg = e.ally ? 0 : ramDamage(v), now = this.room.now();
         if (dmg && killer && now > (c.bump.get(e.id) ?? 0)) {
           c.bump.set(e.id, now + 600); this.room.push(e, c.s.vx / v * Math.min(5, v * 0.3), c.s.vz / v * Math.min(5, v * 0.3)); e.stun = Math.max(e.stun, 1); this.room.fx.push({ k: 'car', id: c.id, by: c.driver, what: 'ram', v: r3(v) });

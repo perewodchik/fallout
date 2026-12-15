@@ -1,8 +1,8 @@
 // Лампы уровней. Число точечных источников на сцене постоянное: three собирает шейдеры под количество ламп, и если оно меняется при
 // переходе между уровнями, все материалы пересобираются — игра замирала на несколько секунд. Поэтому лампы одни и те же, а при смене
-// уровня они переезжают и меняют цвет. Прогрев (Warmup) собирает шейдеры и загружает текстуры всех уровней заранее.
+// уровня они переезжают и меняют цвет; сверх того считаются только ближайшие (budget). Прогрев (Warmup) собирает шейдеры и загружает текстуры всех уровней заранее.
 import { useEffect, useMemo, useRef } from 'react';
-import { useFrame, useThree } from '@react-three/fiber';
+import { extend, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { levelAt } from '@db/shared';
 import { net } from './net';
@@ -21,8 +21,26 @@ const LEVELS: Record<number, L[]> = {
 };
 /** В тире лампы реакторного зала переезжают сюда: оттуда зал не виден, а лишние источники стоят кадров */
 LEVELS[3.5] = [...LEVELS[3].slice(0, 8), [90.5, 3.6, 5.4, 13, 11, WARM, 1.5], [97.5, 3.6, 5.4, 13, 11, WARM, 1.5], [91, 3.6, -5, 16, 13, '#e6f4ff', 1.5], [97, 3.6, -5, 16, 13, '#e6f4ff', 1.5]];
+/** Сколько точечных ламп считает шейдер: каждая лишняя стоит ~3 мс на кадр (M2, 720p), а видно от силы пять-шесть. На поверхности — мало, под землёй — все лампы уровня */
+const OUT_LAMPS = 8, IN_LAMPS = Math.max(...Object.values(LEVELS).map(l => l.length)) + 2;
+/** Каждая точечная лампа сцены записывается сюда сама; перед кадром включены только ближайшие, всегда одно и то же число */
+const lamps = new Set<THREE.PointLight>();
+class Lamp extends THREE.PointLight { constructor(...a: ConstructorParameters<typeof THREE.PointLight>) { super(...a); lamps.add(this); } dispose() { lamps.delete(this); super.dispose(); } }
+/** <pointLight> игровых компонентов — это Lamp. Вызывать внутри Canvas: он при монтировании регистрирует обычные классы three */
+export const useLamps = () => { useMemo(() => extend({ PointLight: Lamp }), []); };
+export const lamp = (...a: ConstructorParameters<typeof THREE.PointLight>): THREE.PointLight => new Lamp(...a);
+const spare = Array.from({ length: IN_LAMPS }, () => new THREE.PointLight('#000', 0, 1, 2));
+const ranked: { l: THREE.PointLight; k: number }[] = [], at3 = new THREE.Vector3();
+function budget(scene: THREE.Scene, max: number) {
+  ranked.length = 0;
+  for (const l of lamps) {
+    let o: THREE.Object3D | null = l.parent, shown = true; while (o && o !== scene) { shown &&= o.visible; o = o.parent; } if (!o) continue;   // не на этой сцене (редактор) или снята
+    if (shown && l.intensity > 0.01) { at3.setFromMatrixPosition(l.matrixWorld); ranked.push({ l, k: l.intensity / (4 + (at3.x - net.me.x) ** 2 + (at3.z - net.me.z) ** 2) * (l.visible ? 1.25 : 1) }); } l.visible = false;
+  }
+  ranked.sort((a, b) => b.k - a.k); const n = Math.min(max, ranked.length); for (let i = 0; i < n; i++) ranked[i].l.visible = true; spare.forEach((s, i) => { s.visible = i < max - n; });
+}
 const N = Math.max(...Object.values(LEVELS).map(l => l.length));
-const pool = Array.from({ length: N }, () => new THREE.PointLight('#fff', 0, 1, 2));
+const pool = Array.from({ length: N }, () => lamp('#fff', 0, 1, 2));
 const named = new Map<string, THREE.PointLight>();
 /** Именованная лампа, если её уровень сейчас освещён */
 export const lampOf = (id: string) => named.get(id);
@@ -33,7 +51,7 @@ export function LevelLights() {
     const at = levelAt(net.me.x), l = at === 3 && net.me.z < 8.5 && net.me.x > 86.5 ? 3.5 : at; if (l === lv.current) return; lv.current = l; named.clear();
     pool.forEach((p, i) => { const s = LEVELS[l]?.[i]; if (!s) { p.intensity = 0; return; } p.position.set(s[0], s[1], s[2]); p.intensity = s[3]; p.distance = s[4]; p.color.set(s[5]); p.decay = s[6] ?? 2; if (s[7]) named.set(s[7], p); });
   });
-  return <>{pool.map((p, i) => <primitive key={i} object={p} />)}</>;
+  return <>{pool.map((p, i) => <primitive key={i} object={p} />)}{spare.map((p, i) => <primitive key={`s${i}`} object={p} />)}</>;
 }
 
 /** Первый вход: дождаться моделей, собрать ВСЕ шейдеры разом (драйвер делает это параллельно), и только потом рисовать. Если начать рисовать
@@ -43,7 +61,9 @@ export function Warmup() {
   const queue = useMemo(() => ({ tex: [] as THREE.Texture[], seen: new Set<THREE.Texture>() }), []);
   const st = useRef({ phase: 0, t: 0, idle: 0, ok: 0 }), run = () => {
     scene.traverse(o => { const m = (o as THREE.Mesh).material; for (const x of Array.isArray(m) ? m : m ? [m] : []) for (const v of Object.values(x)) if (v instanceof THREE.Texture && v.image && !queue.seen.has(v) && !(v as any).isRenderTargetTexture) { queue.seen.add(v); queue.tex.push(v); } });
-    return gl.compileAsync(scene, camera).catch(() => {});
+    // заодно — шейдеры под другое число ламп: иначе выход на поверхность замер бы на их сборке
+    const out = levelAt(net.me.x) === 4; if (!combatUI.loading) { budget(scene, out ? IN_LAMPS : OUT_LAMPS); void gl.compileAsync(scene, camera).catch(() => {}); }
+    budget(scene, out ? OUT_LAMPS : IN_LAMPS); return gl.compileAsync(scene, camera).catch(() => {});
   };
   useEffect(() => { gl.debug.checkShaderErrors = import.meta.env.DEV; const ts = [9000, 18000].map(t => setTimeout(run, t)); return () => ts.forEach(clearTimeout); }, [gl, scene, camera, queue]);   // eslint-disable-line react-hooks/exhaustive-deps
   useFrame((_, dt) => {
@@ -56,7 +76,7 @@ export function Warmup() {
     }
   });
   // рисуем сами (приоритет 1 выключает автоматическую отрисовку): до готовности шейдеров — экран загрузки
-  useFrame(() => { if (!combatUI.loading || st.current.phase === 2) gl.render(scene, camera); }, 1);
+  useFrame(() => { if (!combatUI.loading || st.current.phase === 2) { budget(scene, levelAt(net.me.x) === 4 ? OUT_LAMPS : IN_LAMPS); gl.render(scene, camera); } }, 1);
   useFrame(() => { if (combatUI.loading && st.current.phase < 2) return; const t = queue.tex.pop(); if (t) try { gl.initTexture(t); } catch { /* текстура ещё не готова — загрузится при показе */ } });
   return null;
 }

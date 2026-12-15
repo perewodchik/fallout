@@ -1,7 +1,7 @@
 // Рэгдолл: тело падает по физике, а не по заготовленному клипу. Полтора десятка точек (суставы) со связями жёсткой длины (Верле),
 // столкновения с полом и ящиками мира; кости скелета поворачиваются вслед за точками. Только картинка: где лежит враг, знает сервер.
 import * as THREE from 'three';
-import { WORLD, type Box } from '@db/shared';
+import { WORLD, terrainAt, type Box } from '@db/shared';
 
 const V = THREE.Vector3, Q = THREE.Quaternion;
 /** Точки: сустав → радиус (толщина тела в этом месте), масса */
@@ -45,10 +45,10 @@ export function createRagdoll(root: THREE.Object3D, imp: Impulse) {
   const P = (n: string) => pts.get(n)!, list = [...pts.values()];
   // начальная скорость: бежал — по инерции, плюс толчок: попавшая часть улетает сильнее, остальное — следом
   const hitAt = imp.part === 'голова' ? ['head', 'neck_01'] : imp.part === 'ноги' ? ['calf_l', 'calf_r', 'foot_l'] : ['spine_03', 'upperarm_l', 'upperarm_r', 'neck_01'];
-  const spin = (Math.random() - 0.5) * 1.6, cx = P('pelvis').p.x, cz = P('pelvis').p.z;
+  const spin = (Math.random() - 0.5) * 1.6, cx = P('pelvis').p.x, cz = P('pelvis').p.z, ground = terrainAt(cx, cz);
   for (const k of list) {
-    const f = hitAt.includes(k.n) ? 1.35 : k.p.y > 0.8 ? 0.8 : 0.3;
-    a.set((imp.vx ?? 0) * (k.p.y > 0.5 ? 1 : 0.4) + imp.x * f - (k.p.z - cz) * spin, imp.y * f, (imp.vz ?? 0) * (k.p.y > 0.5 ? 1 : 0.4) + imp.z * f + (k.p.x - cx) * spin);
+    const f = hitAt.includes(k.n) ? 1.35 : k.p.y - ground > 0.8 ? 0.8 : 0.3;
+    a.set((imp.vx ?? 0) * (k.p.y - ground > 0.5 ? 1 : 0.4) + imp.x * f - (k.p.z - cz) * spin, imp.y * f, (imp.vz ?? 0) * (k.p.y - ground > 0.5 ? 1 : 0.4) + imp.z * f + (k.p.x - cx) * spin);
     k.o.copy(k.p).addScaledVector(a, -STEP);
   }
   const links = LINKS.map(([x, y, s]) => ({ a: P(x), b: P(y), d: P(x).p.distanceTo(P(y).p), s }));
@@ -81,8 +81,8 @@ export function createRagdoll(root: THREE.Object3D, imp: Impulse) {
     if (off < 0) { P(mid).p.addScaledVector(a, -off * 0.25); P(up).p.addScaledVector(a, off * 0.08); P(low).p.addScaledVector(a, off * 0.12); }
   };
   const collide = (k: P) => {
-    if (k.p.y < k.r) {   // пол: трение — по нему тело скользит недолго
-      k.p.y = k.r; k.o.x += (k.p.x - k.o.x) * 0.32; k.o.z += (k.p.z - k.o.z) * 0.32; if (k.o.y > k.p.y) k.o.y = k.p.y; else k.o.y = k.p.y - (k.p.y - k.o.y) * 0.1;
+    const low = terrainAt(k.p.x, k.p.z) + k.r; if (k.p.y < low) {   // пол: трение — по нему тело скользит недолго
+      k.p.y = low; k.o.x += (k.p.x - k.o.x) * 0.32; k.o.z += (k.p.z - k.o.z) * 0.32; if (k.o.y > k.p.y) k.o.y = k.p.y; else k.o.y = k.p.y - (k.p.y - k.o.y) * 0.1;
     }
     for (const o of near) {
       const dx = k.p.x - o.x, dz = k.p.z - o.z, hx = o.w / 2 + k.r, hz = o.d / 2 + k.r; if (Math.abs(dx) >= hx || Math.abs(dz) >= hz || k.p.y >= o.h + k.r) continue;
@@ -129,7 +129,7 @@ export function createRagdoll(root: THREE.Object3D, imp: Impulse) {
     update(dt: number) {
       if (gun && !gunDown) {
         gunV.y -= GRAV * dt; gun.position.addScaledVector(gunV, dt); gun.rotateOnWorldAxis(a.copy(gunSpin).normalize(), gunSpin.length() * dt);
-        if (gun.position.y < 0.04) { gun.position.y = 0.04; gunDown = true; gun.rotation.set(Math.PI / 2, 0, Math.random() * 6.28, 'XYZ'); }
+        const low = terrainAt(gun.position.x, gun.position.z) + 0.04; if (gun.position.y < low) { gun.position.y = low; gunDown = true; gun.rotation.set(Math.PI / 2, 0, Math.random() * 6.28, 'XYZ'); }
       }
       if (!asleep) {
         acc = Math.min(acc + dt, 0.1); let moved = 0;

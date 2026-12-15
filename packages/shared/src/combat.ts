@@ -1,4 +1,5 @@
 // Бой: оружие, урон, хитскан, враги. Числа — docs/balance.md и docs/content/weapons.md, правила — docs/systems/combat.md
+import { terrainAt } from './ground.ts';
 import type { Box } from './world.ts';
 
 /** Класс оружия: от него — поза и звук; hands 2 — длинное (приклад у плеча, левая рука у цевья в виде от 1-го лица) */
@@ -252,7 +253,7 @@ export function nadeStep(n: Nade, dt: number, boxes: Box[], ceil = 7) {
   n.vy -= GRENADE.gravity * dt;
   const px = n.x, pz = n.z;
   n.x += n.vx * dt; n.y += n.vy * dt; n.z += n.vz * dt; n.t += dt;
-  if (n.y < GRENADE.r) { n.y = GRENADE.r; n.vy = -n.vy * GRENADE.bounce; n.vx *= 0.7; n.vz *= 0.7; }
+  const low = terrainAt(n.x, n.z) + GRENADE.r; if (n.y < low) { n.y = low; n.vy = -n.vy * GRENADE.bounce; n.vx *= 0.7; n.vz *= 0.7; }
   if (n.y > ceil - GRENADE.r) { n.y = ceil - GRENADE.r; n.vy = -Math.abs(n.vy) * GRENADE.bounce; }
   for (const b of boxes) {
     if (n.y > b.h + GRENADE.r || b.y && n.y < b.y - GRENADE.r) continue;

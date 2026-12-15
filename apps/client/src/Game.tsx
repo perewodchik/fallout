@@ -5,7 +5,7 @@ import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import type { CharOpts } from './char/character';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { RIDES, WORLD, PS, WEAPONS, LISA, KLOD, SKIN_TONES, levelAt, ceilAt, weaponOf, WEAPON_IDS, GRENADE, skillValue, spreadNow, nadeLaunch, nadeStep, ITEMS, MELEE, KICK, meleeKind, meleeTarget, radEffects, RAD_GLOW_TIER, type Anim, type Box, type RosterEntry, type Look } from '@db/shared';
+import { floorAt, terrainAt, RIDES, WORLD, PS, WEAPONS, LISA, KLOD, SKIN_TONES, levelAt, ceilAt, weaponOf, WEAPON_IDS, GRENADE, skillValue, spreadNow, nadeLaunch, nadeStep, ITEMS, MELEE, KICK, meleeKind, meleeTarget, radEffects, RAD_GLOW_TIER, type Anim, type Box, type RosterEntry, type Look } from '@db/shared';
 import { build, buildKey, nearPiece, placeNow, topCamera } from './build';
 import { KLOD_LOOK } from './klodLook';
 import { Spark } from './Spark';
@@ -27,7 +27,7 @@ import { useCharacter } from './char/useCharacter';
 import type { Strike } from './char/character';
 import { Overlay } from './Overlay';
 import { Level } from './Level';
-import { SurfaceSky } from './Surface';
+import { SKY, SurfaceSky } from './Sky';
 import { nearInteract, nearLoot } from './MissionHud';
 import { useUI } from './store';
 import { Viewmodel, vm } from './Viewmodel';
@@ -35,7 +35,7 @@ import { getSlots } from './slots';
 import { Soundscape } from './Soundscape';
 import { Cars, boarding, nearCar, riding, updateCarPoses, type Step } from './cars';
 import { mirrorUI, Mirrors } from './Mirror';
-import { LevelLights, Warmup } from './lights';
+import { LevelLights, Warmup, useLamps } from './lights';
 
 export function Game() {
   return (
@@ -50,6 +50,7 @@ export function Game() {
 }
 
 function Scene() {
+  useLamps();
   const { gl, scene } = useThree();
   useEffect(() => bindInput(gl.domElement), [gl]);
   useEffect(() => {
@@ -59,7 +60,6 @@ function Scene() {
   }, [gl, scene]);
   return (
     <>
-      <hemisphereLight args={['#c9d8e6', '#2a2418', 0.55]} />
       <SunFollow />
       <LevelLights /><Warmup />
       <Level />
@@ -79,17 +79,17 @@ function Scene() {
 
 /** Направленный свет (тени) ходит за игроком: уровни разнесены по карте, одна тень на всё — слишком мутная */
 function SunFollow() {
-  const l = useRef<THREE.DirectionalLight>(null!);
+  const l = useRef<THREE.DirectionalLight>(null!), hemi = useRef<THREE.HemisphereLight>(null!);
   useFrame(() => {
     const x = net.me.x, z = net.me.z, out = levelAt(x) === 4, L = l.current;
-    // на поверхности — низкое жаркое солнце пустоши и тень пошире; в убежище — «технический» верхний свет
-    if (out) { L.position.set(x - 30, 42, z + 24); L.intensity = 2.4; L.color.set('#ffe2b8'); } else { L.position.set(x + 6, 14, z + 4); L.intensity = 1.1; L.color.set('#ffffff'); }
-    const sc = L.shadow.camera, half = out ? 40 : 22;
-    if (sc.right !== half) { sc.left = -half; sc.right = half; sc.top = half; sc.bottom = -half; sc.far = out ? 120 : 60; sc.updateProjectionMatrix(); }
-    L.target.position.set(x, 0, z); L.target.updateMatrixWorld();
+    // на поверхности — солнце или луна по часам долины (Sky.tsx) и тень пошире; в убежище — «технический» верхний свет
+    const y = out ? net.me.y : 0; hemi.current.intensity = out ? SKY.hemi : 0.55; if (out) hemi.current.color.lerpColors(SKY.zenith, SKY.horizon, 0.65); else hemi.current.color.set('#c9d8e6'); if (out) { L.position.set(x + SKY.dir.x * 70, y + SKY.dir.y * 70, z + SKY.dir.z * 70); L.intensity = SKY.power; L.color.copy(SKY.light); } else { L.position.set(x + 6, 14, z + 4); L.intensity = 1.1; L.color.set('#ffffff'); }
+    const sc = L.shadow.camera, half = out ? 46 : 22;
+    if (sc.right !== half) { sc.left = -half; sc.right = half; sc.top = half; sc.bottom = -half; sc.far = out ? 160 : 60; sc.updateProjectionMatrix(); }
+    L.target.position.set(x, y, z); L.target.updateMatrixWorld();
   });
-  return <directionalLight ref={l} intensity={1.1} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004}
-    shadow-camera-left={-22} shadow-camera-right={22} shadow-camera-top={22} shadow-camera-bottom={-22} />;
+  return <><hemisphereLight ref={hemi} args={['#c9d8e6', '#2a2418', 0.55]} /><directionalLight ref={l} intensity={1.1} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004}
+    shadow-camera-left={-22} shadow-camera-right={22} shadow-camera-top={22} shadow-camera-bottom={-22} /></>;
 }
 
 // ——— персонажи ———
@@ -306,9 +306,9 @@ function LocalPlayer() {
     if (myFire && myFire.phase !== 'idle') {   // привал у костра: камера медленно облетает костёр на высоте 2 м
       m.near = false; vm.on = false;
       const ang = now * 0.14;
-      tmp.set(myFire.x + Math.sin(ang) * 4.2, 2.05, myFire.z + Math.cos(ang) * 4.2);
+      tmp.set(myFire.x + Math.sin(ang) * 4.2, terrainAt(myFire.x, myFire.z) + 2.05, myFire.z + Math.cos(ang) * 4.2);
       camera.position.lerp(tmp, 1 - Math.exp(-dt * 3.5));
-      camera.lookAt(myFire.x, 0.7, myFire.z);
+      camera.lookAt(myFire.x, terrainAt(myFire.x, myFire.z) + 0.7, myFire.z);
       return;
     }
     if (cam.view?.enabled) cam.clearViewOffset();
@@ -356,7 +356,7 @@ function LocalPlayer() {
     // Прицел-Пульс: камера сама наводится на цель, пока сервер ведёт очередь
     const pt = combatUI.pulseTarget >= 0 && performance.now() < combatUI.pulseUntil ? net.enemies.get(combatUI.pulseTarget)?.view : undefined;
     if (pt && pt.state !== 3) {
-      const dx = pt.x - camera.position.x, dy = 1.2 - camera.position.y, dz = pt.z - camera.position.z;
+      const dx = pt.x - camera.position.x, dy = floorAt(pt.x, pt.z) + 1.2 - camera.position.y, dz = pt.z - camera.position.z;
       const k = 1 - Math.exp(-dt * 10);
       look.yaw = lerpAngle(look.yaw, Math.atan2(-dx, -dz), k); look.pitch = THREE.MathUtils.lerp(look.pitch, Math.atan2(dy, Math.hypot(dx, dz)), k);
       m.aim = true; m.facing = look.yaw + Math.PI;
@@ -460,7 +460,7 @@ function Companion({ who, entry, extra, weapon }: { who: 'lisa' | 'klod'; entry:
     m.aim = v.aim; m.anim = v.anim; m.state = v.state; m.speed = THREE.MathUtils.lerp(m.speed, sp, 1 - Math.exp(-dt * 10));
     const car = riding(who, seatAt, m.aim), at = car ? seatAt : seatAt.set(v.x, v.y, v.z), trip = boarding(who, car, at); m.sit = car?.sit; m.ride = undefined; g.current.position.copy(at);
     if (car) { g.current.quaternion.identity().slerp(car.pose.tilt, trip ? trip.k : 1); m.facing = seatFacing(car.pose.yaw, m, v.yaw, car.face); m.speed = 0; m.gaze = eyesOfNear(at.x, at.z); m.carried = false; if (trip) stepPose(m, trip); return; }
-    g.current.quaternion.identity(); m.carried = v.y > 0.9 && v.state === PS.Down; m.gaze = m.speed < 1 ? eyesOfNear(v.x, v.z) : null;
+    g.current.quaternion.identity(); m.carried = v.y - floorAt(v.x, v.z) > 0.9 && v.state === PS.Down; m.gaze = m.speed < 1 ? eyesOfNear(v.x, v.z) : null;
     m.facing = m.carried ? v.yaw + Math.PI / 2 : v.yaw + Math.PI; if (trip) stepPose(m, trip);
   });
   return <group ref={g}><Avatar entry={entry} motion={motion} extra={extra} weapon={weapon} />{who === 'klod' && <group position-y={2.25}><Spark size={0.13} on={thinking} /></group>}</group>;
@@ -490,7 +490,7 @@ function RemotePlayer({ id }: { id: string }) {
     if (last.current && dt > 0) {
       const dx = v.x - last.current.x, dz = v.z - last.current.z, sp = Math.hypot(dx, dz) / dt;
       m.speed = THREE.MathUtils.lerp(m.speed, sp, 1 - Math.exp(-dt * 10)); if (sp > 0.3) m.moveYaw = Math.atan2(dx, dz);
-      m.carried = v.y > 0.9 && v.state === PS.Down;
+      m.carried = v.y - floorAt(v.x, v.z) > 0.9 && v.state === PS.Down;
       if (m.carried) m.facing = v.yaw + Math.PI / 2;   // его несут на плече
       else if (m.aim) m.facing = v.yaw + Math.PI; else if (sp > 0.5) m.facing = Math.atan2(dx, dz);
     } else m.facing = v.yaw + Math.PI;
@@ -517,5 +517,5 @@ function Drops() {
 function Bag({ id, x, z }: { id: number; x: number; z: number }) {
   const m = useRef<THREE.Mesh>(null!), t = useRef(0);
   useFrame((_, dt) => { t.current += dt; const k = THREE.MathUtils.smoothstep(t.current, 0.7, 1); m.current.visible = k > 0; m.current.scale.setScalar(Math.max(0.01, 0.85 * k)); });
-  return <mesh ref={m} geometry={bagGeo} material={bagMat} position={[x + Math.cos(id * 2.4) * 0.35, 0.1, z + Math.sin(id * 2.4) * 0.35]} rotation-y={id} castShadow visible={false} />;
+  return <mesh ref={m} geometry={bagGeo} material={bagMat} position={[x + Math.cos(id * 2.4) * 0.35, floorAt(x, z) + 0.1, z + Math.sin(id * 2.4) * 0.35]} rotation-y={id} castShadow visible={false} />;
 }

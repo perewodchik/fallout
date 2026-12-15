@@ -1,6 +1,7 @@
 // Движение персонажа — детерминированная функция. Сервер — истина, клиент — предсказание тем же кодом.
 import { WORLD, type Box } from './world.ts';
 import { stairsAt } from './building.ts';
+import { terrainAt } from './ground.ts';
 import { carObstacles, groundAt, pushFromCar } from './vehicles.ts';
 
 export interface PState { x: number; y: number; z: number; vx: number; vy: number; vz: number; yaw: number; ground: boolean }
@@ -13,6 +14,7 @@ export const spawnState = (i: number): PState => { const [x, z] = WORLD.spawn[i 
 
 /** mul — множитель скорости (ползком в нокдауне 0.3, мёртв — 0); при mul < 1 нет прыжка и спринта */
 export function step(s: PState, inp: Input, dt: number, boxes: Box[] = WORLD.boxes, mul = 1): PState {
+  const under = terrainAt(s.x, s.z); if (s.y < under - 0.3) s = { ...s, y: under, vy: 0, ground: true };   // поставили ниже земли — наверх
   const n = { ...s };
   n.yaw = inp.yaw;
   // желаемая скорость в мире: «вперёд» — по направлению взгляда (−z при yaw = 0 → смотрим в −z)
@@ -36,6 +38,7 @@ export function step(s: PState, inp: Input, dt: number, boxes: Box[] = WORLD.box
     } else if (b.h < 1.5 && overlapXZ(n.x, n.z, b, RADIUS * 0.6) && s.y >= b.h - 0.05) floor = Math.max(floor, b.h);
   }
   floor = Math.max(floor, stairsAt(n.x, n.z, s.y));
+  if (s.ground && n.vy <= 0 && n.y > floor && n.y - floor < 0.3 && s.y - under < 0.02 && floor === terrainAt(n.x, n.z)) n.y = floor;   // вниз по склону — шагом, а не прыжками
   if (n.y <= floor) { n.y = floor; n.vy = 0; n.ground = true; } else n.ground = false;
   for (const c of carObstacles) if (Math.abs(c.x - n.x) < 4 && Math.abs(c.z - n.z) < 4) pushFromCar(n, c, c.def, RADIUS, c.v);
   pushOut(n, boxes, RADIUS);

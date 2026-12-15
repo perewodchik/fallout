@@ -5,8 +5,9 @@ import { ENEMIES, ES, RIDES, PS, S, alarmOn, levelAt, inCave, sheltered, inHub, 
 import { net } from './net';
 import { useUI } from './store';
 import { look } from './input';
+import { SKY } from './Sky';
 import { grunt } from './voice';
-import { sfx, ambience, type Sfx } from './sfx';
+import { sfx, ambience, gustSound, type Sfx } from './sfx';
 import { tickGeiger, radBeep } from './geiger';
 import { updateCivilSiren } from './siren';
 import { updateCampAudio } from './campAudio';
@@ -74,7 +75,7 @@ export function Soundscape() {
     if (t > siren.current && !q.done && (alarmOn(q.stage, q.flags) || net.reactor != null)) { siren.current = t + 6; sfx('siren', 9); }
     if (Math.abs(net.door - lastDoor.current) > 0.001) { if (t > door.current) { door.current = t + 4; at('door', 0, -11, 1.6); } if (net.door >= 1 && lastDoor.current < 1) at('clank', 0, -11, 1.8); lastDoor.current = net.door; }
     if (q.stage !== stage.current) { if (stage.current >= 0) sfx('quest'); stage.current = q.stage; }
-    if (t > amb.current) { amb.current = t + 0.5; const l = levelAt(m.x); ambience(l === 4 ? 'waste' : l === 3 ? m.z > 16 ? 'reactor' : 'tech' : inCave(m.z) ? 'cave' : 'vault'); }
+    if (t > amb.current) { amb.current = t + 0.5; const l = levelAt(m.x); if (l === 4) gustSound(0.55 + SKY.gust * 0.22); ambience(l === 4 ? 'waste' : l === 3 ? m.z > 16 ? 'reactor' : 'tech' : inCave(m.z) ? 'cave' : 'vault'); }
     // счётчик Гейгера: локальный фон + «фон» облучённого напарника рядом (только звук, без дозы)
     const lv = levelAt(m.x);
     let rate = radRate(m.x, m.z, { storm: q.ev?.kind === 'storm', sheltered: sheltered(m.x, m.z) || inHub(m.x, m.z), level: lv, reactor: net.reactor != null });

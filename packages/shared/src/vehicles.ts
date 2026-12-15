@@ -1,7 +1,8 @@
 // Машины: каталог и аркадная физика. Детерминированная функция — её считают и сервер (истина), и клиент водителя (предсказание).
 // Описание — docs/systems/vehicles.md, каталог — docs/content/vehicle-catalog.md. Машины ездят только по поверхности (уровень 4).
 import { WORLD, type Box } from './world.ts';
-import { slabAt } from './building.ts';
+import { floorAt } from './building.ts';
+import { roughAt, terrainAt } from './ground.ts';
 import { HOUSES, HOUSE_HALF } from './surface.ts';
 import type { Input } from './movement.ts';
 
@@ -13,14 +14,15 @@ export interface CarDef {
   /** половина длины и ширины, высота крыши, м */ hl: number; hw: number; h: number
   /** разгон м/с², предел м/с, сцепление (боковое, 1/с), поворотливость, м — колёсная база */ acc: number; vmax: number; grip: number; turn: number; base: number
   /** доля урона, которая проходит к сидящим */ cover: number
+  /** доля предела скорости на целине */ off: number
   seats: Seat[]
 }
 export const CARS: Record<CarType, CarDef> = {
-  farmer: { name: 'Пикап «Фермер-56»', hp: 500, hl: 2.5, hw: 0.98, h: 1.75, acc: 8, vmax: 22, grip: 7, turn: 0.56, base: 3.0, cover: 0.45,
+  farmer: { name: 'Пикап «Фермер-56»', hp: 500, hl: 2.5, hw: 0.98, h: 1.75, acc: 8, vmax: 22, grip: 7, turn: 0.56, base: 3.0, cover: 0.45, off: 0.65,
     seats: [{ x: -0.42, y: 0.34, z: 0.16, name: 'за рулём' }, { x: 0.42, y: 0.34, z: 0.16, name: 'в кабине' }, { x: -0.6, y: 0.74, z: -1.05, name: 'в кузове', open: true, face: -Math.PI / 2 }, { x: 0.6, y: 0.74, z: -1.3, name: 'в кузове', open: true, face: Math.PI / 2 }, { x: -0.6, y: 0.74, z: -1.8, name: 'в кузове', open: true, face: -Math.PI / 2 }, { x: 0.6, y: 0.74, z: -2.05, name: 'в кузове', open: true, face: Math.PI / 2 }] },
-  kometa: { name: 'Седан «Комета»', hp: 400, hl: 2.65, hw: 0.97, h: 1.42, acc: 10, vmax: 30, grip: 8.5, turn: 0.52, base: 3.05, cover: 0.35,
+  kometa: { name: 'Седан «Комета»', hp: 400, hl: 2.65, hw: 0.97, h: 1.42, acc: 10, vmax: 30, grip: 8.5, turn: 0.52, base: 3.05, cover: 0.35, off: 0.45,
     seats: [{ x: -0.4, y: 0.09, z: 0.14, name: 'за рулём' }, { x: 0.4, y: 0.09, z: 0.14, name: 'впереди' }, { x: -0.42, y: 0.11, z: -0.78, name: 'сзади слева' }, { x: 0.42, y: 0.11, z: -0.78, name: 'сзади справа' }] },
-  sand: { name: 'Багги «Пескоструй»', hp: 300, hl: 1.85, hw: 0.95, h: 1.7, acc: 12, vmax: 26, grip: 6, turn: 0.62, base: 2.5, cover: 0.7,
+  sand: { name: 'Багги «Пескоструй»', hp: 300, hl: 1.85, hw: 0.95, h: 1.7, acc: 12, vmax: 26, grip: 6, turn: 0.62, base: 2.5, cover: 0.7, off: 0.85,
     seats: [{ x: -0.34, y: 0.16, z: 0.02, name: 'за рулём', open: true }, { x: 0.34, y: 0.16, z: 0.02, name: 'рядом', open: true }, { x: 0, y: 0.74, z: -0.98, name: 'на стрелковой площадке', open: true, face: Math.PI }] },
 };
 /** Где стоят машины: у дороги, на улице посёлка и у старой мойки */
@@ -32,14 +34,19 @@ export interface Ramp { x: number; z: number; yaw: number; w: number; l: number;
 export const RAMPS: Ramp[] = [
   { x: 470, z: 20, yaw: 0, w: 4.4, l: 8, h: 1.7 }, { x: 545, z: -10, yaw: Math.PI, w: 4.4, l: 8, h: 1.9 }, { x: 440, z: -22, yaw: -Math.PI / 2, w: 4.4, l: 7, h: 1.5 },
 ];
-/** Высота земли в точке (трамплины) */
+/** Высота земли в точке (рельеф и трамплины) */
 export function groundAt(x: number, z: number): number {
   for (const r of RAMPS) {
     const dx = x - r.x, dz = z - r.z; if (Math.abs(dx) > r.l || Math.abs(dz) > r.l) continue;
     const u = -dx * Math.sin(r.yaw) - dz * Math.cos(r.yaw), s = dx * Math.cos(r.yaw) - dz * Math.sin(r.yaw);
-    if (Math.abs(u) <= r.l / 2 && Math.abs(s) <= r.w / 2) return r.h * (u + r.l / 2) / r.l;
+    if (Math.abs(u) <= r.l / 2 && Math.abs(s) <= r.w / 2) return Math.max(terrainAt(x, z), r.h * (u + r.l / 2) / r.l);
   }
-  return 0;
+  return terrainAt(x, z);
+}
+/** Земля под машиной: подвеска сглаживает кочки короче базы */
+function underCar(x: number, z: number, yaw: number, base: number): number {
+  const a = Math.sin(yaw) * base / 2, b = Math.cos(yaw) * base / 2, t = terrainAt(x, z), g = Math.max(groundAt(x, z), floorAt(x, z));
+  return g > t + 1e-6 ? g : t * 0.4 + (terrainAt(x - a, z - b) + terrainAt(x + a, z + b)) * 0.3;
 }
 
 export interface CarState { x: number; y: number; z: number; yaw: number; vx: number; vy: number; vz: number; /** угол руля −1…1 */ steer: number; nitro: number; ground: boolean }
@@ -71,11 +78,13 @@ export function carStep(s0: CarState, inp: CarInput, dt: number, d: CarDef, blob
   const boost = inp.sprint && gas > 0.1 && s.nitro > 0 && s.ground;
   s.nitro = boost ? Math.max(0, s.nitro - dt * 0.3) : Math.min(1, s.nitro + dt * 0.07);
   if (s.ground) {
-    const top = d.vmax * (boost ? 1.3 : 1);
-    if (gas > 0.02 && vf >= -0.3) { if (vf < top) vf += d.acc * (boost ? 1.8 : 1) * gas * Math.max(0.06, 1 - (vf / top) ** 2) * dt; else vf -= 4 * dt; }
+    const wild = roughAt(s.x, s.z), top = d.vmax * (boost ? 1.3 : 1) * (1 - (1 - d.off) * wild), b = d.base / 2;
+    if (gas > 0.02 && vf >= -0.3) { if (vf < top) vf += d.acc * (boost ? 1.8 : 1) * gas * Math.max(0.06, 1 - (vf / top) ** 2) * dt; else vf -= (4 + 6 * wild) * dt; }
     else if (gas < -0.02 && vf <= 0.3) vf = Math.max(-7.5, vf + d.acc * 0.7 * gas * dt);
     else if (Math.abs(gas) > 0.02) vf += Math.sign(gas) * Math.min(Math.abs(vf), 17 * dt);                  // тормоз
     else vf -= Math.sign(vf) * Math.min(Math.abs(vf), (1.6 + Math.abs(vf) * 0.12) * dt);                    // накат
+    // уклон: в гору тяжелее, с горы разгоняет; стоящую без газа держит тормоз
+    if (Math.abs(gas) > 0.02 || Math.abs(vf) > 0.7) vf -= 8.5 * (terrainAt(s.x - sn * b, s.z - cs * b) - terrainAt(s.x + sn * b, s.z + cs * b)) / d.base * dt;
     if (inp.jump) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 7 * dt);                                     // ручник
     const speed = Math.abs(vf), ang = s.steer * d.turn / (1 + speed * 0.028);
     let rate = vf * Math.tan(ang) / d.base; const lim = (inp.jump ? 17 : 12.5) / Math.max(3, speed); rate = Math.max(-lim, Math.min(lim, rate));
@@ -86,9 +95,9 @@ export function carStep(s0: CarState, inp: CarInput, dt: number, d: CarDef, blob
   s.vx = cs * vl - sn * vf; s.vz = -sn * vl - cs * vf;
   const px = s.x, pz = s.z; s.x += s.vx * dt; s.z += s.vz * dt;
   // земля и трамплины: съехал с края — летит с той скоростью, с какой поднимался
-  const g = Math.max(groundAt(s.x, s.z), slabAt(s.x, s.z));
+  const g = underCar(s.x, s.z, s.yaw, d.base); if (s.y < underCar(px, pz, s.yaw, d.base) - 0.4) s.y = g;   // поставили ниже земли — наверх
   if (g - s.y > 0.55) { s.x = px; s.z = pz; if (out) out.hit = Math.max(out.hit, Math.hypot(s.vx, s.vz)); s.vx *= -0.25; s.vz *= -0.25; }   // въехал в торец трамплина
-  else if (s.ground && g >= s.y - 0.03) { s.vy = Math.min(9, (g - s.y) / dt); s.y = g; }
+  else if (s.ground && g >= s.y + Math.min(0, s.vy - 16 * dt) * dt - 0.03) { s.vy = Math.min(9, (g - s.y) / dt); s.y = g; }
   else { s.vy -= 16 * dt; s.y += s.vy * dt; s.ground = false; if (s.y <= g) { if (out) out.land = Math.max(out.land, -s.vy); s.y = g; s.vy = 0; s.ground = true; } }
   // столкновения: выталкиваем, гасим скорость в преграду, нос разворачивает
   const push = (bx: number, bz: number, nx: number, nz: number, depth: number, soft: number) => {

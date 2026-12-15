@@ -1,6 +1,6 @@
 // Случайные события пустоши (M4): раз в 2–4 минуты, пока отряд на поверхности и вне Брода, где-то у шоссе впереди что-то происходит.
 // Пешком (машины — M6). Документ — docs/systems/world-events.md
-import { ENEMIES, ES, PS, ROAD, PATHS, RIVER, SURF, inHub, sheltered, placeAt, levelAt, INTERACT, S, EVENTS, type EventKind, type MsgEvent } from '@db/shared';
+import { ENEMIES, ES, PS, ROAD, PATHS, RIVER, SURF, inHub, sheltered, placeAt, levelAt, terrainAt, INTERACT, S, EVENTS, type EventKind, type MsgEvent } from '@db/shared';
 
 /** Дороги пустоши: шоссе и дороги к местам — по отрезкам */
 const SEGS = [ROAD, ...PATHS].flatMap(path => path.slice(1).map((b, i) => [path[i], b] as [[number, number], [number, number]]));
@@ -91,7 +91,7 @@ export class Events {
         this.end('Спасибо, синие! В Броде скажу всем — у торговцев вам скидка.', 'Караванщица Дуся'); return;
       case 'doll':
         if (how.startsWith('Взрывчатка')) { r.give(p, { chem: 2, steel: 1, elec: 1 }, 'кукла-мина'); r.giveXp(40, 'Обезвредили мину'); this.end('Внутри куклы — самодельный заряд. Был.', p.name); return; }
-        r.fx.push({ k: 'boom', x: e.x, y: 0.3, z: e.z, by: p.id, hits: 0 });
+        r.fx.push({ k: 'boom', x: e.x, y: terrainAt(e.x, e.z) + 0.3, z: e.z, by: p.id, hits: 0 });
         for (const o of r.players.values()) { const d = Math.hypot(o.s.x - e.x, o.s.z - e.z); if (d < 5) r.hurt(o, 35 * (1 - d / 5) + 5, -1); }
         this.end('Кукла щёлкнула. Рейдерский юмор.', p.name); return;
       case 'corpse':

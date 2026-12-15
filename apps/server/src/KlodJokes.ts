@@ -1,7 +1,7 @@
 // Подколки и розыгрыши Клода — без модели и без лимита подписки: он видит те же события, что и клиенты (fx), и отпускает реплику.
 // Правила хорошего тона: в бою — только коротко и по делу, после шутки — пауза, одна и та же фраза не повторяется, пока не кончатся
 // остальные, розыгрыш безвреден (ничего не отнимает, не мешает и прерывается, если рядом враг). Сила — тихо / в меру / жги.
-import { DOWN_TIME, ES, PS, levelAt, carryLimit, invWeight, type Fx, type KlodTease } from '@db/shared';
+import { DOWN_TIME, ES, PS, levelAt, floorAt, carryLimit, invWeight, type Fx, type KlodTease } from '@db/shared';
 import type { KlodCrew } from './Klod.ts';
 import type { Player, WorldRoom } from './WorldRoom.ts';
 
@@ -74,7 +74,7 @@ export class KlodJokes {
     const r = this.r; this.t += dt; this.cool -= dt;
     for (const f of [...r.fx]) if (!this.seen.has(f)) { this.seen.add(f); this.event(f); }
     const ps = [...r.players.values()]; if (!this.k.on || this.mode === 'quiet') { this.scene = null; return; }   // on — только когда его встретили и позвали
-    const danger = this.danger(); if (ps.some(p => p.s.y > 0.25)) this.jumped = true;
+    const danger = this.danger(); if (ps.some(p => p.s.y - floorAt(p.s.x, p.s.z) > 0.25)) this.jumped = true;
     if (this.scene) {
       const c = this.scene; if (danger || !r.players.has(c.p.id) || c.p.state !== PS.Ok) { this.scene = null; if (this.k.body) this.k.body.glitch = this.k.body.spin = 0; return; }
       c.t += dt; while (c.steps.length && c.steps[0][0] <= c.t) { const a = c.steps.shift()![1]; if (typeof a === 'string') this.say(this.fill(a, c.p)); else if (!this.k.body && /body!/.test(String(a))) { this.scene = null; return; } else a(this.k, c.p, r); } if (!c.steps.length) this.scene = null; return;

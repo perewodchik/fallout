@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { CARS, CAR_ENTER, CAR_FIX, PS, RAMPS, carLocal, carSpeed, groundAt, levelAt, type CarType } from '@db/shared';
+import { CARS, CAR_ENTER, CAR_FIX, PS, RAMPS, carLocal, carSpeed, groundAt, levelAt, roughAt, terrainAt, type CarType } from '@db/shared';
 import { carModel } from './carModels';
 import { look } from './input';
 import { net, type CarView } from './net';
@@ -51,23 +51,25 @@ const MAT = {
 };
 
 // ——— положение на экране: одно на кадр, его берут и кузов, и сидящие, и камера ———
-export interface Pose { x: number; y: number; z: number; yaw: number; speed: number; m: THREE.Matrix4; q: THREE.Quaternion; /** наклон кузова без поворота — для сидящих */ tilt: THREE.Quaternion; dYaw: number; pitch: number; bp: number; br: number; by: number; vb: number; spin: number; v0: number; steer: number; fresh: boolean }
+export interface Pose { x: number; y: number; z: number; yaw: number; speed: number; m: THREE.Matrix4; q: THREE.Quaternion; /** наклон кузова без поворота — для сидящих */ tilt: THREE.Quaternion; dYaw: number; pitch: number; roll: number; bp: number; br: number; by: number; vb: number; spin: number; v0: number; steer: number; fresh: boolean }
 export const poses = new Map<number, Pose>();
 const eul = new THREE.Euler(0, 0, 0, 'YXZ'), qi = new THREE.Quaternion(), v3 = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
 export function updateCarPoses(dt: number) {
   for (const id of poses.keys()) if (!net.cars.has(id)) poses.delete(id);
   for (const c of net.cars.values()) {
     const s = net.carPose(c), d = CARS[c.type]; let p = poses.get(c.id);
-    if (!p) poses.set(c.id, p = { x: 0, y: 0, z: 0, yaw: s.yaw, speed: 0, m: new THREE.Matrix4(), q: new THREE.Quaternion(), tilt: new THREE.Quaternion(), dYaw: 0, pitch: 0, bp: 0, br: 0, by: 0, vb: 0, spin: 0, v0: 0, steer: 0, fresh: true });
+    if (!p) poses.set(c.id, p = { x: 0, y: 0, z: 0, yaw: s.yaw, speed: 0, m: new THREE.Matrix4(), q: new THREE.Quaternion(), tilt: new THREE.Quaternion(), dYaw: 0, pitch: 0, roll: 0, bp: 0, br: 0, by: 0, vb: 0, spin: 0, v0: 0, steer: 0, fresh: true });
     const v = carSpeed(s), sn = Math.sin(s.yaw), cs = Math.cos(s.yaw), b = d.base / 2, k = (r: number) => 1 - Math.exp(-dt * r), h = Math.min(dt, 0.03);
     p.dYaw = p.fresh ? 0 : Math.atan2(Math.sin(s.yaw - p.yaw), Math.cos(s.yaw - p.yaw));
     const slope = s.ground ? Math.atan2(groundAt(s.x - sn * b, s.z - cs * b) - groundAt(s.x + sn * b, s.z + cs * b), d.base) : Math.atan2(s.vy, Math.max(6, Math.abs(v))) * Math.sign(v || 1) * 0.8;
+    // крен по склону; в воздухе и на трамплине выравнивается
+    const w = d.hw, side = s.ground && s.y < terrainAt(s.x, s.z) + 0.4 ? Math.atan2(terrainAt(s.x + cs * w, s.z - sn * w) - terrainAt(s.x - cs * w, s.z + sn * w), w * 2) : 0; p.roll += (side - p.roll) * k(9);
     p.pitch += (slope - p.pitch) * k(14); const acc = dt > 0 ? THREE.MathUtils.clamp((v - p.v0) / dt, -20, 20) : 0, yr = dt > 0 ? THREE.MathUtils.clamp(p.dYaw / dt, -3, 3) : 0;
     p.bp += (acc * 0.0035 - p.bp) * k(5); p.br += (THREE.MathUtils.clamp(-yr * v * 0.0055, -0.09, 0.09) - p.br) * k(6);
-    const bump = s.ground ? (Math.sin(s.x * 2.1 + s.z * 1.3) + Math.sin(s.x * 0.9 - s.z * 2.7)) * Math.min(1, Math.abs(v) / 12) * 0.9 : 0;
+    const bump = s.ground ? (Math.sin(s.x * 2.1 + s.z * 1.3) + Math.sin(s.x * 0.9 - s.z * 2.7)) * Math.min(1, Math.abs(v) / 12) * (0.45 + roughAt(s.x, s.z) * 1.5) : 0;   // на целине трясёт, на асфальте — почти нет
     p.vb += (-p.by * 160 - p.vb * 13 + bump * 3.5) * h; p.by = THREE.MathUtils.clamp(p.by + p.vb * h, -0.12, 0.1);
     p.spin -= v * dt; p.steer += (s.steer - p.steer) * k(14); p.x = s.x; p.y = s.y; p.z = s.z; p.yaw = s.yaw; p.speed = v; p.v0 = v; p.fresh = false;
-    p.q.setFromEuler(eul.set(p.pitch, s.yaw, 0)).multiply(qi.setFromEuler(eul.set(p.bp, 0, p.br))); p.m.compose(v3.set(s.x, s.y + p.by, s.z), p.q, one); p.tilt.copy(p.q).multiply(qi.setFromEuler(eul.set(0, -s.yaw, 0)));
+    p.q.setFromEuler(eul.set(p.pitch, s.yaw, p.roll)).multiply(qi.setFromEuler(eul.set(p.bp, 0, p.br))); p.m.compose(v3.set(s.x, s.y + p.by, s.z), p.q, one); p.tilt.copy(p.q).multiply(qi.setFromEuler(eul.set(0, -s.yaw, 0)));
   }
 }
 /** Место сидящего в мире; null — пешком */

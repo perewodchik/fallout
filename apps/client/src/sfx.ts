@@ -97,6 +97,8 @@ export function audioGraph() { return ctx && master ? { ctx, master } : null; }
 // ——— фон места: запись гула машин в убежище, ветер на поверхности, и редкие звуки вокруг ———
 let amb: { kind: string; g: GainNode; stop: () => void } | null = null;
 const RARE: Record<string, Sfx[]> = { vault: ['creak', 'steam', 'creak'], tech: ['spark', 'steam', 'creak'], reactor: ['steam', 'creak'], cave: ['drip', 'drip', 'creak'], waste: ['creak'] };
+/** Порыв ветра: 1 — обычный фон пустоши */
+export function gustSound(k: number) { if (amb && amb.kind === 'waste' && ctx) amb.g.gain.setTargetAtTime(0.5 * k, ctx.currentTime, 0.5); }
 export function ambience(kind: 'vault' | 'tech' | 'reactor' | 'cave' | 'waste' | '') {
   if (amb?.kind === kind || !ctx || !master || ctx.state !== 'running') return;
   const c = ctx, t = c.currentTime, buf = kind ? ready.get(`amb_${kind}`) : null; if (kind && !buf) return;   // ещё не загрузился — попробуем позже

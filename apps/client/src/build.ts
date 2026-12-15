@@ -2,7 +2,7 @@
 // из packages/shared/src/building.ts, чтобы призрак сразу был зелёным, жёлтым или красным.
 import * as THREE from 'three';
 import { BASE, BLUEPRINTS, BUILD_CATS, BUILT, CELL, LEVEL, MAT_IDS, PAINTS, PIECES, PS, SLAB, WORLD, cellAt, cellCenter, checkPlace, checkPlan, expandPlan, inZone, levelAt, levelY, pieceHp, rayBox,
-  type BuildCat, type Mat, type NewPiece, type Piece, type Place } from '@db/shared';
+  rayTerrain, type BuildCat, type Mat, type NewPiece, type Piece, type Place } from '@db/shared';
 import { net } from './net';
 import { look } from './input';
 import { sfx } from './sfx';
@@ -46,7 +46,7 @@ function aimAt(cam: THREE.Camera) {
 }
 function cast(max: number) {
   let far = max, box: { pid?: number } | null = null; const org = { x: o.x, y: o.y, z: o.z }, dir = { x: d.x, y: d.y, z: d.z };
-  if (d.y < 0) { const t = o.y / -d.y; if (t < far) far = t; }
+  if (d.y < 0) { const t = rayTerrain(o, d, far); if (t < far) far = t; }
   for (const b of WORLD.boxes) { if (Math.abs(b.x - o.x) > b.w / 2 + 8 || Math.abs(b.z - o.z) > b.d / 2 + 8 || b.kind === 'bound') continue; const t = rayBox(org, dir, b); if (t < far) { far = t; box = b; } }
   return { far, box };
 }

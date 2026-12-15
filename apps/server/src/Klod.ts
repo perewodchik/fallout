@@ -3,7 +3,7 @@
 // До поверхности тела нет — говорит по рации браслета. Документ — docs/systems/claude-companion.md
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BLUEPRINTS, BUILT, CONTAINERS, ES, ITEMS, KLOD, KLOD_HOME, KLOD_PLACES, DRIVE_PLACES, MATS, PS, REVIVE_HP, KLOD_TEASE, S, STAGES, WEAPONS, WORLD, addItems, checkPlan, expandPlan, inZone, levelAt, planCost, pushOut, slabAt, usedLoad, BASE,
+import { BLUEPRINTS, BUILT, CONTAINERS, ES, ITEMS, KLOD, KLOD_HOME, KLOD_PLACES, DRIVE_PLACES, MATS, PS, REVIVE_HP, KLOD_TEASE, S, STAGES, WEAPONS, WORLD, addItems, checkPlan, expandPlan, inZone, levelAt, planCost, pushOut, floorAt, usedLoad, BASE,
   type Inv, type KlodDo, type KlodTease, type Mat, type MsgKlod, type NewPiece, type Stance } from '@db/shared';
 import { carPath, steer } from './CarPath.ts';
 import { Lisa } from './Lisa.ts';
@@ -90,7 +90,7 @@ export class Klod extends Lisa {
     if (v < 0.7) { if ((o.stuck += dt) > 1.5) { o.stuck = 0; if (++o.tries > 6) { end('Застряли. Дальше — либо пешком, либо вы за рулём.'); return; } o.back = 1.1; } } else o.stuck = 0;
     c.pilot = d.input;
   }
-  override moveTo(x: number, z: number, speed: number, dt: number) { super.moveTo(x, z, speed, dt); this.s.y = slabAt(this.s.x, this.s.z); }
+  override moveTo(x: number, z: number, speed: number, dt: number) { super.moveTo(x, z, speed, dt); this.s.y = floorAt(this.s.x, this.s.z); }
   private sees(e: Enemy) { return this.r.los(this.s.x, this.s.z, e.x, e.z); }
   private target(): Enemy | undefined {
     if (this.order.k === 'attack') { const id = this.order.eid, e = this.r.enemies.find(e => e.id === id && e.state !== ES.Dead && !e.ally); if (e) return e; }
@@ -100,7 +100,7 @@ export class Klod extends Lisa {
   private fight(e: Enemy | undefined, _dt: number, quiet = false) {
     const s = this.s, r = this.r; if (!e) return; const d = dist(e, s); if (!quiet) this.face(e.x, e.z);
     if (this.shotT > 0 || d > KLOD.range || !this.sees(e)) return; this.shotT = 1 / KLOD.rate * (0.8 + Math.random() * 0.5); this.aimT = 1.2;
-    const hit = Math.random() < Math.max(0.35, 0.9 - d / 60), sp = hit ? 0 : 1.3, y = slabAt(e.x, e.z) + (bodyOf(e.def)[2] || 0) + bodyOf(e.def)[0] * 0.65, j = () => (Math.random() - 0.5) * sp, v = (n: number) => Math.round(n * 100) / 100;
+    const hit = Math.random() < Math.max(0.35, 0.9 - d / 60), sp = hit ? 0 : 1.3, y = floorAt(e.x, e.z) + (bodyOf(e.def)[2] || 0) + bodyOf(e.def)[0] * 0.65, j = () => (Math.random() - 0.5) * sp, v = (n: number) => Math.round(n * 100) / 100;
     r.fx.push({ k: 'shot', by: this.id, o: [v(s.x), v(s.y + 1.4), v(s.z)], e: [v(e.x + j()), v(y + j()), v(e.z + j())], hit: hit ? 2 : 0, w: KLOD.weapon });
     if (hit) r.damageEnemy(this as unknown as Player, e, Math.max(KLOD.dmg * 0.25, KLOD.dmg - e.def.dt), 'торс', false);
   }

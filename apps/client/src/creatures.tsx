@@ -5,7 +5,7 @@ import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { ES, ENEMIES, type EnemyDef } from '@db/shared';
+import { ES, ENEMIES, floorAt, type EnemyDef } from '@db/shared';
 import { net, lerpAngle } from './net';
 import { loadGLTF } from './char/character';
 
@@ -95,7 +95,7 @@ export function Creature({ id }: { id: number }) {
     // летун висит на своей высоте и покачивается; сбитый — падает на землю
     s.fall = v.state === ES.Dead ? Math.min(1, s.fall + dt * 2.5) : 0;
     const fy = def.fly ? (def.fly - (def.h ?? 0.5) / 2 + Math.sin(performance.now() / 260 + id) * 0.08) * (1 - s.fall * s.fall) : 0;
-    g.current.position.set(v.x, fy, v.z);
+    g.current.position.set(v.x, floorAt(v.x, v.z) + fy, v.z);
     if (s.last && dt > 0) s.speed = THREE.MathUtils.lerp(s.speed, Math.hypot(v.x - s.last.x, v.z - s.last.z) / dt, 1 - Math.exp(-dt * 8));
     s.last = { x: v.x, z: v.z };
     if (Math.abs(v.hp - hp) > 0.001) setHp(v.hp);

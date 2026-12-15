@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
-import { ES, ENEMIES } from '@db/shared';
+import { ES, ENEMIES, floorAt } from '@db/shared';
 import { net, lerpAngle } from './net';
 
 const M = {
@@ -54,7 +54,7 @@ function RangeTarget({ id, bag }: { id: number; bag: boolean }) {
   useEffect(() => net.onFx(f => { if (f.k === 'hit' && f.eid === id) hitAt.current = performance.now(); }), [id]);
   useFrame((_, dt) => {
     const v = net.enemies.get(id)?.view; if (!v || !g.current) return;
-    st.sync(v); g.current.position.set(v.x, 0, v.z);
+    st.sync(v); g.current.position.set(v.x, floorAt(v.x, v.z), v.z);
     const t = (performance.now() - hitAt.current) / 1000, swing = t < 0.8 ? Math.sin(t * 22) * 0.22 * (1 - t / 0.8) : 0;
     body.current.rotation.x = THREE.MathUtils.lerp(body.current.rotation.x, v.state === ES.Dead ? -1.5 : swing, 1 - Math.exp(-dt * 10));
   });
@@ -82,7 +82,7 @@ function Turret({ id }: { id: number }) {
   useFrame((_, dt) => {
     const v = net.enemies.get(id)?.view; if (!v || !g.current) return;
     st.sync(v);
-    g.current.position.set(v.x, 0, v.z);
+    g.current.position.set(v.x, floorAt(v.x, v.z), v.z);
     const dead = v.state === ES.Dead, active = v.state !== ES.Idle;
     head.current.rotation.y = lerpAngle(head.current.rotation.y, v.yaw, 1 - Math.exp(-dt * 12));
     head.current.rotation.x = THREE.MathUtils.lerp(head.current.rotation.x, dead ? 0.55 : 0, 1 - Math.exp(-dt * 4));
@@ -115,7 +115,7 @@ function Vacuum({ id }: { id: number }) {
   useFrame(({ clock }, dt) => {
     const v = net.enemies.get(id)?.view; if (!v || !g.current) return;
     st.sync(v);
-    g.current.position.set(v.x, 0, v.z);
+    g.current.position.set(v.x, floorAt(v.x, v.z), v.z);
     if (last.current && dt > 0) speed.current = THREE.MathUtils.lerp(speed.current, Math.hypot(v.x - last.current.x, v.z - last.current.z) / dt, 1 - Math.exp(-dt * 8));
     last.current = { x: v.x, z: v.z };
     const dead = v.state === ES.Dead, cleaning = performance.now() - atk.current < 600;
@@ -155,7 +155,7 @@ function Postman({ id }: { id: number }) {
   const lamp = useMemo(lampMat, []), st = useHp(id);
   useFrame(({ clock }, dt) => {
     const v = net.enemies.get(id)?.view; if (!v || !g.current) return;
-    st.sync(v); g.current.position.set(v.x, 0, v.z);
+    st.sync(v); g.current.position.set(v.x, floorAt(v.x, v.z), v.z);
     const dead = v.state === ES.Dead;
     body.current.rotation.y = lerpAngle(body.current.rotation.y, v.yaw, 1 - Math.exp(-dt * 8));
     body.current.rotation.z = THREE.MathUtils.lerp(body.current.rotation.z, dead ? 1.25 : 0, 1 - Math.exp(-dt * 6));
@@ -184,7 +184,7 @@ function Mower({ id }: { id: number }) {
   const lamp = useMemo(lampMat, []), st = useHp(id);
   useFrame(({ clock }, dt) => {
     const v = net.enemies.get(id)?.view; if (!v || !g.current) return;
-    st.sync(v); g.current.position.set(v.x, 0, v.z);
+    st.sync(v); g.current.position.set(v.x, floorAt(v.x, v.z), v.z);
     const dead = v.state === ES.Dead, active = v.state !== ES.Idle || v.aim;
     body.current.rotation.y = lerpAngle(body.current.rotation.y, v.yaw, 1 - Math.exp(-dt * 9));
     body.current.rotation.z = THREE.MathUtils.lerp(body.current.rotation.z, dead ? 1.4 : active ? Math.sin(clock.elapsedTime * 35) * 0.025 : 0, 1 - Math.exp(-dt * 6));
@@ -212,7 +212,7 @@ function TrafficBot({ id }: { id: number }) {
   const lamp = useMemo(lampMat, []), st = useHp(id);
   useFrame(({ clock }, dt) => {
     const v = net.enemies.get(id)?.view; if (!v || !g.current) return;
-    st.sync(v); g.current.position.set(v.x, 0, v.z);
+    st.sync(v); g.current.position.set(v.x, floorAt(v.x, v.z), v.z);
     const dead = v.state === ES.Dead;
     body.current.rotation.y = lerpAngle(body.current.rotation.y, v.yaw, 1 - Math.exp(-dt * 8));
     body.current.rotation.z = THREE.MathUtils.lerp(body.current.rotation.z, dead ? 1.35 : 0, 1 - Math.exp(-dt * 6));

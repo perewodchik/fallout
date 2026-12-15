@@ -1,6 +1,7 @@
 // Строительство базы: каталог деталей, сетка 2×2×2,5 м, проверка места, опора, чертежи, столкновения и путь врагов.
 // Одни и те же функции считает сервер (решает, можно ли) и клиент (цвет призрака). Описание — docs/systems/building.md.
 // Из world.ts берём только типы: world.ts сам подключает этот файл (построенные стены входят в WORLD.boxes).
+import { terrainAt } from './ground.ts';
 import type { Box } from './world.ts';
 import type { Inv } from './items.ts';
 
@@ -166,7 +167,8 @@ export function stairsAt(x: number, z: number, y: number): number {
   return best;
 }
 /** Уровень фундамента в точке: 0 или SLAB (для врагов, машин и теней) */
-export const slabAt = (x: number, z: number) => inZone(x, z) && BUILT.grid.slab(...cellAt(x, z), 0) ? SLAB : 0;
+/** На чём стоят в этой точке: плита базы, иначе земля */
+export const floorAt = (x: number, z: number) => inZone(x, z) && BUILT.grid.slab(...cellAt(x, z), 0) ? SLAB : terrainAt(x, z);
 
 // ——— можно ли поставить ———
 export interface Place { ok: boolean; /** держится на пределе */ weak?: boolean; why: string }

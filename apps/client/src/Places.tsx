@@ -6,11 +6,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { PLACE_BOXES, HUTS, PATHS, TOWNS, WHEEL, GORA, VOICE_TAPES, ZOTOV_JOURNALS, placeAt, wantedFlag, levelAt, type Box, type CarType, type Town } from '@db/shared';
+import { PLACE_BOXES, HUTS, TOWNS, WHEEL, GORA, VOICE_TAPES, ZOTOV_JOURNALS, placeAt, wantedFlag, levelAt, type Box, type CarType, type Town } from '@db/shared';
 import { net } from './net';
 import { meterBox, pbr } from './pbr';
 import { carModel } from './carModels';
-import { Inst, Sign, ribbon, type P } from './Surface';
+import { Inst, Sign, type P } from './Surface';
 import { IzdelieBomb, IzdelieLandmarks, WagonGate } from './Izdelie';
 import { LuckyShow3D } from './LuckyShow';
 import { QuestsP46Props3D } from './QuestsP46';
@@ -37,19 +37,21 @@ const MAT = {
   shutter: (color: string) => pbr('painted_metal_shutter', 2.5, { color }),
 };
 const RUBBER = std({ color: '#191715', roughness: 0.96 });
-const HULK = std({ color: '#ffffff', metalness: 0.35, roughness: 0.82 });
+export const HULK = std({ color: '#ffffff', metalness: 0.35, roughness: 0.82 });
+// ржавчина пятнами поверх краски: без неё кузова похожи на пластмассовые
+HULK.onBeforeCompile = sh => {
+  sh.vertexShader = 'varying vec3 vHu;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vHu = position * 2.3;\n#ifdef USE_INSTANCING\n vHu += instanceMatrix[3].xyz;\n#endif');
+  sh.fragmentShader = `varying vec3 vHu; float hh(vec3 p){ p = fract(p * .3183 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float hn(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.-2.*f); return mix(mix(mix(hh(i),hh(i+vec3(1,0,0)),f.x),mix(hh(i+vec3(0,1,0)),hh(i+vec3(1,1,0)),f.x),f.y),mix(mix(hh(i+vec3(0,0,1)),hh(i+vec3(1,0,1)),f.x),mix(hh(i+vec3(0,1,1)),hh(i+vec3(1,1,1)),f.x),f.y),f.z); }
+` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    float ha = hn(vHu) * .6 + hn(vHu * 3.1) * .3 + hn(vHu * 11.) * .16; vec3 hr = mix(vec3(.2, .085, .04), vec3(.42, .2, .09), hn(vHu * 5.));
+    diffuseColor.rgb = mix(diffuseColor.rgb * (.55 + .4 * hn(vHu * 1.7)), hr, smoothstep(.4, .58, ha)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.4, .31, .21), smoothstep(.5, .9, normalize(vNormal).y) * .35);`);
+};
 const CANVAS = std({ color: '#b9a888', roughness: 1, side: THREE.DoubleSide });
 const ENVELOPE = std({ color: '#c8bea4', roughness: 0.95, side: THREE.DoubleSide });
 const DARK = new THREE.MeshBasicMaterial({ color: '#0b0907' });
 const GLOW = std({ color: '#fff0c8', emissive: '#ffcf7a', emissiveIntensity: 2.2 });
 const BARS = std({ color: '#4a3a2c', metalness: 0.7, roughness: 0.6 });
-
-// ——— дороги между местами: укатанный грунт, уже шоссе ———
-function Paths() {
-  const mat = useMemo(() => pbr('road_damaged', 1, { color: '#b8a080' }), []);
-  const geos = useMemo(() => PATHS.map(p => ribbon(p, 5, 0.018)), []);
-  return <>{geos.map((g, i) => <mesh key={i} geometry={g} material={mat} receiveShadow />)}</>;
-}
 
 // ——— покрышки: все стопки мест — один InstancedMesh ———
 function Tyres() {
@@ -78,6 +80,11 @@ function Tyres() {
 const WRECK_TYPES: CarType[] = ['farmer', 'sand'];
 const WRECK_PAINT = ['#6a3c24', '#7a4a2c', '#5a5040', '#4f6a64', '#8a4a34', '#6a5a3a'];
 const WRECK_PARTS = new Set(['paint', 'rust', 'wood', 'dark']);   // без хрома, стёкол, фар и сидений: ободрано, и вершин втрое меньше
+/** Ободранный кузов: геометрия и длина, м */
+export function wreckGeo(type: CarType) {
+  const keep: THREE.BufferGeometry[] = []; for (const [k, g] of carModel(type).parts) if (WRECK_PARTS.has(k)) keep.push(g);
+  return mergeGeometries(keep, false);
+}
 function Wrecks() {
   const meshes = useMemo(() => {
     const boxes = PLACE_BOXES.filter(b => b.kind === 'wreck'), r = rng(7), out: THREE.InstancedMesh[] = [];
@@ -409,7 +416,6 @@ function Fields() {
 export function Places() {
   return (
     <group name="places">
-      <Paths />
       <Tyres />
       <Wrecks />
       {PLACE_BOXES.map((b, i) => <PBox key={i} b={b} i={i} />)}

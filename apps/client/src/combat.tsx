@@ -3,13 +3,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
-import { bodyBase, slabAt, ES, ENEMIES, WEAPONS, SKIN_TONES, GRENADE, PULSE, type Look } from '@db/shared';
+import { bodyBase, floorAt, ES, ENEMIES, WEAPONS, SKIN_TONES, GRENADE, PULSE, type Look } from '@db/shared';
 import { gunshot } from './sfx';
 import { net, lerpAngle } from './net';
 import { useCharacter } from './char/useCharacter';
 import type { Impulse } from './char/ragdoll';
 import { Robot } from './robots';
 import { Creature } from './creatures';
+import { lamp } from './lights';
 
 /** Состояние боевого интерфейса, общее для сцены и HUD (без перерисовок React) */
 export const combatUI = {
@@ -75,7 +76,7 @@ function HitBox({ id }: { id: number }) {
   // размер — по хитбоксу врага на сервере (рост, радиус, высота полёта): псы ниже, грузчик выше, дрон в воздухе
   const def = ENEMIES[net.enemies.get(id)?.type ?? 'ghoul'], h = def?.h ?? 1.8, r = def?.r ?? 0.32, base = def ? bodyBase(def) : 0;
   useEffect(() => { m.current?.scale.set(r / 0.32, h / 1.84, r / 0.32); }, [h, r]);
-  useFrame(() => { const v = net.enemies.get(id)?.view; if (v && m.current) { m.current.position.set(v.x, slabAt(v.x, v.z) + base + h / 2, v.z); m.current.userData.eid = id; m.current.visible = v.state !== ES.Dead && !v.aim; } });
+  useFrame(() => { const v = net.enemies.get(id)?.view; if (v && m.current) { m.current.position.set(v.x, floorAt(v.x, v.z) + base + h / 2, v.z); m.current.userData.eid = id; m.current.visible = v.state !== ES.Dead && !v.aim; } });
   return <mesh ref={m} geometry={hitGeo} material={hitMat} />;
 }
 
@@ -135,7 +136,7 @@ function Enemy({ id }: { id: number }) {
   const [targeted, setTargeted] = useState(false);
   useFrame((_, dt) => {
     const v = net.enemies.get(id)?.view; if (!v || !g.current) return;
-    g.current.position.set(v.x, slabAt(v.x, v.z) + (human ? def?.fly ?? 0 : 0), v.z);
+    g.current.position.set(v.x, floorAt(v.x, v.z) + (human ? def?.fly ?? 0 : 0), v.z);
     if (last.current && dt > 0) speed.current = THREE.MathUtils.lerp(speed.current, Math.hypot(v.x - last.current.x, v.z - last.current.z) / dt, 1 - Math.exp(-dt * 8));
     if (last.current && dt > 0 && v.state !== ES.Dead) { const k = 1 - Math.exp(-dt * 10); vel.current[0] += ((v.x - last.current.x) / dt - vel.current[0]) * k; vel.current[1] += ((v.z - last.current.z) / dt - vel.current[1]) * k; }
     last.current = { x: v.x, z: v.z };
@@ -221,7 +222,7 @@ function NadeArc() {
     const a = combatUI.arc; line.visible = !!a; ring.current.visible = !!a; if (!a) return;
     const pos = line.geometry.attributes.position as THREE.BufferAttribute; (pos.array as Float32Array).set(a.slice(0, 180));
     pos.needsUpdate = true; line.geometry.setDrawRange(0, a.length / 3); line.computeLineDistances();
-    ring.current.position.set(combatUI.arcEnd[0], 0.03, combatUI.arcEnd[2]);
+    ring.current.position.set(combatUI.arcEnd[0], Math.max(0, combatUI.arcEnd[1] - 0.04), combatUI.arcEnd[2]);
   });
   return <><primitive object={line} /><mesh ref={ring} rotation-x={-Math.PI / 2}><ringGeometry args={[GRENADE.radius - 0.12, GRENADE.radius, 48]} /><meshBasicMaterial color="#e0503a" transparent opacity={0.5} /></mesh></>;
 }
@@ -231,7 +232,7 @@ function Booms() {
   const pool = useMemo(() => Array.from({ length: 2 }, () => {
     const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({ color: '#ffb347', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
     const smoke = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), new THREE.MeshStandardMaterial({ color: '#3a3530', transparent: true, depthWrite: false, roughness: 1 }));
-    const light = new THREE.PointLight('#ff9a40', 0, 16, 1.6);
+    const light = lamp('#ff9a40', 0, 16, 1.6);
     ball.visible = smoke.visible = false;
     return { ball, smoke, light, t: 9 };
   }), []);
@@ -265,7 +266,7 @@ export function Effects() {
     m.visible = s.visible = false; m.frustumCulled = false;
     return { m, s, t: 0, life: 0 };
   }), []);
-  const lights = useMemo(() => Array.from({ length: LIGHTS }, () => ({ l: new THREE.PointLight('#ffb35a', 0, 7, 1.8), t: 0 })), []);
+  const lights = useMemo(() => Array.from({ length: LIGHTS }, () => ({ l: lamp('#ffb35a', 0, 7, 1.8), t: 0 })), []);
   const next = useRef(0), nextL = useRef(0);
   useEffect(() => net.onFx(f => {
     if (f.k === 'eshot') { shotFx(new THREE.Vector3(...f.o), new THREE.Vector3(...f.e), f.hit, '#ff6a4a'); hear(enemyShotClass(net.enemies.get(f.eid)?.type), f.o); return; }

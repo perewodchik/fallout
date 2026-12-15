@@ -4,7 +4,7 @@
 import { INTERACT, STAGES, S, DIALOGS, HVAT_TALK_RADIUS, DOOR_TIME, DOOR_DECAY, DOOR_WAVES, WAVE_SIZE, MISSION_XP, CHECKPOINT, LOUDSPEAKER, ROOM_LOCKERS, ROOM_PIPS, ROOM_KIT, NPCS,
   ENEMIES, EXIT_Z, SOLO_DOOR_K, HACK_TRIES, HACK_LOCKOUT, makePuzzle, hackDuds, likeness, pickZone, setPrologueDoors, RANGE_SPAWN, levelAt, regionAt, PS, ES, STAT_KEYS, skillValue, setDoorOpen,
   START_INV, START_BG_ITEM, addItems, TURRETS, VACUUM_LINES, REACTOR_TIME, REACTOR_RETRY, CH1_LAST, DIALOGS2, DLG_STARTS, setGateOpen,
-  RIDES, PLACE_DIALOGS, DWELLERS, type MsgHack, type Interactable, type MsgQuest, type MsgDlg, type DlgCheck, type StatKey, type Inv, type JobState, type BaseSave, type LegendsSave } from '@db/shared';
+  RIDES, floorAt, PLACE_DIALOGS, DWELLERS, type MsgHack, type Interactable, type MsgQuest, type MsgDlg, type DlgCheck, type StatKey, type Inv, type JobState, type BaseSave, type LegendsSave } from '@db/shared';
 import type { WorldRoom, Player, Enemy } from './WorldRoom.ts';
 import { Lisa } from './Lisa.ts';
 import { Chapter2 } from './Surface.ts';
@@ -286,7 +286,7 @@ export class Mission {
 
   // ——— переходы между уровнями ———
   teleport(p: Player, [x, z]: [number, number]) {
-    p.s = { ...p.s, x, z, y: 0, vx: 0, vy: 0, vz: 0, ground: true }; p.use = null;
+    p.s = { ...p.s, x, z, y: floorAt(x, z), vx: 0, vy: 0, vz: 0, ground: true }; p.use = null;
     const d = p.carrying ? this.room.carried(p) : null; if (d) d.s = { ...d.s, x, z };
   }
   /** Начать переход: сцена на rides.ts, уровень меняется посередине */

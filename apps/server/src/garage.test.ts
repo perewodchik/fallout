@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WorldRoom } from './WorldRoom.ts';
 WorldRoom.saveDir = null;
-import { CARS, CAR_FUSE, ENEMIES, DEFAULT_LOOK, DEFAULT_PROFILE, ES, INPUT_DT, PS, S, SERVER_HZ, RAMPS, carSpeed, carState, carStep, groundAt, spawnState, step, SURF, type Input } from '@db/shared';
+import { GROUND, WILD_BOXES, addWild, CARS, CAR_FUSE, ENEMIES, DEFAULT_LOOK, DEFAULT_PROFILE, ES, INPUT_DT, PS, S, SERVER_HZ, RAMPS, carSpeed, carState, carStep, groundAt, spawnState, step, SURF, type Input } from '@db/shared';
 
 function room(ids = ['A']) {
   const r = new WorldRoom() as any;
@@ -17,6 +17,8 @@ let seq = 1;
 const drive = (r: any, p: any, sec: number, o: Partial<Input> = {}) => { for (let i = 0; i < sec * SERVER_HZ; i++) { for (let k = 0; k < 2; k++) p.queue.push({ seq: seq++, mx: 0, mz: 0, yaw: 0, jump: false, sprint: false, crouch: false, ...o }); r.update(); } };
 const car = (r: any, t = 'farmer') => r.garage.cars.find((c: any) => c.type === t);
 /** Машина в чистом поле, игрок за рулём */
+/** Физика машины проверяется на ровном полигоне: без холмов и валунов. Рельеф — terrain.test.ts и трамплин ниже */
+const nx = GROUND.nx; const plane = (on: boolean) => { GROUND.nx = on ? 0 : nx; addWild(on ? [] : WILD_BOXES); }; plane(true);
 const field = (r: any, p: any, t = 'farmer') => { const c = car(r, t); c.s = carState(440, 40, 0); p.s = { ...p.s, x: 440 - c.def.hw - 0.6, z: 40, y: 0 }; r.garage.toggle(p); return c; };
 
 test('сесть, разогнаться, затормозить, выйти', () => {
@@ -54,8 +56,8 @@ test('в Ржавый Брод машина не въезжает, за край
   const { r, p: [a] } = room(); const c = field(r, a, 'kometa'); c.s = carState(500, -30, 0); drive(r, a, 4, { mz: -1, sprint: true }); assert.ok(c.s.z > -60); c.s = carState(SURF.x0 + 16, 60, Math.PI / 2); drive(r, a, 4, { mz: -1, sprint: true }); assert.ok(c.s.x > SURF.x0);
 });
 test('трамплин: машина взлетает; пешком на него можно подняться', () => {
-  const R = RAMPS[0]; let s = carState(R.x, R.z + 24, R.yaw), top = 0, air = 0; for (let i = 0; i < 60 * 4; i++) { s = carStep(s, { mx: 0, mz: -1, jump: false, sprint: false }, INPUT_DT, CARS.sand); top = Math.max(top, s.y); if (!s.ground) air++; }
-  assert.ok(top > R.h + 0.1, `высота ${top}`); assert.ok(air > 20, `в воздухе ${air}`); assert.ok(s.y < 0.05);
+  plane(false); const R = RAMPS[0]; let s = carState(R.x, R.z + 24, R.yaw), top = 0, air = 0; for (let i = 0; i < 60 * 4; i++) { s = carStep(s, { mx: 0, mz: -1, jump: false, sprint: false }, INPUT_DT, CARS.sand); top = Math.max(top, s.y); if (!s.ground) air++; }
+  assert.ok(top > R.h + 0.1, `высота ${top}`); assert.ok(air > 20, `в воздухе ${air}`); assert.ok(s.ground, 'приземлилась');
   let m = { ...spawnState(0), x: R.x, z: R.z + R.l / 2 + 1 }; for (let i = 0; i < 120; i++) m = step(m, { seq: i, mx: 0, mz: -1, yaw: 0, jump: false, sprint: false, crouch: false }, INPUT_DT); assert.ok(m.y > 0.8 && Math.abs(m.y - groundAt(m.x, m.z)) < 0.4, `y=${m.y}`);
 });
 test('Лиза садится вместе с отрядом и выходит следом', () => {

@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import type { CampFireSnap } from '@db/shared';
+import { terrainAt, type CampFireSnap } from '@db/shared';
 import { net } from './net';
 import { pbr } from './pbr';
 
@@ -56,7 +56,7 @@ function OneCampfire({ fire }: { fire: CampFireSnap }) {
   });
 
   return (
-    <group position={[fire.x, 0, fire.z]}>
+    <group position={[fire.x, terrainAt(fire.x, fire.z), fire.z]}>
       {/* каменное кольцо */}
       {stones.map(([x, z, a], i) => (
         <mesh key={i} position={[x, 0.1, z]} rotation={[0.2, a, 0.15]} material={STONE} castShadow receiveShadow>
