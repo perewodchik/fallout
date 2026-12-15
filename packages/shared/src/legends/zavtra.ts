@@ -25,24 +25,24 @@ const L = (
 
 export const ZAVTRA = {
   /** Главная точка перехода у восточной кромки долины — Арка-ладони и Серпантин */
-  gate: [1056, 150] as [number, number],
+  gate: [1446, 350] as [number, number],
   /** Конечная станция монорельса «Стрела» — станция «Выставка» */
-  station: [1050, 142] as [number, number],
+  station: [1440, 342] as [number, number],
   /** Выход из старой канализации Гранд-Сити в Котлован */
-  sewer: [1058, 158] as [number, number],
+  sewer: [1448, 358] as [number, number],
   /** Справочное бюро у Арки — позиция Гида-7 */
-  guideBooth: [1053.5, 147.5] as [number, number],
+  guideBooth: [1443.5, 347.5] as [number, number],
   /** Уличный киоск-казино и автомат «Спутник» у врат Выставки */
-  plazaCasino: [1052.5, 152.5] as [number, number],
+  plazaCasino: [1442.5, 352.5] as [number, number],
   /** Ориентиры панорамы плато (3D-ансамбль, виден с шоссе и из Ржавого Брода) */
-  spire: [1135, 146] as [number, number],
-  cosmosRocket: [1112, 124] as [number, number],
-  ferrisWheel: [1126, 178] as [number, number],
-  auroraTheater: [1152, 164] as [number, number],
-  automaticsHall: [1102, 168] as [number, number],
-  izobilieDome: [1104, 108] as [number, number],
-  futureQuarter: [1156, 114] as [number, number],
-  healthPavilion: [1174, 122] as [number, number],
+  spire: [1525, 346] as [number, number],
+  cosmosRocket: [1502, 324] as [number, number],
+  ferrisWheel: [1516, 378] as [number, number],
+  auroraTheater: [1542, 364] as [number, number],
+  automaticsHall: [1492, 368] as [number, number],
+  izobilieDome: [1494, 308] as [number, number],
+  futureQuarter: [1546, 314] as [number, number],
+  healthPavilion: [1564, 322] as [number, number],
   /** Начальное значение табло-счётчика посетителей */
   startVisitors: 981406,
   targetVisitors: 1000000,
@@ -73,20 +73,20 @@ export interface ZavtraDistrict {
 }
 
 export const ZAVTRA_DISTRICTS: ZavtraDistrict[] = [
-  { id: 'arch',           name: 'Арка «Завтра»',            sub: 'Две бетонные ладони с солнцем, 12 турникетов и табло-счётчик', insideWall: false, x: 1056, z: 150, owner: 'Директор' },
-  { id: 'station',        name: 'Станция «Выставка»',       sub: 'Конечная монорельса «Стрела», караван-двор, миссия Союза',    insideWall: false, x: 1050, z: 142, owner: 'Союз / Караваны' },
-  { id: 'slum_101',       name: 'Сто первый километр',      sub: 'Трущоба за южной стеной, Котлован, Толкучка, «Яма», клиника Ады', insideWall: false, x: 1072, z: 176, owner: 'Лёха «Гвоздь» / Ада' },
-  { id: 'prospekt',       name: 'Проспект Республик',       sub: 'Аллея 600 м, фонтан «Дружба», трамвайчик, киоск «Правда Завтра»', insideWall: true,  x: 1114, z: 146, owner: 'Директор' },
-  { id: 'spire',          name: 'Шпиль Прогресса',          sub: '60 этажей стали и стекла, шар-обсерватория, часы на 9:47',    insideWall: true,  x: 1135, z: 146, owner: 'Директор' },
-  { id: 'cosmos',         name: 'Казино «Космос»',          sub: 'Ракета 70 м на ферме, бар «Невесомость», бак-хранилище',      insideWall: true,  x: 1112, z: 124, owner: 'Синдикат «Сияние»' },
-  { id: 'aurora',         name: 'Театр-казино «Аврора»',    sub: 'Зал на 800 мест, поворотная сцена, «Секач» и аферы',          insideWall: true,  x: 1152, z: 164, owner: 'Труппа «Карнавальная ночь»' },
-  { id: 'wheel',          name: '«Колесо Обозрения»',       sub: '90-метровое колесо с 36 кабинками-столами и ломбардом',       insideWall: true,  x: 1126, z: 178, owner: 'Семья Баргузиных' },
-  { id: 'automatics',     name: 'Павильон «Автоматика»',    sub: 'Железный ринг боёв роботов и Оружейная палата',               insideWall: true,  x: 1102, z: 168, owner: 'Артель «Золотые Руки»' },
-  { id: 'izobilie',       name: 'Павильон «Изобилие»',      sub: 'Крытый рынок, Сберкасса Выставки, столовая будущего',         insideWall: true,  x: 1104, z: 108, owner: 'Свободный рынок' },
-  { id: 'future_quarter', name: 'Квартал Будущего',         sub: '24 «умных» дома-автомата богатых арендаторов',                insideWall: true,  x: 1156, z: 114, owner: 'Семьи-арендаторы' },
-  { id: 'wonder_park',    name: 'Парк Чудес',               sub: 'Электроипподром, карусель «Спутник», комната смеха, «Комета»', insideWall: true,  x: 1144, z: 184, owner: 'Ося Каплун / Пятаки' },
-  { id: 'health_shop',    name: '«Здоровье» и Подземный цех', sub: 'Спа «Радон-люкс» наверху и 60 должников на конвейере внизу', insideWall: true,  x: 1174, z: 122, owner: 'Директор / Баргузины' },
-  { id: 'depot',          name: 'Технический район и депо', sub: '300 спящих роботов, грузовики-автоматы, узлы пневмопочты',    insideWall: true,  x: 1114, z: 90, owner: 'Директор' },
+  { id: 'arch',           name: 'Арка «Завтра»',            sub: 'Две бетонные ладони с солнцем, 12 турникетов и табло-счётчик', insideWall: false, x: 1446, z: 350, owner: 'Директор' },
+  { id: 'station',        name: 'Станция «Выставка»',       sub: 'Конечная монорельса «Стрела», караван-двор, миссия Союза',    insideWall: false, x: 1440, z: 342, owner: 'Союз / Караваны' },
+  { id: 'slum_101',       name: 'Сто первый километр',      sub: 'Трущоба за южной стеной, Котлован, Толкучка, «Яма», клиника Ады', insideWall: false, x: 1462, z: 376, owner: 'Лёха «Гвоздь» / Ада' },
+  { id: 'prospekt',       name: 'Проспект Республик',       sub: 'Аллея 600 м, фонтан «Дружба», трамвайчик, киоск «Правда Завтра»', insideWall: true,  x: 1504, z: 346, owner: 'Директор' },
+  { id: 'spire',          name: 'Шпиль Прогресса',          sub: '60 этажей стали и стекла, шар-обсерватория, часы на 9:47',    insideWall: true,  x: 1525, z: 346, owner: 'Директор' },
+  { id: 'cosmos',         name: 'Казино «Космос»',          sub: 'Ракета 70 м на ферме, бар «Невесомость», бак-хранилище',      insideWall: true,  x: 1502, z: 324, owner: 'Синдикат «Сияние»' },
+  { id: 'aurora',         name: 'Театр-казино «Аврора»',    sub: 'Зал на 800 мест, поворотная сцена, «Секач» и аферы',          insideWall: true,  x: 1542, z: 364, owner: 'Труппа «Карнавальная ночь»' },
+  { id: 'wheel',          name: '«Колесо Обозрения»',       sub: '90-метровое колесо с 36 кабинками-столами и ломбардом',       insideWall: true,  x: 1516, z: 378, owner: 'Семья Баргузиных' },
+  { id: 'automatics',     name: 'Павильон «Автоматика»',    sub: 'Железный ринг боёв роботов и Оружейная палата',               insideWall: true,  x: 1492, z: 368, owner: 'Артель «Золотые Руки»' },
+  { id: 'izobilie',       name: 'Павильон «Изобилие»',      sub: 'Крытый рынок, Сберкасса Выставки, столовая будущего',         insideWall: true,  x: 1494, z: 308, owner: 'Свободный рынок' },
+  { id: 'future_quarter', name: 'Квартал Будущего',         sub: '24 «умных» дома-автомата богатых арендаторов',                insideWall: true,  x: 1546, z: 314, owner: 'Семьи-арендаторы' },
+  { id: 'wonder_park',    name: 'Парк Чудес',               sub: 'Электроипподром, карусель «Спутник», комната смеха, «Комета»', insideWall: true,  x: 1534, z: 384, owner: 'Ося Каплун / Пятаки' },
+  { id: 'health_shop',    name: '«Здоровье» и Подземный цех', sub: 'Спа «Радон-люкс» наверху и 60 должников на конвейере внизу', insideWall: true,  x: 1564, z: 322, owner: 'Директор / Баргузины' },
+  { id: 'depot',          name: 'Технический район и депо', sub: '300 спящих роботов, грузовики-автоматы, узлы пневмопочты',    insideWall: true,  x: 1504, z: 290, owner: 'Директор' },
 ];
 
 export type SpireFloorId = 'vestibule' | 'directorate' | 'hotel_orbita' | 'machine_halls' | 'apt_58' | 'orb_60';
@@ -863,23 +863,23 @@ export const ZAVTRA_ITEMS: Record<string, ItemDef> = {
   zavtra_ticket:       { id: 'zavtra_ticket',       name: 'Билет «Посетитель»',        cat: 'key',    w: 0,   price: 100,  desc: 'Суточный билет на Выставку «Завтра-2077» с латунным номерком камеры хранения.' },
   zavtra_vip_pass:     { id: 'zavtra_vip_pass',     name: '«Почётный посетитель»',     cat: 'key',    w: 0,   price: 2000, desc: 'Месячный пропуск без досмотра оружия, доступ в гостиницу Шпиля и «Орбиту».' },
   press_pass:          { id: 'press_pass',          name: 'Удостоверение «Правда Завтра»', cat: 'key', w: 0,  price: 150,  desc: 'Пропуск корреспондента: бесплатный вход без досмотра и доступ в Дирекцию Шпиля (2–10 эт.).' },
-  gen_pass_1:          { id: 'gen_pass_1',          name: 'Генеральный пропуск №1',    cat: 'key',    w: 0,   price: 0,    desc: '★ Личный пропуск А.С. Лучинского из сейфа квартиры 58. Открывает любую дверь Выставки.' },
-  opening_scissors:    { id: 'opening_scissors',    name: 'Ножницы Открытия',          cat: 'weapon', w: 0.8, price: 1500, desc: '★ Позолоченные ножницы с 60-го этажа Шпиля. Оружие «Торжественное» и трофей на базу.' },
-  luchinsky_tape_item: { id: 'luchinsky_tape_item', name: 'Плёнка «Последний сеанс Лучинского»', cat: 'key', w: 0, price: 0, desc: '★ Восстановленная запись 23.10.2077. Ключ к исходу «Свободное Завтра» в Z14.' },
-  core_947:            { id: 'core_947',            name: 'Ядро памяти «9:47»',        cat: 'key',    w: 0.5, price: 0,    desc: '★ Повреждённый блок памяти «Распорядителя». Позволяет отключить Директора в Z14.' },
-  orbita_ball:         { id: 'orbita_ball',         name: 'Шар рулетки «Орбита»',      cat: 'key',    w: 0.2, price: 800,  desc: '★ Сплавной шар «Космоса» — с магнитным перстнем подталкивает рулетку на соседний сектор.' },
-  guard_uniform:       { id: 'guard_uniform',       name: 'Мундир Гвардейца Шпиля',    cat: 'key',    w: 3.5, price: 1200, desc: '★ Парадная броня с эполетами. Роботы Выставки принимают владельца за своего.' },
-  luchinsky_jacket:    { id: 'luchinsky_jacket',    name: 'Клетчатый пиджак с гвоздикой', cat: 'key',  w: 1.0, price: 600,  desc: '★ Пиджак Лучинского (+10 Красноречие, дресс-код казино, роботы слушают охотнее).' },
-  scarlett_deck:       { id: 'scarlett_deck',       name: 'Меченая колода Скарлетт',   cat: 'key',    w: 0.1, price: 500,  desc: '★ Видно рубашку старших карт в «Секаче». Поимка = пожизненный бан в «Космосе».' },
+  gen_pass_1:          { id: 'gen_pass_1',          name: 'Генеральный пропуск №1',    cat: 'key',    w: 0,   price: 0,    desc: 'Личный пропуск А.С. Лучинского из сейфа квартиры 58. Открывает любую дверь Выставки.' },
+  opening_scissors:    { id: 'opening_scissors',    name: 'Ножницы Открытия',          cat: 'weapon', w: 0.8, price: 1500, desc: 'Позолоченные ножницы с 60-го этажа Шпиля. Оружие «Торжественное» и трофей на базу.' },
+  luchinsky_tape_item: { id: 'luchinsky_tape_item', name: 'Плёнка «Последний сеанс Лучинского»', cat: 'key', w: 0, price: 0, desc: 'Восстановленная запись 23.10.2077. Ключ к исходу «Свободное Завтра» в Z14.' },
+  core_947:            { id: 'core_947',            name: 'Ядро памяти «9:47»',        cat: 'key',    w: 0.5, price: 0,    desc: 'Повреждённый блок памяти «Распорядителя». Позволяет отключить Директора в Z14.' },
+  orbita_ball:         { id: 'orbita_ball',         name: 'Шар рулетки «Орбита»',      cat: 'key',    w: 0.2, price: 800,  desc: 'Сплавной шар «Космоса» — с магнитным перстнем подталкивает рулетку на соседний сектор.' },
+  guard_uniform:       { id: 'guard_uniform',       name: 'Мундир Гвардейца Шпиля',    cat: 'key',    w: 3.5, price: 1200, desc: 'Парадная броня с эполетами. Роботы Выставки принимают владельца за своего.' },
+  luchinsky_jacket:    { id: 'luchinsky_jacket',    name: 'Клетчатый пиджак с гвоздикой', cat: 'key',  w: 1.0, price: 600,  desc: 'Пиджак Лучинского (+10 Красноречие, дресс-код казино, роботы слушают охотнее).' },
+  scarlett_deck:       { id: 'scarlett_deck',       name: 'Меченая колода Скарлетт',   cat: 'key',    w: 0.1, price: 500,  desc: 'Видно рубашку старших карт в «Секаче». Поимка = пожизненный бан в «Космосе».' },
   loaded_dice:         { id: 'loaded_dice',         name: 'Гружёные кости с Толкучки', cat: 'junk',   w: 0.1, price: 120,  desc: 'Смещают бросок в «Зариках» (Проворство 60 — незаметно).' },
-  osya_remote:         { id: 'osya_remote',         name: 'Пульт рысаков Оси Каплуна', cat: 'key',    w: 0.3, price: 400,  desc: '★ Управляет выбранным роботом-рысаком на Электроипподроме (дальность 40 м).' },
+  osya_remote:         { id: 'osya_remote',         name: 'Пульт рысаков Оси Каплуна', cat: 'key',    w: 0.3, price: 400,  desc: 'Управляет выбранным роботом-рысаком на Электроипподроме (дальность 40 м).' },
   ladyga_lube:         { id: 'ladyga_lube',         name: '«Смазка» Ладыги',           cat: 'part',   w: 0.4, price: 220,  desc: 'Разгоняет рысака на Электроипподроме (10% шанс взрыва котла на финише!).' },
-  sun1_report:         { id: 'sun1_report',         name: 'Отчёт о «Солнце-1» («Пусть горит»)', cat: 'key', w: 0, price: 0, desc: '★ Доказывает, что реактор перегреется за 6–9 дней после Открытия, и Скарлетт ждёт этого.' },
-  debt_ledger:         { id: 'debt_ledger',         name: 'Книга должников Баргузиных', cat: 'key',   w: 1.2, price: 0,    desc: '★ Все долговые расписки города. Уничтожение освобождает 300 человек.' },
-  exhibition_charter:  { id: 'exhibition_charter',  name: 'Устав Выставки 2077 (Правило 12)', cat: 'key', w: 0.2, price: 0, desc: '★ «Труд посетителей на Выставке не используется». Заставляет Старшину закрыть Цех.' },
-  mech_bird:           { id: 'mech_bird',           name: 'Механическая птица Лучинского', cat: 'key', w: 0.4, price: 900,  desc: '★ Заводная птица из квартиры 58 — поёт гимн «Утро».' },
-  champagne_2077:      { id: 'champagne_2077',      name: 'Шампанское «Открытие 2077»', cat: 'aid',   w: 1.0, price: 500,  desc: '★ Последняя бутылка Феликса с утра 23 октября 2077.', heal: 40, healTime: 4 },
-  zavtra_guidebook:    { id: 'zavtra_guidebook',    name: 'Путеводитель «Выставка Завтра — 2077»', cat: 'key', w: 0.1, price: 0, desc: '★ Подарок Гида-7 с картой тайников Квартала Будущего.' },
+  sun1_report:         { id: 'sun1_report',         name: 'Отчёт о «Солнце-1» («Пусть горит»)', cat: 'key', w: 0, price: 0, desc: 'Доказывает, что реактор перегреется за 6–9 дней после Открытия, и Скарлетт ждёт этого.' },
+  debt_ledger:         { id: 'debt_ledger',         name: 'Книга должников Баргузиных', cat: 'key',   w: 1.2, price: 0,    desc: 'Все долговые расписки города. Уничтожение освобождает 300 человек.' },
+  exhibition_charter:  { id: 'exhibition_charter',  name: 'Устав Выставки 2077 (Правило 12)', cat: 'key', w: 0.2, price: 0, desc: '«Труд посетителей на Выставке не используется». Заставляет Старшину закрыть Цех.' },
+  mech_bird:           { id: 'mech_bird',           name: 'Механическая птица Лучинского', cat: 'key', w: 0.4, price: 900,  desc: 'Заводная птица из квартиры 58 — поёт гимн «Утро».' },
+  champagne_2077:      { id: 'champagne_2077',      name: 'Шампанское «Открытие 2077»', cat: 'aid',   w: 1.0, price: 500,  desc: 'Последняя бутылка Феликса с утра 23 октября 2077.', heal: 40, healTime: 4 },
+  zavtra_guidebook:    { id: 'zavtra_guidebook',    name: 'Путеводитель «Выставка Завтра — 2077»', cat: 'key', w: 0.1, price: 0, desc: 'Подарок Гида-7 с картой тайников Квартала Будущего.' },
   stone_face_tonic:    { id: 'stone_face_tonic',    name: 'Тоник «Каменное лицо»',     cat: 'aid',    w: 0.2, price: 180,  desc: 'На вечер прячет повадки игрока за столом «Секача».' },
 };
 
@@ -890,7 +890,7 @@ export const ZAVTRA_INTERACT: Interactable[] = [
   { id: 'zavtra_sewer',   name: 'Люк старой канализации → Котлован (Сто первый)',   x: ZAVTRA.sewer[0],       z: ZAVTRA.sewer[1],       r: 3.0, hold: 1.0, stages: SURF_ST, place: true },
   { id: 'zavtra_guide7',  name: 'Справочное бюро · Робот Гид-7 (Экскурсия Z02)',    x: ZAVTRA.guideBooth[0],  z: ZAVTRA.guideBooth[1],  r: 3.0, hold: 0, stages: SURF_ST, place: true },
   { id: 'zavtra_casino',  name: 'Выставочный зал · 4 казино и Сберкасса жетонов',   x: ZAVTRA.plazaCasino[0], z: ZAVTRA.plazaCasino[1], r: 3.2, hold: 0, stages: SURF_ST, place: true },
-  { id: 'zavtra_spire',   name: 'Терминал Шпиля Прогресса · Директор и Z12–Z14',    x: 1058.5,                 z: 146.5,                  r: 3.0, hold: 0, stages: SURF_ST, place: true },
+  { id: 'zavtra_spire',   name: 'Терминал Шпиля Прогресса · Директор и Z12–Z14',    x: 1448.5,                 z: 346.5,                  r: 3.0, hold: 0, stages: SURF_ST, place: true },
 ];
 
 /** Снимок состояния города «Завтра» и всех 4 казино для конкретного игрока (сервер → клиент) */

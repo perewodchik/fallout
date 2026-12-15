@@ -15,20 +15,23 @@ function setBinds(b: Binds) { binds = b; table = remapTable(b); localStorage.set
 /** Повесить действие на клавишу; занятая клавиша меняется местами — вернёт, с каким действием */
 export function rebindKey(id: string, code: string): string | null { const r = rebindPure(binds, id, code); setBinds(r.binds); return r.swapped; }
 export const resetKeys = () => setBinds(defaultBinds());
+/** Родной код нажатой клавиши — для окон, которые слушают клавиатуру сами (обыск, браслет, взлом) */
+export const nativeCode = (e: KeyboardEvent) => remapCode(table, e.code);
 /** Подпись клавиши действия по родному коду (KeyE → то, что игрок назначил на «Действие») */
 export const kb = (nativeCode: string) => { const a = KEY_ACTIONS.find(x => x.code === nativeCode); return keyLabel(a ? binds[a.id] : nativeCode); };
 
 /** Почему мышь отпущена: panel — игра сама открыла окно (вернём захват, когда окно закроется), esc — игрок нажал Esc, away — ушли из окна */
-export const release = { reason: 'esc' as 'esc' | 'panel' | 'away', at: 0 };
-let byGame = -1e9;
+export const release = { reason: 'esc' as 'esc' | 'panel' | 'away' };
+let byGame = false;
 const exitLock = document.exitPointerLock?.bind(document);
-if (exitLock) document.exitPointerLock = () => { byGame = performance.now(); exitLock(); };
+if (exitLock) document.exitPointerLock = () => { if (document.pointerLockElement) byGame = true; exitLock(); };
 /** Окно открыто из меню паузы — после него вернуться в игру, а не в паузу */
-export const markPanel = () => { release.reason = 'panel'; release.at = performance.now(); };
+export const markPanel = () => { release.reason = 'panel'; };
 document.addEventListener('pointerlockchange', () => {
   if (document.pointerLockElement) return;
-  release.at = performance.now();
-  release.reason = release.at - byGame < 600 ? 'panel' : document.hasFocus() && document.visibilityState === 'visible' ? 'esc' : 'away';
+  mouse.fire = mouse.aim = false;   // иначе «нажал — держит» оставляет прицел включённым после окна
+  release.reason = byGame ? 'panel' : document.hasFocus() && document.visibilityState === 'visible' ? 'esc' : 'away';
+  byGame = false;
 });
 /** Захватить мышь снова. Браузер может отказать (нужен щелчок) — тогда игрок увидит плашку «Щёлкните, чтобы продолжить». */
 export function relock(): Promise<boolean> {

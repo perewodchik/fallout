@@ -30,8 +30,8 @@ function landAt(x: number, z: number) {
   const cx = Math.max(SURF.x0, Math.min(SURF.x1 - 0.01, x)), cz = Math.max(SURF.z0, Math.min(SURF.z1 - 0.01, z)), out = Math.hypot(x - cx, z - cz);
   return out <= 0.02 ? terrainAt(cx, cz) : terrainAt(cx, cz) * (1 - sst(out, 0, 34)) + outer(x, z, out);
 }
-/** Карта дорог: R — асфальт, G — колея грунтовки, B — разметка; 4 точки на метр */
-const MAP = { x0: SURF.x0 - PAD, z0: RIVER.z1 - 4, w: SURF.x1 - SURF.x0 + PAD * 2, d: SURF.z1 - RIVER.z1 + PAD + 4, k: LOW ? 2 : 4 };
+/** Карта дорог: R — асфальт, G — колея грунтовки, B — разметка; 3 точки на метр */
+const MAP = { x0: SURF.x0 - PAD, z0: RIVER.z1 - 4, w: SURF.x1 - SURF.x0 + PAD * 2, d: SURF.z1 - RIVER.z1 + PAD + 4, k: LOW ? 2 : 3 };
 function roadMap() {
   const W = MAP.w * MAP.k, H = MAP.d * MAP.k, rnd = wildRng(5);
   const layer = (f: (g: CanvasRenderingContext2D) => void) => { const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true })!; g.scale(MAP.k, MAP.k); g.translate(-MAP.x0, -MAP.z0); g.lineJoin = 'round'; g.strokeStyle = g.fillStyle = '#fff'; f(g); return g.getImageData(0, 0, W, H).data; };
@@ -122,7 +122,7 @@ function Land() {
     }
     // дальние холмы: под ближней сеткой опущены, чтобы не просвечивали в ложбинах
     const far = (x: number, z: number) => { const out = Math.hypot(Math.max(0, SURF.x0 - x, x - SURF.x1), Math.max(0, SURF.z0 - z, z - SURF.z1)), y = out > 0 ? landAt(x, z) : outer(x, z, 0); return y - (z > RIVER.z1 + 4 && out < PAD - 4 ? 5 : 0); };
-    add(landGeo(SURF.cx - 900, SURF.cz - 900, 180, 180, 10, far));
+    add(landGeo(SURF.cx - 1100, SURF.cz - 1100, 220, 220, 10, far));
     // берега: мелкая сетка с неровной кромкой, уходит под воду
     const bank = (x: number, z: number, north: boolean) => { const out = Math.max(0, SURF.x0 - x, x - SURF.x1), y = bankY(x, north ? z - RIVER.z0 : RIVER.z1 - z, north); return out > 0 ? y + (landAt(x, z) - y) * sst(out, 0, 18) : y; };
     for (let x = SURF.x0 - PAD; x < SURF.x1 + PAD; x += 48) { const n = Math.min(48, SURF.x1 + PAD - x); add(landGeo(x, RIVER.z1 - 26, n, 26, 1, (a, b) => bank(a, b, false))); add(landGeo(x, SURF.z0 - 2, n, 36, 1, (a, b) => bank(a, b, true))); }

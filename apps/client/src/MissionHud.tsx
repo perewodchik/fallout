@@ -1,7 +1,7 @@
 // HUD миссии: цель стадии, подсказка взаимодействия (удержание E), субтитры, диалог с выбором реплик, экран итогов.
 import { PIECES } from '@db/shared';
 import { useEffect, useRef, useState } from 'react';
-import { m00Step, m00Goal, INTERACT, STAGES, DIALOGS, DOOR_WAVES, PS, ES, S, CH1_LAST, EVENTS, JOBS, STAT_KEYS, CONTAINERS, ROOM_LOCKERS, ROOM_PIPS, LOOT_RADIUS, HACK_TRIES, skillValue, hackDump, type Interactable, type StatKey }  from '@db/shared';
+import { chapter2Goal, m00Step, m00Goal, INTERACT, STAGES, DIALOGS, DOOR_WAVES, PS, ES, S, CH1_LAST, EVENTS, JOBS, STAT_KEYS, CONTAINERS, ROOM_LOCKERS, ROOM_PIPS, LOOT_RADIUS, HACK_TRIES, skillValue, hackDump, type Interactable, type StatKey }  from '@db/shared';
 import { useMemo } from 'react';
 import { Lockpick } from './Lockpick';
 import { useUI } from './store';
@@ -103,7 +103,9 @@ interface Line { id: number; who: string; text: string; at: number }
 let lineId = 0;
 
 /** Текущая цель (как в блоке «Цель» на экране) — нужна и паузе */
-export const objectiveNow = () => (net.quest.stage === S.alarm && m00Goal(net.quest.flags)) || STAGES[Math.min(net.quest.stage, STAGES.length - 1)];
+/** Цель второй главы: одно место для экрана, браслета, паузы, компаса и карты */
+export const goal2 = () => chapter2Goal(net.quest.stage, { flags: net.quest.flags, tapes: net.legends.tapes.found, aired: !!net.legends.flags.l10_ending, x: net.me.x, z: net.me.z });
+export const objectiveNow = () => (net.quest.stage === S.alarm && m00Goal(net.quest.flags)) || goal2() || STAGES[Math.min(net.quest.stage, STAGES.length - 1)];
 /** Первая буква — строчная, имена внутри не трогаем */
 const low = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
 export function MissionHud() {
@@ -128,7 +130,7 @@ export function MissionHud() {
   const line = net.dlg.node ? DIALOGS[net.dlg.npc ?? 'hvat']?.[net.dlg.node] : null, said = useRef<unknown>(null);
   useEffect(() => { if (line) { said.current = line; void speak(line.who, line.text); } else if (said.current) { said.current = null; hush(); } }, [line]);
   const at = net.quest.stage + (net.quest.flags.m00 ? Object.keys(net.quest.flags).filter(k => k.startsWith('m00')).length / 100 : 0);
-  const seen = useRef({ stage: -1, at: 0 }); if (seen.current.stage !== at) seen.current = { stage: at, at: performance.now() };
+  const seen = useRef({ key: '', at: 0 }), goalKey = `${at} ${goal2()?.id ?? ''}`; if (seen.current.key !== goalKey) seen.current = { key: goalKey, at: performance.now() };
   const step = net.quest.stage === S.alarm ? m00Step(net.quest.flags) : null;
   const q = net.quest, st = objectiveNow(), now = performance.now();
   const it = nearInteract();
@@ -145,7 +147,7 @@ export function MissionHud() {
         <div className="objective">
           <b className="new" key={st.id}>{st.title.toUpperCase()}</b>
           <span>{q.stage === S.door && q.flags.unlocked ? 'Держите рычаг у двери (E), остальные — прикрывайте' : st.goal}</span>
-          {q.stage === S.rooms && roomTasks().map(t => <em key={t.id} className={`task${t.done ? ' ok' : ''}`}>{t.done ? '☑' : '☐'} {t.text}</em>)}
+          {q.stage === S.rooms && roomTasks().map(t => <em key={t.id} className={`task${t.done ? ' ok' : ''}`}>{t.done ? '✓' : '·'} {t.text}</em>)}
           {st.hint && now - seen.current.at < 25000 && <em>{st.hint}</em>}
           {q.stage === S.door && <div className="doorbar"><b style={{ width: `${net.door * 100}%` }} />{DOOR_WAVES.map(w => <i key={w} style={{ left: `${w * 100}%` }} />)}<span>Гермодверь {Math.round(net.door * 100)}%</span></div>}
           {q.wipe > 0 && <em>Попыток с чекпоинта: {q.wipe}</em>}

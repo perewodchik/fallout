@@ -19,6 +19,7 @@ import { Points } from './Points';
 import { HomesInteriors3D } from './HomesInteriors';
 import { Arsenal } from './Arsenal';
 import { UnionElevator3D } from './UnionElevator';
+import { Spots } from './Spots';
 import { UnionYard } from './UnionYard';
 import { ZavtraHorizon3D } from './ZavtraCity';
 import { VaultsSurface3D } from './VaultsExtra';
@@ -298,7 +299,7 @@ function Gates() {
   return (
     <>
       {/* Сухой Ключ: указатель у въезда с востока */}
-      <group position={[366, 0, 377.5]}>
+      <group position={[366, 0, 547.5]}>
         {[-1, 1].map(s => <mesh key={s} position={[0, 1.4, s * 1.6]} material={MAT.planks()} castShadow><boxGeometry args={[0.14, 2.8, 0.14]} /></mesh>)}
         <Sign text="СУХОЙ КЛЮЧ" sub="живём тихо · не воруй" pos={[0.08, 2.4, 0]} rot={Math.PI / 2} w={3.6} color="#2a1a0a" bg="#d8c9a0" />
       </group>
@@ -317,17 +318,17 @@ function Gates() {
         {[-1, 1].map(s => <mesh key={`l${s}`} position={[i ? 0.3 : -0.3, 4.2, s * 3.6]} material={GLOW}><sphereGeometry args={[0.12, 8, 6]} /></mesh>)}
       </group>)}
       {/* вывески построек и прилавков */}
-      <Sign text="ШЕСТЕРЁНКА" sub="бар · ночлег" pos={[965, 2.9, 71.3]} rot={Math.PI} w={3.6} color="#e8b83a" />
-      <Sign text="МЕДПУНКТ" pos={[930, 2.5, 71.8]} rot={Math.PI} w={2.4} color="#b8322a" bg="#e8e0d0" />
-      <Sign text="ГОЛОВА" sub="приём по делу" pos={[992, 2.6, 75.8]} rot={Math.PI} w={2.2} color="#1b3a73" bg="#e8dcc0" />
-      <Sign text="РЕМОНТ" pos={[925, 2.2, 52.9]} w={1.8} />
-      <Sign text="СТАРЬЁ" pos={[940, 2.2, 52.9]} w={1.8} />
-      <Sign text="ПРИПАСЫ" pos={[955, 2.2, 52.9]} w={1.8} />
-      <Sign text="ОВОЩИ · ВОДА" pos={[352, 2.2, 377.2]} w={2.2} color="#2a1a0a" bg="#d8c9a0" />
-      <Sign text="ИЗБА СТАРОСТЫ" pos={[335, 2.7, 389.8]} rot={Math.PI} w={2.4} color="#2a1a0a" bg="#d8c9a0" />
-      <Sign text="МЁД" sub="Хутор Ефима" pos={[984.4, 1.9, 530]} rot={-Math.PI / 2} w={1.8} color="#2a1a0a" bg="#e8c860" />
-      <Sign text="ТИХАЯ ГАВАНЬ" sub="стучи, не входи" pos={[820, 2.2, 317]} rot={Math.PI} w={3} color="#4a8a8a" bg="rgba(14,20,20,.92)" />
-      <Sign text="ПРОЕЗД — 20 КРЫШЕК" sub="Застава Хмыря" pos={[828.6, 2.4, 48]} rot={-Math.PI / 2} w={3.4} color="#e85a2a" bg="rgba(20,10,6,.95)" />
+      <Sign text="ШЕСТЕРЁНКА" sub="бар · ночлег" pos={[1337, 2.9, 71.3]} rot={Math.PI} w={3.6} color="#e8b83a" />
+      <Sign text="МЕДПУНКТ" pos={[1302, 2.5, 71.8]} rot={Math.PI} w={2.4} color="#b8322a" bg="#e8e0d0" />
+      <Sign text="ГОЛОВА" sub="приём по делу" pos={[1364, 2.6, 75.8]} rot={Math.PI} w={2.2} color="#1b3a73" bg="#e8dcc0" />
+      <Sign text="РЕМОНТ" pos={[1297, 2.2, 52.9]} w={1.8} />
+      <Sign text="СТАРЬЁ" pos={[1312, 2.2, 52.9]} w={1.8} />
+      <Sign text="ПРИПАСЫ" pos={[1327, 2.2, 52.9]} w={1.8} />
+      <Sign text="ОВОЩИ · ВОДА" pos={[352, 2.2, 547.2]} w={2.2} color="#2a1a0a" bg="#d8c9a0" />
+      <Sign text="ИЗБА СТАРОСТЫ" pos={[335, 2.7, 559.8]} rot={Math.PI} w={2.4} color="#2a1a0a" bg="#d8c9a0" />
+      <Sign text="МЁД" sub="Хутор Ефима" pos={[1284.4, 1.9, 598]} rot={-Math.PI / 2} w={1.8} color="#2a1a0a" bg="#e8c860" />
+      <Sign text="ТИХАЯ ГАВАНЬ" sub="стучи, не входи" pos={[1010, 2.2, 237]} rot={Math.PI} w={3} color="#4a8a8a" bg="rgba(14,20,20,.92)" />
+      <Sign text="ПРОЕЗД — 20 КРЫШЕК" sub="Застава Хмыря" pos={[1050.6, 2.4, 48]} rot={-Math.PI / 2} w={3.4} color="#e85a2a" bg="rgba(20,10,6,.95)" />
     </>
   );
 }
@@ -337,28 +338,28 @@ function Props() {
   const L = useMemo(() => {
     const r = rng(19), around = (x: number, z: number, n: number, rad: number): P[] => Array.from({ length: n }, () => [x + (r() - 0.5) * rad, z + (r() - 0.5) * rad, r() * 6.3, 0.9 + r() * 0.2]);
     return {
-      barrels: [[330, 365.5, 0, 1], [286, 373.5, 0, 1], [921, 49, 0, 1], [958, 49.5, 0.6, 1], [980, 46, 0, 1], [1004, 55, 0, 1], [348, -24, 0, 1], [330, 23, 0, 1], [836, 46, 0, 1], [989, 269, 0, 1], [833, 318, 0, 1]] as P[],
-      fireBarrels: [[330, 0, 0, 1], [950, 66, 0, 1], [815, 334, 0, 1]] as P[],
-      crates: [...around(342, 12, 3, 4), ...around(970, 44, 3, 3), [282, 372, 0.3, 1], [990, 262, 0.2, 1], [1016, 242, 1, 1]] as P[],
-      milCrates: [[346, -11, 0.4, 1], [320, 6, 1.1, 1], [845, 40, 0.3, 1], [993, 260, 0.2, 1]] as P[],
-      jerry: [[343.6, 10, 0, 1], [921.6, 53.6, 0, 1], [837, 50, 0.4, 1], [829, 331, 0, 1]] as P[],
-      generators: [[971, 67, Math.PI / 2, 1], [356, 26, 0, 1], [1002, 270, 0, 1]] as P[],
-      propane: [[928, 54, 0, 1], [994, 86, 0, 1]] as P[],
-      tables: [[961, 81, 0, 1], [969, 81, 0, 1], [327, 386, 0.3, 1]] as P[],
-      picnic: [[814, 335, 0.5, 1]] as P[],
-      stools: [[963, 75.8, 0, 1], [966, 75.8, 0, 1], [968.5, 75.8, 0, 1]] as P[],
-      shelves: [[971, 80.4, Math.PI, 1], [927, 79.6, Math.PI, 1], [938, 79.6, Math.PI, 1]] as P[],
-      medical: [[932, 79.6, 0, 1], [928, 74, 0, 1]] as P[],
-      radio: [[994, 83.6, Math.PI, 1], [303, 4, 0, 1]] as P[],
-      lamps: [[331, 381, 0, 1], [936, 56.6, 0, 1], [976, 63.4, Math.PI, 1], [924, 66, 0, 1]] as P[],
-      sofa: [[308.5, 4.5, -Math.PI / 2, 1], [818, 337, 0.4, 1]] as P[],
-      armchair: [[990, 83, Math.PI, 1], [306, -4, -Math.PI / 2 + 0.3, 1]] as P[],
-      cabinets: [[988, 76.8, 0, 1], [339, 397.2, Math.PI, 1]] as P[],
-      rims: [...around(316, -2, 4, 8), ...around(988, 40, 4, 8)] as P[],
-      deadTrees: [[290, 390, 0.4, 1.2], [362, 410, 1.4, 1], [839, 310, 2.2, 1.1], [1008, 510, 0.2, 1.1], [980, 550, 3, 1]] as P[],
-      boulders: [[851, 30, 0.4, 1.4], [866, 68, 1, 1.1], [1060, 160, 2.1, 1.5], [974, 230, 1.4, 1.6]] as P[],
-      carts: [[952, 66, 0.6, 1], [845, 50, 1.2, 1]] as P[],
-      boxes: [...around(942, 55, 4, 3), ...around(823, 332, 3, 5)] as P[],
+      barrels: [[330, 535.5, 0, 1], [286, 543.5, 0, 1], [1293, 49, 0, 1], [1330, 49.5, 0.6, 1], [1352, 46, 0, 1], [1376, 55, 0, 1], [348, -24, 0, 1], [330, 23, 0, 1], [1058, 46, 0, 1], [1245, 319, 0, 1], [1023, 238, 0, 1]] as P[],
+      fireBarrels: [[330, 0, 0, 1], [1322, 66, 0, 1], [1005, 254, 0, 1]] as P[],
+      crates: [...around(342, 12, 3, 4), ...around(1342, 44, 3, 3), [282, 542, 0.3, 1], [1246, 312, 0.2, 1], [1272, 292, 1, 1]] as P[],
+      milCrates: [[346, -11, 0.4, 1], [320, 6, 1.1, 1], [1067, 40, 0.3, 1], [1249, 310, 0.2, 1]] as P[],
+      jerry: [[343.6, 10, 0, 1], [1293.6, 53.6, 0, 1], [1059, 50, 0.4, 1], [1019, 251, 0, 1]] as P[],
+      generators: [[1343, 67, Math.PI / 2, 1], [356, 26, 0, 1], [1258, 320, 0, 1]] as P[],
+      propane: [[1300, 54, 0, 1], [1366, 86, 0, 1]] as P[],
+      tables: [[1333, 81, 0, 1], [1341, 81, 0, 1], [327, 556, 0.3, 1]] as P[],
+      picnic: [[1004, 255, 0.5, 1]] as P[],
+      stools: [[1335, 75.8, 0, 1], [1338, 75.8, 0, 1], [1340.5, 75.8, 0, 1]] as P[],
+      shelves: [[1343, 80.4, Math.PI, 1], [1299, 79.6, Math.PI, 1], [1310, 79.6, Math.PI, 1]] as P[],
+      medical: [[1304, 79.6, 0, 1], [1300, 74, 0, 1]] as P[],
+      radio: [[1366, 83.6, Math.PI, 1], [303, 4, 0, 1]] as P[],
+      lamps: [[331, 551, 0, 1], [1308, 56.6, 0, 1], [1348, 63.4, Math.PI, 1], [1296, 66, 0, 1]] as P[],
+      sofa: [[308.5, 4.5, -Math.PI / 2, 1], [1008, 257, 0.4, 1]] as P[],
+      armchair: [[1362, 83, Math.PI, 1], [306, -4, -Math.PI / 2 + 0.3, 1]] as P[],
+      cabinets: [[1360, 76.8, 0, 1], [339, 567.2, Math.PI, 1]] as P[],
+      rims: [...around(316, -2, 4, 8), ...around(1360, 40, 4, 8)] as P[],
+      deadTrees: [[290, 560, 0.4, 1.2], [362, 580, 1.4, 1], [1029, 230, 2.2, 1.1], [1308, 578, 0.2, 1.1], [1280, 618, 3, 1]] as P[],
+      boulders: [[851, 30, 0.4, 1.4], [866, 68, 1, 1.1], [1450, 360, 2.1, 1.5], [1230, 280, 1.4, 1.6]] as P[],
+      carts: [[1324, 66, 0.6, 1], [1067, 50, 1.2, 1]] as P[],
+      boxes: [...around(1314, 55, 4, 3), ...around(1013, 252, 3, 5)] as P[],
     };
   }, []);
   return (
@@ -405,7 +406,7 @@ function FireGlow({ list }: { list: P[] }) {
 function Fields() {
   const { soil, sprouts } = useMemo(() => {
     const rows: THREE.Matrix4[] = [], sp: THREE.Matrix4[] = [], r = rng(3);
-    for (let z = 407; z < 420; z += 2.2) {
+    for (let z = 577; z < 590; z += 2.2) {
       rows.push(new THREE.Matrix4().compose(new THREE.Vector3(330, 0.08, z), new THREE.Quaternion(), new THREE.Vector3(54, 0.16, 1.1)));
       for (let x = 305; x < 356; x += 1.3 + r()) sp.push(new THREE.Matrix4().compose(new THREE.Vector3(x, 0.3, z + (r() - 0.5) * 0.3), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, r() * 6, 0)), new THREE.Vector3(1, 0.6 + r() * 0.8, 1)));
     }
@@ -425,6 +426,7 @@ export function Places() {
       <Wrecks />
       {PLACE_BOXES.map((b, i) => inFort(b) || b.kind === 'prop' ? null : <PBox key={i} b={b} i={i} />)}
       <Arsenal />
+      <Spots />
       <Points />
       <Roofs />
       <Gates />

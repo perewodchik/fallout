@@ -29,7 +29,7 @@ const free = (x: number, z: number) => !WORLD.boxes.some(w => w.kind !== 'bound'
 const grids = new Map<number, { x0: number; nx: number; nz: number; ok: Uint8Array }>();
 function grid(tier: number) {
   let g = grids.get(tier); if (g) return g;
-  const x0 = tier === 1 ? 1099 : tier === 2 ? 1205 : 1300, x1 = tier === 1 ? 1205 : tier === 2 ? 1300 : 1350;
+  const x0 = tier === 1 ? 1509 : tier === 2 ? 1615 : 1710, x1 = tier === 1 ? 1615 : tier === 2 ? 1710 : 1760;
   const nx = Math.ceil((x1 - x0) / CELL), nz = Math.ceil((GZ1 - GZ0) / CELL), ok = new Uint8Array(nx * nz);
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) ok[j * nx + i] = free(x0 + (i + 0.5) * CELL, GZ0 + (j + 0.5) * CELL) ? 1 : 0;
   g = { x0, nx, nz, ok }; grids.set(tier, g); return g;

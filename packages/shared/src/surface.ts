@@ -3,6 +3,7 @@
 // Здесь только геометрия столкновений и точки; вид — apps/client/src/Surface.tsx. Описание — docs/locations/rustford.md, docs/missions/m02-first-light.md
 import type { Box, BoxKind } from './world.ts';
 import { HUTS, PLACE_BOXES, PLACE_REGIONS } from './places.ts';
+import { BARGES, RUST_BOXES, RUST_REGIONS } from './rustford.ts';
 import { HILLS_BOXES } from './hills.ts';
 import { SCHOOL, SCHOOL_BOXES } from './legends/school.ts';
 import { ELEVATOR } from './legends/union.ts';
@@ -10,13 +11,13 @@ import { ELEVATOR } from './legends/union.ts';
 const W = (x: number, z: number, w: number, d: number, kind: BoxKind = 'ruin', h = 3.2): Box => ({ x, z, w, d, h, kind });
 
 /** Границы долины: дальше — холмы (декор) */
-export const SURF = { x0: 262, x1: 1070, z0: -158, z1: 700, cx: 666, cz: 271 };
+export const SURF = { x0: 262, x1: 1480, z0: -158, z1: 980, cx: 871, cz: 411 };
 /** Выход из пещеры (юг долины) — точки появления отряда, лицом на север */
 export const SURF_SPAWN: [number, number][] = [[498.6, 158], [501.4, 158], [498.6, 160.4], [501.4, 160.4]];
 /** Обзорная площадка над долиной: здесь браслет находит карту */
 export const OVERLOOK: [number, number] = [500, 138];
 /** Шоссе №7 — ломаная (для вида и случайных событий «на дороге») */
-export const ROAD: [number, number][] = [[600, 700], [592, 610], [584, 520], [572, 430], [556, 340], [545, 270], [534, 205], [525, 162], [516, 130], [513, 95], [508, 40], [503, -20], [500, -62]];
+export const ROAD: [number, number][] = [[760, 980], [728, 900], [690, 800], [642, 700], [604, 610], [584, 520], [572, 430], [556, 340], [545, 270], [534, 205], [525, 162], [516, 130], [513, 95], [508, 40], [503, -20], [500, -62]];
 /** Ближайшая точка шоссе и расстояние до него */
 export function roadDist(x: number, z: number): number {
   let best = Infinity;
@@ -59,7 +60,7 @@ function house(h: House): Box[] {
 /** Река Медянка (непроходима, по ней не пройти — только мост и баржи) и хаб на мосту */
 export const RIVER = { z0: -150, z1: -66 };
 export const DECK = { x0: 492, x1: 508 };                                 // настил моста
-export const BARGES = [{ x0: 476, x1: 488, z0: -130, z1: -100, gz: -110 }, { x0: 512, x1: 524, z0: -130, z1: -100, gz: -112 }];   // gz — трап на баржу
+export { BARGES } from './rustford.ts';
 const water = (x0: number, x1: number, z0: number, z1: number): Box => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, h: 1.2, kind: 'water' });
 function river(): Box[] {
   const { z0, z1 } = RIVER, [bw, be] = BARGES, g = 2;
@@ -110,8 +111,7 @@ export const SURFACE_BOXES: Box[] = [
   W(493.8, -76, 1, 2.8, 'stall', 0.95), W(493.8, -90, 1, 2.8, 'stall', 0.95),             // прилавки: Гриша, Тимофей
   W(506.2, -80, 1, 2.8, 'stall', 0.95), W(506.2, -94, 1, 2.8, 'stall', 0.95),             // Бабка Фая, Жора
   W(506.6, -104, 1.2, 2.4, 'bench', 0.95),                                                // верстак
-  W(482, -124, 5, 4, 'shack', 2.8), W(482, -104.5, 4, 3, 'shack', 2.8),                  // западная баржа: ночлежка, шерифская
-  W(518, -126, 5, 4, 'shack', 2.8), W(521, -103, 4, 3.4, 'shack', 2.8),                  // восточная баржа: склад, мэрия-кран
+  ...RUST_BOXES,                                                                          // баржи: каюты, обстановка, палубный груз
   // салун: стены с дверью на юг, стойка и стол «Девятки»
   W(500, SALOON.z0, 14.4, 0.4), W(SALOON.x0, -138, 0.4, 16), W(SALOON.x1, -138, 0.4, 16), W(495.8, SALOON.z1, 5.6, 0.4), W(504.2, SALOON.z1, 5.6, 0.4),
   W(500, -143.2, 6, 0.8, 'desk', 1.1), W(496, -136, 1.6, 1.6, 'desk', 0.8), W(504.5, -136, 1.4, 1.4, 'desk', 0.8),
@@ -123,6 +123,7 @@ export const SURFACE_REGIONS = [
   ...HOUSES.map(h => ({ id: `house${h.n}`, x0: h.x - HOUSE_HALF, x1: h.x + HOUSE_HALF, z0: h.z - HOUSE_HALF, z1: h.z + HOUSE_HALF,
     door: [h.x, h.door === 'n' ? h.z - HOUSE_HALF : h.z + HOUSE_HALF] as [number, number], out: [0, h.door === 'n' ? -1 : 1] as [number, number] })),
   { id: 'saloon', x0: SALOON.x0, x1: SALOON.x1, z0: SALOON.z0, z1: SALOON.z1, door: [500, SALOON.z1] as [number, number], out: [0, 1] as [number, number] },
+  ...RUST_REGIONS,
   // избы и дворы мест пустоши; дворы (open) — для пути ИИ, от бури не спасают
   ...PLACE_REGIONS,
 ] as { id: string; x0: number; x1: number; z0: number; z1: number; door?: [number, number]; out?: [number, number]; open?: boolean }[];

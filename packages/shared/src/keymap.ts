@@ -25,6 +25,7 @@ export const KEY_ACTIONS: KeyAction[] = [
   { id: 'lootall', group: 'act', code: 'KeyZ', label: 'Взять всё из ящика', hint: 'не открывая; в стройке — отменить' },
   { id: 'suitout', group: 'act', code: 'KeyJ', label: 'Выйти из силовой брони' },
   { id: 'build', group: 'act', code: 'KeyB', label: 'Стройка на базе' },
+  { id: 'mat', group: 'act', code: 'KeyT', label: 'Материал в стройке' },
   { id: 'view', group: 'act', code: 'KeyV', label: 'Вид от 1-го или 3-го лица' },
   { id: 'pip', group: 'pip', code: 'Tab', label: 'Браслет «Пульс-3»' },
   { id: 'radio', group: 'pip', code: 'KeyN', label: 'Радио' },
@@ -44,7 +45,12 @@ export function cleanBinds(raw: unknown): Binds {
   const b = defaultBinds();
   const src = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
   for (const a of KEY_ACTIONS) { const c = src[a.id]; if (typeof c === 'string' && c && !RESERVED.test(c)) b[a.id] = c; }
-  // повтор после чистки (свой код совпал с чужим родным): вернуть всё по умолчанию надёжнее, чем угадывать
+  // действие без сохранённой клавиши (появилось в новой версии), а его родную уже заняли: берёт родную клавишу занявшего.
+  // Иначе каждое новое действие в игре сбрасывало бы все клавиши игрока
+  for (const a of KEY_ACTIONS) {
+    if (typeof src[a.id] === 'string') continue;
+    for (let i = 0; i < KEY_ACTIONS.length; i++) { const o = KEY_ACTIONS.find(x => x.id !== a.id && b[x.id] === b[a.id]); if (!o) break; b[a.id] = o.code; }
+  }
   const seen = new Set<string>(); for (const a of KEY_ACTIONS) { if (seen.has(b[a.id])) return defaultBinds(); seen.add(b[a.id]); }
   return b;
 }
@@ -69,7 +75,7 @@ export const remapCode = (t: Map<string, string>, code: string) => t.has(code) ?
 
 const NAMES: Record<string, string> = {
   Space: 'Пробел', ShiftLeft: 'Shift', ShiftRight: 'Правый Shift', ControlLeft: 'Ctrl', ControlRight: 'Правый Ctrl', AltLeft: 'Alt', AltRight: 'Правый Alt',
-  Tab: 'Tab', Enter: 'Enter', Backspace: '⌫', CapsLock: 'Caps', Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']',
+  Tab: 'Tab', Enter: 'Enter', Backspace: 'Bksp', CapsLock: 'Caps', Backquote: '`', Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']',
   Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→',
   Escape: 'Esc', Delete: 'Del', Insert: 'Ins', Home: 'Home', End: 'End', PageUp: 'PgUp', PageDown: 'PgDn',
 };

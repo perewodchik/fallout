@@ -197,7 +197,7 @@ function Skills({ profile, onChange }: { profile: Profile; onChange: (p: Profile
   return <>
     <h3>НАВЫКИ · профильные {profile.tags.length}/{TAGS}</h3>
     {SKILLS.map(([n, a]) => { const on = profile.tags.includes(n); return (
-      <div key={n} className={`skill${on ? ' tag2' : ''}`} onClick={() => toggle(n)}><span>{on ? '★ ' : ''}{n}<em>{a}</em></span><span>{skillValue(profile, n)}</span></div>); })}
+      <div key={n} className={`skill${on ? ' tag2' : ''}`} onClick={() => toggle(n)}><span>{on ? '• ' : ''}{n}<em>{a}</em></span><span>{skillValue(profile, n)}</span></div>); })}
     <div className="statdesc">Профильный навык +15. Проверки в диалогах берутся у лучшего из вас двоих рядом — договоритесь о ролях.</div>
   </>;
 }
@@ -211,7 +211,7 @@ function Gost({ profile, onApply }: { profile: Profile; onApply: (tags: string[]
   }, [done]);
   if (done) return <>
     <h3>РЕЗУЛЬТАТ Г.О.С.Т.</h3>
-    {rec.map((n, k) => <div key={n} className="skill tag2"><span>★ {n}<em>{k === 0 ? 'ведущий' : 'рекомендован'}</em></span><span>{skillValue({ ...profile, tags: rec }, n)}</span></div>)}
+    {rec.map((n, k) => <div key={n} className="skill tag2"><span>{n}<em>{k === 0 ? 'ведущий' : 'рекомендован'}</em></span><span>{skillValue({ ...profile, tags: rec }, n)}</span></div>)}
     <div className="statdesc"><b>{GOST_TEACHER}:</b> «{gostVerdict(rec[0])}»</div>
     <div className="row2 pad"><button className="btn primary" onClick={() => onApply(rec)}>ПРИНЯТЬ НАВЫКИ</button><button className="btn" onClick={() => setAns([])}>ЗАНОВО</button></div>
   </>;

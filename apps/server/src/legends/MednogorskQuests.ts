@@ -336,6 +336,10 @@ export class MednogorskController {
       this.l02TurnDish(p, msg.axis, Number(msg.delta) || 0);
       return true;
     }
+    if (act === 'l02_dish_set' && (msg.axis === 'az' || msg.axis === 'el') && Number.isFinite(msg.value)) {
+      this.l02SetDish(msg.axis, Number(msg.value), msg.done === true);
+      return true;
+    }
     if (act === 'l02_reply' && (msg.kind === 'zotov_tape' || msg.kind === 'voices' || msg.kind === 'custom')) {
       this.l02SendReply(p, msg.kind, typeof msg.text === 'string' ? msg.text : '');
       return true;
@@ -532,6 +536,24 @@ export class MednogorskController {
     this.room.saveAll();
   }
 
+  /** Ползунок на пульте: точный градус. Захват проверяем, когда ручку отпустили, а не пока её ведут мимо */
+  private l02SetDish(axis: 'az' | 'el', value: number, done: boolean) {
+    if (this.l02Locked) return;
+    if (axis === 'az') this.l02Az = Math.max(0, Math.min(359, Math.round(value)));
+    else this.l02El = Math.max(5, Math.min(85, Math.round(value)));
+    this.l02DesyncWarn = false;
+    if (done) this.l02TryLock();
+    this.sync();
+    if (done) this.room.saveAll();
+  }
+  private l02TryLock() {
+    if (this.l02Locked || !isDishLocked(this.l02Az, this.l02El)) return;
+    this.l02Locked = true;
+    this.leg.set('oko_restored', true);
+    this.say('Радиотелескоп «Око»', `Захват сигнала на ${OKO_FREQ}! Тарелка выведена в небо (${this.l02Az}° / ${this.l02El}°). Выберите ответ на пульте.`);
+    this.room.giveXp(250, 'Тарелка «Око» наведена');
+  }
+
   private l02TurnDish(p: Player, axis: 'az' | 'el', delta: number) {
     if (this.l02Locked) return;
     const solo = this.isSolo();
@@ -555,12 +577,7 @@ export class MednogorskController {
       this.l02DesyncWarn = false;
     }
 
-    if (isDishLocked(this.l02Az, this.l02El)) {
-      this.l02Locked = true;
-      this.leg.set('oko_restored', true);
-      this.say('Радиотелескоп «Око»', `Захват сигнала на ${OKO_FREQ}! Тарелка выведена в небо (${this.l02Az}° / ${this.l02El}°). Выберите ответ на пульте.`);
-      this.room.giveXp(250, 'Тарелка «Око» наведена');
-    }
+    this.l02TryLock();
     this.sync();
     this.room.saveAll();
   }
@@ -1173,7 +1190,7 @@ export class MednogorskController {
 
   private l07FastTravel(p: Player, stationId: 'brod' | 'izdelie' | 'gora') {
     if (!this.l07Running) return;
-    const targets = { brod: [508, -56], izdelie: [744, 28], gora: [910, 56] } as const;
+    const targets = { brod: [508, -56], izdelie: [744, 28], gora: [1282, 56] } as const;
     const [tx, tz] = targets[stationId];
     p.s.x = tx; p.s.z = tz; p.s.vx = 0; p.s.vz = 0;
     this.say('Монорельс «Стрела»', `${p.name} прибыл на станцию «${stationId === 'brod' ? 'Ржавый Брод' : stationId === 'izdelie' ? 'Изделие' : 'Гора Мусора'}» (проезд для банды бесплатный).`);

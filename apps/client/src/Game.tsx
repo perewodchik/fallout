@@ -97,7 +97,7 @@ function SunFollow() {
 
 // ——— персонажи ———
 /** Движение для анимации: передаётся через ref, чтобы не перерисовывать React каждый кадр */
-export interface Motion { /** камера вплотную к спине: тело не рисуем */ near?: boolean; anim: Anim; speed: number; facing: number; fp: boolean; state: number; aim: boolean; act?: string; actUntil?: number; actAt?: number; kickAt?: number; strike?: Strike; strikeAt?: number; landAt?: number; landK?: number; moveYaw?: number; pitch?: number; ride?: string; /** в машине: за рулём, сидит, стоит в кузове */ sit?: 'drive' | 'sit' | 'stand'; carried?: boolean; armed?: boolean; /** куда смотрит (точка мира) */ gaze?: THREE.Vector3 | null; /** сила зелёного свечения радиации 0–1 (при 600+ рад) */ radGlow?: number }
+export interface Motion { /** место в машине: куда сдвинуть таз и насколько (0–1 — ещё садится) */ hip?: THREE.Vector3; hipK?: number; /** камера вплотную к спине: тело не рисуем */ near?: boolean; anim: Anim; speed: number; facing: number; fp: boolean; state: number; aim: boolean; act?: string; actUntil?: number; actAt?: number; kickAt?: number; strike?: Strike; strikeAt?: number; landAt?: number; landK?: number; moveYaw?: number; pitch?: number; ride?: string; /** в машине: за рулём, сидит, стоит в кузове */ sit?: 'drive' | 'sit' | 'stand'; carried?: boolean; armed?: boolean; /** куда смотрит (точка мира) */ gaze?: THREE.Vector3 | null; /** сила зелёного свечения радиации 0–1 (при 600+ рад) */ radGlow?: number }
 
 export function pickClip(m: Motion): [string, number, boolean?] {
   if (m.state !== PS.Ok) return ['death', 1, true];                       // лежит (нокдаун) — поза падения
@@ -141,6 +141,10 @@ function Avatar({ entry, motion, self, weapon = '', extra = UNARMED }: { extra?:
     ch.firstPerson(m.fp || !!m.near); const pip = ch.root.getObjectByName('bracelet'); if (pip) pip.visible = self ? net.hasPip : net.roster.get(entry.id)?.pip !== false;
     // на плече: поза падения уводит таз на метр в сторону — возвращаем его к точке над плечом несущего
     ch.root.position.set(0, 0, 0);
+    if (m.sit && m.hip) {   // сидящий: клип уводит таз назад на полметра — возвращаем на подушку
+      const pelvis = ch.root.getObjectByName('pelvis'), seat = ch.root.parent;
+      if (pelvis && seat) { seat.updateMatrixWorld(true); seat.worldToLocal(pelvis.getWorldPosition(pw)); ch.root.position.copy(m.hip).sub(pw).multiplyScalar(m.hipK ?? 1); }
+    }
     if (m.carried) {
       const pelvis = ch.root.getObjectByName('pelvis');
       if (pelvis) { ch.root.parent?.updateMatrixWorld(true); pelvis.getWorldPosition(pw); ch.root.parent!.getWorldPosition(gw); ch.root.position.set(gw.x - pw.x, 0.25 - (pw.y - gw.y), gw.z - pw.z); }
@@ -262,7 +266,7 @@ function LocalPlayer() {
     const trip = boarding(net.id!, car, seatAt.set(x, y, z)); if (trip) { x = seatAt.x; y = seatAt.y; z = seatAt.z; }
     g.current.position.set(x, y, z); if (car) g.current.quaternion.identity().slerp(car.pose.tilt, trip ? trip.k : 1); else g.current.quaternion.identity();
     const myFire = net.myFire();
-    m.sit = car?.sit ?? (myFire ? 'sit' : undefined); m.anim = car || myFire ? 'idle' : net.anim; m.speed = car || myFire ? 0 : Math.hypot(b.vx, b.vz); m.state = net.vitals.state; m.armed = myFire ? false : net.vitals.armed;
+    m.hip = car ? (m.hip ?? new THREE.Vector3()).copy(car.hip) : undefined; m.hipK = trip ? trip.k : 1; m.sit = car?.sit ?? (myFire ? 'sit' : undefined); m.anim = car || myFire ? 'idle' : net.anim; m.speed = car || myFire ? 0 : Math.hypot(b.vx, b.vz); m.state = net.vitals.state; m.armed = myFire ? false : net.vitals.armed;
     m.radGlow = net.vitals.rads >= RAD_GLOW_TIER ? Math.min(1, 0.5 + (net.vitals.rads - RAD_GLOW_TIER) / 400) : 0;
     if (weapon !== net.vitals.weapon) setWeapon(net.vitals.weapon);
     const hasStick = (net.inv.items.baton ?? 0) > 0; if (hasStick !== stick) setStick(hasStick);
@@ -464,7 +468,7 @@ function Companion({ who, entry, extra, weapon }: { who: 'lisa' | 'klod'; entry:
     g.current.position.set(v.x, v.y, v.z);
     const m = motion.current, sp = v.anim === 'run' ? 5 : v.anim === 'walk' ? 2.5 : 0;
     m.aim = v.aim; m.anim = v.anim; m.state = v.state; m.speed = THREE.MathUtils.lerp(m.speed, sp, 1 - Math.exp(-dt * 10));
-    const car = riding(who, seatAt, m.aim), at = car ? seatAt : seatAt.set(v.x, v.y, v.z), trip = boarding(who, car, at); m.sit = car?.sit; m.ride = undefined; g.current.position.copy(at);
+    const car = riding(who, seatAt, m.aim), at = car ? seatAt : seatAt.set(v.x, v.y, v.z), trip = boarding(who, car, at); m.hip = car ? (m.hip ?? new THREE.Vector3()).copy(car.hip) : undefined; m.hipK = trip ? trip.k : 1; m.sit = car?.sit; m.ride = undefined; g.current.position.copy(at);
     if (car) { g.current.quaternion.identity().slerp(car.pose.tilt, trip ? trip.k : 1); m.facing = seatFacing(car.pose.yaw, m, v.yaw, car.face); m.speed = 0; m.gaze = eyesOfNear(at.x, at.z); m.carried = false; if (trip) stepPose(m, trip); return; }
     g.current.quaternion.identity(); m.carried = v.y - floorAt(v.x, v.z) > 0.9 && v.state === PS.Down; m.gaze = m.speed < 1 ? eyesOfNear(v.x, v.z) : null;
     m.facing = m.carried ? v.yaw + Math.PI / 2 : v.yaw + Math.PI; if (trip) stepPose(m, trip);
@@ -502,7 +506,7 @@ function RemotePlayer({ id }: { id: string }) {
     } else m.facing = v.yaw + Math.PI;
     last.current = { x: v.x, z: v.z };
     m.gaze = gazeAt.current.set(v.x - Math.sin(v.yaw) * 8, v.y + 1.6, v.z - Math.cos(v.yaw) * 8);
-    const rFire = net.camp.fires.find(f => f.seated.includes(id)), car = riding(id, seatAt, m.aim), at = car ? seatAt : seatAt.copy(g.current.position), trip = boarding(id, car, at); m.sit = car?.sit ?? (rFire ? 'sit' : undefined); g.current.position.copy(at);
+    const rFire = net.camp.fires.find(f => f.seated.includes(id)), car = riding(id, seatAt, m.aim), at = car ? seatAt : seatAt.copy(g.current.position), trip = boarding(id, car, at); m.hip = car ? (m.hip ?? new THREE.Vector3()).copy(car.hip) : undefined; m.hipK = trip ? trip.k : 1; m.sit = car?.sit ?? (rFire ? 'sit' : undefined); g.current.position.copy(at);
     if (car) { g.current.quaternion.identity().slerp(car.pose.tilt, trip ? trip.k : 1); m.speed = 0; m.anim = 'idle'; m.carried = false; m.facing = seatFacing(car.pose.yaw, m, v.yaw, car.face); }
     else if (rFire) { g.current.quaternion.identity(); m.speed = 0; m.anim = 'idle'; m.armed = false; m.facing = Math.atan2(rFire.x - v.x, rFire.z - v.z); }
     else g.current.quaternion.identity();

@@ -11,7 +11,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { levelAt, terrainAt, VOICE_TAPES } from '@db/shared';
+import { levelAt, terrainAt, VOICE_TAPES,
+  dishSignalQuality,
+} from '@db/shared';
 import {
   ALTYN_POS, ALTYN_SLOTS, L09_GATE_PASS, L09_OVERLOOK_POS, L09_PRISONERS_TOTAL, L09_SYCH_POS,
   L10_ENDINGS, L10_TAPE_SLOTS, OKO_BUNKER_POS, OKO_FREQ, OKO_INIT_AZ, OKO_INIT_EL, OKO_POS,
@@ -606,6 +608,47 @@ const inputStyle: React.CSSProperties = {
   border: '1px solid var(--amber)', color: 'var(--amber)', font: '14px var(--m)', outline: 'none',
 };
 
+/** Пульт тарелки «Око»: два ползунка по одному градусу и шкала сигнала, которая отвечает сразу */
+function DishPanel({ s, send }: { s: MsgMednogorsk['l02']; send: (msg: Record<string, unknown>) => void }) {
+  const [drag, setDrag] = useState<{ az?: number; el?: number }>({}), [text, setText] = useState(''), sent = useRef(0);
+  const az = drag.az ?? Math.round(s.az), el = drag.el ?? Math.round(s.el), pct = Math.round((s.locked ? 1 : dishSignalQuality(az, el)) * 100);
+  const move = (axis: 'az' | 'el', value: number) => {
+    setDrag(d => ({ ...d, [axis]: value }));
+    if (performance.now() - sent.current > 120) { sent.current = performance.now(); net.legendsCmd({ do: 'l02_dish_set', axis, value }); }   // тарелка на улице едет за ползунком
+  };
+  const drop = (axis: 'az' | 'el', value: number) => { send({ do: 'l02_dish_set', axis, value, done: true }); setTimeout(() => setDrag(d => ({ ...d, [axis]: undefined })), 400); };
+  const knob = (axis: 'az' | 'el', name: string, note: string, v: number, lo: number, hi: number) => {
+    const step = (d: number) => { const n = Math.max(lo, Math.min(hi, v + d)); setDrag(q => ({ ...q, [axis]: n })); drop(axis, n); };
+    return (
+      <div className="dishknob">
+        <div><b>{name}</b><small>{note}</small><strong>{v}°</strong></div>
+        <button className="pbtn" onClick={() => step(-1)}>−1°</button>
+        <input type="range" min={lo} max={hi} step={1} value={v} aria-label={name} onChange={e => move(axis, +e.target.value)} onPointerUp={e => drop(axis, +e.currentTarget.value)} onKeyUp={e => { if (e.code.startsWith('Arrow')) drop(axis, +e.currentTarget.value); }} />
+        <button className="pbtn" onClick={() => step(1)}>+1°</button>
+      </div>
+    );
+  };
+  return (
+    <div className="hackwrap">
+      <div className="legbox plain">
+        <div className="leghead"><b>ТЕЛЕСКОП «ОКО»</b><span>{OKO_FREQ}</span></div>
+        <div className="legbody">
+          <p className="lead">{s.answered ? `Ответ ушёл в небо. Загляните сюда через неделю: на ${OKO_FREQ} может прийти новый сигнал.` : s.locked ? 'Тарелка поймала сигнал. Решите, что отправить в ответ.' : 'Наведите тарелку на сигнал: двигайте ползунки, пока шкала не заполнится. Сначала один, потом другой.'}</p>
+          <div className="dishsig"><span>Сигнал</span><div className="pwrbar"><b style={barStyle(pct, s.locked ? '#58ff8a' : 'var(--amber)')} /></div><strong>{pct}%</strong></div>
+          {!s.locked && <>{knob('az', 'Поворот', 'по сторонам света', az, 0, 359)}{knob('el', 'Наклон', 'над горизонтом', el, 5, 85)}</>}
+          {s.desyncWarn && <div className="legnote bad">Лебёдки на улице крутили вразнобой: скрип поднял стаю птиц. С пульта навести тише.</div>}
+          {s.locked && !s.answered && <>
+            <div className="plainrow"><div><b>Плёнка Гордея Зотова</b><small>Последнее письмо дочери</small></div><button className="pbtn" onClick={() => send({ do: 'l02_reply', kind: 'zotov_tape' as OkoReplyKind })}>Отправить</button></div>
+            <div className="plainrow"><div><b>Голоса Медногорска</b><small>Нужно не меньше 6 плёнок</small></div><button className="pbtn" onClick={() => send({ do: 'l02_reply', kind: 'voices' as OkoReplyKind })}>Отправить</button></div>
+            <div className="plainrow"><input style={inputStyle} value={text} onChange={e => setText(e.target.value)} placeholder="Своими словами…" /><button className="pbtn" onClick={() => send({ do: 'l02_reply', kind: 'custom' as OkoReplyKind, text })}>Отправить</button></div>
+          </>}
+        </div>
+        <div className="legfoot"><span /><button className="pbtn" onClick={() => send({ do: 'l02_close' })}>Закрыть · Esc</button></div>
+      </div>
+    </div>
+  );
+}
+
 export function MednogorskHud({
   state: propState,
   onCmd,
@@ -614,7 +657,6 @@ export function MednogorskHud({
   onCmd?: (msg: Record<string, unknown>) => void;
 }) {
   const st = useMednogorskState(propState);
-  const [replyText, setReplyText] = useState('');
   const [passInput, setPassInput] = useState('');
   const [l10Speech, setL10Speech] = useState('');
 
@@ -649,7 +691,7 @@ export function MednogorskHud({
     return (
       <div className="hackwrap">
         <div className="legbox narrow">
-          <div className="leghead"><b>ПЕЛЕНГАТОР «ПУЛЬС-3» · {OKO_FREQ}</b><span>L02 · ПОСЛЕДНИЙ СЕАНС ЗОТОВА</span></div>
+          <div className="leghead"><b>ПЕЛЕНГАТОР «ПУЛЬС-3» · {OKO_FREQ}</b><span>ПОСЛЕДНИЙ СЕАНС ЗОТОВА</span></div>
           <p className="legsub">Снимайте пеленги с двух точек (дуэт ≥ 150 м, соло ≥ 90 м). Каждый новый замер уменьшает шум.</p>
           <div style={{ display: 'flex', gap: 14, alignItems: 'center', marginBottom: 10 }}>
             <svg width={104} height={104} viewBox="0 0 104 104" style={{ border: '1px solid var(--amber)', background: 'rgba(0,0,0,0.5)', flex: 'none' }}>
@@ -671,71 +713,17 @@ export function MednogorskHud({
           </div>
           <div className="legfoot">
             <div style={{ display: 'flex', gap: 8 }}>
-              <button className="pbtn" onClick={() => send({ do: 'l02_df_measure' })}>[СНЯТЬ ПЕЛЕНГ]</button>
-              <button className="pbtn" onClick={() => send({ do: 'l02_df_clear' })}>[СБРОС]</button>
+              <button className="pbtn" onClick={() => send({ do: 'l02_df_measure' })}>СНЯТЬ ПЕЛЕНГ</button>
+              <button className="pbtn" onClick={() => send({ do: 'l02_df_clear' })}>СБРОС</button>
             </div>
-            <button className="pbtn" onClick={() => send({ do: 'l02_close' })}>[ЗАКРЫТЬ · ESC]</button>
+            <button className="pbtn" onClick={() => send({ do: 'l02_close' })}>ЗАКРЫТЬ · ESC</button>
           </div>
         </div>
       </div>
     );
   }
 
-  if (st.l02.openPanel === 'dish') {
-    const { az, el, signal, locked, desyncWarn, answered, signalStage } = st.l02;
-    const pct = Math.round(signal * 100);
-    return (
-      <div className="hackwrap">
-        <div className="legbox">
-          <div className="leghead">
-            <b>ПУЛЬТ РАДИОТЕЛЕСКОПА «ОКО» · {OKO_FREQ}</b>
-            <span>СИГНАЛ {pct}% · ТОН #{signalStage}</span>
-          </div>
-          <div className="pwrbar"><b style={barStyle(pct, locked ? '#58ff8a' : 'var(--amber)')} /></div>
-          {!locked ? (
-            <>
-              <p className="legsub">Две ручки: крутите АЗИМУТ и УГОЛ МЕСТА синхронно, чтобы поймать пик сигнала (рассинхрон будит стаю трещоток!).</p>
-              <div className="legbody split">
-                <div className="legcol">
-                  <div className="legtitle">ОСЬ 1 · АЗИМУТ: {az}°</div>
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <button className="pbtn" onClick={() => send({ do: 'l02_dish_turn', axis: 'az', delta: -12 })}>[◀ −12°]</button>
-                    <button className="pbtn" onClick={() => send({ do: 'l02_dish_turn', axis: 'az', delta: 4 })}>[+4° ▶]</button>
-                    <button className="pbtn" onClick={() => send({ do: 'l02_dish_turn', axis: 'az', delta: 12 })}>[+12° ▶▶]</button>
-                  </div>
-                </div>
-                <div className="legcol">
-                  <div className="legtitle">ОСЬ 2 · УГОЛ МЕСТА: {el}°</div>
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <button className="pbtn" onClick={() => send({ do: 'l02_dish_turn', axis: 'el', delta: -8 })}>[▼ −8°]</button>
-                    <button className="pbtn" onClick={() => send({ do: 'l02_dish_turn', axis: 'el', delta: 4 })}>[+4° ▲]</button>
-                    <button className="pbtn" onClick={() => send({ do: 'l02_dish_turn', axis: 'el', delta: 8 })}>[+8° ▲▲]</button>
-                  </div>
-                </div>
-              </div>
-              {desyncWarn && <div className="legnote bad">РАССИНХРОН ЛЕБЁДОК! Скрип редуктора поднял стаю птиц-трещоток!</div>}
-            </>
-          ) : !answered ? (
-            <div className="legacts">
-              <div className="legnote">ТАРЕЛКА НАВЕДЕНА! Выберите, что отправить в небо на частоте {OKO_FREQ}:</div>
-              <button className="pbtn" onClick={() => send({ do: 'l02_reply', kind: 'zotov_tape' as OkoReplyKind })}>[1. ОТПРАВИТЬ ПЛЁНКУ ГОРДЕЯ ЗОТОВА]</button>
-              <button className="pbtn" onClick={() => send({ do: 'l02_reply', kind: 'voices' as OkoReplyKind })}>[2. ОТПРАВИТЬ «ГОЛОСА МЕДНОГОРСКА» (≥ 6 ПЛЁНОК)]</button>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <input style={inputStyle} value={replyText} onChange={e => setReplyText(e.target.value)} placeholder="Своё послание в небо…" />
-                <button className="pbtn" onClick={() => send({ do: 'l02_reply', kind: 'custom' as OkoReplyKind, text: replyText })}>[3. ОТПРАВИТЬ]</button>
-              </div>
-            </div>
-          ) : (
-            <div className="legnote">Ответ отправлен в небо. «Око» открыто для быстрого перемещения. Через 7 игровых дней проверьте {OKO_FREQ} снова…</div>
-          )}
-          <div className="legfoot">
-            <span>Бункер: {st.l02.bunkerOpen ? 'ОТКРЫТ' : 'ЗАПЕРТ'}</span>
-            <button className="pbtn" onClick={() => send({ do: 'l02_close' })}>[ЗАКРЫТЬ · ESC]</button>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  if (st.l02.openPanel === 'dish') return <DishPanel s={st.l02} send={send} />;
 
   // — 2. L08: Сборщик перфокарт Алтына + Первый урок —
   if (st.l08.openPanel) return <AltynPanel s={st.l08} send={send} />;
@@ -769,12 +757,12 @@ export function MednogorskHud({
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                  <button className="pbtn" onClick={() => send({ do: 'l09_toggle_mask' })}>[МАСКА]</button>
-                  <button className="pbtn" onClick={() => send({ do: 'l09_camp_action', kind: 'drink' })}>[ВЫПИТЬ −12]</button>
-                  <button className="pbtn" onClick={() => send({ do: 'l09_camp_action', kind: 'pit' })}>[РИНГ −18]</button>
-                  <button className="pbtn" onClick={() => send({ do: 'l09_camp_action', kind: 'curse_order' })}>[РУГАТЬ ОРДЕН −10]</button>
-                  <button className="pbtn" onClick={() => send({ do: 'l09_trigger_check' })}>[ПРОВЕРКА РЕЙДЕРА]</button>
-                  <button className="pbtn" onClick={() => send({ do: 'l09_escape' })}>[УЙТИ С БАЗЫ]</button>
+                  <button className="pbtn" onClick={() => send({ do: 'l09_toggle_mask' })}>МАСКА</button>
+                  <button className="pbtn" onClick={() => send({ do: 'l09_camp_action', kind: 'drink' })}>ВЫПИТЬ −12</button>
+                  <button className="pbtn" onClick={() => send({ do: 'l09_camp_action', kind: 'pit' })}>РИНГ −18</button>
+                  <button className="pbtn" onClick={() => send({ do: 'l09_camp_action', kind: 'curse_order' })}>РУГАТЬ ОРДЕН −10</button>
+                  <button className="pbtn" onClick={() => send({ do: 'l09_trigger_check' })}>ПРОВЕРКА РЕЙДЕРА</button>
+                  <button className="pbtn" onClick={() => send({ do: 'l09_escape' })}>УЙТИ С БАЗЫ</button>
                 </div>
               )}
             </div>
@@ -791,7 +779,7 @@ export function MednogorskHud({
           </div>
           <div className="legfoot">
             <span>Подсказывайте напарнику по рации — половины дневника разные!</span>
-            <button className="pbtn" onClick={() => send({ do: 'l09_close' })}>[ЗАКРЫТЬ · ESC]</button>
+            <button className="pbtn" onClick={() => send({ do: 'l09_close' })}>ЗАКРЫТЬ · ESC</button>
           </div>
         </div>
       </div>
@@ -814,7 +802,7 @@ export function MednogorskHud({
               <div className="legsub">Попыток осталось: {s.triesLeft}/3. Можно ответить в общий чат (засчитывается ближайшему к броне!) или здесь:</div>
               <div style={{ display: 'flex', gap: 8 }}>
                 <input style={inputStyle} value={passInput} onChange={e => setPassInput(e.target.value)} placeholder="Введите довоенный отзыв…" />
-                <button className="pbtn" onClick={() => { send({ do: 'l05_pass', text: passInput }); setPassInput(''); }}>[НАЗВАТЬ]</button>
+                <button className="pbtn" onClick={() => { send({ do: 'l05_pass', text: passInput }); setPassInput(''); }}>НАЗВАТЬ</button>
               </div>
             </div>
           )}
@@ -825,7 +813,7 @@ export function MednogorskHud({
                 <div className="legnote bad">
                   <b>В ОПАСНОСТИ: {s.activeEncounter.name}</b> — {s.activeEncounter.desc}
                   <div style={{ marginTop: 6 }}>
-                    <button className="pbtn" onClick={() => send({ do: 'l05_clear_encounter', id: s.activeEncounter!.id })}>[УВЕСТИ МИРНЫХ С ПУТИ]</button>
+                    <button className="pbtn" onClick={() => send({ do: 'l05_clear_encounter', id: s.activeEncounter!.id })}>УВЕСТИ МИРНЫХ С ПУТИ</button>
                   </div>
                 </div>
               ) : (
@@ -838,14 +826,14 @@ export function MednogorskHud({
               <div className="legmanual">«Город на месте?» — Предъявите 3 доказательства окончания войны ({s.proofsShown.length}/3):</div>
               {VITYAZ_PROOFS.map(pr => (
                 <button key={pr.id} className="pbtn" disabled={s.proofsShown.includes(pr.id)} onClick={() => send({ do: 'l05_show_proof', proofId: pr.id })}>
-                  {s.proofsShown.includes(pr.id) ? '✓ ' : '[ПРЕДЪЯВИТЬ] '}{pr.name}
+                  {s.proofsShown.includes(pr.id) ? '✓ ' : 'Предъявить: '}{pr.name}
                 </button>
               ))}
               {s.proofsShown.length >= 3 && (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
-                  <button className="pbtn" onClick={() => send({ do: 'l05_decide', outcome: 'guard_izdelie' })}>[«ДА» — ОХРАНЯТЬ ИЗДЕЛИЕ]</button>
-                  <button className="pbtn" onClick={() => send({ do: 'l05_decide', outcome: 'join_gang' })}>[«НЕТ, ЕЩЁ НЕТ» — БРОНЯ «ВИТЯЗЬ» БАНДЕ]</button>
-                  <button className="pbtn" onClick={() => send({ do: 'l05_decide', outcome: 'sold_order' })}>[ПРОДАТЬ ОРДЕНУ · 2000 КРЫШЕК]</button>
+                  <button className="pbtn" onClick={() => send({ do: 'l05_decide', outcome: 'guard_izdelie' })}>«ДА» — ОХРАНЯТЬ ИЗДЕЛИЕ</button>
+                  <button className="pbtn" onClick={() => send({ do: 'l05_decide', outcome: 'join_gang' })}>«НЕТ, ЕЩЁ НЕТ» — БРОНЯ «ВИТЯЗЬ» БАНДЕ</button>
+                  <button className="pbtn" onClick={() => send({ do: 'l05_decide', outcome: 'sold_order' })}>ПРОДАТЬ ОРДЕНУ · 2000 КРЫШЕК</button>
                 </div>
               )}
             </div>
@@ -853,7 +841,7 @@ export function MednogorskHud({
           {s.stage === 'done' && <div className="legnote">Смена Пост-14 завершена ({s.outcome}). Невинных потерь: {s.innocentsKilled}.</div>}
           <div className="legfoot">
             <span>Паролей открыто: {s.passwordsSolved}/3 · Найдено записей: {s.cluesFound.length}/3</span>
-            <button className="pbtn" onClick={() => send({ do: 'l05_close' })}>[ЗАКРЫТЬ · ESC]</button>
+            <button className="pbtn" onClick={() => send({ do: 'l05_close' })}>ЗАКРЫТЬ · ESC</button>
           </div>
         </div>
       </div>
@@ -874,14 +862,14 @@ export function MednogorskHud({
           <div className="pwrbar"><b style={barStyle(py.lift, py.lift >= 85 ? '#58ff8a' : 'var(--amber)')} /></div>
           <div className="legtitle">НИВЕЛИР (ПЕРЕКОС): {py.levelOffset > 0 ? `+${py.levelOffset}°` : `${py.levelOffset}°`}</div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
-            <button className="pbtn" disabled={py.stage === 'welded'} onClick={() => send({ do: 'l07_pylon_jack', pylonId: pid })}>[КАЧАТЬ ДОМКРАТ]</button>
-            <button className="pbtn" disabled={py.lift < 85 || py.stage === 'welded'} onClick={() => send({ do: 'l07_pylon_level', pylonId: pid, delta: -6 })}>[НИВЕЛИР −6°]</button>
-            <button className="pbtn" disabled={py.lift < 85 || py.stage === 'welded'} onClick={() => send({ do: 'l07_pylon_level', pylonId: pid, delta: 6 })}>[НИВЕЛИР +6°]</button>
-            <button className="pbtn" disabled={py.stage !== 'leveled'} onClick={() => send({ do: 'l07_pylon_weld', pylonId: pid })}>[ЗАКРЕПИТЬ СВАРКОЙ]</button>
+            <button className="pbtn" disabled={py.stage === 'welded'} onClick={() => send({ do: 'l07_pylon_jack', pylonId: pid })}>КАЧАТЬ ДОМКРАТ</button>
+            <button className="pbtn" disabled={py.lift < 85 || py.stage === 'welded'} onClick={() => send({ do: 'l07_pylon_level', pylonId: pid, delta: -6 })}>НИВЕЛИР −6°</button>
+            <button className="pbtn" disabled={py.lift < 85 || py.stage === 'welded'} onClick={() => send({ do: 'l07_pylon_level', pylonId: pid, delta: 6 })}>НИВЕЛИР +6°</button>
+            <button className="pbtn" disabled={py.stage !== 'leveled'} onClick={() => send({ do: 'l07_pylon_weld', pylonId: pid })}>ЗАКРЕПИТЬ СВАРКОЙ</button>
           </div>
           <div className="legfoot">
             <span>{def.hazardDesc}</span>
-            <button className="pbtn" onClick={() => send({ do: 'l07_close' })}>[ЗАКРЫТЬ · ESC]</button>
+            <button className="pbtn" onClick={() => send({ do: 'l07_close' })}>ЗАКРЫТЬ · ESC</button>
           </div>
         </div>
       </div>
@@ -905,25 +893,25 @@ export function MednogorskHud({
                 Скорость: <b>{Math.round(s.rideSpeed * 100)}%</b> · Крен: <b style={{ color: s.rideTilt > 0.55 ? '#ff5a3a' : 'inherit' }}>{Math.round(s.rideTilt * 100)}%</b> · Огонь щитка: <b>{s.fireLevel}%</b> · Угроз: <b>{s.threatsLeft}</b>
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                <button className="pbtn" onClick={() => send({ do: 'l07_speed', speed: Math.max(0.2, s.rideSpeed - 0.2) })}>[МАШИНИСТ: СБАВИТЬ]</button>
-                <button className="pbtn" onClick={() => send({ do: 'l07_speed', speed: Math.min(1, s.rideSpeed + 0.2) })}>[МАШИНИСТ: ГАЗ]</button>
-                <button className="pbtn" disabled={s.threatsLeft <= 0} onClick={() => send({ do: 'l07_shoot_threat' })}>[СТРЕЛОК: ОТБИТЬ НАЛЁТ ({s.threatsLeft})]</button>
-                <button className="pbtn" disabled={s.fireLevel <= 0} onClick={() => send({ do: 'l07_extinguish' })}>[ПОЖАРНЫЙ: ТУШИТЬ ЩИТОК]</button>
+                <button className="pbtn" onClick={() => send({ do: 'l07_speed', speed: Math.max(0.2, s.rideSpeed - 0.2) })}>МАШИНИСТ: СБАВИТЬ</button>
+                <button className="pbtn" onClick={() => send({ do: 'l07_speed', speed: Math.min(1, s.rideSpeed + 0.2) })}>МАШИНИСТ: ГАЗ</button>
+                <button className="pbtn" disabled={s.threatsLeft <= 0} onClick={() => send({ do: 'l07_shoot_threat' })}>СТРЕЛОК: ОТБИТЬ НАЛЁТ ({s.threatsLeft})</button>
+                <button className="pbtn" disabled={s.fireLevel <= 0} onClick={() => send({ do: 'l07_extinguish' })}>ПОЖАРНЫЙ: ТУШИТЬ ЩИТОК</button>
               </div>
             </div>
           ) : s.running ? (
             <div className="legacts">
               <div className="legnote">{s.scheduleText}</div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                <button className="pbtn" onClick={() => send({ do: 'l07_travel', station: 'brod' })}>[ЕХАТЬ: РЖАВЫЙ БРОД]</button>
-                <button className="pbtn" onClick={() => send({ do: 'l07_travel', station: 'izdelie' })}>[ЕХАТЬ: ИЗДЕЛИЕ]</button>
-                <button className="pbtn" onClick={() => send({ do: 'l07_travel', station: 'gora' })}>[ЕХАТЬ: ГОРА МУСОРА]</button>
+                <button className="pbtn" onClick={() => send({ do: 'l07_travel', station: 'brod' })}>ЕХАТЬ: РЖАВЫЙ БРОД</button>
+                <button className="pbtn" onClick={() => send({ do: 'l07_travel', station: 'izdelie' })}>ЕХАТЬ: ИЗДЕЛИЕ</button>
+                <button className="pbtn" onClick={() => send({ do: 'l07_travel', station: 'gora' })}>ЕХАТЬ: ГОРА МУСОРА</button>
               </div>
               {!s.owner && (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
                   {(['scavengers', 'izdelie', 'syndicate'] as StrelaOwner[]).map(o => (
                     <button key={o} className="pbtn" onClick={() => send({ do: 'l07_choose_owner', owner: o })}>
-                      [ОТДАТЬ: {o === 'scavengers' ? 'СБОРЩИКАМ (10%)' : o === 'izdelie' ? 'ИЗДЕЛИЮ (БЕСПЛАТНО)' : 'СИНДИКАТУ (900 КР)'}]
+                      ОТДАТЬ: {o === 'scavengers' ? 'СБОРЩИКАМ (10%)' : o === 'izdelie' ? 'ИЗДЕЛИЮ (БЕСПЛАТНО)' : 'СИНДИКАТУ (900 КР)'}
                     </button>
                   ))}
                 </div>
@@ -932,7 +920,7 @@ export function MednogorskHud({
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
                   {(['yolka', 'mirra', 'king', 'gang'] as StrelaMural[]).map(m => (
                     <button key={m} className="pbtn" onClick={() => send({ do: 'l07_paint_mural', mural: m })}>
-                      [МОЗАИКА: {m === 'yolka' ? 'ЁЛКА' : m === 'mirra' ? 'МИРРА' : m === 'king' ? 'КОРОЛЬ' : 'БАНДА'}]
+                      МОЗАИКА: {m === 'yolka' ? 'ЁЛКА' : m === 'mirra' ? 'МИРРА' : m === 'king' ? 'КОРОЛЬ' : 'БАНДА'}
                     </button>
                   ))}
                 </div>
@@ -942,14 +930,14 @@ export function MednogorskHud({
             <div className="legacts">
               <p className="legsub">Вагон «Стрела-3» в депо Изделия: {s.depoRepaired ? 'ПОЧИНЕН' : 'НУЖЕН РЕМОНТ 40'} · Починено опор: {weldedCount}/{STRELA_PYLONS.length}.</p>
               <div style={{ display: 'flex', gap: 8 }}>
-                {!s.depoRepaired && <button className="pbtn" onClick={() => send({ do: 'l07_repair_depo' })}>[ПОЧИНИТЬ ВАГОН (РЕМОНТ 40)]</button>}
-                <button className="pbtn" disabled={!s.depoRepaired || weldedCount < STRELA_PYLONS.length} onClick={() => send({ do: 'l07_start_ride' })}>[ЗАПУСТИТЬ ПЕРВЫЙ РЕЙС-ОБОРОНУ!]</button>
+                {!s.depoRepaired && <button className="pbtn" onClick={() => send({ do: 'l07_repair_depo' })}>ПОЧИНИТЬ ВАГОН (РЕМОНТ 40)</button>}
+                <button className="pbtn" disabled={!s.depoRepaired || weldedCount < STRELA_PYLONS.length} onClick={() => send({ do: 'l07_start_ride' })}>ЗАПУСТИТЬ ПЕРВЫЙ РЕЙС-ОБОРОНУ!</button>
               </div>
             </div>
           )}
           <div className="legfoot">
             <span>Питание: {s.powerMode === 'sun2' ? '«Солнце-2»' : 'генераторы'}</span>
-            <button className="pbtn" onClick={() => send({ do: 'l07_close' })}>[ЗАКРЫТЬ · ESC]</button>
+            <button className="pbtn" onClick={() => send({ do: 'l07_close' })}>ЗАКРЫТЬ · ESC</button>
           </div>
         </div>
       </div>
@@ -964,15 +952,15 @@ export function MednogorskHud({
       <div className="hackwrap">
         <div className="legbox">
           <div className="leghead">
-            <b>РАДИОВЫШКА «ВОЛНА» · L10 «ПОМНЯЩИЕ»</b>
-            <span>{s.live ? `В ЭФИРЕ ${s.progressPct}% · ВЫШКА ${s.towerHp}%` : s.ending ? L10_ENDINGS[s.ending].title.toUpperCase() : 'МОНТАЖ ПЕРЕДАЧИ'}</span>
+            <b>РАДИОВЫШКА «ВОЛНА»</b>
+            <span>{s.live ? `В ЭФИРЕ ${s.progressPct}% · ВЫШКА ${s.towerHp}%` : s.ending ? L10_ENDINGS[s.ending].title.toUpperCase() : 'ГОТОВИМ ПЕРЕДАЧУ'}</span>
           </div>
           {s.live ? (
             <div className="legacts">
               <div className="pwrbar"><b style={barStyle(s.progressPct, '#58ff8a')} /></div>
               <div className="legsub">Целостность вышки: {s.towerHp}% · Глушителей Свидетелей: {s.jammersActive}</div>
               {s.jammersActive > 0 && (
-                <button className="pbtn" onClick={() => send({ do: 'l10_clear_jammer' })}>[СБИТЬ ГЛУШИТЕЛЬ СВИДЕТЕЛЕЙ ({s.jammersActive})]</button>
+                <button className="pbtn" onClick={() => send({ do: 'l10_clear_jammer' })}>СБИТЬ ГЛУШИТЕЛЬ СВИДЕТЕЛЕЙ ({s.jammersActive})</button>
               )}
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 165, overflowY: 'auto' }}>
                 {s.reactions.map((r, i) => (
@@ -988,31 +976,31 @@ export function MednogorskHud({
             </div>
           ) : (
             <div className="legacts">
-              {!s.ready && <div className="legnote">Рекомендуется: {s.missing.join(' · ')}</div>}
-              <div className="legtitle">МОНТАЖНАЯ ДОРОЖКА ({L10_TAPE_SLOTS} СЛОТА «ГОЛОСОВ МЕДНОГОРСКА»)</div>
+              {!s.ready && <div className="legnote">{foundTapes.length ? '' : 'Плёнок пока нет: ищите «Голоса Медногорска» по долине, браслет покажет ближайшую. '}Чтобы передачу услышали все, сначала стоит: {s.missing.map(m => m[0].toLowerCase() + m.slice(1)).join('; ')}.</div>}
+              <div className="legtitle">Что прозвучит: до {L10_TAPE_SLOTS} плёнок</div>
               <div className="pwrgrid">
                 {s.slots.map((tid, idx) => {
                   const t = VOICE_TAPES.find(x => x.id === tid);
                   return (
                     <div key={idx} className="pwrnode on" style={{ cursor: 'default' }}>
-                      <span>СЛОТ #{idx + 1}: {t ? t.title : '— пусто —'}</span>
+                      <span>{idx + 1}. {t ? t.title : 'пусто'}</span>
                       <select
                         style={{ ...inputStyle, fontSize: 12, marginTop: 4 }}
                         value={tid ?? ''}
                         onChange={e => send({ do: 'l10_slot', slot: idx, tapeId: e.target.value || null })}
                       >
-                        <option value="">— выбрать плёнку —</option>
+                        <option value="">выбрать плёнку</option>
                         {foundTapes.map(ft => <option key={ft.id} value={ft.id}>{ft.title} ({ft.who})</option>)}
                       </select>
                     </div>
                   );
                 })}
               </div>
-              <div className="legtitle" style={{ marginTop: 8 }}>ФИНАЛЬНЫЙ СЛОТ (КОНЦОВКА ДОЛИНЫ):</div>
+              <div className="legtitle" style={{ marginTop: 8 }}>Чем закончить передачу</div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                 {(['zotov', 'own_word', 'silence'] as L10FinaleChoice[]).map(f => (
                   <button key={f} className="pbtn" style={{ outline: s.finale === f ? '2px solid #58ff8a' : 'none' }} onClick={() => send({ do: 'l10_finale', finale: f, speech: l10Speech })}>
-                    [{f === 'zotov' ? 'ГОЛОС ЗОТОВА (ПОМНЯЩИЕ)' : f === 'own_word' ? 'СВОЁ СЛОВО' : 'ТИШИНА'}]
+                    {f === 'zotov' ? 'Голос Зотова' : f === 'own_word' ? 'Своё слово' : 'Тишина'}
                   </button>
                 ))}
               </div>
@@ -1024,12 +1012,12 @@ export function MednogorskHud({
                   placeholder="Ваши слова для эпилога Медной Долины…"
                 />
               )}
-              <button className="pbtn" onClick={() => send({ do: 'l10_start' })}>[ПУСТИТЬ ЭФИР НА ВСЮ ДОЛИНУ!]</button>
+              <button className="pbtn" disabled={!s.slots.some(Boolean)} onClick={() => send({ do: 'l10_start' })}>Включить передачу на всю долину</button>
             </div>
           )}
           <div className="legfoot">
             <span>Найдено плёнок: {foundTapes.length}</span>
-            <button className="pbtn" onClick={() => send({ do: 'l10_close' })}>[ЗАКРЫТЬ · ESC]</button>
+            <button className="pbtn" onClick={() => send({ do: 'l10_close' })}>ЗАКРЫТЬ · ESC</button>
           </div>
         </div>
       </div>

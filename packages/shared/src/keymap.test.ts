@@ -31,7 +31,9 @@ test('клавиши: Esc и цифры не отдаются, испорчен�
   assert.equal(rebind(defaultBinds(), 'use', 'Escape').binds.use, 'KeyE');
   assert.equal(rebind(defaultBinds(), 'use', 'Digit3').binds.use, 'KeyE');
   assert.deepEqual(cleanBinds(null), defaultBinds());
-  assert.deepEqual(cleanBinds({ use: 'KeyF' }), defaultBinds(), 'две функции на одной клавише — сброс');
+  assert.deepEqual(cleanBinds({ use: 'KeyF', kick: 'KeyF' }), defaultBinds(), 'две функции на одной клавише — сброс');
+  const b = cleanBinds({ use: 'KeyF' }); assert.equal(b.use, 'KeyF'); assert.equal(b.kick, 'KeyE', 'новое действие не сбрасывает выбор игрока, а берёт свободную клавишу');
+  assert.equal(new Set(Object.values(b)).size, KEY_ACTIONS.length);
   assert.equal(cleanBinds({ use: 'KeyL', bogus: 'KeyK' }).use, 'KeyL');
   assert.equal(cleanBinds({ use: 42 }).use, 'KeyE');
 });

@@ -89,7 +89,7 @@ test('плато: Серпантин наверх и обратно — сцен
 test('плато: монорельс — только когда «Стрела» ходит', () => {
   const { r, join, sent } = room(); join('A'); const a = r.players.get('A'), m = r.mission;
   put(a, ...PLATEAU.surfRail); m.startUse(a, 'zp_rail_up'); run(r, 0.2);
-  assert.ok(denied(sent, /Монорельс стоит/)); assert.ok(a.s.x < 1080);
+  assert.ok(denied(sent, /Монорельс стоит/)); assert.ok(a.s.x < 1480);
   r.legends.set('strela_running', true); m.startUse(a, 'zp_rail_up'); run(r, 6);
   assert.ok(Math.hypot(a.s.x - L(...PLATEAU.arriveRail)[0], a.s.z - PLATEAU.arriveRail[1]) < 1, 'приехали на «Выставку»');
 });

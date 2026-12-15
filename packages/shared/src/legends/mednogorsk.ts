@@ -17,10 +17,10 @@ const SURF_ST = [S.light, S.raiders, S.ford, S.gate, S.ask, S.hub];
 
 export const OKO_FREQ = '91,7 МГц';
 export const OKO_PERIOD_S = 41; // 41 с — ровно столько дней «Солнце-2» не дожило до запуска
-export const OKO_POS = { x: 560, z: -45 } as const;
-export const OKO_BUNKER_POS = { x: 544, z: -36 } as const;
-export const OKO_WINCH_AZ_POS = { x: 542, z: -55 } as const;
-export const OKO_WINCH_EL_POS = { x: 578, z: -35 } as const;
+export const OKO_POS = { x: 960, z: 480 } as const;
+export const OKO_BUNKER_POS = { x: 944, z: 489 } as const;
+export const OKO_WINCH_AZ_POS = { x: 942, z: 470 } as const;
+export const OKO_WINCH_EL_POS = { x: 978, z: 490 } as const;
 
 export const DF_MIN_DUO_DIST = 150;  // м между двумя игроками для чистой триангуляции
 export const DF_MIN_SOLO_DIST = 90;  // м между двумя точками замера в соло
@@ -28,7 +28,7 @@ export const OKO_TARGET_AZ = 142;    // целевой азимут, °
 export const OKO_TARGET_EL = 48;     // целевой угол места, °
 export const OKO_INIT_AZ = 18;
 export const OKO_INIT_EL = 12;
-export const OKO_LOCK_TOL = 5;       // допуск наведения по каждой оси, °
+export const OKO_LOCK_TOL = 3;       // допуск наведения по каждой оси, °
 export const OKO_DESYNC_MAX_S = 5.5; // рассинхрон в дуэте > 5.5 с вызывает скрип и атаку трещоток
 export const OKO_REPLY_SHIFT_DAYS = 7;
 
@@ -192,8 +192,9 @@ export function dishSignalQuality(
   const v1 = toVec(az, el);
   const v2 = toVec(targetAz, targetEl);
   const dot = Math.max(-1, Math.min(1, v1[0] * v2[0] + v1[1] * v2[1] + v1[2] * v2[2]));
-  // Переводим cos-расстояние в чувствительную шкалу 0..1
-  return Math.round(Math.pow(Math.max(0, (dot + 1) / 2), 6) * 1000) / 1000;
+  // издали сигнал растёт плавно (видно, в какую сторону крутить), у цели — резко (видно каждый градус)
+  const off = Math.acos(dot) * 180 / Math.PI;
+  return Math.round((0.45 * (1 - off / 180) + 0.55 * Math.exp(-((off / 14) ** 2))) * 1000) / 1000;
 }
 
 export function isDishLocked(az: number, el: number, targetAz = OKO_TARGET_AZ, targetEl = OKO_TARGET_EL): boolean {
@@ -617,8 +618,8 @@ export interface StrelaStation {
 
 export const STRELA_STATIONS: StrelaStation[] = [
   { id: 'brod', name: 'Станция «Ржавый Брод»', x: 508, z: -56, t: 0 },
-  { id: 'izdelie', name: 'Станция «Изделие» (Депо)', x: 744, z: 28, t: 0.6 },
-  { id: 'gora', name: 'Станция «Гора Мусора»', x: 910, z: 56, t: 1 },
+  { id: 'izdelie', name: 'Станция «Изделие» (Депо)', x: 744, z: 28, t: 0.32 },
+  { id: 'gora', name: 'Станция «Гора Мусора»', x: 1282, z: 56, t: 1 },
 ];
 
 /** Опорные точки пути монорельса «Стрела» (Ржавый Брод → Изделие → Гора Мусора) */
@@ -628,10 +629,12 @@ export const STRELA_SPLINE: [number, number][] = [
   [600, -2],
   [680, 22],
   [744, 28],
-  [800, 38],
-  [844, 42],
-  [882, 51],
-  [910, 56],
+  [830, 38],
+  [940, 36],
+  [1066, 40],
+  [1180, 46],
+  [1254, 51],
+  [1282, 56],
 ];
 
 export type PylonStage = 'broken' | 'lifted' | 'leveled' | 'welded';
@@ -647,9 +650,9 @@ export interface StrelaPylonDef {
 }
 
 export const STRELA_PYLONS: StrelaPylonDef[] = [
-  { id: 'pylon_1', name: 'Опора №1 (Перегон у Брода)', x: 542, z: -28, t: 0.1, hazard: 'raiders', hazardDesc: 'На пролёте устроили гнездо рейдеры Колеса' },
-  { id: 'pylon_2', name: 'Опора №2 (Подход к Изделию)', x: 682, z: 25, t: 0.45, hazard: 'rad', hazardDesc: 'Радиоактивная лужа у бетонного башмака' },
-  { id: 'pylon_3', name: 'Опора №3 (Восточный виадук)', x: 852, z: 45, t: 0.86, hazard: 'tower', hazardDesc: 'Перекошена ферма, рядом вышка налётчиков' },
+  { id: 'pylon_1', name: 'Опора №1 (Перегон у Брода)', x: 542, z: -28, t: 0.055, hazard: 'raiders', hazardDesc: 'На пролёте устроили гнездо рейдеры Колеса' },
+  { id: 'pylon_2', name: 'Опора №2 (Подход к Изделию)', x: 682, z: 25, t: 0.24, hazard: 'rad', hazardDesc: 'Радиоактивная лужа у бетонного башмака' },
+  { id: 'pylon_3', name: 'Опора №3 (Восточный виадук)', x: 1074, z: 40.4, t: 0.735, hazard: 'tower', hazardDesc: 'Перекошена ферма, рядом вышка налётчиков' },
 ];
 
 export const STRELA_DEPO_POS = { x: 744, z: 28 } as const;
@@ -767,7 +770,7 @@ export function strelaScheduleAt(worldTimeMin: number, powerMode: 'sun2' | 'gene
 // МЕХАНИКА 15 · L10 «ПОМНЯЩИЕ» (ЭФИР НА ВСЮ ДОЛИНУ, ОБОРОНА ВЫШКИ, 3 КОНЦОВКИ)
 // ============================================================================
 
-export const VOLNA_TOWER_POS = { x: 468, z: -38 } as const;
+export const VOLNA_TOWER_POS = { x: 345, z: 270 } as const;
 export const L10_TAPE_SLOTS = 4;
 export const L10_BROADCAST_DURATION_S = 180; // 3 мин эфира + оборона вышки
 export const L10_MIN_TAPES = 6;
@@ -810,8 +813,8 @@ export const L10_ENDINGS: Record<L10Ending, { title: string; epilogue: string; f
 
 export function checkL10Readiness(flags: WorldFlags, tapes: TapeProgress): { ready: boolean; full: boolean; missing: string[] } {
   const missing: string[] = [];
-  if (flags.izdelie_bomb !== 'sun') missing.push('Зажечь «Солнце-2» (L01-В)');
-  if (!flags.oko_answered) missing.push('Ответить в небо с тарелки «Око» (L02)');
+  if (flags.izdelie_bomb !== 'sun') missing.push('Зажечь «Солнце-2»');
+  if (!flags.oko_answered) missing.push('Ответить в небо с тарелки «Око»');
   const foundVoices = tapes.found.filter(id => id.startsWith('voice_')).length;
   if (foundVoices < L10_MIN_TAPES) missing.push(`Собрать минимум ${L10_MIN_TAPES} «Голосов Медногорска» (сейчас ${foundVoices})`);
   return { ready: missing.length === 0, full: foundVoices >= 12 && tapes.found.includes('zotov_tape'), missing };

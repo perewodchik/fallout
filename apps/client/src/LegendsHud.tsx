@@ -40,7 +40,7 @@ export function LegendsHud() {
         <div className="legbox">
           <div className="leghead">
             <b>{isArm ? 'ДЕТОНАТОР «ИЗДЕЛИЯ № 7»' : 'ОБЕЗВРЕЖИВАНИЕ · «ИЗДЕЛИЕ № 7»'}</b>
-            <span>ЭТАП {def.stage + 1} / {def.total} · ОШИБКИ {def.errors}/{def.maxErrors} · ⏱ {def.timeLeft} с</span>
+            <span>ЭТАП {def.stage + 1} / {def.total} · ОШИБКИ {def.errors}/{def.maxErrors} · осталось {def.timeLeft} с</span>
           </div>
           <div className={`legbody${def.role === 'solo' ? ' split' : ''}`}>
             {def.wires && (
@@ -55,7 +55,7 @@ export function LegendsHud() {
                         <span className="wirecol" style={{ background: info.hex }} />
                         <span className="wirename">{info.name.toUpperCase()} → КЛЕММА {w.terminal}</span>
                         <button className="pbtn" disabled={!canCut} onClick={() => { net.legendsCmd({ do: 'defuse_cut', wire: w.id }); sfx('ui'); }}>
-                          [{act}]
+                          {act}
                         </button>
                       </div>
                     );
@@ -78,7 +78,7 @@ export function LegendsHud() {
           <div className="legfoot">
             <span>{def.role === 'solo' ? 'Соло-режим: инструкция и провода вместе (таймер вдвое короче)' : 'Кооп-режим: у каждого свой экран'}</span>
             {(def.role === 'tech' || def.role === 'reader' || def.role === 'solo') && (
-              <button className="pbtn" onClick={() => net.legendsCmd({ do: 'defuse_abort' })}>[ОТСТУПИТЬ]</button>
+              <button className="pbtn" onClick={() => net.legendsCmd({ do: 'defuse_abort' })}>ОТСТУПИТЬ</button>
             )}
           </div>
         </div>
@@ -93,7 +93,7 @@ export function LegendsHud() {
         <div className="legbox">
           <div className="leghead">
             <b>{pwr.title}</b>
-            <span>НАГРУЗКА {pwr.used} / {pwr.budget} {pwr.unit} · ⏱ {pwr.timeLeft} с</span>
+            <span>НАГРУЗКА {pwr.used} / {pwr.budget} {pwr.unit} · осталось {pwr.timeLeft} с</span>
           </div>
           <div className="pwrbar"><b style={{ width: `${pct}%` }} /></div>
           <p className="legsub">Отключите лишние старые линии и включите контуры «Солнца-2» строго по порядку 1 → 2 → 3 → 4 в пределах {pwr.budget} {pwr.unit}.</p>
@@ -108,7 +108,7 @@ export function LegendsHud() {
           {pwr.error && <div className="legnote bad">{pwr.error}</div>}
           <div className="legfoot">
             <span>Включено по порядку: {pwr.orderDone.length} / 4</span>
-            <button className="pbtn" onClick={() => net.legendsCmd({ do: 'power_close' })}>[ЗАКРЫТЬ · ESC]</button>
+            <button className="pbtn" onClick={() => net.legendsCmd({ do: 'power_close' })}>ЗАКРЫТЬ · ESC</button>
           </div>
         </div>
       </div>
@@ -129,8 +129,8 @@ export function LegendsHud() {
             ))}
           </div>
           <div className="give">
-            <button className="pbtn" disabled={myVote === 'yes'} onClick={() => { net.legendsCmd({ do: 'l01_vote', yes: true }); sfx('ui'); }}>[ДА — АКТИВИРОВАТЬ]</button>
-            <button className="pbtn" onClick={() => { net.legendsCmd({ do: 'l01_vote', yes: false }); sfx('ui'); }}>[НЕТ — ОТМЕНА]</button>
+            <button className="pbtn" disabled={myVote === 'yes'} onClick={() => { net.legendsCmd({ do: 'l01_vote', yes: true }); sfx('ui'); }}>ДА — АКТИВИРОВАТЬ</button>
+            <button className="pbtn" onClick={() => { net.legendsCmd({ do: 'l01_vote', yes: false }); sfx('ui'); }}>НЕТ — ОТМЕНА</button>
           </div>
         </div>
       </div>
@@ -146,17 +146,17 @@ export function LegendsHud() {
     return (
       <div className="hackwrap">
         <div className="legbox narrow">
-          <div className="leghead"><b>ЛЮЧОК «ИЗДЕЛИЯ № 7»</b><span>L01 · ТИШИНА НАД ИЗДЕЛИЕМ</span></div>
+          <div className="leghead"><b>ЛЮЧОК «ИЗДЕЛИЯ № 7»</b><span>ТИШИНА НАД ИЗДЕЛИЕМ</span></div>
           <p className="legsub">Внутри слабо тикает заклинивший взрыватель 2077 года. Что делать с «Изделием № 7»?</p>
           <div className="legacts">
             {hasPermit && (
               <button className="pbtn" onClick={() => { close(); net.legendsCmd({ do: 'l01_defuse' }); sfx('ui'); }}>
-                [ПУТЬ А: ОБЕЗВРЕДИТЬ БОМБУ ВДВОЁМ / СОЛО]
+                ПУТЬ А: ОБЕЗВРЕДИТЬ БОМБУ ВДВОЁМ / СОЛО
               </button>
             )}
             {hasFitil && (
               <button className="pbtn" onClick={() => { close(); net.legendsCmd({ do: 'l01_blow_vote' }); sfx('ui'); }}>
-                [ПУТЬ Б: УСТАНОВИТЬ ДЕТОНАТОР ФИТИЛЯ (ГОЛОСОВАНИЕ)]
+                ПУТЬ Б: УСТАНОВИТЬ ДЕТОНАТОР ФИТИЛЯ (ГОЛОСОВАНИЕ)
               </button>
             )}
             {hasCard ? (
@@ -167,7 +167,7 @@ export function LegendsHud() {
           </div>
           <div className="legfoot">
             <span>{f.izdelie_board ? 'Плата контактов Ёлки готова' : 'Совет: загляните к Ёлке в мастерскую за платой'}</span>
-            <button className="pbtn" onClick={close}>[ОТОЙТИ · ESC]</button>
+            <button className="pbtn" onClick={close}>ОТОЙТИ · ESC</button>
           </div>
         </div>
       </div>

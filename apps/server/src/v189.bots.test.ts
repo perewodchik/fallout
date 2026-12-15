@@ -30,7 +30,7 @@ const use = (r: any, b: Bot, id: string) => { const it = INTERACT.find(i => i.id
 /** Сетка проходимости яруса 0,5 м (радиус игрока + запас) */
 const CELL = 0.5;
 const BOUNDS: Record<number, { x0: number; x1: number; z0: number; z1: number }> = {
-  1: { x0: 1350, x1: 1446, z0: -64, z1: -32 }, 2: { x0: 1350, x1: 1480, z0: -20, z1: 26 }, 3: { x0: 1398, x1: 1482, z0: 31, z1: 62 },
+  1: { x0: 1760, x1: 1856, z0: -64, z1: -32 }, 2: { x0: 1760, x1: 1890, z0: -20, z1: 26 }, 3: { x0: 1808, x1: 1892, z0: 31, z1: 62 },
 };
 const free = (x: number, z: number) => !WORLD.boxes.some(w => w.kind !== 'water' && !(w.y && w.y >= 1.7) && inside(x, z, w, 0.42));
 const grids = new Map<number, { x0: number; z0: number; nx: number; nz: number; ok: Uint8Array }>();

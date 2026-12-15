@@ -25,8 +25,8 @@ const kill = (r: any, tag: string) => { for (const e of r.enemies.filter((e: any
 
 test('189: свой уровень, полоса, помещения; пробка — стена до взрыва', () => {
   const { r } = room();
-  assert.equal(levelAt(1360), 7); assert.equal(levelAt(1499), 7); assert.equal(levelAt(1349), 6);
-  assert.ok(V189_BOXES.every(b => b.x > 1349 && b.x < 1500), 'всё в полосе 189');
+  assert.equal(levelAt(1770), 7); assert.equal(levelAt(1909), 7); assert.equal(levelAt(1759), 6);
+  assert.ok(V189_BOXES.every(b => b.x > 1759 && b.x < 1910), 'всё в полосе 189');
   for (const reg of V189_REGIONS) assert.equal(regionAt((reg.x0 + reg.x1) / 2, (reg.z0 + reg.z1) / 2)?.id, reg.id, `помещение ${reg.id}`);
   assert.equal(V189.tier(-48), 1); assert.equal(V189.tier(0), 2); assert.equal(V189.tier(45), 3);
   assert.ok(WORLD.boxes.includes(V189_PLUG_BOX) || WORLD.boxes.some(b => b.x === V189_PLUG_BOX.x && b.z === V189_PLUG_BOX.z), 'пробка стоит');
@@ -39,17 +39,17 @@ test('189: рамка досмотра — сдал ствол: стрелять
   const { r, join } = room(); const a = join('A'), b = join('B', { tags: ['Проворство', 'Лёгкое оружие', 'Ремонт'], stats: { ...DEFAULT_PROFILE.stats, ЛОВ: 10 } });
   use(r, a, 'vault_189_door');
   assert.ok(at(a, V189.hotelIn), 'спустились в гостиницу');
-  put(a, 1378, 0);
+  put(a, 1788, 0);
   assert.equal(r.vaults.fireBlocked189(a), true, 'сданный ствол не стреляет');
-  assert.ok(at(a, [1378, 0]), 'никуда не выносят');
-  use(r, b, 'vault_189_door'); put(b, 1378, 0);
+  assert.ok(at(a, [1788, 0]), 'никуда не выносят');
+  use(r, b, 'vault_189_door'); put(b, 1788, 0);
   assert.equal(r.vaults.fireBlocked189(b), true);
   assert.ok(at(b, V189.surfaceOut), 'пронёсший ствол — в сети на улице');
-  use(r, b, 'vault_189_door'); put(b, 1378, 0); r.vaults.fireBlocked189(b);
+  use(r, b, 'vault_189_door'); put(b, 1788, 0); r.vaults.fireBlocked189(b);
   use(r, b, 'vault_189_door');
   assert.ok(!at(b, V189.hotelIn), 'бан: на лестницу не пускают');
-  put(a, 1450, 45); assert.equal(r.vaults.fireBlocked189(a), false, 'в бетоне стрелять можно');
-  r.vaults.v189DialogEnd('v189_bots_hack', a); put(a, 1378, 0);
+  put(a, 1860, 45); assert.equal(r.vaults.fireBlocked189(a), false, 'в бетоне стрелять можно');
+  r.vaults.v189DialogEnd('v189_bots_hack', a); put(a, 1788, 0);
   assert.equal(r.vaults.fireBlocked189(a), false, 'банкомёты взломаны — досмотра нет');
 });
 
@@ -102,7 +102,7 @@ test('189: продать Автомат «Тузу» — только если 
   assert.equal(r.vaults.flags.v189_automat, 'rigged_spades', 'один голос из двух');
   r.vaults.on(b, { do: 'v189_automat_choice', outcome: 'stolen' } as any);
   assert.equal(r.vaults.flags.v189_automat, 'rigged_spades', 'издалека не голосуют');
-  put(b, 1378, -8); r.vaults.on(b, { do: 'v189_automat_choice', outcome: 'stolen' } as any);
+  put(b, 1788, -8); r.vaults.on(b, { do: 'v189_automat_choice', outcome: 'stolen' } as any);
   assert.equal(r.vaults.flags.v189_automat, 'stolen');
   assert.ok(a.inv.caps >= 1000 && b.inv.caps >= 1000, 'по тысяче каждому');
   assert.ok(r.vaults.flags.v189_tuz_gone && r.mission.flags.v189_automat_stolen);
@@ -112,7 +112,7 @@ test('189: продать Автомат «Тузу» — только если 
 test('189: отказ «Тузу» — ночью громилы Синдиката в Зале Жребия, отбились — «Туз» уехал', () => {
   const { r, join } = room(); const a = join('A');
   r.vaults.v189DialogEnd('v189_ace_refuse', a);
-  put(a, 1378, 0); r.worldTime = 20 * 60; r.vaults.step(0.1);
+  put(a, 1788, 0); r.worldTime = 20 * 60; r.vaults.step(0.1);
   assert.equal(r.enemies.filter((e: any) => e.tag === 'v189_heist').length, 0, 'вечером тихо');
   r.worldTime = 23 * 60 + 30; r.vaults.step(0.1);
   assert.equal(r.enemies.filter((e: any) => e.tag === 'v189_heist' && e.state !== ES.Dead).length, V189.thugs.length, 'громилы пришли');
@@ -148,8 +148,8 @@ test('189: бетонный ярус — гули и «Техник», дета�
 
 test('189: панели только рядом с объектом; выход возвращает на поверхность', () => {
   const { r, join } = room(); const a = join('A');
-  put(a, 1400, -48); r.vaults.on(a, { do: 'open_automat189' } as any);
+  put(a, 1810, -48); r.vaults.on(a, { do: 'open_automat189' } as any);
   assert.notEqual(r.vaults.panels?.get?.(a.id)?.kind, 'automat189', 'из бара Автомат не открыть');
-  put(a, 1378, -8); r.vaults.on(a, { do: 'open_automat189' } as any); assert.equal(r.vaults.panels.get(a.id)?.kind, 'automat189', 'у Автомата — открывается');
+  put(a, 1788, -8); r.vaults.on(a, { do: 'open_automat189' } as any); assert.equal(r.vaults.panels.get(a.id)?.kind, 'automat189', 'у Автомата — открывается');
   use(r, a, 'vault_189_exit'); assert.ok(at(a, V189.surfaceOut)); assert.equal(levelAt(a.s.x), 4);
 });

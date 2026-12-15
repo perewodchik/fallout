@@ -18,6 +18,7 @@ export interface Box { x: number; z: number; w: number; d: number; h: number; ki
 
 import { BUILT, Grid, pieceBoxes, type Piece } from './building.ts';
 import { M00_DOORS, m00Closed, type M00Door } from './prologue.ts';
+import { rustDoorBoxes } from './rustford.ts';
 import { SURFACE_BOXES, SURFACE_REGIONS, GATE_BOX } from './surface.ts';
 import { V156_BOXES, V156_REGIONS, V156_PORTRAIT_BOX, V156_GATE_BOX, ceil156 } from './vaults/v156.ts';
 import { V189_BOXES, V189_REGIONS, V189_PLUG_BOX, ceil189 } from './vaults/v189.ts';
@@ -134,7 +135,7 @@ export const WORLD = {
   /** Проходы из южных помещений в атриум — путевые точки для ИИ (идти в проход, потом к цели) */
   gaps: [[-10, 10.4], [0, 10.4], [10, 10.4]] as [number, number][],
   /** Текущий набор столкновений (гермодверь убирается, когда открыта — setDoorOpen) */
-  boxes: [...STATIC, DOOR_BOX, GATE_BOX, V156_PORTRAIT_BOX, V156_GATE_BOX, V189_PLUG_BOX] as Box[],
+  boxes: [...STATIC, ...rustDoorBoxes(''), DOOR_BOX, GATE_BOX, V156_PORTRAIT_BOX, V156_GATE_BOX, V189_PLUG_BOX] as Box[],
   doorOpen: false,
   gateOpen: false,
   /** Закрытые двери пролога (prologue.ts) */
@@ -143,11 +144,13 @@ export const WORLD = {
   v156: { portrait: false, gate: false },
   /** Убежище 189: бетонная пробка в двери кабинета куратора снята */
   v189: { plug: false },
+  /** Ржавый Брод: открытые двери кают, «,id,id,» */
+  rust: '',
 };
 let wild: Box[] = [];
 /** Камни и столбы пустоши (terrain.ts): добавляются один раз, когда посчитан рельеф */
 export function addWild(b: Box[]) { wild = b; rebuild(); }
-const rebuild = () => { WORLD.boxes = [...STATIC, ...wild, ...(WORLD.doorOpen ? [] : [DOOR_BOX]), ...(WORLD.gateOpen ? [] : [GATE_BOX]), ...WORLD.m00.map(d => M00_DOORS[d]), ...(WORLD.v156.portrait ? [] : [V156_PORTRAIT_BOX]), ...(WORLD.v156.gate ? [] : [V156_GATE_BOX]), ...(WORLD.v189.plug ? [] : [V189_PLUG_BOX]), ...BUILT.boxes]; };
+const rebuild = () => { WORLD.boxes = [...STATIC, ...wild, ...(WORLD.doorOpen ? [] : [DOOR_BOX]), ...(WORLD.gateOpen ? [] : [GATE_BOX]), ...rustDoorBoxes(WORLD.rust), ...WORLD.m00.map(d => M00_DOORS[d]), ...(WORLD.v156.portrait ? [] : [V156_PORTRAIT_BOX]), ...(WORLD.v156.gate ? [] : [V156_GATE_BOX]), ...(WORLD.v189.plug ? [] : [V189_PLUG_BOX]), ...BUILT.boxes]; };
 /** Постройки базы изменились: столкновения, лестницы, путь врагов */
 export function setBuilt(list: Iterable<Piece>) {
   BUILT.grid = new Grid(list); BUILT.boxes = BUILT.grid.list.flatMap(pieceBoxes); BUILT.stairs = BUILT.grid.list.filter(p => p.t === 'stairs'); BUILT.rev++; rebuild();
@@ -167,6 +170,12 @@ export function setGateOpen(open: boolean) {
   if (WORLD.gateOpen === open) return;
   WORLD.gateOpen = open; rebuild();
 }
+/** Двери кают Ржавого Брода — по флагам rd_<id> (вызывают и сервер, и клиент) */
+export function setRustDoors(flags: Record<string, unknown>) {
+  const open = `,${Object.keys(flags).filter(k => k.startsWith('rd_') && flags[k]).map(k => k.slice(3)).sort().join()},`;
+  if (WORLD.rust === open) return;
+  WORLD.rust = open; rebuild();
+}
 /** Убежище 156: портрет и гермоворота — по флагам (вызывают и сервер, и клиент) */
 export function setV156Doors(portrait: boolean, gate: boolean) {
   if (WORLD.v156.portrait === portrait && WORLD.v156.gate === gate) return;
@@ -177,9 +186,9 @@ export function setV189Doors(plug: boolean) {
   if (WORLD.v189.plug === plug) return;
   WORLD.v189 = { plug }; rebuild();
 }
-/** Уровень по координате X: 1 — вход (−20…20), 3 — технический (60…110), 2 — жилой (135…185), 4 — поверхность (400…600), 6 — Убежище 156 (1100…1350), 7 — Убежище 189 (1350…1500).
+/** Уровень по координате X: 1 — вход (−20…20), 3 — технический (60…110), 2 — жилой (135…185), 4 — поверхность (400…600), 6 — Убежище 156 (1505…1760), 7 — Убежище 189 (1760…1910).
  *  ИИ не видит и не ходит сквозь уровни */
-export const levelAt = (x: number) => x < 40 ? 1 : x < 120 ? 3 : x < 250 ? 2 : x >= 1100 && x < 1350 ? 6 : x >= 1350 && x < 1500 ? 7 : 4;
+export const levelAt = (x: number) => x < 40 ? 1 : x < 120 ? 3 : x < 250 ? 2 : x >= 1505 && x < 1760 ? 6 : x >= 1760 && x < 1910 ? 7 : 4;
 /** Потолок уровня (для лучей и гранат): под открытым небом — нет */
 export const ceilAt = (x: number, z = 0) => { const l = levelAt(x); return l === 6 ? ceil156(x, z) : l === 7 ? ceil189(x, z) : l === 3 && z > 17.5 ? 8 : [7, 7, 3.6, 4.2, 80][l]; };
 

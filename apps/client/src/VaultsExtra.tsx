@@ -4,13 +4,14 @@
 //    полуразрушенный купол лагеря «Утро» 163 со стеклянными капсулами сна внутри).
 // 2) VaultsHud() — универсальные CRT-окна для терминалов с паролями, сейфов «код или Взлом», панелей шлюза 174,
 //    Автомата Судьбы и тараканьих бегов 189, капсулы сна 163 с тёплым фильтром «слайд-плёнки» и переключателем реальность/сон.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { levelAt } from '@db/shared';
 import { net } from './net';
 import { meterBox, pbr } from './pbr';
 import { sfx } from './sfx';
+import { Camp163 } from './Camp163';
 import { Sign } from './Surface';
 import {
   VAULT_THEMES,
@@ -44,6 +45,7 @@ export function setVaultsState(v: MsgVaults) {
   for (const fn of vaultListeners) fn(v);
 }
 
+const STAFF = { ada: 'Ада', klava: 'тётя Клава', stepan: 'Степан', palych: 'Пал Палыч' };
 export function sendVaultCmd(cmd: VaultClientCmd) {
   net.room?.send('vaults', cmd);
 }
@@ -405,85 +407,6 @@ function Vault189Entrance3D({ automatState }: { automatState: string }) {
   );
 }
 
-function Vault163Entrance3D({ dreamersCount, stress, outcome }: { dreamersCount: number; stress: number; outcome: string }) {
-  const e = VAULT_ENTRANCES['163'];
-  const th = VAULT_THEMES['163'];
-  const pulseRef = useRef<THREE.MeshStandardMaterial>(null);
-
-  const ruinConcrete = useMemo(() => pbr('cracked_concrete_wall', 3, { color: '#706a61' }), []);
-  const ribSteel = useMemo(() => std({ color: '#45484d', metalness: 0.65, roughness: 0.55 }), []);
-  const campRed = useMemo(() => std({ color: th.accent, roughness: 0.5 }), [th.accent]);
-  const podBase = useMemo(() => std({ color: '#d5cbb8', metalness: 0.35, roughness: 0.4 }), []);
-  const podGlass = useMemo(() => new THREE.MeshStandardMaterial({
-    color: stress >= 2 ? '#ffb09c' : '#94e4ff',
-    emissive: stress >= 2 ? '#e04f3a' : '#35a9d6',
-    emissiveIntensity: outcome === 'collapsed' ? 0.05 : 0.45,
-    transparent: true,
-    opacity: 0.48,
-    roughness: 0.15,
-    metalness: 0.2,
-  }), [stress, outcome]);
-
-  useFrame(({ clock }) => {
-    if (!pulseRef.current) return;
-    const t = clock.getElapsedTime();
-    pulseRef.current.emissiveIntensity = outcome === 'collapsed' ? 0.05 : 1.0 + Math.sin(t * (2.2 + stress)) * 0.65;
-  });
-
-  const capsuleCoords: [number, number, number][] = [
-    [-2.4, 0, -0.2],
-    [-0.8, 0, -1.2],
-    [0.8, 0, -1.2],
-    [2.4, 0, -0.2],
-  ];
-
-  return (
-    <group position={[e.x, 0, e.z]}>
-      {/* Основание полуразрушенного купола лагеря «Утро» */}
-      <mesh position={[0, 0.16, -0.5]} material={ruinConcrete} receiveShadow><cylinderGeometry args={[6.2, 6.5, 0.32, 24]} /></mesh>
-      {/* Уцелевшая задняя полусфера и сломанные рёбра купола */}
-      <mesh position={[0, 2.3, -3.2]} material={ruinConcrete} castShadow receiveShadow><boxGeometry args={[8.8, 4.6, 2.2]} /></mesh>
-      {[-2.2, -1.1, 0, 1.1, 2.2].map((rx, i) => (
-        <mesh key={i} position={[rx * 1.4, 3.6 - Math.abs(rx) * 0.28, -0.8]} rotation-x={0.35} material={ribSteel} castShadow>
-          <torusGeometry args={[4.4 - Math.abs(rx) * 0.35, 0.14, 8, 20, Math.PI * 0.72]} />
-        </mesh>
-      ))}
-      {/* Арка ворот лагеря «УТРО» перед куполом */}
-      <group position={[0, 0, 4.2]}>
-        <mesh position={[-3.2, 2.0, 0]} material={ruinConcrete} castShadow><boxGeometry args={[0.7, 4.0, 0.7]} /></mesh>
-        <mesh position={[3.2, 2.0, 0]} material={ruinConcrete} castShadow><boxGeometry args={[0.7, 4.0, 0.7]} /></mesh>
-        <mesh position={[0, 4.0, 0]} material={campRed} castShadow><boxGeometry args={[7.4, 0.55, 0.75]} /></mesh>
-        <Sign
-          text="ЛАГЕРЬ «УТРО» · УБЕЖИЩЕ 163"
-          sub={outcome === 'freed' ? 'СМЕНА ЗАКРЫТА · 40 СВОБОДНЫ' : dreamersCount > 0 ? `ВО СНЕ ИГРОКОВ: ${dreamersCount}` : 'СЛАДКИЙ СОН · 15 ИЮНЯ'}
-          pos={[0, 4.85, 0.2]}
-          w={5.2}
-          color="#ffe0a6"
-          bg="rgba(54,28,26,0.92)"
-        />
-      </group>
-      {/* 4 стеклянные капсулы сна внутри полуразрушенного купола */}
-      {capsuleCoords.map(([cx, , cz], i) => (
-        <group key={i} position={[cx, 0.32, cz]} rotation-y={(i - 1.5) * -0.25}>
-          {/* Ложе капсулы */}
-          <mesh position-y={0.42} material={podBase} castShadow><boxGeometry args={[1.08, 0.58, 2.25]} /></mesh>
-          {/* Стеклянный колпак сна */}
-          <mesh position={[0, 0.88, 0]} rotation-x={Math.PI / 2} material={podGlass}>
-            <cylinderGeometry args={[0.48, 0.48, 1.95, 16, 1, false, 0, Math.PI]} />
-          </mesh>
-          {/* Монитор пульса и шланги */}
-          <mesh position={[0.62, 0.95, -0.55]} material={ribSteel}><boxGeometry args={[0.22, 0.42, 0.32]} /></mesh>
-          <mesh position={[0.62, 1.0, -0.38]}>
-            <planeGeometry args={[0.16, 0.24]} />
-            <meshStandardMaterial ref={i === 0 ? pulseRef : undefined} color="#7ef0ff" emissive="#2dc8ff" emissiveIntensity={1.4} />
-          </mesh>
-          <mesh position={[-0.45, 0.55, -1.1]} rotation-x={0.5} material={campRed}><cylinderGeometry args={[0.04, 0.04, 0.85, 8]} /></mesh>
-        </group>
-      ))}
-    </group>
-  );
-}
-
 export function VaultsSurface3D({ state }: { state?: MsgVaults | null } = {}) {
   const v = useVaultsState(state);
   const [onSurface, setOnSurface] = useState(() => levelAt(net.me.x) === 4);
@@ -502,7 +425,7 @@ export function VaultsSurface3D({ state }: { state?: MsgVaults | null } = {}) {
         cabins={v?.v174.cabins ?? [null, null]}
       />
       <Vault189Entrance3D automatState={String(v?.flags.v189_automat ?? 'rigged_spades')} />
-      <Vault163Entrance3D
+      <Camp163
         dreamersCount={v?.v163.dreamers.length ?? 0}
         stress={v?.v163.stress ?? 0}
         outcome={String(v?.flags.v163_outcome ?? 'none')}
@@ -588,12 +511,12 @@ export function VaultsHud({ state, onCmd }: { state?: MsgVaults | null; onCmd?: 
         <div><b>Тело в капсуле #{v.v163.capsule}:</b> ХП {v.v163.bodyHpPct}%</div>
         {v.v163.micFeed.length > 0 && (
           <div style={{ marginTop: 6, padding: 4, background: 'rgba(181,71,60,0.12)', borderLeft: '3px solid #b5473c' }}>
-            🔊 {v.v163.micFeed[v.v163.micFeed.length - 1].who}: «{v.v163.micFeed[v.v163.micFeed.length - 1].text}»
+            {v.v163.micFeed[v.v163.micFeed.length - 1].who}: «{v.v163.micFeed[v.v163.micFeed.length - 1].text}»
           </div>
         )}
         <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
-          <button className="pbtn" onClick={() => { cmd({ do: 'open_dream163' }); sfx('ui'); }}>[ПУТЁВКА / ПУЛЬТ]</button>
-          <button className="pbtn" onClick={() => { cmd({ do: 'v163_exit_dream', reason: 'edge' }); sfx('ui'); }}>[ПРОСНУТЬСЯ]</button>
+          <button className="pbtn" onClick={() => { cmd({ do: 'open_dream163' }); sfx('ui'); }}>ПУТЁВКА / ПУЛЬТ</button>
+          <button className="pbtn" onClick={() => { cmd({ do: 'v163_exit_dream', reason: 'edge' }); sfx('ui'); }}>ПРОСНУТЬСЯ</button>
         </div>
       </div>
     </>
@@ -637,8 +560,8 @@ export function VaultsHud({ state, onCmd }: { state?: MsgVaults | null; onCmd?: 
                       placeholder="Введите пароль…"
                       style={{ padding: '6px 10px', background: '#0b1011', color: theme.crtColor, border: `1px solid ${theme.crtColor}`, fontFamily: 'monospace', minWidth: 220 }}
                     />
-                    <button className="pbtn" onClick={() => { cmd({ do: 'terminal_password', id: term.id, password: pwdInput }); sfx('ui'); }}>[ВВЕСТИ ПАРОЛЬ]</button>
-                    <button className="pbtn" onClick={() => { cmd({ do: 'terminal_hack', id: term.id }); sfx('ui'); }}>[ВЗЛОМ · НАУКА {term.scienceReq}]</button>
+                    <button className="pbtn" onClick={() => { cmd({ do: 'terminal_password', id: term.id, password: pwdInput }); sfx('ui'); }}>ВВЕСТИ ПАРОЛЬ</button>
+                    <button className="pbtn" onClick={() => { cmd({ do: 'terminal_hack', id: term.id }); sfx('ui'); }}>ВЗЛОМ · НАУКА {term.scienceReq}</button>
                   </div>
                 </>
               ) : (
@@ -655,7 +578,7 @@ export function VaultsHud({ state, onCmd }: { state?: MsgVaults | null; onCmd?: 
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                       {term.actions.map(act => (
                         <button key={act.id} className="pbtn" onClick={() => { cmd({ do: 'terminal_action', id: term.id, actionId: act.id }); sfx('tick'); }}>
-                          [{act.label}]
+                          {act.label}
                         </button>
                       ))}
                     </div>
@@ -665,8 +588,8 @@ export function VaultsHud({ state, onCmd }: { state?: MsgVaults | null; onCmd?: 
             </div>
             {v.note && <div className="legnote">{v.note}</div>}
             <div className="legfoot">
-              <button className="pbtn" onClick={() => cmd({ do: 'open_hub', vault: term.vault })}>[← К УБЕЖИЩУ {term.vault}]</button>
-              <button className="pbtn" onClick={() => cmd({ do: 'close_panel' })}>[ЗАКРЫТЬ · ESC]</button>
+              <button className="pbtn" onClick={() => cmd({ do: 'open_hub', vault: term.vault })}>← К УБЕЖИЩУ {term.vault}</button>
+              <button className="pbtn" onClick={() => cmd({ do: 'close_panel' })}>ЗАКРЫТЬ · ESC</button>
             </div>
           </div>
         </div>
@@ -701,22 +624,22 @@ export function VaultsHud({ state, onCmd }: { state?: MsgVaults | null; onCmd?: 
                     placeholder="Введите код сейфа…"
                     style={{ padding: '6px 10px', background: '#0b1011', color: theme.crtColor, border: `1px solid ${theme.crtColor}`, fontFamily: 'monospace', minWidth: 200 }}
                   />
-                  <button className="pbtn" onClick={() => { cmd({ do: 'safe_code', id: safe.id, code: codeInput }); sfx('ui'); }}>[ВВЕСТИ КОД]</button>
-                  <button className="pbtn" onClick={() => { cmd({ do: 'safe_pick', id: safe.id }); sfx('ui'); }}>[ВЗЛОМ · {safe.lockpickReq}]</button>
+                  <button className="pbtn" onClick={() => { cmd({ do: 'safe_code', id: safe.id, code: codeInput }); sfx('ui'); }}>ВВЕСТИ КОД</button>
+                  <button className="pbtn" onClick={() => { cmd({ do: 'safe_pick', id: safe.id }); sfx('ui'); }}>ВЗЛОМ · {safe.lockpickReq}</button>
                 </div>
               ) : (
                 <div style={{ padding: 10, border: `1px solid ${theme.crtColor}66` }}>
                   <div><b>Сейф вскрыт!</b> Ключевые находки:</div>
                   <ul>
-                    {(safe.loreItems ?? []).map((it, i) => <li key={i}>★ {it}</li>)}
+                    {(safe.loreItems ?? []).map((it, i) => <li key={i}>{it}</li>)}
                   </ul>
                 </div>
               )}
             </div>
             {v.note && <div className="legnote">{v.note}</div>}
             <div className="legfoot">
-              <button className="pbtn" onClick={() => cmd({ do: 'open_hub', vault: safe.vault })}>[← К УБЕЖИЩУ {safe.vault}]</button>
-              <button className="pbtn" onClick={() => cmd({ do: 'close_panel' })}>[ЗАКРЫТЬ · ESC]</button>
+              <button className="pbtn" onClick={() => cmd({ do: 'open_hub', vault: safe.vault })}>← К УБЕЖИЩУ {safe.vault}</button>
+              <button className="pbtn" onClick={() => cmd({ do: 'close_panel' })}>ЗАКРЫТЬ · ESC</button>
             </div>
           </div>
         </div>
@@ -743,8 +666,8 @@ export function VaultsHud({ state, onCmd }: { state?: MsgVaults | null; onCmd?: 
                     <div style={{ fontWeight: 700 }}>КАБИНА ДЕЗАКТИВАЦИИ {idx === 0 ? 'А' : 'Б'}</div>
                     <div>Статус: <b>{a.cabinNames[idx] ?? 'Свободна'}</b></div>
                     <div style={{ marginTop: 8, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                      <button className="pbtn" onClick={() => { cmd({ do: 'v174_airlock_enter', cabin: idx }); sfx('tick'); }}>[ЗАЙТИ]</button>
-                      <button className="pbtn" onClick={() => { cmd({ do: 'v174_airlock_wash' }); sfx('tick'); }}>[ЛЕДЯНОЙ ДУШ −РАД]</button>
+                      <button className="pbtn" onClick={() => { cmd({ do: 'v174_airlock_enter', cabin: idx }); sfx('tick'); }}>ЗАЙТИ</button>
+                      <button className="pbtn" onClick={() => { cmd({ do: 'v174_airlock_wash' }); sfx('tick'); }}>ЛЕДЯНОЙ ДУШ −РАД</button>
                     </div>
                   </div>
                 ))}
@@ -754,24 +677,24 @@ export function VaultsHud({ state, onCmd }: { state?: MsgVaults | null; onCmd?: 
                 <p className="legsub">Один держит вентиль давления, второй меняет блоки (в соло — доступно напрямую).</p>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                   <button className="pbtn" onClick={() => cmd({ do: 'v174_filter_valve', hold: !a.filterValveHolder })}>
-                    {a.filterValveHolder ? '[ОТПУСТИТЬ ВЕНТИЛЬ]' : '[ДЕРЖАТЬ ВЕНТИЛЬ]'}
+                    {a.filterValveHolder ? 'Отпустить вентиль' : '[ДЕРЖАТЬ ВЕНТИЛЬ]'}
                   </button>
-                  <button className="pbtn" onClick={() => cmd({ do: 'v174_filter_block' })}>[ЗАМЕНИТЬ БЛОК ФИЛЬТРА]</button>
+                  <button className="pbtn" onClick={() => cmd({ do: 'v174_filter_block' })}>ЗАМЕНИТЬ БЛОК ФИЛЬТРА</button>
                 </div>
               </div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <button className="pbtn" onClick={() => cmd({ do: 'v174_day_of_count', approach: 'calm' })}>[ДЕНЬ СЧЁТА: МИРНО ОТКРЫТЬ]</button>
-                <button className="pbtn" onClick={() => cmd({ do: 'v174_day_of_count', approach: 'scare' })}>[ВЫСТРЕЛ В ВОЗДУХ (+365 ДН.)]</button>
-                <button className="pbtn" onClick={() => cmd({ do: 'v174_deck_d', outcome: 'truth' })}>[ЯРУС Д: ПРАВДА (ВАРЯ)]</button>
-                <button className="pbtn" onClick={() => cmd({ do: 'v174_deck_d', outcome: 'silent' })}>[ЯРУС Д: ПРОМОЛЧАТЬ]</button>
-                <button className="pbtn" onClick={() => cmd({ do: 'v174_deck_d', outcome: 'blackmail' })}>[ЯРУС Д: ШАНТАЖ]</button>
+                <button className="pbtn" onClick={() => cmd({ do: 'v174_day_of_count', approach: 'calm' })}>ДЕНЬ СЧЁТА: МИРНО ОТКРЫТЬ</button>
+                <button className="pbtn" onClick={() => cmd({ do: 'v174_day_of_count', approach: 'scare' })}>ВЫСТРЕЛ В ВОЗДУХ (+365 ДН.)</button>
+                <button className="pbtn" onClick={() => cmd({ do: 'v174_deck_d', outcome: 'truth' })}>ЯРУС Д: ПРАВДА (ВАРЯ)</button>
+                <button className="pbtn" onClick={() => cmd({ do: 'v174_deck_d', outcome: 'silent' })}>ЯРУС Д: ПРОМОЛЧАТЬ</button>
+                <button className="pbtn" onClick={() => cmd({ do: 'v174_deck_d', outcome: 'blackmail' })}>ЯРУС Д: ШАНТАЖ</button>
               </div>
             </div>
             {v.note && <div className="legnote">{v.note}</div>}
             <div className="legfoot">
-              <button className="pbtn" onClick={() => cmd({ do: 'v174_airlock_leave' })}>[ВЫЙТИ ИЗ КАБИНЫ]</button>
-              <button className="pbtn" onClick={() => cmd({ do: 'open_hub', vault: '174' })}>[← К УБЕЖИЩУ 174]</button>
-              <button className="pbtn" onClick={() => cmd({ do: 'close_panel' })}>[ЗАКРЫТЬ · ESC]</button>
+              <button className="pbtn" onClick={() => cmd({ do: 'v174_airlock_leave' })}>ВЫЙТИ ИЗ КАБИНЫ</button>
+              <button className="pbtn" onClick={() => cmd({ do: 'open_hub', vault: '174' })}>← К УБЕЖИЩУ 174</button>
+              <button className="pbtn" onClick={() => cmd({ do: 'close_panel' })}>ЗАКРЫТЬ · ESC</button>
             </div>
           </div>
         </div>
@@ -793,8 +716,8 @@ export function VaultsHud({ state, onCmd }: { state?: MsgVaults | null; onCmd?: 
             </div>
             <div className="legbody" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-                <button className="pbtn" onClick={() => { cmd({ do: 'v189_pull_automat' }); sfx('ui'); }}>[ТЯНУТЬ РЫЧАГ ЖРЕБИЯ]</button>
-                <button className="pbtn" onClick={() => cmd({ do: 'open_races189' })}>[ИППОДРОМ · ТАРАКАНЬИ БЕГА →]</button>
+                <button className="pbtn" onClick={() => { cmd({ do: 'v189_pull_automat' }); sfx('ui'); }}>ТЯНУТЬ РЫЧАГ ЖРЕБИЯ</button>
+                <button className="pbtn" onClick={() => cmd({ do: 'open_races189' })}>ИППОДРОМ · ТАРАКАНЬИ БЕГА →</button>
               </div>
               {m.lastDraw && (
                 <div style={{ padding: 8, border: `1px solid ${theme.crtColor}`, background: 'rgba(20,40,32,0.65)' }}>
@@ -815,9 +738,9 @@ export function VaultsHud({ state, onCmd }: { state?: MsgVaults | null; onCmd?: 
                   <div key={d.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4, gap: 6, flexWrap: 'wrap' }}>
                     <span>{d.id}. {d.title} ({d.game})</span>
                     <div style={{ display: 'flex', gap: 4 }}>
-                      <button className="pbtn" onClick={() => cmd({ do: 'v189_croupier_dispute', dispute: d.id, mode: 'fair' })}>[Честно]</button>
-                      <button className="pbtn" onClick={() => cmd({ do: 'v189_croupier_dispute', dispute: d.id, mode: 'clubs' })}>[За Треф]</button>
-                      <button className="pbtn" onClick={() => cmd({ do: 'v189_croupier_dispute', dispute: d.id, mode: 'bribe' })}>[Взятка Пик]</button>
+                      <button className="pbtn" onClick={() => cmd({ do: 'v189_croupier_dispute', dispute: d.id, mode: 'fair' })}>Честно</button>
+                      <button className="pbtn" onClick={() => cmd({ do: 'v189_croupier_dispute', dispute: d.id, mode: 'clubs' })}>За Треф</button>
+                      <button className="pbtn" onClick={() => cmd({ do: 'v189_croupier_dispute', dispute: d.id, mode: 'bribe' })}>Взятка Пик</button>
                     </div>
                   </div>
                 ))}
@@ -826,14 +749,14 @@ export function VaultsHud({ state, onCmd }: { state?: MsgVaults | null; onCmd?: 
                 <div style={{ fontWeight: 700, marginBottom: 4 }}>СУДЬБА АВТОМАТА («НЕЧЕСТНЫЙ СЛУЧАЙ» — 4 ИСХОДА):</div>
                 <div className="legsub" style={{ margin: '0 0 6px' }}>Разоблачить — улики Сёме при всех на Сборе; тихо исправить или подкрутить — сменить кулачок в служебке, пока напарник держит барабан.</div>
                 {v.flags.v189_sell_offered && String(v.flags.v189_automat ?? 'rigged_spades') === 'rigged_spades' && <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  <button className="pbtn" onClick={() => cmd({ do: 'v189_automat_choice', outcome: 'stolen' })}>[Продать Синдикату (+1000 кр.)]</button>
+                  <button className="pbtn" onClick={() => cmd({ do: 'v189_automat_choice', outcome: 'stolen' })}>Продать Синдикату (+1000 кр.)</button>
                 </div>}
               </div>
             </div>
             {v.note && <div className="legnote">{v.note}</div>}
             <div className="legfoot">
-              <button className="pbtn" onClick={() => cmd({ do: 'open_hub', vault: '189' })}>[← К УБЕЖИЩУ 189]</button>
-              <button className="pbtn" onClick={() => cmd({ do: 'close_panel' })}>[ЗАКРЫТЬ · ESC]</button>
+              <button className="pbtn" onClick={() => cmd({ do: 'open_hub', vault: '189' })}>← К УБЕЖИЩУ 189</button>
+              <button className="pbtn" onClick={() => cmd({ do: 'close_panel' })}>ЗАКРЫТЬ · ESC</button>
             </div>
           </div>
         </div>
@@ -858,13 +781,13 @@ export function VaultsHud({ state, onCmd }: { state?: MsgVaults | null; onCmd?: 
                 <div key={run.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: 6, border: betRunner === run.id ? `1px solid ${theme.crtColor}` : '1px solid #ffffff22', gap: 6, flexWrap: 'wrap' }}>
                   <span>
                     <b>{run.name}</b> · {run.form} · ×{run.odds}
-                    {run.boosted ? ' ⚡ПОДКОРМЛЕН' : ''}
-                    {run.scared ? ' 💨НАПУГАН' : ''}
+                    {run.boosted ? ' · подкормлен' : ''}
+                    {run.scared ? ' · напуган' : ''}
                   </span>
                   <div style={{ display: 'flex', gap: 4 }}>
-                    <button className="pbtn" onClick={() => setBetRunner(run.id)}>[ВЫБРАТЬ]</button>
-                    <button className="pbtn" onClick={() => cmd({ do: 'v189_race_sabotage', runnerId: run.id, kind: 'feed' })}>[Подкормить]</button>
-                    <button className="pbtn" onClick={() => cmd({ do: 'v189_race_sabotage', runnerId: run.id, kind: 'scare' })}>[Стукнуть по борту]</button>
+                    <button className="pbtn" onClick={() => setBetRunner(run.id)}>ВЫБРАТЬ</button>
+                    <button className="pbtn" onClick={() => cmd({ do: 'v189_race_sabotage', runnerId: run.id, kind: 'feed' })}>Подкормить</button>
+                    <button className="pbtn" onClick={() => cmd({ do: 'v189_race_sabotage', runnerId: run.id, kind: 'scare' })}>Стукнуть по борту</button>
                   </div>
                 </div>
               ))}
@@ -878,8 +801,8 @@ export function VaultsHud({ state, onCmd }: { state?: MsgVaults | null; onCmd?: 
                   onChange={e => setBetChips(Number(e.target.value) || 10)}
                   style={{ width: 80, padding: '4px 8px', background: '#0b1011', color: theme.crtColor, border: `1px solid ${theme.crtColor}` }}
                 />
-                <button className="pbtn" onClick={() => cmd({ do: 'v189_race_bet', runnerId: betRunner, chips: betChips })}>[ПОСТАВИТЬ ФИШКИ]</button>
-                <button className="pbtn" onClick={() => { cmd({ do: 'v189_race_run' }); sfx('ui'); }}>[СТАРТ ЗАБЕГА!]</button>
+                <button className="pbtn" onClick={() => cmd({ do: 'v189_race_bet', runnerId: betRunner, chips: betChips })}>ПОСТАВИТЬ ФИШКИ</button>
+                <button className="pbtn" onClick={() => { cmd({ do: 'v189_race_run' }); sfx('ui'); }}>СТАРТ ЗАБЕГА!</button>
               </div>
               {r.lastWinner && (
                 <div className="legnote">Победитель последнего забега: <b>{r.lastWinner.name}</b> · Выплата: <b>{r.lastWinner.payout} фишек</b></div>
@@ -887,8 +810,8 @@ export function VaultsHud({ state, onCmd }: { state?: MsgVaults | null; onCmd?: 
             </div>
             {v.note && <div className="legnote">{v.note}</div>}
             <div className="legfoot">
-              <button className="pbtn" onClick={() => cmd({ do: 'open_automat189' })}>[← К АВТОМАТУ СУДЬБЫ]</button>
-              <button className="pbtn" onClick={() => cmd({ do: 'close_panel' })}>[ЗАКРЫТЬ · ESC]</button>
+              <button className="pbtn" onClick={() => cmd({ do: 'open_automat189' })}>← К АВТОМАТУ СУДЬБЫ</button>
+              <button className="pbtn" onClick={() => cmd({ do: 'close_panel' })}>ЗАКРЫТЬ · ESC</button>
             </div>
           </div>
         </div>
@@ -898,154 +821,47 @@ export function VaultsHud({ state, onCmd }: { state?: MsgVaults | null; onCmd?: 
 
   // ——— 6) Убежище 163: Капсула сна, «Путёвка», дуэт Реальность/Сон, Сбой и 5 концовок ———
   if (panel.kind === 'dream163') {
-    const d = v.v163;
-    const isDreamView = dreamTab === 'dream';
+    const d = v.v163, dreamView = dreamTab === 'dream', helped = d.helpedGuests.length;
+    const row = (key: string | number, title: string, note: string, done: boolean, acts: ReactNode) => <div key={key} className={`plainrow${done ? ' off' : ''}`}><div><b>{title}</b><small>{note}</small></div>{done ? <em>готово</em> : <span className="two">{acts}</span>}</div>;
+    const act = (name: string, msg: Parameters<typeof cmd>[0]) => <button className="pbtn" onClick={() => { cmd(msg); sfx('ui'); }}>{name}</button>;
     return (
       <>
-        {dreamOverlay}
         <div className="hackwrap">
-          <div
-            className="legbox"
-            style={{
-              ...crtBoxStyle,
-              background: isDreamView ? 'rgba(42, 34, 24, 0.95)' : undefined,
-              borderColor: isDreamView ? '#e8b36b' : theme.crtColor,
-            }}
-          >
-            <div className="leghead" style={{ borderColor: isDreamView ? '#e8b36b' : theme.crtColor, color: isDreamView ? '#ffe2ad' : theme.crtColor }}>
-              <b>УБЕЖИЩЕ 163 · {d.inDream ? 'СОН: ЛАГЕРЬ «УТРО» (СЛАЙД-ПЛЁНКА)' : 'РЕАЛЬНОСТЬ: ЗАЛ КАПСУЛ И ПУЛЬТ КРЕЧЕТА'}</b>
-              <span>СМЕНА #{d.shiftNum} · СТРЕСС {d.stress}/3 · ЗНАЧКИ {d.helpedGuests.length}/12</span>
-            </div>
-            <div className="legbody" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {/* Переключатель слоёв и статус дуэта */}
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  {!d.inDream ? (
-                    <button className="pbtn" onClick={() => { cmd({ do: 'v163_enter_dream' }); setDreamTab('dream'); sfx('ui'); }}>[ЛЕЧЬ В КАПСУЛУ СНА]</button>
-                  ) : (
-                    <button className="pbtn" onClick={() => { cmd({ do: 'v163_exit_dream', reason: 'manual' }); setDreamTab('real'); sfx('ui'); }}>[ПРОСНУТЬСЯ В КАПСУЛЕ]</button>
-                  )}
-                  <button className="pbtn" onClick={() => setDreamTab('dream')}>[ВКЛАДКА: СОН «УТРО»]</button>
-                  <button className="pbtn" onClick={() => setDreamTab('real')}>[ВКЛАДКА: РЕАЛЬНОСТЬ / ПУЛЬТ]</button>
-                </div>
-                <span style={{ fontSize: 12 }}>
-                  Во сне сейчас: {d.dreamers.length > 0 ? d.dreamers.map(x => `${x.name} (#${x.capsule}, ${x.bodyHpPct}%)`).join(', ') : 'никого'}
-                </span>
-              </div>
-
-              {isDreamView ? (
-                <>
-                  <div style={{ padding: 8, border: '1px solid #e8b36b55', background: 'rgba(244,225,190,0.08)' }}>
-                    <div><b>Распорядок:</b> {d.scheduleSlot} ({d.scheduleWhere}) · <b>Повязка «Дежурный»:</b> {d.dutyNpcName}</div>
-                    <div><b>Правила сна:</b> без оружия, без ХП; физика: прыжок ×{d.physics.jump}, бег ×{d.physics.speed}</div>
-                  </div>
-                  {/* Атрибуты «Закрытия смены» */}
-                  <div>
-                    <div style={{ fontWeight: 700, marginBottom: 4 }}>«ЗАКРЫТИЕ СМЕНЫ» — 5 АТРИБУТОВ КОСТРА ({d.fireItems.length}/5):</div>
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                      {VAULT_163.closingFireItems.map(fi => {
-                        const got = d.fireItems.includes(fi.id);
-                        return (
-                          <button key={fi.id} className="pbtn" disabled={got} onClick={() => cmd({ do: 'v163_fire_item', itemId: fi.id })} title={fi.how}>
-                            {got ? `✓ ${fi.name}` : `[+ ${fi.name}]`}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                  {/* 12 «важных» отдыхающих */}
-                  <div>
-                    <div style={{ fontWeight: 700, marginBottom: 4 }}>12 «ВАЖНЫХ» ОТДЫХАЮЩИХ (нужно ≥8 для «Свободы»; значки → перк «Хорошая смена»):</div>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 4, fontSize: 12 }}>
-                      {VAULT_163.guests12.map(g => {
-                        const ok = d.helpedGuests.includes(g.num);
-                        return (
-                          <button key={g.num} className="pbtn" style={{ textAlign: 'left' }} disabled={ok} onClick={() => cmd({ do: 'v163_guest_help', guestNum: g.num })} title={g.solution}>
-                            {ok ? '★' : `${g.num}.`} {g.name} ({g.layer === 'real' ? 'реальность' : g.layer === 'vault174' ? '174' : 'сон'})
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                  {/* Поручения П1–П5 и путь «Изолятор» */}
-                  <div>
-                    <div style={{ fontWeight: 700, marginBottom: 4 }}>ПОРУЧЕНИЯ «ДЕЖУРНОГО» (П1–П5):</div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                      {VAULT_163.tasksP1toP5.map(t => (
-                        <div key={t.num} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 12 }}>
-                          <span><b>{t.title}:</b> {t.desc}</span>
-                          <div style={{ display: 'flex', gap: 4 }}>
-                            <button className="pbtn" onClick={() => cmd({ do: 'v163_task_choice', task: t.num, mode: 'do' })}>[Выполнить]</button>
-                            <button className="pbtn" onClick={() => cmd({ do: 'v163_task_choice', task: t.num, mode: 'refuse' })}>[Отказать]</button>
-                            {(t.num === 3 || t.num === 4) && <button className="pbtn" onClick={() => cmd({ do: 'v163_task_choice', task: t.num, mode: 'save' })}>[Спасти]</button>}
-                            {t.num === 2 && <button className="pbtn" onClick={() => cmd({ do: 'v163_task_choice', task: 2, mode: 'forgive' })}>[Помириться]</button>}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                  {/* Отвод персонала для пути «Изолятор» и стенгазета → пульт */}
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                    <b>«Изолятор» (увести персонал):</b>
-                    {(['ada', 'klava', 'stepan', 'palych'] as const).map(sid => (
-                      <button key={sid} className="pbtn" disabled={d.isolatedStaff.includes(sid)} onClick={() => cmd({ do: 'v163_isolate_staff', staffId: sid })}>
-                        {d.isolatedStaff.includes(sid) ? `✓ ${sid}` : `[Увести: ${sid}]`}
-                      </button>
-                    ))}
-                  </div>
-                  <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                    <input
-                      value={wallInput}
-                      onChange={e => setWallInput(e.target.value)}
-                      placeholder="Стенгазета (мелом → на монитор пульта)…"
-                      style={{ flex: 1, padding: '5px 8px', background: '#171410', color: '#ffe5b0', border: '1px solid #e8b36b' }}
-                    />
-                    <button className="pbtn" onClick={() => { cmd({ do: 'v163_wallboard_write', text: wallInput }); setWallInput(''); }}>[НАПИСАТЬ]</button>
-                  </div>
-                </>
-              ) : (
-                <>
-                  {/* Реальность: Пульт Кречета, 4 камеры, микрофон, Сбой и 5 концовок */}
-                  <div style={{ padding: 8, border: `1px solid ${theme.crtColor}55` }}>
-                    <div><b>4 КАМЕРЫ ПУЛЬТОВОЙ:</b> Линейка · Столовая · Клуб · Пляж — Повязка «Дежурного» сейчас на: <b>{d.dutyNpcName}</b></div>
-                    <div style={{ marginTop: 4 }}><b>Монитор стенгазеты (из сна):</b> {d.wallboardFeed.length ? d.wallboardFeed.map(m => `${m.who}: «${m.text}»`).join(' | ') : 'пусто'}</div>
-                  </div>
-                  <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                    <input
-                      value={micInput}
-                      onChange={e => setMicInput(e.target.value)}
-                      placeholder="Микрофон пульта → громкоговорители сна (подскажите код 31417)…"
-                      style={{ flex: 1, padding: '5px 8px', background: '#0b1011', color: theme.crtColor, border: `1px solid ${theme.crtColor}` }}
-                    />
-                    <button className="pbtn" onClick={() => { cmd({ do: 'v163_mic_say', text: micInput }); setMicInput(''); }}>[В МИКРОФОН]</button>
-                  </div>
-                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                    <b>«СБОЙ» (узлы генераторной):</b>
-                    {(['Узел A', 'Узел Б', 'Узел В'] as const).map((lbl, idx) => (
-                      <button key={lbl} className="pbtn" disabled={d.glitchNodes[idx]} onClick={() => cmd({ do: 'v163_glitch_node', node: idx as 0 | 1 | 2 })}>
-                        {d.glitchNodes[idx] ? `✓ ${lbl}` : `[Починить ${lbl}]`}
-                      </button>
-                    ))}
-                    {!d.glitchActive && <button className="pbtn" onClick={() => cmd({ do: 'v163_trigger_glitch' })}>[Тест «Сбоя»]</button>}
-                  </div>
-                  <div style={{ borderTop: `1px solid ${theme.crtColor}44`, paddingTop: 8 }}>
-                    <div style={{ fontWeight: 700, marginBottom: 4 }}>5 КОНЦОВОК УБЕЖИЩА 163 (текущий исход: {String(v.flags.v163_outcome ?? 'none').toUpperCase()}):</div>
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                      {VAULT_163.endings.map(end => (
-                        <button key={end.id} className="pbtn" onClick={() => cmd({ do: 'v163_ending', ending: end.id })} title={`${end.how} → ${end.worldEffect}`}>
-                          [{end.title}]
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </>
-              )}
+          <div className="legbox plain">
+            <div className="leghead"><b>{d.inDream ? 'СОН: ЛАГЕРЬ «УТРО»' : 'УБЕЖИЩЕ 163 · КАПСУЛЫ СНА'}</b><span>помогли {helped} из 12 · стресс {d.stress} из 3</span></div>
+            <div className="legbody">
+              <p className="lead">{d.inDream ? `Вы спите и видите лагерь. Сейчас: ${d.scheduleSlot}, ${d.scheduleWhere}. Дежурит ${d.dutyNpcName}. Помогите хотя бы восьми отдыхающим: тогда спящих можно будет освободить.`
+                : 'Жители убежища спят и думают, что отдыхают в лагере. Ложитесь в капсулу, чтобы попасть к ним в сон. Напарник может остаться у пульта и подсказывать в микрофон.'}</p>
+              {d.inDream ? <button className="pbtn main" onClick={() => { cmd({ do: 'v163_exit_dream', reason: 'manual' }); setDreamTab('real'); sfx('ui'); }}>Проснуться</button>
+                : <button className="pbtn main" onClick={() => { cmd({ do: 'v163_enter_dream' }); setDreamTab('dream'); sfx('ui'); }}>Лечь в капсулу</button>}
+              {d.dreamers.length > 0 && <p className="legsub">Спят: {d.dreamers.map(x => `${x.name}, капсула ${x.capsule}, здоровье ${x.bodyHpPct}%`).join('; ')}</p>}
+              <div className="plaintabs"><button className={dreamView ? 'on' : ''} onClick={() => setDreamTab('dream')}>Что сделать во сне</button><button className={dreamView ? '' : 'on'} onClick={() => setDreamTab('real')}>Что сделать у пульта</button></div>
+              {dreamView ? <>
+                <h4>Помочь отдыхающим: {helped} из 12</h4>
+                {VAULT_163.guests12.map(g => row(g.num, g.name, `${g.problem}. ${g.solution}`, d.helpedGuests.includes(g.num), act('Помочь', { do: 'v163_guest_help', guestNum: g.num })))}
+                <h4>Собрать костёр закрытия смены: {d.fireItems.length} из 5</h4>
+                {VAULT_163.closingFireItems.map(fi => row(fi.id, fi.name, fi.how, d.fireItems.includes(fi.id), act('Принести', { do: 'v163_fire_item', itemId: fi.id })))}
+                <h4>Поручения дежурного</h4>
+                {VAULT_163.tasksP1toP5.map(t => row(t.num, t.title, t.desc, false, <>
+                  {act('Сделать', { do: 'v163_task_choice', task: t.num, mode: 'do' })}{act('Отказать', { do: 'v163_task_choice', task: t.num, mode: 'refuse' })}
+                  {(t.num === 3 || t.num === 4) && act('Спасти', { do: 'v163_task_choice', task: t.num, mode: 'save' })}{t.num === 2 && act('Помирить', { do: 'v163_task_choice', task: 2, mode: 'forgive' })}</>))}
+                <h4>Увести персонал от изолятора</h4>
+                {(['ada', 'klava', 'stepan', 'palych'] as const).map(sid => row(sid, STAFF[sid], 'Пока человек на посту, к изолятору не подойти', d.isolatedStaff.includes(sid), act('Увести', { do: 'v163_isolate_staff', staffId: sid })))}
+                <h4>Написать тому, кто у пульта</h4>
+                <div className="plainrow"><input className="plaininput" value={wallInput} onChange={e => setWallInput(e.target.value)} placeholder="Строка в стенгазету…" /><button className="pbtn" onClick={() => { cmd({ do: 'v163_wallboard_write', text: wallInput }); setWallInput(''); }}>Написать</button></div>
+              </> : <>
+                <h4>Сказать в сон</h4>
+                <div className="plainrow"><input className="plaininput" value={micInput} onChange={e => setMicInput(e.target.value)} placeholder="Вас услышат из лагерных громкоговорителей…" /><button className="pbtn" onClick={() => { cmd({ do: 'v163_mic_say', text: micInput }); setMicInput(''); }}>Сказать</button></div>
+                {d.wallboardFeed.length > 0 && <p className="legnote">Из сна пишут: {d.wallboardFeed.map(m => `${m.who}: «${m.text}»`).join('; ')}</p>}
+                <h4>Генератор{d.glitchActive ? ': сбой, чините все три узла' : ''}</h4>
+                {['Первый узел', 'Второй узел', 'Третий узел'].map((lbl, idx) => row(lbl, lbl, 'Держит капсулы под током', d.glitchNodes[idx], act('Починить', { do: 'v163_glitch_node', node: idx as 0 | 1 | 2 })))}
+                {!d.glitchActive && <div className="plainrow"><div><b>Устроить сбой</b><small>Сон задрожит, и спящие начнут догадываться</small></div>{act('Отключить', { do: 'v163_trigger_glitch' })}</div>}
+                <h4>Чем всё закончить</h4>
+                {VAULT_163.endings.map(end => row(end.id, end.title, `${end.how}. ${end.worldEffect}`, v.flags.v163_outcome === end.id, act('Выбрать', { do: 'v163_ending', ending: end.id })))}
+              </>}
             </div>
             {v.note && <div className="legnote">{v.note}</div>}
-            <div className="legfoot">
-              <button className="pbtn" onClick={() => cmd({ do: 'open_hub', vault: '163' })}>[← К УБЕЖИЩУ 163]</button>
-              <button className="pbtn" onClick={() => cmd({ do: 'close_panel' })}>[ЗАКРЫТЬ · ESC]</button>
-            </div>
+            <div className="legfoot"><button className="pbtn" onClick={() => cmd({ do: 'open_hub', vault: '163' })}>Назад к убежищу</button><button className="pbtn" onClick={() => cmd({ do: 'close_panel' })}>Закрыть · Esc</button></div>
           </div>
         </div>
       </>
@@ -1060,100 +876,34 @@ export function VaultsHud({ state, onCmd }: { state?: MsgVaults | null; onCmd?: 
   const containers = VAULT_CONTAINERS.filter(c => c.vault === vid);
   const quests = VAULT_QUESTS.filter(q => q.vault === vid);
 
+  const st = (id: string) => v.quests[id]?.status, now = quests.find(q => st(q.id) === 'active') ?? quests.find(q => st(q.id) !== 'done'), later = quests.filter(q => q !== now), inWorld = vid === '156' || vid === '189';
+  // замки и ящики — один список: что это, что нужно, чтобы открыть, и готово ли
+  const things = inWorld ? [] : [
+    ...terms.map(t => ({ id: t.id, name: t.name, need: `нужен пароль или Наука ${t.scienceReq}`, done: v.unlockedTerminals.includes(t.id), verb: v.unlockedTerminals.includes(t.id) ? 'Читать' : 'Включить', go: () => cmd({ do: 'open_terminal', id: t.id }) })),
+    ...safes.map(x => ({ id: x.id, name: x.name, need: `нужен код или Взлом ${x.lockpickReq}`, done: v.unlockedSafes.includes(x.id), verb: 'Вскрыть', go: () => cmd({ do: 'open_safe', id: x.id }) })),
+    ...containers.map(c => ({ id: c.id, name: c.name, need: `${c.kind === 'stash' ? `тайник: нужно ВОС ${c.perReq}` : 'не заперт'}${c.owner ? ` · хозяин: ${c.owner}` : ''}`, done: v.lootedContainers.includes(c.id), verb: 'Обыскать', go: () => cmd({ do: 'loot_container', id: c.id }) })),
+  ];
+  const lead = vid === '156' ? `Домофон шипит: «Убежище закрыто. Поверхность заражена. Расходитесь». ${v.flags.v156_found ? 'Люк в овраге за деревней ведёт в трубу под убежищем.' : 'Говорят, у Митрича в Сухом Ключе есть что рассказать про овраг.'}`
+    : vid === '163' ? 'Под куполом старого лагеря стоят капсулы. Жители убежища спят в них и видят один общий сон. Во сне нет ни оружия, ни урона, зато можно поговорить со спящими и решить их судьбу.'
+    : vid === '189' ? 'Ломбард «Чёт-Нечет» у метро: лестница вниз, касса, рамка досмотра. Автомат Судьбы, бега и сейфы — внутри.' : `${entrance.subtitle}. ${entrance.accessNote}`;
+
   return (
     <>
-      {dreamOverlay}
       <div className="hackwrap">
-        <div className="legbox" style={crtBoxStyle}>
-          <div className="leghead" style={{ borderColor: theme.crtColor, color: theme.crtColor }}>
-            <b>{entrance.title.toUpperCase()}</b>
-            <span>УР. {entrance.minLevel}–{entrance.maxLevel} · «{theme.mascot.slogan}»</span>
-          </div>
-          <div className="legbody" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <p className="legsub">{entrance.subtitle}. {entrance.accessNote}</p>
-
-            {/* Спец-панели убежища */}
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {vid === '156' && (
-                <div className="legsub" style={{ margin: 0 }}>
-                  Домофон шипит: «Убежище закрыто. Поверхность заражена. Расходитесь». Терминалы, сейфы и ящики — внутри, рядом с ними; совет собирается за столом в атриуме.
-                  {v.flags.v156_found ? ' Люк в овраге за деревней ведёт в трубу под убежищем.' : ' Говорят, у Митрича в Сухом Ключе есть что рассказать про овраг.'}
-                </div>
-              )}
-              {vid === '174' && <button className="pbtn" onClick={() => cmd({ do: 'open_airlock174' })}>[ШЛЮЗ, ФИЛЬТР-СЕРДЦЕ И ДЕНЬ СЧЁТА →]</button>}
-              {vid === '189' && (
-                <div className="legsub" style={{ margin: 0 }}>
-                  Ломбард «Чёт-Нечет» у метро: лестница вниз, касса, рамка досмотра. Автомат Судьбы, бега, терминалы и сейфы — внутри, на месте.
-                </div>
-              )}
-              {vid === '163' && <button className="pbtn" onClick={() => cmd({ do: 'open_dream163' })}>[КАПСУЛЫ СНА «СЛАДКИЙ СОН» И ПУЛЬТ →]</button>}
-            </div>
-
-            {/* Терминалы и сейфы (в 156 — только на месте, внутри убежища) */}
-            {vid !== '156' && vid !== '189' && <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-              <div>
-                <div style={{ fontWeight: 700, color: theme.crtColor, marginBottom: 4 }}>ТЕРМИНАЛЫ ({terms.length}):</div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  {terms.map(t => (
-                    <button key={t.id} className="pbtn" style={{ textAlign: 'left' }} onClick={() => cmd({ do: 'open_terminal', id: t.id })}>
-                      {v.unlockedTerminals.includes(t.id) ? '✓' : '🔒'} {t.name} (Наука {t.scienceReq} / пароль)
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <div style={{ fontWeight: 700, color: theme.crtColor, marginBottom: 4 }}>СЕЙФЫ ({safes.length}):</div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  {safes.map(s => (
-                    <button key={s.id} className="pbtn" style={{ textAlign: 'left' }} onClick={() => cmd({ do: 'open_safe', id: s.id })}>
-                      {v.unlockedSafes.includes(s.id) ? '✓' : '🔐'} {s.name} (Взлом {s.lockpickReq} / код)
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>}
-
-            {/* Контейнеры (хозяин / тайники по ВОС) */}
-            {vid !== '156' && vid !== '189' && <div>
-              <div style={{ fontWeight: 700, color: theme.crtColor, marginBottom: 4 }}>КОНТЕЙНЕРЫ И ТАЙНИКИ ({containers.length}):</div>
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                {containers.map(c => {
-                  const done = v.lootedContainers.includes(c.id);
-                  return (
-                    <button key={c.id} className="pbtn" disabled={done} onClick={() => cmd({ do: 'loot_container', id: c.id })}>
-                      {done ? '✓' : c.kind === 'stash' ? `👁ВОС ${c.perReq}` : '📦'} {c.name}{c.owner ? ` [${c.owner}]` : ''}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>}
-
-            {/* Задания убежища */}
-            <div>
-              <div style={{ fontWeight: 700, color: theme.crtColor, marginBottom: 4 }}>ЗАДАНИЯ ({quests.length}):</div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
-                {quests.map(q => {
-                  const qst = v.quests[q.id];
-                  const done = qst?.status === 'done';
-                  return (
-                    <div key={q.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      <span><b>{done ? '✓ ' : ''}{q.title}</b> — {q.summary}</span>
-                      {!done && ((vid !== '156' && vid !== '189') || !qst) && (
-                        <button className="pbtn" onClick={() => cmd({ do: qst?.status === 'active' ? 'quest_advance' : 'quest_start', questId: q.id })}>
-                          {qst?.status === 'active' ? `[Этап ${qst.stage}/${q.steps.length} →]` : '[Начать]'}
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
+        <div className="legbox plain">
+          <div className="leghead"><b>{entrance.title.toUpperCase()}</b><span>для уровня {entrance.minLevel}–{entrance.maxLevel}</span></div>
+          <div className="legbody">
+            <p className="lead">{lead}</p>
+            {vid === '174' && <button className="pbtn main" onClick={() => cmd({ do: 'open_airlock174' })}>Подойти к шлюзу</button>}
+            {vid === '163' && <button className="pbtn main" onClick={() => cmd({ do: 'open_dream163' })}>Подойти к капсулам сна</button>}
+            {now && <><h4>Что делать сейчас</h4>
+              <div className="plainrow"><div><b>{now.title}</b><small>{now.summary}</small>{st(now.id) === 'active' && <small>Шаг {Math.min(now.steps.length, v.quests[now.id].stage)} из {now.steps.length}: {now.steps[Math.max(0, Math.min(now.steps.length, v.quests[now.id].stage) - 1)]}</small>}</div>
+                {(!inWorld || !v.quests[now.id]) && <button className="pbtn" onClick={() => cmd({ do: st(now.id) === 'active' ? 'quest_advance' : 'quest_start', questId: now.id })}>{st(now.id) === 'active' ? 'Шаг сделан' : 'Взяться'}</button>}</div></>}
+            {things.length > 0 && <><h4>Что здесь можно открыть</h4>{things.map(t => <div key={t.id} className={`plainrow${t.done && t.verb !== 'Читать' ? ' off' : ''}`}><div><b>{t.name}</b><small>{t.done ? 'открыто' : t.need}</small></div>{t.done && t.verb !== 'Читать' ? <em>готово</em> : <button className="pbtn" onClick={t.go}>{t.verb}</button>}</div>)}</>}
+            {later.length > 0 && <><h4>Другие дела</h4>{later.map(q => <div key={q.id} className={`plainrow${st(q.id) === 'done' ? ' off' : ''}`}><div><b>{q.title}</b><small>{q.summary}</small></div>{st(q.id) === 'done' ? <em>сделано</em> : (!inWorld || !v.quests[q.id]) && <button className="pbtn" onClick={() => cmd({ do: st(q.id) === 'active' ? 'quest_advance' : 'quest_start', questId: q.id })}>{st(q.id) === 'active' ? 'Шаг сделан' : 'Взяться'}</button>}</div>)}</>}
           </div>
           {v.note && <div className="legnote">{v.note}</div>}
-          <div className="legfoot">
-            <span>Атомчик: {theme.mascot.outfit}</span>
-            <button className="pbtn" onClick={() => cmd({ do: 'close_panel' })}>[ЗАКРЫТЬ · ESC]</button>
-          </div>
+          <div className="legfoot"><span /><button className="pbtn" onClick={() => cmd({ do: 'close_panel' })}>Закрыть · Esc</button></div>
         </div>
       </div>
     </>

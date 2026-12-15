@@ -504,7 +504,7 @@ function CourtHud({ data }: { data: MsgCourt }) {
           <b>{data.def.title}</b>
           <span>
             РОЛЬ: {myRoleLabel} · ПРАВДА {st.truthScore}/{data.def.truthThreshold}
-            {st.phase === 'investigate' && !st.trampled ? ` · ⏱ ${Math.ceil(st.inspectTimeLeft)} с` : ''}
+            {st.phase === 'investigate' && !st.trampled ? ` · ${Math.ceil(st.inspectTimeLeft)} с` : ''}
           </span>
         </div>
 
@@ -558,10 +558,10 @@ function CourtHud({ data }: { data: MsgCourt }) {
             </div>
             <div style={{ ...rowStyle, marginTop: 10 }}>
               <button className="pbtn" style={{ marginTop: 0 }} onClick={() => { net.legendsCmd({ do: 'court_start_investigate' }); sfx('ui'); }}>
-                [НАЧАТЬ ОСМОТР ВОРОНКИ (5 МИН)]
+                НАЧАТЬ ОСМОТР ВОРОНКИ (5 МИН)
               </button>
               <button className="pbtn" style={{ marginTop: 0 }} onClick={() => { net.legendsCmd({ do: 'court_start_trial' }); sfx('ui'); }}>
-                [СРАЗУ ОТКРЫТЬ ЗАСЕДАНИЕ]
+                СРАЗУ ОТКРЫТЬ ЗАСЕДАНИЕ
               </button>
             </div>
           </div>
@@ -592,16 +592,16 @@ function CourtHud({ data }: { data: MsgCourt }) {
                       <span>{lost ? 'ПОТЕРЯНА' : found ? 'В ДЕЛЕ' : st.trampled ? 'ЗАТОПТАНА' : 'НЕ ОСМОТРЕНА'}</span>
                     </div>
                     {found && !lost && <div style={{ fontSize: '12px', marginTop: 4 }}>{f.desc}</div>}
-                    {st.factExtras[f.id] && <div style={{ fontSize: '12px', color: '#9cf5a2', marginTop: 3 }}>★ {st.factExtras[f.id]}</div>}
+                    {st.factExtras[f.id] && <div style={{ fontSize: '12px', color: '#9cf5a2', marginTop: 3 }}>{st.factExtras[f.id]}</div>}
                     <div style={{ ...rowStyle, marginTop: 6 }}>
                       {!found && !st.trampled && (
                         <button className="pbtn" style={{ marginTop: 0, fontSize: 12 }} onClick={() => { net.legendsCmd({ do: 'court_inspect', factId: f.id }); sfx('tick'); }}>
-                          [ОСМОТРЕТЬ УЛИКУ]
+                          ОСМОТРЕТЬ УЛИКУ
                         </button>
                       )}
                       {found && !lost && (
                         <button className="pbtn" style={{ marginTop: 0, fontSize: 12 }} onClick={() => { setSelectedFact(f.id); sfx('tick'); }}>
-                          {sel ? '[ВЫБРАНА ✓]' : '[ВЫБРАТЬ ДЛЯ ПРЕДЪЯВЛЕНИЯ]'}
+                          {sel ? 'Выбрана' : 'Выбрать'}
                         </button>
                       )}
                     </div>
@@ -637,7 +637,7 @@ function CourtHud({ data }: { data: MsgCourt }) {
                     </div>
                   ))}
                   <button className="pbtn" onClick={() => { net.legendsCmd({ do: 'court_start_trial' }); sfx('ui'); }}>
-                    [ЗАВЕРШИТЬ ОСМОТР → ОТКРЫТЬ СУД]
+                    ЗАВЕРШИТЬ ОСМОТР → ОТКРЫТЬ СУД
                   </button>
                 </>
               )}
@@ -666,7 +666,7 @@ function CourtHud({ data }: { data: MsgCourt }) {
                         [ПРЕДЪЯВИТЬ ВЫБРАННУЮ УЛИКУ!]
                       </button>
                       <button className="pbtn" style={{ marginTop: 0 }} onClick={() => { net.legendsCmd({ do: 'court_next' }); sfx('tick'); }}>
-                        [ДАЛЕЕ →]
+                        ДАЛЕЕ →
                       </button>
                     </div>
                   </div>
@@ -677,10 +677,10 @@ function CourtHud({ data }: { data: MsgCourt }) {
                       <div><b>ШЁПОТ ПЫЛЯ:</b> {curW.bribe.text}</div>
                       <div style={{ ...rowStyle, marginTop: 6 }}>
                         <button className="pbtn" style={{ marginTop: 0, fontSize: 12 }} onClick={() => { net.legendsCmd({ do: 'court_bribe', accept: true }); sfx('ui'); }}>
-                          [ВЗЯТЬ {curW.bribe.caps} КРЫШЕК И «ПОТЕРЯТЬ» УЛИКУ]
+                          ВЗЯТЬ {curW.bribe.caps} КРЫШЕК И «ПОТЕРЯТЬ» УЛИКУ
                         </button>
                         <button className="pbtn" style={{ marginTop: 0, fontSize: 12 }} onClick={() => { net.legendsCmd({ do: 'court_bribe', accept: false }); sfx('ui'); }}>
-                          [ОТКАЗАТЬСЯ ПРИ ВСЕХ!]
+                          ОТКАЗАТЬСЯ ПРИ ВСЕХ!
                         </button>
                       </div>
                     </div>
@@ -694,18 +694,18 @@ function CourtHud({ data }: { data: MsgCourt }) {
                   {data.myRole === 'observer' && (
                     <div style={{ ...rowStyle, marginBottom: 10 }}>
                       <span>Ваш голос (×3):</span>
-                      <button className="pbtn" style={{ marginTop: 0, fontSize: 12 }} onClick={() => net.legendsCmd({ do: 'court_observer_vote', vote: 'guilty' })}>[ВИНОВЕН]</button>
-                      <button className="pbtn" style={{ marginTop: 0, fontSize: 12 }} onClick={() => net.legendsCmd({ do: 'court_observer_vote', vote: 'innocent' })}>[НЕВИНОВЕН]</button>
-                      <button className="pbtn" style={{ marginTop: 0, fontSize: 12 }} onClick={() => net.legendsCmd({ do: 'court_observer_vote', vote: 'truth' })}>[ВИНОВНЫ ПЫЛЬ И КИРИЛЛ]</button>
+                      <button className="pbtn" style={{ marginTop: 0, fontSize: 12 }} onClick={() => net.legendsCmd({ do: 'court_observer_vote', vote: 'guilty' })}>ВИНОВЕН</button>
+                      <button className="pbtn" style={{ marginTop: 0, fontSize: 12 }} onClick={() => net.legendsCmd({ do: 'court_observer_vote', vote: 'innocent' })}>НЕВИНОВЕН</button>
+                      <button className="pbtn" style={{ marginTop: 0, fontSize: 12 }} onClick={() => net.legendsCmd({ do: 'court_observer_vote', vote: 'truth' })}>ВИНОВНЫ ПЫЛЬ И КИРИЛЛ</button>
                     </div>
                   )}
                   <div style={rowStyle}>
                     <button className="pbtn" style={{ marginTop: 0 }} onClick={() => { net.legendsCmd({ do: 'court_verdict', persuadeOrder: false }); sfx('ui'); }}>
-                      [ОГЛАСИТЬ ПРИГОВОР]
+                      ОГЛАСИТЬ ПРИГОВОР
                     </button>
                     {data.canOrderPersuade && (
                       <button className="pbtn" style={{ marginTop: 0 }} onClick={() => { net.legendsCmd({ do: 'court_verdict', persuadeOrder: true }); sfx('ui'); }}>
-                        [КРАСНОРЕЧИЕ {data.def.persuadeSkillReq}: ОТПРАВИТЬ КИРИЛЛА В ОРДЕН]
+                        КРАСНОРЕЧИЕ {data.def.persuadeSkillReq}: ОТПРАВИТЬ КИРИЛЛА В ОРДЕН
                       </button>
                     )}
                   </div>
@@ -730,7 +730,7 @@ function CourtHud({ data }: { data: MsgCourt }) {
             <div style={{ marginTop: 4 }}>{st.log[st.log.length - 1]}</div>
             <div style={{ ...rowStyle, marginTop: 8 }}>
               <button className="pbtn" style={{ marginTop: 0, fontSize: 12 }} onClick={() => { net.legendsCmd({ do: 'court_reset_board' }); sfx('ui'); }}>
-                [ВЗЯТЬ НОВОЕ ДЕЛО С ДОСКИ ЗАКАЗОВ]
+                ВЗЯТЬ НОВОЕ ДЕЛО С ДОСКИ ЗАКАЗОВ
               </button>
             </div>
           </div>
@@ -738,7 +738,7 @@ function CourtHud({ data }: { data: MsgCourt }) {
 
         <div className="legfoot">
           <span>{selectedFact ? `Выбрана улика: ${data.facts.find(f => f.id === selectedFact)?.title}` : 'Выберите улику слева для пометки или предъявления'}</span>
-          <button className="pbtn" onClick={() => net.legendsCmd({ do: 'court_close' })}>[ЗАКРЫТЬ · ESC]</button>
+          <button className="pbtn" onClick={() => net.legendsCmd({ do: 'court_close' })}>ЗАКРЫТЬ · ESC</button>
         </div>
       </div>
     </div>
@@ -756,7 +756,7 @@ function MailHud({ data }: { data: MsgMail }) {
     <div className="hackwrap">
       <div className="legbox" style={panelStyle}>
         <div className="leghead">
-          <b>L04 · ПОЧТА ПУСТОШИ · СУМКА ПОЧТАЛЬОНА</b>
+          <b>ПОЧТА ПУСТОШИ · СУМКА ПОЧТАЛЬОНА</b>
           <span>
             СУМКА {st.bag.length}/{MAILBAG_CAPACITY} · ЖИВЫХ {st.completedLiving.length}/12 · ДОВОЕННЫХ {st.completedPrewar.length}/{PREWAR_TOTAL}
           </span>
@@ -951,7 +951,7 @@ function MailHud({ data }: { data: MsgMail }) {
 
         <div className="legfoot">
           <span>{data.nearCampfire ? 'Котелок рядом: можно вскрывать письма над паром' : 'Подойдите к костру или Нюре для вскрытия над паром'}</span>
-          <button className="pbtn" onClick={() => net.legendsCmd({ do: 'mail_close' })}>[ЗАКРЫТЬ · ESC]</button>
+          <button className="pbtn" onClick={() => net.legendsCmd({ do: 'mail_close' })}>ЗАКРЫТЬ · ESC</button>
         </div>
       </div>
     </div>
@@ -970,7 +970,7 @@ function ArkHud({ data }: { data: MsgArk }) {
     <div className="hackwrap">
       <div className="legbox" style={panelStyle}>
         <div className="leghead">
-          <b>L06 · СЕМЕННОЙ КОВЧЕГ · СУХОЙ КЛЮЧ ({ARK_BUNKER.entrance[0]}, {ARK_BUNKER.entrance[1]})</b>
+          <b>СЕМЕННОЙ КОВЧЕГ · СУХОЙ КЛЮЧ</b>
           <span>
             КЛУМБ {data.plots.length}/{MAX_GROWTH_PLOTS} · {data.arkAlive ? 'ЗОЯ НА СОЛНЦЕ ✓' : 'В БУНКЕРЕ'} · ДЕНЬ {data.worldDay}
           </span>
@@ -1012,27 +1012,27 @@ function ArkHud({ data }: { data: MsgArk }) {
               <div style={{ ...rowStyle, marginTop: 8 }}>
                 {!st.discovered && (
                   <button className="pbtn" style={{ marginTop: 0, fontSize: 12 }} onClick={() => { net.legendsCmd({ do: 'ark_well_coin' }); sfx('tick'); }}>
-                    [БРОСИТЬ КРЫШКУ В КОЛОДЕЦ ({st.wellCaps}/{L06_ARK.wellCapsNeeded})]
+                    БРОСИТЬ КРЫШКУ В КОЛОДЕЦ ({st.wellCaps}/{L06_ARK.wellCapsNeeded})
                   </button>
                 )}
                 {!st.entered && (
                   <button className="pbtn" style={{ marginTop: 0, fontSize: 12 }} onClick={() => { net.legendsCmd({ do: 'ark_descend' }); sfx('ui'); }}>
-                    [СПУСТИТЬСЯ В КОВЧЕГ (315, 130)]
+                    СПУСТИТЬСЯ В КОВЧЕГ (315, 130)
                   </button>
                 )}
                 {st.entered && !st.zoyaCalm && (
                   <button className="pbtn" style={{ marginTop: 0, fontSize: 12 }} onClick={() => { net.legendsCmd({ do: 'ark_calm_zoya' }); sfx('ui'); }}>
-                    [УСПОКОИТЬ ЗОЮ (КРАСНОРЕЧИЕ {L06_ARK.calmSpeechReq} ИЛИ ПЛЁНКА)]
+                    УСПОКОИТЬ ЗОЮ (КРАСНОРЕЧИЕ {L06_ARK.calmSpeechReq} ИЛИ ПЛЁНКА)
                   </button>
                 )}
                 {st.zoyaCalm && !st.powerStabilized && (
                   <button className="pbtn" style={{ marginTop: 0, fontSize: 12 }} onClick={() => { net.legendsCmd({ do: 'ark_start_power' }); sfx('ui'); }}>
-                    [РАЗВОДКА ПИТАНИЯ ХОЛОДИЛЬНИКОВ (12 кВт)]
+                    РАЗВОДКА ПИТАНИЯ ХОЛОДИЛЬНИКОВ (12 кВт)
                   </button>
                 )}
                 {st.bugsThreat > 0 && (
                   <button className="pbtn" style={{ marginTop: 0, fontSize: 12 }} onClick={() => { net.legendsCmd({ do: 'ark_bug_shoo' }); sfx('ui'); }}>
-                    [ОТОГНАТЬ ЖУКОВ ОТ КАБЕЛЕЙ ({st.bugsThreat}%)]
+                    ОТОГНАТЬ ЖУКОВ ОТ КАБЕЛЕЙ ({st.bugsThreat}%)
                   </button>
                 )}
               </div>
@@ -1044,10 +1044,10 @@ function ArkHud({ data }: { data: MsgArk }) {
                 {st.permanentPower === 'none' && (
                   <div style={{ ...rowStyle, marginTop: 6 }}>
                     <button className="pbtn" style={{ marginTop: 0, fontSize: 12 }} onClick={() => { net.legendsCmd({ do: 'ark_fuel', method: 'batteries' }); sfx('ui'); }}>
-                      [ПОСТАВИТЬ 3 БАТАРЕИ / ЭЛЕКТРОНИКИ]
+                      ПОСТАВИТЬ 3 БАТАРЕИ / ЭЛЕКТРОНИКИ
                     </button>
                     <button className="pbtn" style={{ marginTop: 0, fontSize: 12 }} disabled={!data.sun2Ready} onClick={() => { net.legendsCmd({ do: 'ark_fuel', method: 'sun2_cable' }); sfx('ui'); }}>
-                      [КАБЕЛЬ ОТ «СОЛНЦА-2» (РЕМОНТ {L06_ARK.sunCableRepairReq}){data.sun2Ready ? ' ✓' : ' · НУЖЕН L01-В'}]
+                      КАБЕЛЬ ОТ «СОЛНЦА-2» (РЕМОНТ {L06_ARK.sunCableRepairReq}){data.sun2Ready ? ' ✓' : ' · СНАЧАЛА ЗАЖГИТЕ «СОЛНЦЕ-2»'}
                     </button>
                   </div>
                 )}
@@ -1146,7 +1146,7 @@ function ArkHud({ data }: { data: MsgArk }) {
 
         <div className="legfoot">
           <span>Живые грядки снижают цены на еду в поселении на 10% и привлекают пчёл</span>
-          <button className="pbtn" onClick={() => net.legendsCmd({ do: 'ark_close' })}>[ЗАКРЫТЬ · ESC]</button>
+          <button className="pbtn" onClick={() => net.legendsCmd({ do: 'ark_close' })}>ЗАКРЫТЬ · ESC</button>
         </div>
       </div>
     </div>

@@ -180,7 +180,7 @@ export const EVSEY_MAP_PINS: EvseyMapPin[] = [
     modernName: 'Сухой Ключ и «Ковчег»',
     prewarName: 'Семенной фонд № 4',
     x: 330,
-    z: 384,
+    z: 554,
     mx: 0.08,
     mz: 0.63,
     flag: 'ark_alive',
@@ -210,10 +210,10 @@ export const EVSEY_MAP_PINS: EvseyMapPin[] = [
   },
   {
     id: 'pin_elevator',
-    modernName: 'Пост «Элеватор»',
+    modernName: 'Пост № 3 «Элеватор»',
     prewarName: 'Зерновой терминал Южного округа',
-    x: 686,
-    z: 334,
+    x: 776,
+    z: 344,
     mx: 0.52,
     mz: 0.57,
     flag: 'union_treaty',
@@ -230,8 +230,8 @@ export const EVSEY_MAP_PINS: EvseyMapPin[] = [
     id: 'pin_zavtra',
     modernName: 'Город «Завтра»',
     prewarName: 'ВДНХ «Восточное плато»',
-    x: 1056,
-    z: 150,
+    x: 1446,
+    z: 350,
     mx: 0.95,
     mz: 0.36,
     flag: 'zavtra_ending',
@@ -263,7 +263,7 @@ export const EVSEY_MAP_PINS: EvseyMapPin[] = [
     id: 'pin_gora',
     modernName: 'Гора Мусора',
     prewarName: 'Сортировочная станция № 3',
-    x: 958,
+    x: 1330,
     z: 60,
     mx: 0.86,
     mz: 0.25,
@@ -293,8 +293,8 @@ export const EVSEY_MAP_PINS: EvseyMapPin[] = [
     id: 'pin_oko',
     modernName: 'Радиотелескоп «Око»',
     prewarName: 'Обсерватория дальнего эфира',
-    x: 560,
-    z: -45,
+    x: 960,
+    z: 480,
     mx: 0.37,
     mz: 0.13,
     flag: 'zotov_tape_repaired',
@@ -308,8 +308,8 @@ export const EVSEY_MAP_PINS: EvseyMapPin[] = [
     id: 'pin_zeppelin',
     modernName: 'Обломки «Буревестника»',
     prewarName: 'Дирижабль «Купол-Строй»',
-    x: 1004,
-    z: 254,
+    x: 1260,
+    z: 304,
     mx: 0.92,
     mz: 0.48,
     flag: 'mednogorsk_all_tapes',
@@ -347,6 +347,8 @@ export interface EvseyDiscovery {
   reqFlag?: string;
   reqTapes?: number;
   reqItem?: string;
+  /** что сделать, чтобы было что сдать */
+  how: string;
   note: string;
 }
 
@@ -358,6 +360,7 @@ export const EVSEY_DISCOVERIES: EvseyDiscovery[] = [
     rewardCaps: 45,
     rewardXp: 25,
     reqFlag: 'l01_started',
+    how: 'Дойдите до посёлка «Изделие» и осмотрите воронку с бомбой.',
     note: 'Евсей сверяет очертания воронки со старым планом Медногорска-7.',
   },
   {
@@ -367,6 +370,7 @@ export const EVSEY_DISCOVERIES: EvseyDiscovery[] = [
     rewardCaps: 60,
     rewardXp: 35,
     reqTapes: 3,
+    how: 'Найдите три плёнки «Голоса Медногорска»: они лежат в старых домах и развалинах.',
     note: 'Голоса довоенных жителей возвращают старые названия улиц на карту.',
   },
   {
@@ -376,6 +380,7 @@ export const EVSEY_DISCOVERIES: EvseyDiscovery[] = [
     rewardCaps: 150,
     rewardXp: 80,
     reqFlag: 'mednogorsk_all_tapes',
+    how: 'Соберите все 12 плёнок «Голоса Медногорска».',
     note: 'Евсей подписывает карту двумя чернилами: «Медногорск-7 / Наша долина».',
   },
   {
@@ -385,6 +390,7 @@ export const EVSEY_DISCOVERIES: EvseyDiscovery[] = [
     rewardCaps: 75,
     rewardXp: 40,
     reqFlag: 'strela_running',
+    how: 'Запустите монорельс «Стрела» к югу от Горы Мусора.',
     note: 'Линия монорельса снова прочерчена синим карандашом поверх пыли.',
   },
   {
@@ -394,6 +400,7 @@ export const EVSEY_DISCOVERIES: EvseyDiscovery[] = [
     rewardCaps: 70,
     rewardXp: 40,
     reqFlag: 'ark_alive',
+    how: 'Найдите и спасите «Ковчег» — семенной фонд под Сухим Ключом.',
     note: 'Под Сухим Ключом появляется зелёная отметка «Семенной фонд № 4 — жив».',
   },
   {
@@ -403,9 +410,14 @@ export const EVSEY_DISCOVERIES: EvseyDiscovery[] = [
     rewardCaps: 90,
     rewardXp: 45,
     reqItem: 'order_erased_map',
+    how: 'Нужна старая карта Ордена: её хранят в форте «Арсенал-9».',
     note: 'Евсей смеётся сквозь зубы: «Вернули, черти? Ладно, пусть обе правды лежат рядом».',
   },
 ];
+
+/** Есть ли у отряда сведения для этой отметки: одно правило для сервера и для окна */
+export const discoveryReady = (d: EvseyDiscovery, flag: (f: string) => unknown, tapes: number, inv: Record<string, number>) =>
+  (!d.reqFlag || !!flag(d.reqFlag)) && tapes >= (d.reqTapes ?? 0) && (!d.reqItem || (inv[d.reqItem] ?? 0) > 0);
 
 export interface EvseyRumor {
   id: string;
@@ -1071,7 +1083,7 @@ export const CHARACTER_HOMES: CharacterHome[] = [
     title: 'Изба старосты Агафьи',
     placeName: 'Сухой Ключ',
     town: 'klyuch',
-    bounds: { x: 335, z: 394, w: 10, d: 8, h: 3.4, door: 'n', kind: 'hut' },
+    bounds: { x: 335, z: 564, w: 10, d: 8, h: 3.4, door: 'n', kind: 'hut' },
     hideRoofInside: true,
     entryRule: 'Днём открыто (Агафья часто на крыльце или у колодца); сундук с приданым — Взлом 30.',
     layers: {
@@ -1080,16 +1092,16 @@ export const CHARACTER_HOMES: CharacterHome[] = [
       secret: 'В двойном дне самовара из гильзы — медальон приёмной матери, связывающий Агафью с Бабкой Зоей из «Ковчега».',
     },
     partitions: [
-      { x: 333.2, z: 395.4, w: 0.2, d: 4.4, h: 2.9, kind: 'wood' },
+      { x: 333.2, z: 565.4, w: 0.2, d: 4.4, h: 2.9, kind: 'wood' },
     ],
     props: [
-      { model: 'samovar_shell', x: 335.4, z: 394.2, y: 0.82, rot: 0, owner: 'agafya' },
-      { model: 'rocket_icon', x: 339.4, z: 397.4, y: 1.7, rot: -Math.PI * 0.75, owner: 'agafya' },
-      { model: 'iron_bed', x: 331.4, z: 396.2, rot: Math.PI / 2, owner: 'agafya' },
-      { model: 'wardrobe_50s', x: 331.2, z: 392.4, rot: Math.PI / 2, owner: 'agafya' },
-      { model: 'wood_stove', x: 338.4, z: 392.2, owner: 'agafya' },
-      { model: 'poly:WoodenTable_03', x: 335.4, z: 394.2, rot: 0, scale: 0.85 },
-      { model: 'poly:potted_plant_02', x: 338.6, z: 395.2, rot: 0.5 },
+      { model: 'samovar_shell', x: 335.4, z: 564.2, y: 0.82, rot: 0, owner: 'agafya' },
+      { model: 'rocket_icon', x: 339.4, z: 567.4, y: 1.7, rot: -Math.PI * 0.75, owner: 'agafya' },
+      { model: 'iron_bed', x: 331.4, z: 566.2, rot: Math.PI / 2, owner: 'agafya' },
+      { model: 'wardrobe_50s', x: 331.2, z: 562.4, rot: Math.PI / 2, owner: 'agafya' },
+      { model: 'wood_stove', x: 338.4, z: 562.2, owner: 'agafya' },
+      { model: 'poly:WoodenTable_03', x: 335.4, z: 564.2, rot: 0, scale: 0.85 },
+      { model: 'poly:potted_plant_02', x: 338.6, z: 565.2, rot: 0.5 },
     ],
     containers: ['home_agafya_chest', 'home_agafya_wardrobe'],
   },
@@ -1103,7 +1115,7 @@ export const CHARACTER_HOMES: CharacterHome[] = [
     title: 'Дом Головы Тёти Гайки',
     placeName: 'Гора Мусора',
     town: 'gora',
-    bounds: { x: 992, z: 80, w: 9, d: 8, h: 3.2, door: 'n', kind: 'scrap' },
+    bounds: { x: 1364, z: 80, w: 9, d: 8, h: 3.2, door: 'n', kind: 'scrap' },
     hideRoofInside: true,
     entryRule: 'Днём открыто; сейф — Взлом 45 или ключ из кармана Гайки (она его щупает, когда врёт).',
     layers: {
@@ -1112,16 +1124,16 @@ export const CHARACTER_HOMES: CharacterHome[] = [
       secret: 'В сейфе лежит вторая половина расписки шерифа Лаптева; под троном — чёрная касса Горы Мусора.',
     },
     partitions: [
-      { x: 990.4, z: 81.8, w: 0.2, d: 3.8, h: 2.8, kind: 'scrap' },
+      { x: 1362.4, z: 81.8, w: 0.2, d: 3.8, h: 2.8, kind: 'scrap' },
     ],
     props: [
-      { model: 'car_throne', x: 992.2, z: 82.6, rot: Math.PI, owner: 'gaika' },
-      { model: 'scrap_showcase', x: 995.6, z: 78.6, rot: -Math.PI / 2, owner: 'gaika' },
-      { model: 'retro_fridge', x: 988.6, z: 82.8, rot: Math.PI / 2, owner: 'gaika' },
-      { model: 'tube_radio_50s', x: 994, z: 83.2, y: 0.8, rot: Math.PI },
-      { model: 'iron_bed', x: 988.8, z: 78.8, rot: 0, scale: 0.9, owner: 'gaika' },
-      { model: 'poly:metal_tool_chest', x: 995.4, z: 81, rot: -Math.PI / 2 },
-      { model: 'poly:industrial_wall_lamp', x: 992, z: 83.7, y: 2.3, rot: Math.PI },
+      { model: 'car_throne', x: 1364.2, z: 82.6, rot: Math.PI, owner: 'gaika' },
+      { model: 'scrap_showcase', x: 1367.6, z: 78.6, rot: -Math.PI / 2, owner: 'gaika' },
+      { model: 'retro_fridge', x: 1360.6, z: 82.8, rot: Math.PI / 2, owner: 'gaika' },
+      { model: 'tube_radio_50s', x: 1366, z: 83.2, y: 0.8, rot: Math.PI },
+      { model: 'iron_bed', x: 1360.8, z: 78.8, rot: 0, scale: 0.9, owner: 'gaika' },
+      { model: 'poly:metal_tool_chest', x: 1367.4, z: 81, rot: -Math.PI / 2 },
+      { model: 'poly:industrial_wall_lamp', x: 1364, z: 83.7, y: 2.3, rot: Math.PI },
     ],
     containers: ['home_gaika_safe', 'home_gaika_showcase'],
   },
@@ -1540,7 +1552,7 @@ export const OWNER_CONTAINERS: OwnerContainer[] = [
     name: 'Сундук с приданым Агафьи',
     kind: 'chest',
     x: 337.5,
-    z: 396.2,
+    z: 566.2,
     ownerId: 'agafya',
     ownerName: 'Староста Агафья',
     town: 'klyuch',
@@ -1551,7 +1563,7 @@ export const OWNER_CONTAINERS: OwnerContainer[] = [
       perReq: 7,
       hint: 'Двойное дно самовара из снарядной гильзы на столе.',
       x: 335.4,
-      z: 394.2,
+      z: 564.2,
       y: 1.05,
       items: { zoya_locket: 1 },
       loreItems: ['zoya_locket'],
@@ -1570,7 +1582,7 @@ export const OWNER_CONTAINERS: OwnerContainer[] = [
     name: 'Шкаф в горнице Агафьи',
     kind: 'wardrobe',
     x: 331.2,
-    z: 392.4,
+    z: 562.4,
     ownerId: 'agafya',
     ownerName: 'Староста Агафья',
     town: 'klyuch',
@@ -1584,7 +1596,7 @@ export const OWNER_CONTAINERS: OwnerContainer[] = [
     homeId: 'home_gaika',
     name: 'Сейф Головы Тёти Гайки',
     kind: 'safe',
-    x: 995.6,
+    x: 1367.6,
     z: 82.4,
     ownerId: 'gaika',
     ownerName: 'Голова Гайка',
@@ -1596,7 +1608,7 @@ export const OWNER_CONTAINERS: OwnerContainer[] = [
     stash: {
       perReq: 6,
       hint: 'Под сиденьем кресла-трона из автомобильного кресла спрятан железный ящичек.',
-      x: 992.2,
+      x: 1364.2,
       z: 82.6,
       y: 0.3,
       items: { gaika_secret_ledger: 1, caps: 120 },
@@ -1608,7 +1620,7 @@ export const OWNER_CONTAINERS: OwnerContainer[] = [
     homeId: 'home_gaika',
     name: 'Витрина «Лучшее со свалки»',
     kind: 'locker',
-    x: 995.6,
+    x: 1367.6,
     z: 78.6,
     ownerId: 'gaika',
     ownerName: 'Голова Гайка',
@@ -1819,49 +1831,49 @@ export const THEFT_REACTIONS: TheftReaction[] = [
 
 export const HOMES_ITEMS: Record<string, ItemDef> = {
   // Лаптев
-  laptev_logbook: { id: 'laptev_logbook', name: '★ Журнал происшествий Лаптева', cat: 'key', w: 0.2, price: 0, desc: 'Двенадцать лет смешных и страшных случаев в Изделии, записанных ровным почерком.' },
-  kir_toy_car: { id: 'kir_toy_car', name: '★ Деревянная машинка «КИР»', cat: 'key', w: 0.1, price: 0, desc: 'Старая детская машинка с вырезанным на днище именем сына шерифа.' },
-  laptev_son_photo: { id: 'laptev_son_photo', name: '★ Выцветшее фото у каравана', cat: 'key', w: 0, price: 0, desc: 'Шериф Лаптев и мальчишка в слишком большом брезентовом плаще.' },
-  laptev_receipt: { id: 'laptev_receipt', name: '★ Расписка шерифа Тёте Гайке', cat: 'key', w: 0, price: 0, desc: '«Бомба — ваша за 3000, задаток получен. Т.Л.» — главная тайна Лаптева.' },
+  laptev_logbook: { id: 'laptev_logbook', name: 'Журнал происшествий Лаптева', cat: 'key', w: 0.2, price: 0, desc: 'Двенадцать лет смешных и страшных случаев в Изделии, записанных ровным почерком.' },
+  kir_toy_car: { id: 'kir_toy_car', name: 'Деревянная машинка «КИР»', cat: 'key', w: 0.1, price: 0, desc: 'Старая детская машинка с вырезанным на днище именем сына шерифа.' },
+  laptev_son_photo: { id: 'laptev_son_photo', name: 'Выцветшее фото у каравана', cat: 'key', w: 0, price: 0, desc: 'Шериф Лаптев и мальчишка в слишком большом брезентовом плаще.' },
+  laptev_receipt: { id: 'laptev_receipt', name: 'Расписка шерифа Тёте Гайке', cat: 'key', w: 0, price: 0, desc: '«Бомба — ваша за 3000, задаток получен. Т.Л.» — главная тайна Лаптева.' },
   // Мирра
-  watcher_robe: { id: 'watcher_robe', name: '★ Балахон Сторожа Тишины', cat: 'key', w: 1.0, price: 25, desc: 'Серый балахон-маскировка: в толпе Сторожей вас не заметят.' },
-  atom_sister_letter: { id: 'atom_sister_letter', name: '★ Письмо от Матери Атома', cat: 'key', w: 0, price: 0, desc: '«Сестра, вернись. Бомба зовёт тебя» и неотправленный ответ Мирры.' },
-  mirra_tape_strip: { id: 'mirra_tape_strip', name: '★ Обрывок ленты Зотова', cat: 'key', w: 0, price: 0, desc: 'Вытянут Миррой из лючка бомбы: «…не будите…». Ключ к короткому пути L01-В.' },
+  watcher_robe: { id: 'watcher_robe', name: 'Балахон Сторожа Тишины', cat: 'key', w: 1.0, price: 25, desc: 'Серый балахон-маскировка: в толпе Сторожей вас не заметят.' },
+  atom_sister_letter: { id: 'atom_sister_letter', name: 'Письмо от Матери Атома', cat: 'key', w: 0, price: 0, desc: '«Сестра, вернись. Бомба зовёт тебя» и неотправленный ответ Мирры.' },
+  mirra_tape_strip: { id: 'mirra_tape_strip', name: 'Обрывок ленты Зотова', cat: 'key', w: 0, price: 0, desc: 'Вытянут Миррой из лючка бомбы: «…не будите…». Ключ к короткому пути L01-В.' },
   // Варвара
-  debtors_book: { id: 'debtors_book', name: '★ «Книга должников» Варвары', cat: 'key', w: 0.3, price: 0, desc: 'Кто, кому и сколько должен во всём Изделии. Можно вернуть должникам или продать Пылю.' },
-  ice_nuka_cola: { id: 'ice_nuka_cola', name: '★ Ядер-Кола «Ледяная»', cat: 'aid', w: 1.0, price: 85, desc: 'Ледяная довоенная бутылка из бара Варвары: +50 ХП и чистый восторг.', heal: 50, healTime: 3 },
-  syndicate_reports: { id: 'syndicate_reports', name: '★ Отчёты Синдикату «Сияние»', cat: 'key', w: 0.1, price: 0, desc: 'Шифровки Варвары Кнут о положении дел в Изделии. Компромат для L04.' },
-  prewar_dress: { id: 'prewar_dress', name: '★ Довоенное платье 50-х', cat: 'junk', w: 0.8, price: 90, desc: 'Аккуратно зашитое платье довоенного фасона из спальни Варвары.' },
-  barman_love_note: { id: 'barman_love_note', name: '★ Любовная записка бармена', cat: 'key', w: 0, price: 0, desc: 'Тайная записка Варваре, спрятанная в сломанном автомате Ядер-Колы.' },
+  debtors_book: { id: 'debtors_book', name: '«Книга должников» Варвары', cat: 'key', w: 0.3, price: 0, desc: 'Кто, кому и сколько должен во всём Изделии. Можно вернуть должникам или продать Пылю.' },
+  ice_nuka_cola: { id: 'ice_nuka_cola', name: 'Ядер-Кола «Ледяная»', cat: 'aid', w: 1.0, price: 85, desc: 'Ледяная довоенная бутылка из бара Варвары: +50 ХП и чистый восторг.', heal: 50, healTime: 3 },
+  syndicate_reports: { id: 'syndicate_reports', name: 'Отчёты Синдикату «Сияние»', cat: 'key', w: 0.1, price: 0, desc: 'Шифровки Варвары Кнут о положении дел в Изделии. Компромат для L04.' },
+  prewar_dress: { id: 'prewar_dress', name: 'Довоенное платье 50-х', cat: 'junk', w: 0.8, price: 90, desc: 'Аккуратно зашитое платье довоенного фасона из спальни Варвары.' },
+  barman_love_note: { id: 'barman_love_note', name: 'Любовная записка бармена', cat: 'key', w: 0, price: 0, desc: 'Тайная записка Варваре, спрятанная в сломанном автомате Ядер-Колы.' },
   // Ёлка
-  yolka_parents_photo: { id: 'yolka_parents_photo', name: '★ Фото родителей Ёлки', cat: 'key', w: 0, price: 0, desc: 'Двое сборщиков в касках у входа в «Солнце-2». Ёлка никогда не простит пропажу.' },
-  yolka_notebook: { id: 'yolka_notebook', name: '★ Тетрадь «Мои изобретения»', cat: 'key', w: 0.2, price: 0, desc: '9 изобретений Ёлки детским почерком — три из них реально работают!' },
-  yolka_blueprints: { id: 'yolka_blueprints', name: '★ Чертежи усилителя «Стрелы»', cat: 'key', w: 0.1, price: 0, desc: 'Потайные схемы из верстака Ёлки для починки монорельса.' },
+  yolka_parents_photo: { id: 'yolka_parents_photo', name: 'Фото родителей Ёлки', cat: 'key', w: 0, price: 0, desc: 'Двое сборщиков в касках у входа в «Солнце-2». Ёлка никогда не простит пропажу.' },
+  yolka_notebook: { id: 'yolka_notebook', name: 'Тетрадь «Мои изобретения»', cat: 'key', w: 0.2, price: 0, desc: '9 изобретений Ёлки детским почерком — три из них реально работают!' },
+  yolka_blueprints: { id: 'yolka_blueprints', name: 'Чертежи усилителя «Стрелы»', cat: 'key', w: 0.1, price: 0, desc: 'Потайные схемы из верстака Ёлки для починки монорельса.' },
   // Пыль
-  gold_teeth_blanks: { id: 'gold_teeth_blanks', name: '★ Золотые зубы-заготовки', cat: 'junk', w: 0.1, price: 140, desc: 'Собственная ювелирная работа Аристарха Пыля.' },
-  gavrila_pickaxe: { id: 'gavrila_pickaxe', name: '★ Ножовка и кирка Гаврилы', cat: 'key', w: 1.4, price: 0, desc: 'Ножовка с бурыми пятнами и кирка — главная улика суда в воронке (L03).' },
+  gold_teeth_blanks: { id: 'gold_teeth_blanks', name: 'Золотые зубы-заготовки', cat: 'junk', w: 0.1, price: 140, desc: 'Собственная ювелирная работа Аристарха Пыля.' },
+  gavrila_pickaxe: { id: 'gavrila_pickaxe', name: 'Ножовка и кирка Гаврилы', cat: 'key', w: 1.4, price: 0, desc: 'Ножовка с бурыми пятнами и кирка — главная улика суда в воронке (L03).' },
   // Нюра
-  mednogorsk_stamp: { id: 'mednogorsk_stamp', name: '★ Штемпель «Медногорск-7 23.10.2077»', cat: 'key', w: 0.2, price: 0, desc: 'Тяжёлый почтовый штемпель. Годится для подделки довоенных писем в L04.' },
-  nyura_stamp_album: { id: 'nyura_stamp_album', name: '★ Альбом марок Нюры', cat: 'key', w: 0.4, price: 0, desc: 'Самый ценный коллекционный предмет долины. Нюра собирала его сорок лет.' },
-  nyura_steam_notes: { id: 'nyura_steam_notes', name: '★ Заметки «над паром»', cat: 'key', w: 0.1, price: 0, desc: 'Сжатые выписки Нюры из чужих писем — кто с кем в сговоре по всей долине.' },
+  mednogorsk_stamp: { id: 'mednogorsk_stamp', name: 'Штемпель «Медногорск-7 23.10.2077»', cat: 'key', w: 0.2, price: 0, desc: 'Тяжёлый почтовый штемпель. Годится для подделки довоенных писем в L04.' },
+  nyura_stamp_album: { id: 'nyura_stamp_album', name: 'Альбом марок Нюры', cat: 'key', w: 0.4, price: 0, desc: 'Самый ценный коллекционный предмет долины. Нюра собирала его сорок лет.' },
+  nyura_steam_notes: { id: 'nyura_steam_notes', name: 'Заметки «над паром»', cat: 'key', w: 0.1, price: 0, desc: 'Сжатые выписки Нюры из чужих писем — кто с кем в сговоре по всей долине.' },
   // Кирилл
-  kirill_chronicle: { id: 'kirill_chronicle', name: '★ Летопись Изделия', cat: 'key', w: 0.3, price: 0, desc: 'Тетради Кирилла обо всём, что случилось в посёлке за последние годы.' },
-  kirill_order_badge: { id: 'kirill_order_badge', name: '★ Жестяной знак Ордена', cat: 'key', w: 0.1, price: 0, desc: 'Самодельная эмблема Ордена Стального Купола — тайная мечта Кирилла.' },
+  kirill_chronicle: { id: 'kirill_chronicle', name: 'Летопись Изделия', cat: 'key', w: 0.3, price: 0, desc: 'Тетради Кирилла обо всём, что случилось в посёлке за последние годы.' },
+  kirill_order_badge: { id: 'kirill_order_badge', name: 'Жестяной знак Ордена', cat: 'key', w: 0.1, price: 0, desc: 'Самодельная эмблема Ордена Стального Купола — тайная мечта Кирилла.' },
   // Агафья
-  first_grade_ribbon: { id: 'first_grade_ribbon', name: '★ Лента «Аллея Первоклассников»', cat: 'key', w: 0.1, price: 0, desc: 'Довоенная алая лента с подписями детей 2077 года из сундука Агафьи.' },
-  zoya_locket: { id: 'zoya_locket', name: '★ Медальон приёмной матери', cat: 'key', w: 0.1, price: 0, desc: 'Фото на крыльце «Ковчега» — доказательство родства Агафьи и Бабки Зои (L06).' },
+  first_grade_ribbon: { id: 'first_grade_ribbon', name: 'Лента «Аллея Первоклассников»', cat: 'key', w: 0.1, price: 0, desc: 'Довоенная алая лента с подписями детей 2077 года из сундука Агафьи.' },
+  zoya_locket: { id: 'zoya_locket', name: 'Медальон приёмной матери', cat: 'key', w: 0.1, price: 0, desc: 'Фото на крыльце «Ковчега» — доказательство родства Агафьи и Бабки Зои (L06).' },
   // Гайка
-  gaika_receipt_half: { id: 'gaika_receipt_half', name: '★ Вторая половина расписки шерифа', cat: 'key', w: 0, price: 0, desc: 'Оторванный край с подписью Тёти Гайки и печатью Горы Мусора.' },
-  gaika_secret_ledger: { id: 'gaika_secret_ledger', name: '★ Чёрная касса Горы Мусора', cat: 'key', w: 0.2, price: 0, desc: 'Скрытая бухгалтерия сделок с рейдерами и Союзом.' },
+  gaika_receipt_half: { id: 'gaika_receipt_half', name: 'Вторая половина расписки шерифа', cat: 'key', w: 0, price: 0, desc: 'Оторванный край с подписью Тёти Гайки и печатью Горы Мусора.' },
+  gaika_secret_ledger: { id: 'gaika_secret_ledger', name: 'Чёрная касса Горы Мусора', cat: 'key', w: 0.2, price: 0, desc: 'Скрытая бухгалтерия сделок с рейдерами и Союзом.' },
   // Король и Жгут
-  wheel_debtors_list: { id: 'wheel_debtors_list', name: '★ Список «должников Изделия»', cat: 'key', w: 0.1, price: 0, desc: 'Пометка красным карандашом: «сын шерифа — козырь против Лаптева».' },
-  zhgut_poems: { id: 'zhgut_poems', name: '★ Тетрадь стихов Жгута', cat: 'key', w: 0.2, price: 0, desc: 'Исписанная мелом и углём тетрадь. Можно отнести DJ Лёне — он прочтёт в эфире!' },
-  zhgut_tin_star: { id: 'zhgut_tin_star', name: '★ Детская звезда шерифа', cat: 'key', w: 0.1, price: 0, desc: 'Заготовка из таблички «Медногорск-7», сделанная отцом для Жгута в детстве.' },
+  wheel_debtors_list: { id: 'wheel_debtors_list', name: 'Список «должников Изделия»', cat: 'key', w: 0.1, price: 0, desc: 'Пометка красным карандашом: «сын шерифа — козырь против Лаптева».' },
+  zhgut_poems: { id: 'zhgut_poems', name: 'Тетрадь стихов Жгута', cat: 'key', w: 0.2, price: 0, desc: 'Исписанная мелом и углём тетрадь. Можно отнести DJ Лёне — он прочтёт в эфире!' },
+  zhgut_tin_star: { id: 'zhgut_tin_star', name: 'Детская звезда шерифа', cat: 'key', w: 0.1, price: 0, desc: 'Заготовка из таблички «Медногорск-7», сделанная отцом для Жгута в детстве.' },
   chalk_stub: { id: 'chalk_stub', name: 'Огрызок школьного мела', cat: 'junk', w: 0.05, price: 2, desc: 'Им Жгут пишет стихи на покрышках и эстакаде.' },
   // Евсей
-  order_erased_map: { id: 'order_erased_map', name: '★ Карта Ордена с пометками «стереть»', cat: 'key', w: 0.1, price: 0, desc: 'Довоенная карта с красными крестами на народных названиях долины.' },
-  evsey_treasure_map: { id: 'evsey_treasure_map', name: '★ Карта-сокровищница Евсея', cat: 'key', w: 0.05, price: 45, desc: 'Отмечает старый тайник в долине Медногорска.' },
-  evsey_secret_route: { id: 'evsey_secret_route', name: '★ Калька тайного брода Медянки', cat: 'key', w: 0.05, price: 0, desc: 'Отмечена мель, по которой можно обойти заставы в обход моста.' },
+  order_erased_map: { id: 'order_erased_map', name: 'Карта Ордена с пометками «стереть»', cat: 'key', w: 0.1, price: 0, desc: 'Довоенная карта с красными крестами на народных названиях долины.' },
+  evsey_treasure_map: { id: 'evsey_treasure_map', name: 'Карта-сокровищница Евсея', cat: 'key', w: 0.05, price: 45, desc: 'Отмечает старый тайник в долине Медногорска.' },
+  evsey_secret_route: { id: 'evsey_secret_route', name: 'Калька тайного брода Медянки', cat: 'key', w: 0.05, price: 0, desc: 'Отмечена мель, по которой можно обойти заставы в обход моста.' },
   evsey_compass: { id: 'evsey_compass', name: 'Латунный компас Евсея', cat: 'junk', w: 0.1, price: 35, desc: 'Стрелка слегка дрожит в сторону Изделия.' },
 };
 

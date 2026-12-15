@@ -147,7 +147,7 @@ function Exchange({ v, cmd, go }: P) {
 }
 
 // ——— хранилище ———
-const VAULT_AT: [number, number] = [694, 330], LIFT_AT = ELEVATOR.grainLift, DREZINA_AT = ELEVATOR.drezina;
+const VAULT_AT: [number, number] = [784, 340], LIFT_AT = ELEVATOR.grainLift, DREZINA_AT = ELEVATOR.drezina;
 function Heist({ v, cmd }: P) {
   const s = v.heistStep, order = ['idle', 'scouted', 'distracted', 'lift_jammed', 'vault_open', 'escaped'], i = order.indexOf(s);
   const at = (p: readonly [number, number], m = 9) => distTo(p[0], p[1]) > m && `Это делают на месте: ${way(p[0], p[1])}`;

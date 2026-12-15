@@ -21,7 +21,7 @@ import { ZavtraHud } from './ZavtraCity';
 import { VaultsHud } from './VaultsExtra';
 import { Bracelet } from './Bracelet';
 import { tipNow, holdTips } from './hints';
-import { floorAt, INPUT_HZ, SERVER_HZ, SNAP_HZ, PS, WEAPONS, REVIVE_DIST, ITEMS, COOK, radEffects, clockLabel, type Fx } from '@db/shared';
+import { ES, floorAt, INPUT_HZ, SERVER_HZ, SNAP_HZ, PS, WEAPONS, REVIVE_DIST, ITEMS, COOK, radEffects, clockLabel, type Fx } from '@db/shared';
 
 interface Feed { id: number; text: string; cls: string; at: number }
 let feedId = 0;
@@ -101,8 +101,8 @@ export function Overlay() {
     ['armed', v.armed, () => `${kb('KeyR')} — перезарядка · ${kb('KeyX')} — убрать ствол · ПКМ — прицел`],
     ['nade', v.nades > 0, () => `${kb('KeyG')} держать — граната летит дальше`],
     ['klod', !!net.klod, () => `${kb('Enter')} — написать Клоду: «за мной», «стой», «обыщи»`],
-    ['pulse', v.armed && net.hasPip && [...net.enemies.values()].some(e => e.view.state !== 3 && Math.hypot(e.view.x - net.me.x, e.view.z - net.me.z) < 20), () => `${kb('KeyQ')} — Прицел-Пульс: браслет помогает попасть`],
-    ['kick', [...net.enemies.values()].some(e => e.view.state !== 3 && Math.hypot(e.view.x - net.me.x, e.view.z - net.me.z) < 4), () => `${kb('KeyF')} — пинок: отбрасывает и оглушает`],
+    ['pulse', v.armed && net.hasPip && [...net.enemies.values()].some(e => e.view.state !== ES.Dead && Math.hypot(e.view.x - net.me.x, e.view.z - net.me.z) < 20), () => `${kb('KeyQ')} — Прицел-Пульс: браслет помогает попасть`],
+    ['kick', [...net.enemies.values()].some(e => e.view.state !== ES.Dead && Math.hypot(e.view.x - net.me.x, e.view.z - net.me.z) < 4), () => `${kb('KeyF')} — пинок: отбрасывает и оглушает`],
     ['view', true, () => `${kb('KeyV')} — вид от 1-го или 3-го лица`],
   ]);
   return (
@@ -182,8 +182,8 @@ export function Overlay() {
       <TargetBar />
       <div className="vitals">
         <div className="gline"><span>ХП</span><div className={`gauge${hpPct < 30 ? ' low' : ''}`}><b style={{ width: `${hpPct}%` }} />{radTailPct > 0 && <i className="radtail" style={{ width: `${radTailPct}%` }} />}</div><em>{hpAbs}/{effMax}</em>
-          {(v.rads > 0 || v.radShield) && <span className={`radbadge ${radCls}`} title="Накопленная радиация">{v.rads > 0 ? `☢ ${v.rads}` : ''}{v.radShield ? ' 🛡' : ''}</span>}
-          {restedLeft > 0 && <span className="restbadge" title="Отдохнувший: +10% ОД, +5 Красноречие">🔥 {Math.ceil(restedLeft / 60)}м</span>}
+          {(v.rads > 0 || v.radShield) && <span className={`radbadge ${radCls}`} title="Накопленная радиация">{v.rads > 0 ? `${v.rads} рад` : ''}{v.radShield ? ' · щит' : ''}</span>}
+          {restedLeft > 0 && <span className="restbadge" title="Отдохнувший: +10% ОД, +5 Красноречие">отдых {Math.ceil(restedLeft / 60)}м</span>}
         </div>
         <Compass />
       </div>
@@ -195,7 +195,7 @@ export function Overlay() {
         </> : <><div className="count hand"><b>{(net.inv.items.baton ?? 0) > 0 ? 'ДУБИНКА' : 'КУЛАКИ'}</b></div><div className="wname"><kbd>ЛКМ</kbd>удар<kbd>{kb('KeyF')}</kbd>пинок</div></>}
         <div className="sub">{v.nades > 0 && <span>гранаты {v.nades}</span>}{(net.inv.items.stim ?? 0) > 0 && <span>стимуляторы {net.inv.items.stim}</span>}</div>
       </div>
-      {tip && <div className="tip">Впервые: {tip}</div>}
+      {tip && <div className="tip">{tip}</div>}
       {(pts > 0 || perk > 0) && net.hasPip && !pip && <div className="ptsbadge" title="Браслет → СТАТ">▲ {pts > 0 ? `Очки навыков: ${pts}` : ''}{pts > 0 && perk > 0 ? ' · ' : ''}{perk > 0 ? 'можно взять перк' : ''} <kbd>{kb('Tab')}</kbd></div>}
       {pip && <Bracelet />}
       {note && <div className="note">{note}</div>}

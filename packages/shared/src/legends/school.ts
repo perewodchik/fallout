@@ -17,10 +17,12 @@ export const SCHOOL_ROOMS: SchoolRoom[] = [
   { id: 'canteen', name: 'СТОЛОВАЯ', x: 632.5, z: 241, w: 11, d: 8, floor: 'checker' },
 ];
 export interface SchoolWall { x: number; z: number; len: number; along: 'x' | 'z'; h: number; outer: boolean }
+/** Дверные проёмы: середина, ширина и направление стены — над ними перемычка */
+export const SCHOOL_DOORS: { x: number; z: number; w: number; along: 'x' | 'z'; outer: boolean }[] = [];
 /** Стена с проёмами: куски между дверями */
 function run(along: 'x' | 'z', at: number, a0: number, a1: number, outer: boolean, doors: [number, number][] = []): SchoolWall[] {
-  const out: SchoolWall[] = []; let from = a0;
-  for (const [c, w] of [...doors, [a1 + 1, 2] as [number, number]]) { const to = c - w / 2, len = to - from; if (len > 0.05) out.push({ along, len, h: outer ? 3.2 : 2.5, outer, x: along === 'x' ? from + len / 2 : at, z: along === 'x' ? at : from + len / 2 }); from = c + w / 2; }
+  const out: SchoolWall[] = []; let from = a0; for (const [c, w] of doors) SCHOOL_DOORS.push({ x: along === 'x' ? c : at, z: along === 'x' ? at : c, w, along, outer });
+  for (const [c, w] of [...doors, [a1 + 1, 2] as [number, number]]) { const to = c - w / 2, len = to - from; if (len > 0.05) out.push({ along, len, h: 3.2, outer, x: along === 'x' ? from + len / 2 : at, z: along === 'x' ? at : from + len / 2 }); from = c + w / 2; }
   return out;
 }
 const { x0, x1, z0, z1, west, east, hall0, hall1, mid } = SCHOOL;
@@ -48,5 +50,10 @@ export const SCHOOL_BOXES: Box[] = [
   B(631.5, 243.6, 5, 0.8, 1), B(632.6, 239.6, 2.2, 0.9, 0.75),                     // раздача и стол
   B(614.6, 239.2, 1.2, 3, 0.6), B(625.6, 243, 1.2, 0.5, 1),                        // зимний сад, дежурный пост
   B(620, 230, 1, 0.9, 1.9),                                                               // Алтын
+  B(617.4, 246.9, 0.5, 0.5, 3.4), B(622.6, 246.9, 0.5, 0.5, 3.4),                  // колонны крыльца
+  B(613.6, 229.6, 0.5, 2.4, 1.9), B(626.4, 230, 0.5, 2.6, 1.9),              // шкафчики в зале
+  B(630, 225.2, 2.2, 2, 0.6), B(636, 239.4, 1.8, 0.8, 0.75), B(636, 241.2, 1.8, 0.8, 0.75),   // койки изолятора, столы столовой
+  // двор: качели, горка, турник, бюст у входа, скамейки
+  ...[[645.5, 229], [645.5, 233]].map(([x, z]) => B(x, z, 0.5, 0.4, 2.4)), B(646, 239, 1.2, 3.6, 1.8), B(594.5, 224, 0.3, 4.4, 2.2), B(612, 251.5, 1, 1, 2.2), B(628, 251.5, 1.9, 0.6, 0.5),
   B(616.2, 233.8, 1.1, 1.1, 0.5),                                                       // упавший школьный телескоп
 ];

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { ITEMS, CAT_NAMES, SHOPS, JOBS, SALVAGE, RECIPES, MODS, slotName, gunMods, weaponOf, WEAPONS, WEAPON_IDS, INTERACT, buyPrice, sellPrice, canSellTo, lotSize, hasItems, skillValue, radCurePrice,
   type ItemCat, type Inv } from '@db/shared';
 import { net } from './net';
+import { kb, nativeCode } from './input';
 import { myProfile } from './prog';
 import { NeonPanel, StockPanel } from './baseView';
 import { MirrorPanel } from './Mirror';
@@ -59,7 +60,7 @@ function LootPanel() {
   const total = left.reduce((s, k) => s + (ITEMS[k]?.w ?? 0) * b!.items[k], 0), over = net.inv.weight + total > net.inv.limit;
   const all = () => { if (b) { net.loot(b.id); sfx('pickup'); } net.closePanel(); }, take = (k: string, n = 0) => { net.lootTake(b!.id, k, n); sfx('pickup'); };
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.code === 'KeyZ') { e.preventDefault(); all(); } else if (e.code === 'KeyE' && !e.repeat) net.closePanel(); };
+    const k = (e: KeyboardEvent) => { const c = nativeCode(e); if (c === 'KeyZ') { e.preventDefault(); all(); } else if (c === 'KeyE' && !e.repeat) net.closePanel(); };
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
   });
   useEffect(() => { if (b && !left.length) { const t = setTimeout(() => net.closePanel(), 350); return () => clearTimeout(t); } }, [b, left.length]);
@@ -76,52 +77,48 @@ function LootPanel() {
         </div>)}
         {!left.length && <p className="muted">Пусто.</p>}
       </div>
-      <footer><button className="on" disabled={!left.length} onClick={all}>ВЗЯТЬ ВСЁ [Z]</button><button onClick={() => net.closePanel()}>ЗАКРЫТЬ [E]</button><span className={over ? 'muted bad' : 'muted'}>Вес: {net.inv.weight.toFixed(1)} из {net.inv.limit}{total ? ` · здесь ${total.toFixed(1)}` : ''}</span></footer>
+      <footer><button className="on" disabled={!left.length} onClick={all}>Взять всё<kbd>{kb('KeyZ')}</kbd></button><button onClick={() => net.closePanel()}>Закрыть<kbd>{kb('KeyE')}</kbd></button><span className={over ? 'muted bad' : 'muted'}>Вес: {net.inv.weight.toFixed(1)} из {net.inv.limit}{total ? ` · здесь ${total.toFixed(1)}` : ''}</span></footer>
     </div>
   );
 }
 
+/** Лавка: слева — товар или ваши вещи строками, справа — карточка выбранного: что это, сколько брать и во что встанет */
 function ShopPanel({ id }: { id: string }) {
   const def = SHOPS[id], s = net.shop, prof = myProfile(), inv = net.inv.items;
-  const [n, setN] = useState(1);
+  const [sell, setSell] = useState(false), [cat, setCat] = useState<ItemCat | ''>(''), [sel, setSel] = useState(''), [want, setWant] = useState(1);
   if (!def) return null;
-  const caps = inv.caps ?? 0, disc = s?.disc ?? 0;
-  const rads = net.vitals.rads, cureCost = radCurePrice(rads, prof, disc);
-  const goods = sortIds(Object.keys(s?.items ?? {}).filter(k => (s!.items[k] ?? 0) >= lotSize(k)));
-  const mine = sortIds(Object.keys(inv).filter(k => inv[k] >= lotSize(k) && canSellTo(def, k)));
+  const caps = inv.caps ?? 0, till = s?.caps ?? 0, disc = s?.disc ?? 0, rads = net.vitals.rads, cureCost = radCurePrice(rads, prof, disc);
+  const stock = sell ? inv : s?.items ?? {}, price = (k: string) => (sell ? sellPrice(k, prof, def) : buyPrice(k, prof, disc)) * lotSize(k), count = (k: string) => Math.floor((stock[k] ?? 0) / lotSize(k));
+  const all = sortIds(Object.keys(stock).filter(k => count(k) > 0 && (!sell || canSellTo(def, k)))), cats = CATS.filter(c => all.some(k => ITEMS[k].cat === c)), list = all.filter(k => !cat || !cats.includes(cat) || ITEMS[k].cat === cat);
+  const cur = list.includes(sel) ? sel : list[0], purse = sell ? till : caps, max = cur ? Math.max(0, Math.min(50, count(cur), price(cur) ? Math.floor(purse / price(cur)) : 50)) : 0, n = Math.max(1, Math.min(want, Math.max(1, max)));
+  const deal = (k: string, q: number) => { net.trade(id, k, q, sell); sfx('ui'); }, side = (v: boolean) => { setSell(v); setCat(''); setSel(''); setWant(1); };
+  const junk = all.filter(k => ITEMS[k].cat === 'junk'), junkSum = junk.reduce((q, k) => q + price(k) * count(k), 0), it = cur ? ITEMS[cur] : null, lot = cur ? lotSize(cur) : 1;
+  const heavy = !sell && it && net.inv.weight + it.w * n * lot > net.inv.limit;
   return (
     <div className="panel hub shop">
-      <header>{def.title}<span className="tag warn">ВАШИ КРЫШКИ: {caps}</span></header>
-      {id === 'bint' && (
-        <div className="docbar">
-          <span>☢ ВЫВОД РАДИАЦИИ · у вас {rads} / 1000 рад</span>
-          <button disabled={rads <= 0 || caps < cureCost} onClick={() => net.docCure()}>
-            {rads <= 0 ? 'ВЫ ЧИСТЫ' : `ПРОКАПАТЬ · ${cureCost} КР.`}
-          </button>
-        </div>
-      )}
-      <div className="hubcols">
-        <div>
-          <h4>ПРОДАЁТ{disc ? ` · скидка ${Math.round(disc * 100)}%` : ''}</h4>
-          <div className="hublist">{goods.map(k => {
-            const lot = lotSize(k), price = buyPrice(k, prof, disc) * lot, left = Math.floor(s!.items[k] / lot);
-            return <div key={k} className="hrow2" title={ITEMS[k].desc}>
-              <span>{ITEMS[k].name}{lot > 1 ? ` ×${lot}` : ''} <em>· {left} шт</em></span><b>{price} кр.</b>
-              <button disabled={caps < price} onClick={() => net.trade(id, k, n, false)}>КУПИТЬ{n > 1 ? ` ×${n}` : ''}</button></div>;
-          })}{!goods.length && <div className="muted">{s ? 'Пусто — всё раскупили' : 'Загрузка…'}</div>}</div>
-        </div>
-        <div>
-          <h4>ПОКУПАЕТ: {def.buys.map(c => CAT_NAMES[c as ItemCat]?.toLowerCase()).join(', ')} · в кассе {s?.caps ?? '…'} кр.</h4>
-          <div className="hublist">{mine.map(k => {
-            const lot = lotSize(k), price = sellPrice(k, prof, def) * lot;
-            return <div key={k} className="hrow2" title={ITEMS[k].desc}>
-              <span>{ITEMS[k].name}{lot > 1 ? ` ×${lot}` : ''} <em>· у вас {Math.floor(inv[k] / lot)}</em></span><b>{price} кр.</b>
-              <button disabled={!s || s.caps < price} onClick={() => net.trade(id, k, n, true)}>ПРОДАТЬ{n > 1 ? ` ×${n}` : ''}</button></div>;
-          })}{!mine.length && <div className="muted">Нечего предложить этому торговцу</div>}</div>
-        </div>
+      <header>{def.name.toUpperCase()}<span className="purses"><span>у вас <b>{caps}</b></span><span>в кассе <b>{s ? till : '…'}</b></span></span></header>
+      {id === 'bint' && <div className="docbar"><span>Вывод радиации · у вас {rads} из 1000 рад</span><button disabled={rads <= 0 || caps < cureCost} onClick={() => net.docCure()}>{rads <= 0 ? 'Вы чисты' : `Прокапать за ${cureCost} кр.`}</button></div>}
+      <div className="shopbar">
+        <button className={sell ? '' : 'on'} onClick={() => side(false)}>Купить</button><button className={sell ? 'on' : ''} onClick={() => side(true)}>Продать</button>
+        {cats.length > 1 && <span className="shopcats"><button className={cat ? '' : 'on'} onClick={() => setCat('')}>всё</button>{cats.map(c => <button key={c} className={cat === c ? 'on' : ''} onClick={() => setCat(c)}>{CAT_NAMES[c].toLowerCase()}</button>)}</span>}
       </div>
-      <footer><span>Сколько за раз:</span>{[1, 5, 10].map(v => <button key={v} className={n === v ? 'on' : ''} onClick={() => setN(v)}>×{v}</button>)}
-        <span className="muted">Цены: Торговля {skillValue(prof, 'Торговля')} · ХАР {prof.stats['ХАР']} — у напарника с лучшими навыками дешевле</span><span className="muted"><kbd>Esc</kbd>закрыть</span></footer>
+      <div className="shopcols">
+        <div className="hublist">
+          {list.map(k => <div key={k} className={`shoprow${k === cur ? ' on' : ''}${price(k) > purse ? ' poor' : ''}`} onClick={() => { if (k !== cur) setWant(1); setSel(k); }} onDoubleClick={() => deal(k, 1)}>
+            <ItemIcon id={k} size={30} /><span>{ITEMS[k].name}{lotSize(k) > 1 ? ` ×${lotSize(k)}` : ''}</span><em>{count(k)} шт.</em><b>{price(k)} кр.</b></div>)}
+          {!list.length && <p className="muted">{!s ? 'Загрузка…' : sell ? `Этому торговцу нечего предложить. Берёт: ${def.buys.map(c => CAT_NAMES[c as ItemCat]?.toLowerCase()).join(', ')}.` : 'Всё раскупили. Товар подвезут завтра.'}</p>}
+        </div>
+        {it && cur ? <div className="shopcard">
+          <div className="shophead"><ItemIcon id={cur} size={72} /><div><h3>{it.name}</h3><span>{CAT_NAMES[it.cat].toLowerCase()} · {it.w ? `${it.w} кг` : 'без веса'}</span></div></div>
+          <p>{it.desc}</p>
+          <dl><dt>{sell ? 'У вас' : 'На прилавке'}</dt><dd>{count(cur) * lot} шт.</dd>{!sell && <><dt>У вас уже есть</dt><dd>{inv[cur] ?? 0} шт.</dd></>}<dt>Цена{lot > 1 ? ` за ${lot} шт.` : ''}</dt><dd>{price(cur)} кр.{!sell && disc > 0 ? ` · скидка ${Math.round(disc * 100)}%` : ''}</dd></dl>
+          <div className="shopqty"><button disabled={n <= 1} onClick={() => setWant(n - 1)}>−</button><input type="range" min={1} max={Math.max(1, max)} value={n} disabled={max < 2} onChange={e => setWant(+e.target.value)} /><button disabled={n >= max} onClick={() => setWant(n + 1)}>+</button><b>{n * lot} шт.</b></div>
+          <button className="deal" disabled={!s || max < 1} onClick={() => deal(cur, n)}>{max < 1 ? (sell ? 'В кассе не хватает крышек' : `Не хватает ${price(cur) - caps} кр.`) : `${sell ? 'Продать' : 'Купить'} за ${price(cur) * n} кр.`}</button>
+          <p className="muted small">{heavy ? 'Будет перегруз: побежите медленнее.' : max >= 1 ? `Останется ${sell ? caps + price(cur) * n : caps - price(cur) * n} кр.` : ''}</p>
+        </div> : <div className="shopcard" />}
+      </div>
+      <footer>{sell && junk.length > 0 && <button disabled={till < 1} onClick={() => { for (const k of junk) net.trade(id, k, count(k), true); sfx('ui'); }}>Продать весь хлам · {junkSum} кр.</button>}
+        <span className="muted">Торговля {skillValue(prof, 'Торговля')}, ХАР {prof.stats['ХАР']} — чем выше, тем лучше цены</span><span className="muted"><kbd>Esc</kbd>закрыть</span></footer>
     </div>
   );
 }

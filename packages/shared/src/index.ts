@@ -31,8 +31,11 @@ export * from './campfire.ts';
 export * from './legends/index.ts';
 export * from './vaults/framework.ts';
 export * from './vaults/vaultsData.ts';
+export * from './legends/spots.ts';
+export { RUST_ROOMS, RUST_BEDS, RUST_BOXES, RUST_DOOR, rustDoorAt, type RustRoom } from './rustford.ts';
 export * from './vaults/v156.ts';
 export * from './vaults/v189.ts';
 export * from './keymap.ts';
 export * from './ground.ts';
 export * from './terrain.ts';   // последним: рельеф обходит всё, что построено выше
+export * from './chapter2goal.ts';

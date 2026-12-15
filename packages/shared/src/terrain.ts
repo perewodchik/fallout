@@ -28,7 +28,7 @@ export function lineDist(l: P[], x: number, z: number): number {
 }
 
 /** Асфальт: шоссе и улица пригорода (линия, ширина) */
-export const ASPHALT: { line: P[]; w: number }[] = [{ line: [[603, 728], ...ROAD, [500, -66]], w: 9 }, { line: [[418, 95], [460, 95.5], [513, 95]], w: 7 }, ...PAVED.map(line => ({ line, w: 6.4 }))];
+export const ASPHALT: { line: P[]; w: number }[] = [{ line: [[771, 1008], ...ROAD, [500, -66]], w: 9 }, { line: [[418, 95], [460, 95.5], [513, 95]], w: 7 }, ...PAVED.map(line => ({ line, w: 6.4 }))];
 /** Сухие русла: линия, ширина, глубина */
 export const GULLIES: { line: P[]; w: number; d: number }[] = [
   { line: [[392, 52], [412, 34], [430, 14], [452, -8], [470, -18], [488, -22]], w: 8, d: 2.6 },
@@ -36,9 +36,13 @@ export const GULLIES: { line: P[]; w: number; d: number }[] = [
   { line: [[562, 92], [586, 80], [604, 66], [622, 62]], w: 6, d: 1.9 },
   { line: [[430, 170], [446, 200], [438, 236], [462, 262], [452, 296]], w: 9, d: 2.8 },
   { line: [[860, 110], [880, 150], [872, 196], [900, 230], [924, 236]], w: 9, d: 2.8 },
-  { line: [[640, 470], [690, 500], [730, 496], [772, 530], [800, 580]], w: 10, d: 3 },
-  { line: [[440, 430], [466, 470], [454, 520], [480, 570], [520, 590]], w: 9, d: 2.6 },
-  { line: [[900, 360], [930, 400], [920, 430]], w: 7, d: 2.2 },
+  { line: [[760, 420], [800, 470], [796, 520], [830, 560], [838, 610]], w: 10, d: 3 },
+  { line: [[452, 474], [470, 520], [458, 570], [486, 620], [520, 650]], w: 9, d: 2.6 },
+  { line: [[1040, 330], [1070, 380], [1060, 430], [1090, 480]], w: 8, d: 2.4 },
+  { line: [[1120, 110], [1150, 160], [1140, 220], [1172, 270]], w: 9, d: 2.8 },
+  { line: [[300, 780], [350, 800], [380, 860], [370, 920]], w: 10, d: 3 },
+  { line: [[940, 860], [1000, 870], [1030, 910], [1080, 930]], w: 9, d: 2.6 },
+  { line: [[1180, 660], [1210, 710], [1190, 750]], w: 8, d: 2.4 },
 ];
 
 /** Мизансцены: ровная площадка на своей высоте. Вид — Wasteland.tsx */
@@ -49,13 +53,14 @@ export const SCENES: WildScene[] = [   // yaw — только по осям: у
   { kind: 'fence', x: 644, z: 86, yaw: 0, r: 8 }, { kind: 'tractor', x: 742, z: 138, yaw: Math.PI / 2, r: 5 }, { kind: 'grave', x: 556, z: 68, yaw: 0, r: 3 },
   { kind: 'pipes', x: 598, z: 74, yaw: 0, r: 6 }, { kind: 'pylon', x: 436, z: 36, yaw: Math.PI / 2, r: 6 }, { kind: 'fence', x: 398, z: -24, yaw: Math.PI / 2, r: 8 }, { kind: 'chimneys', x: 742, z: 180, yaw: Math.PI, r: 9 },
   // юг и восток большой долины: чтобы между поселениями было на что посмотреть из машины
-  { kind: 'stop', x: 543.4, z: 300, yaw: Math.PI / 2, r: 5 }, { kind: 'jam', x: 589, z: 575, yaw: 0, r: 0 }, { kind: 'jam', x: 571, z: 412, yaw: 0, r: 0 },
-  { kind: 'chimneys', x: 432, z: 226, yaw: 0, r: 10 }, { kind: 'chimneys', x: 690, z: 226, yaw: Math.PI, r: 9 }, { kind: 'chimneys', x: 880, z: 380, yaw: 0, r: 10 }, { kind: 'chimneys', x: 464, z: 626, yaw: 0, r: 10 },
-  { kind: 'fence', x: 700, z: 276, yaw: 0, r: 8 }, { kind: 'fence', x: 900, z: 176, yaw: Math.PI / 2, r: 8 }, { kind: 'fence', x: 412, z: 566, yaw: 0, r: 8 }, { kind: 'fence', x: 640, z: 470, yaw: 0, r: 8 },
-  { kind: 'tractor', x: 446, z: 306, yaw: Math.PI / 2, r: 5 }, { kind: 'tractor', x: 934, z: 428, yaw: 0, r: 5 }, { kind: 'tractor', x: 700, z: 512, yaw: Math.PI / 2, r: 5 },
-  { kind: 'grave', x: 600, z: 286, yaw: 0, r: 3 }, { kind: 'grave', x: 476, z: 452, yaw: 0, r: 3 }, { kind: 'grave', x: 866, z: 258, yaw: 0, r: 3 },
-  { kind: 'pipes', x: 716, z: 170, yaw: 0, r: 6 }, { kind: 'pipes', x: 648, z: 570, yaw: 0, r: 6 }, { kind: 'pipes', x: 968, z: 360, yaw: 0, r: 6 },
-  { kind: 'pylon', x: 452, z: 560, yaw: Math.PI / 2, r: 6 }, { kind: 'pylon', x: 838, z: 196, yaw: 0, r: 6 }, { kind: 'pylon', x: 1034, z: 566, yaw: 0, r: 6 },
+  { kind: 'stop', x: 543.4, z: 300, yaw: Math.PI / 2, r: 5 }, { kind: 'stop', x: 1010, z: 635, yaw: 0, r: 5 }, { kind: 'stop', x: 1150, z: 43, yaw: 0, r: 5 }, { kind: 'stop', x: 694, z: 838, yaw: Math.PI / 2, r: 5 },
+  { kind: 'jam', x: 589, z: 560, yaw: 0, r: 0 }, { kind: 'jam', x: 571, z: 412, yaw: 0, r: 0 }, { kind: 'jam', x: 1428, z: 320, yaw: 0, r: 0 },
+  { kind: 'chimneys', x: 460, z: 226, yaw: 0, r: 10 }, { kind: 'chimneys', x: 690, z: 226, yaw: Math.PI, r: 9 }, { kind: 'chimneys', x: 1060, z: 520, yaw: 0, r: 10 }, { kind: 'chimneys', x: 464, z: 700, yaw: 0, r: 10 }, { kind: 'chimneys', x: 1200, z: 440, yaw: 0, r: 10 }, { kind: 'chimneys', x: 1000, z: 720, yaw: Math.PI, r: 9 }, { kind: 'chimneys', x: 800, z: 930, yaw: 0, r: 10 },
+  { kind: 'fence', x: 700, z: 276, yaw: 0, r: 8 }, { kind: 'fence', x: 1100, z: 260, yaw: Math.PI / 2, r: 8 }, { kind: 'fence', x: 480, z: 600, yaw: 0, r: 8 }, { kind: 'fence', x: 760, z: 600, yaw: 0, r: 8 }, { kind: 'fence', x: 1180, z: 840, yaw: 0, r: 8 }, { kind: 'fence', x: 1390, z: 520, yaw: Math.PI / 2, r: 8 }, { kind: 'fence', x: 300, z: 440, yaw: 0, r: 8 },
+  { kind: 'tractor', x: 446, z: 420, yaw: Math.PI / 2, r: 5 }, { kind: 'tractor', x: 1180, z: 560, yaw: 0, r: 5 }, { kind: 'tractor', x: 700, z: 560, yaw: Math.PI / 2, r: 5 }, { kind: 'tractor', x: 420, z: 640, yaw: 0, r: 5 }, { kind: 'tractor', x: 1240, z: 680, yaw: Math.PI / 2, r: 5 }, { kind: 'tractor', x: 880, z: 320, yaw: 0, r: 5 },
+  { kind: 'grave', x: 600, z: 286, yaw: 0, r: 3 }, { kind: 'grave', x: 520, z: 560, yaw: 0, r: 3 }, { kind: 'grave', x: 866, z: 258, yaw: 0, r: 3 }, { kind: 'grave', x: 1346, z: 440, yaw: 0, r: 3 }, { kind: 'grave', x: 760, z: 860, yaw: 0, r: 3 }, { kind: 'grave', x: 1300, z: 940, yaw: 0, r: 3 },
+  { kind: 'pipes', x: 716, z: 170, yaw: 0, r: 6 }, { kind: 'pipes', x: 740, z: 720, yaw: 0, r: 6 }, { kind: 'pipes', x: 1120, z: 340, yaw: 0, r: 6 }, { kind: 'pipes', x: 1020, z: 940, yaw: 0, r: 6 }, { kind: 'pipes', x: 1220, z: 230, yaw: 0, r: 6 }, { kind: 'pipes', x: 560, z: 900, yaw: 0, r: 6 },
+  { kind: 'pylon', x: 500, z: 480, yaw: Math.PI / 2, r: 6 }, { kind: 'pylon', x: 900, z: 120, yaw: 0, r: 6 }, { kind: 'pylon', x: 1430, z: 620, yaw: 0, r: 6 }, { kind: 'pylon', x: 900, z: 700, yaw: 0, r: 6 }, { kind: 'pylon', x: 1220, z: 900, yaw: 0, r: 6 }, { kind: 'pylon', x: 1300, z: 180, yaw: 0, r: 6 },
 ];
 /** Точка в осях мизансцены (вправо, вперёд) → мир */
 export const scenePoint = (s: WildScene, a: number, b: number): P => { const sn = Math.sin(s.yaw), cs = Math.cos(s.yaw); return [s.x + cs * a + sn * b, s.z - sn * a + cs * b]; };
@@ -78,7 +83,7 @@ const CONTENT = (() => {
   for (const i of INTERACT) add(i.x, i.z, 1.5); for (const n of NPCS) add(n.x, n.z, 1.5); for (const f of CAMPFIRES) add(f.x, f.z, 4); for (const s of RAD_SPOTS) add(s.x, s.z, 2);
   for (const m of MAILBOXES) add(m.x, m.z, 1); for (const [x, z] of SIREN_MASTS) add(x, z, 1.5); for (const p of STRELA_PYLONS) add(p.x, p.z, 2.5); for (const p of PARKING) add(p.x, p.z, 4);
   // обстановка без столкновений, которую рисует клиент (кусты, вагонетка, навесы, стоянки событий)
-  for (const [x, z, r] of [[366, 377, 4], [352, 414, 6], [307, 416, 3], [882, 51, 4], [508, -51, 3], [715, 359, 6], [379, 420, 4], [529, 43, 4], [557, 51, 3], [375, -55, 4], [617, 58, 3], [889, 42, 3]]) add(x, z, r);
+  for (const [x, z, r] of [[366, 547, 4], [352, 584, 6], [307, 586, 3], [1254, 51, 4], [508, -51, 3], [805, 369, 6], [379, 590, 4], [529, 43, 4], [557, 51, 3], [375, -55, 4], [617, 58, 3], [1261, 42, 3]]) add(x, z, r);
   // у трамплина — укатанная полоса: разгон и приземление
   for (const r of RAMPS) { const along = Math.abs(Math.cos(r.yaw)) > 0.5; rect.push([r.x, r.z, along ? 4 : 25, along ? 25 : 4]); }
   for (const [x, z] of SURF_SPAWN) add(x, z, 2); add(...OVERLOOK, 4); add(...(TRAFFIC_POS as P), 2);
@@ -149,7 +154,7 @@ function height(x: number, z: number, road: number, track: number): number {
 export interface Rock { x: number; z: number; y: number; w: number; d: number; h: number; ry: number; v: number }
 export const ROCKS: Rock[] = (() => {
   const r = wildRng(1961), out: Rock[] = []; let guard = 0, groups = 0;
-  while (groups < 230 && guard++ < 12000) {
+  while (groups < 440 && guard++ < 24000) {
     const cx = SURF.x0 + 6 + r() * (SURF.x1 - SURF.x0 - 12), cz = -50 + r() * (SURF.z1 + 46); if (contentDist(cx, cz) < 7 || noise2(cx / 46 + 3, cz / 46) < 0.3 + r() * 0.2) continue;
     groups++; const n = 2 + Math.floor(r() * 5), dir = r() * Math.PI;
     for (let i = 0; i < n; i++) {
@@ -165,7 +170,7 @@ export const ROCKS: Rock[] = (() => {
 export interface Pole { x: number; z: number; y: number; lean: number; dir: number; fallen: boolean; line: number }
 export const POLES: Pole[] = (() => {
   const r = wildRng(404), out: Pole[] = [];
-  const lines: P[][] = [[[612, 690], [604, 600], [596, 516], [584, 428], [568, 336], [557, 268], [546, 204], [537, 164], [527, 128], [522, 78], [519, 30], [514, -18], [511, -56]], [[372, 78], [400, 40], [440, 22], [496, 30]], [[530, 30], [580, 56], [640, 58], [700, 70], [726, 90], [740, 120], [760, 164]], [[560, 300], [620, 290], [760, 262], [900, 250], [980, 290]], [[590, 440], [690, 438], [760, 456], [838, 466], [950, 500]], [[540, 282], [500, 298], [444, 328], [404, 352]]];
+  const lines: P[][] = [[[772, 970], [740, 890], [702, 794], [654, 694], [616, 606], [596, 516], [584, 428], [568, 336], [557, 268], [546, 204], [537, 164], [527, 128], [522, 78], [519, 30], [514, -18], [511, -56]], [[372, 78], [400, 40], [440, 22], [496, 30]], [[530, 30], [580, 56], [640, 58], [700, 70], [726, 90], [740, 120], [760, 164]], [[560, 300], [620, 290], [760, 262], [900, 250], [960, 300]], [[616, 600], [700, 628], [800, 638], [900, 628], [1000, 614], [1100, 598], [1200, 584], [1262, 568]], [[540, 282], [496, 288], [434, 314], [404, 380], [394, 470], [388, 530]], [[760, 34], [860, 36], [960, 34]], [[1120, 40], [1200, 44], [1262, 46]], [[1440, 200], [1444, 290], [1440, 340]], [[1104, 620], [1102, 700], [1110, 800], [1124, 870]], [[702, 800], [770, 800], [830, 784]]];
   lines.forEach((l, li) => { for (let i = 1; i < l.length; i++) { const [ax, az] = l[i - 1], [bx, bz] = l[i], len = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(len / 24)), dir = Math.atan2(bx - ax, bz - az);
     for (let k = i > 1 ? 1 : 0; k <= n; k++) { const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n; if (contentDist(x, z) < 1.6 || asphaltDist(x, z) < 1 || trackDist(x, z) < 1 || ROCKS.some(o => Math.hypot(o.x - x, o.z - z) < 2.5) || SCENES.some(s => Math.hypot(s.x - x, s.z - z) < s.r)) continue; out.push({ x, z, y: terrainAt(x, z), lean: (r() - 0.5) * 0.22, dir, fallen: r() < 0.13, line: li }); } } });
   return out;
@@ -175,7 +180,7 @@ export const POLES: Pole[] = (() => {
 export interface Tree { x: number; z: number; y: number; s: number; ry: number; v: number }
 export const TREES: Tree[] = (() => {
   const r = wildRng(77), out: Tree[] = []; let guard = 0;
-  while (out.length < 300 && guard++ < 20000) {
+  while (out.length < 560 && guard++ < 40000) {
     const x = SURF.x0 + 5 + r() * (SURF.x1 - SURF.x0 - 10), z = -52 + r() * (SURF.z1 + 46); if (contentDist(x, z) < 4 || asphaltDist(x, z) < 3 || trackDist(x, z) < 2 || noise2(x / 30 + 40, z / 30) < 0.45 || Math.hypot((terrainAt(x + 2, z) - terrainAt(x - 2, z)) / 4, (terrainAt(x, z + 2) - terrainAt(x, z - 2)) / 4) > 0.4) continue;
     if (ROCKS.some(o => Math.hypot(o.x - x, o.z - z) < 3) || POLES.some(o => Math.hypot(o.x - x, o.z - z) < 4) || SCENES.some(o => Math.hypot(o.x - x, o.z - z) < o.r + 2) || out.some(o => Math.hypot(o.x - x, o.z - z) < 3)) continue;
     out.push({ x, z, y: terrainAt(x, z), s: 0.75 + r() * 0.7, ry: r() * 6.28, v: Math.floor(r() * 3) });

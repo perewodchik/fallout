@@ -21,9 +21,9 @@ const inside = (x: number, z: number, b: Box, pad = 0) => Math.abs(x - b.x) < b.
 const setTime = (r: any, hh: number, mm = 0) => { r.worldTime = hh * 60 + mm; };
 
 test('156: свой уровень, потолки, помещения и проходимость ярусов', () => {
-  assert.equal(levelAt(1150), 6); assert.equal(levelAt(1349), 6); assert.equal(levelAt(1499), 7); assert.equal(levelAt(1600), 4); assert.equal(levelAt(900), 4);
-  assert.ok(ceilAt(1168, 0) > ceilAt(1150, 0), 'атриум выше кабинета');
-  assert.ok(V156_BOXES.every(b => b.x > 1095 && b.x < 1350), 'стены — в полосе убежища');
+  assert.equal(levelAt(1560), 6); assert.equal(levelAt(1759), 6); assert.equal(levelAt(1909), 7); assert.equal(levelAt(1920), 4); assert.equal(levelAt(900), 4);
+  assert.ok(ceilAt(1578, 0) > ceilAt(1560, 0), 'атриум выше кабинета');
+  assert.ok(V156_BOXES.every(b => b.x > 1505 && b.x < 1760), 'стены — в полосе убежища');
   for (const reg of V156_REGIONS) assert.equal(regionAt((reg.x0 + reg.x1) / 2, (reg.z0 + reg.z1) / 2)?.id, reg.id, `помещение ${reg.id}`);
   // по коридору яруса 2 — в каждую комнату (и обратно к лестнице), как ходит враг: путь по проёмам, скольжение вдоль стен
   const walk = (from: [number, number], to: [number, number]) => {
@@ -34,13 +34,13 @@ test('156: свой уровень, потолки, помещения и про
     }
     return steps < 1500;
   };
-  for (const reg of V156_REGIONS.filter(g => g.x0 >= 1214)) {
+  for (const reg of V156_REGIONS.filter(g => g.x0 >= 1624)) {
     const c: [number, number] = [(reg.x0 + reg.x1) / 2, reg.door![1] < 0 ? reg.door![1] - 1.5 : reg.door![1] + 1.5];
-    assert.ok(walk(reg.x0 < 1300 ? [1217, 0] : [1308, 0], c), `дошли до ${reg.id}`);
+    assert.ok(walk(reg.x0 < 1710 ? [1627, 0] : [1718, 0], c), `дошли до ${reg.id}`);
   }
-  assert.ok(walk([1199, 0], [1150, 2]), 'из шлюза через пост и атриум в кабинет');
+  assert.ok(walk([1609, 0], [1560, 2]), 'из шлюза через пост и атриум в кабинет');
   // жители днём, вечером и ночью — не в стенах
-  for (const d of DWELLERS.filter(d => d.id.startsWith('v156_') && levelAt(d.x) === 6)) for (const t of [600, 1220, 1400]) {
+  for (const d of DWELLERS.filter(d => d.id.startsWith('v156_') && levelAt(d.x) === 6)) for (const t of [600, 1630, 1810]) {
     const at = dwellerPosAt(d, t); assert.ok(!WORLD.boxes.some(b => b.kind !== 'bound' && inside(at.x, at.z, b, 0.2)), `${d.id} в ${t} мин не в стене`);
   }
 });
@@ -51,16 +51,16 @@ test('156: люк → труба с мышами, засов портрета в
   use(r, a, 'vault_156_hatch');
   assert.ok(Math.abs(a.s.x - V156.pipeIn[0]) < 1 && levelAt(a.s.x) === 6, 'внутри трубы');
   assert.ok(r.vaults.flags.v156_found && r.vaults.flags.v156_bats);
-  assert.equal(r.enemies.filter((e: any) => e.def.id === 'bat' && e.x > 1100 && e.x < 1131).length, 3, 'три летучие мыши');
-  use(r, a, 'vault_156_hatch'); assert.equal(r.enemies.filter((e: any) => e.def.id === 'bat' && e.x > 1100 && e.x < 1131).length, 3, 'второй раз — без новых');
+  assert.equal(r.enemies.filter((e: any) => e.def.id === 'bat' && e.x > 1510 && e.x < 1541).length, 3, 'три летучие мыши');
+  use(r, a, 'vault_156_hatch'); assert.equal(r.enemies.filter((e: any) => e.def.id === 'bat' && e.x > 1510 && e.x < 1541).length, 3, 'второй раз — без новых');
   // портрет закрыт: стена, из кабинета не открыть
-  assert.ok(WORLD.boxes.some(b => b.kind === 'door' && b.x === 1142), 'портрет — преграда');
+  assert.ok(WORLD.boxes.some(b => b.kind === 'door' && b.x === 1552), 'портрет — преграда');
   use(r, a, 'vault_156_archive_button'); r.vaults.step(5); use(r, b, 'vault_156_archive_lamp');
   assert.ok(!r.vaults.flags.v156_archive_unlocked, 'порознь — засов не снят');
   use(r, a, 'vault_156_archive_button'); use(r, b, 'vault_156_archive_lamp'); run(r, 0.6);
   assert.ok(r.vaults.flags.v156_archive_unlocked, 'разом — засов снят');
   assert.equal(r.vaults.quests.q156_voices.status, 'done');
-  assert.ok(!WORLD.boxes.some(b => b.kind === 'door' && b.x === 1142), 'портрет повёрнут');
+  assert.ok(!WORLD.boxes.some(b => b.kind === 'door' && b.x === 1552), 'портрет повёрнут');
   assert.ok(r.mission.flags.v156_portrait_open, 'флаг виден клиенту');
   // лестницы между ярусами
   use(r, a, 'vault_156_down1'); assert.equal(V156.tier(a.s.x), 2);
@@ -100,14 +100,14 @@ test('156: Доска почёта, кофе, земля, рисунок и со
   assert.equal(r.vaults.quests.q156_bullies.status, 'done'); assert.ok(!r.mission.flags.v156_drawing_held);
   // совет: точка закрыта без улик
   run(r, 0.6); assert.ok(r.mission.flags.v156_evidence, 'отчёт 2237 — улика');
-  assert.ok(WORLD.boxes.some(b => b.kind === 'door' && b.x === 1202), 'гермоворота закрыты');
+  assert.ok(WORLD.boxes.some(b => b.kind === 'door' && b.x === 1612), 'гермоворота закрыты');
   r.vaults.v156DialogEnd('v156_council_open', a); run(r, 0.6);
   assert.equal(r.vaults.flags.v156_door, 'open');
   assert.ok(r.mission.flags.v156_gate_open && r.mission.flags.v156_door_open && !r.mission.flags.v156_evidence);
-  assert.ok(!WORLD.boxes.some(b => b.kind === 'door' && b.x === 1202), 'ворота открыты');
+  assert.ok(!WORLD.boxes.some(b => b.kind === 'door' && b.x === 1612), 'ворота открыты');
   r.vaults.v156DialogEnd('v156_council_secret', a); assert.equal(r.vaults.flags.v156_door, 'open', 'совет решает один раз');
   // снаружи — через дверь прямо в шлюз
-  put(a, 374, 541); use(r, a, 'vault_156_door'); assert.equal(levelAt(a.s.x), 6, 'в шлюзе');
+  put(a, 374, 711); use(r, a, 'vault_156_door'); assert.equal(levelAt(a.s.x), 6, 'в шлюзе');
   // сохранение и восстановление
   const save = JSON.parse(JSON.stringify(r.vaults.save()));
   const { r: r2 } = room(); r2.vaults.restore(save); run(r2, 0.6);
@@ -116,7 +116,7 @@ test('156: Доска почёта, кофе, земля, рисунок и со
 
 test('156: ящики и терминалы — только рядом; кража на глазах — розыск в убежище', () => {
   const { r, join } = room(); const a = join('A');
-  put(a, 374, 541); r.vaults.on(a, { do: 'loot_container', id: 'c156_class_desk' });
+  put(a, 374, 711); r.vaults.on(a, { do: 'loot_container', id: 'c156_class_desk' });
   assert.ok(!r.vaults.lootedContainers.has('c156_class_desk'), 'с поверхности — нельзя');
   r.vaults.on(a, { do: 'open_terminal', id: 'term_156_overseer' }); assert.equal(r.vaults.view('A').activePanel, null);
   use(r, a, 'vault_156_c_class_desk'); assert.ok(r.vaults.lootedContainers.has('c156_class_desk') && a.inv.atomchik_int === 1);
@@ -124,7 +124,7 @@ test('156: ящики и терминалы — только рядом; кра�
   setTime(r, 12); use(r, a, 'vault_156_c_fridge');
   assert.ok(r.vaults.lootedContainers.has('c156_cafe_fridge') && !r.mission.flags.wanted_v156, 'за спиной — не видит');
   // перед стойкой — видит
-  const b = join('B'); setTime(r, 12); put(b, 1158, 6.4);
+  const b = join('B'); setTime(r, 12); put(b, 1568, 6.4);
   assert.equal(r.mission.towns.witness(b, 'v156'), 'Повар Тамара Букина');
   // кража при свидетеле — розыск в убежище
   r.vaults.lootedContainers.delete('c156_cafe_fridge'); r.mission.towns.witness = () => 'Повар Тамара Букина';

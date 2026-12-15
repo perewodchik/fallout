@@ -5,6 +5,7 @@
 import { ITEMS, rollLoot, skillValue, type Inv } from '@db/shared';
 import {
   EVSEY_DISCOVERIES,
+  discoveryReady,
   EVSEY_RUMORS,
   HOMES_ITEMS,
   OWNER_CONTAINERS,
@@ -243,14 +244,7 @@ export class HomesController {
   canSellDiscovery(p: Player, discoveryId: string): boolean {
     if (this.soldDiscoveries.has(discoveryId)) return false;
     const d = EVSEY_DISCOVERIES.find((x) => x.id === discoveryId);
-    if (!d) return false;
-    if (d.reqFlag) {
-      const val = this.leg.get(d.reqFlag);
-      if (!val) return false;
-    }
-    if (d.reqTapes && this.leg.tapes.found.length < d.reqTapes) return false;
-    if (d.reqItem && (p.inv[d.reqItem] ?? 0) < 1) return false;
-    return true;
+    return !!d && discoveryReady(d, (f) => this.leg.get(f), this.leg.tapes.found.length, p.inv);
   }
 
   /** Продать открытие Евсею-картографу: крышки, XP и обновление карты на стене Брода */

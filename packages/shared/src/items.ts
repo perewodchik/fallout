@@ -179,7 +179,7 @@ export const CONTAINERS: Container[] = [
   { id: 'h13_locker', name: 'Шкаф', x: 453.8, z: 113, items: { tube_radio: 1, caps: 10 } },
   { id: 'road_crate', name: 'Ящик у дороги', x: 480, z: 93.8, items: { ammo10: 12, pipe: 1, fuse: 1 } },
   // пост «Купол-Строй» у шоссе (восточнее дороги, у реки): склад охраны поста
-  { id: 'kupol_cache', name: 'Склад поста «Купол-Строй»', x: 566, z: -24.6, items: { rifle: 1, ammo556: 30, servo: 1 } },
+  { id: 'kupol_cache', name: 'Склад поста «Купол-Строй»', x: 966, z: 500.4, items: { rifle: 1, ammo556: 30, servo: 1 } },
   // логово рейдеров на востоке (заказ «Шипастый»): ящик с дробью
   { id: 'raider_stash', name: 'Рейдерская заначка', x: 572, z: 63, items: { shell12: 12, ammo44: 6, revolver44: 1 } },
   // места пустоши: деревня, город, Колесо, трейлеры, дирижабль, застава, хутор (places.ts)

@@ -35,5 +35,5 @@ test('гребень закрывает луч, над ним — видно', (
 });
 test('по шоссе и грунтовкам машина проходит: ни обрывов, ни валунов', () => {
   assert.ok(HOLES.length > 20); for (const l of [ROAD, ...PATHS]) for (let i = 1; i < l.length; i++) { const [ax, az] = l[i - 1], [bx, bz] = l[i], n = Math.hypot(bx - ax, bz - az); for (let k = 1; k < n; k++) { const s = Math.hypot(...slopeAt(ax + (bx - ax) * k / n, az + (bz - az) * k / n)); assert.ok(s < 0.65, `уклон ${s} у ${ax + (bx - ax) * k / n},${az + (bz - az) * k / n}`); } }
-  for (const [x, z] of [[455, 90], [880, 56], [850, 120]]) { const p = carPath(508, 60, x, z); assert.ok(p && Math.hypot(p[p.length - 1][0] - x, p[p.length - 1][1] - z) < 14, `путь до ${x},${z}`); }
+  for (const [x, z] of [[455, 90], [1252, 56], [850, 120]]) { const p = carPath(508, 60, x, z); assert.ok(p && Math.hypot(p[p.length - 1][0] - x, p[p.length - 1][1] - z) < 14, `путь до ${x},${z}`); }
 });

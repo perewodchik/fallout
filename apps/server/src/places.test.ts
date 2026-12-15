@@ -46,7 +46,7 @@ test('места: жители, точки E и тайники не внутри
     assert.ok(free, `к тайнику ${c.id} можно подойти`);
   }
   // в каждую постройку ведёт путь: из точки у дороги — к сундуку внутри
-  for (const [from, to] of [[[372, 380], [337.5, 395]], [[880, 60], [995, 81]], [[880, 60], [960, 75]], [[372, 60], [306, 6]]] as [number, number][][]) {
+  for (const [from, to] of [[[372, 550], [337.5, 565]], [[1252, 60], [1367, 81]], [[1252, 60], [1332, 75]], [[372, 60], [306, 6]]] as [number, number][][]) {
     let [x, z] = from, steps = 0;
     while (Math.hypot(x - to[0], z - to[1]) > 1.2 && steps++ < 1500) {
       const [wx, wz] = pathStep(x, z, to[0], to[1]), d = Math.hypot(wx - x, wz - z) || 1, k = Math.min(1, 0.4 / d);
@@ -126,7 +126,7 @@ test('Колесо: клетка открыта отмычкой — Сеньк�
   assert.equal(kings.length, 1, 'Король один');
   r.damageEnemy(a, kings[0], 99999, 'торс', false); run(r, 0.1);
   assert.ok(m.flags.kingDead);
-  put(a, 710, 340); run(r, 2.5);
+  put(a, 800, 350); run(r, 2.5);
   assert.ok(!r.enemies.some((e: any) => e.def.id === 'tireking' && e.state !== ES.Dead), 'Король не воскресает');
   const gk = INTERACT.find(i => i.id === 'talk_gaika')!; put(a, gk.x, gk.z); const c2 = a.inv.caps;
   m.startUse(a, 'talk_gaika'); run(r, 0.1); assert.equal(m.dlg?.node, 'bounty'); run(r, 8);

@@ -12,6 +12,7 @@ import { ITEMS, PATHS, PAVED, RIVER, ROAD, SURF, levelAt } from '@db/shared';
 import {
   CHARACTER_HOMES,
   EVSEY_DISCOVERIES,
+  discoveryReady,
   EVSEY_RUMORS,
   HOMES_ITEMS,
   OWNER_CONTAINERS,
@@ -24,6 +25,8 @@ import {
   type MsgHomesView,
   type OwnerContainer,
 } from '../../../packages/shared/src/legends/homes.ts';
+import { markPanel } from './input';
+import { useUI } from './store';
 import { net } from './net';
 import { meterBox, pbr } from './pbr';
 import { Inst, Sign, type P } from './Surface';
@@ -435,7 +438,7 @@ function EvseyWallMap({ x, z, rot = 0 }: { x: number; z: number; rot?: number })
           </group>
         );
       })}
-      <Sign text="КАРТА ЕВСЕЯ" sub="открытия · слухи · флаги долины" pos={[0, 2.62, 0.05]} w={2.4} color="#281d10" bg="#d9c698" />
+      <Sign text="КАРТА ЕВСЕЯ" sub="новости и тайники долины" pos={[0, 2.62, 0.05]} w={2.4} color="#281d10" bg="#d9c698" />
     </group>
   );
 }
@@ -778,8 +781,6 @@ const itemLabel = (id: string) => ITEMS[id]?.name ?? HOMES_ITEMS[id]?.name ?? id
 
 export function HomesHud() {
   const [, force] = useState(0);
-  const [selectedPinId, setSelectedPinId] = useState<string>('pin_izdelie');
-  const [mapTab, setMapTab] = useState<'map' | 'discoveries' | 'rumors'>('map');
 
   useEffect(() => {
     bindHomesRoomListener();
@@ -814,177 +815,33 @@ export function HomesHud() {
 
   const playerPer = homesStore.view?.playerPer ?? useHero.getState().profile.stats['ВОС'] ?? 5;
   const view = homesStore.view;
-  const mapPins: EvseyMapPinView[] = view?.mapPins ?? buildEvseyMap(net.legends.flags, net.quest.flags);
 
   // ——— 1) Окно осмотра карты Евсея (вся долина по флагам мира!) ———
   if (panel?.kind === 'map') {
-    const selectedPin = mapPins.find((p) => p.id === selectedPinId) ?? mapPins[0];
-    const activeCount = mapPins.filter((p) => p.active).length;
-    const sold = new Set(view?.soldDiscoveries ?? []);
-    const bought = new Set(view?.boughtRumors ?? []);
-    const rumors = view?.rumors ?? [];
-
+    const sold = new Set(view?.soldDiscoveries ?? []), bought = new Set(view?.boughtRumors ?? []), caps = net.inv.items.caps ?? 0;
+    const ready = (d: (typeof EVSEY_DISCOVERIES)[number]) => discoveryReady(d, (f) => net.legends.flags[f], net.legends.tapes.found.length, net.inv.items);
+    const list = [...EVSEY_DISCOVERIES].sort((x, y) => rank(x) - rank(y)); function rank(d: (typeof EVSEY_DISCOVERIES)[number]) { return sold.has(d.id) ? 2 : ready(d) ? 0 : 1; }
+    const showMap = () => { openHomesPanel(null); localStorage.setItem('db.pipTab', 'map'); markPanel(); useUI.getState().set({ pip: true }); };
     return (
       <div className="hackwrap">
-        <div className="legbox">
-          <div className="leghead">
-            <b>КАРТА ДОЛИНЫ ЕВСЕЯ · РЖАВЫЙ БРОД</b>
-            <span>ОТКРЫТО ФЛАГОВ: {activeCount} / {mapPins.length} · ВОС {playerPer}</span>
+        <div className="legbox plain">
+          <div className="leghead"><b>КАРТОГРАФ ЕВСЕЙ</b><span>у вас {caps} крышек</span></div>
+          <div className="legbody">
+            <p className="lead">Евсей рисует карту долины. Находите в походах интересное — он заплатит за сведения. А за крышки подскажет, где спрятан тайник, и отметит его на карте браслета.</p>
+            <h4>Купить подсказку о тайнике</h4>
+            {EVSEY_RUMORS.map((r) => <div key={r.id} className="plainrow">
+              <div><b>{r.title}</b>{bought.has(r.id) && <small>{r.text}</small>}</div>
+              {bought.has(r.id) ? <em>отмечено на карте</em> : <button className="pbtn" disabled={caps < r.price} onClick={() => { net.legendsCmd({ do: 'homes_buy_rumor', id: r.id }); sfx('ui'); }}>Купить · {r.price} кр.</button>}
+            </div>)}
+            <h4>Рассказать о находке</h4>
+            {list.map((d) => <div key={d.id} className={`plainrow${sold.has(d.id) || !ready(d) ? ' off' : ''}`}>
+              <div><b>{d.title}</b><small>{sold.has(d.id) ? d.note : ready(d) ? 'Сведения у вас есть.' : d.how}</small></div>
+              {sold.has(d.id) ? <em>уже на карте</em> : ready(d) ? <button className="pbtn" onClick={() => { net.legendsCmd({ do: 'homes_sell_discovery', id: d.id }); sfx('ui'); }}>Рассказать · +{d.rewardCaps} кр.</button> : <em>награда {d.rewardCaps} кр.</em>}
+            </div>)}
+            {(view?.rumors ?? []).length > 0 && <h4>Что говорят в барах</h4>}
+            {(view?.rumors ?? []).map((r) => <div key={r.id} className="legnote"><b>День {r.day}, {r.who}:</b> {r.text}</div>)}
           </div>
-
-          <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
-            <button className="pbtn" style={{ marginTop: 0, opacity: mapTab === 'map' ? 1 : 0.6 }} onClick={() => { setMapTab('map'); sfx('ui'); }}>
-              [КАРТА ДОЛИНЫ]
-            </button>
-            <button className="pbtn" style={{ marginTop: 0, opacity: mapTab === 'discoveries' ? 1 : 0.6 }} onClick={() => { setMapTab('discoveries'); sfx('ui'); }}>
-              [ПРОДАТЬ ОТКРЫТИЯ ({sold.size}/{EVSEY_DISCOVERIES.length})]
-            </button>
-            <button className="pbtn" style={{ marginTop: 0, opacity: mapTab === 'rumors' ? 1 : 0.6 }} onClick={() => { setMapTab('rumors'); sfx('ui'); }}>
-              [СЛУХИ И НАВОДКИ ({rumors.length + bought.size})]
-            </button>
-          </div>
-
-          {mapTab === 'map' && (
-            <div className="legbody split">
-              <div className="legcol">
-                <div
-                  style={{
-                    position: 'relative',
-                    width: '100%',
-                    height: 260,
-                    border: '1px solid var(--a45)',
-                    background: 'radial-gradient(circle at 50% 45%, rgba(53,255,138,0.08), rgba(0,0,0,0.65))',
-                    overflow: 'hidden',
-                  }}
-                >
-                  {/* Река Медянка на CRT-схеме */}
-                  <div
-                    style={{
-                      position: 'absolute',
-                      left: 0,
-                      right: 0,
-                      top: '14%',
-                      height: '10%',
-                      background: 'rgba(88, 208, 255, 0.16)',
-                      borderTop: '1px dashed rgba(88, 208, 255, 0.35)',
-                      borderBottom: '1px dashed rgba(88, 208, 255, 0.35)',
-                    }}
-                  />
-                  {mapPins.map((p) => {
-                    const isSel = selectedPin?.id === p.id;
-                    return (
-                      <button
-                        key={p.id}
-                        title={`${p.modernName} (${p.prewarName})`}
-                        onClick={() => { setSelectedPinId(p.id); sfx('tick'); }}
-                        style={{
-                          position: 'absolute',
-                          left: `${Math.round(p.mx * 100)}%`,
-                          top: `${Math.round(p.mz * 100)}%`,
-                          transform: 'translate(-50%, -50%)',
-                          width: isSel ? 18 : p.active ? 14 : 10,
-                          height: isSel ? 18 : p.active ? 14 : 10,
-                          borderRadius: '50%',
-                          background: p.color,
-                          border: isSel ? '2px solid #fff' : '1px solid #000',
-                          boxShadow: p.active ? `0 0 10px ${p.color}` : 'none',
-                          cursor: 'pointer',
-                          padding: 0,
-                        }}
-                      />
-                    );
-                  })}
-                </div>
-                <p className="legsub" style={{ marginTop: 8 }}>
-                  «Оба названия правильные. Оба — неправда.» — выберите булавку, чтобы прочесть заметки Евсея.
-                </p>
-              </div>
-
-              <div className="legcol">
-                {selectedPin && (
-                  <>
-                    <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 4 }}>{selectedPin.modernName}</div>
-                    <div className="legsub" style={{ marginBottom: 8 }}>
-                      Довоенное имя: <b>{selectedPin.prewarName}</b>
-                    </div>
-                    <div className="legnote" style={{ borderLeftColor: selectedPin.color }}>
-                      <div><b>СТАТУС:</b> {selectedPin.label}</div>
-                      <div style={{ marginTop: 4 }}>{selectedPin.summary}</div>
-                    </div>
-                    <div style={{ marginTop: 10, fontSize: 12, opacity: 0.8 }}>
-                      Координаты: X {selectedPin.x} · Z {selectedPin.z} · Флаг: <code>{selectedPin.flag}</code>
-                    </div>
-                  </>
-                )}
-              </div>
-            </div>
-          )}
-
-          {mapTab === 'discoveries' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 290, overflowY: 'auto' }}>
-              {EVSEY_DISCOVERIES.map((d) => {
-                const isSold = sold.has(d.id);
-                return (
-                  <div key={d.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '6px 8px', border: '1px solid var(--a22)' }}>
-                    <div>
-                      <b>{d.title}</b> <span style={{ opacity: 0.75 }}>({d.rewardCaps} кр · +{d.rewardXp} XP)</span>
-                      <div style={{ fontSize: 12, opacity: 0.8 }}>{d.note}</div>
-                    </div>
-                    <button
-                      className="pbtn"
-                      style={{ marginTop: 0, whiteSpace: 'nowrap' }}
-                      disabled={isSold}
-                      onClick={() => { net.legendsCmd({ do: 'homes_sell_discovery', id: d.id }); sfx('ui'); }}
-                    >
-                      {isSold ? '[СДАНО]' : '[ПРОДАТЬ]'}
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          {mapTab === 'rumors' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 290, overflowY: 'auto' }}>
-              <div style={{ fontSize: 12, opacity: 0.85 }}>НАВОДКИ ЕВСЕЯ НА ТАЙНИКИ ДОМОВ:</div>
-              {EVSEY_RUMORS.map((r) => {
-                const isBought = bought.has(r.id);
-                return (
-                  <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '6px 8px', border: '1px solid var(--a22)' }}>
-                    <div>
-                      <b>{r.title}</b>
-                      <div style={{ fontSize: 12, opacity: 0.82 }}>
-                        {isBought ? r.text : `Цена наводки: ${r.price} крышек (раскрывает скрытый тайник).`}
-                      </div>
-                    </div>
-                    <button
-                      className="pbtn"
-                      style={{ marginTop: 0, whiteSpace: 'nowrap' }}
-                      disabled={isBought}
-                      onClick={() => { net.legendsCmd({ do: 'homes_buy_rumor', id: r.id }); sfx('ui'); }}
-                    >
-                      {isBought ? '[КУПЛЕНО]' : `[${r.price} КР]`}
-                    </button>
-                  </div>
-                );
-              })}
-              {rumors.length > 0 && (
-                <>
-                  <div style={{ fontSize: 12, opacity: 0.85, marginTop: 6 }}>СВЕЖИЕ СЛУХИ ИЗ БАРОВ (О ПРОПАЖАХ):</div>
-                  {rumors.map((r) => (
-                    <div key={r.id} className="legnote">
-                      <b>День {r.day} · {r.who}:</b> {r.text}
-                    </div>
-                  ))}
-                </>
-              )}
-            </div>
-          )}
-
-          <div className="legfoot">
-            <span>Обновляется в реальном времени по флагам мира M6.5</span>
-            <button className="pbtn" onClick={() => openHomesPanel(null)}>[ЗАКРЫТЬ · ESC]</button>
-          </div>
+          <div className="legfoot"><button className="pbtn" onClick={showMap}>Открыть карту долины</button><button className="pbtn" onClick={() => openHomesPanel(null)}>Закрыть · Esc</button></div>
         </div>
       </div>
     );
@@ -993,8 +850,7 @@ export function HomesHud() {
   // ——— 3) Компактная плашка при нахождении внутри одного из 11 домов ———
   if (levelAt(net.me.x) !== 4) return null;
   const curHome: CharacterHome | null = homeAt(net.me.x, net.me.z);
-  const nearEvseyMap = Math.hypot(net.me.x - 493.8, net.me.z - -84) < 3.2;
-  if (!curHome && !nearEvseyMap) return null;
+  if (!curHome || useUI.getState().pip || net.panel || net.dlg.node) return null;   // плашка не лезет поверх окон
 
   const homeContainers = curHome
     ? OWNER_CONTAINERS.filter((c) => c.homeId === curHome.id)
@@ -1023,15 +879,10 @@ export function HomesHud() {
       }}
     >
       <div>
-        <b>{curHome ? curHome.title : 'Карта долины Евсея'}</b>
+        <b>{curHome.title}</b>
         {curHome && <span style={{ opacity: 0.8 }}> · {curHome.layers.look}</span>}
-        {hasSpottedStash && <span style={{ color: '#ffd447', marginLeft: 8 }}>✦ ЧУВСТВУЕТСЯ ТАЙНИК (ВОС {playerPer})</span>}
+        {hasSpottedStash && <span style={{ color: '#ffd447', marginLeft: 8 }}>где-то здесь тайник (ВОС {playerPer})</span>}
       </div>
-      {nearEvseyMap && (
-        <button className="pbtn" style={{ marginTop: 0, fontSize: 12, padding: '2px 8px' }} onClick={() => openHomesPanel({ kind: 'map' })}>
-          [КАРТА ЕВСЕЯ]
-        </button>
-      )}
     </div>
   );
 }

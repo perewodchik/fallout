@@ -2,6 +2,7 @@
 // давить дальше, чем пускает замок, — шпилька гнётся и ломается. Мини-игра локальная, сервер получает итог (open/break/quit).
 import { useEffect, useRef, useState } from 'react';
 import { PICK, pickMaxTurn, type MsgPick } from '@db/shared';
+import { kb, nativeCode } from './input';
 import { net } from './net';
 import { sfx } from './sfx';
 
@@ -18,7 +19,7 @@ export function Lockpick({ st }: { st: MsgPick }) {
       s.current.angle = Math.max(-90, Math.min(90, Math.atan2(dx, Math.max(1, dy)) * 180 / Math.PI));
     };
     const key = (e: KeyboardEvent, on: boolean) => {
-      if (e.code === 'KeyD' || e.code === 'Space') { s.current.turning = on; e.preventDefault(); }
+      if (nativeCode(e) === 'KeyD' || e.code === 'Space') { s.current.turning = on; e.preventDefault(); }
       if (on && e.code === 'Escape') { net.pickResult('quit'); }
     };
     const kd = (e: KeyboardEvent) => key(e, true), ku = (e: KeyboardEvent) => key(e, false);
@@ -62,7 +63,7 @@ export function Lockpick({ st }: { st: MsgPick }) {
             <rect x="60" y="-12" width="56" height="24" rx="4" transform={`rotate(${c.turn})`} className="tension" />
           </svg>
           <div className="pickhelp">
-            <div><kbd>Мышь</kbd>угол шпильки</div><div><kbd>D</kbd>/<kbd>ЛКМ</kbd>проворачивать — держать</div>
+            <div><kbd>Мышь</kbd>угол шпильки</div><div><kbd>{kb('KeyD')}</kbd>/<kbd>ЛКМ</kbd>проворачивать — держать</div>
             <div className="muted small">Цилиндр идёт до конца только у верного угла. Дрожит — отпустите, иначе шпилька сломается.</div>
             <div className="bar"><b style={{ width: `${(c.turn / PICK.full) * 100}%`, background: c.stress > 0.3 ? 'var(--bad)' : undefined }} /></div>
             <div className="muted small"><kbd>Esc</kbd>бросить</div>

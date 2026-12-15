@@ -1,10 +1,10 @@
 // Компас под шкалой здоровья: стороны света, цель (ромб), напарники (их цвет), враги рядом (риски). Холст — чтобы ход был плавным, без React.
 import { useEffect, useRef } from 'react';
-import { INTERACT, ES, S, PLACES, levelAt, vaultGoal } from '@db/shared';
+import { jobPlaces, INTERACT, ES, S, PLACES, levelAt, vaultGoal } from '@db/shared';
 import { net } from './net';
 import { look } from './input';
 import { phosphor } from './settings';
-import { interactHidden, roomTasks } from './MissionHud';
+import { interactHidden, roomTasks, goal2 } from './MissionHud';
 
 const W = 320, H = 44, FOV = Math.PI * 0.95;
 const SIDES = ['С', 'СВ', 'В', 'ЮВ', 'Ю', 'ЮЗ', 'З', 'СЗ'];
@@ -15,6 +15,12 @@ export function goals(lv = levelAt(net.me.x)): { x: number; z: number }[] {
   const q = net.quest; if (q.done) return [];
   if (q.stage === S.rooms && lv === 2) return roomTasks().filter(t => !t.done).slice(0, 1);
   if (q.stage === S.exit) return lv === 1 ? [{ x: 0, z: -24 }] : [];
+  const g2 = goal2();
+  if (g2) {   // на поверхности — только цель главы, взятые заказы и обломок дозора: раньше ромбом светился каждый житель
+    if (lv !== 4) return [];
+    const wreck = q.flags.order_trial && !q.flags.order_core ? INTERACT.filter(i => i.id === 'order_wreck') : [];
+    return [...g2.at, ...jobPlaces(q.jobs ?? [])].map(([x, z]) => ({ x, z })).concat(wreck);
+  }
   return INTERACT.filter(i => i.stages.includes(q.stage) && levelAt(i.x) === lv && !i.shop && !i.board && !i.bench && (!i.place || i.id === 'order_wreck' && !q.flags.order_core) && i.id !== 'event' && (!i.needs || q.flags[i.needs]) && !interactHidden(i) && vaultGoal(i.id, q.stage, q.flags, lv) !== false);
 }
 

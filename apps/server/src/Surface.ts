@@ -1,7 +1,7 @@
 // Глава 2 на сервере: M02 «Первый свет» (дом №17, засада рейдеров) и M04 «Брод по колено» (ворота, расспросы о Вере, услуги).
 // Данные — packages/shared/src/chapter2.ts; документы — docs/missions/m02-first-light.md, m04-rustford.md. Машин нет (M6).
 import { S, ENEMIES, ES, PS, SURF_SPAWN, RAIDER_SPAWNS, GHOUL_DEN, REWARD_M02, REWARD_M04, REWARD_SERVICE, LEAK, DLG_STARTS, KLOD, HILLS,
-  setGateOpen, type Interactable } from '@db/shared';
+  setGateOpen, setRustDoors, RUST_ROOMS, RUST_DOOR, rustDoorAt, type Interactable, VOLNA_TOWER_POS } from '@db/shared';
 import type { WorldRoom, Player, Enemy } from './WorldRoom.ts';
 import type { Mission } from './Mission.ts';
 import { valueOf } from './Mission.ts';
@@ -48,12 +48,20 @@ export class Chapter2 {
       m.say('Лиза', 'Они… стреляли в нас просто так. Пустошь, да?');
       m.setStage(S.ford);
     }
+    if (m.stage === S.hub && !m.flags.volnaSeen && alive.some(p => Math.hypot(p.s.x - VOLNA_TOWER_POS.x, p.s.z - VOLNA_TOWER_POS.z) < 16)) { m.flags.volnaSeen = true; m.sync(); r.giveXp(100, 'Радиовышка «Волна»'); }
     if (m.stage === S.ford && alive.some(p => Math.hypot(p.s.x - GATE[0], p.s.z - GATE[1]) < 14)) {
       m.say('Стражник Брода', 'Эй, в синем! Ближе — и медленно.');
       m.setStage(S.gate);
     }
   }
 
+  /** Дверь каюты на барже: открыть, а закрыть — если в проёме никого */
+  door(p: Player, id: string) {
+    const d = RUST_ROOMS.find(o => o.id === id); if (!d) return; const m = this.m, r = this.room, k = `rd_${id}`, [x, z] = rustDoorAt(d), gap = RUST_DOOR.w / 2 + 0.4;
+    const near = (s: { x: number; z: number }) => Math.abs(s.x - x) < gap && Math.abs(s.z - z) < gap;
+    if (m.flags[k] && ([...r.players.values()].some(o => near(o.s)) || r.enemies.some(e => near(e)))) { r.fx.push({ k: 'deny', id: `rustdoor_${id}`, text: 'Кто-то стоит в проёме' }); return; }
+    m.flags[k] = !m.flags[k]; setRustDoors(m.flags); r.fx.push({ k: 'used', id: `rustdoor_${id}`, by: p.id, how: '' }); m.sync();
+  }
   /** Удержание E на точках главы 2: течь в барже — особые правила */
   holdOk(p: Player, it: Interactable): boolean {
     if (!it.id.startsWith('leak')) return true;

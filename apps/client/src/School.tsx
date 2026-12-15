@@ -4,37 +4,97 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { SCHOOL, SCHOOL_ROOMS, SCHOOL_SAFE, SCHOOL_WALLS, levelAt } from '@db/shared';
+import { SCHOOL, SCHOOL_DOORS, SCHOOL_ROOMS, SCHOOL_SAFE, SCHOOL_WALLS, levelAt, terrainAt } from '@db/shared';
 import { ALTYN_POS, ALTYN_SLOTS, PUNCHCARDS, punchcardById, type MsgMednogorsk } from '../../../packages/shared/src/legends/mednogorsk.ts';
 import { net } from './net';
-import { Build, Static } from './Vault';
+import { Build, Static, type Mat } from './Vault';
 import { Inst, Sign } from './Surface';
 
 const H = Math.PI / 2;
 const hash = (a: number, b: number) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5; return s - Math.floor(s); };
 
 // ——— здание ———
+/** Высота потолка и места, где угол дома обвалился (там нет и крыши) */
+const CEIL = 3.25, broken = (x: number, z: number) => Math.hypot(x - 603, z - 216) < 4.6 || Math.hypot(x - 637.5, z - 234.5) < 3.4 || Math.hypot(x - 624, z - 215.5) < 2.4;
+/** Двускатная крыша с коньком вдоль z: стропила, обрешётка, листы; где листа нет — видно небо и балки */
+function gable(b: Build, cx: number, half: number, z0: number, z1: number, eave: number, rise: number, seed: number) {
+  const L = Math.hypot(half + 0.5, rise), ang = Math.atan2(rise, half + 0.5), n = Math.round((z1 - z0) / 1.5), dz = (z1 - z0) / n, rows = Math.max(3, Math.round(L / 1.6));
+  const at = (side: number, k: number, up: number): [number, number] => [cx + side * (half + 0.5) * (1 - k) + side * Math.sin(ang) * up, eave + rise * k + Math.cos(ang) * up];
+  for (let i = 0; i <= n; i++) { const z = z0 + i * dz; if (broken(cx, z) && i % 2) continue; for (const s of [-1, 1]) { const [x, y] = at(s, 0.5, -0.08); b.box('wood', x, y, z, L, 0.16, 0.1, [0, 0, -s * ang]); } b.box('wood', cx, eave + 0.1, z, half * 2, 0.14, 0.1).box('wood', cx, eave + rise / 2, z, 0.1, rise, 0.1); }
+  for (const s of [-1, 1]) for (let r = 0; r < rows; r++) {
+    const [bx, by] = at(s, r / rows, 0); b.box('wood', bx, by, (z0 + z1) / 2, 0.08, 0.06, z1 - z0);
+    for (let i = 0; i < n; i++) { const [x, y] = at(s, (r + 0.5) / rows, 0.05), z = z0 + (i + 0.5) * dz, q = hash(i + seed, r * 3 + s); if (broken(x, z) || q < 0.09) continue; b.box(q > 0.8 ? 'rust' : 'shutter', x, y + q * 0.02, z, L / rows + 0.12, 0.05, dz + 0.03, [q < 0.2 ? 0.05 : 0, 0, -s * ang]); }
+  }
+  b.box('rust', cx, eave + rise + 0.1, (z0 + z1) / 2, 0.4, 0.1, z1 - z0 + 0.3);
+  const tri = new THREE.Shape([new THREE.Vector2(-half, 0), new THREE.Vector2(half, 0), new THREE.Vector2(0, rise)]); for (const z of [z0, z1]) if (!broken(cx, z)) b.add('cream', new THREE.ExtrudeGeometry(tri, { depth: 0.24, bevelEnabled: false }), [cx, eave, z - 0.12], [0, 0, 0]);
+}
+function roofs(b: Build) {
+  const { x0, x1, z0, z1, west, east } = SCHOOL;
+  gable(b, (x0 + west) / 2, (west - x0) / 2, z0, z1, CEIL, 1.7, 1); gable(b, (x1 + east) / 2, (x1 - east) / 2, z0, z1, CEIL, 1.7, 9); gable(b, 620, 7, z0, z1, CEIL + 1.5, 2.1, 17);
+  for (const x of [west, east]) for (let z = z0 + 1; z < z1; z += 2) { b.box('cream', x, CEIL + 0.75, z, 0.3, 1.5, 0.5).box('concrete', x, CEIL + 0.14, z, 0.32, 0.28, 2).box('cream', x, CEIL + 1.4, z, 0.3, 0.2, 2); if (hash(z, x) > 0.3) b.box('glass', x, CEIL + 0.75, z + 1, 0.04, 1.1, 1.5); }   // фонарь над залом
+  for (const z of [z0, z1]) b.box('cream', 620, CEIL + 0.75, z, 14, 1.5, 0.36);
+  // потолок в кабинетах: плиты, местами выпали; в зале высоко и видно стропила
+  for (const r of SCHOOL_ROOMS) { if (r.id === 'library') continue; const n = Math.round(r.w / 1.8), m = Math.round(r.d / 1.8); for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const x = r.x + (i + 0.5 - n / 2) * r.w / n, z = r.z + (j + 0.5 - m / 2) * r.d / m, q = hash(i + r.x, j + r.z); if (broken(x, z) || q < 0.12) continue; b.box(q < 0.2 ? 'concrete' : 'white', x, CEIL + 0.03 + (q < 0.16 ? -0.08 : 0), z, r.w / n - 0.04, 0.06, r.d / m - 0.04, [q < 0.16 ? 0.08 : 0, 0, 0]); } }
+  for (const [x, z] of LAMPS) { const hall = Math.abs(x - 620) < 7, y = hall ? 3.6 : CEIL - 0.34; b.cyl('dark', x, (y + (hall ? 5 : CEIL)) / 2, z, 0.012, (hall ? 5 : CEIL) - y).cyl('dark', x, y + 0.14, z, 0.1, 0.06).sphere('lamp', x, y, z, 0.15); }
+}
+/** Плафоны: под ближайшими к игроку горят настоящие лампы (lights.tsx) */
+const LAMPS = [[607.5, 219.5], [607.5, 226.5], [607.5, 233.5], [607.5, 241], [632.5, 219], [632.5, 226.5], [632.5, 231.6], [632.5, 241], [620, 219], [620, 227], [620, 233], [620, 241]];
+function portico(b: Build) {
+  b.box('slab', 620, 0.04, 247, 7.4, 0.1, 3.6).box('slab', 620, 0.02, 249.2, 5.6, 0.06, 1); for (const x of [617.4, 622.6]) b.box('concrete', x, 0.2, 246.9, 0.7, 0.3, 0.7).cyl('cream', x, 1.85, 246.9, 0.22, 3.1, undefined, 0.19, 18).box('cream', x, 3.4, 246.9, 0.6, 0.14, 0.6);
+  b.box('cream', 620, 3.66, 246.2, 6.6, 0.4, 2).box('teal', 620, 3.9, 246.2, 6.9, 0.1, 2.3);
+  b.cyl('cream', 620, 5.35, 245.3, 0.75, 0.12, [H, 0, 0], 0.75, 32).torus('copper', 620, 5.35, 245.36, 0.75, 0.05).box('black', 620, 5.55, 245.38, 0.06, 0.42, 0.02, [0, 0, 0.35]).box('black', 620.12, 5.32, 245.38, 0.04, 0.6, 0.02, [0, 0, -1.2]); for (let i = 0; i < 12; i++) b.box('black', 620 + Math.sin(i * Math.PI / 6) * 0.62, 5.35 + Math.cos(i * Math.PI / 6) * 0.62, 245.38, 0.05, 0.05, 0.02);   // часы стоят с войны
+  for (const s of [-1, 1]) b.box('wood', 620 + s * 1.95, 1.1, 244.3 - 0.1, 0.07, 2.15, 1.5, [0, s * 0.35, 0]).box('glass', 620 + s * 1.95, 1.5, 244.2, 0.09, 0.8, 0.8, [0, s * 0.35, 0]);   // распахнутые створки
+}
+function yard(b: Build) {
+  const G = terrainAt, put = (m: Mat, x: number, y: number, z: number, w: number, h: number, d: number, r?: [number, number, number]) => b.box(m, x, G(x, z) + y, z, w, h, d, r), pole = (m: Mat, x: number, z: number, h: number, r = 0.05, rot?: [number, number, number]) => b.cyl(m, x, G(x, z) + h / 2, z, r, h, rot);
+  for (let i = 0; i < 9; i++) put('slab', 620 + hash(i, 1) * 0.1, 0.03, 250.2 + i * 0.95, 3, 0.07, 0.86, [0, (hash(i, 2) - 0.5) * 0.06, 0]);
+  for (let x = 594; x <= 646; x += 2) { const z = 256.5; if (Math.abs(x - 620) < 3 || hash(x, 5) < 0.12) continue; pole('teal', x, z, 1.5, 0.05); put('teal', x + 1, 1.2, z, 2, 0.05, 0.04); put('teal', x + 1, 0.3, z, 2, 0.05, 0.04); for (let i = 1; i < 6; i++) if (hash(x, i) > 0.15) put('teal', x + i / 3, 0.75, z, 0.03, 1, 0.03); }
+  for (const s of [-1, 1]) { put('concrete', 620 + s * 2.6, 1.2, 256.5, 0.6, 2.4, 0.6); put('red', 620 + s * 2.6, 2.46, 256.5, 0.75, 0.12, 0.75); }
+  // качели, горка, турник, классики, бюст, скамейка
+  for (const z of [229, 233]) for (const s of [-0.5, 0.5]) pole('rust', 645.5 + s, z, 2.5, 0.05, [0, 0, s * 0.4]); b.cyl('rust', 645.5, G(645.5, 231) + 2.4, 231, 0.05, 4.2, [H, 0, 0]); for (const [z, a] of [[230.2, 0.3], [231.8, 0]] as const) { for (const d of [-0.22, 0.22]) b.cyl('steel', 645.5 + a * 0.9, G(645.5, z) + 1.45, z + d, 0.012, 1.9, [0, 0, a]); b.box('wood', 645.5 + a * 1.8, G(645.5, z) + 0.5 + a * 0.2, z, 0.3, 0.05, 0.6); }
+  const sy = G(646, 239); b.box('red', 646, sy + 1, 239.5, 0.7, 0.05, 3, [-0.62, 0, 0]).box('wood', 646, sy + 1.85, 237.9, 0.8, 0.06, 0.8); for (const d of [-0.36, 0.36]) b.box('red', 646 + d, sy + 1.1, 239.5, 0.04, 0.2, 3, [-0.62, 0, 0]).cyl('rust', 646 + d, sy + 1.2, 237.5, 0.03, 2.4); for (let y = 0.3; y < 1.8; y += 0.3) b.box('rust', 646, sy + y, 237.5, 0.7, 0.04, 0.04);
+  for (const z of [222, 224, 226]) pole('rust', 594.5, z, z === 222 ? 1.6 : 2.2, 0.05); b.cyl('steel', 594.5, G(594.5, 223) + 1.6, 223, 0.03, 2, [H, 0, 0]).cyl('steel', 594.5, G(594.5, 225) + 2.15, 225, 0.03, 2, [H, 0, 0]);
+  put('concrete', 612, 0.6, 251.5, 0.9, 1.2, 0.9); b.box('slab', 612, G(612, 251.5) + 1.35, 251.5, 0.7, 0.35, 0.4).cyl('slab', 612, G(612, 251.5) + 1.58, 251.5, 0.1, 0.2).sphere('slab', 612, G(612, 251.5) + 1.85, 251.5, 0.2);
+  put('wood', 628, 0.45, 251.5, 1.8, 0.07, 0.45); put('wood', 628, 0.8, 251.25, 1.8, 0.28, 0.05); for (const s of [-0.7, 0.7]) put('rust', 628 + s, 0.22, 251.5, 0.07, 0.44, 0.4);
+  for (let i = 0; i < 7; i++) for (const s of i % 3 === 2 ? [-0.35, 0.35] : [0]) { const x = 634 + s, z = 250.4 + i * 0.62; b.box('white', x, G(x, z) + 0.02, z - 0.28, 0.6, 0.01, 0.04).box('white', x - 0.3, G(x, z) + 0.02, z, 0.04, 0.01, 0.56).box('white', x + 0.3, G(x, z) + 0.02, z, 0.04, 0.01, 0.56); }
+}
+/** Мелочи, по которым видно, что здесь учились и жили */
+function extras(b: Build) {
+  for (const [x, z, l, s] of [[613.6, 229.6, 2.4, 1], [626.4, 230, 2.6, -1]]) for (let i = 0; i < 4; i++) { const zz = z - l / 2 + (i + 0.5) * l / 4; b.box(i % 2 ? 'teal' : 'green', x, 0.95, zz, 0.46, 1.9, l / 4 - 0.03).box('dark', x + s * 0.235, 1.5, zz, 0.01, 0.2, 0.3).box('steel', x + s * 0.25, 1, zz + 0.2, 0.03, 0.12, 0.03); }   // шкафчики
+  for (const [x, z, X] of [[615, 244.75, 1], [613.28, 240, 0], [626.72, 239, 0], [626.72, 234.9, 0], [613.28, 236.1, 0]]) {   // стенгазеты и доски почёта
+    const s = X ? 0 : x < 620 ? 1 : -1; b.box('burlap', x, 1.7, z, X ? 1.8 : 0.04, 1, X ? 0.04 : 1.4); for (let i = 0; i < 6; i++) { const u = (i % 3 - 1) * 0.42, y = 1.92 - Math.floor(i / 3) * 0.44; b.box((['cream', 'yellow', 'white'] as Mat[])[i % 3], x + (X ? u : s * 0.03), y + hash(i, x) * 0.05, z + (X ? -0.03 : u), X ? 0.3 : 0.01, 0.36, X ? 0.01 : 0.28); }
+  }
+  for (const [x, z] of [[614.4, 217], [625.2, 221]]) b.cyl('wood', x, 0.4, z, 0.45, 0.06, undefined, 0.45, 18).cyl('wood', x, 0.2, z, 0.05, 0.4).sphere('leaf', x, 0.7, z, 0.22);
+  for (let i = 0; i < 26; i++) { const x = 603 + hash(i, 61) * 34, z = 216 + hash(i, 62) * 28; b.box(i % 4 ? 'cream' : 'yellow', x, 0.07, z, 0.22, 0.008, 0.3, [0, i, 0]); }   // разлетевшиеся тетради
+  for (const [x, z] of [[634.8, 220.4], [635.3, 219.7]]) b.box('wood', x, 0.45, z, 0.5, 0.06, 0.5).box('wood', x + 0.22, 0.75, z, 0.05, 0.6, 0.5).box('leather', x, 0.5, z, 0.44, 0.06, 0.44);
+  for (const x of [629.4, 630.6]) { b.box('cream', x, 0.5, 225.2, 0.9, 0.14, 1.9).box('white', x, 0.62, 224.5, 0.6, 0.1, 0.34).box('teal', x, 0.6, 225.5, 0.88, 0.05, 1.2); for (const a of [-0.4, 0.4]) for (const c of [-0.9, 0.9]) b.box('steel', x + a, 0.3, 225.2 + c, 0.04, 0.6, 0.04); }   // койки изолятора
+  for (const z of [239.4, 241.2]) { b.box('cream', 636, 0.74, z, 1.8, 0.05, 0.8); for (const s of [-0.8, 0.8]) b.box('dark', 636 + s, 0.36, z, 0.05, 0.72, 0.6); b.cyl('tech', 635.6, 0.8, z, 0.12, 0.05).cyl('tech', 636.3, 0.83, z + 0.1, 0.05, 0.1); }
+}
 function makeSchool(b: Build) {
   const { x0, x1, z0, z1 } = SCHOOL;
   b.box('slab', SCHOOL.x, 0.02, SCHOOL.z, x1 - x0 + 1.2, 0.05, z1 - z0 + 1.2);
   for (const r of SCHOOL_ROOMS) b.box(r.floor, r.x, 0.05, r.z, r.w - 0.5, 0.03, r.d - 0.5, undefined, r.floor === 'checker' ? 2 : 1.4);
   b.box('wood', 620, 0.05, 230, 13.5, 0.03, 13.5); for (let i = 0; i < 5; i++) b.box('teal', 620, 0.068, 224.6 + i * 2.7, 13.4, 0.006, 0.1);
-  // стены: каждая из кусков по метру, верх обломан — комнаты видно сверху, но дом читается
+  // стены: дом стоит под крышей; сломаны только задние углы — там кладка обвалилась до подоконника
   for (const w of SCHOOL_WALLS) {
     const n = Math.max(1, Math.round(w.len / 1.05)), s = w.len / n, X = w.along === 'x';
     for (let i = 0; i < n; i++) {
-      const a = -w.len / 2 + s * (i + 0.5), x = w.x + (X ? a : 0), z = w.z + (X ? 0 : a), k = hash(Math.round(x * 3), Math.round(z * 3)), k2 = hash(Math.round(x / 5), Math.round(z / 5) + 40);
-      const low = k2 < 0.28, h = w.outer ? (low ? 1.2 + k * 0.7 : 2.7 + k * 1.1) : (low ? 1 + k * 0.5 : 1.9 + k * 0.9), win = w.outer && !low && i % 3 === 1 && n > 4;
-      const B = (m: any, y0: number, y1: number, t: number) => { if (y1 > y0) b.box(m, x, (y0 + y1) / 2, z, X ? s : t, y1 - y0, X ? t : s); };
-      if (win) { B('concrete', 0, 0.95, 0.4); B('concrete', 2.35, h, 0.4); B('teal', 0.05, 0.95, 0.44); B('wood', 0.93, 1, 0.56); B('cream', 1.62, 1.68, 0.1); b.box('cream', x, 1.65, z, X ? 0.06 : 0.1, 1.4, X ? 0.1 : 0.06); }
-      else { B('concrete', 0, h, 0.4); B('cream', 1.1, Math.min(h - 0.25, 2.6), 0.43); B('teal', 0.05, Math.min(1.1, h), 0.44); if (h > 1.15) B('yellow', 1.1, 1.15, 0.45); }
-      if (k > 0.6) b.cyl('rust', x + (X ? 0.15 : 0), h + 0.16, z + (X ? 0 : 0.15), 0.014, 0.5, [0.3 * k, 0, 0.5 - k], 0.014, 5);
-      if (low) for (let j = 0; j < 3; j++) { const q = hash(i * 7 + j, w.x + w.z); b.box('concrete', x + (X ? (q - 0.5) * 1.2 : 0.5 + q * 0.5), 0.1, z + (X ? 0.5 + q * 0.5 : (q - 0.5) * 1.2), 0.3 + q * 0.3, 0.2 + q * 0.1, 0.24 + q * 0.2, [q, q * 5, q * 2]); }
+      const a = -w.len / 2 + s * (i + 0.5), x = w.x + (X ? a : 0), z = w.z + (X ? 0 : a), k = hash(Math.round(x * 3), Math.round(z * 3)), low = broken(x, z) && k < 0.75;
+      const h = low ? (w.outer ? 1.1 + k : 1.6 + k) : CEIL, win = w.outer && !low && i % 3 === 1 && n > 4, B = (m: Mat, y0: number, y1: number, t: number) => { if (y1 > y0) b.box(m, x, (y0 + y1) / 2, z, X ? s : t, y1 - y0, X ? t : s); };
+      if (win) {
+        B('concrete', 0, 0.95, 0.4); B('concrete', 2.35, h, 0.4); B('cream', 2.35, h - 0.02, 0.43); B('teal', 0.05, 0.95, 0.44); B('wood', 0.93, 1, 0.6); B('cream', 1.62, 1.68, 0.1); b.box('cream', x, 1.65, z, X ? 0.06 : 0.1, 1.4, X ? 0.1 : 0.06); if (k > 0.35) B('glass', 1, 2.35, 0.02);
+        const inn = X ? (w.z > 230 ? -1 : 1) : (w.x > 620 ? -1 : 1), q = (m: Mat, off: number, y: number, l: number, hh: number, t: number, along = 0) => b.box(m, x + (X ? along : inn * off), y, z + (X ? inn * off : along), X ? l : t, hh, X ? t : l);
+        q('steel', 0.34, 0.5, 0.86, 0.5, 0.1); for (let j = 0; j < 5; j++) q('cream', 0.4, 0.5, 0.08, 0.56, 0.06, -0.34 + j * 0.17);   // батарея
+        if (k > 0.5) for (const d of [-0.42, 0.42]) q((['wine', 'teal', 'cloth'] as Mat[])[Math.floor(k * 30) % 3], 0.3, 1.75, 0.3, 1.5, 0.05, d);   // занавески
+      } else { B('concrete', 0, h, 0.4); B('cream', 1.1, h - (low ? 0.25 : 0.02), 0.43); B('teal', 0.05, Math.min(1.1, h), 0.44); if (h > 1.15) B('yellow', 1.1, 1.15, 0.45); }
+      if (low) { b.cyl('rust', x + (X ? 0.15 : 0), h + 0.16, z + (X ? 0 : 0.15), 0.014, 0.5, [0.3 * k, 0, 0.5 - k], 0.014, 5); for (let j = 0; j < 3; j++) { const q = hash(i * 7 + j, w.x + w.z); b.box('concrete', x + (X ? (q - 0.5) * 1.2 : 0.5 + q * 0.5), 0.1, z + (X ? 0.5 + q * 0.5 : (q - 0.5) * 1.2), 0.3 + q * 0.3, 0.2 + q * 0.1, 0.24 + q * 0.2, [q, q * 5, q * 2]); } }
     }
   }
-  // уцелевшие балки перекрытия и вход
-  for (const [x, z, l, X] of [[620, 225, 14, 1], [620, 235.6, 14, 1], [607.5, 219, 11, 1], [632.5, 234, 11, 1]] as const) b.box('concrete', x, 3.35, z, X ? l : 0.35, 0.4, X ? 0.35 : l);
-  b.box('concrete', 618, 1.8, 245, 0.5, 3.6, 0.6).box('concrete', 622, 1.8, 245, 0.5, 3.6, 0.6).box('concrete', 620, 3.75, 245, 5.4, 1.2, 0.7); b.box('slab', 620, 0.04, 246.6, 4.6, 0.08, 2.2);
+  for (const d of SCHOOL_DOORS) {   // перемычка и наличник; проломы в торцах остаются проломами
+    const X = d.along === 'x', hole = d.outer && !X, top = hole ? 2.7 : 2.25; b.box('concrete', d.x, (top + CEIL) / 2, d.z, X ? d.w : 0.4, CEIL - top, X ? 0.4 : d.w).box('cream', d.x, (top + CEIL) / 2, d.z, X ? d.w : 0.43, CEIL - top - 0.04, X ? 0.43 : d.w);
+    if (!hole) { b.box('wood', d.x, top, d.z, X ? d.w + 0.2 : 0.52, 0.1, X ? 0.52 : d.w + 0.2); for (const k of [-1, 1]) b.box('wood', d.x + (X ? k * d.w / 2 : 0), top / 2, d.z + (X ? 0 : k * d.w / 2), X ? 0.1 : 0.52, top, X ? 0.52 : 0.1); }
+  }
+  roofs(b); portico(b); yard(b); extras(b);
   // лаборатория: столы с колбами, весы, «колыбель Ньютона»
   const lab = (x: number, z: number, w: number) => { b.box('tile', x, 0.92, z, w, 0.06, 0.9).box('cream', x, 0.45, z, w - 0.1, 0.88, 0.8); for (let i = -1; i < 2; i++) b.box('rib', x + i * w / 3.2, 0.62, z + 0.41, 0.2, 0.03, 0.02); };
   lab(604.8, 216.6, 3.4); lab(609.8, 219.4, 2.6);
@@ -221,7 +281,7 @@ export function School({ l08 }: { l08?: MsgMednogorsk['l08'] }) {
   return (
     <group>
       <Static make={makeSchool} />
-      <Sign text="ШКОЛА-ИНТЕРНАТ №1" sub="Мы строим утро" pos={[620, 3.75, 245.38]} w={5} color="#f0e2b8" bg="#24585a" />
+      <Sign text="ШКОЛА-ИНТЕРНАТ №1" sub="Мы строим утро" pos={[620, 3.68, 247.24]} w={5} color="#f0e2b8" bg="#24585a" />
       {/* таблички над дверями комнат — со стороны зала и вестибюля */}
       {SCHOOL_ROOMS.map(r => { const w = r.x < 613, lib = r.id === 'library'; return <Sign key={r.id} text={r.name} pos={lib ? [615.5, 2.3, 223.26] : [w ? 613.26 : 626.74, 2.3, r.z]} rot={lib ? 0 : w ? H : -H} w={1.9} color="#f0e2b8" bg="#24585a" />; })}
       <Inst name="SchoolChair_01" list={[[604, 225.7, Math.PI, 1], [606.5, 225.8, 2.8, 1], [604.1, 228.7, Math.PI, 1], [606.9, 228.8, 2.2, 1], [611.1, 223.9, 0, 1], [605, 231.7, 0.2, 1], [632.1, 217.6, 0, 1], [622.4, 220.7, 3, 1], [631.8, 240.5, 3, 1], [633.3, 238.8, 0.3, 1], [609.4, 235, 1.1, 1]]} />

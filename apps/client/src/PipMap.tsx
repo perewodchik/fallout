@@ -1,7 +1,7 @@
 // Карта браслета: три уровня убежища и пустошь. Рисуется из тех же столкновений, что и мир (WORLD.boxes), — не разойдётся с уровнем.
 // Тянуть — мышью или пальцем, масштаб — колесо, щипок или кнопки. Стрелка — вы, цветные — напарники, ромб — цель.
 import { useEffect, useRef, useState } from 'react';
-import { PATROL, ROOMS2, ROOMS3, ROOMS189_1, ROOMS189_2, WORLD, SURF, ROAD, PATHS, RIVER, DECK, HOUSES, PLACES, PS, ES, levelAt, type Box } from '@db/shared';
+import { PATROL, ROOMS2, ROOMS3, ROOMS189_1, ROOMS189_2, WORLD, SURF, ROAD, PATHS, RIVER, DECK, HOUSES, PLACES, PS, ES, levelAt, type Box, EVSEY_RUMORS, containerById } from '@db/shared';
 import { VOICE_TAPES, ZOTOV_JOURNALS } from '../../../packages/shared/src/legends/tapes.ts';
 import { net } from './net';
 import { phosphor } from './settings';
@@ -13,11 +13,11 @@ const VIEWS: Record<Lv, View> = {
   1: { name: 'Уровень 1 · вход', x0: -20, x1: 20, z0: -30, z1: 24, labels: [['АТРИУМ', 0, 1], ['ПОСТ ОХРАНЫ', -11, 17], ['ОФИС', 11, 14.4], ['ЛИФТ', 0, 21], ['ГЕРМОДВЕРЬ', 0, -9.4], ['ПЕЩЕРА', 0, -17], ['ПОДЪЁМНИК', -13.5, 21.2]] },
   2: { name: 'Уровень 2 · жилой', x0: 133, x1: 187, z0: -14, z1: 12, labels: [['А1', 143, 5.6], ['А2', 149, 5.6], ['Б1', 155, 5.6], ['Б2', 161, 5.6], ['МЕДОТСЕК', 169, 5.4], ['КАФЕТЕРИЙ', 160, -7.7], ['ЛЕСТНИЦА', 137.4, 0], ['ЛИФТ', 183.4, 0]] },
   3: { name: 'Уровень 3 · технический', x0: 64, x1: 112, z0: -11, z1: 47, labels: [['ТИР', 94, -2], ['СЕРВЕРНАЯ', 76, 8.6], ['ТОННЕЛЬ', 91, 8.9], ['ЛЕСТНИЦА', 105.6, 10], ['САНПРОПУСКНИК', 94, 14.6], ['РЕАКТОР', 94, 24.2], ['ПОДЪЁМНИК', 104, 43]] },
-  6: { name: 'Убежище 156', x0: 1098, x1: 1347, z0: -14, z1: 17, labels: [['ТРУБА', 1115, 0], ['АРХИВ', 1136.5, 0], ['КАБИНЕТ', 1148, 0], ['РУБКА', 1148, 8], ['АТРИУМ', 1168, 0], ['ПОСТ', 1188, 0], ['ШЛЮЗ', 1199, 0],
-    ...[...ROOMS2, ...ROOMS3].map((r): [string, number, number] => [r.name.split(' · ')[0].toUpperCase(), (r.x0 + r.x1) / 2, r.side === 'n' ? r.z / 2 - 1 : r.z / 2 + 1]), ['ЖИЛОЙ ЯРУС', 1252, 0], ['ТЕХЯРУС', 1325, 0]] },
-  7: { name: 'Убежище 189', x0: 1350, x1: 1480, z0: -64, z1: 62, labels: [['ВЕСТИБЮЛЬ', 1385, -48], ['ЛЕСТНИЦА', 1377, -58], ['ЗАЛ ЖРЕБИЯ', 1378, -4], ['АВТОМАТ', 1378, -11], ['БЕТОН', 1400, 45], ['РЕАКТОР', 1452, 56],
+  6: { name: 'Убежище 156', x0: 1508, x1: 1757, z0: -14, z1: 17, labels: [['ТРУБА', 1525, 0], ['АРХИВ', 1546.5, 0], ['КАБИНЕТ', 1558, 0], ['РУБКА', 1558, 8], ['АТРИУМ', 1578, 0], ['ПОСТ', 1598, 0], ['ШЛЮЗ', 1609, 0],
+    ...[...ROOMS2, ...ROOMS3].map((r): [string, number, number] => [r.name.split(' · ')[0].toUpperCase(), (r.x0 + r.x1) / 2, r.side === 'n' ? r.z / 2 - 1 : r.z / 2 + 1]), ['ЖИЛОЙ ЯРУС', 1662, 0], ['ТЕХЯРУС', 1735, 0]] },
+  7: { name: 'Убежище 189', x0: 1760, x1: 1890, z0: -64, z1: 62, labels: [['ВЕСТИБЮЛЬ', 1795, -48], ['ЛЕСТНИЦА', 1787, -58], ['ЗАЛ ЖРЕБИЯ', 1788, -4], ['АВТОМАТ', 1788, -11], ['БЕТОН', 1810, 45], ['РЕАКТОР', 1862, 56],
     ...[...ROOMS189_1, ...ROOMS189_2].map((r): [string, number, number] => [r.name.split(' · ')[0].toUpperCase(), (r.x0 + r.x1) / 2, (r.z + r.cz) / 2])] },
-  4: { name: 'Пустошь', ...SURF, labels: [['ШОССЕ №7', 519, 20], ['СОЛНЕЧНЫЕ ХОЛМЫ', 455, 95], ['РЖАВЫЙ БРОД', 500, -106], ['р. МЕДЯНКА', 390, -106], ['р. МЕДЯНКА', 640, -106], ['УБЕЖИЩЕ 67', 500, 166], ['ШОССЕ №7', 600, 470], ['ВОСТОЧНОЕ ШОССЕ', 660, 34], ['ЮЖНАЯ ДОРОГА', 720, 420], ['ЗАПАДНАЯ ДОРОГА', 470, 322], ['р. МЕДЯНКА', 890, -106]] },
+  4: { name: 'Пустошь', ...SURF, labels: [['р. МЕДЯНКА', 390, -106], ['р. МЕДЯНКА', 660, -106], ['р. МЕДЯНКА', 1000, -106], ['р. МЕДЯНКА', 1320, -106], ['СОЛНЕЧНЫЕ ХОЛМЫ', 455, 95], ['РЖАВЫЙ БРОД', 500, -106], ['УБЕЖИЩЕ 67', 500, 170], ['ШОССЕ №7', 552, 255], ['ШОССЕ №7', 672, 760], ['ВОСТОЧНОЕ ШОССЕ', 920, 36], ['ЮЖНАЯ ДОРОГА', 1000, 636], ['ЗАПАДНАЯ ДОРОГА', 452, 312]] },
 };
 const HIDDEN = [...VOICE_TAPES, ...ZOTOV_JOURNALS].filter(t => t.x !== undefined && levelAt(t.x) === 4).map(t => ({ id: t.id, x: t.x, z: t.z, title: 'title' in t ? t.title : 'Дневник Зотова' }));
 const SKIP = new Set(['bound', 'water']), THICK = new Set(['wall', 'ruin', 'hut', 'rock', 'tyres', 'container', 'hull', 'frame']);
@@ -45,7 +45,7 @@ export function PipMap() {
       for (let x = Math.ceil(v.x0 / step) * step; x <= v.x1; x += step) { g.moveTo(X(x), Z(v.z0)); g.lineTo(X(x), Z(v.z1)); } for (let z = Math.ceil(v.z0 / step) * step; z <= v.z1; z += step) { g.moveTo(X(v.x0), Z(z)); g.lineTo(X(v.x1), Z(z)); } g.stroke();
       const line = (p: [number, number][], w: number) => { g.lineWidth = w; g.beginPath(); p.forEach(([x, z], i) => i ? g.lineTo(X(x), Z(z)) : g.moveTo(X(x), Z(z))); g.stroke(); };
       if (lv === 4) {
-        g.globalAlpha = 0.16; g.fillRect(X(SURF.x0), Z(RIVER.z0), (SURF.x1 - SURF.x0) * o.k, (RIVER.z1 - RIVER.z0) * o.k); g.globalAlpha = 0.35; for (let i = 0; i < 34; i++) { const x = SURF.x0 + 14 + i * 23, z = RIVER.z0 + 12 + (i * 37 % 60); line([[x, z], [x + 4, z - 1.5], [x + 8, z], [x + 12, z - 1.5]], 1); }
+        g.globalAlpha = 0.16; g.fillRect(X(SURF.x0), Z(RIVER.z0), (SURF.x1 - SURF.x0) * o.k, (RIVER.z1 - RIVER.z0) * o.k); g.globalAlpha = 0.35; for (let i = 0; i < 52; i++) { const x = SURF.x0 + 14 + i * 23, z = RIVER.z0 + 12 + (i * 37 % 60); line([[x, z], [x + 4, z - 1.5], [x + 8, z], [x + 12, z - 1.5]], 1); }
         g.globalAlpha = 1; g.fillStyle = '#03100a'; g.fillRect(X(DECK.x0), Z(RIVER.z0), (DECK.x1 - DECK.x0) * o.k, (RIVER.z1 - RIVER.z0) * o.k); g.fillStyle = col; g.globalAlpha = 0.6; g.lineWidth = 1.5; g.strokeRect(X(DECK.x0), Z(RIVER.z0), (DECK.x1 - DECK.x0) * o.k, (RIVER.z1 - RIVER.z0) * o.k);
         g.globalAlpha = 0.4; line(ROAD, Math.max(3, 8 * o.k)); g.globalAlpha = 0.28; for (const p of PATHS) line(p, Math.max(1.5, 4 * o.k)); g.globalAlpha = 0.5; g.lineWidth = 1.5; g.strokeRect(X(v.x0), Z(v.z0), (v.x1 - v.x0) * o.k, (v.z1 - v.z0) * o.k);
         for (const p of PLACES) { g.globalAlpha = 0.5; g.setLineDash([4, 5]); g.beginPath(); g.arc(X(p.x), Z(p.z), p.r * o.k, 0, 7); g.stroke(); g.setLineDash([]); }
@@ -57,9 +57,12 @@ export function PipMap() {
       if (lv === 4) { g.globalAlpha = 0.7; for (const p of net.base.pieces.values()) g.fillRect(X(p.x) - 1.5, Z(p.z) - 1.5, 3, 3); }
       const text = (s: string, x: number, z: number, px = 12, a = 0.95) => { g.globalAlpha = a; g.font = `700 ${px}px Iosevka, monospace`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 4; g.strokeStyle = '#020a06'; g.strokeText(s, X(x), Z(z)); g.fillText(s, X(x), Z(z)); g.strokeStyle = col; };
       for (const [s, x, z] of v.labels) text(s, x, z, lv === 4 ? 11 : Math.max(10, Math.min(14, o.k * 0.8)), lv === 4 ? 0.7 : 0.95);
-      if (lv === 4) for (const p of PLACES) text(p.name.toUpperCase(), p.x, p.z, 12);
+      // малые места подписаны мельче, а издали — только точкой: общий вид карты не превращается в кашу из слов
+      if (lv === 4) for (const p of PLACES) { if (!p.id.startsWith('s_')) text(p.name.toUpperCase(), p.x, p.z, 12); else if (o.k > 0.75) text(p.name, p.x, p.z, 11, 0.75); else { g.globalAlpha = 0.8; g.fillRect(X(p.x) - 2.5, Z(p.z) - 2.5, 5, 5); } }
       // Алтын-бунтарь с Евсеем отметили ненайденные плёнки и дневники
       if (lv === 4 && net.legends.flags.altyn_persona === 'rebel') for (const t of HIDDEN) { if (net.legends.tapes.found.includes(t.id) || net.legends.tapes.journals.includes(t.id)) continue; g.globalAlpha = 0.9; g.lineWidth = 1.5; g.strokeRect(X(t.x!) - 4, Z(t.z!) - 3, 8, 6); if (o.k > 1.6) text(t.title, t.x!, t.z! + 11 / o.k, 10, 0.8); }
+      // тайники, о которых рассказал картограф
+      if (lv === 4) for (const r of EVSEY_RUMORS) { const c = net.homes?.boughtRumors?.includes(r.id) && !net.homes.lootedStashes.includes(r.revealsStashId) && containerById(r.revealsStashId ?? ''); if (c && levelAt(c.x) === 4) { g.globalAlpha = 0.95; g.lineWidth = 2; g.beginPath(); g.moveTo(X(c.x) - 4, Z(c.z) - 4); g.lineTo(X(c.x) + 4, Z(c.z) + 4); g.moveTo(X(c.x) + 4, Z(c.z) - 4); g.lineTo(X(c.x) - 4, Z(c.z) + 4); g.stroke(); text('тайник', c.x, c.z + 12 / o.k, 10, 0.85); } }
       // сумки, машины, враги рядом, событие
       g.globalAlpha = 0.8; for (const [, x, z] of net.drops) if (levelAt(x) === lv) g.fillRect(X(x) - 2, Z(z) - 2, 4, 4);
       for (const k of net.cars.values()) if (lv === 4) { g.save(); g.translate(X(k.view.x), Z(k.view.z)); g.rotate(-k.view.yaw); g.strokeRect(-3, -5, 6, 10); g.restore(); }

@@ -25,7 +25,7 @@ export function Lobby() {
   // кто в игре и где сюжет: спрашиваем хоста раз в 5 секунд
   useEffect(() => {
     let live = true;
-    const ask = () => fetch(`${location.protocol}//${serverAddress()}/api/info?hero=${encodeURIComponent(heroId)}`).then(r => r.json()).then((i: Info) => { if (live) setInfo(i); }).catch(() => { if (live) setInfo(i => i ?? { urls: [], code: '' }); });
+    const ask = () => fetch(`${location.protocol}//${serverAddress()}/api/info?hero=${encodeURIComponent(heroId)}`).then(r => r.json()).then((i: Info) => { if (live) setInfo(i); }).catch(() => { if (live) setInfo({ urls: [], code: '' }); /* хост выключился: не показываем старый список */ });
     void ask(); const t = setInterval(ask, 5000); return () => { live = false; clearInterval(t); };
   }, [heroId]);
   const lvl = info?.level ?? 0, others = info?.players ?? [];
@@ -44,7 +44,7 @@ export function Lobby() {
             {connecting ? 'ПОДКЛЮЧЕНИЕ…' : <><span>{lvl ? 'ПРОДОЛЖИТЬ' : 'ВОЙТИ'}{info?.chapter ? <small>Глава {info.chapter}{info.stage ? ` · ${info.stage}` : ''}</small> : null}</span><kbd>Enter</kbd></>}
           </button>
           <div className="online">{!info ? 'Ищу сервер хоста…' : !info.urls.length && !info.players ? 'Сервер не найден. На ПК хоста: npm run host'
-            : others.length ? <>Сейчас в игре: {others.map(p => <span key={p.name}><i style={{ background: p.color }} />{p.name} · ур. {p.level}</span>)}</> : 'Сейчас в игре никого — вы будете первым'}</div>
+            : others.length ? <>Сейчас в игре: {others.map((p, i) => <span key={i}><i style={{ background: p.color }} />{p.name} · ур. {p.level}</span>)}</> : 'Сейчас в игре никого — вы будете первым'}</div>
           <button className="btn" onClick={() => set({ screen: 'editor', error: '' })}>Редактор жителя</button>
           <button className={`btn${side !== 'invite' ? ' on' : ''}`} onClick={() => setSide(side === 'invite' ? 'set' : 'invite')}>Настройки и управление</button>
           <button className="btn" onClick={() => setMore(!more)}>{more ? 'Скрыть' : 'Ещё: перенести жителя'}</button>
@@ -61,7 +61,7 @@ export function Lobby() {
       </div>
       <div className="panel side">
         {side === 'invite' ? <><header>ПРИГЛАСИТЬ НАПАРНИКА</header><div className="body">{info ? <Invite urls={info.urls} code={info.code} /> : <div className="invite muted">Ищу сервер хоста…</div>}</div></>
-          : <><header className="tabs"><button className={side === 'set' ? 'on' : ''} onClick={() => setSide('set')}>НАСТРОЙКИ</button><button className={side === 'keys' ? 'on' : ''} onClick={() => setSide('keys')}>УПРАВЛЕНИЕ</button><button onClick={() => setSide('invite')}>✕</button></header>
+          : <><header className="tabs"><button className={side === 'set' ? 'on' : ''} onClick={() => setSide('set')}>НАСТРОЙКИ</button><button className={side === 'keys' ? 'on' : ''} onClick={() => setSide('keys')}>УПРАВЛЕНИЕ</button><button onClick={() => setSide('invite')}>×</button></header>
             <div className="scroll">{side === 'set' ? <SettingsPanel /> : <ControlsPanel />}</div></>}
       </div>
     </div>

@@ -73,12 +73,12 @@ export function updateCarPoses(dt: number) {
   }
 }
 /** Место сидящего в мире; null — пешком */
-export interface Ride { car: CarView; i: number; pose: Pose; sit: 'drive' | 'sit' | 'stand'; /** сидит на лавке: поворот относительно машины */ face: number }
-const rise = new Map<string, number>();   // лавка в кузове: 0 — сидит, 1 — встал и целится
+export interface Ride { car: CarView; i: number; pose: Pose; sit: 'drive' | 'sit' | 'stand'; /** сидит на лавке: поворот относительно машины */ face: number; /** куда посадить таз — относительно места, в осях мира */ hip: THREE.Vector3 }
+const hipAt = new THREE.Vector3(), rise = new Map<string, number>();   // лавка в кузове: 0 — сидит, 1 — встал и целится
 export function riding(id: string, out: THREE.Vector3, aim = false): Ride | null {
   const seat = net.seatOf(id); if (!seat) return null; const [car, i] = seat, pose = poses.get(car.id); if (!pose) return null; const s = CARS[car.type].seats[i];
   let up = 0; if (s.face !== undefined) { up = rise.get(id) ?? 0; up += ((aim ? 1 : 0) - up) * 0.12; rise.set(id, up); }
-  out.set(s.x * (1 - 0.35 * up), s.y, -s.z).applyMatrix4(pose.m); return { car, i, pose, face: s.face ?? 0, sit: i === 0 ? 'drive' : s.face !== undefined && aim ? 'stand' : 'sit' };
+  out.set(s.x * (1 - 0.35 * up), s.y, -s.z).applyMatrix4(pose.m); const f = s.hip[1] - s.z; hipAt.set(-Math.sin(pose.yaw) * f, s.hip[0] - s.y, -Math.cos(pose.yaw) * f); return { car, i, pose, hip: hipAt, face: s.face ?? 0, sit: i === 0 ? 'drive' : s.face !== undefined && aim ? 'stand' : 'sit' };
 }
 
 // ——— посадка и высадка: подошёл к двери, открыл, сел (в кузов — перелез через борт); на сервере место занято сразу ———

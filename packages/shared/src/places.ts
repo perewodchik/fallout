@@ -15,6 +15,7 @@ import { L06_INTERACT } from './legends/growth.ts';
 import { MEDNOGORSK_PLACES, MEDNOGORSK_INTERACT } from './legends/mednogorsk.ts';
 import { VALLEY_LEGENDS_NPCS, HOMES_INTERACT, HOMES_DIALOGS } from './legends/homes.ts';
 import { ELEVATOR_PATH, UNION_PLACES, UNION_HUTS, UNION_PROPS, UNION_DWELLERS, UNION_INTERACT, UNION_CONTAINERS, UNION_GUARDS, UNION_DIALOGS } from './legends/union.ts';
+import { SPOTS, SPOT_PATHS, SPOT_HUTS, SPOT_BOXES, SPOT_CONTAINERS, SPOT_WILD } from './legends/spots.ts';
 import { ZAVTRA_INTERACT } from './legends/zavtra.ts';
 import { PLATEAU_INTERACT } from './legends/plateau.ts';
 import { VAULT_BOXES, VAULT_INTERACT } from './vaults/vaultsData.ts';
@@ -43,46 +44,49 @@ export const wantedFlag = (t: Town) => `wanted_${t}`;
 export interface WastePlace { id: string; name: string; sub: string; x: number; z: number; r: number; town?: Town }
 export const PLACES: WastePlace[] = [
   { id: 'hills', name: 'Солнечные Холмы', sub: 'посёлок. Отбились три дня назад', x: 461, z: 96, r: 45 },
-  { id: 'klyuch', name: 'Сухой Ключ', sub: 'деревня у пересохшего колодца', x: 330, z: 384, r: 46, town: 'klyuch' },
+  { id: 'klyuch', name: 'Сухой Ключ', sub: 'деревня у пересохшего колодца', x: 330, z: 554, r: 46, town: 'klyuch' },
   { id: 'wheel', name: 'Колесо', sub: 'логово банды Короля Покрышек', x: 330, z: 0, r: 40 },
-  { id: 'gora', name: 'Гора Мусора', sub: 'город, который сам себя собрал', x: 958, z: 60, r: 62, town: 'gora' },
-  { id: 'harbor', name: 'Тихая Гавань', sub: 'трейлерный парк. Тихо — потому что гули', x: 820, z: 330, r: 26 },
-  { id: 'zeppelin', name: 'Обломки «Буревестника»', sub: 'дирижабль «Купол-Строй»', x: 1004, z: 254, r: 34 },
-  { id: 'hmyr', name: 'Застава Хмыря', sub: 'шлагбаум. Проезд — по договорённости', x: 838, z: 46, r: 18 },
-  { id: 'hutor', name: 'Хутор Пасечника', sub: 'мёд, пчёлы и ружьё', x: 990, z: 532, r: 22, town: 'hutor' },
+  { id: 'gora', name: 'Гора Мусора', sub: 'город, который сам себя собрал', x: 1330, z: 60, r: 62, town: 'gora' },
+  { id: 'harbor', name: 'Тихая Гавань', sub: 'трейлерный парк. Тихо — потому что гули', x: 1010, z: 250, r: 26 },
+  { id: 'zeppelin', name: 'Обломки «Буревестника»', sub: 'дирижабль «Купол-Строй»', x: 1260, z: 304, r: 34 },
+  { id: 'hmyr', name: 'Застава Хмыря', sub: 'шлагбаум. Проезд — по договорённости', x: 1060, z: 46, r: 18 },
+  { id: 'hutor', name: 'Хутор Пасечника', sub: 'мёд, пчёлы и ружьё', x: 1290, z: 600, r: 22, town: 'hutor' },
   { id: 'izdelie', name: 'Посёлок «Изделие»', sub: 'воронка вокруг «Изделия № 7» и Сторожа Тишины', x: IZDELIE.cx, z: IZDELIE.cz, r: IZDELIE.r, town: 'izdelie' },
   { id: 'arsenal', name: 'Форт «Арсенал-9»', sub: 'Орден Стального Купола', x: FORT.x, z: FORT.z, r: 74, town: 'arsenal' },
   ...MEDNOGORSK_PLACES,
   ...UNION_PLACES,
-  { id: 'zavtra', name: 'Врата города «Завтра»', sub: 'Восточное плато · Выставка-2077', x: 1056, z: 150, r: 22 },
+  ...SPOTS.map(({ id, name, sub, x, z, r }) => ({ id, name, sub, x, z, r })),
+  { id: 'zavtra', name: 'Врата города «Завтра»', sub: 'Восточное плато · Выставка-2077', x: 1446, z: 350, r: 22 },
 ];
 export const placeAt = (x: number, z: number) => PLACES.find(p => Math.hypot(x - p.x, z - p.z) < p.r);
 
 /** Асфальт к поселениям (кроме шоссе №7): машина идёт по нему на полном ходу */
 export const PAVED: [number, number][][] = [
-  [[508, 40], [560, 41], [640, 43], [730, 46], [800, 48], [838, 48], [880, 56], [904, 60]],       // Восточное шоссе: мимо Изделия и заставы Хмыря к Горе Мусора
-  [[572, 430], [680, 424], [760, 440], [830, 452], [900, 470], [960, 484], [984, 496]],            // Южная дорога: к Хутору Пасечника
-  ELEVATOR_PATH,                                                                                   // к Посту «Элеватор» (СЮО)
-  [[548, 290], [500, 312], [450, 340], [412, 364], [392, 378]],                                    // Западная дорога: к Сухому Ключу
+  [[508, 40], [560, 41], [640, 43], [730, 46], [800, 48], [900, 46], [1000, 48], [1060, 48], [1130, 52], [1200, 56], [1276, 60]],   // Восточное шоссе: мимо Изделия и заставы Хмыря к Горе Мусора
+  [[604, 610], [700, 640], [800, 650], [900, 640], [1000, 626], [1100, 610], [1200, 596], [1260, 580], [1284, 564]],                // Южная дорога: к Хутору Пасечника
+  ELEVATOR_PATH,                                                                                   // к Посту № 3 «Элеватор» (СЮО)
+  [[548, 290], [500, 300], [440, 324], [414, 380], [404, 470], [400, 520], [392, 548]],            // Западная дорога: к Сухому Ключу
 ];
 /** Дороги к местам (вид, случайные события, путь машин) — ломаные, как ROAD: сначала асфальт, потом грунтовки */
 export const PATHS: [number, number][][] = [
   ...PAVED,
-  [[418, 95], [396, 98], [380, 130], [384, 220], [396, 310], [392, 378], [375, 380], [296, 382]],  // старая тропа: Холмы — Сухой Ключ и его улица
+  [[418, 95], [396, 98], [380, 130], [376, 200], [371, 264], [386, 330], [414, 380]],              // старая тропа: Холмы — радиовышка «Волна» — Западная дорога
+  [[392, 548], [375, 550], [296, 552]],                                                            // улица Сухого Ключа
   [[385, 115], [372, 60], [368, 10], [360, 0]],                                                    // к Колесу
-  [[904, 60], [1010, 60], [1032, 96], [1038, 160], [1052, 180]],                                   // улица Горы Мусора и дальше к вратам «Завтра»
-  [[766, 46], [784, 130], [776, 220], [794, 290], [811, 314]],                                     // к Тихой Гавани
-  [[794, 290], [772, 350], [768, 441]],                                                            // от Гавани на Южную дорогу
-  [[984, 496], [988, 518]],                                                                        // к Хутору
-  [[1038, 160], [1050, 230], [1030, 274]],                                                         // к дирижаблю
-  [[1030, 274], [1040, 380], [1006, 470], [984, 496]],                                             // от дирижабля к Хутору
+  [[1276, 60], [1382, 60], [1412, 110], [1424, 200], [1428, 296], [1428, 356], [1442, 380]],       // улица Горы Мусора и дальше к вратам «Завтра»
+  [[1000, 48], [990, 130], [972, 190], [984, 216], [1001, 234]],                                   // к Тихой Гавани
+  [[972, 190], [948, 280], [930, 380], [922, 450], [930, 530], [914, 590], [900, 640]],            // от Гавани мимо «Ока» на Южную дорогу
+  [[1284, 564], [1288, 586]],                                                                      // к Хутору
+  [[1428, 296], [1360, 322], [1286, 324]],                                                         // к дирижаблю
+  [[1286, 324], [1316, 420], [1304, 500], [1284, 564]],                                            // от дирижабля к Хутору
   IZDELIE_PATH,                                                                                    // к посёлку «Изделие»
-  [[296, 382], [283, 420], [300, 490], [340, 530], [374, 542]],                                    // в овраг за Сухим Ключом (Убежище 156)
-  [[583, 512], [562, 530], [547, 524]],                                                            // к Убежищу 174
-  [[595, 640], [660, 650], [716, 640]],                                                            // к Убежищу 163
-  [[830, 452], [838, 530], [850, 600], [861, 616]],                                                // к Убежищу 189
+  [[296, 552], [283, 590], [300, 660], [340, 700], [374, 712]],                                    // в овраг за Сухим Ключом (Убежище 156)
+  [[642, 700], [606, 750], [574, 786], [557, 804]],                                                // к Убежищу 174
+  [[690, 800], [760, 790], [816, 776], [856, 760]],                                                // к Убежищу 163
+  [[1100, 610], [1088, 700], [1096, 800], [1111, 886]],                                            // к Убежищу 189
   [[537, 232], [580, 240], [606, 234]],                                                            // к школе № 1
-  [[559, 356], [548, 362], [534, 366], [503, 366], [503, 384], [489, 386]],                                                            // к форту «Арсенал-9»
+  [[559, 356], [548, 362], [534, 366], [503, 366], [503, 384], [489, 386]],                        // к форту «Арсенал-9»
+  ...SPOT_PATHS,                                                                                   // к малым местам пустоши
 ];
 
 // ——— стены и постройки ———
@@ -103,25 +107,26 @@ function walls(x: number, z: number, w: number, d: number, door: Side, kind: Box
 export interface Hut { id: string; name?: string; x: number; z: number; w: number; d: number; door: Side; kind: BoxKind; h: number; /** ширина проёма */ dw?: number; town?: Town }
 export const HUTS: Hut[] = [
   // Сухой Ключ: северный ряд (двери на юг, к улице z = 112), южный ряд (двери на север), амбар
-  { id: 'k_luka', name: 'Дом Луки', x: 305, z: 370, w: 8, d: 7, door: 's', kind: 'hut', h: 3, town: 'klyuch' },
-  { id: 'k_mitrich', name: 'Дом Митрича', x: 325, z: 370, w: 8, d: 7, door: 's', kind: 'hut', h: 3, town: 'klyuch' },
-  { id: 'k_senka', name: 'Дом Сеньки', x: 345, z: 370, w: 8, d: 7, door: 's', kind: 'hut', h: 3, town: 'klyuch' },
-  { id: 'k_south1', x: 315, z: 394, w: 8, d: 7, door: 'n', kind: 'hut', h: 3, town: 'klyuch' },
-  { id: 'k_elder', name: 'Изба старосты', x: 335, z: 394, w: 10, d: 8, door: 'n', kind: 'hut', h: 3.4, town: 'klyuch' },
-  { id: 'k_south3', x: 355, z: 394, w: 8, d: 7, door: 'n', kind: 'hut', h: 3, town: 'klyuch' },
-  { id: 'k_barn', name: 'Амбар', x: 287, z: 369, w: 9, d: 8, door: 's', kind: 'hut', h: 4, town: 'klyuch' },
+  { id: 'k_luka', name: 'Дом Луки', x: 305, z: 540, w: 8, d: 7, door: 's', kind: 'hut', h: 3, town: 'klyuch' },
+  { id: 'k_mitrich', name: 'Дом Митрича', x: 325, z: 540, w: 8, d: 7, door: 's', kind: 'hut', h: 3, town: 'klyuch' },
+  { id: 'k_senka', name: 'Дом Сеньки', x: 345, z: 540, w: 8, d: 7, door: 's', kind: 'hut', h: 3, town: 'klyuch' },
+  { id: 'k_south1', x: 315, z: 564, w: 8, d: 7, door: 'n', kind: 'hut', h: 3, town: 'klyuch' },
+  { id: 'k_elder', name: 'Изба старосты', x: 335, z: 564, w: 10, d: 8, door: 'n', kind: 'hut', h: 3.4, town: 'klyuch' },
+  { id: 'k_south3', x: 355, z: 564, w: 8, d: 7, door: 'n', kind: 'hut', h: 3, town: 'klyuch' },
+  { id: 'k_barn', name: 'Амбар', x: 287, z: 539, w: 9, d: 8, door: 's', kind: 'hut', h: 4, town: 'klyuch' },
   // Гора Мусора: южнее улицы z = 60 — медпункт, бар «Шестерёнка», дом Головы
-  { id: 'g_clinic', name: 'Медпункт', x: 930, z: 76, w: 10, d: 8, door: 'n', kind: 'scrap', h: 3, town: 'gora' },
-  { id: 'g_bar', name: 'Бар «Шестерёнка»', x: 965, z: 76, w: 12, d: 9, door: 'n', kind: 'scrap', h: 3.4, town: 'gora' },
-  { id: 'g_gaika', name: 'Дом Головы', x: 992, z: 80, w: 9, d: 8, door: 'n', kind: 'scrap', h: 3.2, town: 'gora' },
+  { id: 'g_clinic', name: 'Медпункт', x: 1302, z: 76, w: 10, d: 8, door: 'n', kind: 'scrap', h: 3, town: 'gora' },
+  { id: 'g_bar', name: 'Бар «Шестерёнка»', x: 1337, z: 76, w: 12, d: 9, door: 'n', kind: 'scrap', h: 3.4, town: 'gora' },
+  { id: 'g_gaika', name: 'Дом Головы', x: 1364, z: 80, w: 9, d: 8, door: 'n', kind: 'scrap', h: 3.2, town: 'gora' },
   // дирижабль: уцелевшая гондола, вход с юга
-  { id: 'z_gondola', name: 'Гондола «Буревестника»', x: 1008, z: 262, w: 10, d: 5, door: 's', kind: 'hull', h: 3 },
+  { id: 'z_gondola', name: 'Гондола «Буревестника»', x: 1264, z: 312, w: 10, d: 5, door: 's', kind: 'hull', h: 3 },
   // хутор
-  { id: 'h_house', name: 'Изба пасечника', x: 998, z: 538, w: 8, d: 7, door: 'w', kind: 'hut', h: 3, town: 'hutor' },
+  { id: 'h_house', name: 'Изба пасечника', x: 1298, z: 606, w: 8, d: 7, door: 'w', kind: 'hut', h: 3, town: 'hutor' },
   // посёлок «Изделие» (M6.5 П1) + павильон «Медь-ТВ» + постройки Союза
   ...IZDELIE_HUTS,
   SHOW_HUT,
   ...UNION_HUTS,
+  ...SPOT_HUTS,
   ...FORT_HUTS.map(h => ({ ...h, town: 'arsenal' as Town })),
 ];
 
@@ -162,21 +167,21 @@ function scrapWall(ax: number, az: number, bx: number, bz: number, gaps: [number
 /** Колесо: прямоугольник из машин и покрышек, ворота на востоке */
 export const WHEEL = { x0: 302, x1: 358, z0: -28, z1: 28, gate: [-3, 3] as [number, number] };
 /** Гора Мусора: стены, ворота на западе и востоке, улица z = 60 */
-export const GORA = { x0: 906, x1: 1010, z0: 22, z1: 98, gate: [56, 64] as [number, number] };
+export const GORA = { x0: 1278, x1: 1382, z0: 22, z1: 98, gate: [56, 64] as [number, number] };
 /** Вышки Колеса: на площадке — стрелок (высота площадки — fly у raider_tower) */
 export const TOWERS: [number, number][] = [[352, -11], [352, 11], [307, -23]];
 /** Поля Сухого Ключа (изгородь и грядки) */
-export const FIELDS = { x0: 300, x1: 360, z0: 404, z1: 422, gate: 330 };
+export const FIELDS = { x0: 300, x1: 360, z0: 574, z1: 592, gate: 330 };
 
 export const PLACE_BOXES: Box[] = [
   ...HUTS.flatMap(h => walls(h.x, h.z, h.w, h.d, h.door, h.kind, h.h, h.dw)),
   ...FORT_PROPS,
   // ——— Сухой Ключ ———
-  B(325, 383, 1.6, 1.6, 'well', 1.0),                                           // колодец посреди улицы
-  B(352, 376.4, 3, 1, 'kiosk', 1.0),                                            // прилавок Луки
-  B(337.5, 397.2, 1.4, 0.8, 'locker', 1.1),                                     // сундук старосты
-  B(284, 366, 2.4, 1.2, 'crate', 1.2),                                           // закрома в амбаре
-  B(302, 367.6, 1.4, 0.8, 'locker', 1.1), B(322, 367.6, 1.4, 0.8, 'locker', 1.1), B(348, 367.6, 1.2, 0.8, 'locker', 1.1),
+  B(325, 553, 1.6, 1.6, 'well', 1.0),                                           // колодец посреди улицы
+  B(352, 546.4, 3, 1, 'kiosk', 1.0),                                            // прилавок Луки
+  B(337.5, 567.2, 1.4, 0.8, 'locker', 1.1),                                     // сундук старосты
+  B(284, 536, 2.4, 1.2, 'crate', 1.2),                                           // закрома в амбаре
+  B(302, 537.6, 1.4, 0.8, 'locker', 1.1), B(322, 537.6, 1.4, 0.8, 'locker', 1.1), B(348, 537.6, 1.2, 0.8, 'locker', 1.1),
   // изгородь полей: проход с севера у ворот
   B((FIELDS.x0 + FIELDS.gate - 1.5) / 2, FIELDS.z0, FIELDS.gate - 1.5 - FIELDS.x0, 0.2, 'fence', 1.1), B((FIELDS.gate + 1.5 + FIELDS.x1) / 2, FIELDS.z0, FIELDS.x1 - FIELDS.gate - 1.5, 0.2, 'fence', 1.1),
   B((FIELDS.x0 + FIELDS.x1) / 2, FIELDS.z1, FIELDS.x1 - FIELDS.x0, 0.2, 'fence', 1.1), B(FIELDS.x0, (FIELDS.z0 + FIELDS.z1) / 2, 0.2, FIELDS.z1 - FIELDS.z0, 'fence', 1.1), B(FIELDS.x1, (FIELDS.z0 + FIELDS.z1) / 2, 0.2, FIELDS.z1 - FIELDS.z0, 'fence', 1.1),
@@ -192,24 +197,24 @@ export const PLACE_BOXES: Box[] = [
   // ——— Гора Мусора ———
   ...scrapWall(GORA.x0, GORA.z0, GORA.x1, GORA.z0), ...scrapWall(GORA.x0, GORA.z1, GORA.x1, GORA.z1),
   ...scrapWall(GORA.x0, GORA.z0 + 0.3, GORA.x0, GORA.z1 - 0.3, [GORA.gate]), ...scrapWall(GORA.x1, GORA.z0 + 0.3, GORA.x1, GORA.z1 - 0.3, [GORA.gate]),
-  B(925, 52, 3, 1, 'kiosk', 1.0), B(940, 52, 3, 1, 'kiosk', 1.0), B(955, 52, 3, 1, 'kiosk', 1.0),          // Винтик, Клёпа, (Рита)
-  B(985, 32, 14, 10, 'pile', 6),                                                // сама Гора: хлам до неба
-  B(970, 40, 6, 2.4, 'container', 2.6), B(915, 34, 2.4, 6, 'container', 2.6), B(915, 88, 6, 2.4, 'container', 2.6), B(945, 90, 6, 2.4, 'container', 2.6), B(1000, 46, 2.4, 6, 'container', 2.6),
-  B(965, 77.6, 6, 0.8, 'desk', 1.1),                                            // стойка бара
-  B(934, 79.2, 1.2, 0.7, 'locker', 1.8), B(995.6, 83.2, 1, 0.8, 'safe', 1.2), B(968.6, 79.6, 1, 0.6, 'locker', 1.1),
+  B(1297, 52, 3, 1, 'kiosk', 1.0), B(1312, 52, 3, 1, 'kiosk', 1.0), B(1327, 52, 3, 1, 'kiosk', 1.0),          // Винтик, Клёпа, (Рита)
+  B(1357, 32, 14, 10, 'pile', 6),                                                // сама Гора: хлам до неба
+  B(1342, 40, 6, 2.4, 'container', 2.6), B(1287, 34, 2.4, 6, 'container', 2.6), B(1287, 88, 6, 2.4, 'container', 2.6), B(1317, 90, 6, 2.4, 'container', 2.6), B(1372, 46, 2.4, 6, 'container', 2.6),
+  B(1337, 77.6, 6, 0.8, 'desk', 1.1),                                            // стойка бара
+  B(1306, 79.2, 1.2, 0.7, 'locker', 1.8), B(1367.6, 83.2, 1, 0.8, 'safe', 1.2), B(1340.6, 79.6, 1, 0.6, 'locker', 1.1),
   // ——— Тихая Гавань ———
-  B(803, 324, 3, 7, 'trailer', 2.8), B(811, 327, 3, 7, 'trailer', 2.8), B(829, 324, 3, 7, 'trailer', 2.8), B(837, 327, 3, 7, 'trailer', 2.8), B(820, 342, 7, 3, 'trailer', 2.8),
+  B(993, 244, 3, 7, 'trailer', 2.8), B(1001, 247, 3, 7, 'trailer', 2.8), B(1019, 244, 3, 7, 'trailer', 2.8), B(1027, 247, 3, 7, 'trailer', 2.8), B(1010, 262, 7, 3, 'trailer', 2.8),
   // ——— «Буревестник» ———
-  B(996, 248, 40, 9, 'hull', 7),                                                // оболочка дирижабля (лежит на боку)
-  B(986, 264, 2.4, 6, 'container', 2.6), B(1022, 266, 6, 2.4, 'container', 2.6), B(1018, 238, 2.4, 6, 'container', 2.6),
-  B(1011, 261, 1, 0.8, 'safe', 1.2),
+  B(1252, 298, 40, 9, 'hull', 7),                                                // оболочка дирижабля (лежит на боку)
+  B(1242, 314, 2.4, 6, 'container', 2.6), B(1278, 316, 6, 2.4, 'container', 2.6), B(1274, 288, 2.4, 6, 'container', 2.6),
+  B(1267, 311, 1, 0.8, 'safe', 1.2),
   // ——— Застава Хмыря: машины поперёк дороги, проезд посередине ———
-  B(831, 41, 2.2, 5, 'wreck', 1.6), B(831, 55.5, 2.2, 5, 'wreck', 1.6), B(839, 41.5, 2, 2, 'tyres', 2.2), B(839, 54.5, 2, 2, 'tyres', 2.2),
-  B(844, 37, 4, 3, 'tent', 2.2), B(842.4, 41.6, 1.2, 1.2, 'crate', 1.0),
+  B(1053, 41, 2.2, 5, 'wreck', 1.6), B(1053, 55.5, 2.2, 5, 'wreck', 1.6), B(1061, 41.5, 2, 2, 'tyres', 2.2), B(1061, 54.5, 2, 2, 'tyres', 2.2),
+  B(1066, 37, 4, 3, 'tent', 2.2), B(1064.4, 41.6, 1.2, 1.2, 'crate', 1.0),
   // ——— Хутор ———
-  B(1000.6, 540.2, 1.2, 0.8, 'locker', 1.1),
-  ...[0, 1, 2].flatMap(i => [0, 1].map(j => B(978 + i * 3, 540 + j * 3, 0.8, 0.8, 'hive', 1.0))),
-  B(986, 530, 1, 2.6, 'kiosk', 1.0),                                            // стол с мёдом
+  B(1300.6, 608.2, 1.2, 0.8, 'locker', 1.1),
+  ...[0, 1, 2].flatMap(i => [0, 1].map(j => B(1278 + i * 3, 608 + j * 3, 0.8, 0.8, 'hive', 1.0))),
+  B(1286, 598, 1, 2.6, 'kiosk', 1.0),                                            // стол с мёдом
   // ——— Посёлок «Изделие» (M6.5 П1) ———
   ...scrapWall(IZDELIE.x0, IZDELIE.z0, IZDELIE.x1, IZDELIE.z0),
   ...scrapWall(IZDELIE.x0, IZDELIE.z1, IZDELIE.x1, IZDELIE.z1, [IZDELIE.gate]),
@@ -219,6 +224,7 @@ export const PLACE_BOXES: Box[] = [
   ...SHOW_PROPS,
   ...UNION_PROPS.filter(b => !(b.kind === 'shack' && b.x === 655.5 && b.z === 326.5)),
   ...VAULT_BOXES,
+  ...SPOT_BOXES,
 ];
 
 /** Помещения мест (путь ИИ через дверь; open — двор под открытым небом, от бури не спасает) */
@@ -240,34 +246,34 @@ export interface Dweller { id: string; name: string; x: number; z: number; yaw: 
   talk?: boolean; shop?: string; at?: [number, number]; pockets?: Record<string, number>; show?: string; gone?: string }
 export const DWELLERS: Dweller[] = [
   // Сухой Ключ
-  { id: 'agafya', name: 'Староста Агафья', x: 336.5, z: 395.4, yaw: Math.PI, town: 'klyuch', talk: true, pockets: { barn_key: 1, caps: 12 },
+  { id: 'agafya', name: 'Староста Агафья', x: 336.5, z: 565.4, yaw: Math.PI, town: 'klyuch', talk: true, pockets: { barn_key: 1, caps: 12 },
     look: L('f', 1, 'Hair_Long', '#c8c0b0', '#5a3a4a', '#d8c8a0', { mood: 'stern', height: 0.94, build: 0.4 }) },
-  { id: 'luka', name: 'Фермер Лука', x: 352, z: 375.2, yaw: 0, town: 'klyuch', shop: 'luka', at: [352, 377.6], pockets: { caps: 30, water: 1 },
+  { id: 'luka', name: 'Фермер Лука', x: 352, z: 545.2, yaw: 0, town: 'klyuch', shop: 'luka', at: [352, 547.6], pockets: { caps: 30, water: 1 },
     look: L('m', 2, 'Hair_SimpleParted', '#6a4a2a', '#6d7a3a', '#c9b28a', { mood: 'smile', beard: true, build: 0.8 }) },
-  { id: 'mitrich', name: 'Дед Митрич', x: 327.6, z: 383, yaw: -Math.PI / 2, town: 'klyuch', talk: true, pockets: { clock: 1, caps: 6 },
+  { id: 'mitrich', name: 'Дед Митрич', x: 327.6, z: 553, yaw: -Math.PI / 2, town: 'klyuch', talk: true, pockets: { clock: 1, caps: 6 },
     look: L('m', 0, 'Hair_Long', '#e8e8e8', '#4a4030', '#8a7a5a', { mood: 'smile', beard: true, height: 0.93, build: 0.3, dirt: 0.7 }) },
-  { id: 'senka', name: 'Сенька', x: 318, z: 383.5, yaw: Math.PI / 2, town: 'klyuch', talk: true, show: 'freed_senka',
+  { id: 'senka', name: 'Сенька', x: 318, z: 553.5, yaw: Math.PI / 2, town: 'klyuch', talk: true, show: 'freed_senka',
     look: L('m', 1, 'Hair_Buzzed', '#8a5a2a', '#5a5a3a', '#a8a080', { mood: 'worried', height: 0.88, build: 0.2, dirt: 0.8 }) },
   // Колесо: пленники в клетках (уходят, когда их освободили)
   { id: 'senka_cage', name: 'Сенька (в клетке)', x: 312, z: -20, yaw: Math.PI / 2, look: L('m', 1, 'Hair_Buzzed', '#8a5a2a', '#5a5a3a', '#a8a080', { mood: 'worried', height: 0.88, build: 0.2, dirt: 0.9 }), gone: 'freed_senka' },
   { id: 'rita_cage', name: 'Торговка Рита (в клетке)', x: 312, z: 20, yaw: Math.PI / 2, look: L('f', 3, 'Hair_Long', '#2a1a10', '#8a4a2a', '#e8d7b0', { mood: 'worried', build: 0.5, dirt: 0.8 }), gone: 'freed_rita' },
   // Гора Мусора
-  { id: 'vintik', name: 'Механик Винтик', x: 925, z: 50.6, yaw: 0, town: 'gora', shop: 'vintik', at: [925, 53.8], pockets: { spring: 2, ammo10: 12, caps: 25 },
+  { id: 'vintik', name: 'Механик Винтик', x: 1297, z: 50.6, yaw: 0, town: 'gora', shop: 'vintik', at: [1297, 53.8], pockets: { spring: 2, ammo10: 12, caps: 25 },
     look: L('m', 3, 'Hair_Buzzed', '#1a1008', '#3a3a3a', '#c9a227', { mood: 'stern', build: 0.6, dirt: 0.8 }) },
-  { id: 'klepa', name: 'Старьёвщица Клёпа', x: 940, z: 50.6, yaw: 0, town: 'gora', shop: 'klepa', at: [940, 53.8], pockets: { fuse: 1, copper: 2, caps: 18 },
+  { id: 'klepa', name: 'Старьёвщица Клёпа', x: 1312, z: 50.6, yaw: 0, town: 'gora', shop: 'klepa', at: [1312, 53.8], pockets: { fuse: 1, copper: 2, caps: 18 },
     look: L('f', 0, 'Hair_BuzzedFemale', '#b8322a', '#6a5a3a', '#4a8a8a', { mood: 'smile', build: 0.4 }) },
-  { id: 'rita', name: 'Торговка Рита', x: 955, z: 50.6, yaw: 0, town: 'gora', shop: 'rita', at: [955, 53.8], show: 'freed_rita',
+  { id: 'rita', name: 'Торговка Рита', x: 1327, z: 50.6, yaw: 0, town: 'gora', shop: 'rita', at: [1327, 53.8], show: 'freed_rita',
     look: L('f', 3, 'Hair_Long', '#2a1a10', '#8a4a2a', '#e8d7b0', { mood: 'smile', build: 0.5 }) },
-  { id: 'bint', name: 'Фельдшер Бинт', x: 930, z: 77.6, yaw: Math.PI, town: 'gora', shop: 'bint', at: [930, 75.6], pockets: { stim: 1, bandage: 1 },
+  { id: 'bint', name: 'Фельдшер Бинт', x: 1302, z: 77.6, yaw: Math.PI, town: 'gora', shop: 'bint', at: [1302, 75.6], pockets: { stim: 1, bandage: 1 },
     look: L('m', 1, 'Hair_SimpleParted', '#3a2a1a', '#d8d0c0', '#b8322a', { mood: 'calm', build: 0.3, dirt: 0.2 }) },
-  { id: 'lyusya', name: 'Барменша Люся', x: 965, z: 78.9, yaw: Math.PI, town: 'gora', shop: 'lyusya', at: [965, 76.2], pockets: { caps: 40, cola: 1 },
+  { id: 'lyusya', name: 'Барменша Люся', x: 1337, z: 78.9, yaw: Math.PI, town: 'gora', shop: 'lyusya', at: [1337, 76.2], pockets: { caps: 40, cola: 1 },
     look: L('f', 2, 'Hair_Long', '#d8a050', '#7a2a3a', '#e8d7b0', { mood: 'smile', build: 0.6 }) },
-  { id: 'gaika', name: 'Голова Гайка', x: 992, z: 81.4, yaw: Math.PI, town: 'gora', talk: true, pockets: { safe_key: 1, caps: 20 },
+  { id: 'gaika', name: 'Голова Гайка', x: 1364, z: 81.4, yaw: Math.PI, town: 'gora', talk: true, pockets: { safe_key: 1, caps: 20 },
     look: L('f', 4, 'Hair_BuzzedFemale', '#1a1a1a', '#2a4a5a', '#c9a227', { mood: 'stern', height: 1.04, build: 0.7, dirt: 0.3 }) },
-  { id: 'osya', name: 'Мальчишка Ося', x: 975, z: 53, yaw: Math.PI / 2, town: 'gora', talk: true,
+  { id: 'osya', name: 'Мальчишка Ося', x: 1347, z: 53, yaw: Math.PI / 2, town: 'gora', talk: true,
     look: L('m', 2, 'Hair_Buzzed', '#3a2a1a', '#6a4a3a', '#a8a080', { mood: 'smile', height: 0.82, build: 0.15, dirt: 0.9 }) },
   // Хутор
-  { id: 'efim', name: 'Пасечник Ефим', x: 987.6, z: 530, yaw: -Math.PI / 2, town: 'hutor', shop: 'efim', at: [984.6, 530], pockets: { honey: 1, caps: 15 },
+  { id: 'efim', name: 'Пасечник Ефим', x: 1287.6, z: 598, yaw: -Math.PI / 2, town: 'hutor', shop: 'efim', at: [1284.6, 598], pockets: { honey: 1, caps: 15 },
     look: L('m', 0, 'Hair_Long', '#b8a888', '#c9b28a', '#5a5040', { mood: 'calm', beard: true, build: 0.7 }) },
   // Посёлок «Изделие» (M6.5 П1), персонажи долины (П13) и Пост «Элеватор» (П15)
   ...IZDELIE_DWELLERS,
@@ -298,7 +304,7 @@ export const PLACE_INTERACT: PlaceUse[] = [
   { id: 'cage_senka', name: 'Клетка: Сенька', x: 314, z: -20, r: 1.6, hold: 3, skill: ['Взлом', 25], fallback: { hold: 8, label: 'Сбить замок прикладом', alarm: true }, stages: SURF_ST, place: true, gone: 'freed_senka' },
   { id: 'cage_rita', name: 'Клетка: торговка Рита', x: 314, z: 20, r: 1.6, hold: 3, skill: ['Взлом', 25], fallback: { hold: 8, label: 'Сбить замок прикладом', alarm: true }, stages: SURF_ST, place: true, gone: 'freed_rita' },
   // колодец желаний: бросить крышку
-  { id: 'wish_well', name: 'Бросить крышку в колодец', x: 325, z: 384.6, r: 1.4, hold: 1, stages: SURF_ST, place: true },
+  { id: 'wish_well', name: 'Бросить крышку в колодец', x: 325, z: 554.6, r: 1.4, hold: 1, stages: SURF_ST, place: true },
   // светящиеся лужи: набрать грязной воды во флягу (А1)
   ...RAD_SPOTS.filter(s => s.kind === 'puddle').map(s => ({ id: `puddle_${s.id}`, name: 'Набрать грязной воды', x: s.x, z: s.z, r: 2.2, hold: 1.2, stages: SURF_ST, place: true })),
   // почтовые ящики Солнечных Холмов и гражданские роботы (А3)
@@ -330,37 +336,38 @@ export const dwellerOf = (useId: string) => DWELLERS.find(d => useId === `pocket
 
 // ——— контейнеры: свои у каждого игрока; owner — чужое (кража на глазах — розыск), lock — навык или ключ, needs — флаг ———
 export const PLACE_CONTAINERS: Container[] = [
+  ...SPOT_CONTAINERS,
   // Сухой Ключ
-  { id: 'k_barn', name: 'Амбарные закрома', x: 284, z: 367.4, items: { stew: 4, water: 4, cloth: 6, wood: 10, caps: 30 }, owner: 'klyuch', lock: ['Взлом', 40], key: 'barn_key' },
-  { id: 'k_elder', name: 'Сундук старосты', x: 337.5, z: 396.2, items: { caps: 80, stim: 1, ammo44: 12, pins: 3 }, owner: 'klyuch', lock: ['Взлом', 30] },
-  { id: 'k_luka', name: 'Погреб Луки', x: 302, z: 368.6, items: { venison: 2, water: 3, caps: 25, glue: 1 }, owner: 'klyuch' },
-  { id: 'k_mitrich', name: 'Сундучок Митрича', x: 322, z: 368.6, items: { tube_radio: 1, cola: 2, clock: 1 }, owner: 'klyuch' },
-  { id: 'k_senka', name: 'Сундук Сеньки', x: 348, z: 368.6, items: { caps: 15, bandage: 2, pins: 2 }, owner: 'klyuch' },
+  { id: 'k_barn', name: 'Амбарные закрома', x: 284, z: 537.4, items: { stew: 4, water: 4, cloth: 6, wood: 10, caps: 30 }, owner: 'klyuch', lock: ['Взлом', 40], key: 'barn_key' },
+  { id: 'k_elder', name: 'Сундук старосты', x: 337.5, z: 566.2, items: { caps: 80, stim: 1, ammo44: 12, pins: 3 }, owner: 'klyuch', lock: ['Взлом', 30] },
+  { id: 'k_luka', name: 'Погреб Луки', x: 302, z: 538.6, items: { venison: 2, water: 3, caps: 25, glue: 1 }, owner: 'klyuch' },
+  { id: 'k_mitrich', name: 'Сундучок Митрича', x: 322, z: 538.6, items: { tube_radio: 1, cola: 2, clock: 1 }, owner: 'klyuch' },
+  { id: 'k_senka', name: 'Сундук Сеньки', x: 348, z: 538.6, items: { caps: 15, bandage: 2, pins: 2 }, owner: 'klyuch' },
   // Колесо
   { id: 'w_king', name: 'Сундук Короля Покрышек', x: 305.6, z: 8, items: { caps: 200, smg: 1, ammo10: 60, stim: 3, chem: 4 }, lock: ['Взлом', 50], key: 'king_key' },
   { id: 'w_crate1', name: 'Рейдерский ящик', x: 343, z: -4.8, items: { ammo10: 24, shell12: 8, stew: 2 } },
   { id: 'w_crate2', name: 'Ящик с хабаром', x: 328, z: 13.2, items: { caps: 40, pipe: 1, toaster: 1, cola: 1 } },
   // Гора Мусора
-  { id: 'g_vintik', name: 'Инструментальный ящик Винтика', x: 923.4, z: 50.6, items: { elec: 2, spring: 3, ammo10: 30 }, owner: 'gora' },
-  { id: 'g_klepa', name: 'Жестянка Клёпы', x: 938.4, z: 50.6, items: { caps: 40, fuse: 2, copper: 3 }, owner: 'gora' },
-  { id: 'g_clinic', name: 'Аптечный шкаф', x: 934, z: 78.4, items: { stim: 3, bandage: 4, chem: 2, radshield: 2, radaway: 1 }, owner: 'gora', lock: ['Взлом', 25] },
-  { id: 'g_bar', name: 'Касса «Шестерёнки»', x: 968.6, z: 79, items: { caps: 90, cola: 2 }, owner: 'gora' },
-  { id: 'g_safe', name: 'Сейф Головы', x: 995.6, z: 82.4, items: { caps: 150, ammo556: 30, elec: 2, stim: 2 }, owner: 'gora', lock: ['Взлом', 45], key: 'safe_key' },
-  { id: 'g_home', name: 'Шкафчик в контейнере', x: 915, z: 86.4, items: { cola: 1, stew: 1, caps: 12 }, owner: 'gora' },
-  { id: 'g_pile', name: 'Склон Горы (хлам)', x: 985, z: 38, items: { steel: 6, screw: 4, spring: 2, plastic: 3, copper: 2 } },
+  { id: 'g_vintik', name: 'Инструментальный ящик Винтика', x: 1295.4, z: 50.6, items: { elec: 2, spring: 3, ammo10: 30 }, owner: 'gora' },
+  { id: 'g_klepa', name: 'Жестянка Клёпы', x: 1310.4, z: 50.6, items: { caps: 40, fuse: 2, copper: 3 }, owner: 'gora' },
+  { id: 'g_clinic', name: 'Аптечный шкаф', x: 1306, z: 78.4, items: { stim: 3, bandage: 4, chem: 2, radshield: 2, radaway: 1 }, owner: 'gora', lock: ['Взлом', 25] },
+  { id: 'g_bar', name: 'Касса «Шестерёнки»', x: 1340.6, z: 79, items: { caps: 90, cola: 2 }, owner: 'gora' },
+  { id: 'g_safe', name: 'Сейф Головы', x: 1367.6, z: 82.4, items: { caps: 150, ammo556: 30, elec: 2, stim: 2 }, owner: 'gora', lock: ['Взлом', 45], key: 'safe_key' },
+  { id: 'g_home', name: 'Шкафчик в контейнере', x: 1287, z: 86.4, items: { cola: 1, stew: 1, caps: 12 }, owner: 'gora' },
+  { id: 'g_pile', name: 'Склон Горы (хлам)', x: 1357, z: 38, items: { steel: 6, screw: 4, spring: 2, plastic: 3, copper: 2 } },
   // Тихая Гавань
-  { id: 'h_tr1', name: 'Шкафчик в трейлере', x: 805, z: 324, items: { cola: 1, stew: 2, caps: 20 } },
-  { id: 'h_tr2', name: 'Бардачок трейлера', x: 813, z: 327, items: { ammo10: 12, pins: 2, clock: 1 } },
-  { id: 'h_tr3', name: 'Шкафчик в трейлере', x: 827, z: 324, items: { bandage: 2, rags: 2, phone: 1 } },
-  { id: 'h_rita', name: 'Тайник Риты', x: 839, z: 327, items: { caps: 120, hunting: 1, ammo308: 10, stim: 2 }, needs: 'freed_rita' },
+  { id: 'h_tr1', name: 'Шкафчик в трейлере', x: 995, z: 244, items: { cola: 1, stew: 2, caps: 20 } },
+  { id: 'h_tr2', name: 'Бардачок трейлера', x: 1003, z: 247, items: { ammo10: 12, pins: 2, clock: 1 } },
+  { id: 'h_tr3', name: 'Шкафчик в трейлере', x: 1017, z: 244, items: { bandage: 2, rags: 2, phone: 1 } },
+  { id: 'h_rita', name: 'Тайник Риты', x: 1029, z: 247, items: { caps: 120, hunting: 1, ammo308: 10, stim: 2 }, needs: 'freed_rita' },
   // «Буревестник»
-  { id: 'z_safe', name: 'Сейф с электронным замком', x: 1011, z: 261.8, items: { caps: 120, elec: 3, servo: 1, stim: 2, rifle: 1, radshield: 2, radaway: 1 }, lock: ['Наука', 35] },
-  { id: 'z_cargo1', name: 'Грузовой контейнер «Купол-Строй»', x: 987.6, z: 264, items: { steel: 8, screw: 6, servo: 1 } },
-  { id: 'z_cargo2', name: 'Грузовой контейнер «Купол-Строй»', x: 1019.6, z: 238, items: { chem: 4, glue: 2, elec: 2, stew: 3 } },
+  { id: 'z_safe', name: 'Сейф с электронным замком', x: 1267, z: 311.8, items: { caps: 120, elec: 3, servo: 1, stim: 2, rifle: 1, radshield: 2, radaway: 1 }, lock: ['Наука', 35] },
+  { id: 'z_cargo1', name: 'Грузовой контейнер «Купол-Строй»', x: 1243.6, z: 314, items: { steel: 8, screw: 6, servo: 1 } },
+  { id: 'z_cargo2', name: 'Грузовой контейнер «Купол-Строй»', x: 1275.6, z: 288, items: { chem: 4, glue: 2, elec: 2, stew: 3 } },
   // Застава Хмыря
-  { id: 'hm_crate', name: 'Ящик Хмыря', x: 842.4, z: 42.8, items: { caps: 60, ammo10: 24, sawnoff: 1, shell12: 12 } },
+  { id: 'hm_crate', name: 'Ящик Хмыря', x: 1064.4, z: 42.8, items: { caps: 60, ammo10: 24, sawnoff: 1, shell12: 12 } },
   // Хутор
-  { id: 'hu_store', name: 'Кладовая пасечника', x: 1000.6, z: 539.4, items: { honey: 4, caps: 40, ammo308: 10 }, owner: 'hutor', lock: ['Взлом', 20] },
+  { id: 'hu_store', name: 'Кладовая пасечника', x: 1300.6, z: 607.4, items: { honey: 4, caps: 40, ammo308: 10 }, owner: 'hutor', lock: ['Взлом', 20] },
   // Посёлок «Изделие» и Пост «Элеватор»
   ...IZDELIE_CONTAINERS,
   ...UNION_CONTAINERS,
@@ -369,9 +376,10 @@ export const PLACE_CONTAINERS: Container[] = [
 
 /** Гарнизоны и ополчение: группы как у зверей (Fauna WILD). town — ополчение (мирное, пока нет розыска); respawn 0 — один раз */
 export const PLACE_WILD: { id: string; type: string; at: [number, number][]; respawn: number; town?: Town }[] = [
-  { id: 'klyuch_guard', type: 'militia', at: [[296, 378.6], [377, 384], [338, 387.6]], respawn: 600, town: 'klyuch' },
-  { id: 'gora_guard', type: 'militia', at: [[909.6, 53], [909.6, 67], [1006.4, 53], [950, 64]], respawn: 600, town: 'gora' },
-  { id: 'hutor_guard', type: 'militia', at: [[982, 522]], respawn: 600, town: 'hutor' },
+  ...SPOT_WILD,
+  { id: 'klyuch_guard', type: 'militia', at: [[296, 548.6], [377, 554], [338, 557.6]], respawn: 600, town: 'klyuch' },
+  { id: 'gora_guard', type: 'militia', at: [[1281.6, 53], [1281.6, 67], [1378.4, 53], [1322, 64]], respawn: 600, town: 'gora' },
+  { id: 'hutor_guard', type: 'militia', at: [[1282, 590]], respawn: 600, town: 'hutor' },
   IZDELIE_GUARDS,
   UNION_GUARDS,
   FORT_GUARDS, PATROL_FOES,
@@ -381,13 +389,13 @@ export const PLACE_WILD: { id: string; type: string; at: [number, number][]; res
   { id: 'wheel_pipe', type: 'raiderb', at: [[316, -12], [340, 18]], respawn: 900 },
   { id: 'wheel_tower', type: 'raider_tower', at: TOWERS, respawn: 900 },
   { id: 'wheel_king', type: 'tireking', at: [[311, 0]], respawn: 0 },
-  { id: 'harbor', type: 'ghoul', at: [[815, 331], [823, 333], [819, 337], [808, 336], [832, 336]], respawn: 400 },
-  { id: 'zep_s', type: 'sentry', at: [[990, 268], [1016, 270]], respawn: 900 },
-  { id: 'zep_d', type: 'drone', at: [[1000, 272], [1012, 238]], respawn: 600 },
-  { id: 'zep_l', type: 'loader', at: [[1026, 254]], respawn: 900 },
-  { id: 'hmyr', type: 'raider', at: [[836, 44], [835, 51]], respawn: 600 },
-  { id: 'hmyr_s', type: 'raider_rifle', at: [[845, 34]], respawn: 600 },
-  { id: 'hmyr_b', type: 'raider_shot', at: [[839, 48]], respawn: 600 },
+  { id: 'harbor', type: 'ghoul', at: [[1005, 251], [1013, 253], [1009, 257], [998, 256], [1022, 256]], respawn: 400 },
+  { id: 'zep_s', type: 'sentry', at: [[1246, 318], [1272, 320]], respawn: 900 },
+  { id: 'zep_d', type: 'drone', at: [[1256, 322], [1268, 288]], respawn: 600 },
+  { id: 'zep_l', type: 'loader', at: [[1282, 304]], respawn: 900 },
+  { id: 'hmyr', type: 'raider', at: [[1058, 44], [1057, 51]], respawn: 600 },
+  { id: 'hmyr_s', type: 'raider_rifle', at: [[1067, 34]], respawn: 600 },
+  { id: 'hmyr_b', type: 'raider_shot', at: [[1061, 48]], respawn: 600 },
 ];
 /** Группы Колеса — их поднимает тревога у клеток */
 export const WHEEL_GROUPS = PLACE_WILD.filter(g => g.id.startsWith('wheel')).map(g => g.id);

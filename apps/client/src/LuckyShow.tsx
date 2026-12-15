@@ -782,9 +782,9 @@ export function LuckyShowHud() {
   };
 
   const crowdBadge =
-    show.crowdFx === 'applause' ? '👏 АПЛОДИСМЕНТЫ ЗАЛА' :
-    show.crowdFx === 'laugh' ? '😂 ФОНОГРАММА СМЕХА' :
-    show.crowdFx === 'gasp' ? '😮 ЗАЛ ЗАМЕР' :
+    show.crowdFx === 'applause' ? 'АПЛОДИСМЕНТЫ ЗАЛА' :
+    show.crowdFx === 'laugh' ? 'ФОНОГРАММА СМЕХА' :
+    show.crowdFx === 'gasp' ? 'ЗАЛ ЗАМЕР' :
     show.crowdFx === 'silence' ? '… ТИШИНА В СТУДИИ …' : '';
 
   return (
@@ -802,7 +802,7 @@ export function LuckyShowHud() {
           </div>
           <div className="lshow-scoreboard">
             <span>ТАБЛО: <b>{show.score}</b> БАЛЛОВ</span>
-            {show.timeLeft > 0 && <span className="lshow-timer">⏱ {show.timeLeft} с</span>}
+            {show.timeLeft > 0 && <span className="lshow-timer">{show.timeLeft} с</span>}
             <button
               className="lshow-cam"
               onClick={() => { setCamIdx(i => (i + 1) % CAMERAS.length); sfx('tick'); }}
@@ -815,13 +815,13 @@ export function LuckyShowHud() {
         {/* Индикаторы эффектов: заглушка чата, смена ролей, мутаторы, мокрый/сажа */}
         {(show.chatMuted || show.roleSwapped || show.mutators.length > 0 || mePart?.wet || mePart?.soot) && (
           <div className="lshow-badges">
-            {show.chatMuted && <span className="lshow-pill warn">🔇 КАБИНЫ ИЗОЛИРОВАНЫ (ЧАТ ЗАГЛУШЁН)</span>}
-            {show.roleSwapped && <span className="lshow-pill">🎭 СМЕНА РОЛЕЙ: ВЕДУЩИЙ ПУТАЕТ ИМЕНА</span>}
-            {mePart?.wet && <span className="lshow-pill info">💧 МОКРЫЙ (ИЗ ЯМЫ УНЫНИЯ)</span>}
-            {mePart?.soot && <span className="lshow-pill warn">💨 САЖА НА ЛИЦЕ (КОНФЕТТИ!)</span>}
+            {show.chatMuted && <span className="lshow-pill warn">КАБИНЫ ИЗОЛИРОВАНЫ (ЧАТ ЗАГЛУШЁН)</span>}
+            {show.roleSwapped && <span className="lshow-pill">СМЕНА РОЛЕЙ: ВЕДУЩИЙ ПУТАЕТ ИМЕНА</span>}
+            {mePart?.wet && <span className="lshow-pill info">МОКРЫЙ (ИЗ ЯМЫ УНЫНИЯ)</span>}
+            {mePart?.soot && <span className="lshow-pill warn">САЖА НА ЛИЦЕ (КОНФЕТТИ!)</span>}
             {show.mutators.map(m => (
               <span key={m.kind} className="lshow-pill mut">
-                ⚡ МУТАТОР: {m.kind === 'bighead' ? 'БОЛЬШИЕ ГОЛОВЫ' : m.kind === 'lowgrav' ? 'НИЗКАЯ ГРАВИТАЦИЯ' : 'РЭГДОЛЛ'} ({Math.ceil(m.timeLeft / 60)} м)
+                МУТАТОР: {m.kind === 'bighead' ? 'БОЛЬШИЕ ГОЛОВЫ' : m.kind === 'lowgrav' ? 'НИЗКАЯ ГРАВИТАЦИЯ' : 'РЭГДОЛЛ'} ({Math.ceil(m.timeLeft / 60)} м)
               </span>
             ))}
           </div>
@@ -843,7 +843,7 @@ export function LuckyShowHud() {
             <div className="lshow-card">
               <h3>АППАРАТНАЯ «МЕДЬ-ТВ» · ЖУРНАЛ КОНФЕРАНСЬЕ-3</h3>
               <p className="lshow-mono">{SHOW_HOST.logText}</p>
-              <p className="lshow-note">Зацепка добавлена в браслет «Пульс-3» (вкладка ДЕЛО → L02).</p>
+              <p className="lshow-note">Зацепка добавлена в браслет «Пульс-3» (вкладка ДЕЛО).</p>
             </div>
           )}
 
@@ -883,7 +883,7 @@ export function LuckyShowHud() {
                     disabled={!hasKinescope}
                     onClick={() => { sendShowCmd({ do: 'fix_tv' }); sfx('granted'); }}
                   >
-                    {hasKinescope ? '[УСТАНОВИТЬ ЛАМПУ-КИНЕСКОП]' : '[НУЖНА ЛАМПА-КИНЕСКОП ИЗ «СОЛНЦА-2»]'}
+                    {hasKinescope ? 'Установить лампу-кинескоп' : '[НУЖНА ЛАМПА-КИНЕСКОП ИЗ «СОЛНЦА-2»]'}
                   </button>
                 </>
               ) : (
@@ -912,7 +912,7 @@ export function LuckyShowHud() {
                         <span>Ваши крышки: <b>{caps}</b></span>
                         <span>Билеты: <b>{net.inv.items.lucky_ticket ?? 0}</b> наст.{hasFakeTicket ? ` + ${net.inv.items.lucky_ticket_fake} сомнит.` : ''}</span>
                       </div>
-                      {show.fameActive && <div className="lshow-ok">⭐ Знаменитость Изделия! Скидка Пыля −{show.pylDiscountPct}%.</div>}
+                      {show.fameActive && <div className="lshow-ok">Знаменитость Изделия! Скидка Пыля −{show.pylDiscountPct}%.</div>}
 
                       {show.pylOffer ? (
                         <div className="lshow-offer">
@@ -920,21 +920,21 @@ export function LuckyShowHud() {
                             <>
                               <p className="lshow-warn">[НАУКА 30] Штрихкод нарисован тушью! Это подделка Пыля!</p>
                               <button className="lshow-btn primary" onClick={() => { sendShowCmd({ do: 'buy_ticket', demandReal: true }); sfx('granted'); }}>
-                                [ПОТРЕБОВАТЬ НАСТОЯЩИЙ ЗА {show.pylOffer.price} КР.]
+                                ПОТРЕБОВАТЬ НАСТОЯЩИЙ ЗА {show.pylOffer.price} КР.
                               </button>
                             </>
                           ) : (
                             <>
                               <p className="lshow-sub">Пыль протягивает потёртый билет 2077 года за {show.pylOffer.price} крышек.</p>
                               <button className="lshow-btn" onClick={() => { sendShowCmd({ do: 'buy_ticket' }); sfx('ui'); }}>
-                                [КУПИТЬ БИЛЕТ ({show.pylOffer.price} КР.)]
+                                КУПИТЬ БИЛЕТ ({show.pylOffer.price} КР.)
                               </button>
                             </>
                           )}
                         </div>
                       ) : (
                         <button className="lshow-btn" onClick={() => { sendShowCmd({ do: 'inspect_pyl' }); sfx('ui'); }}>
-                          [ОСМОТРЕТЬ БИЛЕТ У ПЫЛЯ (60 КР.)]
+                          ОСМОТРЕТЬ БИЛЕТ У ПЫЛЯ (60 КР.)
                         </button>
                       )}
 
@@ -948,7 +948,7 @@ export function LuckyShowHud() {
                         </button>
                         {show.phase === 'lobby' && isParticipant && (
                           <button className="lshow-btn gold" onClick={() => { sendShowCmd({ do: 'start_now' }); sfx('quest'); }}>
-                            [НАЧАТЬ ЭФИР СЕЙЧАС!]
+                            НАЧАТЬ ЭФИР СЕЙЧАС!
                           </button>
                         )}
                       </div>
@@ -1031,7 +1031,7 @@ export function LuckyShowHud() {
               </div>
 
               {mePart && mePart.pitSec > 0 ? (
-                <div className="lshow-alert bad">💦 ВЫ В ЯМЕ УНЫНИЯ! Подъём по лестнице: {mePart.pitSec} с…</div>
+                <div className="lshow-alert bad">ВЫ В ЯМЕ УНЫНИЯ! Подъём по лестнице: {mePart.pitSec} с…</div>
               ) : (
                 <div className="lshow-opts">
                   {show.r1.options.map((opt, idx) => {
@@ -1057,7 +1057,7 @@ export function LuckyShowHud() {
                 <div className={`lshow-alert ${show.r1.revealed.matched ? 'ok' : 'bad'}`}>
                   {show.r1.revealed.matched
                     ? `✓ СОВПАДЕНИЕ! +100 баллов! Статистика: ${show.r1.revealed.statSummary}`
-                    : `✗ МИМО! Люк кабины открыт — падение в Яму уныния! Правда: ${show.r1.revealed.statSummary}`}
+                    : `МИМО! Люк кабины открыт — падение в Яму уныния! Правда: ${show.r1.revealed.statSummary}`}
                 </div>
               )}
             </div>
@@ -1175,7 +1175,7 @@ export function LuckyShowHud() {
                     ? 'КРУТИТСЯ…'
                     : mePart && mePart.spinsLeft > 0
                       ? `[ЗАЖАТЬ И ОТПУСТИТЬ · ОСТАЛОСЬ ${mePart.spinsLeft}]`
-                      : '[ВЫ УЖЕ КРУТИЛИ]'}
+                      : 'Вы уже крутили'}
                 </button>
                 {show.wheelLastSector && (
                   <div className="lshow-alert ok">
@@ -1205,7 +1205,7 @@ export function LuckyShowHud() {
                       <span className="lshow-door-num">{d + 1}</span>
                       <span className="lshow-door-st">
                         {isRevealed
-                          ? (show.revealedContent === 'turrets' ? '🔫 ТУРЕЛИ (ОТКРЫТА)' : '🐱 ФАЯНСОВЫЙ КОТ (ОТКРЫТА)')
+                          ? (show.revealedContent === 'turrets' ? 'ТУРЕЛИ (ОТКРЫТА)' : 'ФАЯНСОВЫЙ КОТ (ОТКРЫТА)')
                           : isAgreed
                             ? 'ВАШ ВЫБОР'
                             : 'ЗАКРЫТА'}
@@ -1225,15 +1225,15 @@ export function LuckyShowHud() {
                   </div>
                   <div className="lshow-actions">
                     <button className="lshow-btn" onClick={() => { sendShowCmd({ do: 'r4_decide', switchDoor: false }); sfx('ui'); }}>
-                      [ОСТАВИТЬ ДВЕРЬ №{show.agreedDoor + 1}]
+                      ОСТАВИТЬ ДВЕРЬ №{show.agreedDoor + 1}
                     </button>
                     <button className="lshow-btn gold" onClick={() => { sendShowCmd({ do: 'r4_decide', switchDoor: true }); sfx('granted'); }}>
-                      [ПОМЕНЯТЬ НА ДВЕРЬ №{[0, 1, 2].find(i => i !== show.agreedDoor && i !== show.revealedDoor)! + 1}]
+                      ПОМЕНЯТЬ НА ДВЕРЬ №{[0, 1, 2].find(i => i !== show.agreedDoor && i !== show.revealedDoor)! + 1}
                     </button>
                     {!isParticipant && (
                       <>
-                        <button className="lshow-btn" onClick={() => sendShowCmd({ do: 'r4_shout', shout: 'Меняй!' })}>[КРИКНУТЬ «МЕНЯЙ!»]</button>
-                        <button className="lshow-btn" onClick={() => sendShowCmd({ do: 'r4_shout', shout: 'Не меняй!' })}>[КРИКНУТЬ «НЕ МЕНЯЙ!»]</button>
+                        <button className="lshow-btn" onClick={() => sendShowCmd({ do: 'r4_shout', shout: 'Меняй!' })}>КРИКНУТЬ «МЕНЯЙ!»</button>
+                        <button className="lshow-btn" onClick={() => sendShowCmd({ do: 'r4_shout', shout: 'Не меняй!' })}>КРИКНУТЬ «НЕ МЕНЯЙ!»</button>
                       </>
                     )}
                   </div>
@@ -1242,7 +1242,7 @@ export function LuckyShowHud() {
 
               {show.phase === 'final_turrets' && (
                 <div className="lshow-alert bad">
-                  🎉🔫 «ПУТЁВКА В ВЕЧНОСТЬ»! На сцене активированы 2 студийные турели под конфетти! Выживите {show.timeLeft} с или уничтожьте их, чтобы получить приз за храбрость!
+                  «ПУТЁВКА В ВЕЧНОСТЬ»! На сцене активированы 2 студийные турели под конфетти! Выживите {show.timeLeft} с или уничтожьте их, чтобы получить приз за храбрость!
                 </div>
               )}
             </div>
@@ -1271,7 +1271,7 @@ export function LuckyShowHud() {
               <p className="lshow-ok">{show.prizes.summary}</p>
               <div className="lshow-list">
                 <b>ПОЛУЧЕНО:</b>
-                {show.prizes.items.map((it, i) => <div key={i} className="lshow-row"><span>🏆 {it}</span></div>)}
+                {show.prizes.items.map((it, i) => <div key={i} className="lshow-row"><span>{it}</span></div>)}
               </div>
               {show.prizes.betResults.length > 0 && (
                 <div className="lshow-list">
@@ -1285,7 +1285,7 @@ export function LuckyShowHud() {
                 </div>
               )}
               <button className="lshow-btn primary" onClick={() => { sendShowCmd({ do: 'finish_prizes' }); sfx('close'); }}>
-                [ЗАВЕРШИТЬ ЭФИР]
+                ЗАВЕРШИТЬ ЭФИР
               </button>
             </div>
           )}
@@ -1296,7 +1296,7 @@ export function LuckyShowHud() {
           <span>Репутация Изделия (шоу): {show.izdelieRep >= 0 ? `+${show.izdelieRep}` : show.izdelieRep}</span>
           {(show.phase === 'idle' || show.panel === 'tv' || show.panel === 'board' || show.panel === 'log') && (
             <button className="lshow-btn" onClick={() => { sendShowCmd({ do: 'close' }); sfx('close'); }}>
-              [ЗАКРЫТЬ · ESC]
+              ЗАКРЫТЬ · ESC
             </button>
           )}
         </div>

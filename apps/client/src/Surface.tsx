@@ -19,6 +19,7 @@ import { Places, isPlaceBox } from './Places';
 import { Campfires } from './Campfire';
 import { Hills } from './Hills';
 import { Wasteland } from './Wasteland';
+import { Rustford } from './Rustford';
 import { River, isPier } from './River';
 import { VaultGate, isGateRock } from './VaultGate';
 
@@ -110,7 +111,7 @@ function Props() {
       <Inst name="old_tyre" list={L.tyres} />
       <Inst name="concrete_road_barrier" list={L.barriers} />
       <Inst name="rusted_wheel_rim_01" list={L.rims} />
-      <Inst name="old_military_crate" list={[[519, -129, 0.1, 1], [480.5, -131, 1.5, 1], [430, 103, 0.8, 1]]} />
+      <Inst name="old_military_crate" list={[[532, -126, 0.1, 1], [482.6, -136, 1.5, 1], [430, 103, 0.8, 1]]} />
       <Inst name="fire_hydrant" list={L.hydrants} />
       <Inst name="utility_box_01" list={L.boxes} />
       {/* хаб: товары на прилавках, верстак, бочки-жаровни, генератор */}
@@ -119,13 +120,13 @@ function Props() {
       <Inst name="Television_01" list={[[506.3, -95, -Math.PI / 2, 1, 0.95]]} />
       <Inst name="propane_tank" list={[[506.1, -81.1, 0, 1, 0.95], [506.3, -79, 0, 0.8, 0.95]]} />
       <Inst name="metal_tool_chest" list={[[506.6, -103.2, -Math.PI / 2, 1, 0.95]]} />
-      <Inst name="tool_cart" list={[[508.6, -102, Math.PI, 1]]} />
-      <Inst name="portable_generator" list={[[508.8, -106.4, 0.6, 1], [519.5, -120.5, 0, 1]]} />
-      <Inst name="worn_metal_rack" list={[[493.2, -77.6, Math.PI / 2, 1], [508.8, -126, -Math.PI / 2, 1], [523.6, -127, -Math.PI / 2, 1]]} />
-      <Inst name="wooden_military_crate" list={[[493.4, -74.2, 1.6, 1], [493.4, -74.2, 1.5, 1, 0.46], [515.5, -128, 0, 1], [520, -128.2, 0.2, 1], [474.4, -45.5, 1, 1], [486, 92.6, 0.3, 1]]} />
-      <Inst name="barrel_03" list={[[491.5, -84, 0, 1], [508.6, -87, 1, 1], [515.2, -101.5, 0, 1], [477.6, -101, 2, 1], [470, -58, 0, 1.2], [467, 100.6, 0, 1.2], [497, 92, 0, 1.2], [502, -30, 0, 1.2]]} />
-      <Inst name="Barrel_01" list={[[491.6, -98, 0, 1], [508.4, -71.5, 0, 1], [524.2, -123, 0, 1], [479, -131.5, 0, 1]]} />
-      <Inst name="wooden_picnic_table" list={[[499.5, -122, 0, 1], [499.5, -112, Math.PI, 1]]} />
+      <Inst name="tool_cart" list={[[506.8, -101.4, Math.PI / 2, 1]]} />
+      <Inst name="portable_generator" list={[[507, -106.6, 0.6, 1], [514, -104, 0, 1]]} />
+      <Inst name="worn_metal_rack" list={[[493.2, -78.2, Math.PI / 2, 1]]} />
+      <Inst name="wooden_military_crate" list={[[493.4, -74.2, 1.6, 1], [493.4, -74.2, 1.5, 1, 0.46], [530, -128.5, 0, 1], [530, -127.4, 0.2, 1], [530, -128.3, 0.3, 1, 0.46], [474.4, -45.5, 1, 1], [486, 92.6, 0.3, 1]]} />
+      <Inst name="barrel_03" list={[[493, -93.4, 0, 1], [507.3, -90, 1, 1], [514.6, -108.8, 0, 1], [468, -97, 2, 1], [470, -58, 0, 1.2], [467, 100.6, 0, 1.2], [497, 92, 0, 1.2], [502, -30, 0, 1.2]]} />
+      <Inst name="Barrel_01" list={[[493, -98.6, 0, 1], [507, -72.6, 0, 1], [532.6, -120, 0, 1], [468, -134, 0, 1]]} />
+      <Inst name="wooden_picnic_table" list={[[502.4, -122, 0, 1], [503, -108, Math.PI, 1]]} />
       <Inst name="caged_hanging_light" list={[[500, -137, 0, 1, 3.3], [500, -143, 0, 1, 3.3]]} />
       <Inst name="Shelf_01" list={[[498, -145.6, 0, 1], [502, -145.6, 0, 1]]} />
       <Inst name="WoodenTable_03" list={[[433, 107, 0, 1.15], [486.5, 106.8, Math.PI, 1]]} />
@@ -153,7 +154,6 @@ function SBox({ b }: { b: Box }) {
   if (isPier(b)) return null;
   if (b.kind === 'bus') return <Bus b={b} />;
   if (b.kind === 'stall') return <Stall b={b} />;
-  if (b.kind === 'shack') return <Shack b={b} />;
   if (b.kind === 'board') return <Board b={b} />;
   if (b.kind === 'barrel' || (b.kind === 'crate' && Math.abs(b.d - 0.8) < 0.01)) return null;   // бочки и бетонные блоки — модели в Props
   let mat: THREE.Material = M.concrete();
@@ -162,7 +162,7 @@ function SBox({ b }: { b: Box }) {
   else if (b.kind === 'locker') mat = M.rust();
   else if (b.kind === 'pillar') mat = M.concrete();
   else if (b.kind === 'bed') mat = pbr('weathered_planks', 2, { color: '#8a7a6a' });
-  if (b.kind === 'desk' && inSaloon(b) && b.w < 2) return <Inst name="WoodenTable_03" list={[[b.x, b.z, 0, 1.1]]} />;
+  if (b.kind === 'desk' && inSaloon(b) && b.w < 2) return null;   // столы салуна — Rustford.tsx
   if (b.kind === 'desk' && !inSaloon(b)) return null;                                     // столы в домах — модели в Props
   return (
     <group position={[b.x, 0, b.z]}>
@@ -224,17 +224,6 @@ function Stall({ b }: { b: Box }) {
   );
 }
 
-function Shack({ b }: { b: Box }) {
-  const face = b.x < 500 ? 1 : -1;               // дверь — к мосту
-  return (
-    <group position={[b.x, 0, b.z]}>
-      <mesh geometry={useMemo(() => meterBox(b.w, b.h, b.d), [b])} position-y={b.h / 2} material={M.iron()} castShadow receiveShadow />
-      <mesh position={[0, b.h + 0.15, 0]} rotation-z={0.1 * face} material={M.iron()} castShadow><boxGeometry args={[b.w + 0.6, 0.06, b.d + 0.6]} /></mesh>
-      <mesh position={[face * (b.w / 2 + 0.01), 1.0, 0]} rotation-y={face * Math.PI / 2} material={dark}><planeGeometry args={[1.0, 2.0]} /></mesh>
-    </group>
-  );
-}
-
 /** Доска заказов: листки на досках */
 function Board({ b }: { b: Box }) {
   const noteTex = useMemo(() => textTexture(['ЗАКАЗЫ'], 512, 128, { font: '700 72px Oswald, Bahnschrift, Arial Narrow, sans-serif', color: '#2a1a0a', bg: '#d8c9a0' }), []);
@@ -274,14 +263,6 @@ function Bridge() {
         const gz = s < 0 ? BARGES[0].gz : BARGES[1].gz;
         return [[-66, gz + 2], [gz - 2, RIVER.z0 + 4]].map(([z0, z1], k) => <mesh key={`${x}${k}`} position={[x + s * 0.05, 0.55, (z0 + z1) / 2]} material={M.rust()}><boxGeometry args={[0.08, 0.08, Math.abs(z1 - z0)]} /></mesh>);
       })}
-      {BARGES.map((bg, i) => (
-        <group key={i}>
-          <mesh geometry={useMemo(() => meterBox(bg.x1 - bg.x0, 0.4, bg.z1 - bg.z0), [bg])} position={[(bg.x0 + bg.x1) / 2, -0.2, (bg.z0 + bg.z1) / 2]} material={M.plate()} receiveShadow />
-          <mesh position={[(bg.x0 + bg.x1) / 2, -1.3, (bg.z0 + bg.z1) / 2]} material={M.rust()} castShadow><boxGeometry args={[bg.x1 - bg.x0 + 0.3, 1.8, bg.z1 - bg.z0 + 0.3]} /></mesh>
-          {/* трап к мосту */}
-          <mesh position={[i ? (DECK.x1 + bg.x0) / 2 : (bg.x1 + DECK.x0) / 2, -0.05, bg.gz]} material={M.planks()} receiveShadow><boxGeometry args={[i ? bg.x0 - DECK.x1 : DECK.x0 - bg.x1, 0.12, 4]} /></mesh>
-        </group>
-      ))}
       {/* салун «Ржавый Якорь»: крыша и вывеска */}
       <mesh position={[500, 3.35, (SALOON.z0 + SALOON.z1) / 2]} material={M.iron()} castShadow receiveShadow><boxGeometry args={[SALOON.x1 - SALOON.x0 + 0.8, 0.12, SALOON.z1 - SALOON.z0 + 0.8]} /></mesh>
       <Sign text="«РЖАВЫЙ ЯКОРЬ»" sub="салун · ночлег · «Девятка»" pos={[500, 4.0, SALOON.z1 + 0.45]} w={6} />
@@ -293,11 +274,6 @@ function Bridge() {
       <Sign text="БАКАЛЕЯ · ТИМОФЕЙ" pos={[492.6, 3.0, -90]} rot={Math.PI / 2} w={2.6} />
       <Sign text="ХИМИЯ · БАБКА ФАЯ" pos={[507.4, 3.0, -80]} rot={-Math.PI / 2} w={2.6} />
       <Sign text="ХЛАМ · ЖОРА" pos={[507.4, 3.0, -94]} rot={-Math.PI / 2} w={2.6} />
-      <Sign text="ВЕРСТАК" pos={[507.6, 2.2, -104]} rot={-Math.PI / 2} w={1.8} />
-      <Sign text="ШЕРИФ" pos={[484.1, 2.4, -104.5]} rot={Math.PI / 2} w={1.8} />
-      <Sign text="НОЧЛЕЖКА" pos={[484.6, 2.4, -124]} rot={Math.PI / 2} w={1.8} />
-      <Sign text="МЭРИЯ" pos={[518.9, 2.4, -103]} rot={-Math.PI / 2} w={1.8} />
-      <Sign text="СКЛАД" pos={[515.4, 2.4, -126]} rot={-Math.PI / 2} w={1.8} />
     </group>
   );
 }
@@ -316,10 +292,26 @@ function CaveMouth() {
   return (
     <group>
       <VaultGate />
-      <Sign text="СОЛНЕЧНЫЕ ХОЛМЫ ←" sub="шоссе №7 · Ржавый Брод ↑ 2 км" pos={[514, 2.6, 128]} rot={-0.3} w={4} color="#1b3a73" bg="#e2d6b4" />
+      <RoadSign />
       <Billboard />
     </group>
   );
+}
+/** Указатель у обочины: щит на двух трубах. Надпись с двух сторон: идущему от пещеры посёлок слева, едущему из Брода — справа */
+function RoadSign() {
+  const maps = useMemo(() => [false, true].map(back => {
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 420; const g = c.getContext('2d')!; g.fillStyle = '#e2d6b4'; g.fillRect(0, 0, 1024, 420); g.strokeStyle = '#1b3a73'; g.lineWidth = 12; g.strokeRect(14, 14, 996, 392); g.fillStyle = '#1b3a73'; g.textBaseline = 'middle';
+    const arrow = (x: number, y: number, a: number) => { g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.moveTo(58, 0); g.lineTo(6, -44); g.lineTo(6, -15); g.lineTo(-52, -15); g.lineTo(-52, 15); g.lineTo(6, 15); g.lineTo(6, 44); g.closePath(); g.fill(); g.restore(); };
+    const font = (px: number) => { g.font = `700 ${px}px Oswald, Bahnschrift, Arial Narrow, sans-serif`; };
+    font(84); g.fillText('СОЛНЕЧНЫЕ ХОЛМЫ', back ? 52 : 178, 122, 780); arrow(back ? 918 : 100, 120, back ? 0 : Math.PI); g.fillRect(40, 208, 944, 6);
+    font(64); g.fillText(back ? 'УБЕЖИЩЕ 67 · 100 м' : 'РЖАВЫЙ БРОД · шоссе № 7', back ? 52 : 178, 306, 780); arrow(back ? 918 : 100, 304, -Math.PI / 2);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+  }), []);
+  return <group position={[523, terrainAt(523, 127), 127]} rotation-y={-0.25}>
+    {[-1.3, 1.3].map(x => <mesh key={x} position={[x, 1.4, 0]} material={M.rust()} castShadow><cylinderGeometry args={[0.06, 0.06, 2.9, 10]} /></mesh>)}
+    <mesh position={[0, 2.35, 0]} material={M.rust()} castShadow><boxGeometry args={[3.5, 1.46, 0.14]} /></mesh>
+    {maps.map((map, i) => <mesh key={i} position={[0, 2.35, i ? -0.08 : 0.08]} rotation-y={i ? Math.PI : 0}><planeGeometry args={[3.4, 1.39]} /><meshStandardMaterial map={map} roughness={0.8} /></mesh>)}
+  </group>;
 }
 function Billboard() {
   const map = useMemo(() => textTexture(['ВАШ ДОМ ПОД КУПОЛОМ!', '«Купол-Строй» — места ещё есть* · *мест нет'], 1024, 448, { font: '700 84px Oswald, Bahnschrift, Arial Narrow, sans-serif', small: '500 40px Roboto Condensed, Segoe UI, sans-serif', color: '#1b3a73', bg: '#e8c47a', frame: true }), []);
@@ -496,7 +488,7 @@ function RadSpots() {
         </mesh>
       ))}
       {/* ядро реактора «Буревестника»: слабое зелёное свечение в гондоле */}
-      <mesh position={[1008, 0.05, 261]} rotation-x={-Math.PI / 2} material={puddleMat} raycast={() => null}><planeGeometry args={[5.5, 5.5]} /></mesh>
+      <mesh position={[1264, 0.05, 311]} rotation-x={-Math.PI / 2} material={puddleMat} raycast={() => null}><planeGeometry args={[5.5, 5.5]} /></mesh>
     </group>
   );
 }
@@ -632,7 +624,7 @@ export function Surface() {
       <SurfaceBoxes />
       <Places />
       <Houses /><Hills />
-      <Bridge />
+      <Bridge /><Rustford />
       <CaveMouth />
       <Props />
       <RadSpots />

@@ -802,7 +802,7 @@ export class VaultsController {
     const yura = DWELLERS.find(d => d.id === 'v156_ogarkov')!, at = dwellerPosAt(yura, this.room.worldTime);
     const dlg = this.room.mission?.dlg;
     const busy = !!dlg && dlg.npc === 'v156_ogarkov' && dlg.speaker !== p.id;
-    const away = this.v156YuraAway > this.v156T || Math.hypot(at.x - 1145.2, at.z - 9) > 4;
+    const away = this.v156YuraAway > this.v156T || Math.hypot(at.x - 1555.2, at.z - 9) > 4;
     if (!busy && !away) { this.deny(p, 'vault_156_toggle', 'Юра хлопает вас по руке: «Эй! Это мой пульт!» Нужно, чтобы кто-то его отвлёк.'); return; }
     this.v156SwitchRadio(p);
   }

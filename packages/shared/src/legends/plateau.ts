@@ -62,9 +62,9 @@ export const PLATEAU = {
   arriveSewer: [108, 346] as [number, number],
   arriveRail: [-230, 304] as [number, number],
   /** Где возвращаются в долину (у ворот Выставки на востоке долины) */
-  surfSerp: [1064.5, 150] as [number, number],
-  surfSewer: [1060.5, 160.5] as [number, number],
-  surfRail: [1047.5, 138.5] as [number, number],
+  surfSerp: [1454.5, 350] as [number, number],
+  surfSewer: [1450.5, 360.5] as [number, number],
+  surfRail: [1437.5, 338.5] as [number, number],
 };
 /** Местные → мировые координаты */
 export const pw = (x: number, z: number): [number, number] => [PLATEAU_X0 + x, z];
@@ -283,12 +283,12 @@ export const PLATEAU_INTERACT: Interactable[] = [
 const R = (x: number, y: number, z: number): [number, number, number] => [x, y, z];
 const serpIn = pw(...P.arriveSerp), sewerIn = pw(...P.arriveSewer), railIn = pw(...P.arriveRail);
 export const PLATEAU_RIDES: Record<string, Ride> = {
-  zp_up: { in: 3.2, out: 2.2, from: [R(1068.5, 0.4, 150), R(1074, 2.5, 148)], to: [R(serpIn[0] - 22, 0, serpIn[1] + 4), R(serpIn[0] - 10, 0, serpIn[1] + 1), R(serpIn[0], 0, serpIn[1])], pose: 'walk', label: 'Серпантин на Восточное плато' },
-  zp_down: { in: 3.2, out: 2.2, from: [R(pw(-336, 0)[0], 0, 291), R(pw(-346, 0)[0], -2, 292)], to: [R(1074, 2.5, 148), R(1069, 0.4, 150), R(P.surfSerp[0], 0, P.surfSerp[1])], pose: 'walk', label: 'Серпантин вниз, в долину' },
-  zp_sewer_in: { in: 2.6, out: 1.4, from: [R(1060.5, -0.6, 160.8), R(1060.5, -1.6, 161)], to: [R(sewerIn[0] + 3.5, 0.6, sewerIn[1] - 4), R(sewerIn[0] + 1, 0, sewerIn[1] - 1.2), R(sewerIn[0], 0, sewerIn[1])], pose: 'crawl', pose2: 'walk', label: 'Канализация Гранд-Сити → Котлован' },
-  zp_sewer_out: { in: 2.6, out: 1.4, from: [R(pw(P.pipe[0] - 2.4, 0)[0], 0.4, P.pipe[1]), R(pw(P.pipe[0], 0)[0], 0.6, P.pipe[1])], to: [R(1060.5, -1.4, 161), R(1060.5, 0, 160.6), R(P.surfSewer[0], 0, P.surfSewer[1])], pose: 'crawl', pose2: 'walk', label: 'Коллектор → канализация, в долину' },
-  zp_rail_up: { in: 3.6, out: 1.6, from: [R(1047.5, 0, 136)], to: [R(railIn[0], 0, railIn[1] + 5), R(railIn[0], 0, railIn[1] + 2), R(railIn[0], 0, railIn[1])], pose: 'stand', pose2: 'walk', face: Math.PI, label: 'Монорельс «Стрела» до станции «Выставка»' },
-  zp_rail_down: { in: 3.6, out: 1.6, from: [R(pw(-246, 0)[0], 0, 310)], to: [R(1047.5, 0, 136), R(1047.5, 0, 137.5), R(P.surfRail[0], 0, P.surfRail[1])], pose: 'stand', pose2: 'walk', face: 0, label: 'Монорельс «Стрела» в долину' },
+  zp_up: { in: 3.2, out: 2.2, from: [R(1458.5, 0.4, 350), R(1464, 2.5, 348)], to: [R(serpIn[0] - 22, 0, serpIn[1] + 4), R(serpIn[0] - 10, 0, serpIn[1] + 1), R(serpIn[0], 0, serpIn[1])], pose: 'walk', label: 'Серпантин на Восточное плато' },
+  zp_down: { in: 3.2, out: 2.2, from: [R(pw(-336, 0)[0], 0, 291), R(pw(-346, 0)[0], -2, 292)], to: [R(1464, 2.5, 348), R(1459, 0.4, 350), R(P.surfSerp[0], 0, P.surfSerp[1])], pose: 'walk', label: 'Серпантин вниз, в долину' },
+  zp_sewer_in: { in: 2.6, out: 1.4, from: [R(1450.5, -0.6, 360.8), R(1450.5, -1.6, 361)], to: [R(sewerIn[0] + 3.5, 0.6, sewerIn[1] - 4), R(sewerIn[0] + 1, 0, sewerIn[1] - 1.2), R(sewerIn[0], 0, sewerIn[1])], pose: 'crawl', pose2: 'walk', label: 'Канализация Гранд-Сити → Котлован' },
+  zp_sewer_out: { in: 2.6, out: 1.4, from: [R(pw(P.pipe[0] - 2.4, 0)[0], 0.4, P.pipe[1]), R(pw(P.pipe[0], 0)[0], 0.6, P.pipe[1])], to: [R(1450.5, -1.4, 361), R(1450.5, 0, 360.6), R(P.surfSewer[0], 0, P.surfSewer[1])], pose: 'crawl', pose2: 'walk', label: 'Коллектор → канализация, в долину' },
+  zp_rail_up: { in: 3.6, out: 1.6, from: [R(1437.5, 0, 336)], to: [R(railIn[0], 0, railIn[1] + 5), R(railIn[0], 0, railIn[1] + 2), R(railIn[0], 0, railIn[1])], pose: 'stand', pose2: 'walk', face: Math.PI, label: 'Монорельс «Стрела» до станции «Выставка»' },
+  zp_rail_down: { in: 3.6, out: 1.6, from: [R(pw(-246, 0)[0], 0, 310)], to: [R(1437.5, 0, 336), R(1437.5, 0, 337.5), R(P.surfRail[0], 0, P.surfRail[1])], pose: 'stand', pose2: 'walk', face: 0, label: 'Монорельс «Стрела» в долину' },
   zp_turn_in: { in: 1.6, out: 1.4, from: [R(pw(0, 0)[0], 0, 233.5), R(pw(0, 0)[0], 0, 230)], to: [R(pw(0, 0)[0], 0, 228), R(pw(0, 0)[0], 0, 225), R(pw(0, 0)[0], 0, 222)], pose: 'walk', label: 'Турникет Арки «Завтра»' },
   zp_turn_out: { in: 1.6, out: 1.4, from: [R(pw(0, 0)[0], 0, 226.5), R(pw(0, 0)[0], 0, 230)], to: [R(pw(0, 0)[0], 0, 232), R(pw(0, 0)[0], 0, 235), R(pw(0, 0)[0], 0, 238)], pose: 'walk', label: 'Турникет Арки на выход' },
 };

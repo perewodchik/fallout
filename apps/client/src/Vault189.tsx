@@ -1,4 +1,4 @@
-// Убежище 189 «Чёт-Нечет» (уровень 7, x 1350–1500): вид. Столкновения, помещения, точки E и жители — packages/shared/src/vaults/v189.ts.
+// Убежище 189 «Чёт-Нечет» (уровень 7, x 1760–1910): вид. Столкновения, помещения, точки E и жители — packages/shared/src/vaults/v189.ts.
 // Ярус 1 (север, z < −30): ломбард с лестницей с улицы, касса и рамка «банкомётов», холл с рулеткой ключей, бар «Последняя ставка», номера.
 // Ярус 2 (z −30…30): тамбур метро, Зал Жребия с Автоматом Судьбы и амфитеатром, крылья мастей, мастерская, хранилище, архив, кухня, ипподром.
 // Ярус 3 (юг, z > 30): прорубленный ход, наполовину залитый бетоном реактор, кабинет куратора за бетонной пробкой.
@@ -27,25 +27,25 @@ const room = (r: Room189, m: Mat): Rect => [r.x0, r.x1, r.side === 'n' ? r.z : r
 const floorOf = (id: string): Mat => id === 'shop' || id === 'vault' ? 'floorTech' : id === 'kitchen' ? 'checker' : id === 'races' ? 'concrete' : id.startsWith('p') ? 'wine' : 'wood';
 const RECTS: Rect[] = [
   // ярус 1
-  [1352, 1360, -52, -44, 'wood'], [1360, 1372, -52, -44, 'tile'], [1372, 1398, -58, -38, 'wine'], [1374.4, 1379.6, -62, -58, 'concrete'], [1398, 1414, -56, -40, 'wood'],
-  [1414, 1440, HOTEL_CZ - 2, HOTEL_CZ + 2, 'wine'], ...ROOMS189_1.map(r => room(r, 'wine')),
+  [1762, 1770, -52, -44, 'wood'], [1770, 1782, -52, -44, 'tile'], [1782, 1808, -58, -38, 'wine'], [1784.4, 1789.6, -62, -58, 'concrete'], [1808, 1824, -56, -40, 'wood'],
+  [1824, 1850, HOTEL_CZ - 2, HOTEL_CZ + 2, 'wine'], ...ROOMS189_1.map(r => room(r, 'wine')),
   // ярус 2
-  [1352, 1362, -5, 5, 'concrete'], [1362, 1394, -16, 16, 'checker'], [1394, 1474, -2, 2, 'tile'], ...ROOMS189_2.map(r => room(r, floorOf(r.id))),
+  [1762, 1772, -5, 5, 'concrete'], [1772, 1804, -16, 16, 'checker'], [1804, 1884, -2, 2, 'tile'], ...ROOMS189_2.map(r => room(r, floorOf(r.id))),
   // ярус 3
-  [1404, 1466, 35, 39, 'concrete'], [1430, 1466, 39, 58, 'floorTech'], [1466, 1478, 44, 54, 'concrete'],
+  [1814, 1876, 35, 39, 'concrete'], [1840, 1876, 39, 58, 'floorTech'], [1876, 1888, 44, 54, 'concrete'],
 ];
 /** Проёмы: x, z, ширина, вдоль чего стена */
 const DOORS: [number, number, number, 'x' | 'z'][] = [
-  [1360, -48, 3.2, 'z'], [1372, -48, 3, 'z'], [1377, -58, 4.6, 'x'], [1398, -48, 3, 'z'], [1414, -48, 2, 'z'],
+  [1770, -48, 3.2, 'z'], [1782, -48, 3, 'z'], [1787, -58, 4.6, 'x'], [1808, -48, 3, 'z'], [1824, -48, 2, 'z'],
   ...ROOMS189_1.map(r => [r.door, r.side === 'n' ? r.cz - 2 : r.cz + 2, r.wide ?? 1.8, 'x'] as [number, number, number, 'x']),
-  [1362, 0, 3, 'z'], [1394, 0, 3, 'z'],
+  [1772, 0, 3, 'z'], [1804, 0, 3, 'z'],
   ...ROOMS189_2.map(r => [r.door, r.side === 'n' ? -2 : 2, r.wide ?? 1.8, 'x'] as [number, number, number, 'x']),
-  [1448, 39, 4, 'x'],
+  [1858, 39, 4, 'x'],
 ];
 /** Плафоны под потолком; свет — lights.tsx LEVELS[7.x] */
-const TUBES: [number, number][] = [[1356, -48], [1366, -48], [1385, -45], [1385, -51], [1406, -48], [1427, -48], ...ROOMS189_1.map(r => [r.door, (r.z + r.cz) / 2] as [number, number]),
-  [1357, 0], [1370, -8], [1386, -8], [1370, 8], [1386, 8], ...[1404, 1424, 1444, 1464].map(x => [x, 0] as [number, number]), ...ROOMS189_2.map(r => [r.door, (r.z + Math.sign(r.z) * 2) / 2] as [number, number]),
-  [1420, 37], [1440, 37], [1440, 46], [1456, 46], [1472, 49]];
+const TUBES: [number, number][] = [[1766, -48], [1776, -48], [1795, -45], [1795, -51], [1816, -48], [1837, -48], ...ROOMS189_1.map(r => [r.door, (r.z + r.cz) / 2] as [number, number]),
+  [1767, 0], [1780, -8], [1796, -8], [1780, 8], [1796, 8], ...[1814, 1834, 1854, 1874].map(x => [x, 0] as [number, number]), ...ROOMS189_2.map(r => [r.door, (r.z + Math.sign(r.z) * 2) / 2] as [number, number]),
+  [1830, 37], [1850, 37], [1850, 46], [1866, 46], [1882, 49]];
 
 const ceilOver = (b: Box) => { const X = b.w >= b.d, o = 0.7; return Math.max(ceil189(b.x + (X ? 0 : o), b.z + (X ? o : 0)), ceil189(b.x - (X ? 0 : o), b.z - (X ? o : 0))); };
 
@@ -74,7 +74,7 @@ function furniture(b: Build, f: Box) {
 }
 
 function make189(b: Build) {
-  for (const w of wallsIn(w => w.x >= 1350 && w.x < 1500)) wall(b, w, V189.tier(w.z) === 3 ? CONC : { ...S189, h: ceilOver(w) });
+  for (const w of wallsIn(w => w.x >= 1760 && w.x < 1910)) wall(b, w, V189.tier(w.z) === 3 ? CONC : { ...S189, h: ceilOver(w) });
   for (const [x, z, w, axis] of DOORS) doorway(b, x, z, w, axis, V189.tier(z) === 3 ? CONC : { ...S189, h: Math.max(ceil189(x + 0.6, z + 0.6), ceil189(x - 0.6, z - 0.6)) });
   for (const [x0, x1, z0, z1, m] of RECTS) {
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, h = ceil189(cx, cz);
@@ -89,29 +89,29 @@ function make189(b: Build) {
 function decor(b: Build) {
   const P = (m: Mat, x: number, y: number, z: number, w: number, h: number, d: number, rot?: V3) => b.box(m, x, y, z, w, h, d, rot);
   // лестница с улицы в ломбарде и лестничная клетка вниз из холла
-  for (let i = 0; i < 8; i++) P('steel', 1353.2, 0.12 + i * 0.3, -48 - 2.4 + i * 0.01, 1.4, 0.06, 0.3);
-  for (let i = 0; i < 6; i++) P('steel', 1377, 0.02 - i * 0.22, -59 - i * 0.4, 4, 0.06, 0.4); P('black', 1377, -0.6, -61, 4.6, 0.05, 2);
+  for (let i = 0; i < 8; i++) P('steel', 1763.2, 0.12 + i * 0.3, -48 - 2.4 + i * 0.01, 1.4, 0.06, 0.3);
+  for (let i = 0; i < 6; i++) P('steel', 1787, 0.02 - i * 0.22, -59 - i * 0.4, 4, 0.06, 0.4); P('black', 1787, -0.6, -61, 4.6, 0.05, 2);
   // касса: решётка, табличка курса
-  for (let k = 0; k < 10; k++) P('gold', 1367.8 + k * 0.36, 1.7, -50.6, 0.03, 1.2, 0.03);
+  for (let k = 0; k < 10; k++) P('gold', 1777.8 + k * 0.36, 1.7, -50.6, 0.03, 1.2, 0.03);
   // холл: ковёр с ромбом, рулетка (диск на столе), фишки
-  P('felt', 1385, 0.006, -48, 10, 0.012, 6); P('gold', 1385, 0.008, -48, 3, 0.012, 3, [0, Math.PI / 4, 0]);
-  b.cyl('wood', 1385, 1.0, -53.6, 0.75, 0.08, undefined, 0.8, 37); b.cyl('red', 1385, 1.05, -53.6, 0.6, 0.02, undefined, 0.6, 37); b.cyl('gold', 1385, 1.12, -53.6, 0.06, 0.14);
-  for (let k = 0; k < 6; k++) b.cyl(['red', 'black', 'gold', 'cream'][k % 4] as Mat, 1383 + k * 0.35, 1.1 + (k % 3) * 0.025, -40.4, 0.07, 0.025, undefined, 0.07, 12);
+  P('felt', 1795, 0.006, -48, 10, 0.012, 6); P('gold', 1795, 0.008, -48, 3, 0.012, 3, [0, Math.PI / 4, 0]);
+  b.cyl('wood', 1795, 1.0, -53.6, 0.75, 0.08, undefined, 0.8, 37); b.cyl('red', 1795, 1.05, -53.6, 0.6, 0.02, undefined, 0.6, 37); b.cyl('gold', 1795, 1.12, -53.6, 0.06, 0.14);
+  for (let k = 0; k < 6; k++) b.cyl(['red', 'black', 'gold', 'cream'][k % 4] as Mat, 1793 + k * 0.35, 1.1 + (k % 3) * 0.025, -40.4, 0.07, 0.025, undefined, 0.07, 12);
   // бар: бутылки на полках, табурет-грибки у стойки
-  for (let k = 0; k < 22; k++) b.cyl((['glass', 'amber', 'green', 'cold'] as Mat[])[k % 4], 1402.4 + (k % 11) * 0.7, 1.2 + Math.floor(k / 11) * 0.7, -55.35, 0.06, 0.32, undefined, 0.06, 8);
-  for (let k = 0; k < 6; k++) { b.cyl('rib', 1402.6 + k * 1.3, 0.35, -52.1, 0.04, 0.7); b.cyl('wine', 1402.6 + k * 1.3, 0.72, -52.1, 0.22, 0.06, undefined, 0.22, 14); }
+  for (let k = 0; k < 22; k++) b.cyl((['glass', 'amber', 'green', 'cold'] as Mat[])[k % 4], 1812.4 + (k % 11) * 0.7, 1.2 + Math.floor(k / 11) * 0.7, -55.35, 0.06, 0.32, undefined, 0.06, 8);
+  for (let k = 0; k < 6; k++) { b.cyl('rib', 1812.6 + k * 1.3, 0.35, -52.1, 0.04, 0.7); b.cyl('wine', 1812.6 + k * 1.3, 0.72, -52.1, 0.22, 0.06, undefined, 0.22, 14); }
   // Зал Жребия: вымпелы четырёх мастей над амфитеатром, ковровая дорожка к Автомату
   const SUITS: Mat[] = ['black', 'red', 'orange', 'green'];
-  SUITS.forEach((m, i) => { P(m, 1365 + i * 8.5, 5.6, 15.6, 1.4, 2.2, 0.04); P('gold', 1365 + i * 8.5, 6.75, 15.6, 1.6, 0.06, 0.06); });
-  P('wine', 1378, 0.007, 3, 3, 0.014, 12); P('gold', 1378, 0.009, -6, 6, 0.014, 0.1);
+  SUITS.forEach((m, i) => { P(m, 1775 + i * 8.5, 5.6, 15.6, 1.4, 2.2, 0.04); P('gold', 1775 + i * 8.5, 6.75, 15.6, 1.6, 0.06, 0.06); });
+  P('wine', 1788, 0.007, 3, 3, 0.014, 12); P('gold', 1788, 0.009, -6, 6, 0.014, 0.1);
   // ипподром: дорожка с разметкой, кормушка, пять «стойл»
-  P('sand', 1422, 0.01, 11.5, 19.4, 0.02, 7.6); for (let k = 1; k < 6; k++) P('cream', 1422, 0.022, 7.7 + k * 1.3, 19.4, 0.004, 0.04); P('gold', 1413, 0.024, 11.5, 0.12, 0.004, 7.6);
+  P('sand', 1832, 0.01, 11.5, 19.4, 0.02, 7.6); for (let k = 1; k < 6; k++) P('cream', 1832, 0.022, 7.7 + k * 1.3, 19.4, 0.004, 0.04); P('gold', 1823, 0.024, 11.5, 0.12, 0.004, 7.6);
   // крыло Треф: сырость (тёмные пятна) и тазик под капелью
-  for (const [x, z] of [[1432, -10.9], [1437, -10.9], [1440, 9.9]]) P('dark', x, 2.6, z, 1.6, 1.2, 0.01);
-  b.cyl('steel', 1435, 0.08, -7.4, 0.3, 0.16, undefined, 0.25, 14);
+  for (const [x, z] of [[1842, -10.9], [1847, -10.9], [1850, 9.9]]) P('dark', x, 2.6, z, 1.6, 1.2, 0.01);
+  b.cyl('steel', 1845, 0.08, -7.4, 0.3, 0.16, undefined, 0.25, 14);
   // бетонный ярус: лужи, кабели из бетона
-  for (const [x, z, w] of [[1415, 37, 3], [1440, 51, 2], [1462, 50, 1.6]]) P('glass', x, 0.004, z, w, 0.01, w * 0.6);
-  b.pipe('rust', 1430.5, 40, 1430.5, 57, 3.2, 0.1); b.pipe('black', 1404.5, 36, 1465.5, 36, 3.4, 0.05, false);
+  for (const [x, z, w] of [[1825, 37, 3], [1850, 51, 2], [1872, 50, 1.6]]) P('glass', x, 0.004, z, w, 0.01, w * 0.6);
+  b.pipe('rust', 1840.5, 40, 1840.5, 57, 3.2, 0.1); b.pipe('black', 1814.5, 36, 1875.5, 36, 3.4, 0.05, false);
 }
 
 /** Автомат Судьбы: корпус с латунью, барабан с четырьмя секторами мастей крутится; увезён — пустой постамент */
@@ -145,7 +145,7 @@ function DrawBoard() {
     c.font = `500 46px ${FONT}`; c.fillStyle = '#f0e6cc'; c.fillText(last ? `ЖРЕБИЙ ДНЯ ${last.day}: ${name[last.suit]}` : 'ЖРЕБИЙ — В 08:00', 512, 170);
     c.font = `400 34px ${FONT}`; c.fillStyle = '#9fd8b8'; c.fillText(last ? last.decree.toUpperCase().slice(0, 52) : 'НЕ ПРОСПИТЕ', 512, 250);
   }), [key]);
-  return <mesh position={[1378, 2.2, -15.53]} raycast={noRay}><planeGeometry args={[9.6, 3]} /><meshStandardMaterial map={map} emissive="#ffffff" emissiveMap={map} emissiveIntensity={0.35} /></mesh>;
+  return <mesh position={[1788, 2.2, -15.53]} raycast={noRay}><planeGeometry args={[9.6, 3]} /><meshStandardMaterial map={map} emissive="#ffffff" emissiveMap={map} emissiveIntensity={0.35} /></mesh>;
 }
 /** Бетонная пробка в двери кабинета куратора: исчезает, когда её подорвали */
 function Plug() {
@@ -157,7 +157,7 @@ function Plug() {
 function ReactorGlow() {
   const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#0a2a1c', emissive: '#2de09c', emissiveIntensity: 1.6 }), []);
   useFrame(({ clock }) => { const dead = !!net.quest.flags.v189_technik_dead; mat.emissiveIntensity = dead ? 0.25 : 1.4 + Math.sin(clock.elapsedTime * 2.1) * 0.5; });
-  return <mesh position={[1448, 4.6, 50]} material={mat} raycast={noRay}><cylinderGeometry args={[2.2, 2.6, 0.6, 24]} /></mesh>;
+  return <mesh position={[1858, 4.6, 50]} material={mat} raycast={noRay}><cylinderGeometry args={[2.2, 2.6, 0.6, 24]} /></mesh>;
 }
 /** Невидимые коробки для лучей камеры и выстрелов */
 function Colliders189() {
@@ -188,23 +188,23 @@ export function Vault189() {
     <Static make={make189} top={4.4} />
     <Colliders189 />
     <group ref={g => { if (g) tier.current[0] = g; }}>
-      <Stencil text="ЧЁТ-НЕЧЕТ" pos={[1385, 4.2, -38.3]} rot={[0, Math.PI, 0]} w={6} h={1.1} color="#e2b546" />
-      <Stencil text="КАССА · ДОСМОТР" pos={[1366, 3.2, -44.3]} rot={[0, Math.PI, 0]} w={3.4} h={0.45} color="#e2b546" />
-      <Stencil text="БАР «ПОСЛЕДНЯЯ СТАВКА»" pos={[1397.7, 3.4, -48]} rot={[0, -Math.PI / 2, 0]} w={4.6} h={0.45} color="#e2b546" />
-      <Stencil text="ЗАЛ ЖРЕБИЯ ↓" pos={[1377, 3.4, -57.7]} w={3} h={0.5} rot={[0, 0, 0]} color="#f0e6cc" />
+      <Stencil text="ЧЁТ-НЕЧЕТ" pos={[1795, 4.2, -38.3]} rot={[0, Math.PI, 0]} w={6} h={1.1} color="#e2b546" />
+      <Stencil text="КАССА · ДОСМОТР" pos={[1776, 3.2, -44.3]} rot={[0, Math.PI, 0]} w={3.4} h={0.45} color="#e2b546" />
+      <Stencil text="БАР «ПОСЛЕДНЯЯ СТАВКА»" pos={[1807.7, 3.4, -48]} rot={[0, -Math.PI / 2, 0]} w={4.6} h={0.45} color="#e2b546" />
+      <Stencil text="ЗАЛ ЖРЕБИЯ ↓" pos={[1787, 3.4, -57.7]} w={3} h={0.5} rot={[0, 0, 0]} color="#f0e6cc" />
       {ROOMS189_1.map(r => <Stencil key={r.id} text={r.name.toUpperCase()} pos={[r.door, 3.05, r.side === 'n' ? r.cz - 1.72 : r.cz + 1.72]} rot={[0, r.side === 'n' ? 0 : Math.PI, 0]} w={Math.min(5, 0.42 * r.name.length)} h={0.42} color="#e2b546" />)}
-      <Poster pos={[1372.3, 2.2, -41]} rot={Math.PI / 2} kind={2} s={1.2} />
+      <Poster pos={[1782.3, 2.2, -41]} rot={Math.PI / 2} kind={2} s={1.2} />
     </group>
     <group ref={g => { if (g) tier.current[1] = g; }}>
       <Automat /><DrawBoard />
-      <Stencil text="189" pos={[1378, 0.03, 0]} w={3} h={2.2} color="#e2b546" />
-      <Stencil text="УСТАВ: СЛУЧАЙ РЕШАЕТ ВСЁ" pos={[1393.7, 5.2, -8]} rot={[0, -Math.PI / 2, 0]} w={8} h={0.7} color="#e2b546" />
-      <Stencil text="ГОСТИНИЦА ↑" pos={[1355, 0.03, 3.6]} rot={[-Math.PI / 2, 0, 0]} w={2.4} h={0.5} />
+      <Stencil text="189" pos={[1788, 0.03, 0]} w={3} h={2.2} color="#e2b546" />
+      <Stencil text="УСТАВ: СЛУЧАЙ РЕШАЕТ ВСЁ" pos={[1803.7, 5.2, -8]} rot={[0, -Math.PI / 2, 0]} w={8} h={0.7} color="#e2b546" />
+      <Stencil text="ГОСТИНИЦА ↑" pos={[1765, 0.03, 3.6]} rot={[-Math.PI / 2, 0, 0]} w={2.4} h={0.5} />
       {ROOMS189_2.map(r => <Stencil key={r.id} text={r.name.toUpperCase()} pos={[r.door, 3.05, r.side === 'n' ? -1.72 : 1.72]} rot={[0, r.side === 'n' ? 0 : Math.PI, 0]} w={Math.min(5, 0.42 * r.name.length)} h={0.42} color="#e2b546" />)}
     </group>
     <group ref={g => { if (g) tier.current[2] = g; }}>
       <Plug /><ReactorGlow />
-      <Stencil text="КУРАТОР «КУПОЛ-СТРОЙ»" pos={[1466.3, 3.2, 49]} rot={[0, -Math.PI / 2, 0]} w={4} h={0.4} color="#c9bfa6" />
+      <Stencil text="КУРАТОР «КУПОЛ-СТРОЙ»" pos={[1876.3, 3.2, 49]} rot={[0, -Math.PI / 2, 0]} w={4} h={0.4} color="#c9bfa6" />
     </group>
     <Dwellers189 />
   </group>;

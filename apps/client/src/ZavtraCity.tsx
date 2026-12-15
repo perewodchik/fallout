@@ -103,7 +103,7 @@ export function ZavtraHorizon3D() {
   const counterTex = useMemo(() => makeCounterTexture(visitors), [visitors]);
 
   const wheelCabins = useMemo(() => Array.from({ length: 18 }, (_, i) => (i / 18) * Math.PI * 2), []);
-  const prospektLamps = useMemo(() => [1066, 1082, 1098, 1114, 1130], []);
+  const prospektLamps = useMemo(() => [1456, 1472, 1488, 1504, 1520], []);
 
   useFrame(({ clock }, delta) => {
     const t = clock.elapsedTime;
@@ -280,11 +280,11 @@ export function ZavtraHorizon3D() {
       {/* === 4. ПЛАТО И СВЕТЯЩИЙСЯ ПРОСПЕКТ РЕСПУБЛИК === */}
       <group>
         {/* Поверхность Восточного плато под ансамблем */}
-        <mesh position={[1128, -0.25, 146]} material={std({ color: '#2b2a29', roughness: 0.92 })} receiveShadow>
+        <mesh position={[1518, -0.25, 346]} material={std({ color: '#2b2a29', roughness: 0.92 })} receiveShadow>
           <boxGeometry args={[145, 0.5, 150]} />
         </mesh>
         {/* Светящаяся ось Проспекта Республик */}
-        <mesh position={[1098, 0.04, 146]}>
+        <mesh position={[1488, 0.04, 346]}>
           <boxGeometry args={[86, 0.08, 12]} />
           <meshStandardMaterial color="#1b2638" emissive="#0ea5e9" emissiveIntensity={0.28 * glow} roughness={0.6} />
         </mesh>
@@ -303,7 +303,7 @@ export function ZavtraHorizon3D() {
           </group>
         ))}
         {/* Фонтан «Дружба Республик» на проспекте */}
-        <group position={[1102, 0, 146]}>
+        <group position={[1492, 0, 346]}>
           <mesh position-y={0.6} material={concrete}><cylinderGeometry args={[5.4, 6.0, 1.2, 24]} /></mesh>
           <mesh position-y={1.25}>
             <cylinderGeometry args={[4.8, 4.8, 0.15, 24]} />
@@ -667,7 +667,7 @@ export function ZavtraHud({ view: propView, open: propOpen, onClose, onSend }: Z
             <span className="zav-pill cyan">ТАБЛО: <b>{v.visitorsCount.toLocaleString('ru-RU')}</b> / 1 000 000</span>
             {v.wantedLevel > 0 && <span className="zav-pill red">РОЗЫСК: {v.wantedLevel}/3</span>}
             {v.debtBargu > 0 && <span className="zav-pill red">ДОЛГ: {v.debtBargu}</span>}
-            <button className="zav-btn" onClick={close}>[✕ ESC]</button>
+            <button className="zav-btn" onClick={close}>Закрыть · Esc</button>
           </div>
         </div>
 
@@ -731,7 +731,7 @@ export function ZavtraHud({ view: propView, open: propOpen, onClose, onSend }: Z
                 ] as [CasinoSub, string][]).map(([gid, label]) => (
                   <button key={gid} className={`zav-btn${game === gid ? ' cyan' : ''}`} onClick={() => setGame(gid)}>{label}</button>
                 ))}
-                <button className="zav-btn" onClick={() => send({ act: 'distract', casino })}>[ДУЭТ: ОТВЛЕЧЬ КРУПЬЕ]</button>
+                <button className="zav-btn" onClick={() => send({ act: 'distract', casino })}>ДУЭТ: ОТВЛЕЧЬ КРУПЬЕ</button>
               </div>
 
               {/* РУЛЕТКА */}
@@ -760,11 +760,11 @@ export function ZavtraHud({ view: propView, open: propOpen, onClose, onSend }: Z
                       <button key={c} className={`zav-btn${rouletteCheat === c ? ' red' : ''}`} onClick={() => setRouletteCheat(c)}>{l}</button>
                     ))}
                     <button className="zav-btn cyan" onClick={() => send({ act: 'roulette_play', casino, kind: rouletteKind, amount: betAmt, target: rouletteKind === 'dozen' ? 1 : rouletteNum, cheat: rouletteCheat })}>
-                      [КРУТИТЬ КОЛЕСО]
+                      КРУТИТЬ КОЛЕСО
                     </button>
                     {casinoDef.creditAllowed && (
                       <button className="zav-btn red" onClick={() => send({ act: 'roulette_play', casino, kind: rouletteKind, amount: betAmt, target: rouletteNum, credit: true })}>
-                        [В КРЕДИТ БАРГУЗИНЫХ]
+                        В КРЕДИТ БАРГУЗИНЫХ
                       </button>
                     )}
                   </div>
@@ -791,7 +791,7 @@ export function ZavtraHud({ view: propView, open: propOpen, onClose, onSend }: Z
                     {[10, 25, 50, 100, 200].map(a => (
                       <button key={a} className={`zav-btn${betAmt === a ? ' cyan' : ''}`} onClick={() => setBetAmt(a)}>{a}</button>
                     ))}
-                    <button className="zav-btn cyan" onClick={() => send({ act: 'bj_deal', casino, amount: betAmt })}>[НОВАЯ РАЗДАЧА]</button>
+                    <button className="zav-btn cyan" onClick={() => send({ act: 'bj_deal', casino, amount: betAmt })}>НОВАЯ РАЗДАЧА</button>
                     <span style={{ fontSize: 11, color: '#7ef2ff' }}>Знак напарнику (дуэт):</span>
                     {([['hot', 'Горячая (+)'], ['cold', 'Пустая (−)'], ['hold', 'Стой'], ['stand_down', 'Охрана!']] as [DuetSignal21, string][]).map(([s, l]) => (
                       <button key={s} className="zav-btn" onClick={() => send({ act: 'bj_signal', signal: s })}>{l}</button>
@@ -821,10 +821,10 @@ export function ZavtraHud({ view: propView, open: propOpen, onClose, onSend }: Z
                       ))}
                       {v.blackjack.phase === 'playing' && (
                         <div className="zav-row">
-                          <button className="zav-btn cyan" onClick={() => send({ act: 'bj_act', move: 'hit' })}>[ВЗЯТЬ]</button>
-                          <button className="zav-btn" onClick={() => send({ act: 'bj_act', move: 'stand' })}>[ХВАТИТ]</button>
-                          <button className="zav-btn" onClick={() => send({ act: 'bj_act', move: 'double' })}>[УДВОИТЬ]</button>
-                          <button className="zav-btn" onClick={() => send({ act: 'bj_act', move: 'split' })}>[РАЗДЕЛИТЬ ПАРУ]</button>
+                          <button className="zav-btn cyan" onClick={() => send({ act: 'bj_act', move: 'hit' })}>ВЗЯТЬ</button>
+                          <button className="zav-btn" onClick={() => send({ act: 'bj_act', move: 'stand' })}>ХВАТИТ</button>
+                          <button className="zav-btn" onClick={() => send({ act: 'bj_act', move: 'double' })}>УДВОИТЬ</button>
+                          <button className="zav-btn" onClick={() => send({ act: 'bj_act', move: 'split' })}>РАЗДЕЛИТЬ ПАРУ</button>
                         </div>
                       )}
                       <div className="zav-note">{v.blackjack.resultText} {v.blackjack.phase === 'done' ? `· Выплата: ${v.blackjack.payout}` : ''}</div>
@@ -856,9 +856,9 @@ export function ZavtraHud({ view: propView, open: propOpen, onClose, onSend }: Z
                     {SLOT_STAKES.map(s => (
                       <button key={s} className={`zav-btn${slotStake === s ? ' cyan' : ''}`} onClick={() => setSlotStake(s)}>{s} ж.</button>
                     ))}
-                    <button className="zav-btn cyan" onClick={() => send({ act: 'slots_spin', casino, stake: slotStake })}>[ДЁРНУТЬ РЫЧАГ]</button>
-                    <button className="zav-btn" onClick={() => send({ act: 'slots_hack' })}>[ПОСТАВИТЬ «ПОДКОВУ» · Наука 60]</button>
-                    <button className="zav-btn red" onClick={() => send({ act: 'slots_kick' })}>[ПНУТЬ · СИЛ 6]</button>
+                    <button className="zav-btn cyan" onClick={() => send({ act: 'slots_spin', casino, stake: slotStake })}>ДЁРНУТЬ РЫЧАГ</button>
+                    <button className="zav-btn" onClick={() => send({ act: 'slots_hack' })}>ПОСТАВИТЬ «ПОДКОВУ» · Наука 60</button>
+                    <button className="zav-btn red" onClick={() => send({ act: 'slots_kick' })}>ПНУТЬ · СИЛ 6</button>
                   </div>
                   {v.lastSlots && <div className="zav-note">{v.lastSlots.shout} · Сид #{v.lastSlots.seed}</div>}
                 </div>
@@ -876,8 +876,8 @@ export function ZavtraHud({ view: propView, open: propOpen, onClose, onSend }: Z
                     {Object.values(SEKACH_NPCS).map(n => (
                       <button key={n.id} className={`zav-btn${sekachNpc === n.id ? ' cyan' : ''}`} onClick={() => setSekachNpc(n.id)}>{n.name}</button>
                     ))}
-                    <button className="zav-btn cyan" onClick={() => send({ act: 'sekach_start', npcId: sekachNpc, ante: betAmt })}>[СЕСТЬ ЗА СТОЛ ({betAmt} ж.)]</button>
-                    <button className="zav-btn" onClick={() => send({ act: 'sekach_spot', gesture: 'почесал нос' })}>[ДУЭТ: ПОДАТЬ ЗНАК ИЗ-ЗА СПИНЫ]</button>
+                    <button className="zav-btn cyan" onClick={() => send({ act: 'sekach_start', npcId: sekachNpc, ante: betAmt })}>СЕСТЬ ЗА СТОЛ ({betAmt} ж.)</button>
+                    <button className="zav-btn" onClick={() => send({ act: 'sekach_spot', gesture: 'почесал нос' })}>ДУЭТ: ПОДАТЬ ЗНАК ИЗ-ЗА СПИНЫ</button>
                   </div>
                   {v.sekach && (
                     <>
@@ -898,15 +898,15 @@ export function ZavtraHud({ view: propView, open: propOpen, onClose, onSend }: Z
                       </div>
                       {v.sekach.phase === 'bet' && (
                         <div className="zav-row">
-                          <button className="zav-btn cyan" onClick={() => send({ act: 'sekach_act', kind: 'call' })}>[ПОДДЕРЖАТЬ]</button>
-                          <button className="zav-btn" onClick={() => send({ act: 'sekach_act', kind: 'raise', amount: betAmt })}>[ПОВЫСИТЬ +{betAmt}]</button>
-                          <button className="zav-btn red" onClick={() => send({ act: 'sekach_act', kind: 'fold' })}>[ПАС]</button>
+                          <button className="zav-btn cyan" onClick={() => send({ act: 'sekach_act', kind: 'call' })}>ПОДДЕРЖАТЬ</button>
+                          <button className="zav-btn" onClick={() => send({ act: 'sekach_act', kind: 'raise', amount: betAmt })}>ПОВЫСИТЬ +{betAmt}</button>
+                          <button className="zav-btn red" onClick={() => send({ act: 'sekach_act', kind: 'fold' })}>ПАС</button>
                         </div>
                       )}
                       {v.sekach.phase === 'swap' && (
                         <div className="zav-row">
                           <span style={{ fontSize: 12 }}>Нажмите на карту выше для обмена или:</span>
-                          <button className="zav-btn cyan" onClick={() => send({ act: 'sekach_act', kind: 'swap', cardIndex: null })}>[ОСТАВИТЬ ВСЕ КАРТЫ]</button>
+                          <button className="zav-btn cyan" onClick={() => send({ act: 'sekach_act', kind: 'swap', cardIndex: null })}>ОСТАВИТЬ ВСЕ КАРТЫ</button>
                         </div>
                       )}
                       <div style={{ fontSize: 11, color: '#a8bbd4' }}>{v.sekach.log.join(' · ')}</div>
@@ -923,8 +923,8 @@ export function ZavtraHud({ view: propView, open: propOpen, onClose, onSend }: Z
                     {([['over7', 'БОЛЬШЕ 7 (1:1)'], ['under7', 'МЕНЬШЕ 7 (1:1)'], ['exact7', 'РОВНО 7 (4:1)'], ['double', 'ДУБЛЬ (5:1)']] as [DiceBetKind, string][]).map(([k, l]) => (
                       <button key={k} className={`zav-btn${diceKind === k ? ' cyan' : ''}`} onClick={() => setDiceKind(k)}>{l}</button>
                     ))}
-                    <button className="zav-btn cyan" onClick={() => send({ act: 'dice_play', casino, kind: diceKind, amount: betAmt })}>[БРОСИТЬ ({betAmt} ж.)]</button>
-                    <button className="zav-btn red" onClick={() => send({ act: 'dice_play', casino, kind: diceKind, amount: betAmt, loadedDice: true })}>[ГРУЖЁНЫЕ КОСТИ]</button>
+                    <button className="zav-btn cyan" onClick={() => send({ act: 'dice_play', casino, kind: diceKind, amount: betAmt })}>БРОСИТЬ ({betAmt} ж.)</button>
+                    <button className="zav-btn red" onClick={() => send({ act: 'dice_play', casino, kind: diceKind, amount: betAmt, loadedDice: true })}>ГРУЖЁНЫЕ КОСТИ</button>
                   </div>
                   {v.lastDice && <div className="zav-note"><b>[{v.lastDice.d1}] + [{v.lastDice.d2}] = {v.lastDice.sum}</b> · Выплата: {v.lastDice.payout} · Сид #{v.lastDice.seed} · {v.lastDice.note}</div>}
                 </div>
@@ -956,17 +956,17 @@ export function ZavtraHud({ view: propView, open: propOpen, onClose, onSend }: Z
                     {([['win', 'Победа'], ['place', 'В тройке (1–3)'], ['buran_upset', 'На «Бурана» 30:1!']] as [RaceBetKind, string][]).map(([k, l]) => (
                       <button key={k} className={`zav-btn${raceBetKind === k ? ' cyan' : ''}`} onClick={() => setRaceBetKind(k)}>{l}</button>
                     ))}
-                    <button className="zav-btn cyan" disabled={v.race.running} onClick={() => send({ act: 'race_bet', kind: raceBetKind, targetId: raceTarget, amount: betAmt })}>[СТАВКА {betAmt} ж.]</button>
-                    <button className="zav-btn" onClick={() => send({ act: 'race_inspect', racerId: raceTarget })}>[ОСМОТР · Ремонт 30]</button>
-                    <button className="zav-btn red" onClick={() => send({ act: 'race_sabotage', mode: 'bearing', racerId: raceTarget })}>[ПОДШИПНИК · Ремонт 40]</button>
-                    <button className="zav-btn red" onClick={() => send({ act: 'race_sabotage', mode: 'lube', racerId: raceTarget })}>[«СМАЗКА» ЛАДЫГИ]</button>
-                    <button className="zav-btn cyan" disabled={v.race.running} onClick={() => send({ act: 'race_start' })}>[ДАТЬ СТАРТ ЗАБЕГУ!]</button>
+                    <button className="zav-btn cyan" disabled={v.race.running} onClick={() => send({ act: 'race_bet', kind: raceBetKind, targetId: raceTarget, amount: betAmt })}>СТАВКА {betAmt} ж.</button>
+                    <button className="zav-btn" onClick={() => send({ act: 'race_inspect', racerId: raceTarget })}>ОСМОТР · Ремонт 30</button>
+                    <button className="zav-btn red" onClick={() => send({ act: 'race_sabotage', mode: 'bearing', racerId: raceTarget })}>ПОДШИПНИК · Ремонт 40</button>
+                    <button className="zav-btn red" onClick={() => send({ act: 'race_sabotage', mode: 'lube', racerId: raceTarget })}>«СМАЗКА» ЛАДЫГИ</button>
+                    <button className="zav-btn cyan" disabled={v.race.running} onClick={() => send({ act: 'race_start' })}>ДАТЬ СТАРТ ЗАБЕГУ!</button>
                   </div>
                   <div className="zav-row">
                     <span style={{ fontSize: 11 }}>Итог Z05:</span>
-                    <button className="zav-btn" onClick={() => send({ act: 'z05_resolve', path: 'ally' })}>[Помочь Осе]</button>
-                    <button className="zav-btn" onClick={() => send({ act: 'z05_resolve', path: 'betray_nina' })}>[Сдать Нине]</button>
-                    <button className="zav-btn" onClick={() => send({ act: 'z05_resolve', path: 'own_racer' })}>[Свой рысак]</button>
+                    <button className="zav-btn" onClick={() => send({ act: 'z05_resolve', path: 'ally' })}>Помочь Осе</button>
+                    <button className="zav-btn" onClick={() => send({ act: 'z05_resolve', path: 'betray_nina' })}>Сдать Нине</button>
+                    <button className="zav-btn" onClick={() => send({ act: 'z05_resolve', path: 'own_racer' })}>Свой рысак</button>
                   </div>
                   <div className="zav-note">{v.race.lastSummary.slice(-2).join(' · ')}</div>
                 </div>
@@ -977,7 +977,7 @@ export function ZavtraHud({ view: propView, open: propOpen, onClose, onSend }: Z
                 <div className="zav-card">
                   <div className="zav-h">
                     <span>ЖУРНАЛ СИДОВ (ПРОВЕРКА ЧЕСТНОСТИ ГСЧ) И «СПОРТЛОТО-2077»</span>
-                    <button className="zav-btn cyan" onClick={() => send({ act: 'sportloto_play', numbers: [7, 14, 23, 31, 42, 47] })}>[КУПИТЬ БИЛЕТ СПОРТЛОТО · 2 ж.]</button>
+                    <button className="zav-btn cyan" onClick={() => send({ act: 'sportloto_play', numbers: [7, 14, 23, 31, 42, 47] })}>КУПИТЬ БИЛЕТ СПОРТЛОТО · 2 ж.</button>
                   </div>
                   {v.lastSportloto && <div className="zav-note">Спортлото: шары [{v.lastSportloto.drawn.join(', ')}] · совпадений: {v.lastSportloto.matches} · выигрыш: {v.lastSportloto.payout} ж.</div>}
                   <div style={{ fontSize: 11, display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -1002,31 +1002,31 @@ export function ZavtraHud({ view: propView, open: propOpen, onClose, onSend }: Z
                   ))}
                 </div>
                 <div className="zav-row">
-                  <button className="zav-btn cyan" onClick={() => send({ act: 'exchange', dir: 'buy', place: 'sberkassa', amount: exchangeAmt })}>[КУПИТЬ {exchangeAmt} ЖЕТОНОВ ({exchangeAmt * 4} кр.)]</button>
-                  <button className="zav-btn" onClick={() => send({ act: 'exchange', dir: 'sell', place: 'sberkassa', amount: exchangeAmt })}>[ОБМЕНЯТЬ В КРЫШКИ]</button>
+                  <button className="zav-btn cyan" onClick={() => send({ act: 'exchange', dir: 'buy', place: 'sberkassa', amount: exchangeAmt })}>КУПИТЬ {exchangeAmt} ЖЕТОНОВ ({exchangeAmt * 4} кр.)</button>
+                  <button className="zav-btn" onClick={() => send({ act: 'exchange', dir: 'sell', place: 'sberkassa', amount: exchangeAmt })}>ОБМЕНЯТЬ В КРЫШКИ</button>
                 </div>
                 <div className="zav-h" style={{ marginTop: 6 }}><span>Z01 · ВХОД ЧЕРЕЗ АРКУ ({v.entered ? `ВОШЛИ: ${v.entryMethod}` : 'НЕ ВЫПОЛНЕНО'})</span></div>
                 <div className="zav-row">
-                  <button className="zav-btn cyan" onClick={() => send({ act: 'z01_enter', route: 'ticket' })}>[А. Билет 100 кр.]</button>
-                  <button className="zav-btn" onClick={() => send({ act: 'z01_enter', route: 'press' })}>[Б. Пропуск прессы]</button>
-                  <button className="zav-btn" onClick={() => send({ act: 'z01_enter', route: 'parts' })}>[В. Ствол по частям]</button>
-                  <button className="zav-btn" onClick={() => send({ act: 'z01_enter', route: 'wall' })}>[Г. Через стену]</button>
-                  <button className="zav-btn" onClick={() => send({ act: 'z01_enter', route: 'invite' })}>[Д. Приглашение]</button>
+                  <button className="zav-btn cyan" onClick={() => send({ act: 'z01_enter', route: 'ticket' })}>А. Билет 100 кр.</button>
+                  <button className="zav-btn" onClick={() => send({ act: 'z01_enter', route: 'press' })}>Б. Пропуск прессы</button>
+                  <button className="zav-btn" onClick={() => send({ act: 'z01_enter', route: 'parts' })}>В. Ствол по частям</button>
+                  <button className="zav-btn" onClick={() => send({ act: 'z01_enter', route: 'wall' })}>Г. Через стену</button>
+                  <button className="zav-btn" onClick={() => send({ act: 'z01_enter', route: 'invite' })}>Д. Приглашение</button>
                 </div>
               </div>
 
               <div className="zav-card">
                 <div className="zav-h"><span>Z03 · ДОЛГ БАРГУЗИНЫМ ({v.debtBargu} ж., +10%/день)</span></div>
                 <div className="zav-row">
-                  <button className="zav-btn red" onClick={() => send({ act: 'z03_debt_start' })}>[Проснуться в кабинке Колеса (2000 ж.)]</button>
-                  <button className="zav-btn cyan" onClick={() => send({ act: 'z03_resolve', path: 'expose' })}>[В. Разоблачить магнит (+1000 ж.)]</button>
-                  <button className="zav-btn red" onClick={() => send({ act: 'z03_resolve', path: 'burn_ledger' })}>[Г. Сжечь Книгу должников]</button>
-                  <button className="zav-btn" onClick={() => send({ act: 'z03_resolve', path: 'forge_proof' })}>[Д. Поддельная подпись]</button>
+                  <button className="zav-btn red" onClick={() => send({ act: 'z03_debt_start' })}>Проснуться в кабинке Колеса (2000 ж.)</button>
+                  <button className="zav-btn cyan" onClick={() => send({ act: 'z03_resolve', path: 'expose' })}>В. Разоблачить магнит (+1000 ж.)</button>
+                  <button className="zav-btn red" onClick={() => send({ act: 'z03_resolve', path: 'burn_ledger' })}>Г. Сжечь Книгу должников</button>
+                  <button className="zav-btn" onClick={() => send({ act: 'z03_resolve', path: 'forge_proof' })}>Д. Поддельная подпись</button>
                 </div>
                 <div className="zav-h" style={{ marginTop: 6 }}><span>АРКАША · СЛУХИ У ФОНТАНА (5 ж.)</span></div>
                 <div className="zav-row">
-                  <button className="zav-btn cyan" onClick={() => send({ act: 'rumor_buy' })}>[КУПИТЬ СЛУХ ({v.rumors.length}/{ARKASHA_RUMORS.length})]</button>
-                  {v.finesDue > 0 && <button className="zav-btn red" onClick={() => send({ act: 'fine_pay' })}>[ОПЛАТИТЬ ШТРАФ {v.finesDue} ж.]</button>}
+                  <button className="zav-btn cyan" onClick={() => send({ act: 'rumor_buy' })}>КУПИТЬ СЛУХ ({v.rumors.length}/{ARKASHA_RUMORS.length})</button>
+                  {v.finesDue > 0 && <button className="zav-btn red" onClick={() => send({ act: 'fine_pay' })}>ОПЛАТИТЬ ШТРАФ {v.finesDue} ж.</button>}
                 </div>
               </div>
 
@@ -1049,7 +1049,7 @@ export function ZavtraHud({ view: propView, open: propOpen, onClose, onSend }: Z
             <div className="zav-card">
               <div className="zav-h">
                 <span>ГИД-7 · ЭКСКУРСИЯ «ВЫСТАВКА ЗА ОДИН ДЕНЬ» (ТОЧКА {v.guide7.currentStop || 1}/23)</span>
-                <span>Оценка группы: {v.guide7.groupScore}/100 · {v.guide7.recruited ? '★ В БАНДЕ' : 'Не завербован'}</span>
+                <span>Оценка группы: {v.guide7.groupScore}/100 · {v.guide7.recruited ? 'В банде' : 'Не завербован'}</span>
               </div>
               <div className="zav-bar"><i style={{ width: `${Math.round((v.guide7.completedStops.length / 23) * 100)}%` }} /></div>
               <div className="zav-note">
@@ -1061,14 +1061,14 @@ export function ZavtraHud({ view: propView, open: propOpen, onClose, onSend }: Z
                 <div className="zav-row">
                   <span style={{ fontSize: 12, color: '#ffe28a' }}>{activeStop.scene.prompt}</span>
                   {activeStop.scene.choices.map(c => (
-                    <button key={c.id} className="zav-btn cyan" onClick={() => send({ act: 'guide_choice', stop: activeStop.num, choiceId: c.id })}>[{c.label}]</button>
+                    <button key={c.id} className="zav-btn cyan" onClick={() => send({ act: 'guide_choice', stop: activeStop.num, choiceId: c.id })}>{c.label}</button>
                   ))}
                 </div>
               )}
               <div className="zav-row">
-                <button className="zav-btn cyan" onClick={() => send({ act: 'guide_next' })}>[СЛЕДУЮЩАЯ ТОЧКА МАРШРУТА →]</button>
-                <button className="zav-btn" onClick={() => send({ act: 'guide_question' })}>[ЗАДАТЬ ВОПРОС ГИДУ-7 (+6)]</button>
-                {v.guide7.recruited && <button className="zav-btn" onClick={() => send({ act: 'guide_distract' })}>[ОТВЛЕЧЬ ПОСТОВЫХ («У МЕНЯ ЭКСКУРСИЯ!»)]</button>}
+                <button className="zav-btn cyan" onClick={() => send({ act: 'guide_next' })}>СЛЕДУЮЩАЯ ТОЧКА МАРШРУТА →</button>
+                <button className="zav-btn" onClick={() => send({ act: 'guide_question' })}>ЗАДАТЬ ВОПРОС ГИДУ-7 (+6)</button>
+                {v.guide7.recruited && <button className="zav-btn" onClick={() => send({ act: 'guide_distract' })}>ОТВЛЕЧЬ ПОСТОВЫХ («У МЕНЯ ЭКСКУРСИЯ!»)</button>}
               </div>
               <div className="zav-h" style={{ marginTop: 6 }}><span>РЕМОНТ И АПГРЕЙДЫ ГИДА-7 У ЛАДЫГИ</span></div>
               <div className="zav-row">
@@ -1076,7 +1076,7 @@ export function ZavtraHud({ view: propView, open: propOpen, onClose, onSend }: Z
                   const done = v.guide7.upgrades.includes(u.id);
                   return (
                     <button key={u.id} className={`zav-btn${done ? ' cyan' : ''}`} disabled={done} onClick={() => send({ act: 'guide_upgrade', id: u.id })}>
-                      [{done ? '✓ ' : ''}{u.name} · {u.costChips} ж.]
+                      {done ? '✓ ' : ''}{u.name} · {u.costChips} ж.
                     </button>
                   );
                 })}
@@ -1103,7 +1103,7 @@ export function ZavtraHud({ view: propView, open: propOpen, onClose, onSend }: Z
                         <button key={o.id} className={`zav-btn${sel === o.id ? ' cyan' : ''}`}
                           onClick={() => send({ act: 'z11_board', stage: st, optionId: o.id })}
                           style={{ textAlign: 'left' }}>
-                          {sel === o.id ? '★ ' : ''}{o.label} {o.costChips > 0 ? `(${o.costChips} ж.)` : ''}
+                          {sel === o.id ? '• ' : ''}{o.label} {o.costChips > 0 ? `(${o.costChips} ж.)` : ''}
                         </button>
                       ))}
                     </div>
@@ -1112,7 +1112,7 @@ export function ZavtraHud({ view: propView, open: propOpen, onClose, onSend }: Z
               </div>
               <div className="zav-row">
                 <button className="zav-btn red" disabled={!!v.heist.outcome || v.heist.preparedCount < 3} onClick={() => send({ act: 'z11_launch' })}>
-                  [НАЧАТЬ ОГРАБЛЕНИЕ ТОПЛИВНОГО БАКА «КОСМОСА»!]
+                  НАЧАТЬ ОГРАБЛЕНИЕ ТОПЛИВНОГО БАКА «КОСМОСА»!
                 </button>
               </div>
             </div>
@@ -1130,41 +1130,41 @@ export function ZavtraHud({ view: propView, open: propOpen, onClose, onSend }: Z
                   </div>
                 ))}
                 <div className="zav-row">
-                  <button className="zav-btn cyan" onClick={() => send({ act: 'z09_action', kind: 'feed' })}>[Раздать хлеб · 80 ж.]</button>
-                  <button className="zav-btn red" onClick={() => send({ act: 'z09_action', kind: 'speech' })}>[Речь у костра]</button>
-                  <button className="zav-btn" onClick={() => send({ act: 'z09_action', kind: 'calm' })}>[Успокоить толпу]</button>
+                  <button className="zav-btn cyan" onClick={() => send({ act: 'z09_action', kind: 'feed' })}>Раздать хлеб · 80 ж.</button>
+                  <button className="zav-btn red" onClick={() => send({ act: 'z09_action', kind: 'speech' })}>Речь у костра</button>
+                  <button className="zav-btn" onClick={() => send({ act: 'z09_action', kind: 'calm' })}>Успокоить толпу</button>
                 </div>
                 <div className="zav-row">
-                  <button className="zav-btn cyan" onClick={() => send({ act: 'z09_resolve', path: 'leader_ada' })}>[Лидер: Ада (Устав)]</button>
-                  <button className="zav-btn red" onClick={() => send({ act: 'z09_resolve', path: 'stormed' })}>[Штурм Арки (Гвоздь)]</button>
-                  <button className="zav-btn" onClick={() => send({ act: 'z09_resolve', path: 'fed' })}>[Накормить]</button>
-                  <button className="zav-btn" onClick={() => send({ act: 'z09_resolve', path: 'crushed' })}>[Сдержать]</button>
+                  <button className="zav-btn cyan" onClick={() => send({ act: 'z09_resolve', path: 'leader_ada' })}>Лидер: Ада (Устав)</button>
+                  <button className="zav-btn red" onClick={() => send({ act: 'z09_resolve', path: 'stormed' })}>Штурм Арки (Гвоздь)</button>
+                  <button className="zav-btn" onClick={() => send({ act: 'z09_resolve', path: 'fed' })}>Накормить</button>
+                  <button className="zav-btn" onClick={() => send({ act: 'z09_resolve', path: 'crushed' })}>Сдержать</button>
                 </div>
               </div>
 
               <div className="zav-card">
                 <div className="zav-h"><span>Z06 · ЖЕЛЕЗНЫЙ РИНГ (мощь робота: {v.ringRobot.power})</span></div>
                 <div className="zav-row">
-                  <button className="zav-btn" onClick={() => send({ act: 'z06_build', chassis: 'guard', weapon: 'salute', core: 'guide3', card: 'acrobat' })}>[Собрать топ-робота «Акробат»]</button>
-                  <button className="zav-btn cyan" onClick={() => send({ act: 'z06_fight', throwForGvozd: false })}>[Бой против «Молота»]</button>
-                  <button className="zav-btn red" onClick={() => send({ act: 'z06_fight', throwForGvozd: true })}>[Поддаться ради ставки Гвоздя]</button>
+                  <button className="zav-btn" onClick={() => send({ act: 'z06_build', chassis: 'guard', weapon: 'salute', core: 'guide3', card: 'acrobat' })}>Собрать топ-робота «Акробат»</button>
+                  <button className="zav-btn cyan" onClick={() => send({ act: 'z06_fight', throwForGvozd: false })}>Бой против «Молота»</button>
+                  <button className="zav-btn red" onClick={() => send({ act: 'z06_fight', throwForGvozd: true })}>Поддаться ради ставки Гвоздя</button>
                 </div>
 
                 <div className="zav-h" style={{ marginTop: 6 }}><span>Z07 · АФЕРА «КАРНАВАЛЬНАЯ НОЧЬ» (сцена {v.conZ07.scene}/4, подозр. {v.conZ07.suspicion}%)</span></div>
                 <div className="zav-row">
-                  <button className="zav-btn" onClick={() => send({ act: 'z07_scene' })}>[Сыграть сцену]</button>
-                  <button className="zav-btn cyan" onClick={() => send({ act: 'z07_resolve', path: 'outplay' })}>[Переиграть Эраста]</button>
-                  <button className="zav-btn" onClick={() => send({ act: 'z07_resolve', path: 'foiled' })}>[Спасти Прядко (Союз)]</button>
-                  <button className="zav-btn red" onClick={() => send({ act: 'z07_resolve', path: 'done' })}>[Довести аферу]</button>
+                  <button className="zav-btn" onClick={() => send({ act: 'z07_scene' })}>Сыграть сцену</button>
+                  <button className="zav-btn cyan" onClick={() => send({ act: 'z07_resolve', path: 'outplay' })}>Переиграть Эраста</button>
+                  <button className="zav-btn" onClick={() => send({ act: 'z07_resolve', path: 'foiled' })}>Спасти Прядко (Союз)</button>
+                  <button className="zav-btn red" onClick={() => send({ act: 'z07_resolve', path: 'done' })}>Довести аферу</button>
                 </div>
 
                 <div className="zav-h" style={{ marginTop: 6 }}><span>Z08 · ОРУЖЕЙНАЯ ПАЛАТА И Z10 · ПОДЗЕМНЫЙ ЦЕХ</span></div>
                 <div className="zav-row">
-                  <button className="zav-btn cyan" onClick={() => send({ act: 'z08_resolve', side: 'nobody' })}>[Z08: «Пахарь-1»]</button>
-                  <button className="zav-btn" onClick={() => send({ act: 'z08_resolve', side: 'union' })}>[Z08: Союзу]</button>
-                  <button className="zav-btn" onClick={() => send({ act: 'z08_resolve', side: 'order' })}>[Z08: Ордену]</button>
-                  <button className="zav-btn cyan" onClick={() => send({ act: 'z10_resolve', path: 'charter' })}>[Z10: Правило 12 (Старшина!)]</button>
-                  <button className="zav-btn red" onClick={() => send({ act: 'z10_resolve', path: 'revolt' })}>[Z10: Бунт в Цехе]</button>
+                  <button className="zav-btn cyan" onClick={() => send({ act: 'z08_resolve', side: 'nobody' })}>Z08: «Пахарь-1»</button>
+                  <button className="zav-btn" onClick={() => send({ act: 'z08_resolve', side: 'union' })}>Z08: Союзу</button>
+                  <button className="zav-btn" onClick={() => send({ act: 'z08_resolve', side: 'order' })}>Z08: Ордену</button>
+                  <button className="zav-btn cyan" onClick={() => send({ act: 'z10_resolve', path: 'charter' })}>Z10: Правило 12 (Старшина!)</button>
+                  <button className="zav-btn red" onClick={() => send({ act: 'z10_resolve', path: 'revolt' })}>Z10: Бунт в Цехе</button>
                 </div>
               </div>
             </div>
@@ -1185,34 +1185,34 @@ export function ZavtraHud({ view: propView, open: propOpen, onClose, onSend }: Z
                 <div className="zav-h" style={{ marginTop: 6 }}><span>Z12 · СЧЁТЧИК ПОСЕТИТЕЛЕЙ ({v.visitorsCount.toLocaleString('ru-RU')} / 1 000 000)</span></div>
                 <div className="zav-bar"><i style={{ width: `${Math.min(100, Math.max(2, ((v.visitorsCount - 980000) / 20000) * 100))}%` }} /></div>
                 <div className="zav-row">
-                  <button className="zav-btn cyan" onClick={() => send({ act: 'z12_boost', kind: 'caravan_union' })}>[Караван Союза +4500]</button>
-                  <button className="zav-btn" onClick={() => send({ act: 'z12_boost', kind: 'radio' })}>[Эфир DJ Лёни +3000]</button>
-                  <button className="zav-btn" onClick={() => send({ act: 'z12_boost', kind: 'open_101' })}>[Открыть Сто первому +5200]</button>
-                  <button className="zav-btn red" onClick={() => send({ act: 'z12_boost', kind: 'turnstile_cheat' })}>[Подкрутить турникет]</button>
+                  <button className="zav-btn cyan" onClick={() => send({ act: 'z12_boost', kind: 'caravan_union' })}>Караван Союза +4500</button>
+                  <button className="zav-btn" onClick={() => send({ act: 'z12_boost', kind: 'radio' })}>Эфир DJ Лёни +3000</button>
+                  <button className="zav-btn" onClick={() => send({ act: 'z12_boost', kind: 'open_101' })}>Открыть Сто первому +5200</button>
+                  <button className="zav-btn red" onClick={() => send({ act: 'z12_boost', kind: 'turnstile_cheat' })}>Подкрутить турникет</button>
                 </div>
                 <div className="zav-h" style={{ marginTop: 6 }}><span>Z13 · КВАРТИРА 58 И ПЛЁНКА ЛУЧИНСКОГО ({v.z13.fragments.length}/4)</span></div>
                 <div className="zav-row">
-                  <button className="zav-btn cyan" onClick={() => send({ act: 'z13_climb' })}>[Подняться в кв. 58]</button>
+                  <button className="zav-btn cyan" onClick={() => send({ act: 'z13_climb' })}>Подняться в кв. 58</button>
                   {(['guide7', 'erast', 'machine_hall', 'veta'] as const).map(fr => (
                     <button key={fr} className={`zav-btn${v.z13.fragments.includes(fr) ? ' cyan' : ''}`} onClick={() => send({ act: 'z13_fragment', fragment: fr })}>
-                      [{v.z13.fragments.includes(fr) ? '✓ ' : ''}{fr}]
+                      {v.z13.fragments.includes(fr) ? '✓ ' : ''}{fr}
                     </button>
                   ))}
-                  <button className="zav-btn red" onClick={() => send({ act: 'z13_core947' })}>[Ядро памяти «9:47»]</button>
+                  <button className="zav-btn red" onClick={() => send({ act: 'z13_core947' })}>Ядро памяти «9:47»</button>
                 </div>
               </div>
 
               <div className="zav-card">
                 <div className="zav-h">
                   <span>Z14 · ТОРЖЕСТВЕННОЕ ОТКРЫТИЕ (6 ФИНАЛОВ)</span>
-                  <span>«Солнце-1»: {v.z14.sun1Fixed ? '✓ ПОЧИНЕНО' : '⚠ ПЕРЕГРЕВ!'}</span>
+                  <span>«Солнце-1»: {v.z14.sun1Fixed ? '✓ ПОЧИНЕНО' : 'ПЕРЕГРЕВ!'}</span>
                 </div>
                 <div className="zav-row">
                   <button className="zav-btn cyan" disabled={v.z14.sun1Fixed} onClick={() => send({ act: 'z14_fix_sun1' })}>
-                    [ПОЧИНИТЬ «СОЛНЦЕ-1» (45-й эт.)]
+                    ПОЧИНИТЬ «СОЛНЦЕ-1» (45-й эт.)
                   </button>
-                  <button className="zav-btn" onClick={() => send({ act: 'z14_council', choice: 'union' })}>[Голос Совета → Союз]</button>
-                  <button className="zav-btn" onClick={() => send({ act: 'z14_council', choice: 'free' })}>[Голос Совета → Свобода]</button>
+                  <button className="zav-btn" onClick={() => send({ act: 'z14_council', choice: 'union' })}>Голос Совета → Союз</button>
+                  <button className="zav-btn" onClick={() => send({ act: 'z14_council', choice: 'free' })}>Голос Совета → Свобода</button>
                 </div>
                 {v.z14.outcome && (
                   <div className="zav-note"><b>ФИНАЛ ГОРОДА: {ZAVTRA_ENDINGS[v.z14.outcome].title}</b> — {ZAVTRA_ENDINGS[v.z14.outcome].epilogue}</div>

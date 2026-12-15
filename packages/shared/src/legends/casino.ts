@@ -775,12 +775,12 @@ function advanceBlackjackHand(round: BlackjackRound, shoe: BlackjackShoe, extraB
 export type SlotSymbol = 'rocket' | 'star' | 'spire' | 'carnation' | 'sickle' | 'atom' | 'seven';
 
 export const SLOT_SYMBOLS: { id: SlotSymbol; icon: string; name: string; weight: number; pay3: number }[] = [
-  { id: 'carnation', icon: '✿', name: 'Гвоздика', weight: 22, pay3: 4 },
-  { id: 'sickle',    icon: '🌾', name: 'Серп-колос', weight: 20, pay3: 6 },
-  { id: 'star',      icon: '★', name: 'Звезда', weight: 18, pay3: 10 },
-  { id: 'atom',      icon: '⚛', name: 'Атом', weight: 14, pay3: 15 },
-  { id: 'rocket',    icon: '🚀', name: 'Ракета', weight: 12, pay3: 25 },
-  { id: 'spire',     icon: '🗼', name: 'Шпиль', weight: 9, pay3: 40 },
+  { id: 'carnation', icon: 'Г', name: 'Гвоздика', weight: 22, pay3: 4 },
+  { id: 'sickle',    icon: 'К', name: 'Серп-колос', weight: 20, pay3: 6 },
+  { id: 'star',      icon: 'З', name: 'Звезда', weight: 18, pay3: 10 },
+  { id: 'atom',      icon: 'А', name: 'Атом', weight: 14, pay3: 15 },
+  { id: 'rocket',    icon: 'Р', name: 'Ракета', weight: 12, pay3: 25 },
+  { id: 'spire',     icon: 'Ш', name: 'Шпиль', weight: 9, pay3: 40 },
   { id: 'seven',     icon: '7', name: 'Семёрка', weight: 5, pay3: 100 }, // + прогрессивный джекпот!
 ];
 

@@ -11,7 +11,8 @@ import { ItemIcon } from './icons';
 import { PipMan } from './PipMan';
 import { PipMap } from './PipMap';
 import { STATIONS, useRadio, radioLine, clean, radioVol, setRadioVol, type Station } from './Radio';
-import { roomTasks } from './MissionHud';
+import { kb, nativeCode } from './input';
+import { objectiveNow, roomTasks } from './MissionHud';
 import { canSlot, setSlot, slotOf } from './slots';
 import { sfx } from './sfx';
 
@@ -43,7 +44,7 @@ export function PipScreen({ phone = false }: { phone?: boolean }) {
   useEffect(() => { const t = setInterval(() => force(n => n + 1), 200); return () => clearInterval(t); }, []);
   const pick = (t: Tab) => { if (t === tab) return; setTab(t); localStorage.setItem('db.pipTab', t); sfx('key'); };
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.code !== 'KeyQ' && e.code !== 'KeyE') return; const i = TABS.findIndex(t => t[0] === tab); pick(TABS[(i + (e.code === 'KeyE' ? 1 : TABS.length - 1)) % TABS.length][0]); };
+    const k = (e: KeyboardEvent) => { const c = nativeCode(e); if (c !== 'KeyQ' && c !== 'KeyE') return; const i = TABS.findIndex(t => t[0] === tab); pick(TABS[(i + (c === 'KeyE' ? 1 : TABS.length - 1)) % TABS.length][0]); };
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
   });
   const me = net.self, max = me?.maxHp ?? 0, lvl = me?.level ?? 1, xp = (me?.xp ?? 0) - xpTotal(lvl), need = xpTotal(lvl + 1) - xpTotal(lvl), ch2 = net.quest.stage > CH1_LAST;
@@ -64,7 +65,7 @@ export function PipScreen({ phone = false }: { phone?: boolean }) {
         <span>ОД {Math.round(net.vitals.ap * 100)}%</span>
         <span>{ch2 ? `КРЫШКИ ${net.inv.items.caps ?? 0}` : `ТАЛОНЫ ${net.inv.items.talons ?? 0}`}</span>
         <span>Д{net.clock.day} {clockLabel(net.worldTimeNow())}</span>
-        {!phone && <span className="pkeys">[Q] [E] раздел · [TAB] закрыть</span>}
+        {!phone && <span className="pkeys">{kb('KeyQ')} {kb('KeyE')} раздел · {kb('Tab')} закрыть</span>}
       </div>
     </div>
   );
@@ -105,7 +106,7 @@ function Status() {
         <Bar name="НОША" k={net.inv.weight / Math.max(1, net.inv.limit)} text={`${net.inv.weight} / ${net.inv.limit} кг`} bad={heavy} />
         <Bar name="РАДИАЦИЯ" k={rad.rads / RAD_MAX} text={`${rad.rads} / ${RAD_MAX} · защита ${rad.res}%${v.radShield ? ', Щит' : ''}`} bad={rad.re.tier >= 2} />
         <div className="pnotes">
-          {rad.pen.length > 0 && <p className="low">☢ {rad.pen.join(', ')}. Помогут Рад-Вон или фельдшер Бинт.</p>}
+          {rad.pen.length > 0 && <p className="low">{rad.pen.join(', ')}. Помогут Рад-Вон или фельдшер Бинт.</p>}
           {heavy && <p>Перегруз: идёте шагом. Оставьте лишнее.</p>}
           {v.state === PS.Down && <p>Вы ранены. До потери сознания {Math.ceil(v.timer)} с.</p>}
           {v.carried && <p>Вас несут на плече. Держитесь.</p>}
@@ -144,7 +145,7 @@ function Skills() {
     <div className="pbody one"><div className="pinfo scroll pskills">
       {pts > 0 && <p className="pfree">Свободных очков навыков: <b>{pts}</b> · нажмите «+» у навыка (с Shift — сразу 5)</p>}
       {SKILLS.map(([n]) => { const v = skillValue(p, n), tag = p.tags.includes(n), up = p.up?.[n] ?? 0;
-        return <div key={n} className={`prow${tag ? ' tag' : ''}`}><span>{tag ? '★ ' : ''}{n}{up > 0 && <em className="pup"> +{up}</em>}</span><i className="pline"><b style={{ width: `${v}%` }} /></i><b>{v}</b>
+        return <div key={n} className={`prow${tag ? ' tag' : ''}`}><span>{tag ? '• ' : ''}{n}{up > 0 && <em className="pup"> +{up}</em>}</span><i className="pline"><b style={{ width: `${v}%` }} /></i><b>{v}</b>
           {pts > 0 && <button className="pplus" disabled={v >= 100} onClick={e => add(n, e)}>+</button>}</div>; })}
     </div></div>
   );
@@ -241,7 +242,7 @@ function Inventory() {
 // ——— ДАННЫЕ ———
 function Data() {
   const [sub, setSub] = useState<'ЗАДАНИЯ' | 'ЗАПИСИ' | 'ГОЛОСА' | 'ДЕЛО'>('ЗАДАНИЯ');
-  const q = net.quest, st = (q.stage === S.alarm && m00Goal(q.flags)) || STAGES[Math.min(q.stage, STAGES.length - 1)], ch2 = q.stage > CH1_LAST, jobs = (q.jobs ?? []).filter(j => j.state !== 'open');
+  const q = net.quest, st = objectiveNow(), ch2 = q.stage > CH1_LAST, jobs = (q.jobs ?? []).filter(j => j.state !== 'open');
   // глава 1 — стадии 0…CH1_LAST, глава 2 (M02 «Первый свет» и M04 «Ржавый Брод») — остальные
   const list = STAGES.map((s, i) => ({ s, i })).filter(({ i }) => (ch2 ? i > CH1_LAST : i <= CH1_LAST) && i <= q.stage);
   const notes: [string, string][] = [];
@@ -249,7 +250,7 @@ function Data() {
   if (q.flags.code && !ch2) notes.push(['Код гермодвери', '«КУПОЛ-67-ВОСХОД».']);
   if (q.hvat === 'surrender') notes.push(['Офицер Хват', 'Отпустил нас. Сказал, что слышал запись Веры.']);
   if (q.flags.tape2) notes.push(['Кассета Веры №2', '«Я иду в Ржавый Брод. Если вы за мной — спросите обо мне на мосту.»']);
-  if (q.flags.veraInfo) notes.push(['Вера', 'Была в Ржавом Броде и ушла к радиовышке «Волна». Шериф, мэр и бармен знают больше — им нужна помощь.']);
+  if (q.flags.veraInfo) notes.push(['Вера', 'Была в Ржавом Броде и ушла к радиовышке «Волна». Говорила, что «голос пустоши» поможет найти детали.']);
   for (const id of net.letters) { const l = LETTERS.find(x => x.id === id); if (l) notes.push([`Письмо · ${l.title}`, l.body]); }
   return (
     <>
@@ -257,11 +258,11 @@ function Data() {
       {sub === 'ГОЛОСА' ? <Voices /> : sub === 'ДЕЛО' ? <CaseFile /> : sub === 'ЗАДАНИЯ' ? <div className="pbody">
         <div className="pinfo scroll">
           <div className="big">{ch2 ? 'Глава 2 · Первый свет' : 'Глава 1 · Побег из Убежища 67'}</div>
-          <div className="plist quests">{[...list].reverse().map(({ s, i }) => <div key={s.id} className={i === q.stage && !q.done ? 'sel' : 'past'}><span>{i < q.stage || q.done ? '☑' : '▶'} {s.title}</span></div>)}</div>
+          <div className="plist quests">{[...list].reverse().map(({ s, i }) => <div key={s.id} className={i === q.stage && !q.done ? 'sel' : 'past'}><span>{i < q.stage || q.done ? '✓' : '▶'} {s.title}</span></div>)}</div>
         </div>
         <div className="pinfo scroll">
-          {q.done ? <p>Глава пройдена. Впереди — пустошь.</p> : <><div className="big">{st.title}</div><p>{st.goal}</p>{q.stage === S.rooms && roomTasks().map(t => <p key={t.id}>{t.done ? '☑' : '☐'} {t.text}</p>)}{st.hint && <p className="dim">{st.hint}</p>}</>}
-          {jobs.length > 0 && <><div className="big">Заказы</div>{jobs.map(j => { const d = JOBS.find(d => d.id === j.id); return d && <p key={j.id}>{j.state === 'done' ? '☑' : '▶'} <b>{d.title}</b>{j.state === 'active' && <><br />{d.text}</>}</p>; })}</>}
+          {q.done ? <p>Глава пройдена. Впереди — пустошь.</p> : <><div className="big">{st.title}</div><p>{st.goal}</p>{q.stage === S.rooms && roomTasks().map(t => <p key={t.id}>{t.done ? '✓' : '·'} {t.text}</p>)}{st.hint && <p className="dim">{st.hint}</p>}</>}
+          {jobs.length > 0 && <><div className="big">Заказы</div>{jobs.map(j => { const d = JOBS.find(d => d.id === j.id); return d && <p key={j.id}>{j.state === 'done' ? '✓' : '▶'} <b>{d.title}</b>{j.state === 'active' && <><br />{d.text}</>}</p>; })}</>}
         </div>
       </div> : <div className="pbody one"><div className="pinfo scroll"><p className="dim">День {net.clock.day}, {clockLabel(net.worldTimeNow())} ({clockPhase(net.worldTimeNow())})</p>{!notes.length && <p>Записей пока нет.</p>}{notes.map(([t, x]) => <div key={t} className="pnote"><div className="big">{t}</div><p>{x}</p></div>)}</div></div>}
     </>
@@ -299,7 +300,7 @@ function Voices() {
                 const heard = tapes.listened.includes(t.id);
                 return (
                   <div key={t.id} className={activeSel === `t:${t.id}` ? 'sel' : ''} onClick={() => { setSel(`t:${t.id}`); sfx('tick'); }}>
-                    <span>{dmg ? '⚠ ' : heard ? '▶ ' : '● '}{t.num >= 1 && t.num <= 12 ? `№${t.num} ` : ''}{t.title}</span>
+                    <span>{dmg ? '! ' : heard ? '▶ ' : '● '}{t.num >= 1 && t.num <= 12 ? `№${t.num} ` : ''}{t.title}</span>
                     <span>{t.year}</span>
                   </div>
                 );
@@ -331,14 +332,14 @@ function Voices() {
             <div className="give">
               {needsRepair && (
                 <button className="pbtn" disabled={repSkill < 40 && !hasSpool} onClick={() => { net.legendsCmd({ do: 'repair', id: curTape.id }); sfx('ui'); }}>
-                  [ПОЧИНИТЬ ЛЕНТУ]
+                  ПОЧИНИТЬ ЛЕНТУ
                 </button>
               )}
               <button className="pbtn" onClick={() => { net.legendsCmd({ do: 'play', id: curTape.id, loud: false }); sfx('ui'); }}>
-                [СЛУШАТЬ]
+                СЛУШАТЬ
               </button>
               <button className="pbtn" onClick={() => { net.legendsCmd({ do: 'play', id: curTape.id, loud: true }); sfx('ui'); }}>
-                [НА ГРОМКУЮ · ОТРЯДУ]
+                НА ГРОМКУЮ · ОТРЯДУ
               </button>
             </div>
           </>

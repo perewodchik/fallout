@@ -5,7 +5,7 @@
 export const STOPPED_CLOCK = '9:47';
 
 /** Три мачты-громкоговорителя гражданской обороны (Солнечные Холмы, развилка шоссе №7, Ржавый Брод) */
-export const SIREN_MASTS: [number, number][] = [[460, 96], [516, 40], [500, -96]];
+export const SIREN_MASTS: [number, number][] = [[458.5, 89.2], [515.5, 34], [489, -55]];
 
 /** Перекрёсток шоссе №7 и дороги на восток: светофор и регулировщик Жезл */
 export const TRAFFIC_POS: [number, number] = [513, 38];
@@ -52,14 +52,14 @@ export const MAILBOXES: MailboxDef[] = [
 ];
 
 export const POSTMAN_BOOTH: [number, number] = [507, 102];
-export const MOWER_RECT = { x0: 808, x1: 832, z0: 329, z1: 337 };
+export const MOWER_RECT = { x0: 998, x1: 1022, z0: 249, z1: 257 };
 
 /** Остановившиеся часы (9:47) в мире */
 export const STOPPED_CLOCK_SPOTS: { x: number; y: number; z: number; ry: number }[] = [
   { x: 486.2, y: 2.0, z: 114.7, ry: Math.PI },   // дом №17
   { x: 430, y: 2.0, z: 75.3, ry: 0 },            // дом №12
   { x: 500, y: 2.5, z: -145.6, ry: 0 },          // салун «Ржавый Якорь»
-  { x: 965, y: 2.5, z: 80.2, ry: Math.PI },      // бар «Шестерёнка» на Горе Мусора
+  { x: 1337, y: 2.5, z: 80.2, ry: Math.PI },      // бар «Шестерёнка» на Горе Мусора
 ];
 
 /** Шаблоны довоенных писем, которые Почтарь кладёт в ящики */

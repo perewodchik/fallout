@@ -13,30 +13,30 @@ try {
   const a = await player(VASYA); await a.waitForTimeout(800);
   await dbg(a, { time: 12 * 60, give: { caps: 500, stim: 3 } });
   // ломбард у метро → лестница вниз, гостиница
-  await dbg(a, { at: [862, 611] }); await a.waitForTimeout(800); await shot(a, 'v189-pawnshop'); await use(a, 'vault_189_door'); await a.waitForTimeout(2000);
-  let [x, z] = await me(a); console.log('после ломбарда', x, z); if (x < 1350 || x > 1500 || z > -30) throw new Error(`дверь ломбарда не спустила в гостиницу: ${x}, ${z}`);
+  await dbg(a, { at: [1112, 881] }); await a.waitForTimeout(800); await shot(a, 'v189-pawnshop'); await use(a, 'vault_189_door'); await a.waitForTimeout(2000);
+  let [x, z] = await me(a); console.log('после ломбарда', x, z); if (x < 1760 || x > 1500 || z > -30) throw new Error(`дверь ломбарда не спустила в гостиницу: ${x}, ${z}`);
   await look(a, E); await a.waitForTimeout(800); await shot(a, 'v189-frame');
-  await walk(a, [[1366, -48], [1380, -48]]); await shot(a, 'v189-lobby');
-  await at(a, 1388, -44, N + 0.4, 'v189-roulette');
-  await at(a, 1400, -46, E, 'v189-bar');
-  await at(a, 1418, -48, E, 'v189-rooms');
+  await walk(a, [[1776, -48], [1790, -48]]); await shot(a, 'v189-lobby');
+  await at(a, 1798, -44, N + 0.4, 'v189-roulette');
+  await at(a, 1810, -46, E, 'v189-bar');
+  await at(a, 1828, -48, E, 'v189-rooms');
   // лестница вниз → Зал Жребия
-  await dbg(a, { at: [1377, -59.6] }); await a.waitForTimeout(600); await use(a, 'vault_189_down1'); await a.waitForTimeout(1500);
+  await dbg(a, { at: [1787, -59.6] }); await a.waitForTimeout(600); await use(a, 'vault_189_down1'); await a.waitForTimeout(1500);
   [x, z] = await me(a); console.log('после лестницы', x, z); if (z < -20 || z > 20) throw new Error(`лестница не привела в Зал Жребия: ${x}, ${z}`);
-  await walk(a, [[1365, 2], [1378, 4]]); await look(a, N, 0.05); await a.waitForTimeout(700); await shot(a, 'v189-automat');
-  await at(a, 1380, 10, N, 'v189-hall');
-  await at(a, 1404, 0, E, 'v189-wing');
-  await at(a, 1400, -6, N, 'v189-spades');
-  await at(a, 1400, 6, Sth, 'v189-kitchen');
-  await at(a, 1412, 3, E + 0.3, 'v189-races');
-  await at(a, 1444, -3, N, 'v189-workshop');
+  await walk(a, [[1775, 2], [1788, 4]]); await look(a, N, 0.05); await a.waitForTimeout(700); await shot(a, 'v189-automat');
+  await at(a, 1790, 10, N, 'v189-hall');
+  await at(a, 1814, 0, E, 'v189-wing');
+  await at(a, 1810, -6, N, 'v189-spades');
+  await at(a, 1810, 6, Sth, 'v189-kitchen');
+  await at(a, 1822, 3, E + 0.3, 'v189-races');
+  await at(a, 1854, -3, N, 'v189-workshop');
   // трещина в мастерской → бетонный ярус
-  await dbg(a, { at: [1449, -9.6] }); await a.waitForTimeout(600); await use(a, 'vault_189_crack'); await a.waitForTimeout(2200);
+  await dbg(a, { at: [1859, -9.6] }); await a.waitForTimeout(600); await use(a, 'vault_189_crack'); await a.waitForTimeout(2200);
   [x, z] = await me(a); console.log('после трещины', x, z); if (z < 30) throw new Error(`трещина не привела в бетон: ${x}, ${z}`);
   await look(a, W); await a.waitForTimeout(800); await shot(a, 'v189-concrete');
-  await at(a, 1440, 48, E, 'v189-reactor', 0.1);
+  await at(a, 1850, 48, E, 'v189-reactor', 0.1);
   // утро: Жребий на табло
-  await dbg(a, { time: 8 * 60 }); await a.waitForTimeout(1500); await at(a, 1378, 0, N, 'v189-draw', 0.1);
+  await dbg(a, { time: 8 * 60 }); await a.waitForTimeout(1500); await at(a, 1788, 0, N, 'v189-draw', 0.1);
   const seen = await a.evaluate(() => window.__stuck || []); if (seen.length) console.log('упирался:', JSON.stringify(seen));
   console.log('Убежище 189 пройдено');
 } catch (e) { errors.push(e.message); }

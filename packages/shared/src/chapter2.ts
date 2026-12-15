@@ -5,6 +5,7 @@ import { S } from './stages.ts';
 import { BUILDER, PILES, PILE_HOLD } from './building.ts';
 import { SURF_SPAWN } from './surface.ts';
 import { HILLS_DIALOGS, HILLS_INTERACT, HILLS_NPCS } from './hills.ts';
+import { RUST_ROOMS, rustDoorAt } from './rustford.ts';
 import type { Interactable, Stage, DlgNode, Npc, NpcLook } from './mission.ts';
 
 const SURF = [S.light, S.raiders, S.ford, S.gate, S.ask, S.hub];
@@ -16,7 +17,7 @@ export const STAGES2: Stage[] = [
   { id: 'ford', title: 'В Ржавый Брод', goal: 'Идите по шоссе на север, к Ржавому Броду — хабу на мосту через Медянку', hint: 'На дороге бывает всякое: события пустоши. Радио браслета — клавиша N' },
   { id: 'gate', title: 'Ворота', goal: 'Стража не пускает чужаков с оружием — поговорите у ворот', hint: 'Можно убедить, уступить или заплатить крышками' },
   { id: 'ask', title: 'Где Вера?', goal: 'Расспросите шерифа (западная баржа), мэра (восточная баржа) или бармена салуна — каждый скажет за услугу', hint: 'Хватит одной услуги. Торговцы и доска заказов уже работают' },
-  { id: 'hub', title: 'Ржавый Брод', goal: 'Вера ушла к радиовышке «Волна». Пока — торговцы, доска заказов и верстак: снарядитесь', hint: 'Радиовышка — следующая глава. Заказы с доски дают крышки, верстак — моды оружия' },
+  { id: 'hub', title: 'Ржавый Брод', goal: 'Вера ушла к радиовышке «Волна». Идите туда', hint: 'Вышка — к западу от Солнечных Холмов, по старой тропе. Заказы с доски дают крышки, верстак — моды оружия' },
 ];
 
 export const CHECKPOINT2: [number, number][][] = [
@@ -49,7 +50,9 @@ export const INTERACT2: Interactable[] = [
   { id: 'builder', name: 'Верстак строителя: склад', x: BUILDER[0], z: BUILDER[1], r: 2, hold: 0, stages: SURF },
   ...PILES.map(p => ({ id: p.id, name: p.name, x: p.x, z: p.z, r: 2.2, hold: PILE_HOLD, stages: SURF })),
   { id: 'bench', name: 'Верстак', x: 505.4, z: -104, r: 1.8, hold: 0, bench: true, stages: HUB },
-  { id: 'mirror_hub', name: 'Зеркало цирюльни', x: 482, z: -121.1, r: 1.5, hold: 0, mirror: true, stages: HUB },
+  { id: 'mirror_hub', name: 'Зеркало цирюльни', x: 477, z: -122, r: 1.5, hold: 0, mirror: true, stages: HUB },
+  // двери кают на баржах: открыть и закрыть
+  ...RUST_ROOMS.map(d => { const [x, z] = rustDoorAt(d); return { id: `rustdoor_${d.id}`, name: `Дверь: ${d.name}`, x, z, r: 1.7, hold: 0, stages: HUB }; }),
   // заказ «Доставка»: отшельник у западного края долины
   { id: 'hermit', name: 'Отшельник Пахом', x: 418, z: 140, r: 2, hold: 0, stages: SURF },
   // случайное событие пустоши: точка ездит за событием (сервер ставит её по событию, клиент — по quest.ev)
@@ -69,6 +72,14 @@ export const NPCS2: Npc[] = [
   { id: 'timofey', name: 'Бакалейщик Тимофей', x: 492.9, z: -90, yaw: -Math.PI / 2, stages: HUB, look: L('m', 0, 'Hair_SimpleParted', '#8a6a3a', '#6d7a3a', '#dcd0a8', { mood: 'smile', build: 1 }) },
   { id: 'faya', name: 'Бабка Фая', x: 507.1, z: -80, yaw: Math.PI / 2, stages: HUB, look: L('f', 0, 'Hair_Long', '#e0e0e0', '#2f5f8a', '#e2d4b4', { mood: 'smile', height: 0.92, build: 0.3 }) },
   { id: 'zhora', name: 'Коллекционер Жора', x: 507.1, z: -94, yaw: Math.PI / 2, stages: HUB, look: L('m', 3, 'Hair_Long', '#2a2a2a', '#8a5a2a', '#e8d7b0', { mood: 'smile', build: 0.4 }) },
+  // жители барж: живут своей жизнью, поручений не дают
+  { id: 'rf_fisher', name: 'Рыбак Степан', x: 484.8, z: -119.2, yaw: Math.PI, stages: HUB, look: L('m', 2, 'Hair_Buzzed', '#8a8378', '#3a4a3e', '#b89a5a', { beard: true, build: 0.6, dirt: 0.7 }) },
+  { id: 'rf_dock', name: 'Моторист Лёха', x: 516.2, z: -124.6, yaw: -Math.PI / 2, stages: HUB, look: L('m', 1, 'Hair_SimpleParted', '#2a1a10', '#4a5560', '#c86a2a', { dirt: 0.8, build: 0.7 }) },
+  { id: 'rf_widow', name: 'Никитична', x: 530.5, z: -111.9, yaw: Math.PI / 2, stages: HUB, look: L('f', 0, 'Hair_Long', '#c8c2b4', '#6a3a4a', '#e2d4b4', { height: 0.94, mood: 'smile' }) },
+  { id: 'rf_store', name: 'Кладовщик Фома', x: 520.5, z: -126.1, yaw: 0, stages: HUB, look: L('m', 3, 'Hair_Buzzed', '#1a1410', '#5a5a3a', '#d8c9a0', { build: 0.9, mood: 'stern' }) },
+  { id: 'rf_guest', name: 'Постоялец', x: 479.3, z: -126.2, yaw: 0, stages: HUB, look: L('m', 1, 'Hair_Long', '#4a3a2a', '#5a4a3a', '#8a7a5a', { beard: true, dirt: 0.8 }) },
+  { id: 'rf_tea', name: 'Чайница Рая', x: 497.4, z: -119.4, yaw: -Math.PI / 2, stages: HUB, look: L('f', 2, 'Hair_Long', '#5a2a1a', '#b8452e', '#e8d7b0', { mood: 'smile' }) },
+  { id: 'rf_drinker', name: 'Бурлак Тихон', x: 499.3, z: -141.2, yaw: Math.PI, stages: HUB, look: L('m', 2, 'Hair_Buzzed', '#3a2a1a', '#4a3a30', '#8a6a3a', { beard: true, build: 1, dirt: 0.7 }) },
   { id: 'hermit', name: 'Отшельник Пахом', x: 417, z: 141, yaw: Math.PI * 0.75, stages: SURF, look: L('m', 1, 'Hair_Long', '#bfb8a8', '#5a5040', '#5a5040', { mood: 'worried', beard: true, dirt: 0.8 }) },
 ];
 
