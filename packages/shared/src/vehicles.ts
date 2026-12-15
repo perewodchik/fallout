@@ -61,7 +61,7 @@ export function carLocal(s: { x: number; z: number; yaw: number }, x: number, z:
 export function seatPos(s: { x: number; y: number; z: number; yaw: number }, seat: Seat): [number, number, number] { const sn = Math.sin(s.yaw), cs = Math.cos(s.yaw); return [s.x + cs * seat.x - sn * seat.z, s.y + seat.y, s.z - sn * seat.x - cs * seat.z]; }
 
 /** Машины не заезжают на мост (у ворот Брода — шлагбаум) и не протискиваются в двери домов */
-const CAR_STOP: Box[] = [{ x: 500, z: -60, w: 26, d: 0.8, h: 1, kind: 'bound' }, ...HOUSES.map((h): Box => ({ x: h.x, z: h.z, w: HOUSE_HALF * 2 + 0.4, d: HOUSE_HALF * 2 + 0.4, h: 3.2, kind: 'bound' }))];
+export const CAR_STOP: Box[] = [{ x: 500, z: -60, w: 26, d: 0.8, h: 1, kind: 'bound' }, ...HOUSES.map((h): Box => ({ x: h.x, z: h.z, w: HOUSE_HALF * 2 + 0.4, d: HOUSE_HALF * 2 + 0.4, h: 3.2, kind: 'bound' }))];
 
 export function carStep(s0: CarState, inp: CarInput, dt: number, d: CarDef, blobs: Blob[] = [], out?: CarHit, boxes: Box[] = WORLD.boxes): CarState {
   const s = { ...s0 }, sn = Math.sin(s.yaw), cs = Math.cos(s.yaw);

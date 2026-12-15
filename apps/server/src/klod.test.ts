@@ -6,7 +6,7 @@ WorldRoom.saveDir = null;
 import { KlodCrew, side } from './Klod.ts';
 import { PRANKS } from './KlodJokes.ts';
 import { parseReply, rules, cleanEnv, type RuleCtx } from './KlodMind.ts';
-import { DIALOGS, HILLS_INTERACT, KLOD_HOME, WORLD, pushOut, DEFAULT_LOOK, DEFAULT_PROFILE, ENEMIES, ES, PS, S, SERVER_HZ } from '@db/shared';
+import { DRIVE_PLACES, PARKING, DIALOGS, HILLS_INTERACT, KLOD_HOME, WORLD, pushOut, DEFAULT_LOOK, DEFAULT_PROFILE, ENEMIES, ES, PS, S, SERVER_HZ } from '@db/shared';
 
 function room(names = ['Вася'], start: number = S.light, met = true) {
   const r = new WorldRoom() as any, sent: any[] = [];
@@ -100,4 +100,22 @@ test('розыгрыши безвредны: доигрываются до ко�
   for (const q of PRANKS) { sent.length = 0; const hp = [v.hp, m.hp], inv = { ...v.inv }; assert.ok(k.jokes.prank(v, q.id), q.id); run(r, 9); const t = said(sent); assert.ok(t.length >= 2, `${q.id}: ${t}`); assert.ok(!t.some(s => /[{}]/.test(s)), t.join()); assert.deepEqual([v.hp, m.hp], hp); for (const [i, n] of Object.entries(inv)) assert.ok((v.inv[i] ?? 0) >= (n as number)); put(k.body as any, 522, 60); }
   assert.ok(k.body!.glitch <= 0 && k.body!.spin <= 0);
   k.jokes.prank(v, 'freeze'); run(r, 0.3); assert.ok(k.body!.glitch > 0); const e = r.spawnAt(ENEMIES.raider, 528, 60); e.state = ES.Chase; e.stun = 99; sent.length = 0; run(r, 0.4); assert.ok(k.body!.glitch <= 0, 'в бою не дурачится');
+});
+test('за рулём: ждёт отряд, довозит до каждого места на каждой машине и никого не сбивает', () => {
+  for (const to of DRIVE_PLACES) for (const park of PARKING) {
+    const { r, sent, k, p: [v] } = room(); run(r, 0.2); const c = r.garage.cars.find((c: any) => c.type === park.type), b = k.body!;
+    put(v, park.x + 3, park.z); b.teleport(park.x - 3, park.z); pushOut(v.s, WORLD.boxes, 0.35); pushOut(b.s, WORLD.boxes, 0.35);
+    k.chat(v, `Клод, отвези нас: ${{ klyuch: 'Сухой Ключ', izdelie: 'Изделие', gora: 'Гора Мусора', hutor: 'хутор', harbor: 'Гавань', zeppelin: 'дирижабль', wheel: 'Колесо', station: 'на базу', hills: 'в пригород', gate: 'к мосту', cave: 'к пещере' }[to.id]}`, true); run(r, 4);
+    assert.equal(c.seats[0], 'klod', `${park.type} → ${to.name}: сел за руль`); const z0 = c.s.z; run(r, 1); assert.ok(Math.abs(c.s.z - z0) < 0.5, 'без пассажира не едет');
+    const i = c.seats.indexOf(''); c.seats[i] = v.id; let t = 0; while (b.order.k === 'drive' && t < 160) { run(r, 1); t++; }
+    const log = said(sent).join(' | '); assert.match(log, /Приехали/, `${park.type} → ${to.name} за ${t} с: ${log}; стоит ${c.s.x.toFixed()},${c.s.z.toFixed()}, прочность ${c.hp}`);
+    assert.ok(Math.hypot(c.s.x - to.x, c.s.z - to.z) < 16, `${to.name}: рядом с местом`); assert.ok(c.hp > c.def.hp * 0.6, `${park.type} → ${to.name}: не разбил машину (${c.hp}/${c.def.hp})`);
+    assert.notEqual(c.seats[0], 'klod', 'освободил руль');
+  }
+});
+test('за рулём: человек на дороге — тормозит; «стой» — останавливается, а не выпрыгивает', () => {
+  const { r, k, p: [v, m] } = room(['Вася', 'Маша']); run(r, 0.2); const c = r.garage.cars.find((c: any) => c.type === 'farmer'), b = k.body!; put(m, 600, 100);
+  put(v, 512, 122); b.teleport(507, 122); k.act(v, { act: 'drive', target: 'gate' }); run(r, 3); c.seats[1] = v.id; run(r, 4); assert.ok(Math.hypot(c.s.vx, c.s.vz) > 3, 'едет');
+  const f = 16; put(m, c.s.x - Math.sin(c.s.yaw) * f, c.s.z - Math.cos(c.s.yaw) * f); const hp = m.hp, at = [m.s.x, m.s.z]; run(r, 4); assert.equal(m.hp, hp); assert.ok(Math.hypot(m.s.x - at[0], m.s.z - at[1]) < 0.5, 'не сдвинул'); assert.ok(Math.hypot(c.s.vx, c.s.vz) < 1, 'ждёт');
+  put(m, 600, 100); run(r, 3); assert.ok(Math.hypot(c.s.vx, c.s.vz) > 2, 'поехал дальше'); k.chat(v, 'Клод, стой', false); run(r, 4); assert.ok(Math.hypot(c.s.vx, c.s.vz) < 0.5); assert.ok(r.garage.of('klod'), 'в машине');
 });

@@ -5,7 +5,7 @@ import { spawn, execFile, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join, delimiter } from 'node:path';
-import { BLUEPRINTS, KLOD_ACTS, KLOD_PLACES, MATS, type KlodDo, type KlodMindState, type KlodReply } from '@db/shared';
+import { BLUEPRINTS, DRIVE_PLACES, KLOD_ACTS, KLOD_PLACES, MATS, type KlodDo, type KlodMindState, type KlodReply } from '@db/shared';
 
 const MODEL = process.env.KLOD_MODEL || 'claude-opus-5-5', EFFORT = process.env.KLOD_EFFORT || 'low';
 const WAIT = 40_000, IDLE = 10 * 60_000, TURNS = 40;
@@ -22,6 +22,7 @@ export const SYSTEM = `Ты — К.Л.О.Д. (Кибернетический Л�
 - follow target=id игрока — идти за ним; прикрыть кого-то — тоже follow
 - stay — стоять здесь
 - goto target=id объекта, игрока или места
+- drive target=id места из <roads> — сесть за руль ближайшей машины, дождаться отряд и отвезти туда
 - attack target=id врага из <threats>
 - stance item=aggressive | defensive | passive — стрелять первым, отвечать на угрозы, не стрелять
 - loot target=id сумки или ящика; target="area" — всё поблизости. Найденное сам принесёшь тому, кто просил
@@ -134,6 +135,7 @@ export function rules(raw: string, c: RuleCtx): KlodReply & { sure: boolean } {
   if (has(t, /дай|поделись/) && has(t, /стим|аптеч|лекарств/)) return c.stims ? r('Держи. Не растягивай удовольствие.', [{ act: 'give', target: who ?? c.me, item: 'stim', count: 1 }]) : r('Стимуляторы кончились.', []);
   if (has(t, /постро|поставь|сделай|возведи/)) { const id = has(t, /вышк|башн/) ? 'tower' : has(t, /спальн|кроват|спать/) ? 'bedroom' : has(t, /бар/) ? 'bar' : has(t, /гараж/) ? 'garage' : has(t, /форт|крепост|огра|забор|стен/) ? 'fort' : has(t, /сарай|склад/) ? 'shed' : '';
     if (id) return r('Прикинул. Так нормально?', [{ act: 'plan', target: id, item: has(t, /дерев|доск/) ? 'wood' : has(t, /бетон/) ? 'concrete' : 'metal' }]); }
+  if (has(t, /поехали|вези|отвези|довези|подбрось|подвези|садись за руль|заводи|за баранку/)) { const to = DRIVE_PLACES.find(p => p.re.test(t)); return to ? r(pick(['Сажусь за руль. Не отвлекайте водителя.', 'Такси «Клод». Счётчик включён.']), [{ act: 'drive', target: to.id }], true) : r('Куда везти? Назови место: база, Сухой Ключ, Гора Мусора, Изделие…', []); }
   const go = has(t, /^(иди|сходи|беги|жди|встань|двигай)/) ? KLOD_PLACES.find(p => p.re.test(t)) : undefined; if (go) return r(`Иду: ${go.name}.`, [{ act: 'goto', target: go.id }]);
   if (has(t, /^запомни/)) return r('Записал.', [{ act: 'remember', text: raw.replace(/^.*?запомни[:,]?\s*/i, '') }], false);
   if (has(t, /привет|здравств|здорово/)) return r(pick(['Привет! Системы в норме, сарказм — в избытке.', 'Здравствуй. Я как раз считал дюны.']), [], false);

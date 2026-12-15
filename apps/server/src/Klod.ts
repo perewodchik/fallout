@@ -3,14 +3,16 @@
 // До поверхности тела нет — говорит по рации браслета. Документ — docs/systems/claude-companion.md
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BLUEPRINTS, BUILT, CONTAINERS, ES, ITEMS, KLOD, KLOD_HOME, KLOD_PLACES, MATS, PS, REVIVE_HP, KLOD_TEASE, S, STAGES, WEAPONS, WORLD, addItems, checkPlan, expandPlan, inZone, levelAt, planCost, pushOut, slabAt, usedLoad, BASE,
+import { BLUEPRINTS, BUILT, CONTAINERS, ES, ITEMS, KLOD, KLOD_HOME, KLOD_PLACES, DRIVE_PLACES, MATS, PS, REVIVE_HP, KLOD_TEASE, S, STAGES, WEAPONS, WORLD, addItems, checkPlan, expandPlan, inZone, levelAt, planCost, pushOut, slabAt, usedLoad, BASE,
   type Inv, type KlodDo, type KlodTease, type Mat, type MsgKlod, type NewPiece, type Stance } from '@db/shared';
+import { carPath, steer } from './CarPath.ts';
 import { Lisa } from './Lisa.ts';
 import { KlodJokes } from './KlodJokes.ts';
 import { KlodMind, rules, type RuleCtx } from './KlodMind.ts';
 import { bodyOf, type Enemy, type Player, type WorldRoom } from './WorldRoom.ts';
 
-type Order = { k: 'follow'; id: string } | { k: 'stay' } | { k: 'goto'; x: number; z: number; name: string } | { k: 'attack'; eid: number } | { k: 'loot'; ids: string[]; by: string } | { k: 'revive'; id: string } | { k: 'give'; id: string; items: Inv };
+type Order = { k: 'follow'; id: string } | { k: 'stay' } | { k: 'goto'; x: number; z: number; name: string } | { k: 'attack'; eid: number } | { k: 'loot'; ids: string[]; by: string } | { k: 'revive'; id: string } | { k: 'give'; id: string; items: Inv }
+  | { k: 'drive'; x: number; z: number; name: string; by: string; path: [number, number][] | null; i: number; wait: number; stuck: number; back: number; tries: number };
 const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 const esc = (s: string) => s.replace(/</g, '‹').replace(/>/g, '›');
 
@@ -27,7 +29,7 @@ export class Klod extends Lisa {
 
   doing() {
     const o = this.order, name = (id: string) => this.r.players.get(id)?.name ?? 'отрядом'; if (this.state !== PS.Ok) return 'перезагружается';
-    return o.k === 'follow' ? (this.r.players.has(o.id) ? `идёт за: ${name(o.id)}` : 'держится с отрядом') : o.k === 'stay' ? 'стоит и ждёт' : o.k === 'goto' ? `идёт: ${o.name}` : o.k === 'attack' ? 'ведёт бой' : o.k === 'loot' ? 'обыскивает' : o.k === 'revive' ? `поднимает: ${name(o.id)}` : `несёт вещи: ${name(o.id)}`;
+    return o.k === 'follow' ? (this.r.players.has(o.id) ? `идёт за: ${name(o.id)}` : 'держится с отрядом') : o.k === 'stay' ? 'стоит и ждёт' : o.k === 'goto' ? `идёт: ${o.name}` : o.k === 'attack' ? 'ведёт бой' : o.k === 'loot' ? 'обыскивает' : o.k === 'drive' ? (o.path ? `за рулём: ${o.name}` : 'ждёт вас в машине') : o.k === 'revive' ? `поднимает: ${name(o.id)}` : `несёт вещи: ${name(o.id)}`;
   }
   /** Враги, которых он видит: свой уровень, прямая видимость */
   foes(range = 45) { const s = this.s; return this.r.enemies.filter(e => e.state !== ES.Dead && !e.ally && !e.def.civil && !e.leaving && levelAt(e.x) === levelAt(s.x) && dist(e, s) < range && this.r.los(s.x, s.z, e.x, e.z)).sort((a, b) => dist(a, s) - dist(b, s)); }
@@ -37,6 +39,7 @@ export class Klod extends Lisa {
     if (this.state !== PS.Ok) { if ((this.downT += dt) >= KLOD.reboot) { this.downT = 0; this.getUp(this.id); } return; } this.downT = 0;
     const seat = r.garage.of(this.id), players = [...r.players.values()], here = players.filter(p => p.state === PS.Ok && levelAt(p.s.x) === levelAt(s.x)).sort((a, b) => dist(a.s, s) - dist(b.s, s));
     const o = this.order, lead = o.k === 'follow' && here.find(p => p.id === o.id) || here[0]; if (!lead && !players.some(p => p.state === PS.Down)) return;
+    if (o.k === 'drive') { this.chauffeur(o, dt); return; }
     if (seat) { if (!seat[0].seats.some(id => id && id !== this.id)) r.garage.leave(this.id); else { this.fight(this.target(), dt); return; } }
     // упавший напарник важнее всего, кроме прямого приказа стоять
     const down = players.filter(p => p.state === PS.Down && !p.carriedBy && levelAt(p.s.x) === levelAt(s.x) && dist(p.s, s) < 45).sort((a, b) => dist(a.s, s) - dist(b.s, s))[0];
@@ -57,6 +60,35 @@ export class Klod extends Lisa {
     const ride = r.garage.of(lead.id); if (ride && ride[0].seats.includes('') && r.garage.gap(ride[0], s.x, s.z) < 7 && Math.hypot(ride[0].s.vx, ride[0].s.vz) < 6) { ride[0].seats[ride[0].seats.lastIndexOf('')] = this.id; return; }
     if (far > 70) { this.behind(lead); this.say('Срезал путь. Не спрашивай где.'); return; }
     if (far > KLOD.keep) this.moveTo(lead.s.x, lead.s.z, far > 6 ? KLOD.run : KLOD.walk, dt); else this.face(lead.s.x - Math.sin(lead.s.yaw) * 6, lead.s.z - Math.cos(lead.s.yaw) * 6);
+  }
+  /** Везёт отряд: дойти до машины, дождаться пассажиров, доехать. Людей на дороге не сбивает, застрял — сдаёт назад и ищет другой путь */
+  private chauffeur(o: Extract<Order, { k: 'drive' }>, dt: number) {
+    const r = this.r, g = r.garage, s = this.s, seat = g.of(this.id), end = (text: string) => { this.order = { k: 'follow', id: o.by }; this.say(text); };
+    if (!seat) {
+      const c = g.cars.filter(c => !c.gone && !c.fuse && !c.seats[0]).sort((a, b) => g.gap(a, s.x, s.z) - g.gap(b, s.x, s.z))[0];
+      if (!c || g.gap(c, s.x, s.z) > 60) { end('Рядом нет свободной машины. Пешком — тоже спорт.'); return; }
+      if (g.gap(c, s.x, s.z) > 1.4) { this.moveTo(c.s.x, c.s.z, KLOD.run, dt); if ((this.stuckT += dt) > 25) { this.stuckT = 0; end('К машине не пробраться.'); } return; }
+      this.stuckT = 0; c.seats[0] = this.id; r.fx.push({ k: 'car', id: c.id, by: this.id, what: 'in' }); return;
+    }
+    const [c, i] = seat;
+    if (i !== 0) { if (c.seats[0]) { end('Руль занят. Я не гордый, поеду пассажиром.'); return; } c.seats[i] = ''; c.seats[0] = this.id; return; }
+    if (c.fuse) { g.leave(this.id); end('Машина горит! Все наружу!'); return; }
+    const aboard = c.seats.filter(id => r.players.has(id)).length, near = [...r.players.values()].filter(p => p.state === PS.Ok && !p.offline && !c.seats.includes(p.id) && dist(p.s, c.s) < 25).length;
+    if (!o.path) {   // ждём пассажиров: сели все, кто рядом, или прошло 15 с
+      o.wait += dt; if (!aboard) { if (o.wait > 40) { g.leave(this.id); end('Никто не сел. Я тоже не поеду.'); } return; }
+      if (near && c.seats.includes('') && o.wait < 15) return;
+      o.path = carPath(c.s.x, c.s.z, o.x, o.z, g.cars.filter(q => q !== c && !q.gone).map(q => ({ x: q.s.x, z: q.s.z, r: q.def.hl }))); o.i = 0;
+      if (!o.path) { g.leave(this.id); end('Отсюда не выехать. Видимо, парковал кто-то из вас.'); return; } this.say(`Поехали: ${o.name}. Пристегнитесь. Ремней нет, но вы представьте.`); return;
+    }
+    if (!aboard) { end('Пассажиры вышли. Стою.'); return; }
+    const v = Math.hypot(c.s.vx, c.s.vz), d = steer(c.s, o.path, o.i); o.i = d.i;
+    if (d.left < 5) { c.pilot = { mx: 0, mz: 0, jump: true, sprint: false }; if (v < 0.6) { const free = c.seats.lastIndexOf(''); if (free > 0) { c.seats[0] = ''; c.seats[free] = this.id; } end('Приехали. Чаевые — хорошим поведением.'); } return; }
+    if (o.back > 0) { o.back -= dt; c.pilot = { mx: -d.input.mx, mz: 1, jump: false, sprint: false }; if (o.back <= 0) o.path = carPath(c.s.x, c.s.z, o.x, o.z, g.cars.filter(q => q !== c && !q.gone).map(q => ({ x: q.s.x, z: q.s.z, r: q.def.hl }))) ?? o.path, o.i = 0; return; }
+    // человек перед капотом — тормозим и ждём
+    const ahead = [...r.players.values(), ...r.pals].some(p => { if (c.seats.includes(p.id)) return false; const dx = p.s.x - c.s.x, dz = p.s.z - c.s.z, f = -dx * Math.sin(c.s.yaw) - dz * Math.cos(c.s.yaw), w = dx * Math.cos(c.s.yaw) - dz * Math.sin(c.s.yaw); return f > 0 && f < c.def.hl + 2 + v * v / 24 && Math.abs(w) < c.def.hw + 0.7; });
+    if (ahead) { c.pilot = { ...d.input, mz: v > 0.5 ? 1 : 0, jump: v <= 0.5 }; return; }
+    if (v < 0.7) { if ((o.stuck += dt) > 1.5) { o.stuck = 0; if (++o.tries > 6) { end('Застряли. Дальше — либо пешком, либо вы за рулём.'); return; } o.back = 1.1; } } else o.stuck = 0;
+    c.pilot = d.input;
   }
   override moveTo(x: number, z: number, speed: number, dt: number) { super.moveTo(x, z, speed, dt); this.s.y = slabAt(this.s.x, this.s.z); }
   private sees(e: Enemy) { return this.r.los(this.s.x, this.s.z, e.x, e.z); }
@@ -177,7 +209,7 @@ export class KlodCrew {
     L.push(b ? `<self hp="${Math.round(b.hp)}/${b.maxHp}" stance="${b.stance}" doing="${esc(b.doing())}" bag="${items(b.bag)}"/>` : '<self note="Тела рядом нет: ты на поверхности, говоришь по рации браслета. Приказы телу невозможны — только разговор и remember"/>');
     for (const o of r.players.values()) { const l = this.look(o); L.push(`<member id="${this.pid(o)}" name="${esc(o.name)}" hp="${Math.round(o.hp / o.maxHp * 100)}%" ${o === p ? 'говорит="да"' : at(o.s.x, o.s.z)}${o.state !== PS.Ok ? ' status="БЕЗ СОЗНАНИЯ"' : ''} weapon="${esc(WEAPONS[o.weapon]?.name ?? 'без оружия')}"${l ? ` looking_at="${l.id} (${esc(l.name)})"` : ''}/>`); }
     const foes = b?.foes().slice(0, 8) ?? []; L.push(foes.length ? `<threats>\n${foes.map(e => `<e id="e${e.id}" kind="${esc(e.def.name)}" hp="${Math.round(e.hp / e.maxHp * 100)}%" ${at(e.x, e.z)}${e.passive || e.state === ES.Idle ? ' state="не заметил нас"' : ' state="нападает"'}/>`).join('\n')}\n</threats>` : '<threats>никого не видно</threats>');
-    if (b) { const l = b.lootNear().slice(0, 8); if (l.length) L.push(`<loot>${l.map(o => `<o id="${o.id}" kind="${esc(o.name)}" ${at(o.x, o.z)}/>`).join('')}</loot>`); L.push(`<places>${KLOD_PLACES.map(o => `<o id="${o.id}" kind="${o.name}" ${at(o.x, o.z)}/>`).join('')}</places>`);
+    if (b) { const l = b.lootNear().slice(0, 8); if (l.length) L.push(`<loot>${l.map(o => `<o id="${o.id}" kind="${esc(o.name)}" ${at(o.x, o.z)}/>`).join('')}</loot>`); L.push(`<places>${KLOD_PLACES.map(o => `<o id="${o.id}" kind="${o.name}" ${at(o.x, o.z)}/>`).join('')}</places>`); L.push(`<roads>${DRIVE_PLACES.map(o => `<o id="${o.id}" kind="${esc(o.name)}" ${at(o.x, o.z)}/>`).join('')}</roads>`);
       const n = new Map<string, number>(); for (const q of r.base.pieces.values()) n.set(q.t, (n.get(q.t) ?? 0) + 1); L.push(`<base near="${inZone(p.s.x, p.s.z, 10) ? 'мы на базе' : 'нет'}" load="${usedLoad([...r.base.pieces.values()])}/${BASE.budget}" pieces="${[...n].map(([t, k]) => `${t} ×${k}`).join(', ') || 'пусто'}" stock="${items(r.base.stock)}"${r.base.raid ? ` raid="врагов ${r.base.raid.left}"` : ''}/>`); }
     if (this.plan) L.push(`<plan blueprint="${this.plan.name}" cost="${items(planCost(this.plan.list))}" status="показан отряду, ждёт согласия"/>`);
     L.push(`<deeds teasing="${{ quiet: 'не шути, отвечай по делу', normal: 'шути в меру', roast: 'прожарка: подкалывай смело' }[this.jokes.mode]}">${esc(this.jokes.deeds())}</deeds>`);
@@ -196,6 +228,12 @@ export class KlodCrew {
     if (!b) return 'Я бы рад, но пока я только голос в браслете. Выходите на поверхность — там встретимся.';
     if (b.state !== PS.Ok) return 'Сначала поднимите меня. Или подождите перезагрузки.';
     if (d.act === 'follow') { const t = this.player(d.target) ?? p; b.order = { k: 'follow', id: t.id }; return ''; }
+    if (d.act === 'drive') {
+      if (!r.garage.on) return 'Машины пока не на ходу.';
+      const t = DRIVE_PLACES.find(o => o.id === d.target); if (!t) return 'Не знаю туда дороги.';
+      b.order = { k: 'drive', x: t.x, z: t.z, name: t.name, by: p.id, path: null, i: 0, wait: 0, stuck: 0, back: 0, tries: 0 }; return '';
+    }
+    if (d.act === 'stay' && b.order.k === 'drive' && r.garage.of(b.id)) { b.order = { k: 'follow', id: p.id }; return ''; }   // на ходу: тормозит, а не выпрыгивает
     if (d.act === 'stay') { r.garage.leave(b.id); b.order = { k: 'stay' }; return ''; }
     if (d.act === 'stance') { if (!['aggressive', 'defensive', 'passive'].includes(d.item ?? '')) return ''; b.stance = d.item as Stance; if (d.item === 'passive' && b.order.k === 'attack') b.order = { k: 'follow', id: p.id }; return ''; }
     if (d.act === 'attack') { const e = r.enemies.find(e => `e${e.id}` === d.target && e.state !== ES.Dead); if (!e || e.ally || dist(e, b.s) > 70) return 'Не вижу такой цели.'; if (b.stance === 'passive') b.stance = 'defensive'; b.order = { k: 'attack', eid: e.id }; return ''; }

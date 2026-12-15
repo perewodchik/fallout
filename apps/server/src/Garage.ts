@@ -8,12 +8,12 @@ const DT = 1 / SERVER_HZ, r3 = (v: number) => Math.round(v * 1000) / 1000;
 export interface Car {
   id: number; type: CarType; def: CarDef; s: CarState; hp: number; seats: string[]   // '' — свободно
   /** горит, секунд до взрыва; взорвана, секунд до новой */ fuse: number; gone: number
-  input: CarInput; bump: Map<number, number>; safe: CarState; safeT: number; crashT: number; hornT: number; driver: string
+  input: CarInput; bump: Map<number, number>; safe: CarState; safeT: number; crashT: number; hornT: number; driver: string; /** ввод Клода за рулём на этот тик */ pilot: CarInput | null
 }
 
 export class Garage {
   cars: Car[] = PARKING.map((p, i) => ({ id: i + 1, type: p.type, def: CARS[p.type], s: carState(p.x, p.z, p.yaw), hp: CARS[p.type].hp, seats: CARS[p.type].seats.map(() => ''), fuse: 0, gone: 0,
-    input: IDLE_CAR, bump: new Map(), safe: carState(p.x, p.z, p.yaw), safeT: 0, crashT: 0, hornT: 0, driver: '' }));
+    input: IDLE_CAR, bump: new Map(), safe: carState(p.x, p.z, p.yaw), safeT: 0, crashT: 0, hornT: 0, driver: '', pilot: null }));
   private npcs: Blob[] = [];
   constructor(private room: WorldRoom) {}
   get on() { return (this.room.mission?.stage ?? 0) > CH1_LAST; }
@@ -84,7 +84,9 @@ export class Garage {
       if (c.fuse > 0 && (c.fuse -= DT) <= 0) { this.boom(c); continue; }
       c.crashT -= DT; c.hornT -= DT;
       const d = this.room.players.get(c.seats[0]); if (d) c.driver = d.id;
-      if (!d || d.offline) { this.drive(c, { ...IDLE_CAR, jump: true }); this.drive(c, { ...IDLE_CAR, jump: true }); }   // без водителя — на ручнике
+      else if (c.pilot) c.driver = c.seats.find(id => this.room.players.has(id)) ?? '';   // ведёт Клод — сбитые на счету пассажира
+      if (!d || d.offline) { const inp = c.pilot ?? { ...IDLE_CAR, jump: true }; this.drive(c, inp); this.drive(c, inp); }   // без водителя — на ручнике
+      c.pilot = null;
       const v = Math.hypot(c.s.vx, c.s.vz);
       if (v > 4 && c.s.ground && c.crashT < -1 && (c.safeT += DT) > 1.5) { c.safeT = 0; c.safe = { ...c.s }; }
       // наезд: отбрасываем и раним; свои и мирные просто отходят в сторону
