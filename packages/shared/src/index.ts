@@ -23,3 +23,5 @@ export * from './clock.ts';
 export * from './routine.ts';
 export * from './campfire.ts';
 export * from './legends/index.ts';
+export * from './vaults/framework.ts';
+export * from './vaults/vaultsData.ts';

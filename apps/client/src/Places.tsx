@@ -12,6 +12,13 @@ import { meterBox, pbr } from './pbr';
 import { carModel } from './carModels';
 import { Inst, Sign, ribbon, type P } from './Surface';
 import { IzdelieBomb, IzdelieLandmarks, WagonGate } from './Izdelie';
+import { LuckyShow3D } from './LuckyShow';
+import { QuestsP46Props3D } from './QuestsP46';
+import { Mednogorsk3D } from './MednogorskWorld';
+import { HomesInteriors3D } from './HomesInteriors';
+import { UnionElevator3D } from './UnionElevator';
+import { ZavtraHorizon3D } from './ZavtraCity';
+import { VaultsSurface3D } from './VaultsExtra';
 
 const PLACE_SET = new Set<Box>(PLACE_BOXES);
 /** Коробки мест рисуются здесь, а не в SurfaceBoxes */
@@ -411,6 +418,13 @@ export function Places() {
       <Props />
       <IzdelieBomb />
       <IzdelieLandmarks />
+      <LuckyShow3D />
+      <QuestsP46Props3D />
+      <Mednogorsk3D />
+      <HomesInteriors3D />
+      <UnionElevator3D />
+      <ZavtraHorizon3D />
+      <VaultsSurface3D />
       <VoicePickups />
     </group>
   );

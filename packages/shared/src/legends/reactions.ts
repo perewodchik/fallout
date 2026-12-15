@@ -1,5 +1,7 @@
 // Реплики-реакции NPC на флаги мира M6.5 (docs/scope/m6-5-people-and-legends.md#п0-каркас-этапа, docs/content/characters-lore.md).
 import type { FlagValue, WorldFlags } from './flags.ts';
+import { MEDNOGORSK_REACTIONS } from './mednogorsk.ts';
+import { EXTRA_NPC_REACTIONS } from './homes.ts';
 
 export interface NpcReaction {
   /** id жителя или NPC (например 'agafya', 'gaika', 'sheriff', 'laptev', 'dj') */
@@ -98,6 +100,8 @@ export const NPC_REACTIONS: NpcReaction[] = [
     line: '…Тишина в эфире. Посёлка Изделие больше нет. Помолимся за тех, кто остался в воронке.' },
   { npc: 'dj', flag: 'izdelie_bomb', value: 'expired', priority: 10,
     line: 'Корпус в Изделии не выдержал… Кто успел уйти к Броду — ищите Бинта на Горе Мусора.' },
+  ...MEDNOGORSK_REACTIONS,
+  ...EXTRA_NPC_REACTIONS,
 ];
 
 /** Все подходящие реакции NPC на текущие флаги мира, от старших по приоритету к младшим */

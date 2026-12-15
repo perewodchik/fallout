@@ -9,6 +9,7 @@ import { KlodCrew } from './Klod.ts';
 import { Routine } from './Routine.ts';
 import { Camp } from './Camp.ts';
 import { Legends } from './legends/Legends.ts';
+import { VaultsController } from './vaults/VaultsController.ts';
 import { updateBeast } from './Fauna.ts';
 import { fileURLToPath } from 'node:url';
 import { MAX_PLAYERS, SERVER_HZ, SNAP_HZ, MAX_INPUTS_PER_TICK, INPUT_DT, TRIM_COLORS, WORLD, step, spawnState, sanitize, animOf, pushOut, shove,
@@ -110,6 +111,7 @@ export class WorldRoom extends Room {
   routine = new Routine(this);
   camp = new Camp(this);
   legends = new Legends(this);
+  vaults = new VaultsController(this);
   static urls: string[] = [];
   /** Папка сохранений хоста (SAVE_DIR, по умолчанию apps/server/saves); null — без сохранений (тесты, NO_SAVE=1) */
   static saveDir: string | null = process.env.NO_SAVE ? null : process.env.SAVE_DIR || fileURLToPath(new URL('../saves', import.meta.url));
@@ -141,8 +143,10 @@ export class WorldRoom extends Room {
     this.onMessage('build', (client: Client, msg: any) => later(() => { const p = this.players.get(client.sessionId); if (p) this.base.on(p, msg); }));
     // привал у костра (Camp.ts): сесть, встать, жарка, переждать, дозор, набор для костра, гармошка
     this.onMessage('camp', (client: Client, msg: any) => later(() => { const p = this.players.get(client.sessionId); if (p) this.camp.on(p, msg); }));
-    // M6.5 «Люди и легенды»: плёнки, дела, мини-игры
+    // M6.5 «Люди и легенды», шоу «Счастливый билет» и убежища 156/174/189/163
     this.onMessage('legends', (client: Client, msg: any) => later(() => { const p = this.players.get(client.sessionId); if (p) this.legends.on(p, msg); }));
+    this.onMessage('show', (client: Client, msg: any) => later(() => { const p = this.players.get(client.sessionId); if (p) this.legends.show.on(p, msg); }));
+    this.onMessage('vaults', (client: Client, msg: any) => later(() => { const p = this.players.get(client.sessionId); if (p) this.vaults.on(p, msg); }));
     this.onMessage('reload', (client: Client) => later(() => this.reload(client.sessionId)));
     this.onMessage('weapon', (client: Client, msg: any) => later(() => this.switchWeapon(client.sessionId, String(msg?.id ?? ''))));
     // отладка (только с DEBUG_CMDS=1): ранить себя — проверить нокдаун, ревайв и перенос без долгого боя
@@ -201,7 +205,7 @@ export class WorldRoom extends Room {
       const w = process.env.NEW_GAME ? null : this.saves?.loadWorld(); if (w) { this.mission.restore(w); console.log(`[сохранения] мир загружен: стадия ${w.stage}`); }
     }
     if (WorldRoom.klodOn && this.mission) this.klod = new KlodCrew(this, WorldRoom.saveDir);
-    this.onMessage('chat', (client: Client, msg: any) => later(() => { const p = this.players.get(client.sessionId); if (!p || this.now() - (p.chatAt ?? -1e9) < 700) return; p.chatAt = this.now(); this.klod?.chat(p, msg?.text, !!msg?.klod); }));
+    this.onMessage('chat', (client: Client, msg: any) => later(() => { const p = this.players.get(client.sessionId); if (!p || this.now() - (p.chatAt ?? -1e9) < 700) return; p.chatAt = this.now(); const txt = String(msg?.text ?? ''); this.legends.mednogorsk.onChat(p, txt); this.klod?.chat(p, txt, !!msg?.klod); }));
     this.setSimulationInterval(() => this.update(), 1000 / SERVER_HZ);
   }
 
@@ -227,7 +231,7 @@ export class WorldRoom extends Room {
     if (this.saves && hid && ![...this.players.values()].some(o => o.heroId === hid)) {
       p.heroId = hid;
       const c = this.saves.loadChar(hid);
-      if (c) { p.xp = c.xp; p.level = levelOf(c.xp); p.inv = c.inv; p.looted = new Set(c.looted); p.mods = c.mods ?? {}; p.mags = { ...(c.mags ?? {}) }; p.rads = c.rads ?? 0; this.syncRadHp(p); if (c.weapon && WEAPONS[c.weapon]) { p.weapon = c.weapon; p.ammo = p.mags[c.weapon] ?? gunOf(p).mag; delete p.mags[c.weapon]; } p.ammo = Math.min(p.ammo, gunOf(p).mag); console.log(`[сохранения] ${name}: уровень ${p.level}, предметов ${Object.keys(c.inv).length}`); }
+      if (c) { p.xp = c.xp; p.level = levelOf(c.xp); p.inv = c.inv; p.looted = new Set(c.looted); p.mods = c.mods ?? {}; p.mags = { ...(c.mags ?? {}) }; p.rads = c.rads ?? 0; this.legends.show.loadHeroStats(p, c.stats); this.syncRadHp(p); if (c.weapon && WEAPONS[c.weapon]) { p.weapon = c.weapon; p.ammo = p.mags[c.weapon] ?? gunOf(p).mag; delete p.mags[c.weapon]; } p.ammo = Math.min(p.ammo, gunOf(p).mag); console.log(`[сохранения] ${name}: уровень ${p.level}, предметов ${Object.keys(c.inv).length}`); }
     }
     p.host = isLocal(client); this.players.set(client.sessionId, p);
     this.mission?.ensureKit(p);
@@ -240,6 +244,7 @@ export class WorldRoom extends Room {
     this.routine.sendSync((t, d) => client.send(t, d));
     this.camp.send((t, d) => client.send(t, d));
     this.legends.send((t, d) => client.send(t, d), client.sessionId);
+    this.vaults.sync(client.sessionId);
     this.sendInv(p); client.send('drops', { d: this.drops.map(d => [d.id, r2(d.x), r2(d.z)]) });
     this.sendRoster(note);
     console.log(`[мир] вошёл ${name} (${client.sessionId}), игроков: ${this.players.size}`);
@@ -259,6 +264,7 @@ export class WorldRoom extends Room {
     this.routine.sendSync((t, d) => client.send(t, d));
     this.camp.send((t, d) => client.send(t, d));
     this.legends.send((t, d) => client.send(t, d), client.sessionId);
+    this.vaults.sync(client.sessionId);
     if (this.mission) { client.send('quest', this.mission.state()); if (this.mission.hack) { const { password, ...pub } = this.mission.hack; client.send('hack', pub); } }
     this.sendInv(p); client.send('drops', { d: this.drops.map(d => [d.id, r2(d.x), r2(d.z)]) });
     this.sendRoster(`${p.name}: снова на связи`); console.log(`[мир] вернулся ${p.name}`);
@@ -269,7 +275,7 @@ export class WorldRoom extends Room {
     console.log(`[мир] вышел ${p?.name ?? client.sessionId}, игроков: ${this.players.size}`);
   }
 
-  saveChar(p: Player) { if (this.saves && p.heroId) this.saves.saveChar(p.heroId, { name: p.name, xp: p.xp, inv: p.inv, looted: [...p.looted], mods: p.mods, weapon: p.weapon, mags: { ...p.mags, ...(p.weapon ? { [p.weapon]: p.ammo } : {}) }, rads: Math.round(p.rads) }); }
+  saveChar(p: Player) { if (this.saves && p.heroId) this.saves.saveChar(p.heroId, { name: p.name, xp: p.xp, inv: p.inv, looted: [...p.looted], mods: p.mods, weapon: p.weapon, mags: { ...p.mags, ...(p.weapon ? { [p.weapon]: p.ammo } : {}) }, rads: Math.round(p.rads), stats: this.legends.show.statsOf(p) }); }
   /** Сохранить всё: мир и всех жителей (смена стадии, раз в 2 мин, выход, остановка сервера) */
   saveAll() {
     if (!this.saves) return;
@@ -301,7 +307,7 @@ export class WorldRoom extends Room {
 
   // ——— стрельба ———
   fire(id: string, msg: any) {
-    const p = this.players.get(id); if (!p || p.state !== PS.Ok || this.garage.of(id)?.[1] === 0) return;   // водитель держит руль
+    const p = this.players.get(id); if (!p || p.state !== PS.Ok || this.garage.of(id)?.[1] === 0 || this.vaults.isInDream(id)) return;   // водитель держит руль; во сне 163 без боя
     this.camp.leave(id);
     const t = this.now();
     if (!armed(p) || p.pulse || p.reloadT > 0 || p.ammo <= 0 || t < p.nextShot - 60) return;   // в Пульсе стреляет сервер       // допуск 60 мс на джиттер сети
@@ -943,6 +949,7 @@ export class WorldRoom extends Room {
     this.routine.update();
     this.camp.update();
     this.legends.step(this.worldDay, this.worldTime, DT);
+    this.vaults.step(DT);
     this.klod?.update(DT);
     this.base.update(DT);
     if (this.fx.length) { const fx = this.fx; this.fx = []; later(() => this.broadcast('fx', { fx })); }

@@ -1,0 +1,1439 @@
+// Единый серверный контроллер 4 убежищ «Купол-Строя»: 156 «Тихий Эфир», 174 «Долгий Счёт», 189 «Чёт-Нечет» и 163 «Сладкий Сон».
+// Убежище 67 не затрагивается. Обрабатывает команды 'vaults', терминалы с паролями, сейфы «код или Взлом», контейнеры с хозяином и ВОС,
+// задания, парный шлюз 174, Автомат Судьбы и тараканьи бега 189, вход/выход в сон 163, связь слоёв и 5 концовок 163.
+import { ITEMS, skillValue, type FlagValue, type Inv } from '@db/shared';
+import type { Player, WorldRoom } from '../WorldRoom.ts';
+import {
+  canSeeStash,
+  effectiveScienceReq,
+  hasKeycardAccess,
+  verifySafeCode,
+  verifyTerminalPassword,
+  type MsgVaults,
+  type SuitId,
+  type V156DoorOutcome,
+  type V163Outcome,
+  type VaultClientCmd,
+  type VaultFlags,
+  type VaultId,
+  type VaultPanelKind,
+  type VaultQuestState,
+} from '../../../../packages/shared/src/vaults/framework.ts';
+import {
+  DREAM_DAY_REAL_SEC,
+  DREAM_ZONE_OX,
+  VAULT_156,
+  VAULT_163,
+  VAULT_174,
+  VAULT_189,
+  VAULT_ENTRANCES,
+  VAULT_ITEMS,
+  VAULT_KEYCARDS,
+  VAULT_LOOT_TABLES,
+  VAULT_QUESTS,
+  vaultContainerById,
+  vaultQuestById,
+  vaultSafeById,
+  vaultTerminalById,
+} from '../../../../packages/shared/src/vaults/vaultsData.ts';
+
+interface DreamBodyState {
+  playerId: string;
+  name: string;
+  capsule: number;
+  backX: number;
+  backZ: number;
+  realInv: Inv;
+  bodyHp: number;
+  bodyMaxHp: number;
+  pockets: string[];
+  sinceSec: number;
+}
+
+export interface VaultsSave {
+  flags: VaultFlags;
+  unlockedTerminals: string[];
+  unlockedSafes: string[];
+  lootedContainers: string[];
+  quests: Record<string, VaultQuestState>;
+  restoredPortraits: string[];
+  helpedGuests: number[];
+  fireItems: string[];
+  isolatedStaff: string[];
+  v174DaysLeft: number;
+  v174FilterBlocks: number;
+  v189YesterdayCode: string;
+  v189DisputesDone: number;
+  v163ShiftNum: number;
+  v163Stress: 0 | 1 | 2 | 3;
+}
+
+export class VaultsController {
+  flags: VaultFlags = {
+    v156_door: 'closed',
+    v174_door: 'closed',
+    v174_hodok: 'missing',
+    v174_deck_d: 'hidden',
+    v174_days_left: VAULT_174.defaultCountdownDays,
+    v189_automat: 'rigged_spades',
+    v189_croupier: 'none',
+    v189_yesterday_code: '4712',
+    v163_outcome: 'none',
+    v163_professor: 'active',
+    v163_shift_num: VAULT_163.initialShiftNum,
+    v163_stress: 0,
+    v163_badges: 0,
+    v163_perk_xp_pct: 0,
+  };
+
+  unlockedTerminals = new Set<string>();
+  unlockedSafes = new Set<string>();
+  lootedContainers = new Set<string>();
+  quests: Record<string, VaultQuestState> = {};
+
+  // Индивидуальная открытая панель на игрока
+  private panels = new Map<string, { kind: VaultPanelKind; vault: VaultId; targetId?: string }>();
+  private notes = new Map<string, string>();
+
+  // 156
+  private restoredPortraits = new Set<string>();
+  private councilVotes = new Map<string, V156DoorOutcome>();
+
+  // 174
+  private v174DaysLeft = VAULT_174.defaultCountdownDays;
+  private v174LastDaySynced = 1;
+  private v174Cabins: [string | null, string | null] = [null, null];
+  private v174Wash = new Map<string, number>();
+  private v174ValveHolder: string | null = null;
+  private v174FilterBlocks = 0;
+
+  // 189
+  private v189YesterdayCode = '4712';
+  private v189LastDraw: MsgVaults['v189']['lastDraw'] = null;
+  private v189DisputesDone = 0;
+  private v189Bets = new Map<string, { runnerId: number; chips: number }>();
+  private v189Boosted = new Set<number>();
+  private v189Scared = new Set<number>();
+  private v189LastRaceWinner: MsgVaults['v189']['races']['lastWinner'] = null;
+  private v189Banned = new Set<string>();
+  private v189SyndicateVotes = new Map<string, boolean>();
+
+  // 163
+  private dreamers = new Map<string, DreamBodyState>();
+  private dreamClockSec = 7 * 60; // Начало смены в 07:00 (24 реальных мин = 24 игровых часа: 1 мин реала = 1 час сна)
+  private dutyNpcId = 'stepan';
+  private dutyRotateTimer = 75;
+  private helpedGuests = new Set<number>();
+  private fireItems = new Set<string>();
+  private isolatedStaff = new Set<string>();
+  private glitchActive = false;
+  private glitchNodes: [boolean, boolean, boolean] = [true, true, true];
+  private micFeed: { who: string; text: string; at: number }[] = [];
+  private wallboardFeed: { who: string; text: string; at: number }[] = [];
+  private collapseVotes = new Map<string, boolean>();
+  private p5Votes = new Map<string, boolean>();
+
+  constructor(private room: WorldRoom) {
+    for (const q of VAULT_QUESTS) {
+      this.quests[q.id] = { id: q.id, vault: q.vault, stage: 0, status: 'available' };
+    }
+  }
+
+  /** Игрок находится внутри симуляции сна Убежища 163 (запрещает оружие и урон) */
+  isInDream(playerId: string): boolean {
+    return this.dreamers.has(playerId);
+  }
+
+  /** Текущие множители физики сна (настроение Кречета 0..3) */
+  dreamPhysics(): { grav: number; jump: number; speed: number } {
+    const stress = (this.flags.v163_stress ?? 0) as 0 | 1 | 2 | 3;
+    const e = VAULT_163.stressEffects[stress];
+    return { grav: e.grav, jump: e.jump, speed: e.speed };
+  }
+
+  /** Нанести урон реальному телу игрока, пока он лежит в капсуле 163; при <=50% ХП — выброс из сна */
+  damageDreamBody(playerId: string, dmg: number): boolean {
+    const d = this.dreamers.get(playerId);
+    if (!d || dmg <= 0) return false;
+    d.bodyHp = Math.max(1, d.bodyHp - dmg);
+    const p = this.room.players.get(playerId);
+    if (d.bodyHp <= d.bodyMaxHp * 0.5) {
+      if (p) this.exitDream(p, 'hurt');
+      return true;
+    }
+    this.sync(playerId);
+    return false;
+  }
+
+  /** Быстрая точка входа из обработчика взаимодействий E для VAULT_INTERACT */
+  onInteract(p: Player, interactId: string): boolean {
+    if (interactId === 'vault_156_door') { this.openPanel(p, 'vault_hub', '156'); return true; }
+    if (interactId === 'vault_156_hatch') {
+      const per = p.profile.stats['ВОС'] ?? 5;
+      if (per < 5 && !this.flags.v156_mitrich_hint && !this.flags.v156_found) {
+        this.deny(p, interactId, 'В кустах оврага что-то гудит, но вход не виден (нужно ВОС 5 или подсказка деда Митрича).');
+        return true;
+      }
+      this.setFlag('v156_found', true);
+      this.completeQuest('q156_voices', 'found');
+      this.say('Убежище 156', `${p.name} обнаружил люк тайного хода смотрителя в овраге! Проход в архив 156 открыт.`);
+      this.openPanel(p, 'vault_hub', '156');
+      return true;
+    }
+    if (interactId === 'vault_174_door') { this.openPanel(p, 'vault_hub', '174'); return true; }
+    if (interactId === 'vault_174_cabin_a') { this.enterAirlockCabin(p, 0); return true; }
+    if (interactId === 'vault_174_cabin_b') { this.enterAirlockCabin(p, 1); return true; }
+    if (interactId === 'vault_189_door') { this.openPanel(p, 'vault_hub', '189'); return true; }
+    if (interactId === 'vault_189_automat') { this.openPanel(p, 'automat189', '189'); return true; }
+    if (interactId === 'vault_189_metro') {
+      const hasCard = (p.inv.card_curator_189 ?? 0) > 0;
+      const lp = skillValue(p.profile, 'Взлом');
+      if (!hasCard && lp < 60) {
+        this.deny(p, interactId, 'Служебная дверь метро 189 заперта: нужна ключ-карта куратора «189» или Взлом 60.');
+        return true;
+      }
+      this.setFlag('v189_metro_open', true);
+      this.say('Убежище 189', `${p.name} открыл служебный вход метро «Линия-1» в Убежище 189.`);
+      this.openPanel(p, 'vault_hub', '189');
+      return true;
+    }
+    if (interactId === 'vault_163_dome') { this.openPanel(p, 'vault_hub', '163'); return true; }
+    if (interactId === 'vault_163_capsule') { this.openPanel(p, 'dream163', '163'); return true; }
+    return false;
+  }
+
+  /** Главный обработчик сетевых команд клиента ('vaults') */
+  on(p: Player, msg: VaultClientCmd): void {
+    if (!msg || typeof msg !== 'object') return;
+    this.notes.delete(p.id);
+
+    switch (msg.do) {
+      case 'open_hub':
+        this.openPanel(p, 'vault_hub', msg.vault);
+        return;
+      case 'close_panel':
+        this.panels.delete(p.id);
+        this.sync(p.id);
+        return;
+      case 'open_terminal': {
+        const term = vaultTerminalById(msg.id);
+        if (!term) return;
+        this.openPanel(p, 'terminal', term.vault, term.id);
+        return;
+      }
+      case 'terminal_password':
+        this.tryTerminalPassword(p, msg.id, msg.password);
+        return;
+      case 'terminal_hack':
+        this.tryTerminalHack(p, msg.id);
+        return;
+      case 'terminal_action':
+        this.runTerminalAction(p, msg.id, msg.actionId);
+        return;
+      case 'open_safe': {
+        const safe = vaultSafeById(msg.id);
+        if (!safe) return;
+        this.openPanel(p, 'safe', safe.vault, safe.id);
+        return;
+      }
+      case 'safe_code':
+        this.trySafeCode(p, msg.id, msg.code);
+        return;
+      case 'safe_pick':
+        this.trySafePick(p, msg.id);
+        return;
+      case 'loot_container':
+        this.tryLootContainer(p, msg.id);
+        return;
+      case 'quest_start':
+        this.startQuest(p, msg.questId);
+        return;
+      case 'quest_advance':
+        this.advanceQuest(p, msg.questId, msg.choice);
+        return;
+      // 156
+      case 'v156_switch_radio':
+        this.v156SwitchRadio(p);
+        return;
+      case 'v156_restore_portrait':
+        this.v156RestorePortrait(p, msg.scout);
+        return;
+      case 'v156_council':
+        this.v156Council(p, msg.outcome);
+        return;
+      // 174
+      case 'open_airlock174':
+        this.openPanel(p, 'airlock174', '174');
+        return;
+      case 'v174_airlock_enter':
+        this.enterAirlockCabin(p, msg.cabin);
+        return;
+      case 'v174_airlock_leave':
+        this.leaveAirlock(p);
+        return;
+      case 'v174_airlock_wash':
+        this.washInAirlock(p);
+        return;
+      case 'v174_filter_valve':
+        this.v174ValveHolder = msg.hold ? p.id : (this.v174ValveHolder === p.id ? null : this.v174ValveHolder);
+        this.note(p, msg.hold ? 'Вы держите вентиль давления — напарник может менять блоки фильтра!' : 'Вентиль отпущен.');
+        this.sync();
+        return;
+      case 'v174_filter_block':
+        this.v174ReplaceFilterBlock(p);
+        return;
+      case 'v174_day_of_count':
+        this.v174DayOfCount(p, msg.approach);
+        return;
+      case 'v174_deck_d':
+        this.v174DeckDChoice(p, msg.outcome);
+        return;
+      // 189
+      case 'open_automat189':
+        this.openPanel(p, 'automat189', '189');
+        return;
+      case 'v189_pull_automat':
+        this.v189PullAutomat(p);
+        return;
+      case 'v189_automat_choice':
+        this.v189AutomatOutcome(p, msg.outcome);
+        return;
+      case 'v189_croupier_dispute':
+        this.v189ResolveDispute(p, msg.dispute, msg.mode);
+        return;
+      case 'open_races189':
+        this.openPanel(p, 'races189', '189');
+        return;
+      case 'v189_race_bet':
+        this.v189PlaceBet(p, msg.runnerId, msg.chips);
+        return;
+      case 'v189_race_sabotage':
+        this.v189SabotageRunner(p, msg.runnerId, msg.kind);
+        return;
+      case 'v189_race_run':
+        this.v189RunRace(p);
+        return;
+      // 163
+      case 'open_dream163':
+        this.openPanel(p, 'dream163', '163');
+        return;
+      case 'v163_enter_dream':
+        this.enterDream(p, msg.capsule);
+        return;
+      case 'v163_exit_dream':
+        this.exitDream(p, msg.reason ?? 'manual');
+        return;
+      case 'v163_guest_help':
+        this.v163HelpGuest(p, msg.guestNum);
+        return;
+      case 'v163_fire_item':
+        this.v163CollectFireItem(p, msg.itemId);
+        return;
+      case 'v163_task_choice':
+        this.v163TaskChoice(p, msg.task, msg.mode);
+        return;
+      case 'v163_isolate_staff':
+        this.v163IsolateStaff(p, msg.staffId);
+        return;
+      case 'v163_trigger_glitch':
+        this.triggerGlitch();
+        return;
+      case 'v163_glitch_node':
+        this.v163FixGlitchNode(p, msg.node);
+        return;
+      case 'v163_mic_say':
+        this.v163MicSay(p, msg.text);
+        return;
+      case 'v163_wallboard_write':
+        this.v163WallboardWrite(p, msg.text);
+        return;
+      case 'v163_ending':
+        this.v163SetEnding(p, msg.ending);
+        return;
+    }
+  }
+
+  /** Тик сервера (вызывается из WorldRoom) */
+  step(dt: number): void {
+    // 1. Синхронизация обратного отсчёта Убежища 174 с часами долины
+    if (this.room.worldDay !== this.v174LastDaySynced) {
+      const diff = Math.max(0, this.room.worldDay - this.v174LastDaySynced);
+      this.v174LastDaySynced = this.room.worldDay;
+      if (this.flags.v174_door === 'closed' && this.v174DaysLeft > 0) {
+        this.v174DaysLeft = Math.max(0, this.v174DaysLeft - diff);
+        this.flags.v174_days_left = this.v174DaysLeft;
+        if (this.v174DaysLeft === 0) {
+          this.say('Скала Тишь (174)', 'Табло Убежища 174 обнулилось! Наступил День Счёта — гермодверь готова открыться.');
+        }
+      }
+      // В Убежище 189 каждый игровой день обновляется код со вчерашнего билета
+      const code = String(1000 + ((this.room.worldDay * 733 + 189) % 8999));
+      this.v189YesterdayCode = code;
+      this.flags.v189_yesterday_code = code;
+      this.v189Banned.clear();
+      this.sync();
+    }
+
+    // 2. Душ дезактивации в кабинах 174
+    if (this.v174Wash.size > 0) {
+      let changed = false;
+      for (const [pid, left] of [...this.v174Wash.entries()]) {
+        const next = Math.max(0, left - dt);
+        const pl = this.room.players.get(pid);
+        if (pl && pl.rads > 0) {
+          pl.rads = Math.max(0, pl.rads - 20 * dt);
+          this.room.syncRadHp(pl);
+        }
+        if (next <= 0) {
+          this.v174Wash.delete(pid);
+          if (pl) this.note(pl, 'Ледяной душ окончен — дозиметр зелёный!');
+          changed = true;
+        } else {
+          this.v174Wash.set(pid, next);
+        }
+      }
+      if (changed) this.sync();
+    }
+
+    // 3. Часы сна Убежища 163 (идут только когда во сне есть хотя бы один игрок)
+    if (this.dreamers.size > 0) {
+      this.dreamClockSec += dt;
+      // Полный день сна = 24 реальных минуты (1440 с) → в 22:00 (22 * 60 = 1320 с) перезапуск смены
+      if (this.dreamClockSec >= DREAM_DAY_REAL_SEC) {
+        this.resetDreamShift();
+      }
+      // Переход повязки «Дежурного» каждые 60–90 с (НИКОГДА на Дудкина и не на отведённый персонал!)
+      if (this.flags.v163_professor === 'active') {
+        this.dutyRotateTimer -= dt;
+        if (this.dutyRotateTimer <= 0) {
+          this.dutyRotateTimer = 60 + Math.random() * 30;
+          this.rotateDutyArmband();
+        }
+      }
+    }
+  }
+
+  // ——— Терминалы (В0) ———
+  private tryTerminalPassword(p: Player, id: string, password: string) {
+    const term = vaultTerminalById(id);
+    if (!term) return;
+    if (this.unlockedTerminals.has(id)) { this.sync(p.id); return; }
+    if (verifyTerminalPassword(term, password)) {
+      this.unlockedTerminals.add(id);
+      this.applyTerminalEntryFlags(term);
+      this.room.giveXp(25, `Терминал: ${term.name} (пароль)`);
+      this.note(p, `Доступ разрешён по паролю «${term.password}».`);
+      this.sync();
+      this.room.saveAll();
+    } else {
+      this.note(p, `Неверный пароль. Подсказка: ${term.passwordHint}.`);
+      this.sync(p.id);
+    }
+  }
+
+  private tryTerminalHack(p: Player, id: string) {
+    const term = vaultTerminalById(id);
+    if (!term) return;
+    if (this.unlockedTerminals.has(id)) { this.sync(p.id); return; }
+    const req = effectiveScienceReq(term, p.inv);
+    const sci = skillValue(p.profile, 'Наука');
+    if (sci < req) {
+      this.note(p, `Недостаточно Науки (${sci}/${req}). Можно ввести пароль из мира: ${term.passwordHint}.`);
+      this.sync(p.id);
+      return;
+    }
+    this.unlockedTerminals.add(id);
+    this.applyTerminalEntryFlags(term);
+    this.room.giveXp(30, `Взлом терминала: ${term.name}`);
+    this.note(p, `Терминал взломан (Наука ${sci} ≥ ${req}).`);
+    this.sync();
+    this.room.saveAll();
+  }
+
+  private applyTerminalEntryFlags(term: NonNullable<ReturnType<typeof vaultTerminalById>>) {
+    for (const e of term.entries) {
+      if (e.unlockFlag) this.setFlag(e.unlockFlag as keyof VaultFlags, true);
+    }
+  }
+
+  private runTerminalAction(p: Player, termId: string, actionId: string) {
+    const term = vaultTerminalById(termId);
+    if (!term || !this.unlockedTerminals.has(termId)) {
+      this.note(p, 'Сначала разблокируйте терминал (Наука или пароль).');
+      this.sync(p.id);
+      return;
+    }
+    const act = term.actions.find(a => a.id === actionId);
+    if (!act) return;
+    if (act.reqFlag && !this.flags[act.reqFlag as keyof VaultFlags]) {
+      this.note(p, 'Действие заблокировано: не выполнено предварительное условие.');
+      this.sync(p.id);
+      return;
+    }
+    if (act.doneFlag) this.setFlag(act.doneFlag as keyof VaultFlags, true);
+    if (act.id === 'live_radio') {
+      this.v156SwitchRadio(p);
+      return;
+    }
+    this.say(term.name, `${p.name}: выполнено — «${act.label}».`);
+    this.note(p, `Выполнено: ${act.label}.`);
+    this.sync();
+    this.room.saveAll();
+  }
+
+  // ——— Сейфы «Взлом ИЛИ код» (В0) ———
+  private trySafeCode(p: Player, id: string, code: string) {
+    const safe = vaultSafeById(id);
+    if (!safe) return;
+    if (this.unlockedSafes.has(id)) { this.sync(p.id); return; }
+    if (verifySafeCode(safe, code, this.v189YesterdayCode)) {
+      this.openSafeReward(p, safe, 'коду');
+    } else {
+      this.note(p, `Неверный код. Где искать: ${safe.codeSource}.`);
+      this.sync(p.id);
+    }
+  }
+
+  private trySafePick(p: Player, id: string) {
+    const safe = vaultSafeById(id);
+    if (!safe) return;
+    if (this.unlockedSafes.has(id)) { this.sync(p.id); return; }
+    const lp = skillValue(p.profile, 'Взлом');
+    if (lp < safe.lockpickReq) {
+      this.note(p, `Недостаточно Взлома (${lp}/${safe.lockpickReq}). Можно открыть кодом: ${safe.codeSource}.`);
+      this.sync(p.id);
+      return;
+    }
+    this.openSafeReward(p, safe, `Взлому ${lp}`);
+  }
+
+  private openSafeReward(p: Player, safe: NonNullable<ReturnType<typeof vaultSafeById>>, how: string) {
+    this.unlockedSafes.add(safe.id);
+    const loot: Inv = { ...safe.fixed };
+    if (safe.randomTable) this.rollTableInto(loot, safe.randomTable);
+    this.giveVaultItems(p, loot, safe.name);
+    if (safe.unlockFlag) this.setFlag(safe.unlockFlag as keyof VaultFlags, true);
+    if (safe.id === 'safe_163_banner') this.fireItems.add('banner');
+    this.room.giveXp(40, `Сейф: ${safe.name}`);
+    this.note(p, `Сейф «${safe.name}» открыт по ${how}!`);
+    this.sync();
+    this.room.saveAll();
+  }
+
+  // ——— Контейнеры с хозяином, замком и тайником по ВОС (В0 / П14) ———
+  private tryLootContainer(p: Player, id: string) {
+    const c = vaultContainerById(id);
+    if (!c) return;
+    if (this.lootedContainers.has(id)) {
+      this.note(p, 'Контейнер уже пуст.');
+      this.sync(p.id);
+      return;
+    }
+    const per = p.profile.stats['ВОС'] ?? 5;
+    if (!canSeeStash(c, per, this.flags)) {
+      this.note(p, `Тайник скрыт: требуется Восприятие ${c.perReq} (у вас ${per}) или подсказка.`);
+      this.sync(p.id);
+      return;
+    }
+    // Проверка замка / ключа / ключ-карты
+    const hasKey = !!(c.key && (p.inv[c.key] ?? 0) > 0);
+    const hasCard = !!(c.keycard && hasKeycardAccess(p.inv, c.vault, c.keycard, VAULT_KEYCARDS));
+    const hasSkill = !!(c.lock && skillValue(p.profile, c.lock.skill) >= c.lock.req);
+    if ((c.lock || c.key || c.keycard) && !hasKey && !hasCard && !hasSkill) {
+      const reqs: string[] = [];
+      if (c.lock) reqs.push(`${c.lock.skill} ${c.lock.req}`);
+      if (c.keycard) reqs.push(`ключ-карта (${c.keycard})`);
+      if (c.key) reqs.push(`ключ ${c.key}`);
+      this.note(p, `Заперто: требуется ${reqs.join(' или ')}.`);
+      this.sync(p.id);
+      return;
+    }
+    // Проверка преступления: кража у хозяина или вскрытие склада НЗ 174 до Дня Счёта
+    if (c.crimeBeforeFlag && !this.flags[c.crimeBeforeFlag as keyof VaultFlags]) {
+      this.setFlag(`v${c.vault}_alarm` as keyof VaultFlags, true);
+      this.say(`Убежище ${c.vault}`, `ТРЕВОГА! ${p.name} вскрыл «${c.name}» раньше срока!`);
+    } else if (c.owner) {
+      this.note(p, `Взято чужое имущество (владелец: ${c.owner}) — будьте осторожны со свидетелями.`);
+    }
+    this.lootedContainers.add(id);
+    const loot: Inv = { ...c.fixed };
+    if (c.randomTable) this.rollTableInto(loot, c.randomTable);
+    this.giveVaultItems(p, loot, c.name);
+    this.room.giveXp(20, `Находка: ${c.name}`);
+    this.sync();
+    this.room.saveAll();
+  }
+
+  // ——— Задания 4 убежищ ———
+  private startQuest(p: Player, questId: string) {
+    const def = vaultQuestById(questId);
+    if (!def) return;
+    const st = this.quests[questId] ?? { id: questId, vault: def.vault, stage: 0, status: 'available' as const };
+    if (st.status === 'done') return;
+    st.status = 'active';
+    st.stage = Math.max(1, st.stage);
+    this.quests[questId] = st;
+    this.say(`Убежище ${def.vault}`, `Начато задание «${def.title}»: ${def.summary}`);
+    this.sync();
+    this.room.saveAll();
+  }
+
+  private advanceQuest(p: Player, questId: string, choice?: string) {
+    const def = vaultQuestById(questId);
+    if (!def) return;
+    const st = this.quests[questId] ?? { id: questId, vault: def.vault, stage: 0, status: 'available' as const };
+    if (st.status === 'done') return;
+    st.status = 'active';
+    st.stage += 1;
+    if (st.stage >= def.steps.length) {
+      const outcome = choice || def.outcomes[0]?.id || 'done';
+      this.completeQuest(questId, outcome);
+      this.applyQuestOutcomeSideEffects(p, questId, outcome);
+    } else {
+      this.quests[questId] = st;
+      this.note(p, `Этап задания «${def.title}»: ${def.steps[st.stage - 1]}`);
+    }
+    this.sync();
+    this.room.saveAll();
+  }
+
+  private completeQuest(questId: string, outcome: string) {
+    const def = vaultQuestById(questId);
+    if (!def) return;
+    const prev = this.quests[questId];
+    if (prev?.status === 'done') return;
+    this.quests[questId] = { id: questId, vault: def.vault, stage: def.steps.length, status: 'done', outcome };
+    this.room.giveXp(def.main ? 120 : 60, `Убежище ${def.vault}: ${def.title}`);
+  }
+
+  private applyQuestOutcomeSideEffects(p: Player, questId: string, outcome: string) {
+    if (questId === 'q156_bullies') this.setFlag('v156_bullies', true);
+    if (questId === 'q156_coffee') { this.setFlag('v156_coffee', true); this.giveVaultItems(p, { v156_pie: 2 }, 'Повар Тамара'); }
+    if (questId === 'q156_soil') this.setFlag('v156_soil', true);
+    if (questId === 'q174_hodok') { this.setFlag('v174_hodok', 'escorted'); this.giveVaultItems(p, { v174_filter_heart: 1 }, 'Экспедиция ходока'); }
+    if (questId === 'q174_exile') this.setFlag('v174_hodok', (outcome as VaultFlags['v174_hodok']) || 'returned');
+    if (questId === 'q174_post') this.setFlag('v174_mail', true);
+    if (questId === 'q189_concrete') { this.setFlag('v189_concrete', true); this.say('Убежище 189', 'Фрол починил реактор — в крыле Треф впервые загорелся тёплый свет!'); }
+    if (questId === 'q189_ace') this.setFlag('v189_syndicate', outcome === 'heist');
+    if (questId === 'q163_arrival') this.setFlag('v163_arrival', true);
+  }
+
+  // ——— Убежище 156: «Вечер новостей», портреты 2237, совет «Открыть дверь» ———
+  private v156SwitchRadio(p: Player) {
+    this.setFlag('v156_news', true);
+    this.completeQuest('q156_news', 'live');
+    this.say('DJ Кривой Лёня', `Привет Убежищу 156! ${p.name} переключил вас с пыльных бобин на живую «Волну Пустоши»!`);
+    this.sync();
+    this.room.saveAll();
+  }
+
+  private v156RestorePortrait(p: Player, scout: 'lapina' | 'vetrov' | 'garanin') {
+    this.restoredPortraits.add(scout);
+    const info = VAULT_156.scouts2237.find(s => s.id === scout);
+    this.note(p, `На Доску почёта возвращено имя: ${info?.name ?? scout} (${this.restoredPortraits.size}/3).`);
+    if (this.restoredPortraits.size >= 3) {
+      this.setFlag('v156_portraits', true);
+      this.completeQuest('q156_portraits', 'restored');
+      this.say('Дед Захар', 'Все три портрета 2237 года вернулись на Доску почёта! Мама, тебя снова помнят…');
+    }
+    this.sync();
+    this.room.saveAll();
+  }
+
+  private v156Council(p: Player, outcome: Exclude<V156DoorOutcome, 'closed'>) {
+    this.councilVotes.set(p.id, outcome);
+    const speech = skillValue(p.profile, 'Красноречие');
+    const bonus = (this.flags.v156_news ? 20 : 0) + (this.flags.v156_portraits ? 20 : 0);
+    if (outcome === 'open' && speech + bonus < 60 && !this.flags.v156_clue_decree) {
+      this.note(p, `Совет сомневается: нужно Красноречие 60 (сейчас ${speech} + бонус ${bonus}) или подлинник «Наказа».`);
+      this.sync(p.id);
+      return;
+    }
+    this.setFlag('v156_door', outcome);
+    this.completeQuest('q156_door', outcome);
+    if (outcome === 'open') {
+      this.say('Убежище 156', 'Гермодверь 156 открыта! Дед Захар выходит первым, а Тамара открывает столовую в Сухом Ключе.');
+    } else if (outcome === 'ksenia') {
+      this.say('Ксения Вершинина', 'Отец ушёл в отставку. Мы будем открывать дверь постепенно — по дню в неделю.');
+    } else {
+      this.giveVaultItems(p, { caps: 300 }, 'Смотритель Вершинин');
+      this.say('Платон Вершинин', 'Тайна сохранена. Отряд становится нашим новым торговым связным у люка в овраге (+300 крышек).');
+    }
+    this.sync();
+    this.room.saveAll();
+  }
+
+  // ——— Убежище 174: Шлюз на 2 кабины, ремонт фильтра вдвоём, День Счёта, Ярус «Д» ———
+  private enterAirlockCabin(p: Player, cabin: 0 | 1) {
+    this.leaveAirlock(p, false);
+    if (this.v174Cabins[cabin] && this.v174Cabins[cabin] !== p.id) {
+      this.note(p, `Кабина ${cabin === 0 ? 'А' : 'Б'} занята напарником — займите соседнюю.`);
+      this.sync(p.id);
+      return;
+    }
+    this.v174Cabins[cabin] = p.id;
+    this.openPanel(p, 'airlock174', '174');
+    // Проверяем парный вход (соло — Клод/Лиза занимают вторую кабину)
+    const solo = this.room.players.size <= 1;
+    const bothOccupied = (this.v174Cabins[0] !== null && this.v174Cabins[1] !== null) || solo;
+    if (bothOccupied) {
+      const c0 = this.v174Cabins[0] ? this.room.players.get(this.v174Cabins[0]) : null;
+      const c1 = this.v174Cabins[1] ? this.room.players.get(this.v174Cabins[1]) : null;
+      const dirty = [c0, c1].filter((x): x is Player => !!x && x.rads > VAULT_174.radThreshold);
+      if (dirty.length === 0) {
+        this.setFlag('v174_quarantine', true);
+        this.completeQuest('q174_quarantine', 'cleared');
+        this.say('Доктор Мартын Сыч', 'Обе кабины чисты! Рад в норме — добро пожаловать в Зал Счёта 174.');
+      } else {
+        this.say('Доктор Мартын Сыч', `Фон выше ${VAULT_174.radThreshold} рад! Примите Рад-Вон или включите ледяной душ дезактивации.`);
+      }
+    }
+    this.sync();
+  }
+
+  private leaveAirlock(p: Player, doSync = true) {
+    if (this.v174Cabins[0] === p.id) this.v174Cabins[0] = null;
+    if (this.v174Cabins[1] === p.id) this.v174Cabins[1] = null;
+    this.v174Wash.delete(p.id);
+    if (doSync) this.sync();
+  }
+
+  private washInAirlock(p: Player) {
+    if (this.v174Cabins[0] !== p.id && this.v174Cabins[1] !== p.id) {
+      this.note(p, 'Сначала зайдите в одну из кабин шлюза.');
+      this.sync(p.id);
+      return;
+    }
+    this.v174Wash.set(p.id, 6);
+    this.note(p, 'Ледяной душ запущен! Вода смывает радиацию…');
+    this.sync();
+  }
+
+  private v174ReplaceFilterBlock(p: Player) {
+    const solo = this.room.players.size <= 1;
+    if (!solo && (!this.v174ValveHolder || this.v174ValveHolder === p.id)) {
+      this.note(p, 'Кооп-ремонт: один игрок должен держать вентиль давления, пока второй меняет блоки фильтра!');
+      this.sync(p.id);
+      return;
+    }
+    this.v174FilterBlocks = Math.min(3, this.v174FilterBlocks + 1);
+    if (this.v174FilterBlocks >= 3) {
+      this.setFlag('v174_filter_fixed', true);
+      this.say('Инженер Остап Гуль', 'Фильтр-сердце снова в зелёной зоне! Чистой воды хватит ещё на сто лет.');
+      this.room.giveXp(70, 'Ремонт фильтра-сердца 174');
+    } else {
+      this.note(p, `Блок фильтра ${this.v174FilterBlocks}/3 заменён!`);
+    }
+    this.sync();
+    this.room.saveAll();
+  }
+
+  private v174DayOfCount(p: Player, approach: 'calm' | 'airlock' | 'scare') {
+    if (approach === 'scare') {
+      this.v174DaysLeft = 365;
+      this.setFlag('v174_days_left', 365);
+      this.setFlag('v174_door', 'relocked');
+      this.setFlag('v174_open', false);
+      this.completeQuest('q174_day', 'relocked');
+      this.say('Убежище 174', 'Выстрел в воздух напугал жителей! Гермодверь захлопнулась, табло снова показывает 365 дней.');
+    } else {
+      this.v174DaysLeft = 0;
+      this.setFlag('v174_days_left', 0);
+      this.setFlag('v174_door', 'open');
+      this.setFlag('v174_open', true);
+      this.completeQuest('q174_day', 'open');
+      this.say('DJ Кривой Лёня', 'Скала Тишь заговорила! Убежище 174 открыло дверь — табло мигает «ЧИСТО», у входа ставят палатку!');
+    }
+    this.sync();
+    this.room.saveAll();
+  }
+
+  private v174DeckDChoice(p: Player, outcome: 'truth' | 'silent' | 'blackmail') {
+    this.setFlag('v174_deck_d', outcome);
+    this.completeQuest('q174_deck_d', outcome);
+    if (outcome === 'truth') {
+      this.say('Варя Рябова', 'Правда о 2117 годе сказана вслух. Мать ушла в отставку — я приму Устав по-честному.');
+    } else if (outcome === 'blackmail') {
+      this.giveVaultItems(p, { caps: 250, pistol10: 1 }, 'Шантаж Рябовой');
+      this.say('Евдокия Рябова', 'Забирайте крышки и пистолет… и пусть Варя никогда не узнает, кто вы.');
+    } else {
+      this.say('Убежище 174', 'Тайна яруса «Д» осталась за бетонной стеной.');
+    }
+    this.sync();
+    this.room.saveAll();
+  }
+
+  // ——— Убежище 189: Автомат Судьбы, Крупье дня, Тараканьи бега ———
+  private currentAutomatWeights(): Record<SuitId, number> {
+    if (this.flags.v189_automat === 'fair' || this.flags.v189_automat === 'fair_quiet') return VAULT_189.fairWeights;
+    if (this.flags.v189_automat === 'rigged_band') return VAULT_189.bandWeights;
+    return VAULT_189.riggedWeights;
+  }
+
+  private v189PullAutomat(p: Player) {
+    if (this.flags.v189_automat === 'stolen') {
+      this.note(p, 'Автомат Судьбы увезён Синдикатом — в 189 тянут жребий вручную на бумажках.');
+      this.sync(p.id);
+      return;
+    }
+    const w = this.currentAutomatWeights();
+    const r = Math.random();
+    let acc = 0;
+    let suit: SuitId = 'clubs';
+    for (const s of ['spades', 'hearts', 'diamonds', 'clubs'] as const) {
+      acc += w[s];
+      if (r <= acc) { suit = s; break; }
+    }
+    const decrees: Record<SuitId, string> = {
+      spades: 'Лучшие комнаты, двойной десерт и освобождение от реактора',
+      hearts: 'Свободный вечер в баре «Последняя ставка»',
+      diamonds: 'Выдача 20 фишек из кассы и право на ключ без рулетки',
+      clubs: 'Ночное дежурство у генератора Фрола',
+    };
+    const winner = this.flags.v189_automat === 'rigged_band' && suit === 'spades'
+      ? `Отряд (${p.name})`
+      : VAULT_189.suitNames[suit];
+    this.v189LastDraw = { suit, winner, decree: decrees[suit], day: this.room.worldDay };
+    this.say('Автомат Судьбы (189)', `Барабан остановился: ${VAULT_189.suitNames[suit]} — ${decrees[suit]}!`);
+    this.sync();
+  }
+
+  private v189AutomatOutcome(p: Player, outcome: 'fair' | 'fair_quiet' | 'rigged_band' | 'stolen') {
+    if (outcome === 'stolen') {
+      this.v189SyndicateVotes.set(p.id, true);
+      if (this.room.players.size > 1 && this.v189SyndicateVotes.size < this.room.players.size) {
+        this.note(p, `Продажа Автомата Синдикату требует согласия ВСЕХ игроков (${this.v189SyndicateVotes.size}/${this.room.players.size}).`);
+        this.sync();
+        return;
+      }
+      this.setFlag('v189_syndicate', true);
+      for (const pl of this.room.players.values()) this.giveVaultItems(pl, { caps: 1000 }, 'Посланник «Туз» (Синдикат)');
+    }
+    this.setFlag('v189_automat', outcome);
+    this.completeQuest('q189_unfair', outcome);
+    const msgs: Record<typeof outcome, string> = {
+      fair: 'Подкрутка разоблачена при всех! Вывеска меняется на «СЛУЧАЙ — ЧЕСТНЫЙ», веса мастей 25/25/25/25.',
+      fair_quiet: 'Кулачок заменён тихо вдвоём: Автомат стал честным, Ася гордится отрядом!',
+      rigged_band: 'Автомат перенастроен на бланк отряда! Лучшие номера и скидки ваши, но Ася отворачивается.',
+      stolen: 'Автомат Судьбы вывезен в казино «Звёздный Луч»! Отряд получил 1000 крышек от «Туза».',
+    };
+    this.say('Убежище 189', msgs[outcome]);
+    this.sync();
+    this.room.saveAll();
+  }
+
+  private v189ResolveDispute(p: Player, dispute: 1 | 2 | 3, mode: 'fair' | 'clubs' | 'bribe') {
+    this.v189DisputesDone = Math.max(this.v189DisputesDone, dispute);
+    if (mode === 'bribe') this.giveVaultItems(p, { v189_chips: 60 }, 'Взятка крыла Пик');
+    if (this.v189DisputesDone >= 3) {
+      this.setFlag('v189_croupier', mode);
+      this.completeQuest('q189_croupier', mode);
+      this.say('Зал Жребия 189', `Все 3 спора Крупье дня рассужены (итог: ${mode}).`);
+    } else {
+      this.note(p, `Спор ${dispute}/3 решён (${mode}).`);
+    }
+    this.sync();
+    this.room.saveAll();
+  }
+
+  private v189PlaceBet(p: Player, runnerId: number, chips: number) {
+    if (this.v189Banned.has(p.id)) {
+      this.note(p, 'Судья-банкомёт выписал вам бан на ипподроме до конца дня!');
+      this.sync(p.id);
+      return;
+    }
+    const runner = VAULT_189.runners.find(r => r.id === runnerId);
+    const stake = Math.max(5, Math.min(200, Math.floor(chips)));
+    if (!runner) return;
+    if ((p.inv.v189_chips ?? 0) < stake) {
+      // Если фишек нет, принимаем эквивалент или выдаём стартовый кредит-ставку для удобства теста
+      if ((p.inv.caps ?? 0) >= stake * 2) {
+        this.room.take(p, 'caps', stake * 2);
+      } else {
+        this.note(p, `Нужно ${stake} фишек «Чёт-Нечет» (или ${stake * 2} крышек в кассе).`);
+        this.sync(p.id);
+        return;
+      }
+    } else {
+      this.room.take(p, 'v189_chips', stake);
+    }
+    this.v189Bets.set(p.id, { runnerId, chips: stake });
+    this.note(p, `Ставка принята: ${stake} фишек на «${runner.name}» (коэф. ×${runner.odds}).`);
+    this.sync();
+  }
+
+  private v189SabotageRunner(p: Player, runnerId: number, kind: 'feed' | 'scare') {
+    if (this.v189Banned.has(p.id)) {
+      this.note(p, 'Вы отстранены от дорожки до завтра.');
+      this.sync(p.id);
+      return;
+    }
+    const caughtChance = kind === 'feed' ? 0.15 : 0.28;
+    if (Math.random() < caughtChance) {
+      this.v189Banned.add(p.id);
+      this.say('Судья-банкомёт', `НАРУШЕНИЕ! ${p.name} замечен у бортика дорожки — бан на ипподроме на 1 день!`);
+      this.sync();
+      return;
+    }
+    if (kind === 'feed') this.v189Boosted.add(runnerId);
+    else this.v189Scared.add(runnerId);
+    this.note(p, kind === 'feed' ? `Бегун №${runnerId} получил подкормку (+скорость)!` : `Бегун №${runnerId} напуган стуком по бортику (−скорость)!`);
+    this.sync();
+  }
+
+  private v189RunRace(p: Player) {
+    let bestId = 1;
+    let bestScore = -1;
+    for (const r of VAULT_189.runners) {
+      const boost = this.v189Boosted.has(r.id) ? 0.28 : 0;
+      const scare = this.v189Scared.has(r.id) ? -0.25 : 0;
+      const score = r.baseSpeed + boost + scare + Math.random() * 0.45;
+      if (score > bestScore) { bestScore = score; bestId = r.id; }
+    }
+    const winner = VAULT_189.runners.find(r => r.id === bestId)!;
+    let totalPayout = 0;
+    for (const [pid, bet] of this.v189Bets.entries()) {
+      if (bet.runnerId === winner.id) {
+        const pl = this.room.players.get(pid);
+        const payout = Math.round(bet.chips * winner.odds);
+        totalPayout += payout;
+        if (pl) this.giveVaultItems(pl, { v189_chips: payout }, `Ипподром 189 (${winner.name})`);
+      }
+    }
+    this.v189LastRaceWinner = { runnerId: winner.id, name: winner.name, payout: totalPayout };
+    this.v189Bets.clear();
+    this.v189Boosted.clear();
+    this.v189Scared.clear();
+    this.completeQuest('q189_races', 'won');
+    this.say('Ипподром 189', `Финиш! Победил ${winner.name}! Выплата отряду: ${totalPayout} фишек.`);
+    this.sync();
+  }
+
+  // ——— Убежище 163: Сон, «Дежурный», 12 отдыхающих, П1–П5, Сбой, связь слоёв и 5 концовок ———
+  private enterDream(p: Player, requestedCapsule?: number) {
+    if (this.dreamers.has(p.id)) {
+      this.openPanel(p, 'dream163', '163');
+      return;
+    }
+    if (this.flags.v163_outcome === 'collapsed') {
+      this.note(p, '«Сердце сна» разбито — симуляция лагеря «Утро» больше не запускается.');
+      this.sync(p.id);
+      return;
+    }
+    const used = new Set([...this.dreamers.values()].map(d => d.capsule));
+    let cap = requestedCapsule && requestedCapsule >= 1 && requestedCapsule <= 4 && !used.has(requestedCapsule) ? requestedCapsule : 1;
+    while (used.has(cap) && cap <= 4) cap++;
+    if (cap > 4) {
+      this.note(p, 'Все 4 свободные капсулы персонала заняты.');
+      this.sync(p.id);
+      return;
+    }
+    const savedInv: Inv = { ...p.inv };
+    const state: DreamBodyState = {
+      playerId: p.id,
+      name: p.name,
+      capsule: cap,
+      backX: p.s.x,
+      backZ: p.s.z,
+      realInv: savedInv,
+      bodyHp: p.hp,
+      bodyMaxHp: p.maxHp,
+      pockets: ['dream_panama', 'dream_pillow'],
+      sinceSec: this.dreamClockSec,
+    };
+    this.dreamers.set(p.id, state);
+    // Убираем боевое оружие во сне (без боя и урона)
+    p.weapon = '';
+    p.holstered = true;
+    p.inv = { dream_panama: 1, dream_pillow: 1 };
+    this.room.sendInv(p);
+    if (!this.flags.v163_arrival) {
+      this.setFlag('v163_arrival', true);
+      this.completeQuest('q163_arrival', 'done');
+    }
+    this.say('Лагерь «Утро» (Сон 163)', `«Десять… девять… восемь…» — звучит горн! ${p.name} просыпается в корпусе №2 (капсула #${cap}, без оружия).`);
+    this.openPanel(p, 'dream163', '163');
+    this.sync();
+  }
+
+  exitDream(p: Player, reason: 'edge' | 'sleep' | 'hurt' | 'glitch' | 'script' | 'manual' = 'manual') {
+    const d = this.dreamers.get(p.id);
+    if (!d) return;
+    if (reason === 'edge' && this.glitchActive) {
+      this.note(p, 'Во время «Сбоя» край сна закрыт! Почините 3 узла питания в генераторной.');
+      this.sync(p.id);
+      return;
+    }
+    this.dreamers.delete(p.id);
+    // Возвращаем реальный инвентарь и убираем сонные вещи; значки превращаются в перк «Хорошая смена»
+    p.inv = { ...d.realInv };
+    const badges = this.helpedGuests.size;
+    if (badges > 0) {
+      p.inv.v163_shift_badge = badges;
+      const perkPct = Math.min(15, Math.floor(badges / 4) * 5);
+      this.setFlag('v163_badges', badges);
+      this.setFlag('v163_perk_xp_pct', perkPct);
+    }
+    p.s.x = d.backX;
+    p.s.z = d.backZ;
+    this.room.sendInv(p);
+    const reasonText: Record<typeof reason, string> = {
+      edge: 'вышел за рябящий край леса',
+      sleep: 'лёг спать после отбоя',
+      hurt: 'выброшен из-за ранения тела в капсуле (≤50% ХП) — «тяжёлая голова»!',
+      glitch: 'выброшен в реальность из-за «Сбоя» Кречета!',
+      script: 'проснулся после сценария «Дежурного» с тяжёлой головой',
+      manual: 'поднял крышку капсулы сна',
+    };
+    this.say('Убежище 163', `${p.name} ${reasonText[reason]}. Реальный инвентарь возвращён.`);
+    this.sync();
+  }
+
+  private resetDreamShift() {
+    this.dreamClockSec = 7 * 60;
+    const nextShift = Number(this.flags.v163_shift_num ?? VAULT_163.initialShiftNum) + 1;
+    this.setFlag('v163_shift_num', nextShift);
+    // Перезапуск смены сбрасывает мелкие события, но флаги keep (helpedGuests, fireItems, badges, stress) остаются!
+    this.say('Лагерь «Утро»', `22:00 · Отбой и перезапуск смены №${nextShift}. Отдыхающие забыли вчерашнее, но ваши значки и заметки «Путёвки» сохранены.`);
+    this.sync();
+  }
+
+  private rotateDutyArmband() {
+    // Повязка переходит только на видимого сотрудника и НИКОГДА на Дудкина!
+    const candidates = VAULT_163.staff.filter(s => s.canHoldDuty && !this.isolatedStaff.has(s.id));
+    if (candidates.length <= 1) {
+      if (candidates.length === 1) this.dutyNpcId = candidates[0].id;
+      return;
+    }
+    const others = candidates.filter(c => c.id !== this.dutyNpcId);
+    const next = others[Math.floor(Math.random() * others.length)] ?? candidates[0];
+    this.dutyNpcId = next.id;
+    this.sync();
+  }
+
+  private v163HelpGuest(p: Player, guestNum: number) {
+    const guest = VAULT_163.guests12.find(g => g.num === guestNum);
+    if (!guest) return;
+    if (guest.layer === 'vault174' && (p.inv.v174_sych_letter ?? 0) <= 0 && !this.lootedContainers.has('c174_sych_desk')) {
+      this.note(p, 'Для Лены Сыч нужно письмо её отца — доктора Мартына Сыча из Убежища 174!');
+      this.sync(p.id);
+      return;
+    }
+    this.helpedGuests.add(guestNum);
+    this.setFlag(`v163_imp_${guestNum}`, true);
+    const badges = this.helpedGuests.size;
+    this.setFlag('v163_badges', badges);
+    this.setFlag('v163_perk_xp_pct', Math.min(15, Math.floor(badges / 4) * 5));
+    this.bumpKrechetStress(1);
+    this.room.giveXp(25, `Сон 163: помощь (${guest.name})`);
+    this.note(p, `Вы помогли: ${guest.name}! Получен значок смены (${badges}/12).`);
+    this.sync();
+    this.room.saveAll();
+  }
+
+  private v163CollectFireItem(p: Player, itemId: 'banner' | 'bugle' | 'wood' | 'matches' | 'song') {
+    if (itemId === 'banner' && !this.flags.v163_shift_code_heard && !this.unlockedSafes.has('safe_163_banner')) {
+      this.note(p, 'Шкатулка знамени заперта на номер смены! Передайте «31417» через микрофон пульта снаружи (или откройте шкатулку).');
+      this.sync(p.id);
+      return;
+    }
+    if (itemId === 'matches' && this.flags.v163_p2 === 'done') {
+      this.note(p, 'Тётя Клава обижена из-за солёного компота! Сначала помиритесь с ней (П2).');
+      this.sync(p.id);
+      return;
+    }
+    this.fireItems.add(itemId);
+    this.setFlag(`v163_fire_${itemId}`, true);
+    const d = this.dreamers.get(p.id);
+    if (d && !d.pockets.includes(`dream_${itemId}`)) d.pockets.push(`dream_${itemId}`);
+    if (this.fireItems.size === 3 && !this.glitchActive && !this.flags.v163_glitch_done) {
+      this.triggerGlitch();
+    }
+    this.note(p, `Атрибут «Закрытия смены» собран (${this.fireItems.size}/5).`);
+    this.sync();
+    this.room.saveAll();
+  }
+
+  private v163TaskChoice(p: Player, task: 1 | 2 | 3 | 4 | 5, mode: 'do' | 'refuse' | 'save' | 'forgive') {
+    if (mode === 'refuse') {
+      this.setFlag(`v163_p${task}` as keyof VaultFlags, 'refused');
+      this.bumpKrechetStress(1);
+      this.say('«Дежурный» (Кречет)', 'Ну что вы, это же просто шутка… Настроение лагеря портится.');
+      this.sync();
+      return;
+    }
+    if (task === 2 && mode === 'forgive') {
+      this.setFlag('v163_p2', 'forgiven');
+      this.say('Тётя Клава', 'Ладно уж, за полевые цветы прощаю. Вот вам спички для костра.');
+      this.sync();
+      return;
+    }
+    if (task === 3 && mode === 'save') {
+      this.setFlag('v163_p3', 'saved');
+      this.helpedGuests.add(1);
+      this.say('Лагерь «Утро»', 'Отряд починил вёсла и спас Лидию из озера вдвоём!');
+      this.sync();
+      return;
+    }
+    if (task === 4 && mode === 'save') {
+      this.setFlag('v163_p4', 'saved');
+      this.say('Медсестра Ада', 'Вы потушили изолятор цепочкой вёдер! Спасибо… он совсем обезумел.');
+      this.sync();
+      return;
+    }
+    if (task === 5) {
+      this.p5Votes.set(p.id, true);
+      if (this.room.players.size > 1 && this.p5Votes.size < this.room.players.size) {
+        this.note(p, `Отключение капсулы №12 (тётя Клава) требует согласия ВСЕХ игроков (${this.p5Votes.size}/${this.room.players.size}).`);
+        this.sync();
+        return;
+      }
+      this.setFlag('v163_p5', 'done');
+      this.v163SetEnding(p, 'tortured');
+      return;
+    }
+    this.setFlag(`v163_p${task}` as keyof VaultFlags, task === 3 ? 'cruel' : 'done');
+    // Уменьшаем стресс Кречета, когда ему подыгрывают
+    const cur = Number(this.flags.v163_stress ?? 0);
+    if (cur > 0) this.setFlag('v163_stress', (cur - 1) as 0 | 1 | 2 | 3);
+    if (task === 3 && !this.glitchActive && !this.flags.v163_glitch_done) this.triggerGlitch();
+    this.sync();
+    this.room.saveAll();
+  }
+
+  private v163IsolateStaff(p: Player, staffId: 'ada' | 'klava' | 'stepan' | 'palych') {
+    this.isolatedStaff.add(staffId);
+    this.rotateDutyArmband();
+    const remaining = VAULT_163.staff.filter(s => s.canHoldDuty && !this.isolatedStaff.has(s.id));
+    if (remaining.length === 0) {
+      this.v163SetEnding(p, 'jailed');
+    } else {
+      this.note(p, `Персонал отведён (${this.isolatedStaff.size}/4). Повязка осталась на: ${VAULT_163.staff.find(s => s.id === this.dutyNpcId)?.name}.`);
+      this.sync();
+    }
+  }
+
+  /** Главный кооп-момент «Сбой»: выбрасывает ceil(n/2) спящих в реальность, отключает 3 узла генераторной */
+  triggerGlitch() {
+    if (this.glitchActive) return;
+    this.glitchActive = true;
+    this.glitchNodes = [false, false, false];
+    this.setFlag('v163_glitch', true);
+    this.setFlag('v163_stress', 2);
+    const list = [...this.dreamers.values()];
+    const ejectCount = Math.ceil(list.length / 2);
+    for (let i = 0; i < ejectCount; i++) {
+      const pl = this.room.players.get(list[i].playerId);
+      if (pl) this.exitDream(pl, 'glitch');
+    }
+    this.say('Убежище 163 · СБОЙ', 'Питание мигает! «Сонные гули» проснулись, край сна закрыт — почините узлы A, Б, В в генераторной и передайте код смены в микрофон!');
+    this.sync();
+  }
+
+  private v163FixGlitchNode(p: Player, node: 0 | 1 | 2) {
+    if (this.dreamers.has(p.id)) {
+      this.note(p, 'Узлы генераторной находятся в реальном зале Убежища 163 — выйдите из капсулы или пусть починит напарник снаружи.');
+      this.sync(p.id);
+      return;
+    }
+    this.glitchNodes[node] = true;
+    if (this.glitchNodes.every(Boolean)) {
+      this.glitchActive = false;
+      this.setFlag('v163_glitch', false);
+      this.setFlag('v163_glitch_done', true);
+      this.completeQuest('q163_glitch', 'fixed');
+      this.say('Убежище 163', 'Все 3 узла генераторной восстановлены! «Сбой» устранён, край сна снова открыт.');
+    }
+    this.sync();
+    this.room.saveAll();
+  }
+
+  /** Связь слоёв: Реальность (микрофон пульта) → Сон (громкоговорители) */
+  private v163MicSay(p: Player, rawText: string) {
+    const text = rawText.trim().slice(0, 180);
+    if (!text) return;
+    if (this.dreamers.has(p.id)) {
+      this.note(p, 'Микрофон пульта находится в реальности! Во сне пишите мелом на стенгазете.');
+      this.sync(p.id);
+      return;
+    }
+    this.micFeed.push({ who: p.name, text, at: Date.now() });
+    if (this.micFeed.length > 8) this.micFeed.shift();
+    const shiftCode = String(this.flags.v163_shift_num ?? VAULT_163.initialShiftNum);
+    if (text.replace(/\s+/g, '').includes(shiftCode) || text.replace(/\s+/g, '').includes('31417')) {
+      this.setFlag('v163_shift_code_heard', true);
+      this.say('Громкоговоритель «Утро»', `${p.name}: «${text}» — [Код смены услышан во сне! Шкатулка знамени доступна]`);
+    } else {
+      this.say('Громкоговоритель «Утро»', `${p.name}: «${text}»`);
+    }
+    this.sync();
+  }
+
+  /** Связь слоёв: Сон (стенгазета) → Реальность (монитор пульта) */
+  private v163WallboardWrite(p: Player, rawText: string) {
+    const text = rawText.trim().slice(0, 140);
+    if (!text) return;
+    this.wallboardFeed.push({ who: p.name, text, at: Date.now() });
+    if (this.wallboardFeed.length > 6) this.wallboardFeed.shift();
+    this.say('Монитор стенгазеты (Пульт 163)', `${p.name} написал мелом: «${text}»`);
+    this.sync();
+  }
+
+  /** 5 концовок Убежища 163 */
+  private v163SetEnding(p: Player, ending: Exclude<V163Outcome, 'none'>) {
+    if (ending === 'collapsed') {
+      this.collapseVotes.set(p.id, true);
+      if (this.room.players.size > 1 && this.collapseVotes.size < this.room.players.size) {
+        this.note(p, `Разбить «сердце сна» можно только с согласия ВСЕХ игроков (${this.collapseVotes.size}/${this.room.players.size}).`);
+        this.sync();
+        return;
+      }
+    }
+    if (ending === 'freed' && (this.fireItems.size < 5 || this.helpedGuests.size < 8)) {
+      this.note(p, `Для «Закрытия смены» нужно 5 атрибутов костра (${this.fireItems.size}/5) и ≥8 отдыхающих (${this.helpedGuests.size}/12).`);
+      this.sync(p.id);
+      return;
+    }
+    if (ending === 'executed' && (p.inv.key_163_grate ?? 0) <= 0 && skillValue(p.profile, 'Взлом') < 80) {
+      this.note(p, 'Решётка капсулы Кречета заперта: нужен ключ из сейфа 0615 или Взлом 80.');
+      this.sync(p.id);
+      return;
+    }
+
+    this.setFlag('v163_outcome', ending);
+    if (ending === 'jailed') {
+      this.setFlag('v163_professor', 'jailed');
+      this.completeQuest('q163_isolator', 'jailed');
+      this.say('Убежище 163 · ТЮРЬМА', 'Кречет заперт в изоляторе навсегда! На мониторе пультовой он бессильно стучит в дверь.');
+    } else if (ending === 'freed') {
+      this.completeQuest('q163_closing', 'freed');
+      for (const pl of this.room.players.values()) if (this.dreamers.has(pl.id)) this.exitDream(pl, 'manual');
+      this.say('Убежище 163 · СВОБОДА', 'Прощальный костёр догорает, Дудкин играет последнюю ноту — 40 жителей просыпаются и уходят жить в Изделие!');
+    } else if (ending === 'executed') {
+      this.setFlag('v163_professor', 'dead');
+      this.say('Убежище 163 · КАЗНЬ', 'Капсула профессора Кречета отключена. Сон потерял режиссёра — отдыхающие наконец спят без кошмаров.');
+    } else if (ending === 'tortured') {
+      this.setFlag('v163_professor', 'triumphant');
+      this.completeQuest('q163_duty', 'tortured');
+      for (const pl of this.room.players.values()) this.giveVaultItems(pl, { v163_bugle_wakeup: 1 }, 'Профессор Кречет');
+      this.say('Профессор Кречет · ПОМОЩНИКИ', 'Чудесно! Вы лучшие отдыхающие за тридцать одну тысячу смен. «Горн Подъём» — ваш.');
+    } else if (ending === 'collapsed') {
+      this.setFlag('v163_professor', 'dead');
+      for (const pl of this.room.players.values()) if (this.dreamers.has(pl.id)) this.exitDream(pl, 'script');
+      this.say('Ваня Дудкин · ОБРУШЕНИЕ', '«Сердце сна» разбито… В последнюю секунду Дудкин шепчет: «Спасибо, что хоть так…»');
+    }
+    this.sync();
+    this.room.saveAll();
+  }
+
+  private bumpKrechetStress(delta: number) {
+    if (this.flags.v163_professor !== 'active') return;
+    const next = Math.max(0, Math.min(3, Number(this.flags.v163_stress ?? 0) + delta)) as 0 | 1 | 2 | 3;
+    this.setFlag('v163_stress', next);
+  }
+
+  // ——— Снимок состояния view(playerId) и рассылка ———
+  view(playerId: string): MsgVaults {
+    const dreamState = this.dreamers.get(playerId);
+    const dreamHour = Math.floor((this.dreamClockSec / DREAM_DAY_REAL_SEC) * 24);
+    const slot = [...VAULT_163.schedule].reverse().find(s => dreamHour >= s.hour) ?? VAULT_163.schedule[0];
+    const dutyStaff = VAULT_163.staff.find(s => s.id === this.dutyNpcId) ?? VAULT_163.staff[0];
+
+    const weights = this.currentAutomatWeights();
+    const weightsKnown = Boolean(this.flags.v189_weights_known || this.unlockedTerminals.has('term_189_automat') || this.flags.v189_automat !== 'rigged_spades');
+
+    return {
+      flags: { ...this.flags },
+      activePanel: this.panels.get(playerId) ?? null,
+      unlockedTerminals: [...this.unlockedTerminals],
+      unlockedSafes: [...this.unlockedSafes],
+      lootedContainers: [...this.lootedContainers],
+      quests: { ...this.quests },
+      v156: {
+        liveRadio: Boolean(this.flags.v156_news),
+        restoredPortraits: [...this.restoredPortraits],
+        councilVotes: Object.fromEntries(this.councilVotes.entries()),
+      },
+      v174: {
+        daysLeft: this.v174DaysLeft,
+        cabins: [...this.v174Cabins] as [string | null, string | null],
+        cabinNames: [
+          this.v174Cabins[0] ? (this.room.players.get(this.v174Cabins[0])?.name ?? null) : null,
+          this.v174Cabins[1] ? (this.room.players.get(this.v174Cabins[1])?.name ?? null) : null,
+        ],
+        washProgress: Object.fromEntries(this.v174Wash.entries()),
+        filterValveHolder: this.v174ValveHolder,
+        filterBlocksDone: this.v174FilterBlocks,
+        filterBlocksTotal: 3,
+        airlockCleared: Boolean(this.flags.v174_quarantine),
+      },
+      v189: {
+        weights,
+        weightsKnown,
+        yesterdayCode: this.v189YesterdayCode,
+        lastDraw: this.v189LastDraw,
+        croupierDisputesDone: this.v189DisputesDone,
+        races: {
+          runners: VAULT_189.runners.map(r => ({
+            id: r.id,
+            name: r.name,
+            suit: r.suit,
+            form: r.form,
+            odds: r.odds,
+            boosted: this.v189Boosted.has(r.id),
+            scared: this.v189Scared.has(r.id),
+          })),
+          bets: Object.fromEntries(this.v189Bets.entries()),
+          lastWinner: this.v189LastRaceWinner,
+          bannedIds: [...this.v189Banned],
+        },
+        syndicateVotes: Object.fromEntries(this.v189SyndicateVotes.entries()),
+      },
+      v163: {
+        inDream: Boolean(dreamState),
+        layer: dreamState ? 'dream' : 'real',
+        capsule: dreamState?.capsule ?? null,
+        bodyHpPct: dreamState ? Math.round((dreamState.bodyHp / Math.max(1, dreamState.bodyMaxHp)) * 100) : 100,
+        dreamClockMin: Math.round((this.dreamClockSec / DREAM_DAY_REAL_SEC) * 1440),
+        scheduleSlot: `${String(slot.hour).padStart(2, '0')}:00 · ${slot.title}`,
+        scheduleWhere: slot.where,
+        shiftNum: Number(this.flags.v163_shift_num ?? VAULT_163.initialShiftNum),
+        stress: (this.flags.v163_stress ?? 0) as 0 | 1 | 2 | 3,
+        physics: this.dreamPhysics(),
+        dutyNpcId: dutyStaff.id,
+        dutyNpcName: dutyStaff.name,
+        dreamers: [...this.dreamers.values()].map(d => ({
+          id: d.playerId,
+          name: d.name,
+          capsule: d.capsule,
+          bodyHpPct: Math.round((d.bodyHp / Math.max(1, d.bodyMaxHp)) * 100),
+        })),
+        dreamPockets: dreamState ? [...dreamState.pockets] : [],
+        helpedGuests: [...this.helpedGuests],
+        fireItems: [...this.fireItems],
+        isolatedStaff: [...this.isolatedStaff],
+        glitchActive: this.glitchActive,
+        glitchNodes: [...this.glitchNodes] as [boolean, boolean, boolean],
+        micFeed: [...this.micFeed],
+        wallboardFeed: [...this.wallboardFeed],
+        collapseVotes: Object.fromEntries(this.collapseVotes.entries()),
+        p5Votes: Object.fromEntries(this.p5Votes.entries()),
+      },
+      note: this.notes.get(playerId),
+    };
+  }
+
+  sync(playerId?: string): void {
+    if (playerId) {
+      const p = this.room.players.get(playerId);
+      if (p?.client) p.client.send('vaults', this.view(p.id));
+      return;
+    }
+    for (const p of this.room.players.values()) {
+      p.client?.send('vaults', this.view(p.id));
+    }
+  }
+
+  // ——— Сохранение и загрузка ———
+  save(): VaultsSave {
+    return {
+      flags: { ...this.flags },
+      unlockedTerminals: [...this.unlockedTerminals],
+      unlockedSafes: [...this.unlockedSafes],
+      lootedContainers: [...this.lootedContainers],
+      quests: { ...this.quests },
+      restoredPortraits: [...this.restoredPortraits],
+      helpedGuests: [...this.helpedGuests],
+      fireItems: [...this.fireItems],
+      isolatedStaff: [...this.isolatedStaff],
+      v174DaysLeft: this.v174DaysLeft,
+      v174FilterBlocks: this.v174FilterBlocks,
+      v189YesterdayCode: this.v189YesterdayCode,
+      v189DisputesDone: this.v189DisputesDone,
+      v163ShiftNum: Number(this.flags.v163_shift_num ?? VAULT_163.initialShiftNum),
+      v163Stress: (this.flags.v163_stress ?? 0) as 0 | 1 | 2 | 3,
+    };
+  }
+
+  restore(raw: unknown): void {
+    if (!raw || typeof raw !== 'object') return;
+    const d = raw as Partial<VaultsSave>;
+    if (d.flags && typeof d.flags === 'object') {
+      this.flags = { ...this.flags, ...d.flags };
+    }
+    if (Array.isArray(d.unlockedTerminals)) this.unlockedTerminals = new Set(d.unlockedTerminals.filter(x => typeof x === 'string'));
+    if (Array.isArray(d.unlockedSafes)) this.unlockedSafes = new Set(d.unlockedSafes.filter(x => typeof x === 'string'));
+    if (Array.isArray(d.lootedContainers)) this.lootedContainers = new Set(d.lootedContainers.filter(x => typeof x === 'string'));
+    if (d.quests && typeof d.quests === 'object') this.quests = { ...this.quests, ...d.quests };
+    if (Array.isArray(d.restoredPortraits)) this.restoredPortraits = new Set(d.restoredPortraits.filter(x => typeof x === 'string'));
+    if (Array.isArray(d.helpedGuests)) this.helpedGuests = new Set(d.helpedGuests.filter(x => typeof x === 'number'));
+    if (Array.isArray(d.fireItems)) this.fireItems = new Set(d.fireItems.filter(x => typeof x === 'string'));
+    if (Array.isArray(d.isolatedStaff)) this.isolatedStaff = new Set(d.isolatedStaff.filter(x => typeof x === 'string'));
+    if (typeof d.v174DaysLeft === 'number' && Number.isFinite(d.v174DaysLeft)) this.v174DaysLeft = Math.max(0, Math.floor(d.v174DaysLeft));
+    if (typeof d.v174FilterBlocks === 'number') this.v174FilterBlocks = Math.max(0, Math.min(3, Math.floor(d.v174FilterBlocks)));
+    if (typeof d.v189YesterdayCode === 'string' && d.v189YesterdayCode) this.v189YesterdayCode = d.v189YesterdayCode;
+    if (typeof d.v189DisputesDone === 'number') this.v189DisputesDone = Math.max(0, Math.min(3, Math.floor(d.v189DisputesDone)));
+    if (typeof d.v163ShiftNum === 'number') this.flags.v163_shift_num = d.v163ShiftNum;
+    if (d.v163Stress === 0 || d.v163Stress === 1 || d.v163Stress === 2 || d.v163Stress === 3) this.flags.v163_stress = d.v163Stress;
+    // По спецификации 163: при загрузке сохранения все просыпаются в капсулах (keep-флаги сохранены)
+    this.dreamers.clear();
+    this.sync();
+  }
+
+  // ——— Вспомогательные методы ———
+  private openPanel(p: Player, kind: VaultPanelKind, vault: VaultId, targetId?: string) {
+    this.panels.set(p.id, { kind, vault, targetId });
+    this.sync(p.id);
+  }
+
+  private setFlag<K extends keyof VaultFlags>(key: K, value: VaultFlags[K]) {
+    this.flags[key] = value;
+    // Зеркалируем в общий Legends.flags (world.json), если он подключён на комнате
+    if (value !== undefined && this.room.legends) {
+      this.room.legends.set(String(key), value as FlagValue);
+    }
+  }
+
+  private note(p: Player, text: string) {
+    this.notes.set(p.id, text);
+  }
+
+  private say(who: string, text: string) {
+    this.room.mission?.say(who, text);
+  }
+
+  private deny(p: Player, id: string, text: string) {
+    this.room.fx.push({ k: 'deny', id, text });
+    this.note(p, text);
+    this.sync(p.id);
+  }
+
+  /** Выдача предметов, работающая и для базовых ITEMS, и для изолированных VAULT_ITEMS */
+  private giveVaultItems(p: Player, items: Inv, from: string) {
+    const granted: Inv = {};
+    for (const [id, n] of Object.entries(items)) {
+      if (n <= 0) continue;
+      if (ITEMS[id] || VAULT_ITEMS[id]) {
+        p.inv[id] = (p.inv[id] ?? 0) + n;
+        granted[id] = n;
+      }
+    }
+    if (Object.keys(granted).length > 0) {
+      this.room.fx.push({ k: 'got', id: p.id, items: granted, from });
+      this.room.sendInv(p);
+    }
+  }
+
+  private rollTableInto(out: Inv, tableName: string) {
+    for (const r of VAULT_LOOT_TABLES[tableName] ?? []) {
+      if (Math.random() < r.chance) {
+        const count = r.count[0] + Math.floor(Math.random() * (r.count[1] - r.count[0] + 1));
+        out[r.item] = (out[r.item] ?? 0) + count;
+      }
+    }
+  }
+
+  /** Справочник координат входов убежищ и зоны сна 163 */
+  static readonly ENTRANCES = VAULT_ENTRANCES;
+  static readonly DREAM_OX = DREAM_ZONE_OX;
+}

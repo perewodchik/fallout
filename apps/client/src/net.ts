@@ -82,6 +82,14 @@ export class Net {
   defuse: MsgDefuse = { open: false, id: '', mode: 'defuse', role: 'spectator', techName: '', stage: 0, total: 4, timeLeft: 0, errors: 0, maxErrors: 3 };
   power: MsgPower = { open: false, id: '', title: '', unit: 'МВт', budget: 0, used: 0, timeLeft: 0, nodes: [], orderDone: [] };
   blowVote: MsgBlowVote = { open: false, initiator: '', votes: {} };
+  mednogorsk: any = null;
+  court: any = null;
+  mail: any = null;
+  ark: any = null;
+  homes: any = null;
+  union: any = null;
+  zavtra: any = null;
+  vaults: any = null;
   legendsVersion = 0;
   legendsCmd(msg: Record<string, unknown>) { this.room.send('legends', msg); }
   campCmd(msg: Record<string, unknown>) { this.room.send('camp', msg); }
@@ -166,6 +174,14 @@ export class Net {
     this.room.onMessage('defuse', (m: MsgDefuse) => { this.defuse = m; this.legendsVersion++; this.questVersion++; if (m.open && document.pointerLockElement) document.exitPointerLock(); });
     this.room.onMessage('power', (m: MsgPower) => { this.power = m; this.legendsVersion++; this.questVersion++; if (m.open && document.pointerLockElement) document.exitPointerLock(); });
     this.room.onMessage('blowvote', (m: MsgBlowVote) => { this.blowVote = m; this.legendsVersion++; this.questVersion++; if (m.open && document.pointerLockElement) document.exitPointerLock(); });
+    this.room.onMessage('mednogorsk', (m: any) => { this.mednogorsk = m; this.legendsVersion++; });
+    this.room.onMessage('court', (m: any) => { this.court = m; this.legendsVersion++; if (m?.open && document.pointerLockElement) document.exitPointerLock(); });
+    this.room.onMessage('mail', (m: any) => { this.mail = m; this.legendsVersion++; if (m?.open && document.pointerLockElement) document.exitPointerLock(); });
+    this.room.onMessage('ark', (m: any) => { this.ark = m; this.legendsVersion++; if (m?.open && document.pointerLockElement) document.exitPointerLock(); });
+    this.room.onMessage('homes', (m: any) => { this.homes = m; this.legendsVersion++; if (m?.openPanel && document.pointerLockElement) document.exitPointerLock(); });
+    this.room.onMessage('union', (m: any) => { this.union = m; this.legendsVersion++; if (m?.openTab && document.pointerLockElement) document.exitPointerLock(); });
+    this.room.onMessage('zavtra', (m: any) => { this.zavtra = m; this.legendsVersion++; });
+    this.room.onMessage('vaults', (m: any) => { this.vaults = m; this.legendsVersion++; if (m?.panel && document.pointerLockElement) document.exitPointerLock(); });
     this.room.onMessage('panel', (m: MsgPanel) => { this.panel = m; this.questVersion++; });
     this.room.onMessage('shop', (m: MsgShop) => { this.shop = m; this.questVersion++; });
     this.room.onMessage('dlg', (m: MsgDlg) => { this.dlg = m; this.questVersion++; });

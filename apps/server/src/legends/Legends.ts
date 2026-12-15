@@ -9,6 +9,12 @@ import type { WorldRoom, Player } from '../WorldRoom.ts';
 import { DefuseController } from './Defuse.ts';
 import { PowerController } from './Power.ts';
 import { L01Quest } from './L01.ts';
+import { ShowController } from './Show.ts';
+import { QuestsP46Server } from './CourtMailArk.ts';
+import { MednogorskController } from './MednogorskQuests.ts';
+import { HomesController } from './Homes.ts';
+import { UnionController } from './Union.ts';
+import { ZavtraController } from './Zavtra.ts';
 
 export type EffectHandler = (effect: DelayedEffect) => void;
 
@@ -21,6 +27,12 @@ export class Legends {
   defuse: DefuseController;
   power: PowerController;
   l01: L01Quest;
+  show: ShowController;
+  p46: QuestsP46Server;
+  mednogorsk: MednogorskController;
+  homes: HomesController;
+  union: UnionController;
+  zavtra: ZavtraController;
   private handlers = new Map<string, EffectHandler[]>();
   /** Какие пары npc+flag+value уже озвучили в текущей сессии, чтобы не спамить на каждый клик */
   private spoken = new Set<string>();
@@ -29,6 +41,12 @@ export class Legends {
     this.defuse = new DefuseController(room);
     this.power = new PowerController(room);
     this.l01 = new L01Quest(room, this);
+    this.show = new ShowController(room);
+    this.p46 = new QuestsP46Server(room, this);
+    this.mednogorsk = new MednogorskController(room, this);
+    this.homes = new HomesController(room, this);
+    this.union = new UnionController(room, this);
+    this.zavtra = new ZavtraController(room, this);
   }
 
   get(key: string): FlagValue | undefined {
@@ -82,11 +100,16 @@ export class Legends {
     this.handlers.set(kind, list);
   }
 
-  /** Вызывается из тика комнаты: проверяет очередь отложенных эффектов, мини-игры и таймер L01 */
+  /** Вызывается из тика комнаты: проверяет очередь отложенных эффектов, мини-игры и все контроллеры M6.5 */
   step(day: number, min: number, dt = 1 / 30) {
     this.defuse.update(dt);
     this.power.update(dt);
     this.l01.checkEntry();
+    this.show.update(dt);
+    this.p46.update(dt);
+    this.mednogorsk.update(dt);
+    this.union.update(dt);
+    this.zavtra.update(dt);
     if (!this.delayed.length) return;
     const due: DelayedEffect[] = [];
     const keep: DelayedEffect[] = [];
@@ -212,16 +235,21 @@ export class Legends {
   /** Обработка сетевой команды 'legends' от клиента */
   on(p: Player, msg: any) {
     if (!msg || typeof msg !== 'object') return;
-    if (msg.do === 'repair' && typeof msg.id === 'string') this.repairTape(p, msg.id);
-    if (msg.do === 'play' && typeof msg.id === 'string') this.playTape(p, msg.id, !!msg.loud);
-    if (msg.do === 'defuse_cut' && typeof msg.wire === 'number') this.defuse.cut(p, msg.wire);
-    if (msg.do === 'defuse_abort') this.defuse.abort(p);
-    if (msg.do === 'power_toggle' && typeof msg.node === 'string') this.power.toggle(p, msg.node);
-    if (msg.do === 'power_close') this.power.close();
-    if (msg.do === 'l01_defuse') this.l01.startDefuse(p);
-    if (msg.do === 'l01_blow_vote') this.l01.startBlowVote(p);
-    if (msg.do === 'l01_vote' && typeof msg.yes === 'boolean') this.l01.castBlowVote(p, msg.yes);
-    if (msg.do === 'l01_sun') this.l01.startSunPower(p);
+    if (msg.do === 'repair' && typeof msg.id === 'string') { this.repairTape(p, msg.id); return; }
+    if (msg.do === 'play' && typeof msg.id === 'string') { this.playTape(p, msg.id, !!msg.loud); return; }
+    if (msg.do === 'defuse_cut' && typeof msg.wire === 'number') { this.defuse.cut(p, msg.wire); return; }
+    if (msg.do === 'defuse_abort') { this.defuse.abort(p); return; }
+    if (msg.do === 'power_toggle' && typeof msg.node === 'string') { this.power.toggle(p, msg.node); return; }
+    if (msg.do === 'power_close') { this.power.close(); return; }
+    if (msg.do === 'l01_defuse') { this.l01.startDefuse(p); return; }
+    if (msg.do === 'l01_blow_vote') { this.l01.startBlowVote(p); return; }
+    if (msg.do === 'l01_vote' && typeof msg.yes === 'boolean') { this.l01.castBlowVote(p, msg.yes); return; }
+    if (msg.do === 'l01_sun') { this.l01.startSunPower(p); return; }
+    if (this.p46.on(p, msg)) return;
+    if (this.mednogorsk.on(p, msg)) return;
+    if (this.union.on(p, msg)) return;
+    if (this.zavtra.on(p, msg)) return;
+    this.homes.on(p, msg);
   }
 
   state(): MsgLegends {
@@ -244,6 +272,14 @@ export class Legends {
     if (this.defuse.active && playerId) sendFn('defuse', this.defuse.viewFor(playerId));
     if (this.power.active) sendFn('power', this.power.view());
     if (this.l01.vote) sendFn('blowvote', this.l01.voteMsg());
+    sendFn('show', this.show.view(playerId));
+    this.p46.send(sendFn, playerId);
+    if (playerId) {
+      this.mednogorsk.send(sendFn, playerId);
+      sendFn('homes', this.homes.view(playerId));
+      sendFn('union', this.union.view(playerId));
+      sendFn('zavtra', this.zavtra.view(playerId));
+    }
   }
 
   save(): LegendsSave {
@@ -257,6 +293,12 @@ export class Legends {
         journals: [...this.tapes.journals],
       },
       cases: this.cases.map(c => ({ ...c })),
+      show: this.show.save(),
+      p46: this.p46.save(),
+      mednogorsk: this.mednogorsk.save(),
+      homes: this.homes.save(),
+      union: this.union.save(),
+      zavtra: this.zavtra.save(),
     };
   }
 
@@ -271,5 +313,11 @@ export class Legends {
     this.delayed = sanitizeDelayed(raw.delayed);
     this.tapes = sanitizeTapes(raw.tapes);
     this.cases = sanitizeCases(raw.cases);
+    if (raw.show) this.show.restore(raw.show as any);
+    if (raw.p46) this.p46.restore(raw.p46 as any);
+    if (raw.mednogorsk) this.mednogorsk.restore(raw.mednogorsk as any);
+    if (raw.homes) this.homes.restore(raw.homes as any);
+    if (raw.union) this.union.restore(raw.union as any);
+    if (raw.zavtra) this.zavtra.restore(raw.zavtra as any);
   }
 }

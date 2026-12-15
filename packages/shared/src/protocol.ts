@@ -53,8 +53,8 @@ export interface CampFireSnap { id: string; name: string; x: number; z: number; 
 export interface MsgCamp { fires: CampFireSnap[]; rested: Record<string, number> }
 /** 'shop' — только покупателю: запас и касса торговца, скидка (спасли караван) */
 export interface MsgShop { id: string; items: Record<string, number>; caps: number; disc: number }
-/** 'panel' — только владельцу: открыть окно торговли, доски, верстака или лючка бомбы (по E) */
-export interface MsgPanel { kind: 'shop' | 'board' | 'bench' | 'mirror' | 'stock' | 'neon' | 'bomb'; id: string }
+/** 'panel' — только владельцу: открыть окно торговли, доски, верстака, лючка бомбы или города «Завтра» (по E) */
+export interface MsgPanel { kind: 'shop' | 'board' | 'bench' | 'mirror' | 'stock' | 'neon' | 'bomb' | 'zavtra'; id: string }
 /** 'dlg' — диалог: узел, кто говорит за отряд, результаты проверок (у лучшего рядом); null — закрыт */
 export interface DlgCheck { i: number; who: string; value: number; ok: boolean }
 /** 'inv' — только владельцу: инвентарь, вес, предел, какие контейнеры уже обысканы им */

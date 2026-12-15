@@ -46,6 +46,12 @@ export interface LegendsSave {
   delayed: DelayedEffect[];
   tapes?: TapeProgress;
   cases?: CaseEntry[];
+  show?: unknown;
+  p46?: unknown;
+  mednogorsk?: unknown;
+  homes?: unknown;
+  union?: unknown;
+  zavtra?: unknown;
 }
 
 export interface MsgLegends {

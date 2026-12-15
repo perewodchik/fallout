@@ -102,7 +102,8 @@ export class Towns {
     if (it.id.startsWith('puddle_')) {
       p.use = { id: it.id, t: 0, hold: it.hold, how: 'Набрать воды' }; return true;
     }
-    if (it.id === 'bomb_izdelie' || it.id === 'iz_bell' || it.id === 'iz_hatch' || it.id.startsWith('tape_') || it.id.startsWith('journal_')) {
+    if (it.id === 'bomb_izdelie' || it.id === 'iz_bell' || it.id === 'iz_hatch' || it.id.startsWith('tape_') || it.id.startsWith('journal_') || it.id.startsWith('show_') || it.id.startsWith('l03_') || it.id.startsWith('l04_') || it.id.startsWith('l06_') || it.id.startsWith('oko_') || it.id.startsWith('altyn_') || it.id.startsWith('l09_') || it.id.startsWith('vityaz_') || it.id.startsWith('strela_') || it.id.startsWith('volna_') || it.id.startsWith('home_') || it.id === 'evsey_map_board' || it.id === 'nyura_post_wall' || it.id.startsWith('union_') || it.id.startsWith('zavtra_') || it.id.startsWith('vault_')) {
+      if (it.hold <= 0) { this.complete(p, it, ''); return true; }
       p.use = { id: it.id, t: 0, hold: it.hold, how: '' }; return true;
     }
     if (this.room.routine.use(p, it)) return true;
@@ -139,6 +140,7 @@ export class Towns {
     }
     if (it.id === 'wish_well') {
       r.take(p, 'caps', 1);
+      r.legends.p46.ark.on(p, { do: 'ark_well_coin' });
       const x = Math.random();
       if (x < 0.04) { r.give(p, { caps: 30 }, 'колодец'); this.m.say(p.name, 'Из колодца со звоном вылетела горсть крышек. Колодец вернул долг!'); }
       else if (x < 0.12) { r.give(p, { ammo10: 10 }, 'колодец'); this.m.say(p.name, 'Со дна поднялась ржавая банка с патронами. Странный колодец.'); }
@@ -198,6 +200,43 @@ export class Towns {
       r.legends.findJournal(p, it.id.slice(8));
       return true;
     }
+    // Шоу «Счастливый билет» (Ш2–Ш4)
+    if (it.id === 'show_kiosk') { r.legends.show.on(p, { do: 'open', panel: 'kiosk' }); return true; }
+    if (it.id === 'show_bets') { r.legends.show.on(p, { do: 'open', panel: 'bets' }); return true; }
+    if (it.id === 'show_stage') { r.legends.show.on(p, { do: 'open', panel: 'stage' }); return true; }
+    if (it.id === 'show_log') { r.legends.show.on(p, { do: 'read_log' }); return true; }
+    if (it.id === 'show_safe') { r.legends.show.on(p, { do: 'steal_safe' }); return true; }
+    if (it.id === 'show_bar_tv') { r.legends.show.on(p, { do: r.legends.get('show_tv_fixed') ? 'open' : 'fix_tv', panel: 'tv' }); return true; }
+    if (it.id === 'show_bar_board') { r.legends.show.on(p, { do: 'open', panel: 'board' }); return true; }
+    if (it.id === 'show_meteor') { r.legends.show.on(p, { do: 'open', panel: 'stage' }); return true; }
+    // П4–П6 (Суд, Почта, Ковчег)
+    if (it.id === 'l03_tribune') { r.legends.p46.court.on(p, { do: 'court_open' }); return true; }
+    if (it.id.startsWith('l03_fact_')) { r.legends.p46.court.inspectFact(p, it.id.slice(4)); return true; }
+    if (it.id === 'l04_nyura_post') { r.legends.p46.mail.on(p, { do: 'mail_open' }); return true; }
+    if (it.id === 'l06_ark_hatch') { r.legends.p46.ark.on(p, { do: 'ark_descend' }); return true; }
+    if (it.id === 'l06_zoya_outside' || it.id.startsWith('l06_bed_')) { r.legends.p46.ark.on(p, { do: 'ark_open' }); return true; }
+    // П7–П12 (Медногорск: Око, Алтын, Чужое лицо, Витязь, Стрела, Помнящие)
+    if (r.legends.mednogorsk.interact(p, it.id)) return true;
+    // П13–П14 (Карта Евсея, дома и тайники)
+    if (r.legends.homes.useInteract(p, it.id)) return true;
+    // П15–П17 (Союз Южных Общин / Пост «Элеватор»)
+    if (it.id.startsWith('union_')) {
+      const tabMap: Record<string, string> = {
+        union_kpp: 'r06', union_exchange: 'r02', union_elections: 'r01', union_archive: 'r05',
+        union_treaty_table: 'r07', union_boundary_post: 'r04', union_surrender_post: 'laws',
+      };
+      if (it.id === 'union_photobooth') r.legends.union.on(p, { do: 'union_photo' });
+      else r.legends.union.on(p, { do: 'union_open', tab: tabMap[it.id] ?? 'r02' });
+      return true;
+    }
+    // П18–П23 (Город-казино «Завтра»)
+    if (it.id.startsWith('zavtra_')) {
+      r.legends.zavtra.sendView(p);
+      p.client?.send('panel', { kind: 'zavtra', id: it.id });
+      return true;
+    }
+    // Убежища 156 / 174 / 189 / 163 (В0–В4)
+    if (r.vaults.onInteract(p, it.id)) return true;
     if (this.room.routine.complete(p, it, how)) return true;
     return false;
   }
@@ -228,6 +267,14 @@ export class Towns {
       case 'iz_penance': this.clearWanted('izdelie'); r.giveXp(10, 'Покаяние в часовне'); return;
       case 'pyl_hush': if (!f.pyl_busted) { f.pyl_busted = true; if (sp) r.give(sp, { caps: 20 }, 'Аристарх Пыль'); r.giveXp(20, 'Раскусили подделку Пыля'); this.m.sync(); } return;
       case 'fitil_talk': r.legends.set('fitil_offer', true); return;
+      case 'evsey_open_map': if (sp) r.legends.homes.on(sp, { do: 'homes_open_map' }); return;
+      case 'union_open_r01': if (sp) r.legends.union.on(sp, { do: 'union_open', tab: 'r01' }); return;
+      case 'union_open_r02': if (sp) r.legends.union.on(sp, { do: 'union_open', tab: 'r02' }); return;
+      case 'union_open_r03': if (sp) r.legends.union.on(sp, { do: 'union_open', tab: 'r03' }); return;
+      case 'union_open_r04': if (sp) r.legends.union.on(sp, { do: 'union_open', tab: 'r04' }); return;
+      case 'union_open_r05': if (sp) r.legends.union.on(sp, { do: 'union_open', tab: 'r05' }); return;
+      case 'union_open_r06': if (sp) r.legends.union.on(sp, { do: 'union_open', tab: 'r06' }); return;
+      case 'union_open_r07': if (sp) r.legends.union.on(sp, { do: 'union_open', tab: 'r07' }); return;
     }
   }
 

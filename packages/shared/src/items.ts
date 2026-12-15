@@ -1,5 +1,11 @@
 // Предметы и инвентарь (весовой, патроны и ключевое — без веса). Числа — docs/content/items.md, docs/systems/inventory-economy.md
 import type { Profile } from './profile.ts';
+import { SHOW_ITEMS } from './legends/show.ts';
+import { MEDNOGORSK_ITEMS } from './legends/mednogorsk.ts';
+import { HOMES_ITEMS } from './legends/homes.ts';
+import { UNION_ITEMS } from './legends/union.ts';
+import { ZAVTRA_ITEMS } from './legends/zavtra.ts';
+import { VAULT_ITEMS } from './vaults/vaultsData.ts';
 import { PLACE_CONTAINERS, type Town } from './places.ts';
 
 export type ItemCat = 'weapon' | 'aid' | 'ammo' | 'junk' | 'part' | 'key' | 'money';
@@ -82,7 +88,18 @@ export const ITEMS: Record<string, ItemDef> = {
   reactor_card: { id: 'reactor_card', name: 'Пропуск «Солнце-2»', cat: 'key', w: 0, price: 0, desc: 'Магнитная карта инженера Зотова от технического люка под Изделием.' },
   light_robe: { id: 'light_robe', name: 'Риза Света', cat: 'key', w: 1.5, price: 0, desc: 'Свинцово-тканая накидка Свидетелей Воронки. +50% к защите от радиации.' },
   steady_hand: { id: 'steady_hand', name: 'Жетон «Твёрдая рука»', cat: 'key', w: 0, price: 0, desc: 'Награда шерифа Лаптева за обезвреживание «Изделия № 7». +10 к Взрывчатке.' },
+  // П4–П6: Суд, Почта, Семенной Ковчег
+  seed_ksusha: { id: 'seed_ksusha', name: 'Семена подсолнухов Ксюши', cat: 'key', w: 0.1, price: 0, desc: 'Ящик №114 из Семенного Ковчега. Подписано: «Ксюша Ремез, 2 «Б» класс».' },
+  seed_pack: { id: 'seed_pack', name: 'Пакет семян Ковчега', cat: 'part', w: 0.1, price: 25, desc: 'Довоенные всхожие семена для грядок в Сухом Ключе, Изделии и на базе.' },
+  mednogorsk_stamp: { id: 'mednogorsk_stamp', name: 'Почтовая марка Медногорска', cat: 'key', w: 0, price: 0, desc: 'Штемпель «23.10.2077» с почты Нюры.' },
+  postman_bag: { id: 'postman_bag', name: 'Сумка почтальона', cat: 'key', w: 0.4, price: 0, desc: 'Кожаная сумка курьера Пустоши на 10 писем.' },
   elec: { id: 'elec', name: 'Электроника', cat: 'part', w: 0.1, price: 10, desc: 'Компонент для крафта.' },
+  ...SHOW_ITEMS,
+  ...MEDNOGORSK_ITEMS,
+  ...HOMES_ITEMS,
+  ...UNION_ITEMS,
+  ...ZAVTRA_ITEMS,
+  ...VAULT_ITEMS,
 };
 export const CAT_NAMES: Record<ItemCat, string> = { weapon: 'Оружие', aid: 'Помощь', ammo: 'Патроны', junk: 'Хлам', part: 'Компоненты', key: 'Ключевое', money: 'Деньги' };
 export type Inv = Record<string, number>;

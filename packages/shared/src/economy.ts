@@ -5,6 +5,7 @@ import { WEAPONS, type Weapon } from './combat.ts';
 import type { Profile } from './profile.ts';
 import { skillValue } from './profile.ts';
 import type { Town } from './places.ts';
+import { UNION_SHOPS } from './legends/union.ts';
 
 // ——— торговля ———
 export interface Shop { id: string; name: string; title: string; caps: number
@@ -34,6 +35,7 @@ export const SHOPS: Record<string, Shop> = {
   yolka: { id: 'yolka', name: 'Мастер Ёлка', title: 'МАСТЕРСКАЯ ЁЛКИ', caps: 420, town: 'izdelie', stock: { steel: 24, copper: 14, elec: 8, screw: 18, spring: 10, fuse: 4, tape: 4, ammo10: 96, pins: 6 }, buys: ['junk', 'part', 'weapon'], bonus: { part: 1.25 } },
   pyl: { id: 'pyl', name: 'Аристарх Пыль', title: 'ЛАВКА «ПОДЛИННИКИ ПРОШЛОГО»', caps: 480, town: 'izdelie', stock: { fake_shard: 4, tape_spool: 3, clock: 3, tube_radio: 2, phone: 2, radshield: 3, radaway: 2, ammo44: 24 }, buys: ['junk', 'part', 'aid'], bonus: { junk: 1.45 } },
   convoy: { id: 'convoy', name: 'Обозник Савва', title: 'ОБОЗ «МЕДНЫЙ ПУТЬ»', caps: 600, stock: { ammo10: 120, ammo556: 60, ammo44: 24, stim: 6, chem: 6, elec: 4, copper: 10, revolver44: 1, hunting: 1 }, buys: ['weapon', 'ammo', 'aid', 'junk', 'part'] },
+  ...UNION_SHOPS,
 };
 /** Цены (inventory-economy.md): продажа = base × (0,3 + 0,004×Торговля + 0,02×ХАР); покупка = base × (1,6 − 0,004×Торговля − 0,02×ХАР). disc — скидка (спасли караван) */
 export function buyPrice(item: string, p: Profile, disc = 0) {

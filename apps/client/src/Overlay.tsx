@@ -12,6 +12,13 @@ import { Invite } from './Invite';
 import { combatUI } from './combat';
 import { MissionHud } from './MissionHud';
 import { LegendsHud } from './LegendsHud';
+import { LuckyShowHud } from './LuckyShow';
+import { QuestsP46Hud } from './QuestsP46';
+import { MednogorskHud } from './MednogorskWorld';
+import { HomesHud } from './HomesInteriors';
+import { UnionHud } from './UnionElevator';
+import { ZavtraHud } from './ZavtraCity';
+import { VaultsHud } from './VaultsExtra';
 import { Bracelet } from './Bracelet';
 import { INPUT_HZ, SERVER_HZ, SNAP_HZ, INTERP_DELAY_MS, PS, WEAPONS, REVIVE_DIST, ITEMS, COOK, radEffects, clockLabel, type Fx } from '@db/shared';
 
@@ -192,6 +199,13 @@ export function Overlay() {
       )}
       <MissionHud />
       <LegendsHud />
+      <LuckyShowHud />
+      <QuestsP46Hud />
+      <MednogorskHud />
+      <HomesHud />
+      <UnionHud />
+      <ZavtraHud />
+      <VaultsHud />
       <Chat />
       {!locked() && !pip && !modalOpen() && !myFire && !(window as any).__forceInput && <Pause />}
     </div>
