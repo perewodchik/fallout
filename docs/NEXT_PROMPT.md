@@ -39,6 +39,7 @@ npm test                                                   # общий код +
 NO_SAVE=1 GOD_MODE=1 START_STAGE=alarm npm run start   →  node apps/client/e2e/chapter.mjs     # начало главы 1 двумя ботами
 NO_SAVE=1 GOD_MODE=1 START_STAGE=code npm run start  →  node apps/client/e2e/mission.mjs   # финал главы 1
 NO_SAVE=1 ARENA=1 npm run start      →  node apps/client/e2e/duo.mjs         # бой, Пульс, граната
+NO_SAVE=1 GOD_MODE=1 DEBUG_CMDS=1 START_STAGE=hub npm run start  →  node apps/client/e2e/plateau.mjs --shots shots   # город «Завтра»: 11 видов и к/с
 ```
 Сначала `npm run build` (клиент собирается в `apps/client/dist`, сервер его раздаёт). Headless-рендер без GPU медленный: тесты идут с `?q=low`,
 изредка падают по таймауту — перезапусти; скриншоты (`--shots dir`) смотри глазами. Отладка: `DEBUG_CMDS=1` → в консоли браузера

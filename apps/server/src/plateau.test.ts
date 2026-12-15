@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WorldRoom } from './WorldRoom.ts';
 WorldRoom.saveDir = null;
-import { DEFAULT_LOOK, DEFAULT_PROFILE, SERVER_HZ, WORLD, INTERACT, S, PLATEAU, PLATEAU_X0, PLATEAU_BOXES, PLATEAU_INTERACT, RIDES, levelAt, insideExpo, shove, type Box } from '@db/shared';
+import { DEFAULT_LOOK, DEFAULT_PROFILE, SERVER_HZ, WORLD, INTERACT, S, PLATEAU, PLATEAU_X0, PLATEAU_BOXES, PLATEAU_INTERACT, CROWD_LOOPS, RIDES, levelAt, insideExpo, shove, type Box } from '@db/shared';
 
 function room() {
   const r = new WorldRoom() as any;
@@ -60,6 +60,18 @@ test('плато: от Серпантина, канализации и моно�
     const stuck = walk(path);
     assert.ok(!stuck, `${name}: застряли у ${stuck}`);
   }
+});
+
+test('плато: толпа и трамвай не ходят сквозь фонтаны, лотки, скамьи и лачуги; мелочь улиц не стоит друг в друге', () => {
+  const solid = PLATEAU_BOXES.filter(b => b.kind !== 'bound'), X0 = PLATEAU_X0;
+  const inBox = (x: number, z: number, m: number) => solid.find(b => Math.abs(b.x - X0 - x) < b.w / 2 + m && Math.abs(b.z - z) < b.d / 2 + m);
+  CROWD_LOOPS.forEach((l, li) => l.pts.forEach((a, i) => { const b = l.pts[(i + 1) % l.pts.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / L, dz = (b[1] - a[1]) / L;
+    for (let s = 0; s <= L; s += 0.5) for (const lat of [-1.6, 0, 1.6]) { const x = a[0] + dx * s - dz * lat, z = a[1] + dz * s + dx * lat, h = inBox(x, z, 0.3);
+      assert.ok(!h, `маршрут толпы ${li}, отрезок ${i}: (${x.toFixed(1)}, ${z.toFixed(1)}) внутри ${h?.kind}`); } }));
+  for (const s of [-1, 1]) for (let x = -270; x <= 270; x++) { const h = inBox(x, s * PLATEAU.prospect.tram, 1.2); assert.ok(!h, `трамвай на x ${x} задевает ${h?.kind}`); }
+  const small = new Set(['bench', 'barrel', 'pillar', 'stall']);
+  for (const a of PLATEAU_BOXES) if (small.has(a.kind)) for (const b of PLATEAU_BOXES) if (a !== b && b.kind !== 'bound' && !(a.kind === 'pillar' && a.h > 10) && !(b.kind === 'pillar' && b.h > 10))
+    assert.ok(!(Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.z - b.z) < (a.d + b.d) / 2), `${a.kind} (${(a.x - X0).toFixed(1)}, ${a.z.toFixed(1)}) стоит в ${b.kind}`);
 });
 
 test('плато: Серпантин наверх и обратно — сценой, Клод не остаётся внизу', () => {
