@@ -7,7 +7,7 @@ import { serverAddress } from './net';
 import { Invite } from './Invite';
 import { join } from './join';
 import { HeroStage } from './Editor';
-import { SettingsPanel, ControlsPanel } from './Settings';
+import { SettingsPanel, ControlsPanel } from './SettingsPanels';
 
 interface Info { urls: string[]; code: string; players?: { name: string; color: string; level: number }[]; chapter?: number; stage?: string; level?: number }
 
