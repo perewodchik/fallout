@@ -13,7 +13,9 @@ export async function player(h) {
   page.on('console', m => { if (m.type() === 'error') errors.push(`${h.name}: ${m.text()}`); });
   page.on('pageerror', e => errors.push(`${h.name}: ${e.message} ${(e.stack || '').split('\n').slice(1, 4).join(' ')}`));
   await page.addInitScript(x => { localStorage.setItem('db.hero.v1', x); localStorage.setItem('db.view', 'tp'); }, JSON.stringify(h));
-  await page.goto(URL); await page.click('.join .btn.primary'); await page.waitForSelector('.vitals', { state: 'attached', timeout: 30000 });
+  await page.goto(URL); await page.click('.join .btn.primary');
+  if (await Promise.race([page.waitForSelector('.prologue', { timeout: 30000 }).then(() => true, () => false), page.waitForSelector('.vitals', { state: 'attached', timeout: 30000 }).then(() => false, () => false)])) await page.keyboard.press('Escape');   // новый житель видит пролог — пропускаем
+  await page.waitForSelector('.vitals', { state: 'attached', timeout: 60000 });
   await page.evaluate(() => { window.__forceInput = true; });
   await page.waitForFunction(() => window.__ready, null, { timeout: 120000 });   // экран загрузки ушёл
   return page;

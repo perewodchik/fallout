@@ -109,9 +109,10 @@ export class Events {
   onEnemyKilled(e: Enemy) {
     if (e.tag !== 'ev' || !this.ev) return;
     if (this.room.enemies.some(o => o.tag === 'ev' && o.state !== ES.Dead)) return;
-    if (this.ev.kind === 'pack') { this.room.giveXp(40, 'Стая гулей'); this.end('Стая гулей разогнана.'); }
-    if (this.ev.kind === 'dogs') { this.room.giveXp(40, 'Стая псов'); this.end('Псы разбежались. Кого они гнали — уже не узнать.'); }
-    if (this.ev.kind === 'drones') { for (const p of this.room.players.values()) this.room.give(p, { servo: 1 }, 'патруль'); this.room.giveXp(60, 'Патруль «Купол-Строй»'); this.end('Патруль замолчал. В обломках — целые сервоприводы.'); }
-    if (this.ev.kind === 'caravan') this.m.say('Караванщица Дуся', 'Ушли! Подойдите, синие, — с меня причитается.');
+    const kind = this.ev.kind;   // end() обнуляет событие: дальше смотрим на запомненный вид
+    if (kind === 'pack') { this.room.giveXp(40, 'Стая гулей'); this.end('Стая гулей разогнана.'); }
+    if (kind === 'dogs') { this.room.giveXp(40, 'Стая псов'); this.end('Псы разбежались. Кого они гнали — уже не узнать.'); }
+    if (kind === 'drones') { for (const p of this.room.players.values()) this.room.give(p, { servo: 1 }, 'патруль'); this.room.giveXp(60, 'Патруль «Купол-Строй»'); this.end('Патруль замолчал. В обломках — целые сервоприводы.'); }
+    if (kind === 'caravan') this.m.say('Караванщица Дуся', 'Ушли! Подойдите, синие, — с меня причитается.');
   }
 }

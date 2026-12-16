@@ -1,6 +1,6 @@
 // Звери и машины пустоши (M5): поведение зверей и стаи, которые живут в долине сами по себе и возвращаются через несколько минут.
 // Документ — docs/content/bestiary.md
-import { ENEMIES, ES, PS, PLACE_WILD, levelAt, wantedFlag, type Town } from '@db/shared';
+import { ENEMIES, ES, PS, PLACE_WILD, CAMP_WILD, levelAt, wantedFlag, type Town } from '@db/shared';
 import type { WorldRoom, Enemy, Target } from './WorldRoom.ts';
 
 const DT = 1 / 30;
@@ -70,6 +70,8 @@ export const WILD: { id: string; type: string; at: [number, number][]; respawn: 
   { id: 'kupol_d', type: 'drone', at: [[960, 513], [974, 511]], respawn: 400 },
   // места пустоши (places.ts): гарнизон Колеса, гули Тихой Гавани, машины у дирижабля, застава Хмыря, ополчение поселений
   ...PLACE_WILD,
+  // лагеря рейдеров и логова гулей у дорог (salvage.ts)
+  ...CAMP_WILD,
 ];
 const FAR = 45;           // м — стая появляется, только если рядом никого нет (не на глазах)
 

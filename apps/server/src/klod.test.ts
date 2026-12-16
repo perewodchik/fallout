@@ -119,3 +119,31 @@ test('за рулём: человек на дороге — тормозит; «
   const f = 16; put(m, c.s.x - Math.sin(c.s.yaw) * f, c.s.z - Math.cos(c.s.yaw) * f); const hp = m.hp, at = [m.s.x, m.s.z]; run(r, 4); assert.equal(m.hp, hp); assert.ok(Math.hypot(m.s.x - at[0], m.s.z - at[1]) < 0.5, 'не сдвинул'); assert.ok(Math.hypot(c.s.vx, c.s.vz) < 1, 'ждёт');
   put(m, 600, 100); run(r, 3); assert.ok(Math.hypot(c.s.vx, c.s.vz) > 2, 'поехал дальше'); k.chat(v, 'Клод, стой', false); run(r, 4); assert.ok(Math.hypot(c.s.vx, c.s.vz) < 0.5); assert.ok(r.garage.of('klod'), 'в машине');
 });
+
+// ——— команды: настоящие дела, а не слова ———
+import { VOLNA } from '@db/shared';
+test('«иди к этой вышке»: понимает, какая вышка, выходит из машины, обходит препятствия, доходит и докладывает; потом танцует', () => {
+  const { r, sent, k, p: [v] } = room(); run(r, 0.2); const b = k.body!, c = r.garage.cars[0]; c.s.x = 372; c.s.z = 300; c.s.vx = c.s.vz = 0; put(v, 372, 296); c.seats[1] = b.id; v.s.yaw = Math.atan2(-(VOLNA.mast[0] - 372), -(VOLNA.mast[1] - 296)); r.enemies = [];
+  k.chat(v, 'Клод, иди к этой вышке, потом станцуй', true); assert.equal(b.order.k, 'goto'); run(r, 1); assert.equal(r.garage.of('klod'), null, 'вышел');
+  let t = 0; while (b.order.k === 'goto' && t++ < 40) { r.enemies = []; run(r, 1); } assert.ok(Math.hypot(b.s.x - VOLNA.mast[0], b.s.z - VOLNA.mast[1]) < 8, `дошёл: ${b.s.x.toFixed()},${b.s.z.toFixed()}`);
+  assert.equal(b.order.k, 'emote'); run(r, 0.2); assert.equal(b.pose, 'dance'); run(r, 13); assert.equal(b.order.k, 'stay'); assert.equal(b.pose, '');
+  v.aimAt = [380, 300]; k.chat(v, 'иди туда', true); run(r, 14); assert.ok(Math.hypot(b.s.x - 380, b.s.z - 300) < 1.5); assert.match(said(sent).join(), /на месте/);
+});
+test('Клод и Лиза выходят из машины вслед за людьми, даже если сидят там вдвоём', () => {
+  const { r, k, p: [v] } = room(); run(r, 0.2); r.mission.flags.lisa = true; r.mission.lisa ??= new (Object.getPrototypeOf(Object.getPrototypeOf(k.body!)).constructor)(r, v.s.x, v.s.z); const c = r.garage.cars[0]; c.seats[0] = v.id; c.seats[1] = 'lisa'; c.seats[2] = 'klod';
+  run(r, 1); assert.ok(r.garage.of('lisa') && r.garage.of('klod'), 'едут вместе'); r.garage.leave(v.id); run(r, 1); assert.equal(r.garage.of('lisa'), null); assert.equal(r.garage.of('klod'), null);
+  // и стоят рядом с машиной, а не в кузове — даже если люди ушли на другую сторону
+  v.s = { ...v.s, x: c.s.x - 5, z: c.s.z }; run(r, 4); for (const l of r.pals) assert.ok(r.garage.gap(c, l.s.x, l.s.z) > 0.2, `${l.id} в кузове`); assert.ok(Math.hypot(k.body!.s.x - v.s.x, k.body!.s.z - v.s.z) < 5, 'обошёл машину');
+});
+test('приседает сколько сказали, обходит дом, следует за Лизой, отказывает честно', () => {
+  const { r, sent, k, p: [v] } = room(); run(r, 1); const b = k.body!; put(v, 520, 60); b.teleport(522, 60);
+  k.chat(v, 'присядь десять раз', true); run(r, 0.3); assert.equal(b.pose, 'squat'); run(r, 15.2); assert.equal(b.order.k, 'follow');
+  // за студией: прямая дорога упирается в стену
+  put(v, VOLNA.studio[0], VOLNA.studio[1] - 9); b.teleport(VOLNA.studio[0], VOLNA.studio[1] + 8); r.enemies = []; k.chat(v, 'за мной', true); for (let i = 0; i < 14; i++) { r.enemies = []; run(r, 1); } assert.ok(Math.hypot(b.s.x - v.s.x, b.s.z - v.s.z) < 4, `обошёл: ${b.s.x.toFixed()},${b.s.z.toFixed()}`);
+  sent.length = 0; k.chat(v, 'полечи меня', true); run(r, 0.2); assert.match(said(sent).join(), /полное здоровье/); v.hp = 20; k.chat(v, 'полечи меня', true); run(r, 5); assert.ok(v.hp > 25); assert.equal(b.bag.stim, 2);
+});
+test('шутки: «не шути» голосом выключает, анекдот по просьбе работает и в тишине, в чужом разговоре молчит', async () => {
+  const { r, sent, k, p: [v] } = room(); run(r, 1); const ask = async (t: string) => { sent.length = 0; k.chat(v, t, true); await new Promise(o => setTimeout(o)); run(r, 0.1); return said(sent).join(' '); };
+  await ask('клод не шути больше'); assert.equal(k.jokes.mode, 'quiet'); assert.ok((await ask('расскажи анекдот')).length > 30); assert.equal(k.jokes.mode, 'quiet'); await ask('можешь шутить'); assert.equal(k.jokes.mode, 'normal');
+  k.tease('roast'); run(r, 13); r.fx.push({ k: 'say', who: 'Кривой Лёня', text: 'Не спешите, соберите всех, кого слышала в эфире.' }); run(r, 0.1); sent.length = 0; r.fx.push({ k: 'boom', x: 0, y: 0, z: 0, by: 'Вася', hits: 0 }); run(r, 3); assert.deepEqual(said(sent), []);
+});

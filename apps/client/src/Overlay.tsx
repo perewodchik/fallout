@@ -100,7 +100,7 @@ export function Overlay() {
     ['pip', net.hasPip, () => `${kb('Tab')} — браслет «Пульс-3»: карта, вещи, навыки`],
     ['armed', v.armed, () => `${kb('KeyR')} — перезарядка · ${kb('KeyX')} — убрать ствол · ПКМ — прицел`],
     ['nade', v.nades > 0, () => `${kb('KeyG')} держать — граната летит дальше`],
-    ['klod', !!net.klod, () => `${kb('Enter')} — написать Клоду: «за мной», «стой», «обыщи»`],
+    ['klod', !!net.klod, () => `${kb('Enter')} — Клоду своими словами: «иди к той вышке», «обыщи ящик», «присядь», «пошути», «не шути»`],
     ['pulse', v.armed && net.hasPip && [...net.enemies.values()].some(e => e.view.state !== ES.Dead && Math.hypot(e.view.x - net.me.x, e.view.z - net.me.z) < 20), () => `${kb('KeyQ')} — Прицел-Пульс: браслет помогает попасть`],
     ['kick', [...net.enemies.values()].some(e => e.view.state !== ES.Dead && Math.hypot(e.view.x - net.me.x, e.view.z - net.me.z) < 4), () => `${kb('KeyF')} — пинок: отбрасывает и оглушает`],
     ['view', true, () => `${kb('KeyV')} — вид от 1-го или 3-го лица`],
@@ -185,8 +185,8 @@ export function Overlay() {
           {(v.rads > 0 || v.radShield) && <span className={`radbadge ${radCls}`} title="Накопленная радиация">{v.rads > 0 ? `${v.rads} рад` : ''}{v.radShield ? ' · щит' : ''}</span>}
           {restedLeft > 0 && <span className="restbadge" title="Отдохнувший: +10% ОД, +5 Красноречие">отдых {Math.ceil(restedLeft / 60)}м</span>}
         </div>
-        <Compass />
       </div>
+      <Compass />
       <div className="ammo">
         <div className="gline"><span>ОД</span><div className="gauge"><b style={{ width: `${v.ap * 100}%` }} /></div></div>
         {v.armed ? <>

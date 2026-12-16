@@ -37,13 +37,14 @@ const unfogged = (m: THREE.Material | THREE.Material[]) => (Array.isArray(m) ? m
 
 const glows = (m: THREE.Material | THREE.Material[]) => (Array.isArray(m) ? m : [m]).some(q => { const e = (q as THREE.MeshStandardMaterial)?.emissive; return !!e && e.r + e.g + e.b > 0.2 && (q as THREE.MeshStandardMaterial).emissiveIntensity > 0.3; });
 /** Обойти ветку. Вернуть шар, если её можно прятать целиком; null — нельзя (внутри уже выданы куски поменьше) */
-function* walk(o: Node, level: boolean): Generator<void, Ball | null> {
+function* walk(o: Node, level: boolean, inBody = false): Generator<void, Ball | null> {
   if (++seen % PER_FRAME === 0) yield;
-  level ||= o.name === 'level';
+  level ||= o.name === 'level'; inBody ||= o.name === 'character';
   const p = o.position; if (o._px !== undefined && Math.abs(p.x - o._px) + Math.abs(p.y - o._py!) + Math.abs(p.z - o._pz!) > 0.5) o._moves = true; o._px = p.x; o._py = p.y; o._pz = p.z;
   const b: Ball = { x: 0, y: 0, z: 0, r: 0, big: 0, far: false, lamp: false, any: false };
   if ((o as any).isLight) { if (!(o as any).isPointLight) return null; b.lamp = true; return b; }
   if ((o as any).isCamera) return null;
+  if (!o.visible && o.children.length && inBody) return b;   // убранное с персонажа (ствол, канистра) не делит его на куски: иначе руки отстают от тела
   if (!o.visible && o.children.length) return null;   // спрятано самой игрой: матрицы внутри старые, найдём, когда покажут
   const mesh = o as THREE.Mesh;
   if ((o as any).isSkinnedMesh) { const bone = (o as THREE.SkinnedMesh).skeleton?.bones[0]; v.setFromMatrixPosition((bone ?? o).matrixWorld); b.x = v.x; b.y = v.y; b.z = v.z; b.r = 3; b.any = true; }
@@ -55,8 +56,8 @@ function* walk(o: Node, level: boolean): Generator<void, Ball | null> {
     const kids: [Node, Ball][] = []; let whole = true, body = false;
     for (const c of [...o.children] as Node[]) {
       if (c.name === 'character') body = true;
-      const q: Ball | null = yield* walk(c, level); if (!q) { whole = false; continue; }
-      if (c._moves) { emit(c, q, level); whole = false; continue; }   // ездит сама по себе — отдельный кусок
+      const q: Ball | null = yield* walk(c, level, inBody); if (!q) { whole = false; continue; }
+      if (c._moves && !inBody) { emit(c, q, level); whole = false; continue; }   // ездит сама по себе — отдельный кусок
       kids.push([c, q]); join(b, q);
     }
     if (body && whole) { emit(o, b, level, true); return null; }   // персонаж: ходит вместе со своей группой

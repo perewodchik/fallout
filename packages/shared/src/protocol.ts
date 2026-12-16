@@ -36,7 +36,7 @@ export type EnemyState = 0 | 1 | 2 | 3;
 /** Граната в полёте: [id, x, y, z] */
 export type SnapNade = [number, number, number, number];
 export interface MsgSnap { t: number; acks: Record<string, number>; p: SnapPlayer[]; e: SnapEnemy[]; g: SnapNade[]; /** открытие гермодвери 0–1 */ d: number
-  /** Лиза, если идёт с отрядом */ l?: SnapLisa; /** Клод: то же и признак прицеливания */ k?: [...SnapLisa, 0 | 1]; /** перегруз реактора: секунд до взрыва */ rt?: number; /** машины (на поверхности) */ c?: SnapCar[] }
+  /** Лиза, если идёт с отрядом */ l?: SnapLisa; /** Клод: то же, признак прицеливания и поза (танец, присед, работа руками — KLOD_EMOTES и work) */ k?: [...SnapLisa, 0 | 1, string]; /** перегруз реактора: секунд до взрыва */ rt?: number; /** машины (на поверхности) */ c?: SnapCar[] }
 /** Клиент → сервер: 'use' { id, on } — начать/прекратить взаимодействие (удержание E); 'say' { i } — выбрать реплику; 'restart' — заново */
 /** Сервер → клиенты: 'quest' — состояние миссии (при изменениях) */
 export interface QuestStats { id: string; name: string; kills: number; revives: number; downs: number }
@@ -100,7 +100,9 @@ export type Fx =
   | { k: 'rad'; id: string; what: 'shield' | 'cure' | 'inject' | 'dead' | 'doc'; by?: string }
   /** База: поставили, снесли, починили, удар врага, пролом, сложили на склад */ | { k: 'build'; what: 'place' | 'plan' | 'remove' | 'fix' | 'hit' | 'break' | 'stock'; x: number; z: number; lv: number; by: string; t: string }
   /** Машина: сели, вышли, гудок, удар, приземление, наезд, починили, загорелась; v — м/с */ | { k: 'car'; id: number; by: string; what: 'in' | 'out' | 'horn' | 'crash' | 'land' | 'ram' | 'fix' | 'fire'; v?: number }
+  /** Житель среагировал: поза на t секунд, x z — на что */ | { k: 'folk'; id: string; mood: FolkMood; t: number; x: number; z: number }
   | { k: 'say'; who: string; text: string; /** слышно только рядом: x, z, радиус (репродукторы, роботы) */ near?: [number, number, number] } | { k: 'used'; id: string; by: string; how: string } | { k: 'deny'; id: string; text: string };
+export type FolkMood = 'scared' | 'hands' | 'alert' | 'bump' | 'cheer' | 'greet';
 export interface MsgFx { fx: Fx[] }
 export interface MsgPong { t: number; st: number }           // 'pong'
 export const animOf = (vx: number, vz: number, ground: boolean, crouch: boolean): Anim => {

@@ -1,4 +1,4 @@
-// Компас под шкалой здоровья: стороны света, цель (ромб), напарники (их цвет), враги рядом (риски). Холст — чтобы ход был плавным, без React.
+// Компас вверху по центру: стороны света, цель (ромб), напарники (их цвет), враги рядом (риски). Холст — чтобы ход был плавным, без React.
 import { useEffect, useRef } from 'react';
 import { jobPlaces, INTERACT, ES, S, PLACES, levelAt, vaultGoal } from '@db/shared';
 import { net } from './net';
@@ -6,7 +6,7 @@ import { look } from './input';
 import { phosphor } from './settings';
 import { interactHidden, roomTasks, goal2 } from './MissionHud';
 
-const W = 320, H = 44, FOV = Math.PI * 0.95;
+const W = 460, H = 46, FOV = Math.PI * 0.95;
 const SIDES = ['С', 'СВ', 'В', 'ЮВ', 'Ю', 'ЮЗ', 'З', 'СЗ'];
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -48,9 +48,9 @@ export function Compass() {
       // места пустоши в 250 м: полый треугольник и первое слово названия
       if (levelAt(net.me.x) === 4) {
         g.font = '600 10px Iosevka, monospace'; g.strokeStyle = col; g.globalAlpha = 0.7; g.lineWidth = 1.5;
-        for (const p of PLACES) {
-          const d = Math.hypot(p.x - net.me.x, p.z - net.me.z); if (d < p.r || d > 250) continue;
-          const a = bearing(p.x, p.z); if (!seen(a)) continue; const x = X(a);
+        const taken: number[] = [];   // подписи не наезжают: ближнее место важнее
+        for (const { p } of PLACES.map(p => ({ p, d: Math.hypot(p.x - net.me.x, p.z - net.me.z) })).filter(o => o.d >= o.p.r && o.d <= 250).sort((a, b) => a.d - b.d)) {
+          const a = bearing(p.x, p.z); if (!seen(a)) continue; const x = X(a); if (taken.some(t => Math.abs(t - x) < 70)) continue; taken.push(x);
           g.beginPath(); g.moveTo(x - 4, 2); g.lineTo(x + 4, 2); g.lineTo(x, 9); g.closePath(); g.stroke();
           g.fillStyle = col; g.fillText(p.name.replace(/[«»]/g, '').split(' ')[0].toUpperCase(), x, 34);
         }

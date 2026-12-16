@@ -19,6 +19,7 @@ import { Flags163, Vault163 } from './Vault163';
 import { ZavtraHalls } from './ZavtraHalls';
 import { Flags174, Surface174, Vault174 } from './Vault174';
 import { Dream163 } from './Dream163';
+import { Salvage } from './Salvage';
 import { Volna } from './Volna';
 import { VaultWalls } from './VaultWalls';
 import { Plateau, OffPlateau } from './Plateau';
@@ -86,7 +87,7 @@ export function Level() {
       <Markers />
       <Marks />
       <Lower />
-      <OnLevel n={4}><OffPlateau><Surface /><Volna /><Surface174 /></OffPlateau><Plateau /></OnLevel>
+      <OnLevel n={4}><OffPlateau><Surface /><Salvage /><Volna /><Surface174 /></OffPlateau><Plateau /></OnLevel>
       <OnLevel n={6}><Vault156 /><VaultWalls id="156" /></OnLevel>
       <OnLevel n={7}><Vault189 /><VaultWalls id="189" /></OnLevel>
       <OnLevel n={8}><Vault163 /></OnLevel>

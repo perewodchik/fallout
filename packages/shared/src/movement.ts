@@ -32,7 +32,7 @@ export function step(s: PState, inp: Input, dt: number, boxes: Box[] = WORLD.box
   // пол и верх ящиков
   let floor = groundAt(n.x, n.z); if (floor > s.y + 0.45) { n.x = s.x; n.z = s.z; floor = groundAt(n.x, n.z); }   // в торец трамплина не зайти, по склону — можно
   for (const b of nearBoxes(boxes, n.x, n.z)) {
-    if (b.kind === 'build') {   // постройки: стоять можно на любой высоте, на плиту — заступить; головой — в потолок
+    if (b.kind === 'build' || b.slab) {   // постройки и высокие площадки: стоять можно на любой высоте, на плиту — заступить; головой — в потолок
       if (Math.abs(b.x - n.x) > b.w / 2 + 0.3 || Math.abs(b.z - n.z) > b.d / 2 + 0.3) continue;
       if (overlapXZ(n.x, n.z, b, b.slab ? 0.01 : RADIUS * 0.6) && s.y >= b.h - (b.slab ? 0.45 : 0.05)) floor = Math.max(floor, b.h);
       else if (n.vy > 0 && b.y && s.y + 1.75 <= b.y && n.y + 1.75 > b.y) { n.y = b.y - 1.75; n.vy = 0; }

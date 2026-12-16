@@ -132,7 +132,7 @@ function Person({ look, x, z, yaw = 0, anim = 'idle', show }: { look: keyof type
 
 // ——— метки ———
 /** Высота метки над предметом, м; по умолчанию чуть выше пояса */
-const TALL: [RegExp, number][] = [[/^tape2$/, 2.95], [/^(tape_|journal_|l03_|puddle_)/, 0.75], [/^(l09_sych|zp_sewer_in|zavtra_sewer|l06_bed|vault_156_hatch|vault_156_soil)/, 0.8], [/^(union_|zavtra_|zp_|vault_|oko_|l10_|altyn)/, 1.9], [/^(talk_|hermit|l09_zhgut|bot_|volna_ladder)/, 2.05]];
+const TALL: [RegExp, number][] = [[/^tape2$/, 2.95], [/^(tape_|journal_|l03_|puddle_)/, 0.75], [/^(l09_sych|zp_sewer_in|zavtra_sewer|l06_bed|vault_156_hatch|vault_156_soil)/, 0.8], [/^(union_|zavtra_|zp_|vault_|oko_|l10_|altyn)/, 1.9], [/^volna_down/, 1.1], [/^volna_bulb/, 1.85], [/^(talk_|hermit|l09_zhgut|bot_|volna_ladder)/, 2.05]];
 const CARD_Y = new Map(PUNCHCARDS.map(c => [`card_${c.id}`, c.y + 0.55]));
 const markY = (id: string) => CARD_Y.get(id) ?? TALL.find(t => t[0].test(id))?.[1] ?? 1.35;
 function dotTex(ring: boolean) {
@@ -149,14 +149,14 @@ export function Marks() {
   const t = useRef(0);
   useFrame(({ clock }, dt) => {
     if ((t.current += dt) < 0.12) { const k = 1 + Math.sin(clock.elapsedTime * 5) * 0.08; for (const s of pool) if (s.material === mats[1]) s.scale.setScalar(0.042 * k); return; }
-    t.current = 0; const q = net.quest, me = net.me, off = !!net.rides.size || q.done || !!net.dlg.node, list: { id: string; x: number; z: number; d: number }[] = [];
+    t.current = 0; const q = net.quest, me = net.me, off = !!net.rides.size || q.done || !!net.dlg.node, list: { id: string; x: number; z: number; d: number; y?: number }[] = [];
     if (!off) {
-      for (const it of INTERACT as Interactable[]) { const d = Math.hypot(me.x - it.x, me.z - it.z); if (d > SEE || !it.stages.includes(q.stage) || /^(pocket_|event$|hvat$|door_)/.test(it.id) || it.npc || interactHidden(it)) continue; list.push({ id: it.id, x: it.x, z: it.z, d }); }
+      for (const it of INTERACT as Interactable[]) { const d = Math.hypot(me.x - it.x, me.z - it.z); if (d > SEE || !it.stages.includes(q.stage) || /^(pocket_|event$|hvat$|door_)/.test(it.id) || it.npc || interactHidden(it)) continue; if (it.y !== undefined && Math.abs(me.y - floorAt(me.x, me.z) - it.y) > 2) continue; list.push({ id: it.id, x: it.x, z: it.z, d, y: it.y }); }
       for (const c of CONTAINERS) { const d = Math.hypot(me.x - c.x, me.z - c.z); if (d < SEE && !net.inv.looted.includes(c.id) && (!c.needs || q.flags[c.needs])) list.push({ id: c.id, x: c.x, z: c.z, d }); }
       list.sort((a, b) => a.d - b.d);
     }
     const active = off ? undefined : nearInteract()?.id ?? nearLoot()?.id;
-    pool.forEach((s, i) => { const m = list[i]; s.visible = !!m; if (!m) return; const on = m.id === active; s.material = mats[on ? 1 : 0]; s.scale.setScalar(on ? 0.042 : 0.016 + 0.008 * (1 - m.d / SEE)); s.position.set(m.x, floorAt(m.x, m.z) + markY(m.id), m.z); });
+    pool.forEach((s, i) => { const m = list[i]; s.visible = !!m; if (!m) return; const on = m.id === active; s.material = mats[on ? 1 : 0]; s.scale.setScalar(on ? 0.042 : 0.016 + 0.008 * (1 - m.d / SEE)); s.position.set(m.x, floorAt(m.x, m.z) + (m.y ?? 0) + markY(m.id), m.z); });
   });
   return <>{pool.map((s, i) => <primitive key={i} object={s} />)}</>;
 }

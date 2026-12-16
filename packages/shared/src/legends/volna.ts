@@ -28,19 +28,24 @@ export const VOLNA_BOXES: Box[] = [
   ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, c]) => B(345 + a * 2.6, 270 + c * 2.6, 0.5, 0.5, 20)), B(345, 270, 1.5, 1.2, 2.1),   // опоры мачты и шкаф фидера
   B(355, 258.8, 4.4, 0.9, 1.1), B(359.3, 261.6, 0.9, 2.2, 0.9), B(351, 259, 1.3, 0.8, 1), B(350.8, 262.2, 0.9, 1.9, 0.5), B(358.8, 264.8, 1, 0.8, 1.9),   // пульт, магнитофон, ящик и лежанка Веры, полка с пластинками
   B(337, 260.9, 2.8, 1.2, 1.5), B(334.8, 263.2, 0.7, 0.7, 1), B(366, 281, 2.3, 5.2, 1.7, 'wreck'), B(369, 284.6, 0.7, 0.7, 1),
+  // площадка на высоте 30 м и перила по кругу: стоять можно, упасть — нет; у лестницы люк закрыт скобой
+  { x: 345, z: 270, w: 3, d: 3, y: 29.9, h: 30, kind: 'prop', slab: true }, ...[[345, 268.55, 3, 0.08], [345, 271.45, 3, 0.08], [343.55, 270, 0.08, 3], [346.45, 270, 0.08, 3], [346.05, 270, 0.8, 0.8], [344.2, 269.5, 0.8, 1.2]].map(([x, z, w, d]): Box => ({ x, z, w, d, y: 30, h: 31.5, kind: 'prop' })),
   ...VOLNA_BAGS.map(([x, z, r]) => Math.abs(Math.sin(r)) > 0.7 ? B(x, z, 0.8, 3, 0.95) : B(x, z, 3, 0.8, 0.95)),
 ];
 const I = (id: string, name: string, x: number, z: number, r: number, hold: number, o: Partial<Interactable> = {}): Interactable => ({ id, name, x, z, r, hold, stages: ST, place: true, ...o });
 export const VOLNA_INTERACT: Interactable[] = [
-  I('volna_fuel', 'Слить солярку в канистру', 364.2, 281, 2, 3, { gone: 'volna_can' }),
-  I('volna_gen', 'Залить топливо и запустить генератор', 337, 262.6, 2, 3, { gone: 'volna_power' }),
-  I('volna_ladder', 'Подняться на мачту', 348.6, 270, 1.7, 0, { needs: 'volna_lamp', to: [348.6, 270] }),
+  I('volna_fuel', 'Слить солярку в канистру', 364.2, 281, 2, 5, { gone: 'volna_can', stand: [363.95, 280.95], face: [365.4, 281.1], work: 'siphon' }),
+  I('volna_gen', 'Залить топливо и запустить генератор', 337, 262.6, 2, 6, { gone: 'volna_power', stand: [336.7, 262], face: [336.7, 260.9], work: 'pour' }),
+  I('volna_ladder', 'Подняться на мачту', 348.6, 270, 1.7, 0, { needs: 'volna_lamp', to: [345.1, 270], y: 0 }),
+  I('volna_bulb', 'Сменить лампу передатчика', 344.9, 269.4, 1.1, 5, { needs: 'volna_lamp', gone: 'volna_air', y: 30, stand: [345.1, 269.45], face: [344.2, 269.45], work: 'bulb' }),
+  I('volna_down', 'Спуститься с мачты', 345.6, 270.5, 1.5, 0, { to: [348.6, 270], y: 30 }),
   I('volna_rec', 'Магнитофон: кассета Веры № 4', 358, 261.6, 1.5, 0, { needs: 'volna_air', npc: 'vera_tape' }),
   I('volna_live', 'Приёмник: ответ на передачу', 358, 263.2, 1.4, 0, { needs: 'volna_answer', npc: 'vera_live' }),
   I('volna_bed', 'Осмотреть лежанку', 351.9, 262.2, 1.2, 0.6, { needs: 'volna_open' }),
 ];
 export const VOLNA_RIDES: Record<string, Ride> = {
-  volna_ladder: { in: 8, out: 7, from: [[347.75, 0, 270], [345.95, VOLNA.top, 270]], to: [[345.95, VOLNA.top, 270], [347.75, 0, 270], [348.6, 0, 270]], pose: 'climb', pose2: 'climb', face: -Math.PI / 2, label: 'Мачта «Волны», 30 метров' },
+  volna_ladder: { in: 13, out: 0.9, from: [[347.98, 0, 270], [346.02, VOLNA.top, 270]], to: [[346.02, VOLNA.top, 270], [345.1, VOLNA.top, 270]], pose: 'climb', pose2: 'walk', face: -Math.PI / 2, open: true, label: 'Мачта «Волны», 30 метров' },
+  volna_down: { in: 11, out: 0.8, from: [[346.02, VOLNA.top, 270], [347.98, 0, 270]], to: [[347.98, 0, 270], [348.6, 0, 270]], pose: 'climb', pose2: 'stand', face: -Math.PI / 2, open: true, label: 'Спуск с мачты' },
 };
 export const VOLNA_CONTAINERS: Container[] = [
   { id: 'volna_vera', name: 'Ящик с подписью «В. С.»', x: 351, z: 259.9, items: { elec: 3, fuse: 2, copper: 3, tube_radio: 1, cola: 1 } },

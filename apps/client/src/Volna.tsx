@@ -3,7 +3,8 @@
 import { useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { VOLNA, VOLNA_BAGS, levelAt, setVolna } from '@db/shared';
+import { jerrycan, jobK } from './char/work';
+import { VOLNA, VOLNA_BAGS, floorAt, levelAt, setVolna } from '@db/shared';
 import { net } from './net';
 import { Build, M, Static, type Mat } from './Vault';
 import { on } from './Points';
@@ -31,8 +32,11 @@ function mast(b: Build) {
   const lad = (y: number, z: number) => new THREE.Vector3(MX + half(y) + 0.12, y, MZ + z); for (const z of [-0.26, 0.26]) strut(b, 'steel', lad(0, z), lad(TOP, z), 0.06);
   for (let y = 0.35; y < TOP; y += 0.35) b.box('steel', MX + half(y) + 0.12, y, MZ, 0.04, 0.04, 0.52); for (let y = 3; y < TOP - 1; y += 1.5) b.torus('rust', MX + half(y) + 0.5, y, MZ, 0.42, 0.025, [H, 0, 0]);
   // площадка и передатчик
-  b.box('floorTech', MX, TOP, MZ, 3, 0.1, 3); for (const s of [-1.45, 1.45]) { for (const y of [0.55, 1.05]) { b.box('yellow', MX, TOP + y, MZ + s, 2.9, 0.06, 0.06); if (s < 0) b.box('yellow', MX + s, TOP + y, MZ, 0.06, 0.06, 2.9); } for (const c of [-1.45, 1.45]) b.box('yellow', MX + s, TOP + 0.55, MZ + c, 0.07, 1.1, 0.07); }
-  b.box('green', MX - 0.8, TOP + 0.75, MZ - 0.5, 0.8, 1.4, 1.2).cyl('steel', MX, TOP + 3.4, MZ, 0.08, 6.8).cyl('lime', MX, TOP + 2.4, MZ + 0.7, 0.7, 0.3, [H, 0, 0], 0.15, 20).cyl('lime', MX - 0.7, TOP + 3.6, MZ, 0.6, 0.28, [0, 0, H], 0.12, 20); for (let i = 0; i < 4; i++) b.box('steel', MX, TOP + 4.4 + i * 0.6, MZ, 1.6 - i * 0.3, 0.05, 0.05);
+  b.box('floorTech', MX - 0.425, TOP, MZ, 2.15, 0.1, 3).box('floorTech', MX + 1.45, TOP, MZ, 0.1, 0.1, 3); for (const s of [-1, 1]) b.box('floorTech', MX + 1.025, TOP, MZ + s * 0.95, 0.75, 0.1, 1.1).box('yellow', MX + 1.02, TOP + 0.95, MZ + s * 0.42, 0.75, 0.05, 0.05).box('yellow', MX + 0.66, TOP + 0.48, MZ + s * 0.42, 0.05, 0.96, 0.05);   // настил с люком над лестницей и поручни у люка
+  for (const s of [-1.45, 1.45]) { for (const y of [0.55, 1.05]) { b.box('yellow', MX, TOP + y, MZ + s, 2.9, 0.06, 0.06); if (s < 0) b.box('yellow', MX + s, TOP + y, MZ, 0.06, 0.06, 2.9); } for (const c of [-1.45, 1.45]) b.box('yellow', MX + s, TOP + 0.55, MZ + c, 0.07, 1.1, 0.07); }
+  // шкаф передатчика: открыт, внутри патрон лампы (сама лампа — в Life)
+  b.box('green', MX - 1.05, TOP + 0.75, MZ - 0.5, 0.3, 1.4, 1.2).box('green', MX - 0.8, TOP + 0.1, MZ - 0.5, 0.8, 0.1, 1.2).box('green', MX - 0.8, TOP + 1.45, MZ - 0.5, 0.86, 0.08, 1.26).box('dark', MX - 0.89, TOP + 0.78, MZ - 0.5, 0.03, 1.2, 1.1); for (const s of [-1, 1]) b.box('green', MX - 0.8, TOP + 0.75, MZ - 0.5 + s * 0.58, 0.8, 1.4, 0.04); b.box('green', MX - 0.1, TOP + 0.75, MZ - 1.1, 0.6, 1.3, 0.04, [0, 0.3, 0]).cyl('cream', MX - 0.62, TOP + 1.2, MZ - 0.55, 0.05, 0.08).box('steel', MX - 0.74, TOP + 1.15, MZ - 0.55, 0.3, 0.04, 0.1); for (let i = 0; i < 3; i++) b.box('copper', MX - 0.8, TOP + 0.45 + i * 0.12, MZ - 0.5, 0.16, 0.05, 0.6).cyl('glass', MX - 0.7, TOP + 0.25, MZ - 0.85 + i * 0.3, 0.05, 0.2);
+  b.cyl('steel', MX, TOP + 3.4, MZ, 0.08, 6.8).cyl('lime', MX, TOP + 4.1, MZ + 0.7, 0.7, 0.3, [H, 0, 0], 0.15, 20).cyl('lime', MX - 0.7, TOP + 5.2, MZ, 0.6, 0.28, [0, 0, H], 0.12, 20); for (let i = 0; i < 4; i++) b.box('steel', MX, TOP + 4.4 + i * 0.6, MZ, 1.6 - i * 0.3, 0.05, 0.05);
   // внизу: шкаф фидера и кабели к студии и генераторной
   b.box('green', MX, 1.05, MZ, 1.5, 2.1, 1.2).box('yellow', MX, 1.5, MZ + 0.61, 0.5, 0.5, 0.02).box('black', MX, 1.5, MZ + 0.62, 0.08, 0.3, 0.02).cyl('black', MX, 14, MZ + 0.3, 0.05, 28);
   strut(b, 'black', new THREE.Vector3(MX + 0.7, 2, MZ), new THREE.Vector3(350, 3.2, 264), 0.05); strut(b, 'black', new THREE.Vector3(MX - 0.7, 2, MZ), new THREE.Vector3(340, 2.8, 262), 0.05);
@@ -61,12 +65,16 @@ function studio(b: Build) {
 function yard(b: Build) {
   for (const [x, z, r] of VOLNA_BAGS) { const o = on(b, x, z, r); for (let y = 0; y < 3; y++) for (let i = 0; i < 5 - (y % 2); i++) o.box('burlap', -1.2 + i * 0.6 + (y % 2) * 0.3, 0.15 + y * 0.28, (hash(i, y) - 0.5) * 0.1, 0.62, 0.28, 0.5, [0, (hash(y, i) - 0.5) * 0.2, 0]); }
   // генератор: дизель на раме, бак, выхлоп сквозь крышу, щит
-  const g = on(b, 337, 260.9); g.box('rust', 0, 0.12, 0, 2.8, 0.24, 1.2).box('green', -0.3, 0.8, 0, 1.6, 1, 0.9).cyl('green', 0.95, 0.75, 0, 0.42, 0.8, [0, 0, H], 0.42, 24).cyl('black', 0.95, 0.75, 0, 0.3, 0.84, [0, 0, H]).box('yellow', -0.3, 1.36, 0, 1, 0.14, 0.6).cyl('rust', -0.9, 2.1, -0.2, 0.07, 2.4); for (let i = 0; i < 5; i++) g.box('dark', -0.9 + i * 0.3, 0.8, 0.46, 0.05, 0.8, 0.02);
+  on(b, 337, 260.9).box('rust', 0, 0.12, 0, 2.8, 0.24, 1.2);
   on(b, 334.8, 263.2).box('rust', 0, 0.5, 0, 0.6, 1, 0.6).cyl('red', 0, 1.06, 0, 0.1, 0.1); b.box('tech', 339.6, 1.4, 262, 0.12, 0.9, 0.7);
   // грузовик сам рисует Places; у бака — шланг, канистра, лужа
-  const t = on(b, 364.5, 281); t.box('green', 0, 0.22, 0.5, 0.34, 0.44, 0.18).box('green', 0, 0.47, 0.5, 0.2, 0.05, 0.06).cyl('black', 0.3, 0.04, 0.1, 0.03, 0.9, [H, 0.5, 0]).cyl('black', 0.1, 0.01, -0.3, 0.7, 0.012, undefined, 0.7, 20); on(b, 369, 284.6).cyl('rust', 0, 0.45, 0, 0.32, 0.9, undefined, 0.32, 18);
+  const t = on(b, 364.5, 281); t.cyl('steel', 0.42, 0.72, 0.1, 0.07, 0.12, [0, 0, H]); on(b, 369, 284.6).cyl('rust', 0, 0.45, 0, 0.32, 0.9, undefined, 0.32, 18);
   for (const [x, z, r] of [[348, 285, 0.3], [345.6, 286.2, 0.1], [328, 276, 1.1], [327.2, 273.4, 1.4]]) { const o = on(b, x, z, r); o.box('wood', -1, 0.55, 0, 0.1, 1.1, 0.1).box('wood', 1, 0.5, 0, 0.1, 1, 0.1, [0, 0, 0.15]).box('wood', 0, 0.8, 0.02, 2.1, 0.1, 0.05, [0, 0, 0.06]).box('wood', 0, 0.45, 0.02, 2.1, 0.1, 0.05); }
 }
+/** Дизель на раме: отдельно, потому что на ходу дрожит. Горловина с воронкой — куда лить */
+const engine = (b: Build) => {
+  const g = on(b, 337, 260.9); g.box('green', -0.3, 0.8, 0, 1.6, 1, 0.9).cyl('green', 0.95, 0.75, 0, 0.42, 0.8, [0, 0, H], 0.42, 24).cyl('black', 0.95, 0.75, 0, 0.3, 0.84, [0, 0, H]).box('yellow', -0.3, 1.36, 0, 1, 0.14, 0.6).cyl('rust', -0.9, 2.1, -0.2, 0.07, 2.4); g.cyl('dark', -0.3, 1.46, 0.24, 0.05, 0.1).cyl('steel', -0.3, 1.55, 0.24, 0.045, 0.1, undefined, 0.1, 20).cyl('steel', 0.5, 0.75, 0.48, 0.04, 0.1, [H, 0, 0]).box('cream', -0.85, 1.1, 0.46, 0.22, 0.22, 0.03); for (let i = 0; i < 5; i++) g.box('dark', -0.9 + i * 0.3, 0.8, 0.46, 0.05, 0.8, 0.02);
+};
 function make(b: Build) { mast(b); studio(b); yard(b); }
 /** Баррикада в двери: доски, стол, стул — пока не отбили вышку */
 const jam = (b: Build) => { for (let i = 0; i < 5; i++) b.box('wood', 355, 0.4 + i * 0.45, 265.95, 2.3, 0.2, 0.08, [0, 0, (hash(i, 2) - 0.5) * 0.3]); b.box('tech', 354.5, 0.7, 265.6, 0.9, 1.4, 0.5).box('wine', 355.5, 0.5, 265.6, 0.7, 1, 0.5); };
@@ -81,14 +89,26 @@ function Papers() {
 }
 /** То, что меняется: баррикада, лампа «ЭФИР», катушки магнитофона, дым генератора, канистра */
 function Life() {
+  const eng = useRef<THREE.Group>(null!), lamp = useRef<THREE.Mesh>(null!), fill = useRef<THREE.Group>(null!), drops = useRef<THREE.Group>(null!), hose = useRef<THREE.Mesh>(null!), started = useRef(-1), can = useMemo(jerrycan, []);
+  const glass = useMemo(() => new THREE.MeshStandardMaterial({ color: '#4a4038', emissive: '#ffb45a', emissiveIntensity: 0, transparent: true, opacity: 0.85, roughness: 0.15 }), []), pilot = useMemo(() => new THREE.MeshStandardMaterial({ color: '#123', emissive: '#5aff6a', emissiveIntensity: 0 }), []), stain = useMemo(() => pic(128, 128, g => { for (let i = 0; i < 26; i++) { const x = 64 + (hash(i, 8) - 0.5) * 56, y = 64 + (hash(i, 9) - 0.5) * 56, r = 10 + hash(i, 10) * 20, q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, 'rgba(14,11,8,.55)'); q.addColorStop(1, 'rgba(14,11,8,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); } }), []), rubber = useMemo(() => new THREE.MeshStandardMaterial({ color: '#1a1a1a', roughness: 0.5 }), []), oil = useMemo(() => new THREE.MeshStandardMaterial({ color: '#b98a2e', roughness: 0.2, transparent: true, opacity: 0.9 }), []);
+  const tube = useMemo(() => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0.5, 0.74, 0.02], [0.3, 0.8, -0.02], [0.14, 0.62, -0.03], [0.06, 0.5, 0.02], [0.02, 0.36, 0.1]].map(p => new THREE.Vector3(...p as [number, number, number]))), 30, 0.018, 8), []);
   const door = useRef<THREE.Group>(null!), reels = useRef<THREE.Group>(null!), puff = useRef<THREE.Group>(null!), air = useMemo(() => new THREE.MeshStandardMaterial({ color: '#300', emissive: '#ff2a1a', emissiveIntensity: 0 }), []), smoke = useMemo(() => new THREE.MeshStandardMaterial({ color: '#3a3836', transparent: true, opacity: 0.35, depthWrite: false, roughness: 1 }), []);
   useFrame(({ clock }) => {
     const f = net.quest.flags, t = clock.elapsedTime, on = !!f.volna_power; setVolna(!!f.volna_open); door.current.visible = !f.volna_open; air.emissiveIntensity = f.volna_air ? 2.6 : on ? (Math.sin(t * 6) > 0.6 ? 1.2 : 0) : 0;
+    // канистра у грузовика: шланг ходит толчками, солярка капает; слили — канистру забрали
+    const sip = jobK('volna_fuel'); fill.current.visible = !f.volna_can; hose.current.visible = sip > 0.08; hose.current.scale.setScalar(1 + (sip > 0.2 ? Math.max(0, Math.sin(t * 7)) * 0.03 : 0)); can.position.y = 0.21 + (sip > 0.2 ? Math.abs(Math.sin(t * 7)) * 0.006 : 0);
+    drops.current.visible = sip > 0.2; drops.current.children.forEach((d, i) => { const k = (t * 2.2 + i / 4) % 1; d.position.set(0.02, 0.36 - k * k * 0.32, 0.17); });
+    // дизель: схватывает рывками, потом ровно дрожит и светит глазком
+    const go = jobK('volna_gen'); if (on && started.current < 0) started.current = t; if (!on) started.current = -1; const age = on ? t - started.current : 0, shake = on ? 0.006 + 0.02 * Math.exp(-age * 1.2) : go > 0.88 ? 0.018 * Math.max(0, Math.sin(t * 20)) : 0; eng.current.position.set(Math.sin(t * 61) * shake, Math.abs(Math.sin(t * 47)) * shake * 0.7, Math.sin(t * 53 + 1) * shake * 0.6); pilot.emissiveIntensity = on ? 2 : 0;
+    glass.emissiveIntensity = f.volna_air ? 2.4 + Math.sin(t * 9) * 0.2 : 0; glass.color.set(f.volna_air ? '#ffe2b0' : '#1c1815'); lamp.current.visible = !jobK('volna_bulb');
     reels.current.children.forEach((r, i) => { r.rotation.z = f.volna_air ? -t * (i ? 1.3 : 1.1) : 0; }); puff.current.visible = on; if (on) puff.current.children.forEach((p, i) => { const k = (t * 0.4 + i / 5) % 1; p.position.set(k * 0.8, k * 2.6, Math.sin(i + t) * 0.1); p.scale.setScalar(0.12 + k * 0.5); });
     for (const n of ['volna1', 'volna2']) { const l = lampOf(n); if (l) l.intensity = on ? 11 + Math.sin(t * 31) * 0.4 : 3; }
   });
   return <>
     <group ref={door}><Static make={jam} /></group>
+    <group ref={eng}><Static make={engine} /><mesh position={[336.15, floorAt(337, 260.9) + 1.1, 261.39]} material={pilot} raycast={noRay}><sphereGeometry args={[0.04, 12, 8]} /></mesh></group>
+    <group position={[364.45, floorAt(364.45, 281.1), 281.1]}><mesh rotation-x={-H} position={[0.1, 0.012, -0.1]} raycast={noRay}><planeGeometry args={[1.7, 1.7]} /><meshStandardMaterial map={stain} transparent depthWrite={false} roughness={0.25} polygonOffset polygonOffsetFactor={-2} /></mesh><group ref={fill}><primitive object={can} /><mesh ref={hose} geometry={tube} material={rubber} raycast={noRay} /><group ref={drops}>{[0, 1, 2, 3].map(i => <mesh key={i} material={oil} raycast={noRay}><sphereGeometry args={[0.014, 8, 6]} /></mesh>)}</group></group></group>
+    <mesh ref={lamp} position={[MX - 0.62, floorAt(MX, MZ) + TOP + 1.32, MZ - 0.55]} material={glass} raycast={noRay}><capsuleGeometry args={[0.045, 0.1, 6, 16]} /></mesh>
     <group position={[358.78, 1.16, 261.6]} rotation-y={-H}><group ref={reels}>{[-0.2, 0.2].map(x => <mesh key={x} position={[x, 0, 0.03]} material={M().dark} raycast={noRay}><torusGeometry args={[0.12, 0.035, 6, 3]} /></mesh>)}</group></group>
     <group ref={puff} position={[336.1, 3.4, 260.7]}>{[0, 1, 2, 3, 4].map(i => <mesh key={i} material={smoke} raycast={noRay}><sphereGeometry args={[1, 10, 8]} /></mesh>)}</group>
     <mesh position={[355, 2.95, 266.28]} material={air} raycast={noRay}><boxGeometry args={[1.1, 0.26, 0.1]} /></mesh>

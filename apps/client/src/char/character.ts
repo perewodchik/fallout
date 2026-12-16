@@ -28,7 +28,7 @@ function plainGlass(g: GLTF) {
 
 export const ANIM: Record<string, string> = {
   idle: 'Idle_Loop', talk: 'Idle_Talking_Loop', walk: 'Walk_Loop', jog: 'Jog_Fwd_Loop', sprint: 'Sprint_Loop', jump: 'Jump_Start', land: 'Jump_Land',
-  pistolIdle: 'Pistol_Idle_Loop', aim: 'Pistol_Aim_Neutral', shoot: 'Pistol_Shoot', reload: 'Pistol_Reload', death: 'Death01', punch: 'Punch_Cross', jab: 'Punch_Jab', baton: 'Sword_Attack', guard: 'Sword_Idle', kick: 'Idle_Loop', hit: 'Hit_Chest', dance: 'Dance_Loop', crouch: 'Crouch_Idle_Loop', crouchWalk: 'Crouch_Fwd_Loop', interact: 'Interact', climb: 'Push_Loop', formal: 'Walk_Formal_Loop', drive: 'Driving_Loop', sit: 'Sitting_Idle_Loop',
+  pistolIdle: 'Pistol_Idle_Loop', aim: 'Pistol_Aim_Neutral', shoot: 'Pistol_Shoot', reload: 'Pistol_Reload', death: 'Death01', punch: 'Punch_Cross', jab: 'Punch_Jab', baton: 'Sword_Attack', guard: 'Sword_Idle', kick: 'Idle_Loop', hit: 'Hit_Chest', dance: 'Dance_Loop', crouch: 'Crouch_Idle_Loop', crouchWalk: 'Crouch_Fwd_Loop', interact: 'Interact', climb: 'Push_Loop', formal: 'Walk_Formal_Loop', drive: 'Driving_Loop', sit: 'Sitting_Idle_Loop', fix: 'Fixing_Kneeling', pickup: 'PickUp_Table', sitTalk: 'Sitting_Talking_Loop', hold: 'Spell_Simple_Idle_Loop', torch: 'Idle_Torch_Loop', push: 'Push_Loop',
 };
 const BODY = { m: 'Superhero_Male_FullBody', f: 'Superhero_Female_FullBody' };
 // нормализация пропорций к мужскому телу (рост и размах рук в T-позе) — маски шейдера считаются в «мужских» координатах
@@ -487,7 +487,9 @@ export async function createCharacter(o: CharOpts) {
   let current: THREE.AnimationAction | null = null, currentName = '', fp = false;
   const u = (body.material as THREE.Material).userData.u;
   const ch = {
-    root, mixer, body, hairs, opts: o, head, face,
+    root, mixer, body, hairs, opts: o, head, face, rig,
+    /** Номер посчитанного кадра позы: добавки поверх клипа делаются один раз на кадр */ frame: 0,
+    /** Наклонить кость вперёд-назад (рад) поверх клипа — до следующего кадра */ bend(name: string, a: number) { pitch(root.getObjectByName(name), a); },
     /** Куда смотрит (точка мира); null — прямо перед собой */
     look(p: THREE.Vector3 | null) { lookAt = p; },
     get anim() { return currentName; },
@@ -544,7 +546,7 @@ export async function createCharacter(o: CharOpts) {
         if (flinchT > 0.5) flinchT = -1; else { turn(spine1, flinchAxis, 0.3 * f); if (head) turn(head, flinchAxis, 0.35 * f); }
       }
       if (!o.ghoul) { pitch(neck, -0.2); pitch(head, 0.17); applyLook(dt); }   // шея модели выдвинута вперёд — ставим её прямее, взгляд остаётся горизонтальным
-      applyLong(dt); applyKick(dt); if (spine) spine.rotation.x += 0.35;
+      applyLong(dt); applyKick(dt); if (spine) spine.rotation.x += 0.35; ch.frame++;
     },   // гули сутулятся
     /** Вид от 1-го лица: своё тело не рисуется, но отбрасывает тень (в кадре — отдельные руки с оружием, см. Viewmodel) */
     firstPerson(on: boolean) {

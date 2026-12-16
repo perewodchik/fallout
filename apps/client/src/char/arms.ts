@@ -24,6 +24,8 @@ export function armRig(root: THREE.Object3D) {
   const fistL = () => { for (const [r, l] of fingers) l.quaternion.set(r.quaternion.x, -r.quaternion.y, -r.quaternion.z, r.quaternion.w); };
   return {
     L, R,
+    /** Одна рука: кисть в точку p, пальцы по dir, upv — куда смотрит тыльная сторона */
+    reach(side: 'L' | 'R', p: THREE.Vector3, dir: THREE.Vector3, upv: THREE.Vector3) { const s = side === 'R' ? 1 : -1; root.getWorldQuaternion(bq); y.copy(dir).normalize(); z.copy(upv).addScaledVector(y, -upv.dot(y)).normalize(); x.crossVectors(y, z).normalize(); rot.setFromRotationMatrix(m4.makeBasis(x, y, z)); ik(side === 'R' ? R : L, p, rot, pole.set(-s * 0.9, -0.6, -0.1).applyQuaternion(bq)); },
     /** Кулаки: куда смотрит и где каждый (мир); tilt — поворот запястья */
     fists(pr: THREE.Vector3, dr: THREE.Vector3, pl: THREE.Vector3, dl: THREE.Vector3, upv: THREE.Vector3, tilt = 0.5) {
       root.getWorldQuaternion(bq); for (const i of ['01', '02', '03']) B(`index_${i}_r`).quaternion.copy(B(`middle_${i}_r`).quaternion); fistL();   // в стойке набора указательный лежит на спуске — в кулаке он согнут

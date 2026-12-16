@@ -3,6 +3,7 @@
 // Данные и числа — LISA в packages/shared/src/mission.ts; документ — docs/missions/m01-escape-vault-67.md
 import { LISA, PS, ES, REVIVE_HP, levelAt, floorAt, pathStep, pushOut, animOf, WORLD, type PState, type PlayerState } from '@db/shared';
 import type { WorldRoom, Player } from './WorldRoom.ts';
+import { offCars, walkPath } from './WalkPath.ts';
 
 const GOD = !!process.env.GOD_MODE;   // отладка и скриншоты: игроков (и Лизу) не ранят
 
@@ -44,7 +45,7 @@ export class Lisa {
 
   update(dt: number) {
     const r = this.room, s = this.s;
-    if (this.carriedBy) return;                         // на плече — позицию ставит несущий (WorldRoom.update)
+    this.clock += dt; if (this.carriedBy) return;       // на плече — позицию ставит несущий (WorldRoom.update)
     s.vx = s.vz = 0;
     if (this.state !== PS.Ok) return;
     this.healCd = Math.max(0, this.healCd - dt);
@@ -69,7 +70,7 @@ export class Lisa {
     this.healing = ''; this.healT = 0;
     // едут — садится к ним на свободное место; вышли все — выходит сама
     const g = r.garage, seat = g.of(this.id), ride = here.map(p => g.of(p.id)).find(Boolean);
-    if (seat) { if (!seat[0].seats.some(id => id && id !== this.id)) g.leave(this.id); return; }
+    if (seat) { if (!seat[0].seats.some(id => r.players.has(id))) g.leave(this.id); return; }   // считаем только живых игроков: Клод в салоне — не повод сидеть
     if (ride && ride[0].seats.includes('') && g.gap(ride[0], s.x, s.z) < 7 && Math.hypot(ride[0].s.vx, ride[0].s.vz) < 6) { ride[0].seats[ride[0].seats.lastIndexOf('')] = this.id; return; }
     // за спинами: ближайший игрок — между ней и врагом; врагов нет — просто рядом за ним
     const lead = here.sort((a, b) => dist(a.s, s) - dist(b.s, s))[0];
@@ -96,14 +97,28 @@ export class Lisa {
     const x = p.s.x + Math.sin(p.s.yaw) * 1.6, z = p.s.z + Math.cos(p.s.yaw) * 1.6;
     this.teleport(x, z); pushOut(this.s, WORLD.boxes, 0.35); this.face(p.s.x, p.s.z);
   }
-  moveTo(tx: number, tz: number, speed: number, dt: number) {
-    const s = this.s, [wx, wz] = pathStep(s.x, s.z, tx, tz);
-    const dx = wx - s.x, dz = wz - s.z, d = Math.hypot(dx, dz); if (d < 1e-3) return;
+  protected clock = 0;
+  private way: { x: number; z: number; path: [number, number][]; i: number; near: number; whole: boolean } | null = null;
+  private probe = { t: -9, x: 0, z: 0, n: 0 }; private planAt = -9;
+  /** Идти к точке. Упёрся — строит обход по сетке (WalkPath.ts). Возвращает true, если ближе уже не подойти */
+  moveTo(tx: number, tz: number, speed: number, dt: number): boolean {
+    const s = this.s, out = levelAt(s.x) === 4, b = this.probe; let [wx, wz] = pathStep(s.x, s.z, tx, tz);
+    if (this.way && (!out || Math.hypot(this.way.x - tx, this.way.z - tz) > 3)) this.way = null;
+    if (this.way) {
+      const w = this.way; while (w.i < w.path.length && Math.hypot(w.path[w.i][0] - s.x, w.path[w.i][1] - s.z) < 0.45) w.i++;
+      if (w.i < w.path.length) [wx, wz] = w.path[w.i]; else if (w.whole && w.near > 1.2) { this.face(tx, tz); return true; } else this.way = null;
+    }
+    const dx = wx - s.x, dz = wz - s.z, d = Math.hypot(dx, dz); if (d < 1e-3) return false;
     const step = Math.min(d, speed * dt), x0 = s.x, z0 = s.z;
     s.x += dx / d * step; s.z += dz / d * step;
-    pushOut(s, WORLD.boxes, 0.35); s.y = floorAt(s.x, s.z);
+    if (out) offCars(s); pushOut(s, WORLD.boxes, 0.35); s.y = floorAt(s.x, s.z);
     s.vx = (s.x - x0) / dt; s.vz = (s.z - z0) / dt;
     this.face(s.x + dx, s.z + dz);
+    // топчется на месте полсекунды — ищем обход
+    if (this.clock - b.t > 0.2 + dt) Object.assign(b, { x: x0, z: z0, n: 0 }); b.t = this.clock; b.n += dt;
+    if (b.n > 0.5) { const gone = Math.hypot(s.x - b.x, s.z - b.z), slow = gone < speed * b.n * 0.35 && d > 0.3; Object.assign(b, { x: s.x, z: s.z, n: 0 });
+      if (slow && out && this.clock - this.planAt > 1) { this.planAt = this.clock; const w = walkPath(s.x, s.z, tx, tz); this.way = { x: tx, z: tz, i: 0, ...w }; } }
+    return false;
   }
   /** Взгляд к точке: yaw игрока смотрит вдоль (−sin, −cos) */
   face(x: number, z: number) { const dx = x - this.s.x, dz = z - this.s.z; if (Math.hypot(dx, dz) > 1e-3) this.s.yaw = Math.atan2(-dx, -dz); }

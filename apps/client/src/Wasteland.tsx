@@ -5,7 +5,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { bankY } from './River';
-import { ASPHALT, GROUND, HOLES, PATHS, PAVED, POLES, RIVER, ROCKS, SCENES, SURF, TREES, asphaltDist, contentDist, levelAt, noise2, rayTerrain, roughAt, scenePoint, indoors, terrainAt, wildRng, type WildScene } from '@db/shared';
+import { ASPHALT, DECK, GROUND, HOLES, PATHS, PAVED, POLES, RIVER, ROCKS, SCENES, SURF, TREES, asphaltDist, contentDist, levelAt, noise2, rayTerrain, roughAt, scenePoint, indoors, terrainAt, wildRng, type WildScene } from '@db/shared';
 import { net } from './net';
 import { meterBox, pbr } from './pbr';
 import { textTexture } from './Level';
@@ -124,7 +124,8 @@ function Land() {
     const far = (x: number, z: number) => { const out = Math.hypot(Math.max(0, SURF.x0 - x, x - SURF.x1), Math.max(0, SURF.z0 - z, z - SURF.z1)), y = out > 0 ? landAt(x, z) : outer(x, z, 0); return y - (z > RIVER.z1 + 4 && out < PAD - 4 ? 5 : 0); };
     add(landGeo(SURF.cx - 1100, SURF.cz - 1100, 220, 220, 10, far));
     // берега: мелкая сетка с неровной кромкой, уходит под воду
-    const bank = (x: number, z: number, north: boolean) => { const out = Math.max(0, SURF.x0 - x, x - SURF.x1), y = bankY(x, north ? z - RIVER.z0 : RIVER.z1 - z, north); return out > 0 ? y + (landAt(x, z) - y) * sst(out, 0, 18) : y; };
+    const bank = (x: number, z: number, north: boolean) => { const out = Math.max(0, SURF.x0 - x, x - SURF.x1), y = bankY(x, north ? z - RIVER.z0 : RIVER.z1 - z, north); if (x > DECK.x0 + 0.5 && x < DECK.x1 - 0.5 && z < -62.5 && z > RIVER.z0 - 2.5) return Math.min(y, 0) - 0.3;   // под настилом моста земля ниже досок: иначе асфальт проступал сквозь них
+      return out > 0 ? y + (landAt(x, z) - y) * sst(out, 0, 18) : y; };
     for (let x = SURF.x0 - PAD; x < SURF.x1 + PAD; x += 48) { const n = Math.min(48, SURF.x1 + PAD - x); add(landGeo(x, RIVER.z1 - 26, n, 26, 1, (a, b) => bank(a, b, false))); add(landGeo(x, SURF.z0 - 2, n, 36, 1, (a, b) => bank(a, b, true))); }
     // пули, камера и прицел: луч считаем по самой карте высот, без перебора треугольников
     const ray = new THREE.Mesh(); ray.raycast = (rc, hits) => { const o = rc.ray.origin, d = rc.ray.direction; if (levelAt(o.x) !== 4) return; const t = rayTerrain(o, d, Math.min(rc.far, 900)); if (t >= rc.near && t <= rc.far) hits.push({ distance: t, point: o.clone().addScaledVector(d, t), object: ray }); }; group.add(ray);

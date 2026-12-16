@@ -4,10 +4,10 @@ import { Client, type Room } from '@colyseus/sdk';
 import { getSlots, putSlots, onSlots, type Slots } from './slots';
 import { DEAD_SUIT_SPEED, type PowerSuit, PORT, ROOM, WEAPON_IDS, INPUT_DT, INTERP_DELAY_MS, INTERP_MAX_MS, SERVER_HZ, DOWNED_SPEED, CARRY_SPEED, PS, RAD_MAX, START_WORLD_TIME, wrapTime, step, spawnState,
   CARS, NPCS, carStep, carBlobs, carObstacles, seatPos, levelAt, type CarState, type CarType, type Blob,
-  type PState, type Input, type MsgHello, type MsgSnap, type MsgPong, type MsgRoster, type MsgClock, type MsgRoutine, type MsgLetters, type MsgCamp, type CampFireSnap, type MsgLegends, type MsgDefuse, type MsgPower, type MsgBlowVote, EMPTY_TAPES, type MsgFx, type Fx, type RosterEntry, type JoinOptions, type Anim,
+  type FolkMood, type PState, type Input, type MsgHello, type MsgSnap, type MsgPong, type MsgRoster, type MsgClock, type MsgRoutine, type MsgLetters, type MsgCamp, type CampFireSnap, type MsgLegends, type MsgDefuse, type MsgPower, type MsgBlowVote, EMPTY_TAPES, type MsgFx, type Fx, type RosterEntry, type JoinOptions, type Anim,
   type PlayerState, type EnemyState, type MsgQuest, type MsgDlg, type MsgInv, type MsgHack, type MsgPick, type MsgShop, type MsgPanel, MsgLootBox, type Look, type MsgBase, type MsgKlod, type KlodTease, type Piece, type Inv, setBuilt, rideAt, S, CH1_LAST, setDoorOpen, setGateOpen, setRustDoors, setPrologueDoors } from '@db/shared';
 
-export interface Frame { at: number; x: number; y: number; z: number; yaw: number; anim: Anim; state: number; hp: number; aim: boolean; rv: number; armed?: boolean; weapon?: string; rads?: number; frozen?: boolean }
+export interface Frame { at: number; x: number; y: number; z: number; yaw: number; anim: Anim; state: number; hp: number; aim: boolean; rv: number; armed?: boolean; weapon?: string; rads?: number; frozen?: boolean; /** доля дела на удержании */ use?: number }
 export interface Remote { id: string; frames: Frame[]; view: Frame }
 export interface EnemyView { id: number; type: string; frames: Frame[]; view: Frame }
 /** Машина в снимке и на экране */
@@ -68,7 +68,9 @@ export class Net {
   klodState: MsgKlod | null = null;
   /** Фраза отряду; toKlod — сказано прямо Клоду */
   tease(mode: KlodTease) { this.room.send('tease', { mode }); }
-  chat(text: string, toKlod = false) { this.room.send('chat', { text, klod: toKlod }); }
+  /** at — точка под прицелом: «иди туда», «что это за вышка» */
+  chat(text: string, toKlod = false) { this.room.send('chat', { text, klod: toKlod, at: this.aimPoint?.() }); }
+  aimPoint: (() => [number, number] | undefined) | null = null; klodPose = '';
   reactor: number | null = null;
   /** Миссия: стадия, флаги, Хват, итоги; дверь 0–1 — из снимков */
   quest: MsgQuest = { stage: 0, flags: {}, hvat: 'idle', wipe: 0 };
@@ -136,6 +138,7 @@ export class Net {
   /** Положение едущего (rides.ts); null — никуда не едет */
   ride(who: string) { const r = this.rides.get(who); if (!r) return null; const p = rideAt(r.id, (performance.now() - r.at) / 1000, r.start); if (!p) { this.rides.delete(who); return null; } return { ...p, id: r.id }; }
   private fxListeners: ((f: Fx) => void)[] = [];
+  /** Реакции жителей: поза до времени until, x z — на что реагирует */ folk = new Map<string, { mood: FolkMood; from: number; until: number; x: number; z: number }>();
   onFx(fn: (f: Fx) => void) { this.fxListeners.push(fn); return () => { this.fxListeners = this.fxListeners.filter(f => f !== fn); }; }
 
   private seq = 0;
@@ -178,6 +181,7 @@ export class Net {
     this.room.onMessage('roster', (m: MsgRoster) => { this.roster = new Map(m.players.map(p => [p.id, p])); this.rosterVersion++; if (m.note) this.onNote(m.note); });
     this.room.onMessage('snap', (m: MsgSnap) => this.onSnap(m));
     this.room.onMessage('fx', (m: MsgFx) => { for (const f of m.fx) if (f.k === 'ride') { const v = f.by === this.id ? this.me : this.remotes.get(f.by)?.view; if (v) this.rides.set(f.by, { id: f.id, at: performance.now(), start: [v.x, v.y, v.z] }); }
+      for (const f of m.fx) if (f.k === 'folk') this.folk.set(f.id, { mood: f.mood, from: performance.now(), until: performance.now() + f.t * 1000, x: f.x, z: f.z });
       for (const f of m.fx) this.fxListeners.forEach(l => l(f)); });
     this.room.onMessage('klod', (m: MsgKlod | null) => { this.klodState = m; });
     this.room.onMessage('base', (m: MsgBase) => this.onBase(m));
@@ -354,7 +358,7 @@ export class Net {
         continue;
       }
       let r = this.remotes.get(id);
-      const f: Frame = { at, x, y, z, yaw, anim, state, hp, aim: !!aim, rv: revive, armed, weapon, rads };
+      const f: Frame = { at, x, y, z, yaw, anim, state, hp, aim: !!aim, rv: revive, armed, weapon, rads, use };
       if (!r) { r = { id, frames: [], view: { ...f } }; this.remotes.set(id, r); }
       r.frames.push(f); if (r.frames.length > 30) r.frames.shift();
     }
@@ -382,7 +386,7 @@ export class Net {
       this.lisa.frames.push(f); if (this.lisa.frames.length > 30) this.lisa.frames.shift();
     } else this.lisa = null;
     if (m.k) {
-      const [x, y, z, yaw, anim, state, hp, rv, aim] = m.k, f: Frame = { at, x, y, z, yaw, anim, state, hp, aim: !!aim, rv };
+      const [x, y, z, yaw, anim, state, hp, rv, aim, pose] = m.k; this.klodPose = pose ?? ''; const f: Frame = { at, x, y, z, yaw, anim, state, hp, aim: !!aim, rv };
       if (!this.klod) this.klod = { frames: [], view: { ...f } };
       this.klod.frames.push(f); if (this.klod.frames.length > 30) this.klod.frames.shift();
     } else this.klod = null;

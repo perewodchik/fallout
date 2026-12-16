@@ -103,7 +103,7 @@ export class Garage {
         if (!e.def.static && e.hp > 0) { e.x = was.x; e.z = was.z; pushOut(e, WORLD.boxes, 0.35); }
       }
       if (c.bump.size > 40) c.bump.clear();
-      for (const p of this.room.players.values()) if (!c.seats.includes(p.id) && !p.carriedBy && pushFromCar(p.s, c.s, c.def, 0.35, v)) pushOut(p.s, WORLD.boxes, 0.35);
+      for (const p of [...this.room.players.values(), ...this.room.pals]) if (!c.seats.includes(p.id) && !p.carriedBy && pushFromCar(p.s, c.s, c.def, 0.35, v)) pushOut(p.s, WORLD.boxes, 0.35);
     }
     // сидящие едут вместе с машиной
     for (const c of this.cars) c.seats.forEach((id, i) => { if (!id) return; const p = this.room.players.get(id); if (p) { if (p.state !== PS.Ok) this.leave(id); else this.seat(p, c, i); } else if (this.room.pals.some(l => l.id === id)) { const l = this.room.pals.find(l => l.id === id)!; this.seat(l, c, i); l.s.yaw = c.s.yaw; } else c.seats[i] = ''; });

@@ -40,11 +40,11 @@ export interface Player {
   pulse: { eid: number; shots: number; next: number; chance: number } | null
   carrying: string; carriedBy: string
   /** Пауза ближнего боя; ствол убран вручную (X) — не доставать сам */
-  /** связь потеряна, ждём возвращения */ offline?: boolean; /** играет за ПК хоста */ host?: boolean; chatAt?: number
+  /** связь потеряна, ждём возвращения */ offline?: boolean; /** играет за ПК хоста */ host?: boolean; /** точка под прицелом в миг последней фразы: «иди туда» */ aimAt?: [number, number]; chatAt?: number
   meleeCd: number; holstered: boolean; /** удар в полёте: когда долетит */ swing: { t: number; yaw: number; kind: MeleeKind | 'kick' } | null
   /** едет между уровнями (rides.ts): сколько прошло, сменил ли уровень */ ride: { id: string; t: number; done: boolean } | null
   /** Удержание E на предмете миссии */
-  use: { id: string; t: number; hold: number; how: string } | null
+  use: { id: string; t: number; hold: number; how: string; /** идёт к рабочему месту, с */ walk?: number } | null
   /** Моды пистолета (верстак, M5) — сохраняются с жителем */
   mods: Mods
   /** Ствол в руках ('' — без оружия), патроны в магазинах остальных стволов, предыдущий ствол (клавиша 1) */
@@ -257,7 +257,7 @@ export class WorldRoom extends Room {
     this.onMessage('slots', (client: Client, msg: any) => { const p = this.players.get(this.who(client)); if (!p || !msg || typeof msg !== 'object') return;
       p.slots = Object.fromEntries(Object.entries(msg).filter(([k, v]) => /^[1-8]$/.test(k) && typeof v === 'string' && (v === '' || ITEMS[v]))) as Record<string, string>;
       for (const c of [p.client, ...[...this.phones.values()].filter(f => f.owner === p.id).map(f => f.client)]) if (c && c !== client) c.send('slots', p.slots); });
-    this.onMessage('chat', (client: Client, msg: any) => later(() => { const p = this.players.get(this.who(client)); if (!p || this.now() - (p.chatAt ?? -1e9) < 700) return; p.chatAt = this.now(); const txt = String(msg?.text ?? ''); this.legends.mednogorsk.onChat(p, txt); this.klod?.chat(p, txt, !!msg?.klod); }));
+    this.onMessage('chat', (client: Client, msg: any) => later(() => { const p = this.players.get(this.who(client)); if (!p || this.now() - (p.chatAt ?? -1e9) < 700) return; p.chatAt = this.now(); const txt = String(msg?.text ?? ''), at = msg?.at; p.aimAt = Array.isArray(at) && at.length === 2 && at.every(Number.isFinite) && Math.hypot(at[0] - p.s.x, at[1] - p.s.z) < 450 ? [at[0], at[1]] : undefined; this.legends.mednogorsk.onChat(p, txt); this.klod?.chat(p, txt, !!msg?.klod); }));
     this.onMessage('tease', (client: Client, msg: any) => later(() => { if (this.players.has(this.who(client))) this.klod?.tease(msg?.mode); }));
     this.nextTick = performance.now(); this.setSimulationInterval(() => this.pump(), 8);
   }
@@ -265,8 +265,12 @@ export class WorldRoom extends Room {
   /** Ровно SERVER_HZ тиков в секунду по часам. Таймер Windows срабатывает с шагом ~15 мс: «раз в 33 мс» на деле 36 и больше, и мир отставал от часов клиентов */
   pump(now = performance.now()) {
     const step = 1000 / SERVER_HZ; if (now - this.nextTick > 250) this.nextTick = now;   // долгий провал (сон ПК) — не догоняем пачкой
-    for (let n = 0; n < 4 && now >= this.nextTick; n++) { this.nextTick += step; this.update(); }
+    for (let n = 0; n < 4 && now >= this.nextTick; n++) { this.nextTick += step; this.safeTick(); }
   }
+
+  private lastErr = ''; private errN = 0;
+  /** Ошибка в одном тике не должна выключать игру всем: пишем в журнал (одинаковые — не чаще раза в 10 с) и продолжаем */
+  private safeTick() { try { this.update(); } catch (e) { const t = String((e as Error)?.stack ?? e); if (t !== this.lastErr || ++this.errN % (SERVER_HZ * 10) === 0) console.error('[тик] ошибка, игра продолжается:', t); this.lastErr = t; } }
 
   /** Кто действует: сам житель или телефон с его браслетом */
   who(client: Client) { return this.phones.get(client.sessionId)?.owner ?? client.sessionId; }
@@ -459,7 +463,7 @@ export class WorldRoom extends Room {
 
   /** Шум выстрела: враги поблизости (30 м, с глушителем — 6 м) идут на звук и ищут стрелка дальше обычного */
   noise(p: Player) {
-    const r = noiseOf(p.weapon, p.mods);
+    const r = noiseOf(p.weapon, p.mods); if (r > 10) this.mission?.folk.noise(p);
     for (const e of this.enemies) if (e.state !== ES.Dead && !e.ally && !e.passive && !e.def.robot && levelAt(e.x) === levelAt(p.s.x) && Math.hypot(e.x - p.s.x, e.z - p.s.z) < r) {
       if (e.def.prey) e.fleeT = Math.max(e.fleeT, 5); else e.alert = 8;   // олени от выстрела бегут, остальные идут на звук
     }
@@ -600,7 +604,7 @@ export class WorldRoom extends Room {
       for (const o of this.players.values()) { const dmg = blastDamage(Math.hypot(o.s.x - n.x, o.s.y + 0.9 - n.y, o.s.z - n.z), p?.nadeSkill ?? 30) * GRENADE.friendly; if (dmg > 0 && !this.mission?.flags.m00) this.hurt(o, dmg, -1); }
       this.base.blast(n.x, n.y, n.z, d => blastDamage(d, p?.nadeSkill ?? 30));
       for (const c of this.garage.cars) if (!c.gone) this.garage.hurt(c, blastDamage(this.garage.gap(c, n.x, n.z), p?.nadeSkill ?? 30));
-      this.fx.push({ k: 'boom', x: r2(n.x), y: r2(n.y), z: r2(n.z), by: n.by, hits });
+      this.mission?.folk.noise({ s: n }, 26); this.fx.push({ k: 'boom', x: r2(n.x), y: r2(n.y), z: r2(n.z), by: n.by, hits });
     }
     this.nades = this.nades.filter(n => n.t < GRENADE.fuse);
   }
@@ -1115,7 +1119,7 @@ export class WorldRoom extends Room {
     }
     const l = this.mission?.lisa;
     if (l) snap.l = [r3(l.s.x), r3(l.s.y), r3(l.s.z), r3(l.s.yaw), l.anim(), l.state, r2(l.hp / l.maxHp), r2(l.revive / REVIVE_TIME)];
-    const k = this.klod?.body; if (k) snap.k = [r3(k.s.x), r3(k.s.y), r3(k.s.z), r3(k.s.yaw), k.anim(), k.state, r2(k.hp / k.maxHp), r2(k.revive / REVIVE_TIME), k.aimT > 0 ? 1 : 0];
+    const k = this.klod?.body; if (k) snap.k = [r3(k.s.x), r3(k.s.y), r3(k.s.z), r3(k.s.yaw), k.anim(), k.state, r2(k.hp / k.maxHp), r2(k.revive / REVIVE_TIME), k.aimT > 0 ? 1 : 0, k.pose];
     const cars = this.garage.snap(); if (cars.length) snap.c = cars;
     const rt = this.mission?.reactorLeft(); if (rt !== undefined) snap.rt = Math.ceil(rt);
     later(() => this.broadcast('snap', snap));

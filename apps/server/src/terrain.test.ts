@@ -1,15 +1,15 @@
 // Рельеф пустоши (shared/terrain.ts): площадки ровные, по холмам ходят и ездят, гребень закрывает, дороги проезжие
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CARS, GROUND, HOLES, INPUT_DT, INTERACT, NPCS, PATHS, ROAD, ROCKS, SURF_SPAWN, HOUSES, asphaltDist, carSpeed, carState, carStep, isWildBox, WORLD, rayTerrain, roughAt, slopeAt, spawnState, step, terrainAt, trackDist } from '@db/shared';
+import { CARS, DIG_BOXES, GROUND, HOLES, INPUT_DT, INTERACT, NPCS, PATHS, ROAD, ROCKS, SURF_SPAWN, HOUSES, asphaltDist, carSpeed, carState, carStep, isWildBox, WORLD, rayTerrain, roughAt, slopeAt, spawnState, step, terrainAt, trackDist } from '@db/shared';
 import { carPath } from './CarPath.ts';
 const go = { mx: 0, mz: -1, jump: false, sprint: false };
 
 test('рельеф есть, но построенное стоит на ровном', () => {
   let hills = 0; for (const h of GROUND.h) if (Math.abs(h) > 0.5) hills++; assert.ok(hills / GROUND.h.length > 0.25, `холмистого ${hills / GROUND.h.length}`);
-  for (const p of [...Object.values(INTERACT), ...NPCS].filter(p => p.x > 250)) assert.ok(Math.abs(terrainAt(p.x, p.z)) < 0.35, `${p.id}: ${terrainAt(p.x, p.z)}`);
+  for (const p of [...Object.values(INTERACT), ...NPCS].filter(p => p.x > 250 && !p.id.startsWith('dig_'))) assert.ok(Math.abs(terrainAt(p.x, p.z)) < 0.35, `${p.id}: ${terrainAt(p.x, p.z)}`);
   for (const [x, z] of SURF_SPAWN) assert.ok(Math.abs(terrainAt(x, z)) < 0.2); for (const h of HOUSES) assert.ok(Math.abs(terrainAt(h.x, h.z)) < 0.05, `дом ${h.n}: ${terrainAt(h.x, h.z)}`);
-  for (const b of WORLD.boxes) if (b.x > 250 && !isWildBox(b) && b.kind !== 'bound' && b.kind !== 'water') assert.ok(Math.abs(terrainAt(b.x, b.z)) < 0.35, `${b.kind} ${b.x},${b.z}: ${terrainAt(b.x, b.z)}`);
+  for (const b of WORLD.boxes) if (b.x > 250 && !isWildBox(b) && !DIG_BOXES.includes(b) && b.kind !== 'bound' && b.kind !== 'water') assert.ok(Math.abs(terrainAt(b.x, b.z)) < 0.35, `${b.kind} ${b.x},${b.z}: ${terrainAt(b.x, b.z)}`);
   assert.equal(terrainAt(0, 0), 0, 'в убежище рельефа нет');
 });
 test('круче 45° склонов нет, валуны не стоят на дорогах', () => {

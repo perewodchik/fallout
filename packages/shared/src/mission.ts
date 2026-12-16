@@ -33,6 +33,10 @@ export interface Interactable {
   shop?: string; board?: boolean; bench?: boolean
   /** Места пустоши (places.ts): place — не цель сюжета (компас молчит); gone — исчезает, когда флаг поднят; town — чьё (кражи) */
   place?: boolean; gone?: string; town?: Town
+  /** Высота над землёй, если дело не внизу (площадка мачты): с земли не достать */
+  y?: number
+  /** Рабочее место: куда встать и на что смотреть, пока руки заняты; work — поза (work.ts) */
+  stand?: [number, number]; face?: [number, number]; work?: import('./work.ts').Work
 }
 /** Пути наверх открыты и после первого поднявшегося — отставший напарник не застрянет внизу */
 const LATER = [S.path, S.code, S.hvat, S.door, S.exit];

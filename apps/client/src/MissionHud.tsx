@@ -1,7 +1,7 @@
 // HUD миссии: цель стадии, подсказка взаимодействия (удержание E), субтитры, диалог с выбором реплик, экран итогов.
 import { PIECES } from '@db/shared';
 import { useEffect, useRef, useState } from 'react';
-import { chapter2Goal, m00Step, m00Goal, INTERACT, STAGES, DIALOGS, DOOR_WAVES, PS, ES, S, CH1_LAST, EVENTS, JOBS, STAT_KEYS, CONTAINERS, ROOM_LOCKERS, ROOM_PIPS, LOOT_RADIUS, HACK_TRIES, skillValue, hackDump, type Interactable, type StatKey }  from '@db/shared';
+import { floorAt, chapter2Goal, m00Step, m00Goal, INTERACT, STAGES, DIALOGS, DOOR_WAVES, PS, ES, S, CH1_LAST, EVENTS, JOBS, STAT_KEYS, CONTAINERS, ROOM_LOCKERS, ROOM_PIPS, LOOT_RADIUS, HACK_TRIES, skillValue, hackDump, type Interactable, type StatKey }  from '@db/shared';
 import { useMemo } from 'react';
 import { Lockpick } from './Lockpick';
 import { useUI } from './store';
@@ -62,6 +62,7 @@ export function nearInteract(): Interactable | null {
     if (!it.stages.includes(q.stage)) continue;
     if (it.id === 'hvat' && q.hvat !== 'idle') continue;
     if (interactHidden(it)) continue;
+    if (it.y !== undefined && Math.abs(net.me.y - floorAt(net.me.x, net.me.z) - it.y) > 2) continue;
     const d = Math.hypot(net.me.x - it.x, net.me.z - it.z);
     if (d <= it.r && d < bd) { bd = d; best = it; }
   }
@@ -214,8 +215,7 @@ function Dialog() {
   const speaker = net.roster.get(d.speaker)?.name ?? '';
   return (
     <div className="panel dialog">
-      <div className="who"><strong>{node.who}</strong><span>говорит с отрядом · отвечает {mine ? 'вы' : speaker}</span></div>
-      {d.result && <div className={`res ${d.result.ok ? 'ok' : 'bad'}`}>{d.result.who}: {d.result.ok ? 'успех' : 'провал'}</div>}
+      <div className="who"><strong>{node.who}</strong></div>
       <div className="line">{node.text}</div>
       {node.options && <div className="opts">{visibleOptions().map((i, n) => {
         const o = node.options![i];

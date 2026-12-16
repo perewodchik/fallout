@@ -12,6 +12,7 @@ import { BaseView, Station } from './baseView';
 import { loadGLTF } from './char/character';
 import { moveLips } from './voice';
 import { eyesOfNear } from './gaze';
+import { makeHands } from './char/work';
 import { useCharacter } from './char/useCharacter';
 import { textTexture } from './Level';
 import { Html } from '@react-three/drei';
@@ -342,7 +343,7 @@ export function SNpc({ n }: { n: Npc }) {
   const ch = useCharacter(look, 'idle', n.id.startsWith('guard') || n.id === 'sheriff' || n.id === 'laptev' || n.id === 'h_guard' ? GUARD_EXTRA : n.power ? POWER_EXTRA : NPC_EXTRA);
   const [show, setShow] = useState(false), near = useRef(false);
   const gRef = useRef<THREE.Group>(null!);
-  const cur = useRef({ x: n.x, z: n.z, yaw: n.yaw });
+  const cur = useRef({ x: n.x, z: n.z, yaw: n.yaw, w: 0, ox: 0, oz: 0, mood: '' }), arms = useMemo(() => ch ? makeHands(ch) : null, [ch]);
   useFrame((_, dt) => {
     if (!ch || !gRef.current) return;
     const goal = dwellerPosAt(n, net.worldTimeNow()), lv = levelAt(n.x), vault = lv >= 6, tier = (x: number, z: number) => lv === 7 ? V189.tier(z) : lv === 6 ? V156.tier(x) : 0;
@@ -355,13 +356,18 @@ export function SNpc({ n }: { n: Npc }) {
       cur.current.x += (dx / dist) * step; cur.current.z += (dz / dist) * step;
       cur.current.yaw = Math.atan2(dx, dz);
     } else {
-      cur.current.yaw = goal.yaw;
+      // поворачивается к собеседнику и к тому, на что реагирует; занятый делом (n.idle) — только при испуге
+      const f = net.folk.get(n.id), hot = f && f.until > performance.now() ? f : null, talking = !!net.dlg.node && net.dlg.npc === (DLG_OF[n.id] ?? n.id), who = talking ? eyesOfNear(cur.current.x, cur.current.z) : null;
+      const to = hot && (!n.idle || hot.mood !== 'greet') ? Math.atan2(hot.x - cur.current.x, hot.z - cur.current.z) : who && !n.idle ? Math.atan2(who.x - cur.current.x, who.z - cur.current.z) : goal.yaw, d = Math.atan2(Math.sin(to - cur.current.yaw), Math.cos(to - cur.current.yaw));
+      cur.current.yaw += d * (1 - Math.exp(-dt * (hot ? 9 : 4)));
     }
-    gRef.current.position.set(cur.current.x, terrainAt(cur.current.x, cur.current.z) - (n.id === 'v163_g1' && net.quest.flags.v163_lida_water ? 1.1 : 0), cur.current.z);   // Лидия (сон 163) уходит в воду
+    const fk = net.folk.get(n.id), act = fk && fk.until > performance.now() ? fk : null, c = cur.current; if (act) c.mood = act.mood; c.w = THREE.MathUtils.damp(c.w, act ? 1 : 0, act ? 12 : 6, dt); if (c.w < 0.03) c.mood = '';
+    const push = act?.mood === 'bump' ? 0.35 : 0, bx = act ? c.x - act.x : 0, bz = act ? c.z - act.z : 0, bl = Math.hypot(bx, bz) || 1; c.ox = THREE.MathUtils.damp(c.ox, push * bx / bl, 9, dt); c.oz = THREE.MathUtils.damp(c.oz, push * bz / bl, 9, dt);
+    gRef.current.position.set(cur.current.x + c.ox, terrainAt(cur.current.x, cur.current.z) - (n.id === 'v163_g1' && net.quest.flags.v163_lida_water ? 1.1 : 0), cur.current.z + c.oz);   // Лидия (сон 163) уходит в воду
     const talk = !!net.dlg.node && net.dlg.npc === (DLG_OF[n.id] ?? n.id);
-    const clip = moving ? 'walk' : talk && !n.idle ? 'talk' : n.id.startsWith('guard') || n.id === 'h_guard' ? 'pistolIdle' : n.idle ?? 'idle'; if (ch.anim !== clip) ch.play(clip, { fade: 0.3 });
+    const clip = c.mood === 'scared' ? 'crouch' : c.mood === 'hands' || c.mood === 'cheer' ? 'idle' : c.mood === 'alert' ? 'aim' : moving ? 'walk' : talk && !n.idle ? 'talk' : n.id.startsWith('guard') || n.id === 'h_guard' ? 'pistolIdle' : n.idle ?? 'idle'; if (ch.anim !== clip) ch.play(clip, { fade: 0.3 });
     moveLips(ch.face, n.name); ch.look(eyesOfNear(cur.current.x, cur.current.z));
-    ch.update(dt); ch.root.rotation.y = cur.current.yaw;
+    ch.update(dt); ch.root.rotation.y = cur.current.yaw; if (arms && c.mood && c.mood !== 'bump' && c.mood !== 'alert' && !(c.mood === 'greet' && (n.idle || talk)) && near.current) arms.folk(c.mood, performance.now() / 1000, c.w);
     const nn = Math.hypot(net.me.x - cur.current.x, net.me.z - cur.current.z) < 9; if (nn !== near.current) { near.current = nn; setShow(nn); }
   });
   return (

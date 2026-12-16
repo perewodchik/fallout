@@ -3,16 +3,19 @@
 // До поверхности тела нет — говорит по рации браслета. Документ — docs/systems/claude-companion.md
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BLUEPRINTS, BUILT, CONTAINERS, ES, ITEMS, KLOD, KLOD_HOME, KLOD_PLACES, DRIVE_PLACES, MATS, PS, REVIVE_HP, KLOD_TEASE, S, STAGES, WEAPONS, WORLD, addItems, checkPlan, expandPlan, inZone, levelAt, planCost, pushOut, floorAt, usedLoad, BASE,
+import { BLUEPRINTS, BUILT, CONTAINERS, ES, ITEMS, KLOD, KLOD_HOME, KLOD_PLACES, DRIVE_PLACES, MATS, PS, REVIVE_HP, KLOD_TEASE, S, STAGES, WEAPONS, INTERACT, KLOD_EMOTES, DWELLERS, dwellerPosAt, healAmount, WORLD, addItems, checkPlan, expandPlan, inZone, levelAt, planCost, pushOut, floorAt, usedLoad, BASE,
   type Inv, type KlodDo, type KlodTease, type Mat, type MsgKlod, type NewPiece, type Stance } from '@db/shared';
 import { carPath, steer } from './CarPath.ts';
 import { Lisa } from './Lisa.ts';
 import { KlodJokes } from './KlodJokes.ts';
-import { KlodMind, rules, type RuleCtx } from './KlodMind.ts';
+import { KlodMind, rulesAll, type RuleCtx } from './KlodMind.ts';
+import { findSight, off, pointOf, sights, type Sight } from './KlodEyes.ts';
 import { bodyOf, type Enemy, type Player, type WorldRoom } from './WorldRoom.ts';
 
-type Order = { k: 'follow'; id: string } | { k: 'stay' } | { k: 'goto'; x: number; z: number; name: string } | { k: 'attack'; eid: number } | { k: 'loot'; ids: string[]; by: string } | { k: 'revive'; id: string } | { k: 'give'; id: string; items: Inv }
+type Order = { k: 'follow'; id: string } | { k: 'stay' } | { k: 'goto'; x: number; z: number; name: string; r: number; by: string; far: number; t: number } | { k: 'attack'; eid: number } | { k: 'loot'; ids: string[]; by: string } | { k: 'revive'; id: string } | { k: 'give'; id: string; items: Inv }
+  | { k: 'emote'; what: string; t: number; back: Order } | { k: 'use'; it: string; x: number; z: number; r: number; name: string; by: string; t: number } | { k: 'heal'; id: string; t: number } | { k: 'board'; car: number; by: string; t: number }
   | { k: 'drive'; x: number; z: number; name: string; by: string; path: [number, number][] | null; i: number; wait: number; stuck: number; back: number; tries: number };
+const ACTIONS = new Set(['follow', 'stay', 'goto', 'drive', 'attack', 'loot', 'revive', 'give', 'emote', 'use', 'heal', 'car']);
 const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 const esc = (s: string) => s.replace(/</g, '‹').replace(/>/g, '›');
 
@@ -20,45 +23,86 @@ export class Klod extends Lisa {
   override id: string = KLOD.id; override name: string = KLOD.name; override hp: number = KLOD.hp; override maxHp: number = KLOD.hp;
   order: Order = { k: 'follow', id: '' }; stance: Stance = 'defensive'; bag: Inv = { stim: 3 }; looted = new Set<string>();
   /** розыгрыши: «завис» и «калибровка» */ glitch = 0; spin = 0;
+  /** Дела по очереди: «сходи к вышке, потом станцуй» */ queue: { by: string; d: KlodDo }[] = []; /** поза для клиентов: танец, работа руками */ pose = ''; /** велели выйти из машины — сам обратно не садится */ walk = false;
   private shotT = 0; private downT = 0; private workT = 0; aimT = 0; private barkT = 20; private seen = new Set<number>();
   constructor(private r: WorldRoom, x: number, z: number) { super(r, x, z); }
   override say(text: string) { this.r.fx.push({ k: 'say', who: KLOD.name, text }); }
   protected override downLine() { return 'Критический сбой… Перезагружаюсь. Поднимите — будет быстрее.'; }
   protected override upLine() { return 'Спасибо. Все конечности на месте, я пересчитал.'; }
-  override reset(x: number, z: number) { super.reset(x, z); this.order = { k: 'follow', id: '' }; }
+  override reset(x: number, z: number) { super.reset(x, z); this.queue = []; this.pose = ''; this.order = { k: 'follow', id: '' }; }
 
-  doing() {
-    const o = this.order, name = (id: string) => this.r.players.get(id)?.name ?? 'отрядом'; if (this.state !== PS.Ok) return 'перезагружается';
-    return o.k === 'follow' ? (this.r.players.has(o.id) ? `идёт за: ${name(o.id)}` : 'держится с отрядом') : o.k === 'stay' ? 'стоит и ждёт' : o.k === 'goto' ? `идёт: ${o.name}` : o.k === 'attack' ? 'ведёт бой' : o.k === 'loot' ? 'обыскивает' : o.k === 'drive' ? (o.path ? `за рулём: ${o.name}` : 'ждёт вас в машине') : o.k === 'revive' ? `поднимает: ${name(o.id)}` : `несёт вещи: ${name(o.id)}`;
+  /** За кем идёт: игрок, Лиза или житель */
+  lead(id: string): { id: string; name: string; s: { x: number; z: number; yaw: number } } | null {
+    const p = this.r.players.get(id) ?? this.r.pals.find(l => l.id === id && l !== this); if (p) return p.state === PS.Ok && levelAt(p.s.x) === levelAt(this.s.x) ? p : null;
+    const d = id.startsWith('npc:') ? DWELLERS.find(d => `npc:${d.id}` === id) : undefined; return d ? { id, name: d.name, s: dwellerPosAt(d, this.r.worldTime) } : null;
+  }
+  doing(): string {
+    const o = this.order, name = (id: string) => this.lead(id)?.name ?? this.r.players.get(id)?.name ?? 'отрядом'; if (this.state !== PS.Ok) return 'перезагружается';
+    switch (o.k) {
+      case 'follow': return o.id && this.lead(o.id) ? `идёт за: ${name(o.id)}` : 'держится с отрядом'; case 'stay': return 'стоит и ждёт'; case 'goto': return `идёт: ${o.name}`; case 'attack': return 'ведёт бой'; case 'loot': return 'обыскивает';
+      case 'drive': return o.path ? `за рулём: ${o.name}` : 'ждёт вас в машине'; case 'revive': return `поднимает: ${name(o.id)}`; case 'give': return `несёт вещи: ${name(o.id)}`; case 'emote': return KLOD_EMOTES[o.what].name; case 'use': return `делает: ${o.name}`; case 'heal': return `лечит: ${name(o.id)}`; case 'board': return 'садится в машину';
+    }
+  }
+  /** Дело закончено: следующее из очереди или to */
+  private finish(to: Order) { this.order = to; this.pose = ''; const q = this.queue.shift(), p = q && this.r.players.get(q.by); if (q && p) { const why = this.r.klod?.act(p, q.d); if (why) this.say(why); } }
+  /** Что вокруг — доклад словами */
+  report(p: Player | undefined) {
+    const f = this.foes(60), l = this.lootNear(20).length, n = (k: number, a: string, b: string, c: string) => `${k} ${k % 10 === 1 && k % 100 !== 11 ? a : k % 10 > 1 && k % 10 < 5 && (k % 100 < 10 || k % 100 > 20) ? b : c}`;
+    return `${f.length ? `Вижу ${n(f.length, 'врага', 'врагов', 'врагов')}, ближе всех ${f[0].def.name.toLowerCase()}${p ? ` ${side(p, f[0].x, f[0].z)}` : ''}, ${Math.round(dist(f[0], this.s))} метров.` : 'Врагов не видно.'}${l ? ` Можно обыскать: ${n(l, 'место', 'места', 'мест')}.` : ''}`;
   }
   /** Враги, которых он видит: свой уровень, прямая видимость */
   foes(range = 45) { const s = this.s; return this.r.enemies.filter(e => e.state !== ES.Dead && !e.ally && !e.def.civil && !e.leaving && levelAt(e.x) === levelAt(s.x) && dist(e, s) < range && this.r.los(s.x, s.z, e.x, e.z)).sort((a, b) => dist(a, s) - dist(b, s)); }
 
   override update(dt: number) {
-    const r = this.r, s = this.s; if (this.carriedBy) return; s.vx = s.vz = 0; this.aimT -= dt; this.shotT -= dt;
+    const r = this.r, s = this.s; this.clock += dt; if (this.carriedBy) return; s.vx = s.vz = 0; this.pose = ''; this.aimT -= dt; this.shotT -= dt;
     if (this.state !== PS.Ok) { if ((this.downT += dt) >= KLOD.reboot) { this.downT = 0; this.getUp(this.id); } return; } this.downT = 0;
     const seat = r.garage.of(this.id), players = [...r.players.values()], here = players.filter(p => p.state === PS.Ok && levelAt(p.s.x) === levelAt(s.x)).sort((a, b) => dist(a.s, s) - dist(b.s, s));
-    const o = this.order, lead = o.k === 'follow' && here.find(p => p.id === o.id) || here[0]; if (!lead && !players.some(p => p.state === PS.Down)) return;
+    const o = this.order, chief = o.k === 'follow' && o.id ? this.lead(o.id) : null, lead = here.find(p => p.id === chief?.id) ?? here[0]; if (!lead && !players.some(p => p.state === PS.Down)) return;
     if (o.k === 'drive') { this.chauffeur(o, dt); return; }
-    if (seat) { if (!seat[0].seats.some(id => id && id !== this.id)) r.garage.leave(this.id); else { this.fight(this.target(), dt); return; } }
+    // в машине сидит, только пока едет тот, за кем он ходит; любое другое дело — выходит (на ходу ждёт, пока притормозят)
+    if (seat) {
+      const c = seat[0], with_ = o.k === 'follow' && !this.walk && (chief && r.players.has(chief.id) ? c.seats.includes(chief.id) : c.seats.some(id => r.players.has(id)));
+      if (with_ || o.k === 'board' || Math.hypot(c.s.vx, c.s.vz) > 3) { if (o.k === 'board') this.finish({ k: 'follow', id: o.by }); this.fight(this.target(), dt); return; } r.garage.leave(this.id); return;
+    }
     // упавший напарник важнее всего, кроме прямого приказа стоять
     const down = players.filter(p => p.state === PS.Down && !p.carriedBy && levelAt(p.s.x) === levelAt(s.x) && dist(p.s, s) < 45).sort((a, b) => dist(a.s, s) - dist(b.s, s))[0];
     if (down && (o.k !== 'stay' || dist(down.s, s) < 12)) { this.fight(this.target(), dt, true); if (dist(down.s, s) > 1.2) { this.workT = 0; this.moveTo(down.s.x, down.s.z, KLOD.run, dt); } else { this.face(down.s.x, down.s.z); if ((this.workT += dt) >= KLOD.healTime) this.lift(down); } return; }
     if (o.k === 'revive') this.order = { k: 'follow', id: lead?.id ?? '' }; if (!lead) return;
-    const foe = this.target(), far = dist(lead.s, s);
+    const foe = this.target(), far = dist((chief ?? lead).s, s);
     if (foe || far > 12) this.glitch = this.spin = 0; else if (this.glitch > 0 || this.spin > 0) { this.glitch -= dt; if (this.spin > 0) { this.spin -= dt; s.yaw += dt * 9; } return; }
-    if (foe && far < 30) { const d = dist(foe, s);
+    if (foe && (far < 30 || o.k !== 'follow')) { const d = dist(foe, s);   // жест не теряется: отобьётся — доделает
       if (o.k === 'attack' && (d > KLOD.range * 0.8 || !this.sees(foe))) this.moveTo(foe.x, foe.z, KLOD.run, dt);
       else if (d < 5 && o.k !== 'stay') this.moveTo(s.x * 2 - foe.x, s.z * 2 - foe.z, KLOD.walk, dt);   // близко — пятится, не прекращая огня
-      this.fight(foe, dt); if (o.k === 'follow' && far > 9) this.moveTo(lead.s.x, lead.s.z, KLOD.run, dt); this.bark(foe, lead); return; }
-    if (o.k === 'attack') this.order = { k: 'follow', id: lead.id };
+      this.fight(foe, dt); if (o.k === 'follow' && far > 9) this.moveTo((chief ?? lead).s.x, (chief ?? lead).s.z, KLOD.run, dt); this.bark(foe, lead); return; }
+    if (o.k === 'attack') { this.finish({ k: 'follow', id: lead.id }); return; }
     if (o.k === 'loot') { this.search(o, dt); return; }
-    if (o.k === 'give') { const p = r.players.get(o.id); if (!p) { addItems(this.bag, o.items); this.order = { k: 'follow', id: lead.id }; } else if (dist(p.s, s) > 2) this.moveTo(p.s.x, p.s.z, KLOD.run, dt); else { r.give(p, o.items, KLOD.name); this.order = { k: 'follow', id: p.id }; } return; }
-    if (o.k === 'goto') { if (Math.hypot(o.x - s.x, o.z - s.z) > 1.6) this.moveTo(o.x, o.z, KLOD.run, dt); else { this.order = { k: 'stay' }; this.say('Я на месте.'); } return; }
-    if (o.k === 'stay') { if (far < 8) this.face(lead.s.x, lead.s.z); return; }
+    if (o.k === 'give') { const p = r.players.get(o.id); if (!p) { addItems(this.bag, o.items); this.order = { k: 'follow', id: lead.id }; } else if (dist(p.s, s) > 2) this.moveTo(p.s.x, p.s.z, KLOD.run, dt); else { r.give(p, o.items, KLOD.name); this.finish({ k: 'follow', id: p.id }); } return; }
+    if (o.k === 'goto') {
+      const d = Math.hypot(o.x - s.x, o.z - s.z), by = r.players.get(o.by); if (o.far < 0) o.far = d; o.t += dt;
+      if (d > o.r && !this.moveTo(o.x, o.z, d > 4 ? KLOD.run : KLOD.walk, dt) && o.t < 12 + o.far / KLOD.walk) return;
+      const left = Math.round(d - o.r), more = this.queue.length; this.finish({ k: 'stay' }); if (more) return;
+      this.say(left > 3 ? `Ближе не подойти: до цели ещё ${left} метров, дальше не пролезть. Стою здесь.` : `Я на месте: ${o.name}. ${this.report(by)}`); return;
+    }
+    if (o.k === 'use') {
+      if (Math.hypot(o.x - s.x, o.z - s.z) > o.r && o.t === 0) { if (this.moveTo(o.x, o.z, KLOD.run, dt) && Math.hypot(o.x - s.x, o.z - s.z) > o.r + 1.6) { this.finish({ k: 'stay' }); this.say(`Не подобраться: ${o.name}.`); } return; }
+      this.face(o.x, o.z); this.pose = 'work'; const it = INTERACT.find(i => i.id === o.it), by = r.players.get(o.by); if (!it || !by) { this.finish({ k: 'stay' }); return; }
+      if ((o.t += dt) < Math.max(1.2, it.hold)) return; const why = r.mission!.klodUse(by, it.id); this.finish({ k: 'follow', id: o.by }); this.say(why || 'Готово. Руки из правильного места: проектировали специально.'); return;
+    }
+    if (o.k === 'heal') {
+      const p = r.players.get(o.id); if (!p || p.state !== PS.Ok) { this.finish({ k: 'follow', id: lead.id }); return; } if (dist(p.s, s) > 1.4) { o.t = 0; this.moveTo(p.s.x, p.s.z, KLOD.run, dt); return; }
+      this.face(p.s.x, p.s.z); this.pose = 'give'; if ((o.t += dt) < 1.1) return; const n = healAmount(ITEMS.stim, 40); this.bag.stim--; p.heals.push({ left: n, rate: n / (ITEMS.stim.healTime ?? 2) }); r.fx.push({ k: 'heal', id: p.id, item: 'stim' }); this.finish({ k: 'follow', id: p.id }); return;
+    }
+    if (o.k === 'board') {
+      const c = r.garage.cars.find(c => c.id === o.car); o.t += dt; if (!c || c.gone || !c.seats.includes('') || o.t > 25) { this.finish({ k: 'follow', id: o.by }); this.say('Не сложилось с посадкой.'); return; }
+      if (r.garage.gap(c, s.x, s.z) > 1.5) { this.moveTo(c.s.x, c.s.z, KLOD.run, dt); return; } c.seats[c.seats.lastIndexOf('')] = this.id; return;
+    }
+    if (o.k === 'emote') { this.pose = o.what; if (o.what === 'spin') s.yaw += dt * 8; else if (far < 12) this.face(lead.s.x, lead.s.z); if ((o.t -= dt) <= 0) this.finish(o.back); return; }
+    if (o.k === 'stay') { if (far < 8) this.face(lead.s.x, lead.s.z); if (this.queue.length) this.finish(o); return; }
+    if (this.queue.length && far <= KLOD.keep + 0.6) { this.finish(o); return; }   // дошёл до своих — дальше по списку
+    if (chief && !r.players.has(chief.id)) { if (far > KLOD.keep) this.moveTo(chief.s.x, chief.s.z, far > 6 ? KLOD.run : KLOD.walk, dt); else this.face(chief.s.x, chief.s.z); return; }
     // в машину вместе со всеми
-    const ride = r.garage.of(lead.id); if (ride && ride[0].seats.includes('') && r.garage.gap(ride[0], s.x, s.z) < 7 && Math.hypot(ride[0].s.vx, ride[0].s.vz) < 6) { ride[0].seats[ride[0].seats.lastIndexOf('')] = this.id; return; }
-    if (far > 70) { this.behind(lead); this.say('Срезал путь. Не спрашивай где.'); return; }
+    const ride = this.walk ? null : r.garage.of(lead.id); if (ride && ride[0].seats.includes('') && r.garage.gap(ride[0], s.x, s.z) < 7 && Math.hypot(ride[0].s.vx, ride[0].s.vz) < 6) { ride[0].seats[ride[0].seats.lastIndexOf('')] = this.id; return; }
+    if (far > 90) { this.behind(lead); this.say('Срезал путь. Не спрашивай где.'); return; }
     if (far > KLOD.keep) this.moveTo(lead.s.x, lead.s.z, far > 6 ? KLOD.run : KLOD.walk, dt); else this.face(lead.s.x - Math.sin(lead.s.yaw) * 6, lead.s.z - Math.cos(lead.s.yaw) * 6);
   }
   /** Везёт отряд: дойти до машины, дождаться пассажиров, доехать. Людей на дороге не сбивает, застрял — сдаёт назад и ищет другой путь */
@@ -90,7 +134,7 @@ export class Klod extends Lisa {
     if (v < 0.7) { if ((o.stuck += dt) > 1.5) { o.stuck = 0; if ((o.tries = Math.ceil(o.tries) + 1) > 7) { end('Застряли. Дальше — либо пешком, либо вы за рулём.'); return; } o.back = 1.1 + o.tries * 0.45; } } else { o.stuck = 0; if (v > 5) o.tries = Math.max(0, o.tries - dt * 0.25); }
     c.pilot = d.input;
   }
-  override moveTo(x: number, z: number, speed: number, dt: number) { super.moveTo(x, z, speed, dt); this.s.y = floorAt(this.s.x, this.s.z); }
+  override moveTo(x: number, z: number, speed: number, dt: number) { const end = super.moveTo(x, z, speed, dt); this.s.y = floorAt(this.s.x, this.s.z); return end; }
   private sees(e: Enemy) { return this.r.los(this.s.x, this.s.z, e.x, e.z); }
   private target(): Enemy | undefined {
     if (this.order.k === 'attack') { const id = this.order.eid, e = this.r.enemies.find(e => e.id === id && e.state !== ES.Dead && !e.ally); if (e) return e; }
@@ -118,9 +162,9 @@ export class Klod extends Lisa {
   }
   private search(o: { ids: string[]; by: string }, dt: number) {
     const s = this.s, r = this.r, at = this.lootNear(60).find(l => o.ids.includes(l.id));
-    if (!at) { const items = this.found; this.found = {}; const n = Object.keys(items).length; this.order = n && r.players.has(o.by) ? { k: 'give', id: o.by, items } : { k: 'follow', id: o.by }; this.say(n ? 'Собрал. Несу.' : 'Пусто. Нас опередили лет на двести.'); return; }
+    if (!at) { const items = this.found; this.found = {}; const n = Object.keys(items).length; if (n && r.players.has(o.by)) this.order = { k: 'give', id: o.by, items }; else this.finish({ k: 'follow', id: o.by }); this.say(n ? 'Собрал. Несу.' : 'Пусто. Нас опередили лет на двести.'); return; }
     if (dist(at, s) > 1.8) { this.workT = 0; this.moveTo(at.x, at.z, KLOD.run, dt); if ((this.stuckT += dt) > 14) { this.stuckT = 0; o.ids = o.ids.filter(i => i !== at.id); } return; }
-    this.face(at.x, at.z); if ((this.workT += dt) < 1.2) return; this.workT = this.stuckT = 0; o.ids = o.ids.filter(i => i !== at.id);
+    this.face(at.x, at.z); this.pose = 'loot'; if ((this.workT += dt) < 1.6) return; this.workT = this.stuckT = 0; o.ids = o.ids.filter(i => i !== at.id);
     if (at.id.startsWith('box:')) { const c = CONTAINERS.find(c => `box:${c.id}` === at.id)!; this.looted.add(c.id); addItems(this.found, c.items); }
     else { const d = r.drops.find(d => `drop:${d.id}` === at.id)!; r.drops = r.drops.filter(x => x !== d); addItems(this.found, d.items); r.sendDrops(); }
   }
@@ -177,7 +221,7 @@ export class KlodCrew {
   private async turn(p: Player, text: string) {
     const j = this.jokes.command(p, text), live = !!j?.live && p.host && this.mind.state === 'live';
     if (j && !live) { this.hear(`${p.name}: ${text}`); this.say(j.prank ? 'Даже не знаю, о чём ты. Я сама серьёзность.' : j.say || 'Сейчас не до розыгрышей. Подождём спокойной минуты.'); this.sync(); return; }
-    const r = live ? { say: j!.say, do: [], sure: false } : rules(text, this.ctx(p)); if (r.sure) { this.hear(`${p.name}: ${text}`); this.run(p, r.do, r.say); this.sync(); return; }
+    const r = live ? { say: j!.say, do: [], sure: false } : rulesAll(text, this.ctx(p)); if (r.sure) { this.hear(`${p.name}: ${text}`); this.run(p, r.do, r.say); this.sync(); return; }
     // живой разум работает от подписки хоста и отвечает только ему; напарника слушают правила, его слова попадают в сводку
     if (!p.host) { this.hear(`${p.name}: ${text}`); this.run(p, r.do, r.say); this.sync(); return; }
     if (this.think) { this.next = [p, text]; return; }
@@ -190,28 +234,24 @@ export class KlodCrew {
   // ——— глаза ———
   private pid(p: Player) { return `p${p.slot + 1}`; }
   private player(id?: string) { const t = (id ?? '').toLowerCase(); return [...this.r.players.values()].find(p => this.pid(p) === t || p.id === id || p.name.toLowerCase() === t); }
-  /** На что смотрит игрок: ближайшее к линии взгляда */
-  private look(p: Player): { id: string; name: string } | null {
-    const fx = -Math.sin(p.s.yaw), fz = -Math.cos(p.s.yaw); let best: { id: string; name: string } | null = null, b = 0.94;
-    const see = (id: string, name: string, x: number, z: number, far: number) => { const dx = x - p.s.x, dz = z - p.s.z, d = Math.hypot(dx, dz); if (d > far || d < 0.5) return; const c = (dx * fx + dz * fz) / d; if (c > b) { b = c; best = { id, name }; } };
-    for (const e of this.r.enemies) if (e.state !== ES.Dead && !e.ally && levelAt(e.x) === levelAt(p.s.x)) see(`e${e.id}`, e.def.name, e.x, e.z, 60);
-    for (const o of this.r.players.values()) if (o !== p) see(this.pid(o), o.name, o.s.x, o.s.z, 40);
-    if (this.body) for (const l of this.body.lootNear(25)) see(l.id, l.name, l.x, l.z, 15);
-    return best;
+  /** На что смотрит игрок: ближайшее к прицелу */
+  private look(p: Player, all = sights(this.r, p, this.body)): Sight | null {
+    const at = p.aimAt, hit = at && all.filter(s => !['point', 'place'].includes(s.kind) && Math.hypot(s.x - at[0], s.z - at[1]) < (s.kind === 'car' ? 3.2 : 1.8)).sort((a, b) => Math.hypot(a.x - at[0], a.z - at[1]) - Math.hypot(b.x - at[0], b.z - at[1]))[0]; if (hit) return hit;
+    let best: Sight | null = null, b = 0.34; for (const s of all) { if (s.kind === 'point') continue; const d = dist(s, p.s), a = off(p, s); if (a > (s.kind === 'place' ? 0.1 : d < 4 ? 0.34 : 0.18) || (s.kind === 'loot' || s.kind === 'use') && d > 15) continue; const k = a + d / 1500; if (k < b) { b = k; best = s; } } return best;
   }
   private ctx(p: Player): RuleCtx {
-    const foe = this.body?.foes()[0], down = [...this.r.players.values()].find(o => o.state === PS.Down);
-    return { me: this.pid(p), look: this.look(p)?.id ?? '', foe: foe ? `e${foe.id}` : '', down: down ? this.pid(down) : '', plan: !!this.plan, stims: this.bag().stim ?? 0,
+    const all = sights(this.r, p, this.body), foe = this.body?.foes()[0], down = [...this.r.players.values()].find(o => o.state === PS.Down);
+    return { me: this.pid(p), look: this.look(p, all)?.id ?? '', find: (t, kinds) => findSight(t, p, all, kinds), report: () => this.body?.report(p) ?? 'Я только голос: глаз рядом нет.', seated: !!this.body && !!this.r.garage.of(KLOD.id), foe: foe ? `e${foe.id}` : '', down: down ? this.pid(down) : '', plan: !!this.plan, stims: this.bag().stim ?? 0,
       names: [...this.r.players.values()].filter(o => o !== p && o.name.length > 2).map(o => ({ id: this.pid(o), re: new RegExp(o.name.toLowerCase().slice(0, Math.max(3, o.name.length - 1)).replace(/ё/g, 'е').replace(/[^\p{L}\p{N}]/gu, '.'), 'i') })) };
   }
   private bag() { return this.body?.bag ?? {}; }
   world(p: Player): string {
     const b = this.body, r = this.r, m = r.mission!, st = STAGES[Math.min(m.stage, STAGES.length - 1)], items = (i: Inv) => Object.entries(i).filter(([, n]) => n > 0).map(([id, n]) => `${id} (${ITEMS[id]?.name ?? id}) ×${n}`).join(', ') || 'пусто';
-    const at = (x: number, z: number) => `dist="${Math.round(Math.hypot(x - (b?.s.x ?? p.s.x), z - (b?.s.z ?? p.s.z)))}м" dir="${side(p, x, z)}"`, L: string[] = ['<world>'];
+    const hh = Math.floor(r.worldTime / 60) % 24, at = (x: number, z: number) => `dist="${Math.round(Math.hypot(x - (b?.s.x ?? p.s.x), z - (b?.s.z ?? p.s.z)))}м" dir="${side(p, x, z)}"`, L: string[] = [`<world${Number.isFinite(hh) ? ` hour="${hh}"` : ''}${m.dlg ? ' note="сейчас идёт разговор с жителем: отвечай одной короткой фразой, без шуток"' : ''}>`];
     L.push(b ? `<self hp="${Math.round(b.hp)}/${b.maxHp}" stance="${b.stance}" doing="${esc(b.doing())}" bag="${items(b.bag)}"/>` : '<self note="Тела рядом нет: ты на поверхности, говоришь по рации браслета. Приказы телу невозможны — только разговор и remember"/>');
     for (const o of r.players.values()) { const l = this.look(o); L.push(`<member id="${this.pid(o)}" name="${esc(o.name)}" hp="${Math.round(o.hp / o.maxHp * 100)}%" ${o === p ? 'говорит="да"' : at(o.s.x, o.s.z)}${o.state !== PS.Ok ? ' status="БЕЗ СОЗНАНИЯ"' : ''} weapon="${esc(WEAPONS[o.weapon]?.name ?? 'без оружия')}"${l ? ` looking_at="${l.id} (${esc(l.name)})"` : ''}/>`); }
     const foes = b?.foes().slice(0, 8) ?? []; L.push(foes.length ? `<threats>\n${foes.map(e => `<e id="e${e.id}" kind="${esc(e.def.name)}" hp="${Math.round(e.hp / e.maxHp * 100)}%" ${at(e.x, e.z)}${e.passive || e.state === ES.Idle ? ' state="не заметил нас"' : ' state="нападает"'}/>`).join('\n')}\n</threats>` : '<threats>никого не видно</threats>');
-    if (b) { const l = b.lootNear().slice(0, 8); if (l.length) L.push(`<loot>${l.map(o => `<o id="${o.id}" kind="${esc(o.name)}" ${at(o.x, o.z)}/>`).join('')}</loot>`); L.push(`<places>${KLOD_PLACES.map(o => `<o id="${o.id}" kind="${o.name}" ${at(o.x, o.z)}/>`).join('')}</places>`); L.push(`<roads>${DRIVE_PLACES.map(o => `<o id="${o.id}" kind="${esc(o.name)}" ${at(o.x, o.z)}/>`).join('')}</roads>`);
+    if (b) { const l = b.lootNear().slice(0, 8); if (l.length) L.push(`<loot>${l.map(o => `<o id="${o.id}" kind="${esc(o.name)}" ${at(o.x, o.z)}/>`).join('')}</loot>`); const see = sights(r, p, b).filter(o => o.kind !== 'point' && o.kind !== 'loot' && o.kind !== 'enemy' && o.kind !== 'player').sort((x, y) => off(p, x) + dist(x, p.s) / 200 - off(p, y) - dist(y, p.s) / 200).slice(0, 16); L.push(`<sights note="первые — ближе к взгляду говорящего">${see.map(o => `<o id="${o.id}" kind="${{ tower: 'вышка', place: 'место', car: 'машина', person: 'человек', use: 'дело', fire: 'костёр' }[o.kind as string] ?? ''}" name="${esc(o.name)}" ${at(o.x, o.z)}/>`).join('')}</sights>`); const q = pointOf(p); if (q) L.push(`<aim id="point" note="точка под прицелом говорящего: для «туда», «вон там»" ${at(...q)}/>`); L.push(`<roads>${DRIVE_PLACES.map(o => `<o id="${o.id}" kind="${esc(o.name)}" ${at(o.x, o.z)}/>`).join('')}</roads>`);
       const n = new Map<string, number>(); for (const q of r.base.pieces.values()) n.set(q.t, (n.get(q.t) ?? 0) + 1); L.push(`<base near="${inZone(p.s.x, p.s.z, 10) ? 'мы на базе' : 'нет'}" load="${usedLoad([...r.base.pieces.values()])}/${BASE.budget}" pieces="${[...n].map(([t, k]) => `${t} ×${k}`).join(', ') || 'пусто'}" stock="${items(r.base.stock)}"${r.base.raid ? ` raid="врагов ${r.base.raid.left}"` : ''}/>`); }
     if (this.plan) L.push(`<plan blueprint="${this.plan.name}" cost="${items(planCost(this.plan.list))}" status="показан отряду, ждёт согласия"/>`);
     L.push(`<deeds teasing="${{ quiet: 'не шути, отвечай по делу', normal: 'шути в меру', roast: 'прожарка: подкалывай смело' }[this.jokes.mode]}">${esc(this.jokes.deeds())}</deeds>`);
@@ -220,7 +260,8 @@ export class KlodCrew {
 
   // ——— руки ———
   run(p: Player, list: KlodDo[], say: string) {
-    const no: string[] = []; for (const d of list) { const why = this.act(p, d); if (why) no.push(why); }
+    const no: string[] = [], b = this.body; let busy = false; if (b && list.some(d => ACTIONS.has(d.act))) b.queue = [];
+    for (const d of list) { if (b && ACTIONS.has(d.act)) { if (busy) { b.queue.push({ by: p.id, d }); continue; } const was = b.order; if (d.act !== 'emote' && was.k === 'emote') b.order = was.back; const why = this.act(p, d); if (why) no.push(why); else busy = true; } else { const why = this.act(p, d); if (why) no.push(why); } }
     if (say && !(no.length && no.length === list.length)) this.say(say); if (no.length) this.say(no[0]);
   }
   /** Исполнить приказ. Возвращает причину отказа — её Клод и скажет */
@@ -229,20 +270,33 @@ export class KlodCrew {
     if (d.act === 'remember') { const t = (d.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 160); if (!t) return ''; this.notes = [...this.notes.filter(n => n !== t), t].slice(-60); this.keep(); return ''; }
     if (!b) return 'Я бы рад, но пока я только голос в браслете. Выходите на поверхность — там встретимся.';
     if (b.state !== PS.Ok) return 'Сначала поднимите меня. Или подождите перезагрузки.';
-    if (d.act === 'follow') { const t = this.player(d.target) ?? p; b.order = { k: 'follow', id: t.id }; return ''; }
+    if (d.act === 'report') { const t = b.report(p); this.say(t); return ''; }
+    if (d.act === 'follow') { b.walk = false; const t = this.player(d.target)?.id ?? (d.target && b.lead(d.target)?.id) ?? p.id; b.order = { k: 'follow', id: t }; return ''; }
+    if (d.act === 'emote') { const w = d.item ?? d.target ?? '', e = Object.hasOwn(KLOD_EMOTES, w) ? KLOD_EMOTES[w] : null; if (!e) return 'Такого движения в моей прошивке нет.'; const o = b.order, back: Order = o.k === 'emote' ? o.back : o.k === 'follow' || o.k === 'stay' ? o : { k: 'follow', id: p.id }; b.order = { k: 'emote', what: w, t: e.each ? e.time * Math.min(20, d.count ?? 3) : e.time, back }; return ''; }
+    if (d.act === 'use') { const id = (d.target ?? '').replace(/^use:/, ''), o = sights(r, p, b).find(s => s.id === `use:${id}`); if (!o) return 'Тут я не помощник: либо рядом такого нет, либо нужны ваши руки.'; b.order = { k: 'use', it: id, x: o.x, z: o.z, r: o.r, name: o.name, by: p.id, t: 0 }; return ''; }
+    if (d.act === 'heal') { const t = this.player(d.target) ?? p; if (t.state !== PS.Ok) return this.act(p, { act: 'revive', target: t.id }); if (t.hp >= t.maxHp) return `${t.name}, у тебя полное здоровье. Колоть ради удовольствия не буду.`; if (!(b.bag.stim > 0)) return 'Стимуляторы кончились. Дай мне пару — верну уколом.'; b.order = { k: 'heal', id: t.id, t: 0 }; return ''; }
+    if (d.act === 'car') {
+      if (d.item === 'out') { b.walk = true; b.order = { k: 'follow', id: p.id }; return ''; } b.walk = false; if (r.garage.of(b.id)) return '';
+      const id = Number((d.target ?? '').replace('car:', '')), mine = r.garage.of(p.id)?.[0], c = mine ?? r.garage.cars.filter(c => !c.gone && !c.fuse && c.seats.includes('')).sort((x, y) => (x.id === id ? -1e3 : r.garage.gap(x, b.s.x, b.s.z)) - (y.id === id ? -1e3 : r.garage.gap(y, b.s.x, b.s.z)))[0];
+      if (!r.garage.on || !c || r.garage.gap(c, b.s.x, b.s.z) > 60) return 'Рядом нет машины.'; if (!c.seats.includes('')) return 'Мест нет. Могу ехать на крыше, но не буду.'; b.order = { k: 'board', car: c.id, by: p.id, t: 0 }; return '';
+    }
     if (d.act === 'drive') {
       if (!r.garage.on) return 'Машины пока не на ходу.';
       const t = DRIVE_PLACES.find(o => o.id === d.target); if (!t) return 'Не знаю туда дороги.';
       b.order = { k: 'drive', x: t.x, z: t.z, name: t.name, by: p.id, path: null, i: 0, wait: 0, stuck: 0, back: 0, tries: 0 }; return '';
     }
     if (d.act === 'stay' && b.order.k === 'drive' && r.garage.of(b.id)) { b.order = { k: 'follow', id: p.id }; return ''; }   // на ходу: тормозит, а не выпрыгивает
-    if (d.act === 'stay') { r.garage.leave(b.id); b.order = { k: 'stay' }; return ''; }
+    if (d.act === 'stay') { b.order = { k: 'stay' }; return ''; }
     if (d.act === 'stance') { if (!['aggressive', 'defensive', 'passive'].includes(d.item ?? '')) return ''; b.stance = d.item as Stance; if (d.item === 'passive' && b.order.k === 'attack') b.order = { k: 'follow', id: p.id }; return ''; }
     if (d.act === 'attack') { const e = r.enemies.find(e => `e${e.id}` === d.target && e.state !== ES.Dead); if (!e || e.ally || dist(e, b.s) > 70) return 'Не вижу такой цели.'; if (b.stance === 'passive') b.stance = 'defensive'; b.order = { k: 'attack', eid: e.id }; return ''; }
     if (d.act === 'revive') { const t = this.player(d.target); if (t?.state !== PS.Down) return 'Поднимать некого.'; b.order = { k: 'revive', id: t.id }; return ''; }
     if (d.act === 'loot') { const near = b.lootNear(d.target === 'area' ? 18 : 30), ids = d.target === 'area' ? near.map(l => l.id) : near.filter(l => l.id === d.target).map(l => l.id); if (!ids.length) return 'Обыскивать тут нечего.'; b.order = { k: 'loot', ids, by: p.id }; return ''; }
     if (d.act === 'give') { const t = this.player(d.target) ?? p, id = d.item ?? '', n = Math.min(d.count ?? 1, Object.hasOwn(b.bag, id) ? b.bag[id] : 0); if (!n) return 'Такого у меня в сумке нет.'; b.bag[id] -= n; b.order = { k: 'give', id: t.id, items: { [id]: n } }; return ''; }
-    if (d.act === 'goto') { const pl = KLOD_PLACES.find(o => o.id === d.target), e = r.enemies.find(e => `e${e.id}` === d.target), o = pl ?? b.lootNear(60).find(l => l.id === d.target) ?? (e && { x: e.x, z: e.z, name: e.def.name }), t = o ? null : this.player(d.target); if (!o && !t) return 'Не знаю, где это.'; b.order = t ? { k: 'follow', id: t.id } : { k: 'goto', x: o!.x, z: o!.z, name: o!.name }; return ''; }
+    if (d.act === 'goto') {
+      const t = this.player(d.target); if (t) { b.order = { k: 'follow', id: t.id }; return ''; }
+      const pl = KLOD_PLACES.find(o => o.id === d.target), all = sights(r, p, b), o: { x: number; z: number; name: string; r?: number } | undefined = all.find(s => s.id === d.target) ?? (pl && { ...pl, r: 2 }) ?? DRIVE_PLACES.find(o => o.id === d.target) ?? findSight(d.target ?? '', p, all) ?? undefined;
+      if (!o) return 'Не понял, куда именно. Наведите прицел на место и скажите «иди туда».'; b.order = { k: 'goto', x: o.x, z: o.z, name: o.name, r: o.r ?? 3, by: p.id, far: -1, t: 0 }; return '';
+    }
     if (d.act === 'cancel') { this.plan = null; return ''; }
     if (d.act === 'plan') return this.design(p, String(d.target), (Object.hasOwn(MATS, d.item ?? '') ? d.item : 'metal') as Mat);
     if (d.act === 'build') { const q = this.plan; if (!q) return 'Сначала покажу план.'; if (r.base.raid) return 'Во время налёта не строю.'; if (!inZone(p.s.x, p.s.z, 12)) return 'Подойдите к базе — не строить же мне без свидетелей.'; const no = r.base.build(p, q.list); if (no) return `Не выходит. ${no}.`; this.plan = null; return ''; }

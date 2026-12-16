@@ -13,6 +13,7 @@ export interface Ride {
   pose: 'walk' | 'climb' | 'stand' | 'crawl'; pose2?: 'walk' | 'climb' | 'stand' | 'drop'
   /** куда смотреть, если не по ходу движения (рад, как facing персонажа) */
   face?: number
+  /** без затемнения: всё на одном месте, просто долго лезем */ open?: boolean
   label: string
 }
 export const RIDES: Record<string, Ride> = {

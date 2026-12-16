@@ -14,13 +14,14 @@ export class Volna {
   use(p: Player, it: Interactable): string {
     const f = this.f;
     if (it.id === 'volna_gen' && !f.volna_can) return 'Бак сухой. Солярка есть в брошенной машине к юго-востоку от вышки';
-    if (it.id === 'volna_ladder') { this.m.travel(p, it); return ''; }
+    if (it.id === 'volna_ladder' || it.id === 'volna_down') { this.m.travel(p, it); return ''; }
     p.use = { id: it.id, t: 0, hold: it.hold, how: it.name }; return '';
   }
   complete(p: Player, id: string) {
     const f = this.f;
     if (id === 'volna_fuel' && !f.volna_can) { this.m.say(p.name, 'Полная канистра. Пахнет старым миром.'); this.set('volna_can'); }
     if (id === 'volna_gen' && !f.volna_power) { f.volna_asked = true; this.m.say('Кривой Лёня', 'Заревел! Родной мой! Так… всё, услышали. К мешкам, быстро!'); this.set('volna_power'); this.start(); }
+    if (id === 'volna_bulb') this.lamp(p);
     if (id === 'volna_bed') this.m.say(p.name, 'Сложенный плед, кружка с присохшим чаем. На стене карандашом по дням: четырнадцать чёрточек и стрелка на север.');
   }
   private start() { this.t = 0; this.wave = 0; }
@@ -44,8 +45,8 @@ export class Volna {
     if (this.r.enemies.some(e => e.tag === TAG && e.state !== ES.Dead)) return;
     this.t = -1; this.r.giveXp(200, 'Вышка отбита'); this.m.say('Кривой Лёня', 'Тихо… Тихо! Вы их всех! Заходите, я разбираю баррикаду.'); this.set('volna_open'); setVolna(true);
   }
-  /** Наверху мачты: первый раз — смена лампы */
-  top(p: Player) {
+  /** Наверху мачты: старую лампу — вон, новую — в гнездо */
+  private lamp(p: Player) {
     if (this.f.volna_air) return;
     this.r.giveXp(100, 'Передатчик «Волны»'); this.m.say(p.name, 'Лампа встала на место. Отсюда видно и Брод, и Холмы, и купол далеко на юге.'); this.m.say('Кривой Лёня', 'Говорит Волна Пустоши! Слышите меня, Элеватор? Гора? Кто-нибудь?.. Есть! Есть сигнал!'); this.set('volna_air');
   }
