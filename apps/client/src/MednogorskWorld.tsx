@@ -19,7 +19,7 @@ import {
   L10_ENDINGS, L10_TAPE_SLOTS, OKO_BUNKER_POS, OKO_FREQ, OKO_INIT_AZ, OKO_INIT_EL, OKO_POS,
   OKO_WINCH_AZ_POS, OKO_WINCH_EL_POS, PUNCHCARDS, STRELA_PYLONS, STRELA_SPLINE, STRELA_STATIONS,
   VITYAZ_PROOFS, VITYAZ_ROUTE, VOLNA_TOWER_POS, punchcardById, strelaScheduleAt,
-  type L10FinaleChoice, type MsgMednogorsk, type OkoReplyKind, type StrelaMural, type StrelaOwner,
+  type L10FinaleChoice, type MsgMednogorsk, type OkoReplyKind, type StrelaMural, type StrelaOwner, type VityazOutcome,
 } from '../../../packages/shared/src/legends/mednogorsk.ts';
 import { net } from './net';
 import { pbr } from './pbr';
@@ -691,6 +691,136 @@ function StrelaPanel({ s, send }: StrelaProps) {
   );
 }
 
+type Send = (msg: Record<string, unknown>) => void;
+/** Общая рамка окна: заголовок, содержимое, строка снизу и «Закрыть» */
+function Plain({ title, sub, foot, close, children }: { title: string; sub?: string; foot?: React.ReactNode; close: () => void; children: React.ReactNode }) {
+  return (
+    <div className="hackwrap">
+      <div className="legbox plain">
+        <div className="leghead"><b>{title}</b><span>{sub}</span></div>
+        <div className="legbody">{children}</div>
+        <div className="legfoot"><span>{foot}</span><button className="pbtn" onClick={close}>Закрыть · Esc</button></div>
+      </div>
+    </div>
+  );
+}
+const Meter = ({ name, v, bad, good }: { name: string; v: number; bad?: boolean; good?: boolean }) => <div className="dishsig"><span>{name}</span><div className="pwrbar"><b style={barStyle(v, bad ? '#ff5538' : good ? '#58ff8a' : 'var(--amber)')} /></div><strong>{Math.round(v)}%</strong></div>;
+
+/** Пеленгатор: замер с двух точек, стрелки на компасе */
+function FinderPanel({ s: { readings, tri }, send }: { s: MsgMednogorsk['l02']; send: Send }) {
+  return (
+    <Plain title="ПЕЛЕНГАТОР «ПУЛЬС-3»" sub={OKO_FREQ} foot={`Замеров: ${readings.length}, между точками ${Math.round(tri.maxBaseline)} м`} close={() => send({ do: 'l02_close' })}>
+      <p className="lead">Снимите пеленг здесь, отойдите подальше и снимите ещё раз. Источник там, где линии пересекутся. Вдвоём точки должны быть в 150 м друг от друга, одному хватит 90 м.</p>
+      <div className="dfrow">
+        <svg width={132} height={132} viewBox="0 0 104 104">
+          <circle cx={52} cy={52} r={44} fill="none" stroke="var(--a45)" /><text x={52} y={17} fill="currentColor" fontSize={10} textAnchor="middle">С</text>
+          {readings.map(r => { const a = r.bearingDeg * Math.PI / 180; return <line key={r.id} x1={52} y1={52} x2={52 + Math.sin(a) * 42} y2={52 - Math.cos(a) * 42} stroke="#59ff88" strokeWidth={2} />; })}
+          <circle cx={52} cy={52} r={3} fill="currentColor" />
+        </svg>
+        <div>
+          <div className="legnote" style={{ marginTop: 0 }}>{tri.hint}</div>
+          {readings.slice(-3).map(r => <div key={r.id} className="plainrow"><div><b>{r.byName}</b></div><span>{Math.round(r.bearingDeg)}°, точность ±{r.noiseDeg}°</span></div>)}
+        </div>
+      </div>
+      <div className="strrow" style={{ marginTop: 14 }}><button className="pbtn main" onClick={() => send({ do: 'l02_df_measure' })}>Снять пеленг</button>{readings.length > 0 && <button className="pbtn" onClick={() => send({ do: 'l02_df_clear' })}>Начать заново</button>}</div>
+    </Plain>
+  );
+}
+
+/** L09: прикрытие на «Колесе» — что сделать, как успокоить рейдеров, и дневник Сыча на отдельной вкладке */
+function CoverPanel({ s, send }: { s: MsgMednogorsk['l09']; send: Send }) {
+  const [tab, setTab] = useState<'job' | 'diary'>('job'), act = (kind: string) => send({ do: 'l09_camp_action', kind }), hot = s.suspicion >= 70, half = { A: 'верхняя половина', B: 'нижняя половина', both: 'обе половины' }[s.diaryHalf], inside = s.active && !s.blown;
+  const diary = s.diaryPages.map(pg => <div key={pg.id} className="diarypage"><b>{pg.title}</b><p>{pg.body}</p></div>);
+  return (
+    <Plain title="БАЗА «КОЛЕСО»" sub={s.completed ? 'дело закрыто' : s.blown ? 'вас раскрыли' : s.hasDisguise ? 'вы — курьер Сыч' : 'без маскировки'} foot={s.diaryHalf === 'both' ? 'Ответы на проверки ищите в дневнике' : `У вас ${half} дневника, вторая у напарника. Подсказывайте друг другу`} close={() => send({ do: 'l09_close' })}>
+      <Meter name="Подозрение" v={s.suspicion} bad={hot} />
+      {s.activeCheck ? <>
+        <p className="lead"><b>{s.activeCheck.asker}:</b> {s.activeCheck.question}</p>
+        {s.activeCheck.options.map((o, i) => <button key={i} className="pbtn answer" onClick={() => send({ do: 'l09_answer_check', choice: i })}>{o}</button>)}
+        <div className="legnote">{s.diaryHalf === 'both' || s.diaryHalf === s.activeCheck.diaryHalf ? 'Ответ есть в дневнике ниже. Ошибётесь — подозрение вырастет.' : 'Ответ в половине дневника у напарника. Спросите его.'}</div>
+        <h4>Дневник Сыча</h4>{diary}
+      </> : <>
+        <div className="plaintabs"><button className={tab === 'job' ? 'on' : ''} onClick={() => setTab('job')}>Что делать</button><button className={tab === 'diary' ? 'on' : ''} onClick={() => setTab('diary')}>Дневник Сыча</button></div>
+        {tab === 'diary' ? (diary.length ? diary : <p className="lead">Дневника нет. Он был у курьера Сыча.</p>) : <>
+          <p className="lead">{s.completed ? 'Вы ушли с «Колеса». Возвращаться в маске Сыча больше незачем.' : s.blown ? 'Маска не помогла, лагерь поднял тревогу. Отбивайтесь и уходите.' : !s.hasDisguise ? 'В своей одежде туда не пустят. Найдите курьера Сыча: на нём куртка, маска и дневник.' : !s.gateOpened ? `У ворот спросят пароль. Напишите его в чат: «${L09_GATE_PASS}».` : 'Вы внутри. Сделайте, что нужно, и уходите, пока подозрение ниже 70%.'}</p>
+          {s.hasDisguise && !s.completed && <LegRow name={s.wearingMask ? 'Маска надета' : 'Маска снята'} note="Без маски вас узнают" label={s.wearingMask ? 'Снять' : 'Надеть'} go={() => send({ do: 'l09_toggle_mask' })} />}
+          {s.gateOpened && <><h4>Дела на базе</h4>
+            {([['Общак Короля', 'Под троном. Нужен Взлом 60 или ключ', s.stashLooted ? 'забрали' : ''], ['Пленные', 'В клетках', `${s.prisonersFreed} из ${L09_PRISONERS_TOTAL}`], ['Поэт Жгут', 'Поговорите с ним и уведите', s.zhgutEscorted ? 'ушёл с вами' : s.zhgutTalked ? 'согласен' : ''], ['Топливо в гараже', 'Песок в цистернах', s.fuelSabotaged ? 'испорчено' : '']] as const).map(([n, t, d]) => <div key={n} className="plainrow"><div><b>{n}</b><small>{t}</small></div><span>{d || 'не сделано'}</span></div>)}</>}
+          {inside && <><h4>Успокоить рейдеров</h4>
+            <LegRow name="Выпить с ними" note="Подозрение −12" label="Выпить" go={() => act('drink')} />
+            <LegRow name="Поддержать драку на ринге" note="Подозрение −18" label="Поддержать" go={() => act('pit')} />
+            <LegRow name="Обругать Орден" note="Подозрение −10" label="Обругать" go={() => act('curse_order')} />
+            <LegRow name="Ответить на проверку" note="Верный ответ −15, ошибка +25" label="Пусть спросят" go={() => send({ do: 'l09_trigger_check' })} /></>}
+          {s.active && !s.completed && <><h4>Уйти</h4><LegRow name="Уйти с базы" note={hot || s.blown ? 'За вами поедет погоня. Вернуться уже не выйдет' : 'Уйдёте тихо. Вернуться уже не выйдет'} label="Уйти" go={() => send({ do: 'l09_escape' })} /></>}
+        </>}
+      </>}
+    </Plain>
+  );
+}
+
+const VITYAZ_ENDS: [VityazOutcome, string, string, string][] = [
+  ['guard_izdelie', 'Да. Охраняй Изделие', '«Витязь» останется на посту у города', 'Оставить'],
+  ['join_gang', 'Нет, ещё нет. Иди с нами', 'Вы получите силовую броню «Витязь»', 'Позвать'],
+  ['sold_order', 'Продать Ордену', 'Орден заплатит каждому 2000 крышек', 'Продать'],
+];
+/** L05: «Витязь» — пароль, патруль, три доказательства, решение */
+function VityazPanel({ s, send }: { s: MsgMednogorsk['l05']; send: Send }) {
+  const [text, setText] = useState(''), say = () => { if (text.trim()) { send({ do: 'l05_pass', text }); setText(''); } }, left = 3 - s.proofsShown.length, end = VITYAZ_ENDS.find(e => e[0] === s.outcome);
+  return (
+    <Plain title="«ВИТЯЗЬ», ПОСТ-14" sub={{ idle: 'ждёт', challenge: 'требует отзыв', patrol: `патруль, точка ${s.waypoint + 1} из ${VITYAZ_ROUTE.length}`, izdelie: 'дошёл до Изделия', done: 'смена окончена', hostile: 'считает вас врагами' }[s.stage]} foot={s.innocentsKilled ? `Погибло мирных: ${s.innocentsKilled}` : 'Мирные целы'} close={() => send({ do: 'l05_close' })}>
+      {s.stage === 'challenge' && <>
+        <p className="lead">{s.currentChallenge}</p>
+        <form className="dfrow" onSubmit={e => { e.preventDefault(); say(); }}><input className="plaininput" autoFocus value={text} onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.code !== 'Escape') e.stopPropagation(); }} placeholder="Довоенный отзыв" /><button className="pbtn main" style={{ margin: 0 }} disabled={!text.trim()}>Ответить</button></form>
+        <div className={`legnote${s.triesLeft <= 1 ? ' bad' : ''}`}>Осталось попыток: {s.triesLeft}. {s.cluesFound.length ? 'Отзыв есть в записях, которые вы нашли: они в браслете, в делах.' : 'Отзыв записан где-то рядом с маршрутом. Окно можно закрыть и поискать.'}</div>
+      </>}
+      {s.stage === 'patrol' && <>
+        <p className="lead">Броня идёт по шоссе сама и стреляет в тех, кого не узнаёт. Идите впереди и уводите людей с дороги.</p>
+        {s.activeEncounter ? <LegRow name={s.activeEncounter.name} note={s.activeEncounter.desc} label="Увести с дороги" go={() => send({ do: 'l05_clear_encounter', id: s.activeEncounter!.id })} /> : <div className="legnote">Дорога впереди пуста.</div>}
+      </>}
+      {s.stage === 'izdelie' && left > 0 && <>
+        <p className="lead">«Город на месте?» Покажите броне, что война кончилась. Осталось доказательств: {left}.</p>
+        {VITYAZ_PROOFS.map(pr => { const [, n, w] = pr.name.match(/^(.*?) \((.*)\)$/) ?? [0, pr.name, '']; return <LegRow key={pr.id} name={n as string} note={(w as string).replace(/ ?L\d\d/, '')} label="Показать" done={s.proofsShown.includes(pr.id)} go={() => send({ do: 'l05_show_proof', proofId: pr.id })} />; })}
+      </>}
+      {s.stage === 'izdelie' && left <= 0 && <>
+        <p className="lead">Броня поверила, что война кончилась. Теперь она спрашивает, свободна ли смена. Решение одно и навсегда.</p>
+        {VITYAZ_ENDS.map(([id, n, t, b]) => <LegRow key={id} name={n} note={t} label={b} go={() => send({ do: 'l05_decide', outcome: id })} />)}
+      </>}
+      {s.stage === 'done' && <p className="lead">{end ? `${end[1]}. ${end[2]}.` : 'От «Витязя» остались обломки.'}</p>}
+      {s.stage === 'hostile' && <div className="legnote bad">Отзыв неверный. «Витязь» открыл огонь.</div>}
+      {s.stage === 'idle' && <p className="lead">Подойдите к броне вплотную, и она спросит отзыв.</p>}
+    </Plain>
+  );
+}
+
+const FINALES: [L10FinaleChoice, string, string][] = [['zotov', 'Голос Зотова', 'Долина узнает его имя'], ['own_word', 'Своё слово', 'Прозвучит то, что вы напишете'], ['silence', 'Тишина', 'Каждый решит сам, что слышал']];
+/** L10: пульт «Волны» — плёнки, чем закончить, эфир */
+function VolnaPanel({ s, send }: { s: MsgMednogorsk['l10']; send: Send }) {
+  const [speech, setSpeech] = useState(s.customSpeech ?? ''), found = VOICE_TAPES.filter(t => net.legends.tapes.found.includes(t.id)), picked = s.slots.filter(Boolean).length;
+  const own = (v: string) => { setSpeech(v); net.legendsCmd({ do: 'l10_finale', finale: 'own_word', speech: v }); };
+  return (
+    <Plain title="РАДИОВЫШКА «ВОЛНА»" sub={s.live ? 'в эфире' : s.ending ? 'эфир прошёл' : 'готовим передачу'} foot={`Найдено плёнок: ${found.length}`} close={() => send({ do: 'l10_close' })}>
+      {s.live ? <>
+        <p className="lead">{s.jammersActive > 0 ? 'Свидетели глушат передачу. Сбейте глушители, пока вышка цела.' : 'Вас слышит вся долина. Держите вышку до конца передачи.'}</p>
+        <Meter name="Передача" v={s.progressPct} good /><Meter name="Вышка" v={s.towerHp} bad={s.towerHp < 40} />
+        {s.jammersActive > 0 && <LegRow name="Глушители Свидетелей" note={`Работает: ${s.jammersActive}`} label="Сбить" go={() => send({ do: 'l10_clear_jammer' })} />}
+        {s.reactions.length > 0 && <h4>Что говорят в долине</h4>}
+        {[...s.reactions].reverse().map((r, i) => <div key={i} className="diarypage"><b>{r.place}, {r.who}</b><p>{r.text}</p></div>)}
+      </> : s.ending ? <>
+        <h4>{L10_ENDINGS[s.ending].title}</h4><p className="lead">{L10_ENDINGS[s.ending].epilogue}</p>{s.customSpeech && <div className="legnote">«{s.customSpeech}»</div>}
+      </> : <>
+        {!found.length ? <p className="lead">Плёнок пока нет. Ищите «Голоса Медногорска» по долине: браслет покажет ближайшую.</p> : <p className="lead">Выберите до {L10_TAPE_SLOTS} плёнок и решите, чем закончить. Потом включайте.</p>}
+        {!s.ready && s.missing.length > 0 && <div className="legnote" style={{ marginBottom: 12 }}>Чтобы передачу услышали все, сначала: {s.missing.map(m => m[0].toLowerCase() + m.slice(1)).join('; ')}.</div>}
+        {found.length > 0 && <><h4>Что прозвучит</h4>
+          {s.slots.map((tid, i) => <div key={i} className="plainrow tape"><b>{i + 1}.</b><select className="plaininput" value={tid ?? ''} onChange={e => send({ do: 'l10_slot', slot: i, tapeId: e.target.value || null })}><option value="">пусто</option>{found.filter(t => t.id === tid || !s.slots.includes(t.id)).map(t => <option key={t.id} value={t.id}>{t.title} ({t.who})</option>)}</select></div>)}
+          <h4>Чем закончить</h4>
+          {FINALES.map(([id, n, t]) => <label key={id} className="plainrow pick"><input type="radio" name="finale" checked={s.finale === id} onChange={() => send({ do: 'l10_finale', finale: id, speech })} /><div><b>{n}</b><small>{t}</small></div></label>)}
+          {s.finale === 'own_word' && <input className="plaininput" value={speech} onChange={e => own(e.target.value)} onKeyDown={e => { if (e.code !== 'Escape') e.stopPropagation(); }} placeholder="Ваши слова для всей долины" />}
+          <button className="pbtn main" style={{ marginTop: 14 }} disabled={!picked} onClick={() => send({ do: 'l10_start' })}>{picked ? 'Включить передачу' : 'Сначала выберите плёнку'}</button></>}
+      </>}
+    </Plain>
+  );
+}
+
 export function MednogorskHud({
   state: propState,
   onCmd,
@@ -699,8 +829,6 @@ export function MednogorskHud({
   onCmd?: (msg: Record<string, unknown>) => void;
 }) {
   const st = useMednogorskState(propState);
-  const [passInput, setPassInput] = useState('');
-  const [l10Speech, setL10Speech] = useState('');
 
   const send = (msg: Record<string, unknown>) => {
     sfx('ui');
@@ -727,252 +855,23 @@ export function MednogorskHud({
 
   if (!st) return null;
 
-  // — 1. L02: Пеленгатор (91,7 МГц) и двух-осевое наведение тарелки «Око» —
-  if (st.l02.openPanel === 'df') {
-    const { readings, tri } = st.l02;
-    return (
-      <div className="hackwrap">
-        <div className="legbox narrow">
-          <div className="leghead"><b>ПЕЛЕНГАТОР «ПУЛЬС-3» · {OKO_FREQ}</b><span>ПОСЛЕДНИЙ СЕАНС ЗОТОВА</span></div>
-          <p className="legsub">Снимайте пеленги с двух точек (дуэт ≥ 150 м, соло ≥ 90 м). Каждый новый замер уменьшает шум.</p>
-          <div style={{ display: 'flex', gap: 14, alignItems: 'center', marginBottom: 10 }}>
-            <svg width={104} height={104} viewBox="0 0 104 104" style={{ border: '1px solid var(--amber)', background: 'rgba(0,0,0,0.5)', flex: 'none' }}>
-              <circle cx={52} cy={52} r={44} fill="none" stroke="rgba(255,196,80,0.3)" />
-              <text x={52} y={13} fill="#ffc450" fontSize={10} textAnchor="middle">С</text>
-              {readings.map(r => {
-                const rad = (r.bearingDeg * Math.PI) / 180;
-                return <line key={r.id} x1={52} y1={52} x2={52 + Math.sin(rad) * 42} y2={52 - Math.cos(rad) * 42} stroke="#59ff88" strokeWidth={2} />;
-              })}
-              <circle cx={52} cy={52} r={3} fill="#ffc450" />
-            </svg>
-            <div style={{ flex: 1, fontSize: 13 }}>
-              <div className={tri.ok ? 'legnote' : 'legsub'}>{tri.hint}</div>
-              <div>Замеров: {readings.length} · База: {tri.maxBaseline} м</div>
-              {readings.slice(-3).map(r => (
-                <div key={r.id} style={{ opacity: 0.85 }}>{r.byName}: {r.bearingDeg}° (±{r.noiseDeg}°) из ({r.x}, {r.z})</div>
-              ))}
-            </div>
-          </div>
-          <div className="legfoot">
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button className="pbtn" onClick={() => send({ do: 'l02_df_measure' })}>СНЯТЬ ПЕЛЕНГ</button>
-              <button className="pbtn" onClick={() => send({ do: 'l02_df_clear' })}>СБРОС</button>
-            </div>
-            <button className="pbtn" onClick={() => send({ do: 'l02_close' })}>ЗАКРЫТЬ · ESC</button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
+  // — 1. L02: пеленгатор (91,7 МГц) и наведение тарелки «Око» —
+  if (st.l02.openPanel === 'df') return <FinderPanel s={st.l02} send={send} />;
   if (st.l02.openPanel === 'dish') return <DishPanel s={st.l02} send={send} />;
 
   // — 2. L08: Сборщик перфокарт Алтына + Первый урок —
   if (st.l08.openPanel) return <AltynPanel s={st.l08} send={send} />;
 
-  // — 3. L09: Прикрытие на «Колесе» и порванный дневник Сыча —
-  if (st.l09.openPanel) {
-    const s = st.l09;
-    return (
-      <div className="hackwrap">
-        <div className="legbox">
-          <div className="leghead">
-            <b>ПРИКРЫТИЕ «СЫЧ» · БАЗА «КОЛЕСО»</b>
-            <span style={{ color: s.suspicion >= 70 ? '#ff6a4a' : 'var(--amber)' }}>ПОДОЗРЕНИЕ {s.suspicion}/100 {s.blown ? '· ПРОВАЛ!' : ''}</span>
-          </div>
-          <div className="pwrbar"><b style={barStyle(s.suspicion, s.suspicion >= 70 ? '#ff5538' : '#e2b838')} /></div>
-          <div className="legbody split">
-            <div className="legcol">
-              <div className="legtitle">ЦЕЛИ ВНУТРИ И ПРИКРЫТИЕ</div>
-              <div className="legsub">
-                Маска: <b>{s.wearingMask ? 'НАДЕТА' : 'СНЯТА!'}</b> · Ворота: <b>{s.gateOpened ? 'ОТКРЫТЫ' : `пароль «${L09_GATE_PASS}»`}</b>
-              </div>
-              <div className="legsub">
-                Общак: {s.stashLooted ? '✓' : '—'} · Пленные: {s.prisonersFreed}/{L09_PRISONERS_TOTAL} · Жгут: {s.zhgutEscorted ? '✓' : '—'} · Топливо: {s.fuelSabotaged ? '✓' : '—'}
-              </div>
-              {s.activeCheck ? (
-                <div className="legacts">
-                  <div className="legmanual"><b>{s.activeCheck.asker}:</b> {s.activeCheck.question} <i>(ответ в половине {s.activeCheck.diaryHalf}!)</i></div>
-                  {s.activeCheck.options.map((o, i) => (
-                    <button key={i} className="pbtn" onClick={() => send({ do: 'l09_answer_check', choice: i })}>[{i + 1}] {o}</button>
-                  ))}
-                </div>
-              ) : (
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                  <button className="pbtn" onClick={() => send({ do: 'l09_toggle_mask' })}>МАСКА</button>
-                  <button className="pbtn" onClick={() => send({ do: 'l09_camp_action', kind: 'drink' })}>ВЫПИТЬ −12</button>
-                  <button className="pbtn" onClick={() => send({ do: 'l09_camp_action', kind: 'pit' })}>РИНГ −18</button>
-                  <button className="pbtn" onClick={() => send({ do: 'l09_camp_action', kind: 'curse_order' })}>РУГАТЬ ОРДЕН −10</button>
-                  <button className="pbtn" onClick={() => send({ do: 'l09_trigger_check' })}>ПРОВЕРКА РЕЙДЕРА</button>
-                  <button className="pbtn" onClick={() => send({ do: 'l09_escape' })}>УЙТИ С БАЗЫ</button>
-                </div>
-              )}
-            </div>
-            <div className="legcol">
-              <div className="legtitle">ПОРВАННЫЙ ДНЕВНИК СЫЧА · ВАША ПОЛОВИНА: {s.diaryHalf === 'both' ? 'А + Б (СОЛО)' : s.diaryHalf}</div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 205, overflowY: 'auto' }}>
-                {s.diaryPages.map(pg => (
-                  <div key={pg.id} className="legmanual" style={{ padding: '7px 10px', fontSize: 12 }}>
-                    <b>{pg.title}</b><div>{pg.body}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-          <div className="legfoot">
-            <span>Подсказывайте напарнику по рации — половины дневника разные!</span>
-            <button className="pbtn" onClick={() => send({ do: 'l09_close' })}>ЗАКРЫТЬ · ESC</button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // — 4. L05: Последний патруль «Витязя» (Пост-14) и пароль —
-  if (st.l05.openPanel) {
-    const s = st.l05;
-    return (
-      <div className="hackwrap">
-        <div className="legbox narrow">
-          <div className="leghead">
-            <b>ПОСТ-14 · СИЛОВАЯ БРОНЯ «ВИТЯЗЬ»</b>
-            <span>МАРШРУТ {s.waypoint + 1}/{VITYAZ_ROUTE.length} · НЕВИННЫХ ПОТЕРЬ: {s.innocentsKilled}</span>
-          </div>
-          {s.stage === 'challenge' && (
-            <div className="legacts">
-              <div className="legmanual">{s.currentChallenge}</div>
-              <div className="legsub">Попыток осталось: {s.triesLeft}/3. Можно ответить в общий чат (засчитывается ближайшему к броне!) или здесь:</div>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <input style={inputStyle} value={passInput} onChange={e => setPassInput(e.target.value)} placeholder="Введите довоенный отзыв…" />
-                <button className="pbtn" onClick={() => { send({ do: 'l05_pass', text: passInput }); setPassInput(''); }}>НАЗВАТЬ</button>
-              </div>
-            </div>
-          )}
-          {s.stage === 'patrol' && (
-            <div className="legacts">
-              <p className="legsub">«Витязь» идёт по шоссе сам. Расчищайте дорогу впереди, чтобы он не расстрелял мирных!</p>
-              {s.activeEncounter ? (
-                <div className="legnote bad">
-                  <b>В ОПАСНОСТИ: {s.activeEncounter.name}</b> — {s.activeEncounter.desc}
-                  <div style={{ marginTop: 6 }}>
-                    <button className="pbtn" onClick={() => send({ do: 'l05_clear_encounter', id: s.activeEncounter!.id })}>УВЕСТИ МИРНЫХ С ПУТИ</button>
-                  </div>
-                </div>
-              ) : (
-                <div className="legnote">Путь перед патрулём чист. Сопровождайте «Витязь» к Изделию…</div>
-              )}
-            </div>
-          )}
-          {s.stage === 'izdelie' && (
-            <div className="legacts">
-              <div className="legmanual">«Город на месте?» — Предъявите 3 доказательства окончания войны ({s.proofsShown.length}/3):</div>
-              {VITYAZ_PROOFS.map(pr => (
-                <button key={pr.id} className="pbtn" disabled={s.proofsShown.includes(pr.id)} onClick={() => send({ do: 'l05_show_proof', proofId: pr.id })}>
-                  {s.proofsShown.includes(pr.id) ? '✓ ' : 'Предъявить: '}{pr.name}
-                </button>
-              ))}
-              {s.proofsShown.length >= 3 && (
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
-                  <button className="pbtn" onClick={() => send({ do: 'l05_decide', outcome: 'guard_izdelie' })}>«ДА» — ОХРАНЯТЬ ИЗДЕЛИЕ</button>
-                  <button className="pbtn" onClick={() => send({ do: 'l05_decide', outcome: 'join_gang' })}>«НЕТ, ЕЩЁ НЕТ» — БРОНЯ «ВИТЯЗЬ» БАНДЕ</button>
-                  <button className="pbtn" onClick={() => send({ do: 'l05_decide', outcome: 'sold_order' })}>ПРОДАТЬ ОРДЕНУ · 2000 КРЫШЕК</button>
-                </div>
-              )}
-            </div>
-          )}
-          {s.stage === 'done' && <div className="legnote">Смена Пост-14 завершена ({s.outcome}). Невинных потерь: {s.innocentsKilled}.</div>}
-          <div className="legfoot">
-            <span>Паролей открыто: {s.passwordsSolved}/3 · Найдено записей: {s.cluesFound.length}/3</span>
-            <button className="pbtn" onClick={() => send({ do: 'l05_close' })}>ЗАКРЫТЬ · ESC</button>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  // — 3. L09: прикрытие на «Колесе»; 4. L05: последний патруль «Витязя» —
+  if (st.l09.openPanel) return <CoverPanel s={st.l09} send={send} />;
+  if (st.l05.openPanel) return <VityazPanel s={st.l05} send={send} />;
 
   // — 5. L07: Монорельс «Стрела» —
   if (st.l07.openPanel === 'pylon') return <PylonPanel s={st.l07} send={send} />;
   if (st.l07.openPanel === 'ride' || st.l07.openPanel === 'schedule') return <StrelaPanel s={st.l07} send={send} />;
 
-  // — 6. L10: Пульт финального эфира «Помнящие» —
-  if (st.l10.openPanel) {
-    const s = st.l10;
-    const foundTapes = VOICE_TAPES.filter(t => net.legends.tapes.found.includes(t.id));
-    return (
-      <div className="hackwrap">
-        <div className="legbox">
-          <div className="leghead">
-            <b>РАДИОВЫШКА «ВОЛНА»</b>
-            <span>{s.live ? `В ЭФИРЕ ${s.progressPct}% · ВЫШКА ${s.towerHp}%` : s.ending ? L10_ENDINGS[s.ending].title.toUpperCase() : 'ГОТОВИМ ПЕРЕДАЧУ'}</span>
-          </div>
-          {s.live ? (
-            <div className="legacts">
-              <div className="pwrbar"><b style={barStyle(s.progressPct, '#58ff8a')} /></div>
-              <div className="legsub">Целостность вышки: {s.towerHp}% · Глушителей Свидетелей: {s.jammersActive}</div>
-              {s.jammersActive > 0 && (
-                <button className="pbtn" onClick={() => send({ do: 'l10_clear_jammer' })}>СБИТЬ ГЛУШИТЕЛЬ СВИДЕТЕЛЕЙ ({s.jammersActive})</button>
-              )}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 165, overflowY: 'auto' }}>
-                {s.reactions.map((r, i) => (
-                  <div key={i} className="legnote"><b>{r.place} · {r.who}:</b> {r.text}</div>
-                ))}
-              </div>
-            </div>
-          ) : s.ending ? (
-            <div className="legmanual">
-              <b>{L10_ENDINGS[s.ending].title}</b>
-              <p>{L10_ENDINGS[s.ending].epilogue}</p>
-              {s.customSpeech && <p><i>«{s.customSpeech}»</i></p>}
-            </div>
-          ) : (
-            <div className="legacts">
-              {!s.ready && <div className="legnote">{foundTapes.length ? '' : 'Плёнок пока нет: ищите «Голоса Медногорска» по долине, браслет покажет ближайшую. '}Чтобы передачу услышали все, сначала стоит: {s.missing.map(m => m[0].toLowerCase() + m.slice(1)).join('; ')}.</div>}
-              <div className="legtitle">Что прозвучит: до {L10_TAPE_SLOTS} плёнок</div>
-              <div className="pwrgrid">
-                {s.slots.map((tid, idx) => {
-                  const t = VOICE_TAPES.find(x => x.id === tid);
-                  return (
-                    <div key={idx} className="pwrnode on" style={{ cursor: 'default' }}>
-                      <span>{idx + 1}. {t ? t.title : 'пусто'}</span>
-                      <select
-                        style={{ ...inputStyle, fontSize: 12, marginTop: 4 }}
-                        value={tid ?? ''}
-                        onChange={e => send({ do: 'l10_slot', slot: idx, tapeId: e.target.value || null })}
-                      >
-                        <option value="">выбрать плёнку</option>
-                        {foundTapes.map(ft => <option key={ft.id} value={ft.id}>{ft.title} ({ft.who})</option>)}
-                      </select>
-                    </div>
-                  );
-                })}
-              </div>
-              <div className="legtitle" style={{ marginTop: 8 }}>Чем закончить передачу</div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                {(['zotov', 'own_word', 'silence'] as L10FinaleChoice[]).map(f => (
-                  <button key={f} className="pbtn" style={{ outline: s.finale === f ? '2px solid #58ff8a' : 'none' }} onClick={() => send({ do: 'l10_finale', finale: f, speech: l10Speech })}>
-                    {f === 'zotov' ? 'Голос Зотова' : f === 'own_word' ? 'Своё слово' : 'Тишина'}
-                  </button>
-                ))}
-              </div>
-              {s.finale === 'own_word' && (
-                <input
-                  style={inputStyle}
-                  value={l10Speech}
-                  onChange={e => { setL10Speech(e.target.value); send({ do: 'l10_finale', finale: 'own_word', speech: e.target.value }); }}
-                  placeholder="Ваши слова для эпилога Медной Долины…"
-                />
-              )}
-              <button className="pbtn" disabled={!s.slots.some(Boolean)} onClick={() => send({ do: 'l10_start' })}>Включить передачу на всю долину</button>
-            </div>
-          )}
-          <div className="legfoot">
-            <span>Найдено плёнок: {foundTapes.length}</span>
-            <button className="pbtn" onClick={() => send({ do: 'l10_close' })}>ЗАКРЫТЬ · ESC</button>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  // — 6. L10: пульт эфира «Волны» —
+  if (st.l10.openPanel) return <VolnaPanel s={st.l10} send={send} />;
 
   return null;
 }

@@ -795,3 +795,9 @@ body.modal .klodthink { display: none; }
 /* начальный экран: края темнее, чтобы логотип и панели читались поверх гермодвери */
 .lobby::before { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(90deg, rgba(2,5,3,.88) 0%, rgba(2,5,3,.55) 26%, transparent 42%, transparent 64%, rgba(2,5,3,.6) 100%), linear-gradient(180deg, rgba(2,5,3,.6) 0%, transparent 24%); }
 .lobby .logo, .lobby .panel { z-index: 2; }
+/* окна Медногорска: пеленгатор, «Колесо», «Витязь», «Волна» */
+.dfrow { display: flex; gap: 14px; align-items: center; } .dfrow > div { flex: 1; } .dfrow svg { flex: none; border: 1px solid var(--a45); background: rgba(0,0,0,.4); }
+.plain .answer { display: block; width: 100%; margin: 0 0 6px; text-align: left; white-space: normal; } .diarypage { padding: 8px 2px; border-bottom: 1px solid var(--a22); } .diarypage p { margin: 2px 0 0; font-size: 14px; line-height: 1.45; opacity: .85; }
+.plainrow.tape, .plainrow.pick { grid-template-columns: 28px 1fr; } .plainrow.pick { cursor: pointer; } .plainrow.pick input { accent-color: var(--amber); width: 17px; height: 17px; }
+/* начальный экран на узком мониторе: приглашение столбиком, чтобы не закрывать жителя */
+@media (max-width: 1500px) { .lobby .panel.side:has(.invite) { width: 270px; } .lobby .side .invite { flex-direction: column; align-items: center; gap: 12px; } .lobby .side .invite > div { width: 100%; } .lobby .side .url { flex-wrap: wrap; gap: 0; } .lobby .side .url span { line-height: 18px; padding-bottom: 5px; } }

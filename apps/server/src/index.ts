@@ -16,7 +16,8 @@ const rank = (name: string, ip: string) => (/vethernet|wsl|virtual|vmware|vbox|d
 const ips = Object.entries(networkInterfaces()).flatMap(([name, list]) => (list ?? []).filter(i => i.family === 'IPv4' && !i.internal).map(i => ({ ip: i.address, r: rank(name, i.address) }))).sort((a, b) => a.r - b.r).map(i => i.ip);
 WorldRoom.urls = ips.map(ip => `http://${ip}:${port}`);
 
-const transport = new WebSocketTransport();
+// по умолчанию молчащего игрока отключают через 6–9 секунд: на слабом ПК столько длится загрузка места, и посреди игры мелькало «НЕТ СВЯЗИ»
+const transport = new WebSocketTransport({ pingInterval: 4000, pingMaxRetries: 5 });
 const app = transport.getExpressApp();
 serveVoice(app);
 if (existsSync(dist)) app.use(express.static(dist));

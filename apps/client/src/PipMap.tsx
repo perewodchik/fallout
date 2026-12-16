@@ -24,6 +24,9 @@ const VIEWS: Record<Lv, View> = {
 const HIDDEN = [...VOICE_TAPES, ...ZOTOV_JOURNALS].filter(t => t.x !== undefined && levelAt(t.x) === 4).map(t => ({ id: t.id, x: t.x, z: t.z, title: 'title' in t ? t.title : 'Дневник Зотова' }));
 const SKIP = new Set(['bound', 'water']), THICK = new Set(['wall', 'ruin', 'hut', 'rock', 'tyres', 'container', 'hull', 'frame']);
 
+/** Подписи пустоши: без повторов с названиями мест; река — последней, она уступает место городам */
+const BIG = new Set(PLACES.filter(p => !p.id.startsWith('s_')).map(p => p.name.toUpperCase()).concat('РЖАВЫЙ БРОД')), river = (l: [string, number, number]) => +l[0].startsWith('р. ');
+const LABELS = Object.fromEntries(Object.entries(VIEWS).map(([k, v]) => [k, k === '4' ? v.labels.filter(l => !BIG.has(l[0])).sort((a, b) => river(a) - river(b)) : v.labels])) as Record<Lv, View['labels']>;
 export function PipMap() {
   const ref = useRef<HTMLCanvasElement>(null!), box = useRef<HTMLDivElement>(null!);
   const mine = levelAt(net.me.x) as Lv, [lv, setLv] = useState<Lv>(mine), follow = useRef(true);
@@ -54,13 +57,21 @@ export function PipMap() {
         if (o.k < 1.6) { g.globalAlpha = 0.8; for (const h of HOUSES) g.strokeRect(X(h.x - 5), Z(h.z - 5), 10 * o.k, 10 * o.k); }
       }
       // стены и обстановка
-      const on = (b: Box) => levelAt(b.x) === lv && !SKIP.has(b.kind) && b.pid === undefined && X(b.x + b.w) > 0 && X(b.x - b.w) < W && Z(b.z + b.d) > 0 && Z(b.z - b.d) < H;
+      const on = (b: Box) => levelAt(b.x) === lv && b.x > v.x0 - 12 && b.x < v.x1 + 12 && b.z > v.z0 - 12 && b.z < v.z1 + 12 && !SKIP.has(b.kind) && b.pid === undefined && X(b.x + b.w) > 0 && X(b.x - b.w) < W && Z(b.z + b.d) > 0 && Z(b.z - b.d) < H;
       for (const b of WORLD.boxes) { if (!on(b)) continue; const thick = THICK.has(b.kind); if (lv === 4 && !thick && o.k < 1.6) continue; g.globalAlpha = thick ? 0.9 : 0.3; g.fillRect(X(b.x - b.w / 2), Z(b.z - b.d / 2), Math.max(1.2, b.w * o.k), Math.max(1.2, b.d * o.k)); }
       if (lv === 4) { g.globalAlpha = 0.7; for (const p of net.base.pieces.values()) g.fillRect(X(p.x) - 1.5, Z(p.z) - 1.5, 3, 3); }
       const text = (s: string, x: number, z: number, px = 12, a = 0.95) => { g.globalAlpha = a; g.font = `700 ${px}px Iosevka, monospace`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 4; g.strokeStyle = '#020a06'; g.strokeText(s, X(x), Z(z)); g.fillText(s, X(x), Z(z)); g.strokeStyle = col; };
-      for (const [s, x, z] of v.labels) text(s, x, z, lv === 4 ? 11 : Math.max(10, Math.min(14, o.k * 0.8)), lv === 4 ? 0.7 : 0.95);
+      // названия не налезают друг на друга: занято — строкой выше или ниже, негде — вместо слова точка; при приближении появятся все
+      const taken: [number, number, number][] = [], dot = (x: number, z: number) => { g.globalAlpha = 0.8; g.fillRect(X(x) - 2.5, Z(z) - 2.5, 5, 5); };
+      const label = (s: string, x: number, z: number, px: number, a = 0.95) => {
+        g.font = `700 ${px}px Iosevka, monospace`; const w = g.measureText(s).width / 2 + 4, y = [0, -14, 14].find(d => !taken.some(([tx, ty, tw]) => Math.abs(tx - X(x)) < tw + w && Math.abs(ty - Z(z) - d) < 14));
+        if (y === undefined) return false; taken.push([X(x), Z(z) + y, w]); text(s, x, z + y / o.k, px, a); return true;
+      };
+      const brod = lv === 4 && v.labels.find(l => l[0] === 'РЖАВЫЙ БРОД'); if (brod) label(brod[0], brod[1], brod[2], 12);
+      if (lv === 4) for (const p of PLACES) if (!p.id.startsWith('s_') && !label(p.name.toUpperCase(), p.x, p.z, 12)) dot(p.x, p.z);
+      for (const [s, x, z] of LABELS[lv]) if (lv === 4) label(s, x, z, 11, 0.7); else text(s, x, z, Math.max(10, Math.min(14, o.k * 0.8)));
       // малые места подписаны мельче, а издали — только точкой: общий вид карты не превращается в кашу из слов
-      if (lv === 4) for (const p of PLACES) { if (!p.id.startsWith('s_')) text(p.name.toUpperCase(), p.x, p.z, 12); else if (o.k > 0.75) text(p.name, p.x, p.z, 11, 0.75); else { g.globalAlpha = 0.8; g.fillRect(X(p.x) - 2.5, Z(p.z) - 2.5, 5, 5); } }
+      if (lv === 4) for (const p of PLACES) if (p.id.startsWith('s_') && !(o.k > 0.75 && label(p.name, p.x, p.z, 11, 0.75))) dot(p.x, p.z);
       // Алтын-бунтарь с Евсеем отметили ненайденные плёнки и дневники
       if (lv === 4 && net.legends.flags.altyn_persona === 'rebel') for (const t of HIDDEN) { if (net.legends.tapes.found.includes(t.id) || net.legends.tapes.journals.includes(t.id)) continue; g.globalAlpha = 0.9; g.lineWidth = 1.5; g.strokeRect(X(t.x!) - 4, Z(t.z!) - 3, 8, 6); if (o.k > 1.6) text(t.title, t.x!, t.z! + 11 / o.k, 10, 0.8); }
       // тайники, о которых рассказал картограф
@@ -69,7 +80,7 @@ export function PipMap() {
       g.globalAlpha = 0.8; for (const [, x, z] of net.drops) if (levelAt(x) === lv) g.fillRect(X(x) - 2, Z(z) - 2, 4, 4);
       for (const k of net.cars.values()) if (lv === 4) { g.save(); g.translate(X(k.view.x), Z(k.view.z)); g.rotate(-k.view.yaw); g.strokeRect(-3, -5, 6, 10); g.restore(); }
       g.fillStyle = '#ff5a3a'; for (const e of net.enemies.values()) { const w = e.view; if (w.state === ES.Dead || w.aim || levelAt(w.x) !== lv || Math.hypot(w.x - net.me.x, w.z - net.me.z) > 25) continue; g.beginPath(); g.arc(X(w.x), Z(w.z), 3.5, 0, 7); g.fill(); } g.fillStyle = col;
-      const ev = net.quest.ev; if (ev && lv === 4) { text('!', ev.x, ev.z, 18); text(ev.name.toUpperCase(), ev.x, ev.z + 14 / o.k, 10); }
+      const ev = net.quest.ev; if (ev && lv === 4) { text('!', ev.x, ev.z, 18); if (o.k > 0.75) text(ev.name.toUpperCase(), ev.x, ev.z + 14 / o.k, 10); }
       // цели: ромб; за краем экрана — прижат к рамке
       const pulse = 1 + Math.sin(now / 260) * 0.18; g.globalAlpha = 1;
       for (const t of goals(lv)) { const x = Math.max(10, Math.min(W - 10, X(t.x))), z = Math.max(10, Math.min(H - 10, Z(t.z))), s = 7 * pulse; g.beginPath(); g.moveTo(x, z - s); g.lineTo(x + s, z); g.lineTo(x, z + s); g.lineTo(x - s, z); g.closePath(); g.fillStyle = '#020a06'; g.fill(); g.fillStyle = col; g.lineWidth = 2.5; g.stroke(); g.fillRect(x - 1.5, z - 1.5, 3, 3); }
