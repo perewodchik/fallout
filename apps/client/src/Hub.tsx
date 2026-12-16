@@ -1,6 +1,6 @@
 // Окна хаба Ржавый Брод (M5): торговец, доска заказов, верстак. Открываются по E (сервер присылает 'panel'),
 // закрываются Esc или если отойти. Все цены и проверки — на сервере (packages/shared/src/economy.ts), здесь только вид и кнопки.
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { ITEMS, CAT_NAMES, SHOPS, JOBS, SALVAGE, RECIPES, MODS, slotName, gunMods, weaponOf, WEAPONS, WEAPON_IDS, INTERACT, buyPrice, sellPrice, canSellTo, lotSize, hasItems, skillValue, radCurePrice,
   type ItemCat, type Inv } from '@db/shared';
 import { net } from './net';
@@ -8,7 +8,6 @@ import { kb, nativeCode } from './input';
 import { myProfile } from './prog';
 import { NeonPanel, StockPanel } from './baseView';
 import { MirrorPanel } from './Mirror';
-import { useHero } from './hero';
 import { ItemIcon } from './icons';
 import { sfx } from './sfx';
 
@@ -123,79 +122,90 @@ function ShopPanel({ id }: { id: string }) {
   );
 }
 
+/** Что нужно: картинка, название, сколько есть и сколько надо */
+function Needs({ cost, title }: { cost: Inv; title: string }) {
+  const inv = net.inv.items;
+  return <div className="needs"><h4>{title}</h4>{Object.entries(cost).map(([id, n]) => <div key={id} className={(inv[id] ?? 0) >= n ? '' : 'lack'}><ItemIcon id={id} size={26} /><span>{ITEMS[id]?.name ?? id}</span><b>{(inv[id] ?? 0) >= n ? `${n} шт.` : `${inv[id] ?? 0} из ${n}`}</b></div>)}</div>;
+}
+const JOB_KIND: Record<string, string> = { clear: 'зачистка', deliver: 'доставка', fetch: 'сбор', bounty: 'награда за голову' };
+const JOB_ICON: Record<string, string> = { clear: 'pistol10', deliver: 'parcel', fetch: 'fuse', bounty: 'caps' };
+const WINDS = ['на север', 'на северо-восток', 'на восток', 'на юго-восток', 'на юг', 'на юго-запад', 'на запад', 'на северо-запад'];
+/** Куда идти по заказу, от места игрока */
+function jobWhere(def: (typeof JOBS)[number]) {
+  if (def.kind === 'fetch') return 'сдать здесь, у доски';
+  const sp = def.spawn, hermit = INTERACT.find(i => i.id === 'hermit' || i.npc === 'hermit'), [x, z] = sp ? [sp.reduce((s, q) => s + q[1], 0) / sp.length, sp.reduce((s, q) => s + q[2], 0) / sp.length] : hermit ? [hermit.x, hermit.z] : [417, 141];
+  const dx = x - net.me.x, dz = z - net.me.z; return `${Math.round(Math.hypot(dx, dz) / 10) * 10} м ${WINDS[(Math.round(Math.atan2(dx, -dz) / (Math.PI / 4)) + 8) % 8]}`;
+}
+/** Доска заказов: слева — листки, справа — выбранный: что сделать, куда идти, что дадут */
 function BoardPanel() {
-  const jobs = net.quest.jobs ?? [], inv = net.inv.items;
+  const jobs = net.quest.jobs ?? [], inv = net.inv.items, [sel, setSel] = useState('');
+  const state = (id: string) => jobs.find(j => j.id === id)?.state ?? 'open', rank = { active: 0, open: 1, done: 2 } as Record<string, number>, list = [...JOBS].sort((a, b) => rank[state(a.id)] - rank[state(b.id)]);
+  const def = list.find(j => j.id === sel) ?? list[0], st = state(def.id), ready = !def.need || hasItems(inv, def.need);
+  const [text, from] = def.text.split(' — '), act = (a: 'take' | 'turnin') => { net.job(def.id, a); sfx('ui'); };
   return (
-    <div className="panel hub board">
-      <header>ДОСКА ЗАКАЗОВ · РЖАВЫЙ БРОД<span className="tag">награда — каждому в отряде</span></header>
-      <div className="hublist jobs">{JOBS.map(def => {
-        const st = jobs.find(j => j.id === def.id)?.state ?? 'open';
-        return <div key={def.id} className={`job ${st}`}>
-          <div><b>{def.title}</b><span>{def.caps} кр. · {def.xp} ОП</span></div>
-          <p>{def.text}</p>
-          {st === 'open' && <button onClick={() => net.job(def.id, 'take')}>ВЗЯТЬ</button>}
-          {st === 'active' && (def.need
-            ? <button disabled={!hasItems(inv, def.need)} onClick={() => net.job(def.id, 'turnin')}>СДАТЬ: {costText(def.need)} (у вас {Object.entries(def.need).map(([k]) => inv[k] ?? 0).join('/')})</button>
-            : <em>В работе{def.kind === 'deliver' ? ' — посылка у взявшего' : ''}</em>)}
-          {st === 'done' && <em>Выполнено. Новый заказ появится позже</em>}
-        </div>;
-      })}</div>
-      <footer><span className="muted">Заказы общие на отряд. Зачистка засчитывается, когда убит последний.</span><span className="muted"><kbd>Esc</kbd>закрыть</span></footer>
+    <div className="panel hub shop board">
+      <header>ДОСКА ЗАКАЗОВ<span className="purses"><span>Ржавый Брод</span><span>в работе <b>{jobs.filter(j => j.state === 'active').length}</b></span></span></header>
+      <div className="shopcols">
+        <div className="hublist">{list.map(j => { const q = state(j.id); return <div key={j.id} className={`shoprow${j === def ? ' on' : ''}${q === 'done' ? ' poor' : ''}`} onClick={() => setSel(j.id)}>
+          <ItemIcon id={JOB_ICON[j.kind]} size={30} /><span>{j.title.replace(/^[^:]+: /, '').replace(/^./, c => c.toUpperCase())}</span><em>{q === 'active' ? 'в работе' : q === 'done' ? 'сделано' : JOB_KIND[j.kind]}</em><b>{j.caps} кр.</b></div>; })}</div>
+        <div className="shopcard">
+          <div className="shophead"><ItemIcon id={JOB_ICON[def.kind]} size={72} /><div><h3>{def.title.replace(/^[^:]+: /, '').replace(/^./, c => c.toUpperCase())}</h3><span>{JOB_KIND[def.kind]}{from ? ` · просит ${from.replace(/\.$/, '')}` : ''}</span></div></div>
+          <p>{text}</p>
+          {def.need && <Needs cost={def.need} title="Принести" />}
+          <dl><dt>Куда</dt><dd>{jobWhere(def)}</dd><dt>Награда каждому</dt><dd>{def.caps} кр. и {def.xp} опыта</dd></dl>
+          <button className="deal" disabled={st === 'done' || (st === 'active' && (!def.need || !ready))} onClick={() => act(st === 'open' ? 'take' : 'turnin')}>
+            {st === 'open' ? 'Взять заказ' : st === 'done' ? 'Выполнено' : def.need ? (ready ? 'Сдать и получить награду' : 'Ещё не всё собрано') : 'Заказ в работе'}</button>
+          <p className="muted small">{st === 'open' ? 'Место появится на компасе и карте у всего отряда.' : st === 'done' ? 'Новый заказ повесят минут через десять.' : def.kind === 'deliver' ? 'Посылка у того, кто взял заказ.' : def.need ? 'Сдать может любой из отряда.' : 'Засчитается, когда не останется ни одного врага. Возвращаться к доске не нужно.'}</p>
+        </div>
+      </div>
+      <footer><span className="muted">Заказы общие на отряд, награду получает каждый</span><span className="muted"><kbd>Esc</kbd>закрыть</span></footer>
     </div>
   );
 }
 
 type BTab = 'salvage' | 'chem' | 'mods';
+/** Верстак: слева — моды, рецепты или хлам, справа — выбранное: что изменится, что нужно и одна кнопка */
 function BenchPanel() {
-  const [tab, setTab] = useState<BTab>('mods');
+  const [tab, setTab] = useState<BTab>('mods'), [sel, setSel] = useState('');
   const inv = net.inv.items, prof = myProfile(), mods = net.inv.mods ?? {};
   const guns = WEAPON_IDS.filter(w => inv[w]), [pickGun, setGun] = useState(net.vitals.weapon || 'pistol10');
-  const gid = guns.includes(pickGun) ? pickGun : guns[0] ?? 'pistol10', gun = weaponOf(gid, mods), list = gunMods(gid), slots = [...new Set(list.map(m => m.slot))];
-  const skillOk = (s: [string, number]) => skillValue(prof, s[0]) >= s[1];
-  const need = (s: [string, number]) => `${s[0]} ${s[1]} · у вас ${skillValue(prof, s[0])}`;
+  const gid = guns.includes(pickGun) ? pickGun : guns[0] ?? 'pistol10', gun = weaponOf(gid, mods);
+  const skillOk = (s: [string, number]) => skillValue(prof, s[0]) >= s[1], can = (r: { skill: [string, number]; cost: Inv }) => skillOk(r.skill) && hasItems(inv, r.cost);
+  const modList = gunMods(gid), junk = sortIds(Object.keys(inv).filter(k => SALVAGE[k] && inv[k] > 0)), parts = sortIds(Object.keys(inv).filter(k => ITEMS[k]?.cat === 'part' && inv[k] > 0));
+  const ids = tab === 'mods' ? modList.map(m => m.id) : tab === 'chem' ? RECIPES.map(r => r.id) : junk, cur = ids.includes(sel) ? sel : ids[0];
+  const mod = tab === 'mods' ? modList.find(m => m.id === cur) : undefined, rec = tab === 'chem' ? RECIPES.find(r => r.id === cur) : undefined, on = !!mod && mods[mod.slot] === mod.id;
+  const skill = (s: [string, number]) => <dl><dt>Навык «{s[0]}»</dt><dd className={skillOk(s) ? '' : 'bad'}>{s[1] ? `нужно ${s[1]}, у вас ${skillValue(prof, s[0])}` : 'не нужен'}</dd></dl>;
+  const go = (f: () => void) => { f(); sfx('ui'); }, next = mod ? weaponOf(gid, { ...mods, [mod.slot]: on ? undefined : mod.id } as typeof mods) : gun;
+  const stats: [string, number, number, (v: number) => string, 1 | -1][] = [['Урон', gun.dmg, next.dmg, v => v.toFixed(1), 1], ['Магазин', gun.mag, next.mag, v => `${v}`, 1], ['Разброс', gun.spread, next.spread, v => `${(v * 1000).toFixed(0)}`, -1], ['Перезарядка', gun.reload, next.reload, v => `${v.toFixed(1)} с`, -1]];
+  const why = (r: { skill: [string, number]; cost: Inv }, ok: string) => !skillOk(r.skill) ? `Нужен навык «${r.skill[0]}» ${r.skill[1]}` : !hasItems(inv, r.cost) ? 'Не хватает деталей' : ok;
   return (
-    <div className="panel hub bench">
-      <header>ВЕРСТАК<span className="tags">{([['mods', 'МОДЫ ОРУЖИЯ'], ['chem', 'ХИМИЯ И ПРИПАСЫ'], ['salvage', 'РАЗБОР ХЛАМА']] as [BTab, string][]).map(([t, n]) =>
-        <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{n}</button>)}</span></header>
-      {tab === 'mods' && <div className="hubcols">
-        <div>
-          {guns.length > 1 && <div className="gunpick">{guns.map(w => <button key={w} className={w === gid ? 'on' : ''} onClick={() => setGun(w)}>{WEAPONS[w].name}</button>)}</div>}
-          <h4>{gun.name}</h4>
-          <table className="gun"><tbody>
-            {slots.map(sl => <tr key={sl}><td>{slotName(sl)}</td><td>{mods[sl] ? MODS[mods[sl]!].name : '— заводской —'}</td>
-              <td>{mods[sl] && <button onClick={() => net.unmod(sl)}>СНЯТЬ</button>}</td></tr>)}
-            <tr><td>Урон</td><td colSpan={2}>{gun.dmg.toFixed(1)}</td></tr>
-            <tr><td>Магазин</td><td colSpan={2}>{gun.mag}</td></tr>
-            <tr><td>Разброс</td><td colSpan={2}>{(gun.spread * 1000).toFixed(1)} мрад</td></tr>
-            <tr><td>Перезарядка</td><td colSpan={2}>{gun.reload.toFixed(1)} с</td></tr>
-          </tbody></table>
-          <p className="muted small">Снятый мод не возвращается — компоненты уходят в дело. Проверка навыка — у того, кто ставит: попросите напарника с Ремонтом.</p>
+    <div className="panel hub shop bench">
+      <header>ВЕРСТАК<span className="purses"><span>деталей <b>{parts.reduce((s, k) => s + inv[k], 0)}</b></span></span></header>
+      <div className="shopbar">{([['mods', 'Оружие'], ['chem', 'Припасы'], ['salvage', 'Разбор хлама']] as [BTab, string][]).map(([t, n]) => <button key={t} className={tab === t ? 'on' : ''} onClick={() => { setTab(t); setSel(''); }}>{n}</button>)}
+        {tab === 'mods' && guns.length > 1 && <span className="shopcats">{guns.map(w => <button key={w} className={w === gid ? 'on' : ''} onClick={() => { setGun(w); setSel(''); }}>{WEAPONS[w].name}</button>)}</span>}</div>
+      <div className="shopcols">
+        <div className="hublist">
+          {tab === 'mods' && modList.map(m => <div key={m.id} className={`shoprow${m.id === cur ? ' on' : ''}${can(m) || mods[m.slot] === m.id ? '' : ' poor'}`} onClick={() => setSel(m.id)}><ItemIcon id={Object.keys(m.cost)[0]} size={30} /><span>{m.name}</span><em>{slotName(m.slot).toLowerCase()}</em><b>{mods[m.slot] === m.id ? 'стоит' : can(m) ? 'можно' : ''}</b></div>)}
+          {tab === 'chem' && RECIPES.map(r => { const out = Object.keys(r.out)[0]; return <div key={r.id} className={`shoprow${r.id === cur ? ' on' : ''}${can(r) ? '' : ' poor'}`} onClick={() => setSel(r.id)}><ItemIcon id={out} size={30} /><span>{r.name}</span><em>у вас {inv[out] ?? 0}</em><b>{can(r) ? 'можно' : ''}</b></div>; })}
+          {tab === 'salvage' && junk.map(k => <div key={k} className={`shoprow${k === cur ? ' on' : ''}`} onClick={() => setSel(k)} onDoubleClick={() => go(() => net.salvage(k))}><ItemIcon id={k} size={30} /><span>{ITEMS[k].name}</span><em>{inv[k]} шт.</em><b /></div>)}
+          {!ids.length && <p className="muted">{tab === 'mods' ? 'Для этого оружия модов нет.' : 'Разбирать нечего. Тостеры, часы и машинки лежат в домах пригорода и у рейдеров.'}</p>}
         </div>
-        <div className="hublist">{list.map(m => {
-          const on = mods[m.slot] === m.id, ok = skillOk(m.skill), have = hasItems(inv, m.cost);
-          return <div key={m.id} className={`recipe${on ? ' on' : ''}`}>
-            <div><b>{m.name}</b><span>{slotName(m.slot)}</span></div>
-            <p>{m.desc}</p>
-            <p className={ok ? 'ok' : 'bad'}>{need(m.skill)}</p><p className={have ? 'ok' : 'bad'}>{costText(m.cost)}</p>
-            <button disabled={on || !ok || !have} onClick={() => net.craft(m.id)}>{on ? 'СТОИТ' : 'ПОСТАВИТЬ'}</button>
-          </div>;
-        })}</div>
-      </div>}
-      {tab === 'chem' && <div className="hublist grid">{RECIPES.map(r => {
-        const ok = skillOk(r.skill), have = hasItems(inv, r.cost);
-        return <div key={r.id} className="recipe">
-          <div><b>{r.name}</b><span>→ {costText(r.out)}</span></div>
-          <p>{r.desc}</p>
-          <p className={ok ? 'ok' : 'bad'}>{need(r.skill)}</p><p className={have ? 'ok' : 'bad'}>{costText(r.cost)}</p>
-          <button disabled={!ok || !have} onClick={() => net.craft(r.id)}>СДЕЛАТЬ</button>
-        </div>;
-      })}</div>}
-      {tab === 'salvage' && <div className="hublist">{sortIds(Object.keys(inv).filter(k => SALVAGE[k] && inv[k] > 0)).map(k =>
-        <div key={k} className="hrow2"><span>{ITEMS[k].name} <em>· {inv[k]} шт</em></span><b>→ {costText(SALVAGE[k])}</b>
-          <button onClick={() => net.salvage(k)}>РАЗОБРАТЬ</button></div>)}
-        {!Object.keys(inv).some(k => SALVAGE[k] && inv[k] > 0) && <div className="muted">Нечего разбирать. Хлам — тостеры, часы, машинки, трубы — лежит в домах пригорода и у рейдеров.</div>}
-      </div>}
-      <footer><span className="muted">Компоненты: {sortIds(Object.keys(inv).filter(k => ITEMS[k]?.cat === 'part' && inv[k] > 0)).map(k => `${ITEMS[k].name} ${inv[k]}`).join(' · ') || 'нет'}</span><span className="muted"><kbd>Esc</kbd>закрыть</span></footer>
+        <div className="shopcard">
+          {mod && <><div className="shophead"><ItemIcon id={gid} size={72} /><div><h3>{mod.name}</h3><span>{slotName(mod.slot).toLowerCase()} · {WEAPONS[gid as keyof typeof WEAPONS].name}</span></div></div><p>{mod.desc}</p>
+            <dl className="stats">{stats.map(([n, a, b, f, s]) => <Fragment key={n}><dt>{n}</dt><dd>{f(a)}{Math.abs(a - b) > 1e-6 && <b className={(b - a) * s > 0 ? 'up' : 'bad'}> → {f(b)}</b>}</dd></Fragment>)}</dl>
+            {!on && <><Needs cost={mod.cost} title="Понадобится" />{skill(mod.skill)}</>}
+            <button className="deal" disabled={!on && !can(mod)} onClick={() => go(() => on ? net.unmod(mod.slot) : net.craft(mod.id))}>{on ? 'Снять' : why(mod, 'Поставить')}</button>
+            <p className="muted small">{on ? 'Снятый мод не вернётся: детали уходят в дело.' : mods[mod.slot] ? `Заменит «${MODS[mods[mod.slot]!].name}», старый мод пропадёт.` : ''}</p></>}
+          {rec && <><div className="shophead"><ItemIcon id={Object.keys(rec.out)[0]} size={72} /><div><h3>{rec.name}</h3><span>получится: {costText(rec.out)}</span></div></div><p>{rec.desc}</p>
+            <Needs cost={rec.cost} title="Понадобится" />{skill(rec.skill)}
+            <button className="deal" disabled={!can(rec)} onClick={() => go(() => net.craft(rec.id))}>{why(rec, 'Сделать')}</button></>}
+          {tab === 'salvage' && cur && <><div className="shophead"><ItemIcon id={cur} size={72} /><div><h3>{ITEMS[cur].name}</h3><span>у вас {inv[cur]} шт.</span></div></div><p>{ITEMS[cur].desc}</p>
+            <div className="needs"><h4>Получится из одной штуки</h4>{Object.entries(SALVAGE[cur]).map(([id, n]) => <div key={id}><ItemIcon id={id} size={26} /><span>{ITEMS[id]?.name ?? id}</span><b>{n} шт.</b></div>)}</div>
+            <button className="deal" onClick={() => go(() => net.salvage(cur))}>Разобрать одну</button></>}
+        </div>
+      </div>
+      <footer>{tab === 'salvage' && junk.length > 0 && <button onClick={() => go(() => { for (const k of junk) for (let i = 0; i < inv[k]; i++) net.salvage(k); })}>Разобрать весь хлам</button>}
+        <span className="muted parts">{parts.map(k => `${ITEMS[k].name} ${inv[k]}`).join(' · ') || 'Деталей пока нет: разберите хлам'}</span><span className="muted"><kbd>Esc</kbd>закрыть</span></footer>
     </div>
   );
 }

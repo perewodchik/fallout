@@ -13,7 +13,7 @@ import type { ItemDef } from '../items.ts';
 /** Начало координат сектора: всё ниже — в местных метрах (x — запад→восток, z — север→юг), в мир — плюс X0 */
 export const PLATEAU_X0 = 2400;
 /** Игрок на плато (а не в долине) — по координате X */
-export const inPlateau = (x: number) => x > 1900;
+export const inPlateau = (x: number) => x > 1900 && x < 2780;
 
 export const PLATEAU = {
   /** Край плато: дальше обрыв */

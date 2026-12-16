@@ -1,13 +1,13 @@
 // Карта браслета: три уровня убежища и пустошь. Рисуется из тех же столкновений, что и мир (WORLD.boxes), — не разойдётся с уровнем.
 // Тянуть — мышью или пальцем, масштаб — колесо, щипок или кнопки. Стрелка — вы, цветные — напарники, ромб — цель.
 import { useEffect, useRef, useState } from 'react';
-import { PATROL, ROOMS2, ROOMS3, ROOMS189_1, ROOMS189_2, WORLD, SURF, ROAD, PATHS, RIVER, DECK, HOUSES, PLACES, PS, ES, levelAt, type Box, EVSEY_RUMORS, containerById } from '@db/shared';
+import { PATROL, ROOMS2, ROOMS3, ROOMS189_1, ROOMS189_2, ROOMS163, HOUSES163, WORLD, SURF, ROAD, PATHS, RIVER, DECK, HOUSES, PLACES, PS, ES, levelAt, type Box, EVSEY_RUMORS, containerById } from '@db/shared';
 import { VOICE_TAPES, ZOTOV_JOURNALS } from '../../../packages/shared/src/legends/tapes.ts';
 import { net } from './net';
 import { phosphor } from './settings';
 import { goals } from './Compass';
 
-type Lv = 1 | 2 | 3 | 4 | 6 | 7;
+type Lv = 1 | 2 | 3 | 4 | 6 | 7 | 8 | 9;
 interface View { name: string; x0: number; x1: number; z0: number; z1: number; labels: [string, number, number][] }
 const VIEWS: Record<Lv, View> = {
   1: { name: 'Уровень 1 · вход', x0: -20, x1: 20, z0: -30, z1: 24, labels: [['АТРИУМ', 0, 1], ['ПОСТ ОХРАНЫ', -11, 17], ['ОФИС', 11, 14.4], ['ЛИФТ', 0, 21], ['ГЕРМОДВЕРЬ', 0, -9.4], ['ПЕЩЕРА', 0, -17], ['ПОДЪЁМНИК', -13.5, 21.2]] },
@@ -17,6 +17,8 @@ const VIEWS: Record<Lv, View> = {
     ...[...ROOMS2, ...ROOMS3].map((r): [string, number, number] => [r.name.split(' · ')[0].toUpperCase(), (r.x0 + r.x1) / 2, r.side === 'n' ? r.z / 2 - 1 : r.z / 2 + 1]), ['ЖИЛОЙ ЯРУС', 1662, 0], ['ТЕХЯРУС', 1735, 0]] },
   7: { name: 'Убежище 189', x0: 1760, x1: 1890, z0: -64, z1: 62, labels: [['ВЕСТИБЮЛЬ', 1795, -48], ['ЛЕСТНИЦА', 1787, -58], ['ЗАЛ ЖРЕБИЯ', 1788, -4], ['АВТОМАТ', 1788, -11], ['БЕТОН', 1810, 45], ['РЕАКТОР', 1862, 56],
     ...[...ROOMS189_1, ...ROOMS189_2].map((r): [string, number, number] => [r.name.split(' · ')[0].toUpperCase(), (r.x0 + r.x1) / 2, (r.z + r.cz) / 2])] },
+  8: { name: 'Убежище 163', x0: 2800, x1: 2889, z0: -27, z1: 28, labels: [['ЛЕСТНИЦА', 2806, 0], ['ПРИЁМНАЯ', 2818, 0], ['ЗАЛ КАПСУЛ', 2846, 0], ['ПУЛЬТОВАЯ', 2873, 2], ['КРЕЧЕТ', 2884, 2.6], ...ROOMS163.map((r): [string, number, number] => [r.name.toUpperCase(), r.door, (r.z0 + r.z1) / 2])] },
+  9: { name: 'Лагерь «Утро»', x0: 3002, x1: 3098, z0: -49, z1: 46, labels: [['ОЗЕРО', 3030, -38], ['ПИРС', 3050, -33], ['ВЫШКА', 3064, -29], ['ЛИНЕЙКА', 3050, 13], ['ВОРОТА', 3050, 35], ['КОСТЁР', 3064, 24], ...HOUSES163.map((h): [string, number, number] => [h.name, h.x, h.z])] },
   4: { name: 'Пустошь', ...SURF, labels: [['р. МЕДЯНКА', 390, -106], ['р. МЕДЯНКА', 660, -106], ['р. МЕДЯНКА', 1000, -106], ['р. МЕДЯНКА', 1320, -106], ['СОЛНЕЧНЫЕ ХОЛМЫ', 455, 95], ['РЖАВЫЙ БРОД', 500, -106], ['УБЕЖИЩЕ 67', 500, 170], ['ШОССЕ №7', 552, 255], ['ШОССЕ №7', 672, 760], ['ВОСТОЧНОЕ ШОССЕ', 920, 36], ['ЮЖНАЯ ДОРОГА', 1000, 636], ['ЗАПАДНАЯ ДОРОГА', 452, 312]] },
 };
 const HIDDEN = [...VOICE_TAPES, ...ZOTOV_JOURNALS].filter(t => t.x !== undefined && levelAt(t.x) === 4).map(t => ({ id: t.id, x: t.x, z: t.z, title: 'title' in t ? t.title : 'Дневник Зотова' }));
@@ -30,12 +32,12 @@ export function PipMap() {
   const fit = (l: Lv) => { const v = VIEWS[l], r = box.current?.getBoundingClientRect(); const w = r?.width || 600, hh = r?.height || 400; return Math.min(w / (v.x1 - v.x0), hh / (v.z1 - v.z0)) * 0.96; };
   const show = (l: Lv, near = false) => { const v = VIEWS[l]; setLv(l); follow.current = near; cam.current = near ? { x: net.me.x, z: net.me.z, k: l === 4 ? 2.2 : Math.max(fit(l), 14) } : { x: (v.x0 + v.x1) / 2, z: (v.z0 + v.z1) / 2, k: fit(l) }; };
   const zoom = (m: number) => { const f = fit(lv); cam.current.k = Math.max(f * 0.8, Math.min(f * 14, cam.current.k * m)); };
-  useEffect(() => { show(mine); if (mine === 4 || mine === 6 || mine === 7) show(mine, true); }, []);
+  useEffect(() => { show(mine); if (mine === 4 || mine >= 6) show(mine, true); }, []);
   useEffect(() => {
     const c = ref.current, g = c.getContext('2d')!; let raf = 0, prev = 0;
     const draw = (now: number) => {
       raf = requestAnimationFrame(draw); if (now - prev < 60) return; prev = now;
-      const at = levelAt(net.me.x) as Lv; if (at !== last.current) { last.current = at; show(at, at === 4 || at === 6 || at === 7); }   // сменили уровень — карта за вами
+      const at = levelAt(net.me.x) as Lv; if (at !== last.current) { last.current = at; show(at, at === 4 || at >= 6); }   // сменили уровень — карта за вами
       const R = box.current.getBoundingClientRect(), q = Math.min(2, devicePixelRatio || 1), W = R.width, H = R.height; if (c.width !== Math.round(W * q) || c.height !== Math.round(H * q)) { c.width = W * q; c.height = H * q; }
       const col = phosphor(), o = cam.current, v = VIEWS[lv]; if (!o.k) o.k = fit(lv); if (follow.current && at === lv) { o.x += (net.me.x - o.x) * 0.25; o.z += (net.me.z - o.z) * 0.25; }
       const X = (x: number) => W / 2 + (x - o.x) * o.k, Z = (z: number) => H / 2 + (z - o.z) * o.k;
@@ -93,7 +95,7 @@ export function PipMap() {
   const up = (e: React.PointerEvent) => ptr.current.delete(e.pointerId);
   return (
     <div className="pmap">
-      <div className="psub">{([1, 2, 3, 4, 6, 7] as Lv[]).filter(l => (l !== 4 || open || mine === 4) && (l !== 6 || mine === 6) && (l !== 7 || mine === 7)).map(l => <span key={l} className={l === lv ? 'on' : ''} onClick={() => show(l)}>{VIEWS[l].name}{levelAt(net.me.x) === l ? ' ◂' : ''}</span>)}</div>
+      <div className="psub">{([1, 2, 3, 4, 6, 7, 8, 9] as Lv[]).filter(l => (l !== 4 || open || mine === 4) && (l < 6 || mine === l)).map(l => <span key={l} className={l === lv ? 'on' : ''} onClick={() => show(l)}>{VIEWS[l].name}{levelAt(net.me.x) === l ? ' ◂' : ''}</span>)}</div>
       <div className="pmapbox" ref={box}><canvas ref={ref} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onWheel={e => zoom(e.deltaY < 0 ? 1.18 : 1 / 1.18)} />
         <div className="pmapbtn"><button onClick={() => zoom(1.4)} aria-label="Крупнее">+</button><button onClick={() => zoom(1 / 1.4)} aria-label="Мельче">−</button><button onClick={() => show(levelAt(net.me.x) as Lv, true)} aria-label="Где я">◎</button></div></div>
     </div>

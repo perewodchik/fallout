@@ -7,6 +7,8 @@ export type BoxKind = 'wall' | 'pillar' | 'crate' | 'console' | 'door' | 'rock' 
   | 'hut' | 'tyres' | 'wreck' | 'container' | 'trailer' | 'pile' | 'tent' | 'cage' | 'hull' | 'scrap' | 'well' | 'kiosk' | 'tower' | 'hive'
   // посёлок «Изделие» (legends/izdelie.ts): бомба в воронке, вагоны-ворота
   | 'bomb' | 'wagon'
+  // Убежище 163 и его сон (vaults/v163.ts)
+  | 'capsule' | 'tree'
   // город «Завтра» на плато (legends/plateau.ts): павильоны Выставки и дома квартала
   | 'pavilion'
   // Убежище 156 (vaults/v156.ts): кадка с растением
@@ -22,6 +24,8 @@ import { rustDoorBoxes } from './rustford.ts';
 import { SURFACE_BOXES, SURFACE_REGIONS, GATE_BOX } from './surface.ts';
 import { V156_BOXES, V156_REGIONS, V156_PORTRAIT_BOX, V156_GATE_BOX, ceil156 } from './vaults/v156.ts';
 import { V189_BOXES, V189_REGIONS, V189_PLUG_BOX, ceil189 } from './vaults/v189.ts';
+import { VOLNA_DOOR } from './legends/volna.ts';
+import { V163_BOXES, V163_REGIONS, GRATE163, ISO_DOOR, ceil163, in163, inDream, setV163Flags } from './vaults/v163.ts';
 import { PLATEAU_BOXES } from './legends/plateau.ts';
 
 const W = (x: number, z: number, w: number, d: number, kind: BoxKind = 'wall', h = 7): Box => ({ x, z, w, d, h, kind });
@@ -92,7 +96,7 @@ const LEVEL2: Box[] = [
 ];
 
 const STATIC: Box[] = [
-  ...LEVEL3, ...LEVEL2, ...SURFACE_BOXES, ...PLATEAU_BOXES, ...V156_BOXES, ...V189_BOXES,
+  ...LEVEL3, ...LEVEL2, ...SURFACE_BOXES, ...PLATEAU_BOXES, ...V156_BOXES, ...V189_BOXES, ...V163_BOXES,
   // атриум 36 × 22: северная стена с проёмом гермодвери (x −3,6…3,6)
   W(-11.05, -11.25, 14.9, 0.5), W(11.05, -11.25, 14.9, 0.5), W(-7, -10.72, 2.5, 0.5, 'locker', 2.2), W(17.5, -0.5, 0.8, 2.5, 'locker', 2.1), W(9.5, 7.4, 1.0, 1.0, 'desk', 0.8), W(-8.8, 6.6, 1.0, 1.0, 'desk', 0.8),
   W(-2.8, -11.25, 1.6, 0.5, 'frame'), W(2.8, -11.25, 1.6, 0.5, 'frame'),
@@ -135,7 +139,7 @@ export const WORLD = {
   /** Проходы из южных помещений в атриум — путевые точки для ИИ (идти в проход, потом к цели) */
   gaps: [[-10, 10.4], [0, 10.4], [10, 10.4]] as [number, number][],
   /** Текущий набор столкновений (гермодверь убирается, когда открыта — setDoorOpen) */
-  boxes: [...STATIC, ...rustDoorBoxes(''), DOOR_BOX, GATE_BOX, V156_PORTRAIT_BOX, V156_GATE_BOX, V189_PLUG_BOX] as Box[],
+  boxes: [...STATIC, ...rustDoorBoxes(''), DOOR_BOX, GATE_BOX, V156_PORTRAIT_BOX, V156_GATE_BOX, V189_PLUG_BOX, GRATE163, VOLNA_DOOR] as Box[],
   doorOpen: false,
   gateOpen: false,
   /** Закрытые двери пролога (prologue.ts) */
@@ -144,13 +148,17 @@ export const WORLD = {
   v156: { portrait: false, gate: false },
   /** Убежище 189: бетонная пробка в двери кабинета куратора снята */
   v189: { plug: false },
+  /** Убежище 163: решётка Кречета открыта, засов изолятора опущен */
+  v163: { grate: false, iso: false },
+  /** Радиовышка «Волна»: завал в двери студии разобран */
+  volna: false,
   /** Ржавый Брод: открытые двери кают, «,id,id,» */
   rust: '',
 };
 let wild: Box[] = [];
 /** Камни и столбы пустоши (terrain.ts): добавляются один раз, когда посчитан рельеф */
 export function addWild(b: Box[]) { wild = b; rebuild(); }
-const rebuild = () => { WORLD.boxes = [...STATIC, ...wild, ...(WORLD.doorOpen ? [] : [DOOR_BOX]), ...(WORLD.gateOpen ? [] : [GATE_BOX]), ...rustDoorBoxes(WORLD.rust), ...WORLD.m00.map(d => M00_DOORS[d]), ...(WORLD.v156.portrait ? [] : [V156_PORTRAIT_BOX]), ...(WORLD.v156.gate ? [] : [V156_GATE_BOX]), ...(WORLD.v189.plug ? [] : [V189_PLUG_BOX]), ...BUILT.boxes]; };
+const rebuild = () => { WORLD.boxes = [...STATIC, ...wild, ...(WORLD.doorOpen ? [] : [DOOR_BOX]), ...(WORLD.gateOpen ? [] : [GATE_BOX]), ...rustDoorBoxes(WORLD.rust), ...WORLD.m00.map(d => M00_DOORS[d]), ...(WORLD.v156.portrait ? [] : [V156_PORTRAIT_BOX]), ...(WORLD.v156.gate ? [] : [V156_GATE_BOX]), ...(WORLD.v189.plug ? [] : [V189_PLUG_BOX]), ...(WORLD.v163.grate ? [] : [GRATE163]), ...(WORLD.v163.iso ? [ISO_DOOR] : []), ...(WORLD.volna ? [] : [VOLNA_DOOR]), ...BUILT.boxes]; };
 /** Постройки базы изменились: столкновения, лестницы, путь врагов */
 export function setBuilt(list: Iterable<Piece>) {
   BUILT.grid = new Grid(list); BUILT.boxes = BUILT.grid.list.flatMap(pieceBoxes); BUILT.stairs = BUILT.grid.list.filter(p => p.t === 'stairs'); BUILT.rev++; rebuild();
@@ -186,11 +194,19 @@ export function setV189Doors(plug: boolean) {
   if (WORLD.v189.plug === plug) return;
   WORLD.v189 = { plug }; rebuild();
 }
-/** Уровень по координате X: 1 — вход (−20…20), 3 — технический (60…110), 2 — жилой (135…185), 4 — поверхность (400…600), 6 — Убежище 156 (1505…1760), 7 — Убежище 189 (1760…1910).
+/** Студия «Волны»: завал в двери — по флагу volna_open (вызывают и сервер, и клиент) */
+export function setVolna(open: boolean) { if (WORLD.volna === open) return; WORLD.volna = open; rebuild(); }
+/** Убежище 163: решётка, засов и кто где стоит во сне — по флагам (вызывают и сервер, и клиент) */
+export function setV163(flags: Record<string, unknown>) {
+  setV163Flags(flags); const grate = !!flags.v163_grate, iso = !!flags.v163_iso_shut;
+  if (WORLD.v163.grate === grate && WORLD.v163.iso === iso) return;
+  WORLD.v163 = { grate, iso }; rebuild();
+}
+/** Уровень по координате X: 1 — вход (−20…20), 3 — технический (60…110), 2 — жилой (135…185), 4 — поверхность (400…600), 6 — Убежище 156 (1505…1760), 7 — Убежище 189 (1760…1910), 8 — Убежище 163 (2800…2900), 9 — сон, лагерь «Утро» (3000…3100).
  *  ИИ не видит и не ходит сквозь уровни */
-export const levelAt = (x: number) => x < 40 ? 1 : x < 120 ? 3 : x < 250 ? 2 : x >= 1505 && x < 1760 ? 6 : x >= 1760 && x < 1910 ? 7 : 4;
+export const levelAt = (x: number) => x < 40 ? 1 : x < 120 ? 3 : x < 250 ? 2 : x >= 1505 && x < 1760 ? 6 : x >= 1760 && x < 1910 ? 7 : in163(x) ? 8 : inDream(x) ? 9 : 4;
 /** Потолок уровня (для лучей и гранат): под открытым небом — нет */
-export const ceilAt = (x: number, z = 0) => { const l = levelAt(x); return l === 6 ? ceil156(x, z) : l === 7 ? ceil189(x, z) : l === 3 && z > 17.5 ? 8 : [7, 7, 3.6, 4.2, 80][l]; };
+export const ceilAt = (x: number, z = 0) => { const l = levelAt(x); return l === 6 ? ceil156(x, z) : l === 7 ? ceil189(x, z) : l === 8 ? ceil163(x, z) : l === 9 ? 80 : l === 3 && z > 17.5 ? 8 : [7, 7, 3.6, 4.2, 80][l]; };
 
 /** Помещения с дверными проёмами — для путевых точек ИИ: из комнаты — через её проём, в комнату — через проём цели.
  *  hub — общее пространство уровня (атриум, коридор, тоннель); door — точка в проёме, out — шаг наружу (в хаб) */
@@ -224,6 +240,8 @@ export const REGIONS: Region[] = [
   ...V156_REGIONS,
   // Убежище 189: хабы — холл гостиницы, коридоры ярусов, прорубленный ход
   ...V189_REGIONS,
+  // Убежище 163: хаб — зал капсул; во сне хаб — сам лагерь
+  ...V163_REGIONS,
 ];
 export const regionAt = (x: number, z: number) => REGIONS.find(r => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1);
 /** Вложенные помещения (изба во дворе города): в чьих границах лежит помещение — тот двор его «родитель» */

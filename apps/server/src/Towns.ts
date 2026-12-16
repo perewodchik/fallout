@@ -1,10 +1,11 @@
 // Места пустоши (M6.5): кражи и розыск в поселениях, карманы, замки, клетки на Колесе, колодец желаний, задания старост,
 // торговый обоз на дороге. Данные — packages/shared/src/places.ts; документы — docs/systems/crime.md, docs/locations/*.md
 import { ENEMIES, ES, PS, DWELLERS, TOWNS, POCKETS, PLACE_DIALOGS, PLACE_WILD, WHEEL_GROUPS, SHOPS, CONVOY_PACK, WITNESS, ITEMS, INTERACT, wantedFlag, pocketChance, dwellerOf, levelAt,
-  dwellerPosAt, IZDELIE_BELL_WINDOW, IZDELIE_SCHEDULES, V156_SCHEDULES, V189_SCHEDULES, isBetween,
+  dwellerPosAt, IZDELIE_BELL_WINDOW, IZDELIE_SCHEDULES, V156_SCHEDULES, V189_SCHEDULES, V163_DWELLERS, isBetween,
   type Town, type Interactable, type Container } from '@db/shared';
 import type { WorldRoom, Player, Enemy } from './WorldRoom.ts';
 import type { Mission } from './Mission.ts';
+import { Volna } from './legends/Volna.ts';
 import { valueOf } from './Mission.ts';
 
 const DT = 1 / 30;
@@ -13,6 +14,7 @@ const FLEE_GONE = 40;    // м — сбежавший обоз исчезает,
 const guardTag = (t: Town) => `wild:${t}_guard`;
 const TOWN_OF_TAG = new Map(PLACE_WILD.filter(g => g.town).map(g => [`wild:${g.id}`, g.town!]));
 
+const V163_IDS = V163_DWELLERS.map(d => d.id);
 export class Towns {
   /** Обоз, который отдал груз и уходит: id врагов */
   fleeing = new Set<number>();
@@ -20,7 +22,8 @@ export class Towns {
   bombWarn = 0;
   /** Кто и когда (t миссии) ударил в вечерний колокол Сторожей Тишины */
   bellRings = new Map<string, number>();
-  constructor(private m: Mission, private room: WorldRoom) {}
+  readonly volna: Volna;
+  constructor(private m: Mission, private room: WorldRoom) { this.volna = new Volna(m, room); }
 
   wanted(t: Town | undefined) { return !!t && !!this.m.flags[wantedFlag(t)]; }
   /** Жители, которых сейчас видно (пленники ушли, Сенька дома — только с флагом) */
@@ -88,6 +91,7 @@ export class Towns {
       if (d && d.id === TOWNS[shop.town!].elder) { this.m.openDialog(p, d.id); return true; }   // староста-торговец (Ефим) — сразу о штрафе
       return deny(`Воров не обслуживаем. Штраф — старосте: ${TOWNS[shop.town!].name}`);
     }
+    if (it.id.startsWith('volna_') && !it.npc) { const why = this.volna.use(p, it); return why ? deny(why) : true; }
     if (it.id.startsWith('pocket_')) {
       if (p.looted.has(it.id)) return deny('Карманы уже пусты');
       p.use = { id: it.id, t: 0, hold: it.hold, how: 'Обчистить карманы' }; return true;
@@ -105,7 +109,7 @@ export class Towns {
     if (it.id.startsWith('puddle_')) {
       p.use = { id: it.id, t: 0, hold: it.hold, how: 'Набрать воды' }; return true;
     }
-    if (it.id === 'bomb_izdelie' || it.id.startsWith('order_') || it.id === 'iz_bell' || it.id === 'iz_hatch' || it.id.startsWith('tape_') || it.id.startsWith('journal_') || it.id.startsWith('show_') || it.id.startsWith('l03_') || it.id.startsWith('l04_') || it.id.startsWith('l06_') || it.id.startsWith('oko_') || it.id.startsWith('altyn_') || it.id.startsWith('l09_') || it.id.startsWith('vityaz_') || it.id.startsWith('strela_') || it.id.startsWith('volna_') || it.id.startsWith('home_') || it.id === 'evsey_map_board' || it.id === 'nyura_post_wall' || it.id.startsWith('union_') || it.id.startsWith('zavtra_') || it.id.startsWith('vault_')) {
+    if (it.id === 'bomb_izdelie' || it.id.startsWith('order_') || it.id === 'iz_bell' || it.id === 'iz_hatch' || it.id.startsWith('tape_') || it.id.startsWith('journal_') || it.id.startsWith('show_') || it.id.startsWith('l03_') || it.id.startsWith('l04_') || it.id.startsWith('l06_') || it.id.startsWith('oko_') || it.id.startsWith('altyn_') || it.id.startsWith('l09_') || it.id.startsWith('vityaz_') || it.id.startsWith('strela_') || it.id.startsWith('home_') || it.id === 'evsey_map_board' || it.id === 'nyura_post_wall' || it.id.startsWith('union_') || it.id.startsWith('zavtra_') || it.id.startsWith('vault_')) {
       if (it.hold <= 0) { this.complete(p, it, ''); return true; }
       p.use = { id: it.id, t: 0, hold: it.hold, how: '' }; return true;
     }
@@ -120,6 +124,7 @@ export class Towns {
   complete(p: Player, it: Interactable, how: string): boolean {
     if (!it.place) return false;
     const r = this.room, f = this.m.flags;
+    if (it.id.startsWith('volna_')) { this.volna.complete(p, it.id); return true; }
     if (it.id.startsWith('pocket_')) {
       const d = dwellerOf(it.id)!;
       if (Math.random() < pocketChance(valueOf(p, 'Проворство'), p.crouch)) {
@@ -259,6 +264,8 @@ export class Towns {
   /** С какой реплики начать разговор с жителем (розыск, награды); undefined — не житель мест */
   startNode(npc: string): string | undefined {
     const tree = PLACE_DIALOGS[npc]; if (!tree) return undefined;
+    const dream = this.room.vaults.dream.startNode(npc); if (dream) return dream;   // сон Убежища 163
+    if (npc === 'leonya') return this.volna.startNode();
     const f = this.m.flags, town = (Object.keys(TOWNS) as Town[]).find(t => TOWNS[t].elder === npc);
     if (town && f[wantedFlag(town)] && tree.wanted) return 'wanted';
     if (npc === 'voron') return f.order_in ? 'in' : f.order_core ? 'back' : f.order_trial ? 'wait' : 'start';
@@ -268,8 +275,10 @@ export class Towns {
   }
   endDialog(npc: string, end: string, sp: Player | undefined) {
     const r = this.room, f = this.m.flags;
+    if (end.startsWith('volna_')) { this.volna.dialogEnd(end); return; }
     if (end.startsWith('v156_')) { r.vaults.v156DialogEnd(end, sp); return; }   // Убежище 156: исходы разговоров и совета
     if (end.startsWith('v189_')) { r.vaults.v189DialogEnd(end, sp); return; }   // Убежище 189: исходы разговоров, собрание у Автомата
+    if (end.startsWith('v163_')) { r.vaults.dream.dialogEnd(end); return; }   // Убежище 163: сон
     switch (end) {
       case 'fine': { const t = (Object.keys(TOWNS) as Town[]).find(t => TOWNS[t].elder === npc); if (t) this.clearWanted(t); r.giveXp(10, 'Уладили дело со старостой'); return; }
       case 'order_trial': f.order_trial = true; this.m.sync(); return;
@@ -352,9 +361,10 @@ export class Towns {
   }
 
   update() {
+    this.volna.update();
     const r = this.room, ps = [...r.players.values()].filter(p => p.state === PS.Ok && levelAt(p.s.x) === 4);
     // Сдвигаем точки взаимодействия жителей с распорядком (Изделие) по часам долины
-    for (const id of [...Object.keys(IZDELIE_SCHEDULES), ...Object.keys(V156_SCHEDULES), ...Object.keys(V189_SCHEDULES)]) {
+    for (const id of [...Object.keys(IZDELIE_SCHEDULES), ...Object.keys(V156_SCHEDULES), ...Object.keys(V189_SCHEDULES), ...V163_IDS]) {
       const d = DWELLERS.find(x => x.id === id); if (!d) continue;
       const pos = dwellerPosAt(d, r.worldTime);
       const talk = INTERACT.find(i => i.id === `talk_${id}`); if (talk) { talk.x = pos.x; talk.z = pos.z; }

@@ -37,7 +37,7 @@ import { getSlots } from './slots';
 import { Soundscape } from './Soundscape';
 import { Cars, boarding, nearCar, riding, updateCarPoses, type Step } from './cars';
 import { mirrorUI, Mirrors } from './Mirror';
-import { LevelLights, Warmup, useLamps } from './lights';
+import { LevelLights, Warmup, useLamps, outdoors } from './lights';
 import { prefs } from './settings';
 
 export function Game() {
@@ -57,7 +57,7 @@ function Scene() {
   const { gl, scene } = useThree();
   useEffect(() => bindInput(gl.domElement), [gl]);
   useEffect(() => {
-    const pm = new THREE.PMREMGenerator(gl); const env = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+    const pm = new THREE.PMREMGenerator(gl); const env = pm.fromScene(new RoomEnvironment(), 0.04, 0.1, 100, { size: 512 }).texture;   // размер как у неба (hdr 2k / 4): иначе при каждом первом спуске под землю пересобираются все шейдеры — 10 с стоп-кадра
     scene.environment = env; scene.environmentIntensity = 0.35; scene.background = new THREE.Color('#0b0f13'); scene.fog = new THREE.Fog('#0b0f13', 18, 48);
     return () => { env.dispose(); pm.dispose(); };
   }, [gl, scene]);
@@ -84,7 +84,7 @@ function Scene() {
 function SunFollow() {
   const l = useRef<THREE.DirectionalLight>(null!), hemi = useRef<THREE.HemisphereLight>(null!);
   useFrame(() => {
-    const x = net.me.x, z = net.me.z, out = levelAt(x) === 4, L = l.current;
+    const x = net.me.x, z = net.me.z, out = outdoors(x), L = l.current;
     // на поверхности — солнце или луна по часам долины (Sky.tsx) и тень пошире; в убежище — «технический» верхний свет
     const y = out ? net.me.y : 0; hemi.current.intensity = out ? SKY.hemi : 0.55; if (out) hemi.current.color.lerpColors(SKY.zenith, SKY.horizon, 0.65); else hemi.current.color.set('#c9d8e6'); if (out) { L.position.set(x + SKY.dir.x * 70, y + SKY.dir.y * 70, z + SKY.dir.z * 70); L.intensity = SKY.power; L.color.copy(SKY.light); } else { L.position.set(x + 6, 14, z + 4); L.intensity = 1.1; L.color.set('#ffffff'); }
     const sc = L.shadow.camera, half = out ? 46 : 22;

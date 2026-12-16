@@ -316,7 +316,7 @@ export class Mission {
   }
   arrive(p: Player, it: Interactable) {
     this.teleport(p, it.to!);
-    this.plateau.arrive(p, it);
+    this.plateau.arrive(p, it); if (it.id === 'volna_ladder') this.towns.volna.top(p);
     if (it.id === 'lift2') {
       this.flags.path = true;
       if (!this.flags.liftAlarm && !this.flags.reactor) {   // на лифт срабатывает допуск: охрана атриума встречает у коридора (при эвакуации ей не до вас)

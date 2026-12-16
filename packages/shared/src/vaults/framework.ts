@@ -461,28 +461,21 @@ export interface Vault189StateView {
 
 export interface Vault163DreamView {
   inDream: boolean;
-  layer: 'real' | 'dream';
   capsule: number | null;
-  bodyHpPct: number;
-  dreamClockMin: number;
   scheduleSlot: string;
   scheduleWhere: string;
   shiftNum: number;
   stress: 0 | 1 | 2 | 3;
-  physics: { grav: number; jump: number; speed: number };
-  dutyNpcId: string;
-  dutyNpcName: string;
-  dreamers: { id: string; name: string; capsule: number; bodyHpPct: number }[];
-  dreamPockets: string[];
+  /** На ком сейчас красная повязка; пусто — Кречета больше нет */
+  dutyName: string;
+  dreamers: { id: string; name: string; capsule: number }[];
   helpedGuests: number[];
   fireItems: string[];
-  isolatedStaff: string[];
   glitchActive: boolean;
-  glitchNodes: [boolean, boolean, boolean];
   micFeed: { who: string; text: string; at: number }[];
   wallboardFeed: { who: string; text: string; at: number }[];
-  collapseVotes: Record<string, boolean>;
-  p5Votes: Record<string, boolean>;
+  /** Что делать дальше — готовыми строками */
+  todo: string[];
 }
 
 export interface MsgVaults {
@@ -539,15 +532,6 @@ export type VaultClientCmd =
   | { do: 'v189_race_sabotage'; runnerId: number; kind: 'feed' | 'scare' }
   | { do: 'v189_race_run' }
   // 163
-  | { do: 'open_dream163' }
-  | { do: 'v163_enter_dream'; capsule?: number }
-  | { do: 'v163_exit_dream'; reason?: 'edge' | 'sleep' | 'manual' }
-  | { do: 'v163_guest_help'; guestNum: number }
-  | { do: 'v163_fire_item'; itemId: 'banner' | 'bugle' | 'wood' | 'matches' | 'song' }
-  | { do: 'v163_task_choice'; task: 1 | 2 | 3 | 4 | 5; mode: 'do' | 'refuse' | 'save' | 'forgive' }
-  | { do: 'v163_isolate_staff'; staffId: 'ada' | 'klava' | 'stepan' | 'palych' }
-  | { do: 'v163_trigger_glitch' }
-  | { do: 'v163_glitch_node'; node: 0 | 1 | 2 }
+  | { do: 'v163_exit_dream' }
   | { do: 'v163_mic_say'; text: string }
-  | { do: 'v163_wallboard_write'; text: string }
-  | { do: 'v163_ending'; ending: Exclude<V163Outcome, 'none'> };
+  | { do: 'v163_wallboard_write'; text: string };

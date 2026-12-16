@@ -56,7 +56,16 @@ function harmonicaNote(freq: number, duet: boolean) {
 }
 
 /** Вызывать каждый кадр из Soundscape */
-export function updateCampAudio(dt: number, nearDist: number, resting: boolean, harmonicaCount: number) {
+// баян во сне 163: вальс на три счёта, бас и два голоса язычков
+const WALTZ = [392, 493.9, 587.3, 523.3, 493.9, 440, 392, 440, 493.9, 440, 392, 329.6, 349.2, 440, 523.3, 493.9, 440, 392, 370, 392, 440, 392, 392, 392], BASS = [196, 130.8, 196, 164.8, 174.6, 130.8, 146.8, 196];
+let reedAcc = 0, reedStep = 0;
+function reed(freq: number, len: number, vol: number) {
+  const g = audioGraph(); if (!g || g.ctx.state !== 'running') return; const { ctx, master } = g, t = ctx.currentTime, gn = ctx.createGain(), f = ctx.createBiquadFilter();
+  f.type = 'lowpass'; f.frequency.value = 1500; gn.gain.setValueAtTime(0.0001, t); gn.gain.linearRampToValueAtTime(vol, t + 0.06); gn.gain.setValueAtTime(vol, t + len * 0.7); gn.gain.linearRampToValueAtTime(0.0001, t + len); f.connect(gn).connect(master);
+  for (const d of [-5, 5]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = freq; o.detune.value = d; o.connect(f); o.start(t); o.stop(t + len + 0.02); if (d > 0) o.onended = () => gn.disconnect(); }
+}
+export function updateCampAudio(dt: number, nearDist: number, resting: boolean, harmonicaCount: number, bayan = 99) {
+  if (bayan < 34 && (reedAcc -= dt) <= 0) { reedAcc = 0.42; const v = 0.028 * (1 - bayan / 34), i = reedStep++ % WALTZ.length; reed(WALTZ[i], 0.46, v); if (i % 3 === 0) reed(BASS[i / 3], 0.4, v * 0.9); else reed(BASS[Math.floor(i / 3)] * 1.5, 0.18, v * 0.5); }
   if (nearDist < 16) {
     const prox = Math.max(0, 1 - nearDist / 16);
     crackleAcc += dt * (4 + prox * 10);

@@ -10,12 +10,14 @@ import { useUI } from './store';
 import { useCharacter } from './char/useCharacter';
 import { join } from './join';
 import { grunt } from './voice';
+import { Static, Stencil, type Build } from './Vault';
+import { makePortal, makePlug } from './VaultDoor';
 
 type Tab = 'body' | 'hair' | 'suit' | 'manner' | 'stats' | 'gost' | 'skills' | 'bg';
 /** Шаги по порядку, сгруппированы: внешность → личность → личное дело */
 const GROUPS: [string, [Tab, string][]][] = [
   ['ВНЕШНОСТЬ', [['body', 'Тело'], ['hair', 'Волосы'], ['suit', 'Комбинезон'], ['manner', 'Манеры']]],
-  ['ЛИЧНОСТЬ', [['stats', 'ПРОФИЛЬ'], ['gost', 'Тест Г.О.С.Т.'], ['skills', 'Навыки']]],
+  ['ЛИЧНОСТЬ', [['stats', 'Профиль'], ['gost', 'Тест Г.О.С.Т.'], ['skills', 'Навыки']]],
   ['ЛИЧНОЕ ДЕЛО', [['bg', 'Предыстория']]],
 ];
 const TABS: [Tab, string][] = GROUPS.flatMap(g => g[1]);
@@ -220,7 +222,7 @@ function Gost({ profile, onApply }: { profile: Profile; onApply: (tags: string[]
     <h3>ВОПРОС {i + 1} ИЗ {GOST.length}</h3>
     <div className="gostq">{q.q}</div>
     {q.a.map((a, k) => <div key={k} className="bgcard" onClick={() => setAns([...ans, k])}><b><kbd>{k + 1}</kbd> {a.text}</b></div>)}
-    <div className="statdesc">Тест только советует: профильные навыки можно поменять во вкладке НАВЫКИ.</div>
+    <div className="statdesc">Тест только советует: профильные навыки можно поменять во вкладке «Навыки».</div>
   </>;
 }
 function Derived({ profile }: { profile: Profile }) {
@@ -241,17 +243,41 @@ function Derived({ profile }: { profile: Profile }) {
 export function HeroStage({ look }: { look: Look }) {
   useEffect(() => { edCam.focus = 'body'; edCam.dist = 4.4; edCam.yaw = 0.35; }, []);
   return <Canvas className="stage3d" shadows="percentage" dpr={[1, 1.5]} camera={{ fov: 30, near: 0.1, far: 60 }} gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping }}>
-    <Medbay look={look} pose="idle" />
+    <Medbay look={look} pose="idle" gate />
   </Canvas>;
 }
-function Medbay({ look, pose }: { look: Look; pose: string }) {
+/** Задник начального экрана: гермодверь 67 за спиной жителя, рёбра зала, трубы и мигалки */
+const GATE_Z = 2.4;
+function makeGateHall(b: Build) {
+  for (const s of [-1, 1]) {
+    b.box('slab', s * 9.4, 3.2, -11.25, 10.9, 8, 0.62); b.box('rib', s * 4.15, 3.2, -10.8, 0.5, 8, 0.4); b.box('teal', s * 9.4, 0.7, -10.92, 10.8, 1.4, 0.06); b.box('yellow', s * 9.4, 1.45, -10.9, 10.8, 0.08, 0.06);
+    for (const x of [6.4, 8.8, 11.2]) b.box('rib', s * x, 3.2, -10.84, 0.22, 8, 0.2);
+    for (const [y, m, r] of [[4.7, 'pipe', 0.13], [5.1, 'copper', 0.07], [5.4, 'pipe', 0.09]] as const) b.cyl(m, s * 9.2, y, -10.6, r, 10, [0, 0, Math.PI / 2]);
+    // шкаф пульта, бочки и ящики по бокам
+    b.box('tech', s * 5.3, 0.95, -10.4, 1.3, 1.9, 0.7); b.box('black', s * 5.3, 1.45, -10.03, 1, 0.5, 0.03); b.box('amber', s * 5.45, 1.5, -10, 0.5, 0.12, 0.02); b.box('steel', s * 5.3, 1.02, -9.95, 1.1, 0.06, 0.34, [0.3, 0, 0]);
+    b.box('wood', s * 7.4, 0.5, -9.9, 1, 1, 1, [0, s * 0.2, 0]); b.cyl('yellow', s * 8.7, 0.55, -9.8, 0.36, 1.1); b.cyl('rust', s * 9.5, 0.55, -10.1, 0.36, 1.1);
+  }
+  b.box('steel', 0, -0.02, -6, 26, 0.04, 12); b.box('hazard', 0, 0.012, -9.6, 8, 0.02, 0.3); for (const s of [-1, 1]) b.box('steel', s * 1.5, 0.03, -6.2, 0.14, 0.06, 7);
+}
+function Gate() {
+  const lamp = useMemo(() => new THREE.MeshStandardMaterial({ color: '#301008', emissive: '#ff2a12', emissiveIntensity: 2 }), []), glow = useRef<THREE.PointLight>(null!);
+  useFrame(({ clock }) => { const k = 0.55 + 0.45 * Math.sin(clock.elapsedTime * 1.7); lamp.emissiveIntensity = 0.4 + k * 2.6; glow.current.intensity = 5 + k * 16; });
+  return <group position={[0.44, -0.16, GATE_Z]}>
+    <Static make={makeGateHall} /><Static make={makePortal} top={7} />
+    <group position={[0, 2.75, -11.3]}><Static make={makePlug} /><Stencil text="6  7" pos={[0, 0, 0.42]} rot={[0, 0, 0]} w={2.6} h={1.5} color="#1b1404" /></group>
+    {[-1, 1].map(s => <mesh key={s} position={[s * 3.35, 5.9, -10.6]} material={lamp}><sphereGeometry args={[0.16, 16, 12]} /></mesh>)}
+    <pointLight ref={glow} position={[0, 6.2, -9.6]} color="#ff5a2a" distance={14} /><pointLight position={[0, 1.2, -7.4]} intensity={9} color="#ffc98a" distance={12} />
+    <pointLight position={[-5, 5.5, -6]} intensity={14} color="#9fc4d8" distance={14} /><pointLight position={[5, 5.5, -6]} intensity={14} color="#9fc4d8" distance={14} />
+  </group>;
+}
+function Medbay({ look, pose, gate }: { look: Look; pose: string; gate?: boolean }) {
   const { gl, scene, camera } = useThree();
   const ch = useCharacter(look, pose);
   const yaw = useRef(edCam.yaw), drag = useRef<number | null>(null);
   useEffect(() => { ch?.play(pose); }, [ch, pose]);
   useEffect(() => {
     const pm = new THREE.PMREMGenerator(gl); const env = pm.fromScene(new RoomEnvironment(), 0.04).texture;
-    scene.environment = env; scene.environmentIntensity = 0.45; scene.background = new THREE.Color('#0d1114'); scene.fog = new THREE.Fog('#0d1114', 8, 20);
+    scene.environment = env; scene.environmentIntensity = gate ? 0.16 : 0.45; scene.background = new THREE.Color('#0d1114'); scene.fog = gate ? new THREE.Fog('#070b0c', 9, 24) : new THREE.Fog('#0d1114', 8, 20);
     const el = gl.domElement;
     const down = (e: PointerEvent) => { drag.current = e.clientX; el.setPointerCapture(e.pointerId); };
     const move = (e: PointerEvent) => { if (drag.current !== null) { edCam.yaw += (e.clientX - drag.current) * 0.01; yaw.current = edCam.yaw; drag.current = e.clientX; } };
@@ -276,7 +302,7 @@ function Medbay({ look, pose }: { look: Look; pose: string }) {
   });
   return (
     <>
-      <hemisphereLight args={['#cfe0ee', '#2a2418', 0.5]} />
+      <hemisphereLight args={['#cfe0ee', '#2a2418', gate ? 0.2 : 0.5]} />
       <spotLight position={[2.5, 5, 3]} angle={0.5} penumbra={0.6} intensity={60} castShadow shadow-mapSize={[1024, 1024]} shadow-bias={-0.0002} />
       <pointLight position={[-2.5, 2.2, -1.5]} intensity={8} color="#58d4ff" />
       <pointLight position={[2.5, 1.6, -2]} intensity={6} color="#ffb000" />
@@ -284,8 +310,10 @@ function Medbay({ look, pose }: { look: Look; pose: string }) {
       <mesh position-y={-0.08} receiveShadow><cylinderGeometry args={[0.9, 1, 0.16, 48]} /><meshStandardMaterial color="#3d464d" metalness={0.7} roughness={0.35} /></mesh>
       <mesh position-y={0.002} rotation-x={-Math.PI / 2}><ringGeometry args={[0.82, 0.88, 48]} /><meshStandardMaterial color="#e8b83a" emissive="#e8b83a" emissiveIntensity={0.6} /></mesh>
       <mesh rotation-x={-Math.PI / 2} position-y={-0.16} receiveShadow><circleGeometry args={[12, 48]} /><meshStandardMaterial color="#22292e" metalness={0.4} roughness={0.7} /></mesh>
+      {gate ? <Gate /> : <>
       <mesh position={[0, 2.5, -4]}><boxGeometry args={[12, 5.5, 0.2]} /><meshStandardMaterial color="#4b5760" metalness={0.5} roughness={0.6} /></mesh>
       <mesh position={[0, 0.25, -3.88]}><boxGeometry args={[12, 0.1, 0.05]} /><meshStandardMaterial color="#9a7a2a" /></mesh>
+      </>}
       {!ch && <mesh position-y={1}><capsuleGeometry args={[0.25, 1, 4, 12]} /><meshStandardMaterial color="#3d6fb0" transparent opacity={0.25} /></mesh>}
     </>
   );

@@ -20,6 +20,7 @@ import { HomesInteriors3D } from './HomesInteriors';
 import { Arsenal } from './Arsenal';
 import { UnionElevator3D } from './UnionElevator';
 import { Spots } from './Spots';
+import { TownLife, builtHut, houseOf } from './TownLife';
 import { UnionYard } from './UnionYard';
 import { ZavtraHorizon3D } from './ZavtraCity';
 import { VaultsSurface3D } from './VaultsExtra';
@@ -278,7 +279,7 @@ function Tower({ b }: { b: Box }) {
 
 // ——— крыши и полы построек: крыша на две трети, как у домов пригорода (камера видит, что внутри) ———
 function Roofs() {
-  return <>{HUTS.filter(h => h.town !== 'arsenal').map(h => {
+  return <>{HUTS.filter(h => h.town !== 'arsenal' && h.kind !== 'prop' && !houseOf(h)).map(h => {
     const scrap = h.kind === 'scrap', hull = h.kind === 'hull';
     const along = h.door === 'n' || h.door === 's', cut = 0.34, off = (h.door === 'n' ? 1 : h.door === 's' ? -1 : h.door === 'w' ? 1 : -1) * cut / 2;
     const rw = along ? h.w + 0.6 : (h.w + 0.6) * (1 - cut), rd = along ? (h.d + 0.6) * (1 - cut) : h.d + 0.6;
@@ -424,9 +425,10 @@ export function Places() {
     <group name="places">
       <Tyres />
       <Wrecks />
-      {PLACE_BOXES.map((b, i) => inFort(b) || b.kind === 'prop' ? null : <PBox key={i} b={b} i={i} />)}
+      {PLACE_BOXES.map((b, i) => inFort(b) || b.kind === 'prop' || builtHut(b) ? null : <PBox key={i} b={b} i={i} />)}
       <Arsenal />
       <Spots />
+      <TownLife />
       <Points />
       <Roofs />
       <Gates />

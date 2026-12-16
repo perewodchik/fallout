@@ -16,12 +16,15 @@ import { MEDNOGORSK_PLACES, MEDNOGORSK_INTERACT } from './legends/mednogorsk.ts'
 import { VALLEY_LEGENDS_NPCS, HOMES_INTERACT, HOMES_DIALOGS } from './legends/homes.ts';
 import { ELEVATOR_PATH, UNION_PLACES, UNION_HUTS, UNION_PROPS, UNION_DWELLERS, UNION_INTERACT, UNION_CONTAINERS, UNION_GUARDS, UNION_DIALOGS } from './legends/union.ts';
 import { SPOTS, SPOT_PATHS, SPOT_HUTS, SPOT_BOXES, SPOT_CONTAINERS, SPOT_WILD } from './legends/spots.ts';
+import { VOLNA_HUTS, VOLNA_BOXES, VOLNA_INTERACT, VOLNA_CONTAINERS, VOLNA_WILD, VOLNA_DWELLERS, VOLNA_DIALOGS } from './legends/volna.ts';
+import { TOWN_BOXES, TOWN_FOLK, TOWN_DIALOGS } from './legends/townlife.ts';
 import { ZAVTRA_INTERACT } from './legends/zavtra.ts';
 import { PLATEAU_INTERACT } from './legends/plateau.ts';
 import { VAULT_BOXES, VAULT_INTERACT } from './vaults/vaultsData.ts';
 import { FORT, FORT_HUTS, FORT_PROPS, FORT_DWELLERS, FORT_INTERACT, FORT_CONTAINERS, FORT_GUARDS, PATROL_FOES, FORT_DIALOGS } from './legends/arsenal.ts';
 import { V156_DWELLERS, V156_INTERACT, V156_DIALOGS, V156_MITRICH } from './vaults/v156.ts';
 import { V189_DWELLERS, V189_INTERACT, V189_DIALOGS } from './vaults/v189.ts';
+import { V163_DWELLERS, V163_INTERACT, V163_DIALOGS } from './vaults/v163.ts';
 import type { Box, BoxKind } from './world.ts';
 import type { Interactable, Npc, NpcLook, DlgNode } from './mission.ts';
 import type { Container } from './items.ts';
@@ -127,6 +130,7 @@ export const HUTS: Hut[] = [
   SHOW_HUT,
   ...UNION_HUTS,
   ...SPOT_HUTS,
+  ...VOLNA_HUTS,
   ...FORT_HUTS.map(h => ({ ...h, town: 'arsenal' as Town })),
 ];
 
@@ -225,6 +229,8 @@ export const PLACE_BOXES: Box[] = [
   ...UNION_PROPS.filter(b => !(b.kind === 'shack' && b.x === 655.5 && b.z === 326.5)),
   ...VAULT_BOXES,
   ...SPOT_BOXES,
+  ...VOLNA_BOXES,
+  ...TOWN_BOXES,
 ];
 
 /** Помещения мест (путь ИИ через дверь; open — двор под открытым небом, от бури не спасает) */
@@ -284,6 +290,10 @@ export const DWELLERS: Dweller[] = [
   ...V156_DWELLERS.map(d => ({ ...d, town: (d.id === 'v156_zahar_out' ? undefined : d.id === 'v156_tamara_klyuch' ? 'klyuch' : 'v156') as Town | undefined })),
   // Убежище 189 «Чёт-Нечет» (В4): жители и гости (town v189; штраф за кражу берёт управляющий Сёма)
   ...V189_DWELLERS.map(d => ({ ...d, town: 'v189' as Town })),
+  ...VOLNA_DWELLERS,
+  ...TOWN_FOLK,
+  // люди сна Убежища 163: закона и карманов у них нет
+  ...V163_DWELLERS,
 ];
 /** Дети и пленники: карманов нет */
 const behind = (d: Dweller, k = 1.0): [number, number] => [d.x - Math.sin(d.yaw) * k, d.z - Math.cos(d.yaw) * k];
@@ -323,11 +333,13 @@ export const PLACE_INTERACT: PlaceUse[] = [
   ...HOMES_INTERACT,
   ...UNION_INTERACT,
   ...FORT_INTERACT,
+  ...VOLNA_INTERACT,
   ...ZAVTRA_INTERACT,
   ...PLATEAU_INTERACT,
   ...VAULT_INTERACT,
   ...V156_INTERACT,
   ...V189_INTERACT,
+  ...V163_INTERACT,
 ];
 
 /** Что лежит в карманах (у каждого игрока — своя попытка) */
@@ -337,6 +349,7 @@ export const dwellerOf = (useId: string) => DWELLERS.find(d => useId === `pocket
 // ——— контейнеры: свои у каждого игрока; owner — чужое (кража на глазах — розыск), lock — навык или ключ, needs — флаг ———
 export const PLACE_CONTAINERS: Container[] = [
   ...SPOT_CONTAINERS,
+  ...VOLNA_CONTAINERS,
   // Сухой Ключ
   { id: 'k_barn', name: 'Амбарные закрома', x: 284, z: 537.4, items: { stew: 4, water: 4, cloth: 6, wood: 10, caps: 30 }, owner: 'klyuch', lock: ['Взлом', 40], key: 'barn_key' },
   { id: 'k_elder', name: 'Сундук старосты', x: 337.5, z: 566.2, items: { caps: 80, stim: 1, ammo44: 12, pins: 3 }, owner: 'klyuch', lock: ['Взлом', 30] },
@@ -377,6 +390,7 @@ export const PLACE_CONTAINERS: Container[] = [
 /** Гарнизоны и ополчение: группы как у зверей (Fauna WILD). town — ополчение (мирное, пока нет розыска); respawn 0 — один раз */
 export const PLACE_WILD: { id: string; type: string; at: [number, number][]; respawn: number; town?: Town }[] = [
   ...SPOT_WILD,
+  ...VOLNA_WILD,
   { id: 'klyuch_guard', type: 'militia', at: [[296, 548.6], [377, 554], [338, 557.6]], respawn: 600, town: 'klyuch' },
   { id: 'gora_guard', type: 'militia', at: [[1281.6, 53], [1281.6, 67], [1378.4, 53], [1322, 64]], respawn: 600, town: 'gora' },
   { id: 'hutor_guard', type: 'militia', at: [[1282, 590]], respawn: 600, town: 'hutor' },
@@ -415,6 +429,8 @@ const wanted = (who: string, text: string, fine: number, req: number): Record<st
   broke: { who, text: 'Пустые карманы? Тогда и чужие не трогайте.', end: 'bye' },
 });
 export const PLACE_DIALOGS: Record<string, Record<string, DlgNode>> = {
+  ...VOLNA_DIALOGS,
+  ...TOWN_DIALOGS,
   agafya: {
     start: { who: 'Староста Агафья', text: 'Путники? Да ещё в синем. Воду пейте, кур не трогайте — кур у нас нет, но всё равно не трогайте. Чего надо?', options: [
       { text: 'Что это за место?', ok: 'about' },
@@ -492,6 +508,7 @@ export const PLACE_DIALOGS: Record<string, Record<string, DlgNode>> = {
   ...FORT_DIALOGS,
   ...V156_DIALOGS,
   ...V189_DIALOGS,
+  ...V163_DIALOGS,
   v156_vershinin: { ...V156_DIALOGS.v156_vershinin, ...wanted('Смотритель Платон Вершинин', 'Кража в моём убежище? Сто двадцать крышек в фонд порядка. Или Дымов проводит вас к люку.', TOWNS.v156.fine, 55) },
   v189_sema: { ...V189_DIALOGS.v189_sema, ...wanted('Сёма «Чёт» Бубнов', 'Ой-ой, у гостей пропадают вещи, а банкомёты всё пишут. Сто крышек в кассу — и я ничего не видел.', TOWNS.v189.fine, 50) },
   // торговый обоз (случайное событие): поторговать, отнять груз или разойтись

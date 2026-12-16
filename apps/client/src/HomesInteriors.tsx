@@ -28,6 +28,7 @@ import {
 import { markPanel } from './input';
 import { useUI } from './store';
 import { net } from './net';
+import { houseOf } from './TownLife';
 import { meterBox, pbr } from './pbr';
 import { Inst, Sign, type P } from './Surface';
 import { sfx } from './sfx';
@@ -595,7 +596,7 @@ function DynamicRoofs() {
 
   return (
     <group name="homes-dynamic-roofs">
-      {CHARACTER_HOMES.filter((h) => h.hideRoofInside && h.hutId !== 'iz_bar').map((h) => {
+      {CHARACTER_HOMES.filter((h) => h.hideRoofInside && h.hutId !== 'iz_bar' && !houseOf({ id: h.hutId })).map((h) => {
         const b = h.bounds;
         const hidden = insideId === h.id;
         return (

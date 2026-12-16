@@ -17,7 +17,7 @@ import { QuestsP46Hud } from './QuestsP46';
 import { MednogorskHud } from './MednogorskWorld';
 import { HomesHud } from './HomesInteriors';
 import { UnionHud } from './UnionPanel';
-import { ZavtraHud } from './ZavtraCity';
+import { ZavtraHud } from './ZavtraPanel';
 import { VaultsHud } from './VaultsExtra';
 import { Bracelet } from './Bracelet';
 import { tipNow, holdTips } from './hints';

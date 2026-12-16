@@ -6,6 +6,7 @@ import type { Interactable } from '../mission.ts';
 import type { ItemDef } from '../items.ts';
 import { v156At } from './v156.ts';
 import { v189At } from './v189.ts';
+import { v163At } from './v163.ts';
 import type {
   SuitId,
   VaultContainer,
@@ -510,37 +511,6 @@ export const VAULT_189 = {
 // =========================================================================
 // В3. УБЕЖИЩЕ 163 «СЛАДКИЙ СОН» (В3а–В3д)
 // =========================================================================
-export interface CampBuildingBox {
-  id: string;
-  label: string;
-  x: number;
-  z: number;
-  w: number;
-  d: number;
-  h: number;
-  ruined: boolean;
-}
-
-/** Общая раскладка лагеря «Утро» для руин на поверхности (ruined=true) и сна на уровне 5 x>=1500 (ruined=false) */
-export function campLayout(ox: number, oz: number, ruined: boolean): CampBuildingBox[] {
-  const hMul = ruined ? 0.58 : 1;
-  return [
-    { id: 'gate', label: 'Арка ворот «УТРО» и линейка', x: ox, z: oz + 24, w: 12, d: 2.4, h: 4.4 * hMul, ruined },
-    { id: 'corp1', label: 'Корпус 1', x: ox - 18, z: oz + 8, w: 10, d: 7, h: 3.6 * hMul, ruined },
-    { id: 'corp2', label: 'Корпус 2 (койки отряда)', x: ox - 18, z: oz - 6, w: 10, d: 7, h: 3.6 * hMul, ruined },
-    { id: 'corp3', label: 'Корпус 3', x: ox + 18, z: oz + 8, w: 10, d: 7, h: 3.6 * hMul, ruined },
-    { id: 'corp4', label: 'Корпус 4', x: ox + 18, z: oz - 6, w: 10, d: 7, h: 3.6 * hMul, ruined },
-    { id: 'canteen', label: 'Столовая (календарь 15 июня)', x: ox, z: oz - 16, w: 16, d: 9, h: 4.0 * hMul, ruined },
-    { id: 'club', label: 'Клуб «Утро» (подвал → Убежище 163)', x: ox - 2, z: oz + 10, w: 12, d: 9, h: 4.5 * hMul, ruined },
-    { id: 'med_iso', label: 'Медпункт и изолятор', x: ox + 20, z: oz - 20, w: 9, d: 7, h: 3.4 * hMul, ruined },
-    { id: 'counselor', label: 'Вожатская (шкатулка знамени)', x: ox - 20, z: oz - 20, w: 8, d: 6, h: 3.2 * hMul, ruined },
-    { id: 'pier', label: ruined ? 'Сухое озеро с лодками на дне' : 'Пляж и лодочная станция', x: ox, z: oz - 34, w: 26, d: 14, h: 1.0, ruined },
-  ];
-}
-
-export const DREAM_ZONE_OX = 1600; // Уровень 5: x >= 1500
-export const DREAM_DAY_REAL_SEC = 24 * 60; // 1 день сна = 24 реальных минуты
-
 export interface DreamScheduleSlot {
   hour: number;
   title: string;
@@ -1041,6 +1011,12 @@ export const VAULT_CONTAINERS: VaultContainer[] = [
     id: 'c163_medpost', vault: '163', room: 'Медпост сиделок', kind: 'locker', name: 'Шкаф сиделок «Нянек»',
     x: 859.8, z: 749.5, keycard: 'tech', lock: { skill: 'Взлом', req: 40 }, fixed: { stim: 3, chem: 3 }, randomTable: 'v163_real',
   },
+  { id: 'c163_suitcase', vault: '163', room: 'Приёмная «Утро»', kind: 'crate', name: 'Чемодан с биркой «Лагерь «Утро», на неделю»', x: 0, z: 0, fixed: { cloth: 3, clock: 1, cola: 1 }, loreItems: ['Открытка: «Едем на неделю, цветы поливает соседка»'] },
+  { id: 'c163_lab', vault: '163', room: 'Лаборатория «Сон»', kind: 'crate', name: 'Ящик с лампами', x: 0, z: 0, fixed: { elec: 3, copper: 3 }, randomTable: 'v163_real' },
+  { id: 'c163_staff', vault: '163', room: 'Комната 1', kind: 'nightstand', name: 'Тумбочка сиделки', x: 0, z: 0, fixed: { caps: 14, bandage: 1 }, loreItems: ['Письмо дочери: «Ложусь на недельку, вернусь в июле»'] },
+  { id: 'c163_mess', vault: '163', room: 'Комната отдыха', kind: 'fridge', name: 'Холодильник персонала', x: 0, z: 0, fixed: { cola: 3, stew: 2, water: 2 } },
+  { id: 'c163_store', vault: '163', room: 'Склад', kind: 'crate', name: 'Ящики склада', x: 0, z: 0, fixed: { stew: 4, water: 4, chem: 2, cloth: 4 }, randomTable: 'v163_real' },
+  { id: 'c163_guard', vault: '163', room: 'Склад', kind: 'locker', name: 'Шкаф охраны', x: 0, z: 0, lock: { skill: 'Взлом', req: 50 }, fixed: { power_cell: 1, ammo10: 40, stim: 2, caps: 60 } },
 ];
 
 export const VAULT_QUESTS: VaultQuestDef[] = [
@@ -1065,8 +1041,7 @@ export const VAULT_INTERACT: Interactable[] = [
   { id: 'vault_189_door', name: 'Убежище 189 «Чёт-Нечет» (ломбард, лестница вниз)', x: 1112, z: 879.8, r: 2.8, hold: 0, stages: SURF_STAGES, place: true },
   { id: 'vault_189_metro', name: 'Служебный ход метро «Линия-1» (189)', x: 1105, z: 873, r: 2.0, hold: 1.2, skill: ['Взлом', 60], stages: SURF_STAGES, place: true },
   // Убежище 163
-  { id: 'vault_163_dome', name: 'Убежище 163 «Сладкий Сон» (пульт купола)', x: 858, z: 747.2, r: 2, hold: 0, stages: SURF_STAGES, place: true },
-  { id: 'vault_163_capsule', name: 'Лечь в капсулу сна (лагерь «Утро»)', x: 860.6, z: 743.2, r: 1.7, hold: 0, stages: SURF_STAGES, place: true },
+  { id: 'vault_163_dome', name: 'Спуск в Убежище 163 «Сладкий Сон»', x: 858, z: 747.2, r: 2.4, hold: 0, stages: SURF_STAGES, place: true },
 ];
 
 export const vaultTerminalById = (id: string) => VAULT_TERMINALS.find(t => t.id === id);
@@ -1077,6 +1052,6 @@ export const vaultQuestById = (id: string) => VAULT_QUESTS.find(q => q.id === id
 // Убежище 156 построено в мире (В1): терминалы, сейфы и контейнеры стоят внутри (точки — vaults/v156.ts)
 // Убежище 189 построено в мире (В4): так же — точки в vaults/v189.ts
 for (const o of [...VAULT_TERMINALS, ...VAULT_SAFES, ...VAULT_CONTAINERS]) {
-  const at = o.vault === '156' ? v156At(o.id) : o.vault === '189' ? v189At(o.id) : null;
+  const at = o.vault === '156' ? v156At(o.id) : o.vault === '189' ? v189At(o.id) : o.vault === '163' ? v163At(o.id) : null;
   if (at) { o.x = at[0]; o.z = at[1]; }
 }

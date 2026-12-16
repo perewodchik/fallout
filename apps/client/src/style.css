@@ -755,3 +755,43 @@ body.modal .klodthink { display: none; }
 .dishknob { display: grid; grid-template-columns: 62px 1fr 62px; gap: 8px 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--a22); } .dishknob > div { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 10px; } .dishknob > div strong { margin-left: auto; } .dishknob small { opacity: .7; } .dishknob input { width: 100%; height: 26px; accent-color: var(--amber); } .dishknob .pbtn { margin: 0; text-align: center; }
 .plaintabs { display: flex; gap: 6px; margin: 14px 0 4px; border-bottom: 1px solid var(--a45); } .plaintabs button { font: 700 15px/30px var(--h); padding: 0 16px; background: none; border: 1px solid transparent; border-bottom: 0; color: inherit; opacity: .7; cursor: pointer; } .plaintabs button.on { opacity: 1; border-color: var(--a45); background: var(--a22); }
 .plainrow .two { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 290px; } .plaininput { width: 100%; padding: 7px 9px; background: rgba(0,0,0,.65); border: 1px solid var(--a45); color: inherit; font: 14px var(--m); }
+
+/* Убежище 163: «Путёвка» во сне и сводка наяву, тёплая виньетка сна */
+.dreamtint { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 58%, rgba(255, 214, 140, .2) 100%); } .dreamtint.bad { background: radial-gradient(ellipse at center, transparent 45%, rgba(90, 20, 50, .5) 100%); }
+.ticket { position: absolute; left: 24px; top: 150px; width: 290px; padding: 12px 16px 12px; pointer-events: none; text-shadow: none; color: #33414a; background: #f4ecd6; border-top: 7px solid #b5362c; box-shadow: 0 6px 18px rgba(0,0,0,.35); font-size: 14px; line-height: 1.35; }
+.ticket b, .ticket small, .ticket li { text-shadow: none !important; } .ticket b { display: block; font: 700 18px var(--h); color: #b5362c; } .ticket small { display: block; margin: 2px 0 8px; font-size: 13px; color: #5c6a6e; } .ticket ul { margin: 0; padding: 0; list-style: none; } .ticket li { padding: 5px 0; border-top: 1px dashed rgba(51,65,74,.35); }
+.ticket.real { color: #e8e0cc; background: rgba(12, 18, 18, .78); border-color: #3a9aa0; box-shadow: none; } .ticket.real b { color: #8fe0d8; } .ticket.real small { color: #b9b29c; } .ticket.real li { border-color: rgba(232,224,204,.25); }
+
+/* верстак и доска заказов — в одном виде с лавкой */
+.needs { display: grid; gap: 4px; } .needs h4 { margin: 0 0 2px; font: 700 14px var(--h); opacity: .75; } .needs > div { display: grid; grid-template-columns: 28px 1fr auto; gap: 8px; align-items: center; font-size: 14px; } .needs .lack { color: var(--bad); }
+.shopcard dl .up { color: var(--p); } .shopcard dl .bad, .shopcard dd.bad { color: var(--bad); } .shopcard dl.stats { border-top: 1px solid var(--a22); border-bottom: 1px solid var(--a22); padding: 8px 0; } .shopcard .deal { margin-top: auto; } .shopcard .shopqty + .deal { margin-top: 0; }
+.board .shopcols, .bench .shopcols { height: 60vh; } .hub footer .parts { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
+
+/* окно города «Завтра» */
+.zavtra .shopcols { height: 58vh; } .zpad { padding: 14px; } .zavtra header .bad, .zavtra p.bad { color: var(--bad); } .zavtra .shopcard { gap: 10px; } .zavtra .shopcard p { margin: 0; line-height: 1.45; } .zavtra footer .muted:first-child { flex: 1; min-width: 0; }
+.znote { margin: 10px 14px 0; padding: 7px 12px; border-left: 3px solid var(--p); background: var(--a10); font-size: 14px; }
+.zcas { display: flex; gap: 6px; padding: 10px 14px 0; flex-wrap: wrap; } .zlist .shoprow { grid-template-columns: 1fr auto; padding: 8px 10px; } .zside { display: grid; gap: 8px; padding: 14px 8px; font-size: 14px; } .zside p { margin: 0; }
+.zpick { display: grid; grid-template-columns: 84px 1fr; gap: 8px; align-items: start; font-size: 14px; } .zpick > span { opacity: .7; line-height: 26px; } .zpick > div { display: flex; flex-wrap: wrap; gap: 5px; }
+.hub .zpick button.on, .hub .zcas button.on { font: 700 13px/24px var(--h); background: var(--p); color: var(--ink); border: 1px solid var(--p); padding: 0 10px; text-shadow: none; cursor: pointer; }
+.zmeter { display: grid; grid-template-columns: 96px 1fr 44px; gap: 10px; align-items: center; font-size: 14px; } .zmeter em { font-style: normal; text-align: right; } .zmeter i, .ztrack i { height: 9px; border: 1px solid var(--a45); display: block; } .zmeter i b, .ztrack i b { display: block; height: 100%; background: var(--p); transition: width .3s; } .zmeter i b.bad { background: var(--bad); }
+.zres { padding: 8px 10px; background: var(--a10); } .zdone { font-style: normal; opacity: .65; font-size: 13px; } .zrule { padding: 5px 0; border-bottom: 1px solid var(--a22); font-size: 14px; } .zrule b { display: block; } .zrule small { opacity: .7; font-size: 13px; }
+.zcards { display: flex; gap: 6px; } .hub .zcards button { font: 700 22px/52px var(--h); width: 46px; padding: 0; background: #eee5cf; color: #1c1c1c; border-color: #eee5cf; text-shadow: none; opacity: 1; } .hub .zcards button.red { color: #b3261e; } .hub .zcards button:hover:not(:disabled) { outline: 2px solid var(--p); background: #fff; }
+.zreels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .zreels div { border: 1px solid var(--a45); padding: 12px 4px; text-align: center; } .zreels b { display: block; font: 700 34px/1 var(--h); } .zreels span { font-size: 13px; opacity: .75; }
+.zacts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .ztrack { display: grid; gap: 2px; } .ztrack > div { display: grid; grid-template-columns: 110px 1fr 56px; gap: 10px; align-items: center; padding: 4px 8px; font-size: 14px; cursor: pointer; } .ztrack > div.on { background: var(--a10); outline: 1px solid var(--a45); } .ztrack em { font-style: normal; text-align: right; }
+.zstage label { display: grid; grid-template-columns: 130px 1fr; gap: 10px; align-items: center; font-size: 14px; } .zstage select { width: 100%; padding: 5px 8px; background: #06110a; color: var(--p); border: 1px solid var(--a45); font: 14px var(--m); } .zstage small { display: block; margin: 2px 0 0 140px; opacity: .7; font-size: 13px; }
+
+/* «Стрела»: шаги ремонта опоры */
+.strstep { display: grid; grid-template-columns: 120px 1fr 190px; gap: 14px; align-items: center; padding: 10px; border-bottom: 1px solid var(--a22); opacity: .55; } .strstep.now { opacity: 1; background: rgba(255,196,80,.08); } .strstep .pwrbar { margin: 0; } .strstep > span:last-child, .strstep > button { justify-self: end; } .strstep .two { display: flex; gap: 6px; } .strstep .pbtn { margin: 0; }
+.strlevel { position: relative; height: 16px; border: 1px solid var(--amber); background: rgba(0,0,0,.5); } .strlevel i { position: absolute; left: calc(50% - 12px); width: 24px; top: 0; bottom: 0; background: rgba(88,255,138,.25); } .strlevel b { position: absolute; top: 2px; bottom: 2px; width: 8px; margin-left: -4px; background: var(--amber); transition: left .2s; }
+.strrow { display: flex; flex-wrap: wrap; gap: 8px; } .strrow .pbtn { margin: 0; } .plain .pbtn:disabled { opacity: .4; }
+
+/* редактор: реплика над кнопками камеры, панель по высоте полей */
+.npcline { bottom: 84px; padding: 8px 16px; background: rgba(3,8,5,.72); border-left: 3px solid var(--p); line-height: 1.45; } .npcline b { color: var(--p); }
+.edcam { left: 470px; right: 330px; transform: none; justify-content: center; bottom: 42px; } @media (max-width: 1100px) { .edcam { left: 480px; right: 10px; } }
+.edwrap { align-items: flex-start; } .edrail, .edpanel { max-height: 100%; } .edrail { padding-bottom: 8px; }
+/* отказ сервера виден и поверх открытого окна */
+.flash { z-index: 8; }
+.zavtra .shopcols, .bench .shopcols, .board .shopcols { grid-template-columns: 1fr 1.35fr; } .zavtra .shopcols { height: 62vh; } .bench .shopcols { height: 62vh; } .hub.zavtra, .hub.bench { max-height: 90vh; } .shopcard > * { flex-shrink: 0; }
+/* начальный экран: края темнее, чтобы логотип и панели читались поверх гермодвери */
+.lobby::before { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(90deg, rgba(2,5,3,.88) 0%, rgba(2,5,3,.55) 26%, transparent 42%, transparent 64%, rgba(2,5,3,.6) 100%), linear-gradient(180deg, rgba(2,5,3,.6) 0%, transparent 24%); }
+.lobby .logo, .lobby .panel { z-index: 2; }

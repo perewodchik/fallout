@@ -53,6 +53,10 @@ function makeMats() {
     tile: std({ map: canvas(256, 256, g => { g.fillStyle = '#5d6468'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 1400; i++) { g.fillStyle = `rgba(${rnd() < 0.5 ? '255,255,255' : '0,0,0'},${rnd() * 0.07})`; g.fillRect(rnd() * 256, rnd() * 256, 3, 3); } g.strokeStyle = '#2d3336'; g.lineWidth = 5; g.strokeRect(0, 0, 256, 256); g.strokeStyle = 'rgba(255,255,255,.12)'; g.lineWidth = 2; g.strokeRect(5, 5, 246, 246); }), metalness: 0.2, roughness: 0.6 }),
     teal: std({ map: paint('#2a5661', [0]), metalness: 0.25, roughness: 0.52 }),
     // Убежище 189 «Чёт-Нечет»: изумрудный низ, винный ковролин, латунь, зелёное сукно
+    // лагерь «Утро» (сон 163): побелка, крашеный шифер, берёзы и хвоя; skin — лица спящих в капсулах
+    lime: std({ map: paint('#efe6cf', [0]), metalness: 0, roughness: 0.9 }), mint: std({ map: paint('#a9cfc0', [0]), metalness: 0, roughness: 0.85 }), roofR: std({ map: paint('#b5503a', [0, 0.25, 0.5, 0.75]), metalness: 0.05, roughness: 0.75 }), roofB: std({ map: paint('#3a7f8c', [0, 0.25, 0.5, 0.75]), metalness: 0.05, roughness: 0.75 }),
+    birch: std({ map: canvas(128, 256, g => { g.fillStyle = '#ece7da'; g.fillRect(0, 0, 128, 256); for (let i = 0; i < 26; i++) { g.fillStyle = `rgba(30,28,26,${0.4 + rnd() * 0.5})`; g.fillRect(rnd() * 128, rnd() * 256, 8 + rnd() * 26, 2 + rnd() * 4); } }), roughness: 0.95 }), crown: std({ color: '#6fa544', roughness: 1, flatShading: true }), pine: std({ color: '#3c7440', roughness: 1, flatShading: true }),
+    asphaltY: std({ color: '#a08a66', metalness: 0, roughness: 1 }), beach: std({ color: '#cfae74', metalness: 0, roughness: 1 }), skin: std({ color: '#d9b095', roughness: 0.75 }),
     emerald: std({ map: paint('#1d4f40', [0]), metalness: 0.2, roughness: 0.55 }), wine: std({ map: paint('#4a1c24', [0]), metalness: 0.05, roughness: 0.85 }),
     gold: std({ color: '#d9ab3f', metalness: 0.8, roughness: 0.35 }), felt: std({ map: paint('#175442', [0]), metalness: 0, roughness: 0.95 }), orange: std({ map: paint('#e88234'), metalness: 0.2, roughness: 0.5 }), sand: std({ map: paint('#c9bfa6', [0]), metalness: 0.1, roughness: 0.66 }), burlap: std({ map: paint('#8f7a52', [0]), roughness: 0.96 }), hay: std({ map: paint('#b08a3a', [0]), roughness: 1 }),
     grate: std({ map: canvas(128, 128, g => { g.fillStyle = '#50585c'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#0a0c0d'; for (let x = 6; x < 128; x += 16) for (let y = 4; y < 128; y += 32) g.fillRect(x, y, 9, 24); }), metalness: 0.6, roughness: 0.5 }),
@@ -68,10 +72,13 @@ export class Build {
   private parts = new Map<Mat, THREE.BufferGeometry[]>();
   /** top — высота потолка: у пола и под потолком стены темнее (грязь и тень в углах) */
   constructor(private top = 0) {}
+  /** Пыль пустоши: краска тусклее и теплее, у земли грязнее */
+  dusty = false;
   add(mat: Mat, g: THREE.BufferGeometry, pos: V3, rot: V3 = [0, 0, 0]) {
     g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot, 'YXZ')), new THREE.Vector3(1, 1, 1)));
     const p = g.attributes.position, c = new Float32Array(p.count * 3), shade = this.top && !/lamp|cold|amber|grow|sky/.test(mat);
     for (let i = 0; i < p.count; i++) { const y = p.getY(i), k = shade ? 0.62 + 0.38 * THREE.MathUtils.smoothstep(y, -0.05, 0.9) - 0.3 * THREE.MathUtils.smoothstep(y, this.top - 0.9, this.top + 0.1) : 1; c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = k; }
+    if (this.dusty && !/lamp|cold|amber|grow|glass/.test(mat)) { const v = 0.86 + 0.14 * Math.abs(Math.sin(pos[0] * 12.9 + pos[2] * 78.2 + pos[1] * 3.7)); for (let i = 0; i < p.count; i++) { const g0 = 0.74 + 0.26 * THREE.MathUtils.smoothstep(p.getY(i), 0, 1.1), k = v * g0; c[i * 3] *= 0.74 * k; c[i * 3 + 1] *= 0.62 * k; c[i * 3 + 2] *= 0.5 * k; } }
     g.setAttribute('color', new THREE.BufferAttribute(c, 3)); const ng = g.index ? g.toNonIndexed() : g; ng.deleteAttribute('uv1');
     if (!this.parts.has(mat)) this.parts.set(mat, []); this.parts.get(mat)!.push(ng); return this;
   }

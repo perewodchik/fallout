@@ -11,6 +11,7 @@ import { levelAt } from '@db/shared';
 import { net } from './net';
 import { meterBox, pbr } from './pbr';
 import { sfx } from './sfx';
+import { useUI } from './store';
 import { Camp163 } from './Camp163';
 import { Sign } from './Surface';
 import {
@@ -45,7 +46,6 @@ export function setVaultsState(v: MsgVaults) {
   for (const fn of vaultListeners) fn(v);
 }
 
-const STAFF = { ada: 'Ада', klava: 'тётя Клава', stepan: 'Степан', palych: 'Пал Палыч' };
 export function sendVaultCmd(cmd: VaultClientCmd) {
   net.room?.send('vaults', cmd);
 }
@@ -437,6 +437,8 @@ export function VaultsSurface3D({ state }: { state?: MsgVaults | null } = {}) {
 // =========================================================================
 // 2) VaultsHud() — CRT-окна терминалов, сейфов, шлюза 174, Автомата 189 и сна 163
 // =========================================================================
+/** Уровень, на котором игрок (перерисовка только при смене) */
+function useLevel() { const [l, set] = useState(() => levelAt(net.me.x)); useEffect(() => { const t = setInterval(() => set(levelAt(net.me.x)), 300); return () => clearInterval(t); }, []); return l; }
 export function VaultsHud({ state, onCmd }: { state?: MsgVaults | null; onCmd?: (cmd: VaultClientCmd) => void } = {}) {
   const v = useVaultsState(state);
   const cmd = onCmd ?? sendVaultCmd;
@@ -447,7 +449,6 @@ export function VaultsHud({ state, onCmd }: { state?: MsgVaults | null; onCmd?: 
   const [wallInput, setWallInput] = useState('');
   const [betRunner, setBetRunner] = useState(1);
   const [betChips, setBetChips] = useState(20);
-  const [dreamTab, setDreamTab] = useState<'dream' | 'real'>('dream');
 
   const panel = v?.activePanel ?? null;
 
@@ -465,62 +466,21 @@ export function VaultsHud({ state, onCmd }: { state?: MsgVaults | null; onCmd?: 
     return () => window.removeEventListener('keydown', onEsc);
   }, [panel, cmd]);
 
-  const inDream = Boolean(v?.v163.inDream);
-  const dreamStress = v?.v163.stress ?? 0;
-  const dreamTheme = VAULT_THEMES['163'].dream!;
-
-  // ——— Тёплый оверлей «слайд-плёнки» и «Путёвка» в углу, когда игрок во сне 163 ———
-  const dreamOverlay = inDream && v ? (
-    <>
-      <div
-        style={{
-          position: 'fixed',
-          inset: 0,
-          pointerEvents: 'none',
-          zIndex: 18,
-          background: dreamTheme.vignette,
-          backdropFilter: dreamStress >= 2 ? 'saturate(1.45) sepia(0.22) hue-rotate(-14deg)' : dreamTheme.cssFilter,
-          mixBlendMode: 'soft-light',
-        }}
-      />
-      <div
-        style={{
-          position: 'fixed',
-          right: 16,
-          bottom: 16,
-          zIndex: 25,
-          width: 280,
-          padding: '10px 12px',
-          background: 'rgba(244, 232, 206, 0.94)',
-          color: '#2c241b',
-          border: '2px solid #b5473c',
-          borderRadius: 4,
-          boxShadow: '0 6px 24px rgba(0,0,0,0.35)',
-          fontFamily: 'monospace',
-          fontSize: 12,
-        }}
-      >
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, borderBottom: '1px dashed #9d7f5e', paddingBottom: 4, marginBottom: 6 }}>
-          <span>ПУТЁВКА · ЛАГЕРЬ «УТРО»</span>
-          <span>СМЕНА #{v.v163.shiftNum}</span>
-        </div>
-        <div><b>Распорядок:</b> {v.v163.scheduleSlot}</div>
-        <div><b>Где люди:</b> {v.v163.scheduleWhere}</div>
-        <div><b>Повязка «Дежурный»:</b> <span style={{ color: '#b53226', fontWeight: 700 }}>{v.v163.dutyNpcName}</span></div>
-        <div><b>Значки смены:</b> {v.v163.helpedGuests.length} / 12 · <b>Стресс:</b> {dreamStress}/3</div>
-        <div><b>Тело в капсуле #{v.v163.capsule}:</b> ХП {v.v163.bodyHpPct}%</div>
-        {v.v163.micFeed.length > 0 && (
-          <div style={{ marginTop: 6, padding: 4, background: 'rgba(181,71,60,0.12)', borderLeft: '3px solid #b5473c' }}>
-            {v.v163.micFeed[v.v163.micFeed.length - 1].who}: «{v.v163.micFeed[v.v163.micFeed.length - 1].text}»
-          </div>
-        )}
-        <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>
-          <button className="pbtn" onClick={() => { cmd({ do: 'open_dream163' }); sfx('ui'); }}>ПУТЁВКА / ПУЛЬТ</button>
-          <button className="pbtn" onClick={() => { cmd({ do: 'v163_exit_dream', reason: 'edge' }); sfx('ui'); }}>ПРОСНУТЬСЯ</button>
-        </div>
-      </div>
-    </>
-  ) : null;
+  // слова убежища без открытого окна: строка внизу экрана, как у браслета
+  const lastNote = useRef(''), note = v?.note ?? '', bare = !panel;
+  useEffect(() => {
+    if (!note || note === lastNote.current) { if (!note) lastNote.current = ''; return; } lastNote.current = note; if (!bare) return;
+    useUI.getState().set({ note }); const t = setTimeout(() => { if (useUI.getState().note === note) useUI.getState().set({ note: '' }); }, 6000); return () => clearTimeout(t);
+  }, [note, bare]);
+  // Убежище 163: «Путёвка» — что делать дальше. Видна и во сне, и в самом убежище
+  const lv = useLevel(), d163 = v?.v163, dreamOverlay = v && d163 && (lv === 8 || lv === 9) ? <>
+    {lv === 9 && <div className={`dreamtint${d163.stress >= 2 ? ' bad' : ''}`} />}
+    <div className={`ticket${lv === 9 ? '' : ' real'}`}>
+      <b>{lv === 9 ? 'Путёвка. Лагерь «Утро»' : 'Убежище 163'}</b>
+      <small>{lv === 9 ? `15 июня, ${d163.scheduleSlot.toLowerCase()}. ${d163.dutyName ? `Дежурит ${d163.dutyName}` : 'Дежурного нет'}` : d163.dreamers.length ? `Спят: ${d163.dreamers.map(x => x.name).join(', ')}` : 'Чтобы попасть в лагерь, лягте в свободную капсулу: дальний правый ряд'}</small>
+      <ul>{d163.todo.map(t => <li key={t}>{t}</li>)}</ul>
+    </div>
+  </> : null;
 
   if (!v || !panel) return dreamOverlay;
 
@@ -819,52 +779,25 @@ export function VaultsHud({ state, onCmd }: { state?: MsgVaults | null; onCmd?: 
     );
   }
 
-  // ——— 6) Убежище 163: Капсула сна, «Путёвка», дуэт Реальность/Сон, Сбой и 5 концовок ———
+  // ——— 6) Убежище 163: пульт (наяву) и стенгазета (во сне) — две стороны одной связи ———
   if (panel.kind === 'dream163') {
-    const d = v.v163, dreamView = dreamTab === 'dream', helped = d.helpedGuests.length;
-    const row = (key: string | number, title: string, note: string, done: boolean, acts: ReactNode) => <div key={key} className={`plainrow${done ? ' off' : ''}`}><div><b>{title}</b><small>{note}</small></div>{done ? <em>готово</em> : <span className="two">{acts}</span>}</div>;
-    const act = (name: string, msg: Parameters<typeof cmd>[0]) => <button className="pbtn" onClick={() => { cmd(msg); sfx('ui'); }}>{name}</button>;
+    const d = v.v163, send = () => { const text = (d.inDream ? wallInput : micInput).trim(); if (!text) return; cmd({ do: d.inDream ? 'v163_wallboard_write' : 'v163_mic_say', text }); if (d.inDream) setWallInput(''); else setMicInput(''); sfx('ui'); };
+    const feed = d.inDream ? d.micFeed : d.wallboardFeed;
     return (
-      <>
-        <div className="hackwrap">
-          <div className="legbox plain">
-            <div className="leghead"><b>{d.inDream ? 'СОН: ЛАГЕРЬ «УТРО»' : 'УБЕЖИЩЕ 163 · КАПСУЛЫ СНА'}</b><span>помогли {helped} из 12 · стресс {d.stress} из 3</span></div>
-            <div className="legbody">
-              <p className="lead">{d.inDream ? `Вы спите и видите лагерь. Сейчас: ${d.scheduleSlot}, ${d.scheduleWhere}. Дежурит ${d.dutyNpcName}. Помогите хотя бы восьми отдыхающим: тогда спящих можно будет освободить.`
-                : 'Жители убежища спят и думают, что отдыхают в лагере. Ложитесь в капсулу, чтобы попасть к ним в сон. Напарник может остаться у пульта и подсказывать в микрофон.'}</p>
-              {d.inDream ? <button className="pbtn main" onClick={() => { cmd({ do: 'v163_exit_dream', reason: 'manual' }); setDreamTab('real'); sfx('ui'); }}>Проснуться</button>
-                : <button className="pbtn main" onClick={() => { cmd({ do: 'v163_enter_dream' }); setDreamTab('dream'); sfx('ui'); }}>Лечь в капсулу</button>}
-              {d.dreamers.length > 0 && <p className="legsub">Спят: {d.dreamers.map(x => `${x.name}, капсула ${x.capsule}, здоровье ${x.bodyHpPct}%`).join('; ')}</p>}
-              <div className="plaintabs"><button className={dreamView ? 'on' : ''} onClick={() => setDreamTab('dream')}>Что сделать во сне</button><button className={dreamView ? '' : 'on'} onClick={() => setDreamTab('real')}>Что сделать у пульта</button></div>
-              {dreamView ? <>
-                <h4>Помочь отдыхающим: {helped} из 12</h4>
-                {VAULT_163.guests12.map(g => row(g.num, g.name, `${g.problem}. ${g.solution}`, d.helpedGuests.includes(g.num), act('Помочь', { do: 'v163_guest_help', guestNum: g.num })))}
-                <h4>Собрать костёр закрытия смены: {d.fireItems.length} из 5</h4>
-                {VAULT_163.closingFireItems.map(fi => row(fi.id, fi.name, fi.how, d.fireItems.includes(fi.id), act('Принести', { do: 'v163_fire_item', itemId: fi.id })))}
-                <h4>Поручения дежурного</h4>
-                {VAULT_163.tasksP1toP5.map(t => row(t.num, t.title, t.desc, false, <>
-                  {act('Сделать', { do: 'v163_task_choice', task: t.num, mode: 'do' })}{act('Отказать', { do: 'v163_task_choice', task: t.num, mode: 'refuse' })}
-                  {(t.num === 3 || t.num === 4) && act('Спасти', { do: 'v163_task_choice', task: t.num, mode: 'save' })}{t.num === 2 && act('Помирить', { do: 'v163_task_choice', task: 2, mode: 'forgive' })}</>))}
-                <h4>Увести персонал от изолятора</h4>
-                {(['ada', 'klava', 'stepan', 'palych'] as const).map(sid => row(sid, STAFF[sid], 'Пока человек на посту, к изолятору не подойти', d.isolatedStaff.includes(sid), act('Увести', { do: 'v163_isolate_staff', staffId: sid })))}
-                <h4>Написать тому, кто у пульта</h4>
-                <div className="plainrow"><input className="plaininput" value={wallInput} onChange={e => setWallInput(e.target.value)} placeholder="Строка в стенгазету…" /><button className="pbtn" onClick={() => { cmd({ do: 'v163_wallboard_write', text: wallInput }); setWallInput(''); }}>Написать</button></div>
-              </> : <>
-                <h4>Сказать в сон</h4>
-                <div className="plainrow"><input className="plaininput" value={micInput} onChange={e => setMicInput(e.target.value)} placeholder="Вас услышат из лагерных громкоговорителей…" /><button className="pbtn" onClick={() => { cmd({ do: 'v163_mic_say', text: micInput }); setMicInput(''); }}>Сказать</button></div>
-                {d.wallboardFeed.length > 0 && <p className="legnote">Из сна пишут: {d.wallboardFeed.map(m => `${m.who}: «${m.text}»`).join('; ')}</p>}
-                <h4>Генератор{d.glitchActive ? ': сбой, чините все три узла' : ''}</h4>
-                {['Первый узел', 'Второй узел', 'Третий узел'].map((lbl, idx) => row(lbl, lbl, 'Держит капсулы под током', d.glitchNodes[idx], act('Починить', { do: 'v163_glitch_node', node: idx as 0 | 1 | 2 })))}
-                {!d.glitchActive && <div className="plainrow"><div><b>Устроить сбой</b><small>Сон задрожит, и спящие начнут догадываться</small></div>{act('Отключить', { do: 'v163_trigger_glitch' })}</div>}
-                <h4>Чем всё закончить</h4>
-                {VAULT_163.endings.map(end => row(end.id, end.title, `${end.how}. ${end.worldEffect}`, v.flags.v163_outcome === end.id, act('Выбрать', { do: 'v163_ending', ending: end.id })))}
-              </>}
-            </div>
-            {v.note && <div className="legnote">{v.note}</div>}
-            <div className="legfoot"><button className="pbtn" onClick={() => cmd({ do: 'open_hub', vault: '163' })}>Назад к убежищу</button><button className="pbtn" onClick={() => cmd({ do: 'close_panel' })}>Закрыть · Esc</button></div>
+      <div className="hackwrap">
+        <div className="legbox plain">
+          <div className="leghead"><b>{d.inDream ? 'СТЕНГАЗЕТА «НАША СМЕНА»' : 'ПУЛЬТ ЛАГЕРЯ «УТРО»'}</b><span>помогли {d.helpedGuests.length} из 12</span></div>
+          <div className="legbody">
+            <p className="lead">{d.inDream ? 'Всё, что вы напишете мелом, увидит на мониторах тот, кто стоит у пульта.' : 'Микрофон включён в лагерные громкоговорители. Вас услышат те, кто сейчас спит.'}</p>
+            <div className="plainrow"><input className="plaininput" autoFocus value={d.inDream ? wallInput : micInput} onChange={e => (d.inDream ? setWallInput : setMicInput)(e.target.value)} onKeyDown={e => { e.stopPropagation(); if (e.key === 'Enter') send(); if (e.key === 'Escape') cmd({ do: 'close_panel' }); }} placeholder={d.inDream ? 'Строка в стенгазету' : 'Что сказать в лагерь'} /><button className="pbtn main" onClick={send}>{d.inDream ? 'Написать' : 'Сказать'}</button></div>
+            <h4>{d.inDream ? 'Слышно из громкоговорителя' : 'На мониторе стенгазеты'}</h4>
+            {feed.length ? feed.map((m, i) => <p key={i} className="legsub">{m.who}: «{m.text}»</p>) : <p className="legsub">Пока тихо.</p>}
+            {!d.inDream && <><h4>Что видно на мониторах</h4><p className="legsub">Смена номер {d.shiftNum}, 15 июня. {d.dreamers.length ? `В лагере ваши: ${d.dreamers.map(x => x.name).join(', ')}.` : 'Ваших в лагере нет.'} {d.dutyName ? `Красная повязка сейчас: ${d.dutyName}.` : 'Красной повязки ни на ком нет.'}</p></>}
+            <h4>Что дальше</h4>{d.todo.map(t => <p key={t} className="legsub">{t}</p>)}
           </div>
+          <div className="legfoot"><span /><button className="pbtn" onClick={() => cmd({ do: 'close_panel' })}>Закрыть · Esc</button></div>
         </div>
-      </>
+      </div>
     );
   }
 
@@ -876,7 +809,7 @@ export function VaultsHud({ state, onCmd }: { state?: MsgVaults | null; onCmd?: 
   const containers = VAULT_CONTAINERS.filter(c => c.vault === vid);
   const quests = VAULT_QUESTS.filter(q => q.vault === vid);
 
-  const st = (id: string) => v.quests[id]?.status, now = quests.find(q => st(q.id) === 'active') ?? quests.find(q => st(q.id) !== 'done'), later = quests.filter(q => q !== now), inWorld = vid === '156' || vid === '189';
+  const st = (id: string) => v.quests[id]?.status, now = quests.find(q => st(q.id) === 'active') ?? quests.find(q => st(q.id) !== 'done'), later = quests.filter(q => q !== now), inWorld = vid !== '174';
   // замки и ящики — один список: что это, что нужно, чтобы открыть, и готово ли
   const things = inWorld ? [] : [
     ...terms.map(t => ({ id: t.id, name: t.name, need: `нужен пароль или Наука ${t.scienceReq}`, done: v.unlockedTerminals.includes(t.id), verb: v.unlockedTerminals.includes(t.id) ? 'Читать' : 'Включить', go: () => cmd({ do: 'open_terminal', id: t.id }) })),
@@ -884,7 +817,6 @@ export function VaultsHud({ state, onCmd }: { state?: MsgVaults | null; onCmd?: 
     ...containers.map(c => ({ id: c.id, name: c.name, need: `${c.kind === 'stash' ? `тайник: нужно ВОС ${c.perReq}` : 'не заперт'}${c.owner ? ` · хозяин: ${c.owner}` : ''}`, done: v.lootedContainers.includes(c.id), verb: 'Обыскать', go: () => cmd({ do: 'loot_container', id: c.id }) })),
   ];
   const lead = vid === '156' ? `Домофон шипит: «Убежище закрыто. Поверхность заражена. Расходитесь». ${v.flags.v156_found ? 'Люк в овраге за деревней ведёт в трубу под убежищем.' : 'Говорят, у Митрича в Сухом Ключе есть что рассказать про овраг.'}`
-    : vid === '163' ? 'Под куполом старого лагеря стоят капсулы. Жители убежища спят в них и видят один общий сон. Во сне нет ни оружия, ни урона, зато можно поговорить со спящими и решить их судьбу.'
     : vid === '189' ? 'Ломбард «Чёт-Нечет» у метро: лестница вниз, касса, рамка досмотра. Автомат Судьбы, бега и сейфы — внутри.' : `${entrance.subtitle}. ${entrance.accessNote}`;
 
   return (
@@ -895,7 +827,6 @@ export function VaultsHud({ state, onCmd }: { state?: MsgVaults | null; onCmd?: 
           <div className="legbody">
             <p className="lead">{lead}</p>
             {vid === '174' && <button className="pbtn main" onClick={() => cmd({ do: 'open_airlock174' })}>Подойти к шлюзу</button>}
-            {vid === '163' && <button className="pbtn main" onClick={() => cmd({ do: 'open_dream163' })}>Подойти к капсулам сна</button>}
             {now && <><h4>Что делать сейчас</h4>
               <div className="plainrow"><div><b>{now.title}</b><small>{now.summary}</small>{st(now.id) === 'active' && <small>Шаг {Math.min(now.steps.length, v.quests[now.id].stage)} из {now.steps.length}: {now.steps[Math.max(0, Math.min(now.steps.length, v.quests[now.id].stage) - 1)]}</small>}</div>
                 {(!inWorld || !v.quests[now.id]) && <button className="pbtn" onClick={() => cmd({ do: st(now.id) === 'active' ? 'quest_advance' : 'quest_start', questId: now.id })}>{st(now.id) === 'active' ? 'Шаг сделан' : 'Взяться'}</button>}</div></>}

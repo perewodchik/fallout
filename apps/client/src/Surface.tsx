@@ -333,7 +333,7 @@ function SurfaceNpcs() {
   const st = net.quest.stage;
   if (st <= CH1_LAST) return null;
   const f = net.quest.flags;
-  return <>{NPCS.filter(n => n.look && levelAt(n.x) !== 6 && levelAt(n.x) !== 7 && n.stages?.includes(st) && (!n.show || f[n.show]) && (!n.gone || !f[n.gone])).map(n => <SNpc key={n.id} n={n} />)}</>;
+  return <>{NPCS.filter(n => n.look && levelAt(n.x) < 6 && n.stages?.includes(st) && (!n.show || f[n.show]) && (!n.gone || !f[n.gone])).map(n => <SNpc key={n.id} n={n} />)}</>;
 }
 const POWER_EXTRA = { bracelet: false, weapon: 'rifle', power: 'molot' as const }, NPC_EXTRA = { bracelet: false, weapon: false }, GUARD_EXTRA = { bracelet: false, weapon: true };
 /** Житель: идёт к точке своего распорядка (dwellerPosAt). В Убежище 156 — через дверные проёмы (pathStep), а на другой ярус — сразу (лестницы — переходы) */
@@ -345,7 +345,7 @@ export function SNpc({ n }: { n: Npc }) {
   const cur = useRef({ x: n.x, z: n.z, yaw: n.yaw });
   useFrame((_, dt) => {
     if (!ch || !gRef.current) return;
-    const goal = dwellerPosAt(n, net.worldTimeNow()), lv = levelAt(n.x), vault = lv === 6 || lv === 7, tier = (x: number, z: number) => lv === 7 ? V189.tier(z) : V156.tier(x);
+    const goal = dwellerPosAt(n, net.worldTimeNow()), lv = levelAt(n.x), vault = lv >= 6, tier = (x: number, z: number) => lv === 7 ? V189.tier(z) : lv === 6 ? V156.tier(x) : 0;
     if (vault && (tier(goal.x, goal.z) !== tier(cur.current.x, cur.current.z) || Math.hypot(goal.x - cur.current.x, goal.z - cur.current.z) > 40)) { cur.current.x = goal.x; cur.current.z = goal.z; }
     const [tx, tz] = vault ? pathStep(cur.current.x, cur.current.z, goal.x, goal.z) : [goal.x, goal.z];
     const dx = tx - cur.current.x, dz = tz - cur.current.z, dist = Math.hypot(dx, dz);
@@ -357,7 +357,7 @@ export function SNpc({ n }: { n: Npc }) {
     } else {
       cur.current.yaw = goal.yaw;
     }
-    gRef.current.position.set(cur.current.x, terrainAt(cur.current.x, cur.current.z), cur.current.z);
+    gRef.current.position.set(cur.current.x, terrainAt(cur.current.x, cur.current.z) - (n.id === 'v163_g1' && net.quest.flags.v163_lida_water ? 1.1 : 0), cur.current.z);   // Лидия (сон 163) уходит в воду
     const talk = !!net.dlg.node && net.dlg.npc === (DLG_OF[n.id] ?? n.id);
     const clip = moving ? 'walk' : talk && !n.idle ? 'talk' : n.id.startsWith('guard') || n.id === 'h_guard' ? 'pistolIdle' : n.idle ?? 'idle'; if (ch.anim !== clip) ch.play(clip, { fade: 0.3 });
     moveLips(ch.face, n.name); ch.look(eyesOfNear(cur.current.x, cur.current.z));

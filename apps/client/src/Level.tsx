@@ -15,6 +15,10 @@ import { lampOf } from './lights';
 import { Colliders, OnLevel, Vault } from './Vault';
 import { Vault156 } from './Vault156';
 import { Vault189 } from './Vault189';
+import { Flags163, Vault163 } from './Vault163';
+import { Dream163 } from './Dream163';
+import { Volna } from './Volna';
+import { VaultWalls } from './VaultWalls';
 import { Plateau, OffPlateau } from './Plateau';
 
 const MAT = {
@@ -80,9 +84,11 @@ export function Level() {
       <Markers />
       <Marks />
       <Lower />
-      <OnLevel n={4}><OffPlateau><Surface /></OffPlateau><Plateau /></OnLevel>
-      <OnLevel n={6}><Vault156 /></OnLevel>
-      <OnLevel n={7}><Vault189 /></OnLevel>
+      <OnLevel n={4}><OffPlateau><Surface /><Volna /></OffPlateau><Plateau /></OnLevel>
+      <OnLevel n={6}><Vault156 /><VaultWalls id="156" /></OnLevel>
+      <OnLevel n={7}><Vault189 /><VaultWalls id="189" /></OnLevel>
+      <OnLevel n={8}><Vault163 /></OnLevel>
+      <OnLevel n={9}><Dream163 /></OnLevel><Flags163 />
     </group>
   );
 }

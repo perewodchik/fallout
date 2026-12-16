@@ -40,6 +40,8 @@ export const ITEMS: Record<string, ItemDef> = {
   // ——— поверхность (M4–M5) ———
   caps: { id: 'caps', name: 'Крышки', cat: 'money', w: 0, price: 1, desc: 'Деньги пустоши. Наконец-то настоящие.' },
   tape2: { id: 'tape2', name: 'Кассета Веры №2', cat: 'key', w: 0, price: 0, desc: '«Я иду в Ржавый Брод. Если вы за мной — спросите обо мне на мосту.»' },
+  tape4: { id: 'tape4', name: 'Кассета Веры №4', cat: 'key', w: 0, price: 0, desc: '«Катализатор у Шиномонтажников, Регулятор в Гранд-Сити, Ядро в Убежище 12.»' },
+  vinyl_twist: { id: 'vinyl_twist', name: 'Пластинка «Атомный твист»', cat: 'junk', w: 0.2, price: 60, desc: 'Подарок Кривого Лёни. Гули под неё когда-то танцевали.' },
   parcel: { id: 'parcel', name: 'Посылка для Пахома', cat: 'key', w: 0, price: 0, desc: 'Заказ с доски: отнести отшельнику на западе долины. Не трясти.' },
   water: { id: 'water', name: 'Очищенная вода', cat: 'aid', w: 0.5, price: 10, desc: '+15 ХП за 3 с.', heal: 15, healTime: 3 },
   bandage: { id: 'bandage', name: 'Бинт', cat: 'aid', w: 0.1, price: 12, desc: '+25 ХП за 4 с.', heal: 25, healTime: 4 },

@@ -70,8 +70,8 @@ function makeThings(b: Build) {
   { const o = on(b, 774.2, -42.6); for (const [x, z, r] of [[-0.3, 0, 0.3], [0.28, 0.1, 0.27], [0, -0.3, 0.26]]) o.ball('burlap', x, r * 0.9, z, r).cyl('burlap', x, r * 1.9, z, 0.06, 0.14, undefined, 0.11).ring('rust', x, r * 1.75, z, 0.07, 0.015, [H, 0, 0]); o.box('cream', 0.1, 0.02, 0.5, 0.2, 0.01, 0.13, [0, 0.4, 0]).box('cream', -0.2, 0.02, 0.56, 0.2, 0.01, 0.13, [0, -0.6, 0]); }
   { const o = on(b, 390.2, 578, -H); o.box('wood', 0, 0.3, 0, 1.1, 0.5, 0.6).cyl('wood', 0, 0.55, 0, 0.3, 1.1, [0, 0, H]).box('rust', -0.36, 0.42, 0.01, 0.07, 0.86, 0.64).box('rust', 0.36, 0.42, 0.01, 0.07, 0.86, 0.64).box('copper', 0, 0.5, 0.32, 0.14, 0.16, 0.03); }
 
-  // «Око»: пульт у тарелки; вышка «Волна»: пульт у аппаратной
-  console_(on(b, 956, 489.6), 'tech', 'cold'); console_(on(b, 348.6, 272.2), 'green', 'amber');
+  // «Око»: пульт у тарелки; пульт «Волны» стоит в студии (Volna.tsx)
+  console_(on(b, 956, 489.6), 'tech', 'cold');
   // лагерь на холме над «Колесом»: рация, карта, коврик
   { const o = on(b, 374, -22, -1.4); o.box('green', 0.9, 0.03, 0.3, 0.8, 0.05, 1.8).box('crateBox', -0.8, 0.25, 0.2, 0.6, 0.5, 0.45).box('green', -0.8, 0.64, 0.2, 0.42, 0.28, 0.3).box('amber', -0.72, 0.68, 0.36, 0.16, 0.08, 0.01).cyl('steel', -0.98, 1.1, 0.1, 0.01, 0.8); for (const a of [0, 2.1, 4.2]) o.cyl('wood', Math.sin(a) * 0.28, 0.62, Math.cos(a) * 0.28, 0.025, 1.36, [-Math.cos(a) * 0.42, 0, Math.sin(a) * 0.42]); o.box('dark', 0, 1.32, 0, 0.2, 0.08, 0.2).cyl('dark', -0.07, 1.42, 0.05, 0.05, 0.34, [H, 0, 0], 0.065).cyl('dark', 0.07, 1.42, 0.05, 0.05, 0.34, [H, 0, 0], 0.065).cyl('cold', -0.07, 1.42, 0.225, 0.05, 0.01, [H, 0, 0]).cyl('cold', 0.07, 1.42, 0.225, 0.05, 0.01, [H, 0, 0]); }
   // «Колесо»: переговорная труба у ворот, сундук под троном, цистерны с вентилями
@@ -132,7 +132,7 @@ function Person({ look, x, z, yaw = 0, anim = 'idle', show }: { look: keyof type
 
 // ——— метки ———
 /** Высота метки над предметом, м; по умолчанию чуть выше пояса */
-const TALL: [RegExp, number][] = [[/^tape2$/, 2.95], [/^(tape_|journal_|l03_|puddle_)/, 0.75], [/^(l09_sych|zp_sewer_in|zavtra_sewer|l06_bed|vault_156_hatch|vault_156_soil)/, 0.8], [/^(union_|zavtra_|zp_|vault_|oko_|l10_|altyn)/, 1.9], [/^(talk_|hermit|l09_zhgut|bot_)/, 2.05]];
+const TALL: [RegExp, number][] = [[/^tape2$/, 2.95], [/^(tape_|journal_|l03_|puddle_)/, 0.75], [/^(l09_sych|zp_sewer_in|zavtra_sewer|l06_bed|vault_156_hatch|vault_156_soil)/, 0.8], [/^(union_|zavtra_|zp_|vault_|oko_|l10_|altyn)/, 1.9], [/^(talk_|hermit|l09_zhgut|bot_|volna_ladder)/, 2.05]];
 const CARD_Y = new Map(PUNCHCARDS.map(c => [`card_${c.id}`, c.y + 0.55]));
 const markY = (id: string) => CARD_Y.get(id) ?? TALL.find(t => t[0].test(id))?.[1] ?? 1.35;
 function dotTex(ring: boolean) {

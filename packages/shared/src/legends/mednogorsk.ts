@@ -984,7 +984,7 @@ export const MEDNOGORSK_INTERACT: Interactable[] = [
     x: p.x, z: p.z, r: 2.8, hold: 0, stages: SURF_ST, place: true,
   })),
   // L10 «Помнящие»
-  { id: 'l10_console', name: 'Пульт радиовышки «Волна» (эфир на всю долину)', x: VOLNA_TOWER_POS.x + 3.6, z: VOLNA_TOWER_POS.z + 3, r: 2.4, hold: 0, stages: SURF_ST, place: true },
+  { id: 'l10_console', name: 'Пульт радиовышки «Волна» (эфир на всю долину)', x: 355, z: 260.2, r: 1.8, hold: 0, stages: SURF_ST, place: true, needs: 'volna_tape' },
 ];
 
 export const MEDNOGORSK_ITEMS: Record<string, ItemDef> = {

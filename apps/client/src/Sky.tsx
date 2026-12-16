@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { levelAt } from '@db/shared';
 import { net } from './net';
+import { outdoors } from './lights';
 
 const ASSETS = `${import.meta.env.BASE_URL}assets/`;
 // час: зенит, горизонт (и туман), свет, сила света, окружение, полусфера, даль тумана
@@ -18,6 +19,13 @@ const KEYS: Key[] = [
 const COL = KEYS.map(k => [k[1], k[2], k[3]].map(c => new THREE.Color(c)));
 export const SKY = { zenith: new THREE.Color(), horizon: new THREE.Color(), light: new THREE.Color(), power: 3, env: 0.5, hemi: 0.42, far: 520, /** куда светит: к солнцу или луне */ dir: new THREE.Vector3(0.6, 0.6, 0.5), sun: new THREE.Vector3(0.6, 0.6, 0.5), night: 0, /** ветер, м/с: порывы двигают пыль, траву, перекати-поле и звук */ gust: 2, /** 0–1: пыльная буря */ storm: 0 };
 const DUST = new THREE.Color('#8a5a34');
+/** Небо сна 163: всегда десять утра. Кречет злится — темнеет среди дня */
+const DREAM_SKY = ['#4f93d8', '#d6ebee', '#fff1cf'].map(c => new THREE.Color(c)), NIGHTMARE = ['#1c2140', '#6a4658', '#c88a90'].map(c => new THREE.Color(c)); let mood = 0;
+function dreamTick(dt: number) {
+  const S = SKY, f = net.quest.flags; mood += ((f.v163_dark ? 1 : f.v163_rain ? 0.45 : 0) - mood) * (1 - Math.exp(-dt * 0.6));
+  S.zenith.lerpColors(DREAM_SKY[0], NIGHTMARE[0], mood); S.horizon.lerpColors(DREAM_SKY[1], NIGHTMARE[1], mood); S.light.lerpColors(DREAM_SKY[2], NIGHTMARE[2], mood);
+  S.power = 2.3 - mood * 1.5; S.env = 0.42 - mood * 0.2; S.hemi = 0.5 - mood * 0.2; S.far = 190 - mood * 80; S.night = mood * 0.7; S.storm = 0; S.sun.set(0.55, 0.72, 0.42).normalize(); S.dir.copy(S.sun);
+}
 function tick(dt: number) {
   const h = net.worldTimeNow() / 60; let i = 0; while (i < KEYS.length - 2 && KEYS[i + 1][0] <= h) i++;
   const a = KEYS[i], b = KEYS[i + 1], k = THREE.MathUtils.clamp((h - a[0]) / (b[0] - a[0]), 0, 1), m = (n: 4 | 5 | 6 | 7) => a[n] + (b[n] - a[n]) * k, S = SKY;
@@ -64,8 +72,8 @@ export function SurfaceSky() {
   const saved = useRef<{ bg: typeof scene.background; env: THREE.Texture | null; fog: typeof scene.fog; envI: number } | null>(null), env = useRef<THREE.Texture | null>(null);
   const [out, setOut] = useState(false);
   useFrame(({ clock }, dt) => {
-    const o = levelAt(net.me.x) === 4; if (o !== out) setOut(o); if (dome.current) dome.current.visible = o; if (!o) return;
-    tick(dt); dome.current.position.copy(camera.position); mat.uniforms.uT.value = clock.elapsedTime; mat.uniforms.uN.value = SKY.night; mat.uniforms.uS.value = SKY.storm;
+    const o = outdoors(net.me.x); if (o !== out) setOut(o); if (dome.current) dome.current.visible = o; if (!o) return;
+    if (levelAt(net.me.x) === 9) dreamTick(dt); else tick(dt); dome.current.position.copy(camera.position); mat.uniforms.uT.value = clock.elapsedTime; mat.uniforms.uN.value = SKY.night; mat.uniforms.uS.value = SKY.storm;
     const f = scene.fog as THREE.Fog | null; if (f && out) { f.color.copy(SKY.horizon); f.near = THREE.MathUtils.lerp(8, 1, SKY.storm); f.far = SKY.far; scene.environmentIntensity = SKY.env; }
   });
   useEffect(() => {
