@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Админка — макеты экранов: телефон, планшет, ПК (DUST BUDDIES)</title>
 <style>
-/* Макеты «Админки». Палитра и шрифты — как в игре (apps/client/src/style.css): один люминофор --p, красный — только беда. */
-:root { --p: #35ff8a; --bad: #ff5a3a; --warn: #ffb52e;
+/* Макеты «Админки». Палитра и шрифты — как в игре (apps/client/src/style.css): один люминофор --p и его прозрачности, красный --bad только для опасного.
+   Значков-символов, эмодзи, счётчиков-плашек и свечения нет: подписи словами. */
+:root { --p: #35ff8a; --bad: #ff5a3a;
   --ink: #030605; --glass: #06110b; --a70: rgba(53,255,138,.72); --a45: rgba(53,255,138,.45); --a22: rgba(53,255,138,.22); --a10: rgba(53,255,138,.10); --a05: rgba(53,255,138,.05);
   --tx: #c9ffe0; --mut: rgba(53,255,138,.66);
   --m: "Iosevka", "DejaVu Sans Mono", ui-monospace, Consolas, monospace; --sign: "Oswald", "Arial Narrow", "Liberation Sans Narrow", sans-serif; }
@@ -22,25 +23,20 @@ figcaption b { color: var(--p); font-weight: 700; }
 /* телефон */
 .phone { position: relative; width: 390px; height: 844px; border-radius: 38px; border: 10px solid #1a1d1b; background: var(--ink); overflow: hidden;
   box-shadow: 0 0 0 1px #2a2e2c, 0 18px 50px rgba(0,0,0,.6); display: flex; flex-direction: column; }
-.phone::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 50;
-  background: repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 1px, transparent 1px 3px), radial-gradient(ellipse at center, transparent 60%, rgba(0,0,0,.35)); }
-.notch { height: 30px; flex: none; display: flex; justify-content: space-between; align-items: center; padding: 0 22px; font-size: 11px; color: var(--mut); }
+.notch { height: 30px; flex: none; display: flex; justify-content: flex-start; align-items: center; padding: 0 22px; font-size: 11px; color: var(--mut); }
 .top { flex: none; display: flex; align-items: center; gap: 10px; padding: 6px 14px 10px; border-bottom: 1px solid var(--a22); }
 .top .t { font: 600 17px/1.1 var(--sign); letter-spacing: .08em; text-transform: uppercase; color: var(--p); flex: 1; }
 .top .t small { display: block; font: 11px/1.3 var(--m); letter-spacing: 0; text-transform: none; color: var(--mut); }
-.top .ic { width: 34px; height: 34px; border: 1px solid var(--a45); display: grid; place-items: center; color: var(--p); font-size: 16px; }
-.live { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--p); border: 1px solid var(--a45); padding: 3px 7px; }
-.live i { width: 7px; height: 7px; border-radius: 50%; background: var(--p); box-shadow: 0 0 8px var(--p); }
-.live.off { color: var(--bad); border-color: var(--bad); } .live.off i { background: var(--bad); box-shadow: 0 0 8px var(--bad); }
+.top .lnk { font-size: 12px; color: var(--p); padding: 8px 2px; flex: none; }
+.live { font-size: 11px; color: var(--mut); flex: none; }
+.live.off { color: var(--bad); }
 .scr { flex: 1; overflow: hidden; padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 10px; }
 .nav { flex: none; display: grid; grid-template-columns: repeat(5, 1fr); border-top: 1px solid var(--a45); background: var(--glass); padding-bottom: 14px; }
-.nav a { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 9px 0 4px; font-size: 10.5px; color: var(--mut); text-decoration: none; }
-.nav a b { font-size: 19px; line-height: 20px; font-weight: 400; }
+.nav a { display: flex; align-items: center; justify-content: center; padding: 15px 0 13px; font-size: 11.5px; color: var(--mut); text-decoration: none; }
 .nav a.on { color: var(--p); background: var(--a10); box-shadow: inset 0 2px 0 var(--p); }
-.nav a .bd { position: relative; } .nav a .bd::after { content: attr(data-n); position: absolute; top: -6px; right: -14px; font-size: 9px; background: var(--bad); color: #fff; padding: 0 4px; }
 /* блоки */
 .card { border: 1px solid var(--a22); border-top: 2px solid var(--p); background: var(--a05); padding: 10px 12px; }
-.card.warn { border-top-color: var(--warn); } .card.bad { border-top-color: var(--bad); }
+.card.bad { border-top-color: var(--bad); }
 .card h3 { margin: 0 0 8px; font: 600 12px/1 var(--m); letter-spacing: .14em; color: var(--p); text-transform: uppercase; display: flex; justify-content: space-between; }
 .card h3 span { color: var(--mut); letter-spacing: 0; text-transform: none; font-weight: 400; }
 .kv { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; }
@@ -51,26 +47,24 @@ figcaption b { color: var(--p); font-weight: 700; }
 .row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px dashed var(--a22); font-size: 13px; }
 .row:last-child { border-bottom: 0; }
 .row .grow { flex: 1; min-width: 0; } .row .sub { display: block; font-size: 11px; color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dot { width: 12px; height: 12px; flex: none; border: 2px solid #000; box-shadow: 0 0 0 1px currentColor; }
+.dot { width: 3px; height: 28px; flex: none; } /* цвет окантовки игрока, как полоска у ника в игре */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 1px solid var(--a45); background: var(--a10); color: var(--p); font: 700 13px/1 var(--m); letter-spacing: .04em; text-transform: uppercase; }
 .btn.pri { background: var(--p); color: #021006; border-color: var(--p); }
 .btn.bad { color: var(--bad); border-color: var(--bad); background: rgba(255,90,58,.08); }
-.btn.warn { color: var(--warn); border-color: var(--warn); background: rgba(255,181,46,.08); }
 .btn.sm { min-height: 34px; font-size: 11.5px; padding: 0 9px; }
 .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .btns.three { grid-template-columns: repeat(3, 1fr); } .btns.one { grid-template-columns: 1fr; }
 .acts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-.acts .btn { flex-direction: column; min-height: 64px; font-size: 10.5px; gap: 4px; padding: 0 4px; text-align: center; }
-.acts .btn b { font-size: 20px; font-weight: 400; }
+.acts .btn { min-height: 44px; font-size: 10.5px; padding: 0 4px; text-align: center; }
 .chip { display: inline-block; padding: 3px 8px; border: 1px solid var(--a45); font-size: 11px; color: var(--mut); margin: 0 4px 4px 0; }
 .chip.on { background: var(--p); color: #021006; border-color: var(--p); }
-.tag { font-size: 10.5px; padding: 1px 5px; border: 1px solid var(--a45); color: var(--mut); white-space: nowrap; }
-.tag.ok { color: var(--p); border-color: var(--p); } .tag.bad { color: var(--bad); border-color: var(--bad); } .tag.warn { color: var(--warn); border-color: var(--warn); }
+.tag { font-size: 11px; color: var(--mut); white-space: nowrap; }
+.tag.ok { color: var(--p); } .tag.bad { color: var(--bad); }
 .meter { height: 8px; border: 1px solid var(--a45); position: relative; } .meter i { position: absolute; inset: 0 auto 0 0; background: var(--p); }
-.meter.rad i { background: var(--warn); } .meter.hp.low i { background: var(--bad); }
+.meter.rad i { background: var(--a45); } .meter.hp.low i { background: var(--bad); }
 .lbl { display: flex; justify-content: space-between; font-size: 11px; color: var(--mut); margin: 6px 0 3px; }
 .search { border: 1px solid var(--a45); padding: 10px 12px; color: var(--mut); font-size: 13px; display: flex; gap: 8px; }
 .note { font-size: 11.5px; color: var(--mut); border-left: 2px solid var(--a45); padding: 2px 0 2px 8px; }
-.note.warn { border-color: var(--warn); color: var(--warn); } .note.bad { border-color: var(--bad); color: var(--bad); }
+.note.warn { border-color: var(--p); color: var(--tx); } .note.bad { border-color: var(--bad); color: var(--bad); }
 .sep { font: 600 11px/1 var(--m); letter-spacing: .14em; color: var(--mut); text-transform: uppercase; margin: 4px 0 -2px; }
 /* шторка снизу */
 .dim { position: absolute; inset: 30px 0 0 0; background: rgba(0,0,0,.62); z-index: 10; }
@@ -86,7 +80,7 @@ figcaption b { color: var(--p); font-weight: 700; }
 .toast .btn { min-height: 32px; }
 .feed .row { align-items: flex-start; } .feed .t { color: var(--mut); font-size: 11px; width: 42px; flex: none; padding-top: 1px; }
 .log { font-size: 11px; line-height: 1.5; white-space: pre-wrap; color: var(--tx); border: 1px solid var(--a22); padding: 8px; background: #020403; flex: 1; overflow: hidden; }
-.log .w { color: var(--warn); } .log .e { color: var(--bad); } .log .m { color: var(--mut); }
+.log .w { color: var(--p); } .log .e { color: var(--bad); } .log .m { color: var(--mut); }
 .pin { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .pin div { height: 58px; border: 1px solid var(--a45); display: grid; place-items: center; font: 600 24px var(--sign); color: var(--p); }
 .cells { display: flex; gap: 10px; justify-content: center; } .cells i { width: 40px; height: 50px; border: 1px solid var(--a45); display: grid; place-items: center; font-style: normal; font: 600 26px var(--sign); color: var(--p); }
@@ -97,12 +91,12 @@ figcaption b { color: var(--p); font-weight: 700; }
 .map { border: 1px solid var(--a45); background: #020805; height: 410px; position: relative; }
 .map svg { width: 100%; height: 100%; display: block; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; color: var(--mut); }
-.legend span::before { content: "■ "; } .legend .e::before { color: var(--bad); } .legend .c::before { color: #fff; } .legend .v::before { color: var(--warn); }
+.legend b { color: var(--tx); font-weight: 400; } .legend .e b { color: var(--bad); }
 .tabs { display: flex; gap: 0; border-bottom: 1px solid var(--a45); } .tabs span { flex: 1; text-align: center; padding: 8px 0; font-size: 11.5px; color: var(--mut); }
 .tabs span.on { color: var(--p); box-shadow: inset 0 -2px 0 var(--p); }
 .sw { width: 40px; height: 22px; border: 1px solid var(--a45); position: relative; flex: none; } .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; background: var(--a45); }
 .sw.on { border-color: var(--p); } .sw.on::after { left: 21px; background: var(--p); }
-.center { text-align: center; } .mut { color: var(--mut); } .p { color: var(--p); } .warnc { color: var(--warn); } .badc { color: var(--bad); }
+.center { text-align: center; } .mut { color: var(--mut); } .p { color: var(--p); } .warnc { color: var(--tx); } .badc { color: var(--bad); }
 .items .row { padding: 7px 0; } .items .n { width: 52px; text-align: right; color: var(--p); }
 /* планшет и ПК: та же страница, другая раскладка (см. README §10.2) */
 .wide { margin: 46px 0 0; } .wide > h2 { font: 600 22px/1.2 var(--sign); letter-spacing: .06em; color: var(--p); text-transform: uppercase; margin: 0 0 6px; }
@@ -113,20 +107,17 @@ figure.fw { width: auto; }
 .tablet.land { width: 1180px; height: 820px; } .tablet.port { width: 820px; height: 1180px; }
 .desk { position: relative; width: 1440px; height: 900px; border: 1px solid #2a2e2c; border-top: 30px solid #1a1d1b; background: var(--ink); overflow: hidden;
   box-shadow: 0 18px 50px rgba(0,0,0,.6); display: flex; flex-direction: column; }
-.desk::before { content: "●  ●  ●     192.168.1.10:7780 — Админка"; position: absolute; top: -24px; left: 12px; font-size: 11px; color: #6d7570; }
-.tablet::after, .desk::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 50;
-  background: repeating-linear-gradient(0deg, rgba(0,0,0,.14) 0 1px, transparent 1px 3px); }
+.desk::before { content: "192.168.1.10:7780 — Админка"; position: absolute; top: -24px; left: 12px; font-size: 11px; color: #6d7570; }
 .lay { flex: 1; display: flex; min-height: 0; }
 .rail { flex: none; width: 92px; border-right: 1px solid var(--a45); background: var(--glass); display: flex; flex-direction: column; padding: 10px 0; gap: 2px; }
-.rail a { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 0; font-size: 11px; color: var(--mut); }
-.rail a b { font-size: 22px; font-weight: 400; line-height: 22px; }
+.rail a { display: block; text-align: center; padding: 16px 4px; font-size: 11.5px; color: var(--mut); }
 .rail a.on { color: var(--p); background: var(--a10); box-shadow: inset 3px 0 0 var(--p); }
 .rail .sp { flex: 1; }
 .side { flex: none; width: 220px; border-right: 1px solid var(--a45); background: var(--glass); display: flex; flex-direction: column; padding: 14px 0; }
 .side .brand { padding: 0 18px 14px; font: 600 18px/1.1 var(--sign); letter-spacing: .08em; text-transform: uppercase; color: var(--p); border-bottom: 1px solid var(--a22); margin-bottom: 8px; }
 .side .brand small { display: block; font: 11px/1.4 var(--m); letter-spacing: 0; text-transform: none; color: var(--mut); margin-top: 4px; }
 .side a { display: flex; align-items: center; gap: 12px; padding: 10px 18px; font-size: 13px; color: var(--mut); }
-.side a b { width: 18px; text-align: center; font-weight: 400; font-size: 16px; } .side a kbd { margin-left: auto; }
+.side a kbd { margin-left: auto; }
 .side a.on { color: var(--p); background: var(--a10); box-shadow: inset 3px 0 0 var(--p); }
 .side .sp { flex: 1; } .side .foot { padding: 10px 18px 0; font-size: 11px; color: var(--mut); border-top: 1px solid var(--a22); }
 kbd { font: 10.5px var(--m); color: var(--mut); border: 1px solid var(--a22); padding: 0 4px; }
@@ -163,12 +154,12 @@ kbd { font: 10.5px var(--m); color: var(--mut); border: 1px solid var(--a22); pa
 <div class="page">
 <h1>Админка — макеты экранов</h1>
 <p>Отдельная страница для телефона, планшета и ПК хоста (экраны 01–19 — телефон, 20–21 — планшет, 22–24 — ПК; <code>npm run admin</code>, порт 7780). Те же цвета и шрифты, что в игре: один люминофор, красный — только для опасных действий и беды.
-Ширина экрана — 390 px (обычный телефон). Нижнее меню: Обзор · Игроки · Карта · Мир · Журнал; настройки — значок ⚙ в шапке. Данные на макетах — пример.</p>
+Ширина экрана — 390 px (обычный телефон). Нижнее меню: Обзор · Игроки · Карта · Мир · Журнал; настройки — ссылка «Настройки» в шапке. Данные на макетах — пример.</p>
 <div class="grid">
 
 <!-- 01 Вход: сопряжение -->
 <figure><div class="phone">
- <div class="notch"><span>21:40</span><span>Wi-Fi ▮▮▮</span></div>
+ <div class="notch"><span>21:40</span></div>
  <div class="top"><div class="t">Админка<small>DUST BUDDIES · 192.168.1.10:7780</small></div></div>
  <div class="scr" style="justify-content:center;gap:16px">
   <div class="center" style="font:600 22px/1.2 var(--sign);letter-spacing:.06em;color:var(--p);text-transform:uppercase">Подключить этот телефон</div>
@@ -184,11 +175,11 @@ kbd { font: 10.5px var(--m); color: var(--mut); border: 1px solid var(--a22); pa
 
 <!-- 02 PIN -->
 <figure><div class="phone">
- <div class="notch"><span>21:40</span><span>Wi-Fi ▮▮▮</span></div>
- <div class="top"><div class="ic">←</div><div class="t">Код подключения<small>смотрите в терминале хоста</small></div></div>
+ <div class="notch"><span>21:40</span></div>
+ <div class="top"><div class="lnk">Назад</div><div class="t">Код подключения<small>смотрите в терминале хоста</small></div></div>
  <div class="scr" style="gap:18px;padding-top:30px">
   <div class="cells"><i>4</i><i>8</i><i>1</i><i class="cur"></i><i></i><i></i></div>
-  <div class="center mut" style="font-size:12px">Имя устройства: <span class="p">Телефон Владислава</span> ✎</div>
+  <div class="center mut" style="font-size:12px">Имя устройства: <span class="p">Телефон Владислава</span></div>
   <div class="pin"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div><div>7</div><div>8</div><div>9</div><div style="font-size:14px">стереть</div><div>0</div><div style="font-size:14px">ок</div></div>
   <div class="note bad">Неверный код. Осталось попыток: 3. После пяти ошибок вход с этого адреса закрывается на 15 минут.</div>
  </div>
@@ -196,51 +187,51 @@ kbd { font: 10.5px var(--m); color: var(--mut); border: 1px solid var(--a22); pa
 
 <!-- 03 Обзор -->
 <figure><div class="phone">
- <div class="notch"><span>21:42</span><span>Wi-Fi ▮▮▮</span></div>
- <div class="top"><div class="t">Обзор<small>комната 4821 · работает 2 ч 14 мин</small></div><span class="live"><i></i>в эфире</span><div class="ic">⚙</div></div>
+ <div class="notch"><span>21:42</span></div>
+ <div class="top"><div class="t">Обзор<small>комната 4821 · работает 2 ч 14 мин</small></div><span class="live">игра идёт</span><div class="lnk">Настройки</div></div>
  <div class="scr">
   <div class="big"><div><b>3/4</b>в игре</div><div><b>30</b>тиков/с</div><div><b>18</b>врагов</div></div>
   <div class="card"><h3>Сюжет <span>глава 2</span></h3>
    <div style="font-size:15px;color:var(--tx)">«Брод по колено» — дойти до ворот</div>
    <div class="kv" style="margin-top:8px"><div>Время в долине<b>18:40 · день 3</b></div><div>Событие<b class="warnc">Радиобуря</b></div></div></div>
-  <div class="card"><h3>Отряд <span>все →</span></h3>
+  <div class="card"><h3>Отряд <span>все</span></h3>
    <div class="row"><i class="dot" style="color:#35ff8a;background:#35ff8a"></i><div class="grow">Вася <span class="tag">ур. 7</span><span class="sub">Гора Мусора · ХП 82/120</span></div><span class="tag ok">хост</span></div>
    <div class="row"><i class="dot" style="color:#58d0ff;background:#58d0ff"></i><div class="grow">Маша <span class="tag">ур. 6</span><span class="sub">Гора Мусора · лежит, ждёт помощи 0:18</span></div><span class="tag bad">ранена</span></div>
-   <div class="row"><i class="dot" style="color:#ffb52e;background:#ffb52e"></i><div class="grow">Лёха <span class="tag">ур. 3</span><span class="sub">связь потеряна · ждём ещё 0:31</span></div><span class="tag warn">нет связи</span></div>
+   <div class="row"><i class="dot" style="color:#ffb52e;background:#ffb52e"></i><div class="grow">Лёха <span class="tag">ур. 3</span><span class="sub">связь потеряна · ждём ещё 0:31</span></div><span class="tag">нет связи</span></div>
   </div>
   <div class="card"><h3>Сохранение</h3>
    <div class="kv"><div>Последнее<b>2 мин назад</b></div><div>Снимков<b>12 · 41 МБ</b></div></div>
    <div class="btns" style="margin-top:10px"><div class="btn pri">Сохранить</div><div class="btn">Снимок</div></div></div>
   <div class="note warn">Маша лежит 0:18 из 0:30. Можно поднять её из карточки игрока.</div>
  </div>
- <div class="nav"><a class="on"><b>◉</b>Обзор</a><a><b>☺</b>Игроки</a><a><b>⌖</b>Карта</a><a><b>☢</b>Мир</a><a><b class="bd" data-n="4">≡</b>Журнал</a></div>
+ <div class="nav"><a class="on">Обзор</a><a>Игроки</a><a>Карта</a><a>Мир</a><a>Журнал</a></div>
 </div><figcaption><b>03 · Обзор.</b> Главное за секунду: кто в игре, в каком он состоянии, где сюжет, когда было сохранение. Подсказка внизу — только когда есть что сделать.</figcaption></figure>
 
 <!-- 04 Игроки -->
 <figure><div class="phone">
- <div class="notch"><span>21:43</span><span>Wi-Fi ▮▮▮</span></div>
- <div class="top"><div class="t">Игроки<small>3 в игре · 5 известных жителей</small></div><span class="live"><i></i>в эфире</span><div class="ic">⚙</div></div>
+ <div class="notch"><span>21:43</span></div>
+ <div class="top"><div class="t">Игроки<small>3 в игре · 5 известных жителей</small></div><span class="live">игра идёт</span><div class="lnk">Настройки</div></div>
  <div class="scr">
   <div class="tabs"><span class="on">В игре 3</span><span>Все жители 5</span><span>Баны 1</span></div>
   <div class="card" style="padding:4px 12px">
    <div class="row"><i class="dot" style="color:#35ff8a;background:#35ff8a"></i><div class="grow">Вася <span class="tag">ур. 7</span> <span class="tag ok">хост</span><span class="sub">Гора Мусора · пистолет · пинг 2 мс</span>
-     <div class="meter hp" style="margin-top:5px"><i style="width:68%"></i></div></div><div class="btn sm">⋯</div></div>
-   <div class="row"><i class="dot" style="color:#58d0ff;background:#58d0ff"></i><div class="grow">Маша <span class="tag">ур. 6</span> <span class="tag">📱 браслет</span><span class="sub">Гора Мусора · лежит · пинг 14 мс</span>
-     <div class="meter hp low" style="margin-top:5px"><i style="width:0%"></i></div></div><div class="btn sm warn">Поднять</div></div>
+     <div class="meter hp" style="margin-top:5px"><i style="width:68%"></i></div></div><div class="btn sm">Ещё</div></div>
+   <div class="row"><i class="dot" style="color:#58d0ff;background:#58d0ff"></i><div class="grow">Маша <span class="tag">ур. 6</span> <span class="tag">с браслета</span><span class="sub">Гора Мусора · лежит · пинг 14 мс</span>
+     <div class="meter hp low" style="margin-top:5px"><i style="width:0%"></i></div></div><div class="btn sm">Поднять</div></div>
    <div class="row"><i class="dot" style="color:#ffb52e;background:#ffb52e"></i><div class="grow">Лёха <span class="tag">ур. 3</span><span class="sub">нет связи · место держим 0:31</span>
-     <div class="meter hp" style="margin-top:5px"><i style="width:95%"></i></div></div><div class="btn sm">⋯</div></div>
+     <div class="meter hp" style="margin-top:5px"><i style="width:95%"></i></div></div><div class="btn sm">Ещё</div></div>
   </div>
   <div class="sep">Быстро для всех</div>
-  <div class="btns"><div class="btn">✚ Вылечить всех</div><div class="btn">⇲ Собрать у меня</div></div>
+  <div class="btns"><div class="btn">Вылечить всех</div><div class="btn">Собрать у меня</div></div>
   <div class="note">Жители без связи остаются в мире 45 секунд, потом выходят и сохраняются. С ними можно делать всё, кроме кика.</div>
  </div>
- <div class="nav"><a><b>◉</b>Обзор</a><a class="on"><b>☺</b>Игроки</a><a><b>⌖</b>Карта</a><a><b>☢</b>Мир</a><a><b class="bd" data-n="4">≡</b>Журнал</a></div>
+ <div class="nav"><a>Обзор</a><a class="on">Игроки</a><a>Карта</a><a>Мир</a><a>Журнал</a></div>
 </div><figcaption><b>04 · Игроки.</b> Три вкладки: кто сейчас в игре, все жители из сохранений (можно править тех, кто не в игре), баны. Самое частое действие — прямо в строке.</figcaption></figure>
 
 <!-- 05 Карточка игрока -->
 <figure><div class="phone">
- <div class="notch"><span>21:44</span><span>Wi-Fi ▮▮▮</span></div>
- <div class="top"><div class="ic">←</div><div class="t">Вася<small>уровень 7 · хост · житель #a3f…9c</small></div><span class="live"><i></i>в эфире</span></div>
+ <div class="notch"><span>21:44</span></div>
+ <div class="top"><div class="lnk">Назад</div><div class="t">Вася<small>уровень 7 · хост · житель #a3f…9c</small></div><span class="live">игра идёт</span></div>
  <div class="scr">
   <div class="card" style="padding:8px 12px">
    <div class="lbl"><span>ЗДОРОВЬЕ</span><span>82 / 120</span></div><div class="meter hp"><i style="width:68%"></i></div>
@@ -250,27 +241,27 @@ kbd { font: 10.5px var(--m); color: var(--mut); border: 1px solid var(--a22); pa
   </div>
   <div class="kv card" style="border-top-width:1px"><div>Где<b>Гора Мусора</b></div><div>Координаты<b>1 318, 64</b></div><div>В руках<b>ПП «Шершень»</b></div><div>Ноша<b>38 / 150</b></div></div>
   <div class="acts">
-   <div class="btn"><b>✚</b>Лечить</div><div class="btn"><b>⇲</b>Телепорт</div><div class="btn"><b>▣</b>Выдать</div><div class="btn"><b>★</b>Опыт</div>
-   <div class="btn"><b>☢</b>Радиация</div><div class="btn"><b>⤒</b>Вытащить</div><div class="btn"><b>❄</b>Заморозить</div><div class="btn"><b>✉</b>Сообщение</div>
+   <div class="btn">Лечить</div><div class="btn">Телепорт</div><div class="btn">Выдать</div><div class="btn">Опыт</div>
+   <div class="btn">Радиация</div><div class="btn">Вытащить</div><div class="btn">Заморозить</div><div class="btn">Сообщение</div>
   </div>
-  <div class="card" style="padding:6px 12px"><h3 style="margin-top:6px">Инвентарь <span>26 предметов →</span></h3>
+  <div class="card" style="padding:6px 12px"><h3 style="margin-top:6px">Инвентарь <span>26 предметов</span></h3>
    <div class="row"><div class="grow">Крышки</div><span class="p">1 240</span></div>
    <div class="row"><div class="grow">Стимулятор</div><span class="p">4</span></div>
    <div class="row"><div class="grow">Патроны 10мм</div><span class="p">212</span></div></div>
-  <div class="btns"><div class="btn warn">Кикнуть</div><div class="btn bad">Бан</div></div>
+  <div class="btns"><div class="btn">Кикнуть</div><div class="btn bad">Бан</div></div>
  </div>
- <div class="nav"><a><b>◉</b>Обзор</a><a class="on"><b>☺</b>Игроки</a><a><b>⌖</b>Карта</a><a><b>☢</b>Мир</a><a><b class="bd" data-n="4">≡</b>Журнал</a></div>
+ <div class="nav"><a>Обзор</a><a class="on">Игроки</a><a>Карта</a><a>Мир</a><a>Журнал</a></div>
 </div><figcaption><b>05 · Карточка игрока.</b> Состояние полосками, где он и что в руках, восемь действий плиткой. «Вытащить» — на ближайшую безопасную точку, если застрял в стене. Кик и бан — внизу, отдельно.</figcaption></figure>
 
 <!-- 06 Выдать предметы -->
 <figure><div class="phone">
- <div class="notch"><span>21:45</span><span>Wi-Fi ▮▮▮</span></div>
- <div class="top"><div class="ic">←</div><div class="t">Вася</div></div>
+ <div class="notch"><span>21:45</span></div>
+ <div class="top"><div class="lnk">Назад</div><div class="t">Вася</div></div>
  <div class="scr"></div>
  <div class="dim"></div>
  <div class="sheet"><div class="grab"></div>
   <h2>Выдать Васе</h2>
-  <div class="search">⌕ <span>стим…</span></div>
+  <div class="search"><span>стим…</span></div>
   <div><span class="chip">Все</span><span class="chip on">Лечение 15</span><span class="chip">Оружие 9</span><span class="chip">Патроны 5</span><span class="chip">Деньги 2</span><span class="chip">Детали 14</span><span class="chip">Хлам 17</span><span class="chip">Ключи 19</span></div>
   <div class="items card" style="padding:2px 12px;border-top-width:1px">
    <div class="row"><div class="grow">Стимулятор<span class="sub">лечение · вес 0,5 · у него 4</span></div><span class="btn sm pri">+</span></div>
@@ -287,8 +278,8 @@ kbd { font: 10.5px var(--m); color: var(--mut); border: 1px solid var(--a22); pa
 
 <!-- 07 Телепорт -->
 <figure><div class="phone">
- <div class="notch"><span>21:46</span><span>Wi-Fi ▮▮▮</span></div>
- <div class="top"><div class="ic">←</div><div class="t">Маша</div></div>
+ <div class="notch"><span>21:46</span></div>
+ <div class="top"><div class="lnk">Назад</div><div class="t">Маша</div></div>
  <div class="scr"></div>
  <div class="dim"></div>
  <div class="sheet"><div class="grab"></div>
@@ -310,8 +301,8 @@ kbd { font: 10.5px var(--m); color: var(--mut); border: 1px solid var(--a22); pa
 
 <!-- 08 Опыт и уровень -->
 <figure><div class="phone">
- <div class="notch"><span>21:47</span><span>Wi-Fi ▮▮▮</span></div>
- <div class="top"><div class="ic">←</div><div class="t">Лёха</div></div>
+ <div class="notch"><span>21:47</span></div>
+ <div class="top"><div class="lnk">Назад</div><div class="t">Лёха</div></div>
  <div class="scr"></div>
  <div class="dim"></div>
  <div class="sheet"><div class="grab"></div>
@@ -321,24 +312,24 @@ kbd { font: 10.5px var(--m); color: var(--mut); border: 1px solid var(--a22); pa
   <div class="sep">Поставить уровень</div>
   <div class="qty"><div class="btn">−</div><div class="n">5</div><div class="btn">+</div><div class="btn sm">макс 40</div></div>
   <div class="note">Уровень считается из опыта, как в игре: «поставить 5» = опыт ровно на начало 5-го уровня. Новые очки навыков и перки он сам потратит в браслете.</div>
-  <div class="card warn" style="border-top-width:2px"><h3 style="color:var(--warn)">Сброс прокачки</h3>
+  <div class="card" style="border-top-width:2px"><h3>Сброс прокачки</h3>
    <div style="font-size:12px">Вернуть все вложенные очки и перки, уровень останется. Пригодится, если ошибся при раскладке.</div>
-   <div class="btn warn sm" style="margin-top:8px">Сбросить очки и перки</div></div>
+   <div class="btn sm" style="margin-top:8px">Сбросить очки и перки</div></div>
   <div class="btn pri" style="width:100%">Поднять до 5 уровня</div>
  </div>
 </div><figcaption><b>08 · Опыт и уровень.</b> Быстрые кнопки и точный уровень. Понижение уровня тоже возможно, но с подтверждением: лишние перки снимаются.</figcaption></figure>
 
 <!-- 09 Кик/бан -->
 <figure><div class="phone">
- <div class="notch"><span>21:48</span><span>Wi-Fi ▮▮▮</span></div>
- <div class="top"><div class="ic">←</div><div class="t">Лёха</div></div>
+ <div class="notch"><span>21:48</span></div>
+ <div class="top"><div class="lnk">Назад</div><div class="t">Лёха</div></div>
  <div class="scr"></div>
  <div class="dim"></div>
  <div class="sheet bad"><div class="grab"></div>
   <h2>Выгнать Лёху?</h2>
   <div class="tabs"><span class="on">Кик</span><span>Бан</span></div>
   <div class="sep">Причина (увидит на экране)</div>
-  <div><span class="chip on">Перезайди, пожалуйста</span><span class="chip">Мешаешь игре</span><span class="chip">Своя причина ✎</span></div>
+  <div><span class="chip on">Перезайди, пожалуйста</span><span class="chip">Мешаешь игре</span><span class="chip">Своя причина…</span></div>
   <div class="sep">Не пускать обратно</div>
   <div><span class="chip">сразу можно</span><span class="chip on">5 минут</span><span class="chip">1 час</span></div>
   <div class="note">Перед выходом его житель сохранится: вещи и опыт не пропадут. Если он кого-то несёт или сидит за рулём — сначала отпустит.</div>
@@ -348,14 +339,14 @@ kbd { font: 10.5px var(--m); color: var(--mut); border: 1px solid var(--a22); pa
 
 <!-- 10 Мир -->
 <figure><div class="phone">
- <div class="notch"><span>21:49</span><span>Wi-Fi ▮▮▮</span></div>
- <div class="top"><div class="t">Мир<small>глава 2 · стадия «Брод по колено»</small></div><span class="live"><i></i>в эфире</span><div class="ic">⚙</div></div>
+ <div class="notch"><span>21:49</span></div>
+ <div class="top"><div class="t">Мир<small>глава 2 · стадия «Брод по колено»</small></div><span class="live">игра идёт</span><div class="lnk">Настройки</div></div>
  <div class="scr">
   <div class="card"><h3>Сохранения <span>автосейв каждые 2 мин</span></h3>
-   <div class="btns"><div class="btn pri">Сохранить сейчас</div><div class="btn">Сохранения →</div></div></div>
+   <div class="btns"><div class="btn pri">Сохранить сейчас</div><div class="btn">Сохранения</div></div></div>
   <div class="card"><h3>Время долины</h3>
    <div class="kv"><div>Сейчас<b>18:40 · день 3</b></div><div>Скорость<b>сутки = 48 мин</b></div></div>
-   <div style="margin-top:8px"><span class="chip">Утро 7:00</span><span class="chip">Полдень</span><span class="chip">Вечер 19:00</span><span class="chip">Ночь 0:00</span><span class="chip">⏸ остановить часы</span></div></div>
+   <div style="margin-top:8px"><span class="chip">Утро 7:00</span><span class="chip">Полдень</span><span class="chip">Вечер 19:00</span><span class="chip">Ночь 0:00</span><span class="chip">остановить часы</span></div></div>
   <div class="card"><h3>Пустошь</h3>
    <div class="row"><div class="grow">Событие<span class="sub">Радиобуря · ещё 0:42</span></div><span class="btn sm">Закончить</span></div>
    <div class="row"><div class="grow">Запустить событие<span class="sub">Караван, Стая гулей, Торгобот «Ларёк»…</span></div><span class="btn sm">Выбрать</span></div>
@@ -363,34 +354,34 @@ kbd { font: 10.5px var(--m); color: var(--mut); border: 1px solid var(--a22); pa
    <div class="row"><div class="grow">Машины<span class="sub">4 · одна горит</span></div><span class="btn sm">На стоянку</span></div>
   </div>
   <div class="card bad"><h3 style="color:var(--bad)">Перезапуск</h3>
-   <div class="btns"><div class="btn warn">Перезагрузить мир</div><div class="btn bad">Новая игра…</div></div>
+   <div class="btns"><div class="btn">Перезагрузить мир</div><div class="btn bad">Новая игра…</div></div>
    <div class="note" style="margin-top:8px">Перезагрузка: сохранить, всех на 5 с в «мир перезагружается», поднять мир из сохранения. Игроки возвращаются сами.</div></div>
  </div>
- <div class="nav"><a><b>◉</b>Обзор</a><a><b>☺</b>Игроки</a><a><b>⌖</b>Карта</a><a class="on"><b>☢</b>Мир</a><a><b class="bd" data-n="4">≡</b>Журнал</a></div>
+ <div class="nav"><a>Обзор</a><a>Игроки</a><a>Карта</a><a class="on">Мир</a><a>Журнал</a></div>
 </div><figcaption><b>10 · Мир.</b> Сохранение, часы, события пустоши, враги и машины, перезапуск. Ниже на этом же экране (прокрутка) — «Сюжет и флаги» и «Режим техработ».</figcaption></figure>
 
 <!-- 11 Сохранения -->
 <figure><div class="phone">
- <div class="notch"><span>21:50</span><span>Wi-Fi ▮▮▮</span></div>
- <div class="top"><div class="ic">←</div><div class="t">Сохранения<small>12 снимков · 41 МБ · хранить 30</small></div></div>
+ <div class="notch"><span>21:50</span></div>
+ <div class="top"><div class="lnk">Назад</div><div class="t">Сохранения<small>12 снимков · 41 МБ · хранить 30</small></div></div>
  <div class="scr">
-  <div class="btn pri" style="width:100%">＋ Снимок сейчас</div>
+  <div class="btn pri" style="width:100%">Снимок сейчас</div>
   <div class="card" style="padding:2px 12px">
-   <div class="row"><div class="grow">Перед боссом <span class="tag ok">ваш</span><span class="sub">сегодня 21:31 · гл. 2 «Брод по колено» · Вася 7, Маша 6</span></div><span class="btn sm">⋯</span></div>
-   <div class="row"><div class="grow">Авто · каждый час<span class="sub">сегодня 21:00 · гл. 2 · 3 жителя</span></div><span class="btn sm">⋯</span></div>
-   <div class="row"><div class="grow">Авто · перед загрузкой<span class="sub">сегодня 20:12 · гл. 2</span></div><span class="btn sm">⋯</span></div>
-   <div class="row"><div class="grow">Авто · запуск сервера<span class="sub">сегодня 19:28 · гл. 1 «Гермодверь»</span></div><span class="btn sm">⋯</span></div>
-   <div class="row"><div class="grow">Битый world.json <span class="tag bad">повреждён</span><span class="sub">вчера 23:10 · отложен, не загружается</span></div><span class="btn sm">⋯</span></div>
+   <div class="row"><div class="grow">Перед боссом <span class="tag ok">ваш</span><span class="sub">сегодня 21:31 · гл. 2 «Брод по колено» · Вася 7, Маша 6</span></div><span class="btn sm">Ещё</span></div>
+   <div class="row"><div class="grow">Авто · каждый час<span class="sub">сегодня 21:00 · гл. 2 · 3 жителя</span></div><span class="btn sm">Ещё</span></div>
+   <div class="row"><div class="grow">Авто · перед загрузкой<span class="sub">сегодня 20:12 · гл. 2</span></div><span class="btn sm">Ещё</span></div>
+   <div class="row"><div class="grow">Авто · запуск сервера<span class="sub">сегодня 19:28 · гл. 1 «Гермодверь»</span></div><span class="btn sm">Ещё</span></div>
+   <div class="row"><div class="grow">Битый world.json <span class="tag bad">повреждён</span><span class="sub">вчера 23:10 · отложен, не загружается</span></div><span class="btn sm">Ещё</span></div>
   </div>
   <div class="note">«Авто» снимки делает сама админка: раз в час, при запуске сервера и перед любой загрузкой. Ваши снимки не удаляются по сроку.</div>
  </div>
- <div class="nav"><a><b>◉</b>Обзор</a><a><b>☺</b>Игроки</a><a><b>⌖</b>Карта</a><a class="on"><b>☢</b>Мир</a><a><b class="bd" data-n="4">≡</b>Журнал</a></div>
-</div><figcaption><b>11 · Сохранения.</b> Снимок — копия мира и всех жителей целиком. Меню «⋯»: загрузить, переименовать, скачать на телефон, удалить.</figcaption></figure>
+ <div class="nav"><a>Обзор</a><a>Игроки</a><a>Карта</a><a class="on">Мир</a><a>Журнал</a></div>
+</div><figcaption><b>11 · Сохранения.</b> Снимок — копия мира и всех жителей целиком. Меню «Ещё»: загрузить, переименовать, скачать на телефон, удалить.</figcaption></figure>
 
 <!-- 12 Загрузка -->
 <figure><div class="phone">
- <div class="notch"><span>21:51</span><span>Wi-Fi ▮▮▮</span></div>
- <div class="top"><div class="ic">←</div><div class="t">Сохранения</div></div>
+ <div class="notch"><span>21:51</span></div>
+ <div class="top"><div class="lnk">Назад</div><div class="t">Сохранения</div></div>
  <div class="scr"></div>
  <div class="dim"></div>
  <div class="sheet bad"><div class="grab"></div>
@@ -398,9 +389,9 @@ kbd { font: 10.5px var(--m); color: var(--mut); border: 1px solid var(--a22); pa
   <div class="kv card" style="border-top-width:1px"><div>Снимок<b>сегодня 21:31</b></div><div>Сейчас<b>21:51</b></div><div>Сюжет<b>то же место</b></div><div>Жители<b>Вася, Маша</b></div></div>
   <div class="sep">Что откатится</div>
   <div class="card" style="padding:2px 12px;border-top-width:1px">
-   <div class="row"><div class="grow">Мир: сюжет, флаги, база, время</div><span class="tag warn">−20 мин</span></div>
-   <div class="row"><div class="grow">Вася: опыт и вещи</div><span class="tag warn">−320 оп., −2 предмета</span></div>
-   <div class="row"><div class="grow">Маша: опыт и вещи</div><span class="tag warn">−180 оп.</span></div>
+   <div class="row"><div class="grow">Мир: сюжет, флаги, база, время</div><span class="tag">−20 мин</span></div>
+   <div class="row"><div class="grow">Вася: опыт и вещи</div><span class="tag">−320 оп., −2 предмета</span></div>
+   <div class="row"><div class="grow">Маша: опыт и вещи</div><span class="tag">−180 оп.</span></div>
    <div class="row"><div class="grow">Лёха: его нет в снимке</div><span class="tag">не трогаем</span></div>
   </div>
   <div class="note">Перед загрузкой админка сама сделает снимок «перед загрузкой» — откатить откат можно.</div>
@@ -410,39 +401,39 @@ kbd { font: 10.5px var(--m); color: var(--mut); border: 1px solid var(--a22); pa
 
 <!-- 13 Карта -->
 <figure><div class="phone">
- <div class="notch"><span>21:52</span><span>Wi-Fi ▮▮▮</span></div>
- <div class="top"><div class="t">Карта<small>обновление 5 раз в секунду</small></div><span class="live"><i></i>в эфире</span><div class="ic">⚙</div></div>
+ <div class="notch"><span>21:52</span></div>
+ <div class="top"><div class="t">Карта<small>обновление 5 раз в секунду</small></div><span class="live">игра идёт</span><div class="lnk">Настройки</div></div>
  <div class="scr">
   <div><span class="chip">Убежище 67</span><span class="chip on">Пустошь</span><span class="chip">Уб. 156</span><span class="chip">Уб. 189</span><span class="chip">Уб. 163</span><span class="chip">Плато</span></div>
   <div class="map"><svg viewBox="250 -80 1250 760" preserveAspectRatio="xMidYMid meet">
    <defs><pattern id="g" width="100" height="100" patternUnits="userSpaceOnUse"><path d="M100 0H0V100" fill="none" stroke="rgba(53,255,138,.10)" stroke-width="2"/></pattern></defs>
    <rect x="250" y="-80" width="1250" height="760" fill="url(#g)"/>
    <path d="M260 120 L520 110 L780 150 L1040 60 L1320 70 L1490 340" fill="none" stroke="rgba(53,255,138,.35)" stroke-width="10" stroke-dasharray="30 14"/>
-   <path d="M300 220 C 520 260, 780 200, 1020 280 S 1400 230, 1490 260" fill="none" stroke="rgba(88,208,255,.35)" stroke-width="16"/>
+   <path d="M300 220 C 520 260, 780 200, 1020 280 S 1400 230, 1490 260" fill="none" stroke="rgba(53,255,138,.12)" stroke-width="16"/>
    <g fill="none" stroke="rgba(53,255,138,.6)" stroke-width="3">
     <circle cx="461" cy="96" r="45"/><circle cx="330" cy="554" r="46"/><circle cx="330" cy="0" r="40"/><circle cx="1330" cy="60" r="62"/><circle cx="1010" cy="250" r="26"/><circle cx="1260" cy="304" r="34"/><circle cx="1290" cy="600" r="22"/><circle cx="1446" cy="350" r="22"/></g>
    <g fill="rgba(53,255,138,.85)" font-family="DejaVu Sans Mono, monospace" font-size="30">
     <text x="420" y="40">Холмы</text><text x="270" y="490">Сухой Ключ</text><text x="290" y="-50">Колесо</text><text x="1180" y="-10">Гора Мусора</text><text x="930" y="210">Гавань</text><text x="1150" y="370">Буревестник</text><text x="1160" y="660">Хутор</text><text x="1330" y="420">«Завтра»</text></g>
    <g fill="#ff5a3a"><circle cx="1360" cy="120" r="9"/><circle cx="1375" cy="135" r="9"/><circle cx="1390" cy="110" r="9"/><circle cx="1050" cy="300" r="9"/><circle cx="700" cy="420" r="9"/><circle cx="715" cy="440" r="9"/></g>
-   <g><rect x="1240" y="110" width="26" height="16" fill="#fff"/><rect x="760" y="140" width="26" height="16" fill="#fff"/></g>
-   <g stroke="#ffb52e" stroke-width="4" fill="none"><circle cx="700" cy="430" r="60" stroke-dasharray="12 8"/></g>
-   <text x="640" y="520" fill="#ffb52e" font-family="DejaVu Sans Mono, monospace" font-size="28">Стая гулей</text>
+   <g><rect x="1240" y="110" width="26" height="16" fill="none" stroke="#c9ffe0" stroke-width="3"/><rect x="760" y="140" width="26" height="16" fill="none" stroke="#c9ffe0" stroke-width="3"/></g>
+   <g stroke="rgba(53,255,138,.6)" stroke-width="3" fill="none"><circle cx="700" cy="430" r="60" stroke-dasharray="12 8"/></g>
+   <text x="640" y="520" fill="rgba(53,255,138,.85)" font-family="DejaVu Sans Mono, monospace" font-size="28">Стая гулей</text>
    <g stroke="#000" stroke-width="4">
     <path d="M1318 64 l14 -34 l14 34 z" fill="#35ff8a"/>
     <path d="M1302 82 l14 -34 l14 34 z" fill="#58d0ff"/></g>
-   <g font-family="DejaVu Sans Mono, monospace" font-size="30" font-weight="700"><text x="1352" y="40" fill="#35ff8a">Вася</text><text x="1200" y="108" fill="#58d0ff">Маша ✚</text></g>
-   <circle cx="1296" cy="88" r="7" fill="#ffb52e"/>
+   <g font-family="DejaVu Sans Mono, monospace" font-size="30" font-weight="700"><text x="1352" y="40" fill="#c9ffe0">Вася</text><text x="1200" y="108" fill="#c9ffe0">Маша</text></g>
+   <circle cx="1296" cy="88" r="8" fill="none" stroke="#c9ffe0" stroke-width="3"/>
   </svg></div>
-  <div class="legend"><span>игроки</span><span class="e">враги</span><span class="c">машины</span><span class="v">Лиза, Клод, события</span></div>
+  <div class="legend"><span><b>треугольник</b> — игрок, цвет его окантовки</span><span class="e"><b>точка</b> — враг</span><span><b>прямоугольник</b> — машина</span><span><b>кружок</b> — Лиза, Клод</span><span><b>пунктир</b> — событие</span></div>
   <div class="note">Коснитесь игрока — откроется его карточка. Долгое нажатие на пустое место — «перенести сюда…» с выбором игрока.</div>
  </div>
- <div class="nav"><a><b>◉</b>Обзор</a><a><b>☺</b>Игроки</a><a class="on"><b>⌖</b>Карта</a><a><b>☢</b>Мир</a><a><b class="bd" data-n="4">≡</b>Журнал</a></div>
+ <div class="nav"><a>Обзор</a><a>Игроки</a><a class="on">Карта</a><a>Мир</a><a>Журнал</a></div>
 </div><figcaption><b>13 · Карта.</b> Вид сверху по уровням: игроки с цветом их окантовки и направлением взгляда, враги, машины, компаньоны, текущее событие. Масштаб пальцами.</figcaption></figure>
 
 <!-- 14 Журнал событий -->
 <figure><div class="phone">
- <div class="notch"><span>21:53</span><span>Wi-Fi ▮▮▮</span></div>
- <div class="top"><div class="t">Журнал<small>события игры · последние 500</small></div><span class="live"><i></i>в эфире</span><div class="ic">⚙</div></div>
+ <div class="notch"><span>21:53</span></div>
+ <div class="top"><div class="t">Журнал<small>события игры · последние 500</small></div><span class="live">игра идёт</span><div class="lnk">Настройки</div></div>
  <div class="scr">
   <div class="tabs"><span class="on">События</span><span>Логи сервера</span><span>Действия админки</span></div>
   <div><span class="chip on">Важное</span><span class="chip">Бой</span><span class="chip">Сюжет</span><span class="chip">Предметы</span><span class="chip">Вход и выход</span></div>
@@ -456,16 +447,16 @@ kbd { font: 10.5px var(--m); color: var(--mut); border: 1px solid var(--a22); pa
    <div class="row"><span class="t">21:40</span><div class="grow">Маша взяла перк «Санитар»</div></div>
   </div>
  </div>
- <div class="nav"><a><b>◉</b>Обзор</a><a><b>☺</b>Игроки</a><a><b>⌖</b>Карта</a><a><b>☢</b>Мир</a><a class="on"><b>≡</b>Журнал</a></div>
+ <div class="nav"><a>Обзор</a><a>Игроки</a><a>Карта</a><a>Мир</a><a class="on">Журнал</a></div>
 </div><figcaption><b>14 · Журнал событий.</b> Человеческим языком то, что сервер и так рассылает игрокам: ранения, уровни, сюжет, выдачи, входы. Бейдж в меню — непрочитанное важное.</figcaption></figure>
 
 <!-- 15 Логи -->
 <figure><div class="phone">
- <div class="notch"><span>21:54</span><span>Wi-Fi ▮▮▮</span></div>
- <div class="top"><div class="t">Журнал<small>вывод сервера</small></div><span class="live"><i></i>в эфире</span><div class="ic">⚙</div></div>
+ <div class="notch"><span>21:54</span></div>
+ <div class="top"><div class="t">Журнал<small>вывод сервера</small></div><span class="live">игра идёт</span><div class="lnk">Настройки</div></div>
  <div class="scr">
   <div class="tabs"><span>События</span><span class="on">Логи сервера</span><span>Действия админки</span></div>
-  <div><span class="chip on">Все</span><span class="chip">Предупреждения 2</span><span class="chip">Ошибки 0</span><span class="chip">⏸ пауза</span></div>
+  <div><span class="chip on">Все</span><span class="chip">Предупреждения 2</span><span class="chip">Ошибки 0</span><span class="chip">пауза</span></div>
 <div class="log"><span class="m">21:54:02</span> [мир] вошёл Маша (kX2v9), игроков: 3
 <span class="m">21:53:40</span> [сохранения] Вася: уровень 7, предметов 26
 <span class="m">21:52:11</span> [мир] связь потеряна: Лёха
@@ -478,55 +469,55 @@ kbd { font: 10.5px var(--m); color: var(--mut); border: 1px solid var(--a22); pa
 <span class="m">19:28:44</span>   Для напарника: http://192.168.1.10:7777</div>
   <div class="btns"><div class="btn sm">Копировать</div><div class="btn sm">Скачать .txt</div></div>
  </div>
- <div class="nav"><a><b>◉</b>Обзор</a><a><b>☺</b>Игроки</a><a><b>⌖</b>Карта</a><a><b>☢</b>Мир</a><a class="on"><b>≡</b>Журнал</a></div>
+ <div class="nav"><a>Обзор</a><a>Игроки</a><a>Карта</a><a>Мир</a><a class="on">Журнал</a></div>
 </div><figcaption><b>15 · Логи сервера.</b> То, что пишется в терминал хоста, плюс замеры тика. Удобно прислать агенту при ошибке: «Скачать .txt».</figcaption></figure>
 
 <!-- 16 Сюжет и флаги -->
 <figure><div class="phone">
- <div class="notch"><span>21:55</span><span>Wi-Fi ▮▮▮</span></div>
- <div class="top"><div class="ic">←</div><div class="t">Сюжет и флаги<small>для починки застрявших заданий</small></div></div>
+ <div class="notch"><span>21:55</span></div>
+ <div class="top"><div class="lnk">Назад</div><div class="t">Сюжет и флаги<small>для починки застрявших заданий</small></div></div>
  <div class="scr">
   <div class="card"><h3>Стадия главы</h3>
    <div class="row"><div class="grow">Глава 2 · «Брод по колено»<span class="sub">стадия 10 из 13</span></div><span class="btn sm">Сменить</span></div>
-   <div class="btns" style="margin-top:6px"><div class="btn sm">↺ С начала этапа</div><div class="btn sm warn">↺ Главу заново</div></div></div>
+   <div class="btns" style="margin-top:6px"><div class="btn sm">С начала этапа</div><div class="btn sm">Главу заново</div></div></div>
   <div class="card"><h3>Розыск в поселениях</h3>
    <div class="row"><div class="grow">Гора Мусора<span class="sub">штраф 150 крышек у Головы Гайки</span></div><span class="tag bad">розыск</span><span class="btn sm">Снять</span></div>
    <div class="row"><div class="grow">Сухой Ключ</div><span class="tag ok">чисто</span></div></div>
-  <div class="search">⌕ <span>v189_…</span></div>
+  <div class="search"><span>v189_…</span></div>
   <div class="card" style="padding:2px 12px">
    <div class="row"><div class="grow">v189_plug<span class="sub">Убежище 189 · пробка кабинета</span></div><div class="sw on"></div></div>
    <div class="row"><div class="grow">v189_technik_dead<span class="sub">Убежище 189</span></div><div class="sw"></div></div>
-   <div class="row"><div class="grow">v174_days_left<span class="sub">Убежище 174 · число</span></div><span class="p">3 ✎</span></div>
+   <div class="row"><div class="grow">v174_days_left<span class="sub">Убежище 174 · число</span></div><span class="p">3</span></div>
   </div>
   <div class="note warn">Флаги — внутренности сюжета. Перед правкой админка делает снимок; неверный флаг может сломать задание.</div>
  </div>
- <div class="nav"><a><b>◉</b>Обзор</a><a><b>☺</b>Игроки</a><a><b>⌖</b>Карта</a><a class="on"><b>☢</b>Мир</a><a><b class="bd" data-n="4">≡</b>Журнал</a></div>
+ <div class="nav"><a>Обзор</a><a>Игроки</a><a>Карта</a><a class="on">Мир</a><a>Журнал</a></div>
 </div><figcaption><b>16 · Сюжет и флаги.</b> Сменить стадию, перезапустить этап или главу, снять розыск, найти и поправить флаг миссии, легенд или убежищ.</figcaption></figure>
 
 <!-- 17 Настройки -->
 <figure><div class="phone">
- <div class="notch"><span>21:56</span><span>Wi-Fi ▮▮▮</span></div>
- <div class="top"><div class="ic">←</div><div class="t">Настройки админки</div></div>
+ <div class="notch"><span>21:56</span></div>
+ <div class="top"><div class="lnk">Назад</div><div class="t">Настройки админки</div></div>
  <div class="scr">
   <div class="card"><h3>Устройства с доступом</h3>
    <div class="row"><div class="grow">Телефон Владислава <span class="tag ok">это</span><span class="sub">владелец · вход 19:30 · 192.168.1.23</span></div></div>
    <div class="row"><div class="grow">Планшет<span class="sub">помощник · был 3 дня назад</span></div><span class="btn sm bad">Отключить</span></div>
-   <div class="btn sm" style="margin-top:8px">＋ Подключить ещё устройство</div></div>
+   <div class="btn sm" style="margin-top:8px">Подключить ещё устройство</div></div>
   <div class="card"><h3>Безопасность</h3>
    <div class="row"><div class="grow">Только домашняя сеть<span class="sub">чужие адреса не пускаем</span></div><div class="sw on"></div></div>
    <div class="row"><div class="grow">HTTPS (свой сертификат)<span class="sub">телефон один раз предупредит</span></div><div class="sw"></div></div>
    <div class="row"><div class="grow">Подтверждать удержанием<span class="sub">кик, бан, загрузка, новая игра</span></div><div class="sw on"></div></div></div>
   <div class="card"><h3>Сохранения</h3>
-   <div class="row"><div class="grow">Авто-снимок<span class="sub">раз в час, пока кто-то играет</span></div><span class="p">1 ч ✎</span></div>
-   <div class="row"><div class="grow">Хранить авто-снимков</div><span class="p">30 ✎</span></div></div>
+   <div class="row"><div class="grow">Авто-снимок<span class="sub">раз в час, пока кто-то играет</span></div><span class="p">1 ч</span></div>
+   <div class="row"><div class="grow">Хранить авто-снимков</div><span class="p">30</span></div></div>
   <div class="card"><h3>Цвет экрана</h3><span class="chip on">Зелёный</span><span class="chip">Янтарь</span><span class="chip">Белый</span><span class="chip">Голубой</span></div>
  </div>
 </div><figcaption><b>17 · Настройки.</b> Кто имеет доступ и с какой ролью, ограничения сети, HTTPS, подтверждения, автоснимки, цвет трубки как в игре.</figcaption></figure>
 
 <!-- 18 Нет связи -->
 <figure><div class="phone">
- <div class="notch"><span>21:58</span><span>Wi-Fi ▮▮▮</span></div>
- <div class="top"><div class="t">Обзор<small>комната —</small></div><span class="live off"><i></i>нет игры</span><div class="ic">⚙</div></div>
+ <div class="notch"><span>21:58</span></div>
+ <div class="top"><div class="t">Обзор<small>комната —</small></div><span class="live off">нет игры</span><div class="lnk">Настройки</div></div>
  <div class="scr" style="justify-content:center;gap:14px">
   <div class="center" style="font:600 22px/1.2 var(--sign);letter-spacing:.06em;color:var(--bad);text-transform:uppercase">Игровой сервер не отвечает</div>
   <div class="note bad">Админка работает, а игра — нет: сервер выключен или упал 1 мин назад. Последнее сохранение — 21:56, оно цело.</div>
@@ -536,26 +527,26 @@ kbd { font: 10.5px var(--m); color: var(--mut); border: 1px solid var(--a22); pa
    <div class="row"><div class="grow">Последние логи<span class="sub">почему упал — 40 строк</span></div><span class="btn sm">Открыть</span></div></div>
   <div class="center mut" style="font-size:12px">Переподключаюсь каждые 3 секунды…</div>
  </div>
- <div class="nav"><a class="on"><b>◉</b>Обзор</a><a><b>☺</b>Игроки</a><a><b>⌖</b>Карта</a><a><b>☢</b>Мир</a><a><b>≡</b>Журнал</a></div>
+ <div class="nav"><a class="on">Обзор</a><a>Игроки</a><a>Карта</a><a>Мир</a><a>Журнал</a></div>
 </div><figcaption><b>18 · Игра выключена.</b> Админка живёт отдельно и честно говорит, что случилось. С ключом <code>--spawn</code> она сама запускает и перезапускает игру.</figcaption></figure>
 
 <!-- 19 Отмена -->
 <figure><div class="phone">
- <div class="notch"><span>21:59</span><span>Wi-Fi ▮▮▮</span></div>
- <div class="top"><div class="ic">←</div><div class="t">Маша<small>уровень 6 · житель #77c…01</small></div><span class="live"><i></i>в эфире</span></div>
+ <div class="notch"><span>21:59</span></div>
+ <div class="top"><div class="lnk">Назад</div><div class="t">Маша<small>уровень 6 · житель #77c…01</small></div><span class="live">игра идёт</span></div>
  <div class="scr">
   <div class="card" style="padding:8px 12px">
    <div class="lbl"><span>ЗДОРОВЬЕ</span><span>110 / 110</span></div><div class="meter hp"><i style="width:100%"></i></div>
    <div class="lbl"><span>РАДИАЦИЯ</span><span>0 / 1000</span></div><div class="meter rad"><i style="width:0%"></i></div></div>
   <div class="acts">
-   <div class="btn"><b>✚</b>Лечить</div><div class="btn"><b>⇲</b>Телепорт</div><div class="btn"><b>▣</b>Выдать</div><div class="btn"><b>★</b>Опыт</div></div>
+   <div class="btn">Лечить</div><div class="btn">Телепорт</div><div class="btn">Выдать</div><div class="btn">Опыт</div></div>
   <div class="card" style="padding:4px 12px"><h3 style="margin-top:6px">Лечение</h3>
-   <div class="row"><div class="grow">Полностью<span class="sub">ХП и ОД до максимума, поднять, если лежит</span></div><span class="btn sm pri">✓</span></div>
-   <div class="row"><div class="grow">Вывести радиацию</div><span class="btn sm">✓</span></div>
+   <div class="row"><div class="grow">Полностью<span class="sub">ХП и ОД до максимума, поднять, если лежит</span></div><span class="btn sm pri">Лечить</span></div>
+   <div class="row"><div class="grow">Вывести радиацию</div><span class="btn sm">Вывести</span></div>
    <div class="row"><div class="grow">Неуязвимость<span class="sub">только ей, до выключения</span></div><div class="sw"></div></div></div>
  </div>
  <div class="toast"><span style="flex:1">Маша вылечена и поднята</span><span class="btn sm">Отменить 8</span></div>
- <div class="nav"><a><b>◉</b>Обзор</a><a class="on"><b>☺</b>Игроки</a><a><b>⌖</b>Карта</a><a><b>☢</b>Мир</a><a><b class="bd" data-n="4">≡</b>Журнал</a></div>
+ <div class="nav"><a>Обзор</a><a class="on">Игроки</a><a>Карта</a><a>Мир</a><a>Журнал</a></div>
 </div><figcaption><b>19 · Результат и отмена.</b> Каждое действие отвечает всплывашкой с итогом от сервера (не «отправлено», а «сделано»). Где можно — кнопка «Отменить» на 10 секунд.</figcaption></figure>
 
 </div>
@@ -568,35 +559,35 @@ kbd { font: 10.5px var(--m); color: var(--mut); border: 1px solid var(--a22); pa
 <!-- 20 Планшет горизонтально -->
 <figure class="fw"><div class="tablet land">
  <div class="lay">
-  <div class="rail"><a><b>◉</b>Обзор</a><a class="on"><b>☺</b>Игроки</a><a><b>⌖</b>Карта</a><a><b>☢</b>Мир</a><a><b>≡</b>Журнал</a><div class="sp"></div><a><b>⚙</b>Настройки</a></div>
+  <div class="rail"><a>Обзор</a><a class="on">Игроки</a><a>Карта</a><a>Мир</a><a>Журнал</a><div class="sp"></div><a>Настройки</a></div>
   <div class="main">
-   <div class="hdr"><div class="t">Игроки<small>3 в игре из 4 · комната 4821</small></div><div class="grow"></div><span class="live"><i></i>в эфире</span><div class="btn sm">Вылечить всех</div><div class="btn sm pri">Сохранить</div></div>
+   <div class="hdr"><div class="t">Игроки<small>3 в игре из 4 · комната 4821</small></div><div class="grow"></div><span class="live">игра идёт</span><div class="btn sm">Вылечить всех</div><div class="btn sm pri">Сохранить</div></div>
    <div class="cols" style="grid-template-columns: 380px 1fr">
     <div class="col">
      <div class="tabs"><span class="on">В игре · 3</span><span>Все жители · 7</span><span>Баны · 1</span></div>
-     <div class="card" style="border-top-color:var(--bad)"><div class="row" style="padding:2px 0;border:0"><i class="dot" style="color:#58d0ff;background:#58d0ff"></i><div class="grow">Маша <span class="tag">ур. 6</span><span class="sub">Гора Мусора · лежит, ждёт помощи 0:18</span></div><div class="btn sm warn">Поднять</div></div></div>
+     <div class="card" style="border-top-color:var(--bad)"><div class="row" style="padding:2px 0;border:0"><i class="dot" style="color:#58d0ff;background:#58d0ff"></i><div class="grow">Маша <span class="tag">ур. 6</span><span class="sub">Гора Мусора · лежит, ждёт помощи 0:18</span></div><div class="btn sm">Поднять</div></div></div>
      <div class="card"><div class="row" style="padding:2px 0;border:0"><i class="dot" style="color:#35ff8a;background:#35ff8a"></i><div class="grow">Вася <span class="tag">ур. 7</span> <span class="tag ok">хост</span><span class="sub">Гора Мусора · ХП 82/120 · 18 мс</span></div></div></div>
-     <div class="card warn"><div class="row" style="padding:2px 0;border:0"><i class="dot" style="color:#ffb52e;background:#ffb52e"></i><div class="grow">Лёха <span class="tag">ур. 3</span><span class="sub">связь потеряна · ждём ещё 0:31</span></div><span class="tag warn">нет связи</span></div></div>
+     <div class="card"><div class="row" style="padding:2px 0;border:0"><i class="dot" style="color:#ffb52e;background:#ffb52e"></i><div class="grow">Лёха <span class="tag">ур. 3</span><span class="sub">связь потеряна · ждём ещё 0:31</span></div><span class="tag">нет связи</span></div></div>
      <div class="note">На планшете список не закрывается: касание строки меняет карточку справа.</div>
      <div class="btns"><div class="btn">Собрать всех у…</div><div class="btn">Сообщение всем</div></div>
     </div>
     <div class="col pane" style="padding-left:16px">
-     <div style="display:flex;align-items:center;gap:12px"><i class="dot" style="width:18px;height:18px;color:#58d0ff;background:#58d0ff"></i><div style="flex:1"><div style="font:600 22px/1.1 var(--sign);letter-spacing:.06em;color:var(--p);text-transform:uppercase">Маша</div><div class="mut" style="font-size:12px">житель #b71…4e · уровень 6 · телефон-браслет подключён · пинг 41 мс</div></div><span class="tag bad">лежит 0:18</span></div>
+     <div style="display:flex;align-items:center;gap:12px"><i class="dot" style="color:#58d0ff;background:#58d0ff"></i><div style="flex:1"><div style="font:600 22px/1.1 var(--sign);letter-spacing:.06em;color:var(--p);text-transform:uppercase">Маша</div><div class="mut" style="font-size:12px">житель #b71…4e · уровень 6 · телефон-браслет подключён · пинг 41 мс</div></div><span class="tag bad">лежит 0:18</span></div>
      <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:14px">
       <div><div class="lbl"><span>ХП</span><span>0 / 110</span></div><div class="meter hp low"><i style="width:2%"></i></div></div>
       <div><div class="lbl"><span>ОД</span><span>40 / 75</span></div><div class="meter"><i style="width:53%"></i></div></div>
       <div><div class="lbl"><span>Радиация</span><span>140 · −14 ХП</span></div><div class="meter rad"><i style="width:14%"></i></div></div>
       <div><div class="lbl"><span>Опыт до 7</span><span>2 310 / 3 330</span></div><div class="meter"><i style="width:69%"></i></div></div>
      </div>
-     <div class="acts wide8"><div class="btn pri"><b>✚</b>Поднять</div><div class="btn"><b>⇄</b>Телепорт</div><div class="btn"><b>▣</b>Выдать</div><div class="btn"><b>★</b>Опыт</div><div class="btn"><b>☢</b>Радиация</div><div class="btn"><b>⤒</b>Вытащить</div><div class="btn"><b>❚❚</b>Заморозить</div><div class="btn"><b>✉</b>Сообщение</div></div>
+     <div class="acts wide8"><div class="btn pri">Поднять</div><div class="btn">Телепорт</div><div class="btn">Выдать</div><div class="btn">Опыт</div><div class="btn">Радиация</div><div class="btn">Вытащить</div><div class="btn">Заморозить</div><div class="btn">Сообщение</div></div>
      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;flex:1;min-height:0">
       <div class="card"><h3>Где и с чем</h3><div class="kv"><div>Место<b>Гора Мусора</b></div><div>Координаты<b>1316, 82</b></div><div>В руках<b>Пистолет 10 мм</b></div><div>Патроны<b>7 + 24</b></div><div>Ноша<b>38 / 120</b></div><div>Крышки<b>412</b></div></div></div>
       <div class="card items"><h3>Инвентарь <span>14 видов</span></h3>
        <div class="row"><div class="grow">Стимулятор</div><span class="n">×2</span><span class="btn sm">−</span></div>
        <div class="row"><div class="grow">Антирадин</div><span class="n">×1</span><span class="btn sm">−</span></div>
        <div class="row"><div class="grow">Патроны 10 мм</div><span class="n">×24</span><span class="btn sm">−</span></div>
-       <div class="row"><div class="grow">Карта доступа 77 <span class="tag warn">сюжет</span></div><span class="n">×1</span><span class="btn sm">−</span></div>
-       <div class="row"><div class="grow mut">ещё 10 →</div></div></div>
+       <div class="row"><div class="grow">Карта доступа 77 <span class="tag">сюжет</span></div><span class="n">×1</span><span class="btn sm">−</span></div>
+       <div class="row"><div class="grow mut">ещё 10</div></div></div>
      </div>
      <div class="btns" style="grid-template-columns:1fr 1fr 2fr"><div class="btn bad">Кикнуть</div><div class="btn bad">Бан</div><div class="note" style="align-self:center">Опасные кнопки — отдельно, внизу, подтверждаются удержанием.</div></div>
     </div>
@@ -608,38 +599,38 @@ kbd { font: 10.5px var(--m); color: var(--mut); border: 1px solid var(--a22); pa
 <!-- 21 Планшет вертикально -->
 <figure class="fw"><div class="tablet port">
  <div class="lay">
-  <div class="rail"><a><b>◉</b>Обзор</a><a><b>☺</b>Игроки</a><a class="on"><b>⌖</b>Карта</a><a><b>☢</b>Мир</a><a><b>≡</b>Журнал</a><div class="sp"></div><a><b>⚙</b>Настройки</a></div>
+  <div class="rail"><a>Обзор</a><a>Игроки</a><a class="on">Карта</a><a>Мир</a><a>Журнал</a><div class="sp"></div><a>Настройки</a></div>
   <div class="main">
-   <div class="hdr"><div class="t">Карта<small>Пустошь · 5 обновлений в секунду</small></div><div class="grow"></div><span class="live"><i></i>в эфире</span></div>
+   <div class="hdr"><div class="t">Карта<small>Пустошь · 5 обновлений в секунду</small></div><div class="grow"></div><span class="live">игра идёт</span></div>
    <div class="cols" style="grid-template-rows: 620px 1fr; grid-template-columns: 1fr 1fr">
     <div class="col" style="grid-column: 1 / 3">
-     <div><span class="chip">Убежище 67</span><span class="chip on">Пустошь</span><span class="chip">Уб. 156</span><span class="chip">Уб. 189</span><span class="chip">Уб. 163</span><span class="chip">Плато</span><span class="chip">слои: враги ✓ машины ✓ места ✓</span></div>
+     <div><span class="chip">Убежище 67</span><span class="chip on">Пустошь</span><span class="chip">Уб. 156</span><span class="chip">Уб. 189</span><span class="chip">Уб. 163</span><span class="chip">Плато</span><span class="chip">слои: враги, машины, места</span></div>
      <div class="map flex">  <div class="map"><svg viewBox="250 -80 1250 760" preserveAspectRatio="xMidYMid meet">
    <defs><pattern id="gD" width="100" height="100" patternUnits="userSpaceOnUse"><path d="M100 0H0V100" fill="none" stroke="rgba(53,255,138,.10)" stroke-width="2"/></pattern></defs>
    <rect x="250" y="-80" width="1250" height="760" fill="url(#gD)"/>
    <path d="M260 120 L520 110 L780 150 L1040 60 L1320 70 L1490 340" fill="none" stroke="rgba(53,255,138,.35)" stroke-width="10" stroke-dasharray="30 14"/>
-   <path d="M300 220 C 520 260, 780 200, 1020 280 S 1400 230, 1490 260" fill="none" stroke="rgba(88,208,255,.35)" stroke-width="16"/>
+   <path d="M300 220 C 520 260, 780 200, 1020 280 S 1400 230, 1490 260" fill="none" stroke="rgba(53,255,138,.12)" stroke-width="16"/>
    <g fill="none" stroke="rgba(53,255,138,.6)" stroke-width="3">
     <circle cx="461" cy="96" r="45"/><circle cx="330" cy="554" r="46"/><circle cx="330" cy="0" r="40"/><circle cx="1330" cy="60" r="62"/><circle cx="1010" cy="250" r="26"/><circle cx="1260" cy="304" r="34"/><circle cx="1290" cy="600" r="22"/><circle cx="1446" cy="350" r="22"/></g>
    <g fill="rgba(53,255,138,.85)" font-family="DejaVu Sans Mono, monospace" font-size="30">
     <text x="420" y="40">Холмы</text><text x="270" y="490">Сухой Ключ</text><text x="290" y="-50">Колесо</text><text x="1180" y="-10">Гора Мусора</text><text x="930" y="210">Гавань</text><text x="1150" y="370">Буревестник</text><text x="1160" y="660">Хутор</text><text x="1330" y="420">«Завтра»</text></g>
    <g fill="#ff5a3a"><circle cx="1360" cy="120" r="9"/><circle cx="1375" cy="135" r="9"/><circle cx="1390" cy="110" r="9"/><circle cx="1050" cy="300" r="9"/><circle cx="700" cy="420" r="9"/><circle cx="715" cy="440" r="9"/></g>
-   <g><rect x="1240" y="110" width="26" height="16" fill="#fff"/><rect x="760" y="140" width="26" height="16" fill="#fff"/></g>
-   <g stroke="#ffb52e" stroke-width="4" fill="none"><circle cx="700" cy="430" r="60" stroke-dasharray="12 8"/></g>
-   <text x="640" y="520" fill="#ffb52e" font-family="DejaVu Sans Mono, monospace" font-size="28">Стая гулей</text>
+   <g><rect x="1240" y="110" width="26" height="16" fill="none" stroke="#c9ffe0" stroke-width="3"/><rect x="760" y="140" width="26" height="16" fill="none" stroke="#c9ffe0" stroke-width="3"/></g>
+   <g stroke="rgba(53,255,138,.6)" stroke-width="3" fill="none"><circle cx="700" cy="430" r="60" stroke-dasharray="12 8"/></g>
+   <text x="640" y="520" fill="rgba(53,255,138,.85)" font-family="DejaVu Sans Mono, monospace" font-size="28">Стая гулей</text>
    <g stroke="#000" stroke-width="4">
     <path d="M1318 64 l14 -34 l14 34 z" fill="#35ff8a"/>
     <path d="M1302 82 l14 -34 l14 34 z" fill="#58d0ff"/></g>
-   <g font-family="DejaVu Sans Mono, monospace" font-size="30" font-weight="700"><text x="1352" y="40" fill="#35ff8a">Вася</text><text x="1200" y="108" fill="#58d0ff">Маша ✚</text></g>
-   <circle cx="1296" cy="88" r="7" fill="#ffb52e"/>
+   <g font-family="DejaVu Sans Mono, monospace" font-size="30" font-weight="700"><text x="1352" y="40" fill="#c9ffe0">Вася</text><text x="1200" y="108" fill="#c9ffe0">Маша</text></g>
+   <circle cx="1296" cy="88" r="8" fill="none" stroke="#c9ffe0" stroke-width="3"/>
   </svg></div></div>
     </div>
     <div class="col">
      <div class="sep">Отряд на этом уровне</div>
-     <div class="card"><div class="row"><i class="dot" style="color:#35ff8a;background:#35ff8a"></i><div class="grow">Вася<span class="sub">Гора Мусора · ХП 82/120</span></div><div class="btn sm">⌖</div></div>
-      <div class="row"><i class="dot" style="color:#58d0ff;background:#58d0ff"></i><div class="grow">Маша<span class="sub">лежит 0:18</span></div><div class="btn sm warn">Поднять</div></div>
-      <div class="row"><i class="dot" style="color:#ffb52e;background:#ffb52e"></i><div class="grow">Лиза<span class="sub">рядом с Васей</span></div><div class="btn sm">⌖</div></div></div>
-     <div class="note">⌖ — показать на карте. Перетащить игрока по карте нельзя: перенос только через «перенести сюда…» с подтверждением.</div>
+     <div class="card"><div class="row"><i class="dot" style="color:#35ff8a;background:#35ff8a"></i><div class="grow">Вася<span class="sub">Гора Мусора · ХП 82/120</span></div><div class="btn sm">На карте</div></div>
+      <div class="row"><i class="dot" style="color:#58d0ff;background:#58d0ff"></i><div class="grow">Маша<span class="sub">лежит 0:18</span></div><div class="btn sm">Поднять</div></div>
+      <div class="row"><i class="dot" style="color:#ffb52e;background:#ffb52e"></i><div class="grow">Лиза<span class="sub">рядом с Васей</span></div><div class="btn sm">На карте</div></div></div>
+     <div class="note">«На карте» — показать игрока на карте. Перетащить игрока по карте нельзя: перенос только через «перенести сюда…» с подтверждением.</div>
     </div>
     <div class="col">
      <div class="sep">Только что</div>
@@ -657,9 +648,9 @@ kbd { font: 10.5px var(--m); color: var(--mut); border: 1px solid var(--a22); pa
 <!-- 22 ПК: диспетчерская -->
 <figure class="fw"><div class="desk">
  <div class="lay">
-  <div class="side"><div class="brand">Админка<small>DUST BUDDIES · комната 4821</small></div><a class="on"><b>◉</b>Обзор<kbd>G O</kbd></a><a><b>☺</b>Игроки<kbd>G P</kbd></a><a><b>⌖</b>Карта<kbd>G M</kbd></a><a><b>☢</b>Мир и сохранения<kbd>G W</kbd></a><a><b>✎</b>Сюжет и флаги</a><a><b>≡</b>Журнал<kbd>G J</kbd></a><a><b>›_</b>Логи</a><div class="sp"></div><a><b>⚙</b>Настройки</a><div class="foot">Телефон Владислава, ПК хоста · владелец<br>Ctrl+K — поиск и команды · ? — все клавиши</div></div>
+  <div class="side"><div class="brand">Админка<small>DUST BUDDIES · комната 4821</small></div><a class="on">Обзор<kbd>G O</kbd></a><a>Игроки<kbd>G P</kbd></a><a>Карта<kbd>G M</kbd></a><a>Мир и сохранения<kbd>G W</kbd></a><a>Сюжет и флаги</a><a>Журнал<kbd>G J</kbd></a><a>Логи</a><div class="sp"></div><a>Настройки</a><div class="foot">Телефон Владислава, ПК хоста · владелец<br>Ctrl+K — поиск и команды · ? — все клавиши</div></div>
   <div class="main">
-   <div class="hdr"><div class="t">Обзор<small>работает 2 ч 14 мин · сборка 15.12 af4c14f</small></div><div class="search">⌕ Игрок, предмет, место или команда… <kbd>Ctrl K</kbd></div><div class="grow"></div><span class="live"><i></i>в эфире</span><div class="btn sm">Снимок <kbd>Ctrl Shift S</kbd></div><div class="btn sm pri">Сохранить <kbd>Ctrl S</kbd></div></div>
+   <div class="hdr"><div class="t">Обзор<small>работает 2 ч 14 мин · сборка 15.12 af4c14f</small></div><div class="search">Игрок, предмет, место или команда… <kbd>Ctrl K</kbd></div><div class="grow"></div><span class="live">игра идёт</span><div class="btn sm">Снимок <kbd>Ctrl Shift S</kbd></div><div class="btn sm pri">Сохранить <kbd>Ctrl S</kbd></div></div>
    <div class="cols" style="grid-template-columns: 300px 1fr 360px">
     <div class="col">
      <div class="big"><div><b>3/4</b>в игре</div><div><b>30</b>тиков/с</div><div><b>18</b>врагов</div></div>
@@ -676,28 +667,28 @@ kbd { font: 10.5px var(--m); color: var(--mut); border: 1px solid var(--a22); pa
    <defs><pattern id="gE" width="100" height="100" patternUnits="userSpaceOnUse"><path d="M100 0H0V100" fill="none" stroke="rgba(53,255,138,.10)" stroke-width="2"/></pattern></defs>
    <rect x="250" y="-80" width="1250" height="760" fill="url(#gE)"/>
    <path d="M260 120 L520 110 L780 150 L1040 60 L1320 70 L1490 340" fill="none" stroke="rgba(53,255,138,.35)" stroke-width="10" stroke-dasharray="30 14"/>
-   <path d="M300 220 C 520 260, 780 200, 1020 280 S 1400 230, 1490 260" fill="none" stroke="rgba(88,208,255,.35)" stroke-width="16"/>
+   <path d="M300 220 C 520 260, 780 200, 1020 280 S 1400 230, 1490 260" fill="none" stroke="rgba(53,255,138,.12)" stroke-width="16"/>
    <g fill="none" stroke="rgba(53,255,138,.6)" stroke-width="3">
     <circle cx="461" cy="96" r="45"/><circle cx="330" cy="554" r="46"/><circle cx="330" cy="0" r="40"/><circle cx="1330" cy="60" r="62"/><circle cx="1010" cy="250" r="26"/><circle cx="1260" cy="304" r="34"/><circle cx="1290" cy="600" r="22"/><circle cx="1446" cy="350" r="22"/></g>
    <g fill="rgba(53,255,138,.85)" font-family="DejaVu Sans Mono, monospace" font-size="30">
     <text x="420" y="40">Холмы</text><text x="270" y="490">Сухой Ключ</text><text x="290" y="-50">Колесо</text><text x="1180" y="-10">Гора Мусора</text><text x="930" y="210">Гавань</text><text x="1150" y="370">Буревестник</text><text x="1160" y="660">Хутор</text><text x="1330" y="420">«Завтра»</text></g>
    <g fill="#ff5a3a"><circle cx="1360" cy="120" r="9"/><circle cx="1375" cy="135" r="9"/><circle cx="1390" cy="110" r="9"/><circle cx="1050" cy="300" r="9"/><circle cx="700" cy="420" r="9"/><circle cx="715" cy="440" r="9"/></g>
-   <g><rect x="1240" y="110" width="26" height="16" fill="#fff"/><rect x="760" y="140" width="26" height="16" fill="#fff"/></g>
-   <g stroke="#ffb52e" stroke-width="4" fill="none"><circle cx="700" cy="430" r="60" stroke-dasharray="12 8"/></g>
-   <text x="640" y="520" fill="#ffb52e" font-family="DejaVu Sans Mono, monospace" font-size="28">Стая гулей</text>
+   <g><rect x="1240" y="110" width="26" height="16" fill="none" stroke="#c9ffe0" stroke-width="3"/><rect x="760" y="140" width="26" height="16" fill="none" stroke="#c9ffe0" stroke-width="3"/></g>
+   <g stroke="rgba(53,255,138,.6)" stroke-width="3" fill="none"><circle cx="700" cy="430" r="60" stroke-dasharray="12 8"/></g>
+   <text x="640" y="520" fill="rgba(53,255,138,.85)" font-family="DejaVu Sans Mono, monospace" font-size="28">Стая гулей</text>
    <g stroke="#000" stroke-width="4">
     <path d="M1318 64 l14 -34 l14 34 z" fill="#35ff8a"/>
     <path d="M1302 82 l14 -34 l14 34 z" fill="#58d0ff"/></g>
-   <g font-family="DejaVu Sans Mono, monospace" font-size="30" font-weight="700"><text x="1352" y="40" fill="#35ff8a">Вася</text><text x="1200" y="108" fill="#58d0ff">Маша ✚</text></g>
-   <circle cx="1296" cy="88" r="7" fill="#ffb52e"/>
+   <g font-family="DejaVu Sans Mono, monospace" font-size="30" font-weight="700"><text x="1352" y="40" fill="#c9ffe0">Вася</text><text x="1200" y="108" fill="#c9ffe0">Маша</text></g>
+   <circle cx="1296" cy="88" r="8" fill="none" stroke="#c9ffe0" stroke-width="3"/>
   </svg></div>
       <div class="tip" style="left:520px;top:70px">Маша · лежит 0:18 · ХП 0/110<br><span class="mut">клик — карточка, правая кнопка — действия</span></div></div>
      <div class="bulk"><span class="cb on"></span>Выбрано 2: Вася, Маша<div class="grow" style="flex:1"></div><div class="btn sm">Вылечить</div><div class="btn sm">Собрать у…</div><div class="btn sm">Выдать…</div><div class="btn sm">Сообщение</div></div>
      <div style="position:relative"><table class="tbl">
       <tr><th></th><th>Игрок</th><th>Ур.</th><th>ХП</th><th>Рад.</th><th>Место</th><th>Пинг</th><th>Состояние</th></tr>
-      <tr class="sel"><td><span class="cb on"></span></td><td><i class="dot" style="display:inline-block;color:#35ff8a;background:#35ff8a"></i> Вася <span class="tag ok">хост</span></td><td>7</td><td>82/120<span class="mini meter"><i style="width:68%"></i></span></td><td>40</td><td>Гора Мусора</td><td>18 мс</td><td>в игре</td></tr>
-      <tr class="sel"><td><span class="cb on"></span></td><td><i class="dot" style="display:inline-block;color:#58d0ff;background:#58d0ff"></i> Маша</td><td>6</td><td class="badc">0/110<span class="mini meter hp low"><i style="width:2%"></i></span></td><td>140</td><td>Гора Мусора</td><td>41 мс</td><td><span class="tag bad">лежит 0:18</span></td></tr>
-      <tr><td><span class="cb"></span></td><td><i class="dot" style="display:inline-block;color:#ffb52e;background:#ffb52e"></i> Лёха</td><td>3</td><td>55/90<span class="mini meter"><i style="width:61%"></i></span></td><td>0</td><td>Сухой Ключ</td><td>—</td><td><span class="tag warn">нет связи 0:31</span></td></tr>
+      <tr class="sel"><td><span class="cb on"></span></td><td><i class="dot" style="display:inline-block;vertical-align:middle;height:14px;color:#35ff8a;background:#35ff8a"></i> Вася <span class="tag ok">хост</span></td><td>7</td><td>82/120<span class="mini meter"><i style="width:68%"></i></span></td><td>40</td><td>Гора Мусора</td><td>18 мс</td><td>в игре</td></tr>
+      <tr class="sel"><td><span class="cb on"></span></td><td><i class="dot" style="display:inline-block;vertical-align:middle;height:14px;color:#58d0ff;background:#58d0ff"></i> Маша</td><td>6</td><td class="badc">0/110<span class="mini meter hp low"><i style="width:2%"></i></span></td><td>140</td><td>Гора Мусора</td><td>41 мс</td><td><span class="tag bad">лежит 0:18</span></td></tr>
+      <tr><td><span class="cb"></span></td><td><i class="dot" style="display:inline-block;vertical-align:middle;height:14px;color:#ffb52e;background:#ffb52e"></i> Лёха</td><td>3</td><td>55/90<span class="mini meter"><i style="width:61%"></i></span></td><td>0</td><td>Сухой Ключ</td><td>—</td><td><span class="tag">нет связи 0:31</span></td></tr>
      </table>
      <div class="menu" style="left:250px;top:62px"><div class="on">Поднять<kbd>H</kbd></div><div>Телепорт к…<kbd>T</kbd></div><div>Выдать предметы<kbd>I</kbd></div><div>Опыт и уровень<kbd>L</kbd></div><div>Вытащить из стены<kbd>U</kbd></div><div>Сообщение<kbd>M</kbd></div><hr><div class="badc">Кикнуть…</div><div class="badc">Бан…</div></div></div>
     </div>
@@ -724,9 +715,9 @@ kbd { font: 10.5px var(--m); color: var(--mut); border: 1px solid var(--a22); pa
 <!-- 23 ПК: мир и сохранения -->
 <figure class="fw"><div class="desk">
  <div class="lay">
-  <div class="side"><div class="brand">Админка<small>DUST BUDDIES · комната 4821</small></div><a><b>◉</b>Обзор<kbd>G O</kbd></a><a><b>☺</b>Игроки<kbd>G P</kbd></a><a><b>⌖</b>Карта<kbd>G M</kbd></a><a class="on"><b>☢</b>Мир и сохранения<kbd>G W</kbd></a><a><b>✎</b>Сюжет и флаги</a><a><b>≡</b>Журнал<kbd>G J</kbd></a><a><b>›_</b>Логи</a><div class="sp"></div><a><b>⚙</b>Настройки</a><div class="foot">Телефон Владислава, ПК хоста · владелец<br>Ctrl+K — поиск и команды · ? — все клавиши</div></div>
+  <div class="side"><div class="brand">Админка<small>DUST BUDDIES · комната 4821</small></div><a>Обзор<kbd>G O</kbd></a><a>Игроки<kbd>G P</kbd></a><a>Карта<kbd>G M</kbd></a><a class="on">Мир и сохранения<kbd>G W</kbd></a><a>Сюжет и флаги</a><a>Журнал<kbd>G J</kbd></a><a>Логи</a><div class="sp"></div><a>Настройки</a><div class="foot">Телефон Владислава, ПК хоста · владелец<br>Ctrl+K — поиск и команды · ? — все клавиши</div></div>
   <div class="main">
-   <div class="hdr"><div class="t">Мир и сохранения<small>saves/ · 12 снимков · 41 МБ из 500</small></div><div class="grow"></div><span class="live"><i></i>в эфире</span><div class="btn sm">Снимок</div><div class="btn sm pri">Сохранить</div></div>
+   <div class="hdr"><div class="t">Мир и сохранения<small>saves/ · 12 снимков · 41 МБ из 500</small></div><div class="grow"></div><span class="live">игра идёт</span><div class="btn sm">Снимок</div><div class="btn sm pri">Сохранить</div></div>
    <div class="cols" style="grid-template-columns: 1fr 420px">
     <div class="col">
      <table class="tbl">
@@ -739,9 +730,9 @@ kbd { font: 10.5px var(--m); color: var(--mut); border: 1px solid var(--a22); pa
      </table>
      <div class="note">Двойной клик — подробности. Перетащить файл снимка (.zip) в окно — загрузить его в список (только владелец, с проверкой версии).</div>
      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:auto">
-      <div class="card"><h3>Часы долины</h3><div class="kv"><div>Сейчас<b>18:40 · день 3</b></div><div>Скорость<b>сутки за 40 мин</b></div></div><div style="margin-top:8px"><span class="chip">утро</span><span class="chip">полдень</span><span class="chip on">вечер</span><span class="chip">ночь</span><span class="chip">⏸ стоп</span></div></div>
+      <div class="card"><h3>Часы долины</h3><div class="kv"><div>Сейчас<b>18:40 · день 3</b></div><div>Скорость<b>сутки за 40 мин</b></div></div><div style="margin-top:8px"><span class="chip">утро</span><span class="chip">полдень</span><span class="chip on">вечер</span><span class="chip">ночь</span><span class="chip">стоп</span></div></div>
       <div class="card"><h3>Пустошь</h3><div class="kv"><div>Событие<b class="warnc">Стая гулей</b></div><div>Врагов<b>18</b></div></div><div class="btns" style="margin-top:8px"><div class="btn sm">Закончить</div><div class="btn sm">Убрать врагов</div></div></div>
-      <div class="card warn"><h3>Перезапуск</h3><div class="btns one"><div class="btn sm warn">Перезагрузить мир</div><div class="btn sm bad">Новая игра…</div></div></div>
+      <div class="card"><h3>Перезапуск</h3><div class="btns one"><div class="btn sm">Перезагрузить мир</div><div class="btn sm bad">Новая игра…</div></div></div>
      </div>
     </div>
     <div class="col pane" style="padding-left:16px">
@@ -766,9 +757,9 @@ kbd { font: 10.5px var(--m); color: var(--mut); border: 1px solid var(--a22); pa
 <!-- 24 ПК: выдать предметы -->
 <figure class="fw"><div class="desk">
  <div class="lay">
-  <div class="side"><div class="brand">Админка<small>DUST BUDDIES · комната 4821</small></div><a><b>◉</b>Обзор<kbd>G O</kbd></a><a class="on"><b>☺</b>Игроки<kbd>G P</kbd></a><a><b>⌖</b>Карта<kbd>G M</kbd></a><a><b>☢</b>Мир и сохранения<kbd>G W</kbd></a><a><b>✎</b>Сюжет и флаги</a><a><b>≡</b>Журнал<kbd>G J</kbd></a><a><b>›_</b>Логи</a><div class="sp"></div><a><b>⚙</b>Настройки</a><div class="foot">Телефон Владислава, ПК хоста · владелец<br>Ctrl+K — поиск и команды · ? — все клавиши</div></div>
+  <div class="side"><div class="brand">Админка<small>DUST BUDDIES · комната 4821</small></div><a>Обзор<kbd>G O</kbd></a><a class="on">Игроки<kbd>G P</kbd></a><a>Карта<kbd>G M</kbd></a><a>Мир и сохранения<kbd>G W</kbd></a><a>Сюжет и флаги</a><a>Журнал<kbd>G J</kbd></a><a>Логи</a><div class="sp"></div><a>Настройки</a><div class="foot">Телефон Владислава, ПК хоста · владелец<br>Ctrl+K — поиск и команды · ? — все клавиши</div></div>
   <div class="main">
-   <div class="hdr"><div class="t">Игроки<small>3 в игре</small></div><div class="grow"></div><span class="live"><i></i>в эфире</span></div>
+   <div class="hdr"><div class="t">Игроки<small>3 в игре</small></div><div class="grow"></div><span class="live">игра идёт</span></div>
    <div class="cols" style="grid-template-columns: 1fr"><div class="col"><table class="tbl">
     <tr><th>Игрок</th><th>Ур.</th><th>ХП</th><th>Место</th><th>Ноша</th></tr>
     <tr class="sel"><td>Вася <span class="tag ok">хост</span></td><td>7</td><td>82/120</td><td>Гора Мусора</td><td>61/150</td></tr>
@@ -778,7 +769,7 @@ kbd { font: 10.5px var(--m); color: var(--mut); border: 1px solid var(--a22); pa
   <div class="dim2"></div>
   <div class="drawer" style="width:560px">
    <h2>Выдать Васе</h2>
-   <div class="search">⌕ стим<span style="color:var(--p)">▌</span> <span style="margin-left:auto"><kbd>↑</kbd> <kbd>↓</kbd> выбрать · <kbd>+</kbd> <kbd>−</kbd> количество · <kbd>Enter</kbd> выдать</span></div>
+   <div class="search">стим<span style="color:var(--p)">▌</span> <span style="margin-left:auto"><kbd>↑</kbd> <kbd>↓</kbd> выбрать · <kbd>+</kbd> <kbd>−</kbd> количество · <kbd>Enter</kbd> выдать</span></div>
    <div><span class="chip on">все</span><span class="chip">лечение</span><span class="chip">патроны</span><span class="chip">оружие</span><span class="chip">детали</span><span class="chip">хлам</span><span class="chip">ключи</span><span class="chip">деньги</span></div>
    <table class="tbl"><tr><th>Предмет</th><th>Раздел</th><th>Вес</th><th>У Васи</th><th>Выдать</th></tr>
     <tr class="sel"><td>Стимулятор</td><td>лечение</td><td>0,1</td><td>2</td><td><span class="btn sm">−</span> <b class="p" style="font-size:15px">3</b> <span class="btn sm">+</span></td></tr>
