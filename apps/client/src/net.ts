@@ -16,7 +16,7 @@ export interface CarView { id: number; type: CarType; frames: CarFrame[]; view: 
 export interface NetStats { rtt: number; jitter: number; snapsPerSec: number; pending: number; corr: number; corrMax: number; sent: number; tick: number }
 export interface Sample { mx: number; mz: number; yaw: number; jump: boolean; sprint: boolean; crouch: boolean }
 /** Своё боевое состояние — только с сервера */
-export interface Vitals { hp: number; state: PlayerState; ammo: number; reloading: boolean; revive: number; timer: number; ap: number; nades: number; pulse: boolean; carried: boolean; carrying: boolean; use: number; armed: boolean; weapon: string; rads: number; radShield: boolean; noRevive: boolean }
+export interface Vitals { hp: number; state: PlayerState; ammo: number; reloading: boolean; revive: number; timer: number; ap: number; nades: number; pulse: boolean; carried: boolean; carrying: boolean; use: number; armed: boolean; weapon: string; rads: number; radShield: boolean; noRevive: boolean; frozen?: boolean }
 
 const TICK_MS = 1000 / SERVER_HZ;
 
@@ -130,7 +130,7 @@ export class Net {
   aim = false;
   reviveHeld = false;
   stats: NetStats = { rtt: 0, jitter: 0, snapsPerSec: 0, pending: 0, corr: 0, corrMax: 0, sent: 0, tick: 0 };
-  onLeave: (reason: string) => void = () => {};
+  onLeave: (reason: string, code?: number) => void = () => {};
   onFirstSnap: (s: PState) => void = () => {};
   onNote: (text: string) => void = () => {};
   /** Кто сейчас едет между уровнями: сцена, когда началась, откуда шагнул */
@@ -215,8 +215,8 @@ export class Net {
     this.offline = false;
     this.room.onDrop(() => { this.offline = true; });   // SDK сам возвращается в ту же сессию
     this.room.onReconnect(() => { this.offline = false; this.outbox.length = 0; });
-    this.room.onLeave((code: number, reason?: string) => { clearInterval(this.pingTimer); this.onLeave(this.leaving ? 'выход' : reason || `соединение закрыто (${code})`); this.leaving = false; });
-    this.pingTimer = window.setInterval(() => this.room.send('ping', { t: performance.now() }), 1000);
+    this.room.onLeave((code: number, reason?: string) => { clearInterval(this.pingTimer); this.onLeave(this.leaving ? 'выход' : reason || `соединение закрыто (${code})`, code); this.leaving = false; });
+    this.pingTimer = window.setInterval(() => this.room.send('ping', { t: performance.now(), rtt: Math.round(this.stats.rtt) }), 1000);
     this.hello = await Promise.race([helloP, new Promise<never>((_, rej) => setTimeout(() => rej(new Error('сервер не ответил')), 5000))]);
     if (!this.phone) this.room.send('slots', getSlots());
     return this.hello;
@@ -225,7 +225,7 @@ export class Net {
   leave() { this.leaving = true; clearInterval(this.pingTimer); this.room?.leave(); }
 
   /** Скорость своего движения: лёжа — ползком, «мёртв» (ждёт возрождения) — стоит */
-  private get mul() { const v = this.vitals; return v.carried || this.rides.has(this.id) ? 0 : v.state === PS.Ok ? (v.carrying ? CARRY_SPEED : Math.min((this.suitOf(this.id)?.cell ?? 1) <= 0 ? DEAD_SUIT_SPEED : 1, this.inv.weight > this.inv.limit ? 0.999 : 1)) : v.state === PS.Down ? DOWNED_SPEED : 0; }
+  private get mul() { const v = this.vitals; return v.frozen || v.carried || this.rides.has(this.id) ? 0 : v.state === PS.Ok ? (v.carrying ? CARRY_SPEED : Math.min((this.suitOf(this.id)?.cell ?? 1) <= 0 ? DEAD_SUIT_SPEED : 1, this.inv.weight > this.inv.limit ? 0.999 : 1)) : v.state === PS.Down ? DOWNED_SPEED : 0; }
 
   /** Вызывается каждый кадр: шаги предсказания с фиксированным dt = 1/60, отправка пачки вводов. Возвращает alpha для рендера. */
   update(dtSec: number, sample: Sample): number {
@@ -337,7 +337,7 @@ export class Net {
       const rads = Math.round((rad01 ?? 0) * RAD_MAX);
       seen.add(id);
       if (id === this.id) {
-        this.vitals = { hp, state, ammo, reloading: !!reloading, revive, timer, ap, nades, pulse: !!pulse, carried: !!carried, carrying: !!carrying, use, armed, weapon, rads, radShield: !!((rfl ?? 0) & 1), noRevive: !!((rfl ?? 0) & 2) };
+        this.vitals = { hp, state, ammo, reloading: !!reloading, revive, timer, ap, nades, pulse: !!pulse, carried: !!carried, carrying: !!carrying, use, armed, weapon, rads, radShield: !!((rfl ?? 0) & 1), noRevive: !!((rfl ?? 0) & 2), frozen: !!((rfl ?? 0) & 4) };
         const ack = m.acks[id] ?? -1; this.ackSeq = ack;
         let s: PState = { x, y, z, vx, vy, vz, yaw, ground: !!ground };
         this.anim = anim;

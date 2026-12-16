@@ -4,6 +4,7 @@
 import { LISA, PS, ES, REVIVE_HP, levelAt, floorAt, pathStep, pushOut, animOf, WORLD, type PState, type PlayerState } from '@db/shared';
 import type { WorldRoom, Player } from './WorldRoom.ts';
 import { offCars, walkPath } from './WalkPath.ts';
+import { adminRuntime } from './admin/AdminOps.ts';
 
 const GOD = !!process.env.GOD_MODE;   // отладка и скриншоты: игроков (и Лизу) не ранят
 
@@ -30,7 +31,7 @@ export class Lisa {
   ok() { return this.state === PS.Ok && !this.carriedBy; }
 
   hurt(dmg: number, from: number) {
-    if (this.state !== PS.Ok || this.carriedBy || GOD) return;
+    if (this.state !== PS.Ok || this.carriedBy || GOD || adminRuntime.godAll) return;
     this.hp -= dmg;
     this.room.fx.push({ k: 'hurt', id: this.id, dmg, from });
     if (this.hp <= 0) { this.hp = 0; this.state = PS.Down; this.healing = ''; this.healT = 0; this.revive = 0; this.say(this.downLine()); }

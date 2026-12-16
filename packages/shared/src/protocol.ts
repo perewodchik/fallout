@@ -24,7 +24,7 @@ export interface MsgRoster { players: RosterEntry[]; note?: string }
 export type SnapPlayer = [string, number, number, number, number, Anim, number, number, number, 0 | 1,
   /*10 хп 0–1 (от базового макс. ХП)*/ number, /*11 состояние*/ PlayerState, /*12 патроны*/ number, /*13 перезарядка*/ 0 | 1, /*14 ревайв 0–1*/ number, /*15 таймер нокдауна/возрождения, с*/ number, /*16 прицел*/ 0 | 1,
   /*17 ОД 0–1*/ number, /*18 гранат*/ number, /*19 в Пульсе*/ 0 | 1, /*20 его несут*/ 0 | 1, /*21 несёт раненого*/ 0 | 1, /*22 взаимодействие 0–1*/ number, /*23 оружие в руках: номер в WEAPON_IDS + 1, 0 — без оружия*/ number,
-  /*24 радиация 0–1 (рад / 1000)*/ number, /*25 флаги рад: 1 — Рад-Щит, 2 — нельзя поднять (1000 рад)*/ number?];
+  /*24 радиация 0–1 (рад / 1000)*/ number, /*25 флаги: 1 — Рад-Щит, 2 — нельзя поднять (1000 рад), 4 — заморожен хостом*/ number?];
 export const PS = { Ok: 0, Down: 1, Dead: 2 } as const;
 export type PlayerState = 0 | 1 | 2;
 /** Враг: [id, тип, x, z, yaw, состояние, хп 0–1, флаги: 1 — на нашей стороне (взломан)] */
@@ -101,7 +101,8 @@ export type Fx =
   /** База: поставили, снесли, починили, удар врага, пролом, сложили на склад */ | { k: 'build'; what: 'place' | 'plan' | 'remove' | 'fix' | 'hit' | 'break' | 'stock'; x: number; z: number; lv: number; by: string; t: string }
   /** Машина: сели, вышли, гудок, удар, приземление, наезд, починили, загорелась; v — м/с */ | { k: 'car'; id: number; by: string; what: 'in' | 'out' | 'horn' | 'crash' | 'land' | 'ram' | 'fix' | 'fire'; v?: number }
   /** Житель среагировал: поза на t секунд, x z — на что */ | { k: 'folk'; id: string; mood: FolkMood; t: number; x: number; z: number }
-  | { k: 'say'; who: string; text: string; /** слышно только рядом: x, z, радиус (репродукторы, роботы) */ near?: [number, number, number] } | { k: 'used'; id: string; by: string; how: string } | { k: 'deny'; id: string; text: string };
+  | { k: 'say'; who: string; text: string; /** слышно только рядом: x, z, радиус (репродукторы, роботы) */ near?: [number, number, number] } | { k: 'used'; id: string; by: string; how: string } | { k: 'deny'; id: string; text: string }
+  | /** баннер от хоста через «Админку» */ { k: 'notice'; text: string; style: 'info' | 'warn'; to?: string };
 export type FolkMood = 'scared' | 'hands' | 'alert' | 'bump' | 'cheer' | 'greet';
 export interface MsgFx { fx: Fx[] }
 export interface MsgPong { t: number; st: number }           // 'pong'

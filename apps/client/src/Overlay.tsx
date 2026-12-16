@@ -67,6 +67,10 @@ export function Overlay() {
         if (f.what === 'dead') push(`${nameOf(f.id)}: смертельная доза радиации!`, 'bad');
       }
       if (f.k === 'boom' && f.hits > 1) push(`${nameOf(f.by)}: граната задела ${f.hits}`, f.by === me ? 'mine' : '');
+      if (f.k === 'notice' && (!f.to || f.to === me)) {
+        useUI.getState().set({ note: `От хоста: ${f.text}` });
+        setTimeout(() => { if (useUI.getState().note === `От хоста: ${f.text}`) useUI.getState().set({ note: '' }); }, 8000);
+      }
     });
     const t = setInterval(() => { force(n => n + 1); setFeed(f => f.filter(x => performance.now() - x.at < 7000)); }, 150);
     return () => { off(); offFx(); clearInterval(t); };
@@ -199,6 +203,7 @@ export function Overlay() {
       {(pts > 0 || perk > 0) && net.hasPip && !pip && <div className="ptsbadge" title="Браслет → СТАТ">▲ {pts > 0 ? `Очки навыков: ${pts}` : ''}{pts > 0 && perk > 0 ? ' · ' : ''}{perk > 0 ? 'можно взять перк' : ''} <kbd>{kb('Tab')}</kbd></div>}
       {pip && <Bracelet />}
       {note && <div className="note">{note}</div>}
+      {v.frozen && <div className="note" style={{ top: note ? 62 : 18 }}>Хост поставил вас на паузу</div>}
       {net3 && (
         <div className="panel net3">
           <header>СЕТЬ · F3</header>

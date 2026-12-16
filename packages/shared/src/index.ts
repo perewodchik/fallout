@@ -46,3 +46,4 @@ export * from './chapter2goal.ts';
 export * from './legends/halls.ts';
 export * from './work.ts';
 export * from './salvage.ts';   // после рельефа: места считаются от дорог, камней и ям
+export * from './admin.ts';

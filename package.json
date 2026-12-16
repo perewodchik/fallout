@@ -8,8 +8,11 @@
     "build": "npm run build -w @db/client",
     "start": "npm run start -w @db/server",
     "host": "npm run build && npm run start",
+    "admin:build": "npm run build -w @db/admin",
+    "admin": "npm run start -w @db/admin --",
+    "admin:dev": "npm run start -w @db/admin & npm run dev -w @db/admin",
     "voice": "tsx apps/server/tools/voice-script.mts",
     "klod:login": "tsx apps/server/tools/klod-login.mjs",
-    "test": "npm test -w @db/shared && npm test -w @db/server"
+    "test": "npm test -w @db/shared && npm test -w @db/server && npm test -w @db/admin"
   }
 }

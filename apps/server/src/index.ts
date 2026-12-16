@@ -8,6 +8,28 @@ import { fileURLToPath } from 'node:url';
 import { PORT, ROOM } from '@db/shared';
 import { WorldRoom } from './WorldRoom.ts';
 import { serveVoice } from './Voice.ts';
+import { acquireSaveLock, Saves } from './persistence.ts';
+import { ControlServer } from './admin/ControlServer.ts';
+import { logTap } from './admin/LogTap.ts';
+import { eventTap } from './admin/EventTap.ts';
+import { bans } from './admin/Bans.ts';
+import { createSnapshot, hasSaveData } from './admin/Snapshots.ts';
+
+logTap.install();
+let releaseLock: (() => void) | null = null;
+if (WorldRoom.saveDir) {
+  releaseLock = acquireSaveLock(WorldRoom.saveDir);
+  bans.bind(WorldRoom.saveDir);
+  Saves.onCorrupt = (file, backup, reason) => {
+    eventTap.push('warn', `Сохранение не прочитано (${reason}), отложено как ${backup}`);
+  };
+  Saves.onSaveStatus = (ok, err) => {
+    if (!ok) eventTap.push('saveError', `Ошибка сохранения: ${err ?? 'неизвестно'}`);
+  };
+  if (hasSaveData(WorldRoom.saveDir)) {
+    try { createSnapshot(WorldRoom.saveDir, { kind: 'auto-start', by: 'сервер' }); } catch (e) { console.warn('[сохранения] авто-снимок при запуске не удался', e); }
+  }
+}
 
 const port = Number(process.env.PORT || PORT);
 const dist = process.env.CLIENT_DIST || fileURLToPath(new URL('../../client/dist', import.meta.url));
@@ -40,12 +62,27 @@ WorldRoom.prologue = !process.env.START_STAGE || process.env.START_STAGE === 'pr
 const server = new Server({ transport, greet: false });
 server.define(ROOM, WorldRoom);
 await server.listen(port, '0.0.0.0');
+let control: ControlServer | null = null;
+if (!process.env.NO_ADMIN) {
+  control = new ControlServer();
+  await control.start(WorldRoom.saveDir);
+}
 // Ctrl+C — сохранить мир и жителей перед выходом
-process.on('SIGINT', async () => { console.log('\n  Сохраняю и выключаюсь…'); await server.gracefullyShutdown(true); process.exit(0); });
+const shutdown = async () => {
+  console.log('\n  Сохраняю и выключаюсь…');
+  if (control) await control.stop();
+  await server.gracefullyShutdown(true);
+  releaseLock?.();
+  process.exit(0);
+};
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);
+process.on('exit', () => releaseLock?.());
 
 console.log(`\n  DUST BUDDIES — сервер хоста запущен (код комнаты ${WorldRoom.code})`);
 console.log(`  На этом ПК:      http://localhost:${port}`);
 for (const u of WorldRoom.urls) console.log(`  Для напарника:   ${u}`);
+if (!process.env.NO_ADMIN) console.log(`  Админка:         npm run admin`);
 if (process.env.LAG_MS) console.log(`  Тестовая задержка: ${process.env.LAG_MS} мс`);
 if (WorldRoom.urls[0] && !process.env.NO_QR) {
   try { const qr = (await import('qrcode-terminal')).default; qr.generate(WorldRoom.urls[0], { small: true }); } catch {}
