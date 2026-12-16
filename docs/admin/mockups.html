@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Пульт хоста — макеты экранов: телефон, планшет, ПК (DUST BUDDIES)</title>
+<title>Админка — макеты экранов: телефон, планшет, ПК (DUST BUDDIES)</title>
 <style>
-/* Макеты «Пульта хоста». Палитра и шрифты — как в игре (apps/client/src/style.css): один люминофор --p, красный — только беда. */
+/* Макеты «Админки». Палитра и шрифты — как в игре (apps/client/src/style.css): один люминофор --p, красный — только беда. */
 :root { --p: #35ff8a; --bad: #ff5a3a; --warn: #ffb52e;
   --ink: #030605; --glass: #06110b; --a70: rgba(53,255,138,.72); --a45: rgba(53,255,138,.45); --a22: rgba(53,255,138,.22); --a10: rgba(53,255,138,.10); --a05: rgba(53,255,138,.05);
   --tx: #c9ffe0; --mut: rgba(53,255,138,.66);
@@ -113,7 +113,7 @@ figure.fw { width: auto; }
 .tablet.land { width: 1180px; height: 820px; } .tablet.port { width: 820px; height: 1180px; }
 .desk { position: relative; width: 1440px; height: 900px; border: 1px solid #2a2e2c; border-top: 30px solid #1a1d1b; background: var(--ink); overflow: hidden;
   box-shadow: 0 18px 50px rgba(0,0,0,.6); display: flex; flex-direction: column; }
-.desk::before { content: "●  ●  ●     192.168.1.10:7780 — Пульт хоста"; position: absolute; top: -24px; left: 12px; font-size: 11px; color: #6d7570; }
+.desk::before { content: "●  ●  ●     192.168.1.10:7780 — Админка"; position: absolute; top: -24px; left: 12px; font-size: 11px; color: #6d7570; }
 .tablet::after, .desk::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 50;
   background: repeating-linear-gradient(0deg, rgba(0,0,0,.14) 0 1px, transparent 1px 3px); }
 .lay { flex: 1; display: flex; min-height: 0; }
@@ -161,7 +161,7 @@ kbd { font: 10.5px var(--m); color: var(--mut); border: 1px solid var(--a22); pa
 </head>
 <body>
 <div class="page">
-<h1>Пульт хоста — макеты экранов</h1>
+<h1>Админка — макеты экранов</h1>
 <p>Отдельная страница для телефона, планшета и ПК хоста (экраны 01–19 — телефон, 20–21 — планшет, 22–24 — ПК; <code>npm run admin</code>, порт 7780). Те же цвета и шрифты, что в игре: один люминофор, красный — только для опасных действий и беды.
 Ширина экрана — 390 px (обычный телефон). Нижнее меню: Обзор · Игроки · Карта · Мир · Журнал; настройки — значок ⚙ в шапке. Данные на макетах — пример.</p>
 <div class="grid">
@@ -169,16 +169,16 @@ kbd { font: 10.5px var(--m); color: var(--mut); border: 1px solid var(--a22); pa
 <!-- 01 Вход: сопряжение -->
 <figure><div class="phone">
  <div class="notch"><span>21:40</span><span>Wi-Fi ▮▮▮</span></div>
- <div class="top"><div class="t">Пульт хоста<small>DUST BUDDIES · 192.168.1.10:7780</small></div></div>
+ <div class="top"><div class="t">Админка<small>DUST BUDDIES · 192.168.1.10:7780</small></div></div>
  <div class="scr" style="justify-content:center;gap:16px">
   <div class="center" style="font:600 22px/1.2 var(--sign);letter-spacing:.06em;color:var(--p);text-transform:uppercase">Подключить этот телефон</div>
-  <div class="note">Пульт пускает только устройства, которые хост подключил сам. Есть два способа.</div>
+  <div class="note">Админка пускает только устройства, которые хост подключил сам. Есть два способа.</div>
   <div class="card"><h3>1 · QR из терминала <span>быстрее</span></h3>
    <div style="font-size:12.5px">Наберите на ПК хоста <span class="p">npm run admin</span>: в терминале появится QR-код. Отсканируйте его камерой телефона — эта страница откроется уже с ключом. Код действует 5 минут и только один раз.</div></div>
   <div class="card"><h3>2 · Код из 6 цифр</h3>
    <div style="font-size:12.5px;margin-bottom:10px">Код печатается в терминале рядом с QR.</div>
    <div class="btn pri" style="width:100%">Ввести код</div></div>
-  <div class="note warn">Подключение без шифрования (HTTP). В домашней сети это нормально; в общей сети кафе или хостела включите HTTPS в настройках пульта.</div>
+  <div class="note warn">Подключение без шифрования (HTTP). В домашней сети это нормально; в общей сети кафе или хостела включите HTTPS в настройках админки.</div>
  </div>
 </div><figcaption><b>01 · Вход.</b> Первое открытие без ключа: объясняем оба способа. Логин и пароль не нужны: доступ даёт только хост со своего ПК.</figcaption></figure>
 
@@ -382,7 +382,7 @@ kbd { font: 10.5px var(--m); color: var(--mut); border: 1px solid var(--a22); pa
    <div class="row"><div class="grow">Авто · запуск сервера<span class="sub">сегодня 19:28 · гл. 1 «Гермодверь»</span></div><span class="btn sm">⋯</span></div>
    <div class="row"><div class="grow">Битый world.json <span class="tag bad">повреждён</span><span class="sub">вчера 23:10 · отложен, не загружается</span></div><span class="btn sm">⋯</span></div>
   </div>
-  <div class="note">«Авто» снимки делает сам пульт: раз в час, при запуске сервера и перед любой загрузкой. Ваши снимки не удаляются по сроку.</div>
+  <div class="note">«Авто» снимки делает сама админка: раз в час, при запуске сервера и перед любой загрузкой. Ваши снимки не удаляются по сроку.</div>
  </div>
  <div class="nav"><a><b>◉</b>Обзор</a><a><b>☺</b>Игроки</a><a><b>⌖</b>Карта</a><a class="on"><b>☢</b>Мир</a><a><b class="bd" data-n="4">≡</b>Журнал</a></div>
 </div><figcaption><b>11 · Сохранения.</b> Снимок — копия мира и всех жителей целиком. Меню «⋯»: загрузить, переименовать, скачать на телефон, удалить.</figcaption></figure>
@@ -403,7 +403,7 @@ kbd { font: 10.5px var(--m); color: var(--mut); border: 1px solid var(--a22); pa
    <div class="row"><div class="grow">Маша: опыт и вещи</div><span class="tag warn">−180 оп.</span></div>
    <div class="row"><div class="grow">Лёха: его нет в снимке</div><span class="tag">не трогаем</span></div>
   </div>
-  <div class="note">Перед загрузкой пульт сам сделает снимок «перед загрузкой» — откатить откат можно.</div>
+  <div class="note">Перед загрузкой админка сама сделает снимок «перед загрузкой» — откатить откат можно.</div>
   <div class="btn bad hold" style="width:100%;min-height:52px"><i></i><span>Удерживайте, чтобы загрузить</span></div>
  </div>
 </div><figcaption><b>12 · Загрузка снимка.</b> Прежде чем откатить, показываем, что именно потеряется у каждого, и делаем страховочный снимок.</figcaption></figure>
@@ -444,14 +444,14 @@ kbd { font: 10.5px var(--m); color: var(--mut); border: 1px solid var(--a22); pa
  <div class="notch"><span>21:53</span><span>Wi-Fi ▮▮▮</span></div>
  <div class="top"><div class="t">Журнал<small>события игры · последние 500</small></div><span class="live"><i></i>в эфире</span><div class="ic">⚙</div></div>
  <div class="scr">
-  <div class="tabs"><span class="on">События</span><span>Логи сервера</span><span>Действия пульта</span></div>
+  <div class="tabs"><span class="on">События</span><span>Логи сервера</span><span>Действия админки</span></div>
   <div><span class="chip on">Важное</span><span class="chip">Бой</span><span class="chip">Сюжет</span><span class="chip">Предметы</span><span class="chip">Вход и выход</span></div>
   <div class="card feed" style="padding:2px 12px">
    <div class="row"><span class="t">21:53</span><div class="grow"><span class="badc">Маша ранена</span><span class="sub">Гора Мусора · рейдер-снайпер</span></div></div>
    <div class="row"><span class="t">21:52</span><div class="grow">Вася — <span class="p">уровень 7</span><span class="sub">+455 опыта за «Короля Покрышек»</span></div></div>
    <div class="row"><span class="t">21:51</span><div class="grow"><span class="warnc">Лёха: связь потеряна</span><span class="sub">ждём 45 с</span></div></div>
    <div class="row"><span class="t">21:49</span><div class="grow">Сюжет: стадия «Брод по колено»<span class="sub">глава 2 · сохранено</span></div></div>
-   <div class="row"><span class="t">21:47</span><div class="grow">Пульт: Лёхе выдано «Стимулятор» × 5<span class="sub">Телефон Владислава</span></div></div>
+   <div class="row"><span class="t">21:47</span><div class="grow">Админка: Лёхе выдано «Стимулятор» × 5<span class="sub">Телефон Владислава</span></div></div>
    <div class="row"><span class="t">21:45</span><div class="grow">Событие пустоши: Радиобуря<span class="sub">у шоссе, 40 м от Васи</span></div></div>
    <div class="row"><span class="t">21:40</span><div class="grow">Маша взяла перк «Санитар»</div></div>
   </div>
@@ -464,12 +464,12 @@ kbd { font: 10.5px var(--m); color: var(--mut); border: 1px solid var(--a22); pa
  <div class="notch"><span>21:54</span><span>Wi-Fi ▮▮▮</span></div>
  <div class="top"><div class="t">Журнал<small>вывод сервера</small></div><span class="live"><i></i>в эфире</span><div class="ic">⚙</div></div>
  <div class="scr">
-  <div class="tabs"><span>События</span><span class="on">Логи сервера</span><span>Действия пульта</span></div>
+  <div class="tabs"><span>События</span><span class="on">Логи сервера</span><span>Действия админки</span></div>
   <div><span class="chip on">Все</span><span class="chip">Предупреждения 2</span><span class="chip">Ошибки 0</span><span class="chip">⏸ пауза</span></div>
 <div class="log"><span class="m">21:54:02</span> [мир] вошёл Маша (kX2v9), игроков: 3
 <span class="m">21:53:40</span> [сохранения] Вася: уровень 7, предметов 26
 <span class="m">21:52:11</span> [мир] связь потеряна: Лёха
-<span class="m">21:50:00</span> [пульт] снимок «Авто · каждый час» 3,4 МБ
+<span class="m">21:50:00</span> [админка] снимок «Авто · каждый час» 3,4 МБ
 <span class="w"><span class="m">21:47:31</span> [клод] ответ модели 4,1 с — дольше обычного</span>
 <span class="m">21:45:03</span> [мир] вернулся Лёха
 <span class="w"><span class="m">21:42:18</span> [сервер] тик 52 мс (норма 33): провал 1 раз</span>
@@ -498,7 +498,7 @@ kbd { font: 10.5px var(--m); color: var(--mut); border: 1px solid var(--a22); pa
    <div class="row"><div class="grow">v189_technik_dead<span class="sub">Убежище 189</span></div><div class="sw"></div></div>
    <div class="row"><div class="grow">v174_days_left<span class="sub">Убежище 174 · число</span></div><span class="p">3 ✎</span></div>
   </div>
-  <div class="note warn">Флаги — внутренности сюжета. Перед правкой пульт делает снимок; неверный флаг может сломать задание.</div>
+  <div class="note warn">Флаги — внутренности сюжета. Перед правкой админка делает снимок; неверный флаг может сломать задание.</div>
  </div>
  <div class="nav"><a><b>◉</b>Обзор</a><a><b>☺</b>Игроки</a><a><b>⌖</b>Карта</a><a class="on"><b>☢</b>Мир</a><a><b class="bd" data-n="4">≡</b>Журнал</a></div>
 </div><figcaption><b>16 · Сюжет и флаги.</b> Сменить стадию, перезапустить этап или главу, снять розыск, найти и поправить флаг миссии, легенд или убежищ.</figcaption></figure>
@@ -506,7 +506,7 @@ kbd { font: 10.5px var(--m); color: var(--mut); border: 1px solid var(--a22); pa
 <!-- 17 Настройки -->
 <figure><div class="phone">
  <div class="notch"><span>21:56</span><span>Wi-Fi ▮▮▮</span></div>
- <div class="top"><div class="ic">←</div><div class="t">Настройки пульта</div></div>
+ <div class="top"><div class="ic">←</div><div class="t">Настройки админки</div></div>
  <div class="scr">
   <div class="card"><h3>Устройства с доступом</h3>
    <div class="row"><div class="grow">Телефон Владислава <span class="tag ok">это</span><span class="sub">владелец · вход 19:30 · 192.168.1.23</span></div></div>
@@ -529,15 +529,15 @@ kbd { font: 10.5px var(--m); color: var(--mut); border: 1px solid var(--a22); pa
  <div class="top"><div class="t">Обзор<small>комната —</small></div><span class="live off"><i></i>нет игры</span><div class="ic">⚙</div></div>
  <div class="scr" style="justify-content:center;gap:14px">
   <div class="center" style="font:600 22px/1.2 var(--sign);letter-spacing:.06em;color:var(--bad);text-transform:uppercase">Игровой сервер не отвечает</div>
-  <div class="note bad">Пульт работает, а игра — нет: сервер выключен или упал 1 мин назад. Последнее сохранение — 21:56, оно цело.</div>
+  <div class="note bad">Админка работает, а игра — нет: сервер выключен или упал 1 мин назад. Последнее сохранение — 21:56, оно цело.</div>
   <div class="card"><h3>Что можно сейчас</h3>
-   <div class="row"><div class="grow">Запустить игру<span class="sub">только если пульт запущен с --spawn</span></div><span class="btn sm pri">Запустить</span></div>
+   <div class="row"><div class="grow">Запустить игру<span class="sub">только если админка запущена с --spawn</span></div><span class="btn sm pri">Запустить</span></div>
    <div class="row"><div class="grow">Сохранения и снимки<span class="sub">смотреть, скачать, выбрать, с чего начать</span></div><span class="btn sm">Открыть</span></div>
    <div class="row"><div class="grow">Последние логи<span class="sub">почему упал — 40 строк</span></div><span class="btn sm">Открыть</span></div></div>
   <div class="center mut" style="font-size:12px">Переподключаюсь каждые 3 секунды…</div>
  </div>
  <div class="nav"><a class="on"><b>◉</b>Обзор</a><a><b>☺</b>Игроки</a><a><b>⌖</b>Карта</a><a><b>☢</b>Мир</a><a><b>≡</b>Журнал</a></div>
-</div><figcaption><b>18 · Игра выключена.</b> Пульт живёт отдельно и честно говорит, что случилось. С ключом <code>--spawn</code> он сам запускает и перезапускает игру.</figcaption></figure>
+</div><figcaption><b>18 · Игра выключена.</b> Админка живёт отдельно и честно говорит, что случилось. С ключом <code>--spawn</code> она сама запускает и перезапускает игру.</figcaption></figure>
 
 <!-- 19 Отмена -->
 <figure><div class="phone">
@@ -657,7 +657,7 @@ kbd { font: 10.5px var(--m); color: var(--mut); border: 1px solid var(--a22); pa
 <!-- 22 ПК: диспетчерская -->
 <figure class="fw"><div class="desk">
  <div class="lay">
-  <div class="side"><div class="brand">Пульт хоста<small>DUST BUDDIES · комната 4821</small></div><a class="on"><b>◉</b>Обзор<kbd>G O</kbd></a><a><b>☺</b>Игроки<kbd>G P</kbd></a><a><b>⌖</b>Карта<kbd>G M</kbd></a><a><b>☢</b>Мир и сохранения<kbd>G W</kbd></a><a><b>✎</b>Сюжет и флаги</a><a><b>≡</b>Журнал<kbd>G J</kbd></a><a><b>›_</b>Логи</a><div class="sp"></div><a><b>⚙</b>Настройки</a><div class="foot">Телефон Владислава, ПК хоста · владелец<br>Ctrl+K — поиск и команды · ? — все клавиши</div></div>
+  <div class="side"><div class="brand">Админка<small>DUST BUDDIES · комната 4821</small></div><a class="on"><b>◉</b>Обзор<kbd>G O</kbd></a><a><b>☺</b>Игроки<kbd>G P</kbd></a><a><b>⌖</b>Карта<kbd>G M</kbd></a><a><b>☢</b>Мир и сохранения<kbd>G W</kbd></a><a><b>✎</b>Сюжет и флаги</a><a><b>≡</b>Журнал<kbd>G J</kbd></a><a><b>›_</b>Логи</a><div class="sp"></div><a><b>⚙</b>Настройки</a><div class="foot">Телефон Владислава, ПК хоста · владелец<br>Ctrl+K — поиск и команды · ? — все клавиши</div></div>
   <div class="main">
    <div class="hdr"><div class="t">Обзор<small>работает 2 ч 14 мин · сборка 15.12 af4c14f</small></div><div class="search">⌕ Игрок, предмет, место или команда… <kbd>Ctrl K</kbd></div><div class="grow"></div><span class="live"><i></i>в эфире</span><div class="btn sm">Снимок <kbd>Ctrl Shift S</kbd></div><div class="btn sm pri">Сохранить <kbd>Ctrl S</kbd></div></div>
    <div class="cols" style="grid-template-columns: 300px 1fr 360px">
@@ -702,10 +702,10 @@ kbd { font: 10.5px var(--m); color: var(--mut); border: 1px solid var(--a22); pa
      <div class="menu" style="left:250px;top:62px"><div class="on">Поднять<kbd>H</kbd></div><div>Телепорт к…<kbd>T</kbd></div><div>Выдать предметы<kbd>I</kbd></div><div>Опыт и уровень<kbd>L</kbd></div><div>Вытащить из стены<kbd>U</kbd></div><div>Сообщение<kbd>M</kbd></div><hr><div class="badc">Кикнуть…</div><div class="badc">Бан…</div></div></div>
     </div>
     <div class="col">
-     <div class="card feed" style="flex:1"><h3>Журнал <span>все · бой · сюжет · пульт</span></h3>
+     <div class="card feed" style="flex:1"><h3>Журнал <span>все · бой · сюжет · админка</span></h3>
       <div class="row"><span class="t">21:52</span><div class="grow">Маша упала у Горы Мусора</div></div>
       <div class="row"><span class="t">21:51</span><div class="grow warnc">Началось событие «Стая гулей»</div></div>
-      <div class="row"><span class="t">21:50</span><div class="grow">Пульт (ПК хоста): выдал Васе стимулятор ×3</div></div>
+      <div class="row"><span class="t">21:50</span><div class="grow">Админка (ПК хоста): выдала Васе стимулятор ×3</div></div>
       <div class="row"><span class="t">21:49</span><div class="grow">Вася получил 7-й уровень</div></div>
       <div class="row"><span class="t">21:48</span><div class="grow mut">Сохранено автоматически</div></div>
       <div class="row"><span class="t">21:46</span><div class="grow">Лёха: связь потеряна</div></div>
@@ -724,7 +724,7 @@ kbd { font: 10.5px var(--m); color: var(--mut); border: 1px solid var(--a22); pa
 <!-- 23 ПК: мир и сохранения -->
 <figure class="fw"><div class="desk">
  <div class="lay">
-  <div class="side"><div class="brand">Пульт хоста<small>DUST BUDDIES · комната 4821</small></div><a><b>◉</b>Обзор<kbd>G O</kbd></a><a><b>☺</b>Игроки<kbd>G P</kbd></a><a><b>⌖</b>Карта<kbd>G M</kbd></a><a class="on"><b>☢</b>Мир и сохранения<kbd>G W</kbd></a><a><b>✎</b>Сюжет и флаги</a><a><b>≡</b>Журнал<kbd>G J</kbd></a><a><b>›_</b>Логи</a><div class="sp"></div><a><b>⚙</b>Настройки</a><div class="foot">Телефон Владислава, ПК хоста · владелец<br>Ctrl+K — поиск и команды · ? — все клавиши</div></div>
+  <div class="side"><div class="brand">Админка<small>DUST BUDDIES · комната 4821</small></div><a><b>◉</b>Обзор<kbd>G O</kbd></a><a><b>☺</b>Игроки<kbd>G P</kbd></a><a><b>⌖</b>Карта<kbd>G M</kbd></a><a class="on"><b>☢</b>Мир и сохранения<kbd>G W</kbd></a><a><b>✎</b>Сюжет и флаги</a><a><b>≡</b>Журнал<kbd>G J</kbd></a><a><b>›_</b>Логи</a><div class="sp"></div><a><b>⚙</b>Настройки</a><div class="foot">Телефон Владислава, ПК хоста · владелец<br>Ctrl+K — поиск и команды · ? — все клавиши</div></div>
   <div class="main">
    <div class="hdr"><div class="t">Мир и сохранения<small>saves/ · 12 снимков · 41 МБ из 500</small></div><div class="grow"></div><span class="live"><i></i>в эфире</span><div class="btn sm">Снимок</div><div class="btn sm pri">Сохранить</div></div>
    <div class="cols" style="grid-template-columns: 1fr 420px">
@@ -766,7 +766,7 @@ kbd { font: 10.5px var(--m); color: var(--mut); border: 1px solid var(--a22); pa
 <!-- 24 ПК: выдать предметы -->
 <figure class="fw"><div class="desk">
  <div class="lay">
-  <div class="side"><div class="brand">Пульт хоста<small>DUST BUDDIES · комната 4821</small></div><a><b>◉</b>Обзор<kbd>G O</kbd></a><a class="on"><b>☺</b>Игроки<kbd>G P</kbd></a><a><b>⌖</b>Карта<kbd>G M</kbd></a><a><b>☢</b>Мир и сохранения<kbd>G W</kbd></a><a><b>✎</b>Сюжет и флаги</a><a><b>≡</b>Журнал<kbd>G J</kbd></a><a><b>›_</b>Логи</a><div class="sp"></div><a><b>⚙</b>Настройки</a><div class="foot">Телефон Владислава, ПК хоста · владелец<br>Ctrl+K — поиск и команды · ? — все клавиши</div></div>
+  <div class="side"><div class="brand">Админка<small>DUST BUDDIES · комната 4821</small></div><a><b>◉</b>Обзор<kbd>G O</kbd></a><a class="on"><b>☺</b>Игроки<kbd>G P</kbd></a><a><b>⌖</b>Карта<kbd>G M</kbd></a><a><b>☢</b>Мир и сохранения<kbd>G W</kbd></a><a><b>✎</b>Сюжет и флаги</a><a><b>≡</b>Журнал<kbd>G J</kbd></a><a><b>›_</b>Логи</a><div class="sp"></div><a><b>⚙</b>Настройки</a><div class="foot">Телефон Владислава, ПК хоста · владелец<br>Ctrl+K — поиск и команды · ? — все клавиши</div></div>
   <div class="main">
    <div class="hdr"><div class="t">Игроки<small>3 в игре</small></div><div class="grow"></div><span class="live"><i></i>в эфире</span></div>
    <div class="cols" style="grid-template-columns: 1fr"><div class="col"><table class="tbl">
