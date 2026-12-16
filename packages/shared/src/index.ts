@@ -36,9 +36,11 @@ export { RUST_ROOMS, RUST_BEDS, RUST_BOXES, RUST_DOOR, rustDoorAt, type RustRoom
 export * from './vaults/v156.ts';
 export * from './vaults/v189.ts';
 export * from './vaults/v163.ts';
+export * from './vaults/v174.ts';
 export * from './legends/volna.ts';
 export * from './legends/townlife.ts';
 export * from './keymap.ts';
 export * from './ground.ts';
 export * from './terrain.ts';   // последним: рельеф обходит всё, что построено выше
 export * from './chapter2goal.ts';
+export * from './legends/halls.ts';

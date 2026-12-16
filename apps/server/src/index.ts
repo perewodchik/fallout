@@ -22,7 +22,16 @@ const app = transport.getExpressApp();
 serveVoice(app);
 if (existsSync(dist)) app.use(express.static(dist));
 else app.get('/', (_req, res) => { res.type('text').send('Клиент не собран: выполните npm run build (или npm run dev для разработки).'); });
-app.get('/api/info', (req, res) => { res.set('Access-Control-Allow-Origin', '*'); const hero = typeof req.query.hero === 'string' ? req.query.hero.slice(0, 64) : undefined; res.json({ urls: WorldRoom.urls, code: WorldRoom.code, ...WorldRoom.info(hero) }); });
+/** Страница открыта на том же ПК, где сервер */
+const isHost = (req: { socket: { remoteAddress?: string } }) => { const ip = (req.socket.remoteAddress ?? '').replace(/^::ffff:/, ''); return ip === '::1' || ip.startsWith('127.') || ips.includes(ip); };
+app.get('/api/info', (req, res) => { res.set('Access-Control-Allow-Origin', '*'); const hero = typeof req.query.hero === 'string' ? req.query.hero.slice(0, 64) : undefined; res.json({ urls: WorldRoom.urls, code: WorldRoom.code, ...WorldRoom.info(hero), host: isHost(req) }); });
+// «Начать заново»: только со страницы самой игры (чужой сайт в соседней вкладке сюда не достучится); мир сбрасывает лишь хозяин ПК, гость — своего жителя
+app.post('/api/restart', express.json({ type: () => true, limit: '2kb' }), async (req, res) => {
+  const origin = String(req.headers.origin ?? ''); let same = false; try { same = new URL(origin).hostname === new URL(`http://${req.headers.host}`).hostname; } catch { /* нет или кривой адрес страницы */ }
+  if (!same) { res.status(403).json({ error: 'Чужая страница' }); return; }
+  res.set('Access-Control-Allow-Origin', origin); const hero = req.body?.hero; if (typeof hero !== 'string') { res.status(400).json({ error: 'Не указан житель' }); return; }
+  res.json({ error: await WorldRoom.startOver(hero.slice(0, 64), isHost(req)) });
+});
 
 // какую сборку страницы раздаём: вкладку, открытую до обновления, в мир не пускаем (другая карта и правила — застревания и выстрелы мимо)
 if (existsSync(dist)) WorldRoom.build = /assets\/(index-[\w-]+)\.js/.exec(readFileSync(`${dist}/index.html`, 'utf8'))?.[1] ?? '';

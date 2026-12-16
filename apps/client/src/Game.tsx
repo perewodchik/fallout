@@ -37,6 +37,7 @@ import { getSlots } from './slots';
 import { Soundscape } from './Soundscape';
 import { Cars, boarding, nearCar, riding, updateCarPoses, type Step } from './cars';
 import { mirrorUI, Mirrors } from './Mirror';
+import { nearby } from './cull';
 import { LevelLights, Warmup, useLamps, outdoors } from './lights';
 import { prefs } from './settings';
 
@@ -183,7 +184,7 @@ function LocalPlayer() {
   const g = useRef<THREE.Group>(null!);
   const usedClicks = useRef(0), queued = useRef(-9), recoil = useRef(0), wasReloading = useRef(false);
   const motion = useRef<Motion>({ anim: 'idle', speed: 0, facing: look.yaw + Math.PI, fp: localStorage.getItem('db.view') === 'fp', state: PS.Ok, aim: false });
-  const lastLook = useRef(0), lookIdle = useRef(9), gazeAt = useRef(new THREE.Vector3()), camDist = useRef(3.6), zoom = useRef(0), nextShot = useRef(0), lastShot = useRef(-9), bloom = useRef(0);
+  const lastLook = useRef(0), lookIdle = useRef(9), gazeAt = useRef(new THREE.Vector3()), camDist = useRef(3.6), camTurn = useRef(0), camSide = useRef(0.62), camBack = useRef(3.1), camFull = useRef(3.1), zoom = useRef(0), nextShot = useRef(0), lastShot = useRef(-9), bloom = useRef(0);
   const { camera, scene } = useThree();
   const roster = useRoster();
   const me = roster.get(net.room?.sessionId);
@@ -337,11 +338,12 @@ function LocalPlayer() {
       const level = scene.getObjectByName('level');
       const free = (d: THREE.Vector3, far: number) => {   // дым, свет и таблички камеру не держат
         if (!level) return far; ray.set(pivot, d); ray.far = far + 0.25;
-        const hit = ray.intersectObject(level, true).find(h => !((h.object as THREE.Mesh).material as THREE.Material)?.transparent); return hit ? Math.max(0, hit.distance - 0.25) : far;
+        const hit = (nearby.length ? ray.intersectObjects(nearby, true) : ray.intersectObject(level, true)).find(h => !((h.object as THREE.Mesh).material as THREE.Material)?.transparent); return hit ? Math.max(0, hit.distance - 0.25) : far;
       };
-      const side = dir.set(1, 0, 0).applyEuler(camera.rotation); pivot.addScaledVector(side, drv ? 0 : free(side, 0.62));
+      const side = dir.set(1, 0, 0).applyEuler(camera.rotation); camTurn.current ^= 1; if (camTurn.current) camSide.current = free(side, 0.62); pivot.addScaledVector(side, drv ? 0 : camSide.current);   // лучи по очереди: плечо и спина через кадр
       const back = dir.set(0, 0.12 - 0.06 * zoom.current, 1).applyEuler(camera.rotation).normalize();
-      const want = Math.max(0.45, free(back, drv ? 6.2 : car ? 4.2 - 2.4 * zoom.current : 3.1 - 1.7 * zoom.current));
+      const full = drv ? 6.2 : car ? 4.2 - 2.4 * zoom.current : 3.1 - 1.7 * zoom.current; if (!camTurn.current) { camBack.current = free(back, full); camFull.current = full; }
+      const want = Math.max(0.45, camBack.current >= camFull.current ? full : Math.min(full, camBack.current));
       camDist.current = want < camDist.current ? want : THREE.MathUtils.lerp(camDist.current, want, 1 - Math.exp(-dt * 6));
       camera.position.copy(pivot).addScaledVector(back, camDist.current);
       // прижаты к стене — камере нет места: временно смотрим из глаз, с руками в кадре (запас 0.85/1.25, чтобы не мигало)

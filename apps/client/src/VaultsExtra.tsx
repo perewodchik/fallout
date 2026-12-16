@@ -616,7 +616,7 @@ export function VaultsHud({ state, onCmd }: { state?: MsgVaults | null; onCmd?: 
         <div className="hackwrap">
           <div className="legbox" style={crtBoxStyle}>
             <div className="leghead" style={{ borderColor: theme.crtColor, color: theme.crtColor }}>
-              <b>УБЕЖИЩЕ 174 · КАРАНТИННЫЙ ШЛЮЗ И ФИЛЬТР-СЕРДЦЕ</b>
+              <b>УБЕЖИЩЕ 174 · КАРАНТИННЫЙ ШЛЮЗ</b>
               <span>ТАБЛО: {v.flags.v174_open ? 'ЧИСТО (0 ДНЕЙ)' : `ОСТАЛОСЬ ${a.daysLeft} ДН.`}</span>
             </div>
             <div className="legbody" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -632,23 +632,7 @@ export function VaultsHud({ state, onCmd }: { state?: MsgVaults | null; onCmd?: 
                   </div>
                 ))}
               </div>
-              <div style={{ border: `1px solid ${theme.crtColor}44`, padding: 10 }}>
-                <div style={{ fontWeight: 700 }}>ВОДООЧИСТКА «ФИЛЬТР-СЕРДЦЕ» (КООП-РЕМОНТ: {a.filterBlocksDone}/{a.filterBlocksTotal})</div>
-                <p className="legsub">Один держит вентиль давления, второй меняет блоки (в соло — доступно напрямую).</p>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  <button className="pbtn" onClick={() => cmd({ do: 'v174_filter_valve', hold: !a.filterValveHolder })}>
-                    {a.filterValveHolder ? 'Отпустить вентиль' : '[ДЕРЖАТЬ ВЕНТИЛЬ]'}
-                  </button>
-                  <button className="pbtn" onClick={() => cmd({ do: 'v174_filter_block' })}>ЗАМЕНИТЬ БЛОК ФИЛЬТРА</button>
-                </div>
-              </div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <button className="pbtn" onClick={() => cmd({ do: 'v174_day_of_count', approach: 'calm' })}>ДЕНЬ СЧЁТА: МИРНО ОТКРЫТЬ</button>
-                <button className="pbtn" onClick={() => cmd({ do: 'v174_day_of_count', approach: 'scare' })}>ВЫСТРЕЛ В ВОЗДУХ (+365 ДН.)</button>
-                <button className="pbtn" onClick={() => cmd({ do: 'v174_deck_d', outcome: 'truth' })}>ЯРУС Д: ПРАВДА (ВАРЯ)</button>
-                <button className="pbtn" onClick={() => cmd({ do: 'v174_deck_d', outcome: 'silent' })}>ЯРУС Д: ПРОМОЛЧАТЬ</button>
-                <button className="pbtn" onClick={() => cmd({ do: 'v174_deck_d', outcome: 'blackmail' })}>ЯРУС Д: ШАНТАЖ</button>
-              </div>
+              <p className="lead">{a.airlockCleared ? 'Допуск получен. Закройте окно и нажмите E у гермодвери: она пустит внутрь.' : 'Пара за парой: вдвоём встаньте в обе кабины, одному хватит любой. Если фон выше 50 рад, включите ледяной душ и зайдите ещё раз.'}</p>
             </div>
             {v.note && <div className="legnote">{v.note}</div>}
             <div className="legfoot">
@@ -809,7 +793,7 @@ export function VaultsHud({ state, onCmd }: { state?: MsgVaults | null; onCmd?: 
   const containers = VAULT_CONTAINERS.filter(c => c.vault === vid);
   const quests = VAULT_QUESTS.filter(q => q.vault === vid);
 
-  const st = (id: string) => v.quests[id]?.status, now = quests.find(q => st(q.id) === 'active') ?? quests.find(q => st(q.id) !== 'done'), later = quests.filter(q => q !== now), inWorld = vid !== '174';
+  const st = (id: string) => v.quests[id]?.status, now = quests.find(q => st(q.id) === 'active') ?? quests.find(q => st(q.id) !== 'done'), later = quests.filter(q => q !== now), inWorld = true;
   // замки и ящики — один список: что это, что нужно, чтобы открыть, и готово ли
   const things = inWorld ? [] : [
     ...terms.map(t => ({ id: t.id, name: t.name, need: `нужен пароль или Наука ${t.scienceReq}`, done: v.unlockedTerminals.includes(t.id), verb: v.unlockedTerminals.includes(t.id) ? 'Читать' : 'Включить', go: () => cmd({ do: 'open_terminal', id: t.id }) })),
@@ -817,6 +801,7 @@ export function VaultsHud({ state, onCmd }: { state?: MsgVaults | null; onCmd?: 
     ...containers.map(c => ({ id: c.id, name: c.name, need: `${c.kind === 'stash' ? `тайник: нужно ВОС ${c.perReq}` : 'не заперт'}${c.owner ? ` · хозяин: ${c.owner}` : ''}`, done: v.lootedContainers.includes(c.id), verb: 'Обыскать', go: () => cmd({ do: 'loot_container', id: c.id }) })),
   ];
   const lead = vid === '156' ? `Домофон шипит: «Убежище закрыто. Поверхность заражена. Расходитесь». ${v.flags.v156_found ? 'Люк в овраге за деревней ведёт в трубу под убежищем.' : 'Говорят, у Митрича в Сухом Ключе есть что рассказать про овраг.'}`
+    : vid === '174' ? (v.flags.v174_open ? 'Табло мигает «ЧИСТО». Пройдите кабины, и дверь впустит.' : v.flags.v174_hodok !== 'missing' ? 'Решётка шипит голосом доктора Сыча: «Пара за парой, в кабины. Потом поговорим».' : `Табло над дверью: ${v.v174.daysLeft} дн. Решётка шипит: «Счёт не окончен. Никого не впускаем». На остановке у двери сидит их ходок, Ефим.`)
     : vid === '189' ? 'Ломбард «Чёт-Нечет» у метро: лестница вниз, касса, рамка досмотра. Автомат Судьбы, бега и сейфы — внутри.' : `${entrance.subtitle}. ${entrance.accessNote}`;
 
   return (
@@ -826,7 +811,7 @@ export function VaultsHud({ state, onCmd }: { state?: MsgVaults | null; onCmd?: 
           <div className="leghead"><b>{entrance.title.toUpperCase()}</b><span>для уровня {entrance.minLevel}–{entrance.maxLevel}</span></div>
           <div className="legbody">
             <p className="lead">{lead}</p>
-            {vid === '174' && <button className="pbtn main" onClick={() => cmd({ do: 'open_airlock174' })}>Подойти к шлюзу</button>}
+            {vid === '174' && v.flags.v174_hodok !== 'missing' && <button className="pbtn main" onClick={() => cmd({ do: 'open_airlock174' })}>Подойти к шлюзу</button>}
             {now && <><h4>Что делать сейчас</h4>
               <div className="plainrow"><div><b>{now.title}</b><small>{now.summary}</small>{st(now.id) === 'active' && <small>Шаг {Math.min(now.steps.length, v.quests[now.id].stage)} из {now.steps.length}: {now.steps[Math.max(0, Math.min(now.steps.length, v.quests[now.id].stage) - 1)]}</small>}</div>
                 {(!inWorld || !v.quests[now.id]) && <button className="pbtn" onClick={() => cmd({ do: st(now.id) === 'active' ? 'quest_advance' : 'quest_start', questId: now.id })}>{st(now.id) === 'active' ? 'Шаг сделан' : 'Взяться'}</button>}</div></>}

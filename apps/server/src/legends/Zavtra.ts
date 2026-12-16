@@ -7,12 +7,12 @@ import { isBetween, skillValue } from '@db/shared';
 import {
   CASINOS, CASINO_IDS, CHIP_ITEM_ID, CHIP_RATES, RACERS, SEKACH_NPCS, SPORTLOTO_PRICE,
   addCasinoSuspicion, calcRaceOdds, checkCasinoAccess, createBlackjackShoe, createRng, createSekachGame,
-  emptyCasinoRecord, makeGameSeed, playDice, playRoulette, ROULETTE_BET_KINDS, playSlots, playSportloto, recordCasinoResult,
+  emptyCasinoRecord, makeGameSeed, playDice, playRouletteTable, cleanRouletteBets, ROULETTE_SPIN_SEC, playSlots, playSportloto, recordCasinoResult,
   resetDailyIfNeeded, settleRaceBet, shoeNeedsReshuffle, shoeTrueCount, simulateRace, startBlackjackRound,
   stepBlackjackRound, stepSekachGame,
   type BlackjackAction, type BlackjackRound, type BlackjackShoe, type CasinoGameId, type CasinoId,
   type DiceBetKind, type DuetSignal21, type PlayerCasinoRecord, type RaceBetKind, type RaceEntryOdds,
-  type RaceSabotage, type RaceSimulation, type RouletteBet, type SeedLogEntry, type SekachAction,
+  type RaceSabotage, type RaceSimulation, type SeedLogEntry, type SekachAction,
   type SekachState,
 } from '../../../../packages/shared/src/legends/casino.ts';
 import {
@@ -94,6 +94,8 @@ export class ZavtraController {
   private sekachTables = new Map<string, SekachState>();
   private seedLog: SeedLogEntry[] = [];
   private lastRoulette = new Map<string, MsgZavtraView['lastRoulette']>();
+  /** Колесо ещё крутится: выплата и слова крупье — когда шарик ляжет */
+  private spins = new Map<string, { left: number; pay: () => void }>();
   private lastSlots = new Map<string, MsgZavtraView['lastSlots']>();
   private lastDice = new Map<string, MsgZavtraView['lastDice']>();
   private lastSportloto = new Map<string, MsgZavtraView['lastSportloto']>();
@@ -298,6 +300,7 @@ export class ZavtraController {
   // ——— ТИК СЕРВЕРА: ЗАБЕГИ, РАСПИСАНИЕ, СОБЫТИЯ, ПРОЦЕНТЫ, БУНТ ———
 
   update(dt: number) {
+    for (const [id, q] of this.spins) if ((q.left -= dt) <= 0) { this.settle(id); this.broadcastView(); this.room.saveAll(); }
     // 1. Блэкаут от сбоя «Солнца-1»
     if (this.blackoutLeftSec > 0) {
       this.blackoutLeftSec = Math.max(0, this.blackoutLeftSec - dt);
@@ -502,20 +505,16 @@ export class ZavtraController {
     if (!access.ok) { this.deny(p, access.reason!); return; }
 
     const def = CASINOS[casino];
-    const amount = Math.max(def.minBet, Math.min(def.maxBet, Math.floor(Number(msg.amount) || def.minBet)));
+    if (this.spins.has(p.id)) { this.deny(p, 'Ставок больше нет: колесо ещё крутится.'); return; }
+    const bets = cleanRouletteBets(msg.bets), amount = bets.reduce((n, b) => n + b.amount, 0);
+    if (!bets.length) { this.deny(p, 'Положите фишку на сукно.'); return; }
+    if (amount < def.minBet || amount > def.maxBet) { this.deny(p, `За этим столом ставят от ${def.minBet} до ${def.maxBet} жетонов.`); return; }
     if (!this.takeChipsOrCredit(p, casino, amount, !!msg.credit)) return;
-
-    const bet: RouletteBet = {
-      kind: ROULETTE_BET_KINDS.includes(msg.kind) ? msg.kind : 'red',
-      amount,
-      target: typeof msg.target === 'number' ? msg.target : undefined,
-      target2: typeof msg.target2 === 'number' ? msg.target2 : undefined,
-    };
 
     const seed = this.nextSeed(`roulette_${casino}_${p.id}`);
     const magnetExposed = !!this.leg.get('wheel_rigged_exposed');
     const cheatMode = String(msg.cheat ?? '');
-    const res = playRoulette(bet, seed, {
+    const res = playRouletteTable(bets, seed, {
       houseMagnetActive: def.hasMagnet && !magnetExposed,
       playerMagnetHijack: cheatMode === 'magnet' && skillValue(p.profile, 'Наука') >= 50,
       postBet: cheatMode === 'postbet' && skillValue(p.profile, 'Проворство') >= 40,
@@ -525,27 +524,33 @@ export class ZavtraController {
       sleight: skillValue(p.profile, 'Проворство'),
     });
 
-    if (res.payout > 0) this.giveChips(p, res.payout, def.name);
-    if (res.suspicionDelta > 0 || res.caughtCheating) {
-      const s = addCasinoSuspicion(casino, rec, res.suspicionDelta, this.room.worldDay, res.caughtCheating);
-      if (s.caught && s.message) this.say(def.ownerName, s.message);
-    }
-    const lim = recordCasinoResult(casino, rec, res.net, this.room.worldDay);
-    if (lim.hitLimit && lim.message) this.say(def.ownerName, lim.message);
-    if (res.zeroRitual && casino === 'cosmos') {
-      this.leg.set('scarlett_zero_ritual', true);
-      this.say('Скарлетт «Сияние»', '«Всё на зеро» — и выпало зеро?! Смело. Прошу за мой личный стол «Секача».');
-    }
+    this.spins.set(p.id, { left: ROULETTE_SPIN_SEC, pay: () => {
+      if (res.payout > 0) this.giveChips(p, res.payout, def.name);
+      if (res.suspicionDelta > 0 || res.caughtCheating) {
+        const s = addCasinoSuspicion(casino, rec, res.suspicionDelta, this.room.worldDay, res.caughtCheating);
+        if (s.caught && s.message) this.say(def.ownerName, s.message);
+      }
+      const lim = recordCasinoResult(casino, rec, res.net, this.room.worldDay);
+      if (lim.hitLimit && lim.message) this.say(def.ownerName, lim.message);
+      if (res.zeroRitual && casino === 'cosmos') {
+        this.leg.set('scarlett_zero_ritual', true);
+        this.say('Скарлетт «Сияние»', '«Всё на зеро» — и выпало зеро?! Смело. Прошу за мой личный стол «Секача».');
+      }
+    } });
 
     this.lastRoulette.set(p.id, {
       number: res.number, color: res.color, payout: res.payout, net: res.net,
       seed: res.seed, note: res.note, zeroRitual: res.zeroRitual,
+      spin: (this.lastRoulette.get(p.id)?.spin ?? 0) + 1, bets: res.bets, total: amount, left: 0, history: [...(this.lastRoulette.get(p.id)?.history ?? []), res.number].slice(-12),
     });
     this.pushSeedLog({
       casino, game: 'roulette', seed: res.seed, playerId: p.id, playerName: p.name,
       bet: amount, payout: res.payout, summary: `Рулетка: ${res.number} (${res.color})`, cheated: cheatMode || undefined,
     });
   }
+
+  /** Шарик лёг (или игрок уходит): отдать выигрыш */
+  settle(id: string) { const q = this.spins.get(id); if (!q) return; this.spins.delete(id); q.pay(); }
 
   // ——— 2. ОЧКО (21) С ПОДСЧЁТОМ КАРТ В ДУЭТЕ ———
 
@@ -1602,7 +1607,7 @@ export class ZavtraController {
       slotJackpot: this.slotJackpot,
       slotHackedSpins: this.slotHackedSpins,
       casinoRecords: recSummary,
-      lastRoulette: this.lastRoulette.get(playerId) ?? null,
+      lastRoulette: ((r) => r ? { ...r, left: Math.max(0, this.spins.get(playerId)?.left ?? 0) } : null)(this.lastRoulette.get(playerId)),
       lastSlots: this.lastSlots.get(playerId) ?? null,
       lastDice: this.lastDice.get(playerId) ?? null,
       lastSportloto: this.lastSportloto.get(playerId) ?? null,

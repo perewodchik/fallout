@@ -1,7 +1,7 @@
 // Места пустоши (M6.5): кражи и розыск в поселениях, карманы, замки, клетки на Колесе, колодец желаний, задания старост,
 // торговый обоз на дороге. Данные — packages/shared/src/places.ts; документы — docs/systems/crime.md, docs/locations/*.md
 import { ENEMIES, ES, PS, DWELLERS, TOWNS, POCKETS, PLACE_DIALOGS, PLACE_WILD, WHEEL_GROUPS, SHOPS, CONVOY_PACK, WITNESS, ITEMS, INTERACT, wantedFlag, pocketChance, dwellerOf, levelAt,
-  dwellerPosAt, IZDELIE_BELL_WINDOW, IZDELIE_SCHEDULES, V156_SCHEDULES, V189_SCHEDULES, V163_DWELLERS, isBetween,
+  dwellerPosAt, IZDELIE_BELL_WINDOW, IZDELIE_SCHEDULES, V156_SCHEDULES, V189_SCHEDULES, V163_DWELLERS, v174Start, V174_SCHEDULES, isBetween,
   type Town, type Interactable, type Container } from '@db/shared';
 import type { WorldRoom, Player, Enemy } from './WorldRoom.ts';
 import type { Mission } from './Mission.ts';
@@ -265,6 +265,7 @@ export class Towns {
   startNode(npc: string): string | undefined {
     const tree = PLACE_DIALOGS[npc]; if (!tree) return undefined;
     const dream = this.room.vaults.dream.startNode(npc); if (dream) return dream;   // сон Убежища 163
+    if (npc.startsWith('v174_')) { this.room.vaults.count.mirror(); return v174Start(npc, this.m.flags) ?? 'start'; }   // Убежище 174
     if (npc === 'leonya') return this.volna.startNode();
     const f = this.m.flags, town = (Object.keys(TOWNS) as Town[]).find(t => TOWNS[t].elder === npc);
     if (town && f[wantedFlag(town)] && tree.wanted) return 'wanted';
@@ -278,6 +279,7 @@ export class Towns {
     if (end.startsWith('volna_')) { this.volna.dialogEnd(end); return; }
     if (end.startsWith('v156_')) { r.vaults.v156DialogEnd(end, sp); return; }   // Убежище 156: исходы разговоров и совета
     if (end.startsWith('v189_')) { r.vaults.v189DialogEnd(end, sp); return; }   // Убежище 189: исходы разговоров, собрание у Автомата
+    if (end.startsWith('v174_')) { r.vaults.count.dialogEnd(end, sp); return; }   // Убежище 174: ходок, День Счёта, ярус «Д»
     if (end.startsWith('v163_')) { r.vaults.dream.dialogEnd(end); return; }   // Убежище 163: сон
     switch (end) {
       case 'fine': { const t = (Object.keys(TOWNS) as Town[]).find(t => TOWNS[t].elder === npc); if (t) this.clearWanted(t); r.giveXp(10, 'Уладили дело со старостой'); return; }
@@ -360,16 +362,18 @@ export class Towns {
     }
   }
 
+  /** Жители с распорядком и их точки: ищем один раз, двигаем три раза в секунду */
+  private walkT = 0;
+  private walkers = [...Object.keys(IZDELIE_SCHEDULES), ...Object.keys(V156_SCHEDULES), ...Object.keys(V189_SCHEDULES), ...V163_IDS, ...Object.keys(V174_SCHEDULES)].flatMap(id => { const d = DWELLERS.find(x => x.id === id); return d ? [{ d, talk: INTERACT.find(i => i.id === `talk_${id}`), pock: INTERACT.find(i => i.id === `pocket_${id}`) }] : []; });
   update() {
     this.volna.update();
     const r = this.room, ps = [...r.players.values()].filter(p => p.state === PS.Ok && levelAt(p.s.x) === 4);
     // Сдвигаем точки взаимодействия жителей с распорядком (Изделие) по часам долины
-    for (const id of [...Object.keys(IZDELIE_SCHEDULES), ...Object.keys(V156_SCHEDULES), ...Object.keys(V189_SCHEDULES), ...V163_IDS]) {
-      const d = DWELLERS.find(x => x.id === id); if (!d) continue;
+    if (--this.walkT < 0) { this.walkT = 9; for (const { d, talk, pock } of this.walkers) {
       const pos = dwellerPosAt(d, r.worldTime);
-      const talk = INTERACT.find(i => i.id === `talk_${id}`); if (talk) { talk.x = pos.x; talk.z = pos.z; }
-      const pock = INTERACT.find(i => i.id === `pocket_${id}`); if (pock) { pock.x = pos.x - Math.sin(pos.yaw); pock.z = pos.z - Math.cos(pos.yaw); }
-    }
+      if (talk) { talk.x = pos.x; talk.z = pos.z; }
+      if (pock) { pock.x = pos.x - Math.sin(pos.yaw); pock.z = pos.z - Math.cos(pos.yaw); }
+    } }
     const nearest = (x: number, z: number) => Math.min(Infinity, ...ps.map(p => Math.hypot(p.s.x - x, p.s.z - z)));
     // ополчение: никого рядом — назад на пост; розыск снят — снова мирные
     for (const e of r.enemies) {

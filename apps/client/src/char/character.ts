@@ -1,5 +1,6 @@
 // Персонаж игры: CC0 тело Quaternius + процедурный комбинезон в шейдере (по позициям вершин в позе привязки),
 // причёски на общем скелете, анимации из Universal Animation Library. Перенесено из макета mockups/js/character.js.
+import { bodyOf } from '../cull';
 import * as THREE from 'three';
 import { armRig, FOREND } from './arms';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -384,6 +385,7 @@ export async function createCharacter(o: CharOpts) {
   let rag: Ragdoll | null = null;
   let strike: Layer | null = null, react: Layer | null = null, stance: Layer | null = null, stanceName = '', legsFree = 0, moving = false;
   const lq = new THREE.Quaternion(), lv = new THREE.Vector3(), pClip = new THREE.Quaternion();
+  let odd = false, owed = 0;
   const applyLayer = (L: Layer, legs: number) => {
     const w = L.w * L.max, lw = w * legs; if (w < 0.001) return;
     const t = Math.min(L.t, L.to); let has = false;
@@ -525,6 +527,7 @@ export async function createCharacter(o: CharOpts) {
     /** Ноги: идёт ли персонаж и куда относительно взгляда (рад); p — наклон корпуса за прицелом */
     gait(isMoving: boolean, yaw = 0, p = 0) { moving = isMoving; legsWant = yaw; pitchWant = p; },
     update(dt: number) {
+      const b = bodyOf(root); if (!rag && (b.unseen || (b.distant && (odd = !odd)))) { owed = Math.min(0.5, owed + dt); return; } dt += owed; owed = 0;   // не виден или далеко
       face.update(dt); if (rag) { rag.update(dt); return; }   // микшер не трогает кость, если клип замер, — поэтому добавки снимаем до него, иначе они копятся и тело заваливается
       for (const [b, q] of posed) b.quaternion.copy(q); pelvis.position.copy(pelvisPos);
       mixer.update(dt); for (const [b, q] of posed) q.copy(b.quaternion); pelvisPos.copy(pelvis.position);

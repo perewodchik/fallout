@@ -384,6 +384,8 @@ export interface RouletteResult {
   number: number;
   color: 'green' | 'red' | 'black';
   bet: RouletteBet;
+  /** Все фишки на сукне (поздняя ставка могла передвинуть последнюю) */
+  bets: RouletteBet[];
   won: boolean;
   /** Полная выплата (включая возврат ставки) */
   payout: number;
@@ -424,7 +426,29 @@ export function rouletteBetMatches(bet: RouletteBet, n: number): { win: boolean;
   }
 }
 
-export function playRoulette(bet: RouletteBet, seed: number, cheat: RouletteCheatOpts = {}): RouletteResult {
+/** Сколько секунд крутится колесо: сервер платит, когда шарик лёг; столько же длится показ в окне */
+export const ROULETTE_SPIN_SEC = 8;
+/** Фишки со стола, присланные игроком: только существующие клетки, соседние числа для «сплита», не больше 40 стопок */
+export function cleanRouletteBets(raw: unknown): RouletteBet[] {
+  const out: RouletteBet[] = [], int = (v: unknown, a: number, b: number) => typeof v === 'number' && Number.isInteger(v) && v >= a && v <= b;
+  for (const b of Array.isArray(raw) ? raw.slice(0, 40) : []) {
+    const kind = b?.kind as RouletteBetKind, amount = Math.floor(Number(b?.amount)), t = b?.target, t2 = b?.target2;
+    if (!ROULETTE_BET_KINDS.includes(kind) || !(amount >= 1 && amount <= 100000)) continue;
+    if (kind === 'straight') { if (int(t, 0, 36)) out.push({ kind, amount, target: t }); }
+    else if (kind === 'dozen' || kind === 'column') { if (int(t, 1, 3)) out.push({ kind, amount, target: t }); }
+    else if (kind === 'split') { if (int(t, 0, 36) && int(t2, 1, 36) && (t === 0 ? t2 <= 3 : t2 === t + 3 || t2 === t + 1 && t % 3 > 0)) out.push({ kind, amount, target: t, target2: t2 }); }
+    else out.push({ kind, amount });
+  }
+  return out;
+}
+/** Сколько стол отдаст за все фишки, если выпадет n (вместе со ставками) */
+export const rouletteReturn = (bets: readonly RouletteBet[], n: number) => bets.reduce((sum, b) => { const r = rouletteBetMatches(b, n); return sum + (r.win ? b.amount * (r.multiplier + 1) : 0); }, 0);
+
+export const playRoulette = (bet: RouletteBet, seed: number, cheat: RouletteCheatOpts = {}): RouletteResult => playRouletteTable([bet], seed, cheat);
+/** Вращение для любого набора фишек. «Выиграл» — стол отдаёт больше, чем на нём лежит */
+export function playRouletteTable(table: readonly RouletteBet[], seed: number, cheat: RouletteCheatOpts = {}): RouletteResult {
+  let bets = [...table];
+  const total = bets.reduce((a, b) => a + b.amount, 0), good = (n: number) => rouletteReturn(bets, n) > total;
   const rng = createRng(seed);
   let num = rng.int(0, 36);
   let magnetTriggered = false;
@@ -435,14 +459,13 @@ export function playRoulette(bet: RouletteBet, seed: number, cheat: RouletteChea
   const sleight = cheat.sleight ?? 30;
 
   // 1. Магнит «Колеса фортуны» (включается только при крупной ставке >= 50)
-  if (cheat.houseMagnetActive && !cheat.playerMagnetHijack && bet.amount >= 50) {
-    const initial = rouletteBetMatches(bet, num);
-    if (initial.win && rng.next() < 0.72) {
+  if (cheat.houseMagnetActive && !cheat.playerMagnetHijack && total >= 50) {
+    if (good(num) && rng.next() < 0.72) {
       // Перетягивает шар на соседний проигрышный сектор
       const idx = ROULETTE_WHEEL_ORDER.indexOf(num as any);
       for (let step = 1; step <= 4; step++) {
         const cand = ROULETTE_WHEEL_ORDER[(idx + step) % ROULETTE_WHEEL_ORDER.length];
-        if (!rouletteBetMatches(bet, cand).win) {
+        if (!good(cand)) {
           num = cand;
           magnetTriggered = true;
           notes.push('Шар странно дёрнулся на ободе (магнит под столом!).');
@@ -460,10 +483,10 @@ export function playRoulette(bet: RouletteBet, seed: number, cheat: RouletteChea
     if (rng.next() < detectChance) {
       caughtCheating = true;
       notes.push('Крупье заметил перехват магнита!');
-    } else if (!rouletteBetMatches(bet, num).win) {
+    } else if (!good(num)) {
       // Ищем ближайший выигрышный сектор
       for (const cand of ROULETTE_WHEEL_ORDER) {
-        if (rouletteBetMatches(bet, cand).win) {
+        if (good(cand)) {
           num = cand;
           notes.push('Перехваченный магнит притянул шар прямо в ваш сектор!');
           break;
@@ -477,9 +500,9 @@ export function playRoulette(bet: RouletteBet, seed: number, cheat: RouletteChea
     const idx = ROULETTE_WHEEL_ORDER.indexOf(num as any);
     const left = ROULETTE_WHEEL_ORDER[(idx + ROULETTE_WHEEL_ORDER.length - 1) % ROULETTE_WHEEL_ORDER.length];
     const right = ROULETTE_WHEEL_ORDER[(idx + 1) % ROULETTE_WHEEL_ORDER.length];
-    if (!rouletteBetMatches(bet, num).win) {
-      if (rouletteBetMatches(bet, left).win) { num = left; notes.push('Перстень чуть подтолкнул шар-«Орбиту» влево.'); }
-      else if (rouletteBetMatches(bet, right).win) { num = right; notes.push('Перстень чуть подтолкнул шар-«Орбиту» вправо.'); }
+    if (!good(num)) {
+      if (good(left)) { num = left; notes.push('Перстень чуть подтолкнул шар-«Орбиту» влево.'); }
+      else if (good(right)) { num = right; notes.push('Перстень чуть подтолкнул шар-«Орбиту» вправо.'); }
     }
     suspicionDelta += cheat.partnerDistracting ? 12 : 26;
   }
@@ -489,8 +512,8 @@ export function playRoulette(bet: RouletteBet, seed: number, cheat: RouletteChea
     const passChance = Math.min(0.92, (sleight / 100) + (cheat.partnerDistracting ? 0.35 : -0.2) + luck * 0.015);
     if (rng.next() < passChance) {
       // Пост-ставка подкладывает фишку на выпавшее число (если ставка была одиночной/цветной)
-      if (!rouletteBetMatches(bet, num).win) {
-        bet = { ...bet, kind: 'straight', target: num };
+      if (!good(num)) {
+        bets = [...bets.slice(0, -1), { kind: 'straight', target: num, amount: bets[bets.length - 1].amount }];
       }
       suspicionDelta += cheat.partnerDistracting ? 22 : 48;
       notes.push('Фишка легла на сукно на долю секунды позже гонга.');
@@ -502,25 +525,26 @@ export function playRoulette(bet: RouletteBet, seed: number, cheat: RouletteChea
   }
 
   // Мелкая «ошибка крупье в пользу игрока» от высокой Удачи (не меняет ГСЧ, лишь редкий бонус чаевых при выигрыше)
-  const res = rouletteBetMatches(bet, num);
-  let payout = !caughtCheating && res.win ? bet.amount * (res.multiplier + 1) : 0;
-  if (!caughtCheating && res.win && luck >= 8 && rng.next() < (luck - 7) * 0.03) {
-    const bonus = Math.max(1, Math.round(bet.amount * 0.1));
+  const back = rouletteReturn(bets, num);
+  let payout = caughtCheating ? 0 : back;
+  if (!caughtCheating && back > 0 && luck >= 8 && rng.next() < (luck - 7) * 0.03) {
+    const bonus = Math.max(1, Math.round(total * 0.1));
     payout += bonus;
     notes.push(`Удача! Крупье просчитался в вашу пользу (+${bonus} жетонов).`);
   }
 
-  const zeroRitual = bet.kind === 'zero' && num === 0 && !caughtCheating;
+  const zeroRitual = bets.every(b => b.kind === 'zero') && num === 0 && !caughtCheating;
   if (zeroRitual) notes.push('«ВСЁ НА ЗЕРО!» — зал замер, Скарлетт поднимает бокал.');
 
   return {
     seed,
     number: num,
     color: rouletteColor(num),
-    bet,
+    bet: bets[0],
+    bets,
     won: payout > 0,
     payout,
-    net: payout - bet.amount,
+    net: payout - total,
     zeroRitual,
     magnetTriggered,
     suspicionDelta,

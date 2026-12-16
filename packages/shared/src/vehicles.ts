@@ -3,6 +3,7 @@
 import { WORLD, type Box } from './world.ts';
 import { floorAt } from './building.ts';
 import { roughAt, terrainAt } from './ground.ts';
+import { nearBoxes } from './near.ts';
 import { HOUSES, HOUSE_HALF } from './surface.ts';
 import type { Input } from './movement.ts';
 
@@ -107,7 +108,8 @@ export function carStep(s0: CarState, inp: CarInput, dt: number, d: CarDef, blob
     s.vx -= vn * nx * (1 + 0.2 * soft); s.vz -= vn * nz * (1 + 0.2 * soft); const k = 1 - 0.6 * dt * Math.min(6, -vn); s.vx *= k; s.vz *= k;
     const ox = bx - s.x, oz = bz - s.z; s.yaw += Math.max(-0.05, Math.min(0.05, (oz * nx - ox * nz) * -vn * 0.006));
   };
-  for (let k = 0; k < 3; k++) for (const b of [...CAR_STOP, ...boxes]) {
+  const solid = [...CAR_STOP, ...nearBoxes(boxes, s.x, s.z)];
+  for (let k = 0; k < 3; k++) for (const b of solid) {
     if (s.y >= b.h - 0.05 || b.slab || b.y && s.y + d.h <= b.y || Math.abs(b.x - s.x) > b.w / 2 + d.hl + 0.2 || Math.abs(b.z - s.z) > b.d / 2 + d.hl + 0.2) continue;
     const c = carBlobs(s, d)[k], qx = Math.max(b.x - b.w / 2, Math.min(c.x, b.x + b.w / 2)), qz = Math.max(b.z - b.d / 2, Math.min(c.z, b.z + b.d / 2));
     let nx = c.x - qx, nz = c.z - qz; const dist = Math.hypot(nx, nz); if (dist >= c.r) continue;

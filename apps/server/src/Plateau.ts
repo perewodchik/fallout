@@ -4,6 +4,7 @@
 import { NO_FRISK_PASSES, PLATEAU_CLOSED, TURNSTILE_PASSES, WEAPONS, PLATEAU_X0, PETRUSHKAS, RECRUITER, DIRECTOR_HOURLY, DIRECTOR_OPEN, DIRECTOR_CLOSE, PETRUSHKA_LINES, RECRUITER_LINES, inPlateau, isBetween, type Interactable } from '@db/shared';
 import type { WorldRoom, Player } from './WorldRoom.ts';
 import type { Mission } from './Mission.ts';
+import { Halls } from './Halls.ts';
 
 /** Что лежит в ячейке: стволы и патроны в их магазинах */
 interface Locker { inv: Record<string, number>; mags: Record<string, number> }
@@ -13,7 +14,8 @@ const lockerKey = (p: Player) => `zp_locker_${p.heroId || p.name}`;
 const ALL_PLATEAU: [number, number, number] = [PLATEAU_X0, 100, 520];
 
 export class Plateau {
-  constructor(private m: Mission, private room: WorldRoom) {}
+  readonly halls: Halls;
+  constructor(private m: Mission, private room: WorldRoom) { this.halls = new Halls(room); }
   private hour = -1; private said = 0;
   private quiet = new Map<string, number>();   // кто и когда говорил в последний раз (Петрушки, вербовщик)
 
@@ -21,6 +23,7 @@ export class Plateau {
 
   /** Каждый тик: Директор по репродукторам в начале часа, «Петрушки» ночью, вербовщик днём — только если на плато кто-то есть */
   update() {
+    this.halls.update(this.m.t);
     const ps = [...this.room.players.values()].filter(p => inPlateau(p.s.x));
     const hour = Math.floor(this.room.worldTime / 60) % 24;
     if (hour !== this.hour) {
@@ -50,6 +53,8 @@ export class Plateau {
 
   /** Нажали E у точки плато. true — обработано здесь (дальше Mission не смотрит) */
   use(p: Player, it: Interactable): boolean {
+    if (it.id.startsWith('zh_')) return this.halls.use(p, it);
+    if (it.to && it.id.startsWith('zavtra_p_')) { this.m.travel(p, it); return true; }   // двери залов; остальные zavtra_* открывают окно в Towns
     if (!it.id.startsWith('zp_')) return false;
     if (it.id === 'zp_rail_up' || it.id === 'zp_rail_down') {
       if (!this.room.legends.get('strela_running')) { this.deny(p, it, 'Монорельс стоит: «Стрелу» запускают в Медногорске'); return true; }
@@ -109,7 +114,7 @@ export class Plateau {
 
   /** Сцена перехода дошла до середины: напарник-робот, стоявший рядом, переходит вместе с игроком */
   arrive(p: Player, it: Interactable) {
-    if (!it.id.startsWith('zp_')) return;
+    if (!it.to || !/^(zp|zh_out|zavtra_p)_/.test(it.id)) return;
     const k = this.room.klod?.body; if (!k || this.room.garage.of(k.id)) return;
     if (Math.hypot(k.s.x - it.x, k.s.z - it.z) < 30) k.behind(p);
   }

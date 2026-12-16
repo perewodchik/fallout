@@ -3,14 +3,16 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import {
   CASINOS, CASINO_IDS, CHIP_RATES, SEKACH_NPCS, SLOT_STAKES, SLOT_SYMBOLS,
-  type CasinoId, type DiceBetKind, type DuetSignal21, type RaceBetKind, type RouletteBetKind,
+  type CasinoId, type DiceBetKind, type DuetSignal21, type RaceBetKind,
 } from '../../../packages/shared/src/legends/casino.ts';
 import {
   ARKASHA_RUMORS, COSMOS_HEIST_BOARD, GUIDE7_TOUR_STOPS, GUIDE7_UPGRADES, SPIRE_FLOORS, ZAVTRA, ZAVTRA_ENDINGS, ZAVTRA_RULES,
   type HeistStageId, type MsgZavtraView,
 } from '../../../packages/shared/src/legends/zavtra.ts';
+import { tableOf } from '../../../packages/shared/src/legends/halls.ts';
 import { net } from './net';
 import { sfx } from './sfx';
+import { RouletteTable } from './Roulette';
 
 type Msg = Record<string, unknown>;
 type Tab = 'games' | 'cash' | 'guide' | 'deals' | 'spire';
@@ -18,9 +20,9 @@ type Game = 'roulette' | 'blackjack' | 'slots' | 'sekach' | 'dice' | 'race' | 's
 const TABS: [Tab, string][] = [['games', 'Игры'], ['cash', 'Касса и вход'], ['guide', 'Экскурсия'], ['deals', 'Дела города'], ['spire', 'Шпиль']];
 /** У какой точки стоят — та вкладка и открывается */
 const START: Record<string, Tab> = { zavtra_gate: 'cash', zavtra_station: 'cash', zavtra_sewer: 'deals', zavtra_guide7: 'guide', zavtra_casino: 'games', zavtra_spire: 'spire',
-  zavtra_p_guide7: 'guide', zavtra_p_sber: 'cash', zavtra_p_casino: 'games', zavtra_p_slots: 'games', zavtra_p_spire: 'spire', zavtra_p_station: 'cash', zavtra_p_bar: 'deals', zavtra_p_tolk: 'deals' };
+  zavtra_p_guide7: 'guide', zavtra_p_sber: 'cash', zavtra_h_cash_cosmos: 'cash', zavtra_h_cash_slots: 'cash', zavtra_h_lift_1: 'spire', zavtra_h_lift_2: 'spire', zavtra_h_deals: 'deals', zavtra_p_station: 'cash', zavtra_p_tolk: 'deals' };
 const GAME: Record<Game, [name: string, how: string]> = {
-  roulette: ['Рулетка', 'Выберите, на что ставите, и крутите колесо. Число и зеро платят 35 к 1, дюжина 2 к 1, остальное 1 к 1.'],
+  roulette: ['Рулетка', 'Ставьте фишки прямо на сукно: на число, цвет, дюжину или линию между числами. Число платит 35 к 1, дюжина 2 к 1, цвет 1 к 1.'],
   blackjack: ['Очко', 'Наберите больше очков, чем крупье, но не больше 21.'],
   slots: ['Автомат «Спутник»', 'Три одинаковых символа дают выигрыш. Три семёрки забирают общий джекпот.'],
   sekach: ['Секач', 'Три карты, три круга ставок. Следите за повадками соперника: они выдают, блефует он или нет.'],
@@ -49,19 +51,22 @@ const Cards = ({ cards, hidden, pick }: { cards: { rank: string; suit: string }[
 
 export function ZavtraHud() {
   const [, tick] = useState(0), open = net.panel?.kind === 'zavtra', at = open ? net.panel!.id : '';
-  const [tab, setTab] = useState<Tab>('games');
+  const [tab, setTab] = useState<Tab>('games'), [wheel, setWheel] = useState('');
   useEffect(() => { const t = setInterval(() => tick(n => n + 1), 300); return () => clearInterval(t); }, []);
-  useEffect(() => { if (at) setTab(START[at] ?? 'games'); }, [at]);
+  useEffect(() => { setWheel(''); if (at) setTab(START[at] ?? 'games'); }, [at]);
   if (!open) return null;
   const v = net.zavtra as MsgZavtraView | null, send = (m: Msg) => { sfx('ui'); net.legendsCmd({ do: 'zavtra', ...m }); };
   if (!v) return <div className="hubwrap"><div className="panel hub shop"><header>ГОРОД «ЗАВТРА»</header><p className="muted zpad">Загрузка…</p></div></div>;
+  const table = tableOf(at);   // сели за стол — окно только этой игры
+  const sit = (table?.game === 'roulette' ? table.casino : wheel) as CasinoId | '';
+  if (sit) return <RouletteTable key={at + sit} v={v} cid={sit} closed={closedIn(v, sit)} send={send} back={table ? undefined : () => setWheel('')} />;
   const note = v.blackoutLeftSec > 0 ? 'В городе погас свет.' : v.z14.sun1MeltdownDay !== null && !v.z14.sun1Fixed && !v.z14.sun1Melted ? `Реактор «Солнце-1» перегреется на ${v.z14.sun1MeltdownDay}-й день. Почините его во вкладке «Шпиль».` : v.activeEvent ? `${v.activeEvent.title}. ${v.activeEvent.text}` : '';
   return (
     <div className="hubwrap"><div className="panel hub shop zavtra">
-      <header>ГОРОД «ЗАВТРА»<span className="purses">{v.wantedLevel > 0 && <span className="bad">розыск <b>{v.wantedLevel} из 3</b></span>}{v.debtBargu > 0 && <span className="bad">долг <b>{num(v.debtBargu)}</b></span>}<span>жетоны <b>{num(v.chips)}</b></span><span>крышки <b>{num(v.caps)}</b></span></span></header>
-      <div className="shopbar">{TABS.map(([t, n]) => <button key={t} className={t === tab ? 'on' : ''} onClick={() => setTab(t)}>{n}</button>)}</div>
+      <header>{table ? CASINOS[table.casino as CasinoId].name.toUpperCase() : 'ГОРОД «ЗАВТРА»'}<span className="purses">{v.wantedLevel > 0 && <span className="bad">розыск <b>{v.wantedLevel} из 3</b></span>}{v.debtBargu > 0 && <span className="bad">долг <b>{num(v.debtBargu)}</b></span>}<span>жетоны <b>{num(v.chips)}</b></span><span>крышки <b>{num(v.caps)}</b></span></span></header>
+      {!table && <div className="shopbar">{TABS.map(([t, n]) => <button key={t} className={t === tab ? 'on' : ''} onClick={() => setTab(t)}>{n}</button>)}</div>}
       {note && <p className="znote">{note}</p>}
-      {tab === 'games' && <Games v={v} send={send} />}
+      {tab === 'games' && <Games key={at} v={v} send={send} table={table} sit={setWheel} />}
       {tab === 'cash' && <Cash v={v} send={send} />}
       {tab === 'guide' && <Guide v={v} send={send} />}
       {tab === 'deals' && <Deals v={v} send={send} start={at === 'zavtra_sewer' ? 'z09' : ''} />}
@@ -70,42 +75,35 @@ export function ZavtraHud() {
     </div></div>
   );
 }
+const closedIn = (v: MsgZavtraView, cid: CasinoId) => { const rec = v.casinoRecords[cid]; return rec?.lifetimeBan ? 'Вас сюда больше не пускают.' : (rec?.bannedUntilDay ?? 0) > v.worldDay ? `Вас не пустят до ${rec.bannedUntilDay}-го дня.` : ''; };
 interface P { v: MsgZavtraView; send: (m: Msg) => void }
 
-function Games({ v, send }: P) {
-  const [cid, setCid] = useState<CasinoId>('cosmos'), [pick, setPick] = useState<Game>('roulette'), def = CASINOS[cid], rec = v.casinoRecords[cid];
+function Games({ v, send, table, sit }: P & { table: { casino: string; game: string } | null; sit: (c: CasinoId) => void }) {
+  const [cid, setCid] = useState((table?.casino ?? 'cosmos') as CasinoId), [pick, setPick] = useState((table?.game ?? 'roulette') as Game), def = CASINOS[cid], rec = v.casinoRecords[cid];
   const games = def.games as readonly string[] as Game[], g = games.includes(pick) ? pick : games[0], [name, how] = GAME[g];
   const bets = [5, 10, 25, 50, 100, 250, 500].filter(b => b >= def.minBet && b <= def.maxBet), [want, setWant] = useState(25), bet = bets.includes(want) ? want : bets[0];
-  const closed = rec?.lifetimeBan ? 'Вас сюда больше не пускают.' : (rec?.bannedUntilDay ?? 0) > v.worldDay ? `Вас не пустят до ${rec.bannedUntilDay}-го дня.` : '';
+  const closed = closedIn(v, cid);
   return <>
-    <div className="zcas">{CASINO_IDS.map(c => <button key={c} className={c === cid ? 'on' : ''} onClick={() => setCid(c)}>{CASINOS[c].name.replace(/^(Казино|Театр-казино) /, '')}</button>)}</div>
+    {!table && <div className="zcas">{CASINO_IDS.map(c => <button key={c} className={c === cid ? 'on' : ''} onClick={() => setCid(c)}>{CASINOS[c].name.replace(/^(Казино|Театр-казино) /, '')}</button>)}</div>}
     <div className="shopcols">
       <div className="hublist zlist">
-        {games.map(q => <div key={q} className={`shoprow${q === g ? ' on' : ''}`} onClick={() => setPick(q)}><span>{GAME[q][0]}</span><em>{q === 'slots' ? `джекпот ${num(v.slotJackpot)}` : q === 'race' && v.race.running ? 'идёт забег' : ''}</em></div>)}
+        {(table ? [g] : games).map(q => <div key={q} className={`shoprow${q === g ? ' on' : ''}`} onClick={() => setPick(q)}><span>{GAME[q][0]}</span><em>{q === 'slots' ? `джекпот ${num(v.slotJackpot)}` : q === 'race' && v.race.running ? 'идёт забег' : ''}</em></div>)}
         <div className="zside"><p>{def.subtitle}</p><p>Хозяин: {def.ownerName}</p>
           <Meter name="Подозрение" v={rec?.suspicion ?? 0} bad /><p className="muted small">Растёт, если жульничать или много выигрывать.</p>
           <p>Выиграно сегодня: {num(rec?.dailyWon ?? 0)} из {num(def.dailyLimit)}</p>
           {g !== 'sportloto' && <Row name="Отвлечь крупье" note="Пока он смотрит на вас, напарнику проще жульничать" label="Отвлечь" go={() => send({ act: 'distract', casino: cid })} />}</div>
       </div>
       <div className="shopcard"><div className="shophead"><div><h3>{name}</h3><span>{def.name}</span></div></div><p>{how}</p>
-        {closed ? <p className="bad">{closed}</p> : <GameBody key={cid + g} g={g} cid={cid} v={v} send={send} bet={bet} bets={bets} setBet={setWant} />}
+        {closed ? <p className="bad">{closed}</p> : g === 'roulette' ? <button className="deal" onClick={() => sit(cid)}>Сесть за стол</button> : <GameBody key={cid + g} g={g} cid={cid} v={v} send={send} bet={bet} bets={bets} setBet={setWant} />}
       </div>
     </div>
   </>;
 }
 function GameBody({ g, cid, v, send, bet, bets, setBet }: P & { g: Game; cid: CasinoId; bet: number; bets: number[]; setBet: (n: number) => void }) {
-  const [kind, setKind] = useState<RouletteBetKind>('red'), [n, setN] = useState(7), [cheat, setCheat] = useState(''), [stake, setStake] = useState<number>(SLOT_STAKES[1]), [dice, setDice] = useState<DiceBetKind>('over7');
+  const [stake, setStake] = useState<number>(SLOT_STAKES[1]), [dice, setDice] = useState<DiceBetKind>('over7');
   const foes = Object.values(SEKACH_NPCS).filter(q => q.casino === cid), [foe, setFoe] = useState<string>(foes[0]?.id ?? 'erast'), [horse, setHorse] = useState(v.race.odds[0]?.id ?? ''), [rk, setRk] = useState<RaceBetKind>('win');
   const Bet = <Pick title="Ставка" of={bets.map(b => [b, `${b}`])} value={bet} set={setBet} />, poor = (q: number) => v.chips < q;
   const main = (label: string, q: number, m: Msg, off = false) => <button className="deal" disabled={off || poor(q)} onClick={() => send(m)}>{poor(q) ? `Нужно ${q} жетонов: купите в кассе` : label}</button>;
-  if (g === 'roulette') {
-    const msg = { act: 'roulette_play', casino: cid, kind, amount: bet, target: kind === 'dozen' ? 1 : n }, r = v.lastRoulette;
-    return <>{Bet}<Pick title="На что" value={kind} set={setKind} of={[['red', 'Красное'], ['black', 'Чёрное'], ['even', 'Чёт'], ['odd', 'Нечет'], ['dozen', '1–12'], ['straight', 'Число'], ['zero', 'Зеро']]} />
-      {kind === 'straight' && <div className="shopqty"><button onClick={() => setN(Math.max(0, n - 1))}>−</button><input type="range" min={0} max={36} value={n} onChange={e => setN(+e.target.value)} /><button onClick={() => setN(Math.min(36, n + 1))}>+</button><b>{n}</b></div>}
-      <Pick title="Как" value={cheat} set={setCheat} of={[['', 'Честно'], ...(CASINOS[cid].hasMagnet ? [['magnet', 'Магнит · Наука 50'] as [string, string]] : []), ['postbet', 'Поздняя ставка · Проворство 40'], ['orbita', 'Свой шар']]} />
-      {r && <p className="zres">Выпало {r.number}. {r.net > 0 ? `Выигрыш ${r.net}.` : r.net < 0 ? `Минус ${-r.net}.` : 'При своих.'} {r.note}</p>}
-      {main('Крутить колесо', bet, { ...msg, cheat })}{CASINOS[cid].creditAllowed && <button onClick={() => send({ ...msg, credit: true })}>Сыграть в долг у Баргузиных</button>}</>;
-  }
   if (g === 'blackjack') {
     const b = v.blackjack, live = b?.phase === 'playing', act = (move: string) => send({ act: 'bj_act', move });
     return <>{b && <><h4>Крупье</h4><Cards cards={b.dealer} hidden={b.dealerHidden} />{b.hands.map((h, i) => <div key={i}><h4>{b.hands.length > 1 ? `Рука ${i + 1}${live && i === b.activeHand ? ', ваш ход' : ''}` : 'Вы'}</h4><Cards cards={h} /></div>)}

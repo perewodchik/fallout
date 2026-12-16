@@ -31,5 +31,12 @@ export class Saves {
   }
   saveChar(id: unknown, c: Omit<CharSave, 'v' | 'savedAt'>) { if (okId(id)) this.write(join(this.dir, 'characters', `${id}.json`), { v: SAVE_VERSION, ...c, savedAt: new Date().toISOString() }); }
   loadWorld(): WorldSave | null { const w = this.read<WorldSave>(join(this.dir, 'world.json')); return w?.v === SAVE_VERSION ? w : null; }
+  /** «Начать заново»: файлы не стираются, а уходят в архив/<дата и время>. world=false — только житель (его попросил гость, мир чужой) */
+  archive(id: unknown, world: boolean): string {
+    const base = new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-'); let name = base; for (let i = 2; existsSync(join(this.dir, 'архив', name)); i++) name = `${base}-${i}`;
+    const to = join(this.dir, 'архив', name), files = [...(okId(id) ? [join('characters', `${id}.json`)] : []), ...(world ? ['world.json', 'klod.json'] : [])].filter(f => existsSync(join(this.dir, f)));
+    if (!files.length) return ''; mkdirSync(join(to, 'characters'), { recursive: true });
+    for (const f of files) renameSync(join(this.dir, f), join(to, f)); return to;
+  }
   saveWorld(w: Omit<WorldSave, 'v' | 'savedAt'>) { this.write(join(this.dir, 'world.json'), { v: SAVE_VERSION, ...w, savedAt: new Date().toISOString() }); }
 }

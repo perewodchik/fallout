@@ -271,11 +271,7 @@ export const PLATEAU_INTERACT: Interactable[] = [
   // панели Выставки у своих мест
   I('zavtra_p_guide7', 'Справочное бюро · Робот Гид-7', at(-36, 218.2), 1.8, 0),
   I('zavtra_p_sber', 'Сберкасса Выставки · обмен жетонов', at(36, 218.2), 1.8, 0),
-  I('zavtra_p_casino', 'Казино «Космос» · вход', at(P.cosmos.x, P.cosmos.z + P.cosmos.d / 2 + 2.4), 2.6, 0),
-  I('zavtra_p_slots', 'Зал игровых автоматов', at(P.automatics.x, P.automatics.z - P.automatics.d / 2 - 2.4), 2.6, 0),
-  I('zavtra_p_spire', 'Шпиль Прогресса · лифт и Дирекция', at(P.spire.x, P.spire.z + P.spire.d / 2 + 2.4), 2.6, 0),
   I('zavtra_p_station', 'Станция «Выставка» · миссия Союза', at(-214, P.station.z - P.station.d / 2 - 3.6), 2, 0),
-  I('zavtra_p_bar', 'Бар «Сто грамм» · слухи Аркаши', at(P.bar.x, P.bar.z - P.bar.d / 2 - 2.2), 2, 0),
   I('zavtra_p_tolk', 'Толкучка · меняла жетонов', at(P.tolkuchka.x, P.tolkuchka.z + 2), 2.2, 0),
 ];
 

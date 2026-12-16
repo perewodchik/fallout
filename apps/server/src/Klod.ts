@@ -148,6 +148,8 @@ export class KlodCrew {
   say(text: string) { this.r.fx.push({ k: 'say', who: KLOD.name, text }); }
   /** Переключатель «Подколки» в браслете */
   tease(m: unknown) { if (!this.on || !KLOD_TEASE.includes(m as KlodTease) || m === this.jokes.mode) return; this.jokes.mode = m as KlodTease; this.say(m === 'quiet' ? 'Хорошо, буду серьёзным. Насколько умею.' : m === 'roast' ? 'Режим прожарки. Вы сами нажали.' : 'Шучу в меру. Мера — моя.'); this.keep(); this.sync(); }
+  /** Мир начинают заново: эта память больше не пишется */
+  forget() { this.dir = null; }
   /** Память и настройка — в файл рядом с сохранениями */
   keep() { if (this.dir) try { mkdirSync(this.dir, { recursive: true }); writeFileSync(join(this.dir, 'klod.json'), JSON.stringify({ notes: this.notes, tease: this.jokes.mode }, null, 1)); } catch (e) { console.warn('[клод] память не записалась', e); } }
 

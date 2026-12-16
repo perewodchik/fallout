@@ -929,7 +929,9 @@ export interface MsgZavtraView {
     loyaltyDiscount: boolean;
   }>;
   /** Последний результат рулетки / слотов / костей / спортлото */
-  lastRoulette: { number: number; color: string; payout: number; net: number; seed: number; note: string; zeroRitual?: boolean } | null;
+  lastRoulette: { number: number; color: string; payout: number; net: number; seed: number; note: string; zeroRitual?: boolean;
+    /** Номер вращения (новый — крутим колесо), фишки, сколько стояло, прошлые числа (последнее — нынешнее) и сколько ещё секунд крутится */
+    spin: number; bets: import('./casino.ts').RouletteBet[]; total: number; history: number[]; left: number } | null;
   lastSlots: { reels: [string, string, string]; payout: number; net: number; jackpotWon: boolean; seed: number; shout: string } | null;
   lastDice: { d1: number; d2: number; sum: number; payout: number; net: number; seed: number; note: string } | null;
   lastSportloto: { drawn: number[]; matches: number; payout: number; seed: number } | null;

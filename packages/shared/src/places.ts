@@ -20,11 +20,13 @@ import { VOLNA_HUTS, VOLNA_BOXES, VOLNA_INTERACT, VOLNA_CONTAINERS, VOLNA_WILD, 
 import { TOWN_BOXES, TOWN_FOLK, TOWN_DIALOGS } from './legends/townlife.ts';
 import { ZAVTRA_INTERACT } from './legends/zavtra.ts';
 import { PLATEAU_INTERACT } from './legends/plateau.ts';
+import { HALL_DIALOGS, HALL_DWELLERS, HALL_INTERACT } from './legends/halls.ts';
 import { VAULT_BOXES, VAULT_INTERACT } from './vaults/vaultsData.ts';
 import { FORT, FORT_HUTS, FORT_PROPS, FORT_DWELLERS, FORT_INTERACT, FORT_CONTAINERS, FORT_GUARDS, PATROL_FOES, FORT_DIALOGS } from './legends/arsenal.ts';
 import { V156_DWELLERS, V156_INTERACT, V156_DIALOGS, V156_MITRICH } from './vaults/v156.ts';
 import { V189_DWELLERS, V189_INTERACT, V189_DIALOGS } from './vaults/v189.ts';
 import { V163_DWELLERS, V163_INTERACT, V163_DIALOGS } from './vaults/v163.ts';
+import { V174_DWELLERS, V174_INTERACT, V174_DIALOGS } from './vaults/v174.ts';
 import type { Box, BoxKind } from './world.ts';
 import type { Interactable, Npc, NpcLook, DlgNode } from './mission.ts';
 import type { Container } from './items.ts';
@@ -294,6 +296,9 @@ export const DWELLERS: Dweller[] = [
   ...TOWN_FOLK,
   // люди сна Убежища 163: закона и карманов у них нет
   ...V163_DWELLERS,
+  ...V174_DWELLERS,
+  // залы города «Завтра»
+  ...HALL_DWELLERS,
 ];
 /** Дети и пленники: карманов нет */
 const behind = (d: Dweller, k = 1.0): [number, number] => [d.x - Math.sin(d.yaw) * k, d.z - Math.cos(d.yaw) * k];
@@ -336,10 +341,12 @@ export const PLACE_INTERACT: PlaceUse[] = [
   ...VOLNA_INTERACT,
   ...ZAVTRA_INTERACT,
   ...PLATEAU_INTERACT,
+  ...HALL_INTERACT,
   ...VAULT_INTERACT,
   ...V156_INTERACT,
   ...V189_INTERACT,
   ...V163_INTERACT,
+  ...V174_INTERACT,
 ];
 
 /** Что лежит в карманах (у каждого игрока — своя попытка) */
@@ -509,6 +516,8 @@ export const PLACE_DIALOGS: Record<string, Record<string, DlgNode>> = {
   ...V156_DIALOGS,
   ...V189_DIALOGS,
   ...V163_DIALOGS,
+  ...V174_DIALOGS,
+  ...HALL_DIALOGS,
   v156_vershinin: { ...V156_DIALOGS.v156_vershinin, ...wanted('Смотритель Платон Вершинин', 'Кража в моём убежище? Сто двадцать крышек в фонд порядка. Или Дымов проводит вас к люку.', TOWNS.v156.fine, 55) },
   v189_sema: { ...V189_DIALOGS.v189_sema, ...wanted('Сёма «Чёт» Бубнов', 'Ой-ой, у гостей пропадают вещи, а банкомёты всё пишут. Сто крышек в кассу — и я ничего не видел.', TOWNS.v189.fine, 50) },
   // торговый обоз (случайное событие): поторговать, отнять груз или разойтись

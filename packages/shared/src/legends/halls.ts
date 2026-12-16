@@ -1,0 +1,224 @@
+// Залы города «Завтра» (уровень 10, x 3200–3440): казино «Космос», «Автоматика», бар «Сто грамм», вестибюль Шпиля, театр «Аврора».
+// Каждый зал — своё помещение в стороне от плато: пока вы внутри, улица не рисуется. Вход — у павильонов на плато.
+// Общее для сервера и клиента: стены, мебель, точки E, сцены переходов, люди и их разговоры.
+// Вид — apps/client/src/ZavtraHalls.tsx, события внутри — apps/server/src/Halls.ts. Документ — docs/locations/zavtra.md
+import type { Box, BoxKind } from '../world.ts';
+import type { Interactable, NpcLook, DlgNode, DlgOption } from '../mission.ts';
+import type { Ride } from '../rides.ts';
+import { S } from '../stages.ts';
+import { PLATEAU as P, pw } from './plateau.ts';
+
+export type HallId = 'cosmos' | 'slots' | 'bar' | 'spire' | 'aurora';
+export interface Hall { id: HallId; name: string; x0: number; x1: number; z0: number; z1: number; cx: number; h: number }
+const H = (id: HallId, name: string, cx: number, w: number, z0: number, z1: number, h: number): Hall => ({ id, name, x0: cx - w / 2, x1: cx + w / 2, z0, z1, cx, h });
+export const HALLS: Record<HallId, Hall> = {
+  cosmos: H('cosmos', 'Казино «Космос»', 3220, 40, -17, 17, 8),
+  slots: H('slots', 'Зал автоматов', 3274, 28, -12, 12, 6),
+  bar: H('bar', 'Бар «Сто грамм»', 3308, 16, -8, 8, 4.4),
+  spire: H('spire', 'Вестибюль Шпиля', 3344, 28, -16, 16, 13),
+  aurora: H('aurora', 'Театр «Аврора»', 3395, 40, -24, 20, 9),
+};
+export const HALL_LIST = Object.values(HALLS);
+export const inHalls = (x: number) => x >= 3190 && x < 3450;
+export const hallAt = (x: number) => HALL_LIST.find(h => x > h.x0 - 4 && x < h.x1 + 4);
+export const ceilHall = (x: number) => hallAt(x)?.h ?? 8;
+/** Вечернее представление «Авроры» и часы его начала и конца */
+export const SHOW_TIME: [string, string] = ['19:00', '23:00'];
+
+// ——— мебель: вид рисует клиент по имени t, столкновения — отсюда ———
+export interface HallFurn { t: string; x: number; z: number; w: number; d: number; h: number; yaw: number; solid: boolean }
+const F = (hall: HallId, t: string, x: number, z: number, w: number, d: number, h: number, yaw = 0, solid = true): HallFurn => ({ t, x: HALLS[hall].cx + x, z, w, d, h, yaw, solid });
+const N = Math.PI, E = Math.PI / 2, W = -Math.PI / 2;   // лицом: 0 — к югу (+z), N — к северу, E — к востоку, W — к западу
+const cosmos: HallFurn[] = [
+  F('cosmos', 'rocket', 0, 0, 4.6, 4.6, 8),
+  F('cosmos', 'roulette', -10.5, -5, 3.6, 1.8, 0.95), F('cosmos', 'roulette', -10.5, 4, 3.6, 1.8, 0.95),
+  F('cosmos', 'blackjack', 8.6, -5, 2.8, 1.7, 0.95), F('cosmos', 'blackjack', 8.6, 4, 2.8, 1.7, 0.95), F('cosmos', 'sekach', 14.6, 11, 2.2, 2.2, 0.85),
+  ...Array.from({ length: 10 }, (_, i) => F('cosmos', 'slot', -19.2, -12 + i * 2.1, 1.2, 0.9, 2, E)),
+  ...[-15, -12.6, -10.2, -7.8, 6, 8.4].map(x => F('cosmos', 'slot', x, 16.3, 0.9, 1.2, 2, N)),
+  F('cosmos', 'stage', 0, -14.3, 13, 5, 0.6), F('cosmos', 'cash', -14.5, -15.6, 5, 1.4, 1.15),
+  F('cosmos', 'counter', 16.4, -5, 1, 10, 1.12, W), F('cosmos', 'shelf', 19.3, -5, 0.8, 10, 2.8, W),
+  ...[-8.4, -6.1, -3.9, -1.6].map(z => F('cosmos', 'swing', 15, z, 0.5, 0.5, 0.8, 0, false)),
+  F('cosmos', 'sofa', 12, -16, 4, 1, 0.5), F('cosmos', 'sofa', -19, 13, 1, 4, 0.5, E), F('cosmos', 'tub', 18.8, 15.8, 1, 1, 1.2), F('cosmos', 'tub', -4.2, 16, 1, 1, 1.2), F('cosmos', 'tub', 4.2, 16, 1, 1, 1.2),
+  ...[[-5.6, -9], [5.6, -9], [-5.6, 9], [5.6, 9]].map(([x, z]) => F('cosmos', 'column', x, z, 0.9, 0.9, 8)),
+];
+const slots: HallFurn[] = [
+  ...[-7, 0, 7].flatMap(x => Array.from({ length: 6 }, (_, i) => [F('slots', 'slot', x - 0.5, -3.2 + i * 1.7, 0.9, 1, 2, W), F('slots', 'slot', x + 0.5, -3.2 + i * 1.7, 0.9, 1, 2, E)]).flat()),
+  F('slots', 'raceboard', 0, -11.6, 14, 0.5, 4.6), F('slots', 'desk', 0, -8.6, 5, 0.9, 1.1, N), F('slots', 'dice', 11, -7.6, 2, 3.2, 0.95), F('slots', 'cash', -11.6, -10.8, 4, 1.4, 1.15),
+  F('slots', 'dummy', -12.6, 0, 1.6, 1.6, 2.4, E), F('slots', 'dummy', 12.6, 3.4, 1.6, 1.6, 2.4, W), F('slots', 'bench', -8, 11.2, 4, 0.8, 0.5, N), F('slots', 'bench', 8, 11.2, 4, 0.8, 0.5, N), F('slots', 'crate', -12.8, 8, 1.4, 1.4, 1.2), F('slots', 'crate', 12.9, 8.6, 1.2, 1.6, 0.9),
+];
+const bar: HallFurn[] = [
+  F('bar', 'mixer', 0, -5.4, 7, 1, 1.12), F('bar', 'shelf', 0, -7.6, 8, 0.6, 2.6),
+  ...[-2.7, -0.9, 0.9, 2.7].map(x => F('bar', 'stool', x, -4.2, 0.4, 0.4, 0.75, 0, false)),
+  F('bar', 'table', -5, -0.6, 1.3, 1.3, 0.78), F('bar', 'table', 5, -0.6, 1.3, 1.3, 0.78), F('bar', 'table', -5, 4.2, 1.3, 1.3, 0.78), F('bar', 'table', 5, 4.2, 1.3, 1.3, 0.78),
+  F('bar', 'barrel', -7.2, -6.8, 0.9, 0.9, 1.1), F('bar', 'barrel', 7.2, -6.8, 0.9, 0.9, 1.1), F('bar', 'stove', 7, 1.8, 1, 1, 1.2), F('bar', 'shine', -7.2, 1.8, 1, 1.2, 1.5, E),
+];
+const spire: HallFurn[] = [
+  F('spire', 'reception', 0, -10.6, 7, 1.2, 1.15), F('spire', 'gate', -11.4, -15.2, 3.4, 1.4, 4), F('spire', 'gate', 11.4, -15.2, 3.4, 1.4, 4),
+  ...[-9.5, -3.4, 2.7, 8.8].flatMap(z => [F('spire', 'column', -7.4, z, 1.1, 1.1, 13), F('spire', 'column', 7.4, z, 1.1, 1.1, 13)]),
+  F('spire', 'guard', -4.6, -12.6, 1, 1, 2.6), F('spire', 'guard', 4.6, -12.6, 1, 1, 2.6), F('spire', 'guard', -4, 13, 1, 1, 2.6, E), F('spire', 'guard', 4, 13, 1, 1, 2.6, W),
+  F('spire', 'bench', -12.8, -4, 1, 4, 0.5, E), F('spire', 'bench', -12.8, 4, 1, 4, 0.5, E), F('spire', 'bench', 12.8, -4, 1, 4, 0.5, W), F('spire', 'model', 10.8, 6, 3, 3, 1.1), F('spire', 'ribbon', -10.8, 10, 2.6, 1, 1.1),
+  F('spire', 'tub', -12.8, 14.6, 1, 1, 1.2), F('spire', 'tub', 12.8, 14.6, 1, 1, 1.2),
+];
+const aurora: HallFurn[] = [
+  F('aurora', 'sekach', -13, 13, 2.2, 2.2, 0.85), F('aurora', 'dice', 13, 13, 3.2, 2, 0.95), F('aurora', 'loto', 0, 9.6, 3.4, 1.1, 1.2),
+  F('aurora', 'counter', -18.6, 13, 1, 6, 1.12, E), F('aurora', 'sofa', 18.8, 13, 1, 4, 0.5, W), F('aurora', 'tub', -6, 19, 1, 1, 1.2), F('aurora', 'tub', 6, 19, 1, 1, 1.2),
+  F('aurora', 'stage', 0, -19, 26, 9.4, 1), F('aurora', 'wing', -16.6, -19, 6.6, 9.4, 9), F('aurora', 'wing', 16.6, -19, 6.6, 9.4, 9), F('aurora', 'prompter', 0, -13.9, 1.6, 0.8, 0.8),
+  ...[-9, -6.4, -3.8, -1.2, 1.4].flatMap(z => [F('aurora', 'seats', -9.2, z, 13, 0.8, 0.5, N), F('aurora', 'seats', 9.2, z, 13, 0.8, 0.5, N)]),
+];
+export const HALL_FURN: Record<HallId, HallFurn[]> = { cosmos, slots, bar, spire, aurora };
+
+const T = 0.5, B = (x: number, z: number, w: number, d: number, h: number, kind: BoxKind = 'wall'): Box => ({ x, z, w, d, h, kind });
+const shell = (h: Hall): Box[] => { const w = h.x1 - h.x0, d = h.z1 - h.z0, cz = (h.z0 + h.z1) / 2; return [B(h.cx, h.z0, w + T, T, h.h), B(h.cx, h.z1, w + T, T, h.h), B(h.x0, cz, T, d, h.h), B(h.x1, cz, T, d, h.h)]; };
+const turned = (f: HallFurn): Box => B(f.x, f.z, f.w, f.d, f.h, f.t === 'column' || f.t === 'rocket' ? 'pillar' : f.t === 'cash' || f.t === 'desk' || f.t === 'counter' ? 'desk' : 'prop');
+const A = HALLS.aurora;
+export const HALL_BOXES: Box[] = [
+  ...HALL_LIST.flatMap(shell), ...HALL_LIST.flatMap(h => HALL_FURN[h.id].filter(f => f.solid).map(turned)),
+  // «Аврора»: стена между фойе и залом, два прохода
+  B(A.cx, 7, 17, T, A.h), B(A.x0 + 3.5, 7, 7, T, A.h), B(A.x1 - 3.5, 7, 7, T, A.h),
+];
+/** Проёмы внутри залов (для вида): x, z, ширина */
+export const HALL_DOORS: [number, number, number][] = [[A.cx - 10.75, 7, 4.5], [A.cx + 10.75, 7, 4.5]];
+export const HALL_REGIONS = [
+  ...HALL_LIST.filter(h => h.id !== 'aurora').map(h => ({ id: `hall_${h.id}`, x0: h.x0, x1: h.x1, z0: h.z0, z1: h.z1 })),
+  { id: 'hall_aurora', x0: A.x0, x1: A.x1, z0: 7, z1: A.z1 }, { id: 'hall_aurora2', x0: A.x0, x1: A.x1, z0: A.z0, z1: 7, door: [A.cx - 10.75, 7] as [number, number], out: [0, 1] as [number, number] },
+];
+
+// ——— точки E ———
+const ST = [S.light, S.raiders, S.ford, S.gate, S.ask, S.hub];
+const I = (id: string, name: string, [x, z]: [number, number], r: number, to?: [number, number]): Interactable => ({ id, name, x, z, r, hold: 0, stages: ST, place: true, ...(to ? { to } : {}) });
+const L = (h: HallId, x: number, z: number): [number, number] => [HALLS[h].cx + x, z];
+/** Куда входят и откуда выходят: у двери в южной стене */
+const inside = (h: HallId): [number, number] => [HALLS[h].cx, HALLS[h].z1 - 3.6], leave = (h: HallId): [number, number] => [HALLS[h].cx, HALLS[h].z1 - 1];
+/** Вход на плато: точка у павильона и сторона двери (−1 — дверь к северу от точки) */
+const GATES: [HallId, string, string, [number, number], 1 | -1][] = [
+  ['cosmos', 'zavtra_p_casino', 'Казино «Космос»: войти', [P.cosmos.x, P.cosmos.z + P.cosmos.d / 2 + 2.4], -1],
+  ['slots', 'zavtra_p_slots', 'Зал игровых автоматов: войти', [P.automatics.x, P.automatics.z - P.automatics.d / 2 - 2.4], 1],
+  ['bar', 'zavtra_p_bar', 'Бар «Сто грамм»: войти', [P.bar.x, P.bar.z - P.bar.d / 2 - 2.2], 1],
+  ['spire', 'zavtra_p_spire', 'Шпиль Прогресса: войти в вестибюль', [P.spire.x, P.spire.z + P.spire.d / 2 + 2.4], -1],
+  ['aurora', 'zavtra_p_aurora', 'Театр «Аврора»: войти', [P.aurora.x, P.aurora.z + P.aurora.d / 2 + 2.4], -1],
+];
+/** Столы: подошёл, нажал E — окно сразу на этой игре. Имя точки: zavtra_t_<казино>_<игра>_<номер> */
+export const tableOf = (id: string): { casino: string; game: string } | null => { const m = /^zavtra_t_([a-z]+)_([a-z]+)_\d+$/.exec(id); return m ? { casino: m[1], game: m[2] } : null; };
+const table = (casino: string, game: string, n: number, name: string, at: [number, number], r = 1.6) => I(`zavtra_t_${casino}_${game}_${n}`, name, at, r);
+export const HALL_INTERACT: Interactable[] = [
+  ...GATES.map(([h, id, name, [x, z], s]) => I(id, name, pw(x, z + s * 0), h === 'bar' ? 2.2 : 2.6, inside(h))),
+  ...GATES.map(([h, , , [x, z], s]) => I(`zh_out_${h}`, h === 'bar' ? 'Выйти на улицу Сто первого' : 'Выйти на улицу', leave(h), 1.7, pw(x, z - s * 1.2))),
+  table('cosmos', 'roulette', 1, 'Рулетка: сыграть', L('cosmos', -10.5, -3.2)), table('cosmos', 'roulette', 2, 'Рулетка: сыграть', L('cosmos', -10.5, 5.8)),
+  table('cosmos', 'blackjack', 1, 'Стол «Очко»: сыграть', L('cosmos', 8.6, -3.2)), table('cosmos', 'blackjack', 2, 'Стол «Очко»: сыграть', L('cosmos', 8.6, 5.8)),
+  table('cosmos', 'sekach', 1, 'Стол «Секач»: сесть против Скарлетт', L('cosmos', 14.6, 13)),
+  ...[0, 2, 4, 6, 8].map((i, k) => table('cosmos', 'slots', k + 1, 'Автомат «Спутник»: дёрнуть рычаг', L('cosmos', -17.9, -12 + (i + 0.5) * 2.1), 1.2)), table('cosmos', 'slots', 6, 'Автомат «Спутник»: дёрнуть рычаг', L('cosmos', -11.4, 15), 1.4), table('cosmos', 'slots', 7, 'Автомат «Спутник»: дёрнуть рычаг', L('cosmos', 7.2, 15), 1.4),
+  I('zavtra_h_cash_cosmos', 'Касса: купить или сдать жетоны', L('cosmos', -14.5, -14), 1.8), I('zh_drink_cosmos', 'Бар «Невесомость»: коктейль за 5 жетонов', L('cosmos', 15, -5), 1.8),
+  ...[-7, 0, 7].flatMap((x, k) => [table('automatics', 'slots', k * 2 + 1, 'Автомат: дёрнуть рычаг', L('slots', x - 1.6, 1), 2), table('automatics', 'slots', k * 2 + 2, 'Автомат: дёрнуть рычаг', L('slots', x + 1.6, 1), 2)]),
+  table('automatics', 'race', 1, 'Электроипподром: поставить на рысака', L('slots', 0, -7.4), 2), table('automatics', 'dice', 1, 'Кости: бросить', L('slots', 9.4, -7.6)), I('zavtra_h_cash_slots', 'Касса: купить или сдать жетоны', L('slots', -11.6, -9.2), 1.8),
+  I('zh_drink_bar', 'Налить сто грамм за 10 крышек', L('bar', 0, -4.2), 1.6), I('zavtra_h_deals', 'Доска у печки: дела в городе', L('bar', 6.6, 3.2), 1.5),
+  I('zavtra_h_lift_1', 'Лифт Шпиля: выбрать этаж', L('spire', -11.4, -13.6), 1.9), I('zavtra_h_lift_2', 'Лифт Шпиля: выбрать этаж', L('spire', 11.4, -13.6), 1.9), { ...I('zh_director', 'Мозаика: поговорить с Директором', L('spire', 0, -9), 2), npc: 'zh_director' },
+  table('aurora', 'sekach', 1, 'Стол «Секач»: сыграть', L('aurora', -13, 15)), table('aurora', 'dice', 1, 'Кости «Зарики»: бросить', L('aurora', 13, 14.8)), table('aurora', 'sportloto', 1, '«Спортлото-2077»: купить билет', L('aurora', 0, 10.9)),
+  I('zh_drink_aurora', 'Буфет: сироп за 5 жетонов', L('aurora', -17.2, 13), 1.7), I('zh_ramp', 'Рампа: выступить перед залом', L('aurora', 0, -12.6), 1.8),
+];
+
+// ——— сцены переходов: шаг в дверь и из двери ———
+type V = [number, number, number];
+export const HALL_RIDES: Record<string, Ride> = Object.fromEntries(GATES.flatMap(([h, id, , [x, z], s]): [string, Ride][] => {
+  const [gx, gz] = pw(x, z), a = inside(h), b = HALLS[h].z1, out: [number, number] = [gx, gz - s * 1.2], v = (px: number, pz: number): V => [px, 0, pz];
+  return [
+    [id, { in: 1.5, out: 1.3, from: [v(gx, gz + s * 1.4), v(gx, gz + s * 2.6)], to: [v(a[0], b - 0.9), v(a[0], b - 2), v(...a)], pose: 'walk', label: HALLS[h].name }],
+    [`zh_out_${h}`, { in: 1.3, out: 1.3, from: [v(a[0], b - 0.8), v(a[0], b + 0.4)], to: [v(gx, gz + s * 1.6), v(gx, gz + s * 0.2), v(...out)], pose: 'walk', label: h === 'bar' ? 'Сто первый километр' : 'Выставка «Завтра»' }],
+  ];
+}));
+
+// ——— люди ———
+const K = (sex: 'm' | 'f', skin: number, hair: string, hairColor: string, suit: string, trim: string, o: NpcLook = {}): NpcLook => ({ sex, skin, hair, hairColor, suit, trim, beard: false, height: 1, build: 0.5, dirt: 0.1, mood: 'calm', ...o });
+export interface HallDweller { id: string; name: string; x: number; z: number; yaw: number; look: NpcLook; talk: true }
+const D = (id: string, name: string, h: HallId, x: number, z: number, yaw: number, look: NpcLook): HallDweller => ({ id: `zh_${id}`, name, x: HALLS[h].cx + x, z, yaw, look, talk: true });
+export const HALL_DWELLERS: HallDweller[] = [
+  D('scarlett', 'Скарлетт «Сияние»', 'cosmos', 14.6, 9.2, 0, K('f', 1, 'Hair_Long', '#b84a2a', '#94a3b8', '#38bdf8', { mood: 'smile', height: 1.04 })),
+  D('veta', 'Вета Звонарёва', 'cosmos', 4.8, -10.8, 0.4, K('f', 5, 'Hair_Long', '#d8d2c4', '#334155', '#e2e8f0')),
+  D('ladyga', 'Мастер Самсон Ладыга', 'slots', 4.4, -9.6, 0, K('m', 2, 'Hair_Buzzed', '#4a4540', '#4f3b28', '#22c55e', { beard: true, build: 0.8, dirt: 0.6 })),
+  D('arkasha', 'Чистильщик Аркаша', 'bar', -5, 2.6, 0, K('m', 5, 'Hair_SimpleParted', '#8a8478', '#5a4a3a', '#c9a227', { mood: 'smile', height: 0.95, build: 0.3, dirt: 0.8 })),
+  D('zoya', 'Барменша Зоя Бетон', 'bar', 0, -6.5, 0, K('f', 2, 'Hair_BuzzedFemale', '#2a1a12', '#6a6f72', '#e0702a', { mood: 'stern', build: 0.8, dirt: 0.5 })),
+  D('erast', 'Эраст Вольный', 'aurora', -13, 11, 0, K('m', 1, 'Hair_Long', '#1c1816', '#6b1d2f', '#f59e0b', { mood: 'smile', height: 1.02 })),
+];
+/** Гости залов: только вид, без разговоров. anim — поза */
+export interface HallGuest { x: number; z: number; yaw: number; anim: 'idle' | 'talk' | 'sit' | 'dance'; look: NpcLook; y?: number; show?: 'evening' }
+const G = (h: HallId, x: number, z: number, yaw: number, anim: HallGuest['anim'], look: NpcLook, o: Partial<HallGuest> = {}): HallGuest => ({ x: HALLS[h].cx + x, z, yaw, anim, look, ...o });
+export const HALL_GUESTS: Record<HallId, HallGuest[]> = {
+  cosmos: [
+    G('cosmos', -12.2, -3.2, N, 'idle', K('m', 1, 'Hair_SimpleParted', '#3a2a1a', '#2b2f3a', '#d8c8a0')), G('cosmos', -8.8, -3.2, N, 'talk', K('f', 2, 'Hair_Long', '#2a1810', '#8a2a4a', '#ffd86a', { mood: 'smile' })),
+    G('cosmos', -12.3, 5.9, N, 'talk', K('m', 3, 'Hair_Buzzed', '#1a1a1a', '#5a4a2a', '#c9a227', { build: 0.9, mood: 'worried' })), G('cosmos', 10, 5.8, N, 'idle', K('m', 0, 'Hair_Long', '#c8c0b0', '#3a4a5a', '#a8dfd0', { beard: true })),
+    G('cosmos', 10, -3.2, N, 'talk', K('f', 0, 'Hair_SimpleParted', '#c49a4a', '#2a5a4a', '#e8d7b0', { mood: 'smile' })), G('cosmos', -17.8, -6.6, W, 'idle', K('m', 2, 'Hair_SimpleParted', '#4a3a2a', '#6a3a2a', '#d8c8a0', { mood: 'worried' })),
+  ],
+  slots: [G('slots', -5.4, -1.4, W, 'idle', K('m', 1, 'Hair_Buzzed', '#5a3a1a', '#4a5a3a', '#c9b28a')), G('slots', 8.6, 3.6, W, 'idle', K('f', 3, 'Hair_Long', '#1a1210', '#7a3a5a', '#e8d7b0')), G('slots', -2.6, -7.2, N, 'talk', K('m', 4, 'Hair_Buzzed', '#1a1a1a', '#3a3a4a', '#e0702a', { build: 0.8, mood: 'smile' }))],
+  bar: [G('bar', 6.1, -0.6, W, 'sit', K('m', 2, 'Hair_Buzzed', '#2a1a12', '#4a3a2a', '#8a7a5a', { beard: true, dirt: 0.9, build: 0.9 })), G('bar', 3.9, -0.6, E, 'sit', K('f', 1, 'Hair_Long', '#6a3a1a', '#5a4a3a', '#a8a080', { dirt: 0.8 })), G('bar', -2.7, -4, N, 'idle', K('m', 0, 'Hair_Long', '#e0d8c8', '#3a4a3a', '#8a8a6a', { dirt: 0.8, height: 0.95 }))],
+  spire: [G('spire', -3, 3, 0.6, 'talk', K('f', 1, 'Hair_SimpleParted', '#a86a3a', '#3a5a7a', '#e8d7b0', { mood: 'smile' })), G('spire', -2, 4.2, -2.4, 'idle', K('m', 2, 'Hair_SimpleParted', '#2a2016', '#5a5a5a', '#c9a227'))],
+  aurora: [
+    G('aurora', -14.6, 14.8, N, 'idle', K('m', 1, 'Hair_SimpleParted', '#1a1a1a', '#2a2a3a', '#d8c8a0')), G('aurora', 14.6, 14.9, N, 'talk', K('f', 0, 'Hair_Long', '#d8a050', '#8a3a4a', '#ffd86a', { mood: 'smile' })),
+    ...[[-12, -6.4], [-7, -3.8], [-4.4, -9], [4, -6.4], [9, -3.8], [12, -9]].map(([x, z], i) => G('aurora', x, z, N, 'sit', K(i % 2 ? 'f' : 'm', i % 4, i % 2 ? 'Hair_Long' : 'Hair_Buzzed', ['#2a1a10', '#8a5a2a', '#c8b890'][i % 3], ['#3a4a6a', '#6a3a4a', '#4a5a3a'][i % 3], '#d8c8a0'), { show: 'evening' })),
+    ...[[-4.5, -17.6], [0, -18.6], [4.5, -17.6]].map(([x, z], i) => G('aurora', x, z, 0, 'dance', K('f', i, 'Hair_Long', ['#b84a2a', '#1a1210', '#e0c080'][i], '#c22a4a', '#ffd86a', { mood: 'smile' }), { y: 1, show: 'evening' })),
+  ],
+};
+
+// ——— разговоры (новые, без озвучки) ———
+const say = (who: string) => (text: string, options?: DlgOption[], end?: string): DlgNode => ({ who, text, ...(options ? { options } : {}), ...(end ? { end } : {}) });
+const dir = say('Директор'), sc = say('Скарлетт «Сияние»'), ve = say('Вета Звонарёва'), la = say('Мастер Самсон Ладыга'), ar = say('Чистильщик Аркаша'), zo = say('Барменша Зоя Бетон'), er = say('Эраст Вольный');
+export const HALL_DIALOGS: Record<string, Record<string, DlgNode>> = {
+  zh_director: {
+    start: dir('Подойдите ближе, товарищи. Не бойтесь, глаза у меня только с виду строгие. Чем Выставка может быть вам полезна?', [
+      { text: 'Кто вы такой?', ok: 'who' }, { text: 'Что здесь можно делать?', ok: 'what' }, { text: 'Почему часы на Шпиле стоят?', ok: 'clock' }, { text: 'До свидания.', ok: 'bye' }]),
+    who: dir('Генеральный директор Выставки, Аркадий Лучинский. Некоторые говорят, что я машина. Некоторые завидуют: машина не опаздывает.', [{ text: 'Вам больше двухсот лет.', ok: 'age' }, { text: 'Понятно. Ещё вопрос.', ok: 'start' }]),
+    age: dir('Двести двадцать с небольшим. Я просто очень жду гостей. Нужен миллион, и тогда я перережу ленточку.', [{ text: 'А если миллиона не будет?', ok: 'never' }, { text: 'Ещё вопрос.', ok: 'start' }]),
+    never: dir('Тогда… тогда подождём ещё. Вы ведь зайдёте завтра?', [{ text: 'Зайдём.', ok: 'bye' }]),
+    what: dir('Играть можно в «Космосе», «Авроре» и «Автоматике». Жетоны меняет Сберкасса у Арки. На верхние этажи Шпиля ведут два лифта слева и справа от меня: там видно, куда вас пускают.', [{ text: 'Какие тут правила?', ok: 'rules' }, { text: 'Ещё вопрос.', ok: 'start' }]),
+    rules: dir('Не драться, не мусорить, платить жетонами. И ещё: после двадцати трёх гости уходят, а город моет полы.', [{ text: 'Ещё вопрос.', ok: 'start' }]),
+    clock: dir('Часы? Часы идут. Сейчас девять сорок семь. Всегда девять сорок семь. Давайте сменим тему, мои дорогие.', [{ text: 'Что случилось в 9:47?', check: { skill: 'Красноречие', req: 45 }, ok: 'secret', fail: 'shy' }, { text: 'Ладно, сменим.', ok: 'start' }]),
+    secret: dir('Я сказал людям, что всё будет хорошо. По громкой связи, красиво. А потом записи нет. Спросите на пятьдесят восьмом этаже. Я туда не смотрю.', [{ text: 'Спасибо за честность.', ok: 'bye' }]),
+    shy: dir('Видите ли, это… технический перерыв. Спросите что-нибудь весёлое.', [{ text: 'Ещё вопрос.', ok: 'start' }]),
+    bye: dir('Приятного будущего! Ленточку не трогайте.', undefined, 'bye'),
+  },
+  zh_scarlett: {
+    start: sc('Новые лица и пустые карманы. Мой любимый сорт гостей. Хотите сыграть или поговорить?', [{ text: 'Как тут выиграть?', ok: 'win' }, { text: 'Вы хозяйка «Космоса»?', ok: 'own' }, { text: 'Мы осмотримся.', ok: 'bye' }]),
+    win: sc('Уйти вовремя. В день отсюда уносят не больше пяти тысяч, дальше кассир извиняется, а охрана провожает. «Секач» честнее рулетки: там вы играете против лица, а не против колеса.', [{ text: 'А если жульничать?', ok: 'cheat' }, { text: 'Учтём.', ok: 'bye' }]),
+    cheat: sc('Тогда не попадайтесь. Я выросла в Сто первом, дорогие мои: меня обманывали люди без обуви и с талантом.', [{ text: 'Учтём.', ok: 'bye' }]),
+    own: sc('Ракета моя, стулья мои, долги ваши. Остальное принадлежит Директору, пока он работает.', [{ text: 'Пока работает?', ok: 'sun' }, { text: 'Красиво сказано.', ok: 'bye' }]),
+    sun: sc('Под Шпилем старый реактор, и ему много лет. Больше я вам ничего не говорила.', [{ text: 'Мы ничего и не слышали.', ok: 'bye' }]),
+    bye: sc('Удачи. Она вам понадобится раньше, чем вы думаете.', undefined, 'bye'),
+  },
+  zh_veta: {
+    start: ve('Здравствуйте. Вы не знаете, какая сегодня луна? Я пою про неё каждый вечер, а сама не видела с весны.', [{ text: 'Сегодня красивая.', ok: 'moon' }, { text: 'Вы поёте тут давно?', ok: 'long' }, { text: 'Не будем мешать.', ok: 'bye' }]),
+    moon: ve('Вот и славно. Значит, не вру. Садитесь ближе к сцене, там кресла качаются: бар не зря зовут «Невесомостью».', [{ text: 'Спасибо.', ok: 'bye' }]),
+    long: ve('Дольше, чем стоит эта ракета. Публика меняется, песни нет. Последний куплет «Утра» я берегу: спою, когда перережут ленточку.', [{ text: 'Мы бы послушали.', ok: 'bye' }]),
+    bye: ve('Выигрывайте понемногу. Кто выигрывает сразу, тот не дослушивает.', undefined, 'bye'),
+  },
+  zh_ladyga: {
+    start: la('Руками не трогать, рычагами дёргать. Автоматы мои, вот этими пальцами перебраны. Вопросы?', [{ text: 'Они честные?', ok: 'fair' }, { text: 'Что за бега на табло?', ok: 'race' }, { text: 'Вопросов нет.', ok: 'bye' }]),
+    fair: la('Железо не врёт. Как настроено, так и платит: чуть больше дому, чуть меньше вам. Зато общий джекпот растёт, пока его не сорвут.', [{ text: 'А бега?', ok: 'race' }, { text: 'Понятно.', ok: 'bye' }]),
+    race: la('Рысаки: рама, колёса, четыре ноги. Перед ставкой осмотрите коня, Ремонт поможет. Изношенный сустав видно сразу, если знать, куда глядеть.', [{ text: 'Спасибо за совет.', ok: 'bye' }]),
+    bye: la('Сломаете рычаг, несите сюда. Починю. И вас тоже, если надо.', undefined, 'bye'),
+  },
+  zh_arkasha: {
+    start: ar('Ботиночки, товарищи! Чищу обувь, чищу совесть, слухи даром. Ну, почти.', [{ text: 'Какие слухи?', ok: 'r1' }, { text: 'Почему бар в бетономешалке?', ok: 'mix' }, { text: 'В другой раз.', ok: 'bye' }]),
+    r1: ar('Говорят, на Колесе крупье боится магнитов. Наденьте железное кольцо и посмотрите, куда катится шарик.', [{ text: 'Ещё.', ok: 'r2' }, { text: 'Хватит.', ok: 'bye' }]),
+    r2: ar('Говорят, в «Здоровье» есть грузовой лифт, который едет вниз полный, а вверх пустой. Я туда чистить не хожу.', [{ text: 'Ещё.', ok: 'r3' }, { text: 'Хватит.', ok: 'bye' }]),
+    r3: ar('Говорят, по ночам «Петрушки» водят пьяных в комнату смеха. Утром те выходят трезвые и без денег. Дела посерьёзнее ищите на доске у печки.', [{ text: 'Спасибо, Аркаша.', ok: 'bye' }]),
+    mix: ar('Город строили двести лет назад, да не достроили. Мешалка осталась. Зоя в ней сперва жила, потом наливала, а теперь и то и другое.', [{ text: 'А слухи?', ok: 'r1' }, { text: 'Понятно.', ok: 'bye' }]),
+    bye: ar('Ходите чистыми!', undefined, 'bye'),
+  },
+  zh_zoya: {
+    start: zo('Сто грамм десять крышек. Жетоны не беру, это деньги для тех, кто за стеной. Драться на улицу.', [{ text: 'Что слышно в Сто первом?', ok: 'news' }, { text: 'Кто тут сидит?', ok: 'who' }, { text: 'Мы просто зашли.', ok: 'bye' }]),
+    news: zo('Хлеба мало, Гвоздь обещает стену повалить, доктор Ада лечит и ругается. Как обычно, только громче.', [{ text: 'А кто тут сидит?', ok: 'who' }, { text: 'Понятно.', ok: 'bye' }]),
+    who: zo('Те, кого не пустили, и те, кого выпустили. Разницы к вечеру не видно.', [{ text: 'Понятно.', ok: 'bye' }]),
+    bye: zo('Кружку верни на место.', undefined, 'bye'),
+  },
+  zh_erast: {
+    start: er('Ах, публика! Фойе играет, зал смотрит, я страдаю. Чем обязан?', [{ text: 'Когда представление?', ok: 'show' }, { text: 'Можно нам на сцену?', ok: 'stage' }, { text: 'Тут все актёры?', ok: 'fake' }, { text: 'Мы пойдём.', ok: 'bye' }]),
+    show: er('Каждый вечер с семи до одиннадцати. Занавес, свет, танцы, Галочка в третьем ряду плачет. Вход свободный, выход через кассу.', [{ text: 'А нам выступить можно?', ok: 'stage' }, { text: 'Придём.', ok: 'bye' }]),
+    stage: er('Вечером подойдите к рампе и нажмите на публику, то есть выступите. Раз в день зал бросает жетоны. Вдвоём платят больше: дуэт жалостнее.', [{ text: 'Попробуем.', ok: 'bye' }]),
+    fake: er('Половина. Вторая половина так думает про первую. Садитесь за «Секач», и я вам больше ничего не скажу.', [{ text: 'Запомним.', ok: 'bye' }]),
+    bye: er('Аплодисменты оставьте на стуле.', undefined, 'bye'),
+  },
+};
+/** Что звучит в залах само: певица «Космоса», конферансье «Авроры», приветствие Директора */
+export const HALL_SOUNDS = {
+  veta: ['Вета поёт вполголоса: про луну, которая светит и нашим, и вашим.', 'Вета: «А теперь медленная. Кто проиграл, танцует первым».', 'Вета: «Улыбайтесь, мальчики, в „Космосе“ не грустят».'],
+  erast: ['Почтеннейшая публика! Сегодня в программе любовь, разлука и ни одного настоящего выстрела!', 'Занавес! Свет на девушек! Вентилятор на занавес!', 'Следующий номер посвящается Галочке из третьего ряда!', 'Не бросайте на сцену бутылки, бросайте жетоны!', 'Антракта не будет: после антракта не все возвращаются!'],
+  act: ['исполняет романс. Фальшиво, но с чувством.', 'читает со сцены «Правила посещения Выставки». Зал рыдает.', 'показывает фокус: крышка исчезла. Обратно не появилась.', 'танцует чечётку в армейских ботинках. Люстра звенит.'],
+};

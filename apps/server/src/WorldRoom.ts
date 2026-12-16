@@ -144,12 +144,24 @@ export class WorldRoom extends Room {
   static live: WorldRoom | null = null;
   /** Кратко для начального экрана: кто в игре, глава и цель, уровень жителя у этого хоста */
   static info(hero?: string) {
-    const r = WorldRoom.live, m = r?.mission; if (!r || !m) return { players: [], chapter: 0, stage: '', level: 0 };
-    const players = [...r.players.values()].filter(p => !p.offline).map(p => ({ name: p.name, color: p.color, level: p.level }));
-    const st = STAGES[Math.min(m.stage, STAGES.length - 1)];
-    const on = hero ? [...r.players.values()].find(p => p.heroId === hero) : undefined;
-    const saved = hero && !on ? r.saves?.loadChar(hero) : null;
-    return { players, chapter: m.stage > CH1_LAST ? 2 : 1, stage: m.done ? 'Глава пройдена' : st?.title ?? '', level: on ? on.level : saved ? levelOf(saved.xp) : 0 };
+    const r = WorldRoom.live, m = r?.mission;
+    // в мире никого — читаем с диска: житель и глава видны и до первого входа
+    const disk = r?.saves ?? (WorldRoom.saveDir ? new Saves(WorldRoom.saveDir) : null), w = m ? null : disk?.loadWorld();
+    const players = r ? [...r.players.values()].filter(p => !p.offline).map(p => ({ name: p.name, color: p.color, level: p.level })) : [];
+    const stage = m ? m.stage : w ? w.stage : -1, done = m ? !!m.done : !!w?.done, st = STAGES[Math.min(stage, STAGES.length - 1)];
+    const on = hero && r ? [...r.players.values()].find(p => p.heroId === hero) : undefined;
+    const saved = hero && !on ? disk?.loadChar(hero) : null;
+    return { players, chapter: stage < 0 ? 0 : stage > CH1_LAST ? 2 : 1, stage: done ? 'Глава пройдена' : st?.title ?? '', level: on ? on.level : saved ? levelOf(saved.xp) : 0, world: !!m || !!w };
+  }
+  /** «Начать заново» с начального экрана: житель с нуля, а если просит хозяин ПК — и мир с пролога. Возвращает причину отказа или '' */
+  static async startOver(hero: string, host: boolean): Promise<string> {
+    const r = WorldRoom.live; if (!WorldRoom.saveDir) return 'Сохранения на этом сервере выключены.';
+    const on = r ? [...r.players.values()].filter(p => !p.offline) : []; if (on.length) return `Сейчас в игре: ${on.map(p => p.name).join(', ')}. Начать заново можно, когда все выйдут.`;
+    try {
+      if (r) { r.saveAll(); r.saves = null; r.klod?.forget(); WorldRoom.live = null; }   // комната ещё ждёт отключившихся — дальше она ничего не запишет
+      const to = new Saves(WorldRoom.saveDir).archive(hero, host); if (r) await r.disconnect();
+      console.log(`[сохранения] начато заново (${host ? 'мир и житель' : 'только житель'}), прежнее: ${to || 'пусто'}`); return '';
+    } catch (e) { console.warn('[сохранения] не удалось начать заново', e); return 'Не получилось убрать старое сохранение. Подробности — в окне сервера.'; }
   }
 
   onCreate() {
@@ -343,7 +355,7 @@ export class WorldRoom extends Room {
     if (this.phones.has(client.sessionId)) { this.phones.delete(client.sessionId); this.sendRoster(); return; }
     const p = this.players.get(client.sessionId);
     if (p) for (const [sid, f] of this.phones) if (f.owner === p.id) { this.phones.delete(sid); f.client.leave(4002, 'Житель вышел из игры'); }
-    if (p) { this.camp.leave(p.id); this.garage.leave(p.id); this.drop(p); this.saveChar(p); } this.players.delete(client.sessionId); this.sendRoster();
+    if (p) { this.legends.zavtra.settle(p.id); this.camp.leave(p.id); this.garage.leave(p.id); this.drop(p); this.saveChar(p); } this.players.delete(client.sessionId); this.sendRoster();
     console.log(`[мир] вышел ${p?.name ?? client.sessionId}, игроков: ${this.players.size}`);
   }
 
@@ -356,7 +368,7 @@ export class WorldRoom extends Room {
       for (const p of this.players.values()) this.saveChar(p);
     } catch (e) { console.warn('[сохранения] не удалось записать', e); }
   }
-  onDispose() { if (WorldRoom.live === this) WorldRoom.live = null; this.saveAll(); this.klod?.mind.stop(); }
+  onDispose() { if (WorldRoom.live === this) WorldRoom.live = null; for (const p of this.players.values()) this.legends.zavtra.settle(p.id); this.saveAll(); this.klod?.mind.stop(); }
 
   sendRoster(note = '') {
     const msg: MsgRoster = { players: [...this.players.values()].map(p => ({ id: p.id, name: p.name, color: p.color, look: p.look, level: p.level, xp: p.xp, maxHp: p.baseMaxHp, slot: p.slot, pip: p.inv.pulse3 > 0, phone: [...this.phones.values()].some(f => f.owner === p.id) })), ...(note ? { note } : {}) };

@@ -2,6 +2,7 @@
 // Сервер держит игрока на месте, пока идёт сцена, и переставляет его в точке «в темноте»; клиент по этим же путям ведёт модель и камеру.
 import { VOLNA_RIDES } from './legends/volna.ts';
 import { PLATEAU_RIDES } from './legends/plateau.ts';
+import { HALL_RIDES } from './legends/halls.ts';
 
 export interface Ride {
   /** сколько секунд идём туда (потом — смена уровня) и сколько выходим на новом месте */
@@ -22,6 +23,7 @@ export const RIDES: Record<string, Ride> = {
   cargo3: { in: 3.4, out: 1.6, from: [[104, 0, 42.7]], to: [[-13.5, 0, 21.2], [-13.5, 0, 21.15], [-13.5, 0, 17.4]], pose: 'stand', pose2: 'walk', face: Math.PI, label: 'Грузовой подъёмник на уровень 1' },
   cargo1: { in: 3.4, out: 1.6, from: [[-13.5, 0, 21.2]], to: [[104, 0, 42.7], [104, 0, 42.65], [104, 0, 39.2]], pose: 'stand', pose2: 'walk', face: Math.PI, label: 'Грузовой подъёмник к реактору' },
   ...PLATEAU_RIDES,
+  ...HALL_RIDES,
   ...VOLNA_RIDES,
   vent: { in: 1.9, out: 0.9, from: [[168.5, 0, -11.25], [168.5, 0.95, -11.4], [168.5, 1, -13]], to: [[13.5, 2.4, 12.5], [13.5, 0, 13.5], [13.5, 0, 13.6]], pose: 'crawl', pose2: 'drop', label: 'Вентиляция в офис смотрителя' },
 };

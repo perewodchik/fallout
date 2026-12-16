@@ -4,6 +4,7 @@
 import { ITEMS, ENEMIES, DWELLERS, ES, V156, V156_INTERACT, V156_LINKS, V189, V189_INTERACT, V189_LINKS, dwellerPosAt, isBetween, levelAt, setV156Doors, setV189Doors, skillValue, type FlagValue, type Inv } from '@db/shared';
 import type { Player, WorldRoom } from '../WorldRoom.ts';
 import { Dream163 } from './Dream163.ts';
+import { Vault174 } from './Vault174.ts';
 import {
   canSeeStash,
   effectiveScienceReq,
@@ -151,6 +152,10 @@ export class VaultsController {
 
   /** Убежище 163: сон и явь (Dream163.ts) */
   readonly dream = new Dream163(this);
+  /** Убежище 174 внутри (Vault174.ts) */
+  readonly count = new Vault174(this);
+  get filterBlocks() { return this.v174FilterBlocks; }
+  replaceBlock(p: Player) { this.v174ReplaceFilterBlock(p, true); }
 
   constructor(readonly room: WorldRoom) {
     for (const q of VAULT_QUESTS) {
@@ -164,9 +169,7 @@ export class VaultsController {
   /** Быстрая точка входа из обработчика взаимодействий E для VAULT_INTERACT */
   onInteract(p: Player, interactId: string): boolean {
     if (interactId.startsWith('vault_156_') || interactId === 'v156c_council') return this.v156Interact(p, interactId);
-    if (interactId === 'vault_174_door') { this.openPanel(p, 'vault_hub', '174'); return true; }
-    if (interactId === 'vault_174_cabin_a') { this.enterAirlockCabin(p, 0); return true; }
-    if (interactId === 'vault_174_cabin_b') { this.enterAirlockCabin(p, 1); return true; }
+    if (interactId.startsWith('vault_174_')) return this.count.interact(p, interactId);
     if (interactId.startsWith('vault_189_')) return this.v189Interact(p, interactId);
     if (interactId.startsWith('vault_163_')) return this.dream.interact(p, interactId);
     return false;
@@ -238,6 +241,7 @@ export class VaultsController {
         this.openPanel(p, 'airlock174', '174');
         return;
       case 'v174_airlock_enter':
+        if (!this.count.allowed()) { this.note(p, 'Доктор Сыч: «Счёт не окончен». Поговорите с ходоком на остановке.'); this.sync(p.id); return; }
         this.enterAirlockCabin(p, msg.cabin);
         return;
       case 'v174_airlock_leave':
@@ -246,19 +250,8 @@ export class VaultsController {
       case 'v174_airlock_wash':
         this.washInAirlock(p);
         return;
-      case 'v174_filter_valve':
-        this.v174ValveHolder = msg.hold ? p.id : (this.v174ValveHolder === p.id ? null : this.v174ValveHolder);
-        this.note(p, msg.hold ? 'Вы держите вентиль давления — напарник может менять блоки фильтра!' : 'Вентиль отпущен.');
-        this.sync();
-        return;
-      case 'v174_filter_block':
-        this.v174ReplaceFilterBlock(p);
-        return;
-      case 'v174_day_of_count':
-        this.v174DayOfCount(p, msg.approach);
-        return;
-      case 'v174_deck_d':
-        this.v174DeckDChoice(p, msg.outcome);
+      case 'v174_filter_valve': case 'v174_filter_block': case 'v174_day_of_count': case 'v174_deck_d':
+        this.note(p, 'Это делают внутри Убежища 174: фильтр в водоочистке, колокол в Зале Счёта, разговор с Рябовой в кабинете.'); this.sync(p.id);
         return;
       // 189
       case 'open_automat189':
@@ -340,8 +333,9 @@ export class VaultsController {
       if (changed) this.sync();
     }
 
-    // 3. Убежище 163
+    // 3. Убежища 163 и 174
     this.dream.step(dt);
+    this.count.step(dt);
   }
 
   // ——— Терминалы (В0) ———
@@ -471,7 +465,7 @@ export class VaultsController {
     const hasKey = !!(c.key && (p.inv[c.key] ?? 0) > 0);
     const hasCard = !!(c.keycard && hasKeycardAccess(p.inv, c.vault, c.keycard, VAULT_KEYCARDS));
     const hasSkill = !!(c.lock && skillValue(p.profile, c.lock.skill) >= c.lock.req);
-    if ((c.lock || c.key || c.keycard) && !hasKey && !hasCard && !hasSkill) {
+    if ((c.lock || c.key || c.keycard) && !(id === 'c174_reserve' && this.flags.v174_open) && !hasKey && !hasCard && !hasSkill) {
       const reqs: string[] = [];
       if (c.lock) reqs.push(`${c.lock.skill} ${c.lock.req}`);
       if (c.keycard) reqs.push(`ключ-карта (${c.keycard})`);
@@ -518,7 +512,7 @@ export class VaultsController {
   private advanceQuest(p: Player, questId: string, choice?: string) {
     const def = vaultQuestById(questId);
     if (!def) return;
-    if (def.vault !== '174') { this.note(p, `Задания Убежища ${def.vault} идут сами: делайте дело внутри убежища.`); this.sync(p.id); return; }
+    if (def) { this.note(p, `Задания Убежища ${def.vault} идут сами: делайте дело внутри убежища.`); this.sync(p.id); return; }
     const st = this.quests[questId] ?? { id: questId, vault: def.vault, stage: 0, status: 'available' as const };
     if (st.status === 'done') return;
     st.status = 'active';
@@ -797,7 +791,7 @@ export class VaultsController {
   }
 
   // ——— Убежище 174: Шлюз на 2 кабины, ремонт фильтра вдвоём, День Счёта, Ярус «Д» ———
-  private enterAirlockCabin(p: Player, cabin: 0 | 1) {
+  enterAirlockCabin(p: Player, cabin: 0 | 1) {
     this.leaveAirlock(p, false);
     if (this.v174Cabins[cabin] && this.v174Cabins[cabin] !== p.id) {
       this.note(p, `Кабина ${cabin === 0 ? 'А' : 'Б'} занята напарником — займите соседнюю.`);
@@ -842,8 +836,8 @@ export class VaultsController {
     this.sync();
   }
 
-  private v174ReplaceFilterBlock(p: Player) {
-    const solo = this.room.players.size <= 1;
+  private v174ReplaceFilterBlock(p: Player, held = false) {
+    const solo = held || this.room.players.size <= 1;
     if (!solo && (!this.v174ValveHolder || this.v174ValveHolder === p.id)) {
       this.note(p, 'Кооп-ремонт: один игрок должен держать вентиль давления, пока второй меняет блоки фильтра!');
       this.sync(p.id);
@@ -862,7 +856,7 @@ export class VaultsController {
     this.room.saveAll();
   }
 
-  private v174DayOfCount(p: Player, approach: 'calm' | 'airlock' | 'scare') {
+  v174DayOfCount(p: Player, approach: 'calm' | 'airlock' | 'scare') {
     if (approach === 'scare') {
       this.v174DaysLeft = 365;
       this.setFlag('v174_days_left', 365);
@@ -882,11 +876,12 @@ export class VaultsController {
     this.room.saveAll();
   }
 
-  private v174DeckDChoice(p: Player, outcome: 'truth' | 'silent' | 'blackmail') {
+  v174DeckDChoice(p: Player, outcome: 'truth' | 'silent' | 'blackmail') {
     this.setFlag('v174_deck_d', outcome);
     this.completeQuest('q174_deck_d', outcome);
     if (outcome === 'truth') {
-      this.say('Варя Рябова', 'Правда о 2117 годе сказана вслух. Мать ушла в отставку — я приму Устав по-честному.');
+      if (this.flags.v174_hodok === 'ford_with_varya') this.say('Злата Арсеньевна', 'Правда о 2117 годе сказана вслух. Рябова сняла значок, Варя ушла. Смотреть за домом буду я. Дети помогут.');
+      else this.say('Варя Рябова', 'Правда о 2117 годе сказана вслух. Мать ушла в отставку — я приму Устав по-честному.');
     } else if (outcome === 'blackmail') {
       this.giveVaultItems(p, { caps: 250, pistol10: 1 }, 'Шантаж Рябовой');
       this.say('Евдокия Рябова', 'Забирайте крышки и пистолет… и пусть Варя никогда не узнает, кто вы.');
@@ -1256,7 +1251,7 @@ export class VaultsController {
   private v189Near(p: Player, msg: any): boolean {
     const near = (x: number, z: number, r = 4) => Math.hypot(p.s.x - x, p.s.z - z) <= r;
     const pt = (id: string) => V189_INTERACT.find(i => i.id === id)!;
-    const obj = (o: { vault: VaultId; x: number; z: number } | undefined) => !o || o.vault !== '189' && o.vault !== '163' || near(o.x, o.z);
+    const obj = (o: { vault: VaultId; x: number; z: number } | undefined) => !o || o.vault === '156' || near(o.x, o.z);
     switch (msg.do) {
       case 'open_terminal': case 'terminal_password': case 'terminal_hack': case 'terminal_action': return obj(vaultTerminalById(msg.id));
       case 'open_safe': case 'safe_code': case 'safe_pick': return obj(vaultSafeById(msg.id));
@@ -1427,6 +1422,7 @@ export class VaultsController {
     if (typeof d.v163ShiftNum === 'number') this.flags.v163_shift_num = d.v163ShiftNum;
     if (d.v163Stress === 0 || d.v163Stress === 1 || d.v163Stress === 2 || d.v163Stress === 3) this.flags.v163_stress = d.v163Stress;
     this.dream.restore(d);
+    this.count.mirror();
     this.mirror156();
     this.mirror189();
     this.sync();

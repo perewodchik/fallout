@@ -4,9 +4,10 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { extend, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { levelAt, V156, V189 } from '@db/shared';
+import { HALL_LIST, hallAt, levelAt, V156, V189 } from '@db/shared';
 import { net } from './net';
 import { combatUI } from './combat';
+import { cullBegin, cullEnd } from './cull';
 
 /** x, y, z, сила, дальность, цвет, спад, имя — именованными управляют компоненты (ядро «Опекуна», реактор) */
 type L = [number, number, number, number, number, string, number?, string?];
@@ -42,6 +43,16 @@ LEVELS[8] = [[2836, 5, -5, 20, 17, '#e8f2ff', 1.5, 'h163a'], [2856, 5, -5, 20, 1
   [2873, 3.8, -2, 10, 11, '#bfe8ff', 1.5], [2884, 2.6, 0, 7, 8, '#ff5a40', 1.5], [2861, 2.4, 21, 12, 10, '#ffb84a', 1.5], [2832, 3.6, 21.5, 8, 10, '#cfe9ff', 1.5], [2848, 3.6, 20, 8, 11, '#e6f4ff', 1.5], [2832, 3.6, -20, 7, 11, LAMP, 1.5], [2853, 3.6, -20, 8, 12, LAMP, 1.5]];
 LEVELS[9] = [[3050, 3, -10, 12, 13, WARM, 1.5], [3033, 3.2, 27, 10, 11, WARM, 1.5], [3027, 2.8, 12, 6, 9, WARM, 1.5], [3027, 2.8, -1, 6, 9, WARM, 1.5], [3073, 2.8, 12, 6, 9, WARM, 1.5], [3073, 2.8, -1, 6, 9, WARM, 1.5], [3026, 2.8, -16, 6, 9, WARM, 1.5], [3073, 2.8, -16, 7, 9, '#eef6ff', 1.5]];
 /** Под открытым небом: пустошь и лагерь во сне */
+// Убежище 174: 11.1 шлюз и Зал Счёта с комнатами, 11.2 жилой коридор, 11.3 водоочистка, склад и ярус «Д»
+LEVELS[11.1] = [[3507, 3.4, 0, 8, 10, '#dff2e8', 1.5], [3519, 5.2, -5, 16, 14, '#f2f4e6', 1.5], [3519, 5.2, 5, 16, 14, '#f2f4e6', 1.5], [3531, 5.2, -5, 16, 14, '#f2f4e6', 1.5], [3531, 5.2, 5, 16, 14, '#f2f4e6', 1.5], [3535.5, 4.6, 0, 18, 11, '#ffd9a0', 1.5], [3520, 3.2, -16.5, 8, 10, WARM, 1.5], [3532, 3.4, -16.5, 10, 10, '#eaf6ff', 1.5], [3520, 3.4, 15, 8, 10, WARM, 1.5], [3532, 3.4, 16, 8, 10, LAMP, 1.5]];
+LEVELS[11.2] = [[3547, 3, -7, 10, 11, '#eef6ea', 1.5], [3560, 3, -7, 10, 11, LAMP, 1.5], [3570, 2.2, -7, 9, 9, '#ff9ad0', 1.5], [3576, 2.2, -7, 9, 9, '#ff9ad0', 1.5], [3546, 3, 2, 8, 10, '#eef6ea', 1.5], [3556, 3, 2, 8, 10, '#eef6ea', 1.5], [3566, 3, 2, 8, 10, '#eef6ea', 1.5], [3575, 3, 4, 8, 10, '#eef6ea', 1.5], [3549, 2.8, 6, 5, 7, WARM, 1.5], [3561, 2.8, 6, 5, 7, WARM, 1.5]];
+LEVELS[11.3] = [[3588, 3.6, 2.6, 10, 13, '#ffb060', 1.5, 'heart174'], [3585, 4.6, 5.5, 14, 13, '#dff0ff', 1.5], [3592, 4.6, -5.5, 12, 12, '#dff0ff', 1.5], [3601, 3.6, -7, 9, 10, '#ffd9a0', 1.5], [3601, 3.6, 4, 9, 10, '#dff0ff', 1.5], [3612, 1.2, 6, 3.4, 8, '#ff9a50', 1.6], [3615.6, 2.5, -1.4, 2.4, 6, '#a8c8ff', 1.6]];
+// залы «Завтра»: 10.1 «Космос», 10.2 автоматы, 10.3 бар, 10.4 Шпиль, 10.5 «Аврора»
+LEVELS[10.1] = [[3209.5, 3.4, -5, 14, 11, '#ffe0b0', 1.5], [3209.5, 3.4, 4, 14, 11, '#ffe0b0', 1.5], [3228.6, 3.4, -5, 14, 11, '#ffe0b0', 1.5], [3228.6, 3.4, 4, 14, 11, '#ffe0b0', 1.5], [3234.6, 3.2, 11, 10, 9, '#ffd09a', 1.5], [3220, 5, -13.5, 22, 13, '#ff8ad0', 1.5], [3236.5, 3, -5, 12, 10, '#5fc8ff', 1.5], [3202.5, 3, -5, 14, 12, '#5fc8ff', 1.5], [3205, 3.4, 12, 14, 12, '#8fb0ff', 1.5], [3220, 5.5, 8, 20, 16, '#a8c0ff', 1.5]];
+LEVELS[10.2] = [[3267, 4.4, 1, 16, 13, '#ffd9a0', 1.5], [3274, 4.4, 1, 16, 13, '#ffd9a0', 1.5], [3281, 4.4, 1, 16, 13, '#ffd9a0', 1.5], [3274, 4, -8.6, 20, 13, '#9fe8b0', 1.5], [3264, 3.6, -8.5, 10, 9, '#ffe2b0', 1.5], [3285, 3.2, -7.6, 10, 9, '#ffd09a', 1.5], [3274, 4, 9, 14, 13, '#ffd9a0', 1.5]];
+LEVELS[10.3] = [[3308, 2.9, -4.6, 13, 9, '#ffbe70', 1.5], [3303, 2.6, -0.4, 8, 7, '#ffb060', 1.5], [3313, 2.6, -0.4, 8, 7, '#ffb060', 1.5], [3303, 2.6, 4.2, 8, 7, '#ffb060', 1.5], [3313, 2.6, 4.2, 8, 7, '#ffb060', 1.5], [3315, 1.2, 1.8, 8, 6, '#ff7a30', 1.6, 'stoveBar']];
+LEVELS[10.4] = [[3344, 6, -5, 22, 20, '#ffe6b8', 1.5], [3344, 6, 4, 30, 18, '#fff0d4', 1.5], [3344, 5, 12, 26, 15, '#fff0d4', 1.5], [3332.5, 4, -10, 14, 11, '#ffd9a0', 1.5], [3355.5, 4, -10, 14, 11, '#ffd9a0', 1.5], [3333, 4, 4, 14, 12, '#ffe6c8', 1.5], [3355, 4, 4, 14, 12, '#ffe6c8', 1.5]];
+LEVELS[10.5] = [[3395, 5.5, 13, 34, 17, '#ffdca8', 1.5], [3382, 3.2, 13, 12, 9, '#ffd09a', 1.5], [3408, 3.2, 13, 12, 9, '#ffd09a', 1.5], [3378, 3.4, 15, 8, 9, '#ffd09a', 1.5], [3395, 7, -3, 26, 20, '#ffcf90', 1.5, 'aurHall'], [3386, 6, -13, 4, 16, '#ff7ab8', 1.5, 'aurL'], [3404, 6, -13, 4, 16, '#7ab8ff', 1.5, 'aurR'], [3395, 6.5, -15, 6, 16, '#ffe6b0', 1.5, 'aurC']];
 export const outdoors = (x: number) => { const l = levelAt(x); return l === 4 || l === 9; };
 /** В тире лампы реакторного зала переезжают сюда: оттуда зал не виден, а лишние источники стоят кадров */
 LEVELS[3.5] = [...LEVELS[3].slice(0, 8), [90.5, 3.6, 5.4, 13, 11, WARM, 1.5], [97.5, 3.6, 5.4, 13, 11, WARM, 1.5], [91, 3.6, -5, 16, 13, '#e6f4ff', 1.5], [97, 3.6, -5, 16, 13, '#e6f4ff', 1.5]];
@@ -72,7 +83,7 @@ export const lampOf = (id: string) => named.get(id);
 export function LevelLights() {
   const lv = useRef(0);
   useFrame(() => {
-    const at = levelAt(net.me.x), l = at === 3 && net.me.z < 8.5 && net.me.x > 86.5 ? 3.5 : at === 6 ? 6 + V156.tier(net.me.x) / 10 : at === 7 ? 7 + V189.tier(net.me.z) / 10 : at; if (l === lv.current) return; lv.current = l; named.clear();
+    const at = levelAt(net.me.x), l = at === 3 && net.me.z < 8.5 && net.me.x > 86.5 ? 3.5 : at === 6 ? 6 + V156.tier(net.me.x) / 10 : at === 7 ? 7 + V189.tier(net.me.z) / 10 : at === 11 ? (net.me.x < 3540 ? 11.1 : net.me.x < 3580 ? 11.2 : 11.3) : at === 10 ? 10 + (HALL_LIST.indexOf(hallAt(net.me.x)!) + 1) / 10 : at; if (l === lv.current) return; lv.current = l; named.clear();
     pool.forEach((p, i) => { const s = LEVELS[l]?.[i]; if (!s) { p.intensity = 0; return; } p.position.set(s[0], s[1], s[2]); p.intensity = s[3]; p.distance = s[4]; p.color.set(s[5]); p.decay = s[6] ?? 2; if (s[7]) named.set(s[7], p); });
   });
   return <>{pool.map((p, i) => <primitive key={i} object={p} />)}{spare.map((p, i) => <primitive key={`s${i}`} object={p} />)}</>;
@@ -83,7 +94,7 @@ export function LevelLights() {
 export function Warmup() {
   const { gl, scene, camera } = useThree();
   const queue = useMemo(() => ({ tex: [] as THREE.Texture[], seen: new Set<THREE.Texture>() }), []);
-  const st = useRef({ phase: 0, t: 0, idle: 0, ok: 0 }), run = () => {
+  const tick = useRef(0), st = useRef({ phase: 0, t: 0, idle: 0, ok: 0 }), run = () => {
     scene.traverse(o => { const m = (o as THREE.Mesh).material; for (const x of Array.isArray(m) ? m : m ? [m] : []) for (const v of Object.values(x)) if (v instanceof THREE.Texture && v.image && !queue.seen.has(v) && !(v as any).isRenderTargetTexture) { queue.seen.add(v); queue.tex.push(v); } });
     // заодно — шейдеры под другое число ламп: иначе выход на поверхность замер бы на их сборке
     const out = outdoors(net.me.x); if (!combatUI.loading) { budget(scene, out ? IN_LAMPS : OUT_LAMPS); void gl.compileAsync(scene, camera).catch(() => {}); }
@@ -100,7 +111,8 @@ export function Warmup() {
     }
   });
   // рисуем сами (приоритет 1 выключает автоматическую отрисовку): до готовности шейдеров — экран загрузки
-  useFrame(() => { if (!combatUI.loading || st.current.phase === 2) { budget(scene, outdoors(net.me.x) ? OUT_LAMPS : IN_LAMPS); gl.render(scene, camera); } }, 1);
+  useFrame(() => { if (!combatUI.loading || st.current.phase === 2) { const out = outdoors(net.me.x), sh = !((tick.current ^= 1)) || combatUI.loading; gl.shadowMap.autoUpdate = false; gl.shadowMap.needsUpdate = sh;   // тени — через кадр: глаз не замечает, а стоят они трети кадра
+    cullBegin(scene, camera, net.me.x, net.me.z, out ? 62 : 32, sh); budget(scene, out ? OUT_LAMPS : IN_LAMPS); gl.render(scene, camera); cullEnd(); } }, 1);
   useFrame(() => { if (combatUI.loading && st.current.phase < 2) return; const t = queue.tex.pop(); if (t) try { gl.initTexture(t); } catch { /* текстура ещё не готова — загрузится при показе */ } });
   return null;
 }
