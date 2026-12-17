@@ -9,7 +9,8 @@
 //   { "orbit": "имя", "r": 30, "h": 16, "n": 4 } — n кадров свободной камерой вокруг игрока (вид на место сверху-сбоку)
 //   { "walk": [x, z], "ms": 30000 }      — дойти ногами (застревания попадут в отчёт)
 //   { "hold": "KeyW", "ms": 1500 }       — держать клавишу
-import { exec, state, fps, errors, errorsSince, walk } from './debug';
+//   { "probe": [x, z, tx, tz], "name": "…" } — идти напролом к (tx, tz): прошёл ли сквозь первую нарисованную стенку
+import { exec, state, fps, errors, errorsSince, walk, probe } from './debug';
 
 const w = window as any;
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
@@ -67,6 +68,10 @@ async function runSteps(run: string, scen: string, steps: any[]) {
         while (Date.now() - t0 < (s.ms ?? 30000) + 500 && Math.hypot(m().x - x, m().z - z) > 0.7) await sleep(250);
         await post({ run, scen, log: `walk → ${x}, ${z}: ${Math.hypot(m().x - x, m().z - z) < 0.8 ? 'дошёл' : `застрял в ${m().x.toFixed(1)}, ${m().z.toFixed(1)}`} за ${Math.round((Date.now() - t0) / 1000)} с` });
         exec('stop');
+      } else if (s.probe) {   // { "probe": [x, z, tx, tz], "name": "…" } — проверка столкновений
+        const [x, z, tx, tz] = s.probe, r = await probe(x, z, tx, tz);
+        await post({ run, scen, log: `сквозь ${s.name ?? ''} (${x}, ${z}) → (${tx}, ${tz}): ${r}` });
+        await shot(run, scen, s.name ?? `стенка-${x}-${z}`, s.w);
       } else if (s.hold) { w.__keys.press(s.hold); await sleep(s.ms ?? 1000); w.__keys.release(s.hold); }
     } catch (e: any) { await post({ run, scen, log: `шаг ${JSON.stringify(s)} упал: ${e?.message ?? e}` }); }
   }

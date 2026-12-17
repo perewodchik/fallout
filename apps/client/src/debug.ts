@@ -6,6 +6,7 @@
 //  • window.__debug — те же команды функциями (для автотестов и будущей админки, docs/admin/README.md).
 // Серверные команды (телепорт, вещи, стадия, враги) работают, только если хост запущен с DEBUG_CMDS=1.
 // Без ?debug=1 модуль ничего не меняет в игре: только ловит ошибки консоли в кольцевой буфер (это дёшево).
+import * as THREE from 'three';
 import { PLACES, NPCS, INTERACT, REGIONS, STAGES, ITEMS, WEAPONS, ENEMIES, ROOM_LOCKERS, placeAt } from '@db/shared';
 
 const qs = new URLSearchParams(location.search);
@@ -126,6 +127,32 @@ export function walk(x: number, z: number, ms = 60000) {
 }
 
 // ---------- свободная камера ----------
+// ---------- проверка столкновений: идти напролом сквозь то, что нарисовано ----------
+const nap = (ms: number) => new Promise(r => setTimeout(r, ms));
+const shownMesh = (o: any) => { if (!o.isMesh) return false; const mt = Array.isArray(o.material) ? o.material[0] : o.material; if (mt && (mt.visible === false || mt.colorWrite === false || (mt.transparent && mt.opacity < 0.1))) return false; for (let p = o; p; p = p.parent) if (p.visible === false) return false; return true; };
+/** Встать в (x, z) и идти по прямой к (tx, tz) без обхода: луч на высоте пояса находит первую нарисованную стенку,
+ *  бот жмёт W и смотрит, прошёл ли сквозь неё. Строка-итог: ПРОШЁЛ НАСКВОЗЬ / упёрся / не дошёл. */
+export async function probe(x: number, z: number, tx: number, tz: number): Promise<string> {
+  stopWalk(); dbg({ at: [x, z, 0] });
+  for (const t0 = performance.now(); performance.now() - t0 < 6000;) { await nap(200); const m = me(); if (m && Math.hypot(m.x - x, m.z - z) < 1.5) break; }
+  await nap(1500);   // мир вокруг догрузился, сервер поставил на землю
+  const m = me(), sx = m.x, sz = m.z, dx = tx - sx, dz = tz - sz, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L, yaw = Math.atan2(-ux, -uz);
+  const rc = new THREE.Raycaster(new THREE.Vector3(sx + ux * 0.6, (m.y ?? 0) + 1, sz + uz * 0.6), new THREE.Vector3(ux, 0, uz), 0, L);
+  const hit = rc.intersectObject(w.__scene, true).find(h => shownMesh(h.object));
+  if (!hit) return `(${r1(sx)}, ${r1(sz)}) → (${tx}, ${tz}): на высоте пояса ничего не нарисовано`;
+  const wall = hit.distance + 0.6, what = `${hit.object.name || hit.object.type} в ${r1(hit.point.x)}, ${r1(hit.point.z)}`;
+  const k = keys(); k.look.yaw = yaw; k.press('KeyW');
+  let best = 0, gain = performance.now();
+  for (const t0 = performance.now(); performance.now() - t0 < Math.max(5000, wall * 700);) {
+    await nap(100); k.look.yaw = yaw; const p = me(), along = (p.x - sx) * ux + (p.z - sz) * uz;
+    if (along > best + 0.05) { best = along; gain = performance.now(); }
+    if (along > wall + 0.8 || performance.now() - gain > 1200) break;
+  }
+  k.release('KeyW');
+  return best > wall + 0.8 ? `ПРОШЁЛ НАСКВОЗЬ: стенка в ${r1(wall)} м (${what}), прошёл ${r1(best)} м`
+    : best > wall - 1.5 ? `упёрся: стенка в ${r1(wall)} м (${what}), дошёл до ${r1(best)} м — столкновение есть`
+    : `не дошёл до стенки: встал на ${r1(best)} м, стенка в ${r1(wall)} м (${what}) — держит что-то другое`;
+}
 export function cam(a: number[] | null) { w.__free = a && a.length >= 6 ? a : null; return a ? 'камера закреплена' : 'камера снова за игроком'; }
 
 // ---------- команды ----------
@@ -165,6 +192,7 @@ export const COMMANDS: Record<string, Cmd> = {
   face: { args: '[враг]', help: 'навести прицел (центр экрана) на ближайшего живого врага', run: a => { const m = me(), n = net();
     const es = [...n.enemies.values()].filter((e: any) => e.view.state !== 3 && (!a[0] || e.type === a[0])).sort((p: any, q: any) => Math.hypot(p.view.x - m.x, p.view.z - m.z) - Math.hypot(q.view.x - m.x, q.view.z - m.z));
     const e: any = es[0]; if (!e) return 'врагов нет'; void aimAt(e); return `навожу на ${e.type}, ${r1(Math.hypot(e.view.x - m.x, e.view.z - m.z))} м`; } },
+  probe: { args: '<x z tx tz>', help: 'идти напролом из (x z) к (tx tz): проходит ли сквозь нарисованную стенку', run: a => { void probe(num(a[0]), num(a[1]), num(a[2]), num(a[3])).then(r => print(r)); return 'иду напролом…'; } },
   aimed: { args: '', help: 'как навёлся прицел после face', run: () => lastAim },
   look: { args: '<рысканье°> [тангаж°]', help: 'повернуть взгляд (0 = на север, −z)', run: a => { const l = keys().look; l.yaw = num(a[0]) * Math.PI / 180; if (a[1]) l.pitch = num(a[1]) * Math.PI / 180; return 'ок'; } },
   turn: { args: '<°>', help: 'повернуться на угол (+ влево)', run: a => { keys().look.yaw += num(a[0]) * Math.PI / 180; return 'ок'; } },
