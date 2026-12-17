@@ -18,7 +18,7 @@ export function makeMats() {
     concrete: pbr('cracked_concrete_wall', 3, { color: '#dcd3bc' }), cream: std({ color: '#e8dfc8', roughness: 0.72 }), white: std({ color: '#f1eee4', roughness: 0.55 }),
     paving: pbr('cracked_concrete_wall', 4, { color: '#b8b09c' }), road: pbr('road_damaged', 8, { color: '#a49c8c' }), sand: pbr('sand_01', 7, { color: '#c9b48e' }),
     dirt: pbr('dry_ground_rocks', 6, { color: '#a08a6c' }), rock: pbr('dry_ground_rocks', 10, { color: '#9a7f62' }),
-    steel: pbr('metal_plate', 2, { color: '#a7b0bb', metal: 0.7, rough: 0.4 }), dark: std({ color: '#1d2430', metalness: 0.7, roughness: 0.45 }), black: std({ color: '#0b0c0e', roughness: 0.9 }),
+    steel: std({ color: '#a7b0bb', metalness: 0.75, roughness: 0.32 }) /* нержавейка города гладкая: рифлёный лист был на столбах, рельсах и турникетах */, dark: std({ color: '#1d2430', metalness: 0.7, roughness: 0.45 }), black: std({ color: '#0b0c0e', roughness: 0.9 }),
     gold: std({ color: '#e0b040', metalness: 0.82, roughness: 0.28, emissive: '#5a3a06', emissiveIntensity: 0.3 }),
     glass: std({ color: '#6fc3e0', transparent: true, opacity: 0.42, roughness: 0.08, metalness: 0.3, side: THREE.DoubleSide, depthWrite: false }),
     water: std({ color: '#2b7d9c', transparent: true, opacity: 0.82, roughness: 0.06, metalness: 0.2 }),
