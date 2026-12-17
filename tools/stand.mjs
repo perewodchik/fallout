@@ -97,7 +97,9 @@ function pushReports() {
   must(reports, 'add', '-A');
   if (!git(reports, 'diff', '--cached', '--quiet').ok || !git(reports, 'rev-parse', '--verify', 'HEAD').ok) {
     const tree = must(reports, 'write-tree');
-    const c = spawnSync('git', ['commit-tree', tree, '-m', `стенд: отчёты ${new Date().toISOString()} (${BRANCH} ${commit})`], { cwd: reports, encoding: 'utf8' });
+    // имя автора в git может быть не настроено — тогда подписываемся стендом (только для этого коммита)
+    const who = git(reports, 'config', 'user.email').out ? {} : { GIT_AUTHOR_NAME: 'Стенд DUST BUDDIES', GIT_AUTHOR_EMAIL: 'stand@localhost', GIT_COMMITTER_NAME: 'Стенд DUST BUDDIES', GIT_COMMITTER_EMAIL: 'stand@localhost' };
+    const c = spawnSync('git', ['commit-tree', tree, '-m', `стенд: отчёты ${new Date().toISOString()} (${BRANCH} ${commit})`], { cwd: reports, encoding: 'utf8', env: { ...process.env, ...who } });
     if (c.status !== 0) { say('не получилось собрать коммит отчётов: ' + c.stderr); return; }
     const id = c.stdout.trim(); must(reports, 'reset', '--soft', id);
     const p = git(reports, 'push', '--quiet', '--force', 'origin', `${id}:refs/heads/${REPORTS}`);
