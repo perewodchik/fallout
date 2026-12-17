@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { TAPE2_CABINET, TAPE_DESKS, POSTMAN_BOOTH, CONTAINERS, INTERACT, S, WORLD, levelAt, floorAt, YURKO_HIDEOUT, rayBox, vaultGoal, type Interactable } from '@db/shared';
 import { PUNCHCARDS } from '../../../packages/shared/src/legends/mednogorsk.ts';
 import { net, flagOn } from './net';
-import { Build, Static, type Mat, type V3 } from './Vault';
+import { Build, Static, boxUV, tileOf, type Mat, type V3 } from './Vault';
 import { Sign } from './Surface';
 import { createCharacter } from './char/character';
 import { interactHidden, nearInteract, nearLoot, roomTasks } from './MissionHud';
@@ -18,7 +18,7 @@ export class Local {
   constructor(private b: Build, private x: number, private y: number, private z: number, private yaw = 0) {}
   private at(x: number, y: number, z: number): V3 { const c = Math.cos(this.yaw), s = Math.sin(this.yaw); return [this.x + x * c + z * s, this.y + y, this.z - x * s + z * c]; }
   private turn(r: V3 = [0, 0, 0]): V3 { return [r[0], r[1] + this.yaw, r[2]]; }
-  box(m: Mat, x: number, y: number, z: number, w: number, h: number, d: number, r?: V3) { this.b.add(m, new THREE.BoxGeometry(w, h, d), this.at(x, y, z), this.turn(r)); return this; }
+  box(m: Mat, x: number, y: number, z: number, w: number, h: number, d: number, r?: V3) { this.b.add(m, boxUV(new THREE.BoxGeometry(w, h, d), tileOf(m)), this.at(x, y, z), this.turn(r)); return this; }
   cyl(m: Mat, x: number, y: number, z: number, r: number, h: number, rot?: V3, r2 = r, seg = 16) { this.b.add(m, new THREE.CylinderGeometry(r2, r, h, seg), this.at(x, y, z), this.turn(rot)); return this; }
   ball(m: Mat, x: number, y: number, z: number, r: number) { this.b.add(m, new THREE.SphereGeometry(r, 16, 12), this.at(x, y, z)); return this; }
   ring(m: Mat, x: number, y: number, z: number, r: number, t: number, rot?: V3) { this.b.add(m, new THREE.TorusGeometry(r, t, 8, 24), this.at(x, y, z), this.turn(rot)); return this; }

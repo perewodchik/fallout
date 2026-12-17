@@ -3,6 +3,7 @@
 // лампы в клетках, разметка на полу, толстая гермодверь; серверная — машинный зал 60-х: фальшпол, шкафы с лентами, пульт оператора.
 // Столкновения — packages/shared/src/world.ts. Здесь всё неподвижное собирается в один меш на материал; лучи камеры и пуль его не видят,
 // для них — невидимые простые коробки (Colliders).
+import { PAL } from './style/palette';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -86,7 +87,7 @@ function makeMats() {
     tech: sheet('#7d8a88', [0], { metalness: 0.3, roughness: 0.55 }), green: sheet('#3c5a50', [0], { metalness: 0.25, roughness: 0.5 }),
     rib: sheet('#59646c', [], { metalness: 0.55, roughness: 0.45 }), dark: std({ color: '#23282c', metalness: 0.6, roughness: 0.5 }), black: std({ color: '#08090a', metalness: 0.2, roughness: 0.9 }),
     yellow: sheet('#d8a624', [], { metalness: 0.2, roughness: 0.55 }), hazard: std({ map: hazard(), metalness: 0.2, roughness: 0.6 }), red: sheet('#9a2a1e', [], { metalness: 0.3, roughness: 0.5 }),
-    copper: std({ color: '#a8643a', metalness: 0.85, roughness: 0.38 }), pipe: sheet('#7c8a86', [], { metalness: 0.5, roughness: 0.42 }), steel: tinted(pbr('metal_plate', 1, { metal: 1 }), '#8d9499'),
+    copper: std({ color: '#a8643a', metalness: 0.85, roughness: 0.38 }), bronze: std({ color: PAL.bronze, metalness: 0.75, roughness: 0.5 }), pipe: sheet('#7c8a86', [], { metalness: 0.5, roughness: 0.42 }), steel: tinted(pbr('metal_plate', 1, { metal: 1 }), '#8d9499'),
     floorTech: tinted(pbr('metal_plate', 1, { metal: 1 }), '#5d676e', { roughness: 0.85 }), concrete: tinted(pbr('cracked_concrete_wall', 1), '#8f8d86'), ceil: std({ map: canvas(512, 512, g => { g.fillStyle = '#7f827c'; g.fillRect(0, 0, 512, 512); for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${rnd() < 0.5 ? '255,255,255' : '20,20,20'},${rnd() * 0.07})`; g.fillRect(rnd() * 512, rnd() * 512, 3, 3); } for (let i = 0; i < 26; i++) { const x = rnd() * 512, y = rnd() * 512, r = 15 + rnd() * 70, a = g.createRadialGradient(x, y, 0, x, y, r); a.addColorStop(0, `rgba(80,58,32,${0.05 + rnd() * 0.09})`); a.addColorStop(0.6, 'rgba(80,58,32,.04)'); a.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = a; g.fillRect(0, 0, 512, 512); } g.strokeStyle = '#3c3f3c'; g.lineWidth = 6; g.strokeRect(0, 0, 256, 256); g.strokeRect(256, 256, 256, 256); g.strokeRect(0, 0, 512, 512); }), roughness: 1, metalness: 0 }),
     deck: sheet('#86705f', [0, 0.5], { metalness: 0.08, roughness: 0.92 }), rust: tinted(pbr('rusty_metal_02', 1, { metal: 1 }), '#a39a90'), shutter: tinted(pbr('painted_metal_shutter', 1, { metal: 0.4 }), '#8fa0aa'), wood: std({ map: canvas(512, 512, g => { for (let i = 0; i < 8; i++) { const y = i * 64, l = 26 + rnd() * 9; g.fillStyle = `hsl(${24 + rnd() * 5},${34 + rnd() * 8}%,${l}%)`; g.fillRect(0, y, 512, 64); for (let k = 0; k < 34; k++) { g.strokeStyle = `rgba(${rnd() < 0.65 ? '25,12,4' : '190,140,90'},${0.06 + rnd() * 0.13})`; g.lineWidth = 0.6 + rnd() * 1.6; const yy = y + rnd() * 64; g.beginPath(); g.moveTo(0, yy); g.bezierCurveTo(170, yy + rnd() * 8 - 4, 340, yy + rnd() * 8 - 4, 512, yy); g.stroke(); } g.fillStyle = 'rgba(10,5,2,.6)'; g.fillRect(0, y, 512, 2.5); g.fillRect((i * 197) % 512, y, 2.5, 64); } }), roughness: 0.62 }), leather: std({ color: '#4a2c1c', roughness: 0.55 }), white: std({ color: '#d9d8cf', roughness: 0.55 }), cloth: std({ color: '#3f6391', roughness: 0.95 }),
     lamp: std({ color: '#fff6df', emissive: '#ffefc8', emissiveIntensity: 2.4 }), cold: std({ color: '#e8f6ff', emissive: '#bfe4ff', emissiveIntensity: 2.2 }), amber: std({ color: '#ffb347', emissive: '#ff9a20', emissiveIntensity: 2 }), grow: std({ color: '#ffd0ff', emissive: '#d56bff', emissiveIntensity: 1.6 }), sky: std({ color: '#fff2d2', emissive: '#ffe9bd', emissiveIntensity: 2.6 }),
@@ -118,6 +119,27 @@ export type Mat = keyof ReturnType<typeof makeMats>;
 export type V3 = [number, number, number];
 
 /** Сборщик неподвижной геометрии: сотни коробок и труб → один меш на материал */
+/** Размер плитки текстуры, м: как у Build.box */
+export const tileOf = (mat: Mat) => mat === 'wood' ? 1.4 : mat === 'hazard' ? 0.5 : 2;
+/** UV в метрах для коробки в её собственных осях (у Local: предметы через on()) */
+export function boxUV(g: THREE.BufferGeometry, unit: number) {
+  const n = g.attributes.normal, p = g.attributes.position, t = g.attributes.uv as THREE.BufferAttribute;
+  for (let i = 0; i < p.count; i++) { const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)); t.setXY(i, (ax > 0.5 ? p.getZ(i) : p.getX(i)) / unit, (ay > 0.5 ? p.getZ(i) : p.getY(i)) / unit); }
+  return g;
+}
+/** UV в метрах для цилиндра: бок — по окружности и образующей, торцы — по x/z (ox, oz — сдвиг, чтобы соседние торцы не повторялись) */
+export function cylUV(g: THREE.CylinderGeometry, r: number, r2: number, h: number, unit: number, ox = 0, oz = 0) {
+  const t = g.attributes.uv as THREE.BufferAttribute, p = g.attributes.position, idx = g.index!, side = g.groups[0], onSide = new Uint8Array(t.count);
+  for (let j = side.start; j < side.start + side.count; j++) onSide[idx.getX(j)] = 1;
+  const around = Math.PI * (r + r2), slant = Math.hypot(h, r - r2);
+  for (let i = 0; i < t.count; i++) t.setXY(i, onSide[i] ? t.getX(i) * around / unit : (p.getX(i) + ox) / unit, onSide[i] ? t.getY(i) * slant / unit : (p.getZ(i) + oz) / unit);
+  return g;
+}
+/** UV в метрах для шара */
+export function ballUV(g: THREE.SphereGeometry, r: number, unit: number) {
+  const t = g.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < t.count; i++) t.setXY(i, t.getX(i) * 2 * Math.PI * r / unit, t.getY(i) * Math.PI * r / unit); return g;
+}
+
 export class Build {
   private parts = new Map<Mat, THREE.BufferGeometry[]>();
   /** top — высота потолка: у пола и под потолком стены темнее (грязь и тень в углах) */
@@ -126,6 +148,10 @@ export class Build {
   dusty = false;
   add(mat: Mat, g: THREE.BufferGeometry, pos: V3, rot: V3 = [0, 0, 0]) {
     g = adaptSegments(g);
+    // UV в метрах для цилиндров и шаров — уже после упрощения сетки, оно пересоздаёт геометрию (коробки размечают box и Local.box)
+    const gp = (g as THREE.CylinderGeometry | THREE.SphereGeometry).parameters as Record<string, number> | undefined;
+    if (g.type === 'CylinderGeometry' && gp) cylUV(g as THREE.CylinderGeometry, gp.radiusBottom, gp.radiusTop, gp.height, tileOf(mat), pos[0], pos[2]);
+    else if (g.type === 'SphereGeometry' && gp) ballUV(g as THREE.SphereGeometry, gp.radius, tileOf(mat));
     g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot, 'YXZ')), new THREE.Vector3(1, 1, 1)));
     const p = g.attributes.position, c = new Float32Array(p.count * 3), shade = this.top && !/lamp|cold|amber|grow|sky/.test(mat);
     for (let i = 0; i < p.count; i++) { const y = p.getY(i), k = shade ? 0.62 + 0.38 * THREE.MathUtils.smoothstep(y, -0.05, 0.9) - 0.3 * THREE.MathUtils.smoothstep(y, this.top - 0.9, this.top + 0.1) : 1; c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = k; }
@@ -154,14 +180,8 @@ export class Build {
     for (let i = 0; i < p.count; i++) { const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), X = p.getX(i) + ox, Y = p.getY(i) + oy, Z = p.getZ(i) + oz; t.setXY(i, (ax > 0.5 ? Z : X) / uv, (ay > 0.5 ? Z : Y) / uv); }
     return this.add(mat, g, [x, y, z], rot);
   }
-  /** Цилиндр с UV в метрах, как у box (плитка 2 м): раньше UV шли 0..1 на всю деталь — пятно гравия r 2.6 м брало треть текстуры, а тонкая труба сжимала её в кашу */
-  cyl(mat: Mat, x: number, y: number, z: number, r: number, h: number, rot?: V3, r2 = r, seg = 14) {
-    const g = new THREE.CylinderGeometry(r2, r, h, seg), t = g.attributes.uv as THREE.BufferAttribute, p = g.attributes.position, uv = mat === 'wood' ? 1.4 : mat === 'hazard' ? 0.5 : 2;
-    const side = g.groups[0], around = Math.PI * (r + r2), slant = Math.hypot(h, r - r2);
-    const idx = g.index!; const onSide = new Uint8Array(t.count); for (let j = side.start; j < side.start + side.count; j++) onSide[idx.getX(j)] = 1;
-    for (let i = 0; i < t.count; i++) t.setXY(i, onSide[i] ? t.getX(i) * around / uv : (p.getX(i) + x) / uv, onSide[i] ? t.getY(i) * slant / uv : (p.getZ(i) + z) / uv);
-    return this.add(mat, g, [x, y, z], rot);
-  }
+  /** Цилиндр; UV в метрах ставит add(): раньше они шли 0..1 на всю деталь — пятно гравия r 2.6 м брало треть текстуры, а тонкая труба сжимала её в кашу */
+  cyl(mat: Mat, x: number, y: number, z: number, r: number, h: number, rot?: V3, r2 = r, seg = 14) { return this.add(mat, new THREE.CylinderGeometry(r2, r, h, seg), [x, y, z], rot); }
   /** Труба вдоль x или z между двумя точками, с хомутами */
   pipe(mat: Mat, x0: number, z0: number, x1: number, z1: number, y: number, r = 0.07, clamps = true) {
     const len = Math.hypot(x1 - x0, z1 - z0), alongX = Math.abs(x1 - x0) > Math.abs(z1 - z0), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, rot: V3 = alongX ? [0, 0, Math.PI / 2] : [Math.PI / 2, 0, 0];

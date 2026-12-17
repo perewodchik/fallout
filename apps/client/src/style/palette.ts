@@ -2,7 +2,7 @@
 export const PAL = {
   // основа — 80% кадра
   sand: '#b89a6e', sandDark: '#7e6748', rust: '#8a4e2c', rustDark: '#4e2e1e', concrete: '#9c978c', concreteDark: '#5f5b54',
-  wood: '#7a6650', woodDark: '#4a3d30', steel: '#6e7276', grass: '#7b7a52',
+  wood: '#7a6650', woodDark: '#4a3d30', steel: '#6e7276', grass: '#7b7a52', bronze: '#5e4b32',   // бронза памятников, потемневшая
   // довоенная эмаль — 15%, всегда выгоревшая
   teal: '#5e8c86', cream: '#d9ccae', coral: '#b8644e', mustard: '#c39a3e', navy: '#3e4f66',
   // акценты — не больше 5% кадра
