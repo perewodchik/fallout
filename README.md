@@ -48,7 +48,7 @@ git pull               # один раз: чтобы в package.json появи�
 npm run stand          # запустить и оставить работать; остановить — Ctrl+C
 ```
 Если в вашей папке ещё нет команды `stand`, то же самое запускается напрямую из ветки разработки:
-`git fetch origin claude/cloud-playtest && git show origin/claude/cloud-playtest:tools/stand.mjs > /tmp/stand.mjs && node /tmp/stand.mjs`.
+`git fetch origin claude/cloud-playtest && git show FETCH_HEAD:tools/stand.mjs > /tmp/stand.mjs && node /tmp/stand.mjs`.
 
 Что происходит:
 - рядом с вашей папкой появляются `fallout-game-stand` (копия игры на ветке `claude/cloud-playtest`, через `git worktree`) и `fallout-game-reports` (отчёты).
