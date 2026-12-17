@@ -3,7 +3,7 @@
 import './env.mjs';
 import { createServer } from 'vite';
 
-export interface Part { kind: 'mesh'; /** какой компонент нарисовал: файл:строка */ src: string; /** в каких зонах видна (бит на зону, см. zoneOf) */ zones: number; min: [number, number, number]; max: [number, number, number]; color: string; geo: string; path: string }
+export interface Part { kind: 'mesh'; /** какой компонент нарисовал: файл:строка */ src: string; /** в каких зонах видна (бит на зону, см. zoneOf) */ zones: number; min: [number, number, number]; max: [number, number, number]; color: string; geo: string; path: string; /** висит намеренно (userData.hangs) */ hangs?: boolean }
 /** Срез стены на высоте пояса: отрезок [x0, z0, x1, z1], номер детали и высота среза. */
 export type Slice = [number, number, number, number, number, number];
 export interface SceneDump { parts: Part[]; slices: Slice[]; shared: any; zoneOf: (x: number) => number; /** земля с обрывами и склонами за краем сетки */ groundAt: (x: number, z: number) => number }
@@ -68,6 +68,8 @@ export async function dumpScene(): Promise<SceneDump> {
     const pathOf = (o: any) => { const n: string[] = []; for (let p = o; p && n.length < 6; p = p.parent) if (p.name) n.push(p.name); return n.reverse().join('/'); };
     /** Сквозь это ходят намеренно (рябь края сна, лучи, голограммы, трава): в коде — userData.passable = true на сетке или группе */
     const passable = (o: any) => { for (let p = o; p; p = p.parent) if (p.userData?.passable) return true; return false; };
+    /** Висит намеренно (бельё на верёвке, гирлянды, вывески на тросах): userData.hangs = true — проверка «висит» его не считает */
+    const hangs = (o: any) => { for (let p = o; p; p = p.parent) if (p.userData?.hangs) return true; return false; };
     const hidden = (o: any) => { for (let p = o; p; p = p.parent) if (hiddenByJsx.has(p)) return true; return false; };
     for (const top of roots) top.traverse((o: any) => {
       if (!o.isMesh || hidden(o) || !o.geometry) return;
@@ -78,7 +80,7 @@ export async function dumpScene(): Promise<SceneDump> {
       const add = (mw: any) => {
         box.copy(g.boundingBox).applyMatrix4(mw);
         if (!isFinite(box.min.x)) return;
-        objs.push(o); parts.push({ kind: 'mesh', zones: 0, src: srcOf(o), min: [box.min.x, box.min.y, box.min.z], max: [box.max.x, box.max.y, box.max.z], color, geo: g.type, path: pathOf(o) });
+        objs.push(o); parts.push({ kind: 'mesh', zones: 0, src: srcOf(o), min: [box.min.x, box.min.y, box.min.z], max: [box.max.x, box.max.y, box.max.z], color, geo: g.type, path: pathOf(o), ...(hangs(o) ? { hangs: true } : {}) });
         if (box.max.y - box.min.y > 0.8 && !passable(o) && !/(^|\/)land$/.test(pathOf(o))) slice(g, mw, parts.length - 1); // земля — не стена
       };
       if (o.isInstancedMesh) { for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); add(m.premultiply(o.matrixWorld)); } }

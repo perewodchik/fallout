@@ -31,7 +31,7 @@ export const ITEMS: Record<string, ItemDef> = {
   nade: { id: 'nade', name: 'Осколочная граната', cat: 'weapon', w: 0.5, price: 40, desc: '70 урона в радиусе 5 м. Своих задевает слабее.' },
   stim: { id: 'stim', name: 'Стимулятор', cat: 'aid', w: 0, price: 50, desc: '+60 ХП за 2 с. Медицина усиливает.', heal: 60, healTime: 2 },
   stew: { id: 'stew', name: 'Тушёнка «Купол»', cat: 'aid', w: 0.5, price: 15, desc: '+30 ХП за 5 с. Вкус детства.', heal: 30, healTime: 5 },
-  cola: { id: 'cola', name: 'Ядер-Кола', cat: 'aid', w: 1, price: 20, desc: '+20 ХП и +20 ОД.', heal: 20, healTime: 3 },
+  cola: { id: 'cola', name: 'Ситро «Полдень»', cat: 'aid', w: 1, price: 20, desc: '+20 ХП и +20 ОД.', heal: 20, healTime: 3 },
   talons: { id: 'talons', name: 'Талоны Купола', cat: 'money', w: 0, price: 1, desc: 'Ходят только в убежищах. Снаружи — бумага.' },
   tape1: { id: 'tape1', name: 'Кассета Веры №1', cat: 'key', w: 0, price: 0, desc: '«Если вы это слышите — смотритель солгал. Дверь можно открыть…»' },
   card77: { id: 'card77', name: 'Ключ-карта «67»', cat: 'key', w: 0, price: 0, desc: 'Пропуск уровня 1. Пригодится, если придётся вернуться.' },

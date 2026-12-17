@@ -119,7 +119,7 @@ function Laundry() {
   useFrame(({ clock }) => { const t = clock.elapsedTime; lines.current.children.forEach((c, i) => { c.rotation.x = Math.sin(t * 1.7 + i * 0.9) * 0.18 + 0.1; }); });
   return <>
     <Built make={make} />
-    <group ref={lines}>{cloth.map((c, i) => <mesh key={i} geometry={plane} material={CLOTHES[c.m]} position={[W(c.x), 2.4, c.z]} scale={[c.w, c.h, 1]} raycast={noRay} castShadow />)}</group>
+    <group ref={lines} userData={{ hangs: true }}>{cloth.map((c, i) => <mesh key={i} geometry={plane} material={CLOTHES[c.m]} position={[W(c.x), 2.4, c.z]} scale={[c.w, c.h, 1]} raycast={noRay} castShadow />)}</group>
   </>;
 }
 function Clutter() {

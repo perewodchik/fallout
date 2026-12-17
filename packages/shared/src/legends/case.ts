@@ -567,7 +567,7 @@ export function computeCaseOutcome(
   if (state.bribeTaken) {
     outcome = 'deal';
     winnerSide = guiltyVotes > innocentVotes ? 'prosecution' : 'defense';
-    summary = 'Ключевая улика таинственно исчезла из дела. Аристарх Пыль ушёл чистым, но посёлок шепчется о нечистом суде.';
+    summary = 'Ключевая улика пропала из дела. Аристарх Пыль ушёл чистым, но посёлок шепчется о нечистом суде.';
   } else if (truthVotes >= guiltyVotes && truthVotes >= innocentVotes && state.truthScore >= def.truthThreshold) {
     outcome = orderPersuaded ? 'truth_order' : 'truth';
     winnerSide = 'both';

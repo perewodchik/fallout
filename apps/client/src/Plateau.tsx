@@ -57,7 +57,7 @@ function makeWall(k: Kit) {
     k.box('gold', b.x, b.h + 0.15, b.z, X ? len : b.w + 0.4, 0.3, X ? b.d + 0.4 : len);   // золотой карниз
     k.box('cream', b.x, 1.6, b.z, X ? len : b.w + 0.1, 0.4, X ? b.d + 0.1 : len);
     // пилоны с шарами-фонарями через 24 м
-    for (const p of wallPylons(b)) { k.box('cream', p.x, p.h / 2, p.z, p.w, p.h, p.d); k.sphere('lampN', p.x, b.h + 1.9, p.z, 0.6); }
+    for (const p of wallPylons(b)) { k.box('cream', p.x, p.h / 2, p.z, p.w, p.h, p.d); k.cyl('dark', p.x, b.h + 1.2, p.z, 0.28, 0.4, 0.4, 10); k.sphere('lampN', p.x, b.h + 1.9, p.z, 0.6); }   // шар сидит на чашке, а не парит над пилоном
   }
   // Арка «Прогресс»: две бетонные ладони, солнце, перемычка с девизом
   const z = Wl.z1;
@@ -299,7 +299,7 @@ function silhouette() {
   return mergeGeometries(parts.map(g => g.toNonIndexed()));
 }
 function Crowd() {
-  const im = useMemo(() => { const m = new THREE.InstancedMesh(silhouette(), new THREE.MeshStandardMaterial({ roughness: 0.9 }), WALKERS.length); WALKERS.forEach((w, i) => m.setColorAt(i, w.color)); m.castShadow = false; m.raycast = noRay; m.frustumCulled = false; return m; }, []);
+  const im = useMemo(() => { const m = new THREE.InstancedMesh(silhouette(), new THREE.MeshStandardMaterial({ roughness: 0.9 }), WALKERS.length); WALKERS.forEach((w, i) => m.setColorAt(i, w.color)); m.castShadow = false; m.raycast = noRay; m.frustumCulled = false; m.userData.passable = true; return m; }, []);   // толпа — люди, а не стены: проверка мира её не считает
   const tmp = useMemo(() => ({ o: { x: 0, z: 0, yaw: 0 }, m: new THREE.Matrix4(), q: new THREE.Quaternion(), p: new THREE.Vector3(), s: new THREE.Vector3(1, 1, 1), e: new THREE.Euler() }), []);
   const next = useRef(0);
   useFrame(({ clock }) => {

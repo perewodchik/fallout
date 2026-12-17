@@ -35,7 +35,7 @@ export async function speak(who: string, text: string) {
     if (!r.ok) throw new Error(`live tts ${r.status}`);
     const data = await r.arrayBuffer();
     if (ac.signal.aborted || speaking.get(who) !== sp) return;
-    // Контекстный фильтр (радио/плёнка/робот/броня/Fallout-синт) уже наложен на сервере
+    // Контекстный фильтр (радио/плёнка/робот/броня/синт из динамика) уже наложен на сервере
     const p = await playBuffer(`live:${who}:${text}`, data, false); if (!p) return;
     if (ac.signal.aborted || speaking.get(who) !== sp) { p.stop(); return; }
     sp.until = performance.now() + p.sec * 1000; sp.level = p.level;

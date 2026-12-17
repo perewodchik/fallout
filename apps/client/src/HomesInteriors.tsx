@@ -280,7 +280,7 @@ function Turntable50s({ x, z, y = 0, rot = 0 }: { x: number; z: number; y?: numb
   );
 }
 
-/** Автомат Ядер-Колы 50-х (сломанный, в баре Варвары и на Колесе) */
+/** Автомат с газировкой «Ситро» 50-х (сломанный, в баре Варвары и на Колесе) */
 function ColaMachine50s({ x, z, y = 0, rot = 0 }: { x: number; z: number; y?: number; rot?: number }) {
   const red = useMemo(() => pbr('painted_metal_shutter', 2, { proj: true, color: '#a82c22', metal: 0.35 }), []);
   const cream = useMemo(() => pbr('painted_metal_shutter', 2, { proj: true, color: '#dfd3b5', metal: 0.2 }), []);

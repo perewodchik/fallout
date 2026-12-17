@@ -57,6 +57,7 @@ export function analyze(parts: Part[], slices: Slice[], boxes: Box[], terrainAt:
     let grounded = false, lo = Infinity, mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
     for (const i of ids) {
       const p = P[i];
+      if (p.hangs) { grounded = true; break; }
       const gap = p.min[1] - ground(p.min[0], p.min[2], p.max[0], p.max[2]);
       if (gap < 0.12) { grounded = true; break; }
       // опора на твёрдую коробку столкновений (полка, плита этажа без своей сетки)

@@ -6,6 +6,8 @@ import { ITEMS, MODS, RAD_MAX, type Inv, type Mods, type JobState, type BaseSave
 import type { VaultsSave } from './vaults/VaultsController.ts';
 
 export const SAVE_VERSION = 1;
+/** Вещи, у которых сменился id: старое сохранение получает новую вещь, а не теряет её */
+const RENAMED: Record<string, string> = { ice_nuka_cola: 'ice_sitro' };
 export interface CharSave { v: number; name: string; xp: number; inv: Inv; looted: string[]; /** ящики, из которых взяли не всё: остаток */ boxes?: Record<string, Inv>; mods?: Mods; /** ствол в руках и патроны в магазинах */ weapon?: string; mags?: Record<string, number>; /** накопленная радиация 0–1000 */ rads?: number; /** статистика героя для шоу «Счастливый билет» (Ш1) */ stats?: HeroStats; /** прокачка: вложенные очки навыков и перки (чистится при входе — sanitizeProg) */ prog?: Prog; savedAt: string }
 export interface WorldSave { /** силовая броня, стоящая в мире */ suits?: PowerSuit[]; v: number; stage: number; flags: Record<string, boolean>; hvat: string; wipe: number; done: boolean; jobs?: JobState[]; /** база: детали и склад */ base?: BaseSave; /** часы долины (А2) */ time?: number; day?: number; /** последний костёр привала (А4) и заданные вопросы */ respawnAt?: string; askedQ?: number[]; /** каркас M6.5 и все его системы */ legends?: LegendsSave; /** убежища 156/174/189/163 (В0–В4) */ vaults?: VaultsSave; savedAt: string }
 
@@ -24,7 +26,7 @@ export class Saves {
     const c = this.read<CharSave>(join(this.dir, 'characters', `${id}.json`));
     if (!c || c.v !== SAVE_VERSION) return null;
     // предметы из старых версий, которых больше нет, — выбрасываем
-    const inv: Inv = {}; for (const [k, n] of Object.entries(c.inv ?? {})) if (ITEMS[k] && Number.isInteger(n) && n > 0) inv[k] = Math.min(n, 9999);
+    const inv: Inv = {}; for (const [k0, n] of Object.entries(c.inv ?? {})) { const k = RENAMED[k0] ?? k0; if (ITEMS[k] && Number.isInteger(n) && n > 0) inv[k] = Math.min((inv[k] ?? 0) + n, 9999); }
     // моды — только известные и в своём слоте
     const mods: Mods = {}; for (const [slot, id] of Object.entries(c.mods ?? {})) if (MODS[id as string]?.slot === slot) (mods as Record<string, string>)[slot] = id as string;
     return { ...c, xp: Math.max(0, Math.floor(+c.xp || 0)), rads: Math.max(0, Math.min(RAD_MAX, Math.round(+(c.rads ?? 0) || 0))), inv, looted: Array.isArray(c.looted) ? c.looted.map(String) : [], boxes: c.boxes && typeof c.boxes === 'object' ? c.boxes : {}, mods };

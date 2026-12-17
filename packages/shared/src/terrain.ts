@@ -168,7 +168,7 @@ export const ROCKS: Rock[] = (() => {
     for (let i = 0; i < n; i++) {
       const t = (i - n / 2) * (2 + r() * 2), x = cx + Math.cos(dir) * t + (r() - 0.5) * 3, z = cz + Math.sin(dir) * t + (r() - 0.5) * 3, k = i ? 0.6 + r() * 1.1 : 1.4 + r() * 1.5, w = k * (1.3 + r() * 0.5), d = k * (1 + r() * 0.5), h = k * (0.75 + r() * 0.55), big = Math.max(w, d) / 2;
       if (x < SURF.x0 + 3 || x > SURF.x1 - 3 || z > SURF.z1 - 3 || contentDist(x, z) < big + 2.5 || asphaltDist(x, z) < big + 1.5 || trackDist(x, z) < big + 1.5 || routeDist(x, z) < big + 1.5 || SCENES.some(s => Math.hypot(s.x - x, s.z - z) < s.r + big + 1) || out.some(o => Math.hypot(o.x - x, o.z - z) < (Math.max(o.w, o.d) / 2 + big) * 0.75)) continue;
-      out.push({ x, z, y: terrainAt(x, z), w, d, h, ry: r() * 0.7 - 0.35 + (r() < 0.5 ? Math.PI : 0), v: Math.floor(r() * 3) });
+      out.push({ x, z, y: terrainAt(x, z), w, d, h, ry: (r() - 0.5) * 0.24 + (r() < 0.5 ? Math.PI : 0), v: Math.floor(r() * 3) });
     }
   }
   return out;
@@ -205,7 +205,12 @@ const SCENE_BOXES: Record<SceneKind, [number, number, number, number, number][]>
   tractor: [[0, 0, 2.2, 4.2, 1.9]], grave: [], pipes: [[0, 0, 1.6, 1.6, 1.5], [1.9, 0.4, 1.6, 1.6, 1.5], [-2.6, 2.4, 1.6, 1.6, 1.5]], pylon: [[-1.6, 0, 0.5, 0.5, 3], [1.6, 0, 0.5, 0.5, 3]],
 };
 export const WILD_BOXES: Box[] = [
-  ...ROCKS.map((o): Box => ({ x: o.x, z: o.z, w: o.w * 0.84, d: o.d * 0.84, h: o.y + o.h * 0.9, kind: 'rock' })),
+  // Валун в плане — эллипс (вид растянут в 1.06 раза): две коробки крестом обводят его восьмиугольником,
+  // одна коробка по габариту давала либо невидимые углы, либо камень, сквозь край которого проходишь
+  ...ROCKS.flatMap((o): Box[] => {
+    const c = Math.abs(Math.cos(o.ry)), s = Math.abs(Math.sin(o.ry)), a = o.w * 0.51, b = o.d * 0.51, A = Math.hypot(a * c, b * s), B = Math.hypot(a * s, b * c), h = o.y + o.h * 0.9;
+    return [{ x: o.x, z: o.z, w: A * 1.84, d: B, h, kind: 'rock' }, { x: o.x, z: o.z, w: A, d: B * 1.84, h, kind: 'rock' }];
+  }),
   ...POLES.filter(p => !p.fallen).map((p): Box => ({ x: p.x, z: p.z, w: 0.34, d: 0.34, h: p.y + 7, kind: 'pillar' })),
   ...TREES.map((t): Box => ({ x: t.x, z: t.z, w: 0.3, d: 0.3, h: t.y + 2.6 * t.s, kind: 'pillar' })),
   ...SCENES.flatMap(s => SCENE_BOXES[s.kind].map(([a, b, w, d, h]): Box => { const [x, z] = scenePoint(s, a, b), turn = Math.abs(Math.sin(s.yaw)) > 0.5; return { x, z, w: turn ? d : w, d: turn ? w : d, h: terrainAt(x, z) + h, kind: 'pillar' }; })),

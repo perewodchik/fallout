@@ -838,7 +838,7 @@ export class ShowController {
       case 'double': {
         this.score = this.score * 2;
         this.pairScores[pairIdx] = this.pairScores[pairIdx] * 2;
-        this.setHost('НЕВЕРОЯТНО! «УДВОЕНИЕ»! Баллы команды умножаются на два!', 'applause');
+        this.setHost('ВОТ ЭТО ДА! «УДВОЕНИЕ»! Баллы команды умножаются на два!', 'applause');
         break;
       }
       case 'gift': {
