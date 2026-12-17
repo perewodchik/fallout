@@ -138,7 +138,10 @@ export async function probe(x: number, z: number, tx: number, tz: number): Promi
   await nap(1500);   // мир вокруг догрузился, сервер поставил на землю
   const m = me(), sx = m.x, sz = m.z, dx = tx - sx, dz = tz - sz, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L, yaw = Math.atan2(-ux, -uz);
   const rc = new THREE.Raycaster(new THREE.Vector3(sx + ux * 0.6, (m.y ?? 0) + 1, sz + uz * 0.6), new THREE.Vector3(ux, 0, uz), 0, L);
-  const hit = rc.intersectObject(w.__scene, true).find(h => shownMesh(h.object));
+  rc.camera = w.__cam;   // спрайтам (таблички, частицы) без камеры луч не считается
+  const meshes: any[] = []; w.__scene.traverse((o: any) => { if (shownMesh(o) && !o.isSprite) meshes.push(o); });
+  const hits: THREE.Intersection[] = []; for (const o of meshes) { try { rc.intersectObject(o, false, hits); } catch { /* сломанная сетка не валит проверку */ } }
+  const hit = hits.sort((a, b) => a.distance - b.distance)[0];
   if (!hit) return `(${r1(sx)}, ${r1(sz)}) → (${tx}, ${tz}): на высоте пояса ничего не нарисовано`;
   const wall = hit.distance + 0.6, what = `${hit.object.name || hit.object.type} в ${r1(hit.point.x)}, ${r1(hit.point.z)}`;
   const k = keys(); k.look.yaw = yaw; k.press('KeyW');
