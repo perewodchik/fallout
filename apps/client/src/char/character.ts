@@ -156,7 +156,8 @@ const COLOR = /* glsl */`
   col = mix(col, uBoot * (0.8 + 0.3 * n), boot);
   col = mix(col, uBoot * 0.55, bootTop);
   col = mix(col, vec3(0.02), sole);
-${MOUTH}  if (uGhoul > 0.5) {
+${MOUTH}  float gRag = 0.0;   // лохмотья гуля: ими же гасим рельеф мышц из карты нормалей тела
+  if (uGhoul > 0.5) {
     // кожа: выдубленная, бледно-жёлтая с тёмными впадинами; мясо — мелкими пятнами, а не сплошной краской
     float rot = smoothstep(0.55, 0.8, n3(P * 9.0) * 0.7 + n * 0.3);
     vec3 gskin = mix(vec3(0.34, 0.31, 0.20), vec3(0.15, 0.13, 0.08), smoothstep(0.3, 0.75, nBig)) * (0.6 + lum * 0.55);
@@ -164,10 +165,11 @@ ${MOUTH}  if (uGhoul > 0.5) {
     gskin = mix(gskin, vec3(0.42, 0.40, 0.30), smoothstep(0.85, 0.97, n) * 0.6);
     // лохмотья комбинезона: выцветшая серо-синяя ткань, тёмная кромка у дыр — с кожей не путается
     float tear = n3(P * 6.0 + 3.1), torn = smoothstep(0.58, 0.62, tear);
-    vec3 rags = mix(vec3(0.21, 0.23, 0.25), vec3(0.27, 0.23, 0.16), smoothstep(0.35, 0.7, nBig)) * (0.75 + 0.35 * n);
+    // тёмнее кожи по яркости: при ярком солнце светлая ткань и бледная кожа сливались в одну «кремовую» фигуру (кадр стенда 22-44)
+    vec3 rags = mix(vec3(0.075, 0.085, 0.095), vec3(0.11, 0.09, 0.06), smoothstep(0.35, 0.7, nBig)) * (0.75 + 0.35 * n);
     rags = mix(rags, vec3(0.06, 0.05, 0.035), smoothstep(0.5, 0.58, tear) * 0.8);
     float clothes = (1.0 - head) * (1.0 - glove) * step(0.3, P.y) * (1.0 - torn) * (1.0 - smoothstep(0.45, 0.5, ax));
-    col = mix(gskin, rags, clothes);
+    col = mix(gskin, rags, clothes); gRag = clothes;
     col = mix(col, vec3(0.05, 0.04, 0.03), boot * 0.8);
   }
   if (uAndroid > 0.5) {
@@ -199,7 +201,7 @@ function makeBodyMaterial(src: THREE.MeshStandardMaterial, o: CharOpts, face: Fa
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.82 - trim * 0.25, suit); roughnessFactor = mix(roughnessFactor, 0.45, boot + belt * 0.5); roughnessFactor = mix(roughnessFactor, 0.95, uGhoul); roughnessFactor = mix(roughnessFactor, 0.22, (1.0 - suit) * uAndroid);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = mix(metalnessFactor, 0.92, (1.0 - suit) * (1.0 - glove) * (1.0 - boot) * uAndroid);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n if (uRad > 0.01) { vec3 vDir = normalize(vViewPosition); float rim = pow(1.0 - max(0.0, dot(normalize(normal), vDir)), 2.2); totalEmissiveRadiance += vec3(0.24, 1.0, 0.2) * rim * uRad * 1.5; }')
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(mix(normal, nonPerturbedNormal, suit * (1.0 - uGhoul) * 0.82)); { float near = 1.0 - smoothstep(5.0, 11.0, -vViewPosition.z * -1.0); if (near > 0.0 && uGhoul < 0.5) normal = normalize(mix(normal, clothN(-vViewPosition, normal, clothH(P)), suit * near)); }');
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(mix(normal, nonPerturbedNormal, max(suit * (1.0 - uGhoul), gRag) * 0.82)); { float near = 1.0 - smoothstep(5.0, 11.0, -vViewPosition.z * -1.0); if (near > 0.0 && uGhoul < 0.5) normal = normalize(mix(normal, clothN(-vViewPosition, normal, clothH(P)), suit * near)); }');
   };
   mat.customProgramCacheKey = () => 'vaultsuit';
   return mat;
