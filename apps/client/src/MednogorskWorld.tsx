@@ -29,7 +29,7 @@ import { pbr } from './pbr';
 import { sfx } from './sfx';
 import { AltynPanel } from './AltynPanel';
 import { School } from './School';
-import { Sign } from './Surface';
+import { Inst, Sign, type P } from './Surface';
 import { createCharacter } from './char/character';
 import { useCharacter } from './char/useCharacter';
 import { isTalking, moveLips } from './voice';
@@ -150,6 +150,8 @@ function makeMosaicTexture(stationName: string, mural: StrelaMural | null) {
   return t;
 }
 
+const OKO_SNAGS: P[] = ([[-14, -12, 1.15], [15, -10, 1.3], [13, 12, 0.95], [-16, 10, 1.2], [6, -15, 1.05], [-7, 15, 1.1]] as const).map(([x, z, s], i) => [OKO_POS.x + x, OKO_POS.z + z, i * 1.7, s]);
+
 // ============================================================================
 // 1. РАДИОТЕЛЕСКОП «ОКО» (L02, 60-метровый класс, вращающаяся чаша + фермы + бункер)
 // ============================================================================
@@ -165,8 +167,6 @@ function OkoTelescope({ l02 }: { l02?: MsgMednogorsk['l02'] }) {
   const redSteel = useMemo(() => std({ color: '#8f3024', metalness: 0.45, roughness: 0.6 }), []);
   const dishMat = useMemo(() => new THREE.MeshStandardMaterial({ map: dishTex, metalness: 0.45, roughness: 0.55, side: THREE.DoubleSide }), [dishTex]);
   const dark = useMemo(() => std({ color: '#1b1f1e', metalness: 0.75, roughness: 0.5 }), []);
-  const pineLeaf = useMemo(() => std({ color: '#2b4528', roughness: 0.92 }), []);
-  const bark = useMemo(() => std({ color: '#453222', roughness: 0.96 }), []);
 
   // Параболическая чаша (LatheGeometry) радиусом 11.5 м
   const dishGeo = useMemo(() => {
@@ -181,9 +181,6 @@ function OkoTelescope({ l02 }: { l02?: MsgMednogorsk['l02'] }) {
   }, []);
 
   const ribs = useMemo(() => Array.from({ length: 12 }, (_, i) => (i / 12) * Math.PI * 2), []);
-  const pines = useMemo(() => [
-    [-14, -12, 1.15], [15, -10, 1.3], [13, 12, 0.95], [-16, 10, 1.2], [6, -15, 1.05], [-7, 15, 1.1],
-  ] as [number, number, number][], []);
 
   useFrame(({ clock }, dt) => {
     if (levelAt(net.me.x) !== 4) return;
@@ -206,6 +203,7 @@ function OkoTelescope({ l02 }: { l02?: MsgMednogorsk['l02'] }) {
   const bz = OKO_BUNKER_POS.z - OKO_POS.z;
 
   return (
+    <>
     <group position={[OKO_POS.x, 0, OKO_POS.z]}>
       {/* Восьмиугольный бетонный фундамент и контрфорсы */}
       <mesh position-y={1.6} material={concrete} castShadow receiveShadow><cylinderGeometry args={[6.2, 7.6, 3.2, 8]} /></mesh>
@@ -292,16 +290,10 @@ function OkoTelescope({ l02 }: { l02?: MsgMednogorsk['l02'] }) {
         </group>
       ))}
 
-      {/* Северные сосны, проросшие вокруг опор «Ока» */}
-      {pines.map(([px, pz, s], i) => (
-        <group key={i} position={[px, 0, pz]} scale={s}>
-          <mesh position-y={2.4} material={bark} castShadow><cylinderGeometry args={[0.2, 0.34, 4.8, 8]} /></mesh>
-          <mesh position-y={4.4} material={pineLeaf} castShadow><coneGeometry args={[2.1, 3.2, 9]} /></mesh>
-          <mesh position-y={6.2} material={pineLeaf} castShadow><coneGeometry args={[1.55, 2.8, 9]} /></mesh>
-          <mesh position-y={7.7} material={pineLeaf} castShadow><coneGeometry args={[0.95, 2.2, 8]} /></mesh>
-        </group>
-      ))}
     </group>
+    {/* у опор — сухостой, как по всей степи: зелёные конусы-ёлки на стенде выглядели заглушкой и спорили с выгоревшей палитрой */}
+    <Inst name="dead_tree_trunk_02" list={OKO_SNAGS} />
+    </>
   );
 }
 
