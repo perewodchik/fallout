@@ -21,7 +21,7 @@ import { updateBeast } from './Fauna.ts';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
 import { MAX_PLAYERS, SERVER_HZ, SNAP_HZ, MAX_INPUTS_PER_TICK, INPUT_DT, TRIM_COLORS, WORLD, step, spawnState, sanitize, animOf, pushOut, shove,
-  sanitizeLook, validateProfile, randomProfile, derived, skillValue, WEAPONS, ENEMIES, damage, rayBox, rayBody, raySheet, sheetScore, bodySize, bodyPart, levelOf,
+  sanitizeLook, validateProfile, randomProfile, derived, skillValue, WEAPONS, ENEMIES, damage, rayBox, rayBody, raySheet, sheetScore, bodySize, bodyPart, levelOf, xpTotal,
   KICK, MELEE, meleeTarget, type MeleeKind, meleeKind, meleeDamage, GRENADE, PULSE, kickDamage, nadeLaunch, nadeStep, blastDamage, pulseChance, type Nade,
   pathStep, floorAt, terrainAt, rayTerrain, levelAt, ceilAt, S, enemyHitChance, weaponOf, noiseOf, reloadTime, falloffMul, WEAPON_IDS, type Mods, type Weapon, INTERACT, setDoorOpen, VACUUM_ROUTE, VACUUM_LINES,
   GIVE_RADIUS, giveCount, canGive, ITEMS, START_INV, START_BG_ITEM, CONTAINERS, LOOT_RADIUS, PICKUP_RADIUS, invWeight, carryLimit, healAmount, addItems, rollLoot, type Inv, type MsgInv,
@@ -210,6 +210,8 @@ export class WorldRoom extends Room {
       if (Array.isArray(msg?.spawn) && ENEMIES[msg.spawn[0]]) { const e = this.spawnAt(ENEMIES[msg.spawn[0]], +msg.spawn[1], +msg.spawn[2]); e.passive = !!msg.passive; e.yaw = +msg.yaw || 0; }
       if (msg?.kill) for (const e of [...this.enemies]) if (p && e.state !== ES.Dead) this.damageEnemy(p, e, 9999, 'торс', false);
       if (p && Number.isFinite(msg?.hp)) p.hp = p.maxHp * msg.hp;
+      if (p && Number.isFinite(msg?.level)) { const lv = Math.max(1, Math.min(40, Math.round(msg.level))); p.xp = xpTotal(lv); p.level = levelOf(p.xp); this.fx.push({ k: 'level', id: p.id, level: p.level }); this.sendInv(p); this.sendRoster(); }
+      if (msg?.dump) client.send('dbg', this.debugDump());
       if (p && msg?.give) this.give(p, msg.give, 'отладка');
       if (p && typeof msg?.rads === 'number') this.setRads(p, msg.rads);
       if (typeof msg?.time === 'number') this.setWorldTime(msg.time, typeof msg?.day === 'number' ? msg.day : undefined);
@@ -385,6 +387,13 @@ export class WorldRoom extends Room {
   }
   onDispose() { if (WorldRoom.live === this) WorldRoom.live = null; for (const p of this.players.values()) this.legends.zavtra.settle(p.id); this.saveAll(); this.klod?.mind.stop(); this.npcs?.stop(); }
 
+  /** Отладка (DEBUG_CMDS=1): правда сервера одним сообщением — для пульта ?debug=1 и будущей админки */
+  debugDump() {
+    const r = (v: number) => Math.round(v * 10) / 10, m = this.mission;
+    return { players: [...this.players.values()].map(p => ({ name: p.name, pos: [r(p.s.x), r(p.s.y), r(p.s.z)], hp: r(p.hp), state: p.state, level: p.level, weapon: p.weapon })),
+      enemies: this.enemies.filter(e => e.state !== ES.Dead).map(e => ({ type: e.def.name, pos: [r(e.x), r(e.z)], hp: r(e.hp), state: e.state, target: e.target })).slice(0, 30),
+      stage: m ? m.stage : null, flags: m ? Object.keys(m.flags).filter(k => m.flags[k]) : [], uptime: Math.round(process.uptime()), mem: Math.round(process.memoryUsage().rss / 1e6) + ' МБ' };
+  }
   sendRoster(note = '') {
     const msg: MsgRoster = { players: [...this.players.values()].map(p => ({ id: p.id, name: p.name, color: p.color, look: p.look, level: p.level, xp: p.xp, maxHp: p.baseMaxHp, slot: p.slot, pip: p.inv.pulse3 > 0, phone: [...this.phones.values()].some(f => f.owner === p.id) })), ...(note ? { note } : {}) };
     this.broadcast('roster', msg);
