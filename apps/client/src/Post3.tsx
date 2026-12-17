@@ -245,8 +245,8 @@ export function Post3() {
     cam.aspect = k; cam.updateProjectionMatrix(); gl.render(scene, cam); const g2 = c.getContext('2d')!; g2.filter = 'blur(1.6px)'; g2.drawImage(gl.domElement, (W - sw) / 2, (Hh - sh) / 2, sw, sh, 0, 0, 840, 510); return c; } catch { return null; } }; return () => { gateShot.take = null; }; }, [gl, scene]);
   const g = useRef<THREE.Group>(null!), inner = useRef<THREE.Group>(null!), fire = useRef<THREE.Mesh>(null!);
   useFrame(({ clock }) => { const d = Math.hypot(net.me.x - 776, net.me.z - 344), t = clock.elapsedTime; g.current.visible = d < 460; inner.current.visible = d < 95; if (inner.current.visible) { const s = 0.9 + 0.16 * Math.sin(t * 7.5) + 0.07 * Math.cos(t * 13); fire.current.scale.set(s, 0.9 + 0.22 * Math.sin(t * 9), s); } });
-  // вывеска между козырьком двери (верх ≈ dh+0.64) и карнизом (h−0.2); у низких будок места нет, она стоит на парапете
-  const S3 = (t: string, sub: string, h: typeof T1, y = 3.57, w = 2.8) => <Sign text={t} sub={sub} pos={[h.x, y, h.z + (h.door === 's' ? 1 : -1) * (h.d / 2 + 0.36)]} rot={h.door === 's' ? 0 : Math.PI} w={w} color={PAPER} bg={INK} />;
+  // вывеска — накладной лист на лицо парапета (парапет house() выступает на d/2+0.45): на стене ниже её закрывал козырёк двери (кадр стенда 22-44)
+  const S3 = (t: string, sub: string, h: typeof T1, y = h.h + 0.5, w = 3.6) => <Sign text={t} sub={sub} pos={[h.x, y, h.z + (h.door === 's' ? 1 : -1) * (h.d / 2 + 0.47)]} rot={h.door === 's' ? 0 : Math.PI} w={w} color={PAPER} bg={INK} />;
   return <group name="post3">
     <group ref={g}>
       <Static make={makeGround} /><Static make={makeWall} /><Static make={makeOutside} /><Static make={makeTowers} /><Static make={makeHouses} /><Static make={makeYards} /><Gate />
