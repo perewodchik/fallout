@@ -249,8 +249,10 @@ export const PLATEAU_BOXES: Box[] = (() => {
   pav(P.spire); box(P.spire.x, P.spire.z, P.spire.tower, P.spire.tower, 'tower', P.spire.towerH);
   pav(P.cosmos); box(P.rocket[0], P.rocket[1], 14, 14, 'pillar', 5);
   pav(P.izobilie); pav(P.aurora); pav(P.automatics); pav(P.depot); pav(P.health); pav(P.electrodrome);
-  // Колесо обозрения: две опоры-«ноги»
-  for (const s of [-1, 1]) box(P.wheel.x + s * 9, P.wheel.z, 3, 12, 'frame', 8);
+  for (let i = 0; i < 3; i++) box(P.depot.x + 47, P.depot.z - 10 + i * 8, 0.6, 0.6, 'frame', P.depot.h + 3.3);   // мачты пневмопочты
+  // Колесо обозрения: четыре наклонные ноги
+  // по коробке на каждую наклонную ногу (низ у x = ±9, z = ±5), а не глухой блок 3 × 12 между ними
+  for (const s of [-1, 1]) for (const f of [-1, 1]) box(P.wheel.x + s * 8, P.wheel.z + f * 4.7, 2.6, 1.4, 'frame', 8);
   box(P.wheel.x, P.wheel.z + 12, 6, 4, 'kiosk', 3);
   // Парк Чудес: карусель, «Комета» (руина), тир, киоск мороженого
   // карусель круглая (радиус 7,6): крест из двух прямоугольников вместо квадрата 16 × 16 с невидимыми углами
@@ -268,6 +270,8 @@ export const PLATEAU_BOXES: Box[] = (() => {
   const Pr = P.prospect;
   for (const [x, s] of PROSPECT_BEDS) box(x, s * Pr.beds, 3, 1.4, 'bench', 0.7);
   for (const [x, s] of PROSPECT_BENCHES) box(x, s * Pr.beds, 2.2, 1.8, 'bench', 0.8);
+  // остановки трамвая: задняя стеклянная стенка навеса (вид — Plateau.tsx, павильоны вдоль проспекта)
+  for (const x of [-180, -60, 60, 180]) for (const s of [-1, 1]) box(x + s * 30, s * (Pr.tram + 2.5), 8, 0.1, 'frame', 2.8);
   for (const x of PROSPECT_LAMPS) for (const s of [-1, 1]) box(x, s * Pr.lamps, 0.4, 0.4, 'pillar', 6);
   for (const z of ALLEY_LAMPS) for (const s of [-1, 1]) box(s * 13, z, 0.4, 0.4, 'pillar', 6);
   for (const z of ALLEY_PLANTS) for (const s of [-1, 1]) box(s * 11, z, 1, 1, 'barrel', 1.1);

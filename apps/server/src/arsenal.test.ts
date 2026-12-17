@@ -101,7 +101,11 @@ test('звери: олень убегает от идущего, раненый 
 
 test('звери и машины долины: появляются, когда никого рядом, и возвращаются через несколько минут', () => {
   const { r, join } = room(); join('A');
-  const a = r.players.get('A'); a.s.x = 500; a.s.z = 160;   // на поверхности, далеко от всех стай
+  // на поверхности, далеко от всех стай (лагеря ставятся по свободному месту, так что точку ищем, а не задаём)
+  const far = (x: number, z: number) => WILD.every(g => g.at.every(([gx, gz]) => Math.hypot(gx - x, gz - z) > 60));
+  let at: [number, number] = [500, 160];
+  for (let x = 420; x < 900 && !far(...at); x += 10) for (let z = 60; z < 500; z += 10) if (far(x, z)) { at = [x, z]; break; }
+  const a = r.players.get('A'); [a.s.x, a.s.z] = at;
   r.enemies = [];
   const w = new Wildlife(r);
   for (let i = 0; i < SERVER_HZ * 1.1; i++) w.update();

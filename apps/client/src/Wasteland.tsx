@@ -86,7 +86,8 @@ float crack(vec2 p){ p += vec2(gn(p * 1.9), gn(p * 1.9 + 31.)) * .55; vec2 i = f
         vec3 tt = texture2D(uTar, P / 5.).rgb; float lum = dot(tt, vec3(.33)); vec3 tar = mix(vec3(lum), tt, .25) * vec3(1.08, 1., .9) * (.7 + .5 * gn(P * .23)) + .03;
         tar *= mix(1., .55, smoothstep(.62, .66, gn(P * .16 + 20.)) * .8);                       // заплаты
         if (as > .01) { float net = smoothstep(.4, .62, gn(P * .2 + 2.)), big = crack(P * .42), small = crack(P * 1.9 + 3.), wd = .5 + n2;
-          tar *= 1. - .35 * net * gn(P * 2.3); tar = mix(tar, sandC * .62, smoothstep(.07, .02, big * wd) * .4); tar = mix(tar, vec3(.04, .03, .022), clamp(smoothstep(.026, .008, big * wd) + smoothstep(.11, .03, small) * net * .8, 0., 1.) * .9); }   // плиты, «сетка» и песок в швах
+          float bigM = smoothstep(.42, .72, gn(P * .06 + 5.)), brk = smoothstep(.25, .55, gn(P * .8 + 7.));   // крупные швы — пятнами и с разрывами, иначе дорога ложится ровной «черепахой»
+          tar *= 1. - .35 * net * gn(P * 2.3); tar = mix(tar, sandC * .62, smoothstep(.07, .02, big * wd) * .4 * bigM); tar = mix(tar, vec3(.04, .03, .022), clamp(smoothstep(.026, .008, big * wd) * bigM * brk + smoothstep(.11, .03, small) * net * .8, 0., 1.) * .9); }   // плиты, «сетка» и песок в швах
         tar = mix(tar, vec3(.62, .58, .48), smoothstep(.3, .5, R.b) * smoothstep(.42, .62, n3 * .45 + gn(P * .7) * .35 + nf * .25) * .75);
         tar *= mix(.62, 1., smoothstep(.53, .62, e));                                               // сколотый край
         float drift = smoothstep(.66, .86, gn(P * vec2(.09, .13) + 11.) + (n2 - .5) * .35); tar = mix(tar, sandC * .9, drift * .78);
@@ -215,7 +216,10 @@ function Poles() {
   const g = useMemo(() => {
     const g = new THREE.Group(), wood = pbr('weathered_planks', 1.5, { color: '#d2c2ac' }), cyl = new THREE.CylinderGeometry(0.11, 0.16, 8, 8).translate(0, 3.4, 0), bar = new THREE.BoxGeometry(2.1, 0.13, 0.13).translate(0, 6.7, 0), bar2 = new THREE.BoxGeometry(1.5, 0.12, 0.12).translate(0, 6.0, 0);
     const pins = [-0.95, -0.5, 0.5, 0.95].map(x => new THREE.CylinderGeometry(0.05, 0.06, 0.2, 6).translate(x, 6.86, 0)), geo = mergeGeometries([cyl, bar, bar2, ...pins].map(q => q.toNonIndexed()))!;
-    const M = POLES.map(p => p.fallen ? mtx(p.x, p.y + 0.2, p.z, [Math.PI / 2 - 0.04, p.dir + 0.7, 0], [1, 1, 1]) : mtx(p.x, p.y, p.z, [p.lean * 0.5, p.dir, p.lean], [1, 1, 1]));
+    // упавший столб ложится по склону: ось от комля к верхушке идёт по земле, а не горизонтально (на гребне холма висел в воздухе)
+    const fallen = (p: (typeof POLES)[number]) => { const a = p.dir + 0.7, ex = p.x + Math.sin(a) * 7.4, ez = p.z + Math.cos(a) * 7.4, v = new THREE.Vector3(ex - p.x, terrainAt(ex, ez) - p.y, ez - p.z).normalize();
+      return new THREE.Matrix4().compose(new THREE.Vector3(p.x, p.y + 0.16, p.z), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v), new THREE.Vector3(1, 1, 1)); };
+    const M = POLES.map(p => p.fallen ? fallen(p) : mtx(p.x, p.y, p.z, [p.lean * 0.5, p.dir, p.lean], [1, 1, 1]));
     for (const b of batches(geo, wood, POLES.map((p, i) => ({ x: p.x, z: p.z, m: M[i] })))) g.add(b);
     const pos: number[] = [], a = new THREE.Vector3(), b = new THREE.Vector3(), o = new THREE.Vector3(), q = new THREE.Vector3(), r = wildRng(3);
     POLES.forEach((p, i) => { const n = POLES[i + 1]; if (!n || n.line !== p.line || p.fallen || Math.hypot(n.x - p.x, n.z - p.z) > 34) return;

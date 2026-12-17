@@ -94,7 +94,7 @@ function makeProspect(k: Kit) {
   // трамвайные пути (две колеи) и остановки-навесы
   for (const s of [-1, 1]) for (const o of [-0.72, 0.72]) k.box('steel', W(0), 0.05, s * Pr.tram + o, 560, 0.08, 0.12, 0, 4);
   // остановки: узкий навес между колеёй и тротуаром — ни трамвай, ни толпа сквозь него не идут
-  for (const x of [-180, -60, 60, 180]) for (const s of [-1, 1]) { const z = s * (Pr.tram + 2.1); k.box('white', W(x + s * 30), 3, z, 8, 0.25, 1.4); for (const ox of [-3.5, 3.5]) k.cyl('steel', W(x + s * 30 + ox), 1.5, z + s * 0.5, 0.08, 3, 0.08, 8); k.box('glass', W(x + s * 30), 1.8, z + s * 0.62, 8, 2, 0.05); }
+  for (const x of [-180, -60, 60, 180]) for (const s of [-1, 1]) { const z = s * (Pr.tram + 2.1); k.box('white', W(x + s * 30), 3, z, 8, 0.25, 1.4); for (const ox of [-3.5, 3.5]) k.cyl('steel', W(x + s * 30 + ox), 1.5, z + s * 0.5, 0.08, 3, 0.08, 8); k.box('glass', W(x + s * 30), 1.8, z + s * 0.5, 8, 2, 0.05); }   // стекло между стойками: за ним идёт толпа
   // клумбы и скамьи
   for (const [x, s] of PROSPECT_BEDS) { k.box('cream', W(x), 0.3, s * Pr.beds, 3, 0.6, 1.4); k.box('canvasG', W(x), 0.68, s * Pr.beds, 2.6, 0.2, 1); }
   // плакаты «Прогресса»: стелы на перекрёстке аллеи
@@ -116,7 +116,7 @@ function makePavilions(k: Kit) {
   k.box('dark', W(C.x), C.h / 2, C.z, C.w, C.h, C.d, 0, 3); k.box('glass', W(C.x), C.h / 2, C.z + C.d / 2 + 0.1, C.w - 6, C.h - 3, 0.1);
   for (let i = 0; i < 9; i++) k.box('gold', W(C.x - C.w / 2 + 3 + i * (C.w - 6) / 8), C.h / 2, C.z + C.d / 2 + 0.25, 0.3, C.h - 3, 0.3);
   k.sphere('glass', W(C.x), C.h, C.z, 14, true); k.torus('pinkN', W(C.x), C.h + 0.2, C.z, 14, 0.3, [Math.PI / 2, 0, 0]);
-  k.box('pinkN', W(C.x), C.h - 1.2, C.z + C.d / 2 + 0.4, C.w - 4, 0.3, 0.2); k.box('cyan', W(C.x), 1.0, C.z + C.d / 2 + 0.4, C.w - 4, 0.2, 0.2);
+  k.box('pinkN', W(C.x), C.h - 1.2, C.z + C.d / 2 + 0.15, C.w - 4, 0.3, 0.2); k.box('cyan', W(C.x), 1.0, C.z + C.d / 2 + 0.12, C.w - 4, 0.2, 0.16);   // неон на самой стене, не в воздухе перед ней
   const [rx, rz] = P.rocket; k.box('concrete', W(rx), 2.5, rz, 14, 5, 14, 0, 3);
   k.cyl('white', W(rx), 5 + 20, rz, 3, 40, 3, 24); k.cyl('red', W(rx), 5 + 40 + 5, rz, 3, 10, 0.2, 24); k.cyl('red', W(rx), 5 + 12, rz, 3.05, 3, 3.05, 24);
   for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; k.add('red', new THREE.BoxGeometry(0.4, 9, 5), W(rx + Math.cos(a) * 4.5), 9.5, rz + Math.sin(a) * 4.5, [0, -a, 0]); }
@@ -131,7 +131,12 @@ function makePavilions(k: Kit) {
   k.box('white', W(A.x), A.h - 0.5, A.z + A.d / 2 - 2, A.w, 1.2, 5); k.add('cream', new THREE.CylinderGeometry(0.01, A.w / 2, 7, 3, 1).rotateX(Math.PI / 2).rotateZ(Math.PI / 2).scale(1, 1, 0.8), W(A.x), A.h + 3, A.z + A.d / 2 - 2, [0, Math.PI / 2, 0]);
   for (let i = 0; i < 3; i++) k.box('cream', W(A.x), 0.1 + i * 0.2, A.z + A.d / 2 + 1 - i * 0.7, A.w - 6, 0.2, 1.4);
   // Колесо обозрения: ноги-фермы (обод с кабинами крутится отдельно)
-  const Wh = P.wheel; for (const s of [-1, 1]) for (const f of [-1, 1]) k.add('steel', new THREE.BoxGeometry(0.9, 34, 0.9), W(Wh.x + s * 9 + f * 0.01), 16, Wh.z + f * 5, [f * 0.17, 0, -s * 0.27]);
+  // ноги сходятся к оси (верх у x = ±0,6, z = ±2,8; низ на бетонных пятках у x = ±9, z = ±5), между ними две распорки
+  const Wh = P.wheel; for (const s of [-1, 1]) for (const f of [-1, 1]) {
+    k.add('steel', new THREE.BoxGeometry(0.9, 34.1, 0.9), W(Wh.x + s * 4.8), 16.5, Wh.z + f * 3.9, [-f * 0.0666, 0, s * 0.2487]);
+    k.box('concrete', W(Wh.x + s * 9), 0.25, Wh.z + f * 5, 2.2, 0.5, 2.2);
+  }
+  for (const f of [-1, 1]) for (const y of [10, 22]) k.box('steel', W(Wh.x), y, Wh.z + f * (5 - 2.2 * y / 33), 2 * (9 - 8.4 * y / 33), 0.4, 0.4);
   k.cyl('dark', W(Wh.x), Wh.r + 3, Wh.z, 1.2, 12, 1.2, 12, [Math.PI / 2, 0, 0]); k.box('pink', W(Wh.x), 1.5, Wh.z + 12, 6, 3, 4);
   // зал автоматов: ангар с полукруглой крышей
   const Au = P.automatics; k.box('cream', W(Au.x), 3, Au.z, Au.w, 6, Au.d, 0, 3); k.cyl('shutter', W(Au.x), 6, Au.z, Au.d / 2, Au.w, Au.d / 2, 24, [0, 0, Math.PI / 2]);
@@ -140,6 +145,9 @@ function makePavilions(k: Kit) {
   // депо и пневмопочта
   const D = P.depot; k.box('concrete', W(D.x), D.h / 2, D.z, D.w, D.h, D.d, 0, 3); for (let i = 0; i < 4; i++) k.box('shutter', W(D.x - 24 + i * 16), 3, D.z + D.d / 2 + 0.1, 10, 6, 0.2);
   for (let i = 0; i < 3; i++) k.cyl('glass', W(D.x + 20), D.h + 4, D.z - 10 + i * 8, 0.7, 60, 0.7, 10, [0, 0, Math.PI / 2]);
+  // трубы пневмопочты выходят за край депо на 15 м: держит их мачта с поперечиной (коллайдер в PLATEAU_BOXES)
+  for (let i = 0; i < 3; i++) k.cyl('steel', W(D.x + 47), (D.h + 3.3) / 2, D.z - 10 + i * 8, 0.22, D.h + 3.3, 0.26, 8);
+  k.box('steel', W(D.x + 47), D.h + 3.2, D.z - 2, 0.35, 0.3, 18);
   // «Здоровье»: белый павильон с зелёным крестом
   const H = P.health; k.box('white', W(H.x), H.h / 2, H.z, H.w, H.h, H.d, 0, 3); k.box('greenN', W(H.x), H.h - 2.5, H.z + H.d / 2 + 0.15, 1.2, 4, 0.1); k.box('greenN', W(H.x), H.h - 2.5, H.z + H.d / 2 + 0.15, 4, 1.2, 0.1);
   // Парк Чудес: электродром, «Комета» (руина горок), тир, мороженое; карусель крутится отдельно

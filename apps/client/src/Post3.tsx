@@ -245,14 +245,15 @@ export function Post3() {
     cam.aspect = k; cam.updateProjectionMatrix(); gl.render(scene, cam); const g2 = c.getContext('2d')!; g2.filter = 'blur(1.6px)'; g2.drawImage(gl.domElement, (W - sw) / 2, (Hh - sh) / 2, sw, sh, 0, 0, 840, 510); return c; } catch { return null; } }; return () => { gateShot.take = null; }; }, [gl, scene]);
   const g = useRef<THREE.Group>(null!), inner = useRef<THREE.Group>(null!), fire = useRef<THREE.Mesh>(null!);
   useFrame(({ clock }) => { const d = Math.hypot(net.me.x - 776, net.me.z - 344), t = clock.elapsedTime; g.current.visible = d < 460; inner.current.visible = d < 95; if (inner.current.visible) { const s = 0.9 + 0.16 * Math.sin(t * 7.5) + 0.07 * Math.cos(t * 13); fire.current.scale.set(s, 0.9 + 0.22 * Math.sin(t * 9), s); } });
-  const S3 = (t: string, sub: string, h: typeof T1, y = 3.5) => <Sign text={t} sub={sub} pos={[h.x, y, h.z + (h.door === 's' ? 1 : -1) * (h.d / 2 + 0.36)]} rot={h.door === 's' ? 0 : Math.PI} w={3.6} color={PAPER} bg={INK} />;
+  // вывеска между козырьком двери (верх ≈ dh+0.64) и карнизом (h−0.2); у низких будок места нет, она стоит на парапете
+  const S3 = (t: string, sub: string, h: typeof T1, y = 3.57, w = 2.8) => <Sign text={t} sub={sub} pos={[h.x, y, h.z + (h.door === 's' ? 1 : -1) * (h.d / 2 + 0.36)]} rot={h.door === 's' ? 0 : Math.PI} w={w} color={PAPER} bg={INK} />;
   return <group name="post3">
     <group ref={g}>
       <Static make={makeGround} /><Static make={makeWall} /><Static make={makeOutside} /><Static make={makeTowers} /><Static make={makeHouses} /><Static make={makeYards} /><Gate />
       <Sign text="ПОСТ № 3" sub="СОЮЗ ЮЖНЫХ ОБЩИН · ВХОД ПО ПРОПУСКАМ" pos={[x0 - 0.18, 6, gate.z]} rot={-H} w={7} color="#f2cf66" bg="rgba(22,36,48,.96)" />
       <Sign text="КАК ВОЙТИ" sub="1 снимок в будке · 2 сержанту Груше · 3 добро пожаловать" pos={[732, 2, 330.48]} w={3} color={PAPER} bg="rgba(28,42,82,.98)" /><Sign text="ФОТО НА ПРОПУСК" pos={[738.4, 2.5, 332.9]} w={1.8} color={INK} bg={PAPER} />
       {S3('КАЗАРМА', 'капитан Гуменюк', T1)}{S3('КАЗНАЧЕЙСТВО', 'казначей Шпак', T2)}{S3('КОМИССАРИАТ', 'комиссар Бравина · избирком', T3)}{S3('МАСТЕРСКАЯ', 'плакаты · школа', T4)}{S3('ЛАЗАРЕТ', 'фельдшер Ася', T5)}{S3('АРХИВ ХАРТИИ', 'летописец Ефим', T6)}
-      {S3('КАРАУЛЬНАЯ', 'дежурный', KPP, 2.85)}{S3('ОБМЕННАЯ КАССА', 'крышки · облигации', KASSA, 3)}{S3('СТОЛОВАЯ', 'горячее до отбоя', STOL, 3)}
+      {S3('КАРАУЛЬНАЯ', 'дежурный', KPP, KPP.h + 0.42, 3.2)}{S3('ОБМЕННАЯ КАССА', 'крышки · облигации', KASSA, KASSA.h + 0.42, 3.2)}{S3('СТОЛОВАЯ', 'горячее до отбоя', STOL, STOL.h + 0.42, 3.2)}
       <Sign text="ЗЕРНОВОЙ СКЛАД" pos={[ZERNO.x - ZERNO.w / 2 - 0.36, 4, ZERNO.z]} rot={-H} w={3.4} color={PAPER} bg={INK} /><Sign text="ТЕПЛИЦА" pos={[TEPL.x - TEPL.w / 2 - 0.1, 3.3, TEPL.z]} rot={-H} w={2} color={PAPER} bg="#2f5a3a" />
       <Sign text="РЫНОК «ДВЕ ЦЕНЫ»" pos={[754.6, 3.2, 334.95]} w={4.2} color={PAPER} bg="#7a2a20" /><Sign text="ДОСКА ДЕЛ" pos={[750.5, 2.2, 345.74]} rot={Math.PI} w={1.4} /><Sign text="АНЯ ЗОТОВА" sub="вода — общая, голос — у каждого" pos={[804.22, 1.4, 343]} rot={-H} w={1.1} color={INK} bg="#d9ab3f" />
       <Sign text="ПЕРРОН" sub="грузы · бронедрезина" pos={[796, 3.1, 366.4]} w={3} color={INK} bg={PAPER} />

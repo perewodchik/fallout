@@ -80,7 +80,9 @@ function canvasTexture(w: number, h: number, draw: (g: CanvasRenderingContext2D,
 function numberTexture(num: string) {
   return canvasTexture(256, 256, (g, w, h) => {
     g.clearRect(0, 0, w, h); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.font = `900 ${num.length > 2 ? 120 : 170}px "Oswald", "Arial Black", Impact, sans-serif`; g.fillText(num, w / 2, h / 2 + 10);
+    // цифры растянуты вширь на всю ширину нашивки: узкая «7» на изгибе спины издали читалась как «1»
+    g.font = `900 ${num.length > 2 ? 120 : 170}px "Oswald", "Arial Black", Impact, sans-serif`;
+    const k = Math.min(1.45, (w - 16) / Math.max(1, g.measureText(num).width)); g.save(); g.translate(w / 2, h / 2 + 10); g.scale(k, 1); g.fillText(num, 0, 0); g.restore();
   });
 }
 /** Экран браслета: человечек и полоски */
@@ -155,11 +157,15 @@ const COLOR = /* glsl */`
   col = mix(col, uBoot * 0.55, bootTop);
   col = mix(col, vec3(0.02), sole);
 ${MOUTH}  if (uGhoul > 0.5) {
-    float rot = smoothstep(0.4, 0.8, n3(P * 9.0) * 0.7 + n * 0.3);
-    vec3 gskin = mix(vec3(0.11, 0.12, 0.06), vec3(0.20, 0.05, 0.035), rot) * (0.5 + lum * 0.7);
-    gskin = mix(gskin, vec3(0.30, 0.28, 0.18), smoothstep(0.8, 0.95, n));
-    vec3 rags = mix(vec3(0.05, 0.035, 0.02), vec3(0.11, 0.09, 0.055), nBig) * (0.8 + 0.3 * n);
-    float torn = smoothstep(0.58, 0.62, n3(P * 6.0 + 3.1));
+    // кожа: выдубленная, бледно-жёлтая с тёмными впадинами; мясо — мелкими пятнами, а не сплошной краской
+    float rot = smoothstep(0.55, 0.8, n3(P * 9.0) * 0.7 + n * 0.3);
+    vec3 gskin = mix(vec3(0.34, 0.31, 0.20), vec3(0.15, 0.13, 0.08), smoothstep(0.3, 0.75, nBig)) * (0.6 + lum * 0.55);
+    gskin = mix(gskin, vec3(0.30, 0.07, 0.05) * (0.7 + 0.4 * n), rot * 0.85);
+    gskin = mix(gskin, vec3(0.42, 0.40, 0.30), smoothstep(0.85, 0.97, n) * 0.6);
+    // лохмотья комбинезона: выцветшая серо-синяя ткань, тёмная кромка у дыр — с кожей не путается
+    float tear = n3(P * 6.0 + 3.1), torn = smoothstep(0.58, 0.62, tear);
+    vec3 rags = mix(vec3(0.21, 0.23, 0.25), vec3(0.27, 0.23, 0.16), smoothstep(0.35, 0.7, nBig)) * (0.75 + 0.35 * n);
+    rags = mix(rags, vec3(0.06, 0.05, 0.035), smoothstep(0.5, 0.58, tear) * 0.8);
     float clothes = (1.0 - head) * (1.0 - glove) * step(0.3, P.y) * (1.0 - torn) * (1.0 - smoothstep(0.45, 0.5, ax));
     col = mix(gskin, rags, clothes);
     col = mix(col, vec3(0.05, 0.04, 0.03), boot * 0.8);
