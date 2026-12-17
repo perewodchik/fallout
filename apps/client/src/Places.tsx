@@ -10,7 +10,7 @@ import { FORT, inPost, PLACE_BOXES, PLACE_PROPS, HUTS, TOWNS, WHEEL, GORA, VOICE
 import { net } from './net';
 import { meterBox, pbr } from './pbr';
 import { carModel } from './carModels';
-import { clusterSimplify } from './geoDetail';
+import { clusterSimplify, LodInstances } from './geoDetail';
 import { Inst, Sign, type P } from './Surface';
 import { IzdelieBomb, IzdelieLandmarks, WagonGate } from './Izdelie';
 import { LuckyShow3D } from './LuckyShow';
@@ -94,47 +94,32 @@ export function wreckGeo(type: CarType) {
   const keep: THREE.BufferGeometry[] = []; for (const [k, g] of carModel(type).parts) if (WRECK_PARTS.has(k)) keep.push(g);
   return mergeGeometries(keep, false);
 }
-/** Остовы стоят по всей карте, а близко видно два-три: вблизи полная модель, дальше — стянутая копия (geoDetail.clusterSimplify),
+/** Остовы стоят по всей карте, а близко видно два-три: вблизи полная модель, дальше — стянутые копии (geoDetail.clusterSimplify),
  *  за туманом — ничего. Раскладка по уровням пересчитывается четыре раза в секунду: остовов полсотни, это даром. */
-const WRECK_LOD: [number, number][] = [[50, 0], [150, 0.1], [Infinity, 0.22]];   // [до скольких метров, ячейка упрощения; 0 — полная]
 function Wrecks() {
-  const { groups, all } = useMemo(() => {
-    const boxes = PLACE_BOXES.filter(b => b.kind === 'wreck'), r = rng(7), groups: { at: THREE.Vector3[]; m: THREE.Matrix4[]; c: THREE.Color[]; lod: THREE.InstancedMesh[]; key: string }[] = [];
+  const lods = useMemo(() => {
+    const boxes = PLACE_BOXES.filter(b => b.kind === 'wreck'), r = rng(7), out: LodInstances[] = [];
     WRECK_TYPES.forEach((type, ti) => {
       const full = wreckGeo(type); if (!full) return;
-      full.computeBoundingBox(); const len = full.boundingBox!.max.z - full.boundingBox!.min.z;
-      const geos = WRECK_LOD.map(([, cell]) => (cell ? clusterSimplify(full, cell) : full));
+      full.computeBoundingBox(); const len = full.boundingBox!.max.z - full.boundingBox!.min.z, levels = [[full], [clusterSimplify(full, 0.1, false)], [clusterSimplify(full, 0.22, false)]];   // у ржавчины нет текстуры — швы развёртки не держим
       // по скоплению на каждый край карты — чтобы камера отсекала дальнее целиком
       for (const west of [true, false]) {
         const mine = boxes.filter((b, i) => i % WRECK_TYPES.length === ti && (b.x < 500) === west); if (!mine.length) continue;
-        const g = { at: [] as THREE.Vector3[], m: [] as THREE.Matrix4[], c: [] as THREE.Color[], lod: [] as THREE.InstancedMesh[], key: '' };
+        const m: THREE.Matrix4[] = [], c: THREE.Color[] = [];
         mine.forEach(b => {
           const s = Math.min(1.15, Math.max(0.7, Math.max(b.w, b.d) / len));
           const ry = (b.w > b.d ? Math.PI / 2 : 0) + (r() < 0.5 ? Math.PI : 0) + (r() - 0.5) * 0.12;
-          const at = new THREE.Vector3(b.x, -0.12 - r() * 0.08, b.z);
-          g.at.push(at); g.m.push(new THREE.Matrix4().compose(at, new THREE.Quaternion().setFromEuler(new THREE.Euler((r() - 0.5) * 0.06, ry, (r() - 0.5) * 0.1)), new THREE.Vector3(s, s, s)));
-          g.c.push(new THREE.Color(WRECK_PAINT[Math.floor(r() * WRECK_PAINT.length)]));
+          m.push(new THREE.Matrix4().compose(new THREE.Vector3(b.x, -0.12 - r() * 0.08, b.z), new THREE.Quaternion().setFromEuler(new THREE.Euler((r() - 0.5) * 0.06, ry, (r() - 0.5) * 0.1)), new THREE.Vector3(s, s, s)));
+          c.push(new THREE.Color(WRECK_PAINT[Math.floor(r() * WRECK_PAINT.length)]));
         });
-        g.lod = geos.map(geo => { const im = new THREE.InstancedMesh(geo, HULK, mine.length); im.count = 0; im.visible = false; im.castShadow = im.receiveShadow = true; return im; });
-        groups.push(g);
+        out.push(new LodInstances(levels, [HULK], m, [50, 150, 526], c));   // 526 — туман днём и полкорпуса
       }
     });
-    return { groups, all: groups.flatMap(g => g.lod) };
+    return out;
   }, []);
   const t = useRef(0);
-  useFrame(({ scene }, dt) => {
-    if ((t.current -= dt) > 0) return; t.current = 0.25;
-    const fog = (scene.fog as THREE.Fog | null)?.far ?? 520, c = new THREE.Vector3(net.me.x, 0, net.me.z);   // как куски земли в Wasteland: от игрока
-    for (const g of groups) {
-      const lvl = g.at.map(p => { const d = Math.hypot(p.x - c.x, p.z - c.z); return d > fog + 6 ? -1 : WRECK_LOD.findIndex(([far]) => d < far); });
-      const key = lvl.join(','); if (key === g.key) continue; g.key = key;
-      g.lod.forEach((im, k) => {
-        let n = 0; lvl.forEach((l, i) => { if (l === k) { im.setMatrixAt(n, g.m[i]); im.setColorAt(n, g.c[i]); n++; } });
-        im.count = n; im.visible = n > 0; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; if (n) im.computeBoundingSphere();
-      });
-    }
-  });
-  return <>{all.map((m, i) => <primitive key={i} object={m} />)}</>;
+  useFrame((_, dt) => { if ((t.current -= dt) > 0) return; t.current = 0.25; for (const l of lods) l.update(net.me.x, net.me.z); });   // как куски земли в Wasteland: от игрока
+  return <>{lods.map((l, i) => <primitive key={i} object={l.group} />)}</>;
 }
 
 // ——— Гора: куча хлама из листов, ящиков, бочек и покрышек ———

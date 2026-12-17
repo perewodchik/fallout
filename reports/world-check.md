@@ -1,6 +1,6 @@
 # Проверка мира
 
-Собрано 2026-12-17 15:46 UTC за 20 с. Деталей сцены: 16371, срезов стен: 145517, коробок столкновений: 6095, доступно ногами: 1.73 км².
+Собрано 2026-12-17 15:58 UTC за 20 с. Деталей сцены: 16371, срезов стен: 145517, коробок столкновений: 6095, доступно ногами: 1.73 км².
 Координаты `x z` — для консоли отладки (`?debug=1`, F8, `tp x z`). Сортировка — по величине беды.
 
 | Проверка | Найдено |
@@ -138,7 +138,7 @@
 | `2595.0 -25.0` | 0.4 | 2.2×2.4×2.2 |  | 1 дет., зазор до земли 0.45 м; крупнейшая: Cylinder #ffffff из PlateauLife.tsx:67 |
 | `2655.0 -154.8` | 4.5 | 4.0×4.0×0.1 |  | 1 дет., зазор до земли 4.50 м; крупнейшая: Buffer #3dff8a из PlateauKit.tsx:71 |
 | `2170.0 309.8` | 6.9 | 38.0×0.2×0.2 |  | 1 дет., зазор до земли 6.90 м; крупнейшая: Buffer #38e8ff из PlateauKit.tsx:71 |
-| `1273.5 301.0` | 3.5 | 0.1×5.4×4.6 | Обломки «Буревестника» | 1 дет., зазор до земли 3.50 м; крупнейшая: Cylinder #4a3a2c из Places.tsx:197 |
+| `1273.5 301.0` | 3.5 | 0.1×5.4×4.6 | Обломки «Буревестника» | 1 дет., зазор до земли 3.50 м; крупнейшая: Cylinder #4a3a2c из Places.tsx:182 |
 | `2385.0 -25.0` | 0.4 | 2.0×2.4×2.0 |  | 1 дет., зазор до земли 0.45 м; крупнейшая: Cylinder #ffffff из PlateauLife.tsx:67 |
 | `2525.0 -25.0` | 0.4 | 2.0×2.4×2.0 |  | 1 дет., зазор до земли 0.45 м; крупнейшая: Cylinder #ffffff из PlateauLife.tsx:67 |
 | `3060.3 41.6` | 0.3 | 8.8×0.5×2.5 | сон 163 | 1 дет., зазор до земли 0.35 м; крупнейшая: Buffer #ffffff из Dream163.tsx:102 |
@@ -152,7 +152,7 @@
 | `780.0 360.7` | 11.1 | 1.2×0.6×0.8 | Пост № 3 «Элеватор» | 2 дет., зазор до земли 11.12 м; крупнейшая: Box #d8a62c из UnionElevator.tsx:252 |
 | `780.0 360.7` | 13.6 | 1.2×0.6×0.8 | Пост № 3 «Элеватор» | 2 дет., зазор до земли 13.62 м; крупнейшая: Box #d8a62c из UnionElevator.tsx:252 |
 | `388.7 578.0` | 3.8 | 1.4×2.2×0.1 | у «Сухой Ключ» | 2 дет., зазор до земли 3.80 м; крупнейшая: Cylinder #3b3e3d из UnionElevator.tsx:512 |
-| `1449.2 359.9` | 1.7 | 1.1×0.3×1.1 | Врата города «Завтра» | 1 дет., зазор до земли 1.73 м; крупнейшая: Plane #ffffff из Surface.tsx:146 |
+| `1449.2 359.9` | 1.7 | 1.1×0.3×1.1 | Врата города «Завтра» | 1 дет., зазор до земли 1.73 м; крупнейшая: Plane #ffffff из Surface.tsx:152 |
 | `718.0 -32.0` | 2.5 | 1.5×0.1×1.5 | Посёлок «Изделие» | 1 дет., зазор до земли 2.53 м; крупнейшая: Box #d4a63a из LuckyShow.tsx:527 |
 
 ## Мерцание: две разные по цвету грани в одной плоскости (z-fighting)
@@ -161,46 +161,46 @@
 
 | x z | y | размер | где | что |
 |---|---|---|---|---|
-| `333.2 565.4` | -0.0 | 2.9×4.4 | Сухой Ключ | X=333.100: Box #ffffff из Surface.tsx:175 и Box #7a634c из HomesInteriors.tsx:694 |
-| `493.1 -84.0` | 0.0 | 2.5×4.6 |  | X=493.000: Box #ffffff из Surface.tsx:175 и Box #7a634c из HomesInteriors.tsx:694 |
-| `774.2 2.2` | 0.0 | 3.0×3.8 | Посёлок «Изделие» | X=774.100: Box #ffffff из Surface.tsx:175 и Box #7a634c из HomesInteriors.tsx:694 |
-| `725.2 -19.8` | 0.0 | 2.8×4.0 | Посёлок «Изделие» | X=725.110: Box #ffffff из Surface.tsx:175 и Box #7a634c из HomesInteriors.tsx:694 |
-| `752.2 -44.6` | 0.0 | 2.6×4.2 | Посёлок «Изделие» | X=752.110: Box #ffffff из Surface.tsx:175 и Box #7a634c из HomesInteriors.tsx:694 |
+| `333.2 565.4` | -0.0 | 2.9×4.4 | Сухой Ключ | X=333.100: Box #ffffff из Surface.tsx:181 и Box #7a634c из HomesInteriors.tsx:694 |
+| `493.1 -84.0` | 0.0 | 2.5×4.6 |  | X=493.000: Box #ffffff из Surface.tsx:181 и Box #7a634c из HomesInteriors.tsx:694 |
+| `774.2 2.2` | 0.0 | 3.0×3.8 | Посёлок «Изделие» | X=774.100: Box #ffffff из Surface.tsx:181 и Box #7a634c из HomesInteriors.tsx:694 |
+| `725.2 -19.8` | 0.0 | 2.8×4.0 | Посёлок «Изделие» | X=725.110: Box #ffffff из Surface.tsx:181 и Box #7a634c из HomesInteriors.tsx:694 |
+| `752.2 -44.6` | 0.0 | 2.6×4.2 | Посёлок «Изделие» | X=752.110: Box #ffffff из Surface.tsx:181 и Box #7a634c из HomesInteriors.tsx:694 |
 | `1446.0 341.5` | 0.0 | 1.4×3.0 | Врата города «Завтра» | Y=-0.000: Box #c8bfa8 из ZavtraCity.tsx:133 и Box #1b2638 из ZavtraCity.tsx:276 |
-| `716.6 -33.1` | -0.0 | 2.2×0.7 | Посёлок «Изделие» | Y=-0.000: Box #8a7a68 из Places.tsx:258 и Box #422526 из LuckyShow.tsx:488 |
-| `716.6 -24.9` | 0.0 | 1.1×0.7 | Посёлок «Изделие» | Y=0.000: Box #3a4a46 из Places.tsx:254 и Box #422526 из LuckyShow.tsx:488 |
+| `716.6 -33.1` | -0.0 | 2.2×0.7 | Посёлок «Изделие» | Y=-0.000: Box #8a7a68 из Places.tsx:243 и Box #422526 из LuckyShow.tsx:488 |
+| `716.6 -24.9` | 0.0 | 1.1×0.7 | Посёлок «Изделие» | Y=0.000: Box #3a4a46 из Places.tsx:239 и Box #422526 из LuckyShow.tsx:488 |
 | `745.2 19.6` | -0.0 | 0.9×0.9 | Посёлок «Изделие» | Y=-0.000: Box #9c9484 из Izdelie.tsx:331 и Box #ffffff из Izdelie.tsx:332 |
 | `754.8 19.6` | -0.0 | 0.9×0.9 | Посёлок «Изделие» | Y=-0.000: Box #9c9484 из Izdelie.tsx:331 и Box #ffffff из Izdelie.tsx:332 |
-| `728.0 -41.4` | 0.0 | 2.8×0.2 | Посёлок «Изделие» | X=725.100: Box #ffffff из Surface.tsx:175 и Box #7a634c из HomesInteriors.tsx:694 |
+| `728.0 -41.4` | 0.0 | 2.8×0.2 | Посёлок «Изделие» | X=725.100: Box #ffffff из Surface.tsx:181 и Box #7a634c из HomesInteriors.tsx:694 |
 | `447.9 114.0` | 0.9 | 0.8×0.6 | Солнечные Холмы | Z=113.954: Box #1c1815 из Hills.tsx:345 и Plane #ffffff из Hills.tsx:345 |
 | `450.5 114.0` | 0.9 | 0.8×0.6 | Солнечные Холмы | Z=113.954: Box #1c1815 из Hills.tsx:345 и Plane #ffffff из Hills.tsx:345 |
-| `724.6 -42.4` | 0.0 | 0.8×0.6 | Посёлок «Изделие» | Y=-0.000: Box #ffffff из Places.tsx:257 и Box #705238 из HomesInteriors.tsx:322 |
+| `724.6 -42.4` | 0.0 | 0.8×0.6 | Посёлок «Изделие» | Y=-0.000: Box #ffffff из Places.tsx:242 и Box #705238 из HomesInteriors.tsx:322 |
 | `-0.6 0.0` | 0.0 | 0.9×0.4 |  | Y=0.030: Plane #ffffff из Vault.tsx:261 и Box #423b32 из MednogorskWorld.tsx:364 |
 | `1446.0 351.5` | 0.0 | 1.2×0.3 | Врата города «Завтра» | Y=0.000: Box #e8b83a из ZavtraCity.tsx:181 и Box #1b2638 из ZavtraCity.tsx:276 |
 | `1446.0 350.0` | 0.0 | 1.2×0.3 | Врата города «Завтра» | Y=0.000: Box #e8b83a из ZavtraCity.tsx:181 и Box #1b2638 из ZavtraCity.tsx:276 |
 | `1446.0 348.5` | 0.0 | 1.2×0.3 | Врата города «Завтра» | Y=0.000: Box #e8b83a из ZavtraCity.tsx:181 и Box #1b2638 из ZavtraCity.tsx:276 |
-| `312.0 577.3` | 0.0 | 2.3×0.1 | Сухой Ключ | Y=0.000: Box #4a3424 из Places.tsx:416 и Box #7a5d42 из QuestsP46.tsx:146 |
-| `770.6 -40.2` | -0.0 | 1.2×0.2 | Посёлок «Изделие» | X=768.200: Box #ffffff из Surface.tsx:175 и Box #7a634c из HomesInteriors.tsx:694 |
-| `789.9 -55.2` | 0.0 | 0.3×0.9 | у «Посёлок «Изделие»» | Y=0.000: Box #4f6a3a из Places.tsx:220 и Box #ffffff из Places.tsx:215 |
+| `312.0 577.3` | 0.0 | 2.3×0.1 | Сухой Ключ | Y=0.000: Box #4a3424 из Places.tsx:401 и Box #7a5d42 из QuestsP46.tsx:146 |
+| `770.6 -40.2` | -0.0 | 1.2×0.2 | Посёлок «Изделие» | X=768.200: Box #ffffff из Surface.tsx:181 и Box #7a634c из HomesInteriors.tsx:694 |
+| `789.9 -55.2` | 0.0 | 0.3×0.9 | у «Посёлок «Изделие»» | Y=0.000: Box #4f6a3a из Places.tsx:205 и Box #ffffff из Places.tsx:200 |
 | `1446.0 344.2` | 0.0 | 0.1×2.7 | Врата города «Завтра» | X=1445.000: Box #c8bfa8 из ZavtraCity.tsx:140 и Box #1b2638 из ZavtraCity.tsx:276 |
-| `312.0 578.7` | 0.0 | 2.3×0.1 | Сухой Ключ | Y=0.000: Box #4a3424 из Places.tsx:416 и Box #7a5d42 из QuestsP46.tsx:147 |
-| `724.0 5.5` | 1.2 | 0.4×0.4 | Посёлок «Изделие» | Y=1.210: Box #4d5a4a из Places.tsx:462 и Plane #ffffff из Places.tsx:463 |
-| `589.1 477.5` | 1.2 | 0.4×0.4 | у «Автокинотеатр «Звёздочка»» | Y=1.170: Box #4d5a4a из Places.tsx:462 и Plane #ffffff из Places.tsx:463 |
-| `1296.0 52.1` | 1.1 | 0.4×0.4 | Гора Мусора | Y=1.110: Box #4d5a4a из Places.tsx:462 и Plane #ffffff из Places.tsx:463 |
-| `744.4 4.6` | 0.6 | 0.4×0.4 | Посёлок «Изделие» | Y=0.610: Box #4d5a4a из Places.tsx:462 и Plane #ffffff из Places.tsx:463 |
-| `760.2 -16.8` | 0.9 | 0.4×0.4 | Посёлок «Изделие» | Y=0.890: Box #4d5a4a из Places.tsx:462 и Plane #ffffff из Places.tsx:463 |
-| `1259.7 312.4` | 1.0 | 0.4×0.4 | Обломки «Буревестника» | Y=1.010: Box #4d5a4a из Places.tsx:462 и Plane #ffffff из Places.tsx:463 |
-| `520.6 -125.2` | 1.2 | 0.4×0.4 |  | Y=1.160: Box #4d5a4a из Places.tsx:462 и Plane #ffffff из Places.tsx:463 |
-| `746.0 821.8` | 0.7 | 0.4×0.4 |  | Y=0.730: Box #4d5a4a из Places.tsx:462 и Plane #ffffff из Places.tsx:463 |
-| `747.5 -41.0` | 0.9 | 0.4×0.4 | Посёлок «Изделие» | Y=0.890: Box #4d5a4a из Places.tsx:462 и Plane #ffffff из Places.tsx:463 |
-| `322.2 540.4` | 0.9 | 0.4×0.3 | Сухой Ключ | Y=0.890: Box #4d5a4a из Places.tsx:462 и Plane #ffffff из Places.tsx:463 |
+| `312.0 578.7` | 0.0 | 2.3×0.1 | Сухой Ключ | Y=0.000: Box #4a3424 из Places.tsx:401 и Box #7a5d42 из QuestsP46.tsx:147 |
+| `724.0 5.5` | 1.2 | 0.4×0.4 | Посёлок «Изделие» | Y=1.210: Box #4d5a4a из Places.tsx:447 и Plane #ffffff из Places.tsx:448 |
+| `589.1 477.5` | 1.2 | 0.4×0.4 | у «Автокинотеатр «Звёздочка»» | Y=1.170: Box #4d5a4a из Places.tsx:447 и Plane #ffffff из Places.tsx:448 |
+| `1296.0 52.1` | 1.1 | 0.4×0.4 | Гора Мусора | Y=1.110: Box #4d5a4a из Places.tsx:447 и Plane #ffffff из Places.tsx:448 |
+| `744.4 4.6` | 0.6 | 0.4×0.4 | Посёлок «Изделие» | Y=0.610: Box #4d5a4a из Places.tsx:447 и Plane #ffffff из Places.tsx:448 |
+| `760.2 -16.8` | 0.9 | 0.4×0.4 | Посёлок «Изделие» | Y=0.890: Box #4d5a4a из Places.tsx:447 и Plane #ffffff из Places.tsx:448 |
+| `1259.7 312.4` | 1.0 | 0.4×0.4 | Обломки «Буревестника» | Y=1.010: Box #4d5a4a из Places.tsx:447 и Plane #ffffff из Places.tsx:448 |
+| `520.6 -125.2` | 1.2 | 0.4×0.4 |  | Y=1.160: Box #4d5a4a из Places.tsx:447 и Plane #ffffff из Places.tsx:448 |
+| `746.0 821.8` | 0.7 | 0.4×0.4 |  | Y=0.730: Box #4d5a4a из Places.tsx:447 и Plane #ffffff из Places.tsx:448 |
+| `747.5 -41.0` | 0.9 | 0.4×0.4 | Посёлок «Изделие» | Y=0.890: Box #4d5a4a из Places.tsx:447 и Plane #ffffff из Places.tsx:448 |
+| `322.2 540.4` | 0.9 | 0.4×0.3 | Сухой Ключ | Y=0.890: Box #4d5a4a из Places.tsx:447 и Plane #ffffff из Places.tsx:448 |
 | `784.4 369.0` | 0.7 | 0.7×0.2 | Пост № 3 «Элеватор» | Z=367.725: Box #3b3e3d из UnionElevator.tsx:304 и Box #596150 из UnionElevator.tsx:323 |
-| `1007.5 250.0` | 0.6 | 0.4×0.3 | Тихая Гавань | Y=0.610: Box #4d5a4a из Places.tsx:462 и Plane #ffffff из Places.tsx:463 |
-| `447.2 82.8` | 0.9 | 0.3×0.4 | Солнечные Холмы | Y=0.870: Box #4d5a4a из Places.tsx:462 и Plane #ffffff из Places.tsx:463 |
-| `728.1 -31.0` | 2.9 | 0.1×2.1 | Посёлок «Изделие» | Y=4.400: Box #ffffff из Places.tsx:215 и Box #3b1c18 из LuckyShow.tsx:469 |
-| `728.1 -27.0` | 2.9 | 0.1×2.1 | Посёлок «Изделие» | Y=4.400: Box #ffffff из Places.tsx:215 и Box #3b1c18 из LuckyShow.tsx:469 |
-| `747.0 -12.7` | 1.0 | 0.3×0.2 | Посёлок «Изделие» | Y=0.970: Box #4d5a4a из Places.tsx:462 и Plane #ffffff из Places.tsx:463 |
-| `768.2 0.6` | -0.0 | 0.2×0.4 | Посёлок «Изделие» | X=767.600: Box #ffffff из Surface.tsx:175 и Box #7a634c из HomesInteriors.tsx:680 |
+| `1007.5 250.0` | 0.6 | 0.4×0.3 | Тихая Гавань | Y=0.610: Box #4d5a4a из Places.tsx:447 и Plane #ffffff из Places.tsx:448 |
+| `447.2 82.8` | 0.9 | 0.3×0.4 | Солнечные Холмы | Y=0.870: Box #4d5a4a из Places.tsx:447 и Plane #ffffff из Places.tsx:448 |
+| `728.1 -31.0` | 2.9 | 0.1×2.1 | Посёлок «Изделие» | Y=4.400: Box #ffffff из Places.tsx:200 и Box #3b1c18 из LuckyShow.tsx:469 |
+| `728.1 -27.0` | 2.9 | 0.1×2.1 | Посёлок «Изделие» | Y=4.400: Box #ffffff из Places.tsx:200 и Box #3b1c18 из LuckyShow.tsx:469 |
+| `747.0 -12.7` | 1.0 | 0.3×0.2 | Посёлок «Изделие» | Y=0.970: Box #4d5a4a из Places.tsx:447 и Plane #ffffff из Places.tsx:448 |
+| `768.2 0.6` | -0.0 | 0.2×0.4 | Посёлок «Изделие» | X=767.600: Box #ffffff из Surface.tsx:181 и Box #7a634c из HomesInteriors.tsx:680 |
 
 ## Точка E в кармане без выхода
 

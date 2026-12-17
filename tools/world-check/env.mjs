@@ -15,7 +15,8 @@ const ctx2d = () => new Proxy({ canvas: null, measureText: () => ({ width: 10, a
 class Canvas { constructor() { this.width = 300; this.height = 150; this.style = {}; } getContext() { const c = ctx2d(); c.canvas = this; return c; } addEventListener() {} removeEventListener() {} toDataURL() { return 'data:,'; } getBoundingClientRect() { return { left: 0, top: 0, width: 1280, height: 720 }; } }
 class El { constructor(tag) { this.tagName = String(tag).toUpperCase(); this.style = {}; this.children = []; this.dataset = {}; this.classList = { add: noop, remove: noop, toggle: noop, contains: () => false }; }
   appendChild(c) { this.children.push(c); return c; } removeChild() {} remove() {} setAttribute() {} getAttribute() { return null; } addEventListener() {} removeEventListener() {} querySelector() { return null; } querySelectorAll() { return []; } getBoundingClientRect() { return { left: 0, top: 0, width: 1280, height: 720 }; } focus() {} blur() {} }
-const doc = { createElement: t => String(t).toLowerCase() === 'canvas' ? new Canvas() : new El(t), createElementNS: (_, t) => String(t).toLowerCase() === 'canvas' ? new Canvas() : new El(t),
+const mk = t => { t = String(t).toLowerCase(); return t === 'canvas' ? new Canvas() : t === 'img' ? new win.Image() : new El(t); };
+const doc = { createElement: mk, createElementNS: (_, t) => mk(t),
   body: new El('body'), head: new El('head'), documentElement: new El('html'), addEventListener: noop, removeEventListener: noop, querySelector: () => null, querySelectorAll: () => [], getElementById: () => null, fonts: { load: async () => [], ready: Promise.resolve() }, hidden: false, visibilityState: 'visible', pointerLockElement: null, exitPointerLock: noop };
 const store = new Map();
 const win = globalThis;
@@ -27,7 +28,8 @@ Object.assign(win, {
   addEventListener: noop, removeEventListener: noop, dispatchEvent: noop, requestAnimationFrame: () => 0, cancelAnimationFrame: noop, devicePixelRatio: 1, innerWidth: 1280, innerHeight: 720,
   matchMedia: () => ({ matches: false, addEventListener: noop, removeEventListener: noop }), getComputedStyle: () => ({ getPropertyValue: () => '' }),
   AudioContext: function () { return stub('audio'); }, webkitAudioContext: function () { return stub('audio'); }, Audio: function () { return stub('audioEl'); },
-  Image: class { constructor() { this.width = 1; this.height = 1; } addEventListener() {} removeEventListener() {} set src(v) { this._src = v; } get src() { return this._src; } },
+  // картинка «загружается» сразу: иначе модели с текстурами (GLTF) ждут вечно и в счёт не попадают
+  Image: class { constructor() { this.width = 1; this.height = 1; this._on = []; } addEventListener(k, f) { if (k === 'load') this._on.push(f); } removeEventListener() {} set src(v) { this._src = v; setTimeout(() => { this.onload?.(); for (const f of this._on) f(); }, 0); } get src() { return this._src; } },
   speechSynthesis: stub('speech'), SpeechSynthesisUtterance: function () { return stub('utter'); },
   ResizeObserver: class { observe() {} unobserve() {} disconnect() {} }, IntersectionObserver: class { observe() {} unobserve() {} disconnect() {} },
   WebSocket: class { constructor() {} send() {} close() {} addEventListener() {} },
@@ -41,6 +43,8 @@ const NativeRequest = globalThis.Request;
 globalThis.Request = class extends NativeRequest {
   constructor(input, init) { super(typeof input === 'string' && input.startsWith('/') ? 'http://localhost' + input : input, init); }
 };
+// FileLoader сообщает прогресс через ProgressEvent — в Node его нет, и загрузка молча вставала
+if (typeof globalThis.ProgressEvent === 'undefined') globalThis.ProgressEvent = class extends Event { constructor(t, o = {}) { super(t); Object.assign(this, o); } };
 // Загрузка моделей в проверке не нужна: тихо глотаем отказы.
 process.on('unhandledRejection', () => {});
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;

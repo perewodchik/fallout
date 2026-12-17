@@ -14,20 +14,61 @@ export function adaptSegments(g: THREE.BufferGeometry): THREE.BufferGeometry {
 }
 
 /** Дальняя копия сетки: вершины стягиваются в ячейки по cell метров (кластеризация), выродившиеся треугольники уходят.
- *  Для того, что видно издалека целиком: остов машины в 80 м от игрока — силуэт и пятна ржавчины, не винты. */
-export function clusterSimplify(g: THREE.BufferGeometry, cell: number): THREE.BufferGeometry {
-  const p = g.attributes.position, idx = g.index, n = idx ? idx.count : p.count, at = (i: number) => (idx ? idx.getX(i) : i);
-  const ids = new Map<string, number>(), sum: number[] = [], cnt: number[] = [], vid = new Int32Array(p.count).fill(-1);
+ *  Для того, что видно издалека целиком: остов машины в 80 м от игрока — силуэт и пятна ржавчины, не винты.
+ *  С текстурой (uv) шов развёртки не сшивается: вершины по разные стороны шва остаются разными; keepUv = false — материал без текстуры, швы не нужны. */
+export function clusterSimplify(g: THREE.BufferGeometry, cell: number, keepUv = true): THREE.BufferGeometry {
+  const p = g.attributes.position, uv = keepUv ? (g.attributes.uv as THREE.BufferAttribute | undefined) : undefined, idx = g.index, n = idx ? idx.count : p.count, at = (i: number) => (idx ? idx.getX(i) : i);
+  const ids = new Map<string, number>(), sum: number[] = [], suv: number[] = [], cnt: number[] = [], vid = new Int32Array(p.count).fill(-1);
   for (let v = 0; v < p.count; v++) {
-    const x = p.getX(v), y = p.getY(v), z = p.getZ(v), k = `${Math.floor(x / cell)},${Math.floor(y / cell)},${Math.floor(z / cell)}`;
-    let id = ids.get(k); if (id === undefined) { id = cnt.length; ids.set(k, id); sum.push(0, 0, 0); cnt.push(0); }
-    sum[id * 3] += x; sum[id * 3 + 1] += y; sum[id * 3 + 2] += z; cnt[id]++; vid[v] = id;
+    const x = p.getX(v), y = p.getY(v), z = p.getZ(v), u = uv ? uv.getX(v) : 0, w = uv ? uv.getY(v) : 0;
+    const k = `${Math.floor(x / cell)},${Math.floor(y / cell)},${Math.floor(z / cell)}${uv ? `|${Math.floor(u * 8)},${Math.floor(w * 8)}` : ''}`;
+    let id = ids.get(k); if (id === undefined) { id = cnt.length; ids.set(k, id); sum.push(0, 0, 0); suv.push(0, 0); cnt.push(0); }
+    sum[id * 3] += x; sum[id * 3 + 1] += y; sum[id * 3 + 2] += z; suv[id * 2] += u; suv[id * 2 + 1] += w; cnt[id]++; vid[v] = id;
   }
   const out: number[] = [], seen = new Set<string>();
   for (let t = 0; t + 2 < n; t += 3) {
     const a = vid[at(t)], b = vid[at(t + 1)], c = vid[at(t + 2)]; if (a === b || b === c || a === c) continue;
     const m = Math.min(a, b, c), k = m === a ? `${a},${b},${c}` : m === b ? `${b},${c},${a}` : `${c},${a},${b}`; if (seen.has(k)) continue; seen.add(k); out.push(a, b, c);
   }
-  const pos = new Float32Array(cnt.length * 3); for (let i = 0; i < cnt.length; i++) for (let j = 0; j < 3; j++) pos[i * 3 + j] = sum[i * 3 + j] / cnt[i];
-  const r = new THREE.BufferGeometry(); r.setAttribute('position', new THREE.BufferAttribute(pos, 3)); r.setIndex(out); r.computeVertexNormals(); return r;
+  const pos = new Float32Array(cnt.length * 3), tex = new Float32Array(cnt.length * 2);
+  for (let i = 0; i < cnt.length; i++) { for (let j = 0; j < 3; j++) pos[i * 3 + j] = sum[i * 3 + j] / cnt[i]; tex[i * 2] = suv[i * 2] / cnt[i]; tex[i * 2 + 1] = suv[i * 2 + 1] / cnt[i]; }
+  const r = new THREE.BufferGeometry(); r.setAttribute('position', new THREE.BufferAttribute(pos, 3)); if (uv) r.setAttribute('uv', new THREE.BufferAttribute(tex, 2));
+  r.setIndex(out); r.computeVertexNormals(); return r;
+}
+/** Модели в файлах сжаты (KHR_mesh_quantization): позиции — целые 16 бит с масштабом в узле. Перед запеканием матрицы и упрощением — в обычные числа,
+ *  иначе applyMatrix4 обрежет всё, что вышло за ±1. */
+export function toFloat(g: THREE.BufferGeometry) {
+  for (const [k, a] of Object.entries(g.attributes) as [string, THREE.BufferAttribute][]) {
+    if (a.array instanceof Float32Array && !(a as any).isInterleavedBufferAttribute) continue;
+    const out = new Float32Array(a.count * a.itemSize); for (let i = 0; i < a.count; i++) for (let c = 0; c < a.itemSize; c++) out[i * a.itemSize + c] = a.getComponent(i, c);
+    g.setAttribute(k, new THREE.BufferAttribute(out, a.itemSize));
+  }
+  return g;
+}
+const tris = (g: THREE.BufferGeometry) => (g.index ? g.index.count : g.attributes.position.count) / 3;
+/** Лестница детализации для модели: полная, затем упрощения, пока треугольников больше, чем нужно на таком удалении.
+ *  size — поперечник модели, м; уровни: до near — полная, до near·3 — ячейка size/28, дальше — size/12. */
+export function lodChain(g: THREE.BufferGeometry, size: number) {
+  const mid = clusterSimplify(g, size / 28), low = clusterSimplify(g, size / 12);
+  return [g, tris(mid) < tris(g) * 0.8 ? mid : g, tris(low) < tris(g) * 0.8 ? low : g];
+}
+
+/** Одинаковые модели россыпью: каждый экземпляр рисуется с той детализацией, что нужна на его расстоянии.
+ *  levels[k] — геометрии одного уровня (по одной на часть модели), far[k] — до скольких метров уровень k. Дальше последнего — не рисуется.
+ *  update() раскладывает экземпляры по уровням; звать раз в четверть секунды. */
+export class LodInstances {
+  group = new THREE.Group(); private key = ''; private at: THREE.Vector3[];
+  private meshes: THREE.InstancedMesh[][];
+  constructor(levels: THREE.BufferGeometry[][], mats: THREE.Material[], private m: THREE.Matrix4[], private far: number[], private colors?: THREE.Color[], shadow = true) {
+    this.at = m.map(x => new THREE.Vector3().setFromMatrixPosition(x));
+    this.meshes = levels.map(parts => parts.map((g, i) => { const im = new THREE.InstancedMesh(g, mats[i], m.length); im.count = 0; im.visible = false; im.castShadow = shadow; im.receiveShadow = true; this.group.add(im); return im; }));
+  }
+  update(x: number, z: number) {
+    const lvl = this.at.map(p => { const d = Math.hypot(p.x - x, p.z - z); const k = this.far.findIndex(f => d < f); return k; });
+    const key = lvl.join(','); if (key === this.key) return; this.key = key;
+    this.meshes.forEach((parts, k) => parts.forEach(im => {
+      let n = 0; lvl.forEach((l, i) => { if (l === k) { im.setMatrixAt(n, this.m[i]); if (this.colors) im.setColorAt(n, this.colors[i]); n++; } });
+      im.count = n; im.visible = n > 0; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; if (n) im.computeBoundingSphere();
+    }));
+  }
 }

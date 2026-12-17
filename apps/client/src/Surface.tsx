@@ -7,6 +7,7 @@ import { DLG_OF } from './Talk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
+import { LodInstances, lodChain, toFloat } from './geoDetail';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { inPost, STATION, ROAD_SIGNS, V189, terrainAt, isWildBox, inZone, RAMPS, PARKING, WORLD, SURF, ROAD, HOUSES, HOUSE_HALF, halfX, halfZ, RIVER, DECK, BARGES, SALOON, NPCS, SKIN_TONES, PATHS, PLACES, CH1_LAST, RAD_SPOTS, SIREN_MASTS, MAILBOXES, TRAFFIC_POS, STOPPED_CLOCK_SPOTS, SERVER_HZ, trafficState, levelAt, dwellerPosAt, pathStep, V156, type Box, type Look, type Npc, faceFor } from '@db/shared';
 import { net } from './net';
@@ -44,6 +45,14 @@ const dark = new THREE.MeshBasicMaterial({ color: '#0b0907' });
 const lampMat = new THREE.MeshStandardMaterial({ color: '#fff0c8', emissive: '#ffcf7a', emissiveIntensity: 2.4 });
 
 // ——— модели Poly Haven: инстансы по списку [x, z, поворот, масштаб, y] ———
+/** Лестница детализации модели — одна на файл, сколько бы мест её ни ставили */
+const LODS = new Map<string, { levels: THREE.BufferGeometry[][]; mats: THREE.Material[] }>();
+function lodOf(name: string, src: THREE.Object3D, box: number) {
+  let e = LODS.get(name); if (e) return e;
+  const geos: THREE.BufferGeometry[] = [], mats: THREE.Material[] = [];
+  src.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh) return; const q = toFloat(m.geometry.clone()); q.morphAttributes = {}; q.applyMatrix4(m.matrixWorld); geos.push(q); mats.push(m.material as THREE.Material); });   // у обода в файле лишние morph-цели: с экземплярами three падает
+  const chains = geos.map(q => lodChain(q, box)); e = { levels: [0, 1, 2].map(k => chains.map(c => c[k])), mats }; LODS.set(name, e); return e;
+}
 export type P = [number, number, number?, number?, number?];
 export function Inst({ name, list, shadow = true }: { name: string; list: P[]; shadow?: boolean }) {
   const [g, setG] = useState<THREE.Group | null>(null);
@@ -57,20 +66,17 @@ export function Inst({ name, list, shadow = true }: { name: string; list: P[]; s
       const grp = new THREE.Group();
       // куски по 80 м: камера и солнце отсекают дальние целиком, а мелочь за полторы сотни метров не рисуем вовсе
       const parts = new Map<string, P[]>(); for (const p of list) { const k = `${Math.floor(p[0] / 80)}:${Math.floor(p[1] / 80)}`; (parts.get(k) ?? parts.set(k, []).get(k)!).push(p); }
-      const size = new THREE.Box3().setFromObject(src).getSize(new THREE.Vector3()).length() * Math.max(...list.map(p => p[3] ?? 1), 0.1); grp.userData.far = Math.max(60, size * 75);
-      src.traverse(o => {
-        const m = o as THREE.Mesh; if (!m.isMesh) return;
-        m.geometry.morphAttributes = {};   // у обода в файле лишние morph-цели: с экземплярами three падает на каждом кадре
-        const local = m.matrixWorld.clone(), t = new THREE.Matrix4();
-        for (const part of parts.values()) { const im = new THREE.InstancedMesh(m.geometry, m.material, part.length);
-        part.forEach(([x, z, ry = 0, s = 1, y = 0], i) => im.setMatrixAt(i, t.compose(new THREE.Vector3(x, terrainAt(x, z) + y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), new THREE.Vector3(s, s, s)).multiply(local)));
-        im.castShadow = shadow; im.receiveShadow = true; im.computeBoundingSphere(); grp.add(im); }
-      });
+      const box = new THREE.Box3().setFromObject(src).getSize(new THREE.Vector3()).length(), size = box * Math.max(...list.map(p => p[3] ?? 1), 0.1), far = Math.max(60, size * 75), near = Math.max(12, size * 8);
+      // части модели запечены в её оси (у каждой своя матрица в файле), у каждой — лестница детализации: модели Poly Haven по 10–30 тыс. треугольников,
+      // а канистру в сорока метрах видно в два десятка пикселей
+      const { levels, mats } = lodOf(name, src, box), t = new THREE.Matrix4();
+      const lods = [...parts.values()].map(part => new LodInstances(levels, mats, part.map(([x, z, ry = 0, s = 1, y = 0]) => t.clone().compose(new THREE.Vector3(x, terrainAt(x, z) + y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), new THREE.Vector3(s, s, s))), [near, near * 3, far], undefined, shadow));
+      for (const l of lods) grp.add(l.group); grp.userData.lods = lods; grp.userData.t = 0;
       setG(grp);
     }).catch(() => {});
     return () => { off = true; };
   }, [name, list]);
-  useFrame(({ camera }) => { if (g) for (const c of g.children as THREE.InstancedMesh[]) { const s = c.boundingSphere!; c.visible = Math.hypot(s.center.x - camera.position.x, s.center.z - camera.position.z) - s.radius < g.userData.far; } });
+  useFrame((_, dt) => { if (!g || (g.userData.t -= dt) > 0) return; g.userData.t = 0.25; for (const l of g.userData.lods as LodInstances[]) l.update(net.me.x, net.me.z); });   // от игрока, как земля и остовы: камера в паре метров за плечом
   return g ? <primitive object={g} /> : null;
 }
 
