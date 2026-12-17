@@ -6,6 +6,7 @@
 //   npm run shot -- --enemy sentry --views 4              четыре стороны
 //   npm run shot -- --at 512,640 --r 20                   кусок мира вокруг точки (весь <Level/>, только то, что в радиусе)
 //   npm run shot -- --at 512,640 --r 20 --plateau         то же на плато «Прогресса»
+//   npm run shot -- --at 499,8 --r 6 --mount /src/Wasteland.tsx:Scenes   только один компонент: быстро
 // Кадры — reports/shots/<имя>.png; --out задаёт имя.
 import '../world-check/env.mjs';
 import { createServer } from 'vite';
@@ -59,8 +60,8 @@ async function main() {
       root = r.scene.instance; name ??= `enemy-${enemy}${state ? '-s' + state : ''}`;
     } else if (at) {
       [cx, cz] = at; net.me.x = cx; net.me.z = cz;
-      const { Level } = await vite.ssrLoadModule('/src/Level.tsx');
-      const tree = flag('plateau') ? (await vite.ssrLoadModule('/src/Plateau.tsx')).Plateau : Level;
+      const mount = arg('mount');   // быстрее, чем весь мир: --mount /src/Wasteland.tsx:Scenes
+      const tree = mount ? (await vite.ssrLoadModule(mount.split(':')[0]))[mount.split(':')[1]] : flag('plateau') ? (await vite.ssrLoadModule('/src/Plateau.tsx')).Plateau : (await vite.ssrLoadModule('/src/Level.tsx')).Level;
       const r = await R.create(React.createElement(tree));
       await R.act(async () => { await r.advanceFrames(2, 0.016); });
       root = r.scene.instance; name ??= `at-${cx}-${cz}`;
@@ -88,6 +89,12 @@ async function main() {
       if (o.isInstancedMesh) for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); each(m.clone().premultiply(o.matrixWorld)); } else each(o.matrixWorld);
     });
     if (!tris.length) throw new Error('ничего не нарисовано');
+    // земля под уголком мира: рельеф из общего кода, сеткой по 0.5 м (сама сетка земли в кадр не попадает — она больше рамки)
+    if (at) { const T = shared.terrainAt as (x: number, z: number) => number, st = 0.5, sand = [0.72, 0.6, 0.43];
+      for (let x = cx - rad; x < cx + rad; x += st) for (let z = cz - rad; z < cz + rad; z += st) {
+        const a = [x, T(x, z), z], b = [x + st, T(x + st, z), z], c = [x, T(x, z + st), z + st], d = [x + st, T(x + st, z + st), z + st];
+        tris.push({ a, b, c, col: sand, emi: [0, 0, 0] }, { a: b, b: d, c, col: sand, emi: [0, 0, 0] });
+      } }
     // ——— рамка сцены: куда смотреть и с какого расстояния ———
     const bb = new THREE.Box3(); for (const t of tris) for (const p of [t.a, t.b, t.c]) bb.expandByPoint(new THREE.Vector3(...p));
     if (at) { bb.min.x = Math.max(bb.min.x, cx - rad); bb.max.x = Math.min(bb.max.x, cx + rad); bb.min.z = Math.max(bb.min.z, cz - rad); bb.max.z = Math.min(bb.max.z, cz + rad); }

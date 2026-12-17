@@ -15,13 +15,14 @@ function tiled(file: string, tile: number, srgb: boolean) {
   tiles.set(key, t); return t;
 }
 const pbrCache = new Map<string, THREE.MeshStandardMaterial>();
-export function pbr(name: string, tile = 2, o: { color?: string; metal?: number; rough?: number; /** UV в метрах из координат самой модели — см. projectMeters */ proj?: boolean } = {}) {
+export function pbr(name: string, tile = 2, o: { color?: string; metal?: number; rough?: number; /** UV в метрах из координат самой модели — см. projectMeters */ proj?: boolean; /** 0..1: доля узора текстуры; меньше — пятна мягче, остаётся средний тон (см. softenMap) */ soft?: number } = {}) {
   const key = `${name}:${tile}:${JSON.stringify(o)}`;
   if (pbrCache.has(key)) return pbrCache.get(key)!;
   const load = (s: string, srgb = false) => tiled(`${name}_${s}`, tile, srgb);
   const arm = load('arm');
   const m = new THREE.MeshStandardMaterial({ map: load('Diffuse', true), normalMap: load('nor_gl'), roughnessMap: arm, metalnessMap: o.metal ? arm : null, aoMap: arm,
     color: o.color ?? '#ffffff', metalness: o.metal ?? 0, roughness: o.rough ?? 1 });
+  if (o.soft !== undefined) { m.normalScale.setScalar(0.4 + 0.6 * o.soft); softenMap(m, o.soft); }
   if (o.proj) projectMeters(m);
   pbrCache.set(key, m); return m;
 }
@@ -31,13 +32,32 @@ export function pbr(name: string, tile = 2, o: { color?: string; metal?: number;
  *  считаются в шейдере из координат модели по главной оси нормали — как у meterBox, так что meterBox не меняется.
  *  Для любой формы, без правки сотни мест. Статика из Build (Vault.tsx) это не включает: у неё UV уже в метрах. */
 export function projectMeters(m: THREE.Material) {
+  const before = m.onBeforeCompile.bind(m), key = m.customProgramCacheKey.bind(m);
   const uvRe = /\b(MAP_UV|NORMALMAP_UV|AOMAP_UV|ROUGHNESSMAP_UV|METALNESSMAP_UV|EMISSIVEMAP_UV)\b/g;
-  m.onBeforeCompile = sh => {
+  m.onBeforeCompile = (sh, r) => {
+    before(sh, r);
     sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>',
       'vec3 mAbsN = abs( normal ); vec2 meterUv = mAbsN.y > max( mAbsN.x, mAbsN.z ) ? position.xz : ( mAbsN.x > mAbsN.z ? position.zy : position.xy );\n'
       + THREE.ShaderChunk.uv_vertex.replace(uvRe, 'meterUv'));
   };
-  m.customProgramCacheKey = () => 'meters';
+  m.customProgramCacheKey = () => key() + ':meters';
+}
+
+/** Мягкая текстура: облупленная штукатурка cracked_concrete_wall контрастна, и на больших плоскостях (остановка, стены)
+ *  тёмные пятна читались камуфляжем (#060). Цвет текселя сводится к среднему тону всей картинки (верхний мип-уровень),
+ *  от узора остаётся доля k: стена выглядит крашеной и выгоревшей, а не пятнистой. */
+export function softenMap(m: THREE.Material, k: number) {
+  const before = m.onBeforeCompile.bind(m), key = m.customProgramCacheKey.bind(m);
+  m.onBeforeCompile = (sh, r) => {
+    before(sh, r);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#ifdef USE_MAP
+  vec4 sampledDiffuseColor = texture2D( map, vMapUv );
+  vec3 softMean = textureLod( map, vMapUv, 12.0 ).rgb;
+  sampledDiffuseColor.rgb = mix( softMean, sampledDiffuseColor.rgb, ${k.toFixed(2)} );
+  diffuseColor *= sampledDiffuseColor;
+#endif`);
+  };
+  m.customProgramCacheKey = () => key() + ':soft' + k.toFixed(2);
 }
 
 /** Коробка с UV в метрах: текстура не растягивается на длинных стенах */

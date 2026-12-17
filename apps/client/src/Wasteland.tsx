@@ -5,9 +5,10 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { bankY } from './River';
-import { ASPHALT, DECK, GROUND, HOLES, PATHS, PAVED, POLES, RIVER, ROCKS, SCENES, SURF, TREES, asphaltDist, contentDist, levelAt, noise2, rayTerrain, roughAt, scenePoint, indoors, terrainAt, wildRng, type WildScene } from '@db/shared';
+import { PLACES, ASPHALT, DECK, GROUND, HOLES, PATHS, PAVED, POLES, RIVER, ROCKS, SCENES, SURF, TREES, asphaltDist, contentDist, levelAt, noise2, rayTerrain, roughAt, scenePoint, indoors, terrainAt, wildRng, type WildScene } from '@db/shared';
 import { net } from './net';
 import { meterBox, pbr } from './pbr';
+import { PAL } from './style/palette';
 import { textTexture } from './Level';
 import { LOW } from './Game';
 import { Inst, type P } from './Surface';
@@ -292,14 +293,60 @@ function mosaicTex() {
   }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
-function Stop() {
-  const [mos, sign] = useMemo(() => [new THREE.MeshStandardMaterial({ map: mosaicTex(), roughness: 0.7 }), new THREE.MeshBasicMaterial({ map: textTexture(['СОЛНЕЧНЫЕ ХОЛМЫ', 'автобус № 7 · по требованию'], 1024, 220, { font: '700 92px Oswald, Bahnschrift, Arial Narrow, sans-serif', small: '500 46px Roboto Condensed, sans-serif', color: '#e9dcc0', bg: '#39505a', frame: true }) })], []);
+/** Вывески остановки одним холстом: имя остановки, знак «А» на столбе и расписание — один материал на всё */
+function stopSigns(name: string) {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const g = c.getContext('2d')!;
+  const fit = (t: string, w: number, px: number, face: string) => { let k = px; do { g.font = `${face} ${k}px Oswald, Bahnschrift, Arial Narrow, sans-serif`; k -= 4; } while (g.measureText(t).width > w && k > 20); };
+  g.fillStyle = PAL.navy; g.fillRect(0, 0, 1024, 220); g.strokeStyle = PAL.cream; g.lineWidth = 8; g.strokeRect(10, 10, 1004, 200);
+  g.fillStyle = PAL.cream; g.textAlign = 'center'; g.textBaseline = 'middle'; fit(name.toUpperCase(), 940, 96, '700'); g.fillText(name.toUpperCase(), 512, 92);
+  g.font = '500 42px Roboto Condensed, sans-serif'; g.fillText('автобус № 7 · по требованию', 512, 170);
+  // знак «А»: жёлтый квадрат с тёмной рамкой
+  g.fillStyle = PAL.mustard; g.fillRect(0, 240, 256, 256); g.strokeStyle = PAL.navy; g.lineWidth = 14; g.strokeRect(10, 250, 236, 236);
+  g.fillStyle = PAL.navy; g.font = '700 180px Oswald, Arial Narrow, sans-serif'; g.fillText('А', 128, 380);
+  // расписание: напечатанные часы, последний рейс обведён карандашом
+  g.fillStyle = PAL.cream; g.fillRect(280, 240, 240, 270); g.fillStyle = PAL.navy; g.font = '700 30px Oswald, sans-serif'; g.fillText('РАСПИСАНИЕ', 400, 272);
+  g.font = '500 24px Roboto Condensed, sans-serif'; g.textAlign = 'left';
+  ['6.40', '8.15', '11.30', '14.05', '17.20', '19.45'].forEach((t, i) => { g.globalAlpha = 0.55 + (i % 2) * 0.25; g.fillText(t, 300, 312 + i * 30); g.fillText(['будни', 'ежедн.', 'будни', 'ежедн.', 'будни', 'ежедн.'][i], 400, 312 + i * 30); });
+  g.globalAlpha = 0.8; g.strokeStyle = PAL.coral; g.lineWidth = 3; g.beginPath(); g.ellipse(330, 462, 44, 17, -0.05, 0, Math.PI * 2); g.stroke(); g.globalAlpha = 1;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+/** Плоскость с куском холста: [u0, v0, u1, v1] в пикселях холста 1024×512 */
+const signPlane = (w: number, h: number, [x0, y0, x1, y1]: number[]) => { const g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) ? x1 : x0) / 1024, 1 - (uv.getY(i) ? y0 : y1) / 512); return g; };
+/** Остановка «по требованию» (#060). Была бетонной коробкой под камуфляжной штукатуркой. Теперь как в посёлках у шоссе:
+ *  крашеная выгоревшая задняя стена с мозаикой внутри, боковое крыло со щелью-окном, тонкая плита навеса на одной стальной
+ *  стойке, лоб навеса с именем ближнего места, лавка из реек на трубах, урна-тюльпан и столб со знаком «А» и расписанием. */
+function Stop({ s }: { s: WildScene }) {
+  const name = useMemo(() => PLACES.reduce((a, p) => Math.hypot(p.x - s.x, p.z - s.z) < Math.hypot(a.x - s.x, a.z - s.z) ? p : a).name, [s]);
+  const [mos, sign] = useMemo(() => [new THREE.MeshStandardMaterial({ map: mosaicTex(), roughness: 0.7 }), new THREE.MeshBasicMaterial({ map: stopSigns(name), side: THREE.DoubleSide })], [name]);
+  const geo = useMemo(() => ({ name: signPlane(2.6, 0.56, [0, 0, 1024, 220]), a: signPlane(0.5, 0.5, [0, 240, 256, 496]), time: signPlane(0.34, 0.38, [280, 240, 520, 510]) }), []);
+  const paint = pbr('cracked_concrete_wall', 3, { color: PAL.cream, soft: 0.35 }), raw = pbr('cracked_concrete_wall', 2.4, { color: PAL.concrete, soft: 0.5 });
+  const fascia = pbr('cracked_concrete_wall', 3, { color: PAL.navy, soft: 0.3 }), steel = pbr('rusty_metal_02', 1, { color: PAL.steel, metal: 0.5, rough: 0.6, proj: true });
+  const R = Math.PI / 2;
   return <>
-    <B s={[4.6, 2.5, 0.22]} at={[0, 1.25, -1.1]} m={conc()} /><B s={[0.22, 2.5, 2.2]} at={[-2.2, 1.25, 0]} m={conc()} /><B s={[0.22, 2.5, 2.2]} at={[2.2, 1.25, 0]} m={conc()} /><B s={[5.4, 0.22, 3.2]} at={[0, 2.64, 0.15]} rot={[0.07, 0, 0.02]} m={conc()} />
-    <mesh position={[0, 1.32, -0.98]} material={mos}><planeGeometry args={[4.1, 2.2]} /></mesh><mesh position={[0, 2.66, 1.78]} rotation-x={0.07} material={sign}><planeGeometry args={[3.4, 0.5]} /></mesh>
-    <B s={[3.2, 0.08, 0.45]} at={[0, 0.48, -0.65]} m={plank()} />{[-1.3, 1.3].map(x => <B key={x} s={[0.14, 0.46, 0.4]} at={[x, 0.22, -0.65]} m={conc()} />)}<B s={[5.6, 0.16, 3.4]} at={[0, 0.02, 0.1]} m={conc()} />
+    {/* площадка с бордюром у дороги */}
+    <B s={[6.2, 0.18, 3.7]} at={[0, 0.04, 0.15]} m={raw} /><B s={[6.2, 0.24, 0.22]} at={[0, 0.07, 2.0]} m={raw} />
+    {/* задняя стена с мозаикой в рамке */}
+    <B s={[4.9, 2.7, 0.22]} at={[0, 1.48, -1.15]} m={paint} />
+    <mesh position={[0, 1.55, -1.035]} material={mos}><planeGeometry args={[4.1, 2.0]} /></mesh>
+    {[0.5, 2.6].map(y => <B key={y} s={[4.3, 0.1, 0.08]} at={[0, y, -1.0]} m={raw} />)}{[-2.1, 2.1].map(x => <B key={x} s={[0.1, 2.2, 0.08]} at={[x, 1.55, -1.0]} m={raw} />)}
+    {/* боковое крыло: низ, верх и стойка, между ними щель-окно */}
+    <B s={[0.22, 1.15, 2.15]} at={[-2.34, 0.7, -0.1]} m={paint} /><B s={[0.22, 0.72, 2.15]} at={[-2.34, 2.47, -0.1]} m={paint} /><B s={[0.22, 0.7, 0.22]} at={[-2.34, 1.62, 0.3]} m={paint} />
+    {/* навес: тонкая плита, лоб с именем, одна стальная стойка справа */}
+    <B s={[5.8, 0.16, 3.4]} at={[0, 2.9, 0.35]} rot={[-0.03, 0, 0]} m={raw} /><B s={[5.8, 0.66, 0.14]} at={[0, 2.68, 2.08]} m={fascia} />
+    <mesh geometry={geo.name} position={[0, 2.68, 2.16]} material={sign} />
+    <mesh position={[2.3, 1.42, 1.6]} material={steel} castShadow><cylinderGeometry args={[0.07, 0.08, 2.8, 12]} /></mesh>
+    <B s={[0.3, 0.06, 0.3]} at={[2.3, 0.15, 1.6]} m={steel} />
+    {/* лавка: рейки на трубах вдоль задней стены */}
+    {[-0.82, -0.68, -0.54].map(z => <B key={z} s={[3.4, 0.045, 0.12]} at={[0, 0.5, z]} m={plank()} />)}
+    {[-1.4, 0, 1.4].map(x => <group key={x}><B s={[0.05, 0.42, 0.05]} at={[x, 0.29, -0.6]} m={steel} /><B s={[0.05, 0.05, 0.42]} at={[x, 0.47, -0.69]} m={steel} /></group>)}
+    {/* урна-тюльпан */}
+    <mesh position={[-1.85, 0.48, 1.45]} material={raw} castShadow><cylinderGeometry args={[0.24, 0.13, 0.62, 14]} /></mesh>
+    <mesh position={[-1.85, 0.785, 1.45]} rotation-x={-R} material={leather}><circleGeometry args={[0.2, 14]} /></mesh>
+    {/* столб со знаком «А» и расписанием */}
+    <mesh position={[-2.95, 1.45, 1.78]} material={steel} castShadow><cylinderGeometry args={[0.04, 0.045, 2.9, 10]} /></mesh>
+    <mesh geometry={geo.a} position={[-2.95, 2.6, 1.83]} material={sign} /><mesh geometry={geo.time} position={[-2.95, 1.95, 1.83]} material={sign} />
     {/* чемоданы так и ждут автобуса; один раскрыт */}
-    <B s={[0.7, 0.5, 0.24]} at={[-0.9, 0.35, 0.1]} rot={[0, 0.25, 0]} m={leather} /><B s={[0.52, 0.38, 0.2]} at={[-0.35, 0.29, 0.2]} rot={[0, -0.3, 0]} m={rust()} /><B s={[0.72, 0.1, 0.5]} at={[0.75, 0.16, 0.45]} rot={[0, 0.5, 0]} m={leather} /><B s={[0.72, 0.5, 0.08]} at={[0.62, 0.36, 0.2]} rot={[-0.25, 0.5, 0]} m={leather} />
+    <B s={[0.7, 0.5, 0.24]} at={[-0.9, 0.38, 0.1]} rot={[0, 0.25, 0]} m={leather} /><B s={[0.52, 0.38, 0.2]} at={[-0.35, 0.32, 0.2]} rot={[0, -0.3, 0]} m={rust()} /><B s={[0.72, 0.1, 0.5]} at={[0.75, 0.19, 0.45]} rot={[0, 0.5, 0]} m={leather} /><B s={[0.72, 0.5, 0.08]} at={[0.62, 0.39, 0.2]} rot={[-0.25, 0.5, 0]} m={leather} />
   </>;
 }
 function Jam({ s }: { s: WildScene }) {
@@ -350,8 +397,8 @@ function Pylon() {
     for (const t of [0.6, 0.78, 0.95]) { const a = at(t); bar(V(-3, a.y + 0.5, a.z), V(3, a.y + 0.7, a.z), 0.12); } return mergeGeometries(p.map(q => q.toNonIndexed()))!; }, []);
   return <mesh geometry={g} material={rust()} castShadow receiveShadow />;
 }
-function Scenes() {
-  return <>{SCENES.map((s, i) => <group key={i} position={[s.x, s_y(s), s.z]} rotation-y={s.yaw}>{s.kind === 'stop' ? <Stop /> : s.kind === 'jam' ? <Jam s={s} /> : s.kind === 'chimneys' ? <Chimneys /> : s.kind === 'fence' ? <Fence /> : s.kind === 'tractor' ? <Tractor /> : s.kind === 'grave' ? <Grave s={s} /> : s.kind === 'pipes' ? <Pipes /> : <Pylon />}</group>)}</>;
+export function Scenes() {
+  return <>{SCENES.map((s, i) => <group key={i} position={[s.x, s_y(s), s.z]} rotation-y={s.yaw}>{s.kind === 'stop' ? <Stop s={s} /> : s.kind === 'jam' ? <Jam s={s} /> : s.kind === 'chimneys' ? <Chimneys /> : s.kind === 'fence' ? <Fence /> : s.kind === 'tractor' ? <Tractor /> : s.kind === 'grave' ? <Grave s={s} /> : s.kind === 'pipes' ? <Pipes /> : <Pylon />}</group>)}</>;
 }
 
 // ——— воздух: пыль по ветру и перекати-поле ———
