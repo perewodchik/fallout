@@ -39,7 +39,7 @@ export const GULLIES: { line: P[]; w: number; d: number }[] = [
   { line: [[430, 170], [446, 200], [438, 236], [462, 262], [452, 296]], w: 9, d: 2.8 },
   { line: [[860, 110], [880, 150], [872, 196], [900, 230], [924, 236]], w: 9, d: 2.8 },
   { line: [[760, 420], [800, 470], [796, 520], [830, 560], [838, 610]], w: 10, d: 3 },
-  { line: [[452, 474], [470, 520], [458, 570], [486, 620], [520, 650]], w: 9, d: 2.6 },
+  { line: [[452, 474], [470, 520], [458, 570], [430, 610]], w: 9, d: 2.6 },   // огибает форт «Арсенал-9» с запада
   { line: [[1040, 330], [1070, 380], [1060, 430], [1090, 480]], w: 8, d: 2.4 },
   { line: [[1120, 110], [1150, 160], [1140, 220], [1172, 270]], w: 9, d: 2.8 },
   { line: [[300, 780], [350, 800], [380, 860], [370, 920]], w: 10, d: 3 },
@@ -57,8 +57,8 @@ export const SCENES: WildScene[] = [   // yaw — только по осям: у
   // юг и восток большой долины: чтобы между поселениями было на что посмотреть из машины
   { kind: 'stop', x: 543.4, z: 300, yaw: Math.PI / 2, r: 5 }, { kind: 'stop', x: 1010, z: 635, yaw: 0, r: 5 }, { kind: 'stop', x: 1150, z: 43, yaw: 0, r: 5 }, { kind: 'stop', x: 694, z: 838, yaw: Math.PI / 2, r: 5 },
   { kind: 'jam', x: 589, z: 560, yaw: 0, r: 0 }, { kind: 'jam', x: 571, z: 412, yaw: 0, r: 0 }, { kind: 'jam', x: 1428, z: 320, yaw: 0, r: 0 },
-  { kind: 'chimneys', x: 460, z: 226, yaw: 0, r: 10 }, { kind: 'chimneys', x: 690, z: 226, yaw: Math.PI, r: 9 }, { kind: 'chimneys', x: 1060, z: 520, yaw: 0, r: 10 }, { kind: 'chimneys', x: 464, z: 700, yaw: 0, r: 10 }, { kind: 'chimneys', x: 1200, z: 440, yaw: 0, r: 10 }, { kind: 'chimneys', x: 1000, z: 720, yaw: Math.PI, r: 9 }, { kind: 'chimneys', x: 800, z: 930, yaw: 0, r: 10 },
-  { kind: 'fence', x: 700, z: 276, yaw: 0, r: 8 }, { kind: 'fence', x: 1100, z: 260, yaw: Math.PI / 2, r: 8 }, { kind: 'fence', x: 480, z: 600, yaw: 0, r: 8 }, { kind: 'fence', x: 760, z: 600, yaw: 0, r: 8 }, { kind: 'fence', x: 1180, z: 840, yaw: 0, r: 8 }, { kind: 'fence', x: 1390, z: 520, yaw: Math.PI / 2, r: 8 }, { kind: 'fence', x: 300, z: 440, yaw: 0, r: 8 },
+  { kind: 'chimneys', x: 460, z: 226, yaw: 0, r: 10 }, { kind: 'chimneys', x: 690, z: 226, yaw: Math.PI, r: 9 }, { kind: 'chimneys', x: 1060, z: 520, yaw: 0, r: 10 }, { kind: 'chimneys', x: 566, z: 724, yaw: 0, r: 10 }, { kind: 'chimneys', x: 1200, z: 440, yaw: 0, r: 10 }, { kind: 'chimneys', x: 1000, z: 720, yaw: Math.PI, r: 9 }, { kind: 'chimneys', x: 800, z: 930, yaw: 0, r: 10 },
+  { kind: 'fence', x: 700, z: 276, yaw: 0, r: 8 }, { kind: 'fence', x: 1100, z: 260, yaw: Math.PI / 2, r: 8 }, { kind: 'fence', x: 470, z: 580, yaw: 0, r: 8 }, { kind: 'fence', x: 760, z: 600, yaw: 0, r: 8 }, { kind: 'fence', x: 1180, z: 840, yaw: 0, r: 8 }, { kind: 'fence', x: 1390, z: 520, yaw: Math.PI / 2, r: 8 }, { kind: 'fence', x: 300, z: 440, yaw: 0, r: 8 },
   { kind: 'tractor', x: 418, z: 416, yaw: Math.PI / 2, r: 5 }, { kind: 'tractor', x: 1180, z: 560, yaw: 0, r: 5 }, { kind: 'tractor', x: 700, z: 560, yaw: Math.PI / 2, r: 5 }, { kind: 'tractor', x: 420, z: 640, yaw: 0, r: 5 }, { kind: 'tractor', x: 1240, z: 680, yaw: Math.PI / 2, r: 5 }, { kind: 'tractor', x: 880, z: 320, yaw: 0, r: 5 },
   { kind: 'grave', x: 600, z: 286, yaw: 0, r: 3 }, { kind: 'grave', x: 520, z: 560, yaw: 0, r: 3 }, { kind: 'grave', x: 866, z: 258, yaw: 0, r: 3 }, { kind: 'grave', x: 1346, z: 440, yaw: 0, r: 3 }, { kind: 'grave', x: 796, z: 866, yaw: 0, r: 3 }, { kind: 'grave', x: 1300, z: 940, yaw: 0, r: 3 },
   { kind: 'pipes', x: 716, z: 170, yaw: 0, r: 6 }, { kind: 'pipes', x: 740, z: 720, yaw: 0, r: 6 }, { kind: 'pipes', x: 1120, z: 340, yaw: 0, r: 6 }, { kind: 'pipes', x: 1020, z: 940, yaw: 0, r: 6 }, { kind: 'pipes', x: 1220, z: 230, yaw: 0, r: 6 }, { kind: 'pipes', x: 560, z: 900, yaw: 0, r: 6 },

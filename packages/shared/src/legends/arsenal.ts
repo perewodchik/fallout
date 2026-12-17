@@ -1,4 +1,4 @@
-// Форт «Арсенал-9» — база Ордена Стального Купола. Ворота на восток, к броду; внутри плац, штаб «Цитадель», ангар брони, казарма и тир.
+// Форт «Арсенал-9» — база Ордена Стального Купола. Ворота на восток, к шоссе №7; стоит на юге долины, между Сухим Ключом и погостом; внутри плац, штаб «Цитадель», ангар брони, казарма и тир.
 // Чтобы надеть «Молот», надо пройти «Испытание огнём»: вернуть ячейку пропавшего дозора. Документ — docs/locations/arsenal-9.md
 import type { Box, BoxKind } from '../world.ts';
 import type { Interactable, DlgNode, NpcLook } from '../mission.ts';
@@ -10,9 +10,9 @@ const B = (x: number, z: number, w: number, d: number, kind: BoxKind, h = 3): Bo
 /** Коробка на высоте: низ y, верх h */
 const U = (x: number, z: number, w: number, d: number, y: number, h: number, kind: BoxKind = 'wall'): Box => ({ x, z, w, d, h, y, kind });
 /** Верх стены и пола башен: по нему ходят. walk — толщина стены */
-export const FORT = { x: 489, z: 380, x0: 447, x1: 531, z0: 336, z1: 424, gate: { x: 531, z: 366, w: 8 }, wall: 4.4, walk: 3,
-  hq: { x: 466, z: 366, w: 30, d: 26, h: 8.4, f2: 4 }, hangar: { x: 468, z: 408, w: 34, d: 22, h: 7.6 }, barracks: { x: 513, z: 408, w: 28, d: 12, h: 4 },
-  mess: { x: 470, z: 345.5, w: 26, d: 10.6, h: 4 }, med: { x: 492, z: 345.5, w: 10, d: 10, h: 4 }, store: { x: 509, z: 345.5, w: 17, d: 10, h: 4.4 }, range: { x: 512, z: 417.6 } };
+export const FORT = { x: 489, z: 650, x0: 447, x1: 531, z0: 606, z1: 694, gate: { x: 531, z: 636, w: 8 }, wall: 4.4, walk: 3,
+  hq: { x: 466, z: 636, w: 30, d: 26, h: 8.4, f2: 4 }, hangar: { x: 468, z: 678, w: 34, d: 22, h: 7.6 }, barracks: { x: 513, z: 678, w: 28, d: 12, h: 4 },
+  mess: { x: 470, z: 615.5, w: 26, d: 10.6, h: 4 }, med: { x: 492, z: 615.5, w: 10, d: 10, h: 4 }, store: { x: 509, z: 615.5, w: 17, d: 10, h: 4.4 }, range: { x: 512, z: 687.6 } };
 const hut = (id: string, name: string, o: { x: number; z: number; w: number; d: number; h: number }, door: 'n' | 's' | 'e', dw = 2) => ({ id, name, x: o.x, z: o.z, w: o.w, d: o.d, door, kind: 'wall' as BoxKind, h: o.h, dw });
 export const FORT_HUTS = [
   hut('f_hq', 'Цитадель', FORT.hq, 'e', 3.4), hut('f_hangar', 'Ангар брони', FORT.hangar, 'n', 7), hut('f_barracks', 'Казарма Ордена', FORT.barracks, 'n', 2.2),
@@ -21,14 +21,14 @@ export const FORT_HUTS = [
 /** Двор форта для пути ИИ: внутрь — только через ворота */
 export const FORT_REGION = { id: 'fort', x0: FORT.x0, x1: FORT.x1, z0: FORT.z0, z1: FORT.z1, door: [FORT.gate.x, FORT.gate.z] as [number, number], out: [1, 0] as [number, number], open: true };
 const { x0, x1, z0, z1, gate, wall: H, walk: T } = FORT, HQ = FORT.hq, hx0 = HQ.x - HQ.w / 2, hx1 = HQ.x + HQ.w / 2, hz0 = HQ.z - HQ.d / 2, hz1 = HQ.z + HQ.d / 2, F2 = HQ.f2;
-export const FORT_STANDS: [number, number, number][] = [[456, 415.2, 0], [460.6, 415.2, 0], [465.2, 415.2, 0], [469.8, 415.2, 0]];
+export const FORT_STANDS: [number, number, number][] = [[456, 685.2, 0], [460.6, 685.2, 0], [465.2, 685.2, 0], [469.8, 685.2, 0]];
 /** Ворота ангара: стоят закрытыми, пока Орден не принял (флаг order_in) */
 export const HANGAR_DOOR = { x: FORT.hangar.x, z: FORT.hangar.z - FORT.hangar.d / 2, w: 7, h: 5.2 };
 export const fortDoorBoxes = (open: boolean): Box[] => open ? [] : [B(HANGAR_DOOR.x, HANGAR_DOOR.z, HANGAR_DOOR.w, 0.4, 'wall', HANGAR_DOOR.h)];
 /** Лестницы: четыре на стены, две на галерею Цитадели */
 export const FORT_STAIRS: Stair[] = [
   { x0: 518, x1: 526, z0: z0 + T / 2, z1: z0 + T / 2 + 1.8, axis: 'x', a: 0, b: H }, { x0: 487, x1: 495, z0: z1 - T / 2 - 1.8, z1: z1 - T / 2, axis: 'x', a: 0, b: H },
-  { x0: x1 - T / 2 - 1.8, x1: x1 - T / 2, z0: 378, z1: 386, axis: 'z', a: H, b: 0 }, { x0: x0 + T / 2, x1: x0 + T / 2 + 1.8, z0: 383, z1: 391, axis: 'z', a: 0, b: H },
+  { x0: x1 - T / 2 - 1.8, x1: x1 - T / 2, z0: 648, z1: 656, axis: 'z', a: H, b: 0 }, { x0: x0 + T / 2, x1: x0 + T / 2 + 1.8, z0: 653, z1: 661, axis: 'z', a: 0, b: H },
   { x0: 462, x1: 470, z0: hz0 + 5.5, z1: hz0 + 7.3, axis: 'x', a: F2, b: 0 }, { x0: 462, x1: 470, z0: hz1 - 7.3, z1: hz1 - 5.5, axis: 'x', a: F2, b: 0 },
 ];
 /** Башни ворот и угловые бастионы: [x, z, ширина, глубина] — сплошные до уровня стены */
@@ -59,57 +59,57 @@ export const FORT_PROPS: Box[] = [
   ...FORT_HUTS.map(h => lid(h.x, h.z, h.w + 0.8, h.d + 0.8, h.h, h.h + 0.35)),
   // Цитадель: галерея, перила, колонны, стол с картой, помост командора, рация, архив
   lid(HQ.x, hz0 + 2.75, HQ.w, 5.5, F2 - 0.25, F2), lid(HQ.x, hz1 - 2.75, HQ.w, 5.5, F2 - 0.25, F2), lid(hx0 + 3.5, HQ.z, 7, HQ.d - 11, F2 - 0.25, F2), ...HQ_RAILS.map(([x, z, w, d]) => U(x, z, w, d, F2, F2 + 1.05)), ...HQ_COLUMNS.map(([x, z]) => B(x, z, 0.6, 0.6, 'pillar', F2)),
-  B(468.4, 366, 4.4, 2.6, 'desk', 0.95), B(454, 366, 1.2, 3.4, 'desk', 0.95), B(476, hz0 + 1, 7, 1, 'desk', 1.2), B(476, hz1 - 0.9, 8, 0.8, 'locker', 2.2), B(459, hz1 - 0.9, 6, 0.8, 'locker', 2.2), B(459, hz0 + 0.9, 6, 0.8, 'locker', 2.2), B(454.6, hz0 + 3, 1.6, 2.6, 'desk', 0.8),
-  U(454, hz0 + 1.2, 1.1, 2.2, F2, F2 + 0.6), U(462, hz0 + 0.6, 6, 0.6, F2, F2 + 2.2), U(474, hz0 + 0.6, 8, 0.6, F2, F2 + 2.2), U(470, hz1 - 0.8, 9, 0.9, F2, F2 + 1), U(453, 366, 1.6, 3, F2, F2 + 0.8),
+  B(468.4, 636, 4.4, 2.6, 'desk', 0.95), B(454, 636, 1.2, 3.4, 'desk', 0.95), B(476, hz0 + 1, 7, 1, 'desk', 1.2), B(476, hz1 - 0.9, 8, 0.8, 'locker', 2.2), B(459, hz1 - 0.9, 6, 0.8, 'locker', 2.2), B(459, hz0 + 0.9, 6, 0.8, 'locker', 2.2), B(454.6, hz0 + 3, 1.6, 2.6, 'desk', 0.8),
+  U(454, hz0 + 1.2, 1.1, 2.2, F2, F2 + 0.6), U(462, hz0 + 0.6, 6, 0.6, F2, F2 + 2.2), U(474, hz0 + 0.6, 8, 0.6, F2, F2 + 2.2), U(470, hz1 - 0.8, 9, 0.9, F2, F2 + 1), U(453, 636, 1.6, 3, F2, F2 + 0.8),
   // ангар: верстаки, пульт, разобранный броневик, двигатель на козлах, диспетчерская, стеллажи
-  B(453, 401, 1.2, 5, 'desk', 0.95), B(475.4, 412, 1, 2.4, 'desk', 1.1), B(479.6, 403.4, 3.1, 7.6, 'wall', 2.6), B(459.4, 405.8, 2.2, 1.3, 'crate', 1.1), B(481.4, 415.6, 6.6, 6.2, 'wall', 3), B(451.9, 409, 0.9, 5, 'locker', 2.3), B(473.6, 398.2, 2.4, 1.2, 'crate', 1.1),
+  B(453, 671, 1.2, 5, 'desk', 0.95), B(475.4, 682, 1, 2.4, 'desk', 1.1), B(479.6, 673.4, 3.1, 7.6, 'wall', 2.6), B(459.4, 675.8, 2.2, 1.3, 'crate', 1.1), B(481.4, 685.6, 6.6, 6.2, 'wall', 3), B(451.9, 679, 0.9, 5, 'locker', 2.3), B(473.6, 668.2, 2.4, 1.2, 'crate', 1.1),
   // казарма: койки в два яруса, перегородка, стол, шкафы
-  ...[501, 503.8, 506.6, 509.4, 512.2, 515].map(x => B(x, 412.5, 1, 2.1, 'bed', 1.75)), ...[501, 503.8, 506.6].map(x => B(x, 403.5, 1, 2.1, 'bed', 1.75)), B(518, 403.6, 0.25, 3.2, 'wall', 4), B(518, 411.4, 0.25, 5.2, 'wall', 4), B(522.6, 408.6, 2.8, 1.3, 'table', 0.8), B(526.3, 411, 0.8, 4, 'locker', 2.1), B(523, 402.7, 4, 0.8, 'desk', 1),
+  ...[501, 503.8, 506.6, 509.4, 512.2, 515].map(x => B(x, 682.5, 1, 2.1, 'bed', 1.75)), ...[501, 503.8, 506.6].map(x => B(x, 673.5, 1, 2.1, 'bed', 1.75)), B(518, 673.6, 0.25, 3.2, 'wall', 4), B(518, 681.4, 0.25, 5.2, 'wall', 4), B(522.6, 678.6, 2.8, 1.3, 'table', 0.8), B(526.3, 681, 0.8, 4, 'locker', 2.1), B(523, 672.7, 4, 0.8, 'desk', 1),
   // столовая: столы, раздача, плиты
-  ...[462, 467, 472, 477].flatMap(x => [B(x, 347.6, 2.8, 1, 'table', 0.8)]), B(468, 343, 14, 0.8, 'desk', 1.05), B(466, 340.9, 10, 0.8, 'desk', 1), B(458, 345, 0.9, 5, 'locker', 2.1),
+  ...[462, 467, 472, 477].flatMap(x => [B(x, 617.6, 2.8, 1, 'table', 0.8)]), B(468, 613, 14, 0.8, 'desk', 1.05), B(466, 610.9, 10, 0.8, 'desk', 1), B(458, 615, 0.9, 5, 'locker', 2.1),
   // лазарет: койки, стол врача, шкаф
-  B(488.4, 342.4, 1, 2.1, 'bed', 0.6), B(491, 342.4, 1, 2.1, 'bed', 0.6), B(495.4, 343, 1.6, 0.8, 'desk', 0.8), B(488, 347.4, 0.8, 2.2, 'locker', 2),
+  B(488.4, 612.4, 1, 2.1, 'bed', 0.6), B(491, 612.4, 1, 2.1, 'bed', 0.6), B(495.4, 613, 1.6, 0.8, 'desk', 0.8), B(488, 617.4, 0.8, 2.2, 'locker', 2),
   // склад: прилавок и стеллажи за ним
-  B(509, 345.4, 13, 0.9, 'desk', 1.05), B(509, 341.1, 15, 0.8, 'locker', 2.3), B(501.4, 348.4, 1, 2.4, 'crate', 1.2), B(516.4, 348.2, 1.2, 2.6, 'crate', 1.3),
-  B(505, 372, 2.6, 2.6, 'wall', 0.6),                                     // флагшток на плацу
-  B(517, 389.5, 7.4, 3, 'wall', 2.7),                                      // броневик на плацу
-  B(474, 388.4, 7.8, 2.6, 'wall', 2.9),                                    // грузовик у ангара
-  ...[[522.4, 358.6], [522.4, 373.4]].map(([x, z]) => B(x, z, 1, 3.2, 'wall', 1.1)),   // мешки у ворот
-  ...[[487.6, 399.4], [489, 399.8], [488.2, 401.2], [498.8, 356.4], [523.6, 350.4]].map(([x, z]) => B(x, z, 1.2, 1.2, 'crate', 1)), B(523.6, 345, 3.6, 3.6, 'wall', 5),
+  B(509, 615.4, 13, 0.9, 'desk', 1.05), B(509, 611.1, 15, 0.8, 'locker', 2.3), B(501.4, 618.4, 1, 2.4, 'crate', 1.2), B(516.4, 618.2, 1.2, 2.6, 'crate', 1.3),
+  B(505, 642, 2.6, 2.6, 'wall', 0.6),                                     // флагшток на плацу
+  B(517, 659.5, 7.4, 3, 'wall', 2.7),                                      // броневик на плацу
+  B(474, 658.4, 7.8, 2.6, 'wall', 2.9),                                    // грузовик у ангара
+  ...[[522.4, 628.6], [522.4, 643.4]].map(([x, z]) => B(x, z, 1, 3.2, 'wall', 1.1)),   // мешки у ворот
+  ...[[487.6, 669.4], [489, 669.8], [488.2, 671.2], [498.8, 626.4], [523.6, 620.4]].map(([x, z]) => B(x, z, 1.2, 1.2, 'crate', 1)), B(523.6, 615, 3.6, 3.6, 'wall', 5),
   // двор: стойки навеса казармы, скамья, пожарный щит, баки кухни, бочки с горючим, генератор Цитадели
-  ...[511.6, 514.4].map(x => B(x, 400.6, 0.2, 0.2, 'wall', 2.9)), B(507.4, 401.5, 2.8, 0.45, 'table', 0.5), B(519.1, 401.6, 1.7, 0.36, 'wall', 2.1),
-  B(484.6, 350, 0.9, 2.1, 'crate', 1.15), B(485.85, 349.9, 0.8, 0.6, 'crate', 0.9), B(492.4, 404.3, 2.3, 1.7, 'crate', 1.0), B(485, 357, 2.3, 1.3, 'wall', 1.4),
+  ...[511.6, 514.4].map(x => B(x, 670.6, 0.2, 0.2, 'wall', 2.9)), B(507.4, 671.5, 2.8, 0.45, 'table', 0.5), B(519.1, 671.6, 1.7, 0.36, 'wall', 2.1),
+  B(484.6, 620, 0.9, 2.1, 'crate', 1.15), B(485.85, 619.9, 0.8, 0.6, 'crate', 0.9), B(492.4, 674.3, 2.3, 1.7, 'crate', 1.0), B(485, 627, 2.3, 1.3, 'wall', 1.4),
 ];
 interface FortDweller { id: string; name: string; x: number; z: number; yaw: number; town: 'arsenal'; talk?: boolean; shop?: string; at?: [number, number]; pockets?: Record<string, number>; look: NpcLook; power?: 'molot' }
 const L = (sex: 'm' | 'f', skin: number, hair: string, hairColor: string, suit: string, trim: string, o: Partial<NpcLook> = {}): NpcLook => ({ sex, skin, hair, hairColor, suit, trim, ...o });
 export const FORT_DWELLERS: FortDweller[] = [
-  { id: 'voron', name: 'Командор Ворон', x: 457.4, z: 366, yaw: Math.PI / 2, town: 'arsenal' as const, talk: true, pockets: { caps: 25 },
+  { id: 'voron', name: 'Командор Ворон', x: 457.4, z: 636, yaw: Math.PI / 2, town: 'arsenal' as const, talk: true, pockets: { caps: 25 },
     look: L('m', 3, 'Hair_SimpleParted', '#8c8a86', '#23272b', '#b5922f', { mood: 'stern', beard: true, height: 1.04, build: 0.75, dirt: 0.1 }) },
-  { id: 'rubezh', name: 'Паладин Рубеж', x: 537.4, z: 372.4, yaw: Math.PI / 2, town: 'arsenal' as const, talk: true, pockets: { ammo556: 10 }, power: 'molot' as const,
+  { id: 'rubezh', name: 'Паладин Рубеж', x: 537.4, z: 642.4, yaw: Math.PI / 2, town: 'arsenal' as const, talk: true, pockets: { ammo556: 10 }, power: 'molot' as const,
     look: L('f', 2, 'Hair_BuzzedFemale', '#4a3424', '#23272b', '#b5922f', { mood: 'stern', height: 1.02, build: 0.7, dirt: 0.15 }) },
-  { id: 'tigel', name: 'Оружейник Тигель', x: 455, z: 403.4, yaw: 0.9, town: 'arsenal' as const, talk: true, pockets: { screw: 4, caps: 14 },
+  { id: 'tigel', name: 'Оружейник Тигель', x: 455, z: 673.4, yaw: 0.9, town: 'arsenal' as const, talk: true, pockets: { screw: 4, caps: 14 },
     look: L('m', 1, '', '#2a1a10', '#4a3a2a', '#b5922f', { mood: 'calm', beard: true, height: 0.98, build: 0.9, dirt: 0.7 }) },
-  { id: 'opis', name: 'Сестра Опись', x: 509, z: 344, yaw: 0, town: 'arsenal' as const, shop: 'opis', at: [509, 346.8] as [number, number], pockets: { caps: 30 },
+  { id: 'opis', name: 'Сестра Опись', x: 509, z: 614, yaw: 0, town: 'arsenal' as const, shop: 'opis', at: [509, 616.8] as [number, number], pockets: { caps: 30 },
     look: L('f', 4, 'Hair_Long', '#1c1410', '#2e343a', '#b5922f', { mood: 'calm', height: 0.95, build: 0.4, dirt: 0.1 }) },
 ];
-/** Где лёг дозор: разбитый «Молот» в степи к юго-западу от форта */
-export const PATROL = { x: 400, z: 468 };
+/** Где лёг дозор: разбитый «Молот» в степи к юго-западу от форта, на полпути к погосту */
+export const PATROL = { x: 400, z: 738 };
 /** Где лежит связной Ордена с планшетом: за планшет Рубеж даёт пропуск */
-export const COURIER = { x: 556, z: 330 };
+export const COURIER = { x: 556, z: 600 };
 const ALL = [S.light, S.raiders, S.ford, S.gate, S.ask, S.hub];
 export const FORT_INTERACT: Interactable[] = [
   { id: 'order_wreck', name: 'Разбитый «Молот» дозора: снять ячейку', x: PATROL.x, z: PATROL.z, r: 2.2, hold: 3, stages: ALL, needs: 'order_trial', place: true },
   { id: 'order_tag', name: 'Связной Ордена: забрать планшет', x: COURIER.x, z: COURIER.z, r: 2.2, hold: 1.5, stages: ALL, needs: 'order_seen', gone: 'order_tag', place: true },
-  { id: 'order_bench', name: 'Пульт стенда: обслужить броню (40 крышек)', x: 474.4, z: 412, r: 1.8, hold: 1.5, stages: ALL, place: true },
+  { id: 'order_bench', name: 'Пульт стенда: обслужить броню (40 крышек)', x: 474.4, z: 682, r: 1.8, hold: 1.5, stages: ALL, place: true },
 ];
 export const FORT_CONTAINERS: Container[] = [
-  { id: 'f_parts', name: 'Ящик запчастей Тигеля', x: 459.4, z: 405.8, items: { steel: 6, screw: 6, elec: 3, servo: 1 }, owner: 'arsenal', lock: ['Взлом', 45] },
-  { id: 'f_locker', name: 'Оружейный шкаф казармы', x: 526, z: 411, items: { ammo556: 60, nade: 2, stim: 2 }, owner: 'arsenal', lock: ['Взлом', 60] },
+  { id: 'f_parts', name: 'Ящик запчастей Тигеля', x: 459.4, z: 675.8, items: { steel: 6, screw: 6, elec: 3, servo: 1 }, owner: 'arsenal', lock: ['Взлом', 45] },
+  { id: 'f_locker', name: 'Оружейный шкаф казармы', x: 526, z: 681, items: { ammo556: 60, nade: 2, stim: 2 }, owner: 'arsenal', lock: ['Взлом', 60] },
   { id: 'order_bag', name: 'Вещмешок дозорного', x: PATROL.x + 3.4, z: PATROL.z - 2, items: { ammo556: 40, stim: 1, caps: 35, radaway: 1 } },
 ];
-export const FORT_GUARDS = { id: 'arsenal_guard', type: 'paladin', at: [[525, 361], [525, 371], [484, 363], [484, 369], [463, 394.6], [473, 394.6], [504, 362], [510, 396]] as [number, number][], respawn: 900, town: 'arsenal' as const };
+export const FORT_GUARDS = { id: 'arsenal_guard', type: 'paladin', at: [[525, 631], [525, 641], [484, 633], [484, 639], [463, 664.6], [473, 664.6], [504, 632], [510, 666]] as [number, number][], respawn: 900, town: 'arsenal' as const };
 /** Стрелки на бастионах и над воротами: стоят на стене, бьют далеко */
-export const FORT_GUNNERS = { id: 'arsenal_tower', type: 'fort_gunner', at: [[530, 337], [530, 423], [448, 337], [448, 423], [533.4, 360.6], [533.4, 371.4]] as [number, number][], respawn: 900, town: 'arsenal' as const };
+export const FORT_GUNNERS = { id: 'arsenal_tower', type: 'fort_gunner', at: [[530, 607], [530, 693], [448, 607], [448, 693], [533.4, 630.6], [533.4, 641.4]] as [number, number][], respawn: 900, town: 'arsenal' as const };
 export const PATROL_FOES = { id: 'order_patrol', type: 'sentry', at: [[PATROL.x - 8, PATROL.z + 4], [PATROL.x + 7, PATROL.z + 7]] as [number, number][], respawn: 1800 };
 const V = 'Командор Ворон';
 export const FORT_DIALOGS: Record<string, Record<string, DlgNode>> = {

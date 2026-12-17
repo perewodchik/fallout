@@ -20,12 +20,12 @@ const at = (x: number, z: number) => ({ x, y: 0, z, vx: 0, vy: 0, vz: 0, yaw: 0,
 
 test('без пропуска: у ворот окликают, внутри охрана стреляет; ушли — успокоилась', () => {
   const { r, p } = room(), T = r.mission.towns, g = () => T.guards('arsenal');
-  put(p, 541, 366); run(r, 0.3); assert.ok(r.mission.flags.order_seen, 'началось задание'); assert.ok(g().every((e: any) => e.passive));
-  assert.equal(T.startNode('rubezh'), 'stop'); p.hp = p.maxHp = 1e6; put(p, 515, 366); run(r, 0.3); assert.ok(g().length >= 8 && g().every((e: any) => !e.passive), 'все паладины взялись за оружие');
-  run(r, 4); assert.ok(p.hp < p.maxHp, 'попадают'); put(p, 640, 366); run(r, 9); assert.ok(g().every((e: any) => e.passive), 'тревога стихла');
+  put(p, 541, 636); run(r, 0.3); assert.ok(r.mission.flags.order_seen, 'началось задание'); assert.ok(g().every((e: any) => e.passive));
+  assert.equal(T.startNode('rubezh'), 'stop'); p.hp = p.maxHp = 1e6; put(p, 515, 636); run(r, 0.3); assert.ok(g().length >= 8 && g().every((e: any) => !e.passive), 'все паладины взялись за оружие');
+  run(r, 4); assert.ok(p.hp < p.maxHp, 'попадают'); put(p, 640, 636); run(r, 9); assert.ok(g().every((e: any) => e.passive), 'тревога стихла');
 });
 test('с пропуском пускают; ангар открывается, когда приняли в Орден', () => {
-  const { r, p } = room(), T = r.mission.towns; T.endDialog('rubezh', 'order_pass', p); put(p, 541, 366); run(r, 0.2); put(p, 515, 366); run(r, 1); assert.ok(T.guards('arsenal').every((e: any) => e.passive));
+  const { r, p } = room(), T = r.mission.towns; T.endDialog('rubezh', 'order_pass', p); put(p, 541, 636); run(r, 0.2); put(p, 515, 636); run(r, 1); assert.ok(T.guards('arsenal').every((e: any) => e.passive));
   const D = HANGAR_DOOR; setFort(false); assert.ok(walk(at(D.x, D.z - 3), D.x, D.z + 4, 4).z < D.z, 'ворота закрыты');
   T.endDialog('voron', 'order_join', p); run(r, 0.1); assert.ok(WORLD.fort); assert.ok(walk(at(D.x, D.z - 3), D.x, D.z + 4, 4).z > D.z + 3, 'открыты'); setFort(false);
 });
@@ -35,7 +35,7 @@ test('по лестницам поднимаются на стену и на г�
     const s = walk(X ? at(lo - k, c) : at(c, lo - k), X ? hi - k * 0.5 : c, X ? c : hi - k * 0.5); assert.ok(s.y > Math.max(r.a, r.b) - 0.5, `лестница ${r.x0},${r.z0}: поднялся на ${s.y.toFixed(1)}`);
     const side = X ? (c < (r.a === 4 ? FORT.hq.z : FORT.z) ? -1 : 1) : c < FORT.x ? -1 : 1, t = walk(s, X ? s.x : c + side * 2, X ? c + side * 2 : s.z, 3); assert.ok(t.y > Math.max(r.a, r.b) - 0.1, `с лестницы ${r.x0},${r.z0} шагнул на ${t.y.toFixed(1)}`);
   }
-  let s: any = { ...at(531, 380), y: FORT.wall }; s = walk(s, 531, 350); assert.ok(s.z < 351 && s.y > 4.3, `прошёл над воротами: ${s.z.toFixed(1)}, ${s.y.toFixed(1)}`);
+  let s: any = { ...at(531, 650), y: FORT.wall }; s = walk(s, 531, 620); assert.ok(s.z < 621 && s.y > 4.3, `прошёл над воротами: ${s.z.toFixed(1)}, ${s.y.toFixed(1)}`);
 });
 test('внутрь каждого здания можно войти, жители не стоят в мебели', () => {
   setFort(true);

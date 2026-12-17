@@ -91,7 +91,7 @@ export const SALOON = { x0: 493, x1: 507, z0: -346, z1: -330 };
 /** Полы: дома пригорода, постройки мест, плац форта, школа, площадь Поста № 3 — здесь не растёт трава */
 const FLOORS: [number, number, number, number][] = [
   ...HOUSES.map(h => [h.x - halfX(h), h.z - halfZ(h), h.x + halfX(h), h.z + halfZ(h)] as [number, number, number, number]), ...HUTS.map(h => [h.x - h.w / 2, h.z - h.d / 2, h.x + h.w / 2, h.z + h.d / 2] as [number, number, number, number]),
-  [GARAGE17.x0, GARAGE17.z0, GARAGE17.x1, GARAGE17.z1], [485, 355, 526, 400], [SCHOOL.x0, SCHOOL.z0, SCHOOL.x1, SCHOOL.z1 + 3], [ELEVATOR.x0 - 18, ELEVATOR.z0 + 20, ELEVATOR.x0, ELEVATOR.z1 - 25], [ELEVATOR.x0, ELEVATOR.z0, ELEVATOR.x1, ELEVATOR.z1],
+  [GARAGE17.x0, GARAGE17.z0, GARAGE17.x1, GARAGE17.z1], [485, 625, 526, 670], [SCHOOL.x0, SCHOOL.z0, SCHOOL.x1, SCHOOL.z1 + 3], [ELEVATOR.x0 - 18, ELEVATOR.z0 + 20, ELEVATOR.x0, ELEVATOR.z1 - 25], [ELEVATOR.x0, ELEVATOR.z0, ELEVATOR.x1, ELEVATOR.z1],
 ];
 export const indoors = (x: number, z: number) => FLOORS.some(f => x > f[0] && x < f[2] && z > f[1] && z < f[3]);
 

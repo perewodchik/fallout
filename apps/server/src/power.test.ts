@@ -39,7 +39,7 @@ test('в броне: меньше урона, больше ноша, в маши
   put(p, FORT_STANDS[1][0], FORT_STANDS[1][1] - 1); r.power.enter(p, 'molot_2');
   r.hurt(p, 20, -1); const worn = p.maxHp - p.hp; assert.ok(worn < bare * 0.5, `в броне ${worn}, без ${bare}`);
   assert.ok(r.power.of('A').hp < 100, 'пластины изнашиваются'); assert.equal(r.power.carry(p), limit0 + 100);
-  put(p, 500, 372); r.power.exit(p); const s = r.power.suits.find((s: any) => s.id === 'molot_2'); assert.equal(s.by, ''); assert.equal(s.x, 500); assert.ok(Math.hypot(p.s.x - s.x, p.s.z - s.z) > 0.9, 'вышел наружу, а не остался внутри');
+  put(p, 500, 642); r.power.exit(p); const s = r.power.suits.find((s: any) => s.id === 'molot_2'); assert.equal(s.by, ''); assert.equal(s.x, 500); assert.ok(Math.hypot(p.s.x - s.x, p.s.z - s.z) > 0.9, 'вышел наружу, а не остался внутри');
   const saved = JSON.parse(JSON.stringify(r.power.save())), b = room(); b.r.power.restore(saved);
   assert.deepEqual(b.r.power.suits.find((s: any) => s.id === 'molot_2'), s); assert.equal(b.r.power.suits.length, 4);
 });
@@ -52,7 +52,7 @@ test('ячейка садится — броня замедляется, зап�
 });
 
 test('«Витязь» из рюкзака ставится на землю, и в него можно влезть', () => {
-  const { r, p } = room(); put(p, 500, 372); r.give(p, { vityaz_armor: 1 }, 'тест'); r.useItem('A', 'vityaz_armor');
+  const { r, p } = room(); put(p, 500, 642); r.give(p, { vityaz_armor: 1 }, 'тест'); r.useItem('A', 'vityaz_armor');
   assert.equal(p.inv.vityaz_armor ?? 0, 0); r.power.enter(p, 'vityaz_1'); assert.equal(r.power.of('A')?.kind, 'vityaz');
   p.state = PS.Dead; p.timer = 5; run(r, 0.2); assert.equal(r.power.of('A'), undefined, 'погиб — костюм остался');
 });

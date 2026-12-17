@@ -72,8 +72,9 @@ export function PipMap() {
       const brod = lv === 4 && v.labels.find(l => l[0] === 'РЖАВЫЙ БРОД'); if (brod) label(brod[0], brod[1], brod[2], 12);
       if (lv === 4) for (const p of PLACES) if (!p.id.startsWith('s_') && !label(p.name.toUpperCase(), p.x, p.z, 12)) dot(p.x, p.z);
       for (const [s, x, z] of LABELS[lv]) if (lv === 4) label(s, x, z, 11, 0.7); else text(s, x, z, Math.max(10, Math.min(14, o.k * 0.8)));
-      // малые места подписаны мельче, а издали — только точкой: общий вид карты не превращается в кашу из слов
-      if (lv === 4) for (const p of PLACES) if (p.id.startsWith('s_') && !(o.k > 0.75 && label(p.name, p.x, p.z, 11, 0.75))) dot(p.x, p.z);
+      // малые места подписаны мельче и тусклее; где подписи тесно, остаётся точка. Раньше издали были только точки,
+      // и юг долины выглядел пустым, хотя мест там не меньше, чем на севере
+      if (lv === 4) for (const p of PLACES) if (p.id.startsWith('s_') && !label(p.name, p.x, p.z, o.k > 0.75 ? 11 : 10, o.k > 0.75 ? 0.75 : 0.6)) dot(p.x, p.z);
       // Алтын-бунтарь с Евсеем отметили ненайденные плёнки и дневники
       if (lv === 4 && net.legends.flags.altyn_persona === 'rebel') for (const t of HIDDEN) { if (net.legends.tapes.found.includes(t.id) || net.legends.tapes.journals.includes(t.id)) continue; g.globalAlpha = 0.9; g.lineWidth = 1.5; g.strokeRect(X(t.x!) - 4, Z(t.z!) - 3, 8, 6); if (o.k > 1.6) text(t.title, t.x!, t.z! + 11 / o.k, 10, 0.8); }
       // тайники, о которых рассказал картограф

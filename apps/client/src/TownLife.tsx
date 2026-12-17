@@ -229,7 +229,7 @@ const PROPS: Record<string, [string, P[]][]> = {
   gora: [['old_tyre', [[1337, 34, 0, 1], [1350, 40, 1, 1], [1366, 39, 2, 1], [1329, 34.6, 1, 1]]], ['Television_01', [[1311, 84, Math.PI, 1]]], ['hand_truck', [[1336.6, 47.4, 0.5, 1]]], ['wheelchair_01', [[1306, 70, 2, 1]]], ['cardboard_box_01', [[1320.6, 43, 0.3, 1], [1291.6, 74, 1, 1]]]],
   hutor: [['metal_stool_01', [[1291.6, 602.8, 0, 1]]], ['wheelchair_01', [[1294, 599.4, -1, 1]]]],
   izdelie: [['SchoolChair_01', [[745.6, -38.6, 0.5, 1], [746.6, -36.8, 2, 1], [753.4, -37.4, -0.6, 1]]], ['potted_plant_02', [[746.6, -39.4, 0, 1], [753.4, -39.4, 0, 1], [769.6, -35.6, 0, 1]]], ['tool_cart', [[768.6, -15, 0.4, 1]]]],
-  arsenal: [['old_military_crate', [[486.4, 384.4, 0.2, 1], [487.6, 384.6, 1.4, 1]]]], zhgut: [['vintage_radio_transceiver', [[532.8, 26.4, 2, 0.8]]]], hmyr: [], harbor: [['potted_plant_02', [[1007.6, 240, 0, 1], [1012.4, 240, 0, 1]]]],
+  arsenal: [['old_military_crate', [[486.4, 654.4, 0.2, 1], [487.6, 654.6, 1.4, 1]]]], zhgut: [['vintage_radio_transceiver', [[532.8, 26.4, 2, 0.8]]]], hmyr: [], harbor: [['potted_plant_02', [[1007.6, 240, 0, 1], [1012.4, 240, 0, 1]]]],
 };
 /** Вывески: текст, место, поворот, ширина, подпись; posts — отдельно стоящий щит на двух столбах, а не табличка на стене */
 const SIGNS: Record<string, [string, [number, number, number], number, number, string?, 'posts'?][]> = {
