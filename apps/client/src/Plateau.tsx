@@ -53,7 +53,7 @@ function makeWall(k: Kit) {
   const Wl = P.wall;
   for (const b of PLATEAU_BOXES) if (b.kind === 'wall') {
     k.box('concrete', b.x, b.h / 2, b.z, b.w, b.h, b.d, 0, 3);
-    const X = b.w > b.d, len = X ? b.w : b.d;
+    const X = b.w > b.d, len = (X ? b.w : b.d) - 0.04;   // на 2 см короче стены: торец карниза не ложится в грань башни (мерцание)
     k.box('gold', b.x, b.h + 0.15, b.z, X ? len : b.w + 0.4, 0.3, X ? b.d + 0.4 : len);   // золотой карниз
     k.box('cream', b.x, 1.6, b.z, X ? len : b.w + 0.1, 0.4, X ? b.d + 0.1 : len);
     // пилоны с шарами-фонарями через 24 м

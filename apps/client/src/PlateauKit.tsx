@@ -39,7 +39,10 @@ const SHADOWLESS = new Set<MK>(['glass', 'water', 'cyan', 'pinkN', 'goldN', 'red
 /** Сборщик: сотни деталей → один меш на материал. UV — в метрах (текстура не тянется). Координаты — мировые */
 export class Kit {
   parts = new Map<MK, THREE.BufferGeometry[]>();
+  /** коробка или плоскость без наклона: её рамка совпадает с гранями (для проверки мерцания в tools/world-check) */
+  private boxy = new Map<MK, number[]>();
   add(m: MK, g: THREE.BufferGeometry, x: number, y: number, z: number, rot: [number, number, number] = [0, 0, 0]) {
+    if (!this.boxy.has(m)) this.boxy.set(m, []); this.boxy.get(m)!.push((g.type === 'BoxGeometry' || g.type === 'PlaneGeometry') && rot.every(r => Math.abs(Math.sin(r * 2)) < 1e-6) ? 1 : 0);
     g = adaptSegments(g);
     g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot, 'YXZ')), new THREE.Vector3(1, 1, 1)));
     const ng = g.index ? g.toNonIndexed() : g; for (const a of Object.keys(ng.attributes)) if (!['position', 'normal', 'uv'].includes(a)) ng.deleteAttribute(a);
@@ -71,7 +74,7 @@ export class Kit {
       // рамки и начала кусков — для проверки мира (tools/world-check): слитый меш в полгорода иначе проверить нельзя
       const pieces = new Float32Array(gs.length * 6), starts = new Int32Array(gs.length); let v = 0;
       gs.forEach((g, i) => { g.computeBoundingBox(); const b = g.boundingBox!; pieces.set([b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z], i * 6); starts[i] = v; v += g.attributes.position.count; });
-      const m = new THREE.Mesh(mergeGeometries(gs), M[k]); m.castShadow = !SHADOWLESS.has(k); m.receiveShadow = true; m.raycast = noRay; m.userData.pieces = pieces; m.userData.starts = starts; return m;
+      const m = new THREE.Mesh(mergeGeometries(gs), M[k]); m.castShadow = !SHADOWLESS.has(k); m.receiveShadow = true; m.raycast = noRay; m.userData.pieces = pieces; m.userData.starts = starts; m.userData.boxy = Uint8Array.from(this.boxy.get(k) ?? []); return m;
     });
   }
 }

@@ -86,10 +86,10 @@ export async function dumpScene(): Promise<SceneDump> {
       if (o.isInstancedMesh) { for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); add(m.premultiply(o.matrixWorld)); } }
       else if (o.userData?.pieces) {
         // слитый меш сборщика (PlateauKit): каждый кусок — своя деталь, стенки режем по кускам
-        const pc = o.userData.pieces as Float32Array, st = o.userData.starts as Int32Array, first = parts.length, kind = `Kit:${mat.name || color}`;
+        const pc = o.userData.pieces as Float32Array, st = o.userData.starts as Int32Array, bx = o.userData.boxy as Uint8Array | undefined, first = parts.length, kind = `Kit:${mat.name || color}`;
         for (let i = 0; i < st.length; i++) {
           box.min.set(pc[i * 6], pc[i * 6 + 1], pc[i * 6 + 2]); box.max.set(pc[i * 6 + 3], pc[i * 6 + 4], pc[i * 6 + 5]); box.applyMatrix4(o.matrixWorld);
-          objs.push(o); parts.push({ kind: 'mesh', zones: 0, src: srcOf(o), min: [box.min.x, box.min.y, box.min.z], max: [box.max.x, box.max.y, box.max.z], color, geo: kind, path: pathOf(o) });
+          objs.push(o); parts.push({ kind: 'mesh', zones: 0, src: srcOf(o), min: [box.min.x, box.min.y, box.min.z], max: [box.max.x, box.max.y, box.max.z], color, geo: bx && !bx[i] ? `~${kind}` : kind, path: pathOf(o) });   // ~ — не коробка: рамка не грань, мерцание по ней не ищем
         }
         const at = (v: number) => { let a = 0, b = st.length - 1; while (a < b) { const c = (a + b + 1) >> 1; if (st[c] <= v) a = c; else b = c - 1; } return first + a; };
         if (!passable(o)) slice(g, o.matrixWorld, at);

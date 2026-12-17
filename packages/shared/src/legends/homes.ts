@@ -2082,7 +2082,8 @@ export const theftReactionFor = (ownerId: string, itemId?: string) =>
  *  Раньше перегородки только рисовались — сквозь них проходили (найдено npm run check:world). */
 export const HOME_PARTITION_BOXES = CHARACTER_HOMES.flatMap(h => h.partitions.map(p => ({
   x: p.x, z: p.z, w: Math.max(p.w, 0.12), d: Math.max(p.d, 0.12), h: p.h,
-  kind: (p.kind === 'bars' ? 'cage' : p.kind === 'stairs' ? 'crate' : 'wall') as BoxKind,
+  // 'prop': рисует только HomesInteriors.tsx; с 'wall'/'cage'/'crate' их ещё раз рисовал Surface.tsx — белая стена поверх досок и решётки
+  kind: 'prop' as BoxKind,
 })));
 
 /** Находится ли точка (x, z) внутри одного из 11 домов персонажей */

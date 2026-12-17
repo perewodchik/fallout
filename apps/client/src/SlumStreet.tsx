@@ -29,13 +29,13 @@ function makeHouses(k: Kit) {
     k.cyl('steel', W(x + w / 2 - 0.6), H / 2 + 0.2, front + 0.32, 0.07, H + 0.4, 0.07, 6);   // водосток
     // первый этаж: лавка — витрины, дверь, вывеска на фризе, тент; жильё — окна заколочены
     const dx = (r() - 0.5) * Math.max(0, w - 5), door = W(x + dx);
-    k.box('concrete', door, 1.2, front + 0.05, 1.5, 2.5, 0.1); k.box(shop >= 0 ? 'dark' : 'planks', door, 1.12, front + 0.1, 1.15, 2.24, 0.06);
+    k.box('concrete', door, 1.2, front + 0.05, 1.5, 2.5, 0.1); k.box(shop >= 0 ? 'dark' : 'planks', door, 1.12, front + 0.12, 1.15, 2.24, 0.06);   // полотно на 2 см впереди цоколя: лицом в лицо мерцало
     const left = x - w / 2 + 0.7, right = x + w / 2 - 0.7, dl = x + dx - 1.05, dr = x + dx + 1.05;
     for (const [a, b] of [[left, dl], [dr, right]] as [number, number][]) {
       if (b - a < 1.2) continue; const cx = W((a + b) / 2), ww = b - a;
       k.box('concrete', cx, 1.55, front + 0.05, ww + 0.16, 2.06, 0.1);
       if (shop >= 0) {
-        k.box('dark', cx, 1.55, front + 0.11, ww - 0.1, 1.86, 0.04);
+        k.box('dark', cx, 1.55, front + 0.1, ww - 0.1, 1.86, 0.04);   // стекло за гранью цоколя, а не в ней
         for (let m = a + 1.6; m < b - 0.6; m += 1.6) k.box('concrete', W(m), 1.55, front + 0.14, 0.08, 1.86, 0.05);
         if (r() < 0.45) { const down = 0.4 + r() * 0.5; k.box('shutter', cx, 2.5 - down * 0.93, front + 0.17, ww, down * 1.86, 0.05); }
       } else for (let p = 0; p < 4; p++) k.add('planks', new THREE.BoxGeometry(ww - 0.1, 0.32, 0.05), cx, 0.9 + p * 0.42, front + 0.13, [0, 0, (r() - 0.5) * 0.08]);

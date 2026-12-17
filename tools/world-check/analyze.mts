@@ -141,6 +141,10 @@ export function analyze(parts: Part[], slices: Slice[], boxes: Box[], terrainAt:
         if (Math.abs(pa - pb) > 0.002) continue;
         const o = [0, 1, 2].filter(k => k !== ax).map(k => Math.min(a.max[k], b.max[k]) - Math.max(a.min[k], b.min[k]));
         if (o[0] <= 0.05 || o[1] <= 0.05 || o[0] * o[1] < 0.04) continue;
+        // дно коробки на земле: плоская земля смотрит вверх, дно — вниз и отсечено, сверху мерцать нечему
+        if (ax === 1 && side === 'min' && Math.min(a.max[1] - a.min[1], b.max[1] - b.min[1]) < 0.01 && Math.max(a.max[1] - a.min[1], b.max[1] - b.min[1]) > 0.05) continue;
+        // два дна на земле: обе грани смотрят в землю, их не видно ни сверху, ни сбоку
+        if (ax === 1 && side === 'min' && Math.abs(pa - terrainAt((Math.max(a.min[0], b.min[0]) + Math.min(a.max[0], b.max[0])) / 2, (Math.max(a.min[2], b.min[2]) + Math.min(a.max[2], b.max[2])) / 2)) < 0.03 && a.max[1] - a.min[1] > 0.01 && b.max[1] - b.min[1] > 0.01) continue;
         // грань должна быть «наружу» у обеих (обе снизу или обе сверху плоскости)
         const k = `${Math.round(a.min[0] * 2)},${Math.round(a.min[2] * 2)}`; if (seen.has(k)) continue; seen.add(k);
         out.push({ check: 'мерцание', x: (Math.max(a.min[0], b.min[0]) + Math.min(a.max[0], b.max[0])) / 2, z: (Math.max(a.min[2], b.min[2]) + Math.min(a.max[2], b.max[2])) / 2, y: Math.max(a.min[1], b.min[1]), size: `${f1(o[0])}×${f1(o[1])}`, what: `${'XYZ'[ax]}=${pa.toFixed(3)}: ${label(a)} и ${label(b)}`, score: o[0] * o[1] });
