@@ -145,6 +145,7 @@ export const COMMANDS: Record<string, Cmd> = {
   give: { args: '<вещь> [n] …', help: 'выдать вещи: give smg 1 ammo10 60', run: a => { const g: Record<string, number> = {};
     for (let i = 0; i < a.length; i++) { const id = a[i], n = Number.isFinite(+a[i + 1]) ? +a[++i] : 1; g[id] = n; }
     const bad = Object.keys(g).filter(k => !ITEMS[k] && !WEAPONS[k]); dbg({ give: g }); return `выдано: ${safe(g)}` + (bad.length ? `\nнеизвестные id: ${bad.join(', ')} (items <фильтр>)` : ''); } },
+  wield: { args: '<ствол>', help: 'взять ствол в руки: wield smg (KeyX — убрать)', run: a => { if (!WEAPONS[a[0]]) return 'стволы: ' + Object.keys(WEAPONS).join(', '); net().weapon(a[0]); return `в руках ${a[0]}`; } },
   items: { args: '[фильтр]', help: 'id вещей и стволов', run: a => [...Object.keys(WEAPONS).map(k => `ствол ${k}`), ...Object.entries(ITEMS).map(([k, d]: any) => `вещь  ${k} ${d.name ?? ''}`)]
     .filter(s => !a[0] || norm(s).includes(norm(a[0]))).slice(0, 60).join('\n') },
   stage: { args: '<n|id>', help: 'перейти к стадии сюжета', run: a => { const i = Number.isFinite(+a[0]) ? +a[0] : STAGES.findIndex(s => s.id === a[0]);
