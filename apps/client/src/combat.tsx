@@ -313,7 +313,7 @@ export function Effects() {
       tr.m.position.copy(q.from); tr.m.lookAt(q.to); tr.m.scale.set(0.012, 0.012, len);
       (tr.m.material as THREE.MeshBasicMaterial).color.set(q.color).lerp(new THREE.Color('#fff2c8'), 0.6);
       tr.m.visible = true; tr.t = 0; tr.life = 0.09;
-      tr.s.position.copy(q.to); tr.s.visible = q.hit;
+      tr.s.position.copy(q.to); tr.s.visible = q.hit && q.on !== 2;   // искра — от металла и камня; в тело попадание показывает кровь, а не белый шар на плече
       if (q.flash) { const L = lights[nextL.current++ % LIGHTS]; L.l.position.copy(q.from); L.l.intensity = 6; L.t = 0.06;
         const F = flashes[nextF.current++ % FLASHES]; F.s.position.copy(q.from); F.s.scale.setScalar(0.28 + Math.random() * 0.18); (F.s.material as THREE.SpriteMaterial).rotation = Math.random() * 6.3; (F.s.material as THREE.SpriteMaterial).opacity = 1; F.s.visible = true; F.t = 0; }
       if (q.on) {   // облачко навстречу стрелку: из тела — тёмная кровь (и чуть падает), от стены и земли — пыль (поднимается)
@@ -332,7 +332,7 @@ export function Effects() {
       if (!tr.m.visible && !tr.s.visible) continue;
       tr.t += dt; const k = 1 - tr.t / tr.life;
       (tr.m.material as THREE.MeshBasicMaterial).opacity = Math.max(0, k);
-      (tr.s.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 1 - tr.t / 0.15); tr.s.scale.setScalar(1 + tr.t * 8);
+      (tr.s.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 1 - tr.t / 0.15); tr.s.scale.setScalar(1 + tr.t * 3);
       if (tr.t > tr.life) tr.m.visible = false;
       if (tr.t > 0.15) tr.s.visible = false;
     }

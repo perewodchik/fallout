@@ -433,7 +433,7 @@ function LocalPlayer() {
       // сначала вбок — плечо (у стены прижимается к голове), потом прямо назад: в узких тоннелях камера не упирается в боковую стену
       const level = scene.getObjectByName('level');
       const free = (d: THREE.Vector3, far: number) => {   // дым, свет и таблички камеру не держат
-        if (!level) return far; ray.set(pivot, d); ray.far = far + 0.25;
+        if (!level) return far; ray.set(pivot, d); ray.far = far + 0.25; ray.camera = camera;   // без камеры three ругается на каждую табличку-спрайт в уровне
         const hit = (nearby.length ? ray.intersectObjects(nearby, true) : ray.intersectObject(level, true)).find(h => !((h.object as THREE.Mesh).material as THREE.Material)?.transparent); return hit ? Math.max(0, hit.distance - 0.25) : far;
       };
       const side = dir.set(1, 0, 0).applyEuler(camera.rotation); camTurn.current ^= 1; if (camTurn.current) camSide.current = free(side, 0.62); pivot.addScaledVector(side, drv ? 0 : car ? camSide.current * zoom.current : camSide.current);   // лучи по очереди: плечо и спина через кадр
