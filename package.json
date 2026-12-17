@@ -14,6 +14,7 @@
     "voice": "tsx apps/server/tools/voice-script.mts",
     "klod:login": "tsx apps/server/tools/klod-login.mjs",
     "stand": "node tools/stand.mjs",
+    "stand:boot": "node tools/stand-boot.mjs",
     "test": "npm test -w @db/shared && npm test -w @db/server",
     "check:world": "tsx tools/world-check/index.mts",
     "check:perf": "tsx tools/world-check/perf.mts",

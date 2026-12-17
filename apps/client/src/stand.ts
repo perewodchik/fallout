@@ -18,13 +18,26 @@ let errSeen = 0;   // отметка: какие ошибки уже ушли в
 async function post(body: unknown) {
   try { await fetch('/stand/report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); } catch { /* сервер перезапускается */ }
 }
-function grab(width = 960): string | null {
-  const gl = w.__gl, sc = w.__scene, cam = w.__cam; if (!gl || !sc || !cam) return null;
-  gl.render(sc, cam); const src = gl.domElement as HTMLCanvasElement;   // сразу после render буфер ещё цел — preserveDrawingBuffer не нужен
+function copy(src: HTMLCanvasElement, width: number): string {
   const h = Math.round(width * src.height / src.width), c = document.createElement('canvas'); c.width = width; c.height = h;
   c.getContext('2d')!.drawImage(src, 0, 0, width, h);
   // интерфейс (HTML поверх холста) в кадр не попадает — его состояние идёт текстом в state
   return c.toDataURL('image/jpeg', 0.72);
+}
+/** Снимок — тот самый кадр, что нарисовала игра (с её отсечением, лимитом ламп и тенями): ловим следующий gl.render
+ *  основной камеры в экран и копируем буфер сразу после него. Свой render не делаем — иначе и картинка, и gl.info
+ *  (calls/tris) считали бы весь мир без отсечения. Вкладка не рисует (свёрнута) — запасной путь через свой render. */
+function grab(width = 960): Promise<string | null> {
+  const gl = w.__gl, sc = w.__scene, cam = w.__cam; if (!gl || !sc || !cam) return Promise.resolve(null);
+  return new Promise(done => {
+    const orig = gl.render; let over = false;
+    const finish = (v: string | null) => { if (over) return; over = true; gl.render = orig; clearTimeout(t); done(v); };
+    const t = setTimeout(() => { gl.render = orig; over = true; try { orig.call(gl, sc, cam); done(copy(gl.domElement, width)); } catch { done(null); } }, 1500);
+    gl.render = function (scene: unknown, camera: unknown) {
+      orig.call(gl, scene, camera);
+      if (!over && camera === w.__cam && gl.getRenderTarget() === null) { try { finish(copy(gl.domElement, width)); } catch { finish(null); } }
+    };
+  });
 }
 async function settle(max: number) {
   const t0 = Date.now(); let prev = -1, calm = 0;
@@ -32,7 +45,8 @@ async function settle(max: number) {
 }
 async function shot(run: string, scen: string, name: string, width?: number) {
   const [fresh, seq] = errorsSince(errSeen); errSeen = seq;
-  await post({ run, scen, name, frame: grab(width), state: state(), fps: fps(), errors: fresh, ui: uiText() });
+  const frame = await grab(width);   // после игрового кадра gl.info — его счётчики, а не всего мира
+  await post({ run, scen, name, frame, state: state(), fps: fps(), errors: fresh, ui: uiText() });
 }
 /** Текст интерфейса поверх холста: цели, подсказки, тосты — чтобы видеть, что показывает игра */
 function uiText() { const root = document.getElementById('root'); return (root?.innerText ?? '').replace(/\n{2,}/g, '\n').slice(0, 1500); }
