@@ -11,6 +11,7 @@ import { H17, HOME_BOXES, TOWER_BOXES, GARAGE17 } from './hillhomes.ts';
 import { SCHOOL, SCHOOL_BOXES } from './legends/school.ts';
 import { ELEVATOR } from './legends/union.ts';
 import { TAPE2_CABINET, TAPE_DESKS } from './legends/tapes.ts';
+import { HOME_PARTITION_BOXES } from './legends/homes.ts';
 
 const W = (x: number, z: number, w: number, d: number, kind: BoxKind = 'ruin', h = 3.2): Box => ({ x, z, w, d, h, kind });
 const { x: GX, z: GZ } = GATE67, { x: AX, z: AZ } = STATION;
@@ -104,7 +105,7 @@ export const SURFACE_BOXES: Box[] = [
   W(486, 150, 4, 3, 'rock', 1.6), W(508, 145, 3, 2.4, 'rock', 1.1), W(476, 128, 5, 3.4, 'rock', 2.4), W(526, 112, 4, 4, 'rock', 2.2),
   // пригород: дома и мебель внутри (укрытия)
   ...HOUSES.flatMap(house),
-  ...HOME_BOXES, ...TOWER_BOXES,
+  ...HOME_BOXES, ...TOWER_BOXES, ...HOME_PARTITION_BOXES,
   W(467, 100.6, 1.2, 1.2, 'barrel', 1.1), W(480, 93, 2.6, 1.2, 'crate', 1.0), W(442, 91, 3, 0.4, 'fence', 1.2), W(497, 92, 1.0, 1.0, 'barrel', 1.1),
   ...HILLS_BOXES,   // посёлок: баррикады, лавка, костёр, башня…
   // шоссе: бетонные блоки и бочки — укрытия для засады

@@ -34,6 +34,21 @@ test('сирена в полдень: срабатывает в 12:00 раз в 
   assert.notEqual(ghoul.state, ES.Idle, 'после сирены гуль ожил');
 });
 
+test('сирена: застывший гуль просыпается от выстрела рядом и от пули', () => {
+  const { r, join } = mkRoom();
+  const a = join('A');
+  a.s = { ...a.s, x: 460, z: 95 };
+  const g1 = r.spawnAt(ENEMIES.ghoul, 469, 95), g2 = r.spawnAt(ENEMIES.ghoul, 460, 140);
+  r.setWorldTime(11 * 60 + 59.5); run(r, 1.2);
+  assert.ok(r.routine.sirenT > 55);
+  run(r, 1); assert.equal(g1.state, ES.Idle);
+  r.noise(a); run(r, 0.3);
+  assert.notEqual(g1.state, ES.Idle, 'выстрел в 9 м будит гуля');
+  assert.equal(g2.state, ES.Idle, 'дальний гуль выстрела не слышал');
+  r.damageEnemy(a, g2, 1, 'торс', false); run(r, 0.5);
+  assert.notEqual(g2.state, ES.Idle, 'попадание будит гуля даже под сиреной');
+});
+
 test('Почтарь: обходит ящики 08:00–17:00, кладёт письмо, его можно прочитать', () => {
   const { r, join } = mkRoom();
   const a = join('A');

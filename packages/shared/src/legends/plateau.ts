@@ -70,6 +70,12 @@ export const PLATEAU = {
 export const pw = (x: number, z: number): [number, number] => [PLATEAU_X0 + x, z];
 
 const B = (x: number, z: number, w: number, d: number, kind: BoxKind, h: number): Box => ({ x: PLATEAU_X0 + x, z, w, d, h, kind });
+/** Пилоны с шарами-фонарями на стене Выставки через 24 м (мировые координаты). Одно описание для вида и столкновений */
+export function wallPylons(b: Box): { x: number; z: number; w: number; d: number; h: number }[] {
+  const X = b.w > b.d, len = X ? b.w : b.d, out: { x: number; z: number; w: number; d: number; h: number }[] = [];
+  for (let a = -len / 2 + 6; a < len / 2; a += 24) out.push({ x: b.x + (X ? a : 0), z: b.z + (X ? 0 : a), w: X ? 2 : b.w + 1, d: X ? b.d + 1 : 2, h: b.h + 1 });
+  return out;
+}
 const P = PLATEAU;
 
 /** Детерминированный генератор (одинаковый на сервере и клиенте) */
@@ -245,6 +251,8 @@ export const PLATEAU_BOXES: Box[] = (() => {
   box(P.pipe[0], P.pipe[1], 5, 7, 'pipe', 3.2);
   pav(P.clinic); pav(P.chapel); pav(P.gvozd);
   for (const [x, z, w, d, h] of SLUM_SHACKS) box(x, z, w, d, 'shack', h);
+  // пилоны стены: те же, что рисует Plateau.tsx (makeWall), — выступают из стены на полметра
+  for (const w of out.filter(b => b.kind === 'wall')) for (const p of wallPylons(w)) out.push({ ...p, kind: 'frame' });
   return out;
 })();
 

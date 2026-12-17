@@ -935,9 +935,9 @@ export const CHARACTER_HOMES: CharacterHome[] = [
       { model: 'iron_bed', x: 721.6, z: 2.2, rot: Math.PI / 2, owner: 'varvara' },
       { model: 'wardrobe_50s', x: 720.8, z: 6.8, rot: Math.PI / 2, owner: 'varvara' },
       { model: 'tube_radio_50s', x: 722.2, z: 0.8, y: 0.82, rot: 0 },
-      { model: 'poly:metal_stool_01', x: 723.4, z: 4.2, rot: 0 },
-      { model: 'poly:metal_stool_01', x: 725.2, z: 4.2, rot: 0.3 },
-      { model: 'poly:metal_stool_01', x: 727, z: 4.2, rot: -0.2 },
+      { model: 'poly:metal_stool_01', x: 724.2, z: 4.2, rot: 0 },
+      { model: 'poly:metal_stool_01', x: 725.8, z: 4.2, rot: 0.3 },
+      { model: 'poly:metal_stool_01', x: 727.4, z: 4.2, rot: -0.2 },
       { model: 'poly:WoodenTable_03', x: 729, z: 2.2, rot: 0.1 },
       { model: 'poly:WoodenTable_03', x: 726.2, z: 1.4, rot: 0 },
       { model: 'poly:SchoolChair_01', x: 725.3, z: 1.4, rot: Math.PI / 2 },
@@ -2073,6 +2073,13 @@ export const containerById = (id: string) => OWNER_CONTAINERS.find((c) => c.id =
 export const theftReactionFor = (ownerId: string, itemId?: string) =>
   THEFT_REACTIONS.find((r) => r.ownerId === ownerId && (!itemId || r.itemIds.length === 0 || r.itemIds.includes(itemId)))
   ?? THEFT_REACTIONS.find((r) => r.ownerId === ownerId);
+
+/** Столкновения перегородок домов: картинка (HomesInteriors.tsx) и столкновения берутся из одних и тех же partitions.
+ *  Раньше перегородки только рисовались — сквозь них проходили (найдено npm run check:world). */
+export const HOME_PARTITION_BOXES = CHARACTER_HOMES.flatMap(h => h.partitions.map(p => ({
+  x: p.x, z: p.z, w: Math.max(p.w, 0.12), d: Math.max(p.d, 0.12), h: p.h,
+  kind: (p.kind === 'bars' ? 'cage' : p.kind === 'stairs' ? 'crate' : 'wall') as BoxKind,
+})));
 
 /** Находится ли точка (x, z) внутри одного из 11 домов персонажей */
 export function homeAt(x: number, z: number): CharacterHome | null {

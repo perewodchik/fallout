@@ -3,7 +3,7 @@
 import './env.mjs';
 import { createServer } from 'vite';
 
-export interface Part { kind: 'mesh'; /** в каких зонах видна (бит на зону, см. zoneOf) */ zones: number; min: [number, number, number]; max: [number, number, number]; color: string; geo: string; path: string }
+export interface Part { kind: 'mesh'; /** какой компонент нарисовал: файл:строка */ src: string; /** в каких зонах видна (бит на зону, см. zoneOf) */ zones: number; min: [number, number, number]; max: [number, number, number]; color: string; geo: string; path: string }
 /** Срез стены на высоте пояса: отрезок [x0, z0, x1, z1], номер детали и высота среза. */
 export type Slice = [number, number, number, number, number, number];
 export interface SceneDump { parts: Part[]; slices: Slice[]; shared: any; zoneOf: (x: number) => number }
@@ -16,8 +16,8 @@ export async function dumpScene(): Promise<SceneDump> {
     root: here('../../apps/client/'), configFile: false, logLevel: 'silent',
     server: { middlewareMode: true, hmr: false, watch: null }, appType: 'custom',
     ssr: { noExternal: ['@db/shared', /^@react-three\//], resolve: { conditions: ['module', 'import'] } },
-    resolve: { alias: { 'detect-gpu': here('./stub-detect-gpu.mjs') } },
-    esbuild: { jsx: 'automatic' }, plugins: [],
+    resolve: { alias: { 'detect-gpu': here('./stub-detect-gpu.mjs'), 'react/jsx-dev-runtime': here('./jsx-src.mjs') } },
+    esbuild: { jsx: 'automatic', jsxDev: true }, plugins: [],
   });
   const quiet = console.error, quietW = console.warn, quietL = console.log;
   console.error = console.warn = console.log = () => {};
@@ -63,7 +63,10 @@ export async function dumpScene(): Promise<SceneDump> {
         if (pts.length === 4 && Math.hypot(pts[2] - pts[0], pts[3] - pts[1]) > 0.05) slices.push([pts[0], pts[1], pts[2], pts[3], idx, y]);
       }
     };
+    const srcOf = (o: any) => { for (let p = o; p; p = p.parent) if (p.__src) return p.__src; return ''; };
     const pathOf = (o: any) => { const n: string[] = []; for (let p = o; p && n.length < 6; p = p.parent) if (p.name) n.push(p.name); return n.reverse().join('/'); };
+    /** Сквозь это ходят намеренно (рябь края сна, лучи, голограммы, трава): в коде — userData.passable = true на сетке или группе */
+    const passable = (o: any) => { for (let p = o; p; p = p.parent) if (p.userData?.passable) return true; return false; };
     const hidden = (o: any) => { for (let p = o; p; p = p.parent) if (hiddenByJsx.has(p)) return true; return false; };
     for (const top of roots) top.traverse((o: any) => {
       if (!o.isMesh || hidden(o) || !o.geometry) return;
@@ -74,8 +77,8 @@ export async function dumpScene(): Promise<SceneDump> {
       const add = (mw: any) => {
         box.copy(g.boundingBox).applyMatrix4(mw);
         if (!isFinite(box.min.x)) return;
-        objs.push(o); parts.push({ kind: 'mesh', zones: 0, min: [box.min.x, box.min.y, box.min.z], max: [box.max.x, box.max.y, box.max.z], color, geo: g.type, path: pathOf(o) });
-        if (box.max.y - box.min.y > 0.8 && !/(^|\/)land$/.test(pathOf(o))) slice(g, mw, parts.length - 1); // земля — не стена
+        objs.push(o); parts.push({ kind: 'mesh', zones: 0, src: srcOf(o), min: [box.min.x, box.min.y, box.min.z], max: [box.max.x, box.max.y, box.max.z], color, geo: g.type, path: pathOf(o) });
+        if (box.max.y - box.min.y > 0.8 && !passable(o) && !/(^|\/)land$/.test(pathOf(o))) slice(g, mw, parts.length - 1); // земля — не стена
       };
       if (o.isInstancedMesh) { for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); add(m.premultiply(o.matrixWorld)); } }
       else add(o.matrixWorld);

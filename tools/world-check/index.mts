@@ -13,7 +13,9 @@ const t0 = Date.now();
 const { parts, slices, shared, zoneOf } = await dumpScene();
 // игрок точно бывает у точек E и у людей: от них заливаем, куда можно дойти
 const seeds: [number, number][] = [...shared.INTERACT, ...shared.NPCS, ...(shared.NPCS2 ?? [])].map((p: any) => [p.x, p.z]);
-const reach = reachMap(shared.WORLD.boxes, seeds);
+const E = shared.DREAM?.edge, inDream = shared.inDream ?? (() => false);
+const reach = reachMap(shared.WORLD.boxes, seeds, zoneOf, (x, z) => !E || !inDream(x) || (x > E.x0 && x < E.x1 && z > E.z0 && z < E.z1));
+if (process.env.WC_DEBUG) { const [x, z] = process.env.WC_DEBUG.split(',').map(Number); console.log('достижимо', x, z, reach.near(x, z), 'зона', zoneOf(x), 'площадь', reach.area); for (const s of seeds) if (zoneOf(s[0]) === zoneOf(x)) { const r1 = reachMap(shared.WORLD.boxes, [s], zoneOf); if (r1.near(x, z)) { console.log('  от', s); break; } } }
 const found: Finding[] = [...analyze(parts, slices, shared.WORLD.boxes, shared.terrainAt, reach.near, zoneOf), ...checkData(shared)];
 
 const placeOf = (x: number, z: number) => {

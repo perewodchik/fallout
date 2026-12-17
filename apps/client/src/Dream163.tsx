@@ -114,7 +114,7 @@ function Edge() {
   const mat = useMemo(() => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false, uniforms: { t: { value: 0 } }, vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: 'varying vec2 u; uniform float t; float h(vec2 p){ p = fract(p * vec2(.1031,.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); } void main(){ float n = h(floor(u * vec2(420., 90.)) + floor(t * 14.) * 7.3), b = smoothstep(.4, .5, fract(u.y * 5. - t * .3)) * .25; gl_FragColor = vec4(vec3(.78 + n * .22), (n * .34 + b * .2) * smoothstep(1., .25, u.y)); }' }), []);
   useFrame(({ clock }) => { mat.uniforms.t.value = clock.elapsedTime; }); const e = DREAM.edge, cz = (e.z0 + e.z1) / 2, dz = e.z1 - e.z0, dx = e.x1 - e.x0;
-  return <>{([[e.x0, cz, H, dz], [e.x1, cz, H, dz], [DREAM.cx, e.z1, 0, dx], [DREAM.cx, e.z0, 0, dx]] as const).map(([x, z, r, w], i) => <mesh key={i} position={[x, 4, z]} rotation-y={r} material={mat} raycast={noRay}><planeGeometry args={[w, 8]} /></mesh>)}</>;
+  return <>{([[e.x0, cz, H, dz], [e.x1, cz, H, dz], [DREAM.cx, e.z1, 0, dx], [DREAM.cx, e.z0, 0, dx]] as const).map(([x, z, r, w], i) => <mesh key={i} position={[x, 4, z]} rotation-y={r} material={mat} raycast={noRay} userData={{ passable: true }}><planeGeometry args={[w, 8]} /></mesh>)}</>;
 }
 
 // ——— живое ———

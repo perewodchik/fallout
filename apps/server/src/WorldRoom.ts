@@ -503,7 +503,10 @@ export class WorldRoom extends Room {
     if (e.state === ES.Idle) { e.state = ES.Chase; e.target = p.id; }
     e.stun = Math.max(e.stun, e.def.robot ? 0.05 : 0.12);   // вздрагивает от попадания (машины — почти нет)
     if (e.def.prey) e.fleeT = 6;
-    else if (e.def.flee && e.hp > 0 && e.hp / e.maxHp < e.def.flee) e.fleeT = 4;   // раненый пёс удирает
+    else {
+      e.alert = Math.max(e.alert, 8);   // раненый помнит стрелка: ищет дальше обычного, сирена его уже не держит
+      if (e.def.flee && e.hp > 0 && e.hp / e.maxHp < e.def.flee) e.fleeT = 4;   // раненый пёс удирает
+    }
     // стая и отряд: свои по метке рядом (30 м) просыпаются — олени разбегаются, остальные идут на стрелка
     if (e.tag) for (const o of this.enemies) if (o !== e && o.tag === e.tag && o.state !== ES.Dead && !o.ally && Math.hypot(o.x - e.x, o.z - e.z) < 30) { if (o.def.prey) o.fleeT = 6; else o.alert = Math.max(o.alert, 8); }
     const kill = e.hp <= 0;
@@ -946,8 +949,8 @@ export class WorldRoom extends Room {
       if (e.ally) { this.updateAlly(e); continue; }
       if (e.def.civil) continue;
       if (e.def.id === 'vacuum') { this.updateVacuum(e); continue; }
-      // сирена в полдень: гули на поверхности замирают на 60 с и смотрят вверх
-      if (this.routine.sirenT > 0 && e.def.id === 'ghoul' && levelAt(e.x) === 4) { e.state = ES.Idle; e.target = ''; continue; }
+      // сирена в полдень: гули на поверхности замирают на 60 с и смотрят вверх — пока их не разбудит выстрел или пуля
+      if (this.routine.sirenT > 0 && e.def.id === 'ghoul' && levelAt(e.x) === 4 && e.alert <= 0) { e.state = ES.Idle; e.target = ''; continue; }
       if (e.tag.startsWith('volna_') && this.mission?.towns.volna.dance(e, targets)) continue;   // гули у «Волны» идут на музыку
       if (e.def.beast && updateBeast(this, e, targets)) continue;   // звери: олени убегают, раненые псы удирают
       // цель — ближайший стоящий на ногах: лежачих не добивают (у напарника есть шанс поднять)

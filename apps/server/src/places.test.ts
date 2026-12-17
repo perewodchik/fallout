@@ -163,3 +163,11 @@ test('разговор: через прилавок до жителя можно
   for (const d of DWELLERS) { const it = INTERACT.find(i => i.id === `talk_${d.id}`), k = acrossCounter(d); if (it && k) assert.ok(it.r >= Math.min(k, 3.3) + 0.2, `${d.id}: до места покупателя ${k.toFixed(2)} м, радиус ${it.r}`); }
   assert.ok(INTERACT.find(i => i.id === 'talk_u_zhorik')!.r > 2.7);
 });
+
+test('места: мелочь мест не ставится поверх обстановки домов (интерьер дома обставляет только homes.ts)', async () => {
+  const { PLACE_PROPS, CHARACTER_HOMES } = await import('@db/shared');
+  for (const h of CHARACTER_HOMES) for (const [kind, list] of Object.entries(PLACE_PROPS)) for (const [x, z] of list as [number, number][]) {
+    const near = h.props.find(p => Math.hypot(p.x - x, p.z - z) < 0.9 && (p.y ?? 0) < 1);
+    assert.ok(!near, `${kind} ${x.toFixed(1)},${z.toFixed(1)} стоит в ${near?.model} дома ${h.id}`);
+  }
+});

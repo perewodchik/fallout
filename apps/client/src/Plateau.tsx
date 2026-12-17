@@ -12,7 +12,7 @@ import { Kit, Built, MT, rnd, W, noRay, type MK } from './PlateauKit';
 import { PlateauLife } from './PlateauLife';
 import {
   PLATEAU, PLATEAU_X0, PLATEAU_BOXES, SLUM_SHACKS, PROSPECT_LAMPS, PROSPECT_BEDS, PROSPECT_BENCHES, ALLEY_LAMPS, ALLEY_PLANTS, SLUM_LAMPS, FIRE_BARRELS, CARAVANS, TOLK_STALLS, RAIL_PILLARS, FUTURE_HOUSES, CROWD_LOOPS, ZAVTRA,
-  inPlateau, isBetween, randomLook, type Look,
+  inPlateau, isBetween, randomLook, wallPylons, type Look,
 } from '@db/shared';
 import { net } from './net';
 import { Inst, Sign, type P as InstP } from './Surface';
@@ -58,7 +58,7 @@ function makeWall(k: Kit) {
     k.box('gold', b.x, b.h + 0.15, b.z, X ? len : b.w + 0.4, 0.3, X ? b.d + 0.4 : len);   // золотой карниз
     k.box('cream', b.x, 1.6, b.z, X ? len : b.w + 0.1, 0.4, X ? b.d + 0.1 : len);
     // пилоны с шарами-фонарями через 24 м
-    for (let a = -len / 2 + 6; a < len / 2; a += 24) { const px = b.x + (X ? a : 0), pz = b.z + (X ? 0 : a); k.box('cream', px, b.h / 2 + 0.5, pz, X ? 2 : b.w + 1, b.h + 1, X ? b.d + 1 : 2); k.sphere('lampN', px, b.h + 1.9, pz, 0.6); }
+    for (const p of wallPylons(b)) { k.box('cream', p.x, p.h / 2, p.z, p.w, p.h, p.d); k.sphere('lampN', p.x, b.h + 1.9, p.z, 0.6); }
   }
   // Арка «Завтра»: две бетонные ладони, солнце, перемычка с девизом
   const z = Wl.z1;

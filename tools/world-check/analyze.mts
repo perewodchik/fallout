@@ -23,7 +23,7 @@ function grid<T>(items: T[], rect: (t: T) => [number, number, number, number]) {
 
 const f1 = (v: number) => v.toFixed(1);
 const dims = (p: Part) => [p.max[0] - p.min[0], p.max[1] - p.min[1], p.max[2] - p.min[2]];
-const label = (p: Part) => `${p.geo.replace('Geometry', '')} ${p.color}${p.path ? ' в ' + p.path : ''}`;
+const label = (p: Part) => `${p.geo.replace('Geometry', '')} ${p.color}${p.src ? ' из ' + p.src : p.path ? ' в ' + p.path : ''}`;
 /** Слишком большое (земля, небо, дороги одной сеткой) — в сверке не участвует. */
 const huge = (p: Part) => Math.max(...dims(p)) > 60;
 /** Большие, но тонкие (полы, крыши одной сеткой) — годятся как опора для висящего. */
