@@ -5,7 +5,7 @@ import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { HOUSES, HOUSE_HALF, HILLS, SANDBAGS, halfX, halfZ, KLOD_HOME, CH1_LAST, type House } from '@db/shared';
+import { HOUSES, HOUSE_HALF, HILLS, SANDBAGS, SIGNPOST, DOGHOUSE, halfX, halfZ, KLOD_HOME, CH1_LAST, type House } from '@db/shared';
 import { net } from './net';
 import { meterBox, pbr } from './pbr';
 import { textTexture } from './Level';
@@ -242,7 +242,7 @@ function settlement() {
   for (const z of [87.2, 103.6]) { k.rod('dark', 0.17, [gx, 0, z], [gx, 5.3, z], 8); k.rod('dark', 0.07, [gx, 3.9, z], [gx, 5, z + (z < 95 ? 1.4 : -1.4)]); }
   k.rod('dark', 0.13, [gx, 5.05, 86.6], [gx, 5.05, 104.2], 8); for (const z of [92.6, 98.2]) k.rod('rust', 0.015, [gx, 5, z], [gx, 4.7, z]);
   { const [x, z] = HILLS.brazier; k.put('rust', new THREE.CylinderGeometry(0.33, 0.3, 0.85, 14, 1), x, 0.43, z); k.put('char', new THREE.CylinderGeometry(0.3, 0.3, 0.05, 14), x, 0.86, z); }
-  stall(k, r); waterTower(k); campfire(k, r); playground(k); graves(k, r); klodDen(k, r);
+  stall(k, r); waterTower(k); campfire(k, r); playground(k); graves(k, r); klodDen(k, r); charms(k);
   for (const x of [437, 443]) { k.box('dark', 3.4, 0.35, 0.08, x, 0.17, 84.75); k.box('dark', 3.4, 0.35, 0.08, x, 0.17, 86.05); for (const s of [-1, 1]) k.box('dark', 0.08, 0.35, 1.3, x + s * 1.7, 0.17, 85.4); k.box('soil', 3.3, 0.28, 1.25, x, 0.15, 85.4); }   // грядки
   // гирлянды лампочек через улицу
   for (const [x0, x1] of [[446, 444], [464.8, 465.2], [485, 486]]) k.line([x0, 4.2, 85.6], [x1, 4.2, 104.6], 0.55, 14, p => { k.rod('char', 0.02, p, [p[0], p[1] - 0.1, p[2]], 5); k.put('bulb', new THREE.SphereGeometry(0.055, 8, 6), p[0], p[1] - 0.15, p[2]); });
@@ -251,6 +251,32 @@ function settlement() {
   return k.build();
 }
 
+/** Мелочи, по которым видно, что тут живут: указатель у въезда, банки-сигнализация на проволоке, флюгер-петух, классики на асфальте, будка Дружка */
+function charms(k: Kit) {
+  const [sx, sz] = SIGNPOST.at;
+  k.rod('dark', 0.07, [sx, 0, sz], [sx, 2.75, sz], 8); k.put('rust', new THREE.ConeGeometry(0.1, 0.16, 8), sx, 2.83, sz);
+  SIGNPOST.to.forEach(([, tx, tz], i) => {
+    const a = Math.atan2(-(tz - sz), tx - sx), y = 2.45 - i * 0.34, c = Math.cos(a), n = -Math.sin(a);
+    k.box('planks', 1.5, 0.27, 0.05, sx + c * 0.83, y, sz + n * 0.83, 0, a); k.box('planks', 0.19, 0.19, 0.05, sx + c * 1.58, y, sz + n * 1.58, 0, a, Math.PI / 4);
+  });
+  for (const z of [87.2, 103.6]) { const e = z < 95 ? -0.45 : 0.45; k.line([504.45, 1.45, z], [501.2, 1.2, z + e], 0.18, 7, p => { k.rod('char', 0.006, p, [p[0], p[1] - 0.12, p[2]], 3); k.put('rust', new THREE.CylinderGeometry(0.04, 0.04, 0.11, 8, 1, true), p[0], p[1] - 0.18, p[2]); }); }
+  { const [x, z] = HILLS.tower, y = 8.4;   // флюгер: стрелка с оперением и жестяной петух
+    k.rod('rust', 0.02, [x, y - 0.1, z], [x, y + 0.95, z]); for (const a of [0, Math.PI / 2]) k.box('rust', 0.6, 0.02, 0.02, x, y + 0.3, z, 0, a);
+    k.box('rust', 0.9, 0.025, 0.025, x, y + 0.72, z, 0, 0.6); k.box('rust', 0.22, 0.2, 0.015, x - Math.cos(0.6) * 0.42, y + 0.72, z + Math.sin(0.6) * 0.42, 0, 0.6);
+    const px = x + Math.cos(0.6) * 0.1, pz = z - Math.sin(0.6) * 0.1;
+    k.box('rust', 0.34, 0.2, 0.015, px, y + 0.9, pz, 0, 0.6); k.box('rust', 0.2, 0.28, 0.015, px - Math.cos(0.6) * 0.2, y + 1.0, pz + Math.sin(0.6) * 0.2, 0, 0.6, 0.5);
+    k.box('rust', 0.1, 0.16, 0.015, px + Math.cos(0.6) * 0.16, y + 1.06, pz - Math.sin(0.6) * 0.16, 0, 0.6); k.box('red', 0.05, 0.05, 0.02, px + Math.cos(0.6) * 0.17, y + 1.16, pz - Math.sin(0.6) * 0.17, 0, 0.6); }
+  // классики мелом: 1-1-2-1-2-1 и «солнце» в конце
+  const hop = (x: number, z: number) => { for (const [dx, dz, w, d] of [[0, -0.25, 0.5, 0.03], [0, 0.25, 0.5, 0.03], [-0.25, 0, 0.03, 0.5], [0.25, 0, 0.03, 0.5]] as const) k.box('white', w, 0.008, d, x + dx, 0.012, z + dz); };
+  let hx = 485.2; for (const two of [false, false, true, false, true, false]) { if (two) { hop(hx, 101.55); hop(hx, 102.05); } else hop(hx, 101.8); hx += 0.5; }
+  for (let q = 0; q < 7; q++) { const a = -Math.PI / 2 + q * Math.PI / 6; k.box('white', 0.03, 0.008, 0.36, hx - 0.25 + Math.cos(a) * 0.18 + 0.18, 0.012, 101.8 + Math.sin(a) * 0.3, 0, a); }
+  k.put('concrete', new THREE.IcosahedronGeometry(0.05, 0), 486.3, 0.04, 102.1);
+  { const [x, z] = DOGHOUSE;   // будка: лазом на улицу, миска и цепь
+    k.box('planks', 1.0, 0.8, 0.9, x, 0.4, z); for (const s of [-1, 1]) k.box('roof', 1.12, 0.05, 0.62, x, 0.98, z + s * 0.24, s * 0.72);
+    k.box('gable', 0.98, 0.3, 0.04, x, 0.92, z - 0.45); k.box('char', 0.4, 0.5, 0.02, x, 0.3, z - 0.46);
+    k.put('rust', new THREE.CylinderGeometry(0.14, 0.1, 0.07, 14), x + 0.35, 0.04, z - 0.85); k.line([x - 0.35, 0.5, z - 0.46], [x - 0.6, 0.02, z - 1.2], 0.04, 6);
+  }
+}
 // ——— мешки с песком: ряды внахлёст ———
 function sandbags() {
   const g = new THREE.CapsuleGeometry(0.15, 0.34, 4, 8); g.rotateZ(Math.PI / 2); g.scale(1, 0.72, 1.15);
@@ -370,6 +396,29 @@ function Wind() {
 }
 
 /** Надписи краской на стенах и вывески */
+/** Надписи на стрелках указателя — с обеих сторон доски */
+function Boards() {
+  const list = useMemo(() => { const [sx, sz] = SIGNPOST.at; return SIGNPOST.to.map(([t, tx, tz], i) => {
+    const a = Math.atan2(-(tz - sz), tx - sx), map = textTexture([t], 1024, 180, { font: '700 110px Oswald, Bahnschrift, Arial Narrow, sans-serif', color: PAL.cream });
+    return { map, a, x: sx + Math.cos(a) * 0.8, z: sz - Math.sin(a) * 0.8, y: 2.45 - i * 0.34 };
+  }); }, []);
+  return <>{list.map(({ map, a, x, z, y }, i) => [1, -1].map(f => <mesh key={`${i}${f}`} position={[x + Math.sin(a) * 0.028 * f, y, z + Math.cos(a) * 0.028 * f]} rotation-y={f > 0 ? a : a + Math.PI} raycast={noRay}><planeGeometry args={[1.36, 0.24]} /><meshStandardMaterial map={map} transparent roughness={1} polygonOffset polygonOffsetFactor={-3} /></mesh>))}</>;
+}
+/** Выгоревшее солнце и название посёлка на баке водонапорной башни, лицом к улице */
+function TankSun() {
+  const map = useMemo(() => {
+    const c = document.createElement('canvas'); c.width = 1024; c.height = 512; const g = c.getContext('2d')!, r = rng(7);
+    g.fillStyle = PAL.mustard; g.globalAlpha = 0.85; g.beginPath(); g.arc(512, 200, 105, 0, 7); g.fill();
+    for (let q = 0; q < 14; q++) { const a = q / 14 * Math.PI * 2; g.beginPath(); g.moveTo(512 + Math.cos(a - 0.1) * 125, 200 + Math.sin(a - 0.1) * 125); g.lineTo(512 + Math.cos(a) * 185, 200 + Math.sin(a) * 185); g.lineTo(512 + Math.cos(a + 0.1) * 125, 200 + Math.sin(a + 0.1) * 125); g.fill(); }
+    g.fillStyle = PAL.cream; g.font = '700 84px Oswald, Bahnschrift, Arial Narrow, sans-serif'; g.textAlign = 'center'; g.fillText('СОЛНЕЧНЫЕ ХОЛМЫ', 512, 470, 940);
+    g.globalCompositeOperation = 'destination-out'; g.globalAlpha = 1;   // краска облезла: царапины и проплешины
+    for (let q = 0; q < 60; q++) { g.lineWidth = 2 + r() * 6; g.beginPath(); const x = r() * 1024, y = r() * 512; g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 90, y + r() * 30); g.stroke(); }
+    for (let q = 0; q < 25; q++) { g.beginPath(); g.arc(r() * 1024, r() * 512, 4 + r() * 18, 0, 7); g.fill(); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  }, []);
+  const [x, z] = HILLS.tower;
+  return <mesh position={[x, 6.3, z]} raycast={noRay}><cylinderGeometry args={[1.47, 1.515, 2, 24, 1, true, -1, 2]} /><meshStandardMaterial map={map} transparent roughness={1} polygonOffset polygonOffsetFactor={-3} /></mesh>;
+}
 function Words() {
   const L = useMemo(() => {
     const paint = (t: string[], w: number, h: number, color: string) => textTexture(t, w, h, { font: '700 120px Oswald, Bahnschrift, Arial Narrow, sans-serif', small: '600 60px Roboto Condensed, Segoe UI, sans-serif', color });
@@ -382,6 +431,7 @@ function Words() {
     {L.map(([map, x, y, z, ry, w], i) => { const im = map.image as HTMLCanvasElement; return <mesh key={i} position={[x, y, z]} rotation-y={ry}><planeGeometry args={[w, w * im.height / im.width]} /><meshStandardMaterial map={map} transparent roughness={1} polygonOffset polygonOffsetFactor={-3} /></mesh>; })}
     <Sign text="СОЛНЕЧНЫЕ ХОЛМЫ" sub="живых: 11 · без налётов: 3 дня" pos={[HILLS.gate[0] + 0.16, 4.1, 95.4]} rot={Math.PI / 2} w={6.4} color="#1b3a73" bg="#e2d6b4" />
     <Sign text="ЛАВКА ТОСИ" sub="меняю всё, кроме мнения" pos={[460, 2.2, 87.75]} w={2.2} />
+    <Boards /><TankSun />
     <Sign text="ПОМНИМ" pos={[440, 1.5, 110.4]} rot={Math.PI} w={1.5} color="#2a1a0a" bg="#cdbf9a" />
     {[439.5, 440.5].map(x => <mesh key={x} position={[x, 0.75, 110.45]} material={mats.dark()}><boxGeometry args={[0.07, 1.5, 0.05]} /></mesh>)}
   </>);
