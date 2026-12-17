@@ -1,0 +1,99 @@
+// Часть Б проверки мира: строим сцену клиента без браузера и сверяем то, что видно, с тем, во что упираешься.
+// Запуск: npm run check:world (вызывается из tools/world-check/index.mts).
+import './env.mjs';
+import { createServer } from 'vite';
+
+export interface Part { kind: 'mesh'; /** в каких зонах видна (бит на зону, см. zoneOf) */ zones: number; min: [number, number, number]; max: [number, number, number]; color: string; geo: string; path: string }
+/** Срез стены на высоте пояса: отрезок [x0, z0, x1, z1], номер детали и высота среза. */
+export type Slice = [number, number, number, number, number, number];
+export interface SceneDump { parts: Part[]; slices: Slice[]; shared: any; zoneOf: (x: number) => number }
+
+const here = (p: string) => new URL(p, import.meta.url).pathname;
+
+/** Собирает сцену &lt;Level/> и возвращает рамки (AABB) всех видимых сеток в мировых координатах. */
+export async function dumpScene(): Promise<SceneDump> {
+  const vite = await createServer({
+    root: here('../../apps/client/'), configFile: false, logLevel: 'silent',
+    server: { middlewareMode: true, hmr: false, watch: null }, appType: 'custom',
+    ssr: { noExternal: ['@db/shared', /^@react-three\//], resolve: { conditions: ['module', 'import'] } },
+    resolve: { alias: { 'detect-gpu': here('./stub-detect-gpu.mjs') } },
+    esbuild: { jsx: 'automatic' }, plugins: [],
+  });
+  const quiet = console.error, quietW = console.warn, quietL = console.log;
+  console.error = console.warn = console.log = () => {};
+  try {
+    const R = await vite.ssrLoadModule('@react-three/test-renderer');
+    const React = await import('react');
+    const THREE = await import('three');
+    const { Level } = await vite.ssrLoadModule('/src/Level.tsx');
+    const shared = await vite.ssrLoadModule('@db/shared');
+    const { net } = await vite.ssrLoadModule('/src/net.ts');
+    const r = await R.default.create(React.createElement(Level));
+    const root = r.scene.instance;
+    // Что спрятано самой разметкой (а не тем, где стоит игрок), запоминаем до первого кадра.
+    const hiddenByJsx = new Set<any>(); root.traverse((o: any) => { if (o.visible === false) hiddenByJsx.add(o); });
+    // Плато «Завтра» строится лениво, когда игрок подходит: собираем его отдельно, «стоя на плато».
+    const { Plateau } = await vite.ssrLoadModule('/src/Plateau.tsx');
+    net.me.x = 2400; net.me.z = 0;
+    const rp = await R.default.create(React.createElement(Plateau));
+    await R.default.act(async () => { await rp.advanceFrames(1, 0.016); });
+    await R.default.act(async () => { await rp.advanceFrames(1, 0.016); });
+    const roots = [root, rp.scene.instance];
+    for (const x of roots) x.updateMatrixWorld(true);
+    const parts: Part[] = [], objs: any[] = [];
+    const box = new THREE.Box3(), m = new THREE.Matrix4();
+    const slices: Slice[] = [];
+    const terrainAt = shared.terrainAt as (x: number, z: number) => number;
+    const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3();
+    /** Режем крутые треугольники плоскостью «земля + 0.9 м»: так получаем, где у сетки стоят стены. */
+    const slice = (g: any, mw: any, idx: number) => {
+      const pos = g.attributes.position, ix = g.index; if (!pos) return;
+      const n = ix ? ix.count : pos.count;
+      for (let t = 0; t + 2 < n; t += 3) {
+        const i0 = ix ? ix.getX(t) : t, i1 = ix ? ix.getX(t + 1) : t + 1, i2 = ix ? ix.getX(t + 2) : t + 2;
+        va.fromBufferAttribute(pos, i0).applyMatrix4(mw); vb.fromBufferAttribute(pos, i1).applyMatrix4(mw); vc.fromBufferAttribute(pos, i2).applyMatrix4(mw);
+        const ux = vb.x - va.x, uy = vb.y - va.y, uz = vb.z - va.z, wx = vc.x - va.x, wy = vc.y - va.y, wz = vc.z - va.z;
+        const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx, len = Math.hypot(nx, ny, nz);
+        if (len < 1e-9 || Math.abs(ny) / len > 0.5) continue;
+        // сама земля (склоны, обрывы) — не стена: все три вершины лежат на рельефе
+        if (Math.abs(va.y - terrainAt(va.x, va.z)) < 0.25 && Math.abs(vb.y - terrainAt(vb.x, vb.z)) < 0.25 && Math.abs(vc.y - terrainAt(vc.x, vc.z)) < 0.25) continue;
+        const cx = (va.x + vb.x + vc.x) / 3, cz = (va.z + vb.z + vc.z) / 3, y = terrainAt(cx, cz) + 0.9;
+        const P = [va, vb, vc], pts: number[] = [];
+        for (let k = 0; k < 3; k++) { const a = P[k], b = P[(k + 1) % 3]; if ((a.y - y) * (b.y - y) < 0) { const f = (y - a.y) / (b.y - a.y); pts.push(a.x + (b.x - a.x) * f, a.z + (b.z - a.z) * f); } }
+        if (pts.length === 4 && Math.hypot(pts[2] - pts[0], pts[3] - pts[1]) > 0.05) slices.push([pts[0], pts[1], pts[2], pts[3], idx, y]);
+      }
+    };
+    const pathOf = (o: any) => { const n: string[] = []; for (let p = o; p && n.length < 6; p = p.parent) if (p.name) n.push(p.name); return n.reverse().join('/'); };
+    const hidden = (o: any) => { for (let p = o; p; p = p.parent) if (hiddenByJsx.has(p)) return true; return false; };
+    for (const top of roots) top.traverse((o: any) => {
+      if (!o.isMesh || hidden(o) || !o.geometry) return;
+      const mat = Array.isArray(o.material) ? o.material[0] : o.material;
+      if (!mat || mat.visible === false || (mat.transparent && mat.opacity < 0.35) || mat.colorWrite === false) return;
+      const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); if (!g.boundingBox || !isFinite(g.boundingBox.min.x)) return;
+      const color = mat.color ? '#' + mat.color.getHexString() : '';
+      const add = (mw: any) => {
+        box.copy(g.boundingBox).applyMatrix4(mw);
+        if (!isFinite(box.min.x)) return;
+        objs.push(o); parts.push({ kind: 'mesh', zones: 0, min: [box.min.x, box.min.y, box.min.z], max: [box.max.x, box.max.y, box.max.z], color, geo: g.type, path: pathOf(o) });
+        if (box.max.y - box.min.y > 0.8 && !/(^|\/)land$/.test(pathOf(o))) slice(g, mw, parts.length - 1); // земля — не стена
+      };
+      if (o.isInstancedMesh) { for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); add(m.premultiply(o.matrixWorld)); } }
+      else add(o.matrixWorld);
+    });
+    // Зона — этаж мира (levelAt) плюс «на плато или нет»: игра прячет целые ветви сцены по тому, где стоит игрок.
+    // Ставим игрока по разу в каждую зону, крутим кадр и запоминаем, какие детали видны.
+    const zoneOf = (x: number) => shared.levelAt(x) * 2 + (shared.inPlateau(x) ? 1 : 0);
+    const reps = new Map<number, [number, number]>();
+    for (const p of [...shared.INTERACT, ...shared.NPCS]) if (!reps.has(zoneOf(p.x))) reps.set(zoneOf(p.x), [p.x, p.z]);
+    // смотрим только верхние группы (уровень, плато): ниже прячут по расстоянию до игрока, это не про зону
+    const shown = (o: any) => { const chain: any[] = []; for (let q = o; q; q = q.parent) chain.unshift(q); return chain.slice(0, 4).every(q => q.visible !== false); };
+    for (const [z, [x, zz]] of reps) {
+      net.me.x = x; net.me.z = zz;
+      await R.default.act(async () => { await r.advanceFrames(1, 0.016); await rp.advanceFrames(1, 0.016); });
+      objs.forEach((o, i) => { if (shown(o)) parts[i].zones |= 1 << z; });
+    }
+    return { parts, slices, shared, zoneOf };
+  } finally {
+    console.error = quiet; console.warn = quietW; console.log = quietL;
+  }
+}

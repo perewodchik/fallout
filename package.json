@@ -2,7 +2,10 @@
   "name": "dust-buddies",
   "private": true,
   "type": "module",
-  "workspaces": ["packages/*", "apps/*"],
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
   "scripts": {
     "dev": "npm run dev -w @db/server & npm run dev -w @db/client",
     "build": "npm run build -w @db/client",
@@ -11,6 +14,8 @@
     "voice": "tsx apps/server/tools/voice-script.mts",
     "klod:login": "tsx apps/server/tools/klod-login.mjs",
     "stand": "node tools/stand.mjs",
-    "test": "npm test -w @db/shared && npm test -w @db/server"
+    "test": "npm test -w @db/shared && npm test -w @db/server",
+    "check:world": "tsx tools/world-check/index.mts",
+    "lint:style": "node tools/lint-style.mjs"
   }
 }

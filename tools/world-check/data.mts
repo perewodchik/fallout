@@ -1,0 +1,54 @@
+// Часть А проверки мира: только данные из @db/shared, без картинки. Точки E, люди и метки заданий:
+// не внутри ли стены, есть ли рядом где встать, и можно ли оттуда выйти на простор (а не замурованы в кармане).
+import type { Finding, Box } from './analyze.mts';
+
+const R = 0.35;
+const solid = (b: Box) => b.kind !== 'door' && !b.slab && (b.y ?? 0) < 1.7 && b.h > 0.3;
+const hits = (x: number, z: number, b: Box, pad: number) => Math.abs(x - b.x) < b.w / 2 + pad && Math.abs(z - b.z) < b.d / 2 + pad;
+
+export function checkData(shared: any): Finding[] {
+  const out: Finding[] = [];
+  const boxes: Box[] = shared.WORLD.boxes.filter(solid);
+  // сетка коробок по 8 м для быстрых запросов
+  const G = new Map<string, Box[]>(), C = 8;
+  for (const b of boxes) for (let i = Math.floor((b.x - b.w / 2) / C); i <= Math.floor((b.x + b.w / 2) / C); i++) for (let j = Math.floor((b.z - b.d / 2) / C); j <= Math.floor((b.z + b.d / 2) / C); j++) { const k = i + ',' + j; (G.get(k) ?? G.set(k, []).get(k)!).push(b); }
+  const near = (x: number, z: number) => G.get(Math.floor(x / C) + ',' + Math.floor(z / C)) ?? [];
+  const blocked = (x: number, z: number, pad = R) => near(x, z).some(b => hits(x, z, b, pad));
+  /** Где встать в радиусе r от точки (16 направлений, три кольца) */
+  const standAt = (x: number, z: number, r: number): [number, number] | null => {
+    if (!blocked(x, z)) return [x, z];
+    for (const k of [0.5, 0.75, 1]) for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, px = x + Math.cos(a) * r * k, pz = z + Math.sin(a) * r * k; if (!blocked(px, pz)) return [px, pz]; }
+    return null;
+  };
+  /** Выход на простор: обход в ширину по сетке 0.5 м до 25 м от точки. Двери считаем открытыми. */
+  const escapes = (x: number, z: number) => {
+    const S = 0.5, N = 50, seen = new Set<number>(), q: number[] = [0, 0]; seen.add(0);
+    while (q.length) {
+      const j = q.pop()!, i = q.pop()!;
+      if (Math.abs(i) >= N || Math.abs(j) >= N) return true;
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const a = i + di, c = j + dj, k = a * 1000 + c; if (seen.has(k)) continue; seen.add(k);
+        if (!blocked(x + a * S, z + c * S, R - 0.05)) q.push(a, c);
+      }
+      if (seen.size > 40000) return true;
+    }
+    return false;
+  };
+  const check = (kind: string, id: string, name: string, x: number, z: number, r: number) => {
+    const s = standAt(x, z, Math.max(r * 0.9, 0.6));
+    if (!s) { out.push({ check: 'не подойти', x, z, y: 0, size: '', what: `${kind} «${name}» (${id}): в радиусе ${r.toFixed(1)} м негде встать`, score: 10 }); return; }
+    if (x < 1600 && !escapes(s[0], s[1])) out.push({ check: 'замуровано', x, z, y: 0, size: '', what: `${kind} «${name}» (${id}): до него не дойти, вокруг стены без проходов`, score: 8 });
+  };
+  for (const it of shared.INTERACT) check('точка E', it.id, it.name, it.x, it.z, it.r);
+  for (const n of [...shared.NPCS, ...(shared.NPCS2 ?? [])]) {
+    if (near(n.x, n.z).some((b: Box) => b.kind !== 'cage' && hits(n.x, n.z, b, 0.1)) && !(n.sit)) out.push({ check: 'в стене', x: n.x, z: n.z, y: 0, size: '', what: `житель «${n.name}» (${n.id}) стоит внутри коробки столкновений`, score: 9 });
+  }
+  // метки заданий: собираем со всеми флагами выключенными и включёнными — сколько удастся
+  const pts = new Map<string, [number, number, string]>();
+  for (const all of [false, true]) {
+    const flags = new Proxy({}, { get: () => all });
+    try { for (const sq of shared.sideQuests({ flags })) for (const [x, z] of sq.at) pts.set(`${x},${z}`, [x, z, `${sq.title}: ${sq.goal}`]); } catch { /* задание требует данных, которых нет без сервера */ }
+  }
+  for (const [x, z, what] of pts.values()) if (!standAt(x, z, 3)) out.push({ check: 'метка в стене', x, z, y: 0, size: '', what: `метка задания «${what}»: в 3 м негде встать`, score: 9 });
+  return out;
+}
