@@ -159,28 +159,93 @@ function Pile({ b }: { b: Box }) {
 }
 
 // ——— дирижабль «Буревестник»: сдувшаяся оболочка на боку, рёбра каркаса, название ———
-function Envelope({ b }: { b: Box }) {
-  const name = useMemo(() => {
-    const c = document.createElement('canvas'); c.width = 2048; c.height = 256; const g = c.getContext('2d')!;
-    g.fillStyle = '#8a2a1e'; g.font = '700 180px Oswald, Bahnschrift, Arial Narrow, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('БУРЕВЕСТНИК', 1024, 132);
-    g.globalCompositeOperation = 'destination-out'; const r = rng(5); for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(0,0,0,${0.3 + r() * 0.7})`; g.fillRect(r() * 2048, r() * 256, 4 + r() * 30, 3 + r() * 14); }
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-  }, []);
-  const ribs = useMemo(() => Array.from({ length: 9 }, (_, i) => -b.w / 2 + 2 + i * (b.w - 4) / 8), [b]);
+/** Гондола «Буревестника» (постройка z_gondola в places.ts): стены рисуются как у построек, здесь — то, что делает её гондолой:
+ *  скруглённый нос с остеклением, полоса окон по бортам, поручни на крыше, оборванные тросы подвески */
+function GondolaShell() {
+  const g = HUTS.find(h => h.id === 'z_gondola'); if (!g) return null;
+  const x1 = g.x + g.w / 2, x0 = g.x - g.w / 2, R = g.d / 2;
   return (
-    <group position={[b.x, 0, b.z]}>
-      {/* оболочка: вытянутый эллипсоид, просевший к земле, рваный край у хвоста */}
-      <mesh position-y={b.h * 0.42} scale={[b.w / 2, b.h * 0.55, b.d / 2]} material={ENVELOPE} castShadow receiveShadow><sphereGeometry args={[1, 40, 20, 0, Math.PI * 2, 0, Math.PI * 0.62]} /></mesh>
-      {ribs.map((x, i) => { const k = Math.sqrt(Math.max(0, 1 - (x / (b.w / 2)) ** 2)); return k > 0.15 && (
-        <mesh key={i} position={[x, b.h * 0.42, 0]} rotation-y={Math.PI / 2} scale={[b.d / 2 * k, b.h * 0.55 * k, 1]} material={MAT.rust()} castShadow><torusGeometry args={[1, 0.035, 6, 32, Math.PI * 1.25]} /></mesh>); })}
-      <mesh position={[0, b.h * 0.62, b.d / 2 - 0.15]} rotation-x={-0.35}><planeGeometry args={[b.w * 0.62, b.w * 0.62 / 8]} /><meshStandardMaterial map={name} transparent roughness={0.95} /></mesh>
-      {/* хвостовое оперение торчит из песка */}
-      <mesh position={[-b.w / 2 - 1.2, 2.6, 0.8]} rotation={[0.4, 0, 0.5]} material={CANVAS} castShadow><boxGeometry args={[4, 3.4, 0.12]} /></mesh>
-      <mesh position={[-b.w / 2 - 0.6, 1.2, -2]} rotation={[-0.2, 0.3, -0.3]} material={CANVAS} castShadow><boxGeometry args={[3.4, 0.12, 2.6]} /></mesh>
-      {/* мачта с обрывком троса */}
-      <mesh position={[b.w / 2 + 3, 4, 6]} material={MAT.rust()} castShadow><cylinderGeometry args={[0.12, 0.18, 8, 8]} /></mesh>
-      <mesh position={[b.w / 2 + 1.5, 6.2, 3]} rotation-x={0.7} material={BARS}><cylinderGeometry args={[0.03, 0.03, 7]} /></mesh>
+    <group position={[0, 0, g.z]}>
+      <mesh position={[x1, g.h / 2, 0]} material={MAT.plate()} castShadow receiveShadow><cylinderGeometry args={[R + 0.15, R + 0.15, g.h, 20, 1, false, 0, Math.PI]} /></mesh>
+      <mesh position={[x1, g.h + 0.05, 0]} material={MAT.plate()} castShadow><cylinderGeometry args={[R + 0.15, R + 0.15, 0.1, 20, 1, false, 0, Math.PI]} /></mesh>
+      <mesh position={[x1, 1.95, 0]} material={GLASS_DARK}><cylinderGeometry args={[R + 0.17, R + 0.17, 0.75, 20, 1, true, 0.12, Math.PI - 0.24]} /></mesh>
+      {Array.from({ length: 6 }, (_, k) => { const a = 0.12 + (k + 0.5) * (Math.PI - 0.24) / 6 - Math.PI / 2; return <mesh key={k} position={[x1 + Math.cos(a) * (R + 0.19), 1.95, Math.sin(a) * (R + 0.19)]} material={BARS}><boxGeometry args={[0.06, 0.8, 0.06]} /></mesh>; })}
+      <mesh position={[x0 - 0.7, g.h * 0.45, 0]} rotation-z={Math.PI / 2} material={MAT.plate()} castShadow><cylinderGeometry args={[R * 0.5, R * 0.9, 1.4, 14]} /></mesh>
+      {[-1, 1].map(s => <group key={s}>
+        {/* полоса окон по борту; со стороны двери — два куска по бокам проёма */}
+        {((g.door === 's') === (s > 0) ? [[x0 + 1, g.x - 1.2], [g.x + 1.2, x1 - 0.6]] : [[x0 + 1, x1 - 0.6]]).map(([a, c], k) => <group key={k}>
+          <mesh position={[(a + c) / 2, 1.95, s * (R + 0.17)]} material={GLASS_DARK}><boxGeometry args={[c - a, 0.6, 0.04]} /></mesh>
+          {Array.from({ length: Math.max(2, Math.round((c - a) / 1.3) + 1) }, (_, q, n = Math.max(2, Math.round((c - a) / 1.3) + 1)) => <mesh key={q} position={[a + q * (c - a) / (n - 1), 1.95, s * (R + 0.2)]} material={BARS}><boxGeometry args={[0.07, 0.7, 0.05]} /></mesh>)}
+        </group>)}
+        <mesh position={[g.x, g.h + 0.55, s * (R - 0.15)]} material={BARS}><boxGeometry args={[g.w - 1, 0.05, 0.05]} /></mesh>
+        {[-0.4, 0, 0.4].map(k => <mesh key={`r${k}`} position={[g.x + k * g.w, g.h + 0.3, s * (R - 0.15)]} material={BARS}><boxGeometry args={[0.05, 0.5, 0.05]} /></mesh>)}
+      </group>)}
+      {[-3, 0.5, 3.5].map((dx, k) => <Strut key={k} a={new THREE.Vector3(g.x + dx, g.h + 0.1, (k - 1) * 0.8)} b={new THREE.Vector3(g.x + dx - 1.2 + k * 0.5, g.h + 1.6 + k * 0.4, -1.4 - k * 0.6)} r={0.025} m={BARS} />)}
     </group>
+  );
+}
+const GLASS_DARK = std({ color: '#1d2a2e', metalness: 0.6, roughness: 0.25 });
+/** Брус между двумя точками (для каркаса) */
+function Strut({ a, b, r, m }: { a: THREE.Vector3; b: THREE.Vector3; r: number; m: THREE.Material }) {
+  const len = a.distanceTo(b), mid = a.clone().add(b).multiplyScalar(0.5), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+  return <mesh position={mid} quaternion={q} material={m} castShadow><cylinderGeometry args={[r, r, len, 6]} /></mesh>;
+}
+/** Обшивка дирижабля: полотнища вдоль корпуса, кольцевые швы, потёки и заплаты; имя идёт вдоль борта */
+function envelopeSkin() {
+  const W = 2048, Hh = 1024, c = document.createElement('canvas'); c.width = W; c.height = Hh; const g = c.getContext('2d')!, r = rng(11);
+  g.fillStyle = '#c4bba3'; g.fillRect(0, 0, W, Hh);
+  for (let i = 0; i < 16; i++) { g.fillStyle = `rgba(${90 + r() * 40},${80 + r() * 30},${60 + r() * 20},${0.05 + r() * 0.06})`; g.fillRect(i * W / 16, 0, W / 16, Hh); }   // полотнища чуть разного тона
+  g.strokeStyle = 'rgba(70,60,45,0.55)'; g.lineWidth = 3; for (let i = 0; i <= 16; i++) { g.beginPath(); g.moveTo(i * W / 16, 0); g.lineTo(i * W / 16, Hh); g.stroke(); }
+  g.strokeStyle = 'rgba(70,60,45,0.35)'; g.lineWidth = 2; for (let j = 1; j < 12; j++) { g.beginPath(); g.moveTo(0, j * Hh / 12); g.lineTo(W, j * Hh / 12); g.stroke(); }
+  for (let i = 0; i < 90; i++) { const x = r() * W, y = r() * Hh, l = 30 + r() * 160; const gr = g.createLinearGradient(x, y, x + l * 0.4, y); gr.addColorStop(0, 'rgba(80,58,36,0.28)'); gr.addColorStop(1, 'rgba(80,58,36,0)'); g.fillStyle = gr; g.fillRect(x, y, l * 0.4, 6 + r() * 10); }   // потёки ржавчины от тросов
+  for (let i = 0; i < 14; i++) { g.fillStyle = r() > 0.5 ? '#a99f86' : '#d2c9b2'; const x = r() * W, y = r() * Hh, w = 40 + r() * 80, h = 30 + r() * 60; g.fillRect(x, y, w, h); g.strokeStyle = 'rgba(60,50,40,0.6)'; g.setLineDash([6, 6]); g.strokeRect(x, y, w, h); g.setLineDash([]); }   // заплаты на суровой нитке
+  for (const [u, a] of [[0.25, -1], [0.75, 1]]) { g.save(); g.translate(W * u, Hh * 0.46); g.rotate(a * Math.PI / 2); g.fillStyle = '#8a2a1e'; g.font = '700 150px Oswald, Bahnschrift, Arial Narrow, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.scale(1, 0.62); g.fillText('БУРЕВЕСТНИК', 0, 0); g.restore(); }   // имя на обоих бортах
+  g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(0,0,0,${0.08 + r() * 0.2})`; g.fillRect(r() * W, r() * Hh, 3 + r() * 22, 2 + r() * 10); }
+  g.globalCompositeOperation = 'destination-over'; g.fillStyle = '#b8ae95'; g.fillRect(0, 0, W, Hh);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+/** Упавший дирижабль «Буревестник»: корпус лёг брюхом и ушёл в песок, хвост порван до каркаса,
+ *  мотор с винтом отлетел; гондола оторвалась и лежит рядом (GondolaShell). Коробки столкновений — places.ts (hull) */
+function Envelope({ b }: { b: Box }) {
+  const A = 20, Ry = 3.5, Rz = 4.5, cy = 2.8, TH = 0.8 * Math.PI, cut = Math.cos(TH) * A;
+  const skin = useMemo(() => std({ map: envelopeSkin(), roughness: 0.95, side: THREE.DoubleSide }), []);
+  const geo = useMemo(() => new THREE.SphereGeometry(1, 56, 28, 0, Math.PI * 2, 0, TH).rotateZ(-Math.PI / 2), []);
+  const sec = (x: number) => Math.sqrt(Math.max(0, 1 - (x / A) ** 2));
+  const ribs = useMemo(() => Array.from({ length: 10 }, (_, i) => cut + 1.6 + i * (A - 2.5 - cut - 1.6) / 9), [A, cut]);
+  // каркас хвоста: кольца и стрингеры сходятся к острию
+  const tail = useMemo(() => {
+    const rings = [cut, (cut - A) / 2], out: [THREE.Vector3, THREE.Vector3][] = [], tip = new THREE.Vector3(-A + 0.4, cy - 0.6, 0.3);
+    for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; if (Math.sin(a) < -0.55) continue; const p = new THREE.Vector3(cut, cy + Math.cos(a) * Ry * sec(cut), Math.sin(a) * Rz * sec(cut)); if (k % 3 !== 1) out.push([p, tip.clone().add(new THREE.Vector3(0, 0, Math.sin(a) * 0.4))]); }
+    return { rings, struts: out };
+  }, [A, cut, cy, Ry, Rz]);
+  const strips = useMemo(() => { const r = rng(7); return Array.from({ length: 7 }, () => { const a = (r() - 0.2) * 2.4; return [cut - 0.2, cy + Math.cos(a) * Ry * sec(cut) * 0.98, Math.sin(a) * Rz * sec(cut) * 0.98, a, 1.4 + r() * 2.4, 0.6 + r() * 0.8] as const; }); }, [cut, cy, Ry, Rz]);
+  return (
+    <>
+    <GondolaShell />
+    <group position={[b.x, 0, b.z]}>
+      {/* оболочка: вытянутый эллипсоид, нижняя треть в песке */}
+      <mesh position-y={cy} scale={[A, Ry, Rz]} geometry={geo} material={skin} castShadow receiveShadow />
+      {ribs.map((x, i) => { const k = sec(x); return k > 0.2 && (
+        <mesh key={i} position={[x, cy, 0]} rotation-y={Math.PI / 2} scale={[Rz * k * 1.012, Ry * k * 1.012, 1]} material={MAT.rust()} castShadow><torusGeometry args={[1, 0.05, 6, 40, Math.PI * 1.3]} /></mesh>); })}
+      {/* рваный край и каркас хвоста */}
+      {tail.rings.map((x, i) => <mesh key={`r${i}`} position={[x, cy, 0]} rotation={[0, Math.PI / 2, 0]} scale={[Rz * sec(x), Ry * sec(x), 1]} material={BARS} castShadow><torusGeometry args={[1, 0.06, 6, 40, Math.PI * 1.35]} /></mesh>)}
+      {tail.struts.map(([a, c], i) => <Strut key={`s${i}`} a={a} b={c} r={0.07} m={BARS} />)}
+      {strips.map(([x, y, z, a, l, w], i) => <mesh key={`t${i}`} position={[x - l / 2 + 0.2, y - 0.3, z]} rotation={[a, 0, 0.35 + (i % 3) * 0.2]} material={CANVAS} castShadow><planeGeometry args={[l, w]} /></mesh>)}
+      {/* хвостовое оперение: верхний киль ещё на каркасе, нижний сломан и воткнулся в песок */}
+      <mesh position={[-A + 1.6, cy + 1.9, 0.6]} rotation={[0.25, 0, 0.12]} material={CANVAS} castShadow><boxGeometry args={[3.6, 2.8, 0.1]} /></mesh>
+      <Strut a={new THREE.Vector3(-A + 0.2, cy + 0.6, 0.5)} b={new THREE.Vector3(-A + 3.2, cy + 3.2, 0.9)} r={0.06} m={BARS} />
+      <mesh position={[-A - 0.8, 0.7, -2.4]} rotation={[-0.15, 0.5, -0.55]} material={CANVAS} castShadow><boxGeometry args={[3.2, 0.1, 2.2]} /></mesh>
+      {/* мотор с винтом отлетел и лежит в песке */}
+      <group position={[A * 0.55, 0.55, Rz + 4.2]} rotation={[0.2, 0.9, 0.3]}>
+        <mesh material={MAT.rust()} castShadow><cylinderGeometry args={[0.45, 0.55, 1.6, 10]} /></mesh>
+        <mesh position-y={0.95} material={BARS}><cylinderGeometry args={[0.1, 0.1, 0.3, 8]} /></mesh>
+        {[0, 1].map(k => <mesh key={k} position-y={1.05} rotation={[0, k * Math.PI, 0.15]} material={MAT.planks()} castShadow><boxGeometry args={[0.18, 0.06, 2.4]} /></mesh>)}
+      </group>
+      {/* мачта с обрывком троса */}
+      <mesh position={[A + 3, 4, 6]} material={MAT.rust()} castShadow><cylinderGeometry args={[0.12, 0.18, 8, 8]} /></mesh>
+      <Strut a={new THREE.Vector3(A + 3, 7.6, 6)} b={new THREE.Vector3(A - 1.5, cy + Ry * 0.8, 1.5)} r={0.03} m={BARS} />
+    </group>
+    </>
   );
 }
 
@@ -440,7 +505,7 @@ function Recorder() {
   const k = kit(), reels = useRef<THREE.Group>(null!); useFrame((_, dt) => { if (reels.current) for (const r of reels.current.children) r.rotation.y += dt * 0.6; });
   return <>
     <mesh position-y={0.055} material={k.body} castShadow><boxGeometry args={[0.36, 0.11, 0.25]} /></mesh>
-    <mesh position-y={0.1105} rotation-x={-Math.PI / 2} material={k.face}><planeGeometry args={[0.345, 0.237]} /></mesh>
+    <mesh position-y={0.113} rotation-x={-Math.PI / 2} material={k.face}><planeGeometry args={[0.345, 0.237]} /></mesh>
     <group ref={reels}>{[-0.082, 0.082].map(x => <group key={x} position={[x, 0.122, -0.035]}><mesh material={k.rim}><cylinderGeometry args={[0.072, 0.072, 0.014, 28]} /></mesh><mesh position-y={0.0075} rotation-x={-Math.PI / 2} material={k.reel}><circleGeometry args={[0.07, 28]} /></mesh></group>)}</group>
     <mesh position={[0, 0.1, 0.145]} material={k.rim}><boxGeometry args={[0.2, 0.018, 0.02]} /></mesh>{[-0.1, 0.1].map(x => <mesh key={x} position={[x, 0.1, 0.135]} material={k.rim}><boxGeometry args={[0.015, 0.018, 0.03]} /></mesh>)}
     <mesh position={[0.155, 0.117, 0.095]} material={k.lamp}><sphereGeometry args={[0.008, 10, 8]} /></mesh>

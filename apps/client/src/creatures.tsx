@@ -28,6 +28,35 @@ const CLIPS = {
 };
 type ClipKey = keyof typeof CLIPS;
 
+/** Износ машин «Купол-Строя»: у плоско окрашенных моделей не было ни грязи, ни ржавчины — они читались игрушками.
+ *  Шум считается в координатах самой модели (узор не плывёт, когда робот идёт): пятна ржавчины с шершавой поверхностью,
+ *  мелкая выбоина краски, пыль и копоть снизу к ногам. y0/hh — низ и высота модели в её единицах, perM — единиц на метр. */
+const NOISE = `
+float wHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float wNoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(wHash(i), wHash(i + vec3(1, 0, 0)), f.x), mix(wHash(i + vec3(0, 1, 0)), wHash(i + vec3(1, 1, 0)), f.x), f.y),
+             mix(mix(wHash(i + vec3(0, 0, 1)), wHash(i + vec3(1, 0, 1)), f.x), mix(wHash(i + vec3(0, 1, 1)), wHash(i + vec3(1, 1, 1)), f.x), f.y), f.z); }`;
+function weathered(mat: THREE.MeshStandardMaterial, y0: number, hh: number, perM: number) {
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.wY0 = { value: y0 }; sh.uniforms.wH = { value: hh }; sh.uniforms.wF = { value: 1 / perM };
+    sh.vertexShader = 'varying vec3 wPos;\n' + sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n  wPos = transformed;');
+    sh.fragmentShader = 'varying vec3 wPos;\nuniform float wY0, wH, wF;\n' + NOISE + '\n' + sh.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+  vec3 wm = wPos * wF;                                   // метры
+  float wn = wNoise(wm * 3.0) * 0.65 + wNoise(wm * 11.0) * 0.35;
+  float rust = smoothstep(0.6, 0.78, wn);
+  float chip = step(0.86, wNoise(wm * 23.0));
+  float wLow = 1.0 - smoothstep(0.0, 0.4, (wPos.y - wY0) / wH);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.16, 0.08) * (0.7 + 0.5 * wNoise(wm * 31.0)), rust * 0.85);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.22, 0.21, 0.2), chip * (1.0 - rust) * 0.6);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.35, 0.26) * 0.7, wLow * 0.55);
+  float wRust = rust;`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.95, max(wRust, wLow * 0.6));')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n  metalnessFactor *= 1.0 - wRust * 0.8;');
+  };
+  mat.customProgramCacheKey = () => 'weathered';
+}
+
 function useModel(def: EnemyDef) {
   const name = def.model!;
   const [m, setM] = useState<{ root: THREE.Object3D; mixer: THREE.AnimationMixer; clips: Partial<Record<ClipKey, THREE.AnimationClip>> } | null>(null);
@@ -35,7 +64,7 @@ function useModel(def: EnemyDef) {
     let alive = true;
     loadGLTF(`${DIR[name] ?? 'creatures'}/${name}.glb`).then(g => {
       if (!alive) return;
-      const inner = SkeletonUtils.clone(g.scene), paint = PAINT[name] ?? {}, robot = !!def.robot;
+      const inner = SkeletonUtils.clone(g.scene), paint = PAINT[name] ?? {}, robot = !!def.robot, wear: [THREE.MeshStandardMaterial, THREE.Box3][] = [];
       inner.traverse(o => {
         const mm = o as THREE.Mesh; if (!mm.isMesh) return;
         mm.castShadow = true; mm.receiveShadow = true; mm.frustumCulled = false;
@@ -45,6 +74,7 @@ function useModel(def: EnemyDef) {
           if (robot) { mat.metalness = /Eye|^Material$/.test(mat.name) ? 0 : 0.55; mat.roughness = 0.5; }
           else { mat.roughness = 0.9; mat.metalness = 0; }
           if (/Eye|^Material$/.test(mat.name) && robot) { mat.emissive = new THREE.Color('#ff3a1a'); mat.emissiveIntensity = 1.6; }
+          else if (robot) { mm.geometry.computeBoundingBox(); const bb = mm.geometry.boundingBox!; wear.push([mat, bb]); }
           return mat;
         });
         if (Array.isArray(mm.material) && mm.material.length === 1) mm.material = mm.material[0];
@@ -60,6 +90,8 @@ function useModel(def: EnemyDef) {
       const h = def.h ?? 1.8, k = size.y > 1e-4 ? h / size.y : 1;
       const c = box.getCenter(new THREE.Vector3());
       inner.scale.setScalar(k); inner.position.set(-c.x * k, -box.min.y * k, -c.z * k);   // по центру хитбокса, ногами на земле
+      // единиц сетки на метр: высота сетки в покое против роста хитбокса (у скелетных моделей сетка в своих единицах)
+      for (const [mat, bb] of wear) { const hh = Math.max(1e-4, bb.max.y - bb.min.y); weathered(mat, bb.min.y, hh, hh / h); }
       const root = new THREE.Group(); root.add(inner);
       mixer.stopAllAction();
       setM({ root, mixer, clips });
