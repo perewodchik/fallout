@@ -12,7 +12,7 @@ import { createCharacter } from './char/character';
 
 const H = Math.PI / 2;
 /** Бидон избиркома: жестяной, с крышкой и щелью под фасоль */
-export const churn = (o: Local, x: number, z: number, y = 0) => o.cyl('steel', x, y + 0.26, z, 0.19, 0.52).cyl('steel', x, y + 0.58, z, 0.19, 0.12, undefined, 0.12).cyl('steel', x, y + 0.67, z, 0.13, 0.08).box('black', x, y + 0.715, z, 0.14, 0.01, 0.03);
+export const churn = (o: Local, x: number, z: number, y = 0) => o.cyl('pipe', x, y + 0.26, z, 0.19, 0.52).cyl('pipe', x, y + 0.58, z, 0.19, 0.12, undefined, 0.12).cyl('pipe', x, y + 0.67, z, 0.13, 0.08).box('black', x, y + 0.715, z, 0.14, 0.01, 0.03);
 export const sack = (o: Local, x: number, y: number, z: number, r = 0) => o.ball('burlap', x - 0.16, y + 0.17, z, 0.2).ball('burlap', x + 0.16, y + 0.17, z, 0.2).box('burlap', x, y + 0.17, z, 0.46, 0.32, 0.36, [0, r, 0]);
 export const chair = (o: Local, x: number, z: number, r = 0) => o.box('wood', x, 0.46, z, 0.44, 0.05, 0.44, [0, r, 0]).box('wood', x - Math.sin(r) * 0.2, 0.76, z - Math.cos(r) * 0.2, 0.44, 0.56, 0.05, [0, r, 0]).box('dark', x, 0.22, z, 0.34, 0.44, 0.34, [0, r, 0]);
 export const deskOn = (o: Local, w: number, d: number, y = 0.76) => { o.box('wood', 0, y, 0, w, 0.06, d); for (const a of [-1, 1]) for (const b of [-1, 1]) o.box('wood', a * (w / 2 - 0.08), y / 2, b * (d / 2 - 0.08), 0.08, y, 0.08); return o; };
