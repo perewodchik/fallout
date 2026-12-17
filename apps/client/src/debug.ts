@@ -162,9 +162,10 @@ export const COMMANDS: Record<string, Cmd> = {
   dump: { args: '', help: 'правда сервера: игроки, враги, стадия, флаги', run: () => { serverReply = null; dbg({ dump: true }); return 'запросил у сервера…'; } },
   walk: { args: '<x z | место>', help: 'идти туда своими ногами', run: a => { if (Number.isFinite(+a[0])) return walk(+a[0], +a[1]); const f = findSpots(a.join(' '))[0]; return f ? walk(f.x, f.z) : 'не нашёл'; } },
   stop: { args: '', help: 'остановиться', run: () => { stopWalk(); return 'стою'; } },
-  face: { args: '[враг]', help: 'повернуться к ближайшему (живому) врагу', run: a => { const m = me(), n = net();
+  face: { args: '[враг]', help: 'навести прицел (центр экрана) на ближайшего живого врага', run: a => { const m = me(), n = net();
     const es = [...n.enemies.values()].filter((e: any) => e.view.state !== 3 && (!a[0] || e.type === a[0])).sort((p: any, q: any) => Math.hypot(p.view.x - m.x, p.view.z - m.z) - Math.hypot(q.view.x - m.x, q.view.z - m.z));
-    const e: any = es[0]; if (!e) return 'врагов нет'; const l = keys().look; l.yaw = Math.atan2(-(e.view.x - m.x), -(e.view.z - m.z)); l.pitch = 0; return `смотрю на ${e.type}, ${r1(Math.hypot(e.view.x - m.x, e.view.z - m.z))} м`; } },
+    const e: any = es[0]; if (!e) return 'врагов нет'; void aimAt(e); return `навожу на ${e.type}, ${r1(Math.hypot(e.view.x - m.x, e.view.z - m.z))} м`; } },
+  aimed: { args: '', help: 'как навёлся прицел после face', run: () => lastAim },
   look: { args: '<рысканье°> [тангаж°]', help: 'повернуть взгляд (0 = на север, −z)', run: a => { const l = keys().look; l.yaw = num(a[0]) * Math.PI / 180; if (a[1]) l.pitch = num(a[1]) * Math.PI / 180; return 'ок'; } },
   turn: { args: '<°>', help: 'повернуться на угол (+ влево)', run: a => { keys().look.yaw += num(a[0]) * Math.PI / 180; return 'ок'; } },
   key: { args: '<код> [мс]', help: 'нажать клавишу: key KeyE 600', run: a => { const k = keys(), c = a[0], ms = num(a[1], 120); k.press(c); setTimeout(() => k.release(c), ms); return `${c} ${ms} мс`; } },
@@ -175,6 +176,26 @@ export const COMMANDS: Record<string, Cmd> = {
   hide: { args: '', help: 'спрятать пульт (` или F8 — показать)', run: () => { toggle(false); return ''; } },
   clear: { args: '', help: 'очистить вывод', run: () => { out.textContent = ''; return ''; } },
 };
+// ---------- наведение: луч из камеры через цель (камера из-за плеча — от героя считать нельзя) ----------
+let lastAim = 'face ещё не вызывали';
+const frame2 = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+async function aimAt(e: any) {
+  const l = keys().look; let sy = 1, sp = 1, py = Infinity, pp = Infinity, err = 0;
+  for (let i = 0; i < 40; i++) {
+    const cam = w.__cam; if (!cam) { lastAim = 'камеры нет'; return; }
+    cam.updateMatrixWorld(); const m = cam.matrixWorld.elements;
+    const fx = -m[8], fy = -m[9], fz = -m[10];                       // куда смотрит центр экрана
+    const tx = e.view.x - m[12], ty = (e.view.y ?? 0) + 1.2 - m[13], tz = e.view.z - m[14], d = Math.hypot(tx, ty, tz) || 1;   // в грудь
+    let dy = Math.atan2(-tx, -tz) - Math.atan2(-fx, -fz); dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    const dp = Math.asin(Math.max(-1, Math.min(1, ty / d))) - Math.asin(Math.max(-1, Math.min(1, fy)));
+    err = Math.hypot(dy, dp); if (err < 0.004) break;
+    // знаки у камеры заранее не известны: ошибка по оси выросла — разворачиваем поправку
+    if (Math.abs(dy) > 0.004 && Math.abs(dy) > py * 1.05) sy = -sy; if (Math.abs(dp) > 0.004 && Math.abs(dp) > pp * 1.05) sp = -sp;
+    py = Math.abs(dy); pp = Math.abs(dp); l.yaw += sy * dy; l.pitch = (l.pitch ?? 0) + sp * dp; await frame2();
+  }
+  lastAim = `прицел на ${e.type}: промах ${r1(err * 180 / Math.PI)}°`; print(lastAim);
+}
+
 export function exec(line: string): string {
   const [c, ...a] = line.trim().split(/\s+/); if (!c) return '';
   const cmd = COMMANDS[c]; if (!cmd) return `нет команды «${c}». help — список`;
