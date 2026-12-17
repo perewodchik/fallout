@@ -7,6 +7,7 @@ import { MEDNOGORSK_ITEMS } from './legends/mednogorsk.ts';
 import { HOMES_ITEMS } from './legends/homes.ts';
 import { UNION_ITEMS } from './legends/union.ts';
 import { ZAVTRA_ITEMS } from './legends/zavtra.ts';
+import { M11_ITEMS } from './legends/m11.ts';
 import { PLATEAU_ITEMS } from './legends/plateau.ts';
 import { VAULT_ITEMS } from './vaults/vaultsData.ts';
 import { PLACE_CONTAINERS, type Town } from './places.ts';
@@ -109,6 +110,7 @@ export const ITEMS: Record<string, ItemDef> = {
   power_cell: { id: 'power_cell', name: 'Ядерная ячейка', cat: 'part', w: 3, price: 140, desc: 'Питание силовой брони. Применить в броне — заменить севшую. Если ячейка кончилась, броня возьмёт запасную из рюкзака сама.' },
   ...UNION_ITEMS,
   ...ZAVTRA_ITEMS,
+  ...M11_ITEMS,
   ...PLATEAU_ITEMS,
   ...VAULT_ITEMS,
 };

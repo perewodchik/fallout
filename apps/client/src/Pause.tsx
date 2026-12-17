@@ -12,7 +12,7 @@ import { objectiveNow } from './MissionHud';
 import { SettingsPanel, ControlsPanel } from './SettingsPanels';
 
 /** Открыто другое окно (диалог, взлом, торговля, итоги, мини-игры M6.5, убежища) — пауза не нужна */
-export const modalOpen = () => useUI.getState().bug || !!net.panel || (!!net.dlg.node && net.dlg.speaker === net.id) || (net.hack.open && net.hack.hacker === net.id) || (net.pick.open && net.pick.picker === net.id) || net.defuse.open || net.power.open || net.blowVote.open || !!net.court?.open || !!net.mail?.open || !!net.ark?.open || !!net.homes?.openPanel || !!net.union?.openTab || medOpen(net.mednogorsk) || !!net.vaults?.activePanel || !!document.querySelector('.hackwrap') || !!net.quest.done;
+export const modalOpen = () => useUI.getState().bug || !!net.sits[net.id]?.[5] || !!net.panel || (!!net.dlg.node && net.dlg.speaker === net.id) || (net.hack.open && net.hack.hacker === net.id) || (net.pick.open && net.pick.picker === net.id) || net.defuse.open || net.power.open || net.blowVote.open || !!net.court?.open || !!net.mail?.open || !!net.ark?.open || !!net.homes?.openPanel || !!net.union?.openTab || medOpen(net.mednogorsk) || !!net.vaults?.activePanel || !!document.querySelector('.hackwrap') || !!net.quest.done;
 
 /** Открыто окно — мышь свободна, кто бы ни захватил её секундой раньше. Новое окно достаточно добавить в modalOpen (или дать ему класс hackwrap) */
 export const freeMouse = () => { if (document.pointerLockElement && modalOpen()) document.exitPointerLock(); };

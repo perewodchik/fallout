@@ -38,6 +38,7 @@ export class Halls {
 
   /** Нажали E у точки zh_*. true — обработано здесь */
   use(p: Player, it: Interactable): boolean {
+    if (it.id === 'zh_up_sun' && !this.room.mission?.flags.m11_key) { this.deny(it, 'Кнопка 45-го этажа закрыта на ключ'); return true; }
     const d = DRINKS[it.id], r = this.room;
     if (d) {
       if ((p.inv[d.item] ?? 0) < d.cost) { this.deny(it, d.item === 'caps' ? `Нужно ${d.cost} крышек` : `Нужно ${d.cost} жетонов: их меняют в кассе`); return true; }

@@ -186,7 +186,7 @@ function Deals({ v, send, start }: P & { start: string }) {
   const [sel, setSel] = useState(start), f = net.legends.flags, val = (id: keyof MsgZavtraView['quests']) => v.quests[id]?.done;
   const end = (act: string, key: string, list: [id: string, name: string, note: string][]) => list.map(([id, n, t]) => <Row key={id} name={n} note={t} label="Решить так" go={() => send({ act, [key]: id })} />);
   const closed = <p>Дело закрыто. Город запомнил ваш выбор.</p>, h = v.heist, c = v.crowd, r = v.ringRobot, con = v.conZ07, ringDone = r.wonCup || f.ring_robot_built === 'thrown';
-  const deals: Deal[] = [
+  const all: Deal[] = [
     { id: 'z03', name: 'Колесо Обозрения', state: f.z03_outcome ? 'закрыто' : v.debtBargu > 0 ? `долг ${num(v.debtBargu)}` : 'не начато', text: 'Баргузины сажают людей в долг на подкрученном колесе. Долг растёт на десятую часть в день.',
       body: f.z03_outcome ? closed : v.debtBargu <= 0 ? <button className="deal" onClick={() => send({ act: 'z03_debt_start' })}>Сыграть и очнуться с долгом 2000</button> : end('z03_resolve', 'path', [['pay', 'Заплатить', 'Отдать весь долг жетонами'], ['win_magnet', 'Отыграться', 'Перехватить их же магнит'], ['expose', 'Разоблачить', 'Снять магнит и показать Старшине'], ['burn_ledger', 'Сжечь книгу должников', 'Из особняка Баргузиных'], ['forge_proof', 'Доказать подделку', 'Подпись проверит труппа Эраста']]) },
     { id: 'z05', name: 'Подставной забег', state: val('Z05') ? 'закрыто' : 'ждёт решения', text: 'Букмекер Ося подстроил победу «Бурана», на которого ставят тридцать к одному, и просит не выдавать его.',
@@ -206,6 +206,9 @@ function Deals({ v, send, start }: P & { start: string }) {
       body: h.outcome ? <p>Бак пуст. В нём нашёлся и отчёт о реакторе «Солнце-1».</p> : <><Meter name="Без шума" v={h.stealthChance} />{(Object.keys(COSMOS_HEIST_BOARD) as HeistStageId[]).map(st => { const d = COSMOS_HEIST_BOARD[st], o = d.options.find(q => q.id === h.selected[st]); return <div key={st} className="zstage"><label>{d.title}<select value={o?.id ?? ''} onChange={e => e.target.value && send({ act: 'z11_board', stage: st, optionId: e.target.value })}><option value="">выбрать</option>{d.options.map(q => <option key={q.id} value={q.id}>{q.label.replace(/ \(Z13\)/, '')}{q.costChips > 0 ? ` · ${q.costChips} жетонов` : ''}</option>)}</select></label>{o && <small>{o.desc}</small>}</div>; })}
         <button className="deal" disabled={h.preparedCount < 3} onClick={() => send({ act: 'z11_launch' })}>{h.preparedCount < 3 ? `Подготовьте ещё ${3 - h.preparedCount}` : `Начать. Добыча около ${num(h.estimatedLoot)}`}</button></> },
   ];
+  // побочная линия города открывается после Регулятора; уже начатое в старых сохранениях видно и раньше
+  const deals = net.quest.flags.m11_regulator ? all : all.filter(q => !/^(не начато|ждёт решения|нужен робот|сцена [01] из|план 0 |злость)/.test(q.state));
+  if (!deals.length) return <p className="muted zpad">Сначала заберите Регулятор потока. После этого городу найдётся, что вам поручить.</p>;
   const d = deals.find(q => q.id === sel) ?? deals.find(q => q.state !== 'закрыто') ?? deals[0];
   return <div className="shopcols"><div className="hublist zlist">{deals.map(q => <div key={q.id} className={`shoprow${q === d ? ' on' : ''}${q.state === 'закрыто' ? ' poor' : ''}`} onClick={() => setSel(q.id)}><span>{q.name}</span><em>{q.state}</em></div>)}</div>
     <div key={d.id} className="shopcard"><div className="shophead"><div><h3>{d.name}</h3><span>{d.state}</span></div></div><p>{d.text}</p>{d.body}</div></div>;

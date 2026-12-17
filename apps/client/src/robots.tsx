@@ -7,6 +7,7 @@ import { SHEET, sheetScore } from '@db/shared';
 import * as THREE from 'three';
 import { ES, ENEMIES, floorAt } from '@db/shared';
 import { net, lerpAngle } from './net';
+import { JamVan } from './Efir';
 
 const M = {
   body: new THREE.MeshStandardMaterial({ color: '#59636b', metalness: 0.7, roughness: 0.4 }),
@@ -29,6 +30,7 @@ export function Robot({ id }: { id: number }) {
   if (type === 'target' || type === 'dummy') return <RangeTarget id={id} bag={type === 'dummy'} />;
   if (type === 'postman') return <Postman id={id} />;
   if (type === 'mower') return <Mower id={id} />;
+  if (type === 'jamvan') return <JamVan id={id} />;
   if (type === 'traffic_bot') return <TrafficBot id={id} />;
   return <Vacuum id={id} />;
 }
@@ -294,37 +296,106 @@ function Mower({ id }: { id: number }) {
   );
 }
 
-/** Регулировщик Жезл (А3): полосатая будка на одном колесе с машущей рукой и жезлом */
+/** Регулировщик Жезл (А3): робот-регулировщик на моноколесе с вилкой, поясом, нагрудной решёткой, головой с оптикой, фуражкой с мигалкой и двумя сочленёнными руками с полосатым жезлом */
 function TrafficBot({ id }: { id: number }) {
-  const g = useRef<THREE.Group>(null!), body = useRef<THREE.Group>(null!), arm = useRef<THREE.Group>(null!);
-  const lamp = useMemo(lampMat, []), st = useHp(id);
+  const g = useRef<THREE.Group>(null!), body = useRef<THREE.Group>(null!), arm = useRef<THREE.Group>(null!), leftArm = useRef<THREE.Group>(null!), wheel = useRef<THREE.Mesh>(null!);
+  const lamp = useMemo(lampMat, []), visor = useMemo(() => new THREE.MeshStandardMaterial({ color: '#0b1824', emissive: '#38d8ff', emissiveIntensity: 1.4, metalness: 0.4, roughness: 0.2 }), []), batonTip = useMemo(() => new THREE.MeshStandardMaterial({ color: '#400', emissive: '#ff3820', emissiveIntensity: 1.3 }), []), st = useHp(id);
+  const last = useRef<{ x: number; z: number } | null>(null);
   useFrame(({ clock }, dt) => {
     const v = net.enemies.get(id)?.view; if (!v || !g.current) return;
     st.sync(v); g.current.position.set(v.x, floorAt(v.x, v.z), v.z);
-    const dead = v.state === ES.Dead;
+    const dead = v.state === ES.Dead, chase = v.state === ES.Chase;
+    const dist = last.current ? Math.hypot(v.x - last.current.x, v.z - last.current.z) : 0;
+    last.current = { x: v.x, z: v.z };
     body.current.rotation.y = lerpAngle(body.current.rotation.y, v.yaw, 1 - Math.exp(-dt * 8));
     body.current.rotation.z = THREE.MathUtils.lerp(body.current.rotation.z, dead ? 1.35 : 0, 1 - Math.exp(-dt * 6));
-    if (arm.current && !dead) arm.current.rotation.x = -0.6 + Math.sin(clock.elapsedTime * (v.state === ES.Chase ? 11 : 3.2)) * 0.55;
-    lamp.emissive.set(dead ? '#000' : v.aim ? '#45ff7a' : v.state === ES.Chase ? '#ff2020' : '#ffb830');
+    if (wheel.current && !dead) wheel.current.rotation.x += dist / 0.19;
+    if (arm.current && !dead) arm.current.rotation.x = -0.65 + Math.sin(clock.elapsedTime * (chase ? 11 : 3.2)) * 0.55;
+    if (leftArm.current && !dead) leftArm.current.rotation.x = chase ? -1.15 + Math.sin(clock.elapsedTime * 7) * 0.14 : -0.25 + Math.cos(clock.elapsedTime * 2.1) * 0.12;
+    lamp.emissive.set(dead ? '#000' : v.aim ? '#45ff7a' : chase ? '#ff2020' : '#ffb830');
+    lamp.emissiveIntensity = dead ? 0 : 2.1 + Math.sin(clock.elapsedTime * (chase ? 14 : 4)) * 0.7;
+    visor.emissive.set(dead ? '#000' : v.aim ? '#45ff7a' : chase ? '#ff5030' : '#38d8ff');
+    batonTip.emissiveIntensity = dead ? 0 : 1.1 + Math.sin(clock.elapsedTime * 6) * 0.5;
   });
+  const R = Math.PI / 2;
   return (
     <group ref={g}>
       <group ref={body}>
-        <mesh position-y={0.18} rotation-z={Math.PI / 2} material={M.dark} castShadow><cylinderGeometry args={[0.18, 0.18, 0.16, 14]} /></mesh>
-        <mesh position-y={0.42} material={M.body} castShadow><cylinderGeometry args={[0.12, 0.18, 0.36, 12]} /></mesh>
-        <mesh position-y={0.88} material={M.white} castShadow><cylinderGeometry args={[0.26, 0.22, 0.62, 16]} /></mesh>
-        <mesh position-y={0.88} material={M.dark}><cylinderGeometry args={[0.265, 0.245, 0.12, 16]} /></mesh>
-        <mesh position-y={1.3} material={M.postBlue} castShadow><sphereGeometry args={[0.22, 14, 10]} /></mesh>
-        <mesh position={[0, 1.34, 0.17]} material={M.stripe}><boxGeometry args={[0.26, 0.08, 0.08]} /></mesh>
-        <mesh position={[0, 1.54, 0]} material={lamp}><sphereGeometry args={[0.055, 10, 8]} /></mesh>
-        <group ref={arm} position={[0.3, 1.05, 0]}>
-          <mesh position={[0, -0.18, 0.12]} rotation-x={-0.6} material={M.body}><cylinderGeometry args={[0.04, 0.04, 0.42, 8]} /></mesh>
-          {/* полосатый жезл */}
-          <mesh position={[0, -0.02, 0.44]} rotation-x={Math.PI / 2} material={M.white}><cylinderGeometry args={[0.03, 0.03, 0.42, 8]} /></mesh>
-          <mesh position={[0, -0.02, 0.5]} rotation-x={Math.PI / 2} material={M.dark}><cylinderGeometry args={[0.032, 0.032, 0.12, 8]} /></mesh>
+        {/* Моноколесо, обод, вилка и телескопическая стойка */}
+        <mesh ref={wheel} position-y={0.19} rotation-z={R} material={M.dark} castShadow><cylinderGeometry args={[0.19, 0.19, 0.15, 18]} /></mesh>
+        <mesh position-y={0.19} rotation-z={R} material={M.body}><cylinderGeometry args={[0.11, 0.11, 0.165, 12]} /></mesh>
+        <mesh position-y={0.19} rotation-z={R} material={M.stripe}><cylinderGeometry args={[0.045, 0.045, 0.23, 10]} /></mesh>
+        {[-0.11, 0.11].map(x => <mesh key={x} position={[x, 0.3, 0]} material={M.body} castShadow><boxGeometry args={[0.035, 0.24, 0.08]} /></mesh>)}
+        <mesh position-y={0.39} rotation-y={R} material={M.postBlue} castShadow><cylinderGeometry args={[0.21, 0.21, 0.19, 14, 1, false, -Math.PI / 2, Math.PI]} /></mesh>
+        <mesh position-y={0.48} material={M.body} castShadow><cylinderGeometry args={[0.1, 0.13, 0.18, 12]} /></mesh>
+        {[0.44, 0.5, 0.56].map(y => <mesh key={y} position-y={y} rotation-x={R} material={M.dark}><torusGeometry args={[0.115, 0.016, 6, 16]} /></mesh>)}
+
+        {/* Пояс с пряжкой и подсумками */}
+        <mesh position-y={0.62} material={M.dark} castShadow><cylinderGeometry args={[0.235, 0.21, 0.12, 16]} /></mesh>
+        <mesh position={[0, 0.62, 0.225]} material={M.stripe}><boxGeometry args={[0.12, 0.085, 0.04]} /></mesh>
+        {[-0.22, 0.22].map(x => <mesh key={x} position={[x, 0.62, 0.05]} material={M.dark} castShadow><boxGeometry args={[0.07, 0.11, 0.11]} /></mesh>)}
+
+        {/* Корпус с полосой регулировщика, нагрудной пластиной, решёткой и ранцем */}
+        <mesh position-y={0.91} material={M.white} castShadow><cylinderGeometry args={[0.26, 0.22, 0.52, 18]} /></mesh>
+        <mesh position-y={0.86} material={M.dark}><cylinderGeometry args={[0.255, 0.242, 0.1, 18]} /></mesh>
+        <mesh position-y={1.15} material={M.body} castShadow><cylinderGeometry args={[0.24, 0.265, 0.06, 18]} /></mesh>
+        <RoundedBox args={[0.3, 0.28, 0.09]} radius={0.025} smoothness={2} position={[0, 0.96, 0.22]} material={M.postBlue} castShadow />
+        <mesh position={[0, 0.93, 0.268]} material={M.dark}><boxGeometry args={[0.22, 0.14, 0.015]} /></mesh>
+        {[0.89, 0.93, 0.97].map(y => <mesh key={y} position={[0, y, 0.276]} material={M.stripe}><boxGeometry args={[0.19, 0.014, 0.01]} /></mesh>)}
+        <mesh position={[0.08, 1.045, 0.27]} material={M.stripe}><boxGeometry args={[0.07, 0.04, 0.012]} /></mesh>
+        <mesh position={[-0.08, 1.045, 0.27]} material={visor}><circleGeometry args={[0.022, 12]} /></mesh>
+        {/* Задний энергоблок и антенна */}
+        <RoundedBox args={[0.28, 0.34, 0.14]} radius={0.025} smoothness={2} position={[0, 0.94, -0.24]} material={M.body} castShadow />
+        <mesh position={[0, 0.94, -0.315]} material={M.dark}><boxGeometry args={[0.2, 0.2, 0.02]} /></mesh>
+        <mesh position={[-0.1, 1.24, -0.24]} material={M.dark}><cylinderGeometry args={[0.008, 0.01, 0.32, 6]} /></mesh>
+
+        {/* Шея, голова с оптическим визором, фуражка и мигалка */}
+        <mesh position-y={1.22} material={M.dark}><cylinderGeometry args={[0.085, 0.105, 0.1, 12]} /></mesh>
+        <mesh position-y={1.36} material={M.white} castShadow><cylinderGeometry args={[0.17, 0.155, 0.22, 16]} /></mesh>
+        <mesh position={[0, 1.37, 0.135]} material={M.dark}><boxGeometry args={[0.24, 0.1, 0.08]} /></mesh>
+        <mesh position={[0, 1.37, 0.177]} material={visor}><boxGeometry args={[0.2, 0.055, 0.012]} /></mesh>
+        {[-0.175, 0.175].map(x => <mesh key={x} position={[x, 1.36, 0]} rotation-z={R} material={M.body}><cylinderGeometry args={[0.05, 0.05, 0.04, 10]} /></mesh>)}
+        {/* Фуражка */}
+        <mesh position-y={1.49} material={M.postBlue} castShadow><cylinderGeometry args={[0.21, 0.175, 0.09, 16]} /></mesh>
+        <mesh position-y={1.465} material={M.stripe}><cylinderGeometry args={[0.182, 0.18, 0.032, 16]} /></mesh>
+        <mesh position={[0, 1.445, 0.16]} rotation-x={0.18} material={M.dark} castShadow><boxGeometry args={[0.24, 0.022, 0.16]} /></mesh>
+        <mesh position={[0, 1.5, 0.195]} material={M.stripe}><cylinderGeometry args={[0.026, 0.026, 0.016, 10]} /></mesh>
+        {/* Мигалка на фуражке */}
+        <mesh position-y={1.555} material={M.dark}><cylinderGeometry args={[0.068, 0.075, 0.04, 12]} /></mesh>
+        <mesh position-y={1.61} material={lamp}><cylinderGeometry args={[0.052, 0.058, 0.085, 12]} /></mesh>
+        <mesh position-y={1.652} material={lamp}><sphereGeometry args={[0.052, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2]} /></mesh>
+
+        {/* Правая сочленённая рука с полосатым жезлом */}
+        <group ref={arm} position={[0.31, 1.07, 0]}>
+          <mesh material={M.postBlue} castShadow><sphereGeometry args={[0.078, 12, 10]} /></mesh>
+          <mesh position={[0.02, -0.13, 0.02]} material={M.body} castShadow><cylinderGeometry args={[0.046, 0.042, 0.24, 10]} /></mesh>
+          <mesh position={[0.02, -0.25, 0.04]} material={M.dark}><sphereGeometry args={[0.052, 10, 8]} /></mesh>
+          <mesh position={[0.02, -0.22, 0.17]} rotation-x={1.25} material={M.white} castShadow><cylinderGeometry args={[0.042, 0.038, 0.25, 10]} /></mesh>
+          <mesh position={[0.02, -0.19, 0.26]} rotation-x={1.25} material={M.stripe}><cylinderGeometry args={[0.045, 0.045, 0.045, 10]} /></mesh>
+          <mesh position={[0.02, -0.17, 0.31]} material={M.dark}><boxGeometry args={[0.075, 0.07, 0.08]} /></mesh>
+          {/* Полосатый жезл регулировщика */}
+          <group position={[0.02, -0.14, 0.33]} rotation-x={-0.32}>
+            <mesh position={[0, 0.06, 0]} material={M.dark}><cylinderGeometry args={[0.022, 0.024, 0.14, 10]} /></mesh>
+            {[0, 1, 2, 3, 4, 5].map(k => (
+              <mesh key={k} position={[0, 0.165 + k * 0.068, 0]} material={k % 2 ? M.dark : M.white} castShadow>
+                <cylinderGeometry args={[0.029, 0.029, 0.068, 12]} />
+              </mesh>
+            ))}
+            <mesh position={[0, 0.565, 0]} material={batonTip}><sphereGeometry args={[0.029, 10, 8]} /></mesh>
+          </group>
+        </group>
+
+        {/* Левая сочленённая рука (жест «стой») */}
+        <group ref={leftArm} position={[-0.31, 1.07, 0]}>
+          <mesh material={M.postBlue} castShadow><sphereGeometry args={[0.078, 12, 10]} /></mesh>
+          <mesh position={[-0.02, -0.13, 0.02]} material={M.body} castShadow><cylinderGeometry args={[0.046, 0.042, 0.24, 10]} /></mesh>
+          <mesh position={[-0.02, -0.25, 0.04]} material={M.dark}><sphereGeometry args={[0.052, 10, 8]} /></mesh>
+          <mesh position={[-0.02, -0.22, 0.17]} rotation-x={1.2} material={M.white} castShadow><cylinderGeometry args={[0.042, 0.038, 0.24, 10]} /></mesh>
+          <mesh position={[-0.02, -0.19, 0.25]} rotation-x={1.2} material={M.stripe}><cylinderGeometry args={[0.045, 0.045, 0.045, 10]} /></mesh>
+          <mesh position={[-0.02, -0.14, 0.3]} material={M.dark}><boxGeometry args={[0.095, 0.11, 0.03]} /></mesh>
         </group>
       </group>
-      <HpBar id={id} hp={st.hp} dead={st.dead} ally={st.ally} y={1.85} />
+      <HpBar id={id} hp={st.hp} dead={st.dead} ally={st.ally} y={1.95} />
     </group>
   );
 }

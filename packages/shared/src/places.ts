@@ -12,13 +12,16 @@ import { SHOW_HUT, SHOW_PROPS, SHOW_INTERACT } from './legends/show.ts';
 import { L03_INTERACT } from './legends/case.ts';
 import { L04_INTERACT } from './legends/letters.ts';
 import { L06_INTERACT } from './legends/growth.ts';
-import { MEDNOGORSK_PLACES, MEDNOGORSK_INTERACT } from './legends/mednogorsk.ts';
+import { L09_POST_POS, MEDNOGORSK_PLACES, MEDNOGORSK_INTERACT } from './legends/mednogorsk.ts';
 import { VALLEY_LEGENDS_NPCS, HOMES_INTERACT, HOMES_DIALOGS } from './legends/homes.ts';
 import { POST, POST_HUTS } from './legends/post3.ts';
 import { ELEVATOR_PATH, UNION_PLACES, UNION_HUTS, UNION_PROPS, UNION_DWELLERS, UNION_INTERACT, UNION_CONTAINERS, UNION_GUARDS, UNION_DIALOGS } from './legends/union.ts';
 import { SPOTS, SPOT_PATHS, SPOT_HUTS, SPOT_BOXES, SPOT_CONTAINERS, SPOT_WILD } from './legends/spots.ts';
+import { PROP_BOXES } from './placeProps.ts';
 import { TREE_BOXES, TREE_INTERACT, TREE_MITRICH } from './legends/bottletree.ts';
-import { VOLNA_HUTS, VOLNA_BOXES, VOLNA_INTERACT, VOLNA_CONTAINERS, VOLNA_WILD, VOLNA_DWELLERS, VOLNA_DIALOGS } from './legends/volna.ts';
+import { VOLNA_PEN, VOLNA_HUTS, VOLNA_BOXES, VOLNA_INTERACT, VOLNA_CONTAINERS, VOLNA_WILD, VOLNA_DWELLERS, VOLNA_DIALOGS } from './legends/volna.ts';
+import { EFIR_INTERACT, EFIR_DIALOGS } from './legends/efir.ts';
+import { M11_INTERACT, M11_DIALOGS } from './legends/m11.ts';
 import { TOWN_BOXES, TOWN_FOLK, TOWN_DIALOGS } from './legends/townlife.ts';
 import { ZAVTRA_INTERACT } from './legends/zavtra.ts';
 import { PLATEAU_INTERACT } from './legends/plateau.ts';
@@ -198,6 +201,7 @@ export const PLACE_BOXES: Box[] = [
   // ——— Колесо ———
   ...junkWall(WHEEL.x0, WHEEL.z0, WHEEL.x1, WHEEL.z0), ...junkWall(WHEEL.x0, WHEEL.z1, WHEEL.x1, WHEEL.z1),
   ...junkWall(WHEEL.x0, WHEEL.z0 + 1.1, WHEEL.x0, WHEEL.z1 - 1.1), ...junkWall(WHEEL.x1, WHEEL.z0 + 1.1, WHEEL.x1, WHEEL.z1 - 1.1, [WHEEL.gate]),
+  B(L09_POST_POS.x, L09_POST_POS.z, 0.82, 1.25, 'prop', 0.9),                        // стол КПП с журналом — сбоку от ворот
   B(308, 0, 2.4, 3.2, 'tyres', 2.6),                                            // трон из покрышек
   B(322, -18, 4, 3, 'tent', 2.2), B(336, -18, 4, 3, 'tent', 2.2), B(322, 18, 4, 3, 'tent', 2.2), B(336, 18, 4, 3, 'tent', 2.2),
   B(312, -20, 2.6, 2.6, 'cage', 2.4), B(312, 20, 2.6, 2.6, 'cage', 2.4),           // клетки с пленными
@@ -235,7 +239,7 @@ export const PLACE_BOXES: Box[] = [
   ...UNION_PROPS.filter(b => !(b.kind === 'shack' && b.x === 655.5 && b.z === 326.5)),
   ...VAULT_BOXES,
   ...SPOT_BOXES,
-  ...VOLNA_BOXES, ...TREE_BOXES,
+  ...VOLNA_BOXES, ...TREE_BOXES, ...PROP_BOXES,
   ...TOWN_BOXES,
 ];
 
@@ -249,6 +253,7 @@ export const PLACE_REGIONS: { id: string; x0: number; x1: number; z0: number; z1
   { id: 'gora', x0: GORA.x0, x1: GORA.x1, z0: GORA.z0, z1: GORA.z1, door: [GORA.x0, 60], out: [-1, 0], open: true },
   { id: 'izdelie', x0: IZDELIE.x0, x1: IZDELIE.x1, z0: IZDELIE.z0, z1: IZDELIE.z1, door: [IZDELIE.cx, IZDELIE.z1], out: [0, 1], open: true },
   FORT_REGION,
+  { id: 'volna_pen', x0: VOLNA_PEN.x0, x1: VOLNA_PEN.x1, z0: VOLNA_PEN.z0, z1: VOLNA_PEN.z1, door: VOLNA_PEN.gate, out: [1, 0], open: true },
   { id: 'post3', x0: POST.x0, x1: POST.x1, z0: POST.z0, z1: POST.z1, door: [POST.gate.x, POST.gate.z], out: [-1, 0], open: true },
 ];
 
@@ -344,10 +349,11 @@ export const PLACE_INTERACT: PlaceUse[] = [
   ...HOMES_INTERACT,
   ...UNION_INTERACT,
   ...FORT_INTERACT,
-  ...VOLNA_INTERACT, ...TREE_INTERACT,
+  ...VOLNA_INTERACT, ...EFIR_INTERACT, ...TREE_INTERACT,
   ...ZAVTRA_INTERACT,
   ...PLATEAU_INTERACT,
   ...HALL_INTERACT,
+  ...M11_INTERACT,
   ...VAULT_INTERACT,
   ...V156_INTERACT,
   ...V189_INTERACT,
@@ -443,6 +449,7 @@ const wanted = (who: string, text: string, fine: number, req: number): Record<st
 });
 export const PLACE_DIALOGS: Record<string, Record<string, DlgNode>> = {
   ...VOLNA_DIALOGS,
+  ...EFIR_DIALOGS,
   ...TOWN_DIALOGS,
   agafya: {
     start: { who: 'Староста Агафья', text: 'Путники? Да ещё в синем. Воду пейте, кур не трогайте — кур у нас нет, но всё равно не трогайте. Чего надо?', options: [
@@ -530,6 +537,7 @@ export const PLACE_DIALOGS: Record<string, Record<string, DlgNode>> = {
   ...V163_DIALOGS,
   ...V174_DIALOGS,
   ...HALL_DIALOGS,
+  ...M11_DIALOGS,
   v156_vershinin: { ...V156_DIALOGS.v156_vershinin, ...wanted('Смотритель Платон Вершинин', 'Кража в моём убежище? Сто двадцать крышек в фонд порядка. Или Дымов проводит вас к люку.', TOWNS.v156.fine, 55) },
   v189_sema: { ...V189_DIALOGS.v189_sema, ...wanted('Сёма «Чёт» Бубнов', 'Ой-ой, у гостей пропадают вещи, а банкомёты всё пишут. Сто крышек в кассу — и я ничего не видел.', TOWNS.v189.fine, 50) },
   // торговый обоз (случайное событие): поторговать, отнять груз или разойтись

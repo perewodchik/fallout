@@ -2,7 +2,7 @@
 // Сверху — что это и зачем, ниже — что делать сейчас, у каждой кнопки сразу видно, чего она стоит и почему закрыта.
 // Обзор всех дел — листки на доске у рынка (вкладка 'board'): взятое дело становится заданием в браслете. Логика на сервере: apps/server/src/legends/Union.ts
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { Canvas, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { clockLabel, skillValue, type Look } from '@db/shared';
 import {
@@ -278,9 +278,16 @@ function Laws({ v, cmd }: P) {
 }
 
 // ——— фотобудка ———
+const POSE_AT: Record<string, number> = { idle: 0.35, talk: 0.65, dance: 0.85 };
 function Poser({ look, x, anim }: { look: Look; x: number; anim: string }) {
   const ch = useCharacter(look, anim, { bracelet: true, weapon: false });
-  useFrame((_, dt) => ch?.update(Math.min(dt, 0.05)));
+  const frozen = useRef<typeof ch>(null);
+  // Снимок статичный: один раз прокручиваем позу до нужного кадра и замираем — без дыхания и подёргиваний
+  useEffect(() => {
+    if (!ch || frozen.current === ch) return;
+    ch.update(POSE_AT[anim] ?? 0.35);
+    frozen.current = ch;
+  }, [ch, anim]);
   return <group position={[x, 0, 0]} rotation-y={-x * 0.18}>{ch && <primitive object={ch.root} />}</group>;
 }
 /** Фон снимка: кадр ворот, снятый из игры в эту минуту */

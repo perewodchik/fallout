@@ -70,11 +70,16 @@ export class Events {
       if (e.t <= 0) this.end('Буря ушла за холмы. Счётчик на браслете затих.', 'Браслет');
       return;
     }
+    if (e.kind === 'prophet' && e.done) {
+      if (e.t < 6) e.x = Math.round((e.x + 1.5 * DT) * 100) / 100;
+      if (e.t <= 0) this.end();
+      return;
+    }
     if (e.t <= 0) { this.room.enemies = this.room.enemies.filter(x => x.tag !== 'ev'); this.end(); }
   }
   /** Подошли и нажали E у события */
   use(p: Player): { hold: number; how: string } | string {
-    const e = this.ev; if (!e) return 'сейчас не нужно';
+    const e = this.ev; if (!e || e.done) return 'сейчас не нужно';
     const def = EVENTS[e.kind];
     if (!def.use) return def.hint ?? 'сейчас не нужно';
     if (e.kind === 'caravan' && this.room.enemies.some(x => x.tag === 'ev' && x.state !== ES.Dead)) return 'Сначала отбейте караван';
@@ -102,8 +107,13 @@ export class Events {
         r.give(p, { stew: 2, cola: 1, water: 1 }, 'пикник');
         this.end('Тут кто-то собирался поесть. Не дождался.', p.name); return;
       case 'prophet':
+        if (e.done) return;
+        e.done = true;
+        e.t = 9;
         r.giveXp(30, 'Выслушали проповедника');
-        this.end('«Ржавчина — это время, которое ест железо. Не бойтесь её — она честнее людей». Он уходит на восток.', 'Проповедник Ржавчины'); return;
+        this.m.say('Проповедник Ржавчины', '«Ржавчина — это время, которое ест железо. Не бойтесь её — она честнее людей».');
+        { const it = INTERACT.find(i => i.id === 'event')!; it.x = it.z = -9999; }
+        this.m.sync(); return;
     }
   }
   onEnemyKilled(e: Enemy) {

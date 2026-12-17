@@ -19,7 +19,9 @@ export class Garage {
   get on() { return (this.room.mission?.stage ?? 0) > CH1_LAST; }
   of(id: string): [Car, number] | null { for (const c of this.cars) { const i = c.seats.indexOf(id); if (i >= 0) return [c, i]; } return null; }
   /** Помехи для машины: остальные машины и жители Пустоши (их не сбить) */
-  blobs(c: Car): Blob[] { return [...this.cars.filter(o => o !== c && !o.gone).flatMap(o => carBlobs(o.s, o.def)), ...this.npcs]; }
+  blobs(c: Car): Blob[] { return [...this.cars.filter(o => o !== c && !o.gone).flatMap(o => carBlobs(o.s, o.def)), ...(this.jam ? carBlobs(this.jam, this.jam.def) : []), ...this.npcs]; }
+  /** Фургон-глушилка у «Волны» (Efir.ts): в него упираются, как в машину */
+  private get jam() { return this.room.legends?.mednogorsk?.efir.body() ?? null; }
 
   /** E: сесть в ближайшую (первый — за руль), в машине — выйти */
   toggle(p: Player) {
@@ -108,6 +110,7 @@ export class Garage {
     // сидящие едут вместе с машиной
     for (const c of this.cars) c.seats.forEach((id, i) => { if (!id) return; const p = this.room.players.get(id); if (p) { if (p.state !== PS.Ok) this.leave(id); else this.seat(p, c, i); } else if (this.room.pals.some(l => l.id === id)) { const l = this.room.pals.find(l => l.id === id)!; this.seat(l, c, i); l.s.yaw = c.s.yaw; } else c.seats[i] = ''; });
     carObstacles.length = 0; for (const c of this.cars) if (!c.gone) carObstacles.push({ id: c.id, x: c.s.x, y: c.s.y, z: c.s.z, yaw: c.s.yaw, def: c.def, v: Math.hypot(c.s.vx, c.s.vz) });
+    const jam = this.jam; if (jam) carObstacles.push(jam);
   }
   /** Высадить всех и вернуть машины на места (чекпоинт, новая игра) */
   reset() { for (const c of this.cars) { for (const id of [...c.seats]) if (id) this.leave(id); const p = PARKING[c.id - 1]; c.s = carState(p.x, p.z, p.yaw); c.safe = c.s; c.hp = c.def.hp; c.fuse = c.gone = 0; c.input = IDLE_CAR; } }

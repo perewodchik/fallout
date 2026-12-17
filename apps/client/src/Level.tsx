@@ -64,10 +64,20 @@ export function textTexture(lines: string[], w: number, h: number, o: { font: st
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d')!;
   if (o.bg) { g.fillStyle = o.bg; g.fillRect(0, 0, w, h); }
   if (o.frame) { g.strokeStyle = o.color; g.lineWidth = 8; g.strokeRect(6, 6, w - 12, h - 12); }
-  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = o.color; g.font = o.font;
-  const tw = g.measureText(lines[0]).width, room = w - 56; if (tw > room) g.font = o.font.replace(/(\d+)px/, (_, n) => `${Math.floor(+n * room / tw)}px`);   // длинная надпись — мельче, а не за рамку
-  g.fillText(lines[0], w / 2, lines[1] ? h * 0.4 : h / 2);
-  if (lines[1]) { g.font = o.small || o.font; g.fillStyle = !o.bg || /^#[c-f]/i.test(o.bg) ? o.color : '#cfc8b8'; g.fillText(lines[1], w / 2, h * 0.76); }
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = o.color;
+  const room = w - 56;
+  const fit = (text: string, font: string) => {
+    g.font = font;
+    const tw = g.measureText(text).width;
+    if (tw > room) g.font = font.replace(/(\d+)px/, (_, n) => `${Math.max(12, Math.floor(+n * room / tw))}px`);
+  };
+  fit(lines[0], o.font);
+  g.fillText(lines[0], w / 2, lines[1] ? h * 0.4 : h / 2, room);
+  if (lines[1]) {
+    fit(lines[1], o.small || o.font);
+    g.fillStyle = !o.bg || /^#[c-f]/i.test(o.bg) ? o.color : '#cfc8b8';
+    g.fillText(lines[1], w / 2, h * 0.76, room);
+  }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 const H1 = '700 72px Oswald, Bahnschrift, Arial Narrow, sans-serif', SMALL = '500 30px Roboto Condensed, Segoe UI, sans-serif';

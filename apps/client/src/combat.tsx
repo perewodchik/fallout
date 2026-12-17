@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
-import { bodyBase, bodySize, SHEET, floorAt, ES, ENEMIES, WEAPONS, SKIN_TONES, GRENADE, PULSE, type Look, faceFor } from '@db/shared';
+import { VOLNA_SPEAKERS, volnaCrowd, bodyBase, bodySize, SHEET, floorAt, ES, ENEMIES, WEAPONS, SKIN_TONES, GRENADE, PULSE, type Look, faceFor } from '@db/shared';
 import { gunshot } from './sfx';
 import { net, lerpAngle } from './net';
 import { useCharacter } from './char/useCharacter';
@@ -155,11 +155,15 @@ function Enemy({ id }: { id: number }) {
       // люди с оружием: стоят — стойка или прицел (стреляли недавно), идут — шаг/трусца; гули — бег
       const aiming = human && performance.now() - shotAt.current < 1500;
       const move = speed.current > 0.4; ch.gait(move); ch.stance(aiming && move ? 'aim' : '');
-      const clip = move ? (human && speed.current < 2 ? 'walk' : 'jog') : human ? (type === 'raiderb' || type === 'guardb' ? 'guard' : aiming ? 'aim' : 'pistolIdle') : 'idle';
+      const onAir = !!net.mednogorsk?.l10?.live, rest = !!((v.fl ?? 0) & 8) && !move;   // слушатели передачи сидят на земле
+      const song = !human && !move && !rest && net.quest.flags.volna_power && (!onAir || volnaCrowd(net.legends.flags).music === 'pen') && VOLNA_SPEAKERS.some(s => (s.id === volnaCrowd(net.legends.flags).music || s.id === 'pen') && Math.hypot(v.x - s.x, v.z - s.z) < 8);   // у играющего динамика гуль танцует
+      const clip = rest ? 'sit' : song ? 'dance' : move ? (human && speed.current < 2 ? 'walk' : 'jog') : human ? (type === 'raiderb' || type === 'guardb' ? 'guard' : aiming ? 'aim' : 'pistolIdle') : 'idle';
       if (ch.anim !== clip) ch.play(clip, { fade: 0.2 });
+      if (song) ch.speed(0.75 + (id % 5) * 0.07);
       if (clip === 'jog') ch.speed(THREE.MathUtils.clamp(speed.current / 3.4, 0.6, 1.3)); if (clip === 'walk') ch.speed(THREE.MathUtils.clamp(speed.current / 1.5, 0.6, 1.4));
     }
     ch.update(dt);
+    if ((v.fl ?? 0) & 8 && speed.current <= 0.4) { for (const e of ['l', 'r'] as const) { ch.bend(`calf_${e}`, -1.15); ch.bend(`foot_${e}`, 0.5); } ch.bend('spine_01', -0.1); g.current.position.y -= 0.4; if (ch.head) ch.head.rotation.x += Math.sin(performance.now() / 900 + id) * 0.05; }
     if (v.frozen && ch.head) ch.head.rotation.x -= 0.55;   // сирена в полдень: гули замирают и смотрят в небо
     ch.root.rotation.y = lerpAngle(ch.root.rotation.y, v.yaw, 1 - Math.exp(-dt * 10));
     // блик прицела снайпера: мигает, пока он целится — время уйти за укрытие

@@ -16,6 +16,9 @@ import { Kit, Built, MT, rnd, W, noRay } from './PlateauKit';
 
 const P = PLATEAU;
 const dark = () => net.legends.flags.opening_outcome === 'blackout';
+/** Регулятор вынули без замены: город на половине света; в санитарный день погашена только реклама */
+const half = () => net.legends.flags.m11_sun === 'dark' ? 0.5 : 1;
+const noAds = () => net.legends.flags.m11_sun === 'rest' && net.legends.flags.m11_rest_day === net.clock.day;
 
 // ——— афиши: рисуются на холсте, свои тексты и картинки ———
 type PosterKind = 'aurora' | 'auto' | 'cosmos' | 'director' | 'rules' | 'union' | 'wheel';
@@ -93,8 +96,9 @@ function NightGlow() {
   const poolMesh = useMemo(() => { const g = new THREE.CircleGeometry(4.5, 24); g.rotateX(-Math.PI / 2); const m = new THREE.InstancedMesh(g, POOL, spots.length); const o = new THREE.Object3D();
     spots.forEach(([x, z], i) => { o.position.set(W(x), 0.06, z); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.raycast = noRay; m.renderOrder = 2; return m; }, [spots]);
   useFrame(({ clock }) => {
-    const n = dark() ? 0 : SKY.night, t = clock.elapsedTime, M = MT();
-    for (const [k, base] of NEON_BASE) (M[k] as THREE.MeshStandardMaterial).emissiveIntensity = dark() ? 0.05 : base * (0.55 + 0.9 * n);
+    const n = dark() ? 0 : SKY.night * half(), t = clock.elapsedTime, M = MT();
+    const all = half() === 1; let i = 0;   // без Регулятора горит каждая вторая вывеска
+    for (const [k, base] of NEON_BASE) (M[k] as THREE.MeshStandardMaterial).emissiveIntensity = dark() || noAds() || !all && i++ % 2 ? 0.05 : base * (0.55 + 0.9 * n);
     BEAM.opacity = 0.055 * n; POOL.opacity = 0.22 * n; beams.current.visible = n > 0.05; pools.current.visible = n > 0.05;
     beams.current.children.forEach((b, i) => { b.rotation.set(0.42 + Math.sin(t * 0.21 + i) * 0.12, t * 0.12 + i * Math.PI / 2, 0, 'YXZ'); });
   });
@@ -161,8 +165,8 @@ function Garlands() {
   const make = useMemo(() => () => poles, [poles]);
   const off = useMemo(() => new THREE.Color('#2a2622'), []), tmp = useMemo(() => new THREE.Color(), []);
   useFrame(({ clock }) => {
-    const t = clock.elapsedTime, n = dark() ? 0 : SKY.night;
-    bulbs.forEach((b, i) => { const k = !b.alive ? 0 : (0.25 + 0.75 * n) * (Math.sin(t * 2.2 + b.ph) > -0.6 ? 1 : 0.15); im.setColorAt(i, tmp.copy(off).lerp(b.c, k)); });
+    const t = clock.elapsedTime, n = dark() ? 0 : SKY.night, h = half() < 1;
+    bulbs.forEach((b, i) => { const k = !b.alive || h && i % 2 ? 0 : (0.25 + 0.75 * n) * (Math.sin(t * 2.2 + b.ph) > -0.6 ? 1 : 0.15); im.setColorAt(i, tmp.copy(off).lerp(b.c, k)); });
     if (im.instanceColor) im.instanceColor.needsUpdate = true;
   });
   return <><Built make={make} /><primitive object={im} /></>;

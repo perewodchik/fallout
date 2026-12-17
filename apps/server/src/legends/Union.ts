@@ -4,7 +4,7 @@
 // — Все 7 заданий линии: R01 Выборы, R02 Валюта и банк, R03 Ходок и погоня, R04 Межа, R05 Дневник Ани, R06 Призыв и КПП, R07 Водный договор (с таблицей флагов мира и таймером штурма)
 // Изолированный модуль: подключается из Legends.ts (см. отчёт по интеграции).
 import {
-  DAY_MINUTES, ITEMS, skillValue,
+  DAY_MINUTES, ITEMS, floorAt, skillValue,
   type Inv, type WorldFlags,
 } from '@db/shared';
 import {
@@ -355,6 +355,9 @@ export class UnionController {
 
   takePhotoPass(p: Player): boolean {
     // Снимок общий, на весь отряд. Пропуск по снимку выдаёт сержант Груша у ворот
+    const bx = ELEVATOR.photobooth[0] - 0.4, bz = ELEVATOR.photobooth[1];
+    p.s = { ...p.s, x: bx, z: bz, y: floorAt(bx, bz), vx: 0, vy: 0, vz: 0, ground: true };
+    this.room.chairs?.put(p.id, { x: bx, z: bz, y: 0, h: 0.58, yaw: Math.PI / 2 });
     const f = this.room.mission?.flags, first = !!f && !f.post3_photo && !f.post3_pass;
     for (const q of this.room.players.values()) if (!q.inv.union_photo) this.giveItems(q, { union_photo: 1 }, 'Фотобудка');
     if (first) { f.post3_job = f.post3_photo = true; this.room.mission!.sync(); }
@@ -1310,7 +1313,14 @@ export class UnionController {
       return true;
     }
     if (cmd === 'union_close') {
+      const wasPhoto = this.openTabs.get(p.id) === 'photo';
       this.openTabs.set(p.id, null);
+      if (wasPhoto) {
+        const seat = this.room.chairs?.of(p.id);
+        if (seat && Math.hypot(seat.x - (ELEVATOR.photobooth[0] - 0.4), seat.z - ELEVATOR.photobooth[1]) < 0.25) {
+          this.room.chairs.leave(p.id);
+        }
+      }
       this.syncPlayer(p);
       return true;
     }

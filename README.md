@@ -79,6 +79,7 @@ npm run stand          # запустить и оставить работать
 | Арт-дирекшн, модели, комбинезоны, освещение | [docs/06-art-direction.md](docs/06-art-direction.md) |
 | Звук и радио | [docs/07-audio-radio.md](docs/07-audio-radio.md) |
 | **Дизайн под дуэт: как каждая механика работает вдвоём** | [docs/08-duo-design.md](docs/08-duo-design.md) |
+| **Телепорт для проверки мест:** `http://localhost:7777/admin` на ПК с игрой | [docs/admin/README.md](docs/admin/README.md) |
 | **Главный сюжет «Живая вода»: что случилось на самом деле и связи с миром** | [docs/lore/living-water.md](docs/lore/living-water.md) |
 | Ассеты: откуда модели и анимации, лицензии | [docs/09-assets.md](docs/09-assets.md) |
 | Баланс: опыт, урон, экономика, стройка, стоимость Клода | [docs/balance.md](docs/balance.md) |

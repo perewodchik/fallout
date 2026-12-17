@@ -69,7 +69,7 @@ export const NPCS2: Npc[] = [
   { id: 'sheriff', name: 'Шериф Колт', x: 485.4, z: -108.6, yaw: Math.PI / 2, stages: HUB, look: L('m', 2, 'Hair_SimpleParted', '#6a6a6a', '#4a3424', '#c9a227', { mood: 'stern', beard: true, height: 1.04, build: 0.7 }) },
   { id: 'mayor', name: 'Мэр Ковыль', x: 516.2, z: -106, yaw: -Math.PI / 2, stages: HUB, look: L('m', 0, 'Hair_SimpleParted', '#d8d0c0', '#3a4a5a', '#d8d0c0', { build: 0.9 }) },
   { id: 'barman', name: 'Бармен Сёма', x: 500, z: -144.6, yaw: Math.PI, stages: HUB, look: L('m', 4, 'Hair_Buzzed', '#1a1008', '#6a2a20', '#e8d7b0', { mood: 'smile', beard: true, build: 1 }) },
-  { id: 'valet', name: 'Валет', x: 494.6, z: -136, yaw: -Math.PI / 2, stages: HUB, look: L('m', 1, 'Hair_Long', '#1a1a1a', '#2a2a3a', '#b8322a', { mood: 'smile', build: 0.3 }) },
+  { id: 'valet', name: 'Валет', x: 494.85, z: -136, yaw: Math.PI / 2, idle: 'sit', sit: 0.46, stages: HUB, look: L('m', 1, 'Hair_Long', '#1a1a1a', '#2a2a3a', '#b8322a', { mood: 'smile', build: 0.3 }) },
   { id: 'grisha', name: 'Оружейник Гриша', x: 492.9, z: -76, yaw: Math.PI / 2, stages: HUB, look: L('m', 2, 'Hair_Buzzed', '#3a2a1a', '#4a4a3a', '#b8452e', { mood: 'stern', beard: true, build: 0.9 }) },
   { id: 'timofey', name: 'Бакалейщик Тимофей', x: 492.9, z: -90, yaw: Math.PI / 2, stages: HUB, look: L('m', 0, 'Hair_SimpleParted', '#8a6a3a', '#6d7a3a', '#dcd0a8', { mood: 'smile', build: 1 }) },
   { id: 'faya', name: 'Бабка Фая', x: 507.1, z: -80, yaw: -Math.PI / 2, stages: HUB, look: L('f', 0, 'Hair_Long', '#e0e0e0', '#2f5f8a', '#e2d4b4', { mood: 'smile', height: 0.92, build: 0.3 }) },

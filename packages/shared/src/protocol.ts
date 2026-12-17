@@ -45,7 +45,7 @@ export interface MsgQuest { stage: number; flags: Record<string, boolean>; hvat:
   /** Глава 2: заказы доски и текущее случайное событие пустоши */
   jobs?: JobState[]; ev?: MsgEvent | null }
 /** Случайное событие: вид, имя, где, секунд до конца */
-export interface MsgEvent { kind: EventKind; name: string; x: number; z: number; t: number }
+export interface MsgEvent { kind: EventKind; name: string; x: number; z: number; t: number; done?: boolean }
 /** 'clock' — часы долины (А2): минуты суток 0–1440, день (1+), текущая скорость (игр. мин/с) */
 export interface MsgClock { t: number; day: number; rate: number }
 /** 'routine' — расписание старого мира (А3): сирена, разбрызгиватели, гараж, ТВ, фонари, письма */
@@ -74,19 +74,20 @@ export interface MsgDrops { d: [number, number, number][] }
 export interface MsgHack { open: boolean; id: string; hacker: string; words: string[]; removed: string[]; log: { w: string; like: number }[]; tries: number; len: number; seed: number }
 /** 'pick' — только вскрывающему: верный угол и ширина зоны (локальная мини-игра); всем — кто вскрывает */
 export interface MsgPick { open: boolean; id: string; picker: string; sweet?: number; zone?: number; pins?: number }
-export interface MsgDlg { npc?: string; node: string | null; speaker: string; checks: DlgCheck[]; result?: { i: number; ok: boolean; who: string } }
+export interface MsgDlg { npc?: string; node: string | null; speaker: string; /** слова реплики, если они зависят от дел отряда */ text?: string; checks: DlgCheck[]; result?: { i: number; ok: boolean; who: string } }
 /** Клиент → сервер: выстрел. o — начало луча (камера), d — направление (с разбросом), vt — время мира, которое видел стрелок (лаг-компенсация);
  *  ds — у дроби остальные дробины (направления), w — каким стволом стрелял (сервер сверяет с тем, что в руках).
  *  'weapon' { id } — взять ствол из инвентаря (колесо мыши, 1 — предыдущий) */
 export interface MsgFire { seq: number; o: [number, number, number]; d: [number, number, number]; vt: number; ds?: [number, number, number][]; w?: string; /** в кого попал луч на экране стрелка: номер врага и высота попадания — по каждой пуле (0 — мимо) */ h?: ([number, number] | 0)[] }
 /** Сервер → клиенты: события боя для эффектов и интерфейса */
 export type Fx =
+  | { k: 'dance'; id: string; on: boolean }   // «Гулий твист»: игрок танцует, пока не пошёл
   | { k: 'shot'; by: string; o: [number, number, number]; e: [number, number, number]; hit: 0 | 1 | 2; w?: string; es?: [number, number, number][] }   // 0 — мимо, 1 — стена, 2 — враг; es — концы остальных дробин
   | { k: 'hit'; by: string; eid: number; dmg: number; part: string; crit: boolean; kill: boolean; name: string; w?: string }
   | { k: 'hurt'; id: string; dmg: number; from: number }
   | { k: 'atk'; eid: number }
   /** звякнула бутылка на Дереве жажды */ | { k: 'ding'; n: string }
-  | { k: 'down'; id: string } | { k: 'up'; id: string; by: string } | { k: 'respawn'; id: string }
+  | { k: 'down'; id: string } | { k: 'up'; id: string; by: string } | { k: 'respawn'; id: string } | /** Перенесла админка: взгляд ведёт клиент, поэтому куда смотреть — отдельно */ { k: 'warp'; id: string; yaw: number }
   | { k: 'xp'; amount: number; why: string } | { k: 'level'; id: string; level: number }
   /** перк: взят или сработал («Везунчик») */ | { k: 'perk'; id: string; text: string }
   | { k: 'kick'; by: string } | { k: 'bump'; by: string; id: string }   // bump — пинком достался напарник

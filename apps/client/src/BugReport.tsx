@@ -204,6 +204,15 @@ export function BugReport() {
   }, []);
 
   useEffect(() => {
+    if (!open) return;
+    // Игра и браслет слушают клавиши на window — до них ввод из окна не доходит (#033). Ловим на document, а не на самом окне:
+    // React слушает корень страницы, он ниже document, поэтому Enter в поле по-прежнему сохраняет. Отпускания клавиш пропускаем — иначе игра решит, что W всё ещё зажата
+    const block = (e: KeyboardEvent) => { if (e.code !== 'F1' && e.code !== 'Escape') e.stopPropagation(); };
+    document.addEventListener('keydown', block);
+    return () => document.removeEventListener('keydown', block);
+  }, [open]);
+
+  useEffect(() => {
     if (!open || tab !== 'new') return;
     const focusNow = () => inputRef.current?.focus();
     focusNow();

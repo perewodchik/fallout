@@ -78,6 +78,11 @@ export class Dream163 {
     this.tell(p, 'Лагерь «Утро»', this.f.v163_empty ? 'Лагерь пуст. Смена закрыта, только солнце стоит на том же месте.' : 'Десять… девять… восемь… Горн! Вы просыпаетесь в корпусе 2. Сегодня 15 июня.');
     this.done();
   }
+  /** Уложить в свободную капсулу без проверок (админка). Возвращает причину отказа или '' */
+  sleep(p: Player): string {
+    const taken = [...this.dreamers.values()], n = this.dreamers.get(p.id) ?? V163.free.find(c => !taken.includes(c)); if (n === undefined) return 'Все капсулы заняты';
+    this.dreamers.set(p.id, n); this.names.set(p.id, p.name); p.holstered = true; this.room.mission?.teleport(p, DREAM.wake[V163.free.indexOf(n)] ?? DREAM.wake[0]); this.v.sync(); return '';
+  }
   /** Проснуться: назад к своей капсуле */
   wake(p: Player, why: 'edge' | 'bed' | 'glitch' | 'end') {
     const n = this.dreamers.get(p.id); if (n === undefined) return;

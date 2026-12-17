@@ -21,7 +21,7 @@ export const KEY_ACTIONS: KeyAction[] = [
   { id: 'nade', group: 'fight', code: 'KeyG', label: 'Граната', hint: 'держать — дальше' },
   { id: 'reload', group: 'fight', code: 'KeyR', label: 'Перезарядка' },
   { id: 'use', group: 'act', code: 'KeyE', label: 'Действие, обыскать', hint: 'держать — поднять раненого, E E — на плечо' },
-  { id: 'emote', group: 'act', code: 'KeyH', label: 'Гармошка, гудок' },
+  { id: 'emote', group: 'act', code: 'KeyH', label: 'Гармошка, гудок, танец' },
   { id: 'lootall', group: 'act', code: 'KeyZ', label: 'Взять всё из ящика', hint: 'не открывая; в стройке — отменить' },
   { id: 'suitout', group: 'act', code: 'KeyJ', label: 'Выйти из силовой брони' },
   { id: 'build', group: 'act', code: 'KeyB', label: 'Стройка на базе' },
@@ -30,7 +30,7 @@ export const KEY_ACTIONS: KeyAction[] = [
   { id: 'pip', group: 'pip', code: 'Tab', label: 'Браслет «Пульс-3»' },
   { id: 'radio', group: 'pip', code: 'KeyN', label: 'Радио' },
   { id: 'chat', group: 'pip', code: 'Enter', label: 'Написать отряду и Клоду' },
-  { id: 'voice', group: 'pip', code: 'KeyY', label: 'Сказать Клоду голосом', hint: 'держать' },
+  { id: 'voice', group: 'pip', code: 'KeyY', label: 'Сказать Клоду или жителю голосом', hint: 'держать' },
 ];
 
 export type Binds = Record<string, string>;

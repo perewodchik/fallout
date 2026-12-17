@@ -303,7 +303,7 @@ export function IzdelieLandmarks() {
   const ver = useRef(-1);
   const concrete = useMemo(() => pbr('cracked_concrete_wall', 2, { color: '#9c9484' }), []);
   const rust = useMemo(() => pbr('rusty_metal_02', 2, { metal: 0.6 }), []);
-  const domeMat = useMemo(() => pbr('painted_metal_shutter', 3, { color: '#7a8a8e', metal: 0.45 }), []);
+  const domeMat = useMemo(() => { const m = pbr('painted_metal_shutter', 3, { color: '#7a8a8e', metal: 0.45 }); m.side = THREE.DoubleSide; return m; }, []);
   const planks = useMemo(() => pbr('weathered_planks', 2), []);
   const glass = useMemo(() => std({ color: '#b4c6be', transparent: true, opacity: 0.36, roughness: 0.35, side: THREE.DoubleSide }), []);
   const bellRef = useRef<THREE.Group>(null!);
@@ -337,8 +337,10 @@ export function IzdelieLandmarks() {
         <Sign text="МЫ СТРОИМ УТРО" sub="выход на дорогу" pos={[0, 5.1, -0.46]} rot={Math.PI} w={7.6} color="#18323e" bg="#ded3b2" />
       </group>
 
-      {/* Купол радиотелескопа над баром «Последний звонок» (600, 4) */}
+      {/* Купол радиотелескопа над баром «Последний звонок» (726, 4) + сплошной потолок/крыша бара */}
       <group position={[726, 3.4, 4]}>
+        <mesh position={[0, 0.06, 0]} material={planks} castShadow receiveShadow><boxGeometry args={[12.4, 0.14, 9.4]} /></mesh>
+        <mesh position={[0, 0.15, 0]} material={rust} castShadow receiveShadow><boxGeometry args={[12.5, 0.06, 9.5]} /></mesh>
         <mesh material={domeMat} castShadow receiveShadow>
           <sphereGeometry args={[5.4, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.48]} />
         </mesh>
@@ -348,7 +350,7 @@ export function IzdelieLandmarks() {
           </mesh>
         ))}
         <mesh position={[0, 5.5, 0]} material={rust}><cylinderGeometry args={[0.07, 0.14, 1.6, 8]} /></mesh>
-        <Sign text="БАР «ПОСЛЕДНИЙ ЗВОНОК»" sub="под куполом · Варвара Кнут" pos={[6.2, -0.4, 0]} rot={Math.PI / 2} w={5.2} color="#f5d58c" bg="#2a1d17" />
+        <Sign text="БАР «ПОСЛЕДНИЙ ЗВОНОК»" sub="под куполом · Варвара Кнут" pos={[6.38, -0.4, 0]} rot={Math.PI / 2} w={5.2} color="#f5d58c" bg="#2a1d17" />
       </group>
 
       {/* Звонница Сторожей Тишины у часовни */}

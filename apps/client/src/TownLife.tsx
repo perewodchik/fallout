@@ -3,7 +3,8 @@
 import { useMemo, useRef, type ReactNode } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { HUTS, ROOMS, THINGS, levelAt, type Box, type Hut, type Thing } from '@db/shared';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { HUTS, ROOMS, THINGS, floorAt, levelAt, type Box, type Hut, type Thing } from '@db/shared';
 import { Build, Static, type Mat } from './Vault';
 import { on, type Local } from './Points';
 import { house } from './Dream163';
@@ -91,9 +92,24 @@ const DRAW: Record<string, Draw> = {
     for (let i = 0; i < 9; i++) o.ball(i % 3 ? 'orange' : 'leaf', -0.8 + (i % 5) * 0.38, 0.95 + (i > 4 ? 0.16 : 0), i > 4 ? -0.12 : 0.18, 0.18);
   },
   apple: (o, _v, x) => {
-    o.cyl('wood', 0, 0.9, 0, 0.16, 1.8, [0, 0, 0.06], 0.1); for (const s of [-1, 1]) o.cyl('wood', s * 0.4, 1.9, 0, 0.07, 1.2, [0, 0, -s * 0.7], 0.04);
-    for (let i = 0; i < 22; i++) { const a = i * 2.4, r = 0.25 + Math.sqrt(i / 22) * 1.15, y = 2.5 + hash(i, x) * 1.1 - r * 0.2; o.ball(hash(i, x + 4) > 0.55 ? 'crown' : 'pine', Math.cos(a) * r, y, Math.sin(a) * r, 0.3 + hash(i, x + 1) * 0.22); }
-    for (let i = 0; i < 12; i++) { const a = i * 1.9; o.ball('red', Math.cos(a) * 1.5, 2.2 + hash(i, x + 2) * 1.1, Math.sin(a) * 1.5, 0.075); }
+    // корни и слегка изогнутый сужающийся ствол
+    o.cyl('wood', 0, 0.16, 0, 0.26, 0.34, [0, 0, 0], 0.19);
+    for (let k = 0; k < 4; k++) { const a = k * 1.57 + hash(k, x) * 0.5; o.cyl('wood', Math.cos(a) * 0.2, 0.1, Math.sin(a) * 0.2, 0.08, 0.36, [Math.sin(a) * 0.9, 0, -Math.cos(a) * 0.9], 0.04); }
+    o.cyl('wood', 0.02, 0.72, 0, 0.18, 0.96, [0.04, 0, -0.05], 0.14).cyl('wood', 0.05, 1.48, 0.03, 0.14, 0.78, [-0.04, 0, 0.06], 0.11);
+    // 5 основных скелетных ветвей и вторичные побеги в крону
+    const boughs = [0.2, 1.45, 2.75, 4.05, 5.3];
+    boughs.forEach((a, i) => {
+      const ca = Math.cos(a + hash(i, x) * 0.3), sa = Math.sin(a + hash(i, x) * 0.3), len = 1.05 + hash(i, x + 7) * 0.3;
+      o.cyl('wood', ca * 0.42, 2.02 + (i % 2) * 0.14, sa * 0.42, 0.075, len, [sa * 0.78, 0, -ca * 0.78], 0.035);
+      o.cyl('wood', ca * 0.85, 2.52 + (i % 2) * 0.16, sa * 0.85, 0.04, 0.75, [sa * 0.55, 0, -ca * 0.55], 0.018);
+    });
+    // листва — отдельной сеткой AppleLeaves: тысячи листьев вместо шаров
+    // яблоки в кроне (прижаты к листве, не висят в воздухе) и пара упавших у корней
+    for (let i = 0; i < 15; i++) {
+      const a = i * 2.1 + hash(i, x + 9) * 0.4, r = 0.85 + hash(i, x + 5) * 0.52, y = 2.35 + hash(i, x + 2) * 0.95;
+      o.ball(i % 5 === 0 ? 'orange' : 'red', Math.cos(a) * r, y, Math.sin(a) * r, 0.062);
+    }
+    for (let i = 0; i < 4; i++) { const a = i * 1.7 + x; o.ball('red', Math.cos(a) * (0.55 + hash(i, x) * 0.7), 0.05, Math.sin(a) * (0.55 + hash(i, x) * 0.7), 0.055); }
   },
   tank: o => {
     legs(o, 0.9, 0.9, 4, 'wood', 0.16); for (const y of [1.3, 2.7]) for (const s of [-1, 1]) o.box('wood', 0, y, s * 0.9, 1.9, 0.1, 0.08).box('wood', s * 0.9, y, 0, 0.08, 0.1, 1.9);
@@ -212,9 +228,53 @@ function Near({ list, children }: { list: Thing[]; children: ReactNode }) {
   useFrame(() => { g.current.visible = levelAt(camera.position.x) === 4 && Math.hypot(camera.position.x - cx, camera.position.z - cz) < FAR; });
   return <group ref={g}>{children}</group>;
 }
+/** Ветка с листьями: рисунок на прозрачном листе */
+function sprigTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d')!; let n = 5; const r = () => hash(n++, 3.7);
+  const leaf = (x: number, y: number, a: number, l: number) => {
+    g.save(); g.translate(x, y); g.rotate(a); const h = 78 + r() * 26; g.fillStyle = `hsl(${h} ${34 + r() * 16}% ${24 + r() * 16}%)`;
+    g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(l * 0.45, -l * 0.42, l, 0); g.quadraticCurveTo(l * 0.45, l * 0.42, 0, 0); g.fill();
+    g.strokeStyle = `hsl(${h - 8} 34% 46%)`; g.lineWidth = 1.2; g.beginPath(); g.moveTo(2, 0); g.lineTo(l * 0.9, 0); g.stroke(); g.restore();
+  };
+  g.lineCap = 'round';
+  for (let k = 0; k < 9; k++) {
+    const a = k * 0.7 + r() * 0.4, len = 66 + r() * 40; g.strokeStyle = '#4a3a26'; g.lineWidth = 2.6; g.beginPath(); g.moveTo(128, 128); g.lineTo(128 + Math.cos(a) * len, 128 + Math.sin(a) * len); g.stroke();
+    for (let i = 1; i <= 6; i++) for (const s of [-1, 1]) leaf(128 + Math.cos(a) * len * i / 6, 128 + Math.sin(a) * len * i / 6, a + s * (0.6 + r() * 0.6), 24 + r() * 12);
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+/** Крона: ветки с листьями вокруг скелетных ветвей; свет ложится как на объём, а не на каждый листок */
+function crownGeo() {
+  const out: THREE.BufferGeometry[] = [], at = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler(), mid = new THREE.Vector3(0, 2.75, 0);
+  for (let i = 0; i < 170; i++) {
+    const f = (k: number) => hash(i, k * 1.3 + 0.7), lobe = i % 6, a = [0.2, 1.45, 2.75, 4.05, 5.3, 0][lobe], far = lobe === 5 ? 0 : 0.85, rad = lobe === 5 ? 0.85 : 0.72;
+    const u = f(1) * 6.283, v = Math.acos(2 * f(2) - 1), k = rad * Math.cbrt(0.25 + f(3) * 0.75);
+    at.set(Math.cos(a) * far + Math.sin(v) * Math.cos(u) * k, (lobe === 5 ? 3.45 : 2.75 + (lobe % 2) * 0.22) + Math.cos(v) * k * 0.78, Math.sin(a) * far + Math.sin(v) * Math.sin(u) * k);
+    const w = 0.62 + f(4) * 0.34, g = new THREE.PlaneGeometry(w, w).applyQuaternion(q.setFromEuler(e.set(f(5) * 6.28, f(6) * 6.28, f(7) * 6.28))).translate(at.x, at.y, at.z);
+    const p = g.attributes.position, nr = g.attributes.normal, d = new THREE.Vector3(), shade = new Float32Array(p.count * 3), s = 0.62 + 0.38 * Math.min(1, at.distanceTo(mid) / 1.5);   // внутри кроны темнее
+    for (let j = 0; j < p.count; j++) { d.set(p.getX(j), p.getY(j), p.getZ(j)).sub(mid).normalize(); nr.setXYZ(j, d.x, d.y * 0.8 + 0.25, d.z); shade.fill(s * (0.9 + f(8) * 0.2), j * 3, j * 3 + 3); }
+    g.setAttribute('color', new THREE.BufferAttribute(shade, 3)); out.push(g);
+  }
+  return mergeGeometries(out)!;
+}
+let leafKit: { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial } | null = null;
+function leaves() {
+  if (leafKit) return leafKit;
+  const mat = new THREE.MeshStandardMaterial({ map: sprigTex(), vertexColors: true, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.95, envMapIntensity: 0.7 });
+  mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); };   // изнанка листа освещена так же, как лицо
+  mat.customProgramCacheKey = () => 'apple-leaves'; return leafKit = { geo: crownGeo(), mat };
+}
+function AppleLeaves({ list }: { list: Thing[] }) {
+  const mesh = useMemo(() => {
+    const t = list.filter(i => i[0] === 'apple'); if (!t.length) return null; const { geo, mat } = leaves(), im = new THREE.InstancedMesh(geo, mat, t.length), m = new THREE.Matrix4();
+    t.forEach(([, x, z], i) => { const s = 0.94 + hash(x, z) * 0.14; im.setMatrixAt(i, m.compose(new THREE.Vector3(x, floorAt(x, z), z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, hash(z, x) * 0.5 - 0.25, 0)), new THREE.Vector3(s, s, s))); });
+    im.castShadow = im.receiveShadow = true; im.raycast = () => {}; im.computeBoundingSphere(); return im;
+  }, [list]);
+  return mesh && <primitive object={mesh} />;
+}
 const TOWN_MAKE = Object.keys(THINGS).map(id => ({ id, make: make(id) }));
 export function TownLife() {
-  return <group name="townlife">{TOWN_MAKE.map(({ id, make }) => <Near key={id} list={THINGS[id]}><Static make={make} />
+  return <group name="townlife">{TOWN_MAKE.map(({ id, make }) => <Near key={id} list={THINGS[id]}><Static make={make} /><AppleLeaves list={THINGS[id]} />
     {PROPS[id].map(([n, l]) => <Inst key={n} name={n} list={l} />)}
     {SIGNS[id].map(([text, at, ry, w, sub], i) => <Sign key={i} text={text} pos={at} rot={ry} w={w} sub={sub} />)}</Near>)}</group>;
 }

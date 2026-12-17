@@ -1685,7 +1685,7 @@ export const UNION_INTERACT: Interactable[] = [
   // Специальные механики и объекты Элеватора
   { id: 'union_board', name: 'Доска дел Поста № 3: что здесь происходит', x: 750.5, z: 344.2, r: 2.2, hold: 0, stages: SURF_ST, place: true },
   { id: 'union_kpp', name: 'Стол проверки документов на воротах', x: 740.2, z: 336.6, r: 2.4, hold: 0, stages: SURF_ST, place: true },
-  { id: 'union_photobooth', name: 'Фотобудка: снимок для пропуска', x: ELEVATOR.photobooth[0], z: ELEVATOR.photobooth[1] + 1.6, r: 1.8, hold: 1.2, stages: SURF_ST, place: true },
+  { id: 'union_photobooth', name: 'Фотобудка: снимок для пропуска', x: ELEVATOR.photobooth[0] - 0.4, z: ELEVATOR.photobooth[1] + 0.9, r: 1.9, hold: 1.2, stages: SURF_ST, place: true, stand: [ELEVATOR.photobooth[0] - 0.4, ELEVATOR.photobooth[1]], face: [ELEVATOR.photobooth[0] + 0.5, ELEVATOR.photobooth[1]] },
   { id: 'union_exchange', name: 'Обменник: крышки на облигации и обратно', x: 763.4, z: 331.8, r: 2, hold: 0, stages: SURF_ST, place: true },
   { id: 'union_gora', name: 'Менялы Горы Мусора: крышки на облигации и обратно', x: 1356.5, z: 78.5, r: 2.2, hold: 0, stages: SURF_ST, place: true },
   { id: 'union_elections', name: 'Избирком: выборы коменданта, бидоны с фасолью', x: 800.4, z: 335.6, r: 2.2, hold: 0, stages: SURF_ST, place: true },

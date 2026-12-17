@@ -28,7 +28,7 @@ export class Plateau {
     const hour = Math.floor(this.room.worldTime / 60) % 24;
     if (hour !== this.hour) {
       const first = this.hour < 0; this.hour = hour;
-      if (!first && ps.length) {
+      if (!first && ps.length && this.room.legends.get('m11_sun') !== 'dark') {   // в темноте про праздничную подсветку не объявляют
         if (hour === 9) this.near('Директор', DIRECTOR_OPEN, ALL_PLATEAU);
         else if (hour === 23) this.near('Директор', DIRECTOR_CLOSE, ALL_PLATEAU);
         else if (hour > 9 && hour < 23) this.near('Директор', DIRECTOR_HOURLY[this.said++ % DIRECTOR_HOURLY.length], ALL_PLATEAU);
@@ -68,14 +68,16 @@ export class Plateau {
 
   /** Касса: суточный билет через Z01 (первый вход в город — бонусы Выставки) */
   kassa(p: Player, it: Interactable) {
+    if (this.m.towns.m11.on && !TURNSTILE_PASSES.some(id => (p.inv[id] ?? 0) > 0)) { this.room.legends.zavtra.on(p, { act: 'z01_enter', route: 'invite' }); return; }   // представителям конструктора билет бесплатно
     if (TURNSTILE_PASSES.some(id => (p.inv[id] ?? 0) > 0)) { this.deny(p, it, 'Билет уже есть — турникеты прямо по ходу'); return; }
     this.room.legends.zavtra.on(p, { act: 'z01_enter', route: 'ticket' });
   }
 
   /** Вход через турникет: часы работы, билет или пропуск, досмотр оружия (рамка) */
   turnIn(p: Player, it: Interactable) {
-    if (isBetween(this.room.worldTime, ...PLATEAU_CLOSED)) { this.deny(p, it, 'Выставка закрыта с 23:00 до 09:00. Постовой: «Приходите завтра, товарищи!»'); return; }
-    if (!TURNSTILE_PASSES.some(id => (p.inv[id] ?? 0) > 0)) { this.deny(p, it, 'Турникет мигает красным: нужен билет — касса слева от Арки'); return; }
+    const guest = this.m.towns.m11.on, free = !!this.m.flags.m11_regulator;   // по делу пускают и ночью, а после него — всегда без билета
+    if (!guest && isBetween(this.room.worldTime, ...PLATEAU_CLOSED)) { this.deny(p, it, 'Выставка закрыта с 23:00 до 09:00. Постовой: «Приходите завтра, товарищи!»'); return; }
+    if (!free && !TURNSTILE_PASSES.some(id => (p.inv[id] ?? 0) > 0)) { this.deny(p, it, 'Турникет мигает красным: нужен билет — касса слева от Арки'); return; }
     if (!NO_FRISK_PASSES.some(id => (p.inv[id] ?? 0) > 0)) this.frisk(p);
     this.m.travel(p, it);
   }
@@ -114,7 +116,7 @@ export class Plateau {
 
   /** Сцена перехода дошла до середины: напарник-робот, стоявший рядом, переходит вместе с игроком */
   arrive(p: Player, it: Interactable) {
-    if (!it.to || !/^(zp|zh_out|zavtra_p)_/.test(it.id)) return;
+    if (!it.to || !/^(zp|zh_out|zh_up|zavtra_p)_/.test(it.id)) return;
     const k = this.room.klod?.body; if (!k || this.room.garage.of(k.id)) return;
     if (Math.hypot(k.s.x - it.x, k.s.z - it.z) < 30) k.behind(p);
   }

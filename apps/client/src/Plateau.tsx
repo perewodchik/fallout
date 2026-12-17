@@ -212,7 +212,7 @@ function Movers() {
     const [hh, mm] = ZAVTRA.frozenClock.split(':').map(Number); hand((hh % 12 + mm / 60) / 12 * Math.PI * 2, 64, 10); hand(mm / 60 * Math.PI * 2, 96, 6);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }, []);
   useFrame(({ clock: c }, dt) => {
-    const t = c.elapsedTime, dark = net.legends.flags.opening_outcome === 'blackout';
+    const t = c.elapsedTime, dark = net.legends.flags.opening_outcome === 'blackout' || net.legends.flags.m11_sun === 'dark';   // аттракционы встали
     if (!dark) { wheel.current.rotation.z += dt * 0.05; carousel.current.rotation.y += dt * 0.5; orb.current.rotation.y = t * 0.3; }
     const L = 540, a = ((t * 7) % L) - L / 2, b = L / 2 - ((t * 7 + 270) % L);
     tram.current.position.x = W(a); tram2.current.position.x = W(b);

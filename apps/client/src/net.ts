@@ -3,11 +3,11 @@
 import { Client, type Room } from '@colyseus/sdk';
 import { getSlots, putSlots, onSlots, type Slots } from './slots';
 import { setBarrelsDown, DEAD_SUIT_SPEED, type PowerSuit, PORT, ROOM, WEAPON_IDS, INPUT_DT, INTERP_DELAY_MS, INTERP_MAX_MS, SERVER_HZ, DOWNED_SPEED, CARRY_SPEED, PS, RAD_MAX, START_WORLD_TIME, wrapTime, step, spawnState,
-  CARS, NPCS, carStep, carBlobs, carObstacles, seatPos, levelAt, type CarState, type CarType, type Blob,
+  ES, floorAt, CARS, NPCS, carStep, carBlobs, carObstacles, seatPos, levelAt, type CarState, type CarType, type Blob,
   type FolkMood, type PState, type Input, type MsgHello, type MsgSnap, type MsgPong, type MsgRoster, type MsgClock, type MsgRoutine, type MsgLetters, type MsgCamp, type CampFireSnap, type MsgLegends, type MsgDefuse, type MsgPower, type MsgBlowVote, EMPTY_TAPES, type MsgFx, type Fx, type RosterEntry, type JoinOptions, type Anim,
   type PlayerState, type EnemyState, type MsgQuest, type MsgDlg, type MsgTalk, type MsgInv, type MsgHack, type MsgPick, type MsgShop, type MsgPanel, MsgLootBox, type Look, type MsgBase, type MsgKlod, type KlodTease, type Piece, type Inv, setBuilt, rideAt, S, CH1_LAST, setDoorOpen, setGateOpen, setRustDoors, setPrologueDoors, type Sit } from '@db/shared';
 
-export interface Frame { at: number; x: number; y: number; z: number; yaw: number; anim: Anim; state: number; hp: number; aim: boolean; rv: number; armed?: boolean; weapon?: string; rads?: number; frozen?: boolean; /** доля дела на удержании */ use?: number }
+export interface Frame { at: number; x: number; y: number; z: number; yaw: number; anim: Anim; state: number; hp: number; aim: boolean; rv: number; armed?: boolean; weapon?: string; rads?: number; frozen?: boolean; /** вид гостя передачи: 4 — тарелка разбита, 8 — сидит и слушает */ fl?: number; /** доля дела на удержании */ use?: number }
 export interface Remote { id: string; frames: Frame[]; view: Frame }
 export interface EnemyView { id: number; type: string; frames: Frame[]; view: Frame }
 /** Машина в снимке и на экране */
@@ -59,7 +59,9 @@ export class Net {
     if (m.full || m.add || m.del) setBuilt(b.pieces.values()); b.version++; this.questVersion++;
   }
   car(what: 'door' | 'swap' | 'horn' | 'fix') { this.room.send('car', { do: what }); }
-  private blobs(me: number): Blob[] { return [...[...this.cars.values()].filter(c => c.id !== me).flatMap(c => carBlobs(c.view, CARS[c.type])), ...NPCS.filter(n => levelAt(n.x) === 4 && n.z > -62 && (!n.stages || n.stages.includes(this.quest.stage))).map(n => ({ x: n.x, z: n.z, r: 0.35 }))]; }
+  /** Фургон-глушилка у «Волны»: в него упираются, как в машину */
+  private jamBody() { for (const e of this.enemies.values()) if (e.type === 'jamvan' && e.view.state !== ES.Dead) return { id: -1, x: e.view.x, y: floorAt(e.view.x, e.view.z), z: e.view.z, yaw: e.view.yaw + Math.PI, def: CARS.farmer, v: 0 }; return null; }
+  private blobs(me: number): Blob[] { const jam = this.jamBody(); return [...(jam ? carBlobs(jam, jam.def) : []), ...[...this.cars.values()].filter(c => c.id !== me).flatMap(c => carBlobs(c.view, CARS[c.type])), ...NPCS.filter(n => levelAt(n.x) === 4 && n.z > -62 && (!n.stages || n.stages.includes(this.quest.stage))).map(n => ({ x: n.x, z: n.z, r: 0.35 }))]; }
   nades = new Map<number, { frames: Frame[]; view: Frame }>();
   /** Лиза-компаньон (если идёт с отрядом); rt — секунд до взрыва реактора (перегруз) */
   lisa: { frames: Frame[]; view: Frame } | null = null;
@@ -70,7 +72,7 @@ export class Net {
   tease(mode: KlodTease) { this.room.send('tease', { mode }); }
   /** at — точка под прицелом: «иди туда», «что это за вышка» */
   /** предметы в кадре (seen.ts) */ seen: (() => [string, number, number][]) | null = null;
-  chat(text: string, toKlod = false) { const npc = /(^|[^а-яё])клод(?![а-яё])/i.test(text) ? null : this.listener?.(); this.room.send('chat', { text, klod: toKlod, ...(npc ? { npc } : {}), at: this.aimPoint?.(), see: npc ? undefined : this.seen?.(), ...(!npc && this.klodState?.mind === 'live' ? this.shot?.() : undefined) }); }
+  chat(text: string, toKlod = false, toNpc?: string | null) { const npc = toNpc === null ? null : toNpc ?? (/(^|[^а-яё])клод(?![а-яё])/i.test(text) ? null : this.listener?.()); this.room.send('chat', { text, klod: toKlod, ...(npc ? { npc } : {}), at: this.aimPoint?.(), see: npc ? undefined : this.seen?.(), ...(!npc && this.klodState?.mind === 'live' ? this.shot?.() : undefined) }); }
   /** Что видит игрок: снимок экрана и камера — чтобы Клод понял «иди вон к той штуке» */ shot: (() => { shot: string; cam: number[] } | undefined) | null = null;
   /** Житель перед игроком: фраза из чата — ему (Talk.tsx) */
   listener: (() => string | undefined) | null = null;
@@ -187,6 +189,8 @@ export class Net {
     this.room.onMessage('roster', (m: MsgRoster) => { this.roster = new Map(m.players.map(p => [p.id, p])); this.rosterVersion++; if (m.note) this.onNote(m.note); });
     this.room.onMessage('snap', (m: MsgSnap) => this.onSnap(m));
     this.room.onMessage('fx', (m: MsgFx) => { for (const f of m.fx) if (f.k === 'ride') { const v = f.by === this.id ? this.me : this.remotes.get(f.by)?.view; if (v) this.rides.set(f.by, { id: f.id, at: performance.now(), start: [v.x, v.y, v.z] }); }
+      for (const f of m.fx) if (f.k === 'warp' && f.id === this.id) this.onFirstSnap({ ...this.me, yaw: f.yaw });
+      for (const f of m.fx) if (f.k === 'dance') { if (f.on) this.dancing.add(f.id); else this.dancing.delete(f.id); }
       for (const f of m.fx) if (f.k === 'folk') this.folk.set(f.id, { mood: f.mood, from: performance.now(), until: performance.now() + f.t * 1000, x: f.x, z: f.z });
       for (const f of m.fx) this.fxListeners.forEach(l => l(f)); });
     this.room.onMessage('klod', (m: MsgKlod | null) => { this.klodState = m; });
@@ -241,6 +245,7 @@ export class Net {
     if (!this.gotFirst) return 1;
     this.acc += Math.min(dtSec, 0.25); const seat = this.seatOf(this.id), blobs = this.drive ? this.blobs(this.drive.id) : [];
     carObstacles.length = 0; if (!seat) for (const c of this.cars.values()) carObstacles.push({ id: c.id, x: c.view.x, y: c.view.y, z: c.view.z, yaw: c.view.yaw, def: CARS[c.type], v: Math.hypot(c.view.vx, c.view.vz) });
+    const jam = seat ? null : this.jamBody(); if (jam) carObstacles.push(jam);
     while (this.acc >= INPUT_DT) {
       this.acc -= INPUT_DT;
       const inp: Input = { seq: ++this.seq, ...sample };
@@ -280,6 +285,8 @@ export class Net {
   fire(o: [number, number, number], d: [number, number, number], ds?: [number, number, number][], w?: string, h?: ([number, number] | 0)[]) { this.room.send('fire', { seq: ++this.fireSeq, o, d, vt: this.viewTime(), ...(h?.some(Boolean) ? { h } : {}), ...(ds?.length ? { ds } : {}), ...(w ? { w } : {}) }); }
   weapon(id: string) { this.room.send('weapon', { id }); }
   reload() { this.room.send('reload', {}); }
+  /** Кто сейчас танцует «Гулий твист» */ dancing = new Set<string>();
+  dance() { if (this.quest.flags.volna_twist) this.room.send('dance', { on: !this.dancing.has(this.id) }); }
   kick(yaw: number) { this.room.send('kick', { yaw }); }
   melee(yaw: number) { this.room.send('melee', { yaw }); }
   holster() { this.room.send('holster', {}); }
@@ -375,7 +382,7 @@ export class Net {
     const seenE = new Set<number>();
     for (const [id, type, x, z, yaw, state, hp, flags] of m.e) {
       seenE.add(id);
-      const f: Frame = { at, x, y: 0, z, yaw, anim: 'idle', state, hp, aim: !!((flags ?? 0) & 1), rv: 0, frozen: !!((flags ?? 0) & 2) };   // aim — свой (взломан); frozen — гуль замер от сирены
+      const f: Frame = { at, x, y: 0, z, yaw, anim: 'idle', state, hp, aim: !!((flags ?? 0) & 1), rv: 0, frozen: !!((flags ?? 0) & 2), fl: flags ?? 0 };   // aim — свой (взломан); frozen — гуль замер от сирены
       let e = this.enemies.get(id);
       if (!e) { e = { id, type, frames: [], view: { ...f } }; this.enemies.set(id, e); }
       e.frames.push(f); if (e.frames.length > 30) e.frames.shift();

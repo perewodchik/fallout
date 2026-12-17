@@ -3,12 +3,14 @@
 // Здесь только геометрия столкновений и точки; вид — apps/client/src/Surface.tsx. Описание — docs/locations/rustford.md, docs/missions/m02-first-light.md
 import type { Box, BoxKind } from './world.ts';
 import { GATE67, STATION, byGate } from './anchors.ts';
+import { ramp } from './ramps.ts';
 import { HUTS, PLACE_BOXES, PLACE_REGIONS } from './places.ts';
 import { BARGES, RUST_BOXES, RUST_REGIONS } from './rustford.ts';
 import { HILLS_BOXES } from './hills.ts';
 import { H17, HOME_BOXES, TOWER_BOXES, GARAGE17 } from './hillhomes.ts';
 import { SCHOOL, SCHOOL_BOXES } from './legends/school.ts';
 import { ELEVATOR } from './legends/union.ts';
+import { TAPE2_CABINET, TAPE_DESKS } from './legends/tapes.ts';
 
 const W = (x: number, z: number, w: number, d: number, kind: BoxKind = 'ruin', h = 3.2): Box => ({ x, z, w, d, h, kind });
 const { x: GX, z: GZ } = GATE67, { x: AX, z: AZ } = STATION;
@@ -109,10 +111,10 @@ export const SURFACE_BOXES: Box[] = [
   W(AX - 7, AZ + 8, 3, 0.8, 'crate', 1.0), W(507, 20, 3, 0.8, 'crate', 1.0), W(502, -30, 1, 1, 'barrel', 1.1), W(509, -40, 2.4, 0.8, 'crate', 1.0),
   // старая заправка «Атом-Ойл» рядом с базой: стойки навеса, колонки, столб вывески, верстак строителя
   W(AX, AZ - 3.5, 0.5, 0.5, 'pump', 4), W(AX, AZ + 3.5, 0.5, 0.5, 'pump', 4), W(AX, AZ - 1.4, 0.9, 0.6, 'pump', 1.7), W(AX, AZ + 1.4, 0.9, 0.6, 'pump', 1.7), W(AX - 1.5, AZ + 8.5, 0.4, 0.4, 'pump', 7), W(AX + 4.2, AZ + 5.4, 2, 0.9, 'pump', 0.95),
-  // опора моста на южном берегу — логово гулей (поручение шерифа)
+  W(TAPE2_CABINET.x, TAPE2_CABINET.z, 1, 0.5, 'prop', 1.9), ...Object.values(TAPE_DESKS).map(t => W(t.x, t.z, t.w, t.d, 'prop', t.h)),
+  // опора моста на южном берегу — логово гулей (поручение шерифа) и рухнувший пролёт-рампа
   W(482, -56, 2.4, 2.4, 'pillar', 4), W(474, -52, 2.4, 2.4, 'pillar', 4), W(478, -46, 2.6, 1.0, 'crate', 1.0), W(470, -58, 1.0, 1.0, 'barrel', 1.1),
-  // станция монорельса «Ржавый Брод»: ступень, платформа, стена с мозаикой
-  { ...W(532, -36.4, 11, 0.9, 'bound', 0.4), slab: true }, { ...W(532, -38.8, 11, 4.2, 'bound', 0.8), slab: true }, W(532, -42.35, 7.4, 0.2, 'bound', 3.6), W(527.2, -40.4, 0.4, 0.4, 'bound', 3.6), W(536.8, -40.4, 0.4, 0.4, 'bound', 3.6),
+  ...ramp({ x0: 483.9, x1: 492.1, z0: -58.9, z1: -55.9, axis: 'x', a: 4.72, b: 0 }).map(b => ({ ...b, drive: true })),   // упавший пролёт: вид — River.tsx OldPiers, машинам — EXTRA_RAMPS
   // река и хаб
   ...river(),
   W(489.5, -62, 9, 2.6, 'bus', 3.2), W(510.5, -62, 9, 2.6, 'bus', 3.2),                 // ворота-автобусы

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Админка: телепорт</title>
+<style>
+  :root { --p: #35ff8a; --bad: #ff5a3a; --dim: color-mix(in srgb, var(--p) 72%, #000); --line: color-mix(in srgb, var(--p) 24%, #000); --fill: color-mix(in srgb, var(--p) 9%, #000); color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #000; color: var(--p); font: 15px/1.45 Iosevka, Consolas, "DejaVu Sans Mono", monospace; }
+  main { max-width: 1120px; margin: 0 auto; padding: 24px 20px 96px; }
+  h1, h2 { font-family: Oswald, Bahnschrift, "Arial Narrow", sans-serif; font-weight: 600; margin: 0; }
+  h1 { font-size: 30px; } h2 { font-size: 19px; margin: 34px 0 6px; }
+  p { margin: 6px 0; max-width: 68ch; } .dim { color: var(--dim); } .bad { color: var(--bad); }
+  .bar { position: sticky; top: 0; z-index: 1; background: #000; border-bottom: 1px solid var(--line); padding: 12px 0; margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; }
+  .bar label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
+  select, input[type=search], button { font: inherit; color: var(--p); background: #000; border: 1px solid var(--line); min-height: 44px; padding: 8px 14px; }
+  input[type=search] { width: 220px; } input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--p); }
+  button { cursor: pointer; } button:hover:not(:disabled) { background: var(--p); color: #000; } button:disabled { opacity: .45; cursor: default; }
+  :focus-visible { outline: 2px solid var(--p); outline-offset: 2px; }
+  .row { display: grid; grid-template-columns: minmax(200px, 1.1fr) minmax(0, 1.6fr) minmax(220px, 1.5fr); gap: 4px 22px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .row.here { background: var(--fill); } .row b { font-weight: 700; } .go { display: flex; flex-wrap: wrap; gap: 8px; }
+  #say { position: fixed; left: 0; right: 0; bottom: 0; background: #000; border-top: 1px solid var(--p); padding: 14px 20px; text-align: center; } #say:empty { display: none; } #say.bad { border-color: var(--bad); }
+  @media (max-width: 760px) { .row { grid-template-columns: 1fr; } .bar { position: static; } input[type=search] { width: 100%; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Телепорт</h1>
+  <p class="dim">Все места из таблицы готовности. Нажмите кнопку и вернитесь во вкладку с игрой.</p>
+  <p id="warn" class="bad"></p>
+  <div class="bar">
+    <label>Кого <select id="who"></select></label>
+    <button id="back">Вернуть обратно</button>
+    <label><input type="checkbox" id="fresh"> Только непроверенные</label>
+    <input type="search" id="find" placeholder="Найти место" aria-label="Найти место">
+  </div>
+  <div id="list"></div>
+</main>
+<div id="say" role="status"></div>
+<script>
+const $ = id => document.getElementById(id), el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+let data = { rows: [], players: [], paper: [] }, here = '', key = '', sayT = 0;
+function say(text, bad) { $('say').textContent = text; $('say').className = bad ? 'bad' : ''; clearTimeout(sayT); sayT = setTimeout(() => $('say').textContent = '', bad ? 9000 : 5000); }
+async function go(body, name) {
+  try {
+    const r = await fetch('/api/admin/teleport', { method: 'POST', body: JSON.stringify({ player: $('who').value, ...body }) }), j = await r.json();
+    if (j.error) say(j.error, true); else { here = body.place ?? ''; say(body.back ? 'Готово, вы на прежнем месте.' : `Готово: ${name}. Вернитесь во вкладку с игрой.`); draw(); }
+  } catch { say('Игра не отвечает. Проверьте, что сервер запущен.', true); }
+  load();
+}
+function draw() {
+  const list = $('list'), q = $('find').value.trim().toLowerCase(), none = !data.players.length; list.textContent = '';
+  let group = '';
+  for (const r of data.rows) {
+    if ($('fresh').checked && /^да/.test(r.checked) || q && !r.name.toLowerCase().includes(q)) continue;
+    if (r.group !== group) { group = r.group; list.append(el('h2', '', group)); }
+    const row = el('div', 'row' + (here === r.name ? ' here' : '')), a = el('div'), b = el('div', 'dim', r.todo), c = el('div', 'go');
+    a.append(el('b', '', r.name), el('div', 'dim', `Готово ${r.done}. Проверено: ${r.checked}`));
+    r.spots.forEach((s, i) => { const t = el('button', '', s); t.disabled = none; t.setAttribute('aria-label', `${r.name}: ${s}`); t.onclick = () => go({ place: r.name, spot: i }, `${r.name}, ${s.toLowerCase()}`); c.append(t); });
+    if (!r.spots.length) c.append(el('span', 'bad', 'Точка не задана'));
+    row.append(a, b, c); list.append(row);
+  }
+  if (!list.children.length) list.append(el('p', 'dim', 'Ничего не нашлось.'));
+  if (data.paper.length && !q) list.append(el('h2', '', 'Пока только на бумаге'), el('p', 'dim', `${data.paper.join(', ')}. Переноситься некуда.`));
+}
+async function load() {
+  let d; try { const r = await fetch('/api/admin'); if (!r.ok) throw 0; d = await r.json(); } catch { $('warn').textContent = 'Игра не отвечает. Проверьте, что сервер запущен.'; return; }
+  const k = JSON.stringify(d); if (k === key) return; key = k; data = d;
+  const who = $('who'), was = who.value; who.textContent = '';
+  for (const p of d.players) who.append(new Option(p.name, p.id)); if (d.players.length > 1) who.append(new Option('Весь отряд', 'all'));
+  if (!d.players.length) who.append(new Option('никого нет', '')); if ([...who.options].some(o => o.value === was)) who.value = was;
+  $('warn').textContent = !d.players.length ? 'В игре никого нет. Зайдите в игру в соседней вкладке.' : d.early ? `Сюжет ещё в Убежище 67 («${d.stage}»): в долине можно ходить, но часть дел там пока не включена.` : '';
+  backBtn(); draw();
+}
+const backBtn = () => { $('back').disabled = !data.players.some(p => p.back && ($('who').value === 'all' || p.id === $('who').value)); };
+$('who').onchange = backBtn; $('fresh').onchange = draw; $('find').oninput = draw; $('back').onclick = () => go({ back: true });
+load(); setInterval(load, 2000);
+</script>
+</body>
+</html>

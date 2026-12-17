@@ -3,7 +3,7 @@
 // Данные — packages/shared/src/mission.ts; документ — docs/missions/m01-escape-vault-67.md
 import { INTERACT, STAGES, S, DIALOGS, HVAT_TALK_RADIUS, DOOR_TIME, DOOR_DECAY, DOOR_WAVES, WAVE_SIZE, MISSION_XP, CHECKPOINT, LOUDSPEAKER, ROOM_LOCKERS, ROOM_PIPS, ROOM_KIT, NPCS,
   ENEMIES, EXIT_Z, SOLO_DOOR_K, HACK_TRIES, HACK_LOCKOUT, makePuzzle, hackDuds, likeness, pickZone, setPrologueDoors, spotOf, RANGE_SPAWN, levelAt, regionAt, PS, ES, STAT_KEYS, skillValue, setDoorOpen,
-  START_INV, START_BG_ITEM, addItems, TURRETS, VACUUM_LINES, REACTOR_TIME, REACTOR_RETRY, CH1_LAST, DIALOGS2, DLG_STARTS, setGateOpen, setRustDoors,
+  hallAt, M11_AT, START_INV, START_BG_ITEM, addItems, TURRETS, VACUUM_LINES, REACTOR_TIME, REACTOR_RETRY, CH1_LAST, DIALOGS2, DLG_STARTS, setGateOpen, setRustDoors,
   RIDES, STAND, floorAt, PLACE_DIALOGS, DWELLERS, dwellerPosAt, type MsgHack, type Interactable, type MsgQuest, type MsgDlg, type DlgCheck, type StatKey, type Inv, type JobState, type PowerSuit, type BaseSave, type LegendsSave, optionOpen } from '@db/shared';
 import type { WorldRoom, Player, Enemy } from './WorldRoom.ts';
 import { Lisa } from './Lisa.ts';
@@ -431,6 +431,7 @@ export class Mission {
   }
   /** Где стоит собеседник: «лучший из вас рядом» — в радиусе 10 м от него */
   npcPos(npc: string): [number, number] | null {
+    if (npc === 'zh_director' && hallAt(this.room.players.get(this.dlg?.speaker ?? '')?.s.x ?? 0)?.id === 'sun') return M11_AT.dir;   // переговорная машинного зала
     if (npc === 'hvat') { const e = this.room.enemies.find(e => e.def.id === 'hvat'); return e ? [e.x, e.z] : null; }
     if (npc === 'convoy') return this.towns.convoyPos();
     const dw = DWELLERS.find(d => d.id === npc); if (dw) { const at = dwellerPosAt(dw, this.room.worldTime); return [at.x, at.z]; }   // житель с распорядком — там, где он сейчас
@@ -448,7 +449,7 @@ export class Mission {
       return [{ i, who: best?.name ?? '—', value: Math.max(0, bv), ok: bv >= o.check.req }];
     });
   }
-  sendDlg() { const d = this.dlg; this.room.broadcast('dlg', d ? { npc: d.npc, node: d.node, speaker: d.speaker, checks: this.checks(), ...(d.result ? { result: d.result } : {}) } : { node: null, speaker: '', checks: [] }); }
+  sendDlg() { const d = this.dlg; this.room.broadcast('dlg', d ? { npc: d.npc, node: d.node, speaker: d.speaker, checks: this.checks(), ...(d.npc === 'leonya' ? { text: this.towns.volna.textOf(d.node) } : {}), ...(d.result ? { result: d.result } : {}) } : { node: null, speaker: '', checks: [] }); }
   choose(p: Player, i: number) {
     const d = this.dlg; if (!d || d.speaker !== p.id) return;
     if (d.endAt) { if (i === 0 || i === -1) this.endDialog(); return; }   // «До свидания»: итог разговора наступает сейчас
