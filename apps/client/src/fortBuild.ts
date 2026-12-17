@@ -89,13 +89,13 @@ export function makeWalls(b: Build) {
   makeApc(b, 517, 389.5, H); makeTruck(b, 474, 388.4, H);
 }
 /** Здание: стены с проёмом и окнами, цоколь, карниз, полная крыша на балках, парапет, пол и потолок внутри */
-export function house(b: Build, h: Hut, o: { mat: Mat; inner: Mat; floor: Mat; win?: number; winY?: number; dh?: number; /** наличник двери */ trim?: Mat }) {
+export function house(b: Build, h: Hut, o: { mat: Mat; inner: Mat; floor: Mat; win?: number; winY?: number; dh?: number; /** наличник двери */ trim?: Mat; /** глухие стены без окон: 'n', 'ns'… (за хранилищем окно не нужно) */ blind?: string }) {
   const hx0 = h.x - h.w / 2, hx1 = h.x + h.w / 2, hz0 = h.z - h.d / 2, hz1 = h.z + h.d / 2, dw = h.dw, dh = o.dh ?? 2.6, wy = o.winY ?? 2, t = 0.36;
   for (const s of ['n', 's', 'w', 'e'] as const) {
     const X = s === 'n' || s === 's', at = s === 'n' ? hz0 : s === 's' ? hz1 : s === 'w' ? hx0 : hx1, l = (X ? h.w : h.d) + t, c0 = X ? h.x : h.z, e = s === 'n' || s === 'w' ? -1 : 1, door = h.door === s;
     const P = (m: Mat, a: number, y: number, off: number, w: number, hh: number, d: number) => b.box(m, X ? c0 + a : at + off * e, y, X ? at + off * e : c0 + a, X ? w : d, hh, X ? d : w);
     const holes: [number, number, number, number][] = []; if (door) holes.push([-dw / 2, dw / 2, 0, dh]);
-    if (o.win) { const n = Math.max(1, Math.round(l / o.win)); for (let i = 0; i < n; i++) { const a = -l / 2 + (i + 0.5) * l / n; if (!door || wy - 0.6 > dh || Math.abs(a) > dw / 2 + 1.1) holes.push([a - 0.75, a + 0.75, wy - 0.5, wy + 0.5]); } }
+    if (o.win && !o.blind?.includes(s)) { const n = Math.max(1, Math.round(l / o.win)); for (let i = 0; i < n; i++) { const a = -l / 2 + (i + 0.5) * l / n; if (!door || wy - 0.6 > dh || Math.abs(a) > dw / 2 + 1.1) holes.push([a - 0.75, a + 0.75, wy - 0.5, wy + 0.5]); } }
     // стена собрана столбцами между краями проёмов: окно может стоять и над дверью
     const put = (a0: number, a1: number, y0: number, y1: number) => { if (a1 - a0 < 0.02 || y1 - y0 < 0.02) return; P(o.mat, (a0 + a1) / 2, (y0 + y1) / 2, t / 4, a1 - a0, y1 - y0, t / 2); P(o.inner, (a0 + a1) / 2, (y0 + y1) / 2, -t / 4, a1 - a0, y1 - y0, t / 2); };
     const cuts = [...new Set([-l / 2, l / 2, ...holes.flatMap(q => [q[0], q[1]])])].sort((p, q) => p - q);

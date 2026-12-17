@@ -97,10 +97,10 @@ export const YURKO_HIDEOUT = {
   highwayIntercept: [508, 12] as [number, number],
 };
 
-/** Нейтральная баржа переговоров на Медянке (R07) + дублирующий стол переговоров на площади Элеватора */
+/** Нейтральная баржа переговоров на Медянке (R07) + дублирующий стол переговоров в Комиссариате Элеватора */
 export const TREATY_LOCATION = {
   barge: [534, -84] as [number, number],
-  elevatorTable: [792, 343] as [number, number],
+  elevatorTable: [795.2, 335.5] as [number, number],
 };
 
 /** Места карты для подключения в PLACES (places.ts) */
