@@ -5,6 +5,7 @@ import { S } from '../stages.ts';
 import { DAY_MINUTES } from '../clock.ts';
 import { SCHOOL_SAFE } from './school.ts';
 import type { Interactable } from '../mission.ts';
+import type { Box } from '../world.ts';
 import type { ItemDef } from '../items.ts';
 import type { NpcReaction } from './reactions.ts';
 import type { WorldFlags, TapeProgress } from './flags.ts';
@@ -22,6 +23,15 @@ export const OKO_POS = { x: 960, z: 480 } as const;
 export const OKO_BUNKER_POS = { x: 944, z: 489 } as const;
 export const OKO_WINCH_AZ_POS = { x: 942, z: 470 } as const;
 export const OKO_WINCH_EL_POS = { x: 978, z: 490 } as const;
+/** Столкновения «Ока»: вид рисует MednogorskWorld.tsx. На стенде игрок прошёл бункер насквозь — бетон был только картинкой.
+ *  Фундамент — восьмиугольник до 7,6 м, накрыт крестом из двух прямоугольников; бункер глухой, дверь на юг; лебёдки; сухостой у опор */
+const okoB = (x: number, z: number, w: number, d: number, h: number): Box => ({ x, z, w, d, h, kind: 'prop' });
+export const OKO_BOXES: Box[] = [
+  okoB(960, 480, 15.2, 9.6, 3.2), okoB(960, 480, 9.6, 15.2, 3.2),
+  okoB(944, 489, 8.4, 6.4, 3.6),
+  okoB(942, 470, 1.3, 1.1, 1.3), okoB(978, 490, 1.3, 1.1, 1.3),
+  ...([[-14, -12, 1.15], [15, -10, 1.3], [13, 12, 0.95], [-16, 10, 1.2], [6, -15, 1.05], [-7, 15, 1.1]] as const).map(([x, z, k]) => okoB(960 + x, 480 + z, 0.6 * k, 0.6 * k, 4)),
+];
 
 export const DF_MIN_DUO_DIST = 150;  // м между двумя игроками для чистой триангуляции
 export const DF_MIN_SOLO_DIST = 90;  // м между двумя точками замера в соло

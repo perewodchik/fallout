@@ -36,6 +36,25 @@ export const GATE_HOUSE = { x: x1, w: 8, z0: gate.z - 10, z1: gate.z + 10, top: 
 export const BASTIONS: [number, number][] = [[x0, z0], [x0, z1], [x1, z0], [x1, z1]];
 export const BASTION = 8;
 const PH = H + 1.1, b2 = BASTION / 2, gh = GATE_HOUSE, top = (x: number, z: number, w: number, d: number): Box => ({ x, z, w, d, h: H, kind: 'wall', slab: true });
+/** Пролёты наружной стены [ax, az, bx, bz, наружу ±1] и контрфорсы на них — каждые 5 м, 0,9 × 0,5 снаружи.
+ *  Вид (fortBuild.ts rampart) и столкновения берут их отсюда: раньше контрфорсы и цоколь торчали из стены на полметра без столкновения */
+export const RAMPARTS: [number, number, number, number, number][] = [[x0, z0, x1, z0, -1], [x0, z1, x1, z1, 1], [x0, z0, x0, z1, -1], [x1, z0, x1, GATE_HOUSE.z0, 1], [x1, GATE_HOUSE.z1, x1, z1, 1]];
+export const buttressAlong = (len: number) => { const out: number[] = []; for (let a = -len / 2 + 2; a < len / 2 - 0.5; a += 5) out.push(a); return out; };
+const BUTTRESS_BOXES: Box[] = RAMPARTS.flatMap(([ax, az, bx, bz, o]) => {
+  const X = az === bz, len = Math.abs(X ? bx - ax : bz - az), cx = (ax + bx) / 2, cz = (az + bz) / 2, off = o * (T / 2 + 0.25);
+  return [
+    { x: cx, z: cz, w: X ? len : T + 0.3, d: X ? T + 0.3 : len, h: 0.9, kind: 'wall' as BoxKind },   // цоколь шире стены на 15 см с каждой стороны
+    ...buttressAlong(len).map(a => ({ x: cx + (X ? a : off), z: cz + (X ? off : a), w: X ? 0.9 : 0.5, d: X ? 0.5 : 0.9, h: 3.4, kind: 'wall' as BoxKind })),
+  ];
+});
+/** Подъезд к воротам: бетонные зубы, ежи и мешки у ворот изнутри. Вид — fortBuild.ts, столкновения — FORT_APPROACH_BOXES */
+export const FORT_TEETH: [number, number][] = [[541, 626.6], [543.4, 625.2], [546, 627], [541.6, 647], [544, 648.4], [546.4, 646.4]];
+export const FORT_HEDGEHOGS: [number, number][] = [[538.6, 623], [540, 651], [545.6, 622.4]];
+export const FORT_GATE_BAGS: [number, number][] = [[522.4, 628.6], [522.4, 643.4]];
+const FORT_APPROACH_BOXES: Box[] = [
+  ...FORT_TEETH.map(([x, z]) => B(x, z, 1.1, 1.1, 'rock', 1.2)), ...FORT_HEDGEHOGS.map(([x, z]) => B(x, z, 1.4, 1.4, 'crate', 1.2)),
+  ...FORT_GATE_BAGS.map(([x, z]) => B(x, z, 0.6, 3.1, 'crate', 1.15)),
+];
 /** Парапеты: наружный край стены и бастионов, окна надвратной башни */
 export const FORT_PARAPETS: Box[] = [
   ...[[z0, -1], [z1, 1]].map(([z, s]) => U(FORT.x, z + s * (T / 2 - 0.2), x1 - x0 - BASTION, 0.4, H, PH)), U(x0 - T / 2 + 0.2, FORT.z, 0.4, z1 - z0 - BASTION, H, PH),
@@ -54,7 +73,7 @@ const lid = (x: number, z: number, w: number, d: number, y: number, h: number): 
 export const FORT_PROPS: Box[] = [
   top(FORT.x, z0, x1 - x0, T), top(FORT.x, z1, x1 - x0, T), top(x0, FORT.z, T, z1 - z0), top(x1, (z0 + gh.z0) / 2, T, gh.z0 - z0), top(x1, (z1 + gh.z1) / 2, T, z1 - gh.z1),
   top(x1, (gh.z0 + gate.z - 4) / 2, gh.w, 6), top(x1, (gh.z1 + gate.z + 4) / 2, gh.w, 6), lid(x1, gate.z, gh.w, 8, H - 0.5, H), lid(x1, gate.z, gh.w + 0.6, 20.6, gh.top, gh.top + 0.3),
-  ...BASTIONS.map(([x, z]) => top(x, z, BASTION, BASTION)), ...BASTIONS.map(([x, z]) => lid(x, z, BASTION, BASTION, H + 2.9, H + 3.1)), ...FORT_PARAPETS, ...GATE_ROOM, ...FORT_STAIRS.flatMap(ramp),
+  ...BASTIONS.map(([x, z]) => top(x, z, BASTION, BASTION)), ...BASTIONS.map(([x, z]) => lid(x, z, BASTION, BASTION, H + 2.9, H + 3.1)), ...FORT_PARAPETS, ...BUTTRESS_BOXES, ...FORT_APPROACH_BOXES, ...GATE_ROOM, ...FORT_STAIRS.flatMap(ramp),
   // крыши: наверх не попасть, зато камера остаётся под потолком
   ...FORT_HUTS.map(h => lid(h.x, h.z, h.w + 0.8, h.d + 0.8, h.h, h.h + 0.35)),
   // Цитадель: галерея, перила, колонны, стол с картой, помост командора, рация, архив

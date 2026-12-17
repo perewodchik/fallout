@@ -9,6 +9,7 @@ import { BARGES, RUST_BOXES, RUST_REGIONS } from './rustford.ts';
 import { HILLS_BOXES } from './hills.ts';
 import { H17, HOME_BOXES, TOWER_BOXES, GARAGE17 } from './hillhomes.ts';
 import { SCHOOL, SCHOOL_BOXES } from './legends/school.ts';
+import { OKO_BOXES } from './legends/mednogorsk.ts';
 import { ELEVATOR } from './legends/union.ts';
 import { TAPE2_CABINET, TAPE_DESKS } from './legends/tapes.ts';
 import { HOME_PARTITION_BOXES } from './legends/homes.ts';
@@ -100,7 +101,7 @@ export const SURFACE_BOXES: Box[] = [
   W(SURF.cx, SURF.z1, SURF.x1 - SURF.x0, 1, 'bound', 6), W(SURF.cx, SURF.z0, SURF.x1 - SURF.x0, 1, 'bound', 6),
   W(SURF.x0, (SURF.z0 + SURF.z1) / 2, 1, SURF.z1 - SURF.z0, 'bound', 6), W(SURF.x1, (SURF.z0 + SURF.z1) / 2, 1, SURF.z1 - SURF.z0, 'bound', 6),
   // места пустоши за долиной (places.ts): деревня, город, логово рейдеров, трейлеры, дирижабль, застава, хутор
-  ...PLACE_BOXES, ...SCHOOL_BOXES,
+  ...PLACE_BOXES, ...SCHOOL_BOXES, ...OKO_BOXES,
   ...GATE_ROCKS,   // гора над убежищем: обходится кругом
   W(486, 150, 4, 3, 'rock', 1.6), W(508, 145, 3, 2.4, 'rock', 1.1), W(476, 128, 5, 3.4, 'rock', 2.4), W(526, 112, 4, 4, 'rock', 2.2),
   // пригород: дома и мебель внутри (укрытия)

@@ -1,7 +1,7 @@
 // Форт «Арсенал-9», части сборки: стены с ходом поверху, бастионы, лестницы, коробка здания с окнами и полной крышей, мебель.
 // Размеры — packages/shared/src/legends/arsenal.ts. Сами здания и двор собирает Fort.tsx
 import * as THREE from 'three';
-import { BASTION, BASTIONS, FORT, FORT_HUTS, FORT_PARAPETS, FORT_STAIRS, GATE_HOUSE, GATE_ROOM, terrainAt } from '@db/shared';
+import { BASTION, BASTIONS, FORT_GATE_BAGS, FORT_HEDGEHOGS, FORT_TEETH, RAMPARTS, buttressAlong, FORT, FORT_HUTS, FORT_PARAPETS, FORT_STAIRS, GATE_HOUSE, GATE_ROOM, terrainAt } from '@db/shared';
 import type { Build, Mat, V3 } from './Vault';
 import { makeApc, makeTruck } from './fortVehicles';
 
@@ -14,7 +14,7 @@ function rampart(b: Build, ax: number, az: number, bx: number, bz: number, out: 
   const X = az === bz, len = Math.abs(X ? bx - ax : bz - az), cx = (ax + bx) / 2, cz = (az + bz) / 2;
   const B = (m: Mat, a: number, y: number, o: number, l: number, h: number, t: number, r?: number) => b.box(m, cx + (X ? a : o * out), y, cz + (X ? o * out : a), X ? l : t, h, X ? t : l, r ? (X ? [r * out, 0, 0] : [0, 0, -r * out]) : undefined);
   B('concrete', 0, WH / 2 - 0.05, 0, len, WH - 0.1, T); B('slab', 0, 0.45, 0, len, 0.9, T + 0.3); B('dark', 0, 0.94, 0, len, 0.08, T + 0.2); B('steel', 0, WH - 0.3, T / 2 + 0.03, len, 0.16, 0.08); B('slab', 0, WH - 0.04, 0, len, 0.08, T - 0.04);
-  for (let a = -len / 2 + 2; a < len / 2 - 0.5; a += 5) {
+  for (const a of buttressAlong(len)) {
     B('concrete', a, 1.7, T / 2 + 0.25, 0.9, 3.4, 0.5); B('concrete', a, 3.5, T / 2 + 0.1, 0.9, 0.6, 0.45, -0.7); B('rust', a + 2.5, 2.4, T / 2 + 0.006, 0.3, 3, 0.01);
     for (const k of [1.2, 3.8]) B('dark', a + k, 2.4, T / 2 + 0.005, 0.03, 3.1, 0.02); B('black', a + 2.5, 2.9, T / 2 + 0.01, 1.2, 0.18, 0.04); B('steel', a + 2.5, 3.04, T / 2 + 0.06, 1.4, 0.07, 0.14);
   }
@@ -54,7 +54,7 @@ export function stairs(b: Build, s: (typeof FORT_STAIRS)[number]) {
   }
 }
 export function makeWalls(b: Build) {
-  rampart(b, x0, z0, x1, z0, -1); rampart(b, x0, z1, x1, z1, 1); rampart(b, x0, z0, x0, z1, -1); rampart(b, x1, z0, x1, G.z0, 1); rampart(b, x1, G.z1, x1, z1, 1); parapets(b);
+  for (const [ax, az, bx, bz, o] of RAMPARTS) rampart(b, ax, az, bx, bz, o); parapets(b);
   for (const [x, z] of BASTIONS) {
     const sx = Math.sign(x - FORT.x), sz = Math.sign(z - FORT.z), S = BASTION;
     b.box('concrete', x, WH / 2, z, S, WH, S).box('slab', x, 0.6, z, S + 0.4, 1.2, S + 0.4).box('dark', x, 1.24, z, S + 0.24, 0.1, S + 0.24).box('slab', x, WH + 0.01, z, S - 0.1, 0.06, S - 0.1).box('steel', x, WH - 0.3, z, S + 0.12, 0.2, S + 0.12);
@@ -78,8 +78,8 @@ export function makeWalls(b: Build) {
   b.cyl('rust', G.x + 2.2, WH + 0.7, gate.z, 0.36, 2.4, [H, 0, 0], 0.36, 18).torus('steel', G.x + 2.2, WH + 0.7, gate.z + 1.5, 0.5, 0.04); for (const k of [-1.4, 1.4]) b.box('dark', G.x + 2.2, WH + 0.5, gate.z + k, 0.5, 1, 0.2); for (const z of [-5, 0, 5]) b.box('lamp', G.x, G.top - 0.1, gate.z + z, 0.2, 0.06, 1.6);
   for (let i = 0; i < 13; i++) b.box('steel', G.x + 3.6, WH - 0.75, gate.z - 3.7 + i * 0.62, 0.1, 0.8, 0.1); b.box('steel', G.x + 3.6, WH - 0.6, gate.z, 0.12, 0.1, 7.8);
   // подъезд: бетонные зубы, ежи, мешки с пулемётами внутри ворот
-  for (const [x, z] of [[541, 626.6], [543.4, 625.2], [546, 627], [541.6, 647], [544, 648.4], [546.4, 646.4]]) b.cyl('concrete', x, terrainAt(x, z) + 0.5, z, 0.75, 1.2, [0, H / 2, 0], 0.25, 4); for (const [x, z] of [[538.6, 623], [540, 651], [545.6, 622.4]]) ewe(b, x, z);
-  for (const z of [628.6, 643.4]) { bags(b, 522.4, z, 5, false); gun(b, 521.4, 0, z, H); }
+  for (const [x, z] of FORT_TEETH) b.cyl('concrete', x, terrainAt(x, z) + 0.5, z, 0.75, 1.2, [0, H / 2, 0], 0.25, 4); for (const [x, z] of FORT_HEDGEHOGS) ewe(b, x, z);
+  for (const [x, z] of FORT_GATE_BAGS) { bags(b, x, z, 5, false); gun(b, x - 1, 0, z, H); }
   // плац, флагшток, водяной бак с генератором, ящики, техника
   for (let x = 485; x < 526; x += 4) for (let z = 625; z < 670; z += 4) b.box('slab', x + 2, 0.012, z + 2, 3.95, 0.024, 3.95); b.box('yellow', 504, 0.03, 636, 42, 0.01, 0.16); for (const z of [631.4, 640.6]) b.box('cream', 504, 0.03, z, 42, 0.01, 0.1);
   b.box('concrete', 505, 0.3, 642, 2.6, 0.6, 2.6).box('slab', 505, 0.62, 642, 2.2, 0.08, 2.2).cyl('steel', 505, 6, 642, 0.07, 10.8).sphere('copper', 505, 11.5, 642, 0.15);
