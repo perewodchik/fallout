@@ -454,13 +454,20 @@ export async function createCharacter(o: CharOpts) {
   const rig = armRig(root), HANDS = new Set(['idle', 'pistolIdle', 'aim', 'walk', 'jog', 'sprint', 'crouch', 'crouchWalk']); let longW = 0, aimW = 0; const PISTOL = new Set(['pistol10', 'revolver44']);
   const gl = new THREE.Vector3(), gr = new THREE.Vector3(), gq = new THREE.Quaternion(), ge = new THREE.Euler(), g1 = new THREE.Vector3(1, 1, 1), gm = new THREE.Matrix4(), barrel = new THREE.Quaternion().setFromAxisAngle(UP, -Math.PI / 2);
   let twoW = 0, lowW = 0;
+  // отдача от 3-го лица: недодемпфированная пружина (ствол отбрасывает назад и вверх, он возвращается с лёгким перелётом)
+  let recX = 0, recV = 0;
+  const stepRecoil = (dt: number) => {
+    if (recX === 0 && recV === 0) return; const K = 420, C = 2 * Math.sqrt(K) * 0.55, h = Math.min(dt, 1 / 30);
+    recV += (-K * recX - C * recV) * h; recX = THREE.MathUtils.clamp(recX + recV * h, -0.6, 1.6);
+    if (Math.abs(recX) < 1e-3 && Math.abs(recV) < 1e-2) recX = recV = 0;
+  };
   /** Пистолет в прицеле: обе руки вытянуты перед лицом, левая обхватывает правую — стоя, на ходу, присев и в прыжке одинаково */
   const pistolAim = (gun: THREE.Object3D, dt: number, up: boolean, down: boolean) => {
     lowW = THREE.MathUtils.damp(lowW, down ? 1 : 0, 12, dt);
     twoW = THREE.MathUtils.clamp(twoW + (up ? dt : -dt) / 0.16, 0, 1); if (twoW <= 0) return; root.updateMatrixWorld(true); root.getWorldQuaternion(qR);
     rig.L.up.getWorldPosition(gl); rig.R.up.getWorldPosition(gr); gl.lerp(gr, 0.5); const c = Math.cos(pitchNow), n = Math.sin(pitchNow);
-    gr.set(-0.035, 0.07 * c + 0.44 * n - 0.26 * lowW, 0.44 * c - 0.07 * n - 0.1 * lowW).multiplyScalar(root.scale.x).applyQuaternion(qR).add(gl);
-    gq.copy(qR).multiply(barrel).multiply(new THREE.Quaternion().setFromEuler(ge.set(0, 0, pitchNow - 0.5 * lowW, 'YZX'))); rig.hold(gun, gm.compose(gr, gq, g1), CUP, ease(0, 1, twoW));
+    gr.set(-0.035, 0.07 * c + 0.44 * n - 0.26 * lowW + recX * 0.025, 0.44 * c - 0.07 * n - 0.1 * lowW - recX * 0.075).multiplyScalar(root.scale.x).applyQuaternion(qR).add(gl);
+    gq.copy(qR).multiply(barrel).multiply(new THREE.Quaternion().setFromEuler(ge.set(0, 0, pitchNow - 0.5 * lowW + recX * 0.4, 'YZX'))); rig.hold(gun, gm.compose(gr, gq, g1), CUP, ease(0, 1, twoW));
   };
   /** Руки на бегу: вместо клипа набора, где они болтаются, — согнутые в локтях, навстречу ногам */
   let runW = 0; const kl = new THREE.Vector3(), kr = new THREE.Vector3();
@@ -476,8 +483,8 @@ export async function createCharacter(o: CharOpts) {
     if (gun && !fore && PISTOL.has(gun.userData.id)) { pistolAim(gun, dt, (up || air) && !strike, air && !up); return; }
     if (!fore || longW <= 0) return; root.updateMatrixWorld(true); root.getWorldQuaternion(qR);
     rig.L.up.getWorldPosition(gl); rig.R.up.getWorldPosition(gr); gl.lerp(gr, 0.5); const L = THREE.MathUtils.lerp, run = currentName === 'sprint' ? 1 : 0;   // от середины плеч, в осях персонажа: +x влево, +z вперёд
-    gr.set(L(-0.14, -0.13, aimW), L(-0.27, 0.0, aimW), L(0.2, 0.3, aimW)).applyQuaternion(qR).multiplyScalar(root.scale.x).add(gl);
-    gq.copy(qR).multiply(barrel).multiply(new THREE.Quaternion().setFromEuler(ge.set(0, L(0.75 + run * 0.15, 0, aimW), L(-0.5 + run * 0.75, pitchNow, aimW), 'YZX')));
+    gr.set(L(-0.14, -0.13, aimW), L(-0.27, 0.0, aimW) + recX * 0.015, L(0.2, 0.3, aimW) - recX * 0.06).applyQuaternion(qR).multiplyScalar(root.scale.x).add(gl);
+    gq.copy(qR).multiply(barrel).multiply(new THREE.Quaternion().setFromEuler(ge.set(0, L(0.75 + run * 0.15, 0, aimW), L(-0.5 + run * 0.75, pitchNow, aimW) + recX * 0.22, 'YZX')));
     rig.hold(gun!, gm.compose(gr, gq, g1), fore, longW);
   };
   // прыжок и приземление — без клипа набора (там поза «сидя в воздухе»): толчок, ноги чуть поджаты, к земле выпрямляются
@@ -541,6 +548,8 @@ export async function createCharacter(o: CharOpts) {
     get rag() { return rag; },
     /** Пинок правой ногой (поверх текущей анимации) */
     kick() { kickT = 0; strike = null; },
+    /** Выстрел: отдача в руки и плечи, k — сила (пистолет ≈ 0,8, дробовик ≈ 1,5) */
+    recoil(k = 1) { recV += 30 * k; },
     /** Удар: касание ровно через hitAt секунд; ноги — от ходьбы, если персонаж движется. После удара руки ещё держат стойку */
     strike(k: Strike, hitAt: number) {
       const s = STRIKE[k], L = layer(s.clip, { t: s.from, hit: s.hit, to: s.to, speed: (s.hit - s.from) / hitAt, after: 1.35, fadeIn: Math.min(0.08, hitAt * 0.6), fadeOut: 0.3, hold: k === 'baton' ? 0.15 : 0.9 });
@@ -572,7 +581,7 @@ export async function createCharacter(o: CharOpts) {
       if (stance) { stance.w += (stanceName ? dt : -dt) / 0.14; stance.w = Math.min(1, stance.w); if (stance.w <= 0) stance = null; else applyLayer(stance, 0); }
       if (strike) { if (tick(strike, dt)) applyLayer(strike, legsFree); else strike = null; }
       if (react) { if (tick(react, dt)) applyLayer(react, Math.max(0.35, legsFree)); else react = null; }
-      if (Math.abs(pitchNow) > 0.01) pitch(root.getObjectByName('spine_02'), -pitchNow);
+      stepRecoil(dt); if (Math.abs(pitchNow) > 0.01 || recX !== 0) pitch(root.getObjectByName('spine_02'), -pitchNow - recX * 0.07);   // отдача качает и плечи
       if (flinchT >= 0) {
         flinchT += dt; const f = Math.min(1, flinchT / 0.05) * Math.exp(-Math.max(0, flinchT - 0.05) * 9) * flinchK;
         if (flinchT > 0.5) flinchT = -1; else { turn(spine1, flinchAxis, 0.3 * f); if (head) turn(head, flinchAxis, 0.35 * f); }

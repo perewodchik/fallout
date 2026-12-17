@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
+import { PAL } from './style/palette';
 import { VOLNA_SPEAKERS, volnaCrowd, bodyBase, bodySize, SHEET, floorAt, ES, ENEMIES, WEAPONS, SKIN_TONES, GRENADE, PULSE, type Look, faceFor } from '@db/shared';
 import { gunshot } from './sfx';
 import { net, lerpAngle } from './net';
@@ -199,10 +200,18 @@ function enemyShotClass(type?: string): Parameters<typeof gunshot>[0] {
   if (def.robot) return def.static ? 'turret' : 'robot';
   return WEAPONS[def.weapon ?? 'pistol10']?.cls ?? 'pistol';
 }
-interface Shot { from: THREE.Vector3; to: THREE.Vector3; hit: boolean; color: string; flash: boolean }
+/** on: во что попала пуля — 0 мимо, 1 стена или земля, 2 живое (тело) */
+/** Кровь по тому, в кого попали: гули и звери — бурая, люди — тёмно-красная, машины — без крови (искры и пыль) */
+function bloodOf(at: THREE.Vector3): string | undefined {
+  let best: string | undefined, bd = 1.6;   // ближайший враг к точке попадания
+  for (const [, e] of net.enemies) { const v = e.view; if (!v) continue; const d = Math.hypot(v.x - at.x, v.z - at.z); if (d < bd) { bd = d; best = bloodFor(e.type); } }
+  return best;
+}
+export function bloodFor(type?: string): string { const def = type ? ENEMIES[type] : undefined; return def?.robot ? PAL.steel : def?.human ? PAL.blood : PAL.ghoulBlood; }
+interface Shot { from: THREE.Vector3; to: THREE.Vector3; hit: boolean; color: string; flash: boolean; on: 0 | 1 | 2; blood?: string }
 const queue: Shot[] = [];
 /** Поставить трассер в очередь (свой выстрел — сразу, чужие — по событию сервера) */
-export function shotFx(from: THREE.Vector3, to: THREE.Vector3, hit: boolean, color = '#ffd27a', flash = true) { queue.push({ from, to, hit, color, flash }); }
+export function shotFx(from: THREE.Vector3, to: THREE.Vector3, hit: boolean, color = '#ffd27a', flash = true, on: 0 | 1 | 2 = hit ? 1 : 0, blood?: string) { queue.push({ from, to, hit, color, flash, on, blood }); }
 
 const TRACERS = 24, LIGHTS = 2;
 const unitCyl = new THREE.CylinderGeometry(1, 1, 1, 5, 1, true).translate(0, 0.5, 0).rotateX(Math.PI / 2);
@@ -257,6 +266,17 @@ function Booms() {
   return <><primitive object={blasts.root} />{pool.map((b, i) => <group key={i}><primitive object={b.smoke} /><primitive object={b.light} /></group>)}</>;
 }
 
+/** Текстура на холсте: звезда вспышки (лучи) или мягкое пятно (пыль, кровь) — без файлов */
+function fxTexture(kind: 'star' | 'puff') {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); if (!x) return null;
+  const g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(kind === 'star' ? 0.25 : 0.5, 'rgba(255,255,255,0.55)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g; x.beginPath(); x.arc(32, 32, 32, 0, Math.PI * 2); x.fill();
+  if (kind === 'star') { x.globalCompositeOperation = 'lighter'; x.strokeStyle = 'rgba(255,255,255,0.8)'; x.lineCap = 'round'; for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 + 0.3, r = i % 2 ? 22 : 30; x.lineWidth = i % 2 ? 3 : 5; x.beginPath(); x.moveTo(32, 32); x.lineTo(32 + Math.cos(a) * r, 32 + Math.sin(a) * r); x.stroke(); } }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const FLASHES = 6, PUFFS = 32;
+interface Puff { s: THREE.Sprite; t: number; life: number; v: THREE.Vector3; grow: number }
+
 export function Effects() {
   // пулы объектов: число источников света не меняется — без перекомпиляции шейдеров
   const tracers = useMemo(() => Array.from({ length: TRACERS }, () => {
@@ -266,12 +286,22 @@ export function Effects() {
     return { m, s, t: 0, life: 0 };
   }), []);
   const lights = useMemo(() => Array.from({ length: LIGHTS }, () => ({ l: lamp('#ffb35a', 0, 7, 1.8), t: 0 })), []);
+  // вспышка у дула — видна и днём (свет лампы днём не заметен); облачка от попадания: кровь из тела, пыль от стены и земли
+  const flashes = useMemo(() => { const map = fxTexture('star'); return Array.from({ length: FLASHES }, () => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: PAL.flash, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); sp.visible = false; sp.renderOrder = 15; return { s: sp, t: 0 }; }); }, []);
+  const puffs = useMemo((): Puff[] => { const map = fxTexture('puff'); return Array.from({ length: PUFFS }, () => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false })); sp.visible = false; return { s: sp, t: 0, life: 0, v: new THREE.Vector3(), grow: 0 }; }); }, []);
+  const nextF = useRef(0), nextP = useRef(0);
+  const puff = (at: THREE.Vector3, back: THREE.Vector3, color: string, size: number, life: number, up: number) => {
+    const p = puffs[nextP.current++ % PUFFS]; p.s.position.copy(at).addScaledVector(back, 0.08); (p.s.material as THREE.SpriteMaterial).color.set(color); (p.s.material as THREE.SpriteMaterial).rotation = Math.random() * 6.3;
+    p.s.scale.setScalar(size); p.grow = size * 2.2; p.t = 0; p.life = life; p.s.visible = true;
+    p.v.copy(back).multiplyScalar(0.6 + Math.random() * 0.8).add(new THREE.Vector3((Math.random() - 0.5) * 0.5, up, (Math.random() - 0.5) * 0.5));
+  };
   const next = useRef(0), nextL = useRef(0);
   useEffect(() => net.onFx(f => {
     if (f.k === 'eshot') { shotFx(new THREE.Vector3(...f.o), new THREE.Vector3(...f.e), f.hit, '#ff6a4a'); hear(enemyShotClass(net.enemies.get(f.eid)?.type), f.o); return; }
     if (f.k !== 'shot' || f.by === net.id) return;
     const o = new THREE.Vector3(...f.o), col = net.roster.get(f.by)?.color;
-    shotFx(o, new THREE.Vector3(...f.e), f.hit > 0, col);
+    const eb = f.hit === 2 ? bloodOf(new THREE.Vector3(...f.e)) : undefined;
+    shotFx(o, new THREE.Vector3(...f.e), f.hit > 0, col, true, f.hit === 2 ? 2 : f.hit ? 1 : 0, eb);
     for (const e of f.es ?? []) shotFx(o, new THREE.Vector3(...e), false, col, false);   // остальные дробины
     hear(WEAPONS[f.w ?? 'pistol10']?.cls ?? 'pistol', f.o);
   }), []);
@@ -284,7 +314,19 @@ export function Effects() {
       (tr.m.material as THREE.MeshBasicMaterial).color.set(q.color).lerp(new THREE.Color('#fff2c8'), 0.6);
       tr.m.visible = true; tr.t = 0; tr.life = 0.09;
       tr.s.position.copy(q.to); tr.s.visible = q.hit;
-      if (q.flash) { const L = lights[nextL.current++ % LIGHTS]; L.l.position.copy(q.from); L.l.intensity = 6; L.t = 0.06; }
+      if (q.flash) { const L = lights[nextL.current++ % LIGHTS]; L.l.position.copy(q.from); L.l.intensity = 6; L.t = 0.06;
+        const F = flashes[nextF.current++ % FLASHES]; F.s.position.copy(q.from); F.s.scale.setScalar(0.28 + Math.random() * 0.18); (F.s.material as THREE.SpriteMaterial).rotation = Math.random() * 6.3; (F.s.material as THREE.SpriteMaterial).opacity = 1; F.s.visible = true; F.t = 0; }
+      if (q.on) {   // облачко навстречу стрелку: из тела — тёмная кровь (и чуть падает), от стены и земли — пыль (поднимается)
+        const back = q.from.clone().sub(q.to).normalize();
+        if (q.on === 2) { puff(q.to, back, q.blood ?? PAL.blood, 0.16, 0.35, -0.4); puff(q.to, back, q.blood ?? PAL.blood, 0.1, 0.25, 0.1); }
+        else { puff(q.to, back, PAL.sand, 0.14, 0.6, 0.5); if (Math.random() < 0.5) puff(q.to, back, PAL.concrete, 0.09, 0.45, 0.8); }
+      }
+    }
+    for (const F of flashes) if (F.s.visible) { F.t += dt; (F.s.material as THREE.SpriteMaterial).opacity = Math.max(0, 1 - F.t / 0.05); if (F.t > 0.05) F.s.visible = false; }
+    for (const p of puffs) if (p.s.visible) {
+      p.t += dt; const k = p.t / p.life; if (k >= 1) { p.s.visible = false; continue; }
+      p.s.position.addScaledVector(p.v, dt); p.v.multiplyScalar(Math.exp(-dt * 4)); p.s.scale.setScalar(p.grow * (0.45 + 0.55 * Math.sqrt(k)));
+      (p.s.material as THREE.SpriteMaterial).opacity = (1 - k) * 0.85;
     }
     for (const tr of tracers) {
       if (!tr.m.visible && !tr.s.visible) continue;
@@ -297,5 +339,6 @@ export function Effects() {
     for (const L of lights) { L.t -= dt; if (L.t <= 0) L.l.intensity = 0; }
   });
   return <>{tracers.map((t, i) => <group key={i}><primitive object={t.m} /><primitive object={t.s} /></group>)}{lights.map((L, i) => <primitive key={i} object={L.l} />)}
+    {flashes.map((F, i) => <primitive key={`f${i}`} object={F.s} />)}{puffs.map((p, i) => <primitive key={`p${i}`} object={p.s} />)}
     <Grenades /><NadeArc /><Booms /></>;
 }

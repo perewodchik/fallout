@@ -16,7 +16,7 @@ import { myProfile } from './prog';
 import { net, lerpAngle } from './net';
 import { bindInput, look, readSample, onKey, mouse, held } from './input';
 import { useHero } from './hero';
-import { Enemies, Effects, shotFx, combatUI, pickPulseTarget } from './combat';
+import { Enemies, Effects, shotFx, combatUI, pickPulseTarget, bloodFor } from './combat';
 
 /** Ствол в руках (у пистолета — с модами верстака M5): темп, разброс, магазин, дальность, отдача */
 const gunNow = () => weaponOf(net.vitals.weapon || 'pistol10', net.inv.mods, net.inv.prog?.perks);
@@ -145,7 +145,7 @@ function SunFollow() {
 
 // ——— персонажи ———
 /** Движение для анимации: передаётся через ref, чтобы не перерисовывать React каждый кадр */
-export interface Motion { /** руки заняты делом и доля сделанного */ work?: { kind: Work; k: number; at?: [number, number, number] }; /** жест (Клод) */ pose?: string; /** высота на лестнице */ climbY?: number; /** место в машине: куда сдвинуть таз и насколько (0–1 — ещё садится) */ hip?: THREE.Vector3; hipK?: number; /** камера вплотную к спине: тело не рисуем */ near?: boolean; anim: Anim; speed: number; facing: number; fp: boolean; state: number; aim: boolean; act?: string; actUntil?: number; actAt?: number; kickAt?: number; strike?: Strike; strikeAt?: number; landAt?: number; landK?: number; moveYaw?: number; pitch?: number; ride?: string; /** в машине: за рулём, сидит, стоит в кузове */ sit?: 'drive' | 'sit' | 'stand'; carried?: boolean; armed?: boolean; /** куда смотрит (точка мира) */ gaze?: THREE.Vector3 | null; /** сила зелёного свечения радиации 0–1 (при 600+ рад) */ radGlow?: number }
+export interface Motion { /** руки заняты делом и доля сделанного */ work?: { kind: Work; k: number; at?: [number, number, number] }; /** жест (Клод) */ pose?: string; /** высота на лестнице */ climbY?: number; /** место в машине: куда сдвинуть таз и насколько (0–1 — ещё садится) */ hip?: THREE.Vector3; hipK?: number; /** камера вплотную к спине: тело не рисуем */ near?: boolean; anim: Anim; speed: number; facing: number; fp: boolean; state: number; aim: boolean; act?: string; actUntil?: number; actAt?: number; kickAt?: number; /** выстрел: когда и сила отдачи */ shotAt?: number; shotK?: number; strike?: Strike; strikeAt?: number; landAt?: number; landK?: number; moveYaw?: number; pitch?: number; ride?: string; /** в машине: за рулём, сидит, стоит в кузове */ sit?: 'drive' | 'sit' | 'stand'; carried?: boolean; armed?: boolean; /** куда смотрит (точка мира) */ gaze?: THREE.Vector3 | null; /** сила зелёного свечения радиации 0–1 (при 600+ рад) */ radGlow?: number }
 
 export function pickClip(m: Motion): [string, number, boolean?] {
   if (m.state !== PS.Ok) return ['death', 1, true];                       // лежит (нокдаун) — поза падения
@@ -165,7 +165,7 @@ export function pickClip(m: Motion): [string, number, boolean?] {
 function Avatar({ entry, motion, self, weapon = '', extra = UNARMED }: { extra?: Partial<CharOpts>; entry: RosterEntry; motion: React.MutableRefObject<Motion>; self?: boolean; weapon?: string }) {
   const ch = useCharacter(entry.look, 'pistolIdle', extra);
   const busy = useMemo(() => ch ? makeHands(ch) : null, [ch]), clock = useRef(0);
-  const kicked = useRef(0), acted = useRef(0), struck = useRef(0), landed = useRef(0), flying = useRef(false);
+  const kicked = useRef(0), shot = useRef(0), acted = useRef(0), struck = useRef(0), landed = useRef(0), flying = useRef(false);
   useEffect(() => { if (ch && self) (window as any).__me = ch; }, [ch, self]);
   // лицо: боль от удара, напряжение в прицеле, радость от метко убитого врага; губы — за голосом (у Лизы)
   useEffect(() => net.onFx(f => { if (!ch) return; if (f.k === 'hurt' && f.id === entry.id) ch.face.flash('pain', 0.7); if (f.k === 'hit' && f.by === entry.id && f.kill) setTimeout(() => ch.face.flash(f.crit ? 'joy' : 'effort', 0.9), 250); if (f.k === 'down' && f.id === entry.id) ch.face.flash('pain', 2.5); }), [ch, entry.id]);
@@ -175,6 +175,7 @@ function Avatar({ entry, motion, self, weapon = '', extra = UNARMED }: { extra?:
     const m = motion.current;
     if (net.dancing.has(entry.id)) { if (m.state !== PS.Ok || m.speed > 0.6 || m.aim || m.work || m.ride || m.sit) { net.dancing.delete(entry.id); m.pose = undefined; } else m.pose = 'dance'; } else if (m.pose === 'dance' && entry.id !== 'klod') m.pose = undefined;
     if (m.kickAt && m.kickAt !== kicked.current) { kicked.current = m.kickAt; ch.kick(); }
+    if (m.shotAt && m.shotAt !== shot.current) { shot.current = m.shotAt; ch.recoil(m.shotK ?? 1); }
     if (m.strikeAt && m.strikeAt !== struck.current) { struck.current = m.strikeAt; ch.strike(m.strike!, m.strike === 'baton' ? MELEE.baton.hitAt : MELEE.fists.hitAt); }
     if (m.landAt && m.landAt !== landed.current) { landed.current = m.landAt; ch.land(m.landK); }
     // с поднятым стволом корпус держит цель, а ноги идут по ходу движения; пятится — шаг наоборот
@@ -488,7 +489,7 @@ function LocalPlayer() {
         const dirs = w.pellets ? Array.from({ length: w.pellets }, () => jitter(center.clone(), w.spread)) : [center];
         const p = camera.position, R = (d: THREE.Vector3): [number, number, number] => [r5(d.x), r5(d.y), r5(d.z)], seen: ([number, number] | 0)[] = [];
         net.vitals.ammo--;                                   // предсказание счётчика; сервер поправит следующим снимком
-        vm.kick = 1;
+        vm.kick = 1; m.shotAt = performance.now(); m.shotK = recoilK(w.kick);
         // дуло: от 1-го лица — у модели в руках перед камерой, от 3-го — у ствола в руке персонажа
         if ((m.fp || m.near) && vm.muzzle) muzzle.copy(vm.muzzle);
         else { let gun: THREE.Object3D | null = null; g.current.traverse(o => { if (o.userData.id === v.weapon) gun = o; });
@@ -500,7 +501,7 @@ function LocalPlayer() {
           ray.set(p, d); ray.near = Math.max(0, tmp.set(x, y + 1.6, z).sub(p).dot(d) - 0.3); ray.far = ray.near + w.range;
           const hit = ray.intersectObjects(targets, true)[0], eid = hit?.object.userData.eid; ray.near = 0; seen.push(eid !== undefined ? [eid, r3(hit.point.y)] : 0);
           const end = hit?.point ?? p.clone().addScaledVector(d, w.range);
-          if (i < 5 || hit) shotFx(muzzle.clone(), end.clone(), !!hit, me?.color ?? '#ffd27a', i === 0);
+          if (i < 5 || hit) shotFx(muzzle.clone(), end.clone(), !!hit, me?.color ?? '#ffd27a', i === 0, eid !== undefined ? 2 : hit ? 1 : 0, eid !== undefined ? bloodFor(net.enemies.get(eid)?.type) : undefined);
         });
         net.fire([r3(p.x), r3(p.y), r3(p.z)], R(dirs[0]), dirs.slice(1).map(R), v.weapon, seen);
         gunshot(w.cls);
@@ -514,6 +515,8 @@ function LocalPlayer() {
   });
   return <group ref={g}>{me && <Avatar entry={me} motion={motion} self weapon={weapon || (stick ? 'baton' : '')} />}</group>;
 }
+/** Сила отдачи в руках персонажа по «пинку» ствола: пистолет ≈ 0,8, ПП ≈ 0,7, дробовик ≈ 1,5 */
+const recoilK = (kick: number) => 0.35 + Math.sqrt(kick / 0.012) * 0.45;
 const r3 = (v: number) => Math.round(v * 1000) / 1000, r5 = (v: number) => Math.round(v * 1e5) / 1e5;
 /** Отклонить направление на случайный угол в круге радиуса a (рад) */
 const ju = new THREE.Vector3(), jv = new THREE.Vector3();
@@ -575,7 +578,7 @@ function RemotePlayer({ id }: { id: string }) {
   const roster = useRoster();
   const entry = roster.get(id);
   useEffect(() => net.onFx(f => {
-    if (f.k === 'shot' && f.by === id) lastShot.current = performance.now() / 1000;
+    if (f.k === 'shot' && f.by === id) { lastShot.current = performance.now() / 1000; motion.current.shotAt = performance.now(); motion.current.shotK = recoilK((f.w && WEAPONS[f.w]?.kick) || 0.012); }
     if (f.k === 'kick' && f.by === id) motion.current.kickAt = performance.now();
     if (f.k === 'melee' && f.by === id) { const m = motion.current; m.strike = f.w === 'baton' ? 'baton' : m.strike === 'jab' ? 'punch' : 'jab'; m.strikeAt = performance.now(); if (f.w === 'baton') setBaton(true); }
   }), [id]);
