@@ -77,7 +77,7 @@ function makeOutside(b: Build) {
 // ——— нижние этажи башен ———
 function makeTowers(b: Build) {
   const o: [typeof T1, Mat, Mat, Mat][] = [[T1, 'slab', 'green', 'wood'], [T2, 'slab', 'emerald', 'marble'], [T3, 'slab', 'lime', 'wood'], [T4, 'slab', 'mint', 'wood'], [T5, 'slab', 'cream', 'tile'], [T6, 'slab', 'sand', 'wood']];
-  for (const [h, mat, inner, floor] of o) house(b, h, { mat, inner, floor, win: 4, winY: 2.2, dh: 2.6, trim: 'steel', blind: h === T2 ? 'n' : '' });   // в казначействе задняя стена — стена хранилища
+  for (const [h, mat, inner, floor] of o) house(b, h, { mat, inner, floor, win: 4, winY: 2.2, dh: 2.6, trim: 'steelRound', blind: h === T2 ? 'n' : '' });   // в казначействе задняя стена — стена хранилища
   // столбы света под потолком
   for (const h of [T1, T2, T3, T4, T5, T6]) for (const s of [-2.6, 2.6]) b.box('steel', h.x, 4.02, h.z + s, 3.2, 0.08, 0.3).box('lamp', h.x, 3.96, h.z + s, 3, 0.05, 0.18);
   // 1 · казарма: стол с картой, стена карт, койки, оружейная стойка, прилавок каптенармуса
