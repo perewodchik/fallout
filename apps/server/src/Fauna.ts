@@ -87,6 +87,7 @@ export class Wildlife {
       const tag = 'wild:' + g.id;
       if (r.enemies.some(e => e.tag === tag && e.state !== ES.Dead)) continue;
       const w = this.wait.get(g.id) ?? 0; if (w > 0) { this.wait.set(g.id, w - 1); continue; }
+      if (g.id === 'volna' && r.mission?.flags.volna_power) continue;   // дальше толпу у вышки ведёт legends/Volna.ts
       if (g.id === 'wheel_king' && r.mission?.flags.kingDead) continue;   // Король Покрышек — один на всю игру
       if (ps.some(p => g.at.some(([x, z]) => Math.hypot(p.s.x - x, p.s.z - z) < FAR))) continue;
       // ополчение поселения — мирное, пока отряд не в розыске; стоит лицом к улице

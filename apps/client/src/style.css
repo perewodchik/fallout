@@ -853,9 +853,20 @@ body.modal .klodthink { display: none; }
 
 /* Разговор своими словами */
 .ownwords { display: flex; gap: 10px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--a22); }
-.ownwords input { flex: 1; min-width: 0; padding: 9px 12px; background: rgba(0,0,0,.45); border: 1px solid var(--line2); color: var(--tx); font: 500 18px/1.3 var(--h); outline: 0; } .ownwords input:focus { border-color: var(--p); }
-.ownwords input::placeholder { color: var(--mut); }
-.ownwords button { padding: 8px 18px; background: var(--a10); border: 1px solid var(--line2); color: var(--p); font: 600 17px var(--h); cursor: pointer; } .ownwords button:disabled { opacity: .5; cursor: default; }
+.ownbox { position: relative; flex: 1; min-width: 0; display: flex; }
+.ownbox input { width: 100%; min-width: 0; padding: 9px 12px; background: rgba(0,0,0,.45); border: 1px solid var(--line2); color: var(--tx); font: 500 18px/1.3 var(--h); outline: 0; } .ownbox input:focus { border-color: var(--p); }
+.ownbox input::placeholder { color: var(--mut); }
+.ownwords.thinking .ownbox input { padding-right: 38px; border-color: var(--acc); color: var(--acc); cursor: wait; background: linear-gradient(90deg, rgba(0,0,0,.45) 0%, var(--a10) 50%, rgba(0,0,0,.45) 100%); background-size: 200% 100%; animation: ownload 1.2s linear infinite; }
+.ownwords.thinking .ownbox input::placeholder { color: var(--acc); opacity: .95; }
+.ownwords.listening .ownbox input { padding-right: 34px; border-color: var(--bad); color: var(--tx); }
+.ownspin { position: absolute; right: 12px; top: 50%; width: 16px; height: 16px; margin-top: -8px; border: 2px solid var(--a22); border-top-color: var(--acc); border-radius: 50%; animation: ownspin .75s linear infinite; pointer-events: none; }
+.ownrec { position: absolute; right: 12px; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; background: var(--bad); box-shadow: 0 0 8px var(--bad); animation: ownpulse .85s ease-in-out infinite; pointer-events: none; }
+@keyframes ownspin { to { transform: rotate(360deg); } }
+@keyframes ownpulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.75); } }
+@keyframes ownload { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+.ownwords button { padding: 8px 14px; background: var(--a10); border: 1px solid var(--line2); color: var(--p); font: 600 16px var(--h); cursor: pointer; white-space: nowrap; } .ownwords button:disabled { opacity: .5; cursor: default; }
+.ownwords .ownmic.on { border-color: var(--bad); color: var(--bad); background: rgba(255, 90, 58, .15); }
+.dialog .opts button:disabled { opacity: .4; cursor: default; }
 .chat.tip { width: auto; pointer-events: none; font-size: 17px; }
 
 /* Всплывашки: задания, уровень, опыт */
@@ -932,3 +943,6 @@ body.modal .klodthink { display: none; }
 }
 .hud:has(.chat) .subs { bottom: 138px; }
 .hud:has(.carhud) .subs { bottom: 250px; }
+/* Передача с вышки «Волна»: одна строка наверху, пока идёт эфир */
+.efirbar { position: absolute; top: 64px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 7px 14px; background: rgba(0, 0, 0, .62); border-left: 3px solid var(--amber); font-size: 15px; pointer-events: none; white-space: nowrap; }
+.efirbar b { font: 700 16px var(--h); letter-spacing: .02em; color: var(--amber); } .efirbar i { display: block; width: 120px; height: 7px; background: rgba(255, 255, 255, .18); } .efirbar u { display: block; height: 100%; background: var(--amber); transition: width .25s; }

@@ -45,6 +45,8 @@ export * from './vaults/v189.ts';
 export * from './vaults/v163.ts';
 export * from './vaults/v174.ts';
 export * from './legends/volna.ts';
+export * from './legends/efir.ts';
+export * from './legends/m11.ts';
 export * from './legends/bottletree.ts';
 export * from './legends/townlife.ts';
 export * from './keymap.ts';
@@ -56,3 +58,4 @@ export * from './work.ts';
 export * from './salvage.ts';   // после рельефа: места считаются от дорог, камней и ям
 export * from './quests.ts';
 export { acrossCounter } from './reach.ts';
+export { PLACE_PROPS, PROP_BOXES, type PropAt } from './placeProps.ts';

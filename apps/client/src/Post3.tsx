@@ -238,7 +238,7 @@ export function Post3() {
       <Static make={makeMarket} />{DOORS.map((d, i) => <Door key={i} d={d} />)}{PEOPLE.map(([l, x, z, yaw, anim], i) => <Folk key={i} look={l} x={x} z={z} yaw={yaw} anim={anim} />)}
       <mesh ref={fire} position={[752, 0.4, 356.8]}><coneGeometry args={[0.34, 0.8, 9]} /><meshStandardMaterial color="#ff9632" emissive="#ff5e12" emissiveIntensity={2.6} /></mesh><pointLight position={[752, 1.3, 356.8]} color="#ff9238" intensity={4} distance={11} decay={2} />
       <Poster pos={[744.62, 1.9, 333.6]} rot={H} kind={2} /><Poster pos={[779.02, 2, 331]} rot={-H} kind={1} /><Poster pos={[791.02, 2.1, 332]} rot={-H} kind={0} />
-      <Inst name="potted_plant_02" list={[[793.6, 338.6, 0, 1], [802.4, 338.4, 1, 1], [781.4, 338.6, 2, 1], [790.6, 338.4, 0.5, 1]]} /><Inst name="metal_office_desk" list={[[749, 333.4, 0, 1]]} />
+      <Inst name="potted_plant_02" list={[[793.6, 338.6, 0, 1], [802.4, 338.4, 1, 1], [781.4, 338.6, 2, 1], [790.6, 338.4, 0.5, 1]]} /><Inst name="metal_office_desk" list={[[750.7, 333.3, H, 1]]} />
     </group>
   </group>;
 }

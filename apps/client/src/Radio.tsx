@@ -6,13 +6,14 @@ import { create } from 'zustand';
 import { CH1_LAST, levelAt, JOBS, EVENTS, npcReactions } from '@db/shared';
 import { net } from './net';
 import { onKey, kb } from './input';
+import { speak, speaking } from './voice';
 
 export type Station = 'dome' | 'wave';
 /** Что играет: общее для клавиши N и вкладки «Радио» браслета */
 export const useRadio = create<{ st: Station | null; line: number }>(() => ({ st: null, line: 0 }));
 export const radioVol = () => Number(localStorage.getItem('db.radioVol') || 0.6);
 export function setRadioVol(v: number) { localStorage.setItem('db.radioVol', String(v)); if (out) out.gain.value = v; }
-export const STATIONS: [Station, string][] = [['dome', 'РАДИО «КУПОЛ» · 67,7'], ['wave', 'ВОЛНА ПУСТОШИ · 104,2']];
+export const STATIONS: [Station, string][] = [['dome', 'РАДИО «КУПОЛ» · 67,7'], ['wave', 'ВОЛНА ПУСТОШИ · 91,7']];
 
 const DOME = [
   '«Купол-Строй» напоминает: дверь убежища — ваш лучший друг. Не открывайте её без смотрителя.',
@@ -97,11 +98,18 @@ export function radioLine(st: Station, line: number) {
   const ok = clean(st), lines = st === 'dome' ? (net.routine.siren ? ['Это проверка системы оповещения. Это только проверка. Оставайтесь на местах.'] : DOME) : waveLines();
   return ok ? (st === 'wave' ? 'Кривой Лёня: ' : '') + lines[line % lines.length] : st === 'dome' ? 'Ш-ш-ш… «Купол-Строй» напоми… ш-ш… (сюда сигнал убежища не достаёт)' : 'Ш-ш-ш… (под землёй ловятся только помехи — «Волна» слышна на поверхности)';
 }
+const talking = () => { const s = speaking.get('Кривой Лёня'); return !!s && performance.now() < s.until; };
 /** Играет выбранную станцию и листает реплики: одна на экран — в игре или на телефоне */
 export function RadioEngine() {
   const st = useRadio(s => s.st);
   useEffect(() => { if (st) start(st, () => clean(st)); else stop(); return () => stop(); }, [st]);
-  useEffect(() => { if (!st) return; const t = setInterval(() => useRadio.setState(s => ({ line: s.line + 1 })), 11000); return () => clearInterval(t); }, [st]);
+  useEffect(() => { if (!st) return; const t = setInterval(() => { if (!talking()) useRadio.setState(s => ({ line: s.line + 1 })); }, 11000); return () => clearInterval(t); }, [st]);
+  // Лёню слышно, а не только видно: читает вслух, если приём чистый и никто рядом не говорит
+  const line = useRadio(s => s.line);
+  useEffect(() => {
+    if (st !== 'wave' || !clean('wave') || net.mednogorsk?.l10?.live || [...speaking.values()].some(s => performance.now() < s.until)) return;
+    void speak('Кривой Лёня', radioLine('wave', line).replace(/^Кривой Лёня: /, ''));
+  }, [st, line]);
   return null;
 }
 export function Radio() {

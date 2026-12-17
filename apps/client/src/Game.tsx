@@ -8,7 +8,7 @@ import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import type { CharOpts } from './char/character';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { CARS, SURFACE_REGIONS, H17, H17_LIDS, nearBoxes, floorAt, terrainAt, RIDES, WORLD, PS, WEAPONS, LISA, KLOD, SKIN_TONES, levelAt, ceilAt, weaponOf, WEAPON_IDS, GRENADE, skillValue, spreadNow, nadeLaunch, nadeStep, ITEMS, MELEE, KICK, meleeKind, meleeTarget, radEffects, RAD_GLOW_TIER, type Anim, type Box, type RosterEntry, type Look, INTERACT, rayBox, rayTerrain, workOf, spotOf, type Interactable, type Work } from '@db/shared';
+import { CARS, SURFACE_REGIONS, HUTS, HOUSES, SALOON, halfX, halfZ, RUST_ROOMS, H17, H17_LIDS, nearBoxes, floorAt, terrainAt, RIDES, WORLD, PS, WEAPONS, LISA, KLOD, SKIN_TONES, levelAt, ceilAt, weaponOf, WEAPON_IDS, GRENADE, skillValue, spreadNow, nadeLaunch, nadeStep, ITEMS, MELEE, KICK, meleeKind, meleeTarget, radEffects, RAD_GLOW_TIER, type Anim, type Box, type RosterEntry, type Look, INTERACT, rayBox, rayTerrain, workOf, spotOf, type Interactable, type Work } from '@db/shared';
 import { build, buildKey, nearPiece, placeNow, topCamera } from './build';
 import { KLOD_LOOK } from './klodLook';
 import { Spark } from './Spark';
@@ -47,14 +47,35 @@ import { prefs } from './settings';
 
 /** Перекрытия тонкие, а луч камеры идёт полого: край кадра пролезал сквозь потолок и показывал соседний этаж.
  *  Камера остаётся на том же этаже, что и голова: не ближе 0,22 м к плите сверху и снизу */
-const LID = 0.22;
-function underSlab(c: THREE.Vector3, head: number) {
+const LID = 0.28;
+function underSlab(c: THREE.Vector3, pivot: THREE.Vector3) {
+  const head = pivot.y;
+  const clampCeil = (low: number, pad = LID) => { if (head < low && c.y > low - pad) c.y = Math.max(head - 0.6, low - pad); };
   const hold = (b: Box) => {
     if (Math.abs(c.x - b.x) > b.w / 2 + LID || Math.abs(c.z - b.z) > b.d / 2 + LID) return; const low = b.y ?? b.h - 0.2;
     if (head < low && c.y > low - LID) c.y = Math.max(head - 0.6, low - LID); else if (head > b.h && c.y < b.h + LID) c.y = b.h + LID;
   };
   for (const b of nearBoxes(WORLD.boxes, c.x, c.z)) if (b.slab && b.y) hold(b);
   if (Math.abs(c.x - H17.x) < H17.hx + 1 && Math.abs(c.z - H17.z) < H17.hz + 1) for (const b of H17_LIDS) hold(b);
+  const lv = levelAt(c.x);
+  if (lv !== 4) { clampCeil(ceilAt(c.x, c.z)); return; }
+  const inRect = (x0: number, x1: number, z0: number, z1: number) =>
+    (c.x > x0 - 0.35 && c.x < x1 + 0.35 && c.z > z0 - 0.35 && c.z < z1 + 0.35) ||
+    (pivot.x > x0 - 0.2 && pivot.x < x1 + 0.2 && pivot.z > z0 - 0.2 && pivot.z < z1 + 0.2);
+  for (const h of HUTS) {
+    if (Math.abs(pivot.x - h.x) > h.w / 2 + 5 || Math.abs(pivot.z - h.z) > h.d / 2 + 5) continue;
+    if (inRect(h.x - h.w / 2, h.x + h.w / 2, h.z - h.d / 2, h.z + h.d / 2)) clampCeil(terrainAt(h.x, h.z) + h.h, 0.32);
+  }
+  for (const h of HOUSES) {
+    const hx = halfX(h), hz = halfZ(h);
+    if (Math.abs(pivot.x - h.x) > hx + 5 || Math.abs(pivot.z - h.z) > hz + 5) continue;
+    if (inRect(h.x - hx, h.x + hx, h.z - hz, h.z + hz)) clampCeil(terrainAt(h.x, h.z) + (h.h ?? 3.6), 0.32);
+  }
+  if (inRect(SALOON.x0, SALOON.x1, SALOON.z0, SALOON.z1)) clampCeil(terrainAt(500, -138) + 3.8, 0.32);
+  for (const r of RUST_ROOMS) {
+    if (Math.abs(pivot.x - r.x) > r.w / 2 + 5 || Math.abs(pivot.z - r.z) > r.d / 2 + 5) continue;
+    if (inRect(r.x - r.w / 2, r.x + r.w / 2, r.z - r.d / 2, r.z + r.d / 2)) clampCeil(floorAt(r.x, r.z) + r.h, 0.32);
+  }
 }
 /** Камера снаружи не заглядывает в дом через дверь или угол: на какой доле отрезка pivot → камера начинается чужое помещение (1 — не начинается) */
 function roomEdge(p: THREE.Vector3, c: THREE.Vector3): number {
@@ -152,6 +173,7 @@ function Avatar({ entry, motion, self, weapon = '', extra = UNARMED }: { extra?:
   useFrame((_, dt) => {
     if (!ch) return;
     const m = motion.current;
+    if (net.dancing.has(entry.id)) { if (m.state !== PS.Ok || m.speed > 0.6 || m.aim || m.work || m.ride || m.sit) { net.dancing.delete(entry.id); m.pose = undefined; } else m.pose = 'dance'; } else if (m.pose === 'dance' && entry.id !== 'klod') m.pose = undefined;
     if (m.kickAt && m.kickAt !== kicked.current) { kicked.current = m.kickAt; ch.kick(); }
     if (m.strikeAt && m.strikeAt !== struck.current) { struck.current = m.strikeAt; ch.strike(m.strike!, m.strike === 'baton' ? MELEE.baton.hitAt : MELEE.fists.hitAt); }
     if (m.landAt && m.landAt !== landed.current) { landed.current = m.landAt; ch.land(m.landK); }
@@ -275,7 +297,7 @@ function LocalPlayer() {
     if (c === 'KeyZ' && ok && !net.dlg.node) { const id = lootTarget(); if (id) { net.loot(id); sfx('pickup'); } }   // взять всё, не открывая
     if (c === 'KeyH' && ok) {
       const mf = net.myFire();
-      if (mf) net.campCmd({ do: 'harmonica', id: mf.id });
+      if (mf) net.campCmd({ do: 'harmonica', id: mf.id }); else net.dance();
     }
     if (c === 'KeyF' && ok) { { if (performance.now() - lastKick.current < 900) return; lastKick.current = performance.now(); } net.kick(look.yaw); vm.leg = 1; motion.current.kickAt = performance.now(); sfx('whooshBig'); faceFoe(KICK.reach); }
     if (c === 'KeyG' && ok && net.vitals.nades > 0 && nadeHold.current < 0) nadeHold.current = performance.now();
@@ -343,6 +365,7 @@ function LocalPlayer() {
     m.work = working ? { kind: working.pick && !lockId ? 'pry' : workOf(working), k: lockId ? 0.5 : net.vitals.use, at: spot?.hand } : undefined; if (working) jobsNow.set(working.id, { k: net.vitals.use, at: performance.now() }); m.climbY = y - floorAt(x, z);
     if (!m.work && ok && net.panel?.kind === 'loot' && net.lootBox) { const up = /шкаф|полк|стелл|холодил|аптеч|витрин|автомат/i.test(net.lootBox.name ?? ''); m.work = { kind: up ? 'take' : 'dig', k: (now % 1.7) / 1.7 }; m.aim = false; }   // окно обыска открыто — роется, а не стоит столбом
     if (working) { const f = spot?.face ?? [working.x, working.z]; if (Math.hypot(f[0] - x, f[1] - z) > 0.15) m.facing = Math.atan2(f[0] - x, f[1] - z); m.aim = false; }
+    if (working?.id === 'union_photobooth' && spot?.stand && Math.hypot(spot.stand[0] - x, spot.stand[1] - z) < 0.35) { x = spot.stand[0]; z = spot.stand[1]; g.current.position.set(x, y, z); m.sit = 'sit'; m.hip = (m.hip ?? new THREE.Vector3()).set(0, 0.58 + SIT_UP, 0); m.work = undefined; m.speed = 0; m.armed = false; }
     // за делом и на лестнице — вид со стороны, потом как было
     const show = !!working || ride?.pose === 'climb' && !!RIDES[ride.id].open; if (show && m.fp) { m.fp = false; fpBack.current = true; } else if (!show && fpBack.current) { fpBack.current = false; m.fp = true; }
     if (working && spot?.hand) m.gaze = gazeAt.current.set(...spot.hand); else m.gaze = gazeAt.current.set(x - Math.sin(look.yaw) * 8, y + 1.6 + Math.tan(look.pitch) * 8, z - Math.cos(look.yaw) * 8);
@@ -403,7 +426,7 @@ function LocalPlayer() {
       camDist.current = want < camDist.current ? want : THREE.MathUtils.lerp(camDist.current, want, 1 - Math.exp(-dt * 6));
       camera.position.copy(pivot).addScaledVector(back, camDist.current);
       if (levelAt(pivot.x) === 4 && pivot.y - terrainAt(pivot.x, pivot.z) < 2.6) { const k = roomEdge(pivot, camera.position); if (k < 1) { camDist.current = Math.max(0.5, camDist.current * k); camera.position.copy(pivot).addScaledVector(back, camDist.current); } }
-      if (!car) underSlab(camera.position, pivot.y);
+      if (!car) underSlab(camera.position, pivot);
       // прижаты к стене — камере нет места: временно смотрим из глаз, с руками в кадре (запас 0.85/1.25, чтобы не мигало)
       m.near = !car && m.state === PS.Ok && want < (m.near ? 0.95 : 0.6);
       if (m.near) camera.position.set(x, y + 1.62 * height - crouch, z).add(dir.set(0, 0.04, -0.1).applyEuler(camera.rotation));

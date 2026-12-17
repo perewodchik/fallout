@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { FORT, inPost, PLACE_BOXES, HUTS, TOWNS, WHEEL, GORA, VOICE_TAPES, ZOTOV_JOURNALS, placeAt, wantedFlag, levelAt, floorAt, type Box, type CarType, type Town } from '@db/shared';
+import { FORT, inPost, PLACE_BOXES, PLACE_PROPS, HUTS, TOWNS, WHEEL, GORA, VOICE_TAPES, ZOTOV_JOURNALS, placeAt, wantedFlag, levelAt, floorAt, type Box, type CarType, type Town } from '@db/shared';
 import { net } from './net';
 import { meterBox, pbr } from './pbr';
 import { carModel } from './carModels';
@@ -194,9 +194,9 @@ function PBox({ b, i }: { b: Box; i: number }) {
     case 'hull': return b.w > 20 ? <Envelope b={b} /> : <mesh position={[b.x, b.h / 2, b.z]} geometry={geo} material={MAT.plate()} castShadow receiveShadow />;
     case 'hut': return <mesh position={[b.x, b.h / 2, b.z]} geometry={geo} material={MAT.planks()} castShadow receiveShadow />;
     case 'scrap': return <group position={at}>
-      <mesh position-y={b.h / 2} rotation-z={b.w > b.d ? 0 : (i % 3 - 1) * 0.03} rotation-x={b.w > b.d ? (i % 3 - 1) * 0.03 : 0} geometry={geo} material={i % 4 === 2 ? MAT.rust() : MAT.iron()} castShadow receiveShadow />
-      {b.w > b.d ? [-1, 1].map(s => <mesh key={s} position={[s * (b.w / 2 - 0.2), b.h / 2 + 0.15, 0]} material={MAT.rust()}><boxGeometry args={[0.12, b.h + 0.3, b.d + 0.1]} /></mesh>)
-        : [-1, 1].map(s => <mesh key={s} position={[0, b.h / 2 + 0.15, s * (b.d / 2 - 0.2)]} material={MAT.rust()}><boxGeometry args={[b.w + 0.1, b.h + 0.3, 0.12]} /></mesh>)}
+      <mesh position-y={b.h / 2} geometry={geo} material={i % 4 === 2 ? MAT.rust() : MAT.iron()} castShadow receiveShadow />
+      {b.w > b.d ? [-1, 1].map(s => <mesh key={s} position={[s * (b.w / 2 - 0.16), b.h / 2 + 0.15, 0]} material={MAT.rust()}><boxGeometry args={[0.14, b.h + 0.3, b.d + 0.16]} /></mesh>)
+        : [-1, 1].map(s => <mesh key={s} position={[0, b.h / 2 + 0.15, s * (b.d / 2 - 0.16)]} material={MAT.rust()}><boxGeometry args={[b.w + 0.16, b.h + 0.3, 0.14]} /></mesh>)}
     </group>;
     case 'container': return <group position={at}>
       <mesh position-y={b.h / 2} geometry={geo} material={MAT.shutter(CONTAINER_PAINT[i % CONTAINER_PAINT.length])} castShadow receiveShadow />
@@ -305,11 +305,15 @@ function Gates() {
         {[-1, 1].map(s => <mesh key={s} position={[0, 1.4, s * 1.6]} material={MAT.planks()} castShadow><boxGeometry args={[0.14, 2.8, 0.14]} /></mesh>)}
         <Sign text="СУХОЙ КЛЮЧ" sub="живём тихо · не воруй" pos={[0.08, 2.4, 0]} rot={Math.PI / 2} w={3.6} color="#2a1a0a" bg="#d8c9a0" />
       </group>
-      {/* Колесо: арка над воротами с подвешенной покрышкой */}
+      {/* Колесо: арка над воротами с подвешенной на цепи покрышкой */}
       <group position={[W0 + 0.6, 0, (g0 + g1) / 2]}>
         {[g0 - 0.3, g1 + 0.3].map(z => <mesh key={z} position={[0, 2.6, z]} material={MAT.rust()} castShadow><boxGeometry args={[0.3, 5.2, 0.3]} /></mesh>)}
         <mesh position={[0, 5.1, 0]} material={MAT.rust()} castShadow><boxGeometry args={[0.3, 0.3, g1 - g0 + 1]} /></mesh>
+        {[-1.2, 1.2].map(z => <mesh key={`h${z}`} position={[0.12, 4.72, z]} material={BARS}><cylinderGeometry args={[0.02, 0.02, 0.72, 6]} /></mesh>)}
         <Sign text="КОЛЕСО" sub="чужим — разворот" pos={[0.2, 4.35, 0]} rot={Math.PI / 2} w={3.4} color="#e85a2a" bg="rgba(20,10,6,.95)" />
+        {/* цепь от верхней балки до покрышки */}
+        <mesh position={[0, 4.42, 0]} material={BARS} castShadow><cylinderGeometry args={[0.025, 0.025, 1.45, 6]} /></mesh>
+        {[4.85, 4.55, 4.25, 3.95].map((y, idx) => <mesh key={y} position={[0, y, 0]} rotation-y={idx % 2 ? Math.PI / 2 : 0} material={BARS}><torusGeometry args={[0.055, 0.016, 6, 10]} /></mesh>)}
         <mesh position={[0, 3.3, 0]} rotation-z={Math.PI / 2} material={RUBBER} castShadow><torusGeometry args={[0.36, 0.14, 8, 16]} /></mesh>
       </group>
       {/* Гора Мусора: ворота с запада и востока */}
@@ -337,33 +341,7 @@ function Gates() {
 
 // ——— мелкие модели: бочки, ящики, генераторы, мебель по местам ———
 function Props() {
-  const L = useMemo(() => {
-    const r = rng(19), around = (x: number, z: number, n: number, rad: number): P[] => Array.from({ length: n }, () => [x + (r() - 0.5) * rad, z + (r() - 0.5) * rad, r() * 6.3, 0.9 + r() * 0.2]);
-    return {
-      barrels: [[330, 535.5, 0, 1], [286, 543.5, 0, 1], [1293, 49, 0, 1], [1330, 49.5, 0.6, 1], [1352, 46, 0, 1], [1376, 55, 0, 1], [348, -24, 0, 1], [330, 23, 0, 1], [1058, 46, 0, 1], [1245, 319, 0, 1], [1023, 238, 0, 1]] as P[],
-      fireBarrels: [[330, 0, 0, 1], [1322, 66, 0, 1], [1005, 254, 0, 1]] as P[],
-      crates: [...around(342, 12, 3, 4), ...around(1342, 44, 3, 3), [282, 542, 0.3, 1], [1246, 312, 0.2, 1], [1272, 292, 1, 1]] as P[],
-      milCrates: [[346, -11, 0.4, 1], [320, 6, 1.1, 1], [1067, 40, 0.3, 1], [1249, 310, 0.2, 1]] as P[],
-      jerry: [[343.6, 10, 0, 1], [1293.6, 53.6, 0, 1], [1059, 50, 0.4, 1], [1019, 251, 0, 1]] as P[],
-      generators: [[1343, 67, Math.PI / 2, 1], [356, 26, 0, 1], [1258, 320, 0, 1]] as P[],
-      propane: [[1300, 54, 0, 1], [1366, 86, 0, 1]] as P[],
-      tables: [[1333, 81, 0, 1], [1341, 81, 0, 1], [327, 556, 0.3, 1]] as P[],
-      picnic: [[1004, 255, 0.5, 1]] as P[],
-      stools: [[1335, 75.8, 0, 1], [1338, 75.8, 0, 1], [1340.5, 75.8, 0, 1]] as P[],
-      shelves: [[1343, 80.4, Math.PI, 1], [1299, 79.6, Math.PI, 1], [1310, 79.6, Math.PI, 1]] as P[],
-      medical: [[1304, 79.6, 0, 1], [1300, 74, 0, 1]] as P[],
-      radio: [[1366, 83.6, Math.PI, 1], [303, 4, 0, 1]] as P[],
-      lamps: [[331, 551, 0, 1], [1308, 56.6, 0, 1], [1348, 63.4, Math.PI, 1], [1296, 66, 0, 1]] as P[],
-      sofa: [[308.5, 4.5, -Math.PI / 2, 1], [1008, 257, 0.4, 1]] as P[],
-      armchair: [[1362, 83, Math.PI, 1], [306, -4, -Math.PI / 2 + 0.3, 1]] as P[],
-      cabinets: [[1360, 76.8, 0, 1], [339, 567.2, Math.PI, 1]] as P[],
-      rims: [...around(316, -2, 4, 8), ...around(1360, 40, 4, 8)] as P[],
-      deadTrees: [[290, 560, 0.4, 1.2], [362, 580, 1.4, 1], [1029, 230, 2.2, 1.1], [1308, 578, 0.2, 1.1], [1280, 618, 3, 1]] as P[],
-      boulders: [[851, 30, 0.4, 1.4], [866, 68, 1, 1.1], [1450, 360, 2.1, 1.5], [1230, 280, 1.4, 1.6]] as P[],
-      carts: [[1324, 66, 0.6, 1], [1067, 50, 1.2, 1]] as P[],
-      boxes: [...around(1314, 55, 4, 3), ...around(1013, 252, 3, 5)] as P[],
-    };
-  }, []);
+  const L = PLACE_PROPS;
   return (
     <>
       <Inst name="barrel_03" list={L.barrels} />

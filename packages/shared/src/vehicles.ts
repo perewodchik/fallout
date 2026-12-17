@@ -41,9 +41,13 @@ export interface Ramp { x: number; z: number; yaw: number; w: number; l: number;
 export const RAMPS: Ramp[] = [
   { x: 470, z: 20, yaw: 0, w: 4.4, l: 8, h: 1.7 }, { x: 545, z: -10, yaw: Math.PI, w: 4.4, l: 8, h: 1.9 }, { x: 440, z: -22, yaw: -Math.PI / 2, w: 4.4, l: 7, h: 1.5 },
 ];
+/** Бетонные пролёты-трамплины (визуал свой — не рисуются как земляные в cars.tsx) */
+const EXTRA_RAMPS: Ramp[] = [
+  { x: 487.95, z: -57.34, yaw: Math.PI / 2 - 0.16, w: 3.2, l: 8.3, h: 4.72 },
+];
 /** Высота земли в точке (рельеф и трамплины) */
 export function groundAt(x: number, z: number): number {
-  for (const r of RAMPS) {
+  for (const r of [...RAMPS, ...EXTRA_RAMPS]) {
     const dx = x - r.x, dz = z - r.z; if (Math.abs(dx) > r.l || Math.abs(dz) > r.l) continue;
     const u = -dx * Math.sin(r.yaw) - dz * Math.cos(r.yaw), s = dx * Math.cos(r.yaw) - dz * Math.sin(r.yaw);
     if (Math.abs(u) <= r.l / 2 && Math.abs(s) <= r.w / 2) return Math.max(terrainAt(x, z), r.h * (u + r.l / 2) / r.l);
@@ -74,8 +78,8 @@ export const carBlobs = (s: { x: number; z: number; yaw: number }, d: CarDef): B
 export function carLocal(s: { x: number; z: number; yaw: number }, x: number, z: number): [number, number] { const dx = x - s.x, dz = z - s.z, sn = Math.sin(s.yaw), cs = Math.cos(s.yaw); return [dx * cs - dz * sn, -dx * sn - dz * cs]; }
 export function seatPos(s: { x: number; y: number; z: number; yaw: number }, seat: Seat): [number, number, number] { const sn = Math.sin(s.yaw), cs = Math.cos(s.yaw); return [s.x + cs * seat.x - sn * seat.z, s.y + seat.y, s.z - sn * seat.x - cs * seat.z]; }
 
-/** Машины не заезжают на мост и на берег за воротами Брода (шлагбаум от завала до завала) и не протискиваются в двери домов */
-export const CAR_STOP: Box[] = [{ x: 500, z: -60, w: 34, d: 0.8, h: 1, kind: 'bound' }, ...HOUSES.map((h): Box => ({ x: h.x, z: h.z, w: halfX(h) * 2 + 0.4, d: halfZ(h) * 2 + 0.4, h: 3.2, kind: 'bound' }))];
+/** Машины не протискиваются в двери домов (въезд в Ржавый Брод открыт после открытия ворот) */
+export const CAR_STOP: Box[] = [...HOUSES.map((h): Box => ({ x: h.x, z: h.z, w: halfX(h) * 2 + 0.4, d: halfZ(h) * 2 + 0.4, h: 3.2, kind: 'bound' }))];
 
 export function carStep(s0: CarState, inp: CarInput, dt: number, d: CarDef, blobs: Blob[] = [], out?: CarHit, boxes: Box[] = WORLD.boxes): CarState {
   const s = { ...s0 }, sn = Math.sin(s.yaw), cs = Math.cos(s.yaw);
@@ -115,7 +119,7 @@ export function carStep(s0: CarState, inp: CarInput, dt: number, d: CarDef, blob
   };
   const solid = [...CAR_STOP, ...nearBoxes(boxes, s.x, s.z)];
   for (let k = 0; k < 3; k++) for (const b of solid) {
-    if (s.y >= b.h - 0.05 || b.slab || b.y && s.y + d.h <= b.y || Math.abs(b.x - s.x) > b.w / 2 + d.hl + 0.2 || Math.abs(b.z - s.z) > b.d / 2 + d.hl + 0.2) continue;
+    if (s.y >= b.h - 0.05 || b.slab || b.drive || b.y && s.y + d.h <= b.y || Math.abs(b.x - s.x) > b.w / 2 + d.hl + 0.2 || Math.abs(b.z - s.z) > b.d / 2 + d.hl + 0.2) continue;
     const c = carBlobs(s, d)[k], qx = Math.max(b.x - b.w / 2, Math.min(c.x, b.x + b.w / 2)), qz = Math.max(b.z - b.d / 2, Math.min(c.z, b.z + b.d / 2));
     let nx = c.x - qx, nz = c.z - qz; const dist = Math.hypot(nx, nz); if (dist >= c.r) continue;
     if (dist > 1e-5) { nx /= dist; nz /= dist; push(c.x, c.z, nx, nz, c.r - dist, 1); }

@@ -17,8 +17,8 @@ import { textTexture } from './Level';
 const PAINT: Record<CarType, { a: string; b: string; split: number; rust: number; metal: number }> = {
   farmer: { a: '#3f8f86', b: '#e6dcc0', split: 1.3, rust: 0.5, metal: 0.25 }, kometa: { a: '#b8322c', b: '#efe3cc', split: -0.63, rust: 0.34, metal: 0.45 }, sand: { a: '#d08a24', b: '#3a3732', split: 5, rust: 0.6, metal: 0.2 }, bus: { a: '#3d7486', b: '#dfcfa8', split: 1.06, rust: 0.82, metal: 0.2 },
 };
-function paintMat(t: CarType) {
-  const P = PAINT[t], u = { uA: { value: new THREE.Color(P.a) }, uB: { value: new THREE.Color(P.b) }, uSplit: { value: P.split }, uRust: { value: P.rust }, uHurt: { value: 0 } };
+function paintMat(t: CarType, own: { a?: string; b?: string } = {}) {
+  const P = { ...PAINT[t], ...own }, u = { uA: { value: new THREE.Color(P.a) }, uB: { value: new THREE.Color(P.b) }, uSplit: { value: P.split }, uRust: { value: P.rust }, uHurt: { value: 0 } };
   const m = new THREE.MeshStandardMaterial({ metalness: P.metal, roughness: 0.34, envMapIntensity: 1.15 }); m.name = 'car-paint'; m.userData.u = u;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
@@ -168,16 +168,35 @@ function Puffs() {
 }
 const DUST: [number, number, number] = [0.6, 0.45, 0.28];
 
+/** Мягкая радиально-овальная тень под машиной: плавно сходит в ноль задолго до краёв прямоугольника */
+let carShadowTex: THREE.CanvasTexture | null = null;
+function getCarShadowTex() {
+  if (carShadowTex) return carShadowTex;
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d')!;
+  const r = g.createRadialGradient(128, 128, 8, 128, 128, 110);
+  r.addColorStop(0, 'rgba(0,0,0,0.32)');
+  r.addColorStop(0.38, 'rgba(0,0,0,0.22)');
+  r.addColorStop(0.68, 'rgba(0,0,0,0.07)');
+  r.addColorStop(0.88, 'rgba(0,0,0,0)');
+  r.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = r; g.fillRect(0, 0, 256, 256);
+  carShadowTex = new THREE.CanvasTexture(c);
+  return carShadowTex;
+}
+
 /** Табличка маршрута над лобовым стеклом автобуса */
 function Route() { const m = useMemo(() => new THREE.MeshBasicMaterial({ map: textTexture(['7  СОЛНЕЧНЫЕ ХОЛМЫ'], 1024, 150, { font: '700 100px Oswald, Bahnschrift, Arial Narrow, sans-serif', color: '#e8d9a8', bg: '#1c1b18' }), color: '#cfc6ae' }), []); return <mesh position={[0, 2.37, -3.675]} rotation-y={Math.PI} material={m}><planeGeometry args={[1.62, 0.24]} /></mesh>; }
 const GEARS: Record<CarType, number> = { farmer: 3, kometa: 4, sand: 4, bus: 4 };
 function Car({ id, type }: { id: number; type: CarType }) {
   const M = useMemo(() => carModel(type), [type]), paint = useMemo(() => paintMat(type), [type]), head = useMemo(() => MAT.head.clone(), []), tail = useMemo(() => MAT.tail.clone(), []);
+  const shadowMat = useMemo(() => new THREE.MeshBasicMaterial({ map: getCarShadowTex(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), []);
   const root = useRef<THREE.Group>(null!), body = useRef<THREE.Group>(null!), helm = useRef<THREE.Group>(null!), wh = useRef<(THREE.Group | null)[]>([]), doors = useRef<(THREE.Group | null)[]>([]), holes = useRef<(THREE.Mesh | null)[]>([]), acc = useRef(0), rpm = useRef(0), snd = useRef<Record<string, Loop | null>>({});
-  useEffect(() => () => { for (const l of Object.values(snd.current)) l?.stop(); snd.current = {}; }, []);
+  useEffect(() => () => { for (const l of Object.values(snd.current)) l?.stop(); snd.current = {}; shadowMat.dispose(); }, [shadowMat]);
   useFrame((_, dt) => {
     const c = net.cars.get(id), p = poses.get(id); if (!c || !p) return; const f = net.drive?.id === id ? { ...c.frames[c.frames.length - 1], ...net.drive.s } : c.view, d = CARS[type];
     root.current.position.set(p.x, p.y, p.z); root.current.rotation.set(p.pitch, p.yaw, p.roll, 'YXZ'); body.current.position.y = p.by; body.current.rotation.set(p.bp, 0, p.br); helm.current.rotation.z = -p.steer * 2.2;
+    shadowMat.opacity = Math.max(0, 1 - Math.max(0, p.y - groundAt(p.x, p.z)) * 0.45);
     M.wheels.forEach((w, i) => { const g = wh.current[i]; if (!g) return; g.rotation.y = w.steer ? -p.steer * d.turn * 0.95 : 0; g.children[0].rotation.x = p.spin / w.r; });
     [-1, 1].forEach((s, i) => { const g = doors.current[i], h = holes.current[i]; if (!g || !h) return; const v = doorAt(id, s); g.visible = h.visible = v > 0.01; g.rotation.y = s * v * 1.1; });
     const on = !!f.seats[0], hurt = 1 - f.hp; paint.userData.u.uHurt.value = f.fire ? 1 : Math.max(0, hurt - 0.15); head.emissiveIntensity = on ? 3 : 0.15; tail.emissiveIntensity = on ? f.brake || f.hand ? 3.5 : 0.9 : 0.2;
@@ -199,28 +218,39 @@ function Car({ id, type }: { id: number; type: CarType }) {
     loop(`car_${type === 'bus' ? 'farmer' : type}`, rpm.current > 0.15 ? (f.gas ? 0.5 : 0.3) * Math.min(1, rpm.current * 1.4) : 0, Math.max(0.35, rpm.current) * (type === 'bus' ? 0.72 : 1)); if (type === 'kometa') loop('car_hum', rpm.current * 0.16, 0.6 + rpm.current * 0.6);
     loop('car_gravel', f.ground ? Math.min(0.3, v * 0.014) : 0, 0.75 + v * 0.015); loop('car_skid', f.ground ? Math.min(0.4, Math.max(0, slip - 1.2) * 0.09) : 0, 0.9 + slip * 0.02);
   });
-  const big = M.wheels[2], D = DOORS[type];
+  const big = M.wheels[2], D = DOORS[type], dim = CARS[type];
   const leaf = useMemo(() => { if (!D) return null; const [x, a, b, y0, y1] = D, box = (s: number, w: number, off: number, pad: number) => new THREE.BoxGeometry(w, y1 - y0 - pad, b - a - pad).translate(s * (x + off), (y0 + y1) / 2, (a + b) / 2); return [-1, 1].map(s => ({ s, skin: box(s, 0.03, 0.012, 0), trim: box(s, 0.03, -0.018, 0.08), hole: box(s, 0.012, 0.002, 0.03) })); }, [D]);
   return (
     <group ref={root} name={`car-${type}`}>
+      <mesh position={[0, 0.04, 0]} rotation-x={-Math.PI / 2} material={shadowMat} renderOrder={1} raycast={() => {}}><planeGeometry args={[dim.hw * 2.8, dim.hl * 2.6]} /></mesh>
       <group ref={body}>
-        {[...M.parts].map(([k, g]) => <mesh key={k} geometry={g} material={k === 'paint' ? paint : k === 'head' ? head : k === 'tail' ? tail : MAT[k]} castShadow={k !== 'glass' && k !== 'head' && k !== 'tail'} receiveShadow={k !== 'glass'} renderOrder={k === 'glass' ? 2 : 0} />)}
+        {[...M.parts].map(([k, g]) => <mesh key={k} geometry={g} material={k === 'paint' ? paint : k === 'head' ? head : k === 'tail' ? tail : MAT[k]} receiveShadow={k !== 'glass'} renderOrder={k === 'glass' ? 2 : 0} />)}
         {leaf && D && leaf.map(({ s, skin, trim, hole }, i) => <group key={s}>
           <mesh ref={m => { holes.current[i] = m; }} geometry={hole} material={MAT.dark} visible={false} />
-          <group ref={g => { doors.current[i] = g; }} position={[s * D[0], 0, D[1]]} visible={false}><group position={[-s * D[0], 0, -D[1]]}><mesh geometry={skin} material={paint} castShadow /><mesh geometry={trim} material={MAT.seat} />
+          <group ref={g => { doors.current[i] = g; }} position={[s * D[0], 0, D[1]]} visible={false}><group position={[-s * D[0], 0, -D[1]]}><mesh geometry={skin} material={paint} /><mesh geometry={trim} material={MAT.seat} />
             <mesh material={MAT.chrome} position={[s * (D[0] + 0.035), D[4] - 0.14, D[2] - 0.12]}><boxGeometry args={[0.03, 0.03, 0.15]} /></mesh></group></group></group>)}
         {type === 'bus' && <Route />}
         <group position={[M.helm[0], M.helm[1], -M.helm[2]]} rotation-x={-M.helm[3]}>
-          <group ref={helm}><mesh material={MAT.dark} castShadow><torusGeometry args={[0.17, 0.014, 8, 28]} /></mesh>{[0, 1, 2].map(i => <mesh key={i} material={MAT.chrome} rotation-z={i * 2.094 + 0.52}><boxGeometry args={[0.32, 0.014, 0.01]} /></mesh>)}</group>
+          <group ref={helm}><mesh material={MAT.dark}><torusGeometry args={[0.17, 0.014, 8, 28]} /></mesh>{[0, 1, 2].map(i => <mesh key={i} material={MAT.chrome} rotation-z={i * 2.094 + 0.52}><boxGeometry args={[0.32, 0.014, 0.01]} /></mesh>)}</group>
           <mesh material={MAT.dark} position={[0, 0, -0.16]} rotation-x={Math.PI / 2}><cylinderGeometry args={[0.02, 0.025, 0.32, 10]} /></mesh>
         </group>
       </group>
       {M.wheels.map((w, i) => (
         <group key={i} ref={g => { wh.current[i] = g; }} position={[w.x, w.y, -w.f]}><group>
-          <group rotation-y={w.x < 0 ? Math.PI : 0} scale={[w.w / big.w, w.r / big.r, w.r / big.r]}><mesh geometry={M.wheel.tyre} material={MAT.tyre} castShadow /><mesh geometry={M.wheel.metal} material={type === 'sand' ? MAT.red : MAT.rim} /></group>
+          <group rotation-y={w.x < 0 ? Math.PI : 0} scale={[w.w / big.w, w.r / big.r, w.r / big.r]}><mesh geometry={M.wheel.tyre} material={MAT.tyre} /><mesh geometry={M.wheel.metal} material={type === 'sand' ? MAT.red : MAT.rim} /></group>
         </group></group>))}
     </group>
   );
+}
+
+/** Только кузов и колёса, без водителя и физики: машины, которыми управляет сюжет (фургон Свидетелей). spin — пройдено метров */
+export function CarShell({ type, a, b, spin }: { type: CarType; a?: string; b?: string; spin: { current: number } }) {
+  const M = useMemo(() => carModel(type), [type]), paint = useMemo(() => paintMat(type, { ...(a ? { a } : {}), ...(b ? { b } : {}) }), [type, a, b]), wh = useRef<(THREE.Group | null)[]>([]), big = M.wheels[2];
+  useFrame(() => M.wheels.forEach((w, i) => { const g = wh.current[i]; if (g) g.rotation.x = -spin.current / w.r; }));
+  return <>
+    {[...M.parts].map(([k, g]) => <mesh key={k} geometry={g} material={k === 'paint' ? paint : MAT[k]} receiveShadow={k !== 'glass'} castShadow={k === 'paint'} renderOrder={k === 'glass' ? 2 : 0} />)}
+    {M.wheels.map((w, i) => <group key={i} position={[w.x, w.y, -w.f]} ref={g => { wh.current[i] = g; }}><group rotation-y={w.x < 0 ? Math.PI : 0} scale={[w.w / big.w, w.r / big.r, w.r / big.r]}><mesh geometry={M.wheel.tyre} material={MAT.tyre} castShadow /><mesh geometry={M.wheel.metal} material={MAT.rim} /></group></group>)}
+  </>;
 }
 
 /** Земляные трамплины с дощатым настилом */

@@ -1,9 +1,10 @@
 // Посидеть: ближайший свободный стул под E, и пианино — две октавы с клавиатуры или мышью. Сервер — apps/server/src/Chairs.ts
 import { useEffect, useRef, useState } from 'react';
-import { CHAIRS, TUNES, floorAt, levelAt, type Chair } from '@db/shared';
+import { CHAIRS, floorAt, levelAt, type Chair } from '@db/shared';
 import { net } from './net';
 import { audioGraph } from './sfx';
-import { markPanel, relock } from './input';
+import { markPanel, release, relock } from './input';
+import { useUI } from './store';
 
 /** Стулья из готовых моделей: их расставляют разные сцены, поэтому место запоминает сам Inst */
 const MODEL: Record<string, [number, number[]]> = { SchoolChair_01: [0.46, [0]], ArmChair_01: [0.42, [0]], sofa_02: [0.44, [-0.5, 0.5]], metal_stool_01: [0.6, [0]] };
@@ -39,12 +40,23 @@ export function Piano() {
   useEffect(() => net.onFx(f => { if (f.k !== 'note') return; const s = net.sits[f.by]; if (f.by !== net.id || !mine.delete(f.n)) pianoNote(f.n, s ? Math.hypot(s[0] - net.me.x, s[2] - net.me.z) : 8); setDown(d => [...d, f.n]); setTimeout(() => setDown(d => d.filter((n, i) => n !== f.n || d.indexOf(n) !== i)), 180); }), []);
   useEffect(() => {
     if (!on) return; markPanel(); document.exitPointerLock?.();
-    const key = (e: KeyboardEvent) => { const t = e.target as HTMLElement; if (t?.tagName === 'INPUT') return; e.stopImmediatePropagation(); if (e.type === 'keyup') { held.current.delete(e.code); return; } if (e.code === 'Escape' || e.code === 'Space') { e.preventDefault(); standUp(); return; } const i = CODES.indexOf(e.code); if (i < 0 || held.current.has(e.code) || e.repeat) return; e.preventDefault(); held.current.add(e.code); hit(LOW + i); };
+    const key = (e: KeyboardEvent) => {
+      if (useUI.getState().bug) return;
+      const t = e.target as HTMLElement;
+      if (t?.tagName === 'INPUT' || t?.tagName === 'TEXTAREA') return;
+      if (e.code === 'F1') return;
+      e.stopImmediatePropagation();
+      if (e.type === 'keyup') { held.current.delete(e.code); return; }
+      if (e.code === 'Escape' || e.code === 'Space') { e.preventDefault(); release.modalAt = performance.now(); markPanel(); standUp(); return; }
+      const i = CODES.indexOf(e.code);
+      if (i < 0 || held.current.has(e.code) || e.repeat) return;
+      e.preventDefault(); held.current.add(e.code); hit(LOW + i);
+    };
     window.addEventListener('keydown', key, true); window.addEventListener('keyup', key, true); return () => { window.removeEventListener('keydown', key, true); window.removeEventListener('keyup', key, true); held.current.clear(); void relock(); };
   }, [on]);
   if (!on) return null; const label = (n: number) => CODES[n - LOW].replace(/Key|Digit/, '');
   return <div className="piano" onPointerDown={e => e.stopPropagation()}>
-    <div className="phead"><b>Пианино «Якоря»</b><span>Играйте мышью или клавишами</span>{TUNES.map(t => <button key={t.id} onClick={() => net.room.send('sit', { tune: t.id })}>{t.name}</button>)}<button className="out" onClick={standUp}>Встать · Esc</button></div>
+    <div className="phead"><button className="out" onClick={() => { release.modalAt = performance.now(); markPanel(); standUp(); }}>Встать · Esc</button></div>
     <div className="pkeys">{whites.map((n, i) => <button key={n} className={`w${down.includes(n) ? ' on' : ''}`} style={{ left: `${i / whites.length * 100}%`, width: `${100 / whites.length}%` }} onPointerDown={() => hit(n)}><i>{label(n)}</i></button>)}
       {CODES.map((_, i) => LOW + i).filter(black).map(n => <button key={n} className={`b${down.includes(n) ? ' on' : ''}`} style={{ left: `${(whites.filter(w => w < n).length - 0.3) / whites.length * 100}%`, width: `${60 / whites.length}%` }} onPointerDown={() => hit(n)}><i>{label(n)}</i></button>)}</div>
   </div>;

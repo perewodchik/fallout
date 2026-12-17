@@ -3,7 +3,7 @@ import { OwnWords, talkNow } from './Talk';
 import { tracked } from './Toasts';
 import { PIECES, optionOpen } from '@db/shared';
 import { useEffect, useRef, useState } from 'react';
-import { floorAt, chapter2Goal, m00Step, m00Goal, INTERACT, STAGES, DIALOGS, DOOR_WAVES, PS, ES, S, CH1_LAST, EVENTS, JOBS, STAT_KEYS, CONTAINERS, ROOM_LOCKERS, ROOM_PIPS, LOOT_RADIUS, HACK_TRIES, skillValue, hackDump, type Interactable, type StatKey }  from '@db/shared';
+import { VOLNA, inVolnaPen, volnaCrowd, floorAt, chapter2Goal, m00Step, m00Goal, INTERACT, STAGES, DIALOGS, DOOR_WAVES, PS, ES, S, CH1_LAST, EVENTS, JOBS, STAT_KEYS, CONTAINERS, ROOM_LOCKERS, ROOM_PIPS, LOOT_RADIUS, HACK_TRIES, skillValue, hackDump, type Interactable, type StatKey }  from '@db/shared';
 import { useMemo } from 'react';
 import { Lockpick } from './Lockpick';
 import { useUI } from './store';
@@ -38,14 +38,24 @@ export function interactHidden(it: Interactable): boolean {
   // места пустоши (M6): житель ещё не пришёл (needs), пленник уже свободен (gone), карманы уже пусты
   if (it.place) { if (it.needs && !f[it.needs]) return true; if (it.gone && f[it.gone]) return true; if (it.id.startsWith('pocket_') && net.inv.looted.includes(it.id)) return true; }
   if (it.id === 'event') {
-    const ev = net.quest.ev; if (!ev || !EVENTS[ev.kind].use) return true;
+    const ev = net.quest.ev; if (!ev || ev.done || !EVENTS[ev.kind].use) return true;
     it.x = ev.x; it.z = ev.z; it.name = ev.name;
   }
   const bot = BOTS[it.id]; if (bot) { const e = [...net.enemies.values()].find(e => e.type === bot && e.view.state !== ES.Dead); if (!e) return true; it.x = e.view.x; it.z = e.view.z; }
+  // плёнка и тетрадь уже в браслете — подбирать нечего
+  if (it.id.startsWith('tape_') && net.legends.tapes.found.includes(it.id.slice(5)) || it.id.startsWith('journal_') && net.legends.tapes.journals.includes(it.id.slice(8))) return true;
   if (it.id.startsWith('card_') && net.mednogorsk?.l08?.taken?.includes(it.id.slice(5))) return true;
   if (it.id === 'school_safe' && ['pc_doubt', 'pc_war_truth', 'pc_ask_why'].every(c => net.mednogorsk?.l08?.taken?.includes(c))) return true;
   if (it.id.startsWith('union_track_')) { const r = net.union?.r03; return !r?.active || !r.visibleClues.some((c: { id: string; inspected: boolean }) => c.id === it.id.slice(12) && !c.inspected); }
   if (it.id.startsWith('union_stake_')) { const r = net.union?.r04; return !r?.active || r.stakesDone.includes(it.id.slice(12)); }
+  if (it.id.startsWith('volna_spk_')) { if (volnaCrowd(net.legends.flags).music === it.id.slice(10) || f.volna_open && !(it.id === 'volna_spk_pen' && f.efir_listen)) return true; }
+  if (it.id === 'efir_knob' && net.mednogorsk?.l10?.solo || (it.id === 'efir_knob' || it.id === 'efir_ant') && net.mednogorsk?.l10?.pause !== 'tune') return true;
+  if (it.id === 'l10_console' && (net.mednogorsk?.l10?.live ? !f.efir_final : false)) return true;
+  if (it.id === 'l10_console') it.name = f.efir_final ? 'Сказать последнее слово' : net.mednogorsk?.l10?.ending ? 'Пульт «Волны»: что услышала долина' : 'Пульт «Волны»: свести передачу';
+  // «Всё на зеро»: пока нужен машинный зал, правый лифт Шпиля везёт прямо туда; рычаг уже держат — держать нечего
+  if (it.id === 'zh_up_sun' && (!f.m11_key || f.m11_regulator) || it.id === 'zavtra_h_lift_2' && f.m11_key && !f.m11_regulator) return true;
+  if (it.id === 'm11_lever' && (f.m11_wedge || net.legends.flags.m11_open)) return true;
+  if (it.id === 'volna_gate') it.name = net.legends.flags.volna_gate ? 'Открыть ворота танцплощадки' : 'Закрыть ворота танцплощадки';
   if (it.id === 'l09_stash' && net.mednogorsk?.l09?.stashLooted) return true;
   if (it.id === 'l09_cages' && (net.mednogorsk?.l09?.prisonersFreed ?? 0) >= 3) return true;
   if (it.id === 'l09_zhgut' && net.mednogorsk?.l09?.zhgutEscorted) return true;
@@ -106,8 +116,10 @@ interface Line { id: number; who: string; text: string; at: number }
 let lineId = 0;
 
 /** Текущая цель (как в блоке «Цель» на экране) — нужна и паузе */
+/** Гули у «Волны», которых ещё не увели на танцплощадку */
+const volnaLoose = (): [number, number][] => net.quest.flags.volna_power && !net.quest.flags.volna_open ? [...net.enemies.values()].filter(e => e.type === 'ghoul' && e.view.state !== ES.Dead && Math.hypot(e.view.x - VOLNA.mast[0], e.view.z - VOLNA.mast[1]) < 60 && !(volnaCrowd(net.legends.flags).shut && inVolnaPen(e.view.x, e.view.z))).map(e => [e.view.x, e.view.z]) : [];
 /** Цель второй главы: одно место для экрана, браслета, паузы, компаса и карты */
-export const goal2 = () => chapter2Goal(net.quest.stage, { flags: net.quest.flags, tapes: net.legends.tapes.found, aired: !!net.legends.flags.l10_ending, x: net.me.x, z: net.me.z });
+export const goal2 = () => chapter2Goal(net.quest.stage, { flags: net.quest.flags, tapes: net.legends.tapes.found, aired: !!net.legends.flags.l10_ending, world: net.legends.flags, crowd: volnaLoose(), efir: net.mednogorsk?.l10, x: net.me.x, z: net.me.z });
 export const objectiveNow = () => (net.quest.stage === S.alarm && m00Goal(net.quest.flags)) || goal2() || STAGES[Math.min(net.quest.stage, STAGES.length - 1)];
 /** Первая буква — строчная, имена внутри не трогаем */
 const low = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
@@ -124,6 +136,7 @@ export function MissionHud() {
     });
     const offKey = onKey(c => {
       const d = net.dlg; if (!d.node || d.speaker !== net.id) return;
+      if (talkNow(d.npc)?.st === 'think') return;
       const bye = !!DIALOGS[d.npc ?? 'hvat'][d.node].end;
       if (bye && (c === 'Digit1' || c === 'KeyE' || c === 'Enter')) { sfx('key'); net.say(0); return; }
       const m = /^Digit([1-4])$/.exec(c); if (m) { const vis = visibleOptions(); const i = vis[+m[1] - 1]; if (i !== undefined) { sfx('key'); net.say(i); } }
@@ -133,7 +146,7 @@ export function MissionHud() {
   }, []);
   // реплика собеседника — вслух; разговор закрыт — замолчал
   const line = net.dlg.node ? DIALOGS[net.dlg.npc ?? 'hvat']?.[net.dlg.node] : null, said = useRef<unknown>(null);
-  useEffect(() => { if (line) { said.current = line; void speak(line.who, line.text); } else if (said.current) { said.current = null; hush(); } }, [line]);
+  useEffect(() => { if (line) { said.current = line; void speak(line.who, net.dlg.text ?? line.text); } else if (said.current) { said.current = null; hush(); } }, [line]);
   const at = net.quest.stage + (net.quest.flags.m00 ? Object.keys(net.quest.flags).filter(k => k.startsWith('m00')).length / 100 : 0);
   const seen = useRef({ key: '', at: 0 }), goalKey = `${at} ${goal2()?.id ?? ''}`; if (seen.current.key !== goalKey) seen.current = { key: goalKey, at: performance.now() };
   const step = net.quest.stage === S.alarm ? m00Step(net.quest.flags) : null;
@@ -192,7 +205,7 @@ function Prompt({ it }: { it: Interactable }) {
   if (boxOf(it)) return <LootPrompt name={it.name} />;
   const v = net.vitals;
   let check = '', bad = false, label = it.id === 'builder' ? 'склад базы: материалы для стройки' : it.mirror ? 'зеркало: сменить облик' : it.shop ? `торговать: ${it.name}` : it.board ? 'доска заказов' : it.bench ? 'верстак: моды, химия, разбор хлама' : it.id === 'hermit' ? `поговорить: ${it.name}`
-    : it.id === 'event' ? (net.quest.ev?.kind === 'robot' ? `торговать: ${it.name}` : `удерживайте — ${low(it.name)}`) : it.npc ? `поговорить: ${it.name}` : it.id === 'vent' ? (net.quest.flags.ladder ? 'залезть по лестнице в вентиляцию' : net.roster.size > 1 ? 'удерживайте — подсадить напарника · или E, пока подсаживают вас' : 'удерживайте — подставить ящик и залезть') : it.to ? (it.hold ? `удерживайте — ${low(it.name)}` : it.name) : it.pick ? `вскрыть: ${low(it.name)} («Отмычка»)` : it.hack ? `взломать: ${low(it.name)} («Подбор слова»)` : it.lever ? 'удерживайте — открывать дверь' : it.hold ? `удерживайте — ${low(it.name)}` : it.id.startsWith('talk_') ? `поговорить: ${it.name}` : it.name;
+    : it.id === 'event' ? (net.quest.ev?.kind === 'robot' ? `торговать: ${it.name}` : `удерживайте — ${low(it.name)}`) : it.id === 'm11_rack' ? 'осмотреть стойку «Солнца-1»' : it.id === 'm11_dir' ? 'поговорить с Директором' : it.npc ? `поговорить: ${it.name}` : it.id === 'vent' ? (net.quest.flags.ladder ? 'залезть по лестнице в вентиляцию' : net.roster.size > 1 ? 'удерживайте — подсадить напарника · или E, пока подсаживают вас' : 'удерживайте — подставить ящик и залезть') : it.to ? (it.hold ? `удерживайте — ${low(it.name)}` : it.name) : it.pick ? `вскрыть: ${low(it.name)} («Отмычка»)` : it.hack ? `взломать: ${low(it.name)} («Подбор слова»)` : it.lever ? 'удерживайте — открывать дверь' : it.hold ? `удерживайте — ${low(it.name)}` : it.id.startsWith('talk_') ? `поговорить: ${it.name}` : it.name;
   if (it.skill) {
     const [sk, req] = it.skill, my = myValue(sk);
     check = `${sk} ${req} · у вас ${my}`;
@@ -221,25 +234,25 @@ function Prompt({ it }: { it: Interactable }) {
 const BYE = ['До свидания.', 'Бывайте.', 'Ещё увидимся.', 'Мне пора.', 'Счастливо.'];
 const byeOf = (npc: string, who: string) => npc === 'hvat' ? 'Хватит разговоров.' : /терминал|запись|журнал|табличк|кассета|громкогов|автомат/i.test(who) ? 'Отойти.' : BYE[[...npc].reduce((a, c) => a + c.charCodeAt(0), 0) % BYE.length];
 function Dialog() {
-  useEffect(() => { const k = (e: KeyboardEvent) => { const d = net.dlg; if (e.code === 'Escape' && !e.repeat && d.node && d.speaker === net.id && d.npc !== 'hvat' && (e.target as HTMLElement)?.tagName !== 'INPUT') net.say(-1); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, []);
+  useEffect(() => { const k = (e: KeyboardEvent) => { const d = net.dlg; const tg = (e.target as HTMLElement)?.tagName; if (e.code === 'Escape' && !e.repeat && d.node && d.speaker === net.id && d.npc !== 'hvat' && tg !== 'INPUT' && tg !== 'TEXTAREA' && !useUI.getState().bug && talkNow(d.npc)?.st !== 'think') net.say(-1); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, []);
   const d = net.dlg, node = DIALOGS[d.npc ?? 'hvat'][d.node!], mine = d.speaker === net.id;
-  const speaker = net.roster.get(d.speaker)?.name ?? '', own = talkNow(d.npc);
+  const speaker = net.roster.get(d.speaker)?.name ?? '', own = talkNow(d.npc), thinking = own?.st === 'think';
   return (
     <div className="panel dialog">
       <div className="who"><strong>{node.who}</strong></div>
-      <div className="line">{own?.a ?? node.text}</div>
-      {own && <div className="muted small">{own.st === 'think' ? `Вы: «${own.q}» — думает…` : own.st === 'off' ? 'Свободный разговор сейчас не работает: на ПК хоста нет входа в Claude (npm run klod:login) или кончился лимит. Готовые ответы ниже работают.' : `Вы: «${own.q}»`}</div>}
+      <div className="line">{own?.a ?? d.text ?? node.text}</div>
+      {own && <div className="muted small">{thinking ? `Вы: «${own.q}»` : own.st === 'off' ? 'Свободный разговор сейчас не работает: на ПК хоста нет входа в Claude (npm run klod:login) или кончился лимит. Готовые ответы ниже работают.' : `Вы: «${own.q}»`}</div>}
       {node.options && <div className="opts">{visibleOptions().map((i, n) => {
         const o = node.options![i];
         const c = d.checks.find(c => c.i === i);
         return (
-          <button key={i} disabled={!mine} onClick={() => net.say(i)}>
+          <button key={i} disabled={!mine || thinking} onClick={() => net.say(i)}>
             <kbd>{n + 1}</kbd>
             {o.check && <span className={`chk ${c?.ok ? 'ok' : 'bad'}`}>[{o.check.skill} {o.check.req} · {c?.who} {c?.value}]</span>}
             {o.pay && <span className={`chk ${(net.inv.items.caps ?? 0) >= o.pay ? 'ok' : 'bad'}`}>[{o.pay} крышек · у {mine ? 'вас' : 'говорящего'}{mine ? ` ${net.inv.items.caps ?? 0}` : ''}]</span>} {o.text}
           </button>);
       })}</div>}
-      {node.end && <div className="opts"><button className="bye" disabled={!mine} onClick={() => net.say(0)}><kbd>1</kbd> {byeOf(d.npc ?? 'hvat', node.who)}</button></div>}
+      {node.end && <div className="opts"><button className="bye" disabled={!mine || thinking} onClick={() => net.say(0)}><kbd>1</kbd> {byeOf(d.npc ?? 'hvat', node.who)}</button></div>}
       {mine && <OwnWords npc={d.npc ?? ''} />}
       {!mine && node.options && <div className="muted small">Реплику выбирает {speaker}. Проверки — по лучшему из вас рядом.</div>}
     </div>

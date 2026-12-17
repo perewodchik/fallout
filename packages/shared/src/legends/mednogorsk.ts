@@ -8,6 +8,7 @@ import type { Interactable } from '../mission.ts';
 import type { ItemDef } from '../items.ts';
 import type { NpcReaction } from './reactions.ts';
 import type { WorldFlags, TapeProgress } from './flags.ts';
+import type { EfirView } from './efir.ts';
 
 const SURF_ST = [S.light, S.raiders, S.ford, S.gate, S.ask, S.hub];
 
@@ -412,6 +413,7 @@ export function evaluateAltynPersona(slotIds: string[]): AltynEvaluation {
 export const L09_SYCH_POS = { x: 370, z: 48 } as const;      // тело курьера Сыча на дороге к Колесу
 export const L09_OVERLOOK_POS = { x: 374, z: -22 } as const; // холм снаружи для напарника с биноклем
 export const L09_GATE_POS = { x: 358, z: 0 } as const;       // ворота Колеса
+export const L09_POST_POS = { x: 359.9, z: -6.5 } as const;      // стол КПП: снаружи, сбоку от ворот, чтобы не мешал проезду
 export const L09_STASH_POS = { x: 322, z: 0 } as const;      // общак Короля под троном
 export const L09_CAGES_POS = { x: 314, z: -14 } as const;    // клетки с пленными
 export const L09_ZHGUT_POS = { x: 336, z: -15.9 } as const;    // Жгут-поэт на Колесе
@@ -767,31 +769,14 @@ export function strelaScheduleAt(worldTimeMin: number, powerMode: 'sun2' | 'gene
 }
 
 // ============================================================================
-// МЕХАНИКА 15 · L10 «ПОМНЯЩИЕ» (ЭФИР НА ВСЮ ДОЛИНУ, ОБОРОНА ВЫШКИ, 3 КОНЦОВКИ)
+// МЕХАНИКА 15 · L10 «ПОМНЯЩИЕ» (ЭФИР НА ВСЮ ДОЛИНУ, ХОД — efir.ts, 3 КОНЦОВКИ)
 // ============================================================================
 
 export const VOLNA_TOWER_POS = { x: 345, z: 270 } as const;
 export const L10_TAPE_SLOTS = 4;
-export const L10_BROADCAST_DURATION_S = 180; // 3 мин эфира + оборона вышки
-export const L10_MIN_TAPES = 6;
 
 export type L10FinaleChoice = 'zotov' | 'own_word' | 'silence';
 export type L10Ending = 'remembering' | 'own_voice' | 'silence';
-
-export interface L10SettlementReaction {
-  atPct: number; // 0..100 прогресс эфира
-  place: string;
-  who: string;
-  text: string;
-}
-
-export const L10_SETTLEMENT_REACTIONS: L10SettlementReaction[] = [
-  { atPct: 12, place: 'Ржавый Брод', who: 'DJ Кривой Лёня', text: '«Переключаю все передатчики на частоту Медногорска. Мост замолк — слушаем, долина!»' },
-  { atPct: 30, place: 'Изделие', who: 'Сестра Мирра', text: '«Сторожа выходят из часовни к арке… Это голос человека, а не бога. Не глушите, пусть звучит!»' },
-  { atPct: 50, place: 'Святая Воронка', who: 'Мать Атома', text: '«Ересь! Глушите вышку “Волна”! Братья, на штурм — не дайте им разбудить память!»' },
-  { atPct: 72, place: 'Колесо', who: 'Жгут', text: '«Даже на Колесе заглушили моторы. Король сидит на троне молча и крутит в руках старый значок…»' },
-  { atPct: 90, place: 'Сухой Ключ', who: 'Староста Агафья', text: '«Бабка Зоя плачет у колодца. Говорит, впервые за двести лет снова слышит Медногорск.»' },
-];
 
 export const L10_ENDINGS: Record<L10Ending, { title: string; epilogue: string; flagText: string }> = {
   remembering: {
@@ -810,15 +795,6 @@ export const L10_ENDINGS: Record<L10Ending, { title: string; epilogue: string; f
     flagText: 'Тайна осталась недосказанной.',
   },
 };
-
-export function checkL10Readiness(flags: WorldFlags, tapes: TapeProgress): { ready: boolean; full: boolean; missing: string[] } {
-  const missing: string[] = [];
-  if (flags.izdelie_bomb !== 'sun') missing.push('Зажечь «Солнце-2»');
-  if (!flags.oko_answered) missing.push('Ответить в небо с тарелки «Око»');
-  const foundVoices = tapes.found.filter(id => id.startsWith('voice_')).length;
-  if (foundVoices < L10_MIN_TAPES) missing.push(`Собрать минимум ${L10_MIN_TAPES} «Голосов Медногорска» (сейчас ${foundVoices})`);
-  return { ready: missing.length === 0, full: foundVoices >= 12 && tapes.found.includes('zotov_tape'), missing };
-}
 
 // ============================================================================
 // СОСТОЯНИЕ И СЕТЕВОЙ СНИМОК ДЛЯ HUD И 3D-МИРА
@@ -921,20 +897,7 @@ export interface MsgMednogorsk {
     scheduleText: string;
   };
   /** L10: «Помнящие» — финальный эфир */
-  l10: {
-    openPanel: boolean;
-    ready: boolean;
-    missing: string[];
-    slots: (string | null)[];
-    finale: L10FinaleChoice;
-    customSpeech: string;
-    live: boolean;
-    progressPct: number;
-    towerHp: number;
-    jammersActive: number;
-    reactions: L10SettlementReaction[];
-    ending: L10Ending | null;
-  };
+  l10: EfirView & { ending: L10Ending | null };
 }
 
 // ============================================================================
@@ -964,7 +927,7 @@ export const MEDNOGORSK_INTERACT: Interactable[] = [
   // L09 «Чужое лицо»
   { id: 'l09_sych', name: 'Тело курьера Сыча (куртка, маска, порванный дневник)', x: L09_SYCH_POS.x, z: L09_SYCH_POS.z, r: 2.2, hold: 1.0, stages: SURF_ST, place: true },
   { id: 'l09_overlook', name: 'Наблюдательный холм над «Колесом» (бинокль и рация)', x: L09_OVERLOOK_POS.x, z: L09_OVERLOOK_POS.z, r: 2.6, hold: 0, stages: SURF_ST, place: true },
-  { id: 'l09_gate', name: 'Ворота «Колеса» (прикрытие Сыча)', x: L09_GATE_POS.x, z: L09_GATE_POS.z, r: 3.0, hold: 0, stages: SURF_ST, place: true },
+  { id: 'l09_gate', name: 'Журнал КПП «Колеса» (прикрытие и дневник Сыча)', x: L09_POST_POS.x + 1.1, z: L09_POST_POS.z + 0.2, r: 2.2, hold: 0, stages: SURF_ST, place: true },
   { id: 'l09_stash', name: 'Общак Короля Покрышек под троном (Взлом 60)', x: L09_STASH_POS.x, z: L09_STASH_POS.z, r: 2.2, hold: 1.8, stages: SURF_ST, place: true },
   { id: 'l09_cages', name: 'Клетки пленных («на допрос к Королю»)', x: L09_CAGES_POS.x, z: L09_CAGES_POS.z, r: 2.4, hold: 1.0, stages: SURF_ST, place: true },
   { id: 'l09_zhgut', name: 'Поговорить со Жгутом (поэт «Колеса»)', x: L09_ZHGUT_POS.x, z: L09_ZHGUT_POS.z, r: 2.4, hold: 0, stages: SURF_ST, place: true },
@@ -975,13 +938,6 @@ export const MEDNOGORSK_INTERACT: Interactable[] = [
     id: `l05_clue_${vp.id}`,
     name: `Запись пароля: ${vp.cluePlace}`,
     x: vp.clueX, z: vp.clueZ, r: 2.0, hold: 0.7, stages: SURF_ST, place: true,
-  })),
-  // L07 «Стрела»
-  { id: 'l07_depo', name: 'Депо «Стрелы-3» (вагон и расписание)', x: STRELA_DEPO_POS.x, z: STRELA_DEPO_POS.z + 3.6, r: 2.6, hold: 0, stages: SURF_ST, place: true },
-  ...STRELA_PYLONS.map(p => ({
-    id: `l07_${p.id}`,
-    name: `${p.name} (ремонт домкрат + нивелир)`,
-    x: p.x, z: p.z, r: 2.8, hold: 0, stages: SURF_ST, place: true,
   })),
   // L10 «Помнящие»
   { id: 'l10_console', name: 'Пульт радиовышки «Волна» (эфир на всю долину)', x: 355, z: 260.2, r: 1.8, hold: 0, stages: SURF_ST, place: true, needs: 'volna_tape' },

@@ -24,7 +24,6 @@ export function SettingsPanel() {
     <div className="field"><label>Угол обзора <b>{prefs.fov}°</b></label><input type="range" min={FOV_MIN} max={FOV_MAX} step={1} value={prefs.fov} onChange={e => { setPref('fov', +e.target.value); upd(); }} /></div>
     <div className="field"><label>Цвет интерфейса</label><div className="seg">{TUBES.map(([t, n]) => <button key={t} className={tube() === t ? 'on' : ''} onClick={() => { setTube(t); upd(); }}>{n}</button>)}</div></div>
     <Two label="Полосы кинескопа" on={prefs.crt} a="Выключены" b="Включены" set={pref('crt')} />
-    <Two label="Подсказки в игре" on={prefs.hints} a="Выключены" b="Включены" set={pref('hints')} />
     <div className="field"><label>Графика (после обновления страницы)</label><div className="seg"><button className={low ? '' : 'on'} onClick={() => { localStorage.removeItem('db.quality'); upd(); }}>Обычная</button><button className={low ? 'on' : ''} onClick={() => { localStorage.setItem('db.quality', 'low'); upd(); }}>Для слабого ПК</button></div></div>
   </div>;
 }

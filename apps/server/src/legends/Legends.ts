@@ -167,9 +167,7 @@ export class Legends {
     }
     this.tapes.found.push(tapeId);
     this.room.giveXp(20, `Плёнка: ${t.title}`);
-    this.room.mission?.say(p.name, t.damaged
-      ? `Нашёл плёнку «${t.title}» (${t.year}). Лента повреждена — почините в браслете (Ремонт 40 или катушка).`
-      : `Нашёл плёнку «${t.title}» (${t.year}). Послушать: браслет, ДАННЫЕ → ЗАПИСИ.`);
+    if (t.damaged) this.room.fx.push({ k: 'deny', id: `tape_${tapeId}`, text: 'Лента повреждена. Починить можно в браслете: Ремонт 40 или катушка' });
     // Все 12 коллекционных плёнок → открываем полную финальную запись Зотова
     if (COLLECTIBLE_TAPE_IDS.every(id => this.tapes.found.includes(id)) && !this.tapes.found.includes('zotov_final')) {
       this.tapes.found.push('zotov_final');
@@ -177,7 +175,8 @@ export class Legends {
       this.room.giveXp(100, 'Собраны все 12 «Голосов Медногорска»');
       this.room.mission?.say('Пульс-3', 'Все 12 голосов Медногорска собраны! Разблокирована полная финальная запись Гордея Зотова.');
     }
-    this.sync(); this.room.saveAll();
+    // Плёнка звучит сразу при подборе для всех, повреждённая — с треском и провалами (#019)
+    this.playTape(p, tapeId, true); this.room.saveAll();
     return true;
   }
 

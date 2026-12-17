@@ -10,23 +10,29 @@
 // 3) mednogorskStore — лёгкий стор для подключения сообщения Colyseus 'mednogorsk'.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { Html } from '@react-three/drei';
 import * as THREE from 'three';
-import { levelAt, terrainAt, VOICE_TAPES,
-  dishSignalQuality,
+import { levelAt, SKIN_TONES, terrainAt, VOICE_TAPES,
+  dishSignalQuality, type Look,
 } from '@db/shared';
 import {
-  ALTYN_POS, ALTYN_SLOTS, L09_GATE_PASS, L09_OVERLOOK_POS, L09_PRISONERS_TOTAL, L09_SYCH_POS,
-  L10_ENDINGS, L10_TAPE_SLOTS, OKO_BUNKER_POS, OKO_FREQ, OKO_INIT_AZ, OKO_INIT_EL, OKO_POS,
+  ALTYN_POS, ALTYN_SLOTS, L09_GATE_PASS, L09_POST_POS, L09_OVERLOOK_POS, L09_PRISONERS_TOTAL, L09_SYCH_POS, L09_ZHGUT_POS,
+  L10_ENDINGS, OKO_BUNKER_POS, OKO_FREQ, OKO_INIT_AZ, OKO_INIT_EL, OKO_POS,
   OKO_WINCH_AZ_POS, OKO_WINCH_EL_POS, PUNCHCARDS, STRELA_PYLONS, STRELA_SPLINE, STRELA_STATIONS,
   VITYAZ_PROOFS, VITYAZ_ROUTE, VOLNA_TOWER_POS, punchcardById, strelaScheduleAt,
   type L10FinaleChoice, type MsgMednogorsk, type OkoReplyKind, type StrelaMural, type StrelaOwner, type VityazOutcome,
 } from '../../../packages/shared/src/legends/mednogorsk.ts';
+import { EFIR_NEED, efirVoice, efirVoices } from '@db/shared';
+import { EfirBar } from './Efir';
 import { net } from './net';
 import { pbr } from './pbr';
 import { sfx } from './sfx';
 import { AltynPanel } from './AltynPanel';
 import { School } from './School';
+import { Sign } from './Surface';
 import { createCharacter } from './char/character';
+import { useCharacter } from './char/useCharacter';
+import { isTalking, moveLips } from './voice';
 
 // ============================================================================
 // ЛЁГКИЙ СТОР СОСТОЯНИЯ (для простой 1-строчной интеграции в net.ts)
@@ -557,6 +563,78 @@ function VolnaRadioTower({ l10 }: { l10?: MsgMednogorsk['l10'] }) {
 // 7. СБОРКА
 // ============================================================================
 
+const ZHGUT_LOOK: Look = { sex: 'm', skin: SKIN_TONES[2], hair: '', hairColor: '#1c1410', beard: false, suit: '#5a3228', trim: '#d8a642', num: '', height: 0.99, build: 0.48, dirt: 0.72, mood: 'worried' };
+const ZHGUT_EXTRA = { bracelet: false, weapon: false };
+
+/** L09: поэт Жгут в лагере «Колесо» — видимый NPC, не пропадает при разговоре */
+function ZhgutAtWheel({ l09 }: { l09?: MsgMednogorsk['l09'] }) {
+  const ch = useCharacter(ZHGUT_LOOK, 'idle', ZHGUT_EXTRA);
+  const gRef = useRef<THREE.Group>(null!);
+  const [near, setNear] = useState(false);
+  const nearRef = useRef(false);
+  const yawRef = useRef(Math.PI * 0.25);
+
+  useFrame((_, dt) => {
+    if (!ch || !gRef.current || l09?.completed) return;
+    if (levelAt(net.me.x) !== 4) return;
+    const x = L09_ZHGUT_POS.x, z = L09_ZHGUT_POS.z;
+    gRef.current.position.set(x, terrainAt(x, z), z);
+    const d = Math.hypot(net.me.x - x, net.me.z - z);
+    const n = d < 9;
+    if (n !== nearRef.current) { nearRef.current = n; setNear(n); }
+    const speaking = !!isTalking('Жгут');
+    const clip = speaking ? 'talk' : 'idle';
+    if (ch.anim !== clip) ch.play(clip, { fade: 0.3 });
+    if (d < 8) {
+      const to = Math.atan2(net.me.x - x, net.me.z - z);
+      const diff = Math.atan2(Math.sin(to - yawRef.current), Math.cos(to - yawRef.current));
+      yawRef.current += diff * (1 - Math.exp(-dt * 5));
+    }
+    moveLips(ch.face, 'Жгут');
+    ch.update(dt);
+    ch.root.rotation.y = yawRef.current;
+  });
+
+  if (l09?.completed) return null;
+  return (
+    <group ref={gRef} position={[L09_ZHGUT_POS.x, terrainAt(L09_ZHGUT_POS.x, L09_ZHGUT_POS.z), L09_ZHGUT_POS.z]}>
+      {ch && <primitive object={ch.root} />}
+      {near && <Html position={[0, 2.1, 0]} center pointerEvents="none" zIndexRange={[40, 0]}><div className="nametag npc">Жгут</div></Html>}
+    </group>
+  );
+}
+
+/** L09: стол/ящик КПП у ворот «Колеса» с журналом пропусков и записями о прикрытии Сыча */
+function WheelGatePost({ l09 }: { l09?: MsgMednogorsk['l09'] }) {
+  const gx = L09_POST_POS.x, gz = L09_POST_POS.z, gy = terrainAt(gx, gz);
+  const sx = L09_SYCH_POS.x, sz = L09_SYCH_POS.z, sy = terrainAt(sx, sz);
+  return (
+    <group>
+      {/* Пост КПП у ворот «Колеса»: ящик-стол, раскрытый журнал пропусков, фонарь и табличка */}
+      <group position={[gx, gy, gz]} rotation-y={Math.PI * 0.5}>
+        <mesh position={[0, 0.42, 0]} castShadow receiveShadow><boxGeometry args={[1.15, 0.84, 0.72]} /><meshStandardMaterial color="#5c422c" roughness={0.92} /></mesh>
+        <mesh position={[0, 0.86, 0]} castShadow receiveShadow><boxGeometry args={[1.25, 0.06, 0.82]} /><meshStandardMaterial color="#705136" roughness={0.88} /></mesh>
+        {/* Раскрытый журнал / дневник на столе */}
+        <mesh position={[-0.12, 0.91, 0.04]} rotation-y={0.18} castShadow><boxGeometry args={[0.38, 0.03, 0.28]} /><meshStandardMaterial color="#e8dec2" roughness={0.95} /></mesh>
+        <mesh position={[-0.12, 0.927, 0.04]} rotation-y={0.18}><boxGeometry args={[0.02, 0.008, 0.28]} /><meshStandardMaterial color="#4a3828" roughness={0.9} /></mesh>
+        {/* Кружка и лампа-маячок КПП */}
+        <mesh position={[0.34, 0.97, -0.14]} castShadow><cylinderGeometry args={[0.07, 0.08, 0.16, 10]} /><meshStandardMaterial color="#3c464a" metalness={0.5} roughness={0.5} /></mesh>
+        <mesh position={[0.34, 1.09, -0.14]}><sphereGeometry args={[0.06, 10, 8]} /><meshStandardMaterial color="#ffcf6b" emissive={l09?.gateOpened ? '#58ff96' : '#ffaa38'} emissiveIntensity={1.6} /></mesh>
+        {/* Столб с табличкой */}
+        <mesh position={[0, 1.35, -0.38]} castShadow><boxGeometry args={[0.08, 1.0, 0.08]} /><meshStandardMaterial color="#4a3c2f" roughness={0.9} /></mesh>
+        <Sign text="ЖУРНАЛ КПП «КОЛЕСО»" sub="пропуск и прикрытие Сыча" pos={[0, 1.85, -0.34]} w={1.9} color="#e8c070" />
+      </group>
+      {/* Рюкзак и вещи курьера Сыча на дороге к «Колесу» */}
+      <group position={[sx, sy, sz]}>
+        <mesh position={[0, 0.22, 0]} rotation-y={0.4} castShadow><boxGeometry args={[0.68, 0.44, 0.48]} /><meshStandardMaterial color="#4e3d2d" roughness={0.92} /></mesh>
+        <mesh position={[0.42, 0.1, 0.15]} rotation-y={-0.3} castShadow><boxGeometry args={[0.34, 0.05, 0.26]} /><meshStandardMaterial color="#d8cca8" roughness={0.95} /></mesh>
+        <mesh position={[-0.35, 0.14, 0.22]} castShadow><sphereGeometry args={[0.14, 10, 8]} /><meshStandardMaterial color="#3a4a3a" roughness={0.85} /></mesh>
+        <Sign text="ВЕЩИ КУРЬЕРА СЫЧА" sub="куртка, маска, дневник" pos={[0, 1.05, -0.3]} w={1.7} color="#e0b868" />
+      </group>
+    </group>
+  );
+}
+
 export function Mednogorsk3D({ state: propState }: { state?: MsgMednogorsk }) {
   const st = useMednogorskState(propState);
   const agitated = !!(st?.l02.desyncWarn || (st?.l02.birdsActive ?? 0) > 0);
@@ -566,8 +644,9 @@ export function Mednogorsk3D({ state: propState }: { state?: MsgMednogorsk }) {
       <RattlebirdFlock agitated={agitated} />
       <School l08={st?.l08} />
       <VityazPowerArmor l05={st?.l05} />
-      <StrelaMonorail l07={st?.l07} />
       <VolnaRadioTower l10={st?.l10} />
+      <WheelGatePost l09={st?.l09} />
+      <ZhgutAtWheel l09={st?.l09} />
     </group>
   );
 }
@@ -742,7 +821,7 @@ function CoverPanel({ s, send }: { s: MsgMednogorsk['l09']; send: Send }) {
       </> : <>
         <div className="plaintabs"><button className={tab === 'job' ? 'on' : ''} onClick={() => setTab('job')}>Что делать</button><button className={tab === 'diary' ? 'on' : ''} onClick={() => setTab('diary')}>Дневник Сыча</button></div>
         {tab === 'diary' ? (diary.length ? diary : <p className="lead">Дневника нет. Он был у курьера Сыча.</p>) : <>
-          <p className="lead">{s.completed ? 'Вы ушли с «Колеса». Возвращаться в маске Сыча больше незачем.' : s.blown ? 'Маска не помогла, лагерь поднял тревогу. Отбивайтесь и уходите.' : !s.hasDisguise ? 'В своей одежде туда не пустят. Найдите курьера Сыча: на нём куртка, маска и дневник.' : !s.gateOpened ? `У ворот спросят пароль. Напишите его в чат: «${L09_GATE_PASS}».` : 'Вы внутри. Сделайте, что нужно, и уходите, пока подозрение ниже 70%.'}</p>
+          <p className="lead">{s.completed ? 'Вы ушли с «Колеса». Возвращаться в маске Сыча больше незачем.' : s.blown ? 'Маска не помогла, лагерь поднял тревогу. Отбивайтесь и уходите.' : !s.hasDisguise ? 'Запись в журнале КПП: «Пропускать только своих и курьера Сыча по паролю». В своей одежде вас не пустят — найдите вещи курьера Сыча на дороге к югу от ворот (куртка, маска и порванный дневник).' : !s.gateOpened ? `У ворот спросят пароль. Напишите его в чат: «${L09_GATE_PASS}».` : 'Вы внутри. Сделайте, что нужно, и уходите, пока подозрение ниже 70%.'}</p>
           {s.hasDisguise && !s.completed && <LegRow name={s.wearingMask ? 'Маска надета' : 'Маска снята'} note="Без маски вас узнают" label={s.wearingMask ? 'Снять' : 'Надеть'} go={() => send({ do: 'l09_toggle_mask' })} />}
           {s.gateOpened && <><h4>Дела на базе</h4>
             {([['Общак Короля', 'Под троном. Нужен Взлом 60 или ключ', s.stashLooted ? 'забрали' : ''], ['Пленные', 'В клетках', `${s.prisonersFreed} из ${L09_PRISONERS_TOTAL}`], ['Поэт Жгут', 'Поговорите с ним и уведите', s.zhgutEscorted ? 'ушёл с вами' : s.zhgutTalked ? 'согласен' : ''], ['Топливо в гараже', 'Песок в цистернах', s.fuelSabotaged ? 'испорчено' : '']] as const).map(([n, t, d]) => <div key={n} className="plainrow"><div><b>{n}</b><small>{t}</small></div><span>{d || 'не сделано'}</span></div>)}</>}
@@ -787,30 +866,27 @@ function VityazPanel({ s, send }: { s: MsgMednogorsk['l05']; send: Send }) {
   );
 }
 
-const FINALES: [L10FinaleChoice, string, string][] = [['zotov', 'Голос Зотова', 'Долина узнает его имя'], ['own_word', 'Своё слово', 'Прозвучит то, что вы напишете'], ['silence', 'Тишина', 'Каждый решит сам, что слышал']];
-/** L10: пульт «Волны» — плёнки, чем закончить, эфир */
+const FINALES: [L10FinaleChoice, string, string][] = [['zotov', 'Голос Зотова', 'Долина узнает его имя, в Изделии поставят памятник'], ['own_word', 'Своё слово', 'Лёня прочтёт то, что вы напишете'], ['silence', 'Тишина', 'Минута молчания за всех, кого слышали']];
+/** L10: пульт «Волны» — четыре голоса и порядок; последнее слово выбирают уже в эфире */
 function VolnaPanel({ s, send }: { s: MsgMednogorsk['l10']; send: Send }) {
-  const [speech, setSpeech] = useState(s.customSpeech ?? ''), found = VOICE_TAPES.filter(t => net.legends.tapes.found.includes(t.id)), picked = s.slots.filter(Boolean).length;
-  const own = (v: string) => { setSpeech(v); net.legendsCmd({ do: 'l10_finale', finale: 'own_word', speech: v }); };
+  const [speech, setSpeech] = useState(s.customSpeech ?? ''), [pick, setPick] = useState<L10FinaleChoice>(s.zotov ? 'zotov' : 'own_word');
+  const voices = efirVoices(net.legends.tapes.found, net.quest.flags), full = s.slots.every(Boolean), left = EFIR_NEED - voices.length;
+  const sub = s.ending ? 'эфир прошёл' : s.live ? 'последнее слово' : 'сводим передачу', ok = pick === 'own_word' ? !!speech.trim() : pick !== 'zotov' || s.zotov;
   return (
-    <Plain title="РАДИОВЫШКА «ВОЛНА»" sub={s.live ? 'в эфире' : s.ending ? 'эфир прошёл' : 'готовим передачу'} foot={`Найдено плёнок: ${found.length}`} close={() => send({ do: 'l10_close' })}>
-      {s.live ? <>
-        <p className="lead">{s.jammersActive > 0 ? 'Свидетели глушат передачу. Сбейте глушители, пока вышка цела.' : 'Вас слышит вся долина. Держите вышку до конца передачи.'}</p>
-        <Meter name="Передача" v={s.progressPct} good /><Meter name="Вышка" v={s.towerHp} bad={s.towerHp < 40} />
-        {s.jammersActive > 0 && <LegRow name="Глушители Свидетелей" note={`Работает: ${s.jammersActive}`} label="Сбить" go={() => send({ do: 'l10_clear_jammer' })} />}
-        {s.reactions.length > 0 && <h4>Что говорят в долине</h4>}
-        {[...s.reactions].reverse().map((r, i) => <div key={i} className="diarypage"><b>{r.place}, {r.who}</b><p>{r.text}</p></div>)}
-      </> : s.ending ? <>
-        <h4>{L10_ENDINGS[s.ending].title}</h4><p className="lead">{L10_ENDINGS[s.ending].epilogue}</p>{s.customSpeech && <div className="legnote">«{s.customSpeech}»</div>}
+    <Plain title="РАДИОВЫШКА «ВОЛНА»" sub={sub} foot={s.live || s.ending ? 'Долина слушает' : `Голосов у вас: ${voices.length}`} close={() => send({ do: 'l10_close' })}>
+      {s.ending ? <>
+        <h4>{L10_ENDINGS[s.ending].title}</h4><p className="lead">{L10_ENDINGS[s.ending].epilogue}</p>{s.ending === 'own_voice' && s.customSpeech && <div className="legnote">«{s.customSpeech}»</div>}
+      </> : s.live ? <>
+        <p className="lead">Бой кончился, у приёмников вся долина. Чем закончить?</p>
+        {FINALES.map(([id, n, t]) => <label key={id} className="plainrow pick" style={id === 'zotov' && !s.zotov ? { opacity: 0.55 } : undefined}><input type="radio" name="finale" disabled={id === 'zotov' && !s.zotov} checked={pick === id} onChange={() => setPick(id)} /><div><b>{n}</b><small>{id === 'zotov' && !s.zotov ? 'Нужна плёнка Зотова, она осталась у воронки в Изделии' : t}</small></div></label>)}
+        {pick === 'own_word' && <input className="plaininput" autoFocus maxLength={220} value={speech} onChange={e => setSpeech(e.target.value)} onKeyDown={e => { if (e.code !== 'Escape') e.stopPropagation(); }} placeholder="Ваши слова для всей долины" />}
+        <button className="pbtn main" style={{ marginTop: 14 }} disabled={!ok} onClick={() => send({ do: 'l10_finale', finale: pick, speech })}>Сказать долине</button>
       </> : <>
-        {!found.length ? <p className="lead">Плёнок пока нет. Ищите «Голоса Медногорска» по долине: браслет покажет ближайшую.</p> : <p className="lead">Выберите до {L10_TAPE_SLOTS} плёнок и решите, чем закончить. Потом включайте.</p>}
-        {!s.ready && s.missing.length > 0 && <div className="legnote" style={{ marginBottom: 12 }}>Чтобы передачу услышали все, сначала: {s.missing.map(m => m[0].toLowerCase() + m.slice(1)).join('; ')}.</div>}
-        {found.length > 0 && <><h4>Что прозвучит</h4>
-          {s.slots.map((tid, i) => <div key={i} className="plainrow tape"><b>{i + 1}.</b><select className="plaininput" value={tid ?? ''} onChange={e => send({ do: 'l10_slot', slot: i, tapeId: e.target.value || null })}><option value="">пусто</option>{found.filter(t => t.id === tid || !s.slots.includes(t.id)).map(t => <option key={t.id} value={t.id}>{t.title} ({t.who})</option>)}</select></div>)}
-          <h4>Чем закончить</h4>
-          {FINALES.map(([id, n, t]) => <label key={id} className="plainrow pick"><input type="radio" name="finale" checked={s.finale === id} onChange={() => send({ do: 'l10_finale', finale: id, speech })} /><div><b>{n}</b><small>{t}</small></div></label>)}
-          {s.finale === 'own_word' && <input className="plaininput" value={speech} onChange={e => own(e.target.value)} onKeyDown={e => { if (e.code !== 'Escape') e.stopPropagation(); }} placeholder="Ваши слова для всей долины" />}
-          <button className="pbtn main" style={{ marginTop: 14 }} disabled={!picked} onClick={() => send({ do: 'l10_start' })}>{picked ? 'Включить передачу' : 'Сначала выберите плёнку'}</button></>}
+        <p className="lead">{left > 0 ? `Нужно четыре голоса, не хватает: ${left}. Ближайший покажет браслет.` : 'Поставьте четыре голоса и решите порядок. Каждый принесёт к вышке своё событие.'}</p>
+        {voices.length > 0 && s.slots.map((id, i) => { const v = id ? efirVoice(id) : undefined; return <div key={i} className="plainrow tape"><b>{i + 1}.</b><div>
+          <select className="plaininput" value={id ?? ''} onChange={e => send({ do: 'l10_slot', slot: i, tapeId: e.target.value || null })}><option value="">пусто</option>{voices.filter(o => o.id === id || !s.slots.includes(o.id)).map(o => <option key={o.id} value={o.id}>{o.title} ({o.who})</option>)}</select>
+          {v && <small>{v.echo ?? 'Прозвучит сам, без помощников'}</small>}</div></div>; })}
+        {voices.length > 0 && <button className="pbtn main" style={{ marginTop: 14 }} disabled={!full || left > 0} onClick={() => send({ do: 'l10_start' })}>{left > 0 ? 'Не хватает голосов' : full ? 'Включить передачу' : 'Заполните четыре гнезда'}</button>}
       </>}
     </Plain>
   );
@@ -867,6 +943,8 @@ export function MednogorskHud({
 
   // — 6. L10: пульт эфира «Волны» —
   if (st.l10.openPanel) return <VolnaPanel s={st.l10} send={send} />;
+
+  if (st.l10.live) return <EfirBar />;
 
   return null;
 }

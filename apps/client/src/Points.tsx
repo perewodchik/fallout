@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { POSTMAN_BOOTH, CONTAINERS, INTERACT, S, WORLD, levelAt, floorAt, rayBox, vaultGoal, type Interactable } from '@db/shared';
+import { TAPE2_CABINET, TAPE_DESKS, POSTMAN_BOOTH, CONTAINERS, INTERACT, S, WORLD, levelAt, floorAt, rayBox, vaultGoal, type Interactable } from '@db/shared';
 import { PUNCHCARDS } from '../../../packages/shared/src/legends/mednogorsk.ts';
 import { net } from './net';
 import { Build, Static, type Mat, type V3 } from './Vault';
@@ -60,6 +60,25 @@ function postBooth(b: Build) {
   o.box('burlap', -1, 0.24, 0.35, 0.42, 0.46, 0.36).box('rust', -1, 0.49, 0.35, 0.14, 0.05, 0.14);
 }
 function makeThings(b: Build) {
+  // заправка: железный шкаф у верстака, дверца настежь — на средней полке плёнка машиниста (voice_02)
+  { const o = on(b, TAPE2_CABINET.x, TAPE2_CABINET.z, Math.PI);
+    o.box('tech', 0, 0.97, -0.22, 0.95, 1.86, 0.03); for (const x of [-0.46, 0.46]) o.box('tech', x, 0.97, 0, 0.03, 1.86, 0.46);
+    for (const y of [0.06, 0.55, 1.04, 1.5, 1.9]) o.box(y > 1.8 ? 'rust' : 'tech', 0, y, 0, 0.95, 0.03, 0.46);
+    o.box('tech', -0.62, 0.97, 0.6, 0.03, 1.8, 0.8, [0, -0.35, 0]).box('steel', -0.73, 1, 0.92, 0.06, 0.16, 0.03, [0, -0.35, 0]);
+    o.box('crateBox', -0.2, 0.21, 0, 0.42, 0.27, 0.34).cyl('rust', 0.24, 0.2, 0, 0.1, 0.26).cyl('red', -0.28, 0.66, 0, 0.06, 0.19).cyl('teal', -0.12, 0.65, 0.05, 0.06, 0.17).cyl('steel', 0.2, 0.63, -0.02, 0.12, 0.13);
+    for (let i = 0; i < 5; i++) o.box((['red', 'cream', 'teal', 'wood', 'cream'] as Mat[])[i], -0.36 + i * 0.07, 1.64, -0.03, 0.05, 0.24, 0.2); o.box('burlap', 0.2, 1.59, 0, 0.36, 0.13, 0.28);
+    // фуражка машиниста на крючке сбоку шкафа
+    o.box('steel', 0.5, 1.62, 0.02, 0.06, 0.02, 0.02).cyl('blue', 0.6, 1.52, 0.02, 0.13, 0.07, [0, 0, -1.2], 0.15, 20).cyl('dark', 0.565, 1.5, 0.02, 0.125, 0.035, [0, 0, -1.2], 0.125, 20).box('black', 0.56, 1.44, 0.14, 0.02, 0.05, 0.1); }
+  // учительский стол Нины Семёновой: две тумбы, журнал, звонок (табличку рисует TapeNotes)
+  { const d = TAPE_DESKS.school, o = on(b, d.x, d.z, Math.PI); o.box('wood', 0, d.h - 0.025, 0, d.w, 0.05, d.d).box('teal', -0.42, 0.37, 0, 0.4, 0.74, 0.52).box('teal', 0.42, 0.37, 0, 0.4, 0.74, 0.52).box('wood', 0, 0.5, -0.24, 0.5, 0.45, 0.03); for (const x of [-0.42, 0.42]) for (const y of [0.2, 0.56]) o.box('cream', x, y, 0.265, 0.34, 0.28, 0.012).box('steel', x, y, 0.278, 0.12, 0.02, 0.02); o.box('red', -0.08, d.h + 0.012, 0.12, 0.2, 0.024, 0.27, [0, 0.2, 0]).cyl('copper', -0.52, d.h + 0.05, 0.1, 0.05, 0.07, undefined, 0.02); }
+  // стол Громова у люка: папки, лампа; магнитофон и календарь «41 день»
+  { const d = TAPE_DESKS.gromov, o = on(b, d.x, d.z, -H); o.box('wood', 0, d.h - 0.03, 0, d.d, 0.06, d.w).box('green', 0.02, d.h + 0.004, 0.06, 0.7, 0.008, 0.44); for (const x of [-0.56, 0.56]) for (const z of [-0.28, 0.28]) o.box('wood', x, 0.36, z, 0.06, 0.72, 0.06); o.box('wood', 0, 0.6, -0.3, 1.1, 0.2, 0.03).box('cream', 0.45, d.h + 0.03, 0.1, 0.24, 0.06, 0.32, [0, 0.15, 0]).box('red', 0.45, d.h + 0.075, 0.1, 0.22, 0.03, 0.3, [0, -0.1, 0]).cyl('dark', 0.5, d.h + 0.015, -0.22, 0.09, 0.03).cyl('steel', 0.5, d.h + 0.2, -0.22, 0.012, 0.4).cyl('green', 0.42, d.h + 0.4, -0.2, 0.12, 0.1, [0, 0, 0.35], 0.05); }
+  // ящик прораба Ивана у скалы: инструмент, на крышке каска
+  { const d = TAPE_DESKS.foreman, o = on(b, d.x, d.z, -H); o.box('orange', 0, d.h / 2 - 0.03, 0, d.d, d.h - 0.06, d.w).box('rust', 0, d.h - 0.03, 0, d.d + 0.03, 0.06, d.w + 0.03).box('dark', 0, d.h - 0.14, d.w / 2 + 0.01, 0.18, 0.12, 0.02).box('hazard', 0, 0.1, d.w / 2 + 0.006, d.d, 0.1, 0.01).cyl('yellow', 0.27, d.h + 0.015, 0.02, 0.17, 0.025, undefined, 0.17, 24).cyl('yellow', 0.27, d.h + 0.08, 0.02, 0.135, 0.11, undefined, 0.1, 24).ball('yellow', 0.27, d.h + 0.1, 0.02, 0.1).box('steel', 0.62, 0.35, -0.1, 0.03, 0.7, 0.05, [0, 0, 0.18]); }
+  // стойка бортинженера в гондоле: приборы и оранжевый бортовой самописец
+  { const d = TAPE_DESKS.gondola, o = on(b, d.x, d.z, H); o.box('tech', 0, d.h / 2, 0, d.d, d.h, d.w).box('steel', 0, d.h - 0.01, 0, d.d + 0.04, 0.03, d.w + 0.03).box('tech', 0, d.h + 0.45, -0.27, d.d, 0.8, 0.12); for (const [x, y] of [[-0.45, 0.62], [-0.1, 0.62], [0.25, 0.62], [-0.45, 0.28], [-0.1, 0.28]]) o.cyl('cream', x, d.h + y, -0.2, 0.12, 0.02, [H, 0, 0], 0.12, 22).box('red', x + 0.03, d.h + y + 0.02, -0.186, 0.012, 0.09, 0.005, [0, 0, -0.7]); o.box('orange', 0.42, d.h + 0.14, 0.02, 0.4, 0.27, 0.36).box('cream', 0.42, d.h + 0.14, 0.205, 0.34, 0.06, 0.005).cyl('steel', 0.42, d.h + 0.29, 0.02, 0.015, 0.2, [0, 0, H]); }
+  // пульт Зотова у воронки: из него и достали плёнку
+  { const d = TAPE_DESKS.zotov, o = on(b, d.x, d.z, Math.PI); o.box('tech', 0, d.h / 2, 0, d.w, d.h, d.d).box('dark', 0, d.h - 0.01, 0, d.w + 0.02, 0.03, d.d + 0.02).box('tech', 0.2, d.h + 0.3, -0.22, 0.95, 0.56, 0.18).box('black', 0.42, d.h + 0.34, -0.125, 0.38, 0.3, 0.015).box('steel', -0.02, d.h + 0.42, -0.12, 0.24, 0.12, 0.02); for (let i = 0; i < 4; i++) o.cyl(i ? 'cream' : 'red', -0.08 + i * 0.08, d.h + 0.2, -0.12, 0.022, 0.03, [H, 0, 0]); o.cyl('steel', -0.6, d.h + 0.6, -0.24, 0.012, 1.2).box('rust', 0, 0.3, d.d / 2 + 0.006, 0.9, 0.4, 0.01); }
   // ящики и шкафчики, у которых было только имя
   crate(on(b, 966, 500.4, 0.4)); crate(on(b, 967.2, 499.6, -0.3), 'crateBox', 0.8, 0.5);
   { const o = on(b, 572, 63, -0.5); crate(o, 'rust', 1, 0.5); o.ball('burlap', -0.75, 0.2, 0.1, 0.28).ball('burlap', -0.6, 0.18, 0.5, 0.24).cyl('wood', 0.7, 0.6, -0.2, 0.03, 1.2, [0.2, 0, 0.1]).box('red', 0.78, 1.05, -0.12, 0.4, 0.26, 0.01, [0, 0.4, 0]); }
@@ -99,6 +118,15 @@ function makeThings(b: Build) {
   { const o = on(b, 2509.8, 342, -H); o.box('rust', 0, 0.05, 0, 1.4, 0.1, 0.8).box('yellow', -0.8, 0.8, 0, 0.06, 1.6, 0.06).box('yellow', 0.8, 0.8, 0, 0.06, 1.6, 0.06); }
   // живая земля у Убежища 156: рыхлая грядка, лопата, мешок
   { const o = on(b, 366, 719.4); o.cyl('soil', 0, 0.12, 0, 1, 0.24, undefined, 0.5, 18).cyl('wood', 0.3, 0.75, 0, 0.022, 1.1, [0.1, 0, -0.15]).box('steel', 0.22, 0.2, 0.03, 0.22, 0.32, 0.03, [0.1, 0, -0.15]).ball('burlap', -0.85, 0.2, 0.3, 0.26); for (let i = 0; i < 7; i++) o.cyl('leaf', Math.sin(i * 2.4) * 0.5, 0.28, Math.cos(i * 2.4) * 0.5, 0.012, 0.2, [0.2, i, 0.15], 0.004, 5); }
+}
+
+/** Подписи у плёнок: табличка Ксюши и календарь Громова */
+function TapeNotes() {
+  const s = TAPE_DESKS.school, g = TAPE_DESKS.gromov;
+  return <>
+    <group position={[s.x + 0.38, s.h + 0.07, s.z - 0.12]} rotation-x={-0.25}><Sign text="Ксюша Ремез" sub="подсолнух" pos={[0, 0, 0]} rot={Math.PI} w={0.46} color="#5a3416" bg="#e9d48c" /></group>
+    <Sign text="41 ДЕНЬ" sub="до пуска «Солнца-2»" pos={[g.x + 0.05, g.h + 0.1, g.z + 0.22]} rot={-H} w={0.62} color="#a8281c" bg="#efe7d2" />
+  </>;
 }
 
 /** Течь на мосту (поручение мэра): лопнувшая труба и пар, пока поручение не сдано */
@@ -190,7 +218,7 @@ export function Points() {
   const l09 = () => net.mednogorsk?.l09;
   return (
     <group name="points">
-      <Static make={makeThings} /><Static make={postBooth} /><Leaks />
+      <Static make={makeThings} /><TapeNotes /><Static make={postBooth} /><Leaks />
       <Sign text="ПОЧТА" sub="робот на обходе, письма у него" pos={[POSTMAN_BOOTH[0] - 0.86, floorAt(...POSTMAN_BOOTH) + 2.02, POSTMAN_BOOTH[1]]} rot={H} w={2.3} color="#ffd86a" />
       <Person look="sych" x={370.2} z={48.4} yaw={0.6} anim="death" />
       <Person look="zhgut" x={336} z={-15.9} yaw={0.2} show={() => !l09()?.zhgutEscorted} />

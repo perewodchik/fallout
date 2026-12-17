@@ -3,7 +3,7 @@
 // — Обмен жетонов (zavtra_chip), 8 Правил посещения, штрафы, выдворение, расписание дня и 9 городских событий
 // — Компаньон Гид-7 (23 точки маршрута, апгрейды у Ладыги), слухи Аркаши, лифт Шпиля
 // — Полная серверная логика всех 14 заданий Z01–Z14, 6 финалов Z14 и таймер аварии «Солнца-1»
-import { isBetween, skillValue } from '@db/shared';
+import { INTERACT, hallAt, isBetween, skillValue } from '@db/shared';
 import {
   CASINOS, CASINO_IDS, CHIP_ITEM_ID, CHIP_RATES, RACERS, SEKACH_NPCS, SPORTLOTO_PRICE,
   addCasinoSuspicion, calcRaceOdds, checkCasinoAccess, createBlackjackShoe, createRng, createSekachGame,
@@ -549,6 +549,8 @@ export class ZavtraController {
     });
   }
 
+  /** Не пускать за столы несколько дней */
+  ban(playerId: string, casino: CasinoId, days: number) { const rec = this.recOf(playerId, casino); rec.bannedUntilDay = Math.max(rec.bannedUntilDay, this.room.worldDay + days); }
   /** Шарик лёг (или игрок уходит): отдать выигрыш */
   settle(id: string) { const q = this.spins.get(id); if (!q) return; this.spins.delete(id); q.pay(); }
 
@@ -960,6 +962,7 @@ export class ZavtraController {
     const floorId = String(msg.floor) as SpireFloorId;
     const def = SPIRE_FLOORS.find(f => f.id === floorId);
     if (!def) return;
+    if (floorId === 'machine_halls' && this.room.mission?.flags.m11_key) { const it = INTERACT.find(i => i.id === 'zh_up_sun')!; if (hallAt(p.s.x)?.id === 'spire') { p.client?.send('panel', { kind: '', id: '' }); this.room.mission.travel(p, it); } }
     const hasMaster = !!(p.inv.gen_pass_1 || this.leg.get('gen_pass_1'));
     if (def.needFlag && !hasMaster && !this.leg.get(def.needFlag)) {
       this.deny(p, `Этаж «${def.name}» закрыт (${def.access}).`);
@@ -1050,6 +1053,9 @@ export class ZavtraController {
       else if (this.chipsOf(p) >= ZAVTRA.ticketChips) this.room.take(p, CHIP_ITEM_ID, ZAVTRA.ticketChips);
       else { this.deny(p, `Билет стоит ${ZAVTRA.ticketCaps} крышек или ${ZAVTRA.ticketChips} жетонов.`); return; }
       this.room.give(p, { zavtra_ticket: 1 }, 'Касса Арки «Завтра»');
+    } else if (route === 'invite') {
+      if (!this.room.mission?.towns.m11.on) return;
+      this.room.give(p, { zavtra_ticket: 1 }, 'Директор, по приглашению');
     } else if (route === 'press') {
       this.room.give(p, { press_pass: 1 }, 'Киоск «Правда Завтра»');
     } else if (route === 'wall') {

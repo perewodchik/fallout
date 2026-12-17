@@ -1,22 +1,23 @@
 // Серверный контроллер пакетов M6.5 П7–П12 (Медногорская линия: L02, L08, L09, L05, L07, L10).
 // Реализует механики 3, 4 (пеленгация и тарелка «Око»), 13 (перфокарты Алтына), 14 (прикрытие на Колесе и порванный дневник),
 // 8 и 9 (нормализация паролей и неуправляемый патруль «Витязь»), 11 и 12 (ремонт опор и рейс-оборона «Стрелы» + расписание),
-// 15 (монтаж и эфир на всю долину с обороной радиовышки «Волна»).
-import { ENEMIES, ES, ITEMS, skillValue, tapeById, type Inv } from '@db/shared';
+// 15 (передача «Помнящие»: последствия; сама передача — Efir.ts).
+import { ENEMIES, ES, ITEMS, skillValue, type Inv } from '@db/shared';
 import {
   ALTYN_MAX_REFLASHES, ALTYN_SLOTS,
   L09_COVER_CHECKS, L09_GATE_PASS, L09_GATE_POS, L09_PRISONERS_TOTAL,
-  L10_BROADCAST_DURATION_S, L10_ENDINGS, L10_SETTLEMENT_REACTIONS, L10_TAPE_SLOTS,
+  L10_ENDINGS,
   OKO_FREQ, OKO_INIT_AZ, OKO_INIT_EL, OKO_POS, OKO_REPLY_SHIFT_DAYS, OKO_TARGET_AZ, OKO_TARGET_EL,
   PUNCHCARDS, STRELA_PYLONS, STRELA_RUN_DURATION_S, SUSPICION_DELTA, SYCH_DIARY_PAGES,
-  VITYAZ_ENCOUNTERS, VITYAZ_MAX_TRIES, VITYAZ_PASSWORDS, VITYAZ_PROOFS, VITYAZ_ROUTE, VOLNA_TOWER_POS,
-  checkL10Readiness, checkPassword, clampSuspicion, dfBearing, dfTriangulate, dishSignalQuality,
+  VITYAZ_ENCOUNTERS, VITYAZ_MAX_TRIES, VITYAZ_PASSWORDS, VITYAZ_PROOFS, VITYAZ_ROUTE,
+  checkPassword, clampSuspicion, dfBearing, dfTriangulate, dishSignalQuality,
   evaluateAltynPersona, isDishDesynced, isDishLocked, punchcardById, strelaPosAt, strelaScheduleAt, wrapDeg,
-  type AltynPersona, type DFReading, type L10Ending, type L10FinaleChoice, type MsgMednogorsk,
+  type AltynPersona, type DFReading, type L10Ending, type MsgMednogorsk,
   type OkoReplyKind, type PylonStage, type StrelaMural, type StrelaOwner, type StrelaRole, type VityazOutcome,
 } from '../../../../packages/shared/src/legends/mednogorsk.ts';
-import type { WorldRoom, Player } from '../WorldRoom.ts';
+import type { WorldRoom, Player, Enemy } from '../WorldRoom.ts';
 import type { Legends } from './Legends.ts';
+import { Efir, type EfirSave } from './Efir.ts';
 
 export interface MednogorskSave {
   l02: {
@@ -77,12 +78,7 @@ export interface MednogorskSave {
     owner: StrelaOwner | null;
     mural: StrelaMural | null;
   };
-  l10: {
-    slots: (string | null)[];
-    finale: L10FinaleChoice;
-    customSpeech: string;
-    ending: L10Ending | null;
-  };
+  l10: EfirSave;
 }
 
 /** Отзыв вслух, как его записал часовой */
@@ -134,6 +130,8 @@ export class MednogorskController {
   private l09ZhgutEscorted = false;
   private l09FuelSabotaged = false;
   private l09Completed = false;
+  isL09Blown() { return this.l09Blown; }
+  isL09Undercover() { return this.l09GateOpened && this.l09WearingMask && !this.l09Blown; }
 
   // — L05 «Последний патруль» («Витязь» / Пост-14) —
   private l05Open = false;
@@ -174,22 +172,14 @@ export class MednogorskController {
   private l07TrainZ = STRELA_PYLONS[1].z;
   private l07TrainYaw = 0;
 
-  // — L10 «Помнящие» —
+  // — L10 «Помнящие»: сама передача — в Efir.ts —
   private l10Open = false;
-  private l10Slots: (string | null)[] = Array(L10_TAPE_SLOTS).fill(null);
-  private l10Finale: L10FinaleChoice = 'zotov';
-  private l10CustomSpeech = '';
-  private l10Live = false;
-  private l10Elapsed = 0;
-  private l10TowerHp = 100;
-  private l10Jammers = 0;
-  private l10ReactionIdx = 0;
-  private l10WaveAcc = 0;
-  private l10Ending: L10Ending | null = null;
+  readonly efir: Efir;
 
   private syncAcc = 0;
 
   constructor(private room: WorldRoom, private leg: Legends) {
+    this.efir = new Efir(room, leg, () => this.sync(), e => this.l10FinishBroadcast(e));
     this.initPylons();
     // Отложенное изменение сигнала 91,7 МГц через 7 игровых дней после ответа с «Ока»
     leg.onEffect('oko_signal_shift', () => {
@@ -417,17 +407,12 @@ export class MednogorskController {
     // — L10 —
     if (act === 'l10_open') { this.l10Open = true; this.sync(); return true; }
     if (act === 'l10_close') { this.l10Open = false; this.sync(); return true; }
-    if (act === 'l10_slot' && typeof msg.slot === 'number') {
-      this.l10SetSlot(p, msg.slot, typeof msg.tapeId === 'string' ? msg.tapeId : null); return true;
-    }
+    const no = (why: string) => { if (why) this.deny('l10_console', why); return true; };
+    if (act === 'l10_slot' && typeof msg.slot === 'number') return no(this.efir.setSlot(msg.slot, typeof msg.tapeId === 'string' ? msg.tapeId : null));
+    if (act === 'l10_start') { const why = this.efir.start(); if (!why) { this.l10Open = false; this.sync(); } return no(why); }
     if (act === 'l10_finale' && (msg.finale === 'zotov' || msg.finale === 'own_word' || msg.finale === 'silence')) {
-      this.l10Finale = msg.finale;
-      if (typeof msg.speech === 'string') this.l10CustomSpeech = msg.speech.trim().slice(0, 220);
-      this.sync();
-      return true;
+      const why = this.efir.finish(p, msg.finale, typeof msg.speech === 'string' ? msg.speech : ''); if (!why) { this.l10Open = false; this.sync(); } return no(why);
     }
-    if (act === 'l10_start') { this.l10StartBroadcast(p); return true; }
-    if (act === 'l10_clear_jammer') { this.l10ClearJammer(p); return true; }
 
     return false;
   }
@@ -825,6 +810,7 @@ export class MednogorskController {
     if (this.l09Suspicion >= 100) {
       this.l09Blown = true;
       this.leg.set('l09_blown', true);
+      for (const e of this.room.enemies) if (e.tag.startsWith('wild:wheel') && e.state !== ES.Dead) { e.passive = false; e.alert = Math.max(e.alert, 20); }
       this.say('Король Покрышек', '«ЭТО НЕ СЫЧ!! Ребята, бей чужака!» Весь лагерь Колеса враждебен!');
       const def = ENEMIES.raider;
       if (def) {
@@ -1202,55 +1188,19 @@ export class MednogorskController {
   }
 
   // ============================================================================
-  // L10 · МЕХАНИКА 15 («ПОМНЯЩИЕ» — МОНТАЖ И ЭФИР НА ВСЮ ДОЛИНУ)
+  // L10 · МЕХАНИКА 15 («ПОМНЯЩИЕ»): ПЕРЕДАЧА ИДЁТ В Efir.ts, ЗДЕСЬ — ПОСЛЕДСТВИЯ
   // ============================================================================
 
-  private l10SetSlot(p: Player, slot: number, tapeId: string | null) {
-    if (this.l10Live || this.l10Ending || slot < 0 || slot >= L10_TAPE_SLOTS) return;
-    if (tapeId && !this.leg.tapes.found.includes(tapeId)) {
-      this.deny('l10_console', 'Этой плёнки ещё нет в вашей коллекции «Голосов Медногорска»!');
-      return;
-    }
-    this.l10Slots[slot] = tapeId;
-    this.sync();
-  }
+  onEnemyKilled(e: Enemy) { if (e.tag.startsWith('efir_')) this.efir.onKilled(e); }
 
-  private l10StartBroadcast(p: Player) {
-    if (this.l10Live || this.l10Ending) return;
-    const chosen = this.l10Slots.filter((x): x is string => !!x);
-    if (chosen.length === 0) {
-      this.deny('l10_console', 'Поставьте хотя бы одну плёнку «Голосов Медногорска» на монтажную дорожку!');
-      return;
-    }
-    this.l10Live = true;
-    this.l10Elapsed = 0;
-    this.l10TowerHp = 100;
-    this.l10Jammers = 0;
-    this.l10ReactionIdx = 0;
-    this.l10WaveAcc = 0;
-    this.say('DJ Кривой Лёня', 'Рубильник вверх! Передача «Голосов Медногорска» пошла на всю долину! Держите вышку «Волна» — Свидетели уже идут глушить эфир!');
-    this.sync();
-  }
-
-  private l10ClearJammer(p: Player) {
-    if (!this.l10Live || this.l10Jammers <= 0) return;
-    this.l10Jammers--;
-    this.room.giveXp(50, 'Снят глушитель Свидетелей');
-    this.say('Радиовышка «Волна»', `${p.name} сбил глушитель Свидетелей! Сигнал чистый.`);
-    this.sync();
-  }
-
-  private l10FinishBroadcast() {
-    this.l10Live = false;
-    const ending: L10Ending = this.l10Finale === 'zotov' ? 'remembering' : this.l10Finale === 'own_word' ? 'own_voice' : 'silence';
-    this.l10Ending = ending;
+  private l10FinishBroadcast(ending: L10Ending) {
     const endDef = L10_ENDINGS[ending];
     if (ending === 'remembering') {
       this.l02SignalStage = 3;
     }
     this.leg.setMany({
       l10_ending: ending,
-      ...(this.l10CustomSpeech ? { l10_custom_speech: this.l10CustomSpeech } : {}),
+      ...(ending === 'own_voice' ? { l10_custom_speech: this.efir.speech } : {}),
       ...(ending === 'remembering' ? { oko_signal_stage: 3, izdelie_monument: true, evsey_zotov_map: true } : {}),
     });
     this.room.giveXp(2000, `Финал долины — ${endDef.title}`);
@@ -1347,37 +1297,7 @@ export class MednogorskController {
       this.l07TrainX = sch.x; this.l07TrainZ = sch.z; this.l07TrainYaw = sch.yaw;
     }
 
-    // 3. L10: живой эфир на всю долину + оборона радиовышки «Волна»
-    if (this.l10Live) {
-      const jamFactor = this.l10Jammers > 0 ? 0.35 : 1;
-      this.l10Elapsed += dt * jamFactor;
-      const pct = Math.min(100, (this.l10Elapsed / L10_BROADCAST_DURATION_S) * 100);
-      while (this.l10ReactionIdx < L10_SETTLEMENT_REACTIONS.length && pct >= L10_SETTLEMENT_REACTIONS[this.l10ReactionIdx].atPct) {
-        const r = L10_SETTLEMENT_REACTIONS[this.l10ReactionIdx++];
-        this.say(`${r.place} · ${r.who}`, r.text);
-      }
-      this.l10WaveAcc += dt;
-      if (this.l10WaveAcc >= 38) {
-        this.l10WaveAcc = 0;
-        this.l10Jammers = Math.min(3, this.l10Jammers + 1);
-        this.say('Радиовышка «Волна»', 'Свидетели Воронки поставили глушитель у опоры вышки! Сбейте его, иначе эфир заглохнет!');
-        const def = ENEMIES.raider;
-        if (def) {
-          const e = this.room.spawnAt({ ...def, name: 'Свидетель-глушильщик' }, VOLNA_TOWER_POS.x + 12, VOLNA_TOWER_POS.z + 8);
-          e.tag = 'l10_witness';
-        }
-      }
-      if (this.l10Jammers > 0) {
-        this.l10TowerHp = Math.max(0, this.l10TowerHp - this.l10Jammers * dt * 1.6);
-      }
-      if (this.l10TowerHp <= 0) {
-        this.l10Live = false;
-        this.say('DJ Кривой Лёня', 'Передатчик выбит Свидетелями! Почините пульт и выходите в эфир снова!');
-      } else if (this.l10Elapsed >= L10_BROADCAST_DURATION_S) {
-        this.l10FinishBroadcast();
-      }
-      dirty = true;
-    }
+    this.efir.update();
 
     this.syncAcc += dt;
     if (dirty && this.syncAcc >= 0.4) {
@@ -1421,10 +1341,6 @@ export class MednogorskController {
           ? `Следует к ст. «${sch.nextStation}» (~${sch.etaMin} игр. мин) · Питание: ${this.l07PowerMode === 'sun2' ? 'Солнце-2 (24/7)' : 'генераторы (07–21)'}`
           : `Стоянка в депо · ${sch.nextStation}`)
       : 'Линия не запущена';
-
-    // L10: готовность
-    const readiness = checkL10Readiness(this.leg.flags, this.leg.tapes);
-    const pct = Math.min(100, Math.round((this.l10Elapsed / L10_BROADCAST_DURATION_S) * 100));
 
     return {
       l02: {
@@ -1516,20 +1432,7 @@ export class MednogorskController {
         trainYaw: Math.round(this.l07TrainYaw * 100) / 100,
         scheduleText,
       },
-      l10: {
-        openPanel: this.l10Open && this.sees('l10', playerId),
-        ready: readiness.ready,
-        missing: readiness.missing,
-        slots: [...this.l10Slots],
-        finale: this.l10Finale,
-        customSpeech: this.l10CustomSpeech,
-        live: this.l10Live,
-        progressPct: pct,
-        towerHp: Math.round(this.l10TowerHp),
-        jammersActive: this.l10Jammers,
-        reactions: L10_SETTLEMENT_REACTIONS.slice(0, this.l10ReactionIdx),
-        ending: this.l10Ending,
-      },
+      l10: { ...this.efir.view(), openPanel: this.l10Open && this.sees('l10', playerId) },
     };
   }
 
@@ -1607,12 +1510,7 @@ export class MednogorskController {
         owner: this.l07Owner,
         mural: this.l07Mural,
       },
-      l10: {
-        slots: [...this.l10Slots],
-        finale: this.l10Finale,
-        customSpeech: this.l10CustomSpeech,
-        ending: this.l10Ending,
-      },
+      l10: this.efir.save(),
     };
   }
 
@@ -1682,13 +1580,6 @@ export class MednogorskController {
       this.l07Owner = raw.l07.owner ?? null;
       this.l07Mural = raw.l07.mural ?? null;
     }
-    if (raw.l10) {
-      this.l10Slots = Array.isArray(raw.l10.slots) && raw.l10.slots.length === L10_TAPE_SLOTS ? raw.l10.slots : Array(L10_TAPE_SLOTS).fill(null);
-      this.l10Finale = raw.l10.finale ?? 'zotov';
-      this.l10CustomSpeech = String(raw.l10.customSpeech ?? '');
-      this.l10Ending = raw.l10.ending ?? null;
-    }
-    // Совместимость: убедиться, что tapeById доступен для проверки в L10
-    void tapeById;
+    if (raw.l10) this.efir.restore(raw.l10);
   }
 }

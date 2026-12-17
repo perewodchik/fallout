@@ -601,16 +601,44 @@ function DynamicRoofs() {
         const b = h.bounds;
         const hidden = insideId === h.id;
         return (
-          <mesh
-            key={h.id}
-            visible={!hidden}
-            position={[b.x, b.h + 0.14, b.z]}
-            material={b.kind === 'scrap' ? roofIron : roofWood}
-            castShadow
-            receiveShadow
-          >
-            <boxGeometry args={[b.w + 0.5, 0.12, b.d + 0.5]} />
-          </mesh>
+          <group key={h.id}>
+            <mesh
+              visible={!hidden}
+              position={[b.x, b.h + 0.14, b.z]}
+              material={b.kind === 'scrap' ? roofIron : roofWood}
+              castShadow
+              receiveShadow
+            >
+              <boxGeometry args={[b.w + 0.5, 0.12, b.d + 0.5]} />
+            </mesh>
+            {h.id === 'home_evsey' && (
+              <>
+                {[-1, 1].flatMap((sx) =>
+                  [-1, 1].map((sz) => (
+                    <mesh
+                      key={`${sx}_${sz}`}
+                      position={[b.x + sx * (b.w / 2 - 0.14), (b.h + 0.1) / 2, b.z + sz * (b.d / 2 - 0.14)]}
+                      material={roofWood}
+                      castShadow
+                      receiveShadow
+                    >
+                      <boxGeometry args={[0.16, b.h + 0.1, 0.16]} />
+                    </mesh>
+                  )),
+                )}
+                {[-1, 1].map((sz) => (
+                  <mesh key={`bx_${sz}`} position={[b.x, b.h + 0.02, b.z + sz * (b.d / 2 - 0.14)]} material={roofWood} castShadow>
+                    <boxGeometry args={[b.w - 0.12, 0.14, 0.14]} />
+                  </mesh>
+                ))}
+                {[-1, 1].map((sx) => (
+                  <mesh key={`bz_${sx}`} position={[b.x + sx * (b.w / 2 - 0.14), b.h + 0.02, b.z]} material={roofWood} castShadow>
+                    <boxGeometry args={[0.14, 0.14, b.d - 0.12]} />
+                  </mesh>
+                ))}
+              </>
+            )}
+          </group>
         );
       })}
     </group>

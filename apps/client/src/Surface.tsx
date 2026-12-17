@@ -260,7 +260,9 @@ function Bridge() {
   const deck = useMemo(() => meterBox(w, 0.5, deckLen), [w, deckLen]);
   return (
     <group>
-      <mesh geometry={deck} position={[500, -0.25, cz]} material={M.planks()} receiveShadow castShadow />
+      <mesh geometry={deck} position={[500, -0.22, cz]} material={M.planks()} receiveShadow castShadow />
+      {/* аккуратный порожек-съезд на стыке деревянного настила и асфальта (убирает z-fighting) */}
+      <mesh position={[500, 0.015, -61.82]} rotation-x={0.1} material={M.rust()} receiveShadow castShadow><boxGeometry args={[w, 0.032, 0.42]} /></mesh>
       {/* балки и опоры моста — ржавый металл */}
       {[-1, 1].map(s => <mesh key={s} position={[500 + s * (w / 2 - 0.2), -0.9, cz]} material={M.rust()} castShadow><boxGeometry args={[0.4, 0.8, deckLen]} /></mesh>)}
       {[-70, -84, -98, -112, -126, -140].map(z => [-1, 1].map(s => <mesh key={`${z}${s}`} position={[500 + s * 6, -3, z]} material={M.concrete()}><boxGeometry args={[1.4, 5, 1.4]} /></mesh>))}
@@ -272,9 +274,17 @@ function Bridge() {
       {/* салун «Ржавый Якорь»: крыша и вывеска */}
       <mesh position={[500, 3.35, (SALOON.z0 + SALOON.z1) / 2]} material={M.iron()} castShadow receiveShadow><boxGeometry args={[SALOON.x1 - SALOON.x0 + 0.8, 0.12, SALOON.z1 - SALOON.z0 + 0.8]} /></mesh>
       <Sign text="«РЖАВЫЙ ЯКОРЬ»" sub="салун · ночлег · «Девятка»" pos={[500, 4.0, SALOON.z1 + 0.45]} w={6} />
-      {/* ворота: рама над автобусами и створки, открываются по флагу gate */}
-      <Sign text="РЖАВЫЙ БРОД" sub="чужакам — оружие в кобуру" pos={[500, 5.0, -61.4]} w={7} />
-      {[-1, 1].map(s => <mesh key={s} position={[500 + s * 6.2, 2.6, -62]} material={M.rust()}><boxGeometry args={[0.3, 5.2, 0.3]} /></mesh>)}
+      {/* ворота: высокая рама с поперечными балками и кронштейнами вывески, створки открываются по флагу gate */}
+      {[-1, 1].map(s => (
+        <group key={s}>
+          <mesh position={[500 + s * 6.2, 3.05, -62]} material={M.rust()} castShadow><boxGeometry args={[0.32, 6.1, 0.32]} /></mesh>
+          <mesh position={[500 + s * 5.45, 5.2, -62]} rotation-z={s * 0.72} material={M.rust()} castShadow><boxGeometry args={[0.16, 1.8, 0.16]} /></mesh>
+          <mesh position={[500 + s * 3.0, 5.05, -62]} material={M.rust()} castShadow><boxGeometry args={[0.14, 1.7, 0.14]} /></mesh>
+        </group>
+      ))}
+      <mesh position={[500, 5.95, -62]} material={M.rust()} castShadow><boxGeometry args={[12.8, 0.28, 0.28]} /></mesh>
+      <mesh position={[500, 4.25, -62]} material={M.rust()} castShadow><boxGeometry args={[12.6, 0.18, 0.18]} /></mesh>
+      <Sign text="РЖАВЫЙ БРОД" sub="чужакам — оружие в кобуру" pos={[500, 5.1, -61.82]} w={7} />
       <Gate />
       <Sign text="ОРУЖИЕ · ГРИША" pos={[492.6, 3.0, -76]} rot={Math.PI / 2} w={2.6} />
       <Sign text="БАКАЛЕЯ · ТИМОФЕЙ" pos={[492.6, 3.0, -90]} rot={Math.PI / 2} w={2.6} />
@@ -360,21 +370,21 @@ export function SNpc({ n }: { n: Npc }) {
     if (vault && (tier(goal.x, goal.z) !== tier(cur.current.x, cur.current.z) || Math.hypot(goal.x - cur.current.x, goal.z - cur.current.z) > 40)) { cur.current.x = goal.x; cur.current.z = goal.z; }
     const [tx, tz] = vault ? pathStep(cur.current.x, cur.current.z, goal.x, goal.z) : [goal.x, goal.z];
     const dx = tx - cur.current.x, dz = tz - cur.current.z, dist = Math.hypot(dx, dz);
-    const moving = dist > 0.15;
+    const talk = !!net.dlg.node && net.dlg.npc === (DLG_OF[n.id] ?? n.id);
+    const moving = !talk && dist > 0.15;
     if (moving) {
       const step = Math.min(dist, dt * 1.9);
       cur.current.x += (dx / dist) * step; cur.current.z += (dz / dist) * step;
       cur.current.yaw = Math.atan2(dx, dz);
     } else {
       // поворачивается к собеседнику и к тому, на что реагирует; занятый делом (n.idle) — только при испуге
-      const f = net.folk.get(n.id), hot = f && f.until > performance.now() ? f : null, talking = !!net.dlg.node && net.dlg.npc === (DLG_OF[n.id] ?? n.id), who = talking ? eyesOfNear(cur.current.x, cur.current.z) : null;
+      const f = net.folk.get(n.id), hot = f && f.until > performance.now() ? f : null, who = talk ? eyesOfNear(cur.current.x, cur.current.z) : null;
       const to = hot && (!n.idle || hot.mood !== 'greet') ? Math.atan2(hot.x - cur.current.x, hot.z - cur.current.z) : who && !n.idle ? Math.atan2(who.x - cur.current.x, who.z - cur.current.z) : goal.yaw, d = Math.atan2(Math.sin(to - cur.current.yaw), Math.cos(to - cur.current.yaw));
       cur.current.yaw += d * (1 - Math.exp(-dt * (hot ? 9 : 4)));
     }
     const fk = net.folk.get(n.id), act = fk && fk.until > performance.now() ? fk : null, c = cur.current; if (act) c.mood = act.mood; c.w = THREE.MathUtils.damp(c.w, act ? 1 : 0, act ? 12 : 6, dt); if (c.w < 0.03) c.mood = '';
     const push = act?.mood === 'bump' ? 0.35 : 0, bx = act ? c.x - act.x : 0, bz = act ? c.z - act.z : 0, bl = Math.hypot(bx, bz) || 1; c.ox = THREE.MathUtils.damp(c.ox, push * bx / bl, 9, dt); c.oz = THREE.MathUtils.damp(c.oz, push * bz / bl, 9, dt);
     gRef.current.position.set(cur.current.x + c.ox, terrainAt(cur.current.x, cur.current.z) - (n.id === 'v163_g1' && net.quest.flags.v163_lida_water ? 1.1 : 0), cur.current.z + c.oz);   // Лидия (сон 163) уходит в воду
-    const talk = !!net.dlg.node && net.dlg.npc === (DLG_OF[n.id] ?? n.id);
     const clip = c.mood === 'scared' ? 'crouch' : c.mood === 'hands' || c.mood === 'cheer' ? 'idle' : c.mood === 'alert' ? 'aim' : moving ? 'walk' : talk && !n.idle ? 'talk' : n.id.startsWith('guard') || n.id === 'h_guard' ? 'pistolIdle' : n.idle ?? 'idle'; if (ch.anim !== clip) ch.play(clip, { fade: 0.3 });
     moveLips(ch.face, n.name); ch.look(eyesOfNear(cur.current.x, cur.current.z));
     ch.update(dt); ch.root.rotation.y = cur.current.yaw; if (n.sit) { const pv = ch.root.getObjectByName('pelvis'); ch.root.position.set(0, 0, 0); if (pv && !moving) { gRef.current.updateMatrixWorld(true); gRef.current.worldToLocal(pv.getWorldPosition(sitAt)); ch.root.position.set(-sitAt.x, n.sit + SIT_UP - sitAt.y, -sitAt.z); } }
@@ -392,7 +402,7 @@ export function SNpc({ n }: { n: Npc }) {
 const PROPHET: Look = { sex: 'm', skin: SKIN_TONES[2], hair: 'Hair_Long', hairColor: '#8a3a1a', beard: true, suit: '#6a3a1a', trim: '#b8452e', num: '', height: 1.02, build: 0.3, dirt: 0.9 };
 function EventProp() {
   const [ev, setEv] = useState(net.quest.ev ?? null);
-  useFrame(() => { const e = net.quest.ev ?? null; if ((e?.kind ?? '') + (e?.x ?? '') !== (ev?.kind ?? '') + (ev?.x ?? '')) setEv(e); });
+  useFrame(() => { const e = net.quest.ev ?? null; if ((e?.kind ?? '') + (e?.done ? '1' : '0') + (e?.kind === 'prophet' ? '' : (e?.x ?? '')) !== (ev?.kind ?? '') + (ev?.done ? '1' : '0') + (ev?.kind === 'prophet' ? '' : (ev?.x ?? ''))) setEv(e ? { ...e } : null); });
   const blink = useRef<THREE.Mesh>(null!);
   useFrame(({ clock }) => { if (blink.current) blink.current.visible = Math.sin(clock.elapsedTime * 9) > 0; });
   if (!ev) return null;
@@ -433,14 +443,28 @@ function EventProp() {
       <Inst name="wooden_picnic_table" list={[[0, 0, 0.6, 1]]} />
       <mesh rotation-x={-Math.PI / 2} position={[1.8, 0.03, 0.4]}><planeGeometry args={[1.6, 1.2]} /><meshStandardMaterial color="#b8322a" roughness={1} /></mesh>
     </group>;
-    case 'prophet': return <group position={at}><ProphetNpc /></group>;
+    case 'prophet': return <ProphetNpc x={ev.x} z={ev.z} done={!!ev.done} />;
     default: return null;
   }
 }
-function ProphetNpc() {
+function ProphetNpc({ x, z, done }: { x: number; z: number; done: boolean }) {
   const ch = useCharacter(PROPHET, 'talk', NPC_EXTRA);
-  useFrame((_, dt) => { if (!ch) return; if (ch.anim !== 'talk') ch.play('talk'); ch.update(dt); ch.root.rotation.y = Math.atan2(net.me.x - ch.root.getWorldPosition(tmpV).x, net.me.z - tmpV.z); });
-  return ch ? <primitive object={ch.root} /> : null;
+  const gRef = useRef<THREE.Group>(null!);
+  const st = useRef({ x, z, doneAt: -1 });
+  useFrame(({ clock }, dt) => {
+    if (!ch || !gRef.current) return;
+    if (done && st.current.doneAt < 0) st.current.doneAt = clock.elapsedTime;
+    if (!done) { st.current.x = x; st.current.z = z; st.current.doneAt = -1; }
+    const walking = done && st.current.doneAt >= 0 && clock.elapsedTime - st.current.doneAt > 3;
+    if (walking) st.current.x += 1.5 * dt;
+    gRef.current.position.set(st.current.x, terrainAt(st.current.x, st.current.z), st.current.z);
+    const clip = walking ? 'walk' : 'talk';
+    if (ch.anim !== clip) ch.play(clip, { fade: 0.3 });
+    moveLips(ch.face, 'Проповедник Ржавчины');
+    ch.update(dt);
+    ch.root.rotation.y = walking ? Math.PI / 2 : Math.atan2(net.me.x - st.current.x, net.me.z - st.current.z);
+  });
+  return <group ref={gRef} position={[x, terrainAt(x, z), z]}>{ch ? <primitive object={ch.root} /> : null}</group>;
 }
 const tmpV = new THREE.Vector3();
 

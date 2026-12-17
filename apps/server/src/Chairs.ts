@@ -15,7 +15,10 @@ export class Chairs {
   /** Встаёт: шаг вперёд, чтобы не застрять в мебели */
   leave(id: string) {
     const c = this.on_.get(id); if (!c) return; this.on_.delete(id); if (this.tune?.who === id) this.tune = null;
-    const s = this.r.players.get(id)?.s; if (s) { const k = c.piano ? 1 : c.h > 0.6 ? -0.55 : 0.5, side = c.piano ? 0.75 : 0; s.x = c.x + Math.sin(c.yaw) * (c.piano ? -0.15 : k) + Math.cos(c.yaw) * side; s.z = c.z + Math.cos(c.yaw) * (c.piano ? -0.15 : k) - Math.sin(c.yaw) * side; s.y = floorAt(c.x, c.z) + (c.y ?? 0); s.vx = s.vy = s.vz = 0; }
+    const s = this.r.players.get(id)?.s; if (s) {
+      if (Math.hypot(c.x - 738.0, c.z - 332.2) < 0.25) { s.x = 738.0; s.z = 333.35; s.y = floorAt(738.0, 333.35); s.vx = s.vy = s.vz = 0; }
+      else { const k = c.piano ? 1 : c.h > 0.6 ? -0.55 : 0.5, side = c.piano ? 0.75 : 0; s.x = c.x + Math.sin(c.yaw) * (c.piano ? -0.15 : k) + Math.cos(c.yaw) * side; s.z = c.z + Math.cos(c.yaw) * (c.piano ? -0.15 : k) - Math.sin(c.yaw) * side; s.y = floorAt(c.x, c.z) + (c.y ?? 0); s.vx = s.vy = s.vz = 0; }
+    }
     this.sync();
   }
   on(p: Player, m: any) {

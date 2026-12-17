@@ -927,7 +927,6 @@ export const CHARACTER_HOMES: CharacterHome[] = [
     },
     partitions: [
       { x: 723.2, z: 4.2, w: 0.22, d: 5.4, h: 3.1, kind: 'scrap' },
-      { x: 721.4, z: 1.5, w: 1.4, d: 2.6, h: 2.2, kind: 'stairs' },
     ],
     props: [
       { model: 'retro_fridge', x: 728.6, z: 7.4, rot: Math.PI, owner: 'varvara' },
@@ -940,6 +939,11 @@ export const CHARACTER_HOMES: CharacterHome[] = [
       { model: 'poly:metal_stool_01', x: 725.2, z: 4.2, rot: 0.3 },
       { model: 'poly:metal_stool_01', x: 727, z: 4.2, rot: -0.2 },
       { model: 'poly:WoodenTable_03', x: 729, z: 2.2, rot: 0.1 },
+      { model: 'poly:WoodenTable_03', x: 726.2, z: 1.4, rot: 0 },
+      { model: 'poly:SchoolChair_01', x: 725.3, z: 1.4, rot: Math.PI / 2 },
+      { model: 'poly:SchoolChair_01', x: 727.1, z: 1.4, rot: -Math.PI / 2 },
+      { model: 'poly:Shelf_01', x: 724.4, z: 8.1, rot: 0 },
+      { model: 'poly:Shelf_01', x: 726.6, z: 8.1, rot: 0 },
       { model: 'poly:wall_clock', x: 726, z: 8.2, y: 2.1, rot: Math.PI },
     ],
     containers: ['home_varvara_safe', 'home_varvara_fridge', 'home_varvara_desk', 'home_varvara_wardrobe'],

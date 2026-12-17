@@ -2,7 +2,7 @@
 import { NpcTalk } from './NpcTalk.ts';
 import { RedBarrels } from './RedBarrels.ts';
 import type { Box } from '@db/shared';
-import { barrelOf, OLD_PAGE, bodyBase, STAGES, CH1_LAST } from '@db/shared';
+import { barrelOf, OLD_PAGE, bodyBase, STAGES, CH1_LAST, WHEEL } from '@db/shared';
 import { Room, type Client } from 'colyseus';
 import { Mission, chapterStartInv } from './Mission.ts';
 import { Saves } from './persistence.ts';
@@ -62,7 +62,7 @@ interface Grenade extends Nade { id: number; by: string }
 const SLIDE = 9;   // как быстро гаснет толчок, 1/с
 export interface Enemy { id: number; def: EnemyDef; x: number; z: number; yaw: number; hp: number; maxHp: number; state: EnemyState; t: number; target: string; hist: { t: number; x: number; z: number }[]; stun: number; /** толчок: скорость, м/с */ kx: number; kz: number; pulsedBy: Map<string, number>
   /** Охрана до начала боя — стоит и следит; уходящая (сдались) — идёт на пост и исчезает */
-  passive: boolean; leaving: boolean; fireT: number; strafe: number; strafeT: number
+  /** вид: 4 — тарелка разбита, 8 — сидит и слушает (передача у «Волны») */ fl?: number; passive: boolean; leaving: boolean; fireT: number; strafe: number; strafeT: number
   /** Взломан — на стороне отряда (турели, «Пылесос»): бьёт охрану, игроки его не трогают */
   ally: boolean; owner: string
   /** «Пылесос» выключен аварийной кнопкой; sayT — пауза между репликами робота */
@@ -208,6 +208,7 @@ export class WorldRoom extends Room {
       if (p && Array.isArray(msg?.at)) p.s = { ...p.s, x: +msg.at[0], z: +msg.at[1], y: floorAt(+msg.at[0], +msg.at[1]) + (+msg.at[2] || 0), vy: 0 };
       if (Array.isArray(msg?.flags)) for (const f of msg.flags) if (this.mission) { this.mission.flags[String(f)] = true; this.mission.sync(); }
       if (Array.isArray(msg?.spawn) && ENEMIES[msg.spawn[0]]) { const e = this.spawnAt(ENEMIES[msg.spawn[0]], +msg.spawn[1], +msg.spawn[2]); e.passive = !!msg.passive; e.yaw = +msg.yaw || 0; }
+      if (msg?.event && this.mission) this.mission.events.start(msg.event, msg.pos);
       if (msg?.kill) for (const e of [...this.enemies]) if (p && e.state !== ES.Dead) this.damageEnemy(p, e, 9999, 'торс', false);
       if (p && Number.isFinite(msg?.hp)) p.hp = p.maxHp * msg.hp;
       if (p && msg?.give) this.give(p, msg.give, 'отладка');
@@ -252,6 +253,7 @@ export class WorldRoom extends Room {
     this.onMessage('lootTake', (client: Client, msg: any) => later(() => { const p = this.players.get(client.sessionId); if (p && typeof msg?.id === 'string' && typeof msg?.item === 'string') this.lootWin.take(p, msg.id, msg.item, Number(msg.n) || Infinity); }));
     this.onMessage('lootClose', (client: Client) => this.lootWin.close(client.sessionId));
     this.onMessage('carry', (client: Client) => later(() => this.carry(client.sessionId)));
+    this.onMessage('dance', (client: Client, msg: any) => { const p = this.players.get(client.sessionId); if (p?.state === PS.Ok && this.mission?.flags.volna_twist) this.fx.push({ k: 'dance', id: p.id, on: !!msg?.on }); });
     this.onMessage('kick', (client: Client, msg: any) => later(() => this.kick(client.sessionId, Number(msg?.yaw))));
     this.onMessage('melee', (client: Client, msg: any) => later(() => this.melee(client.sessionId, Number(msg?.yaw))));
     this.onMessage('holster', (client: Client) => later(() => this.putAway(this.who(client))));
@@ -926,6 +928,7 @@ export class WorldRoom extends Room {
       if (e.state === ES.Dead) { e.t -= DT; continue; }
       this.slide(e);
       if (e.stun > 0) { e.stun -= DT; continue; }      // оглушён пинком/взрывом или вздрогнул от попадания
+      if (e.tag.startsWith('efir_') && this.legends?.mednogorsk.efir.step(e, targets)) continue;   // гости передачи у «Волны»
       if (e.leaving) {                                  // сдались — уходят к лифту, вниз, и исчезают
         const [wx, wz] = this.waypoint(e, 0, 17); this.moveEnemy(e, wx, wz, e.def.speed); e.state = ES.Chase; e.yaw = Math.atan2(wx - e.x, wz - e.z);
         if (e.z > 13 && Math.abs(e.x) < 4) { e.state = ES.Dead; e.t = 0; }   // дошёл до лифта — исчез из сцены
@@ -936,12 +939,23 @@ export class WorldRoom extends Room {
       if (e.def.id === 'vacuum') { this.updateVacuum(e); continue; }
       // сирена в полдень: гули на поверхности замирают на 60 с и смотрят вверх
       if (this.routine.sirenT > 0 && e.def.id === 'ghoul' && levelAt(e.x) === 4) { e.state = ES.Idle; e.target = ''; continue; }
+      if (e.tag.startsWith('volna_') && this.mission?.towns.volna.dance(e, targets)) continue;   // гули у «Волны» идут на музыку
       if (e.def.beast && updateBeast(this, e, targets)) continue;   // звери: олени убегают, раненые псы удирают
       // цель — ближайший стоящий на ногах: лежачих не добивают (у напарника есть шанс поднять)
       let tgt: Target | null = null, dist = Infinity;
       if (e.alert > 0) e.alert -= DT;
       const aggro = e.alert > 0 ? Math.max(60, e.def.aggro) : e.def.aggro;
-      for (const p of targets) { if (p.carriedBy || levelAt(p.s.x) !== levelAt(e.x)) continue; const dd = Math.hypot(p.s.x - e.x, p.s.z - e.z); if (dd < dist && dd < aggro) { dist = dd; tgt = p; } }
+      const wheelCalm = e.tag.startsWith('wild:wheel') && e.alert <= 0 && !this.legends?.mednogorsk?.isL09Blown();
+      const wheelCover = wheelCalm && !!this.legends?.mednogorsk?.isL09Undercover();
+      for (const p of targets) {
+        if (p.carriedBy || levelAt(p.s.x) !== levelAt(e.x)) continue;
+        if (wheelCalm) {
+          if (wheelCover) continue;
+          if (p.s.x < WHEEL.x0 - 0.5 || p.s.x > WHEEL.x1 + 0.5 || p.s.z < WHEEL.z0 - 0.5 || p.s.z > WHEEL.z1 + 0.5) continue;
+        }
+        const dd = Math.hypot(p.s.x - e.x, p.s.z - e.z);
+        if (dd < dist && dd < aggro) { dist = dd; tgt = p; }
+      }
       if (e.passive) { e.state = ES.Idle; if (tgt && dist < 14) e.yaw = Math.atan2(tgt.s.x - e.x, tgt.s.z - e.z); continue; }
       if (!tgt) { e.state = ES.Idle; e.target = ''; continue; }
       e.target = tgt.id;
@@ -1135,7 +1149,7 @@ export class WorldRoom extends Room {
         r2(p.hp / p.baseMaxHp), p.state, p.ammo, p.reloadT > 0 ? 1 : 0, r2(p.revive / REVIVE_TIME), Math.ceil(p.timer), p.aim ? 1 : 0, r2(p.ap / p.apMax), p.inv.nade ?? 0, p.pulse ? 1 : 0, p.carriedBy ? 1 : 0, p.carrying ? 1 : 0, p.use && p.use.here !== false ? (p.use.hold ? r2(Math.min(1, p.use.t / p.use.hold)) : 1) : 0, armed(p) ? WEAPON_IDS.indexOf(p.weapon) + 1 : 0, r3(p.rads / RAD_MAX), rfl]);
     }
     for (const e of this.enemies) {
-      const fl = (e.ally ? 1 : 0) | (this.routine.sirenT > 0 && e.def.id === 'ghoul' && levelAt(e.x) === 4 ? 2 : 0);
+      const fl = (e.ally ? 1 : 0) | (this.routine.sirenT > 0 && e.def.id === 'ghoul' && levelAt(e.x) === 4 ? 2 : 0) | (e.fl ?? 0);
       snap.e.push((fl ? [e.id, e.def.id, r3(e.x), r3(e.z), r3(e.yaw), e.state, r2(e.hp / e.maxHp), fl] : [e.id, e.def.id, r3(e.x), r3(e.z), r3(e.yaw), e.state, r2(e.hp / e.maxHp)]) as SnapEnemy);
     }
     const l = this.mission?.lisa;
@@ -1167,7 +1181,7 @@ export class WorldRoom extends Room {
     this.garage.leave(p.id);
     if (p.noRevive) { p.rads = 500; p.noRevive = false; this.syncRadHp(p); }
     const s = spawnState(p.slot), at = { x: p.s.x, z: p.s.z }; p.s = { ...s, yaw: p.s.yaw }; p.state = PS.Ok; p.use = null; this.drop(p);
-    if (this.mission) { const usual = this.mission.spawnPoint(p.slot), campAt = levelAt(at.x) === 4 ? this.camp.respawnPoint(p.slot) : null, home = this.base.spawn(p, at.x, at.z, campAt ?? usual); if (home) { [p.s.x, p.s.y, p.s.z] = home; } else if (campAt) { [p.s.x, p.s.z] = campAt; } else [p.s.x, p.s.z] = usual; } p.hp = p.maxHp; this.fixWeapon(p); if (p.weapon) p.ammo = gunOf(p).mag; p.timer = 0; p.ap = p.apMax; p.heals = []; p.radCures = []; p.pulse = null;
+    if (this.mission) { const usual = this.legends?.mednogorsk.efir.spawn(p.slot, at) ?? this.mission.towns.m11.spawn(p.slot, at) ?? this.mission.spawnPoint(p.slot), campAt = levelAt(at.x) === 4 && !this.mission.towns.m11.spawn(p.slot, at) ? this.camp.respawnPoint(p.slot) : null, home = this.base.spawn(p, at.x, at.z, campAt ?? usual); if (home) { [p.s.x, p.s.y, p.s.z] = home; } else if (campAt) { [p.s.x, p.s.z] = campAt; } else [p.s.x, p.s.z] = usual; } p.hp = p.maxHp; this.fixWeapon(p); if (p.weapon) p.ammo = gunOf(p).mag; p.timer = 0; p.ap = p.apMax; p.heals = []; p.radCures = []; p.pulse = null;
     this.fx.push({ k: 'respawn', id: p.id });
   }
 }

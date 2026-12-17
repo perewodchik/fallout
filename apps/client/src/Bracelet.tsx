@@ -27,7 +27,7 @@ const GROUPS: [string, ItemCat[]][] = [['ВСЁ', CATS], ['ОРУЖИЕ', ['weap
 const TEASE: [KlodTease, string][] = [['quiet', 'ТИХО'], ['normal', 'В МЕРУ'], ['roast', 'ЖГИ']];
 
 export function Bracelet() {
-  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.code === 'Escape') useUI.getState().set({ pip: false }); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, []);
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (useUI.getState().bug || (e.target as HTMLElement)?.closest?.('input, textarea')) return; if (e.code === 'Escape') useUI.getState().set({ pip: false }); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, []);
   return (
     <div className="pipwrap">
       <div className="pip">
@@ -47,7 +47,7 @@ export function PipScreen({ phone = false }: { phone?: boolean }) {
   useEffect(() => { const t = setInterval(() => force(n => n + 1), 200); return () => clearInterval(t); }, []);
   const pick = (t: Tab) => { if (t === tab) return; setTab(t); localStorage.setItem('db.pipTab', t); sfx('key'); };
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { const c = nativeCode(e); if (c !== 'KeyQ' && c !== 'KeyE') return; const i = TABS.findIndex(t => t[0] === tab); pick(TABS[(i + (c === 'KeyE' ? 1 : TABS.length - 1)) % TABS.length][0]); };
+    const k = (e: KeyboardEvent) => { if (useUI.getState().bug || (e.target as HTMLElement)?.closest?.('input, textarea')) return; const c = nativeCode(e); if (c !== 'KeyQ' && c !== 'KeyE') return; const i = TABS.findIndex(t => t[0] === tab); pick(TABS[(i + (c === 'KeyE' ? 1 : TABS.length - 1)) % TABS.length][0]); };
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
   });
   const me = net.self, max = me?.maxHp ?? 0, lvl = me?.level ?? 1, xp = (me?.xp ?? 0) - xpTotal(lvl), need = xpTotal(lvl + 1) - xpTotal(lvl), ch2 = net.quest.stage > CH1_LAST;
@@ -186,6 +186,7 @@ function Inventory() {
   const slot = (n: number) => { setSlot(slotOf(cur) === n ? 0 : n, cur); sfx('ui'); upd(x => x + 1); };
   useEffect(() => {   // стрелки — выбор и раздел, цифра — быстрый слот, Enter — применить
     const k = (e: KeyboardEvent) => {
+      if (useUI.getState().bug || (e.target as HTMLElement)?.closest?.('input, textarea')) return;
       if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { const i = GROUPS.findIndex(g => g[0] === group); setGroup(GROUPS[(i + (e.code === 'ArrowRight' ? 1 : GROUPS.length - 1)) % GROUPS.length][0]); sfx('tick'); }
       if (!cur) return; const i = ids.indexOf(cur);
       if (e.code === 'ArrowDown' || e.code === 'ArrowUp') { e.preventDefault(); const n = ids[(i + (e.code === 'ArrowDown' ? 1 : -1) + ids.length) % ids.length]; setSel(n); document.getElementById(`it-${n}`)?.scrollIntoView({ block: 'nearest' }); sfx('tick'); }
@@ -249,21 +250,22 @@ function Quests() {
   const q = net.quest, st = objectiveNow(), ch2 = q.stage > CH1_LAST, side = questsNow(), jobs = (q.jobs ?? []).filter(j => j.state !== 'open').map(j => ({ ...j, d: JOBS.find(d => d.id === j.id)! })).filter(j => j.d);
   const past = STAGES.map((s, i) => ({ s, i })).filter(({ i }) => (ch2 ? i > CH1_LAST : i <= CH1_LAST) && i < q.stage), on = tracked()?.id ?? 'main';
   const [sel, setSel] = useState(on), cur = side.find(x => x.id === sel), job = jobs.find(j => `job:${j.id}` === sel), old = past.find(p => `old:${p.s.id}` === sel);
-  const Row = ({ id, name, off }: { id: string; name: string; off?: boolean }) => <div role="button" className={`${sel === id ? 'sel' : ''}${off ? ' past' : ''}`} onClick={() => { setSel(id); if (!off) pickQuest(id); sfx(off ? 'tick' : 'key'); }}><span>{name}</span><span>{!off && on === id ? 'выбрано' : ''}</span></div>;
+  const renderRow = (id: string, name: string, off?: boolean) => <div key={id} role="button" className={`${sel === id ? 'sel' : ''}${off ? ' past' : ''}`} onClick={() => { setSel(id); if (!off) pickQuest(id); sfx(off ? 'tick' : 'key'); }}><span>{name}</span><span>{!off && on === id ? 'выбрано' : ''}</span></div>;
   const act = side.filter(x => !x.done), fin = side.filter(x => x.done), jA = jobs.filter(j => j.state === 'active'), jD = jobs.filter(j => j.state !== 'active');
+  const mainWays = 'ways' in st ? (st as { ways?: [string, string][] }).ways : undefined;
   return (
     <div className="pbody">
       <div className="pinfo scroll"><div className="plist pquests">
-        <div className="grp"><em>Главное</em><Row id="main" name={q.done ? 'Глава пройдена' : st.title} /></div>
-        {act.length > 0 && <div className="grp"><em>Побочные</em>{act.map(x => <Row key={x.id} id={x.id} name={x.title} />)}</div>}
-        {jA.length > 0 && <div className="grp"><em>Заказы</em>{jA.map(j => <Row key={j.id} id={`job:${j.id}`} name={j.d.title} />)}</div>}
-        {past.length + fin.length + jD.length > 0 && <div className="grp"><em>Выполнено</em>{fin.map(x => <Row key={x.id} id={x.id} name={x.title} off />)}{jD.map(j => <Row key={j.id} id={`job:${j.id}`} name={j.d.title} off />)}{[...past].reverse().map(({ s }) => <Row key={s.id} id={`old:${s.id}`} name={s.title} off />)}</div>}
+        <div className="grp"><em>Главное</em>{renderRow('main', q.done ? 'Глава пройдена' : st.title)}</div>
+        {act.length > 0 && <div className="grp"><em>Побочные</em>{act.map(x => renderRow(x.id, x.title))}</div>}
+        {jA.length > 0 && <div className="grp"><em>Заказы</em>{jA.map(j => renderRow(`job:${j.id}`, j.d.title))}</div>}
+        {past.length + fin.length + jD.length > 0 && <div className="grp"><em>Выполнено</em>{fin.map(x => renderRow(x.id, x.title, true))}{jD.map(j => renderRow(`job:${j.id}`, j.d.title, true))}{[...past].reverse().map(({ s }) => renderRow(`old:${s.id}`, s.title, true))}</div>}
       </div></div>
       <div className="pinfo scroll pquest">
         {cur ? <><div className="big">{cur.title}</div>{cur.story && <p className="dim">{cur.story}</p>}{cur.log?.map((l, i) => <p key={i} className="pstep ok">✓ {l}</p>)}<p className="pstep">{cur.done ? '✓ ' : '▶ '}{cur.goal}</p>{cur.ways?.map((w, i) => <p key={i} className="pway"><b>{w[0]}</b> {w[1]}</p>)}{cur.hint && <p className="dim">{cur.hint}</p>}</>
           : job ? <><div className="big">{job.d.title}</div><p>{job.state === 'active' ? job.d.text : 'Заказ выполнен.'}</p></>
           : old ? <><div className="big">{old.s.title}</div><p>{old.s.goal}</p><p className="dim">Выполнено.</p></>
-          : q.done ? <p>Глава пройдена. Впереди — пустошь.</p> : <><div className="big">{st.title}</div><p className="pstep">▶ {st.goal}</p>{q.stage === S.rooms && roomTasks().map(t => <p key={t.id}>{t.done ? '✓' : '·'} {t.text}</p>)}{st.hint && <p className="dim">{st.hint}</p>}</>}
+          : q.done ? <p>Глава пройдена. Впереди — пустошь.</p> : <><div className="big">{st.title}</div><p className="pstep">▶ {st.goal}</p>{q.stage === S.rooms && roomTasks().map(t => <p key={t.id}>{t.done ? '✓' : '·'} {t.text}</p>)}{mainWays?.map((w, i) => <p key={i} className="pway"><b>{w[0]}</b> {w[1]}</p>)}{st.hint && <p className="dim">{st.hint}</p>}</>}
       </div>
     </div>
   );
@@ -283,16 +285,16 @@ function Records() {
   for (const id of net.letters) { const l = LETTERS.find(x => x.id === id); if (l) notes.push([`Письмо · ${l.title}`, l.body]); }
   const tp = VOICE_TAPES.filter(t => tapes.found.includes(t.id)), js = ZOTOV_JOURNALS.filter(j => tapes.journals.includes(j.id)), klod = !!q.flags.klodMet;
   const first = klod ? 'klod' : notes[0] ? `n:${notes[0][0]}` : cases[0] ? `c:${cases[0].id}` : tp[0] ? `t:${tp[0].id}` : js[0] ? `j:${js[0].id}` : '', [pick, setPick] = useState(first), sel = pick || first;
-  const Row = ({ id, name, note }: { id: string; name: string; note?: string }) => <div role="button" className={sel === id ? 'sel' : ''} onClick={() => { setPick(id); sfx('tick'); }}><span>{name}</span><span>{note}</span></div>;
+  const renderRecRow = (id: string, name: string, note?: string) => <div key={id} role="button" className={sel === id ? 'sel' : ''} onClick={() => { setPick(id); sfx('tick'); }}><span>{name}</span><span>{note}</span></div>;
   const note = sel.startsWith('n:') ? notes.find(n => n[0] === sel.slice(2)) : undefined, cs = sel.startsWith('c:') ? cases.find(c => c.id === sel.slice(2)) : undefined;
   const KIND: Record<string, string> = { clue: 'улика', witness: 'свидетель', manual: 'схема', note: 'заметка' };
   return (
     <div className="pbody">
       <div className="pinfo scroll"><div className="plist pquests">
-        {(klod || notes.length > 0) && <div className="grp"><em>Заметки</em>{klod && <Row id="klod" name="Записка от Клода" />}{notes.map(([t]) => <Row key={t} id={`n:${t}`} name={t} />)}</div>}
-        {cases.length > 0 && <div className="grp"><em>Улики и схемы</em>{cases.map(c => <Row key={c.id} id={`c:${c.id}`} name={c.title} note={KIND[c.kind] ?? ''} />)}</div>}
-        {tp.length > 0 && <div className="grp"><em>Плёнки · {COLLECTIBLE_TAPE_IDS.filter(id => tapes.found.includes(id)).length} из 12</em>{tp.map(t => <Row key={t.id} id={`t:${t.id}`} name={`${t.num >= 1 && t.num <= 12 ? `№${t.num} ` : ''}${t.title}`} note={t.damaged && !tapes.repaired.includes(t.id) ? 'порвана' : tapes.listened.includes(t.id) ? '' : 'новая'} />)}</div>}
-        {js.length > 0 && <div className="grp"><em>Журнал Зотова · {js.length} из 5</em>{js.map(j => <Row key={j.id} id={`j:${j.id}`} name={`№${j.num} ${j.title}`} />)}</div>}
+        {(klod || notes.length > 0) && <div className="grp"><em>Заметки</em>{klod && renderRecRow('klod', 'Записка от Клода')}{notes.map(([t]) => renderRecRow(`n:${t}`, t))}</div>}
+        {cases.length > 0 && <div className="grp"><em>Улики и схемы</em>{cases.map(c => renderRecRow(`c:${c.id}`, c.title, KIND[c.kind] ?? ''))}</div>}
+        {tp.length > 0 && <div className="grp"><em>Плёнки · {COLLECTIBLE_TAPE_IDS.filter(id => tapes.found.includes(id)).length} из 12</em>{tp.map(t => renderRecRow(`t:${t.id}`, `${t.num >= 1 && t.num <= 12 ? `№${t.num} ` : ''}${t.title}`, t.damaged && !tapes.repaired.includes(t.id) ? 'порвана' : tapes.listened.includes(t.id) ? '' : 'новая'))}</div>}
+        {js.length > 0 && <div className="grp"><em>Журнал Зотова · {js.length} из 5</em>{js.map(j => renderRecRow(`j:${j.id}`, `№${j.num} ${j.title}`))}</div>}
         {!first && <p>Записей пока нет. Сюда попадают кассеты, письма и улики.</p>}
       </div></div>
       <div className="pinfo scroll">{sel === 'klod' ? <KlodNote /> : note ? <><div className="big">{note[0]}</div><p>{note[1]}</p></> : cs ? <><div className="big">{cs.title}</div><p>{cs.body}</p>{cs.meta && <p>{cs.meta}</p>}</> : <Voice id={sel} />}</div>

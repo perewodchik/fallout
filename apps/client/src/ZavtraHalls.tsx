@@ -10,6 +10,7 @@ import { Build, M, Static, Stencil, wall, type Mat, type Style } from './Vault';
 import { Local, on } from './Points';
 import { SNpc, npcLook } from './Surface';
 import { pic } from './Vault163';
+import { CasePlate, SunHall } from './M11Hall';
 import { createCharacter, type Character } from './char/character';
 
 const noRay = () => {}, Q = Math.PI / 2, PI = Math.PI, FONT = 'Oswald, Bahnschrift, Arial Narrow, sans-serif';
@@ -17,8 +18,9 @@ const hash = (a: number, b: number) => { const s = Math.sin(a * 91.7 + b * 47.3)
 const STYLE: Record<HallId, Style> = {
   cosmos: { h: 8, low: 'navy', up: 'navy', rib: 5, dado: 1.1, door: 3 }, slots: { h: 6, low: 'green', up: 'tech', rib: 4, dado: 1.3, door: 3 }, bar: { h: 4.4, low: 'concrete', up: 'concrete', rib: 4, dado: 1, door: 2.6 },
   spire: { h: 13, low: 'marble', up: 'cream', rib: 6.2, dado: 2.2, door: 4 }, aurora: { h: 9, low: 'velvet', up: 'cream', rib: 5, dado: 1.6, door: 3.2 },
+  sun: { h: 7, low: 'steel', up: 'tech', rib: 4, dado: 1.3, door: 3 },
 };
-const FLOOR: Record<HallId, [Mat, number]> = { cosmos: ['carpetB', 3], slots: ['checker', 2], bar: ['concrete', 3], spire: ['marble', 2.4], aurora: ['carpetR', 3] };
+const FLOOR: Record<HallId, [Mat, number]> = { cosmos: ['carpetB', 3], slots: ['checker', 2], bar: ['concrete', 3], spire: ['marble', 2.4], aurora: ['carpetR', 3], sun: ['floorTech', 2] };
 const show = () => isBetween(net.worldTimeNow(), ...SHOW_TIME);
 
 // ——— мебель ———
@@ -87,6 +89,17 @@ function draw(b: Build, f: HallFurn, i: number) {
     case 'wing': o.box('cream', 0, h / 2, 0, w, h, d).box('gold', (f.x < HALLS.aurora.cx ? 1 : -1) * (w / 2 - 0.2), h / 2, d / 2 + 0.04, 0.4, h, 0.1).box('gold', 0, 5.2, d / 2 + 0.04, w, 0.2, 0.1).box('velvet', 0, 3.2, d / 2 + 0.03, w - 1.6, 3, 0.06).box('gold', 0, 1.6, d / 2 + 0.06, w - 1.4, 0.14, 0.12); break;
     case 'prompter': o.cyl('wood', 0, 0.4, 0, 0.75, 1.5, [0, 0, Q], 0.75, 24); break;
     case 'loto': o.box('wood', 0, 0.5, 0, w, 1, d).box('gold', 0, 1.03, 0, w + 0.1, 0.06, d + 0.1).cyl('gold', 1.1, 1.2, 0, 0.03, 0.4).cyl('gold', -1.1, 1.2, 0, 0.03, 0.4); break;
+    case 'showcase':   // пустая витрина: на бархате вмятина, света в ней нет
+      o.box('wood', 0, 0.42, 0, w, 0.84, d).box('gold', 0, 0.86, 0, w + 0.06, 0.05, d + 0.06).box('velvet', 0, 0.92, 0, 0.9, 0.08, 0.9).cyl('black', 0, 0.962, 0, 0.17, 0.006); for (const s of [-1, 1]) for (const q of [-1, 1]) o.box('gold', s * 0.55, 1.28, q * 0.55, 0.04, 0.8, 0.04); for (const s of [-1, 1]) o.box('gold', 0, 1.68, s * 0.55, 1.14, 0.04, 0.04).box('gold', s * 0.55, 1.68, 0, 0.04, 0.04, 1.14); break;
+    case 'msafe': o.box('dark', 0, h / 2, 0, w, h, d).box('steel', 0, h / 2, d / 2 + 0.02, w - 0.14, h - 0.14, 0.05).cyl('gold', 0, 0.82, d / 2 + 0.07, 0.11, 0.05, [Q, 0, 0]).ring('gold', 0.2, 0.5, d / 2 + 0.09, 0.09, 0.018).box('wood', 0, h + 0.03, 0, w + 0.1, 0.06, d + 0.1).cyl('glass', 0.2, h + 0.14, 0, 0.05, 0.16); break;
+    case 'reactor':   // основание, колонна и стойка с гнездом впереди; ядро и стекло — M11Hall
+      o.box('steel', 0, 0.2, 0, w, 0.4, d).cyl('steel', 0, 1.1, -0.2, 1.7, 1.4, undefined, 1.4, 32).cyl('dark', 0, 5.4, -0.2, 1.4, 1.6, undefined, 1.7, 32).cyl('steel', 0, 6.6, -0.2, 1.75, 0.8, undefined, 1.75, 32); for (let k = 0; k < 6; k++) { const a = k / 6 * PI * 2; o.cyl('gold', Math.sin(a) * 1.6, 3.2, -0.2 + Math.cos(a) * 1.6, 0.07, 3); }
+      o.box('green', 0, 0.75, 1.9, 1.9, 0.7, 0.7).box('green', 0, 2.5, 1.7, 1.9, 0.9, 0.5).box('dark', 0, 1.55, 1.62, 1.5, 1, 0.1); for (const s of [-1, 1]) { o.box('green', s * 0.86, 1.6, 1.9, 0.18, 1, 0.7).cyl('copper', s * 1.25, 0.9, 1.6, 0.09, 1.2).cyl('copper', s * 1.25, 1.5, 1, 0.09, 1.2, [Q, 0, 0]).box('hazard', s * 2.4, 0.42, 1.6, 1.4, 0.06, 0.7).cyl('steel', s * 2.8, 2.6, -0.6, 0.35, 4.4).cyl('copper', s * 2.8, 5, -0.6, 0.38, 0.5); } o.box('amber', -0.5, 2.5, 1.96, 0.3, 0.16, 0.02).box('lampG', 0.5, 2.5, 1.96, 0.3, 0.16, 0.02); break;
+    case 'lever': o.box('green', 0, h / 2, 0, L, h, S).box('hazard', 0, h + 0.02, 0, L + 0.04, 0.05, S + 0.04).box('dark', 0, h + 0.05, 0.2, 0.5, 0.03, 0.12); break;
+    case 'dirpost': o.box('green', 0, h / 2, 0, L, h, S).box('gold', 0, h + 0.03, 0, L + 0.06, 0.06, S + 0.06).cyl('steel', 0.4, h + 0.25, 0, 0.02, 0.4).ball('dark', 0.4, h + 0.47, 0, 0.06).box('dark', -0.25, h + 0.3, 0, 0.5, 0.5, 0.2).box('amber', -0.25, h + 0.34, 0.11, 0.4, 0.3, 0.01); break;
+    case 'evm': { const c = new Local(b, f.x, 0, f.z, f.yaw); c.box('green', 0, h / 2, 0, L, h, S).box('dark', 0, h - 0.5, S / 2 + 0.01, L - 0.3, 0.5, 0.02); for (let k = 0; k < 12; k++) c.box((['lampG', 'amber', 'lampR', 'black'] as Mat[])[Math.floor(hash(i, k) * 4)], -L / 2 + 0.35 + k * (L - 0.7) / 11, h - 0.4 - (k % 2) * 0.2, S / 2 + 0.025, 0.07, 0.07, 0.02); for (const s of [-0.65, 0.65]) c.cyl('black', s, 1.1, S / 2 + 0.02, 0.4, 0.05, [Q, 0, 0]).cyl('steel', s, 1.1, S / 2 + 0.05, 0.12, 0.04, [Q, 0, 0]); break; }
+    case 'armchair': break;   // его двигают — M11Hall
+    case 'teatable': o.cyl('wood', 0, 0.3, 0, 0.05, 0.6).cyl('wood', 0, 0.6, 0, 0.34, 0.04).cyl('glass', 0.05, 0.7, 0.04, 0.045, 0.14).cyl('steel', 0.05, 0.66, 0.04, 0.052, 0.07); break;
     case 'guard': break;   // робот — Guard
     default: o.box('tech', 0, h / 2, 0, w, h, d);
   }
@@ -114,6 +127,10 @@ function decor(b: Build, H: Hall) {
     P('carpetR', 0, 0.012, 3.4, 4, 0.024, 24.6); for (const s of [-1, 1]) P('gold', s * 2.05, 0.02, 3.4, 0.08, 0.03, 24.6); P('gold', 0, 11.9, -15.64, 12.8, 0.3, 0.14); P('gold', 0, 1.5, -15.64, 12.8, 0.3, 0.14); for (const s of [-1, 1]) P('gold', s * 6.4, 6.7, -15.64, 0.3, 10.6, 0.14);
     for (const z of [-6, 4]) { b.cyl('gold', x, 11.8, z, 0.04, 2.4); for (const [r, y] of [[2.2, 10.5], [1.4, 11.1]]) { b.torus('gold', x, y, z, r, 0.06, [Q, 0, 0]); for (let k = 0; k < r * 10; k++) { const a = k / (r * 10) * PI * 2; b.sphere('lamp', x + Math.sin(a) * r, y + 0.14, z + Math.cos(a) * r, 0.09); } } }
     for (const s of [-1, 1]) for (const z of [-6.5, 0, 6.5]) { P('velvet', s * 13.6, 8, z, 0.06, 6, 1.6); P('gold', s * 13.55, 8.6, z, 0.06, 0.9, 0.9, [0, 0, 0]); }
+  }
+  if (H.id === 'sun') {
+    P('hazard', 0, 0.012, -4.9, 6.4, 0.02, 0.3); P('steel', 0, 1.5, H.z1 - 0.36, 2.9, 2.9, 0.04); P('black', 0, 1.5, H.z1 - 0.39, 0.04, 2.9, 0.02); P('lampG', 1.95, 1.5, H.z1 - 0.3, 0.16, 0.26, 0.06);
+    for (const s of [-1, 1]) { for (const z of [-3, 3]) { P('steel', s * 5, 6.7, z, 1.8, 0.1, 0.4); P('lamp', s * 5, 6.63, z, 1.6, 0.05, 0.24); } b.cyl('copper', x + s * 7.6, 6.5, 0, 0.16, 21, [Q, 0, 0]); }
   }
   if (H.id === 'aurora') {
     b.cyl('gold', x, 8.3, 13, 0.04, 1.4); for (const [r, y] of [[1.9, 7.4], [1.2, 7.8], [0.6, 8.1]]) { b.torus('gold', x, y, 13, r, 0.05, [Q, 0, 0]); for (let k = 0; k < r * 11; k++) { const a = k / (r * 11) * PI * 2; b.sphere('lamp', x + Math.sin(a) * r, y + 0.13, 13 + Math.cos(a) * r, 0.07); b.cyl('glass', x + Math.sin(a) * r, y - 0.16, 13 + Math.cos(a) * r, 0.02, 0.24); } }
@@ -230,10 +247,11 @@ function Guest({ q }: { q: HallGuest }) {
 }
 
 const EXTRA: Record<HallId, () => ReactNode> = {
-  cosmos: () => { const x = HALLS.cosmos.cx; return <><StarCeil />{([[-10.5, -6.5, 0], [-10.5, 2.5, 1], [8.6, -6.5, 2], [8.6, 2.5, 3]] as const).map(([a, z, k]) => <Croupier key={k} x={x + a} z={z} k={k} />)}<Wheel x={x - 11.65} z={-5} /><Wheel x={x - 11.65} z={4} />
+  cosmos: () => { const x = HALLS.cosmos.cx; return <><StarCeil /><CasePlate />{([[-10.5, -6.5, 0], [-10.5, 2.5, 1], [8.6, -6.5, 2], [8.6, 2.5, 3]] as const).map(([a, z, k]) => <Croupier key={k} x={x + a} z={z} k={k} />)}<Wheel x={x - 11.65} z={-5} /><Wheel x={x - 11.65} z={4} />
     <Neon text="КАЗИНО «КОСМОС»" pos={[x, 4.4, -16.6]} w={9} color="#ff5fc0" /><Neon text="НЕВЕСОМОСТЬ" pos={[x + 19.6, 3.6, -5]} rot={-Q} w={4.6} /><Neon text="КАССА" pos={[x - 14.5, 3.2, -15]} w={2.4} color="#ffd35a" /><Neon text="РУЛЕТКА" pos={[x - 10.5, 4.6, -0.5]} w={2.6} color="#ff6a5a" /><Neon text="СПУТНИК" pos={[x - 19.6, 3.3, -2.5]} rot={Q} w={5} /></>; },
   slots: () => { const x = HALLS.slots.cx; return <><RaceBoard /><Neon text="КАССА" pos={[x - 11.6, 3.2, -10.2]} w={2.2} color="#ffd35a" /><Neon text="КОСТИ" pos={[x + 13.6, 3, -7.6]} rot={-Q} w={2.4} color="#7dffb0" /><Neon text="АВТОМАТИКА" pos={[x, 4.2, 11.6]} rot={PI} w={5.6} color="#7dffb0" /></>; },
   bar: () => { const x = HALLS.bar.cx; return <><Neon text="СТО ГРАММ" pos={[x, 3.6, -7.2]} w={3.6} color="#ffb04a" /><Stencil text="ЖЕТОНЫ НЕ БЕРЁМ" pos={[x - 5.6, 2.7, -7.7]} rot={[0, 0, 0]} w={2.6} h={0.4} color="#e8dcc0" /><Stencil text="ДЕЛА" pos={[x + 7.7, 2.7, 3.2]} rot={[0, -Q, 0]} w={1.2} h={0.36} color="#e8dcc0" /><Stove /></>; },
+  sun: () => <SunHall />,
   spire: () => { const x = HALLS.spire.cx; return <><Mosaic />{HALL_FURN.spire.filter(f => f.t === 'guard').map(f => <Guard key={f.x + f.z} f={f} />)}<Stencil text="ЛИФТ" pos={[x - 11.4, 4.4, -14.4]} rot={[0, 0, 0]} w={1.8} h={0.5} color="#8a5a1a" /><Stencil text="ЛИФТ" pos={[x + 11.4, 4.4, -14.4]} rot={[0, 0, 0]} w={1.8} h={0.5} color="#8a5a1a" /><Neon text="МЫ ЖДЁМ ВАС С 2077 ГОДА" pos={[x, 12.5, -15.5]} w={7} color="#ffd35a" /></>; },
   aurora: () => { const x = HALLS.aurora.cx; return <><Curtain /><Loto /><Neon text="АВРОРА" pos={[x, 5.6, 7.35]} w={6} color="#ff5fa8" /><Neon text="СПОРТЛОТО-2077" pos={[x, 3.4, 7.35]} w={3.6} color="#ffd35a" /><Neon text="СЕГОДНЯ ПРЕДСТАВЛЕНИЕ · 19:00–23:00" pos={[x, 7, 6.65]} rot={PI} w={8} color="#ffd35a" /><Neon text="БУФЕТ" pos={[x - 19.6, 3.2, 13]} rot={Q} w={2.2} /></>; },
 };

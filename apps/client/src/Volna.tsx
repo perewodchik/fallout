@@ -1,10 +1,10 @@
-// Радиовышка «Волна»: решётчатая мачта с лестницей и площадкой, студия Кривого Лёни, генераторная, мешки с песком.
+// Радиовышка «Волна»: решётчатая мачта с лестницей и площадкой, студия Кривого Лёни, генераторная, уличные динамики, танцплощадка.
 // Где что стоит — packages/shared/src/legends/volna.ts; маяк и кольца эфира — MednogorskWorld.tsx
 import { useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { jerrycan, jobK } from './char/work';
-import { VOLNA, VOLNA_BAGS, floorAt, levelAt, setVolna } from '@db/shared';
+import { VOLNA, VOLNA_BAGS, VOLNA_PEN, VOLNA_SPEAKERS, floorAt, levelAt, setVolna, volnaCrowd } from '@db/shared';
 import { net } from './net';
 import { Build, M, MP, Static, type Mat } from './Vault';
 import { on } from './Points';
@@ -12,6 +12,8 @@ import { house } from './Dream163';
 import { Inst, Sign } from './Surface';
 import { pic } from './Vault163';
 import { lampOf } from './lights';
+import { updateTwist } from './twist';
+import { EfirWorld } from './Efir';
 
 const H = Math.PI / 2, noRay = () => {}, [MX, MZ] = VOLNA.mast, TOP = VOLNA.top;
 const hash = (a: number, b: number) => { const s = Math.sin(a * 91.7 + b * 47.3) * 43758.5; return s - Math.floor(s); };
@@ -75,7 +77,61 @@ function yard(b: Build) {
 const engine = (b: Build) => {
   const g = on(b, 337, 260.9); g.box('green', -0.3, 0.8, 0, 1.6, 1, 0.9).cyl('green', 0.95, 0.75, 0, 0.42, 0.8, [0, 0, H], 0.42, 24).cyl('black', 0.95, 0.75, 0, 0.3, 0.84, [0, 0, H]).box('yellow', -0.3, 1.36, 0, 1, 0.14, 0.6).cyl('rust', -0.9, 2.1, -0.2, 0.07, 2.4); g.cyl('dark', -0.3, 1.46, 0.24, 0.05, 0.1).cyl('steel', -0.3, 1.55, 0.24, 0.045, 0.1, undefined, 0.1, 20).cyl('steel', 0.5, 0.75, 0.48, 0.04, 0.1, [H, 0, 0]).box('cream', -0.85, 1.1, 0.46, 0.22, 0.22, 0.03); for (let i = 0; i < 5; i++) g.box('dark', -0.9 + i * 0.3, 0.8, 0.46, 0.05, 0.8, 0.02);
 };
-function make(b: Build) { mast(b); studio(b); yard(b); }
+/** Уличные динамики: столб, два рупора, рубильник на уровне груди и кабель к мачте */
+function speakers(b: Build) {
+  for (const s of VOLNA_SPEAKERS) {
+    b.cyl('concrete', s.x, 0.08, s.z, 0.32, 0.16, undefined, 0.36, 16).cyl('rust', s.x, 1.8, s.z, 0.07, 3.6).box('steel', s.x, 3.35, s.z, 0.9, 0.07, 0.07);
+    const own = s.id !== 'pen', bx = own ? s.x : s.sw[0], bz = own ? s.z + 0.16 : VOLNA_PEN.z0 - 0.14;   // у площадки рубильник висит на сетке снаружи
+    b.box('green', bx, 1.25, bz, 0.34, 0.46, 0.14); if (!own) b.box('wood', bx, 0.75, VOLNA_PEN.z0 - 0.04, 0.12, 1.5, 0.08);
+    strut(b, 'black', new THREE.Vector3(s.x, 3.5, s.z), new THREE.Vector3(MX + (s.x > MX ? 1.9 : -1.9), 8, MZ + 1.9), 0.035);
+  }
+}
+/** Старая танцплощадка: дощатый пол, сетка на столбах, гирлянда, вывеска над воротами */
+function floor(b: Build) {
+  const P = VOLNA_PEN, cx = (P.x0 + P.x1) / 2, cz = (P.z0 + P.z1) / 2, G = P.gate[1], g = P.gw / 2, T = 2.3;
+  for (let i = 0; i < 18; i++) b.box(i % 5 === 3 ? 'rust' : 'wood', P.x0 + 0.25 + i * 0.5, 0.03, cz, 0.47, 0.05, 8.9);
+  const run = (x0: number, z0: number, x1: number, z1: number) => {   // пролёт: столбы, две доски и проволока крест-накрест
+    const l = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(l / 2.25)), r = Math.atan2(x1 - x0, z1 - z0), V = (k: number, y: number) => new THREE.Vector3(x0 + (x1 - x0) * k, y, z0 + (z1 - z0) * k);
+    for (let i = 0; i <= n; i++) { const p = V(i / n, 0); b.box('wood', p.x, T / 2, p.z, 0.12, T, 0.12); }
+    for (const y of [0.18, 1.2]) b.box('wood', (x0 + x1) / 2, y, (z0 + z1) / 2, 0.06, 0.12, l, [0, r, 0]);
+    const m = Math.round(l / 0.3); for (let i = 0; i < m; i++) { strut(b, 'steel', V(i / m, 0.2), V((i + 1) / m, 1.18), 0.012); strut(b, 'steel', V((i + 1) / m, 0.2), V(i / m, 1.18), 0.012); }
+  };
+  run(P.x0, P.z0, P.x1, P.z0); run(P.x0, P.z1, P.x1, P.z1); run(P.x0, P.z0, P.x0, P.z1); run(P.x1, P.z0, P.x1, G - g); run(P.x1, G + g, P.x1, P.z1);
+  for (const s of [-1, 1]) b.box('wood', P.x1, 1.5, G + s * g, 0.16, 3, 0.16); b.box('wood', P.x1, 2.95, G, 0.14, 0.14, P.gw + 0.3);
+  for (const [x0, z0, x1, z1] of [[P.x0, P.z0, P.x1, P.z1], [P.x0, P.z1, P.x1, P.z0]]) strut(b, 'black', new THREE.Vector3(x0, T, z0), new THREE.Vector3(x1, T, z1), 0.02);
+  // рычаг ворот: стойка и кабель по верху сетки
+  const L = on(b, P.lever[0], P.z0 - 0.14); L.box('steel', 0, 0.55, 0, 0.16, 1.1, 0.12).box('hazard', 0, 1.1, -0.01, 0.3, 0.34, 0.1); b.box('black', (P.lever[0] + P.x1) / 2, 1.28, P.z0, P.x1 - P.lever[0], 0.03, 0.03).box('black', P.x1, 1.28, (P.z0 + G - g) / 2, 0.03, 0.03, G - g - P.z0);
+  b.box('wood', P.x0 + 0.6, 0.35, P.z1 - 1.2, 0.4, 0.06, 1.8).box('wood', P.x0 + 0.6, 0.17, P.z1 - 1.9, 0.36, 0.34, 0.06).box('wood', P.x0 + 0.6, 0.17, P.z1 - 0.5, 0.36, 0.34, 0.06);
+}
+const horns = (b: Build) => { for (const s of [-1, 1]) b.cyl('cream', s * 0.34, 0, 0.16, 0.06, 0.44, [H, 0, 0], 0.26, 22).cyl('dark', s * 0.34, 0, -0.12, 0.1, 0.16, [H, 0, 0]); };
+const wing = (b: Build) => { const l = VOLNA_PEN.gw - 0.2; for (const y of [0.16, 0.65, 1.18]) b.box('yellow', 0, y, l / 2, 0.06, 0.07, l); for (let i = 0; i <= 8; i++) b.box('steel', 0, 0.66, i * l / 8, 0.03, 1.05, 0.03); strut(b, 'steel', new THREE.Vector3(0, 0.16, 0), new THREE.Vector3(0, 1.18, l), 0.03); };
+const stick = (b: Build) => { b.box('steel', 0, 0.12, 0, 0.035, 0.26, 0.035).sphere('red', 0, 0.26, 0, 0.045); };
+/** Живое у динамиков: рупоры дрожат в такт, лампочка горит у того, что играет, рубильники, створка ворот, гирлянда, музыка */
+function Dance() {
+  const cones = useRef<(THREE.Group | null)[]>([]), sticks = useRef<(THREE.Group | null)[]>([]), gate = useRef<THREE.Group>(null!), rod = useRef<THREE.Group>(null!), P = VOLNA_PEN, y0 = floorAt(P.gate[0], P.gate[1]);
+  const lamps = useMemo(() => VOLNA_SPEAKERS.map(() => new THREE.MeshStandardMaterial({ color: '#3a2a10', emissive: '#ffb030', emissiveIntensity: 0 })), []), beads = useMemo(() => new THREE.MeshStandardMaterial({ color: '#4a3a20', emissive: '#ffcf70', emissiveIntensity: 0 }), []);
+  const bulbs = useMemo(() => Array.from({ length: 22 }, (_, i) => { const k = (i % 11 + 0.5) / 11, a = i < 11; return [P.x0 + (P.x1 - P.x0) * k, 2.22, a ? P.z0 + (P.z1 - P.z0) * k : P.z1 - (P.z1 - P.z0) * k] as [number, number, number]; }), []);
+  useFrame(({ clock }, dt) => {
+    const on = !!net.quest.flags.volna_power, air = !!net.mednogorsk?.l10?.live, w = volnaCrowd(net.legends.flags), t = clock.elapsedTime, e = 1 - Math.exp(-dt * 8);
+    VOLNA_SPEAKERS.forEach((s, i) => { const live = on && w.music === s.id, c = cones.current[i], k = sticks.current[i]; lamps[i].emissiveIntensity = live ? 3 + Math.sin(t * 16) : on ? 0.25 : 0; if (c) c.scale.setScalar(1 + (live ? Math.max(0, Math.sin(t * 15.9)) * 0.05 : 0)); if (k) k.rotation.x += ((live ? -0.9 : 0.9) - k.rotation.x) * e; });
+    beads.emissiveIntensity = on ? w.music === 'pen' ? 2.2 + Math.sin(t * 8) * 0.8 : 0.9 : 0;
+    gate.current.rotation.y += ((w.shut ? 0 : 1.95) - gate.current.rotation.y) * (1 - Math.exp(-dt * 5)); rod.current.rotation.z += ((w.shut ? -0.7 : 0.7) - rod.current.rotation.z) * e;
+    const s = VOLNA_SPEAKERS.find(o => o.id === w.music)!; updateTwist(on && levelAt(net.me.x) === 4 && (!air || s.id === 'pen') ? s : null);   // во время передачи динамики молчат, кроме танцплощадки
+  });
+  return <>
+    {VOLNA_SPEAKERS.map((s, i) => { const own = s.id !== 'pen', y = floorAt(s.x, s.z), aim = s.id === 'road' ? Math.PI * 0.75 : s.id === 'mast' ? 0.4 : H; return <group key={s.id}>
+      <group position={[s.x, y + 3.5, s.z]} rotation-y={aim} ref={g => { cones.current[i] = g; }}><Static make={horns} /></group>
+      <mesh position={[own ? s.x : s.sw[0], y + 1.56, own ? s.z + 0.2 : P.z0 - 0.18]} material={lamps[i]} raycast={noRay}><sphereGeometry args={[0.05, 14, 10]} /></mesh>
+      <mesh position={[s.x, y + 3.82, s.z]} material={lamps[i]} raycast={noRay}><sphereGeometry args={[0.07, 14, 10]} /></mesh>
+      <group position={[own ? s.x : s.sw[0], y + 1.25, own ? s.z + 0.24 : P.z0 - 0.22]} rotation-y={own ? 0 : Math.PI} ref={g => { sticks.current[i] = g; }}><Static make={stick} /></group></group>; })}
+    <group ref={gate} position={[P.x1, y0, P.gate[1] - P.gw / 2 + 0.1]}><Static make={wing} /></group>
+    <group ref={rod} position={[P.lever[0], y0 + 1.12, P.z0 - 0.22]}><Static make={stick} /></group>
+    {bulbs.map((p, i) => <mesh key={i} position={[p[0], y0 + p[1], p[2]]} material={beads} raycast={noRay}><sphereGeometry args={[0.055, 10, 8]} /></mesh>)}
+    <Sign text="ТАНЦЫ" sub="по субботам · вход в обуви" pos={[P.x1 + 0.09, y0 + 2.5, P.gate[1]]} rot={H} w={2.5} color="#b5362c" bg="#f1e6c8" />
+    <Sign text="ВОРОТА" pos={[P.lever[0], y0 + 1.62, P.z0 - 0.06]} rot={Math.PI} w={0.8} color="#1a1a1a" bg="#e8c43a" /><Sign text="МУЗЫКА" pos={[VOLNA_SPEAKERS[2].sw[0], y0 + 1.82, P.z0 - 0.06]} rot={Math.PI} w={0.8} color="#b5362c" bg="#f1e6c8" />
+  </>;
+}
+function make(b: Build) { mast(b); studio(b); yard(b); speakers(b); floor(b); }
 /** Баррикада в двери: доски, стол, стул — пока не отбили вышку */
 const jam = (b: Build) => { for (let i = 0; i < 5; i++) b.box('wood', 355, 0.4 + i * 0.45, 265.95, 2.3, 0.2, 0.08, [0, 0, (hash(i, 2) - 0.5) * 0.3]); b.box('tech', 354.5, 0.7, 265.6, 0.9, 1.4, 0.5).box('wine', 355.5, 0.5, 265.6, 0.7, 1, 0.5); };
 
@@ -94,7 +150,7 @@ function Life() {
   const tube = useMemo(() => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0.5, 0.74, 0.02], [0.3, 0.8, -0.02], [0.14, 0.62, -0.03], [0.06, 0.5, 0.02], [0.02, 0.36, 0.1]].map(p => new THREE.Vector3(...p as [number, number, number]))), 30, 0.018, 8), []);
   const door = useRef<THREE.Group>(null!), reels = useRef<THREE.Group>(null!), puff = useRef<THREE.Group>(null!), air = useMemo(() => new THREE.MeshStandardMaterial({ color: '#300', emissive: '#ff2a1a', emissiveIntensity: 0 }), []), smoke = useMemo(() => new THREE.MeshStandardMaterial({ color: '#3a3836', transparent: true, opacity: 0.35, depthWrite: false, roughness: 1 }), []);
   useFrame(({ clock }) => {
-    const f = net.quest.flags, t = clock.elapsedTime, on = !!f.volna_power; setVolna(!!f.volna_open, !!f.volna_lamp); door.current.visible = !f.volna_open; air.emissiveIntensity = f.volna_air ? 2.6 : on ? (Math.sin(t * 6) > 0.6 ? 1.2 : 0) : 0;
+    const f = net.quest.flags, t = clock.elapsedTime, on = !!f.volna_power; setVolna(!!f.volna_open, !!f.volna_lamp, !!net.legends.flags.volna_gate); door.current.visible = !f.volna_open; air.emissiveIntensity = f.volna_air ? 2.6 : on ? (Math.sin(t * 6) > 0.6 ? 1.2 : 0) : 0;
     // канистра у грузовика: шланг ходит толчками, солярка капает; слили — канистру забрали
     const sip = jobK('volna_fuel'); fill.current.visible = !f.volna_can; hose.current.visible = sip > 0.08; hose.current.scale.setScalar(1 + (sip > 0.2 ? Math.max(0, Math.sin(t * 7)) * 0.03 : 0)); can.position.y = 0.21 + (sip > 0.2 ? Math.abs(Math.sin(t * 7)) * 0.006 : 0);
     drops.current.visible = sip > 0.2; drops.current.children.forEach((d, i) => { const k = (t * 2.2 + i / 4) % 1; d.position.set(0.02, 0.36 - k * k * 0.32, 0.17); });
@@ -126,7 +182,7 @@ function MastSign() {
 export function Volna() {
   const g = useRef<THREE.Group>(null!), { camera } = useThree(); useFrame(() => { g.current.visible = levelAt(camera.position.x) === 4; });
   return <group ref={g} name="volna">
-    <Static make={make} /><Papers /><Life />
+    <Static make={make} /><Papers /><Life /><Dance /><EfirWorld />
     <Inst name="vintage_radio_transceiver" list={[[359.3, 260.8, -H, 0.8, 0.9]] as never} /><Inst name="metal_jerrycan" list={[[335.2, 264, 0.4, 1], [335.7, 264.2, 1.1, 1]] as never} /><Inst name="old_tyre" list={[[362.6, 285, 0, 1], [363.4, 284.4, 1, 1]] as never} />
     <Sign text="ВОЛНА ПУСТОШИ" sub="91,7 · стучите громче, я в наушниках" pos={[355, 3.75, 266.5]} w={4.4} color="#2f6a74" bg="#f1e6c8" /><MastSign />
   </group>;

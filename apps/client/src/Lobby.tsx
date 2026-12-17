@@ -7,13 +7,12 @@ import { serverAddress } from './net';
 import { Invite } from './Invite';
 import { join } from './join';
 import { HeroStage } from './Editor';
-import { resetTips } from './hints';
 import { SettingsPanel, ControlsPanel } from './SettingsPanels';
 
 interface Info { urls: string[]; code: string; players?: { name: string; color: string; level: number }[]; chapter?: number; stage?: string; level?: number; /** страница открыта на ПК хоста */ host?: boolean; /** у хоста уже есть сохранённый мир */ world?: boolean }
 
 /** Забыть на этом ПК всё, что относится к прохождению: сцену пролога, быстрые слоты, показанные подсказки */
-const forget = (heroId: string) => { useHero.getState().setMade(false); localStorage.removeItem(`db.prologue.${heroId}`); localStorage.removeItem('db.slots'); resetTips(); };
+const forget = (heroId: string) => { useHero.getState().setMade(false); localStorage.removeItem(`db.prologue.${heroId}`); localStorage.removeItem('db.slots'); };
 
 /** «Начать заново?» — что пропадёт и что останется; подтверждение только мышью или Tab, Enter сразу не срабатывает */
 function StartOver({ info, name, heroId, close }: { info: Info; name: string; heroId: string; close: () => void }) {
