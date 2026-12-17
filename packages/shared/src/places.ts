@@ -9,7 +9,7 @@ import { MAILBOXES, POSTMAN_BOOTH, MOWER_RECT, TRAFFIC_POS } from './routine.ts'
 import { IZDELIE, IZDELIE_PATH, IZDELIE_FINE, IZDELIE_HUTS, IZDELIE_PROPS, IZDELIE_DWELLERS, IZDELIE_INTERACT, IZDELIE_CONTAINERS, IZDELIE_GUARDS, IZDELIE_DIALOGS } from './legends/izdelie.ts';
 import { TAPE_INTERACT } from './legends/tapes.ts';
 import { SHOW_HUT, SHOW_PROPS, SHOW_INTERACT } from './legends/show.ts';
-import { L03_INTERACT } from './legends/case.ts';
+import { L03_INTERACT, COURT_PROPS } from './legends/case.ts';
 import { L04_INTERACT } from './legends/letters.ts';
 import { L06_INTERACT } from './legends/growth.ts';
 import { L09_POST_POS, L09_FUEL_POS, MEDNOGORSK_PLACES, MEDNOGORSK_INTERACT } from './legends/mednogorsk.ts';
@@ -242,7 +242,7 @@ export const PLACE_BOXES: Box[] = [
   ...scrapWall(IZDELIE.x0, IZDELIE.z0 + 0.3, IZDELIE.x0, IZDELIE.z1 - 0.3),
   ...scrapWall(IZDELIE.x1, IZDELIE.z0 + 0.3, IZDELIE.x1, IZDELIE.z1 - 0.3),
   ...IZDELIE_PROPS,
-  ...SHOW_PROPS,
+  ...SHOW_PROPS, ...COURT_PROPS,
   ...UNION_PROPS.filter(b => !(b.kind === 'shack' && b.x === 655.5 && b.z === 326.5)),
   ...VAULT_BOXES,
   ...SPOT_BOXES,

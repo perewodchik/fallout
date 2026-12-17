@@ -110,7 +110,7 @@ function makePavilions(k: Kit) {
   const segs = 8; for (let i = 0; i < segs; i++) { const h = S.towerH / segs, y = S.h + h * (i + 0.5), w = S.tower * (1 - i / segs * 0.62); k.box('white', W(S.x), y, S.z, w, h, w); k.box('gold', W(S.x), y + h / 2, S.z, w + 0.6, 0.35, w + 0.6); for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.box('steel', W(S.x + sx * w / 2), y, S.z + sz * w / 2, 0.7, h, 0.7); }
   k.box('cyan', W(S.x), S.h + S.towerH / 2, S.z + S.tower / 2 + 0.05, 0.3, S.towerH - 12, 0.1);
   // вход в Шпиль: портал и ступени
-  k.box('gold', W(S.x), 5, S.z + S.d / 2 + 0.6, 14, 0.5, 1.2); for (let i = 0; i < 4; i++) k.box('cream', W(S.x), 0.1 + i * 0.2, S.z + S.d / 2 + 2 - i * 0.6, 18, 0.2, 1.2);
+  k.box('gold', W(S.x), 5, S.z + S.d / 2 + 0.6, 14, 0.5, 1.2); for (const sx of [-1, 1]) k.box('gold', W(S.x + sx * 7.2), 2.5, S.z + S.d / 2 + 0.6, 0.6, 5, 1.2);   // пилоны портала держат перемычку for (let i = 0; i < 4; i++) k.box('cream', W(S.x), 0.1 + i * 0.2, S.z + S.d / 2 + 2 - i * 0.6, 18, 0.2, 1.2);
   // «Космос»: корпус со стеклянным фасадом, купол, ракета на ферме
   const C = P.cosmos;
   k.box('dark', W(C.x), C.h / 2, C.z, C.w, C.h, C.d, 0, 3); k.box('glass', W(C.x), C.h / 2, C.z + C.d / 2 + 0.1, C.w - 6, C.h - 3, 0.1);
@@ -128,7 +128,8 @@ function makePavilions(k: Kit) {
   // «Аврора»: театр с колоннадой и фронтоном
   const A = P.aurora; k.box('cream', W(A.x), A.h / 2, A.z - 4, A.w, A.h, A.d - 8, 0, 3);
   for (let i = 0; i < 10; i++) k.cyl('white', W(A.x - A.w / 2 + 4 + i * (A.w - 8) / 9), A.h / 2 - 1, A.z + A.d / 2 - 2, 1, A.h - 2, 1.1, 14);
-  k.box('white', W(A.x), A.h - 0.5, A.z + A.d / 2 - 2, A.w, 1.2, 5); k.add('cream', new THREE.CylinderGeometry(0.01, A.w / 2, 7, 3, 1).rotateX(Math.PI / 2).rotateZ(Math.PI / 2).scale(1, 1, 0.8), W(A.x), A.h + 3, A.z + A.d / 2 - 2, [0, Math.PI / 2, 0]);
+  k.box('white', W(A.x), A.h - 0.5, A.z + A.d / 2 - 2, A.w, 1.2, 5); // фронтон: треугольная призма шириной во весь фасад, 7 м высотой, лежит на карнизе (раньше вставала на ребро и торчала на 45 м)
+  k.add('cream', new THREE.CylinderGeometry(1, 1, 5, 3, 1).rotateX(-Math.PI / 2).scale(A.w / 2 / 0.866, 7 / 1.5, 1).translate(0, 7 / 3, 0), W(A.x), A.h, A.z + A.d / 2 - 2);
   for (let i = 0; i < 3; i++) k.box('cream', W(A.x), 0.1 + i * 0.2, A.z + A.d / 2 + 1 - i * 0.7, A.w - 6, 0.2, 1.4);
   // Колесо обозрения: ноги-фермы (обод с кабинами крутится отдельно)
   // ноги сходятся к оси (верх у x = ±0,6, z = ±2,8; низ на бетонных пятках у x = ±9, z = ±5), между ними две распорки
@@ -156,7 +157,7 @@ function makePavilions(k: Kit) {
   for (let i = 0; i < 7; i++) { const a = i * 0.9; k.box(i % 2 ? 'red' : 'blue', W(El.x - 12 + i * 4), 0.9, El.z + Math.sin(a) * 8, 2, 0.8, 1.4, a); }
   k.add('rust', new THREE.BoxGeometry(30, 1, 3), W(232), 7, 86, [0, 0, 0.12]); k.add('rust', new THREE.BoxGeometry(3, 1, 24), W(246), 5, 98, [0.2, 0, 0]);
   for (let i = 0; i < 6; i++) k.cyl('rust', W(220 + i * 5), 3.4, 86, 0.25, 6.8, 0.25, 8); k.cyl('rust', W(246), 2.25, 98, 0.25, 4.5, 0.25, 8);
-  k.box('canvasR', W(148), 2.9, 152, 12.6, 0.15, 4.6); k.box('planks', W(148), 1.1, 150.4, 12, 1.1, 0.8); k.box('pink', W(118), 1.5, 136, 4, 3, 4); k.sphere('mint', W(118), 3.4, 136, 1.4);
+  k.box('canvasR', W(148), 2.9, 152, 12.6, 0.15, 4.6); for (const [sx, z] of [[-6, 150.4], [6, 150.4], [-6, 154.1], [6, 154.1]]) k.cyl('steel', W(148 + sx), 1.42, z, 0.06, 2.84, 0.06, 6); k.box('planks', W(148), 1.1, 150.4, 12, 1.1, 0.8); k.box('pink', W(118), 1.5, 136, 4, 3, 4); k.sphere('mint', W(118), 3.4, 136, 1.4);
   // Квартал Будущего: домики с круглыми окнами, плоской крышей-козырьком и цветной дверью
   const doors: MK[] = ['red', 'blue', 'teal', 'mustard', 'pink', 'sky'];
   FUTURE_HOUSES.forEach(([x, z], i) => { const Hh = P.houses; k.box('white', W(x), Hh.h / 2, z, Hh.w, Hh.h, Hh.d, 0, 3); k.box(doors[i % doors.length], W(x), Hh.h + 0.2, z + 1, Hh.w + 2, 0.4, Hh.d + 3);

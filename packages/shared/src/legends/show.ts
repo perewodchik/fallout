@@ -216,6 +216,10 @@ export const SHOW_PROPS: Box[] = [
   B(SHOW_PAVILION.betWindow[0], SHOW_PAVILION.betWindow[1], 1.4, 2.2, 'desk', 1.15),
   B(SHOW_PAVILION.controlRoom[0], SHOW_PAVILION.controlRoom[1], 2.2, 0.9, 'desk', 1.1),
   B(SHOW_PAVILION.prizeSafe[0], SHOW_PAVILION.prizeSafe[1], 1.1, 0.9, 'safe', 1.3),
+  // три двери супер-игры у западной стены: рама и полотно от стены до рамы
+  ...SHOW_PAVILION.doors.map(([x, z]) => B(x - 0.2, z, 1.2, 1.72, 'prop', 2.6)),
+  // «Метеор-77» под брезентом у гаража
+  B(SHOW_PAVILION.garageSpot[0], SHOW_PAVILION.garageSpot[1], 4.8, 2.15, 'prop', 1.4),
 ];
 
 /** Предметы шоу «Счастливый билет» для подключения в ITEMS (packages/shared/src/items.ts) */

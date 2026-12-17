@@ -4,6 +4,7 @@
 // Документы: docs/missions/l03-trial-in-the-crater.md, docs/systems/legends-mechanics.md#6-расследование-и-суд
 import { S } from '../stages.ts';
 import type { Interactable } from '../mission.ts';
+import type { Box } from '../world.ts';
 
 export type CaseRole = 'defense' | 'prosecution' | 'observer';
 
@@ -175,6 +176,9 @@ const SURF_ST = [S.light, S.raiders, S.ford, S.gate, S.ask, S.hub];
 
 /** Координаты судебной трибуны в Изделии (площадка у часовни и края чаши) */
 export const COURT_TRIBUNE_POS: [number, number] = [737, -25.5];
+/** Столкновения трибуны: кафедра судьи и два пюпитра (помост 0.24 м — на него шагают) */
+export const COURT_PROPS: Box[] = [[0, 0.25, 1.35, 0.72, 1.34], [-2.2, 1.6, 0.9, 0.65, 1.16], [2.2, 1.6, 0.9, 0.65, 1.16]]
+  .map(([dx, dz, w, d, h]): Box => ({ x: COURT_TRIBUNE_POS[0] + dx, z: COURT_TRIBUNE_POS[1] + dz, w, d, h, kind: 'prop' }));
 
 /** Данные задания L03 «Суд в воронке» (Изделие) */
 export const L03_CASE: CaseDef = {
@@ -426,7 +430,7 @@ export const L03_INTERACT: Interactable[] = [
     id: 'l03_tribune',
     name: 'Судебная трибуна Изделия (L03)',
     x: COURT_TRIBUNE_POS[0],
-    z: COURT_TRIBUNE_POS[1],
+    z: COURT_TRIBUNE_POS[1] + 2.4,   // перед кафедрой, между пюпитрами
     r: 2.4,
     hold: 0.6,
     stages: SURF_ST,

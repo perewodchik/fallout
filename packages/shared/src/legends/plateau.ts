@@ -246,7 +246,7 @@ export const PLATEAU_BOXES: Box[] = (() => {
   box(P.druzhba[0], P.druzhba[1], 26, 26, 'water', 0.9); box(P.druzhba[0], P.druzhba[1], 5, 5, 'pillar', 12);
   // павильоны (пока — коробки фасадов: внутрь заходят панелью у входа)
   const pav = (p: { x: number; z: number; w: number; d: number; h: number }) => box(p.x, p.z, p.w, p.d, 'pavilion', p.h);
-  pav(P.spire); box(P.spire.x, P.spire.z, P.spire.tower, P.spire.tower, 'tower', P.spire.towerH);
+  pav(P.spire); box(P.spire.x, P.spire.z, P.spire.tower, P.spire.tower, 'tower', P.spire.towerH); for (const s of [-1, 1]) box(P.spire.x + s * 7.2, P.spire.z + P.spire.d / 2 + 0.62, 0.6, 1.2, 'pillar', 5);   // пилоны портала
   pav(P.cosmos); box(P.rocket[0], P.rocket[1], 14, 14, 'pillar', 5);
   pav(P.izobilie); pav(P.aurora); pav(P.automatics); pav(P.depot); pav(P.health); pav(P.electrodrome);
   for (let i = 0; i < 3; i++) box(P.depot.x + 47, P.depot.z - 10 + i * 8, 0.6, 0.6, 'frame', P.depot.h + 3.3);   // мачты пневмопочты
@@ -284,6 +284,7 @@ export const PLATEAU_BOXES: Box[] = (() => {
   for (const [x, z] of GARLAND_POLES) box(x, z, 0.3, 0.3, 'pillar', 5);
   for (const [x, z, , k] of SLUM_CLUTTER) box(x, z, k === 'cardboard_box_01' ? 0.8 : 1, 1, 'barrel', 1);
   box(P.bar.x, P.bar.z, P.bar.w, P.bar.d, 'pavilion', P.bar.h);
+  box(P.bar.x + P.bar.w / 2 + 2.5, P.bar.z, 4, P.bar.d - 1, 'prop', 3.6);   // кабина грузовика у бара
   const Y = P.yama, hs = Y.s / 2;
   box(Y.x, Y.z - hs, Y.s, 0.6, 'fence', 1.6); box(Y.x, Y.z + hs, Y.s, 0.6, 'fence', 1.6); box(Y.x + hs, Y.z, 0.6, Y.s, 'fence', 1.6);
   box(Y.x - hs, Y.z - hs / 2 - 3, 0.6, hs - 6, 'fence', 1.6); box(Y.x - hs, Y.z + hs / 2 + 3, 0.6, hs - 6, 'fence', 1.6);   // проход с запада
