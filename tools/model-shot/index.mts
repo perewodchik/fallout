@@ -61,7 +61,9 @@ async function main() {
     } else if (at) {
       [cx, cz] = at; net.me.x = cx; net.me.z = cz;
       const mount = arg('mount');   // быстрее, чем весь мир: --mount /src/Wasteland.tsx:Scenes
-      const tree = mount ? (await vite.ssrLoadModule(mount.split(':')[0]))[mount.split(':')[1]] : flag('plateau') ? (await vite.ssrLoadModule('/src/Plateau.tsx')).Plateau : (await vite.ssrLoadModule('/src/Level.tsx')).Level;
+      const parts = mount?.split(',') ?? [];
+      const many = async () => { const els = []; for (const m of parts) { const [f, e] = m.split(':'); els.push(React.createElement((await vite.ssrLoadModule(f))[e], { key: m })); } return () => React.createElement(React.Fragment, null, ...els); };
+      const tree = parts.length > 1 ? await many() : mount ? (await vite.ssrLoadModule(mount.split(':')[0]))[mount.split(':')[1]] : flag('plateau') ? (await vite.ssrLoadModule('/src/Plateau.tsx')).Plateau : (await vite.ssrLoadModule('/src/Level.tsx')).Level;
       const r = await R.create(React.createElement(tree));
       await R.act(async () => { await r.advanceFrames(2, 0.016); });
       root = r.scene.instance; name ??= `at-${cx}-${cz}`;
@@ -70,7 +72,7 @@ async function main() {
 
     // ——— треугольники в мировых координатах ———
     const tris: Tri[] = [], v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], m = new THREE.Matrix4(), sph = new THREE.Sphere();
-    const shown = (o: any) => { for (let q = o; q; q = q.parent) if (q.visible === false) return false; return true; };
+    const shown = (o: any) => { if (flag('all')) return true; for (let q = o; q; q = q.parent) if (q.visible === false) return false; return true; };   // --all: и спрятанное по расстоянию
     root.traverse((o: any) => {
       if (!o.isMesh || !o.geometry?.attributes?.position || !shown(o)) return;
       const mat = Array.isArray(o.material) ? o.material[0] : o.material;
