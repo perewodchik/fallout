@@ -10,8 +10,24 @@ import { pbr } from './pbr';
 const STONE = new THREE.MeshStandardMaterial({ color: '#4a433b', roughness: 0.96 });
 const CHAR = new THREE.MeshStandardMaterial({ color: '#1c1714', roughness: 0.98 });
 const EMBER = new THREE.MeshStandardMaterial({ color: '#2b0d04', emissive: '#ff4b10', emissiveIntensity: 1.9, roughness: 0.9 });
-const FLAME_OUT = new THREE.MeshBasicMaterial({ color: '#ff7018', transparent: true, opacity: 0.86, depthWrite: false });
-const FLAME_IN = new THREE.MeshBasicMaterial({ color: '#ffe066', transparent: true, opacity: 0.92, depthWrite: false });
+/** Языки огня на прозрачном листе: несколько изогнутых языков, белое ядро внизу, рыжие края, верх тает.
+ *  Три таких листа крест-накрест читаются как пламя с любой стороны, а не как оранжевая пирамида. */
+function flameTexture() {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 256; const g = c.getContext('2d')!;
+  g.globalCompositeOperation = 'lighter';
+  const tongue = (cx: number, w: number, h: number, lean: number, a: number) => {
+    const gr = g.createLinearGradient(0, 250, 0, 250 - h);
+    gr.addColorStop(0, `rgba(255,236,170,${a})`); gr.addColorStop(0.35, `rgba(255,170,60,${a * 0.9})`); gr.addColorStop(0.75, `rgba(230,80,20,${a * 0.55})`); gr.addColorStop(1, 'rgba(160,30,10,0)');
+    g.fillStyle = gr; g.beginPath(); g.moveTo(cx - w, 250);
+    g.bezierCurveTo(cx - w * 1.1, 250 - h * 0.45, cx + lean - w * 0.3, 250 - h * 0.7, cx + lean, 250 - h);
+    g.bezierCurveTo(cx + lean + w * 0.25, 250 - h * 0.65, cx + w * 1.1, 250 - h * 0.4, cx + w, 250); g.closePath(); g.fill();
+  };
+  tongue(64, 40, 230, 6, 0.75); tongue(46, 22, 170, -14, 0.6); tongue(84, 24, 190, 12, 0.6); tongue(60, 18, 120, -4, 0.8); tongue(72, 14, 150, 10, 0.7);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const FLAME_MAP = typeof document !== 'undefined' ? flameTexture() : null;
+const FLAME = new THREE.MeshBasicMaterial({ map: FLAME_MAP, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+const FLAME_GEO = new THREE.PlaneGeometry(0.62, 1.0).translate(0, 0.5, 0);
 const SPARK = new THREE.MeshBasicMaterial({ color: '#ffcc55', transparent: true, opacity: 0.9, depthWrite: false });
 const MEAT_RAW = new THREE.MeshStandardMaterial({ color: '#8f3a32', roughness: 0.75 });
 const MEAT_OK = new THREE.MeshStandardMaterial({ color: '#a86428', roughness: 0.5 });
@@ -20,7 +36,7 @@ const TIN = new THREE.MeshStandardMaterial({ color: '#7a8086', metalness: 0.7, r
 
 function OneCampfire({ fire }: { fire: CampFireSnap }) {
   const light = useRef<THREE.PointLight>(null!);
-  const flameA = useRef<THREE.Mesh>(null!), flameB = useRef<THREE.Mesh>(null!);
+  const flameA = useRef<THREE.Group>(null!), flameB = useRef<THREE.Group>(null!);
   const sparks = useRef<THREE.Mesh[]>([]);
   const logMat = useMemo(() => pbr('weathered_planks', 2, { proj: true, color: '#7a6550' }), []);
   const stones = useMemo(() => Array.from({ length: 10 }, (_, i) => {
@@ -39,12 +55,12 @@ function OneCampfire({ fire }: { fire: CampFireSnap }) {
       light.current.intensity = d < 36 ? 4.2 + Math.sin(t * 9.3) * 0.65 + Math.sin(t * 17.1) * 0.35 : 0;
     }
     if (flameA.current) {
-      flameA.current.scale.set(0.85 + Math.sin(t * 8.1) * 0.14, 0.9 + Math.sin(t * 11.4) * 0.22, 0.85 + Math.cos(t * 7.3) * 0.14);
-      flameA.current.rotation.y = t * 1.2;
+      flameA.current.scale.set(0.9 + Math.sin(t * 8.1) * 0.08, 0.85 + Math.sin(t * 11.4) * 0.16 + Math.sin(t * 23.7) * 0.06, 0.9 + Math.cos(t * 7.3) * 0.08);
+      flameA.current.rotation.set(Math.sin(t * 3.1) * 0.06, Math.sin(t * 0.7) * 0.3, Math.cos(t * 2.6) * 0.06);
     }
     if (flameB.current) {
-      flameB.current.scale.set(0.75 + Math.cos(t * 9.7) * 0.12, 0.85 + Math.cos(t * 13.2) * 0.2, 0.75 + Math.sin(t * 8.5) * 0.12);
-      flameB.current.rotation.y = -t * 1.6;
+      flameB.current.scale.set(0.6 + Math.cos(t * 9.7) * 0.06, 0.6 + Math.cos(t * 13.2) * 0.12 + Math.sin(t * 29.3) * 0.05, 0.6 + Math.sin(t * 8.5) * 0.06);
+      flameB.current.rotation.y = 0.4 - Math.sin(t * 0.9) * 0.4;
     }
     sparks.current.forEach((m, i) => {
       if (!m) return;
@@ -70,9 +86,13 @@ function OneCampfire({ fire }: { fire: CampFireSnap }) {
           <cylinderGeometry args={[0.06, 0.075, 0.95, 8]} />
         </mesh>
       ))}
-      {/* языки пламени */}
-      <mesh ref={flameA} position={[0, 0.44, 0]} material={FLAME_OUT} raycast={() => null}><coneGeometry args={[0.26, 0.72, 7]} /></mesh>
-      <mesh ref={flameB} position={[0.03, 0.34, -0.02]} material={FLAME_IN} raycast={() => null}><coneGeometry args={[0.15, 0.48, 6]} /></mesh>
+      {/* языки пламени: три листа крест-накрест, растут от углей */}
+      <group ref={flameA} position={[0, 0.1, 0]}>
+        {[0, 1, 2].map(k => <mesh key={k} geometry={FLAME_GEO} material={FLAME} rotation-y={k * Math.PI / 3} raycast={() => null} />)}
+      </group>
+      <group ref={flameB} position={[0.04, 0.1, -0.03]} scale={0.62}>
+        {[0, 1].map(k => <mesh key={k} geometry={FLAME_GEO} material={FLAME} rotation-y={k * Math.PI / 2 + 0.4} raycast={() => null} />)}
+      </group>
       {/* искры */}
       {Array.from({ length: 8 }, (_, i) => (
         <mesh key={`sp-${i}`} ref={el => { if (el) sparks.current[i] = el; }} material={SPARK} raycast={() => null}>
@@ -81,7 +101,7 @@ function OneCampfire({ fire }: { fire: CampFireSnap }) {
       ))}
       <pointLight ref={light} position={[0, 0.95, 0]} color="#ff9340" distance={16} decay={2} intensity={0} />
       {/* брёвна-скамейки по кругу вокруг стационарных костровищ (касательно к кругу) */}
-      {benches.filter((_, i) => i % 2 === 0 || i === 1).map(([x, z, a], i) => (
+      {benches.filter((_, i) => i % 2 === 0).map(([x, z, a], i) => (
         <mesh key={`b-${i}`} position={[x, 0.2, z]} rotation={[0, a, Math.PI / 2]} material={logMat} castShadow receiveShadow>
           <cylinderGeometry args={[0.19, 0.21, 1.35, 10]} />
         </mesh>

@@ -49,6 +49,17 @@ export function checkData(shared: any): Finding[] {
     const flags = new Proxy({}, { get: () => all });
     try { for (const sq of shared.sideQuests({ flags })) for (const [x, z] of sq.at) pts.set(`${x},${z}`, [x, z, `${sq.title}: ${sq.goal}`]); } catch { /* задание требует данных, которых нет без сервера */ }
   }
+  // наложение: костёр со скамьями (круг 2.4 м) и грядки (2 × 1.2 м) рисуются поверх мира без своей коробки,
+  // поэтому сами их не замечают — проверяем, не легли ли они на стену, другой предмет или друг на друга
+  const spots: [string, number, number, number][] = [
+    ...(shared.CAMPFIRES ?? []).map((f: any) => [`костёр «${f.name}»`, f.x, f.z, 2.4]),
+    ...(shared.GARDEN_SPOTS ?? []).map((g: any) => [`грядка «${g.name}»`, g.x, g.z, 1.2]),
+  ];
+  for (const [what, x, z, r] of spots) {
+    const wall = near(x, z).find(b => hits(x, z, b, r * 0.8));
+    const other = spots.find(([w2, x2, z2, r2]) => w2 !== what && Math.hypot(x - x2, z - z2) < r + r2 - 0.4);
+    if (wall || other) out.push({ check: 'наложение', x, z, y: 0, size: '', what: `${what} лежит на ${wall ? `${wall.kind} (${wall.x}, ${wall.z})` : other![0]}`, score: 6 });
+  }
   for (const [x, z, what] of pts.values()) if (!standAt(x, z, 3)) out.push({ check: 'метка в стене', x, z, y: 0, size: '', what: `метка задания «${what}»: в 3 м негде встать`, score: 9 });
   return out;
 }

@@ -4,7 +4,7 @@ export type BoxKind = 'wall' | 'pillar' | 'crate' | 'console' | 'door' | 'rock' 
   // поверхность (surface.ts): руины домов, река (непроходима, невысокая — стрелять над ней можно), хаб на мосту
   | 'ruin' | 'water' | 'bus' | 'stall' | 'board' | 'bench' | 'shack' | 'barrel' | 'fence' | 'pump' | 'build' | 'prop'   // prop — вид рисует Hills.tsx; bound — невидимая граница
   // места пустоши (places.ts): избы, стены из машин и покрышек, трейлеры, гора хлама, палатки, клетки, обломки дирижабля…
-  | 'hut' | 'tyres' | 'wreck' | 'container' | 'trailer' | 'pile' | 'tent' | 'cage' | 'hull' | 'scrap' | 'well' | 'kiosk' | 'tower' | 'hive'
+  | 'hut' | 'tyres' | 'wreck' | 'container' | 'trailer' | 'pile' | 'tent' | 'cage' | 'hull' | 'scrap' | 'well' | 'kiosk' | 'tower'
   // посёлок «Изделие» (legends/izdelie.ts): бомба в воронке, вагоны-ворота
   | 'bomb' | 'wagon'
   // Убежище 174 (vaults/v174.ts)

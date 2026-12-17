@@ -230,11 +230,6 @@ function PBox({ b, i }: { b: Box; i: number }) {
       {[-1, 1].map(s => <mesh key={s} position={b.w > b.d ? [s * (b.w / 2 - 0.1), 1.2, -b.d / 2 - 0.8] : [b.w / 2 + 0.8, 1.2, s * (b.d / 2 - 0.1)]} material={MAT.rust()}><boxGeometry args={[0.08, 2.4, 0.08]} /></mesh>)}
       <mesh position={b.w > b.d ? [0, 2.35, -0.5] : [0.5, 2.35, 0]} rotation={b.w > b.d ? [0.25, 0, 0] : [0, 0, 0.25]} material={MAT.ironRoof()} castShadow><boxGeometry args={b.w > b.d ? [b.w + 0.6, 0.05, 2.4] : [2.4, 0.05, b.d + 0.6]} /></mesh>
     </group>;
-    case 'hive': return <group position={at}>
-      <mesh position-y={b.h / 2 - 0.1} material={MAT.shutter('#e8dfc4')} castShadow receiveShadow><boxGeometry args={[b.w, b.h - 0.2, b.d]} /></mesh>
-      <mesh position-y={b.h - 0.05} material={MAT.ironRoof()} castShadow><boxGeometry args={[b.w + 0.15, 0.1, b.d + 0.15]} /></mesh>
-      <mesh position={[0, 0.25, b.d / 2 + 0.01]} material={DARK}><planeGeometry args={[0.3, 0.05]} /></mesh>
-    </group>;
     case 'safe': return <group position={at}>
       <mesh position-y={b.h / 2} geometry={geo} material={std({ color: '#3a4a46', metalness: 0.7, roughness: 0.45 })} castShadow receiveShadow />
       <mesh position={[0, b.h * 0.55, b.d / 2 + 0.01]} material={MAT.plate()}><cylinderGeometry args={[0.12, 0.12, 0.04, 16]} /></mesh>

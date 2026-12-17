@@ -4,7 +4,7 @@ import { useMemo, useRef, type ReactNode } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { HUTS, ROOMS, THINGS, floorAt, levelAt, type Box, type Hut, type Thing } from '@db/shared';
+import { HUTS, ROOMS, THINGS, floorAt, levelAt, terrainAt, type Box, type Hut, type Thing } from '@db/shared';
 import { Build, Static, type Mat } from './Vault';
 import { on, type Local } from './Points';
 import { house } from './Dream163';
@@ -127,7 +127,14 @@ const DRAW: Record<string, Draw> = {
     for (let i = 0; i < 16; i++) { const px = -1.3 + (i % 8) * 0.37, pz = i < 8 ? -0.24 : 0.24; if (v) o.cyl('leaf', px, 0.42, pz, 0.012, 0.28).ball(pick<Mat>(['red', 'yellow', 'lime', 'orange'], hash(i, x) * 4), px, 0.58, pz, 0.07); else o.ball('leaf', px, 0.38, pz, 0.1 + hash(i, x) * 0.05); }
   },
   sunflowers: (o, _v, x) => { for (let i = 0; i < 7; i++) { const px = -1.2 + i * 0.4, h = 1.4 + hash(i, x) * 0.7, pz = (hash(i, x + 1) - 0.5) * 0.4; o.cyl('leaf', px, h / 2, pz, 0.025, h).cyl('yellow', px, h, pz + 0.05, 0.21, 0.04, [H - 0.3, 0, 0]).cyl('soil', px, h, pz + 0.075, 0.1, 0.04, [H - 0.3, 0, 0]).box('leaf', px + 0.12, h * 0.55, pz, 0.26, 0.02, 0.14, [0, 0, 0.4]); } },
-  flowers: (o, _v, x) => { for (let i = 0; i < 46; i++) { const a = hash(i, x) * 6.3, r = Math.sqrt(hash(i, x + 1)) * 2.6, px = Math.cos(a) * r, pz = Math.sin(a) * r, h = 0.2 + hash(i, 3) * 0.25; o.cyl('leaf', px, h / 2, pz, 0.01, h, undefined, 0.01, 5).ball(pick<Mat>(['yellow', 'lime', 'red', 'blue'], i), px, h, pz, 0.055); } },
+  /** Луговые цветы: кустик листьев, стебли разной высоты и плоские венчики, а не шарики на палочках */
+  flowers: (o, _v, x) => {
+    for (let i = 0; i < 30; i++) {
+      const a = hash(i, x) * 6.3, r = Math.sqrt(hash(i, x + 1)) * 2.4, px = Math.cos(a) * r, pz = Math.sin(a) * r, h = 0.22 + hash(i, 3) * 0.26, m = pick<Mat>(['yellow', 'lime', 'red', 'blue', 'white'], i);
+      o.box('leaf', px, 0.05, pz, 0.16, 0.1, 0.12, [0, a, 0]).cyl('leaf', px, h / 2, pz, 0.008, h, [0.12 * Math.cos(a), 0, 0.12 * Math.sin(a)], 0.008, 5);
+      o.cyl(m, px + Math.sin(a) * h * 0.06, h, pz + Math.cos(a) * h * 0.06, 0.05 + (i % 3) * 0.012, 0.012, [0.3, a, 0], undefined, 8).cyl('amber', px + Math.sin(a) * h * 0.06, h + 0.008, pz + Math.cos(a) * h * 0.06, 0.016, 0.012, [0.3, a, 0], undefined, 6);
+    }
+  },
   picket: o => { for (let i = 0; i < 9; i++) o.box('lime', -1.6 + i * 0.4, 0.42, 0, 0.12, 0.84 - (i % 2) * 0.08, 0.04); for (const y of [0.28, 0.62]) o.box('lime', 0, y, -0.04, 3.4, 0.07, 0.04); },
   pole: (o, _v, x) => { o.cyl('wood', 0, 2.5, 0, 0.1, 5).box('wood', 0, 4.6, 0, 1.2, 0.08, 0.08).cyl('dark', 0.5, 4.36, 0, 0.02, 0.4).cyl('teal', 0.5, 4.14, 0, 0.26, 0.16, undefined, 0.08).ball('lamp', 0.5, 4.04, 0, 0.1).box('lime', 0, 1.6, 0.105, 0.34, 0.44, 0.01, [0, 0, (hash(x, 1) - 0.5) * 0.2]); },
   scare: o => {
@@ -138,7 +145,15 @@ const DRAW: Record<string, Draw> = {
   swing: o => { for (const s of [-1, 1]) for (const k of [-1, 1]) o.cyl('red', s * 1.4, 1.1, k * 0.4, 0.05, 2.35, [-k * 0.35, 0, 0]); o.cyl('red', 0, 2.2, 0, 0.05, 3, [0, 0, H]); for (const x of [-0.6, 0.6]) { o.box('wood', x, 0.5, 0.1, 0.5, 0.05, 0.24); for (const k of [-0.2, 0.2]) o.cyl('steel', x + k, 1.35, 0.05, 0.012, 1.7, [0.06, 0, 0]); } },
   booth: o => { o.box('red', 0, 1.15, -0.45, 1, 2.3, 0.08).box('red', 0, 2.28, 0, 1.1, 0.14, 1.1).box('cream', 0, 2.28, 0.56, 0.8, 0.1, 0.02).box('black', 0, 1.4, -0.36, 0.36, 0.5, 0.14).cyl('steel', 0, 1.45, -0.28, 0.1, 0.02, [H, 0, 0]); for (const s of [-1, 1]) o.box('red', s * 0.48, 0.5, 0, 0.06, 1, 1).box('glass', s * 0.48, 1.6, 0, 0.02, 1.2, 0.9).box('red', s * 0.48, 1.15, 0.46, 0.08, 2.3, 0.08); },
   bones: (o, _v, x) => { for (let i = 0; i < 4; i++) o.cyl('lime', (hash(i, x) - 0.5) * 1.4, 0.04, (hash(i, x + 1) - 0.5) * 1.2, 0.03, 0.5, [H, i, 0]); o.ball('lime', 0.5, 0.14, 0.2, 0.15).cyl('lime', 0.7, 0.3, 0.2, 0.03, 0.4, [0, 0, -0.8], 0.01).cyl('lime', 0.3, 0.3, 0.2, 0.03, 0.4, [0, 0, 0.8], 0.01); },
-  hive2: (o, v) => { legs(o, 0.28, 0.28, 0.25); o.box(pick<Mat>(['yellow', 'mint', 'lime', 'blue'], v), 0, 0.5, 0, 0.7, 0.5, 0.7).box(pick<Mat>(['lime', 'yellow'], v), 0, 0.86, 0, 0.72, 0.22, 0.72).box('roofR', 0, 1.02, 0, 0.86, 0.08, 0.86).box('black', 0, 0.32, 0.36, 0.4, 0.05, 0.01).box('wood', 0, 0.27, 0.44, 0.5, 0.03, 0.2); for (let i = 0; i < 6; i++) o.ball('yellow', Math.cos(i * 2) * 0.6, 0.7 + (i % 3) * 0.35, 0.5 + Math.sin(i * 3) * 0.3, 0.025); },
+  /** Рамочный улей на подставке: дно с летковой доской, корпус, магазин, крышка с кирпичом от ветра */
+  hive2: (o, v) => {
+    const body = pick<Mat>(['yellow', 'mint', 'lime', 'blue'], v), top = pick<Mat>(['lime', 'yellow', 'mint'], v + 1);
+    legs(o, 0.27, 0.22, 0.22).box('wood', 0, 0.245, 0, 0.66, 0.05, 0.56).box('wood', 0, 0.29, 0.03, 0.58, 0.04, 0.58).box('wood', 0, 0.28, 0.37, 0.46, 0.02, 0.14, [0.18, 0, 0]);
+    o.box(body, 0, 0.47, 0, 0.56, 0.32, 0.5).box('black', 0, 0.33, 0.251, 0.34, 0.025, 0.004).box('dark', 0, 0.632, 0, 0.564, 0.008, 0.504).box(top, 0, 0.735, 0, 0.56, 0.2, 0.5);
+    for (const s of [-1, 1]) o.box('dark', s * 0.281, 0.52, 0, 0.004, 0.035, 0.15).box('dark', s * 0.281, 0.76, 0, 0.004, 0.03, 0.13);
+    o.box('roofR', 0, 0.87, 0, 0.64, 0.06, 0.58).box('roofR', 0, 0.83, 0, 0.62, 0.03, 0.56).box('rust', 0.1 - (v % 2) * 0.2, 0.93, -0.06, 0.22, 0.065, 0.11);
+    for (let i = 0; i < 4; i++) o.box('amber', -0.12 + i * 0.08 + (i % 2) * 0.02, 0.3, 0.33 + (i % 3) * 0.04, 0.018, 0.012, 0.03);
+  },
   press: o => { legs(o, 0.36, 0.36, 0.4); o.cyl('steel', 0, 0.8, 0, 0.45, 0.8, undefined, 0.45, 24).ring('dark', 0, 1.2, 0, 0.45, 0.025, [H, 0, 0]).box('steel', 0, 1.24, 0, 0.9, 0.06, 0.08).cyl('steel', 0.3, 1.36, 0, 0.02, 0.24).ball('wood', 0.3, 1.5, 0, 0.05).cyl('gold', 0, 0.5, 0.52, 0.05, 0.2, [H, 0, 0]).cyl('copper', 0, 0.16, 0.6, 0.18, 0.3).cyl('gold', 0, 0.32, 0.6, 0.16, 0.01); },
   barrels: (o, _v, x) => { const C: Mat[] = ['blue', 'rust', 'green', 'red']; [[-0.36, -0.3], [0.36, -0.28], [0, 0.36]].forEach(([a, c], i) => { o.cyl(pick(C, hash(i, x) * 4), a, 0.45, c, 0.31, 0.9, undefined, 0.31, 18); for (const y of [0.3, 0.6]) o.ring('dark', a, y, c, 0.315, 0.015, [H, 0, 0]); }); },
   still: o => { o.box('concrete', 0, 0.2, 0, 1.4, 0.4, 0.9).cyl('copper', -0.3, 0.85, 0, 0.4, 0.9, undefined, 0.34, 20).ball('copper', -0.3, 1.32, 0, 0.32).cyl('copper', 0.1, 1.55, 0, 0.04, 0.9, [0, 0, 1.2]).cyl('wood', 0.5, 0.75, 0, 0.24, 0.7).ring('copper', 0.5, 0.95, 0, 0.2, 0.02, [H, 0, 0]).cyl('glass', 0.5, 0.5, 0.4, 0.09, 0.3); },
@@ -216,13 +231,23 @@ const PROPS: Record<string, [string, P[]][]> = {
   izdelie: [['SchoolChair_01', [[745.6, -38.6, 0.5, 1], [746.6, -36.8, 2, 1], [753.4, -37.4, -0.6, 1]]], ['potted_plant_02', [[746.6, -39.4, 0, 1], [753.4, -39.4, 0, 1], [769.6, -35.6, 0, 1]]], ['tool_cart', [[768.6, -15, 0.4, 1]]]],
   arsenal: [['old_military_crate', [[486.4, 384.4, 0.2, 1], [487.6, 384.6, 1.4, 1]]]], zhgut: [['vintage_radio_transceiver', [[532.8, 26.4, 2, 0.8]]]], hmyr: [], harbor: [['potted_plant_02', [[1007.6, 240, 0, 1], [1012.4, 240, 0, 1]]]],
 };
-const SIGNS: Record<string, [string, [number, number, number], number, number, string?][]> = {
+/** Вывески: текст, место, поворот, ширина, подпись; posts — отдельно стоящий щит на двух столбах, а не табличка на стене */
+const SIGNS: Record<string, [string, [number, number, number], number, number, string?, 'posts'?][]> = {
   klyuch: [['АМБАР', [287, 3.4, 543.6], 0, 2.2]],
   gora: [['ЛАПША', [1318.6, 3.15, 67.7], Math.PI, 2.6, 'не спрашивай с чем'], ['СВЕЖИЙ ХЛАМ', [1337.6, 2.3, 46.2], 0, 2.6, 'берёшь одно, уносишь два']],
-  hutor: [['ТИХО', [1277, 1.5, 612.6], 0, 1.4, 'пчёлы работают']],
+  hutor: [['ТИХО', [1277, 1.25, 612.6], Math.PI, 1.4, 'пчёлы работают', 'posts']],
   izdelie: [['ОСТАНОВКА «УТРО»', [739, 2.7, 14.4], 0, 3, 'автобус будет. когда-нибудь'], ['ШКОЛА', [750, 2.75, -39.9], 0, 2.2, 'вход со сменной обувью']],
   arsenal: [], zhgut: [], hmyr: [], harbor: [],
 };
+const POST = new THREE.MeshStandardMaterial({ color: '#5a4430', roughness: 0.92 });
+/** Два столба и доска позади щита: вывеска стоит на земле, а не висит в воздухе */
+function SignPosts({ at: [x, y, z], ry, w }: { at: [number, number, number]; ry: number; w: number }) {
+  const g = terrainAt(x, z), h = w * 220 / 1024, top = y + h / 2 + 0.05;
+  return <group position={[x, 0, z]} rotation-y={ry}>
+    {[-1, 1].map(k => <mesh key={k} position={[k * (w / 2 - 0.08), (g + top) / 2, -0.06]} material={POST} castShadow><boxGeometry args={[0.09, top - g + 0.1, 0.09]} /></mesh>)}
+    <mesh position={[0, y, -0.025]} material={POST} castShadow><boxGeometry args={[w + 0.08, h + 0.08, 0.04]} /></mesh>
+  </group>;
+}
 function Near({ list, children }: { list: Thing[]; children: ReactNode }) {
   const g = useRef<THREE.Group>(null!), { camera } = useThree(), [cx, cz] = useMemo(() => [list.reduce((s, t) => s + t[1], 0) / list.length, list.reduce((s, t) => s + t[2], 0) / list.length], [list]);
   useFrame(() => { g.current.visible = levelAt(camera.position.x) === 4 && Math.hypot(camera.position.x - cx, camera.position.z - cz) < FAR; });
@@ -276,5 +301,5 @@ const TOWN_MAKE = Object.keys(THINGS).map(id => ({ id, make: make(id) }));
 export function TownLife() {
   return <group name="townlife">{TOWN_MAKE.map(({ id, make }) => <Near key={id} list={THINGS[id]}><Static make={make} /><AppleLeaves list={THINGS[id]} />
     {PROPS[id].map(([n, l]) => <Inst key={n} name={n} list={l} />)}
-    {SIGNS[id].map(([text, at, ry, w, sub], i) => <Sign key={i} text={text} pos={at} rot={ry} w={w} sub={sub} />)}</Near>)}</group>;
+    {SIGNS[id].map(([text, at, ry, w, sub, posts], i) => <group key={i}><Sign text={text} pos={at} rot={ry} w={w} sub={sub} />{posts && <SignPosts at={at} ry={ry} w={w} />}</group>)}</Near>)}</group>;
 }

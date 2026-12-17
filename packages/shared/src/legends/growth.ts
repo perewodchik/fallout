@@ -114,7 +114,7 @@ export const GARDEN_SPOTS: GardenSpot[] = [
   { id: 'spot_iz_crater2', name: 'Клумба у чаши Изделия (восток)', place: 'izdelie', placeLabel: 'Изделие', x: 758.5, z: -24.5 },
   // Другие места долины
   { id: 'spot_gora_gaika', name: 'Клумба у дома Головы Гайки', place: 'gora', placeLabel: 'Гора Мусора', x: 1356, z: 78 },
-  { id: 'spot_hutor_bees', name: 'Клеверная поляна у ульев', place: 'hutor', placeLabel: 'Хутор Пасечника', x: 1284, z: 604 },
+  { id: 'spot_hutor_bees', name: 'Клеверная поляна у ульев', place: 'hutor', placeLabel: 'Хутор Пасечника', x: 1284.6, z: 616.6 },
   { id: 'spot_base_yard', name: 'Грядка на базе банды', place: 'base', placeLabel: 'Заправка «Атом-Ойл»', x: STATION.x - 5, z: STATION.z - 10 },
 ];
 
