@@ -89,7 +89,7 @@ export function state() {
     inv: Object.entries(n.inv.items).filter(([, c]) => (c as number) > 0).slice(0, 20).map(([k, c]) => `${k}×${c}`).join(' '),
     squad: [...n.remotes.values()].map((r: any) => `${n.roster.get(r.id)?.name ?? r.id} (${r1(Math.hypot(r.view.x - m.x, r.view.z - m.z))} м)`),
     enemies, near, cars: [...n.cars.values()].map((c: any) => `${c.type} ${r1(Math.hypot(c.view.x - m.x, c.view.z - m.z))} м`),
-    dialog: n.dlg?.node ? `${n.dlg.speaker}` : null, time: `день ${n.clock.day}, ${r1(n.worldTimeNow())} ч`,
+    dialog: n.dlg?.node ? `${n.dlg.speaker}` : null, time: (() => { const t = Math.floor(n.worldTimeNow()); return `день ${n.clock.day}, ${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; })(),
     net: { rtt: Math.round(n.stats.rtt), snaps: n.stats.snapsPerSec, corr: n.stats.corr }, fps: fps(), errors: errs.length,
   };
 }
@@ -157,11 +157,14 @@ export const COMMANDS: Record<string, Cmd> = {
   kill: { args: '', help: 'убить всех врагов', run: () => { dbg({ kill: true }); return 'ок'; } },
   spawn: { args: '<враг> [дист]', help: 'враг перед лицом', run: a => { if (!ENEMIES[a[0]]) return 'враги: ' + Object.keys(ENEMIES).join(', ');
     const m = me(), y = keys().look.yaw, d = num(a[1], 8); dbg({ spawn: [a[0], m.x - Math.sin(y) * d, m.z - Math.cos(y) * d], yaw: y }); return `${a[0]} в ${d} м`; } },
-  time: { args: '<час> [день]', help: 'время суток', run: a => { dbg({ time: num(a[0], 12), ...(a[1] ? { day: num(a[1]) } : {}) }); return 'ок'; } },
+  time: { args: '<час> [день]', help: 'время суток', run: a => { dbg({ time: Math.round(num(a[0], 12) * 60), ...(a[1] ? { day: num(a[1]) } : {}) }); return 'ок'; } },   // часы мира — в минутах
   flag: { args: '<флаг…>', help: 'поставить флаги задания', run: a => { dbg({ flags: a }); return 'ок'; } },
   dump: { args: '', help: 'правда сервера: игроки, враги, стадия, флаги', run: () => { serverReply = null; dbg({ dump: true }); return 'запросил у сервера…'; } },
   walk: { args: '<x z | место>', help: 'идти туда своими ногами', run: a => { if (Number.isFinite(+a[0])) return walk(+a[0], +a[1]); const f = findSpots(a.join(' '))[0]; return f ? walk(f.x, f.z) : 'не нашёл'; } },
   stop: { args: '', help: 'остановиться', run: () => { stopWalk(); return 'стою'; } },
+  face: { args: '[враг]', help: 'повернуться к ближайшему (живому) врагу', run: a => { const m = me(), n = net();
+    const es = [...n.enemies.values()].filter((e: any) => e.view.state !== 3 && (!a[0] || e.type === a[0])).sort((p: any, q: any) => Math.hypot(p.view.x - m.x, p.view.z - m.z) - Math.hypot(q.view.x - m.x, q.view.z - m.z));
+    const e: any = es[0]; if (!e) return 'врагов нет'; const l = keys().look; l.yaw = Math.atan2(-(e.view.x - m.x), -(e.view.z - m.z)); l.pitch = 0; return `смотрю на ${e.type}, ${r1(Math.hypot(e.view.x - m.x, e.view.z - m.z))} м`; } },
   look: { args: '<рысканье°> [тангаж°]', help: 'повернуть взгляд (0 = на север, −z)', run: a => { const l = keys().look; l.yaw = num(a[0]) * Math.PI / 180; if (a[1]) l.pitch = num(a[1]) * Math.PI / 180; return 'ок'; } },
   turn: { args: '<°>', help: 'повернуться на угол (+ влево)', run: a => { keys().look.yaw += num(a[0]) * Math.PI / 180; return 'ок'; } },
   key: { args: '<код> [мс]', help: 'нажать клавишу: key KeyE 600', run: a => { const k = keys(), c = a[0], ms = num(a[1], 120); k.press(c); setTimeout(() => k.release(c), ms); return `${c} ${ms} мс`; } },

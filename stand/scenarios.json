@@ -17,7 +17,7 @@
     { "do": "give smg 1 ammo10 120" }, { "wait": 800 },
     { "do": "wield smg" }, { "wait": 1500 }, { "shot": "ствол-в-руках" },
     { "do": "aim on" }, { "wait": 800 }, { "shot": "прицел" },
-    { "do": "spawn ghoul 9" }, { "wait": 1500 }, { "shot": "гуль-перед-лицом" },
+    { "do": "spawn ghoul 9" }, { "wait": 1500 }, { "do": "face ghoul" }, { "wait": 300 }, { "shot": "гуль-перед-лицом" },
     { "do": "fire 900" }, { "wait": 120 }, { "shot": "очередь" }, { "wait": 900 }, { "shot": "после-очереди" },
     { "do": "aim off" }, { "do": "kill" }, { "wait": 1500 }, { "shot": "тело" }
   ] },
