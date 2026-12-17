@@ -53,7 +53,7 @@ test('борта защищают: урон сидящему меньше, ча�
   const { r, p: [a] } = room(); const c = field(r, a, 'kometa'); const hp = a.hp; r.hurt(a, 40, 5); assert.ok(hp - a.hp < 20); assert.ok(c.hp < c.def.hp);
 });
 test('в Ржавый Брод при закрытых воротах машина не въезжает, за край карты — тоже', () => {
-  const { r, p: [a] } = room(); const c = field(r, a, 'kometa'); c.s = carState(500, -30, 0); drive(r, a, 4, { mz: -1, sprint: true }); assert.ok(c.s.z > -64); c.s = carState(SURF.x0 + 16, 60, Math.PI / 2); drive(r, a, 4, { mz: -1, sprint: true }); assert.ok(c.s.x > SURF.x0);
+  const { r, p: [a] } = room(); const c = field(r, a, 'kometa'); c.s = carState(500, -230, 0); drive(r, a, 4, { mz: -1, sprint: true }); assert.ok(c.s.z > -264); c.s = carState(SURF.x0 + 16, 60, Math.PI / 2); drive(r, a, 4, { mz: -1, sprint: true }); assert.ok(c.s.x > SURF.x0);
 });
 test('трамплин: машина взлетает; пешком на него можно подняться', () => {
   plane(false); const R = RAMPS[0]; let s = carState(R.x, R.z + 24, R.yaw), top = 0, air = 0; for (let i = 0; i < 60 * 4; i++) { s = carStep(s, { mx: 0, mz: -1, jump: false, sprint: false }, INPUT_DT, CARS.sand); top = Math.max(top, s.y); if (!s.ground) air++; }

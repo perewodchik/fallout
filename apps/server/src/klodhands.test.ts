@@ -18,12 +18,12 @@ const run = (r: any, sec: number) => { for (let i = 0; i < sec * SERVER_HZ; i++)
 const said = (sent: any[]) => sent.filter(([t]) => t === 'fx').flatMap(([, m]) => m.fx).filter(f => f.k === 'say' && f.who === 'Клод').map(f => f.text);
 const put = (p: any, x: number, z: number) => { p.s = { ...p.s, x, z, y: 0, vx: 0, vz: 0 }; };
 test('Клод садится рядом с игроком и встаёт вместе с ним', () => {
-  const { r, k, v } = room(); run(r, 1); put(v, 498.5, -139.6); run(r, 3); k.body!.teleport(500.5, -138);
-  r.chairs.on(v, { x: 498.5, z: -140.2, y: 0, h: .46, yaw: -.8 }); assert.ok(r.chairs.of('V')); run(r, 14); assert.ok(r.chairs.of('klod'), k.body!.order.k);
+  const { r, k, v } = room(); run(r, 1); put(v, 498.5, -339.6); run(r, 3); k.body!.teleport(500.5, -338);
+  r.chairs.on(v, { x: 498.5, z: -340.2, y: 0, h: .46, yaw: -.8 }); assert.ok(r.chairs.of('V')); run(r, 14); assert.ok(r.chairs.of('klod'), k.body!.order.k);
   r.chairs.leave('V'); run(r, 1); assert.equal(r.chairs.of('klod'), undefined); assert.equal(k.body!.order.k, 'follow');
 });
 test('Клод играет на пианино', () => {
-  const { r, k, v, sent } = room(); run(r, 1); put(v, 503, -141); k.body!.teleport(502, -140.5); k.chat(v, 'сыграй на пианино', true); run(r, 12);
+  const { r, k, v, sent } = room(); run(r, 1); put(v, 503, -341); k.body!.teleport(502, -340.5); k.chat(v, 'сыграй на пианино', true); run(r, 12);
   const n = sent.filter(([t]) => t === 'fx').flatMap(([, m]) => m.fx).filter(f => f.k === 'note'); assert.ok(n.length > 8, `${n.length}`); run(r, 40); assert.equal(r.chairs.of('klod'), undefined);
 });
 for (const [me, his, phrase] of [['leak_a', 'leak_b', ''], ['leak_b', 'leak_a', ''], ['', 'leak_b', 'Клод, вари шов'], ['', 'leak_a', 'держи заплату']]) test(`течь: я ${me || '—'}, он ${his} ${phrase}`, async () => {
@@ -34,5 +34,5 @@ for (const [me, his, phrase] of [['leak_a', 'leak_b', ''], ['leak_b', 'leak_a', 
   assert.ok(m.flags.mayorDone);
 });
 test('точка на снимке → место на земле', () => {
-  const q = [0, 0, 0, 1], [x, z] = castScreen([515, 2.5, -90, ...q, 70, 1.78], 50, 70); assert.ok(Math.abs(x - 515) < .5 && z < -91);
+  const q = [0, 0, 0, 1], [x, z] = castScreen([515, 2.5, -290, ...q, 70, 1.78], 50, 70); assert.ok(Math.abs(x - 515) < .5 && z < -291);
 });

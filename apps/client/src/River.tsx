@@ -30,7 +30,7 @@ float waves(vec2 p){ p += .55 * vec2(wn(p * .21 + uT * .05), wn(p * .23 + 9. - u
 // расстояние до бортов барж и свай моста — там пена и тень
 float box2(vec2 p, vec2 c, vec2 h){ vec2 d = abs(p - c) - h; return length(max(d, 0.)) + min(max(d.x, d.y), 0.); }
 float nose(vec2 p, float cx){ float t = clamp((-138. - p.y) / 9., 0., 1.); return p.y < -138. ? abs(p.x - cx) - 11. * (1. - t * t) : 1e3; }
-float shoreD(vec2 p){ float d = min(box2(p, vec2(477., -114.), vec2(11., 24.)), box2(p, vec2(523., -114.), vec2(11., 24.))); if (p.y > -147.6) d = min(d, min(nose(p, 477.), nose(p, 523.))); vec2 q = vec2(abs(abs(p.x - 500.) - 7.), mod(p.y, 8.) - 4.); if (p.y > -147. && p.y < -62.) d = min(d, length(q) - .35); return d; }
+float shoreD(vec2 p){ float d = min(box2(p, vec2(477., -114.), vec2(11., 24.)), box2(p, vec2(523., -114.), vec2(11., 24.))); if (p.y > -347.6) d = min(d, min(nose(p, 477.), nose(p, 523.))); vec2 q = vec2(abs(abs(p.x - 500.) - 7.), mod(p.y, 8.) - 4.); if (p.y > -147. && p.y < -62.) d = min(d, length(q) - .35); return d; }
 ` + sh.fragmentShader
         .replace('#include <normal_fragment_maps>', `float wd = length(vW - cameraPosition), wk = .34 / (1. + wd * .03); vec2 wp = vW.xz; float w0 = waves(wp);
         vec3 wN = normalize(vec3(-(waves(wp + vec2(.12, 0.)) - w0) * wk / .12, 1., -(waves(wp + vec2(0., .12)) - w0) * wk / .12)); normal = normalize((viewMatrix * vec4(wN, 0.)).xyz);`)
@@ -63,7 +63,7 @@ function Reeds() {
   return <>{list.map((m, i) => <primitive key={i} object={m} />)}</>;
 }
 
-const PIERS: [number, number, number][] = [[482, -56, 0], [474, -52, 0.04]];
+const PIERS: [number, number, number][] = [[482, -256, 0], [474, -252, 0.04]];
 export const isPier = (b: { x: number; z: number; kind?: string }) => b.kind === 'pillar' && PIERS.some(([x, z]) => Math.abs(b.x - x) < 0.1 && Math.abs(b.z - z) < 0.1);
 /** Опоры недостроенного моста: бетонные быки на фундаменте, ригель, торчащая арматура и упавшая плита — под ними гульё логово */
 export function OldPiers() {
@@ -80,8 +80,8 @@ export function OldPiers() {
     </group>
   ))}
     {/* пролёт: одним концом лежит на опоре, другим рухнул на землю */}
-    <mesh geometry={slab} position={[477.8, 4.82, -54.1]} rotation={[0, 0.46, 0.05]} material={conc} castShadow receiveShadow />
-    <mesh geometry={slab} position={[487.6, 2.35, -57.4]} rotation={[0.03, -0.16, -0.52]} material={conc} castShadow receiveShadow />
+    <mesh geometry={slab} position={[477.8, 4.82, -254.1]} rotation={[0, 0.46, 0.05]} material={conc} castShadow receiveShadow />
+    <mesh geometry={slab} position={[487.6, 2.35, -257.4]} rotation={[0.03, -0.16, -0.52]} material={conc} castShadow receiveShadow />
   </>;
 }
 export function River() { return <><Water /><Reeds /><OldPiers /></>; }

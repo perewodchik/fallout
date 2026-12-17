@@ -93,13 +93,13 @@ export const GRECHKO_HOMESTEAD = {
 /** Пещера-укрытие дезертира Юрко у реки Медянки (R03) */
 export const YURKO_HIDEOUT = {
   x: 452,
-  z: -52,
+  z: -252,
   highwayIntercept: [508, 12] as [number, number],
 };
 
 /** Нейтральная баржа переговоров на Медянке (R07) + дублирующий стол переговоров в Комиссариате Элеватора */
 export const TREATY_LOCATION = {
-  barge: [534, -84] as [number, number],
+  barge: [534, -284] as [number, number],
   elevatorTable: [795.2, 335.5] as [number, number],
 };
 
@@ -977,7 +977,7 @@ export const R03_CLUES: R03TrackClue[] = [
   { id: 'c3_decoy', order: 3, title: 'Сломанная ветка у поля', x: 472, z: 102, trait: 'Ложный след: ветка сломана ножом — кто-то уводил погоню.', decoy: true, polynSuspicion: true, maxAgeHours: 4 },
   { id: 'c4_road_chase', order: 4, title: 'Колея у перекрёстка шоссе', x: 508, z: 14, trait: 'Несёт разряженную винтовку, шёл не один — рядом следы ходока!', polynSuspicion: true, maxAgeHours: 4 },
   { id: 'c5_campfire', order: 5, title: 'Остывший костёр у оврага', x: 478, z: -26, trait: 'Сидел здесь два часа назад, считал палочки на земле.', maxAgeHours: 3.5 },
-  { id: 'c6_riverbank', order: 6, title: 'Тропа к пещере у Медянки', x: 458, z: -48, trait: 'Свежие следы ведут прямо в укрытие Юрко у реки.', maxAgeHours: 3 },
+  { id: 'c6_riverbank', order: 6, title: 'Тропа к пещере у Медянки', x: 458, z: -248, trait: 'Свежие следы ведут прямо в укрытие Юрко у реки.', maxAgeHours: 3 },
 ];
 
 export const R03_HIGHWAY_ENCOUNTER = {

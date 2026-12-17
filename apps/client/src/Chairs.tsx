@@ -14,7 +14,7 @@ export function chairsFrom(name: string, list: readonly (readonly (number | unde
   extra.set(key, list.flatMap(([x, z, r = 0, k = 1, y = 0]) => m[1].map(d => ({ x: x! + Math.cos(r!) * d, z: z! - Math.sin(r!) * d, yaw: r!, h: m[0] * k!, y: y! }))).filter(c => !CHAIRS.some(q => Math.hypot(q.x - c.x, q.z - c.z) < 0.3)));
   return () => { extra.delete(key); };
 }
-const TIHON = [499.3, -141.9];
+const TIHON = [499.3, -341.9];
 export function nearChair(): Chair | null {
   const me = net.me, y = me.y - floorAt(me.x, me.z); let best: Chair | null = null, bd = 1.05; const lv = levelAt(me.x);
   for (const l of [CHAIRS, ...extra.values()]) for (const c of l) { const dx = c.x - me.x, dz = c.z - me.z; if (Math.abs(dx) > 1.2 || Math.abs(dz) > 1.2) continue; const d = Math.hypot(dx, dz); if (d < bd && levelAt(c.x) === lv && Math.abs((c.y ?? 0) - y) < 1 && Math.hypot(c.x - TIHON[0], c.z - TIHON[1]) > 0.3 && !Object.values(net.sits).some(s => Math.hypot(s[0] - c.x, s[2] - c.z) < 0.4)) { bd = d; best = c; } }

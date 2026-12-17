@@ -1,8 +1,8 @@
 // Дорога для машины под управлением Клода: A* по сетке поверхности. По шоссе и дорогам дешевле, вплотную к стенам — дороже.
 // Едет сама машина той же физикой, что у игроков (shared/vehicles.ts); здесь — куда рулить.
-import { CAR_STOP, PATHS, RAMPS, ROAD, SURF, WORLD, carLocal, carSpeed, slopeAt, type CarInput, type CarState } from '@db/shared';
+import { CAR_STOP, PATHS, RAMPS, RIVER, ROAD, SURF, WORLD, carLocal, carSpeed, slopeAt, type CarInput, type CarState } from '@db/shared';
 
-const CELL = 2, X0 = SURF.x0 + 3, Z0 = -56, W = Math.floor((SURF.x1 - 3 - X0) / CELL), H = Math.floor((SURF.z1 - 3 - Z0) / CELL);
+const CELL = 2, X0 = SURF.x0 + 3, Z0 = RIVER.z1 + 10, W = Math.floor((SURF.x1 - 3 - X0) / CELL), H = Math.floor((SURF.z1 - 3 - Z0) / CELL);
 const CLEAR = 1.7;      // м от центра машины до препятствия: полуширина и запас
 type P = [number, number];
 const at = (i: number): P => [X0 + (i % W + 0.5) * CELL, Z0 + (Math.floor(i / W) + 0.5) * CELL];

@@ -200,7 +200,7 @@ function makeEvseyMapTexture() {
   g.fillStyle = 'rgba(66, 118, 134, 0.45)';
   g.fillRect(14, Y(RIVER.z0), 996, Y(RIVER.z1) - Y(RIVER.z0));
   g.fillStyle = '#2f4b54'; g.font = 'italic 22px serif';
-  g.fillText('р. МЕДЯНКА', 640, Y(-100));
+  g.fillText('р. МЕДЯНКА', 640, Y(-300));
   g.strokeStyle = '#5a432b'; g.lineJoin = 'round';
   g.lineWidth = 6; line(ROAD);
   g.lineWidth = 4; for (const p of PAVED) line(p);

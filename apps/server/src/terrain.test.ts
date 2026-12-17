@@ -13,7 +13,7 @@ test('рельеф есть, но построенное стоит на ров�
   assert.equal(terrainAt(0, 0), 0, 'в убежище рельефа нет');
 });
 test('круче 45° склонов нет, валуны не стоят на дорогах', () => {
-  for (let x = 264; x < 1068; x += 1.5) for (let z = -56; z < 170; z += 1.5) assert.ok(Math.hypot(...slopeAt(x, z)) < 1, `${x},${z}: ${Math.hypot(...slopeAt(x, z))}`);
+  for (let x = 264; x < 1068; x += 1.5) for (let z = -256; z < 170; z += 1.5) assert.ok(Math.hypot(...slopeAt(x, z)) < 1, `${x},${z}: ${Math.hypot(...slopeAt(x, z))}`);
   assert.ok(ROCKS.length > 100); for (const r of ROCKS) assert.ok(asphaltDist(r.x, r.z) > 1 && trackDist(r.x, r.z) > 1);
 });
 test('пешком: в гору и с горы без полётов, из-под земли — наверх', () => {

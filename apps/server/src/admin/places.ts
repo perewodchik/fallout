@@ -28,7 +28,7 @@ const vault = (inside: P, outside: P): Spot[] => [{ name: 'Внутрь', at: in
 
 export const SPOTS_OF: Record<string, Spot[]> = {
   'Убежище 67': [{ name: 'Уровень 1', at: [0, -2] }, { name: 'Уровень 2', at: [161, 0] }, { name: 'Уровень 3', at: [92.6, 5.6] }],
-  'Ржавый Брод': [{ name: 'На мост', at: [500, -73], look: [500, -100] }],
+  'Ржавый Брод': [{ name: 'На мост', at: [500, -273], look: [500, -300] }],
   ...Object.fromEntries(PLACES.map(p => [p.name, OWN[p.id] ?? [{ name: 'К месту', at: byRoad(p.x, p.z), look: [p.x, p.z] as P }]])),
   'База «Атом-Ойл»': [{ name: 'К месту', at: byRoad(STATION.x, STATION.z), look: [STATION.x, STATION.z] }],
   'Лагеря рейдеров и раскопки у дорог': CAMPS.map((c, i) => ({ name: `${c.kind === 'nest' ? 'Логово' : 'Лагерь'} ${i + 1}`, at: byRoad(c.x, c.z), look: [c.x, c.z] as P })),

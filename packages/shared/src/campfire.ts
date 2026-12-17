@@ -25,7 +25,7 @@ export const CAMPFIRES: CampfireDef[] = [
   { id: 'camp_klyuch', name: 'Костёр Сухого Ключа', x: 332, z: 552, seats: 6, town: 'klyuch' },
   { id: 'camp_hutor', name: 'Костёр на Хуторе', x: 1282, z: 603, seats: 6, town: 'hutor' },
   { id: 'camp_harbor', name: 'Костровище у Тихой Гавани', x: 989, z: 236, seats: 6 },
-  { id: 'camp_barge', name: 'Жаровня на барже Брода', x: 482, z: -114, seats: 6 },
+  { id: 'camp_barge', name: 'Жаровня на барже Брода', x: 482, z: -314, seats: 6 },
   { id: 'camp_izdelie', name: 'Костёр на площади Изделия', x: 750, z: 5, seats: 6, town: 'izdelie' },
 ];
 

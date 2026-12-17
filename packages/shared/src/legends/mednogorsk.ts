@@ -619,14 +619,17 @@ export interface StrelaStation {
 }
 
 export const STRELA_STATIONS: StrelaStation[] = [
-  { id: 'brod', name: 'Станция «Ржавый Брод»', x: 532, z: -44, t: 0 },
+  { id: 'brod', name: 'Станция «Ржавый Брод»', x: 532, z: -244, t: 0 },
   { id: 'izdelie', name: 'Станция «Изделие» (Депо)', x: 744, z: 28, t: 0.32 },
   { id: 'gora', name: 'Станция «Гора Мусора»', x: 1282, z: 56, t: 1 },
 ];
 
 /** Опорные точки пути монорельса «Стрела» (Ржавый Брод → Изделие → Гора Мусора) */
 export const STRELA_SPLINE: [number, number][] = [
-  [532, -44],
+  [532, -244],
+  [537, -190],
+  [544, -130],
+  [545, -75],
   [541, -31],
   [600, -2],
   [680, 22],
@@ -652,10 +655,24 @@ export interface StrelaPylonDef {
 }
 
 export const STRELA_PYLONS: StrelaPylonDef[] = [
-  { id: 'pylon_1', name: 'Опора №1 (Перегон у Брода)', x: 542, z: -28, t: 0.055, hazard: 'raiders', hazardDesc: 'На пролёте устроили гнездо рейдеры Колеса' },
+  { id: 'pylon_1', name: 'Опора №1 (Перегон у Брода)', x: 544, z: -130, t: 0.055, hazard: 'raiders', hazardDesc: 'На пролёте устроили гнездо рейдеры Колеса' },
   { id: 'pylon_2', name: 'Опора №2 (Подход к Изделию)', x: 682, z: 25, t: 0.24, hazard: 'rad', hazardDesc: 'Радиоактивная лужа у бетонного башмака' },
   { id: 'pylon_3', name: 'Опора №3 (Восточный виадук)', x: 1074, z: 40.4, t: 0.735, hazard: 'tower', hazardDesc: 'Перекошена ферма, рядом вышка налётчиков' },
 ];
+
+/** Доля пути «Стрелы» до ближайшей к точке позиции. Станции и опоры берут t отсюда: путь меняется — t не расходится */
+export function strelaTAt(x: number, z: number): number {
+  let total = 0, best = Infinity, at = 0;
+  for (let i = 0; i < STRELA_SPLINE.length - 1; i++) {
+    const [ax, az] = STRELA_SPLINE[i], [bx, bz] = STRELA_SPLINE[i + 1], dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz);
+    const f = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (l * l))), d = Math.hypot(x - ax - dx * f, z - az - dz * f);
+    if (d < best) { best = d; at = total + f * l; }
+    total += l;
+  }
+  return Math.round(at / total * 1000) / 1000;
+}
+for (const s of [...STRELA_STATIONS, ...STRELA_PYLONS]) s.t = strelaTAt(s.x, s.z);
+const TI = STRELA_STATIONS[1].t;
 
 export const STRELA_DEPO_POS = { x: 744, z: 28 } as const;
 export const STRELA_RUN_DURATION_S = 150; // 2.5 мин напряжённого первого рейса
@@ -725,8 +742,8 @@ export function strelaScheduleAt(worldTimeMin: number, powerMode: 'sun2' | 'gene
   const m = ((worldTimeMin % DAY_MINUTES) + DAY_MINUTES) % DAY_MINUTES;
   const daytime = m >= 7 * 60 && m <= 21 * 60;
   if (powerMode === 'generators' && !daytime) {
-    const p = strelaPosAt(0.5);
-    return { running: false, t: 0.5, x: p.x, z: p.z, yaw: p.yaw, dir: 1, atStation: 'izdelie', nextStation: 'Депо (пуск в 07:00)', etaMin: Math.round((7 * 60 - m + DAY_MINUTES) % DAY_MINUTES) };
+    const p = strelaPosAt(TI);
+    return { running: false, t: TI, x: p.x, z: p.z, yaw: p.yaw, dir: 1, atStation: 'izdelie', nextStation: 'Депо (пуск в 07:00)', etaMin: Math.round((7 * 60 - m + DAY_MINUTES) % DAY_MINUTES) };
   }
   const phase = (m % STRELA_SCHEDULE_CYCLE_MIN) / STRELA_SCHEDULE_CYCLE_MIN; // 0..1
   // 0..0.08 стоянка Брод, 0.08..0.46 ход Брод→Гора, 0.46..0.54 стоянка Гора, 0.54..0.92 ход Гора→Брод, 0.92..1 стоянка Брод
@@ -737,21 +754,21 @@ export function strelaScheduleAt(worldTimeMin: number, powerMode: 'sun2' | 'gene
   let etaMin = 0;
 
   if (phase < 0.08) {
-    t = 0; dir = 1; atStation = 'brod'; nextStation = 'Изделие'; etaMin = Math.round((0.27 - phase) * STRELA_SCHEDULE_CYCLE_MIN);
+    t = 0; dir = 1; atStation = 'brod'; nextStation = 'Изделие'; etaMin = Math.round((0.08 + 0.38 * TI - phase) * STRELA_SCHEDULE_CYCLE_MIN);
   } else if (phase < 0.46) {
     t = (phase - 0.08) / 0.38; dir = 1;
-    if (Math.abs(t - 0.5) < 0.04) atStation = 'izdelie';
-    nextStation = t < 0.5 ? 'Изделие' : 'Гора Мусора';
-    etaMin = Math.max(1, Math.round(((t < 0.5 ? 0.27 : 0.46) - phase) * STRELA_SCHEDULE_CYCLE_MIN));
+    if (Math.abs(t - TI) < 0.04) atStation = 'izdelie';
+    nextStation = t < TI ? 'Изделие' : 'Гора Мусора';
+    etaMin = Math.max(1, Math.round(((t < TI ? 0.08 + 0.38 * TI : 0.46) - phase) * STRELA_SCHEDULE_CYCLE_MIN));
   } else if (phase < 0.54) {
-    t = 1; dir = -1; atStation = 'gora'; nextStation = 'Изделие'; etaMin = Math.round((0.73 - phase) * STRELA_SCHEDULE_CYCLE_MIN);
+    t = 1; dir = -1; atStation = 'gora'; nextStation = 'Изделие'; etaMin = Math.round((0.54 + 0.38 * (1 - TI) - phase) * STRELA_SCHEDULE_CYCLE_MIN);
   } else if (phase < 0.92) {
     t = 1 - (phase - 0.54) / 0.38; dir = -1;
-    if (Math.abs(t - 0.5) < 0.04) atStation = 'izdelie';
-    nextStation = t > 0.5 ? 'Изделие' : 'Ржавый Брод';
-    etaMin = Math.max(1, Math.round(((t > 0.5 ? 0.73 : 0.92) - phase) * STRELA_SCHEDULE_CYCLE_MIN));
+    if (Math.abs(t - TI) < 0.04) atStation = 'izdelie';
+    nextStation = t > TI ? 'Изделие' : 'Ржавый Брод';
+    etaMin = Math.max(1, Math.round(((t > TI ? 0.54 + 0.38 * (1 - TI) : 0.92) - phase) * STRELA_SCHEDULE_CYCLE_MIN));
   } else {
-    t = 0; dir = 1; atStation = 'brod'; nextStation = 'Изделие'; etaMin = Math.round((1.27 - phase) * STRELA_SCHEDULE_CYCLE_MIN);
+    t = 0; dir = 1; atStation = 'brod'; nextStation = 'Изделие'; etaMin = Math.round((1.08 + 0.38 * TI - phase) * STRELA_SCHEDULE_CYCLE_MIN);
   }
 
   const pos = strelaPosAt(t);

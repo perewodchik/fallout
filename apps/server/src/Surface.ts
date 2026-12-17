@@ -6,7 +6,7 @@ import type { WorldRoom, Player, Enemy } from './WorldRoom.ts';
 import type { Mission } from './Mission.ts';
 import { valueOf } from './Mission.ts';
 
-const GATE: [number, number] = [500, -59];
+const GATE: [number, number] = [500, -259];
 export class Chapter2 {
   constructor(private m: Mission, private room: WorldRoom) {}
 

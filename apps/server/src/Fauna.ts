@@ -53,8 +53,8 @@ export function updateBeast(room: WorldRoom, e: Enemy, targets: Target[]): boole
 /** Где живут звери и машины. respawn — через сколько секунд стая возвращается, если её перебили */
 export const WILD: { id: string; type: string; at: [number, number][]; respawn: number; town?: Town }[] = [
   { id: 'dogs', type: 'dog', at: [[446, -14], [449, -10], [443, -8], [451, -16]], respawn: 240 },
-  { id: 'crab_w', type: 'crab', at: [[452, -62]], respawn: 300 },
-  { id: 'crab_e', type: 'crab', at: [[548, -61], [556, -63]], respawn: 300 },
+  { id: 'crab_w', type: 'crab', at: [[452, -262]], respawn: 300 },
+  { id: 'crab_e', type: 'crab', at: [[548, -261], [556, -263]], respawn: 300 },
   { id: 'deer', type: 'deer', at: [[562, 128], [566, 122], [558, 118]], respawn: 240 },
   { id: 'bats12', type: 'bat', at: [[424, 58], [428, 60], [431, 57]], respawn: 300 },
   // юг и восток долины: между поселениями пустошь живая

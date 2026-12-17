@@ -81,7 +81,7 @@ export class Garage {
 
   update() {
     if (!this.on) { carObstacles.length = 0; return; }
-    this.npcs = NPCS.filter(n => levelAt(n.x) === 4 && n.z > -62 && (!n.stages || n.stages.includes(this.room.mission!.stage))).map(n => ({ x: n.x, z: n.z, r: 0.35 }));
+    this.npcs = NPCS.filter(n => levelAt(n.x) === 4 && n.z > -262 && (!n.stages || n.stages.includes(this.room.mission!.stage))).map(n => ({ x: n.x, z: n.z, r: 0.35 }));
     for (const c of this.cars) {
       if (c.gone > 0) { if ((c.gone -= DT) <= 0) { const p = PARKING[c.id - 1]; c.gone = 0; c.s = carState(p.x, p.z, p.yaw); c.safe = c.s; c.hp = c.def.hp; } continue; }
       if (c.fuse > 0 && (c.fuse -= DT) <= 0) { this.boom(c); continue; }

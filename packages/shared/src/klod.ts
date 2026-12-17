@@ -32,7 +32,7 @@ export interface MsgKlod { mind: KlodMindState; think: boolean; plan: NewPiece[]
 export const KLOD_PLACES: { id: string; name: string; x: number; z: number; re: RegExp }[] = [
   { id: 'station', name: 'база у заправки «Атом-Ойл»', x: STATION.x + 4, z: STATION.z + 1, re: /заправк|баз[аеуы]|атом/i },
   { id: 'hills', name: 'пригород Солнечные Холмы', x: 478, z: 96, re: /пригород|холм|дом[ауе]?(?![а-я])/i },
-  { id: 'gate', name: 'ворота Моста', x: 500, z: -58, re: /ворот|мост/i },
+  { id: 'gate', name: 'ворота Моста', x: 500, z: -258, re: /ворот|мост/i },
   { id: 'cave', name: 'пещера у выхода из убежища', x: GATE67.x, z: GATE67.z - 9.4, re: /пещер|выход/i },
 ];
 

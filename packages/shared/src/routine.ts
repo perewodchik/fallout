@@ -5,7 +5,7 @@
 export const STOPPED_CLOCK = '9:47';
 
 /** Три мачты-громкоговорителя гражданской обороны (Солнечные Холмы, развилка шоссе №7, Ржавый Брод) */
-export const SIREN_MASTS: [number, number][] = [[458.5, 89.2], [515.5, 34], [489, -55]];
+export const SIREN_MASTS: [number, number][] = [[458.5, 89.2], [515.5, 34], [489, -255]];
 
 /** Перекрёсток шоссе №7 и дороги на восток: светофор и регулировщик Жезл */
 export const TRAFFIC_POS: [number, number] = [513, 38];
@@ -58,7 +58,7 @@ export const MOWER_RECT = { x0: 998, x1: 1022, z0: 249, z1: 257 };
 export const STOPPED_CLOCK_SPOTS: { x: number; y: number; z: number; ry: number }[] = [
   { x: 491.51, y: 2.0, z: 109.6, ry: -Math.PI / 2 },   // дом №17
   { x: 431.2, y: 2.0, z: 80.09, ry: 0 },            // дом №12
-  { x: 500, y: 2.5, z: -145.6, ry: 0 },          // салун «Ржавый Якорь»
+  { x: 500, y: 2.5, z: -345.6, ry: 0 },          // салун «Ржавый Якорь»
   { x: 1337, y: 2.5, z: 80.2, ry: Math.PI },      // бар «Шестерёнка» на Горе Мусора
 ];
 

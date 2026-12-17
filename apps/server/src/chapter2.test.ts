@@ -53,7 +53,7 @@ test('ворота: стража не пускает → убрать оружи
   const { r, join } = room(S.ford); join('A'); join('B');
   const m = r.mission;
   assert.ok(!WORLD.gateOpen, 'ворота закрыты');
-  const a = r.players.get('A'); a.s = { ...a.s, x: 500, z: -50 }; run(r, 0.1);
+  const a = r.players.get('A'); a.s = { ...a.s, x: 500, z: -250 }; run(r, 0.1);
   assert.equal(m.stage, S.gate);
   talk(r, 'A', 'gate', 0);
   assert.ok(m.flags.gate && WORLD.gateOpen); assert.equal(m.stage, S.ask);

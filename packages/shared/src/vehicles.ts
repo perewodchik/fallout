@@ -43,7 +43,7 @@ export const RAMPS: Ramp[] = [
 ];
 /** Бетонные пролёты-трамплины (визуал свой — не рисуются как земляные в cars.tsx) */
 const EXTRA_RAMPS: Ramp[] = [
-  { x: 487.95, z: -57.34, yaw: Math.PI / 2 - 0.16, w: 3.2, l: 8.3, h: 4.72 },
+  { x: 487.95, z: -257.34, yaw: Math.PI / 2 - 0.16, w: 3.2, l: 8.3, h: 4.72 },
 ];
 /** Высота земли в точке (рельеф и трамплины) */
 export function groundAt(x: number, z: number): number {

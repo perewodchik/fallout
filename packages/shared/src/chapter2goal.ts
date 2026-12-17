@@ -12,9 +12,9 @@ import { VOLNA, VOLNA_PEN, VOLNA_SPEAKERS, volnaCrowd } from './legends/volna.ts
 export interface Goal2 { id: string; title: string; goal: string; hint: string; at: [number, number][]; ways?: [string, string][] }
 export interface Goal2Ctx { flags: Record<string, boolean>; /** найденные плёнки */ tapes: string[]; /** эфир с вышки уже был */ aired: boolean; /** флаги долины */ world?: Record<string, unknown>; /** гули у вышки, которых ещё не увели: последних показывает компас */ crowd?: [number, number][]; /** передача «Помнящие» идёт */ efir?: EfirView | null; /** где игрок: ближайшая плёнка ищется от него */ x: number; z: number }
 
-const SHERIFF: [number, number] = [486.4, -108.6], MAYOR: [number, number] = [515.2, -106], BARMAN: [number, number] = [500, -142], VALET: [number, number] = [496, -134.4], LEAK_AT: [number, number] = [518, -121];
+const SHERIFF: [number, number] = [486.4, -308.6], MAYOR: [number, number] = [515.2, -306], BARMAN: [number, number] = [500, -342], VALET: [number, number] = [496, -334.4], LEAK_AT: [number, number] = [518, -321];
 const TOWER: [number, number] = [VOLNA.studio[0], VOLNA.studio[1] + 5.4];
-const AT: Record<number, [number, number][]> = { [S.light]: [[485, 111]], [S.ford]: [[500, -59]], [S.gate]: [[500, -59]] };
+const AT: Record<number, [number, number][]> = { [S.light]: [[485, 111]], [S.ford]: [[500, -259]], [S.gate]: [[500, -259]] };
 
 /** Цель главы 2; null — стадия не из второй главы */
 export function chapter2Goal(stage: number, c: Goal2Ctx): Goal2 | null {

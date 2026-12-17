@@ -26,33 +26,33 @@ export const CHECKPOINT2: [number, number][][] = [
   SURF_SPAWN,                                                 // первый свет — выход из пещеры
   [[488.6, 102], [491.4, 102], [488.6, 100], [491.4, 100]],    // засада — у дома №17
   [[505, 40], [508, 40], [505, 42], [508, 42]],               // в Брод — шоссе
-  [[498.5, -56], [501.5, -56], [498.5, -54], [501.5, -54]],    // ворота
-  [[498.5, -72], [501.5, -72], [498.5, -74], [501.5, -74]],    // хаб — у доски заказов
-  [[498.5, -72], [501.5, -72], [498.5, -74], [501.5, -74]],
+  [[498.5, -256], [501.5, -256], [498.5, -254], [501.5, -254]],    // ворота
+  [[498.5, -272], [501.5, -272], [498.5, -274], [501.5, -274]],    // хаб — у доски заказов
+  [[498.5, -272], [501.5, -272], [498.5, -274], [501.5, -274]],
 ];
 
 export const INTERACT2: Interactable[] = [
   ...HILLS_INTERACT, ...HOME_INTERACT, ...RUST_INTERACT,
   { id: 'tape2', name: 'Тайник на чердаке дома №17', ...VERA_STASH, r: 1.5, hold: 2.5, stages: [S.light] },
-  { id: 'gate', name: 'Стража у ворот', x: 500, z: -59, r: 3.2, hold: 0, npc: 'gate', stages: [S.ford, S.gate] },
-  { id: 'sheriff', name: 'Шериф Колт', x: 486.4, z: -108.6, r: 2.2, hold: 0, npc: 'sheriff', stages: HUB },
-  { id: 'mayor', name: 'Мэр Ковыль', x: 515.2, z: -106, r: 2.2, hold: 0, npc: 'mayor', stages: HUB },
-  { id: 'barman', name: 'Бармен Сёма', x: 500, z: -142, r: 1.9, hold: 0, npc: 'barman', stages: HUB },
-  { id: 'valet', name: 'Валет за столом «Девятки»', x: 496, z: -134.4, r: 1.9, hold: 0, npc: 'valet', stages: HUB },
+  { id: 'gate', name: 'Стража у ворот', x: 500, z: -259, r: 3.2, hold: 0, npc: 'gate', stages: [S.ford, S.gate] },
+  { id: 'sheriff', name: 'Шериф Колт', x: 486.4, z: -308.6, r: 2.2, hold: 0, npc: 'sheriff', stages: HUB },
+  { id: 'mayor', name: 'Мэр Ковыль', x: 515.2, z: -306, r: 2.2, hold: 0, npc: 'mayor', stages: HUB },
+  { id: 'barman', name: 'Бармен Сёма', x: 500, z: -342, r: 1.9, hold: 0, npc: 'barman', stages: HUB },
+  { id: 'valet', name: 'Валет за столом «Девятки»', x: 496, z: -334.4, r: 1.9, hold: 0, npc: 'valet', stages: HUB },
   // течь в барже: кооп — один держит заплату (E), второй варит (E) одновременно 6 с; соло — Ремонт 30, 12 с
-  { id: 'leak_a', name: 'Течь: держать заплату', x: 515, z: -121, r: 1.5, hold: 6, needs: 'mayorJob', stages: HUB },
-  { id: 'leak_b', name: 'Течь: варить шов', x: 521, z: -121, r: 1.5, hold: 6, needs: 'mayorJob', stages: HUB },
+  { id: 'leak_a', name: 'Течь: держать заплату', x: 515, z: -321, r: 1.5, hold: 6, needs: 'mayorJob', stages: HUB },
+  { id: 'leak_b', name: 'Течь: варить шов', x: 521, z: -321, r: 1.5, hold: 6, needs: 'mayorJob', stages: HUB },
   // торговцы, доска заказов, верстак (M5)
-  { id: 'shop_grisha', name: 'Оружейник Гриша', x: 495, z: -76, r: 1.8, hold: 0, shop: 'grisha', stages: HUB },
-  { id: 'shop_timofey', name: 'Бакалейщик Тимофей', x: 495, z: -90, r: 1.8, hold: 0, shop: 'timofey', stages: HUB },
-  { id: 'shop_faya', name: 'Химик Бабка Фая', x: 505, z: -80, r: 1.8, hold: 0, shop: 'faya', stages: HUB },
-  { id: 'shop_zhora', name: 'Коллекционер хлама Жора', x: 505, z: -94, r: 1.8, hold: 0, shop: 'zhora', stages: HUB },
-  { id: 'board', name: 'Доска заказов', x: 505.6, z: -72.8, r: 1.8, hold: 0, board: true, stages: HUB },
+  { id: 'shop_grisha', name: 'Оружейник Гриша', x: 495, z: -276, r: 1.8, hold: 0, shop: 'grisha', stages: HUB },
+  { id: 'shop_timofey', name: 'Бакалейщик Тимофей', x: 495, z: -290, r: 1.8, hold: 0, shop: 'timofey', stages: HUB },
+  { id: 'shop_faya', name: 'Химик Бабка Фая', x: 505, z: -280, r: 1.8, hold: 0, shop: 'faya', stages: HUB },
+  { id: 'shop_zhora', name: 'Коллекционер хлама Жора', x: 505, z: -294, r: 1.8, hold: 0, shop: 'zhora', stages: HUB },
+  { id: 'board', name: 'Доска заказов', x: 505.6, z: -272.8, r: 1.8, hold: 0, board: true, stages: HUB },
   // база «Атом-Ойл» (building.ts)
   { id: 'builder', name: 'Верстак строителя: склад', x: BUILDER[0], z: BUILDER[1], r: 2, hold: 0, stages: SURF },
   ...PILES.map(p => ({ id: p.id, name: p.name, x: p.x, z: p.z, r: 2.2, hold: PILE_HOLD, stages: SURF })),
-  { id: 'bench', name: 'Верстак', x: 505.4, z: -104, r: 1.8, hold: 0, bench: true, stages: HUB },
-  { id: 'mirror_hub', name: 'Зеркало цирюльни', x: 477.8, z: -123.95, r: 1.3, hold: 0, mirror: true, stages: HUB },
+  { id: 'bench', name: 'Верстак', x: 505.4, z: -304, r: 1.8, hold: 0, bench: true, stages: HUB },
+  { id: 'mirror_hub', name: 'Зеркало цирюльни', x: 477.8, z: -323.95, r: 1.3, hold: 0, mirror: true, stages: HUB },
   // двери кают на баржах: открыть и закрыть
   ...RUST_ROOMS.map(d => { const [x, z] = rustDoorAt(d); return { id: `rustdoor_${d.id}`, name: `Дверь: ${d.name}`, x, z, r: 1.7, hold: 0, stages: HUB }; }),
   // заказ «Доставка»: отшельник у западного края долины
@@ -64,24 +64,24 @@ export const INTERACT2: Interactable[] = [
 const L = (sex: 'm' | 'f', skin: number, hair: string, hairColor: string, suit: string, trim: string, o: NpcLook = {}) => ({ sex, skin, hair, hairColor, suit, trim, beard: false, height: 1, build: 0.5, dirt: 0.45, ...o });
 export const NPCS2: Npc[] = [
   ...HILLS_NPCS,
-  { id: 'guard_l', name: 'Стражник Брода', x: 497.6, z: -59.4, yaw: 0, stages: SURF, look: L('m', 3, 'Hair_Buzzed', '#2a1a10', '#5a4a32', '#8a6a3a', { mood: 'stern', beard: true, build: 0.8 }) },
-  { id: 'guard_r', name: 'Стражница Брода', x: 502.4, z: -59.4, yaw: 0, stages: SURF, look: L('f', 1, 'Hair_BuzzedFemale', '#4a2a18', '#5a4a32', '#8a6a3a', { mood: 'stern', build: 0.6 }) },
-  { id: 'sheriff', name: 'Шериф Колт', x: 485.4, z: -108.6, yaw: Math.PI / 2, stages: HUB, look: L('m', 2, 'Hair_SimpleParted', '#6a6a6a', '#4a3424', '#c9a227', { mood: 'stern', beard: true, height: 1.04, build: 0.7 }) },
-  { id: 'mayor', name: 'Мэр Ковыль', x: 516.2, z: -106, yaw: -Math.PI / 2, stages: HUB, look: L('m', 0, 'Hair_SimpleParted', '#d8d0c0', '#3a4a5a', '#d8d0c0', { build: 0.9 }) },
-  { id: 'barman', name: 'Бармен Сёма', x: 500, z: -144.6, yaw: Math.PI, stages: HUB, look: L('m', 4, 'Hair_Buzzed', '#1a1008', '#6a2a20', '#e8d7b0', { mood: 'smile', beard: true, build: 1 }) },
-  { id: 'valet', name: 'Валет', x: 494.85, z: -136, yaw: Math.PI / 2, idle: 'sit', sit: 0.46, stages: HUB, look: L('m', 1, 'Hair_Long', '#1a1a1a', '#2a2a3a', '#b8322a', { mood: 'smile', build: 0.3 }) },
-  { id: 'grisha', name: 'Оружейник Гриша', x: 492.9, z: -76, yaw: Math.PI / 2, stages: HUB, look: L('m', 2, 'Hair_Buzzed', '#3a2a1a', '#4a4a3a', '#b8452e', { mood: 'stern', beard: true, build: 0.9 }) },
-  { id: 'timofey', name: 'Бакалейщик Тимофей', x: 492.9, z: -90, yaw: Math.PI / 2, stages: HUB, look: L('m', 0, 'Hair_SimpleParted', '#8a6a3a', '#6d7a3a', '#dcd0a8', { mood: 'smile', build: 1 }) },
-  { id: 'faya', name: 'Бабка Фая', x: 507.1, z: -80, yaw: -Math.PI / 2, stages: HUB, look: L('f', 0, 'Hair_Long', '#e0e0e0', '#2f5f8a', '#e2d4b4', { mood: 'smile', height: 0.92, build: 0.3 }) },
-  { id: 'zhora', name: 'Коллекционер Жора', x: 507.1, z: -94, yaw: -Math.PI / 2, stages: HUB, look: L('m', 3, 'Hair_Long', '#2a2a2a', '#8a5a2a', '#e8d7b0', { mood: 'smile', build: 0.4 }) },
+  { id: 'guard_l', name: 'Стражник Брода', x: 497.6, z: -259.4, yaw: 0, stages: SURF, look: L('m', 3, 'Hair_Buzzed', '#2a1a10', '#5a4a32', '#8a6a3a', { mood: 'stern', beard: true, build: 0.8 }) },
+  { id: 'guard_r', name: 'Стражница Брода', x: 502.4, z: -259.4, yaw: 0, stages: SURF, look: L('f', 1, 'Hair_BuzzedFemale', '#4a2a18', '#5a4a32', '#8a6a3a', { mood: 'stern', build: 0.6 }) },
+  { id: 'sheriff', name: 'Шериф Колт', x: 485.4, z: -308.6, yaw: Math.PI / 2, stages: HUB, look: L('m', 2, 'Hair_SimpleParted', '#6a6a6a', '#4a3424', '#c9a227', { mood: 'stern', beard: true, height: 1.04, build: 0.7 }) },
+  { id: 'mayor', name: 'Мэр Ковыль', x: 516.2, z: -306, yaw: -Math.PI / 2, stages: HUB, look: L('m', 0, 'Hair_SimpleParted', '#d8d0c0', '#3a4a5a', '#d8d0c0', { build: 0.9 }) },
+  { id: 'barman', name: 'Бармен Сёма', x: 500, z: -344.6, yaw: Math.PI, stages: HUB, look: L('m', 4, 'Hair_Buzzed', '#1a1008', '#6a2a20', '#e8d7b0', { mood: 'smile', beard: true, build: 1 }) },
+  { id: 'valet', name: 'Валет', x: 494.85, z: -336, yaw: Math.PI / 2, idle: 'sit', sit: 0.46, stages: HUB, look: L('m', 1, 'Hair_Long', '#1a1a1a', '#2a2a3a', '#b8322a', { mood: 'smile', build: 0.3 }) },
+  { id: 'grisha', name: 'Оружейник Гриша', x: 492.9, z: -276, yaw: Math.PI / 2, stages: HUB, look: L('m', 2, 'Hair_Buzzed', '#3a2a1a', '#4a4a3a', '#b8452e', { mood: 'stern', beard: true, build: 0.9 }) },
+  { id: 'timofey', name: 'Бакалейщик Тимофей', x: 492.9, z: -290, yaw: Math.PI / 2, stages: HUB, look: L('m', 0, 'Hair_SimpleParted', '#8a6a3a', '#6d7a3a', '#dcd0a8', { mood: 'smile', build: 1 }) },
+  { id: 'faya', name: 'Бабка Фая', x: 507.1, z: -280, yaw: -Math.PI / 2, stages: HUB, look: L('f', 0, 'Hair_Long', '#e0e0e0', '#2f5f8a', '#e2d4b4', { mood: 'smile', height: 0.92, build: 0.3 }) },
+  { id: 'zhora', name: 'Коллекционер Жора', x: 507.1, z: -294, yaw: -Math.PI / 2, stages: HUB, look: L('m', 3, 'Hair_Long', '#2a2a2a', '#8a5a2a', '#e8d7b0', { mood: 'smile', build: 0.4 }) },
   // жители барж: живут своей жизнью, поручений не дают
-  { id: 'rf_fisher', name: 'Рыбак Степан', x: 484.8, z: -119.2, yaw: Math.PI, stages: HUB, look: L('m', 2, 'Hair_Buzzed', '#8a8378', '#3a4a3e', '#b89a5a', { beard: true, build: 0.6, dirt: 0.7 }) },
-  { id: 'rf_dock', name: 'Моторист Лёха', x: 516.2, z: -124.6, yaw: -Math.PI / 2, stages: HUB, look: L('m', 1, 'Hair_SimpleParted', '#2a1a10', '#4a5560', '#c86a2a', { dirt: 0.8, build: 0.7 }) },
-  { id: 'rf_widow', name: 'Никитична', x: 530.5, z: -111.9, yaw: Math.PI / 2, stages: HUB, look: L('f', 0, 'Hair_Long', '#c8c2b4', '#6a3a4a', '#e2d4b4', { height: 0.94, mood: 'smile' }) },
-  { id: 'rf_store', name: 'Кладовщик Фома', x: 520.5, z: -126.1, yaw: 0, stages: HUB, look: L('m', 3, 'Hair_Buzzed', '#1a1410', '#5a5a3a', '#d8c9a0', { build: 0.9, mood: 'stern' }) },
-  { id: 'rf_guest', name: 'Постоялец', x: 479.3, z: -126.2, yaw: 0, stages: HUB, look: L('m', 1, 'Hair_Long', '#4a3a2a', '#5a4a3a', '#8a7a5a', { beard: true, dirt: 0.8 }) },
-  { id: 'rf_tea', name: 'Чайница Рая', x: 495.2, z: -121, yaw: Math.PI / 2, stages: HUB, look: L('f', 2, 'Hair_Long', '#5a2a1a', '#b8452e', '#e8d7b0', { mood: 'smile' }) },
-  { id: 'rf_drinker', name: 'Бурлак Тихон', x: 499.3, z: -141.9, yaw: Math.PI, idle: 'sit', sit: 0.82, stages: HUB, look: L('m', 2, 'Hair_Buzzed', '#3a2a1a', '#4a3a30', '#8a6a3a', { beard: true, build: 1, dirt: 0.7 }) },
+  { id: 'rf_fisher', name: 'Рыбак Степан', x: 484.8, z: -319.2, yaw: Math.PI, stages: HUB, look: L('m', 2, 'Hair_Buzzed', '#8a8378', '#3a4a3e', '#b89a5a', { beard: true, build: 0.6, dirt: 0.7 }) },
+  { id: 'rf_dock', name: 'Моторист Лёха', x: 516.2, z: -324.6, yaw: -Math.PI / 2, stages: HUB, look: L('m', 1, 'Hair_SimpleParted', '#2a1a10', '#4a5560', '#c86a2a', { dirt: 0.8, build: 0.7 }) },
+  { id: 'rf_widow', name: 'Никитична', x: 530.5, z: -311.9, yaw: Math.PI / 2, stages: HUB, look: L('f', 0, 'Hair_Long', '#c8c2b4', '#6a3a4a', '#e2d4b4', { height: 0.94, mood: 'smile' }) },
+  { id: 'rf_store', name: 'Кладовщик Фома', x: 520.5, z: -326.1, yaw: 0, stages: HUB, look: L('m', 3, 'Hair_Buzzed', '#1a1410', '#5a5a3a', '#d8c9a0', { build: 0.9, mood: 'stern' }) },
+  { id: 'rf_guest', name: 'Постоялец', x: 479.3, z: -326.2, yaw: 0, stages: HUB, look: L('m', 1, 'Hair_Long', '#4a3a2a', '#5a4a3a', '#8a7a5a', { beard: true, dirt: 0.8 }) },
+  { id: 'rf_tea', name: 'Чайница Рая', x: 495.2, z: -321, yaw: Math.PI / 2, stages: HUB, look: L('f', 2, 'Hair_Long', '#5a2a1a', '#b8452e', '#e8d7b0', { mood: 'smile' }) },
+  { id: 'rf_drinker', name: 'Бурлак Тихон', x: 499.3, z: -341.9, yaw: Math.PI, idle: 'sit', sit: 0.82, stages: HUB, look: L('m', 2, 'Hair_Buzzed', '#3a2a1a', '#4a3a30', '#8a6a3a', { beard: true, build: 1, dirt: 0.7 }) },
   { id: 'hermit', name: 'Отшельник Пахом', x: 417, z: 141, yaw: Math.PI * 0.75, stages: SURF, look: L('m', 1, 'Hair_Long', '#bfb8a8', '#5a5040', '#5a5040', { mood: 'worried', beard: true, dirt: 0.8 }) },
 ];
 
@@ -170,7 +170,7 @@ export const DIALOGS2: Record<string, Record<string, DlgNode>> = {
 /** Засада рейдеров (M02, стадия 5): приходят с шоссе на шум у дома №17 */
 export const RAIDER_SPAWNS: [number, number, string][] = [[524, 104, 'raider'], [522, 116, 'raider_smg'], [526, 96, 'raiderb'], [520, 124, 'raiderb'], [530, 110, 'raider_shot'], [528, 88, 'raider'], [532, 120, 'raiderb'], [519, 92, 'raider_rifle']];
 /** Логово гулей под южной опорой моста (поручение шерифа) */
-export const GHOUL_DEN: [number, number][] = [[476, -50], [480, -53], [472, -55], [478, -59], [484, -50]];
+export const GHOUL_DEN: [number, number][] = [[476, -250], [480, -253], [472, -255], [478, -259], [484, -250]];
 /** Награды главы 2 (каждому): M02 — после засады, M04 — за ответ о Вере */
 export const REWARD_M02 = { xp: 300, caps: 50 }, REWARD_M04 = { xp: 500, caps: 300 }, REWARD_SERVICE = { xp: 120 };
 /** Течь в барже: кооп — обе точки одновременно; соло — Ремонт 30 и вдвое дольше */

@@ -71,7 +71,7 @@ function underSlab(c: THREE.Vector3, pivot: THREE.Vector3) {
     if (Math.abs(pivot.x - h.x) > hx + 5 || Math.abs(pivot.z - h.z) > hz + 5) continue;
     if (inRect(h.x - hx, h.x + hx, h.z - hz, h.z + hz)) clampCeil(terrainAt(h.x, h.z) + (h.h ?? 3.6), 0.32);
   }
-  if (inRect(SALOON.x0, SALOON.x1, SALOON.z0, SALOON.z1)) clampCeil(terrainAt(500, -138) + 3.8, 0.32);
+  if (inRect(SALOON.x0, SALOON.x1, SALOON.z0, SALOON.z1)) clampCeil(terrainAt(500, -338) + 3.8, 0.32);
   for (const r of RUST_ROOMS) {
     if (Math.abs(pivot.x - r.x) > r.w / 2 + 5 || Math.abs(pivot.z - r.z) > r.d / 2 + 5) continue;
     if (inRect(r.x - r.w / 2, r.x + r.w / 2, r.z - r.d / 2, r.z + r.d / 2)) clampCeil(floorAt(r.x, r.z) + r.h, 0.32);

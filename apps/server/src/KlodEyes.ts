@@ -14,7 +14,7 @@ const LAND: Sight[] = [
   { id: 'volna', name: 'вышка «Волна»', kind: 'tower', x: VOLNA.mast[0] + 3.4, z: VOLNA.mast[1], r: 1.6, big: 900, also: /волн|радио|антенн|мачт/ },
   { id: 'volna_home', name: 'студия «Волны»', kind: 'place', x: VOLNA.studio[0], z: VOLNA.studio[1] + 5.4, r: 1.6, big: 160, also: /студи|лен[яеи]/ },
   { id: 'station', name: 'база у заправки «Атом-Ойл»', kind: 'place', x: STATION.x + 4, z: STATION.z + 1, r: 2.5, big: 300, also: /заправк|баз[аеуы]|атом/ },
-  { id: 'gate', name: 'ворота Моста', kind: 'place', x: 500, z: -54, r: 3, big: 400, also: /ворот|мост/ },
+  { id: 'gate', name: 'ворота Моста', kind: 'place', x: 500, z: -254, r: 3, big: 400, also: /ворот|мост/ },
   { id: 'cave', name: 'пещера у выхода из убежища', kind: 'place', x: 500, z: 152, r: 2.5, big: 200, also: /пещер|выход/ },
   ...PLACES.map(p => ({ id: p.id, name: p.name, kind: (TOWERS.has(p.id) ? 'tower' : 'place') as SightKind, x: p.x, z: p.z, r: Math.min(6, p.r * 0.3), big: 700, also: ALSO[p.id] })),
 ];

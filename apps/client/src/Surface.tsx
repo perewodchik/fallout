@@ -101,7 +101,7 @@ function scatter(n: number, seed: number, pad = 6): P[] {
 function Props() {
   const L = useMemo(() => {
     const lampsStreet: P[] = [[425, 90.5, 0], [455, 90.5, 0], [485, 90.5, 0], [440, 99.5, Math.PI], [470, 99.5, Math.PI], [500, 99.5, Math.PI]];
-    const lampsBridge: P[] = [-70, -86, -100, -116, -128].flatMap(z => [[492.4, z, Math.PI / 2], [507.6, z, -Math.PI / 2]] as P[]);
+    const lampsBridge: P[] = [-270, -286, -300, -316, -328].flatMap(z => [[492.4, z, Math.PI / 2], [507.6, z, -Math.PI / 2]] as P[]);
     // окраина долины: крупные валуны и сухие деревья у границ, мелочь — по всей долине
     const edge = (n: number, seed: number) => scatter(n * 4, seed, 6).filter(([x, z]) => x < SURF.x0 + 25 || x > SURF.x1 - 25 || z > SURF.z1 - 20).slice(0, n);
     return {
@@ -110,7 +110,7 @@ function Props() {
       branches: scatter(40, 41, 4), bushes: scatter(40, 53, 4).map(([x, z, r, s]) => [x, z, r, (s ?? 1) * 1.4] as P),
       rims: scatter(8, 67, 3),
       tyres: scatter(14, 61, 3).map(([x, z, r]) => [x, z, r, 1.6, 0.48] as P),
-      barriers: [[STATION.x - 8, STATION.z + 8, 0.1], [STATION.x - 5.4, STATION.z + 7.4, -0.2], [506, 20, 0], [508.4, 20.4, 0.15], [508, -40, 0.05], [510.2, -40.3, -0.1], [497, -58.5, 0.2], [503.5, -58.2, -0.15]] as P[],
+      barriers: [[STATION.x - 8, STATION.z + 8, 0.1], [STATION.x - 5.4, STATION.z + 7.4, -0.2], [506, 20, 0], [508.4, 20.4, 0.15], [508, -40, 0.05], [510.2, -40.3, -0.1], [497, -258.5, 0.2], [503.5, -258.2, -0.15]] as P[],
       hydrants: [[432, 88.6, 0], [468, 101.4, Math.PI]] as P[],
       boxes: [[428, 91, 0.3], [496, 101, 2]] as P[],
     };
@@ -124,23 +124,23 @@ function Props() {
       <Inst name="old_tyre" list={L.tyres} />
       <Inst name="concrete_road_barrier" list={L.barriers} />
       <Inst name="rusted_wheel_rim_01" list={L.rims} />
-      <Inst name="old_military_crate" list={[[532, -126, 0.1, 1], [482.6, -136, 1.5, 1], [430, 103, 0.8, 1]]} />
+      <Inst name="old_military_crate" list={[[532, -326, 0.1, 1], [482.6, -336, 1.5, 1], [430, 103, 0.8, 1]]} />
       <Inst name="fire_hydrant" list={L.hydrants} />
       <Inst name="utility_box_01" list={L.boxes} />
       {/* хаб: товары на прилавках, верстак, бочки-жаровни, генератор */}
-      <Inst name="metal_jerrycan" list={[[493.6, -91, 0.4, 1, 0.95], [493.9, -89.2, 2, 1, 0.95]]} />
-      <Inst name="vintage_radio_transceiver" list={[[506.3, -93.6, -Math.PI / 2, 1, 0.95], [500.2, -144.6, Math.PI, 0.8, 1.1]]} />
-      <Inst name="Television_01" list={[[506.3, -95, -Math.PI / 2, 1, 0.95]]} />
-      <Inst name="propane_tank" list={[[506.1, -81.1, 0, 1, 0.95], [506.3, -79, 0, 0.8, 0.95]]} />
-      <Inst name="metal_tool_chest" list={[[506.6, -103.2, -Math.PI / 2, 1, 0.95]]} />
-      <Inst name="tool_cart" list={[[506.8, -101.4, Math.PI / 2, 1]]} />
-      <Inst name="portable_generator" list={[[507, -106.6, 0.6, 1], [514, -104, 0, 1]]} />
-      <Inst name="worn_metal_rack" list={[[493.2, -78.2, Math.PI / 2, 1]]} />
-      <Inst name="wooden_military_crate" list={[[493.4, -74.2, 1.6, 1], [493.4, -74.2, 1.5, 1, 0.46], [530, -128.5, 0, 1], [530, -127.4, 0.2, 1], [530, -128.3, 0.3, 1, 0.46], [474.4, -45.5, 1, 1], [486, 92.6, 0.3, 1]]} />
-      <Inst name="barrel_03" list={[[493, -93.4, 0, 1], [507.3, -90, 1, 1], [514.6, -108.8, 0, 1], [468, -97, 2, 1], [470, -58, 0, 1.2], [467, 100.6, 0, 1.2], [497, 92, 0, 1.2], [502, -30, 0, 1.2]]} />
-      <Inst name="wooden_picnic_table" list={[[502.4, -122, 0, 1], [503, -108, Math.PI, 1]]} />
-      <Inst name="caged_hanging_light" list={[[500, -137, 0, 1, 3.3], [500, -143, 0, 1, 3.3]]} />
-      <Inst name="Shelf_01" list={[[498, -145.6, 0, 1], [502, -145.6, 0, 1]]} />
+      <Inst name="metal_jerrycan" list={[[493.6, -291, 0.4, 1, 0.95], [493.9, -289.2, 2, 1, 0.95]]} />
+      <Inst name="vintage_radio_transceiver" list={[[506.3, -293.6, -Math.PI / 2, 1, 0.95], [500.2, -344.6, Math.PI, 0.8, 1.1]]} />
+      <Inst name="Television_01" list={[[506.3, -295, -Math.PI / 2, 1, 0.95]]} />
+      <Inst name="propane_tank" list={[[506.1, -281.1, 0, 1, 0.95], [506.3, -279, 0, 0.8, 0.95]]} />
+      <Inst name="metal_tool_chest" list={[[506.6, -303.2, -Math.PI / 2, 1, 0.95]]} />
+      <Inst name="tool_cart" list={[[506.8, -301.4, Math.PI / 2, 1]]} />
+      <Inst name="portable_generator" list={[[507, -306.6, 0.6, 1], [514, -304, 0, 1]]} />
+      <Inst name="worn_metal_rack" list={[[493.2, -278.2, Math.PI / 2, 1]]} />
+      <Inst name="wooden_military_crate" list={[[493.4, -274.2, 1.6, 1], [493.4, -274.2, 1.5, 1, 0.46], [530, -328.5, 0, 1], [530, -327.4, 0.2, 1], [530, -328.3, 0.3, 1, 0.46], [474.4, -245.5, 1, 1], [486, 92.6, 0.3, 1]]} />
+      <Inst name="barrel_03" list={[[493, -293.4, 0, 1], [507.3, -290, 1, 1], [514.6, -308.8, 0, 1], [468, -297, 2, 1], [470, -258, 0, 1.2], [467, 100.6, 0, 1.2], [497, 92, 0, 1.2], [502, -30, 0, 1.2]]} />
+      <Inst name="wooden_picnic_table" list={[[502.4, -322, 0, 1], [503, -308, Math.PI, 1]]} />
+      <Inst name="caged_hanging_light" list={[[500, -337, 0, 1, 3.3], [500, -343, 0, 1, 3.3]]} />
+      <Inst name="Shelf_01" list={[[498, -345.6, 0, 1], [502, -345.6, 0, 1]]} />
       <Inst name="WoodenTable_03" list={[[433, 107, 0, 1.15], [486.5, 106.8, Math.PI, 1]]} />
     </>
   );
@@ -230,7 +230,7 @@ function Bus({ b }: { b: Box }) {
 }
 
 function Stall({ b }: { b: Box }) {
-  const canvas = useMemo(() => new THREE.MeshStandardMaterial({ color: b.z > -85 ? '#a8432e' : '#6d7a3a', roughness: 0.9, side: THREE.DoubleSide }), [b.z]);
+  const canvas = useMemo(() => new THREE.MeshStandardMaterial({ color: b.z > -285 ? '#a8432e' : '#6d7a3a', roughness: 0.9, side: THREE.DoubleSide }), [b.z]);
   const side = b.x < 500 ? -1 : 1;              // продавец стоит снаружи прилавка (у перил)
   return (
     <group position={[b.x, 0, b.z]}>
@@ -269,20 +269,20 @@ function Houses() {
 }
 
 function Bridge() {
-  const deckLen = -62 - (RIVER.z0 - 3), cz = (-62 + RIVER.z0 - 3) / 2, w = DECK.x1 - DECK.x0;
+  const deckLen = -262 - (RIVER.z0 - 3), cz = (-262 + RIVER.z0 - 3) / 2, w = DECK.x1 - DECK.x0;
   const deck = useMemo(() => meterBox(w, 0.5, deckLen), [w, deckLen]);
   return (
     <group>
       <mesh geometry={deck} position={[500, -0.22, cz]} material={M.planks()} receiveShadow castShadow />
       {/* аккуратный порожек-съезд на стыке деревянного настила и асфальта (убирает z-fighting) */}
-      <mesh position={[500, 0.015, -61.82]} rotation-x={0.1} material={M.rust()} receiveShadow castShadow><boxGeometry args={[w, 0.032, 0.42]} /></mesh>
+      <mesh position={[500, 0.015, -261.82]} rotation-x={0.1} material={M.rust()} receiveShadow castShadow><boxGeometry args={[w, 0.032, 0.42]} /></mesh>
       {/* балки и опоры моста — ржавый металл */}
       {[-1, 1].map(s => <mesh key={s} position={[500 + s * (w / 2 - 0.2), -0.9, cz]} material={M.rust()} castShadow><boxGeometry args={[0.4, 0.8, deckLen]} /></mesh>)}
-      {[-70, -84, -98, -112, -126, -140].map(z => [-1, 1].map(s => <mesh key={`${z}${s}`} position={[500 + s * 6, -3, z]} material={M.concrete()}><boxGeometry args={[1.4, 5, 1.4]} /></mesh>))}
+      {[-270, -284, -298, -312, -326, -340].map(z => [-1, 1].map(s => <mesh key={`${z}${s}`} position={[500 + s * 6, -3, z]} material={M.concrete()}><boxGeometry args={[1.4, 5, 1.4]} /></mesh>))}
       {/* перила с проёмами к трапам барж */}
       {([[DECK.x0, -1], [DECK.x1, 1]] as const).map(([x, s]) => {
         const gz = s < 0 ? BARGES[0].gz : BARGES[1].gz;
-        return [[-66, gz + 2], [gz - 2, RIVER.z0 + 4]].map(([z0, z1], k) => <mesh key={`${x}${k}`} position={[x + s * 0.05, 0.55, (z0 + z1) / 2]} material={M.rust()}><boxGeometry args={[0.08, 0.08, Math.abs(z1 - z0)]} /></mesh>);
+        return [[-266, gz + 2], [gz - 2, RIVER.z0 + 4]].map(([z0, z1], k) => <mesh key={`${x}${k}`} position={[x + s * 0.05, 0.55, (z0 + z1) / 2]} material={M.rust()}><boxGeometry args={[0.08, 0.08, Math.abs(z1 - z0)]} /></mesh>);
       })}
       {/* салун «Ржавый Якорь»: крыша и вывеска */}
       <mesh position={[500, 3.35, (SALOON.z0 + SALOON.z1) / 2]} material={M.iron()} castShadow receiveShadow><boxGeometry args={[SALOON.x1 - SALOON.x0 + 0.8, 0.12, SALOON.z1 - SALOON.z0 + 0.8]} /></mesh>
@@ -290,19 +290,19 @@ function Bridge() {
       {/* ворота: высокая рама с поперечными балками и кронштейнами вывески, створки открываются по флагу gate */}
       {[-1, 1].map(s => (
         <group key={s}>
-          <mesh position={[500 + s * 6.2, 3.05, -62]} material={M.rust()} castShadow><boxGeometry args={[0.32, 6.1, 0.32]} /></mesh>
-          <mesh position={[500 + s * 5.45, 5.2, -62]} rotation-z={s * 0.72} material={M.rust()} castShadow><boxGeometry args={[0.16, 1.8, 0.16]} /></mesh>
-          <mesh position={[500 + s * 3.0, 5.05, -62]} material={M.rust()} castShadow><boxGeometry args={[0.14, 1.7, 0.14]} /></mesh>
+          <mesh position={[500 + s * 6.2, 3.05, -262]} material={M.rust()} castShadow><boxGeometry args={[0.32, 6.1, 0.32]} /></mesh>
+          <mesh position={[500 + s * 5.45, 5.2, -262]} rotation-z={s * 0.72} material={M.rust()} castShadow><boxGeometry args={[0.16, 1.8, 0.16]} /></mesh>
+          <mesh position={[500 + s * 3.0, 5.05, -262]} material={M.rust()} castShadow><boxGeometry args={[0.14, 1.7, 0.14]} /></mesh>
         </group>
       ))}
-      <mesh position={[500, 5.95, -62]} material={M.rust()} castShadow><boxGeometry args={[12.8, 0.28, 0.28]} /></mesh>
-      <mesh position={[500, 4.25, -62]} material={M.rust()} castShadow><boxGeometry args={[12.6, 0.18, 0.18]} /></mesh>
-      <Sign text="РЖАВЫЙ БРОД" sub="чужакам — оружие в кобуру" pos={[500, 5.1, -61.82]} w={7} />
+      <mesh position={[500, 5.95, -262]} material={M.rust()} castShadow><boxGeometry args={[12.8, 0.28, 0.28]} /></mesh>
+      <mesh position={[500, 4.25, -262]} material={M.rust()} castShadow><boxGeometry args={[12.6, 0.18, 0.18]} /></mesh>
+      <Sign text="РЖАВЫЙ БРОД" sub="чужакам — оружие в кобуру" pos={[500, 5.1, -261.82]} w={7} />
       <Gate />
-      <Sign text="ОРУЖИЕ · ГРИША" pos={[492.6, 3.0, -76]} rot={Math.PI / 2} w={2.6} />
-      <Sign text="БАКАЛЕЯ · ТИМОФЕЙ" pos={[492.6, 3.0, -90]} rot={Math.PI / 2} w={2.6} />
-      <Sign text="ХИМИЯ · БАБКА ФАЯ" pos={[507.4, 3.0, -80]} rot={-Math.PI / 2} w={2.6} />
-      <Sign text="ХЛАМ · ЖОРА" pos={[507.4, 3.0, -94]} rot={-Math.PI / 2} w={2.6} />
+      <Sign text="ОРУЖИЕ · ГРИША" pos={[492.6, 3.0, -276]} rot={Math.PI / 2} w={2.6} />
+      <Sign text="БАКАЛЕЯ · ТИМОФЕЙ" pos={[492.6, 3.0, -290]} rot={Math.PI / 2} w={2.6} />
+      <Sign text="ХИМИЯ · БАБКА ФАЯ" pos={[507.4, 3.0, -280]} rot={-Math.PI / 2} w={2.6} />
+      <Sign text="ХЛАМ · ЖОРА" pos={[507.4, 3.0, -294]} rot={-Math.PI / 2} w={2.6} />
     </group>
   );
 }
@@ -313,7 +313,7 @@ function Gate() {
     l.current.userData.k = n; l.current.rotation.y = n * 1.6; r.current.rotation.y = -n * 1.6;
   });
   const leaf = <mesh position={[3, 1.4, 0]} material={M.iron()} castShadow><boxGeometry args={[6, 2.6, 0.12]} /></mesh>;
-  return <><group ref={l} position={[494, 0, -62.6]}>{leaf}</group><group ref={r} position={[506, 0, -62.6]} rotation-y={0}><group position={[-6, 0, 0]}>{leaf}</group></group></>;
+  return <><group ref={l} position={[494, 0, -262.6]}>{leaf}</group><group ref={r} position={[506, 0, -262.6]} rotation-y={0}><group position={[-6, 0, 0]}>{leaf}</group></group></>;
 }
 
 /** Выход из пещеры: тёмный проём в скале и табличка над обзорной площадкой */
@@ -487,7 +487,7 @@ function HubLights() {
   useFrame(() => { g.current.visible = levelAt(net.me.x) === 4 && net.me.z < -20; });
   return (
     <group ref={g}>
-      {[-70, -100, -128].map(z => <mesh key={z} position={[492.6, 3.75, z]} material={lampMat}><sphereGeometry args={[0.16, 8, 6]} /></mesh>)}
+      {[-270, -300, -328].map(z => <mesh key={z} position={[492.6, 3.75, z]} material={lampMat}><sphereGeometry args={[0.16, 8, 6]} /></mesh>)}
     </group>
   );
 }
