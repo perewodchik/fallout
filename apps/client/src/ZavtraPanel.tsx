@@ -1,4 +1,4 @@
-// Окно города «Завтра»: игры казино, касса, экскурсия Гида-7, дела города и Шпиль.
+// Окно города «Прогресс»: игры казино, касса, экскурсия Гида-7, дела города и Шпиль.
 // Вид как у лавки: слева список, справа — выбранное с пояснением и одной главной кнопкой. Правила и выплаты считает сервер (legends/Zavtra.ts).
 import { useEffect, useState, type ReactNode } from 'react';
 import {
@@ -56,14 +56,14 @@ export function ZavtraHud() {
   useEffect(() => { setWheel(''); if (at) setTab(START[at] ?? 'games'); }, [at]);
   if (!open) return null;
   const v = net.zavtra as MsgZavtraView | null, send = (m: Msg) => { sfx('ui'); net.legendsCmd({ do: 'zavtra', ...m }); };
-  if (!v) return <div className="hubwrap"><div className="panel hub shop"><header>ГОРОД «ЗАВТРА»</header><p className="muted zpad">Загрузка…</p></div></div>;
+  if (!v) return <div className="hubwrap"><div className="panel hub shop"><header>ГОРОД «ПРОГРЕСС»</header><p className="muted zpad">Загрузка…</p></div></div>;
   const table = tableOf(at);   // сели за стол — окно только этой игры
   const sit = (table?.game === 'roulette' ? table.casino : wheel) as CasinoId | '';
   if (sit) return <RouletteTable key={at + sit} v={v} cid={sit} closed={closedIn(v, sit)} send={send} back={table ? undefined : () => setWheel('')} />;
   const note = v.blackoutLeftSec > 0 ? 'В городе погас свет.' : v.z14.sun1MeltdownDay !== null && !v.z14.sun1Fixed && !v.z14.sun1Melted ? `Реактор «Солнце-1» перегреется на ${v.z14.sun1MeltdownDay}-й день. Почините его во вкладке «Шпиль».` : v.activeEvent ? `${v.activeEvent.title}. ${v.activeEvent.text}` : '';
   return (
     <div className="hubwrap"><div className="panel hub shop zavtra">
-      <header>{table ? CASINOS[table.casino as CasinoId].name.toUpperCase() : 'ГОРОД «ЗАВТРА»'}<span className="purses">{v.wantedLevel > 0 && <span className="bad">розыск <b>{v.wantedLevel} из 3</b></span>}{v.debtBargu > 0 && <span className="bad">долг <b>{num(v.debtBargu)}</b></span>}<span>жетоны <b>{num(v.chips)}</b></span><span>крышки <b>{num(v.caps)}</b></span></span></header>
+      <header>{table ? CASINOS[table.casino as CasinoId].name.toUpperCase() : 'ГОРОД «ПРОГРЕСС»'}<span className="purses">{v.wantedLevel > 0 && <span className="bad">розыск <b>{v.wantedLevel} из 3</b></span>}{v.debtBargu > 0 && <span className="bad">долг <b>{num(v.debtBargu)}</b></span>}<span>жетоны <b>{num(v.chips)}</b></span><span>крышки <b>{num(v.caps)}</b></span></span></header>
       {!table && <div className="shopbar">{TABS.map(([t, n]) => <button key={t} className={t === tab ? 'on' : ''} onClick={() => setTab(t)}>{n}</button>)}</div>}
       {note && <p className="znote">{note}</p>}
       {tab === 'games' && <Games key={at} v={v} send={send} table={table} sit={setWheel} />}

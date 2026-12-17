@@ -11,7 +11,7 @@ export type BoxKind = 'wall' | 'pillar' | 'crate' | 'console' | 'door' | 'rock' 
   | 'mailbox' | 'shelf' | 'counter' | 'table' | 'bed2' | 'rug' | 'chest'
   // Убежище 163 и его сон (vaults/v163.ts)
   | 'capsule' | 'tree'
-  // город «Завтра» на плато (legends/plateau.ts): павильоны Выставки и дома квартала
+  // город «Прогресс» на плато (legends/plateau.ts): павильоны Выставки и дома квартала
   | 'pavilion'
   // Убежище 156 (vaults/v156.ts): кадка с растением
   | 'tub'
@@ -276,7 +276,7 @@ export const REGIONS: Region[] = [
   ...V189_REGIONS,
   // Убежище 163: хаб — зал капсул; во сне хаб — сам лагерь
   ...V163_REGIONS,
-  // залы города «Завтра»
+  // залы города «Прогресс»
   ...HALL_REGIONS,
   // Убежище 174
   ...V174_REGIONS,

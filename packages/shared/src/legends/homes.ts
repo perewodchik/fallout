@@ -228,7 +228,7 @@ export const EVSEY_MAP_PINS: EvseyMapPin[] = [
   },
   {
     id: 'pin_zavtra',
-    modernName: 'Город «Завтра»',
+    modernName: 'Город «Прогресс»',
     prewarName: 'ВДНХ «Восточное плато»',
     x: 1446,
     z: 350,
@@ -526,7 +526,7 @@ export const EXTRA_NPC_REACTIONS: NpcReaction[] = [
   { npc: 'agafya', flag: 'zavtra_ending', value: 'open', priority: 8,
     line: 'Внуки рассказывают, на востоке целый город из стекла открыли. А мне бы огурцы дорастить, да Зою проведать.' },
   { npc: 'agafya', flag: 'zavtra_ending', value: 'people', priority: 8,
-    line: 'Хорошо, коли в том «Завтра» сами жители порядок навели. Без хозяев оно спокойнее.' },
+    line: 'Хорошо, коли в том «Прогрессе» сами жители порядок навели. Без хозяев оно спокойнее.' },
 
   // ——— Голова Тётя Гайка (Гора Мусора) ———
   { npc: 'gaika', flag: 'izdelie_bomb', value: 'dead', priority: 7,
@@ -542,7 +542,7 @@ export const EXTRA_NPC_REACTIONS: NpcReaction[] = [
   { npc: 'gaika', flag: 'union_treaty', value: 'war', priority: 9,
     line: 'Пусть только сунутся к Горе Мусора — мои ребята из старых контейнеров им такую засаду сварят!' },
   { npc: 'gaika', flag: 'zavtra_ending', value: 'open', priority: 8,
-    line: 'В «Завтра» ворота распахнули? Значит, жетоны пойдут в обмен на мой металл. Заживём!' },
+    line: 'В «Прогрессе» ворота распахнули? Значит, жетоны пойдут в обмен на мой металл. Заживём!' },
   { npc: 'gaika', flag: 'zavtra_ending', value: 'shutdown', priority: 7,
     line: 'Выключили тот блестящий Шпиль? Жаль, конечно, сколько там меди пропадает без толку.' },
 
@@ -560,7 +560,7 @@ export const EXTRA_NPC_REACTIONS: NpcReaction[] = [
   { npc: 'king', flag: 'union_treaty', value: 'war', priority: 8,
     line: 'Драка между Союзом и посёлками — лучшая музыка! Пока они грызутся, дорога наша.' },
   { npc: 'king', flag: 'zavtra_ending', value: 'open', priority: 7,
-    line: 'Говорят, в «Завтра» казино открыли для всех. Поеду с ребятами — поставлю триста шин на красное!' },
+    line: 'Говорят, в «Прогрессе» казино открыли для всех. Поеду с ребятами — поставлю триста шин на красное!' },
 
   // ——— Мать Атома (Святая Воронка) ———
   { npc: 'atom', flag: 'izdelie_bomb', value: 'expired', priority: 10,
@@ -592,11 +592,11 @@ export const EXTRA_NPC_REACTIONS: NpcReaction[] = [
   { npc: 'dj', flag: 'union_treaty', value: 'war', priority: 10,
     line: 'Тревога в эфире: на южном тракте снова запах пороха. Договор с «Элеватором» сорван — держите головы ниже!' },
   { npc: 'dj', flag: 'zavtra_ending', value: 'open', priority: 10,
-    line: 'Свершилось, пустошь! Выставка «Завтра» распахнула арку спустя двести двадцать лет опоздания! Кто первый к фонтанам?' },
+    line: 'Свершилось, пустошь! Выставка «Прогресс» распахнула арку спустя двести двадцать лет опоздания! Кто первый к фонтанам?' },
   { npc: 'dj', flag: 'zavtra_ending', value: 'people', priority: 9,
-    line: 'На Восточном плато теперь без Директора — город «Завтра» ведут сами жители. Хороший день для старого радио!' },
+    line: 'На Восточном плато теперь без Директора — город «Прогресс» ведут сами жители. Хороший день для старого радио!' },
   { npc: 'dj', flag: 'zavtra_ending', value: 'director', priority: 8,
-    line: 'Шпиль «Завтра» поёт гимны 2077 года так громко, что у меня на вышке предохранители дрожат.' },
+    line: 'Шпиль «Прогресса» поёт гимны 2077 года так громко, что у меня на вышке предохранители дрожат.' },
   { npc: 'dj', flag: 'zhgut_poems_aired', value: true, priority: 8,
     line: 'А теперь рубрика поэзии с шоссе! Стихи безымянного рейдера: «Покрышка горит — значит, кто-то жил…» Сильно, брат!' },
 
@@ -612,7 +612,7 @@ export const EXTRA_NPC_REACTIONS: NpcReaction[] = [
   { npc: 'sheriff', flag: 'union_treaty', value: 'war', priority: 9,
     line: 'Мост переводим на усиленное дежурство. Если Союз пойдёт на север, Брод просто так не сдадим.' },
   { npc: 'sheriff', flag: 'zavtra_ending', value: 'open', priority: 7,
-    line: 'Пол-моста уже собралось в это ваше «Завтра» на казино поглядеть. Хоть ворота запирай, чтоб последние не ушли.' },
+    line: 'Пол-моста уже собралось в этот ваш «Прогресс» на казино поглядеть. Хоть ворота запирай, чтоб последние не ушли.' },
 
   // ——— Мэр Ковыль (Ржавый Брод) ———
   { npc: 'mayor', flag: 'izdelie_bomb', value: 'dead', priority: 7,
@@ -630,7 +630,7 @@ export const EXTRA_NPC_REACTIONS: NpcReaction[] = [
   { npc: 'mayor', flag: 'union_treaty', value: 'war', priority: 10,
     line: 'Война с Союзом разорит мост за месяц! Надо срочно искать обходные пути через восток.' },
   { npc: 'mayor', flag: 'zavtra_ending', value: 'open', priority: 9,
-    line: 'Открытая Выставка «Завтра» — это рынок на тысячи душ! Надо срочно снаряжать делегацию от Ржавого Брода.' },
+    line: 'Открытая Выставка «Прогресс» — это рынок на тысячи душ! Надо срочно снаряжать делегацию от Ржавого Брода.' },
   { npc: 'mayor', flag: 'zavtra_ending', value: 'director', priority: 8,
     line: 'С машиной-Директором торговать сложно — требует печать 2077 года на каждой накладной.' },
 
@@ -648,7 +648,7 @@ export const EXTRA_NPC_REACTIONS: NpcReaction[] = [
   { npc: 'barman', flag: 'union_treaty', value: 'war', priority: 9,
     line: 'Когда на тракте стреляют, у меня в салуне только одно заказывают — покрепче и без сдачи.' },
   { npc: 'barman', flag: 'zavtra_ending', value: 'open', priority: 8,
-    line: 'Приезжал один из «Завтра» — хвастал их коктейлями в «Космосе». Ничего, наш самогон честнее.' },
+    line: 'Приезжал один из «Прогресса» — хвастал их коктейлями в «Космосе». Ничего, наш самогон честнее.' },
 
   // ——— Евсей, Жгут, Нюра ———
   { npc: 'evsey', flag: 'izdelie_bomb', value: 'sun', priority: 9,
@@ -662,7 +662,7 @@ export const EXTRA_NPC_REACTIONS: NpcReaction[] = [
   { npc: 'evsey', flag: 'union_treaty', value: 'ally', priority: 8,
     line: 'Южная граница на карте теперь не колючая проволока, а дорога. Славная работа, путники.' },
   { npc: 'evsey', flag: 'zavtra_ending', value: 'open', priority: 9,
-    line: 'Придётся приклеивать новый лист с востока — город «Завтра» теперь часть нашей долины!' },
+    line: 'Придётся приклеивать новый лист с востока — город «Прогресс» теперь часть нашей долины!' },
 
   { npc: 'zhgut', flag: 'izdelie_bomb', value: 'sun', priority: 9,
     line: 'С шоссе видно, как Изделие светится. Написал про это стих… «Отец стоит в жёлтом свете, а я всё ещё в пыли».' },
@@ -682,7 +682,7 @@ export const EXTRA_NPC_REACTIONS: NpcReaction[] = [
   { npc: 'nyura', flag: 'union_treaty', value: 'ally', priority: 8,
     line: 'Союз открыл почтовый обмен! Наконец-то штемпель «Медногорск-7» пойдёт и на юг.' },
   { npc: 'nyura', flag: 'zavtra_ending', value: 'open', priority: 8,
-    line: 'Из «Завтра» принесли тридцать старых открыток с Выставки. Работы мне ещё лет на сто!' },
+    line: 'Из «Прогресса» принесли тридцать старых открыток с Выставки. Работы мне ещё лет на сто!' },
 ];
 
 /** Все реакции NPC из расширенной таблицы */

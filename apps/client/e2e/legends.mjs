@@ -1,4 +1,4 @@
-// E2E M6.5: обойти точки заданий, шоу, Союза, «Завтра» и убежищ, открыть каждую панель настоящей клавишей E,
+// E2E M6.5: обойти точки заданий, шоу, Союза, «Прогресс» и убежищ, открыть каждую панель настоящей клавишей E,
 // пощёлкать вкладки и кнопки. Падает, если панель не открылась или страница выдала ошибку.
 // Сервер: NO_SAVE=1 GOD_MODE=1 DEBUG_CMDS=1 START_STAGE=hub npm run start.  CHANNEL=chrome GPU=1 node apps/client/e2e/legends.mjs [--shots dir]
 import { player, VASYA, until, shot, tap, finish, errors } from './bots.mjs';

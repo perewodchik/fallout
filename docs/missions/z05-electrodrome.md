@@ -1,6 +1,6 @@
 # Z05. Электроипподром
 
-> Статус: **дизайн**. Этап [M6.5](../scope/m6-5-people-and-legends.md), линия «Завтра». Город — [«Завтра»](../locations/zavtra.md), персонажи — [zavtra-characters](../content/zavtra-characters.md).
+> Статус: **дизайн**. Этап [M6.5](../scope/m6-5-people-and-legends.md), линия «Прогресс». Город — [«Прогресс»](../locations/zavtra.md), персонажи — [zavtra-characters](../content/zavtra-characters.md).
 > Уровень 10–15. Механика: [электроипподром](../systems/legends-mechanics.md#25-электроипподром). Правила — [casino-games](../systems/casino-games.md#6-электроипподром-механика-25).
 
 ## Кратко

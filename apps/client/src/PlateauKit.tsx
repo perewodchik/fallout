@@ -1,4 +1,4 @@
-// Общие кирпичики города «Завтра»: материалы, сборщик мешей с UV в метрах, сид-генератор. Пользуются Plateau.tsx и PlateauLife.tsx
+// Общие кирпичики города «Прогресс»: материалы, сборщик мешей с UV в метрах, сид-генератор. Пользуются Plateau.tsx и PlateauLife.tsx
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { adaptSegments } from './geoDetail';

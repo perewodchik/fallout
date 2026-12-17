@@ -33,7 +33,7 @@ export async function dumpScene(): Promise<SceneDump> {
     const root = r.scene.instance;
     // Что спрятано самой разметкой (а не тем, где стоит игрок), запоминаем до первого кадра.
     const hiddenByJsx = new Set<any>(); root.traverse((o: any) => { if (o.visible === false) hiddenByJsx.add(o); });
-    // Плато «Завтра» строится лениво, когда игрок подходит: собираем его отдельно, «стоя на плато».
+    // Плато «Прогресса» строится лениво, когда игрок подходит: собираем его отдельно, «стоя на плато».
     const { Plateau } = await vite.ssrLoadModule('/src/Plateau.tsx');
     net.me.x = 2400; net.me.z = 0;
     const rp = await R.default.create(React.createElement(Plateau));

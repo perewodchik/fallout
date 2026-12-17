@@ -88,7 +88,7 @@ export function cullBegin(scene: THREE.Scene, camera: THREE.Camera, px: number, 
     const r = u.r * Math.max(Math.hypot(e[0], e[1], e[2]), Math.hypot(e[4], e[5], e[6]), Math.hypot(e[8], e[9], e[10])), d = Math.hypot(x - cx, y - cy, z - cz) - r, p = Math.hypot(x - px, z - pz) - r;
     if (u.level && !u.body && p < 9) nearby.push(o);
     const deep = (x - cx) * fx + (y - cy) * fy + (z - cz) * fz - r;   // туман считается по глубине кадра, а не по расстоянию: у краёв видно дальше
-    let show = deep < (u.far || (u.big > 1.5 && y - cy > d * 0.08) ? all : Math.min(fog, all));   // высокое над горизонтом (шпиль «Завтра») видно силуэтом на небе
+    let show = deep < (u.far || (u.big > 1.5 && y - cy > d * 0.08) ? all : Math.min(fog, all));   // высокое над горизонтом (шпиль «Прогресса») видно силуэтом на небе
     if (show && !u.far && !u.lamp && u.big < d * (0.006 + 0.014 * Math.min(1, d / fog) ** 2)) show = false;   // меньше пары пикселей; в тумане — ещё строже
     // вне кадра кусок нужен только ради тени: мелочь даёт её рядом, крупное — во весь радиус
     if (show && !u.lamp && (!shadows || p > (u.big < 0.6 ? 14 : u.big < 1.6 ? 30 : shade))) { ball.center.set(x, y, z); ball.radius = r; show = fr.intersectsSphere(ball); }

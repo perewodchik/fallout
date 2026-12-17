@@ -58,7 +58,7 @@ export interface CampFireSnap { id: string; name: string; x: number; z: number; 
 export interface MsgCamp { fires: CampFireSnap[]; rested: Record<string, number> }
 /** 'shop' — только покупателю: запас и касса торговца, скидка (спасли караван) */
 export interface MsgShop { id: string; items: Record<string, number>; caps: number; disc: number }
-/** 'panel' — только владельцу: открыть окно торговли, доски, верстака, лючка бомбы или города «Завтра» (по E) */
+/** 'panel' — только владельцу: открыть окно торговли, доски, верстака, лючка бомбы или города «Прогресс» (по E) */
 export interface MsgPanel { kind: 'shop' | 'board' | 'bench' | 'mirror' | 'stock' | 'neon' | 'bomb' | 'zavtra' | 'loot'; id: string }
 /** 'lootbox' — открывшему: что лежит в ящике, сумке или тайнике прямо сейчас */
 export interface MsgLootBox { id: string; name: string; x: number; z: number; r: number; items: Record<string, number>; foreign: boolean; note: string }

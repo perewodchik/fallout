@@ -1,4 +1,4 @@
-// Въезд в город «Завтра» со стороны долины (#037–#041).
+// Въезд в город «Прогресс» со стороны долины (#037–#041).
 // Внизу — застава у Арки: пилоны с бетонными ладонями, держащими солнце, стены с башнями, кассы и турникеты, Гид-7 у справочной,
 // столы «Спутника» под тентом, люки канализации, станция монорельса «Выставка» с лестницей, шлагбаум и эстакада Серпантина.
 // За заставой — обрыв Восточного плато в 38 м (граница долины x 1480): по стене петлями поднимается Серпантин, рядом лезет
@@ -60,7 +60,7 @@ function makeCounterTexture(visitors: number): THREE.CanvasTexture {
   g.fillStyle = '#12151c'; g.fillRect(0, 0, 1024, 256);
   g.strokeStyle = '#e8b83a'; g.lineWidth = 10; g.strokeRect(8, 8, 1008, 240);
   g.fillStyle = '#4be3ff'; g.font = '700 38px Oswald, sans-serif'; g.textAlign = 'center';
-  g.fillText('ВСЕСОЮЗНАЯ ВЫСТАВКА «ЗАВТРА-2077» · НАС УЖЕ:', 512, 62);
+  g.fillText('ВСЕСОЮЗНАЯ ВЫСТАВКА «ПРОГРЕСС-2077» · НАС УЖЕ:', 512, 62);
   const digits = String(Math.max(0, Math.floor(visitors))).padStart(7, '0');
   for (let i = 0; i < digits.length; i++) {
     const x = 142 + i * 108;
@@ -311,22 +311,56 @@ function makeRail(k: Kit) {
   for (const [dx, dz] of [[-3.6, -3.2], [3.6, -3.2], [-3.6, 3.2], [3.6, 3.2]]) k.box('steel', sx + dx, TOP + 2.4, ez + dz, 0.25, 4, 0.25);
 }
 
-/** Наверху: парапет по краю с башнями, верхние ворота Серпантина с большим щитом «ЗАВТРА» */
+/** Наверху: городская стена по всему видимому краю плато — от южного отрога до северного. Бетонный парапет с колючкой,
+ *  башни с фонарями через 36 м, щиты над стеной лицом к долине; верхние ворота Серпантина с большим щитом «ПРОГРЕСС».
+ *  Стена идёт ступенями за кромкой: на сходящих на нет отрогах она спускается вместе со скалой и уходит на восток. */
 const GATE_Z = 368;
+/** Высота верха плато за кромкой */
+const topY = (z: number) => TOP * taper(z);
+const RIM_Z0 = 156, RIM_Z1 = 558;
+/** Отрезки стены по 6 м; пропуски — у верхних ворот и у станции монорельса */
+const rimSkip = (z: number) => Math.abs(z + 3 - GATE_Z) < 12 || Math.abs(z + 3 - 245) < 7;
+/** Фонари на башнях стены (каждый шестой отрезок) — их ореолы светят ночью сквозь туман */
+const RIM_LAMPS: [number, number, number][] = (() => {
+  const out: [number, number, number][] = [];
+  for (let z = RIM_Z0, i = 0; z < RIM_Z1; z += 6, i++) if (!rimSkip(z) && i % 6 === 0) out.push([edgeX(z) + 0.9, topY(z) + 7.8, z]);
+  return out;
+})();
+/** Щиты над стеной: z, надпись, подпись */
+const RIM_BOARDS: [number, string, string][] = [
+  [198, 'ПРОГРЕСС', 'ВСЕСОЮЗНАЯ ВЫСТАВКА · ВХОД ЧЕРЕЗ АРКУ'],
+  [300, 'КАЗИНО · ТЕАТР · КОЛЕСО', 'ВЫСТАВКА «ПРОГРЕСС-2077» ЖДЁТ ГОСТЕЙ'],
+  [438, 'ОХРАНЯЕМАЯ ТЕРРИТОРИЯ', 'ВХОД ТОЛЬКО ЧЕРЕЗ АРКУ И СЕРПАНТИН'],
+  [516, 'ПРОГРЕСС', 'ГОРОД, КОТОРЫЙ НЕ ДОЖДАЛСЯ ОТКРЫТИЯ'],
+];
+const boardAt = (z: number): [number, number, number] => [edgeX(z) + 3.2, topY(z) + 9.5, z];
 function makeRim(k: Kit) {
-  for (let z = 236; z < 478; z += 6) {
-    const zc = z + 3; if (Math.abs(zc - GATE_Z) < 12 || Math.abs(zc - 245) < 7) continue;
-    const t = taper(zc); if (t < 0.9) continue;
-    const x = edgeX(zc) + 0.9, base = TOP * t - 1.6;
-    k.box('concrete', x, base + 2.4, zc, 1.0, 4.8, 6.05); k.box('dark', x, base + 4.85, zc, 1.2, 0.2, 6.1);
-    if ((z - 236) % 36 === 0) { k.box('concrete', x, base + 4, zc, 2.6, 8, 2.6); k.box('dark', x, base + 8.1, zc, 3, 0.25, 3); k.sphere('lampN', x, base + 8.6, zc, 0.4); }
+  for (let z = RIM_Z0, i = 0; z < RIM_Z1; z += 6, i++) {
+    if (rimSkip(z)) continue;
+    const za = z, zb = z + 6;
+    const xa = edgeX(za) + 0.9, xb = edgeX(zb) + 0.9, ya = topY(za), yb = topY(zb);
+    const lo = Math.min(ya, yb) - 1.6, hi = Math.max(ya, yb) + 3.2, len = Math.hypot(xb - xa, zb - za) + 0.06, ry = Math.atan2(xb - xa, zb - za);
+    const mx = (xa + xb) / 2, mz = (za + zb) / 2;
+    k.box('concrete', mx, (lo + hi) / 2, mz, 1.0, hi - lo, len, ry); k.box('dark', mx, hi + 0.1, mz, 1.2, 0.2, len + 0.04, ry);
+    // колючка поверх парапета: стойки с наклоном наружу и три нитки
+    k.box('steel', xa - 0.3, hi + 0.9, za, 0.08, 1.6, 0.08);
+    for (const [dy, dx] of [[0.6, -0.1], [1.1, -0.2], [1.6, -0.3]]) k.box('steel', mx + dx, hi + dy, mz, 0.04, 0.04, len, ry);
+    if (i % 6 === 0) {
+      const b = ya - 1.6; k.box('concrete', xa, b + 4.4, za, 2.6, 8.8, 2.6); k.box('dark', xa, b + 8.9, za, 3, 0.25, 3); k.sphere('lampN', xa, b + 9.4, za, 0.4);
+    }
+  }
+  // щиты над стеной на двух опорах, лицом к долине
+  for (const [z] of RIM_BOARDS) {
+    const [x, y] = boardAt(z), g = topY(z) - 0.8;   // опоры уходят в грунт: верх плато у края неровный
+    for (const s of [-1, 1]) { k.box('steel', x + 0.3, (g + y) / 2, z + s * 6, 0.45, y - g, 0.45); k.box('steel', x + 0.95, (g + y) / 2 - 1, z + s * 6, 0.25, y - g - 2, 0.25); }
+    k.box('dark', x + 0.15, y, z, 0.3, 4.4, 17.4);
   }
   // верхняя площадка Серпантина и ворота
   const xe = edgeX(GATE_Z), xi = xAt(TOP - 0.01, 372) + 0.8 - DW, gx = xe + 4;
   k.box('concrete', (xi + gx + 6) / 2, TOP - 0.3, GATE_Z, gx + 6 - xi, 0.6, 9); k.box('road', (xi + gx + 6) / 2, TOP + 0.02, GATE_Z, gx + 6 - xi, 0.06, 8);
   for (const z of [GATE_Z - 7, GATE_Z + 7]) { k.box('concrete', gx, TOP + 5.5, z, 4, 13, 4); k.box('dark', gx, TOP + 12.15, z, 4.4, 0.3, 4.4); k.box('cyan', gx - 2.02, TOP + 6, z, 0.06, 10, 0.24); }
   k.box('dark', gx, TOP + 9.6, GATE_Z, 1.6, 1.6, 10);
-  // щит «ЗАВТРА» над воротами: две фермы от самой скалы
+  // щит «ПРОГРЕСС» над воротами: две фермы от самой скалы
   for (const z of [GATE_Z - 13, GATE_Z + 13]) { k.box('steel', gx + 0.6, TOP + 11, z, 0.5, 24, 0.5); k.box('steel', gx + 0.6, TOP + 11, z + (z < GATE_Z ? 0.9 : -0.9), 0.3, 24, 0.3); }
   k.box('dark', gx + 0.35, TOP + 18.2, GATE_Z, 0.3, 6.4, 27.4);
 }
@@ -366,14 +400,23 @@ const BLOCKS: Block[] = (() => {
     z += d + 2 + r() * 4;
   }
   for (let i = 0; i < 9; i++) { const w = 12 + r() * 8; out.push([1625 + r() * 45, 258 + i * 25 + r() * 8, w, w, 40 + r() * 36, i % 3]); }
+  // кварталы на отрогах по краям: ниже и реже, чтобы за стеной везде угадывался город
+  const q = rnd(2079);
+  for (const [z0, z1] of [[176, 236], [474, 548]]) for (let z = z0; z < z1;) {
+    const d = 10 + q() * 8, w = 10 + q() * 8, zc = z + d / 2, h = 9 + q() * 14;
+    if (taper(zc) > 0.35) out.push([Math.max(edgeX(z), edgeX(z + d)) + 5 + q() * 6 + w / 2, zc, w, d, h, (out.length + 1) % 3]);
+    z += d + 3 + q() * 6;
+  }
   return out;
 })();
+/** Низ квартала: на отроге верх плато наклонный, дом ставим по нижнему краю */
+const blockBase = (z: number, d: number) => Math.min(topY(z - d / 2), topY(z + d / 2));
 // крыши кварталов — опора для баков и вывесок (для проверки мира)
-EXTRA_GROUND.push((x, z) => { for (const [bx, bz, w, d, h] of BLOCKS) if (Math.abs(x - bx) <= w / 2 + 0.2 && Math.abs(z - bz) <= d / 2 + 0.2) return TOP + h; return -Infinity; });
+EXTRA_GROUND.push((x, z) => { for (const [bx, bz, w, d, h] of BLOCKS) if (Math.abs(x - bx) <= w / 2 + 0.2 && Math.abs(z - bz) <= d / 2 + 0.2) return blockBase(bz, d) + h; return -Infinity; });
 
 function blockGeo(list: Block[]) {
   const gs = list.map(([x, z, w, d, h]) => {
-    const base = TOP - 1.2, g = new THREE.BoxGeometry(w, h + 1.2, d), n = g.attributes.normal, p = g.attributes.position, t = g.attributes.uv;
+    const base = blockBase(z, d) - 1.2, g = new THREE.BoxGeometry(w, h + 1.2, d), n = g.attributes.normal, p = g.attributes.position, t = g.attributes.uv;
     for (let i = 0; i < p.count; i++) { const X = p.getX(i) + x, Y = p.getY(i) + base + (h + 1.2) / 2, Z = p.getZ(i) + z; t.setXY(i, Math.abs(n.getX(i)) > 0.5 ? Z : X, Math.abs(n.getY(i)) > 0.5 ? Z : Y); }
     g.translate(x, base + (h + 1.2) / 2, z); return g;
   });
@@ -391,7 +434,7 @@ function CityBlocks({ glow }: { glow: number }) {
 function makeRoofs(k: Kit) {
   const r = rnd(2078);
   for (const [x, z, w, d, h] of BLOCKS) {
-    const y = TOP + h; k.box('dark', x, y + 0.15, z, w + 0.3, 0.3, d + 0.3);
+    const y = blockBase(z, d) + h; k.box('dark', x, y + 0.15, z, w + 0.3, 0.3, d + 0.3);
     k.box('concrete', x + (r() - 0.5) * w * 0.4, y + 1.3, z + (r() - 0.5) * d * 0.4, 2.6, 2.3, 2.6);
     if (r() < 0.5) k.cyl('rust', x - w * 0.25, y + 1.2, z + d * 0.2, 1.1, 2.1, 1.1, 12);
     if (r() < 0.35) { const m: MK = r() < 0.5 ? 'goldN' : 'cyan'; k.box('steel', x - w / 2 + 0.4, y + 1.2, z, 0.2, 2.1, d * 0.6); k.box(m, x - w / 2 + 0.25, y + 1.6, z, 0.1, 0.9, d * 0.55); }
@@ -456,6 +499,13 @@ function Guide7({ glow }: { glow: number }) {
 /** Огни дальнего плана: Шпиль, колесо и кольцо «Космоса» видны ночью через всю долину (#052) */
 const HALO = { teal: farGlow(PAL.neonTeal, 0.85), amber: farGlow(PAL.amber, 0.7), orb: farGlow(PAL.amber, 0.32), beacon: farGlow(PAL.neonRed, 1), wheel: farGlow(PAL.coral, 0.8), beam: farGlow(PAL.flash, 0.1), beamTeal: farGlow(PAL.neonTeal, 0.08) };
 HALO.beam.side = HALO.beamTeal.side = THREE.DoubleSide;
+const RIM_HALO = farGlow(PAL.cream, 0.6);
+/** Ореолы фонарей стены и неоновые рамки щитов — одним мешем каждый */
+const rimHaloGeo = () => mergeGeometries(RIM_LAMPS.map(([x, y, z]) => new THREE.SphereGeometry(1.1, 10, 8).translate(x, y, z)));
+const boardFrameGeo = () => mergeGeometries(RIM_BOARDS.flatMap(([z]) => {
+  const [x, y] = boardAt(z);
+  return [[0, 2.25, 17.6, 0.22], [0, -2.25, 17.6, 0.22], [8.8, 0, 0.22, 4.7], [-8.8, 0, 0.22, 4.7]].map(([dz, dy, len, h]) => new THREE.BoxGeometry(0.1, h, len).translate(x - 0.12, y + dy, z + dz));
+}));
 export function ZavtraHorizon3D() {
   const wheelRef = useRef<THREE.Group>(null!);
   const ringRef = useRef<THREE.Mesh>(null!), haloRingRef = useRef<THREE.Mesh>(null!);
@@ -473,6 +523,7 @@ export function ZavtraHorizon3D() {
   const goldMat = useMemo(() => std({ color: '#e8b83a', metalness: 0.78, roughness: 0.25, emissive: '#6e4a08', emissiveIntensity: 0.35 }), []);
   const glassDome = useMemo(() => std({ color: '#38bdf8', transparent: true, opacity: 0.34, roughness: 0.15, metalness: 0.2, side: THREE.DoubleSide }), []);
   const clockTex = useMemo(() => makeClockTexture(), []);
+  const rimHalo = useMemo(rimHaloGeo, []), boardFrames = useMemo(boardFrameGeo, []);
   const counterTex = useMemo(() => makeCounterTexture(visitors), [visitors]);
   const wheelCabins = useMemo(() => Array.from({ length: 18 }, (_, i) => (i / 18) * Math.PI * 2), []);
 
@@ -509,6 +560,10 @@ export function ZavtraHorizon3D() {
       <Built make={makeStatic} />
       <CityBlocks glow={glow} />
       <Guide7 glow={glow} />
+      {/* городская стена: ореолы фонарей и неоновые рамки щитов видны ночью через всю долину */}
+      {!blackout && <mesh geometry={rimHalo} material={RIM_HALO} raycast={noRay} />}
+      {!blackout && <mesh geometry={boardFrames} material={HALO.teal} raycast={noRay} />}
+      {RIM_BOARDS.map(([z, text, sub]) => { const [x, y] = boardAt(z); return <Sign key={z} text={text} sub={sub} pos={[x - 0.05, y, z]} rot={W} w={16.6} color={PAL.vaultYellow} bg={PAL.navy} />; })}
 
       {/* Солнце в ладонях Арки и табло-счётчик под перемычкой */}
       <group position={SUN}>
@@ -542,7 +597,7 @@ export function ZavtraHorizon3D() {
       <Sign text="СЕРПАНТИН · НАВЕРХ, В ГОРОД" sub="пешком и на машине · 4 петли" pos={[1462.42, 5.25, 352]} rot={W} w={6.6} color={PAL.amber} bg="#141a26" />
       <Sign text="КАНАЛИЗАЦИЯ" sub="спуск в коллектор" pos={[1449.6, 1.9, 361.36]} w={1.6} color={PAL.cream} bg="#33402c" />
       <Sign text="ПРОПУСКНОЙ ПУНКТ" sub="предъяви билет" pos={[G.checkpoint[0], 2.25, G.checkpoint[1] + 1.02]} w={1.9} color={PAL.cream} bg="#3b2a20" />
-      <Sign text="ЗАВТРА" sub="ВСЕСОЮЗНАЯ ВЫСТАВКА · 2077" pos={[gx + 0.15, TOP + 18.2, GATE_Z]} rot={W} w={26} color={PAL.amber} bg="#141a26" />
+      <Sign text="ПРОГРЕСС" sub="ВСЕСОЮЗНАЯ ВЫСТАВКА · 2077" pos={[gx + 0.15, TOP + 18.2, GATE_Z]} rot={W} w={26} color={PAL.amber} bg="#141a26" />
       <Sign text="ВЕРХНИЕ ВОРОТА" sub="проспект Республик" pos={[gx - 0.82, TOP + 9.6, GATE_Z]} rot={W} w={7.2} color={PAL.vaultYellow} bg="#141a26" />
 
       {/* Рулетка под тентом: крутится, пока есть свет */}

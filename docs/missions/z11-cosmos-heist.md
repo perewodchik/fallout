@@ -1,6 +1,6 @@
 # Z11. Ограбление «Космоса»
 
-> Статус: **дизайн**. Этап [M6.5](../scope/m6-5-people-and-legends.md), линия «Завтра». Город — [«Завтра»](../locations/zavtra.md), персонажи — [zavtra-characters](../content/zavtra-characters.md).
+> Статус: **дизайн**. Этап [M6.5](../scope/m6-5-people-and-legends.md), линия «Прогресс». Город — [«Прогресс»](../locations/zavtra.md), персонажи — [zavtra-characters](../content/zavtra-characters.md).
 > Уровень 18–25. Механика: [большое ограбление с доской планирования](../systems/legends-mechanics.md#30-большое-ограбление-с-доской-планирования). Связь с ограблениями [H1–H4](README.md#ограбления-бандовые-повторяемые).
 
 ## Кратко

@@ -1,4 +1,4 @@
-// Серверный контроллер города-казино «Завтра» на Восточном плато (M6.5 П18–П23):
+// Серверный контроллер города-казино «Прогресс» на Восточном плато (M6.5 П18–П23):
 // — Все 6 азартных игр (+ Спортлото-2077), 4 казино, лимиты, подозрение, баны и журнал сидов
 // — Обмен жетонов (zavtra_chip), 8 Правил посещения, штрафы, выдворение, расписание дня и 9 городских событий
 // — Компаньон Гид-7 (23 точки маршрута, апгрейды у Ладыги), слухи Аркаши, лифт Шпиля
@@ -260,7 +260,7 @@ export class ZavtraController {
     this.leg.set('visitors_count', this.visitorsCount);
     const nextThousand = Math.floor(this.visitorsCount / 1000);
     if (nextThousand > prevThousand && delta > 0) {
-      this.say('Табло Арки «Завтра»', `ЩЁЛК! Нас уже ${this.visitorsCount.toLocaleString('ru-RU')}!${reason ? ` (${reason})` : ''}`);
+      this.say('Табло Арки «Прогресс»', `ЩЁЛК! Нас уже ${this.visitorsCount.toLocaleString('ru-RU')}!${reason ? ` (${reason})` : ''}`);
     }
     if (this.visitorsCount >= 990000 && !this.leg.get('z12_sun1_warned')) {
       this.leg.set('z12_sun1_warned', true);
@@ -374,7 +374,7 @@ export class ZavtraController {
         this.giveChips(lucky, ev.chipsBonus, 'Директор («Счастливый посетитель»)');
       }
     }
-    this.say('Город «Завтра»', `${ev.title}: ${ev.text}`);
+    this.say('Город «Прогресс»', `${ev.title}: ${ev.text}`);
     this.broadcastView();
   }
 
@@ -946,7 +946,7 @@ export class ZavtraController {
     this.finesDue = 0;
     this.wantedLevel = 0;
     this.leg.set('zavtra_wanted', 0);
-    this.say('Старшина', 'Квитанция погашена. Розыск снят. Приятного отдыха на Выставке «Завтра-2077»!');
+    this.say('Старшина', 'Квитанция погашена. Розыск снят. Приятного отдыха на Выставке «Прогресс-2077»!');
   }
 
   private cmdBuyRumor(p: Player, msg: any) {
@@ -977,7 +977,7 @@ export class ZavtraController {
   private cmdGuideStart(p: Player) {
     this.guide7.tourActive = true;
     if (this.guide7.currentStop === 0) this.guide7.currentStop = 1;
-    this.say('Гид-7', `Ура! Настоящая экскурсионная группа! ${p.name}, посмотрите налево — Арка «Завтра»! Пожалуйста, задавайте вопросы!`);
+    this.say('Гид-7', `Ура! Настоящая экскурсионная группа! ${p.name}, посмотрите налево — Арка «Прогресс»! Пожалуйста, задавайте вопросы!`);
   }
 
   private cmdGuideNext(p: Player) {
@@ -1052,7 +1052,7 @@ export class ZavtraController {
       if ((p.inv.caps ?? 0) >= ZAVTRA.ticketCaps) this.room.take(p, 'caps', ZAVTRA.ticketCaps);
       else if (this.chipsOf(p) >= ZAVTRA.ticketChips) this.room.take(p, CHIP_ITEM_ID, ZAVTRA.ticketChips);
       else { this.deny(p, `Билет стоит ${ZAVTRA.ticketCaps} крышек или ${ZAVTRA.ticketChips} жетонов.`); return; }
-      this.room.give(p, { zavtra_ticket: 1 }, 'Касса Арки «Завтра»');
+      this.room.give(p, { zavtra_ticket: 1 }, 'Касса Арки «Прогресс»');
     } else if (route === 'invite') {
       if (!this.room.mission?.towns.m11.on) return;
       this.room.give(p, { zavtra_ticket: 1 }, 'Директор, по приглашению');
@@ -1066,7 +1066,7 @@ export class ZavtraController {
     if (!this.leg.get('zavtra_entered')) {
       this.leg.setMany({ zavtra_entered: true, zavtra_entry_route: route });
       this.addVisitors(Math.max(1, this.room.players.size), 'Новый посетитель');
-      this.room.giveXp(400, 'Входной билет в город «Завтра»');
+      this.room.giveXp(400, 'Входной билет в город «Прогресс»');
       for (const pl of this.room.players.values()) this.giveChips(pl, 50, 'Приветственный бонус Выставки');
       this.say('Директор', `Товарищи посетители! Вы — ${this.visitorsCount.toLocaleString('ru-RU')}-й гость Выставки! Добро пожаловать в будущее!`);
     }
@@ -1365,7 +1365,7 @@ export class ZavtraController {
       this.say('Табло Арки', 'Торговцы с Горы Мусора и Гранд-Сити проходят турникеты!');
     } else if (kind === 'radio') {
       this.addVisitors(3000, 'Реклама DJ Кривого Лёни на всю долину');
-      this.say('DJ Кривой Лёня', '«Огни на востоке ждут именно вас! Выставка Завтра — крутите колесо, пока крутится!»');
+      this.say('DJ Кривой Лёня', '«Огни на востоке ждут именно вас! Выставка «Прогресс» — крутите колесо, пока крутится!»');
     } else if (kind === 'open_101') {
       this.addVisitors(5200, 'Открыты ворота для Сто первого');
       this.say('Гид-7', 'Жители Сто первого идут по Проспекту! Табло щёлкает без остановки!');
@@ -1481,7 +1481,7 @@ export class ZavtraController {
     }
 
     this.say('Вета Звонарёва (гимн «Утро»)', '«…Утро настанет над пыльной землёй — и солнце зажжётся для всех!» [Последний куплет звучит над всей долиной!]');
-    this.say(`ФИНАЛ «ЗАВТРА» · ${def.title}`, def.epilogue);
+    this.say(`ФИНАЛ «ПРОГРЕССА» · ${def.title}`, def.epilogue);
 
     if (ending === 'blackout') {
       this.blackoutLeftSec = 999999;

@@ -1,6 +1,6 @@
 # Z04. Секач по-крупному
 
-> Статус: **дизайн**. Этап [M6.5](../scope/m6-5-people-and-legends.md), линия «Завтра». Город — [«Завтра»](../locations/zavtra.md), персонажи — [zavtra-characters](../content/zavtra-characters.md).
+> Статус: **дизайн**. Этап [M6.5](../scope/m6-5-people-and-legends.md), линия «Прогресс». Город — [«Прогресс»](../locations/zavtra.md), персонажи — [zavtra-characters](../content/zavtra-characters.md).
 > Уровень 12–18. Механика: [карточный стол с повадками](../systems/legends-mechanics.md#24-карточный-стол-с-повадками). Правила — [casino-games](../systems/casino-games.md#4-секач--карточный-стол-с-повадками-механика-24).
 
 ## Кратко

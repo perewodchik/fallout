@@ -1,4 +1,4 @@
-// Устойчивость M6.5: каждую команду заданий, шоу, Союза, «Завтра» и убежищ шлём с обычными и мусорными данными.
+// Устойчивость M6.5: каждую команду заданий, шоу, Союза, «Прогресс» и убежищ шлём с обычными и мусорными данными.
 // Сервер не должен падать, портить числа (NaN, минус крышек) и обязан сохраняться и восстанавливаться без потерь.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,7 +19,7 @@ const GROUPS: { name: string; file: string; cmds: string[]; send: (r: any, p: an
   { name: 'Медногорск', file: './legends/MednogorskQuests.ts', cmds: words('./legends/MednogorskQuests.ts').filter(w => /^l\d\d_/.test(w)), send: (r, p, m) => r.legends.on(p, m), state: r => r.legends.mednogorsk },
   { name: 'Дома', file: './legends/Homes.ts', cmds: cases('./legends/Homes.ts'), send: (r, p, m) => r.legends.on(p, m), state: r => r.legends.homes },
   { name: 'Союз', file: './legends/Union.ts', cmds: words('./legends/Union.ts').filter(w => /^(union_|r0\d_)/.test(w)), send: (r, p, m) => r.legends.on(p, m), state: r => r.legends.union },
-  { name: '«Завтра»', file: './legends/Zavtra.ts', cmds: cases('./legends/Zavtra.ts'), send: (r, p, m) => r.legends.zavtra.on(p, m), state: r => r.legends.zavtra },
+  { name: '«Прогресс»', file: './legends/Zavtra.ts', cmds: cases('./legends/Zavtra.ts'), send: (r, p, m) => r.legends.zavtra.on(p, m), state: r => r.legends.zavtra },
   { name: 'Шоу', file: './legends/Show.ts', cmds: cases('./legends/Show.ts'), send: (r, p, m) => r.legends.show.on(p, m), state: r => r.legends.show },
   { name: 'Убежища', file: './vaults/VaultsController.ts', cmds: cases('./vaults/VaultsController.ts'), send: (r, p, m) => r.vaults.on(p, m), state: r => r.vaults },
 ];
@@ -52,7 +52,7 @@ for (const g of GROUPS) test(`Устойчивость: ${g.name} — ${g.cmds.l
     for (const p of [a, b]) Object.assign(p.inv, { caps: 5000, union_bond: 300, steel: 50, stim: 5 });
     const xp = new Map<string, number>(), give = r.giveXp.bind(r); r.giveXp = (n: number, why: string, ...a: unknown[]) => { if (!/ринг/.test(why)) xp.set(why, (xp.get(why) ?? 0) + 1); give(n, why, ...a); };
     for (let i = 0; i < 900; i++) {
-      const cmd = pick(g.cmds), m: any = { do: cmd }; if (g.name === '«Завтра»' && rnd() < 0.5) { delete m.do; m.act = cmd; }
+      const cmd = pick(g.cmds), m: any = { do: cmd }; if (g.name === '«Прогресс»' && rnd() < 0.5) { delete m.do; m.act = cmd; }
       for (const f of F) if (rnd() < 0.8) m[f] = rnd() < 0.3 ? pick(JUNK) : rnd() < 0.45 ? Math.floor(rnd() * 12) : pick(W);
       const p = rnd() < 0.7 ? a : b, what = `${g.name}, зерно ${seed}, шаг ${i}, ${JSON.stringify(m)}`;
       try { g.send(r, p, m); if (i % 5 === 0) r.legends.update?.(1 / 30); } catch (e) { assert.fail(`${what}: ${(e as Error).stack?.split('\n').slice(0, 4).join(' | ')}`); }

@@ -13,7 +13,7 @@ const strip = (x0: number, x1: number) => (o: At) => o.x >= x0 && o.x <= x1;
 const EXTRA: [string, (o: At) => boolean][] = [
   ['Убежище 67', strip(-25, 190)], ['Ржавый Брод', o => o.x > 470 && o.x < 535 && o.z < -256 && o.z > -350],
   ['Убежище 156', strip(1508, 1757)], ['Убежище 189', strip(1760, 1910)], ['Убежище 163', strip(2800, 2900)], ['Сон Убежища 163', strip(3000, 3100)], ['Убежище 174', strip(3500, 3620)],
-  ['«Завтра»: улицы', strip(2400, 2790)], ['«Завтра»: залы', strip(3190, 3450)],
+  ['«Прогресс»: улицы', strip(2400, 2790)], ['«Прогресс»: залы', strip(3190, 3450)],
 ];
 const rows: [string, (o: At) => boolean][] = [...EXTRA, ...PLACES.map(p => [p.name, (o: At) => Math.hypot(o.x - p.x, o.z - p.z) < p.r] as [string, (o: At) => boolean])];
 for (const [name, at] of rows) {

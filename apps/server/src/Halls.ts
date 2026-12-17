@@ -1,4 +1,4 @@
-// Залы города «Завтра» (halls.ts): буфеты, вечернее представление «Авроры», рампа, певица «Космоса», приветствие Директора.
+// Залы города «Прогресс» (halls.ts): буфеты, вечернее представление «Авроры», рампа, певица «Космоса», приветствие Директора.
 // Столы и автоматы открывают окно игры (Towns.complete → legends/Zavtra.ts), двери — обычные сцены Mission.travel.
 import { HALLS, HALL_SOUNDS, SHOW_TIME, PS, directorLineForFlags, hallAt, inHalls, isBetween, type HallId, type Interactable } from '@db/shared';
 import type { WorldRoom, Player } from './WorldRoom.ts';

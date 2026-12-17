@@ -1,4 +1,4 @@
-// «Всё на зеро» (M11): Регулятор потока ЖИВИЦЫ в городе «Завтра». Арка → витрина в «Космосе» → цена Скарлетт → машинный зал → выход.
+// «Всё на зеро» (M11): Регулятор потока ЖИВИЦЫ в городе «Прогресс». Арка → витрина в «Космосе» → цена Скарлетт → машинный зал → выход.
 // Ход — apps/server/src/legends/M11.ts, вид — ZavtraHalls.tsx (витрина, сейф, зал). Залы и мебель — halls.ts. Документ — docs/missions/m11-all-on-zero.md
 // Флаги миссии: m11_call (позвали), m11_met (Директор встретил), m11_case (витрина пуста), m11_hint (слова Веты), m11_beat (обыграли Скарлетт),
 // m11_key (ключ от лифта), m11_947 (разговор о 9:47), m11_rest_ok (санитарный день), m11_adapter (замена готова), m11_wedge (рычаг заклинен), m11_regulator, m11_bye
@@ -61,14 +61,14 @@ export function m11Goal(f: Record<string, unknown>, w: Record<string, unknown>, 
   if (!f.m11_call || f.m11_bye) return null;
   const city = inPlateau(x), hall = inHalls(x), [lx, lz] = [x - pw(0, 0)[0], z], inside = city && Math.abs(lx) < PLATEAU.wall.x1 && lz < PLATEAU.wall.z1 - 1;
   const door = (d: { x: number; z: number; d: number }): P => pw(d.x, d.z + d.d / 2 + 2.4);
-  const road = (to: P, name: string, inner: P): { at: P[]; way: string } => hall ? { at: [inner], way: '' } : inside ? { at: [to], way: '' } : city ? { at: [pw(...(w.zavtra_entered ? [0, 236.5] as P : [-30, 244.2] as P))], way: w.zavtra_entered ? 'Вход в город через турникет Арки' : 'Билеты для вас бесплатные, касса слева от Арки' } : { at: [PLATEAU.surfSerp], way: `${name} в городе «Завтра». Дорога наверх, «Серпантин», на востоке долины` };
+  const road = (to: P, name: string, inner: P): { at: P[]; way: string } => hall ? { at: [inner], way: '' } : inside ? { at: [to], way: '' } : city ? { at: [pw(...(w.zavtra_entered ? [0, 236.5] as P : [-30, 244.2] as P))], way: w.zavtra_entered ? 'Вход в город через турникет Арки' : 'Билеты для вас бесплатные, касса слева от Арки' } : { at: [PLATEAU.surfSerp], way: `${name} в городе «Прогресс». Дорога наверх, «Серпантин», на востоке долины` };
   if (f.m11_regulator) {
     const r = hall ? null : inside ? pw(0, 223.5) : null;
     return { id: 'm11_out', goal: w.m11_sun === 'dark' ? 'Регулятор у вас. Роботы сбоят: пробейтесь к Арке и выйдите из города' : 'Регулятор у вас. Вернитесь к Арке и выйдите из города', hint: 'У выхода вас вызовет Вера', at: r ? [r] : [] };
   }
   if (!f.m11_case) {
     const r = road(door(PLATEAU.cosmos), 'Казино «Космос»', M11_AT.case);
-    return { id: 'm11_case', goal: !city && !hall ? 'Вера просит забрать Регулятор потока. Он на Выставке, в городе «Завтра»' : 'Экспонат № 1 стоит в казино «Космос», под ракетой. Осмотрите витрину', hint: r.way || 'Высокая ракета видна с проспекта', at: r.at };
+    return { id: 'm11_case', goal: !city && !hall ? 'Вера просит забрать Регулятор потока. Он на Выставке, в городе «Прогресс»' : 'Экспонат № 1 стоит в казино «Космос», под ракетой. Осмотрите витрину', hint: r.way || 'Высокая ракета видна с проспекта', at: r.at };
   }
   if (!f.m11_key) {
     const r = road(door(PLATEAU.cosmos), 'Казино «Космос»', M11_AT.scarlett), paid = Number(w.m11_paid ?? 0);

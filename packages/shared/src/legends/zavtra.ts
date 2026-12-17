@@ -1,4 +1,4 @@
-// Город-казино «Завтра» на Восточном плато (M6.5 П18, П20, П21–П23):
+// Город-казино «Прогресс» на Восточном плато (M6.5 П18, П20, П21–П23):
 // — Переход у восточной кромки долины (866, 20), панорама Восточного плато, 11 районов, 6 ярусов Шпиля, 8 Правил посещения, расписание и 9 городских событий
 // — 17 персонажей (с расписаниями, домами в Квартале Будущего и этажами Шпиля), голос Директора на флаги долины, 10 типов роботов, компаньон Гид-7 (23 точки — механика 33)
 // — Все 14 заданий Z01–Z14, доска ограбления «Космоса» (Z11), шкалы бунта (Z09), 6 финалов Z14 и авария «Солнца-1»
@@ -22,7 +22,7 @@ const L = (
   o: NpcLook = {},
 ): NpcLook => ({ sex, skin, hair, hairColor, suit, trim, beard: false, height: 1, build: 0.5, dirt: 0.25, ...o });
 
-// ——— 1. ГЕОМЕТРИЯ ВОСТОЧНОГО ПЛАТО И ПАНОРАМА ГОРОДА «ЗАВТРА» ———
+// ——— 1. ГЕОМЕТРИЯ ВОСТОЧНОГО ПЛАТО И ПАНОРАМА ГОРОДА «ПРОГРЕСС» ———
 
 export const ZAVTRA = {
   /** Главная точка перехода у восточной кромки долины — Арка-ладони и Серпантин */
@@ -74,7 +74,7 @@ export interface ZavtraDistrict {
 }
 
 export const ZAVTRA_DISTRICTS: ZavtraDistrict[] = [
-  { id: 'arch',           name: 'Арка «Завтра»',            sub: 'Две бетонные ладони с солнцем, 12 турникетов и табло-счётчик', insideWall: false, x: 1446, z: 350, owner: 'Директор' },
+  { id: 'arch',           name: 'Арка «Прогресс»',            sub: 'Две бетонные ладони с солнцем, 12 турникетов и табло-счётчик', insideWall: false, x: 1446, z: 350, owner: 'Директор' },
   { id: 'station',        name: 'Станция «Выставка»',       sub: 'Конечная монорельса «Стрела», караван-двор, миссия Союза',    insideWall: false, x: 1440, z: 342, owner: 'Союз / Караваны' },
   { id: 'slum_101',       name: 'Сто первый километр',      sub: 'Трущоба за южной стеной, Котлован, Толкучка, «Яма», клиника Ады', insideWall: false, x: 1462, z: 376, owner: 'Лёха «Гвоздь» / Ада' },
   { id: 'prospekt',       name: 'Проспект Республик',       sub: 'Аллея 600 м, фонтан «Дружба», трамвайчик, киоск «Правда Завтра»', insideWall: true,  x: 1504, z: 346, owner: 'Директор' },
@@ -197,7 +197,7 @@ export const ZAVTRA_ROBOTS: ZavtraRobotDef[] = [
   { id: 'autotruck',  name: 'Грузовик-автомат',       look: 'Довоенный беспилотный грузовик без кабины', role: 'Возит грузы на склады и Серпантин', combat: 'Можно угнать (Z08)' },
 ];
 
-// ——— 3. 17 ПЕРСОНАЖЕЙ ГОРОДА «ЗАВТРА» (П20) ———
+// ——— 3. 17 ПЕРСОНАЖЕЙ ГОРОДА «ПРОГРЕСС» (П20) ———
 
 export interface ZavtraNpcSchedule { from: string; to: string; district: ZavtraDistrictId; note: string }
 
@@ -220,7 +220,7 @@ export interface ZavtraNpcDef {
 export const ZAVTRA_NPCS: ZavtraNpcDef[] = [
   {
     id: 'director', name: 'Директор (ЭВМ «Распорядитель»)', title: 'Хозяин Выставки, голос А.С. Лучинского',
-    faction: 'Выставка «Завтра»', district: 'spire', home: 'Машинные залы, Шпиль 41–55 эт.', spireFloor: 'machine_halls',
+    faction: 'Выставка «Прогресс»', district: 'spire', home: 'Машинные залы, Шпиль 41–55 эт.', spireFloor: 'machine_halls',
     quests: ['Z01', 'Z02', 'Z10', 'Z12', 'Z13', 'Z14'],
     secret: 'Машина считает себя живым Лучинским; скрывает блок памяти «9:47» и перегрев «Солнца-1».',
     voiceLines: [
@@ -336,7 +336,7 @@ export const ZAVTRA_NPCS: ZavtraNpcDef[] = [
   },
   {
     id: 'guide7', name: 'Гид-7', title: 'Робот-экскурсовод 2077 года (компаньон)',
-    faction: 'Выставка / Банда', district: 'arch', home: 'Справочное бюро у Арки «Завтра»',
+    faction: 'Выставка / Банда', district: 'arch', home: 'Справочное бюро у Арки «Прогресс»',
     quests: ['Z01', 'Z02', 'Z10', 'Z11', 'Z13', 'Z14'],
     secret: 'В его памяти скрыта запись генеральной репетиции 22.10.2077 с голосом настоящего Лучинского.',
     voiceLines: [
@@ -503,7 +503,7 @@ export const DIRECTOR_REACTIONS: { flag: string; match?: string | number | boole
   { flag: 'wheel_rigged_exposed', match: true,    line: 'Павильону «Колесо Обозрения» выписан штраф за несогласованный электромагнит! У нас честный праздник!' },
   { flag: 'izdelie_bomb',    match: 'sun',        line: 'Ого! Приборы фиксируют запуск «Солнца-2» в Медногорске! Ну-с, коллеги, даёшь общий салют!' },
   { flag: 'izdelie_bomb',    match: 'blown',      line: 'Сейсмический толчок с запада! Постовые, протрите пыль с гвоздик — праздник продолжается!' },
-  { flag: 'zavtra_entered',  match: true,         line: 'Товарищи посетители! Добро пожаловать на Выставку «Завтра-2077»! До миллиона гостей рукой подать!' },
+  { flag: 'zavtra_entered',  match: true,         line: 'Товарищи посетители! Добро пожаловать на Выставку «Прогресс-2077»! До миллиона гостей рукой подать!' },
 ];
 
 export function directorLineForFlags(flags: WorldFlags): string {
@@ -512,7 +512,7 @@ export function directorLineForFlags(flags: WorldFlags): string {
     if (v === undefined) continue;
     if (r.match === undefined || v === r.match) return r.line;
   }
-  return 'Товарищи посетители! Выставка «Завтра-2077» работает в пробном режиме. Пожалуйста, покупайте билеты в кассах у Арки!';
+  return 'Товарищи посетители! Выставка «Прогресс-2077» работает в пробном режиме. Пожалуйста, покупайте билеты в кассах у Арки!';
 }
 
 // ——— 4. КОМПАНЬОН ГИД-7 И 23 ТОЧКИ ЭКСКУРСИИ (МЕХАНИКА 33, Z02) ———
@@ -530,7 +530,7 @@ export interface GuideTourStop {
 }
 
 export const GUIDE7_TOUR_STOPS: GuideTourStop[] = [
-  { num: 1, district: 'arch', title: 'Арка «Завтра»', quote2077: 'Две ладони держат солнце. Это вы, товарищи посетители!', reality: 'Под аркой работает только 3 турникета из 12; карманник Пятак тянется к вашему кошельку.',
+  { num: 1, district: 'arch', title: 'Арка «Прогресс»', quote2077: 'Две ладони держат солнце. Это вы, товарищи посетители!', reality: 'Под аркой работает только 3 турникета из 12; карманник Пятак тянется к вашему кошельку.',
     scene: { prompt: 'Пятак выхватил кошелёк прямо под носом у Гида-7!', choices: [
       { id: 'befriend', label: 'Рассмеяться и угостить Пятака (+дружба)', scoreDelta: 15, rewardText: 'Пятак вернул кошелёк и показал тайный лаз у депо.', flag: 'pyatak_friend' },
       { id: 'catch',    label: 'Поймать за руку и забрать кошелёк', scoreDelta: 10, rewardText: 'Вы вернули свои крышки, Гид-7 одобрил бдительность.' },
@@ -708,7 +708,7 @@ export const ZAVTRA_ENDINGS: Record<ZavtraEndingId, ZavtraEndingDef> = {
   },
   free: {
     id: 'free',
-    title: 'Свободное «Завтра» (Завет Лучинского)',
+    title: 'Свободный «Прогресс» (Завет Лучинского)',
     subtitle: 'Последняя плёнка настоящего Лучинского звучит в полдень',
     docAlias: 'people',
     requirements: 'Восстановить плёнку Лучинского в квартире 58 (`luchinsky_tape`) и включить её у ленточки.',
@@ -764,7 +764,7 @@ export interface ZavtraQuestDef {
 }
 
 export const ZAVTRA_QUESTS: ZavtraQuestDef[] = [
-  { id: 'Z01', title: 'Z01. Входной билет', level: '10–14', summary: 'Добраться до Восточного плато и пройти Арку «Завтра», сохранив оружие.', flag: 'zavtra_entered', xp: 400,
+  { id: 'Z01', title: 'Z01. Входной билет', level: '10–14', summary: 'Добраться до Восточного плато и пройти Арку «Прогресс», сохранив оружие.', flag: 'zavtra_entered', xp: 400,
     branches: [
       { id: 'ticket', label: 'А. Купить билет (100 крышек / 25 жетонов)', outcomeFlagValue: true },
       { id: 'press',  label: 'Б. Подделать пропуск прессы (вход без досмотра)', outcomeFlagValue: true },
@@ -845,7 +845,7 @@ export const ZAVTRA_QUESTS: ZavtraQuestDef[] = [
     branches: [
       { id: 'restore', label: 'Восстановить последнюю плёнку Лучинского', outcomeFlagValue: true },
     ] },
-  { id: 'Z14', title: 'Z14. Торжественное открытие', level: '20–28', summary: 'Полдень в Шаре Шпиля, красная ленточка, Совет арендаторов и судьба всего «Завтра».', flag: 'opening_outcome', xp: 4000,
+  { id: 'Z14', title: 'Z14. Торжественное открытие', level: '20–28', summary: 'Полдень в Шаре Шпиля, красная ленточка, Совет арендаторов и судьба всего «Прогресса».', flag: 'opening_outcome', xp: 4000,
     branches: [
       { id: 'director',   label: '1. План Директора (или чистое «Солнце-1»)', outcomeFlagValue: 'director' },
       { id: 'free',       label: '2. Свободная Выставка (плёнка Лучинского)', outcomeFlagValue: 'free' },
@@ -859,14 +859,14 @@ export const ZAVTRA_QUESTS: ZavtraQuestDef[] = [
 // ——— 7. ПРЕДМЕТЫ И ИНТЕРАКТИВНЫЕ ТОЧКИ ВЫСТАВКИ (ZAVTRA_ITEMS, ZAVTRA_INTERACT) ———
 
 export const ZAVTRA_ITEMS: Record<string, ItemDef> = {
-  zavtra_chip:         { id: 'zavtra_chip',         name: 'Жетон Выставки «Завтра»',   cat: 'money',  w: 0,   price: 4,    desc: 'Латунный кругляш с чеканкой Шпиля. Валюта всех павильонов «Завтра» (1 жетон ≈ 4 крышки).' },
+  zavtra_chip:         { id: 'zavtra_chip',         name: 'Жетон Выставки «Прогресс»',   cat: 'money',  w: 0,   price: 4,    desc: 'Латунный кругляш с чеканкой Шпиля. Валюта всех павильонов «Прогресса» (1 жетон ≈ 4 крышки).' },
   cosmos_gold_chip:    { id: 'cosmos_gold_chip',    name: 'Золотая фишка «Космоса»',   cat: 'money',  w: 0.1, price: 2000, desc: 'VIP-фишка Синдиката «Сияние» из топливного бака ракеты (500 жетонов).' },
-  zavtra_ticket:       { id: 'zavtra_ticket',       name: 'Билет «Посетитель»',        cat: 'key',    w: 0,   price: 100,  desc: 'Суточный билет на Выставку «Завтра-2077» с латунным номерком камеры хранения.' },
+  zavtra_ticket:       { id: 'zavtra_ticket',       name: 'Билет «Посетитель»',        cat: 'key',    w: 0,   price: 100,  desc: 'Суточный билет на Выставку «Прогресс-2077» с латунным номерком камеры хранения.' },
   zavtra_vip_pass:     { id: 'zavtra_vip_pass',     name: '«Почётный посетитель»',     cat: 'key',    w: 0,   price: 2000, desc: 'Месячный пропуск без досмотра оружия, доступ в гостиницу Шпиля и «Орбиту».' },
   press_pass:          { id: 'press_pass',          name: 'Удостоверение «Правда Завтра»', cat: 'key', w: 0,  price: 150,  desc: 'Пропуск корреспондента: бесплатный вход без досмотра и доступ в Дирекцию Шпиля (2–10 эт.).' },
   gen_pass_1:          { id: 'gen_pass_1',          name: 'Генеральный пропуск №1',    cat: 'key',    w: 0,   price: 0,    desc: 'Личный пропуск А.С. Лучинского из сейфа квартиры 58. Открывает любую дверь Выставки.' },
   opening_scissors:    { id: 'opening_scissors',    name: 'Ножницы Открытия',          cat: 'weapon', w: 0.8, price: 1500, desc: 'Позолоченные ножницы с 60-го этажа Шпиля. Оружие «Торжественное» и трофей на базу.' },
-  luchinsky_tape_item: { id: 'luchinsky_tape_item', name: 'Плёнка «Последний сеанс Лучинского»', cat: 'key', w: 0, price: 0, desc: 'Восстановленная запись 23.10.2077. Ключ к исходу «Свободное Завтра» в Z14.' },
+  luchinsky_tape_item: { id: 'luchinsky_tape_item', name: 'Плёнка «Последний сеанс Лучинского»', cat: 'key', w: 0, price: 0, desc: 'Восстановленная запись 23.10.2077. Ключ к исходу «Свободный Прогресс» в Z14.' },
   core_947:            { id: 'core_947',            name: 'Ядро памяти «9:47»',        cat: 'key',    w: 0.5, price: 0,    desc: 'Повреждённый блок памяти «Распорядителя». Позволяет отключить Директора в Z14.' },
   orbita_ball:         { id: 'orbita_ball',         name: 'Шар рулетки «Орбита»',      cat: 'key',    w: 0.2, price: 800,  desc: 'Сплавной шар «Космоса» — с магнитным перстнем подталкивает рулетку на соседний сектор.' },
   guard_uniform:       { id: 'guard_uniform',       name: 'Мундир Гвардейца Шпиля',    cat: 'key',    w: 3.5, price: 1200, desc: 'Парадная броня с эполетами. Роботы Выставки принимают владельца за своего.' },
@@ -880,13 +880,13 @@ export const ZAVTRA_ITEMS: Record<string, ItemDef> = {
   exhibition_charter:  { id: 'exhibition_charter',  name: 'Устав Выставки 2077 (Правило 12)', cat: 'key', w: 0.2, price: 0, desc: '«Труд посетителей на Выставке не используется». Заставляет Старшину закрыть Цех.' },
   mech_bird:           { id: 'mech_bird',           name: 'Механическая птица Лучинского', cat: 'key', w: 0.4, price: 900,  desc: 'Заводная птица из квартиры 58 — поёт гимн «Утро».' },
   champagne_2077:      { id: 'champagne_2077',      name: 'Шампанское «Открытие 2077»', cat: 'aid',   w: 1.0, price: 500,  desc: 'Последняя бутылка Феликса с утра 23 октября 2077.', heal: 40, healTime: 4 },
-  zavtra_guidebook:    { id: 'zavtra_guidebook',    name: 'Путеводитель «Выставка Завтра — 2077»', cat: 'key', w: 0.1, price: 0, desc: 'Подарок Гида-7 с картой тайников Квартала Будущего.' },
+  zavtra_guidebook:    { id: 'zavtra_guidebook',    name: 'Путеводитель «Выставка «Прогресс-2077»»', cat: 'key', w: 0.1, price: 0, desc: 'Подарок Гида-7 с картой тайников Квартала Будущего.' },
   stone_face_tonic:    { id: 'stone_face_tonic',    name: 'Тоник «Каменное лицо»',     cat: 'aid',    w: 0.2, price: 180,  desc: 'На вечер прячет повадки игрока за столом «Секача».' },
 };
 
 /** Интерактивные точки перехода и Выставки на восточной кромке долины (866, 20) */
 export const ZAVTRA_INTERACT: Interactable[] = [
-  { id: 'zavtra_gate',    name: 'Арка «Завтра» · Врата Выставки (Восточное плато)', x: ZAVTRA.gate[0],        z: ZAVTRA.gate[1],        r: 4.5, hold: 0, stages: SURF_ST, place: true },
+  { id: 'zavtra_gate',    name: 'Арка «Прогресс» · Врата Выставки (Восточное плато)', x: ZAVTRA.gate[0],        z: ZAVTRA.gate[1],        r: 4.5, hold: 0, stages: SURF_ST, place: true },
   { id: 'zavtra_station', name: 'Станция монорельса «Выставка» и миссия Союза',     x: ZAVTRA.station[0],     z: ZAVTRA.station[1],     r: 3.5, hold: 0, stages: SURF_ST, place: true },
   { id: 'zavtra_sewer',   name: 'Люк старой канализации → Котлован (Сто первый)',   x: ZAVTRA.sewer[0],       z: ZAVTRA.sewer[1],       r: 3.0, hold: 1.0, stages: SURF_ST, place: true },
   { id: 'zavtra_guide7',  name: 'Справочное бюро · Робот Гид-7 (Экскурсия Z02)',    x: ZAVTRA.guideBooth[0],  z: ZAVTRA.guideBooth[1],  r: 3.0, hold: 0, stages: SURF_ST, place: true },
@@ -928,7 +928,7 @@ export const ZAVTRA_GATE_BOXES: Box[] = [
   { x: 1478.7, z: 389, w: 2.3, d: 62, h: 8, kind: 'prop' },
 ];
 
-/** Снимок состояния города «Завтра» и всех 4 казино для конкретного игрока (сервер → клиент) */
+/** Снимок состояния города «Прогресс» и всех 4 казино для конкретного игрока (сервер → клиент) */
 export interface MsgZavtraView {
   entered: boolean;
   entryMethod: string | null;

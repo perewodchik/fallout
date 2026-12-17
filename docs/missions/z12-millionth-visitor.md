@@ -1,6 +1,6 @@
 # Z12. Миллионный посетитель
 
-> Статус: **дизайн**. Этап [M6.5](../scope/m6-5-people-and-legends.md), линия «Завтра». Город — [«Завтра»](../locations/zavtra.md), персонажи — [zavtra-characters](../content/zavtra-characters.md).
+> Статус: **дизайн**. Этап [M6.5](../scope/m6-5-people-and-legends.md), линия «Прогресс». Город — [«Прогресс»](../locations/zavtra.md), персонажи — [zavtra-characters](../content/zavtra-characters.md).
 > Уровень 16–22. Механика: [счётчик посещаемости](../systems/legends-mechanics.md#32-счётчик-посещаемости).
 
 ## Кратко

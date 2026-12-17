@@ -1,6 +1,6 @@
 # Z07. Карнавальная ночь
 
-> Статус: **дизайн**. Этап [M6.5](../scope/m6-5-people-and-legends.md), линия «Завтра». Город — [«Завтра»](../locations/zavtra.md), персонажи — [zavtra-characters](../content/zavtra-characters.md).
+> Статус: **дизайн**. Этап [M6.5](../scope/m6-5-people-and-legends.md), линия «Прогресс». Город — [«Прогресс»](../locations/zavtra.md), персонажи — [zavtra-characters](../content/zavtra-characters.md).
 > Уровень 12–18. Механика: [афера по сценарию](../systems/legends-mechanics.md#27-афера-по-сценарию). Связь с линией [«Союз»](../locations/elevator.md).
 
 ## Кратко

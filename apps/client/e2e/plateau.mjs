@@ -1,4 +1,4 @@
-// E2E «Завтра» на плато (П18а): бот прыгает по видовым точкам города и снимает кадры; падает, если страница выдала ошибку.
+// E2E «Прогресс» на плато (П18а): бот прыгает по видовым точкам города и снимает кадры; падает, если страница выдала ошибку.
 // Сервер: NO_SAVE=1 GOD_MODE=1 DEBUG_CMDS=1 START_STAGE=hub npm run start.  CHANNEL=chrome GPU=1 node apps/client/e2e/plateau.mjs --shots shots
 import { player, MASHA, shot, finish, errors, pages } from './bots.mjs';
 const X0 = 2400, N = 0, S = Math.PI, E = -Math.PI / 2, Wt = Math.PI / 2;
@@ -18,4 +18,4 @@ try {
     console.log(`${name}: ${fps} к/с${errors.length > before ? ' — ОШИБКИ' : ''}`); await shot(a, `plateau-${name}`);
   }
 } catch (e) { errors.push(e.message); await shot(pages[0], 'plateau-fail'); }
-await finish('плато «Завтра»');
+await finish('плато «Прогресса»');

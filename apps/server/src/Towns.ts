@@ -330,7 +330,7 @@ export class Towns {
       else r.legends.union.on(p, { do: 'union_open', tab: tabMap[it.id] ?? 'r02' });
       return true;
     }
-    // П18–П23 (Город-казино «Завтра»)
+    // П18–П23 (Город-казино «Прогресс»)
     if (it.id.startsWith('zavtra_')) {
       r.legends.zavtra.sendView(p);
       p.client?.send('panel', { kind: 'zavtra', id: it.id });

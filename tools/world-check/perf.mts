@@ -9,7 +9,7 @@ const here = (p: string) => new URL(p, import.meta.url).pathname;
 const arg = (k: string) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : undefined; };
 const TOP = Number(arg('--top') ?? 25), FOG = 520;
 const SPOTS: [string, number, number][] = arg('--at') ? [['точка', ...arg('--at')!.split(',').map(Number)] as [string, number, number]]
-  : [['Солнечные Холмы', 461, 96], ['Сухой Ключ', 330, 554], ['Гора Мусора', 1330, 60], ['Врата «Завтра»', 1446, 350], ['Медногорск', 960, 40], ['Плато', 2400, 0]];
+  : [['Солнечные Холмы', 461, 96], ['Сухой Ключ', 330, 554], ['Гора Мусора', 1330, 60], ['Врата «Прогресса»', 1446, 350], ['Медногорск', 960, 40], ['Плато', 2400, 0]];
 
 // модели и текстуры отдаём с диска (в браузере их отдаёт vite): иначе в счёт не попадут дома, мебель и люди
 const PUB = here('../../apps/client/public');
