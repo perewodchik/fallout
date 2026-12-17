@@ -187,6 +187,7 @@ export class Net {
     this.room.onMessage('roster', (m: MsgRoster) => { this.roster = new Map(m.players.map(p => [p.id, p])); this.rosterVersion++; if (m.note) this.onNote(m.note); });
     this.room.onMessage('snap', (m: MsgSnap) => this.onSnap(m));
     this.room.onMessage('fx', (m: MsgFx) => { for (const f of m.fx) if (f.k === 'ride') { const v = f.by === this.id ? this.me : this.remotes.get(f.by)?.view; if (v) this.rides.set(f.by, { id: f.id, at: performance.now(), start: [v.x, v.y, v.z] }); }
+      for (const f of m.fx) if (f.k === 'warp' && f.id === this.id) this.onFirstSnap({ ...this.me, yaw: f.yaw });
       for (const f of m.fx) if (f.k === 'folk') this.folk.set(f.id, { mood: f.mood, from: performance.now(), until: performance.now() + f.t * 1000, x: f.x, z: f.z });
       for (const f of m.fx) this.fxListeners.forEach(l => l(f)); });
     this.room.onMessage('klod', (m: MsgKlod | null) => { this.klodState = m; });

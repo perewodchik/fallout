@@ -9,6 +9,7 @@ import { PORT, ROOM } from '@db/shared';
 import { WorldRoom } from './WorldRoom.ts';
 import { serveVoice } from './Voice.ts';
 import { serveBugs } from './Bugs.ts';
+import { serveAdmin } from './admin/Admin.ts';
 import { stopKlodVoice } from './KlodVoice.ts';
 
 const port = Number(process.env.PORT || PORT);
@@ -27,6 +28,7 @@ if (existsSync(dist)) app.use(express.static(dist));
 else app.get('/', (_req, res) => { res.type('text').send('Клиент не собран: выполните npm run build (или npm run dev для разработки).'); });
 /** Страница открыта на том же ПК, где сервер */
 const isHost = (req: { socket: { remoteAddress?: string } }) => { const ip = (req.socket.remoteAddress ?? '').replace(/^::ffff:/, ''); return ip === '::1' || ip.startsWith('127.') || ips.includes(ip); };
+serveAdmin(app, isHost);
 app.get('/api/info', (req, res) => { res.set('Access-Control-Allow-Origin', '*'); const hero = typeof req.query.hero === 'string' ? req.query.hero.slice(0, 64) : undefined; res.json({ urls: WorldRoom.urls, code: WorldRoom.code, ...WorldRoom.info(hero), host: isHost(req) }); });
 // «Начать заново»: только со страницы самой игры (чужой сайт в соседней вкладке сюда не достучится); мир сбрасывает лишь хозяин ПК, гость — своего жителя
 app.post('/api/restart', express.json({ type: () => true, limit: '2kb' }), async (req, res) => {
@@ -48,6 +50,7 @@ process.on('SIGINT', async () => { console.log('\n  Сохраняю и выкл
 
 console.log(`\n  DUST BUDDIES — сервер хоста запущен (код комнаты ${WorldRoom.code})`);
 console.log(`  На этом ПК:      http://localhost:${port}`);
+console.log(`  Админка (телепорт): http://localhost:${port}/admin`);
 for (const u of WorldRoom.urls) console.log(`  Для напарника:   ${u}`);
 if (process.env.LAG_MS) console.log(`  Тестовая задержка: ${process.env.LAG_MS} мс`);
 if (WorldRoom.urls[0] && !process.env.NO_QR) {

@@ -86,7 +86,7 @@ export type Fx =
   | { k: 'hurt'; id: string; dmg: number; from: number }
   | { k: 'atk'; eid: number }
   /** звякнула бутылка на Дереве жажды */ | { k: 'ding'; n: string }
-  | { k: 'down'; id: string } | { k: 'up'; id: string; by: string } | { k: 'respawn'; id: string }
+  | { k: 'down'; id: string } | { k: 'up'; id: string; by: string } | { k: 'respawn'; id: string } | /** Перенесла админка: взгляд ведёт клиент, поэтому куда смотреть — отдельно */ { k: 'warp'; id: string; yaw: number }
   | { k: 'xp'; amount: number; why: string } | { k: 'level'; id: string; level: number }
   /** перк: взят или сработал («Везунчик») */ | { k: 'perk'; id: string; text: string }
   | { k: 'kick'; by: string } | { k: 'bump'; by: string; id: string }   // bump — пинком достался напарник
