@@ -10,7 +10,8 @@
 // Остановить — Ctrl+C. Мак не засыпает, пока стенд работает (caffeinate). Подробности — README, раздел «Испытательный стенд».
 import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync, readdirSync, rmSync, statSync, mkdirSync, createWriteStream } from 'node:fs';
-import { join, basename, dirname, resolve } from 'node:path';
+import { join, basename, dirname } from 'node:path';
+import { createHash } from 'node:crypto';
 
 const BRANCH = process.env.STAND_BRANCH || 'claude/cloud-playtest';
 const REPORTS = process.env.STAND_REPORTS_BRANCH || 'playtest-reports';
@@ -51,7 +52,7 @@ let opened = false, lastBuildOk = true, startedAt = 0, commit = '';
 function headOf(dir) { return git(dir, 'rev-parse', 'HEAD').out; }
 function build() {
   const lock = join(stand, 'package-lock.json'), mark = join(stand, 'node_modules', '.stand-lock');
-  const lockNow = existsSync(lock) ? statSync(lock).mtimeMs + ':' + readFileSync(lock).length : '';
+  const lockNow = existsSync(lock) ? createHash('sha1').update(readFileSync(lock)).digest('hex') : '';   // по содержимому: npm сам переписывает файл
   if (!existsSync(join(stand, 'node_modules')) || (existsSync(mark) ? readFileSync(mark, 'utf8') : '') !== lockNow) {
     say('npm install (первый раз — несколько минут)…');
     if (!npm(stand, ['install', '--no-audit', '--no-fund'], join(reports, 'install.log'))) { say('npm install упал — см. install.log'); return false; }
@@ -62,16 +63,17 @@ function build() {
   say(ok ? 'сборка готова' : 'сборка упала — лог уйдёт в отчёт (build.log)');
   return ok;
 }
-function stopServer() { if (server) { try { server.kill('SIGINT'); } catch {} server = null; } }
-function startServer() {
-  stopServer(); serverLog?.end(); serverLog = createWriteStream(join(reports, 'server.log'), { flags: 'w' });
+function stopServer() { const s = server; server = null; if (!s || s.exitCode !== null) return Promise.resolve();
+  return new Promise(done => { const t = setTimeout(() => { try { s.kill('SIGKILL'); } catch {} done(); }, 6000); s.once('exit', () => { clearTimeout(t); done(); }); try { s.kill('SIGINT'); } catch { done(); } }); }
+async function startServer() {
+  await stopServer();   // порт освободится только после выхода старого сервера serverLog?.end(); serverLog = createWriteStream(join(reports, 'server.log'), { flags: 'w' });
   commit = headOf(stand).slice(0, 8); startedAt = Date.now();
-  server = spawn(process.execPath, [join(stand, 'node_modules', 'tsx', 'dist', 'cli.mjs'), 'src/index.ts'], {
+  const me = spawn(process.execPath, [join(stand, 'node_modules', 'tsx', 'dist', 'cli.mjs'), 'src/index.ts'], {
     cwd: join(stand, 'apps', 'server'),
     env: { ...process.env, PORT: String(PORT), DEBUG_CMDS: '1', GOD_MODE: '1', NO_SAVE: '1', NO_QR: '1', NO_KLOD: '1', START_STAGE, STAND_REPORTS: runsDir, STAND_COMMIT: commit, STAND_SCENARIOS: join(stand, 'stand', 'scenarios.json') },
   });
-  server.stdout.pipe(serverLog, { end: false }); server.stderr.pipe(serverLog, { end: false });
-  server.on('exit', (code) => { if (server && code !== null) say(`сервер стенда вышел с кодом ${code} — см. server.log`); });
+  server = me; me.stdout.pipe(serverLog, { end: false }); me.stderr.pipe(serverLog, { end: false });
+  me.on('exit', (code) => { if (server === me) { server = null; say(`сервер стенда упал (код ${code}) — см. server.log; перезапущу на следующем круге`); } });
   say(`сервер стенда: http://localhost:${PORT} (коммит ${commit})`);
 }
 const url = () => `http://localhost:${PORT}/?debug=1&stand=1&bot=${encodeURIComponent('Стенд')}&view=tp&fresh=1`;
@@ -118,7 +120,7 @@ async function cycle(first = false) {
     const want = git(home, 'rev-parse', `origin/${BRANCH}`).out, have = headOf(stand);
     const changed = want && want !== have;
     if (changed) { const ff = git(stand, 'merge-base', '--is-ancestor', have, want).ok; say(`новые изменения в ${BRANCH}: ${have.slice(0, 8)} → ${want.slice(0, 8)}${ff ? '' : ' (ветку переписали — беру новую)'}`); must(stand, 'checkout', '--quiet', '--detach', want); }
-    if (first || changed) { lastBuildOk = build(); if (lastBuildOk) { startServer(); if (!opened) setTimeout(openChrome, 4000); } }
+    if (first || changed || (lastBuildOk && !server)) { if (first || changed) lastBuildOk = build(); if (lastBuildOk) { await startServer(); if (!opened) setTimeout(openChrome, 4000); } }
     // страница молчит дольше 4 минут после запуска сервера — открыть заново (закрыли окно, Chrome упал)
     const hb = join(runsDir, 'heartbeat.txt'), last = existsSync(hb) ? Date.parse(readFileSync(hb, 'utf8')) : 0;
     if (server && opened && Date.now() - startedAt > 240000 && Date.now() - last > 240000) { say('страница стенда молчит — открываю заново'); openChrome(); startedAt = Date.now(); }
@@ -127,7 +129,7 @@ async function cycle(first = false) {
 }
 
 if (isMac) awake = spawn('caffeinate', ['-dimsu', '-w', String(process.pid)], { stdio: 'ignore' });   // Мак не засыпает, пока стенд работает
-function cleanup() { stopServer(); try { awake?.kill(); } catch {} }
+function cleanup() { if (server) try { server.kill('SIGINT'); } catch {} try { awake?.kill(); } catch {} }
 process.on('SIGINT', () => { say('выключаюсь'); cleanup(); process.exit(0); });
 process.on('SIGTERM', () => { cleanup(); process.exit(0); });
 
