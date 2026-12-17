@@ -71,9 +71,14 @@ if (!existsSync(reports)) {
   else { must(home, 'worktree', 'add', '--detach', reports, `origin/${BRANCH}`); must(reports, 'rm', '-rq', '.'); }
 }
 const runsDir = join(reports, 'runs'); mkdirSync(runsDir, { recursive: true });
+// перезапуск загрузчиком: окно стенда в Chrome уже открыто и само перезагрузится, когда сервер поднимется — второе не открываем
+const pageAlive = !!process.env.STAND_RESTART;
+// страница стенда сейчас в игре? — по выводу сервера: «[мир] вошёл Стенд» / «[мир] вышел Стенд»
+let pageIn = false;
+const pageOnline = () => pageIn;
 
 // ---------- сервер стенда ----------
-let opened = false, lastBuildOk = true, startedAt = 0, commit = '';
+let opened = pageAlive, lastBuildOk = true, startedAt = 0, commit = '';
 // копия стенда — его собственная: то, что в ней поменял npm (package-lock.json) или что-то ещё, откатываем.
 // Чужие правки (если вдруг правили руками) не теряются — сохраняются патчем во временную папку.
 function restoreOwn() {
@@ -106,12 +111,13 @@ function stopServer() { const s = server; server = null; if (!s || s.exitCode !=
   return new Promise(done => { const t = setTimeout(() => { try { s.kill('SIGKILL'); } catch {} done(); }, 6000); s.once('exit', () => { clearTimeout(t); done(); }); try { s.kill('SIGINT'); } catch { done(); } }); }
 async function startServer() {
   await stopServer();   // порт освободится только после выхода старого сервера
-  serverLog?.end(); serverLog = createWriteStream(join(reports, 'server.log'), { flags: 'w' });
+  serverLog?.end(); writeFileSync(join(reports, 'server.log'), ''); serverLog = createWriteStream(join(reports, 'server.log'), { flags: 'a' });   // дозапись: tail() может укоротить файл
   commit = headOf(stand).slice(0, 8); startedAt = Date.now();
   const me = spawn(NODE, [join(stand, 'node_modules', 'tsx', 'dist', 'cli.mjs'), 'src/index.ts'], {
     cwd: join(stand, 'apps', 'server'),
     env: { ...childEnv, PORT: String(PORT), DEBUG_CMDS: '1', GOD_MODE: '1', NO_SAVE: '1', NO_QR: '1', NO_KLOD: '1', START_STAGE, STAND_REPORTS: runsDir, STAND_COMMIT: commit, STAND_SCENARIOS: join(stand, 'stand', 'scenarios.json') },
   });
+  pageIn = false; me.stdout.on('data', (b) => { for (const m of String(b).matchAll(/\[мир\] (вошёл|вышел) Стенд/g)) if (server === me) pageIn = m[1] === 'вошёл'; });
   server = me; me.stdout.pipe(serverLog, { end: false }); me.stderr.pipe(serverLog, { end: false });
   me.on('exit', (code) => { if (server === me) { server = null; say(`сервер стенда упал (код ${code}) — см. server.log; перезапущу на следующем круге`); } });
   say(`сервер стенда: http://localhost:${PORT} (коммит ${commit})`);
@@ -160,11 +166,10 @@ async function cycle(first = false) {
     const want = git(home, 'rev-parse', `origin/${BRANCH}`).out, have = headOf(stand);
     const changed = want && want !== have;
     if (changed) { const ff = git(stand, 'merge-base', '--is-ancestor', have, want).ok; say(`новые изменения в ${BRANCH}: ${have.slice(0, 8)} → ${want.slice(0, 8)}${ff ? '' : ' (ветку переписали — беру новую)'}`); must(stand, 'checkout', '--quiet', '--detach', want); }
-    if (changed && !selfWarned && sha(join(stand, 'tools', 'stand.mjs')) !== selfSha) { selfWarned = true; say('сам скрипт стенда обновился — когда будет удобно, остановите стенд (Ctrl+C) и запустите заново'); }
+    if (changed && !selfWarned && !process.env.STAND_BOOT && sha(join(stand, 'tools', 'stand.mjs')) !== selfSha) { selfWarned = true; say('сам скрипт стенда обновился — когда будет удобно, остановите стенд (Ctrl+C) и запустите заново'); }
     if (first || changed || (lastBuildOk && !server)) { if (first || changed) lastBuildOk = build(); if (lastBuildOk) { await startServer(); if (!opened) setTimeout(openChrome, 4000); } }
-    // страница молчит дольше 4 минут после запуска сервера — открыть заново (закрыли окно, Chrome упал)
-    const hb = join(runsDir, 'heartbeat.txt'), last = existsSync(hb) ? Date.parse(readFileSync(hb, 'utf8')) : 0;
-    if (server && opened && Date.now() - startedAt > 240000 && Date.now() - last > 240000) { say('страница стенда молчит — открываю заново'); openChrome(); startedAt = Date.now(); }
+    // окна стенда нет в игре дольше полутора минут после запуска сервера (закрыли окно, Chrome упал) — открыть заново
+    if (server && Date.now() - startedAt > 90000 && !pageOnline()) { say(opened ? 'окна стенда нет в игре — открываю заново' : 'открываю игру в Chrome'); openChrome(); startedAt = Date.now(); }
     tail(join(reports, 'server.log')); pushReports();
   } finally { busy = false; }
 }
