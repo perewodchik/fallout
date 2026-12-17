@@ -30,7 +30,8 @@ function gable(b: Build, cx: number, half: number, z0: number, z1: number, eave:
 }
 function roofs(b: Build) {
   const { x0, x1, z0, z1, west, east } = SCHOOL;
-  gable(b, (x0 + west) / 2, (west - x0) / 2, z0, z1, CEIL, 1.7, 1); gable(b, (x1 + east) / 2, (x1 - east) / 2, z0, z1, CEIL, 1.7, 9); gable(b, 620, 7, z0, z1, CEIL + 1.5, 2.1, 17);
+  // крылья под пологой крышей: конёк ниже подоконника фонаря, иначе из зала в окна фонаря видно изнанку соседнего ската
+  gable(b, (x0 + west) / 2, (west - x0) / 2, z0, z1, CEIL, 0.26, 1); gable(b, (x1 + east) / 2, (x1 - east) / 2, z0, z1, CEIL, 0.26, 9); gable(b, 620, 7, z0, z1, CEIL + 1.5, 2.1, 17);
   for (const x of [west, east]) for (let z = z0 + 1; z < z1; z += 2) { b.box('cream', x, CEIL + 0.75, z, 0.3, 1.5, 0.5).box('concrete', x, CEIL + 0.14, z, 0.32, 0.28, 2).box('cream', x, CEIL + 1.4, z, 0.3, 0.2, 2); if (hash(z, x) > 0.3) b.box('glass', x, CEIL + 0.75, z + 1, 0.04, 1.1, 1.5); }   // фонарь над залом
   for (const z of [z0, z1]) b.box('cream', 620, CEIL + 0.75, z, 14, 1.5, 0.36);
   // потолок в кабинетах: плиты, местами выпали; в зале высоко и видно стропила
@@ -61,7 +62,7 @@ function yard(b: Build) {
 /** Мелочи, по которым видно, что здесь учились и жили */
 function extras(b: Build) {
   for (const [x, z, l, s] of [[613.6, 229.6, 2.4, 1], [626.4, 230, 2.6, -1]]) for (let i = 0; i < 4; i++) { const zz = z - l / 2 + (i + 0.5) * l / 4; b.box(i % 2 ? 'teal' : 'green', x, 0.95, zz, 0.46, 1.9, l / 4 - 0.03).box('dark', x + s * 0.235, 1.5, zz, 0.01, 0.2, 0.3).box('steel', x + s * 0.25, 1, zz + 0.2, 0.03, 0.12, 0.03); }   // шкафчики
-  for (const [x, z, X] of [[615, 244.75, 1], [613.28, 240, 0], [626.72, 239, 0], [626.72, 234.9, 0], [613.28, 236.1, 0]]) {   // стенгазеты и доски почёта
+  for (const [x, z, X] of [[615, 244.75, 1], [613.28, 238.3, 0], [626.72, 238.4, 0], [626.72, 236.4, 0], [613.28, 236.1, 0]]) {   // стенгазеты и доски почёта
     const s = X ? 0 : x < 620 ? 1 : -1; b.box('burlap', x, 1.7, z, X ? 1.8 : 0.04, 1, X ? 0.04 : 1.4); for (let i = 0; i < 6; i++) { const u = (i % 3 - 1) * 0.42, y = 1.92 - Math.floor(i / 3) * 0.44; b.box((['cream', 'yellow', 'white'] as Mat[])[i % 3], x + (X ? u : s * 0.03), y + hash(i, x) * 0.05, z + (X ? -0.03 : u), X ? 0.3 : 0.01, 0.36, X ? 0.01 : 0.28); }
   }
   for (const [x, z] of [[614.4, 217], [625.2, 221]]) b.cyl('wood', x, 0.4, z, 0.45, 0.06, undefined, 0.45, 18).cyl('wood', x, 0.2, z, 0.05, 0.4).sphere('leaf', x, 0.7, z, 0.22);
