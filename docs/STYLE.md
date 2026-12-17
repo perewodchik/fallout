@@ -78,6 +78,7 @@
 | `planks` | *weathered planks* | сереет сверху |
 | `corrugated` | *rusty corrugated iron* | ржавчина гуще внизу |
 | `sheetSteel` | *metal plate* + `steel` | ржавые потёки от крепежа |
+| `steelRound` | гладкий лист цвета `steel` | рифлёный лист только на плоском: трубы, кольца, шары, бидоны в Build сами переходят на гладкий (рифление на цилиндре читается как мятый мешок) |
 | `paintedMetal` | *painted metal shutter* + эмаль | облезает по рёбрам |
 | `rustMetal` | *rusty metal 02* | — |
 | `road` | *road damaged* | песок у обочин |
