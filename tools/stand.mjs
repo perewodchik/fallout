@@ -66,7 +66,8 @@ function build() {
 function stopServer() { const s = server; server = null; if (!s || s.exitCode !== null) return Promise.resolve();
   return new Promise(done => { const t = setTimeout(() => { try { s.kill('SIGKILL'); } catch {} done(); }, 6000); s.once('exit', () => { clearTimeout(t); done(); }); try { s.kill('SIGINT'); } catch { done(); } }); }
 async function startServer() {
-  await stopServer();   // порт освободится только после выхода старого сервера serverLog?.end(); serverLog = createWriteStream(join(reports, 'server.log'), { flags: 'w' });
+  await stopServer();   // порт освободится только после выхода старого сервера
+  serverLog?.end(); serverLog = createWriteStream(join(reports, 'server.log'), { flags: 'w' });
   commit = headOf(stand).slice(0, 8); startedAt = Date.now();
   const me = spawn(process.execPath, [join(stand, 'node_modules', 'tsx', 'dist', 'cli.mjs'), 'src/index.ts'], {
     cwd: join(stand, 'apps', 'server'),
