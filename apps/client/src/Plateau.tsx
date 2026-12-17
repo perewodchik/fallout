@@ -10,9 +10,10 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Kit, Built, MT, rnd, W, noRay, type MK } from './PlateauKit';
 import { PlateauLife } from './PlateauLife';
+import { SlumStreet, makeMesas, wastelandLook } from './SlumStreet';
 import {
   PLATEAU, PLATEAU_X0, PLATEAU_BOXES, SLUM_SHACKS, PROSPECT_LAMPS, PROSPECT_BEDS, PROSPECT_BENCHES, ALLEY_LAMPS, ALLEY_PLANTS, SLUM_LAMPS, FIRE_BARRELS, CARAVANS, TOLK_STALLS, RAIL_PILLARS, FUTURE_HOUSES, CROWD_LOOPS, ZAVTRA,
-  inPlateau, isBetween, randomLook, wallPylons, type Look,
+  inPlateau, isBetween, wallPylons, type Look,
 } from '@db/shared';
 import { net } from './net';
 import { Inst, Sign, type P as InstP } from './Surface';
@@ -44,10 +45,8 @@ function makeGround(k: Kit) {
   const drop = 90, ring: [number, number, number, number][] = [[E.x0 - 6, E.z0 - 6, E.x1 + 6, E.z0], [E.x0 - 6, E.z1, E.x1 + 6, E.z1 + 6], [E.x0 - 6, E.z0, E.x0, E.z1], [E.x1, E.z0, E.x1 + 6, E.z1]];
   for (const [x0, z0, x1, z1] of ring) k.box('rock', W((x0 + x1) / 2), -drop / 2 + 0.6, (z0 + z1) / 2, x1 - x0, drop, z1 - z0, 0, 12);
   k.ground('sand', W(E.x0 - 1400), E.z0 - 1400, W(E.x1 + 1400), E.z1 + 1400, -drop);
-  // скальные останцы-мезы в низине (силуэты на горизонте)
-  const r = rnd(77); for (let i = 0; i < 18; i++) { const a = r() * Math.PI * 2, d = 700 + r() * 500, w = 60 + r() * 120, h = 40 + r() * 70; k.box('rock', W(Math.cos(a) * d), -drop + h / 2, 100 + Math.sin(a) * d, w, h, w * (0.6 + r() * 0.6), r() * 3, 14); }
-  // Серпантин: дорога с отбойником уходит за край на западе
-  k.box('dirt', W(E.x0 - 18), -1.5, 290, 36, 3, 14, 0, 4); for (const s of [-1, 1]) k.box('steel', W(E.x0 - 18), 0.4, 290 + s * 7, 36, 0.8, 0.3);
+  // скальные останцы-мезы в низине (силуэты на горизонте); Серпантин петлями по отрогу — SlumStreet.tsx
+  makeMesas(k, drop);
 }
 
 function makeWall(k: Kit) {
@@ -266,7 +265,6 @@ function Signs() {
       <Sign text="СТО ГРАММ" sub="бар · слухи · сто грамм и огурец" pos={[W(P.bar.x), P.bar.h + 0.8, P.bar.z - P.bar.d / 2 - 0.6]} rot={Math.PI} w={7} color="#ffb347" bg="#1a0f06" />
       <Sign text="ТОЛКУЧКА" sub="меняем всё на всё" pos={[W(P.tolkuchka.x), 4.2, P.tolkuchka.z - 26]} rot={Math.PI} w={8} color="#ffb347" bg="#1a0f06" />
       <Sign text="ЯМА" sub="бои по пятницам" pos={[W(P.yama.x - P.yama.s / 2 - 1), 3.4, P.yama.z]} rot={-Math.PI / 2} w={5} color="#ff6a4a" bg="#1a0806" />
-      <Sign text="СТО ПЕРВЫЙ КИЛОМЕТР" sub="до Выставки — рукой подать" pos={[W(-326), 4, 280]} rot={Math.PI / 2} w={9} color="#ffb347" bg="#1a0f06" />
     </>
   );
 }
@@ -323,7 +321,7 @@ function Crowd() {
   });
   return <primitive object={im} />;
 }
-const LOOKS: Look[] = Array.from({ length: SLOTS }, (_, i) => ({ ...randomLook(), num: '', dirt: 0.1 + (i % 4) * 0.15 }));
+const LOOKS: Look[] = Array.from({ length: SLOTS }, (_, i) => wastelandLook(i + 2));   // не комбинезоны Убежища: одежда пустоши
 const EXTRA = { bracelet: false, weapon: false };
 /** Один из ближних прохожих — настоящий персонаж; кого он изображает, решает Crowd */
 function Passer({ slot }: { slot: number }) {
@@ -378,7 +376,7 @@ function Props() {
   for (const x of SLUM_LAMPS) lamps.push([W(x), P.road.z + 9.5, 0]);
   for (let a = 0; a < Math.PI * 2; a += 0.35) tyres.push([W(P.yama.x + Math.cos(a) * (P.yama.s / 2 - 1.2)), P.yama.z + Math.sin(a) * (P.yama.s / 2 - 1.2), a]);
   for (const [x, z] of TOLK_STALLS) { crates.push([W(x - 1.5), z + 2.1, r() * 3]); if (r() < 0.6) crates.push([W(x + 1.6), z + 2.2, r() * 3]); }
-  for (let i = 0; i < 8; i++) barriers.push([W(-338 + i * 2.4), 296, 0]);
+  for (let i = 0; i < 7; i++) barriers.push([W(-334 + i * 2.4), 296.6, 0]);
   for (const [x, s] of PROSPECT_BENCHES) benches.push([W(x), s * Pr.beds, s < 0 ? 0 : Math.PI]);
   for (const z of ALLEY_PLANTS) plants.push([W(-11), z, 0, 1.6], [W(11), z, 0, 1.6]);
   return <>
@@ -404,7 +402,7 @@ export function Plateau() {
   return (
     <group ref={g} name="plateau">
       <Built make={ground} /><Built make={wall} /><Built make={pros} /><Built make={pav} /><Built make={slum} />
-      <Movers /><Signs /><Colliders /><Crowd /><Robots /><Props /><Lights /><PlateauLife />
+      <Movers /><Signs /><Colliders /><Crowd /><Robots /><Props /><Lights /><PlateauLife /><SlumStreet />
       {Array.from({ length: SLOTS }, (_, i) => <Passer key={i} slot={i} />)}
     </group>
   );

@@ -154,6 +154,43 @@ export const LAUNDRY: [number, number, number][] = [];   // x0, x1, z — вер
     if (r() < 0.4) LAUNDRY.push([x - w / 2 + 1, x + w / 2 - 1, z + d / 2 + 1.4]);
   }
 }
+/** Улица Сто первого, северная сторона: дома в 2–4 этажа фасадом на дорогу, между стеной Выставки и жаровнями (#040).
+ *  Первый этаж — лавка с вывеской, выше живут. Площадь перед Аркой (|x| < 64) остаётся пустой. */
+export const SLUM_FRONT_Z = P.road.z - P.road.w / 2 - 3;   // 271 — линия фасадов: перед ней жаровни и бочки, за ней дворы до стены
+/** Лавки первых этажей: вывеска, подпись, цвет букв; red — красный фонарь у двери, horseshoe — неоновая подкова */
+export const SLUM_SHOPS: { name: string; sub: string; color: string; red?: boolean; horseshoe?: boolean }[] = [
+  { name: 'ПОСЛЕДНИЙ ПРИВАЛ', sub: 'гостиница · койка 5 крышек', color: '#ffb347' },
+  { name: 'ПАТРОНЫ · ПОЧИНКА', sub: 'отдал вечером — к утру стреляет', color: '#ffd890' },
+  { name: 'ВОДА', sub: 'честный литр · фильтр меняли в среду', color: '#4fe0d0' },
+  { name: 'РЮМОЧНАЯ «ОБОЧИНА»', sub: 'наливаем с семи утра', color: '#ffb347' },
+  { name: 'ЛОМБАРД', sub: 'берём всё, кроме совести', color: '#ffd890' },
+  { name: 'КАЗИНО «ПОДКОВА»', sub: 'кости · очко · «однорукий бандит»', color: '#ffb000', horseshoe: true },
+  { name: 'НОМЕРА «УЮТ»', sub: 'на час и на ночь · без вопросов', color: '#ff5a3c', red: true },
+  { name: 'ПАРИКМАХЕРСКАЯ', sub: 'стрижка, бритьё, зубы не рвём', color: '#d9ccae' },
+  { name: 'КОНСЕРВЫ', sub: 'банка без этикетки — сюрприз', color: '#ffd890' },
+  { name: 'РАДИОДЕТАЛИ', sub: 'лампы · провод · аккумуляторы', color: '#4fe0d0' },
+  { name: 'АПТЕКА №101', sub: 'бинт, йод, антирад', color: '#7cff4f' },
+  { name: 'ВИДЕОСАЛОН', sub: 'сегодня: «Завтра — это мы» (опять)', color: '#ff5a3c' },
+  { name: 'ТАТУИРОВКИ', sub: 'набьём что угодно, сведём за двойную', color: '#d9ccae' },
+  { name: 'ШИНОМОНТАЖ', sub: 'резина с Серпантина', color: '#ffb347' },
+];
+/** Дома: x, z — центр; ширина, глубина, этажей, лавка (индекс SLUM_SHOPS или -1 — жильё, витрина заколочена) */
+export const SLUM_FRONT: [number, number, number, number, number, number][] = (() => {
+  const r = rng(4040), out: [number, number, number, number, number, number][] = []; let shop = 0;
+  for (let x = -312; x < 300;) {
+    const w = 12 + Math.round(r() * 8), gap = 3 + Math.round(r() * 3), d = 9 + Math.round(r() * 4), f = r() < 0.2 ? 2 : r() < 0.6 ? 3 : 4;
+    if (x + w > -64 && x < 64) { x = 66; continue; }
+    if (x + w > 300) break;
+    out.push([x + w / 2, SLUM_FRONT_Z - d / 2, w, d, f, shop < SLUM_SHOPS.length && r() < 0.8 ? shop++ : -1]);
+    x += w + gap;
+  }
+  return out;
+})();
+/** Этаж: первый (лавка) выше остальных */
+export const slumFrontH = (floors: number) => 3.8 + (floors - 1) * 3.1;
+/** Дворы за домами: кучи хлама (x, z, радиус, высота) и остовы машин (x, z, поворот) */
+export const SLUM_HEAPS: [number, number, number, number][] = [[-280, 246, 5, 2.6], [-150, 241, 6, 3.2], [-96, 249, 4, 2], [104, 244, 5.5, 2.8], [196, 248, 4.5, 2.4], [268, 242, 5, 3]];
+export const SLUM_WRECKS: [number, number, number][] = [[-232, 250, 0.15], [-188, 238, 1.65], [146, 240, 3.0], [232, 252, -0.12], [-300, 296, 1.5]];
 /** Голос Директора по громкоговорителю: правила Выставки каждый час, с шутками */
 export const DIRECTOR_HOURLY = [
   'Говорит Дирекция! Правило номер один: оружие — в камеру хранения. Кто пронёс пистолет — я его не вижу. Пока.',
@@ -251,6 +288,11 @@ export const PLATEAU_BOXES: Box[] = (() => {
   box(P.pipe[0], P.pipe[1], 5, 7, 'pipe', 3.2);
   pav(P.clinic); pav(P.chapel); pav(P.gvozd);
   for (const [x, z, w, d, h] of SLUM_SHACKS) box(x, z, w, d, 'shack', h);
+  // дома вдоль улицы, кучи хлама и остовы во дворах
+  for (const s of [-1, 1]) box(E.x0 + 2.5, 289 + s * 6.6, 0.6, 0.6, 'pillar', 6.4);   // ворота Серпантина
+  for (const [x, z, w, d, f] of SLUM_FRONT) box(x, z, w, d, 'pavilion', slumFrontH(f) + 0.6);
+  for (const [x, z, rad, h] of SLUM_HEAPS) box(x, z, rad * 2, rad * 2, 'pile', h);   // куча сложена стенкой (SlumStreet.tsx)
+  for (const [x, z, a] of SLUM_WRECKS) { const c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)); box(x, z, 2 * c + 4.6 * s, 4.6 * c + 2 * s, 'wreck', 1.5); }
   // пилоны стены: те же, что рисует Plateau.tsx (makeWall), — выступают из стены на полметра
   for (const w of out.filter(b => b.kind === 'wall')) for (const p of wallPylons(w)) out.push({ ...p, kind: 'frame' });
   return out;
@@ -268,7 +310,7 @@ export const PLATEAU_INTERACT: Interactable[] = [
   I('zp_sewer_in', 'Спуститься в канализацию → Котлован', P.surfSewer, 1.8, 1.2, at(...P.arriveSewer)),
   I('zp_rail_up', 'Монорельс «Стрела» → станция «Выставка»', P.surfRail, 2.2, 0, at(...P.arriveRail)),
   // плато → долина
-  I('zp_down', 'Серпантин вниз, в долину', at(-328, 290), 2.4, 0, P.surfSerp),
+  I('zp_down', 'Серпантин вниз, в долину', at(-328, 290), 3.6, 0, P.surfSerp),
   I('zp_sewer_out', 'Труба коллектора → канализация, в долину', at(P.pipe[0] - 4.2, P.pipe[1]), 1.8, 1.2, P.surfSewer),
   I('zp_rail_down', 'Монорельс «Стрела» → в долину', at(-246, 306), 2.2, 0, P.surfRail),
   // Арка
