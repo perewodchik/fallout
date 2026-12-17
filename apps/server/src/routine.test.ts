@@ -98,3 +98,15 @@ test('Жезл: выписывает квитанцию за проезд на �
   run(r, 0.4);
   assert.equal(a.inv.prewar_fine, 1, 'на красный Жезл выписал квитанцию');
 });
+
+test('часы скачком (time 15 с утра) не включают пропущенную полуденную сирену: гуль сразу идёт на игрока', () => {
+  const { r, join } = mkRoom();
+  const a = join('A');
+  a.s = { ...a.s, x: 460, z: 95 };
+  r.setWorldTime(10 * 60); run(r, 0.5);
+  r.setWorldTime(15 * 60); run(r, 0.5);
+  assert.equal(r.routine.sirenT, 0, 'сирена не должна выть после перевода часов');
+  const g = r.spawnAt(ENEMIES.ghoul, 469, 95);
+  run(r, 3);
+  assert.ok(Math.hypot(g.x - a.s.x, g.z - a.s.z) < 3, `гуль подошёл (${Math.hypot(g.x - a.s.x, g.z - a.s.z).toFixed(1)} м)`);
+});

@@ -90,7 +90,7 @@ export class Mission {
   restore(w: { stage: number; flags: Record<string, boolean>; hvat: string; wipe: number; done: boolean; jobs?: JobState[]; suits?: PowerSuit[]; base?: BaseSave; time?: number; day?: number; respawnAt?: string; askedQ?: number[]; legends?: LegendsSave; vaults?: any }) {
     this.room.enemies = [];
     this.flags = { ...w.flags }; this.wipe = w.wipe | 0;
-    if (typeof w.time === 'number' && Number.isFinite(w.time)) this.room.worldTime = ((w.time % 1440) + 1440) % 1440;
+    if (typeof w.time === 'number' && Number.isFinite(w.time)) { this.room.worldTime = ((w.time % 1440) + 1440) % 1440; this.room.routine?.clockJumped(); }
     if (typeof w.day === 'number' && w.day >= 1) this.room.worldDay = Math.floor(w.day);
     if (typeof w.respawnAt === 'string') this.room.camp.respawnAt = w.respawnAt;
     if (Array.isArray(w.askedQ)) this.room.camp.askedQ = w.askedQ.filter(Number.isInteger);

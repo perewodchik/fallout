@@ -404,7 +404,7 @@ export class WorldRoom extends Room {
   clockMsg(): MsgClock { return { t: Math.round(this.worldTime * 10) / 10, day: this.worldDay, rate: this.players.size > 0 ? this.clockBaseRate * this.clockBoost : 0 }; }
   sendClock() { this.broadcast('clock', this.clockMsg()); }
   setWorldTime(mins: number, day?: number) {
-    this.worldTime = wrapTime(mins);
+    this.worldTime = wrapTime(mins); this.routine?.clockJumped();
     if (day !== undefined && day >= 1) this.worldDay = Math.floor(day);
     this.sendClock();
   }
