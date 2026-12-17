@@ -1,32 +1,29 @@
 # Проверка мира
 
-Собрано 2026-12-17 14:58 UTC за 21 с. Деталей сцены: 17354, срезов стен: 144331, коробок столкновений: 5882, доступно ногами: 6.82 км².
+Собрано 2026-12-17 14:59 UTC за 20 с. Деталей сцены: 17408, срезов стен: 144990, коробок столкновений: 5997, доступно ногами: 6.82 км².
 Координаты `x z` — для консоли отладки (`?debug=1`, F8, `tp x z`). Сортировка — по величине беды.
 
 | Проверка | Найдено |
 |---|---|
-| Видно, но проходишь насквозь | 548 |
-| Невидимая стена | 60 |
-| Висит в воздухе | 171 |
-| Мерцание | 33 |
+| Видно, но проходишь насквозь | 536 |
+| Невидимая стена | 74 |
+| Висит в воздухе | 170 |
+| Мерцание | 34 |
 | Точка E, к которой негде встать | 0 |
-| Точка E в кармане без выхода | 13 |
+| Точка E в кармане без выхода | 15 |
 | Житель внутри стены | 2 |
 | Метка задания, у которой негде встать | 0 |
 
 ## Видно, но проходишь насквозь: стенки сеток на высоте пояса, у которых нет коробки столкновений ближе 0.3 м
 
-Всего 548, показаны первые 40.
+Всего 536, показаны первые 40.
 
 | x z | y | размер | где | что |
 |---|---|---|---|---|
 | `2378.6 1054.8` | 0.0 | 271.7×377.4 |  | 1147.8 м стенок без столкновения, 1 дет.; крупнейшая: Buffer #9a7f62 в plateau |
 | `2702.0 -225.0` | 0.0 | 604.0×464.0 |  | 426.4 м стенок без столкновения, 2 дет.; крупнейшая: Buffer #e8dfc8 в plateau |
-| `848.2 37.1` | 4.3 | 93.3×2.8 | у «Посёлок «Изделие»» | 170.4 м стенок без столкновения, 1 дет.; крупнейшая: Box #8a867e в level/surface/places/mednogorsk-world |
 | `2427.8 -12.2` | 0.0 | 428.0×27.4 |  | 131.9 м стенок без столкновения, 4 дет.; крупнейшая: Buffer #6fc3e0 в plateau |
 | `1502.0 341.8` | 0.0 | 21.4×36.9 | у «Врата города «Завтра»» | 125.2 м стенок без столкновения, 1 дет.; крупнейшая: Torus #38bdf8 в level/surface/places/zavtra-eastern-plateau |
-| `996.5 38.4` | 4.2 | 126.7×4.1 | у «Застава Хмыря» | 111.1 м стенок без столкновения, 2 дет.; крупнейшая: Box #8a867e в level/surface/places/mednogorsk-world |
-| `800.1 35.1` | 3.6 | 76.8×8.9 | у «Посёлок «Изделие»» | 105.4 м стенок без столкновения, 2 дет.; крупнейшая: Box #8a867e в level/surface/places/mednogorsk-world |
 | `3096.0 -5.5` | 0.0 | 92.0×91.0 | сон 163 | 103.4 м стенок без столкновения, 2 дет.; крупнейшая: Plane  в level/dream163 |
 | `3060.3 44.0` | 0.0 | 92.0×0.0 | сон 163 | 92.0 м стенок без столкновения, 1 дет.; крупнейшая: Plane  в level/dream163 |
 | `3004.0 -11.7` | 0.0 | 0.0×91.0 | сон 163 | 91.0 м стенок без столкновения, 1 дет.; крупнейшая: Plane  в level/dream163 |
@@ -40,7 +37,6 @@
 | `2286.3 -57.5` | 0.0 | 113.6×137.2 |  | 57.2 м стенок без столкновения, 1 дет.; крупнейшая: Buffer #38e8ff в plateau |
 | `736.6 838.7` | 0.0 | 17.5×10.6 |  | 55.6 м стенок без столкновения, 5 дет.; крупнейшая: Buffer #ffffff в level/surface |
 | `1445.3 335.8` | 0.0 | 3.7×22.1 | Врата города «Завтра» | 52.9 м стенок без столкновения, 3 дет.; крупнейшая: Box #c8bfa8 в level/surface/places/zavtra-eastern-plateau |
-| `1090.5 41.9` | 3.8 | 33.3×2.9 | у «Застава Хмыря» | 43.2 м стенок без столкновения, 3 дет.; крупнейшая: Box #8a867e в level/surface/places/mednogorsk-world |
 | `0.3 -0.4` | 0.0 | 7.2×1.1 |  | 41.2 м стенок без столкновения, 3 дет.; крупнейшая: Buffer #ffffff в level |
 | `482.4 397.6` | 0.0 | 28.8×21.1 | Форт «Арсенал-9» | 40.4 м стенок без столкновения, 4 дет.; крупнейшая: Buffer #8d9499 в level/surface/places |
 | `524.5 362.0` | 0.0 | 77.5×81.5 | Форт «Арсенал-9» | 39.5 м стенок без столкновения, 4 дет.; крупнейшая: Buffer #8d9499 в level/surface/places |
@@ -55,15 +51,19 @@
 | `798.0 152.6` | 0.0 | 11.1×2.8 | Колхоз «Заря» | 21.7 м стенок без столкновения, 1 дет.; крупнейшая: Buffer #ffffff в level/surface/places |
 | `899.6 136.8` | 3.2 | 6.0×18.0 | у «Колхоз «Заря»» | 21.3 м стенок без столкновения, 1 дет.; крупнейшая: Buffer #ffffff в level/surface |
 | `343.9 18.0` | 0.0 | 31.5×33.3 | Колесо | 21.0 м стенок без столкновения, 2 дет.; крупнейшая: Buffer #a39a90 в level/surface/places/points |
-| `744.5 31.0` | 0.0 | 547.0×462.7 | у «Посёлок «Изделие»» | 20.0 м стенок без столкновения, 4 дет.; крупнейшая: Buffer #23282c в level/surface/places/points |
 | `2421.6 25.5` | 0.0 | 44.9×3.0 |  | 19.0 м стенок без столкновения, 3 дет.; крупнейшая: Buffer #1d2430 в plateau |
-| `493.1 -86.3` | 0.0 | 0.4×4.6 |  | 18.4 м стенок без столкновения, 3 дет.; крупнейшая: Box #7a634c в level/surface/places/homes-interiors-3d/homes-partitions |
-| `1364.4 82.8` | 0.0 | 4.4×7.5 | Гора Мусора | 16.6 м стенок без столкновения, 5 дет.; крупнейшая: Box #ffffff в level/surface/places/homes-interiors-3d/homes-partitions |
+| `493.1 -81.7` | 0.0 | 0.7×5.4 |  | 18.8 м стенок без столкновения, 4 дет.; крупнейшая: Box #7a634c в level/surface/places/homes-interiors-3d/homes-partitions |
 | `733.0 -27.9` | 0.0 | 6.2×2.2 | Посёлок «Изделие» | 16.3 м стенок без столкновения, 2 дет.; крупнейшая: Box #6b6a56 в level/surface/places/lucky-show-world |
+| `735.0 345.5` | 0.0 | 2.4×1.6 | у «Пост № 3 «Элеватор»» | 16.0 м стенок без столкновения, 2 дет.; крупнейшая: Buffer #ffffff в level/surface/places/union-yard |
+| `2625.2 -82.9` | 0.0 | 10.5×5.7 |  | 14.3 м стенок без столкновения, 1 дет.; крупнейшая: Buffer #a7b0bb в plateau |
+| `5.9 -23.8` | 0.0 | 12.1×11.8 |  | 14.2 м стенок без столкновения, 2 дет.; крупнейшая: Buffer #ffffff в level |
+| `1364.1 83.0` | 0.0 | 4.4×7.2 | Гора Мусора | 14.2 м стенок без столкновения, 5 дет.; крупнейшая: Box #ffffff в level/surface/places/homes-interiors-3d/homes-partitions |
+| `1666.7 -3.1` | 0.0 | 157.5×12.0 | убежища | 14.1 м стенок без столкновения, 1 дет.; крупнейшая: Buffer #ffffff в level/vault156 |
+| `753.4 -46.3` | 0.0 | 4.9×6.3 | Посёлок «Изделие» | 13.8 м стенок без столкновения, 4 дет.; крупнейшая: Box #7a634c в level/surface/places/homes-interiors-3d/homes-partitions |
 
 ## Невидимая стена: коробка столкновений, по краю которой ничего не нарисовано
 
-Всего 60, показаны первые 40.
+Всего 74, показаны первые 40.
 
 | x z | y | размер | где | что |
 |---|---|---|---|---|
@@ -75,10 +75,8 @@
 | `490.0 107.1` | 7.3 | 13.0×0.5×1.0 | Солнечные Холмы | коробка «prop»; по краю видно 26% |
 | `1053.9 656.3` | 2.7 | 2.4×1.8×2.4 |  | коробка «prop»; по краю видно 0% |
 | `1044.8 657.7` | 2.8 | 2.4×1.8×2.4 |  | коробка «prop»; по краю видно 0% |
-| `1247.0 568.9` | 4.9 | 1.7×1.4×1.7 | у «Хутор Пасечника» | коробка «prop»; по краю видно 0% |
-| `1246.7 570.2` | 4.8 | 1.7×1.4×1.7 | у «Хутор Пасечника» | коробка «prop»; по краю видно 0% |
-| `1247.3 567.6` | 4.9 | 1.7×1.4×1.7 | у «Хутор Пасечника» | коробка «prop»; по краю видно 0% |
-| `386.7 76.4` | 4.6 | 1.8×1.0×1.8 | у «Солнечные Холмы» | коробка «prop»; по краю видно 0% |
+| `335.0 -3.0` | 0.0 | 1.9×0.8×3.0 | Колесо | коробка «prop»; по краю видно 0% |
+| `1087.6 834.0` | 2.4 | 1.8×1.0×1.8 |  | коробка «prop»; по краю видно 0% |
 | `2389.0 182.0` | 0.0 | 1.0×1.1×1.0 |  | коробка «barrel»; по краю видно 0% |
 | `2411.0 182.0` | 0.0 | 1.0×1.1×1.0 |  | коробка «barrel»; по краю видно 0% |
 | `2389.0 218.0` | 0.0 | 1.0×1.1×1.0 |  | коробка «barrel»; по краю видно 0% |
@@ -99,18 +97,20 @@
 | `2652.0 291.5` | 0.0 | 0.4×5.0×0.4 |  | коробка «pillar»; по краю видно 0% |
 | `2698.0 291.5` | 0.0 | 0.4×5.0×0.4 |  | коробка «pillar»; по краю видно 0% |
 | `1049.8 659.9` | 2.9 | 1.0×0.8×1.0 |  | коробка «prop»; по краю видно 0% |
+| `334.0 4.0` | 0.0 | 0.8×0.9×0.8 | Колесо | коробка «prop»; по краю видно 0% |
 | `487.2 112.0` | 6.1 | 0.9×0.8×0.9 | Солнечные Холмы | коробка «prop»; по краю видно 0% |
+| `340.0 -14.0` | 0.0 | 0.7×0.9×0.7 | Колесо | коробка «prop»; по краю видно 0% |
+| `1070.1 629.9` | 4.1 | 0.9×0.7×0.9 |  | коробка «prop»; по краю видно 0% |
 | `2620.0 58.0` | 0.0 | 0.3×5.0×0.3 |  | коробка «pillar»; по краю видно 0% |
 | `2634.0 58.0` | 0.0 | 0.3×5.0×0.3 |  | коробка «pillar»; по краю видно 0% |
 | `2648.0 58.0` | 0.0 | 0.3×5.0×0.3 |  | коробка «pillar»; по краю видно 0% |
+| `315.0 -13.0` | 0.0 | 0.6×0.9×0.6 | Колесо | коробка «prop»; по краю видно 0% |
 | `506.9 -70.8` | 0.0 | 0.6×0.9×0.6 |  | коробка «barrel»; по краю видно 0% |
 | `2219.2 290.7` | 0.0 | 0.6×0.9×0.6 |  | коробка «barrel»; по краю видно 0% |
-| `2534.3 290.9` | 0.0 | 0.6×0.9×0.6 |  | коробка «barrel»; по краю видно 0% |
-| `2178.5 291.3` | 0.0 | 0.6×0.9×0.6 |  | коробка «barrel»; по краю видно 0% |
 
 ## Висит в воздухе: связная группа деталей, ни одна из которых не касается земли или опоры
 
-Всего 171, показаны первые 40.
+Всего 170, показаны первые 40.
 
 | x z | y | размер | где | что |
 |---|---|---|---|---|
@@ -157,17 +157,15 @@
 
 ## Мерцание: две разные по цвету грани в одной плоскости (z-fighting)
 
-Всего 33.
+Всего 34.
 
 | x z | y | размер | где | что |
 |---|---|---|---|---|
 | `1446.0 341.5` | 0.0 | 1.4×3.0 | Врата города «Завтра» | Y=-0.000: Box #c8bfa8 в level/surface/places/zavtra-eastern-plateau и Box #1b2638 в level/surface/places/zavtra-eastern-plateau |
 | `716.6 -33.1` | -0.0 | 2.2×0.7 | Посёлок «Изделие» | Y=-0.000: Box #8a7a68 в level/surface/places и Box #422526 в level/surface/places/lucky-show-world |
-| `1150.0 430.5` | 3.1 | 8.3×0.1 | Заправка «Атом-Ойл № 4» | Z=430.698: Box #ffffff в level/surface/places и Box #8a6a5a в level/surface/places |
 | `716.6 -24.9` | 0.0 | 1.1×0.7 | Посёлок «Изделие» | Y=0.000: Box #3a4a46 в level/surface/places и Box #422526 в level/surface/places/lucky-show-world |
 | `745.2 19.6` | -0.0 | 0.9×0.9 | Посёлок «Изделие» | Y=-0.000: Box #9c9484 в level/surface/places/izdelie-landmarks и Box #ffffff в level/surface/places/izdelie-landmarks |
 | `754.8 19.6` | -0.0 | 0.9×0.9 | Посёлок «Изделие» | Y=-0.000: Box #9c9484 в level/surface/places/izdelie-landmarks и Box #ffffff в level/surface/places/izdelie-landmarks |
-| `700.0 510.5` | 3.1 | 6.3×0.1 | Автокинотеатр «Звёздочка» | Z=510.698: Box #ffffff в level/surface/places и Box #8a6a5a в level/surface/places |
 | `447.9 114.0` | 0.9 | 0.8×0.6 | Солнечные Холмы | Z=113.954: Box #1c1815 в level/surface/hills и Plane #ffffff в level/surface/hills |
 | `450.5 114.0` | 0.9 | 0.8×0.6 | Солнечные Холмы | Z=113.954: Box #1c1815 в level/surface/hills и Plane #ffffff в level/surface/hills |
 | `724.6 -42.4` | 0.0 | 0.8×0.6 | Посёлок «Изделие» | Y=-0.000: Box #ffffff в level/surface/places и Box #705238 в level/surface/places/homes-interiors-3d |
@@ -176,28 +174,31 @@
 | `1446.0 350.0` | 0.0 | 1.2×0.3 | Врата города «Завтра» | Y=0.000: Box #e8b83a в level/surface/places/zavtra-eastern-plateau и Box #1b2638 в level/surface/places/zavtra-eastern-plateau |
 | `1446.0 348.5` | 0.0 | 1.2×0.3 | Врата города «Завтра» | Y=0.000: Box #e8b83a в level/surface/places/zavtra-eastern-plateau и Box #1b2638 в level/surface/places/zavtra-eastern-plateau |
 | `312.0 577.3` | 0.0 | 2.3×0.1 | Сухой Ключ | Y=0.000: Box #4a3424 в level/surface/places и Box #7a5d42 в level/surface/places |
+| `789.9 -55.2` | 0.0 | 0.3×0.9 | у «Посёлок «Изделие»» | Y=0.000: Box #4f6a3a в level/surface/places и Box #ffffff в level/surface/places |
 | `1446.0 344.2` | 0.0 | 0.1×2.7 | Врата города «Завтра» | X=1445.000: Box #c8bfa8 в level/surface/places/zavtra-eastern-plateau и Box #1b2638 в level/surface/places/zavtra-eastern-plateau |
 | `312.0 578.7` | 0.0 | 2.3×0.1 | Сухой Ключ | Y=0.000: Box #4a3424 в level/surface/places и Box #7a5d42 в level/surface/places |
 | `723.2 5.6` | 0.0 | 0.2×0.8 | Посёлок «Изделие» | Y=-0.000: Box #8a7a68 в level/surface/places и Box #ffffff в level/surface/places/homes-interiors-3d/homes-partitions |
-| `748.0 -41.5` | 0.9 | 0.4×0.4 | Посёлок «Изделие» | Y=0.890: Box #4d5a4a в level/surface/places/voice-pickups и Plane #ffffff в level/surface/places/voice-pickups |
 | `724.0 5.5` | 1.2 | 0.4×0.4 | Посёлок «Изделие» | Y=1.210: Box #4d5a4a в level/surface/places/voice-pickups и Plane #ffffff в level/surface/places/voice-pickups |
-| `747.0 -13.5` | 0.9 | 0.4×0.4 | Посёлок «Изделие» | Y=0.890: Box #4d5a4a в level/surface/places/voice-pickups и Plane #ffffff в level/surface/places/voice-pickups |
+| `589.1 477.5` | 1.2 | 0.4×0.4 | у «Автокинотеатр «Звёздочка»» | Y=1.170: Box #4d5a4a в level/surface/places/voice-pickups и Plane #ffffff в level/surface/places/voice-pickups |
 | `1296.0 52.1` | 1.1 | 0.4×0.4 | Гора Мусора | Y=1.110: Box #4d5a4a в level/surface/places/voice-pickups и Plane #ffffff в level/surface/places/voice-pickups |
 | `744.4 4.6` | 0.6 | 0.4×0.4 | Посёлок «Изделие» | Y=0.610: Box #4d5a4a в level/surface/places/voice-pickups и Plane #ffffff в level/surface/places/voice-pickups |
-| `1260.0 318.0` | 0.9 | 0.4×0.4 | Обломки «Буревестника» | Y=0.890: Box #4d5a4a в level/surface/places/voice-pickups и Plane #ffffff в level/surface/places/voice-pickups |
-| `759.2 -16.5` | 0.9 | 0.4×0.4 | Посёлок «Изделие» | Y=0.890: Box #4d5a4a в level/surface/places/voice-pickups и Plane #ffffff в level/surface/places/voice-pickups |
+| `760.2 -16.8` | 0.9 | 0.4×0.4 | Посёлок «Изделие» | Y=0.890: Box #4d5a4a в level/surface/places/voice-pickups и Plane #ffffff в level/surface/places/voice-pickups |
+| `1259.7 312.4` | 1.0 | 0.4×0.4 | Обломки «Буревестника» | Y=1.010: Box #4d5a4a в level/surface/places/voice-pickups и Plane #ffffff в level/surface/places/voice-pickups |
 | `520.6 -125.2` | 1.2 | 0.4×0.4 |  | Y=1.160: Box #4d5a4a в level/surface/places/voice-pickups и Plane #ffffff в level/surface/places/voice-pickups |
-| `580.0 479.9` | 1.1 | 0.4×0.4 |  | Y=1.110: Box #4d5a4a в level/surface/places/voice-pickups и Plane #ffffff в level/surface/places/voice-pickups |
-| `745.0 822.0` | 0.9 | 0.4×0.4 |  | Y=0.890: Box #4d5a4a в level/surface/places/voice-pickups и Plane #ffffff в level/surface/places/voice-pickups |
+| `746.0 821.8` | 0.7 | 0.4×0.4 |  | Y=0.730: Box #4d5a4a в level/surface/places/voice-pickups и Plane #ffffff в level/surface/places/voice-pickups |
+| `747.5 -41.0` | 0.9 | 0.4×0.4 | Посёлок «Изделие» | Y=0.890: Box #4d5a4a в level/surface/places/voice-pickups и Plane #ffffff в level/surface/places/voice-pickups |
 | `322.2 540.4` | 0.9 | 0.4×0.3 | Сухой Ключ | Y=0.890: Box #4d5a4a в level/surface/places/voice-pickups и Plane #ffffff в level/surface/places/voice-pickups |
 | `784.4 369.0` | 0.7 | 0.7×0.2 | Пост № 3 «Элеватор» | Z=367.725: Box #3b3e3d в level/surface/places и Box #596150 в level/surface/places |
 | `1007.5 250.0` | 0.6 | 0.4×0.3 | Тихая Гавань | Y=0.610: Box #4d5a4a в level/surface/places/voice-pickups и Plane #ffffff в level/surface/places/voice-pickups |
 | `447.2 82.8` | 0.9 | 0.3×0.4 | Солнечные Холмы | Y=0.870: Box #4d5a4a в level/surface/places/voice-pickups и Plane #ffffff в level/surface/places/voice-pickups |
+| `728.1 -31.0` | 2.9 | 0.1×2.1 | Посёлок «Изделие» | Y=4.400: Box #ffffff в level/surface/places и Box #3b1c18 в level/surface/places/lucky-show-world |
+| `728.1 -27.0` | 2.9 | 0.1×2.1 | Посёлок «Изделие» | Y=4.400: Box #ffffff в level/surface/places и Box #3b1c18 в level/surface/places/lucky-show-world |
+| `747.0 -12.7` | 1.0 | 0.3×0.2 | Посёлок «Изделие» | Y=0.970: Box #4d5a4a в level/surface/places/voice-pickups и Plane #ffffff в level/surface/places/voice-pickups |
 | `716.4 -29.2` | 0.4 | 0.2×0.2 | Посёлок «Изделие» | Y=0.360: Box #242320 в level/surface/places/lucky-show-world и Box #ffffff в level/surface/places/lucky-show-world |
 
 ## Точка E в кармане без выхода
 
-Всего 13.
+Всего 15.
 
 | x z | y | размер | где | что |
 |---|---|---|---|---|
@@ -214,6 +215,8 @@
 | `358.0 261.6` | 0.0 |  | Радиовышка «Волна» | точка E «Магнитофон: кассета Веры № 4» (volna_rec): до него не дойти, вокруг стены без проходов |
 | `358.0 263.2` | 0.0 |  | Радиовышка «Волна» | точка E «Приёмник: ответ на передачу» (volna_live): до него не дойти, вокруг стены без проходов |
 | `351.9 262.2` | 0.0 |  | Радиовышка «Волна» | точка E «Осмотреть лежанку» (volna_bed): до него не дойти, вокруг стены без проходов |
+| `356.2 259.9` | 0.0 |  | Радиовышка «Волна» | точка E «Подкрутить частоту» (efir_knob): до него не дойти, вокруг стены без проходов |
+| `355.0 260.2` | 0.0 |  | Радиовышка «Волна» | точка E «Ответить в микрофон» (efir_mic): до него не дойти, вокруг стены без проходов |
 
 ## Житель внутри стены
 
