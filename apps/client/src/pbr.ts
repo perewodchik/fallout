@@ -15,14 +15,29 @@ function tiled(file: string, tile: number, srgb: boolean) {
   tiles.set(key, t); return t;
 }
 const pbrCache = new Map<string, THREE.MeshStandardMaterial>();
-export function pbr(name: string, tile = 2, o: { color?: string; metal?: number; rough?: number } = {}) {
+export function pbr(name: string, tile = 2, o: { color?: string; metal?: number; rough?: number; /** UV в метрах из координат самой модели — см. projectMeters */ proj?: boolean } = {}) {
   const key = `${name}:${tile}:${JSON.stringify(o)}`;
   if (pbrCache.has(key)) return pbrCache.get(key)!;
   const load = (s: string, srgb = false) => tiled(`${name}_${s}`, tile, srgb);
   const arm = load('arm');
   const m = new THREE.MeshStandardMaterial({ map: load('Diffuse', true), normalMap: load('nor_gl'), roughnessMap: arm, metalnessMap: o.metal ? arm : null, aoMap: arm,
     color: o.color ?? '#ffffff', metalness: o.metal ?? 0, roughness: o.rough ?? 1 });
+  if (o.proj) projectMeters(m);
   pbrCache.set(key, m); return m;
+}
+
+/** Плитка pbr() задана в метрах, а у обычных <boxGeometry>/<cylinderGeometry> UV идут 0..1 на всю деталь:
+ *  на башне в 25 м одна текстура растягивалась в пятна по 9 м, на дощечке сжималась в кашу (#068). Здесь UV
+ *  считаются в шейдере из координат модели по главной оси нормали — как у meterBox, так что meterBox не меняется.
+ *  Для любой формы, без правки сотни мест. Статика из Build (Vault.tsx) это не включает: у неё UV уже в метрах. */
+export function projectMeters(m: THREE.Material) {
+  const uvRe = /\b(MAP_UV|NORMALMAP_UV|AOMAP_UV|ROUGHNESSMAP_UV|METALNESSMAP_UV|EMISSIVEMAP_UV)\b/g;
+  m.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>',
+      'vec3 mAbsN = abs( normal ); vec2 meterUv = mAbsN.y > max( mAbsN.x, mAbsN.z ) ? position.xz : ( mAbsN.x > mAbsN.z ? position.zy : position.xy );\n'
+      + THREE.ShaderChunk.uv_vertex.replace(uvRe, 'meterUv'));
+  };
+  m.customProgramCacheKey = () => 'meters';
 }
 
 /** Коробка с UV в метрах: текстура не растягивается на длинных стенах */

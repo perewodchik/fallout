@@ -306,8 +306,8 @@ export function LuckyShow3D() {
   const [, setLegVer] = useState(0);
   const legVerRef = useRef(-1);
 
-  const rust = useMemo(() => pbr('rusty_metal_02', 2, { metal: 0.6 }), []);
-  const wood = useMemo(() => pbr('weathered_planks', 2, { color: '#6b533e' }), []);
+  const rust = useMemo(() => pbr('rusty_metal_02', 2, { proj: true, metal: 0.6 }), []);
+  const wood = useMemo(() => pbr('weathered_planks', 2, { proj: true, color: '#6b533e' }), []);
   const stageMat = useMemo(() => std({ color: '#422526', roughness: 0.62, metalness: 0.15 }), []);
   const goldMat = useMemo(() => std({ color: '#d4a63a', metalness: 0.78, roughness: 0.3 }), []);
   const darkMetal = useMemo(() => std({ color: '#242320', metalness: 0.72, roughness: 0.48 }), []);

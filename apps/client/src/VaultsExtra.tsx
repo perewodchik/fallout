@@ -152,11 +152,11 @@ function Vault156Entrance3D({ doorState, liveRadio }: { doorState: string; liveR
   const th = VAULT_THEMES['156'];
   const dishRef = useRef<THREE.Group>(null);
   const beaconRef = useRef<THREE.MeshStandardMaterial>(null);
-  const concrete = useMemo(() => pbr('cracked_concrete_wall', 3, { color: '#7d8a8e' }), []);
+  const concrete = useMemo(() => pbr('cracked_concrete_wall', 3, { proj: true, color: '#7d8a8e' }), []);
   const tealMetal = useMemo(() => std({ color: th.primary, metalness: 0.45, roughness: 0.55 }), [th.primary]);
   const orangeTrim = useMemo(() => std({ color: th.accent, metalness: 0.3, roughness: 0.45 }), [th.accent]);
   const iron = useMemo(() => std({ color: '#31393d', metalness: 0.72, roughness: 0.5 }), []);
-  const rock = useMemo(() => pbr('dry_ground_rocks', 3, { color: '#6b6355' }), []);
+  const rock = useMemo(() => pbr('dry_ground_rocks', 3, { proj: true, color: '#6b6355' }), []);
   const doorTex = useMemo(() => makeGearDoorTex('156', th.secondary, th.accent), [th.secondary, th.accent]);
   const doorMat = useMemo(() => new THREE.MeshStandardMaterial({ map: doorTex, metalness: 0.5, roughness: 0.48 }), [doorTex]);
   const warmLamp = useMemo(() => std({ color: '#ffd999', emissive: th.glow, emissiveIntensity: 2.2 }), [th.glow]);
@@ -246,7 +246,7 @@ function Vault156Entrance3D({ doorState, liveRadio }: { doorState: string; liveR
 function Vault174Entrance3D({ daysLeft, open, cabins }: { daysLeft: number; open: boolean; cabins: [string | null, string | null] }) {
   const e = VAULT_ENTRANCES['174'];
   const th = VAULT_THEMES['174'];
-  const rock = useMemo(() => pbr('cracked_concrete_wall', 3, { color: '#6b706d' }), []);
+  const rock = useMemo(() => pbr('cracked_concrete_wall', 3, { proj: true, color: '#6b706d' }), []);
   const steel = useMemo(() => std({ color: th.primary, metalness: 0.55, roughness: 0.45 }), [th.primary]);
   const darkSteel = useMemo(() => std({ color: th.secondary, metalness: 0.6, roughness: 0.5 }), [th.secondary]);
   const glass = useMemo(() => new THREE.MeshStandardMaterial({ color: '#b7dfd5', transparent: true, opacity: 0.34, metalness: 0.2, roughness: 0.15 }), []);

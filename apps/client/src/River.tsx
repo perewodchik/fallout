@@ -67,7 +67,7 @@ const PIERS: [number, number, number][] = [[482, -56, 0], [474, -52, 0.04]];
 export const isPier = (b: { x: number; z: number; kind?: string }) => b.kind === 'pillar' && PIERS.some(([x, z]) => Math.abs(b.x - x) < 0.1 && Math.abs(b.z - z) < 0.1);
 /** Опоры недостроенного моста: бетонные быки на фундаменте, ригель, торчащая арматура и упавшая плита — под ними гульё логово */
 export function OldPiers() {
-  const conc = pbr('cracked_concrete_wall', 2.2, { color: '#b8afa0' }), rust = pbr('rusty_metal_02', 1, { metal: 0.6 });
+  const conc = pbr('cracked_concrete_wall', 2.2, { proj: true, color: '#b8afa0' }), rust = pbr('rusty_metal_02', 1, { proj: true, metal: 0.6 });
   const rods = useMemo(() => { const r = wildRng(12), out: THREE.BufferGeometry[] = []; for (let i = 0; i < 12; i++) out.push(new THREE.CylinderGeometry(0.018, 0.018, 0.9 + r() * 0.8, 5).rotateZ((r() - 0.5) * 0.9).rotateX((r() - 0.5) * 0.9).translate((i % 4 - 1.5) * 0.45, 0.35, (Math.floor(i / 4) - 1) * 0.45)); return mergeGeometries(out)!; }, []);
   const slab = useMemo(() => meterBox(8.6, 0.42, 3.2), []), cap = useMemo(() => meterBox(3.2, 0.7, 2.7), []), foot = useMemo(() => meterBox(2.9, 0.5, 2.9), []);
   return <>{PIERS.map(([x, z, tilt], i) => (

@@ -99,9 +99,9 @@ function makeCraterPuddleMat() {
 
 /** Ворота-вагоны (старые железнодорожные вагоны по бокам въезда) */
 export function WagonGate({ b }: { b: Box }) {
-  const rust = useMemo(() => pbr('rusty_metal_02', 2, { metal: 0.55 }), []);
-  const paint = useMemo(() => pbr('painted_metal_shutter', 2.5, { color: '#7a3c2e', metal: 0.35 }), []);
-  const roof = useMemo(() => pbr('rusty_corrugated_iron', 2, { color: '#5c4d42', metal: 0.45 }), []);
+  const rust = useMemo(() => pbr('rusty_metal_02', 2, { proj: true, metal: 0.55 }), []);
+  const paint = useMemo(() => pbr('painted_metal_shutter', 2.5, { proj: true, color: '#7a3c2e', metal: 0.35 }), []);
+  const roof = useMemo(() => pbr('rusty_corrugated_iron', 2, { proj: true, color: '#5c4d42', metal: 0.45 }), []);
   const dark = useMemo(() => new THREE.MeshBasicMaterial({ color: '#0d0c0b' }), []);
   const iron = useMemo(() => std({ color: '#2b2824', metalness: 0.7, roughness: 0.6 }), []);
   return (
@@ -140,10 +140,10 @@ export function IzdelieBomb() {
   const puddleMat = useMemo(makeCraterPuddleMat, []);
   const hullTex = useMemo(bombTexture, []);
   const hullMat = useMemo(() => new THREE.MeshStandardMaterial({ map: hullTex, metalness: 0.48, roughness: 0.68 }), [hullTex]);
-  const rust = useMemo(() => pbr('rusty_metal_02', 2, { metal: 0.6 }), []);
+  const rust = useMemo(() => pbr('rusty_metal_02', 2, { proj: true, metal: 0.6 }), []);
   const darkMetal = useMemo(() => std({ color: '#2b2d2a', metalness: 0.72, roughness: 0.5 }), []);
   const tin = useMemo(() => std({ color: '#8f8778', metalness: 0.65, roughness: 0.5 }), []);
-  const rock = useMemo(() => pbr('cracked_concrete_wall', 2, { color: '#7a6852' }), []);
+  const rock = useMemo(() => pbr('cracked_concrete_wall', 2, { proj: true, color: '#7a6852' }), []);
   const ledRef = useRef<THREE.MeshStandardMaterial>(null!);
   const bellsRef = useRef<THREE.Group>(null!);
   const beaconRef = useRef<THREE.Mesh>(null!);
@@ -301,10 +301,10 @@ export function IzdelieBomb() {
 export function IzdelieLandmarks() {
   const [bombState, setBombState] = useState<string>(String(net.legends.flags.izdelie_bomb ?? 'sleep'));
   const ver = useRef(-1);
-  const concrete = useMemo(() => pbr('cracked_concrete_wall', 2, { color: '#9c9484' }), []);
-  const rust = useMemo(() => pbr('rusty_metal_02', 2, { metal: 0.6 }), []);
-  const domeMat = useMemo(() => { const m = pbr('painted_metal_shutter', 3, { color: '#7a8a8e', metal: 0.45 }); m.side = THREE.DoubleSide; return m; }, []);
-  const planks = useMemo(() => pbr('weathered_planks', 2), []);
+  const concrete = useMemo(() => pbr('cracked_concrete_wall', 2, { proj: true, color: '#9c9484' }), []);
+  const rust = useMemo(() => pbr('rusty_metal_02', 2, { proj: true, metal: 0.6 }), []);
+  const domeMat = useMemo(() => { const m = pbr('painted_metal_shutter', 3, { proj: true, color: '#7a8a8e', metal: 0.45 }); m.side = THREE.DoubleSide; return m; }, []);
+  const planks = useMemo(() => pbr('weathered_planks', 2, { proj: true }), []);
   const glass = useMemo(() => std({ color: '#b4c6be', transparent: true, opacity: 0.36, roughness: 0.35, side: THREE.DoubleSide }), []);
   const bellRef = useRef<THREE.Group>(null!);
 

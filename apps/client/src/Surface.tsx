@@ -33,12 +33,12 @@ const ASSETS = `${import.meta.env.BASE_URL}assets/`;
 const texLoader = new THREE.TextureLoader();
 
 const M = {
-  concrete: () => pbr('cracked_concrete_wall', 3),
-  planks: () => pbr('weathered_planks', 2),
-  iron: () => pbr('rusty_corrugated_iron', 2, { metal: 0.5 }),
-  rust: () => pbr('rusty_metal_02', 2, { metal: 0.6 }),
-  plate: () => pbr('metal_plate', 2, { metal: 0.5 }),
-  shutter: (color: string) => pbr('painted_metal_shutter', 2.5, { color }),
+  concrete: () => pbr('cracked_concrete_wall', 3, { proj: true }),
+  planks: () => pbr('weathered_planks', 2, { proj: true }),
+  iron: () => pbr('rusty_corrugated_iron', 2, { proj: true, metal: 0.5 }),
+  rust: () => pbr('rusty_metal_02', 2, { proj: true, metal: 0.6 }),
+  plate: () => pbr('metal_plate', 2, { proj: true, metal: 0.5 }),
+  shutter: (color: string) => pbr('painted_metal_shutter', 2.5, { proj: true, color }),
 };
 const HOUSE_PAINT = ['#d9c9a4', '#b8c9b0', '#d6b3a0', '#a9bccb', '#d8d0b8', '#c9b28a', '#c4a9b8'];
 const dark = new THREE.MeshBasicMaterial({ color: '#0b0907' });
@@ -173,7 +173,7 @@ function SBox({ b }: { b: Box }) {
   else if (b.kind === 'desk' || b.kind === 'bench' || b.kind === 'fence' || b.kind === 'crate') mat = M.planks();
   else if (b.kind === 'locker') mat = M.rust();
   else if (b.kind === 'pillar') mat = M.concrete();
-  else if (b.kind === 'bed') mat = pbr('weathered_planks', 2, { color: '#8a7a6a' });
+  else if (b.kind === 'bed') mat = pbr('weathered_planks', 2, { proj: true, color: '#8a7a6a' });
   if (b.kind === 'desk' && inSaloon(b) && b.w < 2) return null;   // столы салуна — Rustford.tsx
   if (b.kind === 'desk' && !inSaloon(b)) return null;                                     // столы в домах — модели в Props
   return (
@@ -210,7 +210,7 @@ function RockProp({ b }: { b: Box }) {
 }
 
 function Bus({ b }: { b: Box }) {
-  const paint = useMemo(() => pbr('painted_metal_shutter', 2.5, { color: b.x < 500 ? '#d8a83a' : '#5f8f8a' }), [b.x]);
+  const paint = useMemo(() => pbr('painted_metal_shutter', 2.5, { proj: true, color: b.x < 500 ? '#d8a83a' : '#5f8f8a' }), [b.x]);
   return (
     <group position={[b.x, 0, b.z]}>
       <mesh position-y={1.75} material={paint} castShadow receiveShadow><boxGeometry args={[b.w, 2.6, b.d]} /></mesh>

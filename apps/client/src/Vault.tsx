@@ -154,7 +154,14 @@ export class Build {
     for (let i = 0; i < p.count; i++) { const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), X = p.getX(i) + ox, Y = p.getY(i) + oy, Z = p.getZ(i) + oz; t.setXY(i, (ax > 0.5 ? Z : X) / uv, (ay > 0.5 ? Z : Y) / uv); }
     return this.add(mat, g, [x, y, z], rot);
   }
-  cyl(mat: Mat, x: number, y: number, z: number, r: number, h: number, rot?: V3, r2 = r, seg = 14) { return this.add(mat, new THREE.CylinderGeometry(r2, r, h, seg), [x, y, z], rot); }
+  /** Цилиндр с UV в метрах, как у box (плитка 2 м): раньше UV шли 0..1 на всю деталь — пятно гравия r 2.6 м брало треть текстуры, а тонкая труба сжимала её в кашу */
+  cyl(mat: Mat, x: number, y: number, z: number, r: number, h: number, rot?: V3, r2 = r, seg = 14) {
+    const g = new THREE.CylinderGeometry(r2, r, h, seg), t = g.attributes.uv as THREE.BufferAttribute, p = g.attributes.position, uv = mat === 'wood' ? 1.4 : mat === 'hazard' ? 0.5 : 2;
+    const side = g.groups[0], around = Math.PI * (r + r2), slant = Math.hypot(h, r - r2);
+    const idx = g.index!; const onSide = new Uint8Array(t.count); for (let j = side.start; j < side.start + side.count; j++) onSide[idx.getX(j)] = 1;
+    for (let i = 0; i < t.count; i++) t.setXY(i, onSide[i] ? t.getX(i) * around / uv : (p.getX(i) + x) / uv, onSide[i] ? t.getY(i) * slant / uv : (p.getZ(i) + z) / uv);
+    return this.add(mat, g, [x, y, z], rot);
+  }
   /** Труба вдоль x или z между двумя точками, с хомутами */
   pipe(mat: Mat, x0: number, z0: number, x1: number, z1: number, y: number, r = 0.07, clamps = true) {
     const len = Math.hypot(x1 - x0, z1 - z0), alongX = Math.abs(x1 - x0) > Math.abs(z1 - z0), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, rot: V3 = alongX ? [0, 0, Math.PI / 2] : [Math.PI / 2, 0, 0];

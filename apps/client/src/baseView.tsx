@@ -12,9 +12,9 @@ import { build, canBuild, entries, nextPaint, updateBuild } from './build';
 import { kb } from './input';
 
 // ——— материалы ———
-const WALL: Record<Mat, () => THREE.Material> = { metal: () => pbr('rusty_corrugated_iron', 2, { metal: 0.5 }), wood: () => pbr('weathered_planks', 2), concrete: () => pbr('cracked_concrete_wall', 3) };
-const FLOOR: Record<Mat, () => THREE.Material> = { metal: () => pbr('metal_plate', 2, { metal: 0.5 }), wood: () => pbr('weathered_planks', 1.6, { color: '#d8c7ae' }), concrete: () => pbr('cracked_concrete_wall', 3, { color: '#d5d0c6' }) };
-const rust = () => pbr('rusty_metal_02', 2, { metal: 0.6 }), planks = () => pbr('weathered_planks', 1.2);
+const WALL: Record<Mat, () => THREE.Material> = { metal: () => pbr('rusty_corrugated_iron', 2, { proj: true, metal: 0.5 }), wood: () => pbr('weathered_planks', 2, { proj: true }), concrete: () => pbr('cracked_concrete_wall', 3, { proj: true }) };
+const FLOOR: Record<Mat, () => THREE.Material> = { metal: () => pbr('metal_plate', 2, { proj: true, metal: 0.5 }), wood: () => pbr('weathered_planks', 1.6, { proj: true, color: '#d8c7ae' }), concrete: () => pbr('cracked_concrete_wall', 3, { proj: true, color: '#d5d0c6' }) };
+const rust = () => pbr('rusty_metal_02', 2, { proj: true, metal: 0.6 }), planks = () => pbr('weathered_planks', 1.2, { proj: true });
 const S = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial(o);
 const cloth = S({ color: '#5f7482', roughness: 0.95 }), pillow = S({ color: '#d8cfbd', roughness: 1 }), amber = S({ color: '#ffd890', emissive: '#ffb23a', emissiveIntensity: 2.6 }), shade = S({ color: '#e9c98a', emissive: '#ffb45a', emissiveIntensity: 0.7, side: THREE.DoubleSide }), brass = S({ color: '#b98f3e', metalness: 0.85, roughness: 0.35 }), dark = S({ color: '#24221f', roughness: 0.6, metalness: 0.4 });
 let netMat: THREE.Material | null = null;
@@ -40,15 +40,15 @@ function parts(t: string, m: Mat): Part[] {
   const W = WALL[m](), F = FLOOR[m](), H = LEVEL, post = m === 'wood' ? planks() : rust(), T = 0.12;
   // каркас по углам: стена из профлиста или досок собрана на брусе, а не «коробка с текстурой»
   const frame = (h: number) => { for (const s of [-1, 1]) B(0.1, h, 0.16, post, s * 0.95, h / 2, 0); B(2, 0.1, 0.16, post, 0, h - 0.05, 0); };
-  if (t === 'foundation') { B(2, 0.22, 2, pbr('cracked_concrete_wall', 2.4), 0, -0.11, 0); }
+  if (t === 'foundation') { B(2, 0.22, 2, pbr('cracked_concrete_wall', 2.4, { proj: true }), 0, -0.11, 0); }
   else if (t === 'floor') { B(2, 0.06, 2, F, 0, -0.03, 0); for (const x of [-0.7, 0, 0.7]) B(0.1, 0.1, 2, post, x, -0.1, 0); }
-  else if (t === 'roof') { B(2.06, 0.04, 2.06, pbr('rusty_corrugated_iron', 2, { metal: 0.5 }), 0, 0.12, 0, 0.08); for (const z of [-0.8, 0.8]) B(2, 0.12, 0.1, planks(), 0, 0, z); }
+  else if (t === 'roof') { B(2.06, 0.04, 2.06, pbr('rusty_corrugated_iron', 2, { proj: true, metal: 0.5 }), 0, 0.12, 0, 0.08); for (const z of [-0.8, 0.8]) B(2, 0.12, 0.1, planks(), 0, 0, z); }
   else if (t === 'stairs') { for (let i = 0; i < 10; i++) B(1.4, 0.05, 0.26, planks(), 0, (i + 1) * 0.25 - 0.03, 0.87 - i * 0.19); for (const s of [-1, 1]) { B(0.07, 0.22, 3.12, rust(), s * 0.72, 1.2, 0, 0.92); B(0.04, 0.04, 3.1, rust(), s * 0.74, 2.1, 0, 0.92); for (const k of [-0.7, 0.1, 0.8]) B(0.04, 0.9, 0.04, rust(), s * 0.74, 1.25 - k * 1.28 + 0.4, k); } }
   else if (t === 'wall') { B(1.96, H - 0.16, T, W, 0, (H - 0.16) / 2, 0); frame(H - 0.14); if (m === 'metal') B(1.9, 0.07, 0.15, rust(), 0, 1.15, 0); if (m === 'wood') B(0.09, 2.5, 0.15, planks(), 0, 1.17, 0, 0, 0, 0.75); }
   else if (t === 'half') { B(1.96, 1.04, T, W, 0, 0.52, 0); for (const s of [-1, 1]) B(0.1, 1.08, 0.16, post, s * 0.95, 0.54, 0); B(2, 0.07, 0.22, post, 0, 1.07, 0); }
   else if (t === 'window') { B(1.96, 0.95, T, W, 0, 0.475, 0); B(1.96, 0.36, T, W, 0, 2.18, 0); for (const s of [-1, 1]) B(0.4, 1.05, T, W, s * 0.78, 1.475, 0); frame(H - 0.14); B(1.28, 0.07, 0.24, planks(), 0, 0.96, 0); B(1.28, 0.07, 0.18, planks(), 0, 2.0, 0); for (const s of [-1, 1]) B(0.07, 1.05, 0.18, planks(), s * 0.61, 1.47, 0); B(0.05, 1.05, 0.05, dark, 0, 1.47, 0); B(1.2, 0.05, 0.05, dark, 0, 1.47, 0); }
   else if (t === 'door') { for (const s of [-1, 1]) B(0.5, 2.34, T, W, s * 0.75, 1.17, 0); B(1, 0.26, T, W, 0, 2.22, 0); frame(H - 0.14); for (const s of [-1, 1]) B(0.08, 2.1, 0.2, planks(), s * 0.5, 1.05, 0); B(1.08, 0.08, 0.2, planks(), 0, 2.1, 0); }
-  else if (t === 'barricade') { const w = pbr('rusty_corrugated_iron', 1.4, { metal: 0.5 }); B(0.8, 1.15, 0.04, w, -0.62, 0.56, 0.02, 0.06, 0, -0.06); B(0.78, 1.0, 0.04, w, 0.02, 0.5, -0.05, -0.04, 0, 0.07); B(0.8, 1.2, 0.04, w, 0.64, 0.58, 0.03, 0.05, 0, -0.04); B(2, 0.12, 0.06, planks(), 0, 0.86, 0.09, 0, 0, 0.03); B(2, 0.12, 0.06, planks(), 0, 0.3, 0.09, 0, 0, -0.04); for (const s of [-0.75, 0.75]) B(0.09, 1.3, 0.09, planks(), s, 0.5, -0.3, 0.5); }
+  else if (t === 'barricade') { const w = pbr('rusty_corrugated_iron', 1.4, { proj: true, metal: 0.5 }); B(0.8, 1.15, 0.04, w, -0.62, 0.56, 0.02, 0.06, 0, -0.06); B(0.78, 1.0, 0.04, w, 0.02, 0.5, -0.05, -0.04, 0, 0.07); B(0.8, 1.2, 0.04, w, 0.64, 0.58, 0.03, 0.05, 0, -0.04); B(2, 0.12, 0.06, planks(), 0, 0.86, 0.09, 0, 0, 0.03); B(2, 0.12, 0.06, planks(), 0, 0.3, 0.09, 0, 0, -0.04); for (const s of [-0.75, 0.75]) B(0.09, 1.3, 0.09, planks(), s, 0.5, -0.3, 0.5); }
   else if (t === 'fence') { for (const s of [-1, 1]) C(0.035, 0.035, 1.9, rust(), s * 0.98, 0.95, 0); C(0.025, 0.025, 1.96, rust(), 0, 1.8, 0, 0, Math.PI / 2); out.push({ geo: box(1.94, 1.72, 0.001), mat: chain(), at: M4(0, 0.93, 0) }); }
   else if (t === 'bed') { const r = rust(); for (const z of [-0.97, 0.97]) { for (const s of [-1, 1]) C(0.025, 0.025, z < 0 ? 1.05 : 0.75, r, s * 0.45, z < 0 ? 0.52 : 0.37, z); for (const y of z < 0 ? [0.62, 0.82, 1.02] : [0.55, 0.73]) C(0.018, 0.018, 0.9, r, 0, y, z, 0, Math.PI / 2); } B(0.92, 0.06, 1.92, r, 0, 0.32, 0); B(0.9, 0.17, 1.88, pillow, 0, 0.44, 0); B(0.94, 0.12, 1.25, cloth, 0, 0.5, 0.32); B(0.94, 0.04, 0.22, pillow, 0, 0.56, -0.2); B(0.62, 0.13, 0.34, pillow, 0, 0.58, -0.72, 0.12); }
   else if (t === 'beacon') { const r = rust(); for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) B(0.05, 2.5, 0.05, r, x * 0.17, 1.22, z * 0.17, -z * 0.09, 0, x * 0.09); for (const y of [0.5, 1.1, 1.7]) { const k = 0.56 - y * 0.18; B(k, 0.04, 0.04, r, 0, y, k / 2); B(k, 0.04, 0.04, r, 0, y, -k / 2); B(0.04, 0.04, k, r, k / 2, y, 0); B(0.04, 0.04, k, r, -k / 2, y, 0); } C(0.18, 0.2, 0.08, r, 0, 2.5, 0); C(0.12, 0.14, 0.26, amber, 0, 2.67, 0); C(0.02, 0.15, 0.1, r, 0, 2.85, 0); B(0.5, 0.42, 0.3, dark, 0, 0.21, 0.02); C(0.008, 0.008, 0.9, r, 0.12, 3, 0); }
@@ -148,7 +148,7 @@ function Outline() {
 
 // ——— старая заправка «Атом-Ойл»: навес-тарелка, колонки, вывеска с атомом, верстак строителя, кучи завала ———
 export function Station() {
-  const paint = useMemo(() => pbr('painted_metal_shutter', 2.5, { color: '#c8452f' }), []), cream = useMemo(() => pbr('painted_metal_shutter', 3, { color: '#e6dcc2' }), []);
+  const paint = useMemo(() => pbr('painted_metal_shutter', 2.5, { proj: true, color: '#c8452f' }), []), cream = useMemo(() => pbr('painted_metal_shutter', 3, { proj: true, color: '#e6dcc2' }), []);
   const sign = useMemo(() => { const c = document.createElement('canvas'); c.width = 1024; c.height = 384; const g = c.getContext('2d')!; g.fillStyle = '#1d5560'; g.fillRect(0, 0, 1024, 384); g.strokeStyle = '#f3e3b4'; g.lineWidth = 14; g.strokeRect(16, 16, 992, 352); g.fillStyle = '#f3e3b4'; g.font = '700 190px Oswald, Bahnschrift, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('АТОМ-ОЙЛ', 512, 170); g.font = '500 58px Roboto Condensed, sans-serif'; g.fillText('топливо · вода · надежда кончилась', 512, 310);
     g.globalCompositeOperation = 'source-over'; for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(${90 + Math.random() * 50},${45 + Math.random() * 20},20,${Math.random() * 0.35})`; const x = Math.random() * 1024, r = Math.random() * 18; g.fillRect(x, Math.random() < 0.5 ? Math.random() * 60 : 320 + Math.random() * 64, r, r * 2.5); }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return S({ map: t, roughness: 0.6, metalness: 0.2 }); }, []);
@@ -157,14 +157,14 @@ export function Station() {
     <group name="station">
       {/* нарисовано в старых осях (навес на 519, 62) и одним куском стоит на STATION */}
       <group position={[STATION.x - 519, 0, STATION.z - 62]}>
-      <mesh position={[519.5, 0.03, 62]} rotation-x={-Math.PI / 2} receiveShadow material={pbr('cracked_concrete_wall', 4, { color: '#b9b2a4' })}><planeGeometry args={[11, 17, 1, 1]} /></mesh>
+      <mesh position={[519.5, 0.03, 62]} rotation-x={-Math.PI / 2} receiveShadow material={pbr('cracked_concrete_wall', 4, { proj: true, color: '#b9b2a4' })}><planeGeometry args={[11, 17, 1, 1]} /></mesh>
       {[58.5, 65.5].map(z => <mesh key={z} position={[519, 2, z]} material={r} castShadow><cylinderGeometry args={[0.16, 0.24, 4, 14]} /></mesh>)}
       {/* навес: перевёрнутая тарелка с красным ободом */}
       <mesh position={[519, 4.15, 62]} scale={[0.72, 1, 1.15]} material={cream} castShadow receiveShadow><cylinderGeometry args={[6, 4.6, 0.5, 40]} /></mesh>
       <mesh position={[519, 4.42, 62]} scale={[0.72, 1, 1.15]} material={paint} castShadow><cylinderGeometry args={[6.12, 6.12, 0.26, 40]} /></mesh>
       {[60.6, 63.4].map((z, i) => (
         <group key={z} position={[519, 0, z]} rotation-y={i ? 0.12 : -0.04}>
-          <mesh position-y={0.1} material={pbr('cracked_concrete_wall', 2)} receiveShadow><boxGeometry args={[1.5, 0.2, 1.2]} /></mesh>
+          <mesh position-y={0.1} material={pbr('cracked_concrete_wall', 2, { proj: true })} receiveShadow><boxGeometry args={[1.5, 0.2, 1.2]} /></mesh>
           <mesh position-y={0.85} material={paint} castShadow><boxGeometry args={[0.8, 1.35, 0.5]} /></mesh><mesh position-y={1.62} material={cream} castShadow><boxGeometry args={[0.86, 0.24, 0.56]} /></mesh>
           <mesh position={[0, 1.95, 0]} rotation-x={Math.PI / 2} material={gauge} castShadow><cylinderGeometry args={[0.27, 0.27, 0.12, 24]} /></mesh>
           {[-1, 1].map(s => <mesh key={s} position={[0, 1.2, s * 0.255]} material={gauge}><boxGeometry args={[0.5, 0.3, 0.02]} /></mesh>)}
@@ -208,7 +208,7 @@ function Piles() {
     return (
       <group key={p.id} position={[p.x, 0, p.z]}>
         {Array.from({ length: few ? 3 : 15 }, (_, k) => { const a = r(k) * 6.28, d = r(k + 40) * (few ? 1.1 : 0.9), h = few ? 0.05 : (1 - d) * 0.55 * r(k + 7) + 0.1, long = 0.7 + r(k + 3) * 1.1;
-          return <mesh key={k} position={[Math.cos(a) * d, h, Math.sin(a) * d]} rotation={[r(k + 9) * 0.5 - 0.25, a * 2, r(k + 5) * 0.7 - 0.35]} castShadow receiveShadow material={kind === 'concrete' ? k % 4 ? pbr('cracked_concrete_wall', 2) : rust() : k % 3 ? planks() : pbr('rusty_corrugated_iron', 1.5, { metal: 0.5 })}>
+          return <mesh key={k} position={[Math.cos(a) * d, h, Math.sin(a) * d]} rotation={[r(k + 9) * 0.5 - 0.25, a * 2, r(k + 5) * 0.7 - 0.35]} castShadow receiveShadow material={kind === 'concrete' ? k % 4 ? pbr('cracked_concrete_wall', 2, { proj: true }) : rust() : k % 3 ? planks() : pbr('rusty_corrugated_iron', 1.5, { proj: true, metal: 0.5 })}>
             <boxGeometry args={kind === 'concrete' ? k % 4 ? [0.35 + r(k) * 0.5, 0.22 + r(k + 2) * 0.22, 0.4 + r(k + 1) * 0.4] : [0.03, 0.03, long] : k % 3 ? [0.16, 0.05, long] : [0.7, 0.025, 0.7 + r(k) * 0.4]} /></mesh>; })}
         {kind === 'junk' && !few && <><Glb name="old_tyre" at={[0.9, 0, 0.5]} ry={0.5} /><Glb name="cardboard_box_01" at={[-0.8, 0, 0.6]} ry={1.1} /><Glb name="Television_01" at={[0.1, 0.42, -0.5]} ry={2.4} /><Glb name="barrel_03" at={[-0.9, 0, -0.7]} /></>}
       </group>); })}</>;

@@ -147,6 +147,15 @@ function makeSiloNumberTexture(num: number, label: string): THREE.CanvasTexture 
 const BASE_Y = 4.4;
 const SILO_SHORT = ['КАЗАРМА', 'КАЗНАЧЕЙСТВО', 'КОМИССАРИАТ', 'ШКОЛА', 'ЛАЗАРЕТ', 'АРХИВ'];
 
+/** Цилиндр с UV в метрах, как meterBox: pbr() считает тайл в метрах, а у обычного цилиндра UV 0..1 на всю башню — бетон растягивался в 9-метровые пятна (#068) */
+function meterCyl(rTop: number, rBot: number, h: number, seg: number, unit = 1) {
+  const g = new THREE.CylinderGeometry(rTop, rBot, h, seg), uv = g.attributes.uv as THREE.BufferAttribute;
+  const around = Math.PI * (rTop + rBot) / unit, up = Math.hypot(h, rBot - rTop) / unit;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * around, uv.getY(i) * up);
+  g.setAttribute('uv1', uv.clone());
+  return g;
+}
+
 function SiloTower({ silo, concrete, rust, metal, dark, windowGlow }: {
   silo: (typeof ELEVATOR.silos)[number];
   concrete: THREE.MeshStandardMaterial;
@@ -158,13 +167,13 @@ function SiloTower({ silo, concrete, rust, metal, dark, windowGlow }: {
   const numTex = useMemo(() => makeSiloNumberTexture(silo.num, SILO_SHORT[silo.num - 1]), [silo.num]);
   const rings = useMemo(() => [4.9, 8.2, 13.2, 18.2, silo.h - 1.2], [silo.h]);
   const embrasures = useMemo(() => [6.4, 10, 14.5], []);
+  const shell = useMemo(() => meterCyl(silo.r, silo.r + 0.12, silo.h - BASE_Y, 24), [silo.r, silo.h]);
+  const dome = useMemo(() => meterCyl(silo.r * 0.72, silo.r + 0.25, 2.0, 20), [silo.r]);
 
   return (
     <group position={[silo.x, 0, silo.z]}>
       {/* Цилиндр силоса: начинается над крышей нижнего этажа (Post3.tsx) */}
-      <mesh position-y={(silo.h + BASE_Y) / 2} material={concrete} castShadow receiveShadow>
-        <cylinderGeometry args={[silo.r, silo.r + 0.12, silo.h - BASE_Y, 24]} />
-      </mesh>
+      <mesh position-y={(silo.h + BASE_Y) / 2} material={concrete} castShadow receiveShadow geometry={shell} />
       {/* Вертикальные контрфорсы / ребра жёсткости (8 по кругу) */}
       {Array.from({ length: 8 }, (_, i) => {
         const a = (i / 8) * Math.PI * 2;
@@ -206,9 +215,7 @@ function SiloTower({ silo, concrete, rust, metal, dark, windowGlow }: {
         <planeGeometry args={[2.5, 2.5]} />
       </mesh>
       {/* Конический бетонный купол и люк наверху */}
-      <mesh position-y={silo.h + 1.0} material={concrete} castShadow>
-        <cylinderGeometry args={[silo.r * 0.72, silo.r + 0.25, 2.0, 20]} />
-      </mesh>
+      <mesh position-y={silo.h + 1.0} material={concrete} castShadow geometry={dome} />
       <mesh position-y={silo.h + 2.25} material={rust} castShadow>
         <cylinderGeometry args={[1.1, 1.3, 0.6, 12]} />
       </mesh>
@@ -216,44 +223,79 @@ function SiloTower({ silo, concrete, rust, metal, dark, windowGlow }: {
   );
 }
 
-/** Анимированный ковшовый зерновой лифт (башня 5) */
+/** Нория у башен 4 и 5: закрытый ковшовый подъёмник. Ковши ходят внутри кожуха, снаружи видно
+ *  только как крутятся шкивы; наверху надголовка с двумя самотёками в люки башен. Раньше
+ *  жёлтые коробки ехали вверх по голому столбу и пропадали в воздухе (#070). */
 function GrainBucketElevator({ rust, metal, yellow }: {
   rust: THREE.MeshStandardMaterial;
   metal: THREE.MeshStandardMaterial;
   yellow: THREE.MeshStandardMaterial;
 }) {
-  const bucketsRef = useRef<THREE.Group>(null!);
+  const wheels = useRef<THREE.Group[]>([]);
   const [lx, lz] = ELEVATOR.grainLift;
+  const H = 27.2;   // надголовка выше куполов башен: зерно идёт самотёком вниз
+  const casing = useMemo(() => pbr('painted_metal_shutter', 3, { proj: true, color: '#6d7266', metal: 0.5 }), []);
+  const [s4, s5] = [ELEVATOR.silos[3], ELEVATOR.silos[4]];
+  // самотёк: от надголовки до люка на куполе башни
+  const spouts = useMemo(() => [s4, s5].map(t => {
+    const from = new THREE.Vector3(lx, H - 0.5, lz - 0.6), to = new THREE.Vector3(t.x, t.h + 2.5, t.z);
+    const mid = from.clone().add(to).multiplyScalar(0.5), dir = to.clone().sub(from), len = dir.length();
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+    return { mid, len, q, to };
+  }), [lx, lz, s4, s5]);
+  const bands = useMemo(() => Array.from({ length: 9 }, (_, i) => 2.2 + i * 2.8), []);
 
-  useFrame(({ clock }) => {
-    if (levelAt(net.me.x) !== 4 || !bucketsRef.current) return;
-    const t = clock.elapsedTime * 0.65;
-    bucketsRef.current.children.forEach((child, i) => {
-      const phase = ((t + i / 7) % 1);
-      child.position.y = 1.4 + phase * 17.5;
-    });
+  useFrame((_, dt) => {
+    if (levelAt(net.me.x) !== 4) return;
+    for (const w of wheels.current) if (w) w.rotation.x -= dt * 1.6;
   });
+  const wheel = (i: number, y: number, z: number, r: number) => (
+    <group position={[0.62, y, z]} ref={g => { if (g) wheels.current[i] = g; }}>
+      <mesh rotation-z={Math.PI / 2} material={rust}><cylinderGeometry args={[r, r, 0.12, 20]} /></mesh>
+      {[0, 1, 2].map(k => <mesh key={k} rotation-x={k * Math.PI / 3} position-x={0.08} material={metal}><boxGeometry args={[0.05, r * 1.9, 0.07]} /></mesh>)}
+    </group>
+  );
 
   return (
-    <group position={[lx, 0, lz]} rotation-y={Math.PI}>
-      {/* Каркас шахты ковшового лифта */}
-      <mesh position={[-0.75, 10, 0]} material={metal} castShadow><boxGeometry args={[0.16, 20, 0.16]} /></mesh>
-      <mesh position={[0.75, 10, 0]} material={metal} castShadow><boxGeometry args={[0.16, 20, 0.16]} /></mesh>
-      <mesh position={[0, 10, -0.35]} material={rust}><boxGeometry args={[1.3, 19.6, 0.14]} /></mesh>
-      {/* Верхний редуктор с жёлтой полосой */}
-      <mesh position={[0, 20.4, 0]} material={rust} castShadow><boxGeometry args={[2.1, 1.6, 1.7]} /></mesh>
-      <mesh position={[0, 20.4, 0.88]} material={yellow}><boxGeometry args={[1.9, 0.35, 0.06]} /></mesh>
-      {/* Посадочная площадка */}
-      <mesh position={[0, 0.05, 1.1]} material={metal} receiveShadow><boxGeometry args={[2.4, 0.1, 2.0]} /></mesh>
-      {/* Движущиеся ковши */}
-      <group ref={bucketsRef}>
-        {Array.from({ length: 7 }, (_, i) => (
-          <group key={i} position={[0, 1.4 + i * 2.5, 0.32]}>
-            <mesh material={yellow} castShadow><boxGeometry args={[1.1, 0.55, 0.72]} /></mesh>
-            <mesh position={[0, 0.26, 0]} material={metal}><boxGeometry args={[1.18, 0.08, 0.78]} /></mesh>
+    <group>
+      <group position={[lx, 0, lz]}>
+        {/* Башмак: приёмный короб с воронкой, куда ссыпают мешки */}
+        <mesh position={[0, 0.65, 0]} material={casing} castShadow receiveShadow><boxGeometry args={[1.9, 1.3, 1.6]} /></mesh>
+        <mesh position={[0, 1.2, -1.05]} rotation-x={Math.PI} material={rust} castShadow><cylinderGeometry args={[0.62, 0.18, 0.75, 4, 1, true]} /></mesh>
+        <mesh position={[0, 1.58, -1.05]} rotation-y={Math.PI / 4} material={yellow}><boxGeometry args={[0.9, 0.06, 0.9]} /></mesh>
+        <mesh position={[0, 0.05, -1.55]} material={metal} receiveShadow><boxGeometry args={[2.4, 0.1, 1.3]} /></mesh>
+        {/* Мотор с ремнём на нижнем шкиве */}
+        <mesh position={[0.95, 0.35, 0.55]} rotation-z={Math.PI / 2} material={metal} castShadow><cylinderGeometry args={[0.24, 0.24, 0.5, 14]} /></mesh>
+        {wheel(0, 0.75, 0, 0.45)}
+        {/* Кожух: две шахты, вверх с полными ковшами и вниз с пустыми */}
+        {[-0.38, 0.38].map((x, i) => (
+          <mesh key={i} position={[x, (1.3 + H - 0.9) / 2, 0]} material={casing} castShadow receiveShadow><boxGeometry args={[0.66, H - 2.2, 0.66]} /></mesh>
+        ))}
+        {bands.map((y, i) => <mesh key={i} position-y={y} material={rust}><boxGeometry args={[1.56, 0.12, 0.8]} /></mesh>)}
+        {/* Смотровые лючки с жёлтой рамкой */}
+        {[3.2, 13.6].map((y, i) => (
+          <group key={i} position={[-0.38, y, -0.34]}>
+            <mesh material={yellow}><boxGeometry args={[0.5, 0.6, 0.04]} /></mesh>
+            <mesh position-z={-0.02} material={metal}><boxGeometry args={[0.4, 0.5, 0.04]} /></mesh>
           </group>
         ))}
+        {/* Надголовка с верхним шкивом и кровлей */}
+        <mesh position={[0, H, 0]} material={casing} castShadow><boxGeometry args={[2.0, 1.8, 2.0]} /></mesh>
+        <mesh position={[0, H + 1.05, 0]} rotation-y={Math.PI / 4} material={rust} castShadow><coneGeometry args={[1.6, 0.6, 4]} /></mesh>
+        <mesh position={[0, H + 0.62, -1.01]} material={yellow}><boxGeometry args={[1.8, 0.22, 0.03]} /></mesh>
+        {wheel(1, H, 0, 0.62)}
+        {/* Скоба-лестница с дугами по задней стороне */}
+        {[-0.28, 0.28].map((x, i) => <mesh key={i} position={[x, H / 2, 0.62]} material={metal}><boxGeometry args={[0.05, H - 1.2, 0.05]} /></mesh>)}
+        {Array.from({ length: Math.floor((H - 3) / 0.9) }, (_, i) => <mesh key={i} position={[0, 0.9 + i * 0.9, 0.62]} material={metal}><boxGeometry args={[0.56, 0.04, 0.04]} /></mesh>)}
+        {Array.from({ length: Math.floor((H - 4) / 1.6) }, (_, i) => <mesh key={i} position={[0, 3.2 + i * 1.6, 0.62]} rotation-x={Math.PI / 2} material={metal}><torusGeometry args={[0.42, 0.025, 4, 14, Math.PI]} /></mesh>)}
       </group>
+      {/* Самотёки в люки башен 4 и 5 */}
+      {spouts.map((s, i) => (
+        <group key={i}>
+          <mesh position={s.mid} quaternion={s.q} material={rust} castShadow><cylinderGeometry args={[0.2, 0.2, s.len, 10]} /></mesh>
+          <mesh position={s.to} material={metal}><cylinderGeometry args={[0.32, 0.32, 0.3, 10]} /></mesh>
+        </group>
+      ))}
     </group>
   );
 }
@@ -272,8 +314,8 @@ function UnionArmoredDrezina({ metal, rust, yellow, blue, dark }: {
   const trackLen = rx1 - rx0;
   const trackMid = (rx0 + rx1) / 2;
   const sleepers = useMemo(() => Array.from({ length: 42 }, (_, i) => rx0 + 1 + (i / 41) * (trackLen - 2)), [rx0, trackLen]);
-  const wood = useMemo(() => pbr('weathered_planks', 2, { color: '#5c4b39' }), []);
-  const armor = useMemo(() => pbr('painted_metal_shutter', 2, { color: '#596150', metal: 0.55 }), []);
+  const wood = useMemo(() => pbr('weathered_planks', 2, { proj: true, color: '#5c4b39' }), []);
+  const armor = useMemo(() => pbr('painted_metal_shutter', 2, { proj: true, color: '#596150', metal: 0.55 }), []);
   const lampGlow = useMemo(() => std({ color: '#ffdf88', emissive: '#ffbb44', emissiveIntensity: 2.2 }), []);
 
   useFrame(({ clock }) => {
@@ -320,8 +362,8 @@ function UnionArmoredDrezina({ metal, rust, yellow, blue, dark }: {
         {/* Нижний бронекорпус с наклонными листами */}
         <mesh position-y={1.32} material={armor} castShadow receiveShadow><boxGeometry args={[7.1, 1.35, 2.65]} /></mesh>
         {/* Носовой и кормовой бронещиты */}
-        <mesh position={[-3.68, 1.15, 0]} rotation-z={0.3} material={armor} castShadow><boxGeometry args={[0.5, 1.3, 2.55]} /></mesh>
-        <mesh position={[3.68, 1.15, 0]} rotation-z={-0.3} material={armor} castShadow><boxGeometry args={[0.5, 1.3, 2.55]} /></mesh>
+        <mesh position={[-3.68, 1.15, 0]} rotation-z={0.3} material={armor} castShadow><boxGeometry args={[0.5, 1.3, 2.5]} /></mesh>
+        <mesh position={[3.68, 1.15, 0]} rotation-z={-0.3} material={armor} castShadow><boxGeometry args={[0.5, 1.3, 2.5]} /></mesh>
         {/* Жёлто-синяя полоса Союза Южных Общин по бортам */}
         <mesh position={[0, 1.12, 1.35]} material={yellow}><boxGeometry args={[6.4, 0.24, 0.04]} /></mesh>
         <mesh position={[0, 0.92, 1.35]} material={blue}><boxGeometry args={[6.4, 0.16, 0.04]} /></mesh>
@@ -358,11 +400,11 @@ export function UnionElevator3D() {
   const [rateText, setRateText] = useState('1 ОБЛ. = 1.00 КР.');
   const ver = useRef(-1);
 
-  const concrete = useMemo(() => pbr('cracked_concrete_wall', 3, { color: '#a89f90' }), []);
-  const rust = useMemo(() => pbr('rusty_metal_02', 2, { metal: 0.55 }), []);
-  const iron = useMemo(() => pbr('rusty_corrugated_iron', 2.5, { color: '#6b655a', metal: 0.45 }), []);
+  const concrete = useMemo(() => pbr('cracked_concrete_wall', 2.6, { color: '#b3a998' }), []);   // без proj: у башен свои UV в метрах (meterCyl), без шва на 45°
+  const rust = useMemo(() => pbr('rusty_metal_02', 2, { proj: true, metal: 0.55 }), []);
+  const iron = useMemo(() => pbr('rusty_corrugated_iron', 2.5, { proj: true, color: '#6b655a', metal: 0.45 }), []);
   const metal = useMemo(() => std({ color: '#3b3e3d', metalness: 0.72, roughness: 0.52 }), []);
-  const wood = useMemo(() => pbr('weathered_planks', 2, { color: '#7a6348' }), []);
+  const wood = useMemo(() => pbr('weathered_planks', 2, { proj: true, color: '#7a6348' }), []);
   const dark = useMemo(() => new THREE.MeshStandardMaterial({ color: '#141513', roughness: 0.9 }), []);
   const yellow = useMemo(() => std({ color: '#d8a62c', roughness: 0.65 }), []);
   const blue = useMemo(() => std({ color: '#24527a', roughness: 0.65 }), []);

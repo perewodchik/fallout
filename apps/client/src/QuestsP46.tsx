@@ -108,7 +108,7 @@ function GardenBed3D({
 }) {
   const plantsRef = useRef<THREE.Group>(null!);
   const beesRef = useRef<THREE.Group>(null!);
-  const wood = useMemo(() => pbr('weathered_planks', 2, { color: '#7a5d42' }), []);
+  const wood = useMemo(() => pbr('weathered_planks', 2, { proj: true, color: '#7a5d42' }), []);
   const soil = useMemo(() => std({ color: plot?.watered ? '#2c1e14' : '#433022', roughness: 0.98 }), [plot?.watered]);
   const info = plot ? PLANT_SPECIES[plot.species] : null;
   const stemMat = useMemo(() => std({ color: info?.stemColor ?? '#4a8a38', roughness: 0.85 }), [info?.stemColor]);
@@ -250,8 +250,8 @@ function GardenBed3D({
 
 /** Вход в бункер «Семенной Ковчег» у Сухого Ключа (315, 130) */
 function ArkBunkerEntrance({ stabilized, alive }: { stabilized: boolean; alive: boolean }) {
-  const concrete = useMemo(() => pbr('cracked_concrete_wall', 2, { color: '#8a8d86' }), []);
-  const steel = useMemo(() => pbr('rusty_metal_02', 2, { color: '#4d6066', metal: 0.65 }), []);
+  const concrete = useMemo(() => pbr('cracked_concrete_wall', 2, { proj: true, color: '#8a8d86' }), []);
+  const steel = useMemo(() => pbr('rusty_metal_02', 2, { proj: true, color: '#4d6066', metal: 0.65 }), []);
   const frost = useMemo(() => std({ color: '#c8f0ff', emissive: '#6ad5ff', emissiveIntensity: stabilized ? 1.4 : 0.35, roughness: 0.3 }), [stabilized]);
   const lampRef = useRef<THREE.MeshStandardMaterial>(null!);
 
@@ -358,7 +358,7 @@ function BabkaZoya3D() {
 
 /** Судебная трибуна в Изделии (L03 «Суд в воронке») */
 function IzdelieCourtTribune3D() {
-  const wood = useMemo(() => pbr('weathered_planks', 2, { color: '#705238' }), []);
+  const wood = useMemo(() => pbr('weathered_planks', 2, { proj: true, color: '#705238' }), []);
   const darkWood = useMemo(() => std({ color: '#3b281a', roughness: 0.85 }), []);
   const brass = useMemo(() => std({ color: '#d8ad42', metalness: 0.72, roughness: 0.35 }), []);
   const clothDef = useMemo(() => std({ color: '#345e7d', roughness: 0.92 }), []);

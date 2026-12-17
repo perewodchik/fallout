@@ -22,7 +22,7 @@ function OneCampfire({ fire }: { fire: CampFireSnap }) {
   const light = useRef<THREE.PointLight>(null!);
   const flameA = useRef<THREE.Mesh>(null!), flameB = useRef<THREE.Mesh>(null!);
   const sparks = useRef<THREE.Mesh[]>([]);
-  const logMat = useMemo(() => pbr('weathered_planks', 2, { color: '#7a6550' }), []);
+  const logMat = useMemo(() => pbr('weathered_planks', 2, { proj: true, color: '#7a6550' }), []);
   const stones = useMemo(() => Array.from({ length: 10 }, (_, i) => {
     const a = (i / 10) * Math.PI * 2;
     return [Math.sin(a) * 0.62, Math.cos(a) * 0.62, a] as [number, number, number];

@@ -217,7 +217,7 @@ function makeEvseyMapTexture() {
 
 /** Довоенный холодильник 50-х с закруглёнными углами (вопрос владельцу #8 — многодетальный PBR) */
 function RetroFridge50s({ x, z, y = 0, rot = 0 }: { x: number; z: number; y?: number; rot?: number }) {
-  const enamel = useMemo(() => pbr('painted_metal_shutter', 2, { color: '#cbe0d4', metal: 0.25, rough: 0.35 }), []);
+  const enamel = useMemo(() => pbr('painted_metal_shutter', 2, { proj: true, color: '#cbe0d4', metal: 0.25, rough: 0.35 }), []);
   const chrome = useMemo(() => std({ color: '#d4dcd8', metalness: 0.9, roughness: 0.2 }), []);
   const dark = useMemo(() => std({ color: '#222624', roughness: 0.9 }), []);
   return (
@@ -240,7 +240,7 @@ function RetroFridge50s({ x, z, y = 0, rot = 0 }: { x: number; z: number; y?: nu
 
 /** Пузатый ламповый радиоприёмник 50-х с янтарной шкалой */
 function TubeRadio50s({ x, z, y = 0, rot = 0 }: { x: number; z: number; y?: number; rot?: number }) {
-  const wood = useMemo(() => pbr('weathered_planks', 1, { color: '#7a4a2a' }), []);
+  const wood = useMemo(() => pbr('weathered_planks', 1, { proj: true, color: '#7a4a2a' }), []);
   const dial = useMemo(() => std({ color: '#ffdf8c', emissive: '#ff9d2b', emissiveIntensity: 1.4 }), []);
   const cloth = useMemo(() => std({ color: '#a89674', roughness: 0.95 }), []);
   const knob = useMemo(() => std({ color: '#1b1612', roughness: 0.4 }), []);
@@ -258,7 +258,7 @@ function TubeRadio50s({ x, z, y = 0, rot = 0 }: { x: number; z: number; y?: numb
 
 /** Довоенный проигрыватель с вращающейся пластинкой */
 function Turntable50s({ x, z, y = 0, rot = 0 }: { x: number; z: number; y?: number; rot?: number }) {
-  const wood = useMemo(() => pbr('weathered_planks', 1, { color: '#5c3820' }), []);
+  const wood = useMemo(() => pbr('weathered_planks', 1, { proj: true, color: '#5c3820' }), []);
   const vinyl = useMemo(() => std({ color: '#121212', metalness: 0.25, roughness: 0.25 }), []);
   const label = useMemo(() => std({ color: '#c8422a', roughness: 0.6 }), []);
   const chrome = useMemo(() => std({ color: '#cfd4d0', metalness: 0.85, roughness: 0.25 }), []);
@@ -282,8 +282,8 @@ function Turntable50s({ x, z, y = 0, rot = 0 }: { x: number; z: number; y?: numb
 
 /** Автомат Ядер-Колы 50-х (сломанный, в баре Варвары и на Колесе) */
 function ColaMachine50s({ x, z, y = 0, rot = 0 }: { x: number; z: number; y?: number; rot?: number }) {
-  const red = useMemo(() => pbr('painted_metal_shutter', 2, { color: '#a82c22', metal: 0.35 }), []);
-  const cream = useMemo(() => pbr('painted_metal_shutter', 2, { color: '#dfd3b5', metal: 0.2 }), []);
+  const red = useMemo(() => pbr('painted_metal_shutter', 2, { proj: true, color: '#a82c22', metal: 0.35 }), []);
+  const cream = useMemo(() => pbr('painted_metal_shutter', 2, { proj: true, color: '#dfd3b5', metal: 0.2 }), []);
   const glow = useMemo(() => std({ color: '#ffecd0', emissive: '#ff7034', emissiveIntensity: 0.9 }), []);
   const dark = useMemo(() => std({ color: '#141210', roughness: 0.9 }), []);
   return (
@@ -299,7 +299,7 @@ function ColaMachine50s({ x, z, y = 0, rot = 0 }: { x: number; z: number; y?: nu
 
 /** Кровать с металлической спинкой, матрасом и одеялом */
 function IronBed50s({ x, z, y = 0, rot = 0, scale = 1 }: { x: number; z: number; y?: number; rot?: number; scale?: number }) {
-  const metal = useMemo(() => pbr('rusty_metal_02', 2, { metal: 0.6 }), []);
+  const metal = useMemo(() => pbr('rusty_metal_02', 2, { proj: true, metal: 0.6 }), []);
   const blanket = useMemo(() => std({ color: '#5c6652', roughness: 0.95 }), []);
   const pillow = useMemo(() => std({ color: '#d8ceb4', roughness: 0.95 }), []);
   return (
@@ -315,7 +315,7 @@ function IronBed50s({ x, z, y = 0, rot = 0, scale = 1 }: { x: number; z: number;
 
 /** Шкаф 50-х с дверцами */
 function Wardrobe50s({ x, z, y = 0, rot = 0 }: { x: number; z: number; y?: number; rot?: number }) {
-  const wood = useMemo(() => pbr('weathered_planks', 2, { color: '#705238' }), []);
+  const wood = useMemo(() => pbr('weathered_planks', 2, { proj: true, color: '#705238' }), []);
   const brass = useMemo(() => std({ color: '#c9a227', metalness: 0.8, roughness: 0.3 }), []);
   return (
     <group position={[x, y, z]} rotation-y={rot}>
@@ -328,7 +328,7 @@ function Wardrobe50s({ x, z, y = 0, rot = 0 }: { x: number; z: number; y?: numbe
 
 /** Печка-буржуйка с тлеющей дверцей */
 function WoodStove({ x, z, y = 0 }: { x: number; z: number; y?: number }) {
-  const iron = useMemo(() => pbr('rusty_metal_02', 2, { color: '#3b3732', metal: 0.7 }), []);
+  const iron = useMemo(() => pbr('rusty_metal_02', 2, { proj: true, color: '#3b3732', metal: 0.7 }), []);
   const ember = useMemo(() => std({ color: '#ff7028', emissive: '#ff4810', emissiveIntensity: 1.5 }), []);
   return (
     <group position={[x, y, z]}>
@@ -342,7 +342,7 @@ function WoodStove({ x, z, y = 0 }: { x: number; z: number; y?: number }) {
 /** Стена жестяных колокольчиков Сторожей Тишины (инстансы/группа, качаются на ветру) */
 function BellsWall({ x, z, rot = 0 }: { x: number; z: number; rot?: number }) {
   const tin = useMemo(() => std({ color: '#9c9484', metalness: 0.7, roughness: 0.4 }), []);
-  const wood = useMemo(() => pbr('weathered_planks', 2), []);
+  const wood = useMemo(() => pbr('weathered_planks', 2, { proj: true }), []);
   const grp = useRef<THREE.Group>(null!);
   useFrame(({ clock }) => {
     if (!grp.current) return;
@@ -371,7 +371,7 @@ function BellsWall({ x, z, rot = 0 }: { x: number; z: number; rot?: number }) {
 
 /** Алтарь со свечами в банках (мерцающий свет) */
 function CandlesAltar({ x, z }: { x: number; z: number }) {
-  const stone = useMemo(() => pbr('cracked_concrete_wall', 2), []);
+  const stone = useMemo(() => pbr('cracked_concrete_wall', 2, { proj: true }), []);
   const wax = useMemo(() => std({ color: '#ebe2ca', roughness: 0.85 }), []);
   const flame = useMemo(() => std({ color: '#fff0b8', emissive: '#ffaa30', emissiveIntensity: 2.6 }), []);
   const pts = [[-0.45, -0.15], [-0.2, 0.12], [0, 0], [0.22, -0.1], [0.42, 0.1], [-0.1, -0.18]] as const;
@@ -391,7 +391,7 @@ function CandlesAltar({ x, z }: { x: number; z: number }) {
 /** Живая настенная карта Евсея в Ржавом Броде: цветные булавки обновляются по флагам мира! */
 function EvseyWallMap({ x, z, rot = 0 }: { x: number; z: number; rot?: number }) {
   const mapTex = useMemo(makeEvseyMapTexture, []);
-  const frameMat = useMemo(() => pbr('weathered_planks', 2, { color: '#5c422a' }), []);
+  const frameMat = useMemo(() => pbr('weathered_planks', 2, { proj: true, color: '#5c422a' }), []);
   const [, force] = useState(0);
   const ver = useRef(-1);
 
@@ -453,8 +453,8 @@ function ProceduralProp({ prop }: { prop: HomeProp }) {
   const wantedTex = useMemo(() => (prop.model === 'wanted_board' ? makeWantedTexture() : null), [prop.model]);
   const postTex = useMemo(() => (prop.model === 'post_wall' ? makePostWallTexture() : null), [prop.model]);
   const schoolTex = useMemo(() => (prop.model === 'school_board' ? makeSchoolBoardTexture() : null), [prop.model]);
-  const wood = useMemo(() => pbr('weathered_planks', 2), []);
-  const rust = useMemo(() => pbr('rusty_metal_02', 2, { metal: 0.65 }), []);
+  const wood = useMemo(() => pbr('weathered_planks', 2, { proj: true }), []);
+  const rust = useMemo(() => pbr('rusty_metal_02', 2, { proj: true, metal: 0.65 }), []);
   const brass = useMemo(() => std({ color: '#d4a63a', metalness: 0.82, roughness: 0.28 }), []);
   const leather = useMemo(() => std({ color: '#6b3622', roughness: 0.8 }), []);
 
@@ -582,8 +582,8 @@ function ProceduralProp({ prop }: { prop: HomeProp }) {
 function DynamicRoofs() {
   const [insideId, setInsideId] = useState<string>('');
   const last = useRef('');
-  const roofIron = useMemo(() => pbr('rusty_corrugated_iron', 2, { color: '#7a5d4e', metal: 0.45 }), []);
-  const roofWood = useMemo(() => pbr('weathered_planks', 2, { color: '#6b553f' }), []);
+  const roofIron = useMemo(() => pbr('rusty_corrugated_iron', 2, { proj: true, color: '#7a5d4e', metal: 0.45 }), []);
+  const roofWood = useMemo(() => pbr('weathered_planks', 2, { proj: true, color: '#6b553f' }), []);
 
   useFrame(() => {
     if (levelAt(net.me.x) !== 4) return;
@@ -647,8 +647,8 @@ function DynamicRoofs() {
 
 /** Внутренние перегородки, решётка камеры и лестницы */
 function HomePartitions() {
-  const wood = useMemo(() => pbr('weathered_planks', 2, { color: '#7a634c' }), []);
-  const scrap = useMemo(() => pbr('rusty_corrugated_iron', 2, { metal: 0.5 }), []);
+  const wood = useMemo(() => pbr('weathered_planks', 2, { proj: true, color: '#7a634c' }), []);
+  const scrap = useMemo(() => pbr('rusty_corrugated_iron', 2, { proj: true, metal: 0.5 }), []);
   const bars = useMemo(() => std({ color: '#3b322b', metalness: 0.75, roughness: 0.5 }), []);
 
   return (

@@ -82,9 +82,9 @@ export function ZavtraHorizon3D() {
   const [visitors, setVisitors] = useState<number>(Number(net.legends.flags.visitors_count ?? ZAVTRA.startVisitors));
   const [blackout, setBlackout] = useState<boolean>(net.legends.flags.opening_outcome === 'blackout');
 
-  const concrete = useMemo(() => pbr('cracked_concrete_wall', 3, { color: '#c8bfa8' }), []);
-  const steel = useMemo(() => pbr('metal_plate', 2, { color: '#9aa7b8', metal: 0.72, rough: 0.35 }), []);
-  const rust = useMemo(() => pbr('rusty_metal_02', 2, { color: '#9e4a38', metal: 0.55 }), []);
+  const concrete = useMemo(() => pbr('cracked_concrete_wall', 3, { proj: true, color: '#c8bfa8' }), []);
+  const steel = useMemo(() => pbr('metal_plate', 2, { proj: true, color: '#9aa7b8', metal: 0.72, rough: 0.35 }), []);
+  const rust = useMemo(() => pbr('rusty_metal_02', 2, { proj: true, color: '#9e4a38', metal: 0.55 }), []);
   const darkMetal = useMemo(() => std({ color: '#1d2430', metalness: 0.75, roughness: 0.42 }), []);
   const goldMat = useMemo(() => std({ color: '#e8b83a', metalness: 0.78, roughness: 0.25, emissive: '#6e4a08', emissiveIntensity: 0.35 }), []);
   const glassDome = useMemo(() => std({ color: '#38bdf8', transparent: true, opacity: 0.34, roughness: 0.15, metalness: 0.2, side: THREE.DoubleSide }), []);

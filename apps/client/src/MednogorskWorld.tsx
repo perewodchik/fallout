@@ -159,8 +159,8 @@ function OkoTelescope({ l02 }: { l02?: MsgMednogorsk['l02'] }) {
   const elRef = useRef<THREE.Group>(null!);
   const beaconMat = useRef<THREE.MeshStandardMaterial>(null!);
   const dishTex = useMemo(makeDishTexture, []);
-  const concrete = useMemo(() => pbr('cracked_concrete_wall', 3, { color: '#7d7a72' }), []);
-  const rust = useMemo(() => pbr('rusty_metal_02', 2.5, { metal: 0.65 }), []);
+  const concrete = useMemo(() => pbr('cracked_concrete_wall', 3, { proj: true, color: '#7d7a72' }), []);
+  const rust = useMemo(() => pbr('rusty_metal_02', 2.5, { proj: true, metal: 0.65 }), []);
   const steel = useMemo(() => std({ color: '#4c5458', metalness: 0.72, roughness: 0.48 }), []);
   const redSteel = useMemo(() => std({ color: '#8f3024', metalness: 0.45, roughness: 0.6 }), []);
   const dishMat = useMemo(() => new THREE.MeshStandardMaterial({ map: dishTex, metalness: 0.45, roughness: 0.55, side: THREE.DoubleSide }), [dishTex]);
@@ -404,7 +404,7 @@ function VityazPowerArmor({ l05 }: { l05?: MsgMednogorsk['l05'] }) {
 function StrelaMonorail({ l07 }: { l07?: MsgMednogorsk['l07'] }) {
   const trainRef = useRef<THREE.Group>(null!);
   const fireRef = useRef<THREE.PointLight>(null!);
-  const concrete = useMemo(() => pbr('cracked_concrete_wall', 3, { color: '#8a867e' }), []);
+  const concrete = useMemo(() => pbr('cracked_concrete_wall', 3, { proj: true, color: '#8a867e' }), []);
   const steel = useMemo(() => std({ color: '#4f5559', metalness: 0.7, roughness: 0.45 }), []);
   const dark = useMemo(() => std({ color: '#1c1f22', metalness: 0.75, roughness: 0.5 }), []);
   const liveryTex = useMemo(makeStrelaLiveryTexture, []);
@@ -612,8 +612,8 @@ function WheelGatePost({ l09 }: { l09?: MsgMednogorsk['l09'] }) {
   const gx = L09_POST_POS.x, gz = L09_POST_POS.z, gy = terrainAt(gx, gz);
   const sx = L09_SYCH_POS.x, sz = L09_SYCH_POS.z, sy = terrainAt(sx, sz);
   const m = useMemo(() => ({
-    wood: pbr('weathered_planks', 1.5), dark: pbr('weathered_planks', 1.5, { color: '#7a6a58' }),
-    roof: pbr('rusty_corrugated_iron', 1.2, { color: '#8a6a5a', metal: 0.4 }), rust: pbr('rusty_metal_02', 1.5, { metal: 0.6 }),
+    wood: pbr('weathered_planks', 1.5, { proj: true }), dark: pbr('weathered_planks', 1.5, { proj: true, color: '#7a6a58' }),
+    roof: pbr('rusty_corrugated_iron', 1.2, { proj: true, color: '#8a6a5a', metal: 0.4 }), rust: pbr('rusty_metal_02', 1.5, { proj: true, metal: 0.6 }),
   }), []);
   const posts: [number, number, number][] = [[-0.85, -0.6, 2.35], [0.85, -0.6, 2.35], [-0.85, 0.55, 2.05], [0.85, 0.55, 2.05]];
   const lamp = l09?.gateOpened ? '#58ff96' : '#ffaa38';
