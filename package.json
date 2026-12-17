@@ -16,6 +16,7 @@
     "stand": "node tools/stand.mjs",
     "test": "npm test -w @db/shared && npm test -w @db/server",
     "check:world": "tsx tools/world-check/index.mts",
+    "check:perf": "tsx tools/world-check/perf.mts",
     "lint:style": "node tools/lint-style.mjs"
   }
 }

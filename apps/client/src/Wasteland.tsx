@@ -113,12 +113,21 @@ function landGeo(x0: number, z0: number, nx: number, nz: number, st: number, h: 
 }
 const CHUNK = 36;
 function Land() {
-  const { group, chunks } = useMemo(() => {
+  const { group, chunks, supers } = useMemo(() => {
     const mat = groundMaterial(), group = Object.assign(new THREE.Group(), { name: 'land' }), chunks: { x: number; z: number; fine: THREE.Mesh | null; rough: THREE.Mesh; x0: number; z0: number; nx: number; nz: number }[] = [];
     const none = () => null, add = (g: THREE.BufferGeometry) => { const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.raycast = none; group.add(m); return m; };
     for (let z = RIVER.z1; z < SURF.z1 + PAD; z += CHUNK) for (let x = SURF.x0 - PAD; x < SURF.x1 + PAD; x += CHUNK) {
       const nx = Math.min(CHUNK, SURF.x1 + PAD - x), nz = Math.min(CHUNK, SURF.z1 + PAD - z);
       chunks.push({ x: x + nx / 2, z: z + nz / 2, x0: x, z0: z, nx, nz, fine: null, rough: add(landGeo(x, z, Math.ceil(nx / 4), Math.ceil(nz / 4), 4, landAt, 1.2)) });
+    }
+    // Дальше ближнего круга куски по 36 м сшиты в листы по 4×4: один вызов отрисовки вместо шестнадцати (было ~400 на кадр).
+    // Лист, к которому игрок подошёл, раскрывается обратно в куски — им нужна подмена на мелкую сетку.
+    const supers: { x0: number; z0: number; x1: number; z1: number; mesh: THREE.Mesh; kids: typeof chunks; open: boolean }[] = [], SUP = CHUNK * 4, bySup = new Map<string, typeof chunks>();
+    for (const c of chunks) { const k = `${Math.floor((c.x0 - SURF.x0 + PAD) / SUP)},${Math.floor((c.z0 - RIVER.z1) / SUP)}`; (bySup.get(k) ?? bySup.set(k, []).get(k)!).push(c); }
+    for (const kids of bySup.values()) {
+      const geo = mergeGeometries(kids.map(c => c.rough.geometry), false); if (!geo) continue;
+      for (const c of kids) c.rough.visible = false;
+      supers.push({ x0: Math.min(...kids.map(c => c.x0)), z0: Math.min(...kids.map(c => c.z0)), x1: Math.max(...kids.map(c => c.x0 + c.nx)), z1: Math.max(...kids.map(c => c.z0 + c.nz)), mesh: add(geo), kids, open: false });
     }
     // дальние холмы: под ближней сеткой опущены, чтобы не просвечивали в ложбинах
     const far = (x: number, z: number) => { const out = Math.hypot(Math.max(0, SURF.x0 - x, x - SURF.x1), Math.max(0, SURF.z0 - z, z - SURF.z1)), y = out > 0 ? landAt(x, z) : outer(x, z, 0); return y - (z > RIVER.z1 + 4 && out < PAD - 4 ? 5 : 0); };
@@ -129,7 +138,7 @@ function Land() {
     for (let x = SURF.x0 - PAD; x < SURF.x1 + PAD; x += 48) { const n = Math.min(48, SURF.x1 + PAD - x); add(landGeo(x, RIVER.z1 - 26, n, 26, 1, (a, b) => bank(a, b, false))); add(landGeo(x, SURF.z0 - 2, n, 36, 1, (a, b) => bank(a, b, true))); }
     // пули, камера и прицел: луч считаем по самой карте высот, без перебора треугольников
     const ray = new THREE.Mesh(); ray.raycast = (rc, hits) => { const o = rc.ray.origin, d = rc.ray.direction; if (levelAt(o.x) !== 4) return; const t = rayTerrain(o, d, Math.min(rc.far, 900)); if (t >= rc.near && t <= rc.far) hits.push({ distance: t, point: o.clone().addScaledVector(d, t), object: ray }); }; group.add(ray);
-    return { group, chunks };
+    return { group, chunks, supers };
   }, []);
   const turn = useRef(0);
   useFrame(() => {
@@ -138,7 +147,13 @@ function Land() {
     let made = 0; for (const c of chunks) {
       const dx = Math.max(0, Math.abs(net.me.x - c.x) - c.nx / 2), dz = Math.max(0, Math.abs(net.me.z - c.z) - c.nz / 2), d = Math.hypot(dx, dz), near = d < (LOW ? 42 : 80);
       if (near && !c.fine && (made < 2 || d < 10)) { made++; const m = new THREE.Mesh(landGeo(c.x0, c.z0, c.nx, c.nz, 1, landAt, 0.6), c.rough.material); m.receiveShadow = true; m.castShadow = !LOW; m.raycast = () => null; c.fine = m; group.add(m); }
-      if (c.fine) { c.fine.visible = near; c.rough.visible = !near; if (d > 160) { group.remove(c.fine); c.fine.geometry.dispose(); c.fine = null; } }
+      if (c.fine) { c.fine.visible = near; if (d > 160) { group.remove(c.fine); c.fine.geometry.dispose(); c.fine = null; } }
+    }
+    // лист открыт, пока хоть один его кусок ближе порога мелкой сетки (расстояние до листа = до ближайшего куска): тогда рисуются куски, грубые — там, где мелкой нет
+    const open = LOW ? 42 : 80;
+    for (const s of supers) {
+      const dx = Math.max(0, s.x0 - net.me.x, net.me.x - s.x1), dz = Math.max(0, s.z0 - net.me.z, net.me.z - s.z1); s.open = Math.hypot(dx, dz) < open;
+      s.mesh.visible = !s.open; for (const c of s.kids) c.rough.visible = s.open && !(c.fine && c.fine.visible);
     }
     turn.current++;
   });

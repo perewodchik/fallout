@@ -1,6 +1,7 @@
 // Общие кирпичики города «Завтра»: материалы, сборщик мешей с UV в метрах, сид-генератор. Пользуются Plateau.tsx и PlateauLife.tsx
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
+import { adaptSegments } from './geoDetail';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PLATEAU_X0 } from '@db/shared';
 import { pbr } from './pbr';
@@ -34,6 +35,7 @@ const SHADOWLESS = new Set<MK>(['glass', 'water', 'cyan', 'pinkN', 'goldN', 'red
 export class Kit {
   parts = new Map<MK, THREE.BufferGeometry[]>();
   add(m: MK, g: THREE.BufferGeometry, x: number, y: number, z: number, rot: [number, number, number] = [0, 0, 0]) {
+    g = adaptSegments(g);
     g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot, 'YXZ')), new THREE.Vector3(1, 1, 1)));
     const ng = g.index ? g.toNonIndexed() : g; for (const a of Object.keys(ng.attributes)) if (!['position', 'normal', 'uv'].includes(a)) ng.deleteAttribute(a);
     if (!this.parts.has(m)) this.parts.set(m, []); this.parts.get(m)!.push(ng); return this;

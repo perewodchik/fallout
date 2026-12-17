@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { adaptSegments } from './geoDetail';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { WORLD, RIDES, S, alarmOn, levelAt, type Box, type M00Door } from '@db/shared';
 import { net } from './net';
@@ -124,6 +125,7 @@ export class Build {
   /** Пыль пустоши: краска тусклее и теплее, у земли грязнее */
   dusty = false;
   add(mat: Mat, g: THREE.BufferGeometry, pos: V3, rot: V3 = [0, 0, 0]) {
+    g = adaptSegments(g);
     g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot, 'YXZ')), new THREE.Vector3(1, 1, 1)));
     const p = g.attributes.position, c = new Float32Array(p.count * 3), shade = this.top && !/lamp|cold|amber|grow|sky/.test(mat);
     for (let i = 0; i < p.count; i++) { const y = p.getY(i), k = shade ? 0.62 + 0.38 * THREE.MathUtils.smoothstep(y, -0.05, 0.9) - 0.3 * THREE.MathUtils.smoothstep(y, this.top - 0.9, this.top + 0.1) : 1; c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = k; }
