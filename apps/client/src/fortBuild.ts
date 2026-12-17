@@ -108,7 +108,7 @@ export function house(b: Build, h: Hut, o: { mat: Mat; inner: Mat; floor: Mat; w
     const n = Math.max(1, Math.round(l / 6)); for (let i = 0; i <= n; i++) { const q = -l / 2 + 0.2 + i * (l - 0.4) / n; if ((!door || Math.abs(q) > dw / 2 + 0.5) && !holes.some(c => c[2] && q + 0.25 > c[0] && q - 0.25 < c[1])) P('concrete', q, h.h / 2, t / 2 + 0.1, 0.5, h.h, 0.22); }
   }
   b.box(o.floor, h.x, 0.03, h.z, h.w - 0.3, 0.06, h.d - 0.3).box('ceil', h.x, h.h + 0.02, h.z, h.w, 0.04, h.d).box('concrete', h.x, h.h + 0.2, h.z, h.w + 1, 0.32, h.d + 1).box('dark', h.x, h.h + 0.38, h.z, h.w + 0.5, 0.06, h.d + 0.5);
-  const along = h.w >= h.d, n = Math.round((along ? h.w : h.d) / 4); for (let i = 1; i < n; i++) { const a = -0.5 + i / n; b.box('steel', h.x + (along ? a * h.w : 0), h.h - 0.14, h.z + (along ? 0 : a * h.d), along ? 0.18 : h.w - 0.3, 0.28, along ? h.d - 0.3 : 0.18); }
+  const along = h.w >= h.d, n = Math.round((along ? h.w : h.d) / 4); for (let i = 1; i < n; i++) { const a = -0.5 + i / n; b.box('steelRound', h.x + (along ? a * h.w : 0), h.h - 0.14, h.z + (along ? 0 : a * h.d), along ? 0.18 : h.w - 0.3, 0.28, along ? h.d - 0.3 : 0.18); }
   if (o.gable) { gable(b, h, o.gable, o.mat); return; }
   for (const s of [-1, 1]) b.box('concrete', h.x + s * (h.w / 2 + 0.35), h.h + 0.56, h.z, 0.2, 0.5, h.d + 0.9).box('concrete', h.x, h.h + 0.56, h.z + s * (h.d / 2 + 0.35), h.w + 0.9, 0.5, 0.2);
   b.box('tech', h.x - h.w * 0.4, h.h + 0.85, h.z + h.d * 0.36, 1.6, 0.9, 1.2).cyl('dark', h.x - h.w * 0.4, h.h + 1.32, h.z + h.d * 0.36, 0.4, 0.06).cyl('steel', h.x + h.w * 0.42, h.h + 1.1, h.z - h.d * 0.36, 0.16, 1.4).cyl('steel', h.x + h.w * 0.42, h.h + 1.85, h.z - h.d * 0.36, 0.26, 0.12);
