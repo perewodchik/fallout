@@ -113,8 +113,10 @@ export class Economy {
   }
   onEnemyKilled(e: Enemy) {
     if (!e.tag?.startsWith('job:')) return;
-    const id = e.tag.slice(4);
-    if (!this.room.enemies.some(o => o.tag === e.tag && o.state !== ES.Dead)) this.finish(id);
+    const id = e.tag.slice(4), left = this.room.enemies.filter(o => o.tag === e.tag && o.state !== ES.Dead).length;
+    if (!left) { this.finish(id); return; }
+    // по ходу зачистки — спокойный счёт сверху экрана: видно, что дело движется и сколько ещё прячется
+    this.room.fx.push({ k: 'tally', text: `${JOBS.find(x => x.id === id)?.title ?? 'Заказ'}: осталось ${left}` });
   }
   /** Доставка: отшельник Пахом */
   hermit(p: Player) {

@@ -135,6 +135,7 @@ export function MissionHud() {
       if (f.k === 'say' && !inBox && ![...net.roster.values()].some(p => p.name === f.who)) void speak(f.who, f.text);
       if (f.k === 'say') setLines(l => [...l.slice(-2), { id: ++lineId, who: f.who, text: f.text, at: performance.now() }]);
       if (f.k === 'deny') setDeny({ text: f.text, at: performance.now() });
+      if (f.k === 'tally') net.onNote(f.text);
     });
     const offKey = onKey(c => {
       const d = net.dlg; if (!d.node || d.speaker !== net.id) return;

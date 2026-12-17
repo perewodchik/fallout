@@ -141,6 +141,8 @@ test('доска заказов: зачистка — враги с меткой
   m.eco.job(a, 'roadpost', 'take');
   assert.ok(r.enemies.filter((e: any) => e.tag === 'job:roadpost').length >= 3);
   const caps = r.players.get('B').inv.caps ?? 0;
+  r.fx.length = 0; const first = r.enemies.find((e: any) => e.tag === 'job:roadpost'); r.damageEnemy(a, first, 9999, 'торс', false);
+  assert.ok(r.fx.some((f: any) => f.k === 'tally' && /осталось \d/.test(f.text)), 'по ходу зачистки виден счёт');
   killAll(r, 'job:roadpost');
   assert.equal(r.players.get('B').inv.caps, caps + 220);
   assert.equal(m.eco.jobs.find((j: any) => j.id === 'roadpost').state, 'done');

@@ -146,7 +146,9 @@ export class Chapter2 {
 
   onEnemyKilled(e: Enemy) {
     const m = this.m;
-    if (e.tag === 'den' && !m.flags.sheriffDone && !this.room.enemies.some(o => o.tag === 'den' && o.state !== ES.Dead)) {
+    const denLeft = e.tag === 'den' ? this.room.enemies.filter(o => o.tag === 'den' && o.state !== ES.Dead).length : 0;
+    if (e.tag === 'den' && !m.flags.sheriffDone && denLeft) this.room.fx.push({ k: 'tally', text: `Логово под опорой: гулей осталось ${denLeft}` });
+    if (e.tag === 'den' && !m.flags.sheriffDone && !denLeft) {
       m.flags.sheriffDone = true;
       this.service('Шериф Колт', m.flags.veraInfo ? 'Слышал стрельбу под опорой — тихо стало. Заходите за наградой.' : 'Слышал стрельбу под опорой — тихо стало. Заходите, расскажу про вашу Веру.');
     }
