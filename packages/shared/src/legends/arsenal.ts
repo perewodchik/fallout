@@ -76,6 +76,9 @@ export const FORT_PROPS: Box[] = [
   B(474, 388.4, 7.8, 2.6, 'wall', 2.9),                                    // грузовик у ангара
   ...[[522.4, 358.6], [522.4, 373.4]].map(([x, z]) => B(x, z, 1, 3.2, 'wall', 1.1)),   // мешки у ворот
   ...[[487.6, 399.4], [489, 399.8], [488.2, 401.2], [498.8, 356.4], [523.6, 350.4]].map(([x, z]) => B(x, z, 1.2, 1.2, 'crate', 1)), B(523.6, 345, 3.6, 3.6, 'wall', 5),
+  // двор: стойки навеса казармы, скамья, пожарный щит, баки кухни, бочки с горючим, генератор Цитадели
+  ...[511.6, 514.4].map(x => B(x, 400.6, 0.2, 0.2, 'wall', 2.9)), B(507.4, 401.5, 2.8, 0.45, 'table', 0.5), B(519.1, 401.6, 1.7, 0.36, 'wall', 2.1),
+  B(484.6, 350, 0.9, 2.1, 'crate', 1.15), B(485.85, 349.9, 0.8, 0.6, 'crate', 0.9), B(492.4, 404.3, 2.3, 1.7, 'crate', 1.0), B(485, 357, 2.3, 1.3, 'wall', 1.4),
 ];
 interface FortDweller { id: string; name: string; x: number; z: number; yaw: number; town: 'arsenal'; talk?: boolean; shop?: string; at?: [number, number]; pockets?: Record<string, number>; look: NpcLook; power?: 'molot' }
 const L = (sex: 'm' | 'f', skin: number, hair: string, hairColor: string, suit: string, trim: string, o: Partial<NpcLook> = {}): NpcLook => ({ sex, skin, hair, hairColor, suit, trim, ...o });

@@ -7,7 +7,7 @@ import { COURIER, FORT, FORT_HUTS, FORT_STAIRS, FORT_STANDS, GATE_HOUSE, HANGAR_
 import { net } from './net';
 import { Build, Poster, Screen, Static, Stencil, type Mat } from './Vault';
 import { Inst, Sign } from './Surface';
-import { GOODS, bench, bunk, domeGeo, hash, house, makeWalls, ribGeo, searchlight, shelf, stairs, table } from './fortBuild';
+import { GOODS, bench, bunk, corrugated, domeGeo, hash, house, makeWalls, ribGeo, searchlight, shelf, stairs, table } from './fortBuild';
 import { makeApc } from './fortVehicles';
 import { sfx } from './sfx';
 
@@ -72,24 +72,55 @@ function makeHangar(b: Build) {
 }
 function makeYards(b: Build) {
   const [, , bar, mess, med, store] = FORT_HUTS;
-  house(b, bar, { mat: 'concrete', inner: 'cream', floor: 'wood', win: 4 });
+  house(b, bar, { mat: 'concrete', inner: 'cream', floor: 'wood', win: 4, gable: 'rib' });
   for (const x of [501, 503.8, 506.6, 509.4, 512.2, 515]) { bunk(b, x, 412.5, 1); b.box('green', x + 1.15, 0.9, 413.6, 0.6, 1.7, 0.45).box('dark', x + 1.15, 1.3, 413.36, 0.4, 0.04, 0.02); } for (const x of [501, 503.8, 506.6]) bunk(b, x, 403.5, -1);
   for (const [z, l] of [[403.6, 3.2], [411.4, 5.2]]) b.box('cream', 518, 2, z, 0.25, 4, l).box('green', 518, 0.6, z, 0.29, 1.2, l + 0.04); b.box('cream', 518, 3.3, 407, 0.25, 1.4, 3.6).box('burlap', 508, 0.07, 408, 14, 0.015, 1.6);
   table(b, 522.6, 408.6, 2.8, 1.3); bench(b, 522.6, 407.4, 2.4); bench(b, 522.6, 409.9, 2.4); for (let i = 0; i < 6; i++) b.box(i % 2 ? 'cream' : 'red', 521.8 + i * 0.3, 0.81, 408.4 + hash(i, 3) * 0.5, 0.09, 0.008, 0.13, [0, hash(i, 5) * 3, 0]); b.cyl('steel', 523.6, 0.88, 408.9, 0.05, 0.14);
   b.box('wood', 523, 0.96, 402.7, 4, 0.08, 0.8).box('cream', 523, 0.46, 402.7, 3.8, 0.9, 0.7).box('dark', 522, 1.25, 402.6, 0.7, 0.5, 0.5).box('cold', 522, 1.28, 402.86, 0.5, 0.36, 0.02).cyl('copper', 524, 1.14, 402.7, 0.12, 0.28); for (const z of [409.4, 410.4, 411.4, 412.4]) b.box('green', 526.3, 1, z, 0.7, 2, 0.94).box('dark', 525.94, 1, z + 0.36, 0.02, 0.2, 0.05).box('dark', 525.94, 1.6, z, 0.02, 0.04, 0.5);
   for (const x of [503, 509, 515, 522.6]) b.box('dark', x, 3.78, 408, 1.8, 0.1, 0.34).box('lamp', x, 3.72, 408, 1.7, 0.04, 0.24);
-  house(b, mess, { mat: 'concrete', inner: 'cream', floor: 'floorTech', win: 4.4 });
+  house(b, mess, { mat: 'concrete', inner: 'cream', floor: 'floorTech', win: 4.4, gable: 'rib' });
   for (const x of [462, 467, 472, 477]) { table(b, x, 347.6, 2.8, 1); bench(b, x, 346.7, 2.6); bench(b, x, 348.5, 2.6); for (const k of [-0.7, 0.6]) b.cyl('cream', x + k, 0.83, 347.6 + k * 0.3, 0.13, 0.03).cyl('steel', x + k + 0.3, 0.87, 347.5, 0.04, 0.1); }
   b.box('steel', 468, 1.02, 343, 14, 0.07, 0.8).box('tech', 468, 0.5, 343, 13.8, 1, 0.7).box('steel', 468, 1.5, 342.9, 14, 0.04, 0.4); for (let i = 0; i < 6; i++) b.cyl('steel', 463 + i * 2, 1.2, 343, 0.24, 0.3).cyl('dark', 463 + i * 2, 1.36, 343, 0.21, 0.02);
   b.box('steel', 466, 0.5, 340.9, 10, 1, 0.8).box('dark', 466, 2.7, 340.9, 10, 0.7, 1); for (let i = 0; i < 5; i++) b.cyl('black', 462.2 + i * 1.9, 1.02, 340.9, 0.26, 0.04).cyl(i % 2 ? 'steel' : 'rust', 462.2 + i * 1.9, 1.2, 340.9, 0.22, 0.34); shelf(b, 458, 0, 345, 5, false); for (const x of [462, 470, 478]) b.box('lamp', x, 3.72, 346, 2, 0.05, 0.24);
-  house(b, med, { mat: 'concrete', inner: 'cream', floor: 'floorTech', win: 4 });
+  house(b, med, { mat: 'concrete', inner: 'cream', floor: 'floorTech', win: 4, gable: 'rust' });
   for (const x of [488.4, 491]) b.box('steel', x, 0.42, 342.4, 1, 0.06, 2.1).box('cream', x, 0.54, 342.4, 0.94, 0.18, 2).box('teal', x, 0.68, 341.7, 0.6, 0.1, 0.4).cyl('steel', x + 0.6, 1, 341.6, 0.02, 2).box('cold', x + 0.6, 1.8, 341.6, 0.14, 0.26, 0.06).box('red', x, 0.65, 342.9, 0.96, 0.03, 0.7);
   table(b, 495.4, 343, 1.6, 0.8); b.box('dark', 495.7, 1.05, 342.9, 0.5, 0.4, 0.4).box('cold', 495.7, 1.06, 343.11, 0.36, 0.28, 0.02); shelf(b, 488, 0, 347.4, 2.2, false, 4, 2); b.box('lamp', 492, 3.72, 345, 2, 0.05, 0.3).cyl('dark', 493.6, 2.6, 342.6, 0.34, 0.1).cyl('lamp', 493.6, 2.54, 342.6, 0.28, 0.02);
-  house(b, store, { mat: 'tech', inner: 'slab', floor: 'concrete', win: 5, winY: 2.8 });
+  house(b, store, { mat: 'tech', inner: 'slab', floor: 'concrete', win: 5, winY: 2.8, gable: 'rib' });
   shelf(b, 509, 0, 341.1, 15, true, 4, 2.3); b.box('wood', 509, 1.02, 345.4, 13, 0.08, 0.9).box('green', 509, 0.5, 345.4, 12.8, 1, 0.7).box('hazard', 509, 0.86, 345.77, 12.8, 0.12, 0.02); for (let i = 0; i < 5; i++) if (i !== 2) b.box(GOODS[i], 504.6 + i * 2.1, 1.18, 345.3, 0.6, 0.24, 0.4, [0, hash(i, 9) - 0.5, 0]);
   b.cyl('cold', 507.6, 1.22, 345.5, 0.06, 0.26).cyl('steel', 507.6, 1.08, 345.5, 0.08, 0.04).box('crateBox', 501.4, 0.6, 348.4, 1, 1.2, 2.4).box('green', 516.4, 0.65, 348.2, 1.2, 1.3, 2.6); for (const x of [504, 509, 514]) b.box('lamp', x, 4.1, 346.5, 1.8, 0.05, 0.3);
   // тир у южной стены
+  makeYardLife(b);
   for (const z of [416.9, 418.3]) b.box('wood', 510, 0.25, z, 20, 0.5, 0.06); b.box('wood', 520.4, 0.9, 417.6, 0.5, 0.06, 4); for (const z of [416, 419.2]) b.box('wood', 520.4, 0.45, z, 0.4, 0.9, 0.1);
+}
+/** Жизнь двора: навес у казармы, пожарный щит, бочки с горючим, генератор Цитадели, баки у кухни, пятна масла, колеи, песок у стен.
+ *  Столкновения — в FORT_PROPS (packages/shared/src/legends/arsenal.ts, «двор») */
+function makeYardLife(b: Build) {
+  // казарма: навес над входом на двух стойках, скамья, скребок для сапог, пожарный щит
+  for (const x of [511.6, 514.4]) b.box('steel', x, 1.45, 400.6, 0.12, 2.9, 0.12).box('slab', x, 0.08, 400.6, 0.3, 0.16, 0.3);
+  b.add('rib', corrugated(3.6, 1.9), [513, 2.95, 401.05], [0.18, 0, 0]).box('dark', 513, 2.88, 401.05, 3.6, 0.05, 1.9, [0.18, 0, 0]).box('steel', 513, 2.8, 400.2, 3.7, 0.1, 0.1);
+  b.box('wood', 507.4, 0.46, 401.5, 2.8, 0.06, 0.4); for (const x of [506.2, 508.6]) b.box('dark', x, 0.22, 401.5, 0.08, 0.44, 0.36);
+  b.box('steel', 513, 0.05, 400.4, 0.8, 0.1, 0.06).box('dark', 513, 0.02, 400.4, 1.1, 0.04, 0.5);
+  b.box('red', 519.1, 1.4, 401.78, 1.6, 1.3, 0.04); for (const [k, m] of [[-0.5, 'red'], [0, 'red'], [0.5, 'steel']] as const) b.cyl(m, 519.1 + k, 1.35, 401.6, 0.14, 0.32, undefined, 0.1, 10); b.cyl('wood', 518.7, 1.55, 401.7, 0.02, 1.2, [0, 0, 0.9]).box('steel', 519.5, 1.0, 401.7, 0.24, 0.3, 0.03);
+  // кухня: два бака у задней двери, ящики из-под консервов
+  for (const z of [349.4, 350.6]) b.cyl('green', 484.6, 0.55, z, 0.42, 1.1, undefined, 0.38, 14).cyl('dark', 484.6, 1.12, z, 0.44, 0.06);
+  b.box('crateBox', 485.9, 0.25, 349.9, 0.7, 0.5, 0.5, [0, 0.3, 0]).box('crateBox', 485.8, 0.7, 349.95, 0.6, 0.4, 0.45, [0, -0.2, 0]);
+  // склад горючего у ангара: бочки, ручной насос, лужа
+  for (const [i, [x, z]] of [[491.6, 403.8], [492.4, 403.8], [493.2, 403.8], [491.6, 404.7], [492.4, 404.7], [493.2, 404.9]].entries()) { const m: Mat = i % 3 === 1 ? 'rust' : 'red'; b.cyl(m, x, 0.45, z, 0.29, 0.9, undefined, 0.29, 16); for (const y of [0.3, 0.6]) b.torus('dark', x, y, z, 0.295, 0.015, [Math.PI / 2, 0, 0]); }
+  b.cyl('steel', 492.4, 1.15, 403.8, 0.03, 0.5).box('red', 492.4, 1.4, 403.8, 0.16, 0.2, 0.12).cyl('dark', 492.55, 1.45, 403.8, 0.015, 0.4, [0, 0, 1.2]);
+  b.cyl('black', 492.4, 0.068, 406.0, 0.9, 0.006, undefined, 1.2, 18);
+  // генератор Цитадели: кожух, выхлоп, кабели по земле к стене
+  b.box('green', 485, 0.7, 357, 2.2, 1.2, 1.2).box('dark', 485, 1.33, 357, 2.3, 0.06, 1.3).box('steel', 484, 0.7, 357.61, 0.6, 0.5, 0.02).box('amber', 484.2, 0.95, 357.62, 0.12, 0.06, 0.01);
+  b.cyl('rust', 485.8, 1.8, 356.7, 0.07, 1.0).cyl('dark', 485.8, 2.32, 356.7, 0.1, 0.06).box('dark', 485, 0.05, 357, 2.4, 0.1, 1.4);
+  for (const [k, m] of [[-0.25, 'black'], [0.15, 'dark']] as const) b.pipe(m, 483.9, 357 + k, 481.4, 357 + k * 1.6, 0.075, 0.03, false);
+  // пятна масла под техникой, колеи от ворот к ангару
+  for (const [x, z, r] of [[517.6, 389.2, 1.4], [515.4, 390.4, 0.8], [474.4, 388.6, 1.2], [470.8, 387.9, 0.7], [468, 396, 1.6]] as const) b.cyl('black', x, 0.067, z, r, 0.004, undefined, r * 0.8, 20);
+  { const c = new THREE.CatmullRomCurve3([[529, 366], [512, 374.5], [494, 383.5], [480, 391.5], [468.5, 395.8]].map(([x, z]) => new THREE.Vector3(x, 0, z))), P = c.getSpacedPoints(30);
+    for (let i = 0; i < P.length - 1; i++) { const p = P[i], q = P[i + 1], l = p.distanceTo(q), yaw = Math.atan2(q.x - p.x, q.z - p.z); for (const k of [-0.9, 0.9]) b.box('soil', (p.x + q.x) / 2 + Math.cos(yaw) * k, 0.064, (p.z + q.z) / 2 - Math.sin(yaw) * k, 0.34, 0.006, l + 0.05, [0, yaw, 0]); } }
+  // песок, нанесённый ветром к подножию стен
+  const drift = (x: number, z: number, len: number, along: boolean) => { const g = new THREE.CylinderGeometry(1, 1, len, 10, 1, false, 0, Math.PI); g.rotateZ(Math.PI / 2); g.scale(1, 0.32, 1.1); if (!along) g.rotateY(Math.PI / 2); b.add('sand', g, [x, 0.02, z]); };
+  for (const [x, z, len] of [[460, 337.8, 6], [497, 337.8, 4], [523, 337.8, 5]] as const) drift(x, z, len, true);
+  for (const [x, z, len] of [[452, 422.2, 5], [494, 422.2, 7], [528, 422.2, 4]] as const) drift(x, z, len, true);
+  for (const [x, z, len] of [[448.8, 386, 6], [529.2, 395, 5]] as const) drift(x, z, len, false);
 }
 /** Связной: мотоцикл на боку и вещи */
 function makeCourier(b: Build) {

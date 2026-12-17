@@ -89,7 +89,7 @@ export function makeWalls(b: Build) {
   makeApc(b, 517, 389.5, H); makeTruck(b, 474, 388.4, H);
 }
 /** Здание: стены с проёмом и окнами, цоколь, карниз, полная крыша на балках, парапет, пол и потолок внутри */
-export function house(b: Build, h: Hut, o: { mat: Mat; inner: Mat; floor: Mat; win?: number; winY?: number; dh?: number; /** наличник двери */ trim?: Mat; /** глухие стены без окон: 'n', 'ns'… (за хранилищем окно не нужно) */ blind?: string }) {
+export function house(b: Build, h: Hut, o: { mat: Mat; inner: Mat; floor: Mat; win?: number; winY?: number; dh?: number; /** наличник двери */ trim?: Mat; /** глухие стены без окон: 'n', 'ns'… (за хранилищем окно не нужно) */ blind?: string; /** двускатная крыша из гофролиста вместо плоской с парапетом */ gable?: Mat }) {
   const hx0 = h.x - h.w / 2, hx1 = h.x + h.w / 2, hz0 = h.z - h.d / 2, hz1 = h.z + h.d / 2, dw = h.dw, dh = o.dh ?? 2.6, wy = o.winY ?? 2, t = 0.36;
   for (const s of ['n', 's', 'w', 'e'] as const) {
     const X = s === 'n' || s === 's', at = s === 'n' ? hz0 : s === 's' ? hz1 : s === 'w' ? hx0 : hx1, l = (X ? h.w : h.d) + t, c0 = X ? h.x : h.z, e = s === 'n' || s === 'w' ? -1 : 1, door = h.door === s;
@@ -109,8 +109,39 @@ export function house(b: Build, h: Hut, o: { mat: Mat; inner: Mat; floor: Mat; w
   }
   b.box(o.floor, h.x, 0.03, h.z, h.w - 0.3, 0.06, h.d - 0.3).box('ceil', h.x, h.h + 0.02, h.z, h.w, 0.04, h.d).box('concrete', h.x, h.h + 0.2, h.z, h.w + 1, 0.32, h.d + 1).box('dark', h.x, h.h + 0.38, h.z, h.w + 0.5, 0.06, h.d + 0.5);
   const along = h.w >= h.d, n = Math.round((along ? h.w : h.d) / 4); for (let i = 1; i < n; i++) { const a = -0.5 + i / n; b.box('steel', h.x + (along ? a * h.w : 0), h.h - 0.14, h.z + (along ? 0 : a * h.d), along ? 0.18 : h.w - 0.3, 0.28, along ? h.d - 0.3 : 0.18); }
+  if (o.gable) { gable(b, h, o.gable, o.mat); return; }
   for (const s of [-1, 1]) b.box('concrete', h.x + s * (h.w / 2 + 0.35), h.h + 0.56, h.z, 0.2, 0.5, h.d + 0.9).box('concrete', h.x, h.h + 0.56, h.z + s * (h.d / 2 + 0.35), h.w + 0.9, 0.5, 0.2);
   b.box('tech', h.x - h.w * 0.4, h.h + 0.85, h.z + h.d * 0.36, 1.6, 0.9, 1.2).cyl('dark', h.x - h.w * 0.4, h.h + 1.32, h.z + h.d * 0.36, 0.4, 0.06).cyl('steel', h.x + h.w * 0.42, h.h + 1.1, h.z - h.d * 0.36, 0.16, 1.4).cyl('steel', h.x + h.w * 0.42, h.h + 1.85, h.z - h.d * 0.36, 0.26, 0.12);
+}
+/** Гофролист лицом вверх: волна поперёк длины len (рёбра бегут вдоль ширины w, то есть вниз по скату). UV — в метрах */
+export function corrugated(len: number, w: number, amp = 0.035) {
+  const n = Math.max(2, Math.round(len / 0.06)), g = new THREE.PlaneGeometry(len, w, n, 1); g.rotateX(-H);
+  const p = g.attributes.position, uv = g.attributes.uv as THREE.BufferAttribute;
+  for (let i = 0; i < p.count; i++) { p.setY(i, Math.sin(p.getX(i) / 0.18 * Math.PI) * amp); uv.setXY(i, p.getX(i), p.getZ(i)); }
+  g.computeVertexNormals(); return g;
+}
+/** Двускатная крыша над коробкой дома: конёк вдоль длинной стороны, свес 0.5 м, фронтоны в цвет стен, конёк, водостоки и трубы */
+function gable(b: Build, h: Hut, roof: Mat, wall: Mat) {
+  const along = h.w >= h.d, L = (along ? h.w : h.d) + 0.9, half = (along ? h.d : h.w) / 2 + 0.55, a = 0.32, rise = half * Math.tan(a), y0 = h.h + 0.38, slope = half / Math.cos(a);
+  const place = (g: THREE.BufferGeometry) => { if (!along) g.rotateY(H); return g; };
+  for (const s of [-1, 1]) {
+    // скат: s = +1 — к +z (или к +x, если конёк вдоль z)
+    const g = corrugated(L, slope); g.rotateX(s * a); g.translate(0, y0 + rise / 2, s * half / 2); b.add(roof, place(g), [h.x, 0, h.z]);
+    const u = new THREE.BoxGeometry(L, 0.05, slope); u.rotateX(s * a); u.translate(0, y0 + rise / 2 - 0.06, s * half / 2); b.add('dark', place(u), [h.x, 0, h.z]);
+    // водосток по краю ската и труба на углу
+    const gz = s * (half + 0.05), gy = y0 - 0.05; b.add('steel', place(new THREE.BoxGeometry(L, 0.12, 0.14).translate(0, gy, gz)), [h.x, 0, h.z]);
+    const px = (L / 2 - 0.4) * (s > 0 ? 1 : -1), pz = s * ((along ? h.d : h.w) / 2 + 0.22); b.add('steel', place(new THREE.CylinderGeometry(0.06, 0.06, h.h + 0.3, 8).translate(px, (h.h + 0.3) / 2, pz)), [h.x, 0, h.z]);
+  }
+  b.add('steel', place(new THREE.BoxGeometry(L + 0.1, 0.14, 0.36).translate(0, y0 + rise + 0.02, 0)), [h.x, 0, h.z]);
+  // фронтоны: треугольник под скатами, на нём слуховое окно
+  const sh = new THREE.Shape([new THREE.Vector2(-half + 0.42, 0), new THREE.Vector2(half - 0.42, 0), new THREE.Vector2(0, (half - 0.42) * Math.tan(a))]);
+  for (const s of [-1, 1]) {
+    const g = new THREE.ExtrudeGeometry(sh, { depth: 0.3, bevelEnabled: false }); g.translate(0, 0, -0.15); g.rotateY(H); g.translate(s * ((along ? h.w : h.d) / 2), y0 - 0.01, 0);
+    const uv = g.attributes.uv as THREE.BufferAttribute, p = g.attributes.position; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getZ(i), p.getY(i));
+    b.add(wall, place(g), [h.x, 0, h.z]);
+    b.add('dark', place(new THREE.BoxGeometry(0.05, 0.5, 0.8).translate(s * ((along ? h.w : h.d) / 2 + 0.16), y0 + rise * 0.35, 0)), [h.x, 0, h.z]);
+    for (let i = 0; i < 4; i++) b.add('steel', place(new THREE.BoxGeometry(0.06, 0.04, 0.8).translate(s * ((along ? h.w : h.d) / 2 + 0.19), y0 + rise * 0.35 - 0.18 + i * 0.12, 0)), [h.x, 0, h.z]);
+  }
 }
 export const GOODS: Mat[] = ['green', 'crateBox', 'rust', 'teal', 'copper', 'cream', 'red', 'steel'];
 /** Стеллаж с железом: X — вдоль оси x */
