@@ -929,7 +929,9 @@ export class VaultsController {
       ? `Отряд${by ? ` (${by})` : ''}`
       : VAULT_189.suitNames[suit];
     this.v189LastDraw = { suit, winner, decree: decrees[suit], day: this.room.worldDay };
-    this.say('Автомат Судьбы (189)', `Барабан остановился: ${VAULT_189.suitNames[suit]} — ${decrees[suit]}!`);
+    // утренний жребий слышно только в убежище, а не на всей пустоши
+    const h = V189.hall;
+    this.say('Автомат Судьбы (189)', `Барабан остановился: ${VAULT_189.suitNames[suit]} — ${decrees[suit]}!`, by ? undefined : [(h.x0 + h.x1) / 2, (h.z0 + h.z1) / 2, 90]);
     this.sync();
   }
 
@@ -1446,7 +1448,9 @@ export class VaultsController {
     this.notes.set(p.id, text);
   }
 
-  say(who: string, text: string) {
+  /** near — [x, z, радиус]: слышно только рядом (часы убежищ не должны звучать на поверхности) */
+  say(who: string, text: string, near?: [number, number, number]) {
+    if (near) { this.room.fx.push({ k: 'say', who, text, near }); return; }
     this.room.mission?.say(who, text);
   }
 

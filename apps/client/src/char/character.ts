@@ -480,7 +480,10 @@ export async function createCharacter(o: CharOpts) {
   const applyLong = (dt: number) => {
     const gun = root.userData.gun as THREE.Object3D | undefined, fore = gun && FOREND[gun.userData.id]; if (o.fpOnly) return;
     const on = !!fore && HANDS.has(currentName) && !strike, up = currentName === 'aim' || stanceName === 'aim' || stanceName === ANIM.aim; longW = THREE.MathUtils.clamp(longW + (on ? dt : -dt) / 0.16, 0, 1); aimW = THREE.MathUtils.damp(aimW, up ? 1 : 0, 14, dt);
-    if (gun && !fore && PISTOL.has(gun.userData.id)) { pistolAim(gun, dt, (up || air) && !strike, air && !up); return; }
+    // без прицела клип набора держит пистолет на вытянутой руке вбок — на кадрах стенда это читалось как стрельба мимо;
+    // вместо него «низкая готовность»: обе руки на рукояти, ствол вперёд и вниз, к прицелу поднимается одним движением
+    const ready = currentName === 'pistolIdle' || stanceName === 'pistolIdle' || stanceName === ANIM.pistolIdle;
+    if (gun && !fore && PISTOL.has(gun.userData.id)) { pistolAim(gun, dt, (up || air || ready) && !strike, (air || ready) && !up); return; }
     if (!fore || longW <= 0) return; root.updateMatrixWorld(true); root.getWorldQuaternion(qR);
     rig.L.up.getWorldPosition(gl); rig.R.up.getWorldPosition(gr); gl.lerp(gr, 0.5); const L = THREE.MathUtils.lerp, run = currentName === 'sprint' ? 1 : 0;   // от середины плеч, в осях персонажа: +x влево, +z вперёд
     gr.set(L(-0.14, -0.13, aimW), L(-0.27, 0.0, aimW) + recX * 0.015, L(0.2, 0.3, aimW) - recX * 0.06).applyQuaternion(qR).multiplyScalar(root.scale.x).add(gl);

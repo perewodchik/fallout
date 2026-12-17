@@ -670,6 +670,10 @@ export const EXTRA_NPC_REACTIONS: NpcReaction[] = [
     line: 'Я видел вспышку со стороны Изделия… Не успел я к нему прийти. Не успел.' },
   { npc: 'zhgut', flag: 'strela_running', value: true, priority: 8,
     line: 'Вагон проехал мимо моей мозаики на станции! Теперь мои строчки читает вся долина.' },
+  { npc: 'zhgut', flag: 'zhgut_star_back', value: true, priority: 10,
+    line: 'Отец взял звезду? И ничего не сказал?.. Ладно. Может, дойду до Изделия. Не сегодня.' },
+  { npc: 'laptev', flag: 'zhgut_star_back', value: true, priority: 9,
+    line: 'Звезда на подоконнике, рядом со второй кружкой. Пусть стоят вместе.' },
   { npc: 'zhgut', flag: 'zhgut_poems_aired', value: true, priority: 9,
     line: 'Вы правда отдали мою тетрадь DJ Лёне?! Я слышал свои строчки по радио… Руки до сих пор дрожат.' },
 
@@ -1872,7 +1876,7 @@ export const HOMES_ITEMS: Record<string, ItemDef> = {
   // Король и Жгут
   wheel_debtors_list: { id: 'wheel_debtors_list', name: 'Список «должников Изделия»', cat: 'key', w: 0.1, price: 0, desc: 'Пометка красным карандашом: «сын шерифа — козырь против Лаптева».' },
   zhgut_poems: { id: 'zhgut_poems', name: 'Тетрадь стихов Жгута', cat: 'key', w: 0.2, price: 0, desc: 'Исписанная мелом и углём тетрадь. Можно отнести DJ Лёне — он прочтёт в эфире!' },
-  zhgut_tin_star: { id: 'zhgut_tin_star', name: 'Детская звезда шерифа', cat: 'key', w: 0.1, price: 0, desc: 'Заготовка из таблички «Медногорск-7», сделанная отцом для Жгута в детстве.' },
+  zhgut_tin_star: { id: 'zhgut_tin_star', name: 'Детская звезда шерифа', cat: 'key', w: 0.1, price: 0, desc: 'Заготовка из таблички «Медногорск-7», сделанная отцом для Жгута в детстве. Шериф Лаптев в Изделии узнал бы её.' },
   chalk_stub: { id: 'chalk_stub', name: 'Огрызок школьного мела', cat: 'junk', w: 0.05, price: 2, desc: 'Им Жгут пишет стихи на покрышках и эстакаде.' },
   // Евсей
   order_erased_map: { id: 'order_erased_map', name: 'Карта Ордена с пометками «стереть»', cat: 'key', w: 0.1, price: 0, desc: 'Довоенная карта с красными крестами на народных названиях долины.' },

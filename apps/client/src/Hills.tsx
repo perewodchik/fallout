@@ -317,16 +317,16 @@ function battle() {
     const ns = side === 'n' || side === 's', o = side === 'n' || side === 'w' ? -1 : 1, ry = ns ? (o < 0 ? Math.PI : 0) : o * Math.PI / 2, f = (ns ? h.z : h.x) + o * ((ns ? halfZ(h) : halfX(h)) + 0.212);
     const gap = (v: number) => h.door === side && Math.abs(v) < 1.2 || h.holes?.some(q => q[0] === side && Math.abs(v + (ns ? h.x : h.z) - q[1]) < q[2] / 2 + 0.2);
     for (let b = 0; b < n; b++) {
-      const row = r() < 0.5, u0 = (r() - 0.5) * 8, y0 = 0.7 + r() * 1.9, k = 5 + Math.floor(r() * 9);
-      for (let i = 0; i < k; i++) {
-        const u = u0 + (row ? i * 0.24 : (r() + r() - 1) * 0.6), y = y0 + (row ? i * 0.04 + (r() - 0.5) * 0.1 : (r() + r() - 1) * 0.5), s = 0.11 + r() * 0.09;
+      const row = r() < 0.5, u0 = (r() - 0.5) * 8, y0 = 0.7 + r() * 1.9, k = 3 + Math.floor(r() * 6);
+      for (let i = 0; i < k; i++) {   // пуля оставляет дырку в палец и щепу вокруг, а не блюдце: 5–9 см вместе со щепой
+        const u = u0 + (row ? i * (0.18 + r() * 0.16) : (r() + r() - 1) * 0.5), y = y0 + (row ? i * 0.05 + (r() - 0.5) * 0.14 : (r() + r() - 1) * 0.45), s = 0.05 + r() * 0.04;
         if (Math.abs(u) > 4.8 || y < 0.15 || y > 3.05 || gap(u)) continue;
         holes.push(ns ? [h.x + u, y, f, ry, s, r() * 6, 0] : [f, y, h.z + u, ry, s, r() * 6, 0]);
       }
     }
   };
   for (const h of HOUSES) {
-    wall(h, h.door, h.x > 460 ? 7 : 4); wall(h, 'e', h.x > 460 ? 5 : 2); if (h.x < 440) wall(h, 'w', 4);
+    wall(h, h.door, h.x > 460 ? 4 : 2); wall(h, 'e', h.x > 460 ? 3 : 1); if (h.x < 440) wall(h, 'w', 2);
     for (const [s, at] of h.holes ?? []) {
       const ns = s === 'n' || s === 's', o = s === 'n' || s === 'w' ? -1 : 1, f = (ns ? h.z : h.x) + o * 5.214, ry = ns ? (o < 0 ? Math.PI : 0) : o * Math.PI / 2;
       for (const e of [-1, 1]) soot.push(ns ? [at + e * 2.2, 1.7, f, ry, 2.6, r() * 6, 0] : [f, 1.7, at + e * 2, ry, 2.6, r() * 6, 0]);
@@ -334,7 +334,13 @@ function battle() {
   }
   soot.push([480, 0.035, 83, 0, 8, 0, 1], [420.5, 0.035, 98.6, 0, 8.5, 1, 1], [489, 0.035, 92, 0, 4.2, 2, 1], [470.5, 0.035, 98.2, 0, 3.6, 3, 1], [508, 0.035, 97, 0, 4.6, 4, 1], [460, 0.035, 104.4, 0, 2.8, 4, 1], [448, 0.035, 90, 0, 3, 5, 1]);
   blood.push([500.4, 0.04, 91.8, 0, 1.4, 0, 1], [475.6, 0.04, 100.8, 0, 1.7, 2, 1], [468, 0.04, 92.4, 0, 1.1, 1, 1], [424, 0.04, 92.6, 0, 1.5, 3, 1], [490, 0.04, 103, 0, 1, 4, 1]);
-  const hole = canvasTex(64, (c, n) => { const a = c.createRadialGradient(n / 2, n / 2, 2, n / 2, n / 2, n / 2); a.addColorStop(0, 'rgba(8,6,5,1)'); a.addColorStop(0.3, 'rgba(14,11,9,1)'); a.addColorStop(0.42, 'rgba(190,178,158,.95)'); a.addColorStop(0.75, 'rgba(150,140,124,.55)'); a.addColorStop(1, 'rgba(150,140,124,0)'); c.fillStyle = a; c.fillRect(0, 0, n, n); });
+  // дырка: рваный тёмный зрачок и короткая щепа лучами, цвет щепы близок к дереву, без белого ореола
+  const hole = canvasTex(128, (c, n) => {
+    const q = rng(31), m = n / 2, ring = (R: number, jag: number) => { c.beginPath(); for (let i = 0; i <= 14; i++) { const a = i / 14 * 6.283, d = R * (1 - jag + q() * jag * 2); i ? c.lineTo(m + Math.cos(a) * d, m + Math.sin(a) * d) : c.moveTo(m + Math.cos(a) * d, m + Math.sin(a) * d); } c.closePath(); c.fill(); };
+    const halo = c.createRadialGradient(m, m, n * 0.1, m, m, n * 0.5); halo.addColorStop(0, 'rgba(40,32,24,.55)'); halo.addColorStop(1, 'rgba(40,32,24,0)'); c.fillStyle = halo; c.fillRect(0, 0, n, n);
+    c.lineCap = 'round'; for (let i = 0; i < 11; i++) { const a = q() * 6.283, d0 = n * 0.14, d1 = n * (0.24 + q() * 0.2); c.strokeStyle = `rgba(${150 + q() * 30 | 0},${128 + q() * 24 | 0},${96 + q() * 20 | 0},${0.35 + q() * 0.3})`; c.lineWidth = 1.5 + q() * 3; c.beginPath(); c.moveTo(m + Math.cos(a) * d0, m + Math.sin(a) * d0); c.lineTo(m + Math.cos(a) * d1, m + Math.sin(a) * d1); c.stroke(); }
+    c.fillStyle = 'rgba(22,17,13,.9)'; ring(n * 0.2, 0.25); c.fillStyle = 'rgba(5,4,3,1)'; ring(n * 0.12, 0.3);
+  });
   g.add(decals(hole, holes), decals(blot('rgba(12,9,7,.5)', 'rgba(12,9,7,0)', 5), soot), decals(blot('rgba(74,18,10,.45)', 'rgba(74,18,10,0)', 9), blood, { roughness: 0.6 }));
   // гильзы: кучками у мешков и россыпью на улице
   const brass: THREE.Matrix4[] = [], e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1);

@@ -6,6 +6,7 @@ import { SONG, TREE, type Note, FORT, POST, inPost, setFort, setPost3, ENEMIES, 
 import type { WorldRoom, Player, Enemy } from './WorldRoom.ts';
 import type { Mission } from './Mission.ts';
 import { Volna } from './legends/Volna.ts';
+import { VOLNA } from '@db/shared';
 import { M11 } from './legends/M11.ts';
 import { valueOf } from './Mission.ts';
 
@@ -53,6 +54,23 @@ export class Towns {
       if (t > -0.01) { if (!this.fortAlarm) { this.m.say('Паладин Рубеж', 'Тревога! Чужие в форте! Огонь!'); this.room.fx.push({ k: 'deny', id: 'fort', text: 'Вы вошли в форт без пропуска. Охрана стреляет, уходите' }); for (const e of this.guards('arsenal')) { e.passive = false; e.alert = Math.max(e.alert, 12); } f.order_seen = true; this.m.sync(); } this.fortAlarm = 8; }
     }
     if (this.fortAlarm > 0 && !near && (this.fortAlarm -= DT) <= 0) { this.fortAlarm = 0; this.calm('arsenal'); }
+  }
+  // ——— Жгут: тетрадь — Лёне в эфир, жестяная звезда — отцу. Отдаётся, когда подходишь с вещью ———
+  private zhgut(ps: Player[]) {
+    const r = this.room, L = r.legends;
+    for (const p of ps) {
+      if (p.inv.zhgut_poems && !L.get('zhgut_poems_aired') && this.m.flags.volna_open && Math.hypot(p.s.x - VOLNA.studio[0], p.s.z - VOLNA.studio[1]) < 9) {
+        r.take(p, 'zhgut_poems', 1); L.set('zhgut_poems_aired', true); r.giveXp(80, 'Стихи Жгута в эфире');
+        this.m.say('Кривой Лёня', 'Тетрадь с шоссе? «Покрышка горит — значит, кто-то жил»… Это же надо читать вслух. Сегодня вечером, сразу после прогноза.');
+      }
+      const lap = this.walkers.find(w => w.d.id === 'laptev')?.talk;
+      if (p.inv.zhgut_tin_star && !L.get('zhgut_star_back') && lap && Math.hypot(p.s.x - lap.x, p.s.z - lap.z) < 4) {
+        r.take(p, 'zhgut_tin_star', 1); L.set('zhgut_star_back', true); r.giveXp(120, 'Звезда вернулась к шерифу');
+        this.m.say('Шериф Лаптев', L.get('knows_zhgut_is_laptev_son')
+          ? 'Это я вырезал. Из таблички с вокзала, ему было шесть… Значит, жив. Скажите ему, что вторая кружка ждёт.'
+          : 'Откуда это у вас? Я такую делал сыну, давно. Его нет с той резни на дороге… Спасибо. Положу на подоконник.');
+      }
+    }
   }
   // ——— Пост № 3: без пропуска ворота закрыты, но не стреляют ———
   private postHail = 0;
@@ -391,6 +409,9 @@ export class Towns {
       case 'convoy_trade': if (sp && this.convoyHere()) { sp.client?.send('panel', { kind: 'shop', id: 'convoy' }); this.m.eco.sendShop(sp, 'convoy'); } return;
       case 'convoy_yield': this.convoyYield(); return;
       case 'convoy_fight': this.convoyFight(); return;
+      // Жгут: обещали отнести тетрадь на вышку; узнали, что он сын шерифа
+      case 'zhgut_poems_hint': r.legends.set('zhgut_poems_hint', true); return;
+      case 'zhgut_secret_known': r.legends.setMany({ zhgut_secret_known: true, knows_zhgut_is_laptev_son: true }); return;
       case 'iz_permit': r.legends.set('izdelie_permit', true); r.giveXp(25, 'Допуск к «Изделию № 7»'); return;
       case 'iz_yolka_board': if (sp && !sp.inv.yolka_board) { r.give(sp, { yolka_board: 1 }, 'Мастер Ёлка'); r.legends.set('izdelie_board', true); r.giveXp(25, 'Плата Ёлки'); } return;
       case 'iz_penance': this.clearWanted('izdelie'); r.giveXp(10, 'Покаяние в часовне'); return;
@@ -472,7 +493,7 @@ export class Towns {
   private walkers = [...Object.keys(IZDELIE_SCHEDULES), ...Object.keys(V156_SCHEDULES), ...Object.keys(V189_SCHEDULES), ...V163_IDS, ...Object.keys(V174_SCHEDULES)].flatMap(id => { const d = DWELLERS.find(x => x.id === id); return d ? [{ d, talk: INTERACT.find(i => i.id === `talk_${id}`), pock: INTERACT.find(i => i.id === `pocket_${id}`) }] : []; });
   update() {
     this.volna.update(); this.m11.update();
-    const r = this.room, ps = [...r.players.values()].filter(p => p.state === PS.Ok && levelAt(p.s.x) === 4); this.fort(ps); this.post(ps); this.wheel(ps);
+    const r = this.room, ps = [...r.players.values()].filter(p => p.state === PS.Ok && levelAt(p.s.x) === 4); this.fort(ps); this.post(ps); this.wheel(ps); this.zhgut(ps);
     // Сдвигаем точки взаимодействия жителей с распорядком (Изделие) по часам долины
     if (--this.walkT < 0) { this.walkT = 9; for (const { d, talk, pock } of this.walkers) {
       if (this.m.dlg?.npc === d.id) continue;
