@@ -253,8 +253,10 @@ export const PLATEAU_BOXES: Box[] = (() => {
   for (const s of [-1, 1]) box(P.wheel.x + s * 9, P.wheel.z, 3, 12, 'frame', 8);
   box(P.wheel.x, P.wheel.z + 12, 6, 4, 'kiosk', 3);
   // Парк Чудес: карусель, «Комета» (руина), тир, киоск мороженого
-  box(P.carousel[0], P.carousel[1], 16, 16, 'pavilion', 3.5);
-  box(232, 86, 30, 4, 'frame', 7); box(246, 98, 4, 24, 'frame', 5);
+  // карусель круглая (радиус 7,6): крест из двух прямоугольников вместо квадрата 16 × 16 с невидимыми углами
+  box(P.carousel[0], P.carousel[1], 15.2, 10.6, 'pavilion', 3.5); box(P.carousel[0], P.carousel[1], 10.6, 15.2, 'pavilion', 3.5);
+  // «Комета»: балка на шести стойках и вторая на одной — сталкиваются стойки, под балками проходят (раньше сплошная невидимая стена)
+  for (let i = 0; i < 6; i++) box(220 + i * 5, 86, 0.6, 0.6, 'frame', 7); box(246, 98, 0.6, 0.6, 'frame', 4.5);
   box(148, 152, 12, 4, 'stall', 2.6); box(118, 136, 4, 4, 'kiosk', 3);
   // Квартал Будущего
   for (const [x, z] of FUTURE_HOUSES) box(x, z, P.houses.w, P.houses.d, 'pavilion', P.houses.h);

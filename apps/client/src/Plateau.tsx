@@ -147,7 +147,7 @@ function makePavilions(k: Kit) {
   k.box('steel', W(El.x), El.h, El.z, El.w, 0.15, El.d); for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) k.cyl('steel', W(El.x + sx * El.w / 2), El.h / 2, El.z + sz * El.d / 2, 0.25, El.h, 0.25, 8);
   for (let i = 0; i < 7; i++) { const a = i * 0.9; k.box(i % 2 ? 'red' : 'blue', W(El.x - 12 + i * 4), 0.9, El.z + Math.sin(a) * 8, 2, 0.8, 1.4, a); }
   k.add('rust', new THREE.BoxGeometry(30, 1, 3), W(232), 7, 86, [0, 0, 0.12]); k.add('rust', new THREE.BoxGeometry(3, 1, 24), W(246), 5, 98, [0.2, 0, 0]);
-  for (let i = 0; i < 6; i++) k.cyl('rust', W(220 + i * 5), 3.4, 86, 0.25, 6.8, 0.25, 8);
+  for (let i = 0; i < 6; i++) k.cyl('rust', W(220 + i * 5), 3.4, 86, 0.25, 6.8, 0.25, 8); k.cyl('rust', W(246), 2.25, 98, 0.25, 4.5, 0.25, 8);
   k.box('canvasR', W(148), 2.9, 152, 12.6, 0.15, 4.6); k.box('planks', W(148), 1.1, 150.4, 12, 1.1, 0.8); k.box('pink', W(118), 1.5, 136, 4, 3, 4); k.sphere('mint', W(118), 3.4, 136, 1.4);
   // Квартал Будущего: домики с круглыми окнами, плоской крышей-козырьком и цветной дверью
   const doors: MK[] = ['red', 'blue', 'teal', 'mustard', 'pink', 'sky'];
