@@ -26,7 +26,7 @@ export function Door({ d }: { d: DoorSpec }) {
     const open = !!who; if (open !== was.current) { was.current = open; if (who && k.current < 0.05) { const o = YAW[d.out]; side.current = (who.x - d.x) * Math.sin(o) + (who.z - d.z) * Math.cos(o) > 0 ? -1 : 1; } if (far < 20) sfx(open ? 'open' : 'close', far, 0, 0.5); }
     k.current = THREE.MathUtils.damp(k.current, open ? 1 : 0, 6, dt); g.current.rotation.y = -side.current * k.current * 1.75;   // открывается от себя
   });
-  return <group ref={root} position={[d.x, y, d.z]} rotation-y={YAW[d.out]}><group position-x={-d.w / 2} ref={g}><Static make={make} /></group></group>;
+  return <group ref={root} position={[d.x, y, d.z]} rotation-y={YAW[d.out]} userData={{ passable: true }}><group position-x={-d.w / 2} ref={g}><Static make={make} /></group></group>;
 }
 const at = (x: number, z: number, w: number, dd: number, out: DoorSpec['out']) => ({ x: out === 'e' ? x + w / 2 : out === 'w' ? x - w / 2 : x, z: out === 's' ? z + dd / 2 : out === 'n' ? z - dd / 2 : z, out });
 const COLORS: Mat[] = ['green', 'red', 'wood', 'blue', 'teal', 'wood'];

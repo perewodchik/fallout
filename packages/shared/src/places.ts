@@ -12,7 +12,7 @@ import { SHOW_HUT, SHOW_PROPS, SHOW_INTERACT } from './legends/show.ts';
 import { L03_INTERACT } from './legends/case.ts';
 import { L04_INTERACT } from './legends/letters.ts';
 import { L06_INTERACT } from './legends/growth.ts';
-import { L09_POST_POS, MEDNOGORSK_PLACES, MEDNOGORSK_INTERACT } from './legends/mednogorsk.ts';
+import { L09_POST_POS, L09_FUEL_POS, MEDNOGORSK_PLACES, MEDNOGORSK_INTERACT } from './legends/mednogorsk.ts';
 import { VALLEY_LEGENDS_NPCS, HOMES_INTERACT, HOMES_DIALOGS } from './legends/homes.ts';
 import { POST, POST_HUTS } from './legends/post3.ts';
 import { ELEVATOR_PATH, UNION_PLACES, UNION_HUTS, UNION_PROPS, UNION_DWELLERS, UNION_INTERACT, UNION_CONTAINERS, UNION_GUARDS, UNION_DIALOGS } from './legends/union.ts';
@@ -131,6 +131,9 @@ export const HUTS: Hut[] = [
   { id: 'g_gaika', name: 'Дом Головы', x: 1364, z: 80, w: 9, d: 8, door: 'n', kind: 'scrap', h: 3.2, town: 'gora' },
   // дирижабль: уцелевшая гондола, вход с юга
   { id: 'z_gondola', name: 'Гондола «Буревестника»', x: 1264, z: 312, w: 10, d: 5, door: 's', kind: 'hull', h: 3 },
+  // Колесо: барак налётчиков у южной стены и мастерская у северной — двор у ворот больше не пустырь
+  { id: 'w_bunk', name: 'Барак «Колеса»', x: 342, z: -22, w: 8, d: 6, door: 's', kind: 'scrap', h: 2.8 },
+  { id: 'w_shop', name: 'Мастерская «Колеса»', x: 346, z: 22, w: 8, d: 6, door: 'n', kind: 'scrap', h: 2.8 },
   // хутор
   { id: 'h_house', name: 'Изба пасечника', x: 1298, z: 606, w: 8, d: 7, door: 'w', kind: 'hut', h: 3, town: 'hutor' },
   // посёлок «Изделие» (M6.5 П1) + павильон «Медь-ТВ» + постройки Союза
@@ -203,7 +206,8 @@ export const PLACE_BOXES: Box[] = [
   // ——— Колесо ———
   ...junkWall(WHEEL.x0, WHEEL.z0, WHEEL.x1, WHEEL.z0), ...junkWall(WHEEL.x0, WHEEL.z1, WHEEL.x1, WHEEL.z1),
   ...junkWall(WHEEL.x0, WHEEL.z0 + 1.1, WHEEL.x0, WHEEL.z1 - 1.1), ...junkWall(WHEEL.x1, WHEEL.z0 + 1.1, WHEEL.x1, WHEEL.z1 - 1.1, [WHEEL.gate]),
-  B(L09_POST_POS.x, L09_POST_POS.z, 0.82, 1.25, 'prop', 0.9),                        // стол КПП с журналом — сбоку от ворот
+  B(L09_POST_POS.x, L09_POST_POS.z, 1.3, 1.95, 'prop', 2.3),                        // будка привратника с журналом — сбоку от ворот
+  B(L09_FUEL_POS.x + 0.4, L09_FUEL_POS.z, 1.7, 4.8, 'prop', 1.6),                   // две цистерны с топливом машин (рисует Points.tsx) — раньше сквозь них проходили
   B(308, 0, 2.4, 3.2, 'tyres', 2.6),                                            // трон из покрышек
   B(322, -18, 4, 3, 'tent', 2.2), B(336, -18, 4, 3, 'tent', 2.2), B(322, 18, 4, 3, 'tent', 2.2), B(336, 18, 4, 3, 'tent', 2.2),
   B(312, -20, 2.6, 2.6, 'cage', 2.4), B(312, 20, 2.6, 2.6, 'cage', 2.4),           // клетки с пленными

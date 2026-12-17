@@ -605,31 +605,53 @@ function ZhgutAtWheel({ l09 }: { l09?: MsgMednogorsk['l09'] }) {
 }
 
 /** L09: стол/ящик КПП у ворот «Колеса» с журналом пропусков и записями о прикрытии Сыча */
+/** Будка привратника у ворот «Колеса»: навес из гофры на четырёх столбах, дощатая задняя стенка, стол на ножках
+ *  с журналом пропусков, табурет, фонарь под навесом (горит зелёным, когда Сыча пропустили). Надписей нет —
+ *  что здесь лежит, говорит подсказка [E], а не табличка над столом. */
 function WheelGatePost({ l09 }: { l09?: MsgMednogorsk['l09'] }) {
   const gx = L09_POST_POS.x, gz = L09_POST_POS.z, gy = terrainAt(gx, gz);
   const sx = L09_SYCH_POS.x, sz = L09_SYCH_POS.z, sy = terrainAt(sx, sz);
+  const m = useMemo(() => ({
+    wood: pbr('weathered_planks', 1.5), dark: pbr('weathered_planks', 1.5, { color: '#7a6a58' }),
+    roof: pbr('rusty_corrugated_iron', 1.2, { color: '#8a6a5a', metal: 0.4 }), rust: pbr('rusty_metal_02', 1.5, { metal: 0.6 }),
+  }), []);
+  const posts: [number, number, number][] = [[-0.85, -0.6, 2.35], [0.85, -0.6, 2.35], [-0.85, 0.55, 2.05], [0.85, 0.55, 2.05]];
+  const lamp = l09?.gateOpened ? '#58ff96' : '#ffaa38';
   return (
     <group>
-      {/* Пост КПП у ворот «Колеса»: ящик-стол, раскрытый журнал пропусков, фонарь и табличка */}
+      {/* local +z смотрит наружу, на дорогу; спиной будка к покрышкам стены */}
       <group position={[gx, gy, gz]} rotation-y={Math.PI * 0.5}>
-        <mesh position={[0, 0.42, 0]} castShadow receiveShadow><boxGeometry args={[1.15, 0.84, 0.72]} /><meshStandardMaterial color="#5c422c" roughness={0.92} /></mesh>
-        <mesh position={[0, 0.86, 0]} castShadow receiveShadow><boxGeometry args={[1.25, 0.06, 0.82]} /><meshStandardMaterial color="#705136" roughness={0.88} /></mesh>
-        {/* Раскрытый журнал / дневник на столе */}
-        <mesh position={[-0.12, 0.91, 0.04]} rotation-y={0.18} castShadow><boxGeometry args={[0.38, 0.03, 0.28]} /><meshStandardMaterial color="#e8dec2" roughness={0.95} /></mesh>
-        <mesh position={[-0.12, 0.927, 0.04]} rotation-y={0.18}><boxGeometry args={[0.02, 0.008, 0.28]} /><meshStandardMaterial color="#4a3828" roughness={0.9} /></mesh>
-        {/* Кружка и лампа-маячок КПП */}
-        <mesh position={[0.34, 0.97, -0.14]} castShadow><cylinderGeometry args={[0.07, 0.08, 0.16, 10]} /><meshStandardMaterial color="#3c464a" metalness={0.5} roughness={0.5} /></mesh>
-        <mesh position={[0.34, 1.09, -0.14]}><sphereGeometry args={[0.06, 10, 8]} /><meshStandardMaterial color="#ffcf6b" emissive={l09?.gateOpened ? '#58ff96' : '#ffaa38'} emissiveIntensity={1.6} /></mesh>
-        {/* Столб с табличкой */}
-        <mesh position={[0, 1.35, -0.38]} castShadow><boxGeometry args={[0.08, 1.0, 0.08]} /><meshStandardMaterial color="#4a3c2f" roughness={0.9} /></mesh>
-        <Sign text="ЖУРНАЛ КПП «КОЛЕСО»" sub="пропуск и прикрытие Сыча" pos={[0, 1.85, -0.34]} w={1.9} color="#e8c070" />
+        {posts.map(([x, z, h]) => <mesh key={`${x}${z}`} position={[x, h / 2, z]} material={m.dark} castShadow><boxGeometry args={[0.1, h, 0.1]} /></mesh>)}
+        {/* навес: лист гофры с уклоном к дороге и прибитая поперёк рейка */}
+        <mesh position={[0, 2.26, -0.02]} rotation-x={0.26} material={m.roof} castShadow receiveShadow><boxGeometry args={[2.1, 0.04, 1.6]} /></mesh>
+        <mesh position={[0, 2.2, 0.55]} material={m.dark} castShadow><boxGeometry args={[1.9, 0.08, 0.08]} /></mesh>
+        {/* задняя стенка из досок до пояса и щит над ней */}
+        {[0.25, 0.55, 0.85].map(y => <mesh key={y} position={[0, y, -0.62]} rotation-z={(y - 0.55) * 0.04} material={m.wood} castShadow receiveShadow><boxGeometry args={[1.75, 0.26, 0.04]} /></mesh>)}
+        <mesh position={[0.2, 1.45, -0.63]} rotation-z={0.03} material={m.rust} castShadow><boxGeometry args={[1.1, 0.7, 0.03]} /></mesh>
+        {/* стол: столешница из досок на четырёх ножках */}
+        <mesh position={[0, 0.86, 0.12]} material={m.wood} castShadow receiveShadow><boxGeometry args={[1.25, 0.05, 0.62]} /></mesh>
+        {[[-0.55, -0.15], [0.55, -0.15], [-0.55, 0.38], [0.55, 0.38]].map(([x, z]) => <mesh key={`l${x}${z}`} position={[x, 0.42, z]} material={m.dark}><boxGeometry args={[0.06, 0.84, 0.06]} /></mesh>)}
+        <mesh position={[0, 0.3, 0.12]} material={m.dark}><boxGeometry args={[1.1, 0.03, 0.5]} /></mesh>
+        {/* раскрытый журнал пропусков, огрызок карандаша, кружка */}
+        <mesh position={[-0.12, 0.895, 0.16]} rotation-y={0.18} castShadow><boxGeometry args={[0.38, 0.02, 0.28]} /><meshStandardMaterial color="#d9ceb0" roughness={0.95} /></mesh>
+        <mesh position={[-0.12, 0.907, 0.16]} rotation-y={0.18}><boxGeometry args={[0.012, 0.006, 0.28]} /><meshStandardMaterial color="#4a3828" roughness={0.9} /></mesh>
+        <mesh position={[0.08, 0.9, 0.22]} rotation={[Math.PI / 2, 0, 0.7]}><cylinderGeometry args={[0.006, 0.006, 0.12, 6]} /><meshStandardMaterial color="#b0762a" roughness={0.8} /></mesh>
+        <mesh position={[0.4, 0.94, 0.02]} castShadow><cylinderGeometry args={[0.045, 0.04, 0.1, 10]} /><meshStandardMaterial color="#3c464a" metalness={0.5} roughness={0.55} /></mesh>
+        {/* табурет за столом */}
+        <group position={[0.15, 0, -0.32]}>
+          <mesh position={[0, 0.46, 0]} material={m.wood} castShadow><boxGeometry args={[0.36, 0.04, 0.36]} /></mesh>
+          {[[-0.14, -0.14], [0.14, -0.14], [-0.14, 0.14], [0.14, 0.14]].map(([x, z]) => <mesh key={`s${x}${z}`} position={[x, 0.22, z]} material={m.dark}><boxGeometry args={[0.04, 0.44, 0.04]} /></mesh>)}
+        </group>
+        {/* фонарь на крюке под навесом */}
+        <mesh position={[0.62, 2.0, 0.3]} material={m.rust}><cylinderGeometry args={[0.006, 0.006, 0.2, 4]} /></mesh>
+        <mesh position={[0.62, 1.82, 0.3]} material={m.rust} castShadow><cylinderGeometry args={[0.07, 0.08, 0.04, 8]} /></mesh>
+        <mesh position={[0.62, 1.72, 0.3]}><cylinderGeometry args={[0.055, 0.055, 0.16, 8]} /><meshStandardMaterial color="#fff0c8" emissive={lamp} emissiveIntensity={1.8} transparent opacity={0.85} /></mesh>
+        <pointLight position={[0.62, 1.6, 0.4]} color={lamp} intensity={2.2} distance={6} decay={2} />
       </group>
-      {/* Рюкзак и вещи курьера Сыча на дороге к «Колесу» */}
+      {/* Рюкзак курьера Сыча у тела на дороге к «Колесу» */}
       <group position={[sx, sy, sz]}>
-        <mesh position={[0, 0.22, 0]} rotation-y={0.4} castShadow><boxGeometry args={[0.68, 0.44, 0.48]} /><meshStandardMaterial color="#4e3d2d" roughness={0.92} /></mesh>
-        <mesh position={[0.42, 0.1, 0.15]} rotation-y={-0.3} castShadow><boxGeometry args={[0.34, 0.05, 0.26]} /><meshStandardMaterial color="#d8cca8" roughness={0.95} /></mesh>
-        <mesh position={[-0.35, 0.14, 0.22]} castShadow><sphereGeometry args={[0.14, 10, 8]} /><meshStandardMaterial color="#3a4a3a" roughness={0.85} /></mesh>
-        <Sign text="ВЕЩИ КУРЬЕРА СЫЧА" sub="куртка, маска, дневник" pos={[0, 1.05, -0.3]} w={1.7} color="#e0b868" />
+        <mesh position={[0.9, 0.2, -0.5]} rotation={[0.1, 0.4, 0.25]} castShadow><boxGeometry args={[0.5, 0.4, 0.3]} /><meshStandardMaterial color="#4e3d2d" roughness={0.92} /></mesh>
+        <mesh position={[1.25, 0.02, -0.1]} rotation-y={-0.3} castShadow><boxGeometry args={[0.22, 0.03, 0.16]} /><meshStandardMaterial color="#d8cca8" roughness={0.95} /></mesh>
       </group>
     </group>
   );
