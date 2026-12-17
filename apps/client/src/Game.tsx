@@ -635,7 +635,7 @@ const bagGeo = (() => {
   const neck = new THREE.CylinderGeometry(0.035, 0.07, 0.12, 10).rotateZ(-1.2).translate(0.2, 0.08, 0);
   const tuft = new THREE.ConeGeometry(0.06, 0.1, 8).rotateZ(-1.9).translate(0.28, 0.1, 0);
   return mergeGeometries([body, neck, tuft].map(g => g.toNonIndexed()))!;
-})(), bagMat = new THREE.MeshStandardMaterial({ color: '#5a4a2e', roughness: 0.9 });
+})(), bagMat = new THREE.MeshStandardMaterial({ color: '#8a7148', roughness: 0.95 })   // мешковина светлее асфальта: тёмный мешок на стенде 23-27 сливался с тенью тела;
 function Drops() {
   const [v, setV] = useState(0);
   useFrame(() => { if (net.questVersion !== v) setV(net.questVersion); });
