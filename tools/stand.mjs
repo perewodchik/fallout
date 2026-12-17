@@ -77,11 +77,11 @@ let opened = false, lastBuildOk = true, startedAt = 0, commit = '';
 // копия стенда — его собственная: то, что в ней поменял npm (package-lock.json) или что-то ещё, откатываем.
 // Чужие правки (если вдруг правили руками) не теряются — сохраняются патчем во временную папку.
 function restoreOwn() {
-  const files = git(stand, 'status', '--porcelain', '--untracked-files=no').out.split('\n').filter(Boolean).map(l => l.slice(3));
+  const files = git(stand, '-c', 'core.quotePath=false', 'diff', '--name-only', 'HEAD').out.split('\n').filter(Boolean);   // изменённые отслеживаемые файлы (и в индексе, и нет), путь целиком
   if (!files.length) return;
   const other = files.filter(f => basename(f) !== 'package-lock.json');
-  if (other.length) { const patch = join(tmpdir(), `stand-changes-${Date.now()}.patch`); writeFileSync(patch, git(stand, 'diff').out + '\n'); say(`в копии стенда были правки (${other.slice(0, 5).join(', ')}${other.length > 5 ? '…' : ''}) — откатываю, копия сохранена: ${patch}`); }
-  must(stand, 'checkout', '--', ...files);
+  if (other.length) { const patch = join(tmpdir(), `stand-changes-${Date.now()}.patch`); writeFileSync(patch, git(stand, 'diff', 'HEAD').out + '\n'); say(`в копии стенда были правки (${other.slice(0, 5).join(', ')}${other.length > 5 ? '…' : ''}) — откатываю, копия сохранена: ${patch}`); }
+  must(stand, 'checkout', 'HEAD', '--', ...files);
 }
 const sha = (f) => existsSync(f) ? createHash('sha1').update(readFileSync(f)).digest('hex') : '';
 const selfSha = sha(fileURLToPath(import.meta.url)); let selfWarned = false;
