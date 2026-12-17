@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { LodInstances, lodChain, toFloat } from './geoDetail';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { inPost, STATION, ROAD_SIGNS, V189, terrainAt, isWildBox, inZone, RAMPS, PARKING, WORLD, SURF, ROAD, HOUSES, HOUSE_HALF, halfX, halfZ, RIVER, DECK, BARGES, SALOON, NPCS, SKIN_TONES, PATHS, PLACES, CH1_LAST, RAD_SPOTS, SIREN_MASTS, MAILBOXES, TRAFFIC_POS, STOPPED_CLOCK_SPOTS, SERVER_HZ, trafficState, levelAt, dwellerPosAt, pathStep, V156, type Box, type Look, type Npc, faceFor } from '@db/shared';
-import { net } from './net';
+import { net, flagOn } from './net';
 import { meterBox, pbr } from './pbr';
 import { BaseView, Station } from './baseView';
 import { loadGLTF } from './char/character';
@@ -358,7 +358,7 @@ function SurfaceNpcs() {
   const st = net.quest.stage;
   if (st <= CH1_LAST) return null;
   const f = net.quest.flags;
-  return <>{NPCS.filter(n => n.look && levelAt(n.x) < 6 && n.stages?.includes(st) && (!n.show || f[n.show]) && (!n.gone || !f[n.gone])).map(n => <SNpc key={n.id} n={n} />)}</>;
+  return <>{NPCS.filter(n => n.look && levelAt(n.x) < 6 && n.stages?.includes(st) && (!n.show || flagOn(n.show)) && (!n.gone || !flagOn(n.gone))).map(n => <SNpc key={n.id} n={n} />)}</>;
 }
 const POWER_EXTRA = { bracelet: false, weapon: 'rifle', power: 'molot' as const }, NPC_EXTRA = { bracelet: false, weapon: false }, GUARD_EXTRA = { bracelet: false, weapon: true };
 /** Житель: идёт к точке своего распорядка (dwellerPosAt). В Убежище 156 — через дверные проёмы (pathStep), а на другой ярус — сразу (лестницы — переходы) */

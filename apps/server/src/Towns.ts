@@ -1,6 +1,6 @@
 // Места пустоши (M6.5): кражи и розыск в поселениях, карманы, замки, клетки на Колесе, колодец желаний, задания старост,
 // торговый обоз на дороге. Данные — packages/shared/src/places.ts; документы — docs/systems/crime.md, docs/locations/*.md
-import { SONG, TREE, type Note, FORT, POST, inPost, setFort, setPost3, ENEMIES, ES, PS, DWELLERS, TOWNS, POCKETS, PLACE_DIALOGS, PLACE_WILD, WHEEL_GROUPS, SHOPS, CONVOY_PACK, WITNESS, ITEMS, INTERACT, wantedFlag, pocketChance, dwellerOf, levelAt,
+import { SONG, TREE, type Note, FORT, POST, inPost, setFort, setPost3, ENEMIES, ES, PS, DWELLERS, TOWNS, POCKETS, PLACE_DIALOGS, PLACE_WILD, WHEEL_GROUPS, WHEEL, WHEEL_RZHAVY, SHOPS, CONVOY_PACK, WITNESS, ITEMS, INTERACT, wantedFlag, pocketChance, dwellerOf, levelAt,
   dwellerPosAt, IZDELIE_BELL_WINDOW, IZDELIE_SCHEDULES, V156_SCHEDULES, V189_SCHEDULES, V163_DWELLERS, v174Start, V174_SCHEDULES, isBetween,
   type Town, type Interactable, type Container } from '@db/shared';
 import type { WorldRoom, Player, Enemy } from './WorldRoom.ts';
@@ -107,7 +107,7 @@ export class Towns {
   container(p: Player, c: Container): string { const why = this.lockOf(p, c); if (!why) this.stealFrom(p, c); return why; }
   /** Почему ящик не открыть: нечего искать, замок без ключа и навыка; '' — открывается */
   lockOf(p: Player, c: Container): string {
-    if (c.needs && !this.m.flags[c.needs]) return 'нечего искать';
+    if (c.needs && !this.m.knows(c.needs)) return 'нечего искать';
     if (c.lock && !(c.key && p.inv[c.key])) {
       const [sk, req] = c.lock, v = valueOf(p, sk);
       if (v < req) return `Заперто: нужно ${sk} ${req}${c.key ? ` или ${ITEMS[c.key]?.name ?? 'ключ'}` : ''} (у ${p.name} — ${v})`;
@@ -156,6 +156,33 @@ export class Towns {
     }
     if (this.room.routine.use(p, it)) return true;
     return false;
+  }
+  // ——— ворота «Колеса»: сперва окрик и разговор с привратником, стрельба — только если лезть дальше ———
+  private wheelHail = 0; private inWheel = new Map<string, number>();
+  /** Сколько даётся, чтобы выйти за ворота после окрика, с */
+  static WHEEL_GRACE = 5;
+  /** Игрок только что зашёл на «Колесо» без спроса: пока идёт отсчёт, рейдеры не стреляют */
+  wheelGrace(id: string) { const t = this.inWheel.get(id); return t !== undefined && t < Towns.WHEEL_GRACE; }
+  private wheelAlert() { return this.room.enemies.some(e => e.tag.startsWith('wild:wheel') && e.state !== ES.Dead && e.alert > 0); }
+  private wheelWar() {
+    for (const e of this.room.enemies) if (e.tag.startsWith('wild:wheel') && e.state !== ES.Dead) { e.passive = false; e.alert = Math.max(e.alert, 12); }
+  }
+  private wheel(ps: Player[]) {
+    const md = this.room.legends.mednogorsk; this.wheelHail = Math.max(0, this.wheelHail - DT);
+    if (this.m.flags.kingDead || md.isL09Blown() || md.isL09Undercover()) { this.inWheel.clear(); return; }
+    const war = this.wheelAlert(), [gx, gz] = WHEEL_RZHAVY;
+    for (const p of ps) {
+      const inside = p.s.x > WHEEL.x0 - 0.5 && p.s.x < WHEEL.x1 + 0.5 && p.s.z > WHEEL.z0 - 0.5 && p.s.z < WHEEL.z1 + 0.5;
+      if (!inside) {
+        this.inWheel.delete(p.id);
+        if (!war && !this.wheelHail && Math.hypot(p.s.x - gx, p.s.z - gz) < 16) { this.wheelHail = 45; this.m.say('Ржавый', 'Эй, стой! Сперва ко мне. Мимо меня в ворота не ходят.'); }
+        continue;
+      }
+      const was = this.inWheel.get(p.id), t = (was ?? -DT) + DT; this.inWheel.set(p.id, t);
+      if (war) continue;
+      if (was === undefined) this.m.say('Ржавый', `Куда прёшь, ${p.name}?! Назад за ворота, считаю до пяти!`);
+      else if (was < Towns.WHEEL_GRACE && t >= Towns.WHEEL_GRACE) { this.m.say('Ржавый', 'Сам напросился. Огонь!'); this.room.fx.push({ k: 'deny', id: 'wheel', text: 'Вы зашли на «Колесо» без спроса. Рейдеры стреляют' }); this.wheelWar(); }
+    }
   }
   /** Бьют замок клетки — на шум сбегается всё Колесо */
   alarmWheel(p: Player) {
@@ -325,6 +352,7 @@ export class Towns {
     if (npc === 'efir_mother') return this.room.legends.mednogorsk.efir.motherNode();
     const f = this.m.flags, town = (Object.keys(TOWNS) as Town[]).find(t => TOWNS[t].elder === npc);
     if (town && f[wantedFlag(town)] && tree.wanted) return 'wanted';
+    if (npc === 'wheel_rzhavy') { const g = this.room.legends.mednogorsk.l09Gate(); return g.blown ? 'blown' : g.opened && g.mask ? 'inside' : g.disguise ? (g.mask ? 'sych' : 'face') : 'start'; }
     if (npc === 'rubezh') return f[wantedFlag('arsenal')] ? 'crime' : this.fortPass() ? 'start' : 'stop';
     if (npc === 'u_sergeant') return f.post3_pass ? 'start' : f.post3_photo ? 'photo' : f.post3_talk ? 'again' : 'stop';
     if (npc === 'bravina' && f.post3_pass && !f.post3_met) return 'intro';
@@ -346,6 +374,11 @@ export class Towns {
     if (end.startsWith('v163_')) { r.vaults.dream.dialogEnd(end); return; }   // Убежище 163: сон
     switch (end) {
       case 'fine': { const t = (Object.keys(TOWNS) as Town[]).find(t => TOWNS[t].elder === npc); if (t) this.clearWanted(t); r.giveXp(10, 'Уладили дело со старостой'); return; }
+      case 'l09_gate': if (sp) r.legends.mednogorsk.l09PassGate(sp, 0); return;
+      case 'l09_gate_doubt': if (sp) r.legends.mednogorsk.l09PassGate(sp, 35); return;
+      case 'l09_gate_blown': r.legends.mednogorsk.l09GateBlown(); return;
+      case 'wheel_fight': this.wheelWar(); return;
+      case 'wheel_turn': this.wheelHail = 60; return;
       case 'order_seen': f.order_seen = true; this.m.sync(); return;
       case 'order_pass': if (f.order_pass) return; f.order_pass = true; r.giveXp(40, 'Пропуск в форт'); this.m.sync(); return;
       case 'order_fine': this.clearWanted('arsenal'); return;
@@ -439,7 +472,7 @@ export class Towns {
   private walkers = [...Object.keys(IZDELIE_SCHEDULES), ...Object.keys(V156_SCHEDULES), ...Object.keys(V189_SCHEDULES), ...V163_IDS, ...Object.keys(V174_SCHEDULES)].flatMap(id => { const d = DWELLERS.find(x => x.id === id); return d ? [{ d, talk: INTERACT.find(i => i.id === `talk_${id}`), pock: INTERACT.find(i => i.id === `pocket_${id}`) }] : []; });
   update() {
     this.volna.update(); this.m11.update();
-    const r = this.room, ps = [...r.players.values()].filter(p => p.state === PS.Ok && levelAt(p.s.x) === 4); this.fort(ps); this.post(ps);
+    const r = this.room, ps = [...r.players.values()].filter(p => p.state === PS.Ok && levelAt(p.s.x) === 4); this.fort(ps); this.post(ps); this.wheel(ps);
     // Сдвигаем точки взаимодействия жителей с распорядком (Изделие) по часам долины
     if (--this.walkT < 0) { this.walkT = 9; for (const { d, talk, pock } of this.walkers) {
       if (this.m.dlg?.npc === d.id) continue;

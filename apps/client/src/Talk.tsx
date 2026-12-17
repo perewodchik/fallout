@@ -2,7 +2,7 @@
 // Отвечает модель на ПК хоста — apps/server/src/NpcTalk.ts. Готовые варианты диалога работают как раньше.
 import { useEffect, useRef, useState } from 'react';
 import { DIALOGS, NPCS, TALK_NEAR, dwellerPosAt, levelAt, type Npc } from '@db/shared';
-import { net } from './net';
+import { net, flagOn } from './net';
 import { sfx } from './sfx';
 import { hush } from './voice';
 import { kb, nativeCode } from './input';
@@ -13,7 +13,7 @@ const canHear = !!SR && window.isSecureContext;
 
 /** Диалог, который открывает житель (стражники говорят одним голосом) */
 export const DLG_OF: Record<string, string> = { guard_l: 'gate', guard_r: 'gate' };
-const here = (n: Npc) => { const f = net.quest.flags; return !(n.stages && !n.stages.includes(net.quest.stage) || n.show && !f[n.show] || n.gone && f[n.gone]); };
+const here = (n: Npc) => !(n.stages && !n.stages.includes(net.quest.stage) || n.show && !flagOn(n.show) || n.gone && flagOn(n.gone));
 /** Житель, к которому обращаются: собеседник из окна разговора или тот, перед кем стоишь */
 export function talkTo(): Npc | null {
   const me = net.me, lv = levelAt(me.x), dlg = net.dlg.node ? net.dlg.npc : null; let best: Npc | null = null, b = Infinity;

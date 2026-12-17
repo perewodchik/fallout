@@ -964,6 +964,7 @@ export class WorldRoom extends Room {
         if (wheelCalm) {
           if (wheelCover) continue;
           if (p.s.x < WHEEL.x0 - 0.5 || p.s.x > WHEEL.x1 + 0.5 || p.s.z < WHEEL.z0 - 0.5 || p.s.z > WHEEL.z1 + 0.5) continue;
+          if (this.mission?.towns.wheelGrace(p.id)) continue;   // привратник окрикнул: даём выйти за ворота
         }
         const dd = Math.hypot(p.s.x - e.x, p.s.z - e.z);
         if (dd < dist && dd < aggro) { dist = dd; tgt = p; }

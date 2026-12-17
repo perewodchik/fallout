@@ -2,7 +2,7 @@
 // Реализует механики 3, 4 (пеленгация и тарелка «Око»), 13 (перфокарты Алтына), 14 (прикрытие на Колесе и порванный дневник),
 // 8 и 9 (нормализация паролей и неуправляемый патруль «Витязь»), 11 и 12 (ремонт опор и рейс-оборона «Стрелы» + расписание),
 // 15 (передача «Помнящие»: последствия; сама передача — Efir.ts).
-import { ENEMIES, ES, ITEMS, skillValue, type Inv } from '@db/shared';
+import { ENEMIES, ES, ITEMS, SCHOOL, skillValue, type Inv } from '@db/shared';
 import {
   ALTYN_MAX_REFLASHES, ALTYN_SLOTS,
   L09_COVER_CHECKS, L09_GATE_PASS, L09_GATE_POS, L09_PRISONERS_TOTAL,
@@ -132,6 +132,18 @@ export class MednogorskController {
   private l09Completed = false;
   isL09Blown() { return this.l09Blown; }
   isL09Undercover() { return this.l09GateOpened && this.l09WearingMask && !this.l09Blown; }
+  /** Что видит привратник Ржавый: маскировку, маску, пропущен ли уже, раскрыт ли */
+  l09Gate() { return { disguise: this.l09HasDisguise, mask: this.l09WearingMask, opened: this.l09GateOpened, blown: this.l09Blown }; }
+  /** Ржавый пропустил «Сыча» в ворота; doubt — с сомнением (перепутал кличку пса): подозрение с порога */
+  l09PassGate(p: Player, doubt: number) {
+    if (!this.l09HasDisguise || this.l09GateOpened || this.l09Blown) return;
+    this.l09GateOpened = true; this.l09Active = true; this.l09InsiderId = p.id;
+    this.say('Ржавый', doubt ? 'Иди. Но я за тобой пригляжу, Сыч.' : 'Проходи, Сыч. Король заждался дани с Заставы. Противогаз не снимай, пылища.');
+    if (doubt) this.addSuspicion(doubt, 'Ржавый засомневался на воротах');
+    this.sync(); this.room.saveAll();
+  }
+  /** Ржавый понял, что перед ним не Сыч */
+  l09GateBlown() { if (!this.l09Blown) this.addSuspicion(100, 'Ржавый узнал чужака'); }
 
   // — L05 «Последний патруль» («Витязь» / Пост-14) —
   private l05Open = false;
@@ -441,15 +453,7 @@ export class MednogorskController {
     // L09: пароль ворот Колеса
     if (this.l09HasDisguise && !this.l09GateOpened && !this.l09Blown) {
       const dist = Math.hypot(p.s.x - L09_GATE_POS.x, p.s.z - L09_GATE_POS.z);
-      if (dist <= 18 && checkPassword(trimmed, L09_GATE_PASS)) {
-        this.l09GateOpened = true;
-        this.l09Active = true;
-        this.l09InsiderId = p.id;
-        this.say('Ржавый (ворота «Колеса»)', 'Проходи, Сыч! Король заждался твоей дани с Заставы. Противогаз не снимай — пылища.');
-        this.sync();
-        this.room.saveAll();
-        return true;
-      }
+      if (dist <= 18 && checkPassword(trimmed, L09_GATE_PASS)) { this.l09PassGate(p, 0); return true; }
     }
 
     return false;
@@ -1216,6 +1220,9 @@ export class MednogorskController {
 
   update(dt: number) {
     let dirty = false;
+
+    // 0. L08: задание об Алтыне начинается, как только отряд вошёл в школу
+    if (!this.leg.get('altyn_met')) for (const p of this.room.players.values()) if (p.s.x > SCHOOL.x0 - 3 && p.s.x < SCHOOL.x1 + 3 && p.s.z > SCHOOL.z0 - 3 && p.s.z < SCHOOL.z1 + 3) { this.leg.set('altyn_met', true); break; }
 
     // 1. L05: неуправляемый патруль «Витязя» по маршруту
     if (this.l05Stage === 'patrol') {

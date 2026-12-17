@@ -33,9 +33,9 @@ export class Folk {
   constructor(private m: Mission, private r: WorldRoom) {}
   /** Кто сейчас стоит на виду: [житель, x, z] */
   private list(x: number, z: number, rad: number): [Npc, number, number][] {
-    const out: [Npc, number, number, number][] = [], f = this.m.flags, lv = levelAt(x);
+    const out: [Npc, number, number, number][] = [], lv = levelAt(x);
     for (const n of NPCS) {
-      if (!n.look || levelAt(n.x) !== lv || Math.abs(n.x - x) > rad + 60 || Math.abs(n.z - z) > rad + 60 || n.stages && !n.stages.includes(this.m.stage) || n.show && !f[n.show] || n.gone && f[n.gone]) continue;
+      if (!n.look || levelAt(n.x) !== lv || Math.abs(n.x - x) > rad + 60 || Math.abs(n.z - z) > rad + 60 || n.stages && !n.stages.includes(this.m.stage) || n.show && !this.m.knows(n.show) || n.gone && this.m.knows(n.gone)) continue;
       const p = dwellerPosAt(n, this.r.worldTime), d = Math.hypot(p.x - x, p.z - z); if (d < rad) out.push([n, p.x, p.z, d]);
     }
     return out.sort((a, b) => a[3] - b[3]).map(([n, a, b]) => [n, a, b]);

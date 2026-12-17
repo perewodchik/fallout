@@ -4,9 +4,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { TAPE2_CABINET, TAPE_DESKS, POSTMAN_BOOTH, CONTAINERS, INTERACT, S, WORLD, levelAt, floorAt, rayBox, vaultGoal, type Interactable } from '@db/shared';
+import { TAPE2_CABINET, TAPE_DESKS, POSTMAN_BOOTH, CONTAINERS, INTERACT, S, WORLD, levelAt, floorAt, YURKO_HIDEOUT, rayBox, vaultGoal, type Interactable } from '@db/shared';
 import { PUNCHCARDS } from '../../../packages/shared/src/legends/mednogorsk.ts';
-import { net } from './net';
+import { net, flagOn } from './net';
 import { Build, Static, type Mat, type V3 } from './Vault';
 import { Sign } from './Surface';
 import { createCharacter } from './char/character';
@@ -93,8 +93,9 @@ function makeThings(b: Build) {
   console_(on(b, 956, 489.6), 'tech', 'cold');
   // лагерь на холме над «Колесом»: рация, карта, коврик
   { const o = on(b, 374, -22, -1.4); o.box('green', 0.9, 0.03, 0.3, 0.8, 0.05, 1.8).box('crateBox', -0.8, 0.25, 0.2, 0.6, 0.5, 0.45).box('green', -0.8, 0.64, 0.2, 0.42, 0.28, 0.3).box('amber', -0.72, 0.68, 0.36, 0.16, 0.08, 0.01).cyl('steel', -0.98, 1.1, 0.1, 0.01, 0.8); for (const a of [0, 2.1, 4.2]) o.cyl('wood', Math.sin(a) * 0.28, 0.62, Math.cos(a) * 0.28, 0.025, 1.36, [-Math.cos(a) * 0.42, 0, Math.sin(a) * 0.42]); o.box('dark', 0, 1.32, 0, 0.2, 0.08, 0.2).cyl('dark', -0.07, 1.42, 0.05, 0.05, 0.34, [H, 0, 0], 0.065).cyl('dark', 0.07, 1.42, 0.05, 0.05, 0.34, [H, 0, 0], 0.065).cyl('cold', -0.07, 1.42, 0.225, 0.05, 0.01, [H, 0, 0]).cyl('cold', 0.07, 1.42, 0.225, 0.05, 0.01, [H, 0, 0]); }
-  // «Колесо»: переговорная труба у ворот, сундук под троном, цистерны с вентилями
-  { const o = on(b, 359.2, -4.3, H); o.box('rust', 0, 0.7, 0, 0.16, 1.4, 0.16).cyl('copper', 0, 1.45, 0.1, 0.06, 0.2, [H, 0, 0], 0.15).box('burlap', 0, 1.05, 0.1, 0.5, 0.22, 0.03); }
+  // укрытие Юрко у реки: навес из брезента на двух жердях, лежанка, холодное кострище — видно издалека, что тут кто-то прячется
+  { const o = on(b, YURKO_HIDEOUT.x - 2, YURKO_HIDEOUT.z - 0.6, Math.PI * 0.4); for (const x of [-1.1, 1.1]) o.cyl('rust', x, 0.7, 0.9, 0.04, 1.4); o.box('green', 0, 0.78, 0.15, 2.6, 0.04, 1.9, [-0.62, 0, 0]).box('burlap', 0, 0.06, -0.1, 0.8, 0.1, 1.8).box('dark', 0.7, 0.05, 1.7, 0.5, 0.06, 0.5); for (const a of [0, 1.3, 2.6]) o.cyl('dark', 0.7 + Math.cos(a) * 0.2, 0.08, 1.7 + Math.sin(a) * 0.2, 0.04, 0.5, [Math.PI / 2, a, 0]); }
+  // «Колесо»: сундук под троном, цистерны с вентилями
   { const o = on(b, 322, 0, H); crate(o, 'yellow', 1.1, 0.5); o.ring('dark', 0, 0.12, 0.5, 0.34, 0.12, [H, 0, 0]).ring('dark', 0.3, 0.12, -0.62, 0.34, 0.12, [H, 0, 0]).box('steel', 0, 0.36, 0.36, 0.22, 0.24, 0.05); }
   for (const z of [14.9, 17.1]) { const o = on(b, 344.4, z, -H); o.cyl('rust', 0, 1, -0.2, 0.75, 2.4, [0, 0, H], 0.75, 22).box('dark', -0.8, 0.2, -0.2, 0.16, 0.5, 1.1).box('dark', 0.8, 0.2, -0.2, 0.16, 0.5, 1.1).box('hazard', 0, 1, 0.56, 1.1, 0.22, 0.01).cyl('steel', 0.3, 0.36, 0.5, 0.05, 0.3, [H, 0, 0]).ring('red', 0.3, 0.36, 0.68, 0.13, 0.022); }
   // клетка с пленными
@@ -173,7 +174,7 @@ const NO_MARK = /^(pocket_|event$|hvat$|door_[^t]|rustdoor_|m00_skip$|stairs)/;
 /** Можно ли взяться за предмет прямо сейчас: метка не должна обещать того, чего нет */
 function usable(it: Interactable) {
   const q = net.quest, f = q.flags;
-  if (!it.stages.includes(q.stage) || NO_MARK.test(it.id) || it.npc || it.shop || interactHidden(it) || (it.needs && !f[it.needs]) || (it.gone && f[it.gone])) return false;
+  if (!it.stages.includes(q.stage) || NO_MARK.test(it.id) || it.npc || it.shop || interactHidden(it) || (it.needs && !flagOn(it.needs)) || (it.gone && flagOn(it.gone))) return false;
   if (it.id === 'm00_rack') return !(net.inv.items.pistol10 > 0);
   if (it.id === 'm00_panel') return !!(f.m00_wedge || f.m00_held);
   if (it.id === 'cargo3') return !!f.keycard;
@@ -224,7 +225,6 @@ export function Points() {
       <Person look="zhgut" x={336} z={-15.9} yaw={0.2} show={() => !l09()?.zhgutEscorted} />
       {[-13.6, -15.4].map((z, i) => <Person key={z} look="captive" x={312.8} z={z} yaw={H + i * 0.5} show={() => (l09()?.prisonersFreed ?? 0) < 3} />)}
       <Sign text="МОНОРЕЛЬС «СТРЕЛА»" pos={[1437.5, 2.3, 339.1]} rot={Math.PI} w={2.4} /><Sign text="СЕРПАНТИН НАВЕРХ" pos={[1454.7, 2.3, 352.4]} rot={-H} w={2.2} /><Sign text="КАНАЛИЗАЦИЯ" pos={[1449.2, 1.9, 359.9]} rot={-0.8} w={1.6} color="#d7e3c8" bg="#33402c" />
-      <Sign text="ПЕРЕГОВОРНАЯ" sub="назови пароль" pos={[359.4, 2, -4.3]} rot={H} w={1.5} />
     </group>
   );
 }

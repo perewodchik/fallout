@@ -37,7 +37,7 @@ export class NpcTalk {
   private near(p: Player, rad: number): [Npc, number, number, number][] {
     const m = this.r.mission, lv = levelAt(p.s.x), out: [Npc, number, number, number][] = []; if (!m) return out;
     for (const n of NPCS) {
-      if (n.id === 'klod' || levelAt(n.x) !== lv || n.stages && !n.stages.includes(m.stage) || n.show && !m.flags[n.show] || n.gone && m.flags[n.gone]) continue;
+      if (n.id === 'klod' || levelAt(n.x) !== lv || n.stages && !n.stages.includes(m.stage) || n.show && !m.knows(n.show) || n.gone && m.knows(n.gone)) continue;
       const at = dwellerPosAt(n, this.r.worldTime), d = Math.hypot(at.x - p.s.x, at.z - p.s.z); if (d < rad) out.push([n, at.x, at.z, d]);
     }
     return out.sort((a, b) => a[3] - b[3]);

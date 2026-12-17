@@ -456,6 +456,8 @@ function interpCar(c: CarView, t: number) {
 export const lerpAngle = (a: number, b: number, k: number) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * k; };
 export type { EnemyState };
 export const net = new Net();
+/** Флаг мира: задания пишут свои флаги в разные места (сюжет — в quest, легенды — в legends), а проверять их надо одинаково */
+export const flagOn = (k: string | undefined): boolean => !!k && (!!net.quest.flags[k] || !!net.legends.flags[k]);
 (window as any).__net = net;   // для автотестов и отладки из консоли
 import('@db/shared').then(m => { (window as any).__nav = m.pathStep; (window as any).__interact = m.INTERACT; });   // навигация через дверные проёмы — для ботов автотестов
 onSlots(s => net.room?.send('slots', s));   // назначил слот — браслет на другом экране узнаёт сразу

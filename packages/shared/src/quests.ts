@@ -1,13 +1,13 @@
 // Побочные задания одним списком: название, текущий шаг, подсказка и точка на карте. Считаются по флагам мира, поэтому одинаково
 // видны на экране, в браслете, на компасе и на карте. Новое задание — новая функция в QUESTS.
 import { FORT, PATROL, FORT_STANDS, COURIER } from './legends/arsenal.ts';
-import { VITYAZ_PASSWORDS, type MsgMednogorsk } from './legends/mednogorsk.ts';
+import { VITYAZ_PASSWORDS, PUNCHCARDS, ALTYN_POS, L09_SYCH_POS, L09_OVERLOOK_POS, L09_STASH_POS, L09_CAGES_POS, L09_ZHGUT_POS, L09_FUEL_POS, type MsgMednogorsk } from './legends/mednogorsk.ts';
 import { UNION_CASES, YURKO_HIDEOUT, R04_STAKES, type UnionTab, type UnionView } from './legends/union.ts';
-import { GORA, WHEEL } from './places.ts';
+import { GORA, WHEEL, WHEEL_RZHAVY } from './places.ts';
 
 export interface SideQuest { id: string; title: string; /** шаг: смена шага — всплывашка */ step: string; goal: string; hint: string; at: [number, number][]; done?: boolean;
   /** с чего всё началось; что уже сделано; какие есть пути (подпись, текст) */ story?: string; log?: string[]; ways?: [string, string][] }
-export interface QuestCtx { flags: Record<string, boolean>; l05?: Pick<MsgMednogorsk['l05'], 'stage' | 'x' | 'z' | 'cluesFound' | 'proofsShown' | 'outcome'> | null; /** дела Поста № 3 */ union?: UnionView | null; /** чем кончился спор о деньгах */ money?: string }
+export interface QuestCtx { flags: Record<string, boolean>; /** флаги легенд (встречи, исходы); у Алтына и «Колеса» — ещё их окна */ legends?: Record<string, unknown>; l08?: Pick<MsgMednogorsk['l08'], 'taken' | 'totalFound' | 'slots' | 'locked' | 'quizIdx' | 'quizDone' | 'personaTitle'> | null; l09?: Pick<MsgMednogorsk['l09'], 'hasDisguise' | 'wearingMask' | 'gateOpened' | 'active' | 'blown' | 'stashLooted' | 'prisonersFreed' | 'zhgutEscorted' | 'fuelSabotaged' | 'completed' | 'suspicion'> | null; l05?: Pick<MsgMednogorsk['l05'], 'stage' | 'x' | 'z' | 'cluesFound' | 'proofsShown' | 'outcome'> | null; /** дела Поста № 3 */ union?: UnionView | null; /** чем кончился спор о деньгах */ money?: string }
 type Step = [step: string, goal: string, hint: string, at?: [number, number]];
 const q = (id: string, title: string, s: Step): SideQuest => ({ id, title, step: s[0], goal: s[1], hint: s[2], at: s[3] ? [s[3]] : [], done: s[0] === 'done' });
 
@@ -63,7 +63,41 @@ const unionCase = (tab: UnionTab) => (c: QuestCtx): SideQuest | null => {
   return { ...q(`u_${tab}`, d.title, s), ...(at ? { at } : {}), story: `${d.why} Награда: ${d.gain[0].toLowerCase()}${d.gain.slice(1)}.`, log, ways };
 };
 
+// ——— Алтын, робот-учитель (L08): начинается при встрече в школе или с первой найденной перфокартой ———
+const altyn = (c: QuestCtx): SideQuest | null => {
+  const a = c.l08, lg = c.legends ?? {}; if (!a || !(lg.altyn_met || a.totalFound > 0 || a.taken.length || a.locked)) return null;
+  const n = a.slots.filter(Boolean).length, left = PUNCHCARDS.filter(k => !k.forbidden && !a.taken.includes(k.id)), at = (k: typeof left[number]): [number, number] => [k.x, k.z], bot: [number, number] = [ALTYN_POS.x, ALTYN_POS.z];
+  const r = q('altyn', 'Голос в машине',
+    a.locked && a.quizDone ? ['done', `Алтын снова учит: ${a.personaTitle ?? 'новый учитель'}`, ''] :
+    a.locked ? ['lesson', 'Идёт урок Алтына. Ответьте на его вопросы', 'Подойдите к Алтыну в большом зале школы', bot] :
+    n >= 3 ? ['commit', `Вставлено карт: ${n}. Включите Алтына`, 'Каким он станет, решают вставленные черты. Главная черта весит больше остальных', bot] :
+    a.taken.length >= 3 ? ['insert', 'Карт хватает. Вставьте в Алтына хотя бы три', 'Если вас двое, каждый вставляет хотя бы одну свою карту', bot] :
+    ['cards', `Соберите перфокарты с чертами характера: найдено ${a.taken.length}, нужно хотя бы 3`, 'Карты лежат по классам, в библиотеке и кабинете директора. Найденные отмечены на карте'] );
+  if (!a.locked && a.taken.length < 3) r.at = [...left.slice(0, 4).map(at), bot];
+  r.story = 'В разрушенной Школе-интернате № 1 стоит робот-учитель Алтын. Память у него стёрта. Какие перфокарты с чертами характера в него вставить, таким учителем он и станет.';
+  r.log = [lg.altyn_met && 'Нашли Алтына в школе', a.taken.length > 0 && `Найдено перфокарт: ${a.taken.length}`, n > 0 && `Вставлено в Алтына: ${n}`, a.locked && 'Алтын включён'].filter((x): x is string => !!x);
+  return r;
+};
+// ——— «Чужое лицо» (L09): от Ржавого узнали про курьера Сыча или нашли его тело ———
+const borrowed = (c: QuestCtx): SideQuest | null => {
+  const s = c.l09, f = c.flags; if (!s || !(s.hasDisguise || f.wheel_sych || s.active)) return null;
+  const gate: [number, number] = [WHEEL_RZHAVY[0], WHEEL_RZHAVY[1]], jobs: [boolean, [number, number]][] = [[s.stashLooted, [L09_STASH_POS.x, L09_STASH_POS.z]], [s.prisonersFreed >= 3, [L09_CAGES_POS.x, L09_CAGES_POS.z]], [s.zhgutEscorted, [L09_ZHGUT_POS.x, L09_ZHGUT_POS.z]], [s.fuelSabotaged, [L09_FUEL_POS.x, L09_FUEL_POS.z]]];
+  const r = q('borrowed', 'Чужое лицо',
+    s.completed ? ['done', 'Вы ушли с «Колеса»', ''] :
+    s.blown ? ['blown', 'Вас раскрыли. Отбивайтесь и уходите с «Колеса»', 'Ворота на восток, за ними холм с биноклем', gate] :
+    s.gateOpened ? ['inside', `Вы внутри под видом Сыча. Сделайте дело и уходите, пока подозрение ниже 70 (сейчас ${s.suspicion})`, s.wearingMask ? 'Противогаз не снимайте. Напарник с холма видит, кто идёт' : 'Наденьте противогаз, без него узнают', gate] :
+    s.hasDisguise ? (s.wearingMask ? ['gate', 'Подойдите к Ржавому у ворот «Колеса» и назовитесь Сычом', 'Он спросит пароль и кличку пса Сыча. Ответы в дневнике, у каждого из вас своя половина', gate] : ['mask', 'Наденьте противогаз Сыча, без него Ржавый не поверит', 'Маска — в окне задания', gate]) :
+    ['sych', 'Найдите курьера Сыча на южной дороге к «Колесу»', 'Ржавый ждёт его третий день', [L09_SYCH_POS.x, L09_SYCH_POS.z]]);
+  if (s.gateOpened && !s.blown && !s.completed) r.at = [...jobs.filter(j => !j[0]).map(j => j[1]), gate];
+  if (s.hasDisguise && !s.gateOpened) r.at.push([L09_OVERLOOK_POS.x, L09_OVERLOOK_POS.z]);
+  r.story = 'На «Колесо» пускают только своих и курьера Сыча с Заставы. Сыч не дошёл. Его куртка, противогаз и дневник — способ войти в лагерь под чужим лицом.';
+  r.log = [f.wheel_sych && 'Ржавый рассказал про курьера Сыча', s.hasDisguise && 'Вещи Сыча у вас', s.gateOpened && 'Ржавый пропустил в ворота', s.stashLooted && 'Общак Короля вскрыт', s.prisonersFreed > 0 && `Пленных освобождено: ${s.prisonersFreed}`, s.zhgutEscorted && 'Жгут выведен', s.fuelSabotaged && 'Топливо испорчено'].filter((x): x is string => !!x);
+  if (s.hasDisguise && !s.gateOpened) r.ways = [['Под видом Сыча.', 'Пароль, кличка пса и противогаз. Второй смотрит с холма в бинокль.'], ['Силой.', 'Ржавый окликнет, потом стреляют все вышки.']];
+  return r;
+};
+
 const QUESTS: ((c: QuestCtx) => SideQuest | null)[] = [
+  altyn, borrowed,
   ({ flags: f }) => !(f.order_seen || f.order_pass || f.order_trial || f.order_in) ? null : q('order', 'Стальной Купол',
     f.order_suit ? ['done', 'Вы — послушники Ордена, и «Молот» вам впору', ''] :
     f.order_in ? ['suit', 'Ангар открыт. Наденьте силовую броню «Молот»', 'Подойдите к спине костюма и нажмите «действие». Выйти из брони — J', [FORT_STANDS[0][0], FORT_STANDS[0][1] - 2]] :

@@ -179,6 +179,8 @@ function scrapWall(ax: number, az: number, bx: number, bz: number, gaps: [number
 
 /** Колесо: прямоугольник из машин и покрышек, ворота на востоке */
 export const WHEEL = { x0: 302, x1: 358, z0: -28, z1: 28, gate: [-3, 3] as [number, number] };
+/** Где стоит привратник Ржавый: снаружи, у южного столба ворот, лицом к дороге */
+export const WHEEL_RZHAVY: [number, number] = [361.4, -3.9];
 /** Гора Мусора: стены, ворота на западе и востоке, улица z = 60 */
 export const GORA = { x0: 1278, x1: 1382, z0: 22, z1: 98, gate: [56, 64] as [number, number] };
 /** Вышки Колеса: на площадке — стрелок (высота площадки — fly у raider_tower) */
@@ -276,6 +278,9 @@ export const DWELLERS: Dweller[] = [
   // Колесо: пленники в клетках (уходят, когда их освободили)
   { id: 'senka_cage', name: 'Сенька (в клетке)', x: 312, z: -20, yaw: Math.PI / 2, look: L('m', 1, 'Hair_Buzzed', '#8a5a2a', '#5a5a3a', '#a8a080', { mood: 'worried', height: 0.88, build: 0.2, dirt: 0.9 }), gone: 'freed_senka' },
   { id: 'rita_cage', name: 'Торговка Рита (в клетке)', x: 312, z: 20, yaw: Math.PI / 2, look: L('f', 3, 'Hair_Long', '#2a1a10', '#8a4a2a', '#e8d7b0', { mood: 'worried', build: 0.5, dirt: 0.8 }), gone: 'freed_rita' },
+  // Колесо: привратник у ворот. С ним говорят, а не перекрикиваются через трубу: пароль, кличка пса Сыча, расспросы о лагере
+  { id: 'wheel_rzhavy', name: 'Ржавый, привратник «Колеса»', x: WHEEL_RZHAVY[0], z: WHEEL_RZHAVY[1], yaw: Math.PI / 2, talk: true, gone: 'kingDead', pockets: { ammo10: 8, caps: 9 },
+    look: L('m', 3, 'Hair_Buzzed', '#3a2410', '#4a3a2a', '#8a3a1a', { mood: 'stern', beard: true, height: 1.03, build: 0.8, dirt: 0.85 }) },
   // Гора Мусора
   { id: 'vintik', name: 'Механик Винтик', x: 1297, z: 50.6, yaw: 0, town: 'gora', shop: 'vintik', at: [1297, 53.8], pockets: { spring: 2, ammo10: 12, caps: 25 },
     look: L('m', 3, 'Hair_Buzzed', '#1a1008', '#3a3a3a', '#c9a227', { mood: 'stern', build: 0.6, dirt: 0.8 }) },
@@ -447,7 +452,56 @@ const wanted = (who: string, text: string, fine: number, req: number): Record<st
   threat: { who, text: 'Посмотрим. Только смотреть будете через прицел ополченца.', end: 'bye' },
   broke: { who, text: 'Пустые карманы? Тогда и чужие не трогайте.', end: 'bye' },
 });
+const RZ = 'Ржавый';
+/** Пароль ворот: верный и два похожих. Верный стоит не на одном месте, чтобы его не угадывали по кнопке */
+const pass = (ok: string, bad: string, at: number) => { const o = [{ text: '«Колесо спит, шина крутится.»', ok: bad }, { text: '«Крути колесо, пока шина спит.»', ok: bad }]; o.splice(at, 0, { text: '«Шина спит, колесо крутится.»', ok }); return o; };
+const WHEEL_GATE_DIALOG: Record<string, DlgNode> = {
+  start: { who: RZ, text: 'Стой где стоишь! Это «Колесо». Чужим тут не рады, а стрелять у нас любят. Кто такие и чего надо?', options: [
+    { text: 'Кто у вас главный?', ok: 'king' },
+    { text: 'Нам бы внутрь. Поторговать.', ok: 'trade' },
+    { text: 'Кто такой Сыч?', ok: 'sych_who', needFlag: 'wheel_sych' },
+    { text: 'Чем живёт «Колесо»?', ok: 'life' },
+    { text: 'Уходим.', ok: 'bye' },
+    { text: '[Вскинуть оружие]', ok: 'fight' },
+  ] },
+  king: { who: RZ, text: 'Король Покрышек. Сидит на троне из шин, ключ от общака носит на шее. Говорит громко, стреляет ещё громче. Тебе к нему не надо, поверь.', options: [
+    { text: 'А если надо?', ok: 'trade' }, { text: 'Чем живёт «Колесо»?', ok: 'life' }, { text: 'Понятно. Уходим.', ok: 'bye' },
+  ] },
+  trade: { who: RZ, text: 'Торговля у нас через Сыча. Он курьер, возит дань с Заставы раз в неделю. Его знаю, вас нет. Внутрь только своим.', mark: 'wheel_sych', options: [
+    { text: 'Кто такой Сыч?', ok: 'sych_who' }, { text: 'Ладно. Уходим.', ok: 'bye' },
+  ] },
+  sych_who: { who: RZ, text: 'Курьер с Заставы. Ходит в противогазе, рожу его толком никто не видел. С ним вечно пёс, злой как чёрт. Пароль на воротах помнит лучше меня. Задерживается он что-то, третий день жду.', mark: 'wheel_sych', options: [
+    { text: 'Где он ходит обычно?', ok: 'sych_road' }, { text: 'Ясно. Уходим.', ok: 'bye' },
+  ] },
+  sych_road: { who: RZ, text: 'По южной дороге, от Заставы к нам. Если увидишь, скажи, чтобы поторопился. Король без дани злой.', options: [{ text: 'Скажем.', ok: 'bye' }] },
+  life: { who: RZ, text: 'Берём налог с Сухого Ключа, держим пару пленных на обмен, гоняем бензин. Всё как у людей, только честнее: мы не прикидываемся добрыми.', options: [
+    { text: 'Кто у вас главный?', ok: 'king' }, { text: 'Уходим.', ok: 'bye' },
+  ] },
+  bye: { who: RZ, text: 'Вот и иди. Через ворота не лезь: на вышках не спят.', end: 'wheel_turn' },
+  fight: { who: RZ, text: 'Ах вот как. Ребята, гости!', end: 'wheel_fight' },
+  // в куртке и противогазе Сыча
+  sych: { who: RZ, text: 'О, Сыч! Голос у тебя что-то сел. Ладно, порядок есть порядок: пароль.', options: [...pass('sych_dog', 'sych_wrong', 1), { text: '[Уйти]', ok: 'sych_later' }] },
+  sych_wrong: { who: RZ, text: 'Ты чего, Сыч? Ты этот пароль во сне говоришь. Ещё раз, медленно.', options: [...pass('sych_dog', 'sych_blown', 2), { text: '[Уйти]', ok: 'sych_later' }] },
+  sych_dog: { who: RZ, text: 'Вот, другое дело. А пёс твой где? Как его звать-то, напомни, я опять забыл.', options: [
+    { text: '«Гайка. Спит в будке.»', ok: 'sych_doubt' },
+    { text: '«Протектор. Стережёт заправку.»', ok: 'sych_in' },
+    { text: '«Какой пёс? Не было у меня пса.»', ok: 'sych_doubt' },
+  ] },
+  sych_in: { who: RZ, text: 'Протектор, точно. Ну, заходи.', end: 'l09_gate' },
+  sych_doubt: { who: RZ, text: 'Протектором его звали, дурья голова. Что-то ты сам на себя не похож. Заходи, но я пригляжу.', end: 'l09_gate_doubt' },
+  sych_blown: { who: RZ, text: 'Сыч пароль не путает. Ты кто такой?! Ребята, это не Сыч!', end: 'l09_gate_blown' },
+  sych_later: { who: RZ, text: 'Ну иди, проветрись. Король ждать не любит.', end: 'bye' },
+  // куртка Сыча, а лицо открыто
+  face: { who: RZ, text: 'Куртка Сыча, а лицо чужое. Где Сыч? Говори, пока я добрый.', mark: 'wheel_sych', options: [
+    { text: 'Купили куртку на рынке.', ok: 'face_lie' }, { text: '[Уйти]', ok: 'bye' },
+  ] },
+  face_lie: { who: RZ, text: 'На рынке. Ага. Иди отсюда, пока я не передумал. И передай Сычу, что Король ждёт.', end: 'wheel_turn' },
+  // уже внутри или уже раскрыт
+  inside: { who: RZ, text: 'Чего вернулся, Сыч? Дань отнёс? Не крутись у ворот, Король не любит.', end: 'bye' },
+  blown: { who: RZ, text: 'Опять ты?! Огонь по нему!', end: 'wheel_fight' },
+};
 export const PLACE_DIALOGS: Record<string, Record<string, DlgNode>> = {
+  wheel_rzhavy: WHEEL_GATE_DIALOG,
   ...VOLNA_DIALOGS,
   ...EFIR_DIALOGS,
   ...TOWN_DIALOGS,

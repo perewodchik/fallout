@@ -10,7 +10,7 @@ import { useUI } from './store';
 import { CarHud, nearCar } from './cars';
 import { speak, hush } from './voice';
 import { myProfile } from './prog';
-import { net } from './net';
+import { net, flagOn } from './net';
 import { nearSuit, SuitHud, SuitPrompt } from './Arsenal';
 import { useHero } from './hero';
 import { BuildHud } from './baseView';
@@ -29,14 +29,14 @@ export function interactHidden(it: Interactable): boolean {
   if (it.id === 'door_term' && f.unlocked) return true;
   if (it.id === 'turret_term' && f.turrets) return true;
   if (it.id === 'reactor_term' && f.reactor) return true;
-  if (it.gone && !it.place && f[it.gone]) return true;
+  if (it.gone && !it.place && flagOn(it.gone)) return true;
   if (it.id.startsWith('valve_') && f.cargo) return true;
   // глава 2: тайник уже взят, течь — только по поручению мэра, событие — по снимку квеста
   if (it.id === 'tape2' && f.tape2) return true;
   if (it.id.startsWith('leak_') && (!f.mayorJob || f.mayorDone)) return true;
   if (net.base.piles.includes(it.id)) return true;
   // места пустоши (M6): житель ещё не пришёл (needs), пленник уже свободен (gone), карманы уже пусты
-  if (it.place) { if (it.needs && !f[it.needs]) return true; if (it.gone && f[it.gone]) return true; if (it.id.startsWith('pocket_') && net.inv.looted.includes(it.id)) return true; }
+  if (it.place) { if (it.needs && !flagOn(it.needs)) return true; if (it.gone && flagOn(it.gone)) return true; if (it.id.startsWith('pocket_') && net.inv.looted.includes(it.id)) return true; }
   if (it.id === 'event') {
     const ev = net.quest.ev; if (!ev || ev.done || !EVENTS[ev.kind].use) return true;
     it.x = ev.x; it.z = ev.z; it.name = ev.name;
@@ -130,7 +130,9 @@ export function MissionHud() {
   useEffect(() => {
     const off = net.onFx(f => {
       if (f.k === 'say' && f.near && Math.hypot(net.me.x - f.near[0], net.me.z - f.near[1]) > f.near[2]) return;   // далеко — не слышно
-      if (f.k === 'say' && ![...net.roster.values()].some(p => p.name === f.who)) void speak(f.who, f.text);
+      // собеседник из открытого окна разговора озвучивается ниже, ровно тем текстом, что стоит в окне
+      const inBox = f.k === 'say' && !!net.dlg.node && DIALOGS[net.dlg.npc ?? 'hvat']?.[net.dlg.node]?.who === f.who;
+      if (f.k === 'say' && !inBox && ![...net.roster.values()].some(p => p.name === f.who)) void speak(f.who, f.text);
       if (f.k === 'say') setLines(l => [...l.slice(-2), { id: ++lineId, who: f.who, text: f.text, at: performance.now() }]);
       if (f.k === 'deny') setDeny({ text: f.text, at: performance.now() });
     });
@@ -146,7 +148,9 @@ export function MissionHud() {
   }, []);
   // реплика собеседника — вслух; разговор закрыт — замолчал
   const line = net.dlg.node ? DIALOGS[net.dlg.npc ?? 'hvat']?.[net.dlg.node] : null, said = useRef<unknown>(null);
-  useEffect(() => { if (line) { said.current = line; void speak(line.who, net.dlg.text ?? line.text); } else if (said.current) { said.current = null; hush(); } }, [line]);
+  // вслух — ровно то, что написано в окне: ответ на ваши слова, особый текст узла или сама реплика
+  const shown = line ? talkNow(net.dlg.npc)?.a ?? net.dlg.text ?? line.text : null;
+  useEffect(() => { if (line && shown) { said.current = shown; void speak(line.who, shown); } else if (said.current) { said.current = null; hush(); } }, [line, shown]);
   const at = net.quest.stage + (net.quest.flags.m00 ? Object.keys(net.quest.flags).filter(k => k.startsWith('m00')).length / 100 : 0);
   const seen = useRef({ key: '', at: 0 }), goalKey = `${at} ${goal2()?.id ?? ''}`; if (seen.current.key !== goalKey) seen.current = { key: goalKey, at: performance.now() };
   const step = net.quest.stage === S.alarm ? m00Step(net.quest.flags) : null;
