@@ -179,7 +179,7 @@ function Loiterer({ i }: { i: number }) {
 
 /** Свет улицы: красный фонарь «Номеров», неон «Подковы», фонари ворот Серпантина */
 function Lights() {
-  const L = SLUM_FRONT.flatMap(([x, , , , , s]) => s < 0 ? [] : SLUM_SHOPS[s].red ? [[x, 2.6, PAL.neonRed, 8]] : SLUM_SHOPS[s].horseshoe ? [[x, 4.6, PAL.amber, 14]] : []) as [number, number, string, number][];
+  const L = SLUM_FRONT.flatMap(([x, , , , , s]): [number, number, string, number][] => s < 0 ? [] : SLUM_SHOPS[s].red ? [[x, 2.6, PAL.neonRed, 8]] : SLUM_SHOPS[s].horseshoe ? [[x, 4.6, PAL.amber, 14]] : []);
   return <>
     {L.map(([x, y, c, k], i) => <pointLight key={i} position={[W(x), y, FZ + 1.5]} color={c} intensity={k} distance={14} decay={1.8} />)}
     <pointLight position={[W(P.edge.x0 + 4), 5.4, 289]} color={PAL.amber} intensity={10} distance={20} decay={1.7} />

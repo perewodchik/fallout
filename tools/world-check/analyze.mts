@@ -129,7 +129,7 @@ export function analyze(parts: Part[], slices: Slice[], boxes: Box[], terrainAt:
   }
 
   // 4. Мерцание: две разные по цвету детали с гранью в одной плоскости и общим куском площади.
-  const flat = P.filter(p => p.geo === 'Box' || p.geo === 'BoxGeometry' || p.geo === 'PlaneGeometry');
+  const flat = P.filter(p => p.geo === 'Box' || p.geo === 'BoxGeometry' || p.geo === 'PlaneGeometry' || p.geo.startsWith('Kit:'));
   const nearF = grid(flat, p => [p.min[0], p.min[2], p.max[0], p.max[2]]);
   const seen = new Set<string>();
   flat.forEach((a, i) => {

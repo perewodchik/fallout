@@ -23,7 +23,7 @@ import { VOLNA_PEN, VOLNA_HUTS, VOLNA_BOXES, VOLNA_INTERACT, VOLNA_CONTAINERS, V
 import { EFIR_INTERACT, EFIR_DIALOGS } from './legends/efir.ts';
 import { M11_INTERACT, M11_DIALOGS } from './legends/m11.ts';
 import { TOWN_BOXES, TOWN_FOLK, TOWN_DIALOGS } from './legends/townlife.ts';
-import { ZAVTRA_INTERACT } from './legends/zavtra.ts';
+import { ZAVTRA_INTERACT, ZAVTRA_GATE_BOXES } from './legends/zavtra.ts';
 import { PLATEAU_INTERACT } from './legends/plateau.ts';
 import { HALL_DIALOGS, HALL_DWELLERS, HALL_INTERACT } from './legends/halls.ts';
 import { VAULT_BOXES, VAULT_INTERACT } from './vaults/vaultsData.ts';
@@ -248,6 +248,7 @@ export const PLACE_BOXES: Box[] = [
   ...SPOT_BOXES,
   ...VOLNA_BOXES, ...TREE_BOXES, ...PROP_BOXES,
   ...TOWN_BOXES,
+  ...ZAVTRA_GATE_BOXES,
 ];
 
 /** Помещения мест (путь ИИ через дверь; open — двор под открытым небом, от бури не спасает) */

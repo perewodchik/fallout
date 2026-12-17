@@ -9,6 +9,7 @@ import { isBetween } from '../clock.ts';
 import type { Interactable, NpcLook } from '../mission.ts';
 import type { ItemDef } from '../items.ts';
 import type { WorldFlags } from './flags.ts';
+import type { Box } from '../world.ts';
 
 const SURF_ST = [S.light, S.raiders, S.ford, S.gate, S.ask, S.hub];
 const L = (
@@ -891,6 +892,40 @@ export const ZAVTRA_INTERACT: Interactable[] = [
   { id: 'zavtra_guide7',  name: 'Справочное бюро · Робот Гид-7 (Экскурсия Z02)',    x: ZAVTRA.guideBooth[0],  z: ZAVTRA.guideBooth[1],  r: 3.0, hold: 0, stages: SURF_ST, place: true },
   { id: 'zavtra_casino',  name: 'Выставочный зал · 4 казино и Сберкасса жетонов',   x: ZAVTRA.plazaCasino[0], z: ZAVTRA.plazaCasino[1], r: 3.2, hold: 0, stages: SURF_ST, place: true },
   { id: 'zavtra_spire',   name: 'Терминал Шпиля Прогресса · Директор и Z12–Z14',    x: 1448.5,                 z: 346.5,                  r: 3.0, hold: 0, stages: SURF_ST, place: true },
+];
+
+/** Нижняя застава у Арки в долине: пилоны с ладонями, стены с башнями, кассы, лестница на монорельс, эстакада Серпантина.
+ *  Город стоит на плато над обрывом (x ≥ 1479, за границей долины) — его рисует ZavtraCity.tsx, сюда только то, во что упирается игрок */
+export const ZAVTRA_GATE = {
+  x: 1446, pylons: [343, 357], towers: [325, 375], booths: [345.55, 354.45], lanes: [348.3, 350, 351.7],
+  /** платформа монорельса «Выставка» (y — высота настила) и лестница к ней (низ — восточный конец) */
+  plat: { x0: 1422, x1: 1444, z0: 331.6, z1: 335.4, y: 8.4 }, stair: { x0: 1430, x1: 1441.5, z0: 335.5, z1: 337.5 }, beamZ: 330,
+  /** эстакада к Серпантину: от шлагбаума до подножия обрыва */
+  ramp: { x0: 1462, x1: 1480, z0: 349, z1: 355 }, checkpoint: [1458.6, 345.6] as [number, number],
+} as const;
+const G = ZAVTRA_GATE;
+export const ZAVTRA_GATE_BOXES: Box[] = [
+  ...G.pylons.map((z): Box => ({ x: G.x, z, w: 3, d: 3, h: 12, kind: 'prop' })),
+  ...G.towers.map((z): Box => ({ x: G.x, z, w: 3.2, d: 3.2, h: 9, kind: 'prop' })),
+  { x: G.x, z: (G.towers[0] + 1.6 + G.pylons[0] - 1.5) / 2, w: 1.4, d: G.pylons[0] - 1.5 - G.towers[0] - 1.6, h: 6.4, kind: 'prop' },
+  { x: G.x, z: (G.pylons[1] + 1.5 + G.towers[1] - 1.6) / 2, w: 1.4, d: G.towers[1] - 1.6 - G.pylons[1] - 1.5, h: 6.4, kind: 'prop' },
+  ...G.booths.map((z): Box => ({ x: G.x + 0.2, z, w: 2.4, d: 2.1, h: 2.9, kind: 'prop' })),
+  // тумбы турникетов между проходами
+  ...G.lanes.map((z): Box => ({ x: G.x, z, w: 1.6, d: 0.3, h: 1.0, kind: 'prop' })),
+  { x: (G.stair.x0 + G.stair.x1) / 2, z: (G.stair.z0 + G.stair.z1) / 2, w: G.stair.x1 - G.stair.x0, d: G.stair.z1 - G.stair.z0, h: G.plat.y, kind: 'prop' },
+  ...[1424, 1431, 1437, 1443].map((x): Box => ({ x, z: 333.5, w: 0.8, d: 0.8, h: G.plat.y, kind: 'prop' })),
+  ...[1452, 1464, 1476].map((x): Box => ({ x, z: G.beamZ, w: 1.3, d: 1.3, h: 8, kind: 'prop' })),
+  // эстакада; край карты (x 1480) коробки не переходят
+  { x: (G.ramp.x0 + 1479.9) / 2, z: (G.ramp.z0 + G.ramp.z1) / 2, w: 1479.9 - G.ramp.x0, d: G.ramp.z1 - G.ramp.z0, h: 6, kind: 'prop' },
+  { x: G.checkpoint[0], z: G.checkpoint[1], w: 2, d: 2, h: 2.8, kind: 'prop' },
+  // стойка и рычаг шлагбаума, столбы портала над эстакадой
+  { x: G.checkpoint[0] + 1.2, z: 347.25, w: 0.35, d: 1.0, h: 1.2, kind: 'prop' },
+  ...[348.6, 355.4].map((z): Box => ({ x: 1462.6, z, w: 0.4, d: 0.4, h: 6.2, kind: 'prop' })),
+  // игровой уголок: автомат «Спутник» и рулетка
+  { x: ZAVTRA.plazaCasino[0], z: ZAVTRA.plazaCasino[1] - 1.2, w: 0.8, d: 1.0, h: 2.3, kind: 'prop' },
+  { x: ZAVTRA.plazaCasino[0] + 0.4, z: ZAVTRA.plazaCasino[1] + 1.4, w: 2.4, d: 2.4, h: 1.15, kind: 'prop' },
+  // опоры нижней петли Серпантина у подножия обрыва
+  { x: 1478.7, z: 389, w: 2.3, d: 62, h: 8, kind: 'prop' },
 ];
 
 /** Снимок состояния города «Завтра» и всех 4 казино для конкретного игрока (сервер → клиент) */

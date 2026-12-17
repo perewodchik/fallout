@@ -1,16 +1,20 @@
-// Город-казино «Завтра» на Восточном плато (M6.5 П18–П23):
-// 1) ZavtraHorizon3D() — 3D-ансамбль города «Завтра» на восточном плато/горизонте и у врат (866, 20):
-//    Шпиль Прогресса со светящимся шаром (часы 09:47) и неоновым кольцом, Арка-ладони «Завтра»,
-//    ракета «Космоса» на ферме, вращающееся Колесо Обозрения, павильоны с куполами, Проспект Республик,
-//    левитирующий робот Гид-7 и уличные столы/автомат «Спутник» у станции «Выставка».
-// Окно города — в ZavtraPanel.tsx.
+// Въезд в город «Завтра» со стороны долины (#037–#041).
+// Внизу — застава у Арки: пилоны с бетонными ладонями, держащими солнце, стены с башнями, кассы и турникеты, Гид-7 у справочной,
+// столы «Спутника» под тентом, люки канализации, станция монорельса «Выставка» с лестницей, шлагбаум и эстакада Серпантина.
+// За заставой — обрыв Восточного плато в 38 м (граница долины x 1480): по стене петлями поднимается Серпантин, рядом лезет
+// балка монорельса, а наверху за парапетом стоит город — кварталы с окнами, высотки, Шпиль, ракета «Космоса», Колесо.
+// Всё, во что упирается игрок у Арки, — ZAVTRA_GATE_BOXES (shared/legends/zavtra.ts). Окно города — ZavtraPanel.tsx.
 import { useMemo, useRef, useState } from 'react';
+import { EXTRA_GROUND } from './extraGround';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { ZAVTRA } from '../../../packages/shared/src/legends/zavtra.ts';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { ZAVTRA, ZAVTRA_GATE as G } from '../../../packages/shared/src/legends/zavtra.ts';
 import { net } from './net';
 import { pbr } from './pbr';
 import { Sign } from './Surface';
+import { Built, Kit, noRay, rnd, type MK } from './PlateauKit';
+import { PAL } from './style/palette';
 
 const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial(o);
 
@@ -69,11 +73,367 @@ function makeCounterTexture(visitors: number): THREE.CanvasTexture {
   return tex;
 }
 
-// ——— 1. 3D-АНСАМБЛЬ ГОРОДА «ЗАВТРА» НА ВОСТОЧНОМ ГОРИЗОНТЕ И У ВРАТ (866, 20) ———
+// ——— ОБРЫВ ВОСТОЧНОГО ПЛАТО ———
+// Подножие идёт чуть восточнее границы долины, лицо в 16 м по горизонтали поднимается на TOP с тремя уступами-слоями;
+// к краям (z 150 и 565) обрыв сходит на нет и отступает — плато кончается отрогом, а не стеной из ниоткуда.
+const TOP = 38, FOOT = 1481, FACE = 16, SH = 60;
+const sst = (x: number, a: number, b: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const taper = (z: number) => sst(z, 150, 235) * (1 - sst(z, 485, 565));
+const foot = (z: number) => FOOT + 3 + 2.5 * Math.sin(z / 23) + 1.5 * Math.sin(z / 9.7 + 1) + (1 - taper(z)) * 80;
+const prof = (s: number) => s - Math.sin(6 * Math.PI * s) / (6 * Math.PI) * 0.6;
+/** Высота скалы без шума: по ней ставим дороги, опоры и дома */
+const cliffBase = (x: number, z: number) => { const d = x - foot(z); if (d <= 0) return -1.5; return -1.5 + (TOP * taper(z) + 1.5) * prof(Math.min(1, d / FACE)); };
+const cliffH = (x: number, z: number) => {
+  const d = x - foot(z); if (d <= 0) return -1.5;
+  const n = Math.sin(x * 0.71 + z * 0.31) * Math.sin(z * 0.53 - x * 0.23) * 0.9 + Math.sin(z * 1.7 + x * 0.9) * 0.35;
+  return cliffBase(x, z) + n * Math.min(1, d / 2) * (d < FACE ? 0.6 : 0.4 * (1 - sst(d, FACE, FACE + 10)));
+};
+/** Где на высоте y стоит лицо обрыва */
+function xAt(y: number, z: number) {
+  const top = TOP * taper(z), f = (y + 1.5) / (top + 1.5); if (f >= 1) return foot(z) + FACE;
+  let a = 0, b = 1; for (let i = 0; i < 30; i++) { const m = (a + b) / 2; if (prof(m) < f) a = m; else b = m; }
+  return foot(z) + a * FACE;
+}
+const edgeX = (z: number) => foot(z) + FACE;
+
+EXTRA_GROUND.push((x, z) => x >= 1477 && x <= 1790 && z >= 130 && z <= 580 ? cliffH(x, z) : -Infinity);
+
+function cliffGeo() {
+  const xs: number[] = [], zs: number[] = [];
+  for (let x = 1477; x < 1500; x += 0.7) xs.push(x); for (let x = 1500; x <= 1790; x += 10) xs.push(x);
+  for (let z = 130; z <= 580; z += 2) zs.push(z);
+  const nx = xs.length, nz = zs.length, pos = new Float32Array(nx * nz * 3), idx: number[] = [];
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const k = (j * nx + i) * 3; pos[k] = xs[i]; pos[k + 1] = cliffH(xs[i], zs[j]); pos[k + 2] = zs[j]; }
+  for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1; idx.push(a, c, b, b, c, d); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  // UV в метрах: сверху — по плану, на лице — вдоль обрыва и по высоте (слои ложатся горизонтально)
+  const nrm = g.attributes.normal, uv = new Float32Array(nx * nz * 2);
+  for (let v = 0; v < nx * nz; v++) { const x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2]; if (Math.abs(nrm.getY(v)) > 0.75) { uv[v * 2] = x; uv[v * 2 + 1] = z; } else { uv[v * 2] = z + x * 0.3; uv[v * 2 + 1] = y; } }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g;
+}
+
+// ——— сборка в мировых координатах ———
+const tilt = (k: Kit, m: MK, a: [number, number, number], b: [number, number, number], w: number, h: number) => {
+  const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], len = Math.hypot(dx, dy, dz);
+  k.add(m, new THREE.BoxGeometry(w, h, len + 0.05), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, [-Math.asin(dy / len), Math.atan2(dx, dz), 0]);
+};
+/** Кусок «руки»: брусок длиной len из точки (y, z), наклонённый к z на угол a; возвращает конец */
+const limb = (k: Kit, x: number, y: number, z: number, len: number, a: number, w: number, t: number): [number, number] => {
+  k.add('concrete', new THREE.BoxGeometry(w, len, t), x, y + Math.cos(a) * len / 2, z + Math.sin(a) * len / 2, [a, 0, 0]);
+  return [y + Math.cos(a) * len, z + Math.sin(a) * len];
+};
+const SUN: [number, number, number] = [G.x, 21.9, 350];
+
+/** Застава у Арки: площадь, пилоны с ладонями, стены, кассы, турникеты */
+function makeGate(k: Kit) {
+  const X = G.x;
+  k.box('paving', 1447.5, -0.04, 350, 29, 0.12, 21);
+  for (const [i, zb] of G.pylons.entries()) {
+    const s = i === 0 ? 1 : -1;
+    k.box('concrete', X, 0.5, zb, 3.1, 1, 3.1); k.box('concrete', X, 6.5, zb, 3, 11, 3); k.box('dark', X, 12.15, zb, 3.4, 0.5, 3.4);
+    k.box('cyan', X - 1.52, 6.6, zb, 0.06, 9, 0.24); k.box('cyan', X + 1.52, 6.6, zb, 0.06, 9, 0.24);
+    k.box('gold', X - 1.53, 2.4, zb, 0.06, 1.1, 2.2);
+    // ладонь: предплечье, кисть, четыре пальца — тянутся к солнцу над проходом
+    let [y, z] = limb(k, X, 12.3, zb, 7.2, s * 0.35, 1.9, 2.2);
+    [y, z] = limb(k, X, y - 0.3, z, 3.4, s * 0.75, 1.5, 3.0);
+    for (const dx of [-0.6, -0.2, 0.2, 0.6]) limb(k, X + dx, y - 0.25, z, 2.3 - Math.abs(dx) * 0.6, s * 1.12, 0.38, 0.55);
+    k.add('gold', new THREE.BoxGeometry(2.05, 0.35, 2.35), X, 13.2, zb + s * 0.32, [s * 0.35, 0, 0]);   // латунный обруч на запястье
+  }
+  // перемычка с девизом и щит счётчика под ней
+  k.box('dark', X, 9.4, 350, 1.0, 1.3, 11); k.box('gold', X - 0.52, 8.72, 350, 0.06, 0.12, 11);
+  k.box('dark', X, 7.7, 350, 0.3, 2.2, 7.9);
+  for (const z of [347, 353]) k.box('steel', X, 8.7, z, 0.12, 0.3, 0.12);
+  // стены с пилястрами и полосой выгоревшей эмали, по краям — башни с фонарями
+  const wall = (z0: number, z1: number) => {
+    const zc = (z0 + z1) / 2, L = z1 - z0;
+    k.box('concrete', X, 3.2, zc, 1.4, 6.4, L); k.box('dark', X, 6.52, zc, 1.6, 0.25, L); k.box('concrete', X, 0.35, zc, 1.55, 0.7, L);
+    for (let z = z0 + 2; z < z1 - 1; z += 4) k.box('concrete', X, 3.2, z, 1.55, 6.4, 0.6);
+    for (const sx of [-1, 1]) k.box('mustard', X + sx * 0.71, 5.5, zc, 0.04, 0.45, L - 0.4);
+  };
+  wall(G.towers[0] + 1.6, G.pylons[0] - 1.5); wall(G.pylons[1] + 1.5, G.towers[1] - 1.6);
+  for (const z of G.towers) { k.box('concrete', X, 4.5, z, 3.2, 9, 3.2); k.box('dark', X, 9.15, z, 3.6, 0.3, 3.6); k.cyl('dark', X, 9.6, z, 0.22, 0.6, 0.22, 8); k.sphere('lampN', X, 10.1, z, 0.42); }
+  // кассы: окошко на запад, табличка, козырёк
+  for (const z of G.booths) {
+    const x = X + 0.2;
+    k.box('dark', x, 0.2, z, 2.4, 0.4, 2.1); k.box('cream', x, 1.45, z, 2.4, 2.1, 2.1); k.box('dark', x, 2.72, z, 2.9, 0.3, 2.6);
+    k.box('glass', x - 1.21, 1.7, z, 0.04, 0.85, 1.4); k.box('dark', x - 1.26, 1.2, z, 0.14, 0.07, 1.6);
+    k.box('glass', x + 1.21, 1.7, z, 0.04, 0.85, 1.4);
+  }
+  // тумбы турникетов и латунные планки поперёк проходов
+  for (const z of G.lanes) { k.box('steel', X, 0.5, z, 1.6, 1.0, 0.3); k.box('dark', X, 1.03, z, 1.7, 0.06, 0.36); }
+  for (const z of [...G.lanes, G.booths[0] + 1.05]) { k.cyl('dark', X - 0.3, 0.95, z + 0.2, 0.12, 0.18, 0.12, 10, [Math.PI / 2, 0, 0]); k.box('gold', X - 0.3, 0.95, z + 0.75, 0.05, 0.05, 1.05); }
+}
+
+/** Гид-7: площадка со стойкой-табличкой (сам робот — живой, в компоненте) */
+function makeGuidePad(k: Kit) {
+  const [x, z] = ZAVTRA.guideBooth;
+  k.cyl('dark', x, 0.08, z, 1.1, 0.16, 1.25, 18); k.cyl('steel', x - 0.95, 1.7, z - 0.75, 0.05, 3.4, 0.06, 8);
+}
+
+/** Уголок «Спутника»: автомат, стол рулетки, полосатый тент на четырёх стойках */
+function makeCasino(k: Kit) {
+  const [x, z] = ZAVTRA.plazaCasino;
+  for (const [dx, dz] of [[-1.6, -2.0], [1.6, -2.0], [-1.6, 2.6], [1.6, 2.6]]) k.cyl('steel', x + dx, 1.35, z + dz, 0.06, 2.7, 0.06, 8);
+  for (let i = 0; i < 6; i++) k.add(i % 2 ? 'cream' : 'canvasR', new THREE.BoxGeometry(3.5, 0.06, 0.8), x, 2.78 + (i < 3 ? i : 5 - i) * 0.05, z - 2.1 + i * 0.8 + 0.4, [0, 0, 0]);
+  // автомат: корпус, полукруглая крыша, окно барабанов, рычаг
+  const ax = x, az = z - 1.2;
+  k.box('blue', ax, 0.95, az, 0.72, 1.9, 0.92); k.cyl('blue', ax, 1.9, az, 0.46, 0.72, 0.46, 14, [0, 0, Math.PI / 2]);
+  k.box('dark', ax - 0.37, 1.32, az, 0.04, 0.42, 0.7); k.box('gold', ax - 0.38, 0.85, az, 0.05, 0.08, 0.8);
+  k.cyl('gold', ax, 1.2, az + 0.54, 0.03, 0.65, 0.03, 8, [0.35, 0, 0]);
+  // рулетка
+  k.cyl('dark', x + 0.4, 0.5, z + 1.4, 0.55, 1.0, 0.72, 14); k.cyl('teal', x + 0.4, 1.04, z + 1.4, 1.32, 0.14, 1.35, 24); k.torus('gold', x + 0.4, 1.12, z + 1.4, 1.32, 0.06, [Math.PI / 2, 0, 0]);
+}
+
+/** Люки старой канализации: бетонный оголовок, чугунная крышка сдвинута, во втором видна лестница */
+function makeHatches(k: Kit) {
+  const [x, z] = ZAVTRA.sewer;
+  k.cyl('concrete', x, 0.12, z, 0.85, 0.24, 0.9, 16); k.cyl('pit', x, 0.245, z, 0.6, 0.01, 0.6, 16); k.cyl('rust', x + 0.75, 0.27, z + 0.35, 0.62, 0.05, 0.62, 16);
+  const [hx, hz] = [1450.5, 360.5];
+  k.cyl('concrete', hx, 0.12, hz, 0.85, 0.24, 0.9, 16); k.cyl('pit', hx, 0.245, hz, 0.6, 0.01, 0.6, 16); k.cyl('rust', hx - 0.2, 0.27, hz + 0.95, 0.62, 0.05, 0.62, 16);
+  for (const dz of [-0.25, 0.25]) k.box('rust', hx - 0.35, 0.75, hz + dz, 0.05, 1.0, 0.05);
+  k.box('rust', hx - 0.35, 1.2, hz, 0.05, 0.05, 0.55);
+  // столбик с табличкой «Канализация» между люками
+  k.box('steel', 1449.6, 1.1, 361.3, 0.1, 2.2, 0.1);
+}
+
+/** Станция монорельса «Выставка»: платформа на столбах, навес, лестница с калиткой, вагон «Стрела» на балке; миссия Союза под тентом */
+function makeStation(k: Kit) {
+  const P = G.plat, S = G.stair, cx = (P.x0 + P.x1) / 2, cz = (P.z0 + P.z1) / 2;
+  k.box('concrete', cx, P.y - 0.2, cz, P.x1 - P.x0, 0.4, P.z1 - P.z0); k.box('gold', cx, P.y + 0.01, P.z0 + 0.25, P.x1 - P.x0, 0.02, 0.18);
+  for (const x of [1424, 1431, 1437, 1443]) k.box('concrete', x, (P.y - 0.4) / 2, 333.5, 0.8, P.y - 0.4, 0.8);
+  for (const x of [1423, 1433, 1443]) k.cyl('steel', x, P.y + 1.6, P.z1 - 0.2, 0.1, 3.2, 0.1, 8);
+  k.box('dark', cx, P.y + 3.3, cz, P.x1 - P.x0 + 0.6, 0.25, 4.6);
+  for (let x = S.x0 + 1; x < P.x1; x += 1.6) k.box('steel', x, P.y + 0.5, P.z1 - 0.05, 0.05, 1.0, 0.05);
+  k.box('steel', (S.x0 + 1 + P.x1) / 2, P.y + 1.0, P.z1 - 0.05, P.x1 - S.x0 - 1, 0.05, 0.05);
+  // лестница — сплошной марш от земли, внизу закрытая калитка
+  const n = 20, L = S.x1 - S.x0, sz = (S.z0 + S.z1) / 2;
+  for (let i = 0; i < n; i++) { const top = (i + 1) * P.y / n; k.box('concrete', S.x1 - (i + 0.5) * L / n, top / 2, sz, L / n + 0.01, top, S.z1 - S.z0); }
+  for (const z of [S.z0 + 0.05, S.z1 - 0.05]) tilt(k, 'steel', [S.x1, 1.0, z], [S.x0, P.y + 1.0, z], 0.05, 0.05);
+  k.box('steel', S.x1 + 0.1, 0.55, sz, 0.06, 1.1, S.z1 - S.z0); for (const z of [S.z0, S.z1]) k.box('dark', S.x1 + 0.1, 0.6, z, 0.12, 1.2, 0.12);
+  // балка с опорами вдоль станции до обрыва
+  tilt(k, 'concrete', [1420, 8, G.beamZ], [1478, 8, G.beamZ], 1.15, 0.95);
+  for (const x of [1452, 1464, 1476]) { k.box('concrete', x, 3.8, G.beamZ, 1.3, 7.6, 1.3); k.box('concrete', x, 7.3, G.beamZ, 1.6, 0.5, 2.6); }
+  // вагон
+  const vx = 1433, vy = 8.5;
+  k.box('dark', vx, vy + 0.15, G.beamZ, 10.6, 0.9, 2.1); k.box('teal', vx, vy + 1.65, G.beamZ, 11.2, 2.35, 2.75); k.box('steel', vx, vy + 2.95, G.beamZ, 10.6, 0.36, 2.4);
+  k.box('glass', vx, vy + 1.95, G.beamZ, 9.8, 0.75, 2.8); k.box('gold', vx, vy + 0.95, G.beamZ, 11.22, 0.12, 2.77);
+  for (const s of [-1, 1]) k.cyl('cream', vx + s * 5.6, vy + 1.65, G.beamZ, 1.17, 0.5, 1.17, 14, [0, 0, Math.PI / 2]);
+  // миссия Союза у станции
+  const [mx, mz] = ZAVTRA.station;
+  for (const [dx, dz] of [[-1.2, -1.2], [1.2, -1.2], [-1.2, 1.2], [1.2, 1.2]]) k.cyl('planks', mx + dx, 1.15, mz + dz, 0.06, 2.3, 0.06, 8);
+  k.add('canvasG', new THREE.BoxGeometry(2.9, 0.06, 2.9), mx, 2.32, mz, [0.08, 0, 0]); k.box('planks', mx, 0.45, mz - 0.4, 1.6, 0.9, 0.7);
+}
+
+/** Шлагбаум Серпантина, портал с вывеской и эстакада-насыпь к подножию */
+function makeCheckpoint(k: Kit) {
+  const [cx, cz] = G.checkpoint;
+  k.box('dark', cx, 0.2, cz, 2, 0.4, 2); k.box('cream', cx, 1.45, cz, 2, 2.1, 2); k.box('dark', cx, 2.65, cz, 2.5, 0.25, 2.5); k.box('glass', cx, 1.7, cz + 1.01, 1.4, 0.8, 0.04);
+  k.cyl('steel', cx + 1.2, 0.55, 347.6, 0.15, 1.1, 0.15, 10); k.box('dark', cx + 1.2, 1.05, 347.0, 0.3, 0.3, 0.8);
+  for (let i = 0; i < 10; i++) k.box(i % 2 ? 'cream' : 'red', cx + 1.2, 1.05, 347.95 + i * 0.75, 0.12, 0.12, 0.75);
+  for (const z of [348.6, 355.4]) k.box('steel', 1462.6, 3.1, z, 0.25, 6.2, 0.25);
+  k.box('dark', 1462.6, 6.1, 352, 0.3, 0.3, 7.1);
+}
+function makeRamp(k: Kit, xEnd: number) {
+  const R = G.ramp, y0 = 1.2, y1 = 6, len = xEnd - R.x0, zc = (R.z0 + R.z1) / 2;
+  k.box('concrete', R.x0 + 0.2, y0 / 2, zc, 0.4, y0, R.z1 - R.z0 + 0.6);
+  const n = 12; for (let i = 0; i < n; i++) { const x = R.x0 + (i + 0.5) * len / n, top = y0 + (y1 - y0) * (i + 0.5) / n; for (const z of [R.z0 - 0.15, R.z1 + 0.15]) k.box('concrete', x, (top - 1) / 2, z, len / n + 0.02, top + 1, 0.3); }
+  tilt(k, 'road', [R.x0, y0, zc], [xEnd, y1, zc], 5.96, 0.3);
+  for (const z of [R.z0 - 0.15, R.z1 + 0.15]) tilt(k, 'concrete', [R.x0, y0 + 0.45, z], [xEnd, y1 + 0.45, z], 0.3, 0.9);
+}
+
+/** Серпантин по стене: четыре плеча, три разворота-бастиона. Каждое следующее плечо у разворота уходит наружу и потом прижимается к скале */
+const LEGS: [number, number, number, number][] = [[352, 6, 418, 14], [418, 14, 356, 22], [356, 22, 418, 30], [418, 30, 372, TOP]];
+const DW = 5, OUT = 5.4;
+function makeSerpentine(k: Kit) {
+  const deck = (x: number, ya: number, yb: number, za: number, zb: number, lamp: boolean) => {
+    const ym = (ya + yb) / 2, zm = (za + zb) / 2;
+    tilt(k, 'concrete', [x, ya - 0.3, za], [x, yb - 0.3, zb], DW, 0.6);
+    tilt(k, 'road', [x, ya + 0.02, za], [x, yb + 0.02, zb], DW - 0.4, 0.06);
+    const xo = x - DW / 2;
+    tilt(k, 'concrete', [xo + 0.15, ya + 0.45, za], [xo + 0.15, yb + 0.45, zb], 0.3, 0.9);
+    const bot = cliffBase(xo + 0.4, zm) - 0.6, H = ym - 0.6 - bot;
+    if (H > 0.2) k.box('concrete', xo + 0.4, bot + H / 2, zm, 0.8, H, Math.abs(zb - za) + 0.02);
+    if (lamp) { k.box('steel', xo + 0.15, ym + 2.2, zm, 0.1, 3.4, 0.1); k.box('steel', xo + 0.6, ym + 3.85, zm, 1.0, 0.08, 0.08); k.sphere('lampN', xo + 1.05, ym + 3.72, zm, 0.2); }
+  };
+  LEGS.forEach(([z0, y0, z1, y1], leg) => {
+    const n = 18;
+    for (let i = 0; i < n; i++) {
+      const za = z0 + (z1 - z0) * i / n, zb = z0 + (z1 - z0) * (i + 1) / n, ya = y0 + (y1 - y0) * i / n, yb = y0 + (y1 - y0) * (i + 1) / n;
+      const zm = (za + zb) / 2, off = leg > 0 ? OUT * (1 - sst(Math.abs(zm - z0), 14, 30)) : 0;
+      deck(xAt((ya + yb) / 2, zm) + 0.8 - off - DW / 2, ya, yb, za, zb, i % 5 === 2);
+    }
+    // разворот в конце плеча: площадка на обе полосы и бастион под ней
+    if (leg < LEGS.length - 1) {
+      const dir = Math.sign(z1 - z0), xi = xAt(y1, z1) + 0.8, xo = xi - DW - OUT, zc = z1 + dir * 3, w = xi - xo;
+      k.box('concrete', (xi + xo) / 2, y1 - 0.3, zc, w, 0.6, 6); k.box('road', (xi + xo) / 2, y1 + 0.02, zc, w - 0.4, 0.06, 5.6);
+      k.box('concrete', xo + 0.15, y1 + 0.45, zc, 0.3, 0.9, 6); k.box('concrete', (xi + xo) / 2, y1 + 0.45, z1 + dir * 5.85, w, 0.9, 0.3);
+      const bot = cliffBase(xo + 2.5, zc) - 0.6, H = y1 - 0.6 - bot; if (H > 0.2) k.box('concrete', xo + 2.5, bot + H / 2, zc, 5, H, 6);
+    }
+  });
+  // площадка у подножия, куда выходит эстакада
+  const x0 = xAt(6, 352) + 0.8, xs = x0 - DW;
+  k.box('concrete', (x0 + xs) / 2, 5.7, 352, DW, 0.6, 6); k.box('road', (x0 + xs) / 2, 6.02, 352, DW - 0.4, 0.06, 5.6);
+  k.box('concrete', (x0 + xs) / 2, 2.6, 352, DW, 5.6, 6);
+  return xs;
+}
+
+/** Балка монорельса лезет по стене на юг до верхней станции; вертикальные кронштейны держат её о скалу */
+function makeRail(k: Kit) {
+  const pts: [number, number, number][] = [[1478, 8, G.beamZ]], n = 16, z0 = 326, z1 = 245;
+  for (let i = 0; i <= n; i++) { const z = z0 + (z1 - z0) * i / n, y = 8 + (TOP + 0.6 - 8) * sst(i / n, 0, 1); pts.push([xAt(Math.min(y, TOP - 0.01), z) - 2, y, z]); }
+  for (let i = 1; i < pts.length; i++) {
+    tilt(k, 'concrete', pts[i - 1], pts[i], 1.15, 0.95);
+    if (i % 2 === 0) { const [x, y, z] = pts[i], bot = cliffBase(x, z) - 0.5, H = y - 0.5 - bot; if (H > 0.3) { k.box('concrete', x, bot + H / 2, z, 0.9, H, 0.9); k.box('steel', x + 1.2, y - 0.6, z, 2.4, 0.25, 0.4); } }
+  }
+  const [ex, , ez] = pts[pts.length - 1], sx = Math.max(ex, edgeX(ez)) + 2;
+  k.box('concrete', sx, TOP + 0.2, ez, 8, 0.8, 7); k.box('dark', sx, TOP + 4.4, ez, 8.6, 0.3, 7.6);
+  for (const [dx, dz] of [[-3.6, -3.2], [3.6, -3.2], [-3.6, 3.2], [3.6, 3.2]]) k.box('steel', sx + dx, TOP + 2.4, ez + dz, 0.25, 4, 0.25);
+}
+
+/** Наверху: парапет по краю с башнями, верхние ворота Серпантина с большим щитом «ЗАВТРА» */
+const GATE_Z = 368;
+function makeRim(k: Kit) {
+  for (let z = 236; z < 478; z += 6) {
+    const zc = z + 3; if (Math.abs(zc - GATE_Z) < 12 || Math.abs(zc - 245) < 7) continue;
+    const t = taper(zc); if (t < 0.9) continue;
+    const x = edgeX(zc) + 0.9, base = TOP * t - 1.6;
+    k.box('concrete', x, base + 2.4, zc, 1.0, 4.8, 6.05); k.box('dark', x, base + 4.85, zc, 1.2, 0.2, 6.1);
+    if ((z - 236) % 36 === 0) { k.box('concrete', x, base + 4, zc, 2.6, 8, 2.6); k.box('dark', x, base + 8.1, zc, 3, 0.25, 3); k.sphere('lampN', x, base + 8.6, zc, 0.4); }
+  }
+  // верхняя площадка Серпантина и ворота
+  const xe = edgeX(GATE_Z), xi = xAt(TOP - 0.01, 372) + 0.8 - DW, gx = xe + 4;
+  k.box('concrete', (xi + gx + 6) / 2, TOP - 0.3, GATE_Z, gx + 6 - xi, 0.6, 9); k.box('road', (xi + gx + 6) / 2, TOP + 0.02, GATE_Z, gx + 6 - xi, 0.06, 8);
+  for (const z of [GATE_Z - 7, GATE_Z + 7]) { k.box('concrete', gx, TOP + 5.5, z, 4, 13, 4); k.box('dark', gx, TOP + 12.15, z, 4.4, 0.3, 4.4); k.box('cyan', gx - 2.02, TOP + 6, z, 0.06, 10, 0.24); }
+  k.box('dark', gx, TOP + 9.6, GATE_Z, 1.6, 1.6, 10);
+  // щит «ЗАВТРА» над воротами: две фермы от самой скалы
+  for (const z of [GATE_Z - 13, GATE_Z + 13]) { k.box('steel', gx + 0.6, TOP + 11, z, 0.5, 24, 0.5); k.box('steel', gx + 0.6, TOP + 11, z + (z < GATE_Z ? 0.9 : -0.9), 0.3, 24, 0.3); }
+  k.box('dark', gx + 0.35, TOP + 18.2, GATE_Z, 0.3, 6.4, 27.4);
+}
+
+/** Осыпь у подножия: камни за границей долины, чтобы стена не стояла на земле как вырезанная */
+function makeTalus(k: Kit) {
+  const r = rnd(1480);
+  for (let i = 0; i < 70; i++) {
+    const z = 160 + r() * 390, x = foot(z) + 0.6 + r() * 3.4, s = 0.8 + r() * 2.2, y = cliffBase(x, z) + s * 0.25;
+    if (z > 346 && z < 358) continue;
+    const g = new THREE.IcosahedronGeometry(s, 0); g.scale(1, 0.6 + r() * 0.3, 0.8 + r() * 0.4); k.add('rock', g, x, y, z, [r() * 0.5, r() * 6.3, r() * 0.5]);
+  }
+}
+
+// ——— кварталы наверху: фасады с окнами ———
+function facadeTex(seed: number, panel: string) {
+  const c = document.createElement('canvas'), e = document.createElement('canvas'); c.width = e.width = 512; c.height = e.height = 512;
+  const g = c.getContext('2d')!, h = e.getContext('2d')!, r = rnd(seed);
+  g.fillStyle = panel; g.fillRect(0, 0, 512, 512); h.fillStyle = '#000'; h.fillRect(0, 0, 512, 512);
+  for (let fy = 0; fy < 4; fy++) for (let bx = 0; bx < 4; bx++) {
+    const x = bx * 128 + 22, y = fy * 128 + 30, lit = r() < 0.42;
+    g.fillStyle = PAL.concreteDark; g.fillRect(x - 4, y - 4, 92, 72);
+    g.fillStyle = lit ? PAL.flash : PAL.navy; g.fillRect(x, y, 84, 64);
+    g.fillStyle = PAL.concreteDark; g.fillRect(x + 40, y, 4, 64); g.fillRect(x, y + 26, 84, 3);
+    if (lit) { h.fillStyle = r() < 0.3 ? PAL.cream : PAL.flash; h.fillRect(x, y, 84, 64); }
+    g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(bx * 128, fy * 128 + 112, 128, 8);
+  }
+  const mk = (cv: HTMLCanvasElement, srgb: boolean) => { const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / 16, 1 / 12.8); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+  return { map: mk(c, true), em: mk(e, true) };
+}
+type Block = [number, number, number, number, number, number];   // x, z, ширина по x, по z, высота, вариант фасада
+const BLOCKS: Block[] = (() => {
+  const r = rnd(2077), out: Block[] = [];
+  for (let z = 248; z < 462;) {
+    const d = 9 + r() * 7, w = 9 + r() * 7, h = 12 + r() * 22, zc = z + d / 2, x = Math.max(edgeX(zc) + 4, 1507) + r() * 5 + w / 2;
+    if (Math.abs(zc - GATE_Z) > 10 + d / 2 && Math.abs(zc - 245) > 6 + d / 2) out.push([x, zc, w, d, h, out.length % 3]);
+    z += d + 2 + r() * 4;
+  }
+  for (let i = 0; i < 9; i++) { const w = 12 + r() * 8; out.push([1625 + r() * 45, 258 + i * 25 + r() * 8, w, w, 40 + r() * 36, i % 3]); }
+  return out;
+})();
+// крыши кварталов — опора для баков и вывесок (для проверки мира)
+EXTRA_GROUND.push((x, z) => { for (const [bx, bz, w, d, h] of BLOCKS) if (Math.abs(x - bx) <= w / 2 + 0.2 && Math.abs(z - bz) <= d / 2 + 0.2) return TOP + h; return -Infinity; });
+
+function blockGeo(list: Block[]) {
+  const gs = list.map(([x, z, w, d, h]) => {
+    const base = TOP - 1.2, g = new THREE.BoxGeometry(w, h + 1.2, d), n = g.attributes.normal, p = g.attributes.position, t = g.attributes.uv;
+    for (let i = 0; i < p.count; i++) { const X = p.getX(i) + x, Y = p.getY(i) + base + (h + 1.2) / 2, Z = p.getZ(i) + z; t.setXY(i, Math.abs(n.getX(i)) > 0.5 ? Z : X, Math.abs(n.getY(i)) > 0.5 ? Z : Y); }
+    g.translate(x, base + (h + 1.2) / 2, z); return g;
+  });
+  return mergeGeometries(gs);
+}
+function CityBlocks({ glow }: { glow: number }) {
+  const meshes = useMemo(() => [PAL.cream, PAL.sand, PAL.concrete].map((panel, v) => {
+    const { map, em } = facadeTex(300 + v, panel), list = BLOCKS.filter(b => b[5] === v); if (!list.length) return null;
+    const m = new THREE.Mesh(blockGeo(list), std({ map, emissiveMap: em, emissive: new THREE.Color(1, 1, 1), emissiveIntensity: 0.85 * glow, roughness: 0.85 }));
+    m.castShadow = m.receiveShadow = true; m.raycast = noRay; return m;
+  }).filter(Boolean) as THREE.Mesh[], [glow]);
+  return <>{meshes.map((m, i) => <primitive key={i} object={m} />)}</>;
+}
+/** Крыши кварталов: парапет, будки лифтов, баки, редкие неоновые вывески */
+function makeRoofs(k: Kit) {
+  const r = rnd(2078);
+  for (const [x, z, w, d, h] of BLOCKS) {
+    const y = TOP + h; k.box('dark', x, y + 0.15, z, w + 0.3, 0.3, d + 0.3);
+    k.box('concrete', x + (r() - 0.5) * w * 0.4, y + 1.3, z + (r() - 0.5) * d * 0.4, 2.6, 2.3, 2.6);
+    if (r() < 0.5) k.cyl('rust', x - w * 0.25, y + 1.2, z + d * 0.2, 1.1, 2.1, 1.1, 12);
+    if (r() < 0.35) { const m: MK = r() < 0.5 ? 'goldN' : 'cyan'; k.box('steel', x - w / 2 + 0.4, y + 1.2, z, 0.2, 2.1, d * 0.6); k.box(m, x - w / 2 + 0.25, y + 1.6, z, 0.1, 0.9, d * 0.55); }
+  }
+}
+
+const makeStatic = (k: Kit) => {
+  k.add('rock', cliffGeo(), 0, 0, 0);
+  makeGate(k); makeGuidePad(k); makeCasino(k); makeHatches(k); makeStation(k); makeCheckpoint(k);
+  makeRamp(k, makeSerpentine(k)); makeRail(k); makeRim(k); makeTalus(k); makeRoofs(k);
+};
+
+/** Гид-7: латунный корпус-капсула, голова с козырьком и глазом, руки (правая указывает на Арку), юбка с соплом и пятно света под ним */
+function Guide7({ glow }: { glow: number }) {
+  const ref = useRef<THREE.Group>(null!), arm = useRef<THREE.Group>(null!);
+  const [x, z] = ZAVTRA.guideBooth;
+  const m = useMemo(() => ({
+    brass: std({ color: PAL.vaultYellow, metalness: 0.75, roughness: 0.3 }), dark: std({ color: PAL.navy, metalness: 0.6, roughness: 0.4 }),
+    visor: std({ color: PAL.neonTeal, transparent: true, opacity: 0.45, roughness: 0.1, metalness: 0.3 }),
+    eye: std({ color: PAL.cream, emissive: PAL.amber, emissiveIntensity: 2.6 * glow }), band: std({ color: PAL.teal, emissive: PAL.neonTeal, emissiveIntensity: 1.4 * glow }),
+    jet: std({ color: '#000', emissive: PAL.neonTeal, emissiveIntensity: 1.2, transparent: true, opacity: 0.35 * glow, depthWrite: false, blending: THREE.AdditiveBlending }),
+  }), [glow]);
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime;
+    if (ref.current) { ref.current.position.y = 1.25 + Math.sin(t * 2.6) * 0.1; ref.current.rotation.y = -Math.PI / 2 + Math.sin(t * 0.7) * 0.45; }
+    if (arm.current) arm.current.rotation.x = -2.2 + Math.sin(t * 1.9) * 0.25;
+  });
+  return (
+    <group position={[x, 0, z]}>
+      <mesh position-y={0.17} rotation-x={-Math.PI / 2} material={m.jet}><ringGeometry args={[0.72, 0.96, 24]} /></mesh>
+      <group ref={ref} position-y={1.25}>
+        <mesh material={m.brass} castShadow><capsuleGeometry args={[0.36, 0.5, 6, 14]} /></mesh>
+        <mesh position-y={0.05} rotation-x={Math.PI / 2} material={m.band}><torusGeometry args={[0.37, 0.045, 8, 24]} /></mesh>
+        <mesh position-y={0.82} material={m.dark} castShadow><sphereGeometry args={[0.28, 16, 12]} /></mesh>
+        <mesh position-y={0.86} material={m.visor}><sphereGeometry args={[0.3, 16, 10, -Math.PI / 2, Math.PI, 0, Math.PI * 0.55]} /></mesh>
+        <mesh position={[0, 0.84, 0.25]} material={m.eye}><sphereGeometry args={[0.07, 10, 8]} /></mesh>
+        <mesh position-y={1.22} material={m.dark}><cylinderGeometry args={[0.015, 0.025, 0.5, 6]} /></mesh>
+        <mesh position-y={1.48} material={m.eye}><sphereGeometry args={[0.045, 8, 6]} /></mesh>
+        {/* левая рука опущена, правая с указкой ходит вверх-вниз */}
+        <group position={[-0.42, 0.3, 0]} rotation-z={0.25}>
+          <mesh material={m.brass}><sphereGeometry args={[0.1, 10, 8]} /></mesh>
+          <mesh position-y={-0.28} material={m.dark}><cylinderGeometry args={[0.05, 0.05, 0.5, 8]} /></mesh>
+          <mesh position-y={-0.56} material={m.brass}><sphereGeometry args={[0.08, 8, 6]} /></mesh>
+        </group>
+        <group ref={arm} position={[0.42, 0.3, 0]}>
+          <mesh material={m.brass}><sphereGeometry args={[0.1, 10, 8]} /></mesh>
+          <mesh position-y={0.25} material={m.dark}><cylinderGeometry args={[0.05, 0.05, 0.5, 8]} /></mesh>
+          <mesh position-y={0.7} material={m.brass}><cylinderGeometry args={[0.012, 0.02, 0.5, 6]} /></mesh>
+          <mesh position-y={0.96} material={m.band}><sphereGeometry args={[0.04, 8, 6]} /></mesh>
+        </group>
+        <mesh position-y={-0.6} material={m.dark}><coneGeometry args={[0.3, 0.32, 14, 1, true]} /></mesh>
+        <mesh position-y={-0.68} rotation-x={Math.PI / 2} material={m.band}><torusGeometry args={[0.22, 0.03, 6, 18]} /></mesh>
+        <mesh position-y={-1.05} material={m.jet}><cylinderGeometry args={[0.2, 0.45, 0.7, 14, 1, true]} /></mesh>
+        {glow > 0.5 && <pointLight position={[0, 0.2, 0.5]} color={PAL.neonTeal} intensity={5} distance={8} decay={2} />}
+      </group>
+    </group>
+  );
+}
+
+// ——— 3D-АНСАМБЛЬ: застава внизу, обрыв, город наверху ———
 
 export function ZavtraHorizon3D() {
   const wheelRef = useRef<THREE.Group>(null!);
-  const guideRef = useRef<THREE.Group>(null!);
   const ringRef = useRef<THREE.Mesh>(null!);
   const beamsRef = useRef<THREE.Group>(null!);
   const rouletteDiscRef = useRef<THREE.Mesh>(null!);
@@ -90,9 +450,7 @@ export function ZavtraHorizon3D() {
   const glassDome = useMemo(() => std({ color: '#38bdf8', transparent: true, opacity: 0.34, roughness: 0.15, metalness: 0.2, side: THREE.DoubleSide }), []);
   const clockTex = useMemo(() => makeClockTexture(), []);
   const counterTex = useMemo(() => makeCounterTexture(visitors), [visitors]);
-
   const wheelCabins = useMemo(() => Array.from({ length: 18 }, (_, i) => (i / 18) * Math.PI * 2), []);
-  const prospektLamps = useMemo(() => [1456, 1472, 1488, 1504, 1520], []);
 
   useFrame(({ clock }, delta) => {
     const t = clock.elapsedTime;
@@ -107,204 +465,70 @@ export function ZavtraHorizon3D() {
     if (ringRef.current && !blackout) ringRef.current.rotation.z = t * 0.45;
     if (beamsRef.current && !blackout) beamsRef.current.rotation.y = t * 0.22;
     if (rouletteDiscRef.current && !blackout) rouletteDiscRef.current.rotation.y += delta * 1.4;
-    if (guideRef.current) {
-      guideRef.current.position.y = 1.65 + Math.sin(t * 2.6) * 0.16;
-      guideRef.current.rotation.y = Math.sin(t * 0.8) * 0.55 - Math.PI / 2;
-    }
   });
 
   const glow = blackout ? 0.05 : 1;
-  const [gx, gz] = ZAVTRA.gate;
   const [sx, sz] = ZAVTRA.spire;
   const [rx, rz] = ZAVTRA.cosmosRocket;
   const [wx, wz] = ZAVTRA.ferrisWheel;
   const [ax, az] = ZAVTRA.auroraTheater;
   const [hx, hz] = ZAVTRA.automaticsHall;
   const [ix, iz] = ZAVTRA.izobilieDome;
-  const [bx, bz] = ZAVTRA.guideBooth;
   const [px, pz] = ZAVTRA.plazaCasino;
+  const [bx, bz] = ZAVTRA.guideBooth;
+  const gx = edgeX(GATE_Z) + 4, W = -Math.PI / 2, E = Math.PI / 2;
 
   return (
     <group name="zavtra-eastern-plateau">
-      {/* === 1. АРКА «ЗАВТРА» (ДВЕ БЕТОННЫЕ ЛАДОНИ С СОЛНЦЕМ) И ВРАТА НА (866, 20) === */}
-      <group position={[gx, 0, gz]} rotation-y={Math.PI / 2}>
-        {/* Постамент и стена периметра по бокам врат */}
-        {[-16, 16].map((x, i) => (
-          <mesh key={i} position={[x, 3.2, 0]} material={concrete} castShadow receiveShadow>
-            <boxGeometry args={[18, 6.4, 1.4]} />
-          </mesh>
-        ))}
-        {/* Левая и правая бетонные «ладони», изогнутые к солнцу */}
-        {[-1, 1].map((side) => (
-          <group key={side} position={[side * 5.8, 0, 0]}>
-            <mesh position={[0, 4.4, 0]} rotation-z={side * 0.12} material={concrete} castShadow receiveShadow>
-              <boxGeometry args={[1.6, 9.2, 2.0]} />
-            </mesh>
-            <mesh position={[-side * 1.6, 10.6, 0]} rotation-z={side * 0.48} material={concrete} castShadow>
-              <boxGeometry args={[1.4, 5.2, 1.8]} />
-            </mesh>
-            {/* Золотые декоративные рёбра-пальцы */}
-            <mesh position={[-side * 2.2, 12.6, 0]} rotation-z={side * 0.72} material={goldMat}>
-              <boxGeometry args={[0.45, 3.2, 1.9]} />
-            </mesh>
-          </group>
-        ))}
-        {/* Сияющий диск Солнца в ладонях Арки */}
-        <group position={[0, 12.2, 0]}>
-          <mesh>
-            <cylinderGeometry args={[2.25, 2.25, 0.55, 28]} />
-            <meshStandardMaterial color="#ffe48f" emissive="#ffb703" emissiveIntensity={2.4 * glow} roughness={0.2} metalness={0.5} />
-          </mesh>
-          <mesh rotation-x={Math.PI / 2}>
-            <torusGeometry args={[2.7, 0.14, 10, 32]} />
-            <meshStandardMaterial color="#38e8ff" emissive="#00d4ff" emissiveIntensity={2.6 * glow} />
-          </mesh>
-          {!blackout && <pointLight color="#ffd166" intensity={42} distance={38} decay={1.7} />}
-        </group>
-        {/* Перемычка, девиз и табло-счётчик 981 406 */}
-        <mesh position={[0, 8.6, 0]} material={darkMetal} castShadow>
-          <boxGeometry args={[12.8, 1.0, 1.3]} />
-        </mesh>
-        <Sign text="ЗАВТРА НАСТУПИЛО!" sub="ДОБРО ПОЖАЛОВАТЬ НА ВЫСТАВКУ · БИЛЕТ 100 КРЫШЕК" pos={[0, 8.5, -0.78]} rot={Math.PI} w={11.4} color="#ffe38a" bg="#141a26" />
-        <mesh position={[0, 6.6, -0.75]} rotation-y={Math.PI}>
-          <planeGeometry args={[7.4, 1.85]} />
-          <meshStandardMaterial map={counterTex} emissive="#ffcb47" emissiveMap={counterTex} emissiveIntensity={0.65 * glow} roughness={0.3} />
-        </mesh>
-        {/* Кассы-будки и 3 турникета */}
-        {[-4.0, 4.0].map((x, i) => (
-          <group key={i} position={[x, 0, -1.6]}>
-            <mesh position-y={1.45} material={steel} castShadow><cylinderGeometry args={[1.05, 1.15, 2.9, 14]} /></mesh>
-            <mesh position-y={3.05} material={goldMat}><cylinderGeometry args={[1.25, 1.25, 0.28, 14]} /></mesh>
-          </group>
-        ))}
-        {[-1.5, 0, 1.5].map((x, i) => (
-          <mesh key={i} position={[x, 0.75, 0]} material={goldMat} castShadow>
-            <boxGeometry args={[0.25, 1.5, 1.2]} />
-          </mesh>
-        ))}
-      </group>
+      <Built make={makeStatic} />
+      <CityBlocks glow={glow} />
+      <Guide7 glow={glow} />
 
-      {/* === 2. РОБОТ ГИД-7 У СПРАВОЧНОГО БЮРО (863.5, 17.5) === */}
-      <group position={[bx, 0, bz]}>
-        {/* Зарядная площадка с бирюзовым свечением */}
-        <mesh position-y={0.08} material={darkMetal} receiveShadow><cylinderGeometry args={[1.1, 1.25, 0.16, 18]} /></mesh>
-        <mesh position-y={0.18} rotation-x={-Math.PI / 2}>
-          <ringGeometry args={[0.72, 0.96, 24]} />
-          <meshBasicMaterial color="#38f2ff" transparent opacity={0.75 * glow} side={THREE.DoubleSide} />
+      {/* Солнце в ладонях Арки и табло-счётчик под перемычкой */}
+      <group position={SUN}>
+        <mesh rotation-z={Math.PI / 2}>
+          <cylinderGeometry args={[2.35, 2.35, 0.7, 32]} />
+          <meshStandardMaterial color={PAL.flash} emissive={PAL.amber} emissiveIntensity={2.2 * glow} roughness={0.25} metalness={0.4} />
         </mesh>
-        {/* Левитирующий латунно-бирюзовый шар Гида-7 */}
-        <group ref={guideRef} position={[0, 1.65, 0]}>
-          <mesh castShadow>
-            <sphereGeometry args={[0.56, 22, 18]} />
-            <meshStandardMaterial color="#d8a738" metalness={0.72} roughness={0.28} />
-          </mesh>
-          {/* Бирюзовый экваториальный пояс */}
-          <mesh rotation-x={Math.PI / 2}>
-            <torusGeometry args={[0.57, 0.065, 10, 28]} />
-            <meshStandardMaterial color="#14b8a6" emissive="#2dd4bf" emissiveIntensity={1.6 * glow} metalness={0.4} roughness={0.25} />
-          </mesh>
-          {/* Мигающий глаз-лампа */}
-          <mesh position={[0, 0.12, 0.52]}>
-            <sphereGeometry args={[0.14, 14, 12]} />
-            <meshStandardMaterial color="#fff7cc" emissive="#ffcf40" emissiveIntensity={2.8 * glow} />
-          </mesh>
-          {/* Репродуктор-рот */}
-          <mesh position={[0, -0.18, 0.48]} rotation-x={Math.PI / 2} material={darkMetal}>
-            <cylinderGeometry args={[0.16, 0.12, 0.12, 12]} />
-          </mesh>
-          {/* Указка-антенна экскурсовода */}
-          <mesh position={[0.35, 0.48, 0.12]} rotation-z={-0.42} material={goldMat}>
-            <cylinderGeometry args={[0.02, 0.035, 0.9, 8]} />
-          </mesh>
-          <mesh position={[0.55, 0.9, 0.12]}>
-            <sphereGeometry args={[0.07, 10, 8]} />
-            <meshStandardMaterial color="#38f2ff" emissive="#38f2ff" emissiveIntensity={2.4 * glow} />
-          </mesh>
-          {/* Кольцо воздушной подушки снизу */}
-          <mesh position={[0, -0.68, 0]} rotation-x={Math.PI / 2}>
-            <torusGeometry args={[0.38, 0.04, 8, 20]} />
-            <meshBasicMaterial color="#38f2ff" transparent opacity={0.85 * glow} />
-          </mesh>
-          {!blackout && <pointLight color="#38f2ff" intensity={6} distance={9} decay={2} />}
-        </group>
-        <Sign text="ГИД-7 · ЭКСКУРСИЯ" sub="23 точки Выставки · Спроси меня!" pos={[0, 3.1, 0]} rot={-Math.PI / 2} w={2.8} color="#7cf7ff" bg="#0f232c" />
-      </group>
-
-      {/* === 3. УЛИЧНЫЕ СТОЛЫ И ИГРОВОЙ АВТОМАТ «СПУТНИК» У СТАНЦИИ (862.5, 22.5) === */}
-      <group position={[px, 0, pz]}>
-        {/* Автомат «Спутник» */}
-        <group position={[0, 0, -1.2]} rotation-y={-Math.PI / 2}>
-          <mesh position-y={1.05} material={std({ color: '#1b314f', metalness: 0.6, roughness: 0.35 })} castShadow>
-            <boxGeometry args={[0.92, 2.1, 0.72]} />
-          </mesh>
-          <mesh position={[0, 1.38, 0.37]}>
-            <planeGeometry args={[0.72, 0.38]} />
-            <meshStandardMaterial color="#fff4c4" emissive="#f59e0b" emissiveIntensity={1.6 * glow} />
-          </mesh>
-          {/* Рычаг «однорукого бандита» */}
-          <mesh position={[0.54, 1.25, 0]} rotation-z={-0.35} material={goldMat}>
-            <cylinderGeometry args={[0.03, 0.03, 0.65, 8]} />
-          </mesh>
-          <mesh position={[0.66, 1.56, 0]}>
-            <sphereGeometry args={[0.09, 10, 8]} />
-            <meshStandardMaterial color="#ef4444" emissive="#dc2626" emissiveIntensity={1.2 * glow} />
-          </mesh>
-        </group>
-        {/* Выставочный стол рулетки под тентом */}
-        <group position={[0.4, 0, 1.4]}>
-          <mesh position-y={0.5} material={darkMetal} castShadow><cylinderGeometry args={[0.55, 0.72, 1.0, 14]} /></mesh>
-          <mesh position-y={1.04} material={std({ color: '#134e35', roughness: 0.85 })} castShadow receiveShadow>
-            <cylinderGeometry args={[1.32, 1.35, 0.14, 24]} />
-          </mesh>
-          <mesh position-y={1.12} rotation-x={Math.PI / 2} material={goldMat}>
-            <torusGeometry args={[1.32, 0.06, 8, 28]} />
-          </mesh>
-          <mesh ref={rouletteDiscRef} position-y={1.16} material={goldMat}>
-            <cylinderGeometry args={[0.52, 0.56, 0.1, 20]} />
-          </mesh>
-          {!blackout && <pointLight position={[0, 2.2, 0]} color="#ffcb5c" intensity={10} distance={12} decay={2} />}
-        </group>
-      </group>
-
-      {/* === 4. ПЛАТО И СВЕТЯЩИЙСЯ ПРОСПЕКТ РЕСПУБЛИК === */}
-      <group>
-        {/* Поверхность Восточного плато под ансамблем */}
-        <mesh position={[1518, -0.25, 346]} material={std({ color: '#2b2a29', roughness: 0.92 })} receiveShadow>
-          <boxGeometry args={[145, 0.5, 150]} />
+        <mesh rotation-y={Math.PI / 2}>
+          <torusGeometry args={[2.6, 0.13, 10, 36]} />
+          <meshStandardMaterial color={PAL.neonTeal} emissive={PAL.neonTeal} emissiveIntensity={2.2 * glow} />
         </mesh>
-        {/* Светящаяся ось Проспекта Республик */}
-        <mesh position={[1488, 0.04, 346]}>
-          <boxGeometry args={[86, 0.08, 12]} />
-          <meshStandardMaterial color="#1b2638" emissive="#0ea5e9" emissiveIntensity={0.28 * glow} roughness={0.6} />
-        </mesh>
-        {/* Неоновые фонари вдоль Проспекта */}
-        {prospektLamps.map((lx, i) => (
-          <group key={i} position={[lx, 0, 16]}>
-            {[-7.2, 7.2].map((oz, j) => (
-              <group key={j} position={[0, 0, oz]}>
-                <mesh position-y={3.8} material={steel}><cylinderGeometry args={[0.12, 0.18, 7.6, 8]} /></mesh>
-                <mesh position-y={7.7}>
-                  <sphereGeometry args={[0.42, 10, 8]} />
-                  <meshStandardMaterial color="#fff2b8" emissive={j === 0 ? '#f5b82e' : '#38e8ff'} emissiveIntensity={2.5 * glow} />
-                </mesh>
-              </group>
-            ))}
-          </group>
-        ))}
-        {/* Фонтан «Дружба Республик» на проспекте */}
-        <group position={[1492, 0, 346]}>
-          <mesh position-y={0.6} material={concrete}><cylinderGeometry args={[5.4, 6.0, 1.2, 24]} /></mesh>
-          <mesh position-y={1.25}>
-            <cylinderGeometry args={[4.8, 4.8, 0.15, 24]} />
-            <meshStandardMaterial color="#38bdf8" emissive="#0ea5e9" emissiveIntensity={1.2 * glow} transparent opacity={0.82} />
-          </mesh>
-          <mesh position-y={3.8}>
-            <coneGeometry args={[1.6, 5.2, 14, 1, true]} />
-            <meshBasicMaterial color="#7dd3fc" transparent opacity={0.32 * glow} side={THREE.DoubleSide} />
-          </mesh>
-        </group>
+        {!blackout && <pointLight color={PAL.amber} intensity={40} distance={36} decay={1.7} />}
       </group>
+      <mesh position={[G.x - 0.16, 7.7, 350]} rotation-y={W}>
+        <planeGeometry args={[7.4, 1.85]} />
+        <meshStandardMaterial map={counterTex} emissive={PAL.amber} emissiveMap={counterTex} emissiveIntensity={0.65 * glow} roughness={0.3} />
+      </mesh>
 
+      {/* Вывески заставы */}
+      <Sign text="ЗАВТРА НАСТУПИЛО!" sub="ДОБРО ПОЖАЛОВАТЬ НА ВЫСТАВКУ · БИЛЕТ 100 КРЫШЕК" pos={[G.x - 0.52, 9.4, 350]} rot={W} w={10.4} color={PAL.vaultYellow} bg="#141a26" />
+      <Sign text="ДО НОВЫХ ВСТРЕЧ!" sub="выход в долину" pos={[G.x + 0.52, 9.4, 350]} rot={E} w={6} color={PAL.vaultYellow} bg="#141a26" />
+      <Sign text="СПРАВКИ" sub="Гид-7 · экскурсии по Выставке" pos={[G.x + 0.2 - 1.235, 2.35, G.booths[0]]} rot={W} w={1.9} color={PAL.neonTeal} bg="#141a26" />
+      <Sign text="КАССА" sub="билет 100 крышек · жетоны" pos={[G.x + 0.2 - 1.235, 2.35, G.booths[1]]} rot={W} w={1.9} color={PAL.vaultYellow} bg="#141a26" />
+      <Sign text="ОРУЖИЕ — В КАМЕРУ ХРАНЕНИЯ" sub="выдача на выходе по латунному номерку" pos={[G.x - 0.73, 3.4, 334]} rot={W} w={6.4} color={PAL.cream} bg="#3b2a20" />
+      <Sign text="НАС УЖЕ ПОЧТИ МИЛЛИОН!" sub="стань миллионным посетителем Выставки" pos={[G.x - 0.73, 3.4, 366]} rot={W} w={6.4} color={PAL.cream} bg="#3b2a20" />
+      <Sign text="ГИД-7" sub="спроси меня!" pos={[bx - 0.95, 3.0, bz - 0.81]} rot={W} w={1.5} color={PAL.neonTeal} bg="#0f232c" />
+      <Sign text="ВЫСТАВОЧНЫЕ ИГРЫ" sub="«Спутник» · рулетка · жетоны" pos={[px - 1.76, 2.35, pz + 0.3]} rot={W} w={2.6} color={PAL.vaultYellow} bg="#3b2a20" />
+      <Sign text="СТАНЦИЯ «ВЫСТАВКА»" sub="монорельс до Верхнего города" pos={[1433, G.plat.y + 2.6, G.plat.z1 + 0.05]} w={5} color={PAL.vaultYellow} bg="#141a26" />
+      <Sign text="НА ПЛАТФОРМУ ↑" sub="посадка по билетам" pos={[1437, 1.9, G.stair.z1 + 0.02]} w={2.4} color={PAL.cream} bg="#141a26" />
+      <Sign text="МИССИЯ СОЮЗА" sub="Союз Южных Общин · вода и бумаги" pos={[ZAVTRA.station[0] - 1.25, 1.9, ZAVTRA.station[1] - 1.2]} rot={W} w={2.2} color={PAL.cream} bg="#2c3a2a" />
+      <Sign text="СЕРПАНТИН · НАВЕРХ, В ГОРОД" sub="пешком и на машине · 4 петли" pos={[1462.42, 5.25, 352]} rot={W} w={6.6} color={PAL.amber} bg="#141a26" />
+      <Sign text="КАНАЛИЗАЦИЯ" sub="спуск в коллектор" pos={[1449.6, 1.9, 361.36]} w={1.6} color={PAL.cream} bg="#33402c" />
+      <Sign text="ПРОПУСКНОЙ ПУНКТ" sub="предъяви билет" pos={[G.checkpoint[0], 2.25, G.checkpoint[1] + 1.02]} w={1.9} color={PAL.cream} bg="#3b2a20" />
+      <Sign text="ЗАВТРА" sub="ВСЕСОЮЗНАЯ ВЫСТАВКА · 2077" pos={[gx + 0.15, TOP + 18.2, GATE_Z]} rot={W} w={26} color={PAL.amber} bg="#141a26" />
+      <Sign text="ВЕРХНИЕ ВОРОТА" sub="проспект Республик" pos={[gx - 0.82, TOP + 9.6, GATE_Z]} rot={W} w={7.2} color={PAL.vaultYellow} bg="#141a26" />
+
+      {/* Рулетка под тентом: крутится, пока есть свет */}
+      <mesh ref={rouletteDiscRef} position={[px + 0.4, 1.16, pz + 1.4]} material={goldMat}><cylinderGeometry args={[0.52, 0.56, 0.1, 20]} /></mesh>
+      <mesh position={[px - 0.405, 1.32, pz - 1.2]} rotation-y={W}>
+        <planeGeometry args={[0.6, 0.36]} />
+        <meshStandardMaterial color={PAL.cream} emissive={PAL.amber} emissiveIntensity={1.4 * glow} />
+      </mesh>
+      {!blackout && <pointLight position={[px, 2.4, pz]} color={PAL.amber} intensity={8} distance={11} decay={2} />}
+
+      {/* Город на плато: всё стоит на краю обрыва, на TOP метров выше заставы */}
+      <group position={[SH, TOP - 0.3, 0]}>
       {/* === 5. ШПИЛЬ ПРОГРЕССА — ГЛАВНЫЙ ОРИЕНТИР ВСЕЙ ДОЛИНЫ (945, 16) === */}
       <group position={[sx, 0, sz]}>
         {/* Ступенчатый стилобат и вестибюль */}
@@ -474,6 +698,7 @@ export function ZavtraHorizon3D() {
         <mesh position-y={12} material={goldMat}>
           <sphereGeometry args={[13.6, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.52]} />
         </mesh>
+      </group>
       </group>
     </group>
   );

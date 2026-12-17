@@ -112,8 +112,7 @@ function makeThings(b: Build) {
   note(on(b, 1056, 44, 0.5)); note(on(b, 760, -14, -0.4)); note(on(b, 1258, 308, Math.PI));
   // «Медь-ТВ»: окошки кассы и ставок, прожектор над воротами гаража
   for (const [z, glow] of [[-32.2, 'amber'], [-25.8, 'cold']] as const) { const o = on(b, 727.78, z, H); o.box('cream', 0, 1.5, 0.35, 1.5, 1.1, 0.06).box('black', 0, 1.5, 0.39, 1.2, 0.8, 0.02).box(glow, 0, 1.86, 0.41, 1.1, 0.06, 0.02).box('wood', 0, 1.05, 0.5, 1.6, 0.07, 0.4); for (let i = 0; i < 5; i++) o.cyl('steel', -0.4 + i * 0.2, 1.5, 0.42, 0.014, 0.8); }
-  // Восточное плато: люки, стойки у дверей, указатели подъёма
-  hatch(on(b, 1448, 358)); hatch(on(b, 1450.5, 360.5)); post(on(b, 1440, 342.6, Math.PI)); post(on(b, 1437.5, 338.9, Math.PI), 'orange'); post(on(b, 1454.5, 352.4, -H), 'orange');
+  // Восточное плато: стойки у дверей (застава у Арки строится в ZavtraCity.tsx)
   for (const [x, z, yaw, m] of [[2154, 306.6, Math.PI, 'orange'], [2186, 307, Math.PI, 'teal'], [2340, 337, 0, 'rust'], [2270, 385.8, Math.PI, 'red'], [2364, 217.4, 0, 'teal'], [2436, 217.4, 0, 'yellow'], [2230, 77, 0, 'red'], [2290, -56.4, 0, 'blue'], [2400, -63.4, 0, 'cream'], [2072, 287.8, 0, 'orange'], [2370, 243.4, 0, 'teal']] as const) post(on(b, x, z, yaw), m);
   for (const z of [236.5, 223.5]) for (const x of [2398.9, 2401.1]) { const o = on(b, x, z); o.box('steel', 0, 0.55, 0, 0.3, 1.1, 1.1).box('cold', 0, 1.12, 0, 0.2, 0.03, 0.8); for (let i = 0; i < 3; i++) o.cyl('steel', x > 2400 ? -0.45 : 0.45, 0.8, 0, 0.025, 0.6, [i * 2.09, 0, H - 0.2]); }
   { const o = on(b, 2509.8, 342, -H); o.box('rust', 0, 0.05, 0, 1.4, 0.1, 0.8).box('yellow', -0.8, 0.8, 0, 0.06, 1.6, 0.06).box('yellow', 0.8, 0.8, 0, 0.06, 1.6, 0.06); }
@@ -224,7 +223,6 @@ export function Points() {
       <Person look="sych" x={370.2} z={48.4} yaw={0.6} anim="death" />
       <Person look="zhgut" x={336} z={-15.9} yaw={0.2} show={() => !l09()?.zhgutEscorted} />
       {[-13.6, -15.4].map((z, i) => <Person key={z} look="captive" x={312.8} z={z} yaw={H + i * 0.5} show={() => (l09()?.prisonersFreed ?? 0) < 3} />)}
-      <Sign text="МОНОРЕЛЬС «СТРЕЛА»" pos={[1437.5, 2.3, 339.1]} rot={Math.PI} w={2.4} /><Sign text="СЕРПАНТИН НАВЕРХ" pos={[1454.7, 2.3, 352.4]} rot={-H} w={2.2} /><Sign text="КАНАЛИЗАЦИЯ" pos={[1449.2, 1.9, 359.9]} rot={-0.8} w={1.6} color="#d7e3c8" bg="#33402c" />
-    </group>
+          </group>
   );
 }

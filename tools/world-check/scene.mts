@@ -6,7 +6,7 @@ import { createServer } from 'vite';
 export interface Part { kind: 'mesh'; /** какой компонент нарисовал: файл:строка */ src: string; /** в каких зонах видна (бит на зону, см. zoneOf) */ zones: number; min: [number, number, number]; max: [number, number, number]; color: string; geo: string; path: string }
 /** Срез стены на высоте пояса: отрезок [x0, z0, x1, z1], номер детали и высота среза. */
 export type Slice = [number, number, number, number, number, number];
-export interface SceneDump { parts: Part[]; slices: Slice[]; shared: any; zoneOf: (x: number) => number }
+export interface SceneDump { parts: Part[]; slices: Slice[]; shared: any; zoneOf: (x: number) => number; /** земля с обрывами и склонами за краем сетки */ groundAt: (x: number, z: number) => number }
 
 const here = (p: string) => new URL(p, import.meta.url).pathname;
 
@@ -28,6 +28,7 @@ export async function dumpScene(): Promise<SceneDump> {
     const { Level } = await vite.ssrLoadModule('/src/Level.tsx');
     const shared = await vite.ssrLoadModule('@db/shared');
     const { net } = await vite.ssrLoadModule('/src/net.ts');
+    const { EXTRA_GROUND } = await vite.ssrLoadModule('/src/extraGround.ts');
     const r = await R.default.create(React.createElement(Level));
     const root = r.scene.instance;
     // Что спрятано самой разметкой (а не тем, где стоит игрок), запоминаем до первого кадра.
@@ -46,7 +47,7 @@ export async function dumpScene(): Promise<SceneDump> {
     const terrainAt = shared.terrainAt as (x: number, z: number) => number;
     const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3();
     /** Режем крутые треугольники плоскостью «земля + 0.9 м»: так получаем, где у сетки стоят стены. */
-    const slice = (g: any, mw: any, idx: number) => {
+    const slice = (g: any, mw: any, idx: number | ((v: number) => number)) => {
       const pos = g.attributes.position, ix = g.index; if (!pos) return;
       const n = ix ? ix.count : pos.count;
       for (let t = 0; t + 2 < n; t += 3) {
@@ -60,7 +61,7 @@ export async function dumpScene(): Promise<SceneDump> {
         const cx = (va.x + vb.x + vc.x) / 3, cz = (va.z + vb.z + vc.z) / 3, y = terrainAt(cx, cz) + 0.9;
         const P = [va, vb, vc], pts: number[] = [];
         for (let k = 0; k < 3; k++) { const a = P[k], b = P[(k + 1) % 3]; if ((a.y - y) * (b.y - y) < 0) { const f = (y - a.y) / (b.y - a.y); pts.push(a.x + (b.x - a.x) * f, a.z + (b.z - a.z) * f); } }
-        if (pts.length === 4 && Math.hypot(pts[2] - pts[0], pts[3] - pts[1]) > 0.05) slices.push([pts[0], pts[1], pts[2], pts[3], idx, y]);
+        if (pts.length === 4 && Math.hypot(pts[2] - pts[0], pts[3] - pts[1]) > 0.05) slices.push([pts[0], pts[1], pts[2], pts[3], typeof idx === 'number' ? idx : idx(i0), y]);
       }
     };
     const srcOf = (o: any) => { for (let p = o; p; p = p.parent) if (p.__src) return p.__src; return ''; };
@@ -81,6 +82,16 @@ export async function dumpScene(): Promise<SceneDump> {
         if (box.max.y - box.min.y > 0.8 && !passable(o) && !/(^|\/)land$/.test(pathOf(o))) slice(g, mw, parts.length - 1); // земля — не стена
       };
       if (o.isInstancedMesh) { for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); add(m.premultiply(o.matrixWorld)); } }
+      else if (o.userData?.pieces) {
+        // слитый меш сборщика (PlateauKit): каждый кусок — своя деталь, стенки режем по кускам
+        const pc = o.userData.pieces as Float32Array, st = o.userData.starts as Int32Array, first = parts.length, kind = `Kit:${mat.name || color}`;
+        for (let i = 0; i < st.length; i++) {
+          box.min.set(pc[i * 6], pc[i * 6 + 1], pc[i * 6 + 2]); box.max.set(pc[i * 6 + 3], pc[i * 6 + 4], pc[i * 6 + 5]); box.applyMatrix4(o.matrixWorld);
+          objs.push(o); parts.push({ kind: 'mesh', zones: 0, src: srcOf(o), min: [box.min.x, box.min.y, box.min.z], max: [box.max.x, box.max.y, box.max.z], color, geo: kind, path: pathOf(o) });
+        }
+        const at = (v: number) => { let a = 0, b = st.length - 1; while (a < b) { const c = (a + b + 1) >> 1; if (st[c] <= v) a = c; else b = c - 1; } return first + a; };
+        if (!passable(o)) slice(g, o.matrixWorld, at);
+      }
       else add(o.matrixWorld);
     });
     // Зона — этаж мира (levelAt) плюс «на плато или нет»: игра прячет целые ветви сцены по тому, где стоит игрок.
@@ -95,7 +106,8 @@ export async function dumpScene(): Promise<SceneDump> {
       await R.default.act(async () => { await r.advanceFrames(1, 0.016); await rp.advanceFrames(1, 0.016); });
       objs.forEach((o, i) => { if (shown(o)) parts[i].zones |= 1 << z; });
     }
-    return { parts, slices, shared, zoneOf };
+    const groundAt = (x: number, z: number) => EXTRA_GROUND.reduce((h: number, f: (x: number, z: number) => number) => Math.max(h, f(x, z)), shared.terrainAt(x, z));
+    return { parts, slices, shared, zoneOf, groundAt };
   } finally {
     console.error = quiet; console.warn = quietW; console.log = quietL;
   }
