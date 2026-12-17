@@ -49,6 +49,7 @@ npm run stand          # запустить и оставить работать
 ```
 Если в вашей папке ещё нет команды `stand`, то же самое запускается напрямую из ветки разработки:
 `git fetch origin claude/cloud-playtest && git show FETCH_HEAD:tools/stand.mjs > /tmp/stand.mjs && node /tmp/stand.mjs`.
+Сборке нужен Node.js 22.12 или новее: если `node` в терминале старее, стенд сам найдёт уже установленный Node 22 (nvm, Homebrew, fnm, asdf, volta) или скажет, что его нужно поставить.
 
 Что происходит:
 - рядом с вашей папкой появляются `fallout-game-stand` (копия игры на ветке `claude/cloud-playtest`, через `git worktree`) и `fallout-game-reports` (отчёты).

@@ -13,6 +13,7 @@ import { existsSync, readFileSync, writeFileSync, readdirSync, rmSync, statSync,
 import { join, basename, dirname } from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { tmpdir } from 'node:os';
 
 const BRANCH = process.env.STAND_BRANCH || 'claude/cloud-playtest';
 const REPORTS = process.env.STAND_REPORTS_BRANCH || 'playtest-reports';
@@ -27,7 +28,30 @@ const say = (s) => console.log(`[стенд ${new Date().toLocaleTimeString('ru-
 const die = (s) => { console.error(`\n[стенд] СТОП: ${s}\n`); cleanup(); process.exit(1); };
 function git(cwd, ...args) { const r = spawnSync('git', args, { cwd, encoding: 'utf8' }); return { ok: r.status === 0, out: (r.stdout || '').trim(), err: (r.stderr || '').trim() }; }
 function must(cwd, ...args) { const r = git(cwd, ...args); if (!r.ok) die(`git ${args.join(' ')}\n${r.err}`); return r.out; }
-function npm(cwd, args, log) { const r = spawnSync('npm', args, { cwd, encoding: 'utf8', shell: process.platform === 'win32' }); if (log) writeFileSync(log, (r.stdout || '') + (r.stderr || '')); return r.status === 0; }
+
+// ---------- Node.js: сборке (vite 8, colyseus 0.18) нужен 22.12+; ничего не ставим — ищем уже установленный ----------
+const NEED = [22, 12];
+const verOf = (bin) => { const r = spawnSync(bin, ['-v'], { encoding: 'utf8' }); const m = /^v(\d+)\.(\d+)/.exec((r.stdout || '').trim()); return m ? [+m[1], +m[2]] : null; };
+const newer = (a, b) => !b || a[0] > b[0] || (a[0] === b[0] && a[1] > b[1]);
+const enough = (v) => v && !newer(NEED, v) ;
+function findNode() {
+  if (enough(verOf(process.execPath))) return process.execPath;
+  const H = process.env.HOME || '', c = [];
+  // nvm, fnm, asdf, volta, Homebrew, установщик с nodejs.org
+  for (const base of ['.nvm/versions/node', 'Library/Application Support/fnm/node-versions', '.local/share/fnm/node-versions', '.asdf/installs/nodejs', '.volta/tools/image/node'].map(b => join(H, b)))
+    if (existsSync(base)) for (const d of readdirSync(base)) c.push(join(base, d, 'bin', 'node'), join(base, d, 'installation', 'bin', 'node'));
+  for (const d of ['/opt/homebrew/opt', '/usr/local/opt']) if (existsSync(d)) for (const n of readdirSync(d)) if (/^node(@\d+)?$/.test(n)) c.push(join(d, n, 'bin', 'node'));
+  c.push('/opt/homebrew/bin/node', '/usr/local/bin/node');
+  let best = null, bv = null;
+  for (const f of c) { if (!existsSync(f)) continue; const v = verOf(f); if (enough(v) && newer(v, bv)) { best = f; bv = v; } }
+  return best;
+}
+const NODE = findNode();
+if (!NODE) die(`для сборки игры нужен Node.js ${NEED.join('.')} или новее, а у вас ${process.version}, и более нового на Маке я не нашёл. Поставьте Node 22 (с nodejs.org или «brew install node@22») и запустите стенд заново.`);
+const nodeVer = (verOf(NODE) || []).join('.');
+if (NODE !== process.execPath) say(`ваш node ${process.version} не годится для сборки — беру установленный ${NODE} (v${nodeVer})`);
+const childEnv = { ...process.env, PATH: dirname(NODE) + (process.platform === 'win32' ? ';' : ':') + (process.env.PATH || '') };
+function npm(cwd, args, log) { const r = spawnSync('npm', args, { cwd, encoding: 'utf8', env: childEnv, shell: process.platform === 'win32' }); if (log) writeFileSync(log, (r.stdout || '') + (r.stderr || '')); return r.status === 0; }
 
 // ---------- папки ----------
 const home = must(process.cwd(), 'rev-parse', '--show-toplevel');
@@ -50,15 +74,27 @@ const runsDir = join(reports, 'runs'); mkdirSync(runsDir, { recursive: true });
 
 // ---------- сервер стенда ----------
 let opened = false, lastBuildOk = true, startedAt = 0, commit = '';
+// копия стенда — его собственная: то, что в ней поменял npm (package-lock.json) или что-то ещё, откатываем.
+// Чужие правки (если вдруг правили руками) не теряются — сохраняются патчем во временную папку.
+function restoreOwn() {
+  const files = git(stand, 'status', '--porcelain', '--untracked-files=no').out.split('\n').filter(Boolean).map(l => l.slice(3));
+  if (!files.length) return;
+  const other = files.filter(f => basename(f) !== 'package-lock.json');
+  if (other.length) { const patch = join(tmpdir(), `stand-changes-${Date.now()}.patch`); writeFileSync(patch, git(stand, 'diff').out + '\n'); say(`в копии стенда были правки (${other.slice(0, 5).join(', ')}${other.length > 5 ? '…' : ''}) — откатываю, копия сохранена: ${patch}`); }
+  must(stand, 'checkout', '--', ...files);
+}
 const sha = (f) => existsSync(f) ? createHash('sha1').update(readFileSync(f)).digest('hex') : '';
 const selfSha = sha(fileURLToPath(import.meta.url)); let selfWarned = false;
 function headOf(dir) { return git(dir, 'rev-parse', 'HEAD').out; }
 function build() {
   const lock = join(stand, 'package-lock.json'), mark = join(stand, 'node_modules', '.stand-lock');
-  const lockNow = existsSync(lock) ? createHash('sha1').update(readFileSync(lock)).digest('hex') : '';   // по содержимому: npm сам переписывает файл
+  const lockNow = sha(lock) + ':node' + nodeVer.split('.')[0];   // по содержимому: npm сам переписывает файл
   if (!existsSync(join(stand, 'node_modules')) || (existsSync(mark) ? readFileSync(mark, 'utf8') : '') !== lockNow) {
     say('npm install (первый раз — несколько минут)…');
-    if (!npm(stand, ['install', '--no-audit', '--no-fund'], join(reports, 'install.log'))) { say('npm install упал — см. install.log'); return false; }
+    // npm ci ставит ровно по package-lock и не переписывает его; если lock не сходится с package.json — обычный install
+    const ok = npm(stand, ['ci', '--no-audit', '--no-fund'], join(reports, 'install.log')) || npm(stand, ['install', '--no-audit', '--no-fund'], join(reports, 'install.log'));
+    restoreOwn();
+    if (!ok) { say('npm install упал — см. install.log'); return false; }
     writeFileSync(mark, lockNow);
   }
   say('сборка клиента…');
@@ -72,9 +108,9 @@ async function startServer() {
   await stopServer();   // порт освободится только после выхода старого сервера
   serverLog?.end(); serverLog = createWriteStream(join(reports, 'server.log'), { flags: 'w' });
   commit = headOf(stand).slice(0, 8); startedAt = Date.now();
-  const me = spawn(process.execPath, [join(stand, 'node_modules', 'tsx', 'dist', 'cli.mjs'), 'src/index.ts'], {
+  const me = spawn(NODE, [join(stand, 'node_modules', 'tsx', 'dist', 'cli.mjs'), 'src/index.ts'], {
     cwd: join(stand, 'apps', 'server'),
-    env: { ...process.env, PORT: String(PORT), DEBUG_CMDS: '1', GOD_MODE: '1', NO_SAVE: '1', NO_QR: '1', NO_KLOD: '1', START_STAGE, STAND_REPORTS: runsDir, STAND_COMMIT: commit, STAND_SCENARIOS: join(stand, 'stand', 'scenarios.json') },
+    env: { ...childEnv, PORT: String(PORT), DEBUG_CMDS: '1', GOD_MODE: '1', NO_SAVE: '1', NO_QR: '1', NO_KLOD: '1', START_STAGE, STAND_REPORTS: runsDir, STAND_COMMIT: commit, STAND_SCENARIOS: join(stand, 'stand', 'scenarios.json') },
   });
   server = me; me.stdout.pipe(serverLog, { end: false }); me.stderr.pipe(serverLog, { end: false });
   me.on('exit', (code) => { if (server === me) { server = null; say(`сервер стенда упал (код ${code}) — см. server.log; перезапущу на следующем круге`); } });
@@ -120,7 +156,7 @@ async function cycle(first = false) {
   try {
     if (!fetchBranch(BRANCH)) { say('GitHub недоступен — попробую через минуту'); return; }
     const dirty = git(stand, 'status', '--porcelain', '--untracked-files=no').out;
-    if (dirty) die(`в копии стенда (${stand}) кто-то правил файлы. Стенд их не стирает: проверьте и откатите сами (git -C "${stand}" stash) и запустите заново.`);
+    if (dirty) restoreOwn();
     const want = git(home, 'rev-parse', `origin/${BRANCH}`).out, have = headOf(stand);
     const changed = want && want !== have;
     if (changed) { const ff = git(stand, 'merge-base', '--is-ancestor', have, want).ok; say(`новые изменения в ${BRANCH}: ${have.slice(0, 8)} → ${want.slice(0, 8)}${ff ? '' : ' (ветку переписали — беру новую)'}`); must(stand, 'checkout', '--quiet', '--detach', want); }
