@@ -10,6 +10,7 @@
     "host": "npm run build && npm run start",
     "voice": "tsx apps/server/tools/voice-script.mts",
     "klod:login": "tsx apps/server/tools/klod-login.mjs",
+    "stand": "node tools/stand.mjs",
     "test": "npm test -w @db/shared && npm test -w @db/server"
   }
 }

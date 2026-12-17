@@ -9,6 +9,7 @@ import { PORT, ROOM } from '@db/shared';
 import { WorldRoom } from './WorldRoom.ts';
 import { serveVoice } from './Voice.ts';
 import { serveBugs } from './Bugs.ts';
+import { serveStand } from './Stand.ts';
 import { stopKlodVoice } from './KlodVoice.ts';
 
 const port = Number(process.env.PORT || PORT);
@@ -23,6 +24,7 @@ const transport = new WebSocketTransport({ pingInterval: 4000, pingMaxRetries: 5
 const app = transport.getExpressApp();
 serveVoice(app);
 serveBugs(app);
+serveStand(app);   // испытательный стенд (только с STAND_REPORTS, см. tools/stand.mjs)
 if (existsSync(dist)) app.use(express.static(dist));
 else app.get('/', (_req, res) => { res.type('text').send('Клиент не собран: выполните npm run build (или npm run dev для разработки).'); });
 /** Страница открыта на том же ПК, где сервер */

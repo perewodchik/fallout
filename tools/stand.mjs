@@ -1,0 +1,134 @@
+#!/usr/bin/env node
+// Испытательный стенд DUST BUDDIES для Мака хоста: `npm run stand` (один раз запустить и оставить работать).
+// Что делает, кругами раз в минуту:
+//   1. держит рядом с вашей папкой отдельную копию игры (git worktree «<папка>-stand») на ветке разработки
+//      (по умолчанию claude/cloud-playtest) — ВАША папка, её ветка и несохранённые правки не трогаются вообще;
+//   2. тянет из GitHub новые коммиты этой ветки (только вперёд); появились — пересобирает клиент и перезапускает сервер стенда (порт 7790);
+//   3. один раз открывает игру в Chrome с ?debug=1&stand=1 — страница сама проходит сценарии stand/scenarios.json
+//      и присылает кадры (снятые вашей видеокартой), FPS, ошибки и состояние;
+//   4. складывает отчёты в «<папка>-reports» и отправляет их в ветку playtest-reports (один коммит, перезаписывается).
+// Остановить — Ctrl+C. Мак не засыпает, пока стенд работает (caffeinate). Подробности — README, раздел «Испытательный стенд».
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, readFileSync, writeFileSync, readdirSync, rmSync, statSync, mkdirSync, createWriteStream } from 'node:fs';
+import { join, basename, dirname, resolve } from 'node:path';
+
+const BRANCH = process.env.STAND_BRANCH || 'claude/cloud-playtest';
+const REPORTS = process.env.STAND_REPORTS_BRANCH || 'playtest-reports';
+const PORT = Number(process.env.STAND_PORT || 7790);
+const EVERY = Number(process.env.STAND_EVERY || 60) * 1000;
+const KEEP = Number(process.env.STAND_KEEP || 6);            // сколько последних прогонов держать в отчётах
+const START_STAGE = process.env.STAND_STAGE || 'hub';
+const isMac = process.platform === 'darwin';
+
+let server = null, serverLog = null, awake = null;   // объявлены первыми: die() → cleanup() может сработать при первой же проверке
+const say = (s) => console.log(`[стенд ${new Date().toLocaleTimeString('ru-RU')}] ${s}`);
+const die = (s) => { console.error(`\n[стенд] СТОП: ${s}\n`); cleanup(); process.exit(1); };
+function git(cwd, ...args) { const r = spawnSync('git', args, { cwd, encoding: 'utf8' }); return { ok: r.status === 0, out: (r.stdout || '').trim(), err: (r.stderr || '').trim() }; }
+function must(cwd, ...args) { const r = git(cwd, ...args); if (!r.ok) die(`git ${args.join(' ')}\n${r.err}`); return r.out; }
+function npm(cwd, args, log) { const r = spawnSync('npm', args, { cwd, encoding: 'utf8', shell: process.platform === 'win32' }); if (log) writeFileSync(log, (r.stdout || '') + (r.stderr || '')); return r.status === 0; }
+
+// ---------- папки ----------
+const home = must(process.cwd(), 'rev-parse', '--show-toplevel');
+const stand = process.env.STAND_DIR || join(dirname(home), basename(home) + '-stand');
+const reports = process.env.STAND_REPORTS_DIR || join(dirname(home), basename(home) + '-reports');
+say(`ваша папка: ${home} (не трогаю)`);
+say(`копия для стенда: ${stand} · отчёты: ${reports}`);
+
+function remoteHas(branch) { return git(home, 'ls-remote', '--exit-code', '--heads', 'origin', branch).ok; }
+function fetchBranch(branch) { return git(home, 'fetch', '--quiet', 'origin', `+refs/heads/${branch}:refs/remotes/origin/${branch}`).ok; }
+
+if (!fetchBranch(BRANCH)) die(`не получилось скачать ветку ${BRANCH} из GitHub (есть ли интернет и доступ к репозиторию?)`);
+if (!existsSync(stand)) { say('создаю копию игры для стенда (git worktree)…'); must(home, 'worktree', 'add', '--detach', stand, `origin/${BRANCH}`); }
+if (!existsSync(reports)) {
+  say('создаю папку отчётов…');
+  if (remoteHas(REPORTS)) { fetchBranch(REPORTS); must(home, 'worktree', 'add', '--detach', reports, `origin/${REPORTS}`); }
+  else { must(home, 'worktree', 'add', '--detach', reports, `origin/${BRANCH}`); must(reports, 'rm', '-rq', '.'); }
+}
+const runsDir = join(reports, 'runs'); mkdirSync(runsDir, { recursive: true });
+
+// ---------- сервер стенда ----------
+let opened = false, lastBuildOk = true, startedAt = 0, commit = '';
+function headOf(dir) { return git(dir, 'rev-parse', 'HEAD').out; }
+function build() {
+  const lock = join(stand, 'package-lock.json'), mark = join(stand, 'node_modules', '.stand-lock');
+  const lockNow = existsSync(lock) ? statSync(lock).mtimeMs + ':' + readFileSync(lock).length : '';
+  if (!existsSync(join(stand, 'node_modules')) || (existsSync(mark) ? readFileSync(mark, 'utf8') : '') !== lockNow) {
+    say('npm install (первый раз — несколько минут)…');
+    if (!npm(stand, ['install', '--no-audit', '--no-fund'], join(reports, 'install.log'))) { say('npm install упал — см. install.log'); return false; }
+    writeFileSync(mark, lockNow);
+  }
+  say('сборка клиента…');
+  const ok = npm(stand, ['run', 'build'], join(reports, 'build.log'));
+  say(ok ? 'сборка готова' : 'сборка упала — лог уйдёт в отчёт (build.log)');
+  return ok;
+}
+function stopServer() { if (server) { try { server.kill('SIGINT'); } catch {} server = null; } }
+function startServer() {
+  stopServer(); serverLog?.end(); serverLog = createWriteStream(join(reports, 'server.log'), { flags: 'w' });
+  commit = headOf(stand).slice(0, 8); startedAt = Date.now();
+  server = spawn(process.execPath, [join(stand, 'node_modules', 'tsx', 'dist', 'cli.mjs'), 'src/index.ts'], {
+    cwd: join(stand, 'apps', 'server'),
+    env: { ...process.env, PORT: String(PORT), DEBUG_CMDS: '1', GOD_MODE: '1', NO_SAVE: '1', NO_QR: '1', NO_KLOD: '1', START_STAGE, STAND_REPORTS: runsDir, STAND_COMMIT: commit, STAND_SCENARIOS: join(stand, 'stand', 'scenarios.json') },
+  });
+  server.stdout.pipe(serverLog, { end: false }); server.stderr.pipe(serverLog, { end: false });
+  server.on('exit', (code) => { if (server && code !== null) say(`сервер стенда вышел с кодом ${code} — см. server.log`); });
+  say(`сервер стенда: http://localhost:${PORT} (коммит ${commit})`);
+}
+const url = () => `http://localhost:${PORT}/?debug=1&stand=1&bot=${encodeURIComponent('Стенд')}&view=tp&fresh=1`;
+function openChrome() {
+  if (!isMac) { say(`откройте в Chrome: ${url()}`); opened = true; return; }
+  // новое окно, чтобы вкладка была видимой: в фоновой вкладке Chrome не рисует кадры
+  const r = spawnSync('open', ['-na', 'Google Chrome', '--args', '--new-window', url()]);
+  if (r.status !== 0) spawnSync('open', [url()]);
+  opened = true; say('игра открыта в Chrome — не сворачивайте это окно, пусть будет видно на экране');
+}
+
+// ---------- отчёты в GitHub ----------
+function prune() {
+  const runs = readdirSync(runsDir).filter(d => statSync(join(runsDir, d)).isDirectory()).sort();
+  for (const d of runs.slice(0, Math.max(0, runs.length - KEEP))) rmSync(join(runsDir, d), { recursive: true, force: true });
+}
+function tail(file, n = 400) { if (!existsSync(file)) return; const l = readFileSync(file, 'utf8').split('\n'); if (l.length > n) writeFileSync(file, l.slice(-n).join('\n')); }
+function pushReports() {
+  prune();
+  writeFileSync(join(reports, 'stand.json'), JSON.stringify({ at: new Date().toISOString(), branch: BRANCH, commit, buildOk: lastBuildOk, serverUp: !!server, port: PORT,
+    heartbeat: existsSync(join(runsDir, 'heartbeat.txt')) ? readFileSync(join(runsDir, 'heartbeat.txt'), 'utf8').trim() : null, os: `${process.platform} ${process.arch}`, node: process.version }, null, 1));
+  writeFileSync(join(reports, 'README.md'), '# Отчёты испытательного стенда\n\nПишет `npm run stand` (tools/stand.mjs) на ПК хоста. `runs/<прогон>/` — кадры и report.jsonl, `stand.json` — состояние стенда, `server.log`, `build.log`.\nВетка перезаписывается одним коммитом: историю не хранит.\n');
+  must(reports, 'add', '-A');
+  if (!git(reports, 'diff', '--cached', '--quiet').ok || !git(reports, 'rev-parse', '--verify', 'HEAD').ok) {
+    const tree = must(reports, 'write-tree');
+    const c = spawnSync('git', ['commit-tree', tree, '-m', `стенд: отчёты ${new Date().toISOString()} (${BRANCH} ${commit})`], { cwd: reports, encoding: 'utf8' });
+    if (c.status !== 0) { say('не получилось собрать коммит отчётов: ' + c.stderr); return; }
+    const id = c.stdout.trim(); must(reports, 'reset', '--soft', id);
+    const p = git(reports, 'push', '--quiet', '--force', 'origin', `${id}:refs/heads/${REPORTS}`);
+    say(p.ok ? 'отчёты отправлены в GitHub' : `не получилось отправить отчёты: ${p.err.split('\n')[0]} (есть ли у этого Мака право пушить в репозиторий?)`);
+  }
+}
+
+// ---------- главный круг ----------
+let busy = false;
+async function cycle(first = false) {
+  if (busy) return; busy = true;
+  try {
+    if (!fetchBranch(BRANCH)) { say('GitHub недоступен — попробую через минуту'); return; }
+    const dirty = git(stand, 'status', '--porcelain', '--untracked-files=no').out;
+    if (dirty) die(`в копии стенда (${stand}) кто-то правил файлы. Стенд их не стирает: проверьте и откатите сами (git -C "${stand}" stash) и запустите заново.`);
+    const want = git(home, 'rev-parse', `origin/${BRANCH}`).out, have = headOf(stand);
+    const changed = want && want !== have;
+    if (changed) { const ff = git(stand, 'merge-base', '--is-ancestor', have, want).ok; say(`новые изменения в ${BRANCH}: ${have.slice(0, 8)} → ${want.slice(0, 8)}${ff ? '' : ' (ветку переписали — беру новую)'}`); must(stand, 'checkout', '--quiet', '--detach', want); }
+    if (first || changed) { lastBuildOk = build(); if (lastBuildOk) { startServer(); if (!opened) setTimeout(openChrome, 4000); } }
+    // страница молчит дольше 4 минут после запуска сервера — открыть заново (закрыли окно, Chrome упал)
+    const hb = join(runsDir, 'heartbeat.txt'), last = existsSync(hb) ? Date.parse(readFileSync(hb, 'utf8')) : 0;
+    if (server && opened && Date.now() - startedAt > 240000 && Date.now() - last > 240000) { say('страница стенда молчит — открываю заново'); openChrome(); startedAt = Date.now(); }
+    tail(join(reports, 'server.log')); pushReports();
+  } finally { busy = false; }
+}
+
+if (isMac) awake = spawn('caffeinate', ['-dimsu', '-w', String(process.pid)], { stdio: 'ignore' });   // Мак не засыпает, пока стенд работает
+function cleanup() { stopServer(); try { awake?.kill(); } catch {} }
+process.on('SIGINT', () => { say('выключаюсь'); cleanup(); process.exit(0); });
+process.on('SIGTERM', () => { cleanup(); process.exit(0); });
+
+say(`ветка ${BRANCH}, проверка раз в ${EVERY / 1000} с, отчёты → ${REPORTS}`);
+await cycle(true);
+setInterval(() => void cycle(), EVERY);

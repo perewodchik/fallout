@@ -13,9 +13,10 @@ export const DEBUG = qs.has('debug') ? qs.get('debug') !== '0' : localStorage.ge
 const w = window as any;
 
 // ---------- ошибки консоли: кольцевой буфер ----------
-interface ErrRec { t: number; msg: string }
+interface ErrRec { t: number; msg: string; seq: number }
 const errs: ErrRec[] = [];
-const pushErr = (msg: string) => { errs.push({ t: Math.round(performance.now() / 1000), msg: msg.slice(0, 400) }); if (errs.length > 60) errs.shift(); };
+let errSeq = 0;
+const pushErr = (msg: string) => { errs.push({ t: Math.round(performance.now() / 1000), msg: msg.slice(0, 400), seq: ++errSeq }); if (errs.length > 60) errs.shift(); };
 const origErr = console.error.bind(console);
 console.error = (...a: unknown[]) => { pushErr(a.map(x => x instanceof Error ? `${x.message}` : typeof x === 'string' ? x : safe(x)).join(' ')); origErr(...a); };
 window.addEventListener('error', e => pushErr(`${e.message} @ ${(e.filename || '').split('/').pop()}:${e.lineno}`));
@@ -96,6 +97,8 @@ export function fps() { const gl = w.__gl, info = gl?.info?.render; return { now
 let gpu = '';
 function gpuName() { if (gpu) return gpu; const g = w.__gl?.getContext?.(); if (!g) return ''; const ext = g.getExtension('WEBGL_debug_renderer_info'); gpu = String(ext ? g.getParameter(ext.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER)); return gpu; }
 export const errors = (n = 15) => errs.slice(-n).map(e => `[${e.t}с] ${e.msg}`);
+/** Ошибки новее отметки seq (для стенда): [список, новая отметка] */
+export const errorsSince = (seq: number): [string[], number] => [errs.filter(e => e.seq > seq).map(e => `[${e.t}с] ${e.msg}`), errSeq];
 
 /** Свой кадр: перерисовать и забрать холст как JPEG (data URL). Для админки и автотестов. */
 export function frame(quality = 0.8): string {
@@ -204,5 +207,6 @@ function mount() {
   // ?cmd=tp hills;give smg 1 — выполнить после входа в игру (когда сцена готова)
   const auto = qs.get('cmd'); if (auto) { const iv = setInterval(() => { if (!room() || !w.__ready) return; clearInterval(iv); auto.split(';').forEach(l => print(`> ${l}\n${exec(l)}`)); }, 500); }
 }
+if (DEBUG && qs.has('stand')) void import('./stand').then(m => m.startStand());   // испытательный стенд: сценарии stand/scenarios.json
 if (DEBUG) { w.__debug = { exec, state, fps, errors, frame, findSpots, walk, cam, COMMANDS }; if (document.body) mount(); else addEventListener('DOMContentLoaded', mount); }
 else w.__debug = { state, fps, errors, frame };
