@@ -8,6 +8,7 @@ import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import type { CharOpts } from './char/character';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CARS, SURFACE_REGIONS, HUTS, HOUSES, SALOON, halfX, halfZ, RUST_ROOMS, H17, H17_LIDS, nearBoxes, floorAt, terrainAt, RIDES, WORLD, PS, WEAPONS, LISA, KLOD, SKIN_TONES, levelAt, ceilAt, weaponOf, WEAPON_IDS, GRENADE, skillValue, spreadNow, nadeLaunch, nadeStep, ITEMS, MELEE, KICK, meleeKind, meleeTarget, radEffects, RAD_GLOW_TIER, type Anim, type Box, type RosterEntry, type Look, INTERACT, rayBox, rayTerrain, workOf, spotOf, type Interactable, type Work } from '@db/shared';
 import { build, buildKey, nearPiece, placeNow, topCamera } from './build';
 import { KLOD_LOOK } from './klodLook';
@@ -628,7 +629,13 @@ function RemotePlayer({ id }: { id: string }) {
 }
 
 /** Сумки с лутом на полу (с убитых врагов) */
-const bagGeo = new THREE.BoxGeometry(0.45, 0.22, 0.3), bagMat = new THREE.MeshStandardMaterial({ color: '#5a4a2e', roughness: 0.9 });
+// выпавшая сумка — завязанный мешок, а не коробка: на кадре стенда 22-44 коробка у тела читалась как плоская картонка
+const bagGeo = (() => {
+  const body = new THREE.SphereGeometry(0.22, 14, 10).scale(1, 0.55, 0.78).translate(0, 0.02, 0);
+  const neck = new THREE.CylinderGeometry(0.035, 0.07, 0.12, 10).rotateZ(-1.2).translate(0.2, 0.08, 0);
+  const tuft = new THREE.ConeGeometry(0.06, 0.1, 8).rotateZ(-1.9).translate(0.28, 0.1, 0);
+  return mergeGeometries([body, neck, tuft].map(g => g.toNonIndexed()))!;
+})(), bagMat = new THREE.MeshStandardMaterial({ color: '#5a4a2e', roughness: 0.9 });
 function Drops() {
   const [v, setV] = useState(0);
   useFrame(() => { if (net.questVersion !== v) setV(net.questVersion); });
