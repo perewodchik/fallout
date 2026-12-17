@@ -181,14 +181,15 @@ let lastAim = 'face ещё не вызывали';
 const frame2 = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
 async function aimAt(e: any) {
   const l = keys().look; let sy = 1, sp = 1, py = Infinity, pp = Infinity, err = 0;
-  for (let i = 0; i < 40; i++) {
+  lastAim = `навожу на ${e.type}…`;
+  for (let i = 0; i < 25; i++) {
     const cam = w.__cam; if (!cam) { lastAim = 'камеры нет'; return; }
     cam.updateMatrixWorld(); const m = cam.matrixWorld.elements;
     const fx = -m[8], fy = -m[9], fz = -m[10];                       // куда смотрит центр экрана
     const tx = e.view.x - m[12], ty = (e.view.y ?? 0) + 1.2 - m[13], tz = e.view.z - m[14], d = Math.hypot(tx, ty, tz) || 1;   // в грудь
     let dy = Math.atan2(-tx, -tz) - Math.atan2(-fx, -fz); dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     const dp = Math.asin(Math.max(-1, Math.min(1, ty / d))) - Math.asin(Math.max(-1, Math.min(1, fy)));
-    err = Math.hypot(dy, dp); if (err < 0.004) break;
+    err = Math.hypot(dy, dp); lastAim = `прицел на ${e.type}: промах ${r1(err * 180 / Math.PI)}°`; if (err < 0.004) break;
     // знаки у камеры заранее не известны: ошибка по оси выросла — разворачиваем поправку
     if (Math.abs(dy) > 0.004 && Math.abs(dy) > py * 1.05) sy = -sy; if (Math.abs(dp) > 0.004 && Math.abs(dp) > pp * 1.05) sp = -sp;
     py = Math.abs(dy); pp = Math.abs(dp); l.yaw += sy * dy; l.pitch = (l.pitch ?? 0) + sp * dp; await frame2();
