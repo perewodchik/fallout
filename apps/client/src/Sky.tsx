@@ -7,6 +7,7 @@ import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { levelAt } from '@db/shared';
 import { net } from './net';
 import { outdoors } from './lights';
+import { setFarGlow } from './style/materials';
 
 const ASSETS = `${import.meta.env.BASE_URL}assets/`;
 // час: зенит, горизонт (и туман), свет, сила света, окружение, полусфера, даль тумана
@@ -73,7 +74,7 @@ export function SurfaceSky() {
   const [out, setOut] = useState(false);
   useFrame(({ clock }, dt) => {
     const o = outdoors(net.me.x); if (o !== out) setOut(o); if (dome.current) dome.current.visible = o; if (!o) return;
-    if (levelAt(net.me.x) === 9) dreamTick(dt); else tick(dt); dome.current.position.copy(camera.position); mat.uniforms.uT.value = clock.elapsedTime; mat.uniforms.uN.value = SKY.night; mat.uniforms.uS.value = SKY.storm;
+    if (levelAt(net.me.x) === 9) dreamTick(dt); else tick(dt); dome.current.position.copy(camera.position); mat.uniforms.uT.value = clock.elapsedTime; mat.uniforms.uN.value = SKY.night; mat.uniforms.uS.value = SKY.storm; setFarGlow(SKY.night * (1 - SKY.storm * 0.7));
     const f = scene.fog as THREE.Fog | null; if (f && out) { f.color.copy(SKY.horizon); f.near = THREE.MathUtils.lerp(8, 1, SKY.storm); f.far = SKY.far; scene.environmentIntensity = SKY.env; }
   });
   useEffect(() => {

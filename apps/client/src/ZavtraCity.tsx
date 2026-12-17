@@ -15,6 +15,7 @@ import { pbr } from './pbr';
 import { Sign } from './Surface';
 import { Built, Kit, noRay, rnd, type MK } from './PlateauKit';
 import { PAL } from './style/palette';
+import { farGlow, farGlowLevel } from './style/materials';
 
 const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial(o);
 
@@ -452,9 +453,12 @@ function Guide7({ glow }: { glow: number }) {
 
 // ——— 3D-АНСАМБЛЬ: застава внизу, обрыв, город наверху ———
 
+/** Огни дальнего плана: Шпиль, колесо и кольцо «Космоса» видны ночью через всю долину (#052) */
+const HALO = { teal: farGlow(PAL.neonTeal, 0.85), amber: farGlow(PAL.amber, 0.7), orb: farGlow(PAL.amber, 0.32), beacon: farGlow(PAL.neonRed, 1), wheel: farGlow(PAL.coral, 0.8), beam: farGlow(PAL.flash, 0.1), beamTeal: farGlow(PAL.neonTeal, 0.08) };
+HALO.beam.side = HALO.beamTeal.side = THREE.DoubleSide;
 export function ZavtraHorizon3D() {
   const wheelRef = useRef<THREE.Group>(null!);
-  const ringRef = useRef<THREE.Mesh>(null!);
+  const ringRef = useRef<THREE.Mesh>(null!), haloRingRef = useRef<THREE.Mesh>(null!);
   const beamsRef = useRef<THREE.Group>(null!);
   const rouletteDiscRef = useRef<THREE.Mesh>(null!);
   const verRef = useRef(-1);
@@ -483,7 +487,9 @@ export function ZavtraHorizon3D() {
     }
     if (wheelRef.current && !blackout) wheelRef.current.rotation.z += delta * 0.14;
     if (ringRef.current && !blackout) ringRef.current.rotation.z = t * 0.45;
+    if (haloRingRef.current) haloRingRef.current.rotation.z = t * 0.45;
     if (beamsRef.current && !blackout) beamsRef.current.rotation.y = t * 0.22;
+    HALO.beacon.opacity = farGlowLevel() * (Math.sin(t * 3.1) > 0.2 ? 1 : 0.12);   // маяк на игле мигает
     if (rouletteDiscRef.current && !blackout) rouletteDiscRef.current.rotation.y += delta * 1.4;
   });
 
@@ -565,12 +571,14 @@ export function ZavtraHorizon3D() {
             <meshStandardMaterial color="#38f2ff" emissive="#00e1ff" emissiveIntensity={2.2 * glow} />
           </mesh>
         ))}
+        {!blackout && [0, Math.PI / 2, Math.PI, Math.PI * 1.5].map((a, i) => <mesh key={i} position={[Math.cos(a) * 5.7, 74, Math.sin(a) * 5.7]} material={HALO.teal} raycast={noRay}><boxGeometry args={[1.3, 108, 1.3]} /></mesh>)}
         {/* Панорамный ресторан «Орбита» (40-й этаж) */}
         <mesh position-y={104} material={darkMetal}><cylinderGeometry args={[10.5, 7.2, 5.5, 20]} /></mesh>
         <mesh position-y={104.5}>
           <cylinderGeometry args={[10.7, 10.7, 2.2, 24, 1, true]} />
           <meshStandardMaterial color="#ffe49e" emissive="#f59e0b" emissiveIntensity={1.9 * glow} side={THREE.DoubleSide} />
         </mesh>
+        {!blackout && <mesh position-y={104.5} material={HALO.amber} raycast={noRay}><cylinderGeometry args={[11.2, 11.2, 2.6, 24, 1, true]} /></mesh>}
         {/* 60-й этаж — Светящийся Шар Директора с часами 09:47 и неоновым кольцом */}
         <group position={[0, 138, 0]}>
           <mesh>
@@ -591,6 +599,11 @@ export function ZavtraHorizon3D() {
             <torusGeometry args={[15.2, 0.65, 12, 48]} />
             <meshStandardMaterial color="#38f2ff" emissive="#00e5ff" emissiveIntensity={2.8 * glow} />
           </mesh>
+          {!blackout && <>
+            <mesh material={HALO.orb} raycast={noRay}><sphereGeometry args={[11.4, 24, 16]} /></mesh>
+            <mesh ref={haloRingRef} rotation-x={Math.PI / 2.35} material={HALO.teal} raycast={noRay}><torusGeometry args={[15.2, 1.4, 8, 48]} /></mesh>
+            <mesh position-y={33.5} material={HALO.beacon} raycast={noRay}><sphereGeometry args={[3.2, 10, 8]} /></mesh>
+          </>}
           {/* Верхняя игла-антенна с маяком */}
           <mesh position-y={21} material={goldMat}><cylinderGeometry args={[0.25, 1.3, 24, 10]} /></mesh>
           <mesh position-y={33.5}>
@@ -602,11 +615,11 @@ export function ZavtraHorizon3D() {
             <group ref={beamsRef}>
               <mesh position={[0, 42, 0]}>
                 <cylinderGeometry args={[1.8, 7.5, 95, 16, 1, true]} />
-                <meshBasicMaterial color="#ffe29a" transparent opacity={0.14} side={THREE.DoubleSide} depthWrite={false} blending={THREE.AdditiveBlending} />
+                <primitive object={HALO.beam} attach="material" />
               </mesh>
               <mesh position={[12, 34, 0]} rotation-z={-0.32}>
                 <cylinderGeometry args={[0.8, 3.6, 82, 12, 1, true]} />
-                <meshBasicMaterial color="#38e8ff" transparent opacity={0.12} side={THREE.DoubleSide} depthWrite={false} blending={THREE.AdditiveBlending} />
+                <primitive object={HALO.beamTeal} attach="material" />
               </mesh>
               <pointLight color="#ffd370" intensity={120} distance={180} decay={1.5} />
             </group>
@@ -624,6 +637,7 @@ export function ZavtraHorizon3D() {
           <torusGeometry args={[18.1, 0.45, 8, 36]} />
           <meshStandardMaterial color="#38bdf8" emissive="#0284c7" emissiveIntensity={2.4 * glow} />
         </mesh>
+        {!blackout && <mesh position-y={1.2} rotation-x={Math.PI / 2} material={HALO.teal} raycast={noRay}><torusGeometry args={[18.1, 1.1, 8, 36]} /></mesh>}
         {/* Красная стартовая ферма */}
         {[-4.2, 4.2].map((ox, i) => (
           <mesh key={i} position={[ox, 22, -4.2]} material={rust}>
@@ -668,6 +682,7 @@ export function ZavtraHorizon3D() {
             <torusGeometry args={[26, 0.75, 10, 48]} />
             <meshStandardMaterial color="#f97316" emissive="#fb923c" emissiveIntensity={1.8 * glow} metalness={0.5} />
           </mesh>
+          {!blackout && <mesh material={HALO.wheel} raycast={noRay}><torusGeometry args={[26, 1.5, 8, 48]} /></mesh>}
           <mesh>
             <torusGeometry args={[17, 0.4, 8, 36]} />
             <meshStandardMaterial color="#ffd166" emissive="#f59e0b" emissiveIntensity={1.4 * glow} />

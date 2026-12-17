@@ -76,8 +76,8 @@ float crack(vec2 p){ p += vec2(gn(p * 1.9), gn(p * 1.9 + 31.)) * .55; vec2 i = f
         // склоны: глина слоями; ложбины темнее, гребни выбелены
         float steep = smoothstep(.97, .84, vGN.y), lay = gn(vec2(vW.y * 2.6 + n2 * 1.2, P.x * .03)); vec3 clay = mix(vec3(.27, .18, .125), vec3(.5, .39, .28), lay) * (.75 + .5 * n3);
         col = mix(col, clay, steep * .75); col *= clamp(1. - vCav * .55, .55, 1.22);
-        col = mix(col, vec3(.2, .17, .12), smoothstep(-.3, -1.6, vW.y) * step(vW.z, -58.));   // мокрый ил у реки
-        float bed = smoothstep(-.9, -2., vW.y + (n2 - .5) * .9) * step(-58., vW.z); col = mix(col, vec3(.42, .35, .27) * (.8 + .3 * n3) * (bed > .02 ? 1. - .6 * smoothstep(.07, .0, crack(P * 1.6)) : 1.), bed * .8);   // дно сухого русла
+        col = mix(col, vec3(.2, .17, .12), smoothstep(-.3, -1.6, vW.y) * step(vW.z, -258.));   // мокрый ил у реки
+        float bed = smoothstep(-.9, -2., vW.y + (n2 - .5) * .9) * step(-258., vW.z); col = mix(col, vec3(.42, .35, .27) * (.8 + .3 * n3) * (bed > .02 ? 1. - .6 * smoothstep(.07, .0, crack(P * 1.6)) : 1.), bed * .8);   // дно сухого русла
         vec2 ruv = (P - uBox.xy) / uBox.zw; vec4 R = (ruv.x > 0. && ruv.y > 0. && ruv.x < 1. && ruv.y < 1.) ? texture2D(uRoad, ruv) : vec4(0.);
         col = mix(col, sandC * vec3(.78, .7, .6) * (.8 + .3 * n3), clamp(R.g * (.75 + .5 * n2), 0., .9));   // накатанная колея
         // асфальт: выветрен, в трещинах и заплатах, по краю — щебень, местами занесён песком

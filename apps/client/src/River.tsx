@@ -29,8 +29,8 @@ mat2 wr(float a){ float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
 float waves(vec2 p){ p += .55 * vec2(wn(p * .21 + uT * .05), wn(p * .23 + 9. - uT * .04)); return .9 * wn(p * vec2(.32, .55) + vec2(uT * .32, 0.)) + .5 * wn(wr(.5) * p * 1.05 + vec2(uT * .6, uT * .1)) + .26 * wn(wr(-.7) * p * 2.6 + vec2(uT * .9, -uT * .25)) + .11 * wn(wr(1.2) * p * 6.3 + vec2(uT * 1.3, uT * .5)); }
 // расстояние до бортов барж и свай моста — там пена и тень
 float box2(vec2 p, vec2 c, vec2 h){ vec2 d = abs(p - c) - h; return length(max(d, 0.)) + min(max(d.x, d.y), 0.); }
-float nose(vec2 p, float cx){ float t = clamp((-138. - p.y) / 9., 0., 1.); return p.y < -138. ? abs(p.x - cx) - 11. * (1. - t * t) : 1e3; }
-float shoreD(vec2 p){ float d = min(box2(p, vec2(477., -114.), vec2(11., 24.)), box2(p, vec2(523., -114.), vec2(11., 24.))); if (p.y > -347.6) d = min(d, min(nose(p, 477.), nose(p, 523.))); vec2 q = vec2(abs(abs(p.x - 500.) - 7.), mod(p.y, 8.) - 4.); if (p.y > -147. && p.y < -62.) d = min(d, length(q) - .35); return d; }
+float nose(vec2 p, float cx){ float t = clamp((-338. - p.y) / 9., 0., 1.); return p.y < -338. ? abs(p.x - cx) - 11. * (1. - t * t) : 1e3; }
+float shoreD(vec2 p){ float d = min(box2(p, vec2(477., -314.), vec2(11., 24.)), box2(p, vec2(523., -314.), vec2(11., 24.))); if (p.y > -347.6) d = min(d, min(nose(p, 477.), nose(p, 523.))); vec2 q = vec2(abs(abs(p.x - 500.) - 7.), mod(p.y, 8.) - 4.); if (p.y > -347. && p.y < -262.) d = min(d, length(q) - .35); return d; }
 ` + sh.fragmentShader
         .replace('#include <normal_fragment_maps>', `float wd = length(vW - cameraPosition), wk = .34 / (1. + wd * .03); vec2 wp = vW.xz; float w0 = waves(wp);
         vec3 wN = normalize(vec3(-(waves(wp + vec2(.12, 0.)) - w0) * wk / .12, 1., -(waves(wp + vec2(0., .12)) - w0) * wk / .12)); normal = normalize((viewMatrix * vec4(wN, 0.)).xyz);`)
