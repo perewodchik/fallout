@@ -12,6 +12,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync, readdirSync, rmSync, statSync, mkdirSync, createWriteStream } from 'node:fs';
 import { join, basename, dirname } from 'node:path';
 import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 
 const BRANCH = process.env.STAND_BRANCH || 'claude/cloud-playtest';
 const REPORTS = process.env.STAND_REPORTS_BRANCH || 'playtest-reports';
@@ -49,6 +50,8 @@ const runsDir = join(reports, 'runs'); mkdirSync(runsDir, { recursive: true });
 
 // ---------- сервер стенда ----------
 let opened = false, lastBuildOk = true, startedAt = 0, commit = '';
+const sha = (f) => existsSync(f) ? createHash('sha1').update(readFileSync(f)).digest('hex') : '';
+const selfSha = sha(fileURLToPath(import.meta.url)); let selfWarned = false;
 function headOf(dir) { return git(dir, 'rev-parse', 'HEAD').out; }
 function build() {
   const lock = join(stand, 'package-lock.json'), mark = join(stand, 'node_modules', '.stand-lock');
@@ -121,6 +124,7 @@ async function cycle(first = false) {
     const want = git(home, 'rev-parse', `origin/${BRANCH}`).out, have = headOf(stand);
     const changed = want && want !== have;
     if (changed) { const ff = git(stand, 'merge-base', '--is-ancestor', have, want).ok; say(`новые изменения в ${BRANCH}: ${have.slice(0, 8)} → ${want.slice(0, 8)}${ff ? '' : ' (ветку переписали — беру новую)'}`); must(stand, 'checkout', '--quiet', '--detach', want); }
+    if (changed && !selfWarned && sha(join(stand, 'tools', 'stand.mjs')) !== selfSha) { selfWarned = true; say('сам скрипт стенда обновился — когда будет удобно, остановите стенд (Ctrl+C) и запустите заново'); }
     if (first || changed || (lastBuildOk && !server)) { if (first || changed) lastBuildOk = build(); if (lastBuildOk) { await startServer(); if (!opened) setTimeout(openChrome, 4000); } }
     // страница молчит дольше 4 минут после запуска сервера — открыть заново (закрыли окно, Chrome упал)
     const hb = join(runsDir, 'heartbeat.txt'), last = existsSync(hb) ? Date.parse(readFileSync(hb, 'utf8')) : 0;
