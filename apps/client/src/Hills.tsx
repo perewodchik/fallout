@@ -9,6 +9,7 @@ import { HOUSES, HOUSE_HALF, HILLS, SANDBAGS, halfX, halfZ, KLOD_HOME, CH1_LAST,
 import { net } from './net';
 import { meterBox, pbr } from './pbr';
 import { textTexture } from './Level';
+import { PAL } from './style/palette';
 import { carModel } from './carModels';
 import { Inst, Sign, type P } from './Surface';
 import { HillHomes } from './HillHomes';
@@ -24,7 +25,7 @@ const near = (x: number, z: number, d: number) => Math.hypot(net.me.x - x, net.m
 type V3 = [number, number, number];
 
 // ——— сборка: детали по материалам ———
-type Mat = 'planks' | 'dark' | 'iron' | 'rust' | 'roof' | 'gable' | 'concrete' | 'glass' | 'frame' | 'soil' | 'rubber' | 'bulb' | 'coral' | 'red' | 'white' | 'cloth1' | 'cloth2' | 'char';
+type Mat = 'planks' | 'dark' | 'iron' | 'rust' | 'roof' | 'roof2' | 'roof3' | 'chimney' | 'shutter' | 'gable' | 'concrete' | 'glass' | 'frame' | 'soil' | 'rubber' | 'bulb' | 'coral' | 'red' | 'white' | 'cloth1' | 'cloth2' | 'char';
 const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial(o);
 const own = new Map<string, THREE.Material>();
 const once = (k: string, f: () => THREE.Material) => { if (!own.has(k)) own.set(k, f()); return own.get(k)!; };
@@ -34,6 +35,10 @@ const mats: Record<Mat, () => THREE.Material> = {
   iron: () => pbr('rusty_corrugated_iron', 2, { metal: 0.5 }),
   rust: () => pbr('rusty_metal_02', 2, { metal: 0.6 }),
   roof: () => pbr('rusty_corrugated_iron', 2, { color: '#8a5a4a', metal: 0.4 }),
+  roof2: () => pbr('rusty_corrugated_iron', 2, { color: PAL.teal, metal: 0.4 }),
+  roof3: () => pbr('rusty_corrugated_iron', 2, { color: PAL.coral, metal: 0.3 }),
+  chimney: () => pbr('cracked_concrete_wall', 1.5, { color: PAL.coral }),
+  shutter: () => pbr('weathered_planks', 1.5, { color: PAL.teal }),
   gable: () => pbr('weathered_planks', 2, { color: '#cbbfa6' }),
   concrete: () => pbr('cracked_concrete_wall', 2),
   glass: () => once('glass', () => std({ color: '#20292b', roughness: 0.18, metalness: 0.4 })),
@@ -83,7 +88,8 @@ class Kit {
 function houseKit(k: Kit, h: House, i: number) {
   const r = rng(h.n * 97), H = HOUSE_HALF, ruined = !!h.holes?.length, out = h.door === 'n' ? -1 : 1, dz = h.z + out * H;
   const rise = 1.7, run = H + 0.6, slope = Math.hypot(rise, run), a = Math.atan2(rise, run), eave = 3.32, len = H * 2 + 0.8, rx = h.x;
-  for (const s of [-1, 1]) k.box('roof', len, 0.08, slope, rx, eave + rise / 2, h.z + s * run / 2, s * a);
+  const roof = (['roof', 'roof2', 'roof3'] as const)[(h.n * 7) % 3];
+  for (const s of [-1, 1]) k.box(roof, len, 0.08, slope, rx, eave + rise / 2, h.z + s * run / 2, s * a);
   k.box('dark', len, 0.14, 0.14, rx, eave + rise + 0.02, h.z);
   for (let x = -H + 0.2; x <= H; x += 1.9) for (const s of [-1, 1]) k.box('dark', 0.1, 0.12, slope, h.x + x, eave - 0.1 + rise / 2, h.z + s * run / 2, s * a);   // стропила — у руин торчат голые
   for (const s of [-1, 1]) {                                                                // фронтоны
@@ -103,11 +109,12 @@ function houseKit(k: Kit, h: House, i: number) {
   for (const [s, ry] of [['w', -Math.PI / 2], ['e', Math.PI / 2]] as const) if (!h.holes?.some(q => q[0] === s)) win(h.x + (s === 'w' ? -H : H), h.z, ry);
   if (!h.holes?.some(q => q[0] === (out < 0 ? 's' : 'n'))) win(h.x + 1.5, h.z - out * H, face + Math.PI);
   // крыльцо, козырёк, косяки, распахнутая дверь, ящик для писем
-  k.box('planks', 3, 0.1, 1.7, h.x, 0.05, dz + out * 1); k.box('roof', 3, 0.06, 1.7, h.x, 2.75, dz + out * 1, out * 0.16);
+  k.box('planks', 3, 0.1, 1.7, h.x, 0.05, dz + out * 1); k.box(roof, 3, 0.06, 1.7, h.x, 2.75, dz + out * 1, out * 0.16);
   for (const s of [-1, 1]) k.box('frame', 0.1, 2.65, 0.1, h.x + s * 1.35, 1.33, dz + out * 1.7);
   for (const s of [-1, 1]) k.box('frame', 0.14, 2.3, 0.5, h.x + s * 0.96, 1.15, dz);
   k.box('frame', 2.06, 0.16, 0.5, h.x, 2.36, dz); k.box('gable', 1.8, 0.8, 0.36, h.x, 2.82, dz);
   k.box('planks', 0.08, 1.05, 0.08, h.x + 2.4, 0.52, dz + out * 2.4); k.box('red', 0.22, 0.24, 0.42, h.x + 2.4, 1.15, dz + out * 2.4, 0, 0, i % 3 === 0 ? 0.5 : 0);
+  houseDetail(k, h, r, { rise, run, a, eave, len, out, dz, roof });
   // проломы заделаны: стена цела, снаружи щиты из досок внахлёст, под ними обломки
   for (const [s, at] of h.holes ?? []) {
     const ns = s === 'n' || s === 's', fx = ns ? at : h.x + (s === 'w' ? -H : H), fz = ns ? h.z + (s === 'n' ? -H : H) : at, o = s === 'n' || s === 'w' ? -1 : 1;
@@ -116,6 +123,55 @@ function houseKit(k: Kit, h: House, i: number) {
     for (const e of [-0.36, 0.3]) ns ? k.box('dark', 0.16, 2.7, 0.05, fx + e * L, 1.5, fz + o * 0.29) : k.box('dark', 0.05, 2.7, 0.16, fx + o * 0.29, 1.5, fz + e * L);
     for (let q = 0; q < 14; q++) { const u = (r() - 0.5) * 4, v = (0.35 + r() * 1.5) * o, w = 0.12 + r() * 0.4; k.box(q % 5 ? 'concrete' : 'dark', w, w * 0.6, w * (q % 5 ? 0.8 : 3), fx + (ns ? u : v), w * 0.25, fz + (ns ? v : u), r(), r() * 3, r()); }
   }
+}
+
+/** Что делает коробку домом: цоколь с продухами, угловые доски, лобовые доски и водосток с бочкой для дождевой воды,
+ *  печная труба, антенна, заплаты на крыше, ставни, оконный охладитель. Бочки твёрдые — HILLS_BOXES (shared/hills.ts) */
+function houseDetail(k: Kit, h: House, r: () => number, o: { rise: number; run: number; a: number; eave: number; len: number; out: number; dz: number; roof: Mat }) {
+  const H = HOUSE_HALF, E = H + 0.2, { rise, run, a, eave, len, out, roof } = o, back = -out, hole = (s: string) => h.holes?.some(q => q[0] === s);
+  // цоколь: бетонная полоса по низу стен, у двери разрыв; продухи в подполье
+  for (const s of [-1, 1]) {
+    const front = s === out;
+    if (front) for (const e of [-1, 1]) k.box('concrete', E + 0.14 - 1.5, 0.36, 0.14, h.x + e * (E + 0.14 + 1.5) / 2, 0.18, h.z + s * (E + 0.07));
+    else k.box('concrete', 2 * E + 0.28, 0.36, 0.14, h.x, 0.18, h.z + s * (E + 0.07));
+    k.box('concrete', 0.14, 0.36, 2 * E, h.x + s * (E + 0.07), 0.18, h.z);
+    for (const e of [-2.8, 2.8]) { if (!front) k.box('char', 0.34, 0.14, 0.04, h.x + e, 0.2, h.z + s * (E + 0.15)); k.box('char', 0.04, 0.14, 0.34, h.x + s * (E + 0.15), 0.2, h.z + e); }
+  }
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.box('frame', 0.16, 3.0, 0.16, h.x + sx * (E - 0.02), 1.86, h.z + sz * (E - 0.02));   // угловые доски
+  // лобовые доски по свесам и ветровые по фронтонам
+  for (const s of [-1, 1]) k.box('frame', len, 0.24, 0.04, h.x, eave - 0.06, h.z + s * (run + 0.02));
+  for (const sx of [-1, 1]) for (const s of [-1, 1]) k.box('frame', 0.05, 0.2, Math.hypot(rise, run) + 0.1, h.x + sx * (len / 2 + 0.02), eave + rise / 2 + 0.06, h.z + s * run / 2, s * a);
+  // водосток с тыла, труба в бочку
+  const gz = h.z + back * (run + 0.12), side = (h.n % 4 < 2 ? 1 : -1), px = h.x + side * (H + 0.15);
+  k.rod('rust', 0.075, [h.x - len / 2, eave - 0.14, gz], [h.x + len / 2, eave - 0.2, gz], 8);
+  k.rod('rust', 0.045, [px, eave - 0.18, gz], [px, 1.25, h.z + back * (E + 0.12)], 8); k.rod('rust', 0.045, [px, 1.25, h.z + back * (E + 0.12)], [px - side * 0.4, 1.0, h.z + back * (E + 0.9)], 8);
+  { const bx = px - side * 0.4, bz = h.z + back * (E + 0.9); k.put('rust', new THREE.CylinderGeometry(0.33, 0.31, 0.9, 16), bx, 0.45, bz); k.put('dark', new THREE.CylinderGeometry(0.31, 0.31, 0.04, 16), bx, 0.89, bz);
+    for (const y of [0.25, 0.65]) k.put('char', new THREE.TorusGeometry(0.33, 0.015, 4, 20), bx, y, bz, Math.PI / 2); }
+  // печная труба у конька, у части домов — антенна на мачте с растяжками
+  if (h.n !== 16) {
+    const cx = h.x + (r() - 0.5) * 5, cz = h.z + back * 0.9, top = eave + rise + 0.95;
+    k.box('chimney', 0.7, top - 2.9, 0.7, cx, (top + 2.9) / 2, cz); k.box('concrete', 0.86, 0.12, 0.86, cx, top + 0.06, cz); k.box('char', 0.4, 0.06, 0.4, cx, top + 0.13, cz);
+    k.box('rust', 0.8, 0.04, 0.5, cx, eave + rise * (1 - 0.4 / run) + 0.09, cz + out * 0.5, back * a);   // фартук
+  }
+  if (h.n % 3 !== 1) {
+    const ax = h.x + (h.n % 2 ? -3.2 : 3.2), az = h.z, base = eave + rise;
+    k.rod('dark', 0.03, [ax, base, az], [ax, base + 3.2, az], 6);
+    for (const [y, w] of [[base + 2.4, 1.6], [base + 2.8, 1.2], [base + 3.1, 0.8]] as const) k.rod('dark', 0.012, [ax - w / 2, y, az], [ax + w / 2, y, az], 4);
+    for (const sz of [-1, 1]) k.rod('char', 0.006, [ax, base + 2.2, az], [ax + 1.4, base - 1.2 * 0.6, az + sz * 2.2], 3);
+  }
+  // заплаты из чужого железа на скатах
+  for (let q = 0; q < 2 + (h.n % 3); q++) {
+    const s = q % 2 ? 1 : -1, t = 0.15 + r() * 0.55, w = 1.2 + r() * 1.8, d = 0.9 + r() * 1.2, off = 0.07;
+    k.box(roof === 'roof2' ? 'roof3' : roof === 'roof3' ? 'iron' : 'roof2', w, 0.03, d, h.x + (r() - 0.5) * (len - w - 1), eave + rise * t + off * Math.cos(a), h.z + s * run * (1 - t) + s * off * Math.sin(a), s * a, (r() - 0.5) * 0.06);
+  }
+  // ставни у окон боковых стен (половина — сорваны на одну петлю)
+  for (const [s, sx] of [['w', -1], ['e', 1]] as const) {
+    if (hole(s) || (h.n + sx) % 3 === 0) continue;
+    const x = h.x + sx * (E + 0.06);
+    for (const e of [-1, 1]) { const hang = (h.n + e) % 4 === 0; k.box('shutter', 0.04, 1.3, 0.62, x + (hang ? sx * 0.05 : 0), hang ? 1.62 : 1.75, h.z + e * (hang ? 1.2 : 1.15), hang ? e * 0.32 : 0); }
+  }
+  // оконный охладитель на солнечной стене
+  if (h.n % 2 === 0 && !hole('e')) { const x = h.x + E + 0.45, z = h.z - 3; k.box('white', 0.9, 0.8, 0.95, x, 2.0, z); k.box('dark', 0.02, 0.6, 0.75, x + 0.46, 2.0, z); for (const e of [-0.4, 0.4]) k.box('rust', 0.5, 0.05, 0.05, x - 0.18, 1.55, z + e, 0, 0, 0.5); }
 }
 
 function stall(k: Kit, r: () => number) {
@@ -342,7 +398,7 @@ function Screens() {
     const s = st.current; if ((s.t += dt) < 0.7 || !near(KLOD_HOME.x, KLOD_HOME.z, 16)) return; s.t = 0; s.rows.push(LINES[s.i++ % LINES.length]); if (s.rows.length > 8) s.rows.shift();
     const g = (tex.image as HTMLCanvasElement).getContext('2d')!; g.fillStyle = '#1a0d08'; g.fillRect(0, 0, 256, 192); g.fillStyle = CORAL; g.font = '600 17px Consolas, monospace'; s.rows.forEach((r, i) => g.fillText(r, 10, 26 + i * 22)); tex.needsUpdate = true;
   });
-  return <>{[[447.9, 0.1], [449.2, 0], [450.5, -0.1]].map(([x, a]) => <group key={x} position={[x, 1.2, 114.2]} rotation-y={Math.PI + a}><mesh castShadow material={mats.char()}><boxGeometry args={[0.95, 0.68, 0.4]} /></mesh><mesh position-z={0.205}><planeGeometry args={[0.82, 0.56]} /><meshBasicMaterial map={tex} toneMapped={false} /></mesh></group>)}</>;
+  return <>{[[447.9, 0.1], [449.2, 0], [450.5, -0.1]].map(([x, a]) => <group key={x} position={[x, 1.2, 114.2]} rotation-y={Math.PI + a}><mesh castShadow material={mats.char()}><boxGeometry args={[0.95, 0.68, 0.4]} /></mesh><mesh position-z={0.215}><planeGeometry args={[0.82, 0.56]} /><meshBasicMaterial map={tex} toneMapped={false} /></mesh></group>)}</>;
 }
 function KlodHome() {
   const [here, setHere] = useState(false);

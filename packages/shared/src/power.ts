@@ -6,7 +6,7 @@ export interface SuitDef { name: string; short: string; /** порог и дол
   /** минут хода на одной ячейке */ minutes: number; paint: string; trim: string }
 export const POWER: Record<SuitKind, SuitDef> = {
   molot: { name: 'Силовая броня «Т-5 Молот»', short: 'Т-5 «МОЛОТ»', dt: 8, dr: 0.4, carry: 100, melee: 1.7, rad: 0.5, minutes: 25, paint: '#5c666b', trim: '#b5922f' },
-  vityaz: { name: 'Силовая броня «Витязь»', short: '«ВИТЯЗЬ»', dt: 6, dr: 0.35, carry: 70, melee: 1.5, rad: 0.35, minutes: 40, paint: '#56643f', trim: '#a5342a' },
+  vityaz: { name: 'Силовая броня «Витязь»', short: '«ВИТЯЗЬ»', dt: 6, dr: 0.35, carry: 70, melee: 1.5, rad: 0.35, minutes: 40, paint: '#56643f', trim: '#7a3326' },
 };
 /** Костюм в мире; by — кто внутри ('' — стоит пустой); fort — на стенде форта (надеть может только принятый в Орден) */
 export interface PowerSuit { id: string; kind: SuitKind; x: number; z: number; yaw: number; cell: number; hp: number; by: string; fort?: boolean }

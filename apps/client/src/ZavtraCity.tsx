@@ -152,16 +152,36 @@ function makeGate(k: Kit) {
   };
   wall(G.towers[0] + 1.6, G.pylons[0] - 1.5); wall(G.pylons[1] + 1.5, G.towers[1] - 1.6);
   for (const z of G.towers) { k.box('concrete', X, 4.5, z, 3.2, 9, 3.2); k.box('dark', X, 9.15, z, 3.6, 0.3, 3.6); k.cyl('dark', X, 9.6, z, 0.22, 0.6, 0.22, 8); k.sphere('lampN', X, 10.1, z, 0.42); }
-  // кассы: окошко на запад, табличка, козырёк
+  // кассы: штукатурка, горчичный пояс, козырёк с латунной кромкой; окошко с прилавком — на запад, к долине; дверь и форточка — со двора
   for (const z of G.booths) {
     const x = X + 0.2;
-    k.box('dark', x, 0.2, z, 2.4, 0.4, 2.1); k.box('cream', x, 1.45, z, 2.4, 2.1, 2.1); k.box('dark', x, 2.72, z, 2.9, 0.3, 2.6);
-    k.box('glass', x - 1.21, 1.7, z, 0.04, 0.85, 1.4); k.box('dark', x - 1.26, 1.2, z, 0.14, 0.07, 1.6);
-    k.box('glass', x + 1.21, 1.7, z, 0.04, 0.85, 1.4);
+    k.box('dark', x, 0.21, z, 2.5, 0.4, 2.2); k.box('stucCream', x, 1.45, z, 2.4, 2.1, 2.1);
+    k.box('mustard', x, 2.32, z, 2.44, 0.24, 2.14); k.box('dark', x, 2.62, z, 2.9, 0.22, 2.6); k.box('gold', x, 2.5, z, 2.92, 0.04, 2.62);
+    k.box('glass', x - 1.21, 1.7, z, 0.04, 0.85, 1.4);
+    for (const dz of [-0.72, 0, 0.72]) k.box('steel', x - 1.225, 1.7, z + dz, 0.05, 0.92, 0.06);
+    for (const y of [1.25, 2.15]) k.box('steel', x - 1.225, y, z, 0.05, 0.06, 1.5);
+    k.box('dark', x - 1.3, 1.2, z, 0.22, 0.06, 1.6); k.box('steel', x - 1.22, 1.38, z, 0.03, 0.1, 0.36);   // прилавок и лоток для денег
+    const dz = z < 350 ? -0.45 : 0.45;
+    k.box('steel', x + 1.215, 1.05, z + dz, 0.04, 1.95, 0.85); k.box('dark', x + 1.23, 1.05, z + dz, 0.02, 1.97, 0.9);
+    k.box('gold', x + 1.245, 1.0, z + dz - Math.sign(dz) * 0.32, 0.04, 0.04, 0.14);
+    k.box('glass', x + 1.215, 1.75, z - dz * 0.9, 0.04, 0.5, 0.5); k.box('steel', x + 1.225, 1.48, z - dz * 0.9, 0.05, 0.05, 0.6);
+    k.box('steel', x + 0.6, 2.95, z + 0.5, 0.06, 0.5, 0.06); k.box('dark', x + 0.6, 3.22, z + 0.5, 0.3, 0.06, 0.3);   // вытяжка
   }
-  // тумбы турникетов и латунные планки поперёк проходов
-  for (const z of G.lanes) { k.box('steel', X, 0.5, z, 1.6, 1.0, 0.3); k.box('dark', X, 1.03, z, 1.7, 0.06, 0.36); }
-  for (const z of [...G.lanes, G.booths[0] + 1.05]) { k.cyl('dark', X - 0.3, 0.95, z + 0.2, 0.12, 0.18, 0.12, 10, [Math.PI / 2, 0, 0]); k.box('gold', X - 0.3, 0.95, z + 0.75, 0.05, 0.05, 1.05); }
+  // турникеты: узкие тумбы из нержавейки со скруглённым верхом, сигнальные огни и трёхлучевые вертушки
+  const arm = (d: THREE.Vector3) => { const g = new THREE.CylinderGeometry(0.022, 0.022, 0.5, 8); g.translate(0, 0.25, 0); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d)); return g; };
+  const ax = new THREE.Vector3(-1, 1, 0).normalize(), bx = new THREE.Vector3(1, 1, 0).normalize(), zz = new THREE.Vector3(0, 0, 1);
+  const tripod = mergeGeometries([0, 1, 2].map(i => { const t = i * Math.PI * 2 / 3; return arm(zz.clone().multiplyScalar(Math.cos(t)).addScaledVector(bx, Math.sin(t)).normalize()); }));
+  const hub = new THREE.CylinderGeometry(0.075, 0.09, 0.14, 14); hub.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), ax));
+  for (const z of G.lanes) {
+    k.box('dark', X, 0.03, z, 1.6, 0.06, 0.34); k.box('steel', X, 0.48, z, 1.5, 0.9, 0.26);
+    k.cyl('steel', X, 0.93, z, 0.13, 1.5, 0.13, 14, [0, 0, Math.PI / 2]);
+    k.box('teal', X - 0.76, 0.82, z + 0.07, 0.02, 0.07, 0.07); k.box('red', X - 0.76, 0.82, z - 0.07, 0.02, 0.07, 0.07);
+    k.box('dark', X - 0.3, 1.03, z + 0.1, 0.32, 0.03, 0.12);   // считыватель жетонов
+  }
+  for (const z of [G.booths[0] + 1.05, ...G.lanes]) {
+    const hz = z + (z === G.booths[0] + 1.05 ? 0.02 : 0.15);
+    k.add('dark', hub.clone(), X - 0.3, 0.95, hz + 0.1); k.add('gold', tripod.clone(), X - 0.3, 0.95, hz + 0.12);
+  }
 }
 
 /** Гид-7: площадка со стойкой-табличкой (сам робот — живой, в компоненте) */

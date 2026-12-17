@@ -149,8 +149,15 @@ function Props() {
 // ——— постройки ———
 export function Sign({ text, pos, rot = 0, w = 3.6, sub, color = '#e8b83a', bg = 'rgba(20,14,8,.92)' }: { text: string; pos: [number, number, number]; rot?: number; w?: number; sub?: string; color?: string; bg?: string }) {
   const map = useMemo(() => textTexture(sub ? [text, sub] : [text], 1024, 220, { font: '700 96px Oswald, Bahnschrift, Arial Narrow, sans-serif', small: '500 44px Roboto Condensed, Segoe UI, sans-serif', color, bg, frame: true }), [text, sub, color, bg]);
-  return <mesh position={pos} rotation-y={rot}><planeGeometry args={[w, w * 220 / 1024]} /><meshStandardMaterial map={map} roughness={0.8} side={THREE.DoubleSide} /></mesh>;
+  // лицо — только спереди; сзади ржавая изнанка листа (раньше DoubleSide показывал надпись зеркально)
+  const h = w * 220 / 1024;
+  return <group position={pos} rotation-y={rot}>
+    <mesh><planeGeometry args={[w, h]} /><meshStandardMaterial map={map} roughness={0.8} /></mesh>
+    <mesh rotation-y={Math.PI} material={signBack()}><planeGeometry args={[w, h]} /></mesh>
+  </group>;
 }
+let SIGN_BACK: THREE.Material | null = null;
+const signBack = () => (SIGN_BACK ??= M.rust());
 
 /** Стены поверхности: дома пригорода (крашеный бетон), салун (доски); прочее — по виду коробки */
 function SurfaceBoxes() {
