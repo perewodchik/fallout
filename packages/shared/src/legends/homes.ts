@@ -1924,7 +1924,7 @@ export const HOMES_DIALOGS: Record<string, Record<string, DlgNode>> = {
         { text: 'Покажи свою карту на стене — что сейчас в долине?', ok: 'show_map' },
         { text: 'У нас есть открытия (места, плёнки, находки). Купишь?', ok: 'sell_info' },
         { text: 'Продай слух — где в домах прячут самое интересное?', ok: 'rumor_ask' },
-        { text: 'Почему ты ушёл из Ордена Стального Купола?', ok: 'order_past' },
+        { text: 'Почему ты ушёл из Ордена Стального Купола?', ok: 'order_past', needFlag: ['order_seen', 'order_pass', 'order_in'] },
         { text: 'До встречи, картограф.', ok: 'bye' },
       ],
     },
@@ -1971,7 +1971,7 @@ export const HOMES_DIALOGS: Record<string, Record<string, DlgNode>> = {
       options: [
         { text: 'Рейдер, который пишет стихи? Необычно.', ok: 'poems' },
         { text: 'Ты с Колеса? Что задумал Король Покрышек?', ok: 'king' },
-        { text: 'Постой… Ты похож на одного шерифа из Изделия.', check: { skill: 'Красноречие', req: 40 }, ok: 'father_truth', fail: 'father_dodge' },
+        { text: 'Постой… Ты похож на одного шерифа из Изделия.', needFlag: 'met_laptev', check: { skill: 'Красноречие', req: 40 }, ok: 'father_truth', fail: 'father_dodge' },
         { text: 'Бывай, поэт.', ok: 'bye' },
       ],
     },
@@ -1992,7 +1992,7 @@ export const HOMES_DIALOGS: Record<string, Record<string, DlgNode>> = {
       who: 'Жгут',
       text: 'Король Покрышек хвастает, что держит Изделие за горло — какой-то «козырь» в его списке должников. Я догадываюсь, кто этот козырь… но уходить мне пока некуда.',
       options: [
-        { text: 'Речь ведь о тебе и шерифе Лаптеве?', ok: 'father_truth' },
+        { text: 'Речь ведь о тебе и шерифе Лаптеве?', needFlag: 'met_laptev', ok: 'father_truth' },
         { text: 'Учтём. Береги себя.', ok: 'bye' },
       ],
     },

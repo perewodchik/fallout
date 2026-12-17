@@ -1,11 +1,14 @@
 // Поверхность (M4, глава 2): долина у выхода из Убежища 67 — пригород Солнечные Холмы, шоссе №7, река Медянка и хаб
 // Ржавый Брод на мосту. Столкновения — packages/shared/src/surface.ts (пол долины ровный, y = 0); здесь только вид:
 // рельеф холмов за границей долины, текстуры и модели Poly Haven (CC0, apps/client/public/assets/CREDITS.md), небо HDRI.
+import { HouseDoors } from './doors';
+import { markProps } from './seen';
+import { DLG_OF } from './Talk';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
-import { V189, terrainAt, isWildBox, inZone, RAMPS, PARKING, WORLD, SURF, ROAD, HOUSES, HOUSE_HALF, RIVER, DECK, BARGES, SALOON, NPCS, SKIN_TONES, PATHS, PLACES, CH1_LAST, RAD_SPOTS, SIREN_MASTS, MAILBOXES, TRAFFIC_POS, STOPPED_CLOCK_SPOTS, SERVER_HZ, trafficState, levelAt, dwellerPosAt, pathStep, V156, type Box, type Look, type Npc } from '@db/shared';
+import { inPost, STATION, ROAD_SIGNS, V189, terrainAt, isWildBox, inZone, RAMPS, PARKING, WORLD, SURF, ROAD, HOUSES, HOUSE_HALF, halfX, halfZ, RIVER, DECK, BARGES, SALOON, NPCS, SKIN_TONES, PATHS, PLACES, CH1_LAST, RAD_SPOTS, SIREN_MASTS, MAILBOXES, TRAFFIC_POS, STOPPED_CLOCK_SPOTS, SERVER_HZ, trafficState, levelAt, dwellerPosAt, pathStep, V156, type Box, type Look, type Npc, faceFor } from '@db/shared';
 import { net } from './net';
 import { meterBox, pbr } from './pbr';
 import { BaseView, Station } from './baseView';
@@ -18,6 +21,7 @@ import { textTexture } from './Level';
 import { Html } from '@react-three/drei';
 import { Places, isPlaceBox } from './Places';
 import { Campfires } from './Campfire';
+import { chairsFrom } from './Chairs';
 import { Hills } from './Hills';
 import { Wasteland } from './Wasteland';
 import { Rustford } from './Rustford';
@@ -43,6 +47,8 @@ const lampMat = new THREE.MeshStandardMaterial({ color: '#fff0c8', emissive: '#f
 export type P = [number, number, number?, number?, number?];
 export function Inst({ name, list, shadow = true }: { name: string; list: P[]; shadow?: boolean }) {
   const [g, setG] = useState<THREE.Group | null>(null);
+  useEffect(() => markProps(name, list as any), [name, list]);
+  useEffect(() => chairsFrom(name, list), [name, list]);   // на стулья из моделей можно сесть
   useEffect(() => {
     let off = false;
     loadGLTF(`props/${name}.glb`).then(gl => {
@@ -98,7 +104,7 @@ function Props() {
       branches: scatter(40, 41, 4), bushes: scatter(40, 53, 4).map(([x, z, r, s]) => [x, z, r, (s ?? 1) * 1.4] as P),
       rims: scatter(8, 67, 3),
       tyres: scatter(14, 61, 3).map(([x, z, r]) => [x, z, r, 1.6, 0.48] as P),
-      barriers: [[511, 70, 0.1], [513.6, 69.4, -0.2], [506, 20, 0], [508.4, 20.4, 0.15], [508, -40, 0.05], [510.2, -40.3, -0.1], [497, -58.5, 0.2], [503.5, -58.2, -0.15]] as P[],
+      barriers: [[STATION.x - 8, STATION.z + 8, 0.1], [STATION.x - 5.4, STATION.z + 7.4, -0.2], [506, 20, 0], [508.4, 20.4, 0.15], [508, -40, 0.05], [510.2, -40.3, -0.1], [497, -58.5, 0.2], [503.5, -58.2, -0.15]] as P[],
       hydrants: [[432, 88.6, 0], [468, 101.4, Math.PI]] as P[],
       boxes: [[428, 91, 0.3], [496, 101, 2]] as P[],
     };
@@ -126,7 +132,6 @@ function Props() {
       <Inst name="worn_metal_rack" list={[[493.2, -78.2, Math.PI / 2, 1]]} />
       <Inst name="wooden_military_crate" list={[[493.4, -74.2, 1.6, 1], [493.4, -74.2, 1.5, 1, 0.46], [530, -128.5, 0, 1], [530, -127.4, 0.2, 1], [530, -128.3, 0.3, 1, 0.46], [474.4, -45.5, 1, 1], [486, 92.6, 0.3, 1]]} />
       <Inst name="barrel_03" list={[[493, -93.4, 0, 1], [507.3, -90, 1, 1], [514.6, -108.8, 0, 1], [468, -97, 2, 1], [470, -58, 0, 1.2], [467, 100.6, 0, 1.2], [497, 92, 0, 1.2], [502, -30, 0, 1.2]]} />
-      <Inst name="Barrel_01" list={[[493, -98.6, 0, 1], [507, -72.6, 0, 1], [532.6, -120, 0, 1], [468, -134, 0, 1]]} />
       <Inst name="wooden_picnic_table" list={[[502.4, -122, 0, 1], [503, -108, Math.PI, 1]]} />
       <Inst name="caged_hanging_light" list={[[500, -137, 0, 1, 3.3], [500, -143, 0, 1, 3.3]]} />
       <Inst name="Shelf_01" list={[[498, -145.6, 0, 1], [502, -145.6, 0, 1]]} />
@@ -143,14 +148,14 @@ export function Sign({ text, pos, rot = 0, w = 3.6, sub, color = '#e8b83a', bg =
 
 /** Стены поверхности: дома пригорода (крашеный бетон), салун (доски); прочее — по виду коробки */
 function SurfaceBoxes() {
-  const boxes = useMemo(() => WORLD.boxes.filter(b => b.x > 250 && b.x < 1900 && levelAt(b.x) !== 6 && levelAt(b.x) !== 7 && !isPlaceBox(b) && !isWildBox(b) && b.kind !== 'bound' && b.kind !== 'water' && b.kind !== 'build' && b.kind !== 'pump' && b.kind !== 'prop'), []);
+  const boxes = useMemo(() => WORLD.boxes.filter(b => b.x > 250 && b.x < 1900 && levelAt(b.x) !== 6 && levelAt(b.x) !== 7 && !isPlaceBox(b) && !isWildBox(b) && !inPost(b.x, b.z, 2) && b.kind !== 'bound' && b.kind !== 'water' && b.kind !== 'build' && b.kind !== 'pump' && b.kind !== 'prop'), []);
   return <>{boxes.map((b, i) => <SBox key={i} b={b} />)}</>;
 }
 const inSaloon = (b: Box) => b.x >= SALOON.x0 - 0.5 && b.x <= SALOON.x1 + 0.5 && b.z >= SALOON.z0 - 0.5 && b.z <= SALOON.z1 + 0.5;
-function houseOf(b: Box) { return HOUSES.findIndex(h => Math.abs(b.x - h.x) <= HOUSE_HALF + 0.5 && Math.abs(b.z - h.z) <= HOUSE_HALF + 0.5); }
+function houseOf(b: Box) { return HOUSES.findIndex(h => Math.abs(b.x - h.x) <= halfX(h) + 0.5 && Math.abs(b.z - h.z) <= halfZ(h) + 0.5); }
 
 function SBox({ b }: { b: Box }) {
-  const geo = useMemo(() => meterBox(b.w, b.h, b.d), [b]);
+  const geo = useMemo(() => meterBox(b.w, b.h - (b.y ?? 0), b.d), [b]);
   if (b.kind === 'rock') return isGateRock(b) ? null : <RockProp b={b} />;
   if (isPier(b)) return null;
   if (b.kind === 'bus') return <Bus b={b} />;
@@ -167,7 +172,7 @@ function SBox({ b }: { b: Box }) {
   if (b.kind === 'desk' && !inSaloon(b)) return null;                                     // столы в домах — модели в Props
   return (
     <group position={[b.x, 0, b.z]}>
-      <mesh geometry={geo} position-y={b.h / 2} material={mat} castShadow receiveShadow />
+      <mesh geometry={geo} position-y={(b.h + (b.y ?? 0)) / 2} material={mat} castShadow receiveShadow />
       {b.kind === 'bench' && <mesh position={[0, b.h + 0.02, 0]} material={M.plate()}><boxGeometry args={[b.w * 0.9, 0.04, b.d * 0.9]} /></mesh>}
       {b.kind === 'ruin' && houseOf(b) >= 0 && <mesh position-y={b.h + 0.06} material={M.concrete()}><boxGeometry args={[b.w + 0.05, 0.12, b.d + 0.05]} /></mesh>}
     </group>
@@ -239,11 +244,11 @@ function Board({ b }: { b: Box }) {
 }
 
 function Houses() {
-  return <>{HOUSES.map(h => {
-    const doorZ = h.door === 'n' ? h.z - HOUSE_HALF : h.z + HOUSE_HALF, out = h.door === 'n' ? -1 : 1;
+  return <><HouseDoors />{HOUSES.map(h => {
+    const doorZ = h.door === 'n' ? h.z - halfZ(h) : h.z + halfZ(h), out = h.door === 'n' ? -1 : 1;
     return (
       <group key={h.n}>
-        <mesh rotation-x={-Math.PI / 2} position={[h.x, 0.03, h.z]} receiveShadow material={M.planks()}><planeGeometry args={[HOUSE_HALF * 2, HOUSE_HALF * 2]} /></mesh>
+        <mesh rotation-x={-Math.PI / 2} position={[h.x, 0.03, h.z]} receiveShadow material={M.planks()}><planeGeometry args={[halfX(h) * 2, halfZ(h) * 2]} /></mesh>
         <Sign text={`№${h.n}`} pos={[h.x + 1.6, 2.5, doorZ + out * 0.25]} rot={out < 0 ? Math.PI : 0} w={0.9} color="#1b3a73" bg="#e8dcc0" />
       </group>
     );
@@ -293,22 +298,26 @@ function CaveMouth() {
   return (
     <group>
       <VaultGate />
-      <RoadSign />
+      <RoadSign n={0} /><RoadSign n={1} />
       <Billboard />
     </group>
   );
 }
-/** Указатель у обочины: щит на двух трубах. Надпись с двух сторон: идущему от пещеры посёлок слева, едущему из Брода — справа */
-function RoadSign() {
-  const maps = useMemo(() => [false, true].map(back => {
+/** Указатели у обочины: щит на двух трубах. Спереди — для идущих от Убежища 67 на север, сзади — для идущих обратно */
+const SIGN_TEXT: [string, number][][][] = [   // стрелка: 0 — вправо, π — влево, −π/2 — прямо
+  [[['СОЛНЕЧНЫЕ ХОЛМЫ · 750 м', -Math.PI / 2], ['заправка «АТОМ-ОЙЛ» · 350 м', -Math.PI / 2]], [['УБЕЖИЩЕ 67', Math.PI], ['ШОССЕ № 7 · юг', -Math.PI / 2]]],
+  [[['СОЛНЕЧНЫЕ ХОЛМЫ', Math.PI], ['РЖАВЫЙ БРОД · шоссе № 7', -Math.PI / 2]], [['СОЛНЕЧНЫЕ ХОЛМЫ', 0], ['УБЕЖИЩЕ 67 · 750 м', -Math.PI / 2]]],
+];
+function RoadSign({ n }: { n: number }) {
+  const maps = useMemo(() => SIGN_TEXT[n].map(([big, low]) => {
     const c = document.createElement('canvas'); c.width = 1024; c.height = 420; const g = c.getContext('2d')!; g.fillStyle = '#e2d6b4'; g.fillRect(0, 0, 1024, 420); g.strokeStyle = '#1b3a73'; g.lineWidth = 12; g.strokeRect(14, 14, 996, 392); g.fillStyle = '#1b3a73'; g.textBaseline = 'middle';
     const arrow = (x: number, y: number, a: number) => { g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.moveTo(58, 0); g.lineTo(6, -44); g.lineTo(6, -15); g.lineTo(-52, -15); g.lineTo(-52, 15); g.lineTo(6, 15); g.lineTo(6, 44); g.closePath(); g.fill(); g.restore(); };
-    const font = (px: number) => { g.font = `700 ${px}px Oswald, Bahnschrift, Arial Narrow, sans-serif`; };
-    font(84); g.fillText('СОЛНЕЧНЫЕ ХОЛМЫ', back ? 52 : 178, 122, 780); arrow(back ? 918 : 100, 120, back ? 0 : Math.PI); g.fillRect(40, 208, 944, 6);
-    font(64); g.fillText(back ? 'УБЕЖИЩЕ 67 · 100 м' : 'РЖАВЫЙ БРОД · шоссе № 7', back ? 52 : 178, 306, 780); arrow(back ? 918 : 100, 304, -Math.PI / 2);
+    const row = ([t, a]: [string, number], y: number, px: number) => { g.font = `700 ${px}px Oswald, Bahnschrift, Arial Narrow, sans-serif`; const right = a === 0; g.fillText(t, right ? 52 : 178, y, 780); arrow(right ? 918 : 100, y - 2, a); };
+    row(big, 122, 84); g.fillRect(40, 208, 944, 6); row(low, 306, 64);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
-  }), []);
-  return <group position={[523, terrainAt(523, 127), 127]} rotation-y={-0.25}>
+  }), [n]);
+  const [x, z, ry] = ROAD_SIGNS[n];
+  return <group position={[x, terrainAt(x, z), z]} rotation-y={ry}>
     {[-1.3, 1.3].map(x => <mesh key={x} position={[x, 1.4, 0]} material={M.rust()} castShadow><cylinderGeometry args={[0.06, 0.06, 2.9, 10]} /></mesh>)}
     <mesh position={[0, 2.35, 0]} material={M.rust()} castShadow><boxGeometry args={[3.5, 1.46, 0.14]} /></mesh>
     {maps.map((map, i) => <mesh key={i} position={[0, 2.35, i ? -0.08 : 0.08]} rotation-y={i ? Math.PI : 0}><planeGeometry args={[3.4, 1.39]} /><meshStandardMaterial map={map} roughness={0.8} /></mesh>)}
@@ -326,8 +335,7 @@ function Billboard() {
 
 // ——— NPC главы 2 и событие пустоши ———
 export const npcLook = (n: Npc): Look => ({ sex: n.look?.sex ?? 'm', skin: SKIN_TONES[n.look?.skin ?? 1], hair: n.look?.hair ?? '', hairColor: n.look?.hairColor ?? '#2a2a2a', beard: !!n.look?.beard,
-  suit: n.look?.suit ?? '#5a4a32', trim: n.look?.trim ?? '#8a6a3a', num: '', height: n.look?.height ?? 1, build: n.look?.build ?? 0.5, dirt: n.look?.dirt ?? 0.4, mood: n.look?.mood });
-const DLG_OF: Record<string, string> = { guard_l: 'gate', guard_r: 'gate' };
+  suit: n.look?.suit ?? '#5a4a32', trim: n.look?.trim ?? '#8a6a3a', num: '', height: n.look?.height ?? 1, build: n.look?.build ?? 0.5, dirt: n.look?.dirt ?? 0.4, mood: n.look?.mood, ...faceFor(n.id, n.look?.sex), ...(n.look?.face && { face: n.look.face }), ...(n.look?.mark && { mark: n.look.mark }) });
 function SurfaceNpcs() {
   const [, force] = useState(0), v = useRef(0);
   useFrame(() => { if (net.questVersion !== v.current) { v.current = net.questVersion; force(n => n + 1); } });
@@ -338,6 +346,8 @@ function SurfaceNpcs() {
 }
 const POWER_EXTRA = { bracelet: false, weapon: 'rifle', power: 'molot' as const }, NPC_EXTRA = { bracelet: false, weapon: false }, GUARD_EXTRA = { bracelet: false, weapon: true };
 /** Житель: идёт к точке своего распорядка (dwellerPosAt). В Убежище 156 — через дверные проёмы (pathStep), а на другой ярус — сразу (лестницы — переходы) */
+/** Таз сидящего над подушкой, м */
+export const SIT_UP = 0.1; const sitAt = new THREE.Vector3();
 export function SNpc({ n }: { n: Npc }) {
   const look = useMemo(() => npcLook(n), [n]);
   const ch = useCharacter(look, 'idle', n.id.startsWith('guard') || n.id === 'sheriff' || n.id === 'laptev' || n.id === 'h_guard' ? GUARD_EXTRA : n.power ? POWER_EXTRA : NPC_EXTRA);
@@ -367,7 +377,8 @@ export function SNpc({ n }: { n: Npc }) {
     const talk = !!net.dlg.node && net.dlg.npc === (DLG_OF[n.id] ?? n.id);
     const clip = c.mood === 'scared' ? 'crouch' : c.mood === 'hands' || c.mood === 'cheer' ? 'idle' : c.mood === 'alert' ? 'aim' : moving ? 'walk' : talk && !n.idle ? 'talk' : n.id.startsWith('guard') || n.id === 'h_guard' ? 'pistolIdle' : n.idle ?? 'idle'; if (ch.anim !== clip) ch.play(clip, { fade: 0.3 });
     moveLips(ch.face, n.name); ch.look(eyesOfNear(cur.current.x, cur.current.z));
-    ch.update(dt); ch.root.rotation.y = cur.current.yaw; if (arms && c.mood && c.mood !== 'bump' && c.mood !== 'alert' && !(c.mood === 'greet' && (n.idle || talk)) && near.current) arms.folk(c.mood, performance.now() / 1000, c.w);
+    ch.update(dt); ch.root.rotation.y = cur.current.yaw; if (n.sit) { const pv = ch.root.getObjectByName('pelvis'); ch.root.position.set(0, 0, 0); if (pv && !moving) { gRef.current.updateMatrixWorld(true); gRef.current.worldToLocal(pv.getWorldPosition(sitAt)); ch.root.position.set(-sitAt.x, n.sit + SIT_UP - sitAt.y, -sitAt.z); } }
+    if (arms && c.mood && c.mood !== 'bump' && c.mood !== 'alert' && !(c.mood === 'greet' && (n.idle || talk)) && near.current) arms.folk(c.mood, performance.now() / 1000, c.w);
     const nn = Math.hypot(net.me.x - cur.current.x, net.me.z - cur.current.z) < 9; if (nn !== near.current) { near.current = nn; setShow(nn); }
   });
   return (
@@ -510,7 +521,6 @@ function OldWorldRoutine() {
   const tvMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#111618', emissive: '#68b8ff', emissiveIntensity: 0 }), []);
   const nightLampMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#fff0c8', emissive: '#ffcf7a', emissiveIntensity: 0 }), []);
   const flickLampMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#fff0c8', emissive: '#ffcf7a', emissiveIntensity: 0 }), []);
-  const garageRef = useRef<THREE.Mesh>(null!);
   const sprayRef = useRef<THREE.Group>(null!);
   const clockFace = useMemo(() => {
     const c = document.createElement('canvas'); c.width = 128; c.height = 128; const g = c.getContext('2d')!;
@@ -543,11 +553,6 @@ function OldWorldRoutine() {
     // ночные уличные фонари (3 из 8, один мигает)
     nightLampMat.emissiveIntensity = rt.lamps ? 2.2 : 0;
     flickLampMat.emissiveIntensity = rt.lamps ? (Math.sin(t * 19) * Math.sin(t * 7.3) > -0.35 ? 2.0 : 0.15) : 0;
-    // ворота гаража дома №14
-    if (garageRef.current) {
-      const open = rt.garage ? (Math.sin(t * 0.45) * 0.5 + 0.5) : 0;
-      garageRef.current.position.y = 1.2 + open * 1.65;
-    }
     // разбрызгиватели на газонах (06:00)
     if (sprayRef.current) {
       sprayRef.current.visible = rt.sprinklers;
@@ -596,15 +601,8 @@ function OldWorldRoutine() {
           <meshStandardMaterial map={clockFace} roughness={0.6} />
         </mesh>
       ))}
-      {/* ворота гаража дома №14 (поднимаются в 07:00 и 19:00) */}
-      <mesh ref={garageRef} position={[454.8, 1.2, 85.2]} material={M.shutter('#a9bccb')} castShadow>
-        <boxGeometry args={[2.6, 2.2, 0.14]} />
-      </mesh>
       {/* вечерний телевизор в доме №12 (светится в 18:00) */}
-      <group position={[430, 0.85, 76.5]}>
-        <mesh material={M.planks()} castShadow><boxGeometry args={[0.9, 0.65, 0.55]} /></mesh>
-        <mesh position={[0, 0.04, 0.285]} material={tvMat}><planeGeometry args={[0.62, 0.44]} /></mesh>
-      </group>
+      <mesh position={[425.87, 0.91, 80.67]} material={tvMat}><planeGeometry args={[0.52, 0.38]} /></mesh>
       {/* ночные фонари Солнечных Холмов (3 из 8, один мигает) */}
       <mesh position={[425, 3.9, 90.5]} material={nightLampMat}><sphereGeometry args={[0.2, 8, 6]} /></mesh>
       <mesh position={[455, 3.9, 90.5]} material={flickLampMat}><sphereGeometry args={[0.2, 8, 6]} /></mesh>

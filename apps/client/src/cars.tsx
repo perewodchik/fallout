@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { CARS, CAR_ENTER, CAR_FIX, PS, RAMPS, carLocal, carSpeed, groundAt, levelAt, roughAt, terrainAt, type CarType } from '@db/shared';
+import { garageShut, CARS, CAR_ENTER, CAR_FIX, PS, RAMPS, carLocal, carSpeed, groundAt, levelAt, roughAt, terrainAt, type CarType } from '@db/shared';
 import { carModel } from './carModels';
 import { look, kb } from './input';
 import { net, type CarView } from './net';
@@ -11,10 +11,11 @@ import { useUI } from './store';
 import { loopSound, sfx, type Loop, type Sfx } from './sfx';
 import { at } from './Soundscape';
 import { pbr } from './pbr';
+import { textTexture } from './Level';
 
 // ——— краска: два цвета, ржавчина пятнами, пыль снизу, копоть от повреждений ———
 const PAINT: Record<CarType, { a: string; b: string; split: number; rust: number; metal: number }> = {
-  farmer: { a: '#3f8f86', b: '#e6dcc0', split: 1.3, rust: 0.5, metal: 0.25 }, kometa: { a: '#b8322c', b: '#efe3cc', split: -0.63, rust: 0.34, metal: 0.45 }, sand: { a: '#d08a24', b: '#3a3732', split: 5, rust: 0.6, metal: 0.2 },
+  farmer: { a: '#3f8f86', b: '#e6dcc0', split: 1.3, rust: 0.5, metal: 0.25 }, kometa: { a: '#b8322c', b: '#efe3cc', split: -0.63, rust: 0.34, metal: 0.45 }, sand: { a: '#d08a24', b: '#3a3732', split: 5, rust: 0.6, metal: 0.2 }, bus: { a: '#3d7486', b: '#dfcfa8', split: 1.06, rust: 0.82, metal: 0.2 },
 };
 function paintMat(t: CarType) {
   const P = PAINT[t], u = { uA: { value: new THREE.Color(P.a) }, uB: { value: new THREE.Color(P.b) }, uSplit: { value: P.split }, uRust: { value: P.rust }, uHurt: { value: 0 } };
@@ -127,7 +128,7 @@ const DOORS: Partial<Record<CarType, [number, number, number, number, number]>> 
 export function nearCar(): CarView | null {
   if (net.vitals.state !== PS.Ok || net.vitals.carrying || net.seatOf(net.id)) return null; let best: CarView | null = null, bd = CAR_ENTER;
   for (const c of net.cars.values()) {
-    if (c.view.fire || !c.view.seats.includes(0)) continue; const d = CARS[c.type], [a, b] = carLocal(c.view, net.me.x, net.me.z), g = Math.hypot(Math.max(0, Math.abs(a) - d.hw), Math.max(0, Math.abs(b) - d.hl));
+    if (c.view.fire || !c.view.seats.includes(0) || garageShut(c.view, net.me)) continue; const d = CARS[c.type], [a, b] = carLocal(c.view, net.me.x, net.me.z), g = Math.hypot(Math.max(0, Math.abs(a) - d.hw), Math.max(0, Math.abs(b) - d.hl));
     if (g < bd) { bd = g; best = c; }
   }
   return best;
@@ -167,7 +168,9 @@ function Puffs() {
 }
 const DUST: [number, number, number] = [0.6, 0.45, 0.28];
 
-const GEARS: Record<CarType, number> = { farmer: 3, kometa: 4, sand: 4 };
+/** Табличка маршрута над лобовым стеклом автобуса */
+function Route() { const m = useMemo(() => new THREE.MeshBasicMaterial({ map: textTexture(['7  СОЛНЕЧНЫЕ ХОЛМЫ'], 1024, 150, { font: '700 100px Oswald, Bahnschrift, Arial Narrow, sans-serif', color: '#e8d9a8', bg: '#1c1b18' }), color: '#cfc6ae' }), []); return <mesh position={[0, 2.37, -3.675]} rotation-y={Math.PI} material={m}><planeGeometry args={[1.62, 0.24]} /></mesh>; }
+const GEARS: Record<CarType, number> = { farmer: 3, kometa: 4, sand: 4, bus: 4 };
 function Car({ id, type }: { id: number; type: CarType }) {
   const M = useMemo(() => carModel(type), [type]), paint = useMemo(() => paintMat(type), [type]), head = useMemo(() => MAT.head.clone(), []), tail = useMemo(() => MAT.tail.clone(), []);
   const root = useRef<THREE.Group>(null!), body = useRef<THREE.Group>(null!), helm = useRef<THREE.Group>(null!), wh = useRef<(THREE.Group | null)[]>([]), doors = useRef<(THREE.Group | null)[]>([]), holes = useRef<(THREE.Mesh | null)[]>([]), acc = useRef(0), rpm = useRef(0), snd = useRef<Record<string, Loop | null>>({});
@@ -193,7 +196,7 @@ function Car({ id, type }: { id: number; type: CarType }) {
     const g = v / d.vmax * GEARS[type], want = on ? 0.62 + (v < 0.5 ? (f.gas ? 0.5 : 0) : (g - Math.floor(Math.min(g, GEARS[type] - 1))) * 0.75 + 0.18) + (f.boost ? 0.3 : 0) : 0; rpm.current += (want - rpm.current) * (1 - Math.exp(-dt * (on ? 7 : 2.5)));
     const dx = p.x - net.me.x, dz = p.z - net.me.z, dist = Math.hypot(dx, dz), inside = net.seatOf(net.id)?.[0].id === id, vol = inside ? 1 : 1 / (1 + dist / 7), pan = dist > 1.5 ? (dx * Math.cos(look.yaw) - dz * Math.sin(look.yaw)) / dist * 0.8 : 0, S = snd.current;
     const loop = (n: Sfx, a: number, r = 1) => { if (a < 0.012 || dist > 90) { if (S[n]) { S[n]!.stop(); S[n] = null; } return; } S[n] ??= loopSound(n); S[n]?.set(a * vol, r, pan, inside ? 20000 : Math.max(700, 9000 - dist * 160)); };
-    loop(`car_${type}`, rpm.current > 0.15 ? (f.gas ? 0.5 : 0.3) * Math.min(1, rpm.current * 1.4) : 0, Math.max(0.35, rpm.current)); if (type === 'kometa') loop('car_hum', rpm.current * 0.16, 0.6 + rpm.current * 0.6);
+    loop(`car_${type === 'bus' ? 'farmer' : type}`, rpm.current > 0.15 ? (f.gas ? 0.5 : 0.3) * Math.min(1, rpm.current * 1.4) : 0, Math.max(0.35, rpm.current) * (type === 'bus' ? 0.72 : 1)); if (type === 'kometa') loop('car_hum', rpm.current * 0.16, 0.6 + rpm.current * 0.6);
     loop('car_gravel', f.ground ? Math.min(0.3, v * 0.014) : 0, 0.75 + v * 0.015); loop('car_skid', f.ground ? Math.min(0.4, Math.max(0, slip - 1.2) * 0.09) : 0, 0.9 + slip * 0.02);
   });
   const big = M.wheels[2], D = DOORS[type];
@@ -206,6 +209,7 @@ function Car({ id, type }: { id: number; type: CarType }) {
           <mesh ref={m => { holes.current[i] = m; }} geometry={hole} material={MAT.dark} visible={false} />
           <group ref={g => { doors.current[i] = g; }} position={[s * D[0], 0, D[1]]} visible={false}><group position={[-s * D[0], 0, -D[1]]}><mesh geometry={skin} material={paint} castShadow /><mesh geometry={trim} material={MAT.seat} />
             <mesh material={MAT.chrome} position={[s * (D[0] + 0.035), D[4] - 0.14, D[2] - 0.12]}><boxGeometry args={[0.03, 0.03, 0.15]} /></mesh></group></group></group>)}
+        {type === 'bus' && <Route />}
         <group position={[M.helm[0], M.helm[1], -M.helm[2]]} rotation-x={-M.helm[3]}>
           <group ref={helm}><mesh material={MAT.dark} castShadow><torusGeometry args={[0.17, 0.014, 8, 28]} /></mesh>{[0, 1, 2].map(i => <mesh key={i} material={MAT.chrome} rotation-z={i * 2.094 + 0.52}><boxGeometry args={[0.32, 0.014, 0.01]} /></mesh>)}</group>
           <mesh material={MAT.dark} position={[0, 0, -0.16]} rotation-x={Math.PI / 2}><cylinderGeometry args={[0.02, 0.025, 0.32, 10]} /></mesh>
@@ -242,7 +246,7 @@ export function Cars() {
     if (f.k !== 'car') return; const c = net.cars.get(f.id); if (!c) return; const { x, z } = c.view, mine = net.seatOf(net.id)?.[0].id === f.id, v = f.v ?? 0, s = (n: Sfx, vol = 1) => mine ? sfx(n, 0, 0, vol) : at(n, x, z, vol);
     if (f.what === 'in') s('doorSlam', 0.6);
     if (f.what === 'out') s('close', 0.9);
-    if (f.what === 'horn') s(`horn_${c.type}`, 0.75);
+    if (f.what === 'horn') s(`horn_${c.type === 'bus' ? 'farmer' : c.type}`, 0.75);
     if (f.what === 'fix') { s('metalHit', 0.8); setTimeout(() => s('clank', 0.5), 250); }
     if (f.what === 'crash') { s('metalHit', Math.min(1.3, 0.4 + v / 14)); s('clank', Math.min(1.2, v / 14)); }
     if (f.what === 'land') s('clank', 0.5);

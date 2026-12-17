@@ -12,6 +12,7 @@ import type { WastePlace } from '../places.ts';
 import type { Shop } from '../economy.ts';
 import type { FlagValue, WorldFlags } from './flags.ts';
 import { VOICE_TAPES, tapeDisplayText } from './tapes.ts';
+import { POST, POST_PROPS } from './post3.ts';
 
 const SURF_ST = [S.light, S.raiders, S.ford, S.gate, S.ask, S.hub];
 const B = (x: number, z: number, w: number, d: number, kind: BoxKind, h = 3): Box => ({ x, z, w, d, h, kind });
@@ -26,7 +27,7 @@ const L = (sex: 'm' | 'f', skin: number, hair: string, hairColor: string, suit: 
 // — Отшельник Пахом (chapter2.ts): (418, 140)
 // — Солнечные Холмы: x=430..490, z=75..115
 // — Шоссе № 7: x≈512..516, z=130..172
-// — Атом-Ойл: x=519..524, z=58..71
+// — Атом-Ойл: см. STATION в anchors.ts
 // — Тихая Гавань: (681, 140, r=26) → x=655..707
 // Сектор (576, 134, r=36) [x=540..612, z=98..170] ПОЛНОСТЬЮ СВОБОДЕН.
 
@@ -50,17 +51,17 @@ export const ELEVATOR = {
   z0: 312,
   z1: 376,
   /** Ворота КПП «Ворота» (выход на запад, к шоссе № 7) */
-  gate: [744, 340] as [number, number],
-  /** Фотобудка моментального фото у КПП */
-  photobooth: [748, 334] as [number, number],
+  gate: [POST.gate.x, POST.gate.z] as [number, number],
+  /** Фотобудка моментального фото: снаружи, перед воротами */
+  photobooth: [738.4, 332.2] as [number, number],
   /** Рынок «Две цены» и доска курса облигаций */
-  market: [758, 323] as [number, number],
+  market: [756, 320] as [number, number],
   /** Лагерь беженцев в нижнем городе */
-  refugeeCamp: [754, 362] as [number, number],
+  refugeeCamp: [752, 357] as [number, number],
   /** Мачта громкоговорителя Союза */
-  loudspeaker: [774, 343] as [number, number],
-  /** Зерновой ковшовый лифт у башни 5 */
-  grainLift: [786, 345] as [number, number],
+  loudspeaker: [780, 343] as [number, number],
+  /** Зерновой ковшовый лифт на грузовом дворе у башни 5 */
+  grainLift: [780, 361] as [number, number],
   /** Бронедрезина Союза на ж/д ветке вдоль южной стороны поста */
   drezina: [788, 369] as [number, number],
   /** Рельсовая ветка (от ж/д моста на юг-восток мимо Элеватора) */
@@ -132,29 +133,8 @@ export const UNION_HUTS: UnionHut[] = [
 
 /** Столкновения и основные пропы Поста «Элеватор» (все BoxKind валидны в world.ts) */
 export const UNION_PROPS: Box[] = [
-  // Шесть силосных башен (квадратные ядра столкновений под 3D-цилиндрами)
-  ...ELEVATOR.silos.map(s => B(s.x, s.z, s.r * 1.65, s.r * 1.65, 'tower', s.h)),
-  // КПП «Ворота» и фотобудка
-  B(745.5, 336.5, 4.4, 3.4, 'prop', 3.0),
-  B(748, 334, 1.4, 2.1, 'prop', 2.4),
-  B(743.2, 344.2, 1.6, 4.2, 'fence', 1.2),
-  // Рынок «Две цены»
-  B(754, 321, 3.4, 1.2, 'stall', 1.1),
-  B(761, 321, 3.4, 1.2, 'stall', 1.1),
-  B(757.5, 325.2, 2.4, 0.4, 'prop', 2.2),
-  // Двор: предметы рисует клиент (UnionYard.tsx), здесь только столкновения
-  B(754.6, 324.9, 2.2, 0.6, 'prop', 2.3), B(745.4, 339.1, 1.9, 0.8, 'prop', 0.8), B(751.6, 343.6, 0.3, 2.6, 'prop', 2.5), B(794, 338.6, 2.7, 1, 'prop', 1.5), B(788.4, 343.4, 1.5, 1.1, 'prop', 0.9), B(772.2, 347.9, 1.3, 1.3, 'prop', 1.3), B(768.6, 347.4, 2, 0.7, 'prop', 0.8),
-  B(800, 356.4, 0.6, 0.5, 'prop', 1.2), B(793.4, 356.8, 1.7, 0.4, 'prop', 2), B(800.8, 338.7, 0.8, 0.7, 'prop', 1), B(771.6, 338.9, 1.5, 0.7, 'prop', 0.8), B(769.4, 336.9, 1, 0.5, 'prop', 0.6), B(804.4, 354.1, 0.6, 0.6, 'prop', 0.9), B(789.6, 338.7, 1.5, 0.7, 'prop', 0.8), B(795.8, 356.9, 0.9, 0.5, 'prop', 1.2), B(1357.6, 78.5, 0.6, 2.2, 'prop', 2.3),
-  // Лагерь беженцев
-  B(749, 360, 3.6, 2.8, 'tent', 2.2),
-  B(757, 365, 3.6, 2.8, 'tent', 2.2),
-  B(749, 368, 3.6, 2.8, 'tent', 2.2),
-  B(754, 359, 1.2, 1.2, 'crate', 1.0),
-  // Площадь, хранилище и столы у подножия башен
-  B(792, 343, 2.8, 1.4, 'prop', 1.0),           // стол переговоров / избиркома
-  B(774, 343, 0.8, 0.8, 'prop', 7.5),         // мачта громкоговорителя
-  // Бронедрезина Союза на ж/д ветке
-  B(788, 369, 8.2, 2.8, 'wagon', 3.2),
+  ...POST_PROPS,
+  B(1357.6, 78.5, 0.6, 2.2, 'prop', 2.3),                                     // менялы Горы Мусора
   // Сруб Гречко и сарай у Сухого Ключа
   B(GRECHKO_HOMESTEAD.x + 5.2, GRECHKO_HOMESTEAD.z + 2.4, 2.4, 2.2, 'crate', 1.6),
 ];
@@ -162,8 +142,9 @@ export const UNION_PROPS: Box[] = [
 export const UNION_GUARDS = {
   id: 'elevator_guard',
   type: 'militia',
-  at: [[746, 341.5], [768, 338], [782, 343], [794, 338]] as [number, number][],
+  at: [[740.4, 343.6], [745.6, 344.6], [767.4, 341], [783, 341.2], [803.6, 341], [766.6, 326.6], [776, 362.4]] as [number, number][],
   respawn: 480,
+  town: 'elevator' as const,
 };
 
 // ============================================================================
@@ -207,10 +188,10 @@ export interface UnionLaw {
 }
 
 export const UNION_LAWS: UnionLaw[] = [
-  { id: 'holster', title: 'Оружие в кобуре', desc: 'В башнях и на Проспекте Хартии оружие убирают (X). Первое нарушение — предупреждение, второе — розыск и конфискация.' },
-  { id: 'curfew', title: 'Комендантский час 22:00–06:00', desc: 'Ночью на галереях патрули. Без ночного пропуска или статуса гражданина — задержание.' },
+  { id: 'holster', title: 'Оружие в кобуре', desc: 'В башнях и на Проспекте Хартии оружие убирают (X). Забудете — патруль напомнит, а потом уберёт сам.' },
+  { id: 'curfew', title: 'Комендантский час 22:00–06:00', desc: 'Ночью на галереях патрули. Без дела не ходят и не шумят.' },
   { id: 'bonds_only', title: 'Облигации в башнях', desc: 'Внутри башен расплата только облигациями Союза. Крышки принимают только на рынке «Две цены» внизу.' },
-  { id: 'surrender', title: 'Явка вместо штрафа', desc: 'Розыск на Элеваторе не откупается крышками: нужна явка патрулю (отсидеть ускоренную минуту) или поручительство гражданина.' },
+  { id: 'surrender', title: 'Явка вместо штрафа', desc: 'За кражу и стрельбу объявят розыск. Крышками не откупиться: нужна явка дежурному (отсидеть ускоренную минуту) или поручительство гражданина.' },
 ];
 
 export function isUnionCurfew(worldTime: number): boolean {
@@ -337,7 +318,7 @@ export interface UnionShop extends Shop {
 export const UNION_SHOPS: Record<string, UnionShop> = {
   union_market: {
     id: 'union_market',
-    name: 'Рынок «Две цены»',
+    name: 'Торговка Дуся',
     title: 'РЫНОК «ДВЕ ЦЕНЫ» · НИЖНИЙ ГОРОД',
     caps: 450,
     currency: 'both',
@@ -345,9 +326,19 @@ export const UNION_SHOPS: Record<string, UnionShop> = {
     buys: ['aid', 'junk', 'part', 'ammo'],
     bonus: { aid: 1.2 },
   },
+  union_tools: {
+    id: 'union_tools',
+    name: 'Скобяной ряд Сени',
+    title: 'СКОБЯНОЙ РЯД · КРЫШКИ И ОБЛИГАЦИИ',
+    caps: 320,
+    currency: 'both',
+    stock: { steel: 16, screw: 24, spring: 10, wood: 20, glue: 6, copper: 8, concrete: 12 },
+    buys: ['part', 'junk', 'weapon'],
+    bonus: { part: 1.15 },
+  },
   union_quartermaster: {
     id: 'union_quartermaster',
-    name: 'Интендант башни 1',
+    name: 'Каптенармус Зосим',
     title: 'ИНТЕНДАНТ СЮО · ТОЛЬКО ОБЛИГАЦИИ',
     caps: 650,
     currency: 'union_bond',
@@ -357,7 +348,7 @@ export const UNION_SHOPS: Record<string, UnionShop> = {
   },
   union_apothecary: {
     id: 'union_apothecary',
-    name: 'Лазарет башни 5',
+    name: 'Фельдшер Ася',
     title: 'БОЛЬНИЦА СОЮЗА · ТОЛЬКО ОБЛИГАЦИИ',
     caps: 400,
     currency: 'union_bond',
@@ -383,7 +374,7 @@ export interface UnionDweller {
   talk?: boolean;
   shop?: string;
   at?: [number, number];
-  pockets?: Record<string, number>;
+  pockets?: Record<string, number>; back?: number;
   show?: string;
   gone?: string;
 }
@@ -391,37 +382,37 @@ export interface UnionDweller {
 export const UNION_DWELLERS: UnionDweller[] = [
   {
     id: 'bravina', name: 'Комиссар Лидия Бравина', title: 'Комиссар Поста «Элеватор» (башня 3)',
-    x: 798, z: 339.2, yaw: 0, tower: 3, talk: true,
+    x: 798, z: 330.2, yaw: 0, tower: 3, talk: true,
     pockets: { union_pass_night: 1, union_bond: 45 },
     look: L('f', 1, 'Hair_BuzzedFemale', '#8b8378', '#5b6166', '#d8b43c', { mood: 'calm', height: 0.99, build: 0.45, dirt: 0.15 }),
   },
   {
     id: 'gumenyuk', name: 'Капитан Тарас Гуменюк', title: 'Командир гарнизона (башня 1)',
-    x: 774, z: 339.2, yaw: 0, tower: 1, talk: true,
+    x: 774, z: 330.4, yaw: 0, tower: 1, talk: true,
     pockets: { union_pass_officer: 1, union_bond: 30, ammo44: 12 },
     look: L('m', 2, 'Hair_Buzzed', '#5a4e44', '#635c46', '#c9a227', { mood: 'stern', beard: true, height: 1.04, build: 0.85, dirt: 0.35 }),
   },
   {
     id: 'polyn', name: 'Полынь, Степная ходок', title: 'Разведчица Союза (вышка башни 6)',
-    x: 802.5, z: 356.5, yaw: -Math.PI * 0.75, tower: 6, talk: true,
+    x: 805.6, z: 352, yaw: -Math.PI * 0.6, tower: 6, talk: true,
     pockets: { ammo308: 10, water: 2, union_bond: 20 },
     look: L('f', 2, 'Hair_Long', '#3a2c1e', '#5a4630', '#a69668', { mood: 'stern', height: 1.03, build: 0.45, dirt: 0.65 }),
   },
   {
     id: 'shpak', name: 'Казначей Эммануил Шпак', title: 'Глава казначейства (башня 2)',
-    x: 787.9, z: 340, yaw: 0, tower: 2, talk: true,
+    x: 785, z: 333.8, yaw: 0, tower: 2, talk: true,
     pockets: { shpak_abacus_code: 1, union_bond: 80 },
     look: L('m', 0, '', '#b8b0a0', '#3f474f', '#d8b43c', { mood: 'calm', height: 0.93, build: 0.35, dirt: 0.1 }),
   },
   {
     id: 'zinaida', name: 'Зинаида «Плакат»', title: 'Художница-агитатор (башня 4)',
-    x: 769.5, z: 356.1, yaw: Math.PI * 0.3, tower: 4, talk: true,
+    x: 772.4, z: 354.6, yaw: Math.PI, tower: 4, talk: true,
     pockets: { cloth: 2, glue: 1, union_bond: 25 },
     look: L('f', 1, 'Hair_Long', '#7a3320', '#4d6558', '#e2b548', { mood: 'smile', height: 0.96, build: 0.45, dirt: 0.5 }),
   },
   {
     id: 'efim_arch', name: 'Архивариус Ефим Летописец', title: 'Хранитель архива Хартии (башня 6)',
-    x: 798, z: 357.2, yaw: 0, tower: 6, talk: true,
+    x: 798, z: 354.8, yaw: Math.PI, tower: 6, talk: true,
     pockets: { commissar_stamp: 1, union_bond: 15 },
     look: L('m', 0, 'Hair_Long', '#e6e2d8', '#685e4c', '#e6e2d8', { mood: 'calm', beard: true, height: 0.94, build: 0.25, dirt: 0.15 }),
   },
@@ -440,40 +431,62 @@ export const UNION_DWELLERS: UnionDweller[] = [
   },
   {
     id: 'u_sergeant', name: 'Сержант Груша', title: 'Старшая смены на воротах',
-    x: 747.6, z: 339.4, yaw: -Math.PI / 2, talk: true, pockets: { union_bond: 12, ammo308: 5 },
+    x: 735, z: 336.4, yaw: -Math.PI / 2, talk: true, pockets: { union_bond: 12, ammo308: 5 },
     look: L('f', 2, 'Hair_Long', '#3a2a20', '#635c46', '#c9a227', { mood: 'stern', height: 1.0, build: 0.6, dirt: 0.3 }),
   },
   {
-    id: 'u_cashier', name: 'Кассирша Нюра', title: 'Обменник на рынке «Две цены»',
-    x: 754.6, z: 323.9, yaw: 0, talk: true, pockets: { union_bond: 20, caps: 15 },
+    id: 'u_cashier', name: 'Кассирша Нюра', title: 'Обменная касса у рынка',
+    x: 760.4, z: 329.9, yaw: 0, talk: true,   // за сплошной стойкой: в карман к ней не залезть
     look: L('f', 0, 'Hair_Long', '#a08a70', '#4d6558', '#e2b548', { mood: 'smile', height: 0.94, build: 0.5, dirt: 0.15 }),
   },
   {
-    id: 'u_fedor', name: 'Повар казармы Фёдор', title: 'Полевая кухня гарнизона',
-    x: 770.4, z: 346.4, yaw: -Math.PI * 0.6, talk: true, pockets: { stew: 2 },
+    id: 'u_fedor', name: 'Повар казармы Фёдор', title: 'Столовая Поста',
+    x: 761, z: 353, yaw: Math.PI, talk: true, pockets: { stew: 2 }, back: 0.6,
     look: L('m', 1, '', '#5a4e44', '#e4dec8', '#c9a227', { mood: 'smile', beard: true, height: 0.97, build: 0.95, dirt: 0.35 }),
   },
   {
     id: 'u_ignat', name: 'Старейшина лагеря Игнат', title: 'Лагерь беженцев у стены',
-    x: 756, z: 361.6, yaw: Math.PI * 0.9, talk: true, pockets: { cloth: 1 },
+    x: 754.4, z: 356.6, yaw: -Math.PI / 2, talk: true, pockets: { cloth: 1 },
     look: L('m', 2, 'Hair_Long', '#d8d2c4', '#5d5648', '#8a7e5c', { mood: 'worried', beard: true, height: 0.95, build: 0.25, dirt: 0.75 }),
   },
+  // продавцы и служащие: у каждого своё место за прилавком или стойкой
+  { id: 'u_dusya', name: 'Торговка Дуся', title: 'Прилавок с припасами', x: 753.5, z: 315.4, yaw: 0, shop: 'union_market', at: [753.5, 318.4], pockets: { caps: 14 },
+    look: L('f', 1, 'Hair_Long', '#a8502a', '#8a3a3a', '#e8d7b0', { mood: 'smile', height: 0.95, build: 0.85, dirt: 0.3 }) },
+  { id: 'u_senya', name: 'Скобарь Сеня', title: 'Скобяной ряд', x: 758.5, z: 315.4, yaw: 0, shop: 'union_tools', at: [758.5, 318.4], pockets: { screw: 4, caps: 8 },
+    look: L('m', 3, 'Hair_Buzzed', '#2a2018', '#5a4a3a', '#c9a227', { mood: 'calm', beard: true, height: 1.02, build: 0.8, dirt: 0.6 }) },
+  { id: 'u_zhorik', name: 'Жорик Сарафан', title: 'Сплетник базара', x: 763.5, z: 324.8, yaw: Math.PI, talk: true, pockets: { caps: 22 },
+    look: L('m', 1, 'Hair_SimpleParted', '#7a5a30', '#6a2f4a', '#e2b548', { mood: 'smile', height: 0.96, build: 0.3, dirt: 0.3 }) },
+  { id: 'u_kapten', name: 'Каптенармус Зосим', title: 'Склад казармы (башня 1)', x: 778.3, z: 335.2, yaw: -Math.PI / 2, shop: 'union_quartermaster', at: [775.9, 335.2], pockets: { ammo308: 6 }, back: 0.45,
+    look: L('m', 2, '', '#5a4e44', '#635c46', '#c9a227', { mood: 'stern', height: 0.95, build: 0.75, dirt: 0.25 }) },
+  { id: 'u_lekar', name: 'Фельдшер Ася', title: 'Лазарет (башня 5)', x: 786, z: 355.4, yaw: Math.PI, shop: 'union_apothecary', at: [786, 352.9], pockets: { bandage: 1 },
+    look: L('f', 0, 'Hair_Long', '#3a2a20', '#e4dec8', '#b8322a', { mood: 'calm', height: 0.98, build: 0.35, dirt: 0.1 }) },
 ];
 
 export const UNION_CONTAINERS: Container[] = [
-  { id: 'u_bravina_safe', name: 'Сейф комиссара Бравиной (башня 3)', x: 800.8, z: 339.3, items: { union_secret_order: 1, union_bond: 500 }, lock: ['Взлом', 70] },
-  { id: 'u_gumenyuk_desk', name: 'Стол капитана Гуменюка (башня 1)', x: 771.6, z: 339.5, items: { union_assault_plan: 1, revolver44: 1, ammo44: 18 }, lock: ['Взлом', 55], key: 'union_pass_officer' },
-  { id: 'u_gumenyuk_chest', name: 'Сундук казармы (башня 1)', x: 769.4, z: 337.4, items: { union_death_notices: 1, stim: 2, ammo308: 20 }, lock: ['Взлом', 40] },
-  { id: 'u_polyn_stash', name: 'Бочка-тайник Полыни (башня 6)', x: 804, z: 354.6, items: { polyn_deserter_list: 1, water: 3, venison: 2 } },
-  { id: 'u_shpak_vault', name: 'Хранилище казначейства (башня 2)', x: 784.8, z: 339.8, items: { union_bond: 5000, union_gold_bar: 3, union_emission_book: 1 }, lock: ['Взлом', 80], key: 'shpak_abacus_code' },
-  { id: 'u_shpak_desk', name: 'Стол казначея Шпака (башня 2)', x: 789.6, z: 339.3, items: { shpak_abacus_code: 1, union_print_plate: 1 }, lock: ['Взлом', 50] },
-  { id: 'u_zinaida_stash', name: 'Мольберт под тряпкой (башня 4)', x: 771.4, z: 357.4, items: { sornyak_posters: 1, glue: 3, cloth: 4 }, lock: ['Взлом', 30] },
-  { id: 'u_archive_vitrine', name: 'Витрина архива Хартии (башня 6)', x: 795.8, z: 357.4, items: { anya_diary: 1 }, lock: ['Взлом', 70] },
+  { id: 'u_bravina_safe', name: 'Сейф комиссара Бравиной (башня 3)', x: 802.4, z: 330.3, items: { union_secret_order: 1, union_bond: 500 }, lock: ['Взлом', 70] },
+  { id: 'u_gumenyuk_desk', name: 'Стол капитана Гуменюка (башня 1)', x: 775.8, z: 331.4, items: { union_assault_plan: 1, revolver44: 1, ammo44: 18 }, lock: ['Взлом', 55], key: 'union_pass_officer' },
+  { id: 'u_gumenyuk_chest', name: 'Сундук казармы (башня 1)', x: 770.2, z: 330.2, items: { union_death_notices: 1, stim: 2, ammo308: 20 }, lock: ['Взлом', 40] },
+  { id: 'u_polyn_stash', name: 'Бочка-тайник Полыни (башня 6)', x: 806.8, z: 354.2, items: { polyn_deserter_list: 1, water: 3, venison: 2 } },
+  { id: 'u_shpak_vault', name: 'Хранилище казначейства (башня 2)', x: 789.6, z: 330.4, items: { union_bond: 5000, union_gold_bar: 3, union_emission_book: 1 }, lock: ['Взлом', 80], key: 'shpak_abacus_code' },
+  { id: 'u_shpak_desk', name: 'Стол казначея Шпака (башня 2)', x: 782.6, z: 332.2, items: { shpak_abacus_code: 1, union_print_plate: 1 }, lock: ['Взлом', 50] },
+  { id: 'u_zinaida_stash', name: 'Мольберт под тряпкой (башня 4)', x: 770.4, z: 354.9, items: { sornyak_posters: 1, glue: 3, cloth: 4 }, lock: ['Взлом', 30] },
+  { id: 'u_archive_vitrine', name: 'Витрина архива Хартии (башня 6)', x: 801, z: 350, items: { anya_diary: 1 }, lock: ['Взлом', 70] },
   { id: 'u_grechko_chest', name: 'Сундук семьи Гречко (надел № 117)', x: GRECHKO_HOMESTEAD.x + 2.5, z: GRECHKO_HOMESTEAD.z, items: { land_deed_117: 1, union_grain_sack: 1 } },
 ];
 
 export const UNION_DIALOGS: Record<string, Record<string, DlgNode>> = {
   u_sergeant: {
+    stop: { who: 'Сержант Груша', text: 'Здравствуйте, новые лица. Город закрытый, вход по пропускам. Не пугайтесь: пропуск бесплатный, и никто в вас не целится.',
+      options: [{ text: 'Что нужно для пропуска?', ok: 'how' }, { text: 'Почему город закрыт?', ok: 'why' }, { text: 'Зайдём позже.', ok: 'later' }] },
+    how: { who: 'Сержант Груша', text: 'Снимок. Видите синюю будку у меня за спиной? Сядьте, улыбнитесь, принесите карточку мне. Я приклею, поставлю печать и подниму ворота.', end: 'post3_start' },
+    why: { who: 'Сержант Груша', text: 'Внутри зерно на четыреста ртов, а по степи ходят люди с пустыми мешками. Плюс через пять дней выборы, плюс капитан с комиссаром не разговаривают. Все на нервах.',
+      options: [{ text: 'Понятно. Что нужно для пропуска?', ok: 'how' }, { text: 'Зайдём позже.', ok: 'later' }] },
+    later: { who: 'Сержант Груша', text: 'Ворота никуда не денутся. Я, похоже, тоже.', end: 'bye' },
+    again: { who: 'Сержант Груша', text: 'Карточки пока нет. Синяя будка за моей спиной: зайти, сесть, не моргать.', end: 'bye' },
+    photo: { who: 'Сержант Груша', text: 'Ну-ка… Глаза открыты, уши на месте. Годится! Печать, подпись, готово: вы временные жители Поста № 3.',
+      options: [{ text: 'К кому нам идти?', ok: 'whom' }, { text: 'Спасибо, дальше сами.', ok: 'open' }] },
+    whom: { who: 'Сержант Груша', text: 'К комиссару Бравиной, третья башня: прямо по проспекту, слева. Она расскажет, что тут творится. И оружие у башен уберите, люди пугаются.', end: 'post3_pass' },
+    open: { who: 'Сержант Груша', text: 'Поднимаю ворота. Оружие у башен держите в кобуре.', end: 'post3_pass' },
     start: { who: 'Сержант Груша', text: 'Стой, кто идёт. Шучу, вижу, кто. Пропуск бесплатный, делается в синей будке за моей спиной. Оружие в башнях — в кобуру. Вопросы?',
       options: [{ text: 'Что здесь за город?', ok: 'town' }, { text: 'Помочь вам на воротах?', ok: 'work' }, { text: 'Вопросов нет.', ok: 'bye' }] },
     town: { who: 'Сержант Груша', text: 'Шесть башен из-под зерна, в них четыреста человек. Слева рынок и обменник, справа лагерь беженцев, прямо площадь. Кто чем живёт, написано на доске дел, она у меня за шлагбаумом.', end: 'union_open_board' },
@@ -486,6 +499,13 @@ export const UNION_DIALOGS: Record<string, Record<string, DlgNode>> = {
     go: { who: 'Кассирша Нюра', text: 'Считайте не отходя от кассы.', end: 'union_open_r02' },
     why: { who: 'Кассирша Нюра', text: 'А это слухи. Сказали в баре, что едет хлеб, — бумага дорожает. На Горе Мусора узнают часов на восемь позже, вот умные люди и ездят туда-сюда.', end: 'bye' },
     bye: { who: 'Кассирша Нюра', text: 'Перерыв через пять минут. Он у меня всегда через пять минут.', end: 'bye' },
+  },
+  u_zhorik: {
+    start: { who: 'Жорик Сарафан', text: 'Тише, тут базар слушает. Я не вру, я дую на курс. Скажу на Посту, что едет хлеб, и к утру облигация толще. Скажу, что не едет, и она тоньше.',
+      options: [{ text: 'Пустите слух для нас.', ok: 'go' }, { text: 'И на этом зарабатывают?', ok: 'how' }, { text: 'Мы такого не слышали.', ok: 'bye' }] },
+    go: { who: 'Жорик Сарафан', text: 'Выбирайте сказку. Деньги вперёд, совесть не входит.', end: 'union_open_rumors' },
+    how: { who: 'Жорик Сарафан', text: 'Купили бумагу, подождали моего слуха, продали. Касса через дорогу, менялы на Горе Мусора. Я беру только за голос.', end: 'bye' },
+    bye: { who: 'Жорик Сарафан', text: 'Вот и молодцы. Я вас тоже не видел.', end: 'bye' },
   },
   u_fedor: {
     start: { who: 'Повар казармы Фёдор', text: 'Суп сегодня с мясом. С чьим — военная тайна. Солдату что нужно? Горячее, письмо из дома и чтобы печь не дымила.',
@@ -502,13 +522,19 @@ export const UNION_DIALOGS: Record<string, Record<string, DlgNode>> = {
     bye: { who: 'Старейшина лагеря Игнат', text: 'Мимо тоже дорога.', end: 'bye' },
   },
   bravina: {
+    intro: { who: 'Комиссар Лидия Бравина', text: 'Новые пропуска, чернила ещё блестят. Я Бравина, комиссар. Присядьте: за пять минут расскажу, во что вы вошли, чтобы потом не удивляться.',
+      options: [{ text: 'Что у вас происходит?', ok: 'city' }, { text: 'Нам бы работу.', ok: 'jobs' }] },
+    city: { mark: 'u_dam', who: 'Комиссар Лидия Бравина', text: 'Союз держится на хлебе и на бумаге. Хлеба меньше, чем написано, бумаги больше. Капитан Гуменюк хочет взять плотину силой, пока солдаты сыты. Я хочу договор. Через пять дней город решит, кого слушать.',
+      options: [{ text: 'А чего хотите от нас?', ok: 'jobs' }] },
+    jobs: { who: 'Комиссар Лидия Бравина', text: 'Вы чужие, вам поверят и те, и эти. У меня выборы. У капитана очередь на воротах и беглый солдат. У казначея Шпака беда с деньгами. Выберите, чьим делом заняться: от этого зависит, чей будет город.', end: 'bye' },
     start: {
       who: 'Комиссар Лидия Бравина',
       text: 'Подпишите здесь, здесь и здесь. Нет, не крестиком. Я не прошу вас любить Союз — я прошу прочитать Хартию. Одну страницу. По какому вы вопросу?',
       options: [
         { text: 'Расскажите о выборах коменданта.', ok: 'r01' },
-        { text: 'Мы хотим допуск в архив Хартии к дневнику Ани.', check: { skill: 'Красноречие', req: 50 }, ok: 'r05_ok', fail: 'r05_no' },
-        { text: 'Пора говорить о Водном договоре долины.', ok: 'r07' },
+        { text: 'Мы хотим допуск в архив Хартии к дневнику Ани.', needFlag: 'case_diary', check: { skill: 'Красноречие', req: 50 }, ok: 'r05_ok', fail: 'r05_no' },
+        { text: 'Пора говорить о Водном договоре долины.', needFlag: ['case_treaty', 'u_dam'], ok: 'r07' },
+        { text: 'Напомните, что тут происходит.', ok: 'city' },
         { text: 'Просто знакомимся с Постом.', ok: 'bye' },
       ],
     },
@@ -541,11 +567,12 @@ export const UNION_DIALOGS: Record<string, Record<string, DlgNode>> = {
       options: [
         { text: 'Пропал ваш солдат? Поможем Полыни со следом.', ok: 'r03' },
         { text: 'Нам нужна работа на КПП по призыву.', ok: 'r06' },
-        { text: 'Говорят, вы собираетесь штурмовать Ясное…', ok: 'assault' },
+        { text: 'Чего вы хотите для города?', ok: 'side' },
+        { text: 'Говорят, вы собираетесь штурмовать Ясное…', needFlag: ['u_dam', 'case_treaty'], ok: 'assault' },
         { text: 'Вольно, капитан.', ok: 'bye' },
       ],
     },
-    r03: {
+    r03: { mark: 'u_yurko',
       who: 'Капитан Тарас Гуменюк',
       text: 'Рядовой Юрко ушёл с поста. Полынь уже на следу, но одной пары глаз мало. Найдите беглеца — и верните в казарму. За это получите пропуск офицера.',
       end: 'union_open_r03',
@@ -555,6 +582,8 @@ export const UNION_DIALOGS: Record<string, Record<string, DlgNode>> = {
       text: 'Беженцы едят наш хлеб, а людей на постах не хватает. Встаньте за стол КПП инспекторами — плачу облигациями и званием.',
       end: 'union_open_r06',
     },
+    side: { who: 'Капитан Тарас Гуменюк', text: 'Чтобы к зиме никто не хоронил детей. Бравина напишет договор на девяти листах, а воду перекроют на десятом. Мне нужны люди на воротах и солдаты в строю. Один сбежал, за ним побегут другие.',
+      options: [{ text: 'Расскажите про беглеца.', ok: 'r03' }, { text: 'Поможем на воротах.', ok: 'r06' }, { text: 'Мы подумаем.', ok: 'bye' }] },
     assault: {
       who: 'Капитан Тарас Гуменюк',
       text: 'Я не люблю войну, сынок. Я её просто умею. Если политики за неделю не поделят воду — я возьму плотину за одну ночь.',
@@ -567,8 +596,8 @@ export const UNION_DIALOGS: Record<string, Record<string, DlgNode>> = {
       who: 'Полынь, Степная ходок',
       text: 'В степи нет флагов. Есть ветер и вода. Союз — это люди. Когда забывают — остаётся флаг.',
       options: [
-        { text: 'Пойдём по следу Юрко вместе.', ok: 'r03' },
-        { text: 'Ты знаешь, где старые межевые столбы у Сухого Ключа?', ok: 'r04' },
+        { text: 'Пойдём по следу Юрко вместе.', needFlag: ['case_walker', 'u_yurko'], ok: 'r03' },
+        { text: 'Ты знаешь, где старые межевые столбы у Сухого Ключа?', needFlag: 'case_boundary', ok: 'r04' },
         { text: 'Увидимся на вышке.', ok: 'bye' },
       ],
     },
@@ -590,7 +619,8 @@ export const UNION_DIALOGS: Record<string, Record<string, DlgNode>> = {
       text: 'Деньги — это доверие, напечатанное на бумаге. Крышка круглая — её можно потерять. Облигацию можно только обесценить. Менять будете?',
       options: [
         { text: 'Открыть табло обменника и биржи.', ok: 'r02' },
-        { text: 'Говорят, облигаций больше, чем хлеба…', ok: 'secret' },
+        { text: 'Бравина говорит, у вас беда с деньгами.', needFlag: 'post3_met', ok: 'job' },
+        { text: 'Говорят, облигаций больше, чем хлеба…', needFlag: ['u_dam', 'case_money'], ok: 'secret' },
         { text: 'Пока просто смотрим курс.', ok: 'bye' },
       ],
     },
@@ -599,6 +629,7 @@ export const UNION_DIALOGS: Record<string, Record<string, DlgNode>> = {
       text: 'Курс обновляется от новостей долины. Хотите помочь бумаге победить металлолом Тёти Гайки — заглядывайте чаще.',
       end: 'union_open_r02',
     },
+    job: { who: 'Казначей Эммануил Шпак', text: 'Гора Мусора не берёт нашу бумагу, и люди тащат хлеб туда, за крышки. Помогите бумаге победить, и казна не забудет. А если кто-то предложит вам обратное… я предпочёл бы узнать первым.', end: 'union_open_money' },
     secret: {
       who: 'Казначей Эммануил Шпак',
       text: 'Клевета с Горы Мусора! В хранилище за моей спиной — полный резерв и три слитка золота. Мои счёты не врут!',
@@ -1466,17 +1497,17 @@ export function evaluateTreaty(
 // 13. СЕТЕВОЙ ПРОТОКОЛ И СОХРАНЕНИЕ СОСТОЯНИЯ СОЮЗА
 // ============================================================================
 
-export type UnionTab = 'exchange' | 'elections' | 'kpp' | 'diary' | 'treaty' | 'walker' | 'boundary' | 'laws' | 'board' | 'heist' | 'photo';
+export type UnionTab = 'exchange' | 'elections' | 'kpp' | 'diary' | 'treaty' | 'walker' | 'boundary' | 'laws' | 'board' | 'heist' | 'photo' | 'rumors' | 'money';
 
 /** Доска дел: что происходит на Посту, зачем это игроку, кто даёт и куда идти */
-export const UNION_CASES: { tab: UnionTab; title: string; why: string; who: string; at: [number, number]; gain: string }[] = [
-  { tab: 'kpp', title: 'Призыв', why: 'У ворот очередь. Решите, кого пропустить в город: служить по уставу или помочь беженцам уйти.', who: 'Капитан Гуменюк, ворота', at: [745.4, 340.6], gain: '45 облигаций за верное решение, пропуск офицера' },
-  { tab: 'elections', title: 'Выборы коменданта', why: 'Через пять дней город выбирает, кто им правит. Кандидатом можете быть и вы.', who: 'Комиссар Бравина, избирком', at: [794, 339.9], gain: 'Гражданство, ночной пропуск, указы, если победите сами' },
-  { tab: 'exchange', title: 'Бумага против крышек', why: 'В городе два вида денег, и курс между ними гуляет. На этом можно заработать или обрушить одну из валют.', who: 'Казначей Шпак, обменник', at: [758, 325.9], gain: '1500 облигаций или 1500 крышек' },
-  { tab: 'walker', title: 'Ходок', why: 'Из гарнизона сбежал рядовой Юрко. Найдите его по следам и решите его судьбу.', who: 'Следопыт Полынь, башня 6', at: [802.5, 356.5], gain: '900 опыта, пропуск офицера или спутница Полынь' },
-  { tab: 'boundary', title: 'Межа', why: 'Семья Гречко и деревня Сухой Ключ спорят о поле с колодцем. Обойдите шесть столбов и проведите границу.', who: 'Остап Гречко, надел № 117', at: [370, 584], gain: 'Теодолит, отношения с деревней и Союзом' },
-  { tab: 'diary', title: 'Дневник основательницы', why: 'Последняя страница дневника Ани Зотовой зашифрована. Ключ — плёнки с голосами из долины.', who: 'Архивариус Ефим, башня 6', at: [800, 357.2], gain: 'Может остановить войну за воду' },
-  { tab: 'treaty', title: 'Водный договор', why: 'Союз готов взять плотину силой. Соберите договор, который подпишут все общины.', who: 'Комиссар Бравина, стол на площади', at: [792, 344.2], gain: '2500 опыта, судьба всей долины' },
+export const UNION_CASES: { tab: UnionTab; title: string; /** две строки для листка на доске */ short: string; why: string; who: string; at: [number, number]; gain: string }[] = [
+  { tab: 'kpp', title: 'Призыв', short: 'Нужен человек за стол у ворот: проверять бумаги. Пять путников, плата за каждого.', why: 'У ворот очередь. Решите, кого пропустить в город: служить по уставу или помочь беженцам уйти.', who: 'Капитан Гуменюк, ворота', at: [740.2, 336.6], gain: '45 облигаций за верное решение, пропуск офицера' },
+  { tab: 'elections', title: 'Выборы коменданта', short: 'Через пять дней выбираем коменданта. Кандидатам нужны помощники. Или сами кандидаты.', why: 'Через пять дней город выбирает, кто им правит. Кандидатом можете быть и вы.', who: 'Комиссар Бравина, избирком', at: [800.4, 335.6], gain: 'Гражданство, ночной пропуск, указы, если победите сами' },
+  { tab: 'money', title: 'Бумага против крышек', short: 'Облигация или крышка? Казначей ищет тех, кто поможет решить спор.', why: 'В городе два вида денег, и курс между ними гуляет. На этом можно заработать или обрушить одну из валют.', who: 'Казначей Шпак, башня 2', at: [785, 335.8], gain: '1500 облигаций или 1500 крышек' },
+  { tab: 'walker', title: 'Ходок', short: 'Пропал рядовой Юрко. Капитан заплатит за вести. Следопыт Полынь просит не спешить.', why: 'Из гарнизона сбежал рядовой Юрко. Найдите его по следам и решите его судьбу.', who: 'Следопыт Полынь, башня 6', at: [805.6, 352], gain: '900 опыта, пропуск офицера или спутница Полынь' },
+  { tab: 'boundary', title: 'Межа', short: 'Спор за поле с колодцем. Нужны честные люди с рейкой.', why: 'Семья Гречко и деревня Сухой Ключ спорят о поле с колодцем. Обойдите шесть столбов и проведите границу.', who: 'Остап Гречко, надел № 117', at: [370, 584], gain: 'Теодолит, отношения с деревней и Союзом' },
+  { tab: 'diary', title: 'Дневник основательницы', short: 'Последнюю страницу дневника Ани Зотовой никто не прочёл. Нужны плёнки с голосами.', why: 'Последняя страница дневника Ани Зотовой зашифрована. Ключ — плёнки с голосами из долины.', who: 'Архивариус Ефим, башня 6', at: [794.8, 349], gain: 'Может остановить войну за воду' },
+  { tab: 'treaty', title: 'Водный договор', short: 'Одна плотина, шесть общин. Кто усадит всех за стол, пока не начали стрелять?', why: 'Союз готов взять плотину силой. Соберите договор, который подпишут все общины.', who: 'Комиссар Бравина, стол на площади', at: [792, 344.2], gain: '2500 опыта, судьба всей долины' },
 ];
 
 export interface R06Verdict { name: string; ok: boolean; text: string; pay: number }
@@ -1651,25 +1682,21 @@ export interface UnionSave {
 
 /** Интерактивные точки Поста «Элеватор» и заданий R01–R07 */
 export const UNION_INTERACT: Interactable[] = [
-  // Персонажи Союза
-  // Торговцы Союза
-  { id: 'shop_union_market', name: 'Рынок «Две цены» (крышки и облигации)', x: 754, z: 322.5, r: 2.0, hold: 0, shop: 'union_market', stages: SURF_ST, place: true },
-  { id: 'shop_union_quartermaster', name: 'Интендант СЮО (только облигации)', x: 774, z: 330.2, r: 2.0, hold: 0, shop: 'union_quartermaster', stages: SURF_ST, place: true },
-  { id: 'shop_union_apothecary', name: 'Лазарет Союза (только облигации)', x: 786, z: 356.5, r: 2.0, hold: 0, shop: 'union_apothecary', stages: SURF_ST, place: true },
   // Специальные механики и объекты Элеватора
-  { id: 'union_board', name: 'Доска дел Поста № 3: что здесь происходит', x: 750.4, z: 343.6, r: 2.2, hold: 0, stages: SURF_ST, place: true },
-  { id: 'union_kpp', name: 'Стол проверки документов на воротах', x: 745.4, z: 340.6, r: 2.4, hold: 0, stages: SURF_ST, place: true },
-  { id: 'union_photobooth', name: 'Фотобудка: сняться на память и получить пропуск', x: ELEVATOR.photobooth[0] + 1.6, z: ELEVATOR.photobooth[1], r: 1.8, hold: 1.2, stages: SURF_ST, place: true },
-  { id: 'union_exchange', name: 'Обменник: крышки на облигации и обратно', x: 755.4, z: 326.2, r: 2, hold: 0, stages: SURF_ST, place: true },
+  { id: 'union_board', name: 'Доска дел Поста № 3: что здесь происходит', x: 750.5, z: 344.2, r: 2.2, hold: 0, stages: SURF_ST, place: true },
+  { id: 'union_kpp', name: 'Стол проверки документов на воротах', x: 740.2, z: 336.6, r: 2.4, hold: 0, stages: SURF_ST, place: true },
+  { id: 'union_photobooth', name: 'Фотобудка: снимок для пропуска', x: ELEVATOR.photobooth[0], z: ELEVATOR.photobooth[1] + 1.6, r: 1.8, hold: 1.2, stages: SURF_ST, place: true },
+  { id: 'union_exchange', name: 'Обменник: крышки на облигации и обратно', x: 763.4, z: 331.8, r: 2, hold: 0, stages: SURF_ST, place: true },
   { id: 'union_gora', name: 'Менялы Горы Мусора: крышки на облигации и обратно', x: 1356.5, z: 78.5, r: 2.2, hold: 0, stages: SURF_ST, place: true },
-  { id: 'union_elections', name: 'Избирком: выборы коменданта, бидоны с фасолью', x: 794, z: 339.9, r: 2.2, hold: 0, stages: SURF_ST, place: true },
-  { id: 'union_vault', name: 'Дверь хранилища казначейства: осмотреть', x: 782.2, z: 340, r: 1.6, hold: 0, stages: SURF_ST, place: true },
+  { id: 'union_elections', name: 'Избирком: выборы коменданта, бидоны с фасолью', x: 800.4, z: 335.6, r: 2.2, hold: 0, stages: SURF_ST, place: true },
+  { id: 'union_vault', name: 'Дверь хранилища казначейства: осмотреть', x: 787.6, z: 330.4, r: 1.6, hold: 0, stages: SURF_ST, place: true },
   { id: 'union_lift', name: 'Зерновой лифт: отправить мешок наверх (работа за облигации)', x: ELEVATOR.grainLift[0], z: ELEVATOR.grainLift[1] - 1.6, r: 2.0, hold: 2.5, stages: SURF_ST, place: true },
-  { id: 'union_archive', name: 'Архив Хартии: дневник Ани Зотовой', x: 800, z: 357.2, r: 2, hold: 0, stages: SURF_ST, place: true },
+  { id: 'union_water', name: 'Теплица: полить грядки (работа за облигации)', x: 797, z: 320.4, r: 2.2, hold: 3, stages: SURF_ST, place: true },
+  { id: 'union_archive', name: 'Архив Хартии: дневник Ани Зотовой', x: 794.8, z: 349, r: 2, hold: 0, stages: SURF_ST, place: true },
   { id: 'union_drezina', name: 'Бронедрезина Союза: осмотреть', x: ELEVATOR.drezina[0], z: ELEVATOR.drezina[1] - 2.2, r: 2.5, hold: 0, stages: SURF_ST, place: true },
   { id: 'union_treaty_table', name: 'Стол переговоров: Водный договор', x: TREATY_LOCATION.elevatorTable[0], z: TREATY_LOCATION.elevatorTable[1] + 1.2, r: 2.2, hold: 0, stages: SURF_ST, place: true },
   { id: 'union_boundary_post', name: 'Теодолит: межа надела № 117', x: GRECHKO_HOMESTEAD.fieldCenter[0], z: GRECHKO_HOMESTEAD.fieldCenter[1], r: 2.8, hold: 0, stages: SURF_ST, place: true },
-  { id: 'union_surrender_post', name: 'Дежурный патруль: законы Поста и розыск', x: 769, z: 340, r: 2.2, hold: 0, stages: SURF_ST, place: true },
+  { id: 'union_surrender_post', name: 'Дежурный по караулу: законы Поста', x: 747, z: 332.4, r: 2.2, hold: 0, stages: SURF_ST, place: true },
   // Следы Юрко и межевые столбы стоят в мире: к ним идут ногами, а не выбирают из списка
   ...R03_CLUES.map(c => ({ id: `union_track_${c.id}`, name: `След: ${c.title.toLowerCase().replace(' (обманка)', '')}`, x: c.x, z: c.z, r: 2.4, hold: 1.2, stages: SURF_ST, place: true })),
   ...R04_STAKES.map(c => ({ id: `union_stake_${c.id}`, name: `Измерить: ${c.name.toLowerCase()}`, x: c.x, z: c.z, r: 2.2, hold: 0.6, stages: SURF_ST, place: true })),

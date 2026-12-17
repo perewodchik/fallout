@@ -11,15 +11,15 @@ async function player(name, saved) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on('console', m => { if (m.type() === 'error') errors.push(`${name}: ${m.text()}`); });
   page.on('pageerror', e => errors.push(`${name}: ${e.message}`));
-  if (saved) await page.addInitScript(h => localStorage.setItem('db.hero.v1', h), JSON.stringify(saved));
+  if (saved) await page.addInitScript(h => localStorage.setItem('db.hero.v1', h), JSON.stringify({ made: true, ...saved }));
   await page.goto(URL);
   if (saved) await page.click('.join .btn.primary');
   else {
-    await page.waitForSelector('.editor'); await page.fill('.edside input', name);
-    await page.click('text=ВОЛОСЫ'); await page.click('.chips >> text=Ёжик'); await page.click('text=ПРОФИЛЬ');
+    await page.waitForSelector('.editor'); await page.fill('.edpanel input', name);
+    await page.click('.edparts >> text=Лицо'); await page.click('.chips >> text=Ёжик'); await page.click('text=Дальше'); await page.click('.roles >> text=Механик');
     await page.waitForTimeout(shots ? 4000 : 500);
     if (shots) await page.screenshot({ path: `${shots}/m1-editor.jpg`, quality: 85 });
-    await page.click('.edside .btn.primary'); await page.waitForSelector('.prologue'); await page.keyboard.press('Escape');
+    await page.click('.edpanel .btn.primary'); await page.waitForSelector('.prologue'); await page.keyboard.press('Escape');
   }
   await page.waitForSelector('.vitals', { state: 'attached', timeout: 20000 });
   await page.evaluate(() => { window.__forceInput = true; });

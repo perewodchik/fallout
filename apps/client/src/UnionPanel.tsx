@@ -1,8 +1,8 @@
 // Экраны Поста № 3 «Элеватор». Правило одно: у каждого места свой экран и одно дело на нём.
 // Сверху — что это и зачем, ниже — что делать сейчас, у каждой кнопки сразу видно, чего она стоит и почему закрыта.
-// Обзор всех дел — доска у ворот (вкладка 'board'). Логика на сервере: apps/server/src/legends/Union.ts
+// Обзор всех дел — листки на доске у рынка (вкладка 'board'): взятое дело становится заданием в браслете. Логика на сервере: apps/server/src/legends/Union.ts
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { clockLabel, skillValue, type Look } from '@db/shared';
 import {
@@ -16,6 +16,7 @@ import { net } from './net';
 import { sfx } from './sfx';
 import { useHero } from './hero';
 import { useCharacter } from './char/useCharacter';
+import { gateShot } from './photo';
 
 type Cmd = (m: Record<string, unknown>) => void;
 interface P { v: UnionView; cmd: Cmd; go: (t: UnionTab) => void }
@@ -36,36 +37,24 @@ export function Act({ t, sub, no, on, main, warn }: { t: string; sub?: ReactNode
 }
 export const Intro = ({ children }: { children: ReactNode }) => <p className="unintro">{children}</p>;
 export const Card = ({ t, right, children }: { t?: string; right?: ReactNode; children: ReactNode }) => <section className="uncard">{t && <h4>{t}{right && <em>{right}</em>}</h4>}{children}</section>;
+/** Карточка выбора: все в ряду одной высоты, действие всегда внизу */
+export const Tile = ({ t, right, act, children }: { t: string; right?: ReactNode; act: ReactNode; children?: ReactNode }) => <section className="untile"><h4>{t}{right && <em>{right}</em>}</h4><div>{children}</div>{act}</section>;
+export const Tiles = ({ children }: { children: ReactNode }) => <div className="untiles">{children}</div>;
 const Bar = ({ v, max = 100 }: { v: number; max?: number }) => <i className="unbar"><i style={{ width: `${Math.max(0, Math.min(100, v / max * 100))}%` }} /></i>;
 
 // ——— доска дел ———
-function Board({ v, go }: P) {
+function Board({ v, cmd, go }: P) {
+  const f = net.quest.flags, n = (done: boolean, on: boolean, text: string): [string, string] => done ? ['finished', 'решено'] : on ? ['on', text] : ['', ''];
   const st: Partial<Record<UnionTab, [string, string]>> = {
-    kpp: v.r06.done ? ['finished', 'Закончено'] : v.r06.active ? ['on', `Путник ${v.r06.travelerIndex + 1} из ${R06_TRAVELERS.length}`] : ['', 'Можно начать'],
-    elections: v.r01.done ? ['finished', 'Закончено'] : v.r01.active ? ['on', `Осталось дней: ${v.r01.daysLeft}`] : ['', 'Можно начать'],
-    exchange: net.legends.flags.r02_outcome ? ['finished', 'Закончено'] : ['', `1 облигация = ${v.bondRate.toFixed(2)} крышки`],
-    walker: v.r03.done ? ['finished', 'Закончено'] : v.r03.active ? ['on', `Следов найдено: ${v.r03.inspectedCount} из 3`] : ['', 'Можно начать'],
-    boundary: v.r04.done ? ['finished', 'Закончено'] : v.r04.active ? ['on', `Столбов: ${v.r04.stakesDone.length} из ${R04_STAKES.length}`] : ['', 'Можно начать'],
-    diary: v.r05.done ? ['finished', 'Закончено'] : ['', `Расшифровано: ${v.r05.decoded.solvedCount} из ${v.r05.decoded.total}`],
-    treaty: v.r07.done ? ['finished', 'Закончено'] : v.r07.active ? ['on', `Осталось дней: ${v.r07.daysLeft}`] : ['', 'Можно начать'],
+    kpp: n(v.r06.done, v.r06.active, `путник ${v.r06.travelerIndex + 1} из ${R06_TRAVELERS.length}`), elections: n(v.r01.done, v.r01.active, `осталось дней: ${v.r01.daysLeft}`), money: n(!!net.legends.flags.r02_outcome, false, ''),
+    walker: n(v.r03.done, v.r03.active, `следов: ${v.r03.inspectedCount} из 3`), boundary: n(v.r04.done, v.r04.active, `столбов: ${v.r04.stakesDone.length} из ${R04_STAKES.length}`),
+    diary: n(v.r05.done, v.r05.active, `слов: ${v.r05.decoded.solvedCount} из ${v.r05.decoded.total}`), treaty: n(v.r07.done, v.r07.active, `осталось дней: ${v.r07.daysLeft}`),
   };
-  return <>
-    <Intro>Пост № 3 — город в старом зернохранилище. Здесь правит Союз Южных Общин: он кормит людей хлебом, а взамен хочет воду долины. Чем это кончится, решают семь дел. Начать можно с любого.</Intro>
-    <div className="uncases">{UNION_CASES.map(c => {
-      const s = st[c.tab] ?? ['', ''], here = distTo(c.at[0], c.at[1]) < 8;
-      return <div key={c.tab} className={`uncase ${s[0]}`}>
-        <h4>{c.title}<em>{s[1]}</em></h4><p>{c.why}</p>
-        <dl><dt>Куда</dt><dd>{c.who}: {way(c.at[0], c.at[1])}</dd><dt>Что даст</dt><dd>{c.gain}</dd></dl>
-        {here && <Act t="Открыть" on={() => go(c.tab)} />}
-      </div>;
-    })}</div>
-    <Card t="Что ещё есть в городе"><ul className="unlist">
-      <li><b>Фотобудка</b> у ворот: бесплатный пропуск и снимок на память.</li>
-      <li><b>Зерновой лифт</b> у пятой башни: 15 облигаций за мешок, четыре мешка в день.</li>
-      <li><b>Рынок «Две цены»</b>: берут и крышки, и облигации. В башнях — только облигации.</li>
-      <li><b>Хранилище казначейства</b>: закрыто. Официально.</li>
-    </ul></Card>
-  </>;
+  return <div className="unboard">{UNION_CASES.map((c, i) => {
+    const s = st[c.tab] ?? ['', ''], taken = !!f[`case_${c.tab}`] || s[0] === 'on', here = distTo(c.at[0], c.at[1]) < 8;
+    return <button key={c.tab} className={`unnote n${i} ${s[0]}`} disabled={s[0] === 'finished'} onClick={() => here ? go(c.tab) : cmd({ do: 'union_take', tab: c.tab })}>
+      <b>{c.title}</b><p>{c.short}</p><small>{c.who}<br />{way(c.at[0], c.at[1])}</small><em>{s[0] === 'finished' ? 'решено' : here ? 'начать' : s[1] || (taken ? 'в браслете' : 'взяться')}</em></button>;
+  })}</div>;
 }
 
 // ——— ворота ———
@@ -118,36 +107,44 @@ function Verdict({ v }: { v: UnionView }) {
   const l = v.r06.last!; return <div className={`unverdict${l.ok ? '' : ' bad'}`}><b>{l.name}: {l.ok ? 'верно' : 'выговор'}{l.pay ? ` · +${l.pay} облигаций` : ''}</b><span>{l.text}</span></div>;
 }
 
-// ——— обменник ———
-function Exchange({ v, cmd, go }: P) {
-  const [buy, setBuy] = useState(true), [n, setN] = useState(50), [more, setMore] = useState(false);
-  const gora = distTo(ELEVATOR.cx, ELEVATOR.cz) > ELEVATOR.r + 10, rate = gora ? v.goraBondRate : v.bondRate, other = gora ? v.bondRate : v.goraBondRate;
+// ——— касса ———
+function Exchange({ v, cmd }: P) {
+  const [buy, setBuy] = useState(true), [n, setN] = useState(50);
+  const gora = distTo(ELEVATOR.cx, ELEVATOR.cz) > ELEVATOR.r + 14, rate = gora ? v.goraBondRate : v.bondRate, other = gora ? v.bondRate : v.goraBondRate;
   const caps = have('caps'), bonds = have('union_bond'), max = buy ? caps : bonds, qty = Math.max(0, Math.min(n, max)), disc = have('union_citizen_card') || v.rep >= 35 ? 0.95 : 1;
-  const c = buy ? convertCapsToBonds(qty, rate * disc) : null, b = buy ? null : convertBondsToCaps(qty, rate), give = c ? c.spentCaps : b!.spentBonds, get = c ? c.bonds : b!.caps, over = net.legends.flags.r02_outcome;
+  const c = buy ? convertCapsToBonds(qty, rate * disc) : null, b = buy ? null : convertBondsToCaps(qty, rate), give = c ? c.spentCaps : b!.spentBonds, get = c ? c.bonds : b!.caps;
   return <>
-    <Intro>{gora ? 'Менялы Горы Мусора узнают новости часов на восемь позже, чем на Посту. Если там курс уже другой, здесь можно заработать.' : 'В башнях принимают только облигации, в остальной долине — крышки. Здесь меняют одно на другое.'}</Intro>
-    <div className="unrate"><div><small>Курс здесь</small><b>1 облигация = {rate.toFixed(2)} крышки</b></div><div><small>{gora ? 'Пост № 3' : 'Гора Мусора'}</small>{other.toFixed(2)}{Math.abs(other - rate) > 0.03 && <em>{other > rate ? 'там дороже: купить здесь, продать там' : 'там дешевле: купить там, продать здесь'}</em>}</div></div>
-    <div className="unswap">
-      <div className="unseg"><button className={buy ? 'on' : ''} onClick={() => setBuy(true)}>Купить облигации</button><button className={buy ? '' : 'on'} onClick={() => setBuy(false)}>Продать облигации</button></div>
-      <div className="unrow"><label>Отдаёте<b>{give} {buy ? 'крышек' : 'облигаций'}</b><small>у вас {max}</small></label><span>→</span><label>Получаете<b>{get} {buy ? 'облигаций' : 'крышек'}</b><small>у вас {buy ? bonds : caps}</small></label></div>
-      <input type="range" min={0} max={Math.max(1, max)} value={qty} disabled={!max} onChange={e => setN(+e.target.value)} />
-      <div className="unseg small">{[10, 50, 100, 250].map(x => <button key={x} disabled={x > max} onClick={() => setN(x)}>{x}</button>)}<button disabled={!max} onClick={() => setN(max)}>Всё</button></div>
-      <Act main t="Обменять" no={!max ? (buy ? 'У вас нет крышек' : 'У вас нет облигаций') : !get && 'Слишком мало для обмена'} on={() => cmd({ do: 'r02_exchange', dir: buy ? 'caps_to_bonds' : 'bonds_to_caps', amount: give, where: gora ? 'gora' : 'elevator' })} />
-      {disc < 1 && buy && <small>Гражданам Союза облигации дешевле на 5%.</small>}
-    </div>
-    <Card t="Пустить слух" right="курс сдвинется завтра"><div className="unacts two">{R02_RUMORS.map(r => <Act key={r.id} t={r.title} no={caps < r.costCaps && `Нужно ${r.costCaps} крышек`} sub={<>{r.costCaps} крышек · облигация {r.rateDelta > 0 ? 'подорожает' : 'подешевеет'} на {Math.abs(r.rateDelta).toFixed(2)}</>} on={() => cmd({ do: 'r02_rumor', id: r.id })} />)}</div></Card>
-    {over ? <Card t="Спор о деньгах решён"><p>{({ ruin_caps: 'Облигации победили: запас крышек Горы Мусора утоплен.', bonds_crash: 'Облигации рухнули: вся долина узнала, сколько их напечатано.', counterfeit: 'По долине ходят ваши облигации. Они почти как настоящие.', heist: 'Хранилище казначейства пусто.' } as Record<string, string>)[String(over)] ?? ''}</p></Card>
-      : <Card t="Чьи деньги победят" right={<button className="unlink" onClick={() => setMore(!more)}>{more ? 'свернуть' : 'показать'}</button>}>{more ? <><p>Выбрать можно один раз, и назад пути нет.</p><div className="unacts">
-        <Act t="За Союз: утопить крышки Горы Мусора" no={caps < R02_CONFIG.ruinCapsCost && `Нужно ${R02_CONFIG.ruinCapsCost} крышек, у вас ${caps}`} sub={`${R02_CONFIG.ruinCapsCost} крышек → 1500 облигаций, Союз благодарен`} on={() => cmd({ do: 'r02_ruin_caps' })} />
-        <Act t="За Гору Мусора: огласить книгу эмиссии" no={!have('union_emission_book') && 'Нужна настоящая книга эмиссии: она в хранилище казначейства'} sub="+1500 крышек, облигации обесценятся, Союз в ярости" on={() => cmd({ do: 'r02_crash_bonds' })} />
-        <Act t="За себя: печатать облигации самим" no={!have('union_print_plate') && 'Нужна печатная форма: она в столе казначея Шпака'} sub={`+${R02_CONFIG.counterfeitBatchBonds} облигаций за раз, курс падает, подозрение ${v.counterfeitHeat}%`} on={() => cmd({ do: 'r02_counterfeit' })} />
-        <Act t="Или просто забрать всё" sub="Осмотреть хранилище казначейства" on={() => go('heist')} /></div></> : <p>Союз печатает бумагу, Гора Мусора держится за крышки. Одну из сторон можно победить.</p>}</Card>}
-    {!!over && have('union_print_plate') > 0 && <Act t="Отпечатать ещё облигаций" sub={`+${R02_CONFIG.counterfeitBatchBonds}, подозрение ${v.counterfeitHeat}%`} on={() => cmd({ do: 'r02_counterfeit' })} />}
+    <div className="unrate"><b>1 облигация = {rate.toFixed(2)} крышки</b><small>{gora ? 'на Посту № 3' : 'на Горе Мусора'} — {other.toFixed(2)}</small></div>
+    <div className="unseg"><button className={buy ? 'on' : ''} onClick={() => setBuy(true)}>Купить облигации</button><button className={buy ? '' : 'on'} onClick={() => setBuy(false)}>Продать облигации</button></div>
+    <div className="unrow"><label>Отдаёте<b>{give} {buy ? 'крышек' : 'облигаций'}</b></label><span>→</span><label>Получаете<b>{get} {buy ? 'облигаций' : 'крышек'}</b></label></div>
+    <input type="range" min={0} max={Math.max(1, max)} value={qty} disabled={!max} onChange={e => setN(+e.target.value)} />
+    <div className="unseg small">{[10, 50, 100, 250].map(x => <button key={x} disabled={x > max} onClick={() => setN(x)}>{x}</button>)}<button disabled={!max} onClick={() => setN(max)}>Всё</button></div>
+    <Act main t="Обменять" no={!max ? (buy ? 'У вас нет крышек' : 'У вас нет облигаций') : !get && 'Слишком мало для обмена'} sub={disc < 1 && buy ? 'Гражданам на 5% дешевле' : undefined} on={() => cmd({ do: 'r02_exchange', dir: buy ? 'caps_to_bonds' : 'bonds_to_caps', amount: give, where: gora ? 'gora' : 'elevator' })} />
   </>;
 }
 
+// ——— слухи Жорика ———
+function Rumors({ v, cmd }: P) {
+  const caps = have('caps');
+  return <><Intro>Жорик расскажет базару то, за что вы заплатите. Завтра курс сдвинется. Сейчас 1 облигация = {v.bondRate.toFixed(2)} крышки.</Intro>
+    <Tiles>{R02_RUMORS.map(r => <Tile key={r.id} t={r.title} act={<Act main t={`Заплатить ${r.costCaps} крышек`} no={caps < r.costCaps && `Нужно ${r.costCaps} крышек`} on={() => cmd({ do: 'r02_rumor', id: r.id })} />}><p>Облигация {r.rateDelta > 0 ? 'подорожает' : 'подешевеет'} на {Math.abs(r.rateDelta).toFixed(2)}</p></Tile>)}</Tiles></>;
+}
+
+// ——— чьи деньги победят ———
+function Money({ v, cmd, go }: P) {
+  const caps = have('caps'), over = net.legends.flags.r02_outcome, print = <Act main t="Печатать" no={!have('union_print_plate') && 'Нужна печатная форма из стола Шпака'} sub={`Подозрение ${v.counterfeitHeat}%`} on={() => cmd({ do: 'r02_counterfeit' })} />;
+  if (over) return <><Intro>{({ ruin_caps: 'Облигации победили: запас крышек Горы Мусора утоплен.', bonds_crash: 'Облигации рухнули: вся долина узнала, сколько их напечатано.', counterfeit: 'По долине ходят ваши облигации. Они почти как настоящие.', heist: 'Хранилище казначейства пусто.' } as Record<string, string>)[String(over)] ?? ''}</Intro>{have('union_print_plate') > 0 && print}</>;
+  return <><Intro>Союз печатает облигации, Гора Мусора держится за крышки. Выбрать сторону можно один раз.</Intro>
+    <Tiles>
+      <Tile t="За Союз" act={<Act main t="Утопить крышки" no={caps < R02_CONFIG.ruinCapsCost && `Нужно ${R02_CONFIG.ruinCapsCost} крышек`} on={() => cmd({ do: 'r02_ruin_caps' })} />}><p>Скупить и утопить запас крышек Горы Мусора. Стоит {R02_CONFIG.ruinCapsCost} крышек, казна даст 1500 облигаций.</p></Tile>
+      <Tile t="За Гору Мусора" act={<Act main t="Огласить книгу" no={!have('union_emission_book') && 'Книга лежит в хранилище казначейства'} on={() => cmd({ do: 'r02_crash_bonds' })} />}><p>Рассказать долине, сколько бумаги напечатано. 1500 крышек, но Союз не простит.</p></Tile>
+      <Tile t="За себя" act={print}><p>Печатать облигации самим: по {R02_CONFIG.counterfeitBatchBonds} за раз. Курс падает, подозрение растёт.</p></Tile>
+      <Tile t="Забрать всё" act={<Act main warn t="Осмотреть хранилище" on={() => go('heist')} />}><p>Ограбить казначейство. После этого на Посту вас будут искать.</p></Tile>
+    </Tiles></>;
+}
+
 // ——— хранилище ———
-const VAULT_AT: [number, number] = [784, 340], LIFT_AT = ELEVATOR.grainLift, DREZINA_AT = ELEVATOR.drezina;
+const VAULT_AT: [number, number] = [787.6, 330.4], LIFT_AT = ELEVATOR.grainLift, DREZINA_AT = ELEVATOR.drezina;
 function Heist({ v, cmd }: P) {
   const s = v.heistStep, order = ['idle', 'scouted', 'distracted', 'lift_jammed', 'vault_open', 'escaped'], i = order.indexOf(s);
   const at = (p: readonly [number, number], m = 9) => distTo(p[0], p[1]) > m && `Это делают на месте: ${way(p[0], p[1])}`;
@@ -175,7 +172,7 @@ function Elections({ v, cmd }: P) {
   if (r.done) return <><Intro>{r.winner === 'cancelled' ? 'Выборы отменены: бидоны подменили и попались. Городом командует капитан Гуменюк.' : `Комендант Поста № 3 — ${r.winner === 'gang' ? 'вы' : R01_CANDIDATES[r.winner as R01CandidateId]?.name ?? '—'}.`}</Intro>
     {r.winner === 'gang' && <Card t="Указы коменданта"><div className="unacts">{R01_DECREES.map(d => <Act key={d.id} t={d.name} sub={d.desc} no={r.activeDecree === d.id && 'Подписан'} on={() => cmd({ do: 'r01_act', kind: 'decree', id: d.id })} />)}</div></Card>}</>;
   if (!r.active) return <><Intro>Город выбирает коменданта. Голосуют фасолью: каждый житель бросает зерно в бидон. У вас будет пять дней и по три дела в день, чтобы ваш кандидат победил.</Intro>
-    <div className="uncases three">{ids.map(c => <div key={c} className="uncase"><h4>{R01_CANDIDATES[c].name}</h4><p>«{R01_CANDIDATES[c].slogan}»</p><p>Сейчас за него: {votes(c)}%</p><Act main t={c === 'gang' ? 'Выдвинуть себя' : 'Поддержать'} on={() => cmd({ do: 'r01_start', candidate: c })} /></div>)}</div></>;
+    <Tiles>{ids.map(c => <Tile key={c} t={R01_CANDIDATES[c].name} act={<Act main t={c === 'gang' ? 'Выдвинуть себя' : 'Поддержать'} on={() => cmd({ do: 'r01_start', candidate: c })} />}><p>«{R01_CANDIDATES[c].slogan}»</p><p>{c === 'gang' ? 'Сейчас за вас' : 'Сейчас голосов'}: {votes(c)}%</p></Tile>)}</Tiles></>;
   const me = r.myCandidate ?? 'gang', g0 = R01_GROUPS.find(g => g.id === grp)!;
   const need: Record<string, string | false> = { soldiers: skill('Ремонт') < 30 && have('steel') < 2 && 'Нужен Ремонт 30 или 2 стали', settlers: !have('bandage') && !have('stim') && 'Нужен бинт или стимулятор', refugees: skill('Красноречие') < 35 && have('union_bond') < 25 && 'Нужно Красноречие 35 или 25 облигаций' };
   return <>
@@ -195,8 +192,8 @@ function Elections({ v, cmd }: P) {
         <Act t="Выйти на дебаты" sub="Один раз за кампанию · до +14% у всех с Красноречием 40" no={r.debateDone ? 'Дебаты уже были' : full} on={() => cmd({ do: 'r01_act', kind: 'debate' })} />
         {net.roster.size > 1 && <Act t="Разогреть толпу" sub="Следующая речь напарника подействует сильнее" on={() => cmd({ do: 'r01_act', kind: 'claque' })} />}</div></Card>}
     <Card t="Грязные приёмы"><div className="unacts two">
-      {me !== 'gumenyuk' && <Act t="Разоблачить Гуменюка" sub="−24% у всех групп" no={full || (!have('union_assault_plan') && 'Нужен план штурма из его стола у башни № 1')} on={() => cmd({ do: 'r01_act', kind: 'dirt', target: 'gumenyuk' })} />}
-      {me !== 'bravina' && <Act t="Разоблачить Бравину" sub="−24% у всех групп" no={full || (!have('union_secret_order') && 'Нужен секретный приказ из её сейфа у башни № 3')} on={() => cmd({ do: 'r01_act', kind: 'dirt', target: 'bravina' })} />}
+      {me !== 'gumenyuk' && <Act t="Разоблачить Гуменюка" sub="−24% у всех групп" no={full || (!have('union_assault_plan') && 'Нужен план штурма из его стола в башне № 1')} on={() => cmd({ do: 'r01_act', kind: 'dirt', target: 'gumenyuk' })} />}
+      {me !== 'bravina' && <Act t="Разоблачить Бравину" sub="−24% у всех групп" no={full || (!have('union_secret_order') && 'Нужен секретный приказ из её сейфа в башне № 3')} on={() => cmd({ do: 'r01_act', kind: 'dirt', target: 'bravina' })} />}
       <Act warn t="Подменить бидоны" sub="+28% · без Проворства 30 можно попасться, и выборы отменят" no={full || (skill('Взлом') < R01_CONFIG.rigLockSkill && have('union_bond') < 120 && `Нужен Взлом ${R01_CONFIG.rigLockSkill} или 120 облигаций`)} on={() => cmd({ do: 'r01_act', kind: 'rig' })} /></div></Card>
     <Act t="Закончить кампанию и считать фасоль сейчас" sub="Остаток дней сгорит" on={() => cmd({ do: 'r01_act', kind: 'tally' })} />
   </>;
@@ -267,7 +264,7 @@ function Treaty({ v, cmd }: P) {
     <Card t="Подписать"><div className="unacts two"><Act main t="Подписать со всеми" no={!e.canSignFull && (e.selectedCount < e.minClauses ? `Пунктов ${e.selectedCount} из ${e.minClauses}` : 'Не все согласны')} on={() => cmd({ do: 'r07_sign', partial: false })} /><Act t="Подписать с теми, кто согласен" sub="Остальные останутся без воды" no={!e.canSignPartial && 'Согласных пока мало'} on={() => cmd({ do: 'r07_sign', partial: true })} /></div></Card>
     <Card t="Не договором"><div className="unacts two"><Act t="Раскрыть план штурма" sub="Нужны бумаги Гуменюка или Бравиной" no={!have('union_assault_plan') && !have('union_secret_order') && 'Нужен план штурма или секретный приказ Совета'} on={() => cmd({ do: 'r07_expose' })} />
       <Act t="Остановить штурм изнутри" sub="Солдаты откажутся стрелять" no={!have('union_assault_plan') && !['release', 'bravina'].includes(String(net.legends.flags.r03_outcome)) && 'Нужен план штурма, Полынь в спутницах или показания Юрко'} on={() => cmd({ do: 'r07_assault', choice: 'mutiny' })} /><Act t="Защищать плотину с долиной" on={() => cmd({ do: 'r07_assault', choice: 'defend_dam' })} />
-      <Act warn t="Помочь Союзу взять плотину" on={() => cmd({ do: 'r07_assault', choice: 'aid_union' })} /><Act t="Заставить Союз уйти" sub="Без денег армия не воюет" no={net.legends.flags.r02_outcome !== 'bonds_crash' && 'Сначала обрушьте облигации в обменнике'} on={() => cmd({ do: 'r07_assault', choice: 'force_withdraw' })} /></div></Card>
+      <Act warn t="Помочь Союзу взять плотину" on={() => cmd({ do: 'r07_assault', choice: 'aid_union' })} /><Act t="Заставить Союз уйти" sub="Без денег армия не воюет" no={net.legends.flags.r02_outcome !== 'bonds_crash' && 'Сначала обрушьте облигации: дело «Бумага против крышек»'} on={() => cmd({ do: 'r07_assault', choice: 'force_withdraw' })} /></div></Card>
   </>;
 }
 
@@ -286,18 +283,23 @@ function Poser({ look, x, anim }: { look: Look; x: number; anim: string }) {
   useFrame((_, dt) => ch?.update(Math.min(dt, 0.05)));
   return <group position={[x, 0, 0]} rotation-y={-x * 0.18}>{ch && <primitive object={ch.root} />}</group>;
 }
+/** Фон снимка: кадр ворот, снятый из игры в эту минуту */
+function Backdrop({ src }: { src: HTMLCanvasElement | null }) {
+  const scene = useThree(s => s.scene);
+  useEffect(() => { if (!src) return; const t = new THREE.CanvasTexture(src); t.colorSpace = THREE.SRGBColorSpace; scene.background = t; return () => { scene.background = null; t.dispose(); }; }, [src, scene]);
+  return null;
+}
 function Photo({ cmd }: P) {
-  const [n, setN] = useState(0), [flash, setFlash] = useState(true), box = useRef<HTMLDivElement>(null!), hero = useHero(s => s.look);
+  const [n, setN] = useState(0), [flash, setFlash] = useState(true), box = useRef<HTMLDivElement>(null!), hero = useHero(s => s.look), [bg] = useState(() => gateShot.take?.() ?? null);
   useEffect(() => { setFlash(true); sfx('tick'); const t = setTimeout(() => setFlash(false), 450); return () => clearTimeout(t); }, [n]);
   const folk = [{ id: net.id!, look: hero }, ...[...net.roster.entries()].filter(([id]) => id !== net.id!).map(([id, p]) => ({ id, look: (p as { look?: Look }).look ?? hero }))].slice(0, 4), poses = ['idle', 'talk', 'dance'];
   const save = () => { const c = box.current.querySelector('canvas'); if (!c) return; const a = document.createElement('a'); a.href = c.toDataURL('image/png'); a.download = 'фото-пост-3.png'; a.click(); };
   return <>
-    <Intro>Снимок готов. Пропуск временного жителя лежит в рюкзаке: с ним пускают в башни.</Intro>
+    <Intro>{net.quest.flags.post3_pass ? 'Снимок готов. Он лежит в рюкзаке.' : 'Снимок готов. Отнесите его сержанту Груше у ворот: она выдаст пропуск.'}</Intro>
     <div className="unphoto" ref={box}>
-      <Canvas dpr={[1, 2]} camera={{ fov: 28, position: [0, 1.35, 4.6], near: 0.1, far: 30 }} gl={{ antialias: true, preserveDrawingBuffer: true, toneMapping: THREE.ACESFilmicToneMapping }} onCreated={({ camera }) => camera.lookAt(0, 1.05, 0)}>
-        <color attach="background" args={['#b9a477']} /><hemisphereLight args={['#fff4dc', '#6a5a40', 1.7]} /><directionalLight position={[1.5, 3, 4]} intensity={2.4} />
-        <mesh position={[0, 1.6, -1.1]}><planeGeometry args={[7, 4]} /><meshStandardMaterial color="#a8443a" roughness={0.95} /></mesh><mesh rotation-x={-Math.PI / 2}><planeGeometry args={[7, 5]} /><meshStandardMaterial color="#5f5140" roughness={1} /></mesh>
-        {folk.map((f, i) => <Poser key={`${f.id}${n}`} look={f.look} x={(i - (folk.length - 1) / 2) * 0.85} anim={poses[(n + i) % 3]} />)}
+      <Canvas dpr={[1, 2]} camera={{ fov: 28, position: [0, 1.5, 3.1], near: 0.1, far: 30 }} gl={{ antialias: true, preserveDrawingBuffer: true, toneMapping: THREE.ACESFilmicToneMapping }} onCreated={({ camera }) => camera.lookAt(0, 1.32, 0)}>
+        <color attach="background" args={['#8fa0a8']} /><Backdrop src={bg} /><hemisphereLight args={['#eef2f4', '#8a7a5a', 1.5]} /><directionalLight position={[-2, 3, 3]} intensity={2.2} color="#fff0d4" />
+        {folk.map((f, i) => <Poser key={`${f.id}${n}`} look={f.look} x={(i - (folk.length - 1) / 2) * 0.62} anim={poses[(n + i) % 3]} />)}
       </Canvas>
       <footer>ПОСТ № 3 «ЭЛЕВАТОР» · ДЕНЬ {net.clock.day}</footer>{flash && <div className="unflash" />}
     </div>
@@ -306,9 +308,9 @@ function Photo({ cmd }: P) {
 }
 
 const SCREENS: Record<UnionTab, [string, (p: P) => ReactNode]> = {
-  board: ['Доска дел Поста № 3', p => <Board {...p} />], kpp: ['Ворота: проверка документов', p => <Kpp {...p} />], exchange: ['Обменник', p => <Exchange {...p} />], heist: ['Хранилище казначейства', p => <Heist {...p} />],
+  board: ['Доска дел Поста № 3', p => <Board {...p} />], kpp: ['Ворота: проверка документов', p => <Kpp {...p} />], exchange: ['Обменная касса', p => <Exchange {...p} />], rumors: ['Слухи базара', p => <Rumors {...p} />], money: ['Бумага против крышек', p => <Money {...p} />], heist: ['Хранилище казначейства', p => <Heist {...p} />],
   elections: ['Выборы коменданта', p => <Elections {...p} />], diary: ['Архив Хартии', p => <Diary {...p} />], walker: ['Ходок: поиск Юрко', p => <Walker {...p} />], boundary: ['Межа надела № 117', p => <Boundary {...p} />],
-  treaty: ['Водный договор', p => <Treaty {...p} />], laws: ['Дежурный патруль', p => <Laws {...p} />], photo: ['Фотобудка', p => <Photo {...p} />],
+  treaty: ['Водный договор', p => <Treaty {...p} />], laws: ['Караульная: законы Поста', p => <Laws {...p} />], photo: ['Фотобудка', p => <Photo {...p} />],
 };
 
 /** Экран места на Посту № 3: открывается сервером по точке или реплике, закрывается по Esc */
@@ -329,7 +331,6 @@ export function UnionHud() {
   const [title, body] = SCREENS[tab];
   return <div className="hackwrap"><div className={`unbox un-${tab}`}>
     <header><h3>{title}</h3><div className="unpurse"><span>Крышки <b>{have('caps')}</b></span><span>Облигации <b>{have('union_bond')}</b></span><span>{v.repTier}, {v.rep > 0 ? '+' : ''}{v.rep}</span><span>{clockLabel(net.worldTimeNow())}</span></div></header>
-    {v.wanted && tab !== 'laws' && <div className="unverdict bad"><b>Вас ищут на Посту № 3</b><span>Снять розыск можно у дежурного патруля на площади.</span></div>}
     <main>{body({ v, cmd, go: t => cmd({ do: 'union_open', tab: t }) })}</main>
     <footer><button className="unlink" onClick={close}>Закрыть <kbd>Esc</kbd></button></footer>
   </div></div>;

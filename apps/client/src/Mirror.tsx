@@ -34,7 +34,7 @@ const box = new THREE.BoxGeometry(1, 1, 1);
 export function Mirrors() {
   return <>{INTERACT.filter(i => i.mirror).map(i => {
     const hub = i.id === 'mirror_hub'; return (
-      <group key={i.id} position={hub ? [i.x, 1.5, -122.87] : [i.x - 0.66, 1.5, i.z]} rotation-y={hub ? 0 : Math.PI / 2}>
+      <group key={i.id} position={hub ? [i.x, 1.5, -123.1] : [i.x - 0.66, 1.5, i.z]} rotation-y={hub ? Math.PI : Math.PI / 2}>
         <mesh geometry={box} material={frame} scale={[0.66, 0.96, 0.03]} castShadow /><mesh geometry={box} material={glass} scale={[0.58, 0.88, 0.012]} position-z={0.016} />
         <mesh geometry={box} material={frame} scale={[0.6, 0.025, 0.14]} position={[0, -0.52, 0.07]} castShadow /><mesh geometry={box} material={bulb} scale={[0.42, 0.04, 0.05]} position={[0, 0.54, 0.05]} />
       </group>); })}</>;

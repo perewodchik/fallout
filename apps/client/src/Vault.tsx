@@ -13,6 +13,10 @@ import { RoomPips } from './PipProp';
 import { Inst, type P } from './Surface';
 import { pbr } from './pbr';
 import { lampOf } from './lights';
+import { at } from './Soundscape';
+import { combatUI } from './combat';
+import { jobK } from './char/work';
+import { Fire, makeBlasts, type Hearth } from './Fire';
 import { Reactor, CargoSign, cab } from './Reactor';
 
 const noRay = () => {};
@@ -24,39 +28,77 @@ function canvas(w: number, h: number, draw: (g: CanvasRenderingContext2D) => voi
   const t = new THREE.CanvasTexture(c); if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 let seed = 7; const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
-/** Крашеный металл: пятна, потёртости, подтёки; seam — шаг стыков листов, доля плитки */
-const paint = (base: string, seams: number[] = []) => canvas(512, 512, g => {
-  g.fillStyle = base; g.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 90; i++) { const r = 20 + rnd() * 70, x = rnd() * 512, y = rnd() * 512, a = g.createRadialGradient(x, y, 0, x, y, r); a.addColorStop(0, `rgba(${rnd() < 0.5 ? '0,0,0' : '255,250,235'},${0.035 + rnd() * 0.04})`); a.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = a; g.fillRect(x - r, y - r, r * 2, r * 2); }
-  for (let i = 0; i < 26; i++) { const x = rnd() * 512, y = rnd() * 400, l = 30 + rnd() * 110, a = g.createLinearGradient(0, y, 0, y + l); a.addColorStop(0, `rgba(60,38,20,${0.1 + rnd() * 0.12})`); a.addColorStop(1, 'rgba(60,38,20,0)'); g.fillStyle = a; g.fillRect(x, y, 1.5 + rnd() * 3, l); }
-  for (let i = 0; i < 70; i++) { g.strokeStyle = `rgba(${rnd() < 0.6 ? '20,20,20' : '255,255,255'},${0.05 + rnd() * 0.1})`; g.lineWidth = 0.6 + rnd(); const x = rnd() * 512, y = rnd() * 512; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rnd() - 0.5) * 50, y + (rnd() - 0.5) * 14); g.stroke(); }
-  for (const s of seams) { const x = s * 512; g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(x, 0, 3, 512); g.fillStyle = 'rgba(255,255,255,.16)'; g.fillRect(x + 3, 0, 2, 512); for (let y = 24; y < 512; y += 64) for (const dx of [-12, 15]) { g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath(); g.arc(x + dx, y + 1.5, 4, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.28)'; g.beginPath(); g.arc(x + dx, y, 2.6, 0, 7); g.fill(); } }
+/** Крашеный металл: выцветшие пятна, подтёки, сколы до грунта и ржавчины по кромкам листов, царапины; seam — шаг стыков, доля плитки */
+const paint = (base: string, seams: number[] = []) => canvas(1024, 1024, g => {
+  const N = 1024; g.fillStyle = base; g.fillRect(0, 0, N, N);
+  const blob = (x: number, y: number, r: number, c: string) => { for (const ox of x < r ? [0, N] : x > N - r ? [0, -N] : [0]) for (const oy of y < r ? [0, N] : y > N - r ? [0, -N] : [0]) { const a = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r); a.addColorStop(0, c); a.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = a; g.fillRect(x + ox - r, y + oy - r, r * 2, r * 2); } };
+  for (let i = 0; i < 130; i++) blob(rnd() * N, rnd() * N, 40 + rnd() * 170, `rgba(${rnd() < 0.5 ? '0,0,0' : '255,250,235'},${0.03 + rnd() * 0.045})`);
+  for (let i = 0; i < 5200; i++) { g.fillStyle = `rgba(${rnd() < 0.55 ? '0,0,0' : '255,255,255'},${rnd() * 0.055})`; g.fillRect(rnd() * N, rnd() * N, 1 + rnd() * 3, 1 + rnd() * 2); }
+  for (let i = 0; i < 34; i++) { const x = rnd() * N, y = rnd() * N * 0.75, l = 60 + rnd() * 260, w = 2 + rnd() * 7, a = g.createLinearGradient(0, y, 0, y + l); a.addColorStop(0, `rgba(70,40,18,${0.1 + rnd() * 0.16})`); a.addColorStop(1, 'rgba(70,40,18,0)'); g.fillStyle = a; g.beginPath(); g.moveTo(x, y); g.lineTo(x + w, y); g.lineTo(x + w * 0.6, y + l); g.lineTo(x + w * 0.3, y + l); g.fill(); }
+  for (let i = 0; i < 110; i++) { g.strokeStyle = `rgba(${rnd() < 0.55 ? '15,15,15' : '255,255,255'},${0.05 + rnd() * 0.13})`; g.lineWidth = 0.7 + rnd() * 1.3; const x = rnd() * N, y = rnd() * N, k = rnd() * 90; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rnd() - 0.5) * k, y + (rnd() - 0.5) * k * 0.4); g.stroke(); }
+  // скол: светлый ободок грунта, внутри ржавчина
+  const chip = (x: number, y: number, r: number) => { const pts = Array.from({ length: 9 }, (_, i) => { const a = i / 9 * 6.28, q = r * (0.5 + rnd() * 0.75); return [x + Math.cos(a) * q * 1.3, y + Math.sin(a) * q]; }); for (const [k, c] of [[1.35, 'rgba(206,198,176,.5)'], [1, '#4a3324'], [0.55, '#7a4424']] as [number, string][]) { g.fillStyle = c; g.beginPath(); for (const [px, py] of pts) g.lineTo(x + (px - x) * k, y + (py - y) * k); g.fill(); } };
+  for (let i = 0; i < 16; i++) chip(rnd() * N, rnd() * N, 1.5 + rnd() * rnd() * 8);
+  for (const s of seams) {
+    const x = s * N; blob((x + N - 1) % N, rnd() * N, 120, 'rgba(45,28,14,.16)'); const gr = g.createLinearGradient(x - 26, 0, x + 34, 0); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(0.45, 'rgba(20,14,8,.3)'); gr.addColorStop(0.55, 'rgba(20,14,8,.3)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - 26, 0, 60, N);
+    g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(x, 0, 5, N); g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(x + 5, 0, 2.5, N);
+    for (let y = 40; y < N; y += 128) for (const dx of [-22, 30]) { const X = x + dx < 0 ? x + dx + N : x + dx; g.fillStyle = 'rgba(0,0,0,.4)'; g.beginPath(); g.arc(X, y + 3, 8, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.24)'; g.beginPath(); g.arc(X, y, 5.5, 0, 7); g.fill(); const a = g.createLinearGradient(0, y + 6, 0, y + 70); a.addColorStop(0, 'rgba(96,50,20,.34)'); a.addColorStop(1, 'rgba(96,50,20,0)'); if (rnd() < 0.6) { g.fillStyle = a; g.fillRect(X - 3, y + 6, 5, 64); } }
+    for (let i = 0; i < 22; i++) chip(x + 8 + rnd() * 10, rnd() * N, 2 + rnd() * 5);
+  }
 });
+/** Рельеф и блеск под краску: швы, заклёпки, вмятины — чтобы листы ловили свет. Общие на все цвета */
+const relief = new Map<string, { bumpMap: THREE.Texture; roughnessMap: THREE.Texture }>();
+function reliefOf(seams: number[], kind: 'sheet' | 'tile' | 'plain' = 'sheet') {
+  const key = kind + seams.join(), hit = relief.get(key); if (hit) return hit; const N = 512;
+  const raw = (t: THREE.Texture) => { t.colorSpace = THREE.NoColorSpace; return t; };
+  const bumpMap = raw(canvas(N, N, g => {
+    g.fillStyle = '#808080'; g.fillRect(0, 0, N, N);
+    for (let i = 0; i < 26; i++) { const r = 14 + rnd() * 60, x = r + rnd() * (N - 2 * r), y = r + rnd() * (N - 2 * r), a = g.createRadialGradient(x, y, 0, x, y, r); a.addColorStop(0, `rgba(${rnd() < 0.7 ? '0,0,0' : '255,255,255'},${0.06 + rnd() * 0.12})`); a.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = a; g.fillRect(x - r, y - r, r * 2, r * 2); }
+    for (let i = 0; i < 5000; i++) { const v = rnd() < 0.5 ? 0 : 255; g.fillStyle = `rgba(${v},${v},${v},.05)`; g.fillRect(rnd() * N, rnd() * N, 2, 2); }
+    for (const s of seams) { const x = s * N; g.fillStyle = '#1c1c1c'; g.fillRect(x, 0, 3, N); g.fillStyle = '#9a9a9a'; g.fillRect(x + 3, 0, 9, N); for (let y = 20; y < N; y += 64) for (const dx of [-11, 15]) { const X = x + dx < 0 ? x + dx + N : x + dx, a = g.createRadialGradient(X, y, 0, X, y, 4.5); a.addColorStop(0, '#fff'); a.addColorStop(0.7, '#d8d8d8'); a.addColorStop(1, '#808080'); g.fillStyle = a; g.beginPath(); g.arc(X, y, 4.5, 0, 7); g.fill(); } }
+    if (kind === 'tile') { g.strokeStyle = '#151515'; g.lineWidth = 9; g.strokeRect(0, 0, N, N); g.strokeStyle = '#b0b0b0'; g.lineWidth = 4; g.strokeRect(9, 9, N - 18, N - 18); }
+  }));
+  const roughnessMap = raw(canvas(N, N, g => {
+    g.fillStyle = 'rgb(0,200,0)'; g.fillRect(0, 0, N, N); for (let i = 0; i < 70; i++) { const r = 20 + rnd() * 90, x = r + rnd() * (N - 2 * r), y = r + rnd() * (N - 2 * r), a = g.createRadialGradient(x, y, 0, x, y, r), v = rnd() < 0.55 ? 255 : 120; a.addColorStop(0, `rgba(0,${v},0,.32)`); a.addColorStop(1, `rgba(0,${v},0,0)`); g.fillStyle = a; g.fillRect(x - r, y - r, r * 2, r * 2); }
+    for (let i = 0; i < 60; i++) { g.strokeStyle = `rgba(0,${rnd() < 0.5 ? 255 : 110},0,.3)`; g.lineWidth = 1 + rnd() * 2; const x = rnd() * N, y = rnd() * N; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rnd() - 0.5) * 120, y + (rnd() - 0.5) * 40); g.stroke(); }
+  }));
+  const r = { bumpMap, roughnessMap }; relief.set(key, r); return r;
+}
+/** Плитка пола: фаска, крошка, затёртый проход, потёки грязи в швах */
+const tileTex = (base: string) => canvas(512, 512, g => {
+  const N = 512; g.fillStyle = base; g.fillRect(0, 0, N, N); for (let i = 0; i < 9000; i++) { const v = rnd(); g.fillStyle = v < 0.45 ? `rgba(0,0,0,${rnd() * 0.16})` : v < 0.9 ? `rgba(255,255,255,${rnd() * 0.12})` : `rgba(${rnd() < 0.5 ? '150,110,70' : '90,130,140'},${rnd() * 0.22})`; g.fillRect(rnd() * N, rnd() * N, 1 + rnd() * 3, 1 + rnd() * 3); }
+  for (let i = 0; i < 14; i++) { const x = rnd() * N, y = rnd() * N, r = 30 + rnd() * 110, a = g.createRadialGradient(x, y, 0, x, y, r); a.addColorStop(0, `rgba(${rnd() < 0.6 ? '20,16,12' : '230,225,210'},${0.05 + rnd() * 0.08})`); a.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = a; g.fillRect(0, 0, N, N); }
+  for (let i = 0; i < 26; i++) { g.strokeStyle = `rgba(${rnd() < 0.6 ? '10,10,10' : '240,240,235'},${0.06 + rnd() * 0.12})`; g.lineWidth = 0.8 + rnd() * 1.6; const x = rnd() * N, y = rnd() * N; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + (rnd() - 0.5) * 120, y + (rnd() - 0.5) * 60, x + (rnd() - 0.5) * 200, y + (rnd() - 0.5) * 90); g.stroke(); }
+  for (const [x0, y0, x1, y1] of [[0, 0, 26, 0], [N, 0, N - 26, 0], [0, 0, 0, 26], [0, N, 0, N - 26]]) { const a = g.createLinearGradient(x0, y0, x1, y1); a.addColorStop(0, 'rgba(22,16,10,.55)'); a.addColorStop(1, 'rgba(22,16,10,0)'); g.fillStyle = a; g.fillRect(0, 0, N, N); }
+  g.strokeStyle = '#1d2122'; g.lineWidth = 9; g.strokeRect(0, 0, N, N); g.strokeStyle = 'rgba(255,255,255,.16)'; g.lineWidth = 2.5; g.strokeRect(7, 7, N - 14, N - 14); for (let i = 0; i < 5; i++) { const q = rnd() * N, r = 4 + rnd() * 10; g.fillStyle = '#24211d'; g.beginPath(); g.arc(rnd() < 0.5 ? 2 : N - 2, q, r, 0, 7); g.fill(); }
+});
+/** Крашеный лист целиком: цвет, рельеф, блеск. Шероховатость поднята: карта блеска её приглушает */
+const sheet = (base: string, seams: number[], o: THREE.MeshStandardMaterialParameters = {}) => std({ map: paint(base, seams), ...reliefOf(seams), bumpScale: 2.4, ...o, roughness: Math.min(1, (o.roughness ?? 0.55) * 1.28) });
 const hazard = () => canvas(128, 128, g => { g.fillStyle = '#d9a520'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#17181a'; for (const o of [-128, 0, 128]) { g.beginPath(); g.moveTo(o, 128); g.lineTo(o + 64, 128); g.lineTo(o + 192, 0); g.lineTo(o + 128, 0); g.fill(); } for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(40,30,20,${rnd() * 0.4})`; g.fillRect(rnd() * 128, rnd() * 128, 3, 2); } });
 const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ vertexColors: true, ...o });
 const tinted = (m: THREE.MeshStandardMaterial, color: string, o: THREE.MeshStandardMaterialParameters = {}) => { const c = m.clone(); c.color.set(color); c.vertexColors = true; c.setValues(o); return c; };
 
 function makeMats() {
   return {
-    cream: std({ map: paint('#b7ae97', [0]), metalness: 0.15, roughness: 0.62 }), blue: std({ map: paint('#38597a', [0]), metalness: 0.25, roughness: 0.5 }),
-    slab: std({ map: paint('#8c8e88', [0]), metalness: 0.05, roughness: 0.88 }),
-    tech: std({ map: paint('#7d8a88', [0]), metalness: 0.3, roughness: 0.58 }), green: std({ map: paint('#3c5a50', [0]), metalness: 0.25, roughness: 0.52 }),
-    rib: std({ map: paint('#59646c'), metalness: 0.55, roughness: 0.45 }), dark: std({ color: '#23282c', metalness: 0.6, roughness: 0.5 }), black: std({ color: '#08090a', metalness: 0.2, roughness: 0.9 }),
-    yellow: std({ map: paint('#d8a624'), metalness: 0.2, roughness: 0.55 }), hazard: std({ map: hazard(), metalness: 0.2, roughness: 0.6 }), red: std({ map: paint('#9a2a1e'), metalness: 0.3, roughness: 0.5 }),
-    copper: std({ color: '#a8643a', metalness: 0.85, roughness: 0.38 }), pipe: std({ map: paint('#7c8a86'), metalness: 0.5, roughness: 0.42 }), steel: tinted(pbr('metal_plate', 1, { metal: 1 }), '#8d9499'),
+    cream: sheet('#b7ae97', [0], { metalness: 0.15, roughness: 0.6 }), blue: sheet('#38597a', [0], { metalness: 0.25, roughness: 0.5 }),
+    slab: sheet('#8c8e88', [0], { metalness: 0.05, roughness: 0.86 }),
+    tech: sheet('#7d8a88', [0], { metalness: 0.3, roughness: 0.55 }), green: sheet('#3c5a50', [0], { metalness: 0.25, roughness: 0.5 }),
+    rib: sheet('#59646c', [], { metalness: 0.55, roughness: 0.45 }), dark: std({ color: '#23282c', metalness: 0.6, roughness: 0.5 }), black: std({ color: '#08090a', metalness: 0.2, roughness: 0.9 }),
+    yellow: sheet('#d8a624', [], { metalness: 0.2, roughness: 0.55 }), hazard: std({ map: hazard(), metalness: 0.2, roughness: 0.6 }), red: sheet('#9a2a1e', [], { metalness: 0.3, roughness: 0.5 }),
+    copper: std({ color: '#a8643a', metalness: 0.85, roughness: 0.38 }), pipe: sheet('#7c8a86', [], { metalness: 0.5, roughness: 0.42 }), steel: tinted(pbr('metal_plate', 1, { metal: 1 }), '#8d9499'),
     floorTech: tinted(pbr('metal_plate', 1, { metal: 1 }), '#5d676e', { roughness: 0.85 }), concrete: tinted(pbr('cracked_concrete_wall', 1), '#8f8d86'), ceil: std({ map: canvas(512, 512, g => { g.fillStyle = '#7f827c'; g.fillRect(0, 0, 512, 512); for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${rnd() < 0.5 ? '255,255,255' : '20,20,20'},${rnd() * 0.07})`; g.fillRect(rnd() * 512, rnd() * 512, 3, 3); } for (let i = 0; i < 26; i++) { const x = rnd() * 512, y = rnd() * 512, r = 15 + rnd() * 70, a = g.createRadialGradient(x, y, 0, x, y, r); a.addColorStop(0, `rgba(80,58,32,${0.05 + rnd() * 0.09})`); a.addColorStop(0.6, 'rgba(80,58,32,.04)'); a.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = a; g.fillRect(0, 0, 512, 512); } g.strokeStyle = '#3c3f3c'; g.lineWidth = 6; g.strokeRect(0, 0, 256, 256); g.strokeRect(256, 256, 256, 256); g.strokeRect(0, 0, 512, 512); }), roughness: 1, metalness: 0 }),
-    rust: tinted(pbr('rusty_metal_02', 1, { metal: 1 }), '#a39a90'), shutter: tinted(pbr('painted_metal_shutter', 1, { metal: 0.4 }), '#8fa0aa'), wood: std({ map: canvas(512, 512, g => { for (let i = 0; i < 8; i++) { const y = i * 64, l = 26 + rnd() * 9; g.fillStyle = `hsl(${24 + rnd() * 5},${34 + rnd() * 8}%,${l}%)`; g.fillRect(0, y, 512, 64); for (let k = 0; k < 34; k++) { g.strokeStyle = `rgba(${rnd() < 0.65 ? '25,12,4' : '190,140,90'},${0.06 + rnd() * 0.13})`; g.lineWidth = 0.6 + rnd() * 1.6; const yy = y + rnd() * 64; g.beginPath(); g.moveTo(0, yy); g.bezierCurveTo(170, yy + rnd() * 8 - 4, 340, yy + rnd() * 8 - 4, 512, yy); g.stroke(); } g.fillStyle = 'rgba(10,5,2,.6)'; g.fillRect(0, y, 512, 2.5); g.fillRect((i * 197) % 512, y, 2.5, 64); } }), roughness: 0.62 }), leather: std({ color: '#4a2c1c', roughness: 0.55 }), white: std({ color: '#d9d8cf', roughness: 0.55 }), cloth: std({ color: '#3f6391', roughness: 0.95 }),
+    deck: sheet('#86705f', [0, 0.5], { metalness: 0.08, roughness: 0.92 }), rust: tinted(pbr('rusty_metal_02', 1, { metal: 1 }), '#a39a90'), shutter: tinted(pbr('painted_metal_shutter', 1, { metal: 0.4 }), '#8fa0aa'), wood: std({ map: canvas(512, 512, g => { for (let i = 0; i < 8; i++) { const y = i * 64, l = 26 + rnd() * 9; g.fillStyle = `hsl(${24 + rnd() * 5},${34 + rnd() * 8}%,${l}%)`; g.fillRect(0, y, 512, 64); for (let k = 0; k < 34; k++) { g.strokeStyle = `rgba(${rnd() < 0.65 ? '25,12,4' : '190,140,90'},${0.06 + rnd() * 0.13})`; g.lineWidth = 0.6 + rnd() * 1.6; const yy = y + rnd() * 64; g.beginPath(); g.moveTo(0, yy); g.bezierCurveTo(170, yy + rnd() * 8 - 4, 340, yy + rnd() * 8 - 4, 512, yy); g.stroke(); } g.fillStyle = 'rgba(10,5,2,.6)'; g.fillRect(0, y, 512, 2.5); g.fillRect((i * 197) % 512, y, 2.5, 64); } }), roughness: 0.62 }), leather: std({ color: '#4a2c1c', roughness: 0.55 }), white: std({ color: '#d9d8cf', roughness: 0.55 }), cloth: std({ color: '#3f6391', roughness: 0.95 }),
     lamp: std({ color: '#fff6df', emissive: '#ffefc8', emissiveIntensity: 2.4 }), cold: std({ color: '#e8f6ff', emissive: '#bfe4ff', emissiveIntensity: 2.2 }), amber: std({ color: '#ffb347', emissive: '#ff9a20', emissiveIntensity: 2 }), grow: std({ color: '#ffd0ff', emissive: '#d56bff', emissiveIntensity: 1.6 }), sky: std({ color: '#fff2d2', emissive: '#ffe9bd', emissiveIntensity: 2.6 }),
     crateBox: new THREE.MeshStandardMaterial({ map: paint('#7a5a36', [0, 0.5]), roughness: 0.85 }), doorLeaf: new THREE.MeshStandardMaterial({ map: paint('#6f7c82', [0]), metalness: 0.55, roughness: 0.4 }), prop: new THREE.MeshStandardMaterial({ color: '#8a6a42', roughness: 0.8 }),
     rail: std({ color: '#c9a227', metalness: 0.5, roughness: 0.45 }), leaf: std({ color: '#3f7a3a', roughness: 0.9, side: THREE.DoubleSide }), soil: std({ color: '#2c2018', roughness: 1 }),
     glass: std({ color: '#8fb6c4', transparent: true, opacity: 0.22, roughness: 0.1, metalness: 0.1, depthWrite: false }), checker: std({ map: canvas(128, 128, g => { g.fillStyle = '#b9b29e'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#4b5f6b'; g.fillRect(0, 0, 64, 64); g.fillRect(64, 64, 64, 64); for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(30,25,20,${rnd() * 0.16})`; g.fillRect(rnd() * 128, rnd() * 128, 4, 3); } }), roughness: 0.45, metalness: 0.05 }),
-    tile: std({ map: canvas(256, 256, g => { g.fillStyle = '#5d6468'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 1400; i++) { g.fillStyle = `rgba(${rnd() < 0.5 ? '255,255,255' : '0,0,0'},${rnd() * 0.07})`; g.fillRect(rnd() * 256, rnd() * 256, 3, 3); } g.strokeStyle = '#2d3336'; g.lineWidth = 5; g.strokeRect(0, 0, 256, 256); g.strokeStyle = 'rgba(255,255,255,.12)'; g.lineWidth = 2; g.strokeRect(5, 5, 246, 246); }), metalness: 0.2, roughness: 0.6 }),
-    teal: std({ map: paint('#2a5661', [0]), metalness: 0.25, roughness: 0.52 }),
+    tile: std({ map: tileTex('#646b6e'), ...reliefOf([], 'tile'), bumpScale: 2, metalness: 0.15, roughness: 0.72 }),
+    crust: std({ map: paint('#b06f2c'), roughness: 0.85 }), teal: sheet('#2a5661', [0], { metalness: 0.25, roughness: 0.52 }),
     // Убежище 189 «Чёт-Нечет»: изумрудный низ, винный ковролин, латунь, зелёное сукно
     // лагерь «Утро» (сон 163): побелка, крашеный шифер, берёзы и хвоя; skin — лица спящих в капсулах
     lime: std({ map: paint('#efe6cf', [0]), metalness: 0, roughness: 0.9 }), mint: std({ map: paint('#a9cfc0', [0]), metalness: 0, roughness: 0.85 }), roofR: std({ map: paint('#b5503a', [0, 0.25, 0.5, 0.75]), metalness: 0.05, roughness: 0.75 }), roofB: std({ map: paint('#3a7f8c', [0, 0.25, 0.5, 0.75]), metalness: 0.05, roughness: 0.75 }),
     birch: std({ map: canvas(128, 256, g => { g.fillStyle = '#ece7da'; g.fillRect(0, 0, 128, 256); for (let i = 0; i < 26; i++) { g.fillStyle = `rgba(30,28,26,${0.4 + rnd() * 0.5})`; g.fillRect(rnd() * 128, rnd() * 256, 8 + rnd() * 26, 2 + rnd() * 4); } }), roughness: 0.95 }), crown: std({ color: '#6fa544', roughness: 1, flatShading: true }), pine: std({ color: '#3c7440', roughness: 1, flatShading: true }),
-    asphaltY: std({ color: '#a08a66', metalness: 0, roughness: 1 }), beach: std({ color: '#cfae74', metalness: 0, roughness: 1 }), skin: std({ color: '#d9b095', roughness: 0.75 }),
+    gravel: tinted(pbr('dry_ground_rocks', 3), '#8d8778', { roughness: 1 }), asphaltY: std({ color: '#a08a66', metalness: 0, roughness: 1 }), beach: std({ color: '#cfae74', metalness: 0, roughness: 1 }), skin: std({ color: '#d9b095', roughness: 0.75 }),
     // залы города «Завтра»: неон, бархат, мрамор, тёмно-синие стены
     lampB: std({ color: '#bdeeff', emissive: '#27b8ff', emissiveIntensity: 2.4 }), lampP: std({ color: '#ffc4e6', emissive: '#ff3fa4', emissiveIntensity: 2.2 }), lampR: std({ color: '#ffb0a0', emissive: '#ff3a20', emissiveIntensity: 1.8 }), lampG: std({ color: '#c8ffd8', emissive: '#2fe07a', emissiveIntensity: 1.6 }),
     navy: std({ map: paint('#1c2a52', [0]), metalness: 0.2, roughness: 0.6 }), velvet: std({ map: paint('#7a1828'), metalness: 0, roughness: 0.95 }), carpetB: std({ map: paint('#2a3364'), metalness: 0, roughness: 1 }), carpetR: std({ map: paint('#6a1c26'), metalness: 0, roughness: 1 }),
@@ -68,6 +110,9 @@ function makeMats() {
 }
 let mats: ReturnType<typeof makeMats> | null = null;
 export const M = () => mats ??= makeMats();
+const plain = new Map<string, THREE.Material>();
+/** Те же краски для отдельных мешей: у них нет цвета вершин, и без этой копии они выходят чёрными */
+export const MP = () => new Proxy({} as ReturnType<typeof makeMats>, { get: (_, k: string) => { let m = plain.get(k); if (!m) { m = (M() as any)[k] as THREE.Material; if (m.vertexColors) { m = m.clone(); m.vertexColors = false; } plain.set(k, m); } return m; } });
 export type Mat = keyof ReturnType<typeof makeMats>;
 export type V3 = [number, number, number];
 
@@ -86,9 +131,22 @@ export class Build {
     g.setAttribute('color', new THREE.BufferAttribute(c, 3)); const ng = g.index ? g.toNonIndexed() : g; ng.deleteAttribute('uv1');
     if (!this.parts.has(mat)) this.parts.set(mat, []); this.parts.get(mat)!.push(ng); return this;
   }
+  /** Грани уже поставленных коробок: «ось+сторона+координата» → прямоугольники. Две разные краски в одной плоскости мерцают при движении камеры */
+  private faces = new Map<string, [at: number, u0: number, u1: number, v0: number, v1: number, mat: Mat][]>();
+  /** Если грань ложится в плоскость чужой — вынести её на 5 мм наружу */
+  private lift(mat: Mat, axis: number, side: number, at: number, u0: number, u1: number, v0: number, v1: number) {
+    const key = (a: number) => `${axis}${side}${Math.round(a * 100)}`, hit = (a: number) => [-0.01, 0, 0.01].some(o => this.faces.get(key(a + o))?.some(f => (f[5] !== mat || this.dusty) && Math.abs(f[0] - a) < 0.0035 && Math.min(u1, f[2]) - Math.max(u0, f[1]) > 0.02 && Math.min(v1, f[4]) - Math.max(v0, f[3]) > 0.02));
+    let a = at; for (let i = 0; i < 8 && hit(a); i++) a += side * 0.005;
+    const k = key(a), l = this.faces.get(k); if (l) l.push([a, u0, u1, v0, v1, mat]); else this.faces.set(k, [[a, u0, u1, v0, v1, mat]]); return a;
+  }
   /** Коробка с текстурой в метрах; uv — размер плитки, м. Высокие грани режутся по высоте, чтобы затенение было плавным */
   box(mat: Mat, x: number, y: number, z: number, w: number, h: number, d: number, rot?: V3, uv = 2) {
     if (mat === 'hazard') uv = 0.5; if (mat === 'wood') uv = 1.4;
+    if (!rot || !(rot[0] || rot[1] || rot[2])) {
+      const X0 = x - w / 2, X1 = x + w / 2, Y0 = y - h / 2, Y1 = y + h / 2, Z0 = z - d / 2, Z1 = z + d / 2;
+      const x0 = this.lift(mat, 0, -1, X0, Y0, Y1, Z0, Z1), x1 = this.lift(mat, 0, 1, X1, Y0, Y1, Z0, Z1), z0 = this.lift(mat, 2, -1, Z0, X0, X1, Y0, Y1), z1 = this.lift(mat, 2, 1, Z1, X0, X1, Y0, Y1), y1 = this.lift(mat, 1, 1, Y1, X0, X1, Z0, Z1), y0 = h > 0.06 && Y0 > 1.8 ? this.lift(mat, 1, -1, Y0, X0, X1, Z0, Z1) : Y0;
+      x = (x0 + x1) / 2; w = x1 - x0; y = (y0 + y1) / 2; h = y1 - y0; z = (z0 + z1) / 2; d = z1 - z0;
+    }
     const g = new THREE.BoxGeometry(w, h, d, 1, h > 1.2 ? Math.min(8, Math.ceil(h / 0.6)) : 1, 1), n = g.attributes.normal, p = g.attributes.position, t = g.attributes.uv;
     const ox = rot ? 0 : x, oy = rot ? 0 : y, oz = rot ? 0 : z;
     for (let i = 0; i < p.count; i++) { const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), X = p.getX(i) + ox, Y = p.getY(i) + oy, Z = p.getZ(i) + oz; t.setXY(i, (ax > 0.5 ? Z : X) / uv, (ay > 0.5 ? Z : Y) / uv); }
@@ -122,6 +180,29 @@ export function wall(b: Build, w: Box, s: Style) {
   put(s.up, s.h / 2, s.h, 0); put(s.low, s.dado / 2, s.dado, 0.03); put('dark', 0.09, 0.18, 0.055); put('yellow', s.dado + 0.04, 0.07, 0.04); put('rib', s.h - 0.14, 0.28, 0.06); if (s.h > 5) { put('rib', 3.55, 0.22, 0.05); put('dark', 3.4, 0.05, 0.06); }
   const n = Math.max(1, Math.round(len / s.rib)); if (len > 1.2) for (let i = 0; i <= n; i++) { const a = Math.max(-len / 2 + 0.08, Math.min(len / 2 - 0.08, -len / 2 + len * i / n)); b.box('rib', w.x + (X ? a : 0), s.h / 2, w.z + (X ? 0 : a), X ? 0.16 : t + 0.16, s.h, X ? t + 0.16 : 0.16); }
 }
+/** Следы жизни на стенах и полу: потёки под трубами, копоть, натоптанные дорожки, пятна масла, трещины. Один меш на вид */
+const DECALS = {
+  leak: () => canvas(256, 512, g => { for (let i = 0; i < 16; i++) { const x = 30 + rnd() * 196, w = 4 + rnd() * 22, l = 160 + rnd() * 340, a = g.createLinearGradient(0, 0, 0, l); a.addColorStop(0, `rgba(${rnd() < 0.5 ? '84,44,16' : '30,26,20'},${0.28 + rnd() * 0.3})`); a.addColorStop(1, 'rgba(40,24,10,0)'); g.fillStyle = a; g.beginPath(); g.moveTo(x - w / 2, 0); g.lineTo(x + w / 2, 0); g.lineTo(x + w / 6, l); g.lineTo(x - w / 6, l); g.fill(); } }, false),
+  scuff: () => canvas(512, 512, g => { for (let i = 0; i < 70; i++) { const x = 60 + rnd() * 392, y = 60 + rnd() * 392, e = 1 - Math.hypot(x - 256, y - 256) / 256; g.strokeStyle = `rgba(${rnd() < 0.75 ? '12,11,10' : '225,220,205'},${Math.max(0, e) * (0.08 + rnd() * 0.22)})`; g.lineWidth = 2 + rnd() * 9; g.lineCap = 'round'; g.beginPath(); g.arc(x, y, 14 + rnd() * 70, rnd() * 6, rnd() * 6 + 0.5); g.stroke(); } const a = g.createRadialGradient(256, 256, 0, 256, 256, 250); a.addColorStop(0, 'rgba(26,20,14,.3)'); a.addColorStop(1, 'rgba(26,20,14,0)'); g.fillStyle = a; g.fillRect(0, 0, 512, 512); }, false),
+  oil: () => canvas(256, 256, g => { for (let i = 0; i < 9; i++) { const x = 90 + rnd() * 76, y = 90 + rnd() * 76, r = 20 + rnd() * 60, a = g.createRadialGradient(x, y, r * 0.4, x, y, r); a.addColorStop(0, 'rgba(10,9,8,.5)'); a.addColorStop(1, 'rgba(10,9,8,0)'); g.fillStyle = a; g.fillRect(0, 0, 256, 256); } for (let i = 0; i < 14; i++) { g.fillStyle = 'rgba(10,9,8,.55)'; g.beginPath(); g.arc(rnd() * 256, rnd() * 256, 1 + rnd() * 5, 0, 7); g.fill(); } }, false),
+  crack: () => canvas(512, 512, g => { const go = (x: number, y: number, a: number, w: number, n: number) => { for (let i = 0; i < n; i++) { const nx = x + Math.cos(a) * 16, ny = y + Math.sin(a) * 16; g.strokeStyle = 'rgba(8,8,8,.72)'; g.lineWidth = w * (1 - i / n) + 0.6; g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke(); g.strokeStyle = 'rgba(255,255,255,.14)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x + 2, y + 3); g.lineTo(nx + 2, ny + 3); g.stroke(); x = nx; y = ny; a += (rnd() - 0.5) * 0.9; if (w > 1.6 && rnd() < 0.2) go(x, y, a + (rnd() < 0.5 ? 1 : -1) * 0.9, w * 0.6, 8); } }; for (let i = 0; i < 3; i++) go(256, 256, i * 2.1 + rnd(), 4, 15); }, false),
+  soot: () => canvas(256, 512, g => { for (let i = 0; i < 40; i++) { const y = 500 - rnd() * 460, x = 128 + (rnd() - 0.5) * 90, r = 26 + (500 - y) * 0.16, a = g.createRadialGradient(x, y, 0, x, y, r); a.addColorStop(0, 'rgba(6,5,5,.28)'); a.addColorStop(1, 'rgba(6,5,5,0)'); g.fillStyle = a; g.fillRect(0, 0, 256, 512); } }, false),
+};
+/** x, y, z, ширина, высота, поворот: число — стена лицом на этот угол, 'f' — на полу */
+type Decal = [keyof typeof DECALS, number, number, number, number, number, number | 'f'];
+export function Decals({ list }: { list: Decal[] }) {
+  const ms = useMemo(() => (Object.keys(DECALS) as (keyof typeof DECALS)[]).flatMap(k => {
+    const gs = list.filter(d => d[0] === k).map(([, x, y, z, w, h, r], i) => { const g = new THREE.PlaneGeometry(w, h); if (r === 'f') { g.rotateZ(i * 1.7); g.rotateX(-Math.PI / 2); } else g.rotateY(r); g.translate(x, y, z); return g; }); if (!gs.length) return [];
+    const m = new THREE.Mesh(mergeGeometries(gs), new THREE.MeshStandardMaterial({ map: tex('decal' + k, DECALS[k]), transparent: true, depthWrite: false, roughness: k === 'oil' ? 0.6 : 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); m.receiveShadow = true; m.raycast = noRay; m.renderOrder = 1; return [m];
+  }), [list]);
+  return <>{ms.map((m, i) => <primitive key={i} object={m} />)}</>;
+}
+/** Дорожки и пятна по площади: n штук в прямоугольнике */
+const strew = (x0: number, x1: number, z0: number, z1: number, n: number, y = 0.018): Decal[] => Array.from({ length: n }, (_, i): Decal => { const k = i % 5; return [k === 3 ? 'oil' : k === 4 ? 'crack' : 'scuff', x0 + rnd() * (x1 - x0), y + i * 0.0004, z0 + rnd() * (z1 - z0), 1 + rnd() * 1.6, 1 + rnd() * 1.6, 'f']; });
+const N_ = 0, S_ = Math.PI, E_ = -Math.PI / 2, W_ = Math.PI / 2;   // куда смотрит стена: северная — на юг и т.д.
+const DEC3: Decal[] = [...strew(70.5, 83, 6, 12.4, 14), ...strew(85.5, 103, 9.1, 10.9, 12, 0.02), ...strew(88, 100, 2.8, 7.6, 7), ['soot', 79.5, 3.1, 4.29, 1.9, 2.2, N_], ['soot', 78.2, 3.2, 4.3, 1.3, 1.9, N_], ['soot', 83.69, 3.1, 6.4, 1.7, 2.0, E_], ['leak', 72.3, 2.6, 4.29, 1.1, 1.9, N_], ['leak', 90, 1.7, 8.8, 1.0, 1.7, N_], ['leak', 97.2, 1.75, 8.8, 1.3, 1.8, N_], ['leak', 102.2, 1.7, 8.8, 0.8, 1.6, N_], ['leak', 87, 1.9, 11.2, 1.0, 2.0, S_], ['leak', 99.6, 2, 11.2, 1.2, 2.1, S_], ['crack', 92, 2.6, 11.2, 1.3, 1.3, S_], ['leak', 80.4, 2.5, 13.71, 1.2, 2, S_]];
+const DEC2: Decal[] = [...strew(142, 181, -1.2, 1.2, 22), ...strew(152, 168, -11, -3, 14), ...strew(147, 172, 3, 8.5, 12), ['leak', 152.2, 2.4, -1.74, 1.1, 1.8, N_], ['leak', 170.5, 2.3, -1.74, 0.9, 1.7, N_], ['leak', 160.5, 2.4, 1.74, 1.2, 1.9, S_], ['crack', 175, 2.5, 1.74, 1.4, 1.4, S_], ['leak', 164, 2.1, -11.98, 1.3, 2, N_], ['leak', 156, 2.4, 8.98, 1.0, 1.7, S_]];
+const DEC1: Decal[] = [...strew(-9, 9, -9, 9, 26), ...strew(-3, 3, 12, 18.5, 9), ...strew(-16.5, -6, 13, 18.5, 8), ...strew(-3, 3, -13, -11.6, 4), ['leak', -17.95, 2.1, -4, 1.5, 2.4, W_], ['leak', -17.95, 2.1, 6.8, 1.1, 2.2, W_], ['leak', 17.95, 2.1, 5, 1.4, 2.4, E_], ['leak', 17.95, 2, -8.6, 1.1, 2.2, E_], ['crack', -15.5, 3, -10.95, 1.8, 1.8, N_], ['leak', -8.3, 5.9, -10.94, 1.4, 1.6, N_], ['leak', 8.6, 5.9, -10.94, 1.6, 1.6, N_], ['crack', 12.5, 2.8, 10.95, 1.5, 1.5, S_], ['leak', -10.9, 2.6, 19.2, 1.0, 1.6, S_]];
 /** Проём: толстая рама, порог с разметкой и стена над ним. axis — вдоль чего идёт стена */
 export function doorway(b: Build, x: number, z: number, w: number, axis: 'x' | 'z', s: Style, t = 0.5, H = s.door) {
   const X = axis === 'x', B = (m: Mat, a: number, y: number, l: number, h: number, d: number) => b.box(m, x + (X ? a : 0), y, z + (X ? 0 : a), X ? l : d, h, X ? d : l);
@@ -154,6 +235,7 @@ const SCREENS = [
   ['ОПЕКУН / УЗЕЛ 3', 'ядро ........ НОРМА', 'жители ...... 1000', 'дверь ....... ЗАКРЫТА', 'снаружи ..... <нет данных>', 'ночной доступ: 4 ЧЕЛ.', '> ТРЕВОГА ПЕРЕДАНА_'],
   ['СИСТЕМА ЖИЗНЕОБЕСПЕЧЕНИЯ', 'воздух ███████░░ 78%', 'вода   █████░░░░ 54%', 'ток    ████████░ 91%', 'фильтр № 7 — ЗАМЕНИТЬ', 'фильтр № 9 — ЗАМЕНИТЬ'],
   ['ЖУРНАЛ УЗЛА', '03:12 вход: НЕ В СПИСКЕ', '03:14 стойка 6: 94 °C', '03:15 стойка 6: ДЫМ', '03:15 охрана вызвана', '03:16 дверь: открыта'],
+  ['МЕНЮ · ВТОРНИК', 'борщ «Восход» ........ 2 талона', 'каша с котлетой ...... 3 талона', 'яйцо и морковь ....... 1 талон', 'тушёнка «Купол» ...... 4 талона', 'добавка .............. НЕ ПОЛОЖЕНА'],
 ];
 const screenTex = (i: number, color = '#62ffa0') => canvas(512, 360, g => {
   g.fillStyle = '#04110a'; g.fillRect(0, 0, 512, 360); g.fillStyle = color; g.font = '600 26px Iosevka, Consolas, monospace';
@@ -243,7 +325,8 @@ function makeTech(b: Build) {
   for (const z of [7.3, 8.6, 9.9]) { b.box('dark', 68.95, 1.16, z, 0.1, 0.5, 0.7); }
   // ядро «Опекуна»: колонна от пола до потолка
   const cx = 77.6, cz = 8.8; b.cyl('dark', cx, 0.16, cz, 1.12, 0.32, undefined, 1.05, 32); b.torus('hazard', cx, 0.33, cz, 1.02, 0.05, [Math.PI / 2, 0, 0]); b.cyl('tech', cx, 0.72, cz, 0.92, 0.8, undefined, 0.78, 8); b.cyl('dark', cx, 3.5, cz, 0.6, 1.4, undefined, 1.0, 8); b.cyl('rib', cx, 4.08, cz, 1.1, 0.24, undefined, 1.1, 32);
-  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + Math.PI / 8; b.box('rib', cx + Math.sin(a) * 0.86, 2.1, cz + Math.cos(a) * 0.86, 0.09, 3.9, 0.14, [0, a, 0]); }
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + Math.PI / 8; b.box('rib', cx + Math.sin(a) * 0.86, 0.84, cz + Math.cos(a) * 0.86, 0.09, 1.3, 0.14, [0, a, 0]); b.box('rib', cx + Math.sin(a) * 0.86, 3.3, cz + Math.cos(a) * 0.86, 0.09, 1.3, 0.14, [0, a, 0]); }
+  for (const y of [1.52, 2.6]) { b.torus('rib', cx, y, cz, 0.86, 0.05, [Math.PI / 2, 0, 0]); b.torus('yellow', cx, y + (y > 2 ? -0.05 : 0.05), cz, 0.88, 0.012, [Math.PI / 2, 0, 0]); }   // «глаз» ездит по этим двум кольцам — рёбер на его высоте нет
   for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; b.box('dark', cx + Math.sin(a) * 0.86, 1.25, cz + Math.cos(a) * 0.86, 0.74, 0.5, 0.16, [0, a, 0]); }
   // кабельные лотки: от ядра к рядам стоек
   const tray = (x0: number, z0: number, x1: number, z1: number, y: number) => { const X = x0 !== x1, l = Math.abs(x1 - x0) + Math.abs(z1 - z0), x = (x0 + x1) / 2, z = (z0 + z1) / 2; for (const k of [-0.26, 0.26]) b.box('rib', x + (X ? 0 : k), y, z + (X ? k : 0), X ? l : 0.04, 0.1, X ? 0.04 : l); for (let a = 0; a <= l; a += 0.4) b.box('rib', x + (X ? a - l / 2 : 0), y - 0.04, z + (X ? 0 : a - l / 2), X ? 0.05 : 0.54, 0.02, X ? 0.54 : 0.05); for (const [k, m, r] of [[-0.17, 'black', 0.045], [-0.07, 'red', 0.025], [0, 'black', 0.04], [0.09, 'yellow', 0.022], [0.17, 'black', 0.05]] as [number, Mat, number][]) b.pipe(m, x0 + (X ? 0 : k), z0 + (X ? k : 0), x1 + (X ? 0 : k), z1 + (X ? k : 0), y + 0.01, r, false); };
@@ -252,17 +335,24 @@ function makeTech(b: Build) {
   for (const [x, z] of [[71, 7.2], [71, 11], [75, 11], [81, 7.2], [81, 11]]) tube(b, x, 4.19, z, 1.5, true, 'cold');
   for (const x of [70, 74, 78, 82]) b.box('rib', x + 0.2, 4.1, 9, 0.18, 0.2, 10);
   // труба пожаротушения, вентили
-  b.pipe('red', 68.4, 13.5, 83.6, 13.5, 3.85, 0.06); b.pipe('red', 68.45, 4.4, 68.45, 13.5, 3.85, 0.06); b.cyl('red', 68.5, 1.9, 12.6, 0.06, 3.9); b.torus('red', 68.68, 1.4, 12.6, 0.16, 0.02, [0, Math.PI / 2, 0]);
+  b.pipe('red', 68.4, 13.5, 83.6, 13.5, 3.85, 0.06); b.pipe('red', 68.45, 4.4, 68.45, 13.5, 3.85, 0.06); b.cyl('red', 68.5, 1.9, 12.6, 0.06, 3.9); handwheel(b, 68.5, 1.4, 12.6, 'x', 0.15, 0.3); b.cyl('rib', 68.5, 1.4, 12.6, 0.1, 0.26, undefined, 0.1, 16); for (const y of [0.6, 2.4, 3.4]) { b.box('rib', 68.36, y, 12.6, 0.24, 0.05, 0.2); } b.cyl('dark', 68.5, 0.06, 12.6, 0.11, 0.12);
   // ——— тоннель: кольца-рёбра, трубы по стенам, кабели, решётка посередине
   for (const x of [85.6, 88, 90.4, 97.6, 100, 102.4]) { for (const z of [8.82, 11.18]) b.box('rib', x, 2.1, z, 0.3, 4.2, 0.2); b.box('rib', x, 3.98, 10, 0.3, 0.3, 2.6); for (const [z, r] of [[9.12, 0.7], [10.88, -0.7]]) b.box('rib', x, 3.62, z, 0.26, 0.95, 0.12, [r, 0, 0]); }
   b.box('grate', 94, 0.012, 10, 19.4, 0.024, 0.8, undefined, 0.5);
   b.pipe('copper', 84.4, 9.0, 103.6, 9.0, 2.65, 0.1); b.pipe('pipe', 84.4, 9.02, 103.6, 9.02, 2.95, 0.13); b.pipe('red', 84.4, 8.9, 92.6, 8.9, 2.4, 0.045); b.pipe('red', 95.4, 8.9, 103.6, 8.9, 2.4, 0.045); b.pipe('pipe', 84.4, 11.02, 92.6, 11.02, 2.9, 0.12); b.pipe('pipe', 95.4, 11.02, 103.6, 11.02, 2.9, 0.12); b.pipe('copper', 84.4, 11.1, 92.6, 11.1, 2.6, 0.05); b.pipe('copper', 95.4, 11.1, 103.6, 11.1, 2.6, 0.05);
-  for (const y of [1.55, 1.63, 1.71]) { b.pipe('black', 84.4, 8.83, 92.6, 8.83, y, 0.022); b.pipe('black', 95.4, 8.83, 103.6, 8.83, y, 0.022); } for (const x of [87, 99]) { b.torus('red', x, 2.65, 9.22, 0.17, 0.022); b.cyl('dark', x, 2.65, 9.14, 0.03, 0.2, [Math.PI / 2, 0, 0]); }
+  for (const y of [1.55, 1.63, 1.71]) { b.pipe('black', 84.4, 8.83, 92.6, 8.83, y, 0.022); b.pipe('black', 95.4, 8.83, 103.6, 8.83, y, 0.022); } for (const x of [87, 99]) { b.cyl('rib', x, 2.65, 9.0, 0.14, 0.24, [0, 0, Math.PI / 2], 0.14, 16); handwheel(b, x, 2.65, 9.0, 'z', 0.17, 0.28); }
   for (const x of [86.8, 92, 96.2, 101.2]) tube(b, x, 4.19, 10, 1.2);
+  { const c = WORLD.boxes.find(c => c.kind === 'crate' && c.x === 99.5)!; b.box('green', c.x, c.h / 2, c.z, c.w, c.h, c.d); for (const y of [0.06, c.h - 0.05]) b.box('rib', c.x, y, c.z, c.w + 0.05, 0.1, c.d + 0.05); for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.box('rib', c.x + sx * (c.w / 2 - 0.03), c.h / 2, c.z + sz * (c.d / 2 - 0.03), 0.1, c.h, 0.1); b.box('yellow', c.x, 0.6, c.z, c.w + 0.012, 0.08, c.d + 0.012); }   // ящик в тоннеле, на нём стоит коробка
   // ——— лестница на жилой уровень: ступени, перила, дверь наверху
   stairs(b, 104.5, 10, 2.2, 1, 12, 0.3, 0.2); b.box('steel', 108.4, 2.36, 10, 0.5, 0.1, 2.3); b.box('rib', 108.62, 3.6, 10, 0.1, 2.5, 1.9); b.box('blue', 108.56, 3.5, 10, 0.08, 2.2, 1.5); b.box('hazard', 108.5, 2.6, 10, 0.04, 0.3, 1.5); b.box('lamp', 108.5, 4.85, 10, 0.1, 0.12, 1.3); b.box('ceil', 106.4, 5.68, 10, 4.8, 0.16, 3.3); tube(b, 106, 5.58, 10, 1.3);
   // рабочий стол у входа: бобины, журналы
   b.box('wood', 72.4, 0.8, 12.9, 3, 0.07, 0.7); for (const k of [-1.35, 0, 1.35]) b.box('rib', 72.4 + k, 0.39, 12.9, 0.08, 0.78, 0.6); b.box('tech', 73.3, 0.4, 12.9, 0.8, 0.76, 0.6); for (const [x, y] of [[72.6, 0.86], [72.62, 0.9], [72.58, 0.94]]) b.cyl('black', x, y, 12.85, 0.17, 0.03, undefined, 0.17, 24); for (let i = 0; i < 5; i++) b.box((['red', 'blue', 'leather', 'green', 'yellow'] as Mat[])[i], 73.2 + i * 0.07, 0.98, 12.98, 0.055, 0.28, 0.2);
+}
+/** Маховик вентиля на трубе: корпус, шток, обод со спицами. axis — куда смотрит (в плюс) */
+function handwheel(b: Build, x: number, y: number, z: number, axis: 'x' | 'z', r: number, out: number) {
+  const X = axis === 'x', p = (d: number): V3 => X ? [x + d, y, z] : [x, y, z + d], rot: V3 = X ? [0, 0, Math.PI / 2] : [Math.PI / 2, 0, 0];
+  b.cyl('rib', ...p(out * 0.35), 0.05, out * 0.5, rot, 0.06, 14); b.cyl('steel', ...p(out * 0.6), 0.018, out * 0.9, rot, 0.018, 10); b.torus('red', ...p(out), r, r * 0.1, X ? [0, Math.PI / 2, 0] : [0, 0, 0]); b.cyl('red', ...p(out), r * 0.24, 0.05, rot, r * 0.24, 14);
+  for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3 + 0.3; b.box('red', ...p(out), X ? 0.02 : r * 1.95, 0.028, X ? r * 1.95 : 0.02, X ? [a, 0, 0] : [0, 0, a]); }
 }
 /** Бобина с лентой: тёмная намотка, стальной обод, трёхлучевая ступица. s = ±1 — смотрит вдоль z, 0 — на запад */
 function reel(b: Build, x: number, y: number, z: number, s: number, tape: number) {
@@ -281,78 +371,165 @@ function M00DoorLeaf({ id, x, z, axis }: { id: M00Door; x: number; z: number; ax
   const g = useRef<THREE.Group>(null!), k = useRef(0);
   useFrame((_, dt) => { const shut = WORLD.m00.includes(id) ? 1 : 0; k.current += (shut - k.current) * (1 - Math.exp(-dt * 5)); g.current.visible = k.current > 0.02; g.current.position.y = (1 - k.current) * 2.6; });
   return <group ref={g} position={[x, 0, z]} rotation-y={axis === 'x' ? 0 : Math.PI / 2} visible={false}>
-    <mesh position-y={1.35} material={M().tech} raycast={noRay}><boxGeometry args={[2.36, 2.7, 0.14]} /></mesh>
-    {[0.5, 1.35, 2.2].map(y => <mesh key={y} position-y={y} material={M().rib} raycast={noRay}><boxGeometry args={[2.2, 0.14, 0.2]} /></mesh>)}
-    <mesh position-y={1.0} material={M().hazard} raycast={noRay}><boxGeometry args={[2.3, 0.22, 0.17]} /></mesh>
+    <mesh position-y={1.35} material={MP().tech} raycast={noRay}><boxGeometry args={[2.36, 2.7, 0.14]} /></mesh>
+    {[0.5, 1.35, 2.2].map(y => <mesh key={y} position-y={y} material={MP().rib} raycast={noRay}><boxGeometry args={[2.2, 0.14, 0.2]} /></mesh>)}
+    <mesh position-y={1.0} material={MP().hazard} raycast={noRay}><boxGeometry args={[2.3, 0.22, 0.17]} /></mesh>
   </group>;
 }
-/** Рычаг и кодовая панель у серверной: лампа зелёная, пока рычаг держат (или он на клине) */
-function M00Panel() {
-  const arm = useRef<THREE.Group>(null!), lamp = useMemo(() => new THREE.MeshStandardMaterial({ color: '#200', emissive: '#ff3020', emissiveIntensity: 2 }), []);
-  useFrame((_, dt) => { const f = net.quest.flags, on = !f.m00 || f.m00_wedge || f.m00_door || f.m00_held; arm.current.rotation.x += ((on ? 0.9 : -0.6) - arm.current.rotation.x) * (1 - Math.exp(-dt * 8)); lamp.emissive.set(on ? '#45ff7a' : '#ff3020'); });
-  return <>
-    <group position={[88.8, 1.15, 8.86]}><mesh material={M().dark} raycast={noRay}><boxGeometry args={[0.34, 0.5, 0.16]} /></mesh><group ref={arm} position-z={0.08}><mesh position-y={0.2} material={M().steel} raycast={noRay}><cylinderGeometry args={[0.022, 0.022, 0.42, 10]} /></mesh><mesh position-y={0.42} material={M().red} raycast={noRay}><sphereGeometry args={[0.05, 12, 8]} /></mesh></group></group>
-    <group position={[85, 1.35, 11.2]}><mesh material={M().dark} raycast={noRay}><boxGeometry args={[0.36, 0.5, 0.1]} /></mesh>{Array.from({ length: 9 }, (_, i) => <mesh key={i} position={[(i % 3 - 1) * 0.09, 0.02 - Math.floor(i / 3) * 0.09, -0.055]} material={M().white} raycast={noRay}><boxGeometry args={[0.06, 0.06, 0.03]} /></mesh>)}<mesh position={[0, 0.17, -0.055]} material={lamp} raycast={noRay}><boxGeometry args={[0.2, 0.06, 0.03]} /></mesh></group>
-  </>;
+/** Гермодверь поста: толстый лист с засовом; поднимается, когда засов сняли изнутри. Снаружи — табличка «заперто» */
+function PostDoor() {
+  const g = useRef<THREE.Group>(null!), bolt = useRef<THREE.Group>(null!), k = useRef(WORLD.post ? 1 : 0), P = MP();
+  useFrame((_, dt) => { k.current += ((WORLD.post ? 1 : 0) - k.current) * (1 - Math.exp(-dt * 3)); g.current.position.y = (1 - k.current) * 2.75; const j = jobK('post_door'); bolt.current.position.x = -0.75 + (WORLD.post ? j * 0.55 : 0.55); });
+  return <group position={[-10, 0, 11.25]}><group ref={g}>
+    <mesh position-y={1.42} material={P.tech} raycast={noRay} castShadow receiveShadow><boxGeometry args={[1.96, 2.84, 0.16]} /></mesh>
+    {[0.35, 1.0, 1.85, 2.5].map(y => <mesh key={y} position-y={y} material={P.rib} raycast={noRay}><boxGeometry args={[1.9, 0.12, 0.24]} /></mesh>)}{[-0.88, 0.88].map(x => <mesh key={x} position={[x, 1.42, 0]} material={P.rib} raycast={noRay}><boxGeometry args={[0.12, 2.8, 0.22]} /></mesh>)}
+    <mesh position-y={0.68} material={P.hazard} raycast={noRay}><boxGeometry args={[1.64, 0.26, 0.2]} /></mesh>
+    <group position={[0, 2.16, -0.09]} rotation-y={Math.PI}><Face w={1.2} h={0.3} map={label('postd', 'ПОСТ ОХРАНЫ', 'заперто изнутри', '#7d2418', '#f0e2c4')} /></group>
+    <group ref={bolt} position={[-0.75, 1.25, 0.2]}><mesh rotation-z={Math.PI / 2} material={P.steel} raycast={noRay} castShadow><cylinderGeometry args={[0.035, 0.035, 0.95, 14]} /></mesh><mesh position={[0, 0.0, 0.1]} rotation-x={Math.PI / 2} material={P.red} raycast={noRay}><capsuleGeometry args={[0.025, 0.14, 6, 12]} /></mesh></group>
+    {[-0.55, 0.0, 0.5].map(x => <mesh key={x} position={[x, 1.25, 0.17]} material={P.yellow} raycast={noRay}><boxGeometry args={[0.08, 0.16, 0.14]} /></mesh>)}
+    <group position={[0.1, 1.62, 0.09]}><Face w={1.0} h={0.25} map={label('postin', 'ЗАСОВ', 'выход в атриум')} /></group>
+  </group></group>;
 }
-/** Горящая стойка: языки пламени, пока не потушат */
-function RackFire() {
-  const g = useRef<THREE.Group>(null!), ms = useMemo(() => ['#ff8a20', '#ffc24a', '#ff5a18'].map(c => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending })), []);
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime; g.current.visible = alarmOn(net.quest.stage, net.quest.flags) && !net.quest.flags.fireOut;
-    g.current.children.forEach((m, i) => { const k = Math.sin(t * (7 + i) + i * 2) * 0.5 + 0.5; m.scale.set(0.8 + k * 0.3, 0.7 + k * 0.7, 1); m.position.y = 0.5 + (i % 4) * 0.42 + m.scale.y * 0.2; m.rotation.z = Math.sin(t * 5 + i) * 0.2; });
+/** Надпись или лицевая панель на щитке */
+function Face({ w, h, z = 0.001, map, glow = 0 }: { w: number; h: number; z?: number; map: THREE.Texture; glow?: number }) { return <mesh position-z={z} raycast={noRay}><planeGeometry args={[w, h]} /><meshStandardMaterial map={map} roughness={0.55} metalness={0.15} emissive={glow ? '#ffffff' : '#000000'} emissiveMap={glow ? map : null} emissiveIntensity={glow} /></mesh>; }
+const label = (key: string, text: string, sub = '', bg = '#d7b03a', fg = '#17181a') => tex(key, () => canvas(512, 128, g => { g.fillStyle = bg; g.fillRect(0, 0, 512, 128); g.strokeStyle = fg; g.lineWidth = 6; g.strokeRect(8, 8, 496, 112); g.fillStyle = fg; g.textAlign = 'center'; g.font = `700 ${sub ? 50 : 62}px ${FONT}`; g.fillText(text, 256, sub ? 62 : 86, 470); if (sub) { g.font = `600 32px ${FONT}`; g.fillText(sub, 256, 104, 470); } for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(40,25,10,${rnd() * 0.25})`; g.fillRect(rnd() * 512, rnd() * 128, 2 + rnd() * 8, 1 + rnd() * 2); } }, false));
+/** Рубильник на стене: щит, шкала, дуга-прорезь, рукоять с резиновой ручкой поперёк. on() — включён; угол и ось — те же, что у рук героя (char/work.ts) */
+function Lever({ pos, title, on, job, floor = false }: { pos: V3; title: string; on: () => boolean; job: string; floor?: boolean }) {
+  const arm = useRef<THREE.Group>(null!), lamp = useMemo(() => new THREE.MeshStandardMaterial({ color: '#200', emissive: '#ff3020', emissiveIntensity: 2 }), []);
+  useFrame((_, dt) => { const o = on() || jobK(job) > 0; arm.current.rotation.x += ((o ? 0.9 : -0.6) - arm.current.rotation.x) * (1 - Math.exp(-dt * 8)); lamp.emissive.set(on() ? '#45ff7a' : '#ff3020'); });
+  const P = MP();
+  return <group position={pos}>
+    {!floor && <><mesh position={[0, 0.2, -0.16]} material={P.rib} raycast={noRay} castShadow><boxGeometry args={[0.56, 1.22, 0.08]} /></mesh><mesh position={[0, 0.2, -0.115]} material={P.tech} raycast={noRay}><boxGeometry args={[0.5, 1.14, 0.03]} /></mesh>
+      {[-0.24, 0.24].flatMap(x => [-0.33, 0.73].map(y => <mesh key={`${x}${y}`} position={[x, y, -0.11]} rotation-x={Math.PI / 2} material={P.steel} raycast={noRay}><cylinderGeometry args={[0.018, 0.018, 0.03, 8]} /></mesh>))}
+      <group position={[0, 0.68, -0.098]}><Face w={0.46} h={0.12} map={label(`lev-${title}`, title)} /></group><mesh position={[0, 1.3, -0.15]} material={P.pipe} raycast={noRay}><cylinderGeometry args={[0.028, 0.028, 1.0, 10]} /></mesh></>}
+    <mesh position={[0.17, 0.42, -0.09]} rotation-x={Math.PI / 2} material={lamp} raycast={noRay}><cylinderGeometry args={[0.032, 0.036, 0.05, 16]} /></mesh>
+    <mesh position-z={-0.09} material={P.black} raycast={noRay}><boxGeometry args={[0.07, 0.56, 0.02]} /></mesh>
+    {[-0.055, 0.055].map(x => <mesh key={x} position={[x, 0, -0.03]} material={P.yellow} raycast={noRay} castShadow><boxGeometry args={[0.022, 0.2, 0.16]} /></mesh>)}<mesh rotation-z={Math.PI / 2} material={P.steel} raycast={noRay}><cylinderGeometry args={[0.028, 0.028, 0.17, 14]} /></mesh>
+    <group ref={arm}><mesh position-y={0.17} material={P.steel} raycast={noRay} castShadow><boxGeometry args={[0.032, 0.36, 0.02]} /></mesh><mesh position-y={0.36} rotation-z={Math.PI / 2} material={P.red} raycast={noRay} castShadow><capsuleGeometry args={[0.024, 0.17, 6, 14]} /></mesh>{[-0.06, -0.02, 0.02, 0.06].map(x => <mesh key={x} position={[x, 0.36, 0]} rotation-y={Math.PI / 2} material={P.black} raycast={noRay}><torusGeometry args={[0.025, 0.004, 6, 16]} /></mesh>)}</group>
+  </group>;
+}
+/** Кодовая панель: козырёк, экранчик с набранными цифрами, двенадцать клавиш с гравировкой */
+function Keypad() {
+  const keys = useMemo(() => canvas(384, 512, g => { g.fillStyle = '#59636a'; g.fillRect(0, 0, 384, 512); for (let i = 0; i < 400; i++) { g.fillStyle = `rgba(${rnd() < 0.5 ? '0,0,0' : '255,255,255'},${rnd() * 0.07})`; g.fillRect(rnd() * 384, rnd() * 512, 12, 2); } '123456789*0#'.split('').forEach((c, i) => { const x = 30 + (i % 3) * 114, y = 20 + Math.floor(i / 3) * 122; g.fillStyle = '#1b2125'; g.fillRect(x - 5, y - 5, 106, 112); const a = g.createLinearGradient(0, y, 0, y + 102); a.addColorStop(0, '#f0eadb'); a.addColorStop(1, '#b9b1a0'); g.fillStyle = a; g.beginPath(); g.roundRect(x, y, 96, 102, 14); g.fill(); g.fillStyle = c === '*' ? '#a82c1c' : c === '#' ? '#1f6e3c' : '#22262a'; g.font = `700 70px ${FONT}`; g.textAlign = 'center'; g.fillText(c, x + 48, y + (c === '*' ? 88 : 76)); }); }, false), []);
+  const scr = useMemo(() => { const c = document.createElement('canvas'); c.width = 256; c.height = 80; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return { c, t }; }, []), was = useRef('');
+  useFrame(() => {
+    const f = net.quest.flags, power = !f.m00 || f.m00_wedge || f.m00_door || f.m00_held, k = jobK('m00_panel'), txt = !power ? 'НЕТ ПИТАНИЯ' : !f.m00 || f.m00_door ? 'ОТКРЫТО' : k ? ('1961'.slice(0, Math.min(4, Math.floor(k * 4.6))) + '____').slice(0, 4).split('').join(' ') : 'ВВЕДИТЕ КОД';
+    if (txt === was.current) return; was.current = txt; const g = scr.c.getContext('2d')!; g.fillStyle = power ? '#0d2a18' : '#250b08'; g.fillRect(0, 0, 256, 80); g.fillStyle = power ? '#6dffa0' : '#ff6a4a'; g.font = `700 ${k ? 56 : 36}px ${FONT}`; g.textAlign = 'center'; g.fillText(txt, 128, k ? 60 : 53, 240); scr.t.needsUpdate = true;
   });
-  return <group ref={g} position={[79.52, 0, 5.36]}>{Array.from({ length: 9 }, (_, i) => <mesh key={i} position={[((i * 37) % 10 - 5) * 0.075, 0, (i % 3) * 0.05]} material={ms[i % 3]} raycast={noRay}><coneGeometry args={[0.13, 0.62, 7]} /></mesh>)}</group>;
+  const P = MP();
+  return <group position={[85, 1.36, 11.22]} rotation-y={Math.PI}>
+    <mesh position-z={0.02} material={P.rib} raycast={noRay} castShadow><boxGeometry args={[0.4, 0.6, 0.06]} /></mesh><mesh position-z={0.04} material={P.yellow} raycast={noRay}><boxGeometry args={[0.35, 0.54, 0.03]} /></mesh>
+    <group position={[0, -0.06, 0]}><Face w={0.27} h={0.36} z={0.058} map={keys} /></group><group position={[0, 0.19, 0]}><Face w={0.28} h={0.088} z={0.058} map={scr.t} glow={1.1} /></group>
+    <mesh position={[0, 0.315, 0.08]} rotation-x={0.25} material={P.rib} raycast={noRay} castShadow><boxGeometry args={[0.42, 0.02, 0.16]} /></mesh><mesh position={[0, 1.52, 0]} material={P.pipe} raycast={noRay}><cylinderGeometry args={[0.022, 0.022, 1.96, 10]} /></mesh>
+    <group position={[0, 0.48, 0.01]}><Face w={0.5} h={0.125} map={label('keypad', 'СЕРВЕРНАЯ', 'код · журнал дежурств')} /></group>
+  </group>;
+}
+/** Пульт в кабине: три круглые кнопки, нужная горит; нажатая утапливается и вспыхивает */
+export function LiftPanel({ pos, rot, floor, job }: { pos: V3; rot: number; floor: 1 | 2 | 3; job: string }) {
+  const cap = useRef<THREE.Group>(null!), lit = useMemo(() => new THREE.MeshStandardMaterial({ color: '#ffcf7a', emissive: '#ff9a20', emissiveIntensity: 1 }), []), P = MP();
+  useFrame(({ clock }) => { const k = jobK(job), on = k > 0.45 || [...net.rides.values()].some(r => r.id === job); cap.current.position.z = 0.035 - (k > 0.42 && k < 0.7 ? 0.018 : 0); lit.emissiveIntensity = on ? 3.4 : 1.1 + Math.sin(clock.elapsedTime * 3) * 0.35; });
+  return <group position={pos} rotation-y={rot}>
+    <mesh material={P.steel} raycast={noRay} castShadow><boxGeometry args={[0.3, 0.74, 0.04]} /></mesh><mesh position-z={0.012} material={P.dark} raycast={noRay}><boxGeometry args={[0.25, 0.68, 0.03]} /></mesh>
+    <group position={[0, 0.27, 0.028]}><Face w={0.22} h={0.06} map={label('lift', 'ЭТАЖ')} /></group>
+    {([1, 2, 3] as const).map(n => { const y = (floor - n) * 0.15, body = <><mesh rotation-x={Math.PI / 2} material={n === floor ? lit : P.white} raycast={noRay}><cylinderGeometry args={[0.04, 0.043, 0.03, 26]} /></mesh><group position-z={0.016}><mesh raycast={noRay}><circleGeometry args={[0.034, 22]} /><meshBasicMaterial map={tex(`lift${n}`, () => canvas(96, 96, g => { g.fillStyle = n === floor ? '#ffdf9a' : '#e8e2d2'; g.fillRect(0, 0, 96, 96); g.fillStyle = '#1c1d1f'; g.font = `700 74px ${FONT}`; g.textAlign = 'center'; g.fillText(String(n), 48, 75); }, false))} /></mesh></group></>;
+      return <group key={n} position-y={y * 1}><mesh position-z={0.03} raycast={noRay} material={P.steel}><torusGeometry args={[0.05, 0.007, 8, 28]} /></mesh>{n === floor ? <group ref={cap} position-z={0.035}>{body}</group> : <group position-z={0.035}>{body}</group>}</group>; })}
+  </group>;
+}
+/** Кнопка вызова у дверей лифта */
+function CallPlate({ pos, rot }: { pos: V3; rot: number }) { const P = MP(); return <group position={pos} rotation-y={rot}><mesh material={P.steel} raycast={noRay} castShadow><boxGeometry args={[0.2, 0.36, 0.03]} /></mesh><mesh position={[0, 0.02, 0.02]} rotation-x={Math.PI / 2} raycast={noRay} material={P.amber}><cylinderGeometry args={[0.04, 0.045, 0.03, 24]} /></mesh><mesh position={[0, 0.02, 0.018]} raycast={noRay} material={P.dark}><torusGeometry args={[0.052, 0.008, 8, 26]} /></mesh><group position={[0, -0.11, 0.017]}><Face w={0.16} h={0.05} map={label('call', 'ЛИФТ')} /></group></group>; }
+
+/** Пожар в серверной: горят две стойки, кабель в лотке, пол и ленты. Раз в несколько секунд что-то рвётся */
+const BURN: Hearth[] = [[79.5, 0.3, 5.45, 1.35, 2.5], [78.38, 0.9, 5.4, 0.95, 1.6], [80.7, 0.02, 6.0, 1.1, 1.25], [81.6, 3.2, 5.1, 1.0, 0.75], [83.0, 1.95, 6.3, 0.75, 1.15], [76.4, 3.2, 5.1, 0.7, 0.55]];
+export const burning = () => net.quest.stage === S.alarm && !net.quest.flags.fireOut && alarmOn(net.quest.stage, net.quest.flags);
+function RackFire() {
+  const blasts = useMemo(() => makeBlasts(2), []), t = useRef(1.2), was = useRef(false), flash = useRef(0);
+  const level = () => burning() ? 1 - THREE.MathUtils.smoothstep(jobK('fire'), 0.12, 0.98) : 0;
+  useFrame(({ clock }, dt) => {
+    const on = burning() && !net.quest.done, k = level(); if (on && !was.current) t.current = 0.9; was.current = on;
+    if (on && k > 0.5 && (t.current -= dt) <= 0) {   // первый раз рвёт сильно — с него и начинается тревога; потом хлопают блоки питания
+      const first = !net.quest.flags.fireOut && flash.current === 0, [x, y, z] = first ? [79.6, 1.5, 5.7] : [[78.4, 1.5, 5.6], [81.6, 3.2, 5.3], [82.9, 1.8, 6.4], [80.4, 1.1, 5.6]][Math.floor(Math.random() * 4)], d = Math.hypot(net.me.x - x, net.me.z - z);
+      blasts.go(x, y, z, first ? 1.5 : 0.55); at(first ? 'boom' : 'spark', x, z, first ? 1.3 : 1.2); if (!first) at('boom', x, z, 0.35); flash.current = first ? 1 : 0.5; if (d < 12) combatUI.shake = Math.max(combatUI.shake, (first ? 0.9 : 0.25) * (1 - d / 12)); t.current = 5 + Math.random() * 6;
+    }
+    blasts.update(dt); if (flash.current > 0) flash.current = Math.max(0.001, flash.current - dt * 2.5);
+    const l = lampOf('racks'); if (l && k > 0.02) { const c = clock.elapsedTime, f = 0.8 + Math.sin(c * 13) * 0.09 + Math.sin(c * 23 + 1) * 0.08 + Math.sin(c * 5) * 0.06; l.position.set(80 + Math.sin(c * 9) * 0.05, 1.8, 6.7); l.color.set('#ff5a1e'); l.distance = 13; l.intensity = 30 * k * f + flash.current * 90; }
+  });
+  return <><Fire at={BURN} level={level} /><primitive object={blasts.root} /></>;
 }
 
+const STASH: P[] = [[107.1, 38.6, -Math.PI / 2]];
 function Tech() {
   const props = useMemo(() => ({
     chair: [[70.7, 7.6, -1.2], [70.9, 9.4, -1.9]] as P[], ext: [[83.5, 11.55, -Math.PI / 2], [103.5, 9.15, -Math.PI / 2]] as P[], cam: [[83.6, 8.5, -2.3, 1, 3.4], [84.5, 9.1, 0.9, 1, 3.4]] as P[],
-    boxes: [[71.5, 12.95, 0.3, 0.9, 0.835], [98.9, 9.3, 0.4, 1, 1.0]] as P[], cart: [[75.1, 12.9, 0.05, 0.8]] as P[], power: [[86.8, 11.22, Math.PI, 1.6, 1.5], [98.4, 11.22, Math.PI, 1.6, 1.5], [68.3, 5.8, Math.PI / 2, 1.6, 1.6]] as P[], tool: [[81.9, 12.3, 2.6]] as P[], lamp: [[84.32, 8.75, Math.PI / 2, 1, 2.3]] as P[], alarm: [[84.28, 11.35, Math.PI / 2, 1.6, 1.5]] as P[],
+    boxes: [[71.5, 12.95, 0.3, 0.9, 0.835], [99.5, 9.2, 0.4, 1, 1.0]] as P[], cart: [[75.1, 12.9, 0.05, 0.8]] as P[], power: [[86.8, 11.22, Math.PI, 1.6, 1.5], [98.4, 11.22, Math.PI, 1.6, 1.5], [68.3, 5.8, Math.PI / 2, 1.6, 1.6]] as P[], tool: [[81.9, 12.3, 2.6]] as P[], lamp: [[84.32, 8.75, Math.PI / 2, 1, 2.3]] as P[], alarm: [[84.28, 11.35, Math.PI / 2, 1.6, 1.5]] as P[],
   }), []);
   return (
     <>
-      <Static make={makeTech} top={4.2} />
+      <Static make={makeTech} top={4.2} /><Decals list={DEC3} />
       <Leds at={rackLeds} near={[77, 9]} />
       <GuardianCore /><RackFire /><Reactor />
-      <M00DoorLeaf id="range" x={94} z={8.5} axis="x" /><M00DoorLeaf id="server" x={84} z={10} axis="z" /><M00DoorLeaf id="reactor" x={94} z={11.5} axis="x" /><M00Panel />
+      <M00DoorLeaf id="range" x={94} z={8.5} axis="x" /><M00DoorLeaf id="server" x={84} z={10} axis="z" /><M00DoorLeaf id="reactor" x={94} z={11.5} axis="x" /><Lever pos={[88.8, 1.25, 8.95]} title="ПИТАНИЕ ПАНЕЛИ" job="m00_lever" on={() => { const f = net.quest.flags; return !f.m00 || !!(f.m00_wedge || f.m00_door || f.m00_held); }} /><Keypad /><Inst name="old_military_crate" list={STASH} /><LiftPanel pos={[105.53, 1.28, 42.2]} rot={-Math.PI / 2} floor={1} job="cargo3" />
       <Stencil text="ТИР" pos={[94, 0.03, 9.4]} w={1} h={0.4} /><Stencil text="НЕ ЗАХОДИТЬ ЗА БАРЬЕР" pos={[94, 0.03, 2.9]} w={4.4} h={0.42} color="#b5261a" /><Poster pos={[100.73, 2.2, 5.2]} rot={-Math.PI / 2} kind={2} s={1.1} />
       <Screen pos={[69.03, 1.18, 7.3]} rot={[0, Math.PI / 2, 0]} kind={1} /><Screen pos={[69.03, 1.18, 8.6]} rot={[0, Math.PI / 2, 0]} kind={0} /><Screen pos={[69.03, 1.18, 9.9]} rot={[0, Math.PI / 2, 0]} kind={2} color="#ffb84a" />
       <Inst name="SchoolChair_01" list={props.chair} /><Inst name="korean_fire_extinguisher_01" list={props.ext} /><Inst name="security_camera_01" list={props.cam} /><Inst name="cardboard_box_01" list={props.boxes} /><Inst name="industrial_storage_cart" list={props.cart} /><Inst name="power_box_01" list={props.power} /><Inst name="metal_toolbox" list={props.tool} /><Inst name="fire_alarm" list={props.alarm} />
       <Poster pos={[68.27, 2.35, 11.6]} rot={Math.PI / 2} kind={0} s={1.15} /><Poster pos={[91.3, 1.95, 11.2]} rot={Math.PI} kind={3} s={0.8} /><Poster pos={[83.73, 2.2, 12.4]} rot={-Math.PI / 2} kind={1} />
       <Stencil text="ВЫХОД · ЛЕСТНИЦА" pos={[81, 0.03, 10]} w={3.2} h={0.5} arrow={1} /><Stencil text="ЛЕСТНИЦА · УРОВЕНЬ 2" pos={[100.4, 0.03, 10]} w={3.6} h={0.5} arrow={1} /><Stencil text="РЕАКТОР" pos={[94, 0.03, 10.75]} w={1.6} h={0.4} /><Stencil text="2" pos={[108.5, 3.75, 10]} rot={[0, -Math.PI / 2, 0]} w={1} h={1} />
       <Stencil text="03" pos={[84.27, 2.2, 8.2]} rot={[0, Math.PI / 2, 0]} w={0.8} h={0.8} />
-      <Beacon pos={[83.6, 3.3, 10]} /><Beacon pos={[94, 3.75, 8.95]} /><Beacon pos={[103.5, 3.45, 8.95]} />
+      <Beacon pos={[83.74, 3.25, 10]} rot={-Math.PI / 2} /><Beacon pos={[90.6, 3.3, 8.76]} /><Beacon pos={[101.2, 3.4, 8.76]} />
     </>
   );
 }
 /** «Глаз» ядра: светится, медленно крутит кольцо и следит за игроком; в тревогу — красный */
 function GuardianCore() {
   const ring = useRef<THREE.Group>(null!), eye = useRef<THREE.Group>(null!);
-  const glow = useMemo(() => new THREE.MeshStandardMaterial({ color: '#0a2028', emissive: '#58d8ff', emissiveIntensity: 1.8 }), []), tmp = useMemo(() => new THREE.Color(), []);
+  const plasma = useMemo(() => canvas(512, 256, g => { g.fillStyle = '#3a3a3a'; g.fillRect(0, 0, 512, 256); for (let i = 0; i < 46; i++) { const y = rnd() * 256, h = 1 + rnd() * 7; g.fillStyle = `rgba(255,255,255,${0.12 + rnd() * 0.5})`; g.fillRect(0, y, 512, h); } for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(${rnd() < 0.6 ? '0,0,0' : '255,255,255'},${0.2 + rnd() * 0.5})`; g.fillRect(Math.floor(rnd() * 64) * 8, Math.floor(rnd() * 32) * 8, 6 + rnd() * 40, 5); } for (let x = 0; x < 512; x += 64) { g.fillStyle = 'rgba(0,0,0,.75)'; g.fillRect(x, 0, 5, 256); } }), []);
+  const glow = useMemo(() => new THREE.MeshStandardMaterial({ color: '#0a2028', emissive: '#58d8ff', emissiveIntensity: 1.8 }), []), column = useMemo(() => new THREE.MeshStandardMaterial({ color: '#050a0c', emissive: '#58d8ff', emissiveMap: plasma, emissiveIntensity: 2, roughness: 0.3 }), [plasma]), tmp = useMemo(() => new THREE.Color(), []);
   useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime, hot = alarmOn(net.quest.stage, net.quest.flags) && !net.quest.done; glow.emissive.lerp(tmp.set(hot ? '#ff3b1f' : '#58d8ff'), Math.min(1, dt * 3)); glow.emissiveIntensity = (hot ? 2 : 1.6) + Math.sin(t * (hot ? 7 : 1.4)) * 0.4;
+    column.emissive.copy(glow.emissive); column.emissiveIntensity = glow.emissiveIntensity * 0.9; plasma.offset.y = t * (hot ? 0.16 : 0.05); plasma.offset.x = Math.floor(t * (hot ? 6 : 1.5)) * 0.125;
     ring.current.rotation.y += dt * (hot ? 1.1 : 0.25); const light = lampOf('core'); if (light) { light.color.copy(glow.emissive); light.intensity = hot ? 9 + Math.sin(t * 7) * 4 : 9; }
     const a = Math.atan2(net.me.x - 77.6, net.me.z - 8.8); let d = a - eye.current.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); eye.current.rotation.y += d * Math.min(1, dt * 2.5);
   });
   return (
     <group position={[77.6, 0, 8.8]}>
-      <mesh position-y={2.05} material={glow} raycast={noRay}><cylinderGeometry args={[0.42, 0.42, 1.5, 24]} /></mesh>
-      <group ref={ring} position-y={2.85}>{Array.from({ length: 12 }, (_, i) => <mesh key={i} position={[Math.sin(i * Math.PI / 6) * 0.62, 0, Math.cos(i * Math.PI / 6) * 0.62]} rotation-y={i * Math.PI / 6} material={i % 3 ? M().rib : glow} raycast={noRay}><boxGeometry args={[0.2, 0.16, 0.1]} /></mesh>)}</group>
-      <group ref={eye} position-y={2.05}><mesh position-z={0.72} rotation-x={Math.PI / 2} material={M().rib} raycast={noRay}><cylinderGeometry args={[0.36, 0.42, 0.26, 28]} /></mesh><mesh position-z={0.86} material={glow} raycast={noRay} scale={[1, 1, 0.35]}><sphereGeometry args={[0.29, 24, 16]} /></mesh><mesh position-z={0.97} raycast={noRay}><circleGeometry args={[0.09, 20]} /><meshBasicMaterial color="#050808" /></mesh></group>
+      <mesh position-y={2.05} material={column} raycast={noRay}><cylinderGeometry args={[0.42, 0.42, 1.5, 24]} /></mesh>
+      <group ref={ring} position-y={2.85}>{Array.from({ length: 12 }, (_, i) => <mesh key={i} position={[Math.sin(i * Math.PI / 6) * 0.62, 0, Math.cos(i * Math.PI / 6) * 0.62]} rotation-y={i * Math.PI / 6} material={i % 3 ? MP().rib : glow} raycast={noRay}><boxGeometry args={[0.2, 0.16, 0.1]} /></mesh>)}</group>
+      <group ref={eye} position-y={2.05}><mesh position-z={0.72} rotation-x={Math.PI / 2} material={MP().rib} raycast={noRay}><cylinderGeometry args={[0.36, 0.42, 0.26, 28]} /></mesh><mesh position-z={0.86} material={glow} raycast={noRay} scale={[1, 1, 0.35]}><sphereGeometry args={[0.29, 24, 16]} /></mesh><mesh position-z={0.97} raycast={noRay}><circleGeometry args={[0.09, 20]} /><meshBasicMaterial color="#050808" /></mesh>{[-0.47, 0.49].map(y => <mesh key={y} position={[0, y, 0.84]} material={MP().steel} raycast={noRay}><boxGeometry args={[0.34, 0.14, 0.16]} /></mesh>)}</group>
       {[0, 1, 2, 3].map(i => <Screen key={i} pos={[Math.sin(i * Math.PI / 2) * 0.945, 1.25, Math.cos(i * Math.PI / 2) * 0.945]} rot={[0, i * Math.PI / 2, 0]} w={0.6} h={0.38} kind={i % 3} />)}
     </group>
   );
 }
-/** Проблесковый маяк: крутится на тревоге и пока реактор идёт вразнос */
-export function Beacon({ pos }: { pos: V3 }) {
-  const g = useRef<THREE.Group>(null!), m = useMemo(() => new THREE.MeshStandardMaterial({ color: '#5a0d06', emissive: '#ff2a12', emissiveIntensity: 0 }), []);
-  useFrame(({ clock }) => { const on = (alarmOn(net.quest.stage, net.quest.flags) && levelAt(net.me.x) === 3) || net.reactor != null || (net.quest.stage === S.door && net.door > 0.01); g.current.rotation.y = clock.elapsedTime * 6; g.current.children[1].visible = on; m.emissiveIntensity = on ? 2.5 : 0.15; });
-  return <group position={pos}><mesh raycast={noRay} material={M().dark}><cylinderGeometry args={[0.13, 0.15, 0.06, 16]} /></mesh><group ref={g}><mesh position-y={0.1} material={m} raycast={noRay}><sphereGeometry args={[0.1, 14, 10]} /></mesh><mesh position={[0, 0.1, 0.9]} rotation-x={-Math.PI / 2} raycast={noRay}><coneGeometry args={[0.5, 1.7, 16, 1, true]} /><meshBasicMaterial color="#ff3018" transparent opacity={0.1} depthWrite={false} side={THREE.DoubleSide} blending={THREE.AdditiveBlending} /></mesh></group></group>;
+/** Проблесковый маяк на стене: плита с болтами, кронштейн, цоколь, красный плафон в решётке; внутри крутится отражатель. pos — точка на стене, rot — куда смотрит стена */
+export function Beacon({ pos, rot = 0 }: { pos: V3; rot?: number }) {
+  const g = useRef<THREE.Group>(null!), halo = useRef<THREE.Sprite>(null!), m = useMemo(() => new THREE.MeshStandardMaterial({ color: '#7a1208', emissive: '#ff2a12', emissiveIntensity: 0, transparent: true, opacity: 0.72, roughness: 0.15 }), []), hot = useMemo(() => new THREE.MeshStandardMaterial({ color: '#ffd8c8', emissive: '#ff5a30', emissiveIntensity: 0 }), []), P = MP();
+  const map = tex('halo', () => canvas(128, 128, c => { const a = c.createRadialGradient(64, 64, 0, 64, 64, 64); a.addColorStop(0, 'rgba(255,90,50,.9)'); a.addColorStop(0.3, 'rgba(255,40,16,.35)'); a.addColorStop(1, 'rgba(255,30,10,0)'); c.fillStyle = a; c.fillRect(0, 0, 128, 128); }, false));
+  useFrame(({ clock }) => { const on = (alarmOn(net.quest.stage, net.quest.flags) && levelAt(net.me.x) === 3) || net.reactor != null || (net.quest.stage === S.door && net.door > 0.01), t = clock.elapsedTime * 6, k = Math.max(0, Math.sin(t)); g.current.rotation.y = t; m.emissiveIntensity = on ? 0.9 + k * 2.2 : 0.06; hot.emissiveIntensity = on ? 5 : 0; halo.current.visible = on; halo.current.material.opacity = 0.25 + k * 0.75; halo.current.scale.setScalar(0.7 + k * 0.5); });
+  return <group position={pos} rotation-y={rot}>
+    <mesh position-z={0.015} material={P.rib} raycast={noRay} castShadow><boxGeometry args={[0.26, 0.34, 0.03]} /></mesh>{[-0.1, 0.1].flatMap(x => [-0.13, 0.13].map(y => <mesh key={`${x}${y}`} position={[x, y, 0.035]} rotation-x={Math.PI / 2} material={P.steel} raycast={noRay}><cylinderGeometry args={[0.014, 0.014, 0.02, 6]} /></mesh>))}
+    <mesh position={[0, -0.03, 0.13]} material={P.rib} raycast={noRay} castShadow><boxGeometry args={[0.07, 0.05, 0.22]} /></mesh><mesh position={[0, -0.09, 0.09]} rotation-x={-0.75} material={P.rib} raycast={noRay}><boxGeometry args={[0.04, 0.03, 0.2]} /></mesh>
+    <group position={[0, 0, 0.2]}>
+      <mesh material={P.dark} raycast={noRay} castShadow><cylinderGeometry args={[0.1, 0.12, 0.07, 20]} /></mesh><mesh position-y={0.04} material={P.yellow} raycast={noRay}><cylinderGeometry args={[0.104, 0.104, 0.015, 20]} /></mesh>
+      <mesh position-y={0.11} material={m} raycast={noRay}><cylinderGeometry args={[0.078, 0.085, 0.13, 20, 1, true]} /></mesh><mesh position-y={0.175} material={m} raycast={noRay}><sphereGeometry args={[0.078, 20, 10, 0, 7, 0, Math.PI / 2]} /></mesh>
+      <group ref={g} position-y={0.12}><mesh position-z={0.02} material={hot} raycast={noRay}><boxGeometry args={[0.07, 0.11, 0.012]} /></mesh><mesh position-z={-0.012} material={P.steel} raycast={noRay}><boxGeometry args={[0.09, 0.13, 0.015]} /></mesh></group>
+      {[0, 1, 2, 3].map(i => <mesh key={i} rotation-y={i * Math.PI / 4} position-y={0.11} material={P.steel} raycast={noRay}><torusGeometry args={[0.1, 0.005, 6, 20, Math.PI]} /></mesh>)}<mesh position-y={0.11} rotation-x={Math.PI / 2} material={P.steel} raycast={noRay}><torusGeometry args={[0.1, 0.005, 6, 24]} /></mesh>
+      <sprite ref={halo} position-y={0.12} raycast={noRay}><spriteMaterial map={map} blending={THREE.AdditiveBlending} depthWrite={false} transparent /></sprite>
+    </group>
+  </group>;
 }
 
 // ——————————————————————————————— уровень 2: жилой ———————————————————————————————
 const L2: Style = { h: 3.6, low: 'blue', up: 'cream', rib: 3, dado: 1.15, door: 2.45 };
+/** Булка с хрустящей коркой */
+function loaf(b: Build, x: number, y: number, z: number, r: number, k = 1) { const g = new THREE.SphereGeometry(0.05 * k, 10, 8); g.scale(1, 0.75, 1.9); b.add('crust', g, [x, y, z], [0, r, 0]); }
+/** Обед на подносе: тарелка, стакан, вилка и одно из блюд дня */
+function meal(b: Build, x: number, y: number, z: number, kind: number) {
+  b.box('tech', x, y + 0.012, z, 0.44, 0.02, 0.32); for (const k of [-1, 1]) { b.box('rib', x + k * 0.215, y + 0.025, z, 0.012, 0.025, 0.32); b.box('rib', x, y + 0.025, z + k * 0.155, 0.44, 0.025, 0.012); }
+  b.cyl('white', x - 0.06, y + 0.032, z, 0.085, 0.018, undefined, 0.115, 24);
+  if (kind === 0) { b.cyl('white', x - 0.06, y + 0.06, z, 0.07, 0.05, undefined, 0.1, 24); b.cyl('red', x - 0.06, y + 0.083, z, 0.09, 0.008, undefined, 0.09, 24); for (let i = 0; i < 5; i++) b.box(i % 2 ? 'leaf' : 'white', x - 0.06 + Math.sin(i * 2) * 0.045, y + 0.09, z + Math.cos(i * 2) * 0.045, 0.022, 0.006, 0.016, [0, i, 0]); }   // борщ
+  else if (kind === 1) { for (let i = 0; i < 12; i++) b.sphere('sand', x - 0.09 + rnd() * 0.07, y + 0.05 + rnd() * 0.015, z - 0.05 + rnd() * 0.1, 0.018); for (const k of [-0.035, 0.03]) { const g = new THREE.SphereGeometry(0.04, 12, 8); g.scale(1, 0.5, 0.75); b.add('crust', g, [x, y + 0.055, z + k]); } b.sphere('leaf', x - 0.1, y + 0.05, z + 0.06, 0.02); }   // каша с котлетами
+  else if (kind === 2) { for (let i = 0; i < 4; i++) b.box('orange', x - 0.1 + i * 0.026, y + 0.052, z, 0.018, 0.02, 0.12, [0, 0.2 * i, 0]); b.sphere('yellow', x - 0.02, y + 0.048, z + 0.03, 0.026); b.sphere('yellow', x - 0.02, y + 0.048, z - 0.035, 0.026); }   // овощи и яйца
+  else { b.cyl('green', x - 0.06, y + 0.085, z, 0.042, 0.09); b.cyl('steel', x - 0.06, y + 0.132, z, 0.043, 0.006); b.cyl('steel', x - 0.005, y + 0.14, z, 0.04, 0.004, [0, 0, 1.1]); }   // тушёнка
+  b.cyl(kind % 2 ? 'amber' : 'white', x + 0.14, y + 0.07, z - 0.08, 0.03, 0.09); loaf(b, x + 0.13, y + 0.045, z + 0.08, 0.6 + kind, 0.75); b.box('steel', x + 0.06, y + 0.027, z, 0.008, 0.005, 0.16);
+}
 function makeHome(b: Build) {
   for (const w of wallsIn(w => w.x > 120 && w.x < 250)) { const down = w.x < 139.8 && w.x < 140; if (down && w.x !== 140) { b.box('tech', w.x, 0.5, w.z, w.w, 6.2, w.d); continue; } wall(b, w, L2); }
   for (const [x, w] of [[143, 1.6], [149, 1.6], [155, 1.6], [161, 1.6], [169, 2.4]]) doorway(b, x, 2, w, 'x', L2); doorway(b, 159.5, -2, 3, 'x', L2, 0.5, 2.7); doorway(b, 140, 0, 2.4, 'z', L2); doorway(b, 182, 0, 2.4, 'z', L2);
@@ -374,13 +551,26 @@ function makeHome(b: Build) {
   b.cyl('rib', 166.5, 3.2, 6.9, 0.03, 0.8); b.cyl('white', 166.5, 2.72, 6.9, 0.36, 0.16, undefined, 0.12, 24); b.cyl('cold', 166.5, 2.63, 6.9, 0.3, 0.03, undefined, 0.3, 24); b.cyl('rib', 165.5, 0.95, 7, 0.02, 1.9); b.box('glass', 165.5, 1.75, 7, 0.14, 0.26, 0.08); b.box('tech', 172.2, 1.85, 9.18, 1.9, 0.9, 0.04); for (const y of [1.4, 1.84, 2.3]) b.box('white', 172.2, y, 9.04, 1.9, 0.035, 0.3); for (const k of [-0.95, 0, 0.95]) b.box('white', 172.2 + k, 1.85, 9.04, 0.04, 0.93, 0.3); b.box('glass', 172.2, 1.85, 8.89, 1.86, 0.86, 0.01); for (let k = 0; k < 18; k++) { const h = 0.12 + (k * 7 % 5) * 0.035; b.cyl((['red', 'white', 'green', 'copper', 'cloth'] as Mat[])[k * 3 % 5], 171.36 + (k % 9) * 0.205 + (k % 9 > 3 ? 0.05 : 0), (k < 9 ? 1.42 : 1.86) + h / 2, 9.04, 0.045, h); }
   b.box('white', 172.6, 0.85, 7.2, 1.6, 0.06, 0.8); b.box('tech', 172.6, 0.42, 7.2, 1.5, 0.82, 0.7); b.box('red', 169, 2.95, 1.7, 0.1, 0.32, 0.02); b.box('red', 169, 2.95, 1.7, 0.32, 0.1, 0.02);
   // кафетерий: столы с лавками, раздача, меню
-  for (const [x, z] of [[154, -6], [160, -6], [154, -9.5], [160, -9.5]]) { b.box('white', x, 0.77, z, 2.4, 0.06, 1.0); b.box('rib', x, 0.73, z, 2.44, 0.04, 1.04); for (const k of [-0.8, 0.8]) { b.box('rib', x + k, 0.38, z, 0.1, 0.74, 0.1); b.box('rib', x + k, 0.05, z, 0.1, 0.08, 1.2); } for (const s of [-1, 1]) { b.box('red', x, 0.46, z + s * 0.86, 2.2, 0.07, 0.3); for (const k of [-0.8, 0.8]) b.box('rib', x + k, 0.22, z + s * 0.86, 0.06, 0.44, 0.06); } for (let k = 0; k < 3; k++) { b.box('tech', x - 0.8 + k * 0.75, 0.81, z + (k % 2 - 0.5) * 0.4, 0.42, 0.02, 0.3); b.cyl('white', x - 0.65 + k * 0.75, 0.86, z + (k % 2 - 0.5) * 0.4, 0.045, 0.1); } }
-  b.box('tech', 150.75, 0.5, -8, 0.7, 1, 5.4); b.box('white', 150.8, 1.03, -8, 0.86, 0.06, 5.5); b.box('glass', 151.1, 1.35, -8, 0.03, 0.5, 5.2); b.box('rib', 150.95, 1.62, -8, 0.4, 0.04, 5.3); for (let k = 0; k < 6; k++) b.box(k % 2 ? 'copper' : 'dark', 150.72, 1.08, -10.2 + k * 0.85, 0.44, 0.06, 0.6); b.box('dark', 150.3, 2.35, -8, 0.06, 1.0, 4.2);
+  for (const [x, z] of [[154, -6], [160, -6], [154, -9.5], [160, -9.5]]) { b.box('white', x, 0.77, z, 2.4, 0.06, 1.0); b.box('rib', x, 0.73, z, 2.44, 0.04, 1.04); for (const k of [-0.8, 0.8]) { b.box('rib', x + k, 0.38, z, 0.1, 0.74, 0.1); b.box('rib', x + k, 0.05, z, 0.1, 0.08, 1.2); } for (const s of [-1, 1]) { b.box('red', x, 0.46, z + s * 0.86, 2.2, 0.07, 0.3); for (const k of [-0.8, 0.8]) b.box('rib', x + k, 0.22, z + s * 0.86, 0.06, 0.44, 0.06); } for (let k = 0; k < 3; k++) meal(b, x - 0.8 + k * 0.78, 0.8, z + (k % 2 - 0.5) * 0.46, (k + Math.round(x + z)) % 4); }
+  b.box('tech', 150.75, 0.5, -8, 0.7, 1, 5.4); b.box('white', 150.8, 1.03, -8, 0.86, 0.06, 5.5); b.box('glass', 151.1, 1.35, -8, 0.03, 0.5, 5.2); b.box('rib', 150.95, 1.62, -8, 0.4, 0.04, 5.3); for (let k = 0; k < 6; k++) {   // раздача: гастроёмкости с едой, половники, хлеб, кастрюли
+    const z = -10.2 + k * 0.85; b.box('steel', 150.72, 1.075, z, 0.5, 0.05, 0.66); b.box('dark', 150.72, 1.095, z, 0.42, 0.02, 0.58); const m = (['orange', 'leaf', 'sand', 'red', 'copper', 'yellow'] as Mat[])[k];
+    for (let i = 0; i < 26; i++) { const X = 150.55 + rnd() * 0.34, Z = z - 0.24 + rnd() * 0.48; if (k === 1 || k === 4) b.box(m, X, 1.12 + rnd() * 0.03, Z, 0.07, 0.03, 0.045, [rnd(), rnd() * 3, rnd()]); else b.sphere(m, X, 1.115 + rnd() * 0.025, Z, 0.03 + rnd() * 0.02); }
+    b.cyl('steel', 150.86, 1.2, z + 0.16, 0.009, 0.3, [0.5, 0, -0.5]);
+  }
+  for (const z of [-5.75, -5.45]) { b.cyl('steel', 150.62, 1.2, z, 0.13, 0.26); b.cyl('rib', 150.62, 1.335, z, 0.135, 0.02); b.sphere('black', 150.62, 1.36, z, 0.022); }   // кастрюли
+  b.box('wood', 150.9, 1.1, -10.62, 0.36, 0.08, 0.24); for (let i = 0; i < 4; i++) loaf(b, 150.78 + i * 0.08, 1.17, -10.62, 0);
+  // кухня за раздачей: полки с консервами и крупой, ящики овощей, холодильник
+  b.box('steel', 150.42, 1.72, -9.2, 0.3, 0.03, 2.4); for (let i = 0; i < 16; i++) { const z = -10.3 + i * 0.145; if (i % 4 === 3) b.box('sand', 150.42, 1.84, z, 0.13, 0.2, 0.09); else b.cyl((['red', 'green', 'yellow'] as Mat[])[i % 3], 150.42, 1.79, z, 0.045, 0.12); }
+  for (const [x, z, m] of [[151.6, -11.6, 'orange'], [152.2, -11.6, 'leaf'], [152.8, -11.6, 'red']] as [number, number, Mat][]) { for (const k of [-1, 1]) { b.box('wood', x + k * 0.25, 0.16, z, 0.03, 0.3, 0.42); b.box('wood', x, 0.16, z + k * 0.2, 0.5, 0.26, 0.03); } b.box('wood', x, 0.04, z, 0.5, 0.03, 0.4); for (let i = 0; i < 16; i++) { if (m === 'leaf') b.sphere('leaf', x - 0.17 + (i % 4) * 0.11, 0.24 + Math.floor(i / 12) * 0.07, z - 0.12 + (Math.floor(i / 4) % 3) * 0.12, 0.07); else b.sphere(m, x - 0.18 + rnd() * 0.36, 0.24 + rnd() * 0.08, z - 0.13 + rnd() * 0.26, 0.05); } }
+  b.box('white', 154.6, 1.0, -11.65, 0.85, 2.0, 0.7); b.box('rib', 154.6, 1.35, -11.29, 0.8, 0.02, 0.02); for (const y of [0.9, 1.6]) b.box('steel', 154.28, y, -11.27, 0.03, 0.34, 0.05);
+  // чайный столик у стены: самовар, стаканы в подстаканниках, пирожки
+  b.box('wood', 163.4, 0.76, -11.6, 1.7, 0.06, 0.7); for (const k of [-0.75, 0.75]) b.box('rib', 163.4 + k, 0.37, -11.6, 0.07, 0.74, 0.6); b.cyl('copper', 162.9, 0.98, -11.6, 0.12, 0.3, undefined, 0.15, 20); b.cyl('copper', 162.9, 1.17, -11.6, 0.15, 0.08, undefined, 0.07, 20); b.sphere('copper', 162.9, 1.26, -11.6, 0.06); b.cyl('copper', 162.9, 0.92, -11.43, 0.016, 0.1, [Math.PI / 2, 0, 0]);
+  for (let i = 0; i < 6; i++) { b.cyl('amber', 163.3 + (i % 3) * 0.14, 0.845, -11.72 + Math.floor(i / 3) * 0.16, 0.034, 0.1); b.cyl('steel', 163.3 + (i % 3) * 0.14, 0.82, -11.72 + Math.floor(i / 3) * 0.16, 0.04, 0.05); } b.cyl('white', 163.98, 0.8, -11.55, 0.17, 0.02, undefined, 0.17, 24); for (let i = 0; i < 6; i++) loaf(b, 163.98 + Math.sin(i) * 0.09, 0.835 + (i > 3 ? 0.05 : 0), -11.55 + Math.cos(i * 1.9) * 0.08, i, 0.7);
+  b.box('dark', 150.3, 2.35, -8, 0.06, 1.0, 4.2);
   // ——— лестница вниз в техтоннели
   stairs(b, 139.65, 0, 2.2, -1, 12, 0.3, -0.2); b.box('rib', 135.75, -1.1, 0, 0.1, 2.5, 1.9); b.box('green', 135.82, -1.2, 0, 0.08, 2.2, 1.5); b.box('hazard', 135.88, -2.1, 0, 0.04, 0.3, 1.5); b.box('amber', 135.9, 0.25, 0, 0.08, 0.1, 1.2); b.box('ceil', 137.6, 3.68, 0, 4.8, 0.16, 3.3); b.box('concrete', 137.6, -2.5, 0, 4.4, 0.1, 2.5);
   // ——— кабина лифта
-  b.box('steel', 183.4, 0.01, 0, 2.4, 0.05, 2.36, undefined, 0.8); for (const s of [-1, 1]) { b.box('shutter', 183.4, 1.3, s * 1.17, 2.3, 2.5, 0.04); b.pipe('rail', 182.5, s * 1.08, 184.3, s * 1.08, 1.0, 0.025, false); } b.box('shutter', 184.46, 1.3, 0, 0.04, 2.5, 2.3); b.box('rib', 183.4, 2.62, 0, 2.4, 0.1, 2.4); b.box('lamp', 183.4, 2.555, 0, 1.2, 0.04, 0.9); b.box('rib', 184.35, 1.25, 0.75, 0.1, 0.6, 0.3); for (const [y, m] of [[1.42, 'amber'], [1.25, 'dark'], [1.08, 'dark']] as [number, Mat][]) b.cyl(m, 184.28, y, 0.75, 0.05, 0.03, [0, 0, Math.PI / 2]);
-  b.box('rib', 181.68, 1.25, 1.5, 0.06, 0.34, 0.2); b.cyl('amber', 181.63, 1.3, 1.5, 0.045, 0.03, [0, 0, Math.PI / 2]);
+  b.box('steel', 183.4, 0.01, 0, 2.4, 0.05, 2.36, undefined, 0.8); for (const s of [-1, 1]) { b.box('shutter', 183.4, 1.3, s * 1.17, 2.3, 2.5, 0.04); if (s < 0) b.pipe('rail', 182.5, s * 1.08, 184.3, s * 1.08, 1.0, 0.025, false); } b.box('shutter', 184.46, 1.3, 0, 0.04, 2.5, 2.3); b.box('rib', 183.4, 2.62, 0, 2.4, 0.1, 2.4); b.box('lamp', 183.4, 2.555, 0, 1.2, 0.04, 0.9);
   // ——— вентиляция в кафетерии: короб, открытая шахта, снятая решётка, ящик-ступенька
   b.box('black', 168.5, 1.45, -11.98, 1.15, 0.95, 0.06); for (const [w, h, dx, dy] of [[1.4, 0.13, 0, 0.53], [1.4, 0.13, 0, -0.53], [0.13, 1.2, 0.64, 0], [0.13, 1.2, -0.64, 0]]) b.box('hazard', 168.5 + dx, 1.45 + dy, -11.92, w, h, 0.14); b.box('rib', 168.5, 2.85, -11.85, 1.3, 1.5, 0.7); b.box('shutter', 168.5, 2.85, -11.48, 1.1, 1.3, 0.03); b.box('rib', 164, 3.25, -11.85, 9, 0.55, 0.7); for (let x = 160; x < 168; x += 1.3) b.box('dark', x, 3.25, -11.85, 0.06, 0.6, 0.76);
 }
@@ -391,12 +581,12 @@ function Home() {
   }), []);
   return (
     <>
-      <Static make={makeHome} top={3.6} />
+      <Static make={makeHome} top={3.6} /><Decals list={DEC2} />
       <Inst name="metal_stool_01" list={P.stool} /><Inst name="korean_fire_extinguisher_01" list={P.ext} /><Inst name="security_camera_01" list={P.cam} /><Inst name="wall_clock" list={P.clock} /><Inst name="vintage_telephone_wall_clock" list={P.phone} /><Inst name="desk_lamp_arm_01" list={P.lampD} /><Inst name="sofa_02" list={P.sofa} /><Inst name="potted_plant_02" list={P.plant} /><Inst name="drawer_cabinet" list={P.cabinet} /><Inst name="medical_box" list={P.med} /><Inst name="wheelchair_01" list={P.wheel} /><Inst name="industrial_wall_lamp" list={P.lamps} /><Inst name="cardboard_box_01" list={P.boxes} /><Inst name="fire_alarm" list={P.alarm} />
       <Poster pos={[148, 1.95, -1.72]} kind={0} /><Poster pos={[156, 1.95, -1.72]} kind={1} /><Poster pos={[164.4, 1.95, -1.72]} kind={2} /><Poster pos={[178.4, 1.95, -1.72]} kind={3} /><Plan pos={[151, 2.0, -1.71]} s={0.75} /><Plan pos={[179.6, 2.0, 1.71]} rot={Math.PI} s={0.75} /><Poster pos={[146.3, 1.9, 7.2]} rot={Math.PI / 2} kind={2} s={0.9} /><Poster pos={[163.7, 1.9, 7.2]} rot={-Math.PI / 2} kind={0} s={0.9} /><Poster pos={[160, 2.1, -11.97]} kind={0} s={1.5} /><Poster pos={[156, 2.0, -11.97]} kind={1} s={1.2} />
-      <Screen pos={[173.98, 1.9, 6]} rot={[0, -Math.PI / 2, 0]} w={0.01} h={0.01} /><Screen pos={[150.34, 2.35, -8]} rot={[0, Math.PI / 2, 0]} w={3.9} h={0.85} kind={1} color="#ffcf7a" />
+      <Screen pos={[173.98, 1.9, 6]} rot={[0, -Math.PI / 2, 0]} w={0.01} h={0.01} /><Screen pos={[150.34, 2.35, -8]} rot={[0, Math.PI / 2, 0]} w={3.9} h={0.95} kind={3} color="#ffcf7a" />
       <Stencil text="ВНИЗ · ТЕХТОННЕЛИ" pos={[142, 0.03, 0]} rot={[-Math.PI / 2, 0, 0]} w={2.8} h={0.46} arrow={-1} /><Stencil text="ЛИФТ · УРОВЕНЬ 1" pos={[179.8, 0.03, 0]} w={2.8} h={0.46} arrow={1} /><Stencil text="3" pos={[135.9, -0.9, 0]} rot={[0, Math.PI / 2, 0]} w={0.9} h={0.9} /><Stencil text="ВЕНТИЛЯЦИЯ" pos={[168.5, 2.88, -11.455]} rot={[0, 0, 0]} w={1.05} h={0.3} /><Stencil text="1" pos={[184.42, 1.75, -0.5]} rot={[0, -Math.PI / 2, 0]} w={0.6} h={0.6} />
-      <RoomPips /><VentCover /><VentLadder /><VentCrate /><LiftDoors x={182} z={0} axis="z" on={['lift2', 'lift1']} open={(t, id) => id === 'lift2' ? t < 0.35 : t > RIDES.lift1.in} />
+      <LiftPanel pos={[183.6, 1.28, 1.11]} rot={Math.PI} floor={1} job="lift2" /><CallPlate pos={[181.73, 1.3, 1.6]} rot={-Math.PI / 2} /><RoomPips /><VentCover /><VentLadder /><VentCrate /><LiftDoors x={182} z={0} axis="z" on={['lift2', 'lift1']} open={(t, id) => id === 'lift2' ? t < 0.35 : t > RIDES.lift1.in} />
     </>
   );
 }
@@ -409,22 +599,22 @@ export function LiftDoors({ x, z, axis, open, on, wide = 1.1, h = 2.48 }: { x: n
     if (axis === 'z') { a.current.position.z = -o; b.current.position.z = o; } else { a.current.position.x = -o; b.current.position.x = o; }
   });
   const g: V3 = axis === 'z' ? [0.07, h, wide] : [wide, h, 0.07];
-  return <group position={[x, h / 2 + 0.01, z]}>{[a, b].map((r, i) => <mesh key={i} ref={r} raycast={noRay} material={M().doorLeaf} castShadow receiveShadow><boxGeometry args={g} /></mesh>)}</group>;
+  return <group position={[x, h / 2 + 0.01, z]}>{[a, b].map((r, i) => <mesh key={i} ref={r} raycast={noRay} material={MP().doorLeaf} castShadow receiveShadow><boxGeometry args={g} /></mesh>)}</group>;
 }
 /** В одиночку подсаживать некому: ящик стоит рядом с вентиляцией и встаёт под неё, когда игрок лезет */
 function VentCrate() {
   const g = useRef<THREE.Group>(null!); useFrame((_, dt) => { const solo = net.roster.size <= 1, up = net.quest.flags.ladder || [...net.rides.values()].some(r => r.id === 'vent'); g.current.visible = solo; g.current.position.x = THREE.MathUtils.lerp(g.current.position.x, up ? 168.5 : 169.45, 1 - Math.exp(-dt * 8)); });
-  return <group ref={g} position={[169.45, 0.27, -11.65]}><mesh material={M().crateBox} raycast={noRay} castShadow><boxGeometry args={[0.6, 0.54, 0.5]} /></mesh></group>;
+  return <group ref={g} position={[169.45, 0.27, -11.65]}><mesh material={MP().crateBox} raycast={noRay} castShadow><boxGeometry args={[0.6, 0.54, 0.5]} /></mesh></group>;
 }
 /** Верёвочная лестница из вентиляции: появляется, когда первый пролез и сбросил её */
 function VentLadder() {
   const g = useRef<THREE.Group>(null!); useFrame(() => { g.current.visible = !!net.quest.flags.ladder; });
-  return <group ref={g} position={[168.5, 0, -11.78]}>{[-0.2, 0.2].map(x => <mesh key={x} position={[x, 0.55, 0]} material={M().prop} raycast={noRay}><cylinderGeometry args={[0.014, 0.014, 1.1, 6]} /></mesh>)}{[0.15, 0.42, 0.69, 0.96].map(y => <mesh key={y} position={[0, y, 0.01]} rotation-z={Math.PI / 2} material={M().prop} raycast={noRay}><cylinderGeometry args={[0.02, 0.02, 0.46, 8]} /></mesh>)}</group>;
+  return <group ref={g} position={[168.5, 0, -11.78]}>{[-0.2, 0.2].map(x => <mesh key={x} position={[x, 0.55, 0]} material={MP().prop} raycast={noRay}><cylinderGeometry args={[0.014, 0.014, 1.1, 6]} /></mesh>)}{[0.15, 0.42, 0.69, 0.96].map(y => <mesh key={y} position={[0, y, 0.01]} rotation-z={Math.PI / 2} material={MP().prop} raycast={noRay}><cylinderGeometry args={[0.02, 0.02, 0.46, 8]} /></mesh>)}</group>;
 }
 /** Решётка вентиляции: пока не открыта — закрывает шахту, подставили ящик или подсадили — висит на одной петле */
 function VentCover() {
   const g = useRef<THREE.Group>(null!); useFrame((_, dt) => { const open = net.quest.flags.ladder || [...net.rides.values()].some(r => r.id === 'vent') ? 1 : 0, k = g.current.userData.k = THREE.MathUtils.lerp(g.current.userData.k ?? open, open, Math.min(1, dt * 5)); g.current.rotation.set(0, -k * 1.9, -k * 0.12); });
-  return <group ref={g} position={[167.95, 1.45, -11.84]}><group position-x={0.55}>{[-0.5, 0.5].map(x => <mesh key={x} position-x={x} material={M().steel} raycast={noRay}><boxGeometry args={[0.08, 1, 0.05]} /></mesh>)}{Array.from({ length: 8 }, (_, i) => <mesh key={i} position-y={-0.42 + i * 0.12} rotation-x={0.6} material={M().steel} raycast={noRay}><boxGeometry args={[1.0, 0.085, 0.015]} /></mesh>)}</group></group>;
+  return <group ref={g} position={[167.95, 1.45, -11.84]}><group position-x={0.55}>{[-0.5, 0.5].map(x => <mesh key={x} position-x={x} material={MP().steel} raycast={noRay}><boxGeometry args={[0.08, 1, 0.05]} /></mesh>)}{Array.from({ length: 8 }, (_, i) => <mesh key={i} position-y={-0.42 + i * 0.12} rotation-x={0.6} material={MP().steel} raycast={noRay}><boxGeometry args={[1.0, 0.085, 0.015]} /></mesh>)}</group></group>;
 }
 
 // ——————————————————————————————— уровень 1: атриум, пост, офис, гермодверь ———————————————————————————————
@@ -477,27 +667,26 @@ function makeEntry(b: Build) {
   b.box('dark', 16.8, 0.65, 18.6, 1.1, 1.3, 0.9); b.box('steel', 16.8, 0.65, 18.13, 0.94, 1.14, 0.05); b.torus('rail', 16.8, 0.7, 18.06, 0.14, 0.02); b.cyl('rail', 16.5, 0.7, 18.08, 0.045, 0.06, [Math.PI / 2, 0, 0]); b.box('rail', 11.3, 2.3, 19.2, 1.2, 1.5, 0.04);
   // вентиляция: сюда вылезают из кафетерия — короб под потолком, решётка лежит на полу
   b.box('rib', 13.5, 2.95, 12.0, 1.4, 0.9, 1.0); b.box('black', 13.5, 2.95, 12.52, 1.1, 0.66, 0.03); for (const [w, h, dx, dy] of [[1.3, 0.1, 0, 0.36], [1.3, 0.1, 0, -0.36], [0.1, 0.8, 0.6, 0], [0.1, 0.8, -0.6, 0]]) b.box('steel', 13.5 + dx, 2.95 + dy, 12.53, w, h, 0.08); b.box('rib', 9, 3.4, 11.95, 8.5, 0.6, 0.8); for (let i = 0; i < 7; i++) b.box('steel', 14.7, 0.05 + i * 0.002, 13.0 + i * 0.1, 1.0, 0.015, 0.06, [0.5, 0.3, 0]);
-  // вызов лифта: табло этажа и кнопки
-  b.box('rib', 1.75, 1.3, 19.2, 0.2, 0.34, 0.08); b.cyl('amber', 1.75, 1.33, 19.14, 0.045, 0.03, [Math.PI / 2, 0, 0]); b.box('rib', -11.6, 1.3, 19.2, 0.24, 0.4, 0.08); b.cyl('amber', -11.6, 1.36, 19.14, 0.05, 0.03, [Math.PI / 2, 0, 0]);
   // пещера: настил, крепь из балок, прожектор у выхода
   b.box('rust', 0, 0.012, -13.6, 5, 0.024, 4.4, undefined, 2); for (const z of [-16, -20, -24]) { for (const s of [-1, 1]) b.box('wood', s * 5.7, 2.4, z, 0.34, 4.8, 0.34, [0, 0, s * 0.05]); b.box('wood', 0, 4.8, z, 12, 0.36, 0.36); } b.box('sky', 0, 3, -28, 6, 6, 0.1);
 }
 function Entry() {
   const P = useMemo(() => ({
     ext: [[-4.6, 10.8, Math.PI], [4.55, 12.2, -Math.PI / 2], [-17.6, 9.6, Math.PI / 2]] as P[], cam: [[-17.6, -10.6, 0.8, 1.2, 3.1], [17.6, 10.6, -2.4, 1.2, 3.1], [3.9, 12, -0.7, 1, 3.1]] as P[], clock: [[0, 10.94, Math.PI, 3.4, 5.2], [-9.6, 19.2, Math.PI, 1.3, 3.1]] as P[], plant: [[2.7, 18.4, 0, 1.2], [-2.7, 18.4, 2, 1.2], [16.9, 16.2, 1, 1.2], [5.2, 12.3, 3, 1.2]] as P[], sofa: [[-13.5, 10.45, Math.PI], [6.2, 10.45, Math.PI], [14.5, 10.45, Math.PI]] as P[], chairs: [[10, 18.4, 0]] as P[],
-    stool: [[-11.6, 16.2, 0, 0.55], [-10.2, 16.3, 1, 0.55]] as P[], cabinet: [[7.2, 18.9, Math.PI]] as P[], lamp: [[11.2, 17.4, 2.4, 0.9, 0.95]] as P[], phone: [[-4.55, 13.2, -Math.PI / 2, 1, 1.5], [8.6, 11.55, 0, 1, 1.5]] as P[], desk: [[-14.2, 12.3, 0, 0.9]] as P[], tool: [[-14, 12.3, 0.4, 1, 0.71], [6.4, -9.9, 1]] as P[], boxes: [[-16.9, 15.5, 0.3], [-16.8, 15.6, 1, 1, 0.34], [16.8, -10, 0.5], [16.3, -10.2, 1.3], [16.6, -10.1, 0.1, 1, 0.34]] as P[], cart: [[12.6, -9.9, 0.1, 0.9]] as P[], gen: [[-12, -10, 0.1]] as P[], barrels: [[-14, -10.3], [-13.3, -10.1, 1], [5.4, -15.6, 2]] as P[], alarm: [[-4.4, 10.97, Math.PI, 2, 1.6], [4.4, 10.97, Math.PI, 2, 1.6]] as P[], wl: [[-8, -10.97, 0, 1.6, 3.0], [8, -10.97, 0, 1.6, 3.0], [-14, -10.97, 0, 1.6, 3.0], [14, -10.97, 0, 1.6, 3.0], [-6, 10.97, Math.PI, 1.6, 2.6], [6, 10.97, Math.PI, 1.6, 2.6]] as P[], crate: [[4.9, -13.4, 0.2], [-5.2, -17.4, 1]] as P[],
+    stool: [[-11.6, 16.2, 0, 0.55], [-10.2, 16.3, 1, 0.55]] as P[], cabinet: [[7.2, 18.9, Math.PI]] as P[], lamp: [[11.2, 17.4, 2.4, 0.9, 0.95]] as P[], phone: [[-4.55, 13.2, -Math.PI / 2, 1, 1.5], [8.6, 11.55, 0, 1, 1.5]] as P[], desk: [[-14.2, 12.3, 0, 0.9]] as P[], tool: [[-14, 12.3, 0.4, 1, 0.71], [6.4, -9.9, 1]] as P[], boxes: [[-16.9, 15.5, 0.3], [-16.8, 15.6, 1, 1, 0.34], [16.8, -10, 0.5], [16.3, -10.2, 1.3], [16.6, -10.1, 0.1, 1, 0.34]] as P[], cart: [[12.6, -9.9, 0.1, 0.9]] as P[], gen: [[-12, -10, 0.1]] as P[], alarm: [[-4.4, 10.97, Math.PI, 2, 1.6], [4.4, 10.97, Math.PI, 2, 1.6]] as P[], wl: [[-8, -10.97, 0, 1.6, 3.0], [8, -10.97, 0, 1.6, 3.0], [-14, -10.97, 0, 1.6, 3.0], [14, -10.97, 0, 1.6, 3.0], [-6, 10.97, Math.PI, 1.6, 2.6], [6, 10.97, Math.PI, 1.6, 2.6]] as P[], crate: [[4.9, -13.4, 0.2], [-5.2, -17.4, 1], [-5.4, 12.6, Math.PI / 2]] as P[],
   }), []);
   return (
     <>
-      <Static make={makeEntry} top={7} />
-      <Inst name="korean_fire_extinguisher_01" list={P.ext} /><Inst name="security_camera_01" list={P.cam} /><Inst name="wall_clock" list={P.clock} /><Inst name="potted_plant_02" list={P.plant} /><Inst name="sofa_02" list={P.sofa} /><Inst name="ArmChair_01" list={P.chairs} /><Inst name="metal_stool_01" list={P.stool} /><Inst name="drawer_cabinet" list={P.cabinet} /><Inst name="desk_lamp_arm_01" list={P.lamp} /><Inst name="vintage_telephone_wall_clock" list={P.phone} /><Inst name="metal_office_desk" list={P.desk} /><Inst name="metal_toolbox" list={P.tool} /><Inst name="cardboard_box_01" list={P.boxes} /><Inst name="industrial_storage_cart" list={P.cart} /><Inst name="portable_generator" list={P.gen} /><Inst name="Barrel_01" list={P.barrels} /><Inst name="fire_alarm" list={P.alarm} /><Inst name="industrial_wall_lamp" list={P.wl} /><Inst name="old_military_crate" list={P.crate} />
+      <Static make={makeEntry} top={7} /><Decals list={DEC1} />
+      <Inst name="korean_fire_extinguisher_01" list={P.ext} /><Inst name="security_camera_01" list={P.cam} /><Inst name="wall_clock" list={P.clock} /><Inst name="potted_plant_02" list={P.plant} /><Inst name="sofa_02" list={P.sofa} /><Inst name="ArmChair_01" list={P.chairs} /><Inst name="metal_stool_01" list={P.stool} /><Inst name="drawer_cabinet" list={P.cabinet} /><Inst name="desk_lamp_arm_01" list={P.lamp} /><Inst name="vintage_telephone_wall_clock" list={P.phone} /><Inst name="metal_office_desk" list={P.desk} /><Inst name="metal_toolbox" list={P.tool} /><Inst name="cardboard_box_01" list={P.boxes} /><Inst name="industrial_storage_cart" list={P.cart} /><Inst name="portable_generator" list={P.gen} /><Inst name="fire_alarm" list={P.alarm} /><Inst name="industrial_wall_lamp" list={P.wl} /><Inst name="old_military_crate" list={P.crate} />
       <Screen pos={[-17.44, 1.5, -2]} rot={[0, Math.PI / 2, 0]} w={0.8} h={0.54} kind={0} /><Screen pos={[17.44, 1.5, -6]} rot={[0, -Math.PI / 2, 0]} w={0.8} h={0.54} kind={2} color="#ffb84a" /><Screen pos={[4.35, 1.44, -9.94]} rot={[-0.4, 0, 0]} w={0.44} h={0.3} kind={1} />
       {[-0.9, 0, 0.9].map((k, i) => <Screen key={k} pos={[-11 + k, 1.2, 15.01]} w={0.58} h={0.42} kind={i} />)}<Screen pos={[9.4, 1.11, 17.12]} rot={[0, Math.PI, 0]} w={0.48} h={0.34} kind={2} />
       <Poster pos={[-12.6, 2.1, -10.96]} kind={0} s={1.5} /><Poster pos={[-9.4, 2.1, -10.96]} kind={2} s={1.5} /><Poster pos={[9.6, 2.1, -10.96]} kind={1} s={1.5} /><Poster pos={[7.7, 2.1, 10.96]} rot={Math.PI} kind={0} s={1.3} /><Poster pos={[-13.9, 2.1, 10.96]} rot={Math.PI} kind={1} s={1.3} /><Poster pos={[-3.96, 2, 14.6]} rot={Math.PI / 2} kind={3} s={1.2} /><Poster pos={[3.96, 2, 14.6]} rot={-Math.PI / 2} kind={2} s={1.2} /><Poster pos={[11.3, 2.3, 19.17]} rot={Math.PI} kind={2} s={1.2} />
       <Atom /><Banner pos={[-11, 5.2, -10.8]} /><Banner pos={[11, 5.2, -10.8]} />
       <Stencil text="67" pos={[0, 0.03, -1]} rot={[-Math.PI / 2, 0, 0]} w={3.4} h={2.6} /><Stencil text="ГЕРМОДВЕРЬ · НЕ СТОЯТЬ" pos={[0, 0.04, -8.9]} w={5} h={0.55} /><Stencil text="1" pos={[-2.1, 2.2, 19.2]} rot={[0, Math.PI, 0]} w={0.9} h={0.9} /><Plan pos={[-6.6, 2.2, 10.94]} rot={Math.PI} /><Plan pos={[-9.6, 2.0, 19.2]} rot={Math.PI} s={0.8} /><Plan pos={[-3.95, 2.1, 17.3]} rot={Math.PI / 2} s={0.8} /><Stencil text="ПОВЕРХНОСТЬ" pos={[0, 0.05, -14.6]} w={3.4} h={0.6} color="#d8d0b8" />
       <LiftDoors x={0} z={19.6} axis="x" wide={1.2} on={['lift2', 'lift1']} open={(t, id) => id === 'lift1' ? t < 0.35 : t > RIDES.lift2.in} /><LiftDoors x={-13.5} z={19.6} axis="x" wide={1.5} h={2.86} on={['cargo1', 'cargo3']} open={(t, id) => id === 'cargo1' ? t < 0.35 : t > RIDES.cargo3.in} /><CargoSign pos={[-13.5, 3.2, 19.16]} rot={Math.PI} to="ПОДЪЁМНИК ↓ РЕАКТОР" />
-      <Beacon pos={[-4.25, 5.2, -10.2]} /><Beacon pos={[4.25, 5.2, -10.2]} />
+      <Beacon pos={[-4.95, 4.6, -10.34]} /><Beacon pos={[4.95, 4.6, -10.34]} />
+      <Lever floor pos={[4.6, 1.3, -9.5]} title="" job="lever" on={() => net.door > 0.01 || !!net.quest.flags.doorOpen} /><PostDoor /><LiftPanel pos={[1.12, 1.28, 20.6]} rot={-Math.PI / 2} floor={2} job="lift1" /><LiftPanel pos={[-12.06, 1.28, 20.9]} rot={-Math.PI / 2} floor={3} job="cargo1" /><CallPlate pos={[1.75, 1.3, 19.23]} rot={Math.PI} /><CallPlate pos={[-11.6, 1.3, 19.23]} rot={Math.PI} />
     </>
   );
 }
@@ -528,7 +717,7 @@ function Plan({ pos, rot = 0, s = 1 }: { pos: V3; rot?: number; s?: number }) {
     g.lineWidth = 9; g.strokeStyle = '#d08a1a'; g.beginPath(); g.moveTo(590, 174); g.lineTo(590, 230); g.stroke(); T('ЛИФТ', 606, 210, 22, '#a3600c'); g.beginPath(); for (let i = 0; i < 5; i++) { g.lineTo(160 + i * 16, 370 - i * 11); g.lineTo(160 + i * 16, 370 - (i + 1) * 11); } g.stroke(); T('ЛЕСТНИЦА', 248, 350, 22, '#a3600c'); g.strokeStyle = '#9a2a1e'; g.beginPath(); g.moveTo(660, 410); g.lineTo(700, 410); g.lineTo(700, 130); g.lineTo(630, 130); g.stroke(); g.save(); g.translate(728, 290); g.rotate(-Math.PI / 2); T('ГРУЗОВОЙ ПОДЪЁМНИК', 0, 0, 22, '#9a2a1e', 'center'); g.restore(); T('ВЫ ЗДЕСЬ. ВЫ ВСЕГДА ЗДЕСЬ.', 384, 494, 20, '#1f3346', 'center');
     for (let i = 0; i < 200; i++) { g.fillStyle = `rgba(80,55,25,${rnd() * 0.12})`; g.fillRect(rnd() * 768, rnd() * 512, 3 + rnd() * 10, 2); }
   }, false));
-  return <group position={pos} rotation-y={rot}><mesh raycast={noRay} material={M().dark}><boxGeometry args={[2.2 * s, 1.5 * s, 0.05]} /></mesh><mesh position-z={0.03} raycast={noRay}><planeGeometry args={[2.08 * s, 1.38 * s]} /><meshStandardMaterial map={map} roughness={0.8} /></mesh></group>;
+  return <group position={pos} rotation-y={rot}><mesh raycast={noRay} material={MP().dark}><boxGeometry args={[2.2 * s, 1.5 * s, 0.05]} /></mesh><mesh position-z={0.03} raycast={noRay}><planeGeometry args={[2.08 * s, 1.38 * s]} /><meshStandardMaterial map={map} roughness={0.8} /></mesh></group>;
 }
 /** Знамя с эмблемой «Купол-Строй»: купол, лучи, номер */
 function Banner({ pos }: { pos: V3 }) {

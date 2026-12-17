@@ -18,7 +18,7 @@ export class Chapter2 {
     r.garage.reset();
     for (const p of r.players.values()) { m.teleport(p, SURF_SPAWN[p.slot % 4]); r.respawn(p); }
     if (m.lisa) m.lisa.reset(SURF_SPAWN[3][0] + 1.5, SURF_SPAWN[3][1]);
-    m.say('Лиза', m.lisa ? 'Небо… Оно не кончается. Я думала, потолок просто очень высокий.' : 'Небо. Настоящее.');
+    if (m.lisa) m.say('Лиза', 'Небо… Оно не кончается. Я думала, потолок просто очень высокий.');
     m.say('Радио', 'На браслете поймалась станция — клавиша N.');
   }
   enter(n: number) {
@@ -45,7 +45,7 @@ export class Chapter2 {
     if (m.stage === S.raiders && m.stageT > 2 && !r.enemies.some(e => e.tag === 'ambush' && e.state !== ES.Dead)) {
       for (const p of r.players.values()) r.give(p, { caps: REWARD_M02.caps }, 'рейдеры');
       r.giveXp(REWARD_M02.xp, 'Первый свет');
-      m.say('Лиза', 'Они… стреляли в нас просто так. Пустошь, да?');
+      if (m.lisa) m.say('Лиза', 'Они… стреляли в нас просто так. Пустошь, да?');
       m.setStage(S.ford);
     }
     if (m.stage === S.hub && !m.flags.volnaSeen && alive.some(p => Math.hypot(p.s.x - VOLNA_TOWER_POS.x, p.s.z - VOLNA_TOWER_POS.z) < 16)) { m.flags.volnaSeen = true; m.sync(); r.giveXp(100, 'Радиовышка «Волна»'); }
@@ -65,14 +65,16 @@ export class Chapter2 {
   /** Удержание E на точках главы 2: течь в барже — особые правила */
   holdOk(p: Player, it: Interactable): boolean {
     if (!it.id.startsWith('leak')) return true;
-    const r = this.room;
-    if (r.players.size === 1) return it.id === 'leak_b';
-    const other = it.id === 'leak_a' ? 'leak_b' : 'leak_a';
+    const r = this.room, other = it.id === 'leak_a' ? 'leak_b' : 'leak_a'; if (r.klod?.body?.holds(other)) return true;
+    if (r.players.size === 1) return it.id === 'leak_b' && !this.mate(p);
     return [...r.players.values()].some(o => o !== p && o.use?.id === other);
   }
+  /** Клод рядом и может взяться за вторую половину работы */
+  private mate(p: Player) { const b = this.room.klod?.body; return b && b.state === PS.Ok && Math.hypot(b.s.x - p.s.x, b.s.z - p.s.z) < 60 ? b : null; }
   method(p: Player, it: Interactable): { hold: number; how: string } | string | null {
     if (!it.id.startsWith('leak')) return null;
-    if (this.room.players.size > 1) return { hold: LEAK.coopHold, how: it.id === 'leak_a' ? 'Держит заплату' : 'Варит шов' };
+    const k = this.room.players.size === 1 ? this.mate(p) : null; if (k) k.help(p, it.id === 'leak_a' ? 'leak_b' : 'leak_a');
+    if (this.room.players.size > 1 || k) return { hold: LEAK.coopHold, how: it.id === 'leak_a' ? 'Держит заплату' : 'Варит шов' };
     if (it.id === 'leak_a') return 'Одному заплату не удержать — варите шов (Ремонт 30)';
     const v = valueOf(p, 'Ремонт');
     return v >= LEAK.soloSkill ? { hold: LEAK.soloHold, how: `Ремонт ${v}: держит коленом и варит` } : `Одному: нужно Ремонт ${LEAK.soloSkill} (у ${p.name} — ${v})`;
@@ -92,9 +94,14 @@ export class Chapter2 {
       if (m.flags.mayorDone) return true;
       m.flags.mayorDone = true;
       for (const o of r.players.values()) if (o.use?.id.startsWith('leak')) o.use = null;
-      this.service('Мэр Ковыль', 'Не течёт! Первый раз за год. Поднимайтесь ко мне — я обещал рассказать о Вере.');
+      this.service('Мэр Ковыль', m.flags.veraInfo ? 'Не течёт! Первый раз за год. Поднимайтесь ко мне за крышками.' : 'Не течёт! Первый раз за год. Поднимайтесь ко мне — я обещал рассказать о Вере.');
       return true;
     }
+    if (it.id === 'h17_gate') { m.say(p.name, 'Заперто изнутри. Провода от ворот уходят в дом — рубильник где-то там.'); return true; }
+    if (it.id === 'h17_lever') { if (!m.flags.garage17) { m.flags.garage17 = true; setRustDoors(m.flags); m.say(p.name, 'За стеной загудело. Ворота гаража поднимаются.'); m.sync(); } return true; }
+    if (it.id === 'hw_filter') { if (!m.flags.hw_got) { m.flags.hw_got = true; r.give(p, { water_filter: 1 }, 'под мойкой'); m.sync(); } return true; }
+    if (it.id === 'hw_tank') { if (!m.flags.hw_fixed) { m.flags.hw_fixed = true; for (const o of r.players.values()) if (o.inv.water_filter) r.take(o, 'water_filter', 1); m.say(p.name, 'Фильтр встал. Осталось открыть вентиль внизу.'); m.sync(); } return true; }
+    if (it.id === 'hw_valve') { if (!m.flags.hw_open) { m.flags.hw_open = true; m.say(p.name, 'Вода пошла. Прозрачная. Надо сказать деду Архипу.'); m.sync(); } return true; }
     if (it.id === 'hermit') { m.eco.hermit(p); return true; }
     return false;
   }
@@ -110,21 +117,26 @@ export class Chapter2 {
     m.setStage(S.hub);
   }
   /** С какого узла начинать разговор */
-  startNode(npc: string): string { if (npc === 'klod' && this.room.players.size > KLOD.maxPlayers) return 'crowd'; for (const [f, node] of DLG_STARTS[npc] ?? []) if (this.m.flags[f]) return node; return 'start'; }
+  startNode(npc: string): string { if (npc === 'klod' && this.room.players.size > KLOD.maxPlayers) return 'crowd'; for (const [f, node] of DLG_STARTS[npc] ?? []) if (this.m.flags[f]) return node === 'paid' && this.m.flags.veraInfo ? 'thanks' : node; return 'start'; }
   /** Конец разговора главы 2; true — обработан */
   endDialog(npc: string, node: string, end: string, speaker: Player | undefined): boolean {
     const m = this.m, r = this.room;
-    if (node === 'paid' && !m.flags.veraInfo) { this.veraFound(); return true; }
+    // первым рассказал о Вере — это и была плата; сделали дело позже — платит крышками
+    const paid = ({ sheriff: 'sheriffPaid', mayor: 'mayorPaid', barman: 'barPaid' } as Record<string, string>)[npc];
+    if (node === 'paid' && paid) { m.flags[paid] = true; if (!m.flags.veraInfo) this.veraFound(); else m.sync(); return true; }
+    if (end === 'ford_thanks' && paid) { if (!m.flags[paid]) { m.flags[paid] = true; if (speaker) r.give(speaker, { caps: 60 }, 'Дело для Брода'); m.sync(); } return true; }
     switch (end) {
       case 'gate': m.flags.gate = true; setGateOpen(true); r.giveXp(50, 'Ворота Брода'); m.setStage(S.ask); return true;
       case 'klod_join': m.flags.klodMet = true; m.sync(); r.giveXp(40, 'Клод в отряде'); r.klod?.meet(speaker); return true;
       case 'sheriff_job': m.flags.sheriffJob = true; this.spawnDen(); m.sync(); return true;
+      case 'water_job': m.flags.hw_job = true; m.sync(); return true;
+      case 'water_done': if (!m.flags.hw_done) { m.flags.hw_done = true; if (speaker) r.give(speaker, { ded_key: 1, caps: 40 }, 'Дед Архип'); r.giveXp(80, 'Чистая вода'); m.sync(); } return true;
       case 'mayor_job': m.flags.mayorJob = true; m.sync(); return true;
       case 'barman_job': m.flags.barJob = true; m.sync(); return true;
       case 'valet_done':
         m.flags.valetDone = true;
         if (speaker) r.give(speaker, { caps: 30 }, 'Валет');
-        this.service('Бармен Сёма', 'Валет отдал всем выигрыш?! Ну вы даёте. Подходите к стойке — поговорим о Вере.');
+        this.service('Бармен Сёма', m.flags.veraInfo ? 'Валет отдал всем выигрыш?! Ну вы даёте. Подходите к стойке, рассчитаемся.' : 'Валет отдал всем выигрыш?! Ну вы даёте. Подходите к стойке — поговорим о Вере.');
         return true;
     }
     return npc in DLG_STARTS;
@@ -136,7 +148,7 @@ export class Chapter2 {
     const m = this.m;
     if (e.tag === 'den' && !m.flags.sheriffDone && !this.room.enemies.some(o => o.tag === 'den' && o.state !== ES.Dead)) {
       m.flags.sheriffDone = true;
-      this.service('Шериф Колт', 'Слышал стрельбу под опорой — тихо стало. Заходите, расскажу про вашу Веру.');
+      this.service('Шериф Колт', m.flags.veraInfo ? 'Слышал стрельбу под опорой — тихо стало. Заходите за наградой.' : 'Слышал стрельбу под опорой — тихо стало. Заходите, расскажу про вашу Веру.');
     }
   }
 }

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WorldRoom } from './WorldRoom.ts';
 WorldRoom.saveDir = null;
-import { DEFAULT_LOOK, DEFAULT_PROFILE, SERVER_HZ, ES, WORLD, INTERACT, CONTAINERS, NPCS, S, SURF, PLACE_BOXES, PLACE_INTERACT, PLACE_CONTAINERS, DWELLERS, PLACES, ENEMIES,
+import { acrossCounter, DEFAULT_LOOK, DEFAULT_PROFILE, SERVER_HZ, ES, WORLD, INTERACT, CONTAINERS, NPCS, S, SURF, PLACE_BOXES, PLACE_INTERACT, PLACE_CONTAINERS, DWELLERS, PLACES, ENEMIES,
   wantedFlag, placeAt, pathStep, shove, type Box } from '@db/shared';
 
 function room() {
@@ -28,7 +28,7 @@ test('места: всё в границах поверхности и не на
   const prior = WORLD.boxes.filter(b => b.x > 250 && solid(b) && !PLACE_BOXES.includes(b));
   for (const b of PLACE_BOXES) {
     assert.ok(b.x - b.w / 2 > SURF.x0 && b.x + b.w / 2 < SURF.x1 && b.z - b.d / 2 > SURF.z0 && b.z + b.d / 2 < SURF.z1, `в границах: ${b.kind} ${b.x},${b.z}`);
-    const hit = prior.find(o => Math.abs(o.x - b.x) < (o.w + b.w) / 2 && Math.abs(o.z - b.z) < (o.d + b.d) / 2);
+    const hit = prior.find(o => (o.y ?? 0) < b.h && o.h > (b.y ?? 0) && Math.abs(o.x - b.x) < (o.w + b.w) / 2 && Math.abs(o.z - b.z) < (o.d + b.d) / 2 - 0.15);   // створка ворот заходит за столб на 10 см
     assert.ok(!hit, `${b.kind} ${b.x},${b.z} налезает на ${hit?.kind} ${hit?.x},${hit?.z}`);
   }
   for (const p of PLACES) assert.equal(placeAt(p.x, p.z)?.id, p.id, `центр места ${p.id}`);
@@ -36,13 +36,13 @@ test('места: всё в границах поверхности и не на
 
 test('места: жители, точки E и тайники не внутри стен, до них можно дойти', () => {
   const boxes = WORLD.boxes.filter(b => b.x > 250 && solid(b));
-  for (const d of DWELLERS) assert.ok(!boxes.some(b => b.kind !== 'cage' && inside(d.x, d.z, b)), `житель ${d.id} не в стене`);   // пленники — в клетках
+  for (const d of DWELLERS) assert.ok(!boxes.some(b => b.kind !== 'cage' && (b.y ?? 0) < 1.7 && inside(d.x, d.z, b)), `житель ${d.id} не в стене`);   // пленники — в клетках
   // предмет может лежать на мебели (карта на парте), если рядом, в радиусе E, есть где встать
-  const stand = (x: number, z: number, r: number) => Array.from({ length: 16 }, (_, i) => [x + Math.cos(i * Math.PI / 8) * r, z + Math.sin(i * Math.PI / 8) * r]).some(([x, z]) => !boxes.some(b => inside(x, z, b, 0.35)));
+  const stand = (x: number, z: number, r: number) => Array.from({ length: 16 }, (_, i) => [x + Math.cos(i * Math.PI / 8) * r, z + Math.sin(i * Math.PI / 8) * r]).some(([x, z]) => !boxes.some(b => (b.y ?? 0) < 1.7 && inside(x, z, b, 0.35)));
   for (const it of PLACE_INTERACT) { const at = boxes.filter(b => (b.y ?? 0) < (it.y ?? 0) + 1.8 && b.h > (it.y ?? 0) + 0.1 && !b.slab && inside(it.x, it.z, b, 0.25)); assert.ok(at.every(b => b.kind === 'prop') && (!at.length || stand(it.x, it.z, it.r * 0.9)), `точка ${it.id} не в стене`); }
   // тайник можно стоять рядом: в радиусе подбора есть свободное место
   for (const c of PLACE_CONTAINERS) {
-    const free = Array.from({ length: 16 }, (_, i) => [c.x + Math.cos(i * Math.PI / 8) * 1.2, c.z + Math.sin(i * Math.PI / 8) * 1.2]).some(([x, z]) => !boxes.some(b => inside(x, z, b, 0.35)));
+    const free = Array.from({ length: 16 }, (_, i) => [c.x + Math.cos(i * Math.PI / 8) * 1.2, c.z + Math.sin(i * Math.PI / 8) * 1.2]).some(([x, z]) => !boxes.some(b => (b.y ?? 0) < 1.7 && inside(x, z, b, 0.35)));
     assert.ok(free, `к тайнику ${c.id} можно подойти`);
   }
   // в каждую постройку ведёт путь: из точки у дороги — к сундуку внутри
@@ -157,4 +157,9 @@ test('стрелок на вышке Колеса видит поверх сте
   // снаружи у восточной стены (x 362): с земли за машинами не видно, с вышки — видно
   assert.ok(!r.los(354, -11, 362, -11, 1.4, 1.4), 'с земли не видно за стеной');
   assert.ok(r.los(tx, tz, 362, -11, (def.fly ?? 0) + 1.45, 1.4), 'с вышки видно');
+});
+
+test('разговор: через прилавок до жителя можно достать', () => {
+  for (const d of DWELLERS) { const it = INTERACT.find(i => i.id === `talk_${d.id}`), k = acrossCounter(d); if (it && k) assert.ok(it.r >= Math.min(k, 3.3) + 0.2, `${d.id}: до места покупателя ${k.toFixed(2)} м, радиус ${it.r}`); }
+  assert.ok(INTERACT.find(i => i.id === 'talk_u_zhorik')!.r > 2.7);
 });

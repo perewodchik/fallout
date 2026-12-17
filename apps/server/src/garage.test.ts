@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WorldRoom } from './WorldRoom.ts';
 WorldRoom.saveDir = null;
-import { GROUND, WILD_BOXES, addWild, CARS, CAR_FUSE, ENEMIES, DEFAULT_LOOK, DEFAULT_PROFILE, ES, INPUT_DT, PS, S, SERVER_HZ, RAMPS, carSpeed, carState, carStep, groundAt, spawnState, step, SURF, type Input } from '@db/shared';
+import { GARAGE17, GARAGE_DOOR, INTERACT, WORLD, setRustDoors, GROUND, WILD_BOXES, addWild, CARS, CAR_FUSE, ENEMIES, DEFAULT_LOOK, DEFAULT_PROFILE, ES, INPUT_DT, PS, S, SERVER_HZ, RAMPS, carSpeed, carState, carStep, groundAt, spawnState, step, SURF, type Input } from '@db/shared';
 
 function room(ids = ['A']) {
   const r = new WorldRoom() as any;
@@ -63,4 +63,11 @@ test('трамплин: машина взлетает; пешком на нег�
 test('Лиза садится вместе с отрядом и выходит следом', () => {
   const { r, p: [a] } = room(); WorldRoom.startStage = S.light; const { Lisa } = r.mission.lisa?.constructor ? { Lisa: r.mission.lisa.constructor } : { Lisa: null }; if (!Lisa) { r.mission.joinLisa?.(); }
   if (!r.mission.lisa) return; const c = field(r, a); r.mission.lisa.teleport(441.6, 41); drive(r, a, 0.5); assert.ok(c.seats.includes('lisa')); r.garage.toggle(a); drive(r, a, 0.2); assert.ok(!c.seats.includes('lisa'));
+});
+test('Холмы: красная машина заперта в гараже дома №17, рубильник на кухне поднимает ворота', () => {
+  const { r, p: [a] } = room(); r.mission.stage = S.hub; const put = (x: number, z: number) => { a.s = { ...a.s, x, z, y: 0 }; }, use = (id: string) => { const it = INTERACT.find(i => i.id === id)!; return r.mission.ch2.complete(a, it); };
+  const c = r.garage.cars.find((c: any) => c.type === 'kometa'); c.s = carState(GARAGE17.car[0], GARAGE17.car[1], 0); r.mission.flags.garage17 = false; setRustDoors(r.mission.flags); assert.ok(WORLD.boxes.includes(GARAGE_DOOR));
+  put(499, 104.7); r.garage.toggle(a); assert.ok(!c.seats.includes('A'), 'через ворота не сесть'); use('h17_gate'); assert.ok(!r.mission.flags.garage17, 'снаружи не открыть');
+  use('h17_lever'); assert.ok(r.mission.flags.garage17); assert.ok(!WORLD.boxes.includes(GARAGE_DOOR)); put(497.3, 106.3); r.garage.toggle(a); assert.equal(c.seats[0], 'A');
+  let s = carState(c.s.x, c.s.z, 0); for (let i = 0; i < 60 * 3; i++) s = carStep(s, { mx: 0, mz: -1, jump: false, sprint: false }, INPUT_DT, CARS.kometa); assert.ok(s.z < 98, `выехал: ${s.z}`); r.mission.flags.garage17 = false; setRustDoors({});
 });

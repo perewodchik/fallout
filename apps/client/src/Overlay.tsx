@@ -1,8 +1,9 @@
 // HUD: отряд с ХП, здоровье и патроны, нокдаун/ревайв, лента событий, маркер попадания, опыт; Tab — пригласить, F3 — сеть.
+import { Piano, nearChair } from './Chairs';
 import { useEffect, useState } from 'react';
 import { useUI } from './store';
 import { net } from './net';
-import { locked, onKey, kb } from './input';
+import { locked, onKey, kb, release } from './input';
 import { Compass } from './Compass';
 import { PlaceBanner } from './Places';
 import { Pause, modalOpen } from './Pause';
@@ -10,7 +11,8 @@ import { Chat, KlodRow } from './chat';
 import { TargetBar } from './TargetBar';
 import { Invite } from './Invite';
 import { combatUI } from './combat';
-import { MissionHud } from './MissionHud';
+import { MissionHud, nearInteract, nearLoot } from './MissionHud';
+import { nearCar } from './cars';
 import { LegendsHud } from './LegendsHud';
 import { LuckyShowHud } from './LuckyShow';
 import { QuestsP46Hud } from './QuestsP46';
@@ -20,6 +22,7 @@ import { UnionHud } from './UnionPanel';
 import { ZavtraHud } from './ZavtraPanel';
 import { VaultsHud } from './VaultsExtra';
 import { Bracelet } from './Bracelet';
+import { Toasts } from './Toasts';
 import { tipNow, holdTips } from './hints';
 import { ES, floorAt, INPUT_HZ, SERVER_HZ, SNAP_HZ, PS, WEAPONS, REVIVE_DIST, ITEMS, COOK, radEffects, clockLabel, type Fx } from '@db/shared';
 
@@ -45,9 +48,7 @@ export function Overlay() {
       const me = net.id;
       if (f.k === 'hit' && f.by === me) setHitAt({ t: performance.now(), kill: f.kill });
       if (f.k === 'hit' && f.kill) push(`${nameOf(f.by)} → ${f.name}${f.part === 'голова' ? ' · в голову' : ''}${f.crit ? ' · крит' : ''}`, f.by === me ? 'mine' : '');
-      if (f.k === 'xp') push(`+${f.amount} ОП · ${f.why}`, 'xp');
-      if (f.k === 'level') push(`${nameOf(f.id)} — уровень ${f.level}!`, 'lvl');
-      if (f.k === 'level' && f.id === me) push(f.level % 2 === 0 ? `Новые очки навыков и перк — браслет [${kb('Tab')}] → СТАТ` : `Новые очки навыков — браслет [${kb('Tab')}] → СТАТ → НАВЫКИ`, 'lvl');
+      if (f.k === 'level' && f.id !== me) push(`${nameOf(f.id)} — уровень ${f.level}!`, 'lvl');
       if (f.k === 'perk') push(f.text, 'lvl');
       if (f.k === 'down') push(f.id === me ? 'Вы ранены! Напарник может поднять вас' : `${nameOf(f.id)} ранен(а) — поднимите! [${kb('KeyE')}]`, 'bad');
       if (f.k === 'up') push(`${nameOf(f.by)} поднимает ${nameOf(f.id)}`, 'ok');
@@ -69,7 +70,8 @@ export function Overlay() {
       if (f.k === 'boom' && f.hits > 1) push(`${nameOf(f.by)}: граната задела ${f.hits}`, f.by === me ? 'mine' : '');
     });
     const t = setInterval(() => { force(n => n + 1); setFeed(f => f.filter(x => performance.now() - x.at < 7000)); }, 150);
-    return () => { off(); offFx(); clearInterval(t); };
+    if (pip || myFire || modalOpen()) release.modalAt = performance.now();
+  return () => { off(); offFx(); clearInterval(t); };
   }, [set]);
   const s = net.stats, me = net.self, v = net.vitals, gun = WEAPONS[v.weapon] ?? WEAPONS.pistol10, mods = v.weapon === 'pistol10' ? Object.values(net.inv.mods ?? {}).filter(Boolean).length : 0;
   const players = [...net.roster.values()].map(p => {
@@ -136,7 +138,6 @@ export function Overlay() {
         <KlodRow />
       </div>
       <div className={`ping ${q}`} title="Задержка до хоста">{Math.round(s.rtt)} мс</div>
-      <div className="vclock" title="Часы долины (браслет «Пульс-3»)">ДЕНЬ {net.clock.day} · {clockLabel(net.worldTimeNow())}</div>
       <div className="feed">{feed.map(f => <div key={f.id} className={f.cls}>{f.text}</div>)}</div>
       {combatUI.scope && <div className="scope"><i /></div>}
       {locked() && v.state === PS.Ok && !combatUI.scope && <div style={{ ['--gap' as string]: `${Math.round(combatUI.gap)}px` }} className={`cross${v.armed ? '' : ' fist'}${now - hitAt.t < 180 ? ' hit' : ''}${hitAt.kill && now - hitAt.t < 300 ? ' kill' : ''}`}><i /><i /><i /><i /></div>}
@@ -148,6 +149,8 @@ export function Overlay() {
           </button>}
         </div>
       )}
+      {!nearFire && !myFire && !downed && !busy && !net.sits[net.id] && !nearInteract() && !nearLoot() && !nearCar() && (() => { const c = nearChair(); return c && <div className="prompt"><kbd>{kb('KeyE')}</kbd> {c.piano ? 'сесть за пианино' : `сесть${c.name ? ` · ${c.name}` : ''}`}</div>; })()}
+      {net.sits[net.id] && !net.sits[net.id][5] && !pip && <div className="prompt"><kbd>{kb('KeyE')}</kbd> встать</div>}
       {myFire && (
         <div className="camp-bar">
           <div className="camp-head"><b>{myFire.name}</b>
@@ -215,7 +218,7 @@ export function Overlay() {
           </tbody></table>
         </div>
       )}
-      <MissionHud />
+      <MissionHud /><Toasts />
       <LegendsHud />
       <LuckyShowHud />
       <QuestsP46Hud />
@@ -224,7 +227,7 @@ export function Overlay() {
       <UnionHud />
       <ZavtraHud />
       <VaultsHud />
-      <Chat />
+      <Chat /><Piano />
       {!locked() && !pip && !modalOpen() && !myFire && !(window as any).__forceInput && <Pause />}
     </div>
   );

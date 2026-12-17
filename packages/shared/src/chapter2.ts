@@ -4,6 +4,8 @@
 import { S } from './stages.ts';
 import { BUILDER, PILES, PILE_HOLD } from './building.ts';
 import { SURF_SPAWN } from './surface.ts';
+import { HOME_INTERACT, VERA_STASH } from './hillhomes.ts';
+import { RUST_INTERACT } from './rustford.ts';
 import { HILLS_DIALOGS, HILLS_INTERACT, HILLS_NPCS } from './hills.ts';
 import { RUST_ROOMS, rustDoorAt } from './rustford.ts';
 import type { Interactable, Stage, DlgNode, Npc, NpcLook } from './mission.ts';
@@ -12,7 +14,7 @@ const SURF = [S.light, S.raiders, S.ford, S.gate, S.ask, S.hub];
 const HUB = [S.ask, S.hub];
 
 export const STAGES2: Stage[] = [
-  { id: 'light', title: 'Первый свет', goal: 'Найдите дом №17 в пригороде Солнечные Холмы — там тайник Веры', hint: 'Пригород — к западу от шоссе. Дома с нечётными номерами — на южной стороне улицы. В домах можно обыскать шкафы (E)' },
+  { id: 'light', title: 'Первый свет', goal: 'Найдите дом №17 в пригороде Солнечные Холмы — там тайник Веры', hint: 'Выйдите на шоссе и идите по нему на север, мимо старой заправки: это меньше километра. Пригород — к западу от дороги. Дома с нечётными номерами — на южной стороне улицы. В домах можно обыскать шкафы (E)' },
   { id: 'raiders', title: 'Засада', goal: 'Рейдеры пришли на шум — отбейтесь', hint: 'Первый бой под открытым небом: держитесь за стенами домов, Прицел-Пульс (Q) — по одному' },
   { id: 'ford', title: 'В Ржавый Брод', goal: 'Идите по шоссе на север, к Ржавому Броду — хабу на мосту через Медянку', hint: 'На дороге бывает всякое: события пустоши. Радио браслета — клавиша N' },
   { id: 'gate', title: 'Ворота', goal: 'Стража не пускает чужаков с оружием — поговорите у ворот', hint: 'Можно убедить, уступить или заплатить крышками' },
@@ -30,8 +32,8 @@ export const CHECKPOINT2: [number, number][][] = [
 ];
 
 export const INTERACT2: Interactable[] = [
-  ...HILLS_INTERACT,
-  { id: 'tape2', name: 'Тайник на чердаке дома №17', x: 492.6, z: 107.4, r: 1.6, hold: 2.5, stages: [S.light] },
+  ...HILLS_INTERACT, ...HOME_INTERACT, ...RUST_INTERACT,
+  { id: 'tape2', name: 'Тайник на чердаке дома №17', ...VERA_STASH, r: 1.5, hold: 2.5, stages: [S.light] },
   { id: 'gate', name: 'Стража у ворот', x: 500, z: -59, r: 3.2, hold: 0, npc: 'gate', stages: [S.ford, S.gate] },
   { id: 'sheriff', name: 'Шериф Колт', x: 486.4, z: -108.6, r: 2.2, hold: 0, npc: 'sheriff', stages: HUB },
   { id: 'mayor', name: 'Мэр Ковыль', x: 515.2, z: -106, r: 2.2, hold: 0, npc: 'mayor', stages: HUB },
@@ -45,12 +47,12 @@ export const INTERACT2: Interactable[] = [
   { id: 'shop_timofey', name: 'Бакалейщик Тимофей', x: 495, z: -90, r: 1.8, hold: 0, shop: 'timofey', stages: HUB },
   { id: 'shop_faya', name: 'Химик Бабка Фая', x: 505, z: -80, r: 1.8, hold: 0, shop: 'faya', stages: HUB },
   { id: 'shop_zhora', name: 'Коллекционер хлама Жора', x: 505, z: -94, r: 1.8, hold: 0, shop: 'zhora', stages: HUB },
-  { id: 'board', name: 'Доска заказов', x: 505.6, z: -69, r: 1.8, hold: 0, board: true, stages: HUB },
+  { id: 'board', name: 'Доска заказов', x: 505.6, z: -72.8, r: 1.8, hold: 0, board: true, stages: HUB },
   // база «Атом-Ойл» (building.ts)
   { id: 'builder', name: 'Верстак строителя: склад', x: BUILDER[0], z: BUILDER[1], r: 2, hold: 0, stages: SURF },
   ...PILES.map(p => ({ id: p.id, name: p.name, x: p.x, z: p.z, r: 2.2, hold: PILE_HOLD, stages: SURF })),
   { id: 'bench', name: 'Верстак', x: 505.4, z: -104, r: 1.8, hold: 0, bench: true, stages: HUB },
-  { id: 'mirror_hub', name: 'Зеркало цирюльни', x: 477, z: -122, r: 1.5, hold: 0, mirror: true, stages: HUB },
+  { id: 'mirror_hub', name: 'Зеркало цирюльни', x: 477.8, z: -123.95, r: 1.3, hold: 0, mirror: true, stages: HUB },
   // двери кают на баржах: открыть и закрыть
   ...RUST_ROOMS.map(d => { const [x, z] = rustDoorAt(d); return { id: `rustdoor_${d.id}`, name: `Дверь: ${d.name}`, x, z, r: 1.7, hold: 0, stages: HUB }; }),
   // заказ «Доставка»: отшельник у западного края долины
@@ -68,29 +70,29 @@ export const NPCS2: Npc[] = [
   { id: 'mayor', name: 'Мэр Ковыль', x: 516.2, z: -106, yaw: -Math.PI / 2, stages: HUB, look: L('m', 0, 'Hair_SimpleParted', '#d8d0c0', '#3a4a5a', '#d8d0c0', { build: 0.9 }) },
   { id: 'barman', name: 'Бармен Сёма', x: 500, z: -144.6, yaw: Math.PI, stages: HUB, look: L('m', 4, 'Hair_Buzzed', '#1a1008', '#6a2a20', '#e8d7b0', { mood: 'smile', beard: true, build: 1 }) },
   { id: 'valet', name: 'Валет', x: 494.6, z: -136, yaw: -Math.PI / 2, stages: HUB, look: L('m', 1, 'Hair_Long', '#1a1a1a', '#2a2a3a', '#b8322a', { mood: 'smile', build: 0.3 }) },
-  { id: 'grisha', name: 'Оружейник Гриша', x: 492.9, z: -76, yaw: -Math.PI / 2, stages: HUB, look: L('m', 2, 'Hair_Buzzed', '#3a2a1a', '#4a4a3a', '#b8452e', { mood: 'stern', beard: true, build: 0.9 }) },
-  { id: 'timofey', name: 'Бакалейщик Тимофей', x: 492.9, z: -90, yaw: -Math.PI / 2, stages: HUB, look: L('m', 0, 'Hair_SimpleParted', '#8a6a3a', '#6d7a3a', '#dcd0a8', { mood: 'smile', build: 1 }) },
-  { id: 'faya', name: 'Бабка Фая', x: 507.1, z: -80, yaw: Math.PI / 2, stages: HUB, look: L('f', 0, 'Hair_Long', '#e0e0e0', '#2f5f8a', '#e2d4b4', { mood: 'smile', height: 0.92, build: 0.3 }) },
-  { id: 'zhora', name: 'Коллекционер Жора', x: 507.1, z: -94, yaw: Math.PI / 2, stages: HUB, look: L('m', 3, 'Hair_Long', '#2a2a2a', '#8a5a2a', '#e8d7b0', { mood: 'smile', build: 0.4 }) },
+  { id: 'grisha', name: 'Оружейник Гриша', x: 492.9, z: -76, yaw: Math.PI / 2, stages: HUB, look: L('m', 2, 'Hair_Buzzed', '#3a2a1a', '#4a4a3a', '#b8452e', { mood: 'stern', beard: true, build: 0.9 }) },
+  { id: 'timofey', name: 'Бакалейщик Тимофей', x: 492.9, z: -90, yaw: Math.PI / 2, stages: HUB, look: L('m', 0, 'Hair_SimpleParted', '#8a6a3a', '#6d7a3a', '#dcd0a8', { mood: 'smile', build: 1 }) },
+  { id: 'faya', name: 'Бабка Фая', x: 507.1, z: -80, yaw: -Math.PI / 2, stages: HUB, look: L('f', 0, 'Hair_Long', '#e0e0e0', '#2f5f8a', '#e2d4b4', { mood: 'smile', height: 0.92, build: 0.3 }) },
+  { id: 'zhora', name: 'Коллекционер Жора', x: 507.1, z: -94, yaw: -Math.PI / 2, stages: HUB, look: L('m', 3, 'Hair_Long', '#2a2a2a', '#8a5a2a', '#e8d7b0', { mood: 'smile', build: 0.4 }) },
   // жители барж: живут своей жизнью, поручений не дают
   { id: 'rf_fisher', name: 'Рыбак Степан', x: 484.8, z: -119.2, yaw: Math.PI, stages: HUB, look: L('m', 2, 'Hair_Buzzed', '#8a8378', '#3a4a3e', '#b89a5a', { beard: true, build: 0.6, dirt: 0.7 }) },
   { id: 'rf_dock', name: 'Моторист Лёха', x: 516.2, z: -124.6, yaw: -Math.PI / 2, stages: HUB, look: L('m', 1, 'Hair_SimpleParted', '#2a1a10', '#4a5560', '#c86a2a', { dirt: 0.8, build: 0.7 }) },
   { id: 'rf_widow', name: 'Никитична', x: 530.5, z: -111.9, yaw: Math.PI / 2, stages: HUB, look: L('f', 0, 'Hair_Long', '#c8c2b4', '#6a3a4a', '#e2d4b4', { height: 0.94, mood: 'smile' }) },
   { id: 'rf_store', name: 'Кладовщик Фома', x: 520.5, z: -126.1, yaw: 0, stages: HUB, look: L('m', 3, 'Hair_Buzzed', '#1a1410', '#5a5a3a', '#d8c9a0', { build: 0.9, mood: 'stern' }) },
   { id: 'rf_guest', name: 'Постоялец', x: 479.3, z: -126.2, yaw: 0, stages: HUB, look: L('m', 1, 'Hair_Long', '#4a3a2a', '#5a4a3a', '#8a7a5a', { beard: true, dirt: 0.8 }) },
-  { id: 'rf_tea', name: 'Чайница Рая', x: 497.4, z: -119.4, yaw: -Math.PI / 2, stages: HUB, look: L('f', 2, 'Hair_Long', '#5a2a1a', '#b8452e', '#e8d7b0', { mood: 'smile' }) },
-  { id: 'rf_drinker', name: 'Бурлак Тихон', x: 499.3, z: -141.2, yaw: Math.PI, stages: HUB, look: L('m', 2, 'Hair_Buzzed', '#3a2a1a', '#4a3a30', '#8a6a3a', { beard: true, build: 1, dirt: 0.7 }) },
+  { id: 'rf_tea', name: 'Чайница Рая', x: 495.2, z: -121, yaw: Math.PI / 2, stages: HUB, look: L('f', 2, 'Hair_Long', '#5a2a1a', '#b8452e', '#e8d7b0', { mood: 'smile' }) },
+  { id: 'rf_drinker', name: 'Бурлак Тихон', x: 499.3, z: -141.9, yaw: Math.PI, idle: 'sit', sit: 0.82, stages: HUB, look: L('m', 2, 'Hair_Buzzed', '#3a2a1a', '#4a3a30', '#8a6a3a', { beard: true, build: 1, dirt: 0.7 }) },
   { id: 'hermit', name: 'Отшельник Пахом', x: 417, z: 141, yaw: Math.PI * 0.75, stages: SURF, look: L('m', 1, 'Hair_Long', '#bfb8a8', '#5a5040', '#5a5040', { mood: 'worried', beard: true, dirt: 0.8 }) },
 ];
 
 /** С какого узла начинается разговор: первый подходящий флаг (порядок важен) */
 export const DLG_STARTS: Record<string, [string, string][]> = {
-  sheriff: [['veraInfo', 'after'], ['sheriffDone', 'paid'], ['sheriffJob', 'wait']],
-  mayor: [['veraInfo', 'after'], ['mayorDone', 'paid'], ['mayorJob', 'wait']],
-  barman: [['veraInfo', 'after'], ['valetDone', 'paid'], ['barJob', 'wait']],
+  sheriff: [['sheriffPaid', 'after'], ['sheriffDone', 'paid'], ['sheriffJob', 'wait'], ['veraInfo', 'offer']],
+  mayor: [['mayorPaid', 'after'], ['mayorDone', 'paid'], ['mayorJob', 'wait'], ['veraInfo', 'offer']],
+  barman: [['barPaid', 'after'], ['valetDone', 'paid'], ['barJob', 'wait'], ['veraInfo', 'offer']],
   valet: [['valetDone', 'done']],
   gate: [['gate', 'open']],
-  klod: [], h_marfa: [], h_guard: [], h_ded: [], h_lyonka: [],
+  klod: [], h_marfa: [], h_guard: [], h_ded: [['hw_done', 'w_after'], ['hw_open', 'w_paid'], ['hw_job', 'w_wait']], h_lyonka: [],
 };
 /** Ответ про Веру — кто бы ни рассказал после услуги */
 export const VERA_ANSWER = 'Вера? Была здесь месяц назад. Чинила всем приёмники за еду, а потом ушла к радиовышке «Волна» на северном берегу. Говорила: «голос пустоши поможет найти детали».';
@@ -120,6 +122,9 @@ export const DIALOGS2: Record<string, Record<string, DlgNode>> = {
     later: { who: 'Шериф Колт', text: 'Думайте. Гули не уйдут.', end: 'bye' },
     wait: { who: 'Шериф Колт', text: 'Гули ещё под опорой. Южный берег, западнее ворот.', end: 'bye' },
     paid: { who: 'Шериф Колт', text: VERA_ANSWER, end: 'bye' },
+    offer: { who: 'Шериф Колт', text: 'Колт, шериф. Про Веру вам, слышал, уже рассказали. А гули под южной опорой моста сидят, как сидели. Уберёте — заплачу шестьдесят крышек.',
+      options: [{ text: 'Берёмся. Гули так гули.', ok: 'take' }, { text: 'Подумаем.', ok: 'later' }] },
+    thanks: { who: 'Шериф Колт', text: 'Под опорой тихо, торговцы снова ходят к воде. Шестьдесят крышек, как обещал.', end: 'ford_thanks' },
     after: { who: 'Шериф Колт', text: 'Ведите себя в Броде прилично — и мы поладим.', end: 'bye' },
   },
   mayor: {
@@ -129,6 +134,9 @@ export const DIALOGS2: Record<string, Record<string, DlgNode>> = {
     later: { who: 'Мэр Ковыль', text: 'Тонуть будем медленно, но уверенно. Возвращайтесь.', end: 'bye' },
     wait: { who: 'Мэр Ковыль', text: 'Течь на корме восточной баржи. Один держит, второй варит.', end: 'bye' },
     paid: { who: 'Мэр Ковыль', text: VERA_ANSWER, end: 'bye' },
+    offer: { who: 'Мэр Ковыль', text: 'Мэр Ковыль. Про Веру вам и без меня рассказали, а баржа моя как текла, так и течёт. Заварите шов, и с меня шестьдесят крышек.',
+      options: [{ text: 'Заварим. Где течь?', ok: 'take' }, { text: 'Позже.', ok: 'later' }] },
+    thanks: { who: 'Мэр Ковыль', text: 'Сухо! Можно снова ходить в тапочках. Шестьдесят крышек, пересчитайте.', end: 'ford_thanks' },
     after: { who: 'Мэр Ковыль', text: 'Брод открыт для вас. Не подведите.', end: 'bye' },
   },
   barman: {
@@ -138,6 +146,9 @@ export const DIALOGS2: Record<string, Record<string, DlgNode>> = {
     later: { who: 'Бармен Сёма', text: 'Кола кончилась. Шучу. Не кончилась. Но не вам.', end: 'bye' },
     wait: { who: 'Бармен Сёма', text: 'Валет всё ещё сидит за столом. Поймайте его.', end: 'bye' },
     paid: { who: 'Бармен Сёма', text: VERA_ANSWER, end: 'bye' },
+    offer: { who: 'Бармен Сёма', text: 'Что налить? Ядер-колы? Про Веру вы уже знаете, тут новости быстрее меня ходят. А вот Валет опять обдирает людей в «Девятку». Поймаете шулера — шестьдесят крышек.',
+      options: [{ text: 'Посмотрим на этого Валета.', ok: 'take' }, { text: 'Просто колы.', ok: 'later' }] },
+    thanks: { who: 'Бармен Сёма', text: 'Валет раздал всё, что выиграл, и сидит трезвый от горя. Шестьдесят крышек, и кола за мой счёт. Шучу. Только крышки.', end: 'ford_thanks' },
     after: { who: 'Бармен Сёма', text: 'За счёт заведения — улыбка. Колу — за крышки.', end: 'bye' },
   },
   valet: {

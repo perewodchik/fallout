@@ -8,7 +8,7 @@ import {
   type Inv, type WorldFlags,
 } from '@db/shared';
 import {
-  ELEVATOR, UNION_FACTION, UNION_ITEMS,
+  ELEVATOR, UNION_CASES, UNION_FACTION, UNION_ITEMS,
   R01_CANDIDATES, R01_CONFIG, R01_DECREES, R01_GROUPS,
   R02_CONFIG, R02_HEIST_ROLES, R02_RUMORS,
   R03_CLUES, R03_HIGHWAY_ENCOUNTER,
@@ -49,7 +49,7 @@ const CHOICES: Record<string, Record<string, readonly unknown[]>> = {
 };
 
 /** Точки мира и диалоги открывают терминал по номеру задания */
-const TAB_OF: Record<string, UnionTab> = { r01: 'elections', r02: 'exchange', r03: 'walker', r04: 'boundary', r05: 'diary', r06: 'kpp', r07: 'treaty', laws: 'laws', board: 'board', heist: 'heist', photo: 'photo' };
+const TAB_OF: Record<string, UnionTab> = { r01: 'elections', r02: 'exchange', r03: 'walker', r04: 'boundary', r05: 'diary', r06: 'kpp', r07: 'treaty', laws: 'laws', board: 'board', heist: 'heist', photo: 'photo', rumors: 'rumors', money: 'money' };
 
 export class UnionController {
   rep = 0;
@@ -223,14 +223,15 @@ export class UnionController {
   }
 
   private setWanted(who: string, reason: string) {
-    this.leg.set(UNION_FACTION.wantedFlag, true);
-    this.say(who, `${reason} Патруль Элеватора объявил розыск! Снять можно только явкой с повинной.`);
+    const m = this.room.mission; if (m) { m.flags[UNION_FACTION.wantedFlag] = true; m.sync(); }
+    this.say(who, `${reason} Патруль объявил розыск! Снять можно у дежурного в караульной.`);
     this.sync();
   }
 
   private isWanted(): boolean {
-    return !!this.leg.get(UNION_FACTION.wantedFlag);
+    return !!this.room.mission?.flags[UNION_FACTION.wantedFlag];
   }
+  private clearWanted() { this.room.mission?.towns.clearWanted('elevator'); }
 
   private hasNightPass(p: Player): boolean {
     return !!(p.inv.union_pass_night || p.inv.union_pass_officer || p.inv.union_citizen_card || this.leg.get('r01_winner') === 'gang');
@@ -255,13 +256,14 @@ export class UnionController {
   // ——— Тик сервера: законы Элеватора, комендантский час, явка и громкоговоритель ———
 
   update(dt: number) {
+    this.greet(dt);
     // 1. Отсчёт ускоренного срока по явке с повинной (60 с)
     let jailChanged = false;
     for (const [pid, left] of [...this.jailLeft.entries()]) {
       const next = Math.max(0, left - dt);
       if (next <= 0) {
         this.jailLeft.delete(pid);
-        this.leg.set(UNION_FACTION.wantedFlag, false);
+        this.clearWanted();
         const pl = this.room.players.get(pid);
         if (pl) {
           pl.s.x = ELEVATOR.gate[0] + 3;
@@ -315,30 +317,20 @@ export class UnionController {
         const w = (this.weaponWarn.get(p.id) ?? 0) + 1;
         this.weaponWarn.set(p.id, w);
         if (w === 1) {
-          this.say('Патруль Элеватора', `${p.name}! Уберите оружие в кобуру (X) на территории башен! Через десять секунд — розыск и конфискация.`);
-        } else if (w >= 12) {
-          // Конфискация и розыск
-          const conf = p.weapon;
-          p.holstered = true;
-          p.weapon = '';
-          this.weaponWarn.delete(p.id);
-          this.addRep(-10);
-          this.setWanted('Патруль Элеватора', `Гражданин ${p.name} проигнорировал требование убрать оружие (${ITEMS[conf]?.name ?? conf})!`);
+          this.say('Патруль Элеватора', `${p.name}! Уберите оружие в кобуру (X): у башен с ним не ходят.`);
+        } else if (w >= 12) {   // за оружие в руках не стреляют: патруль просто убирает его в кобуру
+          p.prevWeapon = p.weapon; p.weapon = ''; p.ammo = 0; p.holstered = true; this.weaponWarn.delete(p.id);
+          this.deny('union', 'Патруль убрал ваше оружие в кобуру. На проспекте башен его не достают');
+          this.addRep(-1);
         }
       } else if (!drawn) {
         this.weaponWarn.delete(p.id);
       }
 
       // Закон 2: Комендантский час 22:00–06:00
-      if (curfew && !this.hasNightPass(p) && !this.isWanted()) {
-        const cw = (this.curfewWarn.get(p.id) ?? 0) + 1;
-        this.curfewWarn.set(p.id, cw);
-        if (cw === 1) {
-          this.say('Ночной патруль', `${p.name}, комендантский час (22:00–06:00)! Покиньте башни или предъявите ночной пропуск.`);
-        } else if (cw >= 5) {
-          this.curfewWarn.delete(p.id);
-          this.setWanted('Ночной патруль', `Нарушение комендантского часа в башнях Элеватора (${p.name})!`);
-        }
+      if (curfew && !this.hasNightPass(p) && !this.curfewWarn.has(p.id)) {
+        this.curfewWarn.set(p.id, 1);
+        this.say('Ночной патруль', `${p.name}, комендантский час с 22:00 до 06:00. Не шумите и идите по своим делам.`);
       }
     }
   }
@@ -362,14 +354,30 @@ export class UnionController {
   // ——— Законы: фотобудка, явка с повинной, поручительство, торговля в башнях ———
 
   takePhotoPass(p: Player): boolean {
-    // Сниматься можно сколько угодно раз; пропуск и карточка выдаются, если их ещё нет
-    const got: Inv = {};
-    if (!p.inv.union_pass_temp) got.union_pass_temp = 1;
-    if (!p.inv.union_photo) got.union_photo = 1;
-    if (Object.keys(got).length) this.giveItems(p, got, 'Фотобудка Элеватора');
-    this.say('Фотобудка', got.union_pass_temp ? 'Щёлк! Снимок готов. Пропуск временного жителя выдан.' : 'Щёлк! Снимок готов. Пропуск у вас уже есть.');
+    // Снимок общий, на весь отряд. Пропуск по снимку выдаёт сержант Груша у ворот
+    const f = this.room.mission?.flags, first = !!f && !f.post3_photo && !f.post3_pass;
+    for (const q of this.room.players.values()) if (!q.inv.union_photo) this.giveItems(q, { union_photo: 1 }, 'Фотобудка');
+    if (first) { f.post3_job = f.post3_photo = true; this.room.mission!.sync(); }
+    this.say('Фотобудка', f?.post3_pass ? 'Щёлк! Снимок готов.' : 'Щёлк! Снимок готов. Несите его сержанту Груше.');
     this.openTabs.set(p.id, 'photo');
     this.sync();
+    return true;
+  }
+  /** Сержант Груша приклеила снимок: пропуск каждому, ворота открыты */
+  issuePass() {
+    const m = this.room.mission; if (!m || m.flags.post3_pass) return;
+    m.flags.post3_job = m.flags.post3_photo = m.flags.post3_pass = true;
+    for (const q of this.room.players.values()) if (!q.inv.union_pass_temp) this.giveItems(q, { union_pass_temp: 1 }, 'Сержант Груша');
+    this.room.giveXp(60, 'Пропуск на Пост № 3'); m.sync(); this.sync();
+  }
+
+  private beds = new Map<string, { day: number; n: number }>();
+  /** Работа в теплице: 10 облигаций за полив, три раза в день */
+  waterBeds(p: Player): boolean {
+    const was = this.beds.get(p.id), n = was?.day === this.room.worldDay ? was.n : 0;
+    if (n >= 3) { this.deny('union_water', 'Грядки политы. Приходите завтра'); return false; }
+    this.beds.set(p.id, { day: this.room.worldDay, n: n + 1 });
+    this.giveItems(p, { union_bond: 10 }, `Теплица: полив ${n + 1} из 3`); if (n === 2) this.addRep(1, `${p.name} полил всю теплицу`);
     return true;
   }
 
@@ -403,7 +411,7 @@ export class UnionController {
       this.deny('union', 'Для поручительства нужно гражданство СЮО, репутация ≥ 35 или Красноречие 55');
       return false;
     }
-    this.leg.set(UNION_FACTION.wantedFlag, false);
+    this.clearWanted();
     this.jailLeft.clear();
     this.addRep(-5, 'Поручительство принято комиссариатом');
     this.sync();
@@ -1306,6 +1314,11 @@ export class UnionController {
       this.syncPlayer(p);
       return true;
     }
+    if (cmd === 'union_take') {   // листок с доски: дело становится заданием в браслете
+      const c = UNION_CASES.find(x => x.tab === msg.tab), m = this.room.mission; if (!c || !m) return false;
+      if (!m.flags[`case_${c.tab}`]) { m.flags[`case_${c.tab}`] = true; m.sync(); }
+      return true;
+    }
     if (cmd === 'union_photo') return this.takePhotoPass(p);
     if (cmd === 'union_work') return this.loadSack(p);
     if (cmd === 'union_surrender') return this.surrender(p);
@@ -1340,6 +1353,7 @@ export class UnionController {
     if (cmd === 'r05_decide') return this.r05Decide(msg.choice);
 
     // R06
+    if (cmd === 'r06_start' && !this.room.mission?.flags.post3_pass) { this.deny('union', 'Сначала сделайте пропуск себе: синяя будка рядом'); return true; }
     if (cmd === 'r06_start') return this.r06Start(p, msg.role);
     if (cmd === 'r06_guide') return this.r06GuideAction(p, msg.act);
     if (cmd === 'r06_inspect') return this.r06InspectAction(p, msg.act);
@@ -1473,6 +1487,12 @@ export class UnionController {
     };
   }
 
+  /** Вошедшему — картина дел через пару секунд, когда его экран уже слушает: по ней браслет строит задания */
+  private hello = new Map<string, number>();
+  private greet(dt: number) {
+    for (const p of this.room.players.values()) { const t = this.hello.get(p.id) ?? 0; if (t < 0) continue; this.hello.set(p.id, t + dt > 4 ? -1 : t + dt); if (t + dt > 4) this.syncPlayer(p); }
+    for (const id of this.hello.keys()) if (!this.room.players.has(id)) this.hello.delete(id);
+  }
   syncPlayer(p: Player) {
     p.client?.send('union', this.view(p.id));
   }
@@ -1563,6 +1583,7 @@ export class UnionController {
   }
 
   restore(raw?: UnionSave) {
+    delete this.leg.flags[UNION_FACTION.wantedFlag];   // раньше розыск объявляли за оружие в руках и прогулку ночью — прощаем
     this.openTabs.clear();
     this.weaponWarn.clear();
     this.curfewWarn.clear();
@@ -1585,7 +1606,7 @@ export class UnionController {
       this.r03 = { active: false, done: false, outcome: null, startDay: 1, startMin: 0, seed: 1, inspected: [], polynSuspected: false, highwayReady: false };
       this.r04 = { active: false, done: false, outcome: null, roles: new Map(), stakesDone: [], biases: {}, pendingBias: 0, pendingStake: '', detectedCheat: false };
       this.r05 = { active: false, done: false, outcome: null, decodedIds: [] };
-      this.r06 = { active: false, done: false, outcome: null, roles: new Map(), shiftDay: 1, travelerIndex: 0, forgedCurrent: false, hiddenSearched: false, distracted: false, score: 0, warnings: 0, escapedRefugees: 0 };
+      this.r06 = { active: false, done: false, outcome: null, roles: new Map(), shiftDay: 1, travelerIndex: 0, forgedCurrent: false, hiddenSearched: false, distracted: false, score: 0, warnings: 0, escapedRefugees: 0, last: null };
       this.r07 = { active: false, done: false, outcome: null, startDay: 1, selectedClauses: ['shared_yasnoe', 'bonds_legal_tender', 'zhivitsa_joint_vote'], revealedRedLines: [], favors: {}, lobbied: {}, assaultStarted: false };
       return;
     }

@@ -26,6 +26,18 @@ export function armRig(root: THREE.Object3D) {
     L, R,
     /** Одна рука: кисть в точку p, пальцы по dir, upv — куда смотрит тыльная сторона */
     reach(side: 'L' | 'R', p: THREE.Vector3, dir: THREE.Vector3, upv: THREE.Vector3) { const s = side === 'R' ? 1 : -1; root.getWorldQuaternion(bq); y.copy(dir).normalize(); z.copy(upv).addScaledVector(y, -upv.dot(y)).normalize(); x.crossVectors(y, z).normalize(); rot.setFromRotationMatrix(m4.makeBasis(x, y, z)); ik(side === 'R' ? R : L, p, rot, pole.set(-s * 0.9, -0.6, -0.1).applyQuaternion(bq)); },
+    /** Бег: согнутые руки ходят вперёд-назад навстречу ногам. sw −1…1 (1 — правая впереди), k — доля поверх клипа, amp — размах, gun — в правой пистолет */
+    run(sw: number, k: number, amp: number, gun: boolean) {
+      root.getWorldQuaternion(bq); const K = root.scale.x; if (!gun) for (const i of ['01', '02', '03']) B(`index_${i}_r`).quaternion.slerp(B(`middle_${i}_r`).quaternion, k);
+      for (const [a, s] of [[R, 1], [L, -1]] as const) {
+        const f = THREE.MathUtils.clamp(sw * s, -1, 1), u = (f + 1) / 2, ga = gun && s === 1 ? 0.55 : 1;   // u: 0 — кулак у бедра сзади, 1 — перед грудью
+        a.up.getWorldPosition(P); lp.set(-s * (0.07 - 0.1 * u), THREE.MathUtils.lerp(-0.4, -0.2, 0.5 + (u - 0.5) * amp), THREE.MathUtils.lerp(-0.1, 0.3, 0.5 + (u - 0.5) * amp * ga)).multiplyScalar(K).applyQuaternion(bq).add(P);
+        y.set(s * 0.22 * u, gun && s === 1 ? -0.1 : 0.15 + 0.5 * u - 0.3 * (1 - u), 1).normalize().applyQuaternion(bq); z.set(0, 1, gun && s === 1 ? 0 : -0.3).applyQuaternion(bq); z.addScaledVector(y, -z.dot(y)).normalize(); x.crossVectors(y, z).normalize(); rot.setFromRotationMatrix(m4.makeBasis(x, y, z));
+        if (k < 1) { lp.lerp(a.hand.getWorldPosition(rp), 1 - k); rot.slerp(a.hand.getWorldQuaternion(lq), 1 - k); }
+        ik(a, lp, rot, pole.set(-s * 0.4, -0.5, -1).applyQuaternion(bq));
+      }
+      if (!gun) { if (k > 0.5) fistL(); }
+    },
     /** Кулаки: куда смотрит и где каждый (мир); tilt — поворот запястья */
     fists(pr: THREE.Vector3, dr: THREE.Vector3, pl: THREE.Vector3, dl: THREE.Vector3, upv: THREE.Vector3, tilt = 0.5) {
       root.getWorldQuaternion(bq); for (const i of ['01', '02', '03']) B(`index_${i}_r`).quaternion.copy(B(`middle_${i}_r`).quaternion); fistL();   // в стойке набора указательный лежит на спуске — в кулаке он согнут

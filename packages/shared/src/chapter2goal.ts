@@ -12,7 +12,7 @@ export interface Goal2Ctx { flags: Record<string, boolean>; /** найденны
 
 const SHERIFF: [number, number] = [486.4, -108.6], MAYOR: [number, number] = [515.2, -106], BARMAN: [number, number] = [500, -142], VALET: [number, number] = [496, -134.4], LEAK_AT: [number, number] = [518, -121];
 const TOWER: [number, number] = [VOLNA.studio[0], VOLNA.studio[1] + 5.4];
-const AT: Record<number, [number, number][]> = { [S.light]: [[492.6, 107.4]], [S.ford]: [[500, -59]], [S.gate]: [[500, -59]] };
+const AT: Record<number, [number, number][]> = { [S.light]: [[485, 111]], [S.ford]: [[500, -59]], [S.gate]: [[500, -59]] };
 
 /** Цель главы 2; null — стадия не из второй главы */
 export function chapter2Goal(stage: number, c: Goal2Ctx): Goal2 | null {

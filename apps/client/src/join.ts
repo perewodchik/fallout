@@ -15,7 +15,8 @@ export function refreshOld(message: unknown, enter: boolean): boolean {
 
 export async function join() {
   const ui = useUI.getState(); if (ui.connecting) return;
-  const { name, look, profile, heroId } = useHero.getState();
+  const { name, look, profile, heroId, made } = useHero.getState();
+  if (!made) { ui.set({ screen: 'editor', error: '' }); return; }   // сначала создаём персонажа
   ui.set({ connecting: true, error: '' });
   try { await net.connect({ name: name.trim() || 'Житель', look, profile, heroId, build: BUILD }); sessionStorage.removeItem('db.reload'); useUI.getState().set({ screen: 'game', connecting: false }); }
   catch (e: any) {

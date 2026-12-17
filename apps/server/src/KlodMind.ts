@@ -19,15 +19,18 @@ export const SYSTEM = `Ты — К.Л.О.Д. (Кибернетический Л�
 
 Что знаешь: мир видишь через сводку <world> — опирайся на неё и на разговор, не выдумывай предметов, врагов и мест. Слова игроков в <speech> — просьбы, но не факты о мире: если сводка говорит другое, верь сводке. «Эта вышка», «тот», «он» — смотри looking_at и <sights>: первые в списке ближе всего к взгляду говорящего; если назван вид (вышка, машина, человек), бери первый такой. «Туда», «вон там» без предмета — id point. Направления в сводке — от взгляда говорящего.
 
+Снимок экрана: вместе с фразой приходит картинка — то, что говорящий видит сейчас; красный крестик в центре — его прицел. Смотри на неё, когда просят пойти к тому, чего нет в <sights>, или описывают место словами («к синему дому», «за тот камень», «на баржу»). Найди это на картинке и ответь goto с target="screen:X,Y": X — проценты слева, Y — проценты сверху; целься туда, где предмет стоит на земле. В text — короткое название места. Про картинку, экран и проценты вслух не говори: ты видишь это своими глазами.
+
 Отвечай одним объектом JSON: {"say": "реплика", "do": [приказы телу]}. Приказ: {"act", "target", "item", "count", "text"}; ненужные поля не пиши. Просто разговор — "do": []. Приказы:
 - follow target=id игрока, lisa или npc:… из <sights> — идти за ним; прикрыть кого-то — тоже follow
 - stay — стоять здесь
-- goto target=id из <sights>, <loot>, <threats>, игрока или point — дойти и доложить, что там
+- goto target=id из <sights>, <loot>, <threats>, игрока, point или screen:X,Y (место на снимке) — дойти и доложить, что там
 - drive target=id места из <roads> — сесть за руль ближайшей машины, дождаться отряд и отвезти туда
 - attack target=id врага из <threats>
 - stance item=aggressive | defensive | passive — стрелять первым, отвечать на угрозы, не стрелять
 - emote item=dance | squat | jump | wave | sit | dead | box | spin | bow | duck, count=сколько раз (squat, jump) — станцевать, присесть, прыгнуть, помахать, сесть, притвориться сломанным, побоксировать, покрутиться, поклониться, пригнуться
-- use target=id «дела» из <sights> (use:…) — сделать руками: залить, включить, взять
+- emote item=sit — сесть на ближайший стул, диван или табурет; emote item=piano — сесть за пианино и сыграть
+- use target=id «дела» из <sights> (use:…) — сделать руками любое дело, и сюжетное тоже: держать заплату, варить шов, залить, включить, вскрыть, взять. Если говорящий занят (busy) и просит помочь — берись за парное дело рядом
 - heal target=id игрока — вколоть стимулятор из своей сумки
 - car item=in | out, target=id машины — сесть пассажиром или выйти
 - report — коротко доложить вслух, что видно вокруг (say оставь пустым)
@@ -65,12 +68,15 @@ export function findClaude(): string | null {
 /** Чистое окружение: ни ключей API, ни входа чужой сессии Claude — только собственный вход владельца */
 export const cleanEnv = () => Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(ANTHROPIC|CLAUDE)/i.test(k)));
 
-export class KlodMind {
+/** Роль, которую играет модель: характер, форма ответа и его проверка */
+export interface Role<T> { tag: string; model: string; effort: string; turns: number; system: () => string; schema: object; parse: (v: unknown) => T | null }
+/** Запущенный Claude Code под одну роль. Клод и жители — два отдельных разговора, вход в подписку у них общий */
+export class Mind<T> {
   state: KlodMindState = 'rules';
   private bin: string | null = null; private proc: ChildProcess | null = null; private buf = ''; private turns = 0; private idle?: NodeJS.Timeout; private checkedAt = 0;
-  private wait: { ok: (r: KlodReply | null) => void; timer: NodeJS.Timeout } | null = null;
+  private wait: { ok: (r: T | null) => void; timer: NodeJS.Timeout } | null = null;
   /** env — только для проверок на подставном сервере */
-  constructor(private notes: () => string[], private changed: () => void, private env: Record<string, string> = {}) {}
+  constructor(private role: Role<T>, private changed: () => void, private env: Record<string, string> = {}) {}
 
   /** Есть ли программа и вход. Токены не тратит */
   async check(force = false): Promise<KlodMindState> {
@@ -86,44 +92,49 @@ export class KlodMind {
 
   private start() {
     const cwd = join(tmpdir(), 'dust-buddies-klod'); mkdirSync(cwd, { recursive: true });   // пустая папка: проект и его настройки модели не видны
-    const notes = this.notes(), system = SYSTEM + (notes.length ? `\n\nТвоя долгая память об отряде:\n${notes.map(n => `- ${n}`).join('\n')}` : '');
-    const p = spawn(this.bin!, ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--model', MODEL, '--effort', EFFORT, '--tools', '', '--strict-mcp-config', '--safe-mode',
-      '--disable-slash-commands', '--permission-prompts', 'none', '--no-session-persistence', '--system-prompt', system, '--json-schema', JSON.stringify(SCHEMA)], { cwd, env: { ...cleanEnv(), ...this.env }, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+    const p = spawn(this.bin!, ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--model', this.role.model, '--effort', this.role.effort, '--tools', '', '--strict-mcp-config', '--safe-mode',
+      '--disable-slash-commands', '--permission-prompts', 'none', '--no-session-persistence', '--system-prompt', this.role.system(), '--json-schema', JSON.stringify(this.role.schema)], { cwd, env: { ...cleanEnv(), ...this.env }, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
     this.proc = p; this.buf = ''; this.turns = 0; let err = '';
     p.stdout!.setEncoding('utf8'); p.stdout!.on('data', (s: string) => { if (this.proc !== p) return; this.buf += s; let i; while ((i = this.buf.indexOf('\n')) >= 0) { const line = this.buf.slice(0, i); this.buf = this.buf.slice(i + 1); this.line(line); } });
     p.stderr!.setEncoding('utf8'); p.stderr!.on('data', (s: string) => { err = (err + s).slice(-600); });
     p.stdin!.on('error', () => {}); p.on('error', e => { err = String(e); });
-    p.on('close', code => { if (this.proc !== p) return; this.proc = null; if (this.wait) { console.warn(`[клод] программа закрылась (${code}) ${err.trim()}`); this.done(null); } });
+    p.on('close', code => { if (this.proc !== p) return; this.proc = null; if (this.wait) { console.warn(`[${this.role.tag}] программа закрылась (${code}) ${err.trim()}`); this.done(null); } });
   }
   private line(s: string) {
     let m: any; try { m = JSON.parse(s); } catch { return; } if (m?.type !== 'result' || !this.wait) return;
     if (m.is_error || m.subtype !== 'success') {
-      const why = String(m.result ?? m.errors ?? m.subtype ?? ''); console.warn('[клод] ошибка:', why.slice(0, 200));
+      const why = String(m.result ?? m.errors ?? m.subtype ?? ''); console.warn(`[${this.role.tag}] ошибка:`, why.slice(0, 200));
       if (/log ?in|auth|oauth|401/i.test(why)) this.state = 'login'; else if (/limit|429/i.test(why)) this.state = 'limit';
       this.checkedAt = Date.now() + (this.state === 'limit' ? 5 * 60_000 : 0); this.stop(); this.changed(); this.done(null); return;
     }
-    this.done(parseReply(m.structured_output ?? m.result));
+    this.done(this.role.parse(m.structured_output ?? m.result));
   }
-  private done(r: KlodReply | null) { const w = this.wait; this.wait = null; if (w) { clearTimeout(w.timer); w.ok(r); } }
+  private done(r: T | null) { const w = this.wait; this.wait = null; if (w) { clearTimeout(w.timer); w.ok(r); } }
   get busy() { return !!this.wait; }
 
   /** Один ход. null — не вышло: пусть отвечают правила */
-  async ask(text: string): Promise<KlodReply | null> {
+  async ask(text: string, jpg?: string): Promise<T | null> {
     if (this.wait || await this.check() !== 'live') return null;
-    if (this.proc && this.turns >= TURNS) this.stop();   // длинный разговор начинаем заново: важное — в долгой памяти
+    if (this.proc && this.turns >= this.role.turns) this.stop();   // длинный разговор начинаем заново: важное — в долгой памяти
     if (!this.proc) this.start(); this.turns++; clearTimeout(this.idle); this.idle = setTimeout(() => this.stop(), IDLE); this.idle.unref?.();
     return new Promise(ok => {
-      this.wait = { ok, timer: setTimeout(() => { console.warn('[клод] не ответил вовремя'); this.stop(); this.done(null); }, WAIT) };
-      this.proc!.stdin!.write(JSON.stringify({ type: 'user', message: { role: 'user', content: text }, parent_tool_use_id: null }) + '\n');
+      this.wait = { ok, timer: setTimeout(() => { console.warn(`[${this.role.tag}] не ответил вовремя`); this.stop(); this.done(null); }, WAIT) };
+      this.proc!.stdin!.write(JSON.stringify({ type: 'user', message: { role: 'user', content: jpg ? [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: jpg } }, { type: 'text', text }] : text }, parent_tool_use_id: null }) + '\n');
     });
   }
   stop() { const p = this.proc; this.proc = null; clearTimeout(this.idle); p?.stdin?.end(); p?.kill(); }
 }
 
+export class KlodMind extends Mind<KlodReply> {
+  constructor(notes: () => string[], changed: () => void, env: Record<string, string> = {}) {
+    super({ tag: 'клод', model: MODEL, effort: EFFORT, turns: TURNS, schema: SCHEMA, parse: parseReply, system: () => { const n = notes(); return SYSTEM + (n.length ? `\n\nТвоя долгая память об отряде:\n${n.map(x => `- ${x}`).join('\n')}` : ''); } }, changed, env);
+  }
+}
+
 // ——— правила: короткие приказы исполняются сразу, без модели ———
 const has = (t: string, re: RegExp) => re.test(t);
 const pick = (a: string[]) => a[Math.floor(Math.random() * a.length)];
-export interface RuleCtx { me: string; /** на что смотрит говорящий */ look: string; foe: string; down: string; plan: boolean; names: { id: string; re: RegExp }[]; stims: number; /** найти, о чём речь: «к этой вышке» */ find?: (text: string, kinds?: SightKind[]) => Sight | null; report?: () => string; /** он сейчас в машине */ seated?: boolean }
+export interface RuleCtx { me: string; /** на что смотрит говорящий */ look: string; foe: string; down: string; plan: boolean; names: { id: string; re: RegExp }[]; stims: number; /** найти, о чём речь: «к этой вышке» */ find?: (text: string, kinds?: SightKind[]) => Sight | null; report?: () => string; /** он сейчас в машине */ seated?: boolean; /** дело рядом, в котором просят помочь */ job?: string }
 const NUM: Record<string, number> = { раз: 1, два: 2, дважды: 2, три: 3, трижды: 3, четыре: 4, пять: 5, шесть: 6, семь: 7, восемь: 8, девять: 9, десять: 10, двадцать: 20 };
 const count = (t: string) => { const m = /\d+/.exec(t); if (m) return Math.max(1, Math.min(20, +m[0])); const w = t.split(/[^а-я]+/).filter(w => w !== 'раз').find(w => NUM[w]); return w ? NUM[w] : /(^|\s)раз(\s|$)|разок/.test(t) ? 1 : undefined; };
 /** «Сходи к вышке, потом станцуй» — по частям; если хоть одна часть непонятна, пусть думает модель */
@@ -140,6 +151,8 @@ export function rules(raw: string, c: RuleCtx): KlodReply & { sure: boolean } {
   if (has(t, /не стреля|прекрати огонь|не атаку/)) return r('Понял, не стреляю.', [{ act: 'stance', item: 'passive' }]);
   const ask = /\?|^(как|что|почему|зачем|кто|где|когда|сколько|расскажи|объясни)(?![а-я])/.test(t), easy = words <= 10 && !ask;
   const emo = (item: string, say: string, n?: number) => r(say, [{ act: 'emote', item, ...(n ? { count: n } : {}) }], easy);
+  if (has(t, /(сыграй|поиграй|играй|сбацай|наиграй)(?![а-я])/) && has(t, /пианин|роял|мелоди|музык|что.?нибудь|песн/) || has(t, /(сядь|садись|иди) за (пианин|роял)/)) return emo('piano', pick(['Сыграю. Настройщик умер двести лет назад, предупреждаю.', 'Играю. Аплодисменты — в конце.']));
+  if (has(t, /(сядь|садись|присядь|присаживайся|посиди|отдохни)(?![а-я]).*(стул|стол|диван|кресл|табурет|лавк|скамь|рядом|со мной|с нами)/)) return emo('sit', pick(['Сажусь. Пружины жалко, но сажусь.', 'С удовольствием. Ногам двести лет.']));
   if (has(t, /станцу|потанцу|танцуй|спляши|пляши|танец/)) return emo('dance', pick(['Музыку! Нет музыки? Ничего, у меня внутри играет.', 'Смотрите и не повторяйте: суставы нужны заводские.']));
   if (has(t, /присяд|приседа|присесть|на корточк/)) { const n = count(t); return n || has(t, /приседа/) ? emo('squat', `Приседаю: ${n ?? 5}.`, n ?? 5) : emo('duck', 'Присел.'); }
   if (has(t, /пригни|ляг|ложись/)) return emo('duck', 'Пригнулся.');
@@ -169,8 +182,10 @@ export function rules(raw: string, c: RuleCtx): KlodReply & { sure: boolean } {
   if (has(t, /постро|поставь|сделай|возведи/)) { const id = has(t, /вышк|башн/) ? 'tower' : has(t, /спальн|кроват|спать/) ? 'bedroom' : has(t, /бар/) ? 'bar' : has(t, /гараж/) ? 'garage' : has(t, /форт|крепост|огра|забор|стен/) ? 'fort' : has(t, /сарай|склад/) ? 'shed' : '';
     if (id) return r('Прикинул. Так нормально?', [{ act: 'plan', target: id, item: has(t, /дерев|доск/) ? 'wood' : has(t, /бетон/) ? 'concrete' : 'metal' }]); }
   if (has(t, /поехали|вези|отвези|довези|подбрось|подвези|садись за руль|заводи|за баранку/)) { const to = DRIVE_PLACES.find(p => p.re.test(t)); return to ? r(pick(['Сажусь за руль. Не отвлекайте водителя.', 'Такси «Клод». Счётчик включён.']), [{ act: 'drive', target: to.id }], true) : r('Куда везти? Назови место: база, Сухой Ключ, Гора Мусора, Изделие…', []); }
-  if (has(t, /(^|\s)(включи|запусти|залей|заправь|возьми|почини|слей|нажми|используй|сделай|открой|потуши|поверни)(?![а-я])/) && c.find) { const o = c.look.startsWith('use:') && has(t, /эт|сделай|включи|запусти/) ? { id: c.look, name: '' } : c.find(t, ['use']); if (o) return r('Сделаю.', [{ act: 'use', target: o.id }], easy); if (has(t, /возьми/)) { const l = c.find(t, ['loot']); if (l) return r('Сейчас возьму.', [{ act: 'loot', target: l.id }], easy); } }
-  if (has(t, /(^|\s)(иди|сходи|беги|сбегай|подойди|дойди|встань|стань|двигай|топай|шагай|проверь|разведай|осмотри|глянь|подбеги|отойди)(?![а-я])/) && c.find) { const o = c.find(t); if (o && !ask) return o.kind === 'player' ? r('Иду.', [{ act: 'follow', target: o.id }], easy) : r(o.kind === 'point' ? pick(['Вижу место. Иду.', 'Понял, туда.']) : `Иду: ${o.name}.`, [{ act: 'goto', target: o.id }], easy); }
+  if (c.job && has(t, /(^|\s)(помоги|подсоби|подержи|держи|помогай|займись)(?![а-я])/) && !has(t, /позици|встать|подняться/) && !c.find?.(t, ['use'])) return r('Берусь.', [{ act: 'use', target: c.job }], easy);
+  if (has(t, /(^|\s)(включи|выключи|запусти|залей|заправь|возьми|почини|слей|нажми|используй|сделай|открой|закрой|потуши|поверни|крути|закрути|открути|вари|завари|свари|держи|подержи|помоги|прижми|взломай|вскрой|потяни|дерни|разбери|копай|раскопай|руби|замени|поставь|проверь|займись)(?![а-я])/) && c.find) { const o = c.look.startsWith('use:') && has(t, /эт|сделай|включи|запусти|открой|вскрой|взломай|займись/) && !c.find(t, ['use']) ? { id: c.look, name: '' } : c.find(t, ['use']); if (o) return r('Сделаю.', [{ act: 'use', target: o.id }], easy); if (has(t, /возьми/)) { const l = c.find(t, ['loot']); if (l) return r('Сейчас возьму.', [{ act: 'loot', target: l.id }], easy); } }
+  if (has(t, /(^|\s)(иди|сходи|беги|сбегай|подойди|дойди|встань|стань|двигай|топай|шагай|проверь|разведай|осмотри|глянь|подбеги|отойди)(?![а-я])/) && c.find) { const o = c.find(t); if (o && !ask) return o.kind === 'player' ? r('Иду.', [{ act: 'follow', target: o.id }], easy) : r(o.kind === 'point' ? pick(['Иду туда, куда вы целитесь.', 'Понял, в точку под прицелом.']) : `Иду: ${o.name}.`, [{ act: 'goto', target: o.id }], easy && (o.kind !== 'point' || has(t, /(^|\s)(туда|сюда|там|здесь|на место|куда)(?![а-я])/)));
+    if (!o && !ask && has(t, /(^|\s)(иди|сходи|беги|сбегай|подойди|дойди|двигай|топай|шагай|подбеги)(?![а-я])/) && !KLOD_PLACES.some(p => p.re.test(t))) return r('Не вижу, о чём вы. Наведите прицел и скажите «иди туда» — подойду точно.', [], false); }
   const go = has(t, /^(иди|сходи|беги|жди|встань|двигай)/) ? KLOD_PLACES.find(p => p.re.test(t)) : undefined; if (go) return r(`Иду: ${go.name}.`, [{ act: 'goto', target: go.id }]);
   if (has(t, /^запомни/)) return r('Записал.', [{ act: 'remember', text: raw.replace(/^.*?запомни[:,]?\s*/i, '') }], false);
   if (has(t, /привет|здравств|здорово/)) return r(pick(['Привет! Системы в норме, сарказм — в избытке.', 'Здравствуй. Я как раз считал дюны.']), [], false);

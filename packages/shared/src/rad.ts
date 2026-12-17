@@ -33,8 +33,8 @@ export const RAD_SPOTS: RadSpot[] = [
   { id: 'rad_b_zep', kind: 'barrel', x: 1250, z: 318, power: 6, r: 4 },
   { id: 'rad_b_gora', kind: 'barrel', x: 1268, z: 44, power: 6, r: 4 },
   // Светящиеся лужи (3 рад/с, радиус 3 м — можно набрать грязной воды по E)
-  { id: 'rad_p_bridge_e', kind: 'puddle', x: 514, z: -74, power: 3, r: 3 },
-  { id: 'rad_p_bridge_w', kind: 'puddle', x: 486, z: -74, power: 3, r: 3 },
+  { id: 'rad_p_bridge_e', kind: 'puddle', x: 522, z: -59, power: 3, r: 3 },
+  { id: 'rad_p_bridge_w', kind: 'puddle', x: 466, z: -60, power: 3, r: 3 },
   { id: 'rad_p_road', kind: 'puddle', x: 528, z: 12, power: 3, r: 3 },
   { id: 'rad_p_harbor', kind: 'puddle', x: 1003, z: 234, power: 3, r: 3 },
   // Обломки «Буревестника»: гондола и реактор (8 рад/с в 12 м, ядро 3 м — 20 рад/с)

@@ -85,6 +85,8 @@ export interface MednogorskSave {
   };
 }
 
+/** Отзыв вслух, как его записал часовой */
+const L05_WORD: Record<string, string> = { vp_1: 'Солнце', vp_2: 'Утро не ждёт' };
 export class MednogorskController {
   // — L02 «Око» —
   private l02Readings: DFReading[] = [];
@@ -946,15 +948,17 @@ export class MednogorskController {
     this.room.saveAll();
   }
 
+  /** Подошли к броне: без отзыва — начинается побочное задание (шаг и подсказка в нём, shared/quests.ts), с найденным — отвечают сами */
   private l05Approach(p: Player) {
-    this.l05Open = true;
-    if (this.l05Stage === 'idle') {
-      this.l05Stage = 'challenge';
-      this.l05TriesLeft = VITYAZ_MAX_TRIES;
-      const cur = VITYAZ_PASSWORDS[Math.min(this.l05PasswordsSolved, VITYAZ_PASSWORDS.length - 1)];
-      this.say('Пост-14 («Витязь»)', `${cur.challenge} (Ответьте словами в чат или панель — 3 попытки!)`);
+    if (!this.leg.get('l05_met')) this.leg.set('l05_met', true);   // теперь о «Витязе» можно спросить Тигеля
+    const cur = VITYAZ_PASSWORDS[Math.min(this.l05PasswordsSolved, VITYAZ_PASSWORDS.length - 1)];
+    if (this.l05Stage === 'idle' || this.l05Stage === 'challenge') {
+      const first = this.l05Stage === 'idle'; if (first) { this.l05Stage = 'challenge'; this.l05TriesLeft = VITYAZ_MAX_TRIES; }
+      if (this.l05Clues.has(cur.id)) { this.say(p.name, `Отзыв — «${L05_WORD[cur.id] ?? cur.accepted[0]}».`); this.l05SubmitPassword(p, cur.accepted[0]); }
+      else this.say('Пост-14 («Витязь»)', first ? cur.challenge : 'Отзыв не получен. Жду отзыв. Ближе не подходить.');
+      this.sync(); this.room.saveAll(); return;
     }
-    this.sync();
+    this.l05Open = true; this.sync();
   }
 
   private l05SubmitPassword(p: Player, raw: string): boolean {
@@ -1190,7 +1194,7 @@ export class MednogorskController {
 
   private l07FastTravel(p: Player, stationId: 'brod' | 'izdelie' | 'gora') {
     if (!this.l07Running) return;
-    const targets = { brod: [508, -56], izdelie: [744, 28], gora: [1282, 56] } as const;
+    const targets = { brod: [532, -35], izdelie: [744, 28], gora: [1282, 56] } as const;
     const [tx, tz] = targets[stationId];
     p.s.x = tx; p.s.z = tz; p.s.vx = 0; p.s.vz = 0;
     this.say('Монорельс «Стрела»', `${p.name} прибыл на станцию «${stationId === 'brod' ? 'Ржавый Брод' : stationId === 'izdelie' ? 'Изделие' : 'Гора Мусора'}» (проезд для банды бесплатный).`);

@@ -105,14 +105,14 @@ const MAKE: Record<string, (b: Build) => void> = { s_ferma: farm, s_kino: kino, 
 
 /** Готовые предметы россыпью: [модель, [x, z, поворот, масштаб, высота][]] */
 const PROPS: Record<string, [string, P4[]][]> = {
-  s_ferma: [['wooden_picnic_table', [[812, 182, 0.4, 1]]], ['metal_jerrycan', [[788, 173, 1, 1], [788.6, 173.5, 2, 1]]], ['Barrel_01', [[790.5, 150.5, 0, 1], [791.4, 151.2, 1, 1]]], ['ArmChair_01', [[817.5, 178, 1.2, 1]]]],
+  s_ferma: [['wooden_picnic_table', [[812, 182, 0.4, 1]]], ['metal_jerrycan', [[788, 173, 1, 1], [788.6, 173.5, 2, 1]]], ['ArmChair_01', [[817.5, 178, 1.2, 1]]]],
   s_kino: [['SchoolChair_01', [[698, 500, 3, 1], [699.4, 500.4, 2.7, 1], [702.2, 500, 3.3, 1]]], ['cardboard_box_01', [[702, 509.6, 0.4, 1], [701.9, 509, 1.2, 1]]], ['old_tyre', [[688, 488.6, 0, 1]]]],
-  s_karier: [['Barrel_01', [[1380, 725, 0, 1], [1381, 725.6, 1, 1]]], ['old_military_crate', [[1384.4, 730, 0.3, 1]]], ['wooden_picnic_table', [[1386, 726, 0.8, 1]]], ['portable_generator', [[1376.5, 728, 1.2, 1]]]],
+  s_karier: [['old_military_crate', [[1384.4, 730, 0.3, 1]]], ['wooden_picnic_table', [[1386, 726, 0.8, 1]]], ['portable_generator', [[1376.5, 728, 1.2, 1]]]],
   s_lager: [['wooden_picnic_table', [[436, 930, 0, 1], [444, 914, 0.7, 1]]], ['vintage_radio_transceiver', [[426, 932, 0.5, 1, 0.78]]], ['sofa_02', [[431, 936.4, Math.PI, 1]]], ['SchoolChair_01', [[427.2, 932.3, 4, 1], [429.4, 934.2, 1.4, 1]]]],
-  s_depo: [['old_tyre', [[624, 900, 0, 1], [624.6, 900.8, 1, 1], [640, 890, 2, 1]]], ['metal_tool_chest', [[636.8, 890.6, -H, 1]]], ['Barrel_01', [[622.6, 896, 0, 1], [622.8, 895, 1, 1], [656, 900, 2, 1]]], ['metal_office_desk', [[650, 919.4, Math.PI, 1]]], ['hand_truck', [[634.6, 895, 0.4, 1]]]],
+  s_depo: [['old_tyre', [[624, 900, 0, 1], [624.6, 900.8, 1, 1], [640, 890, 2, 1]]], ['metal_tool_chest', [[636.8, 890.6, -H, 1]]], ['metal_office_desk', [[650, 919.4, Math.PI, 1]]], ['hand_truck', [[634.6, 895, 0.4, 1]]]],
   s_meteo: [['metal_stool_01', [[1367.4, 891, 0, 1]]], ['vintage_telephone_wall_clock', []], ['steel_frame_shelves_03', [[1370, 889.6, 0, 1]]], ['portable_generator', [[1376, 890, 1, 1]]]],
-  s_poezd: [['wooden_military_crate', [[973.6, 908.4, 0.5, 1], [969, 910.4, 1.9, 1]]], ['old_military_crate', [[966.4, 907.6, 0.8, 1]]], ['Barrel_01', [[952, 906.6, 0, 1], [953.4, 907.6, 2, 1]]]],
-  s_pogost: [], s_azs: [['Barrel_01', [[1160.6, 414, 0, 1], [1161.4, 415, 1, 1]]], ['propane_tank', [[1141, 427, 0, 1], [1141.6, 427.6, 1, 1]]], ['old_tyre', [[1138, 426, 0, 1], [1138.7, 425.2, 1, 1]]]],
+  s_poezd: [['wooden_military_crate', [[973.6, 908.4, 0.5, 1], [969, 910.4, 1.9, 1]]], ['old_military_crate', [[966.4, 907.6, 0.8, 1]]]],
+  s_pogost: [], s_azs: [['propane_tank', [[1141, 427, 0, 1], [1141.6, 427.6, 1, 1]]], ['old_tyre', [[1138, 426, 0, 1], [1138.7, 425.2, 1, 1]]]],
   s_aero: [['portable_generator', [[1238.6, 158, 0.4, 1]]], ['metal_tool_chest', [[1251.4, 163, -H, 1]]], ['metal_jerrycan', [[1226, 186, 0, 1], [1226.5, 186.6, 1, 1]]], ['steel_frame_shelves_03', [[1246, 156.4, 0, 1]]], ['industrial_storage_cart', [[1240, 166, 1.1, 1]]]],
 };
 /** Вывески: текст, место, поворот, ширина, подпись */

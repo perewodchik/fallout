@@ -3,14 +3,14 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { noise2, wildRng } from '@db/shared';
+import { GATE67, GATE_ROCKS, noise2, wildRng } from '@db/shared';
 import { Static, Stencil, type Build } from './Vault';
 import { makePlug, makePortal } from './VaultDoor';
 import { rockGeo, rockMat } from './Wasteland';
 
+// всё ниже нарисовано в своих осях (штольня на x = 500, порог на z = 161,4), на место ставит общая группа: GATE67 в anchors.ts
 const X = 500, Z0 = 161.4, Z1 = 169.2, W = 7.8, H = 5.9, Q = Math.PI / 2;
-const GATE: [number, number][] = [[492.5, 166], [507.5, 166], [500, 170.5], [500, 181], [500, 179]];
-export const isGateRock = (b: { x: number; z: number }) => GATE.some(([x, z]) => b.x === x && b.z === z);
+export const isGateRock = (b: { x: number; z: number }) => GATE_ROCKS.some(g => g.x === b.x && g.z === b.z);
 
 /** Сечение штольни: стены и плоский свод со скошенными углами */
 const arch = (w: number, h: number, c: number): [number, number][] => [[-w / 2, -0.4], [-w / 2, h - c], [-w / 2 + c, h], [w / 2 - c, h], [w / 2, h - c], [w / 2, -0.4]];
@@ -84,14 +84,14 @@ export function VaultGate() {
   const bulb = useMemo(() => new THREE.MeshStandardMaterial({ color: '#fff0c8', emissive: '#ffcf8a', emissiveIntensity: 2.2 }), []);
   useFrame(({ clock }) => { const t = clock.elapsedTime, k = Math.sin(t * 2.1) > -0.2 ? 1 : 0.12; lamp.emissiveIntensity = 2.4 * k; const f = Math.sin(t * 31) * Math.sin(t * 7.3) > 0.86 ? 0.35 : 1; bulb.emissiveIntensity = 2.2 * f; if (glow.current) glow.current.intensity = 16 * f; });
   return (
-    <group>
+    <group position={[GATE67.x - X, 0, GATE67.z - Z0]}>
       <Massif />
       <Static make={makeTunnel} top={H + 2.5} />
       {/* та же дверь, что изнутри: снаружи видна её внешняя сторона */}
       <group position={[X, 0, Z1 - 11.95]} scale={[1, 1, 1]}><group position={[0, 0, 23.0]} scale={[1, 1, 1]}><Static make={makePortal} top={7} /></group>
         <group position={[0, 2.75, 11.7]}><Static make={makePlug} /><Stencil text="67" pos={[0, 0, -0.62]} rot={[0, Math.PI, 0]} w={1.9} h={1.3} color="#1b1404" /></group></group>
-      <Stencil text="УБЕЖИЩЕ 67" pos={[X, H + 0.62, Z0 - 0.53]} rot={[0, Math.PI, 0]} w={6.2} h={0.95} color="#e0ad2a" />
-      <Stencil text="ВХОД ЗАКРЫТ. НАВСЕГДА" pos={[X - 6.95, 1.6, Z0 - 1.82]} rot={[0, Math.PI + 0.6, 0]} w={3.2} h={0.42} color="#c9c2ae" />
+      <Stencil text="УБЕЖИЩЕ 67" pos={[X, H + 0.98, Z0 - 0.53]} rot={[0, Math.PI, 0]} w={5.6} h={0.86} color="#e0ad2a" />
+      <Stencil text="ВХОД ЗАКРЫТ. НАВСЕГДА" pos={[X, H + 0.28, Z0 - 0.53]} rot={[0, Math.PI, 0]} w={5.4} h={0.5} color="#f2ead2" />
       {[-1, 1].map(s => <group key={s} position={[X + s * 3.1, H + 0.35, Z0 - 0.62]}><mesh><boxGeometry args={[0.36, 0.36, 0.2]} /><meshStandardMaterial color="#23262a" roughness={0.6} metalness={0.5} /></mesh><mesh position-z={-0.13} material={lamp}><sphereGeometry args={[0.13, 14, 10]} /></mesh></group>)}
       {[Z0 + 1.3, Z0 + 3.75, Z0 + 6.1].map(z => <group key={z} position={[X, H - 0.1, z]}><mesh><boxGeometry args={[1.5, 0.1, 0.26]} /><meshStandardMaterial color="#2a2d30" metalness={0.5} roughness={0.5} /></mesh><mesh position-y={-0.07} material={bulb}><boxGeometry args={[1.36, 0.06, 0.14]} /></mesh></group>)}
       <pointLight ref={glow} position={[X, 4.6, Z0 + 4.6]} color="#ffc480" intensity={16} distance={15} decay={2} />

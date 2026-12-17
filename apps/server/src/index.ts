@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { PORT, ROOM } from '@db/shared';
 import { WorldRoom } from './WorldRoom.ts';
 import { serveVoice } from './Voice.ts';
+import { serveBugs } from './Bugs.ts';
+import { stopKlodVoice } from './KlodVoice.ts';
 
 const port = Number(process.env.PORT || PORT);
 const dist = process.env.CLIENT_DIST || fileURLToPath(new URL('../../client/dist', import.meta.url));
@@ -17,9 +19,10 @@ const ips = Object.entries(networkInterfaces()).flatMap(([name, list]) => (list 
 WorldRoom.urls = ips.map(ip => `http://${ip}:${port}`);
 
 // по умолчанию молчащего игрока отключают через 6–9 секунд: на слабом ПК столько длится загрузка места, и посреди игры мелькало «НЕТ СВЯЗИ»
-const transport = new WebSocketTransport({ pingInterval: 4000, pingMaxRetries: 5 });
+const transport = new WebSocketTransport({ pingInterval: 4000, pingMaxRetries: 5, maxPayload: 320 * 1024 });
 const app = transport.getExpressApp();
 serveVoice(app);
+serveBugs(app);
 if (existsSync(dist)) app.use(express.static(dist));
 else app.get('/', (_req, res) => { res.type('text').send('Клиент не собран: выполните npm run build (или npm run dev для разработки).'); });
 /** Страница открыта на том же ПК, где сервер */
@@ -41,7 +44,7 @@ const server = new Server({ transport, greet: false });
 server.define(ROOM, WorldRoom);
 await server.listen(port, '0.0.0.0');
 // Ctrl+C — сохранить мир и жителей перед выходом
-process.on('SIGINT', async () => { console.log('\n  Сохраняю и выключаюсь…'); await server.gracefullyShutdown(true); process.exit(0); });
+process.on('SIGINT', async () => { console.log('\n  Сохраняю и выключаюсь…'); stopKlodVoice(); await server.gracefullyShutdown(true); process.exit(0); });
 
 console.log(`\n  DUST BUDDIES — сервер хоста запущен (код комнаты ${WorldRoom.code})`);
 console.log(`  На этом ПК:      http://localhost:${port}`);

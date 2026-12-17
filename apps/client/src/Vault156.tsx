@@ -7,7 +7,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { NPCS, V156, V156_BOXES, ROOMS2, ROOMS3, LIVING156, ceil156, levelAt, setV156Doors, type Box, type Room156 } from '@db/shared';
 import { net } from './net';
-import { Build, M, Static, Stencil, Screen, Poster, doorway, tube, wall, wallsIn, type Mat, type Style, type V3 } from './Vault';
+import { Build, M, MP, Static, Stencil, Screen, Poster, doorway, tube, wall, wallsIn, type Mat, type Style, type V3 } from './Vault';
 import { SNpc } from './Surface';
 import { useVaultsState } from './VaultsExtra';
 
@@ -164,7 +164,7 @@ function Portrait() {
   }), []);
   useFrame((_, dt) => { const open = net.quest.flags.v156_portrait_open ? 1 : 0; k.current += (open - k.current) * (1 - Math.exp(-dt * 3)); g.current.rotation.y = k.current * Math.PI / 2; });
   return <group ref={g} position={[1552, 0, 0]}>
-    <mesh position={[0, 1.5, 0]} material={M().wood} raycast={noRay}><boxGeometry args={[0.22, 3, 1.6]} /></mesh>
+    <mesh position={[0, 1.5, 0]} material={MP().wood} raycast={noRay}><boxGeometry args={[0.22, 3, 1.6]} /></mesh>
     {[1, -1].map(s => <mesh key={s} position={[s * 0.115, 1.6, 0]} rotation-y={s * Math.PI / 2} raycast={noRay}><planeGeometry args={[1.4, 2.6]} /><meshStandardMaterial map={map} roughness={0.7} /></mesh>)}
   </group>;
 }
@@ -173,8 +173,8 @@ function Gate() {
   const g = useRef<THREE.Group>(null!), k = useRef(0);
   useFrame((_, dt) => { const open = net.quest.flags.v156_gate_open ? 1 : 0; k.current += (open - k.current) * (1 - Math.exp(-dt * 0.8)); g.current.position.z = k.current * 3.8; g.current.rotation.x = -k.current * Math.PI * 1.2; });
   return <group position={[1612, 2.1, 0]}><group ref={g}>
-    <mesh rotation-z={Math.PI / 2} material={M().doorLeaf} raycast={noRay}><cylinderGeometry args={[2, 2, 0.55, 12]} /></mesh>
-    <mesh position-x={-0.3} rotation-z={Math.PI / 2} material={M().orange} raycast={noRay}><cylinderGeometry args={[1.3, 1.3, 0.04, 12]} /></mesh>
+    <mesh rotation-z={Math.PI / 2} material={MP().doorLeaf} raycast={noRay}><cylinderGeometry args={[2, 2, 0.55, 12]} /></mesh>
+    <mesh position-x={-0.3} rotation-z={Math.PI / 2} material={MP().orange} raycast={noRay}><cylinderGeometry args={[1.3, 1.3, 0.04, 12]} /></mesh>
     <mesh position-x={-0.33} rotation-y={-Math.PI / 2} raycast={noRay}><planeGeometry args={[1.4, 0.7]} /><meshStandardMaterial map={useMemo(() => canvas(256, 128, c => { c.fillStyle = '#1f5a66'; c.fillRect(0, 0, 256, 128); c.fillStyle = '#ffd7a3'; c.textAlign = 'center'; c.font = `700 96px ${FONT}`; c.fillText('156', 128, 100); }), [])} /></mesh>
   </group></group>;
 }

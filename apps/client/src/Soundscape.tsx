@@ -99,7 +99,7 @@ export function Soundscape() {
       if (d < nearF) { nearF = d; harmN = f.harmonica.length; }
     }
     const mf = net.myFire(), dud = lv === 9 && !net.quest.flags.v163_empty;
-    updateCampAudio(dt, lv === 4 ? nearF : 99, !!mf && mf.phase !== 'idle', harmN, dud ? Math.hypot(3031 - m.x, 27 - m.z) : 99);   // во сне 163 играет баян Дудкина
+    updateCampAudio(dt, lv === 4 ? nearF : lv === 3 && alarmOn(q.stage, q.flags) && !q.flags.fireOut ? Math.hypot(m.x - 80, m.z - 5.5) * 0.8 : 99, !!mf && mf.phase !== 'idle', harmN, dud ? Math.hypot(3031 - m.x, 27 - m.z) : 99);   // во сне 163 играет баян Дудкина
     // голос браслета о радиации (не чаще раза в 30 с)
     const tier = radEffects(v.rads).tier;
     if (t - radWarnAt.current > 30) {

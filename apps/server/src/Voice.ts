@@ -3,6 +3,7 @@
 import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { initKlodVoice, synthesizeKlod, synthesizeVoice } from './KlodVoice.ts';
 
 export interface VoiceLine { who: string; text: string; keys: string[] }
 export const VOICE_DIR = process.env.VOICE_DIR || fileURLToPath(new URL('../../../озвучка', import.meta.url));
@@ -23,8 +24,26 @@ export function voiceIndex(dir = VOICE_DIR): Record<string, string> {
   for (const [code, f] of files) for (const k of lines[code]?.keys ?? []) out[k] = `${code}?v=${Math.round(f.at)}`;
   return out;
 }
-/** Адреса /voice/index.json и /voice/<код> */
+/** Адреса /voice/index.json, /voice/say, /voice/klod и /voice/<код> */
 export function serveVoice(app: any) {
+  initKlodVoice();
   app.get('/voice/index.json', (_q: any, res: any) => { res.set('Cache-Control', 'no-store'); try { res.json(voiceIndex()); } catch (e) { console.warn('озвучка: папка не прочиталась', e); res.json({}); } });
+  app.get('/voice/say', async (q: any, res: any) => {
+    const who = typeof q.query?.who === 'string' ? q.query.who.slice(0, 120) : '';
+    const text = typeof q.query?.t === 'string' ? q.query.t : '';
+    if (!text.trim()) { res.status(400).end(); return; }
+    const wav = await synthesizeVoice(who || 'Житель', text);
+    if (!wav) { res.status(503).end(); return; }
+    res.set({ 'Content-Type': 'audio/wav', 'Cache-Control': 'public, max-age=3600' });
+    res.send(wav);
+  });
+  app.get('/voice/klod', async (q: any, res: any) => {
+    const text = typeof q.query?.t === 'string' ? q.query.t : '';
+    if (!text.trim()) { res.status(400).end(); return; }
+    const wav = await synthesizeKlod(text);
+    if (!wav) { res.status(503).end(); return; }
+    res.set({ 'Content-Type': 'audio/wav', 'Cache-Control': 'public, max-age=3600' });
+    res.send(wav);
+  });
   app.get('/voice/:code', (q: any, res: any) => { const f = scanVoice().files.get(String(q.params.code).toLowerCase()); if (!f) { res.status(404).end(); return; } res.sendFile(f.file); });
 }

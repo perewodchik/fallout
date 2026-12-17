@@ -11,7 +11,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { Kit, Built, MT, rnd, W, noRay, type MK } from './PlateauKit';
 import { PlateauLife } from './PlateauLife';
 import {
-  PLATEAU, PLATEAU_X0, PLATEAU_BOXES, SLUM_SHACKS, PROSPECT_LAMPS, PROSPECT_BEDS, PROSPECT_BENCHES, ALLEY_LAMPS, ALLEY_PLANTS, SLUM_LAMPS, SLUM_BARRELS, FIRE_BARRELS, CARAVANS, TOLK_STALLS, RAIL_PILLARS, FUTURE_HOUSES, CROWD_LOOPS, ZAVTRA,
+  PLATEAU, PLATEAU_X0, PLATEAU_BOXES, SLUM_SHACKS, PROSPECT_LAMPS, PROSPECT_BEDS, PROSPECT_BENCHES, ALLEY_LAMPS, ALLEY_PLANTS, SLUM_LAMPS, FIRE_BARRELS, CARAVANS, TOLK_STALLS, RAIL_PILLARS, FUTURE_HOUSES, CROWD_LOOPS, ZAVTRA,
   inPlateau, isBetween, randomLook, type Look,
 } from '@db/shared';
 import { net } from './net';
@@ -374,16 +374,15 @@ function Robots() {
 // ——— готовые CC0-предметы: фонари, бочки, ящики, покрышки, отбойники ———
 function Props() {
   const r = rnd(9);
-  const lamps: InstP[] = [], barrels: InstP[] = [], tyres: InstP[] = [], crates: InstP[] = [], barriers: InstP[] = [], benches: InstP[] = [], plants: InstP[] = [];
+  const lamps: InstP[] = [], tyres: InstP[] = [], crates: InstP[] = [], barriers: InstP[] = [], benches: InstP[] = [], plants: InstP[] = [];
   for (const x of SLUM_LAMPS) lamps.push([W(x), P.road.z + 9.5, 0]);
-  for (const [x, z, ry] of SLUM_BARRELS) barrels.push([W(x), z, ry]);
   for (let a = 0; a < Math.PI * 2; a += 0.35) tyres.push([W(P.yama.x + Math.cos(a) * (P.yama.s / 2 - 1.2)), P.yama.z + Math.sin(a) * (P.yama.s / 2 - 1.2), a]);
   for (const [x, z] of TOLK_STALLS) { crates.push([W(x - 1.5), z + 2.1, r() * 3]); if (r() < 0.6) crates.push([W(x + 1.6), z + 2.2, r() * 3]); }
   for (let i = 0; i < 8; i++) barriers.push([W(-338 + i * 2.4), 296, 0]);
   for (const [x, s] of PROSPECT_BENCHES) benches.push([W(x), s * Pr.beds, s < 0 ? 0 : Math.PI]);
   for (const z of ALLEY_PLANTS) plants.push([W(-11), z, 0, 1.6], [W(11), z, 0, 1.6]);
   return <>
-    <Inst name="street_lamp_01" list={lamps} /><Inst name="Barrel_01" list={barrels} /><Inst name="old_tyre" list={tyres} />
+    <Inst name="street_lamp_01" list={lamps} /><Inst name="old_tyre" list={tyres} />
     <Inst name="wooden_military_crate" list={crates} /><Inst name="concrete_road_barrier" list={barriers} /><Inst name="wooden_picnic_table" list={benches} /><Inst name="potted_plant_02" list={plants} />
   </>;
 }

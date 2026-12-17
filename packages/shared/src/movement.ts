@@ -9,7 +9,7 @@ export interface PState { x: number; y: number; z: number; vx: number; vy: numbe
 /** Ввод одного шага: mx/mz — оси движения относительно взгляда (−1…1), yaw — куда смотрит камера. */
 export interface Input { seq: number; mx: number; mz: number; yaw: number; jump: boolean; sprint: boolean; crouch: boolean }
 
-export const RADIUS = 0.35, WALK = 3.4, SPRINT = 6.0, CROUCH = 1.7, ACCEL = 30, GRAVITY = 22, JUMP = 6.5;
+export const RADIUS = 0.35, WALK = 2.9, SPRINT = 6.0, CROUCH = 1.7, ACCEL = 30, GRAVITY = 22, JUMP = 6.5;
 
 export const spawnState = (i: number): PState => { const [x, z] = WORLD.spawn[i % WORLD.spawn.length]; return { x, y: 0, z, vx: 0, vy: 0, vz: 0, yaw: 0, ground: true }; };   // yaw 0 — лицом к гермодвери (−z)
 

@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { GRATE163, PODS163, ROOMS163, V163, V163_BOXES, ceil163, levelAt, setV163, type Box, type Pod163 } from '@db/shared';
 import { net } from './net';
 import { lampOf } from './lights';
-import { Build, M, Static, Stencil, Poster, doorway, tube, wall, wallsIn, type Mat, type Style } from './Vault';
+import { Build, M, MP, Static, Stencil, Poster, doorway, tube, wall, wallsIn, type Mat, type Style } from './Vault';
 import { on } from './Points';
 import { useVaultsState } from './VaultsExtra';
 
@@ -160,12 +160,12 @@ function Monitors() {
     box(0, 'СМЕНА НОМЕР', '31417', 'день: 15 июня'); box(1, 'СПЯТ', String((out === 'freed' ? 0 : 52) + n), out === 'freed' ? 'смена закрыта' : 'из 64 заселённых'); box(2, 'ДЕЖУРНЫЙ', duty ? duty.toUpperCase() : 'НЕТ', duty ? 'повязка на нём' : 'повязка снята', duty ? '#ff9a7a' : '#8fe0c8'); box(3, 'ПИТАНИЕ', glitch ? 'СБОЙ' : 'НОРМА', glitch ? 'три узла в генераторной' : 'сон устойчив', glitch ? '#ff6a4a' : '#8fe0c8');
     g.fillStyle = 'rgba(0,0,0,.22)'; for (let y = 0; y < 360; y += 4) g.fillRect(0, y, 1280, 2);
   }), [key]);   // eslint-disable-line react-hooks/exhaustive-deps
-  return <><mesh position={[2873, 2.7, -6.66]} raycast={noRay}><planeGeometry args={[8.6, 2.4]} /><meshStandardMaterial map={map} emissive="#ffffff" emissiveMap={map} emissiveIntensity={1.1} roughness={0.3} /></mesh><mesh position={[2873, 2.7, -6.72]} material={M().dark} raycast={noRay}><boxGeometry args={[8.9, 2.7, 0.1]} /></mesh></>;
+  return <><mesh position={[2873, 2.7, -6.66]} raycast={noRay}><planeGeometry args={[8.6, 2.4]} /><meshStandardMaterial map={map} emissive="#ffffff" emissiveMap={map} emissiveIntensity={1.1} roughness={0.3} /></mesh><mesh position={[2873, 2.7, -6.72]} material={MP().dark} raycast={noRay}><boxGeometry args={[8.9, 2.7, 0.1]} /></mesh></>;
 }
 function Heart() {
   const s = useRef<THREE.Mesh>(null!), r = useRef<THREE.Group>(null!), mat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#3a2208', emissive: '#ffb84a', emissiveIntensity: 2, roughness: 0.3 }), []);
   useFrame(({ clock }, dt) => { const dead = !!net.quest.flags.v163_collapsed, t = clock.elapsedTime, beat = Math.max(0, Math.sin(t * 2.4)) ** 6 + 0.6 * Math.max(0, Math.sin(t * 2.4 - 0.7)) ** 6; mat.emissiveIntensity = dead ? 0 : 1.2 + beat * 1.8; s.current.scale.setScalar(dead ? 0.8 : 1 + beat * 0.05); if (!dead) r.current.rotation.y += dt * 0.5; });
-  return <group position={[2861, 1.9, 22]}><mesh ref={s} material={mat} raycast={noRay}><sphereGeometry args={[0.62, 28, 20]} /></mesh><group ref={r}>{[0, 1, 2].map(i => <mesh key={i} rotation={[i * 1.05, i * 0.7, 0]} material={M().copper} raycast={noRay}><torusGeometry args={[0.8, 0.02, 8, 40]} /></mesh>)}</group></group>;
+  return <group position={[2861, 1.9, 22]}><mesh ref={s} material={mat} raycast={noRay}><sphereGeometry args={[0.62, 28, 20]} /></mesh><group ref={r}>{[0, 1, 2].map(i => <mesh key={i} rotation={[i * 1.05, i * 0.7, 0]} material={MP().copper} raycast={noRay}><torusGeometry args={[0.8, 0.02, 8, 40]} /></mesh>)}</group></group>;
 }
 function Nodes() {
   const at: [number, number, number][] = [[2828, 1.65, 19], [2832, 1.65, 25.2], [2836.4, 1.65, 19.4]], mats = useMemo(() => at.map(() => new THREE.MeshStandardMaterial({ color: '#123', emissive: '#3aff8a', emissiveIntensity: 2 })), []);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -174,7 +174,7 @@ function Nodes() {
 }
 function Grate() {
   const g = useRef<THREE.Group>(null!); useFrame(() => { g.current.visible = !net.quest.flags.v163_grate; });
-  return <group ref={g}>{Array.from({ length: 11 }, (_, i) => <mesh key={i} position={[GRATE163.x, 1.3, -1.4 + i * 0.28]} material={M().steel} raycast={noRay}><cylinderGeometry args={[0.03, 0.03, 2.6, 8]} /></mesh>)}{[0.5, 1.4, 2.3].map(y => <mesh key={y} position={[GRATE163.x, y, 0]} material={M().rib} raycast={noRay}><boxGeometry args={[0.08, 0.08, 3]} /></mesh>)}</group>;
+  return <group ref={g}>{Array.from({ length: 11 }, (_, i) => <mesh key={i} position={[GRATE163.x, 1.3, -1.4 + i * 0.28]} material={MP().steel} raycast={noRay}><cylinderGeometry args={[0.03, 0.03, 2.6, 8]} /></mesh>)}{[0.5, 1.4, 2.3].map(y => <mesh key={y} position={[GRATE163.x, y, 0]} material={MP().rib} raycast={noRay}><boxGeometry args={[0.08, 0.08, 3]} /></mesh>)}</group>;
 }
 /** Сбой: лампы зала мигают; сон разбит — едва тлеют */
 function Flicker() {

@@ -450,7 +450,7 @@ function StrelaMonorail({ l07 }: { l07?: MsgMednogorsk['l07'] }) {
           <boxGeometry args={[1.15, 0.95, b.len]} />
         </mesh>
       ))}
-      {STRELA_SPLINE.map(([px, pz], i) => (
+      {STRELA_SPLINE.map(([px, pz], i) => !STRELA_PYLONS.some(p => Math.hypot(p.x - px, p.z - pz) < 7) && (
         <group key={i} position={[px, 0, pz]}>
           <mesh position-y={2.4} material={concrete} castShadow><boxGeometry args={[1.35, 4.8, 1.35]} /></mesh>
           <mesh position-y={4.55} material={concrete} castShadow><boxGeometry args={[2.8, 0.55, 1.6]} /></mesh>
@@ -765,14 +765,9 @@ const VITYAZ_ENDS: [VityazOutcome, string, string, string][] = [
 ];
 /** L05: «Витязь» — пароль, патруль, три доказательства, решение */
 function VityazPanel({ s, send }: { s: MsgMednogorsk['l05']; send: Send }) {
-  const [text, setText] = useState(''), say = () => { if (text.trim()) { send({ do: 'l05_pass', text }); setText(''); } }, left = 3 - s.proofsShown.length, end = VITYAZ_ENDS.find(e => e[0] === s.outcome);
+  const left = 3 - s.proofsShown.length, end = VITYAZ_ENDS.find(e => e[0] === s.outcome);
   return (
     <Plain title="«ВИТЯЗЬ», ПОСТ-14" sub={{ idle: 'ждёт', challenge: 'требует отзыв', patrol: `патруль, точка ${s.waypoint + 1} из ${VITYAZ_ROUTE.length}`, izdelie: 'дошёл до Изделия', done: 'смена окончена', hostile: 'считает вас врагами' }[s.stage]} foot={s.innocentsKilled ? `Погибло мирных: ${s.innocentsKilled}` : 'Мирные целы'} close={() => send({ do: 'l05_close' })}>
-      {s.stage === 'challenge' && <>
-        <p className="lead">{s.currentChallenge}</p>
-        <form className="dfrow" onSubmit={e => { e.preventDefault(); say(); }}><input className="plaininput" autoFocus value={text} onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.code !== 'Escape') e.stopPropagation(); }} placeholder="Довоенный отзыв" /><button className="pbtn main" style={{ margin: 0 }} disabled={!text.trim()}>Ответить</button></form>
-        <div className={`legnote${s.triesLeft <= 1 ? ' bad' : ''}`}>Осталось попыток: {s.triesLeft}. {s.cluesFound.length ? 'Отзыв есть в записях, которые вы нашли: они в браслете, в делах.' : 'Отзыв записан где-то рядом с маршрутом. Окно можно закрыть и поискать.'}</div>
-      </>}
       {s.stage === 'patrol' && <>
         <p className="lead">Броня идёт по шоссе сама и стреляет в тех, кого не узнаёт. Идите впереди и уводите людей с дороги.</p>
         {s.activeEncounter ? <LegRow name={s.activeEncounter.name} note={s.activeEncounter.desc} label="Увести с дороги" go={() => send({ do: 'l05_clear_encounter', id: s.activeEncounter!.id })} /> : <div className="legnote">Дорога впереди пуста.</div>}

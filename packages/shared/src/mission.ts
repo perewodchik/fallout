@@ -1,6 +1,7 @@
 // M01 «Побег из Убежища 67» целиком (docs/missions/m01-escape-vault-67.md): серверная → жилой уровень → медотсек → путь наверх → код → Хват → дверь → выход.
 // Данные общие: сервер ведёт сценарий, клиент показывает цели, подсказки и диалоги.
 
+import type { FaceShape, Mark } from './profile.ts';
 import type { SuitKind } from './power.ts';
 import { S } from './stages.ts';
 import { STAGES2, CHECKPOINT2, INTERACT2, NPCS2, DIALOGS2 } from './chapter2.ts';
@@ -35,8 +36,10 @@ export interface Interactable {
   place?: boolean; gone?: string; town?: Town
   /** Высота над землёй, если дело не внизу (площадка мачты): с земли не достать */
   y?: number
+  /** Дошёл до этого места своими ногами — действие начинается само (верх лестницы) */
+  auto?: [number, number, number]
   /** Рабочее место: куда встать и на что смотреть, пока руки заняты; work — поза (work.ts) */
-  stand?: [number, number]; face?: [number, number]; work?: import('./work.ts').Work
+  stand?: [number, number]; face?: [number, number]; /** где рука касается предмета */ hand?: [number, number, number]; work?: import('./work.ts').Work
 }
 /** Пути наверх открыты и после первого поднявшегося — отставший напарник не застрянет внизу */
 const LATER = [S.path, S.code, S.hvat, S.door, S.exit];
@@ -46,41 +49,42 @@ export const INTERACT: Interactable[] = [
   // зеркала в жилых комнатах: сменить облик (любой житель, сколько угодно раз)
   ...[140, 146, 152, 158].map((x, i): Interactable => ({ id: `mirror_${i}`, name: 'Зеркало', x: x + 0.95, z: 5.1, r: 0.95, hold: 0, mirror: true, stages: [S.rooms, S.med, S.path] })),
   // уровень 3 — лестница из техтоннеля на жилой уровень
-  { id: 'stairs3', name: 'Лестница на жилой уровень', x: 103.1, z: 10, r: 2, hold: 0, to: [142, 0], stages: VAULT },
+  { id: 'stairs3', name: 'Лестница на жилой уровень', x: 103.1, z: 10, r: 2, hold: 0, auto: [108.1, 10, 0.75], to: [142, 0], stages: VAULT },
   // уровень 2 — доктор, вентиляция (подсадка — выход сразу в офис), лифт на уровень 1 (ключ-карта, наверху встречает охрана)
   { id: 'doctor', name: 'Доктор Мирский', x: 170.4, z: 6, r: 2.4, hold: 0, npc: 'doctor', stages: [S.med] },
   { id: 'vent', name: 'Вентиляция в офис смотрителя', x: 168.5, z: -11.1, r: 2.2, hold: 0, to: [13.5, 13.6], stages: LATER },
-  { id: 'lift2', name: 'Лифт на уровень 1', x: 183.2, z: 0, r: 2.2, hold: 1.2, needs: 'keycard', to: [0, 17.6], stages: VAULT },
-  { id: 'lift1', name: 'Лифт на жилой уровень', x: 0, z: 20.6, r: 2, hold: 1.2, to: [180.4, 0], stages: VAULT },
-  { id: 'stairs2', name: 'Лестница в техтоннели', x: 140.5, z: 0, r: 1.4, hold: 0, to: [101, 10], stages: VAULT },
+  { id: 'lift2', name: 'Лифт на уровень 1', x: 183.6, z: 0.5, r: 2.2, hold: 1.2, stand: [183.6, 0.5], face: [183.6, 1.6], hand: [183.6, 1.28, 1.1], work: 'button', needs: 'keycard', to: [0, 17.6], stages: VAULT },
+  { id: 'lift1', name: 'Лифт на жилой уровень', x: 0.55, z: 20.6, r: 2, hold: 1.2, stand: [0.55, 20.6], face: [1.6, 20.6], hand: [1.1, 1.28, 20.6], work: 'button', to: [180.4, 0], stages: VAULT },
+  { id: 'stairs2', name: 'Лестница в техтоннели', x: 140.5, z: 0, r: 1.4, hold: 0, auto: [140.15, 0, 0.3], to: [101, 10], stages: VAULT },
   // робот-уборщик: позицию держат по самому роботу (сервер — каждый тик, клиент — по снимку); взлом — Наука 20, без навыка — аварийная кнопка
   { id: 'vacuum', name: 'Робот-уборщик «Пылесос»', x: 150, z: -0.6, r: 1.9, hold: 3, skill: ['Наука', 20], fallback: { hold: 2, label: 'Нажать аварийный стоп — просто выключить', alarm: false },
     stages: [S.rooms, S.med, S.path] },
   // пролог M00 (prologue.ts): тир и ночная дверь; needs — шаг начался, gone — закрыт
-  { id: 'm00_rack', name: 'Стойка с учебными пистолетами', x: 88.5, z: 4.8, r: 1.6, hold: 0.4, needs: 'm00', gone: 'm00_night', stages: [S.alarm] },
-  { id: 'm00_skip', name: 'Сказаться больным — сразу отбой', x: 94, z: 7.5, r: 1.3, hold: 2.5, needs: 'm00', gone: 'm00_night', stages: [S.alarm] },
-  { id: 'm00_journal', name: 'Журнал дежурств', x: 88.6, z: 6.8, r: 1.6, hold: 1, needs: 'm00_night', gone: 'm00_code', stages: [S.alarm] },
-  { id: 'm00_lever', name: 'Рычаг двери серверной', x: 88.8, z: 9.3, r: 1.3, hold: 0, needs: 'm00_code', gone: 'm00_door', stages: [S.alarm] },
-  { id: 'm00_panel', name: 'Кодовая панель серверной', x: 85, z: 10.9, r: 1.3, hold: 3, needs: 'm00_code', gone: 'm00_door', stages: [S.alarm] },
-  { id: 'm00_tape', name: 'Кассета «Вера»', x: 72.4, z: 12.2, r: 1.6, hold: 1.5, needs: 'm00_door', gone: 'm00_tape', stages: [S.alarm] },
+  { id: 'm00_rack', name: 'Стойка с учебными пистолетами', x: 88.7, z: 4.8, r: 1.6, hold: 0.4, stand: [88.7, 4.8], face: [87.6, 4.8], hand: [88, 1.12, 4.8], work: 'take', needs: 'm00', gone: 'm00_night', stages: [S.alarm] },
+  { id: 'm00_skip', name: 'Сказаться больным — сразу отбой', x: 94, z: 7.5, r: 1.3, hold: 2.5, stand: [94, 7.5], face: [94, 8.6], hand: [94, 1.2, 8.3], work: 'sick', needs: 'm00', gone: 'm00_night', stages: [S.alarm] },
+  { id: 'm00_journal', name: 'Журнал дежурств', x: 88.6, z: 6.75, r: 1.6, hold: 1, stand: [88.6, 6.75], face: [88.6, 7.8], hand: [88.6, 0.9, 7.3], work: 'read', needs: 'm00_night', gone: 'm00_code', stages: [S.alarm] },
+  { id: 'm00_lever', name: 'Рычаг двери серверной', x: 88.8, z: 9.35, r: 1.3, hold: 0, stand: [88.8, 9.35], face: [88.8, 8.5], hand: [88.8, 1.25, 8.95], work: 'lever', needs: 'm00_code', gone: 'm00_door', stages: [S.alarm] },
+  { id: 'm00_panel', name: 'Кодовая панель серверной', x: 85, z: 10.72, r: 1.3, hold: 3, stand: [85, 10.72], face: [85, 11.6], hand: [85, 1.36, 11.16], work: 'keypad', needs: 'm00_code', gone: 'm00_door', stages: [S.alarm] },
+  { id: 'm00_tape', name: 'Кассета «Вера»', x: 72.4, z: 12.1, r: 1.6, hold: 1.5, stand: [72.4, 12.1], face: [72.4, 13], hand: [72.4, 0.9, 12.7], work: 'take', needs: 'm00_door', gone: 'm00_tape', stages: [S.alarm] },
   // серверная: потушить стойку, снять журнал «Опекуна» — по желанию, но с пользой
-  { id: 'fire', name: 'Горящая стойка', x: 79.5, z: 6.2, r: 1.7, hold: 2.5, gone: 'fireOut', stages: [S.alarm] },
-  { id: 'guardian_log', name: 'Пульт оператора «Опекуна»', x: 70.4, z: 8.6, r: 1.5, hold: 4, gone: 'log', stages: VAULT },
+  { id: 'fire', name: 'Горящая стойка', x: 79.5, z: 6.5, r: 1.7, hold: 2.5, stand: [79.5, 6.5], face: [79.5, 4.8], hand: [79.5, 1.1, 5.3], work: 'extinguish', gone: 'fireOut', stages: [S.alarm] },
+  { id: 'guardian_log', name: 'Пульт оператора «Опекуна»', x: 70.05, z: 8.6, r: 1.5, hold: 4, stand: [70.05, 8.6], face: [69, 8.6], hand: [69.5, 1.02, 8.6], work: 'type', gone: 'log', stages: VAULT },
   // уровень 3 — реакторный зал: три вентиля охлаждения дают ток подъёмнику; перегрузка (Наука 40) — эвакуация, охрана отвлечена, таймер 5 мин
-  { id: 'valve_w', name: 'Вентиль насосной', x: 82.1, z: 29.2, r: 1.5, hold: 2.5, gone: 'valve_w', stages: VAULT },
-  { id: 'valve_s', name: 'Вентиль бассейна', x: 94, z: 39.1, r: 1.5, hold: 2.5, gone: 'valve_s', stages: VAULT },
-  { id: 'valve_e', name: 'Вентиль теплообменника', x: 105.9, z: 31.6, r: 1.5, hold: 2.5, gone: 'valve_e', stages: VAULT },
-  { id: 'reactor_term', name: 'Пульт реактора', x: 87, z: 19.8, r: 1.8, hold: 5, skill: ['Наука', 40], stages: [S.path] },
-  { id: 'cargo3', name: 'Грузовой подъёмник на уровень 1', x: 104, z: 42.2, r: 1.8, hold: 0.8, needs: 'cargo', to: [-13.5, 17.4], stages: VAULT },
-  { id: 'cargo1', name: 'Грузовой подъёмник к реактору', x: -13.5, z: 20.9, r: 1.7, hold: 0.8, needs: 'cargo', to: [104, 39.2], stages: VAULT },
-  // уровень 1
-  { id: 'office_term', name: 'Терминал смотрителя', x: 10, z: 16.3, r: 1.6, hold: 3, skill: ['Наука', 25], hack: true, stages: [S.code] },
-  { id: 'office_safe', name: 'Сейф смотрителя', x: 16.6, z: 17.7, r: 1.6, hold: 3, skill: ['Взлом', 25], pick: true,
+  { id: 'valve_w', name: 'Вентиль насосной', x: 82.05, z: 29.2, r: 1.5, hold: 2.5, stand: [82.05, 29.2], face: [81, 29.2], hand: [81.5, 1.2, 29.2], work: 'wheel', gone: 'valve_w', stages: VAULT },
+  { id: 'valve_s', name: 'Вентиль бассейна', x: 94, z: 39.15, r: 1.5, hold: 2.5, stand: [94, 39.15], face: [94, 40.2], hand: [94, 1.2, 39.7], work: 'wheel', gone: 'valve_s', stages: VAULT },
+  { id: 'valve_e', name: 'Вентиль теплообменника', x: 105.95, z: 31.6, r: 1.5, hold: 2.5, stand: [105.95, 31.6], face: [107, 31.6], hand: [106.5, 1.2, 31.6], work: 'wheel', gone: 'valve_e', stages: VAULT },
+  { id: 'reactor_term', name: 'Пульт реактора', x: 87, z: 19.6, r: 1.8, hold: 5, stand: [87, 19.6], face: [87, 18.5], hand: [87, 1.06, 18.95], work: 'type', skill: ['Наука', 40], stages: [S.path] },
+  { id: 'cargo3', name: 'Грузовой подъёмник на уровень 1', x: 104.9, z: 42.2, r: 1.8, hold: 0.8, stand: [104.9, 42.2], face: [106, 42.2], hand: [105.5, 1.28, 42.2], work: 'button', needs: 'cargo', to: [-13.5, 17.4], stages: VAULT },
+  { id: 'cargo1', name: 'Грузовой подъёмник к реактору', x: -12.65, z: 20.9, r: 1.7, hold: 0.8, stand: [-12.65, 20.9], face: [-11.6, 20.9], hand: [-12.08, 1.28, 20.9], work: 'button', needs: 'cargo', to: [104, 39.2], stages: VAULT },
+  // уровень 1: пост охраны заперт изнутри — попасть сюда можно только снизу, грузовым подъёмником; открыл засов — вышел в атриум
+  { id: 'post_door', name: 'Засов двери поста', x: -10.75, z: 12.05, r: 1.6, hold: 1.2, stand: [-10.75, 12.05], face: [-10.75, 11.2], hand: [-10.75, 1.25, 11.62], work: 'lever', gone: 'post_open', stages: VAULT },
+  { id: 'office_term', name: 'Терминал смотрителя', x: 10, z: 16.25, r: 1.6, hold: 3, stand: [10, 16.25], face: [10, 17.3], hand: [10, 0.92, 16.9], work: 'type', skill: ['Наука', 25], hack: true, stages: [S.code] },
+  { id: 'office_safe', name: 'Сейф смотрителя', x: 16.8, z: 17.5, r: 1.6, hold: 3, stand: [16.8, 17.5], face: [16.8, 18.6], hand: [16.8, 0.72, 18.04], work: 'safe', skill: ['Взлом', 25], pick: true,
     fallback: { hold: 10, label: 'Выломать дверцу ломом — громко', alarm: true }, stages: [S.code] },
   { id: 'hvat', name: 'Офицер Хват', x: 0, z: -3.5, r: 3.2, hold: 0, npc: 'hvat', stages: [S.hvat] },
-  { id: 'door_term', name: 'Терминал гермодвери', x: -16.9, z: -2, r: 1.6, hold: 1.5, needs: 'code', stages: [S.door] },
-  { id: 'turret_term', name: 'Терминал турелей', x: 16.9, z: -6, r: 1.6, hold: 3, skill: ['Наука', 30], hack: true, stages: [S.hvat, S.door, S.exit] },
-  { id: 'lever', name: 'Рычаг гермодвери', x: 4.6, z: -9.1, r: 1.5, hold: 0, lever: true, needs: 'unlocked', stages: [S.door] },
+  { id: 'door_term', name: 'Терминал гермодвери', x: -16.75, z: -2, r: 1.6, hold: 1.5, stand: [-16.75, -2], face: [-17.6, -2], hand: [-17.25, 1.06, -2], work: 'type', needs: 'code', stages: [S.door] },
+  { id: 'turret_term', name: 'Терминал турелей', x: 16.75, z: -6, r: 1.6, hold: 3, stand: [16.75, -6], face: [17.6, -6], hand: [17.25, 1.06, -6], work: 'type', skill: ['Наука', 30], hack: true, stages: [S.hvat, S.door, S.exit] },
+  { id: 'lever', name: 'Рычаг гермодвери', x: 4.6, z: -8.95, r: 1.5, hold: 0, stand: [4.6, -8.95], face: [4.6, -9.8], hand: [4.6, 1.3, -9.5], work: 'lever', lever: true, needs: 'unlocked', stages: [S.door] },
   // глава 2 — поверхность (chapter2.ts)
   ...INTERACT2,
   // места пустоши: жители, карманы, лавки, клетки на Колесе, колодец (places.ts)
@@ -115,9 +119,9 @@ export const ROOM_PIPS = ROOM_LOCKERS.map(l => ({ id: l.id.replace('room_', 'pip
 /** Что лежит в своей комнате: «одолженный» у охраны пистолет, патроны, стимулятор */
 export const ROOM_KIT = { pistol10: 1, ammo10: 24, stim: 1 };
 /** NPC (не враги): где стоят и при каких условиях видны */
-export interface NpcLook { sex?: 'm' | 'f'; skin?: number; hair?: string; hairColor?: string; beard?: boolean; suit?: string; trim?: string; height?: number; build?: number; dirt?: number; mood?: 'calm' | 'smile' | 'stern' | 'worried' }
+export interface NpcLook { sex?: 'm' | 'f'; skin?: number; hair?: string; hairColor?: string; beard?: boolean; suit?: string; trim?: string; height?: number; build?: number; dirt?: number; mood?: 'calm' | 'smile' | 'stern' | 'worried'; /** нет — лицо выбирается по id */ face?: FaceShape; mark?: Mark }
 /** NPC (не враги): где стоят; stages — на каких стадиях видны (нет — всегда, по правилам Npcs.tsx); look — внешность на клиенте */
-export interface Npc { id: string; name: string; x: number; z: number; yaw: number; stages?: number[]; look?: NpcLook; idle?: string
+export interface Npc { id: string; name: string; x: number; z: number; yaw: number; stages?: number[]; look?: NpcLook; idle?: string; /** сидит: высота сиденья, м */ sit?: number
   /** Места пустоши: town — житель поселения; show — виден только с флагом; gone — исчезает с флагом */
   town?: Town; show?: string; gone?: string; /** ходит в силовой броне */ power?: SuitKind }
 export const NPCS: Npc[] = [
@@ -173,11 +177,13 @@ export const CHECKPOINT: [number, number][][] = [
 ];
 
 // ——— диалог с Хватом (вместо Ink — граф в данных; формат совместим с переносом в Ink позже) ———
-export interface DlgOption { text: string; check?: { skill: string; req: number }; ok: string; fail?: string; /** реплика доступна только с флагом миссии */ needFlag?: string
+export interface DlgOption { text: string; check?: { skill: string; req: number }; ok: string; fail?: string; /** реплика видна, только когда есть флаг миссии или легенд (список — хватит любого) */ needFlag?: string | string[]; /** …и пока нет ни одного из этих */ hideFlag?: string | string[]
   /** заплатить крышками (у говорящего): не хватает — переход в fail */
   pay?: number }
 /** end — исход разговора: глава 1 — surrender/fight/duel/lisa/nolisa; глава 2 — ключи в Mission.endDialog (gate, sheriff_job, …) */
-export interface DlgNode { who: string; text: string; options?: DlgOption[]; end?: string }
+export interface DlgNode { who: string; text: string; options?: DlgOption[]; end?: string; /** услышали это — отряд теперь знает: ставится флаг, и у других жителей открываются вопросы */ mark?: string }
+/** Видна ли реплика: никто не спрашивает о том, чего отряд ещё не узнал */
+export const optionOpen = (o: DlgOption, has: (flag: string) => boolean): boolean => (!o.needFlag || [o.needFlag].flat().some(has)) && !(o.hideFlag && [o.hideFlag].flat().some(has));
 export const HVAT_DIALOG: Record<string, DlgNode> = {
   start: { who: 'Офицер Хват', text: 'Стоять! Смотритель сказал: вы заражены внешним влиянием. Руки за голову — медленно. Без глупостей, я вас с пелёнок знаю.',
     options: [

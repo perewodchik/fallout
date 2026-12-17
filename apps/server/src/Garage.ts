@@ -1,6 +1,6 @@
 // Машины на сервере: посадка и места, езда (физика — shared/vehicles.ts), удары, наезды, прочность, пожар и взрыв, ремонт.
 // Водитель предсказывает свою машину сам; остальные видят её по снимкам. См. docs/systems/vehicles.md
-import { CARS, CAR_BACK, CAR_ENTER, CAR_FIX, CAR_FUSE, CH1_LAST, ES, IDLE_CAR, INPUT_DT, NPCS, PARKING, PS, SERVER_HZ, WORLD, blastDamage, carBlobs, carLocal, carObstacles, carSpeed, carState, carStep, crashDamage,
+import { garageShut, CARS, CAR_BACK, CAR_ENTER, CAR_FIX, CAR_FUSE, CH1_LAST, ES, IDLE_CAR, INPUT_DT, NPCS, PARKING, PS, SERVER_HZ, WORLD, blastDamage, carBlobs, carLocal, carObstacles, carSpeed, carState, carStep, crashDamage,
   levelAt, terrainAt, pushFromCar, pushOut, ramDamage, seatPos, type Blob, type CarDef, type CarInput, type CarState, type CarType, type SnapCar } from '@db/shared';
 import type { Player, WorldRoom } from './WorldRoom.ts';
 
@@ -25,7 +25,7 @@ export class Garage {
   toggle(p: Player) {
     if (this.of(p.id)) { this.leave(p.id); return; }
     if (!this.on || p.state !== PS.Ok || p.carrying || p.carriedBy || p.use || p.ride) return;
-    const near = this.cars.filter(c => !c.gone && !c.fuse && this.gap(c, p.s.x, p.s.z) < CAR_ENTER && c.seats.includes('')).sort((a, b) => this.gap(a, p.s.x, p.s.z) - this.gap(b, p.s.x, p.s.z))[0];
+    const near = this.cars.filter(c => !c.gone && !c.fuse && this.gap(c, p.s.x, p.s.z) < CAR_ENTER && c.seats.includes('') && !garageShut(c.s, p.s)).sort((a, b) => this.gap(a, p.s.x, p.s.z) - this.gap(b, p.s.x, p.s.z))[0];
     if (!near) return;
     if (this.room.power.of(p.id)) { this.room.fx.push({ k: 'deny', id: p.id, text: 'В силовой броне в машину не влезть. J — выйти из брони' }); return; }
     if (Math.abs(carSpeed(near.s)) > 4) { this.room.fx.push({ k: 'deny', id: p.id, text: 'Сначала пусть остановится' }); return; }
@@ -62,7 +62,7 @@ export class Garage {
   }
   hurt(c: Car, dmg: number) { if (c.gone || c.fuse || dmg <= 0) return; c.hp = Math.max(0, c.hp - dmg); if (c.hp <= 0) { c.fuse = CAR_FUSE; this.room.fx.push({ k: 'car', id: c.id, by: '', what: 'fire' }); } }
   boom(c: Car) {
-    const { x, z, y } = c.s, ids = c.seats.filter(Boolean), by = c.driver; this.room.fx.push({ k: 'boom', x, y: y + 0.6, z, by, hits: 0 });
+    const { x, z, y } = c.s, ids = c.seats.filter(Boolean), by = c.driver; this.room.fx.push({ k: 'boom', x, y: y + 0.6, z, by, hits: 0 }); this.room.barrels.near(x, z, by);
     for (const id of ids) { this.leave(id, true); const p = this.room.players.get(id); if (p) this.room.hurt(p, 90, -1); }
     c.gone = CAR_BACK; c.fuse = 0; c.input = IDLE_CAR; const killer = this.room.players.get(by);
     for (const e of this.room.enemies) { const d = blastDamage(Math.hypot(e.x - x, e.z - z) * 0.7, 60) * 1.6; if (d > 0 && e.state !== ES.Dead && !e.ally && killer) this.room.damageEnemy(killer, e, d, 'торс', false); }

@@ -14,15 +14,17 @@ import { L04_INTERACT } from './legends/letters.ts';
 import { L06_INTERACT } from './legends/growth.ts';
 import { MEDNOGORSK_PLACES, MEDNOGORSK_INTERACT } from './legends/mednogorsk.ts';
 import { VALLEY_LEGENDS_NPCS, HOMES_INTERACT, HOMES_DIALOGS } from './legends/homes.ts';
+import { POST, POST_HUTS } from './legends/post3.ts';
 import { ELEVATOR_PATH, UNION_PLACES, UNION_HUTS, UNION_PROPS, UNION_DWELLERS, UNION_INTERACT, UNION_CONTAINERS, UNION_GUARDS, UNION_DIALOGS } from './legends/union.ts';
 import { SPOTS, SPOT_PATHS, SPOT_HUTS, SPOT_BOXES, SPOT_CONTAINERS, SPOT_WILD } from './legends/spots.ts';
+import { TREE_BOXES, TREE_INTERACT, TREE_MITRICH } from './legends/bottletree.ts';
 import { VOLNA_HUTS, VOLNA_BOXES, VOLNA_INTERACT, VOLNA_CONTAINERS, VOLNA_WILD, VOLNA_DWELLERS, VOLNA_DIALOGS } from './legends/volna.ts';
 import { TOWN_BOXES, TOWN_FOLK, TOWN_DIALOGS } from './legends/townlife.ts';
 import { ZAVTRA_INTERACT } from './legends/zavtra.ts';
 import { PLATEAU_INTERACT } from './legends/plateau.ts';
 import { HALL_DIALOGS, HALL_DWELLERS, HALL_INTERACT } from './legends/halls.ts';
 import { VAULT_BOXES, VAULT_INTERACT } from './vaults/vaultsData.ts';
-import { FORT, FORT_HUTS, FORT_PROPS, FORT_DWELLERS, FORT_INTERACT, FORT_CONTAINERS, FORT_GUARDS, PATROL_FOES, FORT_DIALOGS } from './legends/arsenal.ts';
+import { FORT, FORT_HUTS, FORT_PROPS, FORT_DWELLERS, FORT_INTERACT, FORT_CONTAINERS, FORT_GUARDS, FORT_GUNNERS, FORT_REGION, PATROL_FOES, FORT_DIALOGS } from './legends/arsenal.ts';
 import { V156_DWELLERS, V156_INTERACT, V156_DIALOGS, V156_MITRICH } from './vaults/v156.ts';
 import { V189_DWELLERS, V189_INTERACT, V189_DIALOGS } from './vaults/v189.ts';
 import { V163_DWELLERS, V163_INTERACT, V163_DIALOGS } from './vaults/v163.ts';
@@ -32,7 +34,7 @@ import type { Interactable, Npc, NpcLook, DlgNode } from './mission.ts';
 import type { Container } from './items.ts';
 
 /** Поселения, где действует закон: кража на глазах — розыск, штраф платят старосте */
-export type Town = 'klyuch' | 'gora' | 'hutor' | 'izdelie' | 'v156' | 'arsenal' | 'v189';
+export type Town = 'klyuch' | 'gora' | 'hutor' | 'izdelie' | 'v156' | 'arsenal' | 'v189' | 'elevator';
 export const TOWNS: Record<Town, { name: string; elder: string; fine: number }> = {
   klyuch: { name: 'Сухой Ключ', elder: 'agafya', fine: 100 },
   gora: { name: 'Гора Мусора', elder: 'gaika', fine: 150 },
@@ -41,6 +43,7 @@ export const TOWNS: Record<Town, { name: string; elder: string; fine: number }> 
   v156: { name: 'Убежище 156', elder: 'v156_vershinin', fine: 120 },
   arsenal: { name: 'Форт «Арсенал-9»', elder: 'voron', fine: 150 },
   v189: { name: 'Убежище 189', elder: 'v189_sema', fine: 100 },
+  elevator: { name: 'Пост № 3', elder: 'u_duty', fine: 0 },                  // штрафа нет: дежурный в караульной (union.ts)
 };
 /** Флаг розыска в поселении (общий для отряда: «синих» запоминают всех вместе) */
 export const wantedFlag = (t: Town) => `wanted_${t}`;
@@ -57,7 +60,7 @@ export const PLACES: WastePlace[] = [
   { id: 'hmyr', name: 'Застава Хмыря', sub: 'шлагбаум. Проезд — по договорённости', x: 1060, z: 46, r: 18 },
   { id: 'hutor', name: 'Хутор Пасечника', sub: 'мёд, пчёлы и ружьё', x: 1290, z: 600, r: 22, town: 'hutor' },
   { id: 'izdelie', name: 'Посёлок «Изделие»', sub: 'воронка вокруг «Изделия № 7» и Сторожа Тишины', x: IZDELIE.cx, z: IZDELIE.cz, r: IZDELIE.r, town: 'izdelie' },
-  { id: 'arsenal', name: 'Форт «Арсенал-9»', sub: 'Орден Стального Купола', x: FORT.x, z: FORT.z, r: 74, town: 'arsenal' },
+  { id: 'arsenal', name: 'Форт «Арсенал-9»', sub: 'Орден Стального Купола', x: FORT.x, z: FORT.z, r: 84, town: 'arsenal' },
   ...MEDNOGORSK_PLACES,
   ...UNION_PLACES,
   ...SPOTS.map(({ id, name, sub, x, z, r }) => ({ id, name, sub, x, z, r })),
@@ -134,6 +137,7 @@ export const HUTS: Hut[] = [
   ...SPOT_HUTS,
   ...VOLNA_HUTS,
   ...FORT_HUTS.map(h => ({ ...h, town: 'arsenal' as Town })),
+  ...POST_HUTS.map(h => ({ ...h, town: 'elevator' as Town })),
 ];
 
 /** Стена из чередующихся машин и покрышек от (ax,az) до (bx,bz), вдоль оси; gaps — проёмы [от, до] по этой оси */
@@ -231,7 +235,7 @@ export const PLACE_BOXES: Box[] = [
   ...UNION_PROPS.filter(b => !(b.kind === 'shack' && b.x === 655.5 && b.z === 326.5)),
   ...VAULT_BOXES,
   ...SPOT_BOXES,
-  ...VOLNA_BOXES,
+  ...VOLNA_BOXES, ...TREE_BOXES,
   ...TOWN_BOXES,
 ];
 
@@ -244,6 +248,8 @@ export const PLACE_REGIONS: { id: string; x0: number; x1: number; z0: number; z1
   { id: 'wheel', x0: WHEEL.x0, x1: WHEEL.x1, z0: WHEEL.z0, z1: WHEEL.z1, door: [WHEEL.x1, 0], out: [1, 0], open: true },
   { id: 'gora', x0: GORA.x0, x1: GORA.x1, z0: GORA.z0, z1: GORA.z1, door: [GORA.x0, 60], out: [-1, 0], open: true },
   { id: 'izdelie', x0: IZDELIE.x0, x1: IZDELIE.x1, z0: IZDELIE.z0, z1: IZDELIE.z1, door: [IZDELIE.cx, IZDELIE.z1], out: [0, 1], open: true },
+  FORT_REGION,
+  { id: 'post3', x0: POST.x0, x1: POST.x1, z0: POST.z0, z1: POST.z1, door: [POST.gate.x, POST.gate.z], out: [-1, 0], open: true },
 ];
 
 // ——— жители ———
@@ -251,7 +257,7 @@ const SURF_ST = [S.light, S.raiders, S.ford, S.gate, S.ask, S.hub];
 const L = (sex: 'm' | 'f', skin: number, hair: string, hairColor: string, suit: string, trim: string, o: NpcLook = {}): NpcLook => ({ sex, skin, hair, hairColor, suit, trim, beard: false, height: 1, build: 0.5, dirt: 0.55, ...o });
 /** Житель места: разговор (talk — ключ диалога), торговля (shop, at — где стоит покупатель), карманы (pockets) */
 export interface Dweller { id: string; name: string; x: number; z: number; yaw: number; town?: Town; look: NpcLook
-  talk?: boolean; shop?: string; at?: [number, number]; pockets?: Record<string, number>; show?: string; gone?: string }
+  talk?: boolean; shop?: string; at?: [number, number]; pockets?: Record<string, number>; /** сколько места за спиной, м: у стены меньше метра */ back?: number; show?: string; gone?: string }
 export const DWELLERS: Dweller[] = [
   // Сухой Ключ
   { id: 'agafya', name: 'Староста Агафья', x: 336.5, z: 565.4, yaw: Math.PI, town: 'klyuch', talk: true, pockets: { barn_key: 1, caps: 12 },
@@ -301,7 +307,7 @@ export const DWELLERS: Dweller[] = [
   ...HALL_DWELLERS,
 ];
 /** Дети и пленники: карманов нет */
-const behind = (d: Dweller, k = 1.0): [number, number] => [d.x - Math.sin(d.yaw) * k, d.z - Math.cos(d.yaw) * k];
+const behind = (d: Dweller, k = d.back ?? 1): [number, number] => [d.x - Math.sin(d.yaw) * k, d.z - Math.cos(d.yaw) * k];
 const front = (d: Dweller, k = 1.2): [number, number] => [d.x + Math.sin(d.yaw) * k, d.z + Math.cos(d.yaw) * k];
 
 export const PLACE_NPCS: Npc[] = DWELLERS.map(d => ({ id: d.id, name: d.name, x: d.x, z: d.z, yaw: d.yaw, stages: SURF_ST, look: d.look, town: d.town, show: d.show, gone: d.gone }));
@@ -312,7 +318,7 @@ export const PLACE_INTERACT: PlaceUse[] = [
     const out: PlaceUse[] = [];
     if (d.talk) out.push({ id: `talk_${d.id}`, name: d.name, x: d.x, z: d.z, r: 2.2, hold: 0, npc: d.id, stages: SURF_ST, needs: d.show, gone: d.gone, place: true, town: d.town });
     if (d.shop) { const [x, z] = d.at ?? front(d); out.push({ id: `shop_${d.shop}`, name: d.name, x, z, r: 1.8, hold: 0, shop: d.shop, stages: SURF_ST, needs: d.show, place: true, town: d.town }); }
-    if (d.pockets) { const [x, z] = behind(d); out.push({ id: `pocket_${d.id}`, name: `Обчистить карманы: ${d.name}`, x, z, r: 0.9, hold: 2.5, stages: SURF_ST, needs: d.show, place: true, town: d.town }); }
+    if (d.pockets) { const [x, z] = behind(d); out.push({ id: `pocket_${d.id}`, name: `Обчистить карманы: ${d.name}`, x, z, r: 1.15, hold: 2.5, stages: SURF_ST, needs: d.show, place: true, town: d.town }); }
     return out;
   }),
   // клетки на Колесе: Взлом 25 — тихо; без навыка — сбить замок (громко: гарнизон поднимается)
@@ -338,7 +344,7 @@ export const PLACE_INTERACT: PlaceUse[] = [
   ...HOMES_INTERACT,
   ...UNION_INTERACT,
   ...FORT_INTERACT,
-  ...VOLNA_INTERACT,
+  ...VOLNA_INTERACT, ...TREE_INTERACT,
   ...ZAVTRA_INTERACT,
   ...PLATEAU_INTERACT,
   ...HALL_INTERACT,
@@ -403,7 +409,7 @@ export const PLACE_WILD: { id: string; type: string; at: [number, number][]; res
   { id: 'hutor_guard', type: 'militia', at: [[1282, 590]], respawn: 600, town: 'hutor' },
   IZDELIE_GUARDS,
   UNION_GUARDS,
-  FORT_GUARDS, PATROL_FOES,
+  FORT_GUARDS, FORT_GUNNERS, PATROL_FOES,
   { id: 'wheel_gate', type: 'raider_smg', at: [[354, -5], [354, 5]], respawn: 900 },
   { id: 'wheel_in', type: 'raider', at: [[338, 9], [326, -8]], respawn: 900 },
   { id: 'wheel_shot', type: 'raider_shot', at: [[320, 6], [332, -12]], respawn: 900 },
@@ -440,13 +446,18 @@ export const PLACE_DIALOGS: Record<string, Record<string, DlgNode>> = {
   ...TOWN_DIALOGS,
   agafya: {
     start: { who: 'Староста Агафья', text: 'Путники? Да ещё в синем. Воду пейте, кур не трогайте — кур у нас нет, но всё равно не трогайте. Чего надо?', options: [
-      { text: 'Что это за место?', ok: 'about' },
-      { text: 'Говорят, у вас беда.', ok: 'senka' },
+      { text: 'Что это за место?', ok: 'about', hideFlag: 'kl_water' },
+      { text: 'Как вам вода?', ok: 'wet', needFlag: 'kl_water' },
+      { text: 'Говорят, у вас беда.', ok: 'senka', hideFlag: ['freed_senka', 'senka_paid'] },
       { text: 'Ничего. Хорошего дня.', ok: 'bye' },
     ] },
     about: { who: 'Староста Агафья', text: 'Сухой Ключ. Колодец без воды да три грядки. Живём тихо, пока рейдеры с Колеса не придут за «налогом». Лука торгует, Митрич болтает, я за всех отвечаю.', options: [
       { text: 'А что за Колесо?', ok: 'wheel' },
       { text: 'Понятно.', ok: 'bye' },
+    ] },
+    wet: { who: 'Староста Агафья', text: 'Я тридцать лет носила воду из чужих луж. А вы постучали по бутылкам. Не знаю, смеяться или плакать. Пейте сколько влезет, вам тут всегда нальют.', options: [
+      { text: 'А что за Колесо?', ok: 'wheel' },
+      { text: 'Спасибо.', ok: 'bye' },
     ] },
     wheel: { who: 'Староста Агафья', text: 'Логово к северу отсюда, по тропе: стена из машин и покрышек. Главный там — Король Покрышек, сидит на троне из шин, ключ от сундука на шее носит. Голова Гайка с Горы Мусора за его голову крышки обещала.', options: [
       { text: 'Учтём.', ok: 'bye' },
@@ -462,6 +473,7 @@ export const PLACE_DIALOGS: Record<string, Record<string, DlgNode>> = {
   },
   mitrich: {
     start: { who: 'Дед Митрич', text: 'А, синенькие! Знаете, почему колодец зовут Сухим Ключом? Воды в нём нет с позапрошлой войны. А мы всё равно черпаем. Из принципа.', options: [
+      { text: 'Что это за дерево в бутылках?', ok: 'tree', hideFlag: 'kl_water' },
       { text: 'Что слышно в округе?', ok: 'rumors' },
       { text: 'Бывай, дед.', ok: 'bye' },
     ] },
@@ -474,7 +486,7 @@ export const PLACE_DIALOGS: Record<string, Record<string, DlgNode>> = {
       { text: 'Учтём.', ok: 'bye' },
     ] },
     bye: { who: 'Дед Митрич', text: 'Заходите. Я тут всегда. Мне идти некуда.', end: 'bye' },
-    ...V156_MITRICH,
+    ...V156_MITRICH, ...TREE_MITRICH,
   },
   senka: {
     start: { who: 'Сенька', text: 'Спасибо, что вытащили! Король там орал про какую-то «налоговую реформу». Бабушка вам что-то приготовила, зайдите к ней.', end: 'bye' },
@@ -482,7 +494,7 @@ export const PLACE_DIALOGS: Record<string, Record<string, DlgNode>> = {
   gaika: {
     start: { who: 'Голова Гайка', text: 'Добро пожаловать на Гору Мусора, единственный город, который сам себя собрал. Правило одно: чужое не трогать. Остальное обсудим.', options: [
       { text: 'Что у вас есть?', ok: 'about' },
-      { text: 'Кто такой Король Покрышек?', ok: 'king' },
+      { text: 'Кто такой Король Покрышек?', ok: 'king', hideFlag: ['kingDead', 'king_paid'] },
       { text: 'Пока.', ok: 'bye' },
     ] },
     about: { who: 'Голова Гайка', text: 'Винтик продаёт и чинит стволы, Клёпа — хлам, Бинт штопает, у Люси в «Шестерёнке» наливают. Тронете чужое — ополчение дважды не спрашивает.', options: [{ text: 'Понял.', ok: 'bye' }] },

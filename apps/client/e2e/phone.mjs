@@ -7,7 +7,7 @@ const shots = process.argv.includes('--shots') ? process.argv[process.argv.index
 const errors = [], ok = (v, t) => { console.log(v ? 'да ' : 'НЕТ', t); if (!v) errors.push(t); };
 const browser = await chromium.launch({ channel: process.env.CHANNEL || undefined, args: process.env.GPU ? [process.platform === 'darwin' ? '--use-angle=metal' : '--use-angle=d3d11', '--ignore-gpu-blocklist'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } }); page.on('pageerror', e => errors.push('ПК: ' + e.message));
-await page.addInitScript(x => localStorage.setItem('db.hero.v1', x), JSON.stringify({ name: 'Вася', look: { sex: 'm', hair: 'Hair_SimpleParted', hairColor: '#3b2416', trim: '#e8b83a', num: '67' }, profile: { stats: { СИЛ: 4, ВОС: 5, ВЫН: 5, ИНТ: 7, ХАР: 8, ЛОВ: 5, УДЧ: 6 }, tags: ['Красноречие', 'Взлом', 'Медицина'], bg: 1 } }));
+await page.addInitScript(x => localStorage.setItem('db.hero.v1', x), JSON.stringify({ made: true, name: 'Вася', look: { sex: 'm', hair: 'Hair_SimpleParted', hairColor: '#3b2416', trim: '#e8b83a', num: '67' }, profile: { stats: { СИЛ: 4, ВОС: 5, ВЫН: 5, ИНТ: 7, ХАР: 8, ЛОВ: 5, УДЧ: 6 }, tags: ['Красноречие', 'Взлом', 'Медицина'], bg: 1 } }));
 const phone = async key => { const c = await browser.newContext({ viewport: { width: 375, height: 812 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }), p = await c.newPage(); p.on('pageerror', e => errors.push('телефон: ' + e.message)); await p.goto(`${BASE}#pip=${key}`); return p; };
 const shot = (p, n) => shots && p.screenshot({ path: `${shots}/${n}.png` });
 const dbg = m => page.evaluate(m => window.__net.room.send('dbg', m), m), both = (f, p) => Promise.all([page, p].map(x => x.waitForFunction(f, null, { timeout: 6000 }).then(() => true, () => false))).then(r => r.every(Boolean));
@@ -15,8 +15,8 @@ try {
   await page.goto(URL); await page.click('.join .btn.primary'); await page.waitForFunction(() => window.__net?.self && window.__net.hasPip, null, { timeout: 30000 });
   const f = await phone(await page.evaluate(() => window.__net.hello.pip)); await f.waitForSelector('.phone .ptabs', { timeout: 15000 }); ok(true, 'телефон подключился по ключу');
   ok(await page.waitForFunction(() => window.__net.self.phone, null, { timeout: 4000 }).then(() => 1, () => 0), 'на ПК видно, что телефон на связи'); ok(await page.evaluate(() => window.__net.roster.size) === 1, 'телефон не занимает место в отряде');
-  const names = ['stat', 'inv', 'data', 'map', 'radio', 'squad'];
-  for (const [i, n] of names.entries()) { await f.tap(`.ptabs span:nth-child(${i + 1})`); await f.waitForTimeout(350); ok(n === 'map' ? await f.$('.pmapbox canvas') : (await f.innerText('.pview')).trim().length > 10, `вкладка ${n}`); ok(await f.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${n}: не шире экрана`); await shot(f, `phone-${n}`); }
+  const names = ['stat', 'inv', 'data'];
+  for (const [i, n] of names.entries()) { await f.tap(`.ptabs span:nth-child(${i + 1})`); await f.waitForTimeout(350); ok((await f.innerText('.pview')).trim().length > 10, `вкладка ${n}`); ok(await f.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${n}: не шире экрана`); await shot(f, `phone-${n}`); }
   await dbg({ give: { stim: 2, revolver44: 1, ammo44: 12 } }); await dbg({ hp: 0.3 }); ok(await both(() => window.__net.vitals.hp < 0.35 && window.__net.inv.items.revolver44, f), 'рана и предмет видны на обоих');
   const n0 = await page.evaluate(() => window.__net.inv.items.stim); await f.tap('.ptabs span:nth-child(1)'); await f.tap('.pman');
   ok(await both(() => window.__net.vitals.hp > 0.5, f), 'человечек применил стимулятор'); ok(await page.evaluate(() => window.__net.inv.items.stim) === n0 - 1, 'потрачен ровно один');

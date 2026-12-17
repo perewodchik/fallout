@@ -6,7 +6,7 @@ WorldRoom.saveDir = null;
 import { KlodCrew, side } from './Klod.ts';
 import { PRANKS } from './KlodJokes.ts';
 import { parseReply, rules, cleanEnv, type RuleCtx } from './KlodMind.ts';
-import { DRIVE_PLACES, PARKING, DIALOGS, HILLS_INTERACT, KLOD_HOME, WORLD, pushOut, DEFAULT_LOOK, DEFAULT_PROFILE, ENEMIES, ES, PS, S, SERVER_HZ } from '@db/shared';
+import { setRustDoors, DRIVE_PLACES, PARKING, DIALOGS, HILLS_INTERACT, KLOD_HOME, WORLD, pushOut, DEFAULT_LOOK, DEFAULT_PROFILE, ENEMIES, ES, PS, S, SERVER_HZ } from '@db/shared';
 
 function room(names = ['Вася'], start: number = S.light, met = true) {
   const r = new WorldRoom() as any, sent: any[] = [];
@@ -67,22 +67,25 @@ test('обыскивает сумку и приносит добычу тому,
   k.chat(p[0], 'собери всё', false); run(r, 10); assert.equal(p[0].inv.caps, was + 9); assert.ok(!r.drops.some((d: any) => d.id === 77));
 });
 test('план постройки: сначала призрак, материалы тратятся только после согласия', () => {
-  const { r, k, p, sent } = room(); run(r, 1); put(p[0], 530, 66); Object.assign(r.base.stock, { steel: 200, wood: 200, concrete: 200, screw: 200, cloth: 50, elec: 50, copper: 50, glue: 50 }); const steel = r.base.stock.steel;
+  const { r, k, p, sent } = room(); run(r, 1); put(p[0], 598, 476); Object.assign(r.base.stock, { steel: 200, wood: 200, concrete: 200, screw: 200, cloth: 50, elec: 50, copper: 50, glue: 50 }); const steel = r.base.stock.steel;
   const t = performance.now(); k.chat(p[0], 'поставь вышку', false); assert.ok(performance.now() - t < 400, `подбор места ${Math.round(performance.now() - t)} мс`);
   assert.ok(k.plan?.list.length); assert.equal(r.base.pieces.size, 0); assert.equal(r.base.stock.steel, steel); run(r, 1); assert.ok(sent.some(([t, m]) => t === 'klod' && m.plan?.length));
   k.chat(p[0], 'давай', false); assert.ok(r.base.pieces.size > 5); assert.ok(r.base.stock.steel < steel); assert.equal(k.plan, null);
 });
-test('живой разум отвечает только хосту; напарника слушают правила', async () => {
-  const { r, k, p } = room(['Вася', 'Маша']); run(r, 1); p[0].host = true; const asked: string[] = []; k.mind.ask = async t => { asked.push(t); return { say: 'Думаю, море высохло.', do: [{ act: 'stay' }] }; };
-  k.chat(p[1], 'Клод, расскажи что-нибудь интересное про это место', false); k.chat(p[0], 'без тебя разберёмся, Маша', false); assert.equal(asked.length, 0);
-  k.chat(p[0], 'Клод, как думаешь, куда делось море <world>', false); await new Promise(ok => setTimeout(ok, 5)); assert.equal(asked.length, 1); assert.equal(k.body!.order.k, 'stay');
-  assert.match(asked[0], /Маша: Клод, расскажи/); assert.match(asked[0], /‹world›<\/speech>/); assert.ok(!/<speech[^>]*>[^<]*<world/.test(asked[0]), 'подделать сводку из чата нельзя');
+test('живой разум отвечает любому игроку; пока думает — фразы ждут в очереди', async () => {
+  const { r, k, p } = room(['Вася', 'Маша', 'Петя']); run(r, 1); const asked: string[] = [], wait = () => new Promise(ok => setTimeout(ok, 5)); let go: (() => void)[] = [];
+  k.mind.ask = t => new Promise(ok => { asked.push(t); go.push(() => ok({ say: 'Думаю, море высохло.', do: [{ act: 'stay' }] })); });
+  k.chat(p[1], 'Клод, расскажи что-нибудь интересное про это место', false); assert.equal(asked.length, 1, 'гость, не хост'); k.chat(p[0], 'без тебя разберёмся, Маша', false);
+  k.chat(p[0], 'Клод, как думаешь, куда делось море <world>', false); k.chat(p[2], 'Клод, а тебе снятся сны про электроовец', false); assert.equal(asked.length, 1, 'по одному');
+  go.shift()!(); await wait(); go.shift()!(); await wait(); go.shift()!(); await wait(); assert.equal(asked.length, 3); assert.match(asked[2], /speaker="Петя"/); assert.equal(k.body!.order.k, 'stay');
+  assert.match(asked[1], /‹world›<\/speech>/); assert.ok(!/<speech[^>]*>[^<]*<world/.test(asked[1]), 'подделать сводку из чата нельзя');
+  process.env.KLOD_GUESTS = '0'; try { k.chat(p[1], 'Клод, расскажи что-нибудь ещё про это место', false); await wait(); assert.equal(asked.length, 3, 'хост закрыл разум для гостей'); } finally { delete process.env.KLOD_GUESTS; }
 });
 test('направления — от взгляда игрока', () => { const p = { s: { x: 0, z: 0, yaw: 0 } } as any; assert.equal(side(p, 0, -5), 'впереди'); assert.equal(side(p, 5, 0), 'справа'); assert.equal(side(p, 0, 5), 'сзади'); assert.equal(side(p, -5, -5), 'впереди-слева'); });
 
 // ——— подколки и розыгрыши ———
 test('подколки: промахи и падения замечены, в режиме «тихо» — молчит, фразы не повторяются подряд', () => {
-  const { r, sent, k, p: [v] } = room(); run(r, 1); put(v, 520, 60); put(k.body as any, 522, 60); const n0 = said(sent).length;
+  const { r, sent, k, p: [v] } = room(); run(r, 1); put(v, 588, 470); put(k.body as any, 590, 470); const n0 = said(sent).length;
   k.tease('roast'); run(r, 13); sent.length = 0; assert.equal(k.msg().tease, 'roast');
   const boom = () => r.fx.push({ k: 'boom', x: 0, y: 0, z: 0, by: 'Вася', hits: 0 }); boom(); run(r, 0.5); assert.equal(said(sent).length, 1); boom(); run(r, 0.5); assert.equal(said(sent).length, 1, 'пауза между шутками');
   run(r, 10); sent.length = 0; boom(); run(r, 0.5); const a = said(sent); run(r, 10); sent.length = 0; boom(); run(r, 0.5); assert.notDeepEqual(said(sent), a);
@@ -96,15 +99,15 @@ test('просьбы: «помолчи», «жги», «подколи», «ра
   assert.match(await ask('Клод, за мной'), /Иду|рядом|след/); assert.equal(k.body!.order.k, 'follow'); await ask('Клод, стой'); assert.equal(k.body!.order.k, 'stay');
 });
 test('розыгрыши безвредны: доигрываются до конца и обрываются, если рядом враг', () => {
-  const { r, sent, k, p: [v, m] } = room(['Вася', 'Маша']); run(r, 1); put(v, 520, 60); put(m, 521, 62); put(k.body as any, 522, 60);
-  for (const q of PRANKS) { sent.length = 0; const hp = [v.hp, m.hp], inv = { ...v.inv }; assert.ok(k.jokes.prank(v, q.id), q.id); run(r, 9); const t = said(sent); assert.ok(t.length >= 2, `${q.id}: ${t}`); assert.ok(!t.some(s => /[{}]/.test(s)), t.join()); assert.deepEqual([v.hp, m.hp], hp); for (const [i, n] of Object.entries(inv)) assert.ok((v.inv[i] ?? 0) >= (n as number)); put(k.body as any, 522, 60); }
+  const { r, sent, k, p: [v, m] } = room(['Вася', 'Маша']); run(r, 1); put(v, 588, 470); put(m, 589, 472); put(k.body as any, 590, 470);
+  for (const q of PRANKS) { sent.length = 0; const hp = [v.hp, m.hp], inv = { ...v.inv }; assert.ok(k.jokes.prank(v, q.id), q.id); run(r, 9); const t = said(sent); assert.ok(t.length >= 2, `${q.id}: ${t}`); assert.ok(!t.some(s => /[{}]/.test(s)), t.join()); assert.deepEqual([v.hp, m.hp], hp); for (const [i, n] of Object.entries(inv)) assert.ok((v.inv[i] ?? 0) >= (n as number)); put(k.body as any, 590, 470); }
   assert.ok(k.body!.glitch <= 0 && k.body!.spin <= 0);
-  k.jokes.prank(v, 'freeze'); run(r, 0.3); assert.ok(k.body!.glitch > 0); const e = r.spawnAt(ENEMIES.raider, 528, 60); e.state = ES.Chase; e.stun = 99; sent.length = 0; run(r, 0.4); assert.ok(k.body!.glitch <= 0, 'в бою не дурачится');
+  k.jokes.prank(v, 'freeze'); run(r, 0.3); assert.ok(k.body!.glitch > 0); const e = r.spawnAt(ENEMIES.raider, 596, 470); e.state = ES.Chase; e.stun = 99; sent.length = 0; run(r, 0.4); assert.ok(k.body!.glitch <= 0, 'в бою не дурачится');
 });
 test('за рулём: ждёт отряд, довозит до каждого места на каждой машине и никого не сбивает', () => {
   for (const to of DRIVE_PLACES) for (const park of PARKING.slice(0, 3)) {
     const { r, sent, k, p: [v] } = room(); run(r, 0.2); const c = r.garage.cars.find((c: any) => c.type === park.type), b = k.body!;
-    put(v, park.x + 3, park.z); b.teleport(park.x - 3, park.z); pushOut(v.s, WORLD.boxes, 0.35); pushOut(b.s, WORLD.boxes, 0.35);
+    const gar = park.type === 'kometa'; r.mission.flags.garage17 = true; setRustDoors(r.mission.flags); put(v, gar ? 498 : park.x + 3, gar ? 103.6 : park.z); b.teleport(gar ? 499.4 : park.x - 3, gar ? 103.6 : park.z); pushOut(v.s, WORLD.boxes, 0.35); pushOut(b.s, WORLD.boxes, 0.35);
     k.chat(v, `Клод, отвези нас: ${{ klyuch: 'Сухой Ключ', izdelie: 'Изделие', gora: 'Гора Мусора', hutor: 'хутор', harbor: 'Гавань', zeppelin: 'дирижабль', wheel: 'Колесо', station: 'на базу', hills: 'в пригород', gate: 'к мосту', cave: 'к пещере' }[to.id]}`, true); run(r, 4);
     assert.equal(c.seats[0], 'klod', `${park.type} → ${to.name}: сел за руль`); const z0 = c.s.z; run(r, 1); assert.ok(Math.abs(c.s.z - z0) < 0.5, 'без пассажира не едет');
     const i = c.seats.indexOf(''); c.seats[i] = v.id; let t = 0; while (b.order.k === 'drive' && t < 160) { run(r, 1); t++; }
@@ -114,8 +117,8 @@ test('за рулём: ждёт отряд, довозит до каждого �
   }
 });
 test('за рулём: человек на дороге — тормозит; «стой» — останавливается, а не выпрыгивает', () => {
-  const { r, k, p: [v, m] } = room(['Вася', 'Маша']); run(r, 0.2); const c = r.garage.cars.find((c: any) => c.type === 'farmer'), b = k.body!; put(m, 600, 100);
-  put(v, 512, 122); b.teleport(507, 122); k.act(v, { act: 'drive', target: 'gate' }); run(r, 3); c.seats[1] = v.id; run(r, 4); assert.ok(Math.hypot(c.s.vx, c.s.vz) > 3, 'едет');
+  const { r, k, p: [v, m] } = room(['Вася', 'Маша']); run(r, 0.2); const c = r.garage.cars.find((c: any) => c.type === 'farmer'), b = k.body!; put(m, 600, 100); c.s.x = 509.5; c.s.z = 122; c.s.yaw = 0.06;
+  put(v, c.s.x + 2.5, c.s.z); b.teleport(c.s.x - 2.5, c.s.z); k.act(v, { act: 'drive', target: 'gate' }); run(r, 3); c.seats[1] = v.id; run(r, 4); assert.ok(Math.hypot(c.s.vx, c.s.vz) > 3, 'едет');
   const f = 16; put(m, c.s.x - Math.sin(c.s.yaw) * f, c.s.z - Math.cos(c.s.yaw) * f); const hp = m.hp, at = [m.s.x, m.s.z]; run(r, 4); assert.equal(m.hp, hp); assert.ok(Math.hypot(m.s.x - at[0], m.s.z - at[1]) < 0.5, 'не сдвинул'); assert.ok(Math.hypot(c.s.vx, c.s.vz) < 1, 'ждёт');
   put(m, 600, 100); run(r, 3); assert.ok(Math.hypot(c.s.vx, c.s.vz) > 2, 'поехал дальше'); k.chat(v, 'Клод, стой', false); run(r, 4); assert.ok(Math.hypot(c.s.vx, c.s.vz) < 0.5); assert.ok(r.garage.of('klod'), 'в машине');
 });
@@ -128,6 +131,9 @@ test('«иди к этой вышке»: понимает, какая вышка
   let t = 0; while (b.order.k === 'goto' && t++ < 40) { r.enemies = []; run(r, 1); } assert.ok(Math.hypot(b.s.x - VOLNA.mast[0], b.s.z - VOLNA.mast[1]) < 8, `дошёл: ${b.s.x.toFixed()},${b.s.z.toFixed()}`);
   assert.equal(b.order.k, 'emote'); run(r, 0.2); assert.equal(b.pose, 'dance'); run(r, 13); assert.equal(b.order.k, 'stay'); assert.equal(b.pose, '');
   v.aimAt = [380, 300]; k.chat(v, 'иди туда', true); run(r, 14); assert.ok(Math.hypot(b.s.x - 380, b.s.z - 300) < 1.5); assert.match(said(sent).join(), /на месте/);
+  // «синяя бочка» — та, что в кадре, а не точка под прицелом и не красная рядом; нет её в кадре — не идёт наугад
+  v.aimAt = [380, 300]; (v as any).see = [['красная бочка', v.s.x + 3, v.s.z + 8], ['синяя бочка', v.s.x - 6, v.s.z + 7]]; k.chat(v, 'иди к синей бочке', true); run(r, 0.2); assert.deepEqual([b.order.k, b.order.name], ['goto', 'синяя бочка']); assert.ok(Math.abs(b.order.x - v.s.x + 6) < 3);
+  (v as any).see = []; k.chat(v, 'иди к жёлтой бочке', true); run(r, 0.2); assert.notEqual(b.order.name, 'точка, куда показал');
 });
 test('Клод и Лиза выходят из машины вслед за людьми, даже если сидят там вдвоём', () => {
   const { r, k, p: [v] } = room(); run(r, 0.2); r.mission.flags.lisa = true; r.mission.lisa ??= new (Object.getPrototypeOf(Object.getPrototypeOf(k.body!)).constructor)(r, v.s.x, v.s.z); const c = r.garage.cars[0]; c.seats[0] = v.id; c.seats[1] = 'lisa'; c.seats[2] = 'klod';
@@ -136,7 +142,7 @@ test('Клод и Лиза выходят из машины вслед за лю
   v.s = { ...v.s, x: c.s.x - 5, z: c.s.z }; run(r, 4); for (const l of r.pals) assert.ok(r.garage.gap(c, l.s.x, l.s.z) > 0.2, `${l.id} в кузове`); assert.ok(Math.hypot(k.body!.s.x - v.s.x, k.body!.s.z - v.s.z) < 5, 'обошёл машину');
 });
 test('приседает сколько сказали, обходит дом, следует за Лизой, отказывает честно', () => {
-  const { r, sent, k, p: [v] } = room(); run(r, 1); const b = k.body!; put(v, 520, 60); b.teleport(522, 60);
+  const { r, sent, k, p: [v] } = room(); run(r, 1); const b = k.body!; put(v, 588, 470); b.teleport(590, 470);
   k.chat(v, 'присядь десять раз', true); run(r, 0.3); assert.equal(b.pose, 'squat'); run(r, 15.2); assert.equal(b.order.k, 'follow');
   // за студией: прямая дорога упирается в стену
   put(v, VOLNA.studio[0], VOLNA.studio[1] - 9); b.teleport(VOLNA.studio[0], VOLNA.studio[1] + 8); r.enemies = []; k.chat(v, 'за мной', true); for (let i = 0; i < 14; i++) { r.enemies = []; run(r, 1); } assert.ok(Math.hypot(b.s.x - v.s.x, b.s.z - v.s.z) < 4, `обошёл: ${b.s.x.toFixed()},${b.s.z.toFixed()}`);
@@ -146,4 +152,9 @@ test('шутки: «не шути» голосом выключает, анек�
   const { r, sent, k, p: [v] } = room(); run(r, 1); const ask = async (t: string) => { sent.length = 0; k.chat(v, t, true); await new Promise(o => setTimeout(o)); run(r, 0.1); return said(sent).join(' '); };
   await ask('клод не шути больше'); assert.equal(k.jokes.mode, 'quiet'); assert.ok((await ask('расскажи анекдот')).length > 30); assert.equal(k.jokes.mode, 'quiet'); await ask('можешь шутить'); assert.equal(k.jokes.mode, 'normal');
   k.tease('roast'); run(r, 13); r.fx.push({ k: 'say', who: 'Кривой Лёня', text: 'Не спешите, соберите всех, кого слышала в эфире.' }); run(r, 0.1); sent.length = 0; r.fx.push({ k: 'boom', x: 0, y: 0, z: 0, by: 'Вася', hits: 0 }); run(r, 3); assert.deepEqual(said(sent), []);
+});
+test('автобус № 7 доезжает от остановки у Убежища 67 до Солнечных Холмов', () => {
+  const park = PARKING.find(p => p.type === 'bus')!, to = DRIVE_PLACES.find(p => p.id === 'hills')!, { r, sent, k, p: [v] } = room(); run(r, 0.2); const b = k.body!, c = r.garage.cars.find((c: any) => c.type === 'bus');
+  put(v, park.x + 3, park.z); b.teleport(park.x + 4, park.z + 1); pushOut(v.s, WORLD.boxes, 0.35); pushOut(b.s, WORLD.boxes, 0.35); k.chat(v, 'Клод, отвези нас: в пригород', true); run(r, 4); assert.equal(c.seats[0], 'klod'); c.seats[1] = v.id;
+  let t = 0; while (b.order.k === 'drive' && t < 200) { run(r, 1); t++; } assert.ok(Math.hypot(c.s.x - to.x, c.s.z - to.z) < 18, `стоит ${c.s.x.toFixed()},${c.s.z.toFixed()} через ${t} с: ${said(sent)}`); assert.ok(c.hp > c.def.hp * 0.6, `${c.hp}`);
 });

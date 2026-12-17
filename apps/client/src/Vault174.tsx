@@ -4,7 +4,7 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { BENCHES174, BLOCKS174, CELLS174, CRACK174, DOORS174, NZ_DOOR, ROOMS174, V174, V174_BOXES, V174_DWELLERS, ceil174, setV174, NPCS, levelAt, type Box, type Npc } from '@db/shared';
+import { BENCHES174, BLOCKS174, CELLS174, CRACK174, DOORS174, NZ_DOOR, ROOMS174, V174, V174_BOXES, V174_DWELLERS, ceil174, setV174, setFort, NPCS, levelAt, type Box, type Npc } from '@db/shared';
 import { net } from './net';
 import { lampOf } from './lights';
 import { Build, Static, Stencil, Poster, doorway, tube, wall, type Mat, type Style } from './Vault';
@@ -166,4 +166,4 @@ export function Surface174() {
   const make = useMemo(() => (b: Build) => { const o = on(b, 1303, 41.6, 0); for (let i = 0; i < 26; i++) { const a = hash(i, 1) * 6.3, r = hash(i, 2) * 1.3, y = 0.15 + (1.3 - r) * 0.5 * hash(i, 3); if (i % 3) o.cyl((['pipe', 'rust', 'cream', 'blue'] as Mat[])[i % 4], Math.sin(a) * r, y, Math.cos(a) * r * 0.6, 0.14 + hash(i, 4) * 0.1, 0.5 + hash(i, 5) * 0.4, [hash(i, 6) * 3, hash(i, 7) * 3, 1.2]); else o.box('rust', Math.sin(a) * r, y, Math.cos(a) * r * 0.6, 0.5, 0.2, 0.4, [hash(i, 6), hash(i, 7) * 3, 0.3]); } o.box('wood', 1.9, 0.7, 0.2, 0.08, 1.4, 0.08).box('cream', 1.9, 1.3, 0.25, 0.9, 0.4, 0.04); }, []);
   return <><Static make={make} /><Stencil text="ФИЛЬТРЫ" pos={[1304.9, 1.3, 41.89]} rot={[0, 0, 0]} w={0.8} h={0.26} color="#5a2a1a" /></>;
 }
-export function Flags174() { useFrame(() => setV174(net.quest.flags)); return null; }
+export function Flags174() { useFrame(() => { setV174(net.quest.flags); setFort(!!net.quest.flags.order_in); }); return null; }

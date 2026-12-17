@@ -27,6 +27,7 @@ import {
 } from '../../../packages/shared/src/legends/homes.ts';
 import { markPanel } from './input';
 import { useUI } from './store';
+import { openData } from './Bracelet';
 import { net } from './net';
 import { houseOf } from './TownLife';
 import { meterBox, pbr } from './pbr';
@@ -822,7 +823,7 @@ export function HomesHud() {
     const sold = new Set(view?.soldDiscoveries ?? []), bought = new Set(view?.boughtRumors ?? []), caps = net.inv.items.caps ?? 0;
     const ready = (d: (typeof EVSEY_DISCOVERIES)[number]) => discoveryReady(d, (f) => net.legends.flags[f], net.legends.tapes.found.length, net.inv.items);
     const list = [...EVSEY_DISCOVERIES].sort((x, y) => rank(x) - rank(y)); function rank(d: (typeof EVSEY_DISCOVERIES)[number]) { return sold.has(d.id) ? 2 : ready(d) ? 0 : 1; }
-    const showMap = () => { openHomesPanel(null); localStorage.setItem('db.pipTab', 'map'); markPanel(); useUI.getState().set({ pip: true }); };
+    const showMap = () => { openHomesPanel(null); openData('КАРТА'); markPanel(); useUI.getState().set({ pip: true }); };
     return (
       <div className="hackwrap">
         <div className="legbox plain">

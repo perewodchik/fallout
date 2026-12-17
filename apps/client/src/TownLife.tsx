@@ -187,20 +187,10 @@ function garlands(b: Build, list: Thing[]) {
     }
   }
 }
-/** Казармам форта — узкие окна с решёткой, водостоки и номера на глухих стенах */
-function fortWalls(b: Build) {
-  for (const h of HUTS) if (h.town === 'arsenal') for (const s of ['n', 's', 'e', 'w'] as const) {
-    const X = s === 'n' || s === 's', l = X ? h.w : h.d, out = (X ? h.d : h.w) / 2 + 0.17, k = s === 'n' || s === 'w' ? -1 : 1, n = Math.max(2, Math.round(l / 3.4));
-    const bx = (m: Mat, a: number, y: number, w: number, hh: number, o: number, d: number) => b.box(m, h.x + (X ? a : k * (out + o)), y, h.z + (X ? k * (out + o) : a), X ? w : d, hh, X ? d : w);
-    for (let i = 0; i < n; i++) { const a = -l / 2 + (i + 0.5) * l / n; if (h.door === s && Math.abs(a) < 2.4) continue; bx('concrete', a, 2, 1.7, 0.95, 0, 0.1); bx(hash(h.x, i) > 0.5 ? 'amber' : 'black', a, 2, 1.45, 0.7, 0.04, 0.06); for (let q = -2; q <= 2; q++) bx('dark', a + q * 0.28, 2, 0.04, 0.72, 0.09, 0.03); bx('concrete', a, 1.48, 1.9, 0.1, 0.08, 0.24); }
-    for (const a of [-l / 2 + 0.3, l / 2 - 0.3]) bx('rust', a, h.h / 2, 0.12, h.h, 0.04, 0.12); bx('dark', 0, h.h - 0.12, l, 0.14, 0.06, 0.16); bx('yellow', 0, 0.75, l, 0.1, -0.005, 0.02);
-  }
-}
 const make = (town: string) => (b: Build) => {
   b.dusty = true;
   for (const h of BUILT) if (h.town === town) { house(b, { id: h.id, name: '', x: h.x, z: h.z, w: h.w, d: h.d, door: h.door, h: h.h, roof: STYLE[h.id][1] }, STYLE[h.id][0]); if (LIVED.has(h.id)) room(b, h); }
   for (const [k, x, z, r = 0, v = 0] of THINGS[town]) DRAW[k](on(b, x, z, r), v, x, z);
-  if (town === 'arsenal') fortWalls(b);
   garlands(b, THINGS[town]);
 };
 const PROPS: Record<string, [string, P[]][]> = {
@@ -208,7 +198,7 @@ const PROPS: Record<string, [string, P[]][]> = {
   gora: [['old_tyre', [[1337, 34, 0, 1], [1350, 40, 1, 1], [1366, 39, 2, 1], [1329, 34.6, 1, 1]]], ['Television_01', [[1311, 84, Math.PI, 1]]], ['hand_truck', [[1336.6, 47.4, 0.5, 1]]], ['wheelchair_01', [[1306, 70, 2, 1]]], ['cardboard_box_01', [[1320.6, 43, 0.3, 1], [1291.6, 74, 1, 1]]]],
   hutor: [['metal_stool_01', [[1291.6, 602.8, 0, 1]]], ['wheelchair_01', [[1294, 599.4, -1, 1]]]],
   izdelie: [['SchoolChair_01', [[745.6, -38.6, 0.5, 1], [746.6, -36.8, 2, 1], [753.4, -37.4, -0.6, 1]]], ['potted_plant_02', [[746.6, -39.4, 0, 1], [753.4, -39.4, 0, 1], [769.6, -35.6, 0, 1]]], ['tool_cart', [[768.6, -15, 0.4, 1]]]],
-  arsenal: [['old_military_crate', [[486, 376.4, 0.2, 1], [487.2, 376.6, 1.4, 1]]]], zhgut: [['vintage_radio_transceiver', [[532.8, 26.4, 2, 0.8]]]], hmyr: [], harbor: [['potted_plant_02', [[1007.6, 240, 0, 1], [1012.4, 240, 0, 1]]]],
+  arsenal: [['old_military_crate', [[486.4, 384.4, 0.2, 1], [487.6, 384.6, 1.4, 1]]]], zhgut: [['vintage_radio_transceiver', [[532.8, 26.4, 2, 0.8]]]], hmyr: [], harbor: [['potted_plant_02', [[1007.6, 240, 0, 1], [1012.4, 240, 0, 1]]]],
 };
 const SIGNS: Record<string, [string, [number, number, number], number, number, string?][]> = {
   klyuch: [['АМБАР', [287, 3.4, 543.6], 0, 2.2]],

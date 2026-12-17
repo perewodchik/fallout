@@ -4,7 +4,7 @@
 import type { ReactNode } from 'react';
 import { PUNCHCARDS, ALTYN_SLOTS, evaluateAltynPersona, punchcardById, type AltynPersona } from '../../../packages/shared/src/legends/mednogorsk.ts';
 import { net } from './net';
-import { Act, Card, Intro } from './UnionPanel';
+import { Act, Card, Intro, Tile, Tiles } from './UnionPanel';
 
 /** Характеры и что для них нужно: каждая группа — «одна из» */
 const KINDS: { id: AltynPersona; name: string; gain: string; need: string[][] }[] = [
@@ -49,12 +49,12 @@ export function AltynPanel({ s, send }: { s: AltynView; send: (m: Record<string,
     <Card t="Ваши карты" right="нажмите, чтобы вставить">
       {hand.length ? <div className="unchips">{hand.map(id => <button key={id} disabled={free < 0} onClick={() => put(id)}>{name(id)}</button>)}</div> : <p><small>{s.myCards.length ? 'Все ваши карты уже вставлены.' : 'Карт нет. Они лежат в классах школы: над каждой виден огонёк.'}</small></p>}
     </Card>
-    <Card t="Каким он может стать"><div className="uncases">{KINDS.map(k => <div key={k.id} className={`uncase${ids.length >= 3 && ev?.persona === k.id ? ' on' : ''}`}>
-      <h4>{k.name}</h4><p>{k.gain}</p><ul className="unlist">{k.need.map((g, i) => {
+    <Card t="Каким он может стать"><Tiles>{KINDS.map(k => <Tile key={k.id} t={k.name} act={null}>
+      <p>{k.gain}</p><ul className="unlist">{k.need.map((g, i) => {
         const got = g.find(id => inSlot(id) >= 0) ?? g.find(id => taken.has(id)), first = punchcardById(g[0])!;
         return <li key={i} className={got ? 'finished' : ''}>{got ? name(got) : g.map(name).join(' или ')}{!got && <small> — {g.length > 1 ? g.map(id => place(punchcardById(id)!.room).split(':')[0]).filter((r, j, a) => a.indexOf(r) === j).join(', ') : place(first.room)}</small>}</li>;
       })}</ul>{k.id === 'rebel' && <small>Хватит двух из трёх. Сейф откроет Взлом 50.</small>}
-    </div>)}</div><p><small>Любая другая смесь даст чудака: +3% опыта.</small></p></Card>
+    </Tile>)}</Tiles><p><small>Любая другая смесь даст чудака: +3% опыта.</small></p></Card>
     {open.length > 0 && <Card t="Где лежат остальные карты" right={`найдено ${s.totalFound} из ${PUNCHCARDS.length}`}><ul className="unlist two">{open.map(c => <li key={c.id}><b>{c.name}</b> <small>{place(c.room)}</small></li>)}</ul></Card>}
   </>;
   return <div className="hackwrap"><div className="unbox">

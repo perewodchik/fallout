@@ -87,7 +87,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   guard: { id: 'guard', name: 'Охранник', level: 3, hp: 70, dt: 2, speed: 3.0, reach: 1.3, windup: 0.4, cooldown: 1.2, dmg: 14, xp: 30, aggro: 40, human: true,
     gun: { dmg: 11, rate: 1.1, near: 6, far: 14, acc: 0.55 }, weapon: 'pistol10' },
   // Офицер Хват (мини-босс M01): дробовик, лезет ближе — 4–8 м
-  hvat: { id: 'hvat', name: 'Офицер Хват', level: 6, hp: 320, dt: 4, speed: 2.7, reach: 1.4, windup: 0.5, cooldown: 1.4, dmg: 30, xp: 150, aggro: 50, human: true,
+  hvat: { id: 'hvat', name: 'Офицер Хват', level: 6, hp: 250, dt: 2, speed: 2.7, reach: 1.4, windup: 0.5, cooldown: 1.4, dmg: 30, xp: 150, aggro: 50, human: true,
     gun: { dmg: 7, rate: 0.75, near: 3.5, far: 8, acc: 0.6, pellets: 6 }, weapon: 'shotgun' },
   // Турель «Купол-Строй» у гермодвери (M01, 2 шт.): очереди с короткой дистанции, крепкая (DT 6) — проще взломать терминалом (Наука 30)
   turret: { id: 'turret', name: 'Турель', level: 4, hp: 140, dt: 6, speed: 0, reach: 0, windup: 0, cooldown: 1, dmg: 0, xp: 60, aggro: 22, robot: true, static: true,
@@ -95,7 +95,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   // Робот-уборщик РУ-3 «Пылесос» (жилой уровень): патрулирует коридор, увидел жителя — зовёт охрану; взломанный — «пылесосит» охранников
   vacuum: { id: 'vacuum', name: 'РУ-3 «Пылесос»', level: 1, hp: 90, dt: 3, speed: 1.6, reach: 1.3, windup: 0.6, cooldown: 1.0, dmg: 9, xp: 25, aggro: 5, robot: true },
   // тир охраны (пролог M00): не нападают и опыта не дают
-  target: { id: 'target', name: 'Мишень', level: 1, hp: 14, dt: 0, speed: 0, reach: 0, windup: 0, cooldown: 1, dmg: 0, xp: 0, aggro: 0, robot: true, static: true, civil: true, h: 1.75, r: 0.36 },
+  target: { id: 'target', name: 'Мишень', level: 1, hp: 1, dt: 0, speed: 0, reach: 0, windup: 0, cooldown: 1, dmg: 0, xp: 0, aggro: 0, robot: true, static: true, civil: true, h: 1.75, r: 0.36 },
   dummy: { id: 'dummy', name: 'Манекен', level: 1, hp: 26, dt: 0, speed: 0, reach: 0, windup: 0, cooldown: 1, dmg: 0, xp: 0, aggro: 0, robot: true, static: true, civil: true, h: 1.75, r: 0.34 },
   // гражданские роботы старого мира (А3, docs/systems/old-world-routine.md)
   postman: { id: 'postman', name: 'Почтарь', level: 1, hp: 95, dt: 4, speed: 2.2, reach: 1.2, windup: 0.5, cooldown: 1.5, dmg: 5, xp: 20, aggro: 0, robot: true, civil: true, h: 1.3, r: 0.45 },
@@ -147,6 +147,9 @@ export const ENEMIES: Record<string, EnemyDef> = {
   // Стрелок на вышке Колеса: стоит на площадке 3,2 м, бьёт издалека, целится 1,4 с
   raider_tower: { id: 'raider_tower', name: 'Рейдер на вышке', level: 5, hp: 45, dt: 1, speed: 0, reach: 0, windup: 0, cooldown: 1, dmg: 0, xp: 55, aggro: 45, human: true, static: true,
     gun: { dmg: 22, rate: 0.35, near: 0, far: 45, acc: 0.58, aimT: 1.4 }, weapon: 'hunting', mask: true, fly: 3.2 },
+  // Стрелок форта: стоит на стене, тяжёлая винтовка
+  fort_gunner: { id: 'fort_gunner', name: 'Стрелок форта', level: 9, hp: 160, dt: 6, speed: 0, reach: 0, windup: 0, cooldown: 1, dmg: 0, xp: 90, aggro: 60, human: true, static: true,
+    gun: { dmg: 20, rate: 0.6, near: 0, far: 60, acc: 0.6, aimT: 0.9 }, weapon: 'rifle', power: 'molot', fly: 4.4 },
   // Паладин Ордена: в «Молоте», мирный, пока не тронут форт
   paladin: { id: 'paladin', name: 'Паладин Ордена', level: 9, hp: 340, dt: 9, speed: 2.7, reach: 1.5, windup: 0.5, cooldown: 1.3, dmg: 30, xp: 120, aggro: 40, human: true,
     gun: { dmg: 9, rate: 0.8, near: 8, far: 26, acc: 0.55, burst: 4 }, weapon: 'rifle', power: 'molot' },
@@ -175,6 +178,8 @@ export const CARRY_SPEED = 0.7;       // с раненым на плече — �
 export const EYE = 1.6;
 
 /** Высота низа тела врага: стрелок на вышке стоит на площадке, у летающих fly — середина корпуса (так они и нарисованы) */
+/** Рост и радиус тела для пуль: плечи, руки и ствол в руках человека — тоже он */
+export const bodySize = (d?: EnemyDef): [number, number] => [d?.h ?? 1.8, d?.r ?? (d?.human ? 0.4 : 0.32)];
 export const bodyBase = (d: EnemyDef) => !d.fly ? 0 : d.human ? d.fly : d.fly - (d.h ?? 0.5) / 2;
 /** Части тела по высоте попадания (доля роста): голова ×2, торс ×1, руки/ноги ×0.8 */
 export function bodyPart(yRel: number): ['голова' | 'торс' | 'ноги', number] {
@@ -225,6 +230,17 @@ export function rayBody(o: Vec3, d: Vec3, px: number, py: number, pz: number, he
   }
   return [best, yHit / height];
 }
+
+// ——— мишень в тире ———
+/** Лист мишени: центр круга над полом, радиус зачётного круга, половина листа. Лицом на юг (+z) */
+export const SHEET = { y: 1.3, r: 0.3, hw: 0.36, hh: 0.46 };
+/** Луч против листа: [расстояние, удаление от центра круга] или null. Засчитывается только круг */
+export function raySheet(o: Vec3, d: Vec3, x: number, y: number, z: number): [number, number] | null {
+  if (d.z > -1e-4) return null; const t = (z + 0.03 - o.z) / d.z, dx = o.x + d.x * t - x, dy = o.y + d.y * t - y - SHEET.y;
+  return t <= 0 || Math.abs(dx) > SHEET.hw || Math.abs(dy) > SHEET.hh ? null : [t, Math.hypot(dx, dy)];
+}
+/** Очки за попадание: 10 в яблочко, 6 с краю, 0 — мимо круга */
+export const sheetScore = (r: number) => r > SHEET.r ? 0 : 10 - Math.min(4, Math.floor(r / SHEET.r * 5));
 
 // ——— пинок (F) ———
 /** Удар ногой: урон + отброс + оглушение; задевает и напарника (отталкивает, без урона) — docs/systems/combat.md «Ближний бой» */

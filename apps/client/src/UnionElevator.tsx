@@ -144,6 +144,7 @@ function makeSiloNumberTexture(num: number, label: string): THREE.CanvasTexture 
 // 1. 3D-МОДЕЛЬ ПОСТА «ЭЛЕВАТОР» (UnionElevator3D)
 // ============================================================================
 
+const BASE_Y = 4.4;
 const SILO_SHORT = ['КАЗАРМА', 'КАЗНАЧЕЙСТВО', 'КОМИССАРИАТ', 'ШКОЛА', 'ЛАЗАРЕТ', 'АРХИВ'];
 
 function SiloTower({ silo, concrete, rust, metal, dark, windowGlow }: {
@@ -155,25 +156,21 @@ function SiloTower({ silo, concrete, rust, metal, dark, windowGlow }: {
   windowGlow: THREE.MeshStandardMaterial;
 }) {
   const numTex = useMemo(() => makeSiloNumberTexture(silo.num, SILO_SHORT[silo.num - 1]), [silo.num]);
-  const rings = useMemo(() => [3.2, 8.2, 13.2, 18.2, silo.h - 1.2], [silo.h]);
-  const embrasures = useMemo(() => [4.5, 9.5, 14.5], []);
+  const rings = useMemo(() => [4.9, 8.2, 13.2, 18.2, silo.h - 1.2], [silo.h]);
+  const embrasures = useMemo(() => [6.4, 10, 14.5], []);
 
   return (
     <group position={[silo.x, 0, silo.z]}>
-      {/* Бетонный фундаментный цоколь */}
-      <mesh position-y={0.6} material={concrete} castShadow receiveShadow>
-        <cylinderGeometry args={[silo.r + 0.35, silo.r + 0.55, 1.2, 20]} />
-      </mesh>
-      {/* Основной бетонный цилиндр силоса */}
-      <mesh position-y={silo.h / 2} material={concrete} castShadow receiveShadow>
-        <cylinderGeometry args={[silo.r, silo.r + 0.12, silo.h, 24]} />
+      {/* Цилиндр силоса: начинается над крышей нижнего этажа (Post3.tsx) */}
+      <mesh position-y={(silo.h + BASE_Y) / 2} material={concrete} castShadow receiveShadow>
+        <cylinderGeometry args={[silo.r, silo.r + 0.12, silo.h - BASE_Y, 24]} />
       </mesh>
       {/* Вертикальные контрфорсы / ребра жёсткости (8 по кругу) */}
       {Array.from({ length: 8 }, (_, i) => {
         const a = (i / 8) * Math.PI * 2;
         return (
-          <mesh key={i} position={[Math.cos(a) * (silo.r + 0.04), silo.h / 2, Math.sin(a) * (silo.r + 0.04)]} rotation-y={-a} material={rust} castShadow>
-            <boxGeometry args={[0.26, silo.h - 0.8, 0.34]} />
+          <mesh key={i} position={[Math.cos(a) * (silo.r + 0.04), (silo.h + BASE_Y) / 2, Math.sin(a) * (silo.r + 0.04)]} rotation-y={-a} material={rust} castShadow>
+            <boxGeometry args={[0.26, silo.h - BASE_Y - 0.4, 0.34]} />
           </mesh>
         );
       })}
@@ -195,10 +192,10 @@ function SiloTower({ silo, concrete, rust, metal, dark, windowGlow }: {
       ))}
       {/* Наружная металлическая лестница на верхние кольца */}
       <group position={[-silo.r - 0.35, 0, 0]}>
-        <mesh position={[0, silo.h * 0.42, -0.32]} material={metal}><boxGeometry args={[0.08, silo.h * 0.84, 0.08]} /></mesh>
-        <mesh position={[0, silo.h * 0.42, 0.32]} material={metal}><boxGeometry args={[0.08, silo.h * 0.84, 0.08]} /></mesh>
-        {Array.from({ length: 14 }, (_, k) => (
-          <mesh key={k} position={[0, 1.4 + k * 1.35, 0]} material={metal}><boxGeometry args={[0.06, 0.06, 0.68]} /></mesh>
+        <mesh position={[0, silo.h * 0.42 + 2.2, -0.32]} material={metal}><boxGeometry args={[0.08, silo.h * 0.84 - 4.4, 0.08]} /></mesh>
+        <mesh position={[0, silo.h * 0.42 + 2.2, 0.32]} material={metal}><boxGeometry args={[0.08, silo.h * 0.84 - 4.4, 0.08]} /></mesh>
+        {Array.from({ length: 12 }, (_, k) => (
+          <mesh key={k} position={[0, 4.9 + k * 1.25, 0]} material={metal}><boxGeometry args={[0.06, 0.06, 0.68]} /></mesh>
         ))}
       </group>
       {/* Трафаретная табличка с номером башни */}
@@ -214,13 +211,6 @@ function SiloTower({ silo, concrete, rust, metal, dark, windowGlow }: {
       </mesh>
       <mesh position-y={silo.h + 2.25} material={rust} castShadow>
         <cylinderGeometry args={[1.1, 1.3, 0.6, 12]} />
-      </mesh>
-      {/* Входная арка-тамбур у подножия */}
-      <mesh position={[0, 1.45, silo.num !== 5 ? silo.r + 0.1 : -silo.r - 0.1]} material={metal} castShadow>
-        <boxGeometry args={[2.2, 2.9, 0.7]} />
-      </mesh>
-      <mesh position={[0, 1.35, silo.num !== 5 ? silo.r + 0.44 : -silo.r - 0.44]} material={dark}>
-        <boxGeometry args={[1.5, 2.4, 0.08]} />
       </mesh>
     </group>
   );
@@ -437,12 +427,6 @@ export function UnionElevator3D() {
 
   return (
     <group>
-      {/* Асфальто-бетонная площадка Поста «Элеватор» */}
-      <mesh position={[ELEVATOR.cx, 0.02, ELEVATOR.cz]} rotation-x={-Math.PI / 2} receiveShadow>
-        <planeGeometry args={[68, 64]} />
-        <meshStandardMaterial color="#6e675a" roughness={0.95} />
-      </mesh>
-
       {/* 6 бетонных силосных башен */}
       {ELEVATOR.silos.map(s => (
         <SiloTower key={s.id} silo={s} concrete={concrete} rust={rust} metal={metal} dark={dark} windowGlow={windowGlow} />
@@ -470,6 +454,7 @@ export function UnionElevator3D() {
         ))}
         {/* Главная вывеска Поста «Элеватор» лицом на запад (к шоссе) */}
         <Sign text="ПОСТ №3 «ЭЛЕВАТОР»" sub="СОЮЗ ЮЖНЫХ ОБЩИН · ВОДА — ОБЩАЯ" pos={[-16.4, 0.3, 0]} rot={-Math.PI / 2} w={11.5} color="#f2cf66" bg="rgba(22,36,48,0.95)" />
+        <Sign text="ПОСТ №3 «ЭЛЕВАТОР»" sub="СОЮЗ ЮЖНЫХ ОБЩИН · ВОДА — ОБЩАЯ" pos={[-16.2, 0.3, 0]} rot={Math.PI / 2} w={11.5} color="#f2cf66" bg="rgba(22,36,48,0.95)" />
         {/* Подвесные знамёна Союза под галереей */}
         {[-12, 0, 12].map((bx, i) => (
           <mesh key={i} position={[bx, -3.6, -10.8]} material={flagMat}><planeGeometry args={[2.6, 1.7]} /></mesh>
@@ -498,83 +483,12 @@ export function UnionElevator3D() {
         </group>
       </group>
 
-      {/* КПП «Ворота»: будка, шлагбаум, мешки с песком, флаги и фотобудка */}
-      <group position={[gx, 0, gz]}>
-        {/* Будка КПП */}
-        <mesh position={[1.5, 1.5, -3.5]} material={concrete} castShadow receiveShadow><boxGeometry args={[4.2, 3.0, 3.2]} /></mesh>
-        <mesh position={[1.5, 3.12, -3.5]} material={iron} castShadow><boxGeometry args={[4.8, 0.24, 3.8]} /></mesh>
-        <mesh position={[-0.62, 1.75, -3.5]} rotation-y={-Math.PI / 2} material={windowGlow}><planeGeometry args={[1.8, 0.9]} /></mesh>
-        <Sign text="КПП «ВОРОТА»" sub="ПРЕДЪЯВИТЕ ПРОПУСК · ОРУЖИЕ В КОБУРУ" pos={[-0.66, 2.7, -3.5]} rot={-Math.PI / 2} w={3.6} color="#ffd466" bg="rgba(26,34,42,0.95)" />
-        {/* Тумба и полосатый шлагбаум */}
-        <mesh position={[0.2, 0.65, -1.6]} material={yellow} castShadow><boxGeometry args={[0.55, 1.3, 0.55]} /></mesh>
-        <group ref={barrierRef} position={[0.2, 1.15, -1.6]} rotation-y={-Math.PI / 2}>
-          {Array.from({ length: 8 }, (_, i) => (
-            <mesh key={i} position={[0.38 + i * 0.68, 0, 0]} material={i % 2 === 0 ? red : white} castShadow>
-              <boxGeometry args={[0.68, 0.14, 0.14]} />
-            </mesh>
-          ))}
-        </group>
-        {/* Парапет из мешков с песком */}
-        <mesh position={[-0.8, 0.55, 4.2]} material={canvasMat} castShadow receiveShadow><boxGeometry args={[1.4, 1.1, 4.0]} /></mesh>
-        {/* Флаг Союза у въезда */}
-        <mesh position={[-0.8, 3.4, -5.4]} material={metal}><cylinderGeometry args={[0.05, 0.06, 6.8, 8]} /></mesh>
-        <mesh position={[-0.8, 5.7, -4.1]} rotation-y={Math.PI / 2} material={flagMat}><planeGeometry args={[2.5, 1.55]} /></mesh>
-      </group>
-
-      {/* Рынок «Две цены»: прилавки с навесами, мешки с зерном и меловая доска курса */}
-      <group position={[mx, 0, mz]}>
-        {[-3.8, 3.2].map((ox, i) => (
-          <group key={i} position={[ox, 0, -2]}>
-            <mesh position-y={0.55} material={wood} castShadow receiveShadow><boxGeometry args={[3.4, 1.1, 1.2]} /></mesh>
-            {/* Стойки и полосатый навес */}
-            {[-1.55, 1.55].map((sx2, j) => (
-              <mesh key={j} position={[sx2, 1.55, 0]} material={metal}><boxGeometry args={[0.1, 2.9, 0.1]} /></mesh>
-            ))}
-            <mesh position={[0, 2.85, 0.1]} rotation-x={0.22} material={i === 0 ? yellow : blue} castShadow>
-              <boxGeometry args={[3.8, 0.12, 2.1]} />
-            </mesh>
-            {/* Мешки с зерном на прилавке */}
-            <mesh position={[-0.8, 1.35, 0]} material={canvasMat} castShadow><sphereGeometry args={[0.42, 10, 8]} /></mesh>
-            <mesh position={[0.4, 1.32, 0.1]} material={canvasMat} castShadow><sphereGeometry args={[0.38, 10, 8]} /></mesh>
-          </group>
-        ))}
-        {/* Меловая доска курса облигаций */}
-        <group position={[-0.5, 0, 2.2]}>
-          <mesh position={[-1.1, 1.2, 0]} material={wood}><boxGeometry args={[0.12, 2.4, 0.12]} /></mesh>
-          <mesh position={[1.1, 1.2, 0]} material={wood}><boxGeometry args={[0.12, 2.4, 0.12]} /></mesh>
-          <mesh position={[0, 1.55, 0]} material={std({ map: marketTex, roughness: 0.85 })} castShadow>
-            <boxGeometry args={[2.5, 1.85, 0.12]} />
-          </mesh>
-        </group>
-      </group>
-
-      {/* Лагерь беженцев: 3 палатки, костёр, бочки и стенд плакатов Зинаиды */}
-      <group position={[rx, 0, rz]}>
-        {[[-5, -2, 0.2], [3, 3, -0.4], [-5, 6, 0.5]].map(([tx, tz, ry], i) => (
-          <group key={i} position={[tx, 0, tz]} rotation-y={ry}>
-            <mesh position-y={1.05} material={canvasMat} castShadow receiveShadow>
-              <coneGeometry args={[2.3, 2.2, 4]} />
-            </mesh>
-            <mesh position={[0, 0.7, 1.2]} material={dark}><boxGeometry args={[0.9, 1.4, 0.2]} /></mesh>
-          </group>
-        ))}
-        {/* Костёр беженцев */}
-        <group position={[0, 0, 2]}>
-          <mesh position-y={0.14} rotation-x={Math.PI / 2} material={std({ color: '#4d473e', roughness: 0.95 })}>
-            <torusGeometry args={[0.65, 0.16, 6, 12]} />
-          </mesh>
-          <mesh ref={fireRef} position-y={0.5} material={fireGlow}>
-            <coneGeometry args={[0.38, 0.95, 7]} />
-          </mesh>
-          <pointLight position={[0, 1.2, 0]} color="#ff9238" intensity={3.2} distance={10} decay={2} />
-        </group>
-        {/* Щит с плакатами Зинаиды */}
-        <group position={[4.5, 0, -3.5]} rotation-y={-0.35}>
-          <mesh position-y={1.35} material={wood} castShadow><boxGeometry args={[3.4, 2.3, 0.14]} /></mesh>
-          <mesh position={[-0.82, 1.4, 0.09]} material={std({ map: poster1, roughness: 0.8 })}><planeGeometry args={[1.2, 1.8]} /></mesh>
-          <mesh position={[0.82, 1.4, 0.09]} material={std({ map: poster2, roughness: 0.8 })}><planeGeometry args={[1.2, 1.8]} /></mesh>
-        </group>
-      </group>
+      {/* Меловая доска курса у рынка */}
+      <mesh position={[766.9, 1.6, 321]} rotation-y={-Math.PI / 2} material={std({ map: marketTex, roughness: 0.85 })}><boxGeometry args={[2.3, 1.4, 0.06]} /></mesh>
+      {/* Флаги у ворот */}
+      {[329, 351].map(z => <mesh key={z} position={[741.6, 6.9, z + 1.3]} rotation-y={Math.PI / 2} material={flagMat}><planeGeometry args={[2.5, 1.55]} /></mesh>)}
+      {/* Щит с плакатами Зинаиды у въезда в город */}
+      {[poster1, poster2].map((t, i) => <mesh key={i} position={[743.36, 1.9, 345.4 + i * 1.6]} rotation-y={Math.PI / 2} material={std({ map: t, roughness: 0.8 })}><planeGeometry args={[1.2, 1.8]} /></mesh>)}
 
       {/* Мачта громкоговорителя Союза на площади */}
       <group position={[sx, 0, sz]}>

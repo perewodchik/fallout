@@ -1,5 +1,6 @@
 // Уровень 1 Убежища 67: атриум, южные помещения (пост охраны, коридор, офис смотрителя), пещера за гермодверью.
 // Столкновения — packages/shared/src/world.ts; здесь только вид.
+import { RedBarrels } from './RedBarrels';
 import { Marks } from './Points';
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
@@ -20,6 +21,7 @@ import { ZavtraHalls } from './ZavtraHalls';
 import { Flags174, Surface174, Vault174 } from './Vault174';
 import { Dream163 } from './Dream163';
 import { Salvage } from './Salvage';
+import { BottleTree } from './BottleTree';
 import { Volna } from './Volna';
 import { VaultWalls } from './VaultWalls';
 import { Plateau, OffPlateau } from './Plateau';
@@ -84,10 +86,11 @@ export function Level() {
       <Sign text={['ЛИФТ · ЖИЛОЙ УРОВЕНЬ ↓']} pos={[0, 3.75, 10.9]} rot={Math.PI} small />
       <Sign text={['ЛИФТ · ЖИЛОЙ УРОВЕНЬ ↓']} pos={[0, 3.1, 18.95]} rot={Math.PI} small size={0.8} />
       <Sign text={['ОФИС СМОТРИТЕЛЯ']} pos={[10, 3.75, 10.9]} rot={Math.PI} small size={0.8} />
-      <Markers />
+      
       <Marks />
       <Lower />
-      <OnLevel n={4}><OffPlateau><Surface /><Salvage /><Volna /><Surface174 /></OffPlateau><Plateau /></OnLevel>
+      <OnLevel n={4}><OffPlateau><Surface /><Salvage /><Volna /><BottleTree /><Surface174 /></OffPlateau><Plateau /></OnLevel>
+      <RedBarrels />
       <OnLevel n={6}><Vault156 /><VaultWalls id="156" /></OnLevel>
       <OnLevel n={7}><Vault189 /><VaultWalls id="189" /></OnLevel>
       <OnLevel n={8}><Vault163 /></OnLevel>
@@ -147,24 +150,6 @@ function Sign({ text, pos, rot = 0, small, size = 1 }: { text: string[]; pos: [n
   const map = useMemo(() => textTexture(text, small ? 640 : 1024, small ? 120 : 200,
     { font: small ? '700 56px Oswald, Bahnschrift, Arial Narrow, sans-serif' : H1, small: SMALL, color: '#e8b83a', bg: 'rgba(10,12,14,.85)', frame: true }), [text, small]);
   return <mesh position={pos} rotation-y={rot} scale={size}><planeGeometry args={small ? [3.2, 0.6] : [5.6, 1.1]} /><meshStandardMaterial map={map} emissive="#ffffff" emissiveMap={map} emissiveIntensity={0.35} transparent /></mesh>;
-}
-
-/** Маркеры целей текущей стадии: янтарный ромб над предметом */
-function Markers() {
-  const items = useMemo(() => [...INTERACT.filter(it => !it.shop && !it.board && !it.bench && !it.place), ...[...ROOM_LOCKERS, ...ROOM_PIPS].map(l => ({ id: l.id, x: l.x, z: l.z, stages: [S.rooms], needs: undefined } as unknown as Interactable))].map(it => {
-    const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.16), new THREE.MeshBasicMaterial({ color: '#ffcf5c', transparent: true, opacity: 0.9, depthTest: false }));
-    m.renderOrder = 5; return { it, m };
-  }), []);
-  useFrame(({ clock }) => {
-    const q = net.quest;
-    for (const { it, m } of items) {
-      const own = /^(room|pip)_/.test(it.id) ? roomTasks().some(t => t.id === it.id && !t.done) : true;   // своя комната — только свой шкафчик
-      const active = own && it.stages.includes(q.stage) && (!it.needs || q.flags[it.needs]) && q.stage < STAGES.length && !interactHidden(it) && it.id !== 'hvat' && vaultGoal(it.id, q.stage, q.flags, levelAt(net.me.x)) !== false;
-      m.visible = active && !net.rides.size && Math.hypot(it.x - net.me.x, it.z - net.me.z) > 2.2;   // вплотную ромб только мешает — там уже подсказка с клавишей
-      m.position.set(it.x, 2.1 + Math.sin(clock.elapsedTime * 2.5) * 0.08, it.z); m.rotation.y = clock.elapsedTime * 1.5;
-    }
-  });
-  return <>{items.map(({ m }, i) => <primitive key={i} object={m} />)}</>;
 }
 
 /** Уровни 3 (технический) и 2 (жилой): полы, потолки, лампы, таблички, дым в серверной, NPC */

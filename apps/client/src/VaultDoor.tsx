@@ -5,7 +5,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { DOOR_HOLE, S } from '@db/shared';
 import { net } from './net';
-import { Static, Stencil, M, type Build } from './Vault';
+import { Static, Stencil, M, MP, type Build } from './Vault';
 
 const noRay = () => {};
 const R = DOOR_HOLE.r, Y = DOOR_HOLE.y, ROLL = 7.6, ss = THREE.MathUtils.smoothstep;
@@ -50,7 +50,7 @@ export function VaultDoor() {
     <>
       <Static make={makePortal} top={7} />
       <group ref={g}><Static make={makePlug} /><Stencil text="67" pos={[0, 0, 0.42]} rot={[0, 0, 0]} w={2.2} h={1.5} color="#1b1404" /><Stencil text="67" pos={[0, 0, -0.61]} rot={[0, Math.PI, 0]} w={1.6} h={1.1} color="#1b1404" /></group>
-      <group ref={lamps}>{[-1, 1].map(s => <group key={s} position={[s * 3.35, 6.35, -10.8]}><mesh material={M().dark} raycast={noRay}><boxGeometry args={[0.44, 0.44, 0.2]} /></mesh><mesh position-z={0.12} material={lamp} raycast={noRay}><sphereGeometry args={[0.16, 16, 12]} /></mesh></group>)}</group>
+      <group ref={lamps}>{[-1, 1].map(s => <group key={s} position={[s * 3.35, 6.35, -10.8]}><mesh material={MP().dark} raycast={noRay}><boxGeometry args={[0.44, 0.44, 0.2]} /></mesh><mesh position-z={0.12} material={lamp} raycast={noRay}><sphereGeometry args={[0.16, 16, 12]} /></mesh></group>)}</group>
     </>
   );
 }

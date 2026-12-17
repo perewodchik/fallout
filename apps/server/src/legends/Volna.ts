@@ -13,6 +13,7 @@ export class Volna {
 
   use(p: Player, it: Interactable): string {
     const f = this.f;
+    if (this.early && (it.id === 'volna_gen' || it.id === 'volna_fuel')) return 'Чужое хозяйство. Сначала узнайте в Ржавом Броде, зачем вам эта вышка';
     if (it.id === 'volna_gen' && !f.volna_can) return 'Бак сухой. Солярка есть в брошенной машине к юго-востоку от вышки';
     if (it.id === 'volna_ladder' || it.id === 'volna_down') { this.m.travel(p, it); return ''; }
     p.use = { id: it.id, t: 0, hold: it.hold, how: it.name }; return '';
@@ -30,7 +31,7 @@ export class Volna {
     for (let i = 0; i < count; i++) { const [x, z] = VOLNA.from[(i + k * 2) % VOLNA.from.length]; const e = this.r.spawnAt(ENEMIES.ghoul, x + (i % 3) * 1.6, z + (i % 2) * 1.6); e.tag = TAG; e.state = ES.Chase; e.alert = 60; }
   }
   update() {
-    const f = this.f; setVolna(!!f.volna_open);
+    const f = this.f; setVolna(!!f.volna_open, !!f.volna_lamp);
     if ((this.slow += DT) >= 1) {
       this.slow = 0;
       if (f.volna_tape && !f.volna_answer && this.r.legends.get('l10_ending')) { this.set('volna_answer'); this.m.say('Кривой Лёня', 'Ребята, бросайте всё и возвращайтесь в студию. Нам ответили.'); }
@@ -50,8 +51,10 @@ export class Volna {
     if (this.f.volna_air) return;
     this.r.giveXp(100, 'Передатчик «Волны»'); this.m.say(p.name, 'Лампа встала на место. Отсюда видно и Брод, и Холмы, и купол далеко на юге.'); this.m.say('Кривой Лёня', 'Говорит Волна Пустоши! Слышите меня, Элеватор? Гора? Кто-нибудь?.. Есть! Есть сигнал!'); this.set('volna_air');
   }
+  /** О вышке ещё не узнали в Ржавом Броде: глава не началась */
+  private get early() { return this.m.stage < S.hub && !this.f.volna_power; }
   startNode() {
-    const f = this.f;
+    const f = this.f; if (this.early) return 'early';
     if (f.volna_answer && !f.volna_reply) return 'answer';
     if (f.volna_reply) return 'after';
     if (f.volna_tape) return 'tape';

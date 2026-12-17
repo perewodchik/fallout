@@ -20,13 +20,17 @@ export type BoxKind = 'wall' | 'pillar' | 'crate' | 'console' | 'door' | 'rock' 
 /** h — верх; y — низ (нет — от земли); pid — деталь базы; slab — плита: на неё заступают с колена */
 export interface Box { x: number; z: number; w: number; d: number; h: number; kind: BoxKind; y?: number; pid?: number; slab?: boolean }
 
+import { fortDoorBoxes } from './legends/arsenal.ts';
+import { postGateBoxes } from './legends/post3.ts';
+import { BARREL_BOXES } from './redbarrels.ts';
 import { BUILT, Grid, pieceBoxes, type Piece } from './building.ts';
 import { M00_DOORS, m00Closed, type M00Door } from './prologue.ts';
 import { rustDoorBoxes } from './rustford.ts';
 import { SURFACE_BOXES, SURFACE_REGIONS, GATE_BOX } from './surface.ts';
 import { V156_BOXES, V156_REGIONS, V156_PORTRAIT_BOX, V156_GATE_BOX, ceil156 } from './vaults/v156.ts';
 import { V189_BOXES, V189_REGIONS, V189_PLUG_BOX, ceil189 } from './vaults/v189.ts';
-import { VOLNA_DOOR } from './legends/volna.ts';
+import { GARAGE_DOOR, inGarage17 } from './hillhomes.ts';
+import { VOLNA_DOOR, VOLNA_SIGN } from './legends/volna.ts';
 import { V163_BOXES, V163_REGIONS, GRATE163, ISO_DOOR, ceil163, in163, inDream, setV163Flags } from './vaults/v163.ts';
 import { PLATEAU_BOXES } from './legends/plateau.ts';
 import { V174_BOXES, V174_REGIONS, NZ_DOOR, CRACK174, ceil174, in174 } from './vaults/v174.ts';
@@ -38,6 +42,8 @@ export const DOOR_BOX: Box = W(0, -11.1, 4, 0.9, 'door', 6.5);
 /** Круглый портал двери: центр на высоте y, радиус проёма r (у пола остаётся проход шириной около 4 м) */
 export const DOOR_HOLE = { y: 2.75, r: 3.35 };
 
+/** Мебель: тело не проходит, пуля и камера — поверх */
+const F = (x: number, z: number, w: number, d: number, h = 0.95) => W(x, z, w, d, 'bound', h);
 /** Стены прямоугольного помещения с проёмами. gaps: [сторона, центр, ширина] — сторона n/s/w/e, центр — x для n/s, z для w/e */
 function room(x0: number, x1: number, z0: number, z1: number, gaps: ['n' | 's' | 'w' | 'e', number, number][] = []): Box[] {
   const out: Box[] = [], t = 0.5;
@@ -61,8 +67,9 @@ const LEVEL3: Box[] = [
   // тир охраны (M00): дверь из тоннеля, стойка с оружием, стол дежурного, барьер, за ним мишени
   W(87, -0.5, 0.5, 18), W(101, -0.5, 0.5, 18), W(94, -9.5, 14.5, 0.5),
   W(94, 2, 13.5, 0.7, 'desk', 1.0), W(87.7, 4.8, 0.8, 2.2, 'locker', 2), W(88.4, 7.6, 1.8, 0.8, 'desk', 0.85),
-  // лестничный марш на жилой уровень: видно ступени и дверь наверху; на саму лестницу пускает взаимодействие
-  W(106.4, 8.55, 4.8, 0.5), W(106.4, 11.45, 4.8, 0.5), W(108.9, 10, 0.5, 3.4), W(105.3, 10, 0.5, 2.4, 'bound', 6),
+  // лестничный марш на жилой уровень: по ступеням поднимаются сами, дверь наверху ведёт на жилой уровень
+  W(106.4, 8.55, 4.8, 0.5), W(106.4, 11.45, 4.8, 0.5), W(108.9, 10, 0.5, 3.4), 
+  ...Array.from({ length: 12 }, (_, i): Box => { const x0 = 104.5 + i * 0.3; return { x: (x0 + 108.65) / 2, z: 10, w: 108.65 - x0, d: 2.4, h: Math.round((i + 1) * 2) / 10, kind: 'bound', slab: true }; }),
   // санпропускник: из тоннеля к реактору — душевые кабины, скамья, шкафы с костюмами
   ...room(88, 100, 11.5, 17.5, [['n', 94, 2.4], ['s', 94, 3]]),
   W(88.7, 14.6, 0.8, 3.6, 'locker', 2.1), W(98.6, 13.2, 2.2, 0.16, 'bench2', 2.1), W(98.6, 15.6, 2.2, 0.16, 'bench2', 2.1), W(91.2, 14.6, 0.5, 2.2, 'bench2', 0.5),
@@ -78,6 +85,7 @@ const LEVEL3: Box[] = [
   W(75.6, 4.8, 11.2, 1.0, 'server', 2.2), W(79.6, 13.25, 6.4, 1.0, 'server', 2.2), W(77.6, 8.8, 2.2, 2.2, 'core', 4.2),
   W(69.1, 8.6, 1.0, 3.6, 'terminal', 1.1), W(83.2, 6.6, 0.8, 2.7, 'tape', 2),
   W(99.5, 9.2, 1.2, 0.9, 'crate', 1.0),
+  F(70.7, 7.6, 0.55, 0.55), F(70.9, 9.4, 0.55, 0.55),   // кресла операторов
   // пультовая у входа в серверную: стеллаж с лентами отгораживает рабочее место оператора
   W(72.4, 12.9, 3, 0.7, 'desk', 0.85),
 ];
@@ -96,11 +104,12 @@ const LEVEL2: Box[] = [
   W(145.4, 4, 0.6, 1.2, 'locker', 2), W(151.4, 4, 0.6, 1.2, 'locker', 2), W(157.4, 4, 0.6, 1.2, 'locker', 2), W(163.4, 4, 0.6, 1.2, 'locker', 2),
   W(166.5, 7.8, 1.0, 2.0, 'bed', 0.6), W(172.6, 7.2, 1.6, 0.8, 'desk', 0.9), W(173.3, 4, 0.7, 1.6, 'locker', 2),
   W(154, -6, 2.4, 1.2, 'desk', 0.8), W(160, -6, 2.4, 1.2, 'desk', 0.8), W(154, -9.5, 2.4, 1.2, 'desk', 0.8), W(160, -9.5, 2.4, 1.2, 'desk', 0.8),
+  F(176.4, 1.3, 1.9, 0.8), F(146.2, -1.3, 1.9, 0.8), F(170, 8.85, 1.1, 0.6, 1.2), F(165, 3.2, 0.7, 0.9),
   W(168.5, -11.9, 1.4, 0.3, 'vent', 1.8), W(166.6, -11.2, 1.0, 1.0, 'crate', 0.8),
 ];
 
 const STATIC: Box[] = [
-  ...LEVEL3, ...LEVEL2, ...SURFACE_BOXES, ...PLATEAU_BOXES, ...V156_BOXES, ...V189_BOXES, ...V163_BOXES, ...HALL_BOXES, ...V174_BOXES,
+  ...LEVEL3, ...LEVEL2, ...SURFACE_BOXES, ...PLATEAU_BOXES, ...V156_BOXES, ...V189_BOXES, ...V163_BOXES, ...HALL_BOXES, ...V174_BOXES, ...BARREL_BOXES,
   // атриум 36 × 22: северная стена с проёмом гермодвери (x −3,6…3,6)
   W(-11.05, -11.25, 14.9, 0.5), W(11.05, -11.25, 14.9, 0.5), W(-7, -10.72, 2.5, 0.5, 'locker', 2.2), W(17.5, -0.5, 0.8, 2.5, 'locker', 2.1), W(9.5, 7.4, 1.0, 1.0, 'desk', 0.8), W(-8.8, 6.6, 1.0, 1.0, 'desk', 0.8),
   W(-2.8, -11.25, 1.6, 0.5, 'frame'), W(2.8, -11.25, 1.6, 0.5, 'frame'),
@@ -124,6 +133,7 @@ const STATIC: Box[] = [
   W(-9, 2, 1.2, 1.2, 'crate', 1.0), W(10, 5, 2.0, 1.0, 'crate', 0.8), W(-12, -3, 1.0, 2.4, 'crate', 1.2), W(12.5, -2.5, 1.4, 1.4, 'crate', 1.0),
   // пост охраны: стол дежурного, шкафчики, оружейная пирамида
   W(-11, 15, 3, 1, 'desk', 0.9), W(-17.6, 13.5, 0.7, 2.6, 'locker', 2.1), W(-17.6, 17.5, 0.7, 2.6, 'locker', 2.1), W(-6.5, 18.8, 3, 0.7, 'locker', 2.1),
+  F(-13.5, 10.45, 2.1, 0.85), F(6.2, 10.45, 2.1, 0.85), F(14.5, 10.45, 2.1, 0.85), F(-14.2, 12.3, 1.5, 0.75, 0.8), F(-12, -10, 1.2, 0.8, 0.8), F(12.6, -9.9, 1.4, 0.8, 0.9), F(7.2, 18.9, 1.1, 0.5, 1.2),   // диваны, стол, генератор, бочки, тележка
   // офис смотрителя: стол с терминалом, сейф, шкаф
   W(10, 17.3, 3.2, 1.1, 'desk', 0.85), W(16.8, 18.6, 1.1, 0.9, 'safe', 1.3), W(17.6, 13.5, 0.7, 2.4, 'locker', 2.1),
   // пещера за гермодверью: каменные стены и валуны, выход на поверхность на севере
@@ -143,11 +153,13 @@ export const WORLD = {
   /** Проходы из южных помещений в атриум — путевые точки для ИИ (идти в проход, потом к цели) */
   gaps: [[-10, 10.4], [0, 10.4], [10, 10.4]] as [number, number][],
   /** Текущий набор столкновений (гермодверь убирается, когда открыта — setDoorOpen) */
-  boxes: [...STATIC, ...rustDoorBoxes(''), DOOR_BOX, GATE_BOX, V156_PORTRAIT_BOX, V156_GATE_BOX, V189_PLUG_BOX, GRATE163, VOLNA_DOOR] as Box[],
+  boxes: [...STATIC, ...rustDoorBoxes(''), ...fortDoorBoxes(false), ...postGateBoxes(false), { x: -10, z: 11.25, w: 2, d: 0.3, h: 3.1, kind: 'door' }, DOOR_BOX, GATE_BOX, V156_PORTRAIT_BOX, V156_GATE_BOX, V189_PLUG_BOX, GRATE163, VOLNA_DOOR, VOLNA_SIGN, GARAGE_DOOR] as Box[],
   doorOpen: false,
   gateOpen: false,
   /** Закрытые двери пролога (prologue.ts) */
   m00: [] as M00Door[],
+  /** Гермодверь поста охраны: заперта изнутри, пока кто-нибудь не поднимется в пост грузовым подъёмником */
+  post: true,
   /** Убежище 156: поворотный портрет архива и гермоворота изнутри (открыты ли) */
   v156: { portrait: false, gate: false },
   /** Убежище 189: бетонная пробка в двери кабинета куратора снята */
@@ -157,14 +169,18 @@ export const WORLD = {
   /** Убежище 174: ворота склада НЗ открыты, фальш-стена пробита */
   v174: { nz: false, crack: false },
   /** Радиовышка «Волна»: завал в двери студии разобран */
-  volna: false,
+  volna: false, mast: false, garage: false,
+  /** Форт: ворота ангара открыты */
+  fort: false,
+  post3: false,
   /** Ржавый Брод: открытые двери кают, «,id,id,» */
   rust: '',
 };
+const POST_DOOR: Box = { x: -10, z: 11.25, w: 2, d: 0.3, h: 3.1, kind: 'door' };
 let wild: Box[] = [];
 /** Камни и столбы пустоши (terrain.ts): добавляются один раз, когда посчитан рельеф */
 export function addWild(b: Box[]) { wild = b; rebuild(); }
-const rebuild = () => { WORLD.boxes = [...STATIC, ...wild, ...(WORLD.doorOpen ? [] : [DOOR_BOX]), ...(WORLD.gateOpen ? [] : [GATE_BOX]), ...rustDoorBoxes(WORLD.rust), ...WORLD.m00.map(d => M00_DOORS[d]), ...(WORLD.v156.portrait ? [] : [V156_PORTRAIT_BOX]), ...(WORLD.v156.gate ? [] : [V156_GATE_BOX]), ...(WORLD.v189.plug ? [] : [V189_PLUG_BOX]), ...(WORLD.v163.grate ? [] : [GRATE163]), ...(WORLD.v163.iso ? [ISO_DOOR] : []), ...(WORLD.v174.nz ? [] : [NZ_DOOR]), ...(WORLD.v174.crack ? [] : [CRACK174]), ...(WORLD.volna ? [] : [VOLNA_DOOR]), ...BUILT.boxes]; };
+const rebuild = () => { WORLD.boxes = [...STATIC, ...wild, ...(WORLD.doorOpen ? [] : [DOOR_BOX]), ...(WORLD.gateOpen ? [] : [GATE_BOX]), ...rustDoorBoxes(WORLD.rust), ...fortDoorBoxes(WORLD.fort), ...postGateBoxes(WORLD.post3), ...WORLD.m00.map(d => M00_DOORS[d]), ...(WORLD.post ? [POST_DOOR] : []), ...(WORLD.v156.portrait ? [] : [V156_PORTRAIT_BOX]), ...(WORLD.v156.gate ? [] : [V156_GATE_BOX]), ...(WORLD.v189.plug ? [] : [V189_PLUG_BOX]), ...(WORLD.v163.grate ? [] : [GRATE163]), ...(WORLD.v163.iso ? [ISO_DOOR] : []), ...(WORLD.v174.nz ? [] : [NZ_DOOR]), ...(WORLD.v174.crack ? [] : [CRACK174]), ...(WORLD.volna ? [] : [VOLNA_DOOR]), ...(WORLD.mast ? [] : [VOLNA_SIGN]), ...(WORLD.garage ? [] : [GARAGE_DOOR]), ...BUILT.boxes]; };
 /** Постройки базы изменились: столкновения, лестницы, путь врагов */
 export function setBuilt(list: Iterable<Piece>) {
   BUILT.grid = new Grid(list); BUILT.boxes = BUILT.grid.list.flatMap(pieceBoxes); BUILT.stairs = BUILT.grid.list.filter(p => p.t === 'stairs'); BUILT.rev++; rebuild();
@@ -176,16 +192,19 @@ export function setDoorOpen(open: boolean) {
 }
 /** Двери пролога M00: закрыты по флагам миссии — вызывают и сервер, и клиент */
 export function setPrologueDoors(flags: Record<string, boolean>) {
-  const want = m00Closed(flags); if (want.join() === WORLD.m00.join()) return;
-  WORLD.m00 = want; rebuild();
+  const want = m00Closed(flags), post = !flags.post_open; if (want.join() === WORLD.m00.join() && post === WORLD.post) return;
+  WORLD.m00 = want; WORLD.post = post; rebuild();
 }
 /** Ворота Ржавого Брода (автобусы разъезжаются, когда стража пускает) */
 export function setGateOpen(open: boolean) {
   if (WORLD.gateOpen === open) return;
   WORLD.gateOpen = open; rebuild();
 }
-/** Двери кают Ржавого Брода — по флагам rd_<id> (вызывают и сервер, и клиент) */
+/** Между этими точками — закрытые ворота гаража дома №17: машину внутри снаружи не достать */
+export const garageShut = (a: { x: number; z: number }, b: { x: number; z: number }) => !WORLD.garage && inGarage17(a.x, a.z) !== inGarage17(b.x, b.z);
+/** Двери кают Ржавого Брода (флаги rd_<id>) и ворота гаража в Холмах (garage17) — вызывают и сервер, и клиент */
 export function setRustDoors(flags: Record<string, unknown>) {
+  if (WORLD.garage !== !!flags.garage17) { WORLD.garage = !!flags.garage17; rebuild(); }
   const open = `,${Object.keys(flags).filter(k => k.startsWith('rd_') && flags[k]).map(k => k.slice(3)).sort().join()},`;
   if (WORLD.rust === open) return;
   WORLD.rust = open; rebuild();
@@ -200,14 +219,18 @@ export function setV189Doors(plug: boolean) {
   if (WORLD.v189.plug === plug) return;
   WORLD.v189 = { plug }; rebuild();
 }
-/** Студия «Волны»: завал в двери — по флагу volna_open (вызывают и сервер, и клиент) */
-export function setVolna(open: boolean) { if (WORLD.volna === open) return; WORLD.volna = open; rebuild(); }
+/** Студия «Волны»: дверь разобрана; mast — щит у лестницы отодвинут */
+export function setVolna(open: boolean, mast = WORLD.mast) { if (WORLD.volna === open && WORLD.mast === mast) return; WORLD.volna = open; WORLD.mast = mast; rebuild(); }
 /** Убежище 163: решётка, засов и кто где стоит во сне — по флагам (вызывают и сервер, и клиент) */
 export function setV163(flags: Record<string, unknown>) {
   setV163Flags(flags); const grate = !!flags.v163_grate, iso = !!flags.v163_iso_shut;
   if (WORLD.v163.grate === grate && WORLD.v163.iso === iso) return;
   WORLD.v163 = { grate, iso }; rebuild();
 }
+/** Форт «Арсенал-9»: ворота ангара брони — по флагу order_in (вызывают и сервер, и клиент) */
+export function setFort(open: boolean) { if (WORLD.fort === open) return; WORLD.fort = open; rebuild(); }
+/** Пост № 3: ворота — по флагу post3_pass (вызывают и сервер, и клиент) */
+export function setPost3(open: boolean) { if (WORLD.post3 === open) return; WORLD.post3 = open; rebuild(); }
 /** Убежище 174: ворота склада и фальш-стена — по флагам (вызывают и сервер, и клиент) */
 export function setV174(flags: Record<string, unknown>) {
   const nz = !!flags.v174_nz_open, crack = !!flags.v174_crack; if (WORLD.v174.nz === nz && WORLD.v174.crack === crack) return;

@@ -1,6 +1,6 @@
 // База банды на сервере: стройка, склад, опора, турели, налёт, точки возрождения. Правила — packages/shared/src/building.ts,
 // описание — docs/systems/building.md. Сервер решает всё: клиент присылает желание («поставить стену сюда»), в ответ идут изменения.
-import { BASE, BASE_CX, BASE_CZ, BASE_STOCK, BUILDER, BUILT, Grid, PIECES, PILES, PILE_BACK, PAINTS, BLUEPRINTS, MATS, SALVAGE, ITEMS, ENEMIES, ES, PS, S, LEVEL, SLAB,
+import { STATION, moveBase, BASE, BASE_CX, BASE_CZ, BASE_STOCK, BUILDER, BUILT, Grid, PIECES, PILES, PILE_BACK, PAINTS, BLUEPRINTS, MATS, SALVAGE, ITEMS, ENEMIES, ES, PS, S, LEVEL, SLAB,
   addItems, basePath, cellAt, cellCenter, checkPlace, checkPlan, expandPlan, inZone, lacking, levelAt, levelY, pieceBoxes, pieceCost, pieceHp, planCost, powerOf, pushOut, setBuilt, unsupported, WORLD,
   type BaseSave, type Inv, type Mat, type MsgBase, type NewPiece, type Piece } from '@db/shared';
 import type { WorldRoom, Player, Enemy } from './WorldRoom.ts';
@@ -163,7 +163,7 @@ export class Base {
     const m = this.r.mission!; if (this.raid) return;
     if (this.raidRest > 0) { this.deny(p, `Пустошь ещё отдыхает: ${Math.ceil(this.raidRest)} с`); return; }
     const [, k] = this.r.scale(), strength = Math.min(3, this.pieces.size / 40), n = Math.round((5 + strength * 2) * k), guns = Math.max(1, Math.round(n * 0.35)), a0 = Math.random() * 6.28;
-    for (let i = 0; i < n; i++) { const a = a0 + (i / n - 0.5) * 1.3, e = this.r.spawnAt(ENEMIES[i < guns ? 'raider' : 'ghoul'] ?? ENEMIES.ghoul, Math.max(405, Math.min(595, BASE_CX + Math.sin(a) * 44)), BASE_CZ + Math.cos(a) * 44);
+    for (let i = 0; i < n; i++) { const a = a0 + (i / n - 0.5) * 1.3, e = this.r.spawnAt(ENEMIES[i < guns ? 'raider' : 'ghoul'] ?? ENEMIES.ghoul, BASE_CX + Math.sin(a) * 44, BASE_CZ + Math.cos(a) * 44);
       pushOut(e, WORLD.boxes, 0.35); e.tag = 'raid'; e.state = ES.Chase; e.alert = 999; }
     this.raid = { left: n, t: 0 }; m.say(p.name, 'Бью в колокол! Все на стены!'); m.say('Радио', 'Слышу звон у старой заправки «Атом-Ойл». Гости уже идут на звук.'); this.sendStock();
   }
@@ -171,7 +171,7 @@ export class Base {
     const r = this.r, m = r.mission!; r.enemies = r.enemies.filter(e => e.tag !== 'raid' || e.state === ES.Dead); this.raid = null; this.raidRest = RAID_REST; this.sendStock();
     if (!won) { m.say('Радио', 'Колокол замолчал. Гости разошлись по своим делам.'); return; }
     const caps = 40 + Math.min(80, this.pieces.size); for (const p of r.players.values()) r.give(p, { caps }, 'налёт отбит'); r.giveXp(120, 'Налёт отбит'); addItems(this.stock, { steel: 8, screw: 6, cloth: 3 }); this.sendStock();
-    m.say('Лиза', 'Стоит! Ну… почти вся стоит.');
+    if (m.lisa) m.say('Лиза', 'Стоит! Ну… почти вся стоит.'); else m.say('Радио', 'Говорят, у заправки отбились. Крыша на месте, звон тоже.');
   }
 
   update(dt: number) {
@@ -203,10 +203,10 @@ export class Base {
   blast(x: number, y: number, z: number, dmg: (d: number) => number) {
     if (!inZone(x, z, 5)) return; for (const q of [...this.pieces.values()]) { if (q.t === 'foundation') continue; const [a, b] = this.where(q), n = dmg(Math.hypot(a - x, b - z, (q.lv ? levelY(q.lv) : 0) + LEVEL * 0.3 - y)); if (n > 5) this.hit(q, n * 0.8); }
   }
-  save(): BaseSave { return { pieces: [...this.pieces.values()], stock: this.stock, nextId: this.nextId }; }
+  save(): BaseSave { return { pieces: [...this.pieces.values()], stock: this.stock, nextId: this.nextId, at: [STATION.x, STATION.z] }; }
   restore(b?: BaseSave) {
     this.pieces.clear(); this.turrets.clear(); this.beds.clear();
-    if (b && Array.isArray(b.pieces)) { for (const q of b.pieces) if (PIECES[q.t] && MATS[q.m] && Number.isInteger(q.id)) this.pieces.set(q.id, q); this.stock = { ...b.stock }; this.nextId = Math.max(b.nextId || 1, ...[...this.pieces.keys()].map(k => k + 1)); }
+    if (b && Array.isArray(b.pieces)) { b = moveBase(b); for (const q of b.pieces) if (PIECES[q.t] && MATS[q.m] && Number.isInteger(q.id)) this.pieces.set(q.id, q); this.stock = { ...b.stock }; this.nextId = Math.max(b.nextId || 1, ...[...this.pieces.keys()].map(k => k + 1)); }
     setBuilt(this.pieces.values()); this.r.broadcast('base', this.full());
   }
 }

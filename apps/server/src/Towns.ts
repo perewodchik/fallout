@@ -1,6 +1,6 @@
 // Места пустоши (M6.5): кражи и розыск в поселениях, карманы, замки, клетки на Колесе, колодец желаний, задания старост,
 // торговый обоз на дороге. Данные — packages/shared/src/places.ts; документы — docs/systems/crime.md, docs/locations/*.md
-import { ENEMIES, ES, PS, DWELLERS, TOWNS, POCKETS, PLACE_DIALOGS, PLACE_WILD, WHEEL_GROUPS, SHOPS, CONVOY_PACK, WITNESS, ITEMS, INTERACT, wantedFlag, pocketChance, dwellerOf, levelAt,
+import { SONG, TREE, type Note, FORT, POST, inPost, setFort, setPost3, ENEMIES, ES, PS, DWELLERS, TOWNS, POCKETS, PLACE_DIALOGS, PLACE_WILD, WHEEL_GROUPS, SHOPS, CONVOY_PACK, WITNESS, ITEMS, INTERACT, wantedFlag, pocketChance, dwellerOf, levelAt,
   dwellerPosAt, IZDELIE_BELL_WINDOW, IZDELIE_SCHEDULES, V156_SCHEDULES, V189_SCHEDULES, V163_DWELLERS, v174Start, V174_SCHEDULES, isBetween,
   type Town, type Interactable, type Container } from '@db/shared';
 import type { WorldRoom, Player, Enemy } from './WorldRoom.ts';
@@ -11,7 +11,6 @@ import { valueOf } from './Mission.ts';
 const DT = 1 / 30;
 const HOME_FAR = 40;     // м — ополчение без нарушителя ближе этого возвращается на пост
 const FLEE_GONE = 40;    // м — сбежавший обоз исчезает, когда от всех игроков дальше этого
-const guardTag = (t: Town) => `wild:${t}_guard`;
 const TOWN_OF_TAG = new Map(PLACE_WILD.filter(g => g.town).map(g => [`wild:${g.id}`, g.town!]));
 
 const V163_IDS = V163_DWELLERS.map(d => d.id);
@@ -28,7 +27,44 @@ export class Towns {
   wanted(t: Town | undefined) { return !!t && !!this.m.flags[wantedFlag(t)]; }
   /** Жители, которых сейчас видно (пленники ушли, Сенька дома — только с флагом) */
   present(d: { show?: string; gone?: string }) { return (!d.show || this.m.flags[d.show]) && !(d.gone && this.m.flags[d.gone]); }
-  guards(t: Town) { return this.room.enemies.filter(e => e.tag === guardTag(t) && e.state !== ES.Dead); }
+  guards(t: Town) { return this.room.enemies.filter(e => TOWN_OF_TAG.get(e.tag) === t && e.state !== ES.Dead); }
+
+  // ——— форт Ордена: без пропуска не войти ———
+  /** Сколько секунд ещё длится тревога; в форте чужих нет — стихает */
+  fortAlarm = 0; private inFort = new Map<string, number>(); private hailT = 0;
+  fortPass() { const f = this.m.flags; return !!(f.order_pass || f.order_trial || f.order_core || f.order_in); }
+  private fortHostile(t: Town) { return this.wanted(t) || t === 'arsenal' && this.fortAlarm > 0; }
+  private fort(ps: Player[]) {
+    setFort(!!this.m.flags.order_in); const f = this.m.flags; this.hailT = Math.max(0, this.hailT - DT);
+    if (this.fortPass()) { if (this.fortAlarm) { this.fortAlarm = 0; this.calm('arsenal'); } return; }
+    let near = false;
+    for (const p of ps) {
+      const { x0, x1, z0, z1, gate } = FORT, out = Math.max(x0 - p.s.x, p.s.x - (x1 - 2), z0 - p.s.z, p.s.z - z1), was = this.inFort.get(p.id); if (out < 35) near = true;
+      if (out > 0) {   // снаружи: у ворот окликают, и начинается задание «Стальной Купол»
+        this.inFort.set(p.id, 0);
+        if (Math.abs(p.s.x - gate.x - 7) < 8 && Math.abs(p.s.z - gate.z) < 11 && !this.hailT && !this.fortAlarm) { this.hailT = 45; this.m.say('Паладин Рубеж', 'Стоять! Без пропуска ни шагу за ворота. Сначала ко мне.'); if (!f.order_seen) { f.order_seen = true; this.m.sync(); } }
+        continue;
+      }
+      // внутри: вошёл своими ногами — тревога сразу; игра загрузилась уже внутри — даём уйти
+      const t = was === undefined ? -25 : was < 0 ? Math.min(-1e-6, was + DT) : 1; this.inFort.set(p.id, t);
+      if (was === undefined) this.m.say('Паладин Рубеж', 'Чужие на территории! Уходите за ворота, даю двадцать секунд.');
+      if (t > -0.01) { if (!this.fortAlarm) { this.m.say('Паладин Рубеж', 'Тревога! Чужие в форте! Огонь!'); this.room.fx.push({ k: 'deny', id: 'fort', text: 'Вы вошли в форт без пропуска. Охрана стреляет, уходите' }); for (const e of this.guards('arsenal')) { e.passive = false; e.alert = Math.max(e.alert, 12); } f.order_seen = true; this.m.sync(); } this.fortAlarm = 8; }
+    }
+    if (this.fortAlarm > 0 && !near && (this.fortAlarm -= DT) <= 0) { this.fortAlarm = 0; this.calm('arsenal'); }
+  }
+  // ——— Пост № 3: без пропуска ворота закрыты, но не стреляют ———
+  private postHail = 0;
+  private post(ps: Player[]) {
+    const f = this.m.flags; setPost3(!!f.post3_pass); if (f.post3_pass) return; const r = this.room; this.postHail = Math.max(0, this.postHail - DT);
+    // миры, начатые до появления ворот: пропуск уже в рюкзаке
+    if (ps.some(p => p.inv.union_pass_temp || p.inv.union_citizen_card || p.inv.union_pass_officer)) { f.post3_job = f.post3_photo = f.post3_pass = true; setPost3(true); this.m.sync(); return; }
+    for (const p of ps) {
+      if (inPost(p.s.x, p.s.z, -0.5)) { p.s.x = POST.gate.x - 6; p.s.z = POST.gate.z; this.m.say('Сержант Груша', 'Без пропуска внутрь нельзя. Фотобудка снаружи, я тоже.'); this.startPost(); continue; }
+      if (!this.postHail && Math.hypot(p.s.x - POST.gate.x + 8, p.s.z - POST.gate.z) < 13) { this.postHail = 90; if (!f.post3_photo) this.m.say('Сержант Груша', 'Добрый день! Ворота закрыты, пока нет пропуска. Подойдите ко мне, это быстро.'); this.startPost(); }
+    }
+  }
+  private startPost() { if (this.m.flags.post3_job) return; this.m.flags.post3_job = true; this.m.sync(); }
+  private calm(t: Town) { if (!this.wanted(t)) for (const e of this.guards(t)) { e.passive = true; e.alert = 0; e.target = ''; e.state = ES.Idle; } }
 
   /** Кто видит игрока в поселении (кроме жертвы): житель — лицом к нему, ополченец — кругом; присевшего — вдвое ближе */
   witness(p: Player, t: Town, except = ''): string | null {
@@ -55,7 +91,7 @@ export class Towns {
     if (this.m.flags[f]) return;
     this.m.flags[f] = true;
     this.m.say(who, ['Вор! Держи вора!', 'Ах вы ж… Ополчение, сюда!', 'Руки прочь! Караул!'][Math.floor(Math.random() * 3)]);
-    this.room.fx.push({ k: 'deny', id: 'crime', text: `Розыск: ${TOWNS[t].name}. Ополчение стреляет. Штраф — у старосты` });
+    this.room.fx.push({ k: 'deny', id: 'crime', text: `Розыск: ${TOWNS[t].name}. ${t === 'elevator' ? 'Патруль стреляет. Явиться с повинной — к дежурному в караульной' : 'Ополчение стреляет. Штраф — у старосты'}` });
     this.m.sync();
   }
   clearWanted(t: Town) {
@@ -106,6 +142,7 @@ export class Towns {
       if ((p.inv.caps ?? 0) < 1) return deny('Нет даже крышки');
       p.use = { id: it.id, t: 0, hold: it.hold, how: '' }; return true;
     }
+    if (it.id.startsWith('kl_b_')) { p.use = { id: it.id, t: 0, hold: it.hold, how: '' }; return true; }
     if (it.id.startsWith('puddle_')) {
       p.use = { id: it.id, t: 0, hold: it.hold, how: 'Набрать воды' }; return true;
     }
@@ -120,6 +157,15 @@ export class Towns {
   alarmWheel(p: Player) {
     for (const e of this.room.enemies) if (WHEEL_GROUPS.some(g => e.tag === `wild:${g}`) && e.state !== ES.Dead) { e.passive = false; e.alert = Math.max(e.alert, 12); }
     this.m.say(p.name, 'Звон на всё Колесо. Сейчас набегут!');
+  }
+  /** Сколько нот песни сыграно верно (общий счёт отряда) */
+  private notes = 0;
+  /** Дерево жажды: отряд звенит бутылками; вся песня подряд — в колодец возвращается вода */
+  private bottle(p: Player, n: Note) {
+    const r = this.room, f = this.m.flags; r.fx.push({ k: 'ding', n }); if (f.kl_water) return; const was = this.notes; this.notes = n === SONG[was] ? was + 1 : n === SONG[0] ? 1 : 0;
+    if (this.notes === 3) this.m.say(p.name, 'В колодце что-то булькнуло. Продолжаем.'); else if (was > 1 && this.notes < was) this.m.say(p.name, 'Сбились. Внизу опять тихо. Сначала.');
+    if (this.notes < SONG.length) return; this.notes = 0; f.kl_song = f.kl_water = true; r.giveXp(150, 'В Сухом Ключе снова вода');
+    for (const q of r.players.values()) if (Math.hypot(q.s.x - TREE.x, q.s.z - TREE.z) < 30) r.give(q, { water: 2 }, 'колодец'); this.m.say('Дед Митрич', 'Бьёт! Ключ бьёт! Люди, сюда! Несите всё, во что можно налить!'); this.m.sync();
   }
   complete(p: Player, it: Interactable, how: string): boolean {
     if (!it.place) return false;
@@ -146,6 +192,7 @@ export class Towns {
         : 'Ну наконец-то. Открою лавку на Горе Мусора — для вас скидок не обещаю, но товар будет. А в Тихой Гавани, у дальнего трейлера, моя заначка. Берите, заслужили.');
       this.m.sync(); return true;
     }
+    if (it.id.startsWith('kl_b_')) { this.bottle(p, it.id.slice(5) as Note); return true; }
     if (it.id === 'wish_well') {
       r.take(p, 'caps', 1);
       r.legends.p46.ark.on(p, { do: 'ark_well_coin' });
@@ -179,6 +226,7 @@ export class Towns {
       return true;
     }
     if (it.id === 'order_bench') { r.power.service(p); return true; }
+    if (it.id === 'order_tag') { if (!f.order_tag) { f.order_tag = true; r.give(p, { caps: 18, ammo10: 12 }, 'связной Ордена'); this.m.say(p.name, 'Планшет связного Ордена. На корпусе номер и имя: Лис.'); this.m.sync(); } return true; }
     if (it.id === 'order_wreck') {
       if (f.order_core) return true; f.order_core = true; r.give(p, { power_cell: 1 }, 'дозор Ордена'); r.giveXp(60, 'Ячейка дозора');
       this.m.say(p.name, 'Ячейка тёплая. На внутренней стороне нагрудника выцарапано: «Кремень. Если нашли — отнесите Ворону».'); this.m.sync(); return true;
@@ -244,6 +292,7 @@ export class Towns {
       if (it.id.startsWith('union_stake_')) { un.on(p, { do: 'union_open', tab: 'r04' }); return true; }
       if (it.id === 'union_lift' && !['scouted', 'distracted'].includes(un.heistStep)) { un.loadSack(p); return true; }
       if (it.id === 'union_lift') { un.on(p, { do: 'union_open', tab: 'heist' }); return true; }
+      if (it.id === 'union_water') { un.waterBeds(p); return true; }
       if (it.id === 'union_photobooth') r.legends.union.on(p, { do: 'union_photo' });
       else r.legends.union.on(p, { do: 'union_open', tab: tabMap[it.id] ?? 'r02' });
       return true;
@@ -269,13 +318,18 @@ export class Towns {
     if (npc === 'leonya') return this.volna.startNode();
     const f = this.m.flags, town = (Object.keys(TOWNS) as Town[]).find(t => TOWNS[t].elder === npc);
     if (town && f[wantedFlag(town)] && tree.wanted) return 'wanted';
+    if (npc === 'rubezh') return f[wantedFlag('arsenal')] ? 'crime' : this.fortPass() ? 'start' : 'stop';
+    if (npc === 'u_sergeant') return f.post3_pass ? 'start' : f.post3_photo ? 'photo' : f.post3_talk ? 'again' : 'stop';
+    if (npc === 'bravina' && f.post3_pass && !f.post3_met) return 'intro';
     if (npc === 'voron') return f.order_in ? 'in' : f.order_core ? 'back' : f.order_trial ? 'wait' : 'start';
     if (npc === 'agafya' && f.freed_senka && !f.senka_paid) return 'senka_back';
+    if (npc === 'mitrich' && f.kl_water) return f.kl_thanks ? 'wet' : 'water';
     if (npc === 'gaika' && f.kingDead && !f.king_paid) return 'bounty';
     return 'start';
   }
   endDialog(npc: string, end: string, sp: Player | undefined) {
     const r = this.room, f = this.m.flags;
+    if (npc === 'bravina' && f.post3_pass && !f.post3_met) { f.post3_met = true; r.giveXp(40, 'Комиссар Бравина'); this.m.sync(); }
     if (end.startsWith('volna_')) { this.volna.dialogEnd(end); return; }
     if (end.startsWith('v156_')) { r.vaults.v156DialogEnd(end, sp); return; }   // Убежище 156: исходы разговоров и совета
     if (end.startsWith('v189_')) { r.vaults.v189DialogEnd(end, sp); return; }   // Убежище 189: исходы разговоров, собрание у Автомата
@@ -283,6 +337,9 @@ export class Towns {
     if (end.startsWith('v163_')) { r.vaults.dream.dialogEnd(end); return; }   // Убежище 163: сон
     switch (end) {
       case 'fine': { const t = (Object.keys(TOWNS) as Town[]).find(t => TOWNS[t].elder === npc); if (t) this.clearWanted(t); r.giveXp(10, 'Уладили дело со старостой'); return; }
+      case 'order_seen': f.order_seen = true; this.m.sync(); return;
+      case 'order_pass': if (f.order_pass) return; f.order_pass = true; r.giveXp(40, 'Пропуск в форт'); this.m.sync(); return;
+      case 'order_fine': this.clearWanted('arsenal'); return;
       case 'order_trial': f.order_trial = true; this.m.sync(); return;
       case 'order_join': if (f.order_in) return; f.order_in = true; if (sp) r.give(sp, { caps: 80 }, 'Командор Ворон'); r.giveXp(150, 'Послушники Ордена'); this.m.sync(); return;
       case 'senka_job': f.senka_job = true; this.m.sync(); return;
@@ -298,6 +355,10 @@ export class Towns {
       case 'pyl_hush': if (!f.pyl_busted) { f.pyl_busted = true; if (sp) r.give(sp, { caps: 20 }, 'Аристарх Пыль'); r.giveXp(20, 'Раскусили подделку Пыля'); this.m.sync(); } return;
       case 'fitil_talk': r.legends.set('fitil_offer', true); return;
       case 'evsey_open_map': if (sp) r.legends.homes.on(sp, { do: 'homes_open_map' }); return;
+      case 'post3_start': f.post3_job = f.post3_talk = true; this.m.sync(); return;
+      case 'post3_pass': r.legends.union.issuePass(); return;
+      case 'union_open_rumors': if (sp) r.legends.union.on(sp, { do: 'union_open', tab: 'rumors' }); return;
+      case 'union_open_money': f.r02_job = true; this.m.sync(); if (sp) r.legends.union.on(sp, { do: 'union_open', tab: 'money' }); return;
       case 'union_open_board': if (sp) r.legends.union.on(sp, { do: 'union_open', tab: 'board' }); return;
       case 'union_open_r01': if (sp) r.legends.union.on(sp, { do: 'union_open', tab: 'r01' }); return;
       case 'union_open_r02': if (sp) r.legends.union.on(sp, { do: 'union_open', tab: 'r02' }); return;
@@ -367,7 +428,7 @@ export class Towns {
   private walkers = [...Object.keys(IZDELIE_SCHEDULES), ...Object.keys(V156_SCHEDULES), ...Object.keys(V189_SCHEDULES), ...V163_IDS, ...Object.keys(V174_SCHEDULES)].flatMap(id => { const d = DWELLERS.find(x => x.id === id); return d ? [{ d, talk: INTERACT.find(i => i.id === `talk_${id}`), pock: INTERACT.find(i => i.id === `pocket_${id}`) }] : []; });
   update() {
     this.volna.update();
-    const r = this.room, ps = [...r.players.values()].filter(p => p.state === PS.Ok && levelAt(p.s.x) === 4);
+    const r = this.room, ps = [...r.players.values()].filter(p => p.state === PS.Ok && levelAt(p.s.x) === 4); this.fort(ps); this.post(ps);
     // Сдвигаем точки взаимодействия жителей с распорядком (Изделие) по часам долины
     if (--this.walkT < 0) { this.walkT = 9; for (const { d, talk, pock } of this.walkers) {
       const pos = dwellerPosAt(d, r.worldTime);
@@ -378,7 +439,7 @@ export class Towns {
     // ополчение: никого рядом — назад на пост; розыск снят — снова мирные
     for (const e of r.enemies) {
       const t = TOWN_OF_TAG.get(e.tag); if (!t || e.state === ES.Dead) continue;
-      if (!this.wanted(t) && !e.passive) { e.passive = true; e.alert = 0; }
+      const hostile = this.fortHostile(t); if (!hostile && !e.passive) { e.passive = true; e.alert = 0; } if (hostile && e.passive && (t === 'arsenal' || t === 'elevator')) { e.passive = false; e.alert = 12; } if (e.def.static) continue;
       const [hx, hz] = e.home, away = Math.hypot(e.x - hx, e.z - hz);
       if ((e.passive || nearest(e.x, e.z) > HOME_FAR) && away > 0.8) {
         const [wx, wz] = r.waypoint(e, hx, hz); r.moveEnemy(e, wx, wz, e.def.speed * 0.6); e.yaw = Math.atan2(wx - e.x, wz - e.z); e.state = ES.Chase;

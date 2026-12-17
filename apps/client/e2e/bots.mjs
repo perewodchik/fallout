@@ -5,7 +5,7 @@ export const URL = process.env.URL || 'http://localhost:7777/?q=low';
 export const shots = process.argv.includes('--shots') ? process.argv[process.argv.indexOf('--shots') + 1] : null;
 export const browser = await chromium.launch({ channel: process.env.CHANNEL || undefined, args: process.env.GPU ? [process.platform === 'darwin' ? '--use-angle=metal' : '--use-angle=d3d11', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 export const errors = [], pages = [];
-const hero = (name, sex, trim, profile) => ({ name, look: { sex, hair: sex === 'f' ? 'Hair_Long' : 'Hair_SimpleParted', hairColor: sex === 'f' ? '#8e2c1f' : '#3b2416', trim, num: '67' }, profile });
+const hero = (name, sex, trim, profile) => ({ made: true, name, look: { sex, hair: sex === 'f' ? 'Hair_Long' : 'Hair_SimpleParted', hairColor: sex === 'f' ? '#8e2c1f' : '#3b2416', trim, num: '67' }, profile });
 export const VASYA = hero('Вася', 'm', '#e8b83a', { stats: { СИЛ: 4, ВОС: 5, ВЫН: 5, ИНТ: 6, ХАР: 10, ЛОВ: 4, УДЧ: 6 }, tags: ['Красноречие', 'Наука', 'Взлом'], bg: 2 });
 export const MASHA = hero('Маша', 'f', '#58d4ff', { stats: { СИЛ: 7, ВОС: 6, ВЫН: 7, ИНТ: 4, ХАР: 4, ЛОВ: 7, УДЧ: 5 }, tags: ['Лёгкое оружие', 'Медицина', 'Вождение'], bg: 4 });
 export async function player(h) {
@@ -70,6 +70,7 @@ export async function say(page, start) {
   const i = await page.evaluate(t => { const b = [...document.querySelectorAll('.dialog .opts button')]; const j = t ? b.findIndex(x => x.textContent.includes(t)) : 0; return j; }, start);
   if (i < 0) throw new Error(`нет реплики «${start}»: ` + await page.evaluate(() => [...document.querySelectorAll('button')].map(b => b.textContent).join(' | ')));
   await tap(page, `Digit${i + 1}`); await page.waitForTimeout(500);
+  if (await page.$('.dialog .opts button.bye')) { await tap(page, 'Digit1'); await page.waitForTimeout(300); }   // «До свидания»
 }
 export async function finish(title) {
   await browser.close();

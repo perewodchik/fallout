@@ -37,8 +37,8 @@ export type Binds = Record<string, string>;
 const DEF: Binds = Object.fromEntries(KEY_ACTIONS.map(a => [a.id, a.code]));
 export const defaultBinds = (): Binds => ({ ...DEF });
 
-/** Эти клавиши заняты насовсем: Esc — пауза, цифры — быстрые слоты, F3 — сеть, системные клавиши */
-export const RESERVED = /^(Escape|Digit[0-9]|F3|F5|F11|F12|Meta(Left|Right)|OSLeft|OSRight|ContextMenu)$/;
+/** Эти клавиши заняты насовсем: Esc — пауза, цифры — быстрые слоты, F1 — баг-репорт, F3 — сеть, системные клавиши */
+export const RESERVED = /^(Escape|Digit[0-9]|F1|F3|F5|F11|F12|Meta(Left|Right)|OSLeft|OSRight|ContextMenu)$/;
 
 /** Сохранённые клавиши → полный набор: чужие и повторы отбрасываются, недостающие — по умолчанию */
 export function cleanBinds(raw: unknown): Binds {

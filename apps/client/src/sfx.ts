@@ -57,6 +57,12 @@ export function sfx(name: Sfx, dist = 0, pan = 0, vol = 1, rate = 1) {
   s.connect(f).connect(g).connect(p); p.connect(master); p.connect(room); s.start(); s.onended = () => p.disconnect();
 }
 
+/** Звон стеклянной бутылки на частоте hz: три обертона, быстрый удар и долгий хвост */
+export function chime(hz: number, dist = 0, pan = 0, vol = 1) {
+  if (dist > 50) return; const c = ctx ?? audio(); if (!c || !master || !room || c.state !== 'running') return; const t = c.currentTime, out = c.createGain(), p = c.createStereoPanner(); out.gain.value = vol * 0.32 / (1 + dist / 7); p.pan.value = Math.max(-0.85, Math.min(0.85, pan)); out.connect(p); p.connect(master); p.connect(room);
+  for (const [k, a, len] of [[1, 1, 2.4], [2.76, 0.35, 1], [5.4, 0.14, 0.35]]) { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = hz * k; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0004, t + len); o.connect(g).connect(out); o.start(t); o.stop(t + len + 0.05); if (k === 1) o.onended = () => p.disconnect(); }
+}
+
 /** Выстрел: вблизи — запись ствола, издалека — отдельная запись с дальней точки */
 export function gunshot(cls: WeaponClass | 'turret' | 'robot', dist = 0, pan = 0) {
   const far = Math.min(1, Math.max(0, (dist - 12) / 25));
@@ -78,6 +84,7 @@ export function loopSound(name: Sfx): Loop | null {
   };
 }
 const decoded = new Map<string, AudioBuffer>();
+const klodKeys: string[] = [];
 /** Речь: запись целиком, с измерителем громкости (по нему двигаются губы). radio — «через динамик» */
 /** Выравнивание громкости записей: тихий микрофон и громкий звучат одинаково (по средней громкости речи, без перегруза) */
 const gains = new WeakMap<AudioBuffer, number>();
@@ -88,7 +95,10 @@ function evenGain(b: AudioBuffer) {
 }
 export async function playBuffer(key: string, data: ArrayBuffer, radio = false) {
   const c = ctx ?? audio(); if (!c || !master || !room || c.state !== 'running') return null;
-  if (!decoded.has(key)) decoded.set(key, await c.decodeAudioData(data.slice(0)));
+  if (!decoded.has(key)) {
+    decoded.set(key, await c.decodeAudioData(data.slice(0)));
+    if (key.startsWith('live:') || key.startsWith('klod:')) { klodKeys.push(key); if (klodKeys.length > 64) decoded.delete(klodKeys.shift()!); }
+  }
   const s = c.createBufferSource(), g = c.createGain(), an = c.createAnalyser(); s.buffer = decoded.get(key)!; an.fftSize = 512; g.gain.value = 1.25 * evenGain(s.buffer);
   if (radio) { const hp = c.createBiquadFilter(), lp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 420; lp.type = 'lowpass'; lp.frequency.value = 2900; s.connect(hp).connect(lp).connect(g); } else s.connect(g);
   g.connect(an); g.connect(master); const w = c.createGain(); w.gain.value = 0.35; g.connect(w).connect(room);

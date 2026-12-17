@@ -843,7 +843,7 @@ export function LuckyShowHud() {
             <div className="lshow-card">
               <h3>АППАРАТНАЯ «МЕДЬ-ТВ» · ЖУРНАЛ КОНФЕРАНСЬЕ-3</h3>
               <p className="lshow-mono">{SHOW_HOST.logText}</p>
-              <p className="lshow-note">Зацепка добавлена в браслет «Пульс-3» (вкладка ДЕЛО).</p>
+              <p className="lshow-note">Зацепка добавлена в браслет «Пульс-3» (ДАННЫЕ → ЗАПИСИ).</p>
             </div>
           )}
 

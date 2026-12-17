@@ -617,15 +617,15 @@ export interface StrelaStation {
 }
 
 export const STRELA_STATIONS: StrelaStation[] = [
-  { id: 'brod', name: 'Станция «Ржавый Брод»', x: 508, z: -56, t: 0 },
+  { id: 'brod', name: 'Станция «Ржавый Брод»', x: 532, z: -44, t: 0 },
   { id: 'izdelie', name: 'Станция «Изделие» (Депо)', x: 744, z: 28, t: 0.32 },
   { id: 'gora', name: 'Станция «Гора Мусора»', x: 1282, z: 56, t: 1 },
 ];
 
 /** Опорные точки пути монорельса «Стрела» (Ржавый Брод → Изделие → Гора Мусора) */
 export const STRELA_SPLINE: [number, number][] = [
-  [508, -56],
-  [538, -32],
+  [532, -44],
+  [541, -31],
   [600, -2],
   [680, 22],
   [744, 28],

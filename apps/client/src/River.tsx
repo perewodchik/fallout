@@ -25,13 +25,22 @@ export function Water() {
       sh.fragmentShader = `varying vec3 vW; uniform float uT; uniform vec2 uZ;
 float wh(vec2 p){ p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float wn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(wh(i), wh(i+vec2(1,0)), f.x), mix(wh(i+vec2(0,1)), wh(i+vec2(1,1)), f.x), f.y); }
-float waves(vec2 p){ return wn(p * vec2(.35, .8) + vec2(uT * .35, 0.)) + .5 * wn(p * vec2(1.1, 2.1) + vec2(uT * .7, uT * .12)) + .25 * wn(p * vec2(3.1, 4.7) + vec2(uT * 1.1, -uT * .2)); }
+mat2 wr(float a){ float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
+float waves(vec2 p){ p += .55 * vec2(wn(p * .21 + uT * .05), wn(p * .23 + 9. - uT * .04)); return .9 * wn(p * vec2(.32, .55) + vec2(uT * .32, 0.)) + .5 * wn(wr(.5) * p * 1.05 + vec2(uT * .6, uT * .1)) + .26 * wn(wr(-.7) * p * 2.6 + vec2(uT * .9, -uT * .25)) + .11 * wn(wr(1.2) * p * 6.3 + vec2(uT * 1.3, uT * .5)); }
+// расстояние до бортов барж и свай моста — там пена и тень
+float box2(vec2 p, vec2 c, vec2 h){ vec2 d = abs(p - c) - h; return length(max(d, 0.)) + min(max(d.x, d.y), 0.); }
+float nose(vec2 p, float cx){ float t = clamp((-138. - p.y) / 9., 0., 1.); return p.y < -138. ? abs(p.x - cx) - 11. * (1. - t * t) : 1e3; }
+float shoreD(vec2 p){ float d = min(box2(p, vec2(477., -114.), vec2(11., 24.)), box2(p, vec2(523., -114.), vec2(11., 24.))); if (p.y > -147.6) d = min(d, min(nose(p, 477.), nose(p, 523.))); vec2 q = vec2(abs(abs(p.x - 500.) - 7.), mod(p.y, 8.) - 4.); if (p.y > -147. && p.y < -62.) d = min(d, length(q) - .35); return d; }
 ` + sh.fragmentShader
         .replace('#include <normal_fragment_maps>', `float wd = length(vW - cameraPosition), wk = .34 / (1. + wd * .03); vec2 wp = vW.xz; float w0 = waves(wp);
         vec3 wN = normalize(vec3(-(waves(wp + vec2(.12, 0.)) - w0) * wk / .12, 1., -(waves(wp + vec2(0., .12)) - w0) * wk / .12)); normal = normalize((viewMatrix * vec4(wN, 0.)).xyz);`)
         .replace('#include <map_fragment>', `float rim = min(vW.z - uZ.x, uZ.y - vW.z), deep = smoothstep(2., 15., rim); float silt = wn(vW.xz * vec2(.05, .16) + vec2(uT * .04, 0.));
         diffuseColor.rgb = mix(vec3(.17, .145, .085), vec3(.045, .066, .05), deep) * (.8 + .45 * silt); diffuseColor.a = mix(.72, .95, deep);
-        float line = smoothstep(.72, .9, wn(vW.xz * vec2(.22, 1.5) + vec2(uT * .5, 0.))) * .05; diffuseColor.rgb += line;`);
+        float gd = shoreD(vW.xz), fo = wn(vW.xz * 2.3 + vec2(uT * .5, uT * .2)) * .6 + wn(vW.xz * 6.1 - vec2(uT * .3, 0.)) * .4;
+        diffuseColor.rgb *= mix(.5, 1., smoothstep(0., 2.6, gd)); float foam = smoothstep(.95, .1, gd + fo * .9) * .55;                        // у бортов
+        float tr = wn(vW.xz * vec2(.07, .5) + vec2(uT * .22, 0.)); foam += smoothstep(.74, .92, tr) * smoothstep(.45, .7, fo) * .16;             // редкие дорожки пены по течению
+        float oil = smoothstep(.6, .85, wn(vW.xz * vec2(.12, .2) + 40.)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.07, .085, .06), oil * .5);
+        float edge = smoothstep(3.2, 1.4, rim) * smoothstep(.35, .6, fo); foam += edge * .22; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62, .6, .52), foam);`);
     }; return m;
   }, []);
   useFrame(({ clock }) => { mat.userData.u.uT.value = clock.elapsedTime; mat.envMapIntensity = 0.35 + 0.5 * Math.min(1, SKY.light.r); });

@@ -106,10 +106,10 @@ test('реактор: перегрузка — таймер, меньше охр
   const m = r.mission, a = r.players.get('A');
   assert.equal(m.reactorLeft(), undefined);
   // без тока подъёмник не едет
-  m.flags.keycard = true; m.flags.hall3 = true; place(a, 104, 42.2); m.startUse(a, 'cargo3'); run(r, 1); assert.ok(a.s.x > 90 && !a.ride, 'подъёмник обесточен');
+  m.flags.keycard = true; m.flags.hall3 = true; place(a, 104.9, 42.2); m.startUse(a, 'cargo3'); run(r, 1); assert.ok(a.s.x > 90 && !a.ride, 'подъёмник обесточен');
   place(a, 87, 19.6); m.startUse(a, 'reactor_term'); run(r, 5.3);
   assert.ok(m.flags.reactor); assert.ok(Math.abs(m.reactorLeft() - REACTOR_TIME) < 1, `таймер ${m.reactorLeft()}`);
-  place(a, 104, 42.2); m.startUse(a, 'cargo3'); run(r, 0.9 + rideTime('cargo3') + 0.1);
+  place(a, 104.9, 42.2); m.startUse(a, 'cargo3'); run(r, 0.9 + rideTime('cargo3') + 0.1);
   assert.ok(a.s.x < 0 && a.s.z > 11, 'на посту охраны уровня 1'); assert.equal(m.stage, S.code);
   assert.ok(!r.enemies.some((e: any) => e.def.id === 'guard'), 'лифтовой засады нет — охрана на эвакуации');
   m.setStage(S.hvat);

@@ -1,13 +1,15 @@
 // Машины: каталог и аркадная физика. Детерминированная функция — её считают и сервер (истина), и клиент водителя (предсказание).
 // Описание — docs/systems/vehicles.md, каталог — docs/content/vehicle-catalog.md. Машины ездят только по поверхности (уровень 4).
+import { STATION } from './anchors.ts';
 import { WORLD, type Box } from './world.ts';
 import { floorAt } from './building.ts';
 import { roughAt, terrainAt } from './ground.ts';
 import { nearBoxes } from './near.ts';
-import { HOUSES, HOUSE_HALF } from './surface.ts';
+import { HOUSES, halfX, halfZ } from './surface.ts';
+import { GARAGE17 } from './hillhomes.ts';
 import type { Input } from './movement.ts';
 
-export type CarType = 'farmer' | 'kometa' | 'sand';
+export type CarType = 'farmer' | 'kometa' | 'sand' | 'bus';
 /** Место: смещение от центра машины (вправо, вверх, вперёд); open — сидит снаружи (кузов, турель): виден целиком и стреляет во все стороны */
 export interface Seat { x: number; y: number; z: number; name: string; /** таз сидящего: высота и смещение вперёд — на подушке, а не в багажнике */ hip: [number, number]; open?: boolean; /** лавка: сидит лицом под этим углом к машине, а целится стоя */ face?: number }
 export interface CarDef {
@@ -25,11 +27,14 @@ export const CARS: Record<CarType, CarDef> = {
     seats: [{ x: -0.4, y: 0.09, z: 0.14, hip: [0.65, -0.08], name: 'за рулём' }, { x: 0.4, y: 0.09, z: 0.14, hip: [0.65, -0.08], name: 'впереди' }, { x: -0.42, y: 0.11, z: -0.78, hip: [0.66, -1.02], name: 'сзади слева' }, { x: 0.42, y: 0.11, z: -0.78, hip: [0.66, -1.02], name: 'сзади справа' }] },
   sand: { name: 'Багги «Пескоструй»', hp: 300, hl: 1.85, hw: 0.95, h: 1.7, acc: 12, vmax: 26, grip: 6, turn: 0.62, base: 2.5, cover: 0.7, off: 0.85,
     seats: [{ x: -0.34, y: 0.16, z: 0.02, hip: [0.67, -0.08], name: 'за рулём', open: true }, { x: 0.34, y: 0.16, z: 0.02, hip: [0.67, -0.08], name: 'рядом', open: true }, { x: 0, y: 0.74, z: -0.98, hip: [1.28, -0.8], name: 'на стрелковой площадке', open: true, face: Math.PI }] },
+  bus: { name: 'Автобус № 7', hp: 750, hl: 3.95, hw: 1.2, h: 2.7, acc: 5.5, vmax: 18, grip: 6.5, turn: 0.66, base: 4.2, cover: 0.3, off: 0.62,
+    seats: [{ x: -0.62, y: 0.58, z: 2.5, hip: [1.2, 2.3], name: 'за рулём' }, { x: 0.72, y: 0.58, z: 1.35, hip: [1.2, 1.15], name: 'у двери' }, { x: -0.72, y: 0.58, z: 1.0, hip: [1.2, 0.8], name: 'у окна слева' }, { x: 0.72, y: 0.58, z: -0.05, hip: [1.2, -0.25], name: 'у окна справа' }, { x: -0.72, y: 0.58, z: -0.4, hip: [1.2, -0.6], name: 'сзади слева' }, { x: 0.72, y: 0.58, z: -1.45, hip: [1.2, -1.65], name: 'сзади справа' }] },
 };
 /** Где стоят машины: у дороги, на улице посёлка и у старой мойки */
 export const PARKING: { type: CarType; x: number; z: number; yaw: number }[] = [
-  { type: 'farmer', x: 509.5, z: 122, yaw: 0.06 }, { type: 'kometa', x: 455, z: 97.5, yaw: -Math.PI / 2 }, { type: 'sand', x: 497, z: 2, yaw: 0.5 },
-  { type: 'farmer', x: 388, z: 541, yaw: 0.2 }, { type: 'sand', x: 1266, z: 68, yaw: Math.PI / 2 }, { type: 'farmer', x: 1296, z: 578, yaw: 0.4 }, { type: 'kometa', x: 736, z: 332, yaw: -Math.PI / 2 },
+  { type: 'farmer', x: STATION.x - 13.6, z: STATION.z - 20, yaw: 0.13 }, { type: 'kometa', x: GARAGE17.car[0], z: GARAGE17.car[1], yaw: 0 }, { type: 'sand', x: 497, z: 2, yaw: 0.5 },
+  { type: 'farmer', x: 388, z: 541, yaw: 0.2 }, { type: 'sand', x: 1266, z: 68, yaw: Math.PI / 2 }, { type: 'farmer', x: 1296, z: 578, yaw: 0.4 }, { type: 'kometa', x: 724, z: 349.5, yaw: -Math.PI / 2 },
+  { type: 'bus', x: 701.2, z: 839.4, yaw: 0.36 },   // у остановки Убежища 67, носом к Солнечным Холмам
 ];
 /** Земляные трамплины: центр, куда смотрит подъём (как yaw игрока), ширина, длина, высота */
 export interface Ramp { x: number; z: number; yaw: number; w: number; l: number; h: number }
@@ -70,7 +75,7 @@ export function carLocal(s: { x: number; z: number; yaw: number }, x: number, z:
 export function seatPos(s: { x: number; y: number; z: number; yaw: number }, seat: Seat): [number, number, number] { const sn = Math.sin(s.yaw), cs = Math.cos(s.yaw); return [s.x + cs * seat.x - sn * seat.z, s.y + seat.y, s.z - sn * seat.x - cs * seat.z]; }
 
 /** Машины не заезжают на мост и на берег за воротами Брода (шлагбаум от завала до завала) и не протискиваются в двери домов */
-export const CAR_STOP: Box[] = [{ x: 500, z: -60, w: 34, d: 0.8, h: 1, kind: 'bound' }, ...HOUSES.map((h): Box => ({ x: h.x, z: h.z, w: HOUSE_HALF * 2 + 0.4, d: HOUSE_HALF * 2 + 0.4, h: 3.2, kind: 'bound' }))];
+export const CAR_STOP: Box[] = [{ x: 500, z: -60, w: 34, d: 0.8, h: 1, kind: 'bound' }, ...HOUSES.map((h): Box => ({ x: h.x, z: h.z, w: halfX(h) * 2 + 0.4, d: halfZ(h) * 2 + 0.4, h: 3.2, kind: 'bound' }))];
 
 export function carStep(s0: CarState, inp: CarInput, dt: number, d: CarDef, blobs: Blob[] = [], out?: CarHit, boxes: Box[] = WORLD.boxes): CarState {
   const s = { ...s0 }, sn = Math.sin(s.yaw), cs = Math.cos(s.yaw);

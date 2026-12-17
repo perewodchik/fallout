@@ -8,7 +8,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { NPCS, V189, V189_BOXES, V189_PLUG_BOX, ROOMS189_1, ROOMS189_2, HOTEL_CZ, ceil189, levelAt, setV189Doors, type Box, type Room189 } from '@db/shared';
 import { net } from './net';
-import { Build, M, Static, Stencil, Poster, doorway, tube, wall, wallsIn, type Mat, type Style, type V3 } from './Vault';
+import { Build, M, MP, Static, Stencil, Poster, doorway, tube, wall, wallsIn, type Mat, type Style, type V3 } from './Vault';
 import { SNpc } from './Surface';
 import { useVaultsState } from './VaultsExtra';
 
@@ -122,15 +122,15 @@ function Automat() {
   const [x, z] = V189.automat;
   useFrame((_, dt) => { const f = net.quest.flags; body.current.visible = !f.v189_automat_stolen; drum.current.rotation.x += dt * (f.v189_automat_fair ? 0.6 : 1.4); });
   return <group ref={g} position={[x, 0, z]}>
-    <mesh position={[0, 0.1, 0]} material={M().gold} raycast={noRay}><boxGeometry args={[4.4, 0.2, 2.4]} /></mesh>
+    <mesh position={[0, 0.1, 0]} material={MP().gold} raycast={noRay}><boxGeometry args={[4.4, 0.2, 2.4]} /></mesh>
     <group ref={body}>
-      <mesh position={[0, 1.7, 0]} material={M().emerald} raycast={noRay}><boxGeometry args={[4, 3.2, 2]} /></mesh>
-      <mesh position={[0, 3.35, 0]} material={M().gold} raycast={noRay}><boxGeometry args={[4.2, 0.16, 2.2]} /></mesh>
+      <mesh position={[0, 1.7, 0]} material={MP().emerald} raycast={noRay}><boxGeometry args={[4, 3.2, 2]} /></mesh>
+      <mesh position={[0, 3.35, 0]} material={MP().gold} raycast={noRay}><boxGeometry args={[4.2, 0.16, 2.2]} /></mesh>
       <mesh position={[0, 2.9, 1.01]} raycast={noRay}><planeGeometry args={[3.2, 0.8]} /><meshStandardMaterial map={map} emissive="#e2b546" emissiveIntensity={0.25} emissiveMap={map} /></mesh>
       <group ref={drum} position={[0, 1.7, 1.02]}>
         {suits.map((t, i) => <mesh key={i} rotation-x={i * Math.PI / 2} position={[0, Math.sin(i * Math.PI / 2) * 0.55, Math.cos(i * Math.PI / 2) * 0.55 - 0.55]} raycast={noRay}><planeGeometry args={[1.2, 1.0]} /><meshStandardMaterial map={t} /></mesh>)}
       </group>
-      <mesh position={[2.2, 1.9, 0.3]} rotation-z={-0.3} material={M().steel} raycast={noRay}><cylinderGeometry args={[0.06, 0.06, 1.6]} /></mesh>
+      <mesh position={[2.2, 1.9, 0.3]} rotation-z={-0.3} material={MP().steel} raycast={noRay}><cylinderGeometry args={[0.06, 0.06, 1.6]} /></mesh>
       <mesh position={[2.45, 2.65, 0.3]} raycast={noRay}><sphereGeometry args={[0.16, 14, 10]} /><meshStandardMaterial color="#a01c2a" /></mesh>
     </group>
   </group>;
@@ -151,7 +151,7 @@ function DrawBoard() {
 function Plug() {
   const m = useRef<THREE.Mesh>(null!), b = V189_PLUG_BOX;
   useFrame(() => { m.current.visible = !net.quest.flags.v189_plug; });
-  return <mesh ref={m} position={[b.x, b.h / 2, b.z]} material={M().concrete} raycast={noRay}><boxGeometry args={[b.w, b.h, b.d]} /></mesh>;
+  return <mesh ref={m} position={[b.x, b.h / 2, b.z]} material={MP().concrete} raycast={noRay}><boxGeometry args={[b.w, b.h, b.d]} /></mesh>;
 }
 /** Свечение над реактором: «Техник» жив — пульсирует зелёным (модели светящегося гуля пока нет) */
 function ReactorGlow() {

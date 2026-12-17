@@ -8,6 +8,7 @@ import { PATHS, PAVED, PLACES } from './places.ts';
 import { PARKING, RAMPS } from './vehicles.ts';
 import { INTERACT, NPCS } from './mission.ts';
 import { BASE, BASE_CX, BASE_CZ, CELL } from './building.ts';
+import { ROAD_SIGNS, STATION } from './anchors.ts';
 import { CAMPFIRES } from './campfire.ts';
 import { RAD_SPOTS } from './rad.ts';
 import { MAILBOXES, SIREN_MASTS, TRAFFIC_POS } from './routine.ts';
@@ -57,8 +58,8 @@ export const SCENES: WildScene[] = [   // yaw — только по осям: у
   { kind: 'jam', x: 589, z: 560, yaw: 0, r: 0 }, { kind: 'jam', x: 571, z: 412, yaw: 0, r: 0 }, { kind: 'jam', x: 1428, z: 320, yaw: 0, r: 0 },
   { kind: 'chimneys', x: 460, z: 226, yaw: 0, r: 10 }, { kind: 'chimneys', x: 690, z: 226, yaw: Math.PI, r: 9 }, { kind: 'chimneys', x: 1060, z: 520, yaw: 0, r: 10 }, { kind: 'chimneys', x: 464, z: 700, yaw: 0, r: 10 }, { kind: 'chimneys', x: 1200, z: 440, yaw: 0, r: 10 }, { kind: 'chimneys', x: 1000, z: 720, yaw: Math.PI, r: 9 }, { kind: 'chimneys', x: 800, z: 930, yaw: 0, r: 10 },
   { kind: 'fence', x: 700, z: 276, yaw: 0, r: 8 }, { kind: 'fence', x: 1100, z: 260, yaw: Math.PI / 2, r: 8 }, { kind: 'fence', x: 480, z: 600, yaw: 0, r: 8 }, { kind: 'fence', x: 760, z: 600, yaw: 0, r: 8 }, { kind: 'fence', x: 1180, z: 840, yaw: 0, r: 8 }, { kind: 'fence', x: 1390, z: 520, yaw: Math.PI / 2, r: 8 }, { kind: 'fence', x: 300, z: 440, yaw: 0, r: 8 },
-  { kind: 'tractor', x: 446, z: 420, yaw: Math.PI / 2, r: 5 }, { kind: 'tractor', x: 1180, z: 560, yaw: 0, r: 5 }, { kind: 'tractor', x: 700, z: 560, yaw: Math.PI / 2, r: 5 }, { kind: 'tractor', x: 420, z: 640, yaw: 0, r: 5 }, { kind: 'tractor', x: 1240, z: 680, yaw: Math.PI / 2, r: 5 }, { kind: 'tractor', x: 880, z: 320, yaw: 0, r: 5 },
-  { kind: 'grave', x: 600, z: 286, yaw: 0, r: 3 }, { kind: 'grave', x: 520, z: 560, yaw: 0, r: 3 }, { kind: 'grave', x: 866, z: 258, yaw: 0, r: 3 }, { kind: 'grave', x: 1346, z: 440, yaw: 0, r: 3 }, { kind: 'grave', x: 760, z: 860, yaw: 0, r: 3 }, { kind: 'grave', x: 1300, z: 940, yaw: 0, r: 3 },
+  { kind: 'tractor', x: 418, z: 416, yaw: Math.PI / 2, r: 5 }, { kind: 'tractor', x: 1180, z: 560, yaw: 0, r: 5 }, { kind: 'tractor', x: 700, z: 560, yaw: Math.PI / 2, r: 5 }, { kind: 'tractor', x: 420, z: 640, yaw: 0, r: 5 }, { kind: 'tractor', x: 1240, z: 680, yaw: Math.PI / 2, r: 5 }, { kind: 'tractor', x: 880, z: 320, yaw: 0, r: 5 },
+  { kind: 'grave', x: 600, z: 286, yaw: 0, r: 3 }, { kind: 'grave', x: 520, z: 560, yaw: 0, r: 3 }, { kind: 'grave', x: 866, z: 258, yaw: 0, r: 3 }, { kind: 'grave', x: 1346, z: 440, yaw: 0, r: 3 }, { kind: 'grave', x: 796, z: 866, yaw: 0, r: 3 }, { kind: 'grave', x: 1300, z: 940, yaw: 0, r: 3 },
   { kind: 'pipes', x: 716, z: 170, yaw: 0, r: 6 }, { kind: 'pipes', x: 740, z: 720, yaw: 0, r: 6 }, { kind: 'pipes', x: 1120, z: 340, yaw: 0, r: 6 }, { kind: 'pipes', x: 1020, z: 940, yaw: 0, r: 6 }, { kind: 'pipes', x: 1220, z: 230, yaw: 0, r: 6 }, { kind: 'pipes', x: 560, z: 900, yaw: 0, r: 6 },
   { kind: 'pylon', x: 500, z: 480, yaw: Math.PI / 2, r: 6 }, { kind: 'pylon', x: 900, z: 120, yaw: 0, r: 6 }, { kind: 'pylon', x: 1430, z: 620, yaw: 0, r: 6 }, { kind: 'pylon', x: 900, z: 700, yaw: 0, r: 6 }, { kind: 'pylon', x: 1220, z: 900, yaw: 0, r: 6 }, { kind: 'pylon', x: 1300, z: 180, yaw: 0, r: 6 },
 ];
@@ -87,7 +88,8 @@ const CONTENT = (() => {
   // у трамплина — укатанная полоса: разгон и приземление
   for (const r of RAMPS) { const along = Math.abs(Math.cos(r.yaw)) > 0.5; rect.push([r.x, r.z, along ? 4 : 25, along ? 25 : 4]); }
   for (const [x, z] of SURF_SPAWN) add(x, z, 2); add(...OVERLOOK, 4); add(...(TRAFFIC_POS as P), 2);
-  rect.push([BASE_CX, BASE_CZ, BASE.size * CELL / 2 + 1, BASE.size * CELL / 2 + 1]);
+  rect.push([BASE_CX, BASE_CZ, BASE.size * CELL / 2 + 1, BASE.size * CELL / 2 + 1], [STATION.x + 0.5, STATION.z, 5.5, 9]);
+  for (const [x, z] of ROAD_SIGNS) add(x, z, 2);
   const C = 3, nx = Math.ceil((SURF.x1 - SURF.x0) / C) + 2, nz = Math.ceil((SURF.z1 - SURF.z0) / C) + 2, d = new Float32Array(nx * nz);
   // каждая постройка метит только клетки вокруг себя: дальше FAR расстояние никому не нужно
   const near = new Float32Array(nx * nz).fill(FAR);
@@ -170,7 +172,7 @@ export const ROCKS: Rock[] = (() => {
 export interface Pole { x: number; z: number; y: number; lean: number; dir: number; fallen: boolean; line: number }
 export const POLES: Pole[] = (() => {
   const r = wildRng(404), out: Pole[] = [];
-  const lines: P[][] = [[[772, 970], [740, 890], [702, 794], [654, 694], [616, 606], [596, 516], [584, 428], [568, 336], [557, 268], [546, 204], [537, 164], [527, 128], [522, 78], [519, 30], [514, -18], [511, -56]], [[372, 78], [400, 40], [440, 22], [496, 30]], [[530, 30], [580, 56], [640, 58], [700, 70], [726, 90], [740, 120], [760, 164]], [[560, 300], [620, 290], [760, 262], [900, 250], [960, 300]], [[616, 600], [700, 628], [800, 638], [900, 628], [1000, 614], [1100, 598], [1200, 584], [1262, 568]], [[540, 282], [496, 288], [434, 314], [404, 380], [394, 470], [388, 530]], [[760, 34], [860, 36], [960, 34]], [[1120, 40], [1200, 44], [1262, 46]], [[1440, 200], [1444, 290], [1440, 340]], [[1104, 620], [1102, 700], [1110, 800], [1124, 870]], [[702, 800], [770, 800], [830, 784]]];
+  const lines: P[][] = [[[772, 970], [738, 893], [723, 867], [712, 838], [696, 794], [654, 694], [616, 606], [596, 516], [584, 428], [568, 336], [557, 268], [546, 204], [537, 164], [527, 128], [522, 78], [519, 30], [514, -18], [511, -56]], [[372, 78], [400, 40], [440, 22], [496, 30]], [[530, 30], [580, 56], [640, 58], [700, 70], [726, 90], [740, 120], [760, 164]], [[560, 300], [620, 290], [760, 262], [900, 250], [960, 300]], [[616, 600], [700, 628], [800, 638], [900, 628], [1000, 614], [1100, 598], [1200, 584], [1262, 568]], [[540, 282], [496, 288], [434, 314], [404, 380], [394, 470], [388, 530]], [[760, 34], [860, 36], [960, 34]], [[1120, 40], [1200, 44], [1262, 46]], [[1440, 200], [1444, 290], [1440, 340]], [[1104, 620], [1102, 700], [1110, 800], [1124, 870]], [[702, 800], [770, 800], [830, 784]]];
   lines.forEach((l, li) => { for (let i = 1; i < l.length; i++) { const [ax, az] = l[i - 1], [bx, bz] = l[i], len = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(len / 24)), dir = Math.atan2(bx - ax, bz - az);
     for (let k = i > 1 ? 1 : 0; k <= n; k++) { const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n; if (contentDist(x, z) < 1.6 || asphaltDist(x, z) < 1 || trackDist(x, z) < 1 || ROCKS.some(o => Math.hypot(o.x - x, o.z - z) < 2.5) || SCENES.some(s => Math.hypot(s.x - x, s.z - z) < s.r)) continue; out.push({ x, z, y: terrainAt(x, z), lean: (r() - 0.5) * 0.22, dir, fallen: r() < 0.13, line: li }); } } });
   return out;

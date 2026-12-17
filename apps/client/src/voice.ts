@@ -1,42 +1,72 @@
-// Голоса. Реплики персонажей — записи из папки «озвучка» (сервер отдаёт их по /voice, см. apps/server/src/Voice.ts; нет записи — остаются субтитры),
-// вскрики жителя — записанные выкрики с высотой под выбранный голос. Пока голос звучит, рот персонажа двигается по его громкости.
+// Голоса. Все персонажи (Клод, NPC, живые диалоги, плёнки, радио, роботы) озвучиваются вживую на сервере хоста
+// по /voice/say (Silero v5_ru + контекстные эффекты). Если серверный синтез отключён — откат на записи в «озвучка» или голос браузера.
 import { voiceKey, type Look, type Sex, type Voice } from '@db/shared';
 import type { Face } from './char/face';
 import { playBuffer, sfx, volume } from './sfx';
 
 const BASE = '/voice/';
 let list: Promise<Record<string, string>> | null = null, listAt = 0;
-/** Какие реплики озвучены: ключ → адрес записи. Раз в минуту спрашиваем заново — новые файлы подхватываются на ходу */
 const index = () => { if (!list || performance.now() - listAt > 60_000) { listAt = performance.now(); const was = list; list = fetch(`${BASE}index.json`).then(r => r.ok && /json/.test(r.headers.get('content-type') ?? '') ? r.json() : {}).catch(() => was ?? {}); } return list; };
 const cache = new Map<string, Promise<ArrayBuffer>>();
 export interface Speech { who: string; until: number; level?: () => number }
 /** Кто сейчас говорит — по нему двигаются губы */
 export const speaking = new Map<string, Speech>();
+
 let stopLast: (() => void) | null = null;
-/** Прочитать вслух. Время речи без записи — по длине текста */
+let lastAbort: AbortController | null = null;
+let klodStop: (() => void) | null = null;
+let klodAbort: AbortController | null = null;
+
+/** Прочитать вслух вживую через сервер хоста. Время речи до прихода аудио — по длине текста */
 export async function speak(who: string, text: string) {
-  stopLast?.(); stopLast = null;
-  const sp: Speech = { who, until: performance.now() + Math.min(7, 0.8 + text.length / 15) * 1000 }; speaking.set(who, sp);
-  if (who === 'Клод') { sayAloud(text, sp); return; }
-  const key = (await index())[voiceKey(who, text)]; if (!key || speaking.get(who) !== sp) return;
+  if (!text.trim()) return;
+  const isKlod = who === 'Клод';
+  if (isKlod) hushKlod();
+  else { lastAbort?.abort(); lastAbort = null; stopLast?.(); stopLast = null; }
+
+  const sp: Speech = { who, until: performance.now() + Math.min(12, 1.2 + text.length / 13) * 1000 };
+  speaking.set(who, sp);
+
+  const ac = new AbortController();
+  if (isKlod) klodAbort = ac; else lastAbort = ac;
+
   try {
-    if (!cache.has(key)) cache.set(key, fetch(BASE + key).then(r => { if (!r.ok) throw new Error(`запись ${key}: ${r.status}`); return r.arrayBuffer(); }));
-    const radio = /радио|терминал|громкоговор|кассета|пылесос|реактор/i.test(who);
-    const p = await playBuffer(key, await cache.get(key)!, radio); if (!p) return;
-    if (speaking.get(who) !== sp) { p.stop(); return; }
-    sp.until = performance.now() + p.sec * 1000; sp.level = p.level; stopLast = p.stop;
-  } catch (e) { cache.delete(key); console.warn('голос не проигрался', who, e); }
+    const r = await fetch(`${BASE}say?who=${encodeURIComponent(who)}&t=${encodeURIComponent(text)}`, { signal: ac.signal });
+    if (!r.ok) throw new Error(`live tts ${r.status}`);
+    const data = await r.arrayBuffer();
+    if (ac.signal.aborted || speaking.get(who) !== sp) return;
+    // Контекстный фильтр (радио/плёнка/робот/броня/Fallout-синт) уже наложен на сервере
+    const p = await playBuffer(`live:${who}:${text}`, data, false); if (!p) return;
+    if (ac.signal.aborted || speaking.get(who) !== sp) { p.stop(); return; }
+    sp.until = performance.now() + p.sec * 1000; sp.level = p.level;
+    if (isKlod) klodStop = p.stop; else stopLast = p.stop;
+  } catch (e) {
+    if (ac.signal.aborted || speaking.get(who) !== sp) return;
+    // Запасной путь, если на сервере хоста не установлена нейромодель
+    if (isKlod) { sayAloud(text, sp); return; }
+    const key = (await index())[voiceKey(who, text)]; if (!key || speaking.get(who) !== sp) return;
+    try {
+      if (!cache.has(key)) cache.set(key, fetch(BASE + key).then(r => { if (!r.ok) throw new Error(`запись ${key}: ${r.status}`); return r.arrayBuffer(); }));
+      const radio = /радио|терминал|громкоговор|кассета|пылесос|реактор/i.test(who);
+      const p = await playBuffer(key, await cache.get(key)!, radio); if (!p) return;
+      if (speaking.get(who) !== sp) { p.stop(); return; }
+      sp.until = performance.now() + p.sec * 1000; sp.level = p.level; stopLast = p.stop;
+    } catch (err) { cache.delete(key); console.warn('голос не проигрался', who, e, err); }
+  }
 }
-/** Клод говорит что угодно, записей для него нет: читает голос Windows через браузер */
+
+/** Запасной голос браузера, если на сервере хоста не установлена локальная модель */
 function sayAloud(text: string, sp: Speech) {
-  const tts = window.speechSynthesis; if (!tts) return; tts.cancel(); const ru = tts.getVoices().filter(v => /^ru/i.test(v.lang)); if (!ru.length && tts.getVoices().length) return;   // русского голоса нет — только субтитры
+  const tts = window.speechSynthesis; if (!tts) return; tts.cancel(); const ru = tts.getVoices().filter(v => /^ru/i.test(v.lang)); if (!ru.length && tts.getVoices().length) return;
   const u = new SpeechSynthesisUtterance(text); u.lang = 'ru-RU'; const v = ru.find(v => /dmitr|pavel|male|дмитр|павел/i.test(v.name)) ?? ru[0]; if (v) u.voice = v; u.rate = 1.12; u.pitch = 0.8; u.volume = volume();
   u.onstart = () => { sp.until = performance.now() + 20_000; }; u.onend = u.onerror = () => { sp.until = Math.min(sp.until, performance.now()); }; tts.speak(u);
 }
-export const hushKlod = () => window.speechSynthesis?.cancel();
+
+export function hushKlod() { klodAbort?.abort(); klodAbort = null; klodStop?.(); klodStop = null; window.speechSynthesis?.cancel(); }
 window.speechSynthesis?.getVoices();
+
 /** Замолчать (разговор закрыт) */
-export function hush() { stopLast?.(); stopLast = null; speaking.clear(); }
+export function hush() { lastAbort?.abort(); lastAbort = null; stopLast?.(); stopLast = null; hushKlod(); speaking.clear(); }
 export const isTalking = (who: string) => { const s = speaking.get(who); return s && performance.now() < s.until ? s : null; };
 
 /** Губы персонажа — за его голосом. Вызывать каждый кадр; names — как его подписывают в репликах */

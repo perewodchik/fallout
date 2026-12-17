@@ -11,7 +11,7 @@ await dbg({ at: [512, 378] }); await w(2500); await free([508.5, 2.2, 374, 512, 
 await tap(a, 'KeyV'); await w(900); await shot(a, 'pl_suit2'); await tap(a, 'KeyV');
 await step('снял', async () => { await tap(a, 'KeyJ'); await until(a, () => !window.__net.suitOf(window.__net.id), 5000); await w(800); });
 await shot(a, 'pl_suit3');
-await a.evaluate(() => localStorage.setItem('db.pipTab', 'map')); await a.keyboard.press('Tab'); await w(1800); for (let i = 0; i < 2; i++) await a.click('[aria-label="Мельче"]').catch(() => {}); await w(600); await shot(a, 'pl_map'); await a.keyboard.press('Tab'); await w(700);
+await a.evaluate(() => (localStorage.setItem('db.pipTab', 'data'), localStorage.setItem('db.pipData', 'КАРТА'))); await a.keyboard.press('Tab'); await w(1800); for (let i = 0; i < 2; i++) await a.click('[aria-label="Мельче"]').catch(() => {}); await w(600); await shot(a, 'pl_map'); await a.keyboard.press('Tab'); await w(700);
 await dbg({ at: [441.4, 438.9] }); await w(3500); await shot(a, 'pl_loot0');
 await step('обыскать', async () => { await tap(a, 'KeyE'); await w(1800); await shot(a, 'pl_loot1'); return a.evaluate(() => document.body.innerText.split('\n').filter(s => /мешок|взять/i.test(s)).slice(0, 4)); });
 await step('взять всё из окна', async () => { const was = await a.evaluate(() => window.__net.inv.items.ammo556 ?? 0); await tap(a, 'KeyZ'); await w(300); await a.keyboard.press('z'); await w(900); return a.evaluate(b => [b, window.__net.inv.items.ammo556], was); });

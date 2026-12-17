@@ -21,7 +21,13 @@ export const nativeCode = (e: KeyboardEvent) => remapCode(table, e.code);
 export const kb = (nativeCode: string) => { const a = KEY_ACTIONS.find(x => x.code === nativeCode); return keyLabel(a ? binds[a.id] : nativeCode); };
 
 /** Почему мышь отпущена: panel — игра сама открыла окно (вернём захват, когда окно закроется), esc — игрок нажал Esc, away — ушли из окна */
-export const release = { reason: 'esc' as 'esc' | 'panel' | 'away' };
+/** modalAt — когда в последний раз было открыто окно: Esc, которым его закрыли, не должен открывать паузу */
+export const release = { reason: 'esc' as 'esc' | 'panel' | 'away', modalAt: -1e9 };
+/** Esc ещё зажат. Захватить мышь в этот момент нельзя: браузер снимет захват на отпускании той же клавиши, и игра решит, что игрок вызвал паузу */
+let escUp: Promise<void> = Promise.resolve(), escFree = () => {}, escHeld = false;
+window.addEventListener('keydown', e => { if (e.code === 'Escape' && !escHeld) { escHeld = true; escUp = new Promise(r => { escFree = r; setTimeout(r, 1500); }); } }, true);
+window.addEventListener('keyup', e => { if (e.code === 'Escape') { escHeld = false; setTimeout(escFree, 60); } }, true);
+window.addEventListener('blur', () => { escHeld = false; escFree(); });
 let byGame = false;
 const exitLock = document.exitPointerLock?.bind(document);
 if (exitLock) document.exitPointerLock = () => { if (document.pointerLockElement) byGame = true; exitLock(); };
@@ -30,15 +36,17 @@ export const markPanel = () => { release.reason = 'panel'; };
 document.addEventListener('pointerlockchange', () => {
   if (document.pointerLockElement) return;
   mouse.fire = mouse.aim = false;   // иначе «нажал — держит» оставляет прицел включённым после окна
-  release.reason = byGame ? 'panel' : document.hasFocus() && document.visibilityState === 'visible' ? 'esc' : 'away';
+  release.reason = byGame ? 'panel' : document.hasFocus() && document.visibilityState === 'visible' ? performance.now() - release.modalAt < 1200 ? 'panel' : 'esc' : 'away';
   byGame = false;
 });
 /** Захватить мышь снова. Браузер может отказать (нужен щелчок) — тогда игрок увидит плашку «Щёлкните, чтобы продолжить». */
-export function relock(): Promise<boolean> {
+export async function relock(): Promise<boolean> {
+  if (escHeld) await escUp;
+  if (document.pointerLockElement) return true;
   const c = canvas ?? document.querySelector('canvas[data-engine]') as HTMLElement | null;
-  if (!c?.requestPointerLock) return Promise.resolve(false);
-  try { const r = c.requestPointerLock() as unknown as Promise<void> | undefined; return r && typeof r.then === 'function' ? r.then(() => true, () => false) : Promise.resolve(true); }
-  catch { return Promise.resolve(false); }
+  if (!c?.requestPointerLock) return false;
+  try { const r = c.requestPointerLock() as unknown as Promise<void> | undefined; return r && typeof r.then === 'function' ? r.then(() => true, () => false) : true; }
+  catch { return false; }
 }
 
 const keys = new Set<string>();
@@ -58,7 +66,7 @@ export function bindInput(el: HTMLElement) {
   const down = (e: KeyboardEvent) => {
     if ((e.target as HTMLElement)?.tagName === 'INPUT' || (e.target as HTMLElement)?.tagName === 'TEXTAREA' || capturing) return;
     const c = remapCode(table, e.code);
-    if (['Space', 'Tab', 'F3'].includes(e.code) || ['Space', 'Tab'].includes(c) || (e.ctrlKey && locked())) e.preventDefault();
+    if (['Space', 'Tab', 'F1', 'F3'].includes(e.code) || ['Space', 'Tab'].includes(c) || (e.ctrlKey && locked())) e.preventDefault();
     if (!c) return;   // действие этой клавиши переехало на другую
     if (c === 'Space' && !keys.has('Space')) sample.jump = true;
     if (!e.repeat && (c === 'KeyC' || c === 'ControlLeft') && prefs.crouchToggle && (locked() || (window as any).__forceInput)) crouchOn = !crouchOn;

@@ -7,11 +7,12 @@ import { PS, ES } from '@db/shared';
 import { medOpen, net } from './net';
 import { useUI } from './store';
 import { release, relock, markPanel, kb } from './input';
+import { Invite, PhoneLink } from './Invite';
 import { objectiveNow } from './MissionHud';
 import { SettingsPanel, ControlsPanel } from './SettingsPanels';
 
 /** Открыто другое окно (диалог, взлом, торговля, итоги, мини-игры M6.5, убежища) — пауза не нужна */
-export const modalOpen = () => !!net.panel || (!!net.dlg.node && net.dlg.speaker === net.id) || (net.hack.open && net.hack.hacker === net.id) || (net.pick.open && net.pick.picker === net.id) || net.defuse.open || net.power.open || net.blowVote.open || !!net.court?.open || !!net.mail?.open || !!net.ark?.open || !!net.homes?.openPanel || !!net.union?.openTab || medOpen(net.mednogorsk) || !!net.vaults?.activePanel || !!document.querySelector('.hackwrap') || !!net.quest.done;
+export const modalOpen = () => useUI.getState().bug || !!net.panel || (!!net.dlg.node && net.dlg.speaker === net.id) || (net.hack.open && net.hack.hacker === net.id) || (net.pick.open && net.pick.picker === net.id) || net.defuse.open || net.power.open || net.blowVote.open || !!net.court?.open || !!net.mail?.open || !!net.ark?.open || !!net.homes?.openPanel || !!net.union?.openTab || medOpen(net.mednogorsk) || !!net.vaults?.activePanel || !!document.querySelector('.hackwrap') || !!net.quest.done;
 
 /** Открыто окно — мышь свободна, кто бы ни захватил её секундой раньше. Новое окно достаточно добавить в modalOpen (или дать ему класс hackwrap) */
 export const freeMouse = () => { if (document.pointerLockElement && modalOpen()) document.exitPointerLock(); };
@@ -24,11 +25,11 @@ export function Pause() {
   const [menu, setMenu] = useState(first || release.reason === 'esc');
   useEffect(() => {
     if (first) { entered = true; void relock(); }
-    else if (release.reason === 'panel' && !modalOpen()) void relock();   // окно закрылось — сразу обратно в игру; не вышло — останется плашка
+    else if (release.reason === 'panel' && !modalOpen()) void relock().then(ok => { if (ok && modalOpen()) freeMouse(); });   // окно закрылось — сразу обратно в игру; не вышло — останется плашка
   }, []);
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.code === 'Enter' && !(e.target as HTMLElement)?.closest?.('input, textarea, button')) void relock();   // Enter на кнопке — это нажатие кнопки
-      if (e.code === 'Escape' && !menu) setMenu(true); };
+      if (e.code === 'Escape' && !menu && !e.repeat && performance.now() - release.modalAt > 400) setMenu(true); };   // этим же нажатием закрыли окно — не пауза
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
   }, [menu]);
   if (!menu) return (
@@ -39,7 +40,7 @@ export function Pause() {
 }
 
 function PauseMenu({ first }: { first: boolean }) {
-  const [page, setPage] = useState<'' | 'set' | 'keys'>('');
+  const [page, setPage] = useState<'' | 'set' | 'keys' | 'join'>('');
   const [bye, setBye] = useState(false);
   const [, force] = useState(0);
   useEffect(() => { const t = setInterval(() => force(n => n + 1), 500); return () => clearInterval(t); }, []);
@@ -49,6 +50,7 @@ function PauseMenu({ first }: { first: boolean }) {
         <h1>{first ? 'УБЕЖИЩЕ 67' : 'ПАУЗА'}</h1>
         <button className="btn primary" onClick={() => void relock()}>{first ? 'Начать' : 'Продолжить'}<kbd>Enter</kbd></button>
         <button className="btn" onClick={() => { markPanel(); useUI.getState().set({ pip: true }); }} disabled={net.vitals.state === PS.Dead || !net.hasPip}>Браслет «Пульс-3»<kbd>{kb('Tab')}</kbd></button>
+        <button className={`btn${page === 'join' ? ' on' : ''}`} onClick={() => setPage(page === 'join' ? '' : 'join')}>Позвать друзей</button>
         <button className={`btn${page === 'set' ? ' on' : ''}`} onClick={() => setPage(page === 'set' ? '' : 'set')}>Настройки</button>
         <button className={`btn${page === 'keys' ? ' on' : ''}`} onClick={() => setPage(page === 'keys' ? '' : 'keys')}>Управление</button>
         {!bye ? <button className="btn" onClick={() => setBye(true)}>Выйти в меню</button>
@@ -59,7 +61,7 @@ function PauseMenu({ first }: { first: boolean }) {
         <p className="pnote">Мир не на паузе — игра сетевая.</p>
       </nav>
       <div className="panel pside">
-        {page === 'set' ? <SettingsPanel /> : page === 'keys' ? <ControlsPanel /> : <Around />}
+        {page === 'set' ? <SettingsPanel /> : page === 'keys' ? <ControlsPanel /> : page === 'join' ? <div className="pjoin"><Invite urls={net.hello?.urls} code={net.hello?.code} /><PhoneLink /></div> : <Around />}
       </div>
     </div>
   );

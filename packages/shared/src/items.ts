@@ -1,4 +1,6 @@
 // Предметы и инвентарь (весовой, патроны и ключевое — без веса). Числа — docs/content/items.md, docs/systems/inventory-economy.md
+import { HOME_CONTAINERS } from './hillhomes.ts';
+import { RUST_CONTAINERS } from './rustford.ts';
 import type { Profile } from './profile.ts';
 import { SHOW_ITEMS } from './legends/show.ts';
 import { MEDNOGORSK_ITEMS } from './legends/mednogorsk.ts';
@@ -40,6 +42,8 @@ export const ITEMS: Record<string, ItemDef> = {
   // ——— поверхность (M4–M5) ———
   caps: { id: 'caps', name: 'Крышки', cat: 'money', w: 0, price: 1, desc: 'Деньги пустоши. Наконец-то настоящие.' },
   tape2: { id: 'tape2', name: 'Кассета Веры №2', cat: 'key', w: 0, price: 0, desc: '«Я иду в Ржавый Брод. Если вы за мной — спросите обо мне на мосту.»' },
+  water_filter: { id: 'water_filter', name: 'Фильтр для водяного бака', cat: 'key', w: 0, price: 0, desc: 'Запасной. Его ждут на водонапорной башне в Солнечных Холмах.' },
+  ded_key: { id: 'ded_key', name: 'Ключ деда Архипа', cat: 'key', w: 0, price: 0, desc: 'От сундука в доме №15. Дед Архип разрешил.' },
   tape4: { id: 'tape4', name: 'Кассета Веры №4', cat: 'key', w: 0, price: 0, desc: '«Катализатор у Шиномонтажников, Регулятор в Гранд-Сити, Ядро в Убежище 12.»' },
   vinyl_twist: { id: 'vinyl_twist', name: 'Пластинка «Атомный твист»', cat: 'junk', w: 0.2, price: 60, desc: 'Подарок Кривого Лёни. Гули под неё когда-то танцевали.' },
   parcel: { id: 'parcel', name: 'Посылка для Пахома', cat: 'key', w: 0, price: 0, desc: 'Заказ с доски: отнести отшельнику на западе долины. Не трясти.' },
@@ -165,20 +169,19 @@ export interface Container { id: string; name: string; x: number; z: number; ite
   /** Заперто: навык [название, порог] или ключ-предмет */
   lock?: [string, number]; key?: string
   /** Появляется только с флагом (тайник Риты — после её освобождения) */
-  needs?: string }
+  needs?: string; /** Высота пола, если не на земле (второй этаж), и где верх предмета — для метки */ y?: number; top?: number }
 export const CONTAINERS: Container[] = [
   { id: 'locker_post1', name: 'Шкафчик охраны', x: -17, z: 13.5, items: { ammo10: 12, stim: 1 } },
   { id: 'locker_post2', name: 'Шкафчик охраны', x: -17, z: 17.5, items: { nade: 1, stew: 1, pins: 2 } },
-  { id: 'rack_post', name: 'Оружейная пирамида', x: -6.5, z: 18.2, items: { ammo10: 24, baton: 1 } },
+  { id: 'rack_post', name: 'Оружейная пирамида', x: -6.5, z: 18.2, items: { shotgun: 1, shell12: 12, ammo10: 24, baton: 1 } },
+  { id: 'post_cache', name: 'Ящик дежурного', x: -5.4, z: 12.6, items: { stim: 2, nade: 2, bandage: 2, talons: 25 } },
+  // техуровень: то, что припрятали ремонтники
+  { id: 'tech_stash', name: 'Тайник ремонтников', x: 107, z: 38.6, items: { ammo10: 18, stim: 1, nade: 1, fuse: 1, stew: 1 } },
+  { id: 'tech_locker', name: 'Шкаф химзащиты', x: 89.5, z: 14.6, items: { bandage: 1, water: 1, cleaner: 1 } },
   { id: 'office_locker', name: 'Шкаф смотрителя', x: 17, z: 13.5, items: { cola: 2, talons: 40, fuse: 1 } },
   { id: 'crate_atrium', name: 'Ящик снабжения', x: 12.5, z: -1.6, items: { stim: 1, fuse: 1, ammo10: 8 } },
   // поверхность: пригород Солнечные Холмы (у каждого своё содержимое)
-  { id: 'h17_locker', name: 'Шкаф в доме №17', x: 493, z: 113.2, items: { caps: 15, bandage: 2, clock: 1 } },
-  { id: 'h17_desk', name: 'Письменный стол', x: 486.5, z: 107.6, items: { typewriter: 1, glue: 1 } },
-  { id: 'h14_bed', name: 'Тумбочка у кровати', x: 447, z: 82.4, items: { caps: 8, cleaner: 1, rags: 2 } },
-  { id: 'h16_locker', name: 'Шкаф', x: 466.8, z: 76.4, items: { toaster: 1, fuse: 1, water: 1 } },
-  { id: 'h11_desk', name: 'Кухонный стол', x: 433, z: 107.8, items: { phone: 1, stew: 1, can: 2 } },
-  { id: 'h13_locker', name: 'Шкаф', x: 453.8, z: 113, items: { tube_radio: 1, caps: 10 } },
+  ...HOME_CONTAINERS, ...RUST_CONTAINERS,
   { id: 'road_crate', name: 'Ящик у дороги', x: 480, z: 93.8, items: { ammo10: 12, pipe: 1, fuse: 1 } },
   // пост «Купол-Строй» у шоссе (восточнее дороги, у реки): склад охраны поста
   { id: 'kupol_cache', name: 'Склад поста «Купол-Строй»', x: 966, z: 500.4, items: { rifle: 1, ammo556: 30, servo: 1 } },

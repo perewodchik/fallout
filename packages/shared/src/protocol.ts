@@ -85,6 +85,7 @@ export type Fx =
   | { k: 'hit'; by: string; eid: number; dmg: number; part: string; crit: boolean; kill: boolean; name: string; w?: string }
   | { k: 'hurt'; id: string; dmg: number; from: number }
   | { k: 'atk'; eid: number }
+  /** звякнула бутылка на Дереве жажды */ | { k: 'ding'; n: string }
   | { k: 'down'; id: string } | { k: 'up'; id: string; by: string } | { k: 'respawn'; id: string }
   | { k: 'xp'; amount: number; why: string } | { k: 'level'; id: string; level: number }
   /** перк: взят или сработал («Везунчик») */ | { k: 'perk'; id: string; text: string }
@@ -101,7 +102,11 @@ export type Fx =
   /** База: поставили, снесли, починили, удар врага, пролом, сложили на склад */ | { k: 'build'; what: 'place' | 'plan' | 'remove' | 'fix' | 'hit' | 'break' | 'stock'; x: number; z: number; lv: number; by: string; t: string }
   /** Машина: сели, вышли, гудок, удар, приземление, наезд, починили, загорелась; v — м/с */ | { k: 'car'; id: number; by: string; what: 'in' | 'out' | 'horn' | 'crash' | 'land' | 'ram' | 'fix' | 'fire'; v?: number }
   /** Житель среагировал: поза на t секунд, x z — на что */ | { k: 'folk'; id: string; mood: FolkMood; t: number; x: number; z: number }
-  | { k: 'say'; who: string; text: string; /** слышно только рядом: x, z, радиус (репродукторы, роботы) */ near?: [number, number, number] } | { k: 'used'; id: string; by: string; how: string } | { k: 'deny'; id: string; text: string };
+  | { k: 'say'; who: string; text: string; /** слышно только рядом: x, z, радиус (репродукторы, роботы) */ near?: [number, number, number] } | { k: 'used'; id: string; by: string; how: string } | { k: 'deny'; id: string; text: string } | /** пианино: кто и какая нота (MIDI) */ { k: 'note'; by: string; n: number };
+/** Разговор с жителем своими словами: think — думает, say — ответил, off — разум не подключён (ответ готовой фразой) */
+export interface MsgTalk { npc: string; name: string; q: string; a?: string; st: 'think' | 'say' | 'off' }
+/** Ближе этого житель слышит, что говорят ему, м */
+export const TALK_NEAR = 3.4;
 export type FolkMood = 'scared' | 'hands' | 'alert' | 'bump' | 'cheer' | 'greet';
 export interface MsgFx { fx: Fx[] }
 export interface MsgPong { t: number; st: number }           // 'pong'

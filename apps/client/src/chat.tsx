@@ -5,17 +5,23 @@ import { PS } from '@db/shared';
 import { net } from './net';
 import { held, locked, onKey } from './input';
 import { modalOpen } from './Pause';
+import { nearInteract } from './MissionHud';
 import { useUI } from './store';
 import { sfx } from './sfx';
 import { hushKlod, isTalking } from './voice';
+import { talkTo } from './Talk';
 
 const SR: any = (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition;
 /** Голос доступен только на localhost и https: так устроены браузеры */
 const canHear = !!SR && window.isSecureContext;
 const free = () => (locked() || !!(window as any).__forceInput) && !modalOpen() && !useUI.getState().pip;
 
+net.listener = () => talkTo()?.id;
 export function Chat() {
+  const [who, setWho] = useState<string | null>(null);
+  useEffect(() => { const t = setInterval(() => setWho(free() ? talkTo()?.name ?? null : null), 250); return () => clearInterval(t); }, []);
   const [open, setOpen] = useState(false), [text, setText] = useState(''), [heard, setHeard] = useState<string | null>(null), [err, setErr] = useState('');
+  const [to, setTo] = useState('');
   const rec = useRef<any>(null), input = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const listen = () => {
@@ -26,7 +32,7 @@ export function Chat() {
       r.onend = () => { if (rec.current === r) rec.current = null; setHeard(null); if (said.trim()) net.chat(said.trim(), true); };
       try { r.start(); } catch { rec.current = null; setHeard(null); }
     };
-    const off = onKey(c => { if (!free()) return; if (c === 'Enter') { setText(''); setOpen(true); } if (c === 'KeyY' && !rec.current) listen(); });
+    const off = onKey(c => { if (!free()) return; if (c === 'Enter') { setText(''); setTo(talkTo()?.name ?? ''); setOpen(true); } if (c === 'KeyY' && !rec.current) listen(); });
     const t = setInterval(() => { if (rec.current && !held('KeyY')) rec.current.stop(); }, 60);
     return () => { off(); clearInterval(t); rec.current?.abort(); };
   }, []);
@@ -37,9 +43,12 @@ export function Chat() {
     if (e.key === 'Enter') { if (text.trim()) { net.chat(text.trim()); sfx('ui'); } close(); }
     if (e.key === 'Escape') close();
   };
-  if (open) return <div className="chat"><span>&gt;</span><input ref={input} value={text} maxLength={300} placeholder={net.klodState ? (net.roster.size > 1 ? 'отряду; Клоду — начните с «Клод, …»' : 'Клоду') : 'отряду'} onChange={e => setText(e.target.value)} onKeyDown={key} onBlur={() => setOpen(false)} /></div>;
+  if (open) return <div className="chat"><span>&gt;</span><input ref={input} value={text} maxLength={300} placeholder={to ? `${to} — о чём угодно` : net.klodState ? (net.roster.size > 1 ? 'отряду; Клоду — начните с «Клод, …»' : 'Клоду') : 'отряду'} onChange={e => setText(e.target.value)} onKeyDown={key} onBlur={() => setOpen(false)} /></div>;
   if (heard !== null) return <div className="chat rec"><i />{heard || 'говорите…'}</div>;
-  return err ? <div className="chat"><em>{err}</em></div> : null;
+  if (err) return <div className="chat"><em>{err}</em></div>;
+  const t = net.talk && performance.now() - net.talkAt < 25_000 && net.talk.st === 'think' ? net.talk : null;
+  if (t) return <div className="chat tip">{t.name} думает…</div>;
+  return who && !net.dlg.node && !net.panel && !nearInteract()?.npc ? <div className="chat tip"><kbd>Enter</kbd> поговорить: {who}</div> : null;
 }
 
 /** Строка Клода в списке отряда: лампа «слушает / думает / говорит», чем занят, на чём работает разум */

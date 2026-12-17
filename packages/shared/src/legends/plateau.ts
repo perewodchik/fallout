@@ -227,7 +227,6 @@ export const PLATEAU_BOXES: Box[] = (() => {
   for (const z of ALLEY_LAMPS) for (const s of [-1, 1]) box(s * 13, z, 0.4, 0.4, 'pillar', 6);
   for (const z of ALLEY_PLANTS) for (const s of [-1, 1]) box(s * 11, z, 1, 1, 'barrel', 1.1);
   for (const x of SLUM_LAMPS) box(x, P.road.z + 9.5, 0.4, 0.4, 'pillar', 5);
-  for (const [x, z] of SLUM_BARRELS) box(x, z, 0.7, 0.7, 'barrel', 0.9);
   for (const x of FIRE_BARRELS) box(x, P.road.z - 9, 0.9, 0.9, 'barrel', 1);
   for (const [x, z] of CARAVANS) box(x, z, 7, 3.2, 'stall', 2.6);
   for (const [x, z] of POSTER_POSTS) box(x, z, 1.8, 1.8, 'pillar', 3.4);

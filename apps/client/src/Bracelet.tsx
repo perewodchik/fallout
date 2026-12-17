@@ -1,4 +1,4 @@
-// Браслет «Пульс-3» (Tab): СТАТ, ИНВЕНТАРЬ, ДАННЫЕ, КАРТА, РАДИО, СВЯЗЬ. Экран в корпусе — как в макете (mockups, экран 5).
+// Браслет «Пульс-3» (Tab): СТАТ, ИНВЕНТАРЬ и ДАННЫЕ (задания, карта, радио, записи). Экран в корпусе — как в макете (mockups, экран 5).
 // PipScreen — сам экран: он же открывается на телефоне (Phone.tsx), поэтому всё берёт из net и ничего не знает о мыши и 3D.
 import { useEffect, useState } from 'react';
 import { ITEMS, STATS, SKILLS, m00Goal, STAGES, S, CH1_LAST, BACKGROUNDS, PS, GIVE_RADIUS, JOBS, derived, skillValue, xpTotal, PERKS, perkBlock, rankOf, emptyProg, STAT_KEYS, healAmount, canGive, giveCount, weaponOf, WEAPONS, radEffects, radResist, RAD_MAX, clockLabel, clockPhase, LETTERS, VOICE_TAPES, ZOTOV_JOURNALS, COLLECTIBLE_TAPE_IDS, tapeById, journalById, tapeDisplayText, type ItemCat, type KlodTease } from '@db/shared';
@@ -6,18 +6,21 @@ import { net } from './net';
 import { myProfile, sendProg } from './prog';
 import { useHero } from './hero';
 import { useUI } from './store';
-import { Invite, PhoneLink } from './Invite';
 import { ItemIcon } from './icons';
 import { PipMan } from './PipMan';
 import { PipMap } from './PipMap';
 import { STATIONS, useRadio, radioLine, clean, radioVol, setRadioVol, type Station } from './Radio';
 import { kb, nativeCode } from './input';
 import { objectiveNow, roomTasks } from './MissionHud';
+import { pickQuest, questsNow, tracked } from './Toasts';
 import { canSlot, setSlot, slotOf } from './slots';
 import { sfx } from './sfx';
 
-export type Tab = 'stat' | 'inv' | 'data' | 'map' | 'radio' | 'squad';
-const TABS: [Tab, string][] = [['stat', 'СТАТ'], ['inv', 'ИНВ'], ['data', 'ДАННЫЕ'], ['map', 'КАРТА'], ['radio', 'РАДИО'], ['squad', 'СВЯЗЬ']];
+export type Tab = 'stat' | 'inv' | 'data';
+const TABS: [Tab, string][] = [['stat', 'СТАТ'], ['inv', 'ИНВ'], ['data', 'ДАННЫЕ']];
+const DATA = ['ЗАДАНИЯ', 'КАРТА', 'РАДИО', 'ЗАПИСИ'] as const;
+/** Открыть браслет сразу на карте, заданиях, радио или записях */
+export const openData = (sub: (typeof DATA)[number]) => { localStorage.setItem('db.pipTab', 'data'); localStorage.setItem('db.pipData', sub); };
 const CATS: ItemCat[] = ['weapon', 'aid', 'ammo', 'key', 'money', 'part', 'junk'];
 const GROUPS: [string, ItemCat[]][] = [['ВСЁ', CATS], ['ОРУЖИЕ', ['weapon', 'ammo']], ['ПОМОЩЬ', ['aid']], ['ВАЖНОЕ', ['key', 'money']], ['ХЛАМ', ['junk', 'part']]];
 
@@ -55,9 +58,6 @@ export function PipScreen({ phone = false }: { phone?: boolean }) {
         {tab === 'stat' && <Stat />}
         {tab === 'inv' && <Inventory />}
         {tab === 'data' && <Data />}
-        {tab === 'map' && <PipMap />}
-        {tab === 'radio' && <RadioTab />}
-        {tab === 'squad' && <Squad phone={phone} />}
       </div>
       <div className="pfoot">
         <span className={net.vitals.hp < 0.35 ? 'low' : ''}>ХП {Math.round(net.vitals.hp * max)}/{max}</span>
@@ -241,88 +241,84 @@ function Inventory() {
 
 // ——— ДАННЫЕ ———
 function Data() {
-  const [sub, setSub] = useState<'ЗАДАНИЯ' | 'ЗАПИСИ' | 'ГОЛОСА' | 'ДЕЛО'>('ЗАДАНИЯ');
-  const q = net.quest, st = objectiveNow(), ch2 = q.stage > CH1_LAST, jobs = (q.jobs ?? []).filter(j => j.state !== 'open');
-  // глава 1 — стадии 0…CH1_LAST, глава 2 (M02 «Первый свет» и M04 «Ржавый Брод») — остальные
-  const list = STAGES.map((s, i) => ({ s, i })).filter(({ i }) => (ch2 ? i > CH1_LAST : i <= CH1_LAST) && i <= q.stage);
+  const [sub, setSub] = useState<(typeof DATA)[number]>(() => { const t = localStorage.getItem('db.pipData') as any; return DATA.includes(t) ? t : 'ЗАДАНИЯ'; });
+  return <><Sub list={DATA} at={sub} set={t => { setSub(t); localStorage.setItem('db.pipData', t); }} />{sub === 'ЗАДАНИЯ' ? <Quests /> : sub === 'КАРТА' ? <PipMap /> : sub === 'РАДИО' ? <RadioTab /> : <Records />}</>;
+}
+/** Задания: слева список (главное, побочные, заказы, выполненные), справа — что делать. Щелчок по незаконченному выбирает его: оно справа сверху и на компасе */
+function Quests() {
+  const q = net.quest, st = objectiveNow(), ch2 = q.stage > CH1_LAST, side = questsNow(), jobs = (q.jobs ?? []).filter(j => j.state !== 'open').map(j => ({ ...j, d: JOBS.find(d => d.id === j.id)! })).filter(j => j.d);
+  const past = STAGES.map((s, i) => ({ s, i })).filter(({ i }) => (ch2 ? i > CH1_LAST : i <= CH1_LAST) && i < q.stage), on = tracked()?.id ?? 'main';
+  const [sel, setSel] = useState(on), cur = side.find(x => x.id === sel), job = jobs.find(j => `job:${j.id}` === sel), old = past.find(p => `old:${p.s.id}` === sel);
+  const Row = ({ id, name, off }: { id: string; name: string; off?: boolean }) => <div role="button" className={`${sel === id ? 'sel' : ''}${off ? ' past' : ''}`} onClick={() => { setSel(id); if (!off) pickQuest(id); sfx(off ? 'tick' : 'key'); }}><span>{name}</span><span>{!off && on === id ? 'выбрано' : ''}</span></div>;
+  const act = side.filter(x => !x.done), fin = side.filter(x => x.done), jA = jobs.filter(j => j.state === 'active'), jD = jobs.filter(j => j.state !== 'active');
+  return (
+    <div className="pbody">
+      <div className="pinfo scroll"><div className="plist pquests">
+        <div className="grp"><em>Главное</em><Row id="main" name={q.done ? 'Глава пройдена' : st.title} /></div>
+        {act.length > 0 && <div className="grp"><em>Побочные</em>{act.map(x => <Row key={x.id} id={x.id} name={x.title} />)}</div>}
+        {jA.length > 0 && <div className="grp"><em>Заказы</em>{jA.map(j => <Row key={j.id} id={`job:${j.id}`} name={j.d.title} />)}</div>}
+        {past.length + fin.length + jD.length > 0 && <div className="grp"><em>Выполнено</em>{fin.map(x => <Row key={x.id} id={x.id} name={x.title} off />)}{jD.map(j => <Row key={j.id} id={`job:${j.id}`} name={j.d.title} off />)}{[...past].reverse().map(({ s }) => <Row key={s.id} id={`old:${s.id}`} name={s.title} off />)}</div>}
+      </div></div>
+      <div className="pinfo scroll pquest">
+        {cur ? <><div className="big">{cur.title}</div>{cur.story && <p className="dim">{cur.story}</p>}{cur.log?.map((l, i) => <p key={i} className="pstep ok">✓ {l}</p>)}<p className="pstep">{cur.done ? '✓ ' : '▶ '}{cur.goal}</p>{cur.ways?.map((w, i) => <p key={i} className="pway"><b>{w[0]}</b> {w[1]}</p>)}{cur.hint && <p className="dim">{cur.hint}</p>}</>
+          : job ? <><div className="big">{job.d.title}</div><p>{job.state === 'active' ? job.d.text : 'Заказ выполнен.'}</p></>
+          : old ? <><div className="big">{old.s.title}</div><p>{old.s.goal}</p><p className="dim">Выполнено.</p></>
+          : q.done ? <p>Глава пройдена. Впереди — пустошь.</p> : <><div className="big">{st.title}</div><p className="pstep">▶ {st.goal}</p>{q.stage === S.rooms && roomTasks().map(t => <p key={t.id}>{t.done ? '✓' : '·'} {t.text}</p>)}{st.hint && <p className="dim">{st.hint}</p>}</>}
+      </div>
+    </div>
+  );
+}
+/** Всё, что записал браслет: записка Клода, кассеты, письма, улики, плёнки и журнал Зотова — одним списком */
+function Records() {
+  const q = net.quest, ch2 = q.stage > CH1_LAST, { tapes, cases } = net.legends;
   const notes: [string, string][] = [];
   if (net.inv.items.tape1) notes.push(['Кассета Веры №1', '«Если вы это слышите — смотритель солгал. Дверь можно открыть изнутри. Код у него в офисе. Не верьте Хвату… хотя нет. Хвату — верьте. Он просто боится.»']);
   if (q.flags.code && !ch2) notes.push(['Код гермодвери', '«КУПОЛ-67-ВОСХОД».']);
   if (q.hvat === 'surrender') notes.push(['Офицер Хват', 'Отпустил нас. Сказал, что слышал запись Веры.']);
   if (q.flags.tape2) notes.push(['Кассета Веры №2', '«Я иду в Ржавый Брод. Если вы за мной — спросите обо мне на мосту.»']);
+  if (q.flags.hw_job && !q.flags.hw_done) notes.push(['Чистая вода', q.flags.hw_open ? 'Вода пошла чистая. Вернитесь к деду Архипу в Солнечных Холмах.' : q.flags.hw_fixed ? 'Фильтр стоит. Откройте вентиль под водонапорной башней.' : q.flags.hw_got ? 'Фильтр у вас. Поднимитесь по лестнице на водонапорную башню и поставьте его в бак.' : 'Дед Архип просит сменить фильтр в башне. Запасной — в доме №12, под мойкой.']);
   if (q.flags.veraInfo) notes.push(['Вера', 'Была в Ржавом Броде и ушла к радиовышке «Волна». Говорила, что «голос пустоши» поможет найти детали.']);
   if (q.flags.volna_tape) notes.push(['Кассета Веры №4', 'ЖИВИЦА чистит воду и землю, стоит на плотине «Ясное». Не хватает трёх частей: Катализатор у Шиномонтажников, Регулятор в Гранд-Сити, Ядро в Убежище 12. Вера ушла за Ядром.']);
   if (q.flags.volna_reply) notes.push(['Вера на связи', 'Жива. Убежище 12, третий ярус, под присмотром машины по имени Опекун. Просит прийти не одним, а с людьми.']);
   for (const id of net.letters) { const l = LETTERS.find(x => x.id === id); if (l) notes.push([`Письмо · ${l.title}`, l.body]); }
-  return (
-    <>
-      <Sub list={['ЗАДАНИЯ', 'ЗАПИСИ', 'ГОЛОСА', 'ДЕЛО'] as const} at={sub} set={setSub} />
-      {sub === 'ГОЛОСА' ? <Voices /> : sub === 'ДЕЛО' ? <CaseFile /> : sub === 'ЗАДАНИЯ' ? <div className="pbody">
-        <div className="pinfo scroll">
-          <div className="big">{ch2 ? 'Глава 2 · Первый свет' : 'Глава 1 · Побег из Убежища 67'}</div>
-          <div className="plist quests">{[...list].reverse().map(({ s, i }) => <div key={s.id} className={i === q.stage && !q.done ? 'sel' : 'past'}><span>{i < q.stage || q.done ? '✓' : '▶'} {s.title}</span></div>)}</div>
-        </div>
-        <div className="pinfo scroll">
-          {q.done ? <p>Глава пройдена. Впереди — пустошь.</p> : <><div className="big">{st.title}</div><p>{st.goal}</p>{q.stage === S.rooms && roomTasks().map(t => <p key={t.id}>{t.done ? '✓' : '·'} {t.text}</p>)}{st.hint && <p className="dim">{st.hint}</p>}</>}
-          {jobs.length > 0 && <><div className="big">Заказы</div>{jobs.map(j => { const d = JOBS.find(d => d.id === j.id); return d && <p key={j.id}>{j.state === 'done' ? '✓' : '▶'} <b>{d.title}</b>{j.state === 'active' && <><br />{d.text}</>}</p>; })}</>}
-        </div>
-      </div> : <div className="pbody one"><div className="pinfo scroll"><p className="dim">День {net.clock.day}, {clockLabel(net.worldTimeNow())} ({clockPhase(net.worldTimeNow())})</p>{!notes.length && <p>Записей пока нет.</p>}{notes.map(([t, x]) => <div key={t} className="pnote"><div className="big">{t}</div><p>{x}</p></div>)}</div></div>}
-    </>
-  );
-}
-
-function Voices() {
-  const { tapes } = net.legends;
-  const repSkill = skillValue(myProfile(), 'Ремонт');
-  const hasSpool = (net.inv.items.tape_spool ?? 0) > 0;
-  const foundTapes = VOICE_TAPES.filter(t => tapes.found.includes(t.id));
-  const foundJournals = ZOTOV_JOURNALS.filter(j => tapes.journals.includes(j.id));
-  const colCount = COLLECTIBLE_TAPE_IDS.filter(id => tapes.found.includes(id)).length;
-  const defaultSel = foundTapes[0] ? `t:${foundTapes[0].id}` : foundJournals[0] ? `j:${foundJournals[0].id}` : '';
-  const [sel, setSel] = useState(defaultSel);
-  const activeSel = (sel.startsWith('t:') && tapes.found.includes(sel.slice(2))) || (sel.startsWith('j:') && tapes.journals.includes(sel.slice(2))) ? sel : defaultSel;
-  const curTape = activeSel.startsWith('t:') ? tapeById(activeSel.slice(2)) : undefined;
-  const curJournal = activeSel.startsWith('j:') ? journalById(activeSel.slice(2)) : undefined;
-  const isRepaired = curTape ? tapes.repaired.includes(curTape.id) : false;
-  const needsRepair = !!(curTape?.damaged && !isRepaired);
-
+  const tp = VOICE_TAPES.filter(t => tapes.found.includes(t.id)), js = ZOTOV_JOURNALS.filter(j => tapes.journals.includes(j.id)), klod = !!q.flags.klodMet;
+  const first = klod ? 'klod' : notes[0] ? `n:${notes[0][0]}` : cases[0] ? `c:${cases[0].id}` : tp[0] ? `t:${tp[0].id}` : js[0] ? `j:${js[0].id}` : '', [pick, setPick] = useState(first), sel = pick || first;
+  const Row = ({ id, name, note }: { id: string; name: string; note?: string }) => <div role="button" className={sel === id ? 'sel' : ''} onClick={() => { setPick(id); sfx('tick'); }}><span>{name}</span><span>{note}</span></div>;
+  const note = sel.startsWith('n:') ? notes.find(n => n[0] === sel.slice(2)) : undefined, cs = sel.startsWith('c:') ? cases.find(c => c.id === sel.slice(2)) : undefined;
+  const KIND: Record<string, string> = { clue: 'улика', witness: 'свидетель', manual: 'схема', note: 'заметка' };
   return (
     <div className="pbody">
-      <div className="pinfo scroll">
-        <div className="big">ГОЛОСА МЕДНОГОРСКА · {colCount} / 12</div>
-        {!foundTapes.length && !foundJournals.length && (
-          <p>Плёнок пока нет. Ищите довоенные кассеты и записи журнала Зотова по долине и в посёлке «Изделие».</p>
-        )}
-        <div className="plist">
-          {foundTapes.length > 0 && (
-            <div className="grp">
-              <em>МАГНИТНЫЕ ПЛЁНКИ</em>
-              {foundTapes.map(t => {
-                const dmg = t.damaged && !tapes.repaired.includes(t.id);
-                const heard = tapes.listened.includes(t.id);
-                return (
-                  <div key={t.id} className={activeSel === `t:${t.id}` ? 'sel' : ''} onClick={() => { setSel(`t:${t.id}`); sfx('tick'); }}>
-                    <span>{dmg ? '! ' : heard ? '▶ ' : '● '}{t.num >= 1 && t.num <= 12 ? `№${t.num} ` : ''}{t.title}</span>
-                    <span>{t.year}</span>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-          {foundJournals.length > 0 && (
-            <div className="grp">
-              <em>ЖУРНАЛ ГОРДЕЯ ЗОТОВА ({foundJournals.length}/5)</em>
-              {foundJournals.map(j => (
-                <div key={j.id} className={activeSel === `j:${j.id}` ? 'sel' : ''} onClick={() => { setSel(`j:${j.id}`); sfx('tick'); }}>
-                  <span>№{j.num} · {j.title}</span>
-                  <span>{j.date.split(' ')[0]}</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-      <div className="pinfo scroll">
+      <div className="pinfo scroll"><div className="plist pquests">
+        {(klod || notes.length > 0) && <div className="grp"><em>Заметки</em>{klod && <Row id="klod" name="Записка от Клода" />}{notes.map(([t]) => <Row key={t} id={`n:${t}`} name={t} />)}</div>}
+        {cases.length > 0 && <div className="grp"><em>Улики и схемы</em>{cases.map(c => <Row key={c.id} id={`c:${c.id}`} name={c.title} note={KIND[c.kind] ?? ''} />)}</div>}
+        {tp.length > 0 && <div className="grp"><em>Плёнки · {COLLECTIBLE_TAPE_IDS.filter(id => tapes.found.includes(id)).length} из 12</em>{tp.map(t => <Row key={t.id} id={`t:${t.id}`} name={`${t.num >= 1 && t.num <= 12 ? `№${t.num} ` : ''}${t.title}`} note={t.damaged && !tapes.repaired.includes(t.id) ? 'порвана' : tapes.listened.includes(t.id) ? '' : 'новая'} />)}</div>}
+        {js.length > 0 && <div className="grp"><em>Журнал Зотова · {js.length} из 5</em>{js.map(j => <Row key={j.id} id={`j:${j.id}`} name={`№${j.num} ${j.title}`} />)}</div>}
+        {!first && <p>Записей пока нет. Сюда попадают кассеты, письма и улики.</p>}
+      </div></div>
+      <div className="pinfo scroll">{sel === 'klod' ? <KlodNote /> : note ? <><div className="big">{note[0]}</div><p>{note[1]}</p></> : cs ? <><div className="big">{cs.title}</div><p>{cs.body}</p>{cs.meta && <p>{cs.meta}</p>}</> : <Voice id={sel} />}</div>
+    </div>
+  );
+}
+/** Записка, которую Клод отдаёт, когда идёт с отрядом: как с ним говорить и что он умеет */
+function KlodNote() {
+  const t = net.klodState?.tease;
+  return <div className="knote">
+    <div className="big">Записка от Клода</div>
+    <p>«Привет! Я теперь с вами. Написал, как со мной обращаться, — люди обычно теряют инструкцию первой.</p>
+    <p><b>Позвать.</b> Enter — написать мне, {kb("KeyY")} — сказать вслух. Обычными словами, начиная с «Клод». Слушаю каждого, по очереди.</p>
+    <p><b>Попросить.</b> «Иди за мной», «стой тут», «прикрой», «подними напарника», «обыщи ящик», «возьми винтовку», «садись в машину».</p>
+    <p><b>Показать.</b> «Подойди к синей бочке» — я посмотрю туда же, куда и вы. «Иди туда» — пойду в точку под вашим прицелом.</p>
+    <p><b>Попросить помолчать.</b> «Клод, помолчи». Не обижусь. Почти».</p>
+    {t && <><p className="dim">Как часто Клод шутит</p><Sub list={TEASE.map(t => t[1])} at={TEASE.find(x => x[0] === t)?.[1] ?? ''} set={n => net.tease(TEASE.find(x => x[1] === n)![0])} /></>}
+  </div>;
+}
+
+/** Карточка плёнки (t:…) или страницы журнала (j:…) */
+function Voice({ id }: { id: string }) {
+  const { tapes } = net.legends, repSkill = skillValue(myProfile(), 'Ремонт'), hasSpool = (net.inv.items.tape_spool ?? 0) > 0;
+  const curTape = id.startsWith('t:') ? tapeById(id.slice(2)) : undefined, curJournal = id.startsWith('j:') ? journalById(id.slice(2)) : undefined;
+  const isRepaired = curTape ? tapes.repaired.includes(curTape.id) : false, needsRepair = !!(curTape?.damaged && !isRepaired);
+  return <>
         {curTape ? (
           <>
             <div className="big">{curTape.title}</div>
@@ -351,43 +347,8 @@ function Voices() {
             <p>{curJournal.date} · {curJournal.place}</p>
             <p>{curJournal.text}</p>
           </>
-        ) : (
-          <>
-            <div className="big">ПРОИГРЫВАТЕЛЬ</div>
-            <p>Соберите все 12 голосов Медногорска, чтобы услышать полную финальную запись Гордея Зотова.</p>
-          </>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function CaseFile() {
-  const cases = net.legends.cases;
-  const [sel, setSel] = useState(cases[0]?.id ?? '');
-  const cur = cases.find(c => c.id === sel) ?? cases[0];
-  const KIND: Record<string, string> = { clue: 'УЛИКА', witness: 'СВИДЕТЕЛЬ', manual: 'СХЕМА', note: 'ЗАМЕТКА' };
-  return (
-    <div className="pbody">
-      <div className="pinfo scroll">
-        <div className="big">ДЕЛО</div>
-        {!cases.length && <p>Активных дел и инструкций нет. Улики, показания и технические схемы появятся здесь по ходу заданий.</p>}
-        {cases.length > 0 && (
-          <div className="plist">
-            {cases.map(c => (
-              <div key={c.id} className={cur?.id === c.id ? 'sel' : ''} onClick={() => setSel(c.id)}>
-                <span>{c.title}</span><span>{KIND[c.kind] ?? 'ЗАПИСЬ'}</span>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-      <div className="pinfo scroll">
-        <div className="big">{cur ? cur.title : 'МАТЕРИАЛЫ'}</div>
-        {cur ? (<><p>{cur.body}</p>{cur.meta && <p>{cur.meta}</p>}</>) : <p>В дуэте схемы и показания иногда делятся между напарниками — сверяйтесь голосом или в чате.</p>}
-      </div>
-    </div>
-  );
+        ) : null}
+  </>;
 }
 
 // ——— РАДИО ———
@@ -403,31 +364,6 @@ function RadioTab() {
       </div>
       <div className="pinfo"><div className={`pwave${st ? ' on' : ''}${st && !clean(st) ? ' bad' : ''}`}>{Array.from({ length: 36 }, (_, i) => <i key={i} style={{ animationDelay: `${-((i * 37) % 23) / 17}s`, animationDuration: `${0.5 + ((i * 13) % 7) / 10}s` }} />)}</div>{st ? <p className="pline2">{radioLine(st, line)}</p> : <p className="dim">Радио выключено.</p>}</div>
     </div>
-  );
-}
-
-// ——— СВЯЗЬ: отряд, телефон, приглашение, разговор с Клодом ———
-function Squad({ phone }: { phone: boolean }) {
-  const [sub, setSub] = useState<'ОТРЯД' | 'ТЕЛЕФОН' | 'ПРИГЛАСИТЬ'>('ОТРЯД'), [text, setText] = useState(''), [sent, setSent] = useState('');
-  const say = () => { const t = text.trim(); if (!t) return; net.chat(t, true); setText(''); setSent(t); setTimeout(() => setSent(''), 2500); };
-  return (
-    <>
-      <Sub list={phone ? ['ОТРЯД', 'ПРИГЛАСИТЬ'] as const : ['ОТРЯД', 'ТЕЛЕФОН', 'ПРИГЛАСИТЬ'] as const} at={sub} set={setSub as (t: string) => void} />
-      {sub === 'ТЕЛЕФОН' ? <div className="pbody one"><PhoneLink /></div> : sub === 'ПРИГЛАСИТЬ' ? <div className="pbody one"><div className="pinfo"><div className="pinvite"><Invite urls={net.hello?.urls} code={net.hello?.code} /></div></div></div> :
-        <div className="pbody">
-          <div className="pinfo scroll">{[...net.roster.values()].map(p => {
-            const self = p.id === net.id, v = self ? net.vitals : net.remotes.get(p.id)?.view, hp = v?.hp ?? 1, st = v?.state ?? 0;
-            return <Bar key={p.id} name={`${p.name}${self ? ' (вы)' : ''} · ур. ${p.level}${p.phone ? ' · телефон' : ''}`} k={hp} text={st === PS.Ok ? `${Math.round(hp * 100)}%` : st === PS.Down ? 'РАНЕН' : 'ВЫБЫЛ'} bad={st !== PS.Ok || hp < 0.35} />;
-          })}<p className="dim">Проверки в диалогах берутся у лучшего из вас рядом: разные навыки выгоднее одинаковых.</p></div>
-          <div className="pinfo">
-            <div className="big">{net.klodState ? 'Клод на связи' : 'Слово отряду'}</div>
-            <p className="dim">{net.klodState ? 'Напишите ему — ответит голосом в игре.' : 'Сообщение увидят все, кто в отряде.'}</p>
-            <form className="psay" onSubmit={e => { e.preventDefault(); say(); }}><input value={text} maxLength={160} placeholder={net.klodState ? 'Клод, прикрой меня' : 'Встречаемся у лифта'} aria-label="Сообщение" onChange={e => setText(e.target.value)} onKeyDown={e => e.stopPropagation()} /><button className="pbtn">СКАЗАТЬ</button></form>
-            {sent && <p>Отправлено: «{sent}»</p>}
-            {net.klodState && <><div className="big">Подколки</div><Sub list={TEASE.map(t => t[1])} at={TEASE.find(t => t[0] === net.klodState!.tease)?.[1] ?? ''} set={n => net.tease(TEASE.find(t => t[1] === n)![0])} /><p className="dim">Можно и словами: «Клод, помолчи», «жги», «подколи напарника», «разыграй», «расскажи анекдот».</p></>}
-          </div>
-        </div>}
-    </>
   );
 }
 

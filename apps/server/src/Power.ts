@@ -19,6 +19,7 @@ export class Power {
     const s = this.suits.find(s => s.id === id), r = this.r;
     if (!s || s.by || this.of(p.id) || p.state !== PS.Ok || p.carrying || p.carriedBy || p.ride || p.use || r.garage.of(p.id) || Math.hypot(p.s.x - s.x, p.s.z - s.z) > SUIT_REACH + 0.4) return;
     if (s.fort && !r.mission?.flags.order_in) return this.deny('Защёлка на замке: броню дают послушникам. Поговорите с Командором Вороном в Цитадели');
+    if (r.mission && s.kind === 'molot' && !r.mission.flags.order_suit) { r.mission.flags.order_suit = true; r.mission.sync(); }
     s.by = p.id; s.fort = false; if (s.cell <= 0) this.swap(p, s); r.sendInv(p); this.send();
   }
   /** Костюм остаётся стоять там, где из него вышли */
@@ -80,7 +81,8 @@ export class Power {
   }
   save(): PowerSuit[] { return this.suits.map(s => ({ ...s, by: '' })); }
   restore(list?: PowerSuit[]) {
-    if (!Array.isArray(list)) return; const ok = list.filter(s => s && POWER[s.kind] && Number.isFinite(s.x) && Number.isFinite(s.z)).map(s => ({ ...s, by: '' }));
+    if (!Array.isArray(list)) return; const ok = list.filter(s => s && POWER[s.kind] && Number.isFinite(s.x) && Number.isFinite(s.z))
+      .map(s => { const i = s.fort ? this.suits.findIndex(o => o.id === s.id) : -1, at = i < 0 ? null : this.suits[i]; return at ? { ...s, by: '', x: at.x, z: at.z, yaw: at.yaw } : { ...s, by: '' }; });   // на стенде — там, где стенд теперь
     this.suits = [...ok, ...this.suits.filter(s => s.fort && !ok.some(o => o.id === s.id))];
   }
 }

@@ -2,10 +2,10 @@
 // стрельба с отметкой времени для лаг-компенсации. Схема и обоснование — docs/03-networking.md
 import { Client, type Room } from '@colyseus/sdk';
 import { getSlots, putSlots, onSlots, type Slots } from './slots';
-import { DEAD_SUIT_SPEED, type PowerSuit, PORT, ROOM, WEAPON_IDS, INPUT_DT, INTERP_DELAY_MS, INTERP_MAX_MS, SERVER_HZ, DOWNED_SPEED, CARRY_SPEED, PS, RAD_MAX, START_WORLD_TIME, wrapTime, step, spawnState,
+import { setBarrelsDown, DEAD_SUIT_SPEED, type PowerSuit, PORT, ROOM, WEAPON_IDS, INPUT_DT, INTERP_DELAY_MS, INTERP_MAX_MS, SERVER_HZ, DOWNED_SPEED, CARRY_SPEED, PS, RAD_MAX, START_WORLD_TIME, wrapTime, step, spawnState,
   CARS, NPCS, carStep, carBlobs, carObstacles, seatPos, levelAt, type CarState, type CarType, type Blob,
   type FolkMood, type PState, type Input, type MsgHello, type MsgSnap, type MsgPong, type MsgRoster, type MsgClock, type MsgRoutine, type MsgLetters, type MsgCamp, type CampFireSnap, type MsgLegends, type MsgDefuse, type MsgPower, type MsgBlowVote, EMPTY_TAPES, type MsgFx, type Fx, type RosterEntry, type JoinOptions, type Anim,
-  type PlayerState, type EnemyState, type MsgQuest, type MsgDlg, type MsgInv, type MsgHack, type MsgPick, type MsgShop, type MsgPanel, MsgLootBox, type Look, type MsgBase, type MsgKlod, type KlodTease, type Piece, type Inv, setBuilt, rideAt, S, CH1_LAST, setDoorOpen, setGateOpen, setRustDoors, setPrologueDoors } from '@db/shared';
+  type PlayerState, type EnemyState, type MsgQuest, type MsgDlg, type MsgTalk, type MsgInv, type MsgHack, type MsgPick, type MsgShop, type MsgPanel, MsgLootBox, type Look, type MsgBase, type MsgKlod, type KlodTease, type Piece, type Inv, setBuilt, rideAt, S, CH1_LAST, setDoorOpen, setGateOpen, setRustDoors, setPrologueDoors, type Sit } from '@db/shared';
 
 export interface Frame { at: number; x: number; y: number; z: number; yaw: number; anim: Anim; state: number; hp: number; aim: boolean; rv: number; armed?: boolean; weapon?: string; rads?: number; frozen?: boolean; /** доля дела на удержании */ use?: number }
 export interface Remote { id: string; frames: Frame[]; view: Frame }
@@ -69,7 +69,12 @@ export class Net {
   /** Фраза отряду; toKlod — сказано прямо Клоду */
   tease(mode: KlodTease) { this.room.send('tease', { mode }); }
   /** at — точка под прицелом: «иди туда», «что это за вышка» */
-  chat(text: string, toKlod = false) { this.room.send('chat', { text, klod: toKlod, at: this.aimPoint?.() }); }
+  /** предметы в кадре (seen.ts) */ seen: (() => [string, number, number][]) | null = null;
+  chat(text: string, toKlod = false) { const npc = /(^|[^а-яё])клод(?![а-яё])/i.test(text) ? null : this.listener?.(); this.room.send('chat', { text, klod: toKlod, ...(npc ? { npc } : {}), at: this.aimPoint?.(), see: npc ? undefined : this.seen?.(), ...(!npc && this.klodState?.mind === 'live' ? this.shot?.() : undefined) }); }
+  /** Что видит игрок: снимок экрана и камера — чтобы Клод понял «иди вон к той штуке» */ shot: (() => { shot: string; cam: number[] } | undefined) | null = null;
+  /** Житель перед игроком: фраза из чата — ему (Talk.tsx) */
+  listener: (() => string | undefined) | null = null;
+  talk: MsgTalk | null = null; talkAt = 0;
   aimPoint: (() => [number, number] | undefined) | null = null; klodPose = '';
   reactor: number | null = null;
   /** Миссия: стадия, флаги, Хват, итоги; дверь 0–1 — из снимков */
@@ -98,6 +103,7 @@ export class Net {
   vaults: any = null;
   legendsVersion = 0;
   legendsCmd(msg: Record<string, unknown>) { this.room.send('legends', msg); }
+  /** Кто на чём сидит */ sits: Record<string, Sit> = {};
   campCmd(msg: Record<string, unknown>) { this.room.send('camp', msg); }
   myFire(): CampFireSnap | null { return this.camp.fires.find(f => f.seated.includes(this.id)) ?? null; }
   nearFire(maxD = 4.2): CampFireSnap | null {
@@ -189,6 +195,7 @@ export class Net {
     this.room.onMessage('clock', (m: MsgClock) => { this.clock = { t: m.t, day: m.day, rate: m.rate, at: performance.now() }; });
     this.room.onMessage('routine', (m: MsgRoutine) => { this.routine = { ...this.routine, [m.kind]: m.active }; this.questVersion++; });
     this.room.onMessage('letters', (m: MsgLetters) => { this.letters = m.ids; this.questVersion++; });
+    this.room.onMessage('sits', (m: Record<string, Sit>) => { this.sits = m ?? {}; });
     this.room.onMessage('camp', (m: MsgCamp) => { this.camp = m; this.campVersion++; });
     this.room.onMessage('legends', (m: MsgLegends) => { this.legends = m; this.legendsVersion++; this.questVersion++; });
     this.room.onMessage('defuse', (m: MsgDefuse) => { this.defuse = m; this.legendsVersion++; this.questVersion++; if (m.open && document.pointerLockElement) document.exitPointerLock(); });
@@ -206,8 +213,10 @@ export class Net {
     this.room.onMessage('lootbox', (m: MsgLootBox) => { this.lootBox = m; this.questVersion++; });
     this.room.onMessage('panel', (m: MsgPanel) => { this.panel = m; this.questVersion++; });
     this.room.onMessage('shop', (m: MsgShop) => { this.shop = m; this.questVersion++; });
+    this.room.onMessage('talk', (m: MsgTalk) => { this.talk = m; this.talkAt = performance.now(); });
     this.room.onMessage('dlg', (m: MsgDlg) => { this.dlg = m; this.questVersion++; });
     this.room.onMessage('inv', (m: MsgInv) => { this.inv = m; this.questVersion++; });
+    this.room.onMessage('barrels', (m: { d: number[] }) => setBarrelsDown(m.d));
     this.room.onMessage('drops', (m: { d: [number, number, number][] }) => { this.drops = m.d; this.questVersion++; });
     this.room.onMessage('pick', (m: MsgPick) => { this.pick = m; this.questVersion++; });
     this.room.onMessage('hack', (m: MsgHack) => { this.hack = m.open ? m : { ...this.hack, open: false }; this.questVersion++; });

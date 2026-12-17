@@ -3,6 +3,7 @@
 // → водоочистка с «фильтр-сердцем», генераторная, склад НЗ → за фальш-стеной ярус «Д» с люком на склон.
 // Общее для сервера и клиента: стены, мебель, помещения, точки E, люди и разговоры. Механики — apps/server/src/vaults/Vault174.ts, вид — apps/client/src/Vault174.tsx.
 // Дизайн — docs/vaults/vault-174.md. Из world.ts ничего не импортировать (он импортирует нас): только типы.
+import { STATION } from '../anchors.ts';
 import type { Box, BoxKind } from '../world.ts';
 import type { Interactable, NpcLook, DlgNode, DlgOption } from '../mission.ts';
 import { S } from '../stages.ts';
@@ -145,7 +146,7 @@ export const V174_DWELLERS: Dweller174[] = [
   D('misha', 'Миша, 10 лет', 3535.6, 14.6, W, L('m', 1, 'Hair_SimpleParted', '#8a5a2a', { height: 0.76, build: 0.15, mood: 'smile' })), D('sonya', 'Сонечка, 7 лет', 3561.4, -6.4, N, L('f', 0, 'Hair_Long', '#d8b070', { height: 0.68, build: 0.1, mood: 'smile' })),
   D('kira', 'Кира, 12 лет', 3564.6, -7.4, N, L('f', 3, 'Hair_Long', '#2a1a12', { height: 0.84, build: 0.15 })),
   D('efim', 'Ефим Лунёв, ходок', 3592, 4.4, W, EFIM, { show: 'v174_efim_in' }), D('efim_out', 'Ефим Лунёв, ходок', 553, 806, 0, EFIM, { show: 'v174_efim_out' }),
-  D('efim_ford', 'Ефим Лунёв', 502.4, -66.4, E, EFIM, { show: 'v174_ford' }), D('varya_ford', 'Варя Рябова', 502.4, -65, E, VARYA, { show: 'v174_ford' }), D('efim_base', 'Ефим Лунёв', 523.4, 66.4, E, EFIM, { show: 'v174_base' }),
+  D('efim_ford', 'Ефим Лунёв', 502.4, -66.4, E, EFIM, { show: 'v174_ford' }), D('varya_ford', 'Варя Рябова', 502.4, -65, E, VARYA, { show: 'v174_ford' }), D('efim_base', 'Ефим Лунёв', STATION.x + 4.4, STATION.z + 4.4, E, EFIM, { show: 'v174_base' }),
   // жители без имён: на скамье, у раздачи, в оранжерее, дежурный у генератора
   ...([[3518, -4, E, 'f', '#4a3a2a'], [3522, 4.6, E, 'm', '#1e1a18'], [3545.4, -9.2, N, 'm', '#6a5a4a'], [3548.6, -9.2, N, 'f', '#a89a8a'], [3571.4, -7, W, 'f', '#3a2a1e'], [3574.6, -5.6, E, 'm', '#8a7a6a'], [3601, -6.4, N, 'm', '#5a4a3a'], [3575, 5, 0, 'f', '#c8a060']] as const)
     .map(([x, z, yaw, sex, hair], i) => D(`res${i}`, 'Житель 174', x, z, yaw, L(sex, i % 4, sex === 'f' ? 'Hair_Long' : 'Hair_Buzzed', hair, { build: 0.3 + (i % 3) * 0.2 }), { talk: false })),

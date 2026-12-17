@@ -3,8 +3,8 @@
 import { create } from 'zustand';
 import { DEFAULT_LOOK, DEFAULT_PROFILE, sanitizeLook, validateProfile, type Look, type Profile } from '@db/shared';
 
-interface Hero { name: string; look: Look; profile: Profile; heroId: string; saved: boolean
-  setLook: (p: Partial<Look>) => void; setProfile: (p: Profile) => void; setName: (n: string) => void; save: () => void
+interface Hero { name: string; look: Look; profile: Profile; heroId: string; saved: boolean; /** персонаж создан: оба шага редактора пройдены. Без этого в игру не пускаем (join.ts) */ made: boolean
+  setLook: (p: Partial<Look>) => void; setProfile: (p: Profile) => void; setName: (n: string) => void; save: () => void; setMade: (v: boolean) => void
   exportFile: () => void; importFile: (text: string) => string }
 
 const KEY = 'db.hero.v1';
@@ -19,11 +19,12 @@ export const useHero = create<Hero>((set, get) => ({
   look: stored ? sanitizeLook(stored.look) : { ...DEFAULT_LOOK },
   profile: (stored && validateProfile(stored.profile)) || structuredClone(DEFAULT_PROFILE),
   heroId: typeof stored?.heroId === 'string' ? stored.heroId : newId(),
-  saved: !!stored,
+  saved: !!stored, made: !!stored?.made,
   setLook: (p) => set({ look: { ...get().look, ...p } }),
   setProfile: (profile) => set({ profile }),
   setName: (name) => set({ name }),
-  save: () => { const { name, look, profile, heroId } = get(); localStorage.setItem(KEY, JSON.stringify({ v: 2, name, look, profile, heroId })); set({ saved: true }); },
+  save: () => { const { name, look, profile, heroId, made } = get(); localStorage.setItem(KEY, JSON.stringify({ v: 2, name, look, profile, heroId, made })); set({ saved: true }); },
+  setMade: (made) => { set({ made }); get().save(); },
   exportFile: () => {
     const { name, look, profile, heroId } = get();
     const blob = new Blob([JSON.stringify({ game: 'dust-buddies', v: 1, name, look, profile, heroId }, null, 1)], { type: 'application/json' });
@@ -33,7 +34,7 @@ export const useHero = create<Hero>((set, get) => ({
     try {
       const d = JSON.parse(text); if (d?.game !== 'dust-buddies') return 'Это не файл жителя DUST BUDDIES';
       const profile = validateProfile(d.profile); if (!profile) return 'ПРОФИЛЬ в файле повреждён';
-      set({ name: String(d.name ?? '').slice(0, 20), look: sanitizeLook(d.look), profile, heroId: typeof d.heroId === 'string' ? d.heroId : newId() });
+      set({ name: String(d.name ?? '').slice(0, 20), look: sanitizeLook(d.look), profile, heroId: typeof d.heroId === 'string' ? d.heroId : newId(), made: true });
       get().save(); return '';
     } catch { return 'Файл не читается'; }
   },

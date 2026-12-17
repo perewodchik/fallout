@@ -2,20 +2,22 @@
 // Одни и те же функции считает сервер (решает, можно ли) и клиент (цвет призрака). Описание — docs/systems/building.md.
 // Из world.ts берём только типы: world.ts сам подключает этот файл (построенные стены входят в WORLD.boxes).
 import { terrainAt } from './ground.ts';
+import { STATION, STATION_WAS, bySt } from './anchors.ts';
+import { STAIRS, rampY } from './ramps.ts';
 import type { Box } from './world.ts';
 import type { Inv } from './items.ts';
 
 /** Зона базы «Атом-Ойл»: северо-западный угол, клеток в стороне, предел нагрузки */
-export const BASE = { name: 'База «Атом-Ойл»', x0: 526, z0: 52, size: 10, budget: 1200 };
+export const BASE = { name: 'База «Атом-Ойл»', x0: STATION.x + 7, z0: STATION.z - 10, size: 10, budget: 1200 };
 export const CELL = 2, LEVEL = 2.5, SLAB = 0.15, WALL_T = 0.14, MAX_LV = 3;
 export const BASE_CX = BASE.x0 + BASE.size, BASE_CZ = BASE.z0 + BASE.size;
 /** Верстак строителя (склад компонентов), кучи завала и площадка заправки — вне сетки, их не убрать */
-export const BUILDER: [number, number] = [523.2, 66.2];
+export const BUILDER: [number, number] = bySt(4.2, 4.2);
 export const PILES: { id: string; name: string; x: number; z: number; give: Inv }[] = [
-  { id: 'pile0', name: 'Завал: доски и листы', x: 549, z: 56, give: { wood: 14, steel: 6, screw: 6 } },
-  { id: 'pile1', name: 'Завал: бетон и арматура', x: 548.5, z: 68, give: { concrete: 12, steel: 8 } },
-  { id: 'pile2', name: 'Куча хлама', x: 532, z: 75.5, give: { cloth: 6, copper: 4, glue: 3, elec: 2, screw: 8 } },
-  { id: 'pile3', name: 'Завал: доски и листы', x: 538, z: 48, give: { wood: 14, steel: 6, screw: 6 } },
+  { id: 'pile0', name: 'Завал: доски и листы', x: STATION.x + 30, z: STATION.z - 6, give: { wood: 14, steel: 6, screw: 6 } },
+  { id: 'pile1', name: 'Завал: бетон и арматура', x: STATION.x + 29.5, z: STATION.z + 6, give: { concrete: 12, steel: 8 } },
+  { id: 'pile2', name: 'Куча хлама', x: STATION.x + 13, z: STATION.z + 13.5, give: { cloth: 6, copper: 4, glue: 3, elec: 2, screw: 8 } },
+  { id: 'pile3', name: 'Завал: доски и листы', x: STATION.x + 19, z: STATION.z - 14, give: { wood: 14, steel: 6, screw: 6 } },
 ];
 export const PILE_HOLD = 4, PILE_BACK = 180;   // разбирать 4 с, новая куча — через 3 мин
 /** Что уже лежит на складе базы в начале */
@@ -159,6 +161,7 @@ export const BUILT = { boxes: [] as Box[], stairs: [] as Piece[], rev: 0, grid: 
 /** Подъём лестницы под ногами: высота ступени, если она не выше колена от y */
 export function stairsAt(x: number, z: number, y: number): number {
   let best = 0;
+  for (const r of STAIRS) if (x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1) { const h = rampY(r, x, z); if (y >= h - 0.5) best = Math.max(best, h); }
   for (const s of BUILT.stairs) {
     const [cx, cz] = cellCenter(s.gx, s.gz), dx = x - cx, dz = z - cz, sn = Math.sin(s.rot), cs = Math.cos(s.rot);
     const u = -dx * sn - dz * cs, v = dx * cs - dz * sn; if (Math.abs(v) > 0.75 || Math.abs(u) > 1) continue;
@@ -294,4 +297,10 @@ export function basePath(x: number, z: number, tx: number, tz: number): { to: [n
 // ——— сеть ———
 /** 'base' — вся база (full) или изменения; stock — склад; turret — какие турели без тока */
 export interface MsgBase { rev: number; full?: boolean; add?: Piece[]; del?: number[]; stock?: Inv; raid?: { left: number; t: number } | null; piles?: string[] }
-export interface BaseSave { pieces: Piece[]; stock: Inv; nextId: number }
+/** at — где стояла заправка, когда сохраняли; нет — старое место у Холмов */
+export interface BaseSave { pieces: Piece[]; stock: Inv; nextId: number; at?: [number, number] }
+/** Заправка переехала — постройки едут вместе с ней: клетки те же, а у деталей вне сетки сдвигаются x и z */
+export function moveBase(b: BaseSave): BaseSave {
+  const [x, z] = b.at ?? [STATION_WAS.x, STATION_WAS.z], dx = STATION.x - x, dz = STATION.z - z; if (!dx && !dz) return b;
+  return { ...b, at: [STATION.x, STATION.z], pieces: b.pieces.map(q => (q.x || q.z ? { ...q, x: q.x + dx, z: q.z + dz } : q)) };
+}

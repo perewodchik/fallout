@@ -1,6 +1,6 @@
 // Обыск: «Обыскать» открывает окно с содержимым и даёт выбирать, «Взять всё» забирает сразу.
 // Один путь для ящиков мира, шкафчиков, сумок с врагов, хозяйских сундуков и тайников — источники ниже.
-import { CONTAINERS, LOOT_RADIUS, ROOM_KIT, ROOM_LOCKERS, type Inv } from '@db/shared';
+import { floorAt, CONTAINERS, LOOT_RADIUS, ROOM_KIT, ROOM_LOCKERS, type Inv } from '@db/shared';
 import type { Player, WorldRoom } from './WorldRoom.ts';
 
 export interface LootSource {
@@ -31,7 +31,7 @@ export class LootWindow {
     }
     const c = CONTAINERS.find(c => c.id === what);
     if (c) {
-      if (p.looted.has(c.id)) return null;
+      if (p.looted.has(c.id) || Math.abs(p.s.y - floorAt(p.s.x, p.s.z) - (c.y ?? 0)) > 2) return null;
       return { name: c.name, x: c.x, z: c.z, foreign: !!c.owner, items: p.boxes[c.id] ??= r.scav(p, { ...c.items }), locked: () => r.mission?.towns.lockOf(p, c) ?? '',
         give: i => r.give(p, i, c.name), onTake: () => r.mission?.towns.stealFrom(p, c), onEmpty: () => { p.looted.add(c.id); } };
     }

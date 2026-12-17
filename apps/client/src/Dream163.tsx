@@ -5,7 +5,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { BERRIES, DREAM, FAKE_TREES, HOUSES163, INTERACT, NPCS, REAL_TREES, V163_BOXES, ISO_DOOR, levelAt, type House163 } from '@db/shared';
 import { net } from './net';
-import { Build, M, Static, type Mat } from './Vault';
+import { Build, M, MP, Static, type Mat } from './Vault';
 import { on } from './Points';
 import { SNpc, Sign } from './Surface';
 import { pic } from './Vault163';
@@ -128,7 +128,7 @@ function Flag() {
 function Crow() {
   const g = useRef<THREE.Group>(null!), l = useRef<THREE.Mesh>(null!), r = useRef<THREE.Mesh>(null!);
   useFrame(({ clock }) => { const k = clock.elapsedTime % 40 / 9; g.current.visible = k < 1; if (k >= 1) return; const a = k * Math.PI; g.current.position.set(3020 + k * 60, 9 + Math.sin(a) * 4, 18 - Math.sin(a) * 14); g.current.rotation.y = H + Math.cos(a) * 0.5; const f = Math.sin(clock.elapsedTime * 13) * 0.7; l.current.rotation.z = f; r.current.rotation.z = -f; });
-  return <group ref={g}><mesh material={M().black} raycast={noRay} scale={[0.5, 0.5, 1.6]}><sphereGeometry args={[0.16, 10, 8]} /></mesh>{[l, r].map((x, i) => <group key={i} rotation-y={i ? Math.PI : 0}><mesh ref={x} material={M().black} raycast={noRay}><boxGeometry args={[1, 0.02, 0.26]} /></mesh></group>)}</group>;
+  return <group ref={g}><mesh material={MP().black} raycast={noRay} scale={[0.5, 0.5, 1.6]}><sphereGeometry args={[0.16, 10, 8]} /></mesh>{[l, r].map((x, i) => <group key={i} rotation-y={i ? Math.PI : 0}><mesh ref={x} material={MP().black} raycast={noRay}><boxGeometry args={[1, 0.02, 0.26]} /></mesh></group>)}</group>;
 }
 /** Кубик: стоит там, где его точка E; пока не дошёл до Ромы — полупрозрачный */
 function Kubik() {

@@ -1,0 +1,37 @@
+// Кто на каком стуле сидит и кто играет на пианино. Список мест — packages/shared/src/chairs.ts; лишние стулья присылает клиент.
+import { CHAIRS, PS, TUNES, floorAt, levelAt, type Chair, type Sit } from '@db/shared';
+import type { Player, WorldRoom } from './WorldRoom.ts';
+
+export class Chairs {
+  private on_ = new Map<string, Chair>(); private seen = new Set<string>(); private tune: { who: string; t: number; i: number; id: string } | null = null;
+  constructor(private r: WorldRoom) {}
+  of(id: string) { return this.on_.get(id); }
+  free(c: Chair) { return ![...this.on_.values()].some(o => Math.hypot(o.x - c.x, o.z - c.z) < 0.4 && Math.abs((o.y ?? 0) - (c.y ?? 0)) < 1) && !(Math.hypot(c.x - 499.3, c.z + 141.9) < 0.3); }   // на третьем табурете — Тихон
+  /** Ближайшее свободное место; piano — только за пианино */
+  near(x: number, z: number, range: number, piano = false) { return CHAIRS.filter(c => !c.y && !!c.piano === piano && Math.hypot(c.x - x, c.z - z) < range && this.free(c)).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0]; }
+  msg() { const o: Record<string, Sit> = {}; for (const [id, c] of this.on_) o[id] = [c.x, floorAt(c.x, c.z) + (c.y ?? 0), c.z, c.h, c.yaw, c.piano ? 1 : 0]; return o; }
+  private sync() { this.r.broadcast('sits', this.msg()); }
+  put(id: string, c: Chair) { this.on_.set(id, c); this.sync(); }
+  /** Встаёт: шаг вперёд, чтобы не застрять в мебели */
+  leave(id: string) {
+    const c = this.on_.get(id); if (!c) return; this.on_.delete(id); if (this.tune?.who === id) this.tune = null;
+    const s = this.r.players.get(id)?.s; if (s) { const k = c.piano ? 1 : c.h > 0.6 ? -0.55 : 0.5, side = c.piano ? 0.75 : 0; s.x = c.x + Math.sin(c.yaw) * (c.piano ? -0.15 : k) + Math.cos(c.yaw) * side; s.z = c.z + Math.cos(c.yaw) * (c.piano ? -0.15 : k) - Math.sin(c.yaw) * side; s.y = floorAt(c.x, c.z) + (c.y ?? 0); s.vx = s.vy = s.vz = 0; }
+    this.sync();
+  }
+  on(p: Player, m: any) {
+    if (m?.off) { this.leave(p.id); return; }
+    if (Number.isInteger(m?.note)) { if (this.on_.get(p.id)?.piano && m.note >= 36 && m.note <= 96) this.play(p.id, m.note); return; }
+    if (typeof m?.tune === 'string') { if (this.on_.get(p.id)?.piano) this.start(p.id, m.tune); return; }
+    const n = (v: unknown, a: number, b: number) => { const q = Number(v); return Number.isFinite(q) ? Math.max(a, Math.min(b, q)) : NaN; }, at = { x: n(m?.x, -1e5, 1e5), z: n(m?.z, -1e5, 1e5), y: n(m?.y ?? 0, -10, 40), h: n(m?.h, 0.2, 1), yaw: n(m?.yaw, -20, 20) };
+    if (p.state !== PS.Ok || p.carrying || p.ride || p.carriedBy || this.r.garage.of(p.id) || Object.values(at).some(Number.isNaN) || levelAt(at.x) !== levelAt(p.s.x) || Math.hypot(at.x - p.s.x, at.z - p.s.z) > 2.2 || Math.abs(p.s.y - floorAt(at.x, at.z) - at.y) > 1.2) return;
+    const c: Chair = { ...at, piano: CHAIRS.some(q => q.piano && Math.hypot(q.x - at.x, q.z - at.z) < 0.2) }; if (!this.free(c)) { this.r.fx.push({ k: 'deny', id: 'sit', text: 'Занято' }); return; }
+    p.use = null; p.s = { ...p.s, x: c.x, z: c.z, y: floorAt(c.x, c.z) + (c.y ?? 0), vx: 0, vy: 0, vz: 0, ground: true }; this.put(p.id, c);
+  }
+  private play(by: string, n: number) { this.r.fx.push({ k: 'note', by, n }); }
+  start(who: string, id: string) { const t = TUNES.find(t => t.id === id); this.tune = t ? { who, t: 0.4, i: 0, id } : null; }
+  get playing() { return this.tune?.who ?? ''; }
+  update(dt: number) {
+    for (const [id] of this.on_) { const p = this.r.players.get(id); if (id !== 'klod' && (!p || p.state !== PS.Ok || p.carriedBy || p.ride)) { this.on_.delete(id); this.sync(); } }
+    const t = this.tune; if (!t) return; const d = TUNES.find(q => q.id === t.id)!; if ((t.t -= dt) > 0) return; const q = d.notes[t.i++]; if (!q) { this.tune = null; return; } if (q[0]) this.play(t.who, q[0]); t.t += q[1] * 60 / d.bpm;
+  }
+}

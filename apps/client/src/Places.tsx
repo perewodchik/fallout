@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { FORT, PLACE_BOXES, HUTS, TOWNS, WHEEL, GORA, VOICE_TAPES, ZOTOV_JOURNALS, placeAt, wantedFlag, levelAt, floorAt, type Box, type CarType, type Town } from '@db/shared';
+import { FORT, inPost, PLACE_BOXES, HUTS, TOWNS, WHEEL, GORA, VOICE_TAPES, ZOTOV_JOURNALS, placeAt, wantedFlag, levelAt, floorAt, type Box, type CarType, type Town } from '@db/shared';
 import { net } from './net';
 import { meterBox, pbr } from './pbr';
 import { carModel } from './carModels';
@@ -22,11 +22,12 @@ import { UnionElevator3D } from './UnionElevator';
 import { Spots } from './Spots';
 import { TownLife, builtHut, houseOf } from './TownLife';
 import { UnionYard } from './UnionYard';
+import { Post3 } from './Post3';
 import { ZavtraHorizon3D } from './ZavtraCity';
 import { VaultsSurface3D } from './VaultsExtra';
 
-/** Форт Ордена рисует Arsenal.tsx */
-const inFort = (b: Box) => b.x > FORT.x0 - 2 && b.x < FORT.x1 + 2 && b.z > FORT.z0 - 2 && b.z < FORT.z1 + 2;
+/** Форт Ордена рисует Arsenal.tsx, Пост № 3 — Post3.tsx */
+const inFort = (b: Box) => inPost(b.x, b.z, 2) || b.x > FORT.x0 - 6 && b.x < FORT.x1 + 6 && b.z > FORT.z0 - 6 && b.z < FORT.z1 + 6;   // с башнями: их выступ рисует Fort.tsx
 const PLACE_SET = new Set<Box>(PLACE_BOXES);
 /** Коробки мест рисуются здесь, а не в SurfaceBoxes */
 export const isPlaceBox = (b: Box) => PLACE_SET.has(b);
@@ -279,7 +280,7 @@ function Tower({ b }: { b: Box }) {
 
 // ——— крыши и полы построек: крыша на две трети, как у домов пригорода (камера видит, что внутри) ———
 function Roofs() {
-  return <>{HUTS.filter(h => h.town !== 'arsenal' && h.kind !== 'prop' && !houseOf(h)).map(h => {
+  return <>{HUTS.filter(h => h.town !== 'arsenal' && h.town !== 'elevator' && h.kind !== 'prop' && !houseOf(h)).map(h => {
     const scrap = h.kind === 'scrap', hull = h.kind === 'hull';
     const along = h.door === 'n' || h.door === 's', cut = 0.34, off = (h.door === 'n' ? 1 : h.door === 's' ? -1 : h.door === 'w' ? 1 : -1) * cut / 2;
     const rw = along ? h.w + 0.6 : (h.w + 0.6) * (1 - cut), rd = along ? (h.d + 0.6) * (1 - cut) : h.d + 0.6;
@@ -366,7 +367,7 @@ function Props() {
   return (
     <>
       <Inst name="barrel_03" list={L.barrels} />
-      <Inst name="Barrel_01" list={L.fireBarrels} />
+      <Inst name="barrel_03" list={L.fireBarrels} />
       <Inst name="wooden_military_crate" list={L.crates} />
       <Inst name="old_military_crate" list={L.milCrates} />
       <Inst name="metal_jerrycan" list={L.jerry} />
@@ -441,6 +442,7 @@ export function Places() {
       <HomesInteriors3D />
       <UnionElevator3D />
       <UnionYard />
+      <Post3 />
       <ZavtraHorizon3D />
       <VaultsSurface3D />
       <VoicePickups />
@@ -448,6 +450,34 @@ export function Places() {
   );
 }
 
+/** Лицо магнитофона: панель, намотка плёнки на катушках, счётчик, клавиши, подпись на пластыре */
+const tapeFace = () => { const c = document.createElement('canvas'); c.width = 512; c.height = 352; const g = c.getContext('2d')!;
+  g.fillStyle = '#b9b4a4'; g.fillRect(0, 0, 512, 352); g.fillStyle = '#2c2f30'; g.fillRect(14, 14, 484, 240); for (let i = 0; i < 700; i++) { g.fillStyle = `rgba(${Math.random() < 0.5 ? '0,0,0' : '255,240,210'},${Math.random() * 0.08})`; g.fillRect(Math.random() * 512, Math.random() * 352, 1 + Math.random() * 14, 1.5); }
+  g.strokeStyle = '#5b3a22'; g.lineWidth = 4; g.beginPath(); g.moveTo(60, 190); g.lineTo(180, 238); g.lineTo(332, 238); g.lineTo(452, 190); g.stroke(); g.fillStyle = '#8e8f8a'; g.fillRect(214, 216, 84, 32); g.fillStyle = '#111'; g.fillRect(226, 34, 60, 26); g.fillStyle = '#e9dfc2'; g.font = '700 20px monospace'; g.fillText('0417', 232, 54);
+  ['#8c2d20', '#e4ddc8', '#e4ddc8', '#e4ddc8', '#e4ddc8'].forEach((k, i) => { g.fillStyle = '#4a4a44'; g.fillRect(30 + i * 60, 276, 50, 50); g.fillStyle = k; g.fillRect(33 + i * 60, 276, 44, 42); }); g.fillStyle = '#e8dcb4'; g.save(); g.translate(350, 284); g.rotate(-0.03); g.fillRect(0, 0, 140, 38); g.fillStyle = '#2a2420'; g.font = 'italic 22px Georgia'; g.fillText('не стирать', 16, 26); g.restore();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+const reelFace = () => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d')!; g.fillStyle = '#3a2416'; g.fillRect(0, 0, 256, 256); for (let r = 124; r > 40; r -= 1.6) { g.strokeStyle = `rgba(${90 + Math.random() * 40},${52 + Math.random() * 20},28,.5)`; g.beginPath(); g.arc(128, 128, r, 0, 7); g.stroke(); } g.strokeStyle = '#c9ccc6'; g.lineWidth = 9; g.beginPath(); g.arc(128, 128, 121, 0, 7); g.stroke(); g.lineWidth = 26; for (let i = 0; i < 3; i++) { const a = i * 2.094; g.beginPath(); g.moveTo(128, 128); g.lineTo(128 + Math.cos(a) * 118, 128 + Math.sin(a) * 118); g.stroke(); } g.fillStyle = '#c9ccc6'; g.beginPath(); g.arc(128, 128, 40, 0, 7); g.fill(); g.fillStyle = '#1d1f20'; g.beginPath(); g.arc(128, 128, 12, 0, 7); g.fill(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+let tapeKit: Record<'body' | 'face' | 'reel' | 'rim' | 'lamp' | 'wood' | 'tin', THREE.Material> | null = null;
+const kit = () => tapeKit ??= { body: std({ color: '#4d5a4a', metalness: 0.35, roughness: 0.55 }), face: std({ map: tapeFace(), roughness: 0.55, metalness: 0.15 }), reel: std({ map: reelFace(), roughness: 0.4, metalness: 0.25 }), rim: std({ color: '#b9bdb8', metalness: 0.8, roughness: 0.35 }), lamp: std({ color: '#ff5a3a', emissive: '#ff3a1a', emissiveIntensity: 2.2 }), wood: std({ color: '#6b4d30', roughness: 0.85 }), tin: std({ color: '#7d8178', metalness: 0.5, roughness: 0.6 }) };
+/** Переносной катушечный магнитофон, 36 × 25 см; начало координат — на столешнице */
+function Recorder() {
+  const k = kit(), reels = useRef<THREE.Group>(null!); useFrame((_, dt) => { if (reels.current) for (const r of reels.current.children) r.rotation.y += dt * 0.6; });
+  return <>
+    <mesh position-y={0.055} material={k.body} castShadow><boxGeometry args={[0.36, 0.11, 0.25]} /></mesh>
+    <mesh position-y={0.1105} rotation-x={-Math.PI / 2} material={k.face}><planeGeometry args={[0.345, 0.237]} /></mesh>
+    <group ref={reels}>{[-0.082, 0.082].map(x => <group key={x} position={[x, 0.122, -0.035]}><mesh material={k.rim}><cylinderGeometry args={[0.072, 0.072, 0.014, 28]} /></mesh><mesh position-y={0.0075} rotation-x={-Math.PI / 2} material={k.reel}><circleGeometry args={[0.07, 28]} /></mesh></group>)}</group>
+    <mesh position={[0, 0.1, 0.145]} material={k.rim}><boxGeometry args={[0.2, 0.018, 0.02]} /></mesh>{[-0.1, 0.1].map(x => <mesh key={x} position={[x, 0.1, 0.135]} material={k.rim}><boxGeometry args={[0.015, 0.018, 0.03]} /></mesh>)}
+    <mesh position={[0.155, 0.117, 0.095]} material={k.lamp}><sphereGeometry args={[0.008, 10, 8]} /></mesh>
+  </>;
+}
+/** Тумба с козырьком: полка, под ней ящик, сверху жесть от дождя */
+function TapeStand() {
+  const k = kit(); return <>
+    <mesh position-y={0.755} material={k.wood} castShadow receiveShadow><boxGeometry args={[0.72, 0.05, 0.48]} /></mesh><mesh position-y={0.3} material={k.wood} castShadow><boxGeometry args={[0.6, 0.06, 0.4]} /></mesh>
+    {[-0.31, 0.31].map(x => [-0.2, 0.2].map(z => <mesh key={`${x}${z}`} position={[x, z < 0 ? 0.72 : 0.37, z]} material={k.wood} castShadow><boxGeometry args={[0.055, z < 0 ? 1.44 : 0.74, 0.055]} /></mesh>))}
+    <mesh position={[0, 1.42, 0.02]} rotation-x={0.22} material={k.tin} castShadow><boxGeometry args={[0.86, 0.025, 0.62]} /></mesh><mesh position={[0, 1.1, -0.2]} material={k.wood}><boxGeometry args={[0.62, 0.6, 0.02]} /></mesh>
+  </>;
+}
 /** Видимые в пустоши катушки «Голосов Медногорска» и тетради журнала Зотова (пропадают после подбора) */
 function VoicePickups() {
   const [, force] = useState(0);
@@ -456,23 +486,18 @@ function VoicePickups() {
     if (net.legendsVersion !== ver.current) { ver.current = net.legendsVersion; force(n => n + 1); }
   });
   const foundT = net.legends.tapes.found, foundJ = net.legends.tapes.journals;
-  const reelMat = useMemo(() => std({ color: '#d8a642', emissive: '#ffae2a', emissiveIntensity: 0.45, metalness: 0.5, roughness: 0.4 }), []);
   const bookMat = useMemo(() => std({ color: '#3b6486', emissive: '#3574a8', emissiveIntensity: 0.35, roughness: 0.7 }), []);
-  const tapeBox = useMemo(() => std({ color: '#6a5236', roughness: 0.85 }), []), tapeCase = useMemo(() => std({ color: '#3f5a5c', metalness: 0.3, roughness: 0.5 }), []);
   return (
     <group name="voice-pickups">
       {VOICE_TAPES.filter(t => t.x !== undefined && t.z !== undefined && !foundT.includes(t.id)).map(t => (
-        <group key={t.id} position={[t.x!, floorAt(t.x!, t.z!), t.z!]} rotation-y={t.x! * 1.7}>
-          {/* переносной катушечный магнитофон на ящичке: корпус, ручка, две катушки, лампа записи */}
-          <mesh position-y={0.12} material={tapeBox} castShadow><boxGeometry args={[0.6, 0.24, 0.44]} /></mesh>
-          <mesh position-y={0.32} material={tapeCase} castShadow><boxGeometry args={[0.5, 0.16, 0.34]} /></mesh>
-          {[-0.12, 0.12].map(x => <mesh key={x} position={[x, 0.42, -0.02]} material={reelMat}><cylinderGeometry args={[0.1, 0.1, 0.03, 20]} /></mesh>)}
-          <mesh position={[0, 0.33, 0.18]} material={tapeBox}><boxGeometry args={[0.3, 0.07, 0.02]} /></mesh>
-          <mesh position={[0.2, 0.34, 0.18]} material={reelMat}><sphereGeometry args={[0.018, 10, 8]} /></mesh>
+        <group key={t.id} position={t.on ?? [t.x!, floorAt(t.x!, t.z!), t.z!]} rotation-y={t.x! * 1.7}>
+          {/* на столе или лавке, где такого места рядом нет — на своей тумбе под навесом от дождя */}
+          {!t.on && <TapeStand />}
+          <group position-y={t.on ? 0 : 0.78}><Recorder /></group>
         </group>
       ))}
       {ZOTOV_JOURNALS.filter(j => !foundJ.includes(j.id)).map(j => (
-        <mesh key={j.id} position={[j.x, floorAt(j.x, j.z) + 0.08, j.z]} rotation={[0, j.num * 0.7, 0]} material={bookMat} castShadow>
+        <mesh key={j.id} position={j.on ? [j.on[0], j.on[1] + 0.045, j.on[2]] : [j.x, floorAt(j.x, j.z) + 0.08, j.z]} rotation={[0, j.num * 0.7, 0]} material={bookMat} castShadow>
           <boxGeometry args={[0.34, 0.09, 0.46]} />
         </mesh>
       ))}

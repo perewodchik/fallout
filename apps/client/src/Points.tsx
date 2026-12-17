@@ -2,15 +2,15 @@
 // (ящики, пульты, улики, люки, тайники), и метки — точка над каждым предметом рядом, кольцо над тем, который сработает по E.
 // Проверка: apps/client/e2e/visible.mjs (у каждой точки есть модель) и sheet.mjs (снимок каждой точки).
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { POSTMAN_BOOTH, CONTAINERS, INTERACT, levelAt, floorAt, type Interactable } from '@db/shared';
+import { POSTMAN_BOOTH, CONTAINERS, INTERACT, S, WORLD, levelAt, floorAt, rayBox, vaultGoal, type Interactable } from '@db/shared';
 import { PUNCHCARDS } from '../../../packages/shared/src/legends/mednogorsk.ts';
 import { net } from './net';
 import { Build, Static, type Mat, type V3 } from './Vault';
 import { Sign } from './Surface';
 import { createCharacter } from './char/character';
-import { interactHidden, nearInteract, nearLoot } from './MissionHud';
+import { interactHidden, nearInteract, nearLoot, roomTasks } from './MissionHud';
 
 const H = Math.PI / 2;
 /** Сборка предмета в его собственных осях: x вправо, z — лицом к игроку, поворот yaw */
@@ -92,9 +92,6 @@ function makeThings(b: Build) {
   note(on(b, 1056, 44, 0.5)); note(on(b, 760, -14, -0.4)); note(on(b, 1258, 308, Math.PI));
   // «Медь-ТВ»: окошки кассы и ставок, прожектор над воротами гаража
   for (const [z, glow] of [[-32.2, 'amber'], [-25.8, 'cold']] as const) { const o = on(b, 727.78, z, H); o.box('cream', 0, 1.5, 0.35, 1.5, 1.1, 0.06).box('black', 0, 1.5, 0.39, 1.2, 0.8, 0.02).box(glow, 0, 1.86, 0.41, 1.1, 0.06, 0.02).box('wood', 0, 1.05, 0.5, 1.6, 0.07, 0.4); for (let i = 0; i < 5; i++) o.cyl('steel', -0.4 + i * 0.2, 1.5, 0.42, 0.014, 0.8); }
-  // чердачный тайник дома №17: стремянка к полке под самой стеной
-  { const o = on(b, 492.6, 106.1); o.box('wood', 0, 2.35, -0.35, 2.2, 0.07, 1).box('wood', -0.95, 2.1, -0.75, 0.08, 0.5, 0.08).box('wood', 0.95, 2.1, -0.75, 0.08, 0.5, 0.08).box('wood', 0.9, 2.1, -0.2, 0.06, 0.06, 0.9, [0.5, 0, 0]).box('wood', -0.9, 2.1, -0.2, 0.06, 0.06, 0.9, [0.5, 0, 0]);
-    for (const s of [-0.27, 0.27]) o.box('wood', s, 1.2, 0.55, 0.07, 2.55, 0.07, [-0.26, 0, 0]); for (let i = 0; i < 7; i++) o.box('wood', 0, 0.25 + i * 0.33, 0.82 - i * 0.088, 0.52, 0.05, 0.07); o.box('crateBox', 0.6, 2.55, -0.45, 0.6, 0.34, 0.4).box('burlap', -0.7, 2.5, -0.4, 0.4, 0.22, 0.36); }
   // Восточное плато: люки, стойки у дверей, указатели подъёма
   hatch(on(b, 1448, 358)); hatch(on(b, 1450.5, 360.5)); post(on(b, 1440, 342.6, Math.PI)); post(on(b, 1437.5, 338.9, Math.PI), 'orange'); post(on(b, 1454.5, 352.4, -H), 'orange');
   for (const [x, z, yaw, m] of [[2154, 306.6, Math.PI, 'orange'], [2186, 307, Math.PI, 'teal'], [2340, 337, 0, 'rust'], [2270, 385.8, Math.PI, 'red'], [2364, 217.4, 0, 'teal'], [2436, 217.4, 0, 'yellow'], [2230, 77, 0, 'red'], [2290, -56.4, 0, 'blue'], [2400, -63.4, 0, 'cream'], [2072, 287.8, 0, 'orange'], [2370, 243.4, 0, 'teal']] as const) post(on(b, x, z, yaw), m);
@@ -107,10 +104,11 @@ function makeThings(b: Build) {
 /** Течь на мосту (поручение мэра): лопнувшая труба и пар, пока поручение не сдано */
 function Leaks() {
   const g = useRef<THREE.Group>(null!), puffs = useRef<THREE.Group>(null!);
-  const steam = useMemo(() => new THREE.MeshBasicMaterial({ color: '#dfe9ee', transparent: true, opacity: 0.25, depthWrite: false }), []);
+  const steam = useMemo(() => { const c = document.createElement('canvas'); c.width = c.height = 64; const q = c.getContext('2d')!, a = q.createRadialGradient(32, 32, 0, 32, 32, 32); a.addColorStop(0, 'rgba(255,255,255,.9)'); a.addColorStop(0.45, 'rgba(255,255,255,.35)'); a.addColorStop(1, 'rgba(255,255,255,0)'); q.fillStyle = a; q.fillRect(0, 0, 64, 64);
+    const map = new THREE.CanvasTexture(c); return Array.from({ length: 24 }, (_, i) => new THREE.SpriteMaterial({ map, color: '#e6eef0', transparent: true, depthWrite: false, rotation: i })); }, []);
   const make = useMemo(() => (b: Build) => { for (const x of [515, 521]) { const o = on(b, x, -121); o.cyl('rust', 0, 0.55, 0, 0.17, 2.6, [0, 0, H]).cyl('steel', -0.9, 0.55, 0, 0.21, 0.14, [0, 0, H]).cyl('steel', 0.9, 0.55, 0, 0.21, 0.14, [0, 0, H]).box('dark', -0.9, 0.2, 0, 0.12, 0.4, 0.3).box('dark', 0.9, 0.2, 0, 0.12, 0.4, 0.3).box('black', 0.05, 0.68, 0.08, 0.34, 0.05, 0.06, [0.6, 0, 0.2]).box('steel', 0.5, 0.05, 0.5, 0.4, 0.04, 0.4, [0, 0.4, 0]); } }, []);
-  useFrame(({ clock }) => { const f = net.quest.flags; g.current.visible = !!f.mayorJob && !f.mayorDone; if (!g.current.visible) return; const t = clock.elapsedTime; puffs.current.children.forEach((m, i) => { const k = (t * 0.7 + i / 6) % 1; m.position.set((i % 2 ? 521 : 515) + Math.sin(i * 3 + t) * 0.12 * k, floorAt(518, -121) + 0.75 + k * 1.5, -120.9 + k * 0.3); m.scale.setScalar(0.08 + k * 0.34); }); });
-  return <group ref={g}><Static make={make} /><group ref={puffs}>{Array.from({ length: 12 }, (_, i) => <mesh key={i} material={steam} raycast={() => null}><sphereGeometry args={[1, 10, 8]} /></mesh>)}</group></group>;
+  useFrame(({ clock }) => { const f = net.quest.flags; g.current.visible = !!f.mayorJob && !f.mayorDone; if (!g.current.visible) return; const t = clock.elapsedTime; puffs.current.children.forEach((m, i) => { const k = (t * 0.55 + i / 12) % 1; m.position.set((i % 2 ? 521 : 515) + 0.05 + Math.sin(i * 3 + t) * 0.16 * k, floorAt(518, -121) + 0.72 + k * 1.3, -120.9 + k * 0.35); m.scale.setScalar(0.14 + k * 0.75); (m as THREE.Sprite).material.opacity = 0.34 * Math.min(1, k * 8) * (1 - k); }); });
+  return <group ref={g}><Static make={make} /><group ref={puffs}>{steam.map((m, i) => <sprite key={i} material={m} raycast={() => null} />)}</group></group>;
 }
 
 const PEOPLE = {
@@ -141,22 +139,48 @@ function dotTex(ring: boolean) {
   if (ring) { g.strokeStyle = '#ffd873'; g.lineWidth = 6; for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(0, 0, 30, i * H + 0.35, i * H + H - 0.35); g.stroke(); } }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
-const MARKS = 12, SEE = 9;
-/** Точка над каждым предметом в девяти метрах и кольцо над тем, который сработает по E: видно, куда подойти и куда нажать */
+const MARKS = 10, SEE = 6, GOAL_SEE = 13;
+/** Без меток: проход и так виден, а «сказаться больным» — для тех, кто ищет */
+const NO_MARK = /^(pocket_|event$|hvat$|door_[^t]|rustdoor_|m00_skip$|stairs)/;
+/** Можно ли взяться за предмет прямо сейчас: метка не должна обещать того, чего нет */
+function usable(it: Interactable) {
+  const q = net.quest, f = q.flags;
+  if (!it.stages.includes(q.stage) || NO_MARK.test(it.id) || it.npc || it.shop || interactHidden(it) || (it.needs && !f[it.needs]) || (it.gone && f[it.gone])) return false;
+  if (it.id === 'm00_rack') return !(net.inv.items.pistol10 > 0);
+  if (it.id === 'm00_panel') return !!(f.m00_wedge || f.m00_held);
+  if (it.id === 'cargo3') return !!f.keycard;
+  if (it.id === 'lever') return net.door < 1;
+  return true;
+}
+/** Не закрыта ли точка стеной, дверью или ящиком */
+const ray = { o: { x: 0, y: 0, z: 0 }, d: { x: 0, y: 0, z: 0 } };
+function inSight(c: THREE.Vector3, x: number, y: number, z: number) {
+  const dx = x - c.x, dy = y - c.y, dz = z - c.z, l = Math.hypot(dx, dy, dz) || 1; Object.assign(ray.o, { x: c.x, y: c.y, z: c.z }); Object.assign(ray.d, { x: dx / l, y: dy / l, z: dz / l });
+  for (const b of WORLD.boxes) { if (b.kind === 'bound' || b.kind === 'water' || Math.abs(b.x - c.x) > b.w / 2 + l || Math.abs(b.z - c.z) > b.d / 2 + l) continue; if (rayBox(ray.o, ray.d, b) < l - 0.6) return false; }
+  return true;
+}
+/** Точка на предмете, за который сейчас можно взяться, и кольцо на том, который сработает по E. Сквозь стены не светит */
 export function Marks() {
+  const camera = useThree(t => t.camera);
   const mats = useMemo(() => [false, true].map(r => new THREE.SpriteMaterial({ map: dotTex(r), depthTest: false, transparent: true, sizeAttenuation: false, toneMapped: false })), []);
   const pool = useMemo(() => Array.from({ length: MARKS }, () => { const s = new THREE.Sprite(mats[0]); s.renderOrder = 6; s.visible = false; s.raycast = () => {}; return s; }), [mats]);
   const t = useRef(0);
   useFrame(({ clock }, dt) => {
     if ((t.current += dt) < 0.12) { const k = 1 + Math.sin(clock.elapsedTime * 5) * 0.08; for (const s of pool) if (s.material === mats[1]) s.scale.setScalar(0.042 * k); return; }
-    t.current = 0; const q = net.quest, me = net.me, off = !!net.rides.size || q.done || !!net.dlg.node, list: { id: string; x: number; z: number; d: number; y?: number }[] = [];
+    t.current = 0; const q = net.quest, me = net.me, off = !!net.rides.size || q.done || !!net.dlg.node, list: { id: string; x: number; y: number; z: number; d: number }[] = [];
     if (!off) {
-      for (const it of INTERACT as Interactable[]) { const d = Math.hypot(me.x - it.x, me.z - it.z); if (d > SEE || !it.stages.includes(q.stage) || /^(pocket_|event$|hvat$|door_)/.test(it.id) || it.npc || interactHidden(it)) continue; if (it.y !== undefined && Math.abs(me.y - floorAt(me.x, me.z) - it.y) > 2) continue; list.push({ id: it.id, x: it.x, z: it.z, d, y: it.y }); }
-      for (const c of CONTAINERS) { const d = Math.hypot(me.x - c.x, me.z - c.z); if (d < SEE && !net.inv.looted.includes(c.id) && (!c.needs || q.flags[c.needs])) list.push({ id: c.id, x: c.x, z: c.z, d }); }
+      const put = (id: string, x: number, y: number, z: number, d: number) => { if (inSight(camera.position, x, y, z)) list.push({ id, x, y, z, d }); };
+      for (const it of INTERACT as Interactable[]) {
+        const d = Math.hypot(me.x - it.x, me.z - it.z); if (d > GOAL_SEE) continue; const goal = vaultGoal(it.id, q.stage, q.flags, levelAt(me.x)) === true || it.id.startsWith('m00_'); if (d > (goal ? GOAL_SEE : SEE) || !usable(it)) continue;
+        if (it.y !== undefined && Math.abs(me.y - floorAt(me.x, me.z) - it.y) > 2) continue;
+        const h = it.hand; if (h) put(it.id, h[0], h[1] + 0.16, h[2], d); else put(it.id, it.x, floorAt(it.x, it.z) + (it.y ?? 0) + markY(it.id), it.z, d);
+      }
+      if (q.stage === S.rooms) for (const t of roomTasks()) if (!t.done) { const d = Math.hypot(me.x - t.x, me.z - t.z); if (d < GOAL_SEE) put(t.id, t.x, markY(t.id), t.z, d); }
+      for (const c of CONTAINERS) { const d = Math.hypot(me.x - c.x, me.z - c.z); if (d < SEE && Math.abs(me.y - floorAt(me.x, me.z) - (c.y ?? 0)) < 2 && !net.inv.looted.includes(c.id) && (!c.needs || q.flags[c.needs])) put(c.id, c.x, floorAt(c.x, c.z) + (c.y ?? 0) + (c.top ? c.top + 0.12 : markY(c.id)), c.z, d); }
       list.sort((a, b) => a.d - b.d);
     }
     const active = off ? undefined : nearInteract()?.id ?? nearLoot()?.id;
-    pool.forEach((s, i) => { const m = list[i]; s.visible = !!m; if (!m) return; const on = m.id === active; s.material = mats[on ? 1 : 0]; s.scale.setScalar(on ? 0.042 : 0.016 + 0.008 * (1 - m.d / SEE)); s.position.set(m.x, floorAt(m.x, m.z) + (m.y ?? 0) + markY(m.id), m.z); });
+    pool.forEach((s, i) => { const m = list[i]; s.visible = !!m; if (!m) return; const on = m.id === active; s.material = mats[on ? 1 : 0]; s.scale.setScalar(on ? 0.042 : 0.013 + 0.008 * Math.max(0, 1 - m.d / SEE)); s.position.set(m.x, m.y, m.z); });
   });
   return <>{pool.map((s, i) => <primitive key={i} object={s} />)}</>;
 }

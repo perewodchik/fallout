@@ -1,5 +1,6 @@
 // К.Л.О.Д. — напарник с живым умом: числа тела, приказы, места. Тело и разум — apps/server/src/Klod.ts и KlodMind.ts,
 // документ — docs/systems/claude-companion.md.
+import { GATE67, STATION } from './anchors.ts';
 import type { NewPiece } from './building.ts';
 import { PLACES } from './places.ts';
 
@@ -11,7 +12,7 @@ export const KLOD = { id: 'klod', name: 'Клод', hp: 160, walk: 2.4, run: 5.4
 export const KLOD_ACTS = ['follow', 'stay', 'goto', 'drive', 'attack', 'stance', 'loot', 'revive', 'give', 'plan', 'build', 'cancel', 'remember', 'emote', 'use', 'heal', 'car', 'report'] as const;
 /** Что он умеет показать телом: длительность по умолчанию, с (приседы и прыжки — за один раз) */
 export const KLOD_EMOTES: Record<string, { name: string; time: number; each?: boolean }> = {
-  dance: { name: 'танцует', time: 12 }, squat: { name: 'приседает', time: 1.5, each: true }, jump: { name: 'прыгает', time: 0.8, each: true }, wave: { name: 'машет рукой', time: 2.6 }, sit: { name: 'сидит', time: 3600 },
+  dance: { name: 'танцует', time: 12 }, squat: { name: 'приседает', time: 1.5, each: true }, jump: { name: 'прыгает', time: 0.8, each: true }, wave: { name: 'машет рукой', time: 2.6 }, sit: { name: 'сидит', time: 3600 }, piano: { name: 'играет на пианино', time: 60 },
   dead: { name: 'притворяется сломанным', time: 6 }, box: { name: 'боксирует с тенью', time: 5 }, spin: { name: 'кружится', time: 3 }, bow: { name: 'кланяется', time: 2 }, duck: { name: 'пригнулся', time: 3600 } };
 export type KlodAct = (typeof KLOD_ACTS)[number];
 /** Приказ телу. target — id из сводки; item — предмет, материал или стойка; text — заметка */
@@ -29,10 +30,10 @@ export interface MsgKlod { mind: KlodMindState; think: boolean; plan: NewPiece[]
 
 /** Места поверхности, куда его можно послать */
 export const KLOD_PLACES: { id: string; name: string; x: number; z: number; re: RegExp }[] = [
-  { id: 'station', name: 'база у заправки «Атом-Ойл»', x: 523, z: 63, re: /заправк|баз[аеуы]|атом/i },
+  { id: 'station', name: 'база у заправки «Атом-Ойл»', x: STATION.x + 4, z: STATION.z + 1, re: /заправк|баз[аеуы]|атом/i },
   { id: 'hills', name: 'пригород Солнечные Холмы', x: 478, z: 96, re: /пригород|холм|дом[ауе]?(?![а-я])/i },
   { id: 'gate', name: 'ворота Моста', x: 500, z: -58, re: /ворот|мост/i },
-  { id: 'cave', name: 'пещера у выхода из убежища', x: 500, z: 152, re: /пещер|выход/i },
+  { id: 'cave', name: 'пещера у выхода из убежища', x: GATE67.x, z: GATE67.z - 9.4, re: /пещер|выход/i },
 ];
 
 /** Куда он отвезёт на машине: места рядом плюс поселения долины */

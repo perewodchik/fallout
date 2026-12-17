@@ -14,7 +14,7 @@ function room(start: number = S.code) {
   return { r, join, sent };
 }
 const run = (r: any, sec: number) => { for (let i = 0; i < sec * SERVER_HZ; i++) r.update(); };
-const at = (r: any, id: string, itemId: string) => { const it = INTERACT.find(i => i.id === itemId)!; const p = r.players.get(id); p.s = { ...p.s, x: it.x + 0.5, z: it.z }; return p; };
+const at = (r: any, id: string, itemId: string) => { const it = INTERACT.find(i => i.id === itemId)!; const p = r.players.get(id); p.s = { ...p.s, x: it.x + 0.2, z: it.z }; return p; };
 const fx = (sent: any[]) => sent.filter(([t]) => t === 'fx').flatMap(([, m]) => m.fx);
 // Красноречие при ХАР 10: 2 + 20 + ⌈УДЧ/2⌉ + профильный 15 + ⌈6/2⌉ = 40 (сумма характеристик — ровно 40, иначе сервер выдаст случайный ПРОФИЛЬ)
 const TALKER = { stats: { СИЛ: 4, ВОС: 5, ВЫН: 5, ИНТ: 6, ХАР: 10, ЛОВ: 4, УДЧ: 6 }, tags: ['Красноречие', 'Наука', 'Взлом'], bg: 2 };

@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { jerrycan, jobK } from './char/work';
 import { VOLNA, VOLNA_BAGS, floorAt, levelAt, setVolna } from '@db/shared';
 import { net } from './net';
-import { Build, M, Static, type Mat } from './Vault';
+import { Build, M, MP, Static, type Mat } from './Vault';
 import { on } from './Points';
 import { house } from './Dream163';
 import { Inst, Sign } from './Surface';
@@ -94,7 +94,7 @@ function Life() {
   const tube = useMemo(() => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0.5, 0.74, 0.02], [0.3, 0.8, -0.02], [0.14, 0.62, -0.03], [0.06, 0.5, 0.02], [0.02, 0.36, 0.1]].map(p => new THREE.Vector3(...p as [number, number, number]))), 30, 0.018, 8), []);
   const door = useRef<THREE.Group>(null!), reels = useRef<THREE.Group>(null!), puff = useRef<THREE.Group>(null!), air = useMemo(() => new THREE.MeshStandardMaterial({ color: '#300', emissive: '#ff2a1a', emissiveIntensity: 0 }), []), smoke = useMemo(() => new THREE.MeshStandardMaterial({ color: '#3a3836', transparent: true, opacity: 0.35, depthWrite: false, roughness: 1 }), []);
   useFrame(({ clock }) => {
-    const f = net.quest.flags, t = clock.elapsedTime, on = !!f.volna_power; setVolna(!!f.volna_open); door.current.visible = !f.volna_open; air.emissiveIntensity = f.volna_air ? 2.6 : on ? (Math.sin(t * 6) > 0.6 ? 1.2 : 0) : 0;
+    const f = net.quest.flags, t = clock.elapsedTime, on = !!f.volna_power; setVolna(!!f.volna_open, !!f.volna_lamp); door.current.visible = !f.volna_open; air.emissiveIntensity = f.volna_air ? 2.6 : on ? (Math.sin(t * 6) > 0.6 ? 1.2 : 0) : 0;
     // канистра у грузовика: шланг ходит толчками, солярка капает; слили — канистру забрали
     const sip = jobK('volna_fuel'); fill.current.visible = !f.volna_can; hose.current.visible = sip > 0.08; hose.current.scale.setScalar(1 + (sip > 0.2 ? Math.max(0, Math.sin(t * 7)) * 0.03 : 0)); can.position.y = 0.21 + (sip > 0.2 ? Math.abs(Math.sin(t * 7)) * 0.006 : 0);
     drops.current.visible = sip > 0.2; drops.current.children.forEach((d, i) => { const k = (t * 2.2 + i / 4) % 1; d.position.set(0.02, 0.36 - k * k * 0.32, 0.17); });
@@ -109,16 +109,25 @@ function Life() {
     <group ref={eng}><Static make={engine} /><mesh position={[336.15, floorAt(337, 260.9) + 1.1, 261.39]} material={pilot} raycast={noRay}><sphereGeometry args={[0.04, 12, 8]} /></mesh></group>
     <group position={[364.45, floorAt(364.45, 281.1), 281.1]}><mesh rotation-x={-H} position={[0.1, 0.012, -0.1]} raycast={noRay}><planeGeometry args={[1.7, 1.7]} /><meshStandardMaterial map={stain} transparent depthWrite={false} roughness={0.25} polygonOffset polygonOffsetFactor={-2} /></mesh><group ref={fill}><primitive object={can} /><mesh ref={hose} geometry={tube} material={rubber} raycast={noRay} /><group ref={drops}>{[0, 1, 2, 3].map(i => <mesh key={i} material={oil} raycast={noRay}><sphereGeometry args={[0.014, 8, 6]} /></mesh>)}</group></group></group>
     <mesh ref={lamp} position={[MX - 0.62, floorAt(MX, MZ) + TOP + 1.32, MZ - 0.55]} material={glass} raycast={noRay}><capsuleGeometry args={[0.045, 0.1, 6, 16]} /></mesh>
-    <group position={[358.78, 1.16, 261.6]} rotation-y={-H}><group ref={reels}>{[-0.2, 0.2].map(x => <mesh key={x} position={[x, 0, 0.03]} material={M().dark} raycast={noRay}><torusGeometry args={[0.12, 0.035, 6, 3]} /></mesh>)}</group></group>
+    <group position={[358.78, 1.16, 261.6]} rotation-y={-H}><group ref={reels}>{[-0.2, 0.2].map(x => <mesh key={x} position={[x, 0, 0.03]} material={MP().dark} raycast={noRay}><torusGeometry args={[0.12, 0.035, 6, 3]} /></mesh>)}</group></group>
     <group ref={puff} position={[336.1, 3.4, 260.7]}>{[0, 1, 2, 3, 4].map(i => <mesh key={i} material={smoke} raycast={noRay}><sphereGeometry args={[1, 10, 8]} /></mesh>)}</group>
     <mesh position={[355, 2.95, 266.28]} material={air} raycast={noRay}><boxGeometry args={[1.1, 0.26, 0.1]} /></mesh>
   </>;
+}
+/** Щит «Не влезай»: раскладная доска поперёк лестницы. Дали лампу — Лёнин щит отставлен в сторону */
+const board = (b: Build) => {
+  for (const s of [-1, 1]) { b.box('cream', s * 0.24, 0.8, 0, 0.04, 1.2, 1.7, [0, 0, s * 0.24]); for (const z of [-0.82, 0.82]) b.box('wood', s * 0.24, 0.76, z, 0.07, 1.56, 0.08, [0, 0, s * 0.24]); b.box('hazard', s * 0.36, 0.28, 0, 0.05, 0.18, 1.72, [0, 0, s * 0.24]); }
+  b.cyl('steel', 0, 1.49, 0, 0.03, 1.7, [H, 0, 0]); for (const z of [-0.6, 0.6]) b.box('burlap', 0, 0.1, z, 0.5, 0.18, 0.34);
+};
+function MastSign() {
+  const g = useRef<THREE.Group>(null!); useFrame(() => { const off = !!net.quest.flags.volna_lamp; g.current.position.set(off ? 349.4 : 349, floorAt(349, 270), off ? 273.4 : 270); g.current.rotation.y = off ? 0.7 : 0; });
+  return <group ref={g}><Static make={board} /><group position={[0.275, 0.86, 0]} rotation={[0, 0, 0.24]}><Sign text="НЕ ВЛЕЗАЙ" sub="сначала спроси Лёню" pos={[0, 0, 0]} rot={H} w={1.5} color="#b5362c" bg="#f1e6c8" /></group></group>;
 }
 export function Volna() {
   const g = useRef<THREE.Group>(null!), { camera } = useThree(); useFrame(() => { g.current.visible = levelAt(camera.position.x) === 4; });
   return <group ref={g} name="volna">
     <Static make={make} /><Papers /><Life />
-    <Inst name="vintage_radio_transceiver" list={[[359.3, 260.8, -H, 0.8, 0.9]] as never} /><Inst name="metal_jerrycan" list={[[335.2, 264, 0.4, 1], [335.7, 264.2, 1.1, 1]] as never} /><Inst name="Barrel_01" list={[[341, 264.6, 0, 1], [341.7, 264, 1, 1], [349.4, 258, 2, 1]] as never} /><Inst name="old_tyre" list={[[362.6, 285, 0, 1], [363.4, 284.4, 1, 1]] as never} />
-    <Sign text="ВОЛНА ПУСТОШИ" sub="91,7 · стучите громче, я в наушниках" pos={[355, 3.75, 266.5]} w={4.4} color="#2f6a74" bg="#f1e6c8" /><Sign text="НЕ ВЛЕЗАЙ" sub="влез — не забудь лампу" pos={[348.2, 2.6, 270]} rot={H} w={1.2} color="#b5362c" bg="#f1e6c8" />
+    <Inst name="vintage_radio_transceiver" list={[[359.3, 260.8, -H, 0.8, 0.9]] as never} /><Inst name="metal_jerrycan" list={[[335.2, 264, 0.4, 1], [335.7, 264.2, 1.1, 1]] as never} /><Inst name="old_tyre" list={[[362.6, 285, 0, 1], [363.4, 284.4, 1, 1]] as never} />
+    <Sign text="ВОЛНА ПУСТОШИ" sub="91,7 · стучите громче, я в наушниках" pos={[355, 3.75, 266.5]} w={4.4} color="#2f6a74" bg="#f1e6c8" /><MastSign />
   </group>;
 }

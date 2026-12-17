@@ -11,11 +11,15 @@ export const HAIRSTYLES: Record<Sex, [string, string][]> = {
 };
 
 export type Sex = 'm' | 'f';
-export interface Look { sex: Sex; skin: string; hair: string; hairColor: string; beard: boolean; suit: string; trim: string; num: string; height: number; build: number; dirt: number; /** выражение лица, походка и голос (у старых жителей — обычные) */ mood?: Mood; gait?: Gait; voice?: Voice }
+export interface Look { sex: Sex; skin: string; hair: string; hairColor: string; beard: boolean; suit: string; trim: string; num: string; height: number; build: number; dirt: number; /** выражение лица, походка и голос (у старых жителей — обычные) */ face?: FaceShape; mark?: Mark; mood?: Mood; gait?: Gait; voice?: Voice }
 /** Выражение лица по умолчанию, походка, голос */
 export const MOODS = [['calm', 'Спокойное'], ['smile', 'Улыбчивое'], ['stern', 'Хмурое'], ['worried', 'Встревоженное']] as const;
 export const GAITS = [['plain', 'Обычная'], ['swagger', 'Вразвалку'], ['march', 'Строевая'], ['tired', 'Усталая'], ['bouncy', 'Пружинистая']] as const;
 export const VOICES = [['low', 'Низкий'], ['mid', 'Обычный'], ['high', 'Звонкий']] as const;
+/** Форма лица и приметы: числа формы — apps/client/src/char/face.ts */
+export const FACES = [['base', 'Обычное'], ['sharp', 'Скуластое'], ['round', 'Круглое'], ['narrow', 'Узкое'], ['square', 'Квадратное'], ['hawk', 'Горбоносое'], ['snub', 'Курносое'], ['soft', 'Мягкое'], ['rough', 'Грубое']] as const;
+export const MARKS = [['none', 'Нет'], ['freckles', 'Веснушки'], ['scar', 'Шрам'], ['stubble', 'Щетина'], ['wrinkles', 'Морщины']] as const;
+export type FaceShape = typeof FACES[number][0]; export type Mark = typeof MARKS[number][0];
 export type Mood = typeof MOODS[number][0]; export type Gait = typeof GAITS[number][0]; export type Voice = typeof VOICES[number][0];
 const oneOf = <T extends string>(v: unknown, list: readonly (readonly [T, string])[], d: T): T => list.some(x => x[0] === v) ? v as T : d;
 
@@ -44,8 +48,21 @@ export const STAT_TOTAL = STAT_BASE * STAT_KEYS.length + STAT_FREE;
 export interface Profile { stats: Record<StatKey, number>; tags: string[]; bg: number
   /** прокачка (progression.ts): вложенные очки навыков и взятые перки — ставит только сервер, из сохранения */ up?: Record<string, number>; perks?: string[] }
 
-export const DEFAULT_LOOK: Look = { sex: 'm', skin: SKIN_TONES[1], hair: 'Hair_SimpleParted', hairColor: HAIR_COLORS[1], beard: false, suit: SUITS[0][0], trim: TRIM_COLORS[0], num: '67', height: 1, build: 0.5, dirt: 0.15, mood: 'calm', gait: 'plain', voice: 'mid' };
+export const DEFAULT_LOOK: Look = { sex: 'm', skin: SKIN_TONES[1], hair: 'Hair_SimpleParted', hairColor: HAIR_COLORS[1], beard: false, suit: SUITS[0][0], trim: TRIM_COLORS[0], num: '67', height: 1, build: 0.5, dirt: 0.15, face: 'base', mark: 'none', mood: 'calm', gait: 'plain', voice: 'mid' };
 export const DEFAULT_PROFILE: Profile = { stats: { СИЛ: 6, ВОС: 5, ВЫН: 6, ИНТ: 5, ХАР: 4, ЛОВ: 7, УДЧ: 7 }, tags: ['Лёгкое оружие', 'Вождение', 'Ремонт'], bg: 0 };
+
+const st = (...v: number[]) => Object.fromEntries(STAT_KEYS.map((k, i) => [k, v[i]])) as Record<StatKey, number>;
+/** Готовые роли редактора: один щелчок ставит характеристики, профильные навыки и предысторию. Порядок чисел — СИЛ ВОС ВЫН ИНТ ХАР ЛОВ УДЧ */
+export const ROLES: { name: string; about: string; profile: Profile }[] = [
+  { name: 'Стрелок', about: 'Точно бьёт, быстро перезаряжает', profile: { stats: st(5, 7, 5, 4, 4, 9, 6), tags: ['Лёгкое оружие', 'Проворство', 'Выживание'], bg: 4 } },
+  { name: 'Механик', about: 'Чинит, водит, вскрывает замки', profile: { stats: st(6, 5, 5, 9, 4, 6, 5), tags: ['Ремонт', 'Вождение', 'Взлом'], bg: 0 } },
+  { name: 'Медик', about: 'Лечит отряд, ладит с терминалами', profile: { stats: st(4, 6, 6, 9, 7, 4, 4), tags: ['Медицина', 'Наука', 'Красноречие'], bg: 2 } },
+  { name: 'Громила', about: 'Живучий, с тяжёлым оружием и кулаками', profile: { stats: st(9, 4, 9, 3, 3, 6, 6), tags: ['Рукопашный бой', 'Тяжёлое оружие', 'Взрывчатка'], bg: 1 } },
+  { name: 'Переговорщик', about: 'Убеждает и торгуется', profile: { stats: st(4, 6, 4, 6, 9, 5, 6), tags: ['Красноречие', 'Торговля', 'Лёгкое оружие'], bg: 5 } },
+  { name: 'Следопыт', about: 'Замечает врагов и добычу первым', profile: { stats: st(5, 9, 6, 5, 3, 7, 5), tags: ['Выживание', 'Взлом', 'Энергооружие'], bg: 3 } },
+];
+/** Какая роль выбрана сейчас: −1 — своя сборка */
+export const roleOf = (p: Profile) => ROLES.findIndex(r => STAT_KEYS.every(k => r.profile.stats[k] === p.stats[k]) && r.profile.tags.every(t => p.tags.includes(t)));
 
 export const statsUsed = (p: Profile) => STAT_KEYS.reduce((s, k) => s + p.stats[k], 0);
 export const freePoints = (p: Profile) => STAT_TOTAL - statsUsed(p);
@@ -74,7 +91,7 @@ export function sanitizeLook(raw: any): Look {
     beard: sex === 'm' && !!r.beard, suit: hex(r.suit, SUITS.map(s => s[0]), d.suit), trim: hex(r.trim, TRIM_COLORS, d.trim),
     num: typeof r.num === 'string' ? r.num.replace(/[^0-9A-Za-zА-Яа-яЁё]/g, '').slice(0, 3) : d.num,
     height: num(r.height, 0.92, 1.08, 1), build: num(r.build, 0, 1, 0.5), dirt: num(r.dirt, 0, 1, 0.15),
-    mood: oneOf(r.mood, MOODS, 'calm'), gait: oneOf(r.gait, GAITS, 'plain'), voice: oneOf(r.voice, VOICES, 'mid'),
+    face: oneOf(r.face, FACES, 'base'), mark: sex === 'f' && r.mark === 'stubble' ? 'none' : oneOf(r.mark, MARKS, 'none'), mood: oneOf(r.mood, MOODS, 'calm'), gait: oneOf(r.gait, GAITS, 'plain'), voice: oneOf(r.voice, VOICES, 'mid'),
   };
 }
 /** Корректный ПРОФИЛЬ или null: каждая характеристика 1–10, сумма = база + свободные (все очки потрачены), 3 разных профильных навыка. */
@@ -88,6 +105,11 @@ export function validateProfile(raw: any): Profile | null {
   return statsUsed(p) === STAT_TOTAL && tags.length === TAGS && bg >= 0 ? p : null;
 }
 
+/** Лицо и приметы по имени: у одного и того же жителя всегда одинаковые */
+export function faceFor(id: string | number, sex: Sex = 'm'): { face: FaceShape; mark: Mark } {
+  let h = 7; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; h = Math.imul(h ^ (h >>> 13), 0x5bd1e995) >>> 0;
+  const m = MARKS[(h >>> 8) % 9]?.[0] ?? 'none'; return { face: FACES[h % FACES.length][0], mark: sex === 'f' && m === 'stubble' ? 'none' : m };
+}
 const pick = <T,>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
 /** «Случайно» — правдоподобный житель; «Хаос» — крайние значения ради смеха */
 export function randomLook(chaos = false): Look {
@@ -95,7 +117,7 @@ export function randomLook(chaos = false): Look {
   const ext = () => (Math.random() < 0.5 ? 0 : 1);
   return { sex, skin: pick(SKIN_TONES), hair: pick(HAIRSTYLES[sex])[0], hairColor: chaos ? pick(HAIR_COLORS.slice(5)) : pick(HAIR_COLORS.slice(0, 6)), beard: sex === 'm' && Math.random() < 0.35,
     suit: pick(SUITS)[0], trim: pick(TRIM_COLORS), num: chaos ? pick(['000', '666', '1', 'ЫЫЫ', '42']) : '67',
-    height: chaos ? 0.92 + ext() * 0.16 : 0.96 + Math.random() * 0.08, build: chaos ? ext() : 0.2 + Math.random() * 0.6, dirt: chaos ? 1 : Math.random() * 0.4, mood: pick(MOODS)[0], gait: chaos ? pick(GAITS.slice(1))[0] : Math.random() < 0.5 ? 'plain' : pick(GAITS)[0], voice: pick(VOICES)[0] };
+    height: chaos ? 0.92 + ext() * 0.16 : 0.96 + Math.random() * 0.08, build: chaos ? ext() : 0.2 + Math.random() * 0.6, dirt: chaos ? 1 : Math.random() * 0.4, face: pick(FACES)[0], mark: Math.random() < 0.5 ? 'none' : pick(MARKS.filter(m => sex === 'm' || m[0] !== 'stubble'))[0], mood: pick(MOODS)[0], gait: chaos ? pick(GAITS.slice(1))[0] : Math.random() < 0.5 ? 'plain' : pick(GAITS)[0], voice: pick(VOICES)[0] };
 }
 export function randomProfile(): Profile {
   const stats = Object.fromEntries(STAT_KEYS.map(k => [k, STAT_BASE])) as Record<StatKey, number>;

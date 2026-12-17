@@ -1,9 +1,10 @@
 // Бой на клиенте: гули (интерполяция со снимков сервера), трассеры, вспышки выстрелов, попадания.
+import { makeBlasts } from './Fire';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
-import { bodyBase, floorAt, ES, ENEMIES, WEAPONS, SKIN_TONES, GRENADE, PULSE, type Look } from '@db/shared';
+import { bodyBase, bodySize, SHEET, floorAt, ES, ENEMIES, WEAPONS, SKIN_TONES, GRENADE, PULSE, type Look, faceFor } from '@db/shared';
 import { gunshot } from './sfx';
 import { net, lerpAngle } from './net';
 import { useCharacter } from './char/useCharacter';
@@ -74,9 +75,11 @@ function HitBox({ id }: { id: number }) {
   const m = useRef<THREE.Mesh>(null!);
   // взломанные машины (aim у врага — «на нашей стороне») лучу не мешают — сервер их тоже пропускает
   // размер — по хитбоксу врага на сервере (рост, радиус, высота полёта): псы ниже, грузчик выше, дрон в воздухе
-  const def = ENEMIES[net.enemies.get(id)?.type ?? 'ghoul'], h = def?.h ?? 1.8, r = def?.r ?? 0.32, base = def ? bodyBase(def) : 0;
+  const def = ENEMIES[net.enemies.get(id)?.type ?? 'ghoul'], [h, r] = bodySize(def), base = def ? bodyBase(def) : 0;
   useEffect(() => { m.current?.scale.set(r / 0.32, h / 1.84, r / 0.32); }, [h, r]);
-  useFrame(() => { const v = net.enemies.get(id)?.view; if (v && m.current) { m.current.position.set(v.x, floorAt(v.x, v.z) + base + h / 2, v.z); m.current.userData.eid = id; m.current.visible = v.state !== ES.Dead && !v.aim; } });
+  useFrame(() => { const v = net.enemies.get(id)?.view; if (v && m.current) { m.current.position.set(v.x, floorAt(v.x, v.z) + (def?.id === 'target' ? SHEET.y : base + h / 2), v.z); m.current.userData.eid = id; m.current.visible = v.state !== ES.Dead && !v.aim; } });
+  // мишень — лист бумаги, а не человек: пуля мимо листа летит дальше
+  if (def?.id === 'target') return <mesh ref={m} material={hitMat}><boxGeometry args={[SHEET.hw * 2 * 0.32 / r, SHEET.hh * 2 * 1.84 / h, 0.06]} /></mesh>;
   return <mesh ref={m} geometry={hitGeo} material={hitMat} />;
 }
 
@@ -111,7 +114,7 @@ function humanLook(id: number, type: string): Look {
 function Enemy({ id }: { id: number }) {
   const g = useRef<THREE.Group>(null!);
   const type = net.enemies.get(id)?.type ?? 'ghoul', human = !!ENEMIES[type]?.human;
-  const look = useMemo((): Look => human ? { ...humanLook(id, type), mood: 'stern', gait: (['plain', 'swagger', 'plain', 'tired', 'swagger'] as const)[id % 5] } : ghoulLook(id), [id, type, human]);
+  const look = useMemo((): Look => human ? { ...humanLook(id, type), ...faceFor(type === 'hvat' ? 'hvat' : id), mood: 'stern', gait: (['plain', 'swagger', 'plain', 'tired', 'swagger'] as const)[id % 5] } : ghoulLook(id), [id, type, human]);
   // люди — со своим стволом в руках (обрез, автомат, винтовка…), стрелки-рейдеры — в противогазе; с дубинкой — без ствола
   const extra = useMemo(() => !human ? GHOUL : type === 'raiderb' || type === 'guardb' ? MELEE : { weapon: ENEMIES[type]?.weapon ?? 'pistol10', mask: !!ENEMIES[type]?.mask, bracelet: false, power: ENEMIES[type]?.power }, [human, type]);
   const ch = useCharacter(look, 'idle', extra);
@@ -227,35 +230,27 @@ function NadeArc() {
   return <><primitive object={line} /><mesh ref={ring} rotation-x={-Math.PI / 2}><ringGeometry args={[GRENADE.radius - 0.12, GRENADE.radius, 48]} /><meshBasicMaterial color="#e0503a" transparent opacity={0.5} /></mesh></>;
 }
 
-/** Взрывы: вспышка света, огненный шар, кольцо дыма */
+/** Взрывы: клубящийся огненный шар с искрами и обломками, дым, вспышка света */
 function Booms() {
+  const blasts = useMemo(() => makeBlasts(3), []);
   const pool = useMemo(() => Array.from({ length: 2 }, () => {
-    const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), new THREE.MeshBasicMaterial({ color: '#ffb347', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
-    const smoke = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), new THREE.MeshStandardMaterial({ color: '#3a3530', transparent: true, depthWrite: false, roughness: 1 }));
-    const light = lamp('#ff9a40', 0, 16, 1.6);
-    ball.visible = smoke.visible = false;
-    return { ball, smoke, light, t: 9 };
+    const smoke = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), new THREE.MeshStandardMaterial({ color: '#2a2622', transparent: true, depthWrite: false, roughness: 1 })); smoke.raycast = () => {};
+    const light = lamp('#ff8a30', 0, 16, 1.6); smoke.visible = false; return { smoke, light, t: 9 };
   }), []);
   const next = useRef(0);
   useEffect(() => net.onFx(f => {
     if (f.k !== 'boom') return;
-    const b = pool[next.current++ % pool.length]; b.t = 0;
-    for (const o of [b.ball, b.smoke, b.light]) o.position.set(f.x, Math.max(0.4, f.y), f.z);
-    b.ball.visible = b.smoke.visible = true;
-  }), [pool]);
+    const b = pool[next.current++ % pool.length], fl = floorAt(f.x, f.z), y = Math.max(fl + 0.4, f.y); b.t = 0; for (const o of [b.smoke, b.light]) o.position.set(f.x, y, f.z); b.smoke.visible = true; blasts.go(f.x, y, f.z, GRENADE.radius * 0.5, fl);
+  }), [pool, blasts]);
   useFrame((_, dt) => {
+    blasts.update(dt);
     for (const b of pool) {
-      if (b.t > 3) continue;
-      b.t += dt;
-      const k = Math.min(1, b.t / 0.25);
-      b.ball.scale.setScalar(0.3 + k * GRENADE.radius * 0.45); (b.ball.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 1 - b.t / 0.35);
-      b.smoke.scale.setScalar(0.5 + Math.min(1, b.t / 1.5) * GRENADE.radius * 0.5); b.smoke.position.y += dt * 0.6;
-      (b.smoke.material as THREE.MeshStandardMaterial).opacity = Math.max(0, 0.75 * (1 - b.t / 3));
-      b.light.intensity = Math.max(0, 60 * (1 - b.t / 0.4));
-      if (b.t > 3) b.ball.visible = b.smoke.visible = false;
+      if (b.t > 3) continue; b.t += dt;
+      b.smoke.scale.setScalar(0.4 + Math.min(1, b.t / 1.5) * GRENADE.radius * 0.5); b.smoke.position.y += dt * 0.6; (b.smoke.material as THREE.MeshStandardMaterial).opacity = Math.max(0, 0.5 * Math.min(1, b.t * 3) * (1 - b.t / 3));
+      b.light.intensity = Math.max(0, 70 * (1 - b.t / 0.5)); if (b.t > 3) b.smoke.visible = false;
     }
   });
-  return <>{pool.map((b, i) => <group key={i}><primitive object={b.ball} /><primitive object={b.smoke} /><primitive object={b.light} /></group>)}</>;
+  return <><primitive object={blasts.root} />{pool.map((b, i) => <group key={i}><primitive object={b.smoke} /><primitive object={b.light} /></group>)}</>;
 }
 
 export function Effects() {

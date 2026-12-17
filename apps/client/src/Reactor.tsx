@@ -1,4 +1,5 @@
 // Реакторный уровень: санпропускник, зал с бассейном активной зоны, турбины, теплообменники, вентили охлаждения и грузовой подъёмник на пост охраны.
+import { jobK, wheelTurn } from './char/work';
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -6,7 +7,7 @@ import { RIDES, WORLD, type Box } from '@db/shared';
 import { net } from './net';
 import { lampOf } from './lights';
 import { Inst, type P } from './Surface';
-import { Build, L3, LiftDoors, M, Poster, Screen, Static, Stencil, Beacon, doorway, tube, wall, wallsIn, type Mat, type Style, type V3 } from './Vault';
+import { Build, L3, LiftDoors, M, MP, Poster, Screen, Static, Stencil, Beacon, doorway, tube, wall, wallsIn, type Mat, type Style, type V3 } from './Vault';
 
 const noRay = () => {};
 const H = 8, RX = (): Style => ({ ...L3, h: H, low: 'green', up: 'tech', rib: 3.5, dado: 1.5 });
@@ -93,7 +94,7 @@ function makeLock(b: Build) {
 /** Колесо вентиля: крутится и остаётся открытым; лампа над ним зеленеет */
 function Valve({ id }: { id: string }) {
   const v = VALVES[id], wheel = useRef<THREE.Group>(null!), k = useRef(0), red = useMemo(() => new THREE.MeshStandardMaterial({ color: '#b02a1c', metalness: 0.4, roughness: 0.45 }), []), lamp = useMemo(() => new THREE.MeshStandardMaterial({ color: '#301010', emissive: '#ff3018', emissiveIntensity: 2 }), []);
-  useFrame((_, dt) => { const open = net.quest.flags[id] || net.quest.flags.cargo; k.current += ((open ? 1 : 0) - k.current) * Math.min(1, dt * 1.6); wheel.current.rotation.z = k.current * Math.PI * 3; lamp.emissive.set(open ? '#38ff70' : '#ff3018'); });
+  useFrame((_, dt) => { const open = net.quest.flags[id] || net.quest.flags.cargo; const j = jobK(id); if (open) k.current += (4.8 - k.current) * Math.min(1, dt * 6); else if (j) k.current = wheelTurn(j); else k.current += (0 - k.current) * Math.min(1, dt * 2); wheel.current.rotation.z = k.current; lamp.emissive.set(open ? '#38ff70' : '#ff3018'); });
   return (
     <group position={[v.x, 0, v.z]} rotation-y={v.face}>
       <group ref={wheel} position={[0, 1.2, 0.5]}>
@@ -120,7 +121,7 @@ function Core({ b }: { b: Box }) {
     <group position={[b.x, 0, b.z]}>
       <mesh ref={water} rotation-x={-Math.PI / 2} material={pool} raycast={noRay}><planeGeometry args={[5.1, 5.1]} /></mesh>
       {Array.from({ length: 7 }, (_, i) => { const a = i * Math.PI / 3, r = i === 6 ? 0 : 0.78; return <mesh key={i} position={[Math.sin(a) * r, 2.8, Math.cos(a) * r]} material={glow} raycast={noRay}><cylinderGeometry args={[0.27, 0.27, 4, 6]} /></mesh>; })}
-      <mesh position-y={2.8} material={M().glass} raycast={noRay}><cylinderGeometry args={[1.32, 1.32, 4.1, 32, 1, true]} /></mesh>
+      <mesh position-y={2.8} material={MP().glass} raycast={noRay}><cylinderGeometry args={[1.32, 1.32, 4.1, 32, 1, true]} /></mesh>
       <group ref={bs}>{bubbles.map((_, i) => <mesh key={i} raycast={noRay}><sphereGeometry args={[1, 8, 6]} /><meshBasicMaterial color="#bff2ff" transparent opacity={0.5} /></mesh>)}</group>
     </group>
   );
@@ -131,7 +132,7 @@ export function CargoSign({ pos, rot = 0, to }: { pos: V3; rot?: number; to: str
   useFrame(() => { const f = !!net.quest.flags.cargo; on.current.visible = f; off.current.visible = !f; });
   return (
     <group position={pos} rotation-y={rot}>
-      <mesh material={M().dark} raycast={noRay}><boxGeometry args={[3, 0.5, 0.1]} /></mesh>
+      <mesh material={MP().dark} raycast={noRay}><boxGeometry args={[3, 0.5, 0.1]} /></mesh>
       <group ref={off}><Stencil text="ПОДЪЁМНИК · НЕТ ПИТАНИЯ" pos={[0, 0, 0.06]} rot={[0, 0, 0]} w={2.8} h={0.38} color="#ff5a3a" /></group>
       <group ref={on}><Stencil text={to} pos={[0, 0, 0.06]} rot={[0, 0, 0]} w={2.8} h={0.38} color="#5cf08a" /></group>
     </group>
@@ -141,7 +142,7 @@ export function CargoSign({ pos, rot = 0, to }: { pos: V3; rot?: number; to: str
 export function Reactor() {
   const core = useMemo(() => WORLD.boxes.find(b => b.kind === 'reactor')!, []);
   const p = useMemo(() => ({
-    barrel: [[81.3, 39.6], [82.2, 40, 1], [81.1, 38.7, 2], [106.8, 18.4, 3], [106.9, 19.3, 1]] as P[], ext: [[92.1, 17.95, 0], [107.6, 34, -Math.PI / 2]] as P[], cam: [[80.5, 18, 0.8, 1.2, 5.4], [107.5, 40.5, -2.4, 1.2, 5.4]] as P[], power: [[98.4, 17.78, 0, 1.8, 1.5], [99.6, 17.78, 0, 1.8, 1.5], [107.72, 37.6, -Math.PI / 2, 1.8, 1.5]] as P[],
+    ext: [[92.1, 17.95, 0], [107.6, 34, -Math.PI / 2]] as P[], cam: [[80.5, 18, 0.8, 1.2, 5.4], [107.5, 40.5, -2.4, 1.2, 5.4]] as P[], power: [[98.4, 17.78, 0, 1.8, 1.5], [99.6, 17.78, 0, 1.8, 1.5], [107.72, 37.6, -Math.PI / 2, 1.8, 1.5]] as P[],
     chair: [[86.2, 20.1, 2.9], [88.1, 20.2, 3.6]] as P[], tool: [[89, 37.4, 0.4, 1, 1.0], [101.2, 38.6, 1]] as P[], shelf: [[86.5, 40.4, Math.PI], [88.6, 40.4, Math.PI]] as P[], truck: [[106.6, 39.8, -2.2]] as P[], gen: [[97.4, 39.6, 3]] as P[], box: [[99, 37, 0.2, 1, 0.9], [99.9, 36.9, 1, 1, 0.9], [106.5, 35.7, 0.4], [106.3, 36.4, 1.4]] as P[], alarm: [[91.9, 17.78, 0, 2, 1.7], [101.9, 40.72, Math.PI, 2, 1.7]] as P[], cart: [[90.2, 24.6, 1.2]] as P[],
     lamps: [[80.28, 29, Math.PI / 2, 1.8, 3.1], [107.72, 29.2, -Math.PI / 2, 1.8, 3.1], [90, 40.72, Math.PI, 1.8, 2.9], [98, 40.72, Math.PI, 1.8, 2.9]] as P[],
   }), []);
@@ -151,12 +152,12 @@ export function Reactor() {
       <Core b={core} />{Object.keys(VALVES).map(id => <Valve key={id} id={id} />)}
       <LiftDoors x={104} z={41.3} axis="x" wide={1.5} h={2.86} on={['cargo3', 'cargo1']} open={(t, id) => id === 'cargo3' ? t < 0.35 : t > RIDES.cargo1.in} />
       <CargoSign pos={[104, 3.3, 40.66]} rot={Math.PI} to="ПОДЪЁМНИК ↑ УРОВЕНЬ 1" />
-      <Inst name="Barrel_01" list={p.barrel} /><Inst name="korean_fire_extinguisher_01" list={p.ext} /><Inst name="security_camera_01" list={p.cam} /><Inst name="power_box_01" list={p.power} /><Inst name="SchoolChair_01" list={p.chair} /><Inst name="metal_toolbox" list={p.tool} /><Inst name="steel_frame_shelves_03" list={p.shelf} /><Inst name="hand_truck" list={p.truck} /><Inst name="portable_generator" list={p.gen} /><Inst name="cardboard_box_01" list={p.box} /><Inst name="fire_alarm" list={p.alarm} /><Inst name="industrial_storage_cart" list={p.cart} /><Inst name="industrial_wall_lamp" list={p.lamps} />
+      <Inst name="korean_fire_extinguisher_01" list={p.ext} /><Inst name="security_camera_01" list={p.cam} /><Inst name="power_box_01" list={p.power} /><Inst name="SchoolChair_01" list={p.chair} /><Inst name="metal_toolbox" list={p.tool} /><Inst name="steel_frame_shelves_03" list={p.shelf} /><Inst name="hand_truck" list={p.truck} /><Inst name="portable_generator" list={p.gen} /><Inst name="cardboard_box_01" list={p.box} /><Inst name="fire_alarm" list={p.alarm} /><Inst name="industrial_storage_cart" list={p.cart} /><Inst name="industrial_wall_lamp" list={p.lamps} />
       {[-1.45, 0, 1.45].map((k, i) => <Screen key={k} pos={[87 + k, 2.35, 17.96]} w={1.25} h={0.95} kind={i} color={i === 1 ? '#7fe3ff' : '#ffb84a'} />)}
       <Poster pos={[80.28, 2.4, 21]} rot={Math.PI / 2} kind={3} s={1.4} /><Poster pos={[107.72, 2.4, 33.8]} rot={-Math.PI / 2} kind={1} s={1.3} /><Poster pos={[92, 2.2, 40.7]} rot={Math.PI} kind={2} s={1.3} /><Poster pos={[91.2, 2.4, 11.84]} kind={0} s={1.1} /><Poster pos={[96.9, 2.2, 17.15]} rot={Math.PI} kind={3} s={1.1} />
       <Stencil text="К РЕАКТОРУ" pos={[94, 0.03, 13]} rot={[-Math.PI / 2, 0, Math.PI]} w={2.4} h={0.5} /><Stencil text="ВЫХОД · ТЕХТОННЕЛИ" pos={[94, 0.03, 19]} w={3} h={0.5} /><Stencil text="ПОДЪЁМНИК · УРОВЕНЬ 1" pos={[104, 0.03, 39.4]} rot={[-Math.PI / 2, 0, Math.PI]} w={3} h={0.5} />
       <Stencil text="НЕ КУПАТЬСЯ" pos={[94, 0.62, 26.48]} rot={[0, Math.PI, 0]} w={2.6} h={0.5} color="#b5261a" /><Stencil text="НЕ КУПАТЬСЯ" pos={[94, 0.62, 32.52]} rot={[0, 0, 0]} w={2.6} h={0.5} color="#b5261a" />
-      <Beacon pos={[94, 4.0, 17.95]} /><Beacon pos={[101.8, 3.9, 40.5]} /><Beacon pos={[86, 5.9, 36.2]} />
+      <Beacon pos={[94, 4.0, 17.8]} /><Beacon pos={[101.8, 3.9, 40.7]} rot={Math.PI} /><Beacon pos={[80.3, 4.2, 32]} rot={Math.PI / 2} />
     </>
   );
 }

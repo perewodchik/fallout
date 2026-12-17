@@ -169,7 +169,7 @@ export class Legends {
     this.room.giveXp(20, `Плёнка: ${t.title}`);
     this.room.mission?.say(p.name, t.damaged
       ? `Нашёл плёнку «${t.title}» (${t.year}). Лента повреждена — почините в браслете (Ремонт 40 или катушка).`
-      : `Нашёл плёнку «${t.title}» (${t.year}). Можно прослушать во вкладке ГОЛОСА.`);
+      : `Нашёл плёнку «${t.title}» (${t.year}). Послушать: браслет, ДАННЫЕ → ЗАПИСИ.`);
     // Все 12 коллекционных плёнок → открываем полную финальную запись Зотова
     if (COLLECTIBLE_TAPE_IDS.every(id => this.tapes.found.includes(id)) && !this.tapes.found.includes('zotov_final')) {
       this.tapes.found.push('zotov_final');

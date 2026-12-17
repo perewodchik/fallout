@@ -5,12 +5,13 @@ import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { HOUSES, HOUSE_HALF, HILLS, SANDBAGS, KLOD_HOME, CH1_LAST, type House } from '@db/shared';
+import { HOUSES, HOUSE_HALF, HILLS, SANDBAGS, halfX, halfZ, KLOD_HOME, CH1_LAST, type House } from '@db/shared';
 import { net } from './net';
 import { meterBox, pbr } from './pbr';
 import { textTexture } from './Level';
 import { carModel } from './carModels';
 import { Inst, Sign, type P } from './Surface';
+import { HillHomes } from './HillHomes';
 import { useCharacter } from './char/useCharacter';
 import { KLOD_LOOK } from './klodLook';
 import { Spark, CORAL } from './Spark';
@@ -81,12 +82,11 @@ class Kit {
 /** Дом: двускатная крыша, окна в рамах (часть забита досками), крыльцо и почтовый ящик */
 function houseKit(k: Kit, h: House, i: number) {
   const r = rng(h.n * 97), H = HOUSE_HALF, ruined = !!h.holes?.length, out = h.door === 'n' ? -1 : 1, dz = h.z + out * H;
-  const rise = 1.7, run = H + 0.6, slope = Math.hypot(rise, run), a = Math.atan2(rise, run), eave = 3.32, len = ruined ? 6.4 : H * 2 + 0.8, rx = ruined ? h.x - 2.1 : h.x;
-  for (const s of [-1, 1]) if (!(ruined && s === -out && i % 2 === 0)) k.box('roof', len, 0.08, slope, rx, eave + rise / 2, h.z + s * run / 2, s * a);
+  const rise = 1.7, run = H + 0.6, slope = Math.hypot(rise, run), a = Math.atan2(rise, run), eave = 3.32, len = H * 2 + 0.8, rx = h.x;
+  for (const s of [-1, 1]) k.box('roof', len, 0.08, slope, rx, eave + rise / 2, h.z + s * run / 2, s * a);
   k.box('dark', len, 0.14, 0.14, rx, eave + rise + 0.02, h.z);
   for (let x = -H + 0.2; x <= H; x += 1.9) for (const s of [-1, 1]) k.box('dark', 0.1, 0.12, slope, h.x + x, eave - 0.1 + rise / 2, h.z + s * run / 2, s * a);   // стропила — у руин торчат голые
   for (const s of [-1, 1]) {                                                                // фронтоны
-    if (ruined && s === 1) continue;
     const t = new THREE.Shape([new THREE.Vector2(-H, 0), new THREE.Vector2(H, 0), new THREE.Vector2(0, rise - 0.12)]);
     k.put('gable', new THREE.ExtrudeGeometry(t, { depth: 0.12, bevelEnabled: false }), h.x + s * H - 0.06, 3.3, h.z, 0, Math.PI / 2);
   }
@@ -94,6 +94,7 @@ function houseKit(k: Kit, h: House, i: number) {
     const ox = Math.sin(ry), oz = Math.cos(ry), at = (d: number, side = 0): [number, number] => [x + ox * d + oz * side, z + oz * d - ox * side], boarded = r() < (ruined ? 0.75 : 0.35);
     const [gx, gz] = at(0.215); k.box('glass', 1.4, 1.15, 0.03, gx, 1.75, gz, 0, ry);
     for (const [w, hh, y, s] of [[1.64, 0.12, 2.39, 0], [1.64, 0.12, 1.11, 0], [0.12, 1.3, 1.75, -0.76], [0.12, 1.3, 1.75, 0.76], [0.06, 1.15, 1.75, 0], [1.4, 0.06, 1.75, 0]] as const) { const [fx, fz] = at(0.24, s); k.box('frame', w, hh, 0.08, fx, y, fz, 0, ry); }
+    const [ix, iz] = at(-0.215); k.box('glass', 1.4, 1.15, 0.03, ix, 1.75, iz, 0, ry); for (const [w, hh, y, s] of [[1.64, 0.12, 2.39, 0], [1.8, 0.1, 1.11, 0], [0.12, 1.3, 1.75, -0.76], [0.12, 1.3, 1.75, 0.76], [0.06, 1.15, 1.75, 0], [1.4, 0.06, 1.75, 0]] as const) { const [fx, fz] = at(-0.24, s); k.box('frame', w, hh, 0.08, fx, y, fz, 0, ry); }
     const [sx, sz] = at(0.32); k.box('frame', 1.8, 0.06, 0.3, sx, 1.04, sz, 0, ry);
     if (boarded) for (let q = 0; q < 3; q++) { const [bx, bz] = at(0.3 + q * 0.02, (r() - 0.5) * 0.15); k.box('planks', 1.9, 0.2, 0.04, bx, 1.35 + q * 0.4, bz, 0, ry, (r() - 0.5) * 0.4); }
   };
@@ -106,12 +107,14 @@ function houseKit(k: Kit, h: House, i: number) {
   for (const s of [-1, 1]) k.box('frame', 0.1, 2.65, 0.1, h.x + s * 1.35, 1.33, dz + out * 1.7);
   for (const s of [-1, 1]) k.box('frame', 0.14, 2.3, 0.5, h.x + s * 0.96, 1.15, dz);
   k.box('frame', 2.06, 0.16, 0.5, h.x, 2.36, dz); k.box('gable', 1.8, 0.8, 0.36, h.x, 2.82, dz);
-  if (r() < 0.6) k.box('gable', 0.06, 2.1, 0.95, h.x - 1, 1.1, dz + out * 0.7, 0, out * -0.25);
   k.box('planks', 0.08, 1.05, 0.08, h.x + 2.4, 0.52, dz + out * 2.4); k.box('red', 0.22, 0.24, 0.42, h.x + 2.4, 1.15, dz + out * 2.4, 0, 0, i % 3 === 0 ? 0.5 : 0);
-  // обломки бетона и досок у проломов
+  // проломы заделаны: стена цела, снаружи щиты из досок внахлёст, под ними обломки
   for (const [s, at] of h.holes ?? []) {
     const ns = s === 'n' || s === 's', fx = ns ? at : h.x + (s === 'w' ? -H : H), fz = ns ? h.z + (s === 'n' ? -H : H) : at, o = s === 'n' || s === 'w' ? -1 : 1;
-    for (let q = 0; q < 26; q++) { const u = (r() - 0.5) * 4, v = (r() - 0.3) * 2.2 * o, w = 0.12 + r() * 0.4; k.box(q % 5 ? 'concrete' : 'dark', w, w * 0.6, w * (q % 5 ? 0.8 : 3), fx + (ns ? u : v), w * 0.25, fz + (ns ? v : u), r(), r() * 3, r()); }
+    const L = h.holes!.find(q => q[0] === s)![2];
+    for (let q = 0; q < 7; q++) { const off = o * (0.23 + (q % 2) * 0.03), w = L + 0.4 + r() * 0.5, tilt = (r() - 0.5) * 0.09, u = (r() - 0.5) * 0.3; ns ? k.box('planks', w, 0.3, 0.05, fx + u, 0.35 + q * 0.4, fz + off, 0, 0, tilt) : k.box('planks', 0.05, 0.3, w, fx + off, 0.35 + q * 0.4, fz + u, tilt); }
+    for (const e of [-0.36, 0.3]) ns ? k.box('dark', 0.16, 2.7, 0.05, fx + e * L, 1.5, fz + o * 0.29) : k.box('dark', 0.05, 2.7, 0.16, fx + o * 0.29, 1.5, fz + e * L);
+    for (let q = 0; q < 14; q++) { const u = (r() - 0.5) * 4, v = (0.35 + r() * 1.5) * o, w = 0.12 + r() * 0.4; k.box(q % 5 ? 'concrete' : 'dark', w, w * 0.6, w * (q % 5 ? 0.8 : 3), fx + (ns ? u : v), w * 0.25, fz + (ns ? v : u), r(), r() * 3, r()); }
   }
 }
 
@@ -132,8 +135,7 @@ function waterTower(k: Kit) {
   for (const y of [1.6, 3.4]) { const e = 1.5 - y * 0.08; for (const s of [-1, 1]) { k.rod('rust', 0.04, [x - e, y, z + s * e], [x + e, y + 1.2, z + s * e * 0.94]); k.rod('rust', 0.04, [x + s * e, y, z - e], [x + s * e * 0.94, y + 1.2, z + e]); } }
   k.box('planks', 3.2, 0.12, 3.2, x, 5.05, z); k.put('planks', new THREE.CylinderGeometry(1.45, 1.5, 2.4, 18), x, 6.3, z);
   for (const y of [5.5, 6.4, 7.2]) k.put('rust', new THREE.TorusGeometry(1.49, 0.035, 5, 24), x, y, z, Math.PI / 2);
-  k.put('roof', new THREE.ConeGeometry(1.75, 0.9, 18), x, 7.95, z); k.rod('rust', 0.07, [x + 0.4, 5, z + 1], [x + 0.4, 0.5, z + 1.7]);
-  for (let y = 0.3; y < 5; y += 0.35) k.box('dark', 0.5, 0.05, 0.06, x - 0.5, y, z + 1.62 - y * 0.08);
+  k.put('roof', new THREE.ConeGeometry(1.75, 0.9, 18), x, 7.95, z);
 }
 function campfire(k: Kit, r: () => number) {
   const [x, z] = HILLS.fire;
@@ -178,7 +180,7 @@ function klodDen(k: Kit, r: () => number) {
   for (let q = 0; q < 12; q++) { const a = q / 12 * 6.28, l = q % 2 ? 0.18 : 0.32; k.box('coral', l, 0.02, 0.03, x + Math.cos(a) * (1.22 + l / 2), 0.05, z + Math.sin(a) * (1.22 + l / 2), 0, -a); }
 }
 function settlement() {
-  const k = new Kit(), r = rng(41); HOUSES.forEach((h, i) => houseKit(k, h, i));
+  const k = new Kit(), r = rng(41); HOUSES.forEach((h, i) => { if (h.n !== 17) houseKit(k, h, i); });   // №17 целиком — HillHomes.tsx
   // въезд: столбы и перекладина с вывеской
   const [gx] = HILLS.gate;
   for (const z of [87.2, 103.6]) { k.rod('dark', 0.17, [gx, 0, z], [gx, 5.3, z], 8); k.rod('dark', 0.07, [gx, 3.9, z], [gx, 5, z + (z < 95 ? 1.4 : -1.4)]); }
@@ -230,7 +232,7 @@ function decals(map: THREE.Texture, list: Mark[], o: THREE.MeshStandardMaterialP
 function battle() {
   const g = new THREE.Group(), r = rng(77), holes: Mark[] = [], soot: Mark[] = [], blood: Mark[] = [];
   const wall = (h: House, side: 'n' | 's' | 'w' | 'e', n: number) => {   // очереди по стене: кучами и строчками
-    const ns = side === 'n' || side === 's', o = side === 'n' || side === 'w' ? -1 : 1, ry = ns ? (o < 0 ? Math.PI : 0) : o * Math.PI / 2, f = (ns ? h.z : h.x) + o * (HOUSE_HALF + 0.212);
+    const ns = side === 'n' || side === 's', o = side === 'n' || side === 'w' ? -1 : 1, ry = ns ? (o < 0 ? Math.PI : 0) : o * Math.PI / 2, f = (ns ? h.z : h.x) + o * ((ns ? halfZ(h) : halfX(h)) + 0.212);
     const gap = (v: number) => h.door === side && Math.abs(v) < 1.2 || h.holes?.some(q => q[0] === side && Math.abs(v + (ns ? h.x : h.z) - q[1]) < q[2] / 2 + 0.2);
     for (let b = 0; b < n; b++) {
       const row = r() < 0.5, u0 = (r() - 0.5) * 8, y0 = 0.7 + r() * 1.9, k = 5 + Math.floor(r() * 9);
@@ -316,7 +318,7 @@ function Words() {
   const L = useMemo(() => {
     const paint = (t: string[], w: number, h: number, color: string) => textTexture(t, w, h, { font: '700 120px Oswald, Bahnschrift, Arial Narrow, sans-serif', small: '600 60px Roboto Condensed, Segoe UI, sans-serif', color });
     return [
-      [paint(['ЗДЕСЬ ЖИВУТ ЛЮДИ'], 1024, 200, '#e8dcc0'), 475.22, 2.8, 80, Math.PI / 2, 3.6], [paint(['РЕЙДЕРЫ — МИМО'], 1024, 200, '#efe4cc'), 495.22, 2.8, 110, Math.PI / 2, 3.8],
+      [paint(['ЗДЕСЬ ЖИВУТ ЛЮДИ'], 1024, 200, '#e8dcc0'), 475.22, 2.8, 80, Math.PI / 2, 3.6], [paint(['РЕЙДЕРЫ — МИМО'], 1024, 200, '#efe4cc'), 501.43, 1.7, 108.6, Math.PI / 2, 3.8], [paint(['ГАРАЖ № 17'], 1024, 200, '#efe4cc'), 499, 3.22, 104.98, Math.PI, 2.2],
       [paint(['НЕ СТУЧАТЬ', 'идёт мыслительный процесс'], 1024, 300, CORAL), 447, 2.8, 104.77, Math.PI, 2],
     ] as [THREE.Texture, number, number, number, number, number][];
   }, []);
@@ -370,13 +372,12 @@ function KlodThinker() {
 }
 
 const PROPS: [string, P[]][] = [
-  ['sofa_02', [[460, 107.5, Math.PI, 1], [427.2, 82.6, 0.1, 1], [453.6, 77.2, -Math.PI / 2, 1]]],
-  ['ArmChair_01', [[457.2, 105, 1.2, 1], [472.8, 113, -2.2, 1], [447.3, 106.8, 0.5, 1]]],
-  ['cardboard_box_01', [[456.8, 86, 0.3, 1.5], [456.8, 86, 0.9, 1.2, 0.5], [463.4, 83.8, 0.5, 1.4], [453.9, 107, 0.4, 1.3], [453.4, 107.9, 1.1, 1], [432, 77, 0.6, 1.3], [473.4, 77.4, 0.8, 1.2], [427, 106.8, 0.2, 1.4]]],
+  ['sofa_02', [[460, 107.5, Math.PI, 1]]],
+  ['ArmChair_01', [[457.2, 105, 1.2, 1], [447.3, 106.8, 0.5, 1]]],
+  ['cardboard_box_01', [[456.8, 86, 0.3, 1.5], [456.8, 86, 0.9, 1.2, 0.5], [463.4, 83.8, 0.5, 1.4], [453.9, 107, 0.4, 1.3], [453.4, 107.9, 1.1, 1]]],
   ['wooden_military_crate', [[497.6, 87.4, 0.1, 1], [463, 105.2, 0.05, 1], [485.6, 88.4, 1.2, 1], [485.6, 88.4, 1.1, 0.9, 0.42], [424.6, 88.6, 0.4, 1]]],
   ['old_military_crate', [[502.2, 104.6, 0.4, 1], [466.6, 89.6, 0.1, 1], [474.5, 101, 0.2, 1]]],
   ['concrete_road_barrier', [[508.4, 89.6, 0.35, 1], [509, 101.2, -0.3, 1], [425, 101, 1.3, 1], [494, 99.8, 0.2, 1]]],
-  ['Barrel_01', [[506.6, 103.4, 0, 1], [424.6, 99.8, 0, 1], [466.2, 84.2, 0, 1], [446.8, 88.2, 0, 1]]],
   ['barrel_03', [[507.3, 102.8, 1, 1], [475.8, 80.4, 0, 1], [436.2, 79, 0, 1]]],
   ['portable_generator', [[462.6, 113.4, 0.4, 1.1]]],
   ['metal_jerrycan', [[463.5, 113.9, 0.4, 1], [461.8, 114, 1.2, 1], [498.4, 87.2, 0.2, 1, 0.45]]],
@@ -386,19 +387,14 @@ const PROPS: [string, P[]][] = [
   ['metal_toolbox', [[461.5, 86.9, -0.2, 1, 0.98], [447.4, 114.2, 0.4, 1, 0.86]]],
   ['old_gas_mask', [[459.7, 87.1, 0, 0.6, 0.98]]],
   ['service_pistol', [[461, 87.2, 0.8, 1.1, 0.99]]],
-  ['old_tyre', [[423, 101.4, 0.4, 1.2, 0.36], [477.4, 86.2, 1.4, 1.2, 0.36], [482.4, 85.6, 0.2, 1.2, 0.36], [499, 104.2, 1, 1.3, 0.39]]],
+  ['old_tyre', [[423, 101.4, 0.4, 1.2, 0.36], [477.4, 86.2, 1.4, 1.2, 0.36], [482.4, 85.6, 0.2, 1.2, 0.36], [502.2, 106.6, 1, 1.3, 0.39]]],
   ['rusted_wheel_rim_01', [[478.6, 86.6, 0.5, 1.2], [423.6, 97, 1, 1.2]]],
   ['wooden_picnic_table', [[466.6, 113.2, 0.2, 1]]],
   ['wheelchair_01', [[456, 108.8, 2.4, 1]]],
   ['hand_truck', [[464.6, 88, 2.6, 1]]],
-  ['Television_01', [[433, 78, -1.2, 1], [473, 77, 0.6, 1], [446, 78, 1.3, 1]]],
-  ['Shelf_01', [[430, 75.6, 0, 1], [452.5, 75.6, 0, 1], [474.6, 80, -Math.PI / 2, 1], [434.6, 108, -Math.PI / 2, 1]]],
-  ['drawer_cabinet', [[446.4, 81, Math.PI / 2, 1], [466, 107, Math.PI / 2, 1], [426, 109, Math.PI / 2, 1]]],
-  ['potted_plant_02', [[448, 85.6, 0, 1.2], [452, 103.9, 1, 1.2], [487.6, 104.2, 0, 1.2], [446.5, 105.7, 0, 1]]],
-  ['WoodenTable_03', [[470.5, 77, 0, 1.2], [455.4, 111.4, 0, 1]]],
-  ['SchoolChair_01', [[469.4, 77.8, 2.4, 1], [432, 106, 0.4, 1], [451.8, 113.2, 2.8, 1]]],
-  ['wall_clock', [[450, 75.25, 0, 1.1, 2.2]]],
-  ['desk_lamp_arm_01', [[433.4, 107, 1, 0.9, 0.86]]],
+  ['potted_plant_02', [[448, 85.6, 0, 1.2], [452, 103.9, 1, 1.2], [446.5, 105.7, 0, 1]]],
+  ['WoodenTable_03', [[455.4, 111.4, 0, 1]]],
+  ['SchoolChair_01', [[451.8, 113.2, 2.8, 1]]],
   ['wild_rooibos_bush', [[436, 85.4, 0, 0.6, 0.2], [437, 85.4, 1, 0.55, 0.2], [438, 85.4, 2, 0.6, 0.2], [442, 85.4, 3, 0.55, 0.2], [443, 85.4, 1.4, 0.6, 0.2], [444, 85.4, 0.4, 0.5, 0.2]]],
 ];
 
@@ -408,7 +404,7 @@ export function Hills() {
   useEffect(() => () => { still.traverse(o => { (o as THREE.Mesh).geometry?.dispose(); }); }, [still]);
   return (
     <group name="hills">
-      <primitive object={still} /><Wind /><Words /><KlodHome />
+      <primitive object={still} /><HillHomes /><Wind /><Words /><KlodHome />
       <mesh ref={tip} position={[HILLS.mast[0], 8.75, HILLS.mast[1]]} raycast={noRay}><sphereGeometry args={[0.26, 12, 8]} /><meshBasicMaterial color={CORAL} transparent opacity={0.45} depthWrite={false} /></mesh>
       <Fire at={HILLS.fire} y={0.2} /><Fire at={HILLS.brazier} y={0.86} size={0.75} smoke={0.5} /><Fire at={HILLS.burnt} y={0.5} size={1.5} flame={false} /><Fire at={HILLS.hulk} y={0.8} size={0.9} flame={false} smoke={0.6} />
       {PROPS.map(([n, l]) => <Inst key={n} name={n} list={l} />)}

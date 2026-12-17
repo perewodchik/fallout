@@ -42,9 +42,9 @@ export const ROUTINES: RoutineDef[] = [
 export interface MailboxDef { id: string; house: number; label: string; x: number; z: number }
 export const MAILBOXES: MailboxDef[] = [
   { id: 'mailbox_hw', house: 0, label: 'Почтовый ящик у шоссе', x: 508.5, z: 91 },
-  { id: 'mailbox_17', house: 17, label: 'Почтовый ящик · дом №17', x: 490, z: 102.5 },
-  { id: 'mailbox_15', house: 15, label: 'Почтовый ящик · дом №15', x: 470, z: 102.5 },
-  { id: 'mailbox_13', house: 13, label: 'Почтовый ящик · дом №13', x: 450, z: 102.5 },
+  { id: 'mailbox_17', house: 17, label: 'Почтовый ящик · дом №17', x: 492.4, z: 102.5 },
+  { id: 'mailbox_15', house: 15, label: 'Почтовый ящик · дом №15', x: 472.4, z: 102.5 },
+  { id: 'mailbox_13', house: 13, label: 'Почтовый ящик · дом №13', x: 452.4, z: 102.5 },
   { id: 'mailbox_11', house: 11, label: 'Почтовый ящик · дом №11', x: 430, z: 102.5 },
   { id: 'mailbox_12', house: 12, label: 'Почтовый ящик · дом №12', x: 430, z: 87.5 },
   { id: 'mailbox_14', house: 14, label: 'Почтовый ящик · дом №14', x: 450, z: 87.5 },
@@ -56,8 +56,8 @@ export const MOWER_RECT = { x0: 998, x1: 1022, z0: 249, z1: 257 };
 
 /** Остановившиеся часы (9:47) в мире */
 export const STOPPED_CLOCK_SPOTS: { x: number; y: number; z: number; ry: number }[] = [
-  { x: 486.2, y: 2.0, z: 114.7, ry: Math.PI },   // дом №17
-  { x: 430, y: 2.0, z: 75.3, ry: 0 },            // дом №12
+  { x: 491.51, y: 2.0, z: 109.6, ry: -Math.PI / 2 },   // дом №17
+  { x: 431.2, y: 2.0, z: 80.09, ry: 0 },            // дом №12
   { x: 500, y: 2.5, z: -145.6, ry: 0 },          // салун «Ржавый Якорь»
   { x: 1337, y: 2.5, z: 80.2, ry: Math.PI },      // бар «Шестерёнка» на Горе Мусора
 ];

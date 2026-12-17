@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { BASE, BASE_CX, BASE_CZ, BLUEPRINTS, BUILDER, BUILD_CATS, CELL, ITEMS, LEVEL, MATS, PAINTS, PIECES, PILES, SLAB, cellCenter, lacking, levelY, pieceCost, pieceHp, planCost, powerOf, usedLoad, inZone,
+import { STATION, BASE, BASE_CX, BASE_CZ, BLUEPRINTS, BUILDER, BUILD_CATS, CELL, ITEMS, LEVEL, MATS, PAINTS, PIECES, PILES, SLAB, cellCenter, lacking, levelY, pieceCost, pieceHp, planCost, powerOf, usedLoad, inZone,
   type Inv, type Mat, type NewPiece, type Piece } from '@db/shared';
 import { net } from './net';
 import { meterBox, pbr } from './pbr';
@@ -155,6 +155,8 @@ export function Station() {
   const r = rust(), gauge = useMemo(() => S({ color: '#f2ecd8', roughness: 0.4 }), []);
   return (
     <group name="station">
+      {/* нарисовано в старых осях (навес на 519, 62) и одним куском стоит на STATION */}
+      <group position={[STATION.x - 519, 0, STATION.z - 62]}>
       <mesh position={[519.5, 0.03, 62]} rotation-x={-Math.PI / 2} receiveShadow material={pbr('cracked_concrete_wall', 4, { color: '#b9b2a4' })}><planeGeometry args={[11, 17, 1, 1]} /></mesh>
       {[58.5, 65.5].map(z => <mesh key={z} position={[519, 2, z]} material={r} castShadow><cylinderGeometry args={[0.16, 0.24, 4, 14]} /></mesh>)}
       {/* навес: перевёрнутая тарелка с красным ободом */}
@@ -175,6 +177,7 @@ export function Station() {
         {[0, 1].map(k => <mesh key={k} position={[0, 6.2, k ? -0.09 : 0.09]} rotation-y={k ? Math.PI : 0} material={sign}><planeGeometry args={[4.4, 1.65]} /></mesh>)}
         {[0, 1, 2].map(k => <mesh key={k} position-y={8} rotation={[0.35, k * 1.05, Math.PI / 2 * (k === 1 ? 1 : 0.4)]} material={brass}><torusGeometry args={[0.75, 0.035, 8, 40]} /></mesh>)}<mesh position-y={8} material={paint}><sphereGeometry args={[0.2, 18, 14]} /></mesh>
       </group>
+      </group>
       <Builder /><Piles />
     </group>
   );
@@ -187,7 +190,7 @@ function Glb({ name, at: [x, y, z], ry = 0, s = 1 }: { name: string; at: [number
 /** Верстак строителя: доска с чертежом базы, инструменты, запас досок и листов */
 function Builder() {
   const plan = useMemo(() => { const c = document.createElement('canvas'); c.width = 512; c.height = 320; const g = c.getContext('2d')!; g.fillStyle = '#1f4f86'; g.fillRect(0, 0, 512, 320); g.strokeStyle = 'rgba(220,235,255,.25)'; for (let i = 0; i < 512; i += 24) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 320); g.moveTo(0, i); g.lineTo(512, i); g.stroke(); } g.strokeStyle = '#e8f1ff'; g.lineWidth = 4; g.strokeRect(80, 90, 190, 140); g.strokeRect(270, 130, 130, 100); g.beginPath(); g.moveTo(60, 90); g.lineTo(175, 30); g.lineTo(290, 90); g.stroke(); g.fillStyle = '#e8f1ff'; g.font = '600 26px Roboto Condensed, sans-serif'; g.fillText('НАША БАЗА. НЕ ТРОГАТЬ.', 110, 285); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return S({ map: t, roughness: 0.9 }); }, []);
-  const w = planks(), x = BUILDER[0], z = 67.4;
+  const w = planks(), x = BUILDER[0], z = STATION.z + 5.4;
   return (
     <group>
       <group position={[x, 0, z]}>
@@ -207,7 +210,7 @@ function Piles() {
         {Array.from({ length: few ? 3 : 15 }, (_, k) => { const a = r(k) * 6.28, d = r(k + 40) * (few ? 1.1 : 0.9), h = few ? 0.05 : (1 - d) * 0.55 * r(k + 7) + 0.1, long = 0.7 + r(k + 3) * 1.1;
           return <mesh key={k} position={[Math.cos(a) * d, h, Math.sin(a) * d]} rotation={[r(k + 9) * 0.5 - 0.25, a * 2, r(k + 5) * 0.7 - 0.35]} castShadow receiveShadow material={kind === 'concrete' ? k % 4 ? pbr('cracked_concrete_wall', 2) : rust() : k % 3 ? planks() : pbr('rusty_corrugated_iron', 1.5, { metal: 0.5 })}>
             <boxGeometry args={kind === 'concrete' ? k % 4 ? [0.35 + r(k) * 0.5, 0.22 + r(k + 2) * 0.22, 0.4 + r(k + 1) * 0.4] : [0.03, 0.03, long] : k % 3 ? [0.16, 0.05, long] : [0.7, 0.025, 0.7 + r(k) * 0.4]} /></mesh>; })}
-        {kind === 'junk' && !few && <><Glb name="old_tyre" at={[0.9, 0, 0.5]} ry={0.5} /><Glb name="cardboard_box_01" at={[-0.8, 0, 0.6]} ry={1.1} /><Glb name="Television_01" at={[0.1, 0.42, -0.5]} ry={2.4} /><Glb name="Barrel_01" at={[-0.9, 0, -0.7]} /></>}
+        {kind === 'junk' && !few && <><Glb name="old_tyre" at={[0.9, 0, 0.5]} ry={0.5} /><Glb name="cardboard_box_01" at={[-0.8, 0, 0.6]} ry={1.1} /><Glb name="Television_01" at={[0.1, 0.42, -0.5]} ry={2.4} /><Glb name="barrel_03" at={[-0.9, 0, -0.7]} /></>}
       </group>); })}</>;
 }
 

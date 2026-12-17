@@ -28,7 +28,7 @@ const put = (p: any, x: number, z: number) => { p.s = { ...p.s, x, z, vx: 0, vz:
 test('П2: все 12 плёнок, плёнка Зотова и 5 записей журнала в границах долины и достижимы (не внутри стен)', () => {
   assert.equal(COLLECTIBLE_TAPE_IDS.length, 12);
   assert.equal(ZOTOV_JOURNALS.length, 5);
-  const solid = WORLD.boxes.filter(b => b.x > 250 && b.kind !== 'bound' && b.kind !== 'water');
+  const solid = WORLD.boxes.filter(b => b.x > 250 && b.kind !== 'bound' && b.kind !== 'water' && (b.y ?? 0) < 1.8);
   for (const t of VOICE_TAPES) {
     if (t.x === undefined || t.z === undefined) continue;
     assert.ok(t.x > SURF.x0 && t.x < SURF.x1 && t.z > SURF.z0 && t.z < SURF.z1, `плёнка ${t.id} в границах`);

@@ -38,7 +38,7 @@ test('из пещеры в пустошь: «В ПУСТОШЬ» после ит
 test('M02: тайник в доме №17 → засада рейдеров → награда и дорога в Брод', () => {
   const { r, join } = room(); join('A'); join('B');
   const m = r.mission;
-  const a = at(r, 'A', 'tape2'); m.startUse(a, 'tape2'); run(r, 3);
+  const a = at(r, 'A', 'tape2'); a.s.y = 6.1; a.s.x = 485.3; a.s.z = 111; m.startUse(a, 'tape2'); run(r, 3);
   assert.ok(a.inv.tape2 && r.players.get('B').inv.tape2, 'кассета №2 у обоих');
   assert.equal(m.stage, S.raiders);
   const raiders = r.enemies.filter((e: any) => e.tag === 'ambush');

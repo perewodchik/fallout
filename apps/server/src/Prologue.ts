@@ -42,7 +42,7 @@ export class Prologue {
   holding(p: Player, it: Interactable): boolean {
     if (it.id === 'm00_lever') return p.use!.how === 'lever';
     if (it.id !== 'm00_panel' || this.m.flags.m00_wedge) return false;
-    if ([...this.r.players.values()].some(o => o !== p && o.use?.id === 'm00_lever')) return false;
+    if ([...this.r.players.values()].some(o => o !== p && o.use?.id === 'm00_lever' && o.use.here !== false)) return false;
     p.use = null; this.r.fx.push({ k: 'deny', id: it.id, text: 'Панель без питания — кто-то должен держать рычаг в тоннеле' });
     return true;
   }
@@ -79,7 +79,7 @@ export class Prologue {
     const r = this.r, s = this.step, ps = [...r.players.values()]; if (!ps.length) return;
     this.t += DT;
     // рычаг держат — панель у серверной светится у всех
-    const held = ps.some(p => p.use?.id === 'm00_lever' && p.use.how === 'lever'); if (held !== !!this.m.flags.m00_held) { if (held) this.m.flags.m00_held = true; else delete this.m.flags.m00_held; this.m.sync(); }
+    const held = ps.some(p => p.use?.id === 'm00_lever' && p.use.how === 'lever' && p.use.here); if (held !== !!this.m.flags.m00_held) { if (held) this.m.flags.m00_held = true; else delete this.m.flags.m00_held; this.m.sync(); }
     if (s === 'kit' && ps.every(p => p.inv.pistol10 > 0)) { this.hvat(M00_LINES.shot); this.pass('kit'); }
     else if (s === 'shot' && !this.left()) { this.hvat(M00_LINES.fist); this.pass('shot'); }
     else if (s === 'fist' && !this.left()) { this.hvat(M00_LINES.nade); this.pass('fist'); this.nades(); }

@@ -3,6 +3,7 @@
 // Данные L06 «Семенной Ковчег»: бункер под Сухим Ключом у (315, 130), пазл питания холодильника ARK_POWER_PUZZLE,
 // Бабка Зоя (выходит наружу по флагу ark_alive), клумбы в Сухом Ключе, Изделии и на базе.
 // Документы: docs/missions/l06-seed-ark.md, docs/systems/legends-mechanics.md#10-рост-и-видимые-изменения
+import { STATION } from '../anchors.ts';
 import { DAY_MINUTES } from '../clock.ts';
 import { S } from '../stages.ts';
 import type { Interactable, NpcLook } from '../mission.ts';
@@ -114,7 +115,7 @@ export const GARDEN_SPOTS: GardenSpot[] = [
   // Другие места долины
   { id: 'spot_gora_gaika', name: 'Клумба у дома Головы Гайки', place: 'gora', placeLabel: 'Гора Мусора', x: 1356, z: 78 },
   { id: 'spot_hutor_bees', name: 'Клеверная поляна у ульев', place: 'hutor', placeLabel: 'Хутор Пасечника', x: 1284, z: 604 },
-  { id: 'spot_base_yard', name: 'Грядка на базе банды', place: 'base', placeLabel: 'Заправка «Атом-Ойл»', x: 514, z: 52 },
+  { id: 'spot_base_yard', name: 'Грядка на базе банды', place: 'base', placeLabel: 'Заправка «Атом-Ойл»', x: STATION.x - 5, z: STATION.z - 10 },
 ];
 
 /** Пороги роста в игровых днях: 0 → 1 (2 дн.) → 2 (5 дн.) → 3 (10 дн.) */
