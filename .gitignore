@@ -4,3 +4,4 @@ dist/
 apps/server/saves/
 apps/server/models/
 reports/world-check.json
+reports/shots/

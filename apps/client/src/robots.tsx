@@ -8,6 +8,8 @@ import * as THREE from 'three';
 import { ES, ENEMIES, floorAt } from '@db/shared';
 import { net, lerpAngle } from './net';
 import { JamVan } from './Efir';
+import { pbr } from './pbr';
+import { PAL } from './style/palette';
 
 const M = {
   body: new THREE.MeshStandardMaterial({ color: '#59636b', metalness: 0.7, roughness: 0.4 }),
@@ -32,6 +34,7 @@ export function Robot({ id }: { id: number }) {
   if (type === 'mower') return <Mower id={id} />;
   if (type === 'jamvan') return <JamVan id={id} />;
   if (type === 'traffic_bot') return <TrafficBot id={id} />;
+  if (type === 'drone') return <Drone id={id} />;
   return <Vacuum id={id} />;
 }
 
@@ -396,6 +399,103 @@ function TrafficBot({ id }: { id: number }) {
         </group>
       </group>
       <HpBar id={id} hp={st.hp} dead={st.dead} ally={st.ally} y={1.95} />
+    </group>
+  );
+}
+
+/** Дрон-наблюдатель «Купол-Строя» (#059): был игрушечный покупной шарик с глазом. Теперь своя машина в стиле поста у шоссе:
+ *  выгоревшая горчичная сфера с поясом и заклёпками, объектив на хоботе под козырьком, два винта в кольцевых кожухах на пилонах,
+ *  под брюхом — шаровая турель со стволом, сзади решётка охлаждения, сверху антенна с маячком. Летит носом вперёд и клюёт
+ *  при разгоне, винты наклоняются по ходу; от попадания шатается, от выстрела ствол отскакивает; сбитый — падает и лежит на боку. */
+const DRONE = { hull: 0.27, cy: 0.42 };
+function Drone({ id }: { id: number }) {
+  const g = useRef<THREE.Group>(null!), body = useRef<THREE.Group>(null!), barrel = useRef<THREE.Group>(null!);
+  const rotors = useRef<THREE.Group[]>([]), blades = useRef<THREE.Group[]>([]);
+  const eye = useMemo(lampMat, []), beacon = useMemo(lampMat, []), st = useHp(id);
+  const paint = useMemo(() => pbr('rusty_metal_02', 0.45, { color: PAL.mustard, metal: 0.35, rough: 0.65, proj: true }), []);
+  const steel = useMemo(() => pbr('rusty_metal_02', 0.35, { color: PAL.steel, metal: 0.6, rough: 0.55, proj: true }), []);
+  const s = useRef({ last: null as { x: number; z: number } | null, speed: 0, fall: 0, wob: 0, shot: 0, yawWas: 0, turn: 0 });
+  useEffect(() => net.onFx(f => {
+    if (f.k === 'eshot' && f.eid === id) s.current.shot = 1;
+    if (f.k === 'hit' && f.eid === id) s.current.wob = 1;
+  }), [id]);
+  const def = ENEMIES.drone;
+  useFrame(({ clock }, dt) => {
+    const v = net.enemies.get(id)?.view; if (!v || !g.current) return;
+    st.sync(v); const k = s.current, dead = v.state === ES.Dead, chase = v.state === ES.Chase || v.state === ES.Attack, t = clock.elapsedTime;
+    k.fall = dead ? Math.min(1, k.fall + dt * 2.2) : 0;
+    const hover = (def.fly ?? 2.4) - (def.h ?? 0.8) / 2 + Math.sin(t * 2.4 + id) * 0.08;
+    g.current.position.set(v.x, floorAt(v.x, v.z) + hover * (1 - k.fall * k.fall), v.z);
+    if (k.last && dt > 0) k.speed = THREE.MathUtils.lerp(k.speed, Math.hypot(v.x - k.last.x, v.z - k.last.z) / dt, 1 - Math.exp(-dt * 6));
+    k.last = { x: v.x, z: v.z };
+    const was = body.current.rotation.y;
+    body.current.rotation.y = lerpAngle(was, v.yaw, 1 - Math.exp(-dt * 6));
+    k.turn = THREE.MathUtils.lerp(k.turn, dt > 0 ? THREE.MathUtils.clamp((body.current.rotation.y - was) / dt, -3, 3) : 0, 1 - Math.exp(-dt * 5));
+    k.wob = Math.max(0, k.wob - dt * 2.5); k.shot = Math.max(0, k.shot - dt * 6);
+    const lean = Math.min(1, k.speed / (def.speed ?? 4)) * 0.32, w = Math.sin(t * 31) * k.wob * 0.35;
+    body.current.rotation.x = dead ? THREE.MathUtils.lerp(body.current.rotation.x, 0.5, 1 - Math.exp(-dt * 4)) : lean + w * 0.5;
+    body.current.rotation.z = dead ? THREE.MathUtils.lerp(body.current.rotation.z, 1.25, 1 - Math.exp(-dt * 4)) : -k.turn * 0.12 + w + Math.sin(t * 1.7 + id) * 0.03;
+    const spin = dead ? Math.max(0, 1 - k.fall * 1.6) : 1;
+    for (const b of blades.current) if (b) b.rotation.y += dt * 46 * spin;
+    for (const r of rotors.current) if (r) r.rotation.x = dead ? 0 : -lean * 0.8;
+    if (barrel.current) barrel.current.position.z = 0.06 - k.shot * 0.05;
+    if (dead) eye.emissive.setScalar(0); else eye.emissive.set(lampColor(st.ally, chase));
+    eye.emissiveIntensity = dead ? 0 : (chase ? 2.6 : 1.6) + (chase ? Math.sin(t * 18) * 0.5 : Math.sin(t * 1.3) * 0.3) + k.shot * 2;
+    if (dead) beacon.emissive.setScalar(0); else beacon.emissive.set(lampColor(st.ally, chase));
+    beacon.emissiveIntensity = dead ? 0 : (Math.sin(t * (chase ? 12 : 3) + id) > 0.6 ? 3 : 0.15);
+  });
+  const R = Math.PI / 2, H = DRONE.hull, Y = DRONE.cy;
+  return (
+    <group ref={g}>
+      <group ref={body} position-y={Y}>
+        {/* Корпус: сфера, пояс с заклёпками, нижняя полусфера темнее */}
+        <mesh material={paint} castShadow><sphereGeometry args={[H, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.56]} /></mesh>
+        <mesh material={steel} castShadow><sphereGeometry args={[H * 0.985, 24, 10, 0, Math.PI * 2, Math.PI * 0.56, Math.PI * 0.44]} /></mesh>
+        <mesh position-y={-0.05} rotation-x={R} material={M.dark}><torusGeometry args={[H * 0.985, 0.022, 8, 32]} /></mesh>
+        {Array.from({ length: 12 }, (_, i) => { const a = (i / 12) * Math.PI * 2; return <mesh key={i} position={[Math.sin(a) * H * 1.03, -0.05, Math.cos(a) * H * 1.03]} material={M.body}><sphereGeometry args={[0.011, 6, 4]} /></mesh>; })}
+        {/* Шов люка и жёлтые полосы предупреждения на макушке */}
+        <mesh position-y={0.2} rotation-x={R} material={M.dark}><torusGeometry args={[0.15, 0.008, 6, 24]} /></mesh>
+        {[-0.05, 0.05].map(x => <mesh key={x} position={[x, 0.235, 0.05]} rotation-x={-0.4} material={M.stripe}><boxGeometry args={[0.03, 0.006, 0.12]} /></mesh>)}
+        {/* Объектив на хоботе под козырьком */}
+        <mesh position-z={0.24} rotation-x={R} material={M.dark} castShadow><cylinderGeometry args={[0.105, 0.125, 0.14, 18]} /></mesh>
+        <mesh position-z={0.315} material={M.body}><torusGeometry args={[0.098, 0.02, 8, 20]} /></mesh>
+        <mesh position-z={0.3} rotation-x={R} material={eye}><sphereGeometry args={[0.085, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2]} /></mesh>
+        <mesh position-z={0.388} material={M.dark}><circleGeometry args={[0.03, 12]} /></mesh>
+        <mesh position={[0, 0.115, 0.27]} rotation-x={0.25} material={paint} castShadow><boxGeometry args={[0.26, 0.025, 0.16]} /></mesh>
+        {[-0.12, 0.12].map(x => <mesh key={x} position={[x, 0.07, 0.28]} material={M.dark}><boxGeometry args={[0.02, 0.09, 0.1]} /></mesh>)}
+        {/* Решётка охлаждения сзади */}
+        <mesh position-z={-0.255} material={M.dark}><boxGeometry args={[0.2, 0.14, 0.04]} /></mesh>
+        {[-0.04, 0, 0.04].map(y => <mesh key={y} position={[0, y, -0.28]} material={M.body}><boxGeometry args={[0.18, 0.014, 0.012]} /></mesh>)}
+        {/* Антенна с маячком и тарелка связи */}
+        <mesh position={[-0.09, 0.38, -0.06]} material={M.dark}><cylinderGeometry args={[0.006, 0.01, 0.3, 6]} /></mesh>
+        <mesh position={[-0.09, 0.535, -0.06]} material={beacon}><sphereGeometry args={[0.022, 10, 8]} /></mesh>
+        <mesh position={[0.1, 0.27, -0.1]} material={M.dark}><cylinderGeometry args={[0.012, 0.018, 0.08, 6]} /></mesh>
+        <mesh position={[0.1, 0.3, -0.11]} rotation={[-0.7, 0, 0.25]} material={M.body}><cylinderGeometry args={[0.075, 0.02, 0.03, 14]} /></mesh>
+        {/* Винты в кольцевых кожухах на пилонах */}
+        {[-1, 1].map((sx, i) => (
+          <group key={sx}>
+            <mesh position={[sx * 0.34, 0.02, 0]} material={M.dark} castShadow><boxGeometry args={[0.16, 0.035, 0.06]} /></mesh>
+            <group ref={r => { if (r) rotors.current[i] = r; }} position={[sx * 0.5, 0.04, 0]}>
+              <mesh rotation-x={R} material={paint} castShadow><torusGeometry args={[0.15, 0.03, 8, 24]} /></mesh>
+              <mesh position-y={0.028} rotation-x={R} material={M.stripe}><torusGeometry args={[0.15, 0.01, 6, 24]} /></mesh>
+              {[0, 1].map(j => <mesh key={j} rotation-y={j * R} material={M.dark}><boxGeometry args={[0.3, 0.012, 0.02]} /></mesh>)}
+              <mesh position-y={-0.01} material={M.dark}><cylinderGeometry args={[0.035, 0.04, 0.06, 10]} /></mesh>
+              <group ref={r => { if (r) blades.current[i] = r; }} position-y={0.02}>
+                {[0, 1, 2].map(j => <mesh key={j} rotation={[0.25, (j / 3) * Math.PI * 2, 0]} position={[Math.sin((j / 3) * Math.PI * 2) * 0.065, 0, Math.cos((j / 3) * Math.PI * 2) * 0.065]} material={M.body}><boxGeometry args={[0.03, 0.006, 0.13]} /></mesh>)}
+              </group>
+            </group>
+          </group>
+        ))}
+        {/* Шаровая турель со стволом под брюхом */}
+        <mesh position-y={-0.27} material={M.dark} castShadow><sphereGeometry args={[0.075, 14, 10]} /></mesh>
+        <group position={[0, -0.28, 0]}>
+          <group ref={barrel} position-z={0.06}>
+            <mesh position-z={0.1} rotation-x={R} material={M.dark} castShadow><cylinderGeometry args={[0.02, 0.024, 0.22, 10]} /></mesh>
+            <mesh position-z={0.21} rotation-x={R} material={M.body}><cylinderGeometry args={[0.03, 0.03, 0.04, 10]} /></mesh>
+          </group>
+        </group>
+      </group>
+      <HpBar id={id} hp={st.hp} dead={st.dead} ally={st.ally} y={1.05} />
     </group>
   );
 }

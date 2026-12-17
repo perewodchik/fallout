@@ -16,6 +16,7 @@
     "stand": "node tools/stand.mjs",
     "stand:boot": "node tools/stand-boot.mjs",
     "test": "npm test -w @db/shared && npm test -w @db/server",
+    "shot": "tsx tools/model-shot/index.mts",
     "check:world": "tsx tools/world-check/index.mts",
     "check:perf": "tsx tools/world-check/perf.mts",
     "lint:style": "node tools/lint-style.mjs"

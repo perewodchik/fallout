@@ -136,7 +136,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
     gun: { dmg: 8, rate: 0.8, near: 8, far: 22, acc: 0.5, burst: 3 }, h: 1.2, r: 0.7, model: 'robot_gunner' },
   // Дрон-наблюдатель: летает, жалит одиночными, хрупкий
   drone: { id: 'drone', name: 'Дрон-наблюдатель', level: 4, hp: 60, dt: 3, speed: 4.2, reach: 1.2, windup: 0.4, cooldown: 1.2, dmg: 0, xp: 50, aggro: 30, robot: true,
-    gun: { dmg: 6, rate: 1.4, near: 6, far: 18, acc: 0.45 }, fly: 2.4, h: 0.8, r: 0.6, model: 'robot_flyer' },
+    gun: { dmg: 6, rate: 1.4, near: 6, far: 18, acc: 0.45 }, fly: 2.4, h: 0.8, r: 0.6 },   // своя модель — robots.tsx
   // Грузчик: тяжёлый погрузочный робот, ближний бой, DT 10 — гранаты и крупный калибр
   loader: { id: 'loader', name: 'Грузчик «Купол-Строй»', level: 8, hp: 320, dt: 10, speed: 2.6, reach: 1.9, windup: 0.7, cooldown: 1.8, dmg: 38, xp: 180, aggro: 26, robot: true, h: 1.6, r: 0.9, model: 'robot_large' },
   // Турель шоссе: спаренные стволы, очереди
