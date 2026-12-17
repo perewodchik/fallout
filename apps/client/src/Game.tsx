@@ -91,13 +91,29 @@ function roomEdge(p: THREE.Vector3, c: THREE.Vector3): number {
 export function Game() {
   return (
     <>
-      <Canvas shadows={LOW ? false : 'percentage'} dpr={LOW ? 0.75 : [1, 2]} camera={{ fov: 70, near: 0.1, far: 120 }} gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
+      <Canvas shadows={LOW ? false : 'percentage'} dpr={LOW ? 0.75 : [1, 1.5]} camera={{ fov: 70, near: 0.1, far: 120 }} gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
         onCreated={({ gl, camera, scene }) => Object.assign(window, { __THREE: THREE, __gl: gl, __cam: camera, __scene: scene })}>
         <Scene />
+        {!LOW && <AutoRes />}
       </Canvas>
       <Overlay />
     </>
   );
+}
+
+/** Разрешение под видеокарту. На ретине dpr 2 — вчетверо больше пикселей, чем dpr 1, и с теми же тенями и туманом кадр упирается в заливку,
+ *  а не в число треугольников (в убежище на стенде — 27 кадров при 60 тыс. треугольников). Держим не ниже ~50 кадров, снижая плотность ступенями по ¼;
+ *  есть запас — поднимаем обратно. Начинаем с 1.5: глаз разницы с 2 почти не видит. */
+function AutoRes() {
+  const setDpr = useThree(s => s.setDpr), max = Math.min(2, window.devicePixelRatio || 1), k = useRef({ dpr: Math.min(max, 1.5), t: 0, n: 0, cool: 0 });
+  useEffect(() => { setDpr(k.current.dpr); }, [setDpr]);
+  useFrame((_, dt) => {
+    const s = k.current; s.t += dt; s.n++; if (s.t < 1.5) return;
+    const fps = s.n / s.t; s.t = 0; s.n = 0; if (combatUI.loading || (s.cool -= 1.5) > 0) return;   // загрузка и только что сменили — не судим
+    const d = fps < 48 ? Math.max(0.75, s.dpr - 0.25) : fps > 58 ? Math.min(max, s.dpr + 0.25) : s.dpr;
+    if (d !== s.dpr) { s.cool = d < s.dpr ? 3 : 6; s.dpr = d; setDpr(d); }   // вверх — осторожнее: иначе качели
+  });
+  return null;
 }
 
 function Scene() {
