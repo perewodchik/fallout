@@ -12,8 +12,8 @@ try {
   // КПП «Серпантин»: сержант находит нас в гостевом списке. Сам подъём на машине проверяет plateau.test.ts, здесь — переносом
   await go(1439.4, 345.6, 1441.4, 343.7, '02-kpp'); await useIt('talk_expo_sgt'); await say('гостевом списке'); await wait(2500); await a.keyboard.press('Escape');
   if (!await until(a, () => window.__net.inv.items.expo_guest_pass, 8000, 'пропуск').catch(() => false)) errors.push('нет пропуска');
-  await go(2370, 240, 2400, 236, '02b-arch');
-  await go(2400, 210, 2400, 110, '03-alley'); await flag('m11_met');
+  await go(2370, 120, 2400, 116, '02b-arch');
+  await go(2400, 90, 2400, 45, '03-alley'); await flag('m11_met');
   await go(3220, 7.6, 3220, 0, '04-case', -0.2); await useIt('m11_case'); await flag('m11_case'); await wait(800); await shot(a, '05-case-read');
   await go(3237.5, 8.6, 3240, 7.2, '06-safe', -0.25); await go(3233, 7.6, 3234.6, 9.2, '07-scarlett');
   const sc = await a.evaluate(() => [...window.__net.quest ? [1] : []].length); void sc;
@@ -24,6 +24,6 @@ try {
   await go(3437.4, -1, 3440, -1); await useIt('m11_dir'); await wait(1500); await shot(a, '16-director'); await a.keyboard.press('Escape'); await wait(700);
   await go(3427.6, 5.7, 3427.6, 4.7); await useIt('m11_chair'); await flag('m11_wedge'); await wait(1500); await go(3429, 2.5, 3425.6, 0.5, '17-wedge', -0.25); await go(3432, -4.6, 3432, -8, '18-open');
   await useIt('m11_rack'); await wait(1500); await shot(a, '19-choice'); await say('Вынуть сразу'); await wait(1500); await a.keyboard.press('Escape'); await flag('m11_regulator'); await wait(1500); await shot(a, '20-dark'); await go(3432, 3, 3432, -8, '21-dark-hall');
-  await dbg({ time: 22.5 * 60 }); await go(2400, 190, 2400, 60, '22-city-dark'); await dbg({ at: [2400, 240] }); await flag('m11_bye'); await wait(3500); await shot(a, '23-bye');
+  await dbg({ time: 22.5 * 60 }); await go(2400, 80, 2400, 17, '22-city-dark'); await dbg({ at: [2400, 120] }); await flag('m11_bye'); await wait(3500); await shot(a, '23-bye');
 } catch (e) { errors.push(e.message); }
 await finish('Всё на зеро');

@@ -4,7 +4,7 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { PLATEAU, SLUM_FRONT, SLUM_FRONT_Z, SLUM_SHOPS, SLUM_HEAPS, SLUM_WRECKS, slumFrontH, inPlateau, randomLook, type Look } from '@db/shared';
+import { PLATEAU, SLUM_FRONT, SLUM_FRONT_Z, SLUM_SHOPS, SLUM_HEAPS, SLUM_WRECKS, slumFrontH, SERP_GATE_Z, inPlateau, randomLook, type Look } from '@db/shared';
 import { Kit, Built, MT, rnd, W, noRay, std, type MK } from './PlateauKit';
 import { Inst, Sign, type P as InstP } from './Surface';
 import { wreckGeo, HULK } from './Places';
@@ -81,10 +81,10 @@ function makeHouses(k: Kit) {
 
 /** Голова Серпантина: ворота над дорогой у обрыва и дорога петлями вниз по скальному отрогу (вид; сцена спуска — rides) */
 function makeSerpentine(k: Kit) {
-  const x0 = P.edge.x0, zc = 289;
+  const x0 = P.edge.x0, zc = SERP_GATE_Z;
   // ворота: две опоры, ригель с фонарями; вывески вешает Serp()
-  for (const s of [-1, 1]) { k.box('steel', W(x0 + 2.5), 3.2, zc + s * 6.6, 0.45, 6.4, 0.45); k.box('concrete', W(x0 + 2.5), 0.4, zc + s * 6.6, 1.2, 0.8, 1.2); }
-  k.box('steel', W(x0 + 2.5), 6.2, zc, 0.4, 0.5, 13.6); for (const s of [-1, 1]) { k.box('steel', W(x0 + 2.5), 5.84, zc + s * 3, 0.06, 0.24, 0.06); k.sphere('lampN', W(x0 + 2.5), 5.62, zc + s * 3, 0.22); }
+  for (const s of [-1, 1]) { k.box('steel', W(x0 + 2.5), 3.2, zc + s * 5, 0.45, 6.4, 0.45); k.box('concrete', W(x0 + 2.5), 0.4, zc + s * 5, 1.2, 0.8, 1.2); }   // опоры — там же, где их коробки (plateau.ts)
+  k.box('steel', W(x0 + 2.5), 6.2, zc, 0.4, 0.5, 10.6); for (const s of [-1, 1]) { k.box('steel', W(x0 + 2.5), 5.84, zc + s * 2.5, 0.06, 0.24, 0.06); k.sphere('lampN', W(x0 + 2.5), 5.62, zc + s * 2.5, 0.22); }
   // отрог и петли: участки дороги с отбойниками, под каждым — скала до низины
   const segs: [number, number, number, number, number][] = [   // x1 (восток), y1, x2 (запад), y2, z
     [x0, 0, x0 - 72, -14, zc], [x0 - 72, -14, x0 - 10, -27, zc + 15], [x0 - 10, -27, x0 - 96, -46, zc + 30],
@@ -121,15 +121,15 @@ export function makeMesas(k: Kit, drop: number) {
 /** Вывески лавок, ворот Серпантина и указатели к нему вдоль улицы */
 function Signs() {
   const shops = SLUM_FRONT.filter(h => h[5] >= 0);
-  const pointers = [-250, -150, 90, 190, 280];
+  const pointers = [-125, -75, 45, 95, 140], pz = P.road.z + 7;   // указатели на северной обочине, между фонарями
   return (
     <>
       {shops.map(([x, , w, , , s]) => { const S = SLUM_SHOPS[s]; return <Sign key={s} text={S.name} sub={S.sub} pos={[W(x), 3.2, FZ + 0.18]} w={Math.min(w - 1.8, 7.2)} color={S.color} />; })}
-      <Sign text="ВНИЗ, В ДОЛИНУ" sub="Серпантин · до ворот Выставки в долине" pos={[W(P.edge.x0 + 2.75), 5.25, 289]} rot={Math.PI / 2} w={9} color={PAL.amber} />
-      <Sign text="СТО ПЕРВЫЙ КИЛОМЕТР" sub="до Выставки — рукой подать" pos={[W(P.edge.x0 + 2.25), 5.25, 289]} rot={-Math.PI / 2} w={9} color={PAL.amber} />
+      <Sign text="ВНИЗ, В ДОЛИНУ" sub="Серпантин · до ворот Выставки в долине" pos={[W(P.edge.x0 + 2.75), 5.25, SERP_GATE_Z]} rot={Math.PI / 2} w={9} color={PAL.amber} />
+      <Sign text="СТО ПЕРВЫЙ КИЛОМЕТР" sub="до Выставки — рукой подать" pos={[W(P.edge.x0 + 2.25), 5.25, SERP_GATE_Z]} rot={-Math.PI / 2} w={9} color={PAL.amber} />
       {pointers.map(x => <group key={x}>
-        <mesh position={[W(x), 1.4, 291]} material={MT().steel}><cylinderGeometry args={[0.05, 0.05, 2.8, 6]} /></mesh>
-        <Sign text="◄ СЕРПАНТИН" sub="в долину" pos={[W(x), 2.55, 291]} rot={Math.PI / 2} w={2.4} color={PAL.amber} />
+        <mesh position={[W(x), 1.4, pz]} material={MT().steel}><cylinderGeometry args={[0.05, 0.05, 2.8, 6]} /></mesh>
+        <Sign text="◄ СЕРПАНТИН" sub="в долину" pos={[W(x), 2.55, pz]} rot={Math.PI / 2} w={2.4} color={PAL.amber} />
       </group>)}
     </>
   );
@@ -144,7 +144,9 @@ function Heaps() {
       const edge = Math.max(Math.abs(gx), Math.abs(gz)) / rad, top = h * (0.6 + 0.4 * (1 - edge)) * (0.8 + r() * 0.2);
       for (let y = 0; y < top - 0.15;) {
         const sy = Math.min(0.3 + r() * 0.5, top - y), s = 1.05 + r() * 0.5;
-        ms.push(new THREE.Matrix4().compose(new THREE.Vector3(W(x + gx + (r() - 0.5) * 0.2), y + sy / 2, z + gz + (r() - 0.5) * 0.2), new THREE.Quaternion().setFromEuler(new THREE.Euler((r() - 0.5) * 0.25, r() * 6.3, (r() - 0.5) * 0.25)), new THREE.Vector3(s * (edge > 0.85 ? 0.85 : 1), sy, s * (0.7 + r() * 0.4))));
+        // крайний ряд — мельче, без сдвига и почти без поворота: иначе углы торчат за коробку столкновения (check:world «насквозь»)
+        const e = edge > 0.85, j = e ? 0 : 1, jx = (r() - 0.5) * 0.2 * j, jz = (r() - 0.5) * 0.2 * j, yaw = e ? (r() - 0.5) * 0.5 : r() * 6.3;
+        ms.push(new THREE.Matrix4().compose(new THREE.Vector3(W(x + gx + jx), y + sy / 2, z + gz + jz), new THREE.Quaternion().setFromEuler(new THREE.Euler((r() - 0.5) * 0.25, yaw, (r() - 0.5) * 0.25)), new THREE.Vector3(s * (e ? 0.6 : 1), sy, s * (0.7 + r() * 0.4) * (e ? 0.6 : 1))));
         cs.push(new THREE.Color(pal[Math.floor(r() * pal.length)])); y += sy * 0.9;
       }
     }
@@ -182,7 +184,7 @@ function Lights() {
   const L = SLUM_FRONT.flatMap(([x, , , , , s]): [number, number, string, number][] => s < 0 ? [] : SLUM_SHOPS[s].red ? [[x, 2.6, PAL.neonRed, 8]] : SLUM_SHOPS[s].horseshoe ? [[x, 4.6, PAL.amber, 14]] : []);
   return <>
     {L.map(([x, y, c, k], i) => <pointLight key={i} position={[W(x), y, FZ + 1.5]} color={c} intensity={k} distance={14} decay={1.8} />)}
-    <pointLight position={[W(P.edge.x0 + 4), 5.4, 289]} color={PAL.amber} intensity={10} distance={20} decay={1.7} />
+    <pointLight position={[W(P.edge.x0 + 4), 5.4, SERP_GATE_Z]} color={PAL.amber} intensity={10} distance={20} decay={1.7} />
   </>;
 }
 

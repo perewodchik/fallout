@@ -5,10 +5,10 @@ const X0 = 2400, N = 0, S = Math.PI, E = -Math.PI / 2, Wt = Math.PI / 2;
 const dbg = (p, m) => p.evaluate(m => window.__net.room.send('dbg', m), m);
 const look = (p, yaw, pitch) => p.evaluate(([y, q]) => { window.__keys.look.yaw = y; window.__keys.look.pitch = q; }, [yaw, pitch]);
 // местные координаты плато, взгляд (0 — на север, к Шпилю), наклон
-const VIEWS = [
-  ['01-arka-snaruzhi', 0, 268, N, 0.12], ['02-alleya-druzhba', 0, 205, N, 0.08], ['03-prospekt', -60, 14, E, 0.02], ['04-kosmos', -110, -36, N, 0.15],
-  ['05-park-koleso', 150, 60, Math.atan2(-70, 140), 0.12], ['06-kvartal', 10, -145, E, 0.02], ['07-tolkuchka', -60, 318, S, 0.02],
-  ['08-bar-yama', -20, 392, Wt, 0.02], ['09-stanciya', -230, 296, S, 0.05], ['10-serpantin', -320, 286, E, 0.05], ['11-kotlovan', 100, 300, S, -0.25],
+const VIEWS = [   // город ужат в 4 раза 18.12.2026 (Р10): стена 150 × 150 м, Арка на z 110, улица Сто первого на z 141
+  ['01-arka-snaruzhi', 0, 150, N, 0.12], ['02-alleya-druzhba', 0, 104, N, 0.08], ['03-prospekt', -66, 50, E, 0.02], ['04-kosmos', -35, 45, N, 0.15],
+  ['05-park-koleso', 40, 100, N, 0.12], ['06-kvartal', 5, -2, E, 0.02], ['07-tolkuchka', -30, 150, S, 0.02],
+  ['08-bar-yama', -10, 196, Wt, 0.02], ['09-stanciya', -115, 145, S, 0.05], ['10-serpantin', -160, 143, E, 0.05], ['11-kotlovan', 86, 145, S, -0.25],
 ];
 try {
   const a = await player(MASHA);
