@@ -8,6 +8,7 @@ import { HALL_LIST, hallAt, levelAt, V156, V189 } from '@db/shared';
 import { net } from './net';
 import { combatUI } from './combat';
 import { cullBegin, cullEnd } from './cull';
+import { drawFrame, withPostTarget } from './postfx';
 
 /** x, y, z, сила, дальность, цвет, спад, имя — именованными управляют компоненты (ядро «Опекуна», реактор) */
 type L = [number, number, number, number, number, string, number?, string?];
@@ -100,8 +101,9 @@ export function Warmup() {
   const tick = useRef(0), st = useRef({ phase: 0, t: 0, idle: 0, ok: 0 }), run = () => {
     scene.traverse(o => { const m = (o as THREE.Mesh).material; for (const x of Array.isArray(m) ? m : m ? [m] : []) for (const v of Object.values(x)) if (v instanceof THREE.Texture && v.image && !queue.seen.has(v) && !(v as any).isRenderTargetTexture) { queue.seen.add(v); queue.tex.push(v); } });
     // заодно — шейдеры под другое число ламп: иначе выход на поверхность замер бы на их сборке
-    const out = outdoors(net.me.x); if (!combatUI.loading) { budget(scene, out ? IN_LAMPS : OUT_LAMPS); void gl.compileAsync(scene, camera).catch(() => {}); }
-    budget(scene, out ? OUT_LAMPS : IN_LAMPS); return gl.compileAsync(scene, camera).catch(() => {});
+    // шейдеры собираем под тот же буфер, куда рисует кадр (с постобработкой — не экран): иначе вариант для кадра соберётся при первом показе
+    const out = outdoors(net.me.x); if (!combatUI.loading) { budget(scene, out ? IN_LAMPS : OUT_LAMPS); void withPostTarget(gl, scene, camera, () => gl.compileAsync(scene, camera)).catch(() => {}); }
+    budget(scene, out ? OUT_LAMPS : IN_LAMPS); return withPostTarget(gl, scene, camera, () => gl.compileAsync(scene, camera)).catch(() => {});
   };
   useEffect(() => { gl.debug.checkShaderErrors = import.meta.env.DEV; const ts = [9000, 18000].map(t => setTimeout(run, t)); return () => ts.forEach(clearTimeout); }, [gl, scene, camera, queue]);   // eslint-disable-line react-hooks/exhaustive-deps
   useFrame((_, dt) => {
@@ -114,8 +116,8 @@ export function Warmup() {
     }
   });
   // рисуем сами (приоритет 1 выключает автоматическую отрисовку): до готовности шейдеров — экран загрузки
-  useFrame(() => { if (!combatUI.loading || st.current.phase === 2) { const out = outdoors(net.me.x), sh = !((tick.current ^= 1)) || combatUI.loading; gl.shadowMap.autoUpdate = false; gl.shadowMap.needsUpdate = sh;   // тени — через кадр: глаз не замечает, а стоят они трети кадра
-    cullBegin(scene, camera, net.me.x, net.me.z, out ? 62 : 32, sh); budget(scene, out ? OUT_LAMPS : IN_LAMPS); gl.render(scene, camera); cullEnd(); } }, 1);
+  useFrame((_, dt) => { if (!combatUI.loading || st.current.phase === 2) { const out = outdoors(net.me.x), sh = !((tick.current ^= 1)) || combatUI.loading; gl.shadowMap.autoUpdate = false; gl.shadowMap.needsUpdate = sh;   // тени — через кадр: глаз не замечает, а стоят они трети кадра
+    cullBegin(scene, camera, net.me.x, net.me.z, out ? 62 : 32, sh); budget(scene, out ? OUT_LAMPS : IN_LAMPS); drawFrame(gl, scene, camera, dt); cullEnd(); } }, 1);   // с постобработкой — postfx.ts
   useFrame(() => { if (combatUI.loading && st.current.phase < 2) return; const t = queue.tex.pop(); if (t) try { gl.initTexture(t); } catch { /* текстура ещё не готова — загрузится при показе */ } });
   return null;
 }
