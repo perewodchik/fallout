@@ -161,7 +161,7 @@ function OkoTelescope({ l02 }: { l02?: MsgMednogorsk['l02'] }) {
   const elRef = useRef<THREE.Group>(null!);
   const beaconMat = useRef<THREE.MeshStandardMaterial>(null!);
   const dishTex = useMemo(makeDishTexture, []);
-  const concrete = useMemo(() => pbr('cracked_concrete_wall', 3, { proj: true, color: '#7d7a72' }), []);
+  const concrete = useMemo(() => pbr('cracked_concrete_wall', 3, { proj: true, color: '#7d7a72', soft: 0.45 }), []);
   const rust = useMemo(() => pbr('rusty_metal_02', 2.5, { proj: true, metal: 0.65 }), []);
   const steel = useMemo(() => std({ color: '#4c5458', metalness: 0.72, roughness: 0.48 }), []);
   const redSteel = useMemo(() => std({ color: '#8f3024', metalness: 0.45, roughness: 0.6 }), []);
@@ -396,7 +396,7 @@ function VityazPowerArmor({ l05 }: { l05?: MsgMednogorsk['l05'] }) {
 function StrelaMonorail({ l07 }: { l07?: MsgMednogorsk['l07'] }) {
   const trainRef = useRef<THREE.Group>(null!);
   const fireRef = useRef<THREE.PointLight>(null!);
-  const concrete = useMemo(() => pbr('cracked_concrete_wall', 3, { proj: true, color: '#8a867e' }), []);
+  const concrete = useMemo(() => pbr('cracked_concrete_wall', 3, { proj: true, color: '#8a867e', soft: 0.45 }), []);
   const steel = useMemo(() => std({ color: '#4f5559', metalness: 0.7, roughness: 0.45 }), []);
   const dark = useMemo(() => std({ color: '#1c1f22', metalness: 0.75, roughness: 0.5 }), []);
   const liveryTex = useMemo(makeStrelaLiveryTexture, []);
