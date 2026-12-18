@@ -11,7 +11,7 @@ function room() {
   return { r, a: r.players.get('A'), m: r.mission, own };
 }
 const talk = (o: ReturnType<typeof room>, npc: string, picks: string[]) => {
-  const it = INTERACT.find(i => i.id === `talk_${npc}`)!; assert.ok(it, npc); o.a.s = { ...o.a.s, x: it.x, z: it.z }; o.m.startUse(o.a, it.id); assert.ok(o.m.dlg, `не говорит ${npc}`);
+  const it = INTERACT.find(i => i.id === `talk_${npc}`) ?? INTERACT.find(i => i.npc === npc)!; assert.ok(it, npc); o.a.s = { ...o.a.s, x: it.x, z: it.z }; o.m.startUse(o.a, it.id); assert.ok(o.m.dlg, `не говорит ${npc}`);
   for (const t of picks) { const l = DIALOGS[npc][o.m.dlg.node].options!, i = l.findIndex(q => q.text.includes(t)); assert.ok(i >= 0, `${o.m.dlg.node}: ${t}`); o.m.choose(o.a, i); }
   if (DIALOGS[npc][o.m.dlg.node].end) o.m.endDialog(); else o.m.dropDialog();
 };
@@ -144,4 +144,29 @@ test('Z02: бросили на полпути — Лариса в будке, м
   assert.ok(o.m.flags.z02_done && !o.m.flags.z02_dinner);
   const seg = (p: number[], a: number[], b: number[]) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dz); };
   for (const [place, at] of Z02_STOPS) for (const L of CROWD_LOOPS) L.pts.forEach((p, i) => assert.ok(seg(at, p, L.pts[(i + 1) % L.pts.length]) > 2, `Лариса ${place} стоит на пути толпы`));
+});
+
+test('Z03 «Книга Баргузиных»: Глаша рассказывает, Книга из шкафа в доме № 7, Глаша жжёт её в костре; без рассказа шкаф закрыт', () => {
+  const o = room();
+  use(o, 'zq_ledger'); assert.ok(!o.m.flags.z03_book, 'без Глашиной истории Книгу не берут'); assert.equal(quest(o, 'z03'), undefined);
+  talk(o, 'zf_glasha', ['расстроены']); assert.ok(o.m.flags.z03_heard); assert.equal(quest(o, 'z03')?.step, 'book'); assert.equal(quest(o, 'z03')?.at?.length, 2);
+  use(o, 'zq_ledger'); assert.ok(o.m.flags.z03_book); assert.equal(o.a.inv.barguzin_ledger, 1); assert.equal(quest(o, 'z03')?.step, 'choose'); assert.equal(quest(o, 'z03')?.ways?.length, 3);
+  const xp = o.a.xp ?? 0;
+  talk(o, 'zf_glasha', ['Бросьте её в огонь']); assert.ok(o.m.flags.z03_burn && o.m.flags.z03_done); assert.ok(!o.a.inv.barguzin_ledger, 'Книга сгорела');
+  assert.equal(o.r.legends.get('z03_outcome'), 'burned'); assert.ok(quest(o, 'z03')?.done); assert.ok((o.a.xp ?? 0) > xp);
+  const opts = (f: any) => DIALOGS.zf_glasha.start.options!.filter(q => optionOpen(q, k => !!f[k])).map(q => q.text);
+  assert.ok(opts(o.m.flags).includes('Как вы теперь?') && !opts(o.m.flags).some(t => t.includes('расстроены')), 'после развязки — другой вопрос');
+});
+
+test('Z03: заплатить Илье за Глашу (без двухсот — отказ), продать ему Книгу, отдать Директору', () => {
+  const a = room(); talk(a, 'zf_glasha', ['расстроены']); a.a.inv.caps = 150;
+  talk(a, 'zf_ilya', ['Глаша вам должна', 'двести крышек']); assert.ok(!a.m.flags.z03_done, 'за сто пятьдесят не вычёркивает');
+  a.a.inv.caps = 200; talk(a, 'zf_ilya', ['Глаша вам должна', 'двести крышек']); assert.ok(a.m.flags.z03_paid && a.m.flags.z03_done); assert.ok(!a.a.inv.caps); assert.equal(a.r.legends.get('z03_outcome'), 'paid');
+  const b = room(); talk(b, 'zf_glasha', ['расстроены']); use(b, 'zq_ledger'); const chips = b.a.inv.zavtra_chip ?? 0;
+  talk(b, 'zf_ilya', ['Книга должников у нас', 'Давай триста']); assert.ok(b.m.flags.z03_sold); assert.equal(b.a.inv.zavtra_chip, chips + 300); assert.ok(!b.a.inv.barguzin_ledger);
+  talk(b, 'zf_glasha', ['Как вы теперь']); assert.equal(b.r.legends.get('z03_outcome'), 'sold');
+  const c = room(); talk(c, 'zf_glasha', ['расстроены']); use(c, 'zq_ledger');
+  talk(c, 'zh_director', ['Книга должников']); assert.ok(c.m.flags.z03_law && c.m.flags.z03_done); assert.equal(c.a.inv.zavtra_chip, 300); assert.ok(!c.a.inv.barguzin_ledger);
+  assert.match(quest(c, 'z03')!.goal, /Директор/);
+  talk(c, 'zf_ilya', ['Не нужны']); assert.ok(!DIALOGS.zf_ilya.start.options!.some(q => optionOpen(q, k => !!c.m.flags[k]) && q.text.includes('Книга')), 'после развязки про Книгу не спросить');
 });

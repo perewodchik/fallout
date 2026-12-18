@@ -2,6 +2,7 @@
 // Z10 «Подземный цех» — Лида Воронец, клиника, цех под ней; три развязки: Правило 12, выкуп, рубильник.
 // Z05 «Электроипподром» — Ося Каплун и его пульт: подставной забег, Ладыга или Баргузины.
 // Z02 «Экскурсия для бедных» — Лариса Павловна ведёт по пяти остановкам; кто спрашивал, тому ужин в «Орбите» (Halls.ts).
+// Z03 «Книга Баргузиных» — тётя Глаша, Илья у колеса, Книга должников в доме № 7; четыре развязки.
 // Z13 «Голос настоящего Лучинского» — после M11: лестница из машинного зала, квартира 58, диктофон, письма Галине (зацепка к главному сюжету).
 // Люди, разговоры, вещи — packages/shared/src/legends/progress.ts и halls.ts; журнал — packages/shared/src/quests.ts
 import { CHIP_ITEM_ID, HALLS, Z02_STOPS, Z13_RECORDER, hallAt, pw, type Interactable } from '@db/shared';
@@ -38,6 +39,7 @@ export class ProgressQuests {
     if (it.id === 'zq_recorder') { this.recorder(); return true; }
     if (it.id === 'zq_letters') { this.letters(); return true; }
     if (it.id === 'zq_breaker') { this.breaker(); return true; }
+    if (it.id === 'zq_ledger') { this.ledger(p); return true; }
     return false;
   }
 
@@ -57,6 +59,25 @@ export class ProgressQuests {
     this.later(4, VERA, 'Лучинская? Галина Сергеевна? Так подписаны чертежи ЖИВИЦЫ. Я думала, это просто фамилия на штампе. Выходит, у неё был муж, и он ждал её здесь.');
     this.later(12, VERA, 'Привезите письма ко мне. Если она писала, куда везёт Регулятор, мы узнаем, где искать остальное.');
     this.room.saveAll();
+  }
+
+  /** Z03: Книга должников из шкафа Баргузиных — тому, кто взял */
+  private ledger(p: Player) {
+    if (!this.flag('z03_book')) return;
+    this.room.give(p, { barguzin_ledger: 1 }, 'Дом № 7');
+    this.room.giveXp(30, 'Книга должников');
+    this.later(1.5, 'Клод', 'Двести фамилий. Глаша на сто сорок второй странице: сорок взяла, сто восемьдесят отдала, двести осталось. У соседей по странице то же самое.', [HALLS.house7.cx, 0, 30]);
+    this.room.saveAll();
+  }
+  /** Z03: развязка. Книга уходит из рук (Илье, в Дирекцию или в огонь); Ося в Z05 был должен тем же Баргузиным */
+  private z03(f: string, xp: number, why: string, sp: Player | undefined, chips: number) {
+    if (this.m.flags.z03_done) return true;
+    this.flag(f); this.flag('z03_done'); this.room.legends.set('z03_outcome', { z03_paid: 'paid', z03_sold: 'sold', z03_law: 'law', z03_burn: 'burned' }[f] ?? f);
+    if (f === 'z03_burn') this.room.legends.set('debt_ledger_burned', true);
+    if (f !== 'z03_paid') for (const q of this.room.players.values()) if (q.inv.barguzin_ledger) this.room.take(q, 'barguzin_ledger', q.inv.barguzin_ledger);
+    if (sp && chips) this.room.give(sp, { [CHIP_ITEM_ID]: chips }, f === 'z03_law' ? 'Дирекция Выставки' : 'Илья Баргузин');
+    this.room.giveXp(xp, why);
+    this.room.saveAll(); return true;
   }
 
   /** Z10, третья развязка: выключили конвейер — цех встал, всех выгоняют наверх, Костя уходит с толпой. Старшина запомнит */
@@ -86,6 +107,11 @@ export class ProgressQuests {
       case 'z02_go': if (!this.m.flags.z02_done) { this.flag('z02_out'); this.tourAt(1); } return true;
       case 'z02_stop': this.tourAt(0); this.unflag('z02_out'); return true;
       case 'z02_end': return this.tourEnd();
+      // Z03 «Книга Баргузиных»: заплатили за Глашу, продали Книгу Илье, отдали Директору, сожгли в Глашином костре
+      case 'z03_paid': return this.z03('z03_paid', 60, 'Глаша ничего не должна', sp, 0);
+      case 'z03_sold': return this.z03('z03_sold', 30, 'Книга вернулась к Баргузиным', sp, 300);
+      case 'z03_law': return this.z03('z03_law', 120, 'Займы Баргузиных отменены', sp, 300);
+      case 'z03_burn': return this.z03('z03_burn', 120, 'Книга сгорела', sp, 0);
       // Z05 «Электроипподром»: Ося со своим пультом. Сам забег и доля Оси — legends/Zavtra.ts (osyaPayday)
       case 'z05_deal': if (this.flag('z05_deal') && sp) this.room.give(sp, { [CHIP_ITEM_ID]: 100 }, 'Ося Каплун'); return true;
       case 'z05_law': return this.z05('z05_law', 'law', 100, 'Приёмник снят', sp, 0);
