@@ -8,6 +8,7 @@ import { levelAt } from '@db/shared';
 import { net } from './net';
 import { outdoors } from './lights';
 import { setFarGlow } from './style/materials';
+import { FOG_GLOW, FOG_H, FOG_SUN } from './style/fog';
 
 const ASSETS = `${import.meta.env.BASE_URL}assets/`;
 // час: зенит, горизонт (и туман), свет, сила света, окружение, полусфера, даль тумана
@@ -38,6 +39,20 @@ function tick(dt: number) {
   S.night = 1 - THREE.MathUtils.smoothstep(h, 4.8, 6.4) * (1 - THREE.MathUtils.smoothstep(h, 20, 21.6));
   S.storm += ((net.quest.ev?.kind === 'storm' ? 1 : 0) - S.storm) * (1 - Math.exp(-dt * 0.5));
   if (S.storm > 0.002) { const s = S.storm; S.zenith.lerp(DUST, s * 0.85); S.horizon.lerp(DUST, s * 0.95); S.power *= 1 - 0.75 * s; S.far += (48 - S.far) * s; }
+}
+
+/** Двухслойный туман (style/fog.ts): зарево у горизонта со стороны солнца и пыльная дымка у земли.
+ *  Основание дымки — под ногами игрока (плавно): в долине и на плато одинаково, на холме низина под ним тонет в дымке.
+ *  Утром дымка гуще (роса и пыль не осели), днём — пыль, ночью — слабее, в бурю — стена песка, во сне 163 — почти чисто */
+let hazeBase = NaN;
+function hazeTick(dt: number) {
+  const S = SKY, h = net.worldTimeNow() / 60, day = (1 - S.night) * (1 - S.storm);
+  FOG_SUN.x = S.sun.x; FOG_SUN.y = S.sun.y; FOG_SUN.z = S.sun.z;
+  FOG_GLOW.x = S.light.r * day; FOG_GLOW.y = S.light.g * day; FOG_GLOW.z = S.light.b * day;
+  const y = net.me.y; hazeBase = Number.isFinite(hazeBase) && Math.abs(y - hazeBase) < 40 ? hazeBase + (y - hazeBase) * (1 - Math.exp(-dt * 0.8)) : y;
+  const morning = Math.exp(-(((h - 6.8) / 1.4) ** 2)), evening = Math.exp(-(((h - 19.6) / 1.2) ** 2));
+  FOG_H.x = hazeBase - 1; FOG_H.z = 14;
+  FOG_H.y = levelAt(net.me.x) === 9 ? 0.0006 : (0.0013 + 0.0016 * morning + 0.0008 * evening) * (1 - 0.35 * S.night) + 0.03 * S.storm;
 }
 
 const domeMat = () => new THREE.ShaderMaterial({
@@ -73,8 +88,9 @@ export function SurfaceSky() {
   const saved = useRef<{ bg: typeof scene.background; env: THREE.Texture | null; fog: typeof scene.fog; envI: number } | null>(null), env = useRef<THREE.Texture | null>(null);
   const [out, setOut] = useState(false);
   useFrame(({ clock }, dt) => {
-    const o = outdoors(net.me.x); if (o !== out) setOut(o); if (dome.current) dome.current.visible = o; if (!o) return;
+    const o = outdoors(net.me.x); if (o !== out) setOut(o); if (dome.current) dome.current.visible = o; if (!o) { FOG_H.y = 0; FOG_GLOW.x = FOG_GLOW.y = FOG_GLOW.z = 0; return; }
     if (levelAt(net.me.x) === 9) dreamTick(dt); else tick(dt); dome.current.position.copy(camera.position); mat.uniforms.uT.value = clock.elapsedTime; mat.uniforms.uN.value = SKY.night; mat.uniforms.uS.value = SKY.storm; setFarGlow(SKY.night * (1 - SKY.storm * 0.7));
+    hazeTick(dt);
     const f = scene.fog as THREE.Fog | null; if (f && out) { f.color.copy(SKY.horizon); f.near = THREE.MathUtils.lerp(8, 1, SKY.storm); f.far = SKY.far; scene.environmentIntensity = SKY.env; }
   });
   useEffect(() => {
