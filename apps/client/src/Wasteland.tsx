@@ -62,7 +62,9 @@ function groundMaterial() {
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = 'attribute float cav; varying float vCav; varying vec3 vW, vGN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vW = (modelMatrix * vec4(position, 1.)).xyz; vGN = normal; vCav = cav;');
-    sh.fragmentShader = `varying vec3 vW, vGN; varying float vCav; uniform sampler2D uSand, uTar, uTarN, uRoad, uAsph, uMud, uMudN, uCob, uCobN; uniform vec4 uBox; float gRoad = 0., gMud = 0., gCob = 0.;
+    sh.fragmentShader = `varying vec3 vW, vGN; varying float vCav; uniform sampler2D uSand, uTar, uTarN, uRoad, uAsph, uMud, uMudN, uCob, uCobN; uniform vec4 uBox; float gRoad = 0., gMud = 0., gCob = 0.; vec2 gDx, gDy;
+// выборка внутри ветки: производные берём снаружи, иначе на краю пятна мип-уровень скачет
+#define TG(t, s) textureGrad(t, vW.xz / (s), gDx / (s), gDy / (s))
 uniform vec4 uStreet[${COBBLE.length}]; uniform float uStreetW[${COBBLE.length}];
 uniform sampler2D uNoise; float gn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return texture2D(uNoise, (i + f + .5) / 256.).r; }
 // трещины: границы ячеек — плиты с углами, а не петли; возвращает расстояние до ближайшей трещины
@@ -70,7 +72,7 @@ float crack(vec2 p){ p += vec2(gn(p * 1.9), gn(p * 1.9 + 31.)) * .55; vec2 i = f
   for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y), o = texture2D(uNoise, (i + g + .5) / 256.).rg; float d = length(g + o - f); if (d < a) { b = a; a = d; } else b = min(b, d); } return b - a; }
 ` + sh.fragmentShader
       .replace('#include <map_fragment>', `
-        vec2 P = vW.xz; float n1 = gn(P * .05), n2 = gn(P * .31), n3 = gn(P * 1.7), nf = gn(P * 6.1);
+        vec2 P = vW.xz; gDx = dFdx(P); gDy = dFdy(P); float n1 = gn(P * .05), n2 = gn(P * .31), n3 = gn(P * 1.7), nf = gn(P * 6.1);
         vec3 ground = mix(texture2D(map, P / 4.).rgb, texture2D(map, P / 17. + .37).rgb, smoothstep(.3, .7, n1));
         vec3 sandC = texture2D(uSand, P / 3.).rgb * vec3(1.02, .94, .84);
         float sandM = smoothstep(.56, .8, gn(P * .018) * .75 + n2 * .3);
@@ -83,23 +85,23 @@ float crack(vec2 p){ p += vec2(gn(p * 1.9), gn(p * 1.9 + 31.)) * .55; vec2 i = f
         float steep = smoothstep(.97, .84, vGN.y), lay = gn(vec2(vW.y * 2.6 + n2 * 1.2, P.x * .03)); vec3 clay = mix(vec3(.27, .18, .125), vec3(.5, .39, .28), lay) * (.75 + .5 * n3);
         col = mix(col, clay, steep * .75); col *= clamp(1. - vCav * .55, .55, 1.22);
         col = mix(col, vec3(.2, .17, .12), smoothstep(-.3, -1.6, vW.y) * step(vW.z, -258.));   // мокрый ил у реки
-        float bed = smoothstep(-.9, -2., vW.y + (n2 - .5) * .9) * step(-258., vW.z); vec3 mudC = texture2D(uMud, P / 3.4).rgb * vec3(1.08, 1., .92);
-        col = mix(col, mudC * (.8 + .3 * n3), bed * .85); gMud = bed;   // дно сухого русла: потрескавшаяся глина
+        float bed = smoothstep(-.9, -2., vW.y + (n2 - .5) * .9) * step(-258., vW.z);
         // такыры: в ровных низинах стояла вода — теперь там глина коркой, пятнами с рваным краем
         float tak = smoothstep(.66, .8, gn(P * .019 + 17.) + (n2 - .5) * .32 + (n3 - .5) * .1) * smoothstep(.95, .99, vGN.y) * clamp(.45 + vCav * 2.5, 0., 1.) * (1. - steep);
-        col = mix(col, mudC * mix(vec3(.9, .86, .8), vec3(1.), n2) * (.86 + .2 * n1), tak * .9); gMud = max(gMud, tak);
+        if (bed + tak > .001) { vec3 mudC = TG(uMud, 3.4).rgb * vec3(1.08, 1., .92);   // дно сухого русла: потрескавшаяся глина
+          col = mix(col, mudC * (.8 + .3 * n3), bed * .85); col = mix(col, mudC * mix(vec3(.9, .86, .8), vec3(1.), n2) * (.86 + .2 * n1), tak * .9); gMud = max(bed, tak); }
         vec2 ruv = (P - uBox.xy) / uBox.zw; vec4 R = (ruv.x > 0. && ruv.y > 0. && ruv.x < 1. && ruv.y < 1.) ? texture2D(uRoad, ruv) : vec4(0.);
         col = mix(col, sandC * vec3(.78, .7, .6) * (.8 + .3 * n3), clamp(R.g * (.75 + .5 * n2), 0., .9));   // накатанная колея
         // брусчатка: край неровный, камни местами выбиты до песка, в швах и поверх — нанесённый песок
         float cd = 1e4; for (int i = 0; i < ${COBBLE.length}; i++) { vec4 S = uStreet[i]; vec2 ab = S.zw - S.xy; float t = clamp(dot(P - S.xy, ab) / max(dot(ab, ab), 1e-4), 0., 1.); cd = min(cd, length(P - S.xy - ab * t) - uStreetW[i] * .5); }
         if (cd < 1.5) { float cm = smoothstep(.9, -.6, cd + (n3 - .5) * 1.4 + (nf - .5) * .5) * smoothstep(.2, .42, gn(P * .7 + 23.) + (n3 - .5) * .3);
-          vec3 cobC = texture2D(uCob, P / 1.9).rgb * vec3(1.04, 1., .94) * (.8 + .35 * gn(P * .08 + 3.));
+          vec3 cobC = TG(uCob, 1.9).rgb * vec3(1.04, 1., .94) * (.8 + .35 * gn(P * .08 + 3.));
           cobC = mix(cobC, sandC * .85, smoothstep(.55, .8, gn(P * .21 + 29.) + (n2 - .5) * .3) * .7);
           col = mix(col, cobC, cm); gCob = cm; }
         // асфальт: выветрен, в трещинах и заплатах, по краю — щебень, местами занесён песком
         float e = R.r + (n3 - .5) * .36 + (nf - .5) * .34 + (gn(P * 17.) - .5) * .2, as = smoothstep(.47, .53, e);
         float relay = max(smoothstep(.46, .54, gn(P * .013 + 40.)), smoothstep(.62, .66, gn(P * .16 + 20.)));   // перекладка кусками и заплаты — другим асфальтом
-        vec3 tt = mix(texture2D(uTar, P / 5.).rgb, texture2D(uAsph, P / 4.).rgb * 1.25, relay); float lum = dot(tt, vec3(.33)); vec3 tar = mix(vec3(lum), tt, .25) * vec3(1.08, 1., .9) * (.7 + .5 * gn(P * .23)) + .03;
+        vec3 tt = texture2D(uTar, P / 5.).rgb; if (relay > .001 && e > .4) tt = mix(tt, TG(uAsph, 4.).rgb * 1.25, relay); float lum = dot(tt, vec3(.33)); vec3 tar = mix(vec3(lum), tt, .25) * vec3(1.08, 1., .9) * (.7 + .5 * gn(P * .23)) + .03;
         tar *= mix(1., .55, smoothstep(.62, .66, gn(P * .16 + 20.)) * .8);                       // заплаты
         if (as > .01) { float net = smoothstep(.4, .62, gn(P * .2 + 2.)), big = crack(P * .42), small = crack(P * 1.9 + 3.), wd = .5 + n2;
           float bigM = smoothstep(.42, .72, gn(P * .06 + 5.)), brk = smoothstep(.25, .55, gn(P * .8 + 7.));   // крупные швы — пятнами и с разрывами, иначе дорога ложится ровной «черепахой»
@@ -111,7 +113,7 @@ float crack(vec2 p){ p += vec2(gn(p * 1.9), gn(p * 1.9 + 31.)) * .55; vec2 i = f
         col = mix(col, tar, as); gRoad = as * (1. - drift * .8); gCob *= 1. - as; gMud *= 1. - as;
         diffuseColor.rgb *= col * (.86 + .28 * gn(P * .004));`)
       .replace('#include <normal_fragment_maps>', `
-        vec3 mapN = mix(mix(mix(texture2D(normalMap, vW.xz / 4.).xyz, texture2D(uMudN, vW.xz / 3.4).xyz, gMud), texture2D(uCobN, vW.xz / 1.9).xyz, gCob), texture2D(uTarN, vW.xz / 5.).xyz, gRoad) * 2. - 1.; mapN.xy *= normalScale * 1.15; normal = normalize(tbn * mapN);`)
+        vec3 mapN = texture2D(normalMap, vW.xz / 4.).xyz; if (gMud > .001) mapN = mix(mapN, TG(uMudN, 3.4).xyz, gMud); if (gCob > .001) mapN = mix(mapN, TG(uCobN, 1.9).xyz, gCob); if (gRoad > .001) mapN = mix(mapN, TG(uTarN, 5.).xyz, gRoad); mapN = mapN * 2. - 1.; mapN.xy *= normalScale * 1.15; normal = normalize(tbn * mapN);`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .8, gRoad); roughnessFactor = mix(roughnessFactor, .7, gCob * .5);');
   };
   mat.customProgramCacheKey = () => 'wasteland-ground';
