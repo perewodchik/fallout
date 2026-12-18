@@ -3,6 +3,7 @@
 // и сквозь них больше не проходят ни люди, ни машины. Мелочь (канистры, цветы, стулья, покрышки) коробок не получает.
 import type { Box } from './world.ts';
 import { RUST_CHAIRS } from './chairs.ts';
+import { RAD_SPOTS } from './rad.ts';
 import type { PropAt } from './placeProps.ts';
 
 const H = Math.PI / 2;
@@ -101,7 +102,9 @@ const SIZE: Record<string, [number, number, number]> = {
   steel_frame_shelves_03: [2.34, 0.72, 2.31], metal_tool_chest: [0.69, 0.41, 0.65], tool_cart: [1.28, 0.75, 0.96], portable_generator: [0.81, 0.56, 0.58],
   wooden_military_crate: [1.24, 0.52, 0.46], sofa_02: [1.75, 0.8, 0.45], ArmChair_01: [0.8, 0.75, 0.45],
 };
-const all: List = [...RUST_PROPS, ...HILLS_PROPS, ...FORT_PROPS, ...Object.values(SPOT_PROPS).flat(), ...Object.values(TOWN_PROPS).flat(), ...SURFACE_PROPS];
+/** Бочки с отходами (rad.ts): клиент ставит их той же моделью (Surface.tsx) */
+const RAD_BARRELS: PropAt[] = RAD_SPOTS.filter(s => s.kind === 'barrel').map(s => [s.x, s.z, 0, 1]);
+const all: List = [['barrel_03', RAD_BARRELS], ...RUST_PROPS, ...HILLS_PROPS, ...FORT_PROPS, ...Object.values(SPOT_PROPS).flat(), ...Object.values(TOWN_PROPS).flat(), ...SURFACE_PROPS];
 /** Коробки предметов на полу (стоящее на столе держит сам стол) */
 export const MODEL_PROP_BOXES: Box[] = all.flatMap(([name, list]) => { const sz = SIZE[name]; return !sz ? [] : list.filter(p => (p[4] ?? 0) < 0.1).map(([x, z, yaw = 0, s = 1]): Box => {
   const c = Math.abs(Math.cos(yaw)) * s, n = Math.abs(Math.sin(yaw)) * s; return { x, z, w: sz[0] * c + sz[1] * n, d: sz[0] * n + sz[1] * c, h: sz[2] * s, kind: 'prop' };
