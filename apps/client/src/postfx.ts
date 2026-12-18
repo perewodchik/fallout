@@ -52,6 +52,7 @@ class GrainEffect extends Effect {
 }
 
 /** Что включено. Пульт отладки (команда fx) меняет это на ходу — так стенд меряет цену каждой части на настоящей видеокарте */
+const LIFT = 1.12;
 export const fxOpts = { on: POSTFX, ao: true, bloom: true, smaa: true, hdr: true, aoq: 'Low' as 'Performance' | 'Low' | 'Medium' };
 interface Fx { composer: EffectComposer; scene: THREE.Scene; camera: THREE.Camera; ao: N8AOPostPass | null; bloom: BloomEffect; grade: GradeEffect; size: THREE.Vector2 }
 let fx: Fx | null = null, failed = !POSTFX;
@@ -89,7 +90,7 @@ function frame(f: Fx, gl: THREE.WebGLRenderer) {
   const out = outdoors(net.me.x), night = out ? SKY.night : 0, g = gradeNow(out, night), u = f.grade.uniforms;
   u.get('hiTint')!.value.copy(g.hi); u.get('loTint')!.value.copy(g.lo); u.get('sat')!.value = g.sat; u.get('contrast')!.value = g.contrast; u.get('vignette')!.value = g.vignette;
   // днём освещённый песок и бетон дают 1,5–2,5: порог выше них, чтобы светились лампы, неон, огонь и солнце, а не стены
-  f.bloom.luminanceMaterial.threshold = out ? 2.0 + 0.8 * SKY.power * (1 - night) : 2.4;   // лампы и огонь светятся, освещённая солнцем стена и белый пластик — нет
+  f.bloom.luminanceMaterial.threshold = out ? 2.8 + 0.8 * SKY.power * (1 - night) : 2.4;   // лампы и огонь светятся, освещённая солнцем стена и белый пластик — нет
 }
 
 /** Нарисовать кадр игры: с постобработкой, если она включена и завелась, иначе как раньше */
@@ -102,7 +103,10 @@ export function drawFrame(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: T
   if (!fx) { gl.render(scene, camera); return; }
   const f = fx, other = camera !== f.camera || scene !== f.scene;
   if (other) { f.composer.setMainCamera(camera); f.composer.setMainScene(scene); }
-  try { frame(f, gl); f.composer.render(dt); } catch (e) {
+  // затенение, виньетка и тени цветокоррекции делают кадр темнее, чем был без постобработки: возвращаем выдержкой перед ACES
+  const ex = gl.toneMappingExposure;
+  try { frame(f, gl); gl.toneMappingExposure = ex * LIFT; f.composer.render(dt); gl.toneMappingExposure = ex; } catch (e) {
+    gl.toneMappingExposure = ex;
     console.error('постобработка упала, дальше без неё', e); failed = true; fx = null; w.__postfx = false; f.composer.dispose(); gl.setRenderTarget(null); gl.render(scene, camera); return;
   } finally { if (other && fx) { f.composer.setMainCamera(f.camera); f.composer.setMainScene(f.scene); } }
 }
