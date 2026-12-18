@@ -43,6 +43,8 @@ const MAT = {
   iron: () => pbr('rusty_corrugated_iron', 2, { metal: 0.5, proj: true }),
   ironRoof: () => pbr('rusty_corrugated_iron', 2, { color: '#8a6a5a', metal: 0.4, proj: true }),
   rust: () => pbr('rusty_metal_02', 2, { metal: 0.6, proj: true }),
+  /** оцинковка: свежий лист среди ржавых — стены из хлама собраны из чего попало */
+  zinc: () => pbr('galvanized_sheet', 2, { metal: 0.7, proj: true }),
   plate: () => pbr('metal_plate', 2, { metal: 0.5, proj: true }),
   concrete: () => pbr('cracked_concrete_wall', 2, { proj: true }),
   shutter: (color: string) => pbr('painted_metal_shutter', 2.5, { color, proj: true }),
@@ -265,7 +267,7 @@ function PBox({ b, i }: { b: Box; i: number }) {
     case 'hull': return b.w > 20 ? <Envelope b={b} /> : <mesh position={[b.x, b.h / 2, b.z]} geometry={geo} material={MAT.plate()} castShadow receiveShadow />;
     case 'hut': return <mesh position={[b.x, b.h / 2, b.z]} geometry={geo} material={MAT.planks()} castShadow receiveShadow />;
     case 'scrap': return <group position={at}>
-      <mesh position-y={b.h / 2} geometry={geo} material={i % 4 === 2 ? MAT.rust() : MAT.iron()} castShadow receiveShadow />
+      <mesh position-y={b.h / 2} geometry={geo} material={i % 4 === 2 ? MAT.rust() : i % 5 === 0 ? MAT.zinc() : MAT.iron()} castShadow receiveShadow />
       {b.w > b.d ? [-1, 1].map(s => <mesh key={s} position={[s * (b.w / 2 - 0.16), b.h / 2 + 0.15, 0]} material={MAT.rust()}><boxGeometry args={[0.14, b.h + 0.3, b.d + 0.16]} /></mesh>)
         : [-1, 1].map(s => <mesh key={s} position={[0, b.h / 2 + 0.15, s * (b.d / 2 - 0.16)]} material={MAT.rust()}><boxGeometry args={[b.w + 0.16, b.h + 0.3, 0.14]} /></mesh>)}
     </group>;
