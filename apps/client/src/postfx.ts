@@ -123,6 +123,7 @@ export function fxSet(args: string[]): string {
   for (const a of args) {
     if (a === 'on' || a === 'off') fxOpts.on = a === 'on';
     else if (a === 'all') { fxOpts.on = true; fxOpts.ao = fxOpts.bloom = fxOpts.smaa = fxOpts.hdr = true; fxOpts.aoq = 'Low'; }
+    else if (a === 'reset') { fxOpts.on = POSTFX; fxOpts.ao = fxOpts.bloom = fxOpts.smaa = fxOpts.hdr = true; fxOpts.aoq = 'Low'; }   // как при запуске: с ?fx=off — выключено
     else if (a === 'bare') { fxOpts.on = true; fxOpts.ao = fxOpts.bloom = fxOpts.smaa = false; }
     else if (/^[+-](ao|bloom|smaa|hdr)$/.test(a)) fxOpts[a.slice(1) as 'ao' | 'bloom' | 'smaa' | 'hdr'] = a[0] === '+';
     else if (/^ao=(Performance|Low|Medium)$/.test(a)) fxOpts.aoq = a.slice(3) as typeof fxOpts.aoq;
