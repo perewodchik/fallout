@@ -110,7 +110,9 @@ function AutoRes() {
   const setDpr = useThree(s => s.setDpr), max = Math.min(2, window.devicePixelRatio || 1), k = useRef({ dpr: Math.min(max, 1.5), t: 0, n: 0, cool: 0 });
   useEffect(() => { setDpr(k.current.dpr); }, [setDpr]);
   useFrame((_, dt) => {
-    const s = k.current; s.t += dt; s.n++; if (s.t < 1.5) return;
+    const s = k.current, pin = (window as any).__dprPin as number | null | undefined;   // пульт: dpr <n> — закрепить для замеров
+    if (pin) { if (s.dpr !== pin) { s.dpr = pin; setDpr(pin); } return; }
+    s.t += dt; s.n++; if (s.t < 1.5) return;
     const fps = s.n / s.t; s.t = 0; s.n = 0; if (combatUI.loading || (s.cool -= 1.5) > 0) return;   // загрузка и только что сменили — не судим
     const d = fps < 48 ? Math.max(0.75, s.dpr - 0.25) : fps > 58 ? Math.min(max, s.dpr + 0.25) : s.dpr;
     if (d !== s.dpr) { s.cool = d < s.dpr ? 3 : 6; s.dpr = d; setDpr(d); }   // вверх — осторожнее: иначе качели
