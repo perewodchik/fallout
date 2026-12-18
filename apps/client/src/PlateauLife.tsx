@@ -101,8 +101,8 @@ function NightGlow() {
     const n = dark() ? 0 : SKY.night * half(), t = clock.elapsedTime, M = MT();
     const all = half() === 1; let i = 0;   // без Регулятора горит каждая вторая вывеска
     for (const [k, base] of NEON_BASE) (M[k] as THREE.MeshStandardMaterial).emissiveIntensity = dark() || noAds() || !all && i++ % 2 ? 0.05 : base * (0.55 + 0.9 * n);
-    (M.winLit as THREE.MeshStandardMaterial).emissiveIntensity = (dark() ? 0 : SKY.night) * 1.3;   // Квартал питается от города: в темноте Открытия гаснет
-    (M.winSlum as THREE.MeshStandardMaterial).emissiveIntensity = SKY.night * (0.75 + Math.sin(t * 7.3) * 0.04 + Math.sin(t * 2.1) * 0.05);   // керосинки чуть дрожат
+    (M.winLit as THREE.MeshStandardMaterial).emissiveIntensity = (dark() ? 0 : SKY.night) * 2.6;   // Квартал питается от города: в темноте Открытия гаснет
+    (M.winSlum as THREE.MeshStandardMaterial).emissiveIntensity = SKY.night * (1.7 + Math.sin(t * 7.3) * 0.09 + Math.sin(t * 2.1) * 0.11);   // керосинки чуть дрожат
     BEAM.opacity = 0.055 * n; POOL.opacity = 0.22 * n; beams.current.visible = n > 0.05; pools.current.visible = n > 0.05;
     beams.current.children.forEach((b, i) => { b.rotation.set(0.42 + Math.sin(t * 0.21 + i) * 0.12, t * 0.12 + i * Math.PI / 2, 0, 'YXZ'); });
   });

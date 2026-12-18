@@ -292,7 +292,7 @@ let winR = rnd(1947);
 function windowOn(k: Kit, ax: 'z' | 'x', sg: number, face: number, c: number, y0: number, w: number, h: number, shutter?: MK) {
   const P2 = (along: number, out: number, y: number, a: number, b: number, d: number, m: MK) => ax === 'z' ? k.box(m, W(c + along), y, face + sg * out, a, b, d) : k.box(m, W(face + sg * out), y, c + along, d, b, a);
   const yc = y0 + h / 2;
-  P2(0, 0.03, yc, w, h, 0.03, winR() < 0.6 ? 'winLit' : 'dark'); P2(0, 0.055, yc, w - 0.1, h - 0.1, 0.01, 'glass');   // слои через зазор: тёмный 1,5–4,5 см, стекло 5–6, импост 8–12 (мерцание)
+  const on = winR() < 0.6; P2(0, 0.03, yc, w, h, 0.03, on ? 'winLit' : 'dark'); P2(0, 0.055, yc, w - 0.1, h - 0.1, 0.01, on ? 'winLit' : 'glass');   // горящее окно светится само, а не из-за голубого стекла; слои через зазор: тёмный 1,5–4,5 см, стекло 5–6, импост 8–12 (мерцание)
   for (const s of [-1, 1]) { P2(s * (w / 2 - 0.04), 0.08, yc, 0.09, h, 0.08, 'cream'); P2(0, 0.08, yc + s * (h / 2 - 0.04), w, 0.09, 0.08, 'cream'); }
   P2(0, 0.1, yc, 0.06, h - 0.1, 0.04, 'cream'); if (h > 1.3) P2(0, 0.1, y0 + h * 0.68, w - 0.1, 0.06, 0.04, 'cream');
   P2(0, 0.15, y0 - 0.05, w + 0.3, 0.08, 0.3, 'white');   // подоконник
