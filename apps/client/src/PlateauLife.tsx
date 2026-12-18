@@ -223,8 +223,8 @@ function FolkProps() {
       if (kind === 'tripod') { for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2; leg('dark', Math.cos(a) * 0.3, Math.sin(a) * 0.3, 1.3, 0, 0); }
         bx('dark', 0, 1.42, 0, 0.26, 0.18, 0.14); cy('steel', 0, 1.43, 0.12, 0.05, 0.1, [Math.PI / 2, 0, 0]); bx('steel', 0, 1.54, -0.02, 0.08, 0.05, 0.06); }
       if (kind === 'chess') { bx('planks', 0, 0.72, 0, 0.72, 0.04, 0.72); cy('steel', 0, 0.36, 0, 0.04, 0.7); bx('dark', 0, 0.025, 0, 0.4, 0.04, 0.4);
-        bx('cream', 0, 0.745, 0, 0.44, 0.01, 0.44); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) if ((i + j) % 2) bx('dark', -0.165 + i * 0.11, 0.751, -0.165 + j * 0.11, 0.11, 0.004, 0.11);
-        const r = rnd(47); for (let i = 0; i < 9; i++) cy(i % 2 ? 'dark' : 'cream', (r() - 0.5) * 0.38, 0.79, (r() - 0.5) * 0.38, 0.018, 0.07 + r() * 0.04); }
+        bx('cream', 0, 0.745, 0, 0.44, 0.01, 0.44); for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) if ((i + j) % 2) bx('dark', -0.1925 + i * 0.055, 0.751, -0.1925 + j * 0.055, 0.055, 0.004, 0.055);   // доска 8 × 8
+        const r = rnd(47); for (let c = 0; c < 64; c++) { if (r() > 0.2) continue; const h = 0.035 + r() * 0.03; cy(c % 3 ? 'dark' : 'cream', -0.1925 + (c % 8) * 0.055, 0.753 + h / 2, -0.1925 + Math.floor(c / 8) * 0.055, 0.014, h, undefined, 0.019); } }   // фигуры на клетках, ниже и с шире основанием
       if (kind === 'stool') { cy('planks', 0, 0.43, 0, 0.18, 0.04); for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2 + 0.5; leg('steel', Math.cos(a) * 0.17, Math.sin(a) * 0.17, 0.42, Math.cos(a) * 0.12, Math.sin(a) * 0.12); } }
       if (kind === 'news') { bx('planks', 0, 0.45, 0, 1.4, 0.9, 0.7); bx('red', 0, 0.6, 0.355, 1.3, 0.3, 0.02);
         const r = rnd(5); for (let i = 0; i < 5; i++) bx('cream', -0.5 + i * 0.25, 0.92 + r() * 0.03, 0.1 * (r() - 0.5), 0.22, 0.03 + r() * 0.04, 0.3);
