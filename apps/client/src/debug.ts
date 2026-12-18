@@ -7,7 +7,7 @@
 // Серверные команды (телепорт, вещи, стадия, враги) работают, только если хост запущен с DEBUG_CMDS=1.
 // Без ?debug=1 модуль ничего не меняет в игре: только ловит ошибки консоли в кольцевой буфер (это дёшево).
 import * as THREE from 'three';
-import { drawFrame } from './postfx';
+import { drawFrame, fxSet } from './postfx';
 import { PLACES, NPCS, INTERACT, REGIONS, STAGES, ITEMS, WEAPONS, ENEMIES, ROOM_LOCKERS, placeAt } from '@db/shared';
 
 const qs = new URLSearchParams(location.search);
@@ -211,6 +211,8 @@ export const COMMANDS: Record<string, Cmd> = {
   aim: { args: '[on|off]', help: 'прицел', run: a => { keys().mouse.aim = a[0] !== 'off'; return 'ок'; } },
   cam: { args: '<x y z lx ly lz | off>', help: 'свободная камера', run: a => cam(a[0] === 'off' || !a.length ? null : a.map(Number)) },
   view: { args: '<fp|tp>', help: 'вид от первого/третьего лица (после перезагрузки)', run: a => { localStorage.setItem('db.view', a[0] || 'tp'); return 'перезагрузите страницу'; } },
+  fx: { args: '[on|off|all|bare|-ao|-bloom|-smaa|+…]', help: 'постобработка: включить, выключить, убрать часть (замер цены)', run: a => fxSet(a) },
+  dpr: { args: '<n|auto>', help: 'закрепить плотность пикселей (замер FPS без автоподстройки)', run: a => { w.__dprPin = a[0] && a[0] !== 'auto' ? num(a[0], 1) : null; return w.__dprPin ? `плотность ${w.__dprPin}` : 'плотность — автоматически'; } },
   hide: { args: '', help: 'спрятать пульт (` или F8 — показать)', run: () => { toggle(false); return ''; } },
   clear: { args: '', help: 'очистить вывод', run: () => { out.textContent = ''; return ''; } },
 };

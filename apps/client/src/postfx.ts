@@ -51,25 +51,34 @@ class GrainEffect extends Effect {
   update() { this.uniforms.get('seed')!.value = Math.random() * 100; }
 }
 
-interface Fx { composer: EffectComposer; scene: THREE.Scene; camera: THREE.Camera; ao: N8AOPostPass; bloom: BloomEffect; grade: GradeEffect; size: THREE.Vector2 }
+/** Что включено. Пульт отладки (команда fx) меняет это на ходу — так стенд меряет цену каждой части на настоящей видеокарте */
+export const fxOpts = { on: POSTFX, ao: true, bloom: true, smaa: true, hdr: true, aoq: 'Low' as 'Performance' | 'Low' | 'Medium' };
+interface Fx { composer: EffectComposer; scene: THREE.Scene; camera: THREE.Camera; ao: N8AOPostPass | null; bloom: BloomEffect; grade: GradeEffect; size: THREE.Vector2 }
 let fx: Fx | null = null, failed = !POSTFX;
 const sz = new THREE.Vector2();
 
 function make(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera): Fx {
-  const composer = new EffectComposer(gl, { frameBufferType: THREE.HalfFloatType, multisampling: 0 });
+  const composer = new EffectComposer(gl, { frameBufferType: fxOpts.hdr ? THREE.HalfFloatType : THREE.UnsignedByteType, multisampling: 0 });
   gl.getDrawingBufferSize(sz);
   composer.addPass(new RenderPass(scene, camera));
   // затенение: радиус в метрах — щель у стены, угол комнаты, земля под ящиком; полразрешения, дёшево
-  const ao = new N8AOPostPass(scene, camera, sz.x, sz.y);
-  Object.assign(ao.configuration, { aoRadius: 1.4, distanceFalloff: 1, intensity: 2.2, halfRes: true, gammaCorrection: false, color: new THREE.Color(0, 0, 0) });
-  ao.setQualityMode('Low');
-  composer.addPass(ao);
+  let ao: N8AOPostPass | null = null;
+  if (fxOpts.ao) {
+    ao = new N8AOPostPass(scene, camera, sz.x, sz.y);
+    // Главная цена была здесь: N8AO сам ищет прозрачные материалы — обходит всю сцену каждый кадр, а найдя стекло,
+    // перерисовывает её ещё дважды (в коридоре убежища 2740 вызовов вместо 466). Прозрачное в затенении нам не нужно — выключаем
+    ao.autoDetectTransparency = false;
+    ao.configuration.transparencyAware = false;
+    Object.assign(ao.configuration, { aoRadius: 2.0, distanceFalloff: 1, intensity: 3.2, halfRes: true, gammaCorrection: false, color: new THREE.Color(0, 0, 0) });
+    ao.setQualityMode(fxOpts.aoq);
+    composer.addPass(ao);
+  }
   // свечение — только то, что ярче освещённой стены: порог обновляется по силе солнца (frame)
-  const bloom = new BloomEffect({ blendFunction: BlendFunction.ADD, mipmapBlur: true, luminanceThreshold: 1.6, luminanceSmoothing: 0.35, intensity: 0.35, radius: 0.62, levels: 6 });
+  const bloom = new BloomEffect({ blendFunction: BlendFunction.ADD, mipmapBlur: true, luminanceThreshold: 2.2, luminanceSmoothing: 0.25, intensity: 0.22, radius: 0.55, levels: 5 });
   const tone = new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC });
   const grade = new GradeEffect();
-  composer.addPass(new EffectPass(camera, bloom, tone, grade));
-  composer.addPass(new EffectPass(camera, new SMAAEffect({ preset: SMAAPreset.MEDIUM, edgeDetectionMode: EdgeDetectionMode.COLOR }), new GrainEffect(0.03)));
+  composer.addPass(new EffectPass(camera, ...(fxOpts.bloom ? [bloom] : []), tone, grade));
+  composer.addPass(new EffectPass(camera, ...(fxOpts.smaa ? [new SMAAEffect({ preset: SMAAPreset.LOW, edgeDetectionMode: EdgeDetectionMode.COLOR })] : []), new GrainEffect(0.03)));
   return { composer, scene, camera, ao, bloom, grade, size: sz.clone() };
 }
 
@@ -80,12 +89,12 @@ function frame(f: Fx, gl: THREE.WebGLRenderer) {
   const out = outdoors(net.me.x), night = out ? SKY.night : 0, g = gradeNow(out, night), u = f.grade.uniforms;
   u.get('hiTint')!.value.copy(g.hi); u.get('loTint')!.value.copy(g.lo); u.get('sat')!.value = g.sat; u.get('contrast')!.value = g.contrast; u.get('vignette')!.value = g.vignette;
   // днём освещённый песок и бетон дают 1,5–2,5: порог выше них, чтобы светились лампы, неон, огонь и солнце, а не стены
-  f.bloom.luminanceMaterial.threshold = out ? 1.3 + 0.55 * SKY.power * (1 - night) : 1.7;
+  f.bloom.luminanceMaterial.threshold = out ? 2.0 + 0.8 * SKY.power * (1 - night) : 2.4;   // лампы и огонь светятся, освещённая солнцем стена и белый пластик — нет
 }
 
 /** Нарисовать кадр игры: с постобработкой, если она включена и завелась, иначе как раньше */
 function ensure(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera) {
-  if (fx || failed) return;
+  if (fx || failed || !fxOpts.on) return;
   try { fx = make(gl, scene, camera); w.__postfx = true; } catch (e) { failed = true; w.__postfx = false; console.error('постобработка не завелась, рисую без неё', e); }
 }
 export function drawFrame(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, dt = 0) {
@@ -103,4 +112,18 @@ export function withPostTarget<T>(gl: THREE.WebGLRenderer, scene: THREE.Scene, c
   ensure(gl, scene, camera); if (!fx) return run();
   const prev = gl.getRenderTarget(); gl.setRenderTarget(fx.composer.inputBuffer);
   try { return run(); } finally { gl.setRenderTarget(prev); }
+}
+
+/** Команда пульта: fx [on|off|all|bare|-ao|-bloom|-smaa|-hdr|ao=Performance|Low|Medium|+…] — включить, выключить или убрать часть. Композер пересобирается со следующего кадра */
+export function fxSet(args: string[]): string {
+  for (const a of args) {
+    if (a === 'on' || a === 'off') fxOpts.on = a === 'on';
+    else if (a === 'all') { fxOpts.on = true; fxOpts.ao = fxOpts.bloom = fxOpts.smaa = fxOpts.hdr = true; fxOpts.aoq = 'Low'; }
+    else if (a === 'bare') { fxOpts.on = true; fxOpts.ao = fxOpts.bloom = fxOpts.smaa = false; }
+    else if (/^[+-](ao|bloom|smaa|hdr)$/.test(a)) fxOpts[a.slice(1) as 'ao' | 'bloom' | 'smaa' | 'hdr'] = a[0] === '+';
+    else if (/^ao=(Performance|Low|Medium)$/.test(a)) fxOpts.aoq = a.slice(3) as typeof fxOpts.aoq;
+  }
+  if (args.length) { if (fx) { fx.composer.dispose(); fx = null; } failed = !fxOpts.on; w.__postfx = false; }
+  const g = w.__gl as THREE.WebGLRenderer | undefined, b = g ? g.getDrawingBufferSize(new THREE.Vector2()) : null;
+  return `постобработка: ${fxOpts.on ? 'вкл' : 'выкл'}; затенение ${fxOpts.ao ? 'да' : 'нет'}, свечение ${fxOpts.bloom ? 'да' : 'нет'}, SMAA ${fxOpts.smaa ? 'да' : 'нет'}, HDR ${fxOpts.hdr ? 'да' : 'нет'}, качество затенения ${fxOpts.aoq}; плотность ${g?.getPixelRatio().toFixed(2)}, буфер ${b?.x}×${b?.y}`;
 }

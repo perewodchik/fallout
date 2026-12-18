@@ -5,7 +5,7 @@ import * as THREE from 'three';
 
 export interface Grade { /** множитель цвета светов и теней (после тонмаппинга, линейный цвет) */ hi: THREE.Color; lo: THREE.Color; /** 1 — как есть, 0 — серое */ sat: number; /** S-кривая в гамме, 0–0,3 */ contrast: number; /** затемнение краёв, 0,25 по STYLE */ vignette: number }
 
-const DAY = { hi: new THREE.Color(1.05, 1.0, 0.9), lo: new THREE.Color(0.98, 1.0, 0.93), sat: 0.88, contrast: 0.12 };
+const DAY = { hi: new THREE.Color(1.09, 1.0, 0.84), lo: new THREE.Color(0.98, 0.97, 0.9), sat: 0.84, contrast: 0.14 };   // выгоревшая пустошь: тёплые, чуть жёлтые света, землистые тени
 const NIGHT = { hi: new THREE.Color(1.06, 0.98, 0.88), lo: new THREE.Color(0.88, 0.95, 1.1), sat: 0.9, contrast: 0.1 };
 const INSIDE = { hi: new THREE.Color(1.03, 1.0, 0.95), lo: new THREE.Color(0.97, 0.99, 1.03), sat: 0.94, contrast: 0.1 };
 
