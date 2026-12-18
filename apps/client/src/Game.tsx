@@ -47,6 +47,7 @@ import { nearby } from './cull';
 import { LevelLights, Warmup, useLamps, outdoors } from './lights';
 import { prefs } from './settings';
 import { PAL } from './style/palette';
+import { WEAR_OUT } from './style/wear';
 
 /** Перекрытия тонкие, а луч камеры идёт полого: край кадра пролезал сквозь потолок и показывал соседний этаж.
  *  Камера остаётся на том же этаже, что и голова: не ближе 0,22 м к плите сверху и снизу */
@@ -158,7 +159,7 @@ function SunFollow() {
   useFrame(() => {
     const x = net.me.x, z = net.me.z, out = outdoors(x), L = l.current;
     // на поверхности — солнце или луна по часам долины (Sky.tsx) и тень пошире; в убежище — «технический» верхний свет
-    const y = out ? net.me.y : 0; hemi.current.intensity = out ? SKY.hemi : 0.55; if (out) { hemi.current.color.lerpColors(SKY.zenith, SKY.horizon, 0.65); hemi.current.groundColor.copy(BOUNCE).multiply(SKY.light).lerp(BOUNCE_NIGHT, SKY.night); } else { hemi.current.color.set('#c9d8e6'); hemi.current.groundColor.copy(BOUNCE_IN); } if (out) { L.position.set(x + SKY.dir.x * 70, y + SKY.dir.y * 70, z + SKY.dir.z * 70); L.intensity = SKY.power; L.color.copy(SKY.light); } else { L.position.set(x + 6, 14, z + 4); L.intensity = 1.1; L.color.set('#ffffff'); }
+    const y = out ? net.me.y : 0; WEAR_OUT.value = out ? 1 : 0; hemi.current.intensity = out ? SKY.hemi : 0.55; if (out) { hemi.current.color.lerpColors(SKY.zenith, SKY.horizon, 0.65); hemi.current.groundColor.copy(BOUNCE).multiply(SKY.light).lerp(BOUNCE_NIGHT, SKY.night); } else { hemi.current.color.set('#c9d8e6'); hemi.current.groundColor.copy(BOUNCE_IN); } if (out) { L.position.set(x + SKY.dir.x * 70, y + SKY.dir.y * 70, z + SKY.dir.z * 70); L.intensity = SKY.power; L.color.copy(SKY.light); } else { L.position.set(x + 6, 14, z + 4); L.intensity = 1.1; L.color.set('#ffffff'); }
     const sc = L.shadow.camera, half = out ? 46 : 22;
     if (sc.right !== half) { sc.left = -half; sc.right = half; sc.top = half; sc.bottom = -half; sc.far = out ? 160 : 60; sc.updateProjectionMatrix(); }
     L.target.position.set(x, y, z); L.target.updateMatrixWorld();

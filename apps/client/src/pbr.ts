@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { wear, WEAR_OF, type WearKind } from './style/wear';
 
 const ASSETS = `${import.meta.env.BASE_URL}assets/`;
 const texLoader = new THREE.TextureLoader();
@@ -15,7 +16,8 @@ function tiled(file: string, tile: number, srgb: boolean) {
   tiles.set(key, t); return t;
 }
 const pbrCache = new Map<string, THREE.MeshStandardMaterial>();
-export function pbr(name: string, tile = 2, o: { color?: string; metal?: number; rough?: number; /** UV в метрах из координат самой модели — см. projectMeters */ proj?: boolean; /** 0..1: доля узора текстуры; меньше — пятна мягче, остаётся средний тон (см. softenMap) */ soft?: number } = {}) {
+export function pbr(name: string, tile = 2, o: { color?: string; metal?: number; rough?: number; /** UV в метрах из координат самой модели — см. projectMeters */ proj?: boolean; /** 0..1: доля узора текстуры; меньше — пятна мягче, остаётся средний тон (см. softenMap) */ soft?: number;
+  /** слой износа (style/wear.ts): по умолчанию — по имени набора; false — без износа */ wear?: WearKind | false } = {}) {
   const key = `${name}:${tile}:${JSON.stringify(o)}`;
   if (pbrCache.has(key)) return pbrCache.get(key)!;
   const load = (s: string, srgb = false) => tiled(`${name}_${s}`, tile, srgb);
@@ -24,6 +26,7 @@ export function pbr(name: string, tile = 2, o: { color?: string; metal?: number;
     color: o.color ?? '#ffffff', metalness: o.metal ?? 0, roughness: o.rough ?? 1 });
   if (o.soft !== undefined) { m.normalScale.setScalar(0.4 + 0.6 * o.soft); softenMap(m, o.soft); }
   if (o.proj) projectMeters(m);
+  const w = o.wear === undefined ? WEAR_OF[name] : o.wear; if (w) wear(m, w);
   pbrCache.set(key, m); return m;
 }
 
