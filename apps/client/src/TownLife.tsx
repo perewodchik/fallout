@@ -23,6 +23,8 @@ const STYLE: Record<string, [wall: Mat, roof: string]> = {
 /** Дом нарисован здесь — старые стены-коробки и плоская крыша не нужны */
 export const houseOf = (h: { id: string }) => h.id in STYLE;
 const BUILT = HUTS.filter(houseOf);
+/** Медпункт и бар на Горе Мусора — кафель: его можно отмыть, доски нет */
+const TILED = new Set(['g_clinic', 'g_bar']);
 export const builtHut = (b: Box) => BUILT.some(h => b.kind === h.kind && b.h <= h.h && Math.abs(b.x - h.x) <= h.w / 2 + 0.4 && Math.abs(b.z - h.z) <= h.d / 2 + 0.4);
 /** Дома без хозяев: печь, полка и половик, чтобы внутри не было голо */
 const LIVED = new Set(['k_luka', 'k_mitrich', 'k_senka', 'k_south1', 'k_south3', 'h_house']);
@@ -221,7 +223,7 @@ function garlands(b: Build, list: Thing[]) {
 }
 const make = (town: string) => (b: Build) => {
   b.dusty = true;
-  for (const h of BUILT) if (h.town === town) { house(b, { id: h.id, name: '', x: h.x, z: h.z, w: h.w, d: h.d, door: h.door, h: h.h, roof: STYLE[h.id][1] }, STYLE[h.id][0]); if (LIVED.has(h.id)) room(b, h); }
+  for (const h of BUILT) if (h.town === town) { house(b, { id: h.id, name: '', x: h.x, z: h.z, w: h.w, d: h.d, door: h.door, h: h.h, roof: STYLE[h.id][1] }, STYLE[h.id][0], TILED.has(h.id) ? 'kafel' : undefined); if (LIVED.has(h.id)) room(b, h); }
   for (const [k, x, z, r = 0, v = 0] of THINGS[town]) DRAW[k](on(b, x, z, r), v, x, z);
   garlands(b, THINGS[town]);
 };

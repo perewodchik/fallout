@@ -89,15 +89,9 @@ float crack(vec2 p){ p += vec2(gn(p * 1.9), gn(p * 1.9 + 31.)) * .55; vec2 i = f
         // такыры: в ровных низинах стояла вода — теперь там глина коркой, пятнами с рваным краем
         float tak = smoothstep(.66, .8, gn(P * .019 + 17.) + (n2 - .5) * .32 + (n3 - .5) * .1) * smoothstep(.95, .99, vGN.y) * clamp(.45 + vCav * 2.5, 0., 1.) * (1. - steep);
         if (bed + tak > .001) { vec3 mudC = TG(uMud, 3.4).rgb * vec3(1.08, 1., .92);   // дно сухого русла: потрескавшаяся глина
-          col = mix(col, mudC * (.8 + .3 * n3), bed * .85); col = mix(col, mudC * mix(vec3(.9, .86, .8), vec3(1.), n2) * (.86 + .2 * n1), tak * .9); gMud = max(bed, tak); }
+          col = mix(col, mudC * (.8 + .3 * n3), bed * .85); col = mix(col, mudC * mix(vec3(.9, .86, .8), vec3(1.), n2) * (.86 + .2 * n1), tak * .7); gMud = max(bed, tak); }
         vec2 ruv = (P - uBox.xy) / uBox.zw; vec4 R = (ruv.x > 0. && ruv.y > 0. && ruv.x < 1. && ruv.y < 1.) ? texture2D(uRoad, ruv) : vec4(0.);
         col = mix(col, sandC * vec3(.78, .7, .6) * (.8 + .3 * n3), clamp(R.g * (.75 + .5 * n2), 0., .9));   // накатанная колея
-        // брусчатка: край неровный, камни местами выбиты до песка, в швах и поверх — нанесённый песок
-        float cd = 1e4; for (int i = 0; i < ${COBBLE.length}; i++) { vec4 S = uStreet[i]; vec2 ab = S.zw - S.xy; float t = clamp(dot(P - S.xy, ab) / max(dot(ab, ab), 1e-4), 0., 1.); cd = min(cd, length(P - S.xy - ab * t) - uStreetW[i] * .5); }
-        if (cd < 1.5) { float cm = smoothstep(.9, -.6, cd + (n3 - .5) * 1.4 + (nf - .5) * .5) * smoothstep(.2, .42, gn(P * .7 + 23.) + (n3 - .5) * .3);
-          vec3 cobC = TG(uCob, 1.9).rgb * vec3(.64, .58, .49) * (.8 + .35 * gn(P * .08 + 3.));   // камень серый, но в пыли: светлая брусчатка горела, как свежий тротуар
-          cobC = mix(mix(cobC, sandC * .8, .22), sandC * .82, smoothstep(.42, .75, gn(P * .21 + 29.) + (n2 - .5) * .3) * .75);
-          col = mix(col, cobC, cm); gCob = cm; }
         // асфальт: выветрен, в трещинах и заплатах, по краю — щебень, местами занесён песком
         float e = R.r + (n3 - .5) * .36 + (nf - .5) * .34 + (gn(P * 17.) - .5) * .2, as = smoothstep(.47, .53, e);
         float relay = max(smoothstep(.46, .54, gn(P * .013 + 40.)), smoothstep(.62, .66, gn(P * .16 + 20.)));   // перекладка кусками и заплаты — другим асфальтом
@@ -110,7 +104,13 @@ float crack(vec2 p){ p += vec2(gn(p * 1.9), gn(p * 1.9 + 31.)) * .55; vec2 i = f
         tar *= mix(.62, 1., smoothstep(.53, .62, e));                                               // сколотый край
         float drift = smoothstep(.66, .86, gn(P * vec2(.09, .13) + 11.) + (n2 - .5) * .35); tar = mix(tar, sandC * .9, drift * .78);
         col = mix(col, ground * .55 + vec3(.1, .09, .075), smoothstep(.12, .46, e) * (1. - as) * .7);   // щебень у края и в ямах
-        col = mix(col, tar, as); gRoad = as * (1. - drift * .8); gCob *= 1. - as; gMud *= 1. - as;
+        col = mix(col, tar, as); gRoad = as * (1. - drift * .8); gMud *= 1. - as;
+        // брусчатка поверх асфальта: площадь мостили по старой дороге, по рваному краю асфальт выходит из-под камня
+        float cd = 1e4; for (int i = 0; i < ${COBBLE.length}; i++) { vec4 S = uStreet[i]; vec2 ab = S.zw - S.xy; float t = clamp(dot(P - S.xy, ab) / max(dot(ab, ab), 1e-4), 0., 1.); cd = min(cd, length(P - S.xy - ab * t) - uStreetW[i] * .5); }
+        if (cd < 1.5) { float cm = smoothstep(.9, -.6, cd + (n3 - .5) * 1.4 + (nf - .5) * .5) * smoothstep(.2, .42, gn(P * .7 + 23.) + (n3 - .5) * .3);
+          vec3 cobC = TG(uCob, 1.9).rgb * vec3(.64, .58, .49) * (.8 + .35 * gn(P * .08 + 3.));   // камень серый, но в пыли: светлая брусчатка горела, как свежий тротуар
+          cobC = mix(mix(cobC, sandC * .8, .22), sandC * .82, smoothstep(.42, .75, gn(P * .21 + 29.) + (n2 - .5) * .3) * .75);
+          col = mix(col, cobC, cm); gCob = cm; gRoad *= 1. - cm; gMud *= 1. - cm; }
         diffuseColor.rgb *= col * (.86 + .28 * gn(P * .004));`)
       .replace('#include <normal_fragment_maps>', `
         vec3 mapN = texture2D(normalMap, vW.xz / 4.).xyz; if (gMud > .001) mapN = mix(mapN, TG(uMudN, 3.4).xyz, gMud); if (gCob > .001) mapN = mix(mapN, TG(uCobN, 1.9).xyz, gCob); if (gRoad > .001) mapN = mix(mapN, TG(uTarN, 5.).xyz, gRoad); mapN = mapN * 2. - 1.; mapN.xy *= normalScale * 1.15; normal = normalize(tbn * mapN);`)
