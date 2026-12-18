@@ -20,7 +20,7 @@ export function checkData(shared: any): Finding[] {
     for (const k of [0.5, 0.75, 1]) for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, px = x + Math.cos(a) * r * k, pz = z + Math.sin(a) * r * k; if (!blocked(px, pz)) return [px, pz]; }
     return null;
   };
-  /** Выход на простор: обход в ширину по сетке 0.5 м до 25 м от точки. Двери считаем открытыми. */
+  /** Выход на простор: обход в ширину по сетке 0.5 м до 25 м от точки или 400 м² площади. Двери считаем открытыми. */
   const escapes = (x: number, z: number) => {
     const S = 0.5, N = 50, seen = new Set<number>(), q: number[] = [0, 0]; seen.add(0);
     while (q.length) {
@@ -30,14 +30,16 @@ export function checkData(shared: any): Finding[] {
         const a = i + di, c = j + dj, k = a * 1000 + c; if (seen.has(k)) continue; seen.add(k);
         if (!blocked(x + a * S, z + c * S, R - 0.05)) q.push(a, c);
       }
-      if (seen.size > 40000) return true;
+      if (seen.size > 1600) return true;   // 400 м² — уже не карман, а целый уровень (убежище пролога замкнуто, в него приводит сюжет)
     }
     return false;
   };
   const check = (kind: string, id: string, name: string, x: number, z: number, r: number) => {
     const s = standAt(x, z, Math.max(r * 0.9, 0.6));
     if (!s) { out.push({ check: 'не подойти', x, z, y: 0, size: '', what: `${kind} «${name}» (${id}): в радиусе ${r.toFixed(1)} м негде встать`, score: 10 }); return; }
-    if (x < 1600 && !escapes(s[0], s[1])) out.push({ check: 'замуровано', x, z, y: 0, size: '', what: `${kind} «${name}» (${id}): до него не дойти, вокруг стены без проходов`, score: 8 });
+    // встать можно с любой стороны: за прилавком карман, а перед ним зал. Замуровано, только если ни с одной точки круга не выйти
+    const ring = [s]; for (const k of [0.5, 0.75, 1]) for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, px = x + Math.cos(a) * Math.max(r * 0.9, 0.6) * k, pz = z + Math.sin(a) * Math.max(r * 0.9, 0.6) * k; if (!blocked(px, pz)) ring.push([px, pz]); }
+    if (x < 1600 && !ring.some(([a, c]) => escapes(a, c))) out.push({ check: 'замуровано', x, z, y: 0, size: '', what: `${kind} «${name}» (${id}): до него не дойти, вокруг стены без проходов`, score: 8 });
   };
   for (const it of shared.INTERACT) check('точка E', it.id, it.name, it.x, it.z, it.r);
   for (const n of [...shared.NPCS, ...(shared.NPCS2 ?? [])]) {

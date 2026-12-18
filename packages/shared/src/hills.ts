@@ -49,7 +49,7 @@ export const HILLS_NPCS: Npc[] = [
   { id: 'h_marfa', name: 'Марфа', x: 462.8, z: 101.6, yaw: Math.PI * 0.8, stages: ST, look: L('f', 1, 'Hair_Long', '#8a8078', '#5a4a3a', '#a8432e', { mood: 'stern', build: 0.7 }) },
   { id: 'h_guard', name: 'Кузьмич', x: 501.4, z: 99.8, yaw: Math.PI / 2, stages: ST, look: L('m', 1, 'Hair_Buzzed', '#9a948a', '#4a4f3a', '#8a6a3a', { mood: 'stern', beard: true, build: 0.6 }) },
   { id: 'h_tosya', name: 'Лавочница Тося', x: 460, z: 85.7, yaw: 0, stages: ST, look: L('f', 2, 'Hair_Long', '#5a2a18', '#3f6a5a', '#e2d4b4', { mood: 'smile', build: 0.5 }) },
-  { id: 'h_ded', name: 'Дед Архип', x: 460.4, z: 107.3, yaw: Math.PI, idle: 'Sitting_Idle_Loop', stages: ST, look: L('m', 0, 'Hair_SimpleParted', '#e8e4dc', '#6a5a4a', '#4a3a2a', { mood: 'worried', beard: true, build: 0.3 }) },
+  { id: 'h_ded', name: 'Дед Архип', x: 460.5, z: 107.4, yaw: Math.PI, idle: 'sit', sit: 0.44, stages: ST, look: L('m', 0, 'Hair_SimpleParted', '#e8e4dc', '#6a5a4a', '#4a3a2a', { mood: 'worried', beard: true, build: 0.3 }) },
   { id: 'h_lyonka', name: 'Лёнька', x: 478.6, z: 104.2, yaw: Math.PI * 0.9, stages: ST, look: L('m', 2, 'Hair_Buzzed', '#3a2415', '#7a4a3a', '#d8c9a0', { mood: 'smile', height: 0.8, build: 0.15, dirt: 0.9 }) },
   { id: 'klod', name: 'Клод', ...{ x: KLOD_HOME.x, z: KLOD_HOME.z, yaw: KLOD_HOME.yaw }, stages: ST, gone: 'klodMet' },   // без look: рисует KlodHome
 ];

@@ -877,7 +877,7 @@ export const CHARACTER_HOMES: CharacterHome[] = [
       { model: 'poly:metal_office_desk', x: 771.6, z: 2.4, rot: -Math.PI / 2, owner: 'laptev' },
       { model: 'poly:vintage_radio_transceiver', x: 771.6, z: 2, y: 0.78, rot: -Math.PI / 2 },
       { model: 'poly:old_gas_mask', x: 769.5, z: 6.8, y: 1.4, rot: Math.PI / 2 },
-      { model: 'poly:old_military_crate', x: 777, z: 6.4, rot: 0.2 },
+      { model: 'poly:old_military_crate', x: 775.5, z: 7.2, rot: 0 },   // левее шкафчика: на прежнем месте ящик уходил в него
       { model: 'poly:desk_lamp_arm_01', x: 771.8, z: 2.8, y: 0.88, rot: 0.6 },
     ],
     containers: ['home_laptev_locker', 'home_laptev_desk', 'home_laptev_chest'],
@@ -1015,8 +1015,8 @@ export const CHARACTER_HOMES: CharacterHome[] = [
       { model: 'wardrobe_50s', x: 724.4, z: -42.4, rot: 0, owner: 'pyl', boxed: true },
       { model: 'poly:steel_frame_shelves_03', x: 731.4, z: -38.6, rot: -Math.PI / 2 },
       { model: 'poly:cardboard_box_01', x: 724.8, z: -38.4, rot: 0.4 },
-      { model: 'poly:wooden_military_crate', x: 729.4, z: -42.5, rot: 0.1 },
-      { model: 'poly:metal_tool_chest', x: 727.5, z: -42.5, rot: 0 },
+      { model: 'poly:wooden_military_crate', x: 729.4, z: -43.05, rot: 0 },   // к задней стене: подсобка 2 м, иначе ящик с сейфом перекрывали проход
+      { model: 'poly:metal_tool_chest', x: 727.5, z: -43.1, rot: 0 },
     ],
     containers: ['home_pyl_safe', 'home_pyl_crates'],
   },
@@ -1442,7 +1442,7 @@ export const OWNER_CONTAINERS: OwnerContainer[] = [
     name: 'Сейф в подсобке Пыля',
     kind: 'safe',
     x: 727.5,
-    z: -42.5,
+    z: -42.85,   // точка E чуть перед сейфом: сам он у стены
     ownerId: 'pyl',
     ownerName: 'Аристарх Пыль',
     town: 'izdelie',
@@ -1456,7 +1456,7 @@ export const OWNER_CONTAINERS: OwnerContainer[] = [
     name: 'Складские ящики и мешки Пыля',
     kind: 'crate',
     x: 729.4,
-    z: -42.5,
+    z: -42.85,
     ownerId: 'pyl',
     ownerName: 'Аристарх Пыль',
     town: 'izdelie',
@@ -2091,13 +2091,18 @@ export const HOME_PARTITION_BOXES = CHARACTER_HOMES.flatMap(h => h.partitions.ma
 
 /** Мебель домов, что стоит на полу: ширина вдоль своей оси X, глубина, высота (размеры как в HomesInteriors.tsx).
  *  Раньше её только рисовали — холодильник, шкаф, кровать и витрины проходили насквозь (npm run check:world). */
-const HOME_PROP_SIZE: Partial<Record<ProceduralPropKind, [number, number, number]>> = {
+const HOME_PROP_SIZE: Partial<Record<string, [number, number, number]>> = {
   retro_fridge: [0.78, 0.68, 1.6], cola_machine: [0.92, 0.72, 2.2], iron_bed: [1.06, 2.02, 0.75], wardrobe_50s: [1.18, 0.56, 2],
   wood_stove: [0.62, 0.62, 1], candles_altar: [1.2, 0.6, 0.7], car_throne: [1, 0.85, 1.4], scrap_showcase: [1.6, 0.55, 1.8],
   hubcap_trophies: [2, 0.38, 1.5], post_wall: [3.4, 0.22, 2.5],
+  // модели Poly Haven: размеры по рамке файла, без них сквозь стол, шкаф и генератор проходили насквозь
+  'poly:WoodenTable_03': [1.33, 0.57, 0.83], 'poly:metal_office_desk': [2, 0.95, 0.79], 'poly:drawer_cabinet': [1.14, 0.49, 1.88],
+  'poly:Shelf_01': [1, 0.4, 2.08], 'poly:steel_frame_shelves_03': [2.4, 0.72, 2.31], 'poly:metal_tool_chest': [0.69, 0.41, 0.65],
+  'poly:tool_cart': [1.28, 0.75, 0.96], 'poly:portable_generator': [0.81, 0.56, 0.58], 'poly:wooden_military_crate': [1.24, 0.52, 0.46],
+  'poly:old_military_crate': [1.81, 1, 0.3],
 };
 export const HOME_PROP_BOXES = CHARACTER_HOMES.flatMap(h => h.props.flatMap(p => {
-  const s = HOME_PROP_SIZE[p.model as ProceduralPropKind]; if (!s || p.boxed) return [];
+  const s = HOME_PROP_SIZE[p.model]; if (!s || p.boxed) return [];
   const k = p.scale ?? 1, c = Math.abs(Math.cos(p.rot ?? 0)), n = Math.abs(Math.sin(p.rot ?? 0)), w = s[0] * k, d = s[1] * k;
   return [{ x: p.x, z: p.z, w: w * c + d * n, d: w * n + d * c, h: (p.y ?? 0) + s[2] * k, kind: 'prop' as BoxKind }];
 }));

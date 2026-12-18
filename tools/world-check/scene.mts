@@ -52,7 +52,7 @@ export async function dumpScene(): Promise<SceneDump> {
     if (process.env.WC_MODELS !== '0') for (let i = 0; i < 60; i++) await R.default.act(async () => { await new Promise(res => setTimeout(res, 250)); });
     const roots = [root, rp.scene.instance];
     // модели расставлены лесенкой детализации (LodInstances), а ступени выбирает кадр по месту игрока: ставим все копии на ближнюю ступень
-    for (const top of roots) top.traverse((o: any) => { for (const l of o.userData?.lods ?? []) for (const im of l.meshes[0] ?? []) { l.m.forEach((mx: any, i: number) => im.setMatrixAt(i, mx)); im.count = l.m.length; im.visible = true; } });
+    for (const top of roots) top.traverse((o: any) => { for (const l of o.userData?.lods ?? []) for (const im of l.meshes[0] ?? []) { l.m.forEach((mx: any, i: number) => im.setMatrixAt(i, mx)); im.count = l.m.length; im.visible = true; hiddenByJsx.delete(im); } });
     for (const x of roots) x.updateMatrixWorld(true);
     const parts: Part[] = [], objs: any[] = [];
     const box = new THREE.Box3(), m = new THREE.Matrix4(), I = new THREE.Matrix4();
