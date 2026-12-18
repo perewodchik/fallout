@@ -223,7 +223,7 @@ function garlands(b: Build, list: Thing[]) {
 }
 const make = (town: string) => (b: Build) => {
   b.dusty = true;
-  for (const h of BUILT) if (h.town === town) { house(b, { id: h.id, name: '', x: h.x, z: h.z, w: h.w, d: h.d, door: h.door, h: h.h, roof: STYLE[h.id][1] }, STYLE[h.id][0], TILED.has(h.id) ? 'kafel' : undefined); if (LIVED.has(h.id)) room(b, h); }
+  for (const h of BUILT) if (h.town === town) { house(b, { id: h.id, name: '', x: h.x, z: h.z, w: h.w, d: h.d, door: h.door, h: h.h, roof: STYLE[h.id][1] }, STYLE[h.id][0], TILED.has(h.id) ? 'kafelGrime' : undefined); if (LIVED.has(h.id)) room(b, h); }
   for (const [k, x, z, r = 0, v = 0] of THINGS[town]) DRAW[k](on(b, x, z, r), v, x, z);
   garlands(b, THINGS[town]);
 };
