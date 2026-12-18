@@ -153,11 +153,12 @@ function Plug() {
   useFrame(() => { m.current.visible = !net.quest.flags.v189_plug; });
   return <mesh ref={m} position={[b.x, b.h / 2, b.z]} material={MP().concrete} raycast={noRay}><boxGeometry args={[b.w, b.h, b.d]} /></mesh>;
 }
-/** Свечение над реактором: «Техник» жив — пульсирует зелёным (модели светящегося гуля пока нет) */
+/** Светящиеся пояса на колонне реактора: «Техник» жив — пульсируют зелёным, мёртв — едва тлеют.
+ *  Колонна (case 'reactor') — радиус w/2 − 0.6 = 3.4 м, от 1.2 до 5.2 м: пояса чуть шире, иначе их не видно */
 function ReactorGlow() {
   const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#0a2a1c', emissive: '#2de09c', emissiveIntensity: 1.6 }), []);
   useFrame(({ clock }) => { const dead = !!net.quest.flags.v189_technik_dead; mat.emissiveIntensity = dead ? 0.25 : 1.4 + Math.sin(clock.elapsedTime * 2.1) * 0.5; });
-  return <mesh position={[1858, 4.6, 50]} material={mat} raycast={noRay}><cylinderGeometry args={[2.2, 2.6, 0.6, 24]} /></mesh>;
+  return <>{[2.3, 3.9].map(y => <mesh key={y} position={[1858, y, 50]} material={mat} raycast={noRay}><cylinderGeometry args={[3.44, 3.44, 0.28, 32, 1, true]} /></mesh>)}</>;
 }
 /** Невидимые коробки для лучей камеры и выстрелов */
 function Colliders189() {
