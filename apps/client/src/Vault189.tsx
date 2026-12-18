@@ -24,7 +24,7 @@ function canvas(w: number, h: number, draw: (g: CanvasRenderingContext2D) => voi
 /** Полы и потолки: [x0, x1, z0, z1, материал пола] (потолок — по ceil189) */
 type Rect = [number, number, number, number, Mat];
 const room = (r: Room189, m: Mat): Rect => [r.x0, r.x1, r.side === 'n' ? r.z : r.cz + 2, r.side === 'n' ? r.cz - 2 : r.z, m];
-const floorOf = (id: string): Mat => id === 'shop' || id === 'vault' ? 'floorTech' : id === 'kitchen' ? 'checker' : id === 'races' ? 'concrete' : id.startsWith('p') ? 'wine' : 'wood';
+const floorOf = (id: string): Mat => id === 'shop' || id === 'vault' ? 'floorTech' : id === 'kitchen' ? 'kafel' : id === 'races' ? 'concrete' : id.startsWith('p') ? 'wine' : 'wood';
 const RECTS: Rect[] = [
   // ярус 1
   [1762, 1770, -52, -44, 'wood'], [1770, 1782, -52, -44, 'tile'], [1782, 1808, -58, -38, 'wine'], [1784.4, 1789.6, -62, -58, 'concrete'], [1808, 1824, -56, -40, 'wood'],

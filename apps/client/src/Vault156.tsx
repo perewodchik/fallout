@@ -24,7 +24,7 @@ function canvas(w: number, h: number, draw: (g: CanvasRenderingContext2D) => voi
 /** Полы и потолки: [x0, x1, z0, z1, материал пола] (потолок — по ceil156) */
 type Rect = [number, number, number, number, Mat];
 const room = (r: Room156, m: Mat): Rect => [r.x0, r.x1, r.side === 'n' ? r.z : 2, r.side === 'n' ? -2 : r.z, m];
-const floorOf = (id: string): Mat => id === 'reactor' || id === 'water' || id === 'shop' || id === 'store' || id === 'tunnel' ? 'floorTech' : id === 'garden' ? 'concrete' : id === 'club' || id === 'suite' || /^[abv]\d$/.test(id) ? 'wood' : 'tile';
+const floorOf = (id: string): Mat => id === 'reactor' || id === 'water' || id === 'shop' || id === 'store' || id === 'tunnel' ? 'floorTech' : id === 'garden' ? 'concrete' : id === 'med' || id === 'salon' ? 'kafel' : id === 'class' ? 'lino' : id === 'club' || id === 'suite' || /^[abv]\d$/.test(id) ? 'wood' : 'tile';
 const RECTS: Rect[] = [
   [1510, 1541, -1.6, 1.6, 'concrete'], [1541, 1552, -5, 5, 'wood'], [1552, 1564, -5, 5, 'wood'], [1552, 1564, 5, 11, 'floorTech'],
   [1564, 1592, -12, 12, 'tile'], [1575, 1581, 12, 16, 'floorTech'], [1592, 1604, -6, 6, 'floorTech'], [1604, 1615, -3, 3, 'grate'],

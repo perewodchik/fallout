@@ -99,7 +99,7 @@ const WALL: Record<string, Mat> = { sheriff: 'wood', flop: 'shutter', fisher: 'w
 /** Стены каюты: обшивка, рёбра, окна с рамами, дверная коробка; пол и лампа */
 function room(b: Build, r: RustRoom) {
   const m = WALL[r.id], x0 = r.x - r.w / 2, x1 = r.x + r.w / 2, z0 = r.z - r.d / 2, z1 = r.z + r.d / 2, [dx, dz] = rustDoorAt(r), t = 0.16;
-  b.box(r.id === 'store' ? 'floorTech' : 'wood', r.x, 0.015, r.z, r.w - 0.1, 0.03, r.d - 0.1);
+  b.box(r.id === 'store' ? 'floorTech' : r.id === 'mayor' ? 'lino' : 'wood', r.x, 0.015, r.z, r.w - 0.1, 0.03, r.d - 0.1);
   const put = (X: boolean, f: number, a0: number, a1: number, win: number[]) => {   // сторона с окнами: win — середины
     const B = (mm: Mat, a: number, y: number, l: number, h: number, th = t) => b.box(mm, X ? a : f, y, X ? f : a, X ? l : th, h, X ? th : l); let from = a0;
     for (const w of [...win, NaN]) { const c = Number.isNaN(w) ? a1 : w - 0.5; if (c - from > 0.02) B(m, (from + c) / 2, r.h / 2, c - from, r.h); if (!Number.isNaN(w)) { B(m, w, 0.55, 1, 1.1); B(m, w, (r.h + 1.95) / 2, 1, r.h - 1.95); B('glass', w, 1.52, 1, 0.86, 0.02); B('dark', w, 1.09, 1.16, 0.07, 0.3); B('dark', w, 1.97, 1.16, 0.07, 0.24); B('dark', w, 1.52, 0.05, 0.86, 0.06); from = w + 0.5; } }

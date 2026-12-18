@@ -46,6 +46,9 @@ const MAT = {
   /** оцинковка: свежий лист среди ржавых — стены из хлама собраны из чего попало */
   zinc: () => pbr('galvanized_sheet', 2, { metal: 0.7, proj: true }),
   plate: () => pbr('metal_plate', 2, { metal: 0.5, proj: true }),
+  /** кафель на полу баров и медпункта: старая плитка из разобранных домов, в сколах и грязных швах */
+  kafel: () => pbr('tile_ceramic', 1.8, { proj: true }),
+  silicate: () => pbr('silicate_brick', 1.2, { proj: true }),
   concrete: () => pbr('cracked_concrete_wall', 2, { proj: true }),
   shutter: (color: string) => pbr('painted_metal_shutter', 2.5, { color, proj: true }),
 };
@@ -257,6 +260,9 @@ function Envelope({ b }: { b: Box }) {
 // ——— постройки и мелочь по видам коробок ———
 const CONTAINER_PAINT = ['#4f6a3a', '#a8432e', '#3f6a8a', '#c9a227', '#6a6a6a'];
 const TRAILER = () => pbr('paint_chipped_metal', 2.5, { color: '#cfcabd', metal: 0.4, proj: true });
+/** Колхозный коровник сложен из белого силикатного кирпича, а не из досок, как избы */
+const BRICK_HUTS = HUTS.filter(h => h.id === 's_barn');
+const inBrickHut = (b: Box) => BRICK_HUTS.some(h => Math.abs(b.x - h.x) <= h.w / 2 + 0.4 && Math.abs(b.z - h.z) <= h.d / 2 + 0.4);
 function PBox({ b, i }: { b: Box; i: number }) {
   const geo = useMemo(() => meterBox(b.w, b.h, b.d), [b]);
   const at: [number, number, number] = [b.x, 0, b.z];
@@ -265,7 +271,7 @@ function PBox({ b, i }: { b: Box; i: number }) {
     case 'wagon': return <WagonGate b={b} />;
     case 'pile': return <Pile b={b} />;
     case 'hull': return b.w > 20 ? <Envelope b={b} /> : <mesh position={[b.x, b.h / 2, b.z]} geometry={geo} material={MAT.plate()} castShadow receiveShadow />;
-    case 'hut': return <mesh position={[b.x, b.h / 2, b.z]} geometry={geo} material={MAT.planks()} castShadow receiveShadow />;
+    case 'hut': return <mesh position={[b.x, b.h / 2, b.z]} geometry={geo} material={inBrickHut(b) ? MAT.silicate() : MAT.planks()} castShadow receiveShadow />;
     case 'scrap': return <group position={at}>
       <mesh position-y={b.h / 2} geometry={geo} material={i % 4 === 2 ? MAT.rust() : i % 5 === 0 ? MAT.zinc() : MAT.iron()} castShadow receiveShadow />
       {b.w > b.d ? [-1, 1].map(s => <mesh key={s} position={[s * (b.w / 2 - 0.16), b.h / 2 + 0.15, 0]} material={MAT.rust()}><boxGeometry args={[0.14, b.h + 0.3, b.d + 0.16]} /></mesh>)
@@ -347,6 +353,7 @@ function Tower({ b }: { b: Box }) {
 }
 
 // ——— крыши и полы построек: крыша на две трети, как у домов пригорода (камера видит, что внутри) ———
+const KAFEL = new Set(['g_bar', 'iz_bar', 'g_clinic']);
 function Roofs() {
   return <>{HUTS.filter(h => h.town !== 'arsenal' && h.town !== 'elevator' && h.kind !== 'prop' && !houseOf(h)).map(h => {
     const scrap = h.kind === 'scrap', hull = h.kind === 'hull';
@@ -354,7 +361,7 @@ function Roofs() {
     const rw = along ? h.w + 0.6 : (h.w + 0.6) * (1 - cut), rd = along ? (h.d + 0.6) * (1 - cut) : h.d + 0.6;
     return (
       <group key={h.id}>
-        <mesh rotation-x={-Math.PI / 2} position={[h.x, 0.03, h.z]} receiveShadow material={scrap || hull ? MAT.plate() : MAT.planks()}><planeGeometry args={[h.w, h.d]} /></mesh>
+        <mesh rotation-x={-Math.PI / 2} position={[h.x, 0.03, h.z]} receiveShadow material={KAFEL.has(h.id) ? MAT.kafel() : scrap || hull ? MAT.plate() : MAT.planks()}><planeGeometry args={[h.w, h.d]} /></mesh>
         {h.id !== 'iz_bar' && <mesh position={[h.x + (along ? 0 : off * h.w), h.h + 0.08, h.z + (along ? off * h.d : 0)]} rotation={along ? [off > 0 ? 0.08 : -0.08, 0, 0] : [0, 0, off > 0 ? -0.08 : 0.08]}
           material={hull ? MAT.plate() : MAT.ironRoof()} castShadow><boxGeometry args={[rw, 0.1, rd]} /></mesh>}
         {h.kind === 'hut' && <mesh position={[h.x, h.h + 0.02, h.z]} material={MAT.darkPlanks()}><boxGeometry args={[h.w + 0.1, 0.12, h.d + 0.1]} /></mesh>}

@@ -40,6 +40,8 @@ const M = {
   rust: () => pbr('rusty_metal_02', 2, { proj: true, metal: 0.6 }),
   plate: () => pbr('metal_plate', 2, { proj: true, metal: 0.5 }),
   shutter: (color: string) => pbr('painted_metal_shutter', 2.5, { proj: true, color }),
+  /** белый силикатный кирпич: часть развалин — бывшие гаражи и подсобки, а не панельный бетон */
+  silicate: () => pbr('silicate_brick', 1.2, { proj: true }),
 };
 const HOUSE_PAINT = ['#d9c9a4', '#b8c9b0', '#d6b3a0', '#a9bccb', '#d8d0b8', '#c9b28a', '#c4a9b8'];
 const dark = new THREE.MeshBasicMaterial({ color: '#0b0907' });
@@ -154,6 +156,8 @@ function SurfaceBoxes() {
 const inSaloon = (b: Box) => b.x >= SALOON.x0 - 0.5 && b.x <= SALOON.x1 + 0.5 && b.z >= SALOON.z0 - 0.5 && b.z <= SALOON.z1 + 0.5;
 function houseOf(b: Box) { return HOUSES.findIndex(h => Math.abs(b.x - h.x) <= halfX(h) + 0.5 && Math.abs(b.z - h.z) <= halfZ(h) + 0.5); }
 
+/** Развалины кучками: стены одной постройки стоят рядом, поэтому решает клетка 12 м, а не каждая коробка — иначе бетон и кирпич чередовались бы через стену */
+const brickRuin = (b: Box) => { const s = Math.sin(Math.floor(b.x / 12) * 127.1 + Math.floor(b.z / 12) * 311.7) * 43758.5; return s - Math.floor(s) < 0.4; };
 function SBox({ b }: { b: Box }) {
   const geo = useMemo(() => meterBox(b.w, b.h - (b.y ?? 0), b.d), [b]);
   if (b.kind === 'rock') return isGateRock(b) ? null : <RockProp b={b} />;
@@ -163,7 +167,7 @@ function SBox({ b }: { b: Box }) {
   if (b.kind === 'board') return <Board b={b} />;
   if (b.kind === 'barrel' || (b.kind === 'crate' && Math.abs(b.d - 0.8) < 0.01)) return null;   // бочки и бетонные блоки — модели в Props
   let mat: THREE.Material = M.concrete();
-  if (b.kind === 'ruin') { const h = houseOf(b); mat = inSaloon(b) ? M.planks() : h >= 0 ? M.shutter(HOUSE_PAINT[h % HOUSE_PAINT.length]) : M.concrete(); }
+  if (b.kind === 'ruin') { const h = houseOf(b); mat = inSaloon(b) ? M.planks() : h >= 0 ? M.shutter(HOUSE_PAINT[h % HOUSE_PAINT.length]) : brickRuin(b) ? M.silicate() : M.concrete(); }
   else if (b.kind === 'desk' || b.kind === 'bench' || b.kind === 'fence' || b.kind === 'crate') mat = M.planks();
   else if (b.kind === 'locker') mat = M.rust();
   else if (b.kind === 'pillar') mat = M.concrete();
