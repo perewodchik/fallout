@@ -10,6 +10,9 @@
 //   { "walk": [x, z], "ms": 30000 }      — дойти ногами (застревания попадут в отчёт)
 //   { "hold": "KeyW", "ms": 1500 }       — держать клавишу
 //   { "probe": [x, z, tx, tz], "name": "…" } — идти напролом к (tx, tz): прошёл ли сквозь первую нарисованную стенку
+//   { "person": "id жителя", "d": 2, "h": 1.3 } — крупно житель: спереди, сзади и сбоку свободной камерой на высоте груди
+//                                              (лицо — по yaw из NPCS: смотрит в (sin yaw, cos yaw)); игрок отходит в сторону
+import { NPCS } from '@db/shared';
 import { exec, state, fps, errors, errorsSince, walk, probe } from './debug';
 
 const w = window as any;
@@ -72,6 +75,18 @@ async function runSteps(run: string, scen: string, steps: any[]) {
         const [x, z, tx, tz] = s.probe, r = await probe(x, z, tx, tz);
         await post({ run, scen, log: `сквозь ${s.name ?? ''} (${x}, ${z}) → (${tx}, ${tz}): ${r}` });
         await shot(run, scen, s.name ?? `стенка-${x}-${z}`, s.w);
+      } else if (s.person) {
+        const n = NPCS.find(q => q.id === s.person);
+        if (!n) { await post({ run, scen, log: `житель ${s.person} не найден в NPCS` }); continue; }
+        const d = s.d ?? 2, h = s.h ?? 1.3, fx = Math.sin(n.yaw), fz = Math.cos(n.yaw);
+        exec(`tp ${n.x - fz * 6} ${n.z + fx * 6}`);   // в шести метрах сбоку — не в кадре
+        await sleep(1500); await settle(6000);
+        const y = w.__net.me?.y ?? 0, at = `${n.x} ${y + h - 0.05} ${n.z}`;
+        await post({ run, scen, log: `житель ${n.id} «${n.name}» в ${n.x}, ${n.z}, yaw ${n.yaw.toFixed(2)}${n.sit ? `, сидит ${n.sit} м` : ''}` });
+        for (const [k, a, b] of [['спереди', fx, fz], ['сзади', -fx, -fz], ['сбоку', fx * 0.6 - fz * 0.8, fz * 0.6 + fx * 0.8]] as const) {
+          exec(`cam ${n.x + a * d} ${y + h} ${n.z + b * d} ${at}`); await sleep(1200); await shot(run, scen, `${s.name ?? n.id}-${k}`, s.w);
+        }
+        exec('cam off');
       } else if (s.hold) { w.__keys.press(s.hold); await sleep(s.ms ?? 1000); w.__keys.release(s.hold); }
     } catch (e: any) { await post({ run, scen, log: `шаг ${JSON.stringify(s)} упал: ${e?.message ?? e}` }); }
   }
