@@ -21,6 +21,7 @@ import { useCharacter } from './char/useCharacter';
 import { textTexture } from './Level';
 import { Html } from '@react-three/drei';
 import { Places, isPlaceBox } from './Places';
+import { Litter } from './Litter';
 import { Campfires } from './Campfire';
 import { chairsFrom } from './Chairs';
 import { Hills } from './Hills';
@@ -656,6 +657,7 @@ export function Surface() {
       <Bridge /><Rustford />
       <CaveMouth />
       <Props />
+      <Litter />
       <RadSpots />
       <OldWorldRoutine />
       <Campfires />

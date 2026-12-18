@@ -18,3 +18,17 @@ export function setFarGlow(night: number) {
   for (const g of GLOWS) g.m.opacity = g.base * level;
 }
 export const farGlowLevel = () => level;
+
+/** Мелкий мусор (Litter.tsx): то, у чего своей текстуры нет. Цвет каждой штуки — в цвете вершин (газета желтее, бутылка зелёная или бурая),
+ *  материалов два — матовый (бумага, резина, кирпич) и блестящий (жесть, стекло): так на квадрат земли меньше вызовов отрисовки */
+export const LITTER = {
+  matte: new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: 0.94, side: THREE.DoubleSide }),
+  shiny: new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: 0.4, metalness: 0.35 }),
+};
+export const LITTER_COL = {
+  paper: ['#cfc6a8', '#b9ae8c', '#d8d2c0', '#a89c7a', '#c4b48e'],
+  glass: ['#2f4a26', '#3d5a2c', '#4a2c14', '#5a3a1a', '#6a7060'],
+  rubber: ['#1c1b19', '#232120', '#2a2724'],
+  tin: ['#7a3a22', '#8a7a62', '#5a5f58', '#7a2a20', '#4a5a3a', '#9a8a6a'],
+  brick: ['#7a3826', '#8a4630', '#6a3020', '#94553a', '#5e2a1c'],
+};
