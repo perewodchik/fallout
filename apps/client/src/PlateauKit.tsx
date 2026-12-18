@@ -15,8 +15,8 @@ export const neon = (c: string, k = 2.4) => std({ color: c, emissive: c, emissiv
 const fade = (c: string) => '#' + new THREE.Color(c).lerp(new THREE.Color(PAL.cream), 0.55).getHexString();
 export function makeMats() {
   return {
-    concrete: pbr('cracked_concrete_wall', 3, { color: '#dcd3bc' }), cream: std({ color: '#e8dfc8', roughness: 0.72 }), white: std({ color: '#f1eee4', roughness: 0.55 }),
-    paving: pbr('cracked_concrete_wall', 4, { color: '#b8b09c' }), road: pbr('road_damaged', 8, { color: '#a49c8c' }), sand: pbr('sand_01', 7, { color: '#c9b48e' }),
+    concrete: pbr('cracked_concrete_wall', 3, { color: '#dcd3bc', soft: 0.4 }), cream: std({ color: '#e8dfc8', roughness: 0.72 }), white: std({ color: '#f1eee4', roughness: 0.55 }),
+    paving: pbr('cracked_concrete_wall', 4, { color: '#b8b09c', soft: 0.6 }), road: pbr('road_damaged', 8, { color: '#a49c8c' }), sand: pbr('sand_01', 7, { color: '#c9b48e' }),
     dirt: pbr('dry_ground_rocks', 6, { color: '#a08a6c' }), rock: pbr('dry_ground_rocks', 10, { color: '#9a7f62' }),
     steel: std({ color: '#a7b0bb', metalness: 0.75, roughness: 0.32 }) /* нержавейка города гладкая: рифлёный лист был на столбах, рельсах и турникетах */, dark: std({ color: '#1d2430', metalness: 0.7, roughness: 0.45 }), black: std({ color: '#0b0c0e', roughness: 0.9 }),
     gold: std({ color: '#e0b040', metalness: 0.82, roughness: 0.28, emissive: '#5a3a06', emissiveIntensity: 0.3 }),
@@ -26,9 +26,10 @@ export function makeMats() {
     mint: std({ color: '#9ad4bd', roughness: 0.6 }), pink: std({ color: '#e08aa4', roughness: 0.6 }), sky: std({ color: '#86b8d8', roughness: 0.6 }), mustard: std({ color: '#d9a62c', roughness: 0.6 }),
     rust: pbr('rusty_metal_02', 2, { color: '#b08070', metal: 0.5 }), iron: pbr('rusty_corrugated_iron', 2, { color: '#a89584', metal: 0.4 }), planks: pbr('weathered_planks', 1.6),
     shutter: pbr('painted_metal_shutter', 2, { color: '#9fb0b8', metal: 0.4 }), canvasR: std({ color: '#a8463a', roughness: 0.95, side: THREE.DoubleSide }), canvasG: std({ color: '#5d7a48', roughness: 0.95, side: THREE.DoubleSide }),
-    // штукатурка домов Сто первого: выгоревшая эмаль поверх бетона (палитра, разбавленная кремом)
-    stucCream: pbr('cracked_concrete_wall', 3, { color: PAL.cream }), stucSand: pbr('cracked_concrete_wall', 3, { color: PAL.sand }),
-    stucTeal: pbr('cracked_concrete_wall', 3, { color: fade(PAL.teal) }), stucCoral: pbr('cracked_concrete_wall', 3, { color: fade(PAL.coral) }), stucMustard: pbr('cracked_concrete_wall', 3, { color: fade(PAL.mustard) }),
+    // штукатурка домов Сто первого: выгоревшая эмаль поверх бетона (палитра, разбавленная кремом); узор трещин смягчён (soft),
+    // иначе город завтрашнего дня на кадрах стенда читался скалой из песчаника
+    stucCream: pbr('cracked_concrete_wall', 3, { color: PAL.cream, soft: 0.4 }), stucSand: pbr('cracked_concrete_wall', 3, { color: PAL.sand, soft: 0.4 }),
+    stucTeal: pbr('cracked_concrete_wall', 3, { color: fade(PAL.teal), soft: 0.4 }), stucCoral: pbr('cracked_concrete_wall', 3, { color: fade(PAL.coral), soft: 0.4 }), stucMustard: pbr('cracked_concrete_wall', 3, { color: fade(PAL.mustard), soft: 0.4 }),
     cyan: neon('#38e8ff'), pinkN: neon('#ff4fa8'), goldN: neon('#ffc23d'), redN: neon('#ff3b30', 2.8), greenN: neon('#3dff8a'), lampN: neon('#fff1cf', 2), pit: std({ color: '#3a2e24', roughness: 1 }),
   };
 }
