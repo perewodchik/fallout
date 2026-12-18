@@ -18,7 +18,7 @@ const flag = (k: string) => !!net.quest.flags[k];
 // ——— дома ———
 export const ROOF: Record<string, Mat> = { '#a8442e': 'roofR', '#2f6a74': 'roofB', '#c98a2a': 'orange', '#e8e4d8': 'lime', '#8a8a86': 'rib' };
 /** Дом с настоящими окнами и двускатной крышей; wall — краска стен. Так же построена студия «Волны» */
-export function house(b: Build, h: House163, wall?: Mat) {
+export function house(b: Build, h: House163, wall?: Mat, floor: Mat = 'wood') {
   const x0 = h.x - h.w / 2, x1 = h.x + h.w / 2, z0 = h.z - h.d / 2, z1 = h.z + h.d / 2, t = 0.3, W: Mat = wall ?? (h.id === 'club' || h.id === 'canteen' ? 'lime' : h.id === 'med' || h.id === 'iso' ? 'white' : 'mint');
   const side = (s: 'n' | 's' | 'e' | 'w') => {
     const X = s === 'n' || s === 's', a0 = X ? x0 : z0, a1 = X ? x1 : z1, fix = s === 'n' ? z0 : s === 's' ? z1 : s === 'w' ? x0 : x1, out = s === 'n' || s === 'w' ? -1 : 1, mid = (a0 + a1) / 2;
@@ -36,7 +36,7 @@ export function house(b: Build, h: House163, wall?: Mat) {
     }
   };
   (['n', 's', 'e', 'w'] as const).forEach(side);
-  b.box('wood', h.x, 0.01, h.z, h.w, 0.03, h.d); b.box('lime', h.x, h.h + 0.05, h.z, h.w + 0.3, 0.1, h.d + 0.3);
+  b.box(floor, h.x, 0.01, h.z, h.w, 0.03, h.d); b.box('lime', h.x, h.h + 0.05, h.z, h.w + 0.3, 0.1, h.d + 0.3);
   // двускатная крыша: конёк вдоль длинной стороны, фронтоны дощатые
   const along = h.w >= h.d, L = (along ? h.w : h.d) + 1.1, S = (along ? h.d : h.w) / 2 + 0.6, up = S * 0.5, k = Math.atan2(up, S), len = Math.hypot(S, up), m = ROOF[h.roof] ?? 'roofR';
   for (const s of [-1, 1]) if (along) b.box(m, h.x, h.h + 0.1 + up / 2, h.z + s * S / 2, L, 0.12, len, [s * k, 0, 0], 1.2); else b.box(m, h.x + s * S / 2, h.h + 0.1 + up / 2, h.z, L, 0.12, len, [s * k, H, 0], 1.2);   // повёрнут, а не уложен поперёк: волны профлиста и шифера идут вниз по скату

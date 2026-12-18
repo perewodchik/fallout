@@ -353,7 +353,7 @@ function Tower({ b }: { b: Box }) {
 }
 
 // ——— крыши и полы построек: крыша на две трети, как у домов пригорода (камера видит, что внутри) ———
-const KAFEL = new Set(['g_bar', 'iz_bar', 'g_clinic']);
+const KAFEL = new Set(['iz_bar']);   // медпункт и бар Горы Мусора строит TownLife — кафель им кладёт он
 function Roofs() {
   return <>{HUTS.filter(h => h.town !== 'arsenal' && h.town !== 'elevator' && h.kind !== 'prop' && !houseOf(h)).map(h => {
     const scrap = h.kind === 'scrap', hull = h.kind === 'hull';
