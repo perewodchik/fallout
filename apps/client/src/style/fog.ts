@@ -63,8 +63,8 @@ THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
 		float fogAvg = abs( dh ) < 1e-3 ? exp( - hc ) : ( exp( - hc ) - exp( - hp ) ) / dh;
 		fogFactor = 1.0 - ( 1.0 - fogFactor ) * exp( - fogH.y * fogAvg * fogLen );
 	}
-	// зарево со стороны солнца — как у купола неба у горизонта (Sky.tsx: pow(s, 6) * 0.2)
-	vec3 fogCol = fogColor + fogGlow * ( pow( max( dot( fogDir, fogSun ), 0.0 ), 6.0 ) * 0.20 );
+	// зарево со стороны солнца — как у купола неба у горизонта (Sky.tsx: pow(s, 6) * 0.2, здесь чуть ярче — дымка гуще неба)
+	vec3 fogCol = fogColor + fogGlow * ( pow( max( dot( fogDir, fogSun ), 0.0 ), 6.0 ) * 0.32 );
 	vec3 fogTone = fogCol;
 	#ifdef TONE_MAPPING
 		fogTone = linearToOutputTexel( vec4( toneMapping( sRGBTransferEOTF( vec4( fogCol, 1.0 ) ).rgb ), 1.0 ) ).rgb;

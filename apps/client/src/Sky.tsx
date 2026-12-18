@@ -52,7 +52,7 @@ function hazeTick(dt: number) {
   const y = net.me.y; hazeBase = Number.isFinite(hazeBase) && Math.abs(y - hazeBase) < 40 ? hazeBase + (y - hazeBase) * (1 - Math.exp(-dt * 0.8)) : y;
   const morning = Math.exp(-(((h - 6.8) / 1.4) ** 2)), evening = Math.exp(-(((h - 19.6) / 1.2) ** 2));
   FOG_H.x = hazeBase - 1; FOG_H.z = 14;
-  FOG_H.y = levelAt(net.me.x) === 9 ? 0.0006 : (0.0013 + 0.0016 * morning + 0.0008 * evening) * (1 - 0.35 * S.night) + 0.03 * S.storm;
+  FOG_H.y = levelAt(net.me.x) === 9 ? 0.0006 : (0.0022 + 0.0018 * morning + 0.001 * evening) * (1 - 0.35 * S.night) + 0.03 * S.storm;
 }
 
 const domeMat = () => new THREE.ShaderMaterial({
