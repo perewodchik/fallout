@@ -48,3 +48,5 @@ if (typeof globalThis.ProgressEvent === 'undefined') globalThis.ProgressEvent = 
 // Загрузка моделей в проверке не нужна: тихо глотаем отказы.
 process.on('unhandledRejection', () => {});
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+globalThis.__WC_WHERE = process.env.WC_WHERE !== '0';   // сборщик Build помнит строку каждого куска (Vault.tsx, whereOf)
+Error.stackTraceLimit = 20;

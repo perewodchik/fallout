@@ -32,7 +32,7 @@ const slab = (p: Part) => huge(p) && dims(p)[1] < 1.5;
 export function analyze(parts: Part[], slices: Slice[], boxes: Box[], terrainAt: (x: number, z: number) => number, reach: (x: number, z: number, r?: number) => boolean, zoneOf: (x: number) => number): Finding[] {
   const seenIn = (p: Part, x: number) => (p.zones >> zoneOf(x)) & 1;
   const out: Finding[] = [];
-  const P = parts.filter(p => !huge(p) || slab(p));
+  const P = parts.filter(p => p.of === undefined && (!huge(p) || slab(p)));
   const ground = (x0: number, z0: number, x1: number, z1: number) =>
     Math.max(terrainAt((x0 + x1) / 2, (z0 + z1) / 2), terrainAt(x0, z0), terrainAt(x1, z0), terrainAt(x0, z1), terrainAt(x1, z1));
   const groundMin = (x0: number, z0: number, x1: number, z1: number) =>
@@ -80,6 +80,7 @@ export function analyze(parts: Part[], slices: Slice[], boxes: Box[], terrainAt:
     const dx = Math.max(0, Math.abs(x - b.x) - b.w / 2), dz = Math.max(0, Math.abs(z - b.z) - b.d / 2);
     return dx * dx + dz * dz <= 0.09;
   });
+  // у слитой сетки Build дыры копим по кускам (of): иначе дыры всей локации сходятся в одну точку посередине
   const holes = new Map<number, { len: number; pts: [number, number, number][] }>();
   for (const [x0, z0, x1, z1, idx, y] of slices) {
     const p = parts[idx]; if (p.geo === 'CapsuleGeometry') continue; // люди и существа ходят сами

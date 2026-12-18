@@ -3,7 +3,7 @@
 import './env.mjs';
 import { createServer } from 'vite';
 
-export interface Part { kind: 'mesh'; /** какой компонент нарисовал: файл:строка */ src: string; /** в каких зонах видна (бит на зону, см. zoneOf) */ zones: number; min: [number, number, number]; max: [number, number, number]; color: string; geo: string; path: string; /** висит намеренно (userData.hangs) */ hangs?: boolean; /** текстура pbr() на сетке с UV 0..1: во сколько раз узор крупнее задуманного (см. projectMeters) */ stretch?: number }
+export interface Part { kind: 'mesh'; /** какой компонент нарисовал: файл:строка */ src: string; /** в каких зонах видна (бит на зону, см. zoneOf) */ zones: number; min: [number, number, number]; max: [number, number, number]; color: string; geo: string; path: string; /** висит намеренно (userData.hangs) */ hangs?: boolean; /** текстура pbr() на сетке с UV 0..1: во сколько раз узор крупнее задуманного (см. projectMeters) */ stretch?: number; /** кусок слитой сетки Build: только подпись для «насквозь», сама деталь — of */ of?: number }
 /** Срез стены на высоте пояса: отрезок [x0, z0, x1, z1], номер детали и высота среза. */
 export type Slice = [number, number, number, number, number, number];
 export interface SceneDump { parts: Part[]; slices: Slice[]; shared: any; zoneOf: (x: number) => number; /** земля с обрывами и склонами за краем сетки */ groundAt: (x: number, z: number) => number }
@@ -83,19 +83,22 @@ export async function dumpScene(): Promise<SceneDump> {
       // без projectMeters узор растягивается во столько раз, сколько метров в грани (#068)
       const raw = /^(Box|Cylinder|Cone|Plane|Sphere|Circle|Torus)Geometry$/.test(g.type) && mat.map && mat.map.repeat.x < 0.99 && !String(mat.customProgramCacheKey?.() ?? '').includes(':meters') && uvMax(g) < 1.01;
       const span = (b: any) => { const d = [b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z]; return g.type === 'Box' + 'Geometry' || g.type === 'PlaneGeometry' ? Math.max(...d) : Math.max(...d) * (g.type === 'TorusGeometry' ? 3.2 : 1.6); };
-      const add = (mw: any) => {
+      const add = (mw: any, cut = true) => {
         box.copy(g.boundingBox).applyMatrix4(mw);
         if (!isFinite(box.min.x)) return;
         objs.push(o); parts.push({ kind: 'mesh', zones: 0, src: srcOf(o), min: [box.min.x, box.min.y, box.min.z], max: [box.max.x, box.max.y, box.max.z], color, geo: g.type, path: pathOf(o), ...(hangs(o) ? { hangs: true } : {}), ...(raw ? { stretch: span(box) } : {}) });
-        if (box.max.y - box.min.y > 0.8 && !passable(o) && !/(^|\/)land$/.test(pathOf(o))) slice(g, mw, parts.length - 1); // земля — не стена
+        if (cut && box.max.y - box.min.y > 0.8 && !passable(o) && !/(^|\/)land$/.test(pathOf(o))) slice(g, mw, parts.length - 1); // земля — не стена
       };
       if (o.isInstancedMesh) { for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); if (m.equals(I)) continue; add(m.premultiply(o.matrixWorld)); } }   // единичная матрица — копию ещё не расставили (ставят в useFrame), в игре её нет
       else if (o.userData?.pieces) {
         // слитый меш сборщика (PlateauKit): каждый кусок — своя деталь, стенки режем по кускам
-        const pc = o.userData.pieces as Float32Array, st = o.userData.starts as Int32Array, bx = o.userData.boxy as Uint8Array | undefined, first = parts.length, kind = `Kit:${mat.name || color}`;
+        const pc = o.userData.pieces as Float32Array, st = o.userData.starts as Int32Array, bx = o.userData.boxy as Uint8Array | undefined, where = o.userData.where as string[] | undefined, kind = `Kit:${mat.name || color}`;
+        // Build (Vault.tsx) помнит строки кусков только для подписи: висит и невидимую стену меряем по слитой сетке, как без подписей
+        const whole = where ? parts.length : -1; if (where) add(o.matrixWorld, false);
+        const first = parts.length;
         for (let i = 0; i < st.length; i++) {
           box.min.set(pc[i * 6], pc[i * 6 + 1], pc[i * 6 + 2]); box.max.set(pc[i * 6 + 3], pc[i * 6 + 4], pc[i * 6 + 5]); box.applyMatrix4(o.matrixWorld);
-          objs.push(o); parts.push({ kind: 'mesh', zones: 0, src: srcOf(o), min: [box.min.x, box.min.y, box.min.z], max: [box.max.x, box.max.y, box.max.z], color, geo: bx && !bx[i] ? `~${kind}` : kind, path: pathOf(o) });   // ~ — не коробка: рамка не грань, мерцание по ней не ищем
+          objs.push(o); parts.push({ kind: 'mesh', zones: 0, src: where?.[i] || srcOf(o), min: [box.min.x, box.min.y, box.min.z], max: [box.max.x, box.max.y, box.max.z], color, geo: where ? `~Build:${color}` : bx && !bx[i] ? `~${kind}` : kind, path: pathOf(o), ...(where ? { of: whole } : {}) });   // ~ — не коробка: рамка не грань, мерцание по ней не ищем
         }
         const at = (v: number) => { let a = 0, b = st.length - 1; while (a < b) { const c = (a + b + 1) >> 1; if (st[c] <= v) a = c; else b = c - 1; } return first + a; };
         if (!passable(o)) slice(g, o.matrixWorld, at);

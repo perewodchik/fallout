@@ -140,8 +140,12 @@ export function ballUV(g: THREE.SphereGeometry, r: number, unit: number) {
   const t = g.attributes.uv as THREE.BufferAttribute; for (let i = 0; i < t.count; i++) t.setXY(i, t.getX(i) * 2 * Math.PI * r / unit, t.getY(i) * Math.PI * r / unit); return g;
 }
 
+/** Проверка мира (tools/world-check) ставит globalThis.__WC_WHERE: тогда сборщик помнит, какая строка какой кусок поставила,
+ *  и слитый меш перестаёт быть одной деталью «Vault.tsx» на всю локацию. В игре не работает */
+const whereOf = (st = '') => { const fs = st.split('\n').slice(2).filter(l => !/at (Build|Local)\./.test(l)).map(l => l.match(/([\w.]+\.tsx?):(\d+):\d+\)?$/)).filter(Boolean).slice(0, 2); return fs.map(m => `${m![1]}:${m![2]}`).join(' ← '); };
 export class Build {
   private parts = new Map<Mat, THREE.BufferGeometry[]>();
+  private where = new Map<Mat, string[]>();
   /** top — высота потолка: у пола и под потолком стены темнее (грязь и тень в углах) */
   constructor(private top = 0) {}
   /** Пыль пустоши: краска тусклее и теплее, у земли грязнее */
@@ -159,7 +163,9 @@ export class Build {
     for (let i = 0; i < p.count; i++) { const y = p.getY(i), k = shade ? 0.62 + 0.38 * THREE.MathUtils.smoothstep(y, -0.05, 0.9) - 0.3 * THREE.MathUtils.smoothstep(y, this.top - 0.9, this.top + 0.1) : 1; c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = k; }
     if (this.dusty && !/lamp|cold|amber|grow|glass/.test(mat)) { const v = 0.86 + 0.14 * Math.abs(Math.sin(pos[0] * 12.9 + pos[2] * 78.2 + pos[1] * 3.7)); for (let i = 0; i < p.count; i++) { const g0 = 0.74 + 0.26 * THREE.MathUtils.smoothstep(p.getY(i), 0, 1.1), k = v * g0; c[i * 3] *= 0.74 * k; c[i * 3 + 1] *= 0.62 * k; c[i * 3 + 2] *= 0.5 * k; } }
     g.setAttribute('color', new THREE.BufferAttribute(c, 3)); const ng = g.index ? g.toNonIndexed() : g; ng.deleteAttribute('uv1');
-    if (!this.parts.has(mat)) this.parts.set(mat, []); this.parts.get(mat)!.push(ng); return this;
+    if (!this.parts.has(mat)) this.parts.set(mat, []); this.parts.get(mat)!.push(ng);
+    if ((globalThis as { __WC_WHERE?: boolean }).__WC_WHERE) { if (!this.where.has(mat)) this.where.set(mat, []); this.where.get(mat)!.push(whereOf(new Error().stack)); }
+    return this;
   }
   /** Грани уже поставленных коробок: «ось+сторона+координата» → прямоугольники. Две разные краски в одной плоскости мерцают при движении камеры */
   private faces = new Map<string, [at: number, u0: number, u1: number, v0: number, v1: number, mat: Mat][]>();
@@ -194,7 +200,13 @@ export class Build {
   sphere(mat: Mat, x: number, y: number, z: number, r: number) { return this.add(mat, new THREE.SphereGeometry(r, 18, 12), [x, y, z]); }
   torus(mat: Mat, x: number, y: number, z: number, r: number, t: number, rot?: V3, arc = Math.PI * 2) { return this.add(mat, new THREE.TorusGeometry(r, t, r > 2 ? 10 : 8, r > 2 ? 72 : r > 1 ? 44 : 28, arc), [x, y, z], rot); }
   meshes() {
-    return [...this.parts].map(([k, gs]) => { const m = new THREE.Mesh(mergeGeometries(gs.map(g => { for (const a of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(a)) g.deleteAttribute(a); return g; })), M()[k]); m.castShadow = k !== 'glass' && k !== 'ceil'; m.receiveShadow = true; m.raycast = noRay; return m; });
+    return [...this.parts].map(([k, gs]) => { const m = new THREE.Mesh(mergeGeometries(gs.map(g => { for (const a of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(a)) g.deleteAttribute(a); return g; })), M()[k]); m.castShadow = k !== 'glass' && k !== 'ceil'; m.receiveShadow = true; m.raycast = noRay;
+      const w = this.where.get(k); if (w) {   // для проверки мира: рамка и строка каждого куска, как у PlateauKit
+        const pieces = new Float32Array(gs.length * 6), starts = new Int32Array(gs.length); let v = 0;
+        gs.forEach((g, i) => { g.computeBoundingBox(); const b = g.boundingBox!; pieces.set([b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z], i * 6); starts[i] = v; v += g.attributes.position.count; });
+        Object.assign(m.userData, { pieces, starts, where: w });
+      }
+      return m; });
   }
 }
 export function Static({ make, top = 0 }: { make: (b: Build) => void; top?: number }) {
