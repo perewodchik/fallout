@@ -7,7 +7,8 @@ const B = (x: number, z: number, w: number, d: number, kind: BoxKind, h = 3): Bo
 export const POST = { x0: 743, x1: 809, z0: 313, z1: 375, gate: { x: 743, z: 340, w: 7 }, wall: 3.8, rail: 369 };
 export const inPost = (x: number, z: number, m = 0) => x > POST.x0 - m && x < POST.x1 + m && z > POST.z0 - m && z < POST.z1 + m;
 /** Ворота стоят закрытыми, пока у отряда нет пропуска (флаг post3_pass) */
-export const postGateBoxes = (open: boolean): Box[] => open ? [] : [B(POST.gate.x, POST.gate.z, 0.5, POST.gate.w, 'wall', 3)];
+// створки ворот стоят в 0.55 м снаружи стены (Post3.tsx: Gate) — коробка закрывает и стену, и створки
+export const postGateBoxes = (open: boolean): Box[] => open ? [] : [B(POST.gate.x + 0.3, POST.gate.z, 0.9, POST.gate.w, 'wall', 3)];
 /** Угловые вышки */
 export const POST_TOWERS: [number, number][] = [[745.4, 315.4], [806.6, 315.4], [745.4, 372.6], [806.6, 372.6]];
 
@@ -38,6 +39,7 @@ export const POST_PROPS: Box[] = [
   ...POST_HUTS.map(h => lid(h.x, h.z, h.w + 0.8, h.d + 0.8, h.h, h.h + 0.35)),
   // снаружи: фотобудка (задняя/левая стенки и правый блок камеры — вход со шторкой и табурет внутри открыты), стол проверки, заслоны, указатель порядка
   B(738.4, 331.58, 2.1, 0.14, 'prop', 2.4), B(737.39, 332.2, 0.14, 1.3, 'prop', 2.4), B(738.98, 332.2, 0.94, 1.3, 'prop', 2.4), B(740.2, 335.2, 1.9, 0.8, 'prop', 0.8), B(732, 330.4, 3.2, 0.3, 'prop', 3), B(728, 333.4, 1.4, 1.4, 'prop', 1.1), B(728, 346.6, 1.4, 1.4, 'prop', 1.1), B(738.6, 348.6, 3.6, 0.6, 'prop', 1.1),
+  B(735.4, 343.9, 8.9, 0.2, 'prop', 1.0), B(736, 346.2, 2.5, 1.5, 'prop', 1.5),   // перила очереди и телега у шлагбаума (UnionYard: Queue)
   // рынок и доска дел
   ...POST_STALLS.map(([x, z]) => B(x, z, 3.2, 1.1, 'prop', 1.05)), B(750.5, 345.8, 2.8, 0.3, 'prop', 2.5), B(767, 321, 0.4, 2.6, 'prop', 2.4),
   // лагерь беженцев

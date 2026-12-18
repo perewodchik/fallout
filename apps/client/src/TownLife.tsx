@@ -55,12 +55,13 @@ function shack(o: Local, v: number, y = 0, x = 0) {
   o.box(pick<Mat>(['red', 'lime', 'yellow', 'mint'], v + 1), x, y + 2.5, 1.75, 5.4, 0.05, 1.2, [0.22, 0, 0]).cyl('steel', x + 2.4, y + 3.2, -0.6, 0.09, 1.2).cyl('steel', x + 2.4, y + 3.85, -0.6, 0.15, 0.08);
 }
 /** Куча хлама: пласты, балки, телевизоры, холодильники, колёса */
+/** Куча хлама. Куски держим в 0.42 размера: у края они торчали за коробку столкновений, и в кучу можно было войти */
 function heap(o: Local, w: number, d: number, h: number, s: number) {
   const C: Mat[] = ['rust', 'crateBox', 'teal', 'tech', 'orange', 'dark', 'cream', 'green', 'rust', 'shutter', 'red'];
   o.cyl('soil', 0, h * 0.2, 0, w * 0.5, h * 0.4, undefined, w * 0.34, 12);
   const n = Math.round(w * d * h * 0.9);
   for (let i = 0; i < n; i++) {
-    const a = hash(i, s) * 6.28, r = Math.sqrt(hash(i, s + 1)), x = Math.cos(a) * r * w * 0.48, z = Math.sin(a) * r * d * 0.48, top = h * Math.pow(1 - r, 0.8), y = top * (0.35 + hash(i, s + 2) * 0.65), k = hash(i, s + 3), m = C[Math.floor(hash(i, s + 4) * C.length)];
+    const a = hash(i, s) * 6.28, r = Math.sqrt(hash(i, s + 1)), x = Math.cos(a) * r * w * 0.42, z = Math.sin(a) * r * d * 0.42, top = h * Math.pow(1 - r, 0.8), y = top * (0.35 + hash(i, s + 2) * 0.65), k = hash(i, s + 3), m = C[Math.floor(hash(i, s + 4) * C.length)];
     const q: [number, number, number] = [(hash(i, s + 5) - 0.5) * 1.2, a, (hash(i, s + 6) - 0.5) * 1.2];
     if (k < 0.14) o.ring('black', x, y + 0.2, z, 0.36, 0.13, q);
     else if (k < 0.28) o.cyl(m, x, y + 0.3, z, 0.3, 0.85, q, 0.3, 14);

@@ -66,7 +66,7 @@ function furniture(b: Build, f: Box) {
     case 'slot': b.box('wine', x, h / 2, z, w, h, d); b.box('black', x, h * 0.62, z + d / 2 + 0.01, w * 0.7, 0.35, 0.02); b.box('gold', x, h - 0.08, z, w + 0.04, 0.16, d + 0.04); b.cyl('steel', x + w / 2 + 0.05, h * 0.6, z, 0.03, 0.5); b.add('red', new THREE.SphereGeometry(0.07, 10, 8), [x + w / 2 + 0.05, h * 0.6 + 0.27, z]); break;
     case 'rail': b.box('gold', x, h - 0.03, z, w, 0.06, d); for (let i = 0, n = Math.max(2, Math.round(Math.max(w, d) / 1.2)); i <= n; i++) { const a = -0.5 + i / n, X = w >= d; b.box('rib', x + (X ? a * w : 0), h / 2, z + (X ? 0 : a * d), 0.05, h, 0.05); } break;
     case 'concrete': b.box('concrete', x, h / 2, z, w, h, d); for (let i = 0; i < 4; i++) b.cyl('rust', x - w / 3 + i * w / 4.5, h + 0.2, z + (i % 2 ? d / 4 : -d / 4), 0.025, 0.6, [0.3 * (i % 2 ? 1 : -1), 0, 0.2]); break;
-    case 'reactor': b.cyl('emerald', x, 0.6, z, w / 2, 1.2, undefined, w / 2 + 0.1, 28); b.cyl('rib', x, 3.2, z, w / 2 - 0.6, 4, undefined, w / 2 - 0.6, 28); b.box('concrete', x + w * 0.15, 2.2, z, w * 0.8, 4.4, w * 0.7); break;
+    case 'reactor': b.cyl('emerald', x, 0.6, z, w / 2, 1.2, undefined, w / 2 + 0.1, 28); b.cyl('rib', x, 3.2, z, w / 2 - 0.6, 4, undefined, w / 2 - 0.6, 28); b.box('concrete', x + w * 0.1, 2.2, z, w * 0.75, 4.4, w * 0.7); break;   // кожух не выходит за коробку столкновений
     case 'tank': b.box('glass', x, h / 2, z, w, h, d); b.box('cold', x, h * 0.4, z, w * 0.9, h * 0.75, d * 0.95); break;   // окно-аквариум
     case 'automat': break;   // Автомат — анимированный (Automat)
     default: b.box('tech', x, h / 2, z, w, h, d);

@@ -145,7 +145,8 @@ function Doors({ x, z, w, h, X, ok, mat = 'steel' }: { x: number; z: number; w: 
     const open = near && (!ok || ok()); if (open !== was.current) { was.current = open; if (d < 25) sfx(open ? 'open' : 'close', d, 0, 1, 0.6); }
     k.current = THREE.MathUtils.damp(k.current, open ? 1 : 0, 4.5, dt); const o = w / 4 + k.current * (w / 2 - 0.08); a.current.position.x = -o; c.current.position.x = o;
   });
-  return <group position={[x, 0.03, z]} rotation-y={X ? 0 : H}><group ref={a}><Static make={make} /></group><group ref={c}><Static make={make} /></group></group>;
+  // створки расходятся, когда подходишь (ворота ангара держит закрытыми fortDoorBoxes) — проверка мира стенкой их не считает
+  return <group position={[x, 0.03, z]} rotation-y={X ? 0 : H} userData={{ passable: true }}><group ref={a}><Static make={make} /></group><group ref={c}><Static make={make} /></group></group>;
 }
 const DOORS = FORT_HUTS.filter(h => h.id !== 'f_hangar').map(h => ({ id: h.id, x: h.door === 'e' ? h.x + h.w / 2 : h.x, z: h.door === 'n' ? h.z - h.d / 2 : h.door === 's' ? h.z + h.d / 2 : h.z, X: h.door !== 'e', w: h.dw, h: h.id === 'f_hq' ? 3.4 : 2.6 }));
 const PROPS: [string, [number, number, number, number, number?][]][] = [

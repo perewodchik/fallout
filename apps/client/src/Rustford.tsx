@@ -212,7 +212,7 @@ function Batwing() {
   const l = useRef<THREE.Group>(null!), r = useRef<THREE.Group>(null!), a = useRef(0), v = useRef(0), way = useRef(0);
   useFrame((_, dt) => { const d = net.me.z + 130, near = Math.abs(net.me.x - 500) < 1.8 && Math.abs(d) < 1, h = Math.min(dt, 0.05); if (!near) way.current = 0; else if (!way.current) way.current = Math.sign(d || 1); v.current += (way.current * 1.25 - a.current) * 60 * h - v.current * 4 * h; a.current += v.current * h; l.current.rotation.y = a.current; r.current.rotation.y = -a.current; });
   const make = useMemo(() => (s: number) => (b: Build) => { b.box('wood', s * 0.68, 1.15, 0, 1.3, 1.1, 0.05); for (let y = 0.75; y < 1.6; y += 0.16) b.box('dark', s * 0.68, y, 0.03, 1.05, 0.02, 0.02); }, []), ml = useMemo(() => make(1), [make]), mr = useMemo(() => make(-1), [make]);
-  return <><group ref={l} position={[498.62, 0, -330]}><Static make={ml} /></group><group ref={r} position={[501.38, 0, -330]}><Static make={mr} /></group></>;
+  return <group userData={{ passable: true }}><group ref={l} position={[498.62, 0, -330]}><Static make={ml} /></group><group ref={r} position={[501.38, 0, -330]}><Static make={mr} /></group></group>;   // распашные створки: игрок их толкает
 }
 function Far({ children }: { children: ReactNode }) {   // внутренности видны только вблизи
   const g = useRef<THREE.Group>(null!); useFrame(() => { g.current.visible = Math.abs(net.me.x - 500) < 70 && net.me.z < -35; }); return <group ref={g}>{children}</group>;

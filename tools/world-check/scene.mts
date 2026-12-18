@@ -92,13 +92,13 @@ export async function dumpScene(): Promise<SceneDump> {
       if (o.isInstancedMesh) { for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); if (m.equals(I)) continue; add(m.premultiply(o.matrixWorld)); } }   // единичная матрица — копию ещё не расставили (ставят в useFrame), в игре её нет
       else if (o.userData?.pieces) {
         // слитый меш сборщика (PlateauKit): каждый кусок — своя деталь, стенки режем по кускам
-        const pc = o.userData.pieces as Float32Array, st = o.userData.starts as Int32Array, bx = o.userData.boxy as Uint8Array | undefined, where = o.userData.where as string[] | undefined, kind = `Kit:${mat.name || color}`;
+        const pc = o.userData.pieces as Float32Array, st = o.userData.starts as Int32Array, bx = o.userData.boxy as Uint8Array | undefined, where = o.userData.where as string[] | undefined, build = !!o.userData.build, kind = `Kit:${mat.name || color}`;
         // Build (Vault.tsx) помнит строки кусков только для подписи: висит и невидимую стену меряем по слитой сетке, как без подписей
-        const whole = where ? parts.length : -1; if (where) add(o.matrixWorld, false);
+        const whole = build ? parts.length : -1; if (build) add(o.matrixWorld, false);
         const first = parts.length;
         for (let i = 0; i < st.length; i++) {
           box.min.set(pc[i * 6], pc[i * 6 + 1], pc[i * 6 + 2]); box.max.set(pc[i * 6 + 3], pc[i * 6 + 4], pc[i * 6 + 5]); box.applyMatrix4(o.matrixWorld);
-          objs.push(o); parts.push({ kind: 'mesh', zones: 0, src: where?.[i] || srcOf(o), min: [box.min.x, box.min.y, box.min.z], max: [box.max.x, box.max.y, box.max.z], color, geo: where ? `~Build:${color}` : bx && !bx[i] ? `~${kind}` : kind, path: pathOf(o), ...(where ? { of: whole } : {}) });   // ~ — не коробка: рамка не грань, мерцание по ней не ищем
+          objs.push(o); parts.push({ kind: 'mesh', zones: 0, src: where?.[i] || srcOf(o), min: [box.min.x, box.min.y, box.min.z], max: [box.max.x, box.max.y, box.max.z], color, geo: build ? `~Build:${color}` : bx && !bx[i] ? `~${kind}` : kind, path: pathOf(o), ...(build ? { of: whole } : {}) });   // ~ — не коробка: рамка не грань, мерцание по ней не ищем
         }
         const at = (v: number) => { let a = 0, b = st.length - 1; while (a < b) { const c = (a + b + 1) >> 1; if (st[c] <= v) a = c; else b = c - 1; } return first + a; };
         if (!passable(o)) slice(g, o.matrixWorld, at);

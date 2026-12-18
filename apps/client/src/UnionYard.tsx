@@ -52,7 +52,8 @@ export function Folk({ look, x, z, yaw, anim = 'idle' }: { look: Look; x: number
   useFrame((_, dt) => { const n = levelAt(net.me.x) === 4 && Math.hypot(net.me.x - x, net.me.z - z) < 48; if (n !== near) setNear(n); if (n) ch.current?.update(dt); });
   return <group ref={g} position={[x, floorAt(x, z), z]} rotation-y={yaw} />;
 }
-/** Очередь у шлагбаума: тот, чьи бумаги сейчас на столе, стоит первым со своей телегой; остальные ждут за ним */
+/** Очередь у шлагбаума: тот, чьи бумаги сейчас на столе, стоит первым со своей телегой; остальные ждут за ним.
+ *  Телега стоит всегда (у неё коробка столкновений в post3.ts), и когда очередь разошлась */
 function Queue() {
   const [i, setI] = useState(0), cart = useRef<THREE.Group>(null!);
   useFrame(() => { const r = net.union?.r06, n = r ? (r.done ? 9 : r.travelerIndex) : 0; if (n !== i) setI(n); });
@@ -60,7 +61,7 @@ function Queue() {
     for (const z of [-0.82, 0.82]) { o.ring('wood', -0.2, 0.55, z, 0.5, 0.05).cyl('steel', -0.2, 0.55, z, 0.09, 0.14, [H, 0, 0]); for (let k = 0; k < 4; k++) o.box('wood', -0.2, 0.55, z, 0.96, 0.05, 0.04, [0, 0, k * Math.PI / 4]); } o.box('hay', -0.1, 1.2, 0, 2, 0.6, 1.2).ball('hay', -0.5, 1.5, 0.1, 0.5).ball('hay', 0.4, 1.46, -0.1, 0.46).box('rust', 0.7, 1.55, 0.2, 0.4, 0.3, 0.4, [0, 0.4, 0]); }, []);
   const rest = R06_TRAVELERS.slice(i, i + 3), y = floorAt(736, 346);
   return <>{rest.map((t, k) => <Folk key={t.id + k} look={QUEUE[t.id] ?? QUEUE.tr_settler} x={739 - k * 1.5 - (k ? 4 : 0)} z={345 + (k % 2) * 0.7} yaw={H} anim={k ? 'idle' : 'talk'} />)}
-    {rest.length > 0 && <group ref={cart} position={[736, y, 346.2]}><Static make={make} /></group>}</>;
+    <group ref={cart} position={[736, y, 346.2]}><Static make={make} /></group></>;
 }
 
 export function UnionYard() {
