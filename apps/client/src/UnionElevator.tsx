@@ -492,7 +492,12 @@ export function UnionElevator3D() {
         ))}
         {/* Два поперечных моста-перехода между рядами башен */}
         {[-6, 6].map((ox, i) => (
-          <mesh key={i} position={[ox, 0, 0]} material={metal} castShadow><boxGeometry args={[3.2, 2.8, 15.2]} /></mesh>
+          <group key={i} position={[ox, 0, 0]}>
+            {/* профнастил, как у галерей: голая тёмная коробка снизу читалась болванкой. Снизу — две балки, сверху — ржавый карниз */}
+            <mesh material={iron} castShadow receiveShadow><boxGeometry args={[3.2, 2.8, 15.2]} /></mesh>
+            <mesh position-y={1.55} material={rust} castShadow><boxGeometry args={[3.6, 0.3, 15.2]} /></mesh>
+            {[-1.3, 1.3].map(bx => <mesh key={bx} position={[bx, -1.55, 0]} material={metal} castShadow><boxGeometry args={[0.3, 0.35, 15.6]} /></mesh>)}
+          </group>
         ))}
         {/* Главная вывеска Поста «Элеватор» лицом на запад (к шоссе) */}
         <Sign text="ПОСТ №3 «ЭЛЕВАТОР»" sub="СОЮЗ ЮЖНЫХ ОБЩИН · ВОДА — ОБЩАЯ" pos={[-16.4, 0.3, 0]} rot={-Math.PI / 2} w={11.5} color="#f2cf66" bg="rgba(22,36,48,0.95)" />
