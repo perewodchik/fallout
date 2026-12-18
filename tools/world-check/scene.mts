@@ -42,7 +42,7 @@ export async function dumpScene(): Promise<SceneDump> {
     const roots = [root, rp.scene.instance];
     for (const x of roots) x.updateMatrixWorld(true);
     const parts: Part[] = [], objs: any[] = [];
-    const box = new THREE.Box3(), m = new THREE.Matrix4();
+    const box = new THREE.Box3(), m = new THREE.Matrix4(), I = new THREE.Matrix4();
     const slices: Slice[] = [];
     const terrainAt = shared.terrainAt as (x: number, z: number) => number;
     const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3();
@@ -89,7 +89,7 @@ export async function dumpScene(): Promise<SceneDump> {
         objs.push(o); parts.push({ kind: 'mesh', zones: 0, src: srcOf(o), min: [box.min.x, box.min.y, box.min.z], max: [box.max.x, box.max.y, box.max.z], color, geo: g.type, path: pathOf(o), ...(hangs(o) ? { hangs: true } : {}), ...(raw ? { stretch: span(box) } : {}) });
         if (box.max.y - box.min.y > 0.8 && !passable(o) && !/(^|\/)land$/.test(pathOf(o))) slice(g, mw, parts.length - 1); // земля — не стена
       };
-      if (o.isInstancedMesh) { for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); add(m.premultiply(o.matrixWorld)); } }
+      if (o.isInstancedMesh) { for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); if (m.equals(I)) continue; add(m.premultiply(o.matrixWorld)); } }   // единичная матрица — копию ещё не расставили (ставят в useFrame), в игре её нет
       else if (o.userData?.pieces) {
         // слитый меш сборщика (PlateauKit): каждый кусок — своя деталь, стенки режем по кускам
         const pc = o.userData.pieces as Float32Array, st = o.userData.starts as Int32Array, bx = o.userData.boxy as Uint8Array | undefined, first = parts.length, kind = `Kit:${mat.name || color}`;
