@@ -137,12 +137,21 @@ function prune() {
   for (const d of runs.slice(0, Math.max(0, runs.length - KEEP))) rmSync(join(runsDir, d), { recursive: true, force: true });
 }
 function tail(file, n = 400) { if (!existsSync(file)) return; const l = readFileSync(file, 'utf8').split('\n'); if (l.length > n) writeFileSync(file, l.slice(-n).join('\n')); }
+// папку compare/ в ветке отчётов кладут сравнения «до/после» из облака; стенд её не трогает, а переносит в свой коммит
+function keepCompare() {
+  const ref = `refs/remotes/origin/${REPORTS}`;
+  if (!git(reports, 'fetch', '--quiet', 'origin', `+refs/heads/${REPORTS}:${ref}`).ok) return;
+  if (!git(reports, 'rev-parse', '--verify', '-q', `${ref}:compare`).ok) return;
+  git(reports, 'rm', '-r', '-q', '--cached', '--ignore-unmatch', 'compare');
+  if (!git(reports, 'read-tree', `--prefix=compare/`, `${ref}:compare`).ok) say('не получилось сохранить compare/ в отчётах');
+}
 function pushReports() {
   prune();
   writeFileSync(join(reports, 'stand.json'), JSON.stringify({ at: new Date().toISOString(), branch: BRANCH, commit, buildOk: lastBuildOk, serverUp: !!server, port: PORT,
     heartbeat: existsSync(join(runsDir, 'heartbeat.txt')) ? readFileSync(join(runsDir, 'heartbeat.txt'), 'utf8').trim() : null, os: `${process.platform} ${process.arch}`, node: process.version }, null, 1));
   writeFileSync(join(reports, 'README.md'), '# Отчёты испытательного стенда\n\nПишет `npm run stand` (tools/stand.mjs) на ПК хоста. `runs/<прогон>/` — кадры и report.jsonl, `stand.json` — состояние стенда, `server.log`, `build.log`.\nВетка перезаписывается одним коммитом: историю не хранит.\n');
   must(reports, 'add', '-A');
+  keepCompare();
   if (!git(reports, 'diff', '--cached', '--quiet').ok || !git(reports, 'rev-parse', '--verify', 'HEAD').ok) {
     const tree = must(reports, 'write-tree');
     // имя автора в git может быть не настроено — тогда подписываемся стендом (только для этого коммита)
