@@ -19,7 +19,7 @@
 - `tex/*` (Diffuse, ARM, нормали GL; пересжаты в WebP): Dry Ground Rocks, Sand 01, Road Damaged, Rusty Corrugated Iron, Cracked Concrete Wall, Weathered Planks, Rusty Metal 02, Painted Metal Shutter, Metal Plate
 - `hdri/wasteland_clouds_puresky_2k.hdr` — Wasteland Clouds (Pure Sky), небо поверхности
 
-- `props/*.glb` убежища: Arm Chair 01, Cardboard Box 01, Desk Lamp Arm 01, Drawer Cabinet, Fire Alarm, Hand Truck, Industrial Storage Cart, Industrial Wall Lamp, Korean Fire Extinguisher 01, Medical Box, Metal Office Desk, Metal Stool 01, Metal Toolbox, Potted Plant 02, Power Box 01, School Chair 01, Security Camera 01, Sofa 02, Steel Frame Shelves 03, Vintage Telephone Wall Clock, Wall Clock, Wheelchair 01 (упрощены, текстуры пересжаты в WebP)
+- `props/*.glb` убежища: Arm Chair 01, Cardboard Box 01, Desk Lamp Arm 01, Drawer Cabinet, Fire Alarm, Hand Truck, Industrial Storage Cart, Industrial Wall Lamp, Korean Fire Extinguisher 01, Medical Box, Metal Office Desk, Metal Stool 01, Metal Toolbox, Potted Plant 02, Power Box 01, School Chair 01, Security Camera 01, Sofa 02, Steel Frame Shelves 03, Vintage Telephone Wall Clock, Wall Clock, Wheelchair 01 (упрощены, текстуры пересжаты в WebP; на крышке Medical Box английская надпись заменена на «АПТЕЧКА», буквы нарисованы шрифтом DejaVu Sans Bold, свободная лицензия Bitstream Vera)
 
 ## Звуки — https://opengameart.org (`sfx/*.ogg`: вырезаны из наборов, приведены к одной громкости)
 - The Free Firearm Sound Library — выстрелы
