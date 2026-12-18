@@ -5,7 +5,7 @@ import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { HOUSES, HOUSE_HALF, HILLS, SANDBAGS, SIGNPOST, DOGHOUSE, halfX, halfZ, KLOD_HOME, CH1_LAST, type House } from '@db/shared';
+import { HOUSES, HOUSE_HALF, HILLS, SANDBAGS, SIGNPOST, DOGHOUSE, halfX, halfZ, KLOD_HOME, CH1_LAST, type House, HILLS_PROPS } from '@db/shared';
 import { net } from './net';
 import { meterBox, pbr } from './pbr';
 import { textTexture } from './Level';
@@ -483,32 +483,7 @@ function KlodThinker() {
   );
 }
 
-const PROPS: [string, P[]][] = [
-  ['sofa_02', [[460, 107.5, Math.PI, 1]]],
-  ['ArmChair_01', [[457.2, 105, 1.2, 1], [447.3, 106.8, 0.5, 1]]],
-  ['cardboard_box_01', [[456.8, 86, 0.3, 1.5], [456.8, 86, 0.9, 1.2, 0.5], [463.4, 83.8, 0.5, 1.4], [453.9, 107, 0.4, 1.3], [453.4, 107.9, 1.1, 1]]],
-  ['wooden_military_crate', [[497.6, 87.4, 0.1, 1], [463, 105.2, 0.05, 1], [485.6, 88.4, 1.2, 1], [485.6, 88.4, 1.1, 0.9, 0.42], [424.6, 88.6, 0.4, 1]]],
-  ['old_military_crate', [[502.2, 104.6, 0.4, 1], [466.6, 89.6, 0.1, 1], [474.5, 101, 0.2, 1]]],
-  ['concrete_road_barrier', [[508.4, 89.6, 0.35, 1], [509, 101.2, -0.3, 1], [425, 101, 1.3, 1], [494, 99.8, 0.2, 1]]],
-  ['barrel_03', [[507.3, 102.8, 1, 1], [475.8, 80.4, 0, 1], [436.2, 79, 0, 1]]],
-  ['portable_generator', [[462.6, 113.4, 0.4, 1.1]]],
-  ['metal_jerrycan', [[463.5, 113.9, 0.4, 1], [461.8, 114, 1.2, 1], [498.4, 87.2, 0.2, 1, 0.45]]],
-  ['propane_tank', [[462, 112.4, 0, 1.2], [466.2, 85.6, 0, 1.2]]],
-  ['vintage_radio_transceiver', [[458.6, 87, 0.2, 1, 0.98], [463, 105.2, -0.5, 0.9, 0.45], [451.2, 114.2, 2.8, 1, 0.86]]],
-  ['medical_box', [[460.6, 87, 0.3, 1, 0.98], [463.3, 105.1, 1, 0.9, 0.45]]],
-  ['metal_toolbox', [[461.5, 86.9, -0.2, 1, 0.98], [447.4, 114.2, 0.4, 1, 0.86]]],
-  ['old_gas_mask', [[459.7, 87.1, 0, 0.6, 0.98]]],
-  ['service_pistol', [[461, 87.2, 0.8, 1.1, 0.99]]],
-  ['old_tyre', [[423, 101.4, 0.4, 1.2, 0.36], [477.4, 86.2, 1.4, 1.2, 0.36], [482.4, 85.6, 0.2, 1.2, 0.36], [502.2, 106.6, 1, 1.3, 0.39]]],
-  ['rusted_wheel_rim_01', [[478.6, 86.6, 0.5, 1.2], [423.6, 97, 1, 1.2]]],
-  ['wooden_picnic_table', [[466.6, 113.2, 0.2, 1]]],
-  ['wheelchair_01', [[456, 108.8, 2.4, 1]]],
-  ['hand_truck', [[464.6, 88, 2.6, 1]]],
-  ['potted_plant_02', [[448, 85.6, 0, 1.2], [452, 103.9, 1, 1.2], [446.5, 105.7, 0, 1]]],
-  ['WoodenTable_03', [[455.4, 111.4, 0, 1]]],
-  ['SchoolChair_01', [[451.8, 113.2, 2.8, 1]]],
-  ['wild_rooibos_bush', [[436, 85.4, 0, 0.6, 0.2], [437, 85.4, 1, 0.55, 0.2], [438, 85.4, 2, 0.6, 0.2], [442, 85.4, 3, 0.55, 0.2], [443, 85.4, 1.4, 0.6, 0.2], [444, 85.4, 0.4, 0.5, 0.2]]],
-];
+const PROPS = HILLS_PROPS;
 
 export function Hills() {
   const still = useMemo(() => { const g = new THREE.Group(); g.add(settlement(), sandbags(), battle(), burnt()); return g; }, []), tip = useRef<THREE.Mesh>(null!);

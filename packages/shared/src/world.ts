@@ -21,6 +21,7 @@ export type BoxKind = 'wall' | 'pillar' | 'crate' | 'console' | 'door' | 'rock' 
 export interface Box { x: number; z: number; w: number; d: number; h: number; kind: BoxKind; y?: number; pid?: number; slab?: boolean; /** ступени пологого склона: человек о них упирается сбоку, машина въезжает по groundAt */ drive?: boolean }
 
 import { fortDoorBoxes } from './legends/arsenal.ts';
+import { MODEL_PROP_BOXES } from './modelProps.ts';
 import { postGateBoxes } from './legends/post3.ts';
 import { BARREL_BOXES } from './redbarrels.ts';
 import { BUILT, Grid, pieceBoxes, type Piece } from './building.ts';
@@ -143,6 +144,8 @@ const STATIC: Box[] = [
   W(0, -28.6, 14, 1, 'bound', 6),   // за выходом — поверхность (следующая миссия), дальше не пройти
   W(-4.8, -14.5, 1.6, 1.4, 'rock', 1.4), W(4.2, -19, 1.8, 1.6, 'rock', 1.1), W(-3.5, -21.5, 1.4, 1.2, 'rock', 0.9),
 ];
+// столы, шкафы, бочки и генераторы из моделей (modelProps.ts); где коробку уже поставили руками, вторую не кладём
+STATIC.push(...MODEL_PROP_BOXES.filter(b => !STATIC.some(o => o.kind !== 'bound' && Math.abs(o.x - b.x) < o.w / 2 && Math.abs(o.z - b.z) < o.d / 2)));
 
 export const WORLD = {
   name: 'Убежище 67 · уровень 1',

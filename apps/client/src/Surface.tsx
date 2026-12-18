@@ -9,7 +9,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { LodInstances, lodChain, toFloat } from './geoDetail';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
-import { inPost, STATION, ROAD_SIGNS, V189, terrainAt, isWildBox, inZone, RAMPS, PARKING, WORLD, SURF, ROAD, HOUSES, HOUSE_HALF, halfX, halfZ, RIVER, DECK, BARGES, SALOON, NPCS, SKIN_TONES, PATHS, PLACES, CH1_LAST, RAD_SPOTS, SIREN_MASTS, MAILBOXES, TRAFFIC_POS, STOPPED_CLOCK_SPOTS, SERVER_HZ, trafficState, levelAt, dwellerPosAt, pathStep, V156, type Box, type Look, type Npc, faceFor } from '@db/shared';
+import { inPost, STATION, ROAD_SIGNS, V189, terrainAt, isWildBox, inZone, RAMPS, PARKING, WORLD, SURF, ROAD, HOUSES, HOUSE_HALF, halfX, halfZ, RIVER, DECK, BARGES, SALOON, NPCS, SKIN_TONES, PATHS, PLACES, CH1_LAST, RAD_SPOTS, SIREN_MASTS, MAILBOXES, TRAFFIC_POS, STOPPED_CLOCK_SPOTS, SERVER_HZ, trafficState, levelAt, dwellerPosAt, pathStep, V156, type Box, type Look, type Npc, faceFor, SURFACE_PROPS } from '@db/shared';
 import { net, flagOn } from './net';
 import { meterBox, pbr } from './pbr';
 import { BaseView, Station } from './baseView';
@@ -63,7 +63,7 @@ export function Inst({ name, list, shadow = true }: { name: string; list: P[]; s
     loadGLTF(`props/${name}.glb`).then(gl => {
       if (off) return;
       const src = gl.scene; src.updateMatrixWorld(true);
-      const grp = new THREE.Group();
+      const grp = new THREE.Group(); grp.name = `inst:${name}`;   // имя модели: в отладке и в проверке мира
       // куски по 80 м: камера и солнце отсекают дальние целиком, а мелочь за полторы сотни метров не рисуем вовсе
       const parts = new Map<string, P[]>(); for (const p of list) { const k = `${Math.floor(p[0] / 80)}:${Math.floor(p[1] / 80)}`; (parts.get(k) ?? parts.set(k, []).get(k)!).push(p); }
       const box = new THREE.Box3().setFromObject(src).getSize(new THREE.Vector3()).length(), size = box * Math.max(...list.map(p => p[3] ?? 1), 0.1), far = Math.max(60, size * 75), near = Math.max(12, size * 8);
@@ -124,24 +124,10 @@ function Props() {
       <Inst name="old_tyre" list={L.tyres} />
       <Inst name="concrete_road_barrier" list={L.barriers} />
       <Inst name="rusted_wheel_rim_01" list={L.rims} />
-      <Inst name="old_military_crate" list={[[532, -326, 0.1, 1], [482.6, -336, 1.5, 1], [430, 103, 0.8, 1]]} />
       <Inst name="fire_hydrant" list={L.hydrants} />
       <Inst name="utility_box_01" list={L.boxes} />
-      {/* хаб: товары на прилавках, верстак, бочки-жаровни, генератор */}
-      <Inst name="metal_jerrycan" list={[[493.6, -291, 0.4, 1, 0.95], [493.9, -289.2, 2, 1, 0.95]]} />
-      <Inst name="vintage_radio_transceiver" list={[[506.3, -293.6, -Math.PI / 2, 1, 0.95], [500.2, -344.6, Math.PI, 0.8, 1.1]]} />
-      <Inst name="Television_01" list={[[506.3, -295, -Math.PI / 2, 1, 0.95]]} />
-      <Inst name="propane_tank" list={[[506.1, -281.1, 0, 1, 0.95], [506.3, -279, 0, 0.8, 0.95]]} />
-      <Inst name="metal_tool_chest" list={[[506.6, -303.2, -Math.PI / 2, 1, 0.95]]} />
-      <Inst name="tool_cart" list={[[506.8, -301.4, Math.PI / 2, 1]]} />
-      <Inst name="portable_generator" list={[[507, -306.6, 0.6, 1], [514, -304, 0, 1]]} />
-      <Inst name="worn_metal_rack" list={[[493.2, -278.2, Math.PI / 2, 1]]} />
-      <Inst name="wooden_military_crate" list={[[493.4, -274.2, 1.6, 1], [493.4, -274.2, 1.5, 1, 0.46], [530, -328.5, 0, 1], [530, -327.4, 0.2, 1], [530, -328.3, 0.3, 1, 0.46], [474.4, -245.5, 1, 1], [486, 92.6, 0.3, 1]]} />
-      <Inst name="barrel_03" list={[[493, -293.4, 0, 1], [507.3, -290, 1, 1], [514.6, -308.8, 0, 1], [468, -297, 2, 1], [470, -258, 0, 1.2], [467, 100.6, 0, 1.2], [497, 92, 0, 1.2], [497.4, -30, 0, 1.2]]} />
-      <Inst name="wooden_picnic_table" list={[[502.4, -322, 0, 1], [503, -308, Math.PI, 1]]} />
-      <Inst name="caged_hanging_light" list={[[500, -337, 0, 1, 3.3], [500, -343, 0, 1, 3.3]]} />
-      <Inst name="Shelf_01" list={[[498, -345.6, 0, 1], [502, -345.6, 0, 1]]} />
-      <Inst name="WoodenTable_03" list={[[433, 107, 0, 1.15], [486.5, 106.8, Math.PI, 1]]} />
+      {/* хаб, посёлок, Брод: товары на прилавках, верстак, бочки, столы — список общий с сервером (столкновения) */}
+      {SURFACE_PROPS.map(([n, l], i) => <Inst key={n + i} name={n} list={l} />)}
     </>
   );
 }

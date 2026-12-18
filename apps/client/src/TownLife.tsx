@@ -4,7 +4,7 @@ import { useMemo, useRef, type ReactNode } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { HUTS, ROOMS, THINGS, floorAt, levelAt, terrainAt, type Box, type Hut, type Thing } from '@db/shared';
+import { HUTS, ROOMS, THINGS, floorAt, levelAt, terrainAt, type Box, type Hut, type Thing, TOWN_PROPS } from '@db/shared';
 import { Build, Static, type Mat } from './Vault';
 import { on, type Local } from './Points';
 import { house } from './Dream163';
@@ -225,13 +225,7 @@ const make = (town: string) => (b: Build) => {
   for (const [k, x, z, r = 0, v = 0] of THINGS[town]) DRAW[k](on(b, x, z, r), v, x, z);
   garlands(b, THINGS[town]);
 };
-const PROPS: Record<string, [string, P[]][]> = {
-  klyuch: [['metal_stool_01', [[342.6, 558.4, 0, 1], [340, 555.4, 0, 1]]], ['metal_jerrycan', [[294.8, 550.4, 0.4, 1], [326.6, 551.8, 1, 1]]], ['vintage_radio_transceiver', [[341.6, 556.8, 0.3, 0.7, 0.79]]]],
-  gora: [['old_tyre', [[1337, 34, 0, 1], [1350, 40, 1, 1], [1366, 39, 2, 1], [1329, 34.6, 1, 1]]], ['Television_01', [[1311, 84, Math.PI, 1]]], ['hand_truck', [[1336.6, 47.4, 0.5, 1]]], ['wheelchair_01', [[1306, 70, 2, 1]]], ['cardboard_box_01', [[1320.6, 43, 0.3, 1], [1291.6, 74, 1, 1]]]],
-  hutor: [['metal_stool_01', [[1291.6, 602.8, 0, 1]]], ['wheelchair_01', [[1294, 599.4, -1, 1]]]],
-  izdelie: [['SchoolChair_01', [[745.6, -38.6, 0.5, 1], [746.6, -36.8, 2, 1], [753.4, -37.4, -0.6, 1]]], ['potted_plant_02', [[746.6, -39.4, 0, 1], [753.4, -39.4, 0, 1], [769.6, -35.6, 0, 1]]], ['tool_cart', [[768.6, -15, 0.4, 1]]]],
-  arsenal: [['old_military_crate', [[486.4, 654.4, 0.2, 1], [487.6, 654.6, 1.4, 1]]]], zhgut: [['vintage_radio_transceiver', [[532.8, 26.4, 2, 0.8]]]], hmyr: [], harbor: [['potted_plant_02', [[1007.6, 240, 0, 1], [1012.4, 240, 0, 1]]]],
-};
+const PROPS = TOWN_PROPS;
 /** Вывески: текст, место, поворот, ширина, подпись; posts — отдельно стоящий щит на двух столбах, а не табличка на стене */
 const SIGNS: Record<string, [string, [number, number, number], number, number, string?, 'posts'?][]> = {
   klyuch: [['АМБАР', [287, 3.4, 543.6], 0, 2.2]],

@@ -3,7 +3,7 @@
 import { useMemo, useRef, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { BARGES, RUST_CHAIRS, RUST_BEDS, RUST_DOOR, RUST_ROOMS, rustDoorAt, type RustRoom } from '@db/shared';
+import { BARGES, RUST_CHAIRS, RUST_BEDS, RUST_DOOR, RUST_ROOMS, rustDoorAt, type RustRoom, RUST_PROPS } from '@db/shared';
 import { Build, Static, type Mat } from './Vault';
 import { Inst, Sign } from './Surface';
 import { on } from './Points';
@@ -181,14 +181,7 @@ function saloon(b: Build) {
   b.box('wine', 500, 0.04, -335.4, 3.4, 0.015, 5).torus('rust', 493.32, 1.9, -337, 0.5, 0.06, [0, H, 0]).box('rust', 493.32, 1.6, -337, 0.06, 1.3, 0.08).box('cream', 506.7, 1.8, -338, 0.02, 0.9, 1.5).box('blue', 506.68, 1.75, -338, 0.02, 0.4, 1.3);   // якорь и картина на стенах
   b.box('wood', 500, 2.75, -330, 2.9, 0.9, 0.3);
 }
-const PROPS: [string, P5[]][] = [
-  ['SchoolChair_01', RUST_CHAIRS.map(([x, z, r]): P5 => [x, z, r, 1])],
-  ['ArmChair_01', [[524, -302.9, 2.6, 0.9], [530.6, -313, 4, 0.9]]], ['vintage_radio_transceiver', [[528.6, -312.5, 0.2, 0.8, 0.78], [479, -298.7, 0.1, 0.8, 0.9]]], ['potted_plant_02', [[521.2, -297, 0, 1], [532, -316.4, 0, 0.8], [506.3, -334.2, 0, 1]]],
-  ['wall_clock', []], ['desk_lamp_arm_01', [[526.3, -298.5, 2, 1, 0.9]]], ['metal_jerrycan', [[485.8, -301, 0, 1], [515, -323, 1, 1], [486.6, -318.6, 2, 1]]], ['cardboard_box_01', [[530, -326.4, 0.3, 1], [469, -325.2, 1, 1], [532.2, -332, 0.4, 1], [515, -332, 2, 1]]],
-  ['barrel_03', [[467.8, -317.2, 1, 1, 0.9], [533, -307.6, 0, 1], [513.2, -291.2, 2, 1, 1.2]]], ['old_tyre', [[487, -325.6, 0.4, 1], [513.4, -302, 1, 1], [468.6, -317.1, 2, 1, 0.9]]], ['propane_tank', [[532.8, -310.4, 0, 1], [480.2, -305, 1, 1]]],
-  ['wooden_military_crate', [[486.4, -297, 0.2, 1], [486.6, -297.1, 0.5, 1, 0.46], [514, -328, 1.2, 1], [514.2, -329.2, 1.5, 1], [514, -328.6, 1.4, 1, 0.46], [472.6, -321.3, 0.1, 1, 0.9], [472.5, -317.1, 1.4, 1, 0.9]]], ['old_military_crate', [[532, -305.4, 0.8, 1], [468.6, -304, 1.2, 1]]], ['portable_generator', [[520.4, -318.4, 0.3, 1]]], ['industrial_storage_cart', [[527, -322.4, 0.4, 1]]], ['hand_truck', [[518.4, -331.4, 1.4, 1]]],
-  ['korean_fire_extinguisher_01', [[481.2, -296.4, 0, 1], [519.4, -324.4, 0, 1]]], ['sofa_02', []],
-];
+const PROPS = RUST_PROPS;
 const SIGNS: [string, [number, number, number], number, number, string?][] = [
   ['ШЕРИФ', [481.72, 2.62, -300], H, 2], ['НОЧЛЕЖКА', [482.22, 2.62, -327], H, 2.2, 'койка — 5 крышек'], ['РЫБА', [475.22, 2.46, -312], H, 1.4], ['МЭРИЯ', [519.78, 2.75, -300], -H, 2], ['СКЛАД', [518.78, 2.85, -328], -H, 2], ['НЕ СТУЧАТЬ', [525.28, 2.46, -314], -H, 1.5],
   ['ВЕРСТАК', [507.72, 2.5, -304], -H, 1.8], ['КАФЕТЕРИЙ', [497, 3.35, -321.5], H, 3.4, 'чай · выпечка · пятый маршрут'], ['РЕЧНИК-7', [475, 3.66, -333.27], 0, 2.2],
