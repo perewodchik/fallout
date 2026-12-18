@@ -45,18 +45,18 @@ test('плато: сектор — поверхность, далеко от д�
 });
 
 test('плато: от Серпантина и монорельса — до Арки; от турникета — к Шпилю, «Космосу», автоматам и Квартальным домам', () => {
-  const road = PLATEAU.road.z, arch = L(0, 240), gate = [L(0, 222), L(-8, 210), L(-20, 202), L(-20, 170), L(-8, 162), L(-8, 146)];   // мимо фонтана «Дружба»
-  const P = PLATEAU, door = (p: { x: number; z: number; d: number }) => L(p.x, p.z + p.d / 2 + 2), front = P.prospect.z - 14;
+  const P = PLATEAU, Z1 = P.wall.z1, road = P.road.z, arch = L(0, Z1 + 10), gate = [L(0, Z1 - 8), L(-4, 101), L(-10.2, 96), L(-10.2, 76), L(-4, 71), L(-4, 67)];   // мимо фонтана «Дружба»
+  const door = (p: { x: number; z: number; d: number }) => L(p.x, p.z + p.d / 2 + 2), front = P.prospect.z - P.prospect.walk;
   for (const [name, path] of Object.entries({
-    serp: [L(...PLATEAU.arriveSerp), L(-300, road), L(-40, road), arch],
-    rail: [L(...PLATEAU.arriveRail), L(-230, road), L(-40, road), arch],
-    kassa: [arch, L(-30, 245)],
+    serp: [L(...PLATEAU.arriveSerp), L(P.arriveSerp[0] + 8, road), L(-20, road), arch],
+    rail: [L(...PLATEAU.arriveRail), L(P.arriveRail[0], road), L(-20, road), arch],
+    kassa: [arch, L(-30, Z1 + 15)],
     spire: [...gate, L(0, front), door(P.spire)],
-    cosmos: [...gate, L(-8, front), L(P.cosmos.x, front), door(P.cosmos)],
-    slots: [...gate, L(-30, 154), L(P.automatics.x, 154), L(P.automatics.x, P.automatics.z - P.automatics.d / 2 - 2)],
-    clinic: [...gate, L(-8, front), L(-100, front), L(-100, 34), door(P.health)],
-    houses: [...gate, L(0, front), L(43.5, front), L(43.5, 30), L(145, 30), L(145, 5), L(138, 5)],   // участки закрыты штакетником: на вторую улицу — в обход по краю,
-    bar: [arch, L(-60, road), L(-130, road), L(-130, 384)],
+    cosmos: [...gate, L(-4, front), L(P.cosmos.x, front), door(P.cosmos)],
+    slots: [...gate, L(-8, 66.3), L(P.automatics.x, 66.3), L(P.automatics.x, P.automatics.z - P.automatics.d / 2 - 2)],
+    clinic: [...gate, L(-4, front), L(-51, front), L(-51, 31), L(-51, 4), L(P.health.x, 4), door(P.health)],
+    houses: [...gate, L(0, front), L(49.5, front), L(49.5, 3.1), L(0, 3.1), L(0, -17.6), L(40, -17.6)],   // участки закрыты штакетником: на вторую улицу — в обход по краю,
+    bar: [arch, L(-20, road), L(-78, road), L(-78, P.bar.z), L(P.bar.x + P.bar.w / 2 + 6, P.bar.z - 6)],
   } as Record<string, [number, number][]>)) {
     const stuck = walk(path);
     assert.ok(!stuck, `${name}: застряли у ${stuck}`);
@@ -71,7 +71,7 @@ test('плато: толпа и трамвай не ходят сквозь фо
       assert.ok(!h, `маршрут толпы ${li}, отрезок ${i}: (${x.toFixed(1)}, ${z.toFixed(1)}) внутри ${h?.kind}`); } }));
   for (const s of [-1, 1]) for (let x = -PLATEAU.prospect.x1; x <= PLATEAU.prospect.x1; x++) { const h = inBox(x, PLATEAU.prospect.z + s * PLATEAU.prospect.tram, 1.2); assert.ok(!h, `трамвай на x ${x} задевает ${h?.kind}`); }
   const small = new Set(['bench', 'barrel', 'pillar', 'stall']);
-  for (const a of PLATEAU_BOXES) if (small.has(a.kind)) for (const b of PLATEAU_BOXES) if (a !== b && b.kind !== 'bound' && !(a.kind === 'pillar' && a.h > 10) && !(b.kind === 'pillar' && b.h > 10))
+  for (const a of PLATEAU_BOXES) if (small.has(a.kind)) for (const b of PLATEAU_BOXES) if (a !== b && b.kind !== 'bound' && !(a.kind === 'pillar' && (a.h > 10 || b.kind === 'water')) && !(b.kind === 'pillar' && b.h > 10))   // скульптура «Дружбы» стоит в чаше
     assert.ok(!(Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.z - b.z) < (a.d + b.d) / 2), `${a.kind} (${(a.x - X0).toFixed(1)}, ${a.z.toFixed(1)}) стоит в ${b.kind}`);
 });
 
@@ -89,7 +89,7 @@ test('КПП «Серпантин»: пешком не пройти; машин�
   assert.ok(fx(sent).some((f: any) => f.k === 'transit' && f.ids.includes('A') && f.ids.includes('B')), 'затемнение у обоих');
   for (const p of [a, b]) { assert.ok(inPlateau(p.s.x), `${p.id} на плато`); assert.equal(levelAt(p.s.x), 4); }
   assert.ok(Math.hypot(c.s.x - EXPO_TOP.up.x, c.s.z - EXPO_TOP.up.z) < 3, `машина на улице Сто первого: ${c.s.x - PLATEAU_X0},${c.s.z}`);
-  assert.ok(!walk([[EXPO_TOP.up.x, EXPO_TOP.up.z], ...[L(-300, PLATEAU.road.z), L(-40, PLATEAU.road.z), L(0, 240)]]), 'от места высадки — до Арки');
+  assert.ok(!walk([[EXPO_TOP.up.x, EXPO_TOP.up.z], ...[L(-20, PLATEAU.road.z), L(0, PLATEAU.wall.z1 + 10)]]), 'от места высадки — до Арки');
   // обратно: к воротам Серпантина наверху
   run(r, 6); c.s = { ...c.s, x: (EXPO_TOP.car.x0 + EXPO_TOP.car.x1) / 2, z: (EXPO_TOP.car.z0 + EXPO_TOP.car.z1) / 2 }; run(r, EXPO_TRANSIT + 0.5);
   for (const p of [a, b]) assert.ok(!inPlateau(p.s.x) && Math.hypot(p.s.x - EXPO_KPP.back.x, p.s.z - EXPO_KPP.back.z) < 4, `${p.id} внизу: ${p.s.x},${p.s.z}`);

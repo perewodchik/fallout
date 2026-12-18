@@ -69,8 +69,8 @@ test('санитарный день: через разговор о 9:47, пря
 });
 test('провалить нельзя: погибший в городе встаёт у Арки; без ключа лифт не едет; после дела вход без билета', () => {
   const o = room(); toCase(o); use(o, 'zh_up_sun'); assert.notEqual(hallAt(o.p.s.x)?.id, 'sun');
-  put(o.p, HALLS.cosmos.cx, 10); o.p.state = PS.Dead; o.r.respawn(o.p); assert.ok(Math.hypot(o.p.s.x - pw(0, 0)[0], o.p.s.z - 216) < 5, `${o.p.s.x},${o.p.s.z}`); assert.equal(levelAt(o.p.s.x), 4); assert.ok(o.f.m11_case);
-  Object.assign(o.f, { m11_key: true, m11_regulator: true, m11_bye: true }); delete o.p.inv.zavtra_ticket; o.r.worldTime = 12 * 60; use(o, 'zp_turn_in'); assert.ok(o.p.s.z < 226);
+  put(o.p, HALLS.cosmos.cx, 10); o.p.state = PS.Dead; o.r.respawn(o.p); assert.ok(Math.hypot(o.p.s.x - pw(0, 0)[0], o.p.s.z - (PLATEAU.wall.z1 - 14)) < 5, `${o.p.s.x},${o.p.s.z}`); assert.equal(levelAt(o.p.s.x), 4); assert.ok(o.f.m11_case);
+  Object.assign(o.f, { m11_key: true, m11_regulator: true, m11_bye: true }); delete o.p.inv.zavtra_ticket; o.r.worldTime = 12 * 60; use(o, 'zp_turn_in'); assert.ok(o.p.s.z < PLATEAU.wall.z1 - 4);
 });
 test('точки свободны, разговоры без тупиков, все условия кем-то ставятся', () => {
   for (const i of M11_INTERACT) assert.ok(!WORLD.boxes.some(b => Math.abs(i.x - b.x) < b.w / 2 + 0.3 && Math.abs(i.z - b.z) < b.d / 2 + 0.3), `в мебели: ${i.id}`);

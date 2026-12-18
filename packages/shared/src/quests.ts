@@ -5,7 +5,7 @@ import { VITYAZ_PASSWORDS, PUNCHCARDS, ALTYN_POS, L09_SYCH_POS, L09_OVERLOOK_POS
 import { UNION_CASES, YURKO_HIDEOUT, R04_STAKES, type UnionTab, type UnionView } from './legends/union.ts';
 import { GORA, WHEEL, WHEEL_RZHAVY } from './places.ts';
 import { HALLS } from './legends/halls.ts';
-import { PLATEAU as PL, pw } from './legends/plateau.ts';
+import { PLATEAU as PL, LIDA_DOOR, pw } from './legends/plateau.ts';
 
 export interface SideQuest { id: string; title: string; /** шаг: смена шага — всплывашка */ step: string; goal: string; hint: string; at: [number, number][]; done?: boolean;
   /** с чего всё началось; что уже сделано; какие есть пути (подпись, текст) */ story?: string; log?: string[]; ways?: [string, string][] }
@@ -101,7 +101,7 @@ const borrowed = (c: QuestCtx): SideQuest | null => {
 
 // ——— город «Прогресс» (docs/locations/progress-v2.md, Р4) ———
 const hallAtQ = (h: keyof typeof HALLS, x: number, z: number): [number, number] => [HALLS[h].cx + x, z];
-const LIDA: [number, number] = pw(-72, 300.9), CLINIC: [number, number] = pw(PL.health.x, PL.health.z + PL.health.d / 2 + 2.4), SPIRE: [number, number] = pw(PL.spire.x, PL.spire.z + PL.spire.d / 2 + 2.4);
+const LIDA: [number, number] = pw(...LIDA_DOOR), CLINIC: [number, number] = pw(PL.health.x, PL.health.z + PL.health.d / 2 + 2.4), SPIRE: [number, number] = pw(PL.spire.x, PL.spire.z + PL.spire.d / 2 + 2.4);
 const z10 = ({ flags: f }: QuestCtx): SideQuest | null => {
   if (!f.z10_job) return null;
   const how = f.z10_rule ? 'По Правилу двенадцать из цеха вышли все, кто был там больше года' : f.z10_buy ? 'Костю выкупили за триста крышек' : f.z10_riot ? 'Конвейер встал, Костя ушёл наверх с толпой' : '';

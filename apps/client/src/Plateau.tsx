@@ -14,7 +14,8 @@ import { PlateauLife } from './PlateauLife';
 import { ExpoTop } from './ExpoGate';
 import { SlumStreet, makeMesas, wastelandLook } from './SlumStreet';
 import {
-  PLATEAU, PLATEAU_X0, PLATEAU_BOXES, LIDA_DOOR, HOUSE7, PARTERRES, HOUSE_KIND, HOUSE_FENCE, YARD_LOUNGE, STREET_CANS, PARK_BENCHES, PROSPECT_SHOPS, CAFE_TABLES, TOPIARY, SLUM_SHACKS, PROSPECT_LAMPS, PROSPECT_BEDS, PROSPECT_BENCHES, ALLEY_LAMPS, ALLEY_PLANTS, SLUM_LAMPS, FIRE_BARRELS, CARAVANS, TOLK_STALLS, RAIL_PILLARS, FUTURE_HOUSES, CROWD_LOOPS, ZAVTRA,
+  PLATEAU, PLATEAU_X0, PLATEAU_BOXES, LIDA_DOOR, HOUSE7, PARTERRES, PARTERRE_VASES, HOUSE_KIND, HOUSE_FENCE, YARD_LOUNGE, STREET_CANS, PARK_BENCHES, PROSPECT_SHOPS, CAFE_TABLES, TOPIARY, SLUM_SHACKS, PROSPECT_LAMPS, PROSPECT_BEDS, PROSPECT_BENCHES, ALLEY_LAMPS, ALLEY_PLANTS, SLUM_LAMPS, FIRE_BARRELS, CARAVANS, TOLK_STALLS, RAIL_PILLARS, FUTURE_HOUSES, CROWD_LOOPS, ZAVTRA,
+  ARCH_KASSY, ARCH_BOOTHS, ROBOT_POSTS, WHEEL_PIT, PARK_SIGN, ALLEY_LAMP_X, ALLEY_PLANT_X, STELE_X, STELE_Z, SLUM_LAMP_Z, FIRE_Z, SERP_GATE_Z, GARLAND_R, CAROUSEL_BENCH_R, design,
   inPlateau, isBetween, wallPylons, type Look,
 } from '@db/shared';
 import { net } from './net';
@@ -22,6 +23,8 @@ import { Inst, Sign, type P as InstP } from './Surface';
 import { useCharacter } from './char/useCharacter';
 
 const X0 = PLATEAU_X0, P = PLATEAU, Pr = P.prospect;
+const LAWN = Pr.tram - 1.7;   // газон с фонтанами посреди Проспекта — до колей
+const TER = 3.4;              // ширина уступа Котлована
 
 // ——— земля, обрыв, стена, Арка ———
 function makeGround(k: Kit) {
@@ -33,26 +36,26 @@ function makeGround(k: Kit) {
   k.ground('sand', W(E.x0), K.z0, W(K.x0), K.z1); k.ground('sand', W(K.x1), K.z0, W(E.x1), K.z1);
   // Проспект, аллея, главная улица трущоб
   // Проспект: посередине газон с фонтанами, по бокам гранит под рельсами и тротуары (асфальт был тёмной рекой через весь город)
-  k.ground('paving', W(Pr.x0 - 8), Pr.z - Pr.w / 2, W(Pr.x1 + 8), Pr.z + Pr.w / 2, 0.02); k.ground('lawn', W(Pr.x0 - 4), Pr.z - 6.5, W(Pr.x1 + 4), Pr.z + 6.5, 0.03);
-  for (const s of [-1, 1]) k.box('cream', W(0), 0.08, Pr.z + s * 6.6, 2 * Pr.x1 + 8, 0.16, 0.3, 0, 2);
+  k.ground('paving', W(Pr.x0 - 8), Pr.z - Pr.w / 2, W(Pr.x1 + 8), Pr.z + Pr.w / 2, 0.02); k.ground('lawn', W(Pr.x0 - 3), Pr.z - LAWN, W(Pr.x1 + 3), Pr.z + LAWN, 0.03);
+  for (const s of [-1, 1]) k.box('cream', W(0), 0.08, Pr.z + s * (LAWN + 0.1), 2 * Pr.x1 + 6, 0.16, 0.3, 0, 2);
   // Парк Чудес и Квартал — на газоне, дорожки гранитом
-  k.ground('lawn', W(16), Pr.z + Pr.w / 2 + 6, W(Wl.x1 - 1.5), Wl.z1 - 1.5, 0.025); k.ground('lawn', W(8), Wl.z0 + 1.5, W(Wl.x1 - 1.5), P.aurora.z - P.aurora.d / 2 - 2, 0.025);
-  k.ground('paving', W(16), Pr.z + Pr.w / 2, W(Wl.x1 - 1.5), Pr.z + Pr.w / 2 + 12, 0.035); k.ground('paving', W(16), P.carousel[1] - 13, W(P.electrodrome.x - P.electrodrome.w / 2), P.carousel[1] + 13, 0.035);
+  k.ground('lawn', W(P.alley.w / 2 + 2), Pr.z + Pr.w / 2 + 4, W(Wl.x1 - 1.5), Wl.z1 - 1.5, 0.025); k.ground('lawn', W(4), Wl.z0 + 1.5, W(Wl.x1 - 1.5), P.aurora.z - P.aurora.d / 2 - 2, 0.025);
+  k.ground('paving', W(P.alley.w / 2 + 2), Pr.z + Pr.w / 2, W(Wl.x1 - 1.5), Pr.z + Pr.w / 2 + 6, 0.035); k.ground('paving', W(P.alley.w / 2 + 2), P.carousel[1] - 9, W(P.electrodrome.x - P.electrodrome.w / 2), P.carousel[1] + 9, 0.035);
   k.ground('paving', W(P.electrodrome.x - P.electrodrome.w / 2 - 2), P.electrodrome.z - P.electrodrome.d / 2 - 2, W(P.electrodrome.x + P.electrodrome.w / 2 + 2), P.electrodrome.z + P.electrodrome.d / 2 + 2, 0.035);
-  k.ground('paving', W(P.tir[0] - 8), P.tir[1] - 5, W(P.tir[0] + 8), P.tir[1] + 4, 0.035); k.ground('paving', W(P.kometa[0]), P.kometa[1] - 3, W(P.kometa[0] + 32), P.kometa[1] + 3, 0.035);
-  for (const z of [P.houses.rows[0] + P.houses.d / 2 + 7, P.houses.rows[1] + P.houses.d / 2 + 7]) k.ground('paving', W(8), z - 3, W(Wl.x1 - 1.5), z + 3, 0.035);
-  k.ground('paving', W(38), P.houses.rows[1] - 6, W(49), P.aurora.z - P.aurora.d / 2 - 2, 0.035);
+  k.ground('paving', W(P.tir[0] - 6), P.tir[1] - 4, W(P.tir[0] + 6), P.tir[1] + 3, 0.035); k.ground('paving', W(P.kometa[0]), P.kometa[1] - 2, W(P.kometa[0] + 32 * P.kometaS), P.kometa[1] + 2, 0.035);
+  for (const z of [P.houses.rows[0] + P.houses.d / 2 + 4.2, P.houses.rows[1] + P.houses.d / 2 + 4.2]) k.ground('paving', W(-2), z - 2, W(Wl.x1 - 1.5), z + 2, 0.035);
+  k.ground('paving', W(-2), P.houses.rows[1] - 6, W(2), P.aurora.z - P.aurora.d / 2 - 2, 0.035); k.ground('paving', W(47.5), P.houses.rows[1] - 6, W(51.5), P.aurora.z - P.aurora.d / 2 - 2, 0.035);
   k.ground('plaza', W(-P.alley.w / 2), P.alley.z0, W(P.alley.w / 2), P.alley.z1 + 4, 0.02);
   k.ground('plaza', W(Pr.x0 - 6), P.spire.z + P.spire.d / 2, W(Pr.x1 + 6), Pr.z - Pr.w / 2 - 0.05, 0.012);   // площадь перед фасадами
   k.ground('dirt', W(E.x0), P.road.z - P.road.w / 2, W(E.x1), P.road.z + P.road.w / 2, 0.02);
-  k.ground('dirt', W(-50), Wl.z1 + 2, W(50), P.road.z - P.road.w / 2, 0.015);
+  k.ground('dirt', W(-34), Wl.z1 + 2, W(50), P.road.z - P.road.w / 2, 0.015);
   // бордюры Проспекта
   for (const s of [-1, 1]) k.box('white', W(0), 0.08, Pr.z + s * (Pr.w / 2 + 0.2), 2 * Pr.x1 + 16, 0.16, 0.4, 0, 2);
   // Котлован: уступы вниз, на дне — чёрная вода
-  for (let i = 0; i < 6; i++) { const ins = i * 6, d = 2 + i * 2.6; const x0 = K.x0 + ins, x1 = K.x1 - ins, z0 = K.z0 + ins, z1 = K.z1 - ins;
-    k.box('rock', W((x0 + x1) / 2), -d / 2 - (i ? 2.6 * (i - 1) : 0) + (i ? 0 : 0), z0 + 3, x1 - x0, i ? 2.6 : 2, 6, 0, 6); k.box('rock', W((x0 + x1) / 2), -d / 2 - (i ? 2.6 * (i - 1) : 0), z1 - 3, x1 - x0, i ? 2.6 : 2, 6, 0, 6);
-    k.box('rock', W(x0 + 3), -d / 2 - (i ? 2.6 * (i - 1) : 0), (z0 + z1) / 2, 6, i ? 2.6 : 2, z1 - z0, 0, 6); k.box('rock', W(x1 - 3), -d / 2 - (i ? 2.6 * (i - 1) : 0), (z0 + z1) / 2, 6, i ? 2.6 : 2, z1 - z0, 0, 6); }
-  k.ground('pit', W(K.x0 + 34), K.z0 + 34, W(K.x1 - 34), K.z1 - 34, -14.6);
+  for (let i = 0; i < 6; i++) { const ins = i * TER, d = 2 + i * 2.6; const x0 = K.x0 + ins, x1 = K.x1 - ins, z0 = K.z0 + ins, z1 = K.z1 - ins;
+    k.box('rock', W((x0 + x1) / 2), -d / 2 - (i ? 2.6 * (i - 1) : 0) + (i ? 0 : 0), z0 + TER / 2, x1 - x0, i ? 2.6 : 2, TER, 0, 6); k.box('rock', W((x0 + x1) / 2), -d / 2 - (i ? 2.6 * (i - 1) : 0), z1 - TER / 2, x1 - x0, i ? 2.6 : 2, TER, 0, 6);
+    k.box('rock', W(x0 + TER / 2), -d / 2 - (i ? 2.6 * (i - 1) : 0), (z0 + z1) / 2, TER, i ? 2.6 : 2, z1 - z0, 0, 6); k.box('rock', W(x1 - TER / 2), -d / 2 - (i ? 2.6 * (i - 1) : 0), (z0 + z1) / 2, TER, i ? 2.6 : 2, z1 - z0, 0, 6); }
+  k.ground('pit', W(K.x0 + 6 * TER - 2), K.z0 + 6 * TER - 2, W(K.x1 - 6 * TER + 2), K.z1 - 6 * TER + 2, -14.6);
   // край плато: обрыв в низину (низина — далеко, её прячет дымка)
   const drop = 90, ring: [number, number, number, number][] = [[E.x0 - 6, E.z0 - 6, E.x1 + 6, E.z0], [E.x0 - 6, E.z1, E.x1 + 6, E.z1 + 6], [E.x0 - 6, E.z0, E.x0, E.z1], [E.x1, E.z0, E.x1 + 6, E.z1]];
   for (const [x0, z0, x1, z1] of ring) k.box('rock', W((x0 + x1) / 2), -drop / 2 + 0.6, (z0 + z1) / 2, x1 - x0, drop, z1 - z0, 0, 12);
@@ -85,12 +88,12 @@ function makeWall(k: Kit) {
   for (let i = 0; i < 12; i++) { const x = -15 + i * (30 / 11); k.box('steel', W(x), 0.55, z, 0.5, 1.1, 1.4); k.box(i === 4 || i === 6 || i === 8 ? 'greenN' : 'redN', W(x), 1.15, z - 0.55, 0.3, 0.1, 0.1); }
   for (const s of [-1, 1]) k.box('dark', W(s * 1.6), 1.4, z - 2.2, 0.35, 2.8, 0.6); k.box('dark', W(0), 2.9, z - 2.2, 3.6, 0.35, 0.6); k.box('cyan', W(0), 2.7, z - 2.5, 3, 0.08, 0.08);
   // кассы снаружи — глухие будки с окошком
-  for (const [x, bz, m] of [[-30, 240, 'sky'], [30, 240, 'sky']] as [number, number, MK][]) {
+  for (const [x, bz, m] of ARCH_KASSY.map(([x, z]) => [x, z, 'sky']) as [number, number, MK][]) {
     k.box(m, W(x), 1.4, bz, 7, 2.8, 4); k.box('glass', W(x), 2.2, bz + 2.05, 6, 1.4, 0.05); k.box('white', W(x), 3.1, bz, 7.8, 0.4, 4.8); k.box('goldN', W(x), 3.35, bz, 6, 0.1, 0.1);
   }
   // внутри у Арки — справочное бюро и Сберкасса: открытые будки, прилавок с окошком на юг, внутри человек (legends/progress.ts).
   // Столкновения — те же стенки в plateau.ts
-  for (const [x, bz, m] of [[-36, 214, 'mint'], [36, 214, 'mustard']] as [number, number, MK][]) {
+  for (const [x, bz, m] of ARCH_BOOTHS.map(([x, z], i) => [x, z, i ? 'mustard' : 'mint']) as [number, number, MK][]) {
     k.box(m, W(x), 1.7, bz - 1.85, 7, 3.4, 0.3); for (const s of [-1, 1]) k.box(m, W(x + s * 3.35), 1.7, bz, 0.3, 3.4, 4);
     k.box(m, W(x), 0.525, bz + 1.85, 7, 1.05, 0.3); k.box('dark', W(x), 1.09, bz + 1.95, 7.2, 0.06, 0.6);   // прилавок и полка
     for (const s of [-1, 1]) k.box(m, W(x + s * 2.6), 2.2, bz + 1.85, 1.2, 2.3, 0.3);
@@ -106,22 +109,26 @@ function makeWall(k: Kit) {
 function makeProspect(k: Kit) {
   const r = rnd(5);
   // фонтаны: гранитные чаши, вода, чаша-ваза в центре
-  for (const x of P.fountains) { const z = Pr.z; k.cyl('cream', W(x), 0.4, z, 7, 0.8, 7, 28); k.cyl('water', W(x), 0.72, z, 6.4, 0.08, 6.4, 28); k.cyl('cream', W(x), 1.6, z, 0.8, 2.4, 1.2, 12); k.cyl('gold', W(x), 2.9, z, 1.8, 0.3, 0.6, 16); }
+  for (const x of P.fountains) { const z = Pr.z, fr = P.fountainR; k.cyl('cream', W(x), 0.4, z, fr, 0.8, fr, 28); k.cyl('water', W(x), 0.72, z, fr - 0.6, 0.08, fr - 0.6, 28); k.cyl('cream', W(x), 1.6, z, 0.7, 2.4, 1.0, 12); k.cyl('gold', W(x), 2.9, z, 1.4, 0.3, 0.5, 16); }
   // «Дружба»: большая чаша, скульптура на колонне — фигуры держат шар-атом
-  const [dx, dz] = P.druzhba; k.cyl('cream', W(dx), 0.45, dz, 13, 0.9, 13, 36); k.cyl('water', W(dx), 0.82, dz, 12.3, 0.08, 12.3, 36);
-  k.cyl('concrete', W(dx), 5, dz, 2.6, 10, 2.2, 16); k.sphere('gold', W(dx), 11.8, dz, 2.2); k.torus('gold', W(dx), 11.8, dz, 3.2, 0.12, [Math.PI / 2, 0, 0]); k.torus('gold', W(dx), 11.8, dz, 3.2, 0.12, [Math.PI / 2, 1.05, 0]); k.torus('gold', W(dx), 11.8, dz, 3.2, 0.12, [Math.PI / 2, -1.05, 0]);
-  for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; k.box('gold', W(dx + Math.cos(a) * 3.2), 10.6, dz + Math.sin(a) * 3.2, 0.7, 2.4, 0.5, -a); }
+  const [dx, dz] = P.druzhba;
+  k.scaled(W(dx), dz, P.druzhbaS, () => {   // чертёж «Дружбы» — чаша 26 м; в городе — 0,6 от него
+    k.cyl('cream', W(dx), 0.45 / P.druzhbaS, dz, 13, 0.9 / P.druzhbaS, 13, 36); k.cyl('water', W(dx), 0.82 / P.druzhbaS, dz, 12.3, 0.08, 12.3, 36);
+    k.cyl('concrete', W(dx), 5, dz, 2.6, 10, 2.2, 16); k.sphere('gold', W(dx), 11.8, dz, 2.2); k.torus('gold', W(dx), 11.8, dz, 3.2, 0.12, [Math.PI / 2, 0, 0]); k.torus('gold', W(dx), 11.8, dz, 3.2, 0.12, [Math.PI / 2, 1.05, 0]); k.torus('gold', W(dx), 11.8, dz, 3.2, 0.12, [Math.PI / 2, -1.05, 0]);
+    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; k.box('gold', W(dx + Math.cos(a) * 3.2), 10.6, dz + Math.sin(a) * 3.2, 0.7, 2.4, 0.5, -a); }
+  });
   // фонари-шары вдоль Проспекта и аллеи
   for (const x of PROSPECT_LAMPS) for (const s of [-1, 1]) { k.cyl('dark', W(x), 3, Pr.z + s * Pr.lamps, 0.12, 6, 0.18, 8); k.sphere('lampN', W(x), 6.3, Pr.z + s * Pr.lamps, 0.45); }
-  for (const z of ALLEY_LAMPS) for (const s of [-1, 1]) { k.cyl('dark', W(s * 13), 3, z, 0.12, 6, 0.18, 8); k.sphere('lampN', W(s * 13), 6.3, z, 0.45); }
+  for (const z of ALLEY_LAMPS) for (const s of [-1, 1]) { k.cyl('dark', W(s * ALLEY_LAMP_X), 3, z, 0.12, 6, 0.18, 8); k.sphere('lampN', W(s * ALLEY_LAMP_X), 6.3, z, 0.45); }
   // трамвайные пути (две колеи) и остановки-навесы
   for (const s of [-1, 1]) for (const o of [-0.72, 0.72]) k.box('steel', W(0), 0.05, Pr.z + s * Pr.tram + o, 2 * Pr.x1 + 10, 0.08, 0.12, 0, 4);
   // остановки: узкий навес между колеёй и тротуаром — ни трамвай, ни толпа сквозь него не идут
-  for (const x of P.stops) for (const s of [-1, 1]) { const z = Pr.z + s * (Pr.tram + 2.1); k.box('white', W(x + s * 20), 3, z, 8, 0.25, 1.4); for (const ox of [-3.5, 3.5]) k.cyl('steel', W(x + s * 20 + ox), 1.5, z + s * 0.5, 0.08, 3, 0.08, 8); k.box('glass', W(x + s * 20), 1.8, z + s * 0.5, 8, 2, 0.05); }   // стекло между стойками: за ним идёт толпа
+  for (const x of P.stops) for (const s of [-1, 1]) { const z = Pr.z + s * (Pr.tram + 2.1), sx = x + s * P.stopDx; k.box('white', W(sx), 3, z, 8, 0.25, 1.4); for (const ox of [-3.5, 3.5]) k.cyl('steel', W(sx + ox), 1.5, z + s * 0.5, 0.08, 3, 0.08, 8); k.box('glass', W(sx), 1.8, z + s * 0.5, 8, 2, 0.05); }   // стекло между стойками: за ним идёт толпа
   // клумбы и скамьи
   for (const [x, s] of PROSPECT_BEDS) { const z = Pr.z + s * Pr.beds; k.box('cream', W(x), 0.3, z, 3, 0.6, 1.4); k.box('flowers', W(x), 0.63, z, 2.7, 0.08, 1.1); }   // поверх — цветы gazania (Props)
   // плакаты «Прогресса»: стелы на перекрёстке аллеи
-  for (const s of [-1, 1]) { k.box('dark', W(s * 22), 4, Pr.z + 24, 0.8, 8, 3); k.box(s < 0 ? 'cyan' : 'pinkN', W(s * 22), 4, Pr.z + 24, 0.85, 7.4, 0.12); }
+  for (const s of [-1, 1]) k.cyl('steel', W(PARK_SIGN[0] + s * 2.6), 2.45, PARK_SIGN[1] + 0.2, 0.09, 4.9, 0.11, 8);   // стойки вывески «ПАРК ЧУДЕС»
+  for (const s of [-1, 1]) { k.box('dark', W(s * STELE_X), 4, STELE_Z, 0.8, 8, 3); k.box(s < 0 ? 'cyan' : 'pinkN', W(s * STELE_X), 4, STELE_Z, 0.85, 7.4, 0.12); }
 }
 
 
@@ -138,15 +145,17 @@ function makeGreen(k: Kit) {
     // цветник: вытянутый вдоль длинной стороны, с узором из двух тонов
     const fw = Math.max(2, w - 8), fd = Math.max(1.4, d - 8);
     k.ground('flowers', W(cx - fw / 2), cz - fd / 2, W(cx + fw / 2), cz + fd / 2, 0.045);
-    // гранитные вазы на углах
-    for (const [x, z] of [[x0 + 1.2, z0 + 1.2], [x1 - 1.2, z0 + 1.2], [x0 + 1.2, z1 - 1.2], [x1 - 1.2, z1 - 1.2]]) { k.cyl('cream', W(x), 0.35, z, 0.32, 0.7, 0.22, 12); k.cyl('cream', W(x), 0.8, z, 0.55, 0.22, 0.4, 14); k.cyl('hedge', W(x), 1.0, z, 0.45, 0.2, 0.5, 12); }
+    // гранитные вазы на углах (у узких полос перед фасадами — по краям; там же, где их столкновения)
+    for (const [x, z] of PARTERRE_VASES) if (x > x0 && x < x1 && z > z0 && z < z1) { k.cyl('cream', W(x), 0.35, z, 0.32, 0.7, 0.22, 12); k.cyl('cream', W(x), 0.8, z, 0.55, 0.22, 0.4, 14); k.cyl('hedge', W(x), 1.0, z, 0.45, 0.2, 0.5, 12); }
   }
 }
 
 // ——— павильоны ———
 function makePavilions(k: Kit) {
   // Шпиль Прогресса: стилобат ступенями, игла с рёбрами, шар с часами (шар и кольцо — отдельно, светятся)
-  const S = P.spire;
+  // большие павильоны нарисованы по чертежу прежнего размера (design) и ужаты Kit.scaled до своего s (Р10, 18.12.2026)
+  const S = { ...design(P.spire), tower: P.spire.tower / P.spire.s, towerH: P.spire.towerH / P.spire.s };
+  k.scaled(W(S.x), S.z, P.spire.s, () => {
   for (let i = 0; i < 3; i++) k.box(i ? 'cream' : 'concrete', W(S.x), (i + 0.5) * S.h / 3, S.z, S.w - i * 8, S.h / 3, S.d - i * 8, 0, 3);
   for (let i = 0; i < 8; i++) k.box('white', W(S.x - 16 + i * 4.6), S.h / 2 + 3, S.z + S.d / 2 - 12.5, 1.2, S.h - 2, 1.2);
   // ствол уступами: на каждой грани — ленты окон тёмного стекла между светлыми лопатками, по уступам латунный карниз
@@ -164,37 +173,45 @@ function makePavilions(k: Kit) {
   k.cyl('gold', W(S.x), top + 5, S.z, tw * 0.5, 0.5, tw * 0.5, 16); k.cyl('steel', W(S.x), top + 14, S.z, 0.25, 18, 0.9, 10); k.sphere('redN', W(S.x), top + 23.4, S.z, 0.7);
   k.box('cyan', W(S.x), S.h + S.towerH / 2, S.z + S.tower / 2 + 0.05, 0.3, S.towerH - 12, 0.1);
   // вход в Шпиль: портал и ступени
-  k.box('gold', W(S.x), 5, S.z + S.d / 2 + 0.6, 14, 0.5, 1.2); for (const sx of [-1, 1]) k.box('gold', W(S.x + sx * 7.2), 2.5, S.z + S.d / 2 + 0.6, 0.6, 5, 1.2);   // пилоны портала держат перемычку for (let i = 0; i < 4; i++) k.box('cream', W(S.x), 0.1 + i * 0.2, S.z + S.d / 2 + 2 - i * 0.6, 18, 0.2, 1.2);
+  k.box('gold', W(S.x), 5, S.z + S.d / 2 + 0.6, 14, 0.5, 1.2); for (const sx of [-1, 1]) k.box('gold', W(S.x + sx * 7.2), 2.5, S.z + S.d / 2 + 0.6, 0.6, 5, 1.2);   // пилоны портала держат перемычку
+  for (let i = 0; i < 4; i++) k.box('cream', W(S.x), 0.1 + i * 0.2, S.z + S.d / 2 + 2 - i * 0.6, 18, 0.2, 1.2);   // ступени (были закомментированы хвостом строки выше)
+  });
   // «Космос»: корпус со стеклянным фасадом, купол, ракета на ферме
-  const C = P.cosmos;
+  const C = design(P.cosmos);
+  k.scaled(W(C.x), C.z, P.cosmos.s, () => {
   k.box('dark', W(C.x), C.h / 2, C.z, C.w, C.h, C.d, 0, 3); k.box('glass', W(C.x), C.h / 2, C.z + C.d / 2 + 0.1, C.w - 6, C.h - 3, 0.1);
   for (let i = 0; i < 9; i++) k.box('gold', W(C.x - C.w / 2 + 3 + i * (C.w - 6) / 8), C.h / 2, C.z + C.d / 2 + 0.25, 0.3, C.h - 3, 0.3);
   k.sphere('glass', W(C.x), C.h, C.z, 14, true); k.torus('pinkN', W(C.x), C.h + 0.2, C.z, 14, 0.3, [Math.PI / 2, 0, 0]);
   k.box('pinkN', W(C.x), C.h - 1.2, C.z + C.d / 2 + 0.15, C.w - 4, 0.3, 0.2); k.box('cyan', W(C.x), 1.0, C.z + C.d / 2 + 0.12, C.w - 4, 0.2, 0.16);   // неон на самой стене, не в воздухе перед ней
-  const [rx, rz] = P.rocket; k.box('concrete', W(rx), 2.5, rz, 14, 5, 14, 0, 3);
+  });
+  const [rx, rz] = P.rocket; k.scaled(W(rx), rz, P.cosmos.s, () => { k.box('concrete', W(rx), 2.5, rz, 14, 5, 14, 0, 3);
   k.cyl('white', W(rx), 5 + 20, rz, 3, 40, 3, 24); k.cyl('red', W(rx), 5 + 40 + 5, rz, 3, 10, 0.2, 24); k.cyl('red', W(rx), 5 + 12, rz, 3.05, 3, 3.05, 24);
   for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; k.add('red', new THREE.BoxGeometry(0.4, 9, 5), W(rx + Math.cos(a) * 4.5), 9.5, rz + Math.sin(a) * 4.5, [0, -a, 0]); }
-  for (const s of [-1, 1]) { k.box('steel', W(rx + s * 6.5), 22, rz, 0.6, 44, 0.6); k.box('steel', W(rx + s * 6.5), 22, rz + 2, 0.6, 44, 0.6); } for (let y = 8; y < 44; y += 6) k.box('steel', W(rx), y, rz + 1, 13.6, 0.3, 0.3);
+  for (const s of [-1, 1]) { k.box('steel', W(rx + s * 6.5), 22, rz, 0.6, 44, 0.6); k.box('steel', W(rx + s * 6.5), 22, rz + 2, 0.6, 44, 0.6); } for (let y = 8; y < 44; y += 6) k.box('steel', W(rx), y, rz + 1, 13.6, 0.3, 0.3); });
   // «Изобилие»: барабан и стеклянный купол
-  const I = P.izobilie; k.cyl('cream', W(I.x), 4, I.z, I.d / 2, 8, I.d / 2, 40); k.sphere('glass', W(I.x), 8, I.z, I.d / 2 - 1, true); k.torus('goldN', W(I.x), 8.2, I.z, I.d / 2 - 0.5, 0.25, [Math.PI / 2, 0, 0]);
+  const I = design(P.izobilie); k.scaled(W(I.x), I.z, P.izobilie.s, () => { k.cyl('cream', W(I.x), 4, I.z, I.d / 2, 8, I.d / 2, 40); k.sphere('glass', W(I.x), 8, I.z, I.d / 2 - 1, true); k.torus('goldN', W(I.x), 8.2, I.z, I.d / 2 - 0.5, 0.25, [Math.PI / 2, 0, 0]);
   for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; k.box('gold', W(I.x + Math.cos(a) * (I.d / 2 + 0.4)), 4, I.z + Math.sin(a) * (I.d / 2 + 0.4), 0.6, 8, 0.6, -a); }
-  for (const s of [-1, 1]) k.box('cream', W(I.x + s * (I.w / 2 - 6)), 3, I.z, 8, 6, I.d - 8, 0, 3);
+  for (const s of [-1, 1]) k.box('cream', W(I.x + s * (I.w / 2 - 6)), 3, I.z, 8, 6, I.d - 8, 0, 3); });
   // «Аврора»: театр с колоннадой и фронтоном
-  const A = P.aurora; k.box('cream', W(A.x), A.h / 2, A.z - 4, A.w, A.h, A.d - 8, 0, 3);
+  const A = design(P.aurora); k.scaled(W(A.x), A.z, P.aurora.s, () => { k.box('cream', W(A.x), A.h / 2, A.z - 4, A.w, A.h, A.d - 8, 0, 3);
   for (let i = 0; i < 10; i++) k.cyl('white', W(A.x - A.w / 2 + 4 + i * (A.w - 8) / 9), (A.h - 1.1) / 2, A.z + A.d / 2 - 2, 1, A.h - 1.1, 1.1, 14); // колонны до карниза (раньше не доставали 0.9 м)
   k.box('white', W(A.x), A.h - 0.5, A.z + A.d / 2 - 3.75, A.w + 0.4, 1.2, 8.5); // фронтон: треугольная призма шириной во весь фасад, 7 м высотой, лежит на карнизе (раньше вставала на ребро и торчала на 45 м)
   k.add('cream', new THREE.CylinderGeometry(1, 1, 5, 3, 1).rotateX(-Math.PI / 2).scale(A.w / 2 / 0.866, 7 / 1.5, 1).translate(0, 7 / 3, 0), W(A.x), A.h, A.z + A.d / 2 - 2);
-  for (let i = 0; i < 3; i++) k.box('cream', W(A.x), 0.1 + i * 0.2, A.z + A.d / 2 + 1 - i * 0.7, A.w - 6, 0.2, 1.4);
+  for (let i = 0; i < 3; i++) k.box('cream', W(A.x), 0.1 + i * 0.2, A.z + A.d / 2 + 1 - i * 0.7, A.w - 6, 0.2, 1.4); });
   // Колесо обозрения: ноги-фермы (обод с кабинами крутится отдельно)
   // ноги сходятся к оси (верх у x = ±0,6, z = ±2,8; низ на бетонных пятках у x = ±9, z = ±5), между ними две распорки
-  const Wh = P.wheel; for (const s of [-1, 1]) for (const f of [-1, 1]) {
+  const Wh = { ...P.wheel, r: P.wheel.r / P.wheel.s }; k.scaled(W(Wh.x), Wh.z, P.wheel.s, () => { for (const s of [-1, 1]) for (const f of [-1, 1]) {
     k.add('steel', new THREE.BoxGeometry(0.9, 34.1, 0.9), W(Wh.x + s * 4.8), 16.5, Wh.z + f * 3.9, [-f * 0.0666, 0, s * 0.2487]);
     k.box('concrete', W(Wh.x + s * 9), 0.25, Wh.z + f * 5, 2.2, 0.5, 2.2);
   }
   for (const f of [-1, 1]) for (const y of [10, 22]) k.box('steel', W(Wh.x), y, Wh.z + f * (5 - 2.2 * y / 33), 2 * (9 - 8.4 * y / 33), 0.4, 0.4);
-  k.cyl('dark', W(Wh.x), Wh.r + 3, Wh.z, 1.2, 12, 1.2, 12, [Math.PI / 2, 0, 0]); k.box('pink', W(Wh.x), 1.5, Wh.z + 12, 6, 3, 4);
+  k.cyl('dark', W(Wh.x), Wh.r + 3, Wh.z, 1.2, 12, 1.2, 12, [Math.PI / 2, 0, 0]); });
+  k.box('pink', W(Wh.x), 1.5, Wh.z + 12 * P.wheel.s, 5, 3, 3.4);   // будка кассы колеса — в настоящий рост
+  // посадочная площадка: плита и глухая ограда по пояс — кабины внизу проходят над плитой (столкновение — plateau.ts WHEEL_PIT)
+  { const [pw, pd] = WHEEL_PIT; k.box('concrete', W(Wh.x), 0.15, Wh.z, pw, 0.3, pd);
+    for (const s of [-1, 1]) { k.box('mustard', W(Wh.x), 0.65, Wh.z + s * (pd / 2 - 0.06), pw, 0.7, 0.12); k.box('mustard', W(Wh.x + s * (pw / 2 - 0.06)), 0.65, Wh.z, 0.12, 0.7, pd); k.box('steel', W(Wh.x), 1.05, Wh.z + s * (pd / 2 - 0.06), pw + 0.1, 0.08, 0.16); k.box('steel', W(Wh.x + s * (pw / 2 - 0.06)), 1.05, Wh.z, 0.16, 0.08, pd + 0.1); } }
   // зал автоматов: ангар с полукруглой крышей
-  const Au = P.automatics; k.box('cream', W(Au.x), 3, Au.z, Au.w, 6, Au.d, 0, 3);
+  const Au = design(P.automatics); k.scaled(W(Au.x), Au.z, P.automatics.s, () => { k.box('cream', W(Au.x), 3, Au.z, Au.w, 6, Au.d, 0, 3);
   { const g = new THREE.CylinderGeometry(Au.d / 2, Au.d / 2, Au.w, 32, 1, false, 0, Math.PI), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * Math.PI * Au.d / 2, uv.getY(i) * Au.w);   // UV в метрах: k.add их не пересчитывает, и одна картинка тянулась на 70 м
     g.rotateZ(Math.PI / 2); g.scale(1, (Au.h - 6) / (Au.d / 2), 1); k.add('vaultMint', g, W(Au.x), 6, Au.z);   // свод — пологий, мятный профлист
     for (let i = 0; i < 7; i++) { const t = new THREE.TorusGeometry(Au.d / 2, 0.12, 6, 32, Math.PI); t.rotateY(Math.PI / 2); t.scale(1, (Au.h - 6) / (Au.d / 2), 1); const rx = Au.x - Au.w / 2 + 2 + i * (Au.w - 4) / 6; k.add('gold', t, W(rx), 5.95, Au.z); for (const sd of [-1, 1]) k.box('gold', W(rx), 3.02, Au.z + sd * (Au.d / 2 + 0.1), 0.4, 6.04, 0.2); } }   // рёбра свода спускаются по стенам латунными лопатками до земли
@@ -205,23 +222,23 @@ function makePavilions(k: Kit) {
     for (const oz of [-13, 0, 13]) { k.box('dark', W(fx + 0.03), 2.4, Au.z + oz, 0.06, 3.6, 5.2); k.box('glass', W(fx + 0.07), 2.4, Au.z + oz, 0.03, 3.5, 5.1);
       for (const s2 of [-1, 1]) k.box('gold', W(fx + 0.11), 2.4, Au.z + oz + s2 * 2.65, 0.1, 3.8, 0.14); k.box('gold', W(fx + 0.11), 4.25, Au.z + oz, 0.1, 0.14, 5.4); k.box('white', W(fx + 0.16), 0.55, Au.z + oz, 0.3, 0.1, 5.6);
       for (let j = 0; j < 3; j++) { const mz = Au.z + oz - 1.6 + j * 1.6; k.box('red', W(fx - 0.6), 1.0, mz, 0.7, 2.0, 1.0); k.box(j === 1 ? 'cyan' : j ? 'goldN' : 'pinkN', W(fx - 0.24), 1.45, mz, 0.02, 0.55, 0.7); } }
-    for (const oz of [-19.5, -6.5, 6.5, 19.5]) k.box('gold', W(fx + 0.08), 3, Au.z + oz, 0.16, 6, 0.4); }
+    for (const oz of [-19.5, -6.5, 6.5, 19.5]) k.box('gold', W(fx + 0.08), 3, Au.z + oz, 0.16, 6, 0.4); } });
   // депо и пневмопочта
-  const D = P.depot; k.box('concrete', W(D.x), D.h / 2, D.z, D.w, D.h, D.d, 0, 3); for (let i = 0; i < 4; i++) k.box('shutter', W(D.x - 24 + i * 16), 3, D.z + D.d / 2 + 0.1, 10, 6, 0.2);
+  const D = design(P.depot); k.scaled(W(D.x), D.z, P.depot.s, () => { k.box('concrete', W(D.x), D.h / 2, D.z, D.w, D.h, D.d, 0, 3); for (let i = 0; i < 4; i++) k.box('shutter', W(D.x - 21 + i * 14), 3, D.z + D.d / 2 + 0.1, 9, 6, 0.2);   /* ворота в пределах фасада: крайние раньше торчали за угол */
   for (let i = 0; i < 3; i++) k.cyl('glass', W(D.x + 20), D.h + 4, D.z - 10 + i * 8, 0.7, 60, 0.7, 10, [0, 0, Math.PI / 2]);
   // трубы пневмопочты выходят за край депо на 15 м: держит их мачта с поперечиной (коллайдер в PLATEAU_BOXES)
   for (let i = 0; i < 3; i++) k.cyl('steel', W(D.x + 47), (D.h + 3.3) / 2, D.z - 10 + i * 8, 0.22, D.h + 3.3, 0.26, 8);
-  k.box('steel', W(D.x + 47), D.h + 3.2, D.z - 2, 0.35, 0.3, 18);
+  k.box('steel', W(D.x + 47), D.h + 3.2, D.z - 2, 0.35, 0.3, 18); });
   // «Здоровье»: белый павильон с зелёным крестом
-  const H = P.health; k.box('white', W(H.x), H.h / 2, H.z, H.w, H.h, H.d, 0, 3); k.box('greenN', W(H.x), H.h - 2.5, H.z + H.d / 2 + 0.04, 1.2, 4, 0.1); k.box('greenN', W(H.x), H.h - 2.5, H.z + H.d / 2 + 0.04, 4, 1.2, 0.1);
+  const H = P.health; k.box('white', W(H.x), H.h / 2, H.z, H.w, H.h, H.d, 0, 3); k.box('greenN', W(H.x), H.h - 2.1, H.z + H.d / 2 + 0.04, 1.1, 3.6, 0.1); k.box('greenN', W(H.x), H.h - 2.1, H.z + H.d / 2 + 0.04, 3.6, 1.1, 0.1);   // крест выше двери: иначе низ креста и стекло двери в одной плоскости мерцают
   // Парк Чудес: электродром, «Комета» (руина горок), тир, мороженое; карусель крутится отдельно
-  const El = P.electrodrome; k.box('steel', W(El.x), 0.3, El.z, El.w, 0.6, El.d); for (const s of [-1, 1]) { k.box('dark', W(El.x), 3, El.z + s * El.d / 2, El.w, 0.3, 0.3); k.box('dark', W(El.x + s * El.w / 2), 3, El.z, 0.3, 0.3, El.d); }
+  const El = design(P.electrodrome); k.scaled(W(El.x), El.z, P.electrodrome.s, () => { k.box('steel', W(El.x), 0.3, El.z, El.w, 0.6, El.d); for (const s of [-1, 1]) { k.box('dark', W(El.x), 3, El.z + s * El.d / 2, El.w, 0.3, 0.3); k.box('dark', W(El.x + s * El.w / 2), 3, El.z, 0.3, 0.3, El.d); }
   k.box('steel', W(El.x), El.h, El.z, El.w, 0.15, El.d); for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) k.cyl('steel', W(El.x + sx * El.w / 2), El.h / 2, El.z + sz * El.d / 2, 0.25, El.h, 0.25, 8);
-  for (let i = 0; i < 7; i++) { const a = i * 0.9; k.box(i % 2 ? 'red' : 'blue', W(El.x - 12 + i * 4), 0.9, El.z + Math.sin(a) * 8, 2, 0.8, 1.4, a); }
+  for (let i = 0; i < 7; i++) { const a = i * 0.9; k.box(i % 2 ? 'red' : 'blue', W(El.x - 12 + i * 4), 0.9, El.z + Math.sin(a) * 8, 2, 0.8, 1.4, a); } });
   { const [kx, kz] = P.kometa, [tx, tz] = P.tir, [ix, iz] = P.icecream;
-    k.add('rust', new THREE.BoxGeometry(30, 1, 3), W(kx + 15.5), 7, kz, [0, 0, 0.12]); k.add('rust', new THREE.BoxGeometry(3, 1, 24), W(kx + 29), 5, kz + 12, [0.2, 0, 0]);
-    for (let i = 0; i < 6; i++) k.cyl('rust', W(kx + 3 + i * 5), 3.4, kz, 0.25, 6.8, 0.25, 8); k.cyl('rust', W(kx + 29), 2.25, kz + 12, 0.25, 4.5, 0.25, 8);
-    k.box('canvasR', W(tx), 2.9, tz, 12.6, 0.15, 4.6); for (const [sx, z] of [[-6, -1.6], [6, -1.6], [-6, 2.1], [6, 2.1]]) k.cyl('steel', W(tx + sx), 1.42, tz + z, 0.06, 2.84, 0.06, 6); k.box('planks', W(tx), 1.1, tz - 1.6, 12, 1.1, 0.8); k.box('pink', W(ix), 1.5, iz, 4, 3, 4); k.sphere('mint', W(ix), 3.4, iz, 1.4); }
+    k.scaled(W(kx), kz, P.kometaS, () => { k.add('rust', new THREE.BoxGeometry(30, 1, 3), W(kx + 15.5), 7, kz, [0, 0, 0.12]); k.add('rust', new THREE.BoxGeometry(3, 1, 24), W(kx + 29), 5, kz + 12, [0.2, 0, 0]);
+      for (let i = 0; i < 6; i++) k.cyl('rust', W(kx + 3 + i * 5), 3.4, kz, 0.25, 6.8, 0.25, 8); k.cyl('rust', W(kx + 29), 2.25, kz + 12, 0.25, 4.5, 0.25, 8); });
+    k.scaled(W(tx), tz, P.tirS, () => { k.box('canvasR', W(tx), 2.9, tz, 12.6, 0.15, 4.6); for (const [sx, z] of [[-6, -1.6], [6, -1.6], [-6, 2.1], [6, 2.1]]) k.cyl('steel', W(tx + sx), 1.42, tz + z, 0.06, 2.84, 0.06, 6); k.box('planks', W(tx), 1.1, tz - 1.6, 12, 1.1, 0.8); }); k.box('pink', W(ix), 1.5, iz, 4, 3, 4); k.sphere('mint', W(ix), 3.4, iz, 1.4); }
   // «Здоровье»: стеклянная дверь под козырьком (вход в зал clinic) и пандус
   { const z = H.z + H.d / 2; k.box('glass', W(H.x), 1.4, z + 0.06, 3.2, 2.8, 0.06); for (const s of [-1, 0, 1]) k.box('steel', W(H.x + s * 1.65), 1.45, z + 0.09, 0.12, 2.9, 0.1); k.box('steel', W(H.x), 2.9, z + 0.09, 3.4, 0.12, 0.1);
     k.box('white', W(H.x), 3.4, z + 1.2, 6, 0.25, 2.4); for (const s of [-1, 1]) k.cyl('steel', W(H.x + s * 2.8), 1.65, z + 2.2, 0.07, 3.3, 0.07, 8); k.box('cream', W(H.x), 0.05, z + 1.6, 4, 0.1, 3.2); }
@@ -236,7 +253,7 @@ const HOUSE_EAVE = [3.4, 4.2, 6.0];   // карниз: двускатный, «�
 function houseWindows(kind: number): [number, number, number, number][] {
   if (kind === 0) return [[0.4, 1.5, 1.5, 0.9], [3.8, 1.5, 1.5, 0.9]];
   if (kind === 1) return [[2.6, 4.2, 1.9, 0.8]];
-  return [[1.9, 6.4, 2.2, 0.55], [-2.2, 1.4, 1.4, 3.9], [1.2, 1.4, 1.4, 3.9], [4.2, 1.4, 1.4, 3.9]];
+  return [[1.6, 6.0, 2.2, 0.55], [-2.2, 1.4, 1.4, 3.9], [1.2, 1.4, 1.4, 3.9], [4.2, 1.4, 1.4, 3.9]];
 }
 /** Окно на грани: тёмное стекло, белая рама с импостом, подоконник; ставни — по желанию. ax: 'z' — грань смотрит по ±z, 'x' — по ±x */
 function windowOn(k: Kit, ax: 'z' | 'x', sg: number, face: number, c: number, y0: number, w: number, h: number, shutter?: MK) {
@@ -351,7 +368,7 @@ function makeDense(k: Kit) {
         if (i < n) { const wx = X ? px + 2.5 : cx + (f === 'e' ? 1 : -1) * (w / 2 + 0.03), wz = X ? cz - d / 2 - 0.03 : pz + 2.5; k.box('dark', W(wx), h * 0.5, wz, X ? 2 : 0.06, h * 0.55, X ? 0.06 : 2); } }   // окно лежит на стене, а не в воздухе
       k.box('gold', W(X ? cx : cx + (f === 'e' ? 1 : -1) * (w / 2 + 0.2)), h - 0.9, X ? cz - d / 2 - 0.2 : cz, X ? w : 0.3, 0.25, X ? 0.3 : d); }
   };
-  { const A = P.aurora; dress(A.x, A.z - 4, A.w, A.d - 8, A.h, ['n', 'e', 'w']); const H = P.health; dress(H.x, H.z, H.w, H.d, H.h, ['n', 'e', 'w']); }
+  { const A = P.aurora; dress(A.x, A.z - 4 * A.s, A.w, A.d - 8 * A.s, A.h, ['n', 'e', 'w']); const H = P.health; dress(H.x, H.z, H.w, H.d, H.h, ['n', 'e', 'w']); }
   const tops: MK[] = ['red', 'teal', 'mustard', 'cream'];
   CAFE_TABLES.forEach(([x, z], i) => {
     // стол и два стула — модель outdoor_table_chair_set_01 (Props); здесь зонт: стойка сквозь стол и купол
@@ -370,7 +387,7 @@ function makeDense(k: Kit) {
       k.add('dark', g, W((x + px) / 2), (yy + py) / 2, (z + pz) / 2); if (j < n) k.box(j % 3 ? 'lampN' : 'goldN', W(x), yy - 0.1, z, 0.12, 0.16, 0.12); px = x; pz = z; py = yy; }
   };
   PROSPECT_LAMPS.forEach((x, i) => { if (i % 2 === 0) garland(x, Pr.z - Pr.lamps, x, Pr.z + Pr.lamps, 6.0, 1.6); });
-  for (const z of ALLEY_LAMPS) garland(-13, z, 13, z, 6.0, 0.9);
+  for (const z of ALLEY_LAMPS) garland(-ALLEY_LAMP_X, z, ALLEY_LAMP_X, z, 6.0, 0.6);
 }
 
 // ——— Сто первый километр ———
@@ -384,7 +401,7 @@ function makeSlum(k: Kit) {
       k.box('dark', W(cx + (r() - 0.5) * cw * 0.4), 1, z + d / 2 + 0.03, 1, 2, 0.06); if (r() < 0.4) k.box('canvasR', W(cx), 2.2, z + d / 2 + 1, cw * 0.8, 0.06, 2); }
   }
   // лачуга Воронец (зал shack): дверь на дорогу из старой двери от холодильника, крыльцо из поддона, ведро у входа
-  { const [lx, lz] = LIDA_DOOR, fz = 303.22; k.box('planks', W(lx), 1.0, fz, 1.0, 2.0, 0.08); k.box('rust', W(lx), 2.05, fz - 0.02, 1.3, 0.12, 0.12); for (const s of [-1, 1]) k.box('rust', W(lx + s * 0.58), 1.02, fz - 0.02, 0.1, 2.05, 0.1);
+  { const [lx, lz] = LIDA_DOOR, fz = LIDA_DOOR[1] + 2.32;   // дверь на северной стене лачуги, точка входа — в 2,3 м перед ней k.box('planks', W(lx), 1.0, fz, 1.0, 2.0, 0.08); k.box('rust', W(lx), 2.05, fz - 0.02, 1.3, 0.12, 0.12); for (const s of [-1, 1]) k.box('rust', W(lx + s * 0.58), 1.02, fz - 0.02, 0.1, 2.05, 0.1);
     k.box('planks', W(lx), 0.06, fz - 0.7, 1.4, 0.12, 1.0); k.cyl('steel', W(lx + 1.1), 0.2, fz - 0.5, 0.18, 0.4, 0.15, 10); void lz; }
   // Толкучка: лотки под тентами
   TOLK_STALLS.forEach(([x, z], i) => { k.box('planks', W(x), 0.55, z, 5, 1.1, 3); for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.cyl('steel', W(x + sx * 2.4), 1.3, z + sz * 1.4, 0.06, 2.6, 0.06, 6); k.add(i % 2 ? 'canvasR' : 'canvasG', new THREE.BoxGeometry(5.6, 0.06, 3.6), W(x), 2.65, z, [0.12, 0, 0]); });
@@ -400,7 +417,7 @@ function makeSlum(k: Kit) {
   // клиника Ады, часовня, штаб Гвоздя (контейнеры)
   const Cl = P.clinic; k.box('cream', W(Cl.x), Cl.h / 2, Cl.z, Cl.w, Cl.h, Cl.d); k.box('redN', W(Cl.x), Cl.h - 1, Cl.z - Cl.d / 2 - 0.1, 0.6, 2, 0.1); k.box('redN', W(Cl.x), Cl.h - 1, Cl.z - Cl.d / 2 - 0.1, 2, 0.6, 0.1);
   const Ch = P.chapel; k.box('planks', W(Ch.x), Ch.h / 2, Ch.z, Ch.w, Ch.h, Ch.d, 0, 2); k.cyl('planks', W(Ch.x), Ch.h + 3, Ch.z - Ch.d / 2 + 3, 2.2, 6, 2.2, 8); k.sphere('gold', W(Ch.x), Ch.h + 6.5, Ch.z - Ch.d / 2 + 3, 1.6);
-  const G = P.gvozd; for (let i = 0; i < 3; i++) k.box(i === 1 ? 'blue' : 'rust', W(G.x - 6 + i * 6), G.h / 4 + (i === 1 ? G.h / 2 : 0), G.z, 5.8, G.h / 2, G.d, 0, 2); k.box('rust', W(G.x), G.h / 4, G.z, 5.8, G.h / 2, G.d);
+  const G = P.gvozd, gw = G.w / 3 - 0.1; for (let i = 0; i < 3; i++) k.box(i === 1 ? 'blue' : 'rust', W(G.x + (i - 1) * G.w / 3), G.h / 4 + (i === 1 ? G.h / 2 : 0), G.z, gw, G.h / 2, G.d, 0, 2); k.box('rust', W(G.x), G.h / 4, G.z, gw, G.h / 2, G.d);   // контейнеры не шире штаба (стояли на 2 м за его коробкой)
   // станция «Выставка», эстакада монорельса до края плато, караванный двор
   const St = P.station; k.box('concrete', W(St.x), St.h / 2, St.z, St.w, St.h, St.d, 0, 3); k.box('white', W(St.x), St.h + 0.4, St.z, St.w + 4, 0.8, St.d + 6);
   k.box('glass', W(St.x), 3, St.z - St.d / 2 - 0.1, St.w - 8, 4, 0.1); k.box('cyan', W(St.x), St.h - 1, St.z - St.d / 2 - 0.09, St.w - 6, 0.2, 0.2);
@@ -409,14 +426,15 @@ function makeSlum(k: Kit) {
   k.box('white', W(St.x - 4), P.rail.h + 2.4, P.rail.z + 0.2, 14, 3, 3); k.box('blue', W(St.x - 4), P.rail.h + 2.4, P.rail.z + 1.75, 14, 1, 0.1);   // вагон «Стрелы» у платформы
   for (const [x, z] of CARAVANS) { k.box('planks', W(x), 1.4, z, 7, 2.2, 3); k.cyl('canvasR', W(x), 2.6, z, 1.6, 7, 1.6, 10, [0, 0, Math.PI / 2], true); for (const s of [-1, 1]) k.cyl('dark', W(x + s * 2.4), 0.55, z + 1.6, 0.55, 0.15, 0.55, 12, [Math.PI / 2, 0, 0]); }
   // дым и свет: бочки-жаровни вдоль улицы
-  for (const x of FIRE_BARRELS) { k.cyl('rust', W(x), 0.5, P.road.z - 9, 0.45, 1, 0.45, 12); k.cyl('goldN', W(x), 1.02, P.road.z - 9, 0.38, 0.05, 0.38, 10); }
+  for (const x of FIRE_BARRELS) { k.cyl('rust', W(x), 0.5, FIRE_Z, 0.45, 1, 0.45, 12); k.cyl('goldN', W(x), 1.02, FIRE_Z, 0.38, 0.05, 0.38, 10); }
 }
 
 // ——— то, что движется: колесо, карусель, трамвай, фонтанные струи, вывески ———
+const WR = P.wheel.r / P.wheel.s, DS = P.druzhbaS;
 function Movers() {
   const wheel = useRef<THREE.Group>(null!), carousel = useRef<THREE.Group>(null!), tram = useRef<THREE.Group>(null!), tram2 = useRef<THREE.Group>(null!), jets = useRef<THREE.Group>(null!), orb = useRef<THREE.Group>(null!);
   const M = MT();
-  const wheelParts = useMemo(() => { const k = new Kit(), R = P.wheel.r;
+  const wheelParts = useMemo(() => { const k = new Kit(), R = P.wheel.r / P.wheel.s;   // чертёж колеса ⌀60 м, группа ужата до s
     k.torus('steel', 0, 0, 0, R, 0.35); k.torus('steel', 0, 0, 2.4, R, 0.35); k.torus('pinkN', 0, 0, 1.2, R + 0.4, 0.15);
     for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2; k.add('steel', new THREE.BoxGeometry(0.25, R, 0.25), Math.cos(a) * R / 2, Math.sin(a) * R / 2, 1.2, [0, 0, a - Math.PI / 2]); }
     return k.meshes(); }, []);
@@ -440,24 +458,24 @@ function Movers() {
   const S = P.spire, top = S.h + S.towerH;
   return (
     <>
-      <group ref={wheel} position={[W(P.wheel.x), P.wheel.r + 3, P.wheel.z - 1.2]}>
+      <group position={[W(P.wheel.x), P.wheel.r + 3 * P.wheel.s, P.wheel.z - 1.2 * P.wheel.s]} scale={P.wheel.s}><group ref={wheel}>
         {wheelParts.map((m, i) => <primitive key={i} object={m} />)}
-        {cabins.map((a, i) => <mesh key={i} position={[Math.cos(a) * P.wheel.r, Math.sin(a) * P.wheel.r - 1.4, 1.2]} material={i % 3 ? M.sky : M.pink} userData={{ hangs: true }} castShadow><boxGeometry args={[1.8, 2.2, 1.8]} /></mesh>)}
-      </group>
-      <group ref={carousel} position={[W(P.carousel[0]), 0, P.carousel[1]]}>{carParts.map((m, i) => <primitive key={i} object={m} />)}</group>
+        {cabins.map((a, i) => <mesh key={i} position={[Math.cos(a) * WR, Math.sin(a) * WR - 0.4 / P.wheel.s, 1.2]} material={i % 3 ? M.sky : M.pink} userData={{ hangs: true }} castShadow><boxGeometry args={[1.5 / P.wheel.s, 1.5 / P.wheel.s, 1.5 / P.wheel.s]} /></mesh>)}
+      </group></group>
+      <group position={[W(P.carousel[0]), 0, P.carousel[1]]} scale={P.carouselS}><group ref={carousel}>{carParts.map((m, i) => <primitive key={i} object={m} />)}</group></group>
       <group ref={tram} position={[W(0), 0, Pr.z - Pr.tram]}>{tramParts.map((m, i) => <primitive key={i} object={m} />)}</group>
       <group ref={tram2} position={[W(0), 0, Pr.z + Pr.tram]} rotation-y={Math.PI}>{tram2Parts.map((m, i) => <primitive key={i} object={m} />)}</group>
       <group ref={jets}>
-        {[...P.fountains.map(x => [x, Pr.z, 3.4]), [P.druzhba[0] + 7, P.druzhba[1], 4], [P.druzhba[0] - 7, P.druzhba[1], 4], [P.druzhba[0], P.druzhba[1] + 7, 4], [P.druzhba[0], P.druzhba[1] - 7, 4]].map(([x, z, h], i) =>
-          <mesh key={i} position={[W(x), 0.8 + h / 2, z]} material={M.water}><cylinderGeometry args={[0.12, 0.35, h, 8, 1, true]} /></mesh>)}
+        {[...P.fountains.map(x => [x, Pr.z, 3.4, 0.8]), ...[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([sx, sz]) => [P.druzhba[0] + sx * 7 * DS, P.druzhba[1] + sz * 7 * DS, 4 * DS, 0.82])].map(([x, z, h, y0], i) =>
+          <mesh key={i} position={[W(x), y0 + h / 2, z]} material={M.water}><cylinderGeometry args={[0.12, 0.35, h, 8, 1, true]} /></mesh>)}
       </group>
       {/* шар Шпиля с часами 09:47 и неоновое кольцо */}
-      <group ref={orb} position={[W(S.x), top + 6, S.z]}>
+      <group ref={orb} position={[W(S.x), top + 6 * S.s, S.z]} scale={S.s}>
         <mesh material={M.gold}><sphereGeometry args={[6, 32, 20]} /></mesh>
         <mesh rotation-x={Math.PI / 2}><torusGeometry args={[9, 0.35, 8, 64]} /><primitive object={M.cyan} attach="material" /></mesh>
       </group>
-      <mesh position={[W(S.x), top + 6, S.z + 6.05]}><circleGeometry args={[4.2, 32]} /><meshStandardMaterial map={clock} emissive="#ffe9b0" emissiveMap={clock} emissiveIntensity={0.5} /></mesh>
-      <pointLight position={[W(S.x), top + 6, S.z + 10]} color="#ffd98a" intensity={60} distance={60} decay={1.6} />
+      <mesh position={[W(S.x), top + 6 * S.s, S.z + 6.05 * S.s]}><circleGeometry args={[4.2 * S.s, 32]} /><meshStandardMaterial map={clock} emissive="#ffe9b0" emissiveMap={clock} emissiveIntensity={0.5} /></mesh>
+      <pointLight position={[W(S.x), top + 6 * S.s, S.z + 10 * S.s]} color="#ffd98a" intensity={60} distance={60} decay={1.6} />
     </>
   );
 }
@@ -469,23 +487,23 @@ function Signs() {
       <Sign text="ЗАВТРА НАСТУПИЛО!" sub="ВЫСТАВКА «ПРОГРЕСС-2077» · ВХОД ПО БИЛЕТАМ" pos={[W(0), 26, z + 1.6]} w={30} color="#ffe38a" bg="#141a26" />
       <Sign text="ЗАВТРА НАСТУПИЛО!" sub="ВЫ — В БУДУЩЕМ, ТОВАРИЩИ" pos={[W(0), 26, z - 1.6]} rot={Math.PI} w={30} color="#ffe38a" bg="#141a26" />
       <Sign text="ПРАВИЛА ПОСЕЩЕНИЯ" sub="1. Оружие — в камеру хранения · 2. Не драться · 5. Закрыто с 23:00" pos={[W(-8), 3.4, z + 6]} w={7} color="#38e8ff" bg="#0d1520" />
-      <Sign text="КАССА" sub="Суточный билет: 100 крышек / 25 жетонов" pos={[W(-30), 3.9, 242.6]} w={5} />
-      <Sign text="КАССА" sub="Почётный посетитель — 2 000 крышек" pos={[W(30), 3.9, 242.6]} w={5} />
-      <Sign text="СПРАВОЧНОЕ БЮРО" sub="экскурсии по Выставке · бесплатно" pos={[W(-36), 4.25, 216.43]} w={5.4} color="#9affd8" bg="#0d1a18" />
-      <Sign text="СБЕРКАССА" sub="жетон — 4 крышки · обмен без комиссии" pos={[W(36), 4.25, 216.43]} w={5.4} />
-      <Sign text="КОСМОС" sub="КАЗИНО · РУЛЕТКА · ОЧКО · КОСТИ" pos={[W(C.x), C.h + 3.4, C.z + C.d / 2 + 0.6]} w={24} color="#ff6fb8" bg="#1a0d18" />
-      <Sign text="ШПИЛЬ ПРОГРЕССА" sub="ДИРЕКЦИЯ ВЫСТАВКИ · ЛИФТ НА 60 ЭТАЖЕЙ" pos={[W(S.x), S.h + 1.4, S.z + S.d / 2 - 7.4]} w={16} color="#ffe38a" bg="#141a26" />
-      <Sign text="АВРОРА" sub="ТЕАТР · СЕГОДНЯ: «ЗАВТРА — ЭТО МЫ»" pos={[W(A.x), A.h + 1.2, A.z + A.d / 2 + 0.8]} w={18} color="#ffd0e0" bg="#2a1420" />
-      <Sign text="ИЗОБИЛИЕ" sub="УНИВЕРМАГ ДОСТАТКА" pos={[W(I.x), 7, I.z + I.d / 2 + 0.6]} w={14} color="#9dff8a" bg="#10200c" />
-      <Sign text="ИГРОВЫЕ АВТОМАТЫ" sub="«СПУТНИК» · «ЭЛЕКТРОИППОДРОМ»" pos={[W(Au.x), 8.6, Au.z - Au.d / 2 - 0.4]} rot={Math.PI} w={20} color="#ffe38a" bg="#141a26" />
-      <Sign text="АВТОМАТЫ" sub="вход с Проспекта · жетоны в Сберкассе" pos={[W(Au.x + Au.w / 2 + 0.15), 5.1, Au.z]} rot={Math.PI / 2} w={9} color={PAL.vaultYellow} bg={PAL.rustDark} />
-      <Sign text="ПАРК ЧУДЕС" sub="КАРУСЕЛЬ · ЭЛЕКТРОДРОМ · ТИР" pos={[W(30), 5, 148]} rot={Math.PI} w={10} color="#38e8ff" bg="#0d1520" />
+      <Sign text="КАССА" sub="Суточный билет: 100 крышек / 25 жетонов" pos={[W(ARCH_KASSY[0][0]), 3.9, ARCH_KASSY[0][1] + 2.6]} w={5} />
+      <Sign text="КАССА" sub="Почётный посетитель — 2 000 крышек" pos={[W(ARCH_KASSY[1][0]), 3.9, ARCH_KASSY[1][1] + 2.6]} w={5} />
+      <Sign text="СПРАВОЧНОЕ БЮРО" sub="экскурсии по Выставке · бесплатно" pos={[W(ARCH_BOOTHS[0][0]), 4.25, ARCH_BOOTHS[0][1] + 2.43]} w={5.4} color="#9affd8" bg="#0d1a18" />
+      <Sign text="СБЕРКАССА" sub="жетон — 4 крышки · обмен без комиссии" pos={[W(ARCH_BOOTHS[1][0]), 4.25, ARCH_BOOTHS[1][1] + 2.43]} w={5.4} />
+      <Sign text="КОСМОС" sub="КАЗИНО · РУЛЕТКА · ОЧКО · КОСТИ" pos={[W(C.x), C.h + 3.4 * C.s, C.z + C.d / 2 + 0.6 * C.s]} w={24 * C.s} color="#ff6fb8" bg="#1a0d18" />
+      <Sign text="ШПИЛЬ ПРОГРЕССА" sub="ДИРЕКЦИЯ ВЫСТАВКИ · ЛИФТ НА 60 ЭТАЖЕЙ" pos={[W(S.x), S.h + 1.4 * S.s, S.z + S.d / 2 - 7.4 * S.s]} w={16 * S.s} color="#ffe38a" bg="#141a26" />
+      <Sign text="АВРОРА" sub="ТЕАТР · СЕГОДНЯ: «ЗАВТРА — ЭТО МЫ»" pos={[W(A.x), A.h + 1.2 * A.s, A.z + A.d / 2 + 0.8 * A.s]} w={18 * A.s} color="#ffd0e0" bg="#2a1420" />
+      <Sign text="ИЗОБИЛИЕ" sub="УНИВЕРМАГ ДОСТАТКА" pos={[W(I.x), 7 * I.s, I.z + I.d / 2 + 0.6 * I.s]} w={14 * I.s} color="#9dff8a" bg="#10200c" />
+      <Sign text="ИГРОВЫЕ АВТОМАТЫ" sub="«СПУТНИК» · «ЭЛЕКТРОИППОДРОМ»" pos={[W(Au.x), 8.6 * Au.s, Au.z - Au.d / 2 - 0.4 * Au.s]} rot={Math.PI} w={20 * Au.s} color="#ffe38a" bg="#141a26" />
+      <Sign text="АВТОМАТЫ" sub="вход с Проспекта · жетоны в Сберкассе" pos={[W(Au.x + Au.w / 2 + 0.15 * Au.s), 5.1 * Au.s, Au.z]} rot={Math.PI / 2} w={9 * Au.s} color={PAL.vaultYellow} bg={PAL.rustDark} />
+      <Sign text="ПАРК ЧУДЕС" sub="КАРУСЕЛЬ · ЭЛЕКТРОДРОМ · ТИР" pos={[W(PARK_SIGN[0]), 4.2, PARK_SIGN[1]]} rot={Math.PI} w={6} color="#38e8ff" bg="#0d1520" />
       {PROSPECT_SHOPS.map(sh => <Sign key={sh.name} text={sh.name} sub={sh.sub} pos={[W(sh.x), 4.95, sh.z + sh.d / 2 + 0.12]} w={sh.w - 3} color={sh.color === 'pink' ? PAL.neonRed : PAL.neonTeal} bg={PAL.rustDark} />)}
-      <Sign text="КВАРТАЛ БУДУЩЕГО" sub="образцовые дома для образцовых семей" pos={[W(10), 4, 30]} w={9} />
+      <Sign text="КВАРТАЛ БУДУЩЕГО" sub="образцовые дома для образцовых семей" pos={[W(P.houses.x0 - 4), 4, 0.5]} w={8} />
       <Sign text="ЗДОРОВЬЕ" sub="павильон медицины" pos={[W(P.health.x), P.health.h + 1.4, P.health.z + P.health.d / 2 + 0.4]} w={12} color="#9dff8a" bg="#10200c" />
       <Sign text="СТАНЦИЯ «ВЫСТАВКА»" sub="монорельс «Стрела»" pos={[W(P.station.x), P.station.h - 2.6, P.station.z - P.station.d / 2 - 0.3]} rot={Math.PI} w={12} color="#38e8ff" bg="#0d1520" />
       <Sign text="СТО ГРАММ" sub="бар · слухи · сто грамм и огурец" pos={[W(P.bar.x), P.bar.h + 0.8, P.bar.z - P.bar.d / 2 - 0.6]} rot={Math.PI} w={7} color="#ffb347" bg="#1a0f06" />
-      <Sign text="ТОЛКУЧКА" sub="меняем всё на всё" pos={[W(P.tolkuchka.x), 4.2, P.tolkuchka.z - 26]} rot={Math.PI} w={8} color="#ffb347" bg="#1a0f06" />
+      <Sign text="ТОЛКУЧКА" sub="меняем всё на всё" pos={[W(P.tolkuchka.x), 4.2, P.tolkuchka.z - 14]} rot={Math.PI} w={8} color="#ffb347" bg="#1a0f06" />
       <Sign text="ЯМА" sub="бои по пятницам" pos={[W(P.yama.x - P.yama.s / 2 - 1), 3.4, P.yama.z]} rot={-Math.PI / 2} w={5} color="#ff6a4a" bg="#1a0806" />
     </>
   );
@@ -565,7 +583,7 @@ function Robots() {
     const t = clock.elapsedTime;
     heads.current.forEach((h, i) => { if (h) h.rotation.y = Math.sin(t * 0.6 + i * 2) * 0.9; });
     sweepers.current.forEach((g, i) => { if (!g) return; const L = 2 * Pr.x1 - 20, s = ((t * 0.9 + i * 90) % L), back = Math.floor((t * 0.9 + i * 90) / L) % 2 === 1, x = back ? L / 2 - s : -L / 2 + s;
-      g.position.set(W(x), 0, Pr.z + (i % 2 ? 9.5 : -9.5)); g.rotation.y = back ? -Math.PI / 2 : Math.PI / 2; g.children[1].rotation.y = t * 8; });
+      g.position.set(W(x), 0, Pr.z + (i % 2 ? Pr.tram : -Pr.tram)); g.rotation.y = back ? -Math.PI / 2 : Math.PI / 2; g.children[1].rotation.y = t * 8; });
   });
   const post = (x: number, z: number, i: number, face: number) => (
     <group key={i} position={[W(x), 0, z]} rotation-y={face}>
@@ -580,7 +598,7 @@ function Robots() {
   );
   return (
     <>
-      {post(-9, 224, 0, Math.PI)}{post(9, 224, 1, Math.PI)}{post(-24, 236, 2, 0)}{post(24, 236, 3, 0)}
+      {ROBOT_POSTS.map(([x, z, face], i) => post(x, z, i, face))}
       {[0, 1, 2].map(i => (
         <group key={i} ref={el => { if (el) sweepers.current[i] = el; }}>
           <mesh position-y={0.55} material={M.mint} castShadow><boxGeometry args={[0.9, 0.7, 1.3]} /></mesh>
@@ -596,26 +614,26 @@ function Robots() {
 function Props() {
   const r = rnd(9);
   const lamps: InstP[] = [], tyres: InstP[] = [], crates: InstP[] = [], barriers: InstP[] = [], plants: InstP[] = [];
-  for (const x of SLUM_LAMPS) lamps.push([W(x), P.road.z + 9.5, 0]);
+  for (const x of SLUM_LAMPS) lamps.push([W(x), SLUM_LAMP_Z, 0]);
   for (let a = 0; a < Math.PI * 2; a += 0.35) tyres.push([W(P.yama.x + Math.cos(a) * (P.yama.s / 2 - 1.2)), P.yama.z + Math.sin(a) * (P.yama.s / 2 - 1.2), a]);
   for (const [x, z] of TOLK_STALLS) { crates.push([W(x - 1.5), z + 2.1, r() * 3]); if (r() < 0.6) crates.push([W(x + 1.6), z + 2.2, r() * 3]); }
-  for (let i = 0; i < 7; i++) barriers.push([W(-334 + i * 2.4), 296.6, 0]);
-  for (const z of ALLEY_PLANTS) plants.push([W(-11), z, 0, 1.6], [W(11), z, 0, 1.6]);
+  for (let i = 0; i < 7; i++) barriers.push([W(P.edge.x0 + 6 + i * 2.4), SERP_GATE_Z + 9.6, 0]);
+  for (const z of ALLEY_PLANTS) plants.push([W(-ALLEY_PLANT_X), z, 0, 1.6], [W(ALLEY_PLANT_X), z, 0, 1.6]);
   // модели Poly Haven в городе (19.12.2026): скамьи, урны, столики кафе, кусты и цветы дворов, ящики с цветами под окнами, шезлонги
   const cans: InstP[] = STREET_CANS.map(([x, z]) => [W(x), z, r() * 6.28]);   // урна без крышки рядом: крышка на земле — для пустоши, здесь урны чистят
   const cafe: InstP[] = CAFE_TABLES.map(([x, z], i) => [W(x), z, i * 1.3]);
   const lounges: InstP[] = YARD_LOUNGE.map(([x, z, a]) => [W(x), z, a]);
   const bushes: InstP[] = [], flowers: InstP[] = [], planters: InstP[] = [];
   FUTURE_HOUSES.forEach(([x, z], i) => { const kind = HOUSE_KIND(i), fz = z + P.houses.d / 2, dx = x - 3;
-    for (let bx = x - 5.4; bx <= x + 5.5; bx += 1.35) if (Math.abs(bx - dx) > 1.4) bushes.push([W(bx), fz + 0.6, r() * 6.28, 0.62 + r() * 0.12]);
-    flowers.push([W(x + 0.8), fz + 2.7, r() * 6.28, 1.3], [W(x + 2.4), fz + 3.4, r() * 6.28, 1.2], [W(x - 5.4), fz + 3.5, r() * 6.28, 1.2]);
+    for (let bx = x - P.houses.w / 2 + 0.6; bx <= x + P.houses.w / 2 - 0.5; bx += 1.35) if (Math.abs(bx - dx) > 1.4) bushes.push([W(bx), fz + 0.6, r() * 6.28, 0.62 + r() * 0.12]);
+    flowers.push([W(x + 0.8), fz + 2.7, r() * 6.28, 1.3], [W(x + 2.4), fz + 3.4, r() * 6.28, 1.2], [W(x - P.houses.w / 2 + 0.6), fz + 3.5, r() * 6.28, 1.2]);
     if (kind < 2) for (const [ox, ww, , y0] of houseWindows(kind)) for (let j = 0; j < Math.max(1, Math.floor(ww / 1.4)); j++) { const px = W(x + ox - ww / 2 + ww * (j + 0.5) / Math.max(1, Math.floor(ww / 1.4))); planters.push([px, fz + 0.27, 0, 1, y0 - 0.01]); flowers.push([px, fz + 0.27, r() * 6.28, 0.75, y0 + 0.3]); }   // в ящике — герань
   });
   for (const [x, s2] of PROSPECT_BEDS) for (const o of [-0.7, 0.7]) flowers.push([W(x + o), Pr.z + s2 * Pr.beds, r() * 6.28, 1.15, 0.6]);
   // цветники: каймой по клумбам партеров аллеи и кольцом у карусели (на газоне — живые цветы, а не только картинка)
-  for (const [x0, x1, z0, z1] of PARTERRES) if (z0 > 150) { const fw = Math.max(2, x1 - x0 - 8), fd = Math.max(1.4, z1 - z0 - 8), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  for (const [x0, x1, z0, z1] of PARTERRES) if (z0 > P.prospect.z + P.prospect.w / 2) { const fw = Math.max(2, x1 - x0 - 8), fd = Math.max(1.4, z1 - z0 - 8), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
     for (let t = 0; t < 2 * (fw + fd); t += 2.6) { const u = t % (fw + fd), side = t < fw + fd ? -1 : 1; const [fx, fz] = u < fw ? [cx - fw / 2 + u, cz + side * fd / 2] : [cx + side * fw / 2, cz - fd / 2 + (u - fw)]; flowers.push([W(fx), fz, r() * 6.28, 1.8]); } }
-  for (let a = 0; a < Math.PI * 2; a += 0.34) flowers.push([W(P.carousel[0] + Math.cos(a) * 14), P.carousel[1] + Math.sin(a) * 14, r() * 6.28, 1.7]);
+  for (let a = 0; a < Math.PI * 2; a += 0.34) flowers.push([W(P.carousel[0] + Math.cos(a) * 8), P.carousel[1] + Math.sin(a) * 8, r() * 6.28, 1.7]);
   return <>
     <Inst name="metal_trash_can" list={cans} /><Inst name="outdoor_table_chair_set_01" list={cafe} />
     <Inst name="mid_century_lounge_chair" list={lounges} /><Inst name="shrub_02" list={bushes} /><Inst name="flower_gazania" list={flowers} shadow={false} /><Inst name="planter_box_01" list={planters} />
@@ -627,8 +645,8 @@ function Props() {
 /** Свет Выставки: неон Арки, фонари Проспекта, прожектора Ямы — в бюджет ламп попадут ближайшие */
 function Lights() {
   const front = (p: { x: number; z: number; d: number }, y: number): [number, number, number] => [p.x, y, p.z + p.d / 2 + 6];
-  const L: [number, number, number, string, number][] = [[0, 12, 236, '#ffd98a', 40], [0, 10, 220, '#9ff0ff', 26], [...front(P.cosmos, 6), '#ff6fb8', 30], [...front(P.spire, 8), '#ffe38a', 30], [...front(P.aurora, 6), '#ffd0e0', 22],
-    [P.automatics.x, 5, P.automatics.z - P.automatics.d / 2 - 6, '#ffe38a', 22], [P.druzhba[0], 6, P.druzhba[1], '#cfeeff', 22], [P.carousel[0], 5, P.carousel[1], PAL.lampWarm, 18], [40, 9, 405, '#ffe8c4', 30], [-130, 4, 384, '#ffb347', 16], [-60, 4, 335, '#ffb347', 16], [-230, 6, 304, '#9ff0ff', 18], [-322, 4, 288, '#ffb347', 14]];
+  const L: [number, number, number, string, number][] = [[0, 12, P.wall.z1 + 6, '#ffd98a', 40], [0, 10, P.wall.z1 - 10, '#9ff0ff', 26], [...front(P.cosmos, 6), '#ff6fb8', 30], [...front(P.spire, 8), '#ffe38a', 30], [...front(P.aurora, 6), '#ffd0e0', 22],
+    [P.automatics.x, 5, P.automatics.z - P.automatics.d / 2 - 6, '#ffe38a', 22], [P.druzhba[0], 6, P.druzhba[1], '#cfeeff', 22], [P.carousel[0], 5, P.carousel[1], PAL.lampWarm, 18], [P.yama.x, 9, P.yama.z, '#ffe8c4', 30], [P.bar.x, 4, P.bar.z - P.bar.d / 2 - 4, '#ffb347', 16], [P.tolkuchka.x, 4, P.tolkuchka.z, '#ffb347', 16], [P.station.x, 6, P.station.z - P.station.d / 2 - 8, '#9ff0ff', 18], [P.edge.x0 + 18, 4, SERP_GATE_Z, '#ffb347', 14]];
   return <>{L.map(([x, y, z, c, k], i) => <pointLight key={i} position={[W(x), y, z]} color={c} intensity={k} distance={30} decay={1.6} />)}</>;
 }
 

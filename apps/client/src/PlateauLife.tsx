@@ -6,13 +6,14 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
   PLATEAU, SPEAKERS, POSTER_POSTS, RECRUITER, PETRUSHKAS, GARLAND_POLES, SLUM_CLUTTER, LAUNDRY, SLUM_SHACKS, FIRE_BARRELS,
-  PROSPECT_LAMPS, ALLEY_LAMPS, SLUM_LAMPS, randomLook, type Look,
+  PROSPECT_LAMPS, ALLEY_LAMPS, SLUM_LAMPS, ALLEY_LAMP_X, SLUM_LAMP_Z, FIRE_Z, randomLook, type Look,
 } from '@db/shared';
 import { net } from './net';
 import { Inst, type P as InstP } from './Surface';
 import { useCharacter } from './char/useCharacter';
 import { SKY } from './Sky';
 import { Kit, Built, MT, rnd, W, noRay } from './PlateauKit';
+import { pbr } from './pbr';
 
 const P = PLATEAU;
 const dark = () => net.legends.flags.opening_outcome === 'blackout';
@@ -75,11 +76,12 @@ const NO_EXTRA = { bracelet: false, weapon: false };
 function Recruiter() {
   const ch = useCharacter(RECRUITER_LOOK, 'idle', NO_EXTRA);
   const mat = useMemo(() => new THREE.MeshStandardMaterial({ map: posterSheet(['union']), roughness: 0.85, side: THREE.DoubleSide }), []);
+  const pole = useMemo(() => pbr('weathered_planks', 1, { proj: true, color: '#7a6550' }), []);   // древко: узор по метрам, а не растянут на 3 м
   const g = useRef<THREE.Group>(null!);
   useFrame((_, dt) => { if (!ch) return; const dx = net.me.x - W(RECRUITER.x), dz = net.me.z - RECRUITER.z; if (Math.hypot(dx, dz) < 15) g.current.rotation.y = THREE.MathUtils.lerp(g.current.rotation.y, Math.atan2(dx, dz), Math.min(1, dt * 3)); ch.update(dt); });
   return <group ref={g} position={[W(RECRUITER.x), 0, RECRUITER.z]} rotation-y={RECRUITER.yaw}>
     {ch && <primitive object={ch.root} />}
-    <mesh position={[0.45, 1.6, 0.1]} material={MT().planks} raycast={noRay}><cylinderGeometry args={[0.03, 0.03, 3.2, 6]} /></mesh>
+    <mesh position={[0.45, 1.6, 0.1]} material={pole} raycast={noRay}><cylinderGeometry args={[0.03, 0.03, 3.2, 6]} /></mesh>
     <mesh position={[0.45, 2.75, 0.14]} material={mat} raycast={noRay} castShadow><planeGeometry args={[0.8, 1.2]} /></mesh>
   </group>;
 }
@@ -92,7 +94,7 @@ function NightGlow() {
   const beams = useRef<THREE.Group>(null!), pools = useRef<THREE.InstancedMesh>(null!);
   const S = P.spire, top = S.h + S.towerH;
   const beamGeo = useMemo(() => { const g = new THREE.ConeGeometry(16, 360, 24, 1, true); g.translate(0, -180, 0); g.rotateX(Math.PI); return g; }, []);   // вершина в 0, раструб — вверх
-  const spots = useMemo(() => { const out: [number, number][] = []; for (const x of PROSPECT_LAMPS) for (const s of [-1, 1]) out.push([x, P.prospect.z + s * P.prospect.lamps]); for (const z of ALLEY_LAMPS) for (const s of [-1, 1]) out.push([s * 13, z]); for (const x of SLUM_LAMPS) out.push([x, P.road.z + 9.5]); return out; }, []);
+  const spots = useMemo(() => { const out: [number, number][] = []; for (const x of PROSPECT_LAMPS) for (const s of [-1, 1]) out.push([x, P.prospect.z + s * P.prospect.lamps]); for (const z of ALLEY_LAMPS) for (const s of [-1, 1]) out.push([s * ALLEY_LAMP_X, z]); for (const x of SLUM_LAMPS) out.push([x, SLUM_LAMP_Z]); return out; }, []);
   const poolMesh = useMemo(() => { const g = new THREE.CircleGeometry(4.5, 24); g.rotateX(-Math.PI / 2); const m = new THREE.InstancedMesh(g, POOL, spots.length); const o = new THREE.Object3D();
     spots.forEach(([x, z], i) => { o.position.set(W(x), 0.06, z); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.raycast = noRay; m.renderOrder = 2; return m; }, [spots]);
   useFrame(({ clock }) => {
@@ -103,7 +105,7 @@ function NightGlow() {
     beams.current.children.forEach((b, i) => { b.rotation.set(0.42 + Math.sin(t * 0.21 + i) * 0.12, t * 0.12 + i * Math.PI / 2, 0, 'YXZ'); });
   });
   return <>
-    <group ref={beams} position={[W(S.x), top - 18, S.z]}>{[0, 1, 2, 3].map(i => <mesh key={i} geometry={beamGeo} material={BEAM} raycast={noRay} frustumCulled={false} />)}</group>
+    <group ref={beams} position={[W(S.x), top - 18 * S.s, S.z]}>{[0, 1, 2, 3].map(i => <mesh key={i} geometry={beamGeo} material={BEAM} raycast={noRay} frustumCulled={false} />)}</group>
     <primitive ref={pools} object={poolMesh} />
   </>;
 }
@@ -129,7 +131,7 @@ function Clutter() {
 /** Дым: мягкие точки поднимаются от жаровен и редких печных труб, ветер сносит их на восток */
 const SMOKE_N = 14;
 function Smoke() {
-  const src = useMemo(() => { const out: [number, number, number][] = FIRE_BARRELS.map(x => [x, P.road.z - 9, 1.1]); SLUM_SHACKS.forEach(([x, z, , , h], i) => { if (i % 5 === 2) out.push([x, z, h + 1.2]); }); return out; }, []);
+  const src = useMemo(() => { const out: [number, number, number][] = FIRE_BARRELS.map(x => [x, FIRE_Z, 1.1]); SLUM_SHACKS.forEach(([x, z, , , h], i) => { if (i % 5 === 2) out.push([x, z, h + 1.2]); }); return out; }, []);
   const pts = useMemo(() => {
     const n = src.length * SMOKE_N, pos = new Float32Array(n * 3), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d')!, gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
@@ -147,7 +149,7 @@ function Smoke() {
 function Fires() {
   const ls = useRef<THREE.PointLight[]>([]);
   useFrame(({ clock }) => { const t = clock.elapsedTime; ls.current.forEach((l, i) => { if (l) l.intensity = 9 + Math.sin(t * 9 + i * 3) * 2 + Math.sin(t * 23 + i) * 1.5; }); });
-  return <>{FIRE_BARRELS.map((x, i) => <pointLight key={i} ref={el => { if (el) ls.current[i] = el; }} position={[W(x), 1.6, P.road.z - 9]} color="#ff8a3a" intensity={9} distance={12} decay={1.6} />)}</>;
+  return <>{FIRE_BARRELS.map((x, i) => <pointLight key={i} ref={el => { if (el) ls.current[i] = el; }} position={[W(x), 1.6, FIRE_Z]} color="#ff8a3a" intensity={9} distance={12} decay={1.6} />)}</>;
 }
 
 // ——— Парк Чудес ночью ———

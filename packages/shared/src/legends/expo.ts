@@ -6,7 +6,9 @@
 import type { Box } from '../world.ts';
 import type { DlgNode, NpcLook } from '../mission.ts';
 import type { ItemDef } from '../items.ts';
-import { PLATEAU_X0 } from './plateau.ts';
+import { PLATEAU_X0, PLATEAU } from './plateau.ts';
+/** Верхний пост стоит у западного края плато, на главной улице Сто первого: всё — от края и от улицы */
+const TX = PLATEAU_X0 + PLATEAU.edge.x0, TZ = PLATEAU.road.z;
 
 type P = [number, number];
 /** Зона на земле: машина (её центр) внутри — значит, стоит у шлагбаума */
@@ -28,14 +30,14 @@ export const EXPO_KPP = {
 /** Верхний пост на плато у ворот Серпантина (местные метры плато: x — от PLATEAU_X0) */
 export const EXPO_TOP = {
   /** Машина въехала сюда — едет вниз */
-  car: { x0: PLATEAU_X0 - 340, x1: PLATEAU_X0 - 327, z0: 281, z1: 297 } as ExpoZone,
+  car: { x0: TX, x1: TX + 13, z0: TZ - 1, z1: TZ + 7.5 } as ExpoZone,
   /** Куда ставим машину, поднявшись: на улице Сто первого, носом на восток, к Арке */
-  up: { x: PLATEAU_X0 - 304, z: 284.5, yaw: -Math.PI / 2 },
+  up: { x: TX + 36, z: TZ + 2.5, yaw: -Math.PI / 2 },
   /** Пешие, которых отвёз вниз служебный грузовик, выходят у будки */
   walkDown: [1440.4, 338.9] as P,
   /** Служебный грузовик Выставки у верхнего поста (стоит носом на восток) и будка ефрейтора */
-  truck: [PLATEAU_X0 - 317.5, 271.6] as P,
-  booth: [PLATEAU_X0 - 326, 270.4] as P,
+  truck: [TX + 22.5, TZ - 10.4] as P,
+  booth: [TX + 14, TZ - 11.6] as P,
 };
 /** Сколько длится затемнение «Серпантин», с; машину переставляют на середине */
 export const EXPO_TRANSIT = 3.2;
@@ -73,7 +75,7 @@ export const EXPO_DWELLERS: ExpoDweller[] = [
   { id: 'expo_w2', name: 'Мальчишка с мешком', x: 1439.6, z: 341.0, yaw: -0.3, look: K('m', 0, 'Hair_Buzzed', '#3a2a1a', '#4a4a3a', '#7a6a4a', { dirt: 0.9, height: 0.86, build: 0.2 }) },
   { id: 'expo_w3', name: 'Пеший Ермолай', x: 1436.4, z: 358.6, yaw: 2.6, idle: 'sit', sit: 0.42, look: K('m', 4, 'Hair_SimpleParted', '#1a1a1a', '#3a3a30', '#8a7a5a', { dirt: 0.8, beard: true }) },
   { id: 'expo_w4', name: 'Пешая Таисья', x: 1438.0, z: 359.4, yaw: 2.9, look: K('f', 2, 'Hair_BuzzedFemale', '#4a2a18', '#5a5040', '#a89070', { dirt: 0.7 }) },
-  { id: 'expo_top', name: 'Ефрейтор Мокеева', x: PLATEAU_X0 - 323.4, z: 272.4, yaw: 0, talk: true, look: K('f', 1, 'Hair_BuzzedFemale', '#3a2418', '#3e4f66', '#e8b83a', { mood: 'stern', build: 0.6, dirt: 0.05 }) },
+  { id: 'expo_top', name: 'Ефрейтор Мокеева', x: TX + 16.6, z: TZ - 9.6, yaw: 0, talk: true, look: K('f', 1, 'Hair_BuzzedFemale', '#3a2418', '#3e4f66', '#e8b83a', { mood: 'stern', build: 0.6, dirt: 0.05 }) },
 ];
 
 const say = (who: string) => (text: string, options?: DlgNode['options'], end?: string, mark?: string): DlgNode => ({ who, text, ...(options ? { options } : {}), ...(end ? { end } : {}), ...(mark ? { mark } : {}) });
