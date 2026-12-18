@@ -11,7 +11,7 @@
     { "do": "tp 2400 104" }, { "do": "look 0 4" }, { "settle": 6000 }, { "shot": "аллея-дружба" },
     { "do": "cam 2396.6 1.9 114 2400 0.8 110" }, { "wait": 1500 }, { "shot": "турникеты" }, { "do": "cam off" },
     { "person": "zf_chess1", "name": "шахматисты" }, { "person": "zf_painter", "name": "художник" }, { "person": "zf_gran", "name": "бабушка-на-скамье" },
-    { "person": "zf_junk", "name": "старьёвщик" }, { "person": "zf_accordion", "name": "гармонист" }, { "person": "zf_kvass", "name": "квасница" }, { "person": "zf_queue2", "name": "очередь-у-кассы" },
+    { "person": "zf_junk", "name": "старьёвщик" }, { "person": "zf_accordion", "name": "гармонист" }, { "person": "zf_kvass", "name": "квасница" }, { "person": "zf_queue2", "name": "очередь-у-кассы" }, { "person": "zf_radio", "name": "радист-кеша" }, { "person": "zf_jars", "name": "тётка-маланья" },
     { "do": "tp 2336 50" }, { "do": "look -90 2" }, { "settle": 5000 }, { "shot": "проспект" },
     { "do": "tp 2400 46" }, { "do": "look 0 10" }, { "settle": 5000 }, { "shot": "фасады-шпиль" },
     { "do": "tp 2365 45" }, { "do": "look 0 8" }, { "settle": 5000 }, { "shot": "космос" },
