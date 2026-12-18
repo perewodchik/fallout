@@ -1010,7 +1010,7 @@ export const CHARACTER_HOMES: CharacterHome[] = [
       { x: 728, z: -41.4, w: 5.8, d: 0.2, h: 2.8, kind: 'wood' },
     ],
     props: [
-      { model: 'iron_bed', x: 726.05, z: -42.9, rot: Math.PI / 2, scale: 0.85, owner: 'pyl' },   // вдоль стены: у прохода в подсобку (x 731) она его загораживала
+      { model: 'iron_bed', x: 726.3, z: -42.9, rot: Math.PI / 2, scale: 0.8, owner: 'pyl' },   // вдоль стены: у прохода в подсобку (x 731) она его загораживала
       { model: 'wardrobe_50s', x: 724.4, z: -42.4, rot: 0, owner: 'pyl', boxed: true },
       { model: 'poly:steel_frame_shelves_03', x: 731.4, z: -38.6, rot: -Math.PI / 2 },
       { model: 'poly:cardboard_box_01', x: 724.8, z: -38.4, rot: 0.4 },
