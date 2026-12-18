@@ -253,7 +253,19 @@ function makePavilions(k: Kit) {
   // Парк Чудес: электродром, «Комета» (руина горок), тир, мороженое; карусель крутится отдельно
   const El = design(P.electrodrome); k.scaled(W(El.x), El.z, P.electrodrome.s, () => { k.box('steel', W(El.x), 0.3, El.z, El.w, 0.6, El.d); for (const s of [-1, 1]) { k.box('dark', W(El.x), 3, El.z + s * El.d / 2, El.w, 0.3, 0.3); k.box('dark', W(El.x + s * El.w / 2), 3, El.z, 0.3, 0.3, El.d); }
   k.box('steel', W(El.x), El.h, El.z, El.w, 0.15, El.d); for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) k.cyl('steel', W(El.x + sx * El.w / 2), El.h / 2, El.z + sz * El.d / 2, 0.25, El.h, 0.25, 8);
-  for (let i = 0; i < 7; i++) { const a = i * 0.9; k.box(i % 2 ? 'red' : 'blue', W(El.x - 12 + i * 4), 0.9, El.z + Math.sin(a) * 8, 2, 0.8, 1.4, a); } });
+  // машинки (Р11): 11 штук вразброс, у каждой резиновый бампер по кругу, сиденье со спинкой, руль и штанга к сетке под потолком;
+  // сетка — решётка тёмных прутьев под крышей, по ней штанги и берут ток. Две машинки столкнулись у борта
+  { const r = rnd(97), top = El.h - 0.2;
+    for (let i = 0; i < 11; i++) { const cx = El.x - 14 + (i % 6) * 5.6 + (r() - 0.5) * 2, cz = El.z + (i < 6 ? -5 : 5) + (r() - 0.5) * 5, a = r() * 6.28, c = Math.cos(a), sn = Math.sin(a);
+      const m: MK = (['red', 'blue', 'mustard', 'teal', 'pink'] as MK[])[i % 5];
+      k.cyl('dark', W(cx), 0.76, cz, 1.25, 0.3, 1.25, 16); k.box(m, W(cx), 1.05, cz, 2.1, 0.5, 1.5, a);
+      k.box('dark', W(cx - c * 0.55), 1.45, cz + sn * 0.55, 0.25, 0.8, 1.2, a); k.box('cream', W(cx - c * 0.3), 1.35, cz + sn * 0.3, 0.6, 0.12, 1.1, a);   // спинка и сиденье
+      k.cyl('dark', W(cx + c * 0.45), 1.6, cz - sn * 0.45, 0.25, 0.06, 0.25, 10, [0, 0, 0.5]);   // руль
+      k.cyl('steel', W(cx - c * 0.85), (1.3 + top) / 2, cz + sn * 0.85, 0.05, top - 1.3, 0.05, 6); k.sphere('gold', W(cx - c * 0.85), top - 0.1, cz + sn * 0.85, 0.15); }
+    for (let i = -8; i <= 8; i++) k.box('dark', W(El.x + i * 2), top, El.z, 0.06, 0.06, El.d - 0.6);
+    for (let j = -6; j <= 6; j++) k.box('dark', W(El.x), top, El.z + j * 2, El.w - 0.6, 0.06, 0.06);
+    for (const s of [-1, 1]) { k.box('mustard', W(El.x), 0.9, El.z + s * (El.d / 2 - 0.3), El.w - 0.4, 0.6, 0.25); k.box('mustard', W(El.x + s * (El.w / 2 - 0.3)), 0.9, El.z, 0.25, 0.6, El.d - 0.4); }   // мягкий борт
+  } });
   { const [kx, kz] = P.kometa, [tx, tz] = P.tir, [ix, iz] = P.icecream;
     k.scaled(W(kx), kz, P.kometaS, () => { k.add('rust', new THREE.BoxGeometry(30, 1, 3), W(kx + 15.5), 7, kz, [0, 0, 0.12]); k.add('rust', new THREE.BoxGeometry(3, 1, 24), W(kx + 29), 5, kz + 12, [0.2, 0, 0]);
       for (let i = 0; i < 6; i++) k.cyl('rust', W(kx + 3 + i * 5), 3.4, kz, 0.25, 6.8, 0.25, 8); k.cyl('rust', W(kx + 29), 2.25, kz + 12, 0.25, 4.5, 0.25, 8); });
