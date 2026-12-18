@@ -42,7 +42,8 @@ const bottle = (rope: number) => {
   const P = (x: number, y: number) => new THREE.Vector2(x, y), y = -rope, b = new THREE.LatheGeometry([P(0.001, y - 1), P(0.3, y - 1), P(0.34, y - 0.96), P(0.34, y - 0.5), P(0.27, y - 0.36), P(0.11, y - 0.24), P(0.1, y - 0.05), P(0.13, y - 0.04), P(0.13, y), P(0.09, y)], 12).toNonIndexed(), s = new THREE.CylinderGeometry(0.02, 0.02, rope + 0.1, 4, 1, true).translate(0, -rope / 2 + 0.02, 0).toNonIndexed();
   const g = mergeGeometries([b, s])!, n = b.attributes.position.count, c = new Float32Array(g.attributes.position.count * 3).fill(1); for (let i = n; i < g.attributes.position.count; i++) c.set([0.3, 0.22, 0.14], i * 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g;
 };
-const COLORS = ['#2f7de0', '#1fa05a', '#d9822b', '#c9e8e0', '#7a3fc0', '#c93a4a', '#e0c040', '#28b8b0'];
+// цвета настоящего бутылочного стекла: кобальт, зелёное, бурое, прозрачное с прозеленью. Лиловые и жёлтые читались как ёлочные игрушки
+const COLORS = ['#2f58b0', '#2f7a46', '#8a4a1c', '#c9e8e0', '#5f9a6e', '#a8642a', '#9cc8c0', '#1f4a78'];
 const TIME = { value: 0 }, WIND = { value: 0.5 };
 /** Стекло качается на ветру: поворот вокруг узла, у каждой бутылки свой ход */
 function glass() {
