@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WorldRoom } from './WorldRoom.ts';
-import { DEFAULT_LOOK, DEFAULT_PROFILE, DIALOGS, EXPO_DIALOGS, INTERACT, PROGRESS_DIALOGS, S, SERVER_HZ, hallAt, sideQuests } from '@db/shared';
+import { DEFAULT_LOOK, DEFAULT_PROFILE, DIALOGS, EXPO_DIALOGS, INTERACT, PROGRESS_DIALOGS, PROGRESS_FOLK, S, SERVER_HZ, hallAt, optionOpen, sideQuests } from '@db/shared';
 
 function room() {
   WorldRoom.saveDir = null; WorldRoom.noEnemies = true; WorldRoom.arena = false; WorldRoom.startStage = S.hub;
@@ -71,4 +71,15 @@ test('Z13 «Голос настоящего Лучинского»: лестни
   for (const t of ['письма Галине', 'держите слово']) { const l = DIALOGS.zh_director[o.m.dlg.node].options!, i = l.findIndex(q => q.text.includes(t)); assert.ok(i >= 0, t); o.m.choose(o.a, i); }
   o.m.endDialog(); assert.ok(o.m.flags.z13_dir); assert.ok(quest(o, 'z13')?.log?.some((l: string) => l.includes('почерк')));
   use(o, 'zh_out_58'); assert.equal(hallAt(o.a.s.x)?.id, 'sun');
+});
+
+test('Р11: прачка Люба говорит о Лиде Воронец только пока идёт Z10; у жителей разговоры без тупиков и со своим именем', () => {
+  const o = PROGRESS_DIALOGS.zf_laundress.start.options!.find(q => q.ok === 'lida')!, has = (...f: string[]) => (x: string) => f.includes(x);
+  assert.ok(!optionOpen(o, has()), 'до Z10 о Лиде не спрашивают');
+  assert.ok(optionOpen(o, has('z10_job')), 'Лида попросила найти Костю — прачка расскажет');
+  assert.ok(!optionOpen(o, has('z10_job', 'z10_home')), 'Костя дома — вопроса нет');
+  for (const f of PROGRESS_FOLK) {
+    const d = PROGRESS_DIALOGS[f.id]; assert.ok(d?.start, f.id);
+    for (const [k, n] of Object.entries(d)) { assert.equal(n.who, f.name, `${f.id}.${k}`); assert.ok(n.end || n.options?.some(q => !q.needFlag), `${f.id}.${k} без выхода`); }
+  }
 });

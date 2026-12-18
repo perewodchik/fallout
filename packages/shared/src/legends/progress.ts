@@ -35,8 +35,8 @@ export const PROGRESS_FOLK: ProgressFolk[] = [
   // за стеной
   F('zf_gardener', 'Садовник Ильич', [-25.2, 83], Math.PI / 2, K('m', 2, 'Hair_Buzzed', '#b8b0a0', '#5d7a48', '#d9ccae', { beard: true, dirt: 0.35, build: 0.45 }), 'fix'),
   F('zf_photo', 'Фотограф Аркадий', [7.5, 65.6], -0.35, K('m', 1, 'Hair_SimpleParted', '#3a2a1a', '#2f5f90', '#e8dfc8', { mood: 'smile', build: 0.4 }), 'hold'),
-  F('zf_chess1', 'Пенсионер Ефим Борисович', [-13, -29.7], 0, K('m', 0, 'Hair_SimpleParted', '#e0ddd4', '#6a5a4a', '#d9ccae', { beard: true, height: 0.96 }), 'sitTalk', 0.45),
-  F('zf_chess2', 'Пенсионер Глеб Саввич', [-13, -27.3], Math.PI, K('m', 1, 'Hair_Buzzed', '#cfcac0', '#3e4f66', '#e8dfc8', { mood: 'stern', build: 0.6 }), 'sit', 0.45),
+  F('zf_chess1', 'Пенсионер Ефим Борисович', [-16.5, -29.7], 0, K('m', 0, 'Hair_SimpleParted', '#e0ddd4', '#6a5a4a', '#d9ccae', { beard: true, height: 0.96 }), 'sitTalk', 0.45),
+  F('zf_chess2', 'Пенсионер Глеб Саввич', [-16.5, -27.3], Math.PI, K('m', 1, 'Hair_Buzzed', '#cfcac0', '#3e4f66', '#e8dfc8', { mood: 'stern', build: 0.6 }), 'sit', 0.45),
   F('zf_news', 'Газетчица Тоня', [33, 33.5], 0, K('f', 1, 'Hair_Long', '#8a5a3a', '#c94f3d', '#f0e0c0', { mood: 'smile', build: 0.4 })),
   F('zf_painter', 'Художник Савва', [-40, 66.5], Math.PI, K('m', 3, 'Hair_Long', '#2a1a10', '#d9a62c', '#3e4f66', { beard: true, build: 0.3, dirt: 0.25 }), 'hold'),
   F('zf_icecream', 'Мороженщица Зоя', [49, 66.2], Math.PI, K('f', 0, 'Hair_SimpleParted', '#d8b070', '#e8dfc8', '#e08aa4', { mood: 'smile', build: 0.65 })),
