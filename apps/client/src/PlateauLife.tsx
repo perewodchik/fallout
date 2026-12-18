@@ -6,7 +6,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
   PLATEAU, SPEAKERS, POSTER_POSTS, RECRUITER, PETRUSHKAS, GARLAND_POLES, SLUM_CLUTTER, LAUNDRY, SLUM_SHACKS, FIRE_BARRELS,
-  PROSPECT_LAMPS, ALLEY_LAMPS, SLUM_LAMPS, ALLEY_LAMP_X, SLUM_LAMP_Z, FIRE_Z, randomLook, type Look,
+  PROSPECT_LAMPS, ALLEY_LAMPS, SLUM_LAMPS, ALLEY_LAMP_X, SLUM_LAMP_Z, FIRE_Z, FOLK_PROPS, PLATEAU_BOXES, PLATEAU_X0, randomLook, type Look,
 } from '@db/shared';
 import { net } from './net';
 import { Inst, type P as InstP } from './Surface';
@@ -101,6 +101,8 @@ function NightGlow() {
     const n = dark() ? 0 : SKY.night * half(), t = clock.elapsedTime, M = MT();
     const all = half() === 1; let i = 0;   // без Регулятора горит каждая вторая вывеска
     for (const [k, base] of NEON_BASE) (M[k] as THREE.MeshStandardMaterial).emissiveIntensity = dark() || noAds() || !all && i++ % 2 ? 0.05 : base * (0.55 + 0.9 * n);
+    (M.winLit as THREE.MeshStandardMaterial).emissiveIntensity = (dark() ? 0 : SKY.night) * 1.3;   // Квартал питается от города: в темноте Открытия гаснет
+    (M.winSlum as THREE.MeshStandardMaterial).emissiveIntensity = SKY.night * (0.75 + Math.sin(t * 7.3) * 0.04 + Math.sin(t * 2.1) * 0.05);   // керосинки чуть дрожат
     BEAM.opacity = 0.055 * n; POOL.opacity = 0.22 * n; beams.current.visible = n > 0.05; pools.current.visible = n > 0.05;
     beams.current.children.forEach((b, i) => { b.rotation.set(0.42 + Math.sin(t * 0.21 + i) * 0.12, t * 0.12 + i * Math.PI / 2, 0, 'YXZ'); });
   });
@@ -203,6 +205,75 @@ function Petrushkas() {
   ))}</>;
 }
 
+// ——— вещи жителей за делом (FOLK_PROPS, plateau.ts; сами жители — PROGRESS_FOLK, progress.ts) ———
+/** Тачка садовника с землёй и лейкой, штатив с камерой, шахматный столик и табуреты, лоток газет под тентом, мольберт с недописанным
+ *  Шпилем, ларь мороженщицы, тележка дворника с метлой, таз прачки со стиральной доской, ящик и коврик старьёвщика с барахлом,
+ *  ящик механика, бочка водоноса на колёсах, ящик чистильщика. Размеры — по коробкам FOLK_BOX, чтобы вид совпадал со столкновением */
+function FolkProps() {
+  const make = useMemo(() => (k: Kit) => {
+    for (const [kind, lx, z0, ry] of FOLK_PROPS) {
+      const x0 = W(lx), c = Math.cos(ry), s = Math.sin(ry), at = (u: number, v: number): [number, number] => [x0 + u * c + v * s, z0 - u * s + v * c];
+      const bx = (m: Parameters<Kit['box']>[0], u: number, y: number, v: number, w: number, h: number, d: number) => { const [x, z] = at(u, v); k.box(m, x, y, z, w, h, d, ry); };
+      const cy = (m: Parameters<Kit['box']>[0], u: number, y: number, v: number, r: number, h: number, rot?: [number, number, number], r2 = r) => { const [x, z] = at(u, v); k.cyl(m, x, y, z, r, h, r2, 12, rot ? [rot[0], rot[1] + ry, rot[2]] : undefined); };
+      const leg = (m: Parameters<Kit['box']>[0], u: number, v: number, top: number, tu: number, tv: number) => { const [x, z] = at(u, v), [x1, z1] = at(tu, tv), L = Math.hypot(x1 - x, top, z1 - z);
+        const g = new THREE.CylinderGeometry(0.018, 0.022, L, 6); g.rotateX(Math.PI / 2); g.lookAt(new THREE.Vector3(x1 - x, top, z1 - z)); k.add(m, g, (x + x1) / 2, top / 2, (z + z1) / 2); };
+      if (kind === 'barrow') { bx('iron', 0, 0.55, -0.05, 0.62, 0.32, 1.0); bx('dirt', 0, 0.72, -0.05, 0.54, 0.04, 0.9); cy('dark', 0, 0.2, 0.62, 0.2, 0.1, [0, 0, Math.PI / 2]);
+        for (const u of [-0.28, 0.28]) { bx('steel', u, 0.5, -0.72, 0.04, 0.04, 0.5); bx('steel', u, 0.2, -0.3, 0.04, 0.4, 0.04); }
+        cy('mint', 0.6, 0.15, 0.4, 0.12, 0.28); cy('mint', 0.6, 0.3, 0.55, 0.02, 0.3, [Math.PI / 4, 0, 0]); }   // лейка у колеса
+      if (kind === 'tripod') { for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2; leg('dark', Math.cos(a) * 0.3, Math.sin(a) * 0.3, 1.3, 0, 0); }
+        bx('dark', 0, 1.42, 0, 0.26, 0.18, 0.14); cy('steel', 0, 1.43, 0.12, 0.05, 0.1, [Math.PI / 2, 0, 0]); bx('steel', 0, 1.54, -0.02, 0.08, 0.05, 0.06); }
+      if (kind === 'chess') { bx('planks', 0, 0.72, 0, 0.72, 0.04, 0.72); cy('steel', 0, 0.36, 0, 0.04, 0.7); bx('dark', 0, 0.025, 0, 0.4, 0.04, 0.4);
+        bx('cream', 0, 0.745, 0, 0.44, 0.01, 0.44); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) if ((i + j) % 2) bx('dark', -0.165 + i * 0.11, 0.751, -0.165 + j * 0.11, 0.11, 0.004, 0.11);
+        const r = rnd(47); for (let i = 0; i < 9; i++) cy(i % 2 ? 'dark' : 'cream', (r() - 0.5) * 0.38, 0.79, (r() - 0.5) * 0.38, 0.018, 0.07 + r() * 0.04); }
+      if (kind === 'stool') { cy('planks', 0, 0.43, 0, 0.18, 0.04); for (let i = 0; i < 3; i++) { const a = i / 3 * Math.PI * 2 + 0.5; leg('steel', Math.cos(a) * 0.17, Math.sin(a) * 0.17, 0.42, Math.cos(a) * 0.12, Math.sin(a) * 0.12); } }
+      if (kind === 'news') { bx('planks', 0, 0.45, 0, 1.4, 0.9, 0.7); bx('red', 0, 0.6, 0.355, 1.3, 0.3, 0.02);
+        const r = rnd(5); for (let i = 0; i < 5; i++) bx('cream', -0.5 + i * 0.25, 0.92 + r() * 0.03, 0.1 * (r() - 0.5), 0.22, 0.03 + r() * 0.04, 0.3);
+        for (const u of [-0.66, 0.66]) bx('steel', u, 1.35, -0.3, 0.04, 0.9, 0.04); bx('canvasR', 0, 1.82, 0, 1.6, 0.04, 1.0); }
+      if (kind === 'easel') { leg('planks', -0.3, -0.1, 1.75, 0, 0.02); leg('planks', 0.3, -0.1, 1.75, 0, 0.02); leg('planks', 0, 0.35, 1.7, 0, 0.0);
+        bx('planks', 0, 0.85, -0.06, 0.66, 0.04, 0.06); bx('cream', 0, 1.2, -0.1, 0.62, 0.68, 0.03); bx('sky', 0, 1.3, -0.12, 0.58, 0.4, 0.01); bx('white', 0, 1.12, -0.125, 0.06, 0.4, 0.01); }   // голубое небо и белый Шпиль
+      if (kind === 'cooler') { bx('white', 0, 0.42, 0, 0.88, 0.7, 0.58); bx('sky', 0, 0.8, 0, 0.9, 0.06, 0.6); bx('pink', 0, 0.45, 0.295, 0.6, 0.18, 0.01); for (const u of [-0.35, 0.35]) cy('dark', u, 0.07, -0.2, 0.07, 0.06, [0, 0, Math.PI / 2]); }
+      if (kind === 'trolley') { bx('teal', 0, 0.5, 0.05, 0.6, 0.8, 0.7); bx('dark', 0, 0.92, 0.05, 0.64, 0.04, 0.74); cy('dark', 0, 0.12, -0.35, 0.12, 0.62, [0, 0, Math.PI / 2]);
+        bx('steel', 0, 1.0, -0.45, 0.5, 0.03, 0.03); leg('planks', 0.25, 0.5, 1.3, 0.28, 0.42); bx('mustard', 0.25, 0.08, 0.62, 0.32, 0.14, 0.1); }   // метла прислонена к баку
+      if (kind === 'tub') { cy('steel', 0, 0.22, 0, 0.44, 0.44, undefined, 0.38); cy('water', 0, 0.4, 0, 0.42, 0.02); bx('cream', 0.1, 0.43, 0.05, 0.3, 0.04, 0.25);
+        bx('planks', -0.3, 0.4, 0.42, 0.36, 0.7, 0.03); }   // доска прислонена к тазу
+      if (kind === 'crate') { bx('planks', 0, 0.2, 0, 0.6, 0.4, 0.6); bx('dark', 0, 0.41, 0, 0.62, 0.02, 0.12); }
+      if (kind === 'rug') { bx('canvasR', 0, 0.016, 0, 1.6, 0.02, 1.1); const r = rnd(71), M: Parameters<Kit['box']>[0][] = ['rust', 'steel', 'iron', 'mint', 'gold', 'dark'];
+        for (let i = 0; i < 9; i++) { const u = (r() - 0.5) * 1.3, v = (r() - 0.5) * 0.8, m = M[i % M.length]; if (i % 3 === 0) cy(m, u, 0.08, v, 0.06, 0.14); else if (i % 3 === 1) bx(m, u, 0.04, v, 0.16 + r() * 0.1, 0.06, 0.1); else k.sphere(m, ...(([x, z]) => [x, 0.07, z] as [number, number, number])(at(u, v)), 0.07); }
+        bx('steel', 0.55, 0.03, -0.35, 0.2, 0.01, 0.025); bx('gold', 0.55, 0.035, -0.4, 0.04, 0.01, 0.04); }   // вилка с вензелем «Орбиты»
+      if (kind === 'tools') { bx('red', 0, 0.15, 0, 0.58, 0.3, 0.32); bx('steel', 0, 0.33, 0, 0.3, 0.04, 0.04); bx('steel', 0.5, 0.02, 0.1, 0.25, 0.03, 0.04); }
+      if (kind === 'water') { cy('rust', 0, 0.85, 0.1, 0.5, 1.1, [Math.PI / 2, 0, 0]); for (const v of [-0.3, 0.5]) cy('dark', 0, 0.85, v, 0.52, 0.06, [Math.PI / 2, 0, 0]);
+        for (const u of [-0.68, 0.68]) cy('dark', u, 0.38, 0.1, 0.38, 0.08, [0, 0, Math.PI / 2]); bx('planks', 0, 0.42, 0.1, 1.2, 0.08, 1.3);
+        for (const u of [-0.4, 0.4]) bx('planks', u, 0.4, -0.75, 0.06, 0.06, 0.8); bx('steel', 0, 1.42, 0.1, 0.12, 0.08, 0.12); cy('iron', 0.5, 0.15, 0.75, 0.15, 0.3); }   // бочка на оси, оглобли, ведро
+      if (kind === 'shine') { bx('planks', 0, 0.12, 0, 0.45, 0.24, 0.36); bx('dark', 0, 0.28, 0.02, 0.3, 0.08, 0.12); bx('mustard', -0.12, 0.27, -0.12, 0.08, 0.05, 0.05); cy('dark', 0.15, 0.28, -0.12, 0.04, 0.06); }
+    }
+  }, []);
+  return <Built make={make} />;
+}
+
+// ——— мусор Сто первого: город за стеной метут (дворник Мансур), а сюда ветер и мусорщики сносят всё ———
+/** Бумага, банки, бутылки, щепа, тряпки, окурки по всей трущобе: гуще у стен лачуг и у Толкучки, реже посреди дороги.
+ *  Общий Litter.tsx плато не покрывает (там места пустоши), поэтому здесь свой; в шаге от коробок, не под ногами у стен */
+function SlumLitter() {
+  const make = useMemo(() => (k: Kit) => {
+    const r = rnd(2077), solid = PLATEAU_BOXES.filter(b => b.kind !== 'bound' && b.kind !== 'water');
+    const free = (x: number, z: number) => !solid.some(b => Math.abs(b.x - PLATEAU_X0 - x) < b.w / 2 + 0.35 && Math.abs(b.z - z) < b.d / 2 + 0.35);
+    const nearWall = (x: number, z: number) => solid.some(b => b.h > 1.5 && Math.abs(b.x - PLATEAU_X0 - x) < b.w / 2 + 2.5 && Math.abs(b.z - z) < b.d / 2 + 2.5);
+    const E = P.edge; let n = 0;
+    for (let tries = 0; n < 900 && tries < 9000; tries++) {
+      const x = E.x0 + 3 + r() * (E.x1 - E.x0 - 6), z = P.wall.z1 + 3 + r() * (E.z1 - P.wall.z1 - 6);
+      if (!free(x, z) || (!nearWall(x, z) && r() < 0.6)) continue; n++;
+      const a = r() * Math.PI * 2, kind = r();
+      if (kind < 0.34) k.add('cream', new THREE.BoxGeometry(0.18 + r() * 0.2, 0.005, 0.14 + r() * 0.16), W(x), 0.012, z, [(r() - 0.5) * 0.2, a, (r() - 0.5) * 0.2]);   // бумага, газета «Вечерний Прогресс»
+      else if (kind < 0.52) k.cyl('rust', W(x), 0.035, z, 0.033, 0.11, 0.033, 8, [Math.PI / 2, a, 0]);   // банка на боку
+      else if (kind < 0.64) k.cyl(r() < 0.5 ? 'canvasG' : 'glass', W(x), 0.035, z, 0.035, 0.24, 0.02, 8, [Math.PI / 2, a, 0]);   // бутылка
+      else if (kind < 0.8) k.add('planks', new THREE.BoxGeometry(0.5 + r() * 0.7, 0.03, 0.08 + r() * 0.06), W(x), 0.02, z, [0, a, (r() - 0.5) * 0.1]);   // щепа от ящиков с Выставки
+      else if (kind < 0.92) k.add(r() < 0.5 ? 'canvasR' : 'canvasG', new THREE.BoxGeometry(0.35 + r() * 0.3, 0.02, 0.25 + r() * 0.2), W(x), 0.012, z, [0, a, 0]);   // тряпка
+      else for (let j = 0; j < 4; j++) k.cyl('cream', W(x + (r() - 0.5) * 0.4), 0.006, z + (r() - 0.5) * 0.4, 0.005, 0.03, 0.005, 5, [Math.PI / 2, r() * 6, 0]);   // окурки у порога
+    }
+  }, []);
+  return <Built make={make} />;
+}
+
 export function PlateauLife() {
-  return <><Posters /><Recruiter /><NightGlow /><Laundry /><Clutter /><Smoke /><Fires /><Garlands /><Petrushkas /></>;
+  return <><Posters /><Recruiter /><NightGlow /><Laundry /><Clutter /><Smoke /><Fires /><Garlands /><Petrushkas /><FolkProps /><SlumLitter /></>;
 }

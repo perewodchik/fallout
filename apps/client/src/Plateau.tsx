@@ -85,7 +85,26 @@ function makeWall(k: Kit) {
   k.cyl('goldN', W(0), 47, z, 6, 1.2, 6, 40, [Math.PI / 2, 0, 0]); k.torus('cyan', W(0), 47, z, 7.4, 0.35, [0, 0, 0]);
   k.box('dark', W(0), 26, z, 32, 3, 3); k.box('gold', W(0), 27.7, z, 33, 0.4, 3.4);
   // турникеты: 12 стоек, три — зелёные; рама металлодетектора посередине
-  for (let i = 0; i < 12; i++) { const x = -15 + i * (30 / 11); k.box('steel', W(x), 0.55, z, 0.5, 1.1, 1.4); k.box(i === 4 || i === 6 || i === 8 ? 'greenN' : 'redN', W(x), 1.15, z - 0.55, 0.3, 0.1, 0.1); }
+  // Детали (19.12.2026, план «детали моделей»): тумба-трипод в нержавейке с эмалевым поясом и скруглённым верхом, валидатор билета с
+  // прорезью, ротор с тремя штангами (верхняя — поперёк прохода), над тумбой табло «стрелка / крест»; дальняя часть прохода закрыта
+  // поручнем, проход — 0,7 м, как у настоящих. Всё в пределах коробки линии турникетов (plateau.ts, frame 1,2 м)
+  for (let i = 0; i < 12; i++) {
+    const x = -15 + i * (30 / 11), open = i === 4 || i === 6 || i === 8, wx = W(x);
+    k.box('dark', wx, 0.03, z, 0.42, 0.06, 1.16); k.box('steel', wx, 0.52, z, 0.32, 0.92, 1.1); k.box('teal', wx, 0.74, z, 0.33, 0.14, 1.11);
+    k.cyl('steel', wx, 0.98, z, 0.16, 1.1, 0.16, 16, [Math.PI / 2, 0, 0]); k.box('dark', wx, 1.08, z, 0.2, 0.05, 1.0);   // скруглённый верх и тёмная крышка
+    k.box('dark', wx, 1.02, z + 0.5, 0.22, 0.14, 0.08); k.box('gold', wx, 1.06, z + 0.545, 0.12, 0.012, 0.01);   // валидатор с южной стороны: прорезь для билета
+    k.box('dark', wx, 1.3, z - 0.3, 0.05, 0.36, 0.05); k.box('dark', wx, 1.5, z - 0.3, 0.26, 0.2, 0.06);   // табло на штанге
+    if (open) { k.box('greenN', wx, 1.5, z - 0.265, 0.12, 0.03, 0.01); k.add('greenN', new THREE.BoxGeometry(0.07, 0.03, 0.01), wx + 0.045, 1.52, z - 0.265, [0, 0, -Math.PI / 4]); k.add('greenN', new THREE.BoxGeometry(0.07, 0.03, 0.01), wx + 0.045, 1.48, z - 0.265, [0, 0, Math.PI / 4]); }
+    else for (const a of [-1, 1]) k.add('redN', new THREE.BoxGeometry(0.15, 0.03, 0.01), wx, 1.5, z - 0.265, [0, 0, a * Math.PI / 4]);
+    if (i === 11) continue;
+    // ротор: ось наклонена к входящим, три штанги по 120°; верхняя — горизонтально поперёк прохода
+    const hx = wx + 0.2, hy = 0.95, c = Math.SQRT1_2; k.cyl('steel', hx, hy, z, 0.07, 0.12, 0.07, 12, [Math.PI / 4, 0, 0]);
+    for (let j = 0; j < 3; j++) { const f = j * Math.PI * 2 / 3 + (open ? 0.35 : 0), dx = Math.cos(f), dy = -Math.sin(f) * c, dz = -Math.sin(f) * c, L = 0.5;
+      const g = new THREE.CylinderGeometry(0.018, 0.018, L, 8); g.rotateX(Math.PI / 2); g.lookAt(new THREE.Vector3(dx, dy, dz)); k.add('steel', g, hx + dx * L / 2, hy + dy * L / 2, z + dz * L / 2); }
+    // поручень от конца штанги до соседней тумбы: проход остаётся 0,7 м
+    const r0 = x + 0.16 + 0.7, r1 = x + 30 / 11 - 0.16; for (const px of [r0, r1]) k.cyl('steel', W(px), 0.48, z, 0.025, 0.96, 0.025, 8); k.cyl('steel', W((r0 + r1) / 2), 0.96, z, 0.03, r1 - r0, 0.03, 8, [0, 0, Math.PI / 2]);
+    k.box('glass', W((r0 + r1) / 2), 0.55, z, r1 - r0 - 0.06, 0.7, 0.02);
+  }
   for (const s of [-1, 1]) k.box('dark', W(s * 1.6), 1.4, z - 2.2, 0.35, 2.8, 0.6); k.box('dark', W(0), 2.9, z - 2.2, 3.6, 0.35, 0.6); k.box('cyan', W(0), 2.7, z - 2.5, 3, 0.08, 0.08);
   // кассы снаружи — глухие будки с окошком
   for (const [x, bz, m] of ARCH_KASSY.map(([x, z]) => [x, z, 'sky']) as [number, number, MK][]) {
@@ -256,10 +275,12 @@ function houseWindows(kind: number): [number, number, number, number][] {
   return [[1.6, 6.0, 2.2, 0.55], [-2.2, 1.4, 1.4, 3.9], [1.2, 1.4, 1.4, 3.9], [4.2, 1.4, 1.4, 3.9]];
 }
 /** Окно на грани: тёмное стекло, белая рама с импостом, подоконник; ставни — по желанию. ax: 'z' — грань смотрит по ±z, 'x' — по ±x */
+/** Какие окна Квартала горят ночью: шесть из десяти, всегда одни и те же */
+let winR = rnd(1947);
 function windowOn(k: Kit, ax: 'z' | 'x', sg: number, face: number, c: number, y0: number, w: number, h: number, shutter?: MK) {
   const P2 = (along: number, out: number, y: number, a: number, b: number, d: number, m: MK) => ax === 'z' ? k.box(m, W(c + along), y, face + sg * out, a, b, d) : k.box(m, W(face + sg * out), y, c + along, d, b, a);
   const yc = y0 + h / 2;
-  P2(0, 0.03, yc, w, h, 0.03, 'dark'); P2(0, 0.055, yc, w - 0.1, h - 0.1, 0.01, 'glass');   // слои через зазор: тёмный 1,5–4,5 см, стекло 5–6, импост 8–12 (мерцание)
+  P2(0, 0.03, yc, w, h, 0.03, winR() < 0.6 ? 'winLit' : 'dark'); P2(0, 0.055, yc, w - 0.1, h - 0.1, 0.01, 'glass');   // слои через зазор: тёмный 1,5–4,5 см, стекло 5–6, импост 8–12 (мерцание)
   for (const s of [-1, 1]) { P2(s * (w / 2 - 0.04), 0.08, yc, 0.09, h, 0.08, 'cream'); P2(0, 0.08, yc + s * (h / 2 - 0.04), w, 0.09, 0.08, 'cream'); }
   P2(0, 0.1, yc, 0.06, h - 0.1, 0.04, 'cream'); if (h > 1.3) P2(0, 0.1, y0 + h * 0.68, w - 0.1, 0.06, 0.04, 'cream');
   P2(0, 0.15, y0 - 0.05, w + 0.3, 0.08, 0.3, 'white');   // подоконник
@@ -272,6 +293,7 @@ function gable(k: Kit, m: MK, ax: 'z' | 'x', face: number, c: number, y: number,
   if (ax === 'x') { g.rotateY(Math.PI / 2); k.add(m, g, W(face), y, c); } else k.add(m, g, W(c), y, face);
 }
 function makeHouses(k: Kit) {
+  winR = rnd(1947);
   const Hh = P.houses, doors: MK[] = ['red', 'blue', 'teal', 'mustard', 'pink', 'sky'], walls: MK[] = ['paintCream', 'paintTeal', 'paintMint', 'paintCoral', 'paintMustard'];
   FUTURE_HOUSES.forEach(([x, z], i) => {
     const kind = HOUSE_KIND(i), wm = walls[(i * 3) % walls.length], acc = doors[i % doors.length], door = doors[(i + 2) % doors.length];
@@ -405,6 +427,27 @@ function makeSlum(k: Kit) {
     k.box('planks', W(lx), 0.06, fz - 0.7, 1.4, 0.12, 1.0); k.cyl('steel', W(lx + 1.1), 0.2, fz - 0.5, 0.18, 0.4, 0.15, 10); void lz; }
   // Толкучка: лотки под тентами
   TOLK_STALLS.forEach(([x, z], i) => { k.box('planks', W(x), 0.55, z, 5, 1.1, 3); for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.cyl('steel', W(x + sx * 2.4), 1.3, z + sz * 1.4, 0.06, 2.6, 0.06, 6); k.add(i % 2 ? 'canvasR' : 'canvasG', new THREE.BoxGeometry(5.6, 0.06, 3.6), W(x), 2.65, z, [0.12, 0, 0]); });
+  // товар на прилавках Толкучки (Р11): у каждого прилавка своё — консервы пирамидой, бутылки, банки с соленьями, радиодетали, ветошь стопкой,
+  // инструмент, покрышка, лампы; перед товаром картонка с ценой. Всё лежит на столешнице (верх 1,1 м), за край не свисает
+  { const top = 1.1, r = rnd(311), goods = ['cans', 'bottles', 'jars', 'radio', 'rags', 'tools', 'tire', 'lamps'] as const;
+    TOLK_STALLS.forEach(([x, z], i) => {
+      const g = goods[(i * 5 + 3) % goods.length], wx = W(x), j = () => (r() - 0.5);
+      if (g === 'cans') { for (let row = 0; row < 3; row++) for (let c = 0; c < 4 - row; c++) k.cyl(c % 2 ? 'rust' : 'steel', wx - 1.2 + c * 0.24 + row * 0.12, top + 0.07 + row * 0.14, z - 0.4, 0.1, 0.14, 0.1, 10);
+        for (let c = 0; c < 5; c++) k.cyl('iron', wx + 0.6 + j() * 1.4, top + 0.06, z + 0.3 + j() * 0.8, 0.09, 0.12, 0.09, 10); }
+      if (g === 'bottles') for (let c = 0; c < 14; c++) { const bx = wx - 1.8 + (c % 7) * 0.5 + j() * 0.1, bz = z - 0.6 + Math.floor(c / 7) * 0.7;
+        k.cyl(c % 3 ? 'glass' : 'teal', bx, top + 0.14, bz, 0.07, 0.28, 0.07, 8); k.cyl(c % 3 ? 'glass' : 'teal', bx, top + 0.33, bz, 0.025, 0.1, 0.03, 6); }
+      if (g === 'jars') for (let c = 0; c < 12; c++) { const bx = wx - 1.6 + (c % 6) * 0.6, bz = z - 0.5 + Math.floor(c / 6) * 0.8;
+        k.cyl('glass', bx, top + 0.11, bz, 0.1, 0.22, 0.1, 10); k.cyl(c % 2 ? 'mint' : 'red', bx, top + 0.1, bz, 0.085, 0.16, 0.085, 10); k.cyl('gold', bx, top + 0.23, bz, 0.105, 0.03, 0.105, 10); }
+      if (g === 'radio') { k.box('dark', wx - 1, top + 0.2, z - 0.3, 0.7, 0.4, 0.35); k.box('cream', wx - 1, top + 0.25, z - 0.12, 0.5, 0.18, 0.01); k.cyl('gold', wx - 0.8, top + 0.12, z - 0.11, 0.04, 0.02, 0.04, 8, [Math.PI / 2, 0, 0]);
+        for (let c = 0; c < 10; c++) k.box(c % 2 ? 'dark' : 'teal', wx + j() * 3, top + 0.03, z + 0.2 + j() * 1.2, 0.08 + r() * 0.12, 0.05, 0.06 + r() * 0.1); k.cyl('rust', wx + 1.2, top + 0.05, z - 0.4, 0.25, 0.1, 0.25, 12); }   // приёмник, лампы и платы, моток провода
+      if (g === 'rags') for (let c = 0; c < 4; c++) for (let h = 0; h < 3 + (c % 2); h++) k.box((['canvasR', 'canvasG', 'cream', 'blue', 'mustard'] as MK[])[(c + h) % 5], wx - 1.5 + c * 1, top + 0.05 + h * 0.09, z + j() * 0.3, 0.8 + j() * 0.1, 0.08, 0.6 + j() * 0.1, j() * 0.3);
+      if (g === 'tools') { for (let c = 0; c < 6; c++) { k.box('steel', wx - 1.6 + c * 0.6, top + 0.02, z + j() * 0.6, 0.05, 0.03, 0.45, j()); k.box('planks', wx - 1.6 + c * 0.6, top + 0.03, z + 0.35, 0.07, 0.05, 0.18); }
+        k.box('rust', wx + 1.4, top + 0.12, z - 0.5, 0.6, 0.24, 0.3); k.box('red', wx + 1.4, top + 0.25, z - 0.5, 0.62, 0.03, 0.32); }   // ящик для инструмента
+      if (g === 'tire') { k.cyl('dark', wx - 0.8, top + 0.12, z, 0.55, 0.24, 0.55, 16); k.cyl('iron', wx - 0.8, top + 0.125, z, 0.3, 0.25, 0.3, 12); for (let c = 0; c < 4; c++) k.cyl('steel', wx + 0.8 + j() * 1.2, top + 0.02, z + j() * 1, 0.14, 0.04, 0.14, 8); }   // покрышка и колпаки
+      if (g === 'lamps') for (let c = 0; c < 5; c++) { const bx = wx - 1.8 + c * 0.9; k.cyl('steel', bx, top + 0.03, z, 0.12, 0.06, 0.15, 10); k.cyl('dark', bx, top + 0.3, z, 0.015, 0.5, 0.015, 6);
+        k.cyl(c % 2 ? 'cream' : 'mint', bx, top + 0.6, z, 0.12, 0.2, 0.2, 12, undefined, true); }   // настольные лампы с абажуром
+      k.box('planks', wx + 2.1, top + 0.12, z + 1.2, 0.5, 0.24, 0.02, -0.15); k.box('dark', wx + 2.1, top + 0.14, z + 1.21, 0.36, 0.06, 0.005, -0.15);   // картонка «цена» у края
+    }); }
   // бар «Сто грамм»: лежачий барабан бетономешалки с прорезанной дверью и кабина грузовика
   const B = P.bar; k.cyl('rust', W(B.x), B.h / 2, B.z, B.d / 2 + 0.5, B.w, B.d / 2 - 0.5, 20, [0, 0, Math.PI / 2]); for (let i = 0; i < 4; i++) k.torus('steel', W(B.x - 6 + i * 4), B.h / 2, B.z, B.d / 2 + 0.6, 0.18, [0, Math.PI / 2, 0]);
   k.box('dark', W(B.x), 1.2, B.z - B.d / 2 - 0.2, 1.6, 2.4, 0.4); k.box('red', W(B.x + B.w / 2 + 2.5), 1.8, B.z, 4, 3.6, B.d - 1); k.box('goldN', W(B.x), 3.3, B.z - B.d / 2 - 0.35, 4, 0.1, 0.1);

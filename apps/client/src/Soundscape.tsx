@@ -1,7 +1,7 @@
 // Звуковая картина: события боя → звуки с расстоянием и стороной, шаги (свои, напарников, врагов), фон места, сердцебиение, сирена и гермодверь.
 import { useEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { ENEMIES, ES, RIDES, PS, S, alarmOn, levelAt, inCave, sheltered, inHub, radRate, radEffects, RAD_FRIEND_TIER, RAD_FRIEND_R, RAD_VOICE } from '@db/shared';
+import { ENEMIES, ES, RIDES, PS, S, alarmOn, levelAt, inCave, sheltered, inHub, radRate, radEffects, RAD_FRIEND_TIER, RAD_FRIEND_R, RAD_VOICE, FIRE_BARRELS, FIRE_Z, PLATEAU_X0, inPlateau } from '@db/shared';
 import { net } from './net';
 import { useUI } from './store';
 import { look } from './input';
@@ -98,6 +98,7 @@ export function Soundscape() {
       const d = Math.hypot(f.x - m.x, f.z - m.z);
       if (d < nearF) { nearF = d; harmN = f.harmonica.length; }
     }
+    if (lv === 4 && inPlateau(m.x)) for (const x of FIRE_BARRELS) nearF = Math.min(nearF, Math.hypot(PLATEAU_X0 + x - m.x, FIRE_Z - m.z) * 1.4);   // жаровни Сто первого трещат, как костёр, но тише
     const mf = net.myFire(), dud = lv === 9 && !net.quest.flags.v163_empty;
     updateCampAudio(dt, lv === 4 ? nearF : lv === 3 && alarmOn(q.stage, q.flags) && !q.flags.fireOut ? Math.hypot(m.x - 80, m.z - 5.5) * 0.8 : 99, !!mf && mf.phase !== 'idle', harmN, dud ? Math.hypot(3031 - m.x, 27 - m.z) : 99);   // во сне 163 играет баян Дудкина
     // голос браслета о радиации (не чаще раза в 30 с)
