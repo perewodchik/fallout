@@ -3,7 +3,7 @@
 // Флаги: --top N — сколько строк на проверку в отчёте (по умолчанию 40); --json — ещё и reports/world-check.json.
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { dumpScene } from './scene.mts';
-import { analyze, type Finding } from './analyze.mts';
+import { analyze, type Finding, type Box } from './analyze.mts';
 import { checkData } from './data.mts';
 import { reachMap } from './reach.mts';
 
@@ -22,7 +22,7 @@ const closed = shared.WORLD.boxes; {
 const open = shared.WORLD.boxes; shared.WORLD.boxes = closed;
 const reach = reachMap(open, seeds, zoneOf, (x, z) => !E || !inDream(x) || (x > E.x0 && x < E.x1 && z > E.z0 && z < E.z1));
 if (process.env.WC_DEBUG) { const [x, z] = process.env.WC_DEBUG.split(',').map(Number); console.log('достижимо', x, z, reach.near(x, z), 'зона', zoneOf(x), 'площадь', reach.area); for (const s of seeds) if (zoneOf(s[0]) === zoneOf(x)) { const r1 = reachMap(open, [s], zoneOf); if (r1.near(x, z)) { console.log('  от', s); break; } } }
-const found: Finding[] = [...analyze(parts, slices, shared.WORLD.boxes, groundAt, reach.near, zoneOf), ...(() => { shared.WORLD.boxes = open; try { return checkData(shared); } finally { shared.WORLD.boxes = closed; } })()];
+const found: Finding[] = [...analyze(parts, slices, shared.WORLD.boxes.filter((b: Box) => !shared.isRedBarrelBox(b)), groundAt, reach.near, zoneOf), ...(() => { shared.WORLD.boxes = open; try { return checkData(shared); } finally { shared.WORLD.boxes = closed; } })()];
 
 const placeOf = (x: number, z: number) => {
   const p = shared.placeAt?.(x, z); if (p) return p.name;
@@ -51,6 +51,7 @@ for (const [k, title] of ORDER) {
   lines.push('');
 }
 lines.push('## Чего проверка не видит', '', '- Модели персонажей и врагов (GLB) не грузятся без браузера — их позы и оружие здесь не проверяются.',
+  '- Красные бочки (RedBarrels.tsx) рисуются кадром только рядом с игроком: их коробки в «невидимой стене» не сверяются.',
   '- То, что двигается кадрами (лифты, монорельс, двери в движении), снято в начальном положении.',
   '- Сцена собрана в начальном состоянии мира: открытые позже двери и ворота считаются закрытыми.', '');
 mkdirSync('reports', { recursive: true });

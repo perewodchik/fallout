@@ -15,7 +15,7 @@ import { ExpoTop } from './ExpoGate';
 import { SlumStreet, makeMesas, wastelandLook } from './SlumStreet';
 import {
   PLATEAU, PLATEAU_X0, PLATEAU_BOXES, LIDA_DOOR, HOUSE7, PARTERRES, PARTERRE_VASES, HOUSE_KIND, HOUSE_FENCE, YARD_LOUNGE, STREET_CANS, PARK_BENCHES, PROSPECT_SHOPS, CAFE_TABLES, TOPIARY, SLUM_SHACKS, PROSPECT_LAMPS, PROSPECT_BEDS, PROSPECT_BENCHES, ALLEY_LAMPS, ALLEY_PLANTS, SLUM_LAMPS, FIRE_BARRELS, CARAVANS, TOLK_STALLS, RAIL_PILLARS, FUTURE_HOUSES, CROWD_LOOPS, ZAVTRA,
-  ARCH_KASSY, ARCH_BOOTHS, ROBOT_POSTS, WHEEL_PIT, PARK_SIGN, ALLEY_LAMP_X, ALLEY_PLANT_X, STELE_X, STELE_Z, SLUM_LAMP_Z, FIRE_Z, SERP_GATE_Z, GARLAND_R, CAROUSEL_BENCH_R, design,
+  ARCH_KASSY, ARCH_BOOTHS, ROBOT_POSTS, WHEEL_PIT, PARK_SIGN, TOLK_SIGN, ALLEY_LAMP_X, ALLEY_PLANT_X, STELE_X, STELE_Z, SLUM_LAMP_Z, FIRE_Z, SERP_GATE_Z, GARLAND_R, CAROUSEL_BENCH_R, design,
   inPlateau, isBetween, wallPylons, type Look,
 } from '@db/shared';
 import { net } from './net';
@@ -147,6 +147,7 @@ function makeProspect(k: Kit) {
   for (const [x, s] of PROSPECT_BEDS) { const z = Pr.z + s * Pr.beds; k.box('cream', W(x), 0.3, z, 3, 0.6, 1.4); k.box('flowers', W(x), 0.63, z, 2.7, 0.08, 1.1); }   // поверх — цветы gazania (Props)
   // плакаты «Прогресса»: стелы на перекрёстке аллеи
   for (const s of [-1, 1]) k.cyl('steel', W(PARK_SIGN[0] + s * 2.6), 2.45, PARK_SIGN[1] + 0.2, 0.09, 4.9, 0.11, 8);   // стойки вывески «ПАРК ЧУДЕС»
+  for (const s of [-1, 1]) k.cyl('rust', W(TOLK_SIGN[0] + s * 3.6), 2.55, TOLK_SIGN[1] + 0.2, 0.1, 5.1, 0.12, 8);   // стойки вывески «ТОЛКУЧКА»: трубы
   for (const s of [-1, 1]) { k.box('dark', W(s * STELE_X), 4, STELE_Z, 0.8, 8, 3); k.box(s < 0 ? 'cyan' : 'pinkN', W(s * STELE_X), 4, STELE_Z, 0.85, 7.4, 0.12); }
 }
 
@@ -558,7 +559,7 @@ function Signs() {
       <Sign text="ЗДОРОВЬЕ" sub="павильон медицины" pos={[W(P.health.x), P.health.h + 1.4, P.health.z + P.health.d / 2 + 0.4]} w={12} color="#9dff8a" bg="#10200c" />
       <Sign text="СТАНЦИЯ «ВЫСТАВКА»" sub="монорельс «Стрела»" pos={[W(P.station.x), P.station.h - 2.6, P.station.z - P.station.d / 2 - 0.3]} rot={Math.PI} w={12} color="#38e8ff" bg="#0d1520" />
       <Sign text="СТО ГРАММ" sub="бар · слухи · сто грамм и огурец" pos={[W(P.bar.x), P.bar.h + 0.8, P.bar.z - P.bar.d / 2 - 0.6]} rot={Math.PI} w={7} color="#ffb347" bg="#1a0f06" />
-      <Sign text="ТОЛКУЧКА" sub="меняем всё на всё" pos={[W(P.tolkuchka.x), 4.2, P.tolkuchka.z - 14]} rot={Math.PI} w={8} color="#ffb347" bg="#1a0f06" />
+      <Sign text="ТОЛКУЧКА" sub="меняем всё на всё" pos={[W(TOLK_SIGN[0]), 4.2, TOLK_SIGN[1]]} rot={Math.PI} w={8} color="#ffb347" bg="#1a0f06" />
       <Sign text="ЯМА" sub="бои по пятницам" pos={[W(P.yama.x - P.yama.s / 2 - 1), 3.4, P.yama.z]} rot={-Math.PI / 2} w={5} color="#ff6a4a" bg="#1a0806" />
     </>
   );

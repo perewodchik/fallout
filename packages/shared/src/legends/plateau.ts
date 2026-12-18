@@ -337,6 +337,8 @@ export const ROBOT_POSTS: [number, number, number][] = [[-9, P.wall.z1 - 6, Math
 export const WHEEL_PIT: [number, number] = [7, 3.2];
 /** Вывеска «ПАРК ЧУДЕС» над входом в парк с аллеи — на двух стойках [x, z] */
 export const PARK_SIGN: [number, number] = [19.5, 68.6];
+/** Вывеска «ТОЛКУЧКА» над входом с улицы: щит 8 × 1,7 м на двух стойках */
+export const TOLK_SIGN: [number, number] = [P.tolkuchka.x, P.tolkuchka.z - 16.5];
 export const SERP_GATE_Z = P.road.z + 3;
 /** Столкновения сектора (мировые координаты). Проёмы: Арка (турникеты пропускают по билету — сценой), ворота павильонов — нет (пока фасады) */
 export const PLATEAU_BOXES: Box[] = (() => {
@@ -351,6 +353,7 @@ export const PLATEAU_BOXES: Box[] = (() => {
   box(P.techGate, Wl.z0 + 1.7, 13, 0.6, 'frame', 8);   // технические ворота на севере (закрыты; вид — Plateau.tsx; не 'wall' — стены Plateau.tsx рисует сам)
   for (const s of [-1, 1]) box(s * STELE_X, STELE_Z, 0.9, 3, 'pillar', 8);   // стелы-плакаты у входа на аллею
   for (const s of [-1, 1]) box(PARK_SIGN[0] + s * 2.6, PARK_SIGN[1] + 0.2, 0.3, 0.3, 'pillar', 4.9);   // стойки вывески «ПАРК ЧУДЕС»
+  for (const s of [-1, 1]) box(TOLK_SIGN[0] + s * 3.6, TOLK_SIGN[1] + 0.2, 0.3, 0.3, 'pillar', 5.1);   // стойки вывески «ТОЛКУЧКА»
   const sw = (P.arch.x0 - E.x0); box(E.x0 + sw / 2, Wl.z1, sw, t, 'wall', Wl.h); box(E.x1 - sw / 2, Wl.z1, sw, t, 'wall', Wl.h);
   // устои Арки и линия турникетов (через неё — только сценой, с билетом)
   for (const s of [-1, 1]) box(s * 20, Wl.z1, 8, 8, 'pillar', 30);
@@ -389,7 +392,8 @@ export const PLATEAU_BOXES: Box[] = (() => {
   for (const [x, z] of STREET_CANS) box(x, z, 0.6, 0.6, 'barrel', 0.95);
   for (const [k, x, z, ry] of FOLK_PROPS) { const b = FOLK_BOX[k]; if (!b) continue; const side = Math.abs(Math.sin(ry)) > 0.7; box(x, z, side ? b[1] : b[0], side ? b[0] : b[1], k === 'chess' || k === 'stool' || k === 'crate' ? 'bench' : 'prop', b[2]); }   // вещи жителей
   for (const sh of PROSPECT_SHOPS) box(sh.x, sh.z, sh.w, sh.d, 'pavilion', sh.h);
-  for (const [x, z] of CAFE_TABLES) box(x, z, 1.5, 1.5, 'bench', 0.8);   // стол и три табурета вокруг (круг ⌀2 м)
+  // столик со стульями (outdoor_table_chair_set_01, 0,8 × 1,7 м), повёрнут на i·1,3 рад — как Plateau.tsx (cafe)
+  CAFE_TABLES.forEach(([x, z], i) => { const c = Math.abs(Math.cos(i * 1.3)), s = Math.abs(Math.sin(i * 1.3)); box(x, z, 0.8 * c + 1.7 * s, 0.8 * s + 1.7 * c, 'bench', 0.8); });
   for (const [x, z] of TOPIARY) box(x, z, 0.4, 0.4, 'pillar', 2);
   // Сто первый: станция и эстакада монорельса, Толкучка, бар-бетономешалка, Яма, Котлован, клиника, часовня, штаб
   box(P.station.x, P.station.z, P.station.w, P.station.d, 'pavilion', P.station.h);
@@ -431,7 +435,11 @@ export const PLATEAU_BOXES: Box[] = (() => {
   for (const s of [-1, 1]) box(E.x0 + 2.5, SERP_GATE_Z + s * 5, 0.6, 0.6, 'pillar', 6.4);   // ворота Серпантина
   for (const [x, z, w, d, f] of SLUM_FRONT) box(x, z, w, d, 'pavilion', slumFrontH(f) + 0.6);
   for (const [x, z, rad, h] of SLUM_HEAPS) box(x, z, rad * 2, rad * 2, 'pile', h);   // куча сложена стенкой (SlumStreet.tsx)
-  for (const [x, z, a] of SLUM_WRECKS) { const c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)); box(x, z, 2 * c + 4.6 * s, 4.6 * c + 2 * s, 'wreck', 1.5); }
+  // остов: чётные — фермерский пикап (2,1 × 5 м), нечётные — песчаный багги (1,7 × 3,7 м, центр сдвинут назад) — как SlumStreet.tsx (i % 2)
+  SLUM_WRECKS.forEach(([x, z, a], i) => {
+    const [w, l, oz] = i % 2 ? [1.7, 3.7, -0.22] : [2.05, 4.95, 0.07], c = Math.cos(a), s = Math.sin(a);
+    box(x + s * oz, z + c * oz, w * Math.abs(c) + l * Math.abs(s), l * Math.abs(c) + w * Math.abs(s), 'wreck', 1.5);
+  });
   // пилоны стены: те же, что рисует Plateau.tsx (makeWall), — выступают из стены на полметра
   for (const w of out.filter(b => b.kind === 'wall')) for (const p of wallPylons(w)) out.push({ ...p, kind: 'frame' });
   return out;
