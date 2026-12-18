@@ -26,6 +26,7 @@ import { UnionYard } from './UnionYard';
 import { Post3 } from './Post3';
 import { ZavtraHorizon3D } from './ZavtraCity';
 import { VaultsSurface3D } from './VaultsExtra';
+import { wear } from './style/wear';
 
 /** Форт Ордена рисует Arsenal.tsx, Пост № 3 — Post3.tsx */
 const inFort = (b: Box) => inPost(b.x, b.z, 2) || b.x > FORT.x0 - 6 && b.x < FORT.x1 + 6 && b.z > FORT.z0 - 6 && b.z < FORT.z1 + 6;   // с башнями: их выступ рисует Fort.tsx
@@ -58,6 +59,7 @@ float hn(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.-2.*f); return mix
     diffuseColor.rgb = mix(diffuseColor.rgb * (.55 + .4 * hn(vHu * 1.7)), hr, smoothstep(.4, .58, ha)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.4, .31, .21), smoothstep(.5, .9, normalize(vNormal).y) * .35);`);
 };
 const CANVAS = std({ color: '#b9a888', roughness: 1, side: THREE.DoubleSide });
+wear(CANVAS, 'cloth');   // брезент навесов: выгорел сверху, грязный снизу
 const ENVELOPE = std({ color: '#c8bea4', roughness: 0.95, side: THREE.DoubleSide });
 const DARK = new THREE.MeshBasicMaterial({ color: '#0b0907' });
 const GLOW = std({ color: '#fff0c8', emissive: '#ffcf7a', emissiveIntensity: 2.2 });

@@ -10,6 +10,7 @@ import { net, lerpAngle } from './net';
 import { JamVan } from './Efir';
 import { pbr } from './pbr';
 import { PAL } from './style/palette';
+import { wear } from './style/wear';
 
 const M = {
   body: new THREE.MeshStandardMaterial({ color: '#59636b', metalness: 0.7, roughness: 0.4 }),
@@ -22,6 +23,9 @@ const M = {
   mowerOrange: new THREE.MeshStandardMaterial({ color: '#d66824', metalness: 0.35, roughness: 0.5 }),
   white: new THREE.MeshStandardMaterial({ color: '#e6e2d5', metalness: 0.2, roughness: 0.5 }),
 };
+// машинам по двадцать лет: крашеный корпус в сколах и потёках, тёмное железо — в ржавчине (узор привязан к корпусу, не к миру)
+for (const k of ['body', 'stripe', 'shell', 'postBlue', 'mowerGreen', 'mowerOrange', 'white'] as const) { wear(M[k], 'paint', { local: true }); M[k].roughness = Math.max(M[k].roughness, 0.6); }
+wear(M.dark, 'rust', { local: true });
 const lampMat = () => new THREE.MeshStandardMaterial({ color: '#200', emissive: '#ff3020', emissiveIntensity: 2 });
 /** Цвет лампы: свой (взломан) — зелёный, чужой — красный, спит/выключен — тусклый жёлтый */
 function lampColor(ally: boolean, active: boolean) { return ally ? '#45ff7a' : active ? '#ff3020' : '#a08a40'; }

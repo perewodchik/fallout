@@ -47,10 +47,12 @@ function uniforms() {
 }
 
 const f = (v: number) => v.toFixed(2);
-/** Добавляет к материалу слой износа. Цепляется к уже заданному onBeforeCompile (projectMeters, softenMap) */
-export function wear(m: THREE.Material, kind: WearKind) {
+/** Добавляет к материалу слой износа. Цепляется к уже заданному onBeforeCompile (projectMeters, softenMap).
+ *  local — для того, что ездит и ходит (роботы, машины): узор в координатах самой модели, иначе он «плывёт» по корпусу;
+ *  грязи от земли у таких нет — до земли им дела нет, остальное (потёки, сколы, выгорание) остаётся */
+export function wear(m: THREE.Material, kind: WearKind, o: { local?: boolean } = {}) {
   const k = KIND[kind], before = m.onBeforeCompile.bind(m), key = m.customProgramCacheKey.bind(m);
-  m.userData.wear = kind;
+  m.userData.wear = kind; if (o.local) m.userData.wearLocal = true;
   m.onBeforeCompile = (sh, r) => {
     before(sh, r);
     Object.assign(sh.uniforms, uniforms());
@@ -59,7 +61,7 @@ export function wear(m: THREE.Material, kind: WearKind) {
 	#ifdef USE_INSTANCING
 		wearW = instanceMatrix * wearW; wearN0 = mat3( instanceMatrix ) * wearN0;
 	#endif
-	wearW = modelMatrix * wearW; vWearP = wearW.xyz; vWearN = mat3( modelMatrix ) * wearN0;`);
+	vWearP = ${o.local ? 'wearW.xyz * 2.3' : '( modelMatrix * wearW ).xyz'}; vWearN = ${o.local ? 'wearN0' : 'mat3( modelMatrix ) * wearN0'};`);
     sh.fragmentShader = `varying vec3 vWearP, vWearN; uniform sampler2D uWearNoise, uWearGround; uniform vec4 uWearBox; uniform float uWearOut;
 float wearN( vec2 p ) { return texture2D( uWearNoise, ( p + .5 ) / 256. ).r; }
 float wearF( vec2 p ) { return wearN( p ) * .55 + wearN( p * 2.07 + 17. ) * .3 + wearN( p * 4.13 + 41. ) * .15; }
@@ -68,7 +70,7 @@ float wearF( vec2 p ) { return wearN( p ) * .55 + wearN( p * 2.07 + 17. ) * .3 +
 	vec3 wP = vWearP, wNn = normalize( vWearN );
 	float wUp = smoothstep( .55, .9, wNn.y ), wSide = 1. - smoothstep( .45, .8, abs( wNn.y ) );
 	vec2 wG = ( wP.xz - uWearBox.xy ) / uWearBox.zw;
-	float wAbove = wP.y - ( wG.x >= 0. && wG.y >= 0. && wG.x <= 1. && wG.y <= 1. ? texture2D( uWearGround, wG ).r : 0. );
+	float wAbove = ${o.local ? '9.' : 'wP.y - ( wG.x >= 0. && wG.y >= 0. && wG.x <= 1. && wG.y <= 1. ? texture2D( uWearGround, wG ).r : 0. )'};
 	vec2 wT = normalize( vec2( wNn.z, -wNn.x ) + vec2( 1e-4, 0. ) ); float wAlong = dot( wP.xz, wT );
 	vec2 wFace = wSide > .5 ? vec2( wAlong, wP.y ) : wP.xz;
 	diffuseColor.rgb *= .9 + .2 * wearF( wP.xz * .21 + wP.y * .13 );
@@ -87,6 +89,6 @@ float wearF( vec2 p ) { return wearN( p ) * .55 + wearN( p * 2.07 + 17. ) * .3 +
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = mix( roughnessFactor, 1., wearRough * .7 );')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n\tmetalnessFactor *= 1. - wearRough * .8;');
   };
-  m.customProgramCacheKey = () => key() + ':wear-' + kind;
+  m.customProgramCacheKey = () => key() + ':wear-' + kind + (o.local ? '-local' : '');
   return m;
 }

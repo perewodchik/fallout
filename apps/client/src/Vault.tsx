@@ -81,7 +81,7 @@ const sheet = (base: string, seams: number[], o: THREE.MeshStandardMaterialParam
 const hazard = () => canvas(128, 128, g => { g.fillStyle = '#d9a520'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#17181a'; for (const o of [-128, 0, 128]) { g.beginPath(); g.moveTo(o, 128); g.lineTo(o + 64, 128); g.lineTo(o + 192, 0); g.lineTo(o + 128, 0); g.fill(); } for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(40,30,20,${rnd() * 0.4})`; g.fillRect(rnd() * 128, rnd() * 128, 3, 2); } });
 const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ vertexColors: true, ...o });
 /** копия pbr() другого цвета; clone() не переносит шейдерные добавки — износ ставится заново */
-const tinted = (m: THREE.MeshStandardMaterial, color: string, o: THREE.MeshStandardMaterialParameters = {}) => { const c = m.clone(); c.color.set(color); c.vertexColors = true; c.setValues(o); if (m.userData.wear) wear(c, m.userData.wear); return c; };
+const tinted = (m: THREE.MeshStandardMaterial, color: string, o: THREE.MeshStandardMaterialParameters = {}) => { const c = m.clone(); c.color.set(color); c.vertexColors = true; c.setValues(o); if (m.userData.wear) wear(c, m.userData.wear, { local: m.userData.wearLocal }); return c; };
 
 /** Краски, общие для чистых стен убежища и облезлых — в посёлках */
 const C = { cream: '#b7ae97', blue: '#38597a', teal: '#2a5661', lime: '#efe6cf', mint: '#a9cfc0', roofR: '#b5503a', roofB: '#3a7f8c' };
