@@ -465,7 +465,7 @@ export function LuckyShow3D() {
         </group>
 
         {/* Фасадная вывеска с бегущими лампочками над восточным входом */}
-        <group position={[7.22, 3.65, 0]} rotation-y={Math.PI / 2}>
+        <group position={[7.24, 3.62, 0]} rotation-y={Math.PI / 2}>
           <mesh material={std({ color: '#3b1c18', roughness: 0.65 })} castShadow>
             <boxGeometry args={[6.1, 1.5, 0.24]} />
           </mesh>
@@ -586,7 +586,7 @@ export function LuckyShow3D() {
 
         {/* ВРАЩАЮЩЕЕСЯ 12-СЕКТОРНОЕ КОЛЕСО МУТАТОРОВ */}
         <group position={[-4.6, 0.36, 0]}>
-          <mesh position={[0, 0.9, -0.16]} material={darkMetal} castShadow><boxGeometry args={[0.24, 1.8, 0.24]} /></mesh>
+          <mesh position={[0, 0.98, -0.16]} material={darkMetal} castShadow><boxGeometry args={[0.24, 1.8, 0.24]} /></mesh>
           <mesh position={[0, 0.08, 0]} material={rust}><boxGeometry args={[0.9, 0.16, 0.8]} /></mesh>
           <mesh ref={wheelMeshRef} position={[0.12, 1.65, 0]} rotation-y={Math.PI / 2} castShadow>
             <cylinderGeometry args={[1.18, 1.18, 0.12, 24]} />

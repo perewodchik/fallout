@@ -22,26 +22,51 @@ let errSeen = 0;   // отметка: какие ошибки уже ушли в
 async function post(body: unknown) {
   try { await fetch('/stand/report', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); } catch { /* сервер перезапускается */ }
 }
-function copy(src: HTMLCanvasElement, width: number): string {
+function blit(src: HTMLCanvasElement, width: number): HTMLCanvasElement {
   const h = Math.round(width * src.height / src.width), c = document.createElement('canvas'); c.width = width; c.height = h;
   c.getContext('2d')!.drawImage(src, 0, 0, width, h);
-  // интерфейс (HTML поверх холста) в кадр не попадает — его состояние идёт текстом в state
-  return c.toDataURL('image/jpeg', 0.72);
+  return c;
 }
-/** Снимок — тот самый кадр, что нарисовала игра (с её отсечением, лимитом ламп и тенями): ловим следующий gl.render
- *  основной камеры в экран и копируем буфер сразу после него. Свой render не делаем — иначе и картинка, и gl.info
- *  (calls/tris) считали бы весь мир без отсечения. Вкладка не рисует (свёрнута) — запасной путь через свой render. */
-function grab(width = 960): Promise<string | null> {
-  const gl = w.__gl, sc = w.__scene, cam = w.__cam; if (!gl || !sc || !cam) return Promise.resolve(null);
+// интерфейс (HTML поверх холста) в кадр не попадает — его состояние идёт текстом в state
+const copy = (src: HTMLCanvasElement, width: number) => blit(src, width).toDataURL('image/jpeg', 0.72);
+/** Снимок — тот самый кадр, что нарисовала игра (с её отсечением, лимитом ламп и тенями): ловим рендер игры в экран
+ *  и копируем буфер сразу после него. Без постобработки это gl.render основной камеры (__cam) в экран.
+ *  С постобработкой (игра ставит window.__postfx = true, пока композер включён) основная камера рисует в буфер,
+ *  а в экран — последний проход своей камерой: тогда берём ЛЮБОЙ рендер в экран, копию — после каждого,
+ *  а отдаём последнюю за кадр (setTimeout 0 срабатывает после всех rAF этого кадра).
+ *  Вкладка не рисует (свёрнута) — запасной путь через свой render, кадр помечается via: 'own' (без постобработки). */
+function grab(width = 960): Promise<{ img: string | null; via: 'game' | 'own' }> {
+  const gl = w.__gl, sc = w.__scene, cam = w.__cam; if (!gl || !sc || !cam) return Promise.resolve({ img: null, via: 'own' });
   return new Promise(done => {
-    const orig = gl.render; let over = false;
-    const finish = (v: string | null) => { if (over) return; over = true; gl.render = orig; clearTimeout(t); done(v); };
-    const t = setTimeout(() => { gl.render = orig; over = true; try { orig.call(gl, sc, cam); done(copy(gl.domElement, width)); } catch { done(null); } }, 1500);
+    const orig = gl.render; let over = false, last: HTMLCanvasElement | null = null, tick: any = null;
+    const restore = () => { over = true; gl.render = orig; clearTimeout(t); clearTimeout(tick); };
+    const t = setTimeout(() => { restore(); try { orig.call(gl, sc, cam); done({ img: copy(gl.domElement, width), via: 'own' }); } catch { done({ img: null, via: 'own' }); } }, 1500);
     gl.render = function (scene: unknown, camera: unknown) {
       orig.call(gl, scene, camera);
-      if (!over && camera === w.__cam && gl.getRenderTarget() === null) { try { finish(copy(gl.domElement, width)); } catch { finish(null); } }
+      if (over || gl.getRenderTarget() !== null) return;
+      if (w.__postfx) {
+        try { last = blit(gl.domElement, width); } catch { /* кадр без копии */ }
+        if (!tick) tick = setTimeout(() => { restore(); try { done({ img: last ? last.toDataURL('image/jpeg', 0.72) : null, via: 'game' }); } catch { done({ img: null, via: 'game' }); } }, 0);
+      } else if (camera === w.__cam) { restore(); try { done({ img: copy(gl.domElement, width), via: 'game' }); } catch { done({ img: null, via: 'game' }); } }
     };
   });
+}
+/** Счётчики кадра целиком. gl.info.autoReset (по умолчанию) обнуляет счётчик на каждый gl.render, и с композером
+ *  после кадра в gl.info остаётся только последний проход. Поэтому стенд оборачивает gl.render и складывает за кадр:
+ *  scene — проход основной камеры по сцене (__scene + __cam; сравним с кадрами без постобработки),
+ *  frame — все gl.render за кадр (зеркала, карта, проходы постобработки). Работает и при autoReset = false. */
+function countFrames() {
+  const gl = w.__gl; if (!gl || gl.__standCount) return; gl.__standCount = true;
+  const base = gl.render, acc = { calls: 0, tris: 0, sCalls: 0, sTris: 0, passes: 0 };
+  gl.render = function (scene: unknown, camera: unknown) {
+    const r = gl.info.render, manual = gl.info.autoReset === false, c0 = manual ? r.calls : 0, t0 = manual ? r.triangles : 0;
+    base.call(gl, scene, camera);
+    const dc = r.calls - c0, dt = r.triangles - t0;
+    acc.calls += dc; acc.tris += dt; acc.passes++;
+    if (scene === w.__scene && camera === w.__cam) { acc.sCalls += dc; acc.sTris += dt; }
+  };
+  const loop = () => { if (acc.passes) w.__frameInfo = { ...acc, postfx: !!w.__postfx }; acc.calls = acc.tris = acc.sCalls = acc.sTris = acc.passes = 0; requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
 }
 async function settle(max: number) {
   const t0 = Date.now(); let prev = -1, calm = 0;
@@ -49,8 +74,8 @@ async function settle(max: number) {
 }
 async function shot(run: string, scen: string, name: string, width?: number) {
   const [fresh, seq] = errorsSince(errSeen); errSeen = seq;
-  const frame = await grab(width);   // после игрового кадра gl.info — его счётчики, а не всего мира
-  await post({ run, scen, name, frame, state: state(), fps: fps(), errors: fresh, ui: uiText() });
+  const g = await grab(width);   // кадр игры; счётчики — из __frameInfo (countFrames)
+  await post({ run, scen, name, frame: g.img, via: g.via, state: state(), fps: fps(), errors: fresh, ui: uiText() });
 }
 /** Текст интерфейса поверх холста: цели, подсказки, тосты — чтобы видеть, что показывает игра */
 function uiText() { const root = document.getElementById('root'); return (root?.innerText ?? '').replace(/\n{2,}/g, '\n').slice(0, 1500); }
@@ -98,6 +123,7 @@ export async function startStand() {
   while (!(w.__net?.room && w.__ready)) { if (Date.now() - t0 > 240000) { await post({ run: 'boot', log: 'не вошёл в игру за 4 минуты', errors: errors(30) }); break; } await sleep(500); }
   const info = await fetch('/stand/info').then(r => r.json()).catch(() => ({}));
   const run = info.run ?? `run-${Date.now()}`;
+  countFrames();
   await post({ run, start: true, ua: navigator.userAgent, screen: [innerWidth, innerHeight, devicePixelRatio], gpu: fps().gpu, commit: info.commit });
   // новая версия: сервер стенда перезапустился — перезагрузить страницу и пройти сценарии заново (и посреди прогона тоже)
   const started = info.started;

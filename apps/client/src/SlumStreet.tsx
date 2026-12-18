@@ -67,7 +67,7 @@ function makeHouses(k: Kit) {
         }
       }
       if (r() < 0.25) {   // верёвка с бельём поперёк фасада
-        const yy = y + 0.95; k.box('black', W(x), yy, front + 0.7, w - 1.2, 0.015, 0.015);
+        const yy = y + 0.95; k.box('black', W(x), yy, front + 0.7, w - 1.2, 0.015, 0.015); for (const s of [-1, 1]) k.box('rust', W(x + s * (w / 2 - 0.6)), yy, front + 0.35, 0.04, 0.04, 0.72); // кронштейны: верёвка держится за стену
         for (let c = 0; c < Math.floor(w / 1.4); c++) if (r() < 0.55) k.box(CLOTH[Math.floor(r() * CLOTH.length)], W(x - w / 2 + 1 + c * 1.4), yy - 0.3, front + 0.7, 0.5, 0.55, 0.02);
       }
     }

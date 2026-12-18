@@ -53,18 +53,18 @@ const SETS: PosterKind[][] = [['aurora', 'rules', 'cosmos'], ['director', 'auto'
 function Posters() {
   const mats = useMemo(() => SETS.map(k => new THREE.MeshStandardMaterial({ map: posterSheet(k), roughness: 0.75, emissive: '#ffffff', emissiveIntensity: 0.06 })), []);
   const slum = useMemo(() => [['union'], ['director'], ['union'], ['rules']].map(k => new THREE.MeshStandardMaterial({ map: posterSheet(k as PosterKind[], 1), roughness: 0.9, transparent: true, alphaTest: 0.1 })), []);
-  const cyl = useMemo(() => new THREE.CylinderGeometry(0.86, 0.86, 2.4, 36, 1, true), []);
+  const cyl = useMemo(() => new THREE.CylinderGeometry(0.86, 0.86, 2.5, 36, 1, true), []);
   const sheet = useMemo(() => new THREE.PlaneGeometry(1.1, 1.65), []);
   const leaflets = useMemo(() => SLUM_SHACKS.filter((_, i) => i % 3 === 1).map(([x, z, w, d], i) => [x - w / 4 + (i % 2) * w / 2, z + d / 2 + 0.03, i % 4] as [number, number, number]), []);
-  const frame = useMemo(() => { const k = new Kit(); for (const [x, z] of POSTER_POSTS) { k.cyl('dark', W(x), 0.25, z, 0.95, 0.5, 0.95, 24); k.cyl('dark', W(x), 3.0, z, 0.95, 0.15, 0.95, 24); k.sphere('gold', W(x), 3.1, z, 0.75, true); k.sphere('lampN', W(x), 3.95, z, 0.18); }
+  const make = useMemo(() => (k: Kit) => {   // заполняет Kit, который даёт Built (раньше возвращал свой — и Built рисовал пустоту)
+    for (const [x, z] of POSTER_POSTS) { k.cyl('dark', W(x), 0.25, z, 0.95, 0.5, 0.95, 24); k.cyl('dark', W(x), 3.0, z, 0.95, 0.15, 0.95, 24); k.sphere('gold', W(x), 3.1, z, 0.75, true); k.sphere('lampN', W(x), 3.95, z, 0.18); }
     for (const [x, z, yaw] of SPEAKERS) {   // рупор на фонаре: смотрит на улицу, раструб наружу
       const dx = Math.sin(yaw), dz = Math.cos(yaw); k.box('dark', W(x + dx * 0.25), 5.35, z + dz * 0.25, 0.12, 0.12, 0.5, yaw);
       k.cyl('steel', W(x + dx * 0.6), 5.25, z + dz * 0.6, 0.07, 0.7, 0.36, 14, [Math.PI / 2, yaw, 0], true); k.cyl('dark', W(x + dx * 0.22), 5.25, z + dz * 0.22, 0.14, 0.18, 0.14, 10, [Math.PI / 2, yaw, 0]); }
-    return k; }, []);
-  const make = useMemo(() => () => frame, [frame]);
+    }, []);
   return <>
     <Built make={make} />
-    {POSTER_POSTS.map(([x, z], i) => <mesh key={i} geometry={cyl} material={mats[i % mats.length]} position={[W(x), 1.65, z]} rotation-y={i * 0.7} raycast={noRay} castShadow />)}
+    {POSTER_POSTS.map(([x, z], i) => <mesh key={i} geometry={cyl} material={mats[i % mats.length]} position={[W(x), 1.7, z]} rotation-y={i * 0.7} raycast={noRay} castShadow />)}
     {leaflets.map(([x, z, k], i) => <mesh key={`l${i}`} geometry={sheet} material={slum[k]} position={[W(x), 1.6, z]} rotation-z={(i % 5 - 2) * 0.05} raycast={noRay} />)}
   </>;
 }
@@ -112,8 +112,8 @@ function NightGlow() {
 const CLOTHES = ['#c94f3d', '#e8dfc8', '#5d7a48', '#2f5f90', '#d9a62c', '#9a8a6a', '#e08aa4', '#6a4a5a'].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 1, side: THREE.DoubleSide }));
 function Laundry() {
   const lines = useRef<THREE.Group>(null!);
-  const rope = useMemo(() => { const k = new Kit(); for (const [x0, x1, z] of LAUNDRY) { for (const x of [x0, x1]) k.cyl('planks', W(x), 1.25, z, 0.05, 2.5, 0.05, 6); k.box('dark', W((x0 + x1) / 2), 2.4, z, x1 - x0, 0.02, 0.02); } return k; }, []);
-  const make = useMemo(() => () => rope, [rope]);
+  const make = useMemo(() => (k: Kit) => {   // заполняет Kit, который даёт Built (раньше возвращал свой — и Built рисовал пустоту)
+    for (const [x0, x1, z] of LAUNDRY) { for (const x of [x0, x1]) k.cyl('planks', W(x), 1.25, z, 0.05, 2.5, 0.05, 6); k.box('dark', W((x0 + x1) / 2), 2.4, z, x1 - x0, 0.02, 0.02); } }, []);
   const cloth = useMemo(() => { const r = rnd(33), out: { x: number; z: number; w: number; h: number; m: number }[] = []; for (const [x0, x1, z] of LAUNDRY) for (let x = x0 + 0.8; x < x1 - 0.6; x += 0.9 + r() * 0.8) if (r() < 0.75) out.push({ x, z, w: 0.5 + r() * 0.5, h: 0.5 + r() * 0.6, m: Math.floor(r() * CLOTHES.length) }); return out; }, []);
   const plane = useMemo(() => new THREE.PlaneGeometry(1, 1).translate(0, -0.5, 0), []);
   useFrame(({ clock }) => { const t = clock.elapsedTime; lines.current.children.forEach((c, i) => { c.rotation.x = Math.sin(t * 1.7 + i * 0.9) * 0.18 + 0.1; }); });
@@ -161,8 +161,8 @@ function Garlands() {
   }, []);
   const im = useMemo(() => { const m = new THREE.InstancedMesh(new THREE.SphereGeometry(0.09, 8, 6), new THREE.MeshBasicMaterial({ toneMapped: false }), bulbs.length); const o = new THREE.Object3D();
     bulbs.forEach((b, i) => { o.position.copy(b.p); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, b.c); }); m.raycast = noRay; return m; }, [bulbs]);
-  const poles = useMemo(() => { const k = new Kit(); for (const [x, z] of GARLAND_POLES) { k.cyl('dark', W(x), 2.5, z, 0.08, 5, 0.12, 8); k.sphere('gold', W(x), 5.05, z, 0.14); } return k; }, []);
-  const make = useMemo(() => () => poles, [poles]);
+  const make = useMemo(() => (k: Kit) => {   // заполняет Kit, который даёт Built (раньше возвращал свой — и Built рисовал пустоту)
+    for (const [x, z] of GARLAND_POLES) { k.cyl('dark', W(x), 2.5, z, 0.08, 5, 0.12, 8); k.sphere('gold', W(x), 5.05, z, 0.14); } }, []);
   const off = useMemo(() => new THREE.Color('#2a2622'), []), tmp = useMemo(() => new THREE.Color(), []);
   useFrame(({ clock }) => {
     const t = clock.elapsedTime, n = dark() ? 0 : SKY.night, h = half() < 1;

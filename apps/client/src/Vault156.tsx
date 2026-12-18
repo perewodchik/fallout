@@ -197,7 +197,7 @@ function Board() {
 function OnAir() {
   const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#102010', emissive: '#40ff70', emissiveIntensity: 0 }), []);
   useFrame(({ clock }) => { mat.emissiveIntensity = net.quest.flags.v156_news ? 1.6 + Math.sin(clock.elapsedTime * 4) * 0.4 : 0.05; });
-  return <>{[[1554.3, 2.4, 7.6], [1578, 5.8, -11.3], [1565, 5.4, 0]].map((p, i) => <mesh key={i} position={p as V3} material={mat} raycast={noRay}><boxGeometry args={i ? [0.9, 0.3, 0.12] : [0.6, 0.2, 0.6]} /></mesh>)}</>;
+  return <>{[[1554.3, 2.4, 7.6], [1578, 5.8, -11.69], [1564.31, 5.4, 0]].map((p, i) => <mesh key={i} position={p as V3} rotation-y={i === 2 ? Math.PI / 2 : 0} material={mat} raycast={noRay}><boxGeometry args={i ? [0.9, 0.3, 0.12] : [0.6, 0.2, 0.6]} /></mesh>)}</>;
 }
 /** Невидимые простые коробки для лучей камеры и выстрелов (как Colliders в Vault.tsx) */
 function Colliders156() {
