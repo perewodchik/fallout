@@ -89,6 +89,7 @@ export const ITEMS: Record<string, ItemDef> = {
   barn_key: { id: 'barn_key', name: 'Ключ от амбара', cat: 'key', w: 0, price: 0, desc: 'Ключ старосты Агафьи от амбара Сухого Ключа. Она носит его в кармане фартука.' },
   safe_key: { id: 'safe_key', name: 'Ключ от сейфа Головы', cat: 'key', w: 0, price: 0, desc: 'Голова Гайка трогает его, когда врёт.' },
   honey: { id: 'honey', name: 'Мёд пасечника', cat: 'aid', w: 0.4, price: 22, desc: '+35 ХП за 6 с. Пчёлы радиоактивные, мёд — нет. Почти.', heal: 35, healTime: 6 },
+  pickles: { id: 'pickles', name: 'Соленья тётки Маланьи', cat: 'aid', w: 0.6, price: 14, desc: '+25 ХП за 5 с. Огурцы с огорода под Аркой, где сливают воду фонтанов.', heal: 25, healTime: 5 },
   prewar_letter: { id: 'prewar_letter', name: 'Довоенное письмо', cat: 'key', w: 0, price: 0, desc: 'Свежедоставленное Почтарём письмо из прошлого века. Записи — во вкладке ДАННЫЕ.' },
   prewar_fine: { id: 'prewar_fine', name: 'Штраф $25 (довоенный)', cat: 'junk', w: 0, price: 0, desc: 'Квитанция от регулировщика Жезла за проезд на красный. Бумага хрустит, как новая.' },
   // посёлок «Изделие» (M6.5 П1–П3)

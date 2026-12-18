@@ -5,7 +5,7 @@ import type { DlgNode, DlgOption, NpcLook } from '../mission.ts';
 import type { ItemDef } from '../items.ts';
 import { CHIP_RATES } from './casino.ts';
 import { HALLS, type HallId } from './halls.ts';
-import { pw, PLATEAU, ARCH_BOOTHS, ARCH_KASSY, PARK_BENCHES, CAROUSEL_BENCH_R, KVASS } from './plateau.ts';
+import { pw, PLATEAU, ARCH_BOOTHS, ARCH_KASSY, PARK_BENCHES, CAROUSEL_BENCH_R, KVASS, TOLK_STALLS } from './plateau.ts';
 
 const K = (sex: 'm' | 'f', skin: number, hair: string, hairColor: string, suit: string, trim: string, o: NpcLook = {}): NpcLook => ({ sex, skin, hair, hairColor, suit, trim, beard: false, height: 1, build: 0.5, dirt: 0.05, mood: 'calm', ...o });
 export interface ProgressDweller { id: string; name: string; x: number; z: number; yaw: number; look: NpcLook; talk: true }
@@ -27,7 +27,7 @@ export const PROGRESS_DWELLERS: ProgressDweller[] = [
 /** Жители «Прогресса» за делом (владелец 19.12.2026: «чтобы там чувствовалась жизнь»): у каждого своё место, поза и вещь под рукой
  *  (вещи и их коробки — FOLK_PROPS в plateau.ts). Наверху чисто и при деле, за Аркой — те, кто это обслуживает.
  *  idle — клип позы (fix — на коленях, sit/sitTalk — сидя на высоте sit), занятый делом к собеседнику не разворачивается */
-export interface ProgressFolk extends ProgressDweller { idle?: string; sit?: number }
+export interface ProgressFolk extends ProgressDweller { idle?: string; sit?: number; /** лавка (economy.ts SHOPS) и где её точка E */ shop?: string; at?: [number, number] }
 const F = (id: string, name: string, at: [number, number], yaw: number, look: NpcLook, idle?: string, sit?: number): ProgressFolk => ({ ...At(id, name, pw(at[0], at[1]), yaw, look), ...(idle ? { idle } : {}), ...(sit ? { sit } : {}) });
 /** Бабушка на скамье у карусели (скамья 14 кольца, лицом к карусели) и внук на полпути к карусели */
 const GRAN_BENCH = PARK_BENCHES[13], VOVA_A = (13 - 8 + 0.5) / 8 * Math.PI * 2 + 0.22;
@@ -51,6 +51,11 @@ export const PROGRESS_FOLK: ProgressFolk[] = [
   F('zf_accordion', 'Гармонист Кузьмич', [40.6, 223], Math.PI / 2, K('m', 0, 'Hair_SimpleParted', '#bab4a8', '#5a3a3a', '#d8c8a0', { beard: true, dirt: 0.6, mood: 'smile' }), 'sitTalk', 0.42),
   F('zf_water', 'Водонос Сеня', [2, 197.5], 0, K('m', 3, 'Hair_Buzzed', '#2a1a10', '#5a6a4a', '#8a7a5a', { dirt: 0.7, build: 0.8 })),
   F('zf_shine', 'Чистильщик Ахмет', [-24, 122], Math.PI / 2, K('m', 4, 'Hair_SimpleParted', '#1a1a1a', '#4a3a30', '#c39a3e', { dirt: 0.5, mood: 'smile', build: 0.4 }), 'sit', 0.45),
+  // Толкучка: за прилавком с северной стороны, лицом к товару; у двоих лавка — точка E у торца прилавка (TOLK_STALLS, товар — Plateau.tsx)
+  F('zf_lamps', 'Ламповщица Ида', [TOLK_STALLS[4][0] + 1.4, TOLK_STALLS[4][1] - 1.95], 0, K('f', 0, 'Hair_Long', '#c8b090', '#4a5a6a', '#e8b83a', { build: 0.35, dirt: 0.4 })),
+  F('zf_tires', 'Шинник Гриня', [TOLK_STALLS[7][0] + 1.4, TOLK_STALLS[7][1] - 1.95], 0, K('m', 2, 'Hair_Buzzed', '#1a1a1a', '#3a3a30', '#8a7a5a', { build: 0.85, dirt: 0.9 })),
+  { ...F('zf_radio', 'Радист Кеша', [TOLK_STALLS[8][0] + 1.4, TOLK_STALLS[8][1] - 1.95], 0, K('m', 1, 'Hair_SimpleParted', '#3a2a1a', '#2f5f90', '#d9ccae', { build: 0.3, dirt: 0.35, mood: 'smile' })), shop: 'kesha', at: pw(TOLK_STALLS[8][0] + 3.2, TOLK_STALLS[8][1] - 1.2) },
+  { ...F('zf_jars', 'Тётка Маланья', [TOLK_STALLS[11][0] + 1.4, TOLK_STALLS[11][1] - 1.95], 0, K('f', 2, 'Hair_SimpleParted', '#6a5040', '#7a4a3a', '#d8c8a0', { build: 0.8, dirt: 0.45, mood: 'stern' })), shop: 'malanya', at: pw(TOLK_STALLS[11][0] + 3.2, TOLK_STALLS[11][1] - 1.2) },
   // площадь перед Аркой: квасница у бочки и очередь к закрытой кассе «Почётного посетителя» (правая, 2 000 крышек)
   F('zf_kvass', 'Квасница Раиса', [KVASS[0] + 2.05, KVASS[1] + 0.2], 0, K('f', 1, 'Hair_SimpleParted', '#7a4a2a', '#e8dfc8', '#c94f3d', { build: 0.75, mood: 'stern', dirt: 0.2 }), 'sit', 0.45),
   F('zf_queue1', 'Пенсионер Евлампий Петрович', [ARCH_KASSY[1][0], ARCH_KASSY[1][1] + 3], Math.PI, K('m', 0, 'Hair_SimpleParted', '#d8d2c4', '#4a4a40', '#d9ccae', { beard: true, height: 0.95, dirt: 0.3 })),
@@ -86,6 +91,7 @@ const FOLK_DIALOGS: Record<string, Record<string, DlgNode>> = (() => {
   const g = say('Садовник Ильич'), ph = say('Фотограф Аркадий'), e = say('Пенсионер Ефим Борисович'), gs = say('Пенсионер Глеб Саввич'), t = say('Газетчица Тоня');
   const sv = say('Художник Савва'), z = say('Мороженщица Зоя'), m = say('Дворник Мансур'), v = say('Бабушка Вера'), vo = say('Вовка');
   const gl = say('Тётя Глаша'), lu = say('Прачка Люба'), mo = say('Старьёвщик Мотя'), ta = say('Механик Тарас'), ku = say('Гармонист Кузьмич'), se = say('Водонос Сеня'), ah = say('Чистильщик Ахмет');
+  const id = say('Ламповщица Ида'), gr = say('Шинник Гриня'), ke = say('Радист Кеша'), ma = say('Тётка Маланья');
   const ra = say('Квасница Раиса'), ev = say('Пенсионер Евлампий Петрович'), kp = say('Тётя Капитолина'), ya = say('Студент Ярик');
   return {
     zf_gardener: {
@@ -183,6 +189,26 @@ const FOLK_DIALOGS: Record<string, Record<string, DlgNode>> = (() => {
       start: ah('Почистить? С пыльными ботинками наверх не пустят. Робот у рамки на обувь смотрит раньше, чем на лицо.', [{ text: 'Правда смотрит?', ok: 'true' }, bye('Обойдёмся.')]),
       true: ah('Не знаю. Но если почистишь, будешь уверен.', [ok()]),
       bye: ah('Счастливо. Не наступайте в лужи у Ямы.', undefined, 'bye'),
+    },
+    zf_lamps: {
+      start: id('Лампы смотрите? Все горят, каждую проверяла. Вон та мигает, но это она так светит, это не брак.', [{ text: 'Откуда столько ламп?', ok: 'where' }, bye('Не нужно.')]),
+      where: id('Наверху меняют лампы раз в месяц, по графику, даже целые. Старые идут в отвал у Котлована. Я их оттуда и беру.', [ok()]),
+      bye: id('Будет темно, приходите.', undefined, 'bye'),
+    },
+    zf_tires: {
+      start: gr('Покрышка на тачку, на телегу, на мотороллер. На машину не дам, на машину у меня одна, и та своя.', [{ text: 'А машины тут откуда?', ok: 'cars' }, bye('Обойдусь.')]),
+      cars: gr('Сверху спускают, когда Директору надоест. Колёса обычно снимают ещё по дороге, на Серпантине. Не я. Я только покупаю.', [ok()]),
+      bye: gr('Ну, если колесо спустит, знаете где.', undefined, 'bye'),
+    },
+    zf_radio: {
+      start: ke('Радиодетали, провод, предохранители. Лавка с торца, подходите. Что паять, знаете сами?', [{ text: 'Что сейчас ловит приёмник?', ok: 'air' }, bye('Посмотрю товар.')]),
+      air: ke('Днём «Голос Выставки», музыка и объявления. Ночью в шуме кто-то читает цифры. Цифры я записываю, пока не понял зачем.', [ok()]),
+      bye: ke('Лавка с торца прилавка.', undefined, 'bye'),
+    },
+    zf_jars: {
+      start: ma('Огурцы солёные, сама солила, сама закатывала. Ещё вода и тушёнка, если на соленья денег жалко. Лавка с торца.', [{ text: 'Где тут растут огурцы?', ok: 'grow' }, bye('Спасибо, не надо.')]),
+      grow: ma('Под Аркой, где сливают воду из фонтанов. Земля там мокрая, всё растёт. Постовые знают и молчат, им тоже банку даю.', [ok()]),
+      bye: ma('Без банки домой не ходят. Подумайте.', undefined, 'bye'),
     },
     zf_kvass: {
       start: ra('Квас холодный. Кружка три крышки, наливаю у крана. Пьём у бочки, кружку с собой не уносим.', [{ text: 'Откуда квас?', ok: 'where' }, { text: 'Почему кружку нельзя унести?', ok: 'mugs' }, bye('Потом.')]),

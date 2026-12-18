@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WorldRoom } from './WorldRoom.ts';
 WorldRoom.saveDir = null;
-import { DEFAULT_LOOK, DEFAULT_PROFILE, SERVER_HZ, WORLD, INTERACT, DIALOGS, S, PLATEAU, PLATEAU_X0, PLATEAU_BOXES, PLATEAU_INTERACT, CROWD_LOOPS, PETRUSHKAS, PROGRESS_FOLK, PROGRESS_DIALOGS, FOLK_PROPS, KVASS_CUP, RECRUITER, RIDES, EXPO_KPP, EXPO_TOP, EXPO_TRANSIT, EXPO_DWELLERS, levelAt, insideExpo, inPlateau, optionOpen, shove, type Box } from '@db/shared';
+import { DEFAULT_LOOK, DEFAULT_PROFILE, SERVER_HZ, WORLD, INTERACT, DIALOGS, S, PLATEAU, PLATEAU_X0, PLATEAU_BOXES, PLATEAU_INTERACT, CROWD_LOOPS, PETRUSHKAS, PROGRESS_FOLK, PROGRESS_DIALOGS, FOLK_PROPS, KVASS_CUP, ITEMS, RECRUITER, RIDES, EXPO_KPP, EXPO_TOP, EXPO_TRANSIT, EXPO_DWELLERS, levelAt, insideExpo, inPlateau, optionOpen, shove, type Box } from '@db/shared';
 
 function room() {
   const r = new WorldRoom() as any;
@@ -186,4 +186,16 @@ test('Квас у Арки: кружка за крышки лечит, без к
   // от точек Арки до бочки и очереди — свободно: ни одна их коробка не накрывает точки E
   const near = ['zp_kassa', 'zp_turn_in', 'zp_kvass'].map(id => INTERACT.find(i => i.id === id)!);
   for (const it of near) for (const b of PLATEAU_BOXES) if (b.kind !== 'cage') assert.ok(!inside(it.x, it.z, b, 0.3), `${it.id} в коробке ${b.kind} ${b.x - PLATEAU_X0},${b.z}`);
+});
+
+test('Толкучка: за прилавками стоят продавцы с разговором, у Кеши и Маланьи настоящие лавки; соленья лечат', () => {
+  const { r, join } = room(); join('A'); const a = r.players.get('A'), m = r.mission;
+  for (const id of ['zf_lamps', 'zf_tires', 'zf_radio', 'zf_jars']) { assert.ok(INTERACT.some(i => i.id === `talk_${id}`), id); assert.ok(DIALOGS[id]?.start, `${id} без разговора`); }
+  for (const [shop, item] of [['kesha', 'copper'], ['malanya', 'pickles']] as const) {
+    const it = INTERACT.find(i => i.id === `shop_${shop}`)!; assert.ok(it, `лавка ${shop}`);
+    for (const b of PLATEAU_BOXES) if (b.kind !== 'cage') assert.ok(!inside(it.x, it.z, b, 0.3), `shop_${shop} в коробке ${b.kind} ${b.x - PLATEAU_X0},${b.z}`);
+    a.inv.caps = 500; delete a.inv[item]; put(a, it.x, it.z); m.eco.trade(a, shop, item, 1, false);
+    assert.ok((a.inv[item] ?? 0) >= 1, `${shop} продаёт ${item}`); assert.ok(a.inv.caps < 500);
+  }
+  assert.ok((ITEMS.pickles.heal ?? 0) > 0);
 });
