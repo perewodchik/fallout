@@ -81,11 +81,20 @@ export class Kit {
   /** коробка или плоскость без наклона: её рамка совпадает с гранями (для проверки мерцания в tools/world-check) */
   private boxy = new Map<MK, number[]>();
   private where = new Map<MK, string[]>();
+  /** Рамка сжатия: детали чертежа (мировые x, z вокруг центра cx, cz) уменьшаются в s раз к центру, высоты — от земли.
+   *  UV тоже умножаются на s: кирпич и штукатурка остаются своего размера, а не мельчают вместе со зданием */
+  private sc: { cx: number; cz: number; s: number } | null = null;
+  /** Нарисовать чертёж в масштабе s вокруг (cx, cz) — мировые координаты. Вложенные рамки не складываются */
+  scaled(cx: number, cz: number, s: number, draw: () => void) { const prev = this.sc; this.sc = s === 1 ? null : { cx, cz, s }; try { draw(); } finally { this.sc = prev; } return this; }
+  /** Точка чертежа → мир (для света и подвижных частей, которые рисуются не китом) */
+  static at(cx: number, cz: number, s: number, x: number, y: number, z: number): [number, number, number] { return [cx + (x - cx) * s, y * s, cz + (z - cz) * s]; }
   add(m: MK, g: THREE.BufferGeometry, x: number, y: number, z: number, rot: [number, number, number] = [0, 0, 0]) {
     if (WC_WHERE()) { if (!this.where.has(m)) this.where.set(m, []); this.where.get(m)!.push(whereOf(new Error().stack)); }
     if (!this.boxy.has(m)) this.boxy.set(m, []); this.boxy.get(m)!.push((g.type === 'BoxGeometry' || g.type === 'PlaneGeometry') && rot.every(r => Math.abs(Math.sin(r * 2)) < 1e-6) ? 1 : 0);
     g = adaptSegments(g);
     g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot, 'YXZ')), new THREE.Vector3(1, 1, 1)));
+    if (this.sc) { const { cx, cz, s } = this.sc; g.applyMatrix4(new THREE.Matrix4().makeTranslation(-cx, 0, -cz).premultiply(new THREE.Matrix4().makeScale(s, s, s)).premultiply(new THREE.Matrix4().makeTranslation(cx, 0, cz)));
+      const t = g.attributes.uv; if (t) for (let i = 0; i < t.count; i++) t.setXY(i, t.getX(i) * s, t.getY(i) * s); }
     const ng = g.index ? g.toNonIndexed() : g; for (const a of Object.keys(ng.attributes)) if (!['position', 'normal', 'uv'].includes(a)) ng.deleteAttribute(a);
     if (!this.parts.has(m)) this.parts.set(m, []); this.parts.get(m)!.push(ng); return this;
   }

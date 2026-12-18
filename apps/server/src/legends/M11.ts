@@ -8,7 +8,7 @@ const DT = 1 / 30, CHIP = 'zavtra_chip';
 type Won = 'won' | 'talked' | 'paid' | 'robbed';
 export type Sun = 'swapped' | 'dark' | 'rest';
 /** Где по дороге к Арке стоят сбойные постовые (в метрах города) */
-const BOTS: [number, number][] = [[-6, 150], [7, 160], [-17, 180], [17, 196], [0, 210]];   // аллея от Проспекта к Арке, в обход «Дружбы»
+const BOTS: [number, number][] = [[-3, 70], [3.5, 75], [-9.5, 84], [9.5, 91], [0, 99]];   // аллея от Проспекта к Арке, в обход «Дружбы»
 
 export class M11 {
   private queue: [string, string, number][] = []; private wait = 0; private slow = 0; private holder = ''; private open = 0; private botsOut = false;
@@ -123,7 +123,7 @@ export class M11 {
   /** Погиб в городе — встаёт у Арки; сделанные шаги остаются */
   spawn(slot: number, at: { x: number; z: number }): [number, number] | null {
     if (!this.on || !(inPlateau(at.x) || inHalls(at.x))) return null;
-    const inside = inHalls(at.x) || at.z < PLATEAU.wall.z1 && Math.abs(at.x - PLATEAU_X0) < PLATEAU.wall.x1; return pw(-2 + (slot % 4) * 1.3, inside ? 216 : 241);
+    const inside = inHalls(at.x) || at.z < PLATEAU.wall.z1 && Math.abs(at.x - PLATEAU_X0) < PLATEAU.wall.x1; return pw(-2 + (slot % 4) * 1.3, inside ? PLATEAU.wall.z1 - 14 : PLATEAU.wall.z1 + 11);
   }
   onKilled(_e: Enemy) { /* охрана и постовые без последствий */ }
 }

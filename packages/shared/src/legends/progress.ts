@@ -5,7 +5,7 @@ import type { DlgNode, DlgOption, NpcLook } from '../mission.ts';
 import type { ItemDef } from '../items.ts';
 import { CHIP_RATES } from './casino.ts';
 import { HALLS, type HallId } from './halls.ts';
-import { pw } from './plateau.ts';
+import { pw, PLATEAU, ARCH_BOOTHS } from './plateau.ts';
 
 const K = (sex: 'm' | 'f', skin: number, hair: string, hairColor: string, suit: string, trim: string, o: NpcLook = {}): NpcLook => ({ sex, skin, hair, hairColor, suit, trim, beard: false, height: 1, build: 0.5, dirt: 0.05, mood: 'calm', ...o });
 export interface ProgressDweller { id: string; name: string; x: number; z: number; yaw: number; look: NpcLook; talk: true }
@@ -13,12 +13,12 @@ const At = (id: string, name: string, [x, z]: [number, number], yaw: number, loo
 const H = (h: HallId, x: number, z: number): [number, number] => [HALLS[h].cx + x, z];
 
 /** Будки у Арки изнутри: окошко на юг, к входящим. Пустые внутри — в них стоят люди (plateau.ts строит стенки) */
-export const PROGRESS_KIOSKS: [number, number][] = [[-36, 214], [36, 214]];
+export const PROGRESS_KIOSKS: [number, number][] = ARCH_BOOTHS;
 
 export const PROGRESS_DWELLERS: ProgressDweller[] = [
-  At('zp_sber', 'Кассир Римма Аркадьевна', pw(36, 214.3), 0, K('f', 1, 'Hair_SimpleParted', '#6a4a3a', '#3e4f66', '#e8b83a', { mood: 'stern', height: 0.97, build: 0.6 })),
-  At('zp_guide', 'Экскурсовод Лариса Павловна', pw(-36, 214.3), 0, K('f', 2, 'Hair_Long', '#c8a060', '#5e8c86', '#d9ccae', { mood: 'smile' })),
-  At('zp_menyala', 'Меняла Жора Курс', pw(-60, 335.6), 0, K('m', 3, 'Hair_SimpleParted', '#2a1a10', '#5a4a3a', '#c39a3e', { mood: 'smile', dirt: 0.5, build: 0.4 })),
+  At('zp_sber', 'Кассир Римма Аркадьевна', pw(ARCH_BOOTHS[1][0], ARCH_BOOTHS[1][1] + 0.3), 0, K('f', 1, 'Hair_SimpleParted', '#6a4a3a', '#3e4f66', '#e8b83a', { mood: 'stern', height: 0.97, build: 0.6 })),
+  At('zp_guide', 'Экскурсовод Лариса Павловна', pw(ARCH_BOOTHS[0][0], ARCH_BOOTHS[0][1] + 0.3), 0, K('f', 2, 'Hair_Long', '#c8a060', '#5e8c86', '#d9ccae', { mood: 'smile' })),
+  At('zp_menyala', 'Меняла Жора Курс', pw(PLATEAU.tolkuchka.x, PLATEAU.tolkuchka.z + 0.1), 0, K('m', 3, 'Hair_SimpleParted', '#2a1a10', '#5a4a3a', '#c39a3e', { mood: 'smile', dirt: 0.5, build: 0.4 })),
   At('zh_cash_cosmos', 'Кассирша Нелли', H('cosmos', -14.5, -16.4), 0, K('f', 0, 'Hair_Long', '#e0c080', '#94a3b8', '#38bdf8', { mood: 'smile' })),
   At('zh_cash_slots', 'Кассир Гоша', H('slots', -11.6, -11.45), 0, K('m', 1, 'Hair_Buzzed', '#3a2a1a', '#4f3b28', '#c39a3e', { build: 0.7 })),
   At('zh_liftman', 'Лифтёр Савелий', H('spire', 8.8, -14.2), 0.4, K('m', 0, 'Hair_SimpleParted', '#d8d2c4', '#3e4f66', '#e8b83a', { beard: true, height: 0.95 })),

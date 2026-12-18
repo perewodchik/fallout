@@ -6,7 +6,7 @@ import type { Box, BoxKind } from '../world.ts';
 import type { Interactable, NpcLook, DlgNode, DlgOption } from '../mission.ts';
 import type { Ride } from '../rides.ts';
 import { S } from '../stages.ts';
-import { PLATEAU as P, FUTURE_HOUSES, pw } from './plateau.ts';
+import { PLATEAU as P, FUTURE_HOUSES, LIDA_DOOR, pw } from './plateau.ts';
 
 export type HallId = 'cosmos' | 'slots' | 'bar' | 'spire' | 'aurora' | 'sun' | 'orbita' | 'apt58' | 'clinic' | 'tseh' | 'house7' | 'shack';
 export interface Hall { id: HallId; name: string; x0: number; x1: number; z0: number; z1: number; cx: number; h: number }
@@ -144,7 +144,7 @@ const L = (h: HallId, x: number, z: number): [number, number] => [HALLS[h].cx + 
 /** Куда входят и откуда выходят: у двери в южной стене */
 const inside = (h: HallId): [number, number] => [HALLS[h].cx, HALLS[h].z1 - 3.6], leave = (h: HallId): [number, number] => [HALLS[h].cx, HALLS[h].z1 - 1];
 /** Дом № 7 — седьмой в первом ряду Квартала; лачуга Лиды — у главной улицы Сто первого, дверь к дороге */
-export const HOUSE7 = FUTURE_HOUSES[6], LIDA_DOOR: [number, number] = [-72, 300.9];
+export const HOUSE7 = FUTURE_HOUSES[6];
 /** Вход на плато: точка у павильона и сторона двери (−1 — дверь к северу от точки) */
 const GATES: [HallId, string, string, [number, number], 1 | -1][] = [
   ['cosmos', 'zavtra_p_casino', 'Казино «Космос»: войти', [P.cosmos.x, P.cosmos.z + P.cosmos.d / 2 + 2.4], -1],
