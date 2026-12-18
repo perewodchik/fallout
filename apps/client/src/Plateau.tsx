@@ -227,7 +227,10 @@ function makePavilions(k: Kit) {
   }
   for (const f of [-1, 1]) for (const y of [10, 22]) k.box('steel', W(Wh.x), y, Wh.z + f * (5 - 2.2 * y / 33), 2 * (9 - 8.4 * y / 33), 0.4, 0.4);
   k.cyl('dark', W(Wh.x), Wh.r + 3, Wh.z, 1.2, 12, 1.2, 12, [Math.PI / 2, 0, 0]); });
-  k.box('pink', W(Wh.x), 1.5, Wh.z + 12 * P.wheel.s, 5, 3, 3.4);   // будка кассы колеса — в настоящий рост
+  { const kz = Wh.z + 12 * P.wheel.s, fz = kz + 1.7;   // будка кассы колеса — в настоящий рост: цоколь, окошко с полочкой, козырёк. Колесо стоит, у окошка Илья Баргузин (Z03)
+    k.box('pink', W(Wh.x), 1.5, kz, 5, 3, 3.4); k.box('concrete', W(Wh.x), 0.12, kz, 5.2, 0.24, 3.6); k.box('cream', W(Wh.x), 3.1, kz + 0.2, 5.6, 0.2, 4);
+    k.box('cream', W(Wh.x), 1.55, fz + 0.02, 1.9, 1.2, 0.05); k.box('glass', W(Wh.x), 1.6, fz + 0.05, 1.6, 0.9, 0.03); k.box('steel', W(Wh.x), 1.06, fz + 0.12, 2, 0.06, 0.24);
+    for (const s of [-1, 1]) k.box('sky', W(Wh.x + s * 2.2), 1.5, fz + 0.02, 0.3, 2.9, 0.04); }
   // посадочная площадка: плита и глухая ограда по пояс — кабины внизу проходят над плитой (столкновение — plateau.ts WHEEL_PIT)
   { const [pw, pd] = WHEEL_PIT; k.box('concrete', W(Wh.x), 0.15, Wh.z, pw, 0.3, pd);
     for (const s of [-1, 1]) { k.box('mustard', W(Wh.x), 0.65, Wh.z + s * (pd / 2 - 0.06), pw, 0.7, 0.12); k.box('mustard', W(Wh.x + s * (pw / 2 - 0.06)), 0.65, Wh.z, 0.12, 0.7, pd); k.box('steel', W(Wh.x), 1.05, Wh.z + s * (pd / 2 - 0.06), pw + 0.1, 0.08, 0.16); k.box('steel', W(Wh.x + s * (pw / 2 - 0.06)), 1.05, Wh.z, 0.16, 0.08, pd + 0.1); } }
@@ -548,6 +551,7 @@ function Signs() {
       <Sign text="КАССА" sub="Почётный посетитель — 2 000 крышек" pos={[W(ARCH_KASSY[1][0]), 3.9, ARCH_KASSY[1][1] + 2.6]} w={5} />
       <Sign text="СПРАВОЧНОЕ БЮРО" sub="экскурсии по Выставке · бесплатно" pos={[W(ARCH_BOOTHS[0][0]), 4.25, ARCH_BOOTHS[0][1] + 2.43]} w={5.4} color="#9affd8" bg="#0d1a18" />
       <Sign text="СБЕРКАССА" sub="жетон — 4 крышки · обмен без комиссии" pos={[W(ARCH_BOOTHS[1][0]), 4.25, ARCH_BOOTHS[1][1] + 2.43]} w={5.4} />
+      <Sign text="КАССА · КОЛЕСО ОБОЗРЕНИЯ" sub="колесо на ремонте · билеты не продаются" pos={[W(P.wheel.x), 3.75, P.wheel.z + 12 * P.wheel.s + 2.25]} w={4.8} color="#e08aa4" />
       <Sign text="КОСМОС" sub="КАЗИНО · РУЛЕТКА · ОЧКО · КОСТИ" pos={[W(C.x), C.h + 3.4 * C.s, C.z + C.d / 2 + 0.6 * C.s]} w={24 * C.s} color="#ff6fb8" bg="#1a0d18" />
       <Sign text="ШПИЛЬ ПРОГРЕССА" sub="ДИРЕКЦИЯ ВЫСТАВКИ · ЛИФТ НА 60 ЭТАЖЕЙ" pos={[W(S.x), S.h + 1.4 * S.s, S.z + S.d / 2 - 7.4 * S.s]} w={16 * S.s} color="#ffe38a" bg="#141a26" />
       <Sign text="АВРОРА" sub="ТЕАТР · СЕГОДНЯ: «ЗАВТРА — ЭТО МЫ»" pos={[W(A.x), A.h + 1.2 * A.s, A.z + A.d / 2 + 0.8 * A.s]} w={18 * A.s} color="#ffd0e0" bg="#2a1420" />
