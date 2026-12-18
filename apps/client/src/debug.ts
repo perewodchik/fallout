@@ -94,7 +94,13 @@ export function state() {
     net: { rtt: Math.round(n.stats.rtt), snaps: n.stats.snapsPerSec, corr: n.stats.corr }, fps: fps(), errors: errs.length,
   };
 }
-export function fps() { const gl = w.__gl, info = gl?.info?.render; return { now: fpsState.fps, min30s: fpsState.min === 999 ? 0 : fpsState.min, calls: info?.calls, tris: info?.triangles, gpu: gpuName() }; }
+/** calls/tris — проход основной камеры по сцене (как до постобработки); frameCalls/frameTris/passes — весь кадр.
+ *  Стенд считает их сам (countFrames в stand.ts); без стенда — gl.info, то есть последний gl.render. */
+export function fps() {
+  const gl = w.__gl, info = gl?.info?.render, f = w.__frameInfo, base = { now: fpsState.fps, min30s: fpsState.min === 999 ? 0 : fpsState.min, gpu: gpuName() };
+  return f ? { ...base, calls: f.sCalls || info?.calls, tris: f.sTris || info?.triangles, frameCalls: f.calls, frameTris: f.tris, passes: f.passes, postfx: f.postfx }
+    : { ...base, calls: info?.calls, tris: info?.triangles };
+}
 let gpu = '';
 function gpuName() { if (gpu) return gpu; const g = w.__gl?.getContext?.(); if (!g) return ''; const ext = g.getExtension('WEBGL_debug_renderer_info'); gpu = String(ext ? g.getParameter(ext.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER)); return gpu; }
 export const errors = (n = 15) => errs.slice(-n).map(e => `[${e.t}с] ${e.msg}`);
