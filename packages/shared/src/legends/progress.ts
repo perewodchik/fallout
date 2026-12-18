@@ -5,7 +5,7 @@ import type { DlgNode, DlgOption, NpcLook } from '../mission.ts';
 import type { ItemDef } from '../items.ts';
 import { CHIP_RATES } from './casino.ts';
 import { HALLS, type HallId } from './halls.ts';
-import { pw, PLATEAU, ARCH_BOOTHS, PARK_BENCHES, CAROUSEL_BENCH_R } from './plateau.ts';
+import { pw, PLATEAU, ARCH_BOOTHS, ARCH_KASSY, PARK_BENCHES, CAROUSEL_BENCH_R, KVASS } from './plateau.ts';
 
 const K = (sex: 'm' | 'f', skin: number, hair: string, hairColor: string, suit: string, trim: string, o: NpcLook = {}): NpcLook => ({ sex, skin, hair, hairColor, suit, trim, beard: false, height: 1, build: 0.5, dirt: 0.05, mood: 'calm', ...o });
 export interface ProgressDweller { id: string; name: string; x: number; z: number; yaw: number; look: NpcLook; talk: true }
@@ -51,6 +51,11 @@ export const PROGRESS_FOLK: ProgressFolk[] = [
   F('zf_accordion', 'Гармонист Кузьмич', [40.6, 223], Math.PI / 2, K('m', 0, 'Hair_SimpleParted', '#bab4a8', '#5a3a3a', '#d8c8a0', { beard: true, dirt: 0.6, mood: 'smile' }), 'sitTalk', 0.42),
   F('zf_water', 'Водонос Сеня', [2, 197.5], 0, K('m', 3, 'Hair_Buzzed', '#2a1a10', '#5a6a4a', '#8a7a5a', { dirt: 0.7, build: 0.8 })),
   F('zf_shine', 'Чистильщик Ахмет', [-24, 122], Math.PI / 2, K('m', 4, 'Hair_SimpleParted', '#1a1a1a', '#4a3a30', '#c39a3e', { dirt: 0.5, mood: 'smile', build: 0.4 }), 'sit', 0.45),
+  // площадь перед Аркой: квасница у бочки и очередь к закрытой кассе «Почётного посетителя» (правая, 2 000 крышек)
+  F('zf_kvass', 'Квасница Раиса', [KVASS[0] + 2.05, KVASS[1] + 0.2], 0, K('f', 1, 'Hair_SimpleParted', '#7a4a2a', '#e8dfc8', '#c94f3d', { build: 0.75, mood: 'stern', dirt: 0.2 }), 'sit', 0.45),
+  F('zf_queue1', 'Пенсионер Евлампий Петрович', [ARCH_KASSY[1][0], ARCH_KASSY[1][1] + 3], Math.PI, K('m', 0, 'Hair_SimpleParted', '#d8d2c4', '#4a4a40', '#d9ccae', { beard: true, height: 0.95, dirt: 0.3 })),
+  F('zf_queue2', 'Тётя Капитолина', [ARCH_KASSY[1][0] + 0.25, ARCH_KASSY[1][1] + 4.1], Math.PI, K('f', 2, 'Hair_Long', '#5a4030', '#7a5a8a', '#d8c8a0', { build: 0.7, dirt: 0.35, mood: 'worried' })),
+  F('zf_queue3', 'Студент Ярик', [ARCH_KASSY[1][0] - 0.2, ARCH_KASSY[1][1] + 5.2], Math.PI, K('m', 3, 'Hair_Buzzed', '#2a1a10', '#3e4f66', '#e8dfc8', { build: 0.35, dirt: 0.3, mood: 'smile' })),
 ];
 
 const say = (who: string) => (text: string, options?: DlgOption[], end?: string): DlgNode => ({ who, text, ...(options ? { options } : {}), ...(end ? { end } : {}) });
@@ -81,6 +86,7 @@ const FOLK_DIALOGS: Record<string, Record<string, DlgNode>> = (() => {
   const g = say('Садовник Ильич'), ph = say('Фотограф Аркадий'), e = say('Пенсионер Ефим Борисович'), gs = say('Пенсионер Глеб Саввич'), t = say('Газетчица Тоня');
   const sv = say('Художник Савва'), z = say('Мороженщица Зоя'), m = say('Дворник Мансур'), v = say('Бабушка Вера'), vo = say('Вовка');
   const gl = say('Тётя Глаша'), lu = say('Прачка Люба'), mo = say('Старьёвщик Мотя'), ta = say('Механик Тарас'), ku = say('Гармонист Кузьмич'), se = say('Водонос Сеня'), ah = say('Чистильщик Ахмет');
+  const ra = say('Квасница Раиса'), ev = say('Пенсионер Евлампий Петрович'), kp = say('Тётя Капитолина'), ya = say('Студент Ярик');
   return {
     zf_gardener: {
       start: g('Тюльпаны не топчите, товарищ. Они тут дороже вас стоят. Шучу. Ненамного.', [{ text: 'Откуда вода на всё это?', ok: 'water' }, { text: 'Цветы кто-то ворует?', ok: 'thief' }, bye()]),
@@ -177,6 +183,30 @@ const FOLK_DIALOGS: Record<string, Record<string, DlgNode>> = (() => {
       start: ah('Почистить? С пыльными ботинками наверх не пустят. Робот у рамки на обувь смотрит раньше, чем на лицо.', [{ text: 'Правда смотрит?', ok: 'true' }, bye('Обойдёмся.')]),
       true: ah('Не знаю. Но если почистишь, будешь уверен.', [ok()]),
       bye: ah('Счастливо. Не наступайте в лужи у Ямы.', undefined, 'bye'),
+    },
+    zf_kvass: {
+      start: ra('Квас холодный. Кружка три крышки, наливаю у крана. Пьём у бочки, кружку с собой не уносим.', [{ text: 'Откуда квас?', ok: 'where' }, { text: 'Почему кружку нельзя унести?', ok: 'mugs' }, bye('Потом.')]),
+      where: ra('Варят наверху, для гостей Выставки. Что за день не продали, к вечеру спускают мне за Арку. Так что он вчерашний. Зато холодный.', [ok()]),
+      mugs: ra('Было двенадцать кружек, осталось четыре. Остальные теперь наверху, в «Космосе», из них коктейли пьют за жетоны.', [ok()]),
+      bye: ra('Захотите пить, кран с этой стороны.', undefined, 'bye'),
+    },
+    zf_queue1: {
+      start: ev('Здесь очередь. Я первый, стою с понедельника.', [{ text: 'Очередь за чем?', ok: 'what' }, { text: 'Касса же закрыта.', ok: 'closed' }, bye('Я не в очередь.')]),
+      what: ev('За «Почётным посетителем». Месяц наверху, номер в гостинице, ружьё на входе не отбирают. Две тысячи крышек.', [{ text: 'У вас есть две тысячи?', ok: 'money' }, ok()]),
+      money: ev('Будут. Сначала надо, чтобы открыли. Деньги без очереди ничего не стоят.', [ok()]),
+      closed: ev('Откроется. На ней написано «Касса». Касса не может быть закрыта всегда.', [ok()]),
+      bye: ev('За мной Капитолина, за ней молодой человек. Вставайте за ним.', undefined, 'bye'),
+    },
+    zf_queue2: {
+      start: kp('Вы последний? А, нет, последний Ярик. Вы тогда за Яриком.', [{ text: 'Зачем вам пропуск наверх?', ok: 'why' }, bye('Я просто мимо.')]),
+      why: kp('Говорят, в гостинице в Шпиле горячая вода из крана идёт. Хочу посмотреть. Месяц посмотрю и вернусь.', [ok()]),
+      bye: kp('Все мимо. Потом все за Яриком.', undefined, 'bye'),
+    },
+    zf_queue3: {
+      start: ya('Я тут не за себя. Держу место деду, он придёт, когда откроют.', [{ text: 'Давно стоишь?', ok: 'long' }, { text: 'А если не откроют?', ok: 'never' }, bye('Удачи.')]),
+      long: ya('Третий день. За это время выучил, когда меняется постовой у турникета и когда квас свежий. Оба раза в девять.', [ok()]),
+      never: ya('Тогда дед скажет, что так и знал. Ему это тоже нужно.', [ok()]),
+      bye: ya('Если окошко откроется, крикните, ладно?', undefined, 'bye'),
     },
   };
 })();

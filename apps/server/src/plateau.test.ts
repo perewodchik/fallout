@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WorldRoom } from './WorldRoom.ts';
 WorldRoom.saveDir = null;
-import { DEFAULT_LOOK, DEFAULT_PROFILE, SERVER_HZ, WORLD, INTERACT, DIALOGS, S, PLATEAU, PLATEAU_X0, PLATEAU_BOXES, PLATEAU_INTERACT, CROWD_LOOPS, PETRUSHKAS, PROGRESS_FOLK, PROGRESS_DIALOGS, FOLK_PROPS, RECRUITER, RIDES, EXPO_KPP, EXPO_TOP, EXPO_TRANSIT, EXPO_DWELLERS, levelAt, insideExpo, inPlateau, optionOpen, shove, type Box } from '@db/shared';
+import { DEFAULT_LOOK, DEFAULT_PROFILE, SERVER_HZ, WORLD, INTERACT, DIALOGS, S, PLATEAU, PLATEAU_X0, PLATEAU_BOXES, PLATEAU_INTERACT, CROWD_LOOPS, PETRUSHKAS, PROGRESS_FOLK, PROGRESS_DIALOGS, FOLK_PROPS, KVASS_CUP, RECRUITER, RIDES, EXPO_KPP, EXPO_TOP, EXPO_TRANSIT, EXPO_DWELLERS, levelAt, insideExpo, inPlateau, optionOpen, shove, type Box } from '@db/shared';
 
 function room() {
   const r = new WorldRoom() as any;
@@ -172,4 +172,18 @@ test('плато: Директор говорит в репродукторы в
   r.worldTime = 1 * 60; const [px, pz] = PETRUSHKAS[0]; put(a, ...L(px + 3, pz)); run(r, 0.5);
   assert.ok(says(/Петрушка/).length >= 1, '«Петрушка» зовёт ночью');
   sent.length = 0; put(a, 726, 0); r.worldTime = 15 * 60 + 0.5; run(r, 0.5); assert.equal(says(/Директор/).length, 0, 'в долине Директора не слышно');
+});
+
+test('Квас у Арки: кружка за крышки лечит, без крышек не наливают; бочка и очередь не загораживают кассу и турникет', () => {
+  const { r, join, sent } = room(); join('A'); const a = r.players.get('A'), m = r.mission;
+  r.worldTime = 12 * 60;
+  const kv = INTERACT.find(i => i.id === 'zp_kvass')!; assert.ok(kv, 'точка кваса есть');
+  a.inv.caps = 2; a.hp = a.maxHp - 30; put(a, kv.x, kv.z); m.startUse(a, 'zp_kvass'); run(r, 0.2);
+  assert.ok(denied(sent, /В долг не наливаю/)); assert.equal(a.inv.caps, 2); assert.equal(a.hp, a.maxHp - 30);
+  a.inv.caps = 10; m.startUse(a, 'zp_kvass'); run(r, 0.2);
+  assert.equal(a.inv.caps, 10 - KVASS_CUP.cost); assert.equal(a.hp, a.maxHp - 30 + KVASS_CUP.hp);
+  assert.ok(fx(sent).some((f: any) => f.k === 'say' && f.who === KVASS_CUP.who), 'квасница отвечает');
+  // от точек Арки до бочки и очереди — свободно: ни одна их коробка не накрывает точки E
+  const near = ['zp_kassa', 'zp_turn_in', 'zp_kvass'].map(id => INTERACT.find(i => i.id === id)!);
+  for (const it of near) for (const b of PLATEAU_BOXES) if (b.kind !== 'cage') assert.ok(!inside(it.x, it.z, b, 0.3), `${it.id} в коробке ${b.kind} ${b.x - PLATEAU_X0},${b.z}`);
 });

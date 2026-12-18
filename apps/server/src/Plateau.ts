@@ -1,7 +1,7 @@
 // Город «Прогресс» на Восточном плато (П18а): турникеты Арки, касса, камера хранения оружия (Правило 1), монорельс по флагу
 // «Стрела» ходит, Клод — следом при переходе. Сами переходы — обычные сцены Mission.travel (rides.ts).
 // Данные сектора — packages/shared/src/legends/plateau.ts; документ — docs/locations/zavtra.md
-import { NO_FRISK_PASSES, PLATEAU_CLOSED, TURNSTILE_PASSES, WEAPONS, PLATEAU_X0, PETRUSHKAS, RECRUITER, DIRECTOR_HOURLY, DIRECTOR_OPEN, DIRECTOR_CLOSE, PETRUSHKA_LINES, RECRUITER_LINES, inPlateau, isBetween, type Interactable } from '@db/shared';
+import { NO_FRISK_PASSES, PLATEAU_CLOSED, TURNSTILE_PASSES, WEAPONS, PLATEAU_X0, PETRUSHKAS, RECRUITER, DIRECTOR_HOURLY, DIRECTOR_OPEN, DIRECTOR_CLOSE, PETRUSHKA_LINES, RECRUITER_LINES, KVASS_CUP, inPlateau, isBetween, type Interactable } from '@db/shared';
 import type { WorldRoom, Player } from './WorldRoom.ts';
 import type { Mission } from './Mission.ts';
 import { Halls } from './Halls.ts';
@@ -61,6 +61,7 @@ export class Plateau {
     if (it.to && it.id.startsWith('zavtra_p_')) { this.m.travel(p, it); return true; }   // двери залов; остальные zavtra_* открывают окно в Towns
     if (!it.id.startsWith('zp_')) return false;
     if (it.id === 'zp_kassa') { this.kassa(p, it); return true; }
+    if (it.id === 'zp_kvass') { this.kvass(p, it); return true; }
     if (it.id === 'zp_turn_in') { this.turnIn(p, it); return true; }
     if (it.id === 'zp_turn_out') { this.turnOut(p, it); return true; }
     return false;
@@ -71,6 +72,16 @@ export class Plateau {
     if (this.m.towns.m11.on && !TURNSTILE_PASSES.some(id => (p.inv[id] ?? 0) > 0)) { this.room.legends.zavtra.on(p, { act: 'z01_enter', route: 'invite' }); return; }   // представителям конструктора билет бесплатно
     if (TURNSTILE_PASSES.some(id => (p.inv[id] ?? 0) > 0)) { this.deny(p, it, 'Билет уже есть — турникеты прямо по ходу'); return; }
     this.room.legends.zavtra.on(p, { act: 'z01_enter', route: 'ticket' });
+  }
+
+  /** Бочка кваса перед Аркой: кружка за крышки лечит немного; квасница отвечает по кругу */
+  private kvassN = 0;
+  kvass(p: Player, it: Interactable) {
+    const c = KVASS_CUP;
+    if ((p.inv.caps ?? 0) < c.cost) { this.deny(p, it, `Нужно ${c.cost} крышки. Квасница: «В долг не наливаю»`); return; }
+    p.inv.caps -= c.cost; if (p.inv.caps <= 0) delete p.inv.caps;
+    p.hp = Math.min(p.maxHp, p.hp + c.hp); this.room.sendInv(p);
+    this.room.fx.push({ k: 'say', who: c.who, text: c.lines[this.kvassN++ % c.lines.length], near: [it.x, it.z, 30] });
   }
 
   /** Вход через турникет: часы работы, билет или пропуск, досмотр оружия (рамка) */

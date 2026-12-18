@@ -6,10 +6,10 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
   PLATEAU, SPEAKERS, POSTER_POSTS, RECRUITER, PETRUSHKAS, GARLAND_POLES, SLUM_CLUTTER, LAUNDRY, SLUM_SHACKS, FIRE_BARRELS,
-  PROSPECT_LAMPS, ALLEY_LAMPS, SLUM_LAMPS, ALLEY_LAMP_X, SLUM_LAMP_Z, FIRE_Z, FOLK_PROPS, PLATEAU_BOXES, PLATEAU_X0, randomLook, type Look,
+  PROSPECT_LAMPS, ALLEY_LAMPS, SLUM_LAMPS, ALLEY_LAMP_X, SLUM_LAMP_Z, FIRE_Z, FOLK_PROPS, KVASS, KVASS_CUP, PLATEAU_BOXES, PLATEAU_X0, randomLook, type Look,
 } from '@db/shared';
 import { net } from './net';
-import { Inst, type P as InstP } from './Surface';
+import { Inst, Sign, type P as InstP } from './Surface';
 import { useCharacter } from './char/useCharacter';
 import { SKY } from './Sky';
 import { Kit, Built, MT, rnd, W, noRay } from './PlateauKit';
@@ -244,10 +244,21 @@ function FolkProps() {
       if (kind === 'water') { cy('rust', 0, 0.85, 0.1, 0.5, 1.1, [Math.PI / 2, 0, 0]); for (const v of [-0.3, 0.5]) cy('dark', 0, 0.85, v, 0.52, 0.06, [Math.PI / 2, 0, 0]);
         for (const u of [-0.68, 0.68]) cy('dark', u, 0.38, 0.1, 0.38, 0.08, [0, 0, Math.PI / 2]); bx('planks', 0, 0.42, 0.1, 1.2, 0.08, 1.3);
         for (const u of [-0.4, 0.4]) bx('planks', u, 0.4, -0.75, 0.06, 0.06, 0.8); bx('steel', 0, 1.42, 0.1, 0.12, 0.08, 0.12); cy('iron', 0.5, 0.15, 0.75, 0.15, 0.3); }   // бочка на оси, оглобли, ведро
+      if (kind === 'kvass') { const R: [number, number, number] = [0, 0, Math.PI / 2];   // жёлтая бочка на двух колёсах, дышло на запад, кран и полка с кружками на востоке
+        bx('dark', 0.35, 0.46, 0, 2.3, 0.08, 0.86); cy('mustard', 0.35, 1.05, 0, 0.55, 2.2, R); cy('mustard', 1.51, 1.05, 0, 0.55, 0.12, R, 0.42); cy('mustard', -0.81, 1.05, 0, 0.42, 0.12, R, 0.55);
+        for (const u of [-0.45, 1.15]) cy('dark', u, 1.05, 0, 0.565, 0.06, R);   // обручи
+        for (const v of [-0.5, 0.5]) { cy('dark', 0.35, 0.38, v, 0.38, 0.12, [Math.PI / 2, 0, 0]); cy('steel', 0.35, 0.38, v * 1.18, 0.1, 0.06, [Math.PI / 2, 0, 0]); }
+        bx('dark', -1.2, 0.44, 0, 0.9, 0.06, 0.07); bx('dark', -1.58, 0.21, 0, 0.06, 0.42, 0.06); bx('dark', 0.35, 1.62, 0, 0.36, 0.08, 0.36);   // дышло, упор, люк
+        cy('steel', 1.1, 0.68, 0.5, 0.03, 0.18, [Math.PI / 2, 0, 0]); cy('steel', 1.1, 0.6, 0.6, 0.025, 0.1);   // кран
+        bx('planks', 1.25, 0.98, 0.72, 0.55, 0.03, 0.24); for (const u of [1.07, 1.43]) bx('dark', u, 0.72, 0.72, 0.03, 0.5, 0.03);   // полка
+        for (const [u, full] of [[1.08, 1], [1.22, 1], [1.36, 0], [1.48, 0]] as const) { cy('glass', u, 1.06, 0.72, 0.045, 0.13); if (full) cy('rust', u, 1.04, 0.72, 0.04, 0.09); }
+        for (const u of [0.05, 0.65]) bx('dark', u, 1.75, 0.08, 0.04, 0.3, 0.04); }   // стойки таблички
       if (kind === 'shine') { bx('planks', 0, 0.12, 0, 0.45, 0.24, 0.36); bx('dark', 0, 0.28, 0.02, 0.3, 0.08, 0.12); bx('mustard', -0.12, 0.27, -0.12, 0.08, 0.05, 0.05); cy('dark', 0.15, 0.28, -0.12, 0.04, 0.06); }
     }
   }, []);
-  return <Built make={make} />;
+  return <><Built make={make} />
+    <Sign text="КВАС" sub={`кружка — ${KVASS_CUP.cost} крышки`} pos={[W(KVASS[0] + 0.35), 2.02, KVASS[1] + 0.11]} w={1.3} color="#c94f3d" bg="#f0e0c0" />
+  </>;
 }
 
 // ——— мусор Сто первого: город за стеной метут (дворник Мансур), а сюда ветер и мусорщики сносят всё ———

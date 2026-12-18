@@ -282,17 +282,23 @@ export const PARK_BENCHES: [number, number, number][] = [
  *  не был пустым» — у каждого человека своё дело и своя вещь под рукой: тачка садовника, штатив фотографа, шахматный столик
  *  пенсионеров, лоток газет, мольберт, морозильный ларь, тележка дворника; за Аркой — таз прачки, ящик и коврик старьёвщика,
  *  инструмент механика, бочка водоноса, ящик чистильщика. x, z — местные; ry — куда смотрит лицевая сторона (0 — на +z) */
-export type FolkProp = 'barrow' | 'tripod' | 'chess' | 'stool' | 'news' | 'easel' | 'cooler' | 'trolley' | 'tub' | 'crate' | 'rug' | 'tools' | 'water' | 'shine';
+/** Бочка кваса на площади перед Аркой: центр; кран и полка с кружками — с востока, к дороге */
+export const KVASS: [number, number] = [12, 127.4];   // внутри круга толпы у Арки (z 124–131), не на нём
+/** Кружка кваса: цена в крышках, сколько лечит, что говорит квасница (по кругу) */
+export const KVASS_CUP = { cost: 3, hp: 10, who: 'Квасница Раиса', lines: ['Пей у бочки. Кружку поставь на полку.', 'Холодный. Не торопись, зубы заломит.', 'Следующий. Кружку на полку.'] };
+export type FolkProp = 'barrow' | 'tripod' | 'chess' | 'stool' | 'news' | 'easel' | 'cooler' | 'trolley' | 'tub' | 'crate' | 'rug' | 'tools' | 'water' | 'shine' | 'kvass';
 export const FOLK_PROPS: [FolkProp, number, number, number][] = [
   ['barrow', -28.4, 86, 0], ['tripod', 7.2, 66.45, -0.35], ['chess', -16.5, -28.5, 0], ['stool', -16.5, -29.7, 0], ['stool', -16.5, -27.3, Math.PI],
   ['news', 33, 34.6, 0], ['easel', -40, 65.3, 0], ['cooler', 51.3, 66.2, Math.PI], ['trolley', -36.7, 36.4, Math.PI / 2],
   ['tub', 39, 168.4, 0], ['crate', -3, 167.5, -Math.PI / 2], ['rug', -5.1, 167.5, -Math.PI / 2], ['tools', 74.5, 119.6, 0],
   ['water', 2, 195.6, 0], ['crate', 40.6, 223, Math.PI / 2], ['stool', -24, 122, Math.PI / 2], ['shine', -23.2, 122, Math.PI / 2],
+  // площадь перед Аркой: бочка с квасом и табурет квасницы у крана
+  ['kvass', KVASS[0], KVASS[1], 0], ['stool', KVASS[0] + 2.05, KVASS[1] + 0.2, 0],
 ];
 /** Коробка вещи: ширина и глубина при ry = 0, высота. Коврик плоский — без коробки */
 export const FOLK_BOX: Record<FolkProp, [number, number, number] | null> = {
   barrow: [0.7, 1.5, 0.8], tripod: [0.6, 0.6, 1.5], chess: [0.8, 0.8, 0.75], stool: [0.4, 0.4, 0.45], news: [1.4, 0.7, 1.1], easel: [0.8, 0.5, 1.7],
-  cooler: [0.9, 0.6, 0.85], trolley: [0.7, 1.1, 1], tub: [0.9, 0.9, 0.45], crate: [0.6, 0.6, 0.42], rug: null, tools: [0.6, 0.35, 0.35], water: [1.4, 2, 1.3], shine: [0.5, 0.4, 0.35],
+  cooler: [0.9, 0.6, 0.85], trolley: [0.7, 1.1, 1], tub: [0.9, 0.9, 0.45], crate: [0.6, 0.6, 0.42], rug: null, tools: [0.6, 0.35, 0.35], water: [1.4, 2, 1.3], shine: [0.5, 0.4, 0.35], kvass: [3.4, 1.7, 1.65],
 };
 export const YARD_LOUNGE: [number, number, number][] = FUTURE_HOUSES.filter((_, i) => i % 2 === 0).map(([x, z], k) => [x - 4.4, z + P.houses.d / 2 + 2.2, (k % 3 - 1) * 0.3]);
 export const STREET_CANS: [number, number][] = [
@@ -441,6 +447,7 @@ export const PLATEAU_INTERACT: Interactable[] = [
   // Пеших переходов долина ↔ плато нет: въезд только на машине через КПП «Серпантин» (legends/expo.ts, решение Р1)
   // Арка
   I('zp_kassa', 'Касса Арки: суточный билет (100 крышек или 25 жетонов)', at(ARCH_KASSY[0][0], ARCH_KASSY[0][1] + 4.2), 1.8, 0),
+  I('zp_kvass', `Бочка «Квас»: кружка за ${KVASS_CUP.cost} крышки`, at(KVASS[0] + 1.1, KVASS[1] + 1.4), 1.5, 0),
   I('zp_turn_in', 'Турникет Арки: войти на Выставку (билет, досмотр оружия)', at(0, P.wall.z1 + 6.5), 3, 0, at(0, P.wall.z1 - 8)),
   I('zp_turn_out', 'Турникет Арки: выйти и забрать вещи из камеры хранения', at(0, P.wall.z1 - 6.5), 3, 0, at(0, P.wall.z1 + 8)),
   // окон города больше нет: Сберкасса, экскурсовод и меняла — люди (legends/progress.ts)
