@@ -122,13 +122,23 @@ export async function startStand() {
   const t0 = Date.now();
   while (!(w.__net?.room && w.__ready)) { if (Date.now() - t0 > 240000) { await post({ run: 'boot', log: 'не вошёл в игру за 4 минуты', errors: errors(30) }); break; } await sleep(500); }
   const info = await fetch('/stand/info').then(r => r.json()).catch(() => ({}));
-  const run = info.run ?? `run-${Date.now()}`;
+  // второй проход того же коммита без постобработки (?fx=off) — для честного сравнения «с / без» на одной сборке
+  const fxOff = FX_OFF.test(location.search);
+  const run = (info.run ?? `run-${Date.now()}`) + (fxOff ? '-fxoff' : '');
   countFrames();
   await post({ run, start: true, ua: navigator.userAgent, screen: [innerWidth, innerHeight, devicePixelRatio], gpu: fps().gpu, commit: info.commit });
   // новая версия: сервер стенда перезапустился — перезагрузить страницу и пройти сценарии заново (и посреди прогона тоже)
   const started = info.started;
-  setInterval(async () => { const i = await fetch('/stand/info').then(r => r.json()).catch(() => null); if (i && i.started !== started) location.reload(); }, 10000);
+  setInterval(async () => { const i = await fetch('/stand/info').then(r => r.json()).catch(() => null); if (i && i.started !== started) location.replace(withFx(true)); }, 10000);
   const list: { name: string; steps: any[] }[] = await fetch('/stand/scenarios').then(r => r.json()).catch(() => []);
   for (const sc of list) { await post({ run, scen: sc.name, log: `— сценарий ${sc.name}` }); await runSteps(run, sc.name, sc.steps); }
-  await post({ run, done: true, fps: fps(), errors: errors(60) });
+  await post({ run, done: true, fps: fps(), errors: errors(60), postfx: !!w.__postfx });
+  // проход с постобработкой закончен — тот же коммит ещё раз без неё (отключить: &fxpair=0 в адресе)
+  if (!fxOff && w.__postfx && !/[?&]fxpair=0\b/.test(location.search)) location.replace(withFx(false));
+}
+const FX_OFF = /[?&]fx=off\b/;
+// адрес страницы с постобработкой (on) или без неё; новая версия сервера всегда начинает с прохода «с постобработкой»
+function withFx(on: boolean) {
+  const q = new URLSearchParams(location.search); q.delete('fx'); if (!on) q.set('fx', 'off');
+  return `${location.pathname}?${q}${location.hash}`;
 }

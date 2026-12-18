@@ -59,3 +59,4 @@ export * from './salvage.ts';   // после рельефа: места счи�
 export * from './quests.ts';
 export { acrossCounter } from './reach.ts';
 export { PLACE_PROPS, PROP_BOXES, type PropAt } from './placeProps.ts';
+export { RUST_PROPS, HILLS_PROPS, FORT_PROPS, SPOT_PROPS, TOWN_PROPS, SURFACE_PROPS, MODEL_PROP_BOXES } from './modelProps.ts';

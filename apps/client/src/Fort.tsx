@@ -3,7 +3,7 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { COURIER, FORT, FORT_HUTS, FORT_STAIRS, FORT_STANDS, GATE_HOUSE, HANGAR_DOOR, HQ_COLUMNS, HQ_RAILS, terrainAt } from '@db/shared';
+import { COURIER, FORT, FORT_HUTS, FORT_STAIRS, FORT_STANDS, GATE_HOUSE, HANGAR_DOOR, HQ_COLUMNS, HQ_RAILS, terrainAt, FORT_PROPS } from '@db/shared';
 import { net } from './net';
 import { Build, Poster, Screen, Static, Stencil, type Mat } from './Vault';
 import { Inst, Sign } from './Surface';
@@ -149,10 +149,7 @@ function Doors({ x, z, w, h, X, ok, mat = 'steel' }: { x: number; z: number; w: 
   return <group position={[x, 0.03, z]} rotation-y={X ? 0 : H} userData={{ passable: true }}><group ref={a}><Static make={make} /></group><group ref={c}><Static make={make} /></group></group>;
 }
 const DOORS = FORT_HUTS.filter(h => h.id !== 'f_hangar').map(h => ({ id: h.id, x: h.door === 'e' ? h.x + h.w / 2 : h.x, z: h.door === 'n' ? h.z - h.d / 2 : h.door === 's' ? h.z + h.d / 2 : h.z, X: h.door !== 'e', w: h.dw, h: h.id === 'f_hq' ? 3.4 : 2.6 }));
-const PROPS: [string, [number, number, number, number, number?][]][] = [
-  ['steel_frame_shelves_03', [[465.4, 688.2, Math.PI, 1]]], ['metal_tool_chest', [[456.2, 669, 0.2, 1], [474.2, 677.6, 1.7, 1]]], ['tool_cart', [[461.6, 679.4, 0.6, 1]]], ['portable_generator', [[465, 668.6, 0, 1]]], ['metal_office_desk', [[480, 629.6, -H, 1]]],
-  ['drawer_cabinet', [[480.4, 641.8, -H, 1], [496.4, 619.2, Math.PI, 1]]], ['sofa_02', [[524, 682.9, Math.PI, 1]]], ['medical_box', [[494.9, 613.1, 0.2, 1, 0.8]]],
-];
+const PROPS = FORT_PROPS;
 export function Fort() {
   const g = useRef<THREE.Group>(null!), inner = useRef<THREE.Group>(null!), y = useMemo(() => terrainAt(COURIER.x, COURIER.z), []), HQ = FORT.hq, bk = FORT.barracks;
   useFrame(() => { const d = Math.hypot(net.me.x - FORT.x, net.me.z - FORT.z); g.current.visible = d < 690; inner.current.visible = d < 110; });
