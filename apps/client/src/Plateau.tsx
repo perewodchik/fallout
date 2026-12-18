@@ -85,7 +85,26 @@ function makeWall(k: Kit) {
   k.cyl('goldN', W(0), 47, z, 6, 1.2, 6, 40, [Math.PI / 2, 0, 0]); k.torus('cyan', W(0), 47, z, 7.4, 0.35, [0, 0, 0]);
   k.box('dark', W(0), 26, z, 32, 3, 3); k.box('gold', W(0), 27.7, z, 33, 0.4, 3.4);
   // турникеты: 12 стоек, три — зелёные; рама металлодетектора посередине
-  for (let i = 0; i < 12; i++) { const x = -15 + i * (30 / 11); k.box('steel', W(x), 0.55, z, 0.5, 1.1, 1.4); k.box(i === 4 || i === 6 || i === 8 ? 'greenN' : 'redN', W(x), 1.15, z - 0.55, 0.3, 0.1, 0.1); }
+  // Детали (19.12.2026, план «детали моделей»): тумба-трипод в нержавейке с эмалевым поясом и скруглённым верхом, валидатор билета с
+  // прорезью, ротор с тремя штангами (верхняя — поперёк прохода), над тумбой табло «стрелка / крест»; дальняя часть прохода закрыта
+  // поручнем, проход — 0,7 м, как у настоящих. Всё в пределах коробки линии турникетов (plateau.ts, frame 1,2 м)
+  for (let i = 0; i < 12; i++) {
+    const x = -15 + i * (30 / 11), open = i === 4 || i === 6 || i === 8, wx = W(x);
+    k.box('dark', wx, 0.03, z, 0.42, 0.06, 1.16); k.box('steel', wx, 0.52, z, 0.32, 0.92, 1.1); k.box('teal', wx, 0.74, z, 0.33, 0.14, 1.11);
+    k.cyl('steel', wx, 0.98, z, 0.16, 1.1, 0.16, 16, [Math.PI / 2, 0, 0]); k.box('dark', wx, 1.08, z, 0.2, 0.05, 1.0);   // скруглённый верх и тёмная крышка
+    k.box('dark', wx, 1.02, z + 0.5, 0.22, 0.14, 0.08); k.box('gold', wx, 1.06, z + 0.545, 0.12, 0.012, 0.01);   // валидатор с южной стороны: прорезь для билета
+    k.box('dark', wx, 1.3, z - 0.3, 0.05, 0.36, 0.05); k.box('dark', wx, 1.5, z - 0.3, 0.26, 0.2, 0.06);   // табло на штанге
+    if (open) { k.box('greenN', wx, 1.5, z - 0.265, 0.12, 0.03, 0.01); k.add('greenN', new THREE.BoxGeometry(0.07, 0.03, 0.01), wx + 0.045, 1.52, z - 0.265, [0, 0, -Math.PI / 4]); k.add('greenN', new THREE.BoxGeometry(0.07, 0.03, 0.01), wx + 0.045, 1.48, z - 0.265, [0, 0, Math.PI / 4]); }
+    else for (const a of [-1, 1]) k.add('redN', new THREE.BoxGeometry(0.15, 0.03, 0.01), wx, 1.5, z - 0.265, [0, 0, a * Math.PI / 4]);
+    if (i === 11) continue;
+    // ротор: ось наклонена к входящим, три штанги по 120°; верхняя — горизонтально поперёк прохода
+    const hx = wx + 0.2, hy = 0.95, c = Math.SQRT1_2; k.cyl('steel', hx, hy, z, 0.07, 0.12, 0.07, 12, [Math.PI / 4, 0, 0]);
+    for (let j = 0; j < 3; j++) { const f = j * Math.PI * 2 / 3 + (open ? 0.35 : 0), dx = Math.cos(f), dy = -Math.sin(f) * c, dz = -Math.sin(f) * c, L = 0.5;
+      const g = new THREE.CylinderGeometry(0.018, 0.018, L, 8); g.rotateX(Math.PI / 2); g.lookAt(new THREE.Vector3(dx, dy, dz)); k.add('steel', g, hx + dx * L / 2, hy + dy * L / 2, z + dz * L / 2); }
+    // поручень от конца штанги до соседней тумбы: проход остаётся 0,7 м
+    const r0 = x + 0.16 + 0.7, r1 = x + 30 / 11 - 0.16; for (const px of [r0, r1]) k.cyl('steel', W(px), 0.48, z, 0.025, 0.96, 0.025, 8); k.cyl('steel', W((r0 + r1) / 2), 0.96, z, 0.03, r1 - r0, 0.03, 8, [0, 0, Math.PI / 2]);
+    k.box('glass', W((r0 + r1) / 2), 0.55, z, r1 - r0 - 0.06, 0.7, 0.02);
+  }
   for (const s of [-1, 1]) k.box('dark', W(s * 1.6), 1.4, z - 2.2, 0.35, 2.8, 0.6); k.box('dark', W(0), 2.9, z - 2.2, 3.6, 0.35, 0.6); k.box('cyan', W(0), 2.7, z - 2.5, 3, 0.08, 0.08);
   // кассы снаружи — глухие будки с окошком
   for (const [x, bz, m] of ARCH_KASSY.map(([x, z]) => [x, z, 'sky']) as [number, number, MK][]) {
@@ -256,10 +275,12 @@ function houseWindows(kind: number): [number, number, number, number][] {
   return [[1.6, 6.0, 2.2, 0.55], [-2.2, 1.4, 1.4, 3.9], [1.2, 1.4, 1.4, 3.9], [4.2, 1.4, 1.4, 3.9]];
 }
 /** Окно на грани: тёмное стекло, белая рама с импостом, подоконник; ставни — по желанию. ax: 'z' — грань смотрит по ±z, 'x' — по ±x */
+/** Какие окна Квартала горят ночью: шесть из десяти, всегда одни и те же */
+let winR = rnd(1947);
 function windowOn(k: Kit, ax: 'z' | 'x', sg: number, face: number, c: number, y0: number, w: number, h: number, shutter?: MK) {
   const P2 = (along: number, out: number, y: number, a: number, b: number, d: number, m: MK) => ax === 'z' ? k.box(m, W(c + along), y, face + sg * out, a, b, d) : k.box(m, W(face + sg * out), y, c + along, d, b, a);
   const yc = y0 + h / 2;
-  P2(0, 0.03, yc, w, h, 0.03, 'dark'); P2(0, 0.055, yc, w - 0.1, h - 0.1, 0.01, 'glass');   // слои через зазор: тёмный 1,5–4,5 см, стекло 5–6, импост 8–12 (мерцание)
+  P2(0, 0.03, yc, w, h, 0.03, winR() < 0.6 ? 'winLit' : 'dark'); P2(0, 0.055, yc, w - 0.1, h - 0.1, 0.01, 'glass');   // слои через зазор: тёмный 1,5–4,5 см, стекло 5–6, импост 8–12 (мерцание)
   for (const s of [-1, 1]) { P2(s * (w / 2 - 0.04), 0.08, yc, 0.09, h, 0.08, 'cream'); P2(0, 0.08, yc + s * (h / 2 - 0.04), w, 0.09, 0.08, 'cream'); }
   P2(0, 0.1, yc, 0.06, h - 0.1, 0.04, 'cream'); if (h > 1.3) P2(0, 0.1, y0 + h * 0.68, w - 0.1, 0.06, 0.04, 'cream');
   P2(0, 0.15, y0 - 0.05, w + 0.3, 0.08, 0.3, 'white');   // подоконник
@@ -272,6 +293,7 @@ function gable(k: Kit, m: MK, ax: 'z' | 'x', face: number, c: number, y: number,
   if (ax === 'x') { g.rotateY(Math.PI / 2); k.add(m, g, W(face), y, c); } else k.add(m, g, W(c), y, face);
 }
 function makeHouses(k: Kit) {
+  winR = rnd(1947);
   const Hh = P.houses, doors: MK[] = ['red', 'blue', 'teal', 'mustard', 'pink', 'sky'], walls: MK[] = ['paintCream', 'paintTeal', 'paintMint', 'paintCoral', 'paintMustard'];
   FUTURE_HOUSES.forEach(([x, z], i) => {
     const kind = HOUSE_KIND(i), wm = walls[(i * 3) % walls.length], acc = doors[i % doors.length], door = doors[(i + 2) % doors.length];

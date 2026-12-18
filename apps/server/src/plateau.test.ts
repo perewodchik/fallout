@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WorldRoom } from './WorldRoom.ts';
 WorldRoom.saveDir = null;
-import { DEFAULT_LOOK, DEFAULT_PROFILE, SERVER_HZ, WORLD, INTERACT, DIALOGS, S, PLATEAU, PLATEAU_X0, PLATEAU_BOXES, PLATEAU_INTERACT, CROWD_LOOPS, PETRUSHKAS, RECRUITER, RIDES, EXPO_KPP, EXPO_TOP, EXPO_TRANSIT, EXPO_DWELLERS, levelAt, insideExpo, inPlateau, optionOpen, shove, type Box } from '@db/shared';
+import { DEFAULT_LOOK, DEFAULT_PROFILE, SERVER_HZ, WORLD, INTERACT, DIALOGS, S, PLATEAU, PLATEAU_X0, PLATEAU_BOXES, PLATEAU_INTERACT, CROWD_LOOPS, PETRUSHKAS, PROGRESS_FOLK, PROGRESS_DIALOGS, FOLK_PROPS, RECRUITER, RIDES, EXPO_KPP, EXPO_TOP, EXPO_TRANSIT, EXPO_DWELLERS, levelAt, insideExpo, inPlateau, optionOpen, shove, type Box } from '@db/shared';
 
 function room() {
   const r = new WorldRoom() as any;
@@ -73,6 +73,25 @@ test('плато: толпа и трамвай не ходят сквозь фо
   const small = new Set(['bench', 'barrel', 'pillar', 'stall']);
   for (const a of PLATEAU_BOXES) if (small.has(a.kind)) for (const b of PLATEAU_BOXES) if (a !== b && b.kind !== 'bound' && !(a.kind === 'pillar' && (a.h > 10 || b.kind === 'water')) && !(b.kind === 'pillar' && b.h > 10))   // скульптура «Дружбы» стоит в чаше
     assert.ok(!(Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.z - b.z) < (a.d + b.d) / 2), `${a.kind} (${(a.x - X0).toFixed(1)}, ${a.z.toFixed(1)}) стоит в ${b.kind}`);
+});
+
+test('плато: жители за делом стоят на земле, не в стенах и вещах, не на пути толпы; сидят на своём сиденье; у каждого есть разговор', () => {
+  const X0 = PLATEAU_X0, solid = PLATEAU_BOXES.filter(b => b.kind !== 'bound');
+  const segDist = (x: number, z: number, a: [number, number], b: [number, number]) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz); };
+  assert.ok(PROGRESS_FOLK.length >= 15, 'город не пустой: не меньше 15 жителей за делом');
+  for (const f of PROGRESS_FOLK) {
+    const x = f.x - X0, z = f.z;
+    assert.ok(inPlateau(f.x) && z > PLATEAU.edge.z0 && z < PLATEAU.edge.z1, `${f.name}: вне плато`);
+    const seat = f.sit ? solid.find(b => Math.abs(b.x - f.x) < b.w / 2 && Math.abs(b.z - z) < b.d / 2 && b.h > f.sit! - 0.1 && b.h < f.sit! + 0.5) : undefined;
+    if (f.sit) assert.ok(seat && (seat.kind === 'bench'), `${f.name}: сидит на высоте ${f.sit} м, а сиденья под ним нет`);
+    const h = solid.find(b => b !== seat && Math.abs(b.x - f.x) < b.w / 2 + 0.25 && Math.abs(b.z - z) < b.d / 2 + 0.25);
+    assert.ok(!h, `${f.name} (${x.toFixed(1)}, ${z.toFixed(1)}) стоит в ${h?.kind} (${h && (h.x - X0).toFixed(1)}, ${h?.z.toFixed(1)})`);
+    for (const l of CROWD_LOOPS) l.pts.forEach((a, i) => { const d = segDist(x, z, a, l.pts[(i + 1) % l.pts.length]); assert.ok(d > 1.8, `${f.name}: на пути толпы (${d.toFixed(1)} м)`); });
+    for (const o of PROGRESS_FOLK) if (o !== f) assert.ok(Math.hypot(o.x - f.x, o.z - z) > 0.9, `${f.name} стоит в ${o.name}`);
+    const tree = PROGRESS_DIALOGS[f.id]; assert.ok(tree?.start, `${f.name}: нет разговора`);
+    assert.ok(Object.values(tree).every(n => !n.who || n.who === f.name), `${f.name}: в разговоре чужое имя`);
+  }
+  for (const [k, x, z] of FOLK_PROPS) assert.ok(inPlateau(x + X0) && z > PLATEAU.edge.z0 && z < PLATEAU.edge.z1, `вещь ${k} вне плато`);
 });
 
 test('КПП «Серпантин»: пешком не пройти; машина без пропуска стоит; с пропуском — наверх со всеми, кто в ней, и обратно', () => {

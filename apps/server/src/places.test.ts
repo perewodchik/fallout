@@ -36,10 +36,10 @@ test('места: всё в границах поверхности и не на
 
 test('места: жители, точки E и тайники не внутри стен, до них можно дойти', () => {
   const boxes = WORLD.boxes.filter(b => b.x > 250 && solid(b));
-  for (const d of DWELLERS) assert.ok(!boxes.some(b => b.kind !== 'cage' && (b.y ?? 0) < 1.7 && inside(d.x, d.z, b)), `житель ${d.id} не в стене`);   // пленники — в клетках
+  for (const d of DWELLERS) assert.ok(!boxes.some(b => b.kind !== 'cage' && !(d.sit && b.kind === 'bench' && b.h < d.sit + 0.5) && (b.y ?? 0) < 1.7 && inside(d.x, d.z, b)), `житель ${d.id} не в стене`);   // пленники — в клетках, сидящие — на своей скамье
   // предмет может лежать на мебели (карта на парте), если рядом, в радиусе E, есть где встать
   const stand = (x: number, z: number, r: number) => Array.from({ length: 16 }, (_, i) => [x + Math.cos(i * Math.PI / 8) * r, z + Math.sin(i * Math.PI / 8) * r]).some(([x, z]) => !boxes.some(b => (b.y ?? 0) < 1.7 && inside(x, z, b, 0.35)));
-  for (const it of PLACE_INTERACT) { const at = boxes.filter(b => (b.y ?? 0) < (it.y ?? 0) + 1.8 && b.h > (it.y ?? 0) + 0.1 && !b.slab && inside(it.x, it.z, b, 0.25)); assert.ok(at.every(b => b.kind === 'prop') && (!at.length || stand(it.x, it.z, it.r * 0.9)), `точка ${it.id} не в стене`); }
+  for (const it of PLACE_INTERACT) { const at = boxes.filter(b => (b.y ?? 0) < (it.y ?? 0) + 1.8 && b.h > (it.y ?? 0) + 0.1 && !b.slab && inside(it.x, it.z, b, 0.25)); assert.ok(at.every(b => b.kind === 'prop' || b.kind === 'bench') && (!at.length || stand(it.x, it.z, it.r * 0.9)), `точка ${it.id} не в стене`); }
   // тайник можно стоять рядом: в радиусе подбора есть свободное место
   for (const c of PLACE_CONTAINERS) {
     const free = Array.from({ length: 16 }, (_, i) => [c.x + Math.cos(i * Math.PI / 8) * 1.2, c.z + Math.sin(i * Math.PI / 8) * 1.2]).some(([x, z]) => !boxes.some(b => (b.y ?? 0) < 1.7 && inside(x, z, b, 0.35)));

@@ -27,7 +27,7 @@ import { ZAVTRA_INTERACT, ZAVTRA_GATE_BOXES } from './legends/zavtra.ts';
 import { PLATEAU_INTERACT } from './legends/plateau.ts';
 import { HALL_DIALOGS, HALL_DWELLERS, HALL_INTERACT } from './legends/halls.ts';
 import { EXPO_DIALOGS, EXPO_DWELLERS, EXPO_KPP_BOXES } from './legends/expo.ts';
-import { PROGRESS_DIALOGS, PROGRESS_DWELLERS } from './legends/progress.ts';
+import { PROGRESS_DIALOGS, PROGRESS_DWELLERS, PROGRESS_FOLK } from './legends/progress.ts';
 import { VAULT_BOXES, VAULT_INTERACT } from './vaults/vaultsData.ts';
 import { FORT, FORT_HUTS, FORT_PROPS, FORT_DWELLERS, FORT_INTERACT, FORT_CONTAINERS, FORT_GUARDS, FORT_GUNNERS, FORT_REGION, PATROL_FOES, FORT_DIALOGS } from './legends/arsenal.ts';
 import { V156_DWELLERS, V156_INTERACT, V156_DIALOGS, V156_MITRICH } from './vaults/v156.ts';
@@ -328,7 +328,7 @@ export const DWELLERS: Dweller[] = [
   // КПП «Серпантин» внизу и верхний пост на плато (въезд только на машине, по пропуску)
   ...EXPO_DWELLERS,
   // люди «Прогресса» вместо окон: кассы, меняла, экскурсовод, лифтёр (legends/progress.ts)
-  ...PROGRESS_DWELLERS,
+  ...PROGRESS_DWELLERS, ...PROGRESS_FOLK,
 ];
 /** Дети и пленники: карманов нет */
 const behind = (d: Dweller, k = d.back ?? 1): [number, number] => [d.x - Math.sin(d.yaw) * k, d.z - Math.cos(d.yaw) * k];

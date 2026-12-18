@@ -278,6 +278,22 @@ export const PARK_BENCHES: [number, number, number][] = [
   ...[-1, 1].flatMap(s => [75, 80, 92, 97].map(z => [s * 12.9, z, s > 0 ? -Math.PI / 2 : Math.PI / 2] as [number, number, number])),
   ...Array.from({ length: 8 }, (_, i) => { const a = (i + 0.5) / 8 * Math.PI * 2; return [P.carousel[0] + Math.cos(a) * CAROUSEL_BENCH_R, P.carousel[1] + Math.sin(a) * CAROUSEL_BENCH_R, -a - Math.PI / 2] as [number, number, number]; }),
 ];
+/** Жители за делом (progress.ts, PROGRESS_FOLK) и вещи при них. Владелец 19.12.2026: «чтобы там чувствовалась жизнь и больше он
+ *  не был пустым» — у каждого человека своё дело и своя вещь под рукой: тачка садовника, штатив фотографа, шахматный столик
+ *  пенсионеров, лоток газет, мольберт, морозильный ларь, тележка дворника; за Аркой — таз прачки, ящик и коврик старьёвщика,
+ *  инструмент механика, бочка водоноса, ящик чистильщика. x, z — местные; ry — куда смотрит лицевая сторона (0 — на +z) */
+export type FolkProp = 'barrow' | 'tripod' | 'chess' | 'stool' | 'news' | 'easel' | 'cooler' | 'trolley' | 'tub' | 'crate' | 'rug' | 'tools' | 'water' | 'shine';
+export const FOLK_PROPS: [FolkProp, number, number, number][] = [
+  ['barrow', -28.4, 86, 0], ['tripod', 7.2, 66.45, -0.35], ['chess', -13, -28.5, 0], ['stool', -13, -29.7, 0], ['stool', -13, -27.3, Math.PI],
+  ['news', 33, 34.6, 0], ['easel', -40, 65.3, 0], ['cooler', 51.3, 66.2, Math.PI], ['trolley', -36.7, 36.4, Math.PI / 2],
+  ['tub', 39, 168.4, 0], ['crate', -3, 167.5, -Math.PI / 2], ['rug', -5.1, 167.5, -Math.PI / 2], ['tools', 74.5, 119.6, 0],
+  ['water', 2, 195.6, 0], ['crate', 40.6, 223, Math.PI / 2], ['stool', -24, 122, Math.PI / 2], ['shine', -23.2, 122, Math.PI / 2],
+];
+/** Коробка вещи: ширина и глубина при ry = 0, высота. Коврик плоский — без коробки */
+export const FOLK_BOX: Record<FolkProp, [number, number, number] | null> = {
+  barrow: [0.7, 1.5, 0.8], tripod: [0.6, 0.6, 1.5], chess: [0.8, 0.8, 0.75], stool: [0.4, 0.4, 0.45], news: [1.4, 0.7, 1.1], easel: [0.8, 0.5, 1.7],
+  cooler: [0.9, 0.6, 0.85], trolley: [0.7, 1.1, 1], tub: [0.9, 0.9, 0.45], crate: [0.6, 0.6, 0.42], rug: null, tools: [0.6, 0.35, 0.35], water: [1.4, 2, 1.3], shine: [0.5, 0.4, 0.35],
+};
 export const YARD_LOUNGE: [number, number, number][] = FUTURE_HOUSES.filter((_, i) => i % 2 === 0).map(([x, z], k) => [x - 4.4, z + P.houses.d / 2 + 2.2, (k % 3 - 1) * 0.3]);
 export const STREET_CANS: [number, number][] = [
   ...FUTURE_HOUSES.map(([x, z]) => [x - 5.4, z + P.houses.d / 2 + 4.7] as [number, number]),
@@ -365,6 +381,7 @@ export const PLATEAU_BOXES: Box[] = (() => {
   for (const [x, z] of YARD_LOUNGE) box(x, z, 0.9, 1.3, 'bench', 0.7);
   for (const [x, z, a] of PARK_BENCHES) { const c = Math.abs(Math.cos(a)); box(x, z, c > 0.92 ? 2.2 : c < 0.39 ? 0.8 : 1.7, c > 0.92 ? 0.8 : c < 0.39 ? 2.2 : 1.7, 'bench', 0.9); }   // скамья 2,1 м: вдоль оси — узкая коробка, наискось — квадрат
   for (const [x, z] of STREET_CANS) box(x, z, 0.6, 0.6, 'barrel', 0.95);
+  for (const [k, x, z, ry] of FOLK_PROPS) { const b = FOLK_BOX[k]; if (!b) continue; const side = Math.abs(Math.sin(ry)) > 0.7; box(x, z, side ? b[1] : b[0], side ? b[0] : b[1], k === 'chess' || k === 'stool' || k === 'crate' ? 'bench' : 'prop', b[2]); }   // вещи жителей
   for (const sh of PROSPECT_SHOPS) box(sh.x, sh.z, sh.w, sh.d, 'pavilion', sh.h);
   for (const [x, z] of CAFE_TABLES) box(x, z, 1.5, 1.5, 'bench', 0.8);   // стол и три табурета вокруг (круг ⌀2 м)
   for (const [x, z] of TOPIARY) box(x, z, 0.4, 0.4, 'pillar', 2);
