@@ -836,6 +836,11 @@ export class MailController {
       this.state.bag.splice(idx, 1);
       if (!this.state.completedPrewar.includes(pw.num)) this.state.completedPrewar.push(pw.num);
       this.room.giveXp(25, `Довоенное письмо №${pw.num}`);
+      if (!this.leg.get('l04_newspaper')) {
+        this.leg.set('l04_newspaper', true);
+        this.room.give(p, { newspaper_2077: 1 }, 'Почтовый ящик 2077');
+        this.room.mission?.say(p.name, 'В ящике под письмами лежит газета «Медногорский вестник» за 24 октября 2077-го. Возьму: это последний день старого мира.');
+      }
       this.room.give(p, { caps: 8 }, 'Нюра «Марка»');
 
       if (pw.hasReply && pw.replyText) {
@@ -1187,6 +1192,7 @@ export class ArkController {
     this.state.bugsThreat = 0;
     this.leg.set('ark_power_saved', true);
     this.room.giveXp(250, 'Холодильники «Ковчега» спасены');
+    for (const pl of this.room.players.values()) if (!(pl.inv.ark_calendar ?? 0)) { this.room.give(pl, { ark_calendar: 1 }, 'Бабка Зоя'); break; }
     // Автоматически выдаём плёнку «Аллея Первоклассников» (Ксюша Ремез), если ещё не найдена
     if (!this.leg.tapes.found.includes(L06_ARK.ksushaTapeId)) {
       this.leg.tapes.found.push(L06_ARK.ksushaTapeId);

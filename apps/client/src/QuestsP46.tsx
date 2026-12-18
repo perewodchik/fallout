@@ -1016,9 +1016,7 @@ function ArkHud({ data }: { data: MsgArk }) {
                   </button>
                 )}
                 {!st.entered && (
-                  <button className="pbtn" style={{ marginTop: 0, fontSize: 12 }} onClick={() => { net.legendsCmd({ do: 'ark_descend' }); sfx('ui'); }}>
-                    СПУСТИТЬСЯ В КОВЧЕГ (315, 130)
-                  </button>
+                  <span style={{ fontSize: 12, opacity: 0.8 }}>{st.discovered ? 'Люк в Ковчег — за южным домом Сухого Ключа' : 'Под колодцем кто-то есть…'}</span>
                 )}
                 {st.entered && !st.zoyaCalm && (
                   <button className="pbtn" style={{ marginTop: 0, fontSize: 12 }} onClick={() => { net.legendsCmd({ do: 'ark_calm_zoya' }); sfx('ui'); }}>

@@ -83,6 +83,13 @@ export interface MednogorskSave {
 
 /** Отзыв вслух, как его записал часовой */
 const L05_WORD: Record<string, string> = { vp_1: 'Солнце', vp_2: 'Утро не ждёт' };
+/** Где взять доказательства для «Витязя» */
+const L05_PROOF_WHERE: Record<string, string> = {
+  newspaper_2077: 'Газета найдётся в почтовых ящиках долины: разнесите довоенные письма Нюры.',
+  ark_calendar: 'Календарь отдаст Бабка Зоя, когда спасёте холодильники Ковчега.',
+  mirra_testimony: 'Сестра Мирра скажет своё слово, когда броня дойдёт до Изделия.',
+};
+
 export class MednogorskController {
   // — L02 «Око» —
   private l02Readings: DFReading[] = [];
@@ -999,6 +1006,10 @@ export class MednogorskController {
     if (this.l05Stage !== 'izdelie') return;
     const def = VITYAZ_PROOFS.find(x => x.id === proofId);
     if (!def || this.l05Proofs.has(proofId)) return;
+    if (![...this.room.players.values()].some(pl => (pl.inv[proofId] ?? 0) > 0)) {
+      this.deny('l05_vityaz', `Нет при себе: «${ITEMS[proofId]?.name ?? def.name}». ${L05_PROOF_WHERE[proofId] ?? ''}`);
+      return;
+    }
     this.l05Proofs.add(proofId);
     this.say('Пост-14 («Витязь»)', `Принято доказательство «${def.name}». ${def.errorLabel} — СНЯТА (${this.l05Proofs.size}/3).`);
     if (this.l05Proofs.size >= 3) {
@@ -1010,6 +1021,7 @@ export class MednogorskController {
 
   private l05Decide(p: Player, outcome: VityazOutcome) {
     if (this.l05Outcome || !['guard_izdelie', 'join_gang', 'sold_order', 'destroyed'].includes(outcome)) return;
+    if (outcome === 'destroyed' ? this.l05Stage !== 'hostile' : this.l05Stage !== 'izdelie') return;   // разбить — только в бою, решать — только у Изделия
     if ((outcome === 'guard_izdelie' || outcome === 'join_gang') && this.l05Proofs.size < 3) {
       this.deny('l05_vityaz', 'Сначала предъявите все 3 доказательства окончания войны!');
       return;
@@ -1224,7 +1236,12 @@ export class MednogorskController {
     // 0. L08: задание об Алтыне начинается, как только отряд вошёл в школу
     if (!this.leg.get('altyn_met')) for (const p of this.room.players.values()) if (p.s.x > SCHOOL.x0 - 3 && p.s.x < SCHOOL.x1 + 3 && p.s.z > SCHOOL.z0 - 3 && p.s.z < SCHOOL.z1 + 3) { this.leg.set('altyn_met', true); break; }
 
-    // 1. L05: неуправляемый патруль «Витязя» по маршруту
+    // 1. L05: броня, открывшая огонь, разбита в бою — исход «уничтожен»
+    if (this.l05Stage === 'hostile' && !this.l05Outcome) {
+      const armor = this.room.enemies.find(e => e.tag === 'l05_vityaz_hostile');
+      if (armor && armor.state === ES.Dead) { this.l05Decide(this.room.players.values().next().value!, 'destroyed'); dirty = true; }
+    }
+    // 1а. L05: неуправляемый патруль «Витязя» по маршруту
     if (this.l05Stage === 'patrol') {
       const nextWp = Math.min(this.l05Waypoint + 1, VITYAZ_ROUTE.length - 1);
       const [tx, tz] = VITYAZ_ROUTE[nextWp];
@@ -1254,6 +1271,10 @@ export class MednogorskController {
           }
         } else if (nextWp >= VITYAZ_ROUTE.length - 1) {
           this.l05Stage = 'izdelie';
+          if (![...this.room.players.values()].some(pl => (pl.inv.mirra_testimony ?? 0) > 0)) {
+            this.grantAll({ mirra_testimony: 1 }, 'Сестра Мирра');
+            this.say('Сестра Мирра', 'Я видела этот город до войны и вижу его сейчас. Скажите броне от меня: войны больше нет, людей здесь никто не держит в осаде.');
+          }
           this.say('Пост-14 («Витязь»)', 'Прибыл в Медногорск-7. Встал перед объектом. Требую доклад: «Город на месте?» (Предъявите 3 доказательства окончания войны!)');
           dirty = true;
         }
