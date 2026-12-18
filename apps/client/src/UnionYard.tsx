@@ -46,7 +46,7 @@ export function Folk({ look, x, z, yaw, anim = 'idle' }: { look: Look; x: number
   const g = useRef<THREE.Group>(null!), ch = useRef<Awaited<ReturnType<typeof createCharacter>> | null>(null), [near, setNear] = useState(false);
   useEffect(() => {
     if (!near) return; let dead = false;
-    void createCharacter({ ...look, bracelet: false, weapon: false, anim }).then(c => { if (dead) return c.dispose(); ch.current = c; g.current.add(c.root); });
+    void createCharacter({ ...look, outfit: 'work' as const, bracelet: false, weapon: false, anim }).then(c => { if (dead) return c.dispose(); ch.current = c; g.current.add(c.root); });
     return () => { dead = true; if (ch.current) { g.current?.remove(ch.current.root); ch.current.dispose(); ch.current = null; } };
   }, [near, look, anim]);
   useFrame((_, dt) => { const n = levelAt(net.me.x) === 4 && Math.hypot(net.me.x - x, net.me.z - z) < 48; if (n !== near) setNear(n); if (n) ch.current?.update(dt); });

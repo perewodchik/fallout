@@ -149,7 +149,7 @@ function Person({ look, x, z, yaw = 0, anim = 'idle', show }: { look: keyof type
   const g = useRef<THREE.Group>(null!), ch = useRef<Awaited<ReturnType<typeof createCharacter>> | null>(null), [near, setNear] = useState(false);
   useEffect(() => {
     if (!near) return; let dead = false;
-    void createCharacter({ ...PEOPLE[look], bracelet: false, weapon: false, anim }).then(c => { if (dead) return c.dispose(); ch.current = c; if (anim === 'death') for (let i = 0; i < 60; i++) c.update(0.05); g.current.add(c.root); });
+    void createCharacter({ ...PEOPLE[look], outfit: 'work' as const, bracelet: false, weapon: false, anim }).then(c => { if (dead) return c.dispose(); ch.current = c; if (anim === 'death') for (let i = 0; i < 60; i++) c.update(0.05); g.current.add(c.root); });
     return () => { dead = true; if (ch.current) { g.current?.remove(ch.current.root); ch.current.dispose(); ch.current = null; } };
   }, [near, look, anim]);
   useFrame((_, dt) => { const n = levelAt(net.me.x) === 4 && Math.hypot(net.me.x - x, net.me.z - z) < 90; if (n !== near) setNear(n); g.current.visible = !show || show(); if (n && anim !== 'death') ch.current?.update(dt); });

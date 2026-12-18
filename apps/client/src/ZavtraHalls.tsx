@@ -239,7 +239,7 @@ function Loto() {
 function Guest({ q }: { q: HallGuest }) {
   const g = useRef<THREE.Group>(null!), ch = useRef<Character | null>(null);
   useEffect(() => {
-    let dead = false; void createCharacter({ ...npcLook({ id: 'guest', name: '', x: q.x, z: q.z, yaw: q.yaw, look: q.look }), bracelet: false, weapon: false, anim: q.anim }).then(c => { if (dead) return c.dispose(); ch.current = c; for (let i = 0; i < 3; i++) c.update(hash(q.x, q.z)); g.current.add(c.root); });
+    let dead = false; void createCharacter({ ...npcLook({ id: 'guest', name: '', x: q.x, z: q.z, yaw: q.yaw, look: q.look }), outfit: 'work' as const, bracelet: false, weapon: false, anim: q.anim }).then(c => { if (dead) return c.dispose(); ch.current = c; for (let i = 0; i < 3; i++) c.update(hash(q.x, q.z)); g.current.add(c.root); });
     return () => { dead = true; ch.current?.dispose(); ch.current = null; };
   }, [q]);
   useFrame((_, dt) => { const on = !q.show || show(); g.current.visible = on; if (on) ch.current?.update(dt); });
