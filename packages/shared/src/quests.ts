@@ -6,6 +6,7 @@ import { UNION_CASES, YURKO_HIDEOUT, R04_STAKES, type UnionTab, type UnionView }
 import { GORA, WHEEL, WHEEL_RZHAVY } from './places.ts';
 import { HALLS } from './legends/halls.ts';
 import { PLATEAU as PL, LIDA_DOOR, TOLK_STALLS, pw } from './legends/plateau.ts';
+import { Z02_STOPS } from './legends/progress.ts';
 
 export interface SideQuest { id: string; title: string; /** шаг: смена шага — всплывашка */ step: string; goal: string; hint: string; at: [number, number][]; done?: boolean;
   /** с чего всё началось; что уже сделано; какие есть пути (подпись, текст) */ story?: string; log?: string[]; ways?: [string, string][] }
@@ -129,6 +130,16 @@ const z05 = ({ flags: f }: QuestCtx): SideQuest | null => {
   if (f.z05_clue && !f.z05_done) r.ways = [['Сыграть с Осей.', 'Поставить его сотню на «Бурана»: Ося закроет долг, будка даст долю.'], ['Сказать Ладыге.', 'Мастер снимет приёмник, забеги станут честными.'], ['Сказать Ирине Баргузиной.', 'Заплатит 400 жетонов, Осю отправят в цех.']];
   return r;
 };
+const z02 = ({ flags: f }: QuestCtx): SideQuest | null => {
+  if (!f.z02_out && !f.z02_done) return null;
+  const n = Z02_STOPS.findIndex((_, i) => f[`z02_at${i + 1}`]), [place, at] = Z02_STOPS[Math.max(0, n)];
+  const r = q('z02', 'Экскурсия для бедных', f.z02_done ? ['done', f.z02_dinner ? 'Экскурсия пройдена до конца. В «Орбите» вас ждёт ужин за счёт Ларисы Павловны' : 'Экскурсия пройдена до конца, путеводитель у вас', ''] :
+    [`stop${n + 1}`, `Догоните Ларису Павловну ${place}`, `Остановка ${n + 1} из ${Z02_STOPS.length}. На каждой можно спросить, как там на самом деле`, pw(at[0], at[1])]);
+  r.story = 'Экскурсовод Лариса Павловна двадцать лет водит экскурсию «Выставка за один день» и ни разу не довела её до конца.';
+  const asked = Z02_STOPS.filter((_, i) => f[`z02_q${i + 1}`]).length;
+  r.log = [asked > 0 && `Вопросов задано: ${asked} из ${Z02_STOPS.length}`, f.z02_done && 'Лариса Павловна подарила путеводитель со своими пометками', f.z02_ate && 'Поужинали в «Орбите» за её счёт'].filter((x): x is string => !!x);
+  return r;
+};
 const z13 = ({ flags: f }: QuestCtx): SideQuest | null => {
   if (!f.m11_947) return null;
   const r = q('z13', 'Голос настоящего Лучинского', f.z13_letters && f.z13_heard ? ['done', 'Письма Галине у вас. Вера ждёт их', ''] :
@@ -140,7 +151,7 @@ const z13 = ({ flags: f }: QuestCtx): SideQuest | null => {
 };
 
 const QUESTS: ((c: QuestCtx) => SideQuest | null)[] = [
-  altyn, borrowed, z05, z10, z13,
+  altyn, borrowed, z02, z05, z10, z13,
   ({ flags: f }) => !(f.order_seen || f.order_pass || f.order_trial || f.order_in) ? null : q('order', 'Стальной Купол',
     f.order_suit ? ['done', 'Вы — послушники Ордена, и «Молот» вам впору', ''] :
     f.order_in ? ['suit', 'Ангар открыт. Наденьте силовую броню «Молот»', 'Подойдите к спине костюма и нажмите «действие». Выйти из брони — J', [FORT_STANDS[0][0], FORT_STANDS[0][1] - 2]] :

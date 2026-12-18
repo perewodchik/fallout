@@ -339,6 +339,8 @@ export const WHEEL_PIT: [number, number] = [7, 3.2];
 export const PARK_SIGN: [number, number] = [19.5, 68.6];
 /** Вывеска «ТОЛКУЧКА» над входом с улицы: щит 8 × 1,7 м на двух стойках */
 export const TOLK_SIGN: [number, number] = [P.tolkuchka.x, P.tolkuchka.z - 16.5];
+/** Вывеска «КВАРТАЛ БУДУЩЕГО» над началом ограды первого ряда, на двух стойках (висела в воздухе) */
+export const KVARTAL_SIGN: [number, number] = [P.houses.x0 - 4, 0.6];
 export const SERP_GATE_Z = P.road.z + 3;
 /** Столкновения сектора (мировые координаты). Проёмы: Арка (турникеты пропускают по билету — сценой), ворота павильонов — нет (пока фасады) */
 export const PLATEAU_BOXES: Box[] = (() => {
@@ -354,6 +356,7 @@ export const PLATEAU_BOXES: Box[] = (() => {
   for (const s of [-1, 1]) box(s * STELE_X, STELE_Z, 0.9, 3, 'pillar', 8);   // стелы-плакаты у входа на аллею
   for (const s of [-1, 1]) box(PARK_SIGN[0] + s * 2.6, PARK_SIGN[1] + 0.2, 0.3, 0.3, 'pillar', 4.9);   // стойки вывески «ПАРК ЧУДЕС»
   for (const s of [-1, 1]) box(TOLK_SIGN[0] + s * 3.6, TOLK_SIGN[1] + 0.2, 0.3, 0.3, 'pillar', 5.1);   // стойки вывески «ТОЛКУЧКА»
+  for (const s of [-1, 1]) box(KVARTAL_SIGN[0] + s * 3.6, KVARTAL_SIGN[1] - 0.15, 0.3, 0.3, 'pillar', 5.1);   // стойки вывески «КВАРТАЛ БУДУЩЕГО»
   const sw = (P.arch.x0 - E.x0); box(E.x0 + sw / 2, Wl.z1, sw, t, 'wall', Wl.h); box(E.x1 - sw / 2, Wl.z1, sw, t, 'wall', Wl.h);
   // устои Арки и линия турникетов (через неё — только сценой, с билетом)
   for (const s of [-1, 1]) box(s * 20, Wl.z1, 8, 8, 'pillar', 30);

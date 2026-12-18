@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WorldRoom } from './WorldRoom.ts';
-import { DEFAULT_LOOK, DEFAULT_PROFILE, DIALOGS, EXPO_DIALOGS, INTERACT, PROGRESS_DIALOGS, PROGRESS_FOLK, S, SERVER_HZ, hallAt, optionOpen, sideQuests } from '@db/shared';
+import { DEFAULT_LOOK, DEFAULT_PROFILE, DIALOGS, EXPO_DIALOGS, INTERACT, PROGRESS_DIALOGS, PROGRESS_FOLK, S, SERVER_HZ, hallAt, optionOpen, sideQuests, CROWD_LOOPS, Z02_STOPS } from '@db/shared';
 
 function room() {
   WorldRoom.saveDir = null; WorldRoom.noEnemies = true; WorldRoom.arena = false; WorldRoom.startStage = S.hub;
@@ -111,4 +111,37 @@ test('Z05: Ладыга снимает приёмник; Ирина Баргуз
   // осмотр «Бурана» у стойки (Ремонт 30) — тоже улика
   const c = room(); c.a.profile = { ...c.a.profile, skills: { ...c.a.profile.skills, 'Ремонт': 60 } };
   c.r.legends.zavtra.on(c.a, { act: 'race_inspect', racerId: 'buran' }); assert.ok(c.m.flags.z05_clue, 'осмотр нашёл приёмник');
+});
+
+test('Z02 «Экскурсия для бедных»: Лариса уходит из будки, пять остановок по кругу Шпиля, за вопросы — ужин в «Орбите» один раз', () => {
+  const o = room(), a = o.a;
+  o.m.startUse(a, 'talk_zp_guide1'); assert.equal(o.m.dlg, null, 'до экскурсии на остановке никого');
+  assert.equal(quest(o, 'z02'), undefined);
+  talk(o, 'zp_guide', ['полную экскурсию', 'Пойдём']); assert.ok(o.m.flags.z02_out && o.m.flags.z02_at1);
+  const g1 = INTERACT.find(i => i.id === 'talk_zp_guide1')!; assert.equal(quest(o, 'z02')?.step, 'stop1'); assert.deepEqual(quest(o, 'z02')?.at[0], [g1.x, g1.z], 'метка — там, где она ждёт');
+  o.m.startUse(a, 'talk_zp_guide'); assert.equal(o.m.dlg, null, 'в будке её нет, она ведёт экскурсию');
+  const asks = ['монеты нельзя', '«Комета»', 'образцовые', 'сколько уже', 'ни разу'];
+  for (let n = 1; n <= 5; n++) {
+    talk(o, `zp_guide${n}`, n === 2 ? [n < 5 ? 'Идёмте дальше' : 'Спасибо'] : [asks[n - 1], n < 5 ? 'Идёмте дальше' : 'Спасибо']);
+    if (n < 5) { assert.ok(o.m.flags[`z02_at${n + 1}`] && !o.m.flags[`z02_at${n}`], `остановка ${n + 1}`); assert.equal(quest(o, 'z02')?.step, `stop${n + 1}`); }
+  }
+  assert.ok(o.m.flags.z02_done && o.m.flags.z02_dinner, 'четыре вопроса — ужин'); assert.ok(!o.m.flags.z02_out, 'Лариса вернулась в будку');
+  assert.ok(!Z02_STOPS.some((_, i) => o.m.flags[`z02_at${i + 1}`])); assert.equal(a.inv.zavtra_guidebook, 1); assert.ok(quest(o, 'z02')?.done);
+  assert.ok(!DIALOGS.zp_guide.start.options!.some(q => q.text.includes('полную') && optionOpen(q, k => !!o.m.flags[k])), 'второй раз не зовёт');
+  // «Орбита»: первый ужин за её счёт и лечит, дальше — сорок жетонов, без жетонов — отказ
+  a.inv.zavtra_chip = 40; a.hp = 10; use(o, 'zh_drink_orbita', 1); assert.equal(hallAt(a.s.x)?.id, 'orbita');
+  assert.equal(a.hp, a.maxHp); assert.equal(a.inv.zavtra_chip, 40, 'бесплатно'); assert.ok(o.m.flags.z02_ate);
+  a.hp = 10; use(o, 'zh_drink_orbita', 1); assert.ok(!a.inv.zavtra_chip, 'второй ужин за жетоны'); assert.ok(a.hp > 10);
+  a.hp = 10; use(o, 'zh_drink_orbita', 1); assert.equal(a.hp, 10, 'без жетонов не кормят');
+});
+
+test('Z02: бросили на полпути — Лариса в будке, можно начать сначала; без вопросов ужина нет; остановки не на пути толпы', () => {
+  const o = room();
+  talk(o, 'zp_guide', ['полную экскурсию', 'Пойдём']); talk(o, 'zp_guide1', ['Идёмте дальше']); talk(o, 'zp_guide2', ['другой раз']);
+  assert.ok(!o.m.flags.z02_out && !o.m.flags.z02_at2 && !o.m.flags.z02_at3); assert.equal(quest(o, 'z02'), undefined);
+  talk(o, 'zp_guide', ['полную экскурсию', 'Пойдём']); assert.ok(o.m.flags.z02_at1, 'сначала, с фонтана');
+  for (let n = 1; n <= 5; n++) talk(o, `zp_guide${n}`, [n < 5 ? 'Идёмте дальше' : 'Спасибо']);
+  assert.ok(o.m.flags.z02_done && !o.m.flags.z02_dinner);
+  const seg = (p: number[], a: number[], b: number[]) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dz); };
+  for (const [place, at] of Z02_STOPS) for (const L of CROWD_LOOPS) L.pts.forEach((p, i) => assert.ok(seg(at, p, L.pts[(i + 1) % L.pts.length]) > 2, `Лариса ${place} стоит на пути толпы`));
 });

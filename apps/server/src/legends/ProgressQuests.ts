@@ -1,13 +1,14 @@
 // Задания города «Прогресс» в мире (решение Р4, docs/locations/progress-v2.md):
 // Z10 «Подземный цех» — Лида Воронец, клиника, цех под ней; три развязки: Правило 12, выкуп, рубильник.
 // Z05 «Электроипподром» — Ося Каплун и его пульт: подставной забег, Ладыга или Баргузины.
+// Z02 «Экскурсия для бедных» — Лариса Павловна ведёт по пяти остановкам; кто спрашивал, тому ужин в «Орбите» (Halls.ts).
 // Z13 «Голос настоящего Лучинского» — после M11: лестница из машинного зала, квартира 58, диктофон, письма Галине (зацепка к главному сюжету).
 // Люди, разговоры, вещи — packages/shared/src/legends/progress.ts и halls.ts; журнал — packages/shared/src/quests.ts
-import { CHIP_ITEM_ID, HALLS, Z13_RECORDER, hallAt, type Interactable } from '@db/shared';
+import { CHIP_ITEM_ID, HALLS, Z02_STOPS, Z13_RECORDER, hallAt, pw, type Interactable } from '@db/shared';
 import type { WorldRoom, Player } from '../WorldRoom.ts';
 import type { Mission } from '../Mission.ts';
 
-const GLUHAR = 'Старшина цеха Глухарёв', VERA = 'Вера, по рации';
+const GLUHAR = 'Старшина цеха Глухарёв', VERA = 'Вера, по рации', LARISA = 'Экскурсовод Лариса Павловна';
 
 export class ProgressQuests {
   constructor(private m: Mission, private room: WorldRoom) {}
@@ -15,6 +16,7 @@ export class ProgressQuests {
   private queue: [number, string, string, [number, number, number] | undefined][] = [];
 
   private flag(id: string) { if (this.m.flags[id]) return false; this.m.flags[id] = true; this.m.sync(); return true; }
+  private unflag(id: string) { if (!this.m.flags[id]) return; this.m.flags[id] = false; this.m.sync(); }
   private later(dt: number, who: string, text: string, near?: [number, number, number]) { this.queue.push([this.m.t + dt, who, text, near]); }
   private hallNear(id: 'apt58' | 'tseh'): [number, number, number] { const H = HALLS[id]; return [H.cx, (H.z0 + H.z1) / 2, 30]; }
 
@@ -80,12 +82,34 @@ export class ProgressQuests {
         if (!this.flag('z10_paid')) return true;
         if (sp) this.room.give(sp, { caps: 40, stim: 1 }, 'Лида Воронец');
         this.room.giveXp(40, 'Костя дома'); this.room.saveAll(); return true;
+      // Z02 «Экскурсия для бедных»: Лариса уходит из будки и ждёт на остановке N
+      case 'z02_go': if (!this.m.flags.z02_done) { this.flag('z02_out'); this.tourAt(1); } return true;
+      case 'z02_stop': this.tourAt(0); this.unflag('z02_out'); return true;
+      case 'z02_end': return this.tourEnd();
       // Z05 «Электроипподром»: Ося со своим пультом. Сам забег и доля Оси — legends/Zavtra.ts (osyaPayday)
       case 'z05_deal': if (this.flag('z05_deal') && sp) this.room.give(sp, { [CHIP_ITEM_ID]: 100 }, 'Ося Каплун'); return true;
       case 'z05_law': return this.z05('z05_law', 'law', 100, 'Приёмник снят', sp, 0);
       case 'z05_nina': return this.z05('z05_nina', 'nina', 60, 'Ося сдан Баргузиным', sp, 400);
     }
+    const n = /^z02_next(\d)$/.exec(end); if (n) { this.tourAt(+n[1] + 1); return true; }
     return false;
+  }
+
+  /** Z02: Лариса на остановке n (0 — нигде, вернулась в будку) */
+  private tourAt(n: number) {
+    for (let i = 1; i <= Z02_STOPS.length; i++) if (i !== n) this.unflag(`z02_at${i}`);
+    if (n) this.flag(`z02_at${n}`);
+  }
+  /** Z02: дошли до Шпиля. Путеводитель всем, опыт за каждый вопрос; три вопроса и больше — ужин в «Орбите» за её счёт */
+  private tourEnd() {
+    if (this.m.flags.z02_done) return true;
+    const asked = Z02_STOPS.filter((_, i) => this.m.flags[`z02_q${i + 1}`]).length, [x, z] = Z02_STOPS[Z02_STOPS.length - 1][1], near: [number, number, number] = [...pw(x, z), 25];
+    this.tourAt(0); this.unflag('z02_out'); this.flag('z02_done');
+    for (const q of this.room.players.values()) if (!q.inv.zavtra_guidebook) this.room.give(q, { zavtra_guidebook: 1 }, 'Лариса Павловна');
+    this.room.giveXp(100 + 20 * asked, 'Экскурсия для бедных');
+    if (asked >= 3) { this.flag('z02_dinner'); this.later(2, LARISA, 'Вы спрашивали больше, чем вся Дирекция за двадцать лет. Скажу Эдуарду в «Орбите», чтобы ужин «Лунная дорожка» для вас был за мой счёт.', near); }
+    else this.later(2, LARISA, 'Приходите ещё. В следующий раз спрашивайте: я знаю много такого, чего нет в путеводителе.', near);
+    this.room.saveAll(); return true;
   }
 
   /** Z05: дело закрыто без подставного забега. Ладыга снимает приёмник; Ирина Баргузина платит, а Ося уходит в цех */

@@ -15,7 +15,7 @@ import { ExpoTop } from './ExpoGate';
 import { SlumStreet, makeMesas, wastelandLook } from './SlumStreet';
 import {
   PLATEAU, PLATEAU_X0, PLATEAU_BOXES, LIDA_DOOR, HOUSE7, PARTERRES, PARTERRE_VASES, HOUSE_KIND, HOUSE_FENCE, YARD_LOUNGE, STREET_CANS, PARK_BENCHES, PROSPECT_SHOPS, CAFE_TABLES, TOPIARY, SLUM_SHACKS, PROSPECT_LAMPS, PROSPECT_BEDS, PROSPECT_BENCHES, ALLEY_LAMPS, ALLEY_PLANTS, SLUM_LAMPS, FIRE_BARRELS, CARAVANS, TOLK_STALLS, RAIL_PILLARS, FUTURE_HOUSES, CROWD_LOOPS, ZAVTRA,
-  ARCH_KASSY, ARCH_BOOTHS, ROBOT_POSTS, WHEEL_PIT, PARK_SIGN, TOLK_SIGN, ALLEY_LAMP_X, ALLEY_PLANT_X, STELE_X, STELE_Z, SLUM_LAMP_Z, FIRE_Z, SERP_GATE_Z, GARLAND_R, CAROUSEL_BENCH_R, design,
+  ARCH_KASSY, ARCH_BOOTHS, ROBOT_POSTS, WHEEL_PIT, PARK_SIGN, TOLK_SIGN, KVARTAL_SIGN, ALLEY_LAMP_X, ALLEY_PLANT_X, STELE_X, STELE_Z, SLUM_LAMP_Z, FIRE_Z, SERP_GATE_Z, GARLAND_R, CAROUSEL_BENCH_R, design,
   inPlateau, isBetween, wallPylons, type Look,
 } from '@db/shared';
 import { net } from './net';
@@ -148,6 +148,7 @@ function makeProspect(k: Kit) {
   // плакаты «Прогресса»: стелы на перекрёстке аллеи
   for (const s of [-1, 1]) k.cyl('steel', W(PARK_SIGN[0] + s * 2.6), 2.45, PARK_SIGN[1] + 0.2, 0.09, 4.9, 0.11, 8);   // стойки вывески «ПАРК ЧУДЕС»
   for (const s of [-1, 1]) k.cyl('rust', W(TOLK_SIGN[0] + s * 3.6), 2.55, TOLK_SIGN[1] + 0.2, 0.1, 5.1, 0.12, 8);   // стойки вывески «ТОЛКУЧКА»: трубы
+  for (const s of [-1, 1]) k.cyl('steel', W(KVARTAL_SIGN[0] + s * 3.6), 2.55, KVARTAL_SIGN[1] - 0.15, 0.09, 5.1, 0.11, 8);   // стойки вывески «КВАРТАЛ БУДУЩЕГО»
   for (const s of [-1, 1]) { k.box('dark', W(s * STELE_X), 4, STELE_Z, 0.8, 8, 3); k.box(s < 0 ? 'cyan' : 'pinkN', W(s * STELE_X), 4, STELE_Z, 0.85, 7.4, 0.12); }
 }
 
@@ -555,7 +556,7 @@ function Signs() {
       <Sign text="АВТОМАТЫ" sub="вход с Проспекта · жетоны в Сберкассе" pos={[W(Au.x + Au.w / 2 + 0.15 * Au.s), 5.1 * Au.s, Au.z]} rot={Math.PI / 2} w={9 * Au.s} color={PAL.vaultYellow} bg={PAL.rustDark} />
       <Sign text="ПАРК ЧУДЕС" sub="КАРУСЕЛЬ · ЭЛЕКТРОДРОМ · ТИР" pos={[W(PARK_SIGN[0]), 4.2, PARK_SIGN[1]]} rot={Math.PI} w={6} color="#38e8ff" bg="#0d1520" />
       {PROSPECT_SHOPS.map(sh => <Sign key={sh.name} text={sh.name} sub={sh.sub} pos={[W(sh.x), 4.95, sh.z + sh.d / 2 + 0.12]} w={sh.w - 3} color={sh.color === 'pink' ? PAL.neonRed : PAL.neonTeal} bg={PAL.rustDark} />)}
-      <Sign text="КВАРТАЛ БУДУЩЕГО" sub="образцовые дома для образцовых семей" pos={[W(P.houses.x0 - 4), 4, 0.5]} w={8} />
+      <Sign text="КВАРТАЛ БУДУЩЕГО" sub="образцовые дома для образцовых семей" pos={[W(KVARTAL_SIGN[0]), 4.2, KVARTAL_SIGN[1]]} w={8} />
       <Sign text="ЗДОРОВЬЕ" sub="павильон медицины" pos={[W(P.health.x), P.health.h + 1.4, P.health.z + P.health.d / 2 + 0.4]} w={12} color="#9dff8a" bg="#10200c" />
       <Sign text="СТАНЦИЯ «ВЫСТАВКА»" sub="монорельс «Стрела»" pos={[W(P.station.x), P.station.h - 2.6, P.station.z - P.station.d / 2 - 0.3]} rot={Math.PI} w={12} color="#38e8ff" bg="#0d1520" />
       <Sign text="СТО ГРАММ" sub="бар · слухи · сто грамм и огурец" pos={[W(P.bar.x), P.bar.h + 0.8, P.bar.z - P.bar.d / 2 - 0.6]} rot={Math.PI} w={7} color="#ffb347" bg="#1a0f06" />

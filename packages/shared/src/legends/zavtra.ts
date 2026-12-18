@@ -880,7 +880,7 @@ export const ZAVTRA_ITEMS: Record<string, ItemDef> = {
   exhibition_charter:  { id: 'exhibition_charter',  name: 'Устав Выставки 2077 (Правило 12)', cat: 'key', w: 0.2, price: 0, desc: '«Труд посетителей на Выставке не используется». Заставляет Старшину закрыть Цех.' },
   mech_bird:           { id: 'mech_bird',           name: 'Механическая птица Лучинского', cat: 'key', w: 0.4, price: 900,  desc: 'Заводная птица из квартиры 58 — поёт гимн «Утро».' },
   champagne_2077:      { id: 'champagne_2077',      name: 'Шампанское «Открытие 2077»', cat: 'aid',   w: 1.0, price: 500,  desc: 'Последняя бутылка Феликса с утра 23 октября 2077.', heal: 40, healTime: 4 },
-  zavtra_guidebook:    { id: 'zavtra_guidebook',    name: 'Путеводитель «Выставка «Прогресс-2077»»', cat: 'key', w: 0.1, price: 0, desc: 'Подарок Гида-7 с картой тайников Квартала Будущего.' },
+  zavtra_guidebook:    { id: 'zavtra_guidebook',    name: 'Путеводитель «Выставка «Прогресс-2077»»', cat: 'key', w: 0.1, price: 0, desc: 'Подарок экскурсовода Ларисы Павловны: маршрут «Выставка за один день», на полях её пометки карандашом, где что на самом деле.' },
   stone_face_tonic:    { id: 'stone_face_tonic',    name: 'Тоник «Каменное лицо»',     cat: 'aid',    w: 0.2, price: 180,  desc: 'На вечер прячет повадки игрока за столом «Секача».' },
 };
 

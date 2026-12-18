@@ -8,6 +8,7 @@ const DRINKS: Record<string, { item: 'caps' | 'zavtra_chip'; cost: number; hp: n
   zh_drink_cosmos: { item: 'zavtra_chip', cost: 5, hp: 20, who: 'Официант «Космонавт»', text: 'Коктейль «Мягкая посадка». Пейте через трубочку, скафандр не испачкайте.' },
   zh_drink_aurora: { item: 'zavtra_chip', cost: 5, hp: 20, who: 'Буфетчица', text: 'Сироп с газом, довоенный рецепт. Газ, правда, тоже довоенный.' },
   zh_drink_bar: { item: 'caps', cost: 10, hp: 25, who: 'Барменша Зоя Бетон', text: 'Пей до дна, дна не видно. Следующий.' },
+  zh_drink_orbita: { item: 'zavtra_chip', cost: 40, hp: 70, who: 'Метрдотель Эдуард', text: 'Ужин «Лунная дорожка»: бульон, котлета, мороженое. Котлета из настоящей курицы, курицу не спрашивайте.' },
 };
 
 export class Halls {
@@ -39,7 +40,11 @@ export class Halls {
   /** Нажали E у точки zh_*. true — обработано здесь */
   use(p: Player, it: Interactable): boolean {
     if (it.id === 'zh_up_sun' && !this.room.mission?.flags.m11_key) { this.deny(it, 'Кнопка 45-го этажа закрыта на ключ'); return true; }
-    const d = DRINKS[it.id], r = this.room;
+    const d = DRINKS[it.id], r = this.room, m = r.mission;
+    if (it.id === 'zh_drink_orbita' && m?.flags.z02_dinner && !m.flags.z02_ate) {   // Z02: ужин за счёт Ларисы Павловны, один раз на весь отряд в зале
+      m.flags.z02_ate = true; m.sync();
+      for (const q of r.players.values()) if (hallAt(q.s.x)?.id === 'orbita') q.hp = q.maxHp; this.say('orbita', 'Метрдотель Эдуард', 'Лариса Павловна предупредила. Столик у окна, ужин за её счёт. Она тут ни разу не ужинала, между прочим.'); return true;
+    }
     if (d) {
       if ((p.inv[d.item] ?? 0) < d.cost) { this.deny(it, d.item === 'caps' ? `Нужно ${d.cost} крышек` : `Нужно ${d.cost} жетонов: их меняют в кассе`); return true; }
       p.inv[d.item] -= d.cost; if (p.inv[d.item] <= 0) delete p.inv[d.item];
