@@ -149,9 +149,9 @@ function build() {
     };
 
     // у стен: по периметру коробки, в 0.1–0.6 м от неё
-    let left = Math.min(240, Math.round(place.r * 4.5));
+    let left = Math.min(700, Math.round(place.r * 14));
     const per = walls.map(b => 2 * (b.w + b.d)), total = per.reduce((a, b) => a + b, 0) || 1;
-    const wallN = Math.round(left * 0.75);
+    const wallN = Math.round(left * 0.7);
     for (let i = 0; i < wallN; i++) {
       let u = r() * total, j = 0; while (j < walls.length - 1 && u > per[j]) u -= per[j++];
       const b = walls[j]; if (!b) break;
@@ -183,7 +183,7 @@ function build() {
 }
 
 /** Дальше этого от центра квадрата мусор не рисуем: банка за сотню метров — меньше пикселя, а вызов отрисовки стоит как у дома */
-const SEE = 100;
+const SEE = 130;
 export function Litter() {
   const parts = useMemo(build, []);
   const refs = useRef<(THREE.Mesh | null)[]>([]), tick = useRef(0);

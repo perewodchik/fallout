@@ -22,7 +22,7 @@ const TECH: Style = { h: 4.2, low: 'green', up: 'tech', rib: 2.4, dado: 1, door:
 const styleAt = (x: number, z: number): Style => z > 13 ? TECH : CLEAN;
 
 type Rect = [number, number, number, number, Mat];
-const FLOOR: Record<string, Mat> = { gen: 'floorTech', med: 'checker', lab: 'tile', heart: 'floorTech', mess: 'checker', store: 'concrete' };
+const FLOOR: Record<string, Mat> = { gen: 'floorTech', med: 'kafel', lab: 'kafel', heart: 'floorTech', mess: 'checker', store: 'concrete' };
 const RECTS: Rect[] = [
   [2802, 2810, -4, 4, 'concrete'], [2810, 2826, -8, 8, 'checker'], [2826, 2866, -13, 13, 'tile'], [2866, 2880, -7, 7, 'floorTech'], [2880, 2887, -4, 4, 'black'],
   [2826, 2866, 13, 17, 'tile'], [2826, 2866, -17, -13, 'tile'], ...ROOMS163.map((r): Rect => [r.x0, r.x1, r.z0, r.z1, FLOOR[r.id] ?? 'wood']),

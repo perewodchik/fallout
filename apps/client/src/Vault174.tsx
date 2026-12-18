@@ -17,7 +17,7 @@ const noRay = () => {}, H = Math.PI / 2, FONT = 'Oswald, Bahnschrift, Arial Narr
 const hash = (a: number, b: number) => { const s = Math.sin(a * 91.7 + b * 47.3) * 43758.5; return s - Math.floor(s); };
 const CLEAN: Style = { h: 4, low: 'green', up: 'cream', rib: 4, dado: 1.3, door: 2.7 }, TECH: Style = { h: 4, low: 'tech', up: 'tech', rib: 2.6, dado: 1, door: 2.9 }, DECK: Style = { h: 3, low: 'concrete', up: 'concrete', rib: 4, dado: 0.8, door: 2.4 };
 const styleAt = (x: number): Style => x > 3606.3 ? DECK : x > 3580.3 ? TECH : CLEAN;
-const FLOOR: Record<string, Mat> = { lock: 'floorTech', hall: 'tile', corr: 'checker', office: 'wood', med: 'checker', arch: 'wood', guest: 'tile', mess: 'checker', school: 'wood', green: 'soil', water: 'floorTech', gen: 'grate', nz: 'concrete', deck: 'concrete' };
+const FLOOR: Record<string, Mat> = { lock: 'floorTech', hall: 'tile', corr: 'checker', office: 'lino', med: 'kafel', arch: 'wood', guest: 'lino', mess: 'checker', school: 'wood', green: 'soil', water: 'floorTech', gen: 'grate', nz: 'concrete', deck: 'concrete' };
 /** Высота стены — по самому высокому помещению, которого она касается */
 const overH = (w: Box) => { const X = w.w >= w.d, n = Math.max(1, Math.round((X ? w.w : w.d) / 2)); let h = 0; for (let i = 0; i <= n; i++) { const a = (i / n - 0.5) * ((X ? w.w : w.d) - 0.8); for (const s of [-0.7, 0.7]) h = Math.max(h, ceil174(w.x + (X ? a : s), w.z + (X ? s : a))); } return h; };
 
