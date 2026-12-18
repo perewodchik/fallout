@@ -284,7 +284,7 @@ export const PARK_BENCHES: [number, number, number][] = [
  *  инструмент механика, бочка водоноса, ящик чистильщика. x, z — местные; ry — куда смотрит лицевая сторона (0 — на +z) */
 export type FolkProp = 'barrow' | 'tripod' | 'chess' | 'stool' | 'news' | 'easel' | 'cooler' | 'trolley' | 'tub' | 'crate' | 'rug' | 'tools' | 'water' | 'shine';
 export const FOLK_PROPS: [FolkProp, number, number, number][] = [
-  ['barrow', -28.4, 86, 0], ['tripod', 7.2, 66.45, -0.35], ['chess', -13, -28.5, 0], ['stool', -13, -29.7, 0], ['stool', -13, -27.3, Math.PI],
+  ['barrow', -28.4, 86, 0], ['tripod', 7.2, 66.45, -0.35], ['chess', -16.5, -28.5, 0], ['stool', -16.5, -29.7, 0], ['stool', -16.5, -27.3, Math.PI],
   ['news', 33, 34.6, 0], ['easel', -40, 65.3, 0], ['cooler', 51.3, 66.2, Math.PI], ['trolley', -36.7, 36.4, Math.PI / 2],
   ['tub', 39, 168.4, 0], ['crate', -3, 167.5, -Math.PI / 2], ['rug', -5.1, 167.5, -Math.PI / 2], ['tools', 74.5, 119.6, 0],
   ['water', 2, 195.6, 0], ['crate', 40.6, 223, Math.PI / 2], ['stool', -24, 122, Math.PI / 2], ['shine', -23.2, 122, Math.PI / 2],

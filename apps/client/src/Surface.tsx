@@ -9,7 +9,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { LodInstances, lodChain, toFloat } from './geoDetail';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
-import { inPost, STATION, ROAD_SIGNS, V189, terrainAt, isWildBox, inZone, RAMPS, PARKING, WORLD, SURF, ROAD, HOUSES, HOUSE_HALF, halfX, halfZ, RIVER, DECK, BARGES, SALOON, NPCS, SKIN_TONES, PATHS, PLACES, CH1_LAST, RAD_SPOTS, SIREN_MASTS, MAILBOXES, TRAFFIC_POS, STOPPED_CLOCK_SPOTS, SERVER_HZ, trafficState, levelAt, dwellerPosAt, pathStep, V156, type Box, type Look, type Npc, faceFor, SURFACE_PROPS } from '@db/shared';
+import { inPost, STATION, ROAD_SIGNS, V189, terrainAt, isWildBox, inZone, RAMPS, PARKING, WORLD, SURF, ROAD, HOUSES, HOUSE_HALF, halfX, halfZ, RIVER, DECK, BARGES, SALOON, NPCS, SKIN_TONES, PATHS, PLACES, CH1_LAST, RAD_SPOTS, SIREN_MASTS, MAILBOXES, TRAFFIC_POS, STOPPED_CLOCK_SPOTS, SERVER_HZ, trafficState, levelAt, inPlateau, dwellerPosAt, pathStep, V156, type Box, type Look, type Npc, faceFor, SURFACE_PROPS } from '@db/shared';
 import { net, flagOn } from './net';
 import { meterBox, pbr } from './pbr';
 import { BaseView, Station } from './baseView';
@@ -350,14 +350,17 @@ function Billboard() {
 // ——— NPC главы 2 и событие пустоши ———
 export const npcLook = (n: Npc): Look => ({ sex: n.look?.sex ?? 'm', skin: SKIN_TONES[n.look?.skin ?? 1], hair: n.look?.hair ?? '', hairColor: n.look?.hairColor ?? '#2a2a2a', beard: !!n.look?.beard,
   suit: n.look?.suit ?? '#5a4a32', trim: n.look?.trim ?? '#8a6a3a', num: '', height: n.look?.height ?? 1, build: n.look?.build ?? 0.5, dirt: n.look?.dirt ?? 0.4, mood: n.look?.mood, ...faceFor(n.id, n.look?.sex), ...(n.look?.face && { face: n.look.face }), ...(n.look?.mark && { mark: n.look.mark }) });
-function SurfaceNpcs() {
+/** Жители поверхности. Плато («Прогресс») рисует своих сам (PlateauNpcs внутри Plateau): Surface на плато скрыт целиком (OffPlateau),
+ *  и жители города из него не были видны — ни кассиры, ни люди за делом (найдено по кадрам стенда 18.12.2026) */
+function useSurfaceNpcs(plateau: boolean) {
   const [, force] = useState(0), v = useRef(0);
   useFrame(() => { if (net.questVersion !== v.current) { v.current = net.questVersion; force(n => n + 1); } });
   const st = net.quest.stage;
-  if (st <= CH1_LAST) return null;
-  const f = net.quest.flags;
-  return <>{NPCS.filter(n => n.look && levelAt(n.x) < 6 && n.stages?.includes(st) && (!n.show || flagOn(n.show)) && (!n.gone || !flagOn(n.gone))).map(n => <SNpc key={n.id} n={n} />)}</>;
+  if (st <= CH1_LAST) return [];
+  return NPCS.filter(n => n.look && levelAt(n.x) < 6 && inPlateau(n.x) === plateau && n.stages?.includes(st) && (!n.show || flagOn(n.show)) && (!n.gone || !flagOn(n.gone)));
 }
+function SurfaceNpcs() { return <>{useSurfaceNpcs(false).map(n => <SNpc key={n.id} n={n} />)}</>; }
+export function PlateauNpcs() { return <>{useSurfaceNpcs(true).map(n => <SNpc key={n.id} n={n} />)}</>; }
 const POWER_EXTRA = { bracelet: false, weapon: 'rifle', power: 'molot' as const }, NPC_EXTRA = { bracelet: false, weapon: false }, GUARD_EXTRA = { bracelet: false, weapon: true };
 /** Житель: идёт к точке своего распорядка (dwellerPosAt). В Убежище 156 — через дверные проёмы (pathStep), а на другой ярус — сразу (лестницы — переходы) */
 /** Таз сидящего над подушкой, м */

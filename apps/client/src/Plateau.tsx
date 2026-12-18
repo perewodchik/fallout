@@ -19,7 +19,7 @@ import {
   inPlateau, isBetween, wallPylons, type Look,
 } from '@db/shared';
 import { net } from './net';
-import { Inst, Sign, type P as InstP } from './Surface';
+import { Inst, Sign, PlateauNpcs, type P as InstP } from './Surface';
 import { useCharacter } from './char/useCharacter';
 
 const X0 = PLATEAU_X0, P = PLATEAU, Pr = P.prospect;
@@ -715,7 +715,7 @@ export function Plateau() {
   return (
     <group ref={g} name="plateau">
       <Built make={ground} /><Built make={green} /><Built make={dense} /><Built make={wall} /><Built make={pros} /><Built make={pav} /><Built make={slum} />
-      <Movers /><Signs /><Colliders /><Crowd /><Robots /><Props /><Lights /><PlateauLife /><SlumStreet /><ExpoTop />
+      <Movers /><Signs /><Colliders /><Crowd /><Robots /><Props /><Lights /><PlateauLife /><SlumStreet /><ExpoTop /><PlateauNpcs />
       {Array.from({ length: SLOTS }, (_, i) => <Passer key={i} slot={i} />)}
     </group>
   );
