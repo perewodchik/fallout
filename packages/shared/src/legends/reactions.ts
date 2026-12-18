@@ -32,13 +32,9 @@ export const NPC_REACTIONS: NpcReaction[] = [
     line: 'Если в Изделии завёлся ток, Ёлка теперь без дела не сидит. Передай ей — у меня есть обмотка на обмен.' },
   { npc: 'gaika', flag: 'izdelie_bomb', value: 'blown', priority: 10,
     line: 'Стеклянная воронка вместо посёлка… Инструмент Ёлки жалко. И людей.' },
-  { npc: 'gaika', flag: 'strela_running', value: true, priority: 9,
-    line: 'Монорельс пошёл?! Я думал, рельсы давно в землю ушли. Вот это железка!' },
 
   { npc: 'king', flag: 'izdelie_bomb', value: 'blown', priority: 10,
     line: 'Вот это бабахнуло! Я с вышки смотрел — красивее любого фейерверка!' },
-  { npc: 'king', flag: 'strela_running', value: true, priority: 7,
-    line: 'Поезд-то мой! Колесо на рельсах — значит, наше!' },
 
   { npc: 'atom', flag: 'izdelie_bomb', value: 'sun', priority: 9,
     line: 'Оно засветилось, как в старые дни! Иди, поклонись свету, пока не остыло!' },

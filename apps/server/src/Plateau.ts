@@ -56,10 +56,6 @@ export class Plateau {
     if (it.id.startsWith('zh_')) return this.halls.use(p, it);
     if (it.to && it.id.startsWith('zavtra_p_')) { this.m.travel(p, it); return true; }   // двери залов; остальные zavtra_* открывают окно в Towns
     if (!it.id.startsWith('zp_')) return false;
-    if (it.id === 'zp_rail_up' || it.id === 'zp_rail_down') {
-      if (!this.room.legends.get('strela_running')) { this.deny(p, it, 'Монорельс стоит: «Стрелу» запускают в Медногорске'); return true; }
-      return false;   // дальше — обычная сцена перехода
-    }
     if (it.id === 'zp_kassa') { this.kassa(p, it); return true; }
     if (it.id === 'zp_turn_in') { this.turnIn(p, it); return true; }
     if (it.id === 'zp_turn_out') { this.turnOut(p, it); return true; }

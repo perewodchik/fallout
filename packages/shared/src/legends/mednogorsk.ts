@@ -411,7 +411,7 @@ export function evaluateAltynPersona(slotIds: string[]): AltynEvaluation {
     speech: `«${mainLine} Странная у вас колода, ребята… но мне нравится!»`,
     quiz: [
       { q: 'Какая перфокарта стоит у меня на первом слоте?', options: [lead?.name ?? 'Терпение', 'Пустой слот', 'Сломанный диск'], correct: 0, shockOnFail: strict },
-      { q: 'Сколько станций у монорельса «Стрела» в Медной Долине?', options: ['Одна', 'Три станции', 'Десять'], correct: 1, shockOnFail: strict },
+      { q: 'Сколько перфокарт вы мне вставили?', options: [String(cards.length), String(cards.length + 2), 'Ни одной'], correct: 0, shockOnFail: strict },
     ],
   };
 }
