@@ -20,6 +20,7 @@ import { MednogorskHud } from './MednogorskWorld';
 import { HomesHud } from './HomesInteriors';
 import { UnionHud } from './UnionPanel';
 import { ZavtraHud } from './ZavtraPanel';
+import { Transit } from './Transit';
 import { VaultsHud } from './VaultsExtra';
 import { Bracelet } from './Bracelet';
 import { Toasts } from './Toasts';
@@ -106,6 +107,7 @@ export function Overlay() {
       <PlaceBanner />
       {combatUI.loading && <><div className="ridefade" /><div className="ridelabel mid">УБЕЖИЩЕ 67<br /><small>прогреваем лампы…</small></div></>}
       {combatUI.ride && <><div className="ridefade" style={{ opacity: combatUI.fade }} /><div className="ridelabel">{combatUI.ride}</div></>}
+      <Transit />
       {combatUI.flash && now - combatUI.flash.at < 1500 && <div className="flash">{combatUI.flash.text}</div>}
       {v.state !== PS.Ok && <div className="downed-bg" />}
       <div className="party">

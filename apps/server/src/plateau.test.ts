@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WorldRoom } from './WorldRoom.ts';
 WorldRoom.saveDir = null;
-import { DEFAULT_LOOK, DEFAULT_PROFILE, SERVER_HZ, WORLD, INTERACT, S, PLATEAU, PLATEAU_X0, PLATEAU_BOXES, PLATEAU_INTERACT, CROWD_LOOPS, PETRUSHKAS, RECRUITER, RIDES, levelAt, insideExpo, shove, type Box } from '@db/shared';
+import { DEFAULT_LOOK, DEFAULT_PROFILE, SERVER_HZ, WORLD, INTERACT, DIALOGS, S, PLATEAU, PLATEAU_X0, PLATEAU_BOXES, PLATEAU_INTERACT, CROWD_LOOPS, PETRUSHKAS, RECRUITER, RIDES, EXPO_KPP, EXPO_TOP, EXPO_TRANSIT, EXPO_DWELLERS, levelAt, insideExpo, inPlateau, optionOpen, shove, type Box } from '@db/shared';
 
 function room() {
   const r = new WorldRoom() as any;
@@ -44,17 +44,18 @@ test('плато: сектор — поверхность, далеко от д�
   }
 });
 
-test('плато: от Серпантина, канализации и монорельса — до Арки; от турникета — к Шпилю, «Космосу», автоматам и Квартальным домам', () => {
-  const road = PLATEAU.road.z, arch = L(0, 240), gate = [L(0, 222), L(-18, 128), L(-18, 92)];   // мимо фонтана «Дружба»
+test('плато: от Серпантина и монорельса — до Арки; от турникета — к Шпилю, «Космосу», автоматам и Квартальным домам', () => {
+  const road = PLATEAU.road.z, arch = L(0, 240), gate = [L(0, 222), L(-8, 210), L(-20, 202), L(-20, 170), L(-8, 162), L(-8, 146)];   // мимо фонтана «Дружба»
+  const P = PLATEAU, door = (p: { x: number; z: number; d: number }) => L(p.x, p.z + p.d / 2 + 2), front = P.prospect.z - 14;
   for (const [name, path] of Object.entries({
     serp: [L(...PLATEAU.arriveSerp), L(-300, road), L(-40, road), arch],
-    sewer: [L(...PLATEAU.arriveSewer), L(108, road), L(40, road), arch],
     rail: [L(...PLATEAU.arriveRail), L(-230, road), L(-40, road), arch],
     kassa: [arch, L(-30, 245)],
-    spire: [...gate, L(0, 30), L(0, -60)],
-    cosmos: [...gate, L(-14, 24), L(-110, -24), L(-110, -55)],
-    slots: [...gate, L(-30, 70), L(-170, 74)],
-    houses: [...gate, L(0, 30), L(40, 0), L(40, -60), L(46, -128), L(138, -130), L(138, -190)],
+    spire: [...gate, L(0, front), door(P.spire)],
+    cosmos: [...gate, L(-8, front), L(P.cosmos.x, front), door(P.cosmos)],
+    slots: [...gate, L(-30, 154), L(P.automatics.x, 154), L(P.automatics.x, P.automatics.z - P.automatics.d / 2 - 2)],
+    clinic: [...gate, L(-8, front), L(-100, front), L(-100, 34), door(P.health)],
+    houses: [...gate, L(0, front), L(43.5, front), L(43.5, 30), L(145, 30), L(145, 5), L(138, 5)],   // участки закрыты штакетником: на вторую улицу — в обход по краю,
     bar: [arch, L(-60, road), L(-130, road), L(-130, 384)],
   } as Record<string, [number, number][]>)) {
     const stuck = walk(path);
@@ -68,22 +69,48 @@ test('плато: толпа и трамвай не ходят сквозь фо
   CROWD_LOOPS.forEach((l, li) => l.pts.forEach((a, i) => { const b = l.pts[(i + 1) % l.pts.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / L, dz = (b[1] - a[1]) / L;
     for (let s = 0; s <= L; s += 0.5) for (const lat of [-1.6, 0, 1.6]) { const x = a[0] + dx * s - dz * lat, z = a[1] + dz * s + dx * lat, h = inBox(x, z, 0.3);
       assert.ok(!h, `маршрут толпы ${li}, отрезок ${i}: (${x.toFixed(1)}, ${z.toFixed(1)}) внутри ${h?.kind}`); } }));
-  for (const s of [-1, 1]) for (let x = -270; x <= 270; x++) { const h = inBox(x, s * PLATEAU.prospect.tram, 1.2); assert.ok(!h, `трамвай на x ${x} задевает ${h?.kind}`); }
+  for (const s of [-1, 1]) for (let x = -PLATEAU.prospect.x1; x <= PLATEAU.prospect.x1; x++) { const h = inBox(x, PLATEAU.prospect.z + s * PLATEAU.prospect.tram, 1.2); assert.ok(!h, `трамвай на x ${x} задевает ${h?.kind}`); }
   const small = new Set(['bench', 'barrel', 'pillar', 'stall']);
   for (const a of PLATEAU_BOXES) if (small.has(a.kind)) for (const b of PLATEAU_BOXES) if (a !== b && b.kind !== 'bound' && !(a.kind === 'pillar' && a.h > 10) && !(b.kind === 'pillar' && b.h > 10))
     assert.ok(!(Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.z - b.z) < (a.d + b.d) / 2), `${a.kind} (${(a.x - X0).toFixed(1)}, ${a.z.toFixed(1)}) стоит в ${b.kind}`);
 });
 
-test('плато: Серпантин наверх и обратно — сценой, Клод не остаётся внизу', () => {
-  const { r, join } = room(); join('A'); const a = r.players.get('A'), m = r.mission;
-  put(a, ...PLATEAU.surfSerp); m.startUse(a, 'zp_up'); run(r, 6);
-  assert.ok(Math.hypot(a.s.x - L(...PLATEAU.arriveSerp)[0], a.s.z - PLATEAU.arriveSerp[1]) < 1, `на плато: ${a.s.x},${a.s.z}`);
-  assert.equal(levelAt(a.s.x), 4);
-  const it = INTERACT.find(i => i.id === 'zp_down')!; put(a, it.x, it.z); m.startUse(a, 'zp_down'); run(r, 6);
-  assert.ok(Math.hypot(a.s.x - PLATEAU.surfSerp[0], a.s.z - PLATEAU.surfSerp[1]) < 1, 'снова в долине');
-  // канализация — с удержанием E
-  put(a, ...PLATEAU.surfSewer); m.startUse(a, 'zp_sewer_in'); run(r, 5.5);
-  assert.ok(Math.hypot(a.s.x - L(...PLATEAU.arriveSewer)[0], a.s.z - PLATEAU.arriveSewer[1]) < 1, 'вылезли у Котлована');
+test('КПП «Серпантин»: пешком не пройти; машина без пропуска стоит; с пропуском — наверх со всеми, кто в ней, и обратно', () => {
+  const { r, join, sent } = room(); join('A'); join('B'); const a = r.players.get('A'), b = r.players.get('B'), g = r.garage, c = g.cars[0];
+  // пешком: шлагбаум с воротами не пускает, сержант окликает
+  assert.ok(walk([[EXPO_KPP.x - 8, 350], [EXPO_KPP.x + 8, 350]]), 'пешком через КПП не пройти');
+  put(a, EXPO_KPP.x - 3, 350); put(b, EXPO_KPP.x - 3, 352); run(r, 0.5);
+  assert.ok(fx(sent).some((f: any) => f.k === 'say' && /Пешим наверх нельзя/.test(f.text)), 'окрик пешим');
+  // машина у шлагбаума без пропуска: стоит
+  c.s = { ...c.s, x: EXPO_KPP.x - 5, z: 350, yaw: -Math.PI / 2, vx: 0, vz: 0 }; c.seats[0] = 'A'; c.seats[1] = 'B'; run(r, 1);
+  assert.ok(denied(sent, /нужен пропуск/)); assert.ok(!inPlateau(c.s.x), 'не пустили');
+  // пропуск у водителя — едут оба
+  a.inv.zavtra_ticket = 1; sent.length = 0; run(r, EXPO_TRANSIT + 0.5);
+  assert.ok(fx(sent).some((f: any) => f.k === 'transit' && f.ids.includes('A') && f.ids.includes('B')), 'затемнение у обоих');
+  for (const p of [a, b]) { assert.ok(inPlateau(p.s.x), `${p.id} на плато`); assert.equal(levelAt(p.s.x), 4); }
+  assert.ok(Math.hypot(c.s.x - EXPO_TOP.up.x, c.s.z - EXPO_TOP.up.z) < 3, `машина на улице Сто первого: ${c.s.x - PLATEAU_X0},${c.s.z}`);
+  assert.ok(!walk([[EXPO_TOP.up.x, EXPO_TOP.up.z], ...[L(-300, PLATEAU.road.z), L(-40, PLATEAU.road.z), L(0, 240)]]), 'от места высадки — до Арки');
+  // обратно: к воротам Серпантина наверху
+  run(r, 6); c.s = { ...c.s, x: (EXPO_TOP.car.x0 + EXPO_TOP.car.x1) / 2, z: (EXPO_TOP.car.z0 + EXPO_TOP.car.z1) / 2 }; run(r, EXPO_TRANSIT + 0.5);
+  for (const p of [a, b]) assert.ok(!inPlateau(p.s.x) && Math.hypot(p.s.x - EXPO_KPP.back.x, p.s.z - EXPO_KPP.back.z) < 4, `${p.id} внизу: ${p.s.x},${p.s.z}`);
+});
+
+test('КПП «Серпантин»: сержант продаёт суточный на всех у будки, по гостевому списку — бессрочный; наверху без машины везёт грузовик', () => {
+  const { r, join } = room(); join('A'); join('B'); const a = r.players.get('A'), b = r.players.get('B'), m = r.mission;
+  const say = (p: any, npc: string, picks: string[]) => {
+    const it = INTERACT.find(i => i.id === `talk_${npc}`)!; put(p, it.x, it.z); m.startUse(p, it.id); assert.ok(m.dlg, `не говорит ${npc}`);
+    for (const t of picks) { const l = DIALOGS[npc][m.dlg.node].options!, i = l.findIndex(q => q.text.includes(t)); assert.ok(i >= 0, `${m.dlg.node}: ${t}`); m.choose(p, i); }
+    if (DIALOGS[npc][m.dlg.node].end) m.endDialog(); else m.dropDialog(); run(r, 0.2);
+  };
+  const sg = EXPO_DWELLERS.find(d => d.id === 'expo_sgt')!; put(b, sg.x + 1.5, sg.z - 1);
+  a.inv.caps = 100; say(a, 'expo_sgt', ['Сколько стоит', 'Берём']); assert.ok(!a.inv.zavtra_ticket, 'на 100 крышек не продаёт'); assert.equal(a.inv.caps, 100);
+  a.inv.caps = 200; put(b, sg.x + 1.5, sg.z - 1); say(a, 'expo_sgt', ['Сколько стоит', 'Берём']); assert.equal(a.inv.caps, 50); assert.equal(a.inv.zavtra_ticket, 1); assert.equal(b.inv.zavtra_ticket, 1, 'напарнику тоже');
+  assert.ok(!DIALOGS.expo_sgt.start.options!.some(o => o.needFlag === 'm11_call' && optionOpen(o, m.knows)), 'про список молчат до вызова Директора');
+  m.flags.m11_call = true; say(a, 'expo_sgt', ['гостевом списке']); assert.equal(a.inv.expo_guest_pass, 1); assert.equal(b.inv.expo_guest_pass, 1);
+  // наверху без машины: грузовик за 20 крышек — вниз, к будке
+  const top = EXPO_DWELLERS.find(d => d.id === 'expo_top')!; put(a, top.x, top.z - 1); a.inv.caps = 20;
+  say(a, 'expo_top', ['Отвезите']); run(r, EXPO_TRANSIT);
+  assert.ok(!inPlateau(a.s.x) && Math.hypot(a.s.x - EXPO_TOP.walkDown[0], a.s.z - EXPO_TOP.walkDown[1]) < 2, `внизу у КПП: ${a.s.x},${a.s.z}`); assert.ok(!a.inv.caps);
 });
 
 test('Арка: без билета не пускает, касса продаёт, рамка сдаёт автомат в камеру хранения, на выходе — возвращает', () => {

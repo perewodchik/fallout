@@ -14,10 +14,47 @@ export const noRay = () => {};
 export const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial(o);
 export const neon = (c: string, k = 2.4) => std({ color: c, emissive: c, emissiveIntensity: k, roughness: 0.4 });
 const fade = (c: string) => '#' + new THREE.Color(c).lerp(new THREE.Color(PAL.cream), 0.55).getHexString();
+/** к белому на долю k: множитель фактуры, а не цвет мира (чисто белого в мире нет, STYLE §2) */
+const pale = (c: string, k: number) => '#' + new THREE.Color(c).lerp(new THREE.Color(1, 1, 1), k).getHexString();
+const mix = (a: string, b: string, k: number) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString();
+/** Текстура, нарисованная кодом (своя, без файлов): квадрат meters × meters, UV у Kit — в метрах */
+function drawTex(meters: number, px: number, draw: (g: CanvasRenderingContext2D, n: number, r: () => number) => void): THREE.CanvasTexture {
+  const c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d')!; let s = 7 + px;
+  draw(g, px, () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296));
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / meters, 1 / meters); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+/** Газон: политый, сочно-зелёный — такого внизу в долине нет. Мазки травинок двух тонов */
+const turf = (meters: number, base: string, hi: string, lo: string, blobs = 0) => drawTex(meters, 256, (g, n, r) => {
+  g.fillStyle = base; g.fillRect(0, 0, n, n);
+  for (let k = 0; k < 4200; k++) { g.strokeStyle = r() < 0.5 ? hi : lo; g.globalAlpha = 0.35 + r() * 0.4; g.lineWidth = 1; const x = r() * n, y = r() * n; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (r() - 0.5) * 3, y - 2 - r() * 4); g.stroke(); }
+  for (let k = 0; k < blobs; k++) { g.globalAlpha = 0.8; g.fillStyle = r() < 0.5 ? PAL.coral : PAL.mustard; g.beginPath(); g.arc(r() * n, r() * n, 1.5 + r() * 2.5, 0, Math.PI * 2); g.fill(); }
+  g.globalAlpha = 1;
+});
+const LAWN = PAL.lawn, HEDGE = PAL.hedge, LEAF = PAL.leafDark;   // зелень города (STYLE.md §2): сочнее выгоревшей травы долины
+/** Крашеная штукатурка: Poly Haven white_stucco_02 (CC0) под цвет эмали. Гладкий цвет без фактуры на стенде читался картоном,
+ *  трещины бетона — песчаником (слово владельца 19.12.2026: «текстурки недоделанные») */
+const stucco = (c: string, tile = 3) => pbr('white_stucco_02', tile, { color: pale(c, 0.2), rough: 0.95, soft: 0.35 });   // зерно приглушено: крупная «наждачка» читалась пробкой
+/** Светлый материал из тёмной фактуры: цвет выше единицы осветляет картинку (гранит Poly Haven почти чёрный) */
+const lit = (name: string, tile: number, k: [number, number, number]) => { const m = pbr(name, tile).clone(); m.color.setRGB(...k); return m; };
 export function makeMats() {
   return {
-    concrete: pbr('cracked_concrete_wall', 3, { color: '#dcd3bc', soft: 0.4 }), cream: std({ color: '#e8dfc8', roughness: 0.72 }), white: std({ color: '#f1eee4', roughness: 0.55 }),
-    paving: pbr('cracked_concrete_wall', 4, { color: '#b8b09c', soft: 0.6 }), road: pbr('road_damaged', 8, { color: '#a49c8c' }), sand: pbr('sand_01', 7, { color: '#c9b48e' }),
+    concrete: pbr('cracked_concrete_wall', 3, { color: '#dcd3bc', soft: 0.4 }), cream: std({ color: '#e8dfc8', roughness: 0.72 }),
+    // «белое» Выставки — светлая штукатурка в зерне, а не голый белый цвет (на стенде павильоны читались картоном)
+    white: stucco(mix(PAL.cream, '#f4eee0', 0.55), 3),
+    // мощение города — терраццо (CC0): тёплая крошка, швы плит; площади перед фасадами — светлый гранит крупными плитами
+    paving: pbr('terrazzo_tiles', 2.4, { color: pale(PAL.cream, 0.4), rough: 0.9 }),
+    // крашеная штукатурка домов и лавок: гладкая, выгоревшая эмаль (на трещинах бетона дома читались пробкой и песчаником)
+    paintCream: stucco(mix(PAL.cream, '#f4eee0', 0.3)), paintTeal: stucco(fade(PAL.teal)), paintCoral: stucco(fade(PAL.coral)),
+    paintMint: stucco(mix(fade(PAL.teal), PAL.cream, 0.4)), paintMustard: pbr('yellow_plaster', 3, { color: pale(PAL.cream, 0.3), rough: 0.95 }),
+    plaza: lit('herringbone_brick', 2.2, [1.9, 1.62, 1.45]),   // гранит Poly Haven на 300 м площади шёл пятнами, как грязный бетон
+    // цоколи, трубы и садовые стенки — красный кирпич; скаты — глиняная черепица; дворовые дорожки — кирпич ёлочкой (всё CC0 Poly Haven)
+    brick: pbr('large_red_bricks', 1.8, { color: pale(PAL.cream, 0.5) }), roofTile: pbr('clay_roof_tiles_02', 1.6, { color: pale(PAL.cream, 0.4) }),
+    path: lit('herringbone_brick', 1.4, [1.5, 1.35, 1.25]),
+    // свод зала автоматов — крашеный профлист (CC0 painted_metal_shutter) мятной эмали: на штукатурке огромный свод читался скалой
+    vaultMint: pbr('painted_metal_shutter', 1.6, { color: pale(mix(fade(PAL.teal), PAL.cream, 0.35), 0.25), metal: 0.3 }),
+    lawn: std({ map: turf(3, LAWN, mix(LAWN, PAL.mustard, 0.3), mix(LAWN, LEAF, 0.4)), roughness: 0.95 }),
+    flowers: std({ map: turf(1.5, mix(LAWN, LEAF, 0.2), LAWN, LEAF, 260), roughness: 0.9 }),
+    hedge: std({ map: turf(1.2, HEDGE, mix(HEDGE, LAWN, 0.6), LEAF), roughness: 0.95 }), road: pbr('road_damaged', 8, { color: '#a49c8c' }), sand: pbr('sand_01', 7, { color: '#c9b48e' }),
     dirt: pbr('dry_ground_rocks', 6, { color: '#a08a6c' }), rock: pbr('dry_ground_rocks', 10, { color: '#9a7f62' }),
     steel: std({ color: '#a7b0bb', metalness: 0.75, roughness: 0.32 }) /* нержавейка города гладкая: рифлёный лист был на столбах, рельсах и турникетах */, dark: std({ color: '#1d2430', metalness: 0.7, roughness: 0.45 }), black: std({ color: '#0b0c0e', roughness: 0.9 }),
     gold: std({ color: '#e0b040', metalness: 0.82, roughness: 0.28, emissive: '#5a3a06', emissiveIntensity: 0.3 }),
@@ -36,7 +73,7 @@ export function makeMats() {
 }
 export type Mats = ReturnType<typeof makeMats>; export type MK = keyof Mats;
 let mats: Mats | null = null; export const MT = () => mats ??= makeMats();
-const SHADOWLESS = new Set<MK>(['glass', 'water', 'cyan', 'pinkN', 'goldN', 'redN', 'greenN', 'lampN', 'sand', 'road', 'paving', 'dirt', 'pit']);
+const SHADOWLESS = new Set<MK>(['glass', 'water', 'cyan', 'pinkN', 'goldN', 'redN', 'greenN', 'lampN', 'sand', 'road', 'paving', 'plaza', 'path', 'dirt', 'pit', 'lawn', 'flowers']);
 
 /** Сборщик: сотни деталей → один меш на материал. UV — в метрах (текстура не тянется). Координаты — мировые */
 export class Kit {

@@ -11,7 +11,10 @@ import { serveVoice } from './Voice.ts';
 import { serveBugs } from './Bugs.ts';
 import { serveStand } from './Stand.ts';
 import { serveAdmin } from './admin/Admin.ts';
+import { installLogTap } from './admin/LogTap.ts';
 import { stopKlodVoice } from './KlodVoice.ts';
+
+installLogTap();
 
 const port = Number(process.env.PORT || PORT);
 const dist = process.env.CLIENT_DIST || fileURLToPath(new URL('../../client/dist', import.meta.url));
@@ -52,7 +55,7 @@ process.on('SIGINT', async () => { console.log('\n  Сохраняю и выкл
 
 console.log(`\n  DUST BUDDIES — сервер хоста запущен (код комнаты ${WorldRoom.code})`);
 console.log(`  На этом ПК:      http://localhost:${port}`);
-console.log(`  Админка (телепорт): http://localhost:${port}/admin`);
+console.log(`  Админка:         http://localhost:${port}/admin`);
 for (const u of WorldRoom.urls) console.log(`  Для напарника:   ${u}`);
 if (process.env.LAG_MS) console.log(`  Тестовая задержка: ${process.env.LAG_MS} мс`);
 if (WorldRoom.urls[0] && !process.env.NO_QR) {

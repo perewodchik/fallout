@@ -91,7 +91,7 @@ const gains = new WeakMap<AudioBuffer, number>();
 function evenGain(b: AudioBuffer) {
   let k = gains.get(b); if (k !== undefined) return k; const d = b.getChannelData(0); let peak = 0, sum = 0, n = 0;
   for (let i = 0; i < d.length; i++) { const a = Math.abs(d[i]); if (a > peak) peak = a; if (a > 0.01) { sum += a * a; n++; } }
-  k = n ? Math.min(6, 0.16 / Math.sqrt(sum / n), 1 / peak) : 1; gains.set(b, k); return k;
+  k = n ? Math.min(6, 0.24 / Math.sqrt(sum / n), 1.15 / peak) : 1; gains.set(b, k); return k;
 }
 export async function playBuffer(key: string, data: ArrayBuffer, radio = false) {
   const c = ctx ?? audio(); if (!c || !master || !room || c.state !== 'running') return null;
@@ -99,12 +99,114 @@ export async function playBuffer(key: string, data: ArrayBuffer, radio = false) 
     decoded.set(key, await c.decodeAudioData(data.slice(0)));
     if (key.startsWith('live:') || key.startsWith('klod:')) { klodKeys.push(key); if (klodKeys.length > 64) decoded.delete(klodKeys.shift()!); }
   }
-  const s = c.createBufferSource(), g = c.createGain(), an = c.createAnalyser(); s.buffer = decoded.get(key)!; an.fftSize = 512; g.gain.value = 1.25 * evenGain(s.buffer);
-  if (radio) { const hp = c.createBiquadFilter(), lp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 420; lp.type = 'lowpass'; lp.frequency.value = 2900; s.connect(hp).connect(lp).connect(g); } else s.connect(g);
-  g.connect(an); g.connect(master); const w = c.createGain(); w.gain.value = 0.35; g.connect(w).connect(room);
+  const s = c.createBufferSource(), g = c.createGain(), an = c.createAnalyser(); s.buffer = decoded.get(key)!; an.fftSize = 512; g.gain.value = (radio ? 1.65 : 1.55) * evenGain(s.buffer);
+  if (radio) { const hp = c.createBiquadFilter(), lp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 300; lp.type = 'lowpass'; lp.frequency.value = 3500; s.connect(hp).connect(lp).connect(g); } else s.connect(g);
+  g.connect(an); g.connect(master); const w = c.createGain(); w.gain.value = 0.16; g.connect(w).connect(room);
   const buf = new Uint8Array(an.fftSize); s.start(); s.onended = () => { g.disconnect(); w.disconnect(); };
   return { sec: s.buffer.duration, stop: () => { try { s.stop(); } catch { /* уже кончилось */ } },
     level: () => { an.getByteTimeDomainData(buf); let m = 0; for (const v of buf) m += (v - 128) ** 2; return Math.min(1, Math.sqrt(m / buf.length) / 26); } };
+}
+
+/** Потоковое воспроизведение PCM16 24kHz по мере прихода чанков (XTTS-v2: ~390 мс до первого звука) */
+export function playPcmStream(
+  body: ReadableStream<Uint8Array>,
+  sampleRate = 24000,
+  onUntil?: (untilMs: number) => void,
+) {
+  const c = ctx ?? audio();
+  if (!c || !master || !room) { void body.cancel().catch(() => {}); return null; }
+  if (c.state === 'suspended') void c.resume().catch(() => {});
+  const g = c.createGain(), an = c.createAnalyser(), w = c.createGain();
+  an.fftSize = 512; g.gain.value = 1.55; w.gain.value = 0.16;
+  g.connect(an); g.connect(master); g.connect(w).connect(room);
+  const buf = new Uint8Array(an.fftSize);
+  const sources = new Set<AudioBufferSourceNode>();
+  const reader = body.getReader();
+  let stopped = false, started = false, nextTime = 0, carry: Uint8Array | null = null;
+  const queued: AudioBuffer[] = [];
+  let queuedSec = 0;
+  // Копим ~1.2 с аудио в буфере перед стартом (или до конца короткой фразы), чтобы 3D-нагрузка на GPU не вызывала запинок посреди слов
+  const PREBUFFER_SEC = 1.2;
+
+  const cleanup = () => { try { g.disconnect(); w.disconnect(); } catch {} };
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    void reader.cancel().catch(() => {});
+    for (const s of sources) { try { s.stop(); } catch {} }
+    sources.clear();
+    queued.length = 0;
+    cleanup();
+  };
+
+  const schedule = (ab: AudioBuffer) => {
+    const src = c.createBufferSource();
+    src.buffer = ab;
+    src.connect(g);
+    const startAt = nextTime === 0 ? c.currentTime + 0.03 : Math.max(c.currentTime + 0.01, nextTime);
+    nextTime = startAt + ab.duration;
+    sources.add(src);
+    src.onended = () => {
+      sources.delete(src);
+      if (stopped && sources.size === 0) cleanup();
+    };
+    src.start(startAt);
+    onUntil?.(performance.now() + Math.max(0.1, nextTime - c.currentTime) * 1000);
+  };
+
+  const flushQueue = () => {
+    if (started || stopped) return;
+    started = true;
+    for (const ab of queued) schedule(ab);
+    queued.length = 0;
+    queuedSec = 0;
+  };
+
+  void (async () => {
+    try {
+      while (!stopped) {
+        const { value, done } = await reader.read();
+        if (done || stopped) break;
+        if (!value || !value.byteLength) continue;
+        let bytes = value;
+        if (carry) {
+          const merged = new Uint8Array(carry.byteLength + value.byteLength);
+          merged.set(carry, 0); merged.set(value, carry.byteLength);
+          bytes = merged; carry = null;
+        }
+        const evenLen = bytes.byteLength & ~1;
+        if (evenLen < bytes.byteLength) carry = bytes.slice(evenLen);
+        if (evenLen === 0) continue;
+
+        const samples = evenLen >> 1;
+        const ab = c.createBuffer(1, samples, sampleRate);
+        const ch = ab.getChannelData(0);
+        const dv = new DataView(bytes.buffer, bytes.byteOffset, evenLen);
+        for (let i = 0; i < samples; i++) ch[i] = dv.getInt16(i * 2, true) / 32768;
+
+        if (!started) {
+          queued.push(ab);
+          queuedSec += ab.duration;
+          if (queuedSec >= PREBUFFER_SEC) flushQueue();
+        } else {
+          schedule(ab);
+        }
+      }
+      if (!stopped) {
+        flushQueue();
+        const leftMs = Math.max(0, (nextTime - c.currentTime) * 1000);
+        onUntil?.(performance.now() + leftMs);
+        setTimeout(() => { if (!stopped && sources.size === 0) cleanup(); }, leftMs + 250);
+      }
+    } catch {
+      if (!stopped) stop();
+    }
+  })();
+
+  return {
+    stop,
+    level: () => { an.getByteTimeDomainData(buf); let m = 0; for (const v of buf) m += (v - 128) ** 2; return Math.min(1, Math.sqrt(m / buf.length) / 26); },
+  };
 }
 export const volume = () => Number(localStorage.getItem('db.volume') ?? 0.6);
 export function setVolume(v: number) { localStorage.setItem('db.volume', String(v)); if (master) master.gain.value = v; }

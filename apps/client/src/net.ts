@@ -218,7 +218,7 @@ export class Net {
     this.room.onMessage('panel', (m: MsgPanel) => { this.panel = m; this.questVersion++; });
     this.room.onMessage('shop', (m: MsgShop) => { this.shop = m; this.questVersion++; });
     this.room.onMessage('talk', (m: MsgTalk) => { this.talk = m; this.talkAt = performance.now(); });
-    this.room.onMessage('dlg', (m: MsgDlg) => { this.dlg = m; this.questVersion++; });
+    this.room.onMessage('dlg', (m: MsgDlg) => { this.dlg = m; this.talk = null; this.questVersion++; });
     this.room.onMessage('inv', (m: MsgInv) => { this.inv = m; this.questVersion++; });
     this.room.onMessage('barrels', (m: { d: number[] }) => setBarrelsDown(m.d));
     this.room.onMessage('drops', (m: { d: [number, number, number][] }) => { this.drops = m.d; this.questVersion++; });
@@ -294,7 +294,7 @@ export class Net {
   pulse(eid: number) { this.room.send('pulse', { eid }); }
   carry() { this.room.send('carry', {}); }
   use(id: string, on: boolean) { this.room.send('use', { id, on }); }
-  say(i: number) { this.room.send('say', { i }); }
+  say(i: number) { this.talk = null; this.room.send('say', { i }); }
   restart() { this.room.send('restart', {}); }
   useItem(id: string) { this.room.send('item', { id }); }
   injectItem(item: string, to: string) { this.room.send('inject', { item, to }); }

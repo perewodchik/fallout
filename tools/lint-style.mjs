@@ -3,9 +3,12 @@
 // npm run lint:style -- --update — записать текущие числа как новую планку (только когда их стало меньше).
 // npm run lint:style -- --list hex|mat|words|names — показать места.
 import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { posix } from 'node:path';
+import { fileURLToPath } from 'node:url';
+// пути всегда с прямой чертой: на Windows URL.pathname давал «/C:/…», а join — обратные черты, и фильтры /apps/client/ не срабатывали
+const { join, relative } = posix;
 
-const ROOT = new URL('..', import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL('..', import.meta.url)).replace(/\\/g, '/');
 const BASE = join(ROOT, 'tools/lint-style.baseline.json');
 const files = (dir) => readdirSync(dir).flatMap(f => { const p = join(dir, f); return statSync(p).isDirectory() ? files(p) : /\.(tsx?|mts)$/.test(f) && !/\.test\./.test(f) ? [p] : []; });
 const SRC = [...files(join(ROOT, 'apps/client/src')), ...files(join(ROOT, 'apps/server/src')), ...files(join(ROOT, 'packages/shared/src'))];

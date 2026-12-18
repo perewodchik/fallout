@@ -20,9 +20,10 @@ import { gradeNow } from './style/grade';
 
 const q = new URLSearchParams(location.search), w = window as any;
 const LOWQ = (q.get('q') || localStorage.getItem('db.quality')) === 'low';
-const OFF = ['off', '0', 'no'].includes(q.get('fx') ?? localStorage.getItem('db.fx') ?? '');
+// По умолчанию выключено: нативный MSAA + полное разрешение чётче и без мыла/зерна; включить можно через ?fx=on или db.fx=on
+const ON = ['on', '1', 'yes'].includes(q.get('fx') ?? localStorage.getItem('db.fx') ?? '');
 /** Постобработка включена (холст тогда без своего сглаживания: его делает SMAA) */
-export const POSTFX = !LOWQ && !OFF;
+export const POSTFX = !LOWQ && ON;
 w.__postfx = false;
 
 const GRADE = /* glsl */`

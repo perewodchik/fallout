@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { extend, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
+import { PAL } from './style/palette';
 import { HALL_LIST, hallAt, levelAt, V156, V189 } from '@db/shared';
 import { net } from './net';
 import { combatUI } from './combat';
@@ -51,6 +52,15 @@ LEVELS[11.1] = [[3507, 3.4, 0, 8, 10, '#dff2e8', 1.5], [3519, 5.2, -5, 16, 14, '
 LEVELS[11.2] = [[3547, 3, -7, 10, 11, '#eef6ea', 1.5], [3560, 3, -7, 10, 11, LAMP, 1.5], [3570, 2.2, -7, 9, 9, '#ff9ad0', 1.5], [3576, 2.2, -7, 9, 9, '#ff9ad0', 1.5], [3546, 3, 2, 8, 10, '#eef6ea', 1.5], [3556, 3, 2, 8, 10, '#eef6ea', 1.5], [3566, 3, 2, 8, 10, '#eef6ea', 1.5], [3575, 3, 4, 8, 10, '#eef6ea', 1.5], [3549, 2.8, 6, 5, 7, WARM, 1.5], [3561, 2.8, 6, 5, 7, WARM, 1.5]];
 LEVELS[11.3] = [[3588, 3.6, 2.6, 10, 13, '#ffb060', 1.5, 'heart174'], [3585, 4.6, 5.5, 14, 13, '#dff0ff', 1.5], [3592, 4.6, -5.5, 12, 12, '#dff0ff', 1.5], [3601, 3.6, -7, 9, 10, '#ffd9a0', 1.5], [3601, 3.6, 4, 9, 10, '#dff0ff', 1.5], [3612, 1.2, 6, 3.4, 8, '#ff9a50', 1.6], [3615.6, 2.5, -1.4, 2.4, 6, '#a8c8ff', 1.6]];
 // залы «Прогресс»: 10.1 «Космос», 10.2 автоматы, 10.3 бар, 10.4 Шпиль, 10.5 «Аврора»
+/** Свет залов: первые шесть — 10.1…10.6, второй ряд (index ≥ 6) — 26…31, иначе 10 + 10/10 совпал бы с ключами уровня 11 */
+const hallKey = (k: number) => k < 6 ? 10 + (k + 1) / 10 : 20 + k;
+// второй ряд залов «Прогресса» (halls.ts): «Орбита», квартира 58, клиника, цех, дом № 7, лачуга
+LEVELS[26] = [[3652, 4.4, -6.5, 14, 13, PAL.lampWarm, 1.5], [3664, 4.4, -6.5, 14, 13, PAL.lampWarm, 1.5], [3676, 4.4, -6.5, 14, 13, PAL.lampWarm, 1.5], [3679.6, 3, 6, 8, 8, PAL.lampBar, 1.5], [3652, 3.5, 9.8, 10, 9, PAL.lampStage, 1.5], [3664, 4.2, 8, 8, 12, PAL.lampSoft, 1.5]];
+LEVELS[27] = [[3696, 2.6, -2, 5, 9, PAL.lampWarm, 1.5], [3696, 2.2, -7, 4, 8, PAL.lampMoon, 1.5]];
+LEVELS[28] = [[3716, 4.4, 0, 12, 13, PAL.lampCold, 1.5], [3732, 4.4, 0, 12, 13, PAL.lampCold, 1.5], [3724, 4.4, 6.4, 10, 12, PAL.lampCold, 1.5], [3730, 2.6, -10, 6, 7, PAL.lampBar, 1.5]];
+LEVELS[29] = [[3750, 5, -1, 10, 11, PAL.lampBulb, 1.5], [3762, 5, -1, 10, 11, PAL.lampBulb, 1.5], [3774, 5, -1, 10, 11, PAL.lampBulb, 1.5], [3754, 4, 9.6, 7, 9, PAL.lampBulb, 1.5], [3778, 2.4, -6, 4, 6, PAL.neonRed, 1.5]];
+LEVELS[30] = [[3794, 3, -4, 9, 10, PAL.lampSoft, 1.5], [3806, 3, -4, 9, 10, PAL.lampSoft, 1.5], [3807, 2.6, 4.2, 6, 7, PAL.lampPool, 1.5], [3792, 2.6, 5, 6, 8, PAL.lampWarm, 1.5]];
+LEVELS[31] = [[3834.6, 0.8, 2.6, 6, 6, PAL.lampFire, 1.5], [3830, 2.2, -0.5, 4, 7, PAL.lampBulb, 1.5]];
 LEVELS[10.1] = [[3209.5, 3.4, -5, 14, 11, '#ffe0b0', 1.5], [3209.5, 3.4, 4, 14, 11, '#ffe0b0', 1.5], [3228.6, 3.4, -5, 14, 11, '#ffe0b0', 1.5], [3228.6, 3.4, 4, 14, 11, '#ffe0b0', 1.5], [3234.6, 3.2, 11, 10, 9, '#ffd09a', 1.5], [3220, 5, -13.5, 22, 13, '#ff8ad0', 1.5], [3236.5, 3, -5, 12, 10, '#5fc8ff', 1.5], [3202.5, 3, -5, 14, 12, '#5fc8ff', 1.5], [3205, 3.4, 12, 14, 12, '#8fb0ff', 1.5], [3220, 5.5, 8, 20, 16, '#a8c0ff', 1.5]];
 LEVELS[10.2] = [[3267, 4.4, 1, 16, 13, '#ffd9a0', 1.5], [3274, 4.4, 1, 16, 13, '#ffd9a0', 1.5], [3281, 4.4, 1, 16, 13, '#ffd9a0', 1.5], [3274, 4, -8.6, 20, 13, '#9fe8b0', 1.5], [3264, 3.6, -8.5, 10, 9, '#ffe2b0', 1.5], [3285, 3.2, -7.6, 10, 9, '#ffd09a', 1.5], [3274, 4, 9, 14, 13, '#ffd9a0', 1.5]];
 LEVELS[10.3] = [[3308, 2.9, -4.6, 13, 9, '#ffbe70', 1.5], [3303, 2.6, -0.4, 8, 7, '#ffb060', 1.5], [3313, 2.6, -0.4, 8, 7, '#ffb060', 1.5], [3303, 2.6, 4.2, 8, 7, '#ffb060', 1.5], [3313, 2.6, 4.2, 8, 7, '#ffb060', 1.5], [3315, 1.2, 1.8, 8, 6, '#ff7a30', 1.6, 'stoveBar']];
@@ -87,7 +97,7 @@ export const lampOf = (id: string) => named.get(id);
 export function LevelLights() {
   const lv = useRef(0);
   useFrame(() => {
-    const at = levelAt(net.me.x), l = at === 3 && net.me.z < 8.5 && net.me.x > 86.5 ? 3.5 : at === 6 ? 6 + V156.tier(net.me.x) / 10 : at === 7 ? 7 + V189.tier(net.me.z) / 10 : at === 11 ? (net.me.x < 3540 ? 11.1 : net.me.x < 3580 ? 11.2 : 11.3) : at === 10 ? 10 + (HALL_LIST.indexOf(hallAt(net.me.x)!) + 1) / 10 : at; if (l === lv.current) return; lv.current = l; named.clear();
+    const at = levelAt(net.me.x), l = at === 3 && net.me.z < 8.5 && net.me.x > 86.5 ? 3.5 : at === 6 ? 6 + V156.tier(net.me.x) / 10 : at === 7 ? 7 + V189.tier(net.me.z) / 10 : at === 11 ? (net.me.x < 3540 ? 11.1 : net.me.x < 3580 ? 11.2 : 11.3) : at === 10 ? hallKey(HALL_LIST.indexOf(hallAt(net.me.x)!)) : at; if (l === lv.current) return; lv.current = l; named.clear();
     pool.forEach((p, i) => { const s = LEVELS[l]?.[i]; if (!s) { p.intensity = 0; return; } p.position.set(s[0], s[1], s[2]); p.intensity = s[3]; p.distance = s[4]; p.color.set(s[5]); p.decay = s[6] ?? 2; if (s[7]) named.set(s[7], p); });
   });
   return <>{pool.map((p, i) => <primitive key={i} object={p} />)}{spare.map((p, i) => <primitive key={`s${i}`} object={p} />)}</>;

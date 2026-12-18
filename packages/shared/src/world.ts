@@ -34,6 +34,7 @@ import { GARAGE_DOOR, inGarage17 } from './hillhomes.ts';
 import { VOLNA_DOOR, VOLNA_GATE, VOLNA_SIGN } from './legends/volna.ts';
 import { V163_BOXES, V163_REGIONS, GRATE163, ISO_DOOR, ceil163, in163, inDream, setV163Flags } from './vaults/v163.ts';
 import { PLATEAU_BOXES } from './legends/plateau.ts';
+import { EXPO_TOP_BOXES } from './legends/expo.ts';
 import { V174_BOXES, V174_REGIONS, NZ_DOOR, CRACK174, ceil174, in174 } from './vaults/v174.ts';
 import { HALL_BOXES, HALL_REGIONS, ceilHall, inHalls } from './legends/halls.ts';
 
@@ -110,7 +111,7 @@ const LEVEL2: Box[] = [
 ];
 
 const STATIC: Box[] = [
-  ...LEVEL3, ...LEVEL2, ...SURFACE_BOXES, ...PLATEAU_BOXES, ...V156_BOXES, ...V189_BOXES, ...V163_BOXES, ...HALL_BOXES, ...V174_BOXES, ...BARREL_BOXES,
+  ...LEVEL3, ...LEVEL2, ...SURFACE_BOXES, ...PLATEAU_BOXES, ...EXPO_TOP_BOXES, ...V156_BOXES, ...V189_BOXES, ...V163_BOXES, ...HALL_BOXES, ...V174_BOXES, ...BARREL_BOXES,
   // атриум 36 × 22: северная стена с проёмом гермодвери (x −3,6…3,6)
   W(-11.05, -11.25, 14.9, 0.5), W(11.05, -11.25, 14.9, 0.5), W(-7, -10.72, 2.5, 0.5, 'locker', 2.2), W(17.5, -0.5, 0.8, 2.5, 'locker', 2.1), W(9.5, 7.4, 1.0, 1.0, 'desk', 0.8), W(-8.8, 6.6, 1.0, 1.0, 'desk', 0.8),
   W(-2.8, -11.25, 1.6, 0.5, 'frame'), W(2.8, -11.25, 1.6, 0.5, 'frame'),

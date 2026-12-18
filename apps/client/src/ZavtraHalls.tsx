@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { HALLS, HALL_BOXES, HALL_DOORS, HALL_DWELLERS, HALL_FURN, HALL_GUESTS, HALL_LIST, NPCS, SHOW_TIME, hallAt, isBetween, type Hall, type HallFurn, type HallGuest, type HallId } from '@db/shared';
-import { net } from './net';
+import { net, flagOn } from './net';
+import { PAL } from './style/palette';
 import { lampOf } from './lights';
 import { Build, M, Static, Stencil, wall, type Mat, type Style } from './Vault';
 import { Local, on } from './Points';
@@ -19,8 +20,13 @@ const STYLE: Record<HallId, Style> = {
   cosmos: { h: 8, low: 'navy', up: 'navy', rib: 5, dado: 1.1, door: 3 }, slots: { h: 6, low: 'green', up: 'tech', rib: 4, dado: 1.3, door: 3 }, bar: { h: 4.4, low: 'concrete', up: 'concrete', rib: 4, dado: 1, door: 2.6 },
   spire: { h: 13, low: 'marble', up: 'cream', rib: 6.2, dado: 2.2, door: 4 }, aurora: { h: 9, low: 'velvet', up: 'cream', rib: 5, dado: 1.6, door: 3.2 },
   sun: { h: 7, low: 'steel', up: 'tech', rib: 4, dado: 1.3, door: 3 },
+  orbita: { h: 5, low: 'wood', up: 'cream', rib: 4, dado: 1.1, door: 2.6 }, apt58: { h: 3.2, low: 'wood', up: 'cream', rib: 4, dado: 0.9, door: 2.2 },
+  clinic: { h: 5, low: 'tile', up: 'white', rib: 4, dado: 1.4, door: 3 }, tseh: { h: 6, low: 'concrete', up: 'concrete', rib: 4, dado: 1.2, door: 3 },
+  house7: { h: 3.4, low: 'teal', up: 'cream', rib: 4, dado: 1, door: 2.2 }, shack: { h: 2.6, low: 'rust', up: 'wood', rib: 3, dado: 0.8, door: 2 },
 };
-const FLOOR: Record<HallId, [Mat, number]> = { cosmos: ['carpetB', 3], slots: ['checker', 2], bar: ['concrete', 3], spire: ['marble', 2.4], aurora: ['carpetR', 3], sun: ['floorTech', 2] };
+const FLOOR: Record<HallId, [Mat, number]> = { cosmos: ['carpetB', 3], slots: ['checker', 2], bar: ['concrete', 3], spire: ['marble', 2.4], aurora: ['carpetR', 3], sun: ['floorTech', 2],
+  orbita: ['carpetR', 3], apt58: ['wood', 2], clinic: ['tile', 2], tseh: ['concrete', 3], house7: ['marble', 2.4], shack: ['sand', 2] };
+const CEIL: Partial<Record<HallId, Mat>> = { bar: 'concrete', tseh: 'concrete', shack: 'rust', orbita: 'navy', apt58: 'cream', house7: 'cream' };
 const show = () => isBetween(net.worldTimeNow(), ...SHOW_TIME);
 
 // ——— мебель ———
@@ -101,6 +107,50 @@ function draw(b: Build, f: HallFurn, i: number) {
     case 'armchair': break;   // его двигают — M11Hall
     case 'teatable': o.cyl('wood', 0, 0.3, 0, 0.05, 0.6).cyl('wood', 0, 0.6, 0, 0.34, 0.04).cyl('glass', 0.05, 0.7, 0.04, 0.045, 0.14).cyl('steel', 0.05, 0.66, 0.04, 0.052, 0.07); break;
     case 'guard': break;   // робот — Guard
+    // ——— второй ряд: «Орбита», квартира 58, клиника, цех, дом № 7, лачуга ———
+    case 'dtable': {   // стол под скатертью до пола, свеча, ведёрко с шампанским; два стула напротив друг друга
+      o.cyl('cloth', 0, h / 2, 0, 0.62, h, undefined, 0.7, 24).cyl('white', 0, h + 0.01, 0, 0.68, 0.02, undefined, 0.68, 24).cyl('gold', 0.18, h + 0.13, 0.05, 0.08, 0.22, undefined, 0.07).cyl('dark', 0.18, h + 0.28, 0.05, 0.03, 0.14)
+        .cyl('glass', -0.22, h + 0.08, 0.22, 0.03, 0.14).cyl('glass', 0.22, h + 0.08, -0.25, 0.03, 0.14).cyl('cream', -0.12, h + 0.1, -0.12, 0.02, 0.18).ball('amber', -0.12, h + 0.21, -0.12, 0.022);
+      for (const s of [-1, 1]) { o.box('velvet', 0, 0.46, s * 0.95, 0.48, 0.08, 0.48).box('velvet', 0, 0.8, s * 1.17, 0.48, 0.6, 0.06); for (const [lx, lz] of [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]]) o.cyl('gold', lx, 0.21, s * 0.95 + lz, 0.02, 0.42); }
+      break; }
+    case 'piano': o.box('black', 0, 0.85, 0, 1.5, 0.32, 1.7).box('black', 0.1, 1.32, -0.15, 1.3, 0.03, 1.4, [0.55, 0, 0]).box('white', 0, 0.98, 0.9, 1.4, 0.04, 0.2).box('black', 0, 0.98, 0.98, 1.44, 0.06, 0.04); for (const [lx, lz] of [[-0.6, 0.7], [0.6, 0.7], [0, -0.7]]) o.cyl('black', lx, 0.35, lz, 0.05, 0.7); break;
+    case 'body': {   // кресло у окна; в нём тот, кто ждал с 23 октября: костюм, кости, шляпа на коленях
+      o.box('leather', 0, 0.25, 0, 0.8, 0.5, 0.8).box('leather', 0, 0.75, -0.35, 0.8, 0.7, 0.12); for (const s of [-1, 1]) o.box('leather', s * 0.36, 0.62, 0, 0.1, 0.25, 0.8);
+      o.box('navy', 0, 0.82, -0.18, 0.36, 0.5, 0.2).ball('cream', 0, 1.16, -0.2, 0.1).box('cream', 0, 1.02, -0.2, 0.05, 0.08, 0.05);
+      for (const s of [-1, 1]) { o.box('navy', s * 0.1, 0.56, 0.12, 0.12, 0.12, 0.5).box('navy', s * 0.1, 0.3, 0.4, 0.1, 0.5, 0.1).box('black', s * 0.1, 0.04, 0.46, 0.1, 0.08, 0.22).box('cream', s * 0.32, 0.77, 0.2, 0.06, 0.03, 0.14); }
+      o.cyl('dark', 0, 0.66, 0.16, 0.16, 0.06).cyl('dark', 0, 0.72, 0.16, 0.09, 0.08); break; }
+    case 'writing': o.box('wood', 0, h - 0.03, 0, w, 0.06, d); for (const s of [-1, 1]) o.box('wood', s * (w / 2 - 0.25), (h - 0.06) / 2, 0, 0.45, h - 0.06, d - 0.05);
+      o.box('white', 0.35, h + 0.005, -0.05, 0.3, 0.01, 0.22).box('white', 0.42, h + 0.012, 0.02, 0.3, 0.01, 0.22, [0, 0.3, 0]).box('cream', 0, h + 0.03, 0.25, 0.22, 0.06, 0.15).box('burlap', 0, h + 0.062, 0.25, 0.23, 0.006, 0.02)
+        .cyl('gold', -0.7, h + 0.2, -0.2, 0.02, 0.4).cyl('emerald', -0.7, h + 0.42, -0.15, 0.08, 0.1, undefined, 0.14).cyl('black', 0.7, h + 0.06, -0.2, 0.04, 0.12); break;
+    case 'bed': { const X = Math.abs(Math.sin(f.yaw)) > 0.5 ? d : w, Z = Math.abs(Math.sin(f.yaw)) > 0.5 ? w : d;
+      o.box('wood', 0, 0.2, 0, X, 0.4, Z).box('cloth', 0, 0.47, 0, X - 0.1, 0.14, Z - 0.1).box('wine', 0.25, 0.56, 0, X - 0.6, 0.04, Z - 0.06).box('white', -X / 2 + 0.3, 0.6, 0, 0.4, 0.12, Z - 0.5).box('wood', -X / 2 + 0.03, 0.55, 0, 0.06, 1.1, Z); break; }
+    case 'wardrobe': { const X = Math.abs(Math.sin(f.yaw)) > 0.5 ? d : w, Z = Math.abs(Math.sin(f.yaw)) > 0.5 ? w : d;
+      o.box('wood', 0, h / 2, 0, X, h, Z).box('dark', 0, h / 2, Z / 2 + 0.005, 0.02, h - 0.2, 0.01); for (const s of [-1, 1]) o.cyl('gold', s * 0.08, 1.1, Z / 2 + 0.03, 0.015, 0.12); break; }
+    case 'radio': o.box('wood', 0, 0.5, 0, 1, 1, 0.6).box('burlap', 0, 0.62, 0.305, 0.8, 0.4, 0.01).box('cream', 0, 0.94, 0.305, 0.5, 0.08, 0.01).cyl('bronze', -0.3, 0.94, 0.32, 0.04, 0.03, [Q, 0, 0]).cyl('bronze', 0.3, 0.94, 0.32, 0.04, 0.03, [Q, 0, 0]); break;
+    case 'bath': { const X = Math.abs(Math.sin(f.yaw)) > 0.5 ? d : w, Z = Math.abs(Math.sin(f.yaw)) > 0.5 ? w : d;
+      o.box('marble', 0, 0.3, 0, X, 0.6, Z).box('sky', 0, 0.61, 0, X - 0.2, 0.01, Z - 0.2); for (const s of [-1, 1]) { o.box('marble', s * (X / 2 - 0.05), 0.66, 0, 0.1, 0.12, Z).box('marble', 0, 0.66, s * (Z / 2 - 0.05), X, 0.12, 0.1); }
+      o.cyl('gold', 0, 0.95, -Z / 2 + 0.1, 0.02, 0.5).cyl('gold', 0, 1.18, -Z / 2 + 0.22, 0.02, 0.26, [Q, 0, 0]); break; }
+    case 'screen': o.box('cloth', 0, 1.05, 0, 0.04, 1.6, d - 0.1).box('steel', 0, 1.87, 0, 0.06, 0.04, d).box('steel', 0, 0.25, 0, 0.06, 0.04, d); for (const s of [-1, 0, 1]) o.cyl('steel', 0, 0.9, s * (d / 2 - 0.05), 0.02, 1.8); break;
+    case 'cot': { const X = Math.abs(Math.sin(f.yaw)) > 0.5 ? d : w, Z = Math.abs(Math.sin(f.yaw)) > 0.5 ? w : d, y = h - 0.15;
+      o.box('steel', 0, y, 0, X, 0.05, Z).box('white', 0, y + 0.08, 0, X - 0.1, 0.1, Z - 0.1).box('cloth', -X / 2 + 0.25, y + 0.17, 0, 0.35, 0.08, Z - 0.3); for (const [lx, lz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) o.cyl('steel', lx * (X / 2 - 0.05), y / 2, lz * (Z / 2 - 0.05), 0.02, y); break; }
+    case 'flift': o.box('dark', 0, h / 2, -0.3, w, h, 0.6).box('grate', 0, h / 2 - 0.1, 0.03, w - 0.5, h - 0.4, 0.04); for (const s of [-1, 1]) o.box('hazard', s * (w / 2 - 0.12), h / 2, 0.08, 0.24, h, 0.24); o.box('hazard', 0, h - 0.1, 0.08, w, 0.2, 0.24).ball('amber', 0, h + 0.15, 0.1, 0.1).box('steel', w / 2 + 0.2, 1.3, 0.1, 0.25, 0.4, 0.1).ball('red', w / 2 + 0.2, 1.36, 0.17, 0.04); break;
+    case 'conveyor': o.box('dark', 0, h - 0.05, 0, w, 0.1, d - 0.2); for (const s of [-1, 1]) o.box('steel', 0, h - 0.12, s * (d / 2 - 0.05), w, 0.24, 0.08); for (let k = 0; k <= w / 2; k++) for (const s of [-1, 1]) o.cyl('steel', -w / 2 + k * 2, (h - 0.24) / 2, s * (d / 2 - 0.1), 0.04, h - 0.24);
+      for (let k = 0; k < w / 1.4; k++) { const x = -w / 2 + 0.6 + k * 1.4; o.box(k % 3 ? 'copper' : 'tech', x, h + 0.08, (hash(k, 3) - 0.5) * 0.6, 0.3, 0.14, 0.24); } break;
+    case 'workbench': o.box('wood', 0, h - 0.03, 0, w, 0.06, d); for (const [lx, lz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) o.box('steel', lx * (w / 2 - 0.06), (h - 0.06) / 2, lz * (d / 2 - 0.06), 0.06, h - 0.06, 0.06);
+      o.box('steel', -0.8, h + 0.05, 0.1, 0.35, 0.1, 0.2).cyl('copper', 0.2, h + 0.06, -0.1, 0.1, 0.12, [Q, 0, 0]).box('tech', 0.9, h + 0.1, 0, 0.4, 0.2, 0.3).cyl('dark', 0, 2.6, 0, 0.01, 1.6).cyl('green', 0, 1.8, 0, 0.3, 0.16, undefined, 0.1).ball('amber', 0, 1.7, 0, 0.07); break;
+    case 'bunk': { const X = Math.abs(Math.sin(f.yaw)) > 0.5 ? d : w, Z = Math.abs(Math.sin(f.yaw)) > 0.5 ? w : d;
+      for (const [lx, lz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) o.cyl('rust', lx * (X / 2 - 0.05), h / 2, lz * (Z / 2 - 0.05), 0.03, h);
+      for (const y of [0.35, 1.4]) o.box('rust', 0, y, 0, X, 0.05, Z).box('burlap', 0, y + 0.08, 0, X - 0.12, 0.1, Z - 0.12).box('cloth', 0, y + 0.15, -Z / 2 + 0.3, X - 0.4, 0.06, 0.4); break; }
+    case 'breaker': { const X = Math.abs(Math.sin(f.yaw)) > 0.5 ? d : w, Z = Math.abs(Math.sin(f.yaw)) > 0.5 ? w : d;
+      o.box('green', 0, h / 2, 0, X, h, Z).box('hazard', 0, h + 0.03, 0, X + 0.04, 0.06, Z + 0.04).box('steel', 0, 1.3, Z / 2 + 0.05, 0.06, 0.5, 0.06).ball('red', 0, 1.56, Z / 2 + 0.05, 0.06).box('lampR', -0.3, 1.6, Z / 2 + 0.01, 0.08, 0.08, 0.02); break; }
+    case 'foremandesk': o.box('steel', 0, h / 2, 0, w, h, d).box('wood', 0, h + 0.02, 0, w + 0.05, 0.04, d + 0.05).box('wine', 0.4, h + 0.06, 0, 0.32, 0.05, 0.24).box('white', -0.3, h + 0.045, 0.05, 0.24, 0.01, 0.3).cyl('dark', -0.8, h + 0.2, -0.2, 0.02, 0.36).cyl('green', -0.8, h + 0.4, -0.2, 0.1, 0.12, undefined, 0.04); break;
+    case 'kitchen': { const X = Math.abs(Math.sin(f.yaw)) > 0.5 ? d : w, Z = Math.abs(Math.sin(f.yaw)) > 0.5 ? w : d;   // кухня-автомат «Уют»: шкафы, плита, рука-манипулятор над плитой
+      o.box('cream', 0, h / 2, 0, X, h, Z).box('steel', 0, h + 0.02, 0, X + 0.04, 0.04, Z + 0.04).box('mint', 0, 2.1, -Z / 2 + 0.2, X, 0.7, 0.4).box('dark', -1.4, h + 0.05, 0, 0.8, 0.02, 0.6);
+      for (let k = 0; k < 6; k++) o.box('steel', -X / 2 + 0.5 + k * (X - 1) / 5, h / 2, Z / 2 + 0.01, 0.02, h - 0.2, 0.01);
+      o.cyl('steel', -1.4, 1.75, -0.1, 0.05, 0.9).box('steel', -1.25, 1.55, 0.1, 0.06, 0.06, 0.45, [0.6, 0, 0]).ball('lampG', -1.4, 2.22, -0.1, 0.06).cyl('dark', -1.25, 1.3, 0.3, 0.04, 0.12); break; }
+    case 'tvwall': o.box('wood', 0, h / 2, 0, w, h, d).box('lampB', 0, 1.4, d / 2 + 0.01, 2.6, 1.4, 0.02).box('gold', 0, 1.4, d / 2 + 0.005, 2.8, 1.6, 0.01); for (const s of [-1, 1]) o.box('burlap', s * 2.2, 1.1, d / 2 + 0.01, 0.8, 1.6, 0.02); break;
+    case 'pool': o.box('tile', 0, 0.06, 0, w, 0.12, d).box('sky', 0, 0.2, 0, w - 0.6, 0.02, d - 0.6); for (const s of [-1, 1]) { o.box('marble', s * (w / 2 - 0.15), 0.18, 0, 0.3, 0.3, d).box('marble', 0, 0.18, s * (d / 2 - 0.15), w, 0.3, 0.3); } o.cyl('steel', w / 2 - 0.45, 0.6, -d / 2 + 0.6, 0.03, 0.9).cyl('steel', w / 2 - 0.45, 0.6, -d / 2 + 1.1, 0.03, 0.9); break;
+    case 'doortable': for (const s of [-1, 1]) o.box('crateBox', s * 0.6, 0.33, 0, 0.5, 0.66, 0.6); o.box('doorLeaf', 0, 0.69, 0, 1.9, 0.06, 0.9).cyl('steel', 0.3, 0.78, 0.1, 0.05, 0.12).cyl('steel', -0.2, 0.77, -0.15, 0.06, 0.1).box('white', -0.6, 0.73, 0.2, 0.2, 0.01, 0.15); break;
     default: o.box('tech', 0, h / 2, 0, w, h, d);
   }
 }
@@ -138,13 +188,38 @@ function decor(b: Build, H: Hall) {
     P('navy', 0, 4.8, -23.6, 26, 7.8, 0.1); b.cyl('lamp', x + 5, 5.8, -23.5, 1, 0.06, [Q, 0, 0], 1, 32); for (let k = 0; k < 40; k++) b.sphere('lamp', x - 12.6 + hash(k, 1) * 25, 3 + hash(k, 2) * 5, -23.5, 0.035); for (const s of [-1, 1]) P('carpetB', s * 10.75, 0.012, -3, 2.2, 0.024, 19);
     for (const [dx, dz, w] of HALL_DOORS) for (const s of [-1, 1]) b.box('gold', dx + s * (w / 2 - 0.05), 1.7, dz, 0.2, 3.4, 0.7);
   }
+  if (H.id === 'orbita') {   // панорама во всю северную стену: ночная долина, внизу жаровни Сто первого; люстры-кольца
+    P('navy', 0, 2.6, H.z0 + 0.3, 34, 3.6, 0.04); for (let k = 0; k < 7; k++) P('dark', -15 + k * 5 + hash(k, 1) * 2, 1.2 + hash(k, 2) * 0.5, H.z0 + 0.33, 3 + hash(k, 3) * 4, 0.8 + hash(k, 4) * 0.8, 0.02);
+    for (let k = 0; k < 70; k++) b.sphere(k % 4 ? 'amber' : 'lampR', x - 16.5 + hash(k, 5) * 33, 0.95 + hash(k, 6) * 0.35, H.z0 + 0.36, 0.025 + hash(k, 7) * 0.03);
+    P('glass', 0, 2.6, H.z0 + 0.42, 34, 3.6, 0.03); for (let k = 0; k <= 8; k++) P('gold', -17 + k * 4.25, 2.6, H.z0 + 0.46, 0.12, 3.7, 0.08); P('gold', 0, 4.45, H.z0 + 0.46, 34.2, 0.12, 0.1); P('gold', 0, 0.75, H.z0 + 0.46, 34.2, 0.12, 0.1);
+    for (const cx of [-12, 0, 12]) { b.cyl('gold', x + cx, 4.85, -6.5, 0.03, 0.3); b.torus('gold', x + cx, 4.6, -6.5, 1.1, 0.04, [Q, 0, 0]); for (let k = 0; k < 12; k++) { const a = k / 12 * PI * 2; b.sphere('lamp', x + cx + Math.sin(a) * 1.1, 4.5, -6.5 + Math.cos(a) * 1.1, 0.06); } }
+    P('carpetB', 0, 0.012, 2, 6, 0.024, 20); for (const s of [-1, 1]) P('gold', s * 3.05, 0.02, 2, 0.08, 0.03, 20);
+  }
+  if (H.id === 'apt58') {   // окно на север, пыль, остановившийся календарь; всё как оставили
+    P('navy', -2, 1.7, H.z0 + 0.3, 4, 1.6, 0.04); P('glass', -2, 1.7, H.z0 + 0.36, 4, 1.6, 0.03); P('wood', -2, 0.85, H.z0 + 0.4, 4.3, 0.1, 0.3); for (const s of [-1, 0, 1]) P('wood', -2 + s * 2, 1.7, H.z0 + 0.38, 0.08, 1.7, 0.06);
+    P('wine', -2, 1.7, H.z0 + 0.48, 0.6, 1.8, 0.04); P('carpetR', 0, 0.012, 0, 6, 0.024, 4); P('cream', 2.2, 1.9, H.z0 + 0.3, 0.5, 0.7, 0.02);
+  }
+  if (H.id === 'clinic') { for (const s of [-1, 1]) for (const z of [-6, 0, 6]) P('lamp', s * 6, 4.94, z, 2, 0.04, 0.4); P('emerald', 0, 0.012, 2, 3, 0.024, 18); P('hazard', 6, 0.012, -9.9, 3.8, 0.02, 0.3); }
+  if (H.id === 'tseh') {
+    for (const sx of [-12, 0, 12]) { b.cyl('dark', x + sx, 5.5, -1, 0.01, 1); b.cyl('green', x + sx, 4.95, -1, 0.35, 0.14, undefined, 0.12); b.sphere('amber', x + sx, 4.85, -1, 0.08); }
+    P('hazard', 0, 0.012, -4.1, 24, 0.02, 0.2); P('hazard', 0, 0.012, -1.9, 24, 0.02, 0.2); P('hazard', -9, 0.012, -9.9, 3.8, 0.02, 0.3);
+    for (const s of [-1, 1]) b.cyl('copper', x + s * 16.2, 5.2, 0, 0.12, 23, [Q, 0, 0]);
+  }
+  if (H.id === 'house7') {   // стена в сад: стекло во всю ширину, за ним — газон и забор
+    P('lime', 4, 1.4, H.z1 - 0.32, 14, 2.6, 0.03); P('glass', 4, 1.6, H.z1 - 0.38, 14, 3, 0.03); for (let k = 0; k <= 4; k++) P('steel', -3 + k * 3.5, 1.6, H.z1 - 0.4, 0.06, 3.2, 0.06);
+    P('carpetB', -2, 0.012, -3, 5, 0.024, 4);
+  }
+  if (H.id === 'shack') {   // окно заткнуто тряпкой, лампочка на проводе, бельё на верёвке
+    P('burlap', 3, 1.5, H.z0 + 0.3, 1.2, 0.8, 0.04); b.cyl('black', x, 2.3, -0.5, 0.008, 0.6); b.sphere('amber', x, 2.0, -0.5, 0.05); b.cyl('black', x + 1, 2.45, -4.5, 0.008, 6, [0, 0, Q]);   // бельё над нарами у северной стены — выше головы
+    for (let k = 0; k < 4; k++) P((['cloth', 'wine', 'burlap', 'sky'] as Mat[])[k], -1.4 + k * 1.6, 2.15, -4.5, 0.5, 0.55, 0.02);
+  }
 }
 function makeHall(H: Hall) {
   return (b: Build) => {
     const s = STYLE[H.id], cz = (H.z0 + H.z1) / 2, w = H.x1 - H.x0, d = H.z1 - H.z0, [fm, uv] = FLOOR[H.id];
     for (const q of HALL_BOXES) if (q.kind === 'wall' && q.x > H.x0 - 1 && q.x < H.x1 + 1) wall(b, q, s);
     if (H.id === 'aurora') for (const [x, z, dw] of HALL_DOORS) b.box('cream', x, (3.4 + H.h) / 2, z, dw, H.h - 3.4, 0.5);
-    b.box(fm, H.cx, -0.05, cz, w + 0.5, 0.1, d + 0.5, undefined, uv); if (H.id !== 'cosmos') b.box(H.id === 'bar' ? 'concrete' : 'ceil', H.cx, H.h + 0.08, cz, w + 0.5, 0.16, d + 0.5);
+    b.box(fm, H.cx, -0.05, cz, w + 0.5, 0.1, d + 0.5, undefined, uv); if (H.id !== 'cosmos') b.box(CEIL[H.id] ?? 'ceil', H.cx, H.h + 0.08, cz, w + 0.5, 0.16, d + 0.5);
     HALL_FURN[H.id].forEach((f, i) => draw(b, f, i)); decor(b, H);
   };
 }
@@ -252,6 +327,12 @@ const EXTRA: Record<HallId, () => ReactNode> = {
   slots: () => { const x = HALLS.slots.cx; return <><RaceBoard /><Neon text="КАССА" pos={[x - 11.6, 3.2, -10.2]} w={2.2} color="#ffd35a" /><Neon text="КОСТИ" pos={[x + 13.6, 3, -7.6]} rot={-Q} w={2.4} color="#7dffb0" /><Neon text="АВТОМАТИКА" pos={[x, 4.2, 11.6]} rot={PI} w={5.6} color="#7dffb0" /></>; },
   bar: () => { const x = HALLS.bar.cx; return <><Neon text="СТО ГРАММ" pos={[x, 3.6, -7.2]} w={3.6} color="#ffb04a" /><Stencil text="ЖЕТОНЫ НЕ БЕРЁМ" pos={[x - 5.6, 2.7, -7.7]} rot={[0, 0, 0]} w={2.6} h={0.4} color="#e8dcc0" /><Stencil text="ДЕЛА" pos={[x + 7.7, 2.7, 3.2]} rot={[0, -Q, 0]} w={1.2} h={0.36} color="#e8dcc0" /><Stove /></>; },
   sun: () => <SunHall />,
+  orbita: () => { const x = HALLS.orbita.cx; return <><Neon text="ОРБИТА" pos={[x, 4.1, 13.6]} rot={PI} w={4} color={PAL.amber} /><Stencil text="40-й ЭТАЖ · ВИД НА ДОЛИНУ" pos={[x + 15.6, 2.2, 10.2]} rot={[0, -Q, 0]} w={2.6} h={0.3} color={PAL.cream} /></>; },
+  apt58: () => { const x = HALLS.apt58.cx; return <><Stencil text="23 ОКТЯБРЯ" pos={[x + 2.2, 1.95, -7.66]} rot={[0, 0, 0]} w={0.46} h={0.16} color={PAL.rustDark} /><Stencil text="9:47" pos={[x + 4.6, 2.4, -7.68]} rot={[0, 0, 0]} w={0.6} h={0.3} color={PAL.cream} /></>; },
+  clinic: () => { const x = HALLS.clinic.cx; return <><Neon text="ЗДОРОВЬЕ" pos={[x, 3.8, -11.6]} w={4.4} color={PAL.neonTeal} /><Stencil text="ГРУЗОВОЙ · ТОЛЬКО ПЕРСОНАЛ" pos={[x + 6, 3.6, -11.6]} rot={[0, 0, 0]} w={2.6} h={0.3} color={PAL.vaultYellow} /><Stencil text="РАДОНОВЫЕ ВАННЫ · ПО ЗАПИСИ" pos={[x, 3.4, 11.6]} rot={[0, PI, 0]} w={3.6} h={0.4} color={PAL.navy} /></>; },
+  tseh: () => { const x = HALLS.tseh.cx; return <><Stencil text="ЦЕХ № 1 · ПЛАН: МИЛЛИОН ГОСТЕЙ" pos={[x, 4.2, -11.7]} rot={[0, 0, 0]} w={6} h={0.6} color={PAL.vaultYellow} /><Stencil text="ДОЛГ ОТРАБАТЫВАЕТСЯ ЧЕСТНО" pos={[x + 4, 3.2, 11.7]} rot={[0, PI, 0]} w={4.4} h={0.4} color={PAL.cream} /><Stencil text="УСТАВ ВЫСТАВКИ · ПРАВИЛО 12: ОТРАБОТКА НЕ ДОЛЬШЕ ГОДА" pos={[x - 16.7, 2.4, 2]} rot={[0, Q, 0]} w={3.4} h={0.26} color={PAL.concrete} /></>; },
+  house7: () => { const x = HALLS.house7.cx; return <Stencil text="ДОМ-АВТОМАТ «УЮТ»" pos={[x - 8, 2.7, -8.66]} rot={[0, 0, 0]} w={2.4} h={0.3} color={PAL.navy} />; },
+  shack: () => { const x = HALLS.shack.cx; return <Stencil text="НЕ СОРИТЬ. ТУТ ЖИВУТ" pos={[x - 2, 1.7, -4.68]} rot={[0, 0, 0]} w={1.8} h={0.3} color={PAL.cream} />; },
   spire: () => { const x = HALLS.spire.cx; return <><Mosaic />{HALL_FURN.spire.filter(f => f.t === 'guard').map(f => <Guard key={f.x + f.z} f={f} />)}<Stencil text="ЛИФТ" pos={[x - 11.4, 4.4, -14.4]} rot={[0, 0, 0]} w={1.8} h={0.5} color="#8a5a1a" /><Stencil text="ЛИФТ" pos={[x + 11.4, 4.4, -14.4]} rot={[0, 0, 0]} w={1.8} h={0.5} color="#8a5a1a" /><Neon text="МЫ ЖДЁМ ВАС С 2077 ГОДА" pos={[x, 12.5, -15.5]} w={7} color="#ffd35a" /></>; },
   aurora: () => { const x = HALLS.aurora.cx; return <><Curtain /><Loto /><Neon text="АВРОРА" pos={[x, 5.6, 7.35]} w={6} color="#ff5fa8" /><Neon text="СПОРТЛОТО-2077" pos={[x, 3.4, 7.35]} w={3.6} color="#ffd35a" /><Neon text="СЕГОДНЯ ПРЕДСТАВЛЕНИЕ · 19:00–23:00" pos={[x, 7, 6.65]} rot={PI} w={8} color="#ffd35a" /><Neon text="БУФЕТ" pos={[x - 19.6, 3.2, 13]} rot={Q} w={2.2} /></>; },
 };
@@ -267,7 +348,9 @@ function Colliders() {
 function OneHall({ H }: { H: Hall }) {
   const g = useRef<THREE.Group>(null!), [here, setHere] = useState(false), make = useMemo(() => makeHall(H), [H]), Extra = EXTRA[H.id];
   const people = useMemo(() => NPCS.filter(n => HALL_DWELLERS.some(d => d.id === n.id) && hallAt(n.x) === H), [H]);
-  useFrame(() => { const on = hallAt(net.me.x) === H; g.current.visible = on; if (on !== here) setHere(on); });
-  return <group ref={g} name={`hall_${H.id}`}><Static make={make} top={H.h} /><Extra />{here && <>{people.map(n => <SNpc key={n.id} n={n} />)}{HALL_GUESTS[H.id].map((q, i) => <Guest key={i} q={q} />)}</>}</group>;
+  // кто виден по флагам (Костя в цеху, потом дома): пересчёт, когда флаги меняются, пока вы внутри
+  const seen = (n: (typeof people)[number]) => (!n.show || flagOn(n.show)) && (!n.gone || !flagOn(n.gone)), [vis, setVis] = useState(() => people.filter(seen).map(n => n.id).join());
+  useFrame(() => { const on = hallAt(net.me.x) === H; g.current.visible = on; if (on !== here) setHere(on); if (on) { const v = people.filter(seen).map(n => n.id).join(); if (v !== vis) setVis(v); } });
+  return <group ref={g} name={`hall_${H.id}`}><Static make={make} top={H.h} /><Extra />{here && <>{people.filter(n => vis.split(',').includes(n.id)).map(n => <SNpc key={n.id} n={n} />)}{HALL_GUESTS[H.id].map((q, i) => <Guest key={i} q={q} />)}</>}</group>;
 }
 export function ZavtraHalls() { return <group name="zavtraHalls"><Colliders />{HALL_LIST.map(H => <OneHall key={H.id} H={H} />)}</group>; }

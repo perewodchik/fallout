@@ -9,6 +9,8 @@ import { UNION_ITEMS } from './legends/union.ts';
 import { ZAVTRA_ITEMS } from './legends/zavtra.ts';
 import { M11_ITEMS } from './legends/m11.ts';
 import { PLATEAU_ITEMS } from './legends/plateau.ts';
+import { EXPO_ITEMS } from './legends/expo.ts';
+import { PROGRESS_ITEMS } from './legends/progress.ts';
 import { VAULT_ITEMS } from './vaults/vaultsData.ts';
 import { PLACE_CONTAINERS, type Town } from './places.ts';
 
@@ -112,6 +114,8 @@ export const ITEMS: Record<string, ItemDef> = {
   ...ZAVTRA_ITEMS,
   ...M11_ITEMS,
   ...PLATEAU_ITEMS,
+  ...EXPO_ITEMS,
+  ...PROGRESS_ITEMS,
   ...VAULT_ITEMS,
 };
 export const CAT_NAMES: Record<ItemCat, string> = { weapon: 'Оружие', aid: 'Помощь', ammo: 'Патроны', junk: 'Хлам', part: 'Компоненты', key: 'Ключевое', money: 'Деньги' };

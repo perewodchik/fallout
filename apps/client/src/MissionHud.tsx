@@ -53,7 +53,7 @@ export function interactHidden(it: Interactable): boolean {
   if (it.id === 'l10_console' && (net.mednogorsk?.l10?.live ? !f.efir_final : false)) return true;
   if (it.id === 'l10_console') it.name = f.efir_final ? 'Сказать последнее слово' : net.mednogorsk?.l10?.ending ? 'Пульт «Волны»: что услышала долина' : 'Пульт «Волны»: свести передачу';
   // «Всё на зеро»: пока нужен машинный зал, правый лифт Шпиля везёт прямо туда; рычаг уже держат — держать нечего
-  if (it.id === 'zh_up_sun' && (!f.m11_key || f.m11_regulator) || it.id === 'zavtra_h_lift_2' && f.m11_key && !f.m11_regulator) return true;
+  if (it.id === 'zh_up_sun' && (!f.m11_key || f.m11_regulator)) return true;
   if (it.id === 'm11_lever' && (f.m11_wedge || net.legends.flags.m11_open)) return true;
   if (it.id === 'volna_gate') it.name = net.legends.flags.volna_gate ? 'Открыть ворота танцплощадки' : 'Закрыть ворота танцплощадки';
   if (it.id === 'l09_stash' && net.mednogorsk?.l09?.stashLooted) return true;
@@ -149,9 +149,19 @@ export function MissionHud() {
   }, []);
   // реплика собеседника — вслух; разговор закрыт — замолчал
   const line = net.dlg.node ? DIALOGS[net.dlg.npc ?? 'hvat']?.[net.dlg.node] : null, said = useRef<unknown>(null);
-  // вслух — ровно то, что написано в окне: ответ на ваши слова, особый текст узла или сама реплика
-  const shown = line ? talkNow(net.dlg.npc)?.a ?? net.dlg.text ?? line.text : null;
-  useEffect(() => { if (line && shown) { said.current = shown; void speak(line.who, shown); } else if (said.current) { said.current = null; hush(); } }, [line, shown]);
+  const ownNow = line ? talkNow(net.dlg.npc) : null;
+  // вслух — ровно то, что написано в окне: ответ на ваши слова, особый текст узла или сама реплика.
+  // Пока NPC думает над свободным вопросом (st === 'think'), НЕ откатываемся на исходную фразу узла!
+  const shown = !line ? null : ownNow ? (ownNow.st === 'think' ? null : (ownNow.a ?? null)) : (net.dlg.text ?? line.text);
+  useEffect(() => {
+    if (line && shown) {
+      if (said.current !== shown) { said.current = shown; void speak(line.who, shown); }
+    } else if (!line && said.current) {
+      said.current = null; hush();
+    } else if (ownNow?.st === 'think') {
+      hush();
+    }
+  }, [line, shown, ownNow?.st]);
   const at = net.quest.stage + (net.quest.flags.m00 ? Object.keys(net.quest.flags).filter(k => k.startsWith('m00')).length / 100 : 0);
   const seen = useRef({ key: '', at: 0 }), goalKey = `${at} ${goal2()?.id ?? ''}`; if (seen.current.key !== goalKey) seen.current = { key: goalKey, at: performance.now() };
   const step = net.quest.stage === S.alarm ? m00Step(net.quest.flags) : null;
@@ -245,8 +255,23 @@ function Dialog() {
   return (
     <div className="panel dialog">
       <div className="who"><strong>{node.who}</strong></div>
-      <div className="line">{own?.a ?? d.text ?? node.text}</div>
-      {own && <div className="muted small">{thinking ? `Вы: «${own.q}»` : own.st === 'off' ? 'Свободный разговор сейчас не работает: на ПК хоста нет входа в Claude (npm run klod:login) или кончился лимит. Готовые ответы ниже работают.' : `Вы: «${own.q}»`}</div>}
+      {own ? (
+        <div className="dlg-qa">
+          <div className="dlg-ask"><em>Вы</em><span>{own.q}</span></div>
+          {thinking ? (
+            <div className="line dlg-ans thinking">{node.who} думает…</div>
+          ) : own.st === 'off' ? (
+            <>
+              <div className="line dlg-ans">{own.a ?? d.text ?? node.text}</div>
+              <div className="muted small">Свободный разговор сейчас недоступен (нет входа в Claude или лимит). Готовые ответы ниже работают.</div>
+            </>
+          ) : (
+            <div className="line dlg-ans">{own.a}</div>
+          )}
+        </div>
+      ) : (
+        <div className="line">{d.text ?? node.text}</div>
+      )}
       {node.options && <div className="opts">{visibleOptions().map((i, n) => {
         const o = node.options![i];
         const c = d.checks.find(c => c.i === i);

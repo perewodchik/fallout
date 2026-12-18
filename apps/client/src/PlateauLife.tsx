@@ -92,7 +92,7 @@ function NightGlow() {
   const beams = useRef<THREE.Group>(null!), pools = useRef<THREE.InstancedMesh>(null!);
   const S = P.spire, top = S.h + S.towerH;
   const beamGeo = useMemo(() => { const g = new THREE.ConeGeometry(16, 360, 24, 1, true); g.translate(0, -180, 0); g.rotateX(Math.PI); return g; }, []);   // вершина в 0, раструб — вверх
-  const spots = useMemo(() => { const out: [number, number][] = []; for (const x of PROSPECT_LAMPS) for (const s of [-1, 1]) out.push([x, s * P.prospect.lamps]); for (const z of ALLEY_LAMPS) for (const s of [-1, 1]) out.push([s * 13, z]); for (const x of SLUM_LAMPS) out.push([x, P.road.z + 9.5]); return out; }, []);
+  const spots = useMemo(() => { const out: [number, number][] = []; for (const x of PROSPECT_LAMPS) for (const s of [-1, 1]) out.push([x, P.prospect.z + s * P.prospect.lamps]); for (const z of ALLEY_LAMPS) for (const s of [-1, 1]) out.push([s * 13, z]); for (const x of SLUM_LAMPS) out.push([x, P.road.z + 9.5]); return out; }, []);
   const poolMesh = useMemo(() => { const g = new THREE.CircleGeometry(4.5, 24); g.rotateX(-Math.PI / 2); const m = new THREE.InstancedMesh(g, POOL, spots.length); const o = new THREE.Object3D();
     spots.forEach(([x, z], i) => { o.position.set(W(x), 0.06, z); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.raycast = noRay; m.renderOrder = 2; return m; }, [spots]);
   useFrame(({ clock }) => {

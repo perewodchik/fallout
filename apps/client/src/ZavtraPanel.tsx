@@ -18,9 +18,7 @@ type Msg = Record<string, unknown>;
 type Tab = 'games' | 'cash' | 'guide' | 'deals' | 'spire';
 type Game = 'roulette' | 'blackjack' | 'slots' | 'sekach' | 'dice' | 'race' | 'sportloto';
 const TABS: [Tab, string][] = [['games', 'Игры'], ['cash', 'Касса и вход'], ['guide', 'Экскурсия'], ['deals', 'Дела города'], ['spire', 'Шпиль']];
-/** У какой точки стоят — та вкладка и открывается */
-const START: Record<string, Tab> = { zavtra_gate: 'cash', zavtra_station: 'cash', zavtra_sewer: 'deals', zavtra_guide7: 'guide', zavtra_casino: 'games', zavtra_spire: 'spire',
-  zavtra_p_guide7: 'guide', zavtra_p_sber: 'cash', zavtra_h_cash_cosmos: 'cash', zavtra_h_cash_slots: 'cash', zavtra_h_lift_1: 'spire', zavtra_h_lift_2: 'spire', zavtra_h_deals: 'deals', zavtra_p_station: 'cash', zavtra_p_tolk: 'deals' };
+/** Окно открывают только игровые столы (zavtra_t_*): касса, экскурсия, дела и лифт стали людьми и точками в мире (решение Р2, docs/locations/progress-v2.md) */
 const GAME: Record<Game, [name: string, how: string]> = {
   roulette: ['Рулетка', 'Ставьте фишки прямо на сукно: на число, цвет, дюжину или линию между числами. Число платит 35 к 1, дюжина 2 к 1, цвет 1 к 1.'],
   blackjack: ['Очко', 'Наберите больше очков, чем крупье, но не больше 21.'],
@@ -53,7 +51,7 @@ export function ZavtraHud() {
   const [, tick] = useState(0), open = net.panel?.kind === 'zavtra', at = open ? net.panel!.id : '';
   const [tab, setTab] = useState<Tab>('games'), [wheel, setWheel] = useState('');
   useEffect(() => { const t = setInterval(() => tick(n => n + 1), 300); return () => clearInterval(t); }, []);
-  useEffect(() => { setWheel(''); if (at) setTab(START[at] ?? 'games'); }, [at]);
+  useEffect(() => { setWheel(''); if (at) setTab('games'); }, [at]);
   if (!open) return null;
   const v = net.zavtra as MsgZavtraView | null, send = (m: Msg) => { sfx('ui'); net.legendsCmd({ do: 'zavtra', ...m }); };
   if (!v) return <div className="hubwrap"><div className="panel hub shop"><header>ГОРОД «ПРОГРЕСС»</header><p className="muted zpad">Загрузка…</p></div></div>;
@@ -69,7 +67,7 @@ export function ZavtraHud() {
       {tab === 'games' && <Games key={at} v={v} send={send} table={table} sit={setWheel} />}
       {tab === 'cash' && <Cash v={v} send={send} />}
       {tab === 'guide' && <Guide v={v} send={send} />}
-      {tab === 'deals' && <Deals v={v} send={send} start={at === 'zavtra_sewer' ? 'z09' : ''} />}
+      {tab === 'deals' && <Deals v={v} send={send} start='' />}
       {tab === 'spire' && <Spire v={v} send={send} />}
       <footer><span className="muted">{v.directorLine}</span><span className="muted"><kbd>Esc</kbd>закрыть</span></footer>
     </div></div>

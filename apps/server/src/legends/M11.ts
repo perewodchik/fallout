@@ -8,7 +8,7 @@ const DT = 1 / 30, CHIP = 'zavtra_chip';
 type Won = 'won' | 'talked' | 'paid' | 'robbed';
 export type Sun = 'swapped' | 'dark' | 'rest';
 /** Где по дороге к Арке стоят сбойные постовые (в метрах города) */
-const BOTS: [number, number][] = [[-6, 60], [7, 88], [-7, 138], [6, 168], [0, 198]];
+const BOTS: [number, number][] = [[-6, 150], [7, 160], [-17, 180], [17, 196], [0, 210]];   // аллея от Проспекта к Арке, в обход «Дружбы»
 
 export class M11 {
   private queue: [string, string, number][] = []; private wait = 0; private slow = 0; private holder = ''; private open = 0; private botsOut = false;

@@ -178,7 +178,7 @@ export class Mission {
     if (this.flags.m00 && this.stage === S.alarm && !it.id.startsWith('m00_')) return it.id === 'stairs3' ? 'Отбой: жилой уровень заперт до утра' : 'сейчас не нужно';
     if (it.gone && this.knows(it.gone)) return 'уже не нужно';
     if (it.id.startsWith('dig_')) { const why = this.salvage.why(it.id); if (why) return why; }
-    if (it.needs && !this.knows(it.needs)) return ({ code: 'Сначала добудьте код в офисе смотрителя', unlocked: 'Сначала введите код на терминале двери', keycard: 'Нужна ключ-карта уровня 1 (у доктора)', cargo: 'Подъёмник обесточен: откройте три вентиля охлаждения в реакторном зале' } as Record<string, string>)[it.needs] ?? 'Нельзя';
+    if (it.needs && !this.knows(it.needs)) return ({ code: 'Сначала добудьте код в офисе смотрителя', unlocked: 'Сначала введите код на терминале двери', keycard: 'Нужна ключ-карта уровня 1 (у доктора)', cargo: 'Подъёмник обесточен: откройте три вентиля охлаждения в реакторном зале', z10_job: 'Грузовой лифт: только для персонала клиники', m11_947: 'Кодовый замок на четыре цифры. Код знает тот, кто смотрел на часы Шпиля' } as Record<string, string>)[it.needs] ?? 'Нельзя';
     if (it.id === 'post_door' && p.s.z < 11.3) return 'Заперто изнутри. В пост попадают снизу — грузовым подъёмником из реакторного зала';
     if (Math.hypot(p.s.x - it.x, p.s.z - it.z) > it.r + 1 && !(it.auto && Math.hypot(p.s.x - it.auto[0], p.s.z - it.auto[1]) < it.auto[2] + 1.5) || it.y !== undefined && Math.abs(p.s.y - floorAt(p.s.x, p.s.z) - it.y) > 2) return 'далеко';
     if (it.id === 'cargo3' && !this.flags.keycard) return 'Подъёмник просит ключ-карту уровня 1 — она у доктора Мирского в медотсеке';

@@ -7,6 +7,7 @@ import type { DlgNode, Interactable } from '../mission.ts';
 import type { ItemDef } from '../items.ts';
 import { HALLS, inHalls } from './halls.ts';
 import { PLATEAU, inPlateau, pw } from './plateau.ts';
+import { EXPO_KPP } from './expo.ts';
 
 type P = [number, number];
 export const M11_PRICE = 400;
@@ -51,7 +52,7 @@ export const M11_DIALOGS: Record<string, Record<string, DlgNode>> = {
 /** Первая передача: Лёня ловит Директора, Вера узнаёт знак */
 export const M11_CALL: [string, string][] = [
   ['Кривой Лёня', 'Погодите. Тут ещё один отозвался. Говорит, директор. Говорит, двести лет ждёт. Включаю!'],
-  ['Директор', 'Товарищ главный инженер Сомова! Ваш вызов принят. Экспонат номер один, Регулятор потока, ожидает представителей конструктора. Билеты для вас в кассе, бесплатно. Приходите завтра!'],
+  ['Директор', 'Товарищ главный инженер Сомова! Ваш вызов принят. Экспонат номер один, Регулятор потока, ожидает представителей конструктора. Пропуска с транспортом ждут вас на КПП «Серпантин», вы в гостевом списке. Приезжайте завтра!'],
   ['Вера', 'Выставка? На щите был знак, ладони с солнцем. Я думала, это завод… Он всё это время стоял под стеклом? Заберите его. Без Регулятора воду не запустить.'],
 ];
 export const M11_MEET = 'Представители конструктора! Наконец-то. Экспонат номер один в павильоне «Космос», под ракетой. Руками не трогать. Вам можно.';
@@ -61,7 +62,7 @@ export function m11Goal(f: Record<string, unknown>, w: Record<string, unknown>, 
   if (!f.m11_call || f.m11_bye) return null;
   const city = inPlateau(x), hall = inHalls(x), [lx, lz] = [x - pw(0, 0)[0], z], inside = city && Math.abs(lx) < PLATEAU.wall.x1 && lz < PLATEAU.wall.z1 - 1;
   const door = (d: { x: number; z: number; d: number }): P => pw(d.x, d.z + d.d / 2 + 2.4);
-  const road = (to: P, name: string, inner: P): { at: P[]; way: string } => hall ? { at: [inner], way: '' } : inside ? { at: [to], way: '' } : city ? { at: [pw(...(w.zavtra_entered ? [0, 236.5] as P : [-30, 244.2] as P))], way: w.zavtra_entered ? 'Вход в город через турникет Арки' : 'Билеты для вас бесплатные, касса слева от Арки' } : { at: [PLATEAU.surfSerp], way: `${name} в городе «Прогресс». Дорога наверх, «Серпантин», на востоке долины` };
+  const road = (to: P, name: string, inner: P): { at: P[]; way: string } => hall ? { at: [inner], way: '' } : inside ? { at: [to], way: '' } : city ? { at: [pw(0, 236.5)], way: 'Вход в город через турникет Арки, по тому же пропуску' } : { at: [[EXPO_KPP.booth[0] - 1, EXPO_KPP.booth[1] + 2]], way: `${name} в городе «Прогресс». Въезд только на машине: КПП «Серпантин» на востоке долины, вы в гостевом списке` };
   if (f.m11_regulator) {
     const r = hall ? null : inside ? pw(0, 223.5) : null;
     return { id: 'm11_out', goal: w.m11_sun === 'dark' ? 'Регулятор у вас. Роботы сбоят: пробейтесь к Арке и выйдите из города' : 'Регулятор у вас. Вернитесь к Арке и выйдите из города', hint: 'У выхода вас вызовет Вера', at: r ? [r] : [] };

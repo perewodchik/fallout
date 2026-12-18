@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { initKlodVoice, synthesizeKlod, synthesizeVoice } from './KlodVoice.ts';
+import { initKlodVoice, streamVoice, synthesizeKlod, synthesizeVoice } from './KlodVoice.ts';
 
 export interface VoiceLine { who: string; text: string; keys: string[] }
 export const VOICE_DIR = process.env.VOICE_DIR || fileURLToPath(new URL('../../../озвучка', import.meta.url));
@@ -28,6 +28,28 @@ export function voiceIndex(dir = VOICE_DIR): Record<string, string> {
 export function serveVoice(app: any) {
   initKlodVoice();
   app.get('/voice/index.json', (_q: any, res: any) => { res.set('Cache-Control', 'no-store'); try { res.json(voiceIndex()); } catch (e) { console.warn('озвучка: папка не прочиталась', e); res.json({}); } });
+  app.get('/voice/stream', async (q: any, res: any) => {
+    const who = typeof q.query?.who === 'string' ? q.query.who.slice(0, 120) : '';
+    const text = typeof q.query?.t === 'string' ? q.query.t : '';
+    if (!text.trim()) { res.status(400).end(); return; }
+    let headersSent = false;
+    let closed = false;
+    res.on('close', () => { closed = true; });
+    const r = await streamVoice(who || 'Житель', text, (pcm) => {
+      if (closed) return;
+      if (!headersSent) {
+        headersSent = true;
+        res.set({ 'Content-Type': 'application/octet-stream', 'X-Voice-Stream': 'pcm16-24k', 'Cache-Control': 'no-store' });
+        res.flushHeaders?.();
+      }
+      res.write(pcm);
+    });
+    if (closed) return;
+    if (headersSent) { res.end(); return; }
+    if (!r.cached) { res.status(503).end(); return; }
+    res.set({ 'Content-Type': 'audio/wav', 'Cache-Control': 'public, max-age=3600' });
+    res.send(r.cached);
+  });
   app.get('/voice/say', async (q: any, res: any) => {
     const who = typeof q.query?.who === 'string' ? q.query.who.slice(0, 120) : '';
     const text = typeof q.query?.t === 'string' ? q.query.t : '';

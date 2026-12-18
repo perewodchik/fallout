@@ -867,6 +867,12 @@ body.modal .klodthink { display: none; }
 .ownwords button { padding: 8px 14px; background: var(--a10); border: 1px solid var(--line2); color: var(--p); font: 600 16px var(--h); cursor: pointer; white-space: nowrap; } .ownwords button:disabled { opacity: .5; cursor: default; }
 .ownwords .ownmic.on { border-color: var(--bad); color: var(--bad); background: rgba(255, 90, 58, .15); }
 .dialog .opts button:disabled { opacity: .4; cursor: default; }
+.dlg-qa { display: flex; flex-direction: column; gap: 8px; margin-bottom: 4px; }
+.dlg-ask { display: flex; align-items: baseline; gap: 8px; padding: 6px 10px; background: rgba(0, 0, 0, .38); border-left: 2px solid var(--mut); color: var(--mut); font-size: 14px; line-height: 1.35; }
+.dlg-ask em { font: 700 11px var(--h); letter-spacing: .1em; text-transform: uppercase; font-style: normal; color: var(--acc); flex: none; }
+.dlg-ask span { color: var(--tx); opacity: .88; word-break: break-word; }
+.dlg-ans { padding: 8px 12px; background: var(--a10); border-left: 3px solid var(--acc); color: #fff; font-size: 16px; line-height: 1.4; }
+.dlg-ans.thinking { color: var(--mut); font-style: italic; border-left-color: var(--a45); }
 .chat.tip { width: auto; pointer-events: none; font-size: 17px; }
 
 /* Всплывашки: задания, уровень, опыт */

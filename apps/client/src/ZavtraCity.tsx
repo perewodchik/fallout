@@ -1,15 +1,17 @@
 // Въезд в город «Прогресс» со стороны долины (#037–#041).
-// Внизу — застава у Арки: пилоны с бетонными ладонями, держащими солнце, стены с башнями, кассы и турникеты, Гид-7 у справочной,
-// столы «Спутника» под тентом, люки канализации, станция монорельса «Выставка» с лестницей, шлагбаум и эстакада Серпантина.
+// Внизу — застава у Арки: пилоны с бетонными ладонями, держащими солнце, стены с башнями, в проёме КПП «Серпантин» (шлагбаум,
+// сетчатые ворота, будка сержанта, мешки, пешие у обочины — въезд только на машине, решение Р1 в docs/locations/progress-v2.md),
+// заваренные люки канализации, мёртвая станция монорельса «Выставка» и эстакада Серпантина.
 // За заставой — обрыв Восточного плато в 38 м (граница долины x 1480): по стене петлями поднимается Серпантин, рядом лезет
 // балка монорельса, а наверху за парапетом стоит город — кварталы с окнами, высотки, Шпиль, ракета «Космоса», Колесо.
-// Всё, во что упирается игрок у Арки, — ZAVTRA_GATE_BOXES (shared/legends/zavtra.ts). Окно города — ZavtraPanel.tsx.
+// Всё, во что упирается игрок у Арки, — ZAVTRA_GATE_BOXES (shared/legends/zavtra.ts) и EXPO_KPP_BOXES (shared/legends/expo.ts).
 import { useMemo, useRef, useState } from 'react';
 import { EXTRA_GROUND } from './extraGround';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ZAVTRA, ZAVTRA_GATE as G } from '../../../packages/shared/src/legends/zavtra.ts';
+import { EXPO_KPP as KPP } from '../../../packages/shared/src/legends/expo.ts';
 import { net } from './net';
 import { pbr } from './pbr';
 import { Sign } from './Surface';
@@ -153,68 +155,56 @@ function makeGate(k: Kit) {
   };
   wall(G.towers[0] + 1.6, G.pylons[0] - 1.5); wall(G.pylons[1] + 1.5, G.towers[1] - 1.6);
   for (const z of G.towers) { k.box('concrete', X, 4.5, z, 3.2, 9, 3.2); k.box('dark', X, 9.15, z, 3.6, 0.3, 3.6); k.cyl('dark', X, 9.6, z, 0.22, 0.6, 0.22, 8); k.sphere('lampN', X, 10.1, z, 0.42); }
-  // кассы: штукатурка, горчичный пояс, козырёк с латунной кромкой; окошко с прилавком — на запад, к долине; дверь и форточка — со двора
-  for (const z of G.booths) {
-    const x = X + 0.2;
-    k.box('dark', x, 0.21, z, 2.5, 0.4, 2.2); k.box('stucCream', x, 1.45, z, 2.4, 2.1, 2.1);
-    k.box('mustard', x, 2.32, z, 2.44, 0.24, 2.14); k.box('dark', x, 2.62, z, 2.9, 0.22, 2.6); k.box('gold', x, 2.5, z, 2.92, 0.04, 2.62);
-    k.box('glass', x - 1.21, 1.7, z, 0.04, 0.85, 1.4);
-    for (const dz of [-0.72, 0, 0.72]) k.box('steel', x - 1.225, 1.7, z + dz, 0.05, 0.92, 0.06);
-    for (const y of [1.25, 2.15]) k.box('steel', x - 1.225, y, z, 0.05, 0.06, 1.5);
-    k.box('dark', x - 1.3, 1.2, z, 0.22, 0.06, 1.6); k.box('steel', x - 1.22, 1.38, z, 0.03, 0.1, 0.36);   // прилавок и лоток для денег
-    const dz = z < 350 ? -0.45 : 0.45;
-    k.box('steel', x + 1.215, 1.05, z + dz, 0.04, 1.95, 0.85); k.box('dark', x + 1.23, 1.05, z + dz, 0.02, 1.97, 0.9);
-    k.box('gold', x + 1.245, 1.0, z + dz - Math.sign(dz) * 0.32, 0.04, 0.04, 0.14);
-    k.box('glass', x + 1.215, 1.75, z - dz * 0.9, 0.04, 0.5, 0.5); k.box('steel', x + 1.225, 1.48, z - dz * 0.9, 0.05, 0.05, 0.6);
-    k.box('steel', x + 0.6, 2.95, z + 0.5, 0.06, 0.5, 0.06); k.box('dark', x + 0.6, 3.22, z + 0.5, 0.3, 0.06, 0.3);   // вытяжка
-  }
-  // турникеты: узкие тумбы из нержавейки со скруглённым верхом, сигнальные огни и трёхлучевые вертушки
-  const arm = (d: THREE.Vector3) => { const g = new THREE.CylinderGeometry(0.022, 0.022, 0.5, 8); g.translate(0, 0.25, 0); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d)); return g; };
-  const ax = new THREE.Vector3(-1, 1, 0).normalize(), bx = new THREE.Vector3(1, 1, 0).normalize(), zz = new THREE.Vector3(0, 0, 1);
-  const tripod = mergeGeometries([0, 1, 2].map(i => { const t = i * Math.PI * 2 / 3; return arm(zz.clone().multiplyScalar(Math.cos(t)).addScaledVector(bx, Math.sin(t)).normalize()); }));
-  const hub = new THREE.CylinderGeometry(0.075, 0.09, 0.14, 14); hub.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), ax));
-  for (const z of G.lanes) {
-    k.box('dark', X, 0.03, z, 1.6, 0.06, 0.34); k.box('steel', X, 0.48, z, 1.5, 0.9, 0.26);
-    k.cyl('steel', X, 0.93, z, 0.13, 1.5, 0.13, 14, [0, 0, Math.PI / 2]);
-    k.box('teal', X - 0.76, 0.82, z + 0.07, 0.02, 0.07, 0.07); k.box('red', X - 0.76, 0.82, z - 0.07, 0.02, 0.07, 0.07);
-    k.box('dark', X - 0.3, 1.03, z + 0.1, 0.32, 0.03, 0.12);   // считыватель жетонов
-  }
-  for (const z of [G.booths[0] + 1.05, ...G.lanes]) {
-    const hz = z + (z === G.booths[0] + 1.05 ? 0.02 : 0.15);
-    k.add('dark', hub.clone(), X - 0.3, 0.95, hz + 0.1); k.add('gold', tripod.clone(), X - 0.3, 0.95, hz + 0.12);
-  }
 }
 
-/** Гид-7: площадка со стойкой-табличкой (сам робот — живой, в компоненте) */
-function makeGuidePad(k: Kit) {
-  const [x, z] = ZAVTRA.guideBooth;
-  k.cyl('dark', x, 0.08, z, 1.1, 0.16, 1.25, 18); k.cyl('steel', x - 0.95, 1.7, z - 0.75, 0.05, 3.4, 0.06, 8);
+/** КПП «Серпантин» в проёме Арки: шлагбаум в красно-кремовую полосу на стойке с противовесом, за ним откатные ворота из сетки
+ *  (пешком не пролезть), будка сержанта у южного пилона окошком к проезду, мешки с песком, фонарь на столбе.
+ *  У обочины — стоянка пеших: ящики, на которых сидят, бочка-печка, тряпичный навес. Коробки столкновений — EXPO_KPP_BOXES */
+function makeKpp(k: Kit) {
+  const X = KPP.x, z0 = KPP.z0, z1 = KPP.z1, L = z1 - z0, zc = (z0 + z1) / 2;
+  // ворота из сетки на рельсе: рама, сетка редкими прутьями, поверх — колючка
+  k.box('dark', X + 0.15, 0.04, zc, 0.3, 0.08, L);
+  for (const z of [z0 + 0.1, zc, z1 - 0.1]) k.box('steel', X + 0.15, 1.2, z, 0.1, 2.4, 0.1);
+  for (const y of [0.15, 2.35]) k.box('steel', X + 0.15, y, zc, 0.08, 0.08, L);
+  for (let z = z0 + 0.35; z < z1 - 0.2; z += 0.25) k.box('iron', X + 0.15, 1.25, z, 0.02, 2.2, 0.02);
+  for (let y = 0.45; y < 2.3; y += 0.3) k.box('iron', X + 0.15, y, zc, 0.02, 0.02, L - 0.2);
+  for (let z = z0 + 0.3; z < z1; z += 0.6) k.torus('iron', X + 0.15, 2.55, z, 0.17, 0.012, [0, Math.PI / 2, 0]);
+  // шлагбаум перед воротами: тумба с противовесом у южного пилона, стрела через весь проезд, подставка-рогатка у северного
+  const bx = X - 0.35;
+  k.box('dark', bx, 0.55, z0 + 0.35, 0.45, 1.1, 0.5); k.box('mustard', bx - 0.23, 0.75, z0 + 0.35, 0.02, 0.4, 0.4);
+  k.box('iron', bx, 1.05, z0 - 0.25, 0.3, 0.3, 0.7);
+  for (let i = 0; i < 14; i++) k.box(i % 2 ? 'cream' : 'red', bx, 1.05, z0 + 0.6 + i * 0.74 + 0.37, 0.1, 0.12, 0.74);
+  k.box('dark', bx, 0.5, z1 - 0.3, 0.12, 1.0, 0.12); k.box('dark', bx, 0.98, z1 - 0.3, 0.3, 0.06, 0.12);
+  k.box('red', bx - 0.09, 0.9, zc, 0.02, 0.22, 0.42); k.box('cream', bx - 0.1, 0.9, zc, 0.01, 0.12, 0.3);   // табличка «СТОП» на стреле
+  // будка сержанта: бетонный цоколь, крашеный лист, окошко на север к проезду, плоская крыша со свесом, дверь на запад
+  const [hx, hz] = KPP.booth;
+  k.box('concrete', hx, 0.15, hz, 2.5, 0.3, 2.3); k.box('stucCream', hx, 1.62, hz, 2.4, 2.6, 2.2);   // низ стены на 2 см выше цоколя: общая плоскость мерцала
+  k.box('stucTeal', hx, 1.6, hz, 2.42, 0.9, 2.22); k.box('rust', hx, 0.45, hz, 2.43, 0.3, 2.23);
+  k.box('dark', hx, 2.98, hz, 2.9, 0.16, 2.7); k.box('steel', hx, 3.08, hz, 2.6, 0.06, 2.4);
+  k.box('glass', hx, 1.85, hz + 1.115, 1.5, 0.8, 0.04); for (const dx of [-0.77, 0, 0.77]) k.box('steel', hx + dx, 1.85, hz + 1.12, 0.06, 0.86, 0.07);
+  k.box('dark', hx, 1.38, hz + 1.25, 1.6, 0.05, 0.3);   // полка под окошком: туда кладут пропуск
+  k.box('glass', hx - 1.215, 1.85, hz - 0.5, 0.04, 0.6, 0.6);
+  k.box('rust', hx - 1.22, 1.05, hz + 0.45, 0.05, 1.95, 0.85); k.box('gold', hx - 1.25, 1.0, hz + 0.15, 0.04, 0.04, 0.12);
+  k.cyl('steel', hx + 0.7, 3.4, hz - 0.6, 0.05, 0.7, 0.05, 8); k.cyl('dark', hx + 0.7, 3.78, hz - 0.6, 0.14, 0.08, 0.14, 10);   // печная труба
+  // мешки с песком полукругом у будки, со стороны проезда
+  for (let i = 0; i < 7; i++) { const a = -0.3 + i * 0.32, r = 2.0; for (let j = 0; j < 2; j++) k.box('sand', hx + 1.2 + Math.cos(a) * r * 0.5, 0.16 + j * 0.3, hz - 0.6 + Math.sin(a) * r * 0.3 - 1.2, 0.62, 0.28, 0.4, a + j * 0.2); }
+  // фонарь на столбе над проездом
+  k.cyl('steel', X - 1.3, 2.5, z0 + 0.6, 0.07, 5, 0.09, 8); k.box('steel', X - 0.8, 4.95, z0 + 0.6, 1.1, 0.06, 0.06); k.cyl('dark', X - 0.3, 4.82, z0 + 0.6, 0.22, 0.2, 0.08, 12); k.sphere('lampN', X - 0.3, 4.7, z0 + 0.6, 0.1);
+  // пешие у обочины: ящики-сиденья под каждым, кто сидит, бочка-печка, тряпичный навес на кольях, узлы
+  const seat = (x: number, z: number, a: number) => k.box('planks', x, 0.21, z, 0.6, 0.42, 0.45, a);
+  seat(1438.2, 342.4, 0.6); seat(1437.0, 341.8, 0.9); seat(1436.4, 358.6, 2.6);
+  k.cyl('rust', 1438.0, 0.42, 340.6, 0.3, 0.84, 0.3, 12); k.cyl('pit', 1438.0, 0.845, 340.6, 0.26, 0.01, 0.26, 12);
+  for (const [dx, dz] of [[-1.4, -1.1], [1.4, -1.1], [-1.4, 0.9], [1.4, 0.9]]) k.cyl('planks', 1437.8 + dx, 1.0, 341.4 + dz, 0.04, 2.0 - (dz > 0 ? 0.3 : 0), 0.04, 6);
+  k.add('canvasG', new THREE.BoxGeometry(3.0, 0.03, 2.3), 1437.8, 1.86, 341.3, [0.12, 0.05, 0]);
+  for (const [x, z, a] of [[1439.9, 340.2, 0.3], [1436.0, 340.3, -0.4], [1437.4, 359.8, 0.8]] as const) { k.box('canvasG', x, 0.18, z, 0.55, 0.36, 0.4, a); k.box('planks', x, 0.4, z, 0.4, 0.08, 0.3, a + 0.2); }   // узлы и мешки с пожитками
 }
 
-/** Уголок «Спутника»: автомат, стол рулетки, полосатый тент на четырёх стойках */
-function makeCasino(k: Kit) {
-  const [x, z] = ZAVTRA.plazaCasino;
-  for (const [dx, dz] of [[-1.6, -2.0], [1.6, -2.0], [-1.6, 2.6], [1.6, 2.6]]) k.cyl('steel', x + dx, 1.35, z + dz, 0.06, 2.7, 0.06, 8);
-  for (let i = 0; i < 6; i++) k.add(i % 2 ? 'cream' : 'canvasR', new THREE.BoxGeometry(3.5, 0.06, 0.8), x, 2.78 + (i < 3 ? i : 5 - i) * 0.05, z - 2.1 + i * 0.8 + 0.4, [0, 0, 0]);
-  // автомат: корпус, полукруглая крыша, окно барабанов, рычаг
-  const ax = x, az = z - 1.2;
-  k.box('blue', ax, 0.95, az, 0.72, 1.9, 0.92); k.cyl('blue', ax, 1.9, az, 0.46, 0.72, 0.46, 14, [0, 0, Math.PI / 2]);
-  k.box('dark', ax - 0.37, 1.32, az, 0.04, 0.42, 0.7); k.box('gold', ax - 0.38, 0.85, az, 0.05, 0.08, 0.8);
-  k.cyl('gold', ax, 1.2, az + 0.54, 0.03, 0.65, 0.03, 8, [0.35, 0, 0]);
-  // рулетка
-  k.cyl('dark', x + 0.4, 0.5, z + 1.4, 0.55, 1.0, 0.72, 14); k.cyl('teal', x + 0.4, 1.04, z + 1.4, 1.32, 0.14, 1.35, 24); k.torus('gold', x + 0.4, 1.12, z + 1.4, 1.32, 0.06, [Math.PI / 2, 0, 0]);
-}
-
-/** Люки старой канализации: бетонный оголовок, чугунная крышка сдвинута, во втором видна лестница */
+/** Люки старой канализации за шлагбаумом: крышки на месте и заварены крест-накрест (лаз в город закрыла охрана Выставки) */
 function makeHatches(k: Kit) {
-  const [x, z] = ZAVTRA.sewer;
-  k.cyl('concrete', x, 0.12, z, 0.85, 0.24, 0.9, 16); k.cyl('pit', x, 0.245, z, 0.6, 0.01, 0.6, 16); k.cyl('rust', x + 0.75, 0.27, z + 0.35, 0.62, 0.05, 0.62, 16);
-  const [hx, hz] = [1450.5, 360.5];
-  k.cyl('concrete', hx, 0.12, hz, 0.85, 0.24, 0.9, 16); k.cyl('pit', hx, 0.245, hz, 0.6, 0.01, 0.6, 16); k.cyl('rust', hx - 0.2, 0.27, hz + 0.95, 0.62, 0.05, 0.62, 16);
-  for (const dz of [-0.25, 0.25]) k.box('rust', hx - 0.35, 0.75, hz + dz, 0.05, 1.0, 0.05);
-  k.box('rust', hx - 0.35, 1.2, hz, 0.05, 0.05, 0.55);
-  // столбик с табличкой «Канализация» между люками
-  k.box('steel', 1449.6, 1.1, 361.3, 0.1, 2.2, 0.1);
+  for (const [x, z] of [ZAVTRA.sewer, [1450.5, 360.5] as [number, number]]) {
+    k.cyl('concrete', x, 0.12, z, 0.85, 0.24, 0.9, 16); k.cyl('rust', x, 0.265, z, 0.64, 0.05, 0.64, 16);
+    for (const a of [0.6, -0.6]) k.box('iron', x, 0.3, z, 1.4, 0.04, 0.08, a);
+  }
 }
 
 /** Станция монорельса «Выставка»: платформа на столбах, навес, лестница с калиткой, вагон «Стрела» на балке; миссия Союза под тентом */
@@ -443,56 +433,9 @@ function makeRoofs(k: Kit) {
 
 const makeStatic = (k: Kit) => {
   k.add('rock', cliffGeo(), 0, 0, 0);
-  makeGate(k); makeGuidePad(k); makeCasino(k); makeHatches(k); makeStation(k); makeCheckpoint(k);
+  makeGate(k); makeKpp(k); makeHatches(k); makeStation(k); makeCheckpoint(k);
   makeRamp(k, makeSerpentine(k)); makeRail(k); makeRim(k); makeTalus(k); makeRoofs(k);
 };
-
-/** Гид-7: латунный корпус-капсула, голова с козырьком и глазом, руки (правая указывает на Арку), юбка с соплом и пятно света под ним */
-function Guide7({ glow }: { glow: number }) {
-  const ref = useRef<THREE.Group>(null!), arm = useRef<THREE.Group>(null!);
-  const [x, z] = ZAVTRA.guideBooth;
-  const m = useMemo(() => ({
-    brass: std({ color: PAL.vaultYellow, metalness: 0.75, roughness: 0.3 }), dark: std({ color: PAL.navy, metalness: 0.6, roughness: 0.4 }),
-    visor: std({ color: PAL.neonTeal, transparent: true, opacity: 0.45, roughness: 0.1, metalness: 0.3 }),
-    eye: std({ color: PAL.cream, emissive: PAL.amber, emissiveIntensity: 2.6 * glow }), band: std({ color: PAL.teal, emissive: PAL.neonTeal, emissiveIntensity: 1.4 * glow }),
-    jet: std({ color: '#000', emissive: PAL.neonTeal, emissiveIntensity: 1.2, transparent: true, opacity: 0.35 * glow, depthWrite: false, blending: THREE.AdditiveBlending }),
-  }), [glow]);
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime;
-    if (ref.current) { ref.current.position.y = 1.25 + Math.sin(t * 2.6) * 0.1; ref.current.rotation.y = -Math.PI / 2 + Math.sin(t * 0.7) * 0.45; }
-    if (arm.current) arm.current.rotation.x = -2.2 + Math.sin(t * 1.9) * 0.25;
-  });
-  return (
-    <group position={[x, 0, z]}>
-      <mesh position-y={0.17} rotation-x={-Math.PI / 2} material={m.jet}><ringGeometry args={[0.72, 0.96, 24]} /></mesh>
-      <group ref={ref} position-y={1.25}>
-        <mesh material={m.brass} castShadow><capsuleGeometry args={[0.36, 0.5, 6, 14]} /></mesh>
-        <mesh position-y={0.05} rotation-x={Math.PI / 2} material={m.band}><torusGeometry args={[0.37, 0.045, 8, 24]} /></mesh>
-        <mesh position-y={0.82} material={m.dark} castShadow><sphereGeometry args={[0.28, 16, 12]} /></mesh>
-        <mesh position-y={0.86} material={m.visor}><sphereGeometry args={[0.3, 16, 10, -Math.PI / 2, Math.PI, 0, Math.PI * 0.55]} /></mesh>
-        <mesh position={[0, 0.84, 0.25]} material={m.eye}><sphereGeometry args={[0.07, 10, 8]} /></mesh>
-        <mesh position-y={1.22} material={m.dark}><cylinderGeometry args={[0.015, 0.025, 0.5, 6]} /></mesh>
-        <mesh position-y={1.48} material={m.eye}><sphereGeometry args={[0.045, 8, 6]} /></mesh>
-        {/* левая рука опущена, правая с указкой ходит вверх-вниз */}
-        <group position={[-0.42, 0.3, 0]} rotation-z={0.25}>
-          <mesh material={m.brass}><sphereGeometry args={[0.1, 10, 8]} /></mesh>
-          <mesh position-y={-0.28} material={m.dark}><cylinderGeometry args={[0.05, 0.05, 0.5, 8]} /></mesh>
-          <mesh position-y={-0.56} material={m.brass}><sphereGeometry args={[0.08, 8, 6]} /></mesh>
-        </group>
-        <group ref={arm} position={[0.42, 0.3, 0]}>
-          <mesh material={m.brass}><sphereGeometry args={[0.1, 10, 8]} /></mesh>
-          <mesh position-y={0.25} material={m.dark}><cylinderGeometry args={[0.05, 0.05, 0.5, 8]} /></mesh>
-          <mesh position-y={0.7} material={m.brass}><cylinderGeometry args={[0.012, 0.02, 0.5, 6]} /></mesh>
-          <mesh position-y={0.96} material={m.band}><sphereGeometry args={[0.04, 8, 6]} /></mesh>
-        </group>
-        <mesh position-y={-0.6} material={m.dark}><coneGeometry args={[0.3, 0.32, 14, 1, true]} /></mesh>
-        <mesh position-y={-0.68} rotation-x={Math.PI / 2} material={m.band}><torusGeometry args={[0.22, 0.03, 6, 18]} /></mesh>
-        <mesh position-y={-1.05} material={m.jet}><cylinderGeometry args={[0.2, 0.45, 0.7, 14, 1, true]} /></mesh>
-        {glow > 0.5 && <pointLight position={[0, 0.2, 0.5]} color={PAL.neonTeal} intensity={5} distance={8} decay={2} />}
-      </group>
-    </group>
-  );
-}
 
 // ——— 3D-АНСАМБЛЬ: застава внизу, обрыв, город наверху ———
 
@@ -510,7 +453,6 @@ export function ZavtraHorizon3D() {
   const wheelRef = useRef<THREE.Group>(null!);
   const ringRef = useRef<THREE.Mesh>(null!), haloRingRef = useRef<THREE.Mesh>(null!);
   const beamsRef = useRef<THREE.Group>(null!);
-  const rouletteDiscRef = useRef<THREE.Mesh>(null!);
   const verRef = useRef(-1);
 
   const [visitors, setVisitors] = useState<number>(Number(net.legends.flags.visitors_count ?? ZAVTRA.startVisitors));
@@ -541,7 +483,6 @@ export function ZavtraHorizon3D() {
     if (haloRingRef.current) haloRingRef.current.rotation.z = t * 0.45;
     if (beamsRef.current && !blackout) beamsRef.current.rotation.y = t * 0.22;
     HALO.beacon.opacity = farGlowLevel() * (Math.sin(t * 3.1) > 0.2 ? 1 : 0.12);   // маяк на игле мигает
-    if (rouletteDiscRef.current && !blackout) rouletteDiscRef.current.rotation.y += delta * 1.4;
   });
 
   const glow = blackout ? 0.05 : 1;
@@ -551,15 +492,12 @@ export function ZavtraHorizon3D() {
   const [ax, az] = ZAVTRA.auroraTheater;
   const [hx, hz] = ZAVTRA.automaticsHall;
   const [ix, iz] = ZAVTRA.izobilieDome;
-  const [px, pz] = ZAVTRA.plazaCasino;
-  const [bx, bz] = ZAVTRA.guideBooth;
   const gx = edgeX(GATE_Z) + 4, W = -Math.PI / 2, E = Math.PI / 2;
 
   return (
     <group name="zavtra-eastern-plateau">
       <Built make={makeStatic} />
       <CityBlocks glow={glow} />
-      <Guide7 glow={glow} />
       {/* городская стена: ореолы фонарей и неоновые рамки щитов видны ночью через всю долину */}
       {!blackout && <mesh geometry={rimHalo} material={RIM_HALO} raycast={noRay} />}
       {!blackout && <mesh geometry={boardFrames} material={HALO.teal} raycast={noRay} />}
@@ -583,30 +521,19 @@ export function ZavtraHorizon3D() {
       </mesh>
 
       {/* Вывески заставы */}
-      <Sign text="ЗАВТРА НАСТУПИЛО!" sub="ДОБРО ПОЖАЛОВАТЬ НА ВЫСТАВКУ · БИЛЕТ 100 КРЫШЕК" pos={[G.x - 0.52, 9.4, 350]} rot={W} w={10.4} color={PAL.vaultYellow} bg="#141a26" />
+      <Sign text="ЗАВТРА НАСТУПИЛО!" sub="ДОБРО ПОЖАЛОВАТЬ НА ВЫСТАВКУ · ВЪЕЗД ПО ПРОПУСКАМ" pos={[G.x - 0.52, 9.4, 350]} rot={W} w={10.4} color={PAL.vaultYellow} bg="#141a26" />
       <Sign text="ДО НОВЫХ ВСТРЕЧ!" sub="выход в долину" pos={[G.x + 0.52, 9.4, 350]} rot={E} w={6} color={PAL.vaultYellow} bg="#141a26" />
-      <Sign text="СПРАВКИ" sub="Гид-7 · экскурсии по Выставке" pos={[G.x + 0.2 - 1.235, 2.35, G.booths[0]]} rot={W} w={1.9} color={PAL.neonTeal} bg="#141a26" />
-      <Sign text="КАССА" sub="билет 100 крышек · жетоны" pos={[G.x + 0.2 - 1.235, 2.35, G.booths[1]]} rot={W} w={1.9} color={PAL.vaultYellow} bg="#141a26" />
       <Sign text="ОРУЖИЕ — В КАМЕРУ ХРАНЕНИЯ" sub="выдача на выходе по латунному номерку" pos={[G.x - 0.73, 3.4, 334]} rot={W} w={6.4} color={PAL.cream} bg="#3b2a20" />
       <Sign text="НАС УЖЕ ПОЧТИ МИЛЛИОН!" sub="стань миллионным посетителем Выставки" pos={[G.x - 0.73, 3.4, 366]} rot={W} w={6.4} color={PAL.cream} bg="#3b2a20" />
-      <Sign text="ГИД-7" sub="спроси меня!" pos={[bx - 0.95, 3.0, bz - 0.81]} rot={W} w={1.5} color={PAL.neonTeal} bg="#0f232c" />
-      <Sign text="ВЫСТАВОЧНЫЕ ИГРЫ" sub="«Спутник» · рулетка · жетоны" pos={[px - 1.76, 2.35, pz + 0.3]} rot={W} w={2.6} color={PAL.vaultYellow} bg="#3b2a20" />
+      <Sign text="КПП «СЕРПАНТИН»" sub="въезд по пропускам · с транспортом · стоп" pos={[KPP.booth[0], 2.6, KPP.booth[1] + 1.16]} w={2.3} color={PAL.cream} bg={PAL.navy} />
+      <Sign text="ПЕШИМ ПРОХОДА НЕТ" sub="суточный пропуск на машину — 150 крышек" pos={[KPP.x + 0.08, 1.75, KPP.z1 - 1.6]} rot={W} w={2.4} color={PAL.cream} bg={PAL.rustDark} />
       <Sign text="СТАНЦИЯ «ВЫСТАВКА»" sub="монорельс до Верхнего города" pos={[1433, G.plat.y + 2.6, G.plat.z1 + 0.05]} w={5} color={PAL.vaultYellow} bg="#141a26" />
-      <Sign text="НА ПЛАТФОРМУ ↑" sub="посадка по билетам" pos={[1437, 1.9, G.stair.z1 + 0.02]} w={2.4} color={PAL.cream} bg="#141a26" />
+      <Sign text="РЕЙСОВ НЕТ" sub="монорельс стоит с 2077 года" pos={[1437, 1.9, G.stair.z1 + 0.02]} w={2.4} color={PAL.cream} bg="#141a26" />
       <Sign text="МИССИЯ СОЮЗА" sub="Союз Южных Общин · вода и бумаги" pos={[ZAVTRA.station[0] - 1.25, 1.9, ZAVTRA.station[1] - 1.2]} rot={W} w={2.2} color={PAL.cream} bg="#2c3a2a" />
-      <Sign text="СЕРПАНТИН · НАВЕРХ, В ГОРОД" sub="пешком и на машине · 4 петли" pos={[1462.42, 5.25, 352]} rot={W} w={6.6} color={PAL.amber} bg="#141a26" />
-      <Sign text="КАНАЛИЗАЦИЯ" sub="спуск в коллектор" pos={[1449.6, 1.9, 361.36]} w={1.6} color={PAL.cream} bg="#33402c" />
-      <Sign text="ПРОПУСКНОЙ ПУНКТ" sub="предъяви билет" pos={[G.checkpoint[0], 2.25, G.checkpoint[1] + 1.02]} w={1.9} color={PAL.cream} bg="#3b2a20" />
+      <Sign text="СЕРПАНТИН · 12 КМ" sub="только транспорт · пешеходам ход запрещён" pos={[1462.42, 5.25, 352]} rot={W} w={6.6} color={PAL.amber} bg="#141a26" />
+      <Sign text="ПРОПУСКНОЙ ПУНКТ" sub="второй пост · стой" pos={[G.checkpoint[0], 2.25, G.checkpoint[1] + 1.02]} w={1.9} color={PAL.cream} bg="#3b2a20" />
       <Sign text="ПРОГРЕСС" sub="ВСЕСОЮЗНАЯ ВЫСТАВКА · 2077" pos={[gx + 0.15, TOP + 18.2, GATE_Z]} rot={W} w={26} color={PAL.amber} bg="#141a26" />
       <Sign text="ВЕРХНИЕ ВОРОТА" sub="проспект Республик" pos={[gx - 0.82, TOP + 9.6, GATE_Z]} rot={W} w={7.2} color={PAL.vaultYellow} bg="#141a26" />
-
-      {/* Рулетка под тентом: крутится, пока есть свет */}
-      <mesh ref={rouletteDiscRef} position={[px + 0.4, 1.16, pz + 1.4]} material={goldMat}><cylinderGeometry args={[0.52, 0.56, 0.1, 20]} /></mesh>
-      <mesh position={[px - 0.405, 1.32, pz - 1.2]} rotation-y={W}>
-        <planeGeometry args={[0.6, 0.36]} />
-        <meshStandardMaterial color={PAL.cream} emissive={PAL.amber} emissiveIntensity={1.4 * glow} />
-      </mesh>
-      {!blackout && <pointLight position={[px, 2.4, pz]} color={PAL.amber} intensity={8} distance={11} decay={2} />}
 
       {/* Город на плато: всё стоит на краю обрыва, на TOP метров выше заставы */}
       <group position={[SH, TOP - 0.3, 0]}>

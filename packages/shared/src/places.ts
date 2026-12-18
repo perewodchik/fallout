@@ -26,6 +26,8 @@ import { TOWN_BOXES, TOWN_FOLK, TOWN_DIALOGS } from './legends/townlife.ts';
 import { ZAVTRA_INTERACT, ZAVTRA_GATE_BOXES } from './legends/zavtra.ts';
 import { PLATEAU_INTERACT } from './legends/plateau.ts';
 import { HALL_DIALOGS, HALL_DWELLERS, HALL_INTERACT } from './legends/halls.ts';
+import { EXPO_DIALOGS, EXPO_DWELLERS, EXPO_KPP_BOXES } from './legends/expo.ts';
+import { PROGRESS_DIALOGS, PROGRESS_DWELLERS } from './legends/progress.ts';
 import { VAULT_BOXES, VAULT_INTERACT } from './vaults/vaultsData.ts';
 import { FORT, FORT_HUTS, FORT_PROPS, FORT_DWELLERS, FORT_INTERACT, FORT_CONTAINERS, FORT_GUARDS, FORT_GUNNERS, FORT_REGION, PATROL_FOES, FORT_DIALOGS } from './legends/arsenal.ts';
 import { V156_DWELLERS, V156_INTERACT, V156_DIALOGS, V156_MITRICH } from './vaults/v156.ts';
@@ -250,7 +252,7 @@ export const PLACE_BOXES: Box[] = [
   ...SPOT_BOXES,
   ...VOLNA_BOXES, ...TREE_BOXES, ...PROP_BOXES,
   ...TOWN_BOXES,
-  ...ZAVTRA_GATE_BOXES,
+  ...ZAVTRA_GATE_BOXES, ...EXPO_KPP_BOXES,
 ];
 
 /** Помещения мест (путь ИИ через дверь; open — двор под открытым небом, от бури не спасает) */
@@ -272,7 +274,7 @@ const SURF_ST = [S.light, S.raiders, S.ford, S.gate, S.ask, S.hub];
 const L = (sex: 'm' | 'f', skin: number, hair: string, hairColor: string, suit: string, trim: string, o: NpcLook = {}): NpcLook => ({ sex, skin, hair, hairColor, suit, trim, beard: false, height: 1, build: 0.5, dirt: 0.55, ...o });
 /** Житель места: разговор (talk — ключ диалога), торговля (shop, at — где стоит покупатель), карманы (pockets) */
 export interface Dweller { id: string; name: string; x: number; z: number; yaw: number; town?: Town; look: NpcLook
-  talk?: boolean; shop?: string; at?: [number, number]; pockets?: Record<string, number>; /** сколько места за спиной, м: у стены меньше метра */ back?: number; show?: string; gone?: string }
+  talk?: boolean; shop?: string; at?: [number, number]; pockets?: Record<string, number>; /** сколько места за спиной, м: у стены меньше метра */ back?: number; show?: string; gone?: string; /** поза: 'sit' — сидит на высоте sit, м */ idle?: string; sit?: number }
 export const DWELLERS: Dweller[] = [
   // Сухой Ключ
   { id: 'agafya', name: 'Староста Агафья', x: 336.5, z: 565.4, yaw: Math.PI, town: 'klyuch', talk: true, pockets: { barn_key: 1, caps: 12 },
@@ -323,12 +325,16 @@ export const DWELLERS: Dweller[] = [
   ...V174_DWELLERS,
   // залы города «Прогресс»
   ...HALL_DWELLERS,
+  // КПП «Серпантин» внизу и верхний пост на плато (въезд только на машине, по пропуску)
+  ...EXPO_DWELLERS,
+  // люди «Прогресса» вместо окон: кассы, меняла, экскурсовод, лифтёр (legends/progress.ts)
+  ...PROGRESS_DWELLERS,
 ];
 /** Дети и пленники: карманов нет */
 const behind = (d: Dweller, k = d.back ?? 1): [number, number] => [d.x - Math.sin(d.yaw) * k, d.z - Math.cos(d.yaw) * k];
 const front = (d: Dweller, k = 1.2): [number, number] => [d.x + Math.sin(d.yaw) * k, d.z + Math.cos(d.yaw) * k];
 
-export const PLACE_NPCS: Npc[] = DWELLERS.map(d => ({ id: d.id, name: d.name, x: d.x, z: d.z, yaw: d.yaw, stages: SURF_ST, look: d.look, town: d.town, show: d.show, gone: d.gone }));
+export const PLACE_NPCS: Npc[] = DWELLERS.map(d => ({ id: d.id, name: d.name, x: d.x, z: d.z, yaw: d.yaw, stages: SURF_ST, look: d.look, town: d.town, show: d.show, gone: d.gone, idle: d.idle, sit: d.sit }));
 
 type PlaceUse = Interactable
 export const PLACE_INTERACT: PlaceUse[] = [
@@ -600,6 +606,8 @@ export const PLACE_DIALOGS: Record<string, Record<string, DlgNode>> = {
   ...V174_DIALOGS,
   ...HALL_DIALOGS,
   ...M11_DIALOGS,
+  ...EXPO_DIALOGS,
+  ...PROGRESS_DIALOGS,
   v156_vershinin: { ...V156_DIALOGS.v156_vershinin, ...wanted('Смотритель Платон Вершинин', 'Кража в моём убежище? Сто двадцать крышек в фонд порядка. Или Дымов проводит вас к люку.', TOWNS.v156.fine, 55) },
   v189_sema: { ...V189_DIALOGS.v189_sema, ...wanted('Сёма «Чёт» Бубнов', 'Ой-ой, у гостей пропадают вещи, а банкомёты всё пишут. Сто крышек в кассу — и я ничего не видел.', TOWNS.v189.fine, 50) },
   // торговый обоз (случайное событие): поторговать, отнять груз или разойтись

@@ -47,6 +47,8 @@ export * from './vaults/v174.ts';
 export * from './legends/volna.ts';
 export * from './legends/efir.ts';
 export * from './legends/m11.ts';
+export * from './legends/expo.ts';
+export * from './legends/progress.ts';
 export * from './legends/bottletree.ts';
 export * from './legends/townlife.ts';
 export * from './keymap.ts';

@@ -2,6 +2,7 @@
 // Запуск: npm run check:world (вызывается из tools/world-check/index.mts).
 import './env.mjs';
 import { createServer } from 'vite';
+import { fileURLToPath } from 'node:url';
 import { existsSync, readFileSync } from 'node:fs';
 
 export interface Part { kind: 'mesh'; /** какой компонент нарисовал: файл:строка */ src: string; /** в каких зонах видна (бит на зону, см. zoneOf) */ zones: number; min: [number, number, number]; max: [number, number, number]; color: string; geo: string; path: string; /** висит намеренно (userData.hangs) */ hangs?: boolean; /** текстура pbr() на сетке с UV 0..1: во сколько раз узор крупнее задуманного (см. projectMeters) */ stretch?: number; /** кусок слитой сетки Build: только подпись для «насквозь», сама деталь — of */ of?: number; /** материал со сдвигом глубины (polygonOffset): рисуется поверх соседней грани и не мерцает */ offset?: boolean }
@@ -9,7 +10,8 @@ export interface Part { kind: 'mesh'; /** какой компонент нари
 export type Slice = [number, number, number, number, number, number];
 export interface SceneDump { parts: Part[]; slices: Slice[]; shared: any; zoneOf: (x: number) => number; /** земля с обрывами и склонами за краем сетки */ groundAt: (x: number, z: number) => number }
 
-const here = (p: string) => new URL(p, import.meta.url).pathname;
+// путь с диска, а не URL.pathname: на Windows тот давал «/C:/…», и vite не находил ни корень, ни пакеты
+const here = (p: string) => fileURLToPath(new URL(p, import.meta.url)).replace(/\\/g, '/');
 
 /** Собирает сцену &lt;Level/> и возвращает рамки (AABB) всех видимых сеток в мировых координатах. */
 export async function dumpScene(): Promise<SceneDump> {

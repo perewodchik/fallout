@@ -16,9 +16,11 @@ const run = (r: any, sec: number) => { for (let i = 0; i < sec * SERVER_HZ; i++)
 const put = (p: any, x: number, z: number) => { p.s = { ...p.s, x, z, vx: 0, vz: 0 }; };
 const use = (r: any, p: any, id: string, sec = 4) => { const it = INTERACT.find(i => i.id === id)!; put(p, it.x, it.z); r.mission.startUse(p, id); run(r, sec); };
 const free = (x: number, z: number, pad = 0.35) => !WORLD.boxes.some(b => Math.abs(x - b.x) < b.w / 2 + pad && Math.abs(z - b.z) < b.d / 2 + pad);
+/** Куда попадают в зал: конец сцены любой двери или лифта, что ведёт сюда (у залов на лифтах и лестницах нет zh_out_<зал>) */
+const entry = (h: Hall): [number, number] => { const to = HALL_INTERACT.find(i => i.to && hallAt(i.to[0]) === h && !(hallAt(i.x) === h))?.to; return to ?? [h.cx, h.z1 - 3.6]; };
 /** Клетки зала, куда можно дойти от входа */
 function walkable(h: Hall) {
-  const q = 0.25, key = (i: number, j: number) => i * 1000 + j, seen = new Set<number>(), at = (i: number, j: number): [number, number] => [h.x0 + i * q, h.z0 + j * q], [sx, sz] = RIDES[`zh_out_${h.id}`] ? [h.cx, h.z1 - 3.6] : [0, 0];
+  const q = 0.25, key = (i: number, j: number) => i * 1000 + j, seen = new Set<number>(), at = (i: number, j: number): [number, number] => [h.x0 + i * q, h.z0 + j * q], [sx, sz] = entry(h);
   const st = [[Math.round((sx - h.x0) / q), Math.round((sz - h.z0) / q)]]; while (st.length) { const [i, j] = st.pop()!, [x, z] = at(i, j); if (seen.has(key(i, j)) || x < h.x0 || x > h.x1 || z < h.z0 || z > h.z1 || !free(x, z)) continue; seen.add(key(i, j)); st.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]); }
   return (x: number, z: number, r: number) => [...seen].some(k => { const [a, b] = at(Math.floor(k / 1000), k % 1000); return Math.hypot(a - x, b - z) < r; });
 }
@@ -27,7 +29,7 @@ test('залы: уровень 10, до всех точек и людей мож
   for (const b of HALL_BOXES) assert.equal(levelAt(b.x), 10);
   for (const h of HALL_LIST) {
     const ok = walkable(h);
-    for (const i of INTERACT.filter(i => levelAt(i.x) === 10 && hallAt(i.x) === h)) assert.ok(ok(i.x, i.z, Math.min(1, i.r - 0.4)), `не дойти: ${i.id}`);
+    for (const i of INTERACT.filter(i => levelAt(i.x) === 10 && hallAt(i.x) === h)) assert.ok(ok(i.x, i.z, i.id.startsWith('talk_') ? i.r - 0.15 : Math.min(1, i.r - 0.4)), `не дойти: ${i.id}`);   // кассир за прилавком: говорят через него
     for (const g of HALL_GUESTS[h.id]) if (g.anim === 'idle' || g.anim === 'talk') assert.ok(free(g.x, g.z, 0.1), `гость в мебели: ${h.id} ${g.x - h.cx},${g.z}`);
   }
   for (const d of HALL_DWELLERS) assert.ok(free(d.x, d.z, 0.05), `в мебели: ${d.name}`);

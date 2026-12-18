@@ -32,7 +32,7 @@ export const SPOTS_OF: Record<string, Spot[]> = {
   ...Object.fromEntries(PLACES.map(p => [p.name, OWN[p.id] ?? [{ name: 'К месту', at: byRoad(p.x, p.z), look: [p.x, p.z] as P }]])),
   'База «Атом-Ойл»': [{ name: 'К месту', at: byRoad(STATION.x, STATION.z), look: [STATION.x, STATION.z] }],
   'Лагеря рейдеров и раскопки у дорог': CAMPS.map((c, i) => ({ name: `${c.kind === 'nest' ? 'Логово' : 'Лагерь'} ${i + 1}`, at: byRoad(c.x, c.z), look: [c.x, c.z] as P })),
-  '«Прогресс»: улицы': [{ name: 'Аллея у Арки', at: pw(0, 200), look: pw(0, 0) }, { name: 'Проспект', at: pw(0, 34), look: pw(0, -90) }, { name: 'Сто первый километр', at: pw(PLATEAU.arriveSerp[0] + 4, PLATEAU.road.z), look: pw(0, PLATEAU.road.z) }],
+  '«Прогресс»: улицы': [{ name: 'Аллея у Арки', at: pw(0, 214), look: pw(0, PLATEAU.prospect.z) }, { name: 'Проспект', at: pw(0, PLATEAU.prospect.z + 14), look: pw(0, PLATEAU.spire.z) }, { name: 'Сто первый километр', at: pw(PLATEAU.arriveSerp[0] + 4, PLATEAU.road.z), look: pw(0, PLATEAU.road.z) }],
   '«Прогресс»: залы': HALL_LIST.map(h => ({ name: h.name.replace('Казино ', '').replace('Театр ', '').replace('Бар ', ''), at: [h.cx, h.z1 - 3.6] as P, look: [h.cx, 0] as P })),
   'Убежище 156': vault(V156.gateIn, V156.surfaceDoor),
   'Убежище 163': vault(V163.inside, V163.surfaceOut),

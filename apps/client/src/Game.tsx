@@ -93,10 +93,10 @@ function roomEdge(p: THREE.Vector3, c: THREE.Vector3): number {
 export function Game() {
   return (
     <>
-      <Canvas shadows={LOW ? false : 'percentage'} dpr={LOW ? 0.75 : [1, 1.5]} camera={{ fov: 70, near: 0.1, far: 120 }} gl={{ antialias: !POSTFX, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
+      <Canvas shadows={LOW ? false : 'percentage'} dpr={LOW ? 0.75 : [1, 2]} camera={{ fov: 70, near: 0.1, far: 120 }} gl={{ antialias: !POSTFX, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
         onCreated={({ gl, camera, scene }) => Object.assign(window, { __THREE: THREE, __gl: gl, __cam: camera, __scene: scene })}>
         <Scene />
-        {!LOW && <AutoRes />}
+        {!LOW && POSTFX && <AutoRes />}
       </Canvas>
       <Overlay />
     </>

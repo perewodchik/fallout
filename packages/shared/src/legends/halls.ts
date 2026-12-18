@@ -6,9 +6,9 @@ import type { Box, BoxKind } from '../world.ts';
 import type { Interactable, NpcLook, DlgNode, DlgOption } from '../mission.ts';
 import type { Ride } from '../rides.ts';
 import { S } from '../stages.ts';
-import { PLATEAU as P, pw } from './plateau.ts';
+import { PLATEAU as P, FUTURE_HOUSES, pw } from './plateau.ts';
 
-export type HallId = 'cosmos' | 'slots' | 'bar' | 'spire' | 'aurora' | 'sun';
+export type HallId = 'cosmos' | 'slots' | 'bar' | 'spire' | 'aurora' | 'sun' | 'orbita' | 'apt58' | 'clinic' | 'tseh' | 'house7' | 'shack';
 export interface Hall { id: HallId; name: string; x0: number; x1: number; z0: number; z1: number; cx: number; h: number }
 const H = (id: HallId, name: string, cx: number, w: number, z0: number, z1: number, h: number): Hall => ({ id, name, x0: cx - w / 2, x1: cx + w / 2, z0, z1, cx, h });
 export const HALLS: Record<HallId, Hall> = {
@@ -18,9 +18,16 @@ export const HALLS: Record<HallId, Hall> = {
   spire: H('spire', 'Вестибюль Шпиля', 3344, 28, -16, 16, 13),
   aurora: H('aurora', 'Театр «Аврора»', 3395, 40, -24, 20, 9),
   sun: H('sun', 'Машинный зал', 3432, 20, -11, 11, 7),
+  // второй ряд (docs/locations/progress-v2.md, Р3): жильё и этажи, где видно, кто как живёт
+  orbita: H('orbita', 'Ресторан «Орбита», 40-й этаж', 3664, 36, -14, 14, 5),
+  apt58: H('apt58', 'Квартира 58', 3696, 16, -8, 8, 3.2),
+  clinic: H('clinic', 'Клиника «Здоровье»', 3724, 24, -12, 12, 5),
+  tseh: H('tseh', 'Подземный цех', 3762, 34, -12, 12, 6),
+  house7: H('house7', 'Дом № 7, Квартал Будущего', 3800, 24, -9, 9, 3.4),
+  shack: H('shack', 'Лачуга Воронец', 3830, 12, -5, 5, 2.6),
 };
 export const HALL_LIST = Object.values(HALLS);
-export const inHalls = (x: number) => x >= 3190 && x < 3450;
+export const inHalls = (x: number) => x >= 3190 && x < 3450 || x >= 3640 && x < 3850;
 export const hallAt = (x: number) => HALL_LIST.find(h => x > h.x0 - 4 && x < h.x1 + 4);
 export const ceilHall = (x: number) => hallAt(x)?.h ?? 8;
 /** Вечернее представление «Авроры» и часы его начала и конца */
@@ -36,7 +43,7 @@ const cosmos: HallFurn[] = [
   F('cosmos', 'blackjack', 8.6, -5, 2.8, 1.7, 0.95), F('cosmos', 'blackjack', 8.6, 4, 2.8, 1.7, 0.95), F('cosmos', 'sekach', 14.6, 11, 2.2, 2.2, 0.85),
   ...Array.from({ length: 10 }, (_, i) => F('cosmos', 'slot', -19.2, -12 + i * 2.1, 1.2, 0.9, 2, E)),
   ...[-15, -12.6, -10.2, -7.8, 6, 8.4].map(x => F('cosmos', 'slot', x, 16.3, 0.9, 1.2, 2, N)),
-  F('cosmos', 'stage', 0, -14.3, 13, 5, 0.6), F('cosmos', 'cash', -14.5, -15.6, 5, 1.4, 1.15),
+  F('cosmos', 'stage', 0, -14.3, 13, 5, 0.6), F('cosmos', 'cash', -14.5, -15.4, 5, 1.0, 1.15),
   F('cosmos', 'counter', 16.4, -5, 1, 10, 1.12, W), F('cosmos', 'shelf', 19.3, -5, 0.8, 10, 2.8, W),
   ...[-8.4, -6.1, -3.9, -1.6].map(z => F('cosmos', 'swing', 15, z, 0.5, 0.5, 0.8, 0, false)),
   F('cosmos', 'sofa', 12, -16, 4, 1, 0.5), F('cosmos', 'sofa', -19, 13, 1, 4, 0.5, E), F('cosmos', 'tub', 18.8, 15.8, 1, 1, 1.2), F('cosmos', 'tub', -4.2, 16, 1, 1, 1.2), F('cosmos', 'tub', 4.2, 16, 1, 1, 1.2),
@@ -44,7 +51,7 @@ const cosmos: HallFurn[] = [
 ];
 const slots: HallFurn[] = [
   ...[-7, 0, 7].flatMap(x => Array.from({ length: 6 }, (_, i) => [F('slots', 'slot', x - 0.5, -3.2 + i * 1.7, 0.9, 1, 2, W), F('slots', 'slot', x + 0.5, -3.2 + i * 1.7, 0.9, 1, 2, E)]).flat()),
-  F('slots', 'raceboard', 0, -11.6, 14, 0.5, 4.6), F('slots', 'desk', 0, -8.6, 5, 0.9, 1.1, N), F('slots', 'dice', 11, -7.6, 2, 3.2, 0.95), F('slots', 'cash', -11.6, -10.8, 4, 1.4, 1.15),
+  F('slots', 'raceboard', 0, -11.6, 14, 0.5, 4.6), F('slots', 'desk', 0, -8.6, 5, 0.9, 1.1, N), F('slots', 'dice', 11, -7.6, 2, 3.2, 0.95), F('slots', 'cash', -11.6, -10.6, 4, 1.0, 1.15),
   F('slots', 'dummy', -12.6, 0, 1.6, 1.6, 2.4, E), F('slots', 'dummy', 12.6, 3.4, 1.6, 1.6, 2.4, W), F('slots', 'bench', -8, 11.2, 4, 0.8, 0.5, N), F('slots', 'bench', 8, 11.2, 4, 0.8, 0.5, N), F('slots', 'crate', -12.8, 8, 1.4, 1.4, 1.2), F('slots', 'crate', 12.9, 8.6, 1.2, 1.6, 0.9),
 ];
 const bar: HallFurn[] = [
@@ -71,7 +78,48 @@ const sun: HallFurn[] = [
   F('sun', 'reactor', 0, -8.2, 6.4, 4, 6.4), F('sun', 'lever', -6.9, 0.5, 1, 1.8, 1.1, E), F('sun', 'dirpost', 6.6, -1, 1, 1.8, 1.1, W), F('sun', 'armchair', -4.4, 4.7, 0.9, 0.9, 1.1, 0, false), F('sun', 'teatable', -2.9, 4.9, 0.7, 0.7, 0.6, 0, false),
   ...[-8.6, -5.4, 4, 7.2].map(z => F('sun', 'evm', -9.3, z, 0.9, 2.8, 2.5, E)), ...[-8.6, -5.4, 3, 6.2].map(z => F('sun', 'evm', 9.3, z, 0.9, 2.8, 2.5, W)),
 ];
-export const HALL_FURN: Record<HallId, HallFurn[]> = { cosmos, slots, bar, spire, aurora, sun };
+/** «Орбита»: столы со скатертями вдоль панорамного окна на севере, бар, рояль на эстраде. Шампанское — пока внизу жгут покрышки */
+const orbita: HallFurn[] = [
+  ...[-13, -6.5, 0, 6.5, 13].map(x => F('orbita', 'dtable', x, -9.6, 1.4, 1.4, 0.76)),
+  ...[-9.75, -3.25, 3.25, 9.75].map(x => F('orbita', 'dtable', x, -3.6, 1.4, 1.4, 0.76)),
+  F('orbita', 'counter', 15.6, 6, 1, 8, 1.12, W), F('orbita', 'shelf', 17.5, 6, 0.6, 8, 2.6, W),
+  F('orbita', 'stage', -12, 9.8, 8, 4, 0.4), F('orbita', 'piano', -13.4, 9.6, 1.6, 1.8, 1.05),
+  F('orbita', 'sofa', -4, 12.8, 4, 1, 0.5, N), F('orbita', 'sofa', 4, 12.8, 4, 1, 0.5, N),
+  F('orbita', 'tub', -17.2, -13, 1, 1, 1.2), F('orbita', 'tub', 17.2, -13, 1, 1, 1.2), F('orbita', 'tub', -17.2, 3, 1, 1, 1.2),
+];
+/** Квартала 58: время остановилось. Кресло у окна (в нём тот, кто ждал), стол с письмами, кровать, шкаф */
+const apt58: HallFurn[] = [
+  F('apt58', 'body', -3.4, -6.3, 0.9, 0.9, 1.1, N), F('apt58', 'teatable', -2.2, -6.2, 0.7, 0.7, 0.6, 0, false),
+  F('apt58', 'writing', 5.6, -6.6, 2, 0.9, 0.76), F('apt58', 'bed', 5.4, 3.6, 2, 2.2, 0.55, W), F('apt58', 'wardrobe', 7.4, -1.2, 0.7, 1.8, 2.2, W),
+  F('apt58', 'sofa', -7.4, 1, 1, 3, 0.5, E), F('apt58', 'radio', -7.5, 5.6, 0.6, 1, 1.1, E), F('apt58', 'tub', -7.3, -7.3, 0.8, 0.8, 1.2),
+];
+/** «Здоровье»: радоновые ванны за ширмами, стойка, грузовой лифт в северной стене — он едет вниз полный */
+const clinic: HallFurn[] = [
+  F('clinic', 'reception', 0, -2, 5, 1, 1.1),
+  ...[-8.4, -3.6, 3.6, 8.4].map(x => F('clinic', 'bath', x, 6.4, 1.2, 2.4, 0.7)),
+  ...[-6, 0, 6].map(x => F('clinic', 'screen', x, 6.4, 0.1, 2.6, 1.8)),
+  F('clinic', 'cot', -9.8, -6, 2.1, 0.9, 0.7, E), F('clinic', 'cot', -9.8, -9, 2.1, 0.9, 0.7, E), F('clinic', 'flift', 6, -11.1, 3.6, 1.2, 3.2),
+  F('clinic', 'bench', 10.8, 0, 1, 4, 0.5, W), F('clinic', 'tub', 10.9, 10.9, 1, 1, 1.2), F('clinic', 'tub', -10.9, 10.9, 1, 1, 1.2),
+];
+/** Подземный цех под клиникой: конвейер, верстаки, нары. Здесь должники собирают «Открытие» */
+const tseh: HallFurn[] = [
+  F('tseh', 'conveyor', 0, -3, 24, 1.4, 1), ...[-8, 0, 8].map(x => F('tseh', 'workbench', x, 2.4, 3, 1, 0.9)),
+  ...[-12, -8, -4].map(x => F('tseh', 'bunk', x, 9.6, 2, 3.2, 1.9)), F('tseh', 'breaker', 16.5, -6, 0.6, 1.2, 1.8, W),
+  F('tseh', 'foremandesk', 10, 9.6, 2.4, 1, 0.8), F('tseh', 'flift', -9, -11.1, 3.6, 1.2, 3.2),
+  F('tseh', 'crate', 14, 9.8, 1.4, 1.4, 1.2), F('tseh', 'crate', 15.6, 8, 1.2, 1.2, 0.9), F('tseh', 'barrel', 16, 11, 0.9, 0.9, 1.1),
+];
+/** Дом № 7: «дом-автомат» Баргузиных — кухня-робот, стена-телевизор, бассейн во дворе за стеклом */
+const house7: HallFurn[] = [
+  F('house7', 'kitchen', -8, -8.2, 6, 0.8, 0.95), F('house7', 'dtable', -7, -3.6, 1.4, 1.4, 0.76), F('house7', 'tvwall', 4, -8.5, 6, 0.4, 2.4),
+  F('house7', 'sofa', 4, -4.6, 4, 1, 0.5, N), F('house7', 'pool', 7, 4.2, 8, 5, 0.3, 0, false), F('house7', 'bed', -8.6, 5.6, 2, 2.2, 0.55, E),
+  F('house7', 'wardrobe', -11.4, 1.4, 0.7, 1.8, 2.2, E), F('house7', 'tub', 11.3, -8.3, 0.8, 0.8, 1.2), F('house7', 'tub', -0.6, 8.3, 0.8, 0.8, 1.2),
+];
+/** Лачуга Лиды Воронец: одна комната на пятерых. Нары, печка-бочка, стол из двери */
+const shack: HallFurn[] = [
+  F('shack', 'bunk', -4.6, -2.4, 2, 3.2, 1.9), F('shack', 'cot', 4.4, -3.8, 2.1, 0.9, 0.5), F('shack', 'stove', 4.6, 2.6, 1, 1, 1.2),
+  F('shack', 'doortable', 0, -1.6, 1.8, 0.9, 0.72), F('shack', 'crate', -4.8, 3.6, 1, 1, 0.8), F('shack', 'barrel', 1.6, -4.2, 0.7, 0.7, 0.9),
+];
+export const HALL_FURN: Record<HallId, HallFurn[]> = { cosmos, slots, bar, spire, aurora, sun, orbita, apt58, clinic, tseh, house7, shack };
 
 const T = 0.5, B = (x: number, z: number, w: number, d: number, h: number, kind: BoxKind = 'wall'): Box => ({ x, z, w, d, h, kind });
 const shell = (h: Hall): Box[] => { const w = h.x1 - h.x0, d = h.z1 - h.z0, cz = (h.z0 + h.z1) / 2; return [B(h.cx, h.z0, w + T, T, h.h), B(h.cx, h.z1, w + T, T, h.h), B(h.x0, cz, T, d, h.h), B(h.x1, cz, T, d, h.h)]; };
@@ -95,6 +143,8 @@ const I = (id: string, name: string, [x, z]: [number, number], r: number, to?: [
 const L = (h: HallId, x: number, z: number): [number, number] => [HALLS[h].cx + x, z];
 /** Куда входят и откуда выходят: у двери в южной стене */
 const inside = (h: HallId): [number, number] => [HALLS[h].cx, HALLS[h].z1 - 3.6], leave = (h: HallId): [number, number] => [HALLS[h].cx, HALLS[h].z1 - 1];
+/** Дом № 7 — седьмой в первом ряду Квартала; лачуга Лиды — у главной улицы Сто первого, дверь к дороге */
+export const HOUSE7 = FUTURE_HOUSES[6], LIDA_DOOR: [number, number] = [-72, 300.9];
 /** Вход на плато: точка у павильона и сторона двери (−1 — дверь к северу от точки) */
 const GATES: [HallId, string, string, [number, number], 1 | -1][] = [
   ['cosmos', 'zavtra_p_casino', 'Казино «Космос»: войти', [P.cosmos.x, P.cosmos.z + P.cosmos.d / 2 + 2.4], -1],
@@ -102,22 +152,33 @@ const GATES: [HallId, string, string, [number, number], 1 | -1][] = [
   ['bar', 'zavtra_p_bar', 'Бар «Сто грамм»: войти', [P.bar.x, P.bar.z - P.bar.d / 2 - 2.2], 1],
   ['spire', 'zavtra_p_spire', 'Шпиль Прогресса: войти в вестибюль', [P.spire.x, P.spire.z + P.spire.d / 2 + 2.4], -1],
   ['aurora', 'zavtra_p_aurora', 'Театр «Аврора»: войти', [P.aurora.x, P.aurora.z + P.aurora.d / 2 + 2.4], -1],
+  ['clinic', 'zavtra_p_clinic', 'Клиника «Здоровье»: войти', [P.health.x, P.health.z + P.health.d / 2 + 2.4], -1],
+  ['house7', 'zavtra_p_house7', 'Дом № 7: позвонить и войти', [HOUSE7[0] - 3, HOUSE7[1] + P.houses.d / 2 + 2.2], -1],
+  ['shack', 'zavtra_p_shack', 'Лачуга Воронец: войти', LIDA_DOOR, 1],
 ];
 /** Столы: подошёл, нажал E — окно сразу на этой игре. Имя точки: zavtra_t_<казино>_<игра>_<номер> */
 export const tableOf = (id: string): { casino: string; game: string } | null => { const m = /^zavtra_t_([a-z]+)_([a-z]+)_\d+$/.exec(id); return m ? { casino: m[1], game: m[2] } : null; };
 const table = (casino: string, game: string, n: number, name: string, at: [number, number], r = 1.6) => I(`zavtra_t_${casino}_${game}_${n}`, name, at, r);
 export const HALL_INTERACT: Interactable[] = [
   ...GATES.map(([h, id, name, [x, z], s]) => I(id, name, pw(x, z + s * 0), h === 'bar' ? 2.2 : 2.6, inside(h))),
-  ...GATES.map(([h, , , [x, z], s]) => I(`zh_out_${h}`, h === 'bar' ? 'Выйти на улицу Сто первого' : 'Выйти на улицу', leave(h), 1.7, pw(x, z - s * 1.2))),
+  ...GATES.map(([h, , , [x, z], s]) => I(`zh_out_${h}`, h === 'bar' || h === 'shack' ? 'Выйти на улицу Сто первого' : 'Выйти на улицу', leave(h), 1.7, pw(x, z - s * 1.2))),
+  // Шпиль наверх: левая кабина — «Орбита» (40-й), лестница из машинного зала — квартира 58 (код на двери)
+  I('zh_up_orbita', 'Лифт: 40-й этаж, ресторан «Орбита»', L('spire', -11.4, -13.6), 1.9, L('orbita', 0, 10.4)), I('zh_out_orbita', 'Лифт: вниз, в вестибюль', L('orbita', 0, 13), 1.7, L('spire', -11.4, -12.4)),
+  { ...I('zh_up_58', 'Служебная лестница: 58-й этаж', L('sun', 7.6, 9.6), 1.6, L('apt58', 0, 5.2)), needs: 'm11_947' }, I('zh_out_58', 'Лестница: вниз, в машинный зал', L('apt58', 0, 7.2), 1.5, L('sun', 7.6, 8.4)),
+  // клиника: грузовой лифт в цех и обратно
+  { ...I('zh_flift_down', 'Грузовой лифт: вниз', L('clinic', 6, -9.8), 1.8, L('tseh', -9, -8.6)), needs: 'z10_job' }, I('zh_flift_up', 'Грузовой лифт: наверх, в клинику', L('tseh', -9, -9.8), 1.8, L('clinic', 6, -8.6)),
+  I('zh_drink_orbita', 'Ужин «Лунная дорожка» за 40 жетонов', L('orbita', 14.6, 6), 1.8),
+  I('zq_recorder', 'Диктофон: послушать', L('apt58', -2.2, -5.2), 1.4), { ...I('zq_letters', 'Письма на столе: взять', L('apt58', 5.6, -5.6), 1.4), gone: 'z13_letters' },
+  { ...I('zq_breaker', 'Рубильник конвейера: выключить', L('tseh', 15.6, -6), 1.5), needs: 'z10_job', gone: 'z10_home' },
   table('cosmos', 'roulette', 1, 'Рулетка: сыграть', L('cosmos', -10.5, -3.2)), table('cosmos', 'roulette', 2, 'Рулетка: сыграть', L('cosmos', -10.5, 5.8)),
   table('cosmos', 'blackjack', 1, 'Стол «Очко»: сыграть', L('cosmos', 8.6, -3.2)), table('cosmos', 'blackjack', 2, 'Стол «Очко»: сыграть', L('cosmos', 8.6, 5.8)),
   table('cosmos', 'sekach', 1, 'Стол «Секач»: сесть против Скарлетт', L('cosmos', 14.6, 13)),
   ...[0, 2, 4, 6, 8].map((i, k) => table('cosmos', 'slots', k + 1, 'Автомат «Спутник»: дёрнуть рычаг', L('cosmos', -17.9, -12 + (i + 0.5) * 2.1), 1.2)), table('cosmos', 'slots', 6, 'Автомат «Спутник»: дёрнуть рычаг', L('cosmos', -11.4, 15), 1.4), table('cosmos', 'slots', 7, 'Автомат «Спутник»: дёрнуть рычаг', L('cosmos', 7.2, 15), 1.4),
-  I('zavtra_h_cash_cosmos', 'Касса: купить или сдать жетоны', L('cosmos', -14.5, -14), 1.8), I('zh_drink_cosmos', 'Бар «Невесомость»: коктейль за 5 жетонов', L('cosmos', 15, -5), 1.8),
+  I('zh_drink_cosmos', 'Бар «Невесомость»: коктейль за 5 жетонов', L('cosmos', 15, -5), 1.8),
   ...[-7, 0, 7].flatMap((x, k) => [table('automatics', 'slots', k * 2 + 1, 'Автомат: дёрнуть рычаг', L('slots', x - 1.6, 1), 2), table('automatics', 'slots', k * 2 + 2, 'Автомат: дёрнуть рычаг', L('slots', x + 1.6, 1), 2)]),
-  table('automatics', 'race', 1, 'Электроипподром: поставить на рысака', L('slots', 0, -7.4), 2), table('automatics', 'dice', 1, 'Кости: бросить', L('slots', 9.4, -7.6)), I('zavtra_h_cash_slots', 'Касса: купить или сдать жетоны', L('slots', -11.6, -9.2), 1.8),
-  I('zh_drink_bar', 'Налить сто грамм за 10 крышек', L('bar', 0, -4.2), 1.6), I('zavtra_h_deals', 'Доска у печки: дела в городе', L('bar', 6.6, 3.2), 1.5),
-  I('zavtra_h_lift_1', 'Лифт Шпиля: выбрать этаж', L('spire', -11.4, -13.6), 1.9), I('zavtra_h_lift_2', 'Лифт Шпиля: выбрать этаж', L('spire', 11.4, -13.6), 1.9), { ...I('zh_director', 'Мозаика: поговорить с Директором', L('spire', 0, -9), 2), npc: 'zh_director' },
+  table('automatics', 'race', 1, 'Электроипподром: поставить на рысака', L('slots', 0, -7.4), 2), table('automatics', 'dice', 1, 'Кости: бросить', L('slots', 9.4, -7.6)),
+  I('zh_drink_bar', 'Налить сто грамм за 10 крышек', L('bar', 0, -4.2), 1.6),
+  { ...I('zh_director', 'Мозаика: поговорить с Директором', L('spire', 0, -9), 2), npc: 'zh_director' },
   table('aurora', 'sekach', 1, 'Стол «Секач»: сыграть', L('aurora', -13, 15)), table('aurora', 'dice', 1, 'Кости «Зарики»: бросить', L('aurora', 13, 14.8)), table('aurora', 'sportloto', 1, '«Спортлото-2077»: купить билет', L('aurora', 0, 10.9)),
   I('zh_up_sun', 'Лифт: машинный зал, 45-й этаж', L('spire', 11.4, -13.6), 1.9, L('sun', 0, 7.4)), I('zh_out_sun', 'Лифт: вниз, в вестибюль', L('sun', 0, 10), 1.7, L('spire', 11.4, -12.4)),
   I('zh_drink_aurora', 'Буфет: сироп за 5 жетонов', L('aurora', -17.2, 13), 1.7), I('zh_ramp', 'Рампа: выступить перед залом', L('aurora', 0, -12.6), 1.8),
@@ -126,7 +187,11 @@ export const HALL_INTERACT: Interactable[] = [
 // ——— сцены переходов: шаг в дверь и из двери ———
 type V = [number, number, number];
 const lift = (a: [number, number], az: number, b: [number, number], bz: number, label: string): Ride => ({ in: 1.6, out: 1.4, from: [[a[0], 0, a[1]], [a[0], 0, a[1] + az]], to: [[b[0], 0, b[1] + bz], [b[0], 0, b[1]]], pose: 'walk', label });
-export const HALL_RIDES: Record<string, Ride> = { zh_up_sun: lift(L('spire', 11.4, -13.4), -1, L('sun', 0, 7.4), 2.4, 'Лифт Шпиля · 45-й этаж'), zh_out_sun: lift(L('sun', 0, 9.6), 1, L('spire', 11.4, -12.4), -1.4, 'Лифт Шпиля · вестибюль'), ...Object.fromEntries(GATES.flatMap(([h, id, , [x, z], s]): [string, Ride][] => {
+export const HALL_RIDES: Record<string, Ride> = {
+  zh_up_orbita: lift(L('spire', -11.4, -13.4), -1, L('orbita', 0, 10.4), 2.4, 'Лифт Шпиля · 40-й этаж'), zh_out_orbita: lift(L('orbita', 0, 12.6), 1, L('spire', -11.4, -12.4), -1.4, 'Лифт Шпиля · вестибюль'),
+  zh_up_58: lift(L('sun', 7.6, 9.4), 1, L('apt58', 0, 5.2), 1.6, 'Служебная лестница · 58-й этаж'), zh_out_58: lift(L('apt58', 0, 6.8), 1, L('sun', 7.6, 8.4), -1.2, 'Лестница · машинный зал'),
+  zh_flift_down: lift(L('clinic', 6, -9.6), -1, L('tseh', -9, -8.6), 1.6, 'Грузовой лифт · вниз'), zh_flift_up: lift(L('tseh', -9, -9.6), -1, L('clinic', 6, -8.6), 1.6, 'Грузовой лифт · клиника'),
+  zh_up_sun: lift(L('spire', 11.4, -13.4), -1, L('sun', 0, 7.4), 2.4, 'Лифт Шпиля · 45-й этаж'), zh_out_sun: lift(L('sun', 0, 9.6), 1, L('spire', 11.4, -12.4), -1.4, 'Лифт Шпиля · вестибюль'), ...Object.fromEntries(GATES.flatMap(([h, id, , [x, z], s]): [string, Ride][] => {
   const [gx, gz] = pw(x, z), a = inside(h), b = HALLS[h].z1, out: [number, number] = [gx, gz - s * 1.2], v = (px: number, pz: number): V => [px, 0, pz];
   return [
     [id, { in: 1.5, out: 1.3, from: [v(gx, gz + s * 1.4), v(gx, gz + s * 2.6)], to: [v(a[0], b - 0.9), v(a[0], b - 2), v(...a)], pose: 'walk', label: HALLS[h].name }],
@@ -136,8 +201,8 @@ export const HALL_RIDES: Record<string, Ride> = { zh_up_sun: lift(L('spire', 11.
 
 // ——— люди ———
 const K = (sex: 'm' | 'f', skin: number, hair: string, hairColor: string, suit: string, trim: string, o: NpcLook = {}): NpcLook => ({ sex, skin, hair, hairColor, suit, trim, beard: false, height: 1, build: 0.5, dirt: 0.1, mood: 'calm', ...o });
-export interface HallDweller { id: string; name: string; x: number; z: number; yaw: number; look: NpcLook; talk: true }
-const D = (id: string, name: string, h: HallId, x: number, z: number, yaw: number, look: NpcLook): HallDweller => ({ id: `zh_${id}`, name, x: HALLS[h].cx + x, z, yaw, look, talk: true });
+export interface HallDweller { id: string; name: string; x: number; z: number; yaw: number; look: NpcLook; talk: true; /** виден только по флагу */ show?: string; gone?: string }
+const D = (id: string, name: string, h: HallId, x: number, z: number, yaw: number, look: NpcLook, o: { show?: string; gone?: string } = {}): HallDweller => ({ id: `zh_${id}`, name, x: HALLS[h].cx + x, z, yaw, look, talk: true, ...o });
 export const HALL_DWELLERS: HallDweller[] = [
   D('scarlett', 'Скарлетт «Сияние»', 'cosmos', 14.6, 9.2, 0, K('f', 1, 'Hair_Long', '#b84a2a', '#94a3b8', '#38bdf8', { mood: 'smile', height: 1.04 })),
   D('veta', 'Вета Звонарёва', 'cosmos', 4.8, -10.8, 0.4, K('f', 5, 'Hair_Long', '#d8d2c4', '#334155', '#e2e8f0')),
@@ -145,6 +210,14 @@ export const HALL_DWELLERS: HallDweller[] = [
   D('arkasha', 'Чистильщик Аркаша', 'bar', -5, 2.6, 0, K('m', 5, 'Hair_SimpleParted', '#8a8478', '#5a4a3a', '#c9a227', { mood: 'smile', height: 0.95, build: 0.3, dirt: 0.8 })),
   D('zoya', 'Барменша Зоя Бетон', 'bar', 0, -6.5, 0, K('f', 2, 'Hair_BuzzedFemale', '#2a1a12', '#6a6f72', '#e0702a', { mood: 'stern', build: 0.8, dirt: 0.5 })),
   D('erast', 'Эраст Вольный', 'aurora', -13, 11, 0, K('m', 1, 'Hair_Long', '#1c1816', '#6b1d2f', '#f59e0b', { mood: 'smile', height: 1.02 })),
+  // второй ряд: разговоры — legends/progress.ts
+  D('maitre', 'Метрдотель Эдуард', 'orbita', 14.6, 4.6, W, K('m', 0, 'Hair_SimpleParted', '#d8d2c4', '#1d2430', '#e8dfc8', { height: 1.04, build: 0.3 })),
+  D('smolina', 'Доктор Белла Смолина', 'clinic', 0, -3.2, N, K('f', 0, 'Hair_SimpleParted', '#c49a4a', '#e8dfc8', '#9ad4bd', { mood: 'calm' })),
+  D('kostya_t', 'Костя Воронец', 'tseh', 6.4, -1.6, N, K('m', 2, 'Hair_Buzzed', '#4a3a2a', '#4a3d30', '#7a6650', { dirt: 0.9, build: 0.3, height: 0.97, mood: 'worried' }), { gone: 'z10_home' }),
+  D('gluhar', 'Старшина цеха Глухарёв', 'tseh', 10, 8.6, 0, K('m', 3, 'Hair_Buzzed', '#3a3a3a', '#3e4f66', '#c39a3e', { build: 0.9, beard: true, mood: 'stern' })),
+  D('barguzina', 'Ирина Баргузина', 'house7', -5.8, -3.2, E, K('f', 1, 'Hair_Long', '#2a1810', '#5e8c86', '#d9ccae', { mood: 'smile' })),
+  D('kostya', 'Костя Воронец', 'shack', 3.2, 1.6, W, K('m', 2, 'Hair_Buzzed', '#4a3a2a', '#4a3d30', '#7a6650', { dirt: 0.9, build: 0.3, height: 0.97, mood: 'worried' }), { show: 'z10_home' }),
+  D('lida', 'Лида Воронец', 'shack', 0.4, -0.2, N, K('f', 2, 'Hair_SimpleParted', '#4a3a2a', '#5a4a3a', '#8a7a5a', { dirt: 0.7, mood: 'worried', build: 0.35 })),
 ];
 /** Гости залов: только вид, без разговоров. anim — поза */
 export interface HallGuest { x: number; z: number; yaw: number; anim: 'idle' | 'talk' | 'sit' | 'dance'; look: NpcLook; y?: number; show?: 'evening' }
@@ -164,6 +237,19 @@ export const HALL_GUESTS: Record<HallId, HallGuest[]> = {
     ...[[-4.5, -17.6], [0, -18.6], [4.5, -17.6]].map(([x, z], i) => G('aurora', x, z, 0, 'dance', K('f', i, 'Hair_Long', ['#b84a2a', '#1a1210', '#e0c080'][i], '#c22a4a', '#ffd86a', { mood: 'smile' }), { y: 1, show: 'evening' })),
   ],
   sun: [],
+  orbita: [
+    ...[[-13, -10.5, 0], [-13, -8.7, N], [0, -10.5, 0], [6.5, -8.7, N], [-3.25, -4.5, 0], [-3.25, -2.7, N], [9.75, -4.5, 0]].map(([x, z, y], i) =>
+      G('orbita', x, z, y, 'sit', K(i % 2 ? 'f' : 'm', i % 3, i % 2 ? 'Hair_Long' : 'Hair_SimpleParted', ['#2a1a10', '#c49a4a', '#d8d2c4'][i % 3], ['#2b2f3a', '#6b1d2f', '#e8dfc8', '#3e4f66'][i % 4], '#e0b040', { mood: 'smile' }))),
+    G('orbita', 14.2, 4.4, E, 'idle', K('m', 1, 'Hair_SimpleParted', '#1a1a1a', '#e8dfc8', '#1d2430')), G('orbita', 13.9, 8.2, E, 'talk', K('f', 0, 'Hair_Long', '#e0c080', '#6b1d2f', '#e0b040', { mood: 'smile' })),
+  ],
+  apt58: [],
+  clinic: [G('clinic', -9.8, -6, E, 'sit', K('m', 0, 'Hair_SimpleParted', '#c8c0b0', '#e8dfc8', '#9ad4bd', { build: 0.8 }), { y: 0.2 }), G('clinic', 10.6, -1, W, 'sit', K('f', 1, 'Hair_Long', '#6a3a1a', '#3a5a7a', '#e8d7b0'))],
+  tseh: [
+    ...[-10, -5, 0, 5, 10].map((x, i) => G('tseh', x, -1.6, N, 'idle', K(i % 2 ? 'f' : 'm', (i + 2) % 5, 'Hair_Buzzed', '#2a1a12', '#5a4a3a', '#7a6650', { dirt: 0.9, mood: 'worried', build: 0.3 }))),
+    ...[-8, 0, 8].map((x, i) => G('tseh', x, 3.4, N, 'idle', K(i % 2 ? 'm' : 'f', i, 'Hair_Buzzed', '#4a3a2a', '#4a3d30', '#7a6650', { dirt: 0.9, mood: 'worried', build: 0.3 }))),
+  ],
+  house7: [G('house7', -4.6, -6.2, E, 'idle', K('f', 0, 'Hair_Long', '#c49a4a', '#b8644e', '#e8dfc8', { mood: 'smile' }))],
+  shack: [G('shack', -4.6, -1.6, E, 'sit', K('f', 2, 'Hair_Long', '#2a1810', '#5a4a3a', '#8a7a5a', { dirt: 0.8, height: 0.7 }), { y: 1 }), G('shack', -4.4, -3.4, E, 'sit', K('m', 2, 'Hair_Buzzed', '#2a1810', '#4a3d30', '#8a7a5a', { dirt: 0.9, height: 0.6 }), { y: 0.1 })],
 };
 
 // ——— разговоры (новые, без озвучки) ———
@@ -172,7 +258,12 @@ const dir = say('Директор'), sc = say('Скарлетт «Сияние»
 export const HALL_DIALOGS: Record<string, Record<string, DlgNode>> = {
   zh_director: {
     start: dir('Подойдите ближе, товарищи. Не бойтесь, глаза у меня только с виду строгие. Чем Выставка может быть вам полезна?', [
-      { text: 'Кто вы такой?', ok: 'who' }, { text: 'Что здесь можно делать?', ok: 'what' }, { text: 'Почему часы на Шпиле стоят?', ok: 'clock' }, { text: 'Нам нужен Регулятор из реактора.', ok: 'reg', needFlag: 'm11_key', hideFlag: ['m11_rest_ok', 'm11_regulator'] }, { text: 'До свидания.', ok: 'bye', hideFlag: 'm11_key' }]),
+      { text: 'Мы нашли письма Галине в квартире 58.', ok: 'letters', needFlag: 'z13_letters', hideFlag: 'z13_dir' }, { text: 'Кто вы такой?', ok: 'who' }, { text: 'Что здесь можно делать?', ok: 'what' }, { text: 'Почему часы на Шпиле стоят?', ok: 'clock' }, { text: 'Нам нужен Регулятор из реактора.', ok: 'reg', needFlag: 'm11_key', hideFlag: ['m11_rest_ok', 'm11_regulator'] }, { text: 'До свидания.', ok: 'bye', hideFlag: 'm11_key' }]),
+    // Z13: Директор узнаёт почерк. Он машина с голосом Лучинского — помнит, как тот писал, но не что (docs/locations/progress-v2.md)
+    letters: dir('…Это его почерк. Мой почерк. Я помню, как он держал перо, а самих писем не помню: эту память он мне не оставил.', [
+      { text: 'Он остался, чтобы город светил. Вы держите слово за него.', ok: 'letters_word' }, { text: 'Вы не он. Вы машина с его голосом.', ok: 'letters_machine' }]),
+    letters_word: dir('Значит, всё сходится. В девять сорок семь он закончил запись, а я начал работать. Отвезите письма туда, где их прочтут. Мне читать их нельзя: я начну отвечать.', undefined, 'z13_dir'),
+    letters_machine: dir('Машина с его голосом, да. Но гостей встречаю я, а не он, и ленточку перережу я. Отвезите письма туда, где их прочтут. А я подожду миллионного посетителя.', undefined, 'z13_dir'),
     reg: dir('По инструкции обязан сообщить: без него солнце не держится. Инструкцию писала сама Галина Сергеевна. Я её берегу. И город берегу.', [
       { text: 'Вы обещали людям, что всё будет хорошо. Сдержите слово хоть на одну ночь.', ok: 'rest', needFlag: 'm11_947' },
       { text: 'Погасите рекламу. Клинике и воротам света хватит.', check: { skill: 'Красноречие', req: 60 }, ok: 'rest', fail: 'noreg' },

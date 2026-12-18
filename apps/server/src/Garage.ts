@@ -1,7 +1,7 @@
 // Машины на сервере: посадка и места, езда (физика — shared/vehicles.ts), удары, наезды, прочность, пожар и взрыв, ремонт.
 // Водитель предсказывает свою машину сам; остальные видят её по снимкам. См. docs/systems/vehicles.md
 import { garageShut, CARS, CAR_BACK, CAR_ENTER, CAR_FIX, CAR_FUSE, CH1_LAST, ES, IDLE_CAR, INPUT_DT, NPCS, PARKING, PS, SERVER_HZ, WORLD, blastDamage, carBlobs, carLocal, carObstacles, carSpeed, carState, carStep, crashDamage,
-  levelAt, terrainAt, pushFromCar, pushOut, ramDamage, seatPos, type Blob, type CarDef, type CarInput, type CarState, type CarType, type SnapCar } from '@db/shared';
+  floorAt, levelAt, terrainAt, pushFromCar, pushOut, ramDamage, seatPos, type Blob, type CarDef, type CarInput, type CarState, type CarType, type SnapCar } from '@db/shared';
 import type { Player, WorldRoom } from './WorldRoom.ts';
 
 const DT = 1 / SERVER_HZ, r3 = (v: number) => Math.round(v * 1000) / 1000;
@@ -113,7 +113,73 @@ export class Garage {
     const jam = this.jam; if (jam) carObstacles.push(jam);
   }
   /** Высадить всех и вернуть машины на места (чекпоинт, новая игра) */
-  reset() { for (const c of this.cars) { for (const id of [...c.seats]) if (id) this.leave(id); const p = PARKING[c.id - 1]; c.s = carState(p.x, p.z, p.yaw); c.safe = c.s; c.hp = c.def.hp; c.fuse = c.gone = 0; c.input = IDLE_CAR; } }
+  reset() { for (const c of this.cars) this.resetOne(c.id); }
+  /** Высадить всех из одной машины и вернуть её на родную стоянку */
+  resetOne(carId: number): Car | null {
+    const c = this.cars.find(x => x.id === carId); if (!c) return null;
+    for (const id of [...c.seats]) if (id) this.leave(id);
+    const p = PARKING[c.id - 1];
+    c.s = carState(p.x, p.z, p.yaw); c.safe = c.s; c.hp = c.def.hp; c.fuse = c.gone = 0; c.input = IDLE_CAR;
+    return c;
+  }
+  /** Починить машину и потушить (если горела/взорвана — вернуть в строй на месте) */
+  repair(carId: number): Car | null {
+    const c = this.cars.find(x => x.id === carId); if (!c) return null;
+    c.hp = c.def.hp; c.fuse = 0; c.gone = 0;
+    return c;
+  }
+  /** Телепорт существующей машины к точке (игроку), не спавня новую */
+  bringTo(carId: number, x: number, z: number, yaw: number): { ok: boolean; error?: string; car?: Car } {
+    if (!this.on) return { ok: false, error: 'Машины появляются после выхода в долину (глава 2)' };
+    if (levelAt(x) !== 4) return { ok: false, error: 'Машины ездят только по поверхности долины' };
+    const c = carId > 0
+      ? this.cars.find(v => v.id === carId)
+      : [...this.cars].sort((a, b) => Math.hypot(a.s.x - x, a.s.z - z) - Math.hypot(b.s.x - x, b.s.z - z))[0];
+    if (!c) return { ok: false, error: 'Машина не найдена' };
+    for (const id of [...c.seats]) if (id) this.leave(id);
+    const others = this.cars.filter(o => o !== c && !o.gone);
+    const fits = (cx: number, cz: number, cyaw: number): boolean => {
+      if (levelAt(cx) !== 4) return false;
+      const y = Math.max(terrainAt(cx, cz), floorAt(cx, cz));
+      const blobs = carBlobs({ x: cx, z: cz, yaw: cyaw }, c.def);
+      for (const b of blobs) {
+        const probe = { x: b.x, z: b.z, y };
+        pushOut(probe, WORLD.boxes, b.r + 0.15);
+        if (Math.hypot(probe.x - b.x, probe.z - b.z) > 0.08) return false;
+        for (const o of others) {
+          for (const ob of carBlobs(o.s, o.def)) {
+            if (Math.hypot(b.x - ob.x, b.z - ob.z) < b.r + ob.r + 0.3) return false;
+          }
+        }
+      }
+      return true;
+    };
+    // Ставим машину сбоку/впереди от игрока, чтобы он сразу её видел и не застрял внутри
+    const cyaw = yaw + Math.PI / 2;
+    let placed: [number, number] | null = null;
+    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    const pref: [number, number][] = [
+      [x + fx * 5.2, z + fz * 5.2],
+      [x + Math.cos(yaw) * 4.8, z - Math.sin(yaw) * 4.8],
+      [x - Math.cos(yaw) * 4.8, z + Math.sin(yaw) * 4.8],
+    ];
+    for (const [cx, cz] of pref) { if (fits(cx, cz, cyaw)) { placed = [cx, cz]; break; } }
+    if (!placed) {
+      outer: for (let r = 4.5; r <= 16; r += 2) {
+        for (let i = 0; i < 12; i++) {
+          const a = i * Math.PI / 6, cx = x + Math.sin(a) * r, cz = z + Math.cos(a) * r;
+          if (fits(cx, cz, cyaw)) { placed = [cx, cz]; break outer; }
+        }
+      }
+    }
+    if (!placed) return { ok: false, error: 'Рядом с игроком нет свободного места для машины' };
+    const [cx, cz] = placed, cy = Math.max(terrainAt(cx, cz), floorAt(cx, cz));
+    c.gone = 0; c.fuse = 0; if (c.hp <= 0) c.hp = c.def.hp;
+    c.s = { ...carState(cx, cz, cyaw), y: cy };
+    c.safe = { ...c.s };
+    c.input = IDLE_CAR;
+    return { ok: true, car: c };
+  }
   snap(): SnapCar[] {
     return this.on ? this.cars.filter(c => !c.gone).map((c): SnapCar => { const s = c.s, i = c.input; return [c.id, c.type, r3(s.x), r3(s.y), r3(s.z), r3(s.yaw), r3(s.vx), r3(s.vy), r3(s.vz), r3(s.steer), r3(s.nitro), r3(c.hp / c.def.hp),
       (s.ground ? 1 : 0) | (i.jump ? 2 : 0) | (i.sprint && i.mz < 0 && s.nitro > 0.01 ? 4 : 0) | (c.fuse ? 8 : 0) | (i.mz < 0 ? 16 : 0) | (i.mz > 0 ? 32 : 0), c.seats.map(x => x || 0)]; }) : [];

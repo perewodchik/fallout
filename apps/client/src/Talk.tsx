@@ -25,8 +25,13 @@ export function talkTo(): Npc | null {
   }
   return best;
 }
-/** Последняя фраза и ответ — в окне разговора */
-export const talkNow = (npc?: string | null) => { const t = net.talk; return t && npc && (DLG_OF[t.npc] ?? t.npc) === npc && performance.now() - net.talkAt < 60_000 ? t : null; };
+/** Последняя фраза и ответ — в окне разговора (не протухает, пока окно диалога с этим жителем открыто) */
+export const talkNow = (npc?: string | null) => {
+  const t = net.talk;
+  if (!t || !npc || (DLG_OF[t.npc] ?? t.npc) !== npc) return null;
+  if (net.dlg.node && net.dlg.npc === npc) return t;
+  return performance.now() - net.talkAt < 60_000 ? t : null;
+};
 
 /** Строка «своими словами» под вариантами ответа (текст + голос по кнопке или клавише Y) */
 export function OwnWords({ npc }: { npc: string }) {

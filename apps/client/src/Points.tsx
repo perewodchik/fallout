@@ -156,7 +156,7 @@ function Person({ look, x, z, yaw = 0, anim = 'idle', show }: { look: keyof type
 
 // ——— метки ———
 /** Высота метки над предметом, м; по умолчанию чуть выше пояса */
-const TALL: [RegExp, number][] = [[/^tape2$/, 2.95], [/^(tape_|journal_|l03_|puddle_)/, 0.75], [/^(l09_sych|zp_sewer_in|zavtra_sewer|l06_bed|vault_156_hatch|vault_156_soil)/, 0.8], [/^(union_|zavtra_|zp_|vault_|oko_|l10_|altyn)/, 1.9], [/^volna_down/, 1.1], [/^volna_bulb/, 1.85], [/^(talk_|hermit|l09_zhgut|bot_|volna_ladder)/, 2.05]];
+const TALL: [RegExp, number][] = [[/^tape2$/, 2.95], [/^(tape_|journal_|l03_|puddle_)/, 0.75], [/^(l09_sych|l06_bed|vault_156_hatch|vault_156_soil)/, 0.8], [/^(union_|zavtra_|zp_|vault_|oko_|l10_|altyn)/, 1.9], [/^volna_down/, 1.1], [/^volna_bulb/, 1.85], [/^(talk_|hermit|l09_zhgut|bot_|volna_ladder)/, 2.05]];
 const CARD_Y = new Map(PUNCHCARDS.map(c => [`card_${c.id}`, c.y + 0.55]));
 const markY = (id: string) => CARD_Y.get(id) ?? TALL.find(t => t[0].test(id))?.[1] ?? 1.35;
 function dotTex(ring: boolean) {

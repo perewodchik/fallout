@@ -3,9 +3,11 @@
 // Запуск: npm run check:perf [-- --at x,z] [--top N]. Направление взгляда не учитывается: это верхняя оценка, кадр — примерно её треть.
 import './env.mjs';
 import { createServer } from 'vite';
+import { fileURLToPath } from 'node:url';
 import { writeFileSync, mkdirSync, readFileSync, existsSync } from 'node:fs';
 
-const here = (p: string) => new URL(p, import.meta.url).pathname;
+// путь с диска, а не URL.pathname: на Windows тот давал «/C:/…», и vite не находил ни корень, ни пакеты
+const here = (p: string) => fileURLToPath(new URL(p, import.meta.url)).replace(/\\/g, '/');
 const arg = (k: string) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : undefined; };
 const TOP = Number(arg('--top') ?? 25), FOG = 520;
 const SPOTS: [string, number, number][] = arg('--at') ? [['точка', ...arg('--at')!.split(',').map(Number)] as [string, number, number]]

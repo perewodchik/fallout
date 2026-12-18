@@ -84,7 +84,7 @@ export function SurfaceSky() {
       cam.far = 120; cam.updateProjectionMatrix(); return;
     }
     saved.current = { bg: scene.background, env: scene.environment, fog: scene.fog, envI: scene.environmentIntensity };
-    scene.fog = new THREE.Fog(SKY.horizon.getHex(), 8, SKY.far); scene.background = null; cam.far = 900; cam.updateProjectionMatrix();
+    scene.fog = new THREE.Fog(SKY.horizon.getHex(), 8, SKY.far); scene.background = null; cam.far = 1800; cam.updateProjectionMatrix();
     let off = false; hdr ??= new HDRLoader().loadAsync(`${ASSETS}hdri/wasteland_clouds_puresky_2k.hdr`);
     hdr.then(t => { if (off) return; if (!env.current) { t.mapping = THREE.EquirectangularReflectionMapping; const pm = new THREE.PMREMGenerator(gl); env.current = pm.fromEquirectangular(t).texture; pm.dispose(); } scene.environment = env.current; }).catch(() => {});
     return () => { off = true; };

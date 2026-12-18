@@ -210,20 +210,32 @@ export function createBug(
   };
 }
 
-export function toggleBug(id: string, fixed: boolean, dir = DEFAULT_BUGS_DIR): BugEntry | null {
+export function toggleBug(id: string, fixed: boolean, dir = DEFAULT_BUGS_DIR, note?: string): BugEntry | null {
   if (!/^\d{1,6}$/.test(id)) return null;
   const file = ensureBugsFile(dir);
   const lines = readFileSync(file, 'utf8').split(/\r?\n/);
   let found = false;
+  const cleanNote = typeof note === 'string' ? note.replace(/\r?\n+/g, ' ').trim() : '';
   const next = lines.map(line => {
     const m = LINE_RE.exec(line);
     if (!m || m[2] !== id) return line;
     found = true;
-    return line.replace(/^- \[[ xX]\]/, fixed ? '- [x]' : '- [ ]');
+    let out = line.replace(/^- \[[ xX]\]/, fixed ? '- [x]' : '- [ ]');
+    if (fixed && cleanNote && !out.includes(`*(${cleanNote})*`)) {
+      out = `${out} *(${cleanNote})*`;
+    }
+    return out;
   });
   if (!found) return null;
   writeFileSync(file, next.join('\n'), 'utf8');
   return listBugs(dir).find(b => b.id === id) ?? null;
+}
+
+export function readBugReport(id: string, dir = DEFAULT_BUGS_DIR): string | null {
+  if (!/^\d{1,6}$/.test(id)) return null;
+  const file = join(dir, 'reports', `bug-${id}.md`);
+  if (!existsSync(file)) return null;
+  try { return readFileSync(file, 'utf8'); } catch { return null; }
 }
 
 export function serveBugs(app: Express, dir = DEFAULT_BUGS_DIR) {

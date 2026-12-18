@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WorldRoom } from './WorldRoom.ts';
-import { DEFAULT_LOOK, DEFAULT_PROFILE, DIALOGS, ES, HALLS, INTERACT, M11_AT, M11_INTERACT, M11_PRICE, PLATEAU, PS, S, SERVER_HZ, WORLD, chapter2Goal, hallAt, levelAt, pw } from '@db/shared';
+import { DEFAULT_LOOK, DEFAULT_PROFILE, DIALOGS, ES, EXPO_KPP, EXPO_TRANSIT, HALLS, INTERACT, M11_AT, M11_INTERACT, M11_PRICE, PLATEAU, PS, S, SERVER_HZ, WORLD, chapter2Goal, hallAt, levelAt, pw } from '@db/shared';
 
 function room(names = ['A']) {
   WorldRoom.saveDir = null; WorldRoom.noEnemies = true; WorldRoom.arena = false; WorldRoom.startStage = S.hub;
@@ -27,9 +27,12 @@ const npcId = (npc: string) => INTERACT.find(i => i.npc === npc && !i.id.startsW
 const reload = (o: R): R => { const n = room(o.ps.map(p => p.name)); for (const k of Object.keys(n.f)) delete n.f[k]; Object.assign(n.f, JSON.parse(JSON.stringify(o.f))); n.r.legends.setMany(JSON.parse(JSON.stringify(o.w))); n.ps.forEach((p, i) => { p.inv = { ...o.ps[i].inv }; p.s = { ...o.ps[i].s }; }); run(n, 0.6); return n; };
 
 const toCase = (o: R) => {
-  run(o, 1); assert.ok(o.f.m11_call); assert.equal(goal(o).id, 'm11_case'); assert.deepEqual(goal(o).at[0], PLATEAU.surfSerp);
-  use(o, 'zp_up'); const kassa = INTERACT.find(i => i.id === 'zp_kassa')!; assert.ok(Math.hypot(goal(o).at[0][0] - kassa.x, goal(o).at[0][1] - kassa.z) < 1, 'цель — касса');
-  for (const p of o.ps) { put(p, kassa.x, kassa.z); o.r.mission.startUse(p, 'zp_kassa'); assert.equal(p.inv.zavtra_ticket, 1, 'билет даром'); }
+  run(o, 1); assert.ok(o.f.m11_call); assert.equal(goal(o).id, 'm11_case'); const [bx, bz] = EXPO_KPP.booth; assert.ok(Math.hypot(goal(o).at[0][0] - bx, goal(o).at[0][1] - bz) < 4, 'цель — КПП «Серпантин»');
+  // сержант находит нас в гостевом списке, едем наверх на машине всем отрядом
+  talk(o, 'talk_expo_sgt', ['гостевом списке']); for (const p of o.ps) assert.equal(p.inv.expo_guest_pass, 1, 'пропуск каждому');
+  const c = o.r.garage.cars[0]; c.s = { ...c.s, x: EXPO_KPP.x - 5, z: 350, yaw: -Math.PI / 2, vx: 0, vz: 0 }; o.ps.forEach((p, i) => { c.seats[i] = p.id; }); run(o, EXPO_TRANSIT + 0.5);
+  for (const p of o.ps) { assert.equal(levelAt(p.s.x), 4, 'наверху'); o.r.garage.leave(p.id); }
+  const tin = INTERACT.find(i => i.id === 'zp_turn_in')!; assert.ok(Math.hypot(goal(o).at[0][0] - tin.x, goal(o).at[0][1] - tin.z) < 1, 'цель — турникет Арки');
   o.r.worldTime = 2 * 60; for (const p of o.ps) use(o, 'zp_turn_in', p); assert.ok(o.p.s.z < 226, 'пускают и ночью'); run(o, 1); assert.ok(o.f.m11_met);
   for (const p of o.ps) use(o, 'zavtra_p_casino', p); assert.equal(hallAt(o.p.s.x)!.id, 'cosmos'); use(o, 'm11_case'); assert.ok(o.f.m11_case); assert.equal(goal(o).id, 'm11_price');
 };

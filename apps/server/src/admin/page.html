@@ -3,79 +3,1190 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Админка: телепорт</title>
+<title>Админка — DUST BUDDIES</title>
 <style>
-  :root { --p: #35ff8a; --bad: #ff5a3a; --dim: color-mix(in srgb, var(--p) 72%, #000); --line: color-mix(in srgb, var(--p) 24%, #000); --fill: color-mix(in srgb, var(--p) 9%, #000); color-scheme: dark; }
+  :root {
+    --bg: #0b0f0d;
+    --surf: #121815;
+    --surf2: #18211c;
+    --line: #233129;
+    --text: #ddebe2;
+    --dim: #839b8d;
+    --p: #35ff8a;
+    --p-bg: rgba(53, 255, 138, 0.12);
+    --bad: #ff6448;
+    --bad-bg: rgba(255, 100, 72, 0.12);
+    --r: 6px;
+    color-scheme: dark;
+  }
   * { box-sizing: border-box; }
-  body { margin: 0; background: #000; color: var(--p); font: 15px/1.45 Iosevka, Consolas, "DejaVu Sans Mono", monospace; }
-  main { max-width: 1120px; margin: 0 auto; padding: 24px 20px 96px; }
-  h1, h2 { font-family: Oswald, Bahnschrift, "Arial Narrow", sans-serif; font-weight: 600; margin: 0; }
-  h1 { font-size: 30px; } h2 { font-size: 19px; margin: 34px 0 6px; }
-  p { margin: 6px 0; max-width: 68ch; } .dim { color: var(--dim); } .bad { color: var(--bad); }
-  .bar { position: sticky; top: 0; z-index: 1; background: #000; border-bottom: 1px solid var(--line); padding: 12px 0; margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; }
-  .bar label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
-  select, input[type=search], button { font: inherit; color: var(--p); background: #000; border: 1px solid var(--line); min-height: 44px; padding: 8px 14px; }
-  input[type=search] { width: 220px; } input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--p); }
-  button { cursor: pointer; } button:hover:not(:disabled) { background: var(--p); color: #000; } button:disabled { opacity: .45; cursor: default; }
-  :focus-visible { outline: 2px solid var(--p); outline-offset: 2px; }
-  .row { display: grid; grid-template-columns: minmax(200px, 1.1fr) minmax(0, 1.6fr) minmax(220px, 1.5fr); gap: 4px 22px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
-  .row.here { background: var(--fill); } .row b { font-weight: 700; } .go { display: flex; flex-wrap: wrap; gap: 8px; }
-  #say { position: fixed; left: 0; right: 0; bottom: 0; background: #000; border-top: 1px solid var(--p); padding: 14px 20px; text-align: center; } #say:empty { display: none; } #say.bad { border-color: var(--bad); }
-  @media (max-width: 760px) { .row { grid-template-columns: 1fr; } .bar { position: static; } input[type=search] { width: 100%; } }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .mono { font-family: Consolas, "DejaVu Sans Mono", monospace; font-size: 13px; }
+  .dim { color: var(--dim); }
+  .bad { color: var(--bad); }
+  .acc { color: var(--p); }
+
+  /* Шапка */
+  header {
+    position: sticky; top: 0; z-index: 10;
+    background: rgba(11, 15, 13, 0.94);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line);
+  }
+  .head-in {
+    max-width: 1180px; margin: 0 auto; padding: 10px 20px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px;
+  }
+  .brand { font-weight: 700; font-size: 15px; letter-spacing: 0.04em; color: var(--p); }
+  .status-line { font-size: 13px; color: var(--dim); }
+  nav {
+    max-width: 1180px; margin: 0 auto; padding: 0 20px 10px;
+    display: flex; flex-wrap: wrap; gap: 6px;
+  }
+  nav button {
+    border: 1px solid transparent; background: transparent; color: var(--dim);
+    padding: 7px 14px; border-radius: var(--r); font: inherit; font-weight: 500; cursor: pointer;
+  }
+  nav button:hover { color: var(--text); background: var(--surf); }
+  nav button.on, nav button.on:hover { color: #07130c; background: var(--p); border-color: var(--p); font-weight: 600; }
+
+  main { max-width: 1180px; margin: 0 auto; padding: 20px 20px 96px; }
+  .tab { display: none; } .tab.on { display: block; }
+
+  h1 { font-size: 22px; font-weight: 600; margin: 0 0 14px; letter-spacing: -0.01em; }
+  h2 { font-size: 15px; font-weight: 600; margin: 24px 0 10px; color: var(--text); }
+  h3 { font-size: 13px; font-weight: 600; margin: 16px 0 8px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.04em; }
+  p { margin: 6px 0; }
+
+  /* Элементы управления */
+  .bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 14px; }
+  .bar label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--dim); }
+  select, input[type=search], input[type=text], input[type=number], textarea {
+    font: inherit; color: var(--text); background: var(--surf);
+    border: 1px solid var(--line); border-radius: var(--r);
+    padding: 7px 11px; min-height: 36px; outline: none;
+  }
+  select:focus, input:focus, textarea:focus { border-color: var(--p); }
+  textarea { width: 100%; min-height: 76px; resize: vertical; line-height: 1.45; }
+  input[type=search] { width: 240px; }
+  input[type=number] { width: 84px; }
+  input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--p); }
+
+  button {
+    font: inherit; color: var(--text); background: var(--surf2);
+    border: 1px solid var(--line); border-radius: var(--r);
+    padding: 7px 13px; min-height: 36px; cursor: pointer;
+    position: relative; overflow: hidden; transition: background .12s, border-color .12s;
+  }
+  button:hover:not(:disabled) { border-color: var(--p); background: var(--p-bg); }
+  button:disabled { opacity: .4; cursor: default; }
+  button.primary { background: var(--p); color: #07130c; border-color: var(--p); font-weight: 600; }
+  button.primary:hover:not(:disabled) { filter: brightness(1.08); background: var(--p); }
+  button.sm { padding: 4px 10px; min-height: 30px; font-size: 13px; }
+  button.danger { color: var(--bad); border-color: rgba(255, 100, 72, 0.35); background: transparent; }
+  button.danger:hover:not(:disabled) { background: var(--bad-bg); border-color: var(--bad); }
+  button.hold .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--bad); opacity: 0.35; pointer-events: none; }
+
+  .seg { display: inline-flex; background: var(--surf); border: 1px solid var(--line); border-radius: var(--r); padding: 2px; gap: 2px; }
+  .seg button { border: none; background: transparent; min-height: 30px; padding: 4px 12px; color: var(--dim); }
+  .seg button.on { background: var(--surf2); color: var(--p); font-weight: 600; }
+
+  /* Сетки и карточки */
+  .card { background: var(--surf); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; margin-bottom: 14px; }
+  .card > h2:first-child { margin-top: 0; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 14px; }
+  .stats { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+  .stat { flex: 1 1 180px; background: var(--surf); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; }
+  .stat .v { font-size: 26px; font-weight: 700; line-height: 1.2; margin: 2px 0; }
+  .acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+  details { background: var(--surf); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 14px; margin-bottom: 12px; }
+  summary { cursor: pointer; font-weight: 600; color: var(--dim); user-select: none; }
+  details[open] summary { color: var(--text); margin-bottom: 10px; }
+
+  /* Таблицы и списки */
+  .tscroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { color: var(--dim); font-weight: 500; font-size: 12.5px; }
+  tbody tr:hover { background: rgba(255, 255, 255, 0.02); }
+  table.sheet { border: 1px solid var(--line); background: var(--surf); }
+  table.sheet th, table.sheet td { border-right: 1px solid rgba(35, 49, 41, 0.7); padding: 6px 8px; }
+  table.sheet th { background: var(--surf2); position: sticky; top: 0; }
+  table.sheet select.cell, table.sheet input.cell {
+    background: transparent; border: 1px solid transparent; padding: 4px 6px; min-height: 28px; width: 100%; font-size: 13px; border-radius: 4px;
+  }
+  table.sheet select.cell:hover, table.sheet input.cell:hover { border-color: var(--line); background: var(--bg); }
+  table.sheet select.cell:focus, table.sheet input.cell:focus { border-color: var(--p); background: var(--bg); }
+  .row {
+    display: grid; grid-template-columns: minmax(190px, 1fr) minmax(0, 1.5fr) auto;
+    gap: 8px 18px; align-items: center; padding: 10px 8px;
+    border-bottom: 1px solid var(--line); border-radius: 4px;
+  }
+  .row.here { background: var(--p-bg); }
+  .go { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+  .stripe { display: inline-block; width: 4px; height: 14px; border-radius: 2px; vertical-align: middle; margin-right: 7px; }
+  .pbar { height: 6px; border-radius: 3px; background: var(--bg); overflow: hidden; min-width: 90px; }
+  .pbar > i { display: block; height: 100%; background: var(--p); border-radius: 3px; }
+  .pbar.low > i { background: var(--bad); }
+
+  /* Баги */
+  .bug-item { padding: 11px 0; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 14px; align-items: flex-start; }
+  .bug-body { flex: 1; min-width: 0; }
+  .bug-report { margin-top: 8px; padding: 10px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r); white-space: pre-wrap; font-size: 12.5px; }
+
+  /* Карта и логи */
+  canvas#mapCanvas { width: 100%; max-width: 920px; height: auto; aspect-ratio: 920 / 560; border: 1px solid var(--line); border-radius: var(--r); background: #070a08; cursor: crosshair; display: block; }
+  .logbox { background: #070a08; border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px; max-height: 480px; overflow: auto; font: 12.5px/1.5 Consolas, monospace; white-space: pre-wrap; }
+  .logline { padding: 2px 0; border-bottom: 1px solid rgba(35, 49, 41, 0.45); }
+
+  /* Всплывашка результата */
+  #say-wrap {
+    position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 30;
+    background: var(--surf2); border: 1px solid var(--p); border-radius: var(--r);
+    padding: 10px 16px; display: none; align-items: center; gap: 14px;
+    box-shadow: 0 8px 28px rgba(0,0,0,0.65); max-width: calc(100vw - 32px);
+  }
+  #say-wrap.show { display: flex; }
+  #say-wrap.bad { border-color: var(--bad); color: var(--bad); }
+
+  @media (max-width: 780px) {
+    .row { grid-template-columns: 1fr; }
+    .go { justify-content: flex-start; }
+    .bug-item { flex-direction: column; }
+    input[type=search] { width: 100%; }
+  }
 </style>
 </head>
 <body>
-<main>
-  <h1>Телепорт</h1>
-  <p class="dim">Все места из таблицы готовности. Нажмите кнопку и вернитесь во вкладку с игрой.</p>
-  <p id="warn" class="bad"></p>
-  <div class="bar">
-    <label>Кого <select id="who"></select></label>
-    <button id="back">Вернуть обратно</button>
-    <label><input type="checkbox" id="fresh"> Только непроверенные</label>
-    <input type="search" id="find" placeholder="Найти место" aria-label="Найти место">
+<header>
+  <div class="head-in">
+    <div class="brand">DUST BUDDIES · Админка</div>
+    <div class="status-line" id="topMeta">Подключение...</div>
   </div>
-  <div id="list"></div>
+  <nav id="tabs">
+    <button data-tab="teleport" class="on">Телепорт</button>
+    <button data-tab="players">Игроки и машины</button>
+    <button data-tab="world">Мир и сюжет</button>
+    <button data-tab="progress">Готовность</button>
+    <button data-tab="bugs">Баги</button>
+    <button data-tab="more">Карта и логи</button>
+  </nav>
+</header>
+
+<main>
+  <!-- 1. ТЕЛЕПОРТ (совместим с e2e/admin.mjs) -->
+  <section id="tab-teleport" class="tab on">
+    <div class="bar">
+      <label>Кого <select id="who"></select></label>
+      <button id="back">Вернуть обратно</button>
+      <button id="tpUnstick">Вытащить</button>
+      <input type="search" id="find" placeholder="Найти место..." aria-label="Найти место">
+      <label><input type="checkbox" id="fresh"> Непроверенные</label>
+    </div>
+    <p id="warn" class="bad" style="margin:0 0 10px"></p>
+    <details>
+      <summary>К игроку, сбор отряда и координаты</summary>
+      <div class="bar" style="margin:0">
+        <label>К игроку <select id="tpTarget"></select></label>
+        <button id="tpToPlayer">Перенести</button>
+        <button id="tpGather">Собрать всех у выбранного</button>
+        <label>X <input type="number" id="tpX" value="500"></label>
+        <label>Z <input type="number" id="tpZ" value="0"></label>
+        <button id="tpCoords">В точку</button>
+      </div>
+    </details>
+    <div id="list"></div>
+  </section>
+
+  <!-- 2. ИГРОКИ И МАШИНЫ -->
+  <section id="tab-players" class="tab">
+    <div class="bar">
+      <label>Игрок <select id="plPick"></select></label>
+      <button id="plHeal" class="primary">Вылечить</button>
+      <button id="plCarNearest">Подогнать ближайшую машину</button>
+      <button id="plUnstick">Вытащить</button>
+      <button id="plHealAll">Вылечить всех</button>
+    </div>
+
+    <div class="card" id="plCard">
+      <p class="dim">В игре никого нет. Зайдите в игру, чтобы управлять игроками.</p>
+    </div>
+
+    <div class="card">
+      <div class="bar" style="justify-content:space-between;margin-bottom:8px">
+        <h2 style="margin:0">Машины в мире</h2>
+        <div class="acts">
+          <button id="carRepairAll" class="sm">Починить все</button>
+          <button id="carResetAll" class="sm">Все на стоянки</button>
+        </div>
+      </div>
+      <p class="dim" style="font-size:13px;margin-bottom:10px">Кнопка «К игроку» переносит существующую машину — новые не спавнятся.</p>
+      <div class="tscroll" id="carList"></div>
+    </div>
+  </section>
+
+  <!-- 3. МИР И СЮЖЕТ -->
+  <section id="tab-world" class="tab">
+    <div class="grid2">
+      <div class="card">
+        <h2>Время долины</h2>
+        <p id="wClockInfo" class="dim"></p>
+        <div class="acts">
+          <button class="sm" data-time="360">Утро</button>
+          <button class="sm" data-time="720">Полдень</button>
+          <button class="sm" data-time="1140">Вечер</button>
+          <button class="sm" data-time="1380">Ночь</button>
+          <button class="sm" id="wClockPause">Пауза</button>
+        </div>
+        <div class="bar" style="margin:12px 0 0">
+          <label>День <input type="number" id="wDay" min="1" value="1"></label>
+          <label>Час <input type="number" id="wHour" min="0" max="23" value="12"></label>
+          <label>Мин/сутки <input type="number" id="wDayMin" min="1" max="240" value="24"></label>
+          <button id="wTimeApply" class="sm">Применить</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>События и сирена</h2>
+        <p id="wEvInfo" class="dim"></p>
+        <div class="bar" style="margin:8px 0">
+          <select id="wEvKind"></select>
+          <button id="wEvStart" class="sm">Запустить</button>
+          <button id="wEvEnd" class="sm">Завершить</button>
+        </div>
+        <div class="acts" style="margin-top:10px">
+          <span class="dim" style="font-size:13px">Сирена «Изделия»:</span>
+          <button id="wSirenOn" class="sm">Включить</button>
+          <button id="wSirenOff" class="sm">Стоп</button>
+          <span id="wSirenInfo" class="dim" style="font-size:13px"></span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Враги и компаньоны</h2>
+        <p id="wEnemiesInfo" class="dim"></p>
+        <div class="acts">
+          <button id="wEnNearBtn" class="sm">Убрать врагов рядом (45 м)</button>
+          <button id="wEnAllBtn" class="sm danger hold"><span class="fill"></span>Убрать всех (удержать)</button>
+        </div>
+        <p id="wPalsInfo" class="dim" style="margin-top:12px"></p>
+        <div class="acts">
+          <button id="wPalRevive" class="sm">Поднять Лизу и Клода</button>
+          <button id="wPalBring" class="sm">Перенести к игроку</button>
+          <button id="wKlodRestart" class="sm">Перезапустить мозг Клода</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Сюжет, розыск и объекты</h2>
+        <p id="stCur" class="dim"></p>
+        <div class="bar" style="margin:8px 0">
+          <select id="stSel"></select>
+          <button id="stSet" class="sm danger hold"><span class="fill"></span>Сменить стадию (удержать)</button>
+        </div>
+        <div class="acts">
+          <button id="stReset" class="sm">С начала этапа</button>
+          <button id="stRestart" class="sm danger hold"><span class="fill"></span>Главу заново (удержать)</button>
+        </div>
+        <div id="stWanted" class="acts" style="margin-top:10px"></div>
+        <p id="wObjInfo" class="dim" style="margin-top:12px;font-size:13px"></p>
+        <div class="acts">
+          <button id="wSuitsReset" class="sm">Броню на стойки</button>
+          <button id="wBaseRepair" class="sm">Починить базу</button>
+          <button id="wDropsClear" class="sm">Убрать сумки</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="bar" style="justify-content:space-between;margin-bottom:8px">
+        <h2 style="margin:0">Сохранения и снимки</h2>
+        <span id="snInfo" class="dim" style="font-size:13px"></span>
+      </div>
+      <div class="bar">
+        <button id="snSaveNow" class="primary">Сохранить сейчас</button>
+        <input type="text" id="snLabel" placeholder="Подпись снимка...">
+        <button id="snCreate">Создать снимок</button>
+      </div>
+      <div class="tscroll" id="snList"></div>
+    </div>
+
+    <details>
+      <summary>Флаги мира, доска заказов и Новая игра</summary>
+      <h3>Доска заказов</h3>
+      <div id="stJobs" class="acts" style="margin-bottom:14px"></div>
+      <h3>Новая игра</h3>
+      <div class="bar">
+        <label><input type="checkbox" id="ngKeep" checked> Оставить жителей</label>
+        <input type="text" id="ngConfirm" placeholder="Введите ЗАНОВО" style="width:150px">
+        <button id="ngStart" class="danger hold"><span class="fill"></span>Начать новую игру (удержать)</button>
+      </div>
+      <h3>Флаги мира</h3>
+      <div class="bar">
+        <select id="flScope">
+          <option value="all">Все области</option>
+          <option value="mission">Миссия</option>
+          <option value="legends">Легенды</option>
+          <option value="vaults">Убежища</option>
+        </select>
+        <input type="search" id="flFind" placeholder="Поиск флага...">
+      </div>
+      <div class="tscroll" id="flList"></div>
+    </details>
+  </section>
+
+  <!-- 4. ГОТОВНОСТЬ ИГРЫ -->
+  <section id="tab-progress" class="tab">
+    <div class="stats" id="prSummary"></div>
+
+    <div class="card">
+      <h2>По частям и сюжетным линиям</h2>
+      <div class="grid2" id="prGroups"></div>
+    </div>
+
+    <details id="prFirstWrap">
+      <summary>Что проверить первым</summary>
+      <div id="prFirst"></div>
+    </details>
+
+    <div class="bar">
+      <div class="seg" id="prKindSeg">
+        <button data-k="places" class="on">Места</button>
+        <button data-k="quests">Задания</button>
+      </div>
+      <select id="prGroup"><option value="all">Все группы</option></select>
+      <label><input type="checkbox" id="prUnchecked"> Не проверено</label>
+      <label><input type="checkbox" id="prLow"> Ниже 75%</label>
+      <input type="search" id="prFind" placeholder="Поиск...">
+      <button id="prReload" class="sm">Обновить</button>
+    </div>
+    <div class="tscroll" id="prTables"></div>
+  </section>
+
+  <!-- 5. БАГИ -->
+  <section id="tab-bugs" class="tab">
+    <div class="card">
+      <h2>Новый баг</h2>
+      <textarea id="bgText" placeholder="Опишите проблему своими словами..."></textarea>
+      <div class="bar" style="margin:10px 0 0">
+        <input type="text" id="bgPlace" placeholder="Место (или привяжется от игрока)" style="flex:1;min-width:200px">
+        <label>Координаты от <select id="bgWho"></select></label>
+        <button id="bgAdd" class="primary">Сохранить в BUGS.md</button>
+      </div>
+    </div>
+
+    <div class="bar" style="justify-content:space-between">
+      <div class="seg" id="bgSeg">
+        <button data-f="open" class="on">Открытые</button>
+        <button data-f="fixed">Исправленные</button>
+        <button data-f="all">Все</button>
+      </div>
+      <div class="acts">
+        <input type="search" id="bgFind" placeholder="Поиск бага...">
+        <button id="bgReload" class="sm">Обновить</button>
+      </div>
+    </div>
+    <div id="bgList"></div>
+  </section>
+
+  <!-- 6. КАРТА И ЛОГИ -->
+  <section id="tab-more" class="tab">
+    <div class="bar">
+      <div class="seg" id="moreSeg">
+        <button data-m="map" class="on">Карта</button>
+        <button data-m="events">События</button>
+        <button data-m="logs">Логи сервера</button>
+        <button data-m="audit">Журнал админки</button>
+        <button data-m="sys">Сервер</button>
+      </div>
+    </div>
+
+    <div id="more-map">
+      <div class="bar">
+        <label>Уровень
+          <select id="mapLvl">
+            <option value="4" selected>Пустошь (долина)</option>
+            <option value="1">Убежище 67 — ур. 1</option>
+            <option value="2">Убежище 67 — ур. 2</option>
+            <option value="3">Убежище 67 — ур. 3</option>
+            <option value="6">Убежище 156</option>
+            <option value="7">Убежище 189</option>
+            <option value="8">Убежище 163</option>
+            <option value="9">Сон 163</option>
+            <option value="5">Плато «Прогресса»</option>
+          </select>
+        </label>
+        <span class="dim" style="font-size:13px">Клик по карте переносит выбранного игрока</span>
+      </div>
+      <canvas id="mapCanvas" width="920" height="560"></canvas>
+    </div>
+
+    <div id="more-logs" style="display:none">
+      <div class="bar">
+        <select id="logLvl">
+          <option value="all">Все уровни</option>
+          <option value="warn">Предупреждения и ошибки</option>
+          <option value="error">Только ошибки</option>
+        </select>
+        <label><input type="checkbox" id="logPause"> Пауза</label>
+        <a href="/api/admin/logs.txt" style="color:var(--p);font-size:13px;margin-left:auto">Скачать .txt</a>
+      </div>
+      <div id="logOut" class="logbox"></div>
+    </div>
+
+    <div id="more-sys" style="display:none">
+      <div class="stats" id="sysStats"></div>
+      <div id="sysWarn" class="bad"></div>
+    </div>
+  </section>
 </main>
-<div id="say" role="status"></div>
+
+<div id="say-wrap" role="status">
+  <span id="say"></span>
+  <button id="undoBtn" class="sm" style="display:none">Отменить</button>
+</div>
+
 <script>
-const $ = id => document.getElementById(id), el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
-let data = { rows: [], players: [], paper: [] }, here = '', key = '', sayT = 0;
-function say(text, bad) { $('say').textContent = text; $('say').className = bad ? 'bad' : ''; clearTimeout(sayT); sayT = setTimeout(() => $('say').textContent = '', bad ? 9000 : 5000); }
-async function go(body, name) {
-  try {
-    const r = await fetch('/api/admin/teleport', { method: 'POST', body: JSON.stringify({ player: $('who').value, ...body }) }), j = await r.json();
-    if (j.error) say(j.error, true); else { here = body.place ?? ''; say(body.back ? 'Готово, вы на прежнем месте.' : `Готово: ${name}. Вернитесь во вкладку с игрой.`); draw(); }
-  } catch { say('Игра не отвечает. Проверьте, что сервер запущен.', true); }
-  load();
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const fmtTime = mins => `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(Math.floor(mins % 60)).padStart(2, '0')}`;
+const fmtDate = ms => ms ? new Date(ms).toLocaleString('ru-RU', { hour12: false }) : '—';
+const fmtBytes = b => b < 1024 ? `${b} Б` : b < 1048576 ? `${(b / 1024).toFixed(1)} КБ` : `${(b / 1048576).toFixed(1)} МБ`;
+
+let activeTab = location.hash.replace('#', '') || 'teleport';
+let tpData = { rows: [], players: [], paper: [] }, tpKey = '', here = '';
+let stateData = null, selectedPid = '', undoOp = null, sayT = 0;
+let progressData = null, prKind = 'places';
+let bugsData = [], bgFilter = 'open', openBugReports = {};
+let moreSub = 'map', mapData = null, mapProj = null;
+
+function say(text, bad = false, undo = null) {
+  $('say').textContent = text;
+  const w = $('say-wrap');
+  w.className = 'show' + (bad ? ' bad' : '');
+  undoOp = undo;
+  $('undoBtn').style.display = undo ? '' : 'none';
+  clearTimeout(sayT);
+  sayT = setTimeout(() => { w.className = ''; $('say').textContent = ''; undoOp = null; }, bad ? 8000 : (undo ? 10000 : 4500));
 }
-function draw() {
-  const list = $('list'), q = $('find').value.trim().toLowerCase(), none = !data.players.length; list.textContent = '';
+$('undoBtn').onclick = () => { if (undoOp) op(undoOp.action, undoOp.params); };
+
+async function op(action, params = {}) {
+  try {
+    const r = await fetch('/api/admin/op', { method: 'POST', body: JSON.stringify({ action, params }) });
+    const j = await r.json();
+    if (!j.ok) say(j.error || 'Ошибка', true);
+    else {
+      const warn = j.warnings?.length ? ` (${j.warnings.join('; ')})` : '';
+      say((j.summary || 'Готово') + warn, false, j.undo || null);
+      await loadState();
+    }
+    return j;
+  } catch { say('Сервер не отвечает', true); return { ok: false }; }
+}
+
+function bindHold(btn, fn) {
+  if (!btn || btn.dataset.holdBound) return;
+  btn.dataset.holdBound = '1';
+  let t0 = 0, raf = 0;
+  const fill = btn.querySelector('.fill');
+  const stop = () => { cancelAnimationFrame(raf); t0 = 0; if (fill) fill.style.width = '0%'; };
+  const tick = () => {
+    if (!t0) return;
+    const p = Math.min(1, (performance.now() - t0) / 1500);
+    if (fill) fill.style.width = `${p * 100}%`;
+    if (p >= 1) { stop(); fn(); return; }
+    raf = requestAnimationFrame(tick);
+  };
+  btn.onpointerdown = e => { if (btn.disabled) return; e.preventDefault(); t0 = performance.now(); tick(); };
+  btn.onpointerup = stop; btn.onpointerleave = stop; btn.onpointercancel = stop;
+}
+
+// ——— ВКЛАДКИ ———
+function switchTab(name) {
+  if (!$(`tab-${name}`)) name = 'teleport';
+  activeTab = name;
+  location.hash = name === 'teleport' ? '' : `#${name}`;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
+  document.querySelectorAll('.tab').forEach(s => s.classList.toggle('on', s.id === `tab-${name}`));
+  if (name === 'progress' && !progressData) loadProgress();
+  if (name === 'bugs') loadBugs();
+  if (name === 'more') { if (moreSub === 'map') loadMap(); else if (moreSub !== 'sys') loadLogs(); }
+}
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => switchTab(b.dataset.tab));
+switchTab(activeTab);
+
+// ——— 1. ТЕЛЕПОРТ ———
+async function goTeleport(body, name) {
+  try {
+    const r = await fetch('/api/admin/teleport', { method: 'POST', body: JSON.stringify({ player: $('who').value, ...body }) });
+    const j = await r.json();
+    if (j.error) say(j.error, true);
+    else { here = body.place ?? ''; say(body.back ? 'Готово, вы на прежнем месте.' : `Готово: ${name}.`); drawTeleport(); }
+  } catch { say('Сервер не отвечает', true); }
+  loadTeleport();
+}
+
+function drawTeleport() {
+  const list = $('list'), q = $('find').value.trim().toLowerCase(), none = !tpData.players.length;
+  list.textContent = '';
   let group = '';
-  for (const r of data.rows) {
+  for (const r of tpData.rows) {
     if ($('fresh').checked && /^да/.test(r.checked) || q && !r.name.toLowerCase().includes(q)) continue;
     if (r.group !== group) { group = r.group; list.append(el('h2', '', group)); }
     const row = el('div', 'row' + (here === r.name ? ' here' : '')), a = el('div'), b = el('div', 'dim', r.todo), c = el('div', 'go');
-    a.append(el('b', '', r.name), el('div', 'dim', `Готово ${r.done}. Проверено: ${r.checked}`));
-    r.spots.forEach((s, i) => { const t = el('button', '', s); t.disabled = none; t.setAttribute('aria-label', `${r.name}: ${s}`); t.onclick = () => go({ place: r.name, spot: i }, `${r.name}, ${s.toLowerCase()}`); c.append(t); });
-    if (!r.spots.length) c.append(el('span', 'bad', 'Точка не задана'));
+    a.append(el('b', '', r.name), el('div', 'dim', `Готово ${r.done} · проверено: ${r.checked}`));
+    r.spots.forEach((s, i) => {
+      const t = el('button', 'sm', s);
+      t.disabled = none;
+      t.setAttribute('aria-label', `${r.name}: ${s}`);
+      t.onclick = () => goTeleport({ place: r.name, spot: i }, `${r.name}, ${s.toLowerCase()}`);
+      c.append(t);
+    });
+    if (!r.spots.length) c.append(el('span', 'bad', 'Нет точки'));
     row.append(a, b, c); list.append(row);
   }
   if (!list.children.length) list.append(el('p', 'dim', 'Ничего не нашлось.'));
-  if (data.paper.length && !q) list.append(el('h2', '', 'Пока только на бумаге'), el('p', 'dim', `${data.paper.join(', ')}. Переноситься некуда.`));
+  if (tpData.paper.length && !q) list.append(el('h2', '', 'Только на бумаге'), el('p', 'dim', tpData.paper.join(', ')));
 }
-async function load() {
-  let d; try { const r = await fetch('/api/admin'); if (!r.ok) throw 0; d = await r.json(); } catch { $('warn').textContent = 'Игра не отвечает. Проверьте, что сервер запущен.'; return; }
-  const k = JSON.stringify(d); if (k === key) return; key = k; data = d;
+
+async function loadTeleport() {
+  let d;
+  try { const r = await fetch('/api/admin'); if (!r.ok) throw 0; d = await r.json(); }
+  catch { $('warn').textContent = 'Сервер не отвечает.'; return; }
+  const k = JSON.stringify(d); if (k === tpKey) return; tpKey = k; tpData = d;
   const who = $('who'), was = who.value; who.textContent = '';
-  for (const p of d.players) who.append(new Option(p.name, p.id)); if (d.players.length > 1) who.append(new Option('Весь отряд', 'all'));
-  if (!d.players.length) who.append(new Option('никого нет', '')); if ([...who.options].some(o => o.value === was)) who.value = was;
-  $('warn').textContent = !d.players.length ? 'В игре никого нет. Зайдите в игру в соседней вкладке.' : d.early ? `Сюжет ещё в Убежище 67 («${d.stage}»): в долине можно ходить, но часть дел там пока не включена.` : '';
-  backBtn(); draw();
+  for (const p of d.players) who.append(new Option(p.name, p.id));
+  if (d.players.length > 1) who.append(new Option('Весь отряд', 'all'));
+  if (!d.players.length) who.append(new Option('никого нет', ''));
+  if ([...who.options].some(o => o.value === was)) who.value = was;
+  $('warn').textContent = !d.players.length ? 'Зайдите в игру, чтобы переноситься.' : d.early ? `Сюжет ещё в Убежище 67 («${d.stage}»): в долине часть дел пока не активна.` : '';
+  backBtn(); drawTeleport();
 }
-const backBtn = () => { $('back').disabled = !data.players.some(p => p.back && ($('who').value === 'all' || p.id === $('who').value)); };
-$('who').onchange = backBtn; $('fresh').onchange = draw; $('find').oninput = draw; $('back').onclick = () => go({ back: true });
-load(); setInterval(load, 2000);
+const backBtn = () => { $('back').disabled = !tpData.players.some(p => p.back && ($('who').value === 'all' || p.id === $('who').value)); };
+$('who').onchange = backBtn; $('fresh').onchange = drawTeleport; $('find').oninput = drawTeleport;
+$('back').onclick = () => goTeleport({ back: true });
+$('tpUnstick').onclick = () => op('player.unstick', { pid: $('who').value === 'all' ? tpData.players[0]?.id : $('who').value });
+$('tpGather').onclick = () => op('player.gather', { targetPid: $('who').value === 'all' ? tpData.players[0]?.id : $('who').value });
+$('tpToPlayer').onclick = () => op('player.teleportToPlayer', { pid: $('who').value, targetPid: $('tpTarget').value });
+$('tpCoords').onclick = () => op('player.teleportPoint', { pid: $('who').value, x: Number($('tpX').value), z: Number($('tpZ').value) });
+
+// ——— СОСТОЯНИЕ ———
+function fillSel(sel, players, noneLabel = '') {
+  if (!sel) return;
+  const was = sel.value; sel.textContent = '';
+  if (noneLabel) sel.append(new Option(noneLabel, ''));
+  for (const p of players) sel.append(new Option(p.name, p.id));
+  if (!players.length && !noneLabel) sel.append(new Option('никого нет', ''));
+  if ([...sel.options].some(o => o.value === was)) sel.value = was;
+}
+
+async function loadState() {
+  try {
+    const r = await fetch('/api/admin/state');
+    if (!r.ok) throw 0;
+    stateData = await r.json();
+  } catch { $('topMeta').textContent = 'Сервер не отвечает'; return; }
+
+  const ov = stateData.overview, ps = stateData.players;
+  $('topMeta').textContent = ov.live
+    ? `Игроков ${ov.playersCount}/4 · Врагов ${ov.enemiesCount} · День ${ov.clock?.day ?? 1}, ${ov.clock ? fmtTime(ov.clock.minutes) : '—'} · ${ov.metrics.tps} тик/с`
+    : 'Мир спит (никого нет)';
+
+  fillSel($('tpTarget'), ps);
+  fillSel($('plPick'), ps);
+  fillSel($('bgWho'), ps, 'не привязывать');
+  if (ps.length && !ps.some(p => p.id === selectedPid)) selectedPid = ps[0].id;
+  if (!ps.length) selectedPid = '';
+  if (selectedPid && $('plPick').value !== selectedPid) $('plPick').value = selectedPid;
+
+  renderPlayersAndCars();
+  renderWorldAndStory();
+  renderSys();
+}
+
+// ——— 2. ИГРОКИ И МАШИНЫ ———
+$('plPick').onchange = () => { selectedPid = $('plPick').value; renderPlayersAndCars(); };
+$('plHeal').onclick = () => selectedPid && op('player.heal', { pid: selectedPid, rads: true });
+$('plCarNearest').onclick = () => selectedPid && op('car.bring', { carId: 0, pid: selectedPid });
+$('plUnstick').onclick = () => selectedPid && op('player.unstick', { pid: selectedPid });
+$('plHealAll').onclick = () => op('player.heal', { pid: 'all', rads: true });
+$('carRepairAll').onclick = () => op('car.repair', { carId: 0 });
+$('carResetAll').onclick = () => op('car.reset', { carId: 0 });
+
+function renderPlayersAndCars() {
+  const ps = stateData.players;
+  const p = ps.find(x => x.id === selectedPid) || ps[0];
+  ['plHeal', 'plCarNearest', 'plUnstick', 'plHealAll'].forEach(id => $(id).disabled = !ps.length);
+
+  const card = $('plCard'); card.textContent = '';
+  if (!p) {
+    card.append(el('p', 'dim', 'В игре никого нет. Зайдите в игру, чтобы управлять игроками.'));
+  } else {
+    const head = el('div', 'bar'); head.style.justifyContent = 'space-between';
+    const title = el('div');
+    title.innerHTML = `<span class="stripe" style="background:${p.color}"></span><b>${p.name}</b> <span class="dim">· ур. ${p.level} · ${p.place || `ур.${p.levelId}`} <span class="mono">(${p.x}, ${p.z})</span></span>`;
+    const modes = el('div', 'acts');
+    const bGod = el('button', 'sm' + (p.god ? ' primary' : ''), p.god ? 'Неуязвимость: ВКЛ' : 'Неуязвимость');
+    bGod.onclick = () => op('player.god', { pid: p.id, on: !p.god });
+    const bFrz = el('button', 'sm' + (p.frozen ? ' danger' : ''), p.frozen ? 'Заморожен' : 'Заморозить');
+    bFrz.onclick = () => op('player.freeze', { pid: p.id, on: !p.frozen });
+    const bResp = el('button', 'sm', 'Возродить');
+    bResp.onclick = () => op('player.respawn', { pid: p.id, here: false });
+    modes.append(bGod, bFrz, bResp);
+    head.append(title, modes);
+    card.append(head);
+
+    const st = el('div', 'acts'); st.style.cssText = 'gap:18px;margin-bottom:14px;font-size:13.5px';
+    st.innerHTML = `<span>ХП <b class="mono">${p.hp}/${p.maxHp}</b></span><span>ОД <b class="mono">${p.ap}/${p.apMax}</b></span><span>Радиация <b class="mono">${p.rads}</b></span><span>Крышки <b class="mono">${p.caps}</b></span><span>Вес <b class="mono">${p.weight}/${p.carry} кг</b></span><span>Оружие <b>${p.weapon || 'нет'}</b></span>`;
+    card.append(st);
+
+    // Опыт / уровень / крышки / радиация
+    const b1 = el('div', 'bar');
+    const ab = (lbl, fn, cls = 'sm') => { const b = el('button', cls, lbl); b.onclick = fn; return b; };
+    const lvIn = el('input'); lvIn.type = 'number'; lvIn.min = '1'; lvIn.max = '40'; lvIn.value = String(p.level);
+    const capIn = el('input'); capIn.type = 'number'; capIn.value = '500';
+    const radIn = el('input'); radIn.type = 'number'; radIn.min = '0'; radIn.max = '1000'; radIn.value = String(p.rads);
+    b1.append(
+      ab('+100 ОП', () => op('player.xp', { pid: p.id, add: 100 })),
+      ab('+1 ур', () => op('player.xp', { pid: p.id, setLevel: Math.min(40, p.level + 1) })),
+      lvIn, ab('Ур.', () => op('player.xp', { pid: p.id, setLevel: Number(lvIn.value) })),
+      capIn, ab('+ Крышки', () => op('player.caps', { pid: p.id, mode: 'add', amount: Number(capIn.value) })),
+      radIn, ab('Рад.', () => op('player.setRads', { pid: p.id, value: Number(radIn.value) })),
+      ab('Сброс прокачки', () => op('player.resetProg', { pid: p.id }), 'sm danger'),
+    );
+    card.append(b1);
+
+    // Выдача предметов
+    const gbar = el('div', 'bar'); gbar.style.marginBottom = '8px';
+    const gSearch = el('input'); gSearch.type = 'search'; gSearch.placeholder = 'Выдать предмет...'; gSearch.style.width = '180px';
+    const gSel = el('select');
+    const gQty = el('input'); gQty.type = 'number'; gQty.min = '1'; gQty.max = '9999'; gQty.value = '1';
+    const fillItems = () => {
+      const q = gSearch.value.trim().toLowerCase(); gSel.textContent = '';
+      for (const it of stateData.world.itemsCatalog) {
+        if (q && !it.name.toLowerCase().includes(q) && !it.id.toLowerCase().includes(q)) continue;
+        gSel.append(new Option(it.name, it.id));
+      }
+    };
+    gSearch.oninput = fillItems; fillItems();
+    gbar.append(
+      gSearch, gSel, gQty,
+      ab('Выдать', () => gSel.value && op('player.give', { pid: p.id, items: { [gSel.value]: Number(gQty.value) || 1 } }), 'sm primary'),
+      ab('Аптечка', () => op('player.give', { pid: p.id, items: { stim: 3, radaway: 2 } })),
+      ab('Патроны', () => op('player.give', { pid: p.id, items: { ammo10: 60, ammo12: 24, ammo556: 60 } })),
+    );
+    card.append(gbar);
+
+    // Инвентарь в раскрывающемся блоке
+    const invEntries = Object.entries(p.inv).filter(([, n]) => n > 0);
+    const det = el('details'); det.style.marginBottom = '0';
+    det.append(el('summary', '', `Инвентарь (${invEntries.length})`));
+    if (!invEntries.length) det.append(el('p', 'dim', 'Пусто'));
+    else {
+      const catMap = Object.fromEntries(stateData.world.itemsCatalog.map(i => [i.id, i]));
+      const t = el('table'), tb = el('tbody');
+      for (const [id, n] of invEntries) {
+        const tr = el('tr');
+        tr.append(el('td', '', catMap[id]?.name ?? id), el('td', 'mono', `×${n}`));
+        const td = el('td'); td.style.textAlign = 'right';
+        td.append(
+          ab('−1', () => op('player.take', { pid: p.id, items: { [id]: 1 } })),
+          ab('−всё', () => op('player.take', { pid: p.id, items: { [id]: n } }), 'sm danger'),
+        );
+        td.lastChild.style.marginLeft = '6px';
+        tr.append(td); tb.append(tr);
+      }
+      t.append(tb); det.append(t);
+    }
+    card.append(det);
+  }
+
+  // Машины
+  const box = $('carList'); box.textContent = '';
+  const cd = stateData.cars;
+  if (!cd.on) box.append(el('p', 'dim', 'Машины появляются после выхода в долину (глава 2).'));
+  if (!cd.cars.length) return;
+  const t = el('table');
+  t.innerHTML = '<thead><tr><th>Машина</th><th>ХП</th><th>Статус</th><th>Где</th><th></th></tr></thead>';
+  const tb = el('tbody');
+  for (const c of cd.cars) {
+    const tr = el('tr');
+    const st = c.gone ? `взорвана (${c.goneSec} с)` : c.burning ? 'горит' : c.driver ? `водитель: ${c.driver}` : 'свободна';
+    tr.innerHTML = `<td><b>${c.name}</b> <span class="dim mono">#${c.id}</span></td><td class="mono">${c.hp}/${c.maxHp}</td><td class="${c.gone || c.burning ? 'bad' : 'dim'}">${st}</td><td class="dim">${c.place || 'долина'} <span class="mono">(${c.x}, ${c.z})</span></td>`;
+    const td = el('td'); td.style.textAlign = 'right';
+    const bBring = el('button', 'sm primary', 'К игроку');
+    bBring.disabled = !selectedPid || !cd.on;
+    bBring.onclick = () => op('car.bring', { carId: c.id, pid: selectedPid });
+    const bFix = el('button', 'sm', 'Починить'); bFix.style.marginLeft = '6px';
+    bFix.onclick = () => op('car.repair', { carId: c.id });
+    const bReset = el('button', 'sm', 'На стоянку'); bReset.style.marginLeft = '6px';
+    bReset.onclick = () => op('car.reset', { carId: c.id });
+    td.append(bBring, bFix, bReset); tr.append(td); tb.append(tr);
+  }
+  t.append(tb); box.append(t);
+}
+
+// ——— 3. МИР И СЮЖЕТ ———
+document.querySelectorAll('[data-time]').forEach(b => b.onclick = () => op('world.time', { minutes: Number(b.dataset.time) }));
+$('wClockPause').onclick = () => op('world.time', { paused: !stateData?.overview?.clock?.paused });
+$('wTimeApply').onclick = () => op('world.time', { day: Number($('wDay').value), minutes: Number($('wHour').value) * 60, dayMin: Number($('wDayMin').value) });
+$('wEvStart').onclick = () => op('world.event.start', { kind: $('wEvKind').value, nearPid: selectedPid || undefined });
+$('wEvEnd').onclick = () => op('world.event.end');
+$('wSirenOn').onclick = () => op('world.siren', { seconds: 60 });
+$('wSirenOff').onclick = () => op('world.siren', { seconds: 0 });
+$('wEnNearBtn').onclick = () => op('world.enemies.clear', { nearPid: selectedPid, radius: 45 });
+bindHold($('wEnAllBtn'), () => op('world.enemies.clear', {}));
+$('wPalRevive').onclick = () => op('pals.revive', { pal: 'all' });
+$('wPalBring').onclick = () => op('pals.bring', { pal: 'all', pid: selectedPid });
+$('wKlodRestart').onclick = () => op('klod.restart');
+$('wSuitsReset').onclick = () => op('world.suits.reset');
+$('wBaseRepair').onclick = () => op('world.base.repair');
+$('wDropsClear').onclick = () => op('world.drops.clear');
+bindHold($('stSet'), () => op('mission.setStage', { stage: Number($('stSel').value) }));
+$('stReset').onclick = () => op('mission.resetStage');
+bindHold($('stRestart'), () => op('mission.restart'));
+$('snSaveNow').onclick = () => op('world.save');
+$('snCreate').onclick = () => op('snapshot.create', { label: $('snLabel').value || 'Ручной снимок' });
+bindHold($('ngStart'), () => {
+  if ($('ngConfirm').value.trim().toUpperCase() !== 'ЗАНОВО') { say('Введите ЗАНОВО для подтверждения', true); return; }
+  op('world.new', { keepHeroes: $('ngKeep').checked }); $('ngConfirm').value = '';
+});
+$('flScope').onchange = renderFlags; $('flFind').oninput = renderFlags;
+
+function renderWorldAndStory() {
+  const ov = stateData.overview, w = stateData.world, sn = stateData.snapshots;
+  $('wClockInfo').textContent = ov.clock ? `День ${ov.clock.day}, ${fmtTime(ov.clock.minutes)} · ${ov.clock.paused ? 'на паузе' : `${ov.clock.dayMin} мин/сутки`}` : 'Мир спит';
+  $('wClockPause').textContent = ov.clock?.paused ? 'Продолжить' : 'Пауза';
+  $('wEvInfo').textContent = ov.event ? `Идёт: ${ov.event.title} (${ov.event.leftSec} с)` : 'Активных событий нет';
+  if (!$('wEvKind').options.length) {
+    $('wEvKind').append(new Option('Случайное', ''));
+    for (const e of w.events) $('wEvKind').append(new Option(e.title, e.id));
+  }
+  $('wSirenInfo').textContent = w.sirenSec > 0 ? `${w.sirenSec} с` : 'тихо';
+  const enList = Object.entries(w.enemiesByKind).map(([k, n]) => `${k}: ${n}`).join(', ');
+  $('wEnemiesInfo').textContent = enList ? `Враги: ${enList}` : 'Живых врагов нет';
+  $('wPalsInfo').textContent = w.pals.length ? w.pals.map(l => `${l.name} (${l.state === 'ok' ? `${l.hp}/${l.maxHp}` : 'лежит'})`).join(' · ') : 'Компаньоны не активны';
+  $('wObjInfo').textContent = `Броня: ${w.suits.length} · База: ${w.base.pieces} дет. (повр. ${w.base.damaged}) · Сумок: ${w.drops}`;
+
+  $('stCur').textContent = `Глава ${ov.stage.chapter} · #${ov.stage.id} «${ov.stage.title}»`;
+  if (!$('stSel').options.length) for (const s of w.stages) $('stSel').append(new Option(`#${s.id} — ${s.title}`, String(s.id)));
+
+  const wb = $('stWanted'); wb.textContent = '';
+  for (const t of w.wanted.filter(x => x.wanted)) {
+    const b = el('button', 'sm danger', `Снять розыск: ${t.name}`);
+    b.onclick = () => op('towns.clearWanted', { town: t.id });
+    wb.append(b);
+  }
+
+  const jb = $('stJobs'); jb.textContent = '';
+  for (const j of w.jobs) {
+    const sp = el('span', 'dim', `${j.title} (${j.state})`);
+    jb.append(sp);
+    if (j.state !== 'open') {
+      const b = el('button', 'sm', 'Вернуть'); b.onclick = () => op('jobs.reset', { id: j.id }); jb.append(b);
+    }
+  }
+
+  $('snInfo').textContent = ov.save.disabled ? 'Отключено (NO_SAVE)' : `${sn.items.length} шт. · ${fmtBytes(sn.totalBytes)}`;
+  const sl = $('snList'); sl.textContent = '';
+  if (!sn.items.length) sl.append(el('p', 'dim', 'Снимков пока нет.'));
+  else {
+    const t = el('table'), tb = el('tbody');
+    for (const s of sn.items.slice(0, 15)) {
+      const tr = el('tr');
+      tr.innerHTML = `<td><b>${s.label}</b> <span class="dim">· ${fmtDate(s.at)}</span></td><td class="dim">стадия #${s.stage}</td><td class="mono dim">${fmtBytes(s.bytes)}</td>`;
+      const td = el('td'); td.style.textAlign = 'right';
+      const bL = el('button', 'sm danger hold'); bL.innerHTML = '<span class="fill"></span>Загрузить'; bindHold(bL, () => op('snapshot.load', { id: s.id }));
+      const bR = el('button', 'sm', 'Имя'); bR.style.marginLeft = '6px'; bR.onclick = () => { const n = prompt('Название:', s.label); if (n) op('snapshot.rename', { id: s.id, label: n }); };
+      const bD = el('button', 'sm danger hold'); bD.style.marginLeft = '6px'; bD.innerHTML = '<span class="fill"></span>Удалить'; bindHold(bD, () => op('snapshot.delete', { id: s.id }));
+      td.append(bL, bR, bD); tr.append(td); tb.append(tr);
+    }
+    t.append(tb); sl.append(t);
+  }
+  renderFlags();
+}
+
+function renderFlags() {
+  const box = $('flList'); box.textContent = '';
+  if (!stateData) return;
+  const sc = $('flScope').value, q = $('flFind').value.trim().toLowerCase();
+  const list = stateData.world.flags.filter(f => (sc === 'all' || f.scope === sc) && (!q || f.key.toLowerCase().includes(q)));
+  if (!list.length) { box.append(el('p', 'dim', 'Нет флагов.')); return; }
+  const t = el('table'), tb = el('tbody');
+  for (const f of list.slice(0, 100)) {
+    const tr = el('tr');
+    tr.append(el('td', 'dim', f.scope), el('td', 'mono', f.key), el('td', 'mono', String(f.value)));
+    const td = el('td'); td.style.textAlign = 'right';
+    const b = el('button', 'sm', typeof f.value === 'boolean' ? (f.value ? 'Выкл' : 'Вкл') : 'Изменить');
+    b.onclick = () => {
+      if (typeof f.value === 'boolean') op('flags.set', { scope: f.scope, key: f.key, value: !f.value });
+      else { const v = prompt(`${f.scope}.${f.key}:`, String(f.value)); if (v !== null) op('flags.set', { scope: f.scope, key: f.key, value: v }); }
+    };
+    td.append(b); tr.append(td); tb.append(tr);
+  }
+  t.append(tb); box.append(t);
+}
+
+// ——— 4. ГОТОВНОСТЬ ИГРЫ ———
+async function loadProgress() {
+  try {
+    const r = await fetch('/api/admin/progress');
+    progressData = await r.json();
+    renderProgress();
+  } catch { say('Не удалось прочитать docs/progress.md', true); }
+}
+
+function mkBar(pct) {
+  const b = el('div', 'pbar' + (pct < 50 ? ' low' : ''));
+  const i = el('i'); i.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+  b.append(i); return b;
+}
+
+function renderProgress() {
+  if (!progressData) return;
+  const s = progressData.summary;
+  const sum = $('prSummary'); sum.textContent = '';
+  const mkS = (label, val, sub, pct) => {
+    const d = el('div', 'stat');
+    d.append(el('div', 'dim', label), el('div', 'v acc', val), mkBar(pct), el('div', 'dim', sub));
+    d.lastChild.style.cssText = 'font-size:12.5px;margin-top:6px';
+    return d;
+  };
+  sum.append(
+    mkS('Вся игра', `${s.overallPct}%`, `Обновлено: ${progressData.updated || '—'}`, s.overallPct),
+    mkS('Места', `${s.placesPct}%`, `${s.placesCount} мест · проверено ${s.placesChecked} · на бумаге ${s.paperCount}`, s.placesPct),
+    mkS('Сюжет и задания', `${s.questsPct}%`, `${s.questsCount} заданий · проверено ${s.questsChecked} · тесты ${s.questsTested}`, s.questsPct),
+  );
+
+  const gr = $('prGroups'); gr.textContent = '';
+  const mkG = (title, list) => {
+    const wrap = el('div'); wrap.append(el('h3', '', title));
+    const t = el('table'), tb = el('tbody');
+    for (const g of list) {
+      const tr = el('tr'); tr.style.cursor = 'pointer';
+      tr.append(el('td', '', `${g.group} (${g.count})`), el('td', 'mono', `${g.avgPct}%`), el('td'));
+      tr.lastChild.append(mkBar(g.avgPct));
+      tr.append(el('td', 'dim mono', `${g.checkedCount}/${g.count}`));
+      tr.onclick = () => {
+        prKind = g.kind;
+        document.querySelectorAll('#prKindSeg button').forEach(b => b.classList.toggle('on', b.dataset.k === prKind));
+        fillProgressGroups();
+        $('prGroup').value = g.group;
+        renderProgressTables();
+      };
+      tb.append(tr);
+    }
+    t.append(tb); wrap.append(t); return wrap;
+  };
+  gr.append(
+    mkG('Поселения и локации', s.byGroup.filter(g => g.kind === 'places')),
+    mkG('Сюжет и квесты', s.byGroup.filter(g => g.kind === 'quests')),
+  );
+
+  const fc = $('prFirst'); fc.textContent = '';
+  for (const item of progressData.firstCheck) fc.append(el('p', '', `• ${item}`));
+  $('prFirstWrap').style.display = progressData.firstCheck.length ? '' : 'none';
+
+  fillProgressGroups();
+  renderProgressTables();
+}
+
+function fillProgressGroups() {
+  const sel = $('prGroup'), was = sel.value; sel.textContent = '';
+  sel.append(new Option('Все группы', 'all'));
+  for (const g of progressData.summary.byGroup.filter(x => x.kind === prKind)) sel.append(new Option(g.group, g.group));
+  if ([...sel.options].some(o => o.value === was)) sel.value = was;
+}
+
+async function saveProgressCell(kind, name, patch) {
+  try {
+    const r = await fetch('/api/admin/progress', { method: 'POST', body: JSON.stringify({ kind, name, ...patch }) });
+    const j = await r.json();
+    if (!r.ok) { say(j.error || 'Не удалось сохранить', true); return; }
+    progressData = j.progress;
+    renderProgress();
+    say(`Сохранено: ${name}`);
+  } catch { say('Сервер не отвечает', true); }
+}
+
+const PCT_OPTS = ['0%', '10%', '20%', '25%', '30%', '40%', '50%', '60%', '70%', '75%', '80%', '85%', '90%', '95%', '100%', 'убрать'];
+const CHK_OPTS = ['да', 'частично', 'заново', 'нет'];
+
+function makePctSelect(kind, name, current, pct) {
+  const s = el('select', 'cell mono ' + (pct !== null && pct < 50 ? 'bad' : 'acc'));
+  s.style.width = '82px';
+  const opts = PCT_OPTS.includes(current) ? PCT_OPTS : [current, ...PCT_OPTS];
+  for (const o of opts) s.append(new Option(o, o));
+  s.value = current;
+  s.onchange = () => saveProgressCell(kind, name, { done: s.value });
+  return s;
+}
+
+function makeCheckedSelect(kind, name, current) {
+  const s = el('select', 'cell dim');
+  s.style.minWidth = '115px';
+  const opts = CHK_OPTS.includes(current) ? CHK_OPTS : [current, ...CHK_OPTS];
+  for (const o of opts) s.append(new Option(o, o));
+  s.value = current;
+  s.onchange = () => saveProgressCell(kind, name, { checked: s.value });
+  return s;
+}
+
+function makeTodoInput(kind, name, current) {
+  const inp = el('input', 'cell');
+  inp.type = 'text';
+  inp.value = current || '';
+  inp.placeholder = '—';
+  let saved = inp.value;
+  const commit = () => { if (inp.value !== saved) { saved = inp.value; saveProgressCell(kind, name, { todo: inp.value }); } };
+  inp.onblur = commit;
+  inp.onkeydown = e => { if (e.key === 'Enter') { inp.blur(); } };
+  return inp;
+}
+
+function renderProgressTables() {
+  if (!progressData) return;
+  const box = $('prTables'); box.textContent = '';
+  const grp = $('prGroup').value, unchk = $('prUnchecked').checked, low = $('prLow').checked, q = $('prFind').value.trim().toLowerCase();
+  const ok = (g, name, checked, pct, todo) => {
+    if (grp !== 'all' && g !== grp) return false;
+    if (unchk && /^да\b/i.test(checked)) return false;
+    if (low && (pct === null || pct >= 75)) return false;
+    if (q && !`${g} ${name} ${todo}`.toLowerCase().includes(q)) return false;
+    return true;
+  };
+
+  if (prKind === 'places') {
+    const rows = progressData.places.filter(p => ok(p.group, p.name, p.checked, p.pct, p.todo));
+    if (!rows.length) { box.append(el('p', 'dim', 'Ничего не найдено.')); return; }
+    const t = el('table', 'sheet');
+    t.innerHTML = '<thead><tr><th>Место</th><th style="width:94px">Готово</th><th style="width:140px">Проверено</th><th>Чего не хватает</th><th style="width:74px"></th></tr></thead>';
+    const tb = el('tbody');
+    for (const p of rows) {
+      const tr = el('tr');
+      const tdName = el('td'); tdName.innerHTML = `<b>${p.name}</b><div class="dim" style="font-size:12px">${p.group}</div>`;
+      const tdPct = el('td'); tdPct.append(makePctSelect('places', p.name, p.done, p.pct));
+      const tdChk = el('td'); tdChk.append(makeCheckedSelect('places', p.name, p.checked));
+      const tdTodo = el('td'); tdTodo.append(makeTodoInput('places', p.name, p.todo));
+      const tdGo = el('td'); tdGo.style.textAlign = 'right';
+      if (p.spots.length && tpData.players.length) {
+        const b = el('button', 'sm', 'Туда'); b.onclick = () => goTeleport({ place: p.name, spot: 0 }, p.name); tdGo.append(b);
+      }
+      tr.append(tdName, tdPct, tdChk, tdTodo, tdGo); tb.append(tr);
+    }
+    t.append(tb); box.append(t);
+  } else {
+    const rows = progressData.quests.filter(x => ok(x.group, x.name, x.checked, x.pct, x.todo));
+    if (!rows.length) { box.append(el('p', 'dim', 'Ничего не найдено.')); return; }
+    const t = el('table', 'sheet');
+    t.innerHTML = '<thead><tr><th>Задание</th><th style="width:94px">Готово</th><th style="width:140px">Проверено</th><th style="width:76px">Тест</th><th>Чего не хватает</th></tr></thead>';
+    const tb = el('tbody');
+    for (const x of rows) {
+      const tr = el('tr');
+      const tdName = el('td'); tdName.innerHTML = `<b>${x.name}</b><div class="dim" style="font-size:12px">${x.group}</div>`;
+      const tdPct = el('td'); tdPct.append(makePctSelect('quests', x.name, x.done, x.pct));
+      const tdChk = el('td'); tdChk.append(makeCheckedSelect('quests', x.name, x.checked));
+      const tdTest = el('td', 'dim', x.test);
+      const tdTodo = el('td'); tdTodo.append(makeTodoInput('quests', x.name, x.todo));
+      tr.append(tdName, tdPct, tdChk, tdTest, tdTodo); tb.append(tr);
+    }
+    t.append(tb); box.append(t);
+  }
+}
+
+document.querySelectorAll('#prKindSeg button').forEach(b => b.onclick = () => {
+  prKind = b.dataset.k;
+  document.querySelectorAll('#prKindSeg button').forEach(x => x.classList.toggle('on', x === b));
+  fillProgressGroups(); renderProgressTables();
+});
+$('prGroup').onchange = renderProgressTables; $('prUnchecked').onchange = renderProgressTables;
+$('prLow').onchange = renderProgressTables; $('prFind').oninput = renderProgressTables; $('prReload').onclick = loadProgress;
+
+// ——— 5. БАГИ ———
+async function loadBugs() {
+  try { const r = await fetch('/api/admin/bugs'); bugsData = (await r.json()).bugs || []; renderBugs(); }
+  catch { say('Не удалось загрузить баги', true); }
+}
+
+$('bgAdd').onclick = async () => {
+  const text = $('bgText').value.trim();
+  if (!text) { say('Опишите баг словами', true); return; }
+  const r = await fetch('/api/admin/bugs', { method: 'POST', body: JSON.stringify({ text, pid: $('bgWho').value || undefined, place: $('bgPlace').value.trim() || undefined }) });
+  const j = await r.json();
+  if (!r.ok) { say(j.error || 'Ошибка', true); return; }
+  $('bgText').value = ''; $('bgPlace').value = '';
+  say(`Баг #${j.bug.id} сохранён`);
+  await loadBugs();
+};
+
+async function toggleBugState(b) {
+  let note;
+  if (!b.fixed) { note = prompt(`Пометка об исправлении #${b.id} (можно пусто):`, ''); if (note === null) return; }
+  const r = await fetch(`/api/admin/bugs/${b.id}/toggle`, { method: 'POST', body: JSON.stringify({ fixed: !b.fixed, note }) });
+  const j = await r.json();
+  if (!r.ok) { say(j.error || 'Ошибка', true); return; }
+  say(j.bug.fixed ? `Баг #${b.id} закрыт` : `Баг #${b.id} открыт снова`);
+  await loadBugs();
+}
+
+async function toggleBugReport(id) {
+  if (openBugReports[id] !== undefined) { delete openBugReports[id]; renderBugs(); return; }
+  const j = await (await fetch(`/api/admin/bugs/${id}`)).json();
+  openBugReports[id] = j.report || '(Нет подробного отчёта)';
+  renderBugs();
+}
+
+function renderBugs() {
+  const openN = bugsData.filter(b => !b.fixed).length, fixedN = bugsData.length - openN;
+  document.querySelector('#bgSeg [data-f="open"]').textContent = `Открытые (${openN})`;
+  document.querySelector('#bgSeg [data-f="fixed"]').textContent = `Исправленные (${fixedN})`;
+  document.querySelector('#bgSeg [data-f="all"]').textContent = `Все (${bugsData.length})`;
+
+  const q = $('bgFind').value.trim().toLowerCase();
+  const list = [...bugsData].reverse().filter(b => {
+    if (bgFilter === 'open' && b.fixed) return false;
+    if (bgFilter === 'fixed' && !b.fixed) return false;
+    if (q && !`#${b.id} ${b.summary} ${b.date}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  const box = $('bgList'); box.textContent = '';
+  if (!list.length) { box.append(el('p', 'dim', bgFilter === 'open' ? 'Открытых багов нет.' : 'Ничего не найдено.')); return; }
+  for (const b of list) {
+    const row = el('div', 'bug-item'), body = el('div', 'bug-body'), acts = el('div', 'acts');
+    body.innerHTML = `<span class="mono ${b.fixed ? 'dim' : 'bad'}"><b>#${b.id}</b></span> <span class="dim" style="font-size:12.5px">${b.date || ''}</span><div>${b.summary}</div>`;
+    if (openBugReports[b.id] !== undefined) body.append(el('div', 'bug-report', openBugReports[b.id]));
+    const bt = el('button', 'sm' + (b.fixed ? '' : ' primary'), b.fixed ? 'Открыть' : 'Исправлен');
+    bt.onclick = () => toggleBugState(b);
+    acts.append(bt);
+    if (b.hasReport) {
+      const br = el('button', 'sm', openBugReports[b.id] !== undefined ? 'Скрыть' : 'Детали');
+      br.onclick = () => toggleBugReport(b.id); acts.append(br);
+    }
+    row.append(body, acts); box.append(row);
+  }
+}
+document.querySelectorAll('#bgSeg button').forEach(b => b.onclick = () => {
+  bgFilter = b.dataset.f;
+  document.querySelectorAll('#bgSeg button').forEach(x => x.classList.toggle('on', x === b));
+  renderBugs();
+});
+$('bgFind').oninput = renderBugs; $('bgReload').onclick = loadBugs;
+
+// ——— 6. КАРТА, ЛОГИ, СЕРВЕР ———
+document.querySelectorAll('#moreSeg button').forEach(b => b.onclick = () => {
+  moreSub = b.dataset.m;
+  document.querySelectorAll('#moreSeg button').forEach(x => x.classList.toggle('on', x === b));
+  $('more-map').style.display = moreSub === 'map' ? '' : 'none';
+  $('more-logs').style.display = (moreSub === 'events' || moreSub === 'logs' || moreSub === 'audit') ? '' : 'none';
+  $('more-sys').style.display = moreSub === 'sys' ? '' : 'none';
+  if (moreSub === 'map') loadMap();
+  if (moreSub === 'events' || moreSub === 'logs' || moreSub === 'audit') loadLogs();
+});
+
+async function loadMap() {
+  try { mapData = await (await fetch(`/api/admin/map?level=${$('mapLvl').value}`)).json(); drawMap(); } catch {}
+}
+
+function drawMap() {
+  if (!mapData) return;
+  const cv = $('mapCanvas'), ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
+  ctx.fillStyle = '#070a08'; ctx.fillRect(0, 0, W, H);
+  const pts = [...mapData.places, ...mapData.players, ...mapData.cars, ...mapData.enemies, ...mapData.pals];
+  let minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9;
+  for (const p of pts) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z); }
+  if (!pts.length) { minX = -50; maxX = 50; minZ = -50; maxZ = 50; }
+  const pad = Math.max(40, (maxX - minX) * 0.1, (maxZ - minZ) * 0.1);
+  minX -= pad; maxX += pad; minZ -= pad; maxZ += pad;
+  const sc = Math.min((W - 60) / (maxX - minX || 1), (H - 50) / (maxZ - minZ || 1));
+  const ox = (W - (maxX - minX) * sc) / 2, oz = (H - (maxZ - minZ) * sc) / 2;
+  const px = x => ox + (x - minX) * sc, pz = z => oz + (z - minZ) * sc;
+  mapProj = { minX, minZ, ox, oz, sc };
+
+  ctx.font = '11px "Segoe UI", sans-serif';
+  const drawn = [];
+  for (const pl of mapData.places) {
+    const x = px(pl.x), z = pz(pl.z);
+    ctx.fillStyle = '#4e7a60'; ctx.fillRect(x - 2, z - 2, 4, 4);
+    if (!drawn.some(([lx, lz]) => Math.abs(lx - x) < 135 && Math.abs(lz - z) < 16)) {
+      ctx.fillStyle = '#839b8d'; ctx.fillText(pl.name, x + 6, z + 3);
+      drawn.push([x, z]);
+    }
+  }
+  if (mapData.event) {
+    const x = px(mapData.event.x), z = pz(mapData.event.z);
+    ctx.strokeStyle = '#ff6448'; ctx.beginPath(); ctx.arc(x, z, 8, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#ff6448'; ctx.fillText(mapData.event.title, x + 10, z + 4);
+  }
+  for (const c of mapData.cars) { const x = px(c.x), z = pz(c.z); ctx.strokeStyle = '#35ff8a'; ctx.strokeRect(x - 5, z - 3, 10, 6); }
+  for (const e of mapData.enemies) { const x = px(e.x), z = pz(e.z); ctx.fillStyle = e.ally ? '#35ff8a' : '#ff6448'; ctx.fillRect(x - 2, z - 2, 4, 4); }
+  for (const l of mapData.pals) { const x = px(l.x), z = pz(l.z); ctx.fillStyle = '#35ff8a'; ctx.beginPath(); ctx.arc(x, z, 4, 0, Math.PI * 2); ctx.fill(); }
+  for (const p of mapData.players) {
+    const x = px(p.x), z = pz(p.z);
+    ctx.fillStyle = p.color || '#35ff8a'; ctx.beginPath(); ctx.arc(x, z, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.moveTo(x, z); ctx.lineTo(x - Math.sin(p.yaw) * 14, z - Math.cos(p.yaw) * 14); ctx.stroke();
+    ctx.fillStyle = '#ddebe2'; ctx.fillText(p.name, x + 8, z + 4);
+  }
+}
+$('mapLvl').onchange = loadMap;
+$('mapCanvas').onclick = e => {
+  if (!mapProj || !selectedPid) return;
+  const r = e.target.getBoundingClientRect();
+  const sx = (e.clientX - r.left) * (e.target.width / r.width), sz = (e.clientY - r.top) * (e.target.height / r.height);
+  op('player.teleportPoint', { pid: selectedPid, x: Math.round(mapProj.minX + (sx - mapProj.ox) / mapProj.sc), z: Math.round(mapProj.minZ + (sz - mapProj.oz) / mapProj.sc) });
+};
+
+$('logLvl').onchange = loadLogs;
+async function loadLogs() {
+  if ($('logPause').checked) return;
+  try {
+    const j = await (await fetch(`/api/admin/logs?level=${$('logLvl').value}&n=200`)).json();
+    const out = $('logOut'); out.textContent = '';
+    const rows = moreSub === 'events' ? j.events : moreSub === 'logs' ? j.logs : j.audit;
+    if (!rows.length) { out.append(el('div', 'dim', 'Пока пусто.')); return; }
+    for (const x of rows) {
+      const bad = x.level === 'error' || x.kind === 'saveError' || x.ok === false;
+      const txt = moreSub === 'audit' ? `[${fmtDate(x.at)}] ${x.action} — ${x.summary}`
+        : moreSub === 'events' ? `[${fmtDate(x.at)}] ${x.text}`
+        : `[${fmtDate(x.at)}] [${x.level}] ${x.text}`;
+      out.append(el('div', 'logline' + (bad ? ' bad' : ''), txt));
+    }
+    out.scrollTop = out.scrollHeight;
+  } catch {}
+}
+
+function renderSys() {
+  if (!stateData) return;
+  const ov = stateData.overview, box = $('sysStats'); box.textContent = '';
+  const mk = (l, v) => { const d = el('div', 'stat'); d.append(el('div', 'dim', l), el('div', 'v mono', v)); return d; };
+  box.append(
+    mk('Тики / Макс. тик', `${ov.metrics.tps}/с · ${ov.metrics.tickMaxMs} мс`),
+    mk('Память', `${ov.metrics.memMb} МБ`),
+    mk('Аптайм', `${Math.floor(ov.metrics.upSec / 60)} мин`),
+    mk('Сохранение', fmtDate(ov.save.lastAt)),
+  );
+  const w = [];
+  if (ov.save.lastError) w.push(`Ошибка сохранения: ${ov.save.lastError}`);
+  if (ov.save.lastCorrupt) w.push(`Отложен битый файл: ${ov.save.lastCorrupt}`);
+  $('sysWarn').textContent = w.join(' · ');
+}
+
+// ——— ОБНОВЛЕНИЕ ———
+loadTeleport(); loadState();
+setInterval(() => {
+  if (document.hidden) return;
+  loadTeleport(); loadState();
+  if (activeTab === 'more' && moreSub === 'map') loadMap();
+  if (activeTab === 'more' && (moreSub === 'events' || moreSub === 'logs' || moreSub === 'audit')) loadLogs();
+}, 2000);
 </script>
 </body>
 </html>

@@ -5,7 +5,7 @@ import { player, VASYA, until, shot, tap, finish, errors } from './bots.mjs';
 /** точка E и слово, которое обязано появиться на панели */
 const STOPS = [
   ['l03_tribune', 'court'], ['l04_nyura_post', 'mail'], ['l06_zoya_outside', 'ark'], ['l06_ark_hatch', 'ark2'], ['vault_189_automat', 'v189b'], ['show_kiosk', 'show'], ['show_bets', 'bets'], ['show_stage', 'stage'], ['union_kpp', 'kpp'], ['union_exchange', 'exchange'], ['union_treaty_table', 'treaty'],
-  ['zavtra_gate', 'zavtra'], ['vault_156_door', 'v156'], ['vault_174_door', 'v174'], ['vault_189_door', 'v189'], ['vault_163_capsule', 'v163'],
+  ['vault_156_door', 'v156'], ['vault_174_door', 'v174'], ['vault_189_door', 'v189'], ['vault_163_capsule', 'v163'],
 ];
 const dbg = (p, m) => p.evaluate(m => window.__net.room.send('dbg', m), m);
 try {
@@ -24,6 +24,6 @@ try {
     const left = await a.evaluate(count); if (left > was) console.log('  не закрылось: осталось кнопок', left - was);
     if (errors.length > before) console.log('  ОШИБКИ:', errors.slice(before).join('\n  ').slice(0, 900));
   }
-  console.log('открылось панелей', opened); if (opened < 12) throw new Error(`панелей открылось мало: ${opened}`);
+  console.log('открылось панелей', opened); if (opened < 11) throw new Error(`панелей открылось мало: ${opened}`);
 } catch (e) { errors.push(e.message); }
 await finish('панели M6.5');

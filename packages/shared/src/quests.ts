@@ -4,6 +4,8 @@ import { FORT, PATROL, FORT_STANDS, COURIER } from './legends/arsenal.ts';
 import { VITYAZ_PASSWORDS, PUNCHCARDS, ALTYN_POS, L09_SYCH_POS, L09_OVERLOOK_POS, L09_STASH_POS, L09_CAGES_POS, L09_ZHGUT_POS, L09_FUEL_POS, type MsgMednogorsk } from './legends/mednogorsk.ts';
 import { UNION_CASES, YURKO_HIDEOUT, R04_STAKES, type UnionTab, type UnionView } from './legends/union.ts';
 import { GORA, WHEEL, WHEEL_RZHAVY } from './places.ts';
+import { HALLS } from './legends/halls.ts';
+import { PLATEAU as PL, pw } from './legends/plateau.ts';
 
 export interface SideQuest { id: string; title: string; /** шаг: смена шага — всплывашка */ step: string; goal: string; hint: string; at: [number, number][]; done?: boolean;
   /** с чего всё началось; что уже сделано; какие есть пути (подпись, текст) */ story?: string; log?: string[]; ways?: [string, string][] }
@@ -96,8 +98,34 @@ const borrowed = (c: QuestCtx): SideQuest | null => {
   return r;
 };
 
+
+// ——— город «Прогресс» (docs/locations/progress-v2.md, Р4) ———
+const hallAtQ = (h: keyof typeof HALLS, x: number, z: number): [number, number] => [HALLS[h].cx + x, z];
+const LIDA: [number, number] = pw(-72, 300.9), CLINIC: [number, number] = pw(PL.health.x, PL.health.z + PL.health.d / 2 + 2.4), SPIRE: [number, number] = pw(PL.spire.x, PL.spire.z + PL.spire.d / 2 + 2.4);
+const z10 = ({ flags: f }: QuestCtx): SideQuest | null => {
+  if (!f.z10_job) return null;
+  const how = f.z10_rule ? 'По Правилу двенадцать из цеха вышли все, кто был там больше года' : f.z10_buy ? 'Костю выкупили за триста крышек' : f.z10_riot ? 'Конвейер встал, Костя ушёл наверх с толпой' : '';
+  const r = q('z10', 'Подземный цех', f.z10_paid ? ['done', `Костя дома. ${how}`, ''] :
+    f.z10_home ? ['back', 'Костя свободен. Вернитесь к Лиде Воронец в Сто первый', 'Лачуга у главной улицы, дверь к дороге', LIDA] :
+    f.z10_rule12 ? ['tseh', 'Спуститесь грузовым лифтом клиники в цех и заберите Костю', 'Старшина Глухарёв отпускает за 300 крышек, Правило двенадцать он знает только со стены. Есть ещё рубильник', CLINIC] :
+    ['clinic', 'Узнайте в клинике «Здоровье», куда увезли Костю', 'Белый павильон с зелёным крестом в южной части Выставки. Доктор Смолина знает про грузовой лифт', CLINIC]);
+  r.story = 'Лида Воронец живёт в Сто первом впятером в одной комнате. Её сына Костю забрали за разбитую ванну в клинике «Здоровье» и увезли вниз, отрабатывать долг Выставке.';
+  r.log = [f.z10_rule12 && 'Доктор Смолина рассказала про Правило двенадцать Устава', f.z10_home && how].filter((x): x is string => !!x);
+  if (f.z10_rule12 && !f.z10_home) r.ways = [['Правило двенадцать.', 'Скажите старшине про Устав: отпустят всех, кто там больше года.'], ['Выкуп.', '300 крышек старшине, и Костя свободен. Остальные останутся.'], ['Рубильник.', 'Выключите конвейер. Цех встанет, людей выгонят наверх, старшина это запомнит.']];
+  return r;
+};
+const z13 = ({ flags: f }: QuestCtx): SideQuest | null => {
+  if (!f.m11_947) return null;
+  const r = q('z13', 'Голос настоящего Лучинского', f.z13_letters && f.z13_heard ? ['done', 'Письма Галине у вас. Вера ждёт их', ''] :
+    f.z13_in ? ['apt', 'Осмотрите квартиру 58: диктофон у кресла и письма на столе', 'Квартира над машинным залом', hallAtQ('apt58', 0, 0)] :
+    ['stairs', 'Поднимитесь на 58-й этаж Шпиля', 'Служебная лестница — в машинном зале, у двери справа. Код на замке — время, на котором стоят часы Шпиля', SPIRE]);
+  r.story = 'Директор признался, что в 9:47 «записи нет», и отправил вас на пятьдесят восьмой этаж, куда сам не ходит.';
+  r.log = [f.z13_in && 'Квартира 58 открыта кодом 0947', f.z13_heard && 'Диктофон: настоящий Лучинский остался в городе в день открытия', f.z13_letters && 'Письма адресованы Галине Лучинской, конструктору ЖИВИЦЫ', f.z13_dir && 'Директор узнал почерк: он помнит, как Лучинский писал, но не что'].filter((x): x is string => !!x);
+  return r;
+};
+
 const QUESTS: ((c: QuestCtx) => SideQuest | null)[] = [
-  altyn, borrowed,
+  altyn, borrowed, z10, z13,
   ({ flags: f }) => !(f.order_seen || f.order_pass || f.order_trial || f.order_in) ? null : q('order', 'Стальной Купол',
     f.order_suit ? ['done', 'Вы — послушники Ордена, и «Молот» вам впору', ''] :
     f.order_in ? ['suit', 'Ангар открыт. Наденьте силовую броню «Молот»', 'Подойдите к спине костюма и нажмите «действие». Выйти из брони — J', [FORT_STANDS[0][0], FORT_STANDS[0][1] - 2]] :

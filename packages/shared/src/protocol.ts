@@ -93,6 +93,7 @@ export type Fx =
   | { k: 'kick'; by: string } | { k: 'bump'; by: string; id: string }   // bump — пинком достался напарник
   | { k: 'melee'; by: string; w: 'fists' | 'baton' }
   /** Переход между уровнями начался (rides.ts): модель и камеру ведёт клиент */ | { k: 'ride'; by: string; id: string }
+  /** Переезд с затемнением (Серпантин «Прогресса»): ids — кому темнеет экран, label — подпись, t — длина, с */ | { k: 'transit'; ids: string[]; label: string; t: number }
   | { k: 'carry'; by: string; id: string; on: boolean }
   | { k: 'pulse'; by: string; eid: number; shots: number; chance: number } | { k: 'sync'; eid: number; by: string[] }
   | { k: 'boom'; x: number; y: number; z: number; by: string; hits: number }
