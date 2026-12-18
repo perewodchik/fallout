@@ -110,7 +110,7 @@ function makeMats() {
     limeOut: tinted(pbr('plaster_peeling', 1), C.lime), mintOut: tinted(pbr('plaster_peeling', 1), C.mint), creamOut: tinted(pbr('plaster_peeling', 1), C.cream),
     tealOut: tinted(pbr('wood_painted_peeling', 1), C.teal), blueOut: tinted(pbr('wood_painted_peeling', 1), C.blue), woodOut: tinted(pbr('weathered_planks', 1), PAL.sand),
     roofROut: tinted(pbr('corrugated_painted', 1, { metal: 0.4 }), C.roofR), roofBOut: tinted(pbr('corrugated_painted', 1, { metal: 0.4 }), C.roofB),
-    ribOut: tinted(pbr('slate_corrugated', 1), PAL.cream), orangeOut: tinted(pbr('clay_roof_tiles_02', 0.8), PAL.cream),
+    ribOut: tinted(pbr('slate_corrugated', 1), PAL.concrete), orangeOut: tinted(pbr('clay_roof_tiles_02', 0.8), PAL.cream),
     birch: std({ map: canvas(128, 256, g => { g.fillStyle = '#ece7da'; g.fillRect(0, 0, 128, 256); for (let i = 0; i < 26; i++) { g.fillStyle = `rgba(30,28,26,${0.4 + rnd() * 0.5})`; g.fillRect(rnd() * 128, rnd() * 256, 8 + rnd() * 26, 2 + rnd() * 4); } }), roughness: 0.95 }), crown: std({ color: '#6fa544', roughness: 1, flatShading: true }), pine: std({ color: '#3c7440', roughness: 1, flatShading: true }),
     gravel: tinted(pbr('gravel_fine', 1), '#8d8778', { roughness: 1 }), asphaltY: std({ color: '#a08a66', metalness: 0, roughness: 1 }), beach: std({ color: '#cfae74', metalness: 0, roughness: 1 }), skin: std({ color: '#d9b095', roughness: 0.75 }),
     // залы города «Прогресс»: неон, бархат, мрамор, тёмно-синие стены

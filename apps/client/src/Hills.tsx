@@ -35,7 +35,7 @@ const mats: Record<Mat, () => THREE.Material> = {
   iron: () => pbr('rusty_corrugated_iron', 2, { metal: 0.5 }),
   rust: () => pbr('rusty_metal_02', 2, { metal: 0.6 }),
   // крыши: серый шифер в лишайнике и крашеный профлист со сколами до ржавчины (свои текстуры, tools/tex/make.py)
-  roof: () => pbr('slate_corrugated', 2, { color: PAL.cream }),
+  roof: () => pbr('slate_corrugated', 2, { color: PAL.concrete }),
   roof2: () => pbr('corrugated_painted', 2, { color: PAL.teal, metal: 0.4 }),
   roof3: () => pbr('corrugated_painted', 2, { color: PAL.coral, metal: 0.3 }),
   chimney: () => pbr('large_red_bricks', 1.8),

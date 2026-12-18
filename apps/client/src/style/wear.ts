@@ -77,8 +77,9 @@ float wearF( vec2 p ) { return wearN( p ) * .55 + wearN( p * 2.07 + 17. ) * .3 +
 	float wSt = smoothstep( .56, .8, wearF( vec2( wAlong * 2.6, wP.y * .2 ) ) ) * wSide * ( .55 + .45 * wearN( vec2( wAlong * 9., wP.y * .6 ) ) );
 	diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .15, .045, .015 ) * ( .7 + .6 * wearN( wFace * 7. ) ), wSt * ${f(k.rust)} );
 	diffuseColor.rgb *= 1. - wSt * ${f(k.dark)};
-	float wChip = smoothstep( .66, .7, wearN( wFace * 6. ) * .6 + wearN( wFace * 13. + 5. ) * .4 ) * ${f(k.chip)};
-	diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .09, .04, .02 ) * ( .8 + .4 * wearN( wFace * 31. ) ), wChip );
+	// сколы мелкие (2–5 см) и кучками: поодиночке по всей стене они читались камуфляжем
+	float wChip = smoothstep( .7, .74, wearN( wFace * 19. ) * .6 + wearN( wFace * 41. + 5. ) * .4 ) * smoothstep( .5, .72, wearF( wFace * .45 + 9. ) ) * ${f(k.chip)};
+	diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .16, .07, .03 ) * ( .8 + .4 * wearN( wFace * 53. ) ), wChip );
 	float wLum = dot( diffuseColor.rgb, vec3( .3, .59, .11 ) );
 	diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( wLum ), diffuseColor.rgb, .5 ) * 1.12, uWearOut * ${f(k.sun)} * ( .35 + .65 * wUp ) * .6 );
 	diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .34, .27, .18 ), uWearOut * ${f(k.dust)} * wUp * smoothstep( .35, .75, wearF( wP.xz * .9 ) ) * .6 );
