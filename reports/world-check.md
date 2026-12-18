@@ -1,6 +1,6 @@
 # Проверка мира
 
-Собрано 2026-12-17 23:34 UTC за 23 с. Деталей сцены: 23898, срезов стен: 145487, коробок столкновений: 7880, доступно ногами: 1.96 км².
+Собрано 2026-12-18 00:15 UTC за 22 с. Деталей сцены: 23899, срезов стен: 145487, коробок столкновений: 7880, доступно ногами: 1.96 км².
 Координаты `x z` — для консоли отладки (`?debug=1`, F8, `tp x z`). Сортировка — по величине беды.
 
 | Проверка | Найдено |
@@ -8,9 +8,10 @@
 | Видно, но проходишь насквозь | 235 |
 | Невидимая стена | 245 |
 | Висит в воздухе | 52 |
-| Мерцание | 35 |
+| Мерцание | 12 |
 | Точка E, к которой негде встать | 0 |
 | Точка E в кармане без выхода | 15 |
+| Растянутая текстура | 2 |
 | Житель внутри стены | 2 |
 | Метка задания, у которой негде встать | 0 |
 | Костёр или грядка легли на стену, предмет или друг на друга | 0 |
@@ -158,33 +159,11 @@
 
 ## Мерцание: две разные по цвету грани в одной плоскости (z-fighting)
 
-Всего 35.
+Всего 12.
 
 | x z | y | размер | где | что |
 |---|---|---|---|---|
-| `2232.2 271.1` | 0.6 | 12.9×0.1 |  | Z=271.130: Kit:#dcd3bc #dcd3bc из PlateauKit.tsx:84 и Kit:#1d2430 #1d2430 из PlateauKit.tsx:84 |
-| `2112.3 271.1` | 0.6 | 11.1×0.1 |  | Z=271.130: Kit:#dcd3bc #dcd3bc из PlateauKit.tsx:84 и Kit:#1d2430 #1d2430 из PlateauKit.tsx:84 |
-| `2176.5 271.1` | 0.0 | 1.2×0.7 |  | Z=271.130: Kit:#dcd3bc #dcd3bc из PlateauKit.tsx:84 и Kit:#1d2430 #1d2430 из PlateauKit.tsx:84 |
-| `2199.5 271.1` | 0.0 | 1.2×0.7 |  | Z=271.130: Kit:#dcd3bc #dcd3bc из PlateauKit.tsx:84 и Kit:#ffffff #ffffff из PlateauKit.tsx:84 |
-| `2551.8 271.1` | 0.0 | 1.2×0.7 |  | Z=271.130: Kit:#dcd3bc #dcd3bc из PlateauKit.tsx:84 и Kit:#1d2430 #1d2430 из PlateauKit.tsx:84 |
-| `2214.5 271.1` | 0.0 | 1.1×0.7 |  | Z=271.130: Kit:#dcd3bc #dcd3bc из PlateauKit.tsx:84 и Kit:#ffffff #ffffff из PlateauKit.tsx:84 |
-| `2321.2 271.1` | 0.0 | 1.1×0.7 |  | Z=271.130: Kit:#dcd3bc #dcd3bc из PlateauKit.tsx:84 и Kit:#ffffff #ffffff из PlateauKit.tsx:84 |
-| `2519.9 271.1` | 0.0 | 1.1×0.7 |  | Z=271.130: Kit:#dcd3bc #dcd3bc из PlateauKit.tsx:84 и Kit:#ffffff #ffffff из PlateauKit.tsx:84 |
-| `2589.6 271.1` | 0.0 | 1.1×0.7 |  | Z=271.130: Kit:#dcd3bc #dcd3bc из PlateauKit.tsx:84 и Kit:#ffffff #ffffff из PlateauKit.tsx:84 |
-| `2617.2 271.1` | 0.0 | 1.1×0.7 |  | Z=271.130: Kit:#dcd3bc #dcd3bc из PlateauKit.tsx:84 и Kit:#ffffff #ffffff из PlateauKit.tsx:84 |
-| `2633.0 271.1` | 0.0 | 1.1×0.7 |  | Z=271.130: Kit:#dcd3bc #dcd3bc из PlateauKit.tsx:84 и Kit:#ffffff #ffffff из PlateauKit.tsx:84 |
-| `2660.9 271.1` | 0.0 | 1.1×0.7 |  | Z=271.130: Kit:#dcd3bc #dcd3bc из PlateauKit.tsx:84 и Kit:#ffffff #ffffff из PlateauKit.tsx:84 |
-| `2676.2 271.1` | 0.0 | 1.1×0.7 |  | Z=271.130: Kit:#dcd3bc #dcd3bc из PlateauKit.tsx:84 и Kit:#ffffff #ffffff из PlateauKit.tsx:84 |
-| `2532.7 271.1` | 0.6 | 9.9×0.1 |  | Z=271.130: Kit:#dcd3bc #dcd3bc из PlateauKit.tsx:84 и Kit:#1d2430 #1d2430 из PlateauKit.tsx:84 |
-| `2134.6 271.1` | 0.6 | 9.7×0.1 |  | Z=271.130: Kit:#dcd3bc #dcd3bc из PlateauKit.tsx:84 и Kit:#1d2430 #1d2430 из PlateauKit.tsx:84 |
-| `2093.1 271.1` | 0.6 | 8.8×0.1 |  | Z=271.130: Kit:#dcd3bc #dcd3bc из PlateauKit.tsx:84 и Kit:#1d2430 #1d2430 из PlateauKit.tsx:84 |
-| `2487.0 271.1` | 0.6 | 8.5×0.1 |  | Z=271.130: Kit:#dcd3bc #dcd3bc из PlateauKit.tsx:84 и Kit:#1d2430 #1d2430 из PlateauKit.tsx:84 |
-| `2275.4 271.1` | 0.6 | 7.2×0.1 |  | Z=271.130: Kit:#dcd3bc #dcd3bc из PlateauKit.tsx:84 и Kit:#1d2430 #1d2430 из PlateauKit.tsx:84 |
-| `2570.1 271.1` | 0.6 | 6.7×0.1 |  | Z=271.130: Kit:#dcd3bc #dcd3bc из PlateauKit.tsx:84 и Kit:#1d2430 #1d2430 из PlateauKit.tsx:84 |
-| `2252.0 271.1` | 0.6 | 4.5×0.1 |  | Z=271.130: Kit:#dcd3bc #dcd3bc из PlateauKit.tsx:84 и Kit:#1d2430 #1d2430 из PlateauKit.tsx:84 |
 | `-0.6 0.0` | 0.0 | 0.9×0.4 |  | Y=0.030: Plane #ffffff из Vault.tsx:290 и Box #423b32 из MednogorskWorld.tsx:356 |
-| `2467.9 271.1` | 0.6 | 2.4×0.1 |  | Z=271.130: Kit:#dcd3bc #dcd3bc из PlateauKit.tsx:84 и Kit:#1d2430 #1d2430 из PlateauKit.tsx:84 |
-| `2155.9 271.1` | 0.6 | 2.3×0.1 |  | Z=271.130: Kit:#dcd3bc #dcd3bc из PlateauKit.tsx:84 и Kit:#1d2430 #1d2430 из PlateauKit.tsx:84 |
 | `2392.2 -97.8` | 8.0 | 0.4×0.3 |  | Y=8.000: Kit:#f1eee4 #f1eee4 из PlateauKit.tsx:84 и Kit:#a7b0bb #a7b0bb из PlateauKit.tsx:84 |
 | `2393.4 -96.6` | 48.0 | 0.4×0.3 |  | Y=48.000: Kit:#f1eee4 #f1eee4 из PlateauKit.tsx:84 и Kit:#a7b0bb #a7b0bb из PlateauKit.tsx:84 |
 | `2394.7 -95.3` | 88.0 | 0.4×0.3 |  | Y=88.000: Kit:#f1eee4 #f1eee4 из PlateauKit.tsx:84 и Kit:#a7b0bb #a7b0bb из PlateauKit.tsx:84 |
@@ -193,9 +172,8 @@
 | `2392.8 -97.2` | 28.0 | 0.3×0.3 |  | Y=28.000: Kit:#f1eee4 #f1eee4 из PlateauKit.tsx:84 и Kit:#a7b0bb #a7b0bb из PlateauKit.tsx:84 |
 | `2394.0 -96.0` | 68.0 | 0.3×0.3 |  | Y=68.000: Kit:#f1eee4 #f1eee4 из PlateauKit.tsx:84 и Kit:#a7b0bb #a7b0bb из PlateauKit.tsx:84 |
 | `2395.3 -94.7` | 108.0 | 0.3×0.3 |  | Y=108.000: Kit:#f1eee4 #f1eee4 из PlateauKit.tsx:84 и Kit:#a7b0bb #a7b0bb из PlateauKit.tsx:84 |
-| `2291.5 271.1` | 0.6 | 1.4×0.1 |  | Z=271.130: Kit:#dcd3bc #dcd3bc из PlateauKit.tsx:84 и Kit:#1d2430 #1d2430 из PlateauKit.tsx:84 |
-| `728.1 -31.0` | 2.9 | 0.1×2.1 | Посёлок «Изделие» | Y=4.400: Box #ffffff из Places.tsx:265 и Box #3b1c18 из LuckyShow.tsx:469 |
-| `728.1 -27.0` | 2.9 | 0.1×2.1 | Посёлок «Изделие» | Y=4.400: Box #ffffff из Places.tsx:265 и Box #3b1c18 из LuckyShow.tsx:469 |
+| `728.1 -31.0` | 2.9 | 0.1×2.1 | Посёлок «Изделие» | Y=4.400: Box #ffffff из Places.tsx:266 и Box #3b1c18 из LuckyShow.tsx:469 |
+| `728.1 -27.0` | 2.9 | 0.1×2.1 | Посёлок «Изделие» | Y=4.400: Box #ffffff из Places.tsx:266 и Box #3b1c18 из LuckyShow.tsx:469 |
 | `716.4 -29.2` | 0.4 | 0.2×0.2 | Посёлок «Изделие» | Y=0.360: Box #242320 из LuckyShow.tsx:589 и Box #ffffff из LuckyShow.tsx:590 |
 
 ## Точка E в кармане без выхода
@@ -219,6 +197,15 @@
 | `351.9 262.2` | 0.0 |  | Радиовышка «Волна» | точка E «Осмотреть лежанку» (volna_bed): до него не дойти, вокруг стены без проходов |
 | `356.2 259.9` | 0.0 |  | Радиовышка «Волна» | точка E «Подкрутить частоту» (efir_knob): до него не дойти, вокруг стены без проходов |
 | `355.0 260.2` | 0.0 |  | Радиовышка «Волна» | точка E «Ответить в микрофон» (efir_mic): до него не дойти, вокруг стены без проходов |
+
+## Растянутая текстура: плитка pbr() на детали с UV 0..1 без пересчёта в метры
+
+Всего 2.
+
+| x z | y | размер | где | что |
+|---|---|---|---|---|
+| `475.9 107.5` | 0.6 | 0.0×1.9×0.0 | Солнечные Холмы | узор крупнее задуманного в 3 раз; 2 дет.: Cylinder #ffffff из Hills.tsx:398 — нужен pbr(…, { proj: true }) или meterBox |
+| `2371.6 26.9` | -0.0 | 0.1×3.2×0.1 |  | узор крупнее задуманного в 5 раз; 1 дет.: Cylinder #ffffff из PlateauLife.tsx:82 — нужен pbr(…, { proj: true }) или meterBox |
 
 ## Житель внутри стены
 

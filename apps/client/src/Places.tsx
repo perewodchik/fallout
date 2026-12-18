@@ -35,15 +35,16 @@ export const isPlaceBox = (b: Box) => PLACE_SET.has(b);
 
 const rng = (seed: number) => { let s = seed % 233280; return () => ((s = (s * 9301 + 49297) % 233280) / 233280); };
 const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial(o);
+// proj: UV в метрах из координат модели — у деталей на <boxGeometry> узор не растягивается на всю грань (проверка мира «растянуто»)
 const MAT = {
-  planks: () => pbr('weathered_planks', 2),
-  darkPlanks: () => pbr('weathered_planks', 2, { color: '#8a7a68' }),
-  iron: () => pbr('rusty_corrugated_iron', 2, { metal: 0.5 }),
-  ironRoof: () => pbr('rusty_corrugated_iron', 2, { color: '#8a6a5a', metal: 0.4 }),
-  rust: () => pbr('rusty_metal_02', 2, { metal: 0.6 }),
-  plate: () => pbr('metal_plate', 2, { metal: 0.5 }),
-  concrete: () => pbr('cracked_concrete_wall', 2),
-  shutter: (color: string) => pbr('painted_metal_shutter', 2.5, { color }),
+  planks: () => pbr('weathered_planks', 2, { proj: true }),
+  darkPlanks: () => pbr('weathered_planks', 2, { color: '#8a7a68', proj: true }),
+  iron: () => pbr('rusty_corrugated_iron', 2, { metal: 0.5, proj: true }),
+  ironRoof: () => pbr('rusty_corrugated_iron', 2, { color: '#8a6a5a', metal: 0.4, proj: true }),
+  rust: () => pbr('rusty_metal_02', 2, { metal: 0.6, proj: true }),
+  plate: () => pbr('metal_plate', 2, { metal: 0.5, proj: true }),
+  concrete: () => pbr('cracked_concrete_wall', 2, { proj: true }),
+  shutter: (color: string) => pbr('painted_metal_shutter', 2.5, { color, proj: true }),
 };
 const RUBBER = std({ color: '#191715', roughness: 0.96 });
 export const HULK = std({ color: '#ffffff', metalness: 0.35, roughness: 0.82 });
@@ -251,7 +252,7 @@ function Envelope({ b }: { b: Box }) {
 
 // ——— постройки и мелочь по видам коробок ———
 const CONTAINER_PAINT = ['#4f6a3a', '#a8432e', '#3f6a8a', '#c9a227', '#6a6a6a'];
-const TRAILER = () => pbr('painted_metal_shutter', 2.5, { color: '#cfcabd', metal: 0.4 });
+const TRAILER = () => pbr('painted_metal_shutter', 2.5, { color: '#cfcabd', metal: 0.4, proj: true });
 function PBox({ b, i }: { b: Box; i: number }) {
   const geo = useMemo(() => meterBox(b.w, b.h, b.d), [b]);
   const at: [number, number, number] = [b.x, 0, b.z];

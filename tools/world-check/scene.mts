@@ -3,7 +3,7 @@
 import './env.mjs';
 import { createServer } from 'vite';
 
-export interface Part { kind: 'mesh'; /** какой компонент нарисовал: файл:строка */ src: string; /** в каких зонах видна (бит на зону, см. zoneOf) */ zones: number; min: [number, number, number]; max: [number, number, number]; color: string; geo: string; path: string; /** висит намеренно (userData.hangs) */ hangs?: boolean }
+export interface Part { kind: 'mesh'; /** какой компонент нарисовал: файл:строка */ src: string; /** в каких зонах видна (бит на зону, см. zoneOf) */ zones: number; min: [number, number, number]; max: [number, number, number]; color: string; geo: string; path: string; /** висит намеренно (userData.hangs) */ hangs?: boolean; /** текстура pbr() на сетке с UV 0..1: во сколько раз узор крупнее задуманного (см. projectMeters) */ stretch?: number }
 /** Срез стены на высоте пояса: отрезок [x0, z0, x1, z1], номер детали и высота среза. */
 export type Slice = [number, number, number, number, number, number];
 export interface SceneDump { parts: Part[]; slices: Slice[]; shared: any; zoneOf: (x: number) => number; /** земля с обрывами и склонами за краем сетки */ groundAt: (x: number, z: number) => number }
@@ -77,10 +77,16 @@ export async function dumpScene(): Promise<SceneDump> {
       if (!mat || mat.visible === false || (mat.transparent && mat.opacity < 0.35) || mat.colorWrite === false) return;
       const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); if (!g.boundingBox || !isFinite(g.boundingBox.min.x)) return;
       const color = mat.color ? '#' + mat.color.getHexString() : '';
+      /** UV в метрах (meterBox, meterCyl) уходят за 1 — такие сетки не растянуты */
+      const uvMax = (q: any) => { const a = q.attributes.uv; if (!a) return 0; let m = 0; for (let i = 0; i < a.array.length; i++) m = Math.max(m, Math.abs(a.array[i])); return m; };
+      // pbr() задаёт плитку в метрах (repeat = 1/tile), а у <boxGeometry>/<cylinderGeometry> UV 0..1 на всю грань:
+      // без projectMeters узор растягивается во столько раз, сколько метров в грани (#068)
+      const raw = /^(Box|Cylinder|Cone|Plane|Sphere|Circle|Torus)Geometry$/.test(g.type) && mat.map && mat.map.repeat.x < 0.99 && !String(mat.customProgramCacheKey?.() ?? '').includes(':meters') && uvMax(g) < 1.01;
+      const span = (b: any) => { const d = [b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z]; return g.type === 'Box' + 'Geometry' || g.type === 'PlaneGeometry' ? Math.max(...d) : Math.max(...d) * (g.type === 'TorusGeometry' ? 3.2 : 1.6); };
       const add = (mw: any) => {
         box.copy(g.boundingBox).applyMatrix4(mw);
         if (!isFinite(box.min.x)) return;
-        objs.push(o); parts.push({ kind: 'mesh', zones: 0, src: srcOf(o), min: [box.min.x, box.min.y, box.min.z], max: [box.max.x, box.max.y, box.max.z], color, geo: g.type, path: pathOf(o), ...(hangs(o) ? { hangs: true } : {}) });
+        objs.push(o); parts.push({ kind: 'mesh', zones: 0, src: srcOf(o), min: [box.min.x, box.min.y, box.min.z], max: [box.max.x, box.max.y, box.max.z], color, geo: g.type, path: pathOf(o), ...(hangs(o) ? { hangs: true } : {}), ...(raw ? { stretch: span(box) } : {}) });
         if (box.max.y - box.min.y > 0.8 && !passable(o) && !/(^|\/)land$/.test(pathOf(o))) slice(g, mw, parts.length - 1); // земля — не стена
       };
       if (o.isInstancedMesh) { for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); add(m.premultiply(o.matrixWorld)); } }

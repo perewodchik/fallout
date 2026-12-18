@@ -151,5 +151,10 @@ export function analyze(parts: Part[], slices: Slice[], boxes: Box[], terrainAt:
       }
     }
   });
+  // ——— растянуто: pbr-текстура на сетке с UV 0..1 без projectMeters; по строке кода — одна находка, худшая деталь ———
+  const worst = new Map<string, { p: Part; n: number }>();
+  for (const p of parts) if ((p.stretch ?? 0) > 3) { const k = p.src || p.path, w = worst.get(k); if (!w) worst.set(k, { p, n: 1 }); else { w.n++; if (p.stretch! > w.p.stretch!) w.p = p; } }
+  for (const { p, n } of worst.values()) out.push({ check: 'растянуто', x: (p.min[0] + p.max[0]) / 2, z: (p.min[2] + p.max[2]) / 2, y: p.min[1], size: dims(p).map(f1).join('×'),
+    what: `узор крупнее задуманного в ${p.stretch!.toFixed(0)} раз; ${n} дет.: ${label(p)} — нужен pbr(…, { proj: true }) или meterBox`, score: p.stretch! * n });
   return out;
 }
