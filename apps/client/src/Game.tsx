@@ -37,6 +37,7 @@ import { nearSuit } from './Arsenal';
 import { interactHidden, lootTarget, nearInteract, nearLoot } from './MissionHud';
 import { EMOTE_CLIP, WORK_CLIP, jobsNow, makeHands } from './char/work';
 import { useUI } from './store';
+import { POSTFX, drawFrame } from './postfx';
 import { Viewmodel, vm } from './Viewmodel';
 import { getSlots } from './slots';
 import { Soundscape } from './Soundscape';
@@ -92,7 +93,7 @@ function roomEdge(p: THREE.Vector3, c: THREE.Vector3): number {
 export function Game() {
   return (
     <>
-      <Canvas shadows={LOW ? false : 'percentage'} dpr={LOW ? 0.75 : [1, 1.5]} camera={{ fov: 70, near: 0.1, far: 120 }} gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
+      <Canvas shadows={LOW ? false : 'percentage'} dpr={LOW ? 0.75 : [1, 1.5]} camera={{ fov: 70, near: 0.1, far: 120 }} gl={{ antialias: !POSTFX, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
         onCreated={({ gl, camera, scene }) => Object.assign(window, { __THREE: THREE, __gl: gl, __cam: camera, __scene: scene })}>
         <Scene />
         {!LOW && <AutoRes />}
@@ -276,7 +277,7 @@ function LocalPlayer() {
   const lastKick = useRef(-9999), eyeY = useRef(0), lastMelee = useRef(-9), side = useRef(0);
   // точка под прицелом — для слов Клоду: «иди туда», «что это за вышка»
   useEffect(() => { net.shot = () => { try {   // кадр рисуем заново: браузер не хранит прошлый
-    gl.render(scene, camera); const c = document.createElement('canvas'), k = gl.domElement.width / gl.domElement.height; c.width = 768; c.height = Math.round(768 / k); const g = c.getContext('2d')!; g.drawImage(gl.domElement, 0, 0, c.width, c.height); const mx = c.width / 2, my = c.height / 2;
+    drawFrame(gl, scene, camera); const c = document.createElement('canvas'), k = gl.domElement.width / gl.domElement.height; c.width = 768; c.height = Math.round(768 / k); const g = c.getContext('2d')!; g.drawImage(gl.domElement, 0, 0, c.width, c.height); const mx = c.width / 2, my = c.height / 2;
     g.strokeStyle = '#ff2a2a'; g.lineWidth = 2; g.beginPath(); g.moveTo(mx - 12, my); g.lineTo(mx - 4, my); g.moveTo(mx + 4, my); g.lineTo(mx + 12, my); g.moveTo(mx, my - 12); g.lineTo(mx, my - 4); g.moveTo(mx, my + 4); g.lineTo(mx, my + 12); g.stroke();
     const p = camera.position, q = camera.quaternion; return { shot: c.toDataURL('image/jpeg', 0.6).split(',')[1], cam: [p.x, p.y, p.z, q.x, q.y, q.z, q.w, (camera as THREE.PerspectiveCamera).fov, k].map(v => Math.round(v * 1e4) / 1e4) }; } catch { return undefined; } }; return () => { net.shot = null; }; }, [camera, scene, gl]);
   useEffect(() => { net.aimPoint = () => { const o = camera.position, d = camera.getWorldDirection(new THREE.Vector3()); let t = levelAt(net.me.x) === 4 ? rayTerrain(o, d, 400) : 400; for (const b of WORLD.boxes) { if (b.kind === 'bound') continue; const k = rayBox(o, d, b); if (k > 1.5 && k < t) t = k; } t = Math.min(400, t); return [Math.round((o.x + d.x * t) * 10) / 10, Math.round((o.z + d.z * t) * 10) / 10]; }; net.seen = () => seenProps(camera as THREE.PerspectiveCamera); return () => { net.aimPoint = null; net.seen = null; }; }, [camera]);
