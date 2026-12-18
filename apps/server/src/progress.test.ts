@@ -170,3 +170,36 @@ test('Z03: заплатить Илье за Глашу (без двухсот �
   assert.match(quest(c, 'z03')!.goal, /Директор/);
   talk(c, 'zf_ilya', ['Не нужны']); assert.ok(!DIALOGS.zf_ilya.start.options!.some(q => optionOpen(q, k => !!c.m.flags[k]) && q.text.includes('Книга')), 'после развязки про Книгу не спросить');
 });
+
+const sekach = (o: ReturnType<typeof room>, win: boolean) => {
+  const z = o.r.legends.zavtra as any; o.a.inv.zavtra_chip = (o.a.inv.zavtra_chip ?? 0) + 100;
+  z.on(o.a, { act: 'sekach_start', npcId: 'scarlett', ante: 25 }); const st = z.sekachTables.get(o.a.id); assert.ok(st, 'стол не начался');
+  const hi = ['A', 'A', 'A'].map((rank, i) => ({ rank, suit: st.playerHand[i].suit })), lo = ['6', '7', '9'].map((rank, i) => ({ rank, suit: ['♠', '♥', '♦'][i] }));
+  st.playerHand = win ? hi : lo; st.npcHand = win ? lo : hi;
+  for (let i = 0; i < 12 && st.phase !== 'done'; i++) z.on(o.a, { act: 'sekach_act', kind: st.phase === 'swap' ? 'swap' : 'call', cardIndex: null });
+  assert.equal(st.phase, 'done'); return st;
+};
+
+test('Z04 «Секач по-крупному»: афиша у Эдуарда, Вета про перстень, тоник Ладыги, запись за 500 жетонов, финал у Скарлетт; простая победа — только для M11', () => {
+  const o = room();
+  const st0 = sekach(o, true); assert.ok(!st0.tournament); assert.ok(!o.r.legends.get('card_champion'), 'без записи это не турнир'); assert.ok(o.r.legends.get('scarlett_beaten'));
+  talk(o, 'zh_maitre', ['афиша']); assert.ok(o.m.flags.z04_heard); assert.equal(quest(o, 'z04')?.step, 'seat');
+  talk(o, 'zh_veta', ['Как играет Скарлетт']); assert.ok(o.m.flags.z04_tell);
+  o.a.inv.caps = 150; talk(o, 'zh_ladyga', ['средство от лица', 'Беру']); assert.equal(o.a.inv.stone_face_tonic, 1); assert.ok(!o.a.inv.caps);
+  o.a.inv.zavtra_chip = 300; talk(o, 'zh_scarlett', ['пятое кресло', 'пятьсот']); assert.ok(!o.m.flags.z04_seat, 'за триста не записывает'); assert.equal(o.a.inv.zavtra_chip, 300);
+  o.a.inv.zavtra_chip = 500; talk(o, 'zh_scarlett', ['пятое кресло', 'пятьсот']); assert.ok(o.m.flags.z04_seat); assert.ok(!o.a.inv.zavtra_chip); assert.equal(quest(o, 'z04')?.step, 'final');
+  const lost = sekach(o, false); assert.ok(lost.tournament); assert.equal(lost.playerStack + lost.currentBet > 1000, true, 'фишки турнирные');
+  assert.ok(!o.m.flags.z04_seat && !o.m.flags.z04_done, 'проиграли — кресло свободно');
+  o.a.inv.zavtra_chip = 500; talk(o, 'zh_scarlett', ['пятое кресло', 'пятьсот']); const st = sekach(o, true); assert.ok(st.tournament);
+  assert.ok(o.m.flags.z04_done && o.m.flags.z04_win); assert.equal(o.r.legends.get('card_champion'), true); assert.ok(quest(o, 'z04')?.done);
+  assert.ok(!DIALOGS.zh_scarlett.start.options!.some(q => optionOpen(q, k => !!o.m.flags[k]) && q.text.includes('кресло')), 'после финала записи нет');
+});
+
+test('Z04: за Баргузиных взнос не берут, кресло уходит семье; после костра Илья не зовёт', () => {
+  const o = room(); talk(o, 'zh_maitre', ['афиша']);
+  talk(o, 'zf_ilya', ['Турнир арендаторов', 'Договорились']); assert.ok(o.m.flags.z04_ilya);
+  o.a.inv.zavtra_chip = 0; talk(o, 'zh_scarlett', ['пятое кресло', 'за Баргузиных']); assert.ok(o.m.flags.z04_seat, 'взнос платят Баргузины');
+  sekach(o, true); assert.ok(o.m.flags.z04_family); assert.equal(o.r.legends.get('card_champion'), 'family');
+  const b = room(); talk(b, 'zh_maitre', ['афиша']); b.m.flags.z03_burn = true;
+  assert.ok(!DIALOGS.zf_ilya.start.options!.some(q => optionOpen(q, k => !!b.m.flags[k]) && q.text.includes('Турнир')));
+});

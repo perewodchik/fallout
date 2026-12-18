@@ -38,7 +38,7 @@ export class M11 {
     const inCity = ps.filter(p => inHalls(p.s.x) || inPlateau(p.s.x) && p.s.z < PLATEAU.wall.z1 - 4 && Math.abs(p.s.x - PLATEAU_X0) < PLATEAU.wall.x1);
     if (inCity.length && !f.m11_met && !f.m11_regulator) { this.say('Директор', M11_MEET); this.set('m11_met'); }
     if (!f.m11_sun2 && ['dead', 'sun'].includes(String(this.w.izdelie_bomb))) this.set('m11_sun2');   // в «Изделии» осталось кольцо «Солнца-2»
-    if (!f.m11_beat && (this.w.card_champion || this.w.scarlett_zero_ritual)) this.set('m11_beat');
+    if (!f.m11_beat && (this.w.card_champion || this.w.scarlett_beaten || this.w.scarlett_zero_ritual)) this.set('m11_beat');
     if (f.m11_regulator && !f.m11_bye && !inCity.length) this.leave();
   }
 

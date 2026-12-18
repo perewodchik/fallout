@@ -1096,6 +1096,8 @@ export interface SekachState {
   markedDeck: boolean;
   /** Тоник «Каменное лицо» скрывает повадку игрока */
   stoneFace: boolean;
+  /** Финал турнира арендаторов (Z04): фишки по две тысячи */
+  tournament?: boolean;
   winner?: 'player' | 'npc' | 'fold_player' | 'fold_npc' | 'draw';
   payout: number;
   log: string[];
@@ -1137,6 +1139,7 @@ export function createSekachGame(
     npcTellHint: tell,
     markedDeck: !!opts.markedDeck,
     stoneFace: !!opts.stoneFace,
+    tournament: !!opts.tournament,
     payout: 0,
     log: [`Раздача «Секача» против ${npc.name}. Банк: ${ante * 2} жетонов.`],
   };

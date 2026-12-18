@@ -3,6 +3,7 @@
 // Z05 «Электроипподром» — Ося Каплун и его пульт: подставной забег, Ладыга или Баргузины.
 // Z02 «Экскурсия для бедных» — Лариса Павловна ведёт по пяти остановкам; кто спрашивал, тому ужин в «Орбите» (Halls.ts).
 // Z03 «Книга Баргузиных» — тётя Глаша, Илья у колеса, Книга должников в доме № 7; четыре развязки.
+// Z04 «Секач по-крупному» — афиша у Эдуарда, запись у Скарлетт (500 жетонов или за Баргузиных), финал — legends/Zavtra.ts.
 // Z13 «Голос настоящего Лучинского» — после M11: лестница из машинного зала, квартира 58, диктофон, письма Галине (зацепка к главному сюжету).
 // Люди, разговоры, вещи — packages/shared/src/legends/progress.ts и halls.ts; журнал — packages/shared/src/quests.ts
 import { CHIP_ITEM_ID, HALLS, Z02_STOPS, Z13_RECORDER, hallAt, pw, type Interactable } from '@db/shared';
@@ -80,6 +81,16 @@ export class ProgressQuests {
     this.room.saveAll(); return true;
   }
 
+  /** Z04: запись в финал. За Баргузиных бесплатно, иначе 500 жетонов с того, кто говорит */
+  private z04entry(sp: Player | undefined) {
+    if (this.m.flags.z04_seat || this.m.flags.z04_done) return true;
+    if (!this.m.flags.z04_ilya) {
+      if (!sp || (sp.inv[CHIP_ITEM_ID] ?? 0) < 500) { this.later(0.5, 'Скарлетт «Сияние»', 'Пятьсот, мои дорогие. Жетонами, у Сберкассы у Арки их меняют. Я не торгуюсь.'); return true; }
+      this.room.take(sp, CHIP_ITEM_ID, 500);
+    }
+    this.flag('z04_seat'); this.room.saveAll(); return true;
+  }
+
   /** Z10, третья развязка: выключили конвейер — цех встал, всех выгоняют наверх, Костя уходит с толпой. Старшина запомнит */
   private breaker() {
     if (this.m.flags.z10_home) return;
@@ -107,6 +118,10 @@ export class ProgressQuests {
       case 'z02_go': if (!this.m.flags.z02_done) { this.flag('z02_out'); this.tourAt(1); } return true;
       case 'z02_stop': this.tourAt(0); this.unflag('z02_out'); return true;
       case 'z02_end': return this.tourEnd();
+      // Z04 «Секач по-крупному»: Илья сажает за стол за маму, Ладыга продаёт тоник, Скарлетт записывает в финал
+      case 'z04_ilya': this.flag('z04_ilya'); return true;
+      case 'z04_tonic': if (sp) this.room.give(sp, { stone_face_tonic: 1 }, 'Мастер Ладыга'); return true;
+      case 'z04_entry': return this.z04entry(sp);
       // Z03 «Книга Баргузиных»: заплатили за Глашу, продали Книгу Илье, отдали Директору, сожгли в Глашином костре
       case 'z03_paid': return this.z03('z03_paid', 60, 'Глаша ничего не должна', sp, 0);
       case 'z03_sold': return this.z03('z03_sold', 30, 'Книга вернулась к Баргузиным', sp, 300);

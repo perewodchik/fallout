@@ -736,12 +736,16 @@ export class ZavtraController {
     if (stone) this.room.take(p, 'stone_face_tonic', 1);
 
     const seed = this.nextSeed(`sekach_${npcId}_${p.id}`);
+    // Z04: финал турнира арендаторов — только против Скарлетт и только после записи у неё (z04_seat); Вета подсказала про перстень — +25 к Восприятию
+    const f = this.room.mission?.flags ?? {}, tour = npcId === 'scarlett' && !!f.z04_seat && !f.z04_done, tip = npcId === 'scarlett' && !!f.z04_tell;
     const st = createSekachGame(seed, npc.casino, p.id, npcId, ante, seed, {
-      perception: skillValue(p.profile, 'Восприятие') || p.profile.stats['ВОС'] * 10,
+      perception: (skillValue(p.profile, 'Восприятие') || p.profile.stats['ВОС'] * 10) + (tip ? 25 : 0),
       markedDeck: marked,
       stoneFace: stone,
-      tournament: !!msg.tournament,
+      tournament: tour,
     });
+    if (tip) st.log.push('Вета говорила: перестала крутить перстень — значит, у Скарлетт Секач.');
+    if (tour) st.log.push('Финал турнира арендаторов: фишки по две тысячи, до последней.');
     this.sekachTables.set(p.id, st);
   }
 
@@ -774,10 +778,11 @@ export class ZavtraController {
         casino: st.casino, game: 'sekach', seed: st.seed, playerId: p.id, playerName: p.name,
         bet: st.currentBet, payout: st.payout, summary: `Секач против ${SEKACH_NPCS[st.npcId]?.name}: ${st.winner}`,
       });
-      // Если победили Скарлетт в «Секач» — открываем ветку чемпиона Z04
-      if ((st.winner === 'player' || st.winner === 'fold_npc') && st.npcId === 'scarlett' && !this.leg.get('card_champion')) {
-        this.completeZ04(p, 'band_win');
-      }
+      // Обыграли Скарлетт: это помнит M11 («обыграйте меня в „Секач“»). Финал турнира (Z04) — только за столом после записи у неё
+      const won = st.winner === 'player' || st.winner === 'fold_npc';
+      if (won && st.npcId === 'scarlett' && !this.leg.get('scarlett_beaten')) this.leg.set('scarlett_beaten', true);
+      if (st.tournament && won) this.completeZ04(p, this.room.mission?.flags.z04_ilya ? 'family_win' : 'band_win');
+      else if (st.tournament) this.loseZ04();
     }
   }
 
@@ -1126,11 +1131,19 @@ export class ZavtraController {
   private completeZ04(p: Player, path: 'band_win' | 'family_win') {
     if (this.leg.get('card_champion')) return;
     this.leg.setMany({ card_champion: path === 'band_win' ? true : 'family', zavtra_orbita_open: true });
-    this.giveChips(p, path === 'band_win' ? 1500 : 800, 'Турнир «Секача» в «Орбите» (Z04)');
-    this.room.giveXp(1500, 'Секач по-крупному');
+    const m = this.room.mission; if (m) { m.flags.z04_done = true; m.flags[path === 'band_win' ? 'z04_win' : 'z04_family'] = true; m.flags.z04_seat = false; m.sync(); }
+    this.giveChips(p, path === 'band_win' ? 1500 : 800, 'Турнир арендаторов по «Секачу» (Z04)');
+    this.room.giveXp(250, 'Секач по-крупному');
     this.say('Скарлетт «Сияние»', path === 'band_win'
-      ? 'Двадцать лет никто не обыгрывал меня за этим столом… Что ж. Место в Совете арендаторов ваше. Выпьем.'
-      : 'Отличная игра. Ваша семья получает кресло в Совете.');
+      ? 'Двадцать лет никто не обыгрывал меня за этим столом… Что ж. Пятое кресло в Совете арендаторов ваше. Выпьем.'
+      : 'Отличная игра. Кресло уходит Баргузиным, а Илья должен вам половину. Проследите, чтобы не записал её в Книгу.');
+    this.room.saveAll();
+  }
+  /** Z04: финал проигран — кресло снова свободно, записаться можно ещё раз */
+  private loseZ04() {
+    const m = this.room.mission; if (!m?.flags.z04_seat) return;
+    m.flags.z04_seat = false; m.sync();
+    this.say('Скарлетт «Сияние»', 'Кресло остаётся пустым. Красиво проиграли, мне понравилось. Захотите ещё раз, взнос тот же.');
   }
 
   /** Z05 в мире: подставной забег прошёл. Поставили на «Бурана» — Ося забирает свои две тысячи на долг, будка остаётся при нём */
