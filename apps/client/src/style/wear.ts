@@ -84,7 +84,8 @@ float wearF( vec2 p ) { return wearN( p ) * .55 + wearN( p * 2.07 + 17. ) * .3 +
 	diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .16, .07, .03 ) * ( .8 + .4 * wearN( wFace * 53. ) ), wChip );
 	float wLum = dot( diffuseColor.rgb, vec3( .3, .59, .11 ) );
 	diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( wLum ), diffuseColor.rgb, .5 ) * 1.12, uWearOut * ${f(k.sun)} * ( .35 + .65 * wUp ) * .6 );
-	diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .34, .27, .18 ), uWearOut * ${f(k.dust)} * wUp * smoothstep( .35, .75, wearF( wP.xz * .9 ) ) * .6 );
+	// пыль на верхе — ровной плёнкой с лёгкой рябью: крупные пятна на крышах сверху читались камуфляжем
+	diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .34, .27, .18 ), uWearOut * ${f(k.dust)} * wUp * ( .75 + .25 * wearF( wP.xz * 3.1 ) ) * .32 );
 	float wearRough = max( wDirt, max( wSt * ${f(k.rust)}, wChip ) );`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = mix( roughnessFactor, 1., wearRough * .7 );')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n\tmetalnessFactor *= 1. - wearRough * .8;');
