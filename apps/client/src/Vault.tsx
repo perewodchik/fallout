@@ -102,7 +102,7 @@ function makeMats() {
     rail: std({ color: '#c9a227', metalness: 0.5, roughness: 0.45 }), leaf: std({ color: '#3f7a3a', roughness: 0.9, side: THREE.DoubleSide }), soil: std({ color: '#2c2018', roughness: 1 }),
     glass: std({ color: '#8fb6c4', transparent: true, opacity: 0.22, roughness: 0.1, metalness: 0.1, depthWrite: false }), checker: std({ map: canvas(128, 128, g => { g.fillStyle = '#b9b29e'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#4b5f6b'; g.fillRect(0, 0, 64, 64); g.fillRect(64, 64, 64, 64); for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(30,25,20,${rnd() * 0.16})`; g.fillRect(rnd() * 128, rnd() * 128, 4, 3); } }), roughness: 0.45, metalness: 0.05 }),
     // кафель 15 см (медотсеки, лаборатории, кухни, бары) и линолеум «под паркет», протёртый на ходу (классы, кабинеты, лавки)
-    kafel: tinted(pbr('tile_ceramic', 1), '#d9d6ca'), lino: tinted(pbr('linoleum_worn', 1), '#d2c4b0', { roughness: 0.9 }),
+    kafel: tinted(pbr('tile_ceramic', 1), '#d9d6ca'), kafelGrime: tinted(pbr('tile_ceramic', 0.6, { wear: 'stone' }), '#a39b8b', { roughness: 0.85 }) /* кафель в лачугах: мельче, затоптан и в копоти */, lino: tinted(pbr('linoleum_worn', 1), '#d2c4b0', { roughness: 0.9 }),
     tile: std({ map: tileTex('#646b6e'), ...reliefOf([], 'tile'), bumpScale: 2, metalness: 0.15, roughness: 0.72 }),
     crust: std({ map: paint('#b06f2c'), roughness: 0.85 }), teal: sheet(C.teal, [0], { metalness: 0.25, roughness: 0.52 }),
     // Убежище 189 «Чёт-Нечет»: изумрудный низ, винный ковролин, латунь, зелёное сукно

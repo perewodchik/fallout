@@ -88,8 +88,8 @@ float crack(vec2 p){ p += vec2(gn(p * 1.9), gn(p * 1.9 + 31.)) * .55; vec2 i = f
         float bed = smoothstep(-.9, -2., vW.y + (n2 - .5) * .9) * step(-258., vW.z);
         // такыры: в ровных низинах стояла вода — теперь там глина коркой, пятнами с рваным краем
         float tak = smoothstep(.66, .8, gn(P * .019 + 17.) + (n2 - .5) * .32 + (n3 - .5) * .1) * smoothstep(.95, .99, vGN.y) * clamp(.45 + vCav * 2.5, 0., 1.) * (1. - steep);
-        if (bed + tak > .001) { vec3 mudC = TG(uMud, 3.4).rgb * vec3(1.08, 1., .92);   // дно сухого русла: потрескавшаяся глина
-          col = mix(col, mudC * (.8 + .3 * n3), bed * .85); col = mix(col, mudC * mix(vec3(.9, .86, .8), vec3(1.), n2) * (.86 + .2 * n1), tak * .7); gMud = max(bed, tak); }
+        if (bed + tak > .001) { vec3 mudC = TG(uMud, 2.4).rgb * vec3(1.08, 1., .92);   // дно сухого русла: потрескавшаяся глина
+          col = mix(col, mudC * (.8 + .3 * n3), bed * .85); col = mix(col, mudC * mix(vec3(.9, .86, .8), vec3(1.), n2) * (.86 + .2 * n1), tak * (.42 + .28 * n3)) /* корка просвечивает землёй: сплошной слой читался как плитка */; gMud = max(bed, tak); }
         vec2 ruv = (P - uBox.xy) / uBox.zw; vec4 R = (ruv.x > 0. && ruv.y > 0. && ruv.x < 1. && ruv.y < 1.) ? texture2D(uRoad, ruv) : vec4(0.);
         col = mix(col, sandC * vec3(.78, .7, .6) * (.8 + .3 * n3), clamp(R.g * (.75 + .5 * n2), 0., .9));   // накатанная колея
         // асфальт: выветрен, в трещинах и заплатах, по краю — щебень, местами занесён песком
@@ -113,7 +113,7 @@ float crack(vec2 p){ p += vec2(gn(p * 1.9), gn(p * 1.9 + 31.)) * .55; vec2 i = f
           col = mix(col, cobC, cm); gCob = cm; gRoad *= 1. - cm; gMud *= 1. - cm; }
         diffuseColor.rgb *= col * (.86 + .28 * gn(P * .004));`)
       .replace('#include <normal_fragment_maps>', `
-        vec3 mapN = texture2D(normalMap, vW.xz / 4.).xyz; if (gMud > .001) mapN = mix(mapN, TG(uMudN, 3.4).xyz, gMud); if (gCob > .001) mapN = mix(mapN, TG(uCobN, 1.9).xyz, gCob); if (gRoad > .001) mapN = mix(mapN, TG(uTarN, 5.).xyz, gRoad); mapN = mapN * 2. - 1.; mapN.xy *= normalScale * 1.15; normal = normalize(tbn * mapN);`)
+        vec3 mapN = texture2D(normalMap, vW.xz / 4.).xyz; if (gMud > .001) mapN = mix(mapN, TG(uMudN, 2.4).xyz, gMud); if (gCob > .001) mapN = mix(mapN, TG(uCobN, 1.9).xyz, gCob); if (gRoad > .001) mapN = mix(mapN, TG(uTarN, 5.).xyz, gRoad); mapN = mapN * 2. - 1.; mapN.xy *= normalScale * 1.15; normal = normalize(tbn * mapN);`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .8, gRoad); roughnessFactor = mix(roughnessFactor, .7, gCob * .5);');
   };
   mat.customProgramCacheKey = () => 'wasteland-ground';
