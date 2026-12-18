@@ -282,7 +282,7 @@ function Scatter() {
 
 // ——— мизансцены ———
 const conc = () => pbr('cracked_concrete_wall', 2.2, { color: '#cbb89c' }), rust = () => pbr('rusty_metal_02', 1.5, { metal: 0.5 }), plank = () => pbr('weathered_planks', 1.6), iron = () => pbr('rusty_corrugated_iron', 1.6, { metal: 0.4 });
-const brick = pbr('cracked_concrete_wall', 0.9, { color: '#9a5a42' }), soot = new THREE.MeshStandardMaterial({ color: '#221c18', roughness: 1 }), leather = new THREE.MeshStandardMaterial({ color: '#5e3c26', roughness: 0.8 });
+const brick = pbr('large_red_bricks', 1.8), soot = new THREE.MeshStandardMaterial({ color: '#221c18', roughness: 1 }), leather = new THREE.MeshStandardMaterial({ color: '#5e3c26', roughness: 0.8 });
 function B({ s, at, rot = [0, 0, 0], m }: { s: [number, number, number]; at: [number, number, number]; rot?: [number, number, number]; m: THREE.Material }) { const g = useMemo(() => meterBox(...s), [s.join()]); return <mesh geometry={g} position={at} rotation={rot} material={m} castShadow receiveShadow />; }
 /** Мозаика на остановке: солнце над полем и стая птиц — из неровной смальты */
 function mosaicTex() {

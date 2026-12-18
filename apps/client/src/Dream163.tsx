@@ -39,7 +39,7 @@ export function house(b: Build, h: House163, wall?: Mat) {
   b.box('wood', h.x, 0.01, h.z, h.w, 0.03, h.d); b.box('lime', h.x, h.h + 0.05, h.z, h.w + 0.3, 0.1, h.d + 0.3);
   // двускатная крыша: конёк вдоль длинной стороны, фронтоны дощатые
   const along = h.w >= h.d, L = (along ? h.w : h.d) + 1.1, S = (along ? h.d : h.w) / 2 + 0.6, up = S * 0.5, k = Math.atan2(up, S), len = Math.hypot(S, up), m = ROOF[h.roof] ?? 'roofR';
-  for (const s of [-1, 1]) if (along) b.box(m, h.x, h.h + 0.1 + up / 2, h.z + s * S / 2, L, 0.12, len, [s * k, 0, 0], 1.2); else b.box(m, h.x + s * S / 2, h.h + 0.1 + up / 2, h.z, len, 0.12, L, [0, 0, -s * k], 1.2);
+  for (const s of [-1, 1]) if (along) b.box(m, h.x, h.h + 0.1 + up / 2, h.z + s * S / 2, L, 0.12, len, [s * k, 0, 0], 1.2); else b.box(m, h.x + s * S / 2, h.h + 0.1 + up / 2, h.z, L, 0.12, len, [s * k, H, 0], 1.2);   // повёрнут, а не уложен поперёк: волны профлиста и шифера идут вниз по скату
   for (const s of [-1, 1]) { const tri = new THREE.Shape([new THREE.Vector2(-S + 0.45, 0), new THREE.Vector2(S - 0.45, 0), new THREE.Vector2(0, up - 0.22)]), g = new THREE.ExtrudeGeometry(tri, { depth: 0.12, bevelEnabled: false }); b.add('lime', g, along ? [h.x + s * (h.w / 2), h.h + 0.1, h.z] : [h.x, h.h + 0.1, h.z + s * (h.d / 2) - 0.06], along ? [0, H, 0] : [0, 0, 0]); }
   // крыльцо и клумба у двери
   const dx = h.door === 'e' ? x1 + 0.9 : h.door === 'w' ? x0 - 0.9 : h.x, dz = h.door === 's' ? z1 + 0.9 : h.door === 'n' ? z0 - 0.9 : h.z, X = h.door === 'n' || h.door === 's'; b.box('wood', dx, 0.03, dz, X ? 2.6 : 1.6, 0.06, X ? 1.6 : 2.6);

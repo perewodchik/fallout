@@ -33,6 +33,9 @@
 - Gun reload sounds; wind1; Heartbeat sounds
 - Моторы машин — свои, синтезированы скриптом `apps/client/tools/engine/make.py`
 
+## Свои текстуры (CC0, нарисованы скриптом из шума, без чужих картинок)
+- `tex/*` (Diffuse, ARM, нормали GL; WebP 1k) — скрипт `apps/client/tools/tex/make.py`, 18.12.2026: шифер (slate_corrugated), профлист под краску (corrugated_painted), силикатный кирпич (silicate_brick), старый асфальт (asphalt_cracked), бетонная панель (concrete_panel), облезлая штукатурка (plaster_peeling), крашеный металл со сколами (paint_chipped_metal), оцинковка (galvanized_sheet), фанера (plywood), брезент (tarp_canvas), кафель (tile_ceramic), линолеум (linoleum_worn), рубероид (roofing_felt), щебень (gravel_fine), брусчатка (cobblestone), пересохшая глина (cracked_mud), доски под облезлой краской (wood_painted_peeling)
+
 ## Шрифты (SIL Open Font License 1.1 — единственное исключение из CC0)
 - Iosevka — Belleve Invis (npm `@fontsource/iosevka`)
 - Oswald — The Oswald Project Authors (npm `@fontsource/oswald`)

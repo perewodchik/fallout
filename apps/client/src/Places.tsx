@@ -252,7 +252,7 @@ function Envelope({ b }: { b: Box }) {
 
 // ——— постройки и мелочь по видам коробок ———
 const CONTAINER_PAINT = ['#4f6a3a', '#a8432e', '#3f6a8a', '#c9a227', '#6a6a6a'];
-const TRAILER = () => pbr('painted_metal_shutter', 2.5, { color: '#cfcabd', metal: 0.4, proj: true });
+const TRAILER = () => pbr('paint_chipped_metal', 2.5, { color: '#cfcabd', metal: 0.4, proj: true });
 function PBox({ b, i }: { b: Box; i: number }) {
   const geo = useMemo(() => meterBox(b.w, b.h, b.d), [b]);
   const at: [number, number, number] = [b.x, 0, b.z];

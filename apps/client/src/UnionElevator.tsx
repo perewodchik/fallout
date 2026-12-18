@@ -326,7 +326,7 @@ function UnionArmoredDrezina({ metal, rust, yellow, blue, dark }: {
   return (
     <group>
       {/* Железнодорожное полотно: насыпь, шпалы и два рельса */}
-      <mesh position={[trackMid, 0.04, dz]} material={std({ color: '#4f483e', roughness: 0.96 })} receiveShadow>
+      <mesh position={[trackMid, 0.04, dz]} material={pbr('gravel_fine', 1.2, { color: '#4f483e', proj: true })} receiveShadow>
         <boxGeometry args={[trackLen, 0.08, 3.2]} />
       </mesh>
       {sleepers.map((sx, i) => (
@@ -410,7 +410,7 @@ export function UnionElevator3D() {
   const blue = useMemo(() => std({ color: '#24527a', roughness: 0.65 }), []);
   const red = useMemo(() => std({ color: '#b83226', roughness: 0.6 }), []);
   const white = useMemo(() => std({ color: '#e4dec8', roughness: 0.75 }), []);
-  const canvasMat = useMemo(() => std({ color: '#7d7358', roughness: 0.92 }), []);
+  const canvasMat = useMemo(() => pbr('tarp_canvas', 2, { color: '#7d7358', proj: true }), []);
   const windowGlow = useMemo(() => std({ color: '#ffe5a6', emissive: '#ffae38', emissiveIntensity: 1.5 }), []);
   const fireGlow = useMemo(() => std({ color: '#ff9632', emissive: '#ff5e12', emissiveIntensity: 2.8 }), []);
 

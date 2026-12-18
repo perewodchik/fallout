@@ -101,7 +101,7 @@ function makeCraterPuddleMat() {
 export function WagonGate({ b }: { b: Box }) {
   const rust = useMemo(() => pbr('rusty_metal_02', 2, { proj: true, metal: 0.55 }), []);
   const paint = useMemo(() => pbr('painted_metal_shutter', 2.5, { proj: true, color: '#7a3c2e', metal: 0.35 }), []);
-  const roof = useMemo(() => pbr('rusty_corrugated_iron', 2, { proj: true, color: '#5c4d42', metal: 0.45 }), []);
+  const roof = useMemo(() => pbr('roofing_felt', 2, { proj: true, color: '#5c4d42' }), []);   // плоская крыша — рубероид, не профлист
   const dark = useMemo(() => new THREE.MeshBasicMaterial({ color: '#0d0c0b' }), []);
   const iron = useMemo(() => std({ color: '#2b2824', metalness: 0.7, roughness: 0.6 }), []);
   return (
