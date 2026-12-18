@@ -1,8 +1,9 @@
 // Задания города «Прогресс» в мире (решение Р4, docs/locations/progress-v2.md):
 // Z10 «Подземный цех» — Лида Воронец, клиника, цех под ней; три развязки: Правило 12, выкуп, рубильник.
+// Z05 «Электроипподром» — Ося Каплун и его пульт: подставной забег, Ладыга или Баргузины.
 // Z13 «Голос настоящего Лучинского» — после M11: лестница из машинного зала, квартира 58, диктофон, письма Галине (зацепка к главному сюжету).
 // Люди, разговоры, вещи — packages/shared/src/legends/progress.ts и halls.ts; журнал — packages/shared/src/quests.ts
-import { HALLS, Z13_RECORDER, hallAt, type Interactable } from '@db/shared';
+import { CHIP_ITEM_ID, HALLS, Z13_RECORDER, hallAt, type Interactable } from '@db/shared';
 import type { WorldRoom, Player } from '../WorldRoom.ts';
 import type { Mission } from '../Mission.ts';
 
@@ -79,7 +80,21 @@ export class ProgressQuests {
         if (!this.flag('z10_paid')) return true;
         if (sp) this.room.give(sp, { caps: 40, stim: 1 }, 'Лида Воронец');
         this.room.giveXp(40, 'Костя дома'); this.room.saveAll(); return true;
+      // Z05 «Электроипподром»: Ося со своим пультом. Сам забег и доля Оси — legends/Zavtra.ts (osyaPayday)
+      case 'z05_deal': if (this.flag('z05_deal') && sp) this.room.give(sp, { [CHIP_ITEM_ID]: 100 }, 'Ося Каплун'); return true;
+      case 'z05_law': return this.z05('z05_law', 'law', 100, 'Приёмник снят', sp, 0);
+      case 'z05_nina': return this.z05('z05_nina', 'nina', 60, 'Ося сдан Баргузиным', sp, 400);
     }
     return false;
+  }
+
+  /** Z05: дело закрыто без подставного забега. Ладыга снимает приёмник; Ирина Баргузина платит, а Ося уходит в цех */
+  private z05(f: string, val: string, xp: number, why: string, sp: Player | undefined, chips: number) {
+    if (this.m.flags.z05_done) return true;
+    this.flag(f); this.flag('z05_done'); this.room.legends.set('race_fixed', val);
+    if (sp && chips) this.room.give(sp, { [CHIP_ITEM_ID]: chips }, 'Ирина Баргузина');
+    this.room.giveXp(xp, why);
+    if (val === 'nina') this.later(5, 'Голос из динамика', 'Букмекер Каплун, пройдите к служебному лифту клиники. Букмекер Каплун.');
+    this.room.saveAll(); return true;
   }
 }

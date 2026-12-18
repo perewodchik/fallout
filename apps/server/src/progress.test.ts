@@ -83,3 +83,32 @@ test('Р11: прачка Люба говорит о Лиде Воронец то
     for (const [k, n] of Object.entries(d)) { assert.equal(n.who, f.name, `${f.id}.${k}`); assert.ok(n.end || n.options?.some(q => !q.needFlag), `${f.id}.${k} без выхода`); }
   }
 });
+
+test('Z05 «Электроипподром»: улика у Кеши, сделка с Осей, «Буран» приходит первым на пульте, Ося забирает две тысячи', () => {
+  const o = room(), z = o.r.legends.zavtra;
+  assert.equal(quest(o, 'z05'), undefined, 'до разговора о «Буране» задания нет');
+  talk(o, 'zh_osya', ['Почему «Буран»']); assert.equal(quest(o, 'z05')?.step, 'why');
+  talk(o, 'zf_radio', ['Ося с ипподрома']); assert.ok(o.m.flags.z05_clue); assert.equal(quest(o, 'z05')?.step, 'choose'); assert.equal(quest(o, 'z05')?.ways?.length, 3);
+  o.a.inv.zavtra_chip = 0;
+  talk(o, 'zh_osya', ['чужой приёмник', 'И что ты хочешь', 'Договорились']); assert.ok(o.m.flags.z05_deal); assert.equal(o.a.inv.zavtra_chip, 100, 'сотня от Оси');
+  assert.equal(quest(o, 'z05')?.step, 'bet');
+  z.on(o.a, { act: 'race_bet', kind: 'buran_upset', amount: 100 }); assert.equal(o.a.inv.zavtra_chip ?? 0, 0);
+  z.on(o.a, { act: 'race_start' }); run(o, 14);
+  assert.ok(o.m.flags.z05_ally && o.m.flags.z05_done, '«Буран» пришёл, долг закрыт');
+  assert.ok((o.a.inv.zavtra_chip ?? 0) > 500 && (o.a.inv.zavtra_chip ?? 0) < 1100, `остаток после доли Оси: ${o.a.inv.zavtra_chip}`);
+  assert.equal(o.r.legends.get('race_fixed'), 'ally'); assert.ok(quest(o, 'z05')?.done);
+  // следующий забег честный: пульт выкинут, «Буран» снова к восьми с небольшим
+  z.on(o.a, { act: 'race_start' }); run(o, 14);
+});
+
+test('Z05: Ладыга снимает приёмник; Ирина Баргузина платит 400 жетонов, Ося уходит в цех', () => {
+  const o = room(); o.m.flags.z05_heard = true; o.m.flags.z05_clue = true;
+  talk(o, 'zh_ladyga', ['приёмник']); assert.ok(o.m.flags.z05_law && o.m.flags.z05_done); assert.equal(o.r.legends.get('race_fixed'), 'law');
+  talk(o, 'zh_osya', ['Без пульта']);
+  const b = room(); b.m.flags.z05_heard = true; b.m.flags.z05_clue = true; b.a.inv.zavtra_chip = 0;
+  talk(b, 'zh_barguzina', ['Ося Каплун']); assert.ok(b.m.flags.z05_nina); assert.equal(b.a.inv.zavtra_chip, 400); assert.equal(b.r.legends.get('race_fixed'), 'nina');
+  talk(b, 'zh_osya_t', ['Держись']); assert.match(quest(b, 'z05')!.goal, /цехе/);
+  // осмотр «Бурана» у стойки (Ремонт 30) — тоже улика
+  const c = room(); c.a.profile = { ...c.a.profile, skills: { ...c.a.profile.skills, 'Ремонт': 60 } };
+  c.r.legends.zavtra.on(c.a, { act: 'race_inspect', racerId: 'buran' }); assert.ok(c.m.flags.z05_clue, 'осмотр нашёл приёмник');
+});

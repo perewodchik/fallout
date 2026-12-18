@@ -1379,7 +1379,7 @@ export function simulateRace(
       events.push('На 3-м круге заклинил подшипник — рысак хромает!');
     }
     if (sabotage.remoteTargetId === r.id) {
-      effSpeed += sabotage.remoteMode === 'boost' ? 22 : -22;
+      effSpeed += sabotage.remoteMode === 'boost' ? 60 : -22;
       events.push(sabotage.remoteMode === 'boost' ? 'Робот-жокей выжал форсаж!' : 'Жокей «перепутал» сигнал управления.');
     }
     if (sabotage.lubeTargetId === r.id) {

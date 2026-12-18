@@ -65,6 +65,8 @@ interface ActiveRaceState {
   lineupIds: string[];
   sabotage: RaceSabotage;
   inspected: Set<string>;
+  /** Z05: в этом забеге «Буран» на пульте Оси */
+  osya?: boolean;
   bets: { playerId: string; playerName: string; kind: RaceBetKind; targetId: string; target2Id?: string; amount: number }[];
   sim: RaceSimulation | null;
   odds: RaceEntryOdds[];
@@ -811,6 +813,9 @@ export class ZavtraController {
     this.race.inspected.add(id);
     const r = RACERS.find(x => x.id === id);
     if (r) this.say(p.name, `Осмотр в стойле: ${r.name} — износ ${r.wear}%, нрав «${r.temperLabel}». Таблица Оси явно привирает!`);
+    // Z05 в мире: под крышкой «Бурана» — приёмник Оси (docs/locations/progress-v2.md, Р12)
+    const m = this.room.mission;
+    if (id === 'buran' && m && !m.flags.z05_clue && !this.leg.get('race_fixed')) { m.flags.z05_clue = true; m.flags.z05_heard = true; m.sync(); this.say('Клод', 'Под крышкой у «Бурана» приёмник на изоленте. Не заводской: кто-то рулит рысаком по радио.'); }
   }
 
   private cmdRaceSabotage(p: Player, msg: any) {
@@ -861,10 +866,12 @@ export class ZavtraController {
     if (this.race.running) return;
     this.recalcRaceOdds();
     const seed = this.nextSeed(`race_${p.id}`);
+    if (this.room.mission?.flags.z05_deal && !this.leg.get('race_fixed')) this.race.sabotage = { ...this.race.sabotage, remoteTargetId: 'buran', remoteMode: 'boost' };   // Z05: пульт Оси
     this.race.sim = simulateRace(this.currentLineup(), seed, this.race.sabotage);
     this.race.running = true;
     this.race.elapsed = 0;
     this.race.duration = 12; // сжатый динамичный забег (в лоре 30с, в HUD 12с чтобы веселее играть)
+    this.race.osya = !!this.room.mission?.flags.z05_deal && !this.leg.get('race_fixed');
     this.say('Ося Каплун', 'СТАВОК БОЛЬШЕ НЕТ! Рысаки Электроипподрома пошли по первому кругу!');
   }
 
@@ -874,6 +881,7 @@ export class ZavtraController {
     if (!sim) return;
 
     const summary = [...sim.commentary];
+    const osya = this.race.osya && sim.order[0] === 'buran' ? this.race.bets.filter(b => b.targetId === 'buran' && (b.kind === 'win' || b.kind === 'buran_upset')) : [];
     for (const b of this.race.bets) {
       const pl = this.room.players.get(b.playerId);
       const res = settleRaceBet(b, sim, this.race.odds);
@@ -888,6 +896,8 @@ export class ZavtraController {
       });
     }
 
+    if (this.race.osya) this.osyaPayday(osya.map(b => b.playerId));
+    this.race.osya = false;
     this.race.lastSummary = summary;
     this.race.bets = [];
     this.race.sabotage = {};
@@ -1121,6 +1131,20 @@ export class ZavtraController {
     this.say('Скарлетт «Сияние»', path === 'band_win'
       ? 'Двадцать лет никто не обыгрывал меня за этим столом… Что ж. Место в Совете арендаторов ваше. Выпьем.'
       : 'Отличная игра. Ваша семья получает кресло в Совете.');
+  }
+
+  /** Z05 в мире: подставной забег прошёл. Поставили на «Бурана» — Ося забирает свои две тысячи на долг, будка остаётся при нём */
+  private osyaPayday(ids: string[]) {
+    const m = this.room.mission; if (!m) return;
+    const who = ids.map(id => this.room.players.get(id)).filter((q): q is Player => !!q).sort((a, b) => this.chipsOf(b) - this.chipsOf(a))[0];
+    if (!who) { this.say('Ося Каплун', 'Вы что, не поставили?! «Буран» пришёл первым, а касса Баргузиных при своих. Ладно, пульт ещё живой. Следующий забег.'); return; }
+    const back = Math.min(2000, this.chipsOf(who)); if (back > 0) this.room.take(who, CHIP_ITEM_ID, back);
+    m.flags.z05_ally = true; m.flags.z05_done = true; m.sync();
+    this.leg.set('race_fixed', 'ally');
+    this.leg.scheduleIn('zavtra_z05_income', 7, 0, { kind: 'zavtra_z05_income' });
+    this.room.giveXp(120, 'Электроипподром');
+    this.say('Ося Каплун', `Пришёл! «Буран» пришёл! ${back} жетонов — на долг, как договаривались. Пульт я выкинул, будку оставлю. С будки вам доля, раз в неделю.`);
+    this.room.saveAll();
   }
 
   private cmdZ05Resolve(p: Player, msg: any) {

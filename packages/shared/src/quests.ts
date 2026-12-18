@@ -5,7 +5,7 @@ import { VITYAZ_PASSWORDS, PUNCHCARDS, ALTYN_POS, L09_SYCH_POS, L09_OVERLOOK_POS
 import { UNION_CASES, YURKO_HIDEOUT, R04_STAKES, type UnionTab, type UnionView } from './legends/union.ts';
 import { GORA, WHEEL, WHEEL_RZHAVY } from './places.ts';
 import { HALLS } from './legends/halls.ts';
-import { PLATEAU as PL, LIDA_DOOR, pw } from './legends/plateau.ts';
+import { PLATEAU as PL, LIDA_DOOR, TOLK_STALLS, pw } from './legends/plateau.ts';
 
 export interface SideQuest { id: string; title: string; /** шаг: смена шага — всплывашка */ step: string; goal: string; hint: string; at: [number, number][]; done?: boolean;
   /** с чего всё началось; что уже сделано; какие есть пути (подпись, текст) */ story?: string; log?: string[]; ways?: [string, string][] }
@@ -114,6 +114,21 @@ const z10 = ({ flags: f }: QuestCtx): SideQuest | null => {
   if (f.z10_rule12 && !f.z10_home) r.ways = [['Правило двенадцать.', 'Скажите старшине про Устав: отпустят всех, кто там больше года.'], ['Выкуп.', '300 крышек старшине, и Костя свободен. Остальные останутся.'], ['Рубильник.', 'Выключите конвейер. Цех встанет, людей выгонят наверх, старшина это запомнит.']];
   return r;
 };
+const BOOKIE = hallAtQ('slots', 0, -7.4), KESHA = pw(TOLK_STALLS[8][0] + 3.2, TOLK_STALLS[8][1] - 1.2), HOUSE7 = hallAtQ('house7', -5.8, -3.2);
+const z05 = ({ flags: f }: QuestCtx): SideQuest | null => {
+  if (!f.z05_heard && !f.z05_clue) return null;
+  const how = f.z05_ally ? '«Буран» пришёл первым на пульте Оси. Ося закрыл долг Баргузиным, будка осталась при нём, с будки вам доля раз в неделю' :
+    f.z05_law ? 'Мастер Ладыга снял приёмник с «Бурана». Забеги теперь честные, а долг Оси растёт' : 'Ирина Баргузина узнала про пульт. Ося теперь работает в подземном цехе';
+  const r = q('z05', 'Электроипподром', f.z05_done ? ['done', how, ''] :
+    f.z05_deal ? ['bet', 'Поставьте сотню Оси на «Бурана» «против всех» и дайте старт', 'Стойка ипподрома в зале автоматов. Две тысячи с выигрыша Ося заберёт на долг', BOOKIE] :
+    f.z05_clue ? ['choose', 'Решите, что делать с приёмником Оси', 'Ося у стойки ипподрома, мастер Ладыга рядом с ним. Ирина Баргузина — в доме № 7 Квартала', BOOKIE] :
+    ['why', 'Узнайте, почему «Буран» всегда приходит последним', 'Осмотрите «Бурана» у стойки ипподрома (нужен Ремонт 30) или спросите радиста Кешу на Толкучке, что у него покупал Ося', BOOKIE]);
+  if (!f.z05_done && !f.z05_deal) r.at = f.z05_clue ? [BOOKIE, HOUSE7] : [BOOKIE, KESHA];
+  r.story = 'На табло Электроипподрома «Буран» всегда стоит к тридцати и всегда приходит последним. Букмекер Ося Каплун пятую дорожку чинит сам и никого к ней не пускает.';
+  r.log = [f.z05_clue && 'Под крышкой у «Бурана» самодельный приёмник: Ося рулит рысаком по радио', f.z05_deal && 'Ося признался: он должен Баргузиным две тысячи жетонов и дал сотню на ставку', f.z05_done && how].filter((x): x is string => !!x);
+  if (f.z05_clue && !f.z05_done) r.ways = [['Сыграть с Осей.', 'Поставить его сотню на «Бурана»: Ося закроет долг, будка даст долю.'], ['Сказать Ладыге.', 'Мастер снимет приёмник, забеги станут честными.'], ['Сказать Ирине Баргузиной.', 'Заплатит 400 жетонов, Осю отправят в цех.']];
+  return r;
+};
 const z13 = ({ flags: f }: QuestCtx): SideQuest | null => {
   if (!f.m11_947) return null;
   const r = q('z13', 'Голос настоящего Лучинского', f.z13_letters && f.z13_heard ? ['done', 'Письма Галине у вас. Вера ждёт их', ''] :
@@ -125,7 +140,7 @@ const z13 = ({ flags: f }: QuestCtx): SideQuest | null => {
 };
 
 const QUESTS: ((c: QuestCtx) => SideQuest | null)[] = [
-  altyn, borrowed, z10, z13,
+  altyn, borrowed, z05, z10, z13,
   ({ flags: f }) => !(f.order_seen || f.order_pass || f.order_trial || f.order_in) ? null : q('order', 'Стальной Купол',
     f.order_suit ? ['done', 'Вы — послушники Ордена, и «Молот» вам впору', ''] :
     f.order_in ? ['suit', 'Ангар открыт. Наденьте силовую броню «Молот»', 'Подойдите к спине костюма и нажмите «действие». Выйти из брони — J', [FORT_STANDS[0][0], FORT_STANDS[0][1] - 2]] :
