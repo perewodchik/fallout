@@ -58,7 +58,7 @@ function shack(o: Local, v: number, y = 0, x = 0) {
 /** Куча хлама. Куски держим в 0.42 размера: у края они торчали за коробку столкновений, и в кучу можно было войти */
 function heap(o: Local, w: number, d: number, h: number, s: number) {
   const C: Mat[] = ['rust', 'crateBox', 'teal', 'tech', 'orange', 'dark', 'cream', 'green', 'rust', 'shutter', 'red'];
-  o.cyl('soil', 0, h * 0.2, 0, w * 0.5, h * 0.4, undefined, w * 0.34, 12);
+  o.cyl('soil', 0, h * 0.2, 0, Math.min(w, d) * 0.5, h * 0.4, undefined, Math.min(w, d) * 0.34, 12);
   const n = Math.round(w * d * h * 0.9);
   for (let i = 0; i < n; i++) {
     const a = hash(i, s) * 6.28, r = Math.sqrt(hash(i, s + 1)), x = Math.cos(a) * r * w * 0.42, z = Math.sin(a) * r * d * 0.42, top = h * Math.pow(1 - r, 0.8), y = top * (0.35 + hash(i, s + 2) * 0.65), k = hash(i, s + 3), m = C[Math.floor(hash(i, s + 4) * C.length)];

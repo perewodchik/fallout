@@ -233,6 +233,8 @@ export const PLATEAU_BOXES: Box[] = (() => {
   // стена Выставки: север, запад, восток, юг с проёмом Арки
   box(0, Wl.z0, Wl.x1 - Wl.x0 + t, t, 'wall', Wl.h);
   box(Wl.x0, 0, t, Wl.z1 - Wl.z0, 'wall', Wl.h); box(Wl.x1, 0, t, Wl.z1 - Wl.z0, 'wall', Wl.h);
+  box(-200, Wl.z0 + 1.7, 13, 0.6, 'frame', 8);   // технические ворота на севере (закрыты; вид — Plateau.tsx; не 'wall' — стены Plateau.tsx рисует сам)
+  for (const s of [-1, 1]) box(s * 22, 24, 0.9, 3, 'pillar', 8);   // стелы-плакаты на перекрёстке аллеи
   const sw = (P.arch.x0 - Wl.x0); box(Wl.x0 + sw / 2 - t / 2, Wl.z1, sw + t, t, 'wall', Wl.h); box(Wl.x1 - sw / 2 + t / 2, Wl.z1, sw + t, t, 'wall', Wl.h);
   // устои Арки и линия турникетов (через неё — только сценой, с билетом)
   for (const s of [-1, 1]) box(s * 20, Wl.z1, 8, 8, 'pillar', 30);

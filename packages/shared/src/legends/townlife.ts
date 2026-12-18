@@ -7,7 +7,7 @@ import type { DlgNode, NpcLook } from '../mission.ts';
 const SIZE: Record<string, [number, number, number]> = {
   wood: [2, 0.7, 1.1], bench: [1.8, 0.5, 0.5], hay: [2.2, 2.2, 1.8], coop: [2.2, 1.5, 1.5], cart: [2.8, 1.5, 1.1], apple: [0.5, 0.5, 3], tank: [2.2, 2.2, 6], outhouse: [1.2, 1.2, 2.3], table: [2.8, 1.5, 0.8],
   shack: [6, 2.6, 2.7], stack: [6, 2.6, 5.4], heap: [5, 4, 3], heapBig: [9, 7, 5], noodle: [4, 1.2, 1], crane: [2.4, 2.4, 12], slide: [3.4, 0.9, 1.6], busstop: [4, 1.4, 2.4], flag: [0.4, 0.4, 6], swing: [3, 1, 2.2], booth: [1.1, 1.1, 2.3],
-  tent: [4, 3, 2.2], crates: [2.4, 1.6, 1.6], target: [1, 0.4, 1.8], truck: [2.5, 6.2, 2.6], hive2: [0.8, 0.8, 1], press: [1, 1, 1.2], pipes: [4, 1.4, 1], barrels: [1.4, 1.4, 1], still: [1.6, 1, 1.8], pole: [0.25, 0.25, 5], board: [2.4, 0.25, 2.1], sofaSet: [2.1, 0.9, 1],
+  tent: [4, 3, 2.2], crates: [2.4, 1.6, 1.6], target: [1, 0.4, 1.8], truck: [2.5, 6.2, 2.6], hive2: [0.8, 0.8, 1], press: [1, 1, 1.2], pipes: [4, 1.4, 1], barrels: [1.4, 1.4, 1], still: [1.6, 1, 1.8], pole: [0.25, 0.25, 5], board: [2.4, 0.25, 2.1], sofaSet: [2.1, 0.9, 1], poems: [2.7, 0.35, 1.7],
 };
 /** Предмет: вид, место, поворот (только четвертями у больших), вариант цвета */
 export type Thing = [kind: string, x: number, z: number, r?: number, v?: number];

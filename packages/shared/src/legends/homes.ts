@@ -762,6 +762,8 @@ export interface HomeProp {
   scale?: number;
   owner?: string;
   label?: string;
+  /** столкновение даёт уже чужая коробка (прилавок, стойка) — своей не ставим */
+  boxed?: boolean;
 }
 
 export interface CharacterHome {
@@ -937,7 +939,7 @@ export const CHARACTER_HOMES: CharacterHome[] = [
       { model: 'turntable', x: 725.2, z: 6.2, y: 1.08, rot: 0, owner: 'varvara' },
       { model: 'cola_machine', x: 730.4, z: 0.6, rot: 0, owner: 'varvara' },
       { model: 'iron_bed', x: 721.6, z: 2.2, rot: Math.PI / 2, owner: 'varvara' },
-      { model: 'wardrobe_50s', x: 720.8, z: 6.8, rot: Math.PI / 2, owner: 'varvara' },
+      { model: 'wardrobe_50s', x: 720.8, z: 6.6, rot: Math.PI / 2, owner: 'varvara' },
       { model: 'tube_radio_50s', x: 722.2, z: 0.8, y: 0.82, rot: 0 },
       { model: 'poly:metal_stool_01', x: 724.2, z: 4.2, rot: 0 },
       { model: 'poly:metal_stool_01', x: 725.8, z: 4.2, rot: 0.3 },
@@ -1008,8 +1010,8 @@ export const CHARACTER_HOMES: CharacterHome[] = [
       { x: 728, z: -41.4, w: 5.8, d: 0.2, h: 2.8, kind: 'wood' },
     ],
     props: [
-      { model: 'iron_bed', x: 731, z: -42.4, rot: 0, scale: 0.85, owner: 'pyl' },
-      { model: 'wardrobe_50s', x: 724.4, z: -42.4, rot: 0, owner: 'pyl' },
+      { model: 'iron_bed', x: 726.05, z: -42.9, rot: Math.PI / 2, scale: 0.85, owner: 'pyl' },   // вдоль стены: у прохода в подсобку (x 731) она его загораживала
+      { model: 'wardrobe_50s', x: 724.4, z: -42.4, rot: 0, owner: 'pyl', boxed: true },
       { model: 'poly:steel_frame_shelves_03', x: 731.4, z: -38.6, rot: -Math.PI / 2 },
       { model: 'poly:cardboard_box_01', x: 724.8, z: -38.4, rot: 0.4 },
       { model: 'poly:wooden_military_crate', x: 729.4, z: -42.5, rot: 0.1 },
@@ -2085,6 +2087,19 @@ export const HOME_PARTITION_BOXES = CHARACTER_HOMES.flatMap(h => h.partitions.ma
   // 'prop': рисует только HomesInteriors.tsx; с 'wall'/'cage'/'crate' их ещё раз рисовал Surface.tsx — белая стена поверх досок и решётки
   kind: 'prop' as BoxKind,
 })));
+
+/** Мебель домов, что стоит на полу: ширина вдоль своей оси X, глубина, высота (размеры как в HomesInteriors.tsx).
+ *  Раньше её только рисовали — холодильник, шкаф, кровать и витрины проходили насквозь (npm run check:world). */
+const HOME_PROP_SIZE: Partial<Record<ProceduralPropKind, [number, number, number]>> = {
+  retro_fridge: [0.78, 0.68, 1.6], cola_machine: [0.92, 0.72, 2.2], iron_bed: [1.06, 2.02, 0.75], wardrobe_50s: [1.18, 0.56, 2],
+  wood_stove: [0.62, 0.62, 1], candles_altar: [1.2, 0.6, 0.7], car_throne: [1, 0.85, 1.4], scrap_showcase: [1.6, 0.55, 1.8],
+  hubcap_trophies: [2, 0.38, 1.5], post_wall: [3.4, 0.22, 2.5],
+};
+export const HOME_PROP_BOXES = CHARACTER_HOMES.flatMap(h => h.props.flatMap(p => {
+  const s = HOME_PROP_SIZE[p.model as ProceduralPropKind]; if (!s || p.boxed) return [];
+  const k = p.scale ?? 1, c = Math.abs(Math.cos(p.rot ?? 0)), n = Math.abs(Math.sin(p.rot ?? 0)), w = s[0] * k, d = s[1] * k;
+  return [{ x: p.x, z: p.z, w: w * c + d * n, d: w * n + d * c, h: (p.y ?? 0) + s[2] * k, kind: 'prop' as BoxKind }];
+}));
 
 /** Находится ли точка (x, z) внутри одного из 11 домов персонажей */
 export function homeAt(x: number, z: number): CharacterHome | null {
