@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
+import { drawFrame } from './postfx';
 import { POST, POST_BEDS, POST_COTS, POST_HUTS, POST_SACKS, POST_STALLS, POST_TENTS, POST_TOWERS, POST_WAGONS, setPost3, type Look } from '@db/shared';
 import { net } from './net';
 import { sfx } from './sfx';
@@ -242,8 +243,8 @@ export function Post3() {
   const { gl, scene } = useThree();
   useEffect(() => { gateShot.take = () => { try {
     const cam = new THREE.PerspectiveCamera(34, 560 / 340, 0.1, 200); cam.position.set(722, 1.7, 341.4); cam.lookAt(743, 4.4, 339.6);
-    const size = gl.getSize(new THREE.Vector2()); gl.render(scene, cam); const c = document.createElement('canvas'); c.width = 840; c.height = 510; const k = size.x / size.y, want = 840 / 510, W = gl.domElement.width, Hh = gl.domElement.height, sw = k > want ? Hh * want : W, sh = k > want ? Hh : W / want;
-    cam.aspect = k; cam.updateProjectionMatrix(); gl.render(scene, cam); const g2 = c.getContext('2d')!; g2.filter = 'blur(1.6px)'; g2.drawImage(gl.domElement, (W - sw) / 2, (Hh - sh) / 2, sw, sh, 0, 0, 840, 510); return c; } catch { return null; } }; return () => { gateShot.take = null; }; }, [gl, scene]);
+    const size = gl.getSize(new THREE.Vector2()); drawFrame(gl, scene, cam); const c = document.createElement('canvas'); c.width = 840; c.height = 510; const k = size.x / size.y, want = 840 / 510, W = gl.domElement.width, Hh = gl.domElement.height, sw = k > want ? Hh * want : W, sh = k > want ? Hh : W / want;
+    cam.aspect = k; cam.updateProjectionMatrix(); drawFrame(gl, scene, cam); const g2 = c.getContext('2d')!; g2.filter = 'blur(1.6px)'; g2.drawImage(gl.domElement, (W - sw) / 2, (Hh - sh) / 2, sw, sh, 0, 0, 840, 510); return c; } catch { return null; } }; return () => { gateShot.take = null; }; }, [gl, scene]);
   const g = useRef<THREE.Group>(null!), inner = useRef<THREE.Group>(null!), fire = useRef<THREE.Mesh>(null!);
   useFrame(({ clock }) => { const d = Math.hypot(net.me.x - 776, net.me.z - 344), t = clock.elapsedTime; g.current.visible = d < 460; inner.current.visible = d < 95; if (inner.current.visible) { const s = 0.9 + 0.16 * Math.sin(t * 7.5) + 0.07 * Math.cos(t * 13); fire.current.scale.set(s, 0.9 + 0.22 * Math.sin(t * 9), s); } });
   // вывеска — накладной лист на лицо парапета (парапет house() выступает на d/2+0.45): на стене ниже её закрывал козырёк двери (кадр стенда 22-44)

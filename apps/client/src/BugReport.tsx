@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { domToPng } from 'modern-screenshot';
 import { useUI } from './store';
+import { drawFrame } from './postfx';
 import { net, serverAddress } from './net';
 import { look, markPanel, release, relock } from './input';
 
@@ -22,7 +23,7 @@ function captureWebGL(): { canvas: HTMLCanvasElement; dataUrl: string } | null {
   try {
     const w = window as any;
     if (w.__gl && w.__scene && w.__cam && w.__gl.domElement?.isConnected) {
-      w.__gl.render(w.__scene, w.__cam);
+      drawFrame(w.__gl, w.__scene, w.__cam);
       const dataUrl = w.__gl.domElement.toDataURL('image/png');
       if (dataUrl && dataUrl !== 'data:,') return { canvas: w.__gl.domElement, dataUrl };
     }
