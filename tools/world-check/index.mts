@@ -14,9 +14,15 @@ const { parts, slices, shared, zoneOf, groundAt } = await dumpScene();
 // игрок точно бывает у точек E и у людей: от них заливаем, куда можно дойти
 const seeds: [number, number][] = [...shared.INTERACT, ...shared.NPCS, ...(shared.NPCS2 ?? [])].map((p: any) => [p.x, p.z]);
 const E = shared.DREAM?.edge, inDream = shared.inDream ?? (() => false);
-const reach = reachMap(shared.WORLD.boxes, seeds, zoneOf, (x, z) => !E || !inDream(x) || (x > E.x0 && x < E.x1 && z > E.z0 && z < E.z1));
-if (process.env.WC_DEBUG) { const [x, z] = process.env.WC_DEBUG.split(',').map(Number); console.log('достижимо', x, z, reach.near(x, z), 'зона', zoneOf(x), 'площадь', reach.area); for (const s of seeds) if (zoneOf(s[0]) === zoneOf(x)) { const r1 = reachMap(shared.WORLD.boxes, [s], zoneOf); if (r1.near(x, z)) { console.log('  от', s); break; } } }
-const found: Finding[] = [...analyze(parts, slices, shared.WORLD.boxes, groundAt, reach.near, zoneOf), ...checkData(shared)];
+// двери и завалы по сюжету (каюты Брода, студия «Волны», ворота форта и поста…) открываем: «замуровано» — про карманы, из которых не выйти никогда
+const closed = shared.WORLD.boxes; {
+  const S: any = shared; S.setDoorOpen?.(true); S.setGateOpen?.(true); S.setV156Doors?.(true, true); S.setV189Doors?.(true); S.setVolna?.(true, true, false); S.setFort?.(true); S.setPost3?.(true);
+  S.setRustDoors?.({ garage17: true, ...Object.fromEntries((S.RUST_ROOMS ?? []).map((r: any) => ['rd_' + r.id, true])) }); S.setV163?.({ v163_grate: true }); S.setV174?.({ v174_nz_open: true, v174_crack: true });
+}
+const open = shared.WORLD.boxes; shared.WORLD.boxes = closed;
+const reach = reachMap(open, seeds, zoneOf, (x, z) => !E || !inDream(x) || (x > E.x0 && x < E.x1 && z > E.z0 && z < E.z1));
+if (process.env.WC_DEBUG) { const [x, z] = process.env.WC_DEBUG.split(',').map(Number); console.log('достижимо', x, z, reach.near(x, z), 'зона', zoneOf(x), 'площадь', reach.area); for (const s of seeds) if (zoneOf(s[0]) === zoneOf(x)) { const r1 = reachMap(open, [s], zoneOf); if (r1.near(x, z)) { console.log('  от', s); break; } } }
+const found: Finding[] = [...analyze(parts, slices, shared.WORLD.boxes, groundAt, reach.near, zoneOf), ...(() => { shared.WORLD.boxes = open; try { return checkData(shared); } finally { shared.WORLD.boxes = closed; } })()];
 
 const placeOf = (x: number, z: number) => {
   const p = shared.placeAt?.(x, z); if (p) return p.name;
