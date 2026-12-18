@@ -739,8 +739,6 @@ export const UNION_LOUDSPEAKER: LoudspeakerRule[] = [
     line: 'Итоги подсчёта фасоли: новым комендантом Поста «Элеватор» избрана банда из Убежища 67. Портрет утверждён на Проспекте Хартии.' },
   { id: 'ls_r01_gumenyuk', flag: 'r01_winner', value: 'gumenyuk', priority: 76,
     line: 'Комендант капитан Гуменюк вводит усиленный режим. Всем временным жителям пройти перерегистрацию на КПП «Ворота».' },
-  { id: 'ls_strela', flag: 'strela_running', value: true, priority: 70,
-    line: 'На севере запущен довоенный монорельс «Стрела»! Инженеры Союза готовят проект ветки до Поста «Элеватор».' },
   { id: 'ls_ark', flag: 'ark_alive', value: true, priority: 68,
     line: 'Вести с полей: в долине восстановлен семенной Ковчег. Переселенцам разрешён обмен зерна с Сухим Ключом.' },
   { id: 'ls_wheel', flag: 'wheel_destroyed', value: true, priority: 65,
@@ -929,7 +927,6 @@ export function calcBondRate(flags: WorldFlags, rumorOffset = 0, counterfeitDrop
   if (flags.izdelie_bomb === 'blown') r -= 0.25;
   if (flags.izdelie_bomb === 'sun') r += 0.1;
   if (flags.wheel_destroyed) r += 0.15;
-  if (flags.strela_running) r += 0.12;
   if (flags.union_treaty === 'signed_all') r += 0.45;
   if (flags.union_treaty === 'assault_union') r += 0.3;
   if (flags.union_bank_robbed) r -= 0.45;
@@ -1217,7 +1214,7 @@ export type R07ClauseId =
   | 'wheel_recognized'
   | 'zhivitsa_joint_vote'
   | 'free_grain_klyuch'
-  | 'strela_transit'
+  | 'caravan_transit'
   | 'open_archives'
   | 'no_draft_valley'
   | 'joint_border_posts';
@@ -1240,7 +1237,7 @@ export const R07_CLAUSES: R07Clause[] = [
   { id: 'wheel_recognized', title: 'Колесо признаётся общиной', desc: 'Клану Короля Покрышек дают квоту на воду взамен на мир на дорогах.', category: 'security' },
   { id: 'zhivitsa_joint_vote', title: 'ЖИВИЦА — только по общему решению', desc: 'Ни одна сторона не запускает установку ЖИВИЦА в одиночку.', category: 'water' },
   { id: 'free_grain_klyuch', title: 'Бесплатное зерно для Сухого Ключа', desc: 'Юг поставляет семенное зерно деревне и признаёт их колодец.', category: 'economy' },
-  { id: 'strela_transit', title: 'Свободный проезд по «Стреле»', desc: 'Беспошлинный транзит хлеба и воды по ветке монорельса.', category: 'economy' },
+  { id: 'caravan_transit', title: 'Свободный проезд караванов', desc: 'Беспошлинный транзит хлеба и воды по трактам долины.', category: 'economy' },
   { id: 'open_archives', title: 'Открытый доступ к Медногорску', desc: 'Архивы Хартии и наукоград открыты учёным всех общин.', category: 'rights' },
   { id: 'no_draft_valley', title: 'Запрет призыва среди местных', desc: 'Союз обязуется не призывать жителей долины в армию.', category: 'rights' },
   { id: 'joint_border_posts', title: 'Смешанная стража на столбах', desc: 'Общие пограничные посты с двумя флагами вместо КПП Союза.', category: 'security' },
@@ -1259,7 +1256,7 @@ export interface R07Delegation {
 export const R07_DELEGATIONS: R07Delegation[] = [
   {
     id: 'union', name: 'Союз Южных Общин', leader: 'Комиссар Лидия Бравина',
-    wants: ['bonds_legal_tender', 'water_tariff_10', 'open_archives', 'strela_transit'],
+    wants: ['bonds_legal_tender', 'water_tariff_10', 'open_archives', 'caravan_transit'],
     redLines: ['wheel_recognized'],
     favorTitle: 'Передать досье по караванам и гарантии хлеба', favorCostCaps: 80,
   },
@@ -1271,7 +1268,7 @@ export const R07_DELEGATIONS: R07Delegation[] = [
   },
   {
     id: 'gora', name: 'Гора Мусора', leader: 'Голова Гайка',
-    wants: ['zhivitsa_joint_vote', 'no_draft_valley', 'strela_transit'],
+    wants: ['zhivitsa_joint_vote', 'no_draft_valley', 'caravan_transit'],
     redLines: ['water_tariff_10'],
     favorTitle: 'Закрепить квоту на крышки в торговом приложении', favorCostCaps: 90,
   },
@@ -1343,7 +1340,6 @@ export function evaluateTreaty(
 
   const izdelieBomb = flags.izdelie_bomb;
   const arkAlive = !!flags.ark_alive;
-  const strelaRunning = !!flags.strela_running;
   const r01Winner = String(flags.r01_winner ?? '');
   const r04Border = String(flags.r04_border ?? '');
   const r05Diary = String(flags.r05_diary ?? '');
@@ -1367,11 +1363,6 @@ export function evaluateTreaty(
   // 2. ark_alive
   if (arkAlive) {
     modifiers.push({ flag: 'ark_alive', valueLabel: 'Ковчег семян жив', effect: 'Долина меньше зависит от южного хлеба: Сухой Ключ и Ржавый Брод +2, Союз уступчивее.', tone: 'good' });
-  }
-
-  // 3. strela_running
-  if (strelaRunning) {
-    modifiers.push({ flag: 'strela_running', valueLabel: 'Монорельс «Стрела» ходит', effect: 'Пункт «Свободный проезд по Стреле» даёт +2 всем делегациям; Гора Мусора смягчает красную линию по пошлине.', tone: 'good' });
   }
 
   // 4. r01_winner
@@ -1428,9 +1419,6 @@ export function evaluateTreaty(
     // Динамические красные линии с учётом флагов
     let redLines = [...d.redLines];
     if (d.id === 'union' && (gangActsAsUnion || r02Outcome === 'bonds_crash')) redLines = [];
-    if (d.id === 'gora' && strelaRunning && sel.has('strela_transit')) {
-      redLines = redLines.filter(c => c !== 'water_tariff_10');
-    }
 
     const hitRedLine = redLines.find(c => sel.has(c)) ?? null;
     const wantsMet = d.wants.filter(c => sel.has(c)).length;
@@ -1438,7 +1426,6 @@ export function evaluateTreaty(
     let score = wantsMet * 2 - 3; // чтобы согласиться (>= 1), нужно минимум 2 желания или 1 желание + бонусы
     if (favors[d.id]) score += 2;
     if (lobbied[d.id]) score += 1;
-    if (strelaRunning && sel.has('strela_transit')) score += 2;
     if (izdelieBomb === 'blown' && d.id !== 'union') score -= 1;
 
     if (d.id === 'union') {

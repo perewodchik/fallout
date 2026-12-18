@@ -118,6 +118,8 @@ async function runSteps(run: string, scen: string, steps: any[]) {
 }
 
 export async function startStand() {
+  // окно стенда должно быть одно: два окна идут разом, мешают друг другу и делят видеокарту. Лишнее (новое) уходит на пустую страницу
+  if (await anotherStand()) { location.replace('about:blank'); return; }
   // ждём вход в игру и конец экрана загрузки
   const t0 = Date.now();
   while (!(w.__net?.room && w.__ready)) { if (Date.now() - t0 > 240000) { await post({ run: 'boot', log: 'не вошёл в игру за 4 минуты', errors: errors(30) }); break; } await sleep(500); }
@@ -131,12 +133,25 @@ export async function startStand() {
   const started = info.started;
   setInterval(async () => { const i = await fetch('/stand/info').then(r => r.json()).catch(() => null); if (i && i.started !== started) location.replace(withFx(true)); }, 10000);
   const list: { name: string; steps: any[] }[] = await fetch('/stand/scenarios').then(r => r.json()).catch(() => []);
-  for (const sc of list) { await post({ run, scen: sc.name, log: `— сценарий ${sc.name}` }); await runSteps(run, sc.name, sc.steps); }
+  for (const sc of list) {
+    // сценарии про саму постобработку (постобработка-цена включает её командой fx) во втором проходе без неё пропускаем: иначе он уже не «без»
+    if (fxOff && sc.name.startsWith('постобработка')) { await post({ run, scen: sc.name, log: `— сценарий ${sc.name} пропущен: проход без постобработки` }); continue; }
+    await post({ run, scen: sc.name, log: `— сценарий ${sc.name}` }); await runSteps(run, sc.name, sc.steps);
+  }
   await post({ run, done: true, fps: fps(), errors: errors(60), postfx: !!w.__postfx });
   // проход с постобработкой закончен — тот же коммит ещё раз без неё (отключить: &fxpair=0 в адресе)
   if (!fxOff && w.__postfx && !/[?&]fxpair=0\b/.test(location.search)) location.replace(withFx(false));
 }
 const FX_OFF = /[?&]fx=off\b/;
+// есть ли уже живое окно стенда в этом Chrome (BroadcastChannel видит все окна одного профиля и адреса)
+async function anotherStand() {
+  if (typeof BroadcastChannel === 'undefined') return false;
+  const bc = new BroadcastChannel('dust-buddies-stand'); let other = false, alive = false;
+  bc.onmessage = (e) => { if (e.data === 'who' && alive) bc.postMessage('me'); else if (e.data === 'me') other = true; };
+  bc.postMessage('who'); await sleep(1500);
+  if (other) { bc.close(); return true; }
+  alive = true; return false;   // канал остаётся открытым: отвечаем следующим окнам
+}
 // адрес страницы с постобработкой (on) или без неё; новая версия сервера всегда начинает с прохода «с постобработкой»
 function withFx(on: boolean) {
   const q = new URLSearchParams(location.search); q.delete('fx'); if (!on) q.set('fx', 'off');

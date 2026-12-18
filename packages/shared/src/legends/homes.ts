@@ -161,21 +161,6 @@ export const EVSEY_MAP_PINS: EvseyMapPin[] = [
     },
   },
   {
-    id: 'pin_strela',
-    modernName: 'Эстакада «Стрела»',
-    prewarName: 'Кольцевой монорельс Медногорска',
-    x: 816,
-    z: -12,
-    mx: 0.69,
-    mz: 0.17,
-    flag: 'strela_running',
-    defaultColor: '#848c84',
-    defaultSummary: 'Оборванная ветка монорельса с мозаиками и стихами Жгута.',
-    states: {
-      true: { color: '#4fc3f7', label: 'ХОДИТ ПОЕЗД', summary: 'Вагон «Стрелы» снова идёт по опорам! Долина связана рельсами.' },
-    },
-  },
-  {
     id: 'pin_klyuch',
     modernName: 'Сухой Ключ и «Ковчег»',
     prewarName: 'Семенной фонд № 4',
@@ -384,16 +369,6 @@ export const EVSEY_DISCOVERIES: EvseyDiscovery[] = [
     note: 'Евсей подписывает карту двумя чернилами: «Медногорск-7 / Наша долина».',
   },
   {
-    id: 'disc_strela',
-    title: 'Мозаики станций «Стрелы»',
-    kind: 'mosaic',
-    rewardCaps: 75,
-    rewardXp: 40,
-    reqFlag: 'strela_running',
-    how: 'Запустите монорельс «Стрела» к югу от Горы Мусора.',
-    note: 'Линия монорельса снова прочерчена синим карандашом поверх пыли.',
-  },
-  {
     id: 'disc_ark',
     title: 'Координаты «Ковчега» Бабки Зои',
     kind: 'place',
@@ -511,8 +486,6 @@ export const EXTRA_NPC_REACTIONS: NpcReaction[] = [
   // ——— Староста Агафья (Сухой Ключ) ———
   { npc: 'agafya', flag: 'izdelie_bomb', value: 'expired', priority: 10,
     line: 'Пепел с востока до нашего колодца долетел. Говорила же — не ждут такие железки.' },
-  { npc: 'agafya', flag: 'strela_running', value: true, priority: 7,
-    line: 'Внук прибегал, кричит — по эстакаде вагон сам едет! Как до войны, ей-богу.' },
   { npc: 'agafya', flag: 'altyn_persona', value: 'curious', priority: 6,
     line: 'Говорят, железный учитель в Изделии снова детей учит. Может, и Сеньку туда послать на осень?' },
   { npc: 'agafya', flag: 'altyn_persona', value: 'rebel', priority: 6,
@@ -565,8 +538,6 @@ export const EXTRA_NPC_REACTIONS: NpcReaction[] = [
   // ——— Мать Атома (Святая Воронка) ———
   { npc: 'atom', flag: 'izdelie_bomb', value: 'expired', priority: 10,
     line: 'Сама проснулась! Без рук людских, волей Света! Сестра моя Мирра — простила ли ты теперь тишину?' },
-  { npc: 'atom', flag: 'strela_running', value: true, priority: 7,
-    line: 'Железная змея снова бежит над пылью. Пусть везёт паломников к Воронке!' },
   { npc: 'atom', flag: 'ark_alive', value: true, priority: 7,
     line: 'Зелень из старого подвала — тоже чудо, только тихое. Но Свет всё равно сильнее.' },
   { npc: 'atom', flag: 'altyn_persona', value: 'curious', priority: 6,
@@ -579,8 +550,6 @@ export const EXTRA_NPC_REACTIONS: NpcReaction[] = [
     line: 'Погас ложный маяк Выставки. Остался только истинный свет Воронки.' },
 
   // ——— DJ Кривой Лёня (радиовышка «Волна») ———
-  { npc: 'dj', flag: 'strela_running', value: true, priority: 9,
-    line: 'Внимание, долина! На частоте 91,7 слышен перестук колёс — монорельс «Стрела» снова на линии! Не забудьте прокомпостировать билеты, которых нет!' },
   { npc: 'dj', flag: 'ark_alive', value: true, priority: 8,
     line: 'Свежая сводка с грядок: Бабка Зоя открыла «Ковчег», и в Сухом Ключе впервые за двести лет пахнет укропом!' },
   { npc: 'dj', flag: 'altyn_persona', value: 'curious', priority: 7,
@@ -601,8 +570,6 @@ export const EXTRA_NPC_REACTIONS: NpcReaction[] = [
     line: 'А теперь рубрика поэзии с шоссе! Стихи безымянного рейдера: «Покрышка горит — значит, кто-то жил…» Сильно, брат!' },
 
   // ——— Шериф Колт (Ржавый Брод) ———
-  { npc: 'sheriff', flag: 'strela_running', value: true, priority: 7,
-    line: 'Монорельс пошёл? Значит, придётся выставить пост у северной опоры — мало ли кто на нём прикатит.' },
   { npc: 'sheriff', flag: 'ark_alive', value: true, priority: 6,
     line: 'Если в Сухом Ключе пойдёт зерно — грабежей на шоссе станет меньше. Сытый человек реже берётся за обрез.' },
   { npc: 'sheriff', flag: 'altyn_persona', value: 'strict', priority: 6,
@@ -617,8 +584,6 @@ export const EXTRA_NPC_REACTIONS: NpcReaction[] = [
   // ——— Мэр Ковыль (Ржавый Брод) ———
   { npc: 'mayor', flag: 'izdelie_bomb', value: 'dead', priority: 7,
     line: 'Бомбу в Изделии обезвредили? Отлично — страховка караванов сразу падает вдвое!' },
-  { npc: 'mayor', flag: 'strela_running', value: true, priority: 9,
-    line: '«Стрела» на ходу! Если договоримся о станции у моста, Ржавый Брод станет столицей долины!' },
   { npc: 'mayor', flag: 'ark_alive', value: true, priority: 8,
     line: 'Семена из «Ковчега» — это и еда, и товар! Уже пишу Агафье предложение.' },
   { npc: 'mayor', flag: 'altyn_persona', value: 'curious', priority: 6,
@@ -637,8 +602,6 @@ export const EXTRA_NPC_REACTIONS: NpcReaction[] = [
   // ——— Бармен Сёма (салун «Ржавый Якорь», Ржавый Брод) ———
   { npc: 'barman', flag: 'izdelie_bomb', value: 'dead', priority: 6,
     line: 'Народ в салуне спорил три года, рванёт Изделие или нет. Пол-зала проиграли крышки — пьют с горя!' },
-  { npc: 'barman', flag: 'strela_running', value: true, priority: 8,
-    line: 'Говорят, по «Стреле» уже до Горы Мусора за полчаса долетают. Так скоро и ко мне в салун из-за реки на ужин ездить будут.' },
   { npc: 'barman', flag: 'ark_alive', value: true, priority: 7,
     line: 'Агафья обещала свежего хмеля, когда рассада из «Ковчега» приживётся. Сварю такое, что «Полдень» обзавидуется!' },
   { npc: 'barman', flag: 'altyn_persona', value: 'rebel', priority: 6,
@@ -655,8 +618,6 @@ export const EXTRA_NPC_REACTIONS: NpcReaction[] = [
     line: 'Я поставил золотую булавку прямо на Изделие! Впервые в жизни рисую на карте не руину, а живой фонарь.' },
   { npc: 'evsey', flag: 'izdelie_bomb', value: 'blown', priority: 10,
     line: 'Пришлось закрасить Изделие чёрным кружком… Самая тяжёлая пометка на моей карте.' },
-  { npc: 'evsey', flag: 'strela_running', value: true, priority: 8,
-    line: 'Синяя линия «Стрелы» снова жива! Карта долины наконец-то похожа на сеть, а не на кладбище.' },
   { npc: 'evsey', flag: 'ark_alive', value: true, priority: 8,
     line: 'Зелёная точка под Сухим Ключом — «Ковчег» ожил. Орден такого в своих чертежах не рисовал.' },
   { npc: 'evsey', flag: 'union_treaty', value: 'ally', priority: 8,
@@ -668,8 +629,6 @@ export const EXTRA_NPC_REACTIONS: NpcReaction[] = [
     line: 'С шоссе видно, как Изделие светится. Написал про это стих… «Отец стоит в жёлтом свете, а я всё ещё в пыли».' },
   { npc: 'zhgut', flag: 'izdelie_bomb', value: 'blown', priority: 10,
     line: 'Я видел вспышку со стороны Изделия… Не успел я к нему прийти. Не успел.' },
-  { npc: 'zhgut', flag: 'strela_running', value: true, priority: 8,
-    line: 'Вагон проехал мимо моей мозаики на станции! Теперь мои строчки читает вся долина.' },
   { npc: 'zhgut', flag: 'zhgut_star_back', value: true, priority: 10,
     line: 'Отец взял звезду? И ничего не сказал?.. Ладно. Может, дойду до Изделия. Не сегодня.' },
   { npc: 'laptev', flag: 'zhgut_star_back', value: true, priority: 9,
@@ -679,8 +638,6 @@ export const EXTRA_NPC_REACTIONS: NpcReaction[] = [
 
   { npc: 'nyura', flag: 'izdelie_bomb', value: 'sun', priority: 9,
     line: 'Свет провели прямо в почту! Теперь и вечером марки клеить можно, не слепнуть над керосинкой.' },
-  { npc: 'nyura', flag: 'strela_running', value: true, priority: 9,
-    line: 'Почтовый мешок на «Стрелу» — и за час письмо на Горе Мусора! Вот это почта, вот это дело!' },
   { npc: 'nyura', flag: 'ark_alive', value: true, priority: 7,
     line: 'Из Сухого Ключа пришло письмо с вложенным сухим цветком. Впервые за мой век.' },
   { npc: 'nyura', flag: 'union_treaty', value: 'ally', priority: 8,
