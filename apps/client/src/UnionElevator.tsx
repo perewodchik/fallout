@@ -400,7 +400,7 @@ export function UnionElevator3D() {
   const [rateText, setRateText] = useState('1 ОБЛ. = 1.00 КР.');
   const ver = useRef(-1);
 
-  const concrete = useMemo(() => pbr('cracked_concrete_wall', 2.6, { color: '#b3a998' }), []);   // без proj: у башен свои UV в метрах (meterCyl), без шва на 45°
+  const concrete = useMemo(() => pbr('cracked_concrete_wall', 2.6, { color: '#b3a998', soft: 0.45 }), []);   // без proj: у башен свои UV в метрах (meterCyl), без шва на 45°
   const rust = useMemo(() => pbr('rusty_metal_02', 2, { proj: true, metal: 0.55 }), []);
   const iron = useMemo(() => pbr('rusty_corrugated_iron', 2.5, { proj: true, color: '#6b655a', metal: 0.45 }), []);
   const metal = useMemo(() => std({ color: '#3b3e3d', metalness: 0.72, roughness: 0.52 }), []);
