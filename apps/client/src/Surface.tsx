@@ -373,7 +373,9 @@ const POWER_EXTRA = { bracelet: false, weapon: 'rifle', power: 'molot' as const 
 export const SIT_UP = 0.1; const sitAt = new THREE.Vector3();
 export function SNpc({ n }: { n: Npc }) {
   const look = useMemo(() => npcLook(n), [n]);
-  const ch = useCharacter(look, 'idle', n.id.startsWith('guard') || n.id === 'sheriff' || n.id === 'laptev' || n.id === 'h_guard' ? GUARD_EXTRA : n.power ? POWER_EXTRA : NPC_EXTRA);
+  // на поверхности — рабочая одежда пустоши; комбинезон остаётся в убежищах и у тех, кто ходит в броне
+  const extra = useMemo(() => { const e = n.id.startsWith('guard') || n.id === 'sheriff' || n.id === 'laptev' || n.id === 'h_guard' ? GUARD_EXTRA : n.power ? POWER_EXTRA : NPC_EXTRA; return levelAt(n.x) === 4 && !n.power ? { ...e, outfit: 'work' as const } : e; }, [n]);
+  const ch = useCharacter(look, 'idle', extra);
   const [show, setShow] = useState(false), near = useRef(false);
   const gRef = useRef<THREE.Group>(null!);
   const cur = useRef({ x: n.x, z: n.z, yaw: n.yaw, w: 0, ox: 0, oz: 0, mood: '' }), arms = useMemo(() => ch ? makeHands(ch) : null, [ch]);

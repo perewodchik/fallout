@@ -105,7 +105,7 @@ float n3(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.-2.*f);
 `;
 const HEADER = /* glsl */`
 uniform vec3 uSuit; uniform vec3 uTrim; uniform vec3 uSkin; uniform vec3 uBoot; uniform vec3 uGlove;
-uniform vec2 uNorm; uniform float uGhoul; uniform float uAndroid; uniform float uDirt; uniform float uDebug; uniform float uRad;
+uniform vec2 uNorm; uniform float uGhoul; uniform float uAndroid; uniform float uDirt; uniform float uDebug; uniform float uRad; uniform float uOutfit;
 uniform sampler2D uNumTex; uniform sampler2D uEmblem;
 varying vec3 vBind; varying vec3 vRaw; uniform vec4 uFace; uniform vec4 uFaceAt; uniform float uMark;
 ${NOISE}float bell2(float v, float s) { return exp(-v * v / (s * s)); }
@@ -136,7 +136,7 @@ const MASKS = /* glsl */`
   float num = (P.z < -0.02 && nuv.x > 0. && nuv.x < 1. && nuv.y > 0. && nuv.y < 1.) ? texture2D(uNumTex, nuv).a : 0.0;
   vec2 euv = vec2((P.x - 0.095) / 0.06 + 0.5, (P.y - 1.37) / 0.06 + 0.5);
   float emb = (P.z > 0.02 && euv.x > 0. && euv.x < 1. && euv.y > 0. && euv.y < 1.) ? texture2D(uEmblem, euv).a : 0.0;
-  float trim = max(max(collar, cuff), max(zip, max(num, emb))) * suit;
+  float trim = max(max(collar, cuff), max(zip, max(num, emb))) * suit * (1.0 - uOutfit);   // рабочая одежда: без номера, эмблемы и цветного канта
   float n = n3(P * 38.0), nBig = n3(P * 6.0);
 `;
 
@@ -148,6 +148,19 @@ const COLOR = /* glsl */`
   { vec3 col = skinCol; ${MARK} skinCol = col; }
   vec3 suitCol = uSuit * shade * (0.94 + 0.08 * n);
   suitCol = mix(suitCol, suitCol * vec3(0.78, 0.70, 0.58), uDirt * smoothstep(0.45, 0.8, nBig + (0.5 - P.y) * 0.4));
+  if (uOutfit > 0.5) {
+    // рабочая одежда пустоши вместо комбинезона: куртка цвета uSuit, тёмные штаны из холстины, светлая рубаха в вырезе,
+    // нагрудные карманы и подол куртки строчкой. Раньше все жители носили облегающий комбинезон убежища (кадры стенда)
+    float legs = 1.0 - smoothstep(0.995, 1.005, P.y), front = step(0.0, P.z) * (1.0 - isArm);
+    vec3 pants = mix(uSuit * 0.45, vec3(0.17, 0.15, 0.12), 0.55) * shade * (0.9 + 0.15 * n);
+    float vw = 0.016 + 0.07 * smoothstep(1.32, 1.52, P.y);
+    float open = front * band(P.y, 1.07, neckY, 0.004) * (1.0 - smoothstep(vw, vw + 0.004, ax));
+    vec3 shirt = mix(vec3(0.78, 0.74, 0.64), uTrim, 0.15) * shade * (0.92 + 0.1 * n);
+    float pocket = front * band(ax, 0.05, 0.12, 0.002) * band(P.y, 1.28, 1.37, 0.002);
+    float stitch = max(pocket * (1.0 - band(ax, 0.056, 0.114, 0.002) * band(P.y, 1.286, 1.364, 0.002)), band(P.y, 1.05, 1.065, 0.002) * (1.0 - isArm));
+    suitCol = mix(suitCol, pants, legs);
+    suitCol = mix(suitCol, shirt, open) * (1.0 - 0.3 * stitch * (1.0 - open));
+  }
   vec3 col = mix(skinCol, suitCol, suit);
   col = mix(col, uTrim * shade, trim);
   col = mix(col, vec3(0.06, 0.035, 0.02) * (0.8 + 0.3 * n), belt * suit);
@@ -182,14 +195,14 @@ ${MOUTH}  float gRag = 0.0;   // лохмотья гуля: ими же гаси
 `;
 
 export interface CharOpts extends Look {
-  /** Только руки перед камерой: хват ставит fpArms.ts */ fpOnly?: boolean; /** в силовой броне */ power?: SuitKind; ghoul?: boolean; android?: boolean; bracelet?: boolean; anim?: string; weapon?: boolean | string; mask?: boolean }
+  /** Только руки перед камерой: хват ставит fpArms.ts */ fpOnly?: boolean; /** в силовой броне */ power?: SuitKind; ghoul?: boolean; android?: boolean; /** work — рабочая одежда пустоши вместо комбинезона убежища */ outfit?: 'work'; bracelet?: boolean; anim?: string; weapon?: boolean | string; mask?: boolean }
 
 function makeBodyMaterial(src: THREE.MeshStandardMaterial, o: CharOpts, face: FaceUniforms) {
   const mat = src.clone();
   const u = {
     uSuit: { value: new THREE.Color(o.suit) }, uTrim: { value: new THREE.Color(o.trim) }, uSkin: { value: skinTint(o.skin) },
     uBoot: { value: new THREE.Color('#2a1d14') }, uGlove: { value: new THREE.Color('#2b2a2a') },
-    uNorm: { value: NORM[o.sex] }, uGhoul: { value: o.ghoul ? 1 : 0 }, uAndroid: { value: o.android ? 1 : 0 }, uDirt: { value: o.dirt ?? 0.35 }, uDebug: { value: 0 }, uRad: { value: 0 },
+    uNorm: { value: NORM[o.sex] }, uGhoul: { value: o.ghoul ? 1 : 0 }, uAndroid: { value: o.android ? 1 : 0 }, uDirt: { value: o.dirt ?? 0.35 }, uDebug: { value: 0 }, uRad: { value: 0 }, uOutfit: { value: o.outfit === 'work' && !o.ghoul && !o.android ? 1 : 0 },
     uNumTex: { value: numberTexture(o.num) }, uEmblem: { value: emblemTex }, ...face,
   };
   mat.userData.u = u;
