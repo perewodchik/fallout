@@ -2,8 +2,9 @@
 // Запуск: npm run check:world (вызывается из tools/world-check/index.mts).
 import './env.mjs';
 import { createServer } from 'vite';
+import { existsSync, readFileSync } from 'node:fs';
 
-export interface Part { kind: 'mesh'; /** какой компонент нарисовал: файл:строка */ src: string; /** в каких зонах видна (бит на зону, см. zoneOf) */ zones: number; min: [number, number, number]; max: [number, number, number]; color: string; geo: string; path: string; /** висит намеренно (userData.hangs) */ hangs?: boolean; /** текстура pbr() на сетке с UV 0..1: во сколько раз узор крупнее задуманного (см. projectMeters) */ stretch?: number; /** кусок слитой сетки Build: только подпись для «насквозь», сама деталь — of */ of?: number }
+export interface Part { kind: 'mesh'; /** какой компонент нарисовал: файл:строка */ src: string; /** в каких зонах видна (бит на зону, см. zoneOf) */ zones: number; min: [number, number, number]; max: [number, number, number]; color: string; geo: string; path: string; /** висит намеренно (userData.hangs) */ hangs?: boolean; /** текстура pbr() на сетке с UV 0..1: во сколько раз узор крупнее задуманного (см. projectMeters) */ stretch?: number; /** кусок слитой сетки Build: только подпись для «насквозь», сама деталь — of */ of?: number; /** материал со сдвигом глубины (polygonOffset): рисуется поверх соседней грани и не мерцает */ offset?: boolean }
 /** Срез стены на высоте пояса: отрезок [x0, z0, x1, z1], номер детали и высота среза. */
 export type Slice = [number, number, number, number, number, number];
 export interface SceneDump { parts: Part[]; slices: Slice[]; shared: any; zoneOf: (x: number) => number; /** земля с обрывами и склонами за краем сетки */ groundAt: (x: number, z: number) => number }
@@ -12,11 +13,19 @@ const here = (p: string) => new URL(p, import.meta.url).pathname;
 
 /** Собирает сцену &lt;Level/> и возвращает рамки (AABB) всех видимых сеток в мировых координатах. */
 export async function dumpScene(): Promise<SceneDump> {
+  // модели (.glb) и текстуры отдаём с диска, как vite в браузере: иначе мебель, остовы и дома из моделей в проверку не попадают
+  if (process.env.WC_MODELS !== '0') {
+    const PUB = here('../../apps/client/public');
+    globalThis.fetch = (async (input: any) => {
+      const u = new URL(typeof input === 'string' ? input : input.url, 'http://localhost'), f = PUB + decodeURIComponent(u.pathname);
+      return existsSync(f) ? new Response(readFileSync(f)) : new Response(null, { status: 404 });
+    }) as typeof fetch;
+  }
   const vite = await createServer({
     root: here('../../apps/client/'), configFile: false, logLevel: 'silent',
     server: { middlewareMode: true, hmr: false, watch: null }, appType: 'custom',
     ssr: { noExternal: ['@db/shared', /^@react-three\//], resolve: { conditions: ['module', 'import'] } },
-    resolve: { alias: { 'detect-gpu': here('./stub-detect-gpu.mjs'), 'react/jsx-dev-runtime': here('./jsx-src.mjs') } },
+    resolve: { alias: [{ find: 'detect-gpu', replacement: here('./stub-detect-gpu.mjs') }, { find: 'react/jsx-dev-runtime', replacement: here('./jsx-src.mjs') }, { find: /^@react-three\/drei$/, replacement: here('./drei-shim.mjs') }] },
     esbuild: { jsx: 'automatic', jsxDev: true }, plugins: [],
   });
   const quiet = console.error, quietW = console.warn, quietL = console.log;
@@ -39,7 +48,11 @@ export async function dumpScene(): Promise<SceneDump> {
     const rp = await R.default.create(React.createElement(Plateau));
     await R.default.act(async () => { await rp.advanceFrames(1, 0.016); });
     await R.default.act(async () => { await rp.advanceFrames(1, 0.016); });
+    // дать догрузиться моделям (GLTF приходят асинхронно); кадры не крутим, чтобы двери и подвижное стояли как в разметке
+    if (process.env.WC_MODELS !== '0') for (let i = 0; i < 60; i++) await R.default.act(async () => { await new Promise(res => setTimeout(res, 250)); });
     const roots = [root, rp.scene.instance];
+    // модели расставлены лесенкой детализации (LodInstances), а ступени выбирает кадр по месту игрока: ставим все копии на ближнюю ступень
+    for (const top of roots) top.traverse((o: any) => { for (const l of o.userData?.lods ?? []) for (const im of l.meshes[0] ?? []) { l.m.forEach((mx: any, i: number) => im.setMatrixAt(i, mx)); im.count = l.m.length; im.visible = true; } });
     for (const x of roots) x.updateMatrixWorld(true);
     const parts: Part[] = [], objs: any[] = [];
     const box = new THREE.Box3(), m = new THREE.Matrix4(), I = new THREE.Matrix4();
@@ -86,7 +99,7 @@ export async function dumpScene(): Promise<SceneDump> {
       const add = (mw: any, cut = true) => {
         box.copy(g.boundingBox).applyMatrix4(mw);
         if (!isFinite(box.min.x)) return;
-        objs.push(o); parts.push({ kind: 'mesh', zones: 0, src: srcOf(o), min: [box.min.x, box.min.y, box.min.z], max: [box.max.x, box.max.y, box.max.z], color, geo: g.type, path: pathOf(o), ...(hangs(o) ? { hangs: true } : {}), ...(raw ? { stretch: span(box) } : {}) });
+        objs.push(o); parts.push({ kind: 'mesh', zones: 0, src: srcOf(o), min: [box.min.x, box.min.y, box.min.z], max: [box.max.x, box.max.y, box.max.z], color, geo: g.type, path: pathOf(o), ...(hangs(o) ? { hangs: true } : {}), ...(raw ? { stretch: span(box) } : {}), ...(mat.polygonOffset ? { offset: true } : {}) });
         if (cut && box.max.y - box.min.y > 0.8 && !passable(o) && !/(^|\/)land$/.test(pathOf(o))) slice(g, mw, parts.length - 1); // земля — не стена
       };
       if (o.isInstancedMesh) { for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); if (m.equals(I)) continue; add(m.premultiply(o.matrixWorld)); } }   // единичная матрица — копию ещё не расставили (ставят в useFrame), в игре её нет

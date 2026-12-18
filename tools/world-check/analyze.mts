@@ -42,21 +42,25 @@ export function analyze(parts: Part[], slices: Slice[], boxes: Box[], terrainAt:
   const bLow = (b: Box) => b.y ?? -1e9;
 
   // 1. Висящее: связные группы деталей, ни одна из которых не касается земли.
-  const parent = P.map((_, i) => i);
+  // Куски слитых сеток Build (of) годятся в опору (лампа на колонне реактора), но сами по себе висящими не считаются — как и раньше слитая сетка
+  const Q = P.concat(parts.filter(p => p.of !== undefined && !huge(p))), piece = (p: Part) => p.of !== undefined;
+  const nearQ = grid(Q, p => [p.min[0], p.min[2], p.max[0], p.max[2]]);
+  const parent = Q.map((_, i) => i);
   const find = (i: number): number => { while (parent[i] !== i) i = parent[i] = parent[parent[i]]; return i; };
   const E = 0.06;
-  P.forEach((a, i) => {
-    for (const j of nearP(a.min[0] - E, a.min[2] - E, a.max[0] + E, a.max[2] + E)) {
-      if (j <= i) continue; const b = P[j];
+  Q.forEach((a, i) => {
+    for (const j of nearQ(a.min[0] - E, a.min[2] - E, a.max[0] + E, a.max[2] + E)) {
+      if (j <= i) continue; const b = Q[j];
       if (a.min[0] - E < b.max[0] && b.min[0] - E < a.max[0] && a.min[1] - E < b.max[1] && b.min[1] - E < a.max[1] && a.min[2] - E < b.max[2] && b.min[2] - E < a.max[2]) parent[find(i)] = find(j);
     }
   });
   const groups = new Map<number, number[]>();
-  P.forEach((_, i) => { const r = find(i); (groups.get(r) ?? groups.set(r, []).get(r)!).push(i); });
+  Q.forEach((_, i) => { const r = find(i); (groups.get(r) ?? groups.set(r, []).get(r)!).push(i); });
   for (const ids of groups.values()) {
+    if (ids.every(i => piece(Q[i]))) continue;
     let grounded = false, lo = Infinity, mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
     for (const i of ids) {
-      const p = P[i];
+      const p = Q[i];
       if (p.hangs) { grounded = true; break; }
       const gap = p.min[1] - ground(p.min[0], p.min[2], p.max[0], p.max[2]);
       if (gap < 0.12) { grounded = true; break; }
@@ -66,7 +70,7 @@ export function analyze(parts: Part[], slices: Slice[], boxes: Box[], terrainAt:
       for (let k = 0; k < 3; k++) { mn[k] = Math.min(mn[k], p.min[k]); mx[k] = Math.max(mx[k], p.max[k]); }
     }
     if (grounded || lo > 40) continue; // выше 40 м — небо, птицы, облака
-    const big = ids.map(i => P[i]).sort((a, b) => dims(b).reduce((s, v) => s * v, 1) - dims(a).reduce((s, v) => s * v, 1))[0];
+    const big = ids.map(i => Q[i]).filter(p => !piece(p)).sort((a, b) => dims(b).reduce((s, v) => s * v, 1) - dims(a).reduce((s, v) => s * v, 1))[0];
     const vol = (mx[0] - mn[0]) * (mx[1] - mn[1]) * (mx[2] - mn[2]);
     if (vol < 0.02) continue; // пылинки и мелкие эффекты
     out.push({ check: 'висит', x: (mn[0] + mx[0]) / 2, z: (mn[2] + mx[2]) / 2, y: mn[1], size: `${f1(mx[0] - mn[0])}×${f1(mx[1] - mn[1])}×${f1(mx[2] - mn[2])}`, what: `${ids.length} дет., зазор до земли ${lo.toFixed(2)} м; крупнейшая: ${label(big)}`, score: vol * Math.min(lo, 3) });
@@ -131,7 +135,7 @@ export function analyze(parts: Part[], slices: Slice[], boxes: Box[], terrainAt:
   }
 
   // 4. Мерцание: две разные по цвету детали с гранью в одной плоскости и общим куском площади.
-  const flat = P.filter(p => p.geo === 'Box' || p.geo === 'BoxGeometry' || p.geo === 'PlaneGeometry' || p.geo.startsWith('Kit:'));
+  const flat = P.filter(p => !p.offset).filter(p => p.geo === 'Box' || p.geo === 'BoxGeometry' || p.geo === 'PlaneGeometry' || p.geo.startsWith('Kit:'));
   const nearF = grid(flat, p => [p.min[0], p.min[2], p.max[0], p.max[2]]);
   const seen = new Set<string>();
   flat.forEach((a, i) => {
