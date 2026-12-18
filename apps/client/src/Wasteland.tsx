@@ -95,13 +95,13 @@ float crack(vec2 p){ p += vec2(gn(p * 1.9), gn(p * 1.9 + 31.)) * .55; vec2 i = f
         // брусчатка: край неровный, камни местами выбиты до песка, в швах и поверх — нанесённый песок
         float cd = 1e4; for (int i = 0; i < ${COBBLE.length}; i++) { vec4 S = uStreet[i]; vec2 ab = S.zw - S.xy; float t = clamp(dot(P - S.xy, ab) / max(dot(ab, ab), 1e-4), 0., 1.); cd = min(cd, length(P - S.xy - ab * t) - uStreetW[i] * .5); }
         if (cd < 1.5) { float cm = smoothstep(.9, -.6, cd + (n3 - .5) * 1.4 + (nf - .5) * .5) * smoothstep(.2, .42, gn(P * .7 + 23.) + (n3 - .5) * .3);
-          vec3 cobC = TG(uCob, 1.9).rgb * vec3(1.04, 1., .94) * (.8 + .35 * gn(P * .08 + 3.));
-          cobC = mix(cobC, sandC * .85, smoothstep(.55, .8, gn(P * .21 + 29.) + (n2 - .5) * .3) * .7);
+          vec3 cobC = TG(uCob, 1.9).rgb * vec3(.64, .58, .49) * (.8 + .35 * gn(P * .08 + 3.));   // камень серый, но в пыли: светлая брусчатка горела, как свежий тротуар
+          cobC = mix(mix(cobC, sandC * .8, .22), sandC * .82, smoothstep(.42, .75, gn(P * .21 + 29.) + (n2 - .5) * .3) * .75);
           col = mix(col, cobC, cm); gCob = cm; }
         // асфальт: выветрен, в трещинах и заплатах, по краю — щебень, местами занесён песком
         float e = R.r + (n3 - .5) * .36 + (nf - .5) * .34 + (gn(P * 17.) - .5) * .2, as = smoothstep(.47, .53, e);
         float relay = max(smoothstep(.46, .54, gn(P * .013 + 40.)), smoothstep(.62, .66, gn(P * .16 + 20.)));   // перекладка кусками и заплаты — другим асфальтом
-        vec3 tt = texture2D(uTar, P / 5.).rgb; if (relay > .001 && e > .4) tt = mix(tt, TG(uAsph, 4.).rgb * 1.25, relay); float lum = dot(tt, vec3(.33)); vec3 tar = mix(vec3(lum), tt, .25) * vec3(1.08, 1., .9) * (.7 + .5 * gn(P * .23)) + .03;
+        vec3 tt = texture2D(uTar, P / 5.).rgb; if (relay > .001 && e > .4) tt = mix(tt, TG(uAsph, 4.).rgb * vec3(1.1, 1.05, .95), relay); float lum = dot(tt, vec3(.33)); vec3 tar = mix(vec3(lum), tt, .25) * vec3(1.08, 1., .9) * (.7 + .5 * gn(P * .23)) + .03;
         tar *= mix(1., .55, smoothstep(.62, .66, gn(P * .16 + 20.)) * .8);                       // заплаты
         if (as > .01) { float net = smoothstep(.4, .62, gn(P * .2 + 2.)), big = crack(P * .42), small = crack(P * 1.9 + 3.), wd = .5 + n2;
           float bigM = smoothstep(.42, .72, gn(P * .06 + 5.)), brk = smoothstep(.25, .55, gn(P * .8 + 7.));   // крупные швы — пятнами и с разрывами, иначе дорога ложится ровной «черепахой»
