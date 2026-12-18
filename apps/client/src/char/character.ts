@@ -153,13 +153,18 @@ const COLOR = /* glsl */`
     // нагрудные карманы и подол куртки строчкой. Раньше все жители носили облегающий комбинезон убежища (кадры стенда)
     float legs = 1.0 - smoothstep(0.995, 1.005, P.y), front = step(0.0, P.z) * (1.0 - isArm);
     vec3 pants = mix(uSuit * 0.45, vec3(0.17, 0.15, 0.12), 0.55) * shade * (0.9 + 0.15 * n);
-    float vw = 0.016 + 0.07 * smoothstep(1.32, 1.52, P.y);
-    float open = front * band(P.y, 1.07, neckY, 0.004) * (1.0 - smoothstep(vw, vw + 0.004, ax));
-    vec3 shirt = mix(vec3(0.78, 0.74, 0.64), uTrim, 0.15) * shade * (0.92 + 0.1 * n);
-    float pocket = front * band(ax, 0.05, 0.12, 0.002) * band(P.y, 1.28, 1.37, 0.002);
-    float stitch = max(pocket * (1.0 - band(ax, 0.056, 0.114, 0.002) * band(P.y, 1.286, 1.364, 0.002)), band(P.y, 1.05, 1.065, 0.002) * (1.0 - isArm));
+    // вырез — клином от груди к вороту, ниже куртка застёгнута: планка и три пуговицы. Рубаха — выцветшая, не белая
+    float vw = 0.006 + 0.08 * smoothstep(1.30, 1.52, P.y);
+    float open = front * band(P.y, 1.30, neckY, 0.004) * (1.0 - smoothstep(vw, vw + 0.004, ax));
+    vec3 shirt = mix(vec3(0.6, 0.56, 0.46), uTrim, 0.12) * shade * (0.92 + 0.1 * n);
+    float pocket = front * band(ax, 0.06, 0.13, 0.002) * band(P.y, 1.24, 1.36, 0.002);
+    float flap = front * band(ax, 0.055, 0.135, 0.002) * band(P.y, 1.33, 1.37, 0.002);
+    float placket = front * (1.0 - smoothstep(0.004, 0.007, ax)) * band(P.y, 1.07, 1.31, 0.002);
+    float btn = front * (1.0 - smoothstep(0.009, 0.013, length(vec2(ax, mod(P.y - 1.0625, 0.075) - 0.0375)))) * band(P.y, 1.08, 1.29, 0.002);
+    float stitch = max(max(pocket * (1.0 - band(ax, 0.066, 0.124, 0.002) * band(P.y, 1.246, 1.354, 0.002)), band(P.y, 1.05, 1.065, 0.002) * (1.0 - isArm)), placket);
     suitCol = mix(suitCol, pants, legs);
-    suitCol = mix(suitCol, shirt, open) * (1.0 - 0.3 * stitch * (1.0 - open));
+    suitCol = mix(suitCol, shirt, open) * (1.0 - 0.32 * stitch * (1.0 - open)) * (1.0 - 0.22 * flap * (1.0 - open));
+    suitCol = mix(suitCol, vec3(0.1, 0.09, 0.08) * shade, 0.85 * btn);
   }
   vec3 col = mix(skinCol, suitCol, suit);
   col = mix(col, uTrim * shade, trim);
