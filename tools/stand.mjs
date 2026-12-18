@@ -74,7 +74,7 @@ const runsDir = join(reports, 'runs'); mkdirSync(runsDir, { recursive: true });
 // перезапуск загрузчиком: окно стенда в Chrome уже открыто и само перезагрузится, когда сервер поднимется — второе не открываем
 const pageAlive = !!process.env.STAND_RESTART;
 // страница стенда сейчас в игре? — по выводу сервера: «[мир] вошёл Стенд» / «[мир] вышел Стенд»
-let pageIn = false;
+let pageIn = false, pageOutAt = 0;   // когда окно стенда вышло из игры (перезагрузка страницы — тоже выход на несколько секунд)
 const pageOnline = () => pageIn;
 
 // ---------- сервер стенда ----------
@@ -117,7 +117,7 @@ async function startServer() {
     cwd: join(stand, 'apps', 'server'),
     env: { ...childEnv, PORT: String(PORT), DEBUG_CMDS: '1', GOD_MODE: '1', NO_SAVE: '1', NO_QR: '1', NO_KLOD: '1', START_STAGE, STAND_REPORTS: runsDir, STAND_COMMIT: commit, STAND_SCENARIOS: join(stand, 'stand', 'scenarios.json') },
   });
-  pageIn = false; me.stdout.on('data', (b) => { for (const m of String(b).matchAll(/\[мир\] (вошёл|вышел) Стенд/g)) if (server === me) pageIn = m[1] === 'вошёл'; });
+  pageIn = false; me.stdout.on('data', (b) => { for (const m of String(b).matchAll(/\[мир\] (вошёл|вышел) Стенд/g)) if (server === me) { pageIn = m[1] === 'вошёл'; if (!pageIn) pageOutAt = Date.now(); } });
   server = me; me.stdout.pipe(serverLog, { end: false }); me.stderr.pipe(serverLog, { end: false });
   me.on('exit', (code) => { if (server === me) { server = null; say(`сервер стенда упал (код ${code}) — см. server.log; перезапущу на следующем круге`); } });
   say(`сервер стенда: http://localhost:${PORT} (коммит ${commit})`);
@@ -178,7 +178,7 @@ async function cycle(first = false) {
     if (changed && !selfWarned && !process.env.STAND_BOOT && sha(join(stand, 'tools', 'stand.mjs')) !== selfSha) { selfWarned = true; say('сам скрипт стенда обновился — когда будет удобно, остановите стенд (Ctrl+C) и запустите заново'); }
     if (first || changed || (lastBuildOk && !server)) { if (first || changed) lastBuildOk = build(); if (lastBuildOk) { await startServer(); if (!opened) setTimeout(openChrome, 4000); } }
     // окна стенда нет в игре дольше полутора минут после запуска сервера (закрыли окно, Chrome упал) — открыть заново
-    if (server && Date.now() - startedAt > 90000 && !pageOnline()) { say(opened ? 'окна стенда нет в игре — открываю заново' : 'открываю игру в Chrome'); openChrome(); startedAt = Date.now(); }
+    if (server && Date.now() - startedAt > 90000 && !pageOnline() && Date.now() - pageOutAt > 90000) { say(opened ? 'окна стенда нет в игре — открываю заново' : 'открываю игру в Chrome'); openChrome(); startedAt = Date.now(); }
     tail(join(reports, 'server.log')); pushReports();
   } finally { busy = false; }
 }
