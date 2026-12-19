@@ -155,6 +155,7 @@ test('передача предметов: рядом — да, далеко и 
   a.s.x = 0; a.s.z = 0; b.s.x = 2; b.s.z = 0;
   r.giveItem('A', 'stim', 'B'); assert.equal(a.inv.stim ?? 0, 0); assert.equal(b.inv.stim, 2);
   r.giveItem('A', 'ammo10', 'B'); assert.equal(b.inv.ammo10, 60);
+  a.inv.tape1 = 1;   // в песочнице нет пролога: кассету Веры № 1 находят в серверной (M00), в стартовом наборе её больше нет
   r.giveItem('A', 'tape1', 'B'); assert.equal(b.inv.tape1, 1, 'кассета не передаётся');
   b.s.x = 20; r.giveItem('A', 'ammo10', 'B'); assert.equal(a.inv.ammo10, 36, 'далеко');
 });
