@@ -12,11 +12,12 @@ const X0 = 2400;
 const TAU = Math.PI * 2;
 
 // ——— круглые столкновения ———
-/** Круг из коробок: полосы поперёк z, у каждой ширина — хорда круга на середине полосы. Ошибка у края меньше радиуса героя
- *  (0,35 м), поэтому и не упираешься в невидимый угол, и не входишь в борт. Мировые координаты: cx — уже с X0 */
-export function discBoxes(cx: number, cz: number, r: number, kind: BoxKind, h: number, step = 0.7): Box[] {
+/** Круг из коробок: полосы поперёк z, у каждой ширина — хорда круга у дальнего от центра края полосы (вписаны в круг).
+ *  Углы не торчат за борт — не упираешься в невидимый угол; внутрь круг проседает меньше чем на 0,1 м, в чашу не войти.
+ *  Мировые координаты: cx — уже с X0 */
+export function discBoxes(cx: number, cz: number, r: number, kind: BoxKind, h: number, step = 0.45): Box[] {
   const n = Math.max(3, Math.ceil(2 * r / step)), d = 2 * r / n, out: Box[] = [];
-  for (let i = 0; i < n; i++) { const zc = -r + d * (i + 0.5), hw = Math.sqrt(Math.max(0, r * r - zc * zc)); out.push({ x: cx, z: cz + zc, w: 2 * hw, d: d + 0.02, h, kind }); }
+  for (let i = 0; i < n; i++) { const z0 = -r + d * i, z1 = z0 + d, zf = Math.max(Math.abs(z0), Math.abs(z1)) * (z0 < 0 && z1 > 0 ? 0 : 1), hw = Math.sqrt(Math.max(0, r * r - zf * zf)); if (hw < 0.05) continue; out.push({ x: cx, z: cz + (z0 + z1) / 2, w: 2 * hw, d: d + 0.02, h, kind }); }
   return out;
 }
 
@@ -77,7 +78,7 @@ export const CAROUSEL_GATE: [number, number] = [CAROUSEL.x, CAROUSEL.z + CAROUSE
 // ——— детская площадка: песочница с грибком, качели, горка ———
 /** Площадка на газоне Парка между «Кометой» и электродромом (#098): песочница с бортиком, грибок над ней, двое качелей, горка.
  *  Песок привозной и просеянный — за стеной его по колено, а тут за него платят (табличка у бортика) */
-export const PLAYGROUND = { x: 46.5, z: 86.4, sand: [4.2, 4.2] as [number, number], swing: [54.5, 86.4] as [number, number], swingH: 2.45, chain: 1.75, amp: 0.5, period: 3.1, slide: [60.6, 85.0] as [number, number] };
+export const PLAYGROUND = { x: 48.6, z: 86.4, sand: [4.2, 4.2] as [number, number], swing: [55.2, 86.4] as [number, number], swingH: 2.45, chain: 1.75, amp: 0.5, period: 3.1, slide: [60.6, 85.0] as [number, number] };
 /** Сиденье качелей s (0, 1): отклонение и место. Качели смотрят на +z, качаются вдоль z */
 export function swingAt(s: number, t: number) {
   const G = PLAYGROUND, ph = s ? 1.9 : 0, ang = Math.sin(t / G.period * TAU + ph) * G.amp, x = G.swing[0] + (s ? 0.75 : -0.75);

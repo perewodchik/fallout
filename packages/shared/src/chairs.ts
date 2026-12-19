@@ -3,7 +3,7 @@
 import { HOME_FURN, YAW } from './hillhomes.ts';
 
 /** y — пол над землёй, h — высота сиденья, yaw — куда лицом */
-export interface Chair { x: number; z: number; yaw: number; h: number; y?: number; piano?: boolean; name?: string }
+export interface Chair { x: number; z: number; yaw: number; h: number; y?: number; piano?: boolean; name?: string; /** едущее место аттракциона Парка Чудес: код parkSeat (legends/plateauPark.ts) */ park?: string }
 const H = Math.PI / 2, C = (x: number, z: number, yaw: number, h = 0.46, o: Partial<Chair> = {}): Chair => ({ x, z, yaw, h, ...o });
 /** Стулья Брода: [x, z, поворот] — по ним же расставлены модели (Rustford.tsx) */
 export const RUST_CHAIRS: [number, number, number][] = [[478.6, -297.3, Math.PI], [478.8, -299.6, 0.2], [472.3, -310.8, 0.1], [528.5, -313.1, 0.2], [527.6, -312.3, H], [525.6, -297.3, Math.PI], [480, -324.9, -H], [477.4, -326, 0.4], [496.6, -339, 2.4], [498.5, -340.2, -0.8], [502.2, -339, 1.9], [504, -340.3, -0.5], [494.85, -336, H], [497.3, -336.4, -1.4], [505.2, -337.2, 0.3], [500.3, -325.4, -1.4], [498.7, -326.2, 0.8], [500.2, -318.5, -1.9], [498.7, -317.6, 2.5]];
@@ -16,8 +16,8 @@ export const CHAIRS: Chair[] = [
   C(531.3, -314, -H, 0.36, { y: 2.95, name: 'шезлонг' }), C(529.21, -314.75, -H - 0.3, 0.44, { y: 2.95, name: 'чурбак' }), C(527.58, -315.2, H - 0.26, 0.44, { y: 2.95, name: 'чурбак' }),
   ...HOME_FURN.filter(f => SIT[f.k]).flatMap(f => { const [h, at] = SIT[f.k], a = YAW[f.dir], c = Math.cos(a), s = Math.sin(a); return at.map(d => C(f.x + d * c, f.z - d * s, a, h, { y: f.y, name: f.k === 'chair' ? 'стул' : f.k === 'armchair' ? 'кресло' : 'диван' })); }),
 ];
-/** Сидящий для клиента: x, y (мир), z, высота сиденья, поворот, за пианино */
-export type Sit = [number, number, number, number, number, 1 | 0];
+/** Сидящий для клиента: x, y (мир), z, высота сиденья, поворот, за пианино; седьмое — код места аттракциона (едет, клиент считает сам) */
+export type Sit = [number, number, number, number, number, 1 | 0, string?];
 
 /** Мелодии: [нота MIDI или 0 — пауза, доли]. Народные и классика */
 export const TUNES: { id: string; name: string; bpm: number; notes: [number, number][] }[] = [

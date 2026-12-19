@@ -1,20 +1,28 @@
 // Кто на каком стуле сидит и кто играет на пианино. Список мест — packages/shared/src/chairs.ts; лишние стулья присылает клиент.
-import { CHAIRS, PS, TUNES, floorAt, levelAt, type Chair, type Sit } from '@db/shared';
+import { CHAIRS, PS, TUNES, floorAt, levelAt, parkSeat, parkExit, canLeave, type Chair, type Sit } from '@db/shared';
 import type { Player, WorldRoom } from './WorldRoom.ts';
 
 export class Chairs {
-  private on_ = new Map<string, Chair>(); private seen = new Set<string>(); private tune: { who: string; t: number; i: number; id: string } | null = null;
+  private on_ = new Map<string, Chair>(); private seen = new Set<string>(); private tune: { who: string; t: number; i: number; id: string } | null = null; private nagAt = new Map<string, number>();
   constructor(private r: WorldRoom) {}
   of(id: string) { return this.on_.get(id); }
-  free(c: Chair) { return ![...this.on_.values()].some(o => Math.hypot(o.x - c.x, o.z - c.z) < 0.4 && Math.abs((o.y ?? 0) - (c.y ?? 0)) < 1) && !(Math.hypot(c.x - 499.3, c.z + 141.9) < 0.3); }   // на третьем табурете — Тихон
+  /** Все занятые места (аттракционы Парка проверяют, свободна ли кабина или лошадка) */
+  seated() { return [...this.on_.values()]; }
+  free(c: Chair) { return !c.park && ![...this.on_.values()].some(o => !o.park && Math.hypot(o.x - c.x, o.z - c.z) < 0.4 && Math.abs((o.y ?? 0) - (c.y ?? 0)) < 1) && !(Math.hypot(c.x - 499.3, c.z + 141.9) < 0.3); }   // на третьем табурете — Тихон
   /** Ближайшее свободное место; piano — только за пианино */
   near(x: number, z: number, range: number, piano = false) { return CHAIRS.filter(c => !c.y && !!c.piano === piano && Math.hypot(c.x - x, c.z - z) < range && this.free(c)).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0]; }
-  msg() { const o: Record<string, Sit> = {}; for (const [id, c] of this.on_) o[id] = [c.x, floorAt(c.x, c.z) + (c.y ?? 0), c.z, c.h, c.yaw, c.piano ? 1 : 0]; return o; }
+  msg() { const o: Record<string, Sit> = {}; for (const [id, c] of this.on_) o[id] = c.park ? [c.x, c.y ?? 0, c.z, c.h, c.yaw, 0, c.park] : [c.x, floorAt(c.x, c.z) + (c.y ?? 0), c.z, c.h, c.yaw, c.piano ? 1 : 0]; return o; }
   private sync() { this.r.broadcast('sits', this.msg()); }
   put(id: string, c: Chair) { this.on_.set(id, c); this.sync(); }
   /** Встаёт: шаг вперёд, чтобы не застрять в мебели */
-  leave(id: string) {
-    const c = this.on_.get(id); if (!c) return; this.on_.delete(id); if (this.tune?.who === id) this.tune = null;
+  leave(id: string, force = false) {
+    const c = this.on_.get(id); if (!c) return;
+    if (c.park) {   // аттракцион: с колеса сходят только у площадки; встают рядом с местом, а не в нём
+      const t = this.r.now() / 1000, s = this.r.players.get(id)?.s, p = this.r.players.get(id);
+      if (!force && !canLeave(c.park, t) && p && p.state === PS.Ok) { if (this.r.now() - (this.nagAt.get(id) ?? -1e9) > 2500) { this.nagAt.set(id, this.r.now()); this.r.fx.push({ k: 'deny', id: 'sit', text: 'Дверь кабины откроют внизу, у площадки' }); } return; }
+      this.on_.delete(id); if (s) { const [x, y, z] = parkExit(c.park, t); Object.assign(s, { x, y, z, vx: 0, vy: 0, vz: 0, ground: true }); } this.sync(); return;
+    }
+    this.on_.delete(id); if (this.tune?.who === id) this.tune = null;
     const s = this.r.players.get(id)?.s; if (s) {
       if (Math.hypot(c.x - 738.0, c.z - 332.2) < 0.25) { s.x = 738.0; s.z = 333.35; s.y = floorAt(738.0, 333.35); s.vx = s.vy = s.vz = 0; }
       else { const k = c.piano ? 1 : c.h > 0.6 ? -0.55 : 0.5, side = c.piano ? 0.75 : 0; s.x = c.x + Math.sin(c.yaw) * (c.piano ? -0.15 : k) + Math.cos(c.yaw) * side; s.z = c.z + Math.cos(c.yaw) * (c.piano ? -0.15 : k) - Math.sin(c.yaw) * side; s.y = floorAt(c.x, c.z) + (c.y ?? 0); s.vx = s.vy = s.vz = 0; }
@@ -34,6 +42,9 @@ export class Chairs {
   start(who: string, id: string) { const t = TUNES.find(t => t.id === id); this.tune = t ? { who, t: 0.4, i: 0, id } : null; }
   get playing() { return this.tune?.who ?? ''; }
   update(dt: number) {
+    // едущие места: седок движется с кабиной или лошадкой (клиент рисует то же по времени сервера)
+    const now = this.r.now() / 1000;
+    for (const [id, c] of this.on_) { if (!c.park) continue; const q = parkSeat(c.park, now), p = this.r.players.get(id); if (!q) continue; c.x = q.x; c.z = q.z; c.y = q.y; c.h = q.h; c.yaw = q.yaw; if (p) Object.assign(p.s, { x: q.x, y: q.y, z: q.z, vx: 0, vy: 0, vz: 0, ground: true }); }
     for (const [id] of this.on_) { const p = this.r.players.get(id); if (id !== 'klod' && (!p || p.state !== PS.Ok || p.carriedBy || p.ride)) { this.on_.delete(id); this.sync(); } }
     const t = this.tune; if (!t) return; const d = TUNES.find(q => q.id === t.id)!; if ((t.t -= dt) > 0) return; const q = d.notes[t.i++]; if (!q) { this.tune = null; return; } if (q[0]) this.play(t.who, q[0]); t.t += q[1] * 60 / d.bpm;
   }
