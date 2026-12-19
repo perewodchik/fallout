@@ -135,8 +135,6 @@ export const UNION_HUTS: UnionHut[] = [
 export const UNION_PROPS: Box[] = [
   ...POST_PROPS,
   B(1357.6, 78.5, 0.6, 2.2, 'prop', 2.3),                                     // менялы Горы Мусора
-  // укрытие Юрко у Медянки: старая бетонная труба водостока, лежит на боку, вход к реке (вид — UnionYard.tsx: Hideout)
-  B(YURKO_HIDEOUT.x - 3.2, YURKO_HIDEOUT.z - 0.4, 1.9, 3.4, 'prop', 1.7),
   // Сруб Гречко и сарай у Сухого Ключа
   B(GRECHKO_HOMESTEAD.x + 5.2, GRECHKO_HOMESTEAD.z + 2.4, 2.4, 2.2, 'crate', 1.6),
 ];
