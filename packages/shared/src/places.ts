@@ -311,7 +311,7 @@ export const DWELLERS: Dweller[] = [
     look: L('m', 0, 'Hair_Long', '#b8a888', '#c9b28a', '#5a5040', { mood: 'calm', beard: true, build: 0.7 }) },
   // Посёлок «Изделие» (M6.5 П1), персонажи долины (П13) и Пост «Элеватор» (П15)
   ...IZDELIE_DWELLERS,
-  ...VALLEY_LEGENDS_NPCS.filter(n => !n.existingInIzdelie).map(n => ({ id: n.id, name: n.name, x: n.x, z: n.z, yaw: n.yaw, town: n.town, talk: true, look: n.look, pockets: n.pockets })),
+  ...VALLEY_LEGENDS_NPCS.filter(n => !n.existingInIzdelie).map(n => ({ id: n.id, name: n.name, x: n.x, z: n.z, yaw: n.yaw, town: n.town, talk: true, look: n.look, pockets: n.pockets, gone: n.gone })),
   ...UNION_DWELLERS,
   ...FORT_DWELLERS,
   // Убежище 156 «Тихий Эфир» (В1): жители внутри (town v156), после совета — у двери и в Сухом Ключе

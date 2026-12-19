@@ -37,6 +37,8 @@ export interface ValleyLegendNpc {
   town?: Town;
   /** true, если NPC уже размещён в IZDELIE_DWELLERS и здесь хранится его расширенный лор/почта/диалог */
   existingInIzdelie?: boolean;
+  /** флаг легенды, после которого житель уходит со своего места */
+  gone?: string;
   look: NpcLook;
   pockets?: Inv;
   want: string;
@@ -73,6 +75,7 @@ export const VALLEY_LEGENDS_NPCS: ValleyLegendNpc[] = [
     id: 'zhgut',
     name: 'Жгут',
     role: 'Рейдер-поэт с Колеса, замечен у заставы и шоссе',
+    gone: 'l09_inside',   // «Сыча» пустили на «Колесо»: Жгут там, у мастерской (MednogorskWorld: ZhgutAtWheel), на шоссе его больше нет
     x: 530,
     z: 26,
     yaw: -Math.PI * 0.65,
