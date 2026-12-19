@@ -210,7 +210,7 @@ export function rockGeo(seed: number, detail: number) {
   g.computeBoundingBox(); const b = g.boundingBox!, c = b.getCenter(new THREE.Vector3()), z = b.getSize(new THREE.Vector3()); g.translate(-c.x, -b.min.y, -c.z); g.scale(1 / z.x, 1 / z.y, 1 / z.z); g.computeVertexNormals(); return g;
 }
 export const rockMat = (() => { let m: THREE.MeshStandardMaterial | null = null; return () => {
-  if (m) return m; const t = pbr('cracked_concrete_wall', 1); m = new THREE.MeshStandardMaterial({ color: '#8f7d68', roughness: 0.95, envMapIntensity: 0.7 });
+  if (m) return m; const t = pbr('rock_boulder_dry', 1); /* выветренный камень Poly Haven; облупленная штукатурка cracked_concrete_wall читалась на валунах крашеной стеной */ m = new THREE.MeshStandardMaterial({ color: '#8f7d68', roughness: 0.95, envMapIntensity: 0.7 });
   m.onBeforeCompile = sh => { sh.uniforms.uTex = { value: t.map };
     sh.vertexShader = 'varying vec3 vP, vR;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       mat4 rm = modelMatrix;
@@ -220,7 +220,7 @@ export const rockMat = (() => { let m: THREE.MeshStandardMaterial | null = null;
       vP = (rm * vec4(position, 1.)).xyz; vR = normalize(mat3(rm) * normal);`);
     sh.fragmentShader = 'varying vec3 vP, vR; uniform sampler2D uTex;\nfloat rh(vec2 p){ p = fract(p * vec2(.1031,.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }\nfloat rn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(rh(i),rh(i+vec2(1,0)),f.x),mix(rh(i+vec2(0,1)),rh(i+vec2(1,1)),f.x),f.y); }\n' + sh.fragmentShader.replace('#include <map_fragment>', `
       vec3 w = pow(abs(normalize(vR)), vec3(4.)); w /= w.x + w.y + w.z; vec3 tx = texture2D(uTex, vP.zy / 2.2).rgb * w.x + texture2D(uTex, vP.xz / 2.2).rgb * w.y + texture2D(uTex, vP.xy / 2.2).rgb * w.z;
-      float ly = rn(vec2(vP.y * 5. + rn(vP.xz * .8) * 1.5, 3.)); diffuseColor.rgb *= (.45 + tx * 1.05) * mix(vec3(.8, .68, .58), vec3(1.12, 1.05, .95), ly);
+      float ly = rn(vec2(vP.y * 5. + rn(vP.xz * .8) * 1.5, 3.)); diffuseColor.rgb *= (.5 + tx * 1.2) * mix(vec3(.8, .68, .58), vec3(1.12, 1.05, .95), ly);
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.36, .3, .22), smoothstep(.75, 1., vR.y) * .45);   // песок сверху`); };
   m.customProgramCacheKey = () => 'wasteland-rock'; return m; }; })();
 /** Экземпляры кусками по 220 м: камера отсекает дальние целиком. По 110 м валуны, сухостой и столбы давали ~130 вызовов отрисовки
