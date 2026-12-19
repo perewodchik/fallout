@@ -456,8 +456,7 @@ function makeSlum(k: Kit) {
       k.box('planks', wx + 2.1, top + 0.12, z + 1.2, 0.5, 0.24, 0.02, -0.15); k.box('dark', wx + 2.1, top + 0.14, z + 1.21, 0.36, 0.06, 0.005, -0.15);   // картонка «цена» у края
     }); }
   // бар «Сто грамм»: лежачий барабан бетономешалки с прорезанной дверью и кабина грузовика
-  const B = P.bar; k.cyl('rust', W(B.x), B.h / 2, B.z, B.d / 2 + 0.5, B.w, B.d / 2 - 0.5, 20, [0, 0, Math.PI / 2]); for (let i = 0; i < 4; i++) k.torus('steel', W(B.x - 6 + i * 4), B.h / 2, B.z, B.d / 2 + 0.6, 0.18, [0, Math.PI / 2, 0]);
-  k.box('dark', W(B.x), 1.2, B.z - B.d / 2 - 0.2, 1.6, 2.4, 0.4); k.box('red', W(B.x + B.w / 2 + 2.5), 1.8, B.z, 4, 3.6, B.d - 1); k.box('goldN', W(B.x), 3.3, B.z - B.d / 2 - 0.35, 4, 0.1, 0.1);
+  // бар «Сто грамм» — SlumOverhaul.tsx makeBar (#117)
   // Яма: арена из покрышек и сетки, прожектора на мачтах
   const Y = P.yama; for (const [mx, mz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { k.cyl('steel', W(Y.x + mx * (Y.s / 2 + 2)), 5, Y.z + mz * (Y.s / 2 + 2), 0.18, 10, 0.18, 8); k.box('lampN', W(Y.x + mx * (Y.s / 2 + 2)), 10.2, Y.z + mz * (Y.s / 2 + 2), 1.4, 0.6, 0.6); }
   k.ground('dirt', W(Y.x - Y.s / 2), Y.z - Y.s / 2, W(Y.x + Y.s / 2), Y.z + Y.s / 2, 0.03);

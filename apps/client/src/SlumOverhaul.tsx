@@ -5,7 +5,7 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { PLATEAU, PLATEAU_X0, ARCH_KASSY, SLUM_SHACKS, SLUM_FRONT, SLUM_SHOPS, SLUM_FRONT_Z, LIDA_SHACK, houseDoorDx, houseRoom, shopCounter, SHOP_FLOOR, SLUM_ROAD, ARCH_PLAZA, ROAD_HOLES, SERP_POINTERS, POINTER_Z, RULES_SIGN, SLUM_BUMPS, ARCH_VENDORS, vendorStall, KASSA, shackCells, shackFurniture, shackCellAt, type ShackCell } from '@db/shared';
+import { PLATEAU, PLATEAU_X0, ARCH_KASSY, SLUM_SHACKS, SLUM_FRONT, SLUM_SHOPS, SLUM_FRONT_Z, LIDA_SHACK, houseDoorDx, houseRoom, shopCounter, SHOP_FLOOR, SLUM_ROAD, ARCH_PLAZA, ROAD_HOLES, SERP_POINTERS, POINTER_Z, RULES_SIGN, BAR, SLUM_BUMPS, ARCH_VENDORS, vendorStall, KASSA, shackCells, shackFurniture, shackCellAt, type ShackCell } from '@db/shared';
 import { Kit, MT, W, rnd, noRay, std, type MK } from './PlateauKit';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { pbr } from './pbr';
@@ -34,6 +34,8 @@ function makeSlumMats() {
     plaster: pbr('plaster_peeling', 2.5, { color: pale(PAL.cream, 0.3) }), lino: pbr('linoleum_worn', 2, { color: pale(PAL.coral, 0.4) }),
     plate: pbr('metal_plate', 1.5, { color: pale(PAL.steel, 0.3), metal: 0.6 }), chipped: pbr('paint_chipped_metal', 1.5, { color: pale(PAL.teal, 0.3), metal: 0.4 }),
     tile: pbr('tile_ceramic', 1, { color: pale(PAL.cream, 0.3) }),
+    // бар «Сто грамм»: барабан крашен когда-то оранжевым, грузовик — кораллом; краска облезла до металла
+    drum: pbr('paint_chipped_metal', 2, { color: pale(PAL.mustard, 0.25), metal: 0.4 }), truck: pbr('paint_chipped_metal', 1.6, { color: pale(PAL.coral, 0.2), metal: 0.4 }),
     // дальние хребты: туман сюда не дотягивается (SKY.far 520 м), дымку красим сами в цвет горизонта (Ridges)
     ridge: std({ color: PAL.sandDark, roughness: 1, fog: false, side: THREE.DoubleSide }), ridgeFar: std({ color: PAL.rustDark, roughness: 1, fog: false, side: THREE.DoubleSide }),
     ridgeNear: std({ color: PAL.sandDark, roughness: 1, side: THREE.DoubleSide }),
@@ -55,7 +57,7 @@ function SBuilt({ make }: { make: (k: Kit) => void }) {
   }, [make]);
   return <>{ms.map((m, i) => <primitive key={i} object={m} />)}</>;
 }
-const K = (k: Kit) => k as unknown as { box(m: SK, ...a: number[]): Kit; ground(m: SK, x0: number, z0: number, x1: number, z1: number, y?: number): Kit; cyl(m: SK, x: number, y: number, z: number, r: number, h: number, r2?: number, seg?: number, rot?: [number, number, number], open?: boolean): Kit; add(m: SK, g: THREE.BufferGeometry, x: number, y: number, z: number, rot?: [number, number, number]): Kit; sphere(m: SK, x: number, y: number, z: number, r: number, half?: boolean): Kit };
+const K = (k: Kit) => k as unknown as { box(m: SK, ...a: number[]): Kit; ground(m: SK, x0: number, z0: number, x1: number, z1: number, y?: number): Kit; cyl(m: SK, x: number, y: number, z: number, r: number, h: number, r2?: number, seg?: number, rot?: [number, number, number], open?: boolean): Kit; add(m: SK, g: THREE.BufferGeometry, x: number, y: number, z: number, rot?: [number, number, number]): Kit; sphere(m: SK, x: number, y: number, z: number, r: number, half?: boolean): Kit; torus(m: SK, x: number, y: number, z: number, R: number, r: number, rot?: [number, number, number], arc?: number): Kit };
 
 // ——— земля: асфальт улицы (#110), площадь у Арки (#124), обочины и кочки (#111) ———
 function disc(r: number, seg = 14, jag = 0.18, seed = 1) { const g = new THREE.CircleGeometry(r, seg); g.rotateX(-Math.PI / 2); const p = g.attributes.position, t = g.attributes.uv;
@@ -100,7 +102,7 @@ function makeRim(kk: Kit) {
   const k = K(kk), E = P.edge, r = rnd(125);
   const edge: [number, number, number, number][] = [[E.x0, E.z0, E.x1, E.z0], [E.x0, E.z1, E.x1, E.z1], [E.x0, E.z0, E.x0, E.z1], [E.x1, E.z0, E.x1, E.z1]];
   for (const [x0, z0, x1, z1] of edge) { const len = Math.hypot(x1 - x0, z1 - z0), nx = z0 === z1 ? 0 : x0 < 0 ? -1 : 1, nz = z0 === z1 ? (z0 < 50 ? -1 : 1) : 0;
-    for (let a = 0; a < len; a += 2.5 + r() * 4) { const t = a / len, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t, s = 0.8 + r() * 1.8, out = 1.6 + r() * 2;
+    for (let a = 0; a < len; a += 2.5 + r() * 4) { const t = a / len, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t, s = 0.8 + r() * 1.8, out = s * 1.45 + 0.4 + r() * 1.5;   // глыба целиком за кромкой: по краю ходят, сквозь камень — нет
       if (nx < 0 && Math.abs(z - (P.road.z + 3)) < 9) continue;   // у ворот Серпантина дорога уходит вниз
       k.add('rock', rockGeo(r, s), W(x + nx * out), s * 0.25 - 0.2, z + nz * out, [0, r() * 6, 0]); } }
 }
@@ -212,7 +214,7 @@ function cell(k: ReturnType<typeof K>, c: ShackCell, r: () => number) {
     k.box(mat(), W(door), (2 + h) / 2, fz - fs * t / 2, 1.0, h - 2, t);
     // дверь распахнута внутрь, коробка двери, порог из доски
     for (const sx of [-1, 1]) k.box('planks', W(door + sx * 0.52), 1.0, fz, 0.08, 2.0, 0.16); k.box('planks', W(door), 2.03, fz, 1.12, 0.08, 0.16); k.box('planks', W(door), 0.03, fz, 1.0, 0.06, 0.24);
-    k.box('peel', W(door - 0.48), 1.0, fz - fs * 0.5, 0.05, 1.95, 0.9);
+    k.box('peel', W(door - 0.48), 1.0, fz - fs * 0.5, 0.06, 1.95, 0.9);
     // пол — фанера и выцветший линолеум, на стенах внутри — газеты и коврик
     k.ground(r() < 0.5 ? 'lino' : 'plywood', W(c.cx - w / 2 + t), Math.min(fz, bz) + t, W(c.cx + w / 2 - t), Math.max(fz, bz) - t, 0.03);
     k.box('canvasR', W(c.cx), 1.4, bz + fs * (t + 0.01), Math.min(1.6, w - 1), 1.0, 0.01);
@@ -276,23 +278,55 @@ function makeShops(kk: Kit) {
     k.box('canvasG', W(door), 0.035, front - 0.9, 1.0, 0.01, 0.7);
     // своё у каждой: шиномонтаж — покрышки столбом, аптека — крест, рюмочная — бочонок, номера — занавеска, видеосалон — экран
     const name = SLUM_SHOPS[shop].name;
-    if (name.startsWith('ШИНО')) for (let i = 0; i < 4; i++) k.cyl('dark', W(x + (door > x ? -1 : 1) * (iw / 2 - 0.5)), 0.12 + i * 0.22, front - 1.2, 0.36, 0.2, 0.36, 14);
+    if (name.startsWith('ШИНО')) for (let i = 0; i < 4; i++) k.cyl('dark', W(x + (door > x ? -1 : 1) * (w / 2 - 0.8)), 0.12 + i * 0.22, front - 1.2, 0.36, 0.2, 0.36, 14);   // коробка — slumRooms.ts SHOP_EXTRA
     if (name.startsWith('АПТЕКА')) { k.box('redN', W(x), 2.85, zb + 0.03, 0.6, 0.18, 0.02); k.box('redN', W(x), 2.85, zb + 0.03, 0.18, 0.6, 0.02); }
     if (name.startsWith('РЮМОЧ')) k.cyl('planks', W(cx + cw / 2 - 0.3), 1.22, cz, 0.22, 0.45, 0.22, 12, [0, 0, Math.PI / 2]);
     if (name.startsWith('НОМЕРА')) k.box('canvasR', W(x), 1.5, zb + 0.5, Math.min(2.4, sw), 3, 0.03);
     if (name.startsWith('ВИДЕО')) { k.box('dark', W(x), 2.6, zb + 0.5, 1.6, 0.9, 0.08); k.box('sky', W(x), 2.6, zb + 0.55, 1.45, 0.78, 0.01); }
     if (name.startsWith('ПАРИК')) { const sx = door > x ? -1 : 1; k.box('glass', W(x + sx * (iw / 2 - 0.02)), 1.6, front - 1.6, 0.01, 0.9, 0.7); }
     if (name.startsWith('ЛОМБАРД')) for (let i = 0; i < 9; i++) k.box('steel', W(cx - cw / 2 + 0.1 + i * cw / 8), 1.55, cz - 0.2, 0.02, 1.1, 0.02);   // решётка над прилавком
-    if (name.startsWith('КАЗИНО')) { const sx = door > x ? -1 : 1; k.box('red', W(x + sx * (iw / 2 - 0.4)), 0.85, front - 1.6, 0.6, 1.7, 0.6); k.box('goldN', W(x + sx * (iw / 2 - 0.71)), 1.25, front - 1.6, 0.02, 0.35, 0.4); }
+    if (name.startsWith('КАЗИНО')) { const sx = door > x ? -1 : 1; k.box('red', W(x + sx * (w / 2 - 0.7)), 0.85, front - 1.6, 0.6, 1.7, 0.6); k.box('goldN', W(x + sx * (w / 2 - 1.01)), 1.25, front - 1.6, 0.02, 0.35, 0.4); }
     void r;
   });
 }
 
+// ——— бар «Сто грамм» (#117): барабан бетономешалки на бетонных опорах, тамбур с дверью, вывеска на трубах, грузовик-кухня ———
+function makeBar(kk: Kit) {
+  const k = K(kk), b = P.bar, x = b.x, z = b.z, { r, rEnd, mid, cy } = BAR, L = mid / 2 + 3;
+  // барабан: токарный профиль, ось — вдоль x; по нему приварены рёбра (не обручи на отлёте), спереди сварной шов
+  const prof = [new THREE.Vector2(0.01, -L), new THREE.Vector2(rEnd, -L), new THREE.Vector2(r, -mid / 2), new THREE.Vector2(r, mid / 2), new THREE.Vector2(rEnd, L), new THREE.Vector2(0.01, L)];
+  const lathe = new THREE.LatheGeometry(prof, 28); const t = lathe.attributes.uv; for (let i = 0; i < t.count; i++) t.setXY(i, t.getX(i) * Math.PI * 2 * r, t.getY(i) * 2 * L);
+  k.add('drum', lathe, W(x), cy, z, [0, 0, Math.PI / 2]);
+  for (const a of [-3, -1, 1, 3]) k.torus('rust', W(x + a), cy, z, r + 0.02, 0.07, [0, Math.PI / 2, 0]);
+  for (const s of [-1, 1]) { k.torus('rust', W(x + s * (L - 0.05)), cy, z, rEnd - 0.05, 0.12, [0, Math.PI / 2, 0]); k.cyl('dark', W(x + s * (L + 0.05)), cy, z, 0.9, 0.3, 0.9, 16, [0, 0, Math.PI / 2]); }   // горловины торцов
+  // лежит на бетонных опорах: под барабаном не пусто
+  for (const s of [-1, 1]) k.box('concrete', W(x + s * 2.6), 0.35, z, 1.2, 0.7, 2 * r - 0.6);
+  // тамбур из листа, дверь — стальная, на петлях, с ручкой и смотровым окошком; над ней козырёк и лампа на кронштейне; ступень из поддона
+  const [vw, vd, vh] = BAR.vest, fz = z - r - vd + 0.7;
+  k.box('plate', W(x), vh / 2, fz + vd / 2, vw, vh, vd); k.box('rust', W(x), vh + 0.05, fz + vd / 2 - 0.1, vw + 0.5, 0.08, vd + 0.6);
+  k.box('dark', W(x), 1.06, fz - 0.03, 1.0, 2.08, 0.06); for (const s of [-1, 1]) k.box('rust', W(x + s * 0.56), 1.06, fz - 0.05, 0.1, 2.16, 0.08); k.box('rust', W(x), 2.17, fz - 0.05, 1.22, 0.1, 0.08);
+  for (const y of [0.45, 1.7]) k.box('steel', W(x - 0.5), y, fz - 0.08, 0.08, 0.16, 0.05);   // петли
+  k.box('gold', W(x + 0.36), 1.05, fz - 0.09, 0.05, 0.22, 0.04); k.box('black', W(x), 1.6, fz - 0.065, 0.3, 0.16, 0.01);   // ручка и окошко
+  k.box('planks', W(x), 0.07, fz - 0.55, 1.4, 0.14, 1.0); k.box('steel', W(x), vh - 0.2, fz - 0.35, 0.04, 0.04, 0.6); k.sphere('lampN', W(x), vh - 0.32, fz - 0.62, 0.11);
+  // вывеска на двух трубах, растяжки к барабану
+  for (const s of [-1, 1]) { k.cyl('rust', W(x + s * BAR.postX), 3.8, z - b.d / 2 - 0.45, 0.07, 7.6, 0.08, 8); k.box('concrete', W(x + s * BAR.postX), 0.12, z - b.d / 2 - 0.45, 0.45, 0.24, 0.45); }
+  k.box('dark', W(x), b.h + 0.8, z - b.d / 2 - 0.5, 7.2, 1.62, 0.08);
+  // грузовик-кухня: кабина носом на север, капот, рама, кузов-будка с окном раздачи, колёса
+  const T = BAR.truck, tx = x + T.dx, n = z - T.l / 2;
+  k.box('dark', W(tx), 0.75, z, T.w - 0.5, 0.25, T.l - 0.4);   // рама
+  k.box('truck', W(tx), 1.75, n + 0.9, T.w, 1.8, 1.8); k.box('truck', W(tx), 1.15, n + 0.05, T.w - 0.2, 0.7, 0.4);   // кабина и бампер-капот
+  k.box('glass', W(tx), 2.2, n - 0.01, T.w - 0.4, 0.75, 0.02); for (const s of [-1, 1]) k.box('glass', W(tx + s * (T.w / 2 + 0.01)), 2.2, n + 0.9, 0.02, 0.7, 1.1);
+  for (const s of [-1, 1]) k.sphere('cream', W(tx + s * 0.9), 1.15, n - 0.15, 0.13);
+  k.box('chipped', W(tx), 1.85, z + 1.3, T.w + 0.1, 2.3, T.l - 2.4); k.box('dark', W(tx - T.w / 2 - 0.06), 1.9, z + 1.2, 0.04, 0.8, 1.6); k.box('planks', W(tx - T.w / 2 - 0.25), 1.48, z + 1.2, 0.4, 0.05, 1.7);   // окно раздачи и полка
+  for (const zz of [n + 1.1, z + 2.4]) for (const s of [-1, 1]) k.cyl('dark', W(tx + s * (T.w / 2 - 0.2)), 0.55, zz, 0.55, 0.32, 0.55, 14, [0, 0, Math.PI / 2]);
+  k.cyl('rust', W(tx + 0.6), 3.4, z + 2.8, 0.08, 0.8, 0.08, 8);   // труба печки из крыши будки
+}
+
 /** Весь второй заход района. Монтирует Plateau.tsx рядом с SlumStreet */
 export function SlumOverhaul() {
-  const ground = useMemo(() => makeGroundSlum, []), rim = useMemo(() => makeRim, []), signs = useMemo(() => makeSigns, []), vend = useMemo(() => makeVendors, []), shacks = useMemo(() => makeShacks, []), shops = useMemo(() => makeShops, []);
+  const ground = useMemo(() => makeGroundSlum, []), rim = useMemo(() => makeRim, []), signs = useMemo(() => makeSigns, []), vend = useMemo(() => makeVendors, []), shacks = useMemo(() => makeShacks, []), shops = useMemo(() => makeShops, []), bar = useMemo(() => makeBar, []);
   return <group name="slum-overhaul">
-    <SBuilt make={ground} /><SBuilt make={rim} /><SBuilt make={signs} /><SBuilt make={vend} /><SBuilt make={shacks} /><SBuilt make={shops} /><Ridges /><VendorProps />
+    <SBuilt make={ground} /><SBuilt make={rim} /><SBuilt make={signs} /><SBuilt make={vend} /><SBuilt make={shacks} /><SBuilt make={shops} /><SBuilt make={bar} /><Ridges /><VendorProps />
     {SERP_POINTERS.map(x => <group key={x}>
       <Sign text="СЕРПАНТИН ►" sub="в долину" pos={[W(x - 1.25), 2.55, POINTER_Z - 0.03]} rot={Math.PI} w={2.4} color={PAL.amber} />
       <Sign text="◄ СЕРПАНТИН" sub="в долину" pos={[W(x - 1.25), 2.55, POINTER_Z + 0.03]} w={2.4} color={PAL.amber} />

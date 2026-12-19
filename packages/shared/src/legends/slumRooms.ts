@@ -13,6 +13,8 @@ const hash = (a: number, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) *
 export const SHOP_FLOOR = 3.8;
 /** Дверь дома: смещение от середины фасада. Одно для вида и столкновений */
 export const houseDoorDx = (i: number, w: number) => (hash(i, 4041) - 0.5) * Math.max(0, w - 5);
+/** Своё в лавке, что стоит на полу и сталкивается (индекс SLUM_SHOPS, plateau.ts): 5 — «Подкова», «однорукий бандит»; 13 — шиномонтаж, покрышки столбом */
+export const SHOP_EXTRA: Record<number, 'slot' | 'tyres'> = { 5: 'slot', 13: 'tyres' };
 /** Лавка изнутри: глубина зала от фасада, толщина стен */
 export const houseRoom = (d: number) => Math.min(d - 1.2, 6.5);
 const WT = 0.3;
@@ -31,6 +33,10 @@ export function slumHouseBoxes([x, z, w, d, f, shop]: [number, number, number, n
   const [cx, cz, cw, cd] = shopCounter(x, w, zb, door);
   out.push({ x: cx, z: cz, w: cw, d: cd, h: 1.0, kind: 'desk' });                                          // прилавок
   out.push({ x, z: zb + 0.22, w: w - 2 * WT - 0.2, d: 0.44, h: 2.2, kind: 'locker' });                     // полки у задней стены
+  out.push({ x: door - 0.57, z: front - 0.62, w: 0.08, d: 1.1, h: 2.2, kind: 'door' });                    // полотно распахнуто внутрь, к косяку
+  const ex = SHOP_EXTRA[shop], sx = door > x ? -1 : 1;
+  if (ex === 'slot') out.push({ x: x + sx * (w / 2 - WT - 0.4), z: front - 1.6, w: 0.6, d: 0.6, h: 1.7, kind: 'console' });
+  if (ex === 'tyres') out.push({ x: x + sx * (w / 2 - WT - 0.5), z: front - 1.2, w: 0.75, d: 0.75, h: 0.9, kind: 'prop' });
   return out;
 }
 /** Прилавок поперёк зала, в 1,7 м от задней стены; проход за него — со стороны, дальней от двери. x, z, ширина, глубина */
@@ -73,6 +79,7 @@ export function shackCellBoxes(c: ShackCell): LBox[] {
   if (l1 - l0 > 0.05) out.push({ x: (l0 + l1) / 2, z: fz, w: l1 - l0, d: ST, h: c.h, kind: 'shack' });
   if (r1 - r0 > 0.05) out.push({ x: (r0 + r1) / 2, z: fz, w: r1 - r0, d: ST, h: c.h, kind: 'shack' });
   out.push({ x: door, z: fz, w: 1.0, d: ST, h: c.h, kind: 'shack', y: 2.0 });   // над проёмом
+  out.push({ x: door - 0.48, z: c.north ? fz + 0.5 : fz - 0.5, w: 0.08, d: 0.9, h: 1.95, kind: 'door' });   // дверь распахнута внутрь
   for (const f of shackFurniture(c)) { const [fx, fz2] = shackCellAt(c, f.u, f.v); out.push({ x: fx, z: fz2, w: f.w, d: f.d, h: f.h, kind: f.what === 'cot' ? 'bed' : f.what === 'table' ? 'desk' : 'prop' }); }
   return out;
 }

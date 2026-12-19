@@ -42,6 +42,14 @@ export const SLUM_BUMPS: [number, number, number, number][] = (() => {
   return out;
 })();
 
+/** Бар «Сто грамм» (#117): лежачий барабан бетономешалки (ось вдоль x) — середина цилиндром 8 м, к торцам конусы; дверь в тамбуре
+ *  из листа на северной стороне; вывеска на двух трубах; у восточного торца — грузовик-кухня носом на север. Местные коробки */
+export const BAR = { r: 3.7, rEnd: 2.4, mid: 8, cy: 3.2, vest: [1.8, 1.4, 2.6] as [number, number, number], postX: 3.3, truck: { dx: 9.5, w: 2.6, l: 7 } };
+export const barBoxes = (): [number, number, number, number, BoxKind, number][] => { const b = P.bar, T = BAR.truck;
+  return [[b.x, b.z, BAR.mid, BAR.r * 2, 'pavilion', 6], ...[-1, 1].map(s => [b.x + s * (BAR.mid / 2 + 1.5), b.z, 3, (BAR.r + BAR.rEnd), 'pavilion', 5.4] as [number, number, number, number, BoxKind, number]),
+    [b.x, b.z - BAR.r - BAR.vest[1] / 2 + 0.7, BAR.vest[0], BAR.vest[1], 'prop', BAR.vest[2]],
+    ...[-1, 1].map(s => [b.x + s * BAR.postX, b.z - b.d / 2 - 0.45, 0.2, 0.2, 'pillar', 7.6] as [number, number, number, number, BoxKind, number]),
+    [b.x + T.dx, b.z, T.w, T.l, 'prop', 3.2]]; };
 /** Барахольщики у Арки (#126): кто, где стоит и что разложил. x, z — местные; ry — куда смотрит; лоток — перед ним */
 export interface Vendor { id: string; name: string; x: number; z: number; ry: number; stall: 'badges' | 'seeds' | 'junk'; sit?: number; shop?: string }
 export const ARCH_VENDORS: Vendor[] = [
@@ -59,6 +67,7 @@ const B = (x: number, z: number, w: number, d: number, kind: BoxKind, h: number,
 export const SLUM_BOXES: Box[] = (() => {
   const out: Box[] = [];
   for (const x of SERP_POINTERS) out.push(B(x, POINTER_Z, 0.22, 0.22, 'pillar', 3));
+  for (const [x, z, w, d, k, h] of barBoxes()) out.push(B(x, z, w, d, k, h));
   for (const s of [-1, 1]) out.push(B(RULES_SIGN.x + s * (RULES_SIGN.w / 2 - 0.4), RULES_SIGN.z - 0.1, 0.2, 0.2, 'pillar', RULES_SIGN.y + 0.8));
   for (const [x, z] of ARCH_KASSY) out.push(...kassaBoxes(x, z).map(b => B(b.x, b.z, b.w, b.d, b.kind, b.h, b.y)));
   for (const v of ARCH_VENDORS) { const [x, z, w, d, h] = vendorStall(v); if (h > 0.3) out.push(B(x, z, w, d, 'stall', h)); if (v.sit) out.push(B(v.x, v.z + 0.05, 0.45, 0.45, 'bench', v.sit)); }

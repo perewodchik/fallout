@@ -430,8 +430,7 @@ export const PLATEAU_BOXES: Box[] = (() => {
   for (const [x, z] of PETRUSHKAS) box(x, z, 1, 1, 'barrel', 2);
   for (const [x, z] of GARLAND_POLES) box(x, z, 0.3, 0.3, 'pillar', 5);
   for (const [x, z, , k] of SLUM_CLUTTER) box(x, z, k === 'cardboard_box_01' ? 0.8 : 1, 1, 'barrel', 1);
-  box(P.bar.x, P.bar.z, P.bar.w, P.bar.d, 'pavilion', P.bar.h); box(P.bar.x, P.bar.z - P.bar.d / 2 - 0.2, 1.6, 0.4, 'prop', 2.4);   // + тамбур двери
-  box(P.bar.x + P.bar.w / 2 + 2.5, P.bar.z, 4, P.bar.d - 1, 'prop', 3.6);   // кабина грузовика у бара
+  // бар «Сто грамм» (барабан бетономешалки, тамбур, грузовик-кухня) — slums.ts BAR_BOXES (#117)
   const Y = P.yama, hs = Y.s / 2;
   for (const mx of [-1, 1]) for (const mz of [-1, 1]) box(Y.x + mx * (hs + 2), Y.z + mz * (hs + 2), 0.4, 0.4, 'pillar', 10);   // мачты прожекторов по углам Ямы
   box(Y.x, Y.z - hs, Y.s, 0.6, 'fence', 1.6); box(Y.x, Y.z + hs, Y.s, 0.6, 'fence', 1.6); box(Y.x + hs, Y.z, 0.6, Y.s, 'fence', 1.6);
