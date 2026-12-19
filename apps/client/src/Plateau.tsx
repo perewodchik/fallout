@@ -16,7 +16,7 @@ import { SlumStreet, makeMesas, wastelandLook } from './SlumStreet';
 import {
   PLATEAU, PLATEAU_X0, PLATEAU_BOXES, LIDA_DOOR, HOUSE7, PARTERRES, PARTERRE_VASES, HOUSE_KIND, HOUSE_FENCE, YARD_LOUNGE, STREET_CANS, PARK_BENCHES, PROSPECT_SHOPS, CAFE_TABLES, TOPIARY, SLUM_SHACKS, PROSPECT_LAMPS, PROSPECT_BEDS, PROSPECT_BENCHES, ALLEY_LAMPS, ALLEY_PLANTS, SLUM_LAMPS, FIRE_BARRELS, CARAVANS, TOLK_STALLS, RAIL_PILLARS, FUTURE_HOUSES, CROWD_LOOPS, ZAVTRA,
   ARCH_KASSY, ARCH_BOOTHS, ROBOT_POSTS, WHEEL_PIT, PARK_SIGN, TOLK_SIGN, KVARTAL_SIGN, ALLEY_LAMP_X, ALLEY_PLANT_X, STELE_X, STELE_Z, SLUM_LAMP_Z, FIRE_Z, SERP_GATE_Z, GARLAND_R, CAROUSEL_BENCH_R, design,
-  inPlateau, isBetween, wallPylons, type Look,
+  inPlateau, isBetween, wallPylons, TURNSTILES, turnstileX, type Look,
 } from '@db/shared';
 import { net } from './net';
 import { Inst, Sign, PlateauNpcs, type P as InstP } from './Surface';
@@ -88,21 +88,21 @@ function makeWall(k: Kit) {
   // Детали (19.12.2026, план «детали моделей»): тумба-трипод в нержавейке с эмалевым поясом и скруглённым верхом, валидатор билета с
   // прорезью, ротор с тремя штангами (верхняя — поперёк прохода), над тумбой табло «стрелка / крест»; дальняя часть прохода закрыта
   // поручнем, проход — 0,7 м, как у настоящих. Всё в пределах коробки линии турникетов (plateau.ts, frame 1,2 м)
-  for (let i = 0; i < 12; i++) {
-    const x = -15 + i * (30 / 11), open = i === 4 || i === 6 || i === 8, wx = W(x);
+  for (let i = 0; i < TURNSTILES.n; i++) {
+    const x = turnstileX(i), open = TURNSTILES.open.includes(i), wx = W(x);
     k.box('dark', wx, 0.03, z, 0.42, 0.06, 1.16); k.box('steel', wx, 0.52, z, 0.32, 0.92, 1.1); k.box('teal', wx, 0.74, z, 0.33, 0.14, 1.11);
     k.cyl('steel', wx, 0.98, z, 0.16, 1.1, 0.16, 16, [Math.PI / 2, 0, 0]); k.box('dark', wx, 1.08, z, 0.2, 0.05, 1.0);   // скруглённый верх и тёмная крышка
     k.box('dark', wx, 1.02, z + 0.5, 0.22, 0.14, 0.08); k.box('gold', wx, 1.06, z + 0.545, 0.12, 0.012, 0.01);   // валидатор с южной стороны: прорезь для билета
     k.box('dark', wx, 1.3, z - 0.3, 0.05, 0.36, 0.05); k.box('dark', wx, 1.5, z - 0.3, 0.26, 0.2, 0.06);   // табло на штанге
     if (open) { k.box('greenN', wx, 1.5, z - 0.265, 0.12, 0.03, 0.01); k.add('greenN', new THREE.BoxGeometry(0.07, 0.03, 0.01), wx + 0.045, 1.52, z - 0.265, [0, 0, -Math.PI / 4]); k.add('greenN', new THREE.BoxGeometry(0.07, 0.03, 0.01), wx + 0.045, 1.48, z - 0.265, [0, 0, Math.PI / 4]); }
     else for (const a of [-1, 1]) k.add('redN', new THREE.BoxGeometry(0.15, 0.03, 0.01), wx, 1.5, z - 0.265, [0, 0, a * Math.PI / 4]);
-    if (i === 11) continue;
+    if (i === TURNSTILES.n - 1) continue;
     // ротор: ось наклонена к входящим, три штанги по 120°; верхняя — горизонтально поперёк прохода
     const hx = wx + 0.2, hy = 0.95, c = Math.SQRT1_2; k.cyl('steel', hx, hy, z, 0.07, 0.12, 0.07, 12, [Math.PI / 4, 0, 0]);
     for (let j = 0; j < 3; j++) { const f = j * Math.PI * 2 / 3 + (open ? 0.35 : 0), dx = Math.cos(f), dy = -Math.sin(f) * c, dz = -Math.sin(f) * c, L = 0.5;
       const g = new THREE.CylinderGeometry(0.018, 0.018, L, 8); g.rotateX(Math.PI / 2); g.lookAt(new THREE.Vector3(dx, dy, dz)); k.add('steel', g, hx + dx * L / 2, hy + dy * L / 2, z + dz * L / 2); }
     // поручень от конца штанги до соседней тумбы: проход остаётся 0,7 м
-    const r0 = x + 0.16 + 0.7, r1 = x + 30 / 11 - 0.16; for (const px of [r0, r1]) k.cyl('steel', W(px), 0.48, z, 0.025, 0.96, 0.025, 8); k.cyl('steel', W((r0 + r1) / 2), 0.96, z, 0.03, r1 - r0, 0.03, 8, [0, 0, Math.PI / 2]);
+    const r0 = x + 0.16 + 0.7, r1 = turnstileX(i + 1) - 0.16; for (const px of [r0, r1]) k.cyl('steel', W(px), 0.48, z, 0.025, 0.96, 0.025, 8); k.cyl('steel', W((r0 + r1) / 2), 0.96, z, 0.03, r1 - r0, 0.03, 8, [0, 0, Math.PI / 2]);
     k.box('glass', W((r0 + r1) / 2), 0.55, z, r1 - r0 - 0.06, 0.7, 0.02);
   }
   for (const s of [-1, 1]) k.box('dark', W(s * 1.6), 1.4, z - 2.2, 0.35, 2.8, 0.6); k.box('dark', W(0), 2.9, z - 2.2, 3.6, 0.35, 0.6); k.box('cyan', W(0), 2.7, z - 2.5, 3, 0.08, 0.08);

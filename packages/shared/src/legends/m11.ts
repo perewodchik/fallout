@@ -6,7 +6,7 @@ import { S } from '../stages.ts';
 import type { DlgNode, Interactable } from '../mission.ts';
 import type { ItemDef } from '../items.ts';
 import { HALLS, inHalls } from './halls.ts';
-import { PLATEAU, inPlateau, pw } from './plateau.ts';
+import { PLATEAU, TURN_IN_AT, inPlateau, pw } from './plateau.ts';
 import { EXPO_KPP } from './expo.ts';
 
 type P = [number, number];
@@ -62,7 +62,7 @@ export function m11Goal(f: Record<string, unknown>, w: Record<string, unknown>, 
   if (!f.m11_call || f.m11_bye) return null;
   const city = inPlateau(x), hall = inHalls(x), [lx, lz] = [x - pw(0, 0)[0], z], inside = city && Math.abs(lx) < PLATEAU.wall.x1 && lz < PLATEAU.wall.z1 - 1;
   const door = (d: { x: number; z: number; d: number }): P => pw(d.x, d.z + d.d / 2 + 2.4);
-  const road = (to: P, name: string, inner: P): { at: P[]; way: string } => hall ? { at: [inner], way: '' } : inside ? { at: [to], way: '' } : city ? { at: [pw(0, PLATEAU.wall.z1 + 6.5)], way: 'Вход в город через турникет Арки, по тому же пропуску' } : { at: [[EXPO_KPP.booth[0] - 1, EXPO_KPP.booth[1] + 2]], way: `${name} в городе «Прогресс». Въезд только на машине: КПП «Серпантин» на востоке долины, вы в гостевом списке` };
+  const road = (to: P, name: string, inner: P): { at: P[]; way: string } => hall ? { at: [inner], way: '' } : inside ? { at: [to], way: '' } : city ? { at: [TURN_IN_AT], way: 'Вход в город через турникет Арки, по тому же пропуску' } : { at: [[EXPO_KPP.booth[0] - 1, EXPO_KPP.booth[1] + 2]], way: `${name} в городе «Прогресс». Въезд только на машине: КПП «Серпантин» на востоке долины, вы в гостевом списке` };
   if (f.m11_regulator) {
     const r = hall ? null : inside ? pw(0, PLATEAU.wall.z1 - 6.5) : null;
     return { id: 'm11_out', goal: w.m11_sun === 'dark' ? 'Регулятор у вас. Роботы сбоят: пробейтесь к Арке и выйдите из города' : 'Регулятор у вас. Вернитесь к Арке и выйдите из города', hint: 'У выхода вас вызовет Вера', at: r ? [r] : [] };

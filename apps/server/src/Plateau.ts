@@ -88,7 +88,7 @@ export class Plateau {
   turnIn(p: Player, it: Interactable) {
     const guest = this.m.towns.m11.on, free = !!this.m.flags.m11_regulator;   // по делу пускают и ночью, а после него — всегда без билета
     if (!guest && isBetween(this.room.worldTime, ...PLATEAU_CLOSED)) { this.deny(p, it, 'Выставка закрыта с 23:00 до 09:00. Постовой: «Приходите завтра, товарищи!»'); return; }
-    if (!free && !TURNSTILE_PASSES.some(id => (p.inv[id] ?? 0) > 0)) { this.deny(p, it, 'Турникет мигает красным: нужен билет — касса слева от Арки'); return; }
+    if (!free && !TURNSTILE_PASSES.some(id => (p.inv[id] ?? 0) > 0)) { this.deny(p, it, (p.inv.expo_car_pass ?? 0) > 0 ? 'Турникет мигает красным: пропуск на машину — не билет. Билет — в кассе слева от Арки' : 'Турникет мигает красным: нужен билет — касса слева от Арки'); return; }
     if (!NO_FRISK_PASSES.some(id => (p.inv[id] ?? 0) > 0)) this.frisk(p);
     this.m.travel(p, it);
   }

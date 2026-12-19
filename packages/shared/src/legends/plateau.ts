@@ -327,6 +327,15 @@ export const TOPIARY: [number, number][] = [
 
 /** Стелы-плакаты по бокам входа на аллею с Проспекта */
 export const STELE_X = 8.5, STELE_Z = 70;
+/** Турникеты Арки: 12 тумб от x −15 до 15, открыты 4-я, 6-я и 8-я; проход 0,7 м — справа от открытой тумбы (вид — Plateau.tsx makeWall).
+ *  Вход — через середину открытых (6-я), выход — через левую (4-я) */
+export const TURNSTILES = { n: 12, x0: -15, x1: 15, open: [4, 6, 8] };
+export const turnstileX = (i: number) => TURNSTILES.x0 + i * (TURNSTILES.x1 - TURNSTILES.x0) / (TURNSTILES.n - 1);
+/** Середина прохода у открытой тумбы i: между тумбой и поручнем соседней */
+const turnGap = (i: number) => turnstileX(i) + 0.16 + 0.35;
+export const TURN_IN_X = turnGap(6), TURN_OUT_X = turnGap(4);
+/** Точка E входа у турникетов (мировые): на неё же ведёт метка M11 */
+export const TURN_IN_AT = pw(TURN_IN_X, P.wall.z1 + 2.3);
 /** Кассы Арки снаружи и будки Справочного бюро и Сберкассы внутри (центры) */
 export const ARCH_KASSY: [number, number][] = [[-30, P.wall.z1 + 10], [30, P.wall.z1 + 10]];
 export const ARCH_BOOTHS: [number, number][] = [[-26, P.wall.z1 - 12], [26, P.wall.z1 - 12]];
@@ -459,16 +468,19 @@ export const PLATEAU_INTERACT: Interactable[] = [
   // Арка
   I('zp_kassa', 'Касса Арки: суточный билет (100 крышек или 25 жетонов)', at(ARCH_KASSY[0][0], ARCH_KASSY[0][1] + 4.2), 1.8, 0),
   I('zp_kvass', `Бочка «Квас»: кружка за ${KVASS_CUP.cost} крышки`, at(KVASS[0] + 1.1, KVASS[1] + 1.4), 1.5, 0),
-  I('zp_turn_in', 'Турникет Арки: войти на Выставку (билет, досмотр оружия)', at(0, P.wall.z1 + 6.5), 3, 0, at(0, P.wall.z1 - 8)),
-  I('zp_turn_out', 'Турникет Арки: выйти и забрать вещи из камеры хранения', at(0, P.wall.z1 - 6.5), 3, 0, at(0, P.wall.z1 + 8)),
+  // точки — у самих открытых проходов (#123: точка стояла в 6,5 м перед линией, и у турникета подсказка уже гасла)
+  I('zp_turn_in', 'Турникет Арки: войти на Выставку (билет, досмотр оружия)', TURN_IN_AT, 3.3, 0, at(0, P.wall.z1 - 8)),
+  I('zp_turn_out', 'Турникет Арки: выйти и забрать вещи из камеры хранения', at(TURN_OUT_X, P.wall.z1 - 2.3), 3.3, 0, at(0, P.wall.z1 + 8)),
   // окон города больше нет: Сберкасса, экскурсовод и меняла — люди (legends/progress.ts)
 ];
 
 /** Сцены переходов (rides.ts). Точка «to» сцены совпадает с it.to — там сервер ставит героя */
 const R = (x: number, y: number, z: number): [number, number, number] => [x, y, z], AX = pw(0, 0)[0], AZ = P.wall.z1;
 export const PLATEAU_RIDES: Record<string, Ride> = {
-  zp_turn_in: { in: 1.6, out: 1.4, from: [R(AX, 0, AZ + 3.5), R(AX, 0, AZ)], to: [R(AX, 0, AZ - 2), R(AX, 0, AZ - 5), R(AX, 0, AZ - 8)], pose: 'walk', label: 'Турникет Арки «Прогресс»' },
-  zp_turn_out: { in: 1.6, out: 1.4, from: [R(AX, 0, AZ - 3.5), R(AX, 0, AZ)], to: [R(AX, 0, AZ + 2), R(AX, 0, AZ + 5), R(AX, 0, AZ + 8)], pose: 'walk', label: 'Турникет Арки на выход' },
+  // без затемнения: герой на глазах проходит открытый турникет (ротор провернётся), на входе — сквозь рамку металлоискателя (#081).
+  // Раньше путь шёл по x = 0, то есть сквозь стекло между закрытыми тумбами
+  zp_turn_in: { in: 1.6, out: 1.4, from: [R(AX + TURN_IN_X, 0, AZ + 1.8), R(AX + TURN_IN_X, 0, AZ)], to: [R(AX + TURN_IN_X, 0, AZ), R(AX + TURN_IN_X, 0, AZ - 1.2), R(AX, 0, AZ - 2.2), R(AX, 0, AZ - 5), R(AX, 0, AZ - 8)], pose: 'walk', open: true, label: 'Турникет Арки «Прогресс»' },
+  zp_turn_out: { in: 1.6, out: 1.4, from: [R(AX + TURN_OUT_X, 0, AZ - 1.8), R(AX + TURN_OUT_X, 0, AZ)], to: [R(AX + TURN_OUT_X, 0, AZ), R(AX + TURN_OUT_X, 0, AZ + 2), R(AX, 0, AZ + 5), R(AX, 0, AZ + 8)], pose: 'walk', open: true, label: 'Турникет Арки на выход' },
 };
 
 /** Латунный номерок камеры хранения: пока он у вас, сданные стволы ждут на выходе */
