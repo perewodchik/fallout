@@ -49,9 +49,9 @@ export function CosmosShow() {
     {Array.from({ length: 14 }, (_, i) => <mesh key={i} ref={m => { if (m) smoke.current[i] = m; }} material={fog} visible={false} raycast={noRay}><sphereGeometry args={[0.6, 12, 8]} /></mesh>)}
     {Array.from({ length: 4 }, (_, i) => { const a = i * PI / 2 + PI / 4; return <mesh key={i} ref={m => { if (m) flames.current[i] = m; }} position={[x + Math.sin(a) * 1.75, 0.12, Math.cos(a) * 1.75]} material={fire} visible={false} raycast={noRay}><coneGeometry args={[0.22, 1.2, 10]} /></mesh>; })}
     {Array.from({ length: 16 }, (_, i) => { const a = i / 16 * PI * 2; return <mesh key={i} position={[x + Math.sin(a) * 2.42, 0.33, Math.cos(a) * 2.42]} material={lamps} raycast={noRay}><sphereGeometry args={[0.07, 8, 6]} /></mesh>; })}
-    {/* табло пуска на стойке с пускового стола, над витриной, лицом к входу */}
-    <group position={[x, 2.95, 2.1]}><mesh position={[0, -1.31, -0.05]} material={plain('steel')} raycast={noRay}><boxGeometry args={[0.1, 2.3, 0.1]} /></mesh><mesh material={plain('dark')} raycast={noRay}><boxGeometry args={[1.9, 0.52, 0.08]} /></mesh>
-      <mesh position={[0, 0, 0.045]} raycast={noRay}><planeGeometry args={[1.8, 0.45]} /><meshStandardMaterial map={board.t} emissiveMap={board.t} emissive="white" emissiveIntensity={1.4} /></mesh></group>
+    {/* табло пуска на стойке у края пускового стола, вполоборота к входу — ракету не закрывает */}
+    <group position={[x - 1.95, 2.3, 1.25]} rotation-y={0.2}><mesh position={[0, -1.0, -0.05]} material={plain('steel')} raycast={noRay}><boxGeometry args={[0.08, 1.7, 0.08]} /></mesh><mesh material={plain('dark')} raycast={noRay}><boxGeometry args={[1.3, 0.38, 0.08]} /></mesh>
+      <mesh position={[0, 0, 0.045]} raycast={noRay}><planeGeometry args={[1.22, 0.32]} /><meshStandardMaterial map={board.t} emissiveMap={board.t} emissive="white" emissiveIntensity={1.4} /></mesh></group>
     <group ref={sat}>
       <mesh material={plain('steel')} raycast={noRay}><sphereGeometry args={[0.28, 16, 12]} /></mesh>
       {[0, 1, 2, 3].map(i => <mesh key={i} position={[-0.25, (i % 2 ? 1 : -1) * 0.1, (i > 1 ? 1 : -1) * 0.1]} rotation={[0, 0, PI / 2 + (i % 2 ? -0.25 : 0.25)]} material={plain('steel')} raycast={noRay}><cylinderGeometry args={[0.008, 0.008, 1.3, 4]} /></mesh>)}
