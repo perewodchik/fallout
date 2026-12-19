@@ -2,7 +2,7 @@
 // Реализует механики 3, 4 (пеленгация и тарелка «Око»), 13 (перфокарты Алтына), 14 (прикрытие на Колесе и порванный дневник),
 // 8 и 9 (нормализация паролей и неуправляемый патруль «Витязь»), 11 и 12 (ремонт опор и рейс-оборона «Стрелы» + расписание),
 // 15 (передача «Помнящие»: последствия; сама передача — Efir.ts).
-import { ENEMIES, ES, ITEMS, SCHOOL, skillValue, type Inv } from '@db/shared';
+import { ENEMIES, ES, ITEMS, SCHOOL, WHEEL, skillValue, type Inv } from '@db/shared';
 import {
   ALTYN_MAX_REFLASHES, ALTYN_SLOTS,
   L09_COVER_CHECKS, L09_GATE_PASS, L09_GATE_POS, L09_PRISONERS_TOTAL,
@@ -137,6 +137,8 @@ export class MednogorskController {
   private l09ZhgutEscorted = false;
   private l09FuelSabotaged = false;
   private l09Completed = false;
+  /** После ворот кто-то побывал внутри ограды: выход наружу закрывает задание */
+  private l09WasIn = false;
   isL09Blown() { return this.l09Blown; }
   isL09Undercover() { return this.l09GateOpened && this.l09WearingMask && !this.l09Blown; }
   /** Что видит привратник Ржавый: маскировку, маску, пропущен ли уже, раскрыт ли */
@@ -144,7 +146,7 @@ export class MednogorskController {
   /** Ржавый пропустил «Сыча» в ворота; doubt — с сомнением (перепутал кличку пса): подозрение с порога */
   l09PassGate(p: Player, doubt: number) {
     if (!this.l09HasDisguise || this.l09GateOpened || this.l09Blown) return;
-    this.l09GateOpened = true; this.l09Active = true; this.l09InsiderId = p.id;
+    this.l09GateOpened = true; this.l09Active = true; this.l09InsiderId = p.id; this.leg.set('l09_inside', true);   // Жгут переходит с шоссе на «Колесо»
     this.say('Ржавый', doubt ? 'Иди. Но я за тобой пригляжу, Сыч.' : 'Проходи, Сыч. Король заждался дани с Заставы. Противогаз не снимай, пылища.');
     if (doubt) this.addSuspicion(doubt, 'Ржавый засомневался на воротах');
     this.sync(); this.room.saveAll();
@@ -381,7 +383,7 @@ export class MednogorskController {
     if (act === 'l09_prisoner') { this.l09FreePrisoner(p); return true; }
     if (act === 'l09_zhgut') { this.l09TalkZhgut(p); return true; }
     if (act === 'l09_fuel') { this.l09SabotageFuel(p); return true; }
-    if (act === 'l09_escape') { this.l09Escape(p); return true; }
+    if (act === 'l09_escape') { this.l09EscapeAsk(p); return true; }
 
     // — L05 —
     if (act === 'l05_open') { this.l05Open = true; this.sync(); return true; }
@@ -792,7 +794,9 @@ export class MednogorskController {
       const sp = this.room.players.get(this.l09SpotterId);
       if (sp) this.grant(sp, { sych_diary: 1 }, 'Вторая половина дневника Сыча');
     }
-    this.say('Пульс-3', 'Дневник Сыча разорван пополам: верхняя часть (А) у инсайдера, нижняя (Б) — у напарника снаружи. Надевайте маску и идите к воротам «Колеса»!');
+    this.say(p.name, this.l09SpotterId
+      ? 'Куртка, противогаз и дневник. Дневник порван: верх у меня, низ у напарника. Пароль ворот и кличка пса где-то там.'
+      : 'Куртка, противогаз и дневник Сыча. В дневнике пароль ворот «Колеса» и кличка его пса.');
     this.l09Open = true;
     this.sync();
     this.room.saveAll();
@@ -802,7 +806,7 @@ export class MednogorskController {
     this.l09SpotterId = p.id;
     if (this.l09InsiderId === p.id) this.l09InsiderId = null;
     this.l09Open = true;
-    this.say('Рация', `${p.name} занял холм с биноклем и второй половиной дневника (Б). Диктуйте ответы инсайдеру!`);
+    this.say('Рация', `${p.name} на холме с биноклем. Вторая половина дневника у него: подсказывайте тому, кто внутри.`);
     this.sync();
   }
 
@@ -822,7 +826,7 @@ export class MednogorskController {
       this.l09Blown = true;
       this.leg.set('l09_blown', true);
       for (const e of this.room.enemies) if (e.tag.startsWith('wild:wheel') && e.state !== ES.Dead) { e.passive = false; e.alert = Math.max(e.alert, 20); }
-      this.say('Король Покрышек', '«ЭТО НЕ СЫЧ!! Ребята, бей чужака!» Весь лагерь Колеса враждебен!');
+      this.say('Король Покрышек', 'Это не Сыч! Ребята, бей чужака!');
       const def = ENEMIES.raider;
       if (def) {
         for (let i = 0; i < 3; i++) {
@@ -885,6 +889,7 @@ export class MednogorskController {
   }
 
   private l09FreePrisoner(p: Player) {
+    if (!this.l09Active) { this.deny('l09_cages', 'Клетки под охраной. Вывести пленных можно только своему, под видом допроса'); return; }
     if (this.l09PrisonersFreed >= L09_PRISONERS_TOTAL) {
       this.deny('l09_cages', 'Все пленные уже выведены из клеток!');
       return;
@@ -897,13 +902,16 @@ export class MednogorskController {
   }
 
   private l09TalkZhgut(p: Player) {
+    if (!this.l09Active || this.l09ZhgutEscorted) return;
     this.l09ZhgutTalked = true;
     this.l09ZhgutEscorted = true;
     this.leg.set('l09_zhgut_freed', true);
     const letterSent = !!this.leg.get('l04_zhgut_letter_delivered');
     this.say('Жгут', letterSent
-      ? '«Отец… шериф ждёт меня у ворот один?! Выводите меня скорее, я прикрою спину стихом и трубой!»'
-      : '«Ты знаешь про Лаптева? Тихо… Пошли отсюда. Я сам решу — к отцу идти или на восток.»');
+      ? 'Отец ждёт у ворот? Один? Он с ума сошёл, его тут каждая собака знает. Уходим, пока Король на ринге.'
+      : this.leg.get('knows_zhgut_is_laptev_son')
+        ? 'Ты тот, кто про кружку на подоконнике говорил. Ладно. Выведи меня, а к отцу или на восток, я сам решу.'
+        : 'Сыч? Ты не Сыч, Сыч мне ни разу слова не сказал. Ладно, плевать. Если уходишь отсюда, я с тобой.');
     this.sync();
     this.room.saveAll();
   }
@@ -917,16 +925,29 @@ export class MednogorskController {
     this.room.saveAll();
   }
 
+  /** Кто-то из отряда сейчас внутри ограды «Колеса» */
+  private l09AnyInside() {
+    for (const pl of this.room.players.values()) if (pl.s.x > WHEEL.x0 && pl.s.x < WHEEL.x1 && pl.s.z > WHEEL.z0 && pl.s.z < WHEEL.z1) return true;
+    return false;
+  }
+  /** Сделано ли внутри хоть одно дело: уйти ни с чем — не конец задания, можно вернуться через ворота */
+  private l09AnyJob() { return this.l09StashLooted || this.l09PrisonersFreed > 0 || this.l09ZhgutEscorted || this.l09FuelSabotaged; }
+  /** Кнопка «Уйти» в окне: засчитывается только за воротами */
+  private l09EscapeAsk(p: Player) {
+    if (this.l09Completed || !this.l09Active) return;
+    if (this.l09AnyInside()) { this.deny('l09_gate', 'Сначала выйдите за ворота «Колеса»'); return; }
+    this.l09Escape(p);
+  }
   private l09Escape(p: Player) {
     if (this.l09Completed) return;
     this.l09Completed = true;
     this.l09Active = false;
     const chase = this.l09Suspicion > 70 || this.l09Blown;
-    this.leg.setMany({ l09_done: true, l09_outcome: chase ? 'chase' : 'clean' });
+    this.leg.setMany({ l09_done: true, l09_outcome: chase ? 'chase' : 'clean', l09_inside: false });
     this.room.giveXp(1100, '«Чужое лицо» завершено');
-    this.say('Пульс-3', chase
-      ? 'Вырвались с «Колеса» под погоню! Подозрение было выше 70 — берегитесь хвоста на шоссе!'
-      : 'Чистый уход с базы «Колесо»! Прикрытие Сыча сработало безупречно.');
+    this.say(chase ? 'Рация' : p.name, chase
+      ? 'Вырвались! Но за воротами заводят мотоциклы: на шоссе будет погоня.'
+      : 'Ушли тихо. Ржавый ещё помахал вслед: «Не задерживайся в другой раз, Сыч».');
     this.sync();
     this.room.saveAll();
   }
@@ -1281,6 +1302,13 @@ export class MednogorskController {
       }
     }
 
+    // 1б. L09: вышли за ворота «Колеса», сделав дело (или раскрытыми) — задание закрыто
+    if (this.l09Active && !this.l09Completed) {
+      const inside = this.l09AnyInside();
+      if (inside) this.l09WasIn = true;
+      else if (this.l09WasIn && (this.l09AnyJob() || this.l09Blown)) { this.l09WasIn = false; this.l09Escape(this.room.players.get(this.l09InsiderId ?? '') ?? this.room.players.values().next().value!); dirty = true; }
+    }
+
     // 2. L07: откат домкрата в соло на опорах + рейс-оборона + расписание «Стрелы»
     if (this.isSolo()) {
       for (const py of Object.values(this.l07Pylons)) {
@@ -1578,6 +1606,7 @@ export class MednogorskController {
       this.l09ZhgutEscorted = !!raw.l09.zhgutEscorted;
       this.l09FuelSabotaged = !!raw.l09.fuelSabotaged;
       this.l09Completed = !!raw.l09.completed;
+      if (this.l09GateOpened && !this.l09Completed && !this.leg.get('l09_inside')) this.leg.set('l09_inside', true);   // сохранения до флага
     }
     if (raw.l05) {
       this.l05Stage = raw.l05.stage ?? 'idle';

@@ -1,12 +1,13 @@
 // Побочные задания одним списком: название, текущий шаг, подсказка и точка на карте. Считаются по флагам мира, поэтому одинаково
 // видны на экране, в браслете, на компасе и на карте. Новое задание — новая функция в QUESTS.
-import { FORT, PATROL, FORT_STANDS, COURIER } from './legends/arsenal.ts';
+import { FORT, PATROL, FORT_STANDS, COURIER, FORT_DWELLERS } from './legends/arsenal.ts';
 import { VITYAZ_PASSWORDS, PUNCHCARDS, ALTYN_POS, L09_SYCH_POS, L09_OVERLOOK_POS, L09_STASH_POS, L09_CAGES_POS, L09_ZHGUT_POS, L09_FUEL_POS, type MsgMednogorsk } from './legends/mednogorsk.ts';
 import { UNION_CASES, YURKO_HIDEOUT, R04_STAKES, type UnionTab, type UnionView } from './legends/union.ts';
-import { GORA, WHEEL, WHEEL_RZHAVY } from './places.ts';
+import { GORA, WHEEL_RZHAVY } from './places.ts';
 import { HALLS } from './legends/halls.ts';
 import { PLATEAU as PL, LIDA_DOOR, TOLK_STALLS, pw } from './legends/plateau.ts';
 import { Z02_STOPS } from './legends/progress.ts';
+import { GHOUL_DEN } from './chapter2.ts';
 
 export interface SideQuest { id: string; title: string; /** шаг: смена шага — всплывашка */ step: string; goal: string; hint: string; at: [number, number][]; done?: boolean;
   /** с чего всё началось; что уже сделано; какие есть пути (подпись, текст) */ story?: string; log?: string[]; ways?: [string, string][] }
@@ -177,15 +178,32 @@ const z13 = ({ flags: f }: QuestCtx): SideQuest | null => {
   return r;
 };
 
+// ——— Ржавый Брод: дела шерифа, мэра и бармена. Пока ищут Веру, их ведёт цель главы (chapter2goal.ts);
+// после ответа о Вере взятое и недоделанное дело живёт здесь, иначе оно пропадало из журнала и с карты ———
+const RF_SHERIFF: [number, number] = [486.4, -308.6], RF_MAYOR: [number, number] = [515.2, -306], RF_BARMAN: [number, number] = [500, -342], RF_VALET: [number, number] = [496, -334.4], RF_LEAK: [number, number] = [518, -321];
+const rfJob = (id: string, title: string, [job, done, paid]: [string, string, string], who: string, backTo: string, back: [number, number], work: Step, story: string) => ({ flags: f }: QuestCtx): SideQuest | null => {
+  if (!f.veraInfo || !(f[job] || f[done])) return null;
+  const r = q(id, title, f[paid] ? ['done', `${who} рассчитался`, ''] : f[done] ? ['back', `Дело сделано. Вернитесь ${backTo} за крышками`, 'Обещано шестьдесят крышек', back] : work);
+  r.story = story; return r;
+};
+const rfSheriff = rfJob('rf_den', 'Гули под опорой', ['sheriffJob', 'sheriffDone', 'sheriffPaid'], 'Шериф Колт', 'к шерифу Колту на западную баржу', RF_SHERIFF,
+  ['den', 'Перебейте гулей у южной опоры моста', 'Южный берег, западнее ворот Брода. Их там четверо, может больше', GHOUL_DEN[0]], 'Под южной опорой моста завелись гули, и торговцы Брода перестали ходить к воде. У шерифа Колта на них нет людей.');
+const rfMayor = rfJob('rf_leak', 'Течь на барже', ['mayorJob', 'mayorDone', 'mayorPaid'], 'Мэр Ковыль', 'к мэру Ковылю на восточную баржу', RF_MAYOR,
+  ['leak', 'Заварите течь на корме восточной баржи', 'Вдвоём: один держит заплату, второй варит. Один справится с Ремонтом 30', RF_LEAK], 'Баржа мэра Ковыля с запасами Брода течёт который год, а заварить шов некому.');
+const rfBar = rfJob('rf_valet', 'Шулер в салуне', ['barJob', 'valetDone', 'barPaid'], 'Бармен Сёма', 'к бармену Сёме в салун', RF_BARMAN,
+  ['valet', 'Обыграйте или поймайте шулера Валета', 'Валет сидит за столом «Девятки» у западной стены салуна. Следите за его руками или сыграйте честно', RF_VALET], 'Валет обдирает гостей салуна «Ржавый якорь» в «Девятку», и бармен Сёма хочет, чтобы это кончилось.');
+
+/** Клетка Сеньки и трон Короля на «Колесе» (places.ts: cage_senka, wheel_king); Рубеж у ворот форта */
+const SENKA_CAGE: [number, number] = [314, -20], KING_THRONE: [number, number] = [311, 0], RUBEZH = ((d = FORT_DWELLERS.find(x => x.id === 'rubezh')!): [number, number] => [d.x, d.z])();
 const QUESTS: ((c: QuestCtx) => SideQuest | null)[] = [
-  altyn, borrowed, z02, z03, z04, z05, z10, z13,
+  altyn, borrowed, z02, z03, z04, z05, z10, z13, rfSheriff, rfMayor, rfBar,
   ({ flags: f }) => !(f.order_seen || f.order_pass || f.order_trial || f.order_in) ? null : q('order', 'Стальной Купол',
     f.order_suit ? ['done', 'Вы — послушники Ордена, и «Молот» вам впору', ''] :
     f.order_in ? ['suit', 'Ангар открыт. Наденьте силовую броню «Молот»', 'Подойдите к спине костюма и нажмите «действие». Выйти из брони — J', [FORT_STANDS[0][0], FORT_STANDS[0][1] - 2]] :
     f.order_core ? ['back', 'Отнесите ячейку Командору Ворону в Цитадель', 'Цитадель — большое здание с колоннами напротив ворот', [FORT.hq.x, FORT.hq.z]] :
     f.order_trial ? ['wreck', 'Найдите пропавший дозор и снимите ячейку с разбитого «Молота»', 'Дозор лежит в степи к юго-западу от форта. Рядом ходят часовые машины: держите укрытие между собой и стволом', [PATROL.x, PATROL.z]] :
     f.order_pass ? ['voron', 'Пропуск получен. Поговорите с Командором Вороном в Цитадели', 'Прямо от ворот через плац. Ворон расскажет, как заслужить силовую броню', [FORT.hq.x, FORT.hq.z]] :
-    ['gate', 'В форт «Арсенал-9» не пускают без пропуска. Получите его у Паладина Рубежа', f.order_tag ? 'Планшет связного у вас. Отдайте его Рубежу у ворот' : 'Рубеж стоит у ворот. Его можно уговорить, заплатить сбор или вернуть планшет связного: его мотоцикл лежит у дороги к северо-востоку от ворот', f.order_tag ? [FORT.gate.x + 3, FORT.gate.z] : [COURIER.x, COURIER.z]]),
+    ['gate', 'В форт «Арсенал-9» не пускают без пропуска. Получите его у Паладина Рубежа', f.order_tag ? 'Планшет связного у вас. Отдайте его Рубежу у ворот' : 'Рубеж стоит у ворот. Его можно уговорить, заплатить сбор или вернуть планшет связного: его мотоцикл лежит у дороги к северо-востоку от ворот', f.order_tag ? RUBEZH : [COURIER.x, COURIER.z]]),
   ({ l05: l }) => {
     if (!l || l.stage === 'idle') return null; const p = VITYAZ_PASSWORDS[0], know = l.cluesFound.includes(p.id), at: [number, number] = [l.x, l.z];
     return q('vityaz', 'Последний патруль', l.stage === 'done' ? ['done', 'Смена «Витязя» окончена', ''] :
@@ -196,12 +214,12 @@ const QUESTS: ((c: QuestCtx) => SideQuest | null)[] = [
   },
   ({ flags: f }) => !f.hw_job ? null : q('water', 'Чистая вода',
     f.hw_done ? ['done', 'В Солнечных Холмах снова чистая вода', ''] : f.hw_open ? ['back', 'Вода пошла чистая. Вернитесь к деду Архипу', 'Он ждёт в Солнечных Холмах', [447, 96]] :
-    f.hw_fixed ? ['valve', 'Откройте вентиль под водонапорной башней', 'Вентиль внизу, у трубы', [441.7, 80]] : f.hw_got ? ['tank', 'Поставьте фильтр в бак на водонапорной башне', 'Наверх ведёт лестница', [438, 77.5]] : ['filter', 'Найдите запасной фильтр для водонапорной башни', 'Он лежит рядом с башней', [432.5, 75.6]]),
-  ({ flags: f }) => !f.senka_job ? null : q('senka', 'Клетка для Сеньки',
-    f.senka_paid ? ['done', 'Сенька дома', ''] : f.freed_senka ? ['back', 'Сенька свободен. Вернитесь к старосте Агафье в Сухой Ключ', '', [336.5, 565]] : ['cage', 'Освободите Сеньку на базе «Колесо»', 'Клетки в западном углу. Замок можно вскрыть тихо или сбить — но на шум сбежится вся банда', [WHEEL.x0 + 8, 0]]),
+    f.hw_fixed ? ['valve', 'Откройте вентиль под водонапорной башней', 'Вентиль внизу, у трубы', [441.7, 80]] : f.hw_got ? ['tank', 'Поставьте фильтр в бак на водонапорной башне', 'Наверх ведёт лестница', [438, 77.5]] : ['filter', 'Возьмите запасной фильтр в доме № 12, под мойкой', 'Дом № 12 стоит рядом с водонапорной башней, кухня в дальней от улицы половине', [432.5, 75.6]]),
+  ({ flags: f }) => !(f.senka_job || f.freed_senka) ? null : q('senka', 'Клетка для Сеньки',
+    f.senka_paid ? ['done', 'Сенька дома', ''] : f.freed_senka ? ['back', 'Сенька свободен. Вернитесь к старосте Агафье в Сухой Ключ', '', [336.5, 565]] : ['cage', 'Освободите Сеньку на базе «Колесо»', 'Клетки у западной стены. Замок можно вскрыть тихо или сбить — но на шум сбежится вся банда', SENKA_CAGE]),
   ({ flags: f }) => !f.kl_song ? null : { ...q('song', 'Песня для колодца', f.kl_water ? ['done', 'В Сухом Ключе снова есть вода', ''] : ['play', 'Сыграйте на больших бутылках Дерева жажды: толстая, тонкая, рыжая, зелёная, снова толстая', 'Дерево растёт у колодца в Сухом Ключе. Сбились — начните с толстой', [324.2, 556]]), story: 'Колодец в Сухом Ключе пересох ещё до войны. Бабка деда Митрича верила, что вода ушла, потому что забыла свою песню.' },
   ({ flags: f }) => !f.king_job ? null : q('king', 'Король Покрышек',
-    f.king_paid ? ['done', 'Голова Гайка расплатился за Короля', ''] : f.kingDead ? ['back', 'Короля больше нет. Заберите награду у Головы Гайки на Горе Мусора', '', [1364, (GORA.z0 + GORA.z1) / 2 + 14]] : ['kill', 'Разберитесь с Королём Покрышек на «Колесе»', 'Не лезьте в ворота в лоб: по углам вышки со стрелками', [(WHEEL.x0 + WHEEL.x1) / 2, 0]]),
+    f.king_paid ? ['done', 'Голова Гайка расплатилась за Короля', ''] : f.kingDead ? ['back', 'Короля больше нет. Заберите награду у Головы Гайки на Горе Мусора', '', [1364, (GORA.z0 + GORA.z1) / 2 + 14]] : ['kill', 'Разберитесь с Королём Покрышек на «Колесе»', 'Он сидит на троне из шин у западной стены. Не лезьте в ворота в лоб: по углам вышки со стрелками', KING_THRONE]),
   post3, ...UNION_CASES.map(c => unionCase(c.tab)),
 ];
 export const sideQuests = (c: QuestCtx): SideQuest[] => QUESTS.map(f => f(c)).filter((x): x is SideQuest => !!x);

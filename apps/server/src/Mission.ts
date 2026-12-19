@@ -83,7 +83,12 @@ export class Mission {
   spawnPoint(slot: number): [number, number] { if (this.stage === S.alarm && this.flags.m00) return RANGE_SPAWN[slot % 4]; const c = CHECKPOINT[Math.min(this.stage, CHECKPOINT.length - 1)]; return c[slot % c.length]; }
   say(who: string, text: string) { this.room.fx.push({ k: 'say', who, text }); }
   /** Вошедший в середине главы (или после перезапуска) получает снаряжение своей комнаты, если оно уже должно у него быть */
-  ensureKit(p: Player) { if (this.stage >= S.med && !p.inv.pistol10) { addItems(p.inv, ROOM_KIT); p.looted.add(ROOM_LOCKERS[p.slot % 4].id); } if (this.stage >= S.med && !p.inv.pulse3) p.inv.pulse3 = 1; }
+  ensureKit(p: Player) {
+    if (this.stage >= S.med && !p.inv.pistol10) { addItems(p.inv, ROOM_KIT); p.looted.add(ROOM_LOCKERS[p.slot % 4].id); } if (this.stage >= S.med && !p.inv.pulse3) p.inv.pulse3 = 1;
+    // кассету Веры № 1 находят в серверной: в тире её ещё нет, после пролога (или без него) она есть у каждого
+    const prologue = this.stage === S.alarm && !!this.flags.m00 && !this.flags.m00_tape;
+    if (prologue) delete p.inv.tape1; else if (!p.inv.tape1) p.inv.tape1 = 1;
+  }
 
   /** Для world.json: только то, что переживает перезапуск (враги и дверь — заново с начала стадии, как чекпоинт) */
   saveState() { return { stage: this.stage, flags: this.flags, hvat: this.hvat, wipe: this.wipe, done: !!this.done, jobs: this.eco.saveState(), base: this.room.base.save(), suits: this.room.power.save(), time: Math.round(this.room.worldTime * 10) / 10, day: this.room.worldDay, respawnAt: this.room.camp.respawnAt || undefined, askedQ: this.room.camp.askedQ.length ? [...this.room.camp.askedQ] : undefined, legends: this.room.legends.save(), vaults: this.room.vaults.save() }; }
@@ -609,7 +614,7 @@ export class Mission {
     this.eco = new Economy(this, r); this.salvage = new Salvage(this, r); this.events = new Events(this, r); this.wild = new Wildlife(r); this.towns = new Towns(this, r);
     r.enemies = []; r.nades = [];
     r.drops = []; r.sendDrops();
-    for (const p of r.players.values()) { p.inv = chapterStartInv(p.profile.bg); p.looted.clear(); p.boxes = {}; p.weapon = ''; p.mags = {}; p.ammo = 0; r.respawn(p); r.sendInv(p); } r.sendRoster();
+    for (const p of r.players.values()) { p.inv = chapterStartInv(p.profile.bg); this.ensureKit(p); p.looted.clear(); p.boxes = {}; p.weapon = ''; p.mags = {}; p.ammo = 0; r.respawn(p); r.sendInv(p); } r.sendRoster();
     this.sendDlg(); this.setStage(S.alarm);
   }
 }
