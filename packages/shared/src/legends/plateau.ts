@@ -9,7 +9,7 @@ import type { Box, BoxKind } from '../world.ts';
 import type { Interactable } from '../mission.ts';
 import type { Ride } from '../rides.ts';
 import type { ItemDef } from '../items.ts';
-import { FERRIS, CAROUSEL, PARK_ITEMS, WHEEL_KASSA, WHEEL_DECK, WHEEL_DECK_Y, WHEEL_FARE, CAROUSEL_GATE, PLAYGROUND, TREE_TRUNK, parkBoxes, treeKind } from './plateauPark.ts';
+import { FERRIS, CAROUSEL, PARK_ITEMS, WHEEL_KASSA, WHEEL_DECK, WHEEL_DECK_Y, WHEEL_FARE, CAROUSEL_GATE, PLAYGROUND, TREE_TRUNK, DIRECTOR_BENCHES, parkBoxes, treeKind } from './plateauPark.ts';
 
 /** Начало координат сектора: всё ниже — в местных метрах (x — запад→восток, z — север→юг), в мир — плюс X0 */
 export const PLATEAU_X0 = 2400;
@@ -278,6 +278,7 @@ export const HOUSE_FENCE = (x: number): [number, number][] => { const dx = x - 3
 export const PARK_BENCHES: [number, number, number][] = [
   ...[-1, 1].flatMap(s => [75, 80, 92, 97].map(z => [s * 12.9, z, s > 0 ? -Math.PI / 2 : Math.PI / 2] as [number, number, number])),
   ...Array.from({ length: 8 }, (_, i) => { const a = (i + 0.5) / 8 * Math.PI * 2; return [P.carousel[0] + Math.cos(a) * CAROUSEL_BENCH_R, P.carousel[1] + Math.sin(a) * CAROUSEL_BENCH_R, -a - Math.PI / 2] as [number, number, number]; }),
+  ...DIRECTOR_BENCHES,   // у памятника в сквере Дирекции (plateauPark.ts)
 ];
 /** Жители за делом (progress.ts, PROGRESS_FOLK) и вещи при них. Владелец 19.12.2026: «чтобы там чувствовалась жизнь и больше он
  *  не был пустым» — у каждого человека своё дело и своя вещь под рукой: тачка садовника, штатив фотографа, шахматный столик

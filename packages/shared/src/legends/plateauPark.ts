@@ -119,7 +119,15 @@ export const canLeave = (code: string, t: number) => !code.startsWith('w:') || M
 /** Порода дерева у точки: ряды у фасадов и во дворах — липы (крупная крона из нескольких шапок), у стен — пирамидальные тополя,
  *  в сквере Дирекции и на аллее — стриженые шары. Раньше везде был шар на палочке (#093, #100, #165) */
 export type TreeKind = 'linden' | 'poplar' | 'ball';
-export const treeKind = (x: number, z: number): TreeKind => Math.abs(x) > 68 || z > 99 ? 'poplar' : (x > -21 && x < -5 && z > -25 && z < -1) || (Math.abs(x) < 21 && z > 70 && z < 98) ? 'ball' : 'linden';
+export const treeKind = (x: number, z: number): TreeKind => Math.abs(x) > 68 || z > 99 ? 'poplar' : Math.abs(x) < 21 && z > 70 && z < 98 ? 'ball' : 'linden';
+
+// ——— сквер Дирекции за Шпилем ———
+/** Сквер Дирекции (#166: «поприкольнее»): посередине газона — памятник Главному конструктору Выставки на гранитном постаменте
+ *  (поднял над головой модель Шпиля), вокруг — круглая клумба, гранитное кольцо дорожки с четырьмя скамьями, от проходов в
+ *  изгороди к кольцу — дорожки. По углам — липы (были шары на палочке). Центр и радиусы */
+export const DIRECTOR_SQ = { x: -13, z: -13, plinth: 1.5, plinthH: 1.9, bed: 2.3, ring: 3.7, gap: 1.8 };
+/** Скамьи у кольца: x, z, куда смотрит сидящий (на памятник) */
+export const DIRECTOR_BENCHES: [number, number, number][] = [0, 1, 2, 3].map(i => { const a = (i + 0.5) * Math.PI / 2, r = DIRECTOR_SQ.ring - 0.5; return [DIRECTOR_SQ.x + Math.cos(a) * r, DIRECTOR_SQ.z + Math.sin(a) * r, Math.atan2(-Math.cos(a), -Math.sin(a))]; });
 /** Ствол дерева — столкновение по ширине ствола, крона над головой */
 export const TREE_TRUNK = { linden: 0.5, poplar: 0.45, ball: 0.36 } as const;
 
@@ -147,6 +155,8 @@ export function parkBoxes(fountainsX: number[], prospectZ: number): Box[] {
   out.push({ x: X0 + WHEEL_KASSA[0], z: WHEEL_KASSA[1], w: 2.4, d: 2, h: 2.9, kind: 'kiosk' });
   // карусель: платформа кругом (раньше — крест из двух прямоугольников, у краёв невидимые углы)
   out.push(...discBoxes(X0 + CAROUSEL.x, CAROUSEL.z, CAROUSEL.r, 'pavilion', 3.4));
+  // сквер Дирекции: постамент памятника
+  out.push({ x: X0 + DIRECTOR_SQ.x, z: DIRECTOR_SQ.z, w: DIRECTOR_SQ.plinth, d: DIRECTOR_SQ.plinth, h: DIRECTOR_SQ.plinthH + 2.2, kind: 'pillar' });
   // «Комета»: опоры (под путём проходят), посадочный помост и сошедшая вагонетка
   for (const [x, z, h] of KOMETA_POSTS) out.push({ x: X0 + x, z, w: 0.6, d: 0.6, h: h + 0.2, kind: 'frame' });
   { const [x, z, a] = KOMETA_CAR, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)); out.push({ x: X0 + x, z, w: 1.3 * c + 2.1 * s, d: 1.3 * s + 2.1 * c, h: 1.1, kind: 'prop' }); }

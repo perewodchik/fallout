@@ -13,7 +13,8 @@ import { PAL } from './style/palette';
 import { PlateauLife } from './PlateauLife';
 import { ExpoTop } from './ExpoGate';
 import { SlumStreet, makeMesas, wastelandLook } from './SlumStreet';
-import { PlateauPark } from './PlateauPark';
+import { PlateauPark, hedgeGeo, shrubGeo } from './PlateauPark';
+import { DIRECTOR_SQ } from '@db/shared';
 import {
   PLATEAU, PLATEAU_X0, PLATEAU_BOXES, LIDA_DOOR, HOUSE7, PARTERRES, PARTERRE_VASES, HOUSE_KIND, HOUSE_FENCE, YARD_LOUNGE, STREET_CANS, PARK_BENCHES, PROSPECT_SHOPS, CAFE_TABLES, TOPIARY, SLUM_SHACKS, PROSPECT_LAMPS, PROSPECT_BEDS, PROSPECT_BENCHES, ALLEY_LAMPS, ALLEY_PLANTS, SLUM_LAMPS, FIRE_BARRELS, CARAVANS, TOLK_STALLS, RAIL_PILLARS, FUTURE_HOUSES, CROWD_LOOPS, ZAVTRA,
   ARCH_KASSY, ARCH_BOOTHS, ROBOT_POSTS, PARK_SIGN, TOLK_SIGN, KVARTAL_SIGN, ALLEY_LAMP_X, ALLEY_PLANT_X, STELE_X, STELE_Z, SLUM_LAMP_Z, FIRE_Z, SERP_GATE_Z, GARLAND_R, CAROUSEL_BENCH_R, design,
@@ -155,12 +156,15 @@ function makeGreen(k: Kit) {
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0;
     k.ground('lawn', W(x0), z0, W(x1), z1, 0.03);
     // бордюр: гранитный поребрик и стриженый кустарник поверх
-    for (const [x, z, bw, bd] of [[cx, z0, w, 0.5], [cx, z1, w, 0.5], [x0, cz, 0.5, d], [x1, cz, 0.5, d]] as const) { k.box('cream', W(x), 0.05, z, bw + 0.1, 0.1, bd + 0.1); k.box('hedge', W(x), 0.2, z, bw - 0.1, 0.2, bd - 0.1); }
+    const sq = Math.abs(cx - DIRECTOR_SQ.x) < 0.1 && Math.abs(cz - DIRECTOR_SQ.z) < 0.1, gap = sq ? DIRECTOR_SQ.gap : 0;   // в сквере Дирекции — проходы посередине сторон
+    for (const [x, z, bw, bd] of [[cx, z0, w, 0.5], [cx, z1, w, 0.5], [x0, cz, 0.5, d], [x1, cz, 0.5, d]] as const) { const along = bw > bd, L = along ? bw : bd;
+      for (const [o, l] of (gap ? [[-(L + gap) / 4, (L - gap) / 2], [(L + gap) / 4, (L - gap) / 2]] : [[0, L]]) as [number, number][]) { const px = along ? x + o : x, pz = along ? z : z + o, pw = along ? l : bw, pd = along ? bd : l;
+        k.box('cream', W(px), 0.05, pz, pw + 0.1, 0.1, pd + 0.1); k.add('hedge', hedgeGeo(pw - 0.1, 0.42, pd - 0.1, px * 7 + pz), W(px), 0.31, pz); } }   // изгородь со скруглёнными кромками и стрижкой (PlateauPark.tsx hedgeGeo, #100)
     // цветник: вытянутый вдоль длинной стороны, с узором из двух тонов
     const fw = Math.max(2, w - 8), fd = Math.max(1.4, d - 8);
-    k.ground('flowers', W(cx - fw / 2), cz - fd / 2, W(cx + fw / 2), cz + fd / 2, 0.045);
+    if (!sq) k.ground('flowers', W(cx - fw / 2), cz - fd / 2, W(cx + fw / 2), cz + fd / 2, 0.045);   // в сквере Дирекции посередине — памятник с круглой клумбой (PlateauPark.tsx)
     // гранитные вазы на углах (у узких полос перед фасадами — по краям; там же, где их столкновения)
-    for (const [x, z] of PARTERRE_VASES) if (x > x0 && x < x1 && z > z0 && z < z1) { k.cyl('cream', W(x), 0.35, z, 0.32, 0.7, 0.22, 12); k.cyl('cream', W(x), 0.8, z, 0.55, 0.22, 0.4, 14); k.cyl('hedge', W(x), 1.0, z, 0.45, 0.2, 0.5, 12); }
+    for (const [x, z] of PARTERRE_VASES) if (x > x0 && x < x1 && z > z0 && z < z1) { k.cyl('cream', W(x), 0.35, z, 0.32, 0.7, 0.22, 12); k.cyl('cream', W(x), 0.8, z, 0.55, 0.22, 0.4, 14); k.add('hedge', shrubGeo(0.5, x + z), W(x), 1.05, z); }   // в вазе — куст подушкой, а не зелёный диск
   }
 }
 

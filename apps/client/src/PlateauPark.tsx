@@ -8,7 +8,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { PLATEAU, TOPIARY, FERRIS, WHEEL_DECK, WHEEL_DECK_Y, WHEEL_STAIRS, WHEEL_KASSA, WHEEL_BROKEN, WHEEL_FARE, CAROUSEL, HORSES, horse, carouselTurn, wheelTurn, cabinPivot,
-  PLAYGROUND, swingAt, KOMETA_PATH, KOMETA_POSTS, KOMETA_CAR, DRUZHBA, PROSPECT_FOUNTAIN, JETS, treeKind, parkSeat, type TreeKind } from '@db/shared';
+  PLAYGROUND, swingAt, DIRECTOR_SQ, KOMETA_PATH, KOMETA_POSTS, KOMETA_CAR, DRUZHBA, PROSPECT_FOUNTAIN, JETS, treeKind, parkSeat, type TreeKind } from '@db/shared';
 import { Kit, W, std, rnd, type MK } from './PlateauKit';
 import { pbr } from './pbr';
 import { PAL } from './style/palette';
@@ -75,6 +75,7 @@ function makeParkMats() {
     kassa: std({ map: label(['КАССА', `КОЛЕСО ОБОЗРЕНИЯ · ${WHEEL_FARE} ЖЕТОНА`], PAL.cream, PAL.coral), roughness: 0.6 }),
     sandSign: std({ map: label(['ПЕСОК ПРИВОЗНОЙ', 'просеянный · не уносить'], PAL.teal, PAL.cream), roughness: 0.6 }),
     repair: std({ map: label(['НА РЕМОНТЕ'], PAL.mustard, PAL.leafDark, 256, 96), roughness: 0.7 }),
+    bronze: std({ color: PAL.bronze, metalness: 0.75, roughness: 0.42 }),
     kometaSign: std({ map: label(['«КОМЕТА»', 'закрыто на ремонт с 2071 г.'], PAL.mustard, PAL.rustDark), roughness: 0.7, side: THREE.DoubleSide }),
   };
 }
@@ -401,6 +402,47 @@ function Trees() {
   return <>{ms.map((m, i) => <primitive key={i} object={m} />)}</>;
 }
 
+// ——— сквер Дирекции ———
+/** Памятник Главному конструктору: гранитный постамент с латунной доской, бронзовая фигура в пальто, правая рука поднимает
+ *  модель Шпиля, левая прижимает свиток чертежей; вокруг — клумба, гранитное кольцо и дорожки к проходам в изгороди */
+function makeDirector(k: Kit) {
+  const D = DIRECTOR_SQ, x = W(D.x), z = D.z, [x0, x1, z0, z1] = [-20, -6, -24, -2];
+  disc(k, 'slab', x, z, D.ring, 0.05, D.bed + 0.25); disc(k, 'slabDark', x, z, D.bed + 0.25, 0.052, D.bed);
+  k.ground('flowers', x - D.bed * 0.7, z - D.bed * 0.7, x + D.bed * 0.7, z + D.bed * 0.7, 0.048);
+  disc(k, 'slabDark', x, z, D.ring + 0.2, 0.051, D.ring);
+  // дорожки от проходов в изгороди к кольцу
+  k.ground(K('slab'), W(x0 + 0.2), z - 0.9, W(D.x - D.ring + 0.1), z + 0.9, 0.049); k.ground(K('slab'), W(D.x + D.ring - 0.1), z - 0.9, W(x1 - 0.2), z + 0.9, 0.049);
+  k.ground(K('slab'), x - 0.9, z0 + 0.2, x + 0.9, z - D.ring + 0.1, 0.049); k.ground(K('slab'), x - 0.9, z + D.ring - 0.1, x + 0.9, z1 - 0.2, 0.049);
+  // постамент
+  const p = D.plinth, H = D.plinthH; k.box(K('granite'), x, 0.15, z, p + 0.5, 0.3, p + 0.5); k.box(K('granite'), x, 0.3 + (H - 0.5) / 2, z, p, H - 0.5, p); k.box(K('granite'), x, H - 0.1, z, p + 0.2, 0.2, p + 0.2);
+  k.box('gold', x, 1.1, z + p / 2 + 0.01, 0.9, 0.5, 0.02);
+  // фигура (бронза), лицом на юг — к Шпилю и аллее
+  const b = H, bz = (dz: number) => z + dz;
+  for (const s of [-1, 1]) k.cyl(K('bronze'), x + s * 0.13, b + 0.45, bz(0), 0.09, 0.9, 0.11, 10);
+  k.cyl(K('bronze'), x, b + 0.75, bz(0), 0.26, 0.9, 0.38, 14);   // полы пальто
+  k.cyl(K('bronze'), x, b + 1.42, bz(0), 0.24, 0.6, 0.22, 14); k.sphere(K('bronze'), x, b + 1.88, bz(0), 0.15);
+  rod(k, 'bronze', [x + 0.24, b + 1.62, z], [x + 0.36, b + 2.35, z + 0.05], 0.06, 8);   // правая рука вверх
+  k.cyl('gold', x + 0.37, b + 2.62, z + 0.05, 0.02, 0.5, 0.11, 8); k.sphere('gold', x + 0.37, b + 2.9, z + 0.05, 0.07);
+  rod(k, 'bronze', [x - 0.24, b + 1.62, z], [x - 0.3, b + 1.2, z + 0.18], 0.055, 8); k.cyl(K('bronze'), x - 0.28, b + 1.18, z + 0.22, 0.06, 0.55, 0.06, 8, [0, 0, 1.3]);
+}
+
+// ——— стриженые кусты ———
+/** Живая изгородь: брусок со скруглёнными кромками, бока и верх в буграх подстриженной листвы (#100: «кусты кубами»).
+ *  UV в метрах: зерно стрижки не тянется вдоль длинной изгороди */
+export function hedgeGeo(w: number, h: number, d: number, seed = 1) {
+  const g = new RoundedBoxGeometry(w, h, d, 2, Math.min(0.16, h / 2.5, Math.min(w, d) / 2.5)), p = g.attributes.position, uv = g.attributes.uv, n = g.attributes.normal, r = rnd(seed), ph = r() * 9;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 0.035 * (Math.sin(x * 3.1 + ph) * Math.sin(z * 2.7 + y * 4 + ph) + 0.6 * Math.sin((x + z) * 7.3));
+    p.setXYZ(i, x + n.getX(i) * k, y + Math.max(0, n.getY(i)) * k, z + n.getZ(i) * k); uv.setXY(i, Math.abs(n.getX(i)) > 0.6 ? z : x, Math.abs(n.getY(i)) > 0.6 ? z : y); }
+  g.computeVertexNormals(); return plain(g);
+}
+/** Куст-подушка в вазе: приплюснутый бугристый шар */
+export function shrubGeo(r: number, seed = 1) {
+  const g = new THREE.IcosahedronGeometry(r, 2), p = g.attributes.position, uv = g.attributes.uv, rr = rnd(seed), ph = rr() * 9;
+  for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3(p.getX(i), p.getY(i), p.getZ(i)), nn = v.clone().normalize(), k = 1 + 0.12 * Math.sin(nn.x * 6 + ph) * Math.sin(nn.z * 5 + nn.y * 3);
+    v.multiplyScalar(k); v.y = Math.max(v.y * 0.75, -r * 0.2); p.setXYZ(i, v.x, v.y, v.z); uv.setXY(i, Math.atan2(v.z, v.x) * r, v.y); }
+  g.computeVertexNormals(); return plain(g);
+}
+
 // ——— пол аллеи и площади ———
 /** Аллея от Арки — гранитные плиты (раньше — кирпич ёлочкой, ночью он читался паркетом, #135) с тёмной каймой */
 function makeAlley(k: Kit) {
@@ -411,7 +453,7 @@ function makeAlley(k: Kit) {
 
 export function PlateauPark() {
   const built = useMemo(() => { const k = new Kit(), jets: THREE.BufferGeometry[] = [], sheets: THREE.BufferGeometry[] = [], splash: Splash[] = [];
-    makeAlley(k); makeFountains(k, jets, sheets, splash); makePlayground(k); makeKometa(k);
+    makeAlley(k); makeFountains(k, jets, sheets, splash); makePlayground(k); makeKometa(k); makeDirector(k);
     const PMs = PMT(), jm = new THREE.Mesh(merge(jets), PMs.jet), sm = new THREE.Mesh(merge(sheets), PMs.sheet);
     for (const m of [jm, sm]) { m.raycast = () => {}; m.userData.passable = true; m.userData.hangs = true; m.renderOrder = 2; }
     return { meshes: meshesOf(k), jm, sm, splash }; }, []);
