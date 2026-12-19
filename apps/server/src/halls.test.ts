@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WorldRoom } from './WorldRoom.ts';
 WorldRoom.saveDir = null;
-import { CASINOS, DEFAULT_LOOK, DEFAULT_PROFILE, DIALOGS, HALLS, HALL_BOXES, HALL_DIALOGS, HALL_DWELLERS, HALL_GUESTS, HALL_INTERACT, HALL_LIST, HALL_RIDES, INTERACT, RIDES, S, SERVER_HZ, WORLD, hallAt, levelAt, tableOf, ROULETTE_SPIN_SEC, playRouletteTable, rouletteReturn, SLOT_SPIN_SEC, DICE_ROLL_SEC, SLOT_MACHINES, type Hall } from '@db/shared';
+import { CASINOS, DEFAULT_LOOK, DEFAULT_PROFILE, DIALOGS, HALLS, HALL_BOXES, HALL_DIALOGS, HALL_DWELLERS, HALL_GUESTS, HALL_INTERACT, HALL_LIST, HALL_RIDES, INTERACT, RIDES, S, SERVER_HZ, WORLD, hallAt, levelAt, tableOf, ROULETTE_SPIN_SEC, playRouletteTable, rouletteReturn, HALL_CHAIRS, SLOT_SPIN_SEC, DICE_ROLL_SEC, SLOT_MACHINES, type Hall } from '@db/shared';
 
 function room() {
   const r = new WorldRoom() as any, sent: any[] = [];
@@ -75,6 +75,14 @@ test('ипподром: ставки отряда видны всем, у заб
   const v0 = z.view(a.id).race; assert.equal(v0.bets.length, 2); assert.ok(v0.bets.some((q: any) => q.by === b.id));
   z.on(b, { do: 'zavtra', act: 'race_start' }); const v = z.view(a.id).race; assert.ok(v.running); assert.equal(v.n, 1); assert.equal(Object.keys(v.curves).length, 6); for (const c of Object.values(v.curves) as number[][]) assert.equal(c.length, 11);
   run(r, v.duration + 0.5); const w = z.view(a.id).race; assert.ok(!w.running); assert.equal(w.order.length, 6); assert.equal(w.bets.length, 0);
+});
+test('посидеть в залах: ящик у стола в баре, табурет «Невесомости», рояль на эстраде — сели и встали на свободное место', () => {
+  const { r, join } = room(), [a] = join('A');
+  for (const c of HALL_CHAIRS) {
+    put(a, c.x + Math.sin(c.yaw) * 0.6, c.z + Math.cos(c.yaw) * 0.6); a.s.y = c.y ?? 0; r.chairs.on(a, { x: c.x, z: c.z, y: c.y ?? 0, h: c.h, yaw: c.yaw });
+    assert.ok(r.chairs.of(a.id), `не сел: ${c.name} ${c.x - hallAt(c.x)!.cx},${c.z}`); if (c.piano) assert.ok(r.chairs.of(a.id).piano, 'рояль — пианино');
+    r.chairs.leave(a.id); assert.ok(!WORLD.boxes.some(b => Math.abs(a.s.x - b.x) < b.w / 2 + 0.2 && Math.abs(a.s.z - b.z) < b.d / 2 + 0.2 && b.h > (c.y ?? 0) + 0.05), `встал в мебель: ${c.name} ${c.x - hallAt(c.x)!.cx},${c.z}`);
+  }
 });
 test('рулетка: честное колесо, все числа, отдача чуть меньше ста процентов на любой ставке', () => {
   for (const b of [{ kind: 'red' }, { kind: 'dozen', target: 2 }, { kind: 'column', target: 3 }, { kind: 'straight', target: 17 }, { kind: 'split', target: 0, target2: 2 }, { kind: 'zero' }] as any[]) { let back = 0; for (let n = 0; n <= 36; n++) back += rouletteReturn([{ ...b, amount: 1 }], n); assert.equal(back, 36, b.kind); }
