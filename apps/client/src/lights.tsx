@@ -8,7 +8,8 @@ import { PAL } from './style/palette';
 import { HALL_LIST, hallAt, levelAt, V156, V189 } from '@db/shared';
 import { net } from './net';
 import { combatUI } from './combat';
-import { cullBegin, cullEnd } from './cull';
+import { cullBegin, cullEnd, inView } from './cull';
+import { Q } from './quality';
 import { drawFrame, withPostTarget } from './postfx';
 
 /** x, y, z, сила, дальность, цвет, спад, имя — именованными управляют компоненты (ядро «Опекуна», реактор) */
@@ -70,24 +71,46 @@ LEVELS[10.5] = [[3395, 5.5, 13, 34, 17, '#ffdca8', 1.5], [3382, 3.2, 13, 12, 9, 
 export const outdoors = (x: number) => { const l = levelAt(x); return l === 4 || l === 9; };
 /** В тире лампы реакторного зала переезжают сюда: оттуда зал не виден, а лишние источники стоят кадров */
 LEVELS[3.5] = [...LEVELS[3].slice(0, 8), [90.5, 3.6, 5.4, 13, 11, WARM, 1.5], [97.5, 3.6, 5.4, 13, 11, WARM, 1.5], [91, 3.6, -5, 16, 13, '#e6f4ff', 1.5], [97, 3.6, -5, 16, 13, '#e6f4ff', 1.5]];
-/** Сколько точечных ламп считает шейдер: каждая лишняя стоит ~3 мс на кадр (M2, 720p), а видно от силы пять-шесть. На поверхности — мало, под землёй — все лампы уровня */
-const OUT_LAMPS = 8, IN_LAMPS = Math.max(...Object.entries(LEVELS).map(([k, l]) => k === '4' ? 0 : l.length)) + 2;
+/** Сколько точечных ламп считает шейдер — одно число на поверхности и под землёй (пресет, quality.ts). Каждая лампа считается на каждом
+ *  пикселе, даже если до него не достаёт: раньше под землёй их было 14 (все лампы самого большого уровня) — убежище упиралось в заливку
+ *  (466 вызовов и 28 кадров на M2). Теперь в счёт идут только лампы, чей круг света попадает в кадр, ближайшие и самые сильные из них;
+ *  новая лампа разгорается, выбывшая гаснет за ~0,3 с — без щелчков. Одно число ещё и значит один вариант шейдеров: прогрев вдвое короче */
+const LAMPS = Q.lamps;
 /** Каждая точечная лампа сцены записывается сюда сама; перед кадром включены только ближайшие, всегда одно и то же число */
 const lamps = new Set<THREE.PointLight>();
 class Lamp extends THREE.PointLight { constructor(...a: ConstructorParameters<typeof THREE.PointLight>) { super(...a); lamps.add(this); } dispose() { lamps.delete(this); super.dispose(); } }
 /** <pointLight> игровых компонентов — это Lamp. Вызывать внутри Canvas: он при монтировании регистрирует обычные классы three */
 export const useLamps = () => { useMemo(() => extend({ PointLight: Lamp }), []); };
 export const lamp = (...a: ConstructorParameters<typeof THREE.PointLight>): THREE.PointLight => new Lamp(...a);
-const spare = Array.from({ length: IN_LAMPS }, () => new THREE.PointLight('#000', 0, 1, 2));
+const spare = Array.from({ length: LAMPS }, () => new THREE.PointLight('#000', 0, 1, 2));
 const ranked: { l: THREE.PointLight; k: number }[] = [], at3 = new THREE.Vector3();
-function budget(scene: THREE.Scene, max: number) {
+/** Доля яркости каждой лампы (разгорается и гаснет); на время кадра яркость умножается на неё и потом возвращается */
+const glow = new Map<THREE.PointLight, number>(), dimmed: [THREE.PointLight, number][] = [];
+function budget(scene: THREE.Scene, max: number, dt = 0) {
   ranked.length = 0;
   for (const l of lamps) {
-    let o: THREE.Object3D | null = l.parent, shown = true; while (o && o !== scene) { shown &&= o.visible; o = o.parent; } if (!o) continue;   // не на этой сцене (редактор) или снята
-    if (shown && l.intensity > 0.01) { at3.setFromMatrixPosition(l.matrixWorld); ranked.push({ l, k: l.intensity / (4 + (at3.x - net.me.x) ** 2 + (at3.z - net.me.z) ** 2) * (l.visible ? 1.25 : 1) }); } l.visible = false;
+    let o: THREE.Object3D | null = l.parent, shown = true; while (o && o !== scene) { shown &&= o.visible; o = o.parent; } if (!o) { glow.delete(l); continue; }   // не на этой сцене (редактор) или снята
+    const was = glow.get(l) ?? 0; l.visible = false;
+    if (!shown || l.intensity <= 0.01) { glow.delete(l); continue; }
+    at3.setFromMatrixPosition(l.matrixWorld);
+    // круг света целиком вне кадра — лампа не осветит ни одного видимого пикселя (теней у точечных ламп нет)
+    const range = l.distance > 0 ? l.distance : 60; if (!inView(at3.x, at3.y, at3.z, range)) { glow.delete(l); continue; }
+    ranked.push({ l, k: l.intensity / (4 + (at3.x - net.me.x) ** 2 + (at3.z - net.me.z) ** 2) * (was > 0 ? 1.25 : 1) });
   }
-  ranked.sort((a, b) => b.k - a.k); const n = Math.min(max, ranked.length); for (let i = 0; i < n; i++) ranked[i].l.visible = true; spare.forEach((s, i) => { s.visible = i < max - n; });
+  ranked.sort((a, b) => b.k - a.k);
+  const want = Math.min(max, ranked.length), step = dt > 0 ? Math.min(1, dt / 0.3) : 1; let n = 0;
+  for (let i = 0; i < ranked.length; i++) {
+    const l = ranked[i].l, was = glow.get(l) ?? 0, on = i < want;
+    if (!on && (was <= 0 || n >= max)) { glow.delete(l); continue; }   // выбыла: гаснет, пока есть свободное место, иначе сразу (она и так слабее всех)
+    const k = on ? Math.min(1, was + step) : was - step; if (k <= 0) { glow.delete(l); continue; }
+    glow.set(l, k); l.visible = true; n++;
+  }
+  for (const [l] of glow) if (!l.visible) glow.delete(l);
+  spare.forEach((s, i) => { s.visible = i < max - n; });
 }
+/** На время кадра: яркость ламп × их доля (разгорание и угасание) */
+function dimLamps() { dimmed.length = 0; for (const [l, k] of glow) if (k < 1) { dimmed.push([l, l.intensity]); l.intensity *= k; } }
+function undimLamps() { for (const [l, i] of dimmed) l.intensity = i; dimmed.length = 0; }
 const N = Math.max(...Object.values(LEVELS).map(l => l.length));
 const pool = Array.from({ length: N }, () => lamp('#fff', 0, 1, 2));
 const named = new Map<string, THREE.PointLight>();
@@ -112,8 +135,7 @@ export function Warmup() {
     scene.traverse(o => { const m = (o as THREE.Mesh).material; for (const x of Array.isArray(m) ? m : m ? [m] : []) for (const v of Object.values(x)) if (v instanceof THREE.Texture && v.image && !queue.seen.has(v) && !(v as any).isRenderTargetTexture) { queue.seen.add(v); queue.tex.push(v); } });
     // заодно — шейдеры под другое число ламп: иначе выход на поверхность замер бы на их сборке
     // шейдеры собираем под тот же буфер, куда рисует кадр (с постобработкой — не экран): иначе вариант для кадра соберётся при первом показе
-    const out = outdoors(net.me.x); if (!combatUI.loading) { budget(scene, out ? IN_LAMPS : OUT_LAMPS); void withPostTarget(gl, scene, camera, () => gl.compileAsync(scene, camera)).catch(() => {}); }
-    budget(scene, out ? OUT_LAMPS : IN_LAMPS); return withPostTarget(gl, scene, camera, () => gl.compileAsync(scene, camera)).catch(() => {});
+    budget(scene, LAMPS); return withPostTarget(gl, scene, camera, () => gl.compileAsync(scene, camera)).catch(() => {});
   };
   useEffect(() => { gl.debug.checkShaderErrors = import.meta.env.DEV; const ts = [9000, 18000].map(t => setTimeout(run, t)); return () => ts.forEach(clearTimeout); }, [gl, scene, camera, queue]);   // eslint-disable-line react-hooks/exhaustive-deps
   useFrame((_, dt) => {
@@ -126,8 +148,8 @@ export function Warmup() {
     }
   });
   // рисуем сами (приоритет 1 выключает автоматическую отрисовку): до готовности шейдеров — экран загрузки
-  useFrame((_, dt) => { if (!combatUI.loading || st.current.phase === 2) { const out = outdoors(net.me.x), sh = !((tick.current ^= 1)) || combatUI.loading; gl.shadowMap.autoUpdate = false; gl.shadowMap.needsUpdate = sh;   // тени — через кадр: глаз не замечает, а стоят они трети кадра
-    cullBegin(scene, camera, net.me.x, net.me.z, out ? 62 : 32, sh); budget(scene, out ? OUT_LAMPS : IN_LAMPS); drawFrame(gl, scene, camera, dt); cullEnd(); } }, 1);   // с постобработкой — postfx.ts
+  useFrame((_, dt) => { if (!combatUI.loading || st.current.phase === 2) { const out = outdoors(net.me.x), sh = (tick.current = (tick.current + 1) % Q.shadowEvery) === 0 || combatUI.loading; gl.shadowMap.autoUpdate = false; gl.shadowMap.needsUpdate = sh;   // тени — через кадр (пресет): глаз не замечает, а стоят они трети кадра
+    cullBegin(scene, camera, net.me.x, net.me.z, out ? 62 : 32, sh); budget(scene, LAMPS, dt); dimLamps(); drawFrame(gl, scene, camera, dt); undimLamps(); cullEnd(); } }, 1);   // с постобработкой — postfx.ts
   useFrame(() => { if (combatUI.loading && st.current.phase < 2) return; const t = queue.tex.pop(); if (t) try { gl.initTexture(t); } catch { /* текстура ещё не готова — загрузится при показе */ } });
   return null;
 }
