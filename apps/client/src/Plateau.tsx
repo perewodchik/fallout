@@ -32,7 +32,10 @@ function makeGround(k: Kit) {
   const E = P.edge, Wl = P.wall, K = P.kotlovan;
   // плато: внутри стены — мощение, снаружи — утоптанный песок трущоб; Котлован — вырез
   k.ground('paving', W(Wl.x0), Wl.z0, W(Wl.x1), Wl.z1);
-  k.ground('sand', W(E.x0), E.z0, W(E.x1), Wl.z0); k.ground('sand', W(E.x0), Wl.z0, W(Wl.x0), Wl.z1); k.ground('sand', W(Wl.x1), Wl.z0, W(E.x1), Wl.z1);
+  // по бокам стены — узкий карниз до обрыва (P.flank): дальше пустошь внизу (#092, #097)
+  const FL = P.flank, zc = Wl.z1 - Wl.t / 2;
+  k.ground('sand', W(-FL), E.z0, W(FL), Wl.z0); k.ground('sand', W(-FL), Wl.z0, W(Wl.x0), Wl.z1); k.ground('sand', W(Wl.x1), Wl.z0, W(FL), Wl.z1);
+  for (const s of [-1, 1]) k.ground('sand', W(s > 0 ? FL : E.x0), zc, W(s > 0 ? E.x1 : -FL), Wl.z1);
   k.ground('sand', W(E.x0), Wl.z1, W(E.x1), K.z0); k.ground('sand', W(E.x0), K.z1, W(E.x1), E.z1);
   k.ground('sand', W(E.x0), K.z0, W(K.x0), K.z1); k.ground('sand', W(K.x1), K.z0, W(E.x1), K.z1);
   // Проспект, аллея, главная улица трущоб
@@ -57,7 +60,8 @@ function makeGround(k: Kit) {
     k.box('rock', W(x0 + TER / 2), -d / 2 - (i ? 2.6 * (i - 1) : 0), (z0 + z1) / 2, TER, i ? 2.6 : 2, z1 - z0, 0, 6); k.box('rock', W(x1 - TER / 2), -d / 2 - (i ? 2.6 * (i - 1) : 0), (z0 + z1) / 2, TER, i ? 2.6 : 2, z1 - z0, 0, 6); }
   k.ground('pit', W(K.x0 + 6 * TER - 2), K.z0 + 6 * TER - 2, W(K.x1 - 6 * TER + 2), K.z1 - 6 * TER + 2, -14.6);
   // край плато: обрыв в низину (низина — далеко, её прячет дымка)
-  const drop = 90, ring: [number, number, number, number][] = [[E.x0 - 6, E.z0 - 6, E.x1 + 6, E.z0], [E.x0 - 6, E.z1, E.x1 + 6, E.z1 + 6], [E.x0 - 6, E.z0, E.x0, E.z1], [E.x1, E.z0, E.x1 + 6, E.z1]];
+  const drop = 90, ring: [number, number, number, number][] = [[-FL - 6, E.z0 - 6, FL + 6, E.z0], [E.x0 - 6, E.z1, E.x1 + 6, E.z1 + 6], [E.x0 - 6, zc - 6, E.x0, E.z1], [E.x1, zc - 6, E.x1 + 6, E.z1],
+    [-FL - 6, E.z0, -FL, zc], [FL, E.z0, FL + 6, zc], [E.x0, zc - 6, -FL, zc], [FL, zc - 6, E.x1, zc]];   // обрыв по контуру: узкая северная часть и широкая южная
   for (const [x0, z0, x1, z1] of ring) k.box('rock', W((x0 + x1) / 2), -drop / 2 + 0.6, (z0 + z1) / 2, x1 - x0, drop, z1 - z0, 0, 12);
   k.ground('sand', W(E.x0 - 1400), E.z0 - 1400, W(E.x1 + 1400), E.z1 + 1400, -drop);
   // скальные останцы-мезы в низине (силуэты на горизонте); Серпантин петлями по отрогу — SlumStreet.tsx

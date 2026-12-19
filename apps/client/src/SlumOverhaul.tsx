@@ -5,7 +5,7 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { PLATEAU, PLATEAU_X0, ARCH_KASSY, SLUM_SHACKS, SLUM_FRONT, SLUM_SHOPS, SLUM_FRONT_Z, LIDA_SHACK, houseDoorDx, houseRoom, shopCounter, SHOP_FLOOR, SLUM_ROAD, ARCH_PLAZA, ROAD_HOLES, SERP_POINTERS, POINTER_Z, RULES_SIGN, BAR, SLUM_BUMPS, ARCH_VENDORS, vendorStall, KASSA, shackCells, shackFurniture, shackCellAt, type ShackCell } from '@db/shared';
+import { PLATEAU, PLATEAU_X0, ARCH_KASSY, ALL_SHACKS, SLUM_FENCES, fenceSpans, SLUM_FRONT, SLUM_SHOPS, SLUM_FRONT_Z, LIDA_SHACK, houseDoorDx, houseRoom, shopCounter, SHOP_FLOOR, SLUM_ROAD, ARCH_PLAZA, ROAD_HOLES, SERP_POINTERS, POINTER_Z, RULES_SIGN, BAR, SLUM_BUMPS, ARCH_VENDORS, SLUM_POOR, vendorStall, KASSA, shackCells, shackFurniture, shackCellAt, type ShackCell } from '@db/shared';
 import { Kit, MT, W, rnd, noRay, std, type MK } from './PlateauKit';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { pbr } from './pbr';
@@ -100,7 +100,8 @@ function rockGeo(r: () => number, s: number) { const g = new THREE.DodecahedronG
   const ng = g.toNonIndexed(); ng.computeVertexNormals(); const t = new Float32Array(ng.attributes.position.count * 2); for (let i = 0; i < t.length / 2; i++) { t[i * 2] = ng.attributes.position.getX(i) + ng.attributes.position.getZ(i); t[i * 2 + 1] = ng.attributes.position.getY(i); } ng.setAttribute('uv', new THREE.BufferAttribute(t, 2)); return ng; }
 function makeRim(kk: Kit) {
   const k = K(kk), E = P.edge, r = rnd(125);
-  const edge: [number, number, number, number][] = [[E.x0, E.z0, E.x1, E.z0], [E.x0, E.z1, E.x1, E.z1], [E.x0, E.z0, E.x0, E.z1], [E.x1, E.z0, E.x1, E.z1]];
+  const F = P.flank, zc = P.wall.z1 - P.wall.t / 2;
+  const edge: [number, number, number, number][] = [[-F, E.z0, F, E.z0], [E.x0, E.z1, E.x1, E.z1], [E.x0, zc, E.x0, E.z1], [E.x1, zc, E.x1, E.z1], [-F, E.z0, -F, zc - 1], [F, E.z0, F, zc - 1]];
   for (const [x0, z0, x1, z1] of edge) { const len = Math.hypot(x1 - x0, z1 - z0), nx = z0 === z1 ? 0 : x0 < 0 ? -1 : 1, nz = z0 === z1 ? (z0 < 50 ? -1 : 1) : 0;
     for (let a = 0; a < len; a += 2.5 + r() * 4) { const t = a / len, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t, s = 0.8 + r() * 1.8, out = s * 1.45 + 0.4 + r() * 1.5;   // глыба целиком за кромкой: по краю ходят, сквозь камень — нет
       if (nx < 0 && Math.abs(z - (P.road.z + 3)) < 9) continue;   // у ворот Серпантина дорога уходит вниз
@@ -161,6 +162,13 @@ function makeSigns(kk: Kit) {
 // ——— барахольщики у Арки (#126) ———
 function makeVendors(kk: Kit) {
   const k = K(kk), r = rnd(126);
+  // бедняки: ящик под сидящим, перед нищим — консервная банка для подаяния и картонка, у сборщицы — мешок с бутылками
+  for (const p of SLUM_POOR) { const fz = p.ry ? -1 : 1;
+    if (p.sit) { k.box('planks', W(p.x), p.sit / 2, p.z - fz * 0.05, 0.45, p.sit, 0.45); k.box('dark', W(p.x), p.sit / 2, p.z - fz * 0.05, 0.47, 0.04, 0.47); }
+    if (p.id === 'zs_beggar') { k.cyl('steel', W(p.x + 0.3), 0.06, p.z + fz * 0.6, 0.06, 0.12, 0.06, 10); k.box('cream', W(p.x - 0.25), 0.01, p.z + fz * 0.55, 0.5, 0.01, 0.35, 0.2); k.box('tarp', W(p.x), 0.02, p.z, 1.0, 0.03, 0.8); }
+    if (p.id === 'zs_bottles') { k.sphere('tarpG', W(p.x + 0.55), 0.3, p.z, 0.33); for (let i = 0; i < 3; i++) k.cyl('glass', W(p.x + 0.45 + i * 0.1), 0.62, p.z + (i - 1) * 0.08, 0.035, 0.22, 0.035, 6); }
+    if (p.id === 'zs_veteran') { k.cyl('planks', W(p.x + 0.4), 0.55, p.z + 0.25, 0.025, 1.1, 0.025, 6, [0.3, 0, 0.25]); }   // костыль прислонён к ящику
+  }
   for (const v of ARCH_VENDORS) { const [sx, sz, sw, sd, sh] = vendorStall(v);
     if (v.stall === 'badges') {   // складной стол, на нём коробки со значками, над ним доска с вымпелами
       k.box('planks', W(sx), sh - 0.03, sz, sw, 0.05, sd); for (const a of [-1, 1]) for (const b of [-1, 1]) k.cyl('steel', W(sx + a * (sw / 2 - 0.08)), (sh - 0.05) / 2, sz + b * (sd / 2 - 0.06), 0.015, sh - 0.05, 0.015, 6);
@@ -187,13 +195,20 @@ function VendorProps() {
 const SHEETS: SK[] = ['iron', 'galv', 'corrTeal', 'rust', 'corrCoral', 'plywood', 'corrCream', 'iron', 'peel'];
 function makeShacks(kk: Kit) {
   const k = K(kk), r = rnd(116);
-  SLUM_SHACKS.forEach((s, si) => {
+  ALL_SHACKS.forEach(({ s, i: si }) => {
     if (si === 0) {   // лачуга Воронец — глухая, вход — дверь зала (Plateau.tsx); стены теми же листами
       const [x, z, w, d, h] = LIDA_SHACK; for (let p = 0; p < 4; p++) k.box(SHEETS[(p + 2) % SHEETS.length], W(x - w / 2 + w / 8 + p * w / 4), h / 2, z, w / 4 - 0.02, h, d, 0);
       k.add('felt', new THREE.BoxGeometry(w + 0.6, 0.1, d + 1.2), W(x), h + 0.25, z, [0.12, 0, 0]); return;
     }
     for (const c of shackCells(s, si)) cell(k, c, r);
   });
+  // заборы из листа между соседями: столбы из трубы, листы разного цвета внахлёст, поверху у части — колючка; калитка открыта
+  for (const f of SLUM_FENCES) for (const [a, b] of fenceSpans(f)) {
+    const z = f[2], h = f[3]; for (const px of [a, b]) k.cyl('rust', W(px), h / 2 + 0.05, z, 0.04, h + 0.1, 0.045, 6);
+    for (let x = a; x < b - 0.05;) { const sw = Math.min(0.9 + r() * 0.3, b - x), hh = h - r() * 0.25; k.add(SHEETS[Math.floor(r() * 5)], new THREE.BoxGeometry(sw + 0.03, hh, 0.04), W(x + sw / 2), hh / 2, z + (r() - 0.5) * 0.04, [(r() - 0.5) * 0.04, 0, (r() - 0.5) * 0.03]); x += sw; }
+    k.box('rust', W((a + b) / 2), h * 0.75, z + 0.05, b - a, 0.06, 0.04);   // прожилина
+    if (r() < 0.4) k.box('dark', W((a + b) / 2), h + 0.12, z, b - a, 0.02, 0.02);   // колючка поверху
+  }
 }
 function cell(k: ReturnType<typeof K>, c: ShackCell, r: () => number) {
   const w = c.cw - 0.1, { d, h } = c, fs = c.north ? -1 : 1, fz = c.z + fs * d / 2, bz = c.z - fs * d / 2, door = c.cx + c.dx;
@@ -252,7 +267,7 @@ function makeShops(kk: Kit) {
   const k = K(kk), r = rnd(113), F = SHOP_FLOOR;
   SLUM_FRONT.forEach(([x, z, w, d, , shop], hi) => {
     if (shop < 0) return;
-    const front = z + d / 2, D = houseRoom(d), zb = front - D, door = x + houseDoorDx(hi, w), iw = w - 0.6, G = GOODS[shop % GOODS.length];
+    const front = z + d / 2, D = houseRoom(d), zb = front - D, door = x + houseDoorDx(hi, w, x), iw = w - 0.6, G = GOODS[shop % GOODS.length];
     k.ground(shop % 3 === 0 ? 'tile' : 'lino', W(x - iw / 2), zb, W(x + iw / 2), front - 0.3, 0.03);
     k.box('plaster', W(x), F - 0.04, zb + D / 2, iw, 0.06, D - 0.3); for (const s of [-1, 1]) k.box('plaster', W(x + s * (iw / 2 - 0.01)), F / 2, zb + D / 2 - 0.15, 0.02, F - 0.1, D - 0.3);
     k.box('plaster', W(x), F / 2, zb + 0.01, iw, F - 0.1, 0.02);

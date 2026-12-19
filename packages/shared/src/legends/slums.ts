@@ -5,7 +5,9 @@
 // Документ: docs/locations/progress-audit/trushchoby.md
 import type { Box, BoxKind } from '../world.ts';
 import type { DlgNode, DlgOption, NpcLook } from '../mission.ts';
-import { PLATEAU as P, PLATEAU_X0, pw, ARCH_KASSY, SLUM_FRONT_Z, SLUM_FRONT, SLUM_SHACKS } from './plateau.ts';
+import { PLATEAU as P, PLATEAU_X0, pw, ARCH_KASSY, SLUM_FRONT_Z, SLUM_FRONT, SLUM_SHACKS, SLUM_KEEP, PLATEAU_BOXES, PLATEAU_INTERACT, CROWD_LOOPS, FOLK_PROPS, SLUM_CLUTTER, LAUNDRY } from './plateau.ts';
+import { PROGRESS_FOLK, PROGRESS_DWELLERS } from './progress.ts';
+import { HALL_INTERACT } from './halls.ts';
 import { slumHouseBoxes, shackCells, shackCellBoxes, kassaBoxes, KASSA } from './slumRooms.ts';
 
 /** Главная улица: асфальт от ворот Серпантина до восточного края, бордюры; к северу тротуар из бетонных плит до фасадов */
@@ -29,6 +31,13 @@ export const POINTER_Z = P.road.z + 7;
 /** Щит «ПРАВИЛА ПОСЕЩЕНИЯ» перед турникетами (#122): центр и ширина; стоит на двух стойках, а не висит в воздухе */
 export const RULES_SIGN = { x: -8, z: P.wall.z1 + 6, w: 7, y: 3.4 };
 
+/** Бедняки у дороги и у Арки (#111: «неравенство, бедняки должны быть всякие»): x, z, куда смотрит, сидит ли (на ящике — его коробка 'bench') */
+export const SLUM_POOR: { id: string; name: string; x: number; z: number; ry: number; sit?: number }[] = [
+  { id: 'zs_beggar', name: 'Нищий Тимоша', x: -40, z: 149.9, ry: Math.PI, sit: 0.4 },
+  { id: 'zs_veteran', name: 'Инвалид Степан', x: -42.5, z: 133.4, ry: 0, sit: 0.4 },
+  { id: 'zs_bottles', name: 'Сборщица Галя', x: 62, z: 149.6, ry: Math.PI },
+  { id: 'zs_kid', name: 'Пацан Шнырь', x: 8.5, z: 134.2, ry: Math.PI },
+];
 /** Кочки, щебень и строительный бой (#111): x, z, радиус, высота. Низкие (≤ 0,3 м) — по ним идут; выше — куча с коробкой */
 export const SLUM_BUMPS: [number, number, number, number][] = (() => {
   const out: [number, number, number, number][] = []; let s = 7111;
@@ -37,6 +46,7 @@ export const SLUM_BUMPS: [number, number, number, number][] = (() => {
   for (let x = P.edge.x0 + 8; x < P.edge.x1 - 6; x += 6 + r() * 9) {
     if (Math.abs(x) < 38) continue;
     const z = r() < 0.5 ? SLUM_ROAD.z1 + 1.4 + r() * 1.6 : P.wall.z1 + 2.5 + r() * 2;
+    if (SLUM_POOR.some(p => Math.hypot(p.x - x, p.z - z) < 4)) continue;
     out.push([x, z, 0.8 + r() * 1.4, 0.08 + r() * 0.2]);
   }
   return out;
@@ -61,6 +71,47 @@ export const ARCH_VENDORS: Vendor[] = [
 export const vendorStall = (v: Vendor): [number, number, number, number, number] => v.stall === 'badges' ? [v.x, v.z - 0.95, 1.5, 0.6, 0.85]
   : v.stall === 'seeds' ? [v.x, v.z - 0.85, 0.7, 0.55, 0.62] : [v.x - 0.2, v.z - 1.05, 2.2, 0.9, 0.12];
 
+// ——— плотность трущоб (#092, #115, #078): лачуги на пустырях между старыми рядами и заборы из листа между соседями ———
+/** Что нельзя застраивать: старые коробки, лачуги, проходы, точки E и жители, пути толпы, вещи жителей. Местные координаты */
+const BUSY: [number, number, number][] = [
+  ...[...PROGRESS_FOLK, ...PROGRESS_DWELLERS].map(f => [f.x - PLATEAU_X0, f.z, 3.5] as [number, number, number]),
+  ...[...PLATEAU_INTERACT, ...HALL_INTERACT].filter(i => i.x > 1900 && i.x < 2780).map(i => [i.x - PLATEAU_X0, i.z, 4.5] as [number, number, number]),
+  ...FOLK_PROPS.map(([, x, z]) => [x, z, 2.5] as [number, number, number]), ...SLUM_CLUTTER.map(([x, z]) => [x, z, 1.5] as [number, number, number]),
+];
+const clearOf = (x: number, z: number, w: number, d: number, pad: number) =>
+  !PLATEAU_BOXES.some(b => b.kind !== 'bound' && Math.abs(b.x - PLATEAU_X0 - x) < (b.w + w) / 2 + pad && Math.abs(b.z - z) < (b.d + d) / 2 + pad)
+  && !SLUM_KEEP.some(([x0, x1, z0, z1]) => x + w / 2 + 1 > x0 && x - w / 2 - 1 < x1 && z + d / 2 + 1 > z0 && z - d / 2 - 1 < z1)
+  && !BUSY.some(([bx, bz, r]) => Math.abs(bx - x) < w / 2 + r && Math.abs(bz - z) < d / 2 + r)
+  && !LAUNDRY.some(([x0, x1, lz]) => x + w / 2 > x0 - 1 && x - w / 2 < x1 + 1 && Math.abs(lz - z) < d / 2 + 1.2)
+  && !CROWD_LOOPS.some(l => l.pts.some(([px, pz], i) => { const [qx, qz] = l.pts[(i + 1) % l.pts.length]; for (let t = 0; t <= 1; t += 0.05) { const cx = px + (qx - px) * t, cz = pz + (qz - pz) * t; if (Math.abs(cx - x) < w / 2 + 3 && Math.abs(cz - z) < d / 2 + 3) return true; } return false; }));
+/** Новые лачуги на пустырях: те же ряды из клетушек (x, z, ширина, глубина, высота), что SLUM_SHACKS; рисуются и сталкиваются так же */
+export const SLUM_INFILL: [number, number, number, number, number][] = (() => {
+  const out: [number, number, number, number, number][] = []; let s = 9201;
+  const r = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+  for (let z = 154; z < P.edge.z1 - 6; z += 5.5) for (let x = P.edge.x0 + 8; x < P.edge.x1 - 8; x += 3.5) {
+    const w = 8 + Math.round(r() * 4), d = 5 + Math.round(r() * 1), h = 2.5 + r() * 1.1, cx = x + w / 2, cz = z + r();
+    if (cx + w / 2 > P.edge.x1 - 4 || cz + d / 2 > P.edge.z1 - 4) continue;
+    if (!clearOf(cx, cz, w, d, 2.6)) continue;
+    if ([...SLUM_SHACKS, ...out].some(([ox, oz, ow, od]) => Math.abs(ox - cx) < (ow + w) / 2 + 2.6 && Math.abs(oz - cz) < (od + d) / 2 + 2.6)) continue;
+    out.push([cx, cz, w, d, h]); x += w;
+  }
+  return out;
+})();
+/** Все ряды лачуг с номером для жребия клетушек (старые — 0…, новые — с 100) */
+export const ALL_SHACKS: { s: [number, number, number, number, number]; i: number }[] = [...SLUM_SHACKS.map((s, i) => ({ s, i })), ...SLUM_INFILL.map((s, i) => ({ s, i: 100 + i }))];
+/** Заборы из листа между соседними лачугами одного ряда, по линии фасадов; посередине калитка 1,6 м. x0, x1, z, высота */
+export const SLUM_FENCES: [number, number, number, number][] = (() => {
+  const out: [number, number, number, number][] = [], rows = ALL_SHACKS.map(a => a.s).filter((_, k) => k > 0).sort((a, b) => a[0] - b[0]);
+  for (const a of rows) { const b = rows.filter(o => o !== a && o[0] > a[0] && Math.abs(o[1] - a[1]) < 1.6).sort((p, q) => p[0] - q[0])[0]; if (!b) continue;
+    const x0 = a[0] + a[2] / 2 + 0.05, x1 = b[0] - b[2] / 2 - 0.05, gap = x1 - x0; if (gap < 3 || gap > 10) continue;
+    const z = (a[1] + b[1]) / 2 + (Math.max(0, Math.floor((a[1] - 151) / 11)) % 2 === 0 ? -1 : 1) * (Math.min(a[3], b[3]) / 2 - 0.3);   // по фасадной стороне
+    if (SLUM_KEEP.some(([kx0, kx1, kz0, kz1]) => x1 > kx0 && x0 < kx1 && z > kz0 - 1 && z < kz1 + 1) || BUSY.some(([bx, bz, rr]) => bx > x0 - rr && bx < x1 + rr && Math.abs(bz - z) < rr)) continue;
+    out.push([x0, x1, z, 1.8 + ((a[0] * 7) % 5) * 0.08]); }
+  return out;
+})();
+/** Пролёты забора: от x0 до калитки и от калитки до x1 */
+export const fenceSpans = ([x0, x1]: [number, number, number, number]): [number, number][] => { const m = (x0 + x1) / 2; return [[x0, m - 0.8], [m + 0.8, x1]].filter(([a, b]) => b - a > 0.3) as [number, number][]; };
+
 const B = (x: number, z: number, w: number, d: number, kind: BoxKind, h: number, y?: number): Box => ({ x: PLATEAU_X0 + x, z, w, d, h, kind, ...(y ? { y } : {}) });
 /** Столкновения второго захода (мировые координаты). Лачуги и дома Сто первого — тоже здесь: у части клетушек и у лавок
  *  первых этажей теперь есть вход (#113), коробка стала стенами с проёмом (slumRooms.ts) */
@@ -70,10 +121,12 @@ export const SLUM_BOXES: Box[] = (() => {
   for (const [x, z, w, d, k, h] of barBoxes()) out.push(B(x, z, w, d, k, h));
   for (const s of [-1, 1]) out.push(B(RULES_SIGN.x + s * (RULES_SIGN.w / 2 - 0.4), RULES_SIGN.z - 0.1, 0.2, 0.2, 'pillar', RULES_SIGN.y + 0.8));
   for (const [x, z] of ARCH_KASSY) out.push(...kassaBoxes(x, z).map(b => B(b.x, b.z, b.w, b.d, b.kind, b.h, b.y)));
+  for (const p of SLUM_POOR) if (p.sit) out.push(B(p.x, p.z + (p.ry ? -1 : 1) * 0.05, 0.45, 0.45, 'bench', p.sit));
   for (const v of ARCH_VENDORS) { const [x, z, w, d, h] = vendorStall(v); if (h > 0.3) out.push(B(x, z, w, d, 'stall', h)); if (v.sit) out.push(B(v.x, v.z + 0.05, 0.45, 0.45, 'bench', v.sit)); }
   for (const [x, z, rad, h] of SLUM_BUMPS) if (h > 0.3) out.push(B(x, z, rad * 1.4, rad * 1.4, 'pile', h));
   SLUM_FRONT.forEach((h, i) => out.push(...slumHouseBoxes(h, i).map(b => B(b.x, b.z, b.w, b.d, b.kind, b.h, b.y))));
-  SLUM_SHACKS.forEach((s, i) => { for (const c of shackCells(s, i)) out.push(...shackCellBoxes(c).map(b => B(b.x, b.z, b.w, b.d, b.kind, b.h, b.y))); });
+  for (const { s, i } of ALL_SHACKS) for (const c of shackCells(s, i)) out.push(...shackCellBoxes(c).map(b => B(b.x, b.z, b.w, b.d, b.kind, b.h, b.y)));
+  for (const f of SLUM_FENCES) for (const [a, b] of fenceSpans(f)) out.push(B((a + b) / 2, f[2], b - a, 0.12, 'fence', f[3]));
   return out;
 })();
 
@@ -88,6 +141,12 @@ export const SLUM_FOLK: SlumFolk[] = [
     : v.stall === 'seeds' ? K('f', 0, 'Hair_SimpleParted', '#d8d2c4', '#5a4a6a', '#a89070', { dirt: 0.4, build: 0.7, height: 0.92 })
       : K('m', 2, 'Hair_Long', '#6a6050', '#4a3d30', '#8a7a5a', { beard: true, dirt: 0.8, build: 0.5 }),
   { ...(v.sit ? { idle: 'sit', sit: v.sit } : {}), ...(v.shop ? { shop: v.shop, at: pw(v.x + 1.6, v.z - 0.6) } : {}) })),
+  ...SLUM_POOR.map((p, i) => F(p.id, p.name, [p.x, p.z], p.ry, [
+    K('m', 2, 'Hair_Long', '#5a5048', '#4a3d30', '#5a4a3a', { beard: true, dirt: 1, build: 0.25, mood: 'worried' }),
+    K('m', 1, 'Hair_Buzzed', '#8a8478', '#4a5a4a', '#6a6050', { beard: true, dirt: 0.8, build: 0.45, mood: 'stern' }),
+    K('f', 3, 'Hair_Long', '#3a2a1a', '#6a5a4a', '#8a6a5a', { dirt: 0.85, build: 0.3, mood: 'worried' }),
+    K('m', 0, 'Hair_Buzzed', '#c8a060', '#5a4a3a', '#8a7a5a', { dirt: 0.9, height: 0.74, build: 0.12, mood: 'smile' }),
+  ][i], p.sit ? { idle: 'sit', sit: p.sit } : {})),
 ];
 /** Лавка барахольщика (economy.ts SHOPS) */
 export const SLUM_TRADE = {
@@ -97,6 +156,7 @@ const say = (who: string) => (text: string, options?: DlgOption[], end?: string)
 const ok = (t = 'Понятно.') => ({ text: t, ok: 'start' }), bye = (t = 'Не нужно.') => ({ text: t, ok: 'bye' });
 export const SLUM_DIALOGS: Record<string, Record<string, DlgNode>> = (() => {
   const zi = say('Кассирша Зинаида Петровна'), go = say('Значкист Гоша'), nu = say('Бабка Нюра'), fe = say('Барахольщик Фёдор');
+  const ti = say('Нищий Тимоша'), st = say('Инвалид Степан'), ga = say('Сборщица Галя'), sh = say('Пацан Шнырь');
   return {
     zs_cashier: {
       start: zi('Суточный, сто крышек или двадцать пять жетонов. Деньги в лоток, билет из лотка. Следующий.', [{ text: 'А по пропуску с КПП пустят?', ok: 'pass' }, { text: 'Почему правая касса закрыта?', ok: 'right' }, bye('Пока не надо.')]),
@@ -120,6 +180,29 @@ export const SLUM_DIALOGS: Record<string, Record<string, DlgNode>> = (() => {
       start: fe('Часы, приёмник, телефон с диском. Всё с той стороны стены. Что там выкинули, тут ещё послужит.', [{ text: 'Как это сюда попадает?', ok: 'how' }, bye()]),
       how: fe('Мусорная машина Выставки ездит через техворота. Шофёр мне кум. Остальное не спрашивайте.', [ok()]),
       bye: fe('Будет что лишнее — несите, разберусь.', undefined, 'bye'),
+    },
+    zs_beggar: {
+      start: ti('Подайте на билет, люди добрые. Сто крышек, и я в будущем. Шучу. Подайте на хлеб.', [{ text: 'Давно здесь сидите?', ok: 'long' }, { text: 'Почему не наверху?', ok: 'up' }, bye('Нечего дать.')]),
+      long: ti('С тех пор, как Котлован затопило. Работал там, землю возил. Работа кончилась, Выставка осталась.', [ok()]),
+      up: ti('Наверху меня робот развернёт ещё у рамки. Рваное не положено. Будущее, говорят, в чистом.', [ok()]),
+      bye: ti('И на том спасибо. Машиной не задавите, я тут сижу.', undefined, 'bye'),
+    },
+    zs_veteran: {
+      start: st('Стройбат, второй участок. Эту стену мы клали. Теперь я с этой стороны, а она с той.', [{ text: 'Вы строили Выставку?', ok: 'built' }, { text: 'Что с ногой?', ok: 'leg' }, bye('Удачи вам.')]),
+      built: st('Арку, стену, фундамент Шпиля. На открытии нам дали по значку и по ведомости. Значок я продал. Ведомость храню.', [ok()]),
+      leg: st('Плита с крана. Директор лично руку жал в больнице. Потом его фотограф ушёл, и Директор тоже ушёл.', [ok()]),
+      bye: st('Иди. Стену мою там не трогай.', undefined, 'bye'),
+    },
+    zs_bottles: {
+      start: ga('Бутылку не выкидывай, мне отдай. Стекло наверху принимают по крышке за три. Если через стену передать.', [{ text: 'Через стену?', ok: 'wall' }, bye('Нет бутылок.')]),
+      wall: ga('Там у техворот мусорщик, он берёт. Себе две крышки, мне одну. Честно, по-соседски.', [ok()]),
+      bye: ga('Будет пустая — я тут, у фонаря.', undefined, 'bye'),
+    },
+    zs_kid: {
+      start: sh('Дядь, а вы наверх идёте? Принесите мороженого. Я его видел, оно розовое, на палочке.', [{ text: 'Ты наверху был?', ok: 'up' }, { text: 'Где твои родители?', ok: 'mom' }, bye('Посмотрим.')]),
+      up: sh('Один раз. Под турникетом пролез, меня робот за шиворот вынес. Зато я колесо видел. Оно не крутится, но красивое.', [ok()]),
+      mom: sh('Мамка на Толкучке лампы продаёт. Отец в Котловане, на работе. Давно уже на работе.', [ok()]),
+      bye: sh('Розовое! На палочке!', undefined, 'bye'),
     },
   };
 })();

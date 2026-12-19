@@ -4,6 +4,7 @@
 // третья клетушка — проём, внутри койка, стол, печка с трубой; остальные двери на висячем замке или подпёрты. Наверх не ходят:
 // верхние этажи — окна, бельё и свет ночью. Координаты здесь — местные (x сектора, z мира); в мир их переводит slums.ts.
 import type { BoxKind } from '../world.ts';
+import { FIRE_BARRELS, SLUM_BARRELS, FIRE_Z } from './plateau.ts';
 
 export interface LBox { x: number; z: number; w: number; d: number; h: number; kind: BoxKind; y?: number }
 const hash = (a: number, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -12,7 +13,13 @@ const hash = (a: number, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) *
 /** Высота первого этажа-лавки (Plateau: slumFrontH — 3,8 + 3,1 на этаж) */
 export const SHOP_FLOOR = 3.8;
 /** Дверь дома: смещение от середины фасада. Одно для вида и столкновений */
-export const houseDoorDx = (i: number, w: number) => (hash(i, 4041) - 0.5) * Math.max(0, w - 5);
+export function houseDoorDx(i: number, w: number, x: number) {
+  const lim = Math.max(0, w - 5) / 2, base = (hash(i, 4041) - 0.5) * 2 * lim;
+  // перед дверью не должно стоять жаровни или бочки (они на линии FIRE_Z, в 1,5 м от фасада): сдвигаем дверь вдоль фасада
+  const busy = (dx: number) => [...FIRE_BARRELS.map(b => [b, FIRE_Z]), ...SLUM_BARRELS.map(([bx, bz]) => [bx, bz])].some(([bx, bz]) => Math.abs(bz - FIRE_Z) < 1.2 && Math.abs(bx - (x + dx)) < 1.6);
+  for (const s of [0, 1.8, -1.8, 3.6, -3.6]) { const dx = Math.max(-lim, Math.min(lim, base + s)); if (!busy(dx)) return dx; }
+  return base;
+}
 /** Своё в лавке, что стоит на полу и сталкивается (индекс SLUM_SHOPS, plateau.ts): 5 — «Подкова», «однорукий бандит»; 13 — шиномонтаж, покрышки столбом */
 export const SHOP_EXTRA: Record<number, 'slot' | 'tyres'> = { 5: 'slot', 13: 'tyres' };
 /** Лавка изнутри: глубина зала от фасада, толщина стен */
@@ -22,7 +29,7 @@ const WT = 0.3;
 export function slumHouseBoxes([x, z, w, d, f, shop]: [number, number, number, number, number, number], i: number): LBox[] {
   const H = 3.8 + (f - 1) * 3.1 + 0.6, front = z + d / 2;
   if (shop < 0) return [{ x, z, w, d, h: H, kind: 'pavilion' }];
-  const D = houseRoom(d), zb = front - D, door = x + houseDoorDx(i, w), out: LBox[] = [];
+  const D = houseRoom(d), zb = front - D, door = x + houseDoorDx(i, w, x), out: LBox[] = [];
   out.push({ x, z, w, d, h: H, kind: 'pavilion', y: SHOP_FLOOR });                                         // этажи над лавкой
   if (zb - (z - d / 2) > 0.05) out.push({ x, z: (z - d / 2 + zb) / 2, w, d: zb - (z - d / 2), h: SHOP_FLOOR, kind: 'pavilion' });   // подсобка за задней стеной
   for (const s of [-1, 1]) out.push({ x: x + s * (w / 2 - WT / 2), z: zb + D / 2, w: WT, d: D, h: SHOP_FLOOR, kind: 'wall' });

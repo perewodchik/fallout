@@ -18,6 +18,9 @@ export const inPlateau = (x: number) => x > 1900 && x < 2780;
 export const PLATEAU = {
   /** Край плато: дальше обрыв */
   edge: { x0: -170, x1: 170, z0: -50, z1: 236 },
+  /** Плато по бокам стены Выставки обрезано обрывом (#092, #097: «за стеной пусто — выпиливай»): севернее южной стены плато только
+   *  до |x| = flank, во всю ширину — лишь Сто первый километр. Внизу пустошь, на горизонте хребты (SlumOverhaul.tsx) */
+  flank: 79,
   /** Стена Выставки (внутри — город, снаружи с юга — Сто первый километр). Город сжат ещё вчетверо 18.12.2026: 150 × 150 м
    *  вместо 300 × 275 — от Арки до Шпиля сорок секунд шагом, павильоны стоят фасад к фасаду (docs/locations/progress-v2.md, Р10).
    *  Большие павильоны рисуются по своим чертежам в масштабе s (Plateau.tsx, Kit.scaled), коробки здесь — настоящего размера.
@@ -105,7 +108,7 @@ export const LIDA_SHACK: [number, number, number, number, number] = [-62, 156, 1
 /** Дверь лачуги Лиды: в северной стене, лицом к улице; точка E — в 2,3 м перед дверью (halls.ts) */
 export const LIDA_DOOR: [number, number] = [LIDA_SHACK[0] + 1.5, LIDA_SHACK[1] - LIDA_SHACK[3] / 2 - 2.32];
 /** Свободные полосы трущоб: здесь лачуг не ставим (улица, площадь Арки, места) */
-const SLUM_KEEP: [number, number, number, number][] = [
+export const SLUM_KEEP: [number, number, number, number][] = [
   [P.edge.x0, P.edge.x1, P.road.z - P.road.w / 2 - 2, P.road.z + P.road.w / 2 + 2],   // главная улица
   [-30, 30, 110, 150],                                                                   // площадь Арки
   [-132, -96, 148, 176],                                                                 // станция и караванный двор
@@ -356,8 +359,9 @@ export const PLATEAU_BOXES: Box[] = (() => {
   const out: Box[] = [], E = P.edge, Wl = P.wall, t = Wl.t;
   const box = (x: number, z: number, w: number, d: number, kind: BoxKind, h: number) => out.push(B(x, z, w, d, kind, h));
   // край плато — обрыв
-  box(E.x0 - 1, (E.z0 + E.z1) / 2, 2, E.z1 - E.z0 + 4, 'bound', 8); box(E.x1 + 1, (E.z0 + E.z1) / 2, 2, E.z1 - E.z0 + 4, 'bound', 8);
-  box(0, E.z0 - 1, E.x1 - E.x0 + 4, 2, 'bound', 8); box(0, E.z1 + 1, E.x1 - E.x0 + 4, 2, 'bound', 8);
+  const zc = Wl.z1 - t / 2;   // южная стена: севернее неё плато уже, обрыв по бокам — на |x| = flank
+  for (const s of [-1, 1]) { box(s * (E.x1 + 1), (zc + E.z1) / 2, 2, E.z1 - zc + 4, 'bound', 8); box(s * (P.flank + 1), (E.z0 + zc) / 2, 2, zc - E.z0 + 4, 'bound', 8); }
+  box(0, E.z0 - 1, 2 * P.flank + 4, 2, 'bound', 8); box(0, E.z1 + 1, E.x1 - E.x0 + 4, 2, 'bound', 8);
   // стена Выставки: север, запад, восток, юг с проёмом Арки
   box(0, Wl.z0, Wl.x1 - Wl.x0 + t, t, 'wall', Wl.h);
   box(Wl.x0, (Wl.z0 + Wl.z1) / 2, t, Wl.z1 - Wl.z0, 'wall', Wl.h); box(Wl.x1, (Wl.z0 + Wl.z1) / 2, t, Wl.z1 - Wl.z0, 'wall', Wl.h);   // боковые стены от северной до южной (стояли от z = 0 в обе стороны: у Арки была дыра в пустырь)
