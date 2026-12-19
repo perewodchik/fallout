@@ -943,7 +943,7 @@ export class MednogorskController {
     this.l09Completed = true;
     this.l09Active = false;
     const chase = this.l09Suspicion > 70 || this.l09Blown;
-    this.leg.setMany({ l09_done: true, l09_outcome: chase ? 'chase' : 'clean', l09_inside: false });
+    this.leg.setMany({ l09_done: true, l09_outcome: chase ? 'chase' : 'clean' });   // l09_inside остаётся: Жгут живёт на «Колесе» или ушёл с отрядом
     this.room.giveXp(1100, '«Чужое лицо» завершено');
     this.say(chase ? 'Рация' : p.name, chase
       ? 'Вырвались! Но за воротами заводят мотоциклы: на шоссе будет погоня.'

@@ -62,7 +62,7 @@ export function interactHidden(it: Interactable): boolean {
   if (it.id === 'volna_gate') it.name = net.legends.flags.volna_gate ? 'Открыть ворота танцплощадки' : 'Закрыть ворота танцплощадки';
   if (it.id === 'l09_stash' && net.mednogorsk?.l09?.stashLooted) return true;
   if (it.id === 'l09_cages' && (net.mednogorsk?.l09?.prisonersFreed ?? 0) >= 3) return true;
-  if (it.id === 'l09_zhgut' && net.mednogorsk?.l09?.zhgutEscorted) return true;
+  if (it.id === 'l09_zhgut' && (net.mednogorsk?.l09?.zhgutEscorted || !net.mednogorsk?.l09?.gateOpened)) return true;
   if (it.id === 'vacuum') {
     const v = [...net.enemies.values()].find(e => e.type === 'vacuum' && e.view.state !== ES.Dead);
     if (!v || v.view.aim || f.vacuumOff) return true;
