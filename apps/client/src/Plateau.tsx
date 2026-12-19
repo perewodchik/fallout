@@ -80,7 +80,7 @@ function rbox(w: number, d: number, r: number, h: number) {
 function lobe(R: number, r: () => number, detail = 1) {
   const g = new THREE.IcosahedronGeometry(R, detail), p = g.attributes.position, ph = r() * 10, v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = v.clone().normalize(), k = 1 + 0.09 * Math.sin(n.x * 5 + ph) * Math.cos(n.z * 4 - ph) + 0.05 * Math.sin(n.y * 9 + ph * 2);
-    v.copy(n).multiplyScalar(R * k); if (v.y < -R * 0.45) v.y = -R * 0.45 - (v.y + R * 0.45) * 0.3; p.setXYZ(i, v.x, v.y, v.z); }   // низ подстрижен плоско
+    v.copy(n).multiplyScalar(R * k); if (v.y < -R * 0.7) v.y = -R * 0.7 - (v.y + R * 0.7) * 0.3; p.setXYZ(i, v.x, v.y, v.z); }   // низ подстрижен плоско, но ниже верха штамба: крона сидит на стволе (check:world «висит»)
   const t = g.attributes.uv; for (let i = 0; i < t.count; i++) t.setXY(i, t.getX(i) * R * 6, t.getY(i) * R * 3);
   g.deleteAttribute('normal'); const m = mergeVertices(g); m.computeVertexNormals(); return m;   // гладкие нормали: грани икосаэдра не видны
 }
@@ -101,7 +101,7 @@ function makeWall(k: Kit) {
     // пояса-тяги через 10 м. Плоская штукатурка на 30 м читалась картоном (стенд 19.12.2026)
     const ax = W(s * 20);
     k.box('ashlar', ax, 15, z, 8, 30, 8); k.box('gold', ax, 30.2, z, 8.6, 0.4, 8.6);
-    k.box('plinth', ax, 0.7, z, 8.3, 1.4, 8.3); k.box('plinth', ax, 1.48, z, 8.2, 0.16, 8.2);   // цоколь и его полка
+    k.box('plinth', ax, 0.69, z, 8.3, 1.38, 8.3); k.box('plinth', ax, 1.46, z, 8.2, 0.16, 8.2);   // цоколь и его полка; верх цоколя на 2 см ниже белого пояса стены (у 1,4 м было мерцание)
     for (const y of [10, 18]) k.box('ashlar', ax, y, z, 8.2, 0.35, 8.2);   // пояса — между неоновыми полосами
     for (const f of [-1, 1]) for (let i = 0; i < 4; i++) { const px = ax + (i - 1.5) * 2, pz = z + f * 4.04;   // лопатки на северном и южном фасаде, мимо неона (±0,5 м от оси)
       for (const [y0, y1] of [[1.56, 9.825], [10.175, 17.825], [18.175, 29.9]]) k.box('ashlar', px, (y0 + y1) / 2, pz, 0.6, y1 - y0, 0.16); }
