@@ -106,7 +106,7 @@ function budget(scene: THREE.Scene, max: number, dt = 0) {
     glow.set(l, k); l.visible = true; n++;
   }
   for (const [l] of glow) if (!l.visible) glow.delete(l);
-  spare.forEach((s, i) => { s.visible = i < max - n; });
+  spare.forEach((s, i) => { s.visible = i < max - n; }); (window as any).__lamps = n;   // стенд: сколько ламп реально светит
 }
 /** На время кадра: яркость ламп × их доля (разгорание и угасание) */
 function dimLamps() { dimmed.length = 0; for (const [l, k] of glow) if (k < 1) { dimmed.push([l, l.intensity]); l.intensity *= k; } }
