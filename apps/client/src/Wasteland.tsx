@@ -55,7 +55,7 @@ function noiseTex() { const r = wildRng(99), px = new Uint8Array(256 * 256 * 4);
  *  отрезок нулевой длины — круглая площадь с этим поперечником. «Прогресс» мостит своя задача */
 const COBBLE: [number, number, number, number, number][] = [[392, 548, 375, 550, 5], [375, 550, 296, 552, 5], [330, 554, 330, 554, 17], [461, 96, 461, 96, 22], [1276, 60, 1382, 60, 6]];
 function groundMaterial() {
-  const g = pbr('dry_ground_rocks', 1), sand = pbr('sand_01', 1), tar = pbr('road_damaged', 1), asph = pbr('asphalt_cracked', 1), mud = pbr('cracked_mud', 1), cob = pbr('cobblestone', 1);
+  const g = pbr('dry_ground_rocks', 1), sand = pbr('gravelly_sand', 1), tar = pbr('road_damaged', 1), asph = pbr('asphalt_cracked', 1), mud = pbr('cracked_mud', 1), cob = pbr('cobblestone', 1);
   const mat = new THREE.MeshStandardMaterial({ map: g.map, normalMap: g.normalMap, roughness: 1, metalness: 0, envMapIntensity: 0.55 });
   const u = { uSand: { value: sand.map }, uTar: { value: tar.map }, uTarN: { value: tar.normalMap }, uRoad: { value: roadMap() }, uNoise: { value: noiseTex() }, uAsph: { value: asph.map }, uMud: { value: mud.map }, uMudN: { value: mud.normalMap }, uCob: { value: cob.map }, uCobN: { value: cob.normalMap },
     uStreet: { value: COBBLE.map(([ax, az, bx, bz]) => new THREE.Vector4(ax, az, bx, bz)) }, uStreetW: { value: COBBLE.map(c => c[4]) }, uBox: { value: new THREE.Vector4(MAP.x0, MAP.z0, MAP.w, MAP.d) } };
@@ -81,7 +81,7 @@ float crack(vec2 p){ p += vec2(gn(p * 1.9), gn(p * 1.9 + 31.)) * .55; vec2 i = f
         // вблизи — мелкое зерно той же картинки (третий шаг); дальше 30 м его не видно, и выборки нет
         if (camD < 30.) { vec3 gd = textureGrad(map, P / 1.15 + .61, gDx / 1.15, gDy / 1.15).rgb; float gl = dot(ground, vec3(.333));
           ground *= mix(1., clamp(dot(gd, vec3(.333)) / max(gl, .02), .55, 1.6), (1. - smoothstep(12., 30., camD)) * .5); }
-        vec3 sandC = texture2D(uSand, P / 3.).rgb * vec3(1.02, .94, .84);
+        vec3 sandC = texture2D(uSand, P / 2.6).rgb * vec3(1.24, 1.66, 1.7);   // песок с камешками (Gravelly Sand), подтянут к песку палитры: светлый и серый sand_01 с высоты читался снегом
         float sandM = smoothstep(.56, .8, gn(P * .018) * .75 + n2 * .3);
         vec3 col = mix(ground * vec3(.84, .78, .7), sandC * vec3(.84, .8, .74), sandM * .7);
         // большие пятна: выгоревшее, рыжее, с жухлой травой — чтобы степь не была одного цвета
@@ -90,7 +90,7 @@ float crack(vec2 p){ p += vec2(gn(p * 1.9), gn(p * 1.9 + 31.)) * .55; vec2 i = f
         float burnt = smoothstep(.6, .78, gn(P * .027 + 31.) + (n2 - .5) * .4 + (n3 - .5) * .12); col = mix(col, col * vec3(.4, .38, .37), burnt * .75);   // гарь: степь горела полосами
         // склоны: глина слоями; ложбины темнее, гребни выбелены
         float steep = smoothstep(.97, .84, vGN.y), lay = gn(vec2(vW.y * 2.6 + n2 * 1.2, P.x * .03)); vec3 clay = mix(vec3(.27, .18, .125), vec3(.5, .39, .28), lay) * (.75 + .5 * n3);
-        col = mix(col, clay, steep * .75); col *= clamp(1. - vCav * .55, .55, 1.22);
+        col = mix(col, clay, steep * .75); col *= clamp(1. - vCav * .55, .55, 1.1);   // гребни светлее, но не добела: выбеленные песком бугры на кадрах сверху были как сугробы
         col = mix(col, vec3(.2, .17, .12), smoothstep(-.3, -1.6, vW.y) * step(vW.z, -258.));   // мокрый ил у реки
         float bed = smoothstep(-.9, -2., vW.y + (n2 - .5) * .9) * step(-258., vW.z);
         // такыры: в ровных низинах стояла вода — теперь там глина коркой, пятнами с рваным краем
@@ -217,9 +217,10 @@ export const rockMat = (() => { let m: THREE.MeshStandardMaterial | null = null;
       float ly = rn(vec2(vP.y * 5. + rn(vP.xz * .8) * 1.5, 3.)); diffuseColor.rgb *= (.45 + tx * 1.05) * mix(vec3(.8, .68, .58), vec3(1.12, 1.05, .95), ly);
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.36, .3, .22), smoothstep(.75, 1., vR.y) * .45);   // песок сверху`); };
   m.customProgramCacheKey = () => 'wasteland-rock'; return m; }; })();
-/** Экземпляры кусками по 110 м: камера отсекает дальние целиком */
+/** Экземпляры кусками по 220 м: камера отсекает дальние целиком. По 110 м валуны, сухостой и столбы давали ~130 вызовов отрисовки
+ *  у Холмов (и столько же в тени) при паре тысяч треугольников на вызов — упор был в число вызовов, а не в треугольники */
 function batches(geo: THREE.BufferGeometry, mat: THREE.Material, list: { x: number; z: number; m: THREE.Matrix4 }[], shadow = true) {
-  const by = new Map<string, THREE.Matrix4[]>(); for (const o of list) { const k = `${Math.floor(o.x / 110)}:${Math.floor(o.z / 110)}`; (by.get(k) ?? by.set(k, []).get(k)!).push(o.m); }
+  const by = new Map<string, THREE.Matrix4[]>(); for (const o of list) { const k = `${Math.floor(o.x / 220)}:${Math.floor(o.z / 220)}`; (by.get(k) ?? by.set(k, []).get(k)!).push(o.m); }
   return [...by.values()].map(ms => { const im = new THREE.InstancedMesh(geo, mat, ms.length); ms.forEach((m, i) => im.setMatrixAt(i, m)); im.castShadow = shadow; im.receiveShadow = true; im.computeBoundingSphere(); return im; });
 }
 const mtx = (x: number, y: number, z: number, e: [number, number, number], s: [number, number, number]) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(...e)), new THREE.Vector3(...s));

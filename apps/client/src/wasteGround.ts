@@ -26,8 +26,8 @@ float wn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); re
 ` + sh.fragmentShader
       .replace('#include <map_fragment>', `
         vec2 P = vWg.xz; float n1 = wn(P * .045), n2 = wn(P * .19 + 7.), n3 = wn(P * .9 + 3.), N = n1 * .55 + n2 * .3 + n3 * .15;
-        vec3 sandC = texture2D(map, vMapUv).rgb * vec3(1.18, 1.08, .92);
-        vec3 dirtC = texture2D(uDirt, mat2(.8, -.6, .6, .8) * P / 5. + .29).rgb * vec3(.74, .66, .56);
+        vec3 sandC = texture2D(map, vMapUv).rgb * vec3(1.22, 1.5, 1.55);
+        vec3 dirtC = texture2D(uDirt, mat2(.8, -.6, .6, .8) * P / 5. + .29).rgb * vec3(.7, .74, .76);
         // улица и подход к Арке: рваная кромка, по краю — сползший песок; только наверху плато (внизу, в низине, той же формулой рисовалась бы полоса)
         float top = step(-5., vWg.y), rz = abs(P.y - uRoad.x) - uRoad.y + (N - .5) * 3.2;
         vec2 apC = vec2((uAp.x + uAp.y) * .5, (uAp.z + uAp.w) * .5), apH = vec2((uAp.y - uAp.x) * .5, (uAp.w - uAp.z) * .5);
