@@ -375,7 +375,7 @@ export const PLATEAU_BOXES: Box[] = (() => {
   pav(Sp); box(Sp.x, Sp.z, Sp.tower, Sp.tower, 'tower', Sp.towerH); for (const s of [-1, 1]) box(Sp.x + s * 7.2 * ss, Sp.z + Sp.d / 2 + 0.62 * ss, 0.6 * ss, 1.2 * ss, 'pillar', 5 * ss);   // пилоны портала
   pav(P.cosmos); box(P.rocket[0], P.rocket[1], 14 * P.cosmos.s, 14 * P.cosmos.s, 'pillar', 5 * P.cosmos.s);
   pav(P.izobilie); pav(P.aurora); pav(P.automatics); box(P.depot.x, P.depot.z + 0.15, P.depot.w, P.depot.d + 0.3, 'pavilion', P.depot.h);   /* депо: +0,3 м на ворота-жалюзи фасада */ pav(P.health); pav(P.electrodrome);
-  { const D = P.depot, ds = D.s; for (let i = 0; i < 3; i++) box(D.x + 47 * ds, D.z + (-10 + i * 8) * ds, 0.6, 0.6, 'frame', (D.h / ds + 3.3) * ds); }   // мачты пневмопочты
+  { const D = P.depot, ds = D.s; for (let i = 0; i < 3; i++) box(D.x + 47 * ds, D.z + (-10 + i * 8) * ds, 0.6, 0.6, 'frame', (D.h / ds + 3.3) * ds); box(D.x + 47 * ds, D.z - 2 * ds, 3.6 * ds, 22.2 * ds, 'kiosk', 2.95 * ds); }   // мачты пневмопочты и коллектор у земли, куда ныряют трубы
   // Парк Чудес: «Комета» (руина), тир, киоск мороженого; колесо и карусель — выше, в parkBoxes
   // «Комета» — руина горок, её опоры и вагонетка: plateauPark.ts parkBoxes
   box(P.tir[0], P.tir[1], 12 * P.tirS, 4 * P.tirS, 'stall', 2.6); box(P.icecream[0], P.icecream[1], 4, 4, 'kiosk', 3);
