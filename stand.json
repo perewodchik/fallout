@@ -1,0 +1,11 @@
+{
+ "at": "2026-12-19T10:57:02.392Z",
+ "branch": "claude/overhaul",
+ "commit": "fb4cc8af",
+ "buildOk": true,
+ "serverUp": true,
+ "port": 7790,
+ "heartbeat": "2026-12-19T10:20:59.791Z",
+ "os": "darwin arm64",
+ "node": "v20.11.1"
+}

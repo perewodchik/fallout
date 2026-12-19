@@ -1,0 +1,34 @@
+
+> build
+> npm run build -w @db/client
+
+
+> @db/client@0.1.0 build
+> vite build
+
+vite v8.4.2 building client environment for production...
+transforming...
+✓ 875 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                            1.01 kB │ gzip:     0.59 kB
+dist/assets/oswald-cyrillic-600-normal-OIkAk3Qq.woff2      6.84 kB
+dist/assets/oswald-latin-600-normal-plFmSr5g.woff2        12.74 kB
+dist/assets/iosevka-latin-700-normal-CRYvTbw8.woff2      988.34 kB
+dist/assets/iosevka-latin-500-normal-CQO8XnuS.woff2      991.00 kB
+dist/assets/index-DGXPiQi5.css                           116.48 kB │ gzip:    25.62 kB
+dist/assets/src-CPs7Z_OT.js                                0.09 kB │ gzip:     0.10 kB
+dist/assets/index-DbHvDtFP.js                              1.54 kB │ gzip:     0.83 kB
+dist/assets/Phone-BCSeDHNO.js                              2.67 kB │ gzip:     1.50 kB
+dist/assets/stand-7y-zUJcz.js                              5.63 kB │ gzip:     2.73 kB
+dist/assets/debug-BZ9yiVfC.js                             18.29 kB │ gzip:     8.24 kB
+dist/assets/App-CPh7HIFX.js                               44.57 kB │ gzip:    16.81 kB
+dist/assets/src-Dly0NW5O.js                            1,001.30 kB │ gzip:   336.77 kB
+dist/assets/postfx-Bc0N35AA.js                         3,476.85 kB │ gzip: 1,153.71 kB
+
+✓ built in 9.77s
+[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 2000 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.

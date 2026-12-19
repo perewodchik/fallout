@@ -1,0 +1,12 @@
+ℹ️  optional .env file not found: .env.development, .env
+  Стенд: отчёты → /Users/perewodchik/Documents/projects/fallout-game-reports/runs (прогон 2026-12-19-08-04-fb4cc8af)
+
+  DUST BUDDIES — сервер хоста запущен (код комнаты 4272)
+  На этом ПК:      http://localhost:7790
+  Админка:         http://localhost:7790/admin
+  Для напарника:   http://172.18.72.63:7790
+[мир] вошёл Стенд (wtEuAv2iH), игроков: 1
+ServerError 524: seat reservation expired.
+[мир] связь потеряна: Стенд
+[мир] вышел Стенд, игроков: 0
+[мир] вошёл Стенд (rB2DGcZ8O), игроков: 1
