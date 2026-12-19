@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WorldRoom } from './WorldRoom.ts';
 WorldRoom.saveDir = null;
-import { CASINOS, DEFAULT_LOOK, DEFAULT_PROFILE, DIALOGS, HALLS, HALL_BOXES, HALL_DIALOGS, HALL_DWELLERS, HALL_GUESTS, HALL_INTERACT, HALL_LIST, HALL_RIDES, INTERACT, RIDES, S, SERVER_HZ, WORLD, hallAt, levelAt, tableOf, ROULETTE_SPIN_SEC, playRouletteTable, rouletteReturn, type Hall } from '@db/shared';
+import { CASINOS, DEFAULT_LOOK, DEFAULT_PROFILE, DIALOGS, HALLS, HALL_BOXES, HALL_DIALOGS, HALL_DWELLERS, HALL_GUESTS, HALL_INTERACT, HALL_LIST, HALL_RIDES, INTERACT, RIDES, S, SERVER_HZ, WORLD, hallAt, levelAt, tableOf, ROULETTE_SPIN_SEC, playRouletteTable, rouletteReturn, SLOT_SPIN_SEC, DICE_ROLL_SEC, SLOT_MACHINES, type Hall } from '@db/shared';
 
 function room() {
   const r = new WorldRoom() as any, sent: any[] = [];
@@ -58,6 +58,23 @@ test('рулетка: несколько фишек сразу, выплата �
   run(r, ROULETTE_SPIN_SEC - 1); assert.equal(a.inv.zavtra_chip, 370); run(r, 1.5); assert.equal(a.inv.zavtra_chip ?? 0, 370 + v.payout); assert.equal(view().left, 0);
   assert.ok(v.payout >= rouletteReturn(v.bets, v.number)); assert.equal(v.net, v.payout - 130); assert.deepEqual(v.history, [v.number]);
   play([{ kind: 'red', amount: 10 }]); const w = view(), had = a.inv.zavtra_chip; assert.equal(w.spin, 2); z.settle(a.id); assert.equal(a.inv.zavtra_chip, had + w.payout, 'ушёл раньше — выигрыш не пропал');
+});
+test('автомат и кости в мире: у каждого автомата своя точка, показ видят оба, выплата — когда встал третий барабан или легли кубики', () => {
+  const { r, join } = room(), [a] = join('A'), [b] = join('B'), z = r.legends.zavtra; a.inv.zavtra_chip = 500; a.inv.luchinsky_jacket = 1; b.inv.zavtra_chip = 100;
+  assert.equal(new Set(SLOT_MACHINES.map(m => m.id)).size, SLOT_MACHINES.length); for (const m of SLOT_MACHINES) { const it = INTERACT.find(i => i.id === m.id)!; assert.ok(it && free(it.x, it.z, 0.15), `${m.id}: игрок у автомата стоит в мебели`); }
+  const at = SLOT_MACHINES.find(m => m.hall === 'slots')!.id;
+  z.on(a, { do: 'zavtra', act: 'slots_spin', casino: 'automatics', stake: 25, at }); const t = z.view(b.id).tables[at]; assert.equal(t.by, a.id); assert.equal(t.reels.length, 3); assert.equal(a.inv.zavtra_chip, 475);
+  z.on(b, { do: 'zavtra', act: 'slots_spin', casino: 'automatics', stake: 5, at }); assert.equal(b.inv.zavtra_chip, 100, 'занятый автомат не берёт ставку');
+  run(r, SLOT_SPIN_SEC - 0.5); assert.equal(a.inv.zavtra_chip, 475, 'пока крутятся — без выплаты'); run(r, 1); assert.equal(a.inv.zavtra_chip, 475 + t.payout);
+  const d = 'zavtra_t_automatics_dice_1'; z.on(b, { do: 'zavtra', act: 'dice_play', casino: 'automatics', kind: 'over7', amount: 10, at: d }); const s = z.view(a.id).tables[d]; assert.equal(s.dice.length, 2); assert.equal(b.inv.zavtra_chip, 90);
+  run(r, DICE_ROLL_SEC + 0.5); assert.equal(b.inv.zavtra_chip, 90 + s.payout); assert.equal(s.payout > 0, s.dice[0] + s.dice[1] > 7);
+});
+test('ипподром: ставки отряда видны всем, у забега номер и кривые, выплата — на финише', () => {
+  const { r, join } = room(), [a] = join('A'), [b] = join('B'), z = r.legends.zavtra; a.inv.zavtra_chip = 100; b.inv.zavtra_chip = 100;
+  z.on(a, { do: 'zavtra', act: 'race_bet', kind: 'win', targetId: 'raketa', amount: 25 }); z.on(b, { do: 'zavtra', act: 'race_bet', kind: 'place', targetId: 'raketa', amount: 25 });
+  const v0 = z.view(a.id).race; assert.equal(v0.bets.length, 2); assert.ok(v0.bets.some((q: any) => q.by === b.id));
+  z.on(b, { do: 'zavtra', act: 'race_start' }); const v = z.view(a.id).race; assert.ok(v.running); assert.equal(v.n, 1); assert.equal(Object.keys(v.curves).length, 6); for (const c of Object.values(v.curves) as number[][]) assert.equal(c.length, 11);
+  run(r, v.duration + 0.5); const w = z.view(a.id).race; assert.ok(!w.running); assert.equal(w.order.length, 6); assert.equal(w.bets.length, 0);
 });
 test('рулетка: честное колесо, все числа, отдача чуть меньше ста процентов на любой ставке', () => {
   for (const b of [{ kind: 'red' }, { kind: 'dozen', target: 2 }, { kind: 'column', target: 3 }, { kind: 'straight', target: 17 }, { kind: 'split', target: 0, target2: 2 }, { kind: 'zero' }] as any[]) { let back = 0; for (let n = 0; n <= 36; n++) back += rouletteReturn([{ ...b, amount: 1 }], n); assert.equal(back, 36, b.kind); }

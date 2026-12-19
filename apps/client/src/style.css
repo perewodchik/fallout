@@ -955,3 +955,14 @@ body.modal .klodthink { display: none; }
 /* Алтын: восемь гнёзд под перфокарты и характеры строками */
 .alslots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 4px 0 10px; } .alslots > span { position: relative; min-height: 46px; display: flex; align-items: center; padding: 6px 10px; border: 1px solid var(--line); border-radius: 5px; background: #373124; font-size: 14px; } .alslots > span.on { border-color: var(--gold); } .alslots > span.on::before { content: '★'; color: var(--gold); margin-right: 6px; } .alslots > span.empty { background: none; border-style: dashed; color: var(--ink2); font-size: 12px; } .alslots i { margin-left: auto; display: flex; gap: 2px; font-style: normal; } .alslots button { background: none; border: 0; color: var(--ink2); font: inherit; font-size: 15px; cursor: pointer; padding: 0 4px; } .alslots button:hover { color: var(--ink1); }
 .alkinds { display: grid; gap: 2px; margin: 4px 0 12px; } .alkinds > div { display: grid; grid-template-columns: 150px 1fr; column-gap: 12px; padding: 6px 10px; border-left: 3px solid transparent; } .alkinds > div.on { border-left-color: var(--okc); background: #2a2a1c; } .alkinds small { grid-column: 2; cursor: help; } .alkinds > div.on b { color: var(--okc); }
+
+/* Плашки ставок у живых столов казино (CasinoPlaques.tsx): внизу экрана, стол виден */
+.zplaquewrap { align-items: flex-end; padding-bottom: 8vh; background: none; pointer-events: none; }
+.zplaquewrap > .zplaque { pointer-events: auto; width: min(600px, 94vw); }
+.zplaque .body { gap: 10px; } .zplaque footer { display: flex; justify-content: space-between; padding: 6px 12px; border-top: 1px solid var(--line2); font-size: 13px; }
+.zpline { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } .zpline > span { min-width: 64px; opacity: .8; font-size: 14px; } .zpline.small button { font-size: 13px; }
+.zpk { display: flex; gap: 4px; flex-wrap: wrap; } .zpk button.on { background: var(--a22); outline: 1px solid var(--acc); }
+.zlever { display: flex; justify-content: center; align-items: center; gap: 12px; font-size: 18px; padding: 10px; } .zlever kbd { font-size: 12px; opacity: .7; }
+.zmore { align-self: flex-start; background: none; border: none; opacity: .7; font-size: 13px; padding: 0; cursor: pointer; text-decoration: underline dotted; }
+.zhorses { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; } .zhorses button { display: grid; grid-template-columns: 10px 1fr auto; gap: 2px 6px; align-items: center; text-align: left; padding: 5px 7px; font-size: 13px; }
+.zhorses button.on { outline: 1px solid var(--acc); background: var(--a10); } .zhorses i { width: 10px; height: 10px; border-radius: 50%; } .zhorses em { font-style: normal; opacity: .8; } .zhorses small { grid-column: 2 / 4; opacity: .75; font-size: 12px; } .zhorses .zteam { color: var(--acc); opacity: 1; }
