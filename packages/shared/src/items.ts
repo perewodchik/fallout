@@ -124,7 +124,8 @@ export type Inv = Record<string, number>;
 
 /** Стартовый набор жителя (после побега из серверной у каждого есть пистолет «одолженный» у охраны — M01, стадия 2) */
 /** Начало главы: оружия нет (пистолет — в своей комнате, ROOM_KIT в mission.ts); кассета найдена в серверной (M00) */
-export const START_INV: Inv = { ammo10: 12, stim: 1, nade: 2, tape1: 1, pins: 3 };
+/** Стартовый набор жителя. Кассеты Веры № 1 здесь нет: её находят в серверной (M00), без пролога выдаёт Mission.ensureKit */
+export const START_INV: Inv = { ammo10: 12, stim: 1, nade: 2, pins: 3 };
 export const START_BG_ITEM: Record<number, Inv> = { 0: { card77: 1 }, 1: { baton: 1 }, 2: { tape: 2 }, 3: { stew: 3 }, 4: { ammo10: 12 }, 5: { cola: 1 } };
 
 export const invWeight = (inv: Inv) => Object.entries(inv).reduce((s, [id, n]) => s + (ITEMS[id]?.w ?? 0) * n, 0);
