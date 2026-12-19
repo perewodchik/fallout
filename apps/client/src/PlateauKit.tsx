@@ -84,7 +84,7 @@ export function makeMats() {
     // облицовка Арки и её цоколь — тёсаный песчаник крупными блоками (Poly Haven sandstone_blocks_08, CC0): плоская штукатурка
     // на устоях в 30 м читалась картоном. Цоколь — тот же камень, темнее, как гранит в тени
     ashlar: pbr('sandstone_blocks_08', 2.6, { color: pale(PAL.cream, 0.55), soft: 0.75, rough: 0.9 }), plinth: pbr('sandstone_blocks_08', 1.8, { color: mix(PAL.concrete, PAL.concreteDark, 0.3), rough: 0.85 }),
-    painting: std({ map: paintingTex(), roughness: 0.8 }), cream: std({ color: '#e8dfc8', roughness: 0.72 }),
+    painting: std({ map: paintingTex(), roughness: 0.8 }), cream: std({ color: '#e8dfc8', roughness: 0.8 }),
     // «белое» Выставки — светлая штукатурка в зерне, а не голый белый цвет (на стенде павильоны читались картоном)
     white: stucco(mix(PAL.cream, '#f4eee0', 0.55), 3),
     // мощение города — терраццо (CC0): тёплая крошка, швы плит; площади перед фасадами — светлый гранит крупными плитами
@@ -106,8 +106,9 @@ export function makeMats() {
     gold: std({ color: '#e0b040', metalness: 0.82, roughness: 0.28, emissive: '#5a3a06', emissiveIntensity: 0.3 }),
     glass: std({ color: '#6fc3e0', transparent: true, opacity: 0.42, roughness: 0.08, metalness: 0.3, side: THREE.DoubleSide, depthWrite: false }),
     water: std({ color: '#2b7d9c', transparent: true, opacity: 0.82, roughness: 0.06, metalness: 0.2 }),
-    red: std({ color: '#b5382b', roughness: 0.55 }), blue: std({ color: '#2f5f90', roughness: 0.5, metalness: 0.2 }), teal: std({ color: '#2f8f88', roughness: 0.5 }),
-    mint: std({ color: '#9ad4bd', roughness: 0.6 }), pink: std({ color: '#e08aa4', roughness: 0.6 }), sky: std({ color: '#86b8d8', roughness: 0.6 }), mustard: std({ color: '#d9a62c', roughness: 0.6 }),
+    // эмаль Выставки матовая (STYLE §3: шероховатость мира 0,7–1,0): при 0,5–0,6 тумбы, будки и вывески блестели пластмассой
+    red: std({ color: '#b5382b', roughness: 0.78 }), blue: std({ color: '#2f5f90', roughness: 0.75, metalness: 0.15 }), teal: std({ color: '#2f8f88', roughness: 0.75 }),
+    mint: std({ color: '#9ad4bd', roughness: 0.8 }), pink: std({ color: '#e08aa4', roughness: 0.8 }), sky: std({ color: '#86b8d8', roughness: 0.8 }), mustard: std({ color: '#d9a62c', roughness: 0.78 }),
     rust: pbr('rusty_metal_02', 2, { color: '#b08070', metal: 0.5 }), iron: pbr('rusty_corrugated_iron', 2, { color: '#a89584', metal: 0.4 }), planks: pbr('weathered_planks', 1.6),
     shutter: pbr('painted_metal_shutter', 2, { color: '#9fb0b8', metal: 0.4 }), canvasR: std({ color: '#a8463a', roughness: 0.95, side: THREE.DoubleSide }), canvasG: std({ color: '#5d7a48', roughness: 0.95, side: THREE.DoubleSide }),
     // штукатурка домов Сто первого: выгоревшая эмаль поверх бетона (палитра, разбавленная кремом); узор трещин смягчён (soft),
