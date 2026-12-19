@@ -32,7 +32,7 @@ test('залы: уровень 10, до всех точек и людей мож
     for (const i of INTERACT.filter(i => levelAt(i.x) === 10 && hallAt(i.x) === h)) assert.ok(ok(i.x, i.z, i.id.startsWith('talk_') ? i.r - 0.15 : Math.min(1, i.r - 0.4)), `не дойти: ${i.id}`);   // кассир за прилавком: говорят через него
     for (const g of HALL_GUESTS[h.id]) if (g.anim === 'idle' || g.anim === 'talk') assert.ok(free(g.x, g.z, 0.1), `гость в мебели: ${h.id} ${g.x - h.cx},${g.z}`);
   }
-  for (const d of HALL_DWELLERS) assert.ok(free(d.x, d.z, 0.05), `в мебели: ${d.name}`);
+  for (const d of HALL_DWELLERS) if (!d.sit) assert.ok(free(d.x, d.z, 0.05), `в мебели: ${d.name}`);   // сидящие — на сиденье
 });
 
 test('залы: у каждой двери есть сцена, и она кончается там, где ставит сервер, на свободном месте', () => {
