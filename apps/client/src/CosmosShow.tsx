@@ -3,10 +3,11 @@
 //    бьёт пар и пламя, огни по кругу бегут, табло кричит «ПОЕХАЛИ!». Время пуска — по игровым часам, у обоих игроков одно.
 //  • Сорвал кто-то общий джекпот «Спутника» — внеочередной пуск в его честь.
 //  • По звёздному куполу медленно плывёт спутник с антеннами и мигает.
+//  • Вечером (SHOW_TIME) Вету у эстрады высвечивает прожектор, перед ней — микрофон на стойке.
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { HALLS, hallAt } from '@db/shared';
+import { HALLS, SHOW_TIME, hallAt, isBetween } from '@db/shared';
 import type { MsgZavtraView } from '../../../packages/shared/src/legends/zavtra.ts';
 import { net } from './net';
 import { sfx, chime } from './sfx';
@@ -25,6 +26,7 @@ export function CosmosShow() {
   const fog = useMemo(() => { const m = plain('white').clone(); m.transparent = true; m.opacity = 0.35; m.depthWrite = false; return m; }, []);
   const fire = useMemo(() => { const m = plain('amber').clone(); m.emissive.set(PAL.lampFire); m.emissiveIntensity = 3; m.transparent = true; m.opacity = 0.85; return m; }, []);
   const lamps = useMemo(() => { const m = plain('red').clone(); m.emissive.set(PAL.neonRed); return m; }, []);
+  const beam = useMemo(() => { const m = plain('white').clone(); m.emissive.set(PAL.lampStage); m.emissiveIntensity = 1.2; m.transparent = true; m.opacity = 0.12; m.depthWrite = false; m.side = THREE.DoubleSide; return m; }, []), spot = useRef<THREE.Group>(null!);
   const board = useMemo(() => { const e = document.createElement('canvas'); e.width = 512; e.height = 128; const t = new THREE.CanvasTexture(e); t.colorSpace = THREE.SRGBColorSpace; return { g: e.getContext('2d')!, t, text: '' }; }, []);
   useFrame(({ clock }) => {
     if (hallAt(net.me.x)?.id !== 'cosmos') return;
@@ -42,6 +44,7 @@ export function CosmosShow() {
     // табло: отсчёт, «ПОЕХАЛИ!», а между пусками — сколько ждать
     const left = p < 0 ? LAUNCH_EVERY - (net.worldTimeNow() % LAUNCH_EVERY) : 0, text = p < 0 ? `ПУСК ЧЕРЕЗ ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}` : p < 5 ? `${Math.ceil(5 - p)}…` : p < 12 ? (extra >= 0 && extra < LAUNCH_LEN ? 'ДЖЕКПОТ! ПОЕХАЛИ!' : 'ПОЕХАЛИ!') : 'СТАРТ ПРОШЁЛ';
     if (text !== board.text) { const g = board.g; board.text = text; g.fillStyle = 'black'; g.fillRect(0, 0, 512, 128); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 ${text.length > 12 ? 58 : 80}px ${FONT}`; g.fillStyle = p >= 0 && p < 12 ? PAL.neonRed : PAL.amber; g.shadowColor = g.fillStyle; g.shadowBlur = 18; g.fillText(text, 256, 68); board.t.needsUpdate = true; }
+    spot.current.visible = isBetween(net.worldTimeNow(), ...SHOW_TIME); beam.opacity = 0.1 + Math.sin(now * 1.3) * 0.02;
     // спутник по куполу: круг за минуту, мигает
     const a = now * PI * 2 / 60; sat.current.position.set(x + Math.sin(a) * 13, 7.2, Math.cos(a) * 11); sat.current.rotation.y = -a; satLamp.current.emissiveIntensity = Math.sin(now * 6) > 0.7 ? 5 : 0.2;
   });
@@ -52,6 +55,11 @@ export function CosmosShow() {
     {/* табло пуска на стойке у края пускового стола, вполоборота к входу — ракету не закрывает */}
     <group position={[x - 1.95, 2.3, 1.25]} rotation-y={0.2}><mesh position={[0, -1.0, -0.05]} material={plain('steel')} raycast={noRay}><boxGeometry args={[0.08, 1.7, 0.08]} /></mesh><mesh material={plain('dark')} raycast={noRay}><boxGeometry args={[1.3, 0.38, 0.08]} /></mesh>
       <mesh position={[0, 0, 0.045]} raycast={noRay}><planeGeometry args={[1.22, 0.32]} /><meshStandardMaterial map={board.t} emissiveMap={board.t} emissive="white" emissiveIntensity={1.4} /></mesh></group>
+    {/* вечерний номер Веты: микрофон на стойке и луч прожектора с купола */}
+    <group position={[x + 4.95, 0, -10.15]}><mesh position={[0, 0.02, 0]} material={plain('dark')} raycast={noRay}><cylinderGeometry args={[0.14, 0.16, 0.04, 14]} /></mesh><mesh position={[0, 0.75, 0]} material={plain('steel')} raycast={noRay}><cylinderGeometry args={[0.012, 0.012, 1.5, 6]} /></mesh>
+      <mesh position={[0, 1.52, -0.04]} rotation-x={0.6} material={plain('black')} raycast={noRay}><capsuleGeometry args={[0.025, 0.07, 4, 8]} /></mesh></group>
+    <group ref={spot} position={[x + 4.8, 0, -10.8]} visible={false}><mesh position={[0, 3.9, 0]} material={beam} raycast={noRay}><coneGeometry args={[0.9, 7.8, 24, 1, true]} /></mesh>
+      <mesh position={[0, 0.02, 0]} rotation-x={-PI / 2} material={beam} raycast={noRay}><circleGeometry args={[0.9, 24]} /></mesh></group>
     <group ref={sat}>
       <mesh material={plain('steel')} raycast={noRay}><sphereGeometry args={[0.28, 16, 12]} /></mesh>
       {[0, 1, 2, 3].map(i => <mesh key={i} position={[-0.25, (i % 2 ? 1 : -1) * 0.1, (i > 1 ? 1 : -1) * 0.1]} rotation={[0, 0, PI / 2 + (i % 2 ? -0.25 : 0.25)]} material={plain('steel')} raycast={noRay}><cylinderGeometry args={[0.008, 0.008, 1.3, 4]} /></mesh>)}

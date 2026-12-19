@@ -957,7 +957,7 @@ body.modal .klodthink { display: none; }
 .alkinds { display: grid; gap: 2px; margin: 4px 0 12px; } .alkinds > div { display: grid; grid-template-columns: 150px 1fr; column-gap: 12px; padding: 6px 10px; border-left: 3px solid transparent; } .alkinds > div.on { border-left-color: var(--okc); background: #2a2a1c; } .alkinds small { grid-column: 2; cursor: help; } .alkinds > div.on b { color: var(--okc); }
 
 /* Плашки ставок у живых столов казино (CasinoPlaques.tsx): внизу экрана, стол виден */
-.zplaquewrap { align-items: flex-end; padding-bottom: 8vh; background: none; pointer-events: none; }
+.zplaquewrap { align-items: flex-end; padding-bottom: 8vh; background: none; }
 .zplaquewrap > .zplaque { pointer-events: auto; width: min(600px, 94vw); }
 .zplaque .body { gap: 10px; } .zplaque footer { display: flex; justify-content: space-between; padding: 6px 12px; border-top: 1px solid var(--line2); font-size: 13px; }
 .zpline { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } .zpline > span { min-width: 64px; opacity: .8; font-size: 14px; } .zpline.small button { font-size: 13px; }
