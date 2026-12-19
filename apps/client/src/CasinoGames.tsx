@@ -211,12 +211,17 @@ function RaceTrack() {
 }
 /** Табло Электроипподрома: до забега — коэффициенты и ставки отряда, во время — дорожки с рысаками, после — тройка призёров */
 function RaceBoard() {
-  const H = HALLS.slots, next = useRef(0), c = useMemo(() => { const e = document.createElement('canvas'); e.width = 1024; e.height = 288; const t = new THREE.CanvasTexture(e); t.colorSpace = THREE.SRGBColorSpace; return { g: e.getContext('2d')!, t }; }, []);
+  const H = HALLS.slots, next = useRef(0), cry = useMemo(() => ({ lead: '', text: '', at: -1e9, photo: -1 }), []), c = useMemo(() => { const e = document.createElement('canvas'); e.width = 1024; e.height = 288; const t = new THREE.CanvasTexture(e); t.colorSpace = THREE.SRGBColorSpace; return { g: e.getContext('2d')!, t }; }, []);
   useFrame(() => {
     const now = performance.now() / 1000; if (now < next.current || !here('slots')) return; next.current = now + 0.08; const r = raceClock(now), g = c.g; if (!r) return;
     const t = now - race.t0, live = r.running || t < race.dur + 0.5, odds = [...r.odds].sort((a, b) => a.lane - b.lane);
     g.fillStyle = 'black'; g.fillRect(0, 0, 1024, 288); g.font = `700 34px ${FONT}`; g.fillStyle = PAL.vaultYellow; g.textAlign = 'left'; g.fillText('ЭЛЕКТРОИППОДРОМ', 24, 38); g.textAlign = 'right';
-    g.fillText(live ? `ЗАБЕГ № ${r.n} · ${Math.max(0, race.dur - t).toFixed(1)} с` : r.bets.length ? `СТАВОК: ${r.bets.length} · ДАЙТЕ СТАРТ` : 'СТАВКИ ПРИНИМАЮТСЯ', 1000, 38);
+    // азарт: кто вышел вперёд, фотофиниш — строкой табло и коротким звоном
+    if (live && t < race.dur) { const ps = odds.map((o, i) => [o, horseAt(r.curves[o.id], t, race.dur, i)] as const).sort((a, b) => b[1] - a[1]), lead = ps[0][0].id;
+      if (lead !== cry.lead) { if (cry.lead && t > 1.2) { cry.text = `«${ps[0][0].name}» ВЫХОДИТ ВПЕРЁД!`; cry.at = now; const d = near(H.cx, -6); if (d < 24) chime(587, d, 0, 0.5); } cry.lead = lead; }
+      if (t > race.dur - 2 && ps[0][1] - ps[1][1] < 3 && cry.photo !== r.n) { cry.photo = r.n; cry.text = 'НОЗДРЯ В НОЗДРЮ — ФОТОФИНИШ!'; cry.at = now; } }
+    else cry.lead = '';
+    g.fillText(live && now - cry.at < 2 ? cry.text : live ? `ЗАБЕГ № ${r.n} · ${Math.max(0, race.dur - t).toFixed(1)} с` : r.bets.length ? `СТАВОК: ${r.bets.length} · ДАЙТЕ СТАРТ` : 'СТАВКИ ПРИНИМАЮТСЯ', 1000, 38);
     odds.forEach((o, i) => {
       const y = 70 + i * 36; g.fillStyle = i % 2 ? 'rgb(12,36,24)' : 'rgb(10,28,20)'; g.fillRect(20, y - 16, 984, 32); g.textAlign = 'left'; g.font = `600 22px ${FONT}`; g.fillStyle = o.color; g.fillText(`${o.lane}. ${o.name}`, 30, y + 8);
       if (live) { const p = horseAt(r.curves[o.id], t, race.dur, odds.indexOf(o)), x = 230 + p / 100 * 720; g.fillStyle = PAL.cream; g.fillRect(950, y - 16, 4, 32); g.fillStyle = o.color; g.fillRect(x - 30, y - 8, 30, 14); g.fillRect(x - 4, y - 15, 8, 10); }
