@@ -56,6 +56,8 @@ export * from './ground.ts';
 export * from './terrain.ts';   // последним: рельеф обходит всё, что построено выше
 export * from './chapter2goal.ts';
 export * from './legends/halls.ts';
+export * from './legends/slums.ts';
+export * from './legends/slumRooms.ts';
 export * from './work.ts';
 export * from './salvage.ts';   // после рельефа: места считаются от дорог, камней и ям
 export * from './quests.ts';

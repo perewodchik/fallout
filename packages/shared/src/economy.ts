@@ -6,6 +6,7 @@ import type { Profile } from './profile.ts';
 import { skillValue } from './profile.ts';
 import type { Town } from './places.ts';
 import { UNION_SHOPS } from './legends/union.ts';
+import { SLUM_TRADE } from './legends/slums.ts';
 
 // ——— торговля ———
 export interface Shop { id: string; name: string; title: string; caps: number
@@ -41,6 +42,7 @@ export const SHOPS: Record<string, Shop> = {
   kesha: { id: 'kesha', name: 'Радист Кеша', title: 'ТОЛКУЧКА · РАДИОДЕТАЛИ', caps: 300, stock: { elec: 6, copper: 12, fuse: 4, tape: 3, tube_radio: 1 }, buys: ['part', 'junk'] },
   malanya: { id: 'malanya', name: 'Тётка Маланья', title: 'ТОЛКУЧКА · СОЛЕНЬЯ', caps: 200, stock: { pickles: 10, stew: 4, water: 10 }, buys: ['aid', 'junk'] },
   ...UNION_SHOPS,
+  ...SLUM_TRADE,   // барахольщик у Арки, Сто первый (legends/slums.ts)
 };
 /** Цены (inventory-economy.md): продажа = base × (0,3 + 0,004×Торговля + 0,02×ХАР); покупка = base × (1,6 − 0,004×Торговля − 0,02×ХАР). disc — скидка (спасли караван) */
 export function buyPrice(item: string, p: Profile, disc = 0) {

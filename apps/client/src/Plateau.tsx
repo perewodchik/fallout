@@ -13,10 +13,11 @@ import { PAL } from './style/palette';
 import { PlateauLife } from './PlateauLife';
 import { ExpoTop } from './ExpoGate';
 import { SlumStreet, makeMesas, wastelandLook } from './SlumStreet';
+import { SlumOverhaul } from './SlumOverhaul';
 import {
   PLATEAU, PLATEAU_X0, PLATEAU_BOXES, LIDA_DOOR, HOUSE7, PARTERRES, PARTERRE_VASES, HOUSE_KIND, HOUSE_FENCE, YARD_LOUNGE, STREET_CANS, PARK_BENCHES, PROSPECT_SHOPS, CAFE_TABLES, TOPIARY, SLUM_SHACKS, PROSPECT_LAMPS, PROSPECT_BEDS, PROSPECT_BENCHES, ALLEY_LAMPS, ALLEY_PLANTS, SLUM_LAMPS, FIRE_BARRELS, CARAVANS, TOLK_STALLS, RAIL_PILLARS, FUTURE_HOUSES, CROWD_LOOPS, ZAVTRA,
   ARCH_KASSY, ARCH_BOOTHS, ROBOT_POSTS, WHEEL_PIT, PARK_SIGN, TOLK_SIGN, KVARTAL_SIGN, ALLEY_LAMP_X, ALLEY_PLANT_X, STELE_X, STELE_Z, SLUM_LAMP_Z, FIRE_Z, SERP_GATE_Z, GARLAND_R, CAROUSEL_BENCH_R, design,
-  inPlateau, isBetween, wallPylons, TURNSTILES, turnstileX, type Look,
+  inPlateau, isBetween, wallPylons, TURNSTILES, turnstileX, SLUM_BOXES, KASSA, type Look,
 } from '@db/shared';
 import { net } from './net';
 import { Inst, Sign, PlateauNpcs, type P as InstP } from './Surface';
@@ -47,8 +48,7 @@ function makeGround(k: Kit) {
   k.ground('paving', W(-2), P.houses.rows[1] - 6, W(2), P.aurora.z - P.aurora.d / 2 - 2, 0.035); k.ground('paving', W(47.5), P.houses.rows[1] - 6, W(51.5), P.aurora.z - P.aurora.d / 2 - 2, 0.035);
   k.ground('plaza', W(-P.alley.w / 2), P.alley.z0, W(P.alley.w / 2), P.alley.z1 + 4, 0.02);
   k.ground('plaza', W(Pr.x0 - 6), P.spire.z + P.spire.d / 2, W(Pr.x1 + 6), Pr.z - Pr.w / 2 - 0.05, 0.012);   // площадь перед фасадами
-  k.ground('dirt', W(E.x0), P.road.z - P.road.w / 2, W(E.x1), P.road.z + P.road.w / 2, 0.02);
-  k.ground('dirt', W(-34), Wl.z1 + 2, W(50), P.road.z - P.road.w / 2, 0.015);
+  // главная улица Сто первого и площадь перед Аркой — асфальт и бетонные плиты: SlumOverhaul.tsx (#110, #124)
   // бордюры Проспекта
   for (const s of [-1, 1]) k.box('white', W(0), 0.08, Pr.z + s * (Pr.w / 2 + 0.2), 2 * Pr.x1 + 16, 0.16, 0.4, 0, 2);
   // Котлован: уступы вниз, на дне — чёрная вода
@@ -106,10 +106,7 @@ function makeWall(k: Kit) {
     k.box('glass', W((r0 + r1) / 2), 0.55, z, r1 - r0 - 0.06, 0.7, 0.02);
   }
   for (const s of [-1, 1]) k.box('dark', W(s * 1.6), 1.4, z - 2.2, 0.35, 2.8, 0.6); k.box('dark', W(0), 2.9, z - 2.2, 3.6, 0.35, 0.6); k.box('cyan', W(0), 2.7, z - 2.5, 3, 0.08, 0.08);
-  // кассы снаружи — глухие будки с окошком
-  for (const [x, bz, m] of ARCH_KASSY.map(([x, z]) => [x, z, 'sky']) as [number, number, MK][]) {
-    k.box(m, W(x), 1.4, bz, 7, 2.8, 4); k.box('glass', W(x), 2.2, bz + 2.05, 6, 1.4, 0.05); k.box('white', W(x), 3.1, bz, 7.8, 0.4, 4.8); k.box('goldN', W(x), 3.35, bz, 6, 0.1, 0.1);
-  }
+  // кассы снаружи — будки с окошком и кассиршей: SlumOverhaul.tsx (#121)
   // внутри у Арки — справочное бюро и Сберкасса: открытые будки, прилавок с окошком на юг, внутри человек (legends/progress.ts).
   // Столкновения — те же стенки в plateau.ts
   for (const [x, bz, m] of ARCH_BOOTHS.map(([x, z], i) => [x, z, i ? 'mustard' : 'mint']) as [number, number, MK][]) {
@@ -430,12 +427,8 @@ function makeDense(k: Kit) {
 function makeSlum(k: Kit) {
   const r = rnd(101), walls: MK[] = ['iron', 'rust', 'planks', 'iron', 'shutter'];
   // лачуги: ряд из 2–4 клетушек из жести и досок, у каждой своя крыша-скат
-  for (const [x, z, w, d, h] of SLUM_SHACKS) {
-    const n = Math.max(2, Math.round(w / 7)), cw = w / n;
-    for (let i = 0; i < n; i++) { const cx = x - w / 2 + cw * (i + 0.5), hh = h * (0.85 + r() * 0.3), m = walls[Math.floor(r() * walls.length)];
-      k.box(m, W(cx), hh / 2, z, cw - 0.1, hh, d, 0, 2); k.add(r() < 0.5 ? 'iron' : 'rust', new THREE.BoxGeometry(cw + 0.5, 0.12, d + 1.2), W(cx), hh + 0.3, z, [r() < 0.5 ? 0.18 : -0.18, 0, 0]);
-      k.box('dark', W(cx + (r() - 0.5) * cw * 0.4), 1, z + d / 2 + 0.03, 1, 2, 0.06); if (r() < 0.4) k.box('canvasR', W(cx), 2.2, z + d / 2 + 1, cw * 0.8, 0.06, 2); }
-  }
+  // клетушки лачуг — листы на каркасе, у трети вход и обжитое нутро: SlumOverhaul.tsx (#115, #116)
+  void r; void walls;
   // лачуга Воронец (зал shack): дверь на дорогу из старой двери от холодильника, крыльцо из поддона, ведро у входа
   { const [lx, lz] = LIDA_DOOR, fz = LIDA_DOOR[1] + 2.32;   // дверь на северной стене лачуги, точка входа — в 2,3 м перед ней k.box('planks', W(lx), 1.0, fz, 1.0, 2.0, 0.08); k.box('rust', W(lx), 2.05, fz - 0.02, 1.3, 0.12, 0.12); for (const s of [-1, 1]) k.box('rust', W(lx + s * 0.58), 1.02, fz - 0.02, 0.1, 2.05, 0.1);
     k.box('planks', W(lx), 0.06, fz - 0.7, 1.4, 0.12, 1.0); k.cyl('steel', W(lx + 1.1), 0.2, fz - 0.5, 0.18, 0.4, 0.15, 10); void lz; }
@@ -544,8 +537,8 @@ function Signs() {
       <Sign text="ЗАВТРА НАСТУПИЛО!" sub="ВЫСТАВКА «ПРОГРЕСС-2077» · ВХОД ПО БИЛЕТАМ" pos={[W(0), 26, z + 1.6]} w={30} color="#ffe38a" bg="#141a26" />
       <Sign text="ЗАВТРА НАСТУПИЛО!" sub="ВЫ — В БУДУЩЕМ, ТОВАРИЩИ" pos={[W(0), 26, z - 1.6]} rot={Math.PI} w={30} color="#ffe38a" bg="#141a26" />
       <Sign text="ПРАВИЛА ПОСЕЩЕНИЯ" sub="1. Оружие — в камеру хранения · 2. Не драться · 5. Закрыто с 23:00" pos={[W(-8), 3.4, z + 6]} w={7} color="#38e8ff" bg="#0d1520" />
-      <Sign text="КАССА" sub="Суточный билет: 100 крышек / 25 жетонов" pos={[W(ARCH_KASSY[0][0]), 3.9, ARCH_KASSY[0][1] + 2.6]} w={5} />
-      <Sign text="КАССА" sub="Почётный посетитель — 2 000 крышек" pos={[W(ARCH_KASSY[1][0]), 3.9, ARCH_KASSY[1][1] + 2.6]} w={5} />
+      <Sign text="КАССА" sub="Суточный билет: 100 крышек / 25 жетонов" pos={[W(ARCH_KASSY[0][0]), KASSA.h + 0.95, ARCH_KASSY[0][1] + KASSA.d / 2 + 0.36]} w={5} />
+      <Sign text="КАССА" sub="Почётный посетитель — 2 000 крышек" pos={[W(ARCH_KASSY[1][0]), KASSA.h + 0.95, ARCH_KASSY[1][1] + KASSA.d / 2 + 0.36]} w={5} />
       <Sign text="СПРАВОЧНОЕ БЮРО" sub="экскурсии по Выставке · бесплатно" pos={[W(ARCH_BOOTHS[0][0]), 4.25, ARCH_BOOTHS[0][1] + 2.43]} w={5.4} color="#9affd8" bg="#0d1a18" />
       <Sign text="СБЕРКАССА" sub="жетон — 4 крышки · обмен без комиссии" pos={[W(ARCH_BOOTHS[1][0]), 4.25, ARCH_BOOTHS[1][1] + 2.43]} w={5.4} />
       <Sign text="КОСМОС" sub="КАЗИНО · РУЛЕТКА · ОЧКО · КОСТИ" pos={[W(C.x), C.h + 3.4 * C.s, C.z + C.d / 2 + 0.6 * C.s]} w={24 * C.s} color="#ff6fb8" bg="#1a0d18" />
@@ -569,7 +562,7 @@ function Signs() {
 /** Невидимые коробки для луча камеры: за павильоном камера не проваливается внутрь */
 function Colliders() {
   const m = useMemo(() => {
-    const gs = PLATEAU_BOXES.filter(b => b.kind !== 'bound' && b.kind !== 'water' && b.kind !== 'fence' && b.h > 2.5).map(b => { const g = new THREE.BoxGeometry(b.w, b.h, b.d); g.translate(b.x, b.h / 2, b.z); return g; });
+    const gs = [...PLATEAU_BOXES, ...SLUM_BOXES].filter(b => b.kind !== 'bound' && b.kind !== 'water' && b.kind !== 'fence' && b.h > 2.5).map(b => { const y = b.y ?? 0, g = new THREE.BoxGeometry(b.w, b.h - y, b.d); g.translate(b.x, (b.h + y) / 2, b.z); return g; });
     return new THREE.Mesh(mergeGeometries(gs), new THREE.MeshBasicMaterial({ visible: false }));
   }, []);
   return <primitive object={m} />;
@@ -717,7 +710,7 @@ export function Plateau() {
   return (
     <group ref={g} name="plateau">
       <Built make={ground} /><Built make={green} /><Built make={dense} /><Built make={wall} /><Built make={pros} /><Built make={pav} /><Built make={slum} />
-      <Movers /><Signs /><Colliders /><Crowd /><Robots /><Props /><Lights /><PlateauLife /><SlumStreet /><ExpoTop /><PlateauNpcs />
+      <Movers /><Signs /><Colliders /><Crowd /><Robots /><Props /><Lights /><PlateauLife /><SlumStreet /><SlumOverhaul /><ExpoTop /><PlateauNpcs />
       {Array.from({ length: SLOTS }, (_, i) => <Passer key={i} slot={i} />)}
     </group>
   );
