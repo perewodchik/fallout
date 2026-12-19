@@ -56,7 +56,7 @@ class GrainEffect extends Effect {
 
 /** Что включено. Пульт отладки (команда fx) меняет это на ходу — так стенд меряет цену каждой части на настоящей видеокарте */
 const LIFT = 1.12;
-export const fxOpts = { on: POSTFX, ao: true, bloom: true, smaa: true, hdr: true, aoq: 'Low' as 'Performance' | 'Low' | 'Medium' };
+export const fxOpts = { on: POSTFX, ao: true, bloom: true, smaa: true, hdr: true, aoq: (QUALITY === 'high' ? 'Medium' : 'Low') as 'Performance' | 'Low' | 'Medium' };   // «Высокая» — для сильной видеокарты: затенение подробнее
 interface Fx { composer: EffectComposer; scene: THREE.Scene; camera: THREE.Camera; ao: N8AOPostPass | null; bloom: BloomEffect; grade: GradeEffect; size: THREE.Vector2 }
 let fx: Fx | null = null, failed = !POSTFX;
 const sz = new THREE.Vector2();
