@@ -376,8 +376,7 @@ export const PLATEAU_BOXES: Box[] = (() => {
   pav(P.izobilie); pav(P.aurora); pav(P.automatics); box(P.depot.x, P.depot.z + 0.15, P.depot.w, P.depot.d + 0.3, 'pavilion', P.depot.h);   /* депо: +0,3 м на ворота-жалюзи фасада */ pav(P.health); pav(P.electrodrome);
   { const D = P.depot, ds = D.s; for (let i = 0; i < 3; i++) box(D.x + 47 * ds, D.z + (-10 + i * 8) * ds, 0.6, 0.6, 'frame', (D.h / ds + 3.3) * ds); }   // мачты пневмопочты
   // Парк Чудес: «Комета» (руина), тир, киоск мороженого; колесо и карусель — выше, в parkBoxes
-  // «Комета»: балка на шести стойках и вторая на одной — сталкиваются стойки, под балками проходят (раньше сплошная невидимая стена)
-  { const [kx, kz] = P.kometa, ks = P.kometaS; for (let i = 0; i < 6; i++) box(kx + (3 + i * 5) * ks, kz, 0.6, 0.6, 'frame', 7 * ks); box(kx + 29 * ks, kz + 12 * ks, 0.6, 0.6, 'frame', 4.5 * ks); }
+  // «Комета» — руина горок, её опоры и вагонетка: plateauPark.ts parkBoxes
   box(P.tir[0], P.tir[1], 12 * P.tirS, 4 * P.tirS, 'stall', 2.6); box(P.icecream[0], P.icecream[1], 4, 4, 'kiosk', 3);
   // Квартал Будущего
   FUTURE_HOUSES.forEach(([x, z], i) => box(x, z, P.houses.w, P.houses.d, 'pavilion', houseH(i)));

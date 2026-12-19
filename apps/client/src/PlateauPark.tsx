@@ -8,7 +8,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { PLATEAU, TOPIARY, FERRIS, WHEEL_DECK, WHEEL_DECK_Y, WHEEL_STAIRS, WHEEL_KASSA, WHEEL_BROKEN, WHEEL_FARE, CAROUSEL, HORSES, horse, carouselTurn, wheelTurn, cabinPivot,
-  PLAYGROUND, swingAt, DRUZHBA, PROSPECT_FOUNTAIN, JETS, treeKind, parkSeat, type TreeKind } from '@db/shared';
+  PLAYGROUND, swingAt, KOMETA_PATH, KOMETA_POSTS, KOMETA_CAR, DRUZHBA, PROSPECT_FOUNTAIN, JETS, treeKind, parkSeat, type TreeKind } from '@db/shared';
 import { Kit, W, std, rnd, type MK } from './PlateauKit';
 import { pbr } from './pbr';
 import { PAL } from './style/palette';
@@ -75,6 +75,7 @@ function makeParkMats() {
     kassa: std({ map: label(['КАССА', `КОЛЕСО ОБОЗРЕНИЯ · ${WHEEL_FARE} ЖЕТОНА`], PAL.cream, PAL.coral), roughness: 0.6 }),
     sandSign: std({ map: label(['ПЕСОК ПРИВОЗНОЙ', 'просеянный · не уносить'], PAL.teal, PAL.cream), roughness: 0.6 }),
     repair: std({ map: label(['НА РЕМОНТЕ'], PAL.mustard, PAL.leafDark, 256, 96), roughness: 0.7 }),
+    kometaSign: std({ map: label(['«КОМЕТА»', 'закрыто на ремонт с 2071 г.'], PAL.mustard, PAL.rustDark), roughness: 0.7, side: THREE.DoubleSide }),
   };
 }
 type PM = ReturnType<typeof makeParkMats>; let pm: PM | null = null; const PMT = () => pm ??= makeParkMats();
@@ -194,6 +195,30 @@ function useFountainSound(spots: [number, number, number][]) {
     const me = net.me; let best = 0; for (const [x, z, R] of spots) { const d = Math.hypot(me.x - x, me.z - z); best = Math.max(best, Math.max(0, 1 - d / (R * 3.2)) ** 2 * (R > 6 ? 1 : 0.7)); }
     node.current.g.gain.setTargetAtTime(best * 0.16, a.ctx.currentTime, 0.3);
   };
+}
+
+// ——— «Комета»: руина горок ———
+/** Путь — два рельса трубой и шпалы по оси KOMETA_PATH; опоры — эстакады с подкосами выше головы (под путём проходят);
+ *  на обрыве рельсы свисают до земли, вагонетка лежит на боку; у посадки — табличка «Закрыто на ремонт» */
+function makeKometa(k: Kit) {
+  const c = new THREE.CatmullRomCurve3(KOMETA_PATH.map(([x, y, z]) => new THREE.Vector3(W(x), y, z))), L = c.getLength(), up = new THREE.Vector3(0, 1, 0);
+  for (const s of [-1, 1]) { const pts = Array.from({ length: 60 }, (_, i) => { const t = i / 59, p = c.getPointAt(t), d = c.getTangentAt(t), n = new THREE.Vector3().crossVectors(up, d).normalize(); return p.add(n.multiplyScalar(s * 0.45)).add(new THREE.Vector3(0, 0.12, 0)); });
+    k.add('rust', plain(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 80, 0.055, 6, false)), 0, 0, 0); }
+  const n = Math.floor(L / 0.65); for (let i = 0; i <= n; i++) { const t = i / n, p = c.getPointAt(t), d = c.getTangentAt(t), a = Math.atan2(d.x, d.z), pitch = Math.asin(Math.max(-1, Math.min(1, d.y)));
+    if (i % 9 === 5) continue;   // выпавшие шпалы
+    k.add('planks', new THREE.BoxGeometry(1.15, 0.08, 0.16), p.x, p.y + 0.03, p.z, [-pitch, a, 0]); }
+  // хребтовая балка под шпалами
+  k.add('rust', plain(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 40 }, (_, i) => c.getPointAt(i / 39).add(new THREE.Vector3(0, -0.12, 0)))), 60, 0.11, 6, false)), 0, 0, 0);
+  for (const [x, z, h] of KOMETA_POSTS) { for (const s of [-1, 1]) k.box('rust', W(x) + s * 0.2, h / 2, z, 0.12, h, 0.12); k.box('rust', W(x), h - 0.05, z, 0.62, 0.1, 0.2);
+    if (h > 2.3) { rod(k, 'rust', [W(x) - 0.2, 2.15, z], [W(x) + 0.2, h - 0.15, z], 0.03, 4); rod(k, 'rust', [W(x) + 0.2, 2.15, z], [W(x) - 0.2, h - 0.15, z], 0.03, 4); }
+    k.box('concrete', W(x), 0.1, z, 0.6, 0.2, 0.6); }
+  // обрыв: два рельса свисают до земли, оборванные шпалы
+  const [ex, ey, ez] = KOMETA_PATH[KOMETA_PATH.length - 1]; for (const s of [-1, 1]) rod(k, 'rust', [W(ex) + s * 0.45, ey + 0.12, ez], [W(ex) + s * 0.6 + 0.4, 0.05, ez + 2.2 + s * 0.3], 0.05, 6);
+  // вагонетка на боку: корпус, нос, два сиденья, колёса
+  { const [cx, cz, a] = KOMETA_CAR; k.add('red', new THREE.BoxGeometry(1.05, 0.7, 1.9), W(cx), 0.55, cz, [0, a, 1.25]); k.add('mustard', new THREE.BoxGeometry(0.9, 0.5, 0.35), W(cx) + Math.sin(a) * 0.95, 0.5, cz + Math.cos(a) * 0.95, [0, a, 1.25]);
+    for (const o of [-0.5, 0.5]) for (const s of [-1, 1]) k.cyl('dark', W(cx) + Math.sin(a) * o - 0.38, 0.35 + s * 0.38, cz + Math.cos(a) * o, 0.14, 0.1, 0.14, 10, [0, a, 0]); }
+  // табличка у посадки
+  k.cyl('steel', W(46.2), 0.75, 74.6, 0.035, 1.5, 0.035, 6); k.box(K('kometaSign'), W(46.2), 1.4, 74.62, 1.2, 0.45, 0.02);
 }
 
 // ——— колесо обозрения ———
@@ -386,7 +411,7 @@ function makeAlley(k: Kit) {
 
 export function PlateauPark() {
   const built = useMemo(() => { const k = new Kit(), jets: THREE.BufferGeometry[] = [], sheets: THREE.BufferGeometry[] = [], splash: Splash[] = [];
-    makeAlley(k); makeFountains(k, jets, sheets, splash); makePlayground(k);
+    makeAlley(k); makeFountains(k, jets, sheets, splash); makePlayground(k); makeKometa(k);
     const PMs = PMT(), jm = new THREE.Mesh(merge(jets), PMs.jet), sm = new THREE.Mesh(merge(sheets), PMs.sheet);
     for (const m of [jm, sm]) { m.raycast = () => {}; m.userData.passable = true; m.userData.hangs = true; m.renderOrder = 2; }
     return { meshes: meshesOf(k), jm, sm, splash }; }, []);

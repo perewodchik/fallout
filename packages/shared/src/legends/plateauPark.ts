@@ -85,6 +85,15 @@ export function swingAt(s: number, t: number) {
   return { ang, x, y: G.swingH - Math.cos(ang) * G.chain, z: G.swing[1] + Math.sin(ang) * G.chain };
 }
 
+// ——— «Комета»: руина американских горок ———
+/** Ось пути «Кометы» (местные x, y, z): подъём от посадки на запад к гребню, спуск, поворот на юг, путь обрывается над землёй —
+ *  дальше рельсы свисают, а вагонетка лежит на боку у стены. Раньше — ржавая балка на стойках, читалась навесом */
+export const KOMETA_PATH: [number, number, number][] = [[46.5, 0.35, 76], [49, 0.9, 76], [51.5, 1.7, 76], [54, 2.7, 76], [56.5, 3.4, 76], [59, 3.15, 76], [61.5, 2.6, 76], [63.6, 2.35, 76.6], [64.6, 2.1, 78.4], [64.6, 1.75, 80.5], [64.5, 1.5, 82]];
+/** Опоры-эстакады под путём: x, z, высота (до низа шпал) */
+export const KOMETA_POSTS: [number, number, number][] = [[51.5, 76, 1.55], [54, 76, 2.55], [56.5, 76, 3.25], [59, 76, 3.0], [61.5, 76, 2.45], [64.4, 77.6, 2.05], [64.5, 82, 1.35]];
+/** Сошедшая вагонетка: центр, поворот */
+export const KOMETA_CAR: [number, number, number] = [67.6, 84.6, 0.5];
+
 // ——— сиденья аттракционов ———
 /** Код сиденья: «w:кабина:место», «c:лошадка», «s:качели». Сиденье: мировые x, z, y пола под седоком, высота сиденья, куда лицом */
 export interface ParkSeat { x: number; y: number; z: number; h: number; yaw: number }
@@ -138,6 +147,9 @@ export function parkBoxes(fountainsX: number[], prospectZ: number): Box[] {
   out.push({ x: X0 + WHEEL_KASSA[0], z: WHEEL_KASSA[1], w: 2.4, d: 2, h: 2.9, kind: 'kiosk' });
   // карусель: платформа кругом (раньше — крест из двух прямоугольников, у краёв невидимые углы)
   out.push(...discBoxes(X0 + CAROUSEL.x, CAROUSEL.z, CAROUSEL.r, 'pavilion', 3.4));
+  // «Комета»: опоры (под путём проходят), посадочный помост и сошедшая вагонетка
+  for (const [x, z, h] of KOMETA_POSTS) out.push({ x: X0 + x, z, w: 0.6, d: 0.6, h: h + 0.2, kind: 'frame' });
+  { const [x, z, a] = KOMETA_CAR, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)); out.push({ x: X0 + x, z, w: 1.3 * c + 2.1 * s, d: 1.3 * s + 2.1 * c, h: 1.1, kind: 'prop' }); }
   // детская площадка: бортик песочницы — сесть можно, перешагнуть нет; стойки качелей и горка
   const G = PLAYGROUND, [sw, sd] = G.sand;
   for (const s of [-1, 1]) { out.push({ x: X0 + G.x + s * (sw / 2 - 0.12), z: G.z, w: 0.24, d: sd, h: 0.4, kind: 'bench' }, { x: X0 + G.x, z: G.z + s * (sd / 2 - 0.12), w: sw - 0.48, d: 0.24, h: 0.4, kind: 'bench' }); }

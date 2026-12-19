@@ -250,9 +250,8 @@ function makePavilions(k: Kit) {
     for (let j = -6; j <= 6; j++) k.box('dark', W(El.x), top, El.z + j * 2, El.w - 0.6, 0.06, 0.06);
     for (const s of [-1, 1]) { k.box('mustard', W(El.x), 0.9, El.z + s * (El.d / 2 - 0.3), El.w - 0.4, 0.6, 0.25); k.box('mustard', W(El.x + s * (El.w / 2 - 0.3)), 0.9, El.z, 0.25, 0.6, El.d - 0.4); }   // мягкий борт
   } });
-  { const [kx, kz] = P.kometa, [tx, tz] = P.tir, [ix, iz] = P.icecream;
-    k.scaled(W(kx), kz, P.kometaS, () => { k.add('rust', new THREE.BoxGeometry(30, 1, 3), W(kx + 15.5), 7, kz, [0, 0, 0.12]); k.add('rust', new THREE.BoxGeometry(3, 1, 24), W(kx + 29), 5, kz + 12, [0.2, 0, 0]);
-      for (let i = 0; i < 6; i++) k.cyl('rust', W(kx + 3 + i * 5), 3.4, kz, 0.25, 6.8, 0.25, 8); k.cyl('rust', W(kx + 29), 2.25, kz + 12, 0.25, 4.5, 0.25, 8); });
+  { const [tx, tz] = P.tir, [ix, iz] = P.icecream;
+    // «Комета» — руина горок с рельсами и сошедшей вагонеткой: PlateauPark.tsx makeKometa
     k.scaled(W(tx), tz, P.tirS, () => { k.box('canvasR', W(tx), 2.9, tz, 12.6, 0.15, 4.6); for (const [sx, z] of [[-6, -1.6], [6, -1.6], [-6, 2.1], [6, 2.1]]) k.cyl('steel', W(tx + sx), 1.42, tz + z, 0.06, 2.84, 0.06, 6); k.box('planks', W(tx), 1.1, tz - 1.6, 12, 1.1, 0.8); }); k.box('pink', W(ix), 1.5, iz, 4, 3, 4); k.sphere('mint', W(ix), 3.4, iz, 1.4); }
   // «Здоровье»: стеклянная дверь под козырьком (вход в зал clinic) и пандус
   { const z = H.z + H.d / 2; k.box('glass', W(H.x), 1.4, z + 0.06, 3.2, 2.8, 0.06); for (const s of [-1, 0, 1]) k.box('steel', W(H.x + s * 1.65), 1.45, z + 0.09, 0.12, 2.9, 0.1); k.box('steel', W(H.x), 2.9, z + 0.09, 3.4, 0.12, 0.1);
