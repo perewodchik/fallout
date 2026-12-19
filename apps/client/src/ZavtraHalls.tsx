@@ -211,7 +211,7 @@ function decor(b: Build, H: Hall) {
     for (let k = 0; k < 3; k++) { const px = [-13, 12, 6][k], pz = [-9, 8, 12][k]; b.sphere((['orange', 'teal', 'copper'] as Mat[])[k], x + px, 6.6, pz, [0.8, 0.55, 0.45][k]); if (k < 2) b.torus('gold', x + px, 6.6, pz, [1.25, 0.85][k], 0.05, [Q + 0.4, 0, 0.2]); }
   }
   if (H.id === 'slots') {
-    for (const s of [-7, 0, 7]) { P('yellow', s, 5.5, 0, 0.5, 0.4, 23.4); for (const z of [-2, 3]) { b.cyl('dark', x + s, 4.9, z, 0.02, 1); b.cyl('green', x + s, 4.35, z, 0.5, 0.2, undefined, 0.15, 20); b.cyl('lamp', x + s, 4.24, z, 0.4, 0.03, undefined, 0.4, 20); } P('hazard', s, 0.012, 1, 3.4, 0.024, 11.4); P('floorTech', s, 0.016, 1, 3.1, 0.028, 11.1); }
+    for (const s of [-7, 0, 7]) { P('yellow', s, 5.5, 0, 0.5, 0.4, 23.4); for (const z of [0, 4]) { b.cyl('dark', x + s, 4.9, z, 0.02, 1); b.cyl('green', x + s, 4.35, z, 0.5, 0.2, undefined, 0.15, 20); b.cyl('lamp', x + s, 4.24, z, 0.4, 0.03, undefined, 0.4, 20); } P('hazard', s, 0.012, 1.9, 3.4, 0.024, 9); P('floorTech', s, 0.016, 1.9, 3.1, 0.028, 8.7); }
     P('steel', 0, 5.1, 6, 27, 0.25, 0.3); P('yellow', -4, 4.9, 6, 1.2, 0.5, 0.8); b.cyl('dark', x - 4, 4, 6, 0.02, 1.6); b.torus('steel', x - 4, 3.1, 6, 0.16, 0.04); for (const s of [-1, 1]) P('lampG', s * 13.65, 3.4, 0, 0.04, 0.06, 22);
   }
   if (H.id === 'bar') {   // в барабане: гирлянда вдоль оси, «пасть» барабана на западном торце, доска «Дела» на восточном
