@@ -79,6 +79,7 @@ test('163: спуск, капсула, сон; вещи остаются; кра
 
 test('163: путёвка, двенадцать бед, сбой, костёр — свобода', () => {
   const { r, join } = room(); const a = join('A', { stats: { ...DEFAULT_PROFILE.stats, ИНТ: 10 } as any }); const f = flags(r), D = r.vaults.dream;
+  D.dutyT = Infinity;   // повязка «Дежурного» переходит случайно раз в 60–90 с: в долгом прогоне она уходила к Палычу между двумя разговорами
   use(r, a, 'dome'); use(r, a, 'pod61');
   talk(r, a, 'v163_ada', 'start', 'вы давно'); talk(r, a, 'v163_klava', 'start', 'Вкусно');
   D.duty = 'stepan'; talk(r, a, 'v163_dudkin', 'start', 'Что ты помнишь', 'Как это закончить');
