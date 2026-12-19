@@ -7,6 +7,7 @@ import { PLATEAU_X0 } from '@db/shared';
 import { pbr } from './pbr';
 import { PAL } from './style/palette';
 import { WC_WHERE, whereOf } from './wcWhere';
+import { wasteGround } from './wasteGround';
 
 export const W = (x: number) => PLATEAU_X0 + x;
 export const noRay = () => {};
@@ -55,6 +56,7 @@ export function makeMats() {
     lawn: std({ map: turf(3, LAWN, mix(LAWN, PAL.mustard, 0.3), mix(LAWN, LEAF, 0.4)), roughness: 0.95 }),
     flowers: std({ map: turf(1.5, mix(LAWN, LEAF, 0.2), LAWN, LEAF, 260), roughness: 0.9 }),
     hedge: std({ map: turf(1.2, HEDGE, mix(HEDGE, LAWN, 0.6), LEAF), roughness: 0.95 }), road: pbr('road_damaged', 8, { color: '#a49c8c' }), sand: pbr('sand_01', 7, { color: '#c9b48e' }),
+    waste: wasteGround() /* плато снаружи стены: песок, грунт и улица одним шейдером (wasteGround.ts) */,
     dirt: pbr('dry_ground_rocks', 6, { color: '#a08a6c' }), rock: pbr('dry_ground_rocks', 10, { color: '#9a7f62' }),
     steel: std({ color: '#a7b0bb', metalness: 0.75, roughness: 0.32 }) /* нержавейка города гладкая: рифлёный лист был на столбах, рельсах и турникетах */, dark: std({ color: '#1d2430', metalness: 0.7, roughness: 0.45 }), black: std({ color: '#0b0c0e', roughness: 0.9 }),
     gold: std({ color: '#e0b040', metalness: 0.82, roughness: 0.28, emissive: '#5a3a06', emissiveIntensity: 0.3 }),
@@ -76,7 +78,7 @@ export function makeMats() {
 }
 export type Mats = ReturnType<typeof makeMats>; export type MK = keyof Mats;
 let mats: Mats | null = null; export const MT = () => mats ??= makeMats();
-const SHADOWLESS = new Set<MK>(['glass', 'water', 'cyan', 'pinkN', 'goldN', 'redN', 'greenN', 'lampN', 'sand', 'road', 'paving', 'plaza', 'path', 'dirt', 'pit', 'lawn', 'flowers']);
+const SHADOWLESS = new Set<MK>(['glass', 'water', 'cyan', 'pinkN', 'goldN', 'redN', 'greenN', 'lampN', 'sand', 'waste', 'road', 'paving', 'plaza', 'path', 'dirt', 'pit', 'lawn', 'flowers']);
 
 /** Сборщик: сотни деталей → один меш на материал. UV — в метрах (текстура не тянется). Координаты — мировые */
 export class Kit {

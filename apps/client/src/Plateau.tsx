@@ -29,11 +29,11 @@ const TER = 3.4;              // ширина уступа Котлована
 // ——— земля, обрыв, стена, Арка ———
 function makeGround(k: Kit) {
   const E = P.edge, Wl = P.wall, K = P.kotlovan;
-  // плато: внутри стены — мощение, снаружи — утоптанный песок трущоб; Котлован — вырез
+  // плато: внутри стены — мощение, снаружи — утоптанный песок трущоб с грунтовкой улицы (wasteGround.ts); Котлован — вырез
   k.ground('paving', W(Wl.x0), Wl.z0, W(Wl.x1), Wl.z1);
-  k.ground('sand', W(E.x0), E.z0, W(E.x1), Wl.z0); k.ground('sand', W(E.x0), Wl.z0, W(Wl.x0), Wl.z1); k.ground('sand', W(Wl.x1), Wl.z0, W(E.x1), Wl.z1);
-  k.ground('sand', W(E.x0), Wl.z1, W(E.x1), K.z0); k.ground('sand', W(E.x0), K.z1, W(E.x1), E.z1);
-  k.ground('sand', W(E.x0), K.z0, W(K.x0), K.z1); k.ground('sand', W(K.x1), K.z0, W(E.x1), K.z1);
+  k.ground('waste', W(E.x0), E.z0, W(E.x1), Wl.z0); k.ground('waste', W(E.x0), Wl.z0, W(Wl.x0), Wl.z1); k.ground('waste', W(Wl.x1), Wl.z0, W(E.x1), Wl.z1);
+  k.ground('waste', W(E.x0), Wl.z1, W(E.x1), K.z0); k.ground('waste', W(E.x0), K.z1, W(E.x1), E.z1);
+  k.ground('waste', W(E.x0), K.z0, W(K.x0), K.z1); k.ground('waste', W(K.x1), K.z0, W(E.x1), K.z1);
   // Проспект, аллея, главная улица трущоб
   // Проспект: посередине газон с фонтанами, по бокам гранит под рельсами и тротуары (асфальт был тёмной рекой через весь город)
   k.ground('paving', W(Pr.x0 - 8), Pr.z - Pr.w / 2, W(Pr.x1 + 8), Pr.z + Pr.w / 2, 0.02); k.ground('lawn', W(Pr.x0 - 3), Pr.z - LAWN, W(Pr.x1 + 3), Pr.z + LAWN, 0.03);
@@ -47,8 +47,7 @@ function makeGround(k: Kit) {
   k.ground('paving', W(-2), P.houses.rows[1] - 6, W(2), P.aurora.z - P.aurora.d / 2 - 2, 0.035); k.ground('paving', W(47.5), P.houses.rows[1] - 6, W(51.5), P.aurora.z - P.aurora.d / 2 - 2, 0.035);
   k.ground('plaza', W(-P.alley.w / 2), P.alley.z0, W(P.alley.w / 2), P.alley.z1 + 4, 0.02);
   k.ground('plaza', W(Pr.x0 - 6), P.spire.z + P.spire.d / 2, W(Pr.x1 + 6), Pr.z - Pr.w / 2 - 0.05, 0.012);   // площадь перед фасадами
-  k.ground('dirt', W(E.x0), P.road.z - P.road.w / 2, W(E.x1), P.road.z + P.road.w / 2, 0.02);
-  k.ground('dirt', W(-34), Wl.z1 + 2, W(50), P.road.z - P.road.w / 2, 0.015);
+  // улица Сто первого и подход к Арке рисует сам песок ('waste', wasteGround.ts): у прямоугольников грязи кромка была по линейке
   // бордюры Проспекта
   for (const s of [-1, 1]) k.box('white', W(0), 0.08, Pr.z + s * (Pr.w / 2 + 0.2), 2 * Pr.x1 + 16, 0.16, 0.4, 0, 2);
   // Котлован: уступы вниз, на дне — чёрная вода
@@ -59,7 +58,7 @@ function makeGround(k: Kit) {
   // край плато: обрыв в низину (низина — далеко, её прячет дымка)
   const drop = 90, ring: [number, number, number, number][] = [[E.x0 - 6, E.z0 - 6, E.x1 + 6, E.z0], [E.x0 - 6, E.z1, E.x1 + 6, E.z1 + 6], [E.x0 - 6, E.z0, E.x0, E.z1], [E.x1, E.z0, E.x1 + 6, E.z1]];
   for (const [x0, z0, x1, z1] of ring) k.box('rock', W((x0 + x1) / 2), -drop / 2 + 0.6, (z0 + z1) / 2, x1 - x0, drop, z1 - z0, 0, 12);
-  k.ground('sand', W(E.x0 - 1400), E.z0 - 1400, W(E.x1 + 1400), E.z1 + 1400, -drop);
+  k.ground('waste', W(E.x0 - 1400), E.z0 - 1400, W(E.x1 + 1400), E.z1 + 1400, -drop);
   // скальные останцы-мезы в низине (силуэты на горизонте); Серпантин петлями по отрогу — SlumStreet.tsx
   makeMesas(k, drop);
 }
