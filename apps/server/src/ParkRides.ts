@@ -1,7 +1,7 @@
 // Аттракционы Парка Чудес: касса и колесо обозрения, карусель с лошадками, качели. Седок сидит на стуле системы Chairs
 // (как за пианино), только стул едет: его место в каждый миг — parkSeat(код, время сервера). Клиент считает то же по своему
 // времени (apps/client/src/PlateauPark.tsx), поэтому вдвоём кабины и лошадки совпадают. Данные — packages/shared/src/legends/plateauPark.ts
-import { PS, HORSES, WHEEL_BROKEN, WHEEL_FARE, cabinAtDeck, nextCabin, horse, CAROUSEL_GATE, type Interactable, type Chair } from '@db/shared';
+import { PS, HORSES, parkDark, parkClock, WHEEL_BROKEN, WHEEL_FARE, cabinAtDeck, nextCabin, horse, CAROUSEL_GATE, type Interactable, type Chair } from '@db/shared';
 import type { Player, WorldRoom } from './WorldRoom.ts';
 
 const TICKET = 'zavtra_wheel_ticket', CHIP = 'zavtra_chip';
@@ -11,8 +11,9 @@ const KASSA_LINES = ['Один оборот — вся Выставка как �
 export class ParkRides {
   private said = 0;
   constructor(private room: WorldRoom) {}
-  /** Время аттракционов, с: то же, что у клиента (тики сервера) */
-  get t() { return this.room.now() / 1000; }
+  get dark() { return parkDark(k => this.room.legends.get(k)); }
+  /** Время аттракционов, с: то же, что у клиента (тики сервера); без тока — стоит */
+  get t() { return parkClock(this.room.now() / 1000, this.dark); }
   private deny(id: string, text: string) { this.room.fx.push({ k: 'deny', id, text }); }
   private taken(code: string) { return this.room.chairs.seated().some(c => c.park === code); }
   private seat(p: Player, code: string) {
@@ -22,6 +23,7 @@ export class ParkRides {
 
   /** Нажали E у точки парка. true — обработано */
   use(p: Player, it: Interactable): boolean {
+    if ((it.id === 'zp_wheel' || it.id === 'zp_carousel') && this.dark) { this.deny(it.id, 'Аттракцион стоит: тока нет'); return true; }
     if (it.id === 'zp_wheel_kassa') {
       if ((p.inv[TICKET] ?? 0) > 0) { this.deny(it.id, 'Билет уже есть — наверх по лесенке, к двери кабины'); return true; }
       if ((p.inv[CHIP] ?? 0) < WHEEL_FARE) { this.deny(it.id, `Билет — ${WHEEL_FARE} жетона Выставки. Крышки здесь не берут`); return true; }

@@ -69,3 +69,12 @@ test('фонтаны: столкновение — круг по чаше; у к
   probe(PLATEAU_X0 + DRUZHBA.x, DRUZHBA.z, DRUZHBA.r);
   for (const x of PLATEAU.fountains) probe(PLATEAU_X0 + x, PLATEAU.prospect.z, PROSPECT_FOUNTAIN.r);
 });
+
+test('без тока колесо и карусель стоят: не сажают, а застрявший в кабине выходит на площадку', () => {
+  const { r, join, sent } = room(); join('A'); const a = r.players.get('A');
+  const door = it('zp_wheel'); a.inv.zavtra_wheel_ticket = 1; toCabin(r); put(a, door.x, door.z, WHEEL_DECK_Y); use(r, a, 'zp_wheel'); assert.ok(r.chairs.of('A'), 'сел');
+  run(r, FERRIS.period / 3); assert.ok(a.s.y > WHEEL_DECK_Y + 3, 'уехал наверх');
+  r.legends.set('m11_sun', 'dark'); run(r, 0.5); const y = a.s.y; run(r, 3); assert.equal(a.s.y, y, 'кабина стоит');
+  r.chairs.leave('A'); assert.ok(!r.chairs.of('A'), 'без тока выпускают'); assert.ok(Math.abs(a.s.y - WHEEL_DECK_Y) < 0.01, 'спустили на площадку');
+  const g = it('zp_carousel'); put(a, g.x, g.z); use(r, a, 'zp_carousel'); assert.ok(!r.chairs.of('A')); assert.ok(denied(sent, /тока нет/));
+});

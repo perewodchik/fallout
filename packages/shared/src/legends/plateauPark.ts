@@ -50,6 +50,10 @@ export const WHEEL_BROKEN = [4, 9];
 export const WHEEL_WINDOW = 0.085;
 /** Цена билета на колесо, жетонов Выставки */
 export const WHEEL_FARE = 3;
+/** Тока нет (Открытие сорвано блэкаутом, «Солнце-1» погашено): колесо, карусель и качели стоят. flag — флаг мира по имени */
+export const parkDark = (flag: (k: string) => unknown) => flag('opening_outcome') === 'blackout' || flag('m11_sun') === 'dark';
+/** Время аттракционов: секунды сервера, а без тока — стоит на нуле (у сервера и клиента одинаково) */
+export const parkClock = (t: number, dark: boolean) => dark ? 0 : t;
 /** Поворот колеса в момент t (секунды сервера) */
 export const wheelTurn = (t: number) => ((t / FERRIS.period) % 1) * TAU;
 /** Угол оси подвеса кабины i (0 — восток, π/2 — верх, −π/2 — низ) */

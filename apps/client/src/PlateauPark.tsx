@@ -8,7 +8,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { PLATEAU, TOPIARY, FERRIS, WHEEL_FENCE, WHEEL_DECK, WHEEL_DECK_Y, WHEEL_STAIRS, WHEEL_KASSA, WHEEL_BROKEN, WHEEL_FARE, CAROUSEL, HORSES, horse, carouselTurn, wheelTurn, cabinPivot,
-  PLAYGROUND, swingAt, DIRECTOR_SQ, KOMETA_PATH, KOMETA_POSTS, KOMETA_CAR, DRUZHBA, PROSPECT_FOUNTAIN, JETS, treeKind, parkSeat, type TreeKind } from '@db/shared';
+  PLAYGROUND, swingAt, DIRECTOR_SQ, KOMETA_PATH, KOMETA_POSTS, KOMETA_CAR, DRUZHBA, PROSPECT_FOUNTAIN, JETS, treeKind, parkSeat, parkDark, parkClock, canLeave, type Sit, type TreeKind } from '@db/shared';
 import { Kit, W, std, rnd, type MK } from './PlateauKit';
 import { pbr } from './pbr';
 import { PAL } from './style/palette';
@@ -19,7 +19,10 @@ const P = PLATEAU, Pr = P.prospect, TAU = Math.PI * 2;
 const mix = (a: string, b: string, k: number) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString();
 const pale = (c: string, k: number) => '#' + new THREE.Color(c).lerp(new THREE.Color(1, 1, 1), k).getHexString();
 /** Время аттракционов — то же, что у сервера (ParkRides.ts): тики сервера, по которым интерполируется мир */
-export const parkTime = () => net.viewTime() / 1000;
+export const parkTime = () => parkClock(net.viewTime() / 1000, parkDark(k => net.legends.flags[k]));
+
+/** Подсказка «E — …» сидящему: на колесе наверху — что дверь откроют внизу */
+export const seatPrompt = (s: Sit) => !s[6] ? 'встать' : s[6].startsWith('w:') ? (canLeave(s[6], parkTime()) || parkDark(k => net.legends.flags[k]) ? 'выйти из кабины' : 'выйти можно внизу, у площадки') : s[6].startsWith('c:') ? 'слезть с лошадки' : 'слезть с качелей';
 
 // ——— фактуры, нарисованные кодом ———
 function canvasTex(px: number, meters: number, draw: (g: CanvasRenderingContext2D, n: number, r: () => number) => void, srgb = true) {
