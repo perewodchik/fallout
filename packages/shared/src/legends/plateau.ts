@@ -85,6 +85,14 @@ export const PLATEAU = {
 };
 /** Чертёж павильона: тот же центр, размеры до сжатия. Рисуется в рамке Kit.scaled(s) — выходит настоящего размера */
 export const design = <T extends { w: number; d: number; h: number; s: number }>(p: T): T => ({ ...p, w: p.w / p.s, d: p.d / p.s, h: p.h / p.s });
+/** Трамваи Проспекта: вагон 9 × 2,4 м, крыша до 3,25 м, ходят навстречу по колеям Pr.z ∓ Pr.tram со скоростью 7 м/с.
+ *  Где вагоны сейчас — по часам сервера (мс): вид (Plateau.tsx) и столкновение (carObstacles: сервер Garage.ts, клиент net.ts) —
+ *  из одной формулы. Раньше вид качался по своим часам клиента, коробки не было — сквозь вагон проходили (#170). */
+export const TRAM = { v: 7, hl: 4.6, hw: 1.25, h: 3.25 };
+export function tramsAt(ms: number): { x: number; z: number; yaw: number }[] {
+  const Pr = PLATEAU.prospect, L = 2 * Pr.x1 - 10, t = Math.max(0, ms) / 1000 * TRAM.v;
+  return [{ x: PLATEAU_X0 + (t % L) - L / 2, z: Pr.z - Pr.tram, yaw: Math.PI / 2 }, { x: PLATEAU_X0 + L / 2 - ((t + L / 2) % L), z: Pr.z + Pr.tram, yaw: -Math.PI / 2 }];
+}
 /** Местные → мировые координаты */
 export const pw = (x: number, z: number): [number, number] => [PLATEAU_X0 + x, z];
 

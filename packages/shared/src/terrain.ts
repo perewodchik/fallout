@@ -208,7 +208,7 @@ export const WILD_BOXES: Box[] = [
   // Валун в плане — эллипс (вид растянут в 1.06 раза): две коробки крестом обводят его восьмиугольником,
   // одна коробка по габариту давала либо невидимые углы, либо камень, сквозь край которого проходишь
   ...ROCKS.flatMap((o): Box[] => {
-    const c = Math.abs(Math.cos(o.ry)), s = Math.abs(Math.sin(o.ry)), a = o.w * 0.51, b = o.d * 0.51, A = Math.hypot(a * c, b * s), B = Math.hypot(a * s, b * c), h = o.y + o.h * 0.9;
+    const c = Math.abs(Math.cos(o.ry)), s = Math.abs(Math.sin(o.ry)), a = o.w * 0.53, b = o.d * 0.53, A = Math.hypot(a * c, b * s), B = Math.hypot(a * s, b * c), h = o.y + o.h * 0.9;
     return [{ x: o.x, z: o.z, w: A * 1.84, d: B, h, kind: 'rock' }, { x: o.x, z: o.z, w: A, d: B * 1.84, h, kind: 'rock' }];
   }),
   ...POLES.filter(p => !p.fallen).map((p): Box => ({ x: p.x, z: p.z, w: 0.34, d: 0.34, h: p.y + 7, kind: 'pillar' })),
