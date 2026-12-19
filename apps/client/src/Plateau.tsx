@@ -13,9 +13,10 @@ import { PAL } from './style/palette';
 import { PlateauLife } from './PlateauLife';
 import { ExpoTop } from './ExpoGate';
 import { SlumStreet, makeMesas, wastelandLook } from './SlumStreet';
+import { PlateauPark } from './PlateauPark';
 import {
   PLATEAU, PLATEAU_X0, PLATEAU_BOXES, LIDA_DOOR, HOUSE7, PARTERRES, PARTERRE_VASES, HOUSE_KIND, HOUSE_FENCE, YARD_LOUNGE, STREET_CANS, PARK_BENCHES, PROSPECT_SHOPS, CAFE_TABLES, TOPIARY, SLUM_SHACKS, PROSPECT_LAMPS, PROSPECT_BEDS, PROSPECT_BENCHES, ALLEY_LAMPS, ALLEY_PLANTS, SLUM_LAMPS, FIRE_BARRELS, CARAVANS, TOLK_STALLS, RAIL_PILLARS, FUTURE_HOUSES, CROWD_LOOPS, ZAVTRA,
-  ARCH_KASSY, ARCH_BOOTHS, ROBOT_POSTS, WHEEL_PIT, PARK_SIGN, TOLK_SIGN, KVARTAL_SIGN, ALLEY_LAMP_X, ALLEY_PLANT_X, STELE_X, STELE_Z, SLUM_LAMP_Z, FIRE_Z, SERP_GATE_Z, GARLAND_R, CAROUSEL_BENCH_R, design,
+  ARCH_KASSY, ARCH_BOOTHS, ROBOT_POSTS, PARK_SIGN, TOLK_SIGN, KVARTAL_SIGN, ALLEY_LAMP_X, ALLEY_PLANT_X, STELE_X, STELE_Z, SLUM_LAMP_Z, FIRE_Z, SERP_GATE_Z, GARLAND_R, CAROUSEL_BENCH_R, design,
   inPlateau, isBetween, wallPylons, type Look,
 } from '@db/shared';
 import { net } from './net';
@@ -45,7 +46,7 @@ function makeGround(k: Kit) {
   k.ground('paving', W(P.tir[0] - 6), P.tir[1] - 4, W(P.tir[0] + 6), P.tir[1] + 3, 0.035); k.ground('paving', W(P.kometa[0]), P.kometa[1] - 2, W(P.kometa[0] + 32 * P.kometaS), P.kometa[1] + 2, 0.035);
   for (const z of [P.houses.rows[0] + P.houses.d / 2 + 4.2, P.houses.rows[1] + P.houses.d / 2 + 4.2]) k.ground('paving', W(-2), z - 2, W(Wl.x1 - 1.5), z + 2, 0.035);
   k.ground('paving', W(-2), P.houses.rows[1] - 6, W(2), P.aurora.z - P.aurora.d / 2 - 2, 0.035); k.ground('paving', W(47.5), P.houses.rows[1] - 6, W(51.5), P.aurora.z - P.aurora.d / 2 - 2, 0.035);
-  k.ground('plaza', W(-P.alley.w / 2), P.alley.z0, W(P.alley.w / 2), P.alley.z1 + 4, 0.02);
+  // аллея — гранитные плиты (PlateauPark.tsx makeAlley)
   k.ground('plaza', W(Pr.x0 - 6), P.spire.z + P.spire.d / 2, W(Pr.x1 + 6), Pr.z - Pr.w / 2 - 0.05, 0.012);   // площадь перед фасадами
   k.ground('dirt', W(E.x0), P.road.z - P.road.w / 2, W(E.x1), P.road.z + P.road.w / 2, 0.02);
   k.ground('dirt', W(-34), Wl.z1 + 2, W(50), P.road.z - P.road.w / 2, 0.015);
@@ -127,15 +128,7 @@ function makeWall(k: Kit) {
 
 function makeProspect(k: Kit) {
   const r = rnd(5);
-  // фонтаны: гранитные чаши, вода, чаша-ваза в центре
-  for (const x of P.fountains) { const z = Pr.z, fr = P.fountainR; k.cyl('cream', W(x), 0.4, z, fr, 0.8, fr, 28); k.cyl('water', W(x), 0.72, z, fr - 0.6, 0.08, fr - 0.6, 28); k.cyl('cream', W(x), 1.6, z, 0.7, 2.4, 1.0, 12); k.cyl('gold', W(x), 2.9, z, 1.4, 0.3, 0.5, 16); }
-  // «Дружба»: большая чаша, скульптура на колонне — фигуры держат шар-атом
-  const [dx, dz] = P.druzhba;
-  k.scaled(W(dx), dz, P.druzhbaS, () => {   // чертёж «Дружбы» — чаша 26 м; в городе — 0,6 от него
-    k.cyl('cream', W(dx), 0.45 / P.druzhbaS, dz, 13, 0.9 / P.druzhbaS, 13, 36); k.cyl('water', W(dx), 0.82 / P.druzhbaS, dz, 12.3, 0.08, 12.3, 36);
-    k.cyl('concrete', W(dx), 5, dz, 2.6, 10, 2.2, 16); k.sphere('gold', W(dx), 11.8, dz, 2.2); k.torus('gold', W(dx), 11.8, dz, 3.2, 0.12, [Math.PI / 2, 0, 0]); k.torus('gold', W(dx), 11.8, dz, 3.2, 0.12, [Math.PI / 2, 1.05, 0]); k.torus('gold', W(dx), 11.8, dz, 3.2, 0.12, [Math.PI / 2, -1.05, 0]);
-    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; k.box('gold', W(dx + Math.cos(a) * 3.2), 10.6, dz + Math.sin(a) * 3.2, 0.7, 2.4, 0.5, -a); }
-  });
+  // фонтаны Проспекта и «Дружба» — PlateauPark.tsx (вода, струи, брызги; круглые столкновения — plateauPark.ts)
   // фонари-шары вдоль Проспекта и аллеи
   for (const x of PROSPECT_LAMPS) for (const s of [-1, 1]) { k.cyl('dark', W(x), 3, Pr.z + s * Pr.lamps, 0.12, 6, 0.18, 8); k.sphere('lampN', W(x), 6.3, Pr.z + s * Pr.lamps, 0.45); }
   for (const z of ALLEY_LAMPS) for (const s of [-1, 1]) { k.cyl('dark', W(s * ALLEY_LAMP_X), 3, z, 0.12, 6, 0.18, 8); k.sphere('lampN', W(s * ALLEY_LAMP_X), 6.3, z, 0.45); }
@@ -219,18 +212,7 @@ function makePavilions(k: Kit) {
   k.box('white', W(A.x), A.h - 0.5, A.z + A.d / 2 - 3.75, A.w + 0.4, 1.2, 8.5); // фронтон: треугольная призма шириной во весь фасад, 7 м высотой, лежит на карнизе (раньше вставала на ребро и торчала на 45 м)
   k.add('cream', new THREE.CylinderGeometry(1, 1, 5, 3, 1).rotateX(-Math.PI / 2).scale(A.w / 2 / 0.866, 7 / 1.5, 1).translate(0, 7 / 3, 0), W(A.x), A.h, A.z + A.d / 2 - 2);
   for (let i = 0; i < 3; i++) k.box('cream', W(A.x), 0.1 + i * 0.2, A.z + A.d / 2 + 1 - i * 0.7, A.w - 6, 0.2, 1.4); });
-  // Колесо обозрения: ноги-фермы (обод с кабинами крутится отдельно)
-  // ноги сходятся к оси (верх у x = ±0,6, z = ±2,8; низ на бетонных пятках у x = ±9, z = ±5), между ними две распорки
-  const Wh = { ...P.wheel, r: P.wheel.r / P.wheel.s }; k.scaled(W(Wh.x), Wh.z, P.wheel.s, () => { for (const s of [-1, 1]) for (const f of [-1, 1]) {
-    k.add('steel', new THREE.BoxGeometry(0.9, 34.1, 0.9), W(Wh.x + s * 4.8), 16.5, Wh.z + f * 3.9, [-f * 0.0666, 0, s * 0.2487]);
-    k.box('concrete', W(Wh.x + s * 9), 0.25, Wh.z + f * 5, 2.2, 0.5, 2.2);
-  }
-  for (const f of [-1, 1]) for (const y of [10, 22]) k.box('steel', W(Wh.x), y, Wh.z + f * (5 - 2.2 * y / 33), 2 * (9 - 8.4 * y / 33), 0.4, 0.4);
-  k.cyl('dark', W(Wh.x), Wh.r + 3, Wh.z, 1.2, 12, 1.2, 12, [Math.PI / 2, 0, 0]); });
-  k.box('pink', W(Wh.x), 1.5, Wh.z + 12 * P.wheel.s, 5, 3, 3.4);   // будка кассы колеса — в настоящий рост
-  // посадочная площадка: плита и глухая ограда по пояс — кабины внизу проходят над плитой (столкновение — plateau.ts WHEEL_PIT)
-  { const [pw, pd] = WHEEL_PIT; k.box('concrete', W(Wh.x), 0.15, Wh.z, pw, 0.3, pd);
-    for (const s of [-1, 1]) { k.box('mustard', W(Wh.x), 0.65, Wh.z + s * (pd / 2 - 0.06), pw, 0.7, 0.12); k.box('mustard', W(Wh.x + s * (pw / 2 - 0.06)), 0.65, Wh.z, 0.12, 0.7, pd); k.box('steel', W(Wh.x), 1.05, Wh.z + s * (pd / 2 - 0.06), pw + 0.1, 0.08, 0.16); k.box('steel', W(Wh.x + s * (pw / 2 - 0.06)), 1.05, Wh.z, 0.16, 0.08, pd + 0.1); } }
+  // колесо обозрения с площадкой, лесенкой и кассой — PlateauPark.tsx
   // зал автоматов: ангар с полукруглой крышей
   const Au = design(P.automatics); k.scaled(W(Au.x), Au.z, P.automatics.s, () => { k.box('cream', W(Au.x), 3, Au.z, Au.w, 6, Au.d, 0, 3);
   { const g = new THREE.CylinderGeometry(Au.d / 2, Au.d / 2, Au.w, 32, 1, false, 0, Math.PI), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * Math.PI * Au.d / 2, uv.getY(i) * Au.w);   // UV в метрах: k.add их не пересчитывает, и одна картинка тянулась на 70 м
@@ -410,8 +392,7 @@ function makeDense(k: Kit) {
     // стол и два стула — модель outdoor_table_chair_set_01 (Props); здесь зонт: стойка сквозь стол и купол
     k.cyl('steel', W(x - 0.08), 1.4, z + 0.07, 0.03, 2.3, 0.03, 6); k.cyl('gold', W(x - 0.08), 2.85, z + 0.07, 0.05, 0.12, 0.05, 6); k.cyl(tops[i % tops.length], W(x - 0.08), 2.55, z + 0.07, 1.35, 0.45, 0.06, 14);
   });
-  // деревья: шар на штамбе, у некоторых — два яруса
-  for (const [x, z] of TOPIARY) { const h = 2 + r() * 0.6; k.cyl('planks', W(x), h / 2, z, 0.1, h, 0.13, 7); k.sphere('hedge', W(x), h + 0.55, z, 0.95 + r() * 0.25); if (r() < 0.35) k.sphere('hedge', W(x), h + 1.55, z, 0.6); }
+  // деревья трёх пород (липа, тополь, стриженый шар) — PlateauPark.tsx Trees
   // флаги на фонарях Проспекта: полотнище с латунной перекладиной, цвета по кругу
   const flags: MK[] = ['red', 'cream', 'teal', 'mustard'];
   PROSPECT_LAMPS.forEach((x, i) => { for (const s of [-1, 1]) { const z = Pr.z + s * Pr.lamps; k.box('gold', W(x), 5.55, z - s * 0.45, 0.06, 0.06, 0.8); k.box(flags[(i + (s > 0 ? 2 : 0)) % 4], W(x), 4.6, z - s * 0.5, 0.04, 1.8, 0.7); } });
@@ -486,18 +467,10 @@ function makeSlum(k: Kit) {
   for (const x of FIRE_BARRELS) { k.cyl('rust', W(x), 0.5, FIRE_Z, 0.45, 1, 0.45, 12); k.cyl('goldN', W(x), 1.02, FIRE_Z, 0.38, 0.05, 0.38, 10); }
 }
 
-// ——— то, что движется: колесо, карусель, трамвай, фонтанные струи, вывески ———
-const WR = P.wheel.r / P.wheel.s, DS = P.druzhbaS;
+// ——— то, что движется: трамвай, шар Шпиля (колесо, карусель и фонтаны — PlateauPark.tsx) ———
 function Movers() {
-  const wheel = useRef<THREE.Group>(null!), carousel = useRef<THREE.Group>(null!), tram = useRef<THREE.Group>(null!), tram2 = useRef<THREE.Group>(null!), jets = useRef<THREE.Group>(null!), orb = useRef<THREE.Group>(null!);
+  const tram = useRef<THREE.Group>(null!), tram2 = useRef<THREE.Group>(null!), orb = useRef<THREE.Group>(null!);
   const M = MT();
-  const wheelParts = useMemo(() => { const k = new Kit(), R = P.wheel.r / P.wheel.s;   // чертёж колеса ⌀60 м, группа ужата до s
-    k.torus('steel', 0, 0, 0, R, 0.35); k.torus('steel', 0, 0, 2.4, R, 0.35); k.torus('pinkN', 0, 0, 1.2, R + 0.4, 0.15);
-    for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2; k.add('steel', new THREE.BoxGeometry(0.25, R, 0.25), Math.cos(a) * R / 2, Math.sin(a) * R / 2, 1.2, [0, 0, a - Math.PI / 2]); }
-    return k.meshes(); }, []);
-  const cabins = useMemo(() => Array.from({ length: 18 }, (_, i) => i / 18 * Math.PI * 2), []);
-  const carParts = useMemo(() => { const k = new Kit(); k.cyl('pink', 0, 0.3, 0, 7.6, 0.6, 7.6, 32); k.cyl('gold', 0, 2, 0, 0.5, 4, 0.5, 12); k.cyl('canvasR', 0, 4.3, 0, 0.3, 1.6, 8, 24);
-    for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; k.cyl('gold', Math.cos(a) * 5.6, 2, Math.sin(a) * 5.6, 0.06, 4, 0.06, 6); k.box(i % 2 ? 'white' : 'sky', Math.cos(a) * 5.6, 1.4, Math.sin(a) * 5.6, 0.5, 1, 1.6, -a); } return k.meshes(); }, []);
   const tramParts = useMemo(() => { const k = new Kit(); k.box('red', 0, 1.6, 0, 9, 2.4, 2.4); k.box('cream', 0, 3, 0, 9.2, 0.5, 2.5); k.box('glass', 0, 2.1, 1.22, 8, 1, 0.05); k.box('glass', 0, 2.1, -1.22, 8, 1, 0.05); k.box('dark', 0, 0.35, 0, 8, 0.5, 2); k.cyl('steel', 0, 4.1, 0, 0.05, 1.8, 0.05, 6, [0.5, 0, 0]); return k.meshes(); }, []);
   const tram2Parts = useMemo(() => tramParts.map(m => m.clone()), [tramParts]);
   const clock = useMemo(() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d')!; g.fillStyle = '#f3e9c8'; g.beginPath(); g.arc(128, 128, 124, 0, 7); g.fill(); g.strokeStyle = '#2a2a2a'; g.lineWidth = 6;
@@ -507,25 +480,15 @@ function Movers() {
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }, []);
   useFrame(({ clock: c }, dt) => {
     const t = c.elapsedTime, dark = net.legends.flags.opening_outcome === 'blackout' || net.legends.flags.m11_sun === 'dark';   // аттракционы встали
-    if (!dark) { wheel.current.rotation.z += dt * 0.05; carousel.current.rotation.y += dt * 0.5; orb.current.rotation.y = t * 0.3; }
+    if (!dark) { orb.current.rotation.y = t * 0.3; }
     const L = 2 * Pr.x1 - 10, a = ((t * 7) % L) - L / 2, b = L / 2 - ((t * 7 + L / 2) % L);
     tram.current.position.x = W(a); tram2.current.position.x = W(b);
-    jets.current.children.forEach((j, i) => { j.scale.y = 0.8 + Math.sin(t * 3 + i) * 0.2; });
   });
   const S = P.spire, top = S.h + S.towerH;
   return (
     <>
-      <group position={[W(P.wheel.x), P.wheel.r + 3 * P.wheel.s, P.wheel.z - 1.2 * P.wheel.s]} scale={P.wheel.s}><group ref={wheel}>
-        {wheelParts.map((m, i) => <primitive key={i} object={m} />)}
-        {cabins.map((a, i) => <mesh key={i} position={[Math.cos(a) * WR, Math.sin(a) * WR - 0.4 / P.wheel.s, 1.2]} material={i % 3 ? M.sky : M.pink} userData={{ hangs: true }} castShadow><boxGeometry args={[1.5 / P.wheel.s, 1.5 / P.wheel.s, 1.5 / P.wheel.s]} /></mesh>)}
-      </group></group>
-      <group position={[W(P.carousel[0]), 0, P.carousel[1]]} scale={P.carouselS}><group ref={carousel}>{carParts.map((m, i) => <primitive key={i} object={m} />)}</group></group>
       <group ref={tram} position={[W(0), 0, Pr.z - Pr.tram]}>{tramParts.map((m, i) => <primitive key={i} object={m} />)}</group>
       <group ref={tram2} position={[W(0), 0, Pr.z + Pr.tram]} rotation-y={Math.PI}>{tram2Parts.map((m, i) => <primitive key={i} object={m} />)}</group>
-      <group ref={jets}>
-        {[...P.fountains.map(x => [x, Pr.z, 3.4, 0.8]), ...[[1, 0], [-1, 0], [0, 1], [0, -1]].map(([sx, sz]) => [P.druzhba[0] + sx * 7 * DS, P.druzhba[1] + sz * 7 * DS, 4 * DS, 0.82])].map(([x, z, h, y0], i) =>
-          <mesh key={i} position={[W(x), y0 + h / 2, z]} material={M.water}><cylinderGeometry args={[0.12, 0.35, h, 8, 1, true]} /></mesh>)}
-      </group>
       {/* шар Шпиля с часами 09:47 и неоновое кольцо */}
       <group ref={orb} position={[W(S.x), top + 6 * S.s, S.z]} scale={S.s}>
         <mesh material={M.gold}><sphereGeometry args={[6, 32, 20]} /></mesh>
@@ -717,7 +680,7 @@ export function Plateau() {
   return (
     <group ref={g} name="plateau">
       <Built make={ground} /><Built make={green} /><Built make={dense} /><Built make={wall} /><Built make={pros} /><Built make={pav} /><Built make={slum} />
-      <Movers /><Signs /><Colliders /><Crowd /><Robots /><Props /><Lights /><PlateauLife /><SlumStreet /><ExpoTop /><PlateauNpcs />
+      <Movers /><PlateauPark /><Signs /><Colliders /><Crowd /><Robots /><Props /><Lights /><PlateauLife /><SlumStreet /><ExpoTop /><PlateauNpcs />
       {Array.from({ length: SLOTS }, (_, i) => <Passer key={i} slot={i} />)}
     </group>
   );

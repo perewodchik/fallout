@@ -1,0 +1,407 @@
+// Парк Чудес и всё, что в городе «Прогресс» течёт, крутится и растёт: фонтаны с настоящей водой (рябь, струи с борта, брызги,
+// шум воды), колесо обозрения на фермах с посадочной площадкой, лесенкой, кассой и кабинами, где сидят; карусель с лошадками;
+// детская площадка (песочница с грибком, качели, горка); деревья трёх пород вместо шаров на палочке.
+// Числа и положения кабин и лошадок по времени сервера — packages/shared/src/legends/plateauPark.ts, сервер — apps/server/src/ParkRides.ts.
+// Владелец 18–19.12.2026: #083, #093, #096, #098–#101, #133–#136, #162, #164–#166. Документ: docs/locations/progress-audit/park.md
+import { useEffect, useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { PLATEAU, TOPIARY, FERRIS, WHEEL_DECK, WHEEL_DECK_Y, WHEEL_STAIRS, WHEEL_KASSA, WHEEL_BROKEN, WHEEL_FARE, CAROUSEL, HORSES, horse, carouselTurn, wheelTurn, cabinPivot,
+  PLAYGROUND, swingAt, DRUZHBA, PROSPECT_FOUNTAIN, JETS, treeKind, parkSeat, type TreeKind } from '@db/shared';
+import { Kit, W, std, rnd, type MK } from './PlateauKit';
+import { pbr } from './pbr';
+import { PAL } from './style/palette';
+import { net } from './net';
+import { audioGraph } from './sfx';
+
+const P = PLATEAU, Pr = P.prospect, TAU = Math.PI * 2;
+const mix = (a: string, b: string, k: number) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString();
+const pale = (c: string, k: number) => '#' + new THREE.Color(c).lerp(new THREE.Color(1, 1, 1), k).getHexString();
+/** Время аттракционов — то же, что у сервера (ParkRides.ts): тики сервера, по которым интерполируется мир */
+export const parkTime = () => net.viewTime() / 1000;
+
+// ——— фактуры, нарисованные кодом ———
+function canvasTex(px: number, meters: number, draw: (g: CanvasRenderingContext2D, n: number, r: () => number) => void, srgb = true) {
+  const c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d')!, r = rnd(px * 7 + meters * 13);
+  draw(g, px, r); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / meters, 1 / meters); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+/** Рябь воды: карта нормалей из суммы волн (не цвет — освещение дробится бликами) */
+function rippleNormals() {
+  const n = 128, h = new Float32Array(n * n), r = rnd(31);
+  const waves = Array.from({ length: 7 }, () => ({ kx: Math.round((r() - 0.5) * 10), kz: Math.round((r() - 0.5) * 10), a: 0.3 + r() * 0.7, p: r() * TAU }));
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { let v = 0; for (const w of waves) v += w.a * Math.sin((w.kx * x + w.kz * y) / n * TAU + w.p); h[y * n + x] = v; }
+  return canvasTex(n, 2.2, (g) => { const img = g.createImageData(n, n);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const dx = h[y * n + (x + 1) % n] - h[y * n + (x + n - 1) % n], dy = h[((y + 1) % n) * n + x] - h[((y + n - 1) % n) * n + x], k = 0.35, l = Math.hypot(dx * k, dy * k, 1), i = (y * n + x) * 4;
+      img.data[i] = (-dx * k / l * 0.5 + 0.5) * 255; img.data[i + 1] = (-dy * k / l * 0.5 + 0.5) * 255; img.data[i + 2] = (1 / l * 0.5 + 0.5) * 255; img.data[i + 3] = 255; }
+    g.putImageData(img, 0, 0); }, false);
+}
+/** Струя: светлые прожилки вдоль (по u), прозрачность — в альфе. vertical — прожилки вниз (водяная завеса с чаши) */
+const streaks = (vertical: boolean) => canvasTex(64, 1, (g, n, r) => { g.fillStyle = 'rgb(140,140,140)'; g.fillRect(0, 0, n, n);
+  for (let k = 0; k < 90; k++) { const v = 90 + r() * 165; g.fillStyle = `rgb(${v},${v},${v})`; const a = r() * n, b = r() * n, L = 4 + r() * 20; if (vertical) g.fillRect(a, b, 1 + r() * 2, L); else g.fillRect(b, a, L, 1 + r() * 2); } }, false);
+/** Листва: россыпь листиков светлее и темнее (серым — множитель к зелени материала и к цвету вершин кроны) */
+const leafTex = () => canvasTex(128, 1.6, (g, n, r) => { g.fillStyle = 'rgb(200,200,200)'; g.fillRect(0, 0, n, n);
+  for (let k = 0; k < 900; k++) { const v = 120 + Math.floor(r() * 135); g.fillStyle = `rgb(${v},${v},${v})`; g.globalAlpha = 0.55 + r() * 0.45; g.beginPath(); g.ellipse(r() * n, r() * n, 2 + r() * 3, 1 + r() * 2, r() * 3, 0, TAU); g.fill(); } g.globalAlpha = 1; });
+/** Кора: продольные борозды */
+const barkTex = () => canvasTex(64, 0.8, (g, n, r) => { g.fillStyle = mix(PAL.woodDark, PAL.concreteDark, 0.3); g.fillRect(0, 0, n, n);
+  for (let k = 0; k < 70; k++) { g.fillStyle = r() < 0.5 ? PAL.woodDark : mix(PAL.wood, PAL.concrete, 0.3); g.globalAlpha = 0.6; g.fillRect(r() * n, r() * n, 1 + r() * 2, 8 + r() * 30); } g.globalAlpha = 1; });
+/** Полосатый тент карусели: коралл и крем клиньями (u — вокруг, 24 полосы) */
+const stripeTex = () => { const t = canvasTex(256, 1, (g, n) => { for (let i = 0; i < 24; i++) { g.fillStyle = i % 2 ? PAL.cream : PAL.coral; g.fillRect(i / 24 * n, 0, n / 24 + 1, n); } }); t.repeat.set(1, 1); return t; };
+/** Табличка: надпись на эмали (касса колеса, песочница) */
+function label(lines: string[], bg: string, fg: string, w = 512, h = 192) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d')!; g.fillStyle = bg; g.fillRect(0, 0, w, h); g.strokeStyle = fg; g.lineWidth = 8; g.strokeRect(10, 10, w - 20, h - 20);
+  g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; lines.forEach((l, i) => { g.font = `${i ? 'bold 34' : 'bold 62'}px sans-serif`; g.fillText(l, w / 2, h * (lines.length === 1 ? 0.5 : i ? 0.42 + i * 0.22 : 0.3)); });
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+
+// ——— материалы Парка (свои: общие городские в PlateauKit не трогаем) ———
+function makeParkMats() {
+  const ripple = rippleNormals(), jetT = streaks(false), sheetT = streaks(true), water = mix(PAL.teal, PAL.navy, 0.5);
+  return {
+    textures: { ripple, jetT, sheetT },
+    // розовый гранит бортов (терраццо Poly Haven — та же крошка, что у гранита), гранитные плиты аллеи и площади вокруг «Дружбы»
+    granite: pbr('terrazzo_tiles', 1.1, { color: pale(mix(PAL.coral, PAL.cream, 0.62), 0.25), rough: 0.45 }),
+    slab: pbr('concrete_panel', 2.6, { color: pale(mix(PAL.cream, PAL.concrete, 0.25), 0.3), rough: 0.85 }),
+    slabDark: pbr('concrete_panel', 2.6, { color: pale(mix(PAL.coral, PAL.concrete, 0.55), 0.2), rough: 0.85 }),
+    // дно чаши — голубая смальта под водой
+    tile: pbr('tile_ceramic', 0.45, { color: pale(mix(PAL.teal, PAL.vaultBlue, 0.35), 0.35), rough: 0.3 }),
+    water: std({ color: water, transparent: true, opacity: 0.8, roughness: 0.03, metalness: 0.25, normalMap: ripple, normalScale: new THREE.Vector2(0.55, 0.55), depthWrite: false, envMapIntensity: 1.4 }),
+    jet: std({ color: pale(PAL.teal, 0.8), transparent: true, opacity: 0.62, roughness: 0.05, alphaMap: jetT, depthWrite: false, side: THREE.DoubleSide, emissive: pale(PAL.teal, 0.5), emissiveIntensity: 0.12 }),
+    sheet: std({ color: pale(PAL.teal, 0.8), transparent: true, opacity: 0.38, roughness: 0.05, alphaMap: sheetT, depthWrite: false, side: THREE.DoubleSide }),
+    leaf: std({ color: mix(PAL.hedge, PAL.lawn, 0.35), vertexColors: true, map: leafTex(), roughness: 0.92 }),   // цвет вершин — свет и тень кроны и оттенок породы
+    bark: std({ map: barkTex(), roughness: 0.97 }),
+    stripe: std({ map: stripeTex(), roughness: 0.8, side: THREE.DoubleSide }),
+    enamel: std({ color: pale(PAL.cream, 0.45), roughness: 0.3 }),   // лошадки — лаковая эмаль
+    kassa: std({ map: label(['КАССА', `КОЛЕСО ОБОЗРЕНИЯ · ${WHEEL_FARE} ЖЕТОНА`], PAL.cream, PAL.coral), roughness: 0.6 }),
+    sandSign: std({ map: label(['ПЕСОК ПРИВОЗНОЙ', 'просеянный · не уносить'], PAL.teal, PAL.cream), roughness: 0.6 }),
+    repair: std({ map: label(['НА РЕМОНТЕ'], PAL.mustard, PAL.leafDark, 256, 96), roughness: 0.7 }),
+  };
+}
+type PM = ReturnType<typeof makeParkMats>; let pm: PM | null = null; const PMT = () => pm ??= makeParkMats();
+type Key = MK | Exclude<keyof PM, 'textures'>;
+const K = (k: Key) => k as MK;
+const NO_SHADOW = new Set<string>(['water', 'jet', 'sheet', 'slab', 'slabDark', 'tile']);
+/** Слитые меши Kit со своими материалами Парка (рамки кусков для tools/world-check — как у Kit) */
+function meshesOf(k: Kit) {
+  const M = PMT() as unknown as Record<string, THREE.Material>, keys = [...k.parts.keys()] as string[];
+  return k.meshes().map((m, i) => { const own = M[keys[i]]; if (own) { (m as THREE.Mesh).material = own; m.castShadow = !NO_SHADOW.has(keys[i]); } return m; });
+}
+/** Без параметров примитива — чтобы geoDetail не пересобрал искривлённую сетку заново */
+const plain = (g: THREE.BufferGeometry) => new THREE.BufferGeometry().copy(g);
+/** Тело вращения: профиль [радиус, высота], UV в метрах (по окружности и по профилю) */
+function lathe(k: Kit, m: Key, x: number, z: number, prof: [number, number][], seg = 48, y = 0) {
+  const g = new THREE.LatheGeometry(prof.map(([r, h]) => new THREE.Vector2(r, h)), seg), p = g.attributes.position, t = g.attributes.uv;
+  for (let i = 0; i < p.count; i++) { const px = p.getX(i), pz = p.getZ(i), r = Math.hypot(px, pz); t.setXY(i, (Math.atan2(pz, px) + Math.PI) * Math.max(r, 0.3), p.getY(i) + r); }
+  k.add(K(m), plain(g), x, y, z);
+}
+/** Диск на высоте y: UV — мировые метры */
+function disc(k: Kit, m: Key, x: number, z: number, r: number, y: number, r0 = 0, seg = 64) {
+  const g = r0 ? new THREE.RingGeometry(r0, r, seg, 1) : new THREE.CircleGeometry(r, seg); g.rotateX(-Math.PI / 2); const p = g.attributes.position, t = g.attributes.uv;
+  for (let i = 0; i < p.count; i++) t.setXY(i, p.getX(i) + x, p.getZ(i) + z); k.add(K(m), plain(g), x, y, z);
+}
+/** Стержень между двумя точками */
+function rod(k: Kit, m: Key, a: [number, number, number], b: [number, number, number], r: number, seg = 8) {
+  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), L = d.length(), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()), e = new THREE.Euler().setFromQuaternion(q, 'YXZ');
+  k.add(K(m), new THREE.CylinderGeometry(r, r, L, seg), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, [e.x, e.y, e.z]);
+}
+
+// ——— фонтаны ———
+/** Струя дугой с борта внутрь: трубка вдоль параболы (UV u — вдоль струи, по нему бежит рисунок) */
+function jetArc(from: THREE.Vector3, to: THREE.Vector3, apex: number, r0: number, r1: number) {
+  const pts = Array.from({ length: 12 }, (_, i) => { const t = i / 11; return new THREE.Vector3().lerpVectors(from, to, t).setY(from.y + (to.y - from.y) * t + apex * 4 * t * (1 - t)); });
+  const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 18, r0, 6, false), p = g.attributes.position, uv = g.attributes.uv;
+  // к концу струя толще и рыхлее: раздуваем трубку по длине
+  const c = new THREE.CatmullRomCurve3(pts); for (let i = 0; i < p.count; i++) { const u = uv.getX(i), o = c.getPoint(u), v = new THREE.Vector3(p.getX(i), p.getY(i), p.getZ(i)).sub(o).multiplyScalar(1 + (r1 / r0 - 1) * u); p.setXYZ(i, o.x + v.x, o.y + v.y, o.z + v.z); uv.setXY(i, u * 3, uv.getY(i)); }
+  return g;
+}
+/** Где падают струи: точки всплесков для брызг */
+interface Splash { x: number; y: number; z: number; s: number }
+function makeFountains(k: Kit, jets: THREE.BufferGeometry[], sheets: THREE.BufferGeometry[], splash: Splash[]) {
+  // «Дружба»: площадь-круг гранитными кольцами, чаша с широким бортом, колонна с атомом, шесть фигур
+  { const D = DRUZHBA, x = W(D.x), z = D.z, ri = D.r - D.rim;
+    disc(k, 'slab', x, z, D.square, 0.035, D.r - 0.05); disc(k, 'slabDark', x, z, D.square, 0.04, D.square - 0.6);   // кайма площади тёмным гранитом
+    for (const rr of [D.r + 1.4, D.r + 2.8]) disc(k, 'slabDark', x, z, rr + 0.2, 0.038, rr);
+    lathe(k, 'granite', x, z, [[D.r + 0.1, 0], [D.r + 0.1, 0.12], [D.r, 0.16], [D.r, D.rimH - 0.06], [D.r - 0.06, D.rimH], [ri + 0.06, D.rimH], [ri, D.rimH - 0.06], [ri, 0.04]], 72);
+    disc(k, 'tile', x, z, ri, 0.06); disc(k, 'water', x, z, ri, D.water, 0, 72);
+    // постамент и колонна: ступенчатая тумба, ствол гранитом, капитель латунью; наверху — атом
+    lathe(k, 'granite', x, z, [[2.6, 0], [2.6, 0.75], [2.2, 0.8], [2.2, 1.25], [1.6, 1.3], [D.col, 1.32], [D.col, 0]], 40);
+    k.cyl(K('granite'), x, 1.3 + D.colH / 2, z, D.col * 0.9, D.colH, D.col * 0.75, 24);
+    k.cyl('gold', x, 1.3 + D.colH + 0.15, z, D.col * 0.95, 0.3, D.col * 0.75, 24);
+    const ay = 1.3 + D.colH + 1.6; k.sphere('gold', x, ay, z, 0.75);
+    for (const a of [0, 1.05, -1.05]) k.torus('gold', x, ay, z, 1.5, 0.06, [Math.PI / 2, a, 0]);
+    for (let i = 0; i < 3; i++) { const a = i * TAU / 3; k.sphere('gold', x + Math.cos(a) * 1.5, ay + Math.sin(a) * 0.4, z + Math.sin(a) * 1.5, 0.16); }
+    rod(k, 'gold', [x, 1.3 + D.colH + 0.3, z], [x, ay - 0.7, z], 0.12);
+    // шесть фигур в рост на тумбе: лицом наружу, руки к атому, у ног — сноп
+    for (let i = 0; i < 6; i++) { const a = i * TAU / 6 + TAU / 12, fx = x + Math.cos(a) * 1.95, fz = z + Math.sin(a) * 1.95;
+      k.cyl('gold', fx, 1.25 + 0.45, fz, 0.17, 0.9, 0.24, 10); k.cyl('gold', fx, 1.25 + 1.2, fz, 0.2, 0.62, 0.17, 10); k.sphere('gold', fx, 1.25 + 1.68, fz, 0.13);
+      rod(k, 'gold', [fx - Math.sin(a) * 0.16, 1.25 + 1.4, fz + Math.cos(a) * 0.16], [x + Math.cos(a) * 1.35, 1.25 + 2.3, z + Math.sin(a) * 1.35], 0.05, 6);
+      k.cyl('mustard', fx + Math.cos(a + 0.5) * 0.35, 1.25 + 0.3, fz + Math.sin(a + 0.5) * 0.35, 0.13, 0.6, 0.06, 8); }
+    // 16 струй с борта к подножию фигур и венец из шести вертикальных струй у тумбы
+    for (let i = 0; i < JETS.druzhba; i++) { const a = i / JETS.druzhba * TAU, c = Math.cos(a), s = Math.sin(a);
+      k.cyl('gold', x + c * (ri + 0.25), D.rimH + 0.06, z + s * (ri + 0.25), 0.05, 0.12, 0.07, 8);   // латунное сопло на борту
+      const from = new THREE.Vector3(x + c * (ri + 0.2), D.rimH + 0.1, z + s * (ri + 0.2)), to = new THREE.Vector3(x + c * 2.9, D.water, z + s * 2.9);
+      jets.push(jetArc(from, to, 1.7, 0.035, 0.075)); splash.push({ x: to.x, y: D.water, z: to.z, s: 1 }); }
+    for (let i = 0; i < 6; i++) { const a = i * TAU / 6, px = x + Math.cos(a) * 2.75, pz = z + Math.sin(a) * 2.75;
+      jets.push(jetArc(new THREE.Vector3(px, D.water, pz), new THREE.Vector3(x + Math.cos(a) * 3.6, D.water, z + Math.sin(a) * 3.6), 3.2, 0.05, 0.1)); splash.push({ x: x + Math.cos(a) * 3.6, y: D.water, z: z + Math.sin(a) * 3.6, s: 1.4 }); }
+    // четыре скамьи-полукольца на площади: кольцо гранита по сторонам света между проходами — их ставит PARK_BENCHES; здесь — фонари-торшеры
+    for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + TAU / 8, lx = x + Math.cos(a) * (D.square - 1.2), lz = z + Math.sin(a) * (D.square - 1.2);
+      k.cyl('dark', lx, 2, lz, 0.07, 4, 0.1, 8); for (const o of [-1, 0, 1]) k.sphere('lampN', lx + Math.cos(a + Math.PI / 2) * o * 0.38, 4.05 - Math.abs(o) * 0.15, lz + Math.sin(a + Math.PI / 2) * o * 0.38, 0.2); rod(k, 'dark', [lx + Math.cos(a + Math.PI / 2) * -0.38, 3.9, lz + Math.sin(a + Math.PI / 2) * -0.38], [lx + Math.cos(a + Math.PI / 2) * 0.38, 3.9, lz + Math.sin(a + Math.PI / 2) * 0.38], 0.025); }
+  }
+  // фонтаны Проспекта: круглая чаша на газоне, тумба с двумя чашами-тазами, вода переливается завесой; 10 струй с борта
+  for (const fx0 of P.fountains) { const F = PROSPECT_FOUNTAIN, x = W(fx0), z = Pr.z, ri = F.r - F.rim;
+    disc(k, 'slabDark', x, z, F.r + 0.9, 0.04, F.r - 0.05);   // гранитная отмостка вокруг чаши на газоне
+    lathe(k, 'granite', x, z, [[F.r + 0.08, 0], [F.r + 0.08, 0.1], [F.r, 0.14], [F.r, F.rimH - 0.05], [F.r - 0.05, F.rimH], [ri + 0.05, F.rimH], [ri, F.rimH - 0.05], [ri, 0.04]], 56);
+    disc(k, 'tile', x, z, ri, 0.06); disc(k, 'water', x, z, ri, F.water, 0, 56);
+    // тумба и две чаши (нижняя ⌀2,6 м, верхняя ⌀1,3 м), между ними — стебель с латунным кольцом
+    lathe(k, 'granite', x, z, [[0.55, 0], [0.55, 0.55], [0.36, 0.7], [0.24, 1.0], [0.24, 1.25], [0.5, 1.32], [1.3, 1.55], [1.3, 1.66], [1.22, 1.66], [0.3, 1.48]], 32);
+    lathe(k, 'granite', x, z, [[0.16, 1.48], [0.16, 2.2], [0.3, 2.25], [0.65, 2.45], [0.65, 2.53], [0.6, 2.53], [0.14, 2.4]], 28);
+    k.torus('gold', x, 1.9, z, 0.18, 0.04, [Math.PI / 2, 0, 0]); k.sphere('gold', x, 2.62, z, 0.11);
+    disc(k, 'water', x, z, 1.22, 1.6, 0, 28); disc(k, 'water', x, z, 0.6, 2.48, 0, 20);
+    sheets.push(new THREE.CylinderGeometry(1.31, 1.36, 1.6 - F.water, 28, 1, true).translate(x, F.water + (1.6 - F.water) / 2, z));   // перелив нижней чаши
+    sheets.push(new THREE.CylinderGeometry(0.66, 0.7, 2.5 - 1.62, 20, 1, true).translate(x, 1.62 + (2.5 - 1.62) / 2, z));
+    jets.push(jetArc(new THREE.Vector3(x, 2.65, z), new THREE.Vector3(x + 0.05, 2.5, z), 1.3, 0.04, 0.07));   // свеча из верхней чаши
+    for (let i = 0; i < JETS.prospect; i++) { const a = i / JETS.prospect * TAU + 0.3, c = Math.cos(a), s = Math.sin(a);
+      k.cyl('gold', x + c * (ri + 0.2), F.rimH + 0.05, z + s * (ri + 0.2), 0.04, 0.1, 0.06, 8);
+      const to = new THREE.Vector3(x + c * 1.75, F.water, z + s * 1.75); jets.push(jetArc(new THREE.Vector3(x + c * (ri + 0.15), F.rimH + 0.08, z + s * (ri + 0.15)), to, 1.05, 0.028, 0.06)); splash.push({ x: to.x, y: F.water, z: to.z, s: 0.8 }); }
+    splash.push({ x: x + 1.4, y: F.water, z, s: 0.6 }, { x: x - 1.4, y: F.water, z, s: 0.6 }, { x, y: F.water, z: z + 1.4, s: 0.6 }, { x, y: F.water, z: z - 1.4, s: 0.6 });
+  }
+}
+
+/** Брызги: капли подпрыгивают у места падения каждой струи и опадают (одна сетка точек на весь город) */
+function useSplash(splash: Splash[]) {
+  return useMemo(() => {
+    const per = 7, n = splash.length * per, pos = new Float32Array(n * 3), seed = new Float32Array(n * 4), r = rnd(77);
+    for (let i = 0; i < n; i++) seed.set([r() * TAU, 0.25 + r() * 0.5, 0.6 + r() * 0.9, r()], i * 4);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(W(0), 1, 70), 120);
+    const m = new THREE.PointsMaterial({ color: pale(PAL.teal, 0.85), size: 0.09, transparent: true, opacity: 0.75, depthWrite: false });
+    const pts = new THREE.Points(g, m); pts.raycast = () => {}; pts.userData.passable = true; pts.userData.hangs = true;
+    const step = (t: number) => { for (let j = 0; j < splash.length; j++) { const s = splash[j]; for (let q = 0; q < per; q++) { const i = j * per + q, a = seed[i * 4], sp = seed[i * 4 + 1] * s.s, up = seed[i * 4 + 2] * s.s, ph = ((t * 1.6 + seed[i * 4 + 3]) % 1);
+      pos[i * 3] = s.x + Math.cos(a) * sp * ph; pos[i * 3 + 1] = s.y + 0.02 + up * ph * (1 - ph) * 1.6; pos[i * 3 + 2] = s.z + Math.sin(a) * sp * ph; } } g.attributes.position.needsUpdate = true; };
+    return { pts, step };
+  }, [splash]);
+}
+
+/** Шум воды: розовый шум через полосовой фильтр, громче у ближней чаши. Создаётся, когда звук уже разрешён браузером */
+function useFountainSound(spots: [number, number, number][]) {
+  const node = useRef<{ g: GainNode; stop: () => void } | null>(null);
+  useEffect(() => () => { node.current?.stop(); node.current = null; }, []);
+  return () => {
+    const a = audioGraph(); if (!a || a.ctx.state !== 'running') return;
+    if (!node.current) { const { ctx, master } = a, len = ctx.sampleRate * 2, b = ctx.createBuffer(1, len, ctx.sampleRate), d = b.getChannelData(0); let l = 0;
+      for (let i = 0; i < len; i++) { l = l * 0.92 + (Math.random() * 2 - 1) * 0.08; d[i] = l * 3 + (Math.random() * 2 - 1) * 0.25; }
+      const s = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = b; s.loop = true; bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = 0.5; g.gain.value = 0;
+      s.connect(bp).connect(g).connect(master); s.start(); node.current = { g, stop: () => { try { s.stop(); } catch { /* уже остановлен */ } g.disconnect(); } }; }
+    const me = net.me; let best = 0; for (const [x, z, R] of spots) { const d = Math.hypot(me.x - x, me.z - z); best = Math.max(best, Math.max(0, 1 - d / (R * 3.2)) ** 2 * (R > 6 ? 1 : 0.7)); }
+    node.current.g.gain.setTargetAtTime(best * 0.16, a.ctx.currentTime, 0.3);
+  };
+}
+
+// ——— колесо обозрения ———
+const Fz = 0.95;   // обода — в стороны от плоскости кабин
+function makeWheelBase(k: Kit) {
+  const F = FERRIS, x = W(F.x), z = F.z, dk = WHEEL_DECK, st = WHEEL_STAIRS, Y = WHEEL_DECK_Y;
+  // четыре ноги-фермы: две трубы и решётка между ними, пятки на бетонных подушках
+  for (const s of [-1, 1]) for (const f of [-1, 1]) {
+    const foot: [number, number, number] = [x + s * 5, 0.5, z + f * 3], top: [number, number, number] = [x + s * 0.4, F.hub - 0.2, z + f * (Fz + 0.3)];
+    k.box('concrete', foot[0], 0.25, foot[2], 1.3, 0.5, 1.3);
+    rod(k, 'steel', foot, top, 0.16, 10); rod(k, 'steel', [foot[0] - s * 0.45, 0.5, foot[2]], [top[0], top[1] - 0.6, top[2]], 0.08, 8);
+    for (let i = 1; i < 7; i++) { const t0 = i / 7, t1 = (i + 0.5) / 7, A = [foot[0] + (top[0] - foot[0]) * t0, 0.5 + (top[1] - 0.5) * t0, foot[2] + (top[2] - foot[2]) * t0] as [number, number, number], B = [foot[0] - s * 0.45 + (top[0] - foot[0] + s * 0.45) * t1, 0.5 + (top[1] - 1.1) * t1, foot[2] + (top[2] - foot[2]) * t1] as [number, number, number]; rod(k, 'steel', A, B, 0.04, 6); }
+  }
+  for (const f of [-1, 1]) for (const y of [4.5, 9.5]) { const t = (y - 0.5) / (F.hub - 0.7), half = 5 + (0.4 - 5) * t, zz = z + f * (3 + (Fz + 0.3 - 3) * t); rod(k, 'steel', [x - half, y, zz], [x + half, y, zz], 0.07); }   // распорки ног
+  for (const s of [-1, 1]) rod(k, 'steel', [x + s * 5, 3.2, z - 3], [x + s * 5, 3.2, z + 3], 0.06);
+  // ось и ступица (вращается обод с ступицей — в Wheel)
+  k.cyl('dark', x, F.hub, z, 0.32, 2 * (Fz + 0.5), 0.32, 16, [Math.PI / 2, 0, 0]); for (const f of [-1, 1]) k.cyl('gold', x, F.hub, z + f * (Fz + 0.55), 0.45, 0.12, 0.45, 16, [Math.PI / 2, 0, 0]);
+  // посадочная площадка на сваях: настил из досок, рама и перила; северный край открыт только у двери кабины
+  k.box('planks', W((dk.x0 + dk.x1) / 2), Y - 0.06, (dk.z0 + dk.z1) / 2, dk.x1 - dk.x0, 0.12, dk.z1 - dk.z0);
+  k.box('steel', W((dk.x0 + dk.x1) / 2), Y - 0.2, (dk.z0 + dk.z1) / 2, dk.x1 - dk.x0 + 0.1, 0.16, dk.z1 - dk.z0 + 0.1);
+  for (const px of [dk.x0 + 0.15, (dk.x0 + dk.x1) / 2, dk.x1 - 0.15]) for (const pz of [dk.z0 + 0.15, dk.z1 - 0.15]) k.cyl('steel', W(px), (Y - 0.28) / 2, pz, 0.08, Y - 0.28, 0.08, 8);
+  const rail = (ax: number, az: number, bx: number, bz: number) => { const L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(L / 1.2));
+    for (let i = 0; i <= n; i++) k.cyl('steel', W(ax + (bx - ax) * i / n), Y + 0.52, az + (bz - az) * i / n, 0.035, 1.04, 0.035, 6);
+    rod(k, 'mustard', [W(ax), Y + 1.05, az], [W(bx), Y + 1.05, bz], 0.045); rod(k, 'steel', [W(ax), Y + 0.55, az], [W(bx), Y + 0.55, bz], 0.025); };
+  rail(dk.x0 + 0.05, dk.z0, dk.x0 + 0.05, dk.z1); rail(dk.x1 - 0.05, dk.z0, dk.x1 - 0.05, dk.z1); rail(dk.x0, dk.z1 - 0.05, st.x0, dk.z1 - 0.05); rail(st.x1, dk.z1 - 0.05, dk.x1, dk.z1 - 0.05);
+  rail(dk.x0, dk.z0 + 0.05, F.x - 1.1, dk.z0 + 0.05); rail(F.x + 1.1, dk.z0 + 0.05, dk.x1, dk.z0 + 0.05);
+  // лесенка на юг: ступени досками на двух косоурах, поручни с обеих сторон
+  const n = 10, run = (st.z1 - st.z0) / n;
+  for (let i = 0; i < n; i++) { const top = Y * (1 - (i + 1) / n) + Y / n; k.box('planks', W((st.x0 + st.x1) / 2), top - 0.04, st.z0 + run * (i + 0.5), st.x1 - st.x0 - 0.1, 0.08, run + 0.04); }
+  for (const sx of [st.x0 + 0.06, st.x1 - 0.06]) { rod(k, 'steel', [W(sx), Y - 0.12, st.z0], [W(sx), 0, st.z1], 0.06); rod(k, 'mustard', [W(sx), Y + 1.0, st.z0], [W(sx), 1.0, st.z1], 0.04);
+    for (let i = 0; i <= 3; i++) { const zz = st.z0 + (st.z1 - st.z0) * i / 3, yy = Y * (1 - i / 3); k.cyl('steel', W(sx), yy + 0.5, zz, 0.03, 1.0, 0.03, 6); } }
+  // будка кассы: крашеная фанера, окошко на юг, козырёк, табличка с ценой
+  { const [kx, kz] = WHEEL_KASSA; k.box('paintCoral', W(kx), 1.35, kz, 2.4, 2.7, 2); k.box('cream', W(kx), 2.78, kz + 0.1, 2.7, 0.16, 2.4);
+    k.box('dark', W(kx), 1.45, kz + 1.01, 1.1, 0.75, 0.04); k.box('glass', W(kx), 1.45, kz + 1.04, 1.0, 0.68, 0.02); k.box('cream', W(kx), 1.02, kz + 1.12, 1.3, 0.06, 0.28);
+    k.box(K('kassa'), W(kx), 2.3, kz + 1.03, 1.9, 0.6, 0.03); }
+}
+/** Обод с ступицей и спицами: крутится вокруг оси (z); в чертеже кабина i на угле i/n·2π */
+function makeRotor(k: Kit) {
+  const F = FERRIS, R = F.r;
+  for (const f of [-1, 1]) { k.torus('steel', 0, 0, f * Fz, R, 0.11); k.torus('steel', 0, 0, f * Fz, R * 0.62, 0.07); k.torus('pinkN', 0, 0, f * (Fz + 0.14), R + 0.05, 0.05);
+    for (let i = 0; i < 24; i++) { const a = i / 24 * TAU; rod(k, 'steel', [Math.cos(a) * 0.5, Math.sin(a) * 0.5, f * (Fz - 0.2)], [Math.cos(a) * R, Math.sin(a) * R, f * Fz], 0.035, 6); } }
+  for (let i = 0; i < F.n; i++) { const a = i / F.n * TAU, cx = Math.cos(a) * R, cy = Math.sin(a) * R; rod(k, 'steel', [cx, cy, -Fz], [cx, cy, Fz], 0.06); k.sphere('lampN', Math.cos(a + 0.26) * (R + 0.05), Math.sin(a + 0.26) * (R + 0.05), Fz + 0.2, 0.09); }
+  k.cyl('gold', 0, 0, 0, 0.65, 2 * Fz - 0.3, 0.65, 18, [Math.PI / 2, 0, 0]);
+}
+/** Кабина в местных координатах подвеса (ось — 0, пол — −hang): пол, глухой низ эмалью, остеклённый верх, купол-крыша,
+ *  скамья у северной стенки (лицом к Проспекту), дверь на юг к площадке. Две кабины — на ремонте: заколочены */
+function makeCabin(k: Kit, paint: MK, broken: boolean) {
+  const F = FERRIS, w = F.cabW, d = F.cabD, y0 = -F.hang, top = y0 + F.cabH;
+  k.box('dark', 0, y0 + 0.04, 0, w, 0.08, d);
+  for (const s of [-1, 1]) { k.box(paint, s * (w / 2 - 0.03), y0 + 0.52, 0, 0.06, 0.9, d); k.box(paint, 0, y0 + 0.52, s * (d / 2 - 0.03), w, 0.9, 0.06); }
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.cyl('steel', sx * (w / 2 - 0.04), (y0 + 0.97 + top - 0.18) / 2, sz * (d / 2 - 0.04), 0.035, top - 0.18 - y0 - 0.97, 0.035, 6);
+  if (broken) for (const s of [-1, 1]) { k.box('planks', s * (w / 2 - 0.02), y0 + 1.45, 0, 0.04, 0.9, d - 0.1); k.box('planks', 0, y0 + 1.45, s * (d / 2 - 0.02), w - 0.1, 0.9, 0.04); }
+  else for (const s of [-1, 1]) { k.box('glass', s * (w / 2 - 0.02), y0 + 1.45, 0, 0.02, 0.9, d - 0.1); k.box('glass', 0, y0 + 1.45, s * (d / 2 - 0.02), w - 0.1, 0.9, 0.02); }
+  k.box('cream', 0, top - 0.14, 0, w + 0.1, 0.1, d + 0.1); k.sphere(paint, 0, top - 0.1, 0, 0.62, true);
+  k.box('cream', 0, y0 + 0.44, -d / 2 + 0.22, w - 0.2, 0.06, 0.34); k.box('cream', 0, y0 + 0.7, -d / 2 + 0.08, w - 0.2, 0.5, 0.05); k.box('dark', 0, y0 + 0.22, -d / 2 + 0.22, w - 0.3, 0.38, 0.3);   // скамья со спинкой
+  k.box('gold', 0, y0 + 0.97, d / 2 + 0.01, 0.9, 0.04, 0.02); k.box('gold', 0.35, y0 + 0.62, d / 2 + 0.02, 0.06, 0.12, 0.03);   // кромка двери и ручка
+  for (const s of [-1, 1]) rod(k, 'steel', [s * 0.32, top - 0.1, 0], [0, 0, 0], 0.03, 6);
+  k.cyl('gold', 0, 0, 0, 0.09, 0.3, 0.09, 10, [Math.PI / 2, 0, 0]);
+  if (broken) k.box(K('repair'), 0, y0 + 0.6, d / 2 + 0.04, 0.8, 0.3, 0.01);
+}
+
+function Wheel() {
+  const rotor = useRef<THREE.Group>(null!), cabs = useRef<(THREE.Group | null)[]>([]);
+  const base = useMemo(() => { const k = new Kit(); makeWheelBase(k); return meshesOf(k); }, []);
+  const rot = useMemo(() => { const k = new Kit(); makeRotor(k); return meshesOf(k); }, []);
+  const paints: MK[] = ['pink', 'sky', 'mustard', 'mint'];
+  const cabins = useMemo(() => Array.from({ length: FERRIS.n }, (_, i) => { const k = new Kit(); makeCabin(k, paints[i % 4], WHEEL_BROKEN.includes(i)); return meshesOf(k); }), []);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => { for (const m of [...base, ...rot, ...cabins.flat()]) m.geometry.dispose(); }, [base, rot, cabins]);
+  useFrame(() => { const t = parkTime(); rotor.current.rotation.z = wheelTurn(t);
+    for (let i = 0; i < FERRIS.n; i++) { const g = cabs.current[i]; if (!g) continue; const [x, y, z] = cabinPivot(i, t); g.position.set(W(x), y, z); } });
+  return <>
+    {base.map((m, i) => <primitive key={i} object={m} />)}
+    <group ref={rotor} position={[W(FERRIS.x), FERRIS.hub, FERRIS.z]} userData={{ hangs: true }}>{rot.map((m, i) => <primitive key={i} object={m} />)}</group>
+    {cabins.map((ms, i) => <group key={i} ref={g => { cabs.current[i] = g; if (g) { const [x, y, z] = cabinPivot(i, parkTime()); g.position.set(W(x), y, z); } }} userData={{ hangs: true }}>{ms.map((m, j) => <primitive key={j} object={m} />)}</group>)}
+  </>;
+}
+
+// ——— карусель ———
+/** Лошадка лицом к +z, начало — пол под седоком (седло на 0,62): туловище, шея, голова, ноги в галопе, грива и хвост латунью */
+function makeHorse(k: Kit, coat: Key) {
+  k.add(K(coat), plain(new THREE.CapsuleGeometry(0.17, 0.5, 4, 10).rotateX(Math.PI / 2)), 0, 0.45, 0);
+  rod(k, coat, [0, 0.52, 0.28], [0, 0.88, 0.47], 0.1, 8); k.add(K(coat), plain(new THREE.CapsuleGeometry(0.075, 0.22, 3, 8).rotateX(Math.PI / 2 + 0.55)), 0, 0.92, 0.6);
+  for (const s of [-1, 1]) { k.cyl(K(coat), s * 0.04, 1.08, 0.5, 0.012, 0.09, 0.03, 5); rod(k, coat, [s * 0.09, 0.36, 0.22], [s * 0.09, 0.2, 0.42], 0.04, 6); rod(k, coat, [s * 0.09, 0.2, 0.42], [s * 0.09, 0.08, 0.36], 0.035, 6);
+    rod(k, coat, [s * 0.09, 0.36, -0.24], [s * 0.09, 0.12, -0.42], 0.045, 6); rod(k, coat, [s * 0.09, 0.12, -0.42], [s * 0.09, 0.0, -0.34], 0.035, 6); }
+  rod(k, 'gold', [0, 0.98, 0.44], [0, 0.66, 0.24], 0.035, 6); rod(k, 'gold', [0, 0.5, -0.38], [0, 0.18, -0.55], 0.045, 6);
+  k.box('red', 0, 0.62, -0.02, 0.36, 0.05, 0.36); k.box('gold', 0, 0.63, -0.02, 0.38, 0.02, 0.08);
+}
+function Carousel() {
+  const C = CAROUSEL, spin = useRef<THREE.Group>(null!), hs = useRef<(THREE.Group | null)[]>([]);
+  const deck = useMemo(() => { const k = new Kit(), D = C.deck;
+    k.cyl('red', 0, D / 2, 0, C.r, D, C.r, 48); k.torus('gold', 0, D, 0, C.r, 0.04); disc(k, 'planks', 0, 0, C.r - 0.05, D + 0.005);
+    for (let i = 0; i < 24; i++) { const a = i / 24 * TAU; k.box('gold', Math.cos(a) * (C.r + 0.01), D / 2, Math.sin(a) * (C.r + 0.01), 0.03, D - 0.1, 0.06, -a); }
+    // середина: зеркальный барабан с органом, латунные лопатки
+    k.cyl('cream', 0, D + 1.7, 0, 1.25, 3.4, 1.25, 24); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; k.box(i % 2 ? 'glass' : 'gold', Math.cos(a) * 1.27, D + 1.7, Math.sin(a) * 1.27, 0.04, 2.6, 0.5, -a); }
+    // шесты лошадок от настила до тента
+    for (let i = 0; i < HORSES; i++) { const out = i < C.nOut, kk = out ? i / C.nOut : (i - C.nOut + 0.5) / C.nIn, a = kk * TAU, rr = out ? C.outer : C.inner; k.cyl('gold', Math.cos(a) * rr, (D + 3.6) / 2, Math.sin(a) * rr, 0.035, 3.6 - D, 0.035, 8); }
+    // тент: подзор с фестонами, конус полосами, наверху латунный шпиль с флажком
+    k.cyl('mustard', 0, 3.75, 0, C.r + 0.25, 0.5, C.r + 0.25, 48, undefined, true);
+    for (let i = 0; i < 32; i++) { const a = i / 32 * TAU; k.sphere(i % 2 ? 'lampN' : 'goldN', Math.cos(a) * (C.r + 0.27), 3.52, Math.sin(a) * (C.r + 0.27), 0.07); }
+    k.add(K('stripe'), plain(new THREE.ConeGeometry(C.r + 0.3, C.roofH - 4, 24, 1, true)), 0, 4 + (C.roofH - 4) / 2, 0);
+    k.cyl('gold', 0, C.roofH + 0.4, 0, 0.04, 0.8, 0.08, 8); k.sphere('gold', 0, C.roofH + 0.85, 0, 0.12); k.box('red', 0.25, C.roofH + 0.6, 0, 0.4, 0.25, 0.02);
+    k.cyl('cream', 0, 3.55, 0, C.r + 0.2, 0.12, C.r + 0.2, 48);   // потолок под тентом
+    return meshesOf(k); }, [C]);
+  const horses = useMemo(() => Array.from({ length: HORSES }, (_, i) => { const k = new Kit(); makeHorse(k, i % 5 === 3 ? 'mustard' : i % 4 === 1 ? 'sky' : 'enamel'); return meshesOf(k); }), []);
+  useEffect(() => () => { for (const m of [...deck, ...horses.flat()]) m.geometry.dispose(); }, [deck, horses]);
+  useFrame(() => { const t = parkTime(); spin.current.rotation.y = -carouselTurn(t);
+    for (let i = 0; i < HORSES; i++) { const g = hs.current[i]; if (!g) continue; const h = horse(i, t); g.position.set(W(h.x), C.deck + 0.35 + h.lift, h.z); g.rotation.y = h.yaw; } });
+  return <>
+    <group ref={spin} position={[W(C.x), 0, C.z]}>{deck.map((m, i) => <primitive key={i} object={m} />)}</group>
+    {horses.map((ms, i) => <group key={i} ref={g => { hs.current[i] = g; if (g) { const h = horse(i, parkTime()); g.position.set(W(h.x), C.deck + 0.35 + h.lift, h.z); g.rotation.y = h.yaw; } }} userData={{ hangs: true }}>{ms.map((m, j) => <primitive key={j} object={m} />)}</group>)}
+  </>;
+}
+
+// ——— детская площадка ———
+function makePlayground(k: Kit) {
+  const G = PLAYGROUND, x = W(G.x), z = G.z, [sw, sd] = G.sand;
+  // песочница: бортик досками, сиденья-доски по углам, внутри песок; грибок с красной шляпкой в белый горох
+  for (const s of [-1, 1]) { k.box('planks', x + s * (sw / 2 - 0.12), 0.2, z, 0.24, 0.4, sd); k.box('planks', x, 0.2, z + s * (sd / 2 - 0.12), sw - 0.48, 0.4, 0.24); }
+  for (const [sx, sz] of [[-1, -1], [1, 1]]) k.box('planks', x + sx * (sw / 2 - 0.4), 0.42, z + sz * (sd / 2 - 0.4), 0.7, 0.05, 0.7, Math.PI / 4);
+  k.box('sand', x, 0.15, z, sw - 0.46, 0.3, sd - 0.46); k.sphere('sand', x + 0.9, 0.2, z - 0.6, 0.45, true); k.sphere('sand', x - 0.7, 0.24, z + 0.8, 0.3, true);
+  k.cyl('red', x + 1.1, 0.42, z + 0.5, 0.11, 0.22, 0.08, 10); k.box('teal', x + 0.7, 0.33, z + 0.9, 0.06, 0.04, 0.5, 0.4);   // ведёрко и совок
+  k.cyl('cream', x, 1.2, z, 0.09, 2.4, 0.1, 10); k.add('red', plain(new THREE.ConeGeometry(1.7, 0.75, 20, 1, true)), x, 2.62, z); k.cyl('cream', x, 2.25, z, 1.68, 0.04, 1.68, 20);
+  for (let i = 0; i < 9; i++) { const a = i * 2.4, rr = 0.45 + (i % 3) * 0.4; k.sphere('cream', x + Math.cos(a) * rr, 2.95 - rr * 0.44 + 0.04, z + Math.sin(a) * rr, 0.09); }
+  k.cyl('steel', x - sw / 2 - 0.4, 0.5, z - sd / 2 + 0.3, 0.03, 1.0, 0.03, 6); k.box(K('sandSign'), x - sw / 2 - 0.4, 1.05, z - sd / 2 + 0.32, 0.9, 0.34, 0.02);
+  // качели: две А-образные стойки, перекладина; сиденья — в Swings
+  for (const s of [-1, 1]) for (const f of [-1, 1]) rod(k, 'teal', [W(G.swing[0] + s * 1.6), 0, G.swing[1] + f * 0.7], [W(G.swing[0] + s * 1.6), G.swingH + 0.1, G.swing[1]], 0.05);
+  rod(k, 'teal', [W(G.swing[0] - 1.7), G.swingH + 0.08, G.swing[1]], [W(G.swing[0] + 1.7), G.swingH + 0.08, G.swing[1]], 0.06);
+  // горка: башенка с площадкой и крышей-домиком, лесенка с севера, скат на юг
+  { const sx = W(G.slide[0]), sz = G.slide[1] - 0.6, h = 1.5;
+    for (const a of [-1, 1]) for (const b of [-1, 1]) k.cyl('mustard', sx + a * 0.5, 1.1, sz + b * 0.5, 0.05, 2.2, 0.05, 8);
+    k.box('planks', sx, h, sz, 1.05, 0.08, 1.05); for (const a of [-1, 1]) k.box('teal', sx + a * 0.52, h + 0.35, sz, 0.04, 0.5, 1.0);
+    k.add('red', plain(new THREE.ConeGeometry(0.85, 0.6, 4, 1)).rotateY(Math.PI / 4), sx, 2.5, sz);
+    for (let i = 0; i < 5; i++) k.box('steel', sx, 0.3 + i * 0.3, sz - 0.62, 0.6, 0.04, 0.06); for (const a of [-1, 1]) k.box('steel', sx + a * 0.3, 0.75, sz - 0.62, 0.04, 1.5, 0.05);
+    const L = Math.hypot(2.5, h - 0.25), ang = Math.atan2(h - 0.25, 2.5);
+    k.add('steel', new THREE.BoxGeometry(0.62, 0.04, L), sx, (h + 0.25) / 2, sz + 0.5 + 1.25, [ang, 0, 0]); for (const a of [-1, 1]) k.add('teal', new THREE.BoxGeometry(0.04, 0.18, L), sx + a * 0.31, (h + 0.25) / 2 + 0.08, sz + 0.5 + 1.25, [ang, 0, 0]); }
+}
+function Swings() {
+  const G = PLAYGROUND, seats = useRef<(THREE.Group | null)[]>([]);
+  const parts = useMemo(() => [0, 1].map(() => { const k = new Kit(); for (const s of [-1, 1]) k.cyl('steel', s * 0.22, -G.chain / 2, 0, 0.012, G.chain, 0.012, 4); k.box('planks', 0, -G.chain, 0, 0.52, 0.05, 0.24); k.box('red', 0, -G.chain + 0.03, 0, 0.5, 0.02, 0.22); return k.meshes(); }), [G]);
+  useFrame(() => { const t = parkTime(); for (let s = 0; s < 2; s++) { const g = seats.current[s]; if (g) g.rotation.x = -swingAt(s, t).ang; } });
+  return <>{parts.map((ms, s) => <group key={s} ref={g => { seats.current[s] = g; }} position={[W(G.swing[0] + (s ? 0.75 : -0.75)), G.swingH, G.swing[1]]} userData={{ hangs: true }}>{ms.map((m, j) => <primitive key={j} object={m} />)}</group>)}</>;
+}
+
+// ——— деревья ———
+/** Крона: шар с буграми (шум по нормали), низ темнее — тень внутри кроны. Цвет — в вершинах, зерно листвы — в фактуре */
+function crown(r: number, sy: number, seed: number, dark: string, light: string, bumps = 0.18) {
+  const base = new THREE.Color(mix(PAL.hedge, PAL.lawn, 0.35)), rel = (h: string) => { const c = new THREE.Color(h); return new THREE.Color(c.r / base.r, c.g / base.g, c.b / base.b); };
+  const g = new THREE.IcosahedronGeometry(r, 3), p = g.attributes.position, rr = rnd(seed), ph = [rr() * 9, rr() * 9, rr() * 9], c = new Float32Array(p.count * 3), A = rel(dark), B = rel(light), tmp = new THREE.Color();
+  for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3(p.getX(i), p.getY(i), p.getZ(i)), n = v.clone().normalize();
+    const k = 1 + bumps * (Math.sin(n.x * 5 + ph[0]) * Math.sin(n.y * 4 + ph[1]) * Math.sin(n.z * 5 + ph[2]) + 0.5 * Math.sin(n.x * 11 + n.z * 9 + ph[1]));
+    v.multiplyScalar(k); v.y *= sy; p.setXYZ(i, v.x, v.y, v.z); tmp.copy(A).lerp(B, Math.min(1, Math.max(0, (n.y + 1) / 2 * 0.85 + (k - 1) * 1.5))); c.set([tmp.r, tmp.g, tmp.b], i * 3); }
+  g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.computeVertexNormals();
+  const uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, Math.atan2(p.getZ(i), p.getX(i)) * r, p.getY(i)); return g;
+}
+const merge = (gs: THREE.BufferGeometry[]) => { const out = gs.map(g => { const n = g.index ? g.toNonIndexed() : g; for (const a of Object.keys(n.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(a)) n.deleteAttribute(a); if (!n.attributes.color) { const c = new Float32Array(n.attributes.position.count * 3).fill(1); n.setAttribute('color', new THREE.BufferAttribute(c, 3)); } return n; });
+  let v = 0; for (const g of out) v += g.attributes.position.count; const pos = new Float32Array(v * 3), nor = new Float32Array(v * 3), uv = new Float32Array(v * 2), col = new Float32Array(v * 3); let o = 0;
+  for (const g of out) { pos.set(g.attributes.position.array as Float32Array, o * 3); nor.set(g.attributes.normal.array as Float32Array, o * 3); uv.set(g.attributes.uv.array as Float32Array, o * 2); col.set(g.attributes.color.array as Float32Array, o * 3); o += g.attributes.position.count; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeBoundingSphere(); return g; };
+/** Три породы: липа (раскидистая крона из пяти шапок, ствол с развилкой), пирамидальный тополь у стен, стриженый шар на штамбе */
+function treeGeos(kind: TreeKind): [THREE.BufferGeometry, THREE.BufferGeometry] {
+  const dark = PAL.leafDark, mid = PAL.hedge, light = mix(PAL.lawn, PAL.mustard, 0.18);
+  if (kind === 'linden') {
+    const trunk = merge([new THREE.CylinderGeometry(0.13, 0.2, 2.9, 9).translate(0, 1.45, 0), new THREE.CylinderGeometry(0.06, 0.11, 1.6, 7).rotateZ(0.55).translate(0.42, 3.2, 0), new THREE.CylinderGeometry(0.06, 0.1, 1.5, 7).rotateZ(-0.5).rotateY(2).translate(-0.2, 3.1, 0.33)]);
+    const cr = merge([crown(1.55, 0.85, 1, dark, light).translate(0, 4.3, 0), crown(1.15, 0.9, 2, dark, light).translate(0.95, 3.75, 0.35), crown(1.1, 0.9, 3, dark, light).translate(-0.85, 3.85, -0.4), crown(1.0, 0.9, 4, dark, mid).translate(0.1, 3.6, -0.95), crown(0.95, 0.95, 5, dark, light).translate(-0.3, 5.15, 0.3)]);
+    return [trunk, cr];
+  }
+  if (kind === 'poplar') return [merge([new THREE.CylinderGeometry(0.11, 0.18, 2.2, 8).translate(0, 1.1, 0)]), merge([crown(0.95, 3.1, 6, dark, mid, 0.14).translate(0, 4.4, 0), crown(0.7, 2.2, 7, dark, light, 0.12).translate(0.15, 5.6, 0.1)])];
+  return [merge([new THREE.CylinderGeometry(0.06, 0.08, 1.9, 7).translate(0, 0.95, 0)]), merge([crown(0.95, 0.95, 8, mid, light, 0.06).translate(0, 2.55, 0)])];
+}
+function Trees() {
+  const ms = useMemo(() => {
+    const PMs = PMT(), by: Record<TreeKind, [number, number][]> = { linden: [], poplar: [], ball: [] }; for (const [x, z] of TOPIARY) by[treeKind(x, z)].push([x, z]);
+    const r = rnd(11), out: THREE.InstancedMesh[] = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion();
+    for (const kind of Object.keys(by) as TreeKind[]) { const list = by[kind]; if (!list.length) continue; const [tg, cg] = treeGeos(kind);
+      const T = new THREE.InstancedMesh(tg, PMs.bark, list.length), C = new THREE.InstancedMesh(cg, PMs.leaf, list.length);
+      list.forEach(([x, z], i) => { const s = 0.85 + r() * 0.3; q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), r() * TAU); m4.compose(new THREE.Vector3(W(x), 0, z), q, new THREE.Vector3(s, kind === 'ball' ? 1 : s, s)); T.setMatrixAt(i, m4); C.setMatrixAt(i, m4); });
+      for (const im of [T, C]) { im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); out.push(im); } }
+    return out; }, []);
+  useEffect(() => () => ms.forEach(m => { m.geometry.dispose(); m.dispose(); }), [ms]);
+  return <>{ms.map((m, i) => <primitive key={i} object={m} />)}</>;
+}
+
+// ——— пол аллеи и площади ———
+/** Аллея от Арки — гранитные плиты (раньше — кирпич ёлочкой, ночью он читался паркетом, #135) с тёмной каймой */
+function makeAlley(k: Kit) {
+  const A = P.alley, x0 = W(-A.w / 2), x1 = W(A.w / 2);
+  k.ground(K('slab'), x0, A.z0, x1, A.z1 + 4, 0.02);
+  for (const s of [-1, 1]) k.ground(K('slabDark'), W(s * (A.w / 2 - 0.35) - 0.35), A.z0, W(s * (A.w / 2 - 0.35) + 0.35), A.z1 + 4, 0.025);
+}
+
+export function PlateauPark() {
+  const built = useMemo(() => { const k = new Kit(), jets: THREE.BufferGeometry[] = [], sheets: THREE.BufferGeometry[] = [], splash: Splash[] = [];
+    makeAlley(k); makeFountains(k, jets, sheets, splash); makePlayground(k);
+    const PMs = PMT(), jm = new THREE.Mesh(merge(jets), PMs.jet), sm = new THREE.Mesh(merge(sheets), PMs.sheet);
+    for (const m of [jm, sm]) { m.raycast = () => {}; m.userData.passable = true; m.userData.hangs = true; m.renderOrder = 2; }
+    return { meshes: meshesOf(k), jm, sm, splash }; }, []);
+  useEffect(() => () => { for (const m of [...built.meshes, built.jm, built.sm]) m.geometry.dispose(); }, [built]);
+  const spray = useSplash(built.splash), sound = useFountainSound([[W(DRUZHBA.x), DRUZHBA.z, DRUZHBA.r], ...P.fountains.map(x => [W(x), Pr.z, PROSPECT_FOUNTAIN.r] as [number, number, number])]);
+  useFrame(() => {
+    const t = parkTime(), T = PMT().textures, c = performance.now() / 1000;
+    T.ripple.offset.set(c * 0.05, c * 0.033); T.jetT.offset.x = -c * 1.6; T.sheetT.offset.y = c * 0.9;
+    spray.step(c); sound();
+    // едущие седоки: место на кабине, лошадке или качелях — по тому же времени, что и сервер (Game.tsx берёт его из net.sits)
+    for (const s of Object.values(net.sits)) { if (!s[6]) continue; const q = parkSeat(s[6], t); if (q) { s[0] = q.x; s[1] = q.y; s[2] = q.z; s[3] = q.h; s[4] = q.yaw; } }
+  });
+  return <>
+    {built.meshes.map((m, i) => <primitive key={i} object={m} />)}
+    <primitive object={built.jm} /><primitive object={built.sm} /><primitive object={spray.pts} />
+    <Wheel /><Carousel /><Swings /><Trees />
+  </>;
+}
