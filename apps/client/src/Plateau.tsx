@@ -46,6 +46,11 @@ function makeGround(k: Kit) {
   for (const z of [P.houses.rows[0] + P.houses.d / 2 + 4.2, P.houses.rows[1] + P.houses.d / 2 + 4.2]) k.ground('paving', W(-2), z - 2, W(Wl.x1 - 1.5), z + 2, 0.035);
   k.ground('paving', W(-2), P.houses.rows[1] - 6, W(2), P.aurora.z - P.aurora.d / 2 - 2, 0.035); k.ground('paving', W(47.5), P.houses.rows[1] - 6, W(51.5), P.aurora.z - P.aurora.d / 2 - 2, 0.035);
   k.ground('plaza', W(-P.alley.w / 2), P.alley.z0, W(P.alley.w / 2), P.alley.z1 + 4, 0.02);
+  // раскладка аллеи (19.12.2026): светлые бортовые полосы терраццо по краям и поперечные через 4 м — кирпич ёлочкой на 14 × 44 м
+  // читался обоями. Под чашей «Дружбы» полос нет. Высота 0,032: на сантиметр выше кирпича (мерцание)
+  { const A = P.alley, hw = A.w / 2, D = P.druzhba[1], R = 13 * P.druzhbaS + 0.6;
+    for (const s of [-1, 1]) k.ground('paving', W(s * hw - (s > 0 ? 0.6 : 0)), A.z0, W(s * hw + (s < 0 ? 0.6 : 0)), A.z1 + 4, 0.032);
+    for (let z = A.z0 + 2; z < A.z1 + 4; z += 4) if (Math.abs(z - D) > R) k.ground('paving', W(-hw + 0.6), z - 0.25, W(hw - 0.6), z + 0.25, 0.032); }
   k.ground('plaza', W(Pr.x0 - 6), P.spire.z + P.spire.d / 2, W(Pr.x1 + 6), Pr.z - Pr.w / 2 - 0.05, 0.012);   // площадь перед фасадами
   k.ground('dirt', W(E.x0), P.road.z - P.road.w / 2, W(E.x1), P.road.z + P.road.w / 2, 0.02);
   k.ground('dirt', W(-34), Wl.z1 + 2, W(50), P.road.z - P.road.w / 2, 0.015);
