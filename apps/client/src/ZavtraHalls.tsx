@@ -15,6 +15,7 @@ import { CasePlate, SunHall } from './M11Hall';
 import { piano } from './Rustford';
 import { CasinoBot } from './CasinoBots';
 import { CasinoGames } from './CasinoGames';
+import { CosmosShow } from './CosmosShow';
 import { createCharacter, type Character } from './char/character';
 
 const noRay = () => {}, Q = Math.PI / 2, PI = Math.PI, FONT = 'Oswald, Bahnschrift, Arial Narrow, sans-serif';
@@ -112,6 +113,7 @@ function draw(b: Build, f: HallFurn, i: number) {
     case 'dirpost': o.box('green', 0, h / 2, 0, L, h, S).box('gold', 0, h + 0.03, 0, L + 0.06, 0.06, S + 0.06).cyl('steel', 0.4, h + 0.25, 0, 0.02, 0.4).ball('dark', 0.4, h + 0.47, 0, 0.06).box('dark', -0.25, h + 0.3, 0, 0.5, 0.5, 0.2).box('amber', -0.25, h + 0.34, 0.11, 0.4, 0.3, 0.01); break;
     case 'evm': { const c = new Local(b, f.x, 0, f.z, f.yaw); c.box('green', 0, h / 2, 0, L, h, S).box('dark', 0, h - 0.5, S / 2 + 0.01, L - 0.3, 0.5, 0.02); for (let k = 0; k < 12; k++) c.box((['lampG', 'amber', 'lampR', 'black'] as Mat[])[Math.floor(hash(i, k) * 4)], -L / 2 + 0.35 + k * (L - 0.7) / 11, h - 0.4 - (k % 2) * 0.2, S / 2 + 0.025, 0.07, 0.07, 0.02); for (const s of [-0.65, 0.65]) c.cyl('black', s, 1.1, S / 2 + 0.02, 0.4, 0.05, [Q, 0, 0]).cyl('steel', s, 1.1, S / 2 + 0.05, 0.12, 0.04, [Q, 0, 0]); break; }
     case 'armchair': break;   // его двигают — M11Hall
+    case 'bot': break;   // робот-крупье — CasinoBots.tsx, здесь только место
     case 'teatable': o.cyl('wood', 0, 0.3, 0, 0.05, 0.6).cyl('wood', 0, 0.6, 0, 0.34, 0.04).cyl('glass', 0.05, 0.7, 0.04, 0.045, 0.14).cyl('steel', 0.05, 0.66, 0.04, 0.052, 0.07); break;
     case 'guard': break;   // робот — Guard
     // ——— второй ряд: «Орбита», квартира 58, клиника, цех, дом № 7, лачуга ———
@@ -345,7 +347,7 @@ function Guest({ q }: { q: HallGuest }) {
 }
 
 const EXTRA: Record<HallId, () => ReactNode> = {
-  cosmos: () => { const x = HALLS.cosmos.cx; return <><StarCeil /><CasinoGames hall="cosmos" /><CasePlate />{([[-10.5, -6.5, 0], [-10.5, 2.5, 1], [8.6, -6.5, 2], [8.6, 2.5, 3]] as const).map(([a, z, k]) => <CasinoBot key={k} x={x + a} z={z} k={k} />)}<CasinoBot x={x + 17.9} z={-5} yaw={-Q} kind="bar" roam={2.6} /><Wheel x={x - 11.65} z={-5} /><Wheel x={x - 11.65} z={4} />
+  cosmos: () => { const x = HALLS.cosmos.cx; return <><StarCeil /><CasinoGames hall="cosmos" /><CosmosShow /><CasePlate />{([[-10.5, -6.5, 0], [-10.5, 2.5, 1], [8.6, -6.5, 2], [8.6, 2.5, 3]] as const).map(([a, z, k]) => <CasinoBot key={k} x={x + a} z={z} k={k} />)}<CasinoBot x={x + 17.9} z={-5} yaw={-Q} kind="bar" roam={2.6} /><Wheel x={x - 11.65} z={-5} /><Wheel x={x - 11.65} z={4} />
     <Neon text="КАЗИНО «КОСМОС»" pos={[x, 4.4, -16.6]} w={9} color="#ff5fc0" /><Neon text="НЕВЕСОМОСТЬ" pos={[x + 19.6, 3.6, -5]} rot={-Q} w={4.6} /><Neon text="КАССА" pos={[x - 14.5, 3.2, -15]} w={2.4} color="#ffd35a" /><Neon text="РУЛЕТКА" pos={[x - 10.5, 4.6, -0.5]} w={2.6} color="#ff6a5a" /><Neon text="СПУТНИК" pos={[x - 19.6, 3.3, -2.5]} rot={Q} w={5} /></>; },
   slots: () => { const x = HALLS.slots.cx; return <><CasinoGames hall="slots" /><Neon text="КАССА" pos={[x - 11.6, 3.2, -10.2]} w={2.2} color="#ffd35a" /><Neon text="КОСТИ" pos={[x + 13.6, 3, -6.2]} rot={-Q} w={2.4} color="#7dffb0" /><Stencil text="МЕТЕОР · ЧЕМПИОН 2076" pos={[x - 11.66, 0.25, 0]} rot={[0, Q, 0]} w={1.1} h={0.16} color={PAL.navy} /><Neon text="АВТОМАТИКА" pos={[x, 4.2, 11.6]} rot={PI} w={5.6} color="#7dffb0" /></>; },
   bar: () => { const x = HALLS.bar.cx; return <><Neon text="СТО ГРАММ" pos={[x - 6.86, 3.4, 0]} rot={Q} w={3.2} color={PAL.amber} /><Stencil text="ЖЕТОНЫ НЕ БЕРЁМ" pos={[x - 6.86, 2.05, 0.4]} rot={[0, Q, 0]} w={2.2} h={0.34} color={PAL.cream} /><Stencil text="ДЕЛА" pos={[x + 6.86, 2.62, -0.4]} rot={[0, -Q, 0]} w={1.2} h={0.36} color={PAL.cream} /><Stove /></>; },

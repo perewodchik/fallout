@@ -71,7 +71,7 @@ export function CasinoBot({ x, z, yaw = 0, kind = 'dealer', k = 0, roam = 0.3 }:
     {/* шея-гармошка и голова-экран */}
     {[1.63, 1.67, 1.71].map(y => <Cyl key={y} m="dark" p={[0, y, 0]} r1={0.07} h={0.03} seg={12} />)}
     <group ref={head} position={[0, 1.88, 0]}>
-      <Box m={bar ? 'white' : 'cream'} p={[0, 0, 0]} s={[0.38, 0.3, 0.3]} /><mesh position={[0, 0, 0.152]} raycast={noRay}><planeGeometry args={[0.32, 0.24]} /><meshStandardMaterial map={map} emissiveMap={map} emissive="white" emissiveIntensity={1.4} /></mesh>
+      <Box m={bar ? 'white' : 'cream'} p={[0, 0, 0]} s={[0.38, 0.3, 0.3]} /><mesh position={[0, 0, 0.158]} raycast={noRay}><planeGeometry args={[0.32, 0.24]} /><meshStandardMaterial map={map} emissiveMap={map} emissive="white" emissiveIntensity={1.4} /></mesh>
       {[-1, 1].map(s => <Cyl key={s} m={trim} p={[s * 0.2, 0, 0]} r1={0.06} h={0.04} r={[0, 0, Math.PI / 2]} />)}
       {bar ? <><mesh position={[0, 0.02, 0]} raycast={noRay}><sphereGeometry args={[0.3, 20, 14]} /><meshStandardMaterial color={PAL.lampCold} transparent opacity={0.22} roughness={0.05} /></mesh><Cyl m="red" p={[0, -0.17, 0]} r1={0.24} h={0.05} seg={20} /></>
         : <><Box m="black" p={[0, 0.12, 0]} s={[0.39, 0.04, 0.31]} /><Box m="emerald" p={[0, 0.12, 0.2]} s={[0.36, 0.015, 0.14]} r={[-0.3, 0, 0]} /></>}
