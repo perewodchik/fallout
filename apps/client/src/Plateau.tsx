@@ -473,11 +473,11 @@ function makeSlum(k: Kit) {
   const G = P.gvozd, gw = G.w / 3 - 0.1; for (let i = 0; i < 3; i++) k.box(i === 1 ? 'blue' : 'rust', W(G.x + (i - 1) * G.w / 3), G.h / 4 + (i === 1 ? G.h / 2 : 0), G.z, gw, G.h / 2, G.d, 0, 2); k.box('rust', W(G.x), G.h / 4, G.z, gw, G.h / 2, G.d);   // контейнеры не шире штаба (стояли на 2 м за его коробкой)
   // станция «Выставка», эстакада монорельса до края плато, караванный двор
   const St = P.station; k.box('concrete', W(St.x), St.h / 2, St.z, St.w, St.h, St.d, 0, 3); k.box('white', W(St.x), St.h + 0.4, St.z, St.w + 4, 0.8, St.d + 6);
-  k.box('glass', W(St.x), 3, St.z - St.d / 2 - 0.1, St.w - 8, 4, 0.1); k.box('cyan', W(St.x), St.h - 1, St.z - St.d / 2 - 0.09, St.w - 6, 0.2, 0.2);
+  // фасад станции (окна в переплёте, лопатки, портал с козырьком, часы) — SlumOverhaul.tsx makeStation (#088)
   k.box('concrete', W((P.edge.x0 + St.x) / 2 - 8), P.rail.h + 0.6, P.rail.z, St.x - P.edge.x0 + 4, 1.2, 2.4, 0, 3); k.box('steel', W((P.edge.x0 + St.x) / 2 - 8), P.rail.h + 1.5, P.rail.z, St.x - P.edge.x0 + 4, 0.6, 0.8);
   for (const x of RAIL_PILLARS) k.box('concrete', W(x), P.rail.h / 2, P.rail.z, 2.2, P.rail.h, 2.2, 0, 3);
   k.box('white', W(St.x - 4), P.rail.h + 2.4, P.rail.z + 0.2, 14, 3, 3); k.box('blue', W(St.x - 4), P.rail.h + 2.4, P.rail.z + 1.75, 14, 1, 0.1);   // вагон «Стрелы» у платформы
-  for (const [x, z] of CARAVANS) { k.box('planks', W(x), 1.4, z, 7, 2.2, 3); k.cyl('canvasR', W(x), 2.6, z, 1.6, 7, 1.6, 10, [0, 0, Math.PI / 2], true); for (const s of [-1, 1]) k.cyl('dark', W(x + s * 2.4), 0.55, z + 1.6, 0.55, 0.15, 0.55, 12, [Math.PI / 2, 0, 0]); }
+  // фургоны караванщиков — SlumOverhaul.tsx makeCaravans (#079)
   // дым и свет: бочки-жаровни вдоль улицы
   for (const x of FIRE_BARRELS) { k.cyl('rust', W(x), 0.5, FIRE_Z, 0.45, 1, 0.45, 12); k.cyl('goldN', W(x), 1.02, FIRE_Z, 0.38, 0.05, 0.38, 10); }
 }
@@ -642,11 +642,21 @@ function Robots() {
     <group key={i} position={[W(x), 0, z]} rotation-y={face}>
       <mesh position-y={0.9} material={M.dark} castShadow><cylinderGeometry args={[0.45, 0.6, 1.8, 14]} /></mesh>
       <mesh position-y={1.95} material={M.gold}><cylinderGeometry args={[0.5, 0.5, 0.25, 14]} /></mesh>
-      <group position-y={2.35} ref={el => { if (el) heads.current[i] = el; }}>
-        <mesh material={M.steel} castShadow><sphereGeometry args={[0.42, 16, 12]} /></mesh>
-        <mesh position={[0, 0.02, 0.36]} material={M.redN}><boxGeometry args={[0.5, 0.1, 0.1]} /></mesh>
+      {/* #082: у постового есть плечи, руки и дубинка, на груди — латунная звезда; раньше — конус с шаром */}
+      <mesh position={[0, 2.18, 0.02]} material={M.steel} castShadow><boxGeometry args={[0.9, 0.34, 0.5]} /></mesh>
+      <mesh position={[0, 2.2, 0.28]} material={M.gold}><cylinderGeometry args={[0.11, 0.11, 0.03, 5]} /></mesh>
+      {[-1, 1].map(s => <group key={s} position={[s * 0.55, 2.2, 0]}>
+        <mesh material={M.dark} castShadow><sphereGeometry args={[0.18, 12, 8]} /></mesh>
+        <mesh position={[s * 0.06, -0.34, 0.1]} rotation-x={-0.35} material={M.steel} castShadow><cylinderGeometry args={[0.07, 0.08, 0.6, 8]} /></mesh>
+        <mesh position={[s * 0.06, -0.66, 0.22]} material={M.dark}><sphereGeometry args={[0.1, 10, 8]} /></mesh>
+        {s > 0 && <mesh position={[0.06, -0.62, 0.46]} rotation-x={Math.PI / 2 - 0.2} material={M.dark}><cylinderGeometry args={[0.03, 0.03, 0.5, 6]} /></mesh>}
+      </group>)}
+      <mesh position-y={2.42} material={M.dark}><cylinderGeometry args={[0.12, 0.14, 0.12, 10]} /></mesh>
+      <group position-y={2.8} ref={el => { if (el) heads.current[i] = el; }}>
+        <mesh material={M.steel} castShadow><sphereGeometry args={[0.34, 16, 12]} /></mesh>
+        <mesh position={[0, 0.02, 0.29]} material={M.redN}><boxGeometry args={[0.42, 0.09, 0.1]} /></mesh>
       </group>
-      <mesh position={[0, 3.2, 0]} material={M.dark}><cylinderGeometry args={[0.03, 0.03, 1.2, 4]} /></mesh>
+      <mesh position={[0, 3.45, 0]} material={M.dark}><cylinderGeometry args={[0.03, 0.03, 0.7, 4]} /></mesh>
     </group>
   );
   return (
