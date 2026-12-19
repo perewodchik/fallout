@@ -8,6 +8,10 @@ import { HALLS } from './legends/halls.ts';
 import { PLATEAU as PL, LIDA_DOOR, TOLK_STALLS, pw } from './legends/plateau.ts';
 import { Z02_STOPS } from './legends/progress.ts';
 import { GHOUL_DEN } from './chapter2.ts';
+import { IZDELIE } from './legends/izdelie.ts';
+import { COURT_TRIBUNE_POS } from './legends/case.ts';
+import { L04_NYURA_POINT } from './legends/letters.ts';
+import { ARK_BUNKER } from './legends/growth.ts';
 
 export interface SideQuest { id: string; title: string; /** шаг: смена шага — всплывашка */ step: string; goal: string; hint: string; at: [number, number][]; done?: boolean;
   /** с чего всё началось; что уже сделано; какие есть пути (подпись, текст) */ story?: string; log?: string[]; ways?: [string, string][] }
@@ -193,10 +197,52 @@ const rfMayor = rfJob('rf_leak', 'Течь на барже', ['mayorJob', 'mayor
 const rfBar = rfJob('rf_valet', 'Шулер в салуне', ['barJob', 'valetDone', 'barPaid'], 'Бармен Сёма', 'к бармену Сёме в салун', RF_BARMAN,
   ['valet', 'Обыграйте или поймайте шулера Валета', 'Валет сидит за столом «Девятки» у западной стены салуна. Следите за его руками или сыграйте честно', RF_VALET], 'Валет обдирает гостей салуна «Ржавый якорь» в «Девятку», и бармен Сёма хочет, чтобы это кончилось.');
 
+// ——— Изделие и долина: L01, L03, L04, L06. Начинались нажатием E у вещи или просто входом в посёлок и не попадали ни в журнал, ни на компас ———
+const LAPTEV: [number, number] = [765.4, 4], BOMB: [number, number] = [IZDELIE.bomb[0] + 2.4, IZDELIE.bomb[1]];
+const l01 = ({ legends: lg = {} }: QuestCtx): SideQuest | null => {
+  if (!lg.l01_started) return null; const b = lg.izdelie_bomb, open = !!(lg.izdelie_permit || lg.fitil_offer);
+  const r = q('l01', 'Тишина над Изделием',
+    b === 'dead' ? ['done', '«Изделие № 7» обезврежено. Над посёлком тишина', ''] :
+    b === 'blown' ? ['done', 'Посёлка «Изделие» больше нет', ''] :
+    b === 'sun' ? ['done', '«Солнце-2» даёт посёлку свет', ''] :
+    open ? ['decide', 'Решите судьбу «Изделия № 7» в чаше посёлка', 'Подойдите к бомбе и нажмите «действие». Решать лучше всем отрядом', BOMB] :
+    ['talk', 'Узнайте у шерифа Лаптева, что за бомба стоит в чаше посёлка', 'Бомбу без допуска шерифа не трогайте: ополчение стреляет. Брат Фитиль в часовне думает иначе', LAPTEV]);
+  r.story = 'Посреди посёлка «Изделие» тридцать лет лежит неразорвавшаяся бомба. Недавно она снова загудела. Шериф хочет её обезвредить, Свидетели Воронки ей молятся.';
+  r.log = [lg.izdelie_permit && 'Шериф Лаптев дал допуск к бомбе', lg.fitil_offer && 'Брат Фитиль предложил «освободить» бомбу', lg.izdelie_board && 'Мастер Ёлка отдала плату для взрывателя'].filter((x): x is string => !!x);
+  if (!r.done) r.ways = [['Обезвредить.', 'Нужна Взрывчатка или Наука. Плата Мастера Ёлки упрощает дело.'], ['Взорвать.', 'Просит Брат Фитиль. Согласиться должен весь отряд.'], ['«Солнце-2».', 'Люк рядом с бомбой открывает пропуск из плёнки Зотова.'], ['Ничего не делать.', 'Через десять дней всё решится само.']];
+  return r;
+};
+const L03_END: Record<string, string> = { truth: 'Убийцу Гаврилы нашли. Шериф Лаптев снял звезду', truth_order: 'Убийцу Гаврилы нашли, сын шерифа ушёл в Орден', innocent_hanged: 'Сторожа Нестора повесили', acquitted_unsolved: 'Нестора оправдали, убийца на свободе', deal: 'Суд кончился сделкой' };
+const l03 = ({ legends: lg = {} }: QuestCtx): SideQuest | null => {
+  if (!lg.l03_started && !lg.l03_done) return null;
+  const r = q('l03', 'Суд в воронке', lg.l03_done ? ['done', L03_END[String(lg.l03_outcome)] ?? 'Суд окончен', ''] :
+    ['court', 'Соберите улики в чаше и выступите на суде у кафедры в часовне', 'На осмотр воронки пять минут, потом жители затопчут следы. Улики можно показать присяжным', [COURT_TRIBUNE_POS[0], COURT_TRIBUNE_POS[1] + 2.4]]);
+  r.story = 'В Изделии убили старателя Гаврилу. Обвиняют сторожа Нестора. Шериф Лаптев устроил первый за тридцать лет суд, и защищать или обвинять будете вы.';
+  return r;
+};
+const l04 = ({ legends: lg = {} }: QuestCtx): SideQuest | null => {
+  if (!lg.l04_started) return null; const nyura: [number, number] = [L04_NYURA_POINT.x, L04_NYURA_POINT.z + 1.8];
+  const r = q('l04', 'Почта Пустоши', lg.perk_postman ? ['done', 'Три письма дошли. Нюра считает вас почтальонами', ''] :
+    ['bag', 'Разнесите письма из сумки Нюры адресатам', 'Адрес на конверте. Сумку и список писем открывает Нюра у почты Изделия', nyura]);
+  r.story = 'Нюра «Марка» держит почту в Изделии. Писем у неё много, почтальонов нет: живые письма жителям долины и двести довоенных, которые так и не дошли.';
+  r.log = [lg.l04_newspaper && 'В довоенном ящике нашли газету 2077 года', lg.mail_van_unlocked && 'Нюра починила почтовый фургон'].filter((x): x is string => !!x);
+  return r;
+};
+const L06_END: Record<string, string> = { keep_alive: 'Ковчег живёт, Бабка Зоя выходит к подсолнухам', sell_syndicate: 'Семена проданы Синдикату', give_order: 'Семена отданы Ордену' };
+const l06 = ({ legends: lg = {} }: QuestCtx): SideQuest | null => {
+  if (!lg.ark_discovered && !lg.ark_choice) return null; const hatch: [number, number] = [ARK_BUNKER.entrance[0], ARK_BUNKER.entrance[1]];
+  const r = q('l06', 'Семенной Ковчег', lg.ark_choice ? ['done', L06_END[String(lg.ark_choice)] ?? 'Судьба Ковчега решена', ''] :
+    lg.ark_power_saved ? ['decide', 'Ток удержали. Решите с Бабкой Зоей, что будет с семенами', '', hatch] :
+    lg.ark_zoya_met ? ['power', 'Помогите Бабке Зое удержать ток в холодильных залах', 'Щиток у шлюза. Лишнее выключите, залы подключайте по порядку', hatch] :
+    ['hatch', 'Спуститесь в Ковчег через люк за южным домом Сухого Ключа', 'Внизу кто-то живёт и не любит гостей. Хватит Красноречия или живого голоса с плёнки', hatch]);
+  r.story = 'Под Сухим Ключом спрятан довоенный бункер с семенами. Из колодца кто-то ругается, когда туда бросают крышки.';
+  return r;
+};
+
 /** Клетка Сеньки и трон Короля на «Колесе» (places.ts: cage_senka, wheel_king); Рубеж у ворот форта */
 const SENKA_CAGE: [number, number] = [314, -20], KING_THRONE: [number, number] = [311, 0], RUBEZH = ((d = FORT_DWELLERS.find(x => x.id === 'rubezh')!): [number, number] => [d.x, d.z])();
 const QUESTS: ((c: QuestCtx) => SideQuest | null)[] = [
-  altyn, borrowed, z02, z03, z04, z05, z10, z13, rfSheriff, rfMayor, rfBar,
+  l01, l03, l04, l06, altyn, borrowed, z02, z03, z04, z05, z10, z13, rfSheriff, rfMayor, rfBar,
   ({ flags: f }) => !(f.order_seen || f.order_pass || f.order_trial || f.order_in) ? null : q('order', 'Стальной Купол',
     f.order_suit ? ['done', 'Вы — послушники Ордена, и «Молот» вам впору', ''] :
     f.order_in ? ['suit', 'Ангар открыт. Наденьте силовую броню «Молот»', 'Подойдите к спине костюма и нажмите «действие». Выйти из брони — J', [FORT_STANDS[0][0], FORT_STANDS[0][1] - 2]] :
