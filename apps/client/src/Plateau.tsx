@@ -64,6 +64,13 @@ function makeGround(k: Kit) {
   makeMesas(k, drop);
 }
 
+/** Скруглённый в плане брусок w × d (радиус углов r), высота h от y = 0: тумбы турникетов */
+function rbox(w: number, d: number, r: number, h: number) {
+  const x = w / 2, z = d / 2, sh = new THREE.Shape();
+  sh.moveTo(-x + r, -z); sh.lineTo(x - r, -z); sh.quadraticCurveTo(x, -z, x, -z + r); sh.lineTo(x, z - r); sh.quadraticCurveTo(x, z, x - r, z);
+  sh.lineTo(-x + r, z); sh.quadraticCurveTo(-x, z, -x, z - r); sh.lineTo(-x, -z + r); sh.quadraticCurveTo(-x, -z, -x + r, -z);
+  const g = new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false, curveSegments: 4 }); g.rotateX(-Math.PI / 2); return g;
+}
 function makeWall(k: Kit) {
   const Wl = P.wall;
   for (const b of PLATEAU_BOXES) if (b.kind === 'wall') {
@@ -77,8 +84,15 @@ function makeWall(k: Kit) {
   // Арка «Прогресс»: две бетонные ладони, солнце, перемычка с девизом
   const z = Wl.z1;
   for (const s of [-1, 1]) {
-    k.box('concrete', W(s * 20), 15, z, 8, 30, 8, 0, 3); k.box('gold', W(s * 20), 30.2, z, 8.6, 0.4, 8.6);
-    k.box('concrete', W(s * 15), 34, z, 4, 12, 5, 0, 3); k.add('concrete', new THREE.BoxGeometry(3.4, 14, 4.4), W(s * 10.5), 42, z, [0, 0, s * 0.62]);
+    // устой облицован тёсаным камнем: цоколь темнее и шире (столкновение 8,3 м — plateau.ts), каннелюры-лопатки на фасадах,
+    // пояса-тяги через 10 м. Плоская штукатурка на 30 м читалась картоном (стенд 19.12.2026)
+    const ax = W(s * 20);
+    k.box('ashlar', ax, 15, z, 8, 30, 8); k.box('gold', ax, 30.2, z, 8.6, 0.4, 8.6);
+    k.box('plinth', ax, 0.7, z, 8.3, 1.4, 8.3); k.box('plinth', ax, 1.48, z, 8.2, 0.16, 8.2);   // цоколь и его полка
+    for (const y of [10, 18]) k.box('ashlar', ax, y, z, 8.2, 0.35, 8.2);   // пояса — между неоновыми полосами
+    for (const f of [-1, 1]) for (let i = 0; i < 4; i++) { const px = ax + (i - 1.5) * 2, pz = z + f * 4.04;   // лопатки на северном и южном фасаде, мимо неона (±0,5 м от оси)
+      for (const [y0, y1] of [[1.56, 9.825], [10.175, 17.825], [18.175, 29.9]]) k.box('ashlar', px, (y0 + y1) / 2, pz, 0.6, y1 - y0, 0.16); }
+    k.box('ashlar', W(s * 15), 34, z, 4, 12, 5); k.add('ashlar', new THREE.BoxGeometry(3.4, 14, 4.4), W(s * 10.5), 42, z, [0, 0, s * 0.62]);
     k.add('gold', new THREE.BoxGeometry(0.6, 9, 4.6), W(s * 7.5), 47, z, [0, 0, s * 0.9]);
     for (let i = 0; i < 3; i++) k.box('goldN', W(s * (19.5 + i * 0.01)), 6 + i * 8, z - 4.1, 0.25, 5, 0.2);
   }
@@ -88,14 +102,19 @@ function makeWall(k: Kit) {
   // Детали (19.12.2026, план «детали моделей»): тумба-трипод в нержавейке с эмалевым поясом и скруглённым верхом, валидатор билета с
   // прорезью, ротор с тремя штангами (верхняя — поперёк прохода), над тумбой табло «стрелка / крест»; дальняя часть прохода закрыта
   // поручнем, проход — 0,7 м, как у настоящих. Всё в пределах коробки линии турникетов (plateau.ts, frame 1,2 м)
+  // 19.12.2026: тумба — скруглённый в плане брусок (не коробка), бакелитовая кремовая крышка-«капот», хромированные «полосы скорости»
+  // и круглое табло-иллюминатор: турникет 50-х, а не серый ящик
   for (let i = 0; i < 12; i++) {
     const x = -15 + i * (30 / 11), open = i === 4 || i === 6 || i === 8, wx = W(x);
-    k.box('dark', wx, 0.03, z, 0.42, 0.06, 1.16); k.box('steel', wx, 0.52, z, 0.32, 0.92, 1.1); k.box('teal', wx, 0.74, z, 0.33, 0.14, 1.11);
-    k.cyl('steel', wx, 0.98, z, 0.16, 1.1, 0.16, 16, [Math.PI / 2, 0, 0]); k.box('dark', wx, 1.08, z, 0.2, 0.05, 1.0);   // скруглённый верх и тёмная крышка
+    k.add('dark', rbox(0.42, 1.16, 0.16, 0.06), wx, 0, z); k.add('steel', rbox(0.32, 1.1, 0.14, 0.9), wx, 0.06, z);
+    k.add('teal', rbox(0.336, 1.116, 0.148, 0.14), wx, 0.66, z);   // эмалевый пояс
+    for (const y of [0.3, 0.36, 0.42]) k.add('dark', rbox(0.328, 1.108, 0.144, 0.014), wx, y, z);   // три тёмные полосы скорости
+    k.add('cream', rbox(0.34, 1.12, 0.15, 0.04), wx, 0.94, z); k.cyl('cream', wx, 0.98, z, 0.15, 0.94, 0.15, 16, [Math.PI / 2, 0, 0]);   // бакелитовый капот
     k.box('dark', wx, 1.02, z + 0.5, 0.22, 0.14, 0.08); k.box('gold', wx, 1.06, z + 0.545, 0.12, 0.012, 0.01);   // валидатор с южной стороны: прорезь для билета
-    k.box('dark', wx, 1.3, z - 0.3, 0.05, 0.36, 0.05); k.box('dark', wx, 1.5, z - 0.3, 0.26, 0.2, 0.06);   // табло на штанге
-    if (open) { k.box('greenN', wx, 1.5, z - 0.265, 0.12, 0.03, 0.01); k.add('greenN', new THREE.BoxGeometry(0.07, 0.03, 0.01), wx + 0.045, 1.52, z - 0.265, [0, 0, -Math.PI / 4]); k.add('greenN', new THREE.BoxGeometry(0.07, 0.03, 0.01), wx + 0.045, 1.48, z - 0.265, [0, 0, Math.PI / 4]); }
-    else for (const a of [-1, 1]) k.add('redN', new THREE.BoxGeometry(0.15, 0.03, 0.01), wx, 1.5, z - 0.265, [0, 0, a * Math.PI / 4]);
+    k.cyl('steel', wx, 1.32, z - 0.3, 0.025, 0.4, 0.025, 8); k.cyl('dark', wx, 1.56, z - 0.3, 0.14, 0.07, 0.14, 18, [Math.PI / 2, 0, 0]);   // круглое табло на штанге
+    k.torus('steel', wx, 1.56, z - 0.336, 0.14, 0.015);
+    if (open) { k.box('greenN', wx, 1.56, z - 0.338, 0.12, 0.03, 0.01); k.add('greenN', new THREE.BoxGeometry(0.07, 0.03, 0.01), wx + 0.045, 1.58, z - 0.338, [0, 0, -Math.PI / 4]); k.add('greenN', new THREE.BoxGeometry(0.07, 0.03, 0.01), wx + 0.045, 1.54, z - 0.338, [0, 0, Math.PI / 4]); }
+    else for (const a of [-1, 1]) k.add('redN', new THREE.BoxGeometry(0.15, 0.03, 0.01), wx, 1.56, z - 0.338, [0, 0, a * Math.PI / 4]);
     if (i === 11) continue;
     // ротор: ось наклонена к входящим, три штанги по 120°; верхняя — горизонтально поперёк прохода
     const hx = wx + 0.2, hy = 0.95, c = Math.SQRT1_2; k.cyl('steel', hx, hy, z, 0.07, 0.12, 0.07, 12, [Math.PI / 4, 0, 0]);

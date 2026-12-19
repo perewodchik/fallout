@@ -30,6 +30,48 @@ const turf = (meters: number, base: string, hi: string, lo: string, blobs = 0) =
   for (let k = 0; k < blobs; k++) { g.globalAlpha = 0.8; g.fillStyle = r() < 0.5 ? PAL.coral : PAL.mustard; g.beginPath(); g.arc(r() * n, r() * n, 1.5 + r() * 2.5, 0, Math.PI * 2); g.fill(); }
   g.globalAlpha = 1;
 });
+/** Картина на мольберте художника Выставки (zf_painter): плакат-пейзаж 50-х своей кистью — тёплое небо, солнце с лучами, Шпиль с золотым
+ *  шаром, партер и фонтан. Правая треть не дописана: карандашный набросок по грунту. Рисуется кодом (CC0, без файлов), UV картины 0..1 */
+function paintingTex(): THREE.CanvasTexture {
+  const W0 = 384, H0 = 424, c = document.createElement('canvas'); c.width = W0; c.height = H0; const g = c.getContext('2d')!; let s = 2077;
+  const r = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const hex = (a: string, b: string, k: number) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString();
+  g.fillStyle = PAL.cream; g.fillRect(0, 0, W0, H0);   // грунт холста
+  const paintW = W0 * 0.72, hz = H0 * 0.58;
+  g.save(); g.beginPath(); g.moveTo(0, 0); g.lineTo(paintW, 0); for (let y = 0; y <= H0; y += 8) g.lineTo(paintW + Math.sin(y * 0.09) * 10 + (r() - 0.5) * 10, y); g.lineTo(0, H0); g.closePath(); g.clip();
+  const sky = g.createLinearGradient(0, 0, 0, hz); sky.addColorStop(0, hex(PAL.teal, PAL.navy, 0.25)); sky.addColorStop(0.6, hex(PAL.teal, PAL.cream, 0.55)); sky.addColorStop(1, hex(PAL.mustard, PAL.cream, 0.55));
+  g.fillStyle = sky; g.fillRect(0, 0, W0, hz);
+  const sx = W0 * 0.22, sy = hz * 0.42;   // солнце и лучи-веер, как на плакатах Выставки
+  g.globalAlpha = 0.22; g.fillStyle = hex(PAL.mustard, PAL.cream, 0.4);
+  for (let k = 0; k < 14; k++) { const a = -Math.PI + k * Math.PI / 13; g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + Math.cos(a - 0.05) * 400, sy + Math.sin(a - 0.05) * 400); g.lineTo(sx + Math.cos(a + 0.05) * 400, sy + Math.sin(a + 0.05) * 400); g.fill(); }
+  g.globalAlpha = 1; g.fillStyle = hex(PAL.mustard, PAL.coral, 0.25); g.beginPath(); g.arc(sx, sy, 34, 0, Math.PI * 2); g.fill();
+  g.fillStyle = hex(PAL.cream, PAL.mustard, 0.15); for (const [cx, cy, w] of [[W0 * 0.5, hz * 0.2, 70], [W0 * 0.12, hz * 0.75, 50]]) for (let k = 0; k < 5; k++) { g.beginPath(); g.ellipse(cx + (k - 2) * w * 0.28, cy + Math.abs(k - 2) * 4, w * 0.3, w * 0.16, 0, 0, Math.PI * 2); g.fill(); }
+  // дальние холмы плато и Шпиль: игла с золотым шаром
+  g.fillStyle = hex(PAL.sand, PAL.teal, 0.35); g.beginPath(); g.moveTo(0, hz); for (let x = 0; x <= W0; x += 16) g.lineTo(x, hz - 18 - Math.sin(x * 0.03) * 10 - r() * 4); g.lineTo(W0, hz); g.fill();
+  const tx = W0 * 0.48; g.fillStyle = hex(PAL.cream, PAL.steel, 0.25); g.beginPath(); g.moveTo(tx - 16, hz); g.lineTo(tx - 4, hz * 0.14); g.lineTo(tx + 4, hz * 0.14); g.lineTo(tx + 16, hz); g.fill();
+  g.fillStyle = hex(PAL.steel, PAL.navy, 0.3); g.fillRect(tx - 1, hz * 0.2, 2, hz * 0.78);
+  g.fillStyle = PAL.vaultYellow; g.beginPath(); g.arc(tx, hz * 0.12, 11, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = PAL.vaultYellow; g.lineWidth = 2; g.beginPath(); g.ellipse(tx, hz * 0.12, 20, 6, -0.3, 0, Math.PI * 2); g.stroke();
+  // павильоны по сторонам: белые колоннады под коралловой кровлей
+  for (const [px, pw] of [[W0 * 0.08, 70], [W0 * 0.6, 60]]) { g.fillStyle = pale(PAL.cream, 0.3); g.fillRect(px, hz - 46, pw, 46); g.fillStyle = PAL.coral; g.fillRect(px - 4, hz - 52, pw + 8, 8);
+    g.fillStyle = hex(PAL.teal, PAL.navy, 0.3); for (let k = 0; k < 5; k++) g.fillRect(px + 6 + k * (pw - 12) / 4.5, hz - 40, 4, 40); }
+  // земля: газон партера в перспективу, дорожка к Шпилю, фонтан
+  const gr = g.createLinearGradient(0, hz, 0, H0); gr.addColorStop(0, hex(PAL.lawn, PAL.cream, 0.25)); gr.addColorStop(1, PAL.lawn); g.fillStyle = gr; g.fillRect(0, hz, W0, H0 - hz);
+  g.fillStyle = hex(PAL.cream, PAL.sand, 0.35); g.beginPath(); g.moveTo(tx - 10, hz); g.lineTo(tx + 10, hz); g.lineTo(tx + 120, H0); g.lineTo(tx - 120, H0); g.fill();
+  g.fillStyle = hex(PAL.teal, PAL.cream, 0.3); g.beginPath(); g.ellipse(tx, hz + 70, 60, 14, 0, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = pale(PAL.cream, 0.5); g.lineWidth = 3; for (let k = -2; k <= 2; k++) { g.beginPath(); g.moveTo(tx + k * 6, hz + 68); g.quadraticCurveTo(tx + k * 14, hz + 20, tx + k * 24, hz + 66); g.stroke(); }
+  for (let k = 0; k < 40; k++) { g.fillStyle = r() < 0.5 ? PAL.coral : PAL.mustard; g.beginPath(); g.arc(r() * W0, hz + 30 + r() * (H0 - hz - 30), 2 + r() * 2, 0, Math.PI * 2); g.fill(); }   // клумбы
+  // мазки кисти поверх: картина маслом, а не плакат из типографии
+  const px = g.getImageData(0, 0, W0, H0).data;
+  for (let k = 0; k < 2600; k++) { const x = r() * W0, y = r() * H0, o = ((y | 0) * W0 + (x | 0)) * 4; g.strokeStyle = `rgb(${px[o]},${px[o + 1]},${px[o + 2]})`; g.globalAlpha = 0.5; g.lineWidth = 2 + r() * 3;
+    g.beginPath(); g.moveTo(x, y); const a = y < hz ? (r() - 0.5) * 0.5 : (r() - 0.5) * 1.4; g.lineTo(x + Math.cos(a) * 7, y + Math.sin(a) * 7); g.stroke(); }
+  g.restore(); g.globalAlpha = 1;
+  // недописанная треть: карандаш по грунту — продолжение павильона и линия горизонта
+  g.strokeStyle = hex(PAL.steel, PAL.rustDark, 0.4); g.lineWidth = 1; g.globalAlpha = 0.6;
+  for (const [x0, y0, x1, y1] of [[paintW - 10, hz, W0 - 12, hz - 6], [W0 * 0.78, hz - 46, W0 * 0.95, hz - 46], [W0 * 0.78, hz - 46, W0 * 0.78, hz], [W0 * 0.95, hz - 46, W0 * 0.95, hz], [paintW, H0, W0 - 20, hz + 20]]) { g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); }
+  g.globalAlpha = 1;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
 const LAWN = PAL.lawn, HEDGE = PAL.hedge, LEAF = PAL.leafDark;   // зелень города (STYLE.md §2): сочнее выгоревшей травы долины
 /** Крашеная штукатурка: Poly Haven white_stucco_02 (CC0) под цвет эмали. Гладкий цвет без фактуры на стенде читался картоном,
  *  трещины бетона — песчаником (слово владельца 19.12.2026: «текстурки недоделанные») */
@@ -38,7 +80,11 @@ const stucco = (c: string, tile = 3) => pbr('white_stucco_02', tile, { color: pa
 const lit = (name: string, tile: number, k: [number, number, number]) => { const m = pbr(name, tile).clone(); m.color.setRGB(...k); return m; };
 export function makeMats() {
   return {
-    concrete: pbr('cracked_concrete_wall', 3, { color: '#dcd3bc', soft: 0.4 }), cream: std({ color: '#e8dfc8', roughness: 0.72 }),
+    concrete: pbr('cracked_concrete_wall', 3, { color: '#dcd3bc', soft: 0.4 }),
+    // облицовка Арки и её цоколь — тёсаный песчаник крупными блоками (Poly Haven sandstone_blocks_08, CC0): плоская штукатурка
+    // на устоях в 30 м читалась картоном. Цоколь — тот же камень, темнее, как гранит в тени
+    ashlar: pbr('sandstone_blocks_08', 2.6, { color: pale(PAL.cream, 0.55), soft: 0.75, rough: 0.9 }), plinth: pbr('sandstone_blocks_08', 1.8, { color: mix(PAL.concrete, PAL.concreteDark, 0.3), rough: 0.85 }),
+    painting: std({ map: paintingTex(), roughness: 0.8 }), cream: std({ color: '#e8dfc8', roughness: 0.72 }),
     // «белое» Выставки — светлая штукатурка в зерне, а не голый белый цвет (на стенде павильоны читались картоном)
     white: stucco(mix(PAL.cream, '#f4eee0', 0.55), 3),
     // мощение города — терраццо (CC0): тёплая крошка, швы плит; площади перед фасадами — светлый гранит крупными плитами
