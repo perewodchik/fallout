@@ -67,9 +67,8 @@ export function Inst({ name, list, shadow = true }: { name: string; list: P[]; s
       if (off) return;
       const src = gl.scene; src.updateMatrixWorld(true);
       const grp = new THREE.Group(); grp.name = `inst:${name}`;   // имя модели: в отладке и в проверке мира
-      // куски по 160 м: камера и солнце отсекают дальние целиком, а мелочь за полторы сотни метров не рисуем вовсе (дальность — у каждого
-      // экземпляра своя, LodInstances). По 80 м у Холмов выходило ~150 вызовов отрисовки на пару сотен мелких моделей
-      const parts = new Map<string, P[]>(); for (const p of list) { const k = `${Math.floor(p[0] / 160)}:${Math.floor(p[1] / 160)}`; (parts.get(k) ?? parts.set(k, []).get(k)!).push(p); }
+      // куски по 80 м: камера и солнце отсекают дальние целиком, а мелочь за полторы сотни метров не рисуем вовсе
+      const parts = new Map<string, P[]>(); for (const p of list) { const k = `${Math.floor(p[0] / 80)}:${Math.floor(p[1] / 80)}`; (parts.get(k) ?? parts.set(k, []).get(k)!).push(p); }
       const box = new THREE.Box3().setFromObject(src).getSize(new THREE.Vector3()).length(), size = box * Math.max(...list.map(p => p[3] ?? 1), 0.1), far = Math.max(60, size * 75), near = Math.max(12, size * 8);
       // части модели запечены в её оси (у каждой своя матрица в файле), у каждой — лестница детализации: модели Poly Haven по 10–30 тыс. треугольников,
       // а канистру в сорока метрах видно в два десятка пикселей

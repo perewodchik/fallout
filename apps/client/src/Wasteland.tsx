@@ -143,7 +143,7 @@ function landGeo(x0: number, z0: number, nx: number, nz: number, st: number, h: 
 }
 const CHUNK = 36;
 function Land() {
-  const { group, chunks, supers } = useMemo(() => {
+  const { group, chunks, supers, megas } = useMemo(() => {
     const mat = groundMaterial(), group = Object.assign(new THREE.Group(), { name: 'land' }), chunks: { x: number; z: number; fine: THREE.Mesh | null; rough: THREE.Mesh; x0: number; z0: number; nx: number; nz: number }[] = [];
     const none = () => null, add = (g: THREE.BufferGeometry) => { const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.raycast = none; group.add(m); return m; };
     for (let z = RIVER.z1; z < SURF.z1 + PAD; z += CHUNK) for (let x = SURF.x0 - PAD; x < SURF.x1 + PAD; x += CHUNK) {
@@ -159,6 +159,11 @@ function Land() {
       for (const c of kids) c.rough.visible = false;
       supers.push({ x0: Math.min(...kids.map(c => c.x0)), z0: Math.min(...kids.map(c => c.z0)), x1: Math.max(...kids.map(c => c.x0 + c.nx)), z1: Math.max(...kids.map(c => c.z0 + c.nz)), mesh: add(geo), kids, open: false });
     }
+    // и ещё ступень: листы по 2×2 сшиты в большие (288 м). Это та же сетка, поэтому подмена не видна; большой лист раскрывается,
+    // когда раскрыт любой из его листов. В кругу тумана у Холмов было ~45 листов — по вызову отрисовки на каждый
+    const megas: { mesh: THREE.Mesh; kids: typeof supers }[] = [], byMega = new Map<string, typeof supers>();
+    for (const s of supers) { const k = `${Math.floor((s.x0 - SURF.x0 + PAD) / (SUP * 2))},${Math.floor((s.z0 - RIVER.z1) / (SUP * 2))}`; (byMega.get(k) ?? byMega.set(k, []).get(k)!).push(s); }
+    for (const kids of byMega.values()) { const geo = kids.length > 1 ? mergeGeometries(kids.map(s => s.mesh.geometry), false) : null; if (geo) { for (const s of kids) s.mesh.visible = false; megas.push({ mesh: add(geo), kids }); } }
     // дальние холмы: под ближней сеткой опущены, чтобы не просвечивали в ложбинах
     const far = (x: number, z: number) => { const out = Math.hypot(Math.max(0, SURF.x0 - x, x - SURF.x1), Math.max(0, SURF.z0 - z, z - SURF.z1)), y = out > 0 ? landAt(x, z) : outer(x, z, 0); return y - (z > RIVER.z1 + 4 && out < PAD - 4 ? 5 : 0); };
     add(landGeo(SURF.cx - 1100, SURF.cz - 1100, 220, 220, 10, far));
@@ -171,7 +176,7 @@ function Land() {
     for (const l of [south, north]) for (let i = 0; i < l.length; i += 4) { const part = l.slice(i, i + 4), g = mergeGeometries(part, false); if (g) { add(g); part.forEach(q => q.dispose()); } else part.forEach(add); }
     // пули, камера и прицел: луч считаем по самой карте высот, без перебора треугольников
     const ray = new THREE.Mesh(); ray.raycast = (rc, hits) => { const o = rc.ray.origin, d = rc.ray.direction; if (levelAt(o.x) !== 4) return; const t = rayTerrain(o, d, Math.min(rc.far, 900)); if (t >= rc.near && t <= rc.far) hits.push({ distance: t, point: o.clone().addScaledVector(d, t), object: ray }); }; group.add(ray);
-    return { group, chunks, supers };
+    return { group, chunks, supers, megas };
   }, []);
   const turn = useRef(0);
   useFrame(() => {
@@ -188,6 +193,7 @@ function Land() {
       const dx = Math.max(0, s.x0 - net.me.x, net.me.x - s.x1), dz = Math.max(0, s.z0 - net.me.z, net.me.z - s.z1); s.open = Math.hypot(dx, dz) < open;
       s.mesh.visible = !s.open; for (const c of s.kids) c.rough.visible = s.open && !(c.fine && c.fine.visible);
     }
+    for (const m of megas) { const open = m.kids.some(s => s.open); m.mesh.visible = !open; if (!open) for (const s of m.kids) s.mesh.visible = false; }
     turn.current++;
   });
   return <primitive object={group} />;
