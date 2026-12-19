@@ -13,6 +13,7 @@ import { SNpc, npcLook } from './Surface';
 import { pic } from './Vault163';
 import { CasePlate, SunHall } from './M11Hall';
 import { piano } from './Rustford';
+import { CasinoBot } from './CasinoBots';
 import { createCharacter, type Character } from './char/character';
 
 const noRay = () => {}, Q = Math.PI / 2, PI = Math.PI, FONT = 'Oswald, Bahnschrift, Arial Narrow, sans-serif';
@@ -81,8 +82,8 @@ function draw(b: Build, f: HallFurn, i: number) {
     case 'racetrack': racetrack(o, w, d, h); break;
     case 'raceboard': o.box('dark', 0, h / 2 + 0.4, 0, w, h - 0.6, d).box('gold', 0, h + 0.12, 0.05, w + 0.2, 0.1, d + 0.1); for (let k = 0; k < 24; k++) o.ball(k % 2 ? 'amber' : 'lampR', -w / 2 + 0.3 + k * (w - 0.6) / 23, h + 0.25, 0.1, 0.07); break;
     case 'desk': o.box('green', 0, h / 2, 0, w, h, d).box('wood', 0, h + 0.03, 0, w + 0.1, 0.06, d + 0.1).box('cream', -1.2, h + 0.2, 0, 0.5, 0.3, 0.4).box('white', 0.4, h + 0.07, 0.1, 0.5, 0.02, 0.3).box('gold', 1.6, h + 0.12, 0, 0.24, 0.16, 0.24); break;
-    case 'dummy': {   // довоенный станок-робот «Пахарь» на постаменте
-      o.cyl('hazard', 0, 0.1, 0, 0.8, 0.2, undefined, 0.8, 24).cyl('steel', 0, 0.75, 0, 0.28, 1.1).box('orange', 0, 1.55, 0, 0.9, 0.7, 0.6).box('steel', 0, 2.1, 0.05, 0.5, 0.36, 0.42).box('lampG', 0, 2.12, 0.27, 0.34, 0.08, 0.02); for (const s of [-1, 1]) o.cyl('steel', s * 0.62, 1.4, 0.1, 0.07, 0.8, [0.3, 0, s * 0.35]).box('dark', s * 0.78, 1, 0.28, 0.2, 0.22, 0.3); break; }
+    case 'horse': horseStatue(on(b, f.x, f.z, f.yaw)); break;
+    case 'jukebox': jukebox(o); break;
     case 'crate': o.box('crateBox', 0, h / 2, 0, w, h, d).box('dark', 0, h / 2, 0, w + 0.02, 0.08, d + 0.02); break;
     case 'mixer':   // стойка из барабана бетономешалки: жёлтые бока, резьба лопастей
       o.box('concrete', 0, 0.3, 0, w, 0.6, d).cyl('yellow', 0, 0.62, 0.05, 0.5, w - 0.4, [0, 0, Q], 0.5, 24).box('wood', 0, h - 0.03, 0, w, 0.08, d + 0.1); for (let k = 0; k < 9; k++) o.ring('dark', -w / 2 + 0.6 + k * (w - 1.2) / 8, 0.62, 0.05, 0.51, 0.025, [0, Q + 0.25, 0]); for (let k = 0; k < 7; k++) o.cyl('glass', -2.8 + k * 0.9, h + 0.08, 0.15, 0.045, 0.12); o.cyl('rust', 2.9, h + 0.3, -0.2, 0.16, 0.6).cyl('copper', 2.9, h + 0.35, 0.02, 0.02, 0.2, [Q, 0, 0]); break;
@@ -167,6 +168,24 @@ function racetrack(o: Local, w: number, d: number, h: number) {
   for (let k = 0; k < 12; k++) o.box(k % 2 ? 'white' : 'black', w / 2 - 0.7, h - 0.022, -d / 2 + 0.12 + (k + 0.5) * (d - 0.24) / 12, 0.1, 0.005, (d - 0.24) / 12);
   o.box('steel', -w / 2 + 0.55, h + 0.12, 0, 0.06, 0.3, d - 0.2).box('red', -w / 2 + 0.55, h + 0.29, 0, 0.1, 0.05, d - 0.14).cyl('steel', w / 2 - 0.7, h + 0.35, d / 2 - 0.05, 0.02, 0.7).box('red', w / 2 - 0.6, h + 0.6, d / 2 - 0.05, 0.2, 0.14, 0.01);
   for (let k = 0; k < 14; k++) o.ball(k % 2 ? 'amber' : 'lampR', -w / 2 + 0.3 + k * (w - 0.6) / 13, h - 0.25, d / 2 + 0.005, 0.035);
+}
+/** Чемпион Электроипподрома «Метеор» на постаменте: механический рысак в эмали, голова к дорожке (баг #144 — был непонятный робот) */
+function horseStatue(o: Local) {
+  const y = 0.45; o.cyl('marble', 0, 0.2, 0, 0.75, 0.4, undefined, 0.85, 28).cyl('gold', 0, 0.42, 0, 0.77, 0.05, undefined, 0.77, 28).box('gold', 0, 0.2, 0.83, 0.7, 0.2, 0.02);
+  o.cyl('red', 0, y + 0.98, 0, 0.27, 1.15, [0, 0, Q], 0.27, 18).ball('red', 0.56, y + 1, 0, 0.3).ball('red', -0.56, y + 0.98, 0, 0.29).box('cream', 0, y + 1.0, 0, 0.9, 0.08, 0.56).box('velvet', 0.05, y + 1.27, 0, 0.45, 0.06, 0.5);
+  o.box('red', 0.84, y + 1.3, 0, 0.24, 0.55, 0.22, [0, 0, -0.8]).box('red', 1.1, y + 1.5, 0, 0.48, 0.2, 0.19, [0, 0, -0.4]).ball('lampR', 1.08, y + 1.57, 0.1, 0.035).ball('lampR', 1.08, y + 1.57, -0.1, 0.035);
+  for (const s of [-1, 1]) o.box('steel', 0.98, y + 1.7, s * 0.07, 0.05, 0.14, 0.04, [0, 0, -0.3]); for (let k = 0; k < 5; k++) o.box('gold', 0.6 + k * 0.08, y + 1.2 + k * 0.085, 0, 0.1, 0.09, 0.03, [0, 0, -0.8]);
+  for (const [lx, lz, kick] of [[0.55, 0.15, 0.7], [0.55, -0.15, 0], [-0.55, 0.15, 0], [-0.55, -0.15, -0.35]] as const) {   // передняя правая поднята в рысь, задняя левая отставлена
+    const kx = lx + Math.sin(kick) * 0.17, ky = y + 0.72 - Math.cos(kick) * 0.17; o.cyl('steel', (lx + kx) / 2, (y + 0.86 + ky) / 2, lz, 0.05, 0.36, [0, 0, kick]).ball('dark', kx, ky, lz, 0.06);
+    const fx = kx + (kick > 0 ? 0.15 : 0), fy = kick > 0 ? ky - 0.22 : y + 0.06; o.cyl('steel', (kx + fx) / 2, (ky + fy) / 2, lz, 0.04, Math.hypot(fx - kx, fy - ky), [0, 0, Math.atan2(fx - kx, ky - fy)]).cyl('dark', fx, fy, lz, 0.06, 0.1, undefined, 0.07);
+  }
+  o.cyl('steel', -0.95, y + 0.95, 0, 0.02, 0.5, [0, 0, -0.9]).cyl('gold', -1.15, y + 0.78, 0, 0.06, 0.35, [0, 0, -0.5], 0.02);
+}
+/** Музыкальный автомат «Мелодия»: деревянный корпус с аркой, неоновые трубки, решётка динамика */
+function jukebox(o: Local) {
+  o.box('wood', 0, 0.6, 0, 1.1, 1.2, 0.6).cyl('wood', 0, 1.2, 0, 0.55, 0.6, [Q, 0, 0], 0.55, 28).cyl('glass', 0, 1.2, 0.31, 0.44, 0.02, [Q, 0, 0], 0.44, 28).ring('lampP', 0, 1.2, 0.33, 0.5, 0.03).ring('amber', 0, 1.2, 0.33, 0.36, 0.02);
+  for (const s of [-1, 1]) o.box('lampB', s * 0.48, 0.7, 0.31, 0.06, 1, 0.02).box('gold', s * 0.56, 0.6, 0, 0.03, 1.2, 0.62);
+  o.box('grate', 0, 0.38, 0.305, 0.7, 0.4, 0.02).box('cream', 0, 0.82, 0.31, 0.6, 0.18, 0.02).box('gold', 0, 1.0, 0.31, 0.8, 0.05, 0.03).cyl('black', 0, 1.2, 0.32, 0.18, 0.01, [Q, 0, 0], 0.18, 24).cyl('red', 0, 1.2, 0.33, 0.05, 0.01, [Q, 0, 0], 0.05, 12);
 }
 /** Барабан бетономешалки изнутри (бар «Сто грамм», баг #120): свод из бетонных плит, жёлтые обручи, лопасти над головой, торцы-диски, проём двери */
 function barVault(b: Build, H: Hall) {
@@ -257,17 +276,6 @@ function Neon({ text, pos, rot = 0, w = 4, color = '#7fe0ff' }: { text: string; 
   const map = useMemo(() => pic(1024, 200, g => { g.fillStyle = '#05070d'; g.fillRect(0, 0, 1024, 200); g.textAlign = 'center'; g.textBaseline = 'middle'; let px = 130; g.font = `700 ${px}px ${FONT}`; const tw = g.measureText(text).width; if (tw > 940) g.font = `700 ${px *= 940 / tw}px ${FONT}`; g.shadowColor = color; g.shadowBlur = 34; g.strokeStyle = color; g.lineWidth = 5; g.strokeText(text, 512, 104); g.shadowBlur = 0; g.fillStyle = '#fff'; g.fillText(text, 512, 104); }), [text, color]);
   return <mesh position={pos} rotation-y={rot} raycast={noRay}><planeGeometry args={[w, w * 200 / 1024]} /><meshStandardMaterial map={map} emissiveMap={map} emissive="#ffffff" emissiveIntensity={1.4} roughness={0.4} /></mesh>;
 }
-/** Шестирукий крупье «Фортуна»: торс на рельсе, вместо лица табло */
-function Croupier({ x, z, k }: { x: number; z: number; k: number }) {
-  const arms = useRef<THREE.Group[]>([]), g = useRef<THREE.Group>(null!);
-  const face = useMemo(() => pic(128, 96, c => { c.fillStyle = '#04110a'; c.fillRect(0, 0, 128, 96); c.fillStyle = k % 2 ? '#ff5a4a' : '#62ffa0'; c.font = `700 70px ${FONT}`; c.textAlign = 'center'; c.fillText(String([17, 21, 7, 32][k % 4]), 64, 74); }), [k]);
-  useFrame(({ clock }) => { const t = clock.elapsedTime + k * 3; g.current.position.x = x + Math.sin(t * 0.5) * 0.35; arms.current.forEach((a, i) => { if (a) { a.rotation.x = -0.9 + Math.sin(t * 1.7 + i * 1.3) * 0.28; a.rotation.y = (i % 2 ? 1 : -1) * 0.2 + Math.sin(t + i) * 0.2; } }); });
-  return <group ref={g} position={[x, 0, z]}>
-    <mesh position={[0, 0.5, 0]} material={plain('dark')}><cylinderGeometry args={[0.1, 0.22, 1, 14]} /></mesh><mesh position={[0, 1.3, 0]} material={plain('navy')} castShadow><cylinderGeometry args={[0.3, 0.2, 0.75, 18]} /></mesh><mesh position={[0, 1.42, 0.27]} material={plain('gold')}><boxGeometry args={[0.16, 0.08, 0.06]} /></mesh>
-    <mesh position={[0, 1.95, 0]} material={plain('steel')} castShadow><boxGeometry args={[0.42, 0.34, 0.3]} /></mesh><mesh position={[0, 1.95, 0.155]}><planeGeometry args={[0.36, 0.27]} /><meshStandardMaterial map={face} emissiveMap={face} emissive="#fff" emissiveIntensity={1.5} /></mesh><mesh position={[0, 2.15, 0]} material={plain('gold')}><cylinderGeometry args={[0.18, 0.24, 0.08, 18]} /></mesh>
-    {[0, 1, 2, 3, 4, 5].map(i => <group key={i} ref={e => { if (e) arms.current[i] = e; }} position={[(i % 2 ? 1 : -1) * 0.3, 1.5 - Math.floor(i / 2) * 0.17, 0]}><mesh position={[0, -0.3, 0]} material={plain('steel')}><cylinderGeometry args={[0.03, 0.035, 0.6, 8]} /></mesh><mesh position={[0, -0.62, 0.02]} material={plain('white')}><boxGeometry args={[0.07, 0.1, 0.07]} /></mesh></group>)}
-  </group>;
-}
 function Wheel({ x, z }: { x: number; z: number }) {
   const g = useRef<THREE.Group>(null!), ball = useRef<THREE.Mesh>(null!);
   const map = useMemo(() => pic(512, 512, c => { for (let i = 0; i < 37; i++) { c.fillStyle = i ? i % 2 ? '#a8241c' : '#14161a' : '#1f8a4a'; c.beginPath(); c.moveTo(256, 256); c.arc(256, 256, 250, i / 37 * PI * 2, (i + 1) / 37 * PI * 2); c.fill(); c.save(); c.translate(256, 256); c.rotate((i + 0.5) / 37 * PI * 2); c.fillStyle = '#f4ecd8'; c.font = `700 24px ${FONT}`; c.textAlign = 'center'; c.translate(222, 0); c.rotate(Q); c.fillText(String(i * 7 % 37), 0, 8); c.restore(); } c.fillStyle = '#6a3e1e'; c.beginPath(); c.arc(256, 256, 130, 0, 7); c.fill(); }), []);
@@ -346,9 +354,9 @@ function Guest({ q }: { q: HallGuest }) {
 }
 
 const EXTRA: Record<HallId, () => ReactNode> = {
-  cosmos: () => { const x = HALLS.cosmos.cx; return <><StarCeil /><CasePlate />{([[-10.5, -6.5, 0], [-10.5, 2.5, 1], [8.6, -6.5, 2], [8.6, 2.5, 3]] as const).map(([a, z, k]) => <Croupier key={k} x={x + a} z={z} k={k} />)}<Wheel x={x - 11.65} z={-5} /><Wheel x={x - 11.65} z={4} />
+  cosmos: () => { const x = HALLS.cosmos.cx; return <><StarCeil /><CasePlate />{([[-10.5, -6.5, 0], [-10.5, 2.5, 1], [8.6, -6.5, 2], [8.6, 2.5, 3]] as const).map(([a, z, k]) => <CasinoBot key={k} x={x + a} z={z} k={k} />)}<CasinoBot x={x + 17.9} z={-5} yaw={-Q} kind="bar" roam={2.6} /><Wheel x={x - 11.65} z={-5} /><Wheel x={x - 11.65} z={4} />
     <Neon text="КАЗИНО «КОСМОС»" pos={[x, 4.4, -16.6]} w={9} color="#ff5fc0" /><Neon text="НЕВЕСОМОСТЬ" pos={[x + 19.6, 3.6, -5]} rot={-Q} w={4.6} /><Neon text="КАССА" pos={[x - 14.5, 3.2, -15]} w={2.4} color="#ffd35a" /><Neon text="РУЛЕТКА" pos={[x - 10.5, 4.6, -0.5]} w={2.6} color="#ff6a5a" /><Neon text="СПУТНИК" pos={[x - 19.6, 3.3, -2.5]} rot={Q} w={5} /></>; },
-  slots: () => { const x = HALLS.slots.cx; return <><RaceBoard /><Neon text="КАССА" pos={[x - 11.6, 3.2, -10.2]} w={2.2} color="#ffd35a" /><Neon text="КОСТИ" pos={[x + 13.6, 3, -7.6]} rot={-Q} w={2.4} color="#7dffb0" /><Neon text="АВТОМАТИКА" pos={[x, 4.2, 11.6]} rot={PI} w={5.6} color="#7dffb0" /></>; },
+  slots: () => { const x = HALLS.slots.cx; return <><RaceBoard /><Neon text="КАССА" pos={[x - 11.6, 3.2, -10.2]} w={2.2} color="#ffd35a" /><Neon text="КОСТИ" pos={[x + 13.6, 3, -6.2]} rot={-Q} w={2.4} color="#7dffb0" /><Stencil text="МЕТЕОР · ЧЕМПИОН 2076" pos={[x - 11.66, 0.25, 0]} rot={[0, Q, 0]} w={1.1} h={0.16} color={PAL.navy} /><Neon text="АВТОМАТИКА" pos={[x, 4.2, 11.6]} rot={PI} w={5.6} color="#7dffb0" /></>; },
   bar: () => { const x = HALLS.bar.cx; return <><Neon text="СТО ГРАММ" pos={[x - 6.86, 3.4, 0]} rot={Q} w={3.2} color={PAL.amber} /><Stencil text="ЖЕТОНЫ НЕ БЕРЁМ" pos={[x - 6.86, 2.05, 0.4]} rot={[0, Q, 0]} w={2.2} h={0.34} color={PAL.cream} /><Stencil text="ДЕЛА" pos={[x + 6.86, 2.62, -0.4]} rot={[0, -Q, 0]} w={1.2} h={0.36} color={PAL.cream} /><Stove /></>; },
   sun: () => <SunHall />,
   orbita: () => { const x = HALLS.orbita.cx; return <><Neon text="ОРБИТА" pos={[x, 4.1, 13.6]} rot={PI} w={4} color={PAL.amber} /><Stencil text="40-й ЭТАЖ · ВИД НА ДОЛИНУ" pos={[x + 15.6, 2.2, 10.2]} rot={[0, -Q, 0]} w={2.6} h={0.3} color={PAL.cream} /></>; },
