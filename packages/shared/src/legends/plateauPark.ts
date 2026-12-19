@@ -40,6 +40,8 @@ export const WHEEL_DECK_Y = FERRIS.hub - FERRIS.r - FERRIS.hang;
 /** Посадочная площадка на сваях к югу от нижней кабины: x0, x1, z0, z1. Лестница спускается с неё на юг, касса — у подножия */
 export const WHEEL_DECK = { x0: 55, x1: 61, z0: FERRIS.z + FERRIS.cabD / 2 + 0.06, z1: 23 };
 export const WHEEL_STAIRS = { x0: 59.1, x1: 60.9, z0: WHEEL_DECK.z1, z1: WHEEL_DECK.z1 + 4 };
+/** Ограда под колесом: внутрь, где проходит нижняя кабина, с земли не попасть. x0, x1, z0 (север); с юга её замыкает площадка */
+export const WHEEL_FENCE = { x0: 52.4, x1: 63.6, z0: 13.6 };
 /** Будка кассы колеса у подножия лестницы: центр, окошко на юг */
 export const WHEEL_KASSA: [number, number] = [55.6, 25.4];
 /** Кабины, заколоченные на ремонт (в них не сажают): Парк полумёртвый, как и его лампочки */
@@ -153,6 +155,9 @@ export function parkBoxes(fountainsX: number[], prospectZ: number): Box[] {
   out.push(...ramp({ x0: X0 + st.x0, x1: X0 + st.x1, z0: st.z0, z1: st.z1, axis: 'z', a: WHEEL_DECK_Y, b: 0 }));
   for (const sx of [st.x0, st.x1]) out.push({ x: X0 + sx, z: (st.z0 + st.z1) / 2 + 0.6, w: 0.08, d: st.z1 - st.z0 - 1.2, h: 1.1, kind: 'frame' });   // поручни лестницы: с боков на неё не залезть
   out.push({ x: X0 + WHEEL_KASSA[0], z: WHEEL_KASSA[1], w: 2.4, d: 2, h: 2.9, kind: 'kiosk' });
+  { const f = WHEEL_FENCE, zs = dk.z0 + 0.05;   // ограда по пояс вокруг низа колеса
+    out.push({ x: X0 + f.x0, z: (f.z0 + zs) / 2, w: 0.1, d: zs - f.z0, h: 1.1, kind: 'frame' }, { x: X0 + f.x1, z: (f.z0 + zs) / 2, w: 0.1, d: zs - f.z0, h: 1.1, kind: 'frame' }, { x: X0 + (f.x0 + f.x1) / 2, z: f.z0, w: f.x1 - f.x0, d: 0.1, h: 1.1, kind: 'frame' },
+      { x: X0 + (f.x0 + dk.x0) / 2, z: zs, w: dk.x0 - f.x0, d: 0.1, h: 1.1, kind: 'frame' }, { x: X0 + (dk.x1 + f.x1) / 2, z: zs, w: f.x1 - dk.x1, d: 0.1, h: 1.1, kind: 'frame' }); }
   // карусель: платформа кругом (раньше — крест из двух прямоугольников, у краёв невидимые углы)
   out.push(...discBoxes(X0 + CAROUSEL.x, CAROUSEL.z, CAROUSEL.r, 'pavilion', 3.4));
   // сквер Дирекции: постамент памятника

@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { PLATEAU, TOPIARY, FERRIS, WHEEL_DECK, WHEEL_DECK_Y, WHEEL_STAIRS, WHEEL_KASSA, WHEEL_BROKEN, WHEEL_FARE, CAROUSEL, HORSES, horse, carouselTurn, wheelTurn, cabinPivot,
+import { PLATEAU, TOPIARY, FERRIS, WHEEL_FENCE, WHEEL_DECK, WHEEL_DECK_Y, WHEEL_STAIRS, WHEEL_KASSA, WHEEL_BROKEN, WHEEL_FARE, CAROUSEL, HORSES, horse, carouselTurn, wheelTurn, cabinPivot,
   PLAYGROUND, swingAt, DIRECTOR_SQ, KOMETA_PATH, KOMETA_POSTS, KOMETA_CAR, DRUZHBA, PROSPECT_FOUNTAIN, JETS, treeKind, parkSeat, type TreeKind } from '@db/shared';
 import { Kit, W, std, rnd, type MK } from './PlateauKit';
 import { pbr } from './pbr';
@@ -246,6 +246,10 @@ function makeWheelBase(k: Kit) {
     rod(k, 'mustard', [W(ax), Y + 1.05, az], [W(bx), Y + 1.05, bz], 0.045); rod(k, 'steel', [W(ax), Y + 0.55, az], [W(bx), Y + 0.55, bz], 0.025); };
   rail(dk.x0 + 0.05, dk.z0, dk.x0 + 0.05, dk.z1); rail(dk.x1 - 0.05, dk.z0, dk.x1 - 0.05, dk.z1); rail(dk.x0, dk.z1 - 0.05, st.x0, dk.z1 - 0.05); rail(st.x1, dk.z1 - 0.05, dk.x1, dk.z1 - 0.05);
   rail(dk.x0, dk.z0 + 0.05, F.x - 1.1, dk.z0 + 0.05); rail(F.x + 1.1, dk.z0 + 0.05, dk.x1, dk.z0 + 0.05);
+  // ограда по пояс вокруг низа колеса: под нижнюю кабину с земли не зайти (с юга — площадка)
+  { const f = WHEEL_FENCE, zs = dk.z0 + 0.05, fence = (ax: number, az: number, bx: number, bz: number) => { const L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.round(L / 1.5));
+      for (let i = 0; i <= n; i++) k.cyl('steel', W(ax + (bx - ax) * i / n), 0.55, az + (bz - az) * i / n, 0.04, 1.1, 0.04, 6); for (const y of [0.35, 1.05]) rod(k, 'mustard', [W(ax), y, az], [W(bx), y, bz], 0.035); };
+    fence(f.x0, f.z0, f.x1, f.z0); fence(f.x0, f.z0, f.x0, zs); fence(f.x1, f.z0, f.x1, zs); fence(f.x0, zs, dk.x0, zs); fence(dk.x1, zs, f.x1, zs); }
   // лесенка на юг: ступени досками на двух косоурах, поручни с обеих сторон
   const n = 10, run = (st.z1 - st.z0) / n;
   for (let i = 0; i < n; i++) { const top = Y * (1 - (i + 1) / n) + Y / n; k.box('planks', W((st.x0 + st.x1) / 2), top - 0.04, st.z0 + run * (i + 0.5), st.x1 - st.x0 - 0.1, 0.08, run + 0.04); }
