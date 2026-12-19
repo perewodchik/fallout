@@ -69,11 +69,11 @@ function rbox(w: number, d: number, r: number, h: number) {
   const x = w / 2, z = d / 2, sh = new THREE.Shape();
   sh.moveTo(-x + r, -z); sh.lineTo(x - r, -z); sh.quadraticCurveTo(x, -z, x, -z + r); sh.lineTo(x, z - r); sh.quadraticCurveTo(x, z, x - r, z);
   sh.lineTo(-x + r, z); sh.quadraticCurveTo(-x, z, -x, z - r); sh.lineTo(-x, -z + r); sh.quadraticCurveTo(-x, -z, -x + r, -z);
-  const g = new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false, curveSegments: 4 }); g.rotateX(-Math.PI / 2); return g;
+  const g = new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false, curveSegments: 3 }); g.rotateX(-Math.PI / 2); return g;
 }
 /** Доля стриженой кроны: икосаэдр, вершины сдвинуты шумом (детерминированно, от rnd места) — бугристая шапка вместо ровного шара */
-function lobe(R: number, r: () => number) {
-  const g = new THREE.IcosahedronGeometry(R, 2), p = g.attributes.position, ph = r() * 10, v = new THREE.Vector3();
+function lobe(R: number, r: () => number, detail = 1) {
+  const g = new THREE.IcosahedronGeometry(R, detail), p = g.attributes.position, ph = r() * 10, v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = v.clone().normalize(), k = 1 + 0.09 * Math.sin(n.x * 5 + ph) * Math.cos(n.z * 4 - ph) + 0.05 * Math.sin(n.y * 9 + ph * 2);
     v.copy(n).multiplyScalar(R * k); if (v.y < -R * 0.45) v.y = -R * 0.45 - (v.y + R * 0.45) * 0.3; p.setXYZ(i, v.x, v.y, v.z); }   // низ подстрижен плоско
   const t = g.attributes.uv; for (let i = 0; i < t.count; i++) t.setXY(i, t.getX(i) * R * 6, t.getY(i) * R * 3);
@@ -82,12 +82,12 @@ function lobe(R: number, r: () => number) {
 function makeWall(k: Kit) {
   const Wl = P.wall;
   for (const b of PLATEAU_BOXES) if (b.kind === 'wall') {
-    k.box('concrete', b.x, b.h / 2, b.z, b.w, b.h, b.d, 0, 3);
+    k.box('ashlar', b.x, b.h / 2, b.z, b.w, b.h, b.d);   // стена Выставки — тот же тёсаный камень, что Арка: один ансамбль (и один материал на кит)
     const X = b.w > b.d, len = (X ? b.w : b.d) - 0.04;   // на 2 см короче стены: торец карниза не ложится в грань башни (мерцание)
     k.box('gold', b.x, b.h + 0.15, b.z, X ? len : b.w + 0.4, 0.3, X ? b.d + 0.4 : len);   // золотой карниз
-    k.box('cream', b.x, 1.6, b.z, X ? len : b.w + 0.1, 0.4, X ? b.d + 0.1 : len);
+    k.box('white', b.x, 1.6, b.z, X ? len : b.w + 0.1, 0.4, X ? b.d + 0.1 : len);
     // пилоны с шарами-фонарями через 24 м
-    for (const p of wallPylons(b)) { k.box('cream', p.x, p.h / 2, p.z, p.w, p.h, p.d); k.cyl('dark', p.x, b.h + 1.2, p.z, 0.28, 0.4, 0.4, 10); k.sphere('lampN', p.x, b.h + 1.9, p.z, 0.6); }   // шар сидит на чашке, а не парит над пилоном
+    for (const p of wallPylons(b)) { k.box('white', p.x, p.h / 2, p.z, p.w, p.h, p.d); k.cyl('dark', p.x, b.h + 1.2, p.z, 0.28, 0.4, 0.4, 10); k.sphere('lampN', p.x, b.h + 1.9, p.z, 0.6); }   // шар сидит на чашке, а не парит над пилоном
   }
   // Арка «Прогресс»: две бетонные ладони, солнце, перемычка с девизом
   const z = Wl.z1;
@@ -116,11 +116,11 @@ function makeWall(k: Kit) {
     const x = -15 + i * (30 / 11), open = i === 4 || i === 6 || i === 8, wx = W(x);
     k.add('dark', rbox(0.42, 1.16, 0.16, 0.06), wx, 0, z); k.add('steel', rbox(0.32, 1.1, 0.14, 0.9), wx, 0.06, z);
     k.add('teal', rbox(0.336, 1.116, 0.148, 0.14), wx, 0.66, z);   // эмалевый пояс
-    for (const y of [0.3, 0.36, 0.42]) k.add('dark', rbox(0.328, 1.108, 0.144, 0.014), wx, y, z);   // три тёмные полосы скорости
-    k.add('cream', rbox(0.34, 1.12, 0.15, 0.04), wx, 0.94, z); k.cyl('cream', wx, 0.98, z, 0.15, 0.94, 0.15, 16, [Math.PI / 2, 0, 0]);   // бакелитовый капот
+    for (const y of [0.3, 0.36, 0.42]) k.box('dark', wx, y + 0.007, z, 0.328, 0.014, 0.8);   // три тёмные полосы скорости по прямым бокам
+    k.add('white', rbox(0.34, 1.12, 0.15, 0.04), wx, 0.94, z); k.cyl('white', wx, 0.98, z, 0.15, 0.94, 0.15, 14, [Math.PI / 2, 0, 0]);   // кремовый капот
     k.box('dark', wx, 1.02, z + 0.5, 0.22, 0.14, 0.08); k.box('gold', wx, 1.06, z + 0.545, 0.12, 0.012, 0.01);   // валидатор с южной стороны: прорезь для билета
     k.cyl('steel', wx, 1.32, z - 0.3, 0.025, 0.4, 0.025, 8); k.cyl('dark', wx, 1.56, z - 0.3, 0.14, 0.07, 0.14, 18, [Math.PI / 2, 0, 0]);   // круглое табло на штанге
-    k.torus('steel', wx, 1.56, z - 0.336, 0.14, 0.015);
+    k.cyl('steel', wx, 1.56, z - 0.3, 0.155, 0.06, 0.155, 18, [Math.PI / 2, 0, 0]);   // хромовый обод табло
     if (open) { k.box('greenN', wx, 1.56, z - 0.338, 0.12, 0.03, 0.01); k.add('greenN', new THREE.BoxGeometry(0.07, 0.03, 0.01), wx + 0.045, 1.58, z - 0.338, [0, 0, -Math.PI / 4]); k.add('greenN', new THREE.BoxGeometry(0.07, 0.03, 0.01), wx + 0.045, 1.54, z - 0.338, [0, 0, Math.PI / 4]); }
     else for (const a of [-1, 1]) k.add('redN', new THREE.BoxGeometry(0.15, 0.03, 0.01), wx, 1.56, z - 0.338, [0, 0, a * Math.PI / 4]);
     if (i === 11) continue;
@@ -137,11 +137,11 @@ function makeWall(k: Kit) {
   // 19.12.2026: крашеная штукатурка вместо голого голубого, цоколь, угловые лопатки, рама окошка, полочка для денег, плакатные щиты по бокам
   for (const [x, bz, m] of ARCH_KASSY.map(([x, z]) => [x, z, 'paintTeal']) as [number, number, MK][]) {
     k.box(m, W(x), 1.4, bz, 7, 2.8, 4); k.box('glass', W(x), 2.2, bz + 2.05, 6, 1.4, 0.05); k.box('white', W(x), 3.1, bz, 7.8, 0.4, 4.8); k.box('goldN', W(x), 3.35, bz, 6, 0.1, 0.1);
-    k.box('plinth', W(x), 0.15, bz, 7.04, 0.3, 4.04);
+    k.box('plinth', W(x), 0.15, bz, 7.04, 0.3, 4.04);   // тот же камень, что цоколь Арки (один материал на кит)
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.box('white', W(x + sx * 3.44), 1.45, bz + sz * 1.94, 0.2, 2.5, 0.2);   // угловые лопатки
     for (const y of [1.48, 2.92]) k.box('steel', W(x), y, bz + 2.06, 6.1, 0.06, 0.08); for (let j = 0; j <= 4; j++) k.box('steel', W(x - 3 + j * 1.5), 2.2, bz + 2.06, 0.05, 1.44, 0.08);   // рама окошек
     k.box('dark', W(x), 1.38, bz + 2.2, 6, 0.05, 0.36);   // полочка под окошком
-    for (const sx of [-1, 1]) { k.box('cream', W(x + sx * 3.53), 1.7, bz, 0.04, 1.4, 2.2); k.box(sx < 0 ? 'red' : 'mustard', W(x + sx * 3.562), 1.95, bz, 0.01, 0.5, 1.9); }   // плакатные щиты на торцах
+    for (const sx of [-1, 1]) { k.box('white', W(x + sx * 3.53), 1.7, bz, 0.04, 1.4, 2.2); k.box(sx < 0 ? 'teal' : 'paintMustard', W(x + sx * 3.562), 1.95, bz, 0.01, 0.5, 1.9); }   // плакатные щиты на торцах
   }
   // внутри у Арки — справочное бюро и Сберкасса: открытые будки, прилавок с окошком на юг, внутри человек (legends/progress.ts).
   // Столкновения — те же стенки в plateau.ts
@@ -155,7 +155,7 @@ function makeWall(k: Kit) {
     k.box('dark', W(x), 0.035, bz, 6.4, 0.05, 3.4); k.box('dark', W(x + 2.4), 0.5, bz - 1.2, 1.2, 1.0, 0.7);   // пол и шкафчик с кассой
   }
   // технические ворота на севере (закрыты) и депо за ними
-  k.box('shutter', W(P.techGate), 4, Wl.z0 + 1.7, 12, 8, 0.3, 0, 2); k.box('mustard', W(P.techGate), 8.3, Wl.z0 + 1.7, 13, 0.6, 0.5);
+  k.box('shutter', W(P.techGate), 4, Wl.z0 + 1.7, 12, 8, 0.3, 0, 2); k.box('paintMustard', W(P.techGate), 8.3, Wl.z0 + 1.7, 13, 0.6, 0.5);
 }
 
 function makeProspect(k: Kit) {
@@ -173,10 +173,10 @@ function makeProspect(k: Kit) {
   // 19.12.2026: выставочный фонарь вместо палки с шаром — чугунная юбка, латунные кольца, чаша под шаром и корона сверху.
   // Всё в коробке столкновения 0,4 × 0,4 (plateau.ts): юбка радиусом 0,19
   const lamp = (x: number, z: number) => { const wx = W(x);
-    k.cyl('dark', wx, 0.3, z, 0.19, 0.6, 0.12, 10); k.torus('gold', wx, 0.62, z, 0.12, 0.025, [Math.PI / 2, 0, 0]);
-    k.cyl('dark', wx, 3.1, z, 0.1, 5, 0.075, 8); k.torus('gold', wx, 2.2, z, 0.095, 0.02, [Math.PI / 2, 0, 0]);
-    k.cyl('gold', wx, 5.66, z, 0.13, 0.12, 0.13, 10); k.cyl('dark', wx, 5.85, z, 0.11, 0.26, 0.26, 12);
-    k.sphere('lampN', wx, 6.3, z, 0.45); k.cyl('gold', wx, 6.78, z, 0.12, 0.14, 0.03, 8); k.sphere('gold', wx, 6.9, z, 0.05); };
+    k.cyl('dark', wx, 0.3, z, 0.19, 0.6, 0.12, 8); k.cyl('gold', wx, 0.62, z, 0.135, 0.05, 0.135, 8);   // кольца — короткие цилиндры: тор стоил 380 треугольников
+    k.cyl('dark', wx, 3.1, z, 0.1, 5, 0.075, 8); k.cyl('gold', wx, 2.2, z, 0.105, 0.04, 0.105, 8);
+    k.cyl('gold', wx, 5.66, z, 0.13, 0.12, 0.13, 8); k.cyl('dark', wx, 5.85, z, 0.11, 0.26, 0.26, 10);
+    k.sphere('lampN', wx, 6.3, z, 0.45); k.cyl('gold', wx, 6.8, z, 0.12, 0.18, 0.02, 8); };
   for (const x of PROSPECT_LAMPS) for (const s of [-1, 1]) lamp(x, Pr.z + s * Pr.lamps);
   for (const z of ALLEY_LAMPS) for (const s of [-1, 1]) lamp(s * ALLEY_LAMP_X, z);
   // трамвайные пути (две колеи) и остановки-навесы
@@ -453,8 +453,8 @@ function makeDense(k: Kit) {
   // деревья: шар на штамбе, у некоторых — два яруса
   // 19.12.2026: крона — не ровный шар, а стриженая шапка из 3–4 бугристых долей (шар читался игрушкой); у ствола — гранитное кольцо приствольной лунки
   for (const [x, z] of TOPIARY) { const h = 2 + r() * 0.6, R = 0.95 + r() * 0.25; k.cyl('planks', W(x), h / 2, z, 0.1, h, 0.13, 7);
-    k.cyl('plinth', W(x), 0.025, z, 0.62, 0.05, 0.62, 16); k.cyl('dirt', W(x), 0.052, z, 0.5, 0.01, 0.5, 14);
-    k.add('hedge', lobe(R, r), W(x), h + 0.55, z, [0, r() * 6.28, 0]);
+    k.cyl('cream', W(x), 0.025, z, 0.62, 0.05, 0.62, 12);   // бортовой камень лунки — тот же, что у клумб (без нового материала: лишний вызов)
+    k.add('hedge', lobe(R, r), W(x), h + 0.55, z, [0, r() * 6.28, 0]);   // доля — 80 треугольников: крон 39, бюджет check:perf
     for (let j = 0, n = 2 + Math.floor(r() * 2); j < n; j++) { const a = r() * 6.28, rr = R * (0.5 + r() * 0.15); k.add('hedge', lobe(rr, r), W(x + Math.cos(a) * R * 0.55), h + 0.55 + R * (0.2 + r() * 0.35), z + Math.sin(a) * R * 0.55); }
     if (r() < 0.35) k.add('hedge', lobe(0.6, r), W(x), h + 1.55, z); }
   // флаги на фонарях Проспекта: полотнище с латунной перекладиной, цвета по кругу
