@@ -97,6 +97,8 @@ export function swingAt(s: number, t: number) {
 export const KOMETA_PATH: [number, number, number][] = [[46.5, 0.35, 76], [49, 0.9, 76], [51.5, 1.7, 76], [54, 2.7, 76], [56.5, 3.4, 76], [59, 3.15, 76], [61.5, 2.6, 76], [63.6, 2.35, 76.6], [64.6, 2.1, 78.4], [64.6, 1.75, 80.5], [64.5, 1.5, 82]];
 /** Опоры-эстакады под путём: x, z, высота (до низа шпал) */
 export const KOMETA_POSTS: [number, number, number][] = [[51.5, 76, 1.55], [54, 76, 2.55], [56.5, 76, 3.25], [59, 76, 3.0], [61.5, 76, 2.45], [64.4, 77.6, 2.05], [64.5, 82, 1.35]];
+/** Насыпь под низким началом пути (ниже головы — сквозь рельсы не пройти): x середины метрового отрезка, высота до низа шпал */
+export const KOMETA_BANK: [number, number][] = [[47, 0.36], [48, 0.58], [49, 0.8], [50, 1.12], [51, 1.44]];
 /** Сошедшая вагонетка: центр, поворот */
 export const KOMETA_CAR: [number, number, number] = [67.6, 84.6, 0.5];
 
@@ -168,12 +170,13 @@ export function parkBoxes(fountainsX: number[], prospectZ: number): Box[] {
   out.push({ x: X0 + DIRECTOR_SQ.x, z: DIRECTOR_SQ.z, w: DIRECTOR_SQ.plinth, d: DIRECTOR_SQ.plinth, h: DIRECTOR_SQ.plinthH + 2.2, kind: 'pillar' });
   // «Комета»: опоры (под путём проходят), посадочный помост и сошедшая вагонетка
   for (const [x, z, h] of KOMETA_POSTS) out.push({ x: X0 + x, z, w: 0.6, d: 0.6, h: h + 0.2, kind: 'frame' });
-  { const [x, z, a] = KOMETA_CAR, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)); out.push({ x: X0 + x, z, w: 1.3 * c + 2.1 * s, d: 1.3 * s + 2.1 * c, h: 1.1, kind: 'prop' }); }
+  for (const [x, h] of KOMETA_BANK) out.push({ x: X0 + x, z: KOMETA_PATH[0][2], w: 1.02, d: 1.3, h: h + 0.2, kind: 'prop' });
+  { const [x, z, a] = KOMETA_CAR, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)); out.push({ x: X0 + x, z, w: 0.85 * c + 1.9 * s, d: 0.85 * s + 1.9 * c, h: 1.0, kind: 'prop' }); }
   // детская площадка: бортик песочницы — сесть можно, перешагнуть нет; стойки качелей и горка
   const G = PLAYGROUND, [sw, sd] = G.sand;
   for (const s of [-1, 1]) { out.push({ x: X0 + G.x + s * (sw / 2 - 0.12), z: G.z, w: 0.24, d: sd, h: 0.4, kind: 'bench' }, { x: X0 + G.x, z: G.z + s * (sd / 2 - 0.12), w: sw - 0.48, d: 0.24, h: 0.4, kind: 'bench' }); }
   out.push({ x: X0 + G.x, z: G.z, w: 0.18, d: 0.18, h: 2.4, kind: 'pillar' });   // ножка грибка
-  for (const s of [-1, 1]) out.push({ x: X0 + G.swing[0] + s * 1.6, z: G.swing[1], w: 0.3, d: 1.5, h: G.swingH + 0.1, kind: 'frame' });
+  for (const s of [-1, 1]) for (const f of [-1, 1]) out.push({ x: X0 + G.swing[0] + s * 1.6, z: G.swing[1] + f * 0.45, w: 0.24, d: 0.5, h: G.swingH + 0.1, kind: 'frame' });   // ноги А-стоек: между ними не пролезть
   out.push({ x: X0 + G.slide[0], z: G.slide[1] - 0.6, w: 1.1, d: 1.1, h: 2.2, kind: 'frame' }, { x: X0 + G.slide[0], z: G.slide[1] + 1.3, w: 0.7, d: 2.6, h: 0.5, kind: 'prop' });
   return out;
 }

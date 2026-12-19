@@ -324,6 +324,7 @@ export const TOPIARY: [number, number][] = [
   ...FUTURE_HOUSES.map(([x, z]) => [x + 3.5, z + P.houses.d / 2 + 2.6] as [number, number]),
   // Парк Чудес по краю у стены и газон за автоматами
   ...[72, 80, 88].map(z => [71.5, z] as [number, number]), ...[-66, -56, -44, -34].map(x => [x, 100] as [number, number]),
+  [24.5, 95.5], [52.5, 81], [60, 70.5], [67, 70.8],   // липы в самом Парке: тень над песочницей и у «Кометы» (парк был без единого дерева, park.md)
   ...FUTURE_HOUSES.filter(([x]) => x + P.houses.dx / 2 < P.wall.x1 - 4).map(([x, z]) => [x + P.houses.dx / 2, z - 1] as [number, number]),   // деревья между участками
 ];
 

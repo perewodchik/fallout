@@ -260,9 +260,9 @@ function makePavilions(k: Kit) {
     for (let j = -6; j <= 6; j++) k.box('dark', W(El.x), top, El.z + j * 2, El.w - 0.6, 0.06, 0.06);
     for (const s of [-1, 1]) { k.box('mustard', W(El.x), 0.9, El.z + s * (El.d / 2 - 0.3), El.w - 0.4, 0.6, 0.25); k.box('mustard', W(El.x + s * (El.w / 2 - 0.3)), 0.9, El.z, 0.25, 0.6, El.d - 0.4); }   // мягкий борт
   } });
-  { const [tx, tz] = P.tir, [ix, iz] = P.icecream;
+  { const [tx, tz] = P.tir;   // киоск мороженого — PlateauPark.tsx makeIcecream
     // «Комета» — руина горок с рельсами и сошедшей вагонеткой: PlateauPark.tsx makeKometa
-    k.scaled(W(tx), tz, P.tirS, () => { k.box('canvasR', W(tx), 2.9, tz, 12.6, 0.15, 4.6); for (const [sx, z] of [[-6, -1.6], [6, -1.6], [-6, 2.1], [6, 2.1]]) k.cyl('steel', W(tx + sx), 1.42, tz + z, 0.06, 2.84, 0.06, 6); k.box('planks', W(tx), 1.1, tz - 1.6, 12, 1.1, 0.8); }); k.box('pink', W(ix), 1.5, iz, 4, 3, 4); k.sphere('mint', W(ix), 3.4, iz, 1.4); }
+    k.scaled(W(tx), tz, P.tirS, () => { k.box('canvasR', W(tx), 2.9, tz, 12.6, 0.15, 4.6); for (const [sx, z] of [[-6, -1.6], [6, -1.6], [-6, 2.1], [6, 2.1]]) k.cyl('steel', W(tx + sx), 1.42, tz + z, 0.06, 2.84, 0.06, 6); k.box('planks', W(tx), 1.1, tz - 1.6, 12, 1.1, 0.8); }); }
   // «Здоровье»: стеклянная дверь под козырьком (вход в зал clinic) и пандус
   { const z = H.z + H.d / 2; k.box('glass', W(H.x), 1.4, z + 0.06, 3.2, 2.8, 0.06); for (const s of [-1, 0, 1]) k.box('steel', W(H.x + s * 1.65), 1.45, z + 0.09, 0.12, 2.9, 0.1); k.box('steel', W(H.x), 2.9, z + 0.09, 3.4, 0.12, 0.1);
     k.box('white', W(H.x), 3.4, z + 1.2, 6, 0.25, 2.4); for (const s of [-1, 1]) k.cyl('steel', W(H.x + s * 2.8), 1.65, z + 2.2, 0.07, 3.3, 0.07, 8); k.box('cream', W(H.x), 0.05, z + 1.6, 4, 0.1, 3.2); }
