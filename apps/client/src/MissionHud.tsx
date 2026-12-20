@@ -58,7 +58,7 @@ export function interactHidden(it: Interactable): boolean {
   // R02, ограбление казначейства: у лифта и дрезины подпись по шагу (Towns.ts, union_lift / union_drezina)
   { const h = net.union?.heistStep;
     if (it.id === 'union_lift') it.name = h === 'scouted' || h === 'distracted' ? 'Зерновой лифт: заклинить транспортёр (Ремонт 40)' : 'Зерновой лифт: отправить мешок наверх (работа за облигации)';
-    if (it.id === 'union_drezina') it.name = h === 'vault_open' ? 'Бронедрезина: погрузить добычу и уходить' : 'Бронедрезина Союза: осмотреть'; }
+    if (it.id === 'union_drezina') it.name = h === 'vault_open' ? 'Бронедрезина: загрузить добычу и уходить' : 'Бронедрезина Союза: осмотреть'; }
   if (it.id === 'volna_gate') it.name = net.legends.flags.volna_gate ? 'Открыть ворота танцплощадки' : 'Закрыть ворота танцплощадки';
   if (it.id === 'l09_stash' && net.mednogorsk?.l09?.stashLooted) return true;
   if (it.id === 'l09_cages' && (net.mednogorsk?.l09?.prisonersFreed ?? 0) >= 3) return true;
