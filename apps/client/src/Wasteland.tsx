@@ -237,7 +237,7 @@ function Poles() {
     // упавший столб ложится по склону: ось от комля к верхушке идёт по земле, а не горизонтально (на гребне холма висел в воздухе)
     const fallen = (p: (typeof POLES)[number]) => { const a = p.dir + 0.7, ex = p.x + Math.sin(a) * 7.4, ez = p.z + Math.cos(a) * 7.4, v = new THREE.Vector3(ex - p.x, terrainAt(ex, ez) - p.y, ez - p.z).normalize();
       // траверса ложится плашмя: её ось — по земле поперёк столба. Кратчайший поворот (setFromUnitVectors) ставил её торчком у столбов,
-      // упавших вдоль x: метр перекладины с изоляторами торчал из земли и в воздух, и сквозь него проходили (#170)
+      // упавших вдоль x: метр перекладины с изоляторами торчал из земли и в воздух, и сквозь него проходили
       const x = new THREE.Vector3().crossVectors(v, new THREE.Vector3(0, 1, 0)).normalize(), z = new THREE.Vector3().crossVectors(x, v);
       return new THREE.Matrix4().makeBasis(x, v, z).setPosition(p.x, p.y + 0.16, p.z); };
     const M = POLES.map(p => p.fallen ? fallen(p) : mtx(p.x, p.y, p.z, [p.lean * 0.5, p.dir, p.lean], [1, 1, 1]));

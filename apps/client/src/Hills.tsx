@@ -396,7 +396,7 @@ function Wind() {
     {[435.4, 443.4].map(x => <mesh key={x} position={[x, 1.15, 89]} material={mats.dark()} castShadow><boxGeometry args={[0.1, 2.3, 0.1]} /></mesh>)}
     <group ref={g}>{WASH.map(([x, c, w, h]) => <group key={x} position={[x, 2.2, 89]}><mesh position-y={-h / 2} castShadow receiveShadow><planeGeometry args={[w, h]} /><meshStandardMaterial color={c} roughness={1} side={THREE.DoubleSide} /></mesh></group>)}</group>
     <group ref={sw} position={[HILLS.swing[0] - 0.7, 2.5, HILLS.swing[1]]}>
-      {[-0.24, 0.24].map(x => <mesh key={x} position={[x, -0.95, 0]} material={mats.rust()}><cylinderGeometry args={[0.012, 0.012, 1.9, 4]} /></mesh>)}
+      {[-0.24, 0.24].map(x => <mesh key={x} position={[x, -0.95, 0]} material={once('swingChain', () => std({ color: PAL.rustDark, roughness: 0.85, metalness: 0.5 }))}><cylinderGeometry args={[0.012, 0.012, 1.9, 4]} /></mesh>)}
       <mesh position-y={-1.9} material={mats.planks()} castShadow><boxGeometry args={[0.56, 0.05, 0.26]} /></mesh>
     </group>
   </>);

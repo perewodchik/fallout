@@ -5,6 +5,7 @@ import type { Box } from './world.ts';
 import { RUST_CHAIRS } from './chairs.ts';
 import { RAD_SPOTS } from './rad.ts';
 import type { PropAt } from './placeProps.ts';
+import { STATION } from './anchors.ts';
 
 const H = Math.PI / 2;
 type List = [string, PropAt[]][];
@@ -77,6 +78,10 @@ export const TOWN_PROPS: Record<string, List> = {
 
 /** Долина у убежища и хаб на мосту (Surface.tsx) */
 export const SURFACE_PROPS: List = [
+  // бетонные блоки у станции и дорог, гидранты и шкафы связи у хаба: раньше жили только в Surface.tsx — сквозь них проходили
+  ['concrete_road_barrier', [[STATION.x - 8, STATION.z + 8, 0.1, 1], [STATION.x - 5.4, STATION.z + 7.4, -0.2, 1], [508.6, 20, 0, 1], [511, 20.4, 0.15, 1], [508, -40, 0.05, 1], [510.2, -40.3, -0.1, 1], [497, -258.5, 0.2, 1], [503.5, -258.2, -0.15, 1]]],
+  ['fire_hydrant', [[432, 88.6, 0, 1], [468, 101.4, Math.PI, 1]]],
+  ['utility_box_01', [[428, 91, 0.3, 1], [496, 101, 2, 1]]],
   ['old_military_crate', [[532, -326, 0.1, 1], [482.6, -336, 1.5, 1], [430, 103, 0.8, 1]]],
   ['metal_jerrycan', [[493.6, -291, 0.4, 1, 0.95], [493.9, -289.2, 2, 1, 0.95]]],
   ['vintage_radio_transceiver', [[506.3, -293.6, -Math.PI / 2, 1, 0.95], [500.2, -344.6, Math.PI, 0.8, 1.1]]],
@@ -97,11 +102,11 @@ export const SURFACE_PROPS: List = [
 /** Рамки моделей: ширина, глубина, высота (по файлам моделей; диван и кресло — по сиденью, как в placeProps) */
 const SIZE: Record<string, [number, number, number]> = {
   barrel_03: [0.64, 0.64, 0.93], wheelchair_01: [0.82, 1.09, 1.1], hand_truck: [0.58, 0.7, 1.4], wooden_picnic_table: [1.6, 2.9, 0.75],
-  concrete_road_barrier: [1.54, 0.63, 0.82], industrial_storage_cart: [1.58, 1.08, 1.38], utility_box_01: [0.52, 0.43, 1.12],
+  concrete_road_barrier: [1.54, 0.63, 0.82], industrial_storage_cart: [1.58, 1.08, 1.38], utility_box_01: [0.52, 0.43, 1.12], fire_hydrant: [0.42, 0.42, 0.75],
   WoodenTable_03: [1.33, 0.57, 0.83], metal_office_desk: [2, 0.95, 0.79], drawer_cabinet: [1.14, 0.49, 1.88], Shelf_01: [1, 0.4, 2.08],
   steel_frame_shelves_03: [2.34, 0.72, 2.31], metal_tool_chest: [0.69, 0.41, 0.65], tool_cart: [1.28, 0.75, 0.96], portable_generator: [0.81, 0.56, 0.58],
   wooden_military_crate: [1.24, 0.52, 0.46], sofa_02: [1.75, 0.8, 0.45], ArmChair_01: [0.8, 0.75, 0.45],
-  SchoolChair_01: [0.48, 0.48, 0.45],   // по сиденью, как диван: спинку видно на высоте пояса, сквозь стул проходили (#170)
+  SchoolChair_01: [0.48, 0.48, 0.45],   // по сиденью, как диван: спинку видно на высоте пояса, сквозь стул проходили
 };
 /** Бочки с отходами (rad.ts): клиент ставит их той же моделью (Surface.tsx) */
 const RAD_BARRELS: PropAt[] = RAD_SPOTS.filter(s => s.kind === 'barrel').map(s => [s.x, s.z, 0, 1]);

@@ -71,7 +71,7 @@ const box = ([x, z]: P, w: number, h: number): Box => ({ x, z, w, d: w, h: terra
 /** Остов у дороги: какой кузов лежит (вид — Salvage.tsx, коробки — ниже из размеров той же машины) */
 export const digHulk = (d: Dig): CarType => d.v % 2 ? 'kometa' : 'farmer';
 /** Прямоугольник A × B в осях места (A — вдоль a, B — вдоль b), повёрнутый ещё на rot: коробка по его рамке в осях мира.
- *  Квадрат 1,7 м по линии остова на косом развороте оставлял борта снаружи — сквозь них проходили (#170) */
+ *  Квадрат 1,7 м по линии остова на косом развороте оставлял борта снаружи — сквозь них проходили */
 const obox = (d: Dig, a: number, b: number, A: number, B: number, rot: number, h: number): Box => {
   const [x, z] = digPoint(d, a, b), c = Math.abs(Math.cos(d.yaw + rot)), s = Math.abs(Math.sin(d.yaw + rot));
   return { x, z, w: A * c + B * s, d: A * s + B * c, h: terrainAt(x, z) + h, kind: 'prop' };
