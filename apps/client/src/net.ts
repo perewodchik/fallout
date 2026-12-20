@@ -142,9 +142,9 @@ export class Net {
   onFirstSnap: (s: PState) => void = () => {};
   onNote: (text: string) => void = () => {};
   /** Кто сейчас едет между уровнями: сцена, когда началась, откуда шагнул */
-  rides = new Map<string, { id: string; at: number; start: [number, number, number] }>();
+  rides = new Map<string, { id: string; at: number; start: [number, number, number]; off?: number }>();
   /** Положение едущего (rides.ts); null — никуда не едет */
-  ride(who: string) { const r = this.rides.get(who); if (!r) return null; const p = rideAt(r.id, (performance.now() - r.at) / 1000, r.start); if (!p) { this.rides.delete(who); return null; } return { ...p, id: r.id }; }
+  ride(who: string) { const r = this.rides.get(who); if (!r) return null; const p = rideAt(r.id, (performance.now() - r.at) / 1000, r.start, r.off); if (!p) { this.rides.delete(who); return null; } return { ...p, id: r.id }; }
   private fxListeners: ((f: Fx) => void)[] = [];
   /** Реакции жителей: поза до времени until, x z — на что реагирует */ folk = new Map<string, { mood: FolkMood; from: number; until: number; x: number; z: number }>();
   onFx(fn: (f: Fx) => void) { this.fxListeners.push(fn); return () => { this.fxListeners = this.fxListeners.filter(f => f !== fn); }; }
@@ -188,7 +188,7 @@ export class Net {
     this.room.onMessage('slots', (m: Slots) => putSlots(m));
     this.room.onMessage('roster', (m: MsgRoster) => { this.roster = new Map(m.players.map(p => [p.id, p])); this.rosterVersion++; if (m.note) this.onNote(m.note); });
     this.room.onMessage('snap', (m: MsgSnap) => this.onSnap(m));
-    this.room.onMessage('fx', (m: MsgFx) => { for (const f of m.fx) if (f.k === 'ride') { const v = f.by === this.id ? this.me : this.remotes.get(f.by)?.view; if (v) this.rides.set(f.by, { id: f.id, at: performance.now(), start: [v.x, v.y, v.z] }); }
+    this.room.onMessage('fx', (m: MsgFx) => { for (const f of m.fx) if (f.k === 'ride') { const v = f.by === this.id ? this.me : this.remotes.get(f.by)?.view; if (v) this.rides.set(f.by, { id: f.id, at: performance.now(), start: [v.x, v.y, v.z], off: f.o }); }
       for (const f of m.fx) if (f.k === 'warp' && f.id === this.id) this.onFirstSnap({ ...this.me, yaw: f.yaw });
       for (const f of m.fx) if (f.k === 'dance') { if (f.on) this.dancing.add(f.id); else this.dancing.delete(f.id); }
       for (const f of m.fx) if (f.k === 'folk') this.folk.set(f.id, { mood: f.mood, from: performance.now(), until: performance.now() + f.t * 1000, x: f.x, z: f.z });

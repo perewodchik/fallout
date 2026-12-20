@@ -48,7 +48,7 @@ export interface Player {
   /** Пауза ближнего боя; ствол убран вручную (X) — не доставать сам */
   /** связь потеряна, ждём возвращения */ offline?: boolean; /** играет за ПК хоста */ host?: boolean; /** предметы в кадре в миг последней фразы: имя, x, z */ see?: [string, number, number][]; /** точка под прицелом в миг последней фразы: «иди туда» */ aimAt?: [number, number]; chatAt?: number
   meleeCd: number; holstered: boolean; /** удар в полёте: когда долетит */ swing: { t: number; yaw: number; kind: MeleeKind | 'kick' } | null
-  /** едет между уровнями (rides.ts): сколько прошло, сменил ли уровень */ ride: { id: string; t: number; done: boolean } | null
+  /** едет между уровнями (rides.ts): сколько прошло, сменил ли уровень */ ride: { id: string; t: number; done: boolean; off?: number } | null
   /** Удержание E на предмете миссии */
   use: { id: string; t: number; hold: number; how: string; /** идёт к рабочему месту, с */ walk?: number; /** дошёл */ here?: boolean } | null
   /** Моды пистолета (верстак, M5) — сохраняются с жителем */

@@ -5,7 +5,7 @@
 import { S } from '../stages.ts';
 import type { DlgNode, Interactable } from '../mission.ts';
 import type { ItemDef } from '../items.ts';
-import { HALLS, inHalls } from './halls.ts';
+import { HALLS, inHalls, LIFT_CABS, CAB_CALL, cabAt } from './halls.ts';
 import { PLATEAU, TURN_IN_AT, inPlateau, pw } from './plateau.ts';
 import { EXPO_KPP } from './expo.ts';
 
@@ -21,7 +21,7 @@ export const M11_ITEMS: Record<string, ItemDef> = {
 
 const c = HALLS.cosmos, s = HALLS.sun, sp = HALLS.spire, ST = [S.hub];
 export const M11_AT = {
-  case: [c.cx, 5.75] as P, scarlett: [c.cx + 14.6, 8] as P, safe: [c.cx + 18.3, 7.2] as P, lift: [sp.cx + 11.4, -13.6] as P,
+  case: [c.cx, 5.75] as P, scarlett: [c.cx + 14.6, 8] as P, safe: [c.cx + 18.3, 7.2] as P, lift: cabAt(LIFT_CABS.spireE, CAB_CALL) as P,
   lever: [s.cx - 5.75, 0.5] as P, rack: [s.cx, -5.3] as P, chair: [s.cx - 4.4, 5.7] as P, dir: [s.cx + 5.4, -1] as P,
 };
 const I = (id: string, name: string, at: P, r: number, hold: number, o: Partial<Interactable> = {}): Interactable => ({ id, name, x: at[0], z: at[1], r, hold, stages: ST, place: true, ...o });

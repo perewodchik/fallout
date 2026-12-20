@@ -71,12 +71,17 @@ const bar: HallFurn[] = [
   ...BAR_TABLES.flatMap(([x, z]) => [F('bar', 'table', x, z, 1.3, 1.3, 0.78), ...[-1, 1].map(k => F('bar', 'seat', x + k * SEAT, z, 0.44, 0.44, 0.44, k < 0 ? E : W))]),
   F('bar', 'barrel', -6.3, -2.6, 0.9, 0.9, 1.1), F('bar', 'barrel', 6.4, -2.5, 0.9, 0.9, 1.1), F('bar', 'stove', 6.3, 1.9, 1, 1, 1.2), F('bar', 'shine', -6.2, -0.6, 1, 1.2, 1.5, E),
 ];
+/** Стойки с канатом у лифтов вестибюля: по сторонам прохода к каждой кабине (местные x, z) */
+const SPIRE_ROPES: [number, number][] = [-11.4, 11.4].flatMap(x => [-1, 1].map((s): [number, number] => [x + s * 1.45, -11.9]));
 const spire: HallFurn[] = [
-  F('spire', 'reception', 0, -10.6, 7, 1.2, 1.15), F('spire', 'gate', -11.4, -15.2, 3.4, 1.4, 4), F('spire', 'gate', 11.4, -15.2, 3.4, 1.4, 4),
-  ...[-9.5, -3.4, 2.7, 8.8].flatMap(z => [F('spire', 'column', -7.4, z, 1.1, 1.1, 13), F('spire', 'column', 7.4, z, 1.1, 1.1, 13)]),
+  // стойка дежурного Дирекции: орех, мраморная столешница (вид — SpireHalls.tsx); по бокам от мозаики — кабины лифта (LIFT_CABS)
+  F('spire', 'sdesk', 0, -10.6, 7, 1.2, 1.15),
+  ...[-9.5, -3.4, 2.7, 8.8].flatMap(z => [F('spire', 'scol', -7.4, z, 1.1, 1.1, 13), F('spire', 'scol', 7.4, z, 1.1, 1.1, 13)]),
   F('spire', 'guard', -4.6, -12.6, 1, 1, 2.6), F('spire', 'guard', 4.6, -12.6, 1, 1, 2.6), F('spire', 'guard', -4, 13, 1, 1, 2.6, E), F('spire', 'guard', 4, 13, 1, 1, 2.6, W),
-  F('spire', 'bench', -12.8, -4, 1, 4, 0.5, E), F('spire', 'bench', -12.8, 4, 1, 4, 0.5, E), F('spire', 'bench', 12.8, -4, 1, 4, 0.5, W), F('spire', 'model', 10.8, 6, 3, 3, 1.1), F('spire', 'ribbon', -10.8, 10, 2.6, 1, 1.1),
+  F('spire', 'sbench', -12.8, -4, 1, 4, 0.5, E), F('spire', 'sbench', -12.8, 4, 1, 4, 0.5, E), F('spire', 'sbench', 12.8, -4, 1, 4, 0.5, W), F('spire', 'model', 10.8, 6, 3, 3, 1.1), F('spire', 'ribbon', -10.8, 10, 2.6, 1, 1.1),
   F('spire', 'tub', -12.8, 14.6, 1, 1, 1.2), F('spire', 'tub', 12.8, 14.6, 1, 1, 1.2),
+  // очередь к лифтам: латунные стойки с бархатным канатом по бокам прохода; урны с песком у банкеток
+  ...SPIRE_ROPES.map(([x, z]) => F('spire', 'srope', x, z, 0.14, 2.6, 0.95)), F('spire', 'surn', -12.9, -6.7, 0.44, 0.44, 0.75), F('spire', 'surn', 12.9, -6.7, 0.44, 0.44, 0.75),
 ];
 const aurora: HallFurn[] = [
   F('aurora', 'sekach', -13, 13, 2.2, 2.2, 0.85), F('aurora', 'dice', 13, 13, 3.2, 2, 0.95), F('aurora', 'loto', 0, 9.6, 3.4, 1.1, 1.2),
@@ -89,20 +94,28 @@ const sun: HallFurn[] = [
   F('sun', 'reactor', 0, -8.2, 6.4, 4, 6.4), F('sun', 'lever', -6.9, 0.5, 1, 1.8, 1.1, E), F('sun', 'dirpost', 6.6, -1, 1, 1.8, 1.1, W), F('sun', 'armchair', -4.4, 4.7, 0.9, 0.9, 1.1, 0, false), F('sun', 'teatable', -2.9, 4.9, 0.7, 0.7, 0.6, 0, false),
   ...[-8.6, -5.4, 4, 7.2].map(z => F('sun', 'evm', -9.3, z, 0.9, 2.8, 2.5, E)), ...[-8.6, -5.4, 3, 6.2].map(z => F('sun', 'evm', 9.3, z, 0.9, 2.8, 2.5, W)),
 ];
-/** «Орбита»: столы со скатертями вдоль панорамного окна на севере, бар, рояль на эстраде. Шампанское — пока внизу жгут покрышки */
+/** «Орбита»: столы со скатертями вдоль панорамного окна на севере, бар у восточной стены, эстрада с роялем в юго-западном углу,
+ *  перед ней танцевальный круг, у лифта — диваны и конторка метрдотеля. Шампанское — пока внизу жгут покрышки (вид — SpireHalls.tsx) */
+export const ORBITA_TABLES: [number, number][] = [...[-13, -6.5, 0, 6.5, 13].map((x): [number, number] => [x, -9.6]), ...[-9.75, -3.25, 3.25, 9.75].map((x): [number, number] => [x, -3.6]), [-4.6, 2.8], [5.4, 2.8]];
+/** Эстрада: угол у южной и западной стен, высота 0,4 — на неё заступают; рояль из салуна Ржавого Брода (на нём играют), банкетка к югу */
+export const ORBITA_STAGE = { x: -13.4, z: 10.875, w: 8.7, d: 5.75, h: 0.4 }, ORBITA_PIANO: [number, number] = [-14.2, 10.2];
 const orbita: HallFurn[] = [
-  ...[-13, -6.5, 0, 6.5, 13].map(x => F('orbita', 'dtable', x, -9.6, 1.4, 1.4, 0.76)),
-  ...[-9.75, -3.25, 3.25, 9.75].map(x => F('orbita', 'dtable', x, -3.6, 1.4, 1.4, 0.76)),
-  F('orbita', 'counter', 15.6, 6, 1, 8, 1.12, W), F('orbita', 'shelf', 17.5, 6, 0.6, 8, 2.6, W),
-  F('orbita', 'stage', -12, 9.8, 8, 4, 0.4), F('orbita', 'piano', -13.4, 9.6, 1.6, 1.8, 1.05),
-  F('orbita', 'sofa', -4, 12.8, 4, 1, 0.5, N), F('orbita', 'sofa', 4, 12.8, 4, 1, 0.5, N),
-  F('orbita', 'tub', -17.2, -13, 1, 1, 1.2), F('orbita', 'tub', 17.2, -13, 1, 1, 1.2), F('orbita', 'tub', -17.2, 3, 1, 1, 1.2),
+  ...ORBITA_TABLES.flatMap(([x, z]) => [F('orbita', 'otable', x, z, 1.4, 1.4, 0.76), F('orbita', 'ochair', x, z - 0.95, 0.5, 0.5, 0.95), F('orbita', 'ochair', x, z + 0.95, 0.5, 0.5, 0.95, N)]),
+  F('orbita', 'ochamp', 0.4, 2.8, 1.5, 1.5, 1.05),
+  F('orbita', 'obar', 15.6, 6, 1, 8, 1.12, W), F('orbita', 'oshelf', 17.5, 6, 0.6, 8, 2.6, W),
+  F('orbita', 'ostage', ORBITA_STAGE.x, ORBITA_STAGE.z, ORBITA_STAGE.w, ORBITA_STAGE.d, ORBITA_STAGE.h, 0, false), F('orbita', 'opiano', ORBITA_PIANO[0], ORBITA_PIANO[1], 2.5, 1.5, 1.45),
+  F('orbita', 'odrums', -11, 12.6, 1.6, 1.3, 1.4), F('orbita', 'ospeaker', -9.7, 13.1, 0.7, 0.55, 1.75), F('orbita', 'ospeaker', -17.2, 8.6, 0.55, 0.7, 1.75), F('orbita', 'omic', -11.6, 9.2, 0.3, 0.3, 1.9),
+  F('orbita', 'obooth', -4, 12.8, 4, 1, 0.5, N), F('orbita', 'obooth', 4, 12.8, 4, 1, 0.5, N), F('orbita', 'ococktail', -4, 11.6, 0.8, 0.8, 0.4), F('orbita', 'ococktail', 4, 11.6, 0.8, 0.8, 0.4),
+  F('orbita', 'opodium', 2.4, 10.6, 0.7, 0.5, 1.1),
+  // уголок с креслами между баром и лифтом: курят, ждут столик
+  ...[[9, 7], [10, 11.3]].flatMap(([x, z]) => [F('orbita', 'olounge', x - 1.4, z, 1, 1, 0.9, E), F('orbita', 'olounge', x + 1.4, z, 1, 1, 0.9, W), F('orbita', 'ococktail', x, z, 0.8, 0.8, 0.4)]),
+  F('orbita', 'tub', -17.2, -13, 1, 1, 1.2), F('orbita', 'tub', 17.2, -13, 1, 1, 1.2), F('orbita', 'tub', -17.2, 3, 1, 1, 1.2), F('orbita', 'tub', 17.2, 12.9, 1, 1, 1.2),
 ];
-/** Квартала 58: время остановилось. Кресло у окна (в нём тот, кто ждал), стол с письмами, кровать, шкаф */
+/** Квартира 58: время остановилось. Кресло у окна (в нём тот, кто ждал), стол с письмами, кровать, книжный шкаф, напольные часы на 9:47 */
 const apt58: HallFurn[] = [
-  F('apt58', 'body', -3.4, -6.3, 0.9, 0.9, 1.1, N), F('apt58', 'teatable', -2.2, -6.2, 0.7, 0.7, 0.6, 0, false),
-  F('apt58', 'writing', 5.6, -6.6, 2, 0.9, 0.76), F('apt58', 'bed', 5.4, 3.6, 2, 2.2, 0.55, W), F('apt58', 'wardrobe', 7.4, -1.2, 0.7, 1.8, 2.2, W),
-  F('apt58', 'sofa', -7.4, 1, 1, 3, 0.5, E), F('apt58', 'radio', -7.5, 5.6, 0.6, 1, 1.1, E), F('apt58', 'tub', -7.3, -7.3, 0.8, 0.8, 1.2),
+  F('apt58', 'body', -3.4, -6.3, 0.9, 0.9, 1.1, N), F('apt58', 'aside', -2.2, -6.2, 0.56, 0.46, 0.55),
+  F('apt58', 'writing', 5.6, -6.6, 2, 0.9, 0.76), F('apt58', 'abed', 6.7, 3.6, 2.0, 0.95, 0.7, W), F('apt58', 'aside', 7.3, 2.3, 0.56, 0.46, 0.55), F('apt58', 'ashelf', 7.4, -1.6, 0.58, 1.38, 2.06, W),
+  F('apt58', 'aclock', 3.2, -7.5, 0.62, 0.45, 2.2), F('apt58', 'sofa', -7.4, 1, 1, 3, 0.5, E), F('apt58', 'acoffee', -5.9, 1, 1, 1, 0.4), F('apt58', 'radio', -7.5, 5.6, 0.6, 1, 1.1, E), F('apt58', 'tub', -7.3, -7.3, 0.8, 0.8, 1.2),
 ];
 /** «Здоровье»: радоновые ванны за ширмами, стойка, грузовой лифт в северной стене — он едет вниз полный */
 const clinic: HallFurn[] = [
@@ -135,9 +148,29 @@ export const HALL_FURN: Record<HallId, HallFurn[]> = { cosmos, slots, bar, spire
 const T = 0.5, B = (x: number, z: number, w: number, d: number, h: number, kind: BoxKind = 'wall'): Box => ({ x, z, w, d, h, kind });
 const shell = (h: Hall): Box[] => { const w = h.x1 - h.x0, d = h.z1 - h.z0, cz = (h.z0 + h.z1) / 2; return [B(h.cx, h.z0, w + T, T, h.h), B(h.cx, h.z1, w + T, T, h.h), B(h.x0, cz, T, d, h.h), B(h.x1, cz, T, d, h.h)]; };
 const turned = (f: HallFurn): Box => B(f.x, f.z, f.w, f.d, f.h, f.t === 'column' || f.t === 'rocket' ? 'pillar' : f.t === 'cash' || f.t === 'desk' || f.t === 'counter' ? 'desk' : 'prop');
+
+// ——— лифт Шпиля: две кабины в вестибюле, по одной в «Орбите» и в машинном зале (docs/locations/progress-audit/shpil.md) ———
+/** Кабина: x — середина дверей, z — плоскость дверей, dir — куда смотрят двери (+1 — на юг), floor — этаж на табло.
+ *  Все кабины одинаковые изнутри: пока двери закрыты, игрок переезжает из одной в другую незаметно — без затемнения */
+export interface LiftCab { id: string; hall: HallId; x: number; z: number; dir: 1 | -1; floor: number }
+/** Размеры кабины внутри (w × d × h), ширина проёма, толщина стенок и высота портала */
+export const CAB = { w: 2.0, d: 2.2, h: 2.6, door: 1.2, t: 0.15, top: 3.3 };
+const cab = (id: string, hall: HallId, x: number, dir: 1 | -1, floor: number): LiftCab => ({ id, hall, x: HALLS[hall].cx + x, z: dir > 0 ? HALLS[hall].z0 + T / 2 + CAB.d : HALLS[hall].z1 - T / 2 - CAB.d, dir, floor });
+export const LIFT_CABS: Record<'spireW' | 'spireE' | 'orbita' | 'sun', LiftCab> = { spireW: cab('spireW', 'spire', -11.4, 1, 1), spireE: cab('spireE', 'spire', 11.4, 1, 1), orbita: cab('orbita', 'orbita', 0, -1, 40), sun: cab('sun', 'sun', 0, -1, 45) };
+/** Точка на оси кабины: k метров перед дверями (минус — внутри) */
+export const cabAt = (c: LiftCab, k: number): [number, number] => [c.x, c.z + c.dir * k];
+/** Где жать кнопку вызова и где стоять, выйдя из кабины */
+export const CAB_CALL = 0.9, CAB_OUT = 1.2;
+/** Стенки кабины: бока до стены зала и щёки портала по сторонам от проёма */
+const cabBoxes = (c: LiftCab): Box[] => { const side = CAB.w / 2 + CAB.t / 2, cz = c.z - c.dir * (CAB.d - CAB.t) / 2, jw = (CAB.w + 2 * CAB.t - CAB.door) / 2;
+  return [B(c.x - side, cz, CAB.t, CAB.d + CAB.t, CAB.top, 'frame'), B(c.x + side, cz, CAB.t, CAB.d + CAB.t, CAB.top, 'frame'), ...[-1, 1].map(s => B(c.x + s * (CAB.door / 2 + jw / 2), c.z + c.dir * CAB.t / 2, jw, CAB.t, CAB.top, 'frame')),
+    // двери кабины: в пустую кабину пешком не войти — только вызвав лифт (E)
+    B(c.x, c.z - c.dir * 0.04, CAB.door, 0.08, CAB.h, 'frame')]; };
+/** Эстрада «Орбиты» — плита: на неё заступают с пола, как на ступень */
+const OS = ORBITA_STAGE, SPIRE_BOXES: Box[] = [{ ...B(HALLS.orbita.cx + OS.x, OS.z, OS.w, OS.d, OS.h, 'prop'), slab: true }];
 const A = HALLS.aurora;
 export const HALL_BOXES: Box[] = [
-  ...HALL_LIST.flatMap(shell), ...HALL_LIST.flatMap(h => HALL_FURN[h.id].filter(f => f.solid).map(turned)),
+  ...HALL_LIST.flatMap(shell), ...HALL_LIST.flatMap(h => HALL_FURN[h.id].filter(f => f.solid).map(turned)), ...Object.values(LIFT_CABS).flatMap(cabBoxes), ...SPIRE_BOXES,
   // «Аврора»: стена между фойе и залом, два прохода
   B(A.cx, 7, 17, T, A.h), B(A.x0 + 3.5, 7, 7, T, A.h), B(A.x1 - 3.5, 7, 7, T, A.h),
 ];
@@ -183,11 +216,12 @@ const table = (casino: string, game: string, n: number, name: string, at: [numbe
 /** Каждый автомат — свой стол: подошёл к нему, E — плашка ставки, рычаг крутит его барабаны (баг #141). at — где стоит игрок, лицом к автомату */
 export const SLOT_MACHINES = (['cosmos', 'slots'] as const).flatMap(hall => HALL_FURN[hall].filter(f => f.t === 'slot').map((f, k) => ({
   id: `zavtra_t_${hall === 'cosmos' ? 'cosmos' : 'automatics'}_slots_${k + 1}`, hall, f, at: [f.x + Math.sin(f.yaw) * 0.85, f.z + Math.cos(f.yaw) * 0.85] as [number, number] })));
+const LC = LIFT_CABS;
 export const HALL_INTERACT: Interactable[] = [
   ...GATES.map(([h, id, name, [x, z], s]) => I(id, name, pw(x, z + s * 0), h === 'bar' ? 2.2 : 2.6, inside(h))),
   ...GATES.map(([h, , , [x, z], s]) => I(`zh_out_${h}`, h === 'bar' || h === 'shack' ? 'Выйти на улицу Сто первого' : 'Выйти на улицу', leave(h), 1.7, pw(x, z - s * 1.2))),
   // Шпиль наверх: левая кабина — «Орбита» (40-й), лестница из машинного зала — квартира 58 (код на двери)
-  I('zh_up_orbita', 'Лифт: 40-й этаж, ресторан «Орбита»', L('spire', -11.4, -13.6), 1.9, L('orbita', 0, 10.4)), I('zh_out_orbita', 'Лифт: вниз, в вестибюль', L('orbita', 0, 13), 1.7, L('spire', -11.4, -12.4)),
+  I('zh_up_orbita', 'Лифт: 40-й этаж, ресторан «Орбита»', cabAt(LC.spireW, CAB_CALL), 1.5, cabAt(LC.orbita, CAB_OUT)), I('zh_out_orbita', 'Лифт: вниз, в вестибюль', cabAt(LC.orbita, CAB_CALL), 1.5, cabAt(LC.spireW, CAB_OUT)),
   { ...I('zh_up_58', 'Служебная лестница: 58-й этаж', L('sun', 7.6, 9.6), 1.6, L('apt58', 0, 5.2)), needs: 'm11_947' }, I('zh_out_58', 'Лестница: вниз, в машинный зал', L('apt58', 0, 7.2), 1.5, L('sun', 7.6, 8.4)),
   // клиника: грузовой лифт в цех и обратно
   { ...I('zh_flift_down', 'Грузовой лифт: вниз', L('clinic', 6, -9.8), 1.8, L('tseh', -9, -8.6)), needs: 'z10_job' }, I('zh_flift_up', 'Грузовой лифт: наверх, в клинику', L('tseh', -9, -9.8), 1.8, L('clinic', 6, -8.6)),
@@ -204,18 +238,24 @@ export const HALL_INTERACT: Interactable[] = [
   I('zh_drink_bar', 'Налить сто грамм за 10 крышек', L('bar', -1.4, -0.4), 1.6),
   { ...I('zh_director', 'Мозаика: поговорить с Директором', L('spire', 0, -9), 2), npc: 'zh_director' },
   table('aurora', 'sekach', 1, 'Стол «Секач»: сыграть', L('aurora', -13, 15)), table('aurora', 'dice', 1, 'Кости «Зарики»: бросить', L('aurora', 13, 14.8)), table('aurora', 'sportloto', 1, '«Спортлото-2077»: купить билет', L('aurora', 0, 10.9)),
-  I('zh_up_sun', 'Лифт: машинный зал, 45-й этаж', L('spire', 11.4, -13.6), 1.9, L('sun', 0, 7.4)), I('zh_out_sun', 'Лифт: вниз, в вестибюль', L('sun', 0, 10), 1.7, L('spire', 11.4, -12.4)),
+  I('zh_up_sun', 'Лифт: машинный зал, 45-й этаж', cabAt(LC.spireE, CAB_CALL), 1.5, cabAt(LC.sun, CAB_OUT)), I('zh_out_sun', 'Лифт: вниз, в вестибюль', cabAt(LC.sun, CAB_CALL), 1.5, cabAt(LC.spireE, CAB_OUT)),
   I('zh_drink_aurora', 'Буфет: сироп за 5 жетонов', L('aurora', -17.2, 13), 1.7), I('zh_ramp', 'Рампа: выступить перед залом', L('aurora', 0, -12.6), 1.8),
 ];
 
 // ——— сцены переходов: шаг в дверь и из двери ———
 type V = [number, number, number];
+/** Лифт Шпиля: вошёл, повернулся к дверям, двери закрылись, кабина едет (табло, тряска, гул), на месте двери открылись — вышел.
+ *  Всё вместе не дольше четырёх секунд: дольше держать игрока на месте скучно */
+const cabRide = (a: LiftCab, b: LiftCab, label: string): Ride => { const v = (c: LiftCab, k: number): V => { const [x, z] = cabAt(c, k); return [x, 0, z]; };
+  return { in: 2.75, out: 1.2, stay: 1.7, wait: 0.4, from: [v(a, 0.3), v(a, -CAB.d / 2)], to: [v(b, -CAB.d / 2), v(b, 0.3), v(b, CAB_OUT)], pose: 'walk', face: a.dir > 0 ? 0 : Math.PI, face2: b.dir > 0 ? 0 : Math.PI, cab: { floors: [a.floor, b.floor] }, label }; };
+/** Какая кабина откуда и куда везёт: двери и табло обеих — по сцене (SpireLift.tsx) */
+export const CAB_RIDES: Record<string, [from: keyof typeof LIFT_CABS, to: keyof typeof LIFT_CABS]> = { zh_up_orbita: ['spireW', 'orbita'], zh_out_orbita: ['orbita', 'spireW'], zh_up_sun: ['spireE', 'sun'], zh_out_sun: ['sun', 'spireE'] };
 const lift = (a: [number, number], az: number, b: [number, number], bz: number, label: string): Ride => ({ in: 1.6, out: 1.4, from: [[a[0], 0, a[1]], [a[0], 0, a[1] + az]], to: [[b[0], 0, b[1] + bz], [b[0], 0, b[1]]], pose: 'walk', label });
 export const HALL_RIDES: Record<string, Ride> = {
-  zh_up_orbita: lift(L('spire', -11.4, -13.4), -1, L('orbita', 0, 10.4), 2.4, 'Лифт Шпиля · 40-й этаж'), zh_out_orbita: lift(L('orbita', 0, 12.6), 1, L('spire', -11.4, -12.4), -1.4, 'Лифт Шпиля · вестибюль'),
+  zh_up_orbita: cabRide(LC.spireW, LC.orbita, 'Лифт Шпиля · 40-й этаж'), zh_out_orbita: cabRide(LC.orbita, LC.spireW, 'Лифт Шпиля · вестибюль'),
   zh_up_58: lift(L('sun', 7.6, 9.4), 1, L('apt58', 0, 5.2), 1.6, 'Служебная лестница · 58-й этаж'), zh_out_58: lift(L('apt58', 0, 6.8), 1, L('sun', 7.6, 8.4), -1.2, 'Лестница · машинный зал'),
   zh_flift_down: lift(L('clinic', 6, -9.6), -1, L('tseh', -9, -8.6), 1.6, 'Грузовой лифт · вниз'), zh_flift_up: lift(L('tseh', -9, -9.6), -1, L('clinic', 6, -8.6), 1.6, 'Грузовой лифт · клиника'),
-  zh_up_sun: lift(L('spire', 11.4, -13.4), -1, L('sun', 0, 7.4), 2.4, 'Лифт Шпиля · 45-й этаж'), zh_out_sun: lift(L('sun', 0, 9.6), 1, L('spire', 11.4, -12.4), -1.4, 'Лифт Шпиля · вестибюль'), ...Object.fromEntries(GATES.flatMap(([h, id, , [x, z], s]): [string, Ride][] => {
+  zh_up_sun: cabRide(LC.spireE, LC.sun, 'Лифт Шпиля · 45-й этаж'), zh_out_sun: cabRide(LC.sun, LC.spireE, 'Лифт Шпиля · вестибюль'), ...Object.fromEntries(GATES.flatMap(([h, id, , [x, z], s]): [string, Ride][] => {
   const [gx, gz] = pw(x, z), a = inside(h), b = HALLS[h].z1, out: [number, number] = [gx, gz - s * 1.2], v = (px: number, pz: number): V => [px, 0, pz];
   return [
     [id, { in: 1.5, out: 1.3, from: [v(gx, gz + s * 1.4), v(gx, gz + s * 2.6)], to: [v(a[0], b - 0.9), v(a[0], b - 2), v(...a)], pose: 'walk', label: HALLS[h].name }],
@@ -383,3 +423,14 @@ export const HALL_SOUNDS = {
   erast: ['Почтеннейшая публика! Сегодня в программе любовь, разлука и ни одного настоящего выстрела!', 'Занавес! Свет на девушек! Вентилятор на занавес!', 'Следующий номер посвящается Галочке из третьего ряда!', 'Не бросайте на сцену бутылки, бросайте жетоны!', 'Антракта не будет: после антракта не все возвращаются!'],
   act: ['исполняет романс. Фальшиво, но с чувством.', 'читает со сцены «Правила посещения Выставки». Зал рыдает.', 'показывает фокус: крышка исчезла. Обратно не появилась.', 'танцует чечётку в армейских ботинках. Люстра звенит.'],
 };
+
+/** Где сесть в залах Шпиля (packages/shared/src/chairs.ts): банкетка рояля «Орбиты» на эстраде — на нём играют; свободные стулья у столов
+ *  (где не сидит гость), кресла уголков и диваны-кабинки у лифта */
+type SpireChair = { x: number; z: number; yaw: number; h: number; y?: number; piano?: boolean; name: string };
+const taken = (x: number, z: number) => HALL_GUESTS.orbita.some(g => Math.hypot(g.x - x, g.z - z) < 0.3);
+export const SPIRE_CHAIRS: SpireChair[] = [
+  { x: HALLS.orbita.cx + ORBITA_PIANO[0], z: ORBITA_PIANO[1] + 1.2, yaw: Math.PI, h: 0.51, y: ORBITA_STAGE.h, piano: true, name: 'рояль' },
+  ...HALL_FURN.orbita.filter(f => f.t === 'ochair' && !taken(f.x, f.z)).map(f => ({ x: f.x, z: f.z, yaw: f.yaw, h: 0.47, name: 'стул' })),
+  ...HALL_FURN.orbita.filter(f => f.t === 'olounge').map(f => ({ x: f.x, z: f.z, yaw: f.yaw, h: 0.42, name: 'кресло' })),
+  ...HALL_FURN.orbita.filter(f => f.t === 'obooth').flatMap(f => [-1, 1].map(k => ({ x: f.x + k, z: f.z - 0.08, yaw: f.yaw, h: 0.46, name: 'диван' }))),
+];
