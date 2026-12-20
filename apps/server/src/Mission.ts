@@ -3,7 +3,7 @@
 // Данные — packages/shared/src/mission.ts; документ — docs/missions/m01-escape-vault-67.md
 import { INTERACT, STAGES, S, DIALOGS, HVAT_TALK_RADIUS, DOOR_TIME, DOOR_DECAY, DOOR_WAVES, WAVE_SIZE, MISSION_XP, CHECKPOINT, LOUDSPEAKER, ROOM_LOCKERS, ROOM_PIPS, ROOM_KIT, NPCS,
   ENEMIES, EXIT_Z, SOLO_DOOR_K, HACK_TRIES, HACK_LOCKOUT, makePuzzle, hackDuds, likeness, pickZone, setPrologueDoors, spotOf, RANGE_SPAWN, levelAt, regionAt, PS, ES, STAT_KEYS, skillValue, setDoorOpen,
-  hallAt, M11_AT, START_INV, START_BG_ITEM, addItems, TURRETS, VACUUM_LINES, REACTOR_TIME, REACTOR_RETRY, CH1_LAST, DIALOGS2, DLG_STARTS, setGateOpen, fordGateOpen, setRustDoors,
+  hallAt, M11_AT, START_INV, START_BG_ITEM, addItems, TURRETS, VACUUM_LINES, REACTOR_TIME, REACTOR_RETRY, CH1_LAST, DIALOGS2, DLG_STARTS, setGateOpen, fordGateOpen, hasExpoPass, setRustDoors,
   RIDES, CAB_PAIR, STAND, floorAt, PLACE_DIALOGS, DWELLERS, dwellerPosAt, type MsgHack, type Interactable, type MsgQuest, type MsgDlg, type DlgCheck, type StatKey, type Inv, type JobState, type PowerSuit, type BaseSave, type LegendsSave, optionOpen } from '@db/shared';
 import type { WorldRoom, Player, Enemy } from './WorldRoom.ts';
 import { Lisa } from './Lisa.ts';
@@ -195,6 +195,7 @@ export class Mission {
     if (it.id === 'event' && !this.events.ev) return 'сейчас не нужно';
     if (it.id.startsWith('leak') && this.flags.mayorDone) return 'Течь заварена';
     if (it.id.startsWith('pile') && this.room.base.pileBusy(it.id)) return 'Здесь уже всё разобрано — загляните позже';
+    if (it.id === 'expo_rail_up' && !hasExpoPass(p.inv)) return 'Турникет эстакады не пускает: нужен пропуск Выставки. Суточный продаёт сержант у будки КПП';
     return '';
   }
   /** Чем пользуется игрок: своим навыком (у терминалов и сейфов — руками, не «лучший рядом»); если не хватает — грубым способом */

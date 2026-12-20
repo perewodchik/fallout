@@ -49,6 +49,7 @@ export * from './legends/efir.ts';
 export * from './legends/m11.ts';
 export * from './legends/expo.ts';
 export { SERP_TOP, SERP_LEGS, SERP_W, SERP_GATE_Z, SERP_RAMP, SERP_OPEN, SERP_FADE, serpFoot, rampTop, serpPath, serpDriveAt, serpDriveTime, serpGateOpen, type SerpDir, type SerpPose } from './legends/serpentine.ts';
+export * from './legends/expoEntry.ts';
 export * from './legends/progress.ts';
 export * from './legends/bottletree.ts';
 export * from './legends/townlife.ts';

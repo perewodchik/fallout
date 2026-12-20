@@ -33,3 +33,18 @@ test('Серпантин: машина едет по плечам на глаз�
   run(r, serpDriveTime('down'));
   assert.ok(!c.held && Math.hypot(c.s.x - EXPO_KPP.back.x, c.s.z - EXPO_KPP.back.z) < 1 && c.s.y < 1, `внизу у КПП: ${c.s.x},${c.s.z},${c.s.y}`);
 });
+
+test('станция «Выставка»: по лестнице — на платформу; по балке наверх — только с пропуском; вниз — от станции Сто первого', async () => {
+  const { stairsAt, RAIL_TURN, EXPO_STATION, STATION_STAIR, PLATEAU, PLATEAU_X0, rideTime } = await import('@db/shared');
+  const s = STATION_STAIR, mid = (s.z0 + s.z1) / 2;
+  assert.ok(stairsAt(s.x1 - 0.3, mid, 0) < 0.6, 'низ лестницы — у земли');
+  assert.ok(Math.abs(stairsAt((s.x0 + s.x1) / 2, mid, 9) - EXPO_STATION.y / 2) < 0.6, `середина лестницы: ${stairsAt((s.x0 + s.x1) / 2, mid, 9)}`);
+  assert.ok(Math.abs(stairsAt(s.x0 + 0.1, mid, 9) - EXPO_STATION.y) < 0.2, 'верх лестницы — вровень с платформой');
+  const { r, join, sent } = room(); join('A'); const a = r.players.get('A'), m = r.mission;
+  a.s = { ...a.s, x: RAIL_TURN[0], z: RAIL_TURN[1] + 0.4, y: EXPO_STATION.y }; m.startUse(a, 'expo_rail_up'); run(r, 0.2);
+  assert.ok(fx(sent).some((f: any) => f.k === 'deny' && /нужен пропуск/.test(f.text)) && !a.ride, 'без пропуска турникет не пускает');
+  a.inv.expo_car_pass = 1; m.startUse(a, 'expo_rail_up'); run(r, rideTime('expo_rail_up') + 0.3);
+  assert.ok(inPlateau(a.s.x) && Math.hypot(a.s.x - PLATEAU_X0 - PLATEAU.arriveRail[0], a.s.z - PLATEAU.arriveRail[1]) < 1.5, `наверху у станции Сто первого: ${a.s.x - PLATEAU_X0},${a.s.z}`);
+  a.s = { ...a.s, x: a.s.x + 2, z: a.s.z + 0.6 }; m.startUse(a, 'expo_rail_down'); run(r, rideTime('expo_rail_down') + 0.3);
+  assert.ok(!inPlateau(a.s.x) && Math.hypot(a.s.x - PLATEAU.surfRail[0], a.s.z - PLATEAU.surfRail[1]) < 1.5, `внизу у станции: ${a.s.x},${a.s.z}`);
+});
