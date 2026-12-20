@@ -566,8 +566,10 @@ function ZhgutAtWheel({ l09 }: { l09?: MsgMednogorsk['l09'] }) {
   const nearRef = useRef(false);
   const yawRef = useRef(Math.PI * 0.25);
 
+  // Жгут на «Колесе» с тех пор, как «Сыча» пустили в ворота (до того он у заставы на шоссе — homes.ts, gone: l09_inside); выведенный уходит с отрядом
+  const here = !!l09?.gateOpened && !l09.zhgutEscorted;
   useFrame((_, dt) => {
-    if (!ch || !gRef.current || l09?.completed) return;
+    if (!ch || !gRef.current || !here) return;
     if (levelAt(net.me.x) !== 4) return;
     const x = L09_ZHGUT_POS.x, z = L09_ZHGUT_POS.z;
     gRef.current.position.set(x, terrainAt(x, z), z);
@@ -587,7 +589,7 @@ function ZhgutAtWheel({ l09 }: { l09?: MsgMednogorsk['l09'] }) {
     ch.root.rotation.y = yawRef.current;
   });
 
-  if (l09?.completed) return null;
+  if (!here) return null;
   return (
     <group ref={gRef} position={[L09_ZHGUT_POS.x, terrainAt(L09_ZHGUT_POS.x, L09_ZHGUT_POS.z), L09_ZHGUT_POS.z]}>
       {ch && <primitive object={ch.root} />}

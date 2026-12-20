@@ -53,6 +53,8 @@ export function lodChain(g: THREE.BufferGeometry, size: number) {
   return [g, tris(mid) < tris(g) * 0.8 ? mid : g, tris(low) < tris(g) * 0.8 ? low : g];
 }
 
+/** Докуда от игрока достаёт тень солнца: её камера — квадрат ±46 м (Game.tsx SunFollow), до угла ~65 м */
+export const SUN_SHADOW_REACH = 66;
 /** Одинаковые модели россыпью: каждый экземпляр рисуется с той детализацией, что нужна на его расстоянии.
  *  levels[k] — геометрии одного уровня (по одной на часть модели), far[k] — до скольких метров уровень k. Дальше последнего — не рисуется.
  *  update() раскладывает экземпляры по уровням; звать раз в четверть секунды. */
@@ -61,7 +63,9 @@ export class LodInstances {
   private meshes: THREE.InstancedMesh[][];
   constructor(levels: THREE.BufferGeometry[][], mats: THREE.Material[], private m: THREE.Matrix4[], private far: number[], private colors?: THREE.Color[], shadow = true) {
     this.at = m.map(x => new THREE.Vector3().setFromMatrixPosition(x));
-    this.meshes = levels.map(parts => parts.map((g, i) => { const im = new THREE.InstancedMesh(g, mats[i], m.length); im.count = 0; im.visible = false; im.castShadow = shadow; im.receiveShadow = true; this.group.add(im); return im; }));
+    // тень — только у уровней, что начинаются ближе края тени солнца: экземпляры одной сетки тень рисует все разом, и дальнее кольцо
+    // (за 60–500 м) раньше целиком шло в проход тени, хотя его тень за краем карты теней и не видна
+    this.meshes = levels.map((parts, k) => parts.map((g, i) => { const im = new THREE.InstancedMesh(g, mats[i], m.length); im.count = 0; im.visible = false; im.castShadow = shadow && (k === 0 || far[k - 1] < SUN_SHADOW_REACH); im.receiveShadow = true; this.group.add(im); return im; }));
   }
   update(x: number, z: number) {
     const lvl = this.at.map(p => { const d = Math.hypot(p.x - x, p.z - z); const k = this.far.findIndex(f => d < f); return k; });

@@ -531,7 +531,19 @@ export class UnionController {
     return true;
   }
 
+  /** Флаги легенд по шагу ограбления: по ним в мире появляются и пропадают точки (окошко кассы, замок хранилища — union.ts, UNION_INTERACT).
+   *  Только вперёд: отыгранный шаг не возвращается */
+  private heistFlags() {
+    const i = ['idle', 'scouted', 'distracted', 'lift_jammed', 'vault_open', 'escaped'].indexOf(this.heistStep), want: Record<string, boolean> = {};
+    if (i >= 1 && !this.leg.get('r02_heist_scouted')) want.r02_heist_scouted = true;
+    if (i >= 2 && !this.leg.get('r02_heist_ready')) want.r02_heist_ready = true;
+    if (i >= 4 && !this.leg.get('r02_heist_open')) want.r02_heist_open = true;
+    if (Object.keys(want).length) this.leg.setMany(want);
+  }
   r02HeistAction(p: Player, action: 'claim_role' | 'scout' | 'distract' | 'jam_lift' | 'crack_vault' | 'loot_escape', payload?: any): boolean {
+    const ok = this.r02HeistStep(p, action, payload); if (ok) this.heistFlags(); return ok;
+  }
+  private r02HeistStep(p: Player, action: 'claim_role' | 'scout' | 'distract' | 'jam_lift' | 'crack_vault' | 'loot_escape', payload?: any): boolean {
     if (action === 'claim_role') {
       const role = String(payload?.role ?? '');
       if (!R02_HEIST_ROLES.some(r => r.id === role)) return false;
@@ -1628,6 +1640,7 @@ export class UnionController {
     this.bondRate = Number.isFinite(raw.bondRate) ? raw.bondRate : calcBondRate(this.allFlags(), this.rumorOffset, this.counterfeitDrops);
     this.goraBondRate = Number.isFinite(raw.goraBondRate) ? raw.goraBondRate : this.bondRate;
     this.heistStep = raw.heistStep ?? 'idle';
+    this.heistFlags();   // сохранения до флагов шага
     this.heistLooted = !!raw.heistLooted;
 
     if (raw.r01) Object.assign(this.r01, raw.r01, { playerCandidates: new Map(), claqueReadyBy: '' });

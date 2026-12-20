@@ -4,6 +4,7 @@ import { KEY_ACTIONS, KEY_GROUPS, RESERVED, keyLabel } from '@db/shared';
 import { look, binds, rebindKey, resetKeys, setCapturing, onBinds } from './input';
 import { volume, setVolume, sfx } from './sfx';
 import { TUBES, tube, setTube, prefs, setPref, FOV_MIN, FOV_MAX } from './settings';
+import { QUALITIES, QUALITY, savedQuality, setQuality } from './quality';
 
 function Two({ label, on, a, b, set }: { label: string; on: boolean; a: string; b: string; set: (v: boolean) => void }) {
   return <div className="field"><label>{label}</label><div className="seg"><button className={on ? '' : 'on'} onClick={() => set(false)}>{a}</button><button className={on ? 'on' : ''} onClick={() => set(true)}>{b}</button></div></div>;
@@ -11,7 +12,7 @@ function Two({ label, on, a, b, set }: { label: string; on: boolean; a: string; 
 
 export function SettingsPanel() {
   const [, force] = useState(0), upd = () => force(n => n + 1);
-  const low = localStorage.getItem('db.quality') === 'low';
+  const q = savedQuality();
   const pref = <K extends keyof typeof prefs>(k: K) => (v: (typeof prefs)[K]) => { setPref(k, v); sfx('tick'); upd(); };
   return <div className="setlist">
     <h3>Звук и мышь</h3>
@@ -24,7 +25,8 @@ export function SettingsPanel() {
     <div className="field"><label>Угол обзора <b>{prefs.fov}°</b></label><input type="range" min={FOV_MIN} max={FOV_MAX} step={1} value={prefs.fov} onChange={e => { setPref('fov', +e.target.value); upd(); }} /></div>
     <div className="field"><label>Цвет интерфейса</label><div className="seg">{TUBES.map(([t, n]) => <button key={t} className={tube() === t ? 'on' : ''} onClick={() => { setTube(t); upd(); }}>{n}</button>)}</div></div>
     <Two label="Полосы кинескопа" on={prefs.crt} a="Выключены" b="Включены" set={pref('crt')} />
-    <div className="field"><label>Графика (после обновления страницы)</label><div className="seg"><button className={low ? '' : 'on'} onClick={() => { localStorage.removeItem('db.quality'); upd(); }}>Обычная</button><button className={low ? 'on' : ''} onClick={() => { localStorage.setItem('db.quality', 'low'); upd(); }}>Для слабого ПК</button></div></div>
+    <div className="field"><label>Графика (после обновления страницы){q !== QUALITY && <b> · обновите страницу</b>}</label><div className="seg">{QUALITIES.map(([k, n]) => <button key={k} className={q === k ? 'on' : ''} onClick={() => { setQuality(k); sfx('tick'); upd(); }}>{n}</button>)}</div></div>
+    <p className="muted small">{q === 'high' ? 'Чёткие мягкие тени, затенение в углах и свечение ламп — для сильной видеокарты.' : q === 'low' ? 'Без теней и постобработки, пониженное разрешение.' : 'Тени и полное освещение; разрешение само подстраивается, чтобы держать кадры.'}</p>
   </div>;
 }
 

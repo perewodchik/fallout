@@ -219,7 +219,6 @@ export function Points() {
       <Static make={makeThings} /><TapeNotes /><Static make={postBooth} /><Leaks />
       <Sign text="ПОЧТА" sub="робот на обходе, письма у него" pos={[POSTMAN_BOOTH[0] - 0.86, floorAt(...POSTMAN_BOOTH) + 2.02, POSTMAN_BOOTH[1]]} rot={H} w={2.3} color="#ffd86a" />
       <Person look="sych" x={370.2} z={48.4} yaw={0.6} anim="death" />
-      <Person look="zhgut" x={336} z={-15.9} yaw={0.2} show={() => !l09()?.zhgutEscorted} />
       {[-13.6, -15.4].map((z, i) => <Person key={z} look="captive" x={312.8} z={z} yaw={H + i * 0.5} show={() => (l09()?.prisonersFreed ?? 0) < 3} />)}
           </group>
   );

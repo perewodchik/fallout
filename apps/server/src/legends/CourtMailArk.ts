@@ -155,6 +155,7 @@ export class CourtController {
       case 'court_open': {
         if (this.state.phase === 'idle') {
           this.state.phase = 'roles';
+          if (this.def.id === L03_CASE.id) this.leg.set('l03_started', true);   // запись «Суд в воронке» в журнале (quests.ts)
           this.addLog(`${this.def.judge}: «Вас тут никто не любит. Значит, вы честные. Выберите стороны — защита и обвинение.»`);
           this.room.mission?.say(this.def.judge, 'Объявляю первый за тридцать лет суд в Изделии! Подсудимый — Сторож Нестор. Выбирайте стороны.');
         }
@@ -351,7 +352,7 @@ export class CourtController {
   inspectFact(p: Player, factId: string): boolean {
     const fact = this.def.facts.find(f => f.id === factId);
     if (!fact) return false;
-    if (this.state.phase === 'idle') this.state.phase = 'investigate';
+    if (this.state.phase === 'idle') { this.state.phase = 'investigate'; if (this.def.id === L03_CASE.id) this.leg.set('l03_started', true); }
     if (this.state.trampled && !this.state.foundFacts.includes(factId)) {
       this.room.fx.push({ k: 'deny', id: 'court', text: 'Жители уже затоптали эту улику — пора идти в суд!' });
       return true;
@@ -1023,7 +1024,7 @@ export class ArkController {
         if (this.state.wellCaps >= L06_ARK.wellCapsNeeded && !this.state.discovered) {
           this.state.discovered = true;
           this.leg.set('ark_discovered', true);
-          this.room.mission?.say('Голос из колодца', 'Хватит кидать мусор!! Кто там наверху?! Вход в Ковчег за южным домом у (315, 130) — если вы не рейдеры, спускайтесь!');
+          this.room.mission?.say('Голос из колодца', 'Хватит кидать мусор! Кто там наверху? Вход в Ковчег — люк за южным домом, у подсолнухов. Не рейдеры — спускайтесь.');
         } else if (!this.state.discovered) {
           this.room.mission?.say('Колодец Сухого Ключа', `Крышка звякнула о металл в глубине (${this.state.wellCaps}/${L06_ARK.wellCapsNeeded}). Снизу тянет странным холодом…`);
         }

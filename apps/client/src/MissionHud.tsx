@@ -55,10 +55,14 @@ export function interactHidden(it: Interactable): boolean {
   // «Всё на зеро»: пока нужен машинный зал, правый лифт Шпиля везёт прямо туда; рычаг уже держат — держать нечего
   if (it.id === 'zh_up_sun' && (!f.m11_key || f.m11_regulator)) return true;
   if (it.id === 'm11_lever' && (f.m11_wedge || net.legends.flags.m11_open)) return true;
+  // R02, ограбление казначейства: у лифта и дрезины подпись по шагу (Towns.ts, union_lift / union_drezina)
+  { const h = net.union?.heistStep;
+    if (it.id === 'union_lift') it.name = h === 'scouted' || h === 'distracted' ? 'Зерновой лифт: заклинить транспортёр (Ремонт 40)' : 'Зерновой лифт: отправить мешок наверх (работа за облигации)';
+    if (it.id === 'union_drezina') it.name = h === 'vault_open' ? 'Бронедрезина: погрузить добычу и уходить' : 'Бронедрезина Союза: осмотреть'; }
   if (it.id === 'volna_gate') it.name = net.legends.flags.volna_gate ? 'Открыть ворота танцплощадки' : 'Закрыть ворота танцплощадки';
   if (it.id === 'l09_stash' && net.mednogorsk?.l09?.stashLooted) return true;
   if (it.id === 'l09_cages' && (net.mednogorsk?.l09?.prisonersFreed ?? 0) >= 3) return true;
-  if (it.id === 'l09_zhgut' && net.mednogorsk?.l09?.zhgutEscorted) return true;
+  if (it.id === 'l09_zhgut' && (net.mednogorsk?.l09?.zhgutEscorted || !net.mednogorsk?.l09?.gateOpened)) return true;
   if (it.id === 'vacuum') {
     const v = [...net.enemies.values()].find(e => e.type === 'vacuum' && e.view.state !== ES.Dead);
     if (!v || v.view.aim || f.vacuumOff) return true;
