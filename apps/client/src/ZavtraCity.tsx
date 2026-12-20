@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ZAVTRA, ZAVTRA_GATE as G } from '../../../packages/shared/src/legends/zavtra.ts';
 import { EXPO_KPP as KPP } from '../../../packages/shared/src/legends/expo.ts';
+import { SERP_TOP, CLIFF_FACE, SERP_LEGS, SERP_W, SERP_OUT, SERP_GATE_Z, sst, taper, foot, cliffBase, xAt, edgeX } from '../../../packages/shared/src/legends/serpentine.ts';
 import { net } from './net';
 import { pbr } from './pbr';
 import { Sign } from './Surface';
@@ -79,25 +80,12 @@ function makeCounterTexture(visitors: number): THREE.CanvasTexture {
 // ——— ОБРЫВ ВОСТОЧНОГО ПЛАТО ———
 // Подножие идёт чуть восточнее границы долины, лицо в 16 м по горизонтали поднимается на TOP с тремя уступами-слоями;
 // к краям (z 150 и 565) обрыв сходит на нет и отступает — плато кончается отрогом, а не стеной из ниоткуда.
-const TOP = 38, FOOT = 1481, FACE = 16, SH = 60;
-const sst = (x: number, a: number, b: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const taper = (z: number) => sst(z, 150, 235) * (1 - sst(z, 485, 565));
-const foot = (z: number) => FOOT + 3 + 2.5 * Math.sin(z / 23) + 1.5 * Math.sin(z / 9.7 + 1) + (1 - taper(z)) * 80;
-const prof = (s: number) => s - Math.sin(6 * Math.PI * s) / (6 * Math.PI) * 0.6;
-/** Высота скалы без шума: по ней ставим дороги, опоры и дома */
-const cliffBase = (x: number, z: number) => { const d = x - foot(z); if (d <= 0) return -1.5; return -1.5 + (TOP * taper(z) + 1.5) * prof(Math.min(1, d / FACE)); };
+const TOP = SERP_TOP, FACE = CLIFF_FACE, SH = 60;   // форма обрыва и Серпантина — legends/serpentine.ts (по ней едет и машина)
 const cliffH = (x: number, z: number) => {
   const d = x - foot(z); if (d <= 0) return -1.5;
   const n = Math.sin(x * 0.71 + z * 0.31) * Math.sin(z * 0.53 - x * 0.23) * 0.9 + Math.sin(z * 1.7 + x * 0.9) * 0.35;
   return cliffBase(x, z) + n * Math.min(1, d / 2) * (d < FACE ? 0.6 : 0.4 * (1 - sst(d, FACE, FACE + 10)));
 };
-/** Где на высоте y стоит лицо обрыва */
-function xAt(y: number, z: number) {
-  const top = TOP * taper(z), f = (y + 1.5) / (top + 1.5); if (f >= 1) return foot(z) + FACE;
-  let a = 0, b = 1; for (let i = 0; i < 30; i++) { const m = (a + b) / 2; if (prof(m) < f) a = m; else b = m; }
-  return foot(z) + a * FACE;
-}
-const edgeX = (z: number) => foot(z) + FACE;
 
 EXTRA_GROUND.push((x, z) => x >= 1477 && x <= 1790 && z >= 130 && z <= 580 ? cliffH(x, z) : -Infinity);
 
@@ -253,8 +241,7 @@ function makeRamp(k: Kit, xEnd: number) {
 }
 
 /** Серпантин по стене: четыре плеча, три разворота-бастиона. Каждое следующее плечо у разворота уходит наружу и потом прижимается к скале */
-const LEGS: [number, number, number, number][] = [[352, 6, 418, 14], [418, 14, 356, 22], [356, 22, 418, 30], [418, 30, 372, TOP]];
-const DW = 5, OUT = 5.4;
+const LEGS = SERP_LEGS, DW = SERP_W, OUT = SERP_OUT;
 function makeSerpentine(k: Kit) {
   const deck = (x: number, ya: number, yb: number, za: number, zb: number, lamp: boolean) => {
     const ym = (ya + yb) / 2, zm = (za + zb) / 2;
@@ -304,7 +291,7 @@ function makeRail(k: Kit) {
 /** Наверху: городская стена по всему видимому краю плато — от южного отрога до северного. Бетонный парапет с колючкой,
  *  башни с фонарями через 36 м, щиты над стеной лицом к долине; верхние ворота Серпантина с большим щитом «ПРОГРЕСС».
  *  Стена идёт ступенями за кромкой: на сходящих на нет отрогах она спускается вместе со скалой и уходит на восток. */
-const GATE_Z = 368;
+const GATE_Z = SERP_GATE_Z;
 /** Высота верха плато за кромкой */
 const topY = (z: number) => TOP * taper(z);
 const RIM_Z0 = 156, RIM_Z1 = 558;

@@ -7,6 +7,7 @@ import type { Box } from '../world.ts';
 import type { DlgNode, NpcLook } from '../mission.ts';
 import type { ItemDef } from '../items.ts';
 import { PLATEAU_X0, PLATEAU } from './plateau.ts';
+import { serpDriveTime, SERP_FADE } from './serpentine.ts';
 /** Верхний пост стоит у западного края плато, на главной улице Сто первого: всё — от края и от улицы */
 const TX = PLATEAU_X0 + PLATEAU.edge.x0, TZ = PLATEAU.road.z;
 
@@ -39,8 +40,8 @@ export const EXPO_TOP = {
   truck: [TX + 22.5, TZ - 10.4] as P,
   booth: [TX + 14, TZ - 11.6] as P,
 };
-/** Сколько длится затемнение «Серпантин», с; машину переставляют на середине */
-export const EXPO_TRANSIT = 3.2;
+/** Сколько длится сцена «Серпантин» целиком, с (машина едет по всем плечам, legends/serpentine.ts); служебный грузовик — затемнение */
+export const EXPO_TRANSIT = Math.ceil(Math.max(serpDriveTime('up'), serpDriveTime('down')) + SERP_FADE), EXPO_TRUCK_T = 3.2;
 export const EXPO_DAY_PASS_CAPS = 150, EXPO_TRUCK_CAPS = 20;
 
 /** Чем можно проехать: пропуск представителя конструктора, суточный на машину, «Почётный», пресса, Генеральный.
