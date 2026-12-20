@@ -5,7 +5,7 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { PLATEAU, PLATEAU_X0, ARCH_KASSY, CARAVANS, ALL_SHACKS, SLUM_FENCES, fenceSpans, SLUM_FRONT, SLUM_SHOPS, SLUM_FRONT_Z, LIDA_SHACK, houseDoorDx, houseRoom, shopCounter, SHOP_FLOOR, slumFrontH, SLUM_ROAD, ARCH_PLAZA, ROAD_HOLES, SERP_POINTERS, POINTER_Z, RULES_SIGN, BAR, SLUM_BUMPS, ARCH_VENDORS, SLUM_POOR, vendorStall, KASSA, shackCells, shackFurniture, shackCellAt, type ShackCell, TURN_ROTORS, TURNSTILES, turnstileX, rideTime } from '@db/shared';
+import { PLATEAU, PLATEAU_X0, ARCH_KASSY, CARAVANS, ALL_SHACKS, SLUM_FENCES, fenceSpans, SLUM_FRONT, SLUM_SHOPS, SLUM_FRONT_Z, LIDA_SHACK, houseDoorDx, houseRoom, shopCounter, SHOP_FLOOR, slumFrontH, SLUM_ROAD, ARCH_PLAZA, ROAD_HOLES, SERP_POINTERS, POINTER_Z, RULES_SIGN, BAR, SLUM_BUMPS, ARCH_VENDORS, SLUM_POOR, vendorStall, KASSA, shackCells, shackFurniture, shackCellAt, type ShackCell, SLUM_GUIDES, GUIDE_H, guideY, TURN_ROTORS, TURNSTILES, turnstileX, rideTime } from '@db/shared';
 import { Kit, MT, W, rnd, noRay, std, type MK } from './PlateauKit';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { pbr } from './pbr';
@@ -139,6 +139,10 @@ function makeSigns(kk: Kit) {
   // указатель: ржавая труба, к ней хомутами прикручена доска-стрелка; доска смотрит на дорогу и уходит в сторону Серпантина
   for (const x of SERP_POINTERS) { k.cyl('rust', W(x), 1.5, POINTER_Z, 0.055, 3, 0.06, 8); k.cyl('rust', W(x), 3.03, POINTER_Z, 0.075, 0.06, 0.075, 8);
     k.box('dark', W(x - 1.25), 2.55, POINTER_Z, 2.5, 0.56, 0.05); for (const y of [2.38, 2.72]) k.box('steel', W(x), y, POINTER_Z, 0.16, 0.05, 0.16); k.box('concrete', W(x), 0.08, POINTER_Z, 0.5, 0.16, 0.5); }
+  // указатели к местам в глубине: труба выше, доски-стрелки друг над другом; вглубь — доска вдоль переулка, вдоль улицы — поперёк
+  for (const g of SLUM_GUIDES) { k.cyl('rust', W(g.x), GUIDE_H / 2, g.z, 0.055, GUIDE_H, 0.06, 8); k.cyl('rust', W(g.x), GUIDE_H + 0.03, g.z, 0.075, 0.06, 0.075, 8); k.box('concrete', W(g.x), 0.08, g.z, 0.5, 0.16, 0.5);
+    g.to.forEach((t, i) => { const y = guideY(i), s = t.dir === 'w' ? -1 : 1; k.box('steel', W(g.x), y, g.z, 0.16, 0.05, 0.16);
+      if (t.dir === 'in') k.box('dark', W(g.x), y, g.z + 1.15, 0.05, 0.5, 2.3); else k.box('dark', W(g.x + s * 1.15), y, g.z, 2.3, 0.5, 0.05); }); }
   // щит правил на двух стойках с подкосами и бетонными башмаками
   const S = RULES_SIGN, hh = S.w * 220 / 1024;
   for (const s of [-1, 1]) { const px = S.x + s * (S.w / 2 - 0.4); k.box('steel', W(px), (S.y + hh / 2 + 0.15) / 2, S.z - 0.1, 0.12, S.y + hh / 2 + 0.15, 0.12); k.box('concrete', W(px), 0.15, S.z - 0.1, 0.45, 0.3, 0.45); }
@@ -442,6 +446,9 @@ export function SlumOverhaul() {
       <Sign text="СЕРПАНТИН ►" sub="в долину" pos={[W(x - 1.25), 2.55, POINTER_Z - 0.03]} rot={Math.PI} w={2.4} color={PAL.amber} />
       <Sign text="◄ СЕРПАНТИН" sub="в долину" pos={[W(x - 1.25), 2.55, POINTER_Z + 0.03]} w={2.4} color={PAL.amber} />
     </group>)}
+    {SLUM_GUIDES.flatMap(g => g.to.map((t, i) => { const y = guideY(i), k = `${g.x}-${i}`;
+      return t.dir === 'in' ? <group key={k}><Sign text={'◄ ' + t.text} sub={t.sub} pos={[W(g.x) + 0.03, y, g.z + 1.15]} rot={Math.PI / 2} w={2.2} color={PAL.cream} /><Sign text={t.text + ' ►'} sub={t.sub} pos={[W(g.x) - 0.03, y, g.z + 1.15]} rot={-Math.PI / 2} w={2.2} color={PAL.cream} /></group>
+        : <group key={k}><Sign text={t.dir === 'w' ? t.text + ' ►' : '◄ ' + t.text} sub={t.sub} pos={[W(g.x + (t.dir === 'w' ? -1.15 : 1.15)), y, g.z - 0.03]} rot={Math.PI} w={2.2} color={PAL.cream} /><Sign text={t.dir === 'w' ? '◄ ' + t.text : t.text + ' ►'} sub={t.sub} pos={[W(g.x + (t.dir === 'w' ? -1.15 : 1.15)), y, g.z + 0.03]} w={2.2} color={PAL.cream} /></group>; }))}
     {MURALS.map(({ h: [x, z, w, d, f], s, text, sub }) => <Sign key={text} text={text} sub={sub} pos={[W(x + s * (w / 2 + 0.02)), Math.min(slumFrontH(f) - 1.6, 4.6), z]} rot={s * Math.PI / 2} w={Math.min(d - 1.5, 8)} color={PAL.cream} bg={PAL.rustDark} />)}
     <Sign text="ЗАКРЫТО" pos={[W(ARCH_KASSY[1][0]), 1.8, ARCH_KASSY[1][1] + KASSA.d / 2 - 0.03]} w={1.5} color={PAL.neonRed} />
   </group>;

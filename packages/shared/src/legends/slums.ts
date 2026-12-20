@@ -28,6 +28,14 @@ export const ROAD_HOLES: [number, number, number][] = (() => {
 /** Столбы-указатели «◄ СЕРПАНТИН» на северной обочине (#114): столб, к нему сбоку прикручена доска-стрелка */
 export const SERP_POINTERS: number[] = [-125, -75, 45, 95, 140];
 export const POINTER_Z = P.road.z + 7;
+/** Самодельные столбы-указатели у устьев переулков: места в глубине Сто первого (Толкучка, Яма, клиника, бар, часовня) с улицы не видно.
+ *  dir — куда уходит доска: 'in' — вглубь трущоб (+z, по переулку), 'w' / 'e' — вдоль улицы. Доски выше 2,1 м: под ними проходят */
+export interface SlumGuide { x: number; z: number; to: { text: string; sub: string; dir: 'in' | 'w' | 'e' }[] }
+export const SLUM_GUIDES: SlumGuide[] = [
+  { x: 5.7, z: P.road.z + 8.6, to: [{ text: 'ТОЛКУЧКА', sub: 'рынок · всё за крышки', dir: 'w' }, { text: 'ЯМА', sub: 'бои · ставки', dir: 'in' }, { text: 'КЛИНИКА АДЫ', sub: 'по переулку до конца', dir: 'in' }] },
+  { x: -82.7, z: P.road.z + 8.6, to: [{ text: 'БАР «СТО ГРАММ»', sub: 'по переулку', dir: 'in' }, { text: 'ЧАСОВНЯ', sub: 'мимо бара и направо', dir: 'in' }] },
+];
+export const GUIDE_H = 3.9, guideY = (i: number) => GUIDE_H - 0.5 - i * 0.55;
 /** Щит «ПРАВИЛА ПОСЕЩЕНИЯ» перед турникетами (#122): центр и ширина; стоит на двух стойках, а не висит в воздухе */
 export const RULES_SIGN = { x: -8, z: P.wall.z1 + 6, w: 7, y: 3.4 };
 
@@ -118,6 +126,7 @@ const B = (x: number, z: number, w: number, d: number, kind: BoxKind, h: number,
 export const SLUM_BOXES: Box[] = (() => {
   const out: Box[] = [];
   for (const x of SERP_POINTERS) out.push(B(x, POINTER_Z, 0.22, 0.22, 'pillar', 3));
+  for (const g of SLUM_GUIDES) out.push(B(g.x, g.z, 0.22, 0.22, 'pillar', GUIDE_H));
   for (const [x, z, w, d, k, h] of barBoxes()) out.push(B(x, z, w, d, k, h));
   for (const s of [-1, 1]) out.push(B(RULES_SIGN.x + s * (RULES_SIGN.w / 2 - 0.4), RULES_SIGN.z - 0.1, 0.2, 0.2, 'pillar', RULES_SIGN.y + 0.8));
   for (const [x, z] of ARCH_KASSY) out.push(...kassaBoxes(x, z).map(b => B(b.x, b.z, b.w, b.d, b.kind, b.h, b.y)));
