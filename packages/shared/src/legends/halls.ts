@@ -135,9 +135,13 @@ export const HALL_FURN: Record<HallId, HallFurn[]> = { cosmos, slots, bar, spire
 const T = 0.5, B = (x: number, z: number, w: number, d: number, h: number, kind: BoxKind = 'wall'): Box => ({ x, z, w, d, h, kind });
 const shell = (h: Hall): Box[] => { const w = h.x1 - h.x0, d = h.z1 - h.z0, cz = (h.z0 + h.z1) / 2; return [B(h.cx, h.z0, w + T, T, h.h), B(h.cx, h.z1, w + T, T, h.h), B(h.x0, cz, T, d, h.h), B(h.x1, cz, T, d, h.h)]; };
 const turned = (f: HallFurn): Box => B(f.x, f.z, f.w, f.d, f.h, f.t === 'column' || f.t === 'rocket' ? 'pillar' : f.t === 'cash' || f.t === 'desk' || f.t === 'counter' ? 'desk' : 'prop');
+/** Стулья у стола «Секач» (вид — ZavtraHalls.tsx chair): по кругу на 1,45 м, четверть оборота на место; со стороны −z стоит крупье — там стула нет */
+export const SEKACH_SEATS = [0, 1, 3].map(k => k * Math.PI / 2), SEKACH_CHAIR_R = 1.45;
+/** Коробка стула: сиденье и спинка (спинка на 0,23 м дальше от стола), в осях стола f.yaw */
+const sekachChairs = (f: HallFurn): Box[] => f.t !== 'sekach' ? [] : SEKACH_SEATS.map(a => { const r = SEKACH_CHAIR_R + 0.1, q = a + f.yaw; return B(f.x + Math.sin(q) * r, f.z + Math.cos(q) * r, 0.62, 0.62, 1.2, 'prop'); });
 const A = HALLS.aurora;
 export const HALL_BOXES: Box[] = [
-  ...HALL_LIST.flatMap(shell), ...HALL_LIST.flatMap(h => HALL_FURN[h.id].filter(f => f.solid).map(turned)),
+  ...HALL_LIST.flatMap(shell), ...HALL_LIST.flatMap(h => HALL_FURN[h.id].filter(f => f.solid).map(turned)), ...HALL_LIST.flatMap(h => HALL_FURN[h.id].flatMap(sekachChairs)),
   // «Аврора»: стена между фойе и залом, два прохода
   B(A.cx, 7, 17, T, A.h), B(A.x0 + 3.5, 7, 7, T, A.h), B(A.x1 - 3.5, 7, 7, T, A.h),
 ];

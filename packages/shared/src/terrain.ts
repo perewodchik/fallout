@@ -17,11 +17,8 @@ import { STRELA_PYLONS, STRELA_SPLINE, STRELA_STATIONS } from './legends/mednogo
 
 type P = [number, number];
 const sst = (x: number, a: number, b: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const hash = (a: number, b: number) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-export function noise2(x: number, y: number): number {
-  const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g);
-  return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v;
-}
+import { noise2 } from './noise.ts';
+export { noise2 };
 export const wildRng = (seed: number) => { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 export function lineDist(l: P[], x: number, z: number): number {
   let best = Infinity;
@@ -200,9 +197,9 @@ export const TREES: Tree[] = (() => {
 const SCENE_BOXES: Record<SceneKind, [number, number, number, number, number][]> = {
   stop: [[0, -1.15, 4.9, 0.25, 2.8], [-2.34, -0.1, 0.25, 2.15, 2.8], [2.3, 1.6, 0.2, 0.2, 2.8], [-2.95, 1.78, 0.15, 0.15, 2.8], [-1.85, 1.45, 0.45, 0.45, 0.8]],
   jam: [[-2, 0, 1.9, 4.6, 1.4], [2.2, 6.5, 1.9, 4.6, 1.4], [-1.7, 13, 1.9, 4.6, 1.4]],
-  chimneys: [[0, 0, 1.5, 1.2, 4.6], [6, 4, 1.4, 1.1, 3.4]],
+  chimneys: [[0, 0, 1.5, 1.2, 4.6], [6, 4, 1.4, 1.1, 3.4], [-3.5, -3.3, 0.3, 0.3, 2.2], [3.5, 3.5, 0.3, 0.3, 1.5]],   // + обгорелые столбы двора (Wasteland.tsx Chimneys)
   fence: [[-6, 0, 2.9, 0.3, 2.4], [-3, 0, 2.9, 0.3, 2.4], [0, 0, 2.9, 0.3, 2.4], [6, 0, 2.9, 0.3, 2.4]],
-  tractor: [[0, 0, 2.2, 4.2, 1.9]], grave: [], pipes: [[0, 0, 1.6, 1.6, 1.5], [1.9, 0.4, 1.6, 1.6, 1.5], [-2.6, 2.4, 1.6, 1.6, 1.5]], pylon: [[-1.6, 0, 0.5, 0.5, 3], [1.6, 0, 0.5, 0.5, 3], [0, 5.5, 3, 9, 2.4], [0, 14.2, 6.2, 6.4, 1.3]],   // ноги и лежащий ствол с траверсами
+  tractor: [[0, 0, 2.2, 4.2, 1.9]], grave: [[0, -1.3, 0.3, 0.3, 1.7]], pipes: [[0, 0, 1.6, 1.6, 1.5], [1.9, 0.4, 1.6, 1.6, 1.5], [-2.6, 2.4, 1.6, 1.6, 1.5]], pylon: [[0, 0, 3.7, 0.5, 3], [0, 5.9, 3.1, 9.8, 2.4], [0, 14.3, 6.4, 7.2, 1.3]],   // ноги с косынками крест-накрест (между ними не пройти), лежащий ствол, траверсы
 };
 export const WILD_BOXES: Box[] = [
   // Валун в плане — эллипс (вид растянут в 1.06 раза): две коробки крестом обводят его восьмиугольником,
@@ -213,6 +210,10 @@ export const WILD_BOXES: Box[] = [
   }),
   ...POLES.filter(p => !p.fallen).map((p): Box => ({ x: p.x, z: p.z, w: 0.34, d: 0.34, h: p.y + 7, kind: 'pillar' })),
   ...TREES.map((t): Box => ({ x: t.x, z: t.z, w: 0.3, d: 0.3, h: t.y + 2.6 * t.s, kind: 'pillar' })),
+  // стул у могилы стоит в осях мира, а не мизансцены (Wasteland.tsx Grave, Stay): коробка по сиденью, как у стульев в modelProps
+  ...SCENES.filter(s => s.kind === 'grave').map((s): Box => ({ x: s.x + 1.7, z: s.z + 0.3, w: 0.62, d: 0.56, h: terrainAt(s.x + 1.7, s.z + 0.3) + 0.45, kind: 'prop' })),
+  // мачты сирен гражданской обороны (вид — Surface.tsx)
+  ...SIREN_MASTS.map(([x, z]): Box => ({ x, z, w: 0.4, d: 0.4, h: terrainAt(x, z) + 9, kind: 'pillar' })),
   ...SCENES.flatMap(s => SCENE_BOXES[s.kind].map(([a, b, w, d, h]): Box => { const [x, z] = scenePoint(s, a, b), turn = Math.abs(Math.sin(s.yaw)) > 0.5; return { x, z, w: turn ? d : w, d: turn ? w : d, h: terrainAt(x, z) + h, kind: 'pillar' }; })),
 ];
 const WILD = new Set<Box>(WILD_BOXES);

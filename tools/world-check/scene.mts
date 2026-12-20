@@ -76,7 +76,8 @@ export async function dumpScene(): Promise<SceneDump> {
         const cx = (va.x + vb.x + vc.x) / 3, cz = (va.z + vb.z + vc.z) / 3, y = terrainAt(cx, cz) + 0.9;
         const P = [va, vb, vc], pts: number[] = [];
         for (let k = 0; k < 3; k++) { const a = P[k], b = P[(k + 1) % 3]; if ((a.y - y) * (b.y - y) < 0) { const f = (y - a.y) / (b.y - a.y); pts.push(a.x + (b.x - a.x) * f, a.z + (b.z - a.z) * f); } }
-        if (pts.length === 4 && Math.hypot(pts[2] - pts[0], pts[3] - pts[1]) > 0.05) slices.push([pts[0], pts[1], pts[2], pts[3], typeof idx === 'number' ? idx : idx(i0), y]);
+        const n = typeof idx === 'number' ? idx : idx(i0); if (n < 0) continue;
+        if (pts.length === 4 && Math.hypot(pts[2] - pts[0], pts[3] - pts[1]) > 0.05) slices.push([pts[0], pts[1], pts[2], pts[3], n, y]);
       }
     };
     const srcOf = (o: any) => { for (let p = o; p; p = p.parent) if (p.__src) return p.__src; return ''; };
@@ -115,7 +116,9 @@ export async function dumpScene(): Promise<SceneDump> {
           box.min.set(pc[i * 6], pc[i * 6 + 1], pc[i * 6 + 2]); box.max.set(pc[i * 6 + 3], pc[i * 6 + 4], pc[i * 6 + 5]); box.applyMatrix4(o.matrixWorld);
           objs.push(o); parts.push({ kind: 'mesh', zones: 0, src: where?.[i] || srcOf(o), min: [box.min.x, box.min.y, box.min.z], max: [box.max.x, box.max.y, box.max.z], color, geo: build ? `~Build:${color}` : bx && !bx[i] ? `~${kind}` : kind, path: pathOf(o), ...(build ? { of: whole } : {}) });   // ~ — не коробка: рамка не грань, мерцание по ней не ищем
         }
-        const at = (v: number) => { let a = 0, b = st.length - 1; while (a < b) { const c = (a + b + 1) >> 1; if (st[c] <= v) a = c; else b = c - 1; } return first + a; };
+        // мягкие куски Build (бельё, полог: Build.soft) — не стенки: тело их раздвигает
+        const soft = o.userData.soft as Uint8Array | undefined;
+        const at = (v: number) => { let a = 0, b = st.length - 1; while (a < b) { const c = (a + b + 1) >> 1; if (st[c] <= v) a = c; else b = c - 1; } return soft?.[a] ? -1 : first + a; };
         if (!passable(o)) slice(g, o.matrixWorld, at);
       }
       else add(o.matrixWorld);

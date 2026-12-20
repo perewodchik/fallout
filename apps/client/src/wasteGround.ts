@@ -11,7 +11,8 @@ export function wasteGround() {
   if (made) return made;
   const sand = pbr('gravelly_sand', 3), dirt = pbr('dry_ground_rocks', 5);
   const R = PLATEAU.road, Wl = PLATEAU.wall, X0 = PLATEAU_X0;
-  const m = new THREE.MeshStandardMaterial({ map: sand.map, normalMap: sand.normalMap, roughness: 1, metalness: 0, envMapIntensity: 0.5 });
+  // копия библиотечного песка (pbr), а не свой материал: карты, повтор и цвет те же; шейдер ниже дописывает грунт и дорогу
+  const m = sand.clone(); m.onBeforeCompile = () => {}; Object.assign(m, { roughness: 1, metalness: 0, envMapIntensity: 0.5 });
   const u = {
     uDirt: { value: dirt.map }, uDirtN: { value: dirt.normalMap },
     // улица: z оси, полуширина; подход к Арке: x0, x1, z0, z1 (мировые)

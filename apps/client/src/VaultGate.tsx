@@ -3,7 +3,7 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { GATE67, GATE_ROCKS, noise2, wildRng } from '@db/shared';
+import { CRAG, GATE67, GATE_ROCKS, cragGrid, noise2, wildRng } from '@db/shared';
 import { Static, Stencil, type Build } from './Vault';
 import { makePlug, makePortal } from './VaultDoor';
 import { rockGeo, rockMat } from './Wasteland';
@@ -41,20 +41,13 @@ function makeTunnel(b: Build) {
   b.box('tech', X + 3.2, 1.35, Z1 - 1.7, 0.34, 0.9, 0.7); b.box('black', X + 3.02, 1.45, Z1 - 1.7, 0.02, 0.4, 0.44); b.cyl('copper', X + 3.3, 2.6, Z1 - 1.7, 0.05, 1.8);
 }
 
-/** Скальный останец над убежищем: слоистые уступы, рваные гребни. Над штольней — не ниже козырька, перед порталом — вырез */
+/** Скальный останец над убежищем: слоистые уступы, рваные гребни. Высоты — cragGrid() в packages/shared (gateCrag.ts), по ним же коробки столкновений */
 function cragGeo() {
-  const x0 = 479, z0 = 158.4, st = 0.55, nx = 77, nz = 66, W = nx + 1, pos: number[] = [], raw: number[] = [], idx: number[] = [];
-  const fbm = (x: number, z: number) => noise2(x, z) * 0.55 + noise2(x * 2.1 + 7, z * 2.1) * 0.28 + noise2(x * 4.3, z * 4.3 + 5) * 0.17;
+  const { x0, z0, st, nx, nz } = CRAG, W = nx + 1, pos: number[] = [], raw = cragGrid(), idx: number[] = [];
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
-    const x = x0 + i * st, z = z0 + j * st, n = (fbm(x / 7, z / 7) - 0.5) * 7;
-    // внутрь пятна скалы; спереди она ниже и круче, к середине растёт
-    const ax = Math.abs(x - X), d = (z > 174 ? Math.min(9.5 - Math.hypot(Math.max(0, ax - 7.1), Math.max(0, z - 182.1)), 16.6 - ax) : Math.min(16.6 - ax, z - (161.6 + Math.max(0, ax - 11) * 0.9))) + n * 0.45;
-    let h = d <= 0 ? -1.2 : 4.6 * Math.min(1, d / 1.1) + Math.min(9.5, Math.max(0, d - 1.6) * 1.15) + n * 0.5;
-    if (h > 0) { const s = 1.7, k = h / s, f = k - Math.floor(k); h = (Math.floor(k) + Math.min(1, f * f * 2.2)) * s * 0.8 + h * 0.2; }   // уступы пластов
-    const over = Math.abs(x - X) < W2 && z > Z0 + 0.3 && z < Z1 + 1.5; if (over) h = Math.max(h, H + 0.75 + (z - Z0) * 0.12);
-    if (Math.abs(x - X) < W2 && z <= Z0 + 0.3) h = -1.2;
+    const x = x0 + i * st, z = z0 + j * st, h = raw[j * W + i];
     const jag = Math.abs(x - X) < W2 + 1 && z < Z1 ? 0 : Math.min(1, Math.max(0, h) / 2) * 0.9;
-    raw.push(h); pos.push(x + (noise2(z / 1.7, h / 1.3) - 0.5) * jag, h, z + (noise2(x / 1.7 + 9, h / 1.3) - 0.5) * jag);
+    pos.push(x + (noise2(z / 1.7, h / 1.3) - 0.5) * jag, h, z + (noise2(x / 1.7 + 9, h / 1.3) - 0.5) * jag);
   }
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const a = j * W + i, q = [a, a + 1, a + W, a + W + 1], x = x0 + i * st; if (q.every(k => raw[k] < 0)) continue;
