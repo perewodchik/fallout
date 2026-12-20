@@ -89,13 +89,16 @@ function Recruiter() {
 // ——— ночная подсветка ———
 const NEON_BASE: [keyof ReturnType<typeof MT>, number][] = [['cyan', 2.4], ['pinkN', 2.4], ['goldN', 2.4], ['redN', 2.8], ['greenN', 2.4], ['lampN', 2]];
 const BEAM = new THREE.MeshBasicMaterial({ color: '#fff3c8', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
-const POOL = new THREE.MeshBasicMaterial({ color: '#ffd58a', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+/** Пятно света под фонарём: мягкий спад от середины к краю (#132: ровный диск с резким краем читался наклейкой, а не светом) */
+const poolTex = () => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d')!, gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  for (const [o, a] of [[0, 1], [0.25, 0.8], [0.55, 0.38], [0.8, 0.12], [1, 0]] as const) gr.addColorStop(o, `rgba(255,255,255,${a})`); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); return t; };
+const POOL = new THREE.MeshBasicMaterial({ color: '#ffd58a', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, map: poolTex() });
 function NightGlow() {
   const beams = useRef<THREE.Group>(null!), pools = useRef<THREE.InstancedMesh>(null!);
   const S = P.spire, top = S.h + S.towerH;
   const beamGeo = useMemo(() => { const g = new THREE.ConeGeometry(16, 360, 24, 1, true); g.translate(0, -180, 0); g.rotateX(Math.PI); return g; }, []);   // вершина в 0, раструб — вверх
   const spots = useMemo(() => { const out: [number, number][] = []; for (const x of PROSPECT_LAMPS) for (const s of [-1, 1]) out.push([x, P.prospect.z + s * P.prospect.lamps]); for (const z of ALLEY_LAMPS) for (const s of [-1, 1]) out.push([s * ALLEY_LAMP_X, z]); for (const x of SLUM_LAMPS) out.push([x, SLUM_LAMP_Z]); return out; }, []);
-  const poolMesh = useMemo(() => { const g = new THREE.CircleGeometry(4.5, 24); g.rotateX(-Math.PI / 2); const m = new THREE.InstancedMesh(g, POOL, spots.length); const o = new THREE.Object3D();
+  const poolMesh = useMemo(() => { const g = new THREE.CircleGeometry(6, 32); g.rotateX(-Math.PI / 2); const m = new THREE.InstancedMesh(g, POOL, spots.length); const o = new THREE.Object3D();
     spots.forEach(([x, z], i) => { o.position.set(W(x), 0.06, z); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.raycast = noRay; m.renderOrder = 2; return m; }, [spots]);
   useFrame(({ clock }) => {
     const n = dark() ? 0 : SKY.night * half(), t = clock.elapsedTime, M = MT();
@@ -103,7 +106,7 @@ function NightGlow() {
     for (const [k, base] of NEON_BASE) (M[k] as THREE.MeshStandardMaterial).emissiveIntensity = dark() || noAds() || !all && i++ % 2 ? 0.05 : base * (0.55 + 0.9 * n);
     (M.winLit as THREE.MeshStandardMaterial).emissiveIntensity = (dark() ? 0 : SKY.night) * 2.6;   // Квартал питается от города: в темноте Открытия гаснет
     (M.winSlum as THREE.MeshStandardMaterial).emissiveIntensity = SKY.night * (1.7 + Math.sin(t * 7.3) * 0.09 + Math.sin(t * 2.1) * 0.11);   // керосинки чуть дрожат
-    BEAM.opacity = 0.055 * n; POOL.opacity = 0.22 * n; beams.current.visible = n > 0.05; pools.current.visible = n > 0.05;
+    BEAM.opacity = 0.055 * n; POOL.opacity = 0.42 * n; beams.current.visible = n > 0.05; pools.current.visible = n > 0.05;
     beams.current.children.forEach((b, i) => { b.rotation.set(0.42 + Math.sin(t * 0.21 + i) * 0.12, t * 0.12 + i * Math.PI / 2, 0, 'YXZ'); });
   });
   return <>

@@ -25,6 +25,7 @@ import { M11_INTERACT, M11_DIALOGS } from './legends/m11.ts';
 import { TOWN_BOXES, TOWN_FOLK, TOWN_DIALOGS } from './legends/townlife.ts';
 import { ZAVTRA_INTERACT, ZAVTRA_GATE_BOXES } from './legends/zavtra.ts';
 import { PLATEAU_INTERACT } from './legends/plateau.ts';
+import { PROSPEKT_INTERACT } from './legends/prospekt.ts';
 import { HALL_DIALOGS, HALL_DWELLERS, HALL_INTERACT } from './legends/halls.ts';
 import { EXPO_DIALOGS, EXPO_DWELLERS, EXPO_KPP_BOXES } from './legends/expo.ts';
 import { PROGRESS_DIALOGS, PROGRESS_DWELLERS, PROGRESS_FOLK } from './legends/progress.ts';
@@ -373,7 +374,7 @@ export const PLACE_INTERACT: PlaceUse[] = [
   ...FORT_INTERACT,
   ...VOLNA_INTERACT, ...EFIR_INTERACT, ...TREE_INTERACT,
   ...ZAVTRA_INTERACT,
-  ...PLATEAU_INTERACT,
+  ...PLATEAU_INTERACT, ...PROSPEKT_INTERACT,
   ...HALL_INTERACT,
   ...M11_INTERACT,
   ...VAULT_INTERACT,

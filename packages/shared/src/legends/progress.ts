@@ -5,7 +5,8 @@ import type { DlgNode, DlgOption, NpcLook } from '../mission.ts';
 import type { ItemDef } from '../items.ts';
 import { CHIP_RATES } from './casino.ts';
 import { HALLS, type HallId } from './halls.ts';
-import { pw, PLATEAU, ARCH_BOOTHS, ARCH_KASSY, PARK_BENCHES, CAROUSEL_BENCH_R, KVASS, TOLK_STALLS } from './plateau.ts';
+import { pw, PLATEAU, ARCH_BOOTHS, ARCH_KASSY, PARK_BENCHES, CAROUSEL_BENCH_R, KVASS, TOLK_STALLS, PROSPECT_SHOPS } from './plateau.ts';
+import { AUTO_DOOR, AUTO_FRONT_Z, FACADE_Z, cafeCounter } from './prospekt.ts';
 
 const K = (sex: 'm' | 'f', skin: number, hair: string, hairColor: string, suit: string, trim: string, o: NpcLook = {}): NpcLook => ({ sex, skin, hair, hairColor, suit, trim, beard: false, height: 1, build: 0.5, dirt: 0.05, mood: 'calm', ...o });
 export interface ProgressDweller { id: string; name: string; x: number; z: number; yaw: number; look: NpcLook; talk: true; /** виден, когда флаг есть / пока флага нет */ show?: string; gone?: string }
@@ -74,6 +75,11 @@ export const PROGRESS_FOLK: ProgressFolk[] = [
   F('zf_queue1', 'Пенсионер Евлампий Петрович', [ARCH_KASSY[1][0], ARCH_KASSY[1][1] + 3], Math.PI, K('m', 0, 'Hair_SimpleParted', '#d8d2c4', '#4a4a40', '#d9ccae', { beard: true, height: 0.95, dirt: 0.3 })),
   F('zf_queue2', 'Тётя Капитолина', [ARCH_KASSY[1][0] + 0.25, ARCH_KASSY[1][1] + 4.1], Math.PI, K('f', 2, 'Hair_Long', '#5a4030', '#7a5a8a', '#d8c8a0', { build: 0.7, dirt: 0.35, mood: 'worried' })),
   F('zf_queue3', 'Студент Ярик', [ARCH_KASSY[1][0] - 0.2, ARCH_KASSY[1][1] + 5.2], Math.PI, K('m', 3, 'Hair_Buzzed', '#2a1a10', '#3e4f66', '#e8dfc8', { build: 0.35, dirt: 0.3, mood: 'smile' })),
+  // зазывалы у подъезда зала автоматов (#140) и буфетчики за прилавками кафе «Луна» и «Родник» (#153): лицом к входящим
+  F('zf_barker1', 'Зазывала Фима', [AUTO_DOOR.x - 4.3, AUTO_FRONT_Z - 2.5], 0.25, K('m', 3, 'Hair_SimpleParted', '#2a1a10', '#c94f3d', '#2a2a30', { mood: 'smile', build: 0.45 }), 'hold'),
+  F('zf_barker2', 'Зазывала Люся', [AUTO_DOOR.x + 4.3, AUTO_FRONT_Z - 2.5], -0.25, K('f', 1, 'Hair_Long', '#e0c080', '#d9a62c', '#2a2a30', { mood: 'smile', build: 0.4 })),
+  F('zf_cafe_luna', 'Буфетчица Аглая', [cafeCounter(PROSPECT_SHOPS[0])[0], FACADE_Z - 5.85], 0, K('f', 0, 'Hair_SimpleParted', '#6a4a3a', '#e8dfc8', '#c94f3d', { mood: 'smile', build: 0.6 })),
+  F('zf_cafe_rodnik', 'Газировщик Тимофей', [cafeCounter(PROSPECT_SHOPS[1])[0], FACADE_Z - 5.85], 0, K('m', 0, 'Hair_Buzzed', '#cfcac0', '#e8dfc8', '#3e4f66', { build: 0.55 })),
 ];
 
 const say = (who: string) => (text: string, options?: DlgOption[], end?: string): DlgNode => ({ who, text, ...(options ? { options } : {}), ...(end ? { end } : {}) });
@@ -105,6 +111,7 @@ const FOLK_DIALOGS: Record<string, Record<string, DlgNode>> = (() => {
   const sv = say('Художник Савва'), z = say('Мороженщица Зоя'), m = say('Дворник Мансур'), v = say('Бабушка Вера'), vo = say('Вовка');
   const gl = say('Тётя Глаша'), lu = say('Прачка Люба'), mo = say('Старьёвщик Мотя'), ta = say('Механик Тарас'), ku = say('Гармонист Кузьмич'), se = say('Водонос Сеня'), ah = say('Чистильщик Ахмет');
   const id = say('Ламповщица Ида'), gr = say('Шинник Гриня'), ke = say('Радист Кеша'), ma = say('Тётка Маланья');
+  const fi = say('Зазывала Фима'), lu2 = say('Зазывала Люся'), ag = say('Буфетчица Аглая'), ti = say('Газировщик Тимофей');
   const ra = say('Квасница Раиса'), ev = say('Пенсионер Евлампий Петрович'), kp = say('Тётя Капитолина'), ya = say('Студент Ярик');
   return {
     zf_gardener: {
@@ -254,6 +261,28 @@ const FOLK_DIALOGS: Record<string, Record<string, DlgNode>> = (() => {
       long: ya('Третий день. За это время выучил, когда меняется постовой у турникета и когда квас свежий. Оба раза в девять.', [ok()]),
       never: ya('Тогда дед скажет, что так и знал. Ему это тоже нужно.', [ok()]),
       bye: ya('Если окошко откроется, крикните, ладно?', undefined, 'bye'),
+    },
+    zf_barker1: {
+      start: fi('Заходи, товарищ! «Спутник» сегодня щедрый, сам видел — трое до обеда выиграли!', [{ text: 'А сам играешь?', ok: 'self' }, { text: 'Сколько тебе платят?', ok: 'pay' }, bye('Как-нибудь потом.')]),
+      self: fi('Я? Мне нельзя, я тут работаю. Да и видел я, куда эти жетоны уходят. Но ты не слушай, ты заходи.', [ok()]),
+      pay: fi('Жетон с каждого, кто зашёл по моему крику. Внизу, на Сто первом, за такие деньги неделю камни таскают.', [ok()]),
+      bye: fi('Потом — это когда жетонов нет. Приходи, пока есть!', undefined, 'bye'),
+    },
+    zf_barker2: {
+      start: lu2('Электроипподром! Пятая дорожка — «Буран», всегда последний, а вдруг сегодня? Ставки до свистка!', [{ text: 'Почему «Буран» всегда последний?', ok: 'buran' }, bye('Не играю.')]),
+      buran: lu2('Спросите у Оси за стойкой, он букмекер. Мне велено кричать, а не думать.', [ok()]),
+      bye: lu2('Все так говорят, пока мимо идут. А потом заходят.', undefined, 'bye'),
+    },
+    zf_cafe_luna: {
+      start: ag('Кофе из настоящих зёрен, пломбир с орехом. Подходите к прилавку, налью.', [{ text: 'Откуда тут настоящие зёрна?', ok: 'beans' }, { text: 'Кто у вас бывает?', ok: 'who' }, bye('Спасибо.')]),
+      beans: ag('Из запасов Убежища под Шпилем, довоенные, в банках. Баргузины берут мешок в месяц. Нам — что останется.', [ok()]),
+      who: ag('Утром — арендаторы из Квартала, днём — гости с пропусками. Внизу кофе пьют из цикория, и то по праздникам.', [ok()]),
+      bye: ag('За столиком у окна видно Шпиль. Это входит в цену.', undefined, 'bye'),
+    },
+    zf_cafe_rodnik: {
+      start: ti('Газировка! Без сиропа — даром, подходите к прилавку. С сиропом — для гостей Шпиля.', [{ text: 'Почему даром?', ok: 'free' }, bye('Спасибо.')]),
+      free: ti('Вода своя, со скважины под Шпилем. Директор велел: чтобы видели, что у Выставки воды — хоть залейся. За Аркой её по литру продают.', [ok()]),
+      bye: ti('Стакан оставьте на прилавке, я помою.', undefined, 'bye'),
     },
   };
 })();

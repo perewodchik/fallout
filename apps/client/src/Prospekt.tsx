@@ -108,6 +108,7 @@ function makeMats() {
     ambulance: std({ map: label(['СКОРАЯ ПОМОЩЬ', 'въезд не загораживать'], PAL.cream, PAL.danger, 512, 128), roughness: 0.6 }),
     menuL: std({ map: label(['МЕНЮ', 'кофе из зёрен — 6 крышек', 'пломбир с орехом — 6 крышек'], PAL.rustDark, PAL.cream, 512, 256), roughness: 0.7 }),
     menuR: std({ map: label(['ГАЗИРОВКА', 'без сиропа — даром', 'с сиропом — 2 жетона'], mix(PAL.teal, PAL.navy, 0.5), PAL.cream, 512, 256), roughness: 0.7 }),
+    afisha: std({ map: afishaTex(), roughness: 0.6, emissive: '#ffffff', emissiveIntensity: 0.12 }),
     autoDoor: std({ map: label(['ВХОД', 'играть могут лица старше 16 лет'], PAL.rustDark, PAL.vaultYellow, 512, 128), roughness: 0.6 }),
   };
 }
@@ -227,12 +228,13 @@ function makeSpire(k: Kit) {
 // ——— зал автоматов: подъезд с бегущими огнями, витрина с автоматами, рекламный щит ———
 function makeAutomatics(k: Kit) {
   const D = AUTO_DOOR, z = AUTO_FRONT_Z, x = D.x, jx = D.w / 2 + 0.35, hz = z - D.depth / 2;
-  for (const s of [-1, 1]) { k.box('dark', W(x + s * jx), (D.h + 1) / 2, hz, 0.7, D.h + 1, D.depth); k.box('goldN', W(x + s * (jx - 0.36)), (D.h + 1) / 2, hz, 0.03, D.h + 0.9, D.depth - 0.1); }
-  k.box('dark', W(x), D.h + 0.5, hz, D.w + 1.4, 1.0, D.depth);
+  for (const s of [-1, 1]) { k.box('dark', W(x + s * jx), (D.h + 0.6) / 2, hz, 0.7, D.h + 0.6, D.depth); k.box('goldN', W(x + s * (jx - 0.36)), (D.h + 0.6) / 2, hz, 0.03, D.h + 0.5, D.depth - 0.1); }
+  k.box('dark', W(x), D.h + 0.3, hz, D.w + 1.4, 0.6, D.depth);
+  for (const s of [-1, 1]) k.box('gold', W(x + s * 2.6), D.h + 0.85, z - 0.13, 0.12, 0.5, 0.12);   // стойки вывески «ИГРОВЫЕ АВТОМАТЫ» на козырьке
   // бегущие огни: два ряда лампочек по фасаду козырька и столбики ламп по щекам
-  for (let i = 0; i < 24; i++) for (const y of [D.h + 0.22, D.h + 0.78]) k.sphere(K((i + (y > D.h + 0.5 ? 1 : 0)) % 2 ? 'bulbA' : 'bulbB'), W(x - (D.w + 1.2) / 2 + i * (D.w + 1.2) / 23), y, z - D.depth - 0.04, 0.07);
-  for (const s of [-1, 1]) for (let j = 0; j < 9; j++) k.sphere(K(j % 2 ? 'bulbA' : 'bulbB'), W(x + s * (jx + 0.38)), 0.5 + j * 0.5, z - D.depth + 0.15, 0.06);
-  plaque(k, 'autoDoor', W(x), D.h + 0.5, z - D.depth - 0.02, 3.2, 0.8, Math.PI, 'gold');
+  for (let i = 0; i < 24; i++) for (const y of [D.h + 0.15, D.h + 0.45]) k.sphere(K((i + (y > D.h + 0.3 ? 1 : 0)) % 2 ? 'bulbA' : 'bulbB'), W(x - (D.w + 1.2) / 2 + i * (D.w + 1.2) / 23), y, z - D.depth - 0.04, 0.07);
+  for (const s of [-1, 1]) for (let j = 0; j < 7; j++) k.sphere(K(j % 2 ? 'bulbA' : 'bulbB'), W(x + s * (jx + 0.38)), 0.5 + j * 0.5, z - D.depth + 0.15, 0.06);
+  plaque(k, 'autoDoor', W(x), 3.04, z - 0.1, 2.4, 0.38, Math.PI, 'gold');
   // двустворчатая стеклянная дверь в латуни; тамбур подсвечен изнутри
   for (const s of [-1, 1]) { k.box('gold', W(x + s * D.w / 4), 1.4, z - 0.12, D.w / 2 - 0.1, 2.8, 0.06); k.box(K('glassD'), W(x + s * D.w / 4), 1.45, z - 0.16, D.w / 2 - 0.4, 2.5, 0.02); }
   k.box('lampN', W(x), D.h - 0.05, hz, D.w - 0.4, 0.04, D.depth - 0.4);
@@ -279,14 +281,14 @@ const chairList = (): InstP[] => PROSPECT_SHOPS.flatMap(sh => cafeChairs(sh).map
 
 // ——— «Здоровье»: поликлиника ———
 function makeHealth(k: Kit) {
-  const H = P.health, z = HEALTH_FRONT_Z, x0 = H.x - H.w / 2, x1 = H.x + H.w / 2;
+  const H = P.health, z = HEALTH_FRONT_Z, x1 = H.x + H.w / 2;
   k.box(K('tileW'), W(H.x), 0.6, z + 0.03, H.w + 0.06, 1.2, 0.06);                                                        // кафельный цоколь
   k.box(K('tileW'), W(H.x), 3.3, z + 0.03, H.w + 0.06, 0.5, 0.06);                                                        // межэтажный пояс
   // окна в два ряда: рама, переплёт, подоконник; вечером горят (winLit)
   const win = (wx: number, y0: number, h: number) => { k.box('winLit', W(wx), y0 + h / 2, z + 0.03, 1.8, h, 0.04); k.box('white', W(wx), y0 + h / 2, z + 0.07, 0.07, h, 0.05); k.box('white', W(wx), y0 + h * 0.7, z + 0.07, 1.8, 0.06, 0.05);
     for (const s of [-1, 1]) k.box('white', W(wx + s * 0.93), y0 + h / 2, z + 0.07, 0.08, h + 0.08, 0.06); k.box('white', W(wx), y0 + h + 0.04, z + 0.07, 1.94, 0.08, 0.06); k.box('steel', W(wx), y0 - 0.04, z + 0.12, 2.0, 0.06, 0.2); };
   for (const wx of [-67, -64, -52, -49]) win(wx, 1.4, 1.6);
-  for (let i = 0; i < 6; i++) win(x0 + 2.2 + i * 3.52, 4.0, 1.8);
+  for (const wx of [-67, -64, -61.3, -54.7, -52, -49]) win(wx, 4.0, 1.8);   // над дверью — зелёный крест, окна по бокам от него
   // красный крест на белом диске — фонарь-флажок на углу, виден вдоль Проспекта
   { const cx = x1 + 0.55; k.box('steel', W(x1 + 0.12), 4.6, z - 0.4, 0.24, 0.1, 0.1); k.cyl('white', W(cx), 4.6, z - 0.4, 0.62, 0.16, 0.62, 28, [0, 0, Math.PI / 2]);
     for (const f of [-1, 1]) { k.box(K('redCross'), W(cx + f * 0.09), 4.6, z - 0.4, 0.02, 0.8, 0.26); k.box(K('redCross'), W(cx + f * 0.09), 4.6, z - 0.4, 0.02, 0.26, 0.8); } }
@@ -302,6 +304,8 @@ function makeHealth(k: Kit) {
   for (const s of [0, 1]) k.cyl('steel', W(x1 + 3.6), 1.8, H.z - 4 + s * 8, 0.1, 3.6, 0.1, 10);
   k.box('shutter', W(x1 + 0.06), 1.6, H.z, 0.1, 3.2, 3.6); plaque(k, 'ambulance', W(x1 + 0.13), 3.0, H.z + 2.6, 1.4, 0.36, Math.PI / 2, 'white');
   plaque(k, 'ambulance', W(x1 + 4.22), 3.82, H.z, 2.0, 0.5, Math.PI / 2, 'white');
+  // вывеска на крыше стоит на двух стойках и швеллере, а не висит перед фасадом
+  for (const s of [-1, 1]) k.box('steel', W(H.x + s * 4.5), H.h + 0.55, z - 0.42, 0.12, 1.1, 0.12); k.box('steel', W(H.x), H.h + 0.08, z - 0.42, 10, 0.16, 0.2);
 }
 const healthProps = (): { chair: InstP[]; box: InstP[] } => ({ chair: [[W(HEALTH_PROPS.chair[0]), HEALTH_PROPS.chair[1], 0.3]], box: [[W(HEALTH_PROPS.box[0]), HEALTH_PROPS.box[1], 0]] });
 
@@ -318,9 +322,22 @@ function makeIzobilie(k: Kit) {
   k.cyl('red', W(x), 0.82, z + 1.1, 0.025, 2.4, 0.025, 6, [0, 0, Math.PI / 2]);   // шнур поперёк входа
 }
 
+// ——— «Аврора»: двери за колоннадой и афиши в световых коробах ———
+function afishaTex() {
+  return canvas(256, 384, g => { g.fillStyle = mix(PAL.rustDark, PAL.coral, 0.25); g.fillRect(0, 0, 256, 384); g.strokeStyle = PAL.vaultYellow; g.lineWidth = 6; g.strokeRect(10, 10, 236, 364);
+    g.fillStyle = PAL.cream; g.beginPath(); g.ellipse(128, 150, 70, 90, 0, 0, TAU); g.fill(); g.fillStyle = PAL.rustDark; g.fillRect(88, 130, 22, 10); g.fillRect(146, 130, 22, 10); g.fillRect(108, 190, 40, 8);
+    g.fillStyle = PAL.vaultYellow; g.textAlign = 'center'; g.font = `700 34px ${FONT}`; g.fillText('«ЗАВТРА —', 128, 290); g.fillText('ЭТО МЫ»', 128, 326); g.font = `500 20px ${SMALL}`; g.fillStyle = PAL.cream; g.fillText('сегодня в 19:00', 128, 356); });
+}
+function makeAurora(k: Kit) {
+  const A = P.aurora, fz = A.z + (-4 + (A.d / A.s - 8) / 2) * A.s;   // лицо корпуса за колоннадой (по чертежу Plateau.tsx)
+  for (const o of [-1, 0, 1]) { const x = A.x + o * 2.43;
+    k.box(K('marble'), W(x), 1.85, fz + 0.04, 1.9, 3.7, 0.08); k.box(K('bronze'), W(x), 1.6, fz + 0.1, 1.5, 3.2, 0.06); k.box('gold', W(x), 3.3, fz + 0.12, 1.6, 0.08, 0.04); k.box(K('glassD'), W(x), 2.0, fz + 0.14, 1.1, 1.6, 0.02); }
+  for (const o of [-2, 2, -3, 3]) { const x = A.x + o * 2.43; k.box('goldN', W(x), 1.9, fz + 0.05, 1.32, 1.9, 0.08); k.add(K('afisha'), new THREE.PlaneGeometry(1.2, 1.8), W(x), 1.9, fz + 0.1); }
+}
+
 /** Огни района: бегущие лампочки по времени, ночью горят плафоны и торшеры */
 export function Prospekt() {
-  const built = useMemo(() => { const k = new Kit(); makeBoulevard(k); makeRest(k); makeCosmos(k); makeSpire(k); makeAutomatics(k); makeCafes(k); makeHealth(k); makeIzobilie(k); return meshesOf(k); }, []);
+  const built = useMemo(() => { const k = new Kit(); makeBoulevard(k); makeRest(k); makeCosmos(k); makeSpire(k); makeAutomatics(k); makeCafes(k); makeHealth(k); makeIzobilie(k); makeAurora(k); return meshesOf(k); }, []);
   useEffect(() => () => built.forEach(m => m.geometry.dispose()), [built]);
   const globes = useMemo(() => { const g = new THREE.SphereGeometry(0.38, 18, 12), M = PMT(), list = [...LAMP_GLOBES(), ...SPIRE_TORCH], m = new THREE.InstancedMesh(g, M.globe, list.length), o = new THREE.Object3D();
     list.forEach(([x, z], i) => { const torch = i >= list.length - SPIRE_TORCH.length; o.position.set(W(x), torch ? 3.62 : 6.2, z); o.scale.setScalar(torch ? 0.75 : 1); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.raycast = () => {}; return m; }, []);

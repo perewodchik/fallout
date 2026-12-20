@@ -4,6 +4,8 @@
 // с залом внутри (#153, #161). Здесь — числа и столкновения; вид — apps/client/src/Prospekt.tsx. Местные координаты сектора,
 // как в plateau.ts (мир x = 2400 + x). Документ: docs/locations/progress-audit/prospekt.md
 import type { Box, BoxKind } from '../world.ts';
+import type { Interactable } from '../mission.ts';
+import { S } from '../stages.ts';
 import { PLATEAU as P, PLATEAU_X0, PROSPECT_SHOPS } from './plateau.ts';
 
 const B = (x: number, z: number, w: number, d: number, kind: BoxKind, h: number, y?: number): Box => ({ x: PLATEAU_X0 + x, z, w, d, h, kind, ...(y !== undefined ? { y } : {}) });
@@ -31,7 +33,7 @@ export const SPIRE_AXIS = { w: 4.4, z0: FACADE_Z + 2.6, z1: P.alley.z0 };
 
 // ——— зал игровых автоматов: подъезд, зазывалы, рекламный щит ———
 export const AUTO_FRONT_Z = P.automatics.z - P.automatics.d / 2;
-export const AUTO_DOOR = { x: P.automatics.x, w: 5.4, h: 4.2, depth: 1.3 };
+export const AUTO_DOOR = { x: P.automatics.x, w: 5.4, h: 3.3, depth: 1.3 };   // проём; над козырьком — вывеска «ИГРОВЫЕ АВТОМАТЫ»
 /** Рекламный щит на двух ногах: подальше от фасада (#139), лицом к Проспекту и к залу */
 export const BILLBOARD = { x: -62, z: 66.6, w: 5.2, h: 2.6, y: 2.7, legs: 2.2 };
 
@@ -75,7 +77,7 @@ export const PROSPEKT_BOXES: Box[] = (() => {
   for (const [x, w] of SPIRE_COLS) b(x, SPIRE_PORTICO.z, w, w, 'pillar', SPIRE_PORTICO.h);
   for (const [x, z] of SPIRE_TORCH) b(x, z, 0.42, 0.42, 'pillar', 3.6);
   // зал автоматов: щёки подъезда; рекламный щит — две ноги
-  for (const s of [-1, 1]) b(AUTO_DOOR.x + s * (AUTO_DOOR.w / 2 + 0.35), AUTO_FRONT_Z - AUTO_DOOR.depth / 2, 0.7, AUTO_DOOR.depth, 'pillar', AUTO_DOOR.h + 1);
+  for (const s of [-1, 1]) b(AUTO_DOOR.x + s * (AUTO_DOOR.w / 2 + 0.35), AUTO_FRONT_Z - AUTO_DOOR.depth / 2, 0.7, AUTO_DOOR.depth, 'pillar', AUTO_DOOR.h + 0.6);
   for (const s of [-1, 1]) b(BILLBOARD.x + s * BILLBOARD.legs, BILLBOARD.z, 0.3, 0.3, 'pillar', BILLBOARD.y + BILLBOARD.h);
   // кафе: зал первого этажа вместо глухой коробки — подсобка за задней стеной, стены, витрины с проёмом двери, прилавок, этажи сверху
   for (const sh of PROSPECT_SHOPS) {
@@ -114,3 +116,9 @@ export const BARKER_LINES = [
 ];
 /** Где кричат зазывалы и на каком расстоянии слышно */
 export const BARKER_AT: [number, number, number] = [AUTO_DOOR.x, AUTO_FRONT_Z - 3, 9];
+/** Точки E района: прилавки кафе (сервер — apps/server/src/Plateau.ts, CAFE_MENU) */
+const ST = [S.light, S.raiders, S.ford, S.gate, S.ask, S.hub];
+export const PROSPEKT_INTERACT: Interactable[] = [
+  { id: 'zp_cafe_luna', name: `Буфет «Луна»: кофе с пломбиром за ${CAFE_MENU.zp_cafe_luna.cost} крышек`, x: PLATEAU_X0 + CAFE_COUNTER_AT(0)[0], z: CAFE_COUNTER_AT(0)[1], r: 1.4, hold: 0, stages: ST, place: true },
+  { id: 'zp_cafe_rodnik', name: 'Газировка без сиропа: стакан даром', x: PLATEAU_X0 + CAFE_COUNTER_AT(1)[0], z: CAFE_COUNTER_AT(1)[1], r: 1.4, hold: 0, stages: ST, place: true },
+];
