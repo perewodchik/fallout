@@ -46,33 +46,48 @@ function roadMap() {
   });
   const track = layer(g => { const dirt = PATHS.filter(p => !PAVED.includes(p)); for (const p of dirt) { g.lineWidth = 4.6; g.globalAlpha = 0.45; path(g, p); g.stroke(); } g.globalAlpha = 1; for (const p of dirt) for (const s of [-0.95, 0.95]) { g.save(); g.lineWidth = 0.75; g.globalAlpha = 0.8; g.beginPath(); p.forEach(([x, z], i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); const X = x - (b[1] - a[1]) / l * s, Z = z + (b[0] - a[0]) / l * s; i ? g.lineTo(X, Z) : g.moveTo(X, Z); }); g.stroke(); g.restore(); } });
   const paint = layer(g => { g.lineWidth = 0.2; g.setLineDash([3, 5]); path(g, ASPHALT[0].line); g.stroke(); g.setLineDash([]); g.lineWidth = 0.14; for (const s of [-4, 4]) { g.beginPath(); ASPHALT[0].line.forEach(([x, z], i) => i ? g.lineTo(x + s, z) : g.moveTo(x + s, z)); g.stroke(); } });
-  const px = new Uint8Array(W * H * 4); for (let i = 0; i < W * H; i++) { px[i * 4] = road[i * 4 + 3]; px[i * 4 + 1] = track[i * 4 + 3]; px[i * 4 + 2] = paint[i * 4 + 3]; px[i * 4 + 3] = 255; }
+  const px = new Uint8Array(W * H * 4); for (let i = 0; i < W * H; i++) { px[i * 4] = road[i * 4 + 3]; px[i * 4 + 1] = track[i * 4 + 3]; px[i * 4 + 2] = paint[i * 4 + 3]; px[i * 4 + 3] = road[i * 4 + 3]; }
+  // A — асфальт, размытый на ~1,5 м: обочина и край. По резкому R край дороги шёл ступенькой в треть метра — ровной кромкой по склону
+  blur(px, W, H, 3, Math.round(1.6 * MAP.k), 2);
   const t = new THREE.DataTexture(px, W, H); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t;
+}
+/** Размыть канал c картинки RGBA бегущей суммой: k проходов окна ±r по строкам и столбцам (≈ гаусс) */
+function blur(px: Uint8Array, W: number, H: number, c: number, r: number, k: number) {
+  const n = Math.max(W, H), line = new Float32Array(n), d = 2 * r + 1;
+  const pass = (count: number, len: number, at: (a: number, i: number) => number) => { for (let a = 0; a < count; a++) {
+    for (let i = 0; i < len; i++) line[i] = px[at(a, i) * 4 + c];
+    let sum = 0; for (let i = -r; i <= r; i++) sum += line[Math.max(0, Math.min(len - 1, i))];
+    for (let i = 0; i < len; i++) { px[at(a, i) * 4 + c] = sum / d; sum += line[Math.min(len - 1, i + r + 1)] - line[Math.max(0, i - r)]; } } };
+  for (let q = 0; q < k; q++) { pass(H, W, (y, x) => y * W + x); pass(W, H, (x, y) => y * W + x); }
 }
 /** Шум картинкой: в шейдере земли его два десятка выборок, считать каждую по формуле — лишние миллисекунды */
 function noiseTex() { const r = wildRng(99), px = new Uint8Array(256 * 256 * 4); for (let i = 0; i < px.length; i++) px[i] = r() * 256; const t = new THREE.DataTexture(px, 256, 256); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }
-/** Брусчатка: улица и площадь у колодца Сухого Ключа, площадь Холмов, улица Горы Мусора. [ax, az, bx, bz, ширина];
- *  отрезок нулевой длины — круглая площадь с этим поперечником. «Прогресс» мостит своя задача */
-const COBBLE: [number, number, number, number, number][] = [[392, 548, 375, 550, 5], [375, 550, 296, 552, 5], [330, 554, 330, 554, 17], [461, 96, 461, 96, 22], [1276, 60, 1382, 60, 6]];
+/** Брусчатка — только где её правда клали: улица и пятачок у колодца Сухого Ключа, круг камней у костра Холмов (собрали со старой
+ *  мостовой), улица Горы Мусора. [ax, az, bx, bz, ширина]; отрезок нулевой длины — круг с этим поперечником. Раньше площади Холмов
+ *  и Ключа были сплошь в плитке на 17–22 м — двор читался полом. «Прогресс» мостит своя задача */
+const COBBLE: [number, number, number, number, number][] = [[392, 548, 375, 550, 4.2], [375, 550, 296, 552, 4.2], [330, 554, 330, 554, 11], [460, 104.4, 460, 104.4, 6.5], [1276, 60, 1382, 60, 5.5]];
+/** Утоптанные дворы посёлков: [x, z, радиус]. Там ходят и ездят каждый день — травы и гари нет, грунт сбит в пыль с камешками */
+const YARDS: [number, number, number][] = [[446, 96, 27], [488, 95, 26], [330, 554, 34], [352, 550, 22], [1330, 60, 40], [1010, 250, 22], [1060, 46, 14], [1290, 600, 16], [330, 0, 26]];
 function groundMaterial() {
-  const g = pbr('dry_ground_rocks', 1), sand = pbr('gravelly_sand', 1), tar = pbr('road_damaged', 1), asph = pbr('asphalt_cracked', 1), mud = pbr('cracked_mud', 1), cob = pbr('cobblestone', 1);
+  const g = pbr('dry_ground_rocks', 1), sand = pbr('gravelly_sand', 1), tar = pbr('asphalt_02', 1), asph = pbr('asphalt_cracked', 1), mud = pbr('cracked_mud', 1), cob = pbr('cobblestone_floor_13', 1), trod = pbr('rocky_trail_02', 1), rock = pbr('rock_boulder_dry', 1);
   const mat = new THREE.MeshStandardMaterial({ map: g.map, normalMap: g.normalMap, roughness: 1, metalness: 0, envMapIntensity: 0.55 });
   const u = { uSand: { value: sand.map }, uTar: { value: tar.map }, uTarN: { value: tar.normalMap }, uRoad: { value: roadMap() }, uNoise: { value: noiseTex() }, uAsph: { value: asph.map }, uMud: { value: mud.map }, uMudN: { value: mud.normalMap }, uCob: { value: cob.map }, uCobN: { value: cob.normalMap },
+    uTrod: { value: trod.map }, uTrodN: { value: trod.normalMap }, uRock: { value: rock.map }, uYard: { value: YARDS.map(([x, z, r]) => new THREE.Vector3(x, z, r)) },
     uStreet: { value: COBBLE.map(([ax, az, bx, bz]) => new THREE.Vector4(ax, az, bx, bz)) }, uStreetW: { value: COBBLE.map(c => c[4]) }, uBox: { value: new THREE.Vector4(MAP.x0, MAP.z0, MAP.w, MAP.d) } };
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = 'attribute float cav; varying float vCav; varying vec3 vW, vGN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vW = (modelMatrix * vec4(position, 1.)).xyz; vGN = normal; vCav = cav;');
-    sh.fragmentShader = `varying vec3 vW, vGN; varying float vCav; uniform sampler2D uSand, uTar, uTarN, uRoad, uAsph, uMud, uMudN, uCob, uCobN; uniform vec4 uBox; float gRoad = 0., gMud = 0., gCob = 0.; vec2 gDx, gDy;
+    sh.fragmentShader = `varying vec3 vW, vGN; varying float vCav; uniform sampler2D uSand, uTar, uTarN, uRoad, uAsph, uMud, uMudN, uCob, uCobN, uTrod, uTrodN, uRock; uniform vec4 uBox; float gRoad = 0., gMud = 0., gCob = 0., gTrod = 0.; vec2 gDx, gDy;
 // выборка внутри ветки: производные берём снаружи, иначе на краю пятна мип-уровень скачет
 #define TG(t, s) textureGrad(t, vW.xz / (s), gDx / (s), gDy / (s))
-uniform vec4 uStreet[${COBBLE.length}]; uniform float uStreetW[${COBBLE.length}];
+uniform vec4 uStreet[${COBBLE.length}]; uniform float uStreetW[${COBBLE.length}]; uniform vec3 uYard[${YARDS.length}];
 uniform sampler2D uNoise; float gn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return texture2D(uNoise, (i + f + .5) / 256.).r; }
 // трещины: границы ячеек — плиты с углами, а не петли; возвращает расстояние до ближайшей трещины
 float crack(vec2 p){ p += vec2(gn(p * 1.9), gn(p * 1.9 + 31.)) * .55; vec2 i = floor(p), f = fract(p); float a = 9., b = 9.;
   for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y), o = texture2D(uNoise, (i + g + .5) / 256.).rg; float d = length(g + o - f); if (d < a) { b = a; a = d; } else b = min(b, d); } return b - a; }
 ` + sh.fragmentShader
       .replace('#include <map_fragment>', `
-        vec2 P = vW.xz; gDx = dFdx(P); gDy = dFdy(P); float n1 = gn(P * .05), n2 = gn(P * .31), n3 = gn(P * 1.7), nf = gn(P * 6.1);
+        vec2 P = vW.xz; gDx = dFdx(P); gDy = dFdy(P); vec3 wDx = dFdx(vW), wDy = dFdy(vW); float n1 = gn(P * .05), n2 = gn(P * .31), n3 = gn(P * 1.7), nf = gn(P * 6.1);
         // земля без повтора: та же картинка второй раз — повёрнутой на 37° и в другом шаге, доли по шуму. Раньше второй слой был
         // в шаге 17 м — растянутая, мыльная грязь пятнами по полсотни метров, а повтор шага 4 м читался решёткой
         float camD = distance(vW, cameraPosition);
@@ -86,45 +101,70 @@ float crack(vec2 p){ p += vec2(gn(p * 1.9), gn(p * 1.9 + 31.)) * .55; vec2 i = f
         vec3 col = mix(ground * vec3(.84, .78, .7), sandC * vec3(.84, .8, .74), sandM * .7);
         // большие пятна: выгоревшее, рыжее, с жухлой травой — чтобы степь не была одного цвета
         col *= mix(vec3(.98, .86, .74), vec3(.82, .84, .76), smoothstep(.3, .7, gn(P * .011 + 4.)));
-        float dry = smoothstep(.45, .75, gn(P * .035 + 9.) + (n2 - .5) * .5) * smoothstep(.75, .95, vGN.y); col = mix(col, col * vec3(.84, .84, .58), dry * .7);
-        float burnt = smoothstep(.6, .78, gn(P * .027 + 31.) + (n2 - .5) * .4 + (n3 - .5) * .12); col = mix(col, col * vec3(.4, .38, .37), burnt * .75);   // гарь: степь горела полосами
-        // склоны: глина слоями; ложбины темнее, гребни выбелены
-        float steep = smoothstep(.97, .84, vGN.y), lay = gn(vec2(vW.y * 2.6 + n2 * 1.2, P.x * .03)); vec3 clay = mix(vec3(.27, .18, .125), vec3(.5, .39, .28), lay) * (.75 + .5 * n3);
-        col = mix(col, clay, steep * .75); col *= clamp(1. - vCav * .55, .55, 1.1);   // гребни светлее, но не добела: выбеленные песком бугры на кадрах сверху были как сугробы
+        // дворы посёлков: утоптанный грунт с рваным краем; гари и жухлой травы там нет
+        float yard = 0.; for (int i = 0; i < ${YARDS.length}; i++) { vec3 Y = uYard[i]; yard = max(yard, 1. - smoothstep(Y.z * .5, Y.z, length(P - Y.xy) + (n2 - .5) * Y.z * .45 + (n3 - .5) * 2.5)); }
+        float dry = smoothstep(.45, .75, gn(P * .035 + 9.) + (n2 - .5) * .5) * smoothstep(.75, .95, vGN.y) * (1. - yard); col = mix(col, col * vec3(.84, .84, .58), dry * .7);
+        float burnt = smoothstep(.6, .78, gn(P * .027 + 31.) + (n2 - .5) * .4 + (n3 - .5) * .12) * (1. - yard); col = mix(col, col * vec3(.4, .38, .37), burnt * .75);   // гарь: степь горела полосами
+        if (yard > .001) { vec3 tr = TG(uTrod, 2.3).rgb * vec3(1.12, 1.12, 1.08);   // Rocky Trail 02: пыль с камешками, сбитая ногами
+          tr *= mix(vec3(.9, .88, .85), vec3(1.05, 1.03, 1.), smoothstep(.3, .7, n2)) * (.9 + .2 * n3);   // где ходят чаще — светлее
+          gTrod = yard * .9; col = mix(col, tr, gTrod); }
+        // склоны: глина слоями и камень выходами — с рисунком текстуры. Раньше склон заливался ровным цветом глины, и холмы читались мылом
+        float steep = smoothstep(.985, .84, vGN.y);
+        if (steep > .005) {
+          float top = smoothstep(.62, .78, vGN.y); vec3 rk = textureGrad(uRock, P / 3.4, gDx / 3.4, gDy / 3.4).rgb;
+          if (top < .99) { bool ax = abs(vGN.x) > abs(vGN.z); vec2 sp = ax ? vW.zy : vW.xy;   // круче 40° — проекция сбоку: сверху картинка тянется по склону
+            rk = mix(textureGrad(uRock, sp / 3.4, (ax ? wDx.zy : wDx.xy) / 3.4, (ax ? wDy.zy : wDy.xy) / 3.4).rgb, rk, top); }
+          float rl = clamp(dot(rk, vec3(.333)) / .34, .5, 1.6), lay = gn(vec2(vW.y * 2.6 + n2 * 1.2, P.x * .03));
+          vec3 clay = mix(vec3(.27, .18, .125), vec3(.5, .39, .28), lay) * (.78 + .44 * n3) * rl;
+          float stony = smoothstep(.45, .7, gn(P * .045 + 51.) + (n3 - .5) * .3 + (n1 - .5) * .3);   // каменистые выходы пятнами
+          vec3 sl = mix(clay, rk * vec3(.78, .66, .52), stony * .65);
+          // промоины: тёмные борозды вдоль склона, поперёк их нет
+          vec2 dn = normalize(vGN.xz + 1e-5); float rill = gn(vec2(dot(P, vec2(-dn.y, dn.x)) * 1.4, dot(P, dn) * .12) + 13.);
+          sl *= 1. - .32 * smoothstep(.55, .8, rill) * smoothstep(.96, .86, vGN.y);
+          col = mix(col, sl, steep * .8); gTrod *= 1. - steep; }
+        col *= clamp(1. - vCav * .55, .55, 1.1);   // гребни светлее, но не добела: выбеленные песком бугры на кадрах сверху были как сугробы
         col = mix(col, vec3(.2, .17, .12), smoothstep(-.3, -1.6, vW.y) * step(vW.z, -258.));   // мокрый ил у реки
         float bed = smoothstep(-.9, -2., vW.y + (n2 - .5) * .9) * step(-258., vW.z);
         // такыры: в ровных низинах стояла вода — теперь там глина коркой, пятнами с рваным краем
-        float tak = smoothstep(.66, .8, gn(P * .019 + 17.) + (n2 - .5) * .32 + (n3 - .5) * .1) * smoothstep(.95, .99, vGN.y) * clamp(.45 + vCav * 2.5, 0., 1.) * (1. - steep);
+        float tak = smoothstep(.66, .8, gn(P * .019 + 17.) + (n2 - .5) * .32 + (n3 - .5) * .1) * smoothstep(.95, .99, vGN.y) * clamp(.45 + vCav * 2.5, 0., 1.) * (1. - steep) * (1. - yard);
         if (bed + tak > .001) { vec3 mudC = TG(uMud, 2.4).rgb * vec3(1.08, 1., .92);   // дно сухого русла: потрескавшаяся глина
           col = mix(col, mudC * (.8 + .3 * n3), bed * .85); col = mix(col, mudC * mix(vec3(.9, .86, .8), vec3(1.), n2) * (.86 + .2 * n1), tak * (.42 + .28 * n3)) /* корка просвечивает землёй: сплошной слой читался как плитка */; gMud = max(bed, tak); }
         vec2 ruv = (P - uBox.xy) / uBox.zw; vec4 R = (ruv.x > 0. && ruv.y > 0. && ruv.x < 1. && ruv.y < 1.) ? texture2D(uRoad, ruv) : vec4(0.);
         col = mix(col, sandC * vec3(.78, .7, .6) * (.8 + .3 * n3), clamp(R.g * (.75 + .5 * n2), 0., .9));   // накатанная колея
-        // асфальт: выветрен, в трещинах и заплатах, по краю — щебень, местами занесён песком
+        // асфальт: выгоревший серый, в трещинах и заплатах; по краю — щебень и песок, местами занесён от обочин
         float e = R.r + (n3 - .5) * .36 + (nf - .5) * .34 + (gn(P * 17.) - .5) * .2, as = smoothstep(.47, .53, e);
-        // вдали от дорог асфальт не считаем: раньше его выборки и полтора десятка шумов шли на каждый пиксель степи
-        if (R.r < .003) col = mix(col, ground * .55 + vec3(.1, .09, .075), smoothstep(.12, .46, e) * .7);
+        // вдали от дорог асфальт не считаем: раньше его выборки и полтора десятка шумов шли на каждый пиксель степи. A — асфальт, размытый на полтора метра
+        if (R.a < .004) col = mix(col, ground * .55 + vec3(.1, .09, .075), smoothstep(.12, .46, e) * .7);   // щебень пятнами по степи
         else {
-        float relay = max(smoothstep(.46, .54, gn(P * .013 + 40.)), smoothstep(.62, .66, gn(P * .16 + 20.)));   // перекладка кусками и заплаты — другим асфальтом
-        vec3 tt = TG(uTar, 5.).rgb; if (relay > .001 && e > .4) tt = mix(tt, TG(uAsph, 4.).rgb * vec3(1.1, 1.05, .95), relay); float lum = dot(tt, vec3(.33)); vec3 tar = mix(vec3(lum), tt, .25) * vec3(1.08, 1., .9) * (.7 + .5 * gn(P * .23)) + .03;
-        tar *= mix(1., .55, smoothstep(.62, .66, gn(P * .16 + 20.)) * .8);                       // заплаты
+        // обочина: полоса щебня с песком до ~2 м от края, у самого края — крошки асфальта. Раньше асфальт обрывался ровной кромкой прямо в склон
+        float sh = smoothstep(.02, .42, R.a + (n3 - .5) * .22 + (nf - .5) * .16) * (1. - as);
+        vec3 grav = mix(ground * .6 + vec3(.075, .07, .06), sandC * .86, smoothstep(.3, .7, gn(P * 2.1 + 5.))) * (.8 + .4 * gn(P * 9.3));
+        col = mix(col, grav, sh * .8);
+        col = mix(col, vec3(.1, .095, .085) * (.8 + .4 * nf), smoothstep(.7, .78, gn(P * 3.7 + 17.)) * smoothstep(.25, .5, R.a) * (1. - as) * .75);
+        float patchM = smoothstep(.62, .66, gn(P * .16 + 20.)), relay = max(smoothstep(.46, .54, gn(P * .013 + 40.)), patchM);   // перекладка кусками и заплаты — другим, тёмным асфальтом
+        vec3 tt = TG(uTar, 3.2).rgb; if (relay > .001 && e > .4) tt = mix(tt, TG(uAsph, 4.).rgb * vec3(1.1, 1.06, 1.), relay); float lum = dot(tt, vec3(.33));
+        vec3 tar = mix(vec3(lum), tt, .4) * vec3(1.2, 1.14, 1.04) * (.82 + .36 * gn(P * .23)) + .012;   // Asphalt 02, выгорел до серого: чёрный и плоский асфальт на кадрах стенда
+        tar *= mix(1., .62, patchM * .8);                                                       // заплаты
         if (as > .01) { float net = smoothstep(.4, .62, gn(P * .2 + 2.)), big = crack(P * .42), small = crack(P * 1.9 + 3.), wd = .5 + n2;
           float bigM = smoothstep(.42, .72, gn(P * .06 + 5.)), brk = smoothstep(.25, .55, gn(P * .8 + 7.));   // крупные швы — пятнами и с разрывами, иначе дорога ложится ровной «черепахой»
-          tar *= 1. - .35 * net * gn(P * 2.3); tar = mix(tar, sandC * .62, smoothstep(.07, .02, big * wd) * .4 * bigM); tar = mix(tar, vec3(.04, .03, .022), clamp(smoothstep(.026, .008, big * wd) * bigM * brk + smoothstep(.11, .03, small) * net * .8, 0., 1.) * .9); }   // плиты, «сетка» и песок в швах
+          tar *= 1. - .3 * net * gn(P * 2.3); tar = mix(tar, sandC * .62, smoothstep(.07, .02, big * wd) * .45 * bigM); tar = mix(tar, vec3(.035, .03, .025), clamp(smoothstep(.026, .008, big * wd) * bigM * brk + smoothstep(.11, .03, small) * net * .8, 0., 1.) * .85); }   // плиты, «сетка» и песок в швах
         tar = mix(tar, vec3(.62, .58, .48), smoothstep(.3, .5, R.b) * smoothstep(.42, .62, n3 * .45 + gn(P * .7) * .35 + nf * .25) * .75);
-        tar *= mix(.62, 1., smoothstep(.53, .62, e));                                               // сколотый край
-        float drift = smoothstep(.66, .86, gn(P * vec2(.09, .13) + 11.) + (n2 - .5) * .35); tar = mix(tar, sandC * .9, drift * .78);
-        col = mix(col, ground * .55 + vec3(.1, .09, .075), smoothstep(.12, .46, e) * (1. - as) * .7);   // щебень у края и в ямах
-        col = mix(col, tar, as); gRoad = as * (1. - drift * .8); gMud *= 1. - as; }
-        // брусчатка поверх асфальта: площадь мостили по старой дороге, по рваному краю асфальт выходит из-под камня
+        tar *= mix(.78, 1., smoothstep(.53, .62, e));                                               // сколотый край
+        // песок заносит от обочин языками; посреди дороги — редкие пятна, а не размазанная полоса
+        float edgeA = 1. - smoothstep(.5, .82, R.a), drift = smoothstep(.2, .62, edgeA * 1.15 - .3 + (gn(P * vec2(.5, .7) + 11.) - .5) * .9 + (n3 - .5) * .35 + (nf - .5) * .25);
+        tar = mix(tar, sandC * .9 * (.85 + .3 * nf), drift * .85);
+        col = mix(col, tar, as); gRoad = as * (1. - drift * .8); gMud *= 1. - as; gTrod *= 1. - as; }
+        // брусчатка поверх асфальта: мостили по старой дороге; камни выбиты пятнами, к краю чаще, по рваному краю — в грунт
         float cd = 1e4; for (int i = 0; i < ${COBBLE.length}; i++) { vec4 S = uStreet[i]; vec2 ab = S.zw - S.xy; float t = clamp(dot(P - S.xy, ab) / max(dot(ab, ab), 1e-4), 0., 1.); cd = min(cd, length(P - S.xy - ab * t) - uStreetW[i] * .5); }
-        if (cd < 1.5) { float cm = smoothstep(.9, -.6, cd + (n3 - .5) * 1.4 + (nf - .5) * .5) * smoothstep(.2, .42, gn(P * .7 + 23.) + (n3 - .5) * .3);
-          vec3 cobC = TG(uCob, 1.9).rgb * vec3(.64, .58, .49) * (.8 + .35 * gn(P * .08 + 3.));   // камень серый, но в пыли: светлая брусчатка горела, как свежий тротуар
-          cobC = mix(mix(cobC, sandC * .8, .22), sandC * .82, smoothstep(.42, .75, gn(P * .21 + 29.) + (n2 - .5) * .3) * .75);
-          col = mix(col, cobC, cm); gCob = cm; gRoad *= 1. - cm; gMud *= 1. - cm; }
+        if (cd < 2.5) { float cm = smoothstep(1.2, -1.6, cd + (n3 - .5) * 1.8 + (nf - .5) * .6);
+          float lost = smoothstep(.6, .7, gn(P * 2.3 + 23.) + (1. - cm) * .4 + (n2 - .5) * .25); cm *= 1. - lost * .92;
+          vec3 cobC = TG(uCob, 1.7).rgb * vec3(.92, .88, .82) * (.84 + .3 * gn(P * .08 + 3.));   // Cobblestone Floor 13: камни в земле, песок в швах
+          cobC = mix(cobC, sandC * .85, .12 + smoothstep(.42, .75, gn(P * .21 + 29.) + (n2 - .5) * .3) * .4);
+          col = mix(col, cobC, cm); gCob = cm; gRoad *= 1. - cm; gMud *= 1. - cm; gTrod *= 1. - cm; }
         diffuseColor.rgb *= col * (.86 + .28 * gn(P * .004));`)
       .replace('#include <normal_fragment_maps>', `
-        vec3 mapN = texture2D(normalMap, vW.xz / 4.).xyz; if (gMud > .001) mapN = mix(mapN, TG(uMudN, 2.4).xyz, gMud); if (gCob > .001) mapN = mix(mapN, TG(uCobN, 1.9).xyz, gCob); if (gRoad > .001) mapN = mix(mapN, TG(uTarN, 5.).xyz, gRoad); mapN = mapN * 2. - 1.; mapN.xy *= normalScale * 1.15; normal = normalize(tbn * mapN);`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .8, gRoad); roughnessFactor = mix(roughnessFactor, .7, gCob * .5);');
+        vec3 mapN = texture2D(normalMap, vW.xz / 4.).xyz; if (gTrod > .001) mapN = mix(mapN, TG(uTrodN, 2.3).xyz, gTrod); if (gMud > .001) mapN = mix(mapN, TG(uMudN, 2.4).xyz, gMud); if (gCob > .001) mapN = mix(mapN, TG(uCobN, 1.7).xyz, gCob); if (gRoad > .001) mapN = mix(mapN, TG(uTarN, 3.2).xyz, gRoad); mapN = mapN * 2. - 1.; mapN.xy *= normalScale * 1.15; normal = normalize(tbn * mapN);`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .82, gRoad); roughnessFactor = mix(roughnessFactor, .75, gCob * .5);');
   };
   mat.customProgramCacheKey = () => 'wasteland-ground';
   return mat;

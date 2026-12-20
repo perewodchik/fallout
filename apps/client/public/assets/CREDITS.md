@@ -23,6 +23,9 @@
 - `tex/*` города «Прогресс» (19.12.2026, Diffuse, ARM, нормали GL; WebP 1k): White Stucco 02, Yellow Plaster, Terrazzo Tiles, Herringbone Brick, Clay Roof Tiles 02, Large Red Bricks, Sandstone Blocks 08 (облицовка и цоколь Арки)
 - `tex/gravelly_sand_*` (19.12.2026, Diffuse, ARM, нормали GL; WebP 1k) — Gravelly Sand (Dario Barresi): песок с камешками снаружи стены «Прогресса» (wasteGround.ts)
 - `tex/rock_boulder_dry_*` (19.12.2026, Diffuse, ARM, нормали GL; WebP 1k) — Rock Boulder Dry (Dimitrios Savva, Rico Cilliers): валуны пустоши (rockMat в Wasteland.tsx)
+- `tex/cobblestone_floor_13_*` (20.12.2026, Diffuse, ARM, нормали GL; WebP 1k) — Cobblestone Floor 13 (Rob Tuytel): брусчатка посёлков долины — улица Сухого Ключа, круг у костра Холмов, улица Горы Мусора (groundMaterial в Wasteland.tsx)
+- `tex/asphalt_02_*` (20.12.2026, Diffuse, ARM, нормали GL; WebP 1k) — Asphalt 02 (Rob Tuytel): выгоревший асфальт дорог пустоши (groundMaterial в Wasteland.tsx)
+- `tex/rocky_trail_02_*` (20.12.2026, Diffuse, ARM, нормали GL; WebP 1k) — Rocky Trail 02 (Amal Kumar): утоптанная земля дворов посёлков (groundMaterial в Wasteland.tsx)
 - `hdri/wasteland_clouds_puresky_2k.hdr` — Wasteland Clouds (Pure Sky), небо поверхности
 
 - `props/*.glb` убежища: Arm Chair 01, Cardboard Box 01, Desk Lamp Arm 01, Drawer Cabinet, Fire Alarm, Hand Truck, Industrial Storage Cart, Industrial Wall Lamp, Korean Fire Extinguisher 01, Medical Box, Metal Office Desk, Metal Stool 01, Metal Toolbox, Potted Plant 02, Power Box 01, School Chair 01, Security Camera 01, Sofa 02, Steel Frame Shelves 03, Vintage Telephone Wall Clock, Wall Clock, Wheelchair 01 (упрощены, текстуры пересжаты в WebP; на крышке Medical Box английская надпись заменена на «АПТЕЧКА», на Korean Fire Extinguisher 01 — «ОГНЕТУШИТЕЛЬ» и своя бирка проверки, на Fire Alarm — «ТЯНИ ВНИЗ», буквы нарисованы шрифтом DejaVu Sans Bold, свободная лицензия Bitstream Vera)
