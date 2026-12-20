@@ -5,7 +5,7 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { PLATEAU, PLATEAU_X0, ARCH_KASSY, CARAVANS, ALL_SHACKS, SLUM_FENCES, fenceSpans, SLUM_FRONT, SLUM_SHOPS, SLUM_FRONT_Z, LIDA_SHACK, houseDoorDx, houseRoom, shopCounter, SHOP_FLOOR, slumFrontH, SLUM_ROAD, ARCH_PLAZA, ROAD_HOLES, SERP_POINTERS, POINTER_Z, RULES_SIGN, BAR, SLUM_BUMPS, ARCH_VENDORS, SLUM_POOR, vendorStall, KASSA, shackCells, shackFurniture, shackCellAt, type ShackCell } from '@db/shared';
+import { PLATEAU, PLATEAU_X0, ARCH_KASSY, CARAVANS, ALL_SHACKS, SLUM_FENCES, fenceSpans, SLUM_FRONT, SLUM_SHOPS, SLUM_FRONT_Z, LIDA_SHACK, houseDoorDx, houseRoom, shopCounter, SHOP_FLOOR, slumFrontH, SLUM_ROAD, ARCH_PLAZA, ROAD_HOLES, SERP_POINTERS, POINTER_Z, RULES_SIGN, BAR, SLUM_BUMPS, ARCH_VENDORS, SLUM_POOR, vendorStall, KASSA, shackCells, shackFurniture, shackCellAt, type ShackCell, TURN_ROTORS, TURNSTILES, turnstileX, rideTime } from '@db/shared';
 import { Kit, MT, W, rnd, noRay, std, type MK } from './PlateauKit';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { pbr } from './pbr';
@@ -200,6 +200,22 @@ function Seller({ i }: { i: number }) {
   const S = SELLERS[i], ch = useCharacter(S.look, 'idle', SELLER_KIT), g = useRef<THREE.Group>(null!);
   useFrame((_, dt) => { if (!ch || !g.current) return; const near = Math.hypot(net.me.x - W(S.x), net.me.z - S.z) < 35; g.current.visible = near; if (near) ch.update(dt); });
   return <group ref={g} position={[W(S.x), 0, S.z]}>{ch && <primitive object={ch.root} />}</group>;
+}
+/** #081 ротор открытого турникета проворачивается на 120°, когда герой проходит его сценой (zp_turn_in / zp_turn_out): толкают штангу
+ *  по ходу движения — на вход к северу, на выход к югу. Ось наклонена к проходу, как у тумбы в Plateau.tsx; три штанги, так что после
+ *  поворота ротор выглядит как до него — помнить угол не нужно */
+function TurnRotors() {
+  const list = useMemo(() => Object.entries(TURN_ROTORS).map(([id, i]) => ({ id, i, sign: id.endsWith('_in') ? 1 : -1 })), []), refs = useRef<(THREE.Group | null)[]>([]);
+  const geo = useMemo(() => ({ arm: new THREE.CylinderGeometry(0.018, 0.018, 0.5, 8), hub: new THREE.CylinderGeometry(0.07, 0.07, 0.12, 12) }), []), mat = MT().steel;
+  useFrame(() => { const now = performance.now();
+    list.forEach(({ id, sign }, n) => { let a = 0;
+      for (const rd of net.rides.values()) if (rd.id === id) { const t = (now - rd.at) / 1000, f = Math.min(1, Math.max(0, (t - 1.25) / 0.9)); if (t < rideTime(id) + 0.5) a = Math.max(a, f * f * (3 - 2 * f)); }
+      const g = refs.current[n]; if (g) g.rotation.y = sign * a * Math.PI * 2 / 3; }); });
+  return <>{list.map(({ i }, n) => <group key={i} position={[W(turnstileX(i)) + 0.2, 0.95, P.wall.z1]} rotation-x={-Math.PI / 4}>
+    <mesh geometry={geo.hub} material={mat} />
+    <group ref={el => { refs.current[n] = el; }}>{[0, 1, 2].map(j => <group key={j} rotation-y={j * Math.PI * 2 / 3 + (TURNSTILES.open.includes(i) ? 0.35 : 0)}>
+      <mesh geometry={geo.arm} material={mat} position={[0.25, 0, 0]} rotation-z={-Math.PI / 2} /></group>)}</group>
+  </group>)}</>;
 }
 function VendorProps() {
   const junk = ARCH_VENDORS.find(v => v.stall === 'junk')!, [sx, sz] = vendorStall(junk);
@@ -421,7 +437,7 @@ function makeAll(k: Kit) { for (const f of [makeGroundSlum, makeRim, makeSigns, 
 /** Весь второй заход района. Монтирует Plateau.tsx рядом с SlumStreet */
 export function SlumOverhaul() {
   return <group name="slum-overhaul">
-    <SBuilt make={makeAll} /><Ridges /><VendorProps />{SELLERS.map((_, i) => <Seller key={i} i={i} />)}
+    <SBuilt make={makeAll} /><Ridges /><VendorProps /><TurnRotors />{SELLERS.map((_, i) => <Seller key={i} i={i} />)}
     {SERP_POINTERS.map(x => <group key={x}>
       <Sign text="СЕРПАНТИН ►" sub="в долину" pos={[W(x - 1.25), 2.55, POINTER_Z - 0.03]} rot={Math.PI} w={2.4} color={PAL.amber} />
       <Sign text="◄ СЕРПАНТИН" sub="в долину" pos={[W(x - 1.25), 2.55, POINTER_Z + 0.03]} w={2.4} color={PAL.amber} />

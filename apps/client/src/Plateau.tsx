@@ -17,7 +17,7 @@ import { SlumOverhaul } from './SlumOverhaul';
 import {
   PLATEAU, PLATEAU_X0, PLATEAU_BOXES, LIDA_DOOR, HOUSE7, PARTERRES, PARTERRE_VASES, HOUSE_KIND, HOUSE_FENCE, YARD_LOUNGE, STREET_CANS, PARK_BENCHES, PROSPECT_SHOPS, CAFE_TABLES, TOPIARY, SLUM_SHACKS, PROSPECT_LAMPS, PROSPECT_BEDS, PROSPECT_BENCHES, ALLEY_LAMPS, ALLEY_PLANTS, SLUM_LAMPS, FIRE_BARRELS, CARAVANS, TOLK_STALLS, RAIL_PILLARS, FUTURE_HOUSES, CROWD_LOOPS, ZAVTRA,
   ARCH_KASSY, ARCH_BOOTHS, ROBOT_POSTS, WHEEL_PIT, PARK_SIGN, TOLK_SIGN, KVARTAL_SIGN, ALLEY_LAMP_X, ALLEY_PLANT_X, STELE_X, STELE_Z, SLUM_LAMP_Z, FIRE_Z, SERP_GATE_Z, GARLAND_R, CAROUSEL_BENCH_R, design,
-  inPlateau, isBetween, wallPylons, TURNSTILES, turnstileX, SLUM_BOXES, KASSA, type Look,
+  inPlateau, isBetween, wallPylons, TURNSTILES, TURN_ROTORS, turnstileX, SLUM_BOXES, KASSA, type Look,
 } from '@db/shared';
 import { net } from './net';
 import { Inst, Sign, PlateauNpcs, type P as InstP } from './Surface';
@@ -102,8 +102,8 @@ function makeWall(k: Kit) {
     else for (const a of [-1, 1]) k.add('redN', new THREE.BoxGeometry(0.15, 0.03, 0.01), wx, 1.5, z - 0.265, [0, 0, a * Math.PI / 4]);
     if (i === TURNSTILES.n - 1) continue;
     // ротор: ось наклонена к входящим, три штанги по 120°; верхняя — горизонтально поперёк прохода
-    const hx = wx + 0.2, hy = 0.95, c = Math.SQRT1_2; k.cyl('steel', hx, hy, z, 0.07, 0.12, 0.07, 12, [Math.PI / 4, 0, 0]);
-    for (let j = 0; j < 3; j++) { const f = j * Math.PI * 2 / 3 + (open ? 0.35 : 0), dx = Math.cos(f), dy = -Math.sin(f) * c, dz = -Math.sin(f) * c, L = 0.5;
+    const hx = wx + 0.2, hy = 0.95, c = Math.SQRT1_2; if (!Object.values(TURN_ROTORS).includes(i)) k.cyl('steel', hx, hy, z, 0.07, 0.12, 0.07, 12, [Math.PI / 4, 0, 0]);   // роторы проходов со сценой крутятся: SlumOverhaul.tsx
+    for (let j = 0; j < 3 && !Object.values(TURN_ROTORS).includes(i); j++) { const f = j * Math.PI * 2 / 3 + (open ? 0.35 : 0), dx = Math.cos(f), dy = -Math.sin(f) * c, dz = -Math.sin(f) * c, L = 0.5;
       const g = new THREE.CylinderGeometry(0.018, 0.018, L, 8); g.rotateX(Math.PI / 2); g.lookAt(new THREE.Vector3(dx, dy, dz)); k.add('steel', g, hx + dx * L / 2, hy + dy * L / 2, z + dz * L / 2); }
     // поручень от конца штанги до соседней тумбы: проход остаётся 0,7 м
     const r0 = x + 0.16 + 0.7, r1 = turnstileX(i + 1) - 0.16; for (const px of [r0, r1]) k.cyl('steel', W(px), 0.48, z, 0.025, 0.96, 0.025, 8); k.cyl('steel', W((r0 + r1) / 2), 0.96, z, 0.03, r1 - r0, 0.03, 8, [0, 0, Math.PI / 2]);

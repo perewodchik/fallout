@@ -337,6 +337,8 @@ export const turnstileX = (i: number) => TURNSTILES.x0 + i * (TURNSTILES.x1 - TU
 /** Середина прохода у открытой тумбы i: между тумбой и поручнем соседней */
 const turnGap = (i: number) => turnstileX(i) + 0.16 + 0.35;
 export const TURN_IN_X = turnGap(6), TURN_OUT_X = turnGap(4);
+/** Роторы, что проворачиваются на глазах при проходе (сцена → номер тумбы): их рисует SlumOverhaul.tsx (TurnRotors), не общий кит Арки */
+export const TURN_ROTORS: Record<string, number> = { zp_turn_in: 6, zp_turn_out: 4 };
 /** Точка E входа у турникетов (мировые): на неё же ведёт метка M11 */
 export const TURN_IN_AT = pw(TURN_IN_X, P.wall.z1 + 2.3);
 /** Кассы Арки снаружи и будки Справочного бюро и Сберкассы внутри (центры) */
