@@ -6,7 +6,7 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { VaultDoor } from './VaultDoor';
-import { WORLD, INTERACT, STAGES, ROOM_LOCKERS, ROOM_PIPS, S, alarmOn, vaultGoal, levelAt, type Box, type Interactable } from '@db/shared';
+import { WORLD, INTERACT, STAGES, ROOM_LOCKERS, ROOM_PIPS, S, alarmOn, vaultGoal, levelAt, CAVE, cavePoint, type Box, type Interactable } from '@db/shared';
 import { roomTasks, interactHidden } from './MissionHud';
 import { Surface } from './Surface';
 import { pbr } from './pbr';
@@ -120,11 +120,10 @@ function BoxView({ b, i }: { b: Box; i: number }) {
 /** Пещера за гермодверью: цельный неровный свод, к выходу сужается до пролома с дневным светом */
 function Cave() {
   const { wall, floor } = useMemo(() => {
-    const N = 40, K = 34, pos: number[] = [], uv: number[] = [], idx: number[] = [];
+    // свод — из общей формулы (shared vaultCave.ts): по ней же стоят коробки стен
+    const N = CAVE.cols, K = CAVE.rows, pos: number[] = [], uv: number[] = [], idx: number[] = [];
     for (let k = 0; k <= K; k++) for (let i = 0; i <= N; i++) {
-      const z = -11.6 - k * 0.5, a = Math.PI * i / N, t = THREE.MathUtils.smoothstep(-z, 22.5, 26.4), w = 6.7 + (2.9 - 6.7) * t, h = 5.9 + (4.2 - 5.9) * t;
-      const n = (1 - t * 0.75) * (0.34 * Math.sin(z * 1.3 + a * 5) * Math.cos(a * 9 + z * 0.7) + 0.2 * Math.sin(z * 3.1 - a * 13) + 0.09 * Math.sin(z * 7 + a * 11)), sq = 1 / Math.max(Math.abs(Math.cos(a)) ** 1.0, Math.abs(Math.sin(a)) ** 0.7, 0.75);
-      pos.push(Math.cos(a) * sq * (w + n), Math.max(0, Math.sin(a) * Math.min(1.08, sq) * (h + n)) - 0.05, z); uv.push(a * 2, z / 3);
+      const [x, y, z] = cavePoint(k, i); pos.push(x, y, z); uv.push(Math.PI * i / N * 2, z / 3);
       if (k < K && i < N) { const o = k * (N + 1) + i; idx.push(o, o + 1, o + N + 1, o + 1, o + N + 2, o + N + 1); }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();

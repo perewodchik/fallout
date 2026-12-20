@@ -30,7 +30,7 @@ const huge = (p: Part) => Math.max(...dims(p)) > 60;
 /** Большие, но тонкие (полы, крыши одной сеткой) — годятся как опора для висящего. */
 const slab = (p: Part) => huge(p) && dims(p)[1] < 1.5;
 
-export function analyze(parts: Part[], slices: Slice[], boxes: Box[], terrainAt: (x: number, z: number) => number, reach: (x: number, z: number, r?: number) => boolean, zoneOf: (x: number) => number): Finding[] {
+export function analyze(parts: Part[], slices: Slice[], boxes: Box[], terrainAt: (x: number, z: number) => number, reach: (x: number, z: number, r?: number) => boolean, zoneOf: (x: number) => number, people: [number, number][] = []): Finding[] {
   const seenIn = (p: Part, x: number) => (p.zones >> zoneOf(x)) & 1;
   const out: Finding[] = [];
   const P = parts.filter(p => p.of === undefined && (!huge(p) || slab(p)));
@@ -121,6 +121,8 @@ export function analyze(parts: Part[], slices: Slice[], boxes: Box[], terrainAt:
   };
   for (const b of boxes) {
     if (b.kind === 'bound' || b.kind === 'water') continue; // границы и вода невидимы намеренно
+    // коробка тела жителя (вербовщик на плато): человек — модель со скелетом, её срезы на поясе проверка не строит
+    if (people.some(([x, z]) => Math.hypot(b.x - x, b.z - z) < 0.3)) continue;
     const g = terrainAt(b.x, b.z), y0 = Math.max(bLow(b), g) + 0.2, y1 = Math.min(b.h, y0 + 1.5);
     if (y1 - y0 < 0.2 || b.w * b.d < 0.04) continue;
     // куски слитых сеток Build (of) тоже вид: срезы стен есть только на высоте пояса над землёй, и мебель второго этажа (дом №17) без них была «невидимой»

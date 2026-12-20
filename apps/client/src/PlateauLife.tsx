@@ -79,7 +79,8 @@ function Recruiter() {
   const pole = useMemo(() => pbr('weathered_planks', 1, { proj: true, color: '#7a6550' }), []);   // древко: узор по метрам, а не растянут на 3 м
   const g = useRef<THREE.Group>(null!);
   useFrame((_, dt) => { if (!ch) return; const dx = net.me.x - W(RECRUITER.x), dz = net.me.z - RECRUITER.z; if (Math.hypot(dx, dz) < 15) g.current.rotation.y = THREE.MathUtils.lerp(g.current.rotation.y, Math.atan2(dx, dz), Math.min(1, dt * 3)); ch.update(dt); });
-  return <group ref={g} position={[W(RECRUITER.x), 0, RECRUITER.z]} rotation-y={RECRUITER.yaw}>
+  // resident: коробка тела в plateau.ts стоит на его месте — проверка мира знает, что это человек
+  return <group ref={g} position={[W(RECRUITER.x), 0, RECRUITER.z]} rotation-y={RECRUITER.yaw} userData={{ resident: true }}>
     {ch && <primitive object={ch.root} />}
     <mesh position={[0.45, 1.6, 0.1]} material={pole} raycast={noRay}><cylinderGeometry args={[0.03, 0.03, 3.2, 6]} /></mesh>
     <mesh position={[0.45, 2.75, 0.14]} material={mat} raycast={noRay} castShadow><planeGeometry args={[0.8, 1.2]} /></mesh>

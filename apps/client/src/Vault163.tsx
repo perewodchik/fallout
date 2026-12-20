@@ -149,7 +149,8 @@ function Nanny({ path, wait }: { path: [number, number][]; wait: number }) {
     if (s.t > 0) { s.t -= dt; return; } const [x, z] = path[(s.i + 1) % path.length], dx = x - o.position.x, dz = z - o.position.z, d = Math.hypot(dx, dz); if (d < 0.1) { s.i = (s.i + 1) % path.length; s.t = 2.5; return; }
     const k = Math.min(d, dt * 0.7) / d; o.position.x += dx * k; o.position.z += dz * k; let a = Math.atan2(dx, dz) - o.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); o.rotation.y += a * Math.min(1, dt * 4);
   });
-  return <group ref={g} position={[path[0][0], 0, path[0][1]]}><Static make={make} /><group ref={head}><Static make={top} /></group></group>;
+  // ходит, как житель: у жителей коробок нет, проверка мира их не режет
+  return <group ref={g} position={[path[0][0], 0, path[0][1]]} userData={{ passable: true }}><Static make={make} /><group ref={head}><Static make={top} /></group></group>;
 }
 /** Мониторы пульта: номер смены, дата и сколько спят; «сердце сна»; лампы узлов; решётка Кречета */
 function Monitors() {

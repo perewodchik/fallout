@@ -5,7 +5,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { IZDELIE, levelAt, type Box } from '@db/shared';
+import { IZDELIE, BOMB7, levelAt, type Box } from '@db/shared';
 import { net } from './net';
 import { pbr } from './pbr';
 import { Sign } from './Surface';
@@ -211,14 +211,14 @@ export function IzdelieBomb() {
 
       {/* Корпус «Изделия № 7» (отсутствует, если взорвано — остаётся стеклянная воронка) */}
       {!isBlown ? (
-        <group position={[0, 1.6, 0.15]} rotation={[-0.44, 0.58, 0.06]}>
+        <group position={[0, BOMB7.y, BOMB7.dz]} rotation={BOMB7.rot}>
           {/* Основной цилиндрический корпус длиной с автобус */}
           <mesh rotation-x={Math.PI / 2} material={hullMat} castShadow receiveShadow>
-            <cylinderGeometry args={[1.05, 1.12, 5.8, 24]} />
+            <cylinderGeometry args={[1.05, BOMB7.r, BOMB7.len, 24]} />
           </mesh>
           {/* Носовой обтекатель, ушедший в глину и воду */}
           <mesh position={[0, 0, -3.7]} rotation-x={-Math.PI / 2} material={darkMetal} castShadow>
-            <coneGeometry args={[1.05, 1.9, 24]} />
+            <coneGeometry args={[BOMB7.noseR, BOMB7.nose, 24]} />
           </mesh>
           {/* Усиленные обручи по корпусу */}
           {[-2.1, -0.4, 1.5, 2.75].map((z, i) => (
@@ -403,7 +403,7 @@ export function IzdelieLandmarks() {
       <Sign text="ПОЧТА ИЗДЕЛИЯ" sub="письма долины · Нюра" pos={[772, 2.6, -36.2]} w={3.6} color="#e5eef6" bg="#233b54" />
 
       {/* Уличные фонарные столбы Изделия (загораются тёплым светом при запуске «Солнца-2») */}
-      {[[742, 10], [758, 10], [738, -8], [762, -8]].map(([lx, lz], i) => (
+      {IZDELIE.lamps.map(([lx, lz], i) => (
         <group key={i} position={[lx, 0, lz]}>
           <mesh position-y={2.15} material={rust} castShadow><cylinderGeometry args={[0.06, 0.09, 4.3, 8]} /></mesh>
           <mesh position={[0.28, 4.2, 0]} material={rust}><boxGeometry args={[0.6, 0.08, 0.08]} /></mesh>

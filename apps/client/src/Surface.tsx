@@ -9,7 +9,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { LodInstances, lodChain, toFloat } from './geoDetail';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
-import { inPost, STATION, ROAD_SIGNS, V189, terrainAt, isWildBox, inZone, RAMPS, PARKING, WORLD, SURF, ROAD, HOUSES, HOUSE_HALF, halfX, halfZ, RIVER, DECK, BARGES, SALOON, NPCS, SKIN_TONES, PATHS, PLACES, CH1_LAST, fordGateOpen, RAD_SPOTS, SIREN_MASTS, MAILBOXES, TRAFFIC_POS, STOPPED_CLOCK_SPOTS, SERVER_HZ, trafficState, levelAt, inPlateau, dwellerPosAt, pathStep, V156, type Box, type Look, type Npc, faceFor, SURFACE_PROPS } from '@db/shared';
+import { VALLEY_LOGS, VALLEY_TYRES, valleyScatter, inPost, STATION, ROAD_SIGNS, V189, terrainAt, isWildBox, inZone, RAMPS, PARKING, WORLD, SURF, ROAD, HOUSES, HOUSE_HALF, halfX, halfZ, RIVER, DECK, BARGES, SALOON, NPCS, SKIN_TONES, PATHS, PLACES, CH1_LAST, fordGateOpen, RAD_SPOTS, SIREN_MASTS, MAILBOXES, TRAFFIC_POS, STOPPED_CLOCK_SPOTS, SERVER_HZ, trafficState, levelAt, inPlateau, dwellerPosAt, pathStep, V156, type Box, type Look, type Npc, faceFor, SURFACE_PROPS } from '@db/shared';
 import { net, flagOn } from './net';
 import { meterBox, pbr } from './pbr';
 import { BaseView, Station } from './baseView';
@@ -85,36 +85,20 @@ export function Inst({ name, list, shadow = true }: { name: string; list: P[]; s
   return g ? <primitive object={g} /> : null;
 }
 
-/** Детерминированный разброс по долине, в стороне от дорог, домов и реки */
-function scatter(n: number, seed: number, pad = 6): P[] {
-  let s = seed; const r = () => ((s = (s * 9301 + 49297) % 233280) / 233280); const out: P[] = []; let guard = 0;
-  while (out.length < n && guard++ < n * 30) {
-    const x = SURF.x0 + 4 + r() * (SURF.x1 - SURF.x0 - 8), z = SURF.z0 + 4 + r() * (SURF.z1 - SURF.z0 - 8);
-    if (z < RIVER.z1 + 4) continue;                                                  // мост и река
-    if (Math.abs(z - 95) < 6 && x < 516) continue;                                   // улица
-    if (HOUSES.some(h => Math.abs(x - h.x) < HOUSE_HALF + pad && Math.abs(z - h.z) < HOUSE_HALF + pad)) continue;
-    if (WORLD.boxes.some(b => b.x > 250 && b.kind !== 'bound' && Math.abs(x - b.x) < b.w / 2 + 1.5 && Math.abs(z - b.z) < b.d / 2 + 1.5) || inZone(x, z, 3)) continue;
-    let near = Infinity; for (let i = 0; i < ROAD.length - 1; i++) { const [ax, az] = ROAD[i], [bx, bz] = ROAD[i + 1], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); near = Math.min(near, Math.hypot(x - ax - dx * t, z - az - dz * t)); }
-    for (const path of PATHS) for (let i = 0; i < path.length - 1; i++) { const [ax, az] = path[i], [bx, bz] = path[i + 1], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); near = Math.min(near, Math.hypot(x - ax - dx * t, z - az - dz * t) + 2); }
-    if (PLACES.some(p => Math.hypot(x - p.x, z - p.z) < p.r + 4)) continue;
-    if (near < pad || RAMPS.some(r => Math.hypot(x - r.x, z - r.z) < 12) || PARKING.some(p => Math.hypot(x - p.x, z - p.z) < 5)) continue;
-    out.push([x, z, r() * 6.28, 0.7 + r() * 0.7]);
-  }
-  return out;
-}
+/** Разброс по долине — общий с сервером (salvage.ts valleyScatter): у стволов и покрышек есть коробки */
+const scatter = (n: number, seed: number, pad = 6) => valleyScatter(n, seed, pad) as P[];
 
 function Props() {
   const L = useMemo(() => {
     const lampsStreet: P[] = [[425, 90.5, 0], [455, 90.5, 0], [485, 90.5, 0], [440, 99.5, Math.PI], [470, 99.5, Math.PI], [500, 99.5, Math.PI]];
     const lampsBridge: P[] = [-270, -286, -300, -316, -328].flatMap(z => [[492.4, z, Math.PI / 2], [507.6, z, -Math.PI / 2]] as P[]);
-    // окраина долины: крупные валуны и сухие деревья у границ, мелочь — по всей долине
-    const edge = (n: number, seed: number) => scatter(n * 4, seed, 6).filter(([x, z]) => x < SURF.x0 + 25 || x > SURF.x1 - 25 || z > SURF.z1 - 20).slice(0, n);
+    // мелочь по всей долине; сухие стволы (крупные — у границ) и покрышки — из shared, там же их коробки
     return {
       lamps: [...lampsStreet, ...lampsBridge],
-      trees: [...edge(10, 31), ...scatter(8, 37, 10)].map(([x, z, r, s]) => [x, z, r, (s ?? 1) * 1.2, -0.2] as P),
+      trees: VALLEY_LOGS as P[],
       branches: scatter(40, 41, 4), bushes: scatter(40, 53, 4).map(([x, z, r, s]) => [x, z, r, (s ?? 1) * 1.4] as P),
       rims: scatter(8, 67, 3),
-      tyres: scatter(14, 61, 3).map(([x, z, r]) => [x, z, r, 1.6, 0.48] as P),
+      tyres: VALLEY_TYRES as P[],
     };
   }, []);
   return (

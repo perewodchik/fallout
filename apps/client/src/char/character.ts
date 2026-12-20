@@ -20,7 +20,10 @@ THREE.SkinnedMesh.prototype.raycast = () => {};
 const ASSETS = `${import.meta.env.BASE_URL}assets/`;
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map<string, Promise<GLTF>>();
-export const loadGLTF = (path: string) => { if (!cache.has(path)) cache.set(path, loader.loadAsync(ASSETS + path).then(plainGlass)); return cache.get(path)!; };
+let loading = 0;
+/** Сколько файлов ещё грузится: проверка мира ждёт, пока модели людей и предметов не встанут в сцену (иначе коробка у вербовщика — то стена, то нет) */
+export const gltfLoading = () => loading;
+export const loadGLTF = (path: string) => { if (!cache.has(path)) { loading++; cache.set(path, loader.loadAsync(ASSETS + path).then(plainGlass).finally(() => { loading--; })); } return cache.get(path)!; };
 /** Стекло с преломлением заставляет three рисовать всю сцену лишний раз (и собирать вдвое больше шейдеров) — обычное полупрозрачное не хуже */
 function plainGlass(g: GLTF) {
   g.scene.traverse(o => { const m = (o as THREE.Mesh).material as THREE.MeshPhysicalMaterial | undefined; if (m && !Array.isArray(m) && m.transmission > 0) { m.transmission = 0; m.transparent = true; m.opacity = 0.28; m.depthWrite = false; m.roughness = Math.min(m.roughness, 0.15); } });

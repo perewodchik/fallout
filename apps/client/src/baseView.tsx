@@ -210,7 +210,7 @@ function Piles() {
         {Array.from({ length: few ? 3 : 15 }, (_, k) => { const a = r(k) * 6.28, d = r(k + 40) * (few ? 1.1 : 0.9), h = few ? 0.05 : (1 - d) * 0.55 * r(k + 7) + 0.1, long = 0.7 + r(k + 3) * 1.1;
           return <mesh key={k} position={[Math.cos(a) * d, h, Math.sin(a) * d]} rotation={[r(k + 9) * 0.5 - 0.25, a * 2, r(k + 5) * 0.7 - 0.35]} castShadow receiveShadow material={kind === 'concrete' ? k % 4 ? pbr('cracked_concrete_wall', 2, { proj: true }) : rust() : k % 3 ? planks() : pbr('rusty_corrugated_iron', 1.5, { proj: true, metal: 0.5 })}>
             <boxGeometry args={kind === 'concrete' ? k % 4 ? [0.35 + r(k) * 0.5, 0.22 + r(k + 2) * 0.22, 0.4 + r(k + 1) * 0.4] : [0.03, 0.03, long] : k % 3 ? [0.16, 0.05, long] : [0.7, 0.025, 0.7 + r(k) * 0.4]} /></mesh>; })}
-        {kind === 'junk' && !few && <><Glb name="old_tyre" at={[0.9, 0, 0.5]} ry={0.5} /><Glb name="cardboard_box_01" at={[-0.8, 0, 0.6]} ry={1.1} /><Glb name="Television_01" at={[0.1, 0.42, -0.5]} ry={2.4} /><Glb name="barrel_03" at={[-0.9, 0, -0.7]} /></>}
+        {kind === 'junk' && !few && <><Glb name="old_tyre" at={[0.9, 0, 0.5]} ry={0.5} /><Glb name="cardboard_box_01" at={[-0.8, 0, 0.6]} ry={1.1} /><Glb name="Television_01" at={[0.1, 0.42, -0.5]} ry={2.4} /></>}{/* бочка у кучи — в SURFACE_PROPS (modelProps.ts): вид и коробка из одного списка */}
       </group>); })}</>;
 }
 
