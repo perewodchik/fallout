@@ -4,7 +4,7 @@
 import { INTERACT, STAGES, S, DIALOGS, HVAT_TALK_RADIUS, DOOR_TIME, DOOR_DECAY, DOOR_WAVES, WAVE_SIZE, MISSION_XP, CHECKPOINT, LOUDSPEAKER, ROOM_LOCKERS, ROOM_PIPS, ROOM_KIT, NPCS,
   ENEMIES, EXIT_Z, SOLO_DOOR_K, HACK_TRIES, HACK_LOCKOUT, makePuzzle, hackDuds, likeness, pickZone, setPrologueDoors, spotOf, RANGE_SPAWN, levelAt, regionAt, PS, ES, STAT_KEYS, skillValue, setDoorOpen,
   hallAt, M11_AT, START_INV, START_BG_ITEM, addItems, TURRETS, VACUUM_LINES, REACTOR_TIME, REACTOR_RETRY, CH1_LAST, DIALOGS2, DLG_STARTS, setGateOpen, setRustDoors,
-  RIDES, STAND, floorAt, PLACE_DIALOGS, DWELLERS, dwellerPosAt, type MsgHack, type Interactable, type MsgQuest, type MsgDlg, type DlgCheck, type StatKey, type Inv, type JobState, type PowerSuit, type BaseSave, type LegendsSave, optionOpen } from '@db/shared';
+  RIDES, CAB_PAIR, STAND, floorAt, PLACE_DIALOGS, DWELLERS, dwellerPosAt, type MsgHack, type Interactable, type MsgQuest, type MsgDlg, type DlgCheck, type StatKey, type Inv, type JobState, type PowerSuit, type BaseSave, type LegendsSave, optionOpen } from '@db/shared';
 import type { WorldRoom, Player, Enemy } from './WorldRoom.ts';
 import { Lisa } from './Lisa.ts';
 import { Chapter2 } from './Surface.ts';
@@ -315,7 +315,10 @@ export class Mission {
   /** Начать переход: сцена на rides.ts, уровень меняется посередине */
   travel(p: Player, it: Interactable) {
     if (p.ride) return;
-    p.ride = { id: it.id, t: 0, done: false }; p.use = null; p.swing = null; p.s = { ...p.s, vx: 0, vz: 0 }; this.room.fx.push({ k: 'ride', by: p.id, id: it.id });
+    // кабина лифта: напарник у дверей едет вместе, оба стоят рядом и видят одну поездку
+    const mate = RIDES[it.id]?.cab ? [...this.room.players.values()].find(q => q !== p && q.state === PS.Ok && !q.ride && !q.carrying && !q.carriedBy && Math.hypot(q.s.x - it.x, q.s.z - it.z) < 2.4) : undefined;
+    const go = (q: Player, off: number) => { q.ride = { id: it.id, t: 0, done: false, ...(off ? { off } : {}) }; q.use = null; q.swing = null; q.s = { ...q.s, vx: 0, vz: 0 }; this.room.fx.push({ k: 'ride', by: q.id, id: it.id, ...(off ? { o: off } : {}) }); };
+    go(p, mate ? -CAB_PAIR : 0); if (mate) go(mate, CAB_PAIR);
   }
   /** Смена у реактора: появляется один раз, когда кто-то впервые входит в зал */
   reactorCrew() {
@@ -333,7 +336,7 @@ export class Mission {
     if (r.t >= R.in + R.out) p.ride = null;
   }
   arrive(p: Player, it: Interactable) {
-    const end = RIDES[it.id]?.to.at(-1)?.[1] ?? 0; this.teleport(p, it.to!, end > 5 || RIDES[it.id]?.open && end > 1 ? end - floorAt(...it.to!) : 0);   // на мачту — на высоту площадки
+    const end = RIDES[it.id]?.to.at(-1)?.[1] ?? 0, off = p.ride?.off ?? 0; this.teleport(p, off ? [it.to![0] + off, it.to![1]] : it.to!, end > 5 || RIDES[it.id]?.open && end > 1 ? end - floorAt(...it.to!) : 0);   // на мачту — на высоту площадки
     this.plateau.arrive(p, it);
     if (it.id === 'lift2') {
       this.flags.path = true;

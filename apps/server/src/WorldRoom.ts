@@ -48,7 +48,7 @@ export interface Player {
   /** Пауза ближнего боя; ствол убран вручную (X) — не доставать сам */
   /** связь потеряна, ждём возвращения */ offline?: boolean; /** играет за ПК хоста */ host?: boolean; /** предметы в кадре в миг последней фразы: имя, x, z */ see?: [string, number, number][]; /** точка под прицелом в миг последней фразы: «иди туда» */ aimAt?: [number, number]; chatAt?: number
   meleeCd: number; holstered: boolean; /** удар в полёте: когда долетит */ swing: { t: number; yaw: number; kind: MeleeKind | 'kick' } | null
-  /** едет между уровнями (rides.ts): сколько прошло, сменил ли уровень */ ride: { id: string; t: number; done: boolean } | null
+  /** едет между уровнями (rides.ts): сколько прошло, сменил ли уровень */ ride: { id: string; t: number; done: boolean; off?: number } | null
   /** Удержание E на предмете миссии */
   use: { id: string; t: number; hold: number; how: string; /** идёт к рабочему месту, с */ walk?: number; /** дошёл */ here?: boolean } | null
   /** Моды пистолета (верстак, M5) — сохраняются с жителем */
@@ -427,7 +427,7 @@ export class WorldRoom extends Room {
   // ——— стрельба ———
   fire(id: string, msg: any) {
     const p = this.players.get(id); if (!p || p.frozen || p.state !== PS.Ok || this.garage.of(id)?.[1] === 0 || this.vaults.isInDream(id)) return;   // водитель держит руль; во сне 163 без боя
-    this.camp.leave(id); this.chairs.leave(id);
+    this.camp.leave(id); this.chairs.leave(id, true);
     const t = this.now();
     if (!armed(p) || p.pulse || p.reloadT > 0 || p.ammo <= 0 || t < p.nextShot - Math.max(250, 1000 / gunOf(p).rate + 100)) return;   // в Пульсе стреляет сервер; выстрелы могут прийти пачкой — темп считаем в среднем, с запасом на один выстрел
     if (msg?.w && msg.w !== p.weapon) return;                                                    // выстрел из ствола, который уже убран (смена на лету)
@@ -1121,7 +1121,7 @@ export class WorldRoom extends Room {
           if (raw.mx || raw.mz || raw.jump) this.camp.leave(p.id);
           else { p.s.yaw = raw.yaw; p.ack = raw.seq; continue; }
         }
-        if (this.chairs.of(p.id)) { if (raw.mx || raw.mz || raw.jump) this.chairs.leave(p.id); else { p.s.yaw = raw.yaw; p.ack = raw.seq; continue; } }
+        if (this.chairs.of(p.id)) { if (raw.mx || raw.mz || raw.jump) this.chairs.leave(p.id); if (this.chairs.of(p.id)) { p.s.yaw = raw.yaw; p.ack = raw.seq; continue; } }   // кабина колеса наверху не отпускает: сидит дальше
         let i = raw;
         if (radEff.sprintCap) {
           if (raw.sprint && (raw.mx || raw.mz) && p.sprintCd <= 0) {

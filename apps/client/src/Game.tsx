@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import type { CharOpts } from './char/character';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { CARS, SURFACE_REGIONS, HUTS, HOUSES, SALOON, halfX, halfZ, RUST_ROOMS, H17, H17_LIDS, nearBoxes, floorAt, terrainAt, RIDES, WORLD, PS, WEAPONS, LISA, KLOD, SKIN_TONES, levelAt, ceilAt, weaponOf, WEAPON_IDS, GRENADE, skillValue, spreadNow, nadeLaunch, nadeStep, ITEMS, MELEE, KICK, meleeKind, meleeTarget, radEffects, RAD_GLOW_TIER, type Anim, type Box, type RosterEntry, type Look, INTERACT, rayBox, rayTerrain, workOf, spotOf, type Interactable, type Work } from '@db/shared';
+import { CARS, SURFACE_REGIONS, HUTS, HOUSES, SALOON, halfX, halfZ, RUST_ROOMS, H17, H17_LIDS, nearBoxes, floorAt, terrainAt, RIDES, cabState, WORLD, PS, WEAPONS, LISA, KLOD, SKIN_TONES, levelAt, ceilAt, weaponOf, WEAPON_IDS, GRENADE, skillValue, spreadNow, nadeLaunch, nadeStep, ITEMS, MELEE, KICK, meleeKind, meleeTarget, radEffects, RAD_GLOW_TIER, type Anim, type Box, type RosterEntry, type Look, INTERACT, rayBox, rayTerrain, workOf, spotOf, type Interactable, type Work } from '@db/shared';
 import { build, buildKey, nearPiece, placeNow, topCamera } from './build';
 import { KLOD_LOOK } from './klodLook';
 import { Spark } from './Spark';
@@ -403,7 +403,7 @@ function LocalPlayer() {
     // за делом и на лестнице — вид со стороны, потом как было
     const show = !!working || ride?.pose === 'climb' && !!RIDES[ride.id].open; if (show && m.fp) { m.fp = false; fpBack.current = true; } else if (!show && fpBack.current) { fpBack.current = false; m.fp = true; }
     if (working && spot?.hand) m.gaze = gazeAt.current.set(...spot.hand); else m.gaze = gazeAt.current.set(x - Math.sin(look.yaw) * 8, y + 1.6 + Math.tan(look.pitch) * 8, z - Math.cos(look.yaw) * 8);
-    combatUI.fade = ride && !RIDES[ride.id].open ? THREE.MathUtils.clamp(ride.second ? 1 - (-ride.left - 0.18) / 0.45 : 1 - (ride.left - 0.08) / 0.4, 0, 1) : 0; combatUI.ride = ride && !RIDES[ride.id].open ? RIDES[ride.id].label : '';
+    combatUI.fade = ride && !RIDES[ride.id].open && !RIDES[ride.id].cab ? THREE.MathUtils.clamp(ride.second ? 1 - (-ride.left - 0.18) / 0.45 : 1 - (ride.left - 0.08) / 0.4, 0, 1) : 0; combatUI.ride = ride && !RIDES[ride.id].open && !RIDES[ride.id].cab ? RIDES[ride.id].label : '';
     m.moveYaw = Math.atan2(b.vx, b.vz); m.pitch = look.pitch;
     // прыжок: ящик в 10 см не считается полётом; при касании пола — присед по силе падения
     if (ride || car) { air.current = false; fall.current = 0; }
@@ -415,6 +415,7 @@ function LocalPlayer() {
     // оптика: в прицеле видно, как дышит стрелок; пригнулся — ствол спокойнее
     combatUI.scope = !!pistol.scope && net.vitals.armed && zoom.current > 0.85 && ok; if (Math.abs(cam.fov - fov) > 0.05) { cam.fov = fov; cam.updateProjectionMatrix(); }
     camera.rotation.set(look.pitch, look.yaw, 0, 'YXZ');
+    const cab = ride && cabState(ride.id, ride.t); if (cab?.move != null) { const e = Math.sin(cab.move * Math.PI) ** 0.6; camera.rotation.x += (Math.sin(now * 31) * 0.0022 + Math.sin(now * 13.7) * 0.0016) * e; camera.rotation.z += Math.sin(now * 17.3) * 0.0012 * e; }   // кабина лифта едет: мелкая дрожь
     if (combatUI.scope) { const k = m.anim === 'crouch' ? 0.4 : 1; camera.rotation.x += Math.sin(now * 1.1) * 0.004 * k; camera.rotation.y += Math.sin(now * 0.7 + 1) * 0.003 * k; }
     if (radEffects(net.vitals.rads).sway && ok) { camera.rotation.x += Math.sin(now * 1.6) * 0.0045; camera.rotation.y += Math.cos(now * 1.1) * 0.0035; }
     const height = me?.look.height ?? 1;

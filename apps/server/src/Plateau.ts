@@ -8,6 +8,7 @@ import { Halls } from './Halls.ts';
 import { Expo } from './legends/Expo.ts';
 import { Progress } from './legends/Progress.ts';
 import { ProgressQuests } from './legends/ProgressQuests.ts';
+import { ParkRides } from './ParkRides.ts';
 
 /** Что лежит в ячейке: стволы и патроны в их магазинах */
 interface Locker { inv: Record<string, number>; mags: Record<string, number> }
@@ -17,8 +18,8 @@ const lockerKey = (p: Player) => `zp_locker_${p.heroId || p.name}`;
 const ALL_PLATEAU: [number, number, number] = [PLATEAU_X0, 100, 520];
 
 export class Plateau {
-  readonly halls: Halls; readonly expo: Expo; readonly city: Progress; readonly quests: ProgressQuests;
-  constructor(private m: Mission, private room: WorldRoom) { this.halls = new Halls(room); this.expo = new Expo(m, room); this.city = new Progress(m, room); this.quests = new ProgressQuests(m, room); }
+  readonly halls: Halls; readonly expo: Expo; readonly city: Progress; readonly quests: ProgressQuests; readonly park: ParkRides;
+  constructor(private m: Mission, private room: WorldRoom) { this.park = new ParkRides(room); this.halls = new Halls(room); this.expo = new Expo(m, room); this.city = new Progress(m, room); this.quests = new ProgressQuests(m, room); }
   private hour = -1; private said = 0;
   private quiet = new Map<string, number>();   // кто и когда говорил в последний раз (Петрушки, вербовщик)
 
@@ -60,6 +61,7 @@ export class Plateau {
     if (it.id.startsWith('zq_')) return this.quests.use(p, it);
     if (it.to && it.id.startsWith('zavtra_p_')) { this.m.travel(p, it); return true; }   // двери залов; остальные zavtra_* открывают окно в Towns
     if (!it.id.startsWith('zp_')) return false;
+    if (this.park.use(p, it)) return true;   // колесо, карусель, качели (ParkRides.ts)
     if (it.id === 'zp_kassa') { this.kassa(p, it); return true; }
     if (it.id === 'zp_kvass') { this.kvass(p, it); return true; }
     if (it.id === 'zp_turn_in') { this.turnIn(p, it); return true; }
@@ -88,7 +90,7 @@ export class Plateau {
   turnIn(p: Player, it: Interactable) {
     const guest = this.m.towns.m11.on, free = !!this.m.flags.m11_regulator;   // по делу пускают и ночью, а после него — всегда без билета
     if (!guest && isBetween(this.room.worldTime, ...PLATEAU_CLOSED)) { this.deny(p, it, 'Выставка закрыта с 23:00 до 09:00. Постовой: «Приходите завтра, товарищи!»'); return; }
-    if (!free && !TURNSTILE_PASSES.some(id => (p.inv[id] ?? 0) > 0)) { this.deny(p, it, 'Турникет мигает красным: нужен билет — касса слева от Арки'); return; }
+    if (!free && !TURNSTILE_PASSES.some(id => (p.inv[id] ?? 0) > 0)) { this.deny(p, it, (p.inv.expo_car_pass ?? 0) > 0 ? 'Турникет мигает красным: пропуск на машину — не билет. Билет — в кассе слева от Арки' : 'Турникет мигает красным: нужен билет — касса слева от Арки'); return; }
     if (!NO_FRISK_PASSES.some(id => (p.inv[id] ?? 0) > 0)) this.frisk(p);
     this.m.travel(p, it);
   }

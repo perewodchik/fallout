@@ -96,7 +96,7 @@ export class Expo {
     }
     if (end === 'expo_buy') {
       const ps = near('expo_sgt', 14); if (sp && !ps.includes(sp)) ps.push(sp);
-      for (const p of ps) this.room.give(p, { zavtra_ticket: 1 }, SGT);
+      for (const p of ps) this.room.give(p, { expo_car_pass: 1 }, SGT);   // только въезд: билет на Выставку — в кассе у Арки (#121)
       return true;
     }
     if (end === 'expo_truck') {
