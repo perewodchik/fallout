@@ -61,7 +61,7 @@ const bar: HallFurn[] = [
   F('bar', 'barrel', -7.2, -6.8, 0.9, 0.9, 1.1), F('bar', 'barrel', 7.2, -6.8, 0.9, 0.9, 1.1), F('bar', 'stove', 7, 1.8, 1, 1, 1.2), F('bar', 'shine', -7.2, 1.8, 1, 1.2, 1.5, E),
 ];
 const spire: HallFurn[] = [
-  F('spire', 'reception', 0, -10.6, 7, 1.2, 1.15), F('spire', 'gate', -11.4, -15.2, 3.4, 1.4, 4), F('spire', 'gate', 11.4, -15.2, 3.4, 1.4, 4),
+  F('spire', 'reception', 0, -10.6, 7, 1.2, 1.15),   // по бокам от мозаики — кабины лифта (LIFT_CABS)
   ...[-9.5, -3.4, 2.7, 8.8].flatMap(z => [F('spire', 'column', -7.4, z, 1.1, 1.1, 13), F('spire', 'column', 7.4, z, 1.1, 1.1, 13)]),
   F('spire', 'guard', -4.6, -12.6, 1, 1, 2.6), F('spire', 'guard', 4.6, -12.6, 1, 1, 2.6), F('spire', 'guard', -4, 13, 1, 1, 2.6, E), F('spire', 'guard', 4, 13, 1, 1, 2.6, W),
   F('spire', 'bench', -12.8, -4, 1, 4, 0.5, E), F('spire', 'bench', -12.8, 4, 1, 4, 0.5, E), F('spire', 'bench', 12.8, -4, 1, 4, 0.5, W), F('spire', 'model', 10.8, 6, 3, 3, 1.1), F('spire', 'ribbon', -10.8, 10, 2.6, 1, 1.1),
@@ -124,9 +124,25 @@ export const HALL_FURN: Record<HallId, HallFurn[]> = { cosmos, slots, bar, spire
 const T = 0.5, B = (x: number, z: number, w: number, d: number, h: number, kind: BoxKind = 'wall'): Box => ({ x, z, w, d, h, kind });
 const shell = (h: Hall): Box[] => { const w = h.x1 - h.x0, d = h.z1 - h.z0, cz = (h.z0 + h.z1) / 2; return [B(h.cx, h.z0, w + T, T, h.h), B(h.cx, h.z1, w + T, T, h.h), B(h.x0, cz, T, d, h.h), B(h.x1, cz, T, d, h.h)]; };
 const turned = (f: HallFurn): Box => B(f.x, f.z, f.w, f.d, f.h, f.t === 'column' || f.t === 'rocket' ? 'pillar' : f.t === 'cash' || f.t === 'desk' || f.t === 'counter' ? 'desk' : 'prop');
+
+// ——— лифт Шпиля: две кабины в вестибюле, по одной в «Орбите» и в машинном зале (docs/locations/progress-audit/shpil.md) ———
+/** Кабина: x — середина дверей, z — плоскость дверей, dir — куда смотрят двери (+1 — на юг), floor — этаж на табло.
+ *  Все кабины одинаковые изнутри: пока двери закрыты, игрок переезжает из одной в другую незаметно — без затемнения */
+export interface LiftCab { id: string; hall: HallId; x: number; z: number; dir: 1 | -1; floor: number }
+/** Размеры кабины внутри (w × d × h), ширина проёма, толщина стенок и высота портала */
+export const CAB = { w: 2.0, d: 2.2, h: 2.6, door: 1.4, t: 0.15, top: 3.3 };
+const cab = (id: string, hall: HallId, x: number, dir: 1 | -1, floor: number): LiftCab => ({ id, hall, x: HALLS[hall].cx + x, z: dir > 0 ? HALLS[hall].z0 + T / 2 + CAB.d : HALLS[hall].z1 - T / 2 - CAB.d, dir, floor });
+export const LIFT_CABS: Record<'spireW' | 'spireE' | 'orbita' | 'sun', LiftCab> = { spireW: cab('spireW', 'spire', -11.4, 1, 1), spireE: cab('spireE', 'spire', 11.4, 1, 1), orbita: cab('orbita', 'orbita', 0, -1, 40), sun: cab('sun', 'sun', 0, -1, 45) };
+/** Точка на оси кабины: k метров перед дверями (минус — внутри) */
+export const cabAt = (c: LiftCab, k: number): [number, number] => [c.x, c.z + c.dir * k];
+/** Где жать кнопку вызова и где стоять, выйдя из кабины */
+export const CAB_CALL = 0.9, CAB_OUT = 1.2;
+/** Стенки кабины: бока до стены зала и щёки портала по сторонам от проёма */
+const cabBoxes = (c: LiftCab): Box[] => { const side = CAB.w / 2 + CAB.t / 2, cz = c.z - c.dir * (CAB.d - CAB.t) / 2, jw = (CAB.w + 2 * CAB.t - CAB.door) / 2;
+  return [B(c.x - side, cz, CAB.t, CAB.d + CAB.t, CAB.top, 'frame'), B(c.x + side, cz, CAB.t, CAB.d + CAB.t, CAB.top, 'frame'), ...[-1, 1].map(s => B(c.x + s * (CAB.door / 2 + jw / 2), c.z + c.dir * CAB.t / 2, jw, CAB.t, CAB.top, 'frame'))]; };
 const A = HALLS.aurora;
 export const HALL_BOXES: Box[] = [
-  ...HALL_LIST.flatMap(shell), ...HALL_LIST.flatMap(h => HALL_FURN[h.id].filter(f => f.solid).map(turned)),
+  ...HALL_LIST.flatMap(shell), ...HALL_LIST.flatMap(h => HALL_FURN[h.id].filter(f => f.solid).map(turned)), ...Object.values(LIFT_CABS).flatMap(cabBoxes),
   // «Аврора»: стена между фойе и залом, два прохода
   B(A.cx, 7, 17, T, A.h), B(A.x0 + 3.5, 7, 7, T, A.h), B(A.x1 - 3.5, 7, 7, T, A.h),
 ];
@@ -159,11 +175,12 @@ const GATES: [HallId, string, string, [number, number], 1 | -1][] = [
 /** Столы: подошёл, нажал E — окно сразу на этой игре. Имя точки: zavtra_t_<казино>_<игра>_<номер> */
 export const tableOf = (id: string): { casino: string; game: string } | null => { const m = /^zavtra_t_([a-z]+)_([a-z]+)_\d+$/.exec(id); return m ? { casino: m[1], game: m[2] } : null; };
 const table = (casino: string, game: string, n: number, name: string, at: [number, number], r = 1.6) => I(`zavtra_t_${casino}_${game}_${n}`, name, at, r);
+const LC = LIFT_CABS;
 export const HALL_INTERACT: Interactable[] = [
   ...GATES.map(([h, id, name, [x, z], s]) => I(id, name, pw(x, z + s * 0), h === 'bar' ? 2.2 : 2.6, inside(h))),
   ...GATES.map(([h, , , [x, z], s]) => I(`zh_out_${h}`, h === 'bar' || h === 'shack' ? 'Выйти на улицу Сто первого' : 'Выйти на улицу', leave(h), 1.7, pw(x, z - s * 1.2))),
   // Шпиль наверх: левая кабина — «Орбита» (40-й), лестница из машинного зала — квартира 58 (код на двери)
-  I('zh_up_orbita', 'Лифт: 40-й этаж, ресторан «Орбита»', L('spire', -11.4, -13.6), 1.9, L('orbita', 0, 10.4)), I('zh_out_orbita', 'Лифт: вниз, в вестибюль', L('orbita', 0, 13), 1.7, L('spire', -11.4, -12.4)),
+  I('zh_up_orbita', 'Лифт: 40-й этаж, ресторан «Орбита»', cabAt(LC.spireW, CAB_CALL), 1.5, cabAt(LC.orbita, CAB_OUT)), I('zh_out_orbita', 'Лифт: вниз, в вестибюль', cabAt(LC.orbita, CAB_CALL), 1.5, cabAt(LC.spireW, CAB_OUT)),
   { ...I('zh_up_58', 'Служебная лестница: 58-й этаж', L('sun', 7.6, 9.6), 1.6, L('apt58', 0, 5.2)), needs: 'm11_947' }, I('zh_out_58', 'Лестница: вниз, в машинный зал', L('apt58', 0, 7.2), 1.5, L('sun', 7.6, 8.4)),
   // клиника: грузовой лифт в цех и обратно
   { ...I('zh_flift_down', 'Грузовой лифт: вниз', L('clinic', 6, -9.8), 1.8, L('tseh', -9, -8.6)), needs: 'z10_job' }, I('zh_flift_up', 'Грузовой лифт: наверх, в клинику', L('tseh', -9, -9.8), 1.8, L('clinic', 6, -8.6)),
@@ -181,18 +198,24 @@ export const HALL_INTERACT: Interactable[] = [
   I('zh_drink_bar', 'Налить сто грамм за 10 крышек', L('bar', 0, -4.2), 1.6),
   { ...I('zh_director', 'Мозаика: поговорить с Директором', L('spire', 0, -9), 2), npc: 'zh_director' },
   table('aurora', 'sekach', 1, 'Стол «Секач»: сыграть', L('aurora', -13, 15)), table('aurora', 'dice', 1, 'Кости «Зарики»: бросить', L('aurora', 13, 14.8)), table('aurora', 'sportloto', 1, '«Спортлото-2077»: купить билет', L('aurora', 0, 10.9)),
-  I('zh_up_sun', 'Лифт: машинный зал, 45-й этаж', L('spire', 11.4, -13.6), 1.9, L('sun', 0, 7.4)), I('zh_out_sun', 'Лифт: вниз, в вестибюль', L('sun', 0, 10), 1.7, L('spire', 11.4, -12.4)),
+  I('zh_up_sun', 'Лифт: машинный зал, 45-й этаж', cabAt(LC.spireE, CAB_CALL), 1.5, cabAt(LC.sun, CAB_OUT)), I('zh_out_sun', 'Лифт: вниз, в вестибюль', cabAt(LC.sun, CAB_CALL), 1.5, cabAt(LC.spireE, CAB_OUT)),
   I('zh_drink_aurora', 'Буфет: сироп за 5 жетонов', L('aurora', -17.2, 13), 1.7), I('zh_ramp', 'Рампа: выступить перед залом', L('aurora', 0, -12.6), 1.8),
 ];
 
 // ——— сцены переходов: шаг в дверь и из двери ———
 type V = [number, number, number];
+/** Лифт Шпиля: вошёл, повернулся к дверям, двери закрылись, кабина едет (табло, тряска, гул), на месте двери открылись — вышел.
+ *  Всё вместе не дольше четырёх секунд: дольше держать игрока на месте скучно */
+const cabRide = (a: LiftCab, b: LiftCab, label: string): Ride => { const v = (c: LiftCab, k: number): V => { const [x, z] = cabAt(c, k); return [x, 0, z]; };
+  return { in: 2.75, out: 1.2, stay: 1.7, wait: 0.4, from: [v(a, 0.3), v(a, -CAB.d / 2)], to: [v(b, -CAB.d / 2), v(b, 0.3), v(b, CAB_OUT)], pose: 'walk', face: a.dir > 0 ? 0 : Math.PI, face2: b.dir > 0 ? 0 : Math.PI, cab: { floors: [a.floor, b.floor] }, label }; };
+/** Какая кабина откуда и куда везёт: двери и табло обеих — по сцене (SpireLift.tsx) */
+export const CAB_RIDES: Record<string, [from: keyof typeof LIFT_CABS, to: keyof typeof LIFT_CABS]> = { zh_up_orbita: ['spireW', 'orbita'], zh_out_orbita: ['orbita', 'spireW'], zh_up_sun: ['spireE', 'sun'], zh_out_sun: ['sun', 'spireE'] };
 const lift = (a: [number, number], az: number, b: [number, number], bz: number, label: string): Ride => ({ in: 1.6, out: 1.4, from: [[a[0], 0, a[1]], [a[0], 0, a[1] + az]], to: [[b[0], 0, b[1] + bz], [b[0], 0, b[1]]], pose: 'walk', label });
 export const HALL_RIDES: Record<string, Ride> = {
-  zh_up_orbita: lift(L('spire', -11.4, -13.4), -1, L('orbita', 0, 10.4), 2.4, 'Лифт Шпиля · 40-й этаж'), zh_out_orbita: lift(L('orbita', 0, 12.6), 1, L('spire', -11.4, -12.4), -1.4, 'Лифт Шпиля · вестибюль'),
+  zh_up_orbita: cabRide(LC.spireW, LC.orbita, 'Лифт Шпиля · 40-й этаж'), zh_out_orbita: cabRide(LC.orbita, LC.spireW, 'Лифт Шпиля · вестибюль'),
   zh_up_58: lift(L('sun', 7.6, 9.4), 1, L('apt58', 0, 5.2), 1.6, 'Служебная лестница · 58-й этаж'), zh_out_58: lift(L('apt58', 0, 6.8), 1, L('sun', 7.6, 8.4), -1.2, 'Лестница · машинный зал'),
   zh_flift_down: lift(L('clinic', 6, -9.6), -1, L('tseh', -9, -8.6), 1.6, 'Грузовой лифт · вниз'), zh_flift_up: lift(L('tseh', -9, -9.6), -1, L('clinic', 6, -8.6), 1.6, 'Грузовой лифт · клиника'),
-  zh_up_sun: lift(L('spire', 11.4, -13.4), -1, L('sun', 0, 7.4), 2.4, 'Лифт Шпиля · 45-й этаж'), zh_out_sun: lift(L('sun', 0, 9.6), 1, L('spire', 11.4, -12.4), -1.4, 'Лифт Шпиля · вестибюль'), ...Object.fromEntries(GATES.flatMap(([h, id, , [x, z], s]): [string, Ride][] => {
+  zh_up_sun: cabRide(LC.spireE, LC.sun, 'Лифт Шпиля · 45-й этаж'), zh_out_sun: cabRide(LC.sun, LC.spireE, 'Лифт Шпиля · вестибюль'), ...Object.fromEntries(GATES.flatMap(([h, id, , [x, z], s]): [string, Ride][] => {
   const [gx, gz] = pw(x, z), a = inside(h), b = HALLS[h].z1, out: [number, number] = [gx, gz - s * 1.2], v = (px: number, pz: number): V => [px, 0, pz];
   return [
     [id, { in: 1.5, out: 1.3, from: [v(gx, gz + s * 1.4), v(gx, gz + s * 2.6)], to: [v(a[0], b - 0.9), v(a[0], b - 2), v(...a)], pose: 'walk', label: HALLS[h].name }],
