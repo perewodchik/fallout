@@ -51,7 +51,7 @@ export const PROGRESS_FOLK: ProgressFolk[] = [
   F('zf_news', 'Газетчица Тоня', [33, 33.5], 0, K('f', 1, 'Hair_Long', '#8a5a3a', '#c94f3d', '#f0e0c0', { mood: 'smile', build: 0.4 })),
   F('zf_painter', 'Художник Савва', [-40, 66.5], Math.PI, K('m', 3, 'Hair_Long', '#2a1a10', '#d9a62c', '#3e4f66', { beard: true, build: 0.3, dirt: 0.25 }), 'hold'),
   F('zf_icecream', 'Мороженщица Зоя', [49, 66.2], Math.PI, K('f', 0, 'Hair_SimpleParted', '#d8b070', '#e8dfc8', '#e08aa4', { mood: 'smile', build: 0.65 })),
-  F('zf_sweeper', 'Дворник Мансур', [-35, 36.4], -Math.PI / 2, K('m', 4, 'Hair_Buzzed', '#1a1a1a', '#d9a62c', '#3a3a30', { dirt: 0.45, build: 0.55 }), 'push'),
+  F('zf_sweeper', 'Дворник Мансур', [-35, 36.4], -Math.PI / 2, K('m', 4, 'Hair_Buzzed', '#1a1a1a', '#d9a62c', '#3a3a30', { dirt: 0.45, build: 0.55 })),   // стоит у своей тележки ручкой к себе (#152): раньше «толкал» её в воздухе с другой стороны и не сходил с места
   F('zf_gran', 'Бабушка Вера', [GRAN_BENCH[0] + 0.45 * Math.cos(GRAN_BENCH[2]), GRAN_BENCH[1] - 0.45 * Math.sin(GRAN_BENCH[2])], GRAN_BENCH[2], K('f', 0, 'Hair_SimpleParted', '#e0ddd4', '#5e8c86', '#f0e0c0', { mood: 'smile', build: 0.7, height: 0.94 }), 'sit', 0.48),
   F('zf_vova', 'Вовка', [PLATEAU.carousel[0] + Math.cos(VOVA_A) * (CAROUSEL_BENCH_R - 1.2), PLATEAU.carousel[1] + Math.sin(VOVA_A) * (CAROUSEL_BENCH_R - 1.2)], -VOVA_A - Math.PI / 2, K('m', 0, 'Hair_Buzzed', '#c8a060', '#2f5f90', '#e8dfc8', { mood: 'smile', height: 0.72, build: 0.12 })),
   // Сто первый километр

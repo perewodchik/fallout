@@ -9,7 +9,7 @@ import type { Box, BoxKind } from '../world.ts';
 import type { Interactable } from '../mission.ts';
 import type { Ride } from '../rides.ts';
 import type { ItemDef } from '../items.ts';
-import { FERRIS, CAROUSEL, PARK_ITEMS, WHEEL_KASSA, WHEEL_DECK, WHEEL_DECK_Y, WHEEL_FARE, CAROUSEL_GATE, PLAYGROUND, ELECTRO_GATE, TIR_FARE, TREE_TRUNK, DIRECTOR_BENCHES, parkBoxes, treeKind } from './plateauPark.ts';
+import { FERRIS, CAROUSEL, PARK_ITEMS, WHEEL_KASSA, WHEEL_DECK, WHEEL_DECK_Y, WHEEL_FARE, CAROUSEL_GATE, PLAYGROUND, ELECTRO_GATE, TIR_FARE, TREE_TRUNK, DIRECTOR_BENCHES, parkBoxes, discBoxes, treeKind } from './plateauPark.ts';
 
 /** Начало координат сектора: всё ниже — в местных метрах (x — запад→восток, z — север→юг), в мир — плюс X0 */
 export const PLATEAU_X0 = 2400;
@@ -151,7 +151,7 @@ for (const s of [-1, 1]) for (let i = 0, x = -62.5 + (s > 0 ? 2.5 : 0); x <= 63;
  *  Внизу трава выгоревшая, здесь её поливают — первое неравенство, которое видно у Арки (docs/locations/progress-v2.md) */
 export const PARTERRES: [number, number, number, number][] = [
   [-26, -13, 72, 94], [13, 20, 72, 94],                                                 // по сторонам аллеи у «Дружбы»
-  ...[[-72, -53], [-47, -39], [-31, -23], [-10.5, -3.5], [3.5, 10.5], [21.5, 29.5], [37.5, 45.5], [52, 72]].map(([a, b]) => [a, b, 29.2, 32.8] as [number, number, number, number]),   // перед фасадами, двери между ними
+  ...[[-72, -66], [-59, -53], [-47, -39], [-31, -23], [-10.5, -3.5], [3.5, 10.5], [21.5, 29.5], [37.5, 45.5], [52, 72]].map(([a, b]) => [a, b, 29.2, 32.8] as [number, number, number, number]),   // перед фасадами, двери между ними
   [-20, -6, -24, -2],                                                                   // сквер Дирекции за Шпилем
 ];
 /** Вазы партеров: по углу в 1,2 м от края (у узких полос фасадов — только по краям) */
@@ -177,7 +177,7 @@ export const SPEAKERS: [number, number, number][] = [   // x, z, куда смо
   ...ALLEY_LAMPS.flatMap(z => [[-ALLEY_LAMP_X, z, Math.PI / 2], [ALLEY_LAMP_X, z, -Math.PI / 2]] as [number, number, number][]),
 ];
 /** Рекламные тумбы с афишами: за тротуаром Проспекта, по обе стороны */
-export const POSTER_POSTS: [number, number][] = [[-66, 68.6], [-34, 68.6], [11, 105], [68.5, 67.5], [-50, 31], [52, 26.2]];
+export const POSTER_POSTS: [number, number][] = [[11, 105], [68.5, 67.5], [-50, 31], [52, 26.2]];   // тумбы у стены автоматов убраны: там рекламный щит подальше от фасада (#139, prospekt.ts)
 /** Вербовщик Союза Южных Общин с плакатом — у выхода аллеи на Проспект */
 export const RECRUITER = { x: -11, z: 69, yaw: Math.PI, r: 5 };
 /** Роботы-аниматоры «Петрушки» Парка Чудес: днём машут, ночью зовут играть */
@@ -294,7 +294,7 @@ export const KVASS_CUP = { cost: 3, hp: 10, who: 'Квасница Раиса', 
 export type FolkProp = 'barrow' | 'tripod' | 'chess' | 'stool' | 'news' | 'easel' | 'cooler' | 'trolley' | 'tub' | 'crate' | 'rug' | 'tools' | 'water' | 'shine' | 'kvass';
 export const FOLK_PROPS: [FolkProp, number, number, number][] = [
   ['barrow', -28.4, 86, 0], ['tripod', 7.2, 66.45, -0.35], ['chess', -16.5, -28.5, 0], ['stool', -16.5, -29.7, 0], ['stool', -16.5, -27.3, Math.PI],
-  ['news', 33, 34.6, 0], ['easel', -40, 65.3, 0], ['cooler', 51.3, 66.2, Math.PI], ['trolley', -36.7, 36.4, Math.PI / 2],
+  ['news', 33, 34.6, 0], ['easel', -40, 65.3, 0], ['cooler', 51.3, 66.2, Math.PI], ['trolley', -36.05, 36.4, -Math.PI / 2],
   ['tub', 39, 168.4, 0], ['crate', -3, 167.5, -Math.PI / 2], ['rug', -5.1, 167.5, -Math.PI / 2], ['tools', 74.5, 119.6, 0],
   ['water', 2, 195.6, 0], ['crate', 40.6, 223, Math.PI / 2], ['stool', -24, 122, Math.PI / 2], ['shine', -23.2, 122, Math.PI / 2],
   // площадь перед Аркой: бочка с квасом и табурет квасницы у крана
@@ -387,10 +387,12 @@ export const PLATEAU_BOXES: Box[] = (() => {
   out.push(...parkBoxes(P.fountains, P.prospect.z));
   // павильоны (пока — коробки фасадов: внутрь заходят панелью у входа)
   const pav = (p: { x: number; z: number; w: number; d: number; h: number }) => box(p.x, p.z, p.w, p.d, 'pavilion', p.h);
-  const Sp = P.spire, ss = Sp.s;
-  pav(Sp); box(Sp.x, Sp.z, Sp.tower, Sp.tower, 'tower', Sp.towerH); for (const s of [-1, 1]) box(Sp.x + s * 7.2 * ss, Sp.z + Sp.d / 2 + 0.62 * ss, 0.6 * ss, 1.2 * ss, 'pillar', 5 * ss);   // пилоны портала
+  const Sp = P.spire;
+  pav(Sp); box(Sp.x, Sp.z, Sp.tower, Sp.tower, 'tower', Sp.towerH);    // портик с колоннами и торшеры — prospekt.ts (#154)
   pav(P.cosmos); box(P.rocket[0], P.rocket[1], 14 * P.cosmos.s, 14 * P.cosmos.s, 'pillar', 5 * P.cosmos.s);
-  pav(P.izobilie); pav(P.aurora); pav(P.automatics); box(P.depot.x, P.depot.z + 0.15, P.depot.w, P.depot.d + 0.3, 'pavilion', P.depot.h);   /* депо: +0,3 м на ворота-жалюзи фасада */ pav(P.health); pav(P.electrodrome);
+  // «Изобилие» — барабан: круг коробок (квадрат 19 × 18 оставлял невидимые углы перед дверью, #094), крылья — по своему чертежу
+  { const I = P.izobilie, r = I.d / 2; out.push(...discBoxes(PLATEAU_X0 + I.x, I.z, r, 'pavilion', I.h)); for (const s of [-1, 1]) box(I.x + s * (I.w / I.s / 2 - 6) * I.s, I.z, 8 * I.s, (I.d / I.s - 8) * I.s, 'pavilion', 6 * I.s); }
+  pav(P.aurora); pav(P.automatics); box(P.depot.x, P.depot.z + 0.15, P.depot.w, P.depot.d + 0.3, 'pavilion', P.depot.h);   /* депо: +0,3 м на ворота-жалюзи фасада */ pav(P.health); pav(P.electrodrome);
   { const D = P.depot, ds = D.s; for (let i = 0; i < 3; i++) box(D.x + 47 * ds, D.z + (-10 + i * 8) * ds, 0.6, 0.6, 'frame', (D.h / ds + 3.3) * ds); box(D.x + 47 * ds, D.z - 2 * ds, 3.6 * ds, 22.2 * ds, 'kiosk', 2.95 * ds); }   // мачты пневмопочты и коллектор у земли, куда ныряют трубы
   // Парк Чудес: «Комета» (руина), тир, киоск мороженого; колесо и карусель — выше, в parkBoxes
   // «Комета» — руина горок, её опоры и вагонетка: plateauPark.ts parkBoxes
@@ -402,7 +404,7 @@ export const PLATEAU_BOXES: Box[] = (() => {
   for (const [x, z, a] of PARK_BENCHES) { const c = Math.abs(Math.cos(a)); box(x, z, c > 0.92 ? 2.2 : c < 0.39 ? 0.8 : 1.7, c > 0.92 ? 0.8 : c < 0.39 ? 2.2 : 1.7, 'bench', 0.9); }   // скамья 2,1 м: вдоль оси — узкая коробка, наискось — квадрат
   for (const [x, z] of STREET_CANS) box(x, z, 0.6, 0.6, 'barrel', 0.95);
   for (const [k, x, z, ry] of FOLK_PROPS) { const b = FOLK_BOX[k]; if (!b) continue; const side = Math.abs(Math.sin(ry)) > 0.7; box(x, z, side ? b[1] : b[0], side ? b[0] : b[1], k === 'chess' || k === 'stool' || k === 'crate' ? 'bench' : 'prop', b[2]); }   // вещи жителей
-  for (const sh of PROSPECT_SHOPS) box(sh.x, sh.z, sh.w, sh.d, 'pavilion', sh.h);
+  // кафе «Луна» и «Родник»: зал первого этажа с дверью (#153) — prospekt.ts
   // столик со стульями (outdoor_table_chair_set_01, 0,8 × 1,7 м), повёрнут на i·1,3 рад — как Plateau.tsx (cafe)
   CAFE_TABLES.forEach(([x, z], i) => { const c = Math.abs(Math.cos(i * 1.3)), s = Math.abs(Math.sin(i * 1.3)); box(x, z, 0.8 * c + 1.7 * s, 0.8 * s + 1.7 * c, 'bench', 0.8); });
   for (const [x, z] of TOPIARY) { const t = TREE_TRUNK[treeKind(x, z)]; box(x, z, t, t, 'pillar', 2); }   // ствол: у липы толще, у шара — штамб
@@ -417,7 +419,7 @@ export const PLATEAU_BOXES: Box[] = (() => {
   for (const s of [-1, 1]) box(P.health.x + s * 2.8, P.health.z + P.health.d / 2 + 2.2, 0.2, 0.2, 'pillar', 3.3);   // стойки козырька «Здоровья»
   for (const [x, s] of PROSPECT_BENCHES) box(x, Pr.z + s * Pr.beds - s * 0.05, 2.2, 0.8, 'bench', 0.9);   // скамья 2,1 × 0,6 м со спинкой
   // остановки трамвая: задняя стеклянная стенка навеса (вид — Plateau.tsx, павильоны вдоль проспекта)
-  for (const x of P.stops) for (const s of [-1, 1]) box(x + s * P.stopDx, Pr.z + s * (Pr.tram + 2.5), 8, 0.1, 'frame', 2.8);
+  // трамвай с рельсами и остановками убран (#145, #163): на месте остановок — павильоны отдыха, их столкновения в prospekt.ts
   for (const x of PROSPECT_LAMPS) for (const s of [-1, 1]) box(x, Pr.z + s * Pr.lamps, 0.4, 0.4, 'pillar', 6);
   for (const z of ALLEY_LAMPS) for (const s of [-1, 1]) box(s * ALLEY_LAMP_X, z, 0.4, 0.4, 'pillar', 6);
   for (const z of ALLEY_PLANTS) for (const s of [-1, 1]) box(s * ALLEY_PLANT_X, z, 1, 1, 'barrel', 1.1);

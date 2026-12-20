@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WorldRoom } from './WorldRoom.ts';
 WorldRoom.saveDir = null;
-import { DEFAULT_LOOK, DEFAULT_PROFILE, SERVER_HZ, WORLD, INTERACT, DIALOGS, S, PLATEAU, PLATEAU_X0, PLATEAU_BOXES, PLATEAU_INTERACT, CROWD_LOOPS, PETRUSHKAS, PROGRESS_FOLK, PROGRESS_DIALOGS, FOLK_PROPS, KVASS_CUP, ITEMS, RECRUITER, RIDES, EXPO_KPP, EXPO_TOP, EXPO_TRANSIT, EXPO_DWELLERS, levelAt, insideExpo, inPlateau, optionOpen, shove, type Box } from '@db/shared';
+import { DEFAULT_LOOK, DEFAULT_PROFILE, SERVER_HZ, WORLD, INTERACT, DIALOGS, S, PLATEAU, PLATEAU_X0, PLATEAU_BOXES, PROSPEKT_BOXES, PLATEAU_INTERACT, CROWD_LOOPS, PETRUSHKAS, PROGRESS_FOLK, PROGRESS_DIALOGS, FOLK_PROPS, KVASS_CUP, ITEMS, RECRUITER, RIDES, EXPO_KPP, EXPO_TOP, EXPO_TRANSIT, EXPO_DWELLERS, levelAt, insideExpo, inPlateau, optionOpen, shove, type Box } from '@db/shared';
 
 function room() {
   const r = new WorldRoom() as any;
@@ -63,20 +63,19 @@ test('плато: от Серпантина и монорельса — до А�
   }
 });
 
-test('плато: толпа и трамвай не ходят сквозь фонтаны, лотки, скамьи и лачуги; мелочь улиц не стоит друг в друге', () => {
-  const solid = PLATEAU_BOXES.filter(b => b.kind !== 'bound'), X0 = PLATEAU_X0;
+test('плато: толпа не ходит сквозь фонтаны, лотки, скамьи, павильоны отдыха и лачуги; мелочь улиц не стоит друг в друге', () => {
+  const ALL = [...PLATEAU_BOXES, ...PROSPEKT_BOXES], solid = ALL.filter(b => b.kind !== 'bound'), X0 = PLATEAU_X0;   // трамвая больше нет (#145, #163)
   const inBox = (x: number, z: number, m: number) => solid.find(b => Math.abs(b.x - X0 - x) < b.w / 2 + m && Math.abs(b.z - z) < b.d / 2 + m);
   CROWD_LOOPS.forEach((l, li) => l.pts.forEach((a, i) => { const b = l.pts[(i + 1) % l.pts.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / L, dz = (b[1] - a[1]) / L;
     for (let s = 0; s <= L; s += 0.5) for (const lat of [-1.6, 0, 1.6]) { const x = a[0] + dx * s - dz * lat, z = a[1] + dz * s + dx * lat, h = inBox(x, z, 0.3);
       assert.ok(!h, `маршрут толпы ${li}, отрезок ${i}: (${x.toFixed(1)}, ${z.toFixed(1)}) внутри ${h?.kind}`); } }));
-  for (const s of [-1, 1]) for (let x = -PLATEAU.prospect.x1; x <= PLATEAU.prospect.x1; x++) { const h = inBox(x, PLATEAU.prospect.z + s * PLATEAU.prospect.tram, 1.2); assert.ok(!h, `трамвай на x ${x} задевает ${h?.kind}`); }
   const small = new Set(['bench', 'barrel', 'pillar', 'stall']);
-  for (const a of PLATEAU_BOXES) if (small.has(a.kind)) for (const b of PLATEAU_BOXES) if (a !== b && b.kind !== 'bound' && !(a.kind === 'pillar' && (a.h > 10 || b.kind === 'water')) && !(b.kind === 'pillar' && b.h > 10))   // скульптура «Дружбы» стоит в чаше
-    assert.ok(!(Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.z - b.z) < (a.d + b.d) / 2), `${a.kind} (${(a.x - X0).toFixed(1)}, ${a.z.toFixed(1)}) стоит в ${b.kind}`);
+  for (const a of ALL) if (small.has(a.kind)) for (const b of ALL) if (a !== b && b.kind !== 'bound' && !(a.kind === 'pillar' && (a.h > 10 || b.kind === 'water')) && !(b.kind === 'pillar' && b.h > 10))   // скульптура «Дружбы» стоит в чаше
+    assert.ok(!(Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.z - b.z) < (a.d + b.d) / 2 && (b.y ?? 0) < a.h && (a.y ?? 0) < b.h), `${a.kind} (${(a.x - X0).toFixed(1)}, ${a.z.toFixed(1)}) стоит в ${b.kind}`);
 });
 
 test('плато: жители за делом стоят на земле, не в стенах и вещах, не на пути толпы; сидят на своём сиденье; у каждого есть разговор', () => {
-  const X0 = PLATEAU_X0, solid = PLATEAU_BOXES.filter(b => b.kind !== 'bound');
+  const X0 = PLATEAU_X0, solid = [...PLATEAU_BOXES, ...PROSPEKT_BOXES].filter(b => b.kind !== 'bound');
   const segDist = (x: number, z: number, a: [number, number], b: [number, number]) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - a[0] - t * dx, z - a[1] - t * dz); };
   assert.ok(PROGRESS_FOLK.length >= 15, 'город не пустой: не меньше 15 жителей за делом');
   for (const f of PROGRESS_FOLK) {
