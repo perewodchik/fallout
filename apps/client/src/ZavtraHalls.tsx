@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { HALLS, HALL_BOXES, HALL_DOORS, HALL_DWELLERS, HALL_FURN, HALL_GUESTS, HALL_LIST, NPCS, SHOW_TIME, hallAt, isBetween, type Hall, type HallFurn, type HallGuest, type HallId } from '@db/shared';
+import { HALLS, HALL_BOXES, HALL_DOORS, HALL_DWELLERS, HALL_FURN, HALL_GUESTS, HALL_LIST, NPCS, SEKACH_CHAIR_R, SEKACH_SEATS, SHOW_TIME, hallAt, isBetween, type Hall, type HallFurn, type HallGuest, type HallId } from '@db/shared';
 import { net, flagOn } from './net';
 import { PAL } from './style/palette';
 import { lampOf } from './lights';
@@ -57,7 +57,7 @@ function draw(b: Build, f: HallFurn, i: number) {
       for (const x of [-0.9, 0, 0.9]) { cards(o, x - 0.05, 0.915, 0.35 - Math.abs(x) * 0.25, 2); chips(o, x + 0.2, 0.915, 0.5 - Math.abs(x) * 0.25, i + Math.round(x * 3)); } cards(o, -0.15, 0.915, -0.45, 3); o.box('dark', 1.05, 0.99, -0.5, 0.3, 0.16, 0.22); break;
     case 'sekach':
       o.cyl('wood', 0, 0.78, 0, 1.05, 0.1, undefined, 1.05, 32).cyl('felt', 0, 0.84, 0, 0.95, 0.02, undefined, 0.95, 32).cyl('wood', 0, 0.38, 0, 0.2, 0.74).cyl('gold', 0, 0.04, 0, 0.5, 0.06);
-      for (let k = 0; k < 4; k++) { const a = k * Q; chair(o, Math.sin(a) * 1.45, Math.cos(a) * 1.45, a + PI); cards(o, Math.sin(a) * 0.62 - 0.1, 0.852, Math.cos(a) * 0.62, 3); chips(o, Math.sin(a + 0.5) * 0.6, 0.85, Math.cos(a + 0.5) * 0.6, k); } chips(o, -0.1, 0.85, 0, 2); break;
+      SEKACH_SEATS.forEach((a, k) => { chair(o, Math.sin(a) * SEKACH_CHAIR_R, Math.cos(a) * SEKACH_CHAIR_R, a + PI); cards(o, Math.sin(a) * 0.62 - 0.1, 0.852, Math.cos(a) * 0.62, 3); chips(o, Math.sin(a + 0.5) * 0.6, 0.85, Math.cos(a + 0.5) * 0.6, k); }); chips(o, -0.1, 0.85, 0, 2); break;
     case 'dice': { o.box('wood', 0, 0.45, 0, w, 0.9, d).box('felt', 0, 0.91, 0, w - 0.24, 0.02, d - 0.24); for (const s of [-1, 1]) { o.box('wood', s * (w / 2 - 0.05), 1, 0, 0.1, 0.22, d).box('wood', 0, 1, s * (d / 2 - 0.05), w, 0.22, 0.1); } for (const [x, z] of [[-0.2, 0.1], [0.15, -0.2]]) o.box('white', x, 0.97, z, 0.1, 0.1, 0.1, [0, x * 4, 0]); chips(o, -0.5, 0.92, -0.4, i); chips(o, 0.4, 0.92, 0.4, i + 2); break; }
     case 'slot': slot(o, i); break;
     case 'rocket': {   // низ ракеты на пусковом столе: нос уходит сквозь потолок

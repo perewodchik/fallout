@@ -141,7 +141,9 @@ function Pile({ b }: { b: Box }) {
       const u = r() * 2 - 1, v = r() * 2 - 1, rad = Math.hypot(u, v); if (rad > 1) continue;
       const h = b.h * Math.pow(1 - rad, 0.8) * (0.7 + r() * 0.3), y = r() * h;
       const sx = 0.6 + r() * 2.2, sy = 0.2 + r() * 1.0, sz = 0.6 + r() * 2.2;
-      j.push(new THREE.Matrix4().compose(new THREE.Vector3(b.x + u * b.w / 2, y, b.z + v * b.d / 2), new THREE.Quaternion().setFromEuler(new THREE.Euler((r() - 0.5) * 1.2, r() * 6.3, (r() - 0.5) * 1.2)), new THREE.Vector3(sx, sy, sz)));
+      // то, что торчит выше колена, не вылезает за коробку кучи: иначе край листа на высоте пояса проходили насквозь (check:world)
+      const ext = y + sy > 0.7 ? Math.hypot(sx, sz) / 2 : 0, kx = Math.max(0, b.w / 2 - ext), kz = Math.max(0, b.d / 2 - ext);
+      j.push(new THREE.Matrix4().compose(new THREE.Vector3(b.x + u * kx, y, b.z + v * kz), new THREE.Quaternion().setFromEuler(new THREE.Euler((r() - 0.5) * 1.2, r() * 6.3, (r() - 0.5) * 1.2)), new THREE.Vector3(sx, sy, sz)));
       c.push(new THREE.Color(PAL[Math.floor(r() * PAL.length)]));
     }
     for (let i = 0; i < 26; i++) {

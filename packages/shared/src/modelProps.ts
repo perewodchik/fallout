@@ -105,7 +105,7 @@ const SIZE: Record<string, [number, number, number]> = {
   concrete_road_barrier: [1.54, 0.63, 0.82], industrial_storage_cart: [1.58, 1.08, 1.38], utility_box_01: [0.52, 0.43, 1.12], fire_hydrant: [0.42, 0.42, 0.75],
   WoodenTable_03: [1.33, 0.57, 0.83], metal_office_desk: [2, 0.95, 0.79], drawer_cabinet: [1.14, 0.49, 1.88], Shelf_01: [1, 0.4, 2.08],
   steel_frame_shelves_03: [2.34, 0.72, 2.31], metal_tool_chest: [0.69, 0.41, 0.65], tool_cart: [1.28, 0.75, 0.96], portable_generator: [0.81, 0.56, 0.58],
-  wooden_military_crate: [1.24, 0.52, 0.46], sofa_02: [1.75, 0.8, 0.45], ArmChair_01: [0.8, 0.75, 0.45],
+  worn_metal_rack: [0.92, 0.6, 1.9], wooden_military_crate: [1.24, 0.52, 0.46], sofa_02: [1.75, 0.8, 0.45], ArmChair_01: [0.8, 0.75, 0.45],
   SchoolChair_01: [0.48, 0.48, 0.45],   // по сиденью, как диван: спинку видно на высоте пояса, сквозь стул проходили
 };
 /** Бочки с отходами (rad.ts): клиент ставит их той же моделью (Surface.tsx) */

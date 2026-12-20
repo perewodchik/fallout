@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { TAPE2_CABINET, TAPE_DESKS, POSTMAN_BOOTH, CONTAINERS, INTERACT, S, WORLD, levelAt, floorAt, YURKO_HIDEOUT, rayBox, vaultGoal, type Interactable } from '@db/shared';
+import { PLACE_LOCKERS, TAPE2_CABINET, TAPE_DESKS, POSTMAN_BOOTH, CONTAINERS, INTERACT, S, WORLD, levelAt, floorAt, YURKO_HIDEOUT, rayBox, vaultGoal, type Interactable } from '@db/shared';
 import { PUNCHCARDS } from '../../../packages/shared/src/legends/mednogorsk.ts';
 import { net, flagOn } from './net';
 import { Build, Static, boxUV, tileOf, type Mat, type V3 } from './Vault';
@@ -21,6 +21,8 @@ export class Local {
   box(m: Mat, x: number, y: number, z: number, w: number, h: number, d: number, r?: V3) { this.b.add(m, boxUV(new THREE.BoxGeometry(w, h, d), tileOf(m)), this.at(x, y, z), this.turn(r)); return this; }
   cyl(m: Mat, x: number, y: number, z: number, r: number, h: number, rot?: V3, r2 = r, seg = 16) { this.b.add(m, new THREE.CylinderGeometry(r2, r, h, seg), this.at(x, y, z), this.turn(rot)); return this; }
   ball(m: Mat, x: number, y: number, z: number, r: number) { this.b.add(m, new THREE.SphereGeometry(r, 16, 12), this.at(x, y, z)); return this; }
+  /** Нарисовать мягкое (бельё, полог): см. Build.soft */
+  softly(f: (o: this) => void) { const was = this.b.soft; this.b.soft = true; try { f(this); } finally { this.b.soft = was; } return this; }
   ring(m: Mat, x: number, y: number, z: number, r: number, t: number, rot?: V3) { this.b.add(m, new THREE.TorusGeometry(r, t, 8, 24), this.at(x, y, z), this.turn(rot)); return this; }
 }
 /** Место предмета на земле (высота рельефа) */
@@ -83,9 +85,10 @@ function makeThings(b: Build) {
   crate(on(b, 966, 500.4, 0.4)); crate(on(b, 967.2, 499.6, -0.3), 'crateBox', 0.8, 0.5);
   { const o = on(b, 572, 63, -0.5); crate(o, 'rust', 1, 0.5); o.ball('burlap', -0.75, 0.2, 0.1, 0.28).ball('burlap', -0.6, 0.18, 0.5, 0.24).cyl('wood', 0.7, 0.6, -0.2, 0.03, 1.2, [0.2, 0, 0.1]).box('red', 0.78, 1.05, -0.12, 0.4, 0.26, 0.01, [0, 0.4, 0]); }
   toolbox(on(b, 1295.4, 50.4, 0.2)); { const o = on(b, 1310.4, 50.4); o.box('crateBox', 0, 0.28, 0, 0.6, 0.56, 0.5).cyl('copper', 0, 0.68, 0, 0.16, 0.24).cyl('steel', 0, 0.81, 0, 0.165, 0.03).box('cream', 0, 0.68, 0.162, 0.16, 0.12, 0.005); }
-  cabinet(on(b, 1287, 86.1, Math.PI), 'green'); crate(on(b, 1244.1, 314, H), 'crateBox', 1.3, 0.75); crate(on(b, 1276.1, 288, H), 'crateBox', 1.3, 0.75);
-  cabinet(on(b, 994.6, 244.6, H), 'cream'); { const o = on(b, 1002.6, 247.4, H); o.box('tech', 0, 0.5, 0, 0.6, 0.3, 0.4).box('dark', 0, 0.5, 0.21, 0.5, 0.2, 0.02).box('steel', 0, 0.57, 0.23, 0.14, 0.03, 0.02).box('rust', -0.2, 0.18, 0, 0.06, 0.36, 0.3).box('rust', 0.2, 0.18, 0, 0.06, 0.36, 0.3); }
-  cabinet(on(b, 1017.3, 244.6, -H), 'teal'); { const o = on(b, 1029, 247.2, 0.3); o.box('wood', 0, 0.06, 0, 0.9, 0.05, 0.7, [0.05, 0, 0.12]).box('soil', 0, 0.02, 0, 1.1, 0.05, 0.9).box('rust', 0.15, 0.16, 0.12, 0.46, 0.22, 0.3).box('steel', 0.15, 0.2, 0.28, 0.1, 0.08, 0.02); }
+  for (const l of PLACE_LOCKERS) cabinet(on(b, l.x, l.z, l.yaw), l.color);
+  crate(on(b, 1244.1, 314, H), 'crateBox', 1.3, 0.75); crate(on(b, 1276.1, 288, H), 'crateBox', 1.3, 0.75);
+  { const o = on(b, 1002.6, 247.4, H); o.box('tech', 0, 0.5, 0, 0.6, 0.3, 0.4).box('dark', 0, 0.5, 0.21, 0.5, 0.2, 0.02).box('steel', 0, 0.57, 0.23, 0.14, 0.03, 0.02).box('rust', -0.2, 0.18, 0, 0.06, 0.36, 0.3).box('rust', 0.2, 0.18, 0, 0.06, 0.36, 0.3); }
+  { const o = on(b, 1029, 247.2, 0.3); o.box('wood', 0, 0.06, 0, 0.9, 0.05, 0.7, [0.05, 0, 0.12]).box('soil', 0, 0.02, 0, 1.1, 0.05, 0.9).box('rust', 0.15, 0.16, 0.12, 0.46, 0.22, 0.3).box('steel', 0.15, 0.2, 0.28, 0.1, 0.08, 0.02); }
   { const o = on(b, 774.2, -42.6); for (const [x, z, r] of [[-0.3, 0, 0.3], [0.28, 0.1, 0.27], [0, -0.3, 0.26]]) o.ball('burlap', x, r * 0.9, z, r).cyl('burlap', x, r * 1.9, z, 0.06, 0.14, undefined, 0.11).ring('rust', x, r * 1.75, z, 0.07, 0.015, [H, 0, 0]); o.box('cream', 0.1, 0.02, 0.5, 0.2, 0.01, 0.13, [0, 0.4, 0]).box('cream', -0.2, 0.02, 0.56, 0.2, 0.01, 0.13, [0, -0.6, 0]); }
   { const o = on(b, 390.2, 578, -H); o.box('wood', 0, 0.3, 0, 1.1, 0.5, 0.6).cyl('wood', 0, 0.55, 0, 0.3, 1.1, [0, 0, H]).box('rust', -0.36, 0.42, 0.01, 0.07, 0.86, 0.64).box('rust', 0.36, 0.42, 0.01, 0.07, 0.86, 0.64).box('copper', 0, 0.5, 0.32, 0.14, 0.16, 0.03); }
 
