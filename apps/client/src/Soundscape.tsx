@@ -1,13 +1,13 @@
 // Звуковая картина: события боя → звуки с расстоянием и стороной, шаги (свои, напарников, врагов), фон места, сердцебиение, сирена и гермодверь.
 import { useEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { ENEMIES, ES, RIDES, PS, S, alarmOn, levelAt, inCave, sheltered, inHub, radRate, radEffects, RAD_FRIEND_TIER, RAD_FRIEND_R, RAD_VOICE, FIRE_BARRELS, FIRE_Z, PLATEAU_X0, inPlateau } from '@db/shared';
+import { ENEMIES, ES, RIDES, CAB_DOOR, PS, S, alarmOn, levelAt, inCave, sheltered, inHub, radRate, radEffects, RAD_FRIEND_TIER, RAD_FRIEND_R, RAD_VOICE, FIRE_BARRELS, FIRE_Z, PLATEAU_X0, inPlateau } from '@db/shared';
 import { net } from './net';
 import { useUI } from './store';
 import { look } from './input';
 import { SKY } from './Sky';
 import { grunt } from './voice';
-import { sfx, ambience, gustSound, type Sfx } from './sfx';
+import { sfx, chime, ambience, gustSound, type Sfx } from './sfx';
 import { tickGeiger, radBeep } from './geiger';
 import { updateCivilSiren } from './siren';
 import { updateCampAudio } from './campAudio';
@@ -38,7 +38,8 @@ export function Soundscape() {
     if (f.k === 'ride') {   // переход: ступени, скобы, мотор кабины, крышка люка
       const own = f.by === me, p = own ? net.me : net.remotes.get(f.by)?.view, R = RIDES[f.id]; if (!p || !R) return; const { x, z } = p;
       const s = (name: Sfx, t: number, vol = 1) => setTimeout(() => own ? sfx(name, 0, 0, vol) : at(name, x, z, vol), t * 1000);
-      if (f.id.startsWith('stairs')) { for (let t = 0.25; t < R.in + R.out - 0.2; t += 0.36) s('stepMetal', t, 0.8); s('doorOpen', R.in - 0.3, 0.7); }
+      if (R.cab) { const walk = R.in - (R.stay ?? 0); s('doorOpen', walk, 0.55); s('lift', walk + CAB_DOOR, 0.75); setTimeout(() => chime(1175, own ? 0 : Math.hypot(x - net.me.x, z - net.me.z), 0, 0.7), (R.in - 0.25) * 1000); s('doorOpen', R.in + 0.05, 0.55); }   // лифт Шпиля: двери, мотор, звонок этажа, двери
+      else if (f.id.startsWith('stairs')) { for (let t = 0.25; t < R.in + R.out - 0.2; t += 0.36) s('stepMetal', t, 0.8); s('doorOpen', R.in - 0.3, 0.7); }
       else if (/^(lift|cargo)/.test(f.id)) { s('doorOpen', 0.15); s('lift', 0.8); s('doorOpen', R.in); }
       else { s('grate', 0.1); s('creak', 1, 0.7); s('land', R.in + 0.55); }
     }

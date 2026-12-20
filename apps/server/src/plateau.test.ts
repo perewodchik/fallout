@@ -122,8 +122,9 @@ test('КПП «Серпантин»: сержант продаёт суточн�
     if (DIALOGS[npc][m.dlg.node].end) m.endDialog(); else m.dropDialog(); run(r, 0.2);
   };
   const sg = EXPO_DWELLERS.find(d => d.id === 'expo_sgt')!; put(b, sg.x + 1.5, sg.z - 1);
-  a.inv.caps = 100; say(a, 'expo_sgt', ['Сколько стоит', 'Берём']); assert.ok(!a.inv.zavtra_ticket, 'на 100 крышек не продаёт'); assert.equal(a.inv.caps, 100);
-  a.inv.caps = 200; put(b, sg.x + 1.5, sg.z - 1); say(a, 'expo_sgt', ['Сколько стоит', 'Берём']); assert.equal(a.inv.caps, 50); assert.equal(a.inv.zavtra_ticket, 1); assert.equal(b.inv.zavtra_ticket, 1, 'напарнику тоже');
+  a.inv.caps = 100; say(a, 'expo_sgt', ['Сколько стоит', 'Берём']); assert.ok(!a.inv.expo_car_pass, 'на 100 крышек не продаёт'); assert.equal(a.inv.caps, 100);
+  a.inv.caps = 200; put(b, sg.x + 1.5, sg.z - 1); say(a, 'expo_sgt', ['Сколько стоит', 'Берём']); assert.equal(a.inv.caps, 50); assert.equal(a.inv.expo_car_pass, 1); assert.equal(b.inv.expo_car_pass, 1, 'напарнику тоже');
+  assert.ok(!a.inv.zavtra_ticket, 'пропуск на машину — не билет на Выставку (#121)');
   assert.ok(!DIALOGS.expo_sgt.start.options!.some(o => o.needFlag === 'm11_call' && optionOpen(o, m.knows)), 'про список молчат до вызова Директора');
   m.flags.m11_call = true; say(a, 'expo_sgt', ['гостевом списке']); assert.equal(a.inv.expo_guest_pass, 1); assert.equal(b.inv.expo_guest_pass, 1);
   // наверху без машины: грузовик за 20 крышек — вниз, к будке
@@ -138,6 +139,11 @@ test('Арка: без билета не пускает, касса продаё
   const tin = INTERACT.find(i => i.id === 'zp_turn_in')!, tout = INTERACT.find(i => i.id === 'zp_turn_out')!, kassa = INTERACT.find(i => i.id === 'zp_kassa')!;
   put(a, tin.x, tin.z); m.startUse(a, 'zp_turn_in'); run(r, 0.2);
   assert.ok(denied(sent, /нужен билет/)); assert.ok(!insideExpo(a.s.x, a.s.z));
+  // суточный пропуск на машину с КПП — не билет (#121): турникет его не берёт
+  a.inv.expo_car_pass = 1; sent.length = 0; m.startUse(a, 'zp_turn_in'); run(r, 0.2);
+  assert.ok(denied(sent, /пропуск на машину — не билет/)); assert.ok(!insideExpo(a.s.x, a.s.z), 'по пропуску на машину не пустили');
+  // подсказка турникета — у самой линии турникетов (#123), а не в шести метрах перед ней
+  assert.ok(Math.abs(tin.z - PLATEAU.wall.z1) < 3 && Math.abs(INTERACT.find(i => i.id === 'zp_turn_out')!.z - PLATEAU.wall.z1) < 3, 'точки турникетов у линии');
   a.inv.caps = 150; put(a, kassa.x, kassa.z); m.startUse(a, 'zp_kassa'); run(r, 0.2);
   assert.equal(a.inv.zavtra_ticket, 1, 'билет куплен'); assert.equal(a.inv.caps, 50);
   // с автоматом и пистолетом: автомат — в ячейку, пистолет остаётся

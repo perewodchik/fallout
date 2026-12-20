@@ -6,7 +6,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
   PLATEAU, SPEAKERS, POSTER_POSTS, RECRUITER, PETRUSHKAS, GARLAND_POLES, SLUM_CLUTTER, LAUNDRY, SLUM_SHACKS, FIRE_BARRELS,
-  PROSPECT_LAMPS, ALLEY_LAMPS, SLUM_LAMPS, ALLEY_LAMP_X, SLUM_LAMP_Z, FIRE_Z, FOLK_PROPS, KVASS, KVASS_CUP, PLATEAU_BOXES, PLATEAU_X0, randomLook, type Look,
+  PROSPECT_LAMPS, ALLEY_LAMPS, SLUM_LAMPS, ALLEY_LAMP_X, SLUM_LAMP_Z, FIRE_Z, FOLK_PROPS, KVASS, KVASS_CUP, PLATEAU_BOXES, SLUM_BOXES, PLATEAU_X0, randomLook, type Look,
 } from '@db/shared';
 import { net } from './net';
 import { Inst, Sign, type P as InstP } from './Surface';
@@ -269,7 +269,7 @@ function FolkProps() {
  *  Общий Litter.tsx плато не покрывает (там места пустоши), поэтому здесь свой; в шаге от коробок, не под ногами у стен */
 function SlumLitter() {
   const make = useMemo(() => (k: Kit) => {
-    const r = rnd(2077), solid = PLATEAU_BOXES.filter(b => b.kind !== 'bound' && b.kind !== 'water');
+    const r = rnd(2077), solid = [...PLATEAU_BOXES, ...SLUM_BOXES].filter(b => b.kind !== 'bound' && b.kind !== 'water' && (b.y ?? 0) < 1);
     const free = (x: number, z: number) => !solid.some(b => Math.abs(b.x - PLATEAU_X0 - x) < b.w / 2 + 0.35 && Math.abs(b.z - z) < b.d / 2 + 0.35);
     const nearWall = (x: number, z: number) => solid.some(b => b.h > 1.5 && Math.abs(b.x - PLATEAU_X0 - x) < b.w / 2 + 2.5 && Math.abs(b.z - z) < b.d / 2 + 2.5);
     const E = P.edge; let n = 0;

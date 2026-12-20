@@ -5,8 +5,8 @@
 import { S } from '../stages.ts';
 import type { DlgNode, Interactable } from '../mission.ts';
 import type { ItemDef } from '../items.ts';
-import { HALLS, inHalls } from './halls.ts';
-import { PLATEAU, inPlateau, pw } from './plateau.ts';
+import { HALLS, inHalls, LIFT_CABS, CAB_CALL, cabAt } from './halls.ts';
+import { PLATEAU, TURN_IN_AT, inPlateau, pw } from './plateau.ts';
 import { EXPO_KPP } from './expo.ts';
 
 type P = [number, number];
@@ -21,7 +21,7 @@ export const M11_ITEMS: Record<string, ItemDef> = {
 
 const c = HALLS.cosmos, s = HALLS.sun, sp = HALLS.spire, ST = [S.hub];
 export const M11_AT = {
-  case: [c.cx, 5.75] as P, scarlett: [c.cx + 14.6, 8] as P, safe: [c.cx + 18.3, 7.2] as P, lift: [sp.cx + 11.4, -13.6] as P,
+  case: [c.cx, 5.75] as P, scarlett: [c.cx + 14.6, 8] as P, safe: [c.cx + 18.3, 7.2] as P, lift: cabAt(LIFT_CABS.spireE, CAB_CALL) as P,
   lever: [s.cx - 5.75, 0.5] as P, rack: [s.cx, -5.3] as P, chair: [s.cx - 4.4, 5.7] as P, dir: [s.cx + 5.4, -1] as P,
 };
 const I = (id: string, name: string, at: P, r: number, hold: number, o: Partial<Interactable> = {}): Interactable => ({ id, name, x: at[0], z: at[1], r, hold, stages: ST, place: true, ...o });
@@ -62,7 +62,7 @@ export function m11Goal(f: Record<string, unknown>, w: Record<string, unknown>, 
   if (!f.m11_call || f.m11_bye) return null;
   const city = inPlateau(x), hall = inHalls(x), [lx, lz] = [x - pw(0, 0)[0], z], inside = city && Math.abs(lx) < PLATEAU.wall.x1 && lz < PLATEAU.wall.z1 - 1;
   const door = (d: { x: number; z: number; d: number }): P => pw(d.x, d.z + d.d / 2 + 2.4);
-  const road = (to: P, name: string, inner: P): { at: P[]; way: string } => hall ? { at: [inner], way: '' } : inside ? { at: [to], way: '' } : city ? { at: [pw(0, PLATEAU.wall.z1 + 6.5)], way: 'Вход в город через турникет Арки, по тому же пропуску' } : { at: [[EXPO_KPP.booth[0] - 1, EXPO_KPP.booth[1] + 2]], way: `${name} в городе «Прогресс». Въезд только на машине: КПП «Серпантин» на востоке долины, вы в гостевом списке` };
+  const road = (to: P, name: string, inner: P): { at: P[]; way: string } => hall ? { at: [inner], way: '' } : inside ? { at: [to], way: '' } : city ? { at: [TURN_IN_AT], way: 'Вход в город через турникет Арки, по тому же пропуску' } : { at: [[EXPO_KPP.booth[0] - 1, EXPO_KPP.booth[1] + 2]], way: `${name} в городе «Прогресс». Въезд только на машине: КПП «Серпантин» на востоке долины, вы в гостевом списке` };
   if (f.m11_regulator) {
     const r = hall ? null : inside ? pw(0, PLATEAU.wall.z1 - 6.5) : null;
     return { id: 'm11_out', goal: w.m11_sun === 'dark' ? 'Регулятор у вас. Роботы сбоят: пробейтесь к Арке и выйдите из города' : 'Регулятор у вас. Вернитесь к Арке и выйдите из города', hint: 'У выхода вас вызовет Вера', at: r ? [r] : [] };
