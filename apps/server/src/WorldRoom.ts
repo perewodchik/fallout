@@ -215,7 +215,8 @@ export class WorldRoom extends Room {
       if (Array.isArray(msg?.flags)) for (const f of msg.flags) if (this.mission) { this.mission.flags[String(f)] = true; this.mission.sync(); }
       if (Array.isArray(msg?.spawn) && ENEMIES[msg.spawn[0]]) { const e = this.spawnAt(ENEMIES[msg.spawn[0]], +msg.spawn[1], +msg.spawn[2]); e.passive = !!msg.passive; e.yaw = +msg.yaw || 0; }
       if (msg?.event && this.mission) this.mission.events.start(msg.event, msg.pos);
-      if (msg?.kill) for (const e of [...this.enemies]) if (p && e.state !== ES.Dead) this.damageEnemy(p, e, 9999, 'торс', false);
+      // «убить всех врагов» — только врагов: охрана на посту, жители, свои и гражданские роботы живут (иначе стенд объявлял розыск в шести посёлках и убирал людей заданий с кадров)
+      if (msg?.kill) for (const e of [...this.enemies]) if (p && e.state !== ES.Dead && !e.ally && !e.passive && !e.def.civil && e.tag !== 'civil') this.damageEnemy(p, e, 9999, 'торс', false);
       if (p && Number.isFinite(msg?.hp)) p.hp = p.maxHp * msg.hp;
       if (p && Number.isFinite(msg?.level)) { const lv = Math.max(1, Math.min(40, Math.round(msg.level))); p.xp = xpTotal(lv); p.level = levelOf(p.xp); this.fx.push({ k: 'level', id: p.id, level: p.level }); this.sendInv(p); this.sendRoster(); }
       if (msg?.dump) client.send('dbg', this.debugDump());
