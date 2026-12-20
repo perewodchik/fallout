@@ -161,7 +161,7 @@ function sofa(o: ReturnType<typeof on>, w: number) {
   for (const s of [-1, 1]) { o.box('leather', s * (w / 2 - 0.1), 0.45, 0, 0.19, 0.36, 0.8).cyl('leather', s * (w / 2 - 0.1), 0.63, 0, 0.11, 0.8, [H, 0, 0]); for (const z of [-0.33, 0.33]) o.cyl('wood', s * (w / 2 - 0.12), 0.06, z, 0.035, 0.12); } o.box('leather', 0, 0.6, -0.38, w - 0.06, 0.62, 0.08);
 }
 /** Рояль: корпус с откинутой крышкой, белые и чёрные клавиши, пюпитр, педали, банкетка */
-function piano(o: ReturnType<typeof on>) {
+export function piano(o: ReturnType<typeof on>) {
   o.box('black', 0, 0.78, -0.1, 2.5, 0.34, 1.2).box('wood', 0, 0.955, -0.16, 2.3, 0.02, 1).box('copper', 0.2, 0.97, -0.2, 1.7, 0.015, 0.8).box('black', 0, 0.64, 0.6, 2.5, 0.08, 0.36).box('black', 0, 1.3, -0.62, 2.46, 0.04, 1.16, [-1.02, 0, 0]).box('wood', 1.1, 1.15, -0.1, 0.03, 0.5, 0.03, [0.35, 0, 0]);
   for (const s of [-1, 1]) o.box('black', s * 1.12, 0.74, 0.6, 0.26, 0.16, 0.36).cyl('black', s * 1.08, 0.32, 0.45, 0.07, 0.64, undefined, 0.09).cyl('copper', s * 1.08, 0.03, 0.45, 0.05, 0.06); o.cyl('black', 0, 0.32, -0.55, 0.07, 0.64, undefined, 0.09);
   for (let i = 0; i < 35; i++) { const x = -0.96 + i * 0.0565; o.box('cream', x, 0.7, 0.64, 0.053, 0.035, 0.24); if ([0, 1, 3, 4, 5].includes(i % 7) && i < 34) o.box('black', x + 0.028, 0.727, 0.59, 0.03, 0.035, 0.14); }

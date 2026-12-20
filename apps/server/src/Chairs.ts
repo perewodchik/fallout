@@ -1,5 +1,5 @@
 // Кто на каком стуле сидит и кто играет на пианино. Список мест — packages/shared/src/chairs.ts; лишние стулья присылает клиент.
-import { CHAIRS, PS, TUNES, floorAt, levelAt, type Chair, type Sit } from '@db/shared';
+import { CHAIRS, PS, TUNES, WORLD, floorAt, levelAt, type Chair, type Sit } from '@db/shared';
 import type { Player, WorldRoom } from './WorldRoom.ts';
 
 export class Chairs {
@@ -17,7 +17,12 @@ export class Chairs {
     const c = this.on_.get(id); if (!c) return; this.on_.delete(id); if (this.tune?.who === id) this.tune = null;
     const s = this.r.players.get(id)?.s; if (s) {
       if (Math.hypot(c.x - 738.0, c.z - 332.2) < 0.25) { s.x = 738.0; s.z = 333.35; s.y = floorAt(738.0, 333.35); s.vx = s.vy = s.vz = 0; }
-      else { const k = c.piano ? 1 : c.h > 0.6 ? -0.55 : 0.5, side = c.piano ? 0.75 : 0; s.x = c.x + Math.sin(c.yaw) * (c.piano ? -0.15 : k) + Math.cos(c.yaw) * side; s.z = c.z + Math.cos(c.yaw) * (c.piano ? -0.15 : k) - Math.sin(c.yaw) * side; s.y = floorAt(c.x, c.z) + (c.y ?? 0); s.vx = s.vy = s.vz = 0; }
+      else {
+        // встаёт вперёд (диван у стены) или назад (высокий табурет у стойки); если там мебель — например, ящик у стола в баре, — в другую сторону или вбок
+        const k = c.piano ? 1 : c.h > 0.6 ? -0.55 : 0.5, side = c.piano ? 0.75 : 0, at = (f: number, sd: number): [number, number] => [c.x + Math.sin(c.yaw) * (c.piano ? -0.15 : f) + Math.cos(c.yaw) * sd, c.z + Math.cos(c.yaw) * (c.piano ? -0.15 : f) - Math.sin(c.yaw) * sd];
+        const free = ([x, z]: [number, number]) => !WORLD.boxes.some(b => Math.abs(x - b.x) < b.w / 2 + 0.25 && Math.abs(z - b.z) < b.d / 2 + 0.25 && (b.y ?? 0) < (c.y ?? 0) + 1.5 && b.h > (c.y ?? 0) + 0.05);   // над головой и пол под ногами (эстрада) не мешают
+        const [x, z] = [at(k, side), at(-Math.sign(k) * 0.6, side), at(0, 0.65), at(0, -0.65)].find(free) ?? at(k, side); s.x = x; s.z = z; s.y = floorAt(c.x, c.z) + (c.y ?? 0); s.vx = s.vy = s.vz = 0;
+      }
     }
     this.sync();
   }

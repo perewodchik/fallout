@@ -97,6 +97,8 @@ async function main() {
         const a = [x, T(x, z), z], b = [x + st, T(x + st, z), z], c = [x, T(x, z + st), z + st], d = [x + st, T(x + st, z + st), z + st];
         tris.push({ a, b, c, col: sand, emi: [0, 0, 0] }, { a: b, b: d, c, col: sand, emi: [0, 0, 0] });
       } }
+    // --below 4: разрез — убрать всё, что целиком выше 4 м (чтобы заглянуть в зал сверху)
+    const below = arg('below'); if (below) { const yb = Number(below); for (let i = tris.length - 1; i >= 0; i--) if (Math.min(tris[i].a[1], tris[i].b[1], tris[i].c[1]) > yb) tris.splice(i, 1); }
     // ——— рамка сцены: куда смотреть и с какого расстояния ———
     const bb = new THREE.Box3(); for (const t of tris) for (const p of [t.a, t.b, t.c]) bb.expandByPoint(new THREE.Vector3(...p));
     if (at) { bb.min.x = Math.max(bb.min.x, cx - rad); bb.max.x = Math.min(bb.max.x, cx + rad); bb.min.z = Math.max(bb.min.z, cz - rad); bb.max.z = Math.min(bb.max.z, cz + rad); }
@@ -109,6 +111,8 @@ async function main() {
       const yaw = yaw0 + vi * (Math.PI * 2 / Math.max(views, 1)) * (views === 3 ? 0.75 : 1);
       const dist = span * (at ? 0.95 : 1.25) + 0.3, fov = 0.9;
       const eye = new THREE.Vector3(ctr.x + Math.sin(yaw) * Math.cos(pitch) * dist, ctr.y + Math.sin(pitch) * dist, ctr.z + Math.cos(yaw) * Math.cos(pitch) * dist);
+      // --eye x,y,z --look x,y,z: камера изнутри (залы); с --views N поворачивается вокруг глаза
+      const E = arg('eye')?.split(',').map(Number), Lk = arg('look')?.split(',').map(Number); if (E) { eye.set(E[0], E[1], E[2]); const l = Lk ?? [ctr.x, E[1], ctr.z], a = Math.atan2(l[0] - E[0], l[2] - E[2]) + vi * Math.PI * 2 / Math.max(views, 1), r = Math.hypot(l[0] - E[0], l[2] - E[2]) || 1; ctr.set(E[0] + Math.sin(a) * r, l[1], E[2] + Math.cos(a) * r); }
       const cam = new THREE.PerspectiveCamera(fov * 180 / Math.PI * 0.8, fw / fh, 0.05, dist * 6); cam.position.copy(eye); cam.lookAt(ctr); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
       const vp = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
       const zb = new Float32Array(fw * fh).fill(Infinity), cb = new Float32Array(fw * fh * 3);

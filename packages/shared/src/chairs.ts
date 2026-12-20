@@ -1,6 +1,7 @@
 // Где можно сидеть: стулья, табуреты, диваны, банкетка пианино. Садятся игроки (E), Клод и бурлак Тихон.
 // Остальные стулья мира клиент находит сам по моделям (apps/client/src/Chairs.tsx). Сервер — apps/server/src/Chairs.ts
 import { HOME_FURN, YAW } from './hillhomes.ts';
+import { HALL_CHAIRS } from './legends/halls.ts';
 
 /** y — пол над землёй, h — высота сиденья, yaw — куда лицом */
 export interface Chair { x: number; z: number; yaw: number; h: number; y?: number; piano?: boolean; name?: string }
@@ -14,6 +15,7 @@ export const CHAIRS: Chair[] = [
   ...[-343.1, -342.4, -341.7].map(z => C(494, z, H, 0.49, { name: 'диван' })), ...[-332.6, -331.4].map(z => C(506, z, -H, 0.49, { name: 'диван' })),
   C(504.6, -343, Math.PI, 0.51, { piano: true, name: 'пианино' }),
   C(531.3, -314, -H, 0.36, { y: 2.95, name: 'шезлонг' }), C(529.21, -314.75, -H - 0.3, 0.44, { y: 2.95, name: 'чурбак' }), C(527.58, -315.2, H - 0.26, 0.44, { y: 2.95, name: 'чурбак' }),
+  ...HALL_CHAIRS,
   ...HOME_FURN.filter(f => SIT[f.k]).flatMap(f => { const [h, at] = SIT[f.k], a = YAW[f.dir], c = Math.cos(a), s = Math.sin(a); return at.map(d => C(f.x + d * c, f.z - d * s, a, h, { y: f.y, name: f.k === 'chair' ? 'стул' : f.k === 'armchair' ? 'кресло' : 'диван' })); }),
 ];
 /** Сидящий для клиента: x, y (мир), z, высота сиденья, поворот, за пианино */
