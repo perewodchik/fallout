@@ -24,7 +24,7 @@ const col = (c: string) => new THREE.Color(c), hex = (c: THREE.Color) => '#' + c
 const mixc = (a: string, b: string, k: number) => hex(col(a).lerp(col(b), k));
 const WHITE = hex(new THREE.Color(1, 1, 1)), BLACK = hex(new THREE.Color(0, 0, 0));
 /** Залы, стены и мебель которых рисует этот файл (ZavtraHalls их пропускает) */
-export const OWN_SHELL = new Set<HallId>(['spire', 'orbita', 'apt58']);
+export const OWN_SHELL = new Set<HallId>(['spire', 'orbita', 'apt58', 'house7']);
 /** Мебель, которую рисует этот файл; столкновения у неё — из halls.ts, как у всех */
 export const OWN_FURN = new Set(['sdesk', 'scol', 'sbench', 'srope', 'surn', 'otable', 'ochair', 'ochamp', 'obar', 'oshelf', 'ostage', 'opiano', 'odrums', 'ospeaker', 'omic', 'obooth', 'ococktail', 'opodium', 'olounge', 'aside', 'abed', 'ashelf', 'aclock', 'acoffee']);
 
@@ -213,6 +213,8 @@ const SHELL: Partial<Record<HallId, Shell>> = {
   spire: { floor: 'floorMarble', wall: 'stucco', low: 'marbleWarm', lowH: 3.2, rail: 'brass', ceil: 'stucco', skirt: 'marbleDark' },
   orbita: { floor: 'parquet', wall: 'stucco', low: 'walnut', lowH: 1.1, rail: 'brass', ceil: 'navy', skirt: 'walnutDark' },
   apt58: { floor: 'parquetOld', wall: 'stuccoRose', low: 'walnutDark', lowH: 0.9, rail: 'walnut', ceil: 'cream', skirt: 'walnutDark' },
+  // Дом № 7 Баргузиных: светлая штукатурка, орех, паркет — богатый дом рядом с лачугой Воронец, где стены из ржавого листа
+  house7: { floor: 'parquet', wall: 'stucco', low: 'walnut', lowH: 1.0, rail: 'brass', ceil: 'cream', skirt: 'walnutDark' },
 };
 /** Стены по контуру зала: штукатурка, внизу панели, поручень-полоса, плинтус, карниз. skip — [ось, от, до] проёмы без панелей */
 function shell(k: Lux, id: HallId, skip: { side: 'n' | 's' | 'e' | 'w'; a: number; b: number; y0?: number; y1?: number }[] = []) {
@@ -438,7 +440,14 @@ export function Apt58() {
     <Painting pos={[H.cx - 2, 1.7, nz + 0.04]} w={4} h={1.6} draw={nightView} />
   </>;
 }
+// ——— Дом № 7 (Квартал Будущего): только стены, пол и дверь; мебель и стекло в сад — ZavtraHalls.tsx ———
+function house7Room(k: Lux) {
+  const H = HALLS.house7, X = (x: number) => H.cx + x, sz = H.z1 - T / 2;
+  shell(k, 'house7', [{ side: 's', a: -3.3, b: 11.3 }]);
+  k.box('walnutDark', X(0), 1.1, sz - 0.03, 1.3, 2.2, 0.05); k.box('brass', X(0), 2.25, sz - 0.05, 1.5, 0.08, 0.08); for (const s of [-1, 1]) k.box('brass', X(s * 0.7), 1.12, sz - 0.05, 0.08, 2.24, 0.08); k.box('brass', X(0.45), 1.0, sz - 0.08, 0.03, 0.2, 0.03);
+}
+export function House7() { return <Built make={house7Room} />; }
 /** Что дорисовать в зале Шпиля; зовёт ZavtraHalls.tsx (EXTRA) */
 export function SpireRoom({ id }: { id: HallId }) {
-  return id === 'spire' ? <SpireVestibule /> : id === 'orbita' ? <OrbitaHall /> : id === 'apt58' ? <Apt58 /> : id === 'sun' ? <SpireLift hall="sun" /> : null;
+  return id === 'spire' ? <SpireVestibule /> : id === 'orbita' ? <OrbitaHall /> : id === 'apt58' ? <Apt58 /> : id === 'sun' ? <SpireLift hall="sun" /> : id === 'house7' ? <House7 /> : null;
 }
