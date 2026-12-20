@@ -52,10 +52,11 @@ export function rideAt(id: string, t: number, start: [number, number, number], o
     pose: still ? 'stand' as const : second ? r.pose2 ?? r.pose : r.pose, facing: second ? r.face2 ?? move : r.stay ? still ? r.face : move : r.face ?? move };
 }
 /** Сколько секунд закрываются и открываются двери кабины; на сколько расходятся двое в кабине */
-export const CAB_DOOR = 0.45, CAB_PAIR = 0.4;
+export const CAB_DOOR = 0.45, CAB_PAIR = 0.4, CAB_OPEN = 0.35;
 /** Кабина по секундам сцены: двери (1 — открыты), доля пути (null — стоит), этаж на табло */
 export function cabState(id: string, t: number) {
   const r = RIDES[id]; if (!r?.cab) return null; const walk = r.in - (r.stay ?? 0), shut = walk + CAB_DOOR, [a, b] = r.cab.floors, c = (v: number) => Math.max(0, Math.min(1, v));
-  if (t < r.in) { const move = t > shut ? c((t - shut) / (r.in - shut)) : null, e = move === null ? 0 : move < 0.5 ? 2 * move * move : 1 - (-2 * move + 2) ** 2 / 2; return { doors: 1 - c((t - walk) / CAB_DOOR), move, floor: Math.round(a + (b - a) * e), second: false }; }
+  // нажал вызов — двери разъезжаются (кабина ждала на этаже закрытой), вошёл — съезжаются, кабина едет
+  if (t < r.in) { const move = t > shut ? c((t - shut) / (r.in - shut)) : null, e = move === null ? 0 : move < 0.5 ? 2 * move * move : 1 - (-2 * move + 2) ** 2 / 2; return { doors: Math.min(c(t / CAB_OPEN), 1 - c((t - walk) / CAB_DOOR)), move, floor: Math.round(a + (b - a) * e), second: false }; }
   return { doors: c((t - r.in) / CAB_DOOR), move: null, floor: b, second: true };
 }
