@@ -359,7 +359,7 @@ export const PLATEAU_BOXES: Box[] = (() => {
   for (const s of [-1, 1]) box(KVARTAL_SIGN[0] + s * 3.6, KVARTAL_SIGN[1] - 0.15, 0.3, 0.3, 'pillar', 5.1);   // стойки вывески «КВАРТАЛ БУДУЩЕГО»
   const sw = (P.arch.x0 - E.x0); box(E.x0 + sw / 2, Wl.z1, sw, t, 'wall', Wl.h); box(E.x1 - sw / 2, Wl.z1, sw, t, 'wall', Wl.h);
   // устои Арки и линия турникетов (через неё — только сценой, с билетом)
-  for (const s of [-1, 1]) box(s * 20, Wl.z1, 8, 8, 'pillar', 30);
+  for (const s of [-1, 1]) box(s * 20, Wl.z1, 8.3, 8.3, 'pillar', 30);   // по цоколю облицовки (Plateau.tsx)
   box(0, Wl.z1, P.arch.x1 - P.arch.x0, 1.2, 'frame', 2.6);
   for (const s of [-1, 1]) box(s * 1.6, Wl.z1 - 2.2, 0.35, 0.6, 'pillar', 2.8);   // стойки рамки металлоискателя за турникетами
   for (const [x, z] of ROBOT_POSTS) box(x, z, 1.2, 1.2, 'pillar', 2.8);   // тумбы роботов-охранников (были без столкновений — check:world «насквозь»)

@@ -17,11 +17,13 @@ import { net } from './net';
 import { outdoors } from './lights';
 import { SKY } from './Sky';
 import { gradeNow } from './style/grade';
+import { Q, QUALITY } from './quality';
 
 const q = new URLSearchParams(location.search), w = window as any;
-const LOWQ = (q.get('q') || localStorage.getItem('db.quality')) === 'low';
-// По умолчанию выключено: нативный MSAA + полное разрешение чётче и без мыла/зерна; включить можно через ?fx=on или db.fx=on
-const ON = ['on', '1', 'yes'].includes(q.get('fx') ?? localStorage.getItem('db.fx') ?? '');
+const LOWQ = QUALITY === 'low';
+// По умолчанию — по пресету качества (quality.ts): на «Обычной» выключено (на M2 FPS падал вдвое), на «Высокой» включено.
+// ?fx=on|off или db.fx перекрывают пресет — для сравнения
+const FXQ = q.get('fx') ?? localStorage.getItem('db.fx'), ON = FXQ ? ['on', '1', 'yes'].includes(FXQ) : Q.postfx;
 /** Постобработка включена (холст тогда без своего сглаживания: его делает SMAA) */
 export const POSTFX = !LOWQ && ON;
 w.__postfx = false;
@@ -54,7 +56,7 @@ class GrainEffect extends Effect {
 
 /** Что включено. Пульт отладки (команда fx) меняет это на ходу — так стенд меряет цену каждой части на настоящей видеокарте */
 const LIFT = 1.12;
-export const fxOpts = { on: POSTFX, ao: true, bloom: true, smaa: true, hdr: true, aoq: 'Low' as 'Performance' | 'Low' | 'Medium' };
+export const fxOpts = { on: POSTFX, ao: true, bloom: true, smaa: true, hdr: true, aoq: (QUALITY === 'high' ? 'Medium' : 'Low') as 'Performance' | 'Low' | 'Medium' };   // «Высокая» — для сильной видеокарты: затенение подробнее
 interface Fx { composer: EffectComposer; scene: THREE.Scene; camera: THREE.Camera; ao: N8AOPostPass | null; bloom: BloomEffect; grade: GradeEffect; size: THREE.Vector2 }
 let fx: Fx | null = null, failed = !POSTFX;
 const sz = new THREE.Vector2();

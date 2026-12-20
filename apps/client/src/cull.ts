@@ -97,6 +97,9 @@ export function cullBegin(scene: THREE.Scene, camera: THREE.Camera, px: number, 
   }
   if (always.length) nearby.push(...always); cullStats.units = units.length; cullStats.hidden = hidden.length;
 }
+/** Шар (x, y, z, r) попадает в кадр — по пирамиде видимости последнего cullBegin (лампы: свет, который не виден, не считаем) */
+const vb = new THREE.Sphere();
+export function inView(x: number, y: number, z: number, r: number) { vb.center.set(x, y, z); vb.radius = r; return fr.intersectsSphere(vb); }
 /** После кадра: вернуть всё как было */
 export function cullEnd() { for (const o of hidden) o.visible = true; hidden.length = 0; }
 (window as any).__cull = cullStats;
