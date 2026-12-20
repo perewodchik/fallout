@@ -1,5 +1,6 @@
 // HUD: отряд с ХП, здоровье и патроны, нокдаун/ревайв, лента событий, маркер попадания, опыт; Tab — пригласить, F3 — сеть.
 import { Piano, nearChair } from './Chairs';
+import { seatPrompt } from './PlateauPark';
 import { useEffect, useState } from 'react';
 import { useUI } from './store';
 import { net } from './net';
@@ -141,7 +142,7 @@ export function Overlay() {
         </div>
       )}
       {!nearFire && !myFire && !downed && !busy && !net.sits[net.id] && !nearInteract() && !nearLoot() && !nearCar() && (() => { const c = nearChair(); return c && <div className="prompt"><kbd>{kb('KeyE')}</kbd> {c.piano ? 'сесть за пианино' : `сесть${c.name ? ` · ${c.name}` : ''}`}</div>; })()}
-      {net.sits[net.id] && !net.sits[net.id][5] && !pip && <div className="prompt"><kbd>{kb('KeyE')}</kbd> встать</div>}
+      {net.sits[net.id] && !net.sits[net.id][5] && !pip && <div className="prompt"><kbd>{kb('KeyE')}</kbd> {seatPrompt(net.sits[net.id])}</div>}
       {myFire && (
         <div className="camp-bar">
           <div className="camp-head"><b>{myFire.name}</b>
