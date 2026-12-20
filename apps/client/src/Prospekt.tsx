@@ -9,7 +9,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
   PLATEAU, PROSPECT_SHOPS, PROSPECT_LAMPS, ALLEY_LAMPS, ALLEY_LAMP_X, REST_PAVILIONS, PAV, COSMOS_DOOR, SPIRE_COLS, SPIRE_PORTICO, SPIRE_TORCH, SPIRE_AXIS,
-  PLATEAU_BOXES, TRAM_WRECK, DUMP_SIGN, CRANE, AUTO_FRONT_Z, AUTO_DOOR, BILLBOARD, CAFE_HALL, cafeCounter, cafeTables, cafeChairs, RODNIK_SODA, HEALTH_PROPS, HEALTH_FRONT_Z, HEALTH_RAMP, IZOB_DOOR, FACADE_Z,
+  PLATEAU_BOXES, ARCH_BOOTHS, TRAM_WRECK, DUMP_SIGN, CRANE, AUTO_FRONT_Z, AUTO_DOOR, BILLBOARD, CAFE_HALL, cafeCounter, cafeTables, cafeChairs, RODNIK_SODA, HEALTH_PROPS, HEALTH_FRONT_Z, HEALTH_RAMP, IZOB_DOOR, FACADE_Z,
 } from '@db/shared';
 import { Kit, W, std, rnd, type MK } from './PlateauKit';
 import { pbr } from './pbr';
@@ -81,6 +81,64 @@ function billboardTex(side: number) {
   });
 }
 
+// ——— смальта Арки, витрины «Изобилия», плакаты будок у Арки (#127, #169, #137) ———
+/** Мозаика-смальта: картинку рисуем на холсте, потом выкладываем кубиками с белым швом и разбросом тона — панно, а не плакат */
+function mosaicTex(w: number, h: number, cell: number, paint: (g: CanvasRenderingContext2D) => void) {
+  const src = document.createElement('canvas'); src.width = w; src.height = h; const sg = src.getContext('2d')!; paint(sg);
+  const d = sg.getImageData(0, 0, w, h).data; let s = 11; const r = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+  return canvas(w, h, g => { g.fillStyle = mix(PAL.concrete, PAL.cream, 0.5); g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += cell) for (let x = 0; x < w; x += cell) {
+      const i = (Math.min(h - 1, y + (cell >> 1)) * w + Math.min(w - 1, x + (cell >> 1))) * 4, j = 0.84 + r() * 0.3;
+      g.fillStyle = `rgb(${Math.min(255, d[i] * j) | 0},${Math.min(255, d[i + 1] * j) | 0},${Math.min(255, d[i + 2] * j) | 0})`;
+      g.fillRect(x + 0.8 + r(), y + 0.8 + r(), cell - 2.4, cell - 2.4); } });
+}
+/** Панно устоев Арки: левый — «Наука» (ракета над солнцем, орбиты), правый — «Труд» (рабочий с молотом, шестерня, колосья) */
+function archPanel(side: number) {
+  return mosaicTex(256, 576, 8, g => {
+    const W2 = 256, H2 = 576; g.fillStyle = side ? mix(PAL.rust, PAL.coral, 0.3) : PAL.navy; g.fillRect(0, 0, W2, H2);
+    g.fillStyle = PAL.mustard; g.beginPath(); g.arc(128, 150, 92, 0, TAU); g.fill();
+    g.strokeStyle = PAL.vaultYellow; g.lineWidth = 10; for (let a = 0; a < 16; a++) { const f = a / 16 * TAU; g.beginPath(); g.moveTo(128 + Math.cos(f) * 104, 150 + Math.sin(f) * 104); g.lineTo(128 + Math.cos(f) * 128, 150 + Math.sin(f) * 128); g.stroke(); }
+    if (!side) {
+      g.strokeStyle = PAL.neonTeal; g.lineWidth = 9; for (const t of [0, 1.05, 2.1]) { g.beginPath(); g.ellipse(128, 360, 100, 34, t, 0, TAU); g.stroke(); }
+      g.fillStyle = PAL.neonTeal; g.beginPath(); g.arc(128, 360, 20, 0, TAU); g.fill();
+      g.fillStyle = PAL.cream; g.beginPath(); g.moveTo(128, 30); g.lineTo(150, 90); g.lineTo(150, 250); g.lineTo(106, 250); g.lineTo(106, 90); g.closePath(); g.fill();
+      g.fillStyle = PAL.danger; g.beginPath(); g.moveTo(106, 200); g.lineTo(76, 268); g.lineTo(106, 250); g.fill(); g.beginPath(); g.moveTo(150, 200); g.lineTo(180, 268); g.lineTo(150, 250); g.fill();
+      g.fillStyle = PAL.amber; g.beginPath(); g.moveTo(110, 252); g.lineTo(128, 300); g.lineTo(146, 252); g.fill();
+    } else {
+      g.fillStyle = PAL.concreteDark; for (let a = 0; a < 12; a++) { const f = a / 12 * TAU; g.fillRect(128 + Math.cos(f) * 70 - 12, 380 + Math.sin(f) * 70 - 12, 24, 24); } g.beginPath(); g.arc(128, 380, 70, 0, TAU); g.fill();
+      g.fillStyle = side ? mix(PAL.rust, PAL.coral, 0.3) : PAL.navy; g.beginPath(); g.arc(128, 380, 30, 0, TAU); g.fill();
+      g.fillStyle = PAL.navy; g.beginPath(); g.arc(128, 92, 26, 0, TAU); g.fill(); g.fillRect(96, 118, 64, 150);   // рабочий: голова, роба
+      g.lineCap = 'round'; g.strokeStyle = PAL.navy; g.lineWidth = 24; g.beginPath(); g.moveTo(152, 130); g.lineTo(204, 60); g.stroke(); g.beginPath(); g.moveTo(104, 130); g.lineTo(70, 210); g.stroke();
+      g.strokeStyle = PAL.steel; g.lineWidth = 10; g.beginPath(); g.moveTo(204, 60); g.lineTo(226, 30); g.stroke(); g.fillStyle = PAL.steel; g.fillRect(206, 10, 44, 24);
+      g.strokeStyle = PAL.vaultYellow; g.lineWidth = 6; for (const x of [40, 216]) { g.beginPath(); g.moveTo(x, 300); g.lineTo(x, 470); g.stroke(); for (let k = 0; k < 6; k++) { g.beginPath(); g.ellipse(x - 8, 310 + k * 22, 6, 12, -0.5, 0, TAU); g.ellipse(x + 8, 316 + k * 22, 6, 12, 0.5, 0, TAU); g.stroke(); } }
+    }
+    g.fillStyle = PAL.vaultYellow; g.font = `700 74px ${FONT}`; g.textAlign = 'center'; g.fillText(side ? 'ТРУД' : 'НАУКА', 128, 548);
+  });
+}
+/** Витрина «Изобилия»: за стеклом полки с товаром, которого внизу не видели. kind 0 — гастроном, 1 — галантерея */
+function vitrineTex(kind: number) {
+  return canvas(512, 288, g => {
+    const grd = g.createLinearGradient(0, 0, 0, 288); grd.addColorStop(0, mix(PAL.rustDark, PAL.amber, 0.35)); grd.addColorStop(1, PAL.rustDark); g.fillStyle = grd; g.fillRect(0, 0, 512, 288);
+    g.fillStyle = PAL.wood; for (const y of [110, 200, 272]) g.fillRect(0, y, 512, 10);
+    if (!kind) {
+      for (let row = 0; row < 3; row++) for (let i = 0; i < 4 - row; i++) { g.fillStyle = PAL.coral; g.fillRect(30 + row * 18 + i * 36, 74 - row * 30, 30, 34); g.fillStyle = PAL.cream; g.fillRect(30 + row * 18 + i * 36, 84 - row * 30, 30, 10); }   // пирамида консервов
+      for (let row = 0; row < 3; row++) for (let i = 0; i < 5 - row; i++) { g.fillStyle = PAL.amber; g.beginPath(); g.arc(300 + row * 14 + i * 28, 96 - row * 24, 13, 0, TAU); g.fill(); }   // апельсины
+      for (let i = 0; i < 6; i++) { g.fillStyle = PAL.rust; g.beginPath(); g.ellipse(60 + i * 34, 160, 9, 34, 0.1, 0, TAU); g.fill(); g.fillStyle = PAL.cream; g.fillRect(57 + i * 34, 118, 6, 10); }   // колбасы на крюках
+      g.fillStyle = PAL.mustard; for (let i = 0; i < 4; i++) { g.beginPath(); g.ellipse(330 + i * 44, 176, 20, 22, 0, 0, TAU); g.fill(); }   // головки сыра
+      g.fillStyle = PAL.lawn; for (let i = 0; i < 8; i++) g.fillRect(40 + i * 56, 222, 22, 48); g.fillStyle = PAL.cream; for (let i = 0; i < 8; i++) g.fillRect(40 + i * 56, 240, 22, 14);   // бутылки
+    } else {
+      for (let i = 0; i < 2; i++) { const x = 120 + i * 260; g.fillStyle = PAL.cream; g.beginPath(); g.arc(x, 40, 16, 0, TAU); g.fill(); g.fillStyle = i ? PAL.teal : PAL.danger;
+        g.beginPath(); g.moveTo(x - 26, 60); g.lineTo(x + 26, 60); g.lineTo(x + 52, 196); g.lineTo(x - 52, 196); g.closePath(); g.fill(); g.fillStyle = PAL.woodDark; g.fillRect(x - 3, 196, 6, 70); }   // манекены в платьях
+      for (let i = 0; i < 4; i++) { g.fillStyle = [PAL.navy, PAL.coral, PAL.mustard, PAL.teal][i]; g.beginPath(); g.ellipse(210 + (i % 2) * 70, 90 + (i >> 1) * 90, 30, 10, 0, 0, TAU); g.fill(); g.fillRect(192 + (i % 2) * 70, 66 + (i >> 1) * 90, 36, 24); }   // шляпы
+      g.fillStyle = PAL.vaultYellow; for (let i = 0; i < 7; i++) { g.fillRect(60 + i * 60, 238, 18, 30); g.fillStyle = PAL.neonTeal; g.fillRect(64 + i * 60, 230, 10, 8); g.fillStyle = PAL.vaultYellow; }   // духи
+    }
+    g.fillStyle = PAL.cream; g.globalAlpha = 0.85; g.fillRect(380, 214, 120, 52); g.globalAlpha = 1; g.fillStyle = PAL.danger; g.font = `700 30px ${FONT}`; g.textAlign = 'center';
+    g.fillText(kind ? 'ПО ЗАПИСИ' : 'ДЛЯ ГОСТЕЙ', 440, 250);
+  });
+}
+
+/** Картинка за стеклом с подсветкой изнутри: сама себе свет, ночью ярче (Prospekt → useFrame) */
+const litPic = (t: THREE.Texture) => std({ map: t, emissiveMap: t, emissive: '#ffffff', roughness: 0.3, emissiveIntensity: 0.15 });
 // ——— материалы района (свои; городские из PlateauKit не трогаем) ———
 function makeMats() {
   return {
@@ -114,6 +172,12 @@ function makeMats() {
     tramPlate: std({ map: label(['ПРОСПЕКТ — АРКА'], PAL.cream, PAL.rustDark, 512, 84), roughness: 0.8 }),
     dump: std({ map: label(['СВАЛКА ВЫСТАВКИ', 'вывоз по четвергам · ценное — на Толкучку'], mix(PAL.rust, PAL.sand, 0.4), PAL.cream, 512, 228), roughness: 0.9 }),
     autoDoor: std({ map: label(['ВХОД', 'играть могут лица старше 16 лет'], PAL.rustDark, PAL.vaultYellow, 512, 128), roughness: 0.6 }),
+    mosaic0: std({ map: archPanel(0), roughness: 0.4, metalness: 0.1 }), mosaic1: std({ map: archPanel(1), roughness: 0.4, metalness: 0.1 }),
+    vitr0: litPic(vitrineTex(0)), vitr1: litPic(vitrineTex(1)),
+    shop0: std({ map: label(['ГАСТРОНОМ'], PAL.navy, PAL.vaultYellow, 512, 72), roughness: 0.5 }), shop1: std({ map: label(['ГАЛАНТЕРЕЯ'], PAL.navy, PAL.vaultYellow, 512, 72), roughness: 0.5 }),
+    booth0: std({ map: label(['ЭКСКУРСИИ', '«Выставка за один день» · бесплатно', 'сбор у окошка бюро каждый час'], mix(PAL.teal, PAL.navy, 0.45), PAL.cream, 512, 320), roughness: 0.6 }),
+    booth1: std({ map: label(['ЖЕТОНЫ', '1 жетон — 4 крышки', 'обмен без комиссии · Сберкасса'], PAL.rustDark, PAL.vaultYellow, 512, 320), roughness: 0.6 }),
+    boothN0: std({ map: label(['СПРАВОЧНОЕ БЮРО'], mix(PAL.teal, PAL.navy, 0.6), PAL.cream, 640, 96), roughness: 0.5 }), boothN1: std({ map: label(['СБЕРКАССА'], PAL.rustDark, PAL.vaultYellow, 640, 96), roughness: 0.5 }),
   };
 }
 type PM = ReturnType<typeof makeMats>; let pm: PM | null = null; const PMT = () => pm ??= makeMats();
@@ -385,16 +449,62 @@ function makeAurora(k: Kit) {
   for (const o of [-2, 2, -3, 3]) { const x = A.x + o * 2.43; k.box('goldN', W(x), 1.9, fz + 0.05, 1.32, 1.9, 0.08); k.add(K('afisha'), new THREE.PlaneGeometry(1.2, 1.8), W(x), 1.9, fz + 0.1); }
 }
 
+// ——— Арка «Прогресс» (#127): устои были голыми бетонными плитами 8 × 30 м — гранитный цоколь, руст поясами, гранитные лопатки
+// на углах, со стороны Сто первого — смальтовые панно «Наука» и «Труд» и бронзовые бра. Всё в 0,05 м от коробки устоя (plateau.ts)
+function makeArchDress(k: Kit) {
+  const z = P.wall.z1;
+  for (const s of [-1, 1]) { const x = s * 20;
+    k.box(K('graniteDark'), W(x), 1.2, z, 8.1, 2.4, 8.1); k.box('gold', W(x), 2.44, z, 8.14, 0.08, 8.14);
+    for (const y of [4.6, 21.6, 25.1, 28.6]) k.box(K('granite'), W(x), y, z, 8.1, 0.16, 8.1);   // пояса руста — над и под панно
+    for (const f of [-1, 1]) for (const e of [-1, 1]) k.box(K('granite'), W(x + e * 3.78), 15.2, z + f * 3.78, 0.5, 25.6, 0.5);   // угловые лопатки
+    plaque(k, s < 0 ? 'mosaic0' : 'mosaic1', W(x), 13.2, z + 4.05, 5.4, 12.15, 0, 'bronze');   // панно лицом к площади Сто первого
+    k.box(K('bronze'), W(x), 7.0, z + 4.06, 5.7, 0.14, 0.06); k.box(K('bronze'), W(x), 19.35, z + 4.06, 5.7, 0.14, 0.06);
+    for (const e of [-1, 1]) { const bx = x + e * 3.2;   // бра: кронштейн, плафон
+      k.box(K('bronze'), W(bx), 4.2, z + 4.15, 0.1, 0.5, 0.25); k.cyl(K('bronze'), W(bx), 4.5, z + 4.22, 0.04, 0.16, 0.04, 8, [Math.PI / 2, 0, 0]); k.sphere(K('globe'), W(bx), 4.72, z + 4.32, 0.2); }
+  }
+}
+/** Будки у Арки изнутри (#137): с Проспекта видна задняя стенка — была голая мятная плоскость. Теперь — кафельный цоколь, служебная
+ *  дверь, плакат в латунной рамке, вывеска лицом к городу на козырьке */
+function makeBooths(k: Kit) {
+  ARCH_BOOTHS.forEach(([x, bz], i) => { const back = bz - 2.0;
+    k.box(K('tileW'), W(x), 0.32, back - 0.02, 7.0, 0.64, 0.04); for (const e of [-1, 1]) k.box(K('tileW'), W(x + e * 3.52), 0.32, bz, 0.04, 0.64, 4.0);
+    k.box(K('walnut'), W(x - 2.3), 1.06, back - 0.03, 0.95, 2.08, 0.05); k.box('gold', W(x - 2.0), 1.05, back - 0.07, 0.04, 0.04, 0.14); k.box(K('bronze'), W(x - 2.3), 2.16, back - 0.04, 1.1, 0.08, 0.07);
+    plaque(k, i ? 'booth1' : 'booth0', W(x + 1.0), 1.75, back - 0.035, 2.5, 1.56, Math.PI, 'gold');
+    plaque(k, i ? 'boothN1' : 'boothN0', W(x), 4.2, bz - 2.25, 5.4, 0.8, Math.PI, 'dark');
+    for (const e of [-1, 1]) k.box('dark', W(x + e * 2.4), 3.86, bz - 2.0, 0.06, 0.12, 0.5);   // упоры вывески на козырьке
+  });
+}
+/** «Изобилие» (#169, #146): барабан — охра в штукатурке с белыми лопатками (Plateau.tsx), здесь — гранитный цоколь, латунный карниз,
+ *  высокие окна в бронзовых рамах между лопатками, в крыльях — витрины гастронома и галантереи с вывесками */
+function makeIzobilieDress(k: Kit) {
+  const I = P.izobilie, R = I.d / 2, cz = I.z, cx = I.x;
+  k.cyl(K('graniteDark'), W(cx), 0.3, cz, R + 0.1, 0.6, R + 0.1, 64); k.cyl('gold', W(cx), 3.86, cz, R + 0.14, 0.14, R + 0.14, 64);
+  for (let i = 0; i < 16; i++) { const a = (i + 0.5) / 16 * TAU, dx = Math.cos(a) * R, dz = Math.sin(a) * R;
+    if (dz > 7 || Math.abs(dx) > 4.2 && Math.abs(dz) < 7.4) continue;   // перед дверью — вывеска, по бокам — крылья
+    const ry = Math.atan2(Math.cos(a), Math.sin(a)), at = (r: number): [number, number] => [cx + Math.cos(a) * r, cz + Math.sin(a) * r];
+    const [fx, fz] = at(R + 0.06), [gx, gz] = at(R + 0.09);
+    k.box(K('bronze'), W(fx), 2.0, fz, 1.6, 2.5, 0.06, ry); k.box(K('glassD'), W(gx), 2.0, gz, 1.36, 2.26, 0.02, ry);
+    const [mx, mz] = at(R + 0.11); k.box('gold', W(mx), 2.0, mz, 0.05, 2.26, 0.03, ry); k.box('gold', W(mx), 2.55, mz, 1.36, 0.05, 0.03, ry);
+  }
+  for (const s of [-1, 1]) { const wx = cx + s * 6.5, fz = cz + 7;   // крылья 4 × 14 м, высота 3
+    plaque(k, s < 0 ? 'vitr0' : 'vitr1', W(wx), 1.4, fz + 0.04, 3.2, 1.8, 0, 'bronze');
+    k.box(K('graniteDark'), W(wx), 0.25, fz + 0.04, 4.0, 0.5, 0.08);
+    plaque(k, s < 0 ? 'shop0' : 'shop1', W(wx), 2.65, fz + 0.04, 3.4, 0.48, 0, 'gold');
+  }
+  { const wx = cx + 8.5;   // восточный бок крыла — к «Космосу»: ещё две витрины
+    for (const dz of [-3.4, 3.4]) { plaque(k, dz < 0 ? 'vitr1' : 'vitr0', W(wx + 0.04), 1.4, cz + dz, 3.2, 1.8, Math.PI / 2, 'bronze'); k.box(K('graniteDark'), W(wx + 0.04), 0.25, cz + dz, 0.08, 0.5, 4.0); } }
+}
+
 /** Огни района: бегущие лампочки по времени, ночью горят плафоны и торшеры */
 export function Prospekt() {
-  const built = useMemo(() => { const k = new Kit(); makeBoulevard(k); makeRest(k); makeCosmos(k); makeSpire(k); makeAutomatics(k); makeCafes(k); makeHealth(k); makeIzobilie(k); makeAurora(k); makeKotlovan(k); return meshesOf(k); }, []);
+  const built = useMemo(() => { const k = new Kit(); makeBoulevard(k); makeRest(k); makeCosmos(k); makeSpire(k); makeAutomatics(k); makeCafes(k); makeHealth(k); makeIzobilie(k); makeAurora(k); makeKotlovan(k); makeArchDress(k); makeBooths(k); makeIzobilieDress(k); return meshesOf(k); }, []);
   useEffect(() => () => built.forEach(m => m.geometry.dispose()), [built]);
   const globes = useMemo(() => { const g = new THREE.SphereGeometry(0.38, 18, 12), M = PMT(), list = [...LAMP_GLOBES(), ...SPIRE_TORCH], m = new THREE.InstancedMesh(g, M.globe, list.length), o = new THREE.Object3D();
     list.forEach(([x, z], i) => { const torch = i >= list.length - SPIRE_TORCH.length; o.position.set(W(x), torch ? 3.62 : 6.2, z); o.scale.setScalar(torch ? 0.75 : 1); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.raycast = () => {}; return m; }, []);
   useFrame(() => {
     const M = PMT(), off = net.legends.flags.opening_outcome === 'blackout', n = off ? 0 : SKY.night * (net.legends.flags.m11_sun === 'dark' ? 0.5 : 1), c = performance.now() / 1000, ph = Math.floor(c * 3) % 2;
     M.bulbA.emissiveIntensity = 0.3 + n * (ph ? 3.4 : 0.6) + (1 - n) * (ph ? 0.8 : 0); M.bulbB.emissiveIntensity = 0.3 + n * (ph ? 0.6 : 3.4) + (1 - n) * (ph ? 0 : 0.8);
-    M.globe.emissiveIntensity = 0.15 + n * 2.6; M.redCross.emissiveIntensity = 0.4 + n * 1.8;
+    M.globe.emissiveIntensity = 0.15 + n * 2.6; M.vitr0.emissiveIntensity = M.vitr1.emissiveIntensity = 0.15 + n * 0.9; M.redCross.emissiveIntensity = 0.4 + n * 1.8;
   });
   const chairs = useMemo(() => chairList(), []), hp = useMemo(() => healthProps(), []);
   const front = (x: number, z: number, y: number, c: string, i: number, d = 14): [number, number, number, string, number, number] => [x, y, z, c, i, d];

@@ -116,7 +116,7 @@ function makeWall(k: Kit) {
   // кассы снаружи — будки с окошком и кассиршей: SlumOverhaul.tsx (#121)
   // внутри у Арки — справочное бюро и Сберкасса: открытые будки, прилавок с окошком на юг, внутри человек (legends/progress.ts).
   // Столкновения — те же стенки в plateau.ts
-  for (const [x, bz, m] of ARCH_BOOTHS.map(([x, z], i) => [x, z, i ? 'mustard' : 'mint']) as [number, number, MK][]) {
+  for (const [x, bz, m] of ARCH_BOOTHS.map(([x, z], i) => [x, z, i ? 'paintMustard' : 'paintMint']) as [number, number, MK][]) {   // штукатурка, а не голый цвет (#137); задняя стенка — Prospekt.tsx
     k.box(m, W(x), 1.7, bz - 1.85, 7, 3.4, 0.3); for (const s of [-1, 1]) k.box(m, W(x + s * 3.35), 1.7, bz, 0.3, 3.4, 4);
     k.box(m, W(x), 0.525, bz + 1.85, 7, 1.05, 0.3); k.box('dark', W(x), 1.09, bz + 1.95, 7.2, 0.06, 0.6);   // прилавок и полка
     for (const s of [-1, 1]) k.box(m, W(x + s * 2.6), 2.2, bz + 1.85, 1.2, 2.3, 0.3);
@@ -203,8 +203,8 @@ function makePavilions(k: Kit) {
   for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; k.add('red', new THREE.BoxGeometry(0.4, 9, 5), W(rx + Math.cos(a) * 4.5), 9.5, rz + Math.sin(a) * 4.5, [0, -a, 0]); }
   for (const s of [-1, 1]) { k.box('steel', W(rx + s * 6.5), 22, rz, 0.6, 44, 0.6); k.box('steel', W(rx + s * 6.5), 22, rz + 2, 0.6, 44, 0.6); } for (let y = 8; y < 44; y += 6) k.box('steel', W(rx), y, rz + 1, 13.6, 0.3, 0.3); });
   // «Изобилие»: барабан и стеклянный купол
-  const I = design(P.izobilie); k.scaled(W(I.x), I.z, P.izobilie.s, () => { k.cyl('white', W(I.x), 4, I.z, I.d / 2, 8, I.d / 2, 40); k.sphere('glass', W(I.x), 8, I.z, I.d / 2 - 1, true); k.torus('goldN', W(I.x), 8.2, I.z, I.d / 2 - 0.5, 0.25, [Math.PI / 2, 0, 0]);
-  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; k.box('gold', W(I.x + Math.cos(a) * (I.d / 2 + 0.4)), 4, I.z + Math.sin(a) * (I.d / 2 + 0.4), 0.6, 8, 0.6, -a); }
+  const I = design(P.izobilie); k.scaled(W(I.x), I.z, P.izobilie.s, () => { k.cyl('paintMustard', W(I.x), 4, I.z, I.d / 2, 8, I.d / 2, 40); k.sphere('glass', W(I.x), 8, I.z, I.d / 2 - 1, true); k.torus('goldN', W(I.x), 8.2, I.z, I.d / 2 - 0.5, 0.25, [Math.PI / 2, 0, 0]);
+  for (let i = 0; i < 16; i++) { if (i === 4) continue; const a = i / 16 * Math.PI * 2; k.box('white', W(I.x + Math.cos(a) * (I.d / 2 + 0.4)), 4, I.z + Math.sin(a) * (I.d / 2 + 0.4), 0.6, 8, 0.6, -a); }   // охра с белыми лопатками; лопатка i = 4 стояла посреди двери (#169, окна и витрины — Prospekt.tsx)
   for (const s of [-1, 1]) k.box('paintCream', W(I.x + s * (I.w / 2 - 6)), 3, I.z, 8, 6, I.d - 8, 0, 3); });   // штукатурка вместо голого крема (#169)
   // «Аврора»: театр с колоннадой и фронтоном
   const A = design(P.aurora); k.scaled(W(A.x), A.z, P.aurora.s, () => { k.box('white', W(A.x), A.h / 2, A.z - 4, A.w, A.h, A.d - 8, 0, 3);
