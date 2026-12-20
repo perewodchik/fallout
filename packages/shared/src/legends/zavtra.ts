@@ -919,6 +919,9 @@ export const ZAVTRA_GATE_BOXES: Box[] = [
 ];
 
 /** Снимок состояния города «Прогресс» и всех 4 казино для конкретного игрока (сервер → клиент) */
+/** Показ у стола: автомат или кости (решение Р2 и баги #141, #143 — docs/locations/progress-audit/kazino.md) */
+export interface TableShow { n: number; game: 'slots' | 'dice'; by: string; byName: string; left: number; stake: number; payout: number;
+  reels?: [string, string, string]; jackpot?: boolean; dice?: [number, number]; kind?: string; note?: string }
 export interface MsgZavtraView {
   entered: boolean;
   entryMethod: string | null;
@@ -960,6 +963,9 @@ export interface MsgZavtraView {
   lastSlots: { reels: [string, string, string]; payout: number; net: number; jackpotWon: boolean; seed: number; shout: string } | null;
   lastDice: { d1: number; d2: number; sum: number; payout: number; net: number; seed: number; note: string } | null;
   lastSportloto: { drawn: number[]; matches: number; payout: number; seed: number } | null;
+  /** Что видно у стола всем, кто рядом: последнее вращение автомата и последний бросок костей. Ключ — точка стола (zavtra_t_…).
+   *  n — номер (новый — крутим барабаны или бросаем), left — сколько секунд ещё идёт показ; барабаны и кубики у обоих одни */
+  tables: Record<string, TableShow>;
   /** Активная партия Очка (21) */
   blackjack: {
     casino: string;
@@ -997,6 +1003,10 @@ export interface MsgZavtraView {
   race: {
     running: boolean;
     progress: number; // 0..1
+    /** Номер забега, сколько секунд он идёт и сколько длится; кривые хода рысаков (0..100 на 11 отсечках) — клиент плавно рисует забег сам */
+    n: number; elapsed: number; duration: number; curves: Record<string, number[]>; order: string[]; exploded: string[];
+    /** Ставки всего отряда на этот забег: видно, на кого поставил напарник */
+    bets: { by: string; byName: string; kind: string; targetId: string; amount: number }[];
     odds: { id: string; name: string; lane: number; color: string; winOdds: number; placeOdds: number; osyaPitch: string; inspectedWear?: number }[];
     positions: Record<string, number>;
     sabotage: { bearing?: string; lube?: string; remote?: string; customName?: string };
