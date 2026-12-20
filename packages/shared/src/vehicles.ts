@@ -8,7 +8,6 @@ import { nearBoxes } from './near.ts';
 import { HOUSES, halfX, halfZ } from './surface.ts';
 import { GARAGE17 } from './hillhomes.ts';
 import type { Input } from './movement.ts';
-import { TRAM, tramsAt } from './legends/plateau.ts';
 
 export type CarType = 'farmer' | 'kometa' | 'sand' | 'bus';
 /** Место: смещение от центра машины (вправо, вверх, вперёд); open — сидит снаружи (кузов, турель): виден целиком и стреляет во все стороны */
@@ -140,9 +139,6 @@ export function pushFromCar(p: { x: number; z: number; y?: number }, c: { x: num
 /** Машины, о которые упираются пешеходы: обновляет комната сервера и клиент по своим данным */
 export const carObstacles: { id: number; x: number; y: number; z: number; yaw: number; def: CarDef; v: number }[] = [];
 
-/** Трамваи «Прогресса» как преграда: вид и место — tramsAt (legends/plateau.ts); ms — часы сервера (сервер: room.now(), клиент: net.viewTime()) */
-const TRAM_DEF: CarDef = { ...CARS.bus, name: 'Трамвай', hl: TRAM.hl, hw: TRAM.hw, h: TRAM.h };
-export const tramObstacles = (ms: number) => tramsAt(ms).map((t, i) => ({ id: -10 - i, x: t.x, y: 0, z: t.z, yaw: t.yaw, def: TRAM_DEF, v: TRAM.v }));
 /** Урон сбитому: растёт с квадратом скорости (14 м/с — гуль не встаёт) */
 export const ramDamage = (v: number) => v < 4 ? 0 : Math.round(v * v * 0.6);
 /** Урон машине от удара о преграду и пассажирам */

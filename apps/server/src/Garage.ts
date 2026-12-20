@@ -1,6 +1,6 @@
 // Машины на сервере: посадка и места, езда (физика — shared/vehicles.ts), удары, наезды, прочность, пожар и взрыв, ремонт.
 // Водитель предсказывает свою машину сам; остальные видят её по снимкам. См. docs/systems/vehicles.md
-import { garageShut, CARS, CAR_BACK, CAR_ENTER, CAR_FIX, CAR_FUSE, CH1_LAST, ES, IDLE_CAR, INPUT_DT, NPCS, PARKING, PS, SERVER_HZ, WORLD, blastDamage, carBlobs, carLocal, carObstacles, carSpeed, tramObstacles, carState, carStep, crashDamage,
+import { garageShut, CARS, CAR_BACK, CAR_ENTER, CAR_FIX, CAR_FUSE, CH1_LAST, ES, IDLE_CAR, INPUT_DT, NPCS, PARKING, PS, SERVER_HZ, WORLD, blastDamage, carBlobs, carLocal, carObstacles, carSpeed, carState, carStep, crashDamage,
   floorAt, levelAt, terrainAt, pushFromCar, pushOut, ramDamage, seatPos, type Blob, type CarDef, type CarInput, type CarState, type CarType, type SnapCar } from '@db/shared';
 import type { Player, WorldRoom } from './WorldRoom.ts';
 
@@ -82,7 +82,7 @@ export class Garage {
   }
 
   update() {
-    if (!this.on) { carObstacles.length = 0; carObstacles.push(...tramObstacles(this.room.now())); return; }
+    if (!this.on) { carObstacles.length = 0; return; }
     this.npcs = NPCS.filter(n => levelAt(n.x) === 4 && n.z > -262 && (!n.stages || n.stages.includes(this.room.mission!.stage))).map(n => ({ x: n.x, z: n.z, r: 0.35 }));
     for (const c of this.cars) {
       if (c.gone > 0) { if ((c.gone -= DT) <= 0) { const p = PARKING[c.id - 1]; c.gone = 0; c.s = carState(p.x, p.z, p.yaw); c.safe = c.s; c.hp = c.def.hp; } continue; }
@@ -113,7 +113,6 @@ export class Garage {
     for (const c of this.cars) c.seats.forEach((id, i) => { if (!id) return; const p = this.room.players.get(id); if (p) { if (p.state !== PS.Ok) this.leave(id); else this.seat(p, c, i); } else if (this.room.pals.some(l => l.id === id)) { const l = this.room.pals.find(l => l.id === id)!; this.seat(l, c, i); l.s.yaw = c.s.yaw; } else c.seats[i] = ''; });
     carObstacles.length = 0; for (const c of this.cars) if (!c.gone) carObstacles.push({ id: c.id, x: c.s.x, y: c.s.y, z: c.s.z, yaw: c.s.yaw, def: c.def, v: Math.hypot(c.s.vx, c.s.vz) });
     const jam = this.jam; if (jam) carObstacles.push(jam);
-    carObstacles.push(...tramObstacles(this.room.now()));   // трамваи Проспекта на плато
   }
   /** Высадить всех и вернуть машины на места (чекпоинт, новая игра) */
   reset() { for (const c of this.cars) this.resetOne(c.id); }

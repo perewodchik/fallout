@@ -16,10 +16,11 @@ import { SlumStreet, makeMesas, wastelandLook } from './SlumStreet';
 import { PlateauPark, hedgeGeo, shrubGeo } from './PlateauPark';
 import { DIRECTOR_SQ } from '@db/shared';
 import { SlumOverhaul } from './SlumOverhaul';
+import { Prospekt } from './Prospekt';
 import {
   PLATEAU, PLATEAU_X0, PLATEAU_BOXES, LIDA_DOOR, HOUSE7, PARTERRES, PARTERRE_VASES, HOUSE_KIND, HOUSE_FENCE, YARD_LOUNGE, STREET_CANS, PARK_BENCHES, PROSPECT_SHOPS, CAFE_TABLES, TOPIARY, SLUM_SHACKS, PROSPECT_LAMPS, PROSPECT_BEDS, PROSPECT_BENCHES, ALLEY_LAMPS, ALLEY_PLANTS, SLUM_LAMPS, FIRE_BARRELS, CARAVANS, TOLK_STALLS, RAIL_PILLARS, FUTURE_HOUSES, CROWD_LOOPS, ZAVTRA,
   ARCH_KASSY, ARCH_BOOTHS, ROBOT_POSTS, PARK_SIGN, TOLK_SIGN, KVARTAL_SIGN, ALLEY_LAMP_X, ALLEY_PLANT_X, STELE_X, STELE_Z, SLUM_LAMP_Z, FIRE_Z, SERP_GATE_Z, GARLAND_R, CAROUSEL_BENCH_R, design,
-  inPlateau, isBetween, tramsAt, wallPylons, TURNSTILES, TURN_ROTORS, turnstileX, SLUM_BOXES, KASSA, type Look,
+  inPlateau, isBetween, wallPylons, TURNSTILES, TURN_ROTORS, turnstileX, SLUM_BOXES, KASSA, type Look,
 } from '@db/shared';
 import { net } from './net';
 import { Inst, Sign, PlateauNpcs, type P as InstP } from './Surface';
@@ -43,7 +44,7 @@ function makeGround(k: Kit) {
   // Проспект, аллея, главная улица трущоб
   // Проспект: посередине газон с фонтанами, по бокам гранит под рельсами и тротуары (асфальт был тёмной рекой через весь город)
   k.ground('paving', W(Pr.x0 - 8), Pr.z - Pr.w / 2, W(Pr.x1 + 8), Pr.z + Pr.w / 2, 0.02); k.ground('lawn', W(Pr.x0 - 3), Pr.z - LAWN, W(Pr.x1 + 3), Pr.z + LAWN, 0.03);
-  for (const s of [-1, 1]) k.box('cream', W(0), 0.08, Pr.z + s * (LAWN + 0.1), 2 * Pr.x1 + 6, 0.16, 0.3, 0, 2);
+  for (const s of [-1, 1]) k.box('paving', W(0), 0.08, Pr.z + s * (LAWN + 0.1), 2 * Pr.x1 + 6, 0.16, 0.3, 0, 2);   // бордюр газона — камень, а не голый крем (#146)
   // Парк Чудес и Квартал — на газоне, дорожки гранитом
   k.ground('lawn', W(P.alley.w / 2 + 2), Pr.z + Pr.w / 2 + 4, W(Wl.x1 - 1.5), Wl.z1 - 1.5, 0.025); k.ground('lawn', W(4), Wl.z0 + 1.5, W(Wl.x1 - 1.5), P.aurora.z - P.aurora.d / 2 - 2, 0.025);
   k.ground('paving', W(P.alley.w / 2 + 2), Pr.z + Pr.w / 2, W(Wl.x1 - 1.5), Pr.z + Pr.w / 2 + 6, 0.035); k.ground('paving', W(P.alley.w / 2 + 2), P.carousel[1] - 9, W(P.electrodrome.x - P.electrodrome.w / 2), P.carousel[1] + 9, 0.035);
@@ -142,7 +143,7 @@ function makeWall(k: Kit) {
   // кассы снаружи — будки с окошком и кассиршей: SlumOverhaul.tsx (#121)
   // внутри у Арки — справочное бюро и Сберкасса: открытые будки, прилавок с окошком на юг, внутри человек (legends/progress.ts).
   // Столкновения — те же стенки в plateau.ts
-  for (const [x, bz, m] of ARCH_BOOTHS.map(([x, z], i) => [x, z, i ? 'paintMustard' : 'paintMint']) as [number, number, MK][]) {   // штукатурка, а не голая эмаль
+  for (const [x, bz, m] of ARCH_BOOTHS.map(([x, z], i) => [x, z, i ? 'paintMustard' : 'paintMint']) as [number, number, MK][]) {   // штукатурка, а не голый цвет (#137); задняя стенка — Prospekt.tsx
     k.box(m, W(x), 1.7, bz - 1.85, 7, 3.4, 0.3); for (const s of [-1, 1]) k.box(m, W(x + s * 3.35), 1.7, bz, 0.3, 3.4, 4);
     k.box(m, W(x), 0.525, bz + 1.85, 7, 1.05, 0.3); k.box('dark', W(x), 1.09, bz + 1.95, 7.2, 0.06, 0.6);   // прилавок и полка
     for (const s of [-1, 1]) k.box(m, W(x + s * 2.6), 2.2, bz + 1.85, 1.2, 2.3, 0.3);
@@ -159,21 +160,10 @@ function makeProspect(k: Kit) {
   const r = rnd(5);
   // фонтаны Проспекта и «Дружба» — PlateauPark.tsx (вода, струи, брызги; круглые столкновения — plateauPark.ts)
   // фонари-шары вдоль Проспекта и аллеи
-  // 19.12.2026: выставочный фонарь вместо палки с шаром — чугунная юбка, латунные кольца, чаша под шаром и корона сверху.
-  // Всё в коробке столкновения 0,4 × 0,4 (plateau.ts): юбка радиусом 0,19
-  const lamp = (x: number, z: number) => { const wx = W(x);
-    k.cyl('dark', wx, 0.3, z, 0.19, 0.6, 0.12, 8); k.cyl('gold', wx, 0.62, z, 0.135, 0.05, 0.135, 8);   // кольца — короткие цилиндры: тор стоил 380 треугольников
-    k.cyl('dark', wx, 3.1, z, 0.1, 5, 0.075, 8); k.cyl('gold', wx, 2.2, z, 0.105, 0.04, 0.105, 8);
-    k.cyl('gold', wx, 5.66, z, 0.13, 0.12, 0.13, 8); k.cyl('dark', wx, 5.85, z, 0.11, 0.26, 0.26, 10);
-    k.sphere('lampN', wx, 6.3, z, 0.45); k.cyl('gold', wx, 6.8, z, 0.12, 0.18, 0.02, 8); };
-  for (const x of PROSPECT_LAMPS) for (const s of [-1, 1]) lamp(x, Pr.z + s * Pr.lamps);
-  for (const z of ALLEY_LAMPS) for (const s of [-1, 1]) lamp(s * ALLEY_LAMP_X, z);
-  // трамвайные пути (две колеи) и остановки-навесы
-  for (const s of [-1, 1]) for (const o of [-0.72, 0.72]) k.box('steel', W(0), 0.05, Pr.z + s * Pr.tram + o, 2 * Pr.x1 + 10, 0.08, 0.12, 0, 4);
-  // остановки: узкий навес между колеёй и тротуаром — ни трамвай, ни толпа сквозь него не идут
-  for (const x of P.stops) for (const s of [-1, 1]) { const z = Pr.z + s * (Pr.tram + 2.1), sx = x + s * P.stopDx; k.box('white', W(sx), 3, z, 8, 0.25, 1.4); for (const ox of [-3.5, 3.5]) k.cyl('steel', W(sx + ox), 1.5, z + s * 0.5, 0.08, 3, 0.08, 8); k.box('glass', W(sx), 1.8, z + s * 0.5, 8, 2, 0.05); }   // стекло между стойками: за ним идёт толпа
+  // фонари-торшеры с чугунной тумбой и плафоном — Prospekt.tsx (#132, #146)
+  // трамвай с рельсами и остановками убран (#145, #163); павильоны отдыха и гранитные полосы на их месте — Prospekt.tsx
   // клумбы и скамьи
-  for (const [x, s] of PROSPECT_BEDS) { const z = Pr.z + s * Pr.beds; k.box('cream', W(x), 0.3, z, 3, 0.6, 1.4); k.box('flowers', W(x), 0.63, z, 2.7, 0.08, 1.1); }   // поверх — цветы gazania (Props)
+  for (const [x, s] of PROSPECT_BEDS) { const z = Pr.z + s * Pr.beds; k.box('paving', W(x), 0.3, z, 3, 0.6, 1.4); k.box('flowers', W(x), 0.63, z, 2.7, 0.08, 1.1); }   // поверх — цветы gazania (Props)
   // плакаты «Прогресса»: стелы на перекрёстке аллеи
   for (const s of [-1, 1]) k.cyl('steel', W(PARK_SIGN[0] + s * 2.6), 2.45, PARK_SIGN[1] + 0.2, 0.09, 4.9, 0.11, 8);   // стойки вывески «ПАРК ЧУДЕС»
   for (const s of [-1, 1]) k.cyl('rust', W(TOLK_SIGN[0] + s * 3.6), 2.55, TOLK_SIGN[1] + 0.2, 0.1, 5.1, 0.12, 8);   // стойки вывески «ТОЛКУЧКА»: трубы
@@ -225,9 +215,7 @@ function makePavilions(k: Kit) {
   for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; k.box('gold', W(S.x + Math.cos(a) * tw * 0.45), top + 2.4, S.z + Math.sin(a) * tw * 0.45, 0.5, 4.8, 0.5); }
   k.cyl('gold', W(S.x), top + 5, S.z, tw * 0.5, 0.5, tw * 0.5, 16); k.cyl('steel', W(S.x), top + 14, S.z, 0.25, 18, 0.9, 10); k.sphere('redN', W(S.x), top + 23.4, S.z, 0.7);
   k.box('cyan', W(S.x), S.h + S.towerH / 2, S.z + S.tower / 2 + 0.05, 0.3, S.towerH - 12, 0.1);
-  // вход в Шпиль: портал и ступени
-  k.box('gold', W(S.x), 5, S.z + S.d / 2 + 0.6, 14, 0.5, 1.2); for (const sx of [-1, 1]) k.box('gold', W(S.x + sx * 7.2), 2.5, S.z + S.d / 2 + 0.6, 0.6, 5, 1.2);   // пилоны портала держат перемычку
-  for (let i = 0; i < 4; i++) k.box('cream', W(S.x), 0.1 + i * 0.2, S.z + S.d / 2 + 2 - i * 0.6, 18, 0.2, 1.2);   // ступени (были закомментированы хвостом строки выше)
+  // вход в Шпиль: портик с колоннами, бронзовые двери, лестница и парадная ось — Prospekt.tsx (#154)
   });
   // «Космос»: корпус со стеклянным фасадом, купол, ракета на ферме
   const C = design(P.cosmos);
@@ -242,14 +230,14 @@ function makePavilions(k: Kit) {
   for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; k.add('red', new THREE.BoxGeometry(0.4, 9, 5), W(rx + Math.cos(a) * 4.5), 9.5, rz + Math.sin(a) * 4.5, [0, -a, 0]); }
   for (const s of [-1, 1]) { k.box('steel', W(rx + s * 6.5), 22, rz, 0.6, 44, 0.6); k.box('steel', W(rx + s * 6.5), 22, rz + 2, 0.6, 44, 0.6); } for (let y = 8; y < 44; y += 6) k.box('steel', W(rx), y, rz + 1, 13.6, 0.3, 0.3); });
   // «Изобилие»: барабан и стеклянный купол
-  const I = design(P.izobilie); k.scaled(W(I.x), I.z, P.izobilie.s, () => { k.cyl('cream', W(I.x), 4, I.z, I.d / 2, 8, I.d / 2, 40); k.sphere('glass', W(I.x), 8, I.z, I.d / 2 - 1, true); k.torus('goldN', W(I.x), 8.2, I.z, I.d / 2 - 0.5, 0.25, [Math.PI / 2, 0, 0]);
-  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; k.box('gold', W(I.x + Math.cos(a) * (I.d / 2 + 0.4)), 4, I.z + Math.sin(a) * (I.d / 2 + 0.4), 0.6, 8, 0.6, -a); }
-  for (const s of [-1, 1]) k.box('cream', W(I.x + s * (I.w / 2 - 6)), 3, I.z, 8, 6, I.d - 8, 0, 3); });
+  const I = design(P.izobilie); k.scaled(W(I.x), I.z, P.izobilie.s, () => { k.cyl('paintMustard', W(I.x), 4, I.z, I.d / 2, 8, I.d / 2, 40); k.sphere('glass', W(I.x), 8, I.z, I.d / 2 - 1, true); k.torus('goldN', W(I.x), 8.2, I.z, I.d / 2 - 0.5, 0.25, [Math.PI / 2, 0, 0]);
+  for (let i = 0; i < 16; i++) { if (i === 4) continue; const a = i / 16 * Math.PI * 2; k.box('white', W(I.x + Math.cos(a) * (I.d / 2 + 0.4)), 4, I.z + Math.sin(a) * (I.d / 2 + 0.4), 0.6, 8, 0.6, -a); }   // охра с белыми лопатками; лопатка i = 4 стояла посреди двери (#169, окна и витрины — Prospekt.tsx)
+  for (const s of [-1, 1]) k.box('paintCream', W(I.x + s * (I.w / 2 - 6)), 3, I.z, 8, 6, I.d - 8, 0, 3); });   // штукатурка вместо голого крема (#169)
   // «Аврора»: театр с колоннадой и фронтоном
-  const A = design(P.aurora); k.scaled(W(A.x), A.z, P.aurora.s, () => { k.box('cream', W(A.x), A.h / 2, A.z - 4, A.w, A.h, A.d - 8, 0, 3);
+  const A = design(P.aurora); k.scaled(W(A.x), A.z, P.aurora.s, () => { k.box('white', W(A.x), A.h / 2, A.z - 4, A.w, A.h, A.d - 8, 0, 3);
   for (let i = 0; i < 10; i++) k.cyl('white', W(A.x - A.w / 2 + 4 + i * (A.w - 8) / 9), (A.h - 1.1) / 2, A.z + A.d / 2 - 2, 1, A.h - 1.1, 1.1, 14); // колонны до карниза (раньше не доставали 0.9 м)
   k.box('white', W(A.x), A.h - 0.5, A.z + A.d / 2 - 3.75, A.w + 0.4, 1.2, 8.5); // фронтон: треугольная призма шириной во весь фасад, 7 м высотой, лежит на карнизе (раньше вставала на ребро и торчала на 45 м)
-  k.add('cream', new THREE.CylinderGeometry(1, 1, 5, 3, 1).rotateX(-Math.PI / 2).scale(A.w / 2 / 0.866, 7 / 1.5, 1).translate(0, 7 / 3, 0), W(A.x), A.h, A.z + A.d / 2 - 2);
+  k.add('white', new THREE.CylinderGeometry(1, 1, 5, 3, 1).rotateX(-Math.PI / 2).scale(A.w / 2 / 0.866, 7 / 1.5, 1).translate(0, 7 / 3, 0), W(A.x), A.h, A.z + A.d / 2 - 2);
   for (let i = 0; i < 3; i++) k.box('cream', W(A.x), 0.1 + i * 0.2, A.z + A.d / 2 + 1 - i * 0.7, A.w - 6, 0.2, 1.4); });
   // колесо обозрения с площадкой, лесенкой и кассой — PlateauPark.tsx
   // зал автоматов: ангар с полукруглой крышей
@@ -291,7 +279,7 @@ function makePavilions(k: Kit) {
   // тир — PlateauPark.tsx makeTir, киоск мороженого — makeIcecream, «Комета» (руина горок) — makeKometa
   // «Здоровье»: стеклянная дверь под козырьком (вход в зал clinic) и пандус
   { const z = H.z + H.d / 2; k.box('glass', W(H.x), 1.4, z + 0.06, 3.2, 2.8, 0.06); for (const s of [-1, 0, 1]) k.box('steel', W(H.x + s * 1.65), 1.45, z + 0.09, 0.12, 2.9, 0.1); k.box('steel', W(H.x), 2.9, z + 0.09, 3.4, 0.12, 0.1);
-    k.box('white', W(H.x), 3.4, z + 1.2, 6, 0.25, 2.4); for (const s of [-1, 1]) k.cyl('steel', W(H.x + s * 2.8), 1.65, z + 2.2, 0.07, 3.3, 0.07, 8); k.box('cream', W(H.x), 0.05, z + 1.6, 4, 0.1, 3.2); }
+    k.box('white', W(H.x), 3.4, z + 1.2, 6, 0.25, 2.4); for (const s of [-1, 1]) k.cyl('steel', W(H.x + s * 2.8), 1.65, z + 2.2, 0.07, 3.3, 0.07, 8); }   // площадка у двери — Prospekt.tsx (гранит)
   makeHouses(k);
 }
 
@@ -395,9 +383,9 @@ function makeDense(k: Kit) {
   const r = rnd(77);
   for (const sh of PROSPECT_SHOPS) {
     const fz = sh.z + sh.d / 2, nm: MK = sh.color === 'pink' ? 'pinkN' : 'cyan';
-    k.box('cream', W(sh.x), 2.1, sh.z, sh.w, 4.2, sh.d, 0, 3); k.box(sh.color === 'pink' ? 'paintCoral' : 'paintTeal', W(sh.x), 6.1, sh.z, sh.w, 3.8, sh.d, 0, 3);
+    // первый этаж — зал с дверью, прилавком и столиками: Prospekt.tsx makeCafes (#153); здесь — второй этаж, карниз, маркиза
+    k.box(sh.color === 'pink' ? 'paintCoral' : 'paintTeal', W(sh.x), 6.1, sh.z, sh.w, 3.8, sh.d, 0, 3);
     k.box('white', W(sh.x), 8.15, sh.z, sh.w + 0.8, 0.3, sh.d + 0.8); k.box('gold', W(sh.x), 4.25, fz + 0.12, sh.w + 0.2, 0.18, 0.24);
-    k.box('glass', W(sh.x), 2, fz + 0.04, sh.w - 1.6, 3.2, 0.06); for (let j = 0; j <= 4; j++) k.box('steel', W(sh.x - (sh.w - 1.6) / 2 + j * (sh.w - 1.6) / 4), 2, fz + 0.08, 0.1, 3.3, 0.08);
     k.box(nm, W(sh.x), 3.75, fz + 0.1, sh.w - 1.4, 0.12, 0.08);
     for (let j = 0; j < 4; j++) k.box('dark', W(sh.x - sh.w / 2 + 2.5 + j * (sh.w - 5) / 3), 6.1, fz + 0.04, 1.6, 1.8, 0.06);   // окна второго этажа
     for (let j = 0; j < Math.round(sh.w / 1.2); j++) k.add(j % 2 ? 'cream' : sh.color === 'pink' ? 'red' : 'teal', new THREE.BoxGeometry(1.2, 0.06, 2.2), W(sh.x - sh.w / 2 + 0.6 + j * 1.2), 3.75, fz + 1.05, [0.3, 0, 0]);   // полосатая маркиза
@@ -479,7 +467,8 @@ function makeSlum(k: Kit) {
   // Яма: арена из покрышек и сетки, прожектора на мачтах
   const Y = P.yama; for (const [mx, mz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { k.cyl('steel', W(Y.x + mx * (Y.s / 2 + 2)), 5, Y.z + mz * (Y.s / 2 + 2), 0.18, 10, 0.18, 8); k.box('lampN', W(Y.x + mx * (Y.s / 2 + 2)), 10.2, Y.z + mz * (Y.s / 2 + 2), 1.4, 0.6, 0.6); }
   k.ground('dirt', W(Y.x - Y.s / 2), Y.z - Y.s / 2, W(Y.x + Y.s / 2), Y.z + Y.s / 2, 0.03);
-  for (const b of PLATEAU_BOXES) if (b.kind === 'fence') { k.box('steel', b.x, b.h / 2, b.z, Math.max(b.w, 0.08), b.h, Math.max(b.d, 0.08)); const X = b.w > b.d, len = X ? b.w : b.d; for (let a = -len / 2; a <= len / 2; a += 3) k.cyl('dark', b.x + (X ? a : 0), b.h / 2 + 0.2, b.z + (X ? 0 : a), 0.07, b.h + 0.4, 0.07, 6); }
+  const Ko = P.kotlovan, inKo = (b: { x: number; z: number }) => b.x - X0 >= Ko.x0 - 1 && b.x - X0 <= Ko.x1 + 1 && b.z >= Ko.z0 - 1 && b.z <= Ko.z1 + 1;   // забор Котлована — доски, Prospekt.tsx (#130)
+  for (const b of PLATEAU_BOXES) if (b.kind === 'fence' && !inKo(b)) { k.box('steel', b.x, b.h / 2, b.z, Math.max(b.w, 0.08), b.h, Math.max(b.d, 0.08)); const X = b.w > b.d, len = X ? b.w : b.d; for (let a = -len / 2; a <= len / 2; a += 3) k.cyl('dark', b.x + (X ? a : 0), b.h / 2 + 0.2, b.z + (X ? 0 : a), 0.07, b.h + 0.4, 0.07, 6); }
   // труба коллектора на краю Котлована (выход канализации)
   k.cyl('concrete', W(P.pipe[0]), 1.6, P.pipe[1], 1.8, 7, 1.8, 18, [Math.PI / 2, 0, 0], true); k.cyl('black', W(P.pipe[0]), 1.6, P.pipe[1] - 3.4, 1.6, 0.05, 1.6, 18, [Math.PI / 2, 0, 0]);
   // клиника Ады, часовня, штаб Гвоздя (контейнеры)
@@ -497,27 +486,22 @@ function makeSlum(k: Kit) {
   for (const x of FIRE_BARRELS) { k.cyl('rust', W(x), 0.5, FIRE_Z, 0.45, 1, 0.45, 12); k.cyl('goldN', W(x), 1.02, FIRE_Z, 0.38, 0.05, 0.38, 10); }
 }
 
-// ——— то, что движется: трамвай, шар Шпиля (колесо, карусель и фонтаны — PlateauPark.tsx) ———
+// ——— то, что движется: шар Шпиля (трамвай убран, #145) (колесо, карусель и фонтаны — PlateauPark.tsx) ———
 function Movers() {
-  const tram = useRef<THREE.Group>(null!), tram2 = useRef<THREE.Group>(null!), orb = useRef<THREE.Group>(null!);
+  const orb = useRef<THREE.Group>(null!);
   const M = MT();
-  const tramParts = useMemo(() => { const k = new Kit(); k.box('red', 0, 1.6, 0, 9, 2.4, 2.4); k.box('cream', 0, 3, 0, 9.2, 0.5, 2.5); k.box('glass', 0, 2.1, 1.22, 8, 1, 0.05); k.box('glass', 0, 2.1, -1.22, 8, 1, 0.05); k.box('dark', 0, 0.35, 0, 8, 0.5, 2); k.cyl('steel', 0, 4.1, 0, 0.05, 1.8, 0.05, 6, [0.5, 0, 0]); return k.meshes(); }, []);
-  const tram2Parts = useMemo(() => tramParts.map(m => m.clone()), [tramParts]);
   const clock = useMemo(() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d')!; g.fillStyle = '#f3e9c8'; g.beginPath(); g.arc(128, 128, 124, 0, 7); g.fill(); g.strokeStyle = '#2a2a2a'; g.lineWidth = 6;
     for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; g.beginPath(); g.moveTo(128 + Math.sin(a) * 100, 128 - Math.cos(a) * 100); g.lineTo(128 + Math.sin(a) * 116, 128 - Math.cos(a) * 116); g.stroke(); }
     const hand = (a: number, l: number, w: number) => { g.lineWidth = w; g.beginPath(); g.moveTo(128, 128); g.lineTo(128 + Math.sin(a) * l, 128 - Math.cos(a) * l); g.stroke(); };
     const [hh, mm] = ZAVTRA.frozenClock.split(':').map(Number); hand((hh % 12 + mm / 60) / 12 * Math.PI * 2, 64, 10); hand(mm / 60 * Math.PI * 2, 96, 6);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }, []);
-  useFrame(({ clock: c }, dt) => {
+  useFrame(({ clock: c }) => {
     const t = c.elapsedTime, dark = net.legends.flags.opening_outcome === 'blackout' || net.legends.flags.m11_sun === 'dark';   // аттракционы встали
     if (!dark) { orb.current.rotation.y = t * 0.3; }
-    const [ta, tb] = tramsAt(net.serverNow()); tram.current.position.x = ta.x; tram2.current.position.x = tb.x;   // по часам сервера: там же, где их коробка
   });
   const S = P.spire, top = S.h + S.towerH;
   return (
     <>
-      <group ref={tram} position={[W(0), 0, Pr.z - Pr.tram]}>{tramParts.map((m, i) => <primitive key={i} object={m} />)}</group>
-      <group ref={tram2} position={[W(0), 0, Pr.z + Pr.tram]} rotation-y={Math.PI}>{tram2Parts.map((m, i) => <primitive key={i} object={m} />)}</group>
       {/* шар Шпиля с часами 09:47 и неоновое кольцо */}
       <group ref={orb} position={[W(S.x), top + 6 * S.s, S.z]} scale={S.s}>
         <mesh material={M.gold}><sphereGeometry args={[6, 32, 20]} /></mesh>
@@ -541,15 +525,15 @@ function Signs() {
       <Sign text="СПРАВОЧНОЕ БЮРО" sub="экскурсии по Выставке · бесплатно" pos={[W(ARCH_BOOTHS[0][0]), 4.25, ARCH_BOOTHS[0][1] + 2.43]} w={5.4} color="#9affd8" bg="#0d1a18" />
       <Sign text="СБЕРКАССА" sub="жетон — 4 крышки · обмен без комиссии" pos={[W(ARCH_BOOTHS[1][0]), 4.25, ARCH_BOOTHS[1][1] + 2.43]} w={5.4} />
       <Sign text="КОСМОС" sub="КАЗИНО · РУЛЕТКА · ОЧКО · КОСТИ" pos={[W(C.x), C.h + 3.4 * C.s, C.z + C.d / 2 + 0.6 * C.s]} w={24 * C.s} color="#ff6fb8" bg="#1a0d18" />
-      <Sign text="ШПИЛЬ ПРОГРЕССА" sub="ДИРЕКЦИЯ ВЫСТАВКИ · ЛИФТ НА 60 ЭТАЖЕЙ" pos={[W(S.x), S.h + 1.4 * S.s, S.z + S.d / 2 - 7.4 * S.s]} w={16 * S.s} color="#ffe38a" bg="#141a26" />
+      <Sign text="ШПИЛЬ ПРОГРЕССА" sub="ДИРЕКЦИЯ ВЫСТАВКИ · ЛИФТ НА 60 ЭТАЖЕЙ" pos={[W(S.x), 7.65, 29.34]} w={9.6} color="#ffe38a" bg="#141a26" />
       <Sign text="АВРОРА" sub="ТЕАТР · СЕГОДНЯ: «ЗАВТРА — ЭТО МЫ»" pos={[W(A.x), A.h + 1.2 * A.s, A.z + A.d / 2 + 0.8 * A.s]} w={18 * A.s} color="#ffd0e0" bg="#2a1420" />
       <Sign text="ИЗОБИЛИЕ" sub="УНИВЕРМАГ ДОСТАТКА" pos={[W(I.x), 7 * I.s, I.z + I.d / 2 + 0.6 * I.s]} w={14 * I.s} color="#9dff8a" bg="#10200c" />
-      <Sign text="ИГРОВЫЕ АВТОМАТЫ" sub="«СПУТНИК» · «ЭЛЕКТРОИППОДРОМ»" pos={[W(Au.x), 8.6 * Au.s, Au.z - Au.d / 2 - 0.4 * Au.s]} rot={Math.PI} w={20 * Au.s} color="#ffe38a" bg="#141a26" />
+      <Sign text="ИГРОВЫЕ АВТОМАТЫ" sub="«СПУТНИК» · «ЭЛЕКТРОИППОДРОМ»" pos={[W(Au.x), 5.18, Au.z - Au.d / 2 - 0.25]} rot={Math.PI} w={20 * Au.s} color="#ffe38a" bg="#141a26" />
       <Sign text="АВТОМАТЫ" sub="вход с Проспекта · жетоны в Сберкассе" pos={[W(Au.x + Au.w / 2 + 0.15 * Au.s), 5.1 * Au.s, Au.z]} rot={Math.PI / 2} w={9 * Au.s} color={PAL.vaultYellow} bg={PAL.rustDark} />
       <Sign text="ПАРК ЧУДЕС" sub="КАРУСЕЛЬ · ЭЛЕКТРОДРОМ · ТИР" pos={[W(PARK_SIGN[0]), 4.2, PARK_SIGN[1]]} rot={Math.PI} w={6} color="#38e8ff" bg="#0d1520" />
       {PROSPECT_SHOPS.map(sh => <Sign key={sh.name} text={sh.name} sub={sh.sub} pos={[W(sh.x), 4.95, sh.z + sh.d / 2 + 0.12]} w={sh.w - 3} color={sh.color === 'pink' ? PAL.neonRed : PAL.neonTeal} bg={PAL.rustDark} />)}
       <Sign text="КВАРТАЛ БУДУЩЕГО" sub="образцовые дома для образцовых семей" pos={[W(KVARTAL_SIGN[0]), 4.2, KVARTAL_SIGN[1]]} w={8} />
-      <Sign text="ЗДОРОВЬЕ" sub="павильон медицины" pos={[W(P.health.x), P.health.h + 1.4, P.health.z + P.health.d / 2 + 0.4]} w={12} color="#9dff8a" bg="#10200c" />
+      <Sign text="ЗДОРОВЬЕ" sub="поликлиника · радоновые ванны" pos={[W(P.health.x), P.health.h + 1.36, P.health.z + P.health.d / 2 - 0.3]} w={12} color="#9dff8a" bg="#10200c" />
       <Sign text="СТАНЦИЯ «ВЫСТАВКА»" sub="монорельс «Стрела»" pos={[W(P.station.x), P.station.h - 2.6, P.station.z - P.station.d / 2 - 0.3]} rot={Math.PI} w={12} color="#38e8ff" bg="#0d1520" />
       <Sign text="СТО ГРАММ" sub="бар · слухи · сто грамм и огурец" pos={[W(P.bar.x), P.bar.h + 0.8, P.bar.z - P.bar.d / 2 - 0.6]} rot={Math.PI} w={7} color="#ffb347" bg="#1a0f06" />
       <Sign text="ТОЛКУЧКА" sub="меняем всё на всё" pos={[W(TOLK_SIGN[0]), 4.2, TOLK_SIGN[1]]} rot={Math.PI} w={8} color="#ffb347" bg="#1a0f06" />
@@ -627,12 +611,10 @@ function Passer({ slot }: { slot: number }) {
 
 // ——— роботы Выставки: постовые ПС-4 у Арки и уборщики «Метёлка» на Проспекте ———
 function Robots() {
-  const M = MT(), heads = useRef<THREE.Group[]>([]), sweepers = useRef<THREE.Group[]>([]);
+  const M = MT(), heads = useRef<THREE.Group[]>([]);
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
     heads.current.forEach((h, i) => { if (h) h.rotation.y = Math.sin(t * 0.6 + i * 2) * 0.9; });
-    sweepers.current.forEach((g, i) => { if (!g) return; const L = 2 * Pr.x1 - 20, s = ((t * 0.9 + i * 90) % L), back = Math.floor((t * 0.9 + i * 90) / L) % 2 === 1, x = back ? L / 2 - s : -L / 2 + s;
-      g.position.set(W(x), 0, Pr.z + (i % 2 ? Pr.tram : -Pr.tram)); g.rotation.y = back ? -Math.PI / 2 : Math.PI / 2; g.children[1].rotation.y = t * 8; });
   });
   const post = (x: number, z: number, i: number, face: number) => (
     <group key={i} position={[W(x), 0, z]} rotation-y={face}>
@@ -658,13 +640,7 @@ function Robots() {
   return (
     <>
       {ROBOT_POSTS.map(([x, z, face], i) => post(x, z, i, face))}
-      {[0, 1, 2].map(i => (
-        <group key={i} ref={el => { if (el) sweepers.current[i] = el; }}>
-          <mesh position-y={0.55} material={M.mint} castShadow><boxGeometry args={[0.9, 0.7, 1.3]} /></mesh>
-          <mesh position={[0, 0.12, 0.7]} material={M.dark}><cylinderGeometry args={[0.35, 0.35, 0.12, 10]} /></mesh>
-          <mesh position={[0, 0.98, -0.2]} material={M.cyan}><sphereGeometry args={[0.14, 8, 6]} /></mesh>
-        </group>
-      ))}
+      {/* роботы-уборщики ездили по трамвайной колее сквозь людей (#163) — убраны вместе с рельсами */}
     </>
   );
 }
@@ -717,7 +693,7 @@ export function Plateau() {
   return (
     <group ref={g} name="plateau">
       <Built make={ground} /><Built make={green} /><Built make={dense} /><Built make={wall} /><Built make={pros} /><Built make={pav} /><Built make={slum} />
-      <Movers /><PlateauPark /><Signs /><Colliders /><Crowd /><Robots /><Props /><Lights /><PlateauLife /><SlumStreet /><SlumOverhaul /><ExpoTop /><PlateauNpcs />
+      <Movers /><PlateauPark /><Prospekt /><Signs /><Colliders /><Crowd /><Robots /><Props /><Lights /><PlateauLife /><SlumStreet /><SlumOverhaul /><ExpoTop /><PlateauNpcs />
       {Array.from({ length: SLOTS }, (_, i) => <Passer key={i} slot={i} />)}
     </group>
   );

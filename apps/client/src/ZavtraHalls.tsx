@@ -28,10 +28,11 @@ const STYLE: Record<HallId, Style> = {
   orbita: { h: 5, low: 'wood', up: 'cream', rib: 4, dado: 1.1, door: 2.6 }, apt58: { h: 3.2, low: 'wood', up: 'cream', rib: 4, dado: 0.9, door: 2.2 },
   clinic: { h: 5, low: 'tile', up: 'white', rib: 4, dado: 1.4, door: 3 }, tseh: { h: 6, low: 'concrete', up: 'concrete', rib: 4, dado: 1.2, door: 3 },
   house7: { h: 3.4, low: 'teal', up: 'cream', rib: 4, dado: 1, door: 2.2 }, shack: { h: 2.6, low: 'rust', up: 'wood', rib: 3, dado: 0.8, door: 2 },
+  podkova: { h: 3.2, low: 'kafelGrime', up: 'crust', rib: 3, dado: 1.2, door: 2.2 },
 };
 const FLOOR: Record<HallId, [Mat, number]> = { cosmos: ['carpetB', 3], slots: ['checker', 2], bar: ['concrete', 3], spire: ['marble', 2.4], aurora: ['carpetR', 3], sun: ['floorTech', 2],
-  orbita: ['carpetR', 3], apt58: ['wood', 2], clinic: ['tile', 2], tseh: ['concrete', 3], house7: ['marble', 2.4], shack: ['sand', 2] };
-const CEIL: Partial<Record<HallId, Mat>> = { bar: 'concrete', tseh: 'concrete', shack: 'rust', orbita: 'navy', apt58: 'cream', house7: 'cream' };
+  orbita: ['carpetR', 3], apt58: ['wood', 2], clinic: ['tile', 2], tseh: ['concrete', 3], house7: ['marble', 2.4], shack: ['sand', 2], podkova: ['lino', 2] };
+const CEIL: Partial<Record<HallId, Mat>> = { bar: 'concrete', tseh: 'concrete', shack: 'rust', orbita: 'navy', apt58: 'cream', house7: 'cream', podkova: 'crust' };
 const show = () => isBetween(net.worldTimeNow(), ...SHOW_TIME);
 
 // ——— мебель ———
@@ -113,6 +114,10 @@ function draw(b: Build, f: HallFurn, i: number) {
     case 'lever': o.box('green', 0, h / 2, 0, L, h, S).box('hazard', 0, h + 0.02, 0, L + 0.04, 0.05, S + 0.04).box('dark', 0, h + 0.05, 0.2, 0.5, 0.03, 0.12); break;
     case 'dirpost': o.box('green', 0, h / 2, 0, L, h, S).box('gold', 0, h + 0.03, 0, L + 0.06, 0.06, S + 0.06).cyl('steel', 0.4, h + 0.25, 0, 0.02, 0.4).ball('dark', 0.4, h + 0.47, 0, 0.06).box('dark', -0.25, h + 0.3, 0, 0.5, 0.5, 0.2).box('amber', -0.25, h + 0.34, 0.11, 0.4, 0.3, 0.01); break;
     case 'evm': { const c = new Local(b, f.x, 0, f.z, f.yaw); c.box('green', 0, h / 2, 0, L, h, S).box('dark', 0, h - 0.5, S / 2 + 0.01, L - 0.3, 0.5, 0.02); for (let k = 0; k < 12; k++) c.box((['lampG', 'amber', 'lampR', 'black'] as Mat[])[Math.floor(hash(i, k) * 4)], -L / 2 + 0.35 + k * (L - 0.7) / 11, h - 0.4 - (k % 2) * 0.2, S / 2 + 0.025, 0.07, 0.07, 0.02); for (const s of [-0.65, 0.65]) c.cyl('black', s, 1.1, S / 2 + 0.02, 0.4, 0.05, [Q, 0, 0]).cyl('steel', s, 1.1, S / 2 + 0.05, 0.12, 0.04, [Q, 0, 0]); break; }
+    case 'pkassa': {   // касса «Подковы»: стойка из досок, линолеум сверху, решётка до потолка с окошком посередине
+      o.box('wood', 0, h / 2, 0, L, h, S).box('lino', 0, h + 0.02, 0, L + 0.06, 0.04, S + 0.06).box('wood', 0, 2.42, S / 2 - 0.06, L, 0.1, 0.08);
+      for (let k = 0; k <= 12; k++) { const bx = -L / 2 + 0.08 + k * (L - 0.16) / 12; if (Math.abs(bx) > 0.3) o.box('steel', bx, 1.76, S / 2 - 0.06, 0.025, 1.28, 0.025); }
+      o.box('steel', 0, 1.5, S / 2 - 0.06, 0.66, 0.03, 0.03).box('white', -0.6, h + 0.05, 0, 0.3, 0.02, 0.2).cyl('amber', 0.7, h + 0.08, 0, 0.04, 0.12); break; }
     case 'armchair': break;   // его двигают — M11Hall
     case 'bot': break;   // робот-крупье — CasinoBots.tsx, здесь только место
     case 'teatable': o.cyl('wood', 0, 0.3, 0, 0.05, 0.6).cyl('wood', 0, 0.6, 0, 0.34, 0.04).cyl('glass', 0.05, 0.7, 0.04, 0.045, 0.14).cyl('steel', 0.05, 0.66, 0.04, 0.052, 0.07); break;
@@ -204,7 +209,7 @@ function barVault(b: Build, H: Hall) {
 function decor(b: Build, H: Hall) {
   const x = H.cx, P = (m: Mat, X: number, y: number, z: number, w: number, h: number, d: number, r?: [number, number, number]) => b.box(m, x + X, y, z, w, h, d, r);
   // двери на улицу
-  if (!OWN_SHELL.has(H.id)) { P('wood', 0, 1.5, H.z1 - 0.29, 3, 3, 0.1); P('gold', 0, 3.1, H.z1 - 0.3, 3.5, 0.2, 0.16); for (const s of [-1, 1]) { P('gold', s * 1.65, 1.55, H.z1 - 0.3, 0.2, 3.1, 0.16); P('gold', s * 0.16, 1.25, H.z1 - 0.38, 0.05, 0.7, 0.06); } P('black', 0, 1.5, H.z1 - 0.345, 0.03, 3, 0.01); }   // залы Шпиля: свои двери (SpireHalls.tsx)
+  if (!OWN_SHELL.has(H.id) && H.id !== 'podkova') { P('wood', 0, 1.5, H.z1 - 0.29, 3, 3, 0.1); P('gold', 0, 3.1, H.z1 - 0.3, 3.5, 0.2, 0.16); for (const s of [-1, 1]) { P('gold', s * 1.65, 1.55, H.z1 - 0.3, 0.2, 3.1, 0.16); P('gold', s * 0.16, 1.25, H.z1 - 0.38, 0.05, 0.7, 0.06); } P('black', 0, 1.5, H.z1 - 0.345, 0.03, 3, 0.01); }   // залы Шпиля: свои двери (SpireHalls.tsx)
   if (H.id === 'cosmos') {
     P('carpetR', 0, 0.012, 9.6, 3, 0.024, 13.6); for (const s of [-1, 1]) { P(s < 0 ? 'lampB' : 'lampP', s * 19.6, 4.6, 0, 0.05, 0.08, 33); P('lampB', 0, 5.2, s * 16.6, 39, 0.08, 0.05); P('gold', s * 1.55, 0.02, 9.6, 0.06, 0.03, 13.6); }
     for (const [tx, tz] of [[-10.5, -5], [-10.5, 4], [8.6, -5], [8.6, 4], [14.6, 11]]) { b.cyl('dark', x + tx, 5.9, tz, 0.02, 4.2); b.cyl('gold', x + tx, 3.9, tz, 0.62, 0.26, undefined, 0.2, 24); b.cyl('lamp', x + tx, 3.76, tz, 0.52, 0.03, undefined, 0.52, 24); }
@@ -239,6 +244,14 @@ function decor(b: Build, H: Hall) {
   if (H.id === 'house7') {   // стена в сад: стекло во всю ширину, за ним — газон и забор
     P('lime', 4, 1.4, H.z1 - 0.32, 14, 2.6, 0.03); P('glass', 4, 1.6, H.z1 - 0.38, 14, 3, 0.03); for (let k = 0; k <= 4; k++) P('steel', -3 + k * 3.5, 1.6, H.z1 - 0.4, 0.06, 3.2, 0.06);
     P('carpetB', -2, 0.012, -3, 5, 0.024, 4);
+  }
+  if (H.id === 'podkova') {   // дверь обита дерматином на латунных гвоздях; лампочки на проводах, жестяные абажуры; плакаты, пятна сырости, провода по стенам
+    const dz = H.z1 - 0.27; P('wood', 0, 1.2, dz, 1.6, 2.4, 0.06); P('leather', 0, 1.15, dz - 0.04, 1.36, 2.2, 0.04); for (let r = 0; r < 6; r++) for (let c = 0; c < 4; c++) b.sphere('gold', x - 0.5 + c * 0.33, 0.3 + r * 0.36, dz - 0.07, 0.018);
+    P('steel', 0.55, 1.05, dz - 0.09, 0.04, 0.24, 0.05);
+    for (const [X, z] of [[-4.5, -1.6], [2.6, -3.6], [3, 2], [-1, 3.6]]) { b.cyl('black', x + X, 3.0, z, 0.008, 0.4); b.cyl('rust', x + X, 2.78, z, 0.06, 0.12, undefined, 0.26, 12); b.sphere('lamp', x + X, 2.68, z, 0.06); }
+    b.cyl('black', x - 4.5, 3.13, 0.4, 0.008, 7.2, [Q, 0, 0]); b.cyl('black', x + 6.72, 2.9, 0, 0.01, 11, [Q, 0, 0]);
+    for (const [X, y, z, m] of [[-6.73, 1.9, 2.6, 'wine'], [6.73, 2.0, -1.2, 'cloth'], [6.73, 1.7, 0.2, 'burlap']] as [number, number, number, Mat][]) P(m, X, y, z, 0.02, 0.9, 0.62, [(hash(y, z) - 0.5) * 0.12, 0, 0]);
+    P('kafelGrime', 1.4, 0.013, 0.4, 3.2, 0.02, 2.4); P('rust', -2.2, 3.12, -5.72, 2.6, 0.06, 0.02);
   }
   if (H.id === 'shack') {   // окно заткнуто тряпкой, лампочка на проводе, бельё на верёвке
     P('burlap', 3, 1.5, H.z0 + 0.3, 1.2, 0.8, 0.04); b.cyl('black', x, 2.3, -0.5, 0.008, 0.6); b.sphere('amber', x, 2.0, -0.5, 0.05); b.cyl('black', x + 1, 2.45, -4.5, 0.008, 6, [0, 0, Q]);   // бельё над нарами у северной стены — выше головы
@@ -356,6 +369,9 @@ const EXTRA: Record<HallId, () => ReactNode> = {
   clinic: () => { const x = HALLS.clinic.cx; return <><Neon text="ЗДОРОВЬЕ" pos={[x, 3.8, -11.6]} w={4.4} color={PAL.neonTeal} /><Stencil text="ГРУЗОВОЙ · ТОЛЬКО ПЕРСОНАЛ" pos={[x + 6, 3.6, -11.6]} rot={[0, 0, 0]} w={2.6} h={0.3} color={PAL.vaultYellow} /><Stencil text="РАДОНОВЫЕ ВАННЫ · ПО ЗАПИСИ" pos={[x, 3.4, 11.6]} rot={[0, PI, 0]} w={3.6} h={0.4} color={PAL.navy} /></>; },
   tseh: () => { const x = HALLS.tseh.cx; return <><Stencil text="ЦЕХ № 1 · ПЛАН: МИЛЛИОН ГОСТЕЙ" pos={[x, 4.2, -11.7]} rot={[0, 0, 0]} w={6} h={0.6} color={PAL.vaultYellow} /><Stencil text="ДОЛГ ОТРАБАТЫВАЕТСЯ ЧЕСТНО" pos={[x + 4, 3.2, 11.7]} rot={[0, PI, 0]} w={4.4} h={0.4} color={PAL.cream} /><Stencil text="УСТАВ ВЫСТАВКИ · ПРАВИЛО 12: ОТРАБОТКА НЕ ДОЛЬШЕ ГОДА" pos={[x - 16.7, 2.4, 2]} rot={[0, Q, 0]} w={3.4} h={0.26} color={PAL.concrete} /></>; },
   house7: () => { const x = HALLS.house7.cx; return <><SpireRoom id="house7" /><Stencil text="ДОМ-АВТОМАТ «УЮТ»" pos={[x - 8, 2.7, -8.66]} rot={[0, 0, 0]} w={2.4} h={0.3} color={PAL.navy} /></>; },
+  podkova: () => { const x = HALLS.podkova.cx; return <><CasinoGames hall="podkova" /><CasinoBot x={x + 4.7} z={-3.6} yaw={-Q} k={7} roam={0.3} />
+    <Neon text="ПОДКОВА" pos={[x, 2.55, -5.7]} w={3.2} color={PAL.amber} /><Stencil text="В ДОЛГ НЕ ИГРАЕМ" pos={[x + 6.71, 2.35, 3.4]} rot={[0, -Q, 0]} w={2.4} h={0.32} color={PAL.cream} />
+    <Stencil text="КАССА · ЖЕТОНЫ" pos={[x + 4.9, 2.75, 5.68]} rot={[0, PI, 0]} w={1.8} h={0.26} color={PAL.vaultYellow} /><Stencil text="КОСТИ" pos={[x + 2.6, 2.6, -5.72]} rot={[0, 0, 0]} w={1.2} h={0.3} color={PAL.neonTeal} /></>; },
   shack: () => { const x = HALLS.shack.cx; return <Stencil text="НЕ СОРИТЬ. ТУТ ЖИВУТ" pos={[x - 2, 1.7, -4.68]} rot={[0, 0, 0]} w={1.8} h={0.3} color={PAL.cream} />; },
   spire: () => <><Mosaic />{HALL_FURN.spire.filter(f => f.t === 'guard').map(f => <Guard key={f.x + f.z} f={f} />)}<SpireRoom id="spire" /></>,
   aurora: () => { const x = HALLS.aurora.cx; return <><Curtain /><CasinoGames hall="aurora" /><Loto /><Neon text="АВРОРА" pos={[x, 5.6, 7.35]} w={6} color="#ff5fa8" /><Neon text="СПОРТЛОТО-2077" pos={[x, 3.4, 7.35]} w={3.6} color="#ffd35a" /><Neon text="СЕГОДНЯ ПРЕДСТАВЛЕНИЕ · 19:00–23:00" pos={[x, 7, 6.65]} rot={PI} w={8} color="#ffd35a" /><Neon text="БУФЕТ" pos={[x - 19.6, 3.2, 13]} rot={Q} w={2.2} /></>; },
