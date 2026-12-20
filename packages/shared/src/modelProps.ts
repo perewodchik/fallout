@@ -50,7 +50,7 @@ export const HILLS_PROPS: List = [
 
 /** Форт «Арсенал-9» (Fort.tsx) */
 export const FORT_PROPS: List = [
-  ['steel_frame_shelves_03', [[465.4, 688.2, Math.PI, 1]]], ['metal_tool_chest', [[456.2, 669, 0.2, 1], [474.2, 677.6, 1.7, 1]]], ['tool_cart', [[461.6, 679.4, 0.6, 1]]], ['portable_generator', [[465, 668.6, 0, 1]]], ['metal_office_desk', [[480, 629.6, -H, 1]]],
+  ['steel_frame_shelves_03', [[465.4, 687.95, Math.PI, 1]]], ['metal_tool_chest', [[456.2, 669, 0.2, 1], [474.2, 677.6, 1.7, 1]]], ['tool_cart', [[461.6, 679.4, 0.6, 1]]], ['portable_generator', [[465, 668.6, 0, 1]]], ['metal_office_desk', [[480, 629.6, -H, 1]]],
   ['drawer_cabinet', [[480.4, 641.8, -H, 1], [496.25, 619.2, Math.PI, 1]]], ['sofa_02', [[524, 682.9, Math.PI, 1]]], ['medical_box', [[494.9, 613.1, 0.2, 1, 0.8]]],
 ];
 
