@@ -157,10 +157,6 @@ const cabBoxes = (c: LiftCab): Box[] => { const side = CAB.w / 2 + CAB.t / 2, cz
     B(c.x, c.z - c.dir * 0.04, CAB.door, 0.08, CAB.h, 'frame')]; };
 /** Эстрада «Орбиты» — плита: на неё заступают с пола, как на ступень */
 const OS = ORBITA_STAGE, SPIRE_BOXES: Box[] = [{ ...B(HALLS.orbita.cx + OS.x, OS.z, OS.w, OS.d, OS.h, 'prop'), slab: true }];
-/** Где сесть в залах Шпиля (packages/shared/src/chairs.ts): банкетка рояля «Орбиты» на эстраде — на нём играют */
-export const SPIRE_CHAIRS: { x: number; z: number; yaw: number; h: number; y: number; piano: boolean; name: string }[] = [
-  { x: HALLS.orbita.cx + ORBITA_PIANO[0], z: ORBITA_PIANO[1] + 1.2, yaw: Math.PI, h: 0.51, y: OS.h, piano: true, name: 'рояль' },
-];
 const A = HALLS.aurora;
 export const HALL_BOXES: Box[] = [
   ...HALL_LIST.flatMap(shell), ...HALL_LIST.flatMap(h => HALL_FURN[h.id].filter(f => f.solid).map(turned)), ...Object.values(LIFT_CABS).flatMap(cabBoxes), ...SPIRE_BOXES,
@@ -404,3 +400,14 @@ export const HALL_SOUNDS = {
   erast: ['Почтеннейшая публика! Сегодня в программе любовь, разлука и ни одного настоящего выстрела!', 'Занавес! Свет на девушек! Вентилятор на занавес!', 'Следующий номер посвящается Галочке из третьего ряда!', 'Не бросайте на сцену бутылки, бросайте жетоны!', 'Антракта не будет: после антракта не все возвращаются!'],
   act: ['исполняет романс. Фальшиво, но с чувством.', 'читает со сцены «Правила посещения Выставки». Зал рыдает.', 'показывает фокус: крышка исчезла. Обратно не появилась.', 'танцует чечётку в армейских ботинках. Люстра звенит.'],
 };
+
+/** Где сесть в залах Шпиля (packages/shared/src/chairs.ts): банкетка рояля «Орбиты» на эстраде — на нём играют; свободные стулья у столов
+ *  (где не сидит гость), кресла уголков и диваны-кабинки у лифта */
+type SpireChair = { x: number; z: number; yaw: number; h: number; y?: number; piano?: boolean; name: string };
+const taken = (x: number, z: number) => HALL_GUESTS.orbita.some(g => Math.hypot(g.x - x, g.z - z) < 0.3);
+export const SPIRE_CHAIRS: SpireChair[] = [
+  { x: HALLS.orbita.cx + ORBITA_PIANO[0], z: ORBITA_PIANO[1] + 1.2, yaw: Math.PI, h: 0.51, y: ORBITA_STAGE.h, piano: true, name: 'рояль' },
+  ...HALL_FURN.orbita.filter(f => f.t === 'ochair' && !taken(f.x, f.z)).map(f => ({ x: f.x, z: f.z, yaw: f.yaw, h: 0.47, name: 'стул' })),
+  ...HALL_FURN.orbita.filter(f => f.t === 'olounge').map(f => ({ x: f.x, z: f.z, yaw: f.yaw, h: 0.42, name: 'кресло' })),
+  ...HALL_FURN.orbita.filter(f => f.t === 'obooth').flatMap(f => [-1, 1].map(k => ({ x: f.x + k, z: f.z - 0.08, yaw: f.yaw, h: 0.46, name: 'диван' }))),
+];

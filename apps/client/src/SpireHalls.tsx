@@ -138,18 +138,18 @@ function cabShell(k: Lux, c: LiftCab, hall: HallId) {
   const yaw = c.dir > 0 ? 0 : PI, at = turn(c.x, c.z, yaw), B = (m: Any, x: number, y: number, z: number, w: number, h: number, d: number) => { const [X, Z] = at(x, z); k.box(m, X, y, Z, w, h, d, yaw); };
   const W = CAB.w, D = CAB.d, t = CAB.t, half = W / 2 + t, dark = hall === 'sun' ? 'walnutDark' : 'marbleDark';
   // корпус снаружи: бока в ореховых панелях с латунными полосами, карниз
-  for (const s of [-1, 1]) { B('walnut', s * (W / 2 + t / 2), CAB.top / 2, -D / 2 + t / 2, t, CAB.top, D + t); B('brass', s * (half + 0.005), 1.1, -D / 2, 0.01, 0.05, D); B('brass', s * (half + 0.005), CAB.top - 0.25, -D / 2, 0.01, 0.05, D); B(dark, s * (half + 0.01), 0.1, -D / 2 + t / 2, 0.02, 0.2, D + t); }
+  for (const s of [-1, 1]) { B('walnut', s * (W / 2 + t / 2), CAB.top / 2, -D / 2 + t / 2 - 0.003, t, CAB.top, D + t - 0.006); B('brass', s * (half + 0.008), 1.1, -D / 2, 0.01, 0.05, D); B('brass', s * (half + 0.008), CAB.top - 0.25, -D / 2, 0.01, 0.05, D); B(dark, s * (half + 0.013), 0.1, -D / 2 + t / 2 + 0.003, 0.02, 0.2, D + t - 0.01); }
   B('walnutDark', 0, CAB.top + 0.08, -D / 2 + t / 2, 2 * half + 0.2, 0.16, D + t + 0.2); B('brass', 0, CAB.top + 0.17, t + 0.1, 2 * half + 0.22, 0.04, 0.04);
   // портал: щёки из тёмного мрамора, латунный наличник, фриз над дверями со шкалой этажей
-  for (const s of [-1, 1]) { B(dark, s * (CAB.door / 2 + JAMB / 2), CAB.top / 2, t / 2, JAMB, CAB.top, t); B('brass', s * (CAB.door / 2 + 0.05), DOOR_H / 2 + 0.03, t + 0.015, 0.1, DOOR_H + 0.06, 0.03); }
+  for (const s of [-1, 1]) { B(dark, s * (CAB.door / 2 + JAMB / 2 - 0.003), CAB.top / 2, t / 2, JAMB - 0.006, CAB.top, t); B('brass', s * (CAB.door / 2 + 0.05), DOOR_H / 2 + 0.03, t + 0.015, 0.1, DOOR_H + 0.06, 0.03); }
   B('brass', 0, DOOR_H + 0.07, t + 0.015, CAB.door + 0.2, 0.08, 0.03); B('walnut', 0, (DOOR_H + CAB.top) / 2, t / 2, CAB.door, CAB.top - DOOR_H, t);
   const [dx, dz] = at(0, t + 0.02); k.cyl('brass', dx, 2.78, dz, 0.36, 0.03, 0.36, 40, [Q, yaw, 0]); const [fx, fz] = at(0, t + 0.035); k.cyl('ink', fx, 2.78, fz, 0.31, 0.01, 0.31, 40, [Q, yaw, 0]);
   B(dark, 0, 2.6, t + 0.03, 0.8, 0.06, 0.05);
   // кнопка вызова на правой щеке (если смотреть на двери)
   B('brass', -(CAB.door / 2 + JAMB / 2), 1.15, t + 0.012, 0.14, 0.28, 0.025);
   // внутри: пол-ковёр, стены орехом, латунный поручень, зеркало на задней стене, потолок с плафоном, пульт этажей
-  B('velourDark', 0, 0.012, -D / 2, W, 0.024, D); B('walnut', 0, CAB.h / 2, -D + 0.03, W, CAB.h, 0.06); B('mirror', 0, 1.45, -D + 0.065, 1.1, 1.3, 0.01); B('brass', 0, 1.45, -D + 0.07, 1.18, 1.38, 0.004);
-  for (const s of [-1, 1]) { B('brass', s * (W / 2 - 0.06), 0.95, -D / 2 - 0.1, 0.04, 0.04, D - 0.4); B('walnutDark', s * (W / 2 - 0.005), 0.5, -D / 2, 0.01, 1, D - 0.02); }
+  B('velourDark', 0, 0.016, -D / 2, W - 0.01, 0.024, D - 0.01); B('walnut', 0, CAB.h / 2, -D + 0.03, W - 0.004, CAB.h, 0.06); B('brass', 0, 1.45, -D + 0.064, 1.18, 1.38, 0.004); B('mirror', 0, 1.45, -D + 0.072, 1.1, 1.3, 0.008);
+  for (const s of [-1, 1]) { B('brass', s * (W / 2 - 0.06), 0.95, -D / 2 - 0.1, 0.04, 0.04, D - 0.4); B('walnutDark', s * (W / 2 - 0.009), 0.5, -D / 2, 0.01, 1, D - 0.02); }
   B('brass', 0, 0.95, -D + 0.12, W - 0.2, 0.04, 0.04);
   B('walnutDark', 0, CAB.h + 0.04, -D / 2, W, 0.08, D); B('shade', 0, CAB.h - 0.005, -D / 2, 1.1, 0.02, 1.2); B('brass', 0, CAB.h - 0.012, -D / 2, 1.2, 0.012, 1.3);
   B('brass', CAB.door / 2 + JAMB / 2, 1.25, -0.012, 0.2, 0.5, 0.02);
@@ -224,10 +224,10 @@ function shell(k: Lux, id: HallId, skip: { side: 'n' | 's' | 'e' | 'w'; a: numbe
     // проёмы режут нижние панели на куски
     const cuts = skip.filter(q => q.side === side && (q.y0 ?? 0) < s.lowH).sort((a, b) => a.a - b.a), lo = alongX ? x - len / 2 : z - len / 2, hi = alongX ? x + len / 2 : z + len / 2;
     const runs: [number, number][] = []; let a = lo; for (const q of cuts) { const qa = (alongX ? H.cx : 0) + q.a, qb = (alongX ? H.cx : 0) + q.b; if (qa > a) runs.push([a, qa]); a = Math.max(a, qb); } if (a < hi) runs.push([a, hi]);
-    for (const [r0, r1] of runs) { const m = (r0 + r1) / 2, l = r1 - r0, put = (mat: Any, y: number, h: number, t: number) => k.box(mat, alongX ? m : x + inward * t / 2, y, alongX ? z + inward * t / 2 : m, alongX ? l : t, h, alongX ? t : l);
-      put(s.low, s.lowH / 2, s.lowH, 0.05); put(s.rail, s.lowH + 0.03, 0.07, 0.08); put(s.skirt, 0.09, 0.18, 0.08); }
-    const put = (mat: Any, y: number, h: number, t: number) => k.box(mat, alongX ? x : x + inward * t / 2, y, alongX ? z + inward * t / 2 : z, alongX ? len : t, h, alongX ? t : len);
-    put('brass', H.h - 0.12, 0.08, 0.12); put(s.skirt === 'walnutDark' && id !== 'spire' ? 'walnutDark' : 'stucco', H.h - 0.32, 0.32, 0.18);
+    for (const [r0, r1] of runs) { const m = (r0 + r1) / 2, l = r1 - r0, put = (mat: Any, y: number, h: number, t: number, o: number) => k.box(mat, alongX ? m : x + inward * (t / 2 + o), y, alongX ? z + inward * (t / 2 + o) : m, alongX ? l : t, h, alongX ? t : l);   // от стены на 6–12 мм: задние грани не мерцают
+      put(s.low, s.lowH / 2, s.lowH, 0.05, 0.006); put(s.rail, s.lowH + 0.03, 0.07, 0.08, 0.009); put(s.skirt, 0.09, 0.18, 0.08, 0.012); }
+    const put = (mat: Any, y: number, h: number, t: number) => k.box(mat, alongX ? x : x + inward * (t / 2 + 0.006), y, alongX ? z + inward * (t / 2 + 0.006) : z, alongX ? len - 0.02 : t, h, alongX ? t : len - 0.02);
+    k.box('brass', alongX ? x : x + inward * 0.069, H.h - 0.12, alongX ? z + inward * 0.069 : z, alongX ? len - 0.02 : 0.12, 0.08, alongX ? 0.12 : len - 0.02); put(s.skirt === 'walnutDark' && id !== 'spire' ? 'walnutDark' : 'stucco', H.h - 0.32, 0.32, 0.18);
   }
 }
 
@@ -243,15 +243,16 @@ function vestibule(k: Lux) {
   const H = HALLS.spire, X = (x: number) => H.cx + x;
   shell(k, 'spire', [{ side: 's', a: -2, b: 2 }]);
   // пол: тёмная кайма в метре от стен, роза ветров из тёмного и винного мрамора в латунном кольце
-  for (const [x, z, w, d] of [[0, H.z0 + 1.6, 25.2, 0.5], [0, H.z1 - 1.6, 25.2, 0.5], [-12.6, 0, 0.5, 28.7], [12.6, 0, 0.5, 28.7]]) k.box('marbleDark', X(x), 0.003, z, w, 0.006, d);
-  const rz = 2.4; k.cyl('marbleDark', X(0), 0.004, rz, 3.2, 0.008, 3.2, 64); k.cyl('floorMarble', X(0), 0.007, rz, 2.6, 0.008, 2.6, 64); k.torus('brass', X(0), 0.012, rz, 3.2, 0.035); k.torus('brass', X(0), 0.012, rz, 2.6, 0.025);
-  for (let i = 0; i < 8; i++) k.box(i % 2 ? 'marbleWine' : 'marbleDark', X(0), 0.011, rz, 0.34, 0.006, i % 2 ? 3.4 : 4.8, i * PI / 8 + PI / 16);
-  k.cyl('brass', X(0), 0.016, rz, 0.42, 0.01, 0.42, 32);
+  for (const [x, z, w, d] of [[0, H.z0 + 1.6, 25.2, 0.5], [0, H.z1 - 1.6, 25.2, 0.5], [-12.6, 0, 0.5, 28.7], [12.6, 0, 0.5, 28.7]]) k.box('marbleDark', X(x), 0.0035, z, w, 0.006, d);
+  const rz = 2.4; k.cyl('marbleDark', X(0), 0.0045, rz, 3.2, 0.008, 3.2, 64); k.cyl('floorMarble', X(0), 0.007, rz, 2.6, 0.008, 2.6, 64); k.torus('brass', X(0), 0.012, rz, 3.2, 0.035); k.torus('brass', X(0), 0.012, rz, 2.6, 0.025);
+  // лучи начинаются за серединой и не пересекаются: в одной плоскости разные краски мерцали бы
+  for (let i = 0; i < 16; i++) { const a = i * PI / 8 + PI / 16, L = i % 2 ? 1.7 : 2.45, r0 = 0.97, c = (r0 + L) / 2; k.box(i % 2 ? 'marbleWine' : 'marbleDark', X(0) + Math.sin(a) * c, 0.0135, rz + Math.cos(a) * c, 0.3, 0.006, L - r0, a); }
+  k.cyl('marbleDark', X(0), 0.0135, rz, 0.95, 0.006, 0.95, 40); k.cyl('brass', X(0), 0.0185, rz, 0.42, 0.004, 0.42, 32);
   // ковровая дорожка: от дверей до розы и от розы до стойки, с латунными прутьями
   for (const [z0, z1] of [[15.6, rz + 3.4], [rz - 3.4, -9.8]]) { const m = (z0 + z1) / 2, l = Math.abs(z0 - z1); k.box('velour', X(0), 0.013, m, 3.4, 0.022, l); for (const s of [-1, 1]) k.box('brass', X(s * 1.74), 0.02, m, 0.06, 0.03, l); }
   // пилястры по боковым стенам, между ними — бархатные знамёна
   for (const s of [-1, 1]) {
-    for (const z of [-12, -6, 0, 6, 12]) { const x = X(s * (14 - T / 2 - 0.14)); k.box('marbleWarm', x, 6.1, z, 0.28, 12.2, 0.9); k.box('brass', x - s * 0.02, 12.05, z, 0.36, 0.3, 1.06); k.box('marbleDark', x - s * 0.02, 0.25, z, 0.36, 0.5, 1.04); k.box('brass', x - s * 0.02, 3.23, z, 0.34, 0.1, 1.0); }
+    for (const z of [-12, -6, 0, 6, 12]) { const x = X(s * (14 - T / 2 - 0.14)); k.box('marbleWarm', x, 6.0, z, 0.28, 12.0, 0.9); k.box('brass', x - s * 0.02, 12.05, z, 0.36, 0.3, 1.06); k.box('marbleDark', x - s * 0.02, 0.25, z, 0.36, 0.5, 1.04); k.box('brass', x - s * 0.02, 3.23, z, 0.34, 0.1, 1.0); }
     for (const z of [-9, -3, 3, 9]) { const x = X(s * (14 - T / 2 - 0.08)); k.box('velour', x, 7.7, z, 0.05, 6, 1.7); k.box('brass', x - s * 0.04, 10.75, z, 0.06, 0.06, 2); k.cyl('brass', x - s * 0.06, 8.6, z, 0.38, 0.02, 0.38, 28, [0, 0, Q]); k.cyl('ink', x - s * 0.07, 8.6, z, 0.3, 0.02, 0.3, 28, [0, 0, Q]); k.box('brass', x - s * 0.08, 8.6, z, 0.02, 0.5, 0.05); }
   }
   // мозаика в латунной раме; фриз над лифтами
@@ -293,7 +294,7 @@ function deskAndCo(k: Lux, f: HallFurn) {
     // ——— «Орбита» ———
     case 'otable':   // круглый стол под скатертью до пола: тарелки, бокалы, лампа под абажуром
       k.cyl('cloth', f.x, 0.38, f.z, 0.72, 0.76, 0.76, 32); k.cyl('cloth', f.x, 0.765, f.z, 0.72, 0.012, 0.72, 32);
-      for (const s of [-1, 1]) { k.cyl('cloth', f.x, 0.775, f.z + s * 0.42, 0.13, 0.01, 0.13, 20); k.cyl('brass', f.x, 0.772, f.z + s * 0.42, 0.14, 0.004, 0.14, 20); k.cyl('glass', f.x + 0.22, 0.86, f.z + s * 0.32, 0.03, 0.16, 0.03, 10); k.box('chrome', f.x - 0.2, 0.775, f.z + s * 0.42, 0.02, 0.006, 0.18); }
+      for (const s of [-1, 1]) { k.cyl('cloth', f.x, 0.779, f.z + s * 0.42, 0.13, 0.006, 0.13, 20); k.cyl('brass', f.x, 0.773, f.z + s * 0.42, 0.14, 0.003, 0.14, 20); k.cyl('glass', f.x + 0.22, 0.86, f.z + s * 0.32, 0.03, 0.16, 0.03, 10); k.box('chrome', f.x - 0.2, 0.775, f.z + s * 0.42, 0.02, 0.006, 0.18); }
       k.cyl('brass', f.x, 0.8, f.z, 0.06, 0.05); k.cyl('brass', f.x, 0.92, f.z, 0.012, 0.22); k.cyl('shade', f.x, 1.06, f.z, 0.07, 0.11, 0.12, 16); break;
     case 'ochamp': {   // горка шампанского: пять ярусов фужеров на столе со скатертью
       k.cyl('cloth', f.x, 0.4, f.z, 0.7, 0.8, 0.78, 32); k.cyl('brass', f.x, 0.81, f.z, 0.66, 0.02, 0.66, 32);
@@ -307,11 +308,11 @@ function deskAndCo(k: Lux, f: HallFurn) {
       for (const y of [1.1, 1.55, 2.0]) { B('glass', 0, y, 0.0, d - 0.4, 0.03, w * 0.6); B('shade', 0, y - 0.02, w * 0.3, d - 0.4, 0.012, 0.012); for (let i = 0; i < (d - 0.6) / 0.24; i++) { const bx = -d / 2 + 0.4 + i * 0.24, m: Any = (['emerald', 'glass', 'wine', 'copper', 'cloth'] as Any[])[(i * 7 + Math.round(y * 10)) % 5], bh = 0.2 + ((i * 13) % 5) * 0.03; B(m, bx, y + 0.015 + bh / 2, 0, 0.07, bh, 0.07); } }
       B('walnutDark', 0, h - 0.05, -w / 2 + 0.15, d + 0.1, 0.1, 0.3); break;
     case 'ostage': {   // эстрада: паркетный настил, ореховый борт с латунью и лампочками, задник — бархатный занавес на южной стене
-      k.box('parquet', f.x, h / 2, f.z, w, h, d); k.box('walnutDark', f.x, h / 2, f.z - d / 2 + 0.03, w, h, 0.06); k.box('walnutDark', f.x + w / 2 - 0.03, h / 2, f.z, 0.06, h, d);
+      k.box('parquet', f.x + 0.005, h / 2, f.z - 0.005, w - 0.01, h, d - 0.01);   // от стен на 5 мм k.box('walnutDark', f.x, h / 2, f.z - d / 2 + 0.03, w, h, 0.06); k.box('walnutDark', f.x + w / 2 - 0.03, h / 2, f.z, 0.06, h, d);
       k.box('brass', f.x, h + 0.005, f.z - d / 2 + 0.03, w, 0.02, 0.08); k.box('brass', f.x + w / 2 - 0.03, h + 0.005, f.z, 0.08, 0.02, d);
       for (let i = 0; i < 12; i++) k.ball('bulb', f.x - w / 2 + 0.4 + i * (w - 0.8) / 11, h / 2, f.z - d / 2 - 0.005, 0.045); for (let i = 0; i < 8; i++) k.ball('bulb', f.x + w / 2 + 0.005, h / 2, f.z - d / 2 + 0.4 + i * (d - 0.8) / 7, 0.045);
       const wz = HALLS.orbita.z1 - T / 2; for (let i = 0; i < 18; i++) k.box(i % 2 ? 'velour' : 'velourDark', f.x - w / 2 + 0.25 + i * (w - 0.5) / 17, 2.5, wz - 0.12 - (i % 2) * 0.08, (w - 0.5) / 17 + 0.08, 4.2, 0.1);
-      k.box('brass', f.x, 4.62, wz - 0.1, w, 0.12, 0.2); for (let i = 0; i < 40; i++) k.box('brass', f.x - w / 2 + 0.15 + i * (w - 0.3) / 39, 4.45, wz - 0.24, 0.03, 0.22, 0.02);
+      k.box('brass', f.x + 0.01, 4.62, wz - 0.11, w - 0.02, 0.12, 0.2); for (let i = 0; i < 40; i++) k.box('brass', f.x - w / 2 + 0.15 + i * (w - 0.3) / 39, 4.45, wz - 0.24, 0.03, 0.22, 0.02);
       const wx = HALLS.orbita.x0 + T / 2; for (let i = 0; i < 9; i++) k.box(i % 2 ? 'velour' : 'velourDark', wx + 0.12 + (i % 2) * 0.08, 2.5, f.z + d / 2 - 0.4 - i * 0.55, 0.1, 4.2, 0.6);
       // ферма с прожекторами над эстрадой
       k.box('chrome', f.x, 4.5, f.z - 1.6, w - 0.6, 0.06, 0.06); for (let i = 0; i < 4; i++) { const lx = f.x - w / 2 + 1.2 + i * (w - 2.4) / 3; k.cyl('ink', lx, 4.3, f.z - 1.6, 0.11, 0.26, 0.13, 14, [0.6, 0, 0]); k.cyl('bulb', lx, 4.2, f.z - 1.48, 0.1, 0.01, 0.1, 14, [0.6, 0, 0]); } break; }
@@ -324,7 +325,7 @@ function deskAndCo(k: Lux, f: HallFurn) {
       const y = ORBITA_STAGE.h, hh = h - y, axZ = w >= d, side = f.z > HALLS.orbita.z1 - 2 ? -1 : 1; k.box('walnut', f.x, y + hh / 2, f.z, w, hh, d);   // смотрит в зал: на север или на восток
       if (axZ) { k.box('ink', f.x, y + hh / 2, f.z + side * (d / 2 + 0.005), w - 0.1, hh - 0.12, 0.01); for (const yy of [0.4, 0.95]) k.cyl('walnutDark', f.x, y + yy, f.z + side * (d / 2 + 0.012), 0.16, 0.01, 0.16, 20, [Q, 0, 0]); }
       else { k.box('ink', f.x + d / 2 + 0.005, y + hh / 2, f.z, 0.01, hh - 0.12, d - 0.1); for (const yy of [0.4, 0.95]) k.cyl('walnutDark', f.x + d / 2 + 0.012, y + yy, f.z, 0.16, 0.01, 0.16, 20, [0, 0, Q]); }
-      k.box('brass', f.x, y + hh - 0.02, f.z, w + 0.02, 0.04, d + 0.02); break; }
+      k.box('brass', f.x, y + hh + 0.012, f.z, w + 0.02, 0.024, d + 0.02); break; }
     case 'omic': { const y = ORBITA_STAGE.h; k.cyl('chrome', f.x, y + 0.015, f.z, 0.14, 0.03, 0.14, 20); k.cyl('chrome', f.x, y + 0.78, f.z, 0.012, 1.5); k.cyl('chrome', f.x, y + 1.58, f.z + 0.06, 0.01, 0.16, 0.01, 8, [0.6, 0, 0]); k.ball('chrome', f.x, y + 1.66, f.z + 0.12, 0.045); break; }
     case 'obooth':   // диван-кабинка: высокая бархатная спинка в стёжку, ореховый цоколь
       B('walnutDark', 0, 0.12, 0.05, w, 0.24, d - 0.1); B('velour', 0, 0.36, 0.08, w - 0.1, 0.2, d - 0.2); B('velour', 0, 0.85, -d / 2 + 0.12, w, 1.1, 0.24); B('brass', 0, 1.42, -d / 2 + 0.12, w + 0.04, 0.04, 0.28);
@@ -374,12 +375,12 @@ function nightView(g: CanvasRenderingContext2D, W: number, H: number) {
 function orbitaRoom(k: Lux) {
   const H = HALLS.orbita, X = (x: number) => H.cx + x;
   shell(k, 'orbita', [{ side: 'n', a: -17, b: 17 }, { side: 's', a: -1.3, b: 1.3 }]);
-  const nz = H.z0 + T / 2; k.box('walnut', X(0), 0.4, nz + 0.1, 35.5, 0.8, 0.2); k.box('marbleDark', X(0), 0.82, nz + 0.25, 35.5, 0.05, 0.5);
+  const nz = H.z0 + T / 2; k.box('walnut', X(0), 0.4, nz + 0.115, 35.4, 0.8, 0.2); k.box('marbleDark', X(0), 0.82, nz + 0.25, 35.5, 0.05, 0.5);
   for (let i = 0; i <= 8; i++) k.box('brass', X(-17 + i * 4.25), 2.6, nz + 0.46, 0.12, 3.7, 0.08); k.box('brass', X(0), 4.45, nz + 0.46, 34.2, 0.12, 0.1); k.box('brass', X(0), 0.8, nz + 0.46, 34.2, 0.06, 0.1);
   // ковёр под столами у окна, танцевальный круг перед эстрадой
-  k.box('velourDark', X(0), 0.006, -6.6, 32, 0.012, 11.4); for (const z of [-12.3, -0.9]) k.box('brass', X(0), 0.012, z, 32, 0.008, 0.06); for (const s of [-1, 1]) k.box('brass', X(s * 16), 0.012, -6.6, 0.06, 0.008, 11.4);
-  k.box('velour', X(0), 0.008, 6.2, 3, 0.016, 10.6); for (const s of [-1, 1]) k.box('brass', X(s * 1.52), 0.014, 6.2, 0.05, 0.01, 10.6);
-  const dx = X(-10.5), dz = 4.8; k.cyl('marbleDark', dx, 0.005, dz, 2.4, 0.01, 2.4, 48); k.cyl('floorMarble', dx, 0.008, dz, 2.1, 0.01, 2.1, 48); k.torus('brass', dx, 0.014, dz, 2.4, 0.03); for (let i = 0; i < 12; i++) k.box(i % 2 ? 'marbleWine' : 'marbleDark', dx, 0.013, dz, 0.16, 0.006, 3.9, i * PI / 12);
+  k.box('velourDark', X(0), 0.0065, -6.6, 32, 0.012, 11.4); for (const z of [-12.3, -0.9]) k.box('brass', X(0), 0.012, z, 32, 0.008, 0.06); for (const s of [-1, 1]) k.box('brass', X(s * 16), 0.012, -6.6, 0.06, 0.008, 11.4);
+  k.box('velour', X(0), 0.0085, 6.2, 3, 0.016, 10.6); for (const s of [-1, 1]) k.box('brass', X(s * 1.52), 0.014, 6.2, 0.05, 0.01, 10.6);
+  const dx = X(-10.5), dz = 4.8; k.cyl('marbleDark', dx, 0.0055, dz, 2.4, 0.01, 2.4, 48); k.cyl('floorMarble', dx, 0.008, dz, 2.1, 0.01, 2.1, 48); k.torus('brass', dx, 0.014, dz, 2.4, 0.03); for (let i = 0; i < 24; i++) { const a = i * PI / 12, L = i % 2 ? 1.5 : 1.95, c = (0.68 + L) / 2; k.box(i % 2 ? 'marbleWine' : 'marbleDark', dx + Math.sin(a) * c, 0.0145, dz + Math.cos(a) * c, 0.14, 0.006, L - 0.68, a); } k.cyl('brass', dx, 0.0145, dz, 0.62, 0.006, 0.62, 32);
   // бра на западной стене
   for (const z of [-10, -3.5, 1.5, 7.2]) { const x = X(-18 + T / 2 + 0.1); k.box('brass', x, 2.2, z, 0.04, 0.3, 0.12); k.cyl('shade', x + 0.14, 2.45, z, 0.08, 0.2, 0.12, 14); }
   for (const f of HALL_FURN.orbita) deskAndCo(k, f);
@@ -415,7 +416,7 @@ function aptRoom(k: Lux) {
   k.box('walnutDark', X(-2), 0.43, nz + 0.025, 4.4, 0.86, 0.05); k.box('walnut', X(-2), 0.86, nz + 0.18, 4.4, 0.06, 0.36); for (const s of [-1, 0, 1]) k.box('walnut', X(-2 + s * 2), 1.7, nz + 0.06, 0.08, 1.7, 0.08); k.box('walnut', X(-2), 2.56, nz + 0.06, 4.2, 0.08, 0.08); k.box('walnut', X(-2), 1.7, nz + 0.06, 4.1, 0.05, 0.05);
   for (const s of [-1, 1]) k.box('velourDark', X(-2 + s * 2.35), 1.55, nz + 0.16, 0.6, 2.9, 0.08); k.box('walnutDark', X(-2), 3.0, nz + 0.14, 5.4, 0.06, 0.06);
   const sz = H.z1 - T / 2; k.box('walnutDark', X(0), 1.05, sz - 0.04, 1.2, 2.1, 0.06); k.box('walnut', X(0), 2.15, sz - 0.06, 1.4, 0.1, 0.1); for (const s of [-1, 1]) k.box('walnut', X(s * 0.65), 1.05, sz - 0.06, 0.1, 2.1, 0.1); k.box('brass', X(0.42), 1.0, sz - 0.1, 0.04, 0.16, 0.04);
-  k.box('velourDark', X(-1), 0.006, -1.5, 6, 0.012, 4); k.box('wine', X(-1), 0.008, -1.5, 5.6, 0.012, 3.6);
+  k.box('velourDark', X(-1), 0.0065, -1.5, 6, 0.012, 4); k.box('wine', X(-1), 0.008, -1.5, 5.6, 0.012, 3.6);
   for (const f of HALL_FURN.apt58) deskAndCo(k, f);
 }
 /** Напольные часы: стрелки остановлены на 9:47 (у модели они отдельными узлами) */
