@@ -163,6 +163,9 @@ export const treeKind = (x: number, z: number): TreeKind => Math.abs(x) > 68 || 
 export const DIRECTOR_SQ = { x: -13, z: -13, plinth: 1.5, plinthH: 1.9, bed: 2.3, ring: 3.7, gap: 1.8 };
 /** Скамьи у кольца: x, z, куда смотрит сидящий (на памятник) */
 export const DIRECTOR_BENCHES: [number, number, number][] = [0, 1, 2, 3].map(i => { const a = (i + 0.5) * Math.PI / 2, r = DIRECTOR_SQ.ring - 0.5; return [DIRECTOR_SQ.x + Math.cos(a) * r, DIRECTOR_SQ.z + Math.sin(a) * r, Math.atan2(-Math.cos(a), -Math.sin(a))]; });
+/** Клумбы посередине двух партеров аллеи у «Дружбы» (#136): гранитный бордюр по щиколотку (перешагнуть), насыпь земли, два
+ *  кольца цветов и в середине — бетонная ваза на тумбе с кустом (столкновение — тумба). Местные x, z, полуоси по x и z */
+export const FLOWER_BEDS: [number, number, number, number][] = [[-19.5, 86, 3.4, 5.6], [16.5, 86, 1.7, 5.6]];
 /** Ствол дерева — столкновение по ширине ствола, крона над головой */
 export const TREE_TRUNK = { linden: 0.5, poplar: 0.45, ball: 0.36 } as const;
 
@@ -194,6 +197,7 @@ export function parkBoxes(fountainsX: number[], prospectZ: number): Box[] {
       { x: X0 + (f.x0 + dk.x0) / 2, z: zs, w: dk.x0 - f.x0, d: 0.1, h: 1.1, kind: 'frame' }, { x: X0 + (dk.x1 + f.x1) / 2, z: zs, w: f.x1 - dk.x1, d: 0.1, h: 1.1, kind: 'frame' }); }
   // карусель: платформа кругом (раньше — крест из двух прямоугольников, у краёв невидимые углы)
   out.push(...discBoxes(X0 + CAROUSEL.x, CAROUSEL.z, CAROUSEL.r, 'pavilion', 3.4));
+  for (const [x, z] of FLOWER_BEDS) out.push({ x: X0 + x, z, w: 0.8, d: 0.8, h: 1.3, kind: 'prop' });   // ваза посреди клумбы
   // сквер Дирекции: постамент памятника
   out.push({ x: X0 + DIRECTOR_SQ.x, z: DIRECTOR_SQ.z, w: DIRECTOR_SQ.plinth, d: DIRECTOR_SQ.plinth, h: DIRECTOR_SQ.plinthH + 2.2, kind: 'pillar' });
   // «Комета»: опоры (под путём проходят), посадочный помост и сошедшая вагонетка

@@ -8,13 +8,14 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { PLATEAU, TOPIARY, FERRIS, WHEEL_FENCE, WHEEL_DECK, WHEEL_DECK_Y, WHEEL_STAIRS, WHEEL_KASSA, WHEEL_BROKEN, WHEEL_FARE, CAROUSEL, HORSES, horse, carouselTurn, wheelTurn, cabinPivot,
-  PLAYGROUND, swingAt, DIRECTOR_SQ, KOMETA_PATH, KOMETA_POSTS, KOMETA_CAR, KOMETA_BANK, ELECTRO, electroCar, electroMoving, DRUZHBA, PROSPECT_FOUNTAIN, JETS, treeKind, parkSeat, parkDark, parkClock, canLeave, type Sit, type TreeKind } from '@db/shared';
+  PLAYGROUND, swingAt, DIRECTOR_SQ, KOMETA_PATH, KOMETA_POSTS, KOMETA_CAR, KOMETA_BANK, FLOWER_BEDS, ELECTRO, electroCar, electroMoving, DRUZHBA, PROSPECT_FOUNTAIN, JETS, treeKind, parkSeat, parkDark, parkClock, canLeave, type Sit, type TreeKind } from '@db/shared';
 import { Kit, W, std, rnd, type MK } from './PlateauKit';
 import { pbr } from './pbr';
 import { PAL } from './style/palette';
 import { net } from './net';
 import { audioGraph } from './sfx';
 import { SKY } from './Sky';
+import { Inst, type P as InstP } from './Surface';
 
 const P = PLATEAU, Pr = P.prospect, TAU = Math.PI * 2;
 const mix = (a: string, b: string, k: number) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString();
@@ -609,6 +610,29 @@ export function shrubGeo(r: number, seed = 1) {
   g.computeVertexNormals(); return plain(g);
 }
 
+// ——— клумбы газонов у «Дружбы» (#136: «улучши парк» — газон у Автоматов был плоским зелёным полем) ———
+function makeBeds(k: Kit) {
+  for (const [x, z, rx, rz] of FLOWER_BEDS) { const sx = rx / rz;
+    const curb = new THREE.LatheGeometry([[rz - 0.02, 0], [rz + 0.18, 0], [rz + 0.18, 0.13], [rz + 0.12, 0.17], [rz - 0.08, 0.17], [rz - 0.08, 0.1]].map(([a, b]) => new THREE.Vector2(a, b)), 48);
+    k.add(K('granite'), plain(curb.scale(sx, 1, 1)), W(x), 0, z);
+    const soil = new THREE.LatheGeometry([[0, 0.14], [rz * 0.5, 0.16], [rz - 0.08, 0.1]].map(([a, b]) => new THREE.Vector2(a, b)), 40);
+    k.add('dirt', plain(soil.scale(sx, 1, 1)), W(x), 0, z);
+    k.cyl('cream', W(x), 0.4, z, 0.22, 0.5, 0.3, 12); k.cyl('cream', W(x), 0.78, z, 0.5, 0.28, 0.3, 14); k.torus('cream', W(x), 0.92, z, 0.48, 0.04, [Math.PI / 2, 0, 0]);
+    k.add('hedge', shrubGeo(0.48, x * 3 + z), W(x), 1.08, z); }
+}
+/** Цветы клумб: два кольца газании (внешнее гуще), между ними — низкие кустики */
+function bedFlowers() {
+  const fl: InstP[] = [], sh: InstP[] = [], r = rnd(136);
+  for (const [x, z, rx, rz] of FLOWER_BEDS) for (const [k, list, step, sc] of [[0.82, fl, 0.55, 1.25], [0.55, sh, 1.3, 0.55], [0.3, fl, 0.6, 1.1]] as const) {
+    const a = rx * k, b = rz * k, per = Math.PI * (3 * (a + b) - Math.sqrt((3 * a + b) * (a + 3 * b))), n = Math.max(6, Math.round(per / step));
+    for (let i = 0; i < n; i++) { const t = i / n * TAU; (list as InstP[]).push([W(x + Math.cos(t) * a), z + Math.sin(t) * b, r() * TAU, sc * (0.85 + r() * 0.3), 0.14]); } }
+  return { fl, sh };
+}
+function Beds() {
+  const { fl, sh } = useMemo(bedFlowers, []);
+  return <><Inst name="flower_gazania" list={fl} shadow={false} /><Inst name="shrub_02" list={sh} /></>;
+}
+
 // ——— пол аллеи и площади ———
 /** Аллея от Арки — гранитные плиты (раньше — кирпич ёлочкой, ночью он читался паркетом, #135) с тёмной каймой */
 function makeAlley(k: Kit) {
@@ -619,7 +643,7 @@ function makeAlley(k: Kit) {
 
 export function PlateauPark() {
   const built = useMemo(() => { const k = new Kit(), jets: THREE.BufferGeometry[] = [], sheets: THREE.BufferGeometry[] = [], splash: Splash[] = [];
-    makeAlley(k); makeFountains(k, jets, sheets, splash); makePlayground(k); makeKometa(k); makeDirector(k); makeIcecream(k); makeTir(k); makeElectro(k);
+    makeAlley(k); makeFountains(k, jets, sheets, splash); makePlayground(k); makeKometa(k); makeDirector(k); makeIcecream(k); makeTir(k); makeElectro(k); makeBeds(k);
     const PMs = PMT(), jm = new THREE.Mesh(merge(jets), PMs.jet), sm = new THREE.Mesh(merge(sheets), PMs.sheet);
     for (const m of [jm, sm]) { m.raycast = () => {}; m.userData.passable = true; m.userData.hangs = true; m.renderOrder = 2; }
     return { meshes: meshesOf(k), jm, sm, splash }; }, []);
@@ -639,6 +663,6 @@ export function PlateauPark() {
   return <>
     {built.meshes.map((m, i) => <primitive key={i} object={m} />)}
     <primitive object={built.jm} /><primitive object={built.sm} /><primitive object={spray.pts} />
-    <Wheel /><Carousel /><Swings /><Trees /><Ducks /><Electro />
+    <Wheel /><Carousel /><Swings /><Trees /><Ducks /><Electro /><Beds />
   </>;
 }
