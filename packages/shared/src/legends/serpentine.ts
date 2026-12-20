@@ -22,8 +22,9 @@ export const edgeX = (z: number) => foot(z) + CLIFF_FACE;
 /** Серпантин по стене: четыре плеча [z0, y0, z1, y1], три разворота-бастиона. Ширина полотна и вынос плеча у разворота */
 export const SERP_LEGS: [number, number, number, number][] = [[352, 6, 418, 14], [418, 14, 356, 22], [356, 22, 418, 30], [418, 30, 372, SERP_TOP]];
 export const SERP_W = 5, SERP_OUT = 5.4;
-/** Верхние ворота Серпантина (z) */
-export const SERP_GATE_Z = 368;
+/** Верхние ворота Серпантина на склоне долины (z). Не путать с SERP_GATE_Z в plateau.ts — головой Серпантина на плато:
+ *  раньше обе звались SERP_GATE_Z, index.ts отдавал эту, и ворота «ВНИЗ, В ДОЛИНУ» на плато рисовались на 224 м южнее своих коробок */
+export const SERP_TOP_GATE_Z = 368;
 /** Середина полотна плеча leg на высоте z (у разворота плечо уходит наружу, потом прижимается к скале) */
 export function serpLaneX(leg: number, z: number) {
   const [z0, y0, z1, y1] = SERP_LEGS[leg], y = y0 + (y1 - y0) * (z - z0) / (z1 - z0), off = leg > 0 ? SERP_OUT * (1 - sst(Math.abs(z - z0), 14, 30)) : 0;
@@ -57,8 +58,8 @@ export function serpPath(): [number, number, number, number][] {
     }
   });
   // наверху: площадка и верхние ворота, дальше — затемнение и улица Сто первого
-  const gx = edgeX(SERP_GATE_Z) + 4;
-  out.push([serpLaneX(3, 372) + 1, SERP_TOP, SERP_GATE_Z + 1.5, 8], [gx - 4, SERP_TOP, SERP_GATE_Z, 9], [gx - 0.6, SERP_TOP, SERP_GATE_Z, 10]);   // дальше x 1505 — уже другой уровень мира (levelAt)
+  const gx = edgeX(SERP_TOP_GATE_Z) + 4;
+  out.push([serpLaneX(3, 372) + 1, SERP_TOP, SERP_TOP_GATE_Z + 1.5, 8], [gx - 4, SERP_TOP, SERP_TOP_GATE_Z, 9], [gx - 0.6, SERP_TOP, SERP_TOP_GATE_Z, 10]);   // дальше x 1505 — уже другой уровень мира (levelAt)
   return out;
 }
 

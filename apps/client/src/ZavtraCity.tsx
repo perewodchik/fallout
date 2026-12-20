@@ -14,7 +14,7 @@ import { ZAVTRA, ZAVTRA_GATE as G } from '../../../packages/shared/src/legends/z
 import { EXPO_KPP as KPP } from '../../../packages/shared/src/legends/expo.ts';
 import { ExpoEntry } from './ExpoEntry';
 import { rampTop } from '../../../packages/shared/src/legends/serpentine.ts';
-import { SERP_TOP, CLIFF_FACE, SERP_LEGS, SERP_W, SERP_OUT, SERP_GATE_Z, sst, taper, foot, cliffBase, xAt, edgeX } from '../../../packages/shared/src/legends/serpentine.ts';
+import { SERP_TOP, CLIFF_FACE, SERP_LEGS, SERP_W, SERP_OUT, SERP_TOP_GATE_Z, sst, taper, foot, cliffBase, xAt, edgeX } from '../../../packages/shared/src/legends/serpentine.ts';
 import { net } from './net';
 import { pbr } from './pbr';
 import { Sign } from './Surface';
@@ -255,7 +255,7 @@ function makeRail(k: Kit) {
 /** Наверху: городская стена по всему видимому краю плато — от южного отрога до северного. Бетонный парапет с колючкой,
  *  башни с фонарями через 36 м, щиты над стеной лицом к долине; верхние ворота Серпантина с большим щитом «ПРОГРЕСС».
  *  Стена идёт ступенями за кромкой: на сходящих на нет отрогах она спускается вместе со скалой и уходит на восток. */
-const GATE_Z = SERP_GATE_Z;
+const GATE_Z = SERP_TOP_GATE_Z;
 /** Высота верха плато за кромкой */
 const topY = (z: number) => TOP * taper(z);
 const RIM_Z0 = 156, RIM_Z1 = 558;

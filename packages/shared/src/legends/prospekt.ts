@@ -103,9 +103,10 @@ export const PROSPEKT_BOXES: Box[] = (() => {
   // «Здоровье»: перила пандуса и стойки навеса «Скорой» у восточного торца
   const R = HEALTH_RAMP; b((R.x0 + R.x1) / 2, HEALTH_FRONT_Z + R.w + 0.05, R.x1 - R.x0, 0.08, 'fence', 1.0);
   for (const s of [0, 1]) b(P.health.x + P.health.w / 2 + 3.6, P.health.z - 4 + s * 8, 0.22, 0.22, 'pillar', 3.6);
-  b(HEALTH_PROPS.chair[0], HEALTH_PROPS.chair[1], 0.7, 0.9, 'prop', 0.95); b(HEALTH_PROPS.box[0], HEALTH_PROPS.box[1], 0.5, 0.4, 'prop', 0.4);
+  b(HEALTH_PROPS.chair[0], HEALTH_PROPS.chair[1], 0.7, 0.9, 'prop', 0.95);   // аптечка у двери (0,4 м) — без коробки: мелочь, через неё перешагивают
   // Котлован и свалка: списанный трамвай Проспекта на шпалах, щит свалки, башенный кран — внутри забора, туда не попасть
   b(TRAM_WRECK[0], TRAM_WRECK[1], 2.7, 9.6, 'wreck', 3.6); b(DUMP_SIGN[0], DUMP_SIGN[1], 0.3, 0.3, 'pillar', 3.2);
+  for (const sx of [-1, 1]) b((P.kotlovan.x0 + P.kotlovan.x1) / 2 + sx * 4.6, P.kotlovan.z0 + 0.6, 0.3, 0.3, 'pillar', 5);   // столбы щита стройки над забором Котлована (Prospekt.tsx makeKotlovan)
   return out;
 })();
 

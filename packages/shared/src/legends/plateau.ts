@@ -437,8 +437,8 @@ export const PLATEAU_BOXES: Box[] = (() => {
   box(Y.x, Y.z - hs, Y.s, 0.6, 'fence', 1.6); box(Y.x, Y.z + hs, Y.s, 0.6, 'fence', 1.6); box(Y.x + hs, Y.z, 0.6, Y.s, 'fence', 1.6);
   box(Y.x - hs, Y.z - hs / 2 - 2, 0.6, hs - 4, 'fence', 1.6); box(Y.x - hs, Y.z + hs / 2 + 2, 0.6, hs - 4, 'fence', 1.6);   // проход с запада
   const K = P.kotlovan, kw = K.x1 - K.x0, kd = K.z1 - K.z0;
-  box((K.x0 + K.x1) / 2, K.z0, kw, 1, 'fence', 1.8); box((K.x0 + K.x1) / 2, K.z1, kw, 1, 'fence', 1.8);
-  box(K.x0, (K.z0 + K.z1) / 2, 1, kd, 'fence', 1.8); box(K.x1, (K.z0 + K.z1) / 2, 1, kd, 'fence', 1.8);
+  box((K.x0 + K.x1) / 2, K.z0, kw, 0.3, 'fence', 1.8); box((K.x0 + K.x1) / 2, K.z1, kw, 0.3, 'fence', 1.8);   // толщина — по дощатому забору (Prospekt.tsx makeKotlovan), не метр: иначе невидимая стенка вдоль досок
+  box(K.x0, (K.z0 + K.z1) / 2, 0.3, kd, 'fence', 1.8); box(K.x1, (K.z0 + K.z1) / 2, 0.3, kd, 'fence', 1.8);
   box((K.x0 + K.x1) / 2, (K.z0 + K.z1) / 2, kw - 2, kd - 2, 'bound', 4);   // яма: внутрь пока не спуститься
   box(P.pipe[0], P.pipe[1], 5, 7, 'pipe', 3.2);
   pav(P.clinic); pav(P.chapel); pav(P.gvozd);
