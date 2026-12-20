@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { PLACE_LOCKERS, TAPE2_CABINET, TAPE_DESKS, POSTMAN_BOOTH, CONTAINERS, INTERACT, S, WORLD, levelAt, floorAt, YURKO_HIDEOUT, rayBox, vaultGoal, type Interactable } from '@db/shared';
+import { PLACE_LOCKERS, PLACE_NOTES, TAPE2_CABINET, TAPE_DESKS, POSTMAN_BOOTH, CONTAINERS, INTERACT, S, WORLD, levelAt, floorAt, YURKO_HIDEOUT, rayBox, vaultGoal, type Interactable } from '@db/shared';
 import { PUNCHCARDS } from '../../../packages/shared/src/legends/mednogorsk.ts';
 import { net, flagOn } from './net';
 import { Build, Static, boxUV, tileOf, type Mat, type V3 } from './Vault';
@@ -110,7 +110,7 @@ function makeThings(b: Build) {
   { const o = on(b, 744.4, -15.2); tent(o, 0.4, 0.1); o.box('rust', 0, 0.05, 0, 0.26, 0.07, 0.18, [0, 0.5, 0.1]).box('wood', -0.3, 0.05, 0.2, 0.05, 0.05, 0.8, [0, 0.8, 0]); }
   { const o = on(b, 753.6, -14.8); tent(o, 0.3, 0.1); o.box('steel', 0, 0.35, -0.1, 0.8, 0.7, 0.04, [-0.2, 0, 0]); for (let i = 0; i < 5; i++) o.box('cold', -0.2 + i * 0.1, 0.4, -0.05, 0.015, 0.34, 0.01, [-0.2, 0, 0.3]); o.box('steel', 0.1, 0.04, 0.3, 0.4, 0.03, 0.06, [0, 0.5, 0]); }
   // записи пароля «Витязя»
-  note(on(b, 1056, 44, 0.5)); note(on(b, 760, -14, -0.4)); note(on(b, 1258, 308, Math.PI));
+  for (const [x, z, r] of PLACE_NOTES) note(on(b, x, z, r));
   // «Медь-ТВ»: окошки кассы и ставок, прожектор над воротами гаража
   for (const [z, glow] of [[-32.2, 'amber'], [-25.8, 'cold']] as const) { const o = on(b, 727.78, z, H); o.box('cream', 0, 1.5, 0.35, 1.5, 1.1, 0.06).box('black', 0, 1.5, 0.39, 1.2, 0.8, 0.02).box(glow, 0, 1.86, 0.41, 1.1, 0.06, 0.02).box('wood', 0, 1.05, 0.5, 1.6, 0.07, 0.4); for (let i = 0; i < 5; i++) o.cyl('steel', -0.4 + i * 0.2, 1.5, 0.42, 0.014, 0.8); }
   // Восточное плато: стойки у дверей (застава у Арки строится в ZavtraCity.tsx)

@@ -198,8 +198,11 @@ export const PLACE_LOCKERS: { x: number; z: number; yaw: number; color: 'green' 
   { x: 1287, z: 86.1, yaw: Math.PI, color: 'green' }, { x: 994.6, z: 244.6, yaw: Math.PI / 2, color: 'cream' }, { x: 1017.3, z: 244.6, yaw: -Math.PI / 2, color: 'teal' }];
 const lockerBox = (l: typeof PLACE_LOCKERS[number]): Box => { const t = Math.abs(Math.sin(l.yaw)) > 0.5; return B(l.x, l.z, t ? 0.48 : 0.76, t ? 0.76 : 0.48, 'prop', 1.6); };
 
+/** Записки на колышке (вид — Points.tsx note): x, z, поворот */
+export const PLACE_NOTES: [number, number, number][] = [[1056, 44, 0.5], [760, -14, -0.4], [1258, 308, Math.PI]];
 export const PLACE_BOXES: Box[] = [
   ...PLACE_LOCKERS.map(lockerBox),
+  ...PLACE_NOTES.map(([x, z]) => B(x, z, 0.3, 0.3, 'prop', 1.3)), B(956, 489.6, 1.5, 0.7, 'console', 1.45),   // колышки записок; пульт «Ока» (Points.tsx)
   ...HUTS.flatMap(h => walls(h.x, h.z, h.w, h.d, h.door, h.kind, h.h, h.dw)),
   ...FORT_PROPS,
   // ——— Сухой Ключ ———
@@ -219,6 +222,7 @@ export const PLACE_BOXES: Box[] = [
   B(308, 0, 2.4, 3.2, 'tyres', 2.6),                                            // трон из покрышек
   B(322, -18, 4, 3, 'tent', 2.2), B(336, -18, 4, 3, 'tent', 2.2), B(322, 18, 4, 3, 'tent', 2.2), B(336, 18, 4, 3, 'tent', 2.2),
   B(312, -20, 2.6, 2.6, 'cage', 2.4), B(312, 20, 2.6, 2.6, 'cage', 2.4),           // клетки с пленными
+  B(312.6, -14.6, 2.6, 4.1, 'cage', 2.3),                                       // пустая клетка с запертой дверцей (Points.tsx)
   B(305.6, 7, 1.4, 0.9, 'locker', 1.0),                                         // сундук Короля
   B(343, -6, 1.2, 1.2, 'crate', 1.0), B(328, 12, 1.2, 1.2, 'crate', 1.0), B(346, 8, 2.4, 1.0, 'tyres', 1.2), B(318, -6, 2.2, 1.0, 'tyres', 1.2),
   ...TOWERS.map(([x, z]) => B(x, z, 1, 1, 'tower', 3.2)),
