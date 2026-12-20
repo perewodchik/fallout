@@ -13,6 +13,8 @@ import { Inst, Sign, type P as InstP } from './Surface';
 import { SKY } from './Sky';
 import { PAL } from './style/palette';
 import { net } from './net';
+import { useCharacter } from './char/useCharacter';
+import { wastelandLook } from './SlumStreet';
 
 const P = PLATEAU;
 // ——— свои материалы района (общие PlateauKit не трогаем: их же правит поток «графика») ———
@@ -187,6 +189,17 @@ function makeVendors(kk: Kit) {
       for (let i = 0; i < 4; i++) k.box(i % 2 ? 'red' : 'blue', W(sx - 0.2), 0.04 + i * 0.04, sz + 0.25, 0.26, 0.04, 0.18, r() * 0.4);
     }
   }
+}
+/** Продавцы за прилавками лавок (#113: в лавку вошёл — за прилавком человек, а не пусто). Стоят между полками и прилавком, лицом к двери;
+ *  только вид — торгуют барахольщики у Арки и жители со своими разговорами. Рисуются, когда игрок ближе 35 м */
+const SELLERS = SLUM_FRONT.flatMap(([x, , w, d, , s], hi) => { if (s < 0) return [];
+  const zb = SLUM_FRONT_Z - houseRoom(d), [cx, , cw] = shopCounter(x, w, zb, x + houseDoorDx(hi, w, x));
+  return [{ x: cx + ((hi % 3) - 1) * Math.max(0, cw / 2 - 0.6), z: zb + 0.93, look: { ...wastelandLook(hi + 5), ...(SLUM_SHOPS[s].red ? { sex: 'f' as const } : {}) } }]; });
+const SELLER_KIT = { bracelet: false, weapon: false };
+function Seller({ i }: { i: number }) {
+  const S = SELLERS[i], ch = useCharacter(S.look, 'idle', SELLER_KIT), g = useRef<THREE.Group>(null!);
+  useFrame((_, dt) => { if (!ch || !g.current) return; const near = Math.hypot(net.me.x - W(S.x), net.me.z - S.z) < 35; g.current.visible = near; if (near) ch.update(dt); });
+  return <group ref={g} position={[W(S.x), 0, S.z]}>{ch && <primitive object={ch.root} />}</group>;
 }
 function VendorProps() {
   const junk = ARCH_VENDORS.find(v => v.stall === 'junk')!, [sx, sz] = vendorStall(junk);
@@ -408,7 +421,7 @@ function makeAll(k: Kit) { for (const f of [makeGroundSlum, makeRim, makeSigns, 
 /** Весь второй заход района. Монтирует Plateau.tsx рядом с SlumStreet */
 export function SlumOverhaul() {
   return <group name="slum-overhaul">
-    <SBuilt make={makeAll} /><Ridges /><VendorProps />
+    <SBuilt make={makeAll} /><Ridges /><VendorProps />{SELLERS.map((_, i) => <Seller key={i} i={i} />)}
     {SERP_POINTERS.map(x => <group key={x}>
       <Sign text="СЕРПАНТИН ►" sub="в долину" pos={[W(x - 1.25), 2.55, POINTER_Z - 0.03]} rot={Math.PI} w={2.4} color={PAL.amber} />
       <Sign text="◄ СЕРПАНТИН" sub="в долину" pos={[W(x - 1.25), 2.55, POINTER_Z + 0.03]} w={2.4} color={PAL.amber} />
