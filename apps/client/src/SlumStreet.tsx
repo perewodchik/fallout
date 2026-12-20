@@ -35,7 +35,7 @@ function makeHouses(k: Kit) {
     r(); const dx = houseDoorDx(hi, w, x), door = W(x + dx);   // дверь — общая со столкновениями (slumRooms.ts); жребий r() оставлен, чтобы облик домов не сменился
     const left = x - w / 2 + 0.7, right = x + w / 2 - 0.7, dl = x + dx - 1.05, dr = x + dx + 1.05;
     if (!walk && shop >= 0) {   // казино «Подкова» (#128): дверь обита дерматином на гвоздях, латунная ручка, над ней — голая лампа; E — в зал (halls.ts)
-      k.box('concrete', door, 1.2, front + 0.05, 1.5, 2.5, 0.1); k.box('rust', door, 1.12, front + 0.11, 1.2, 2.24, 0.04); k.box('canvasR', door, 1.1, front + 0.14, 1.04, 2.04, 0.03);
+      k.box('concrete', door, 1.2, front + 0.05, 1.5, 2.5, 0.1); k.box('rust', door, 1.12, front + 0.12, 1.2, 2.24, 0.04); k.box('canvasR', door, 1.1, front + 0.15, 1.04, 2.04, 0.03);
       for (let a = 0; a < 6; a++) for (let b = 0; b < 4; b++) k.sphere('gold', door - 0.39 + b * 0.26, 0.3 + a * 0.33, front + 0.165, 0.02);
       k.box('gold', door + 0.38, 1.05, front + 0.2, 0.05, 0.28, 0.05); k.box('concrete', door, 0.06, front + 0.45, 1.6, 0.12, 0.8);   // ручка, ступенька
       k.box('steel', door, 2.58, front + 0.25, 0.04, 0.04, 0.4); k.sphere('lampN', door, 2.5, front + 0.45, 0.08);

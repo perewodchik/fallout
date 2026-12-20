@@ -241,7 +241,7 @@ function makeCosmos(k: Kit) {
   const C = COSMOS_DOOR, x = C.x, z = FACADE_Z, jw = 0.64, jx = C.portalW / 2 + jw / 2;
   k.box(K('marble'), W(x), 0.06, z + 0.75, C.portalW + 2 * jw + 0.4, 0.12, 1.5);                                // площадка у двери
   for (const s of [-1, 1]) { k.box(K('marble'), W(x + s * jx), (C.portalH + 0.6) / 2, z + 0.33, jw, C.portalH + 0.6, 0.6); k.box('gold', W(x + s * (jx - jw / 2 - 0.02)), C.portalH / 2, z + 0.32, 0.04, C.portalH, 0.62); }
-  k.box(K('marble'), W(x), C.portalH + 0.3, z + 0.34, C.portalW + 2 * jw, 0.6, 0.64); k.box('gold', W(x), C.portalH + 0.02, z + 0.34, C.portalW, 0.04, 0.66);
+  k.box(K('marble'), W(x), C.portalH + 0.3, z + 0.34, C.portalW + 2 * jw, 0.6, 0.64); k.box('gold', W(x), C.portalH - 0.01, z + 0.34, C.portalW, 0.04, 0.66);
   // двустворчатая дверь: бронза с латунью, стекло, ручки-кольца; над ней — веер-фрамуга с неоном
   for (const s of [-1, 1]) { const dx = x + s * C.portalW / 4;
     k.box(K('bronze'), W(dx), 1.55, z + 0.28, C.portalW / 2 - 0.06, 3.1, 0.08); k.box(K('glassD'), W(dx), 1.75, z + 0.33, C.portalW / 2 - 0.6, 2.1, 0.02);
@@ -267,14 +267,15 @@ function makeCosmos(k: Kit) {
 function makeSpire(k: Kit) {
   const z = FACADE_Z, Pt = SPIRE_PORTICO, top = Pt.h + Pt.top, bw = 20.4, bz0 = z - 5.7;   // задняя грань — не в плоскости окон башни (z 22)
   // вестибюльный объём: гранитный цоколь, мрамор выше, высокие окна с бронзовыми рёбрами
-  k.box(K('graniteDark'), W(0), 0.81, (bz0 + z + 0.04) / 2, bw, 1.6, z - bz0 + 0.04);   // лицо на 4 см впереди стилобата k.box(K('marble'), W(0), (1.6 + top) / 2, (bz0 + z - 0.1) / 2, bw - 0.2, top - 1.6, z - bz0 - 0.1);
+  k.box(K('graniteDark'), W(0), 0.81, (bz0 + z + 0.04) / 2, bw, 1.6, z - bz0 + 0.04);   // лицо на 4 см впереди стилобата
+  k.box(K('marble'), W(0), (1.6 + top) / 2, (bz0 + z - 0.1) / 2, bw - 0.2, top - 1.6, z - bz0 - 0.1);
   k.box('gold', W(0), top + 0.12, (bz0 + z) / 2, bw + 0.3, 0.24, z - bz0 + 0.3); k.box(K('graniteDark'), W(0), 1.66, z + 0.06, bw, 0.12, 0.12);
   for (const s of [-1, 1]) for (let i = 0; i < 2; i++) { const wx = s * (4.6 + i * 2.7); if (Math.abs(wx) > bw / 2 - 1) continue;
     k.box(K('glassD'), W(wx), 4.2, z - 0.08, 1.5, 4.6, 0.04); k.add(K('bronze'), new THREE.BoxGeometry(0.1, 4.7, 0.18), W(wx), 4.2, z - 0.05); }
   for (const s of [-1, 1]) for (let i = 0; i < 3; i++) k.box(K('glassD'), W(s * (bw / 2 - 0.09)), 4.2, bz0 + 1.2 + i * 1.8, 0.04, 4.6, 1.2);
   // колонны портика: бронзовая база, гранитный ствол, латунная капитель; антаблемент с карнизом
   for (const [x, w] of SPIRE_COLS) { k.box(K('bronze'), W(x), 0.2, Pt.z, w + 0.16, 0.4, w + 0.16); k.box(K('granite'), W(x), Pt.h / 2 + 0.2, Pt.z, w, Pt.h - 0.4 - 0.3, w); k.box('gold', W(x), Pt.h - 0.15, Pt.z, w + 0.2, 0.3, w + 0.2); }
-  const ew = 2 * SPIRE_COLS[4][0] * -1 + 1.6; k.box(K('marble'), W(0), Pt.h + Pt.top / 2, Pt.z, ew, Pt.top, 1.5); k.box('gold', W(0), Pt.h + 0.04, Pt.z + 0.02, ew + 0.04, 0.1, 1.54); k.box('gold', W(0), top + 0.1, Pt.z + 0.05, ew + 0.4, 0.2, 1.7);
+  const ew = 2 * SPIRE_COLS[4][0] * -1 + 1.6; k.box(K('marble'), W(0), Pt.h + Pt.top / 2, Pt.z, ew, Pt.top, 1.5); k.box('gold', W(0), Pt.h + 0.04, Pt.z, ew + 0.04, 0.1, 1.58); k.box('gold', W(0), top + 0.1, Pt.z + 0.05, ew + 0.4, 0.2, 1.7);
   // бронзовые двери с солнцем-фрамугой
   const dw = 2 * (SPIRE_COLS[0][0] * -1) - SPIRE_COLS[0][1] - 0.1;
   for (const s of [-1, 1]) { k.box(K('bronze'), W(s * dw / 4), 2.3, z + 0.06, dw / 2 - 0.05, 4.6, 0.1); k.box(K('glassD'), W(s * dw / 4), 2.6, z + 0.12, dw / 2 - 0.6, 3.2, 0.02); k.box('gold', W(s * 0.12), 2.1, z + 0.14, 0.05, 0.9, 0.05); }
@@ -330,7 +331,7 @@ function makeCafes(k: Kit) {
     k.box('cream', W(sh.x), S.h - 0.05, (zb + FACADE_Z) / 2, iw, 0.1, S.depth);                                            // потолок
     // витрины по бокам от двери, фрамуга, латунный порог
     const half = (sh.w - S.door) / 2;
-    for (const s of [-1, 1]) { const hx = sh.x + s * (S.door / 2 + half / 2); k.box('glass', W(hx), 2.0, FACADE_Z - 0.06, half - 0.2, 3.4, 0.04); k.box('steel', W(sh.x + s * S.door / 2), S.h / 2, FACADE_Z - 0.05, 0.12, S.h, 0.14); k.box('steel', W(hx), 0.15, FACADE_Z - 0.06, half, 0.3, 0.12); }
+    for (const s of [-1, 1]) { const hx = sh.x + s * (S.door / 2 + half / 2); k.box('glass', W(hx), 2.0, FACADE_Z - 0.06, half - 0.2, 3.4, 0.04); k.box('steel', W(sh.x + s * S.door / 2), S.h / 2, FACADE_Z - 0.05, 0.12, S.h, 0.14); k.box('steel', W(hx), 0.15, FACADE_Z - 0.06, half, 0.3, 0.1); }
     k.box('glass', W(sh.x), 3.3, FACADE_Z - 0.06, S.door, 1.6, 0.04); k.box('steel', W(sh.x), 2.42, FACADE_Z - 0.06, S.door, 0.08, 0.12); k.box('gold', W(sh.x), 0.02, FACADE_Z - 0.05, S.door, 0.02, 0.2);
     // прилавок: шпон, латунный кант, сверху стекло витрины; за ним — полки с посудой и машина
     const [cx, cz, cw, cd] = cafeCounter(sh);
@@ -407,8 +408,8 @@ function makeKotlovan(k: Kit) {
   const [cx, cz] = CRANE, y0 = -4.6, top = 26, m = 0.8;
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.box('rust', W(cx + sx * m), (y0 + top) / 2, cz + sz * m, 0.28, top - y0, 0.28);
   for (let y = y0 + 1.2; y < top; y += 2.4) { for (const s of [-1, 1]) { k.box('rust', W(cx), y, cz + s * m, 2 * m, 0.16, 0.16); k.box('rust', W(cx + s * m), y, cz, 0.16, 0.16, 2 * m); }
-    const g = new THREE.BoxGeometry(0.08, Math.hypot(2.4, 2 * m), 0.08); g.rotateZ(Math.atan2(2 * m, 2.4)); k.add('rust', g, W(cx), y + 1.2, cz - m); k.add('rust', g.clone(), W(cx), y + 1.2, cz + m); }
-  k.box('concrete', W(cx), y0 + 0.5, cz, 3.2, 1.0, 3.2);
+    const g = new THREE.BoxGeometry(0.08, Math.hypot(2.4, 2 * m), 0.08); g.rotateZ(Math.atan2(2 * m, 2.4)); k.add('rust', g.clone(), W(cx), y + 1.2, cz - m); k.add('rust', g, W(cx), y + 1.2, cz + m); }
+  k.box('concrete', W(cx), y0 + 0.48, cz, 3.2, 1.0, 3.2);
   k.box('mustard', W(cx + 12), top + 0.6, cz, 28, 1.0, 1.0); k.box('mustard', W(cx - 5), top + 0.6, cz, 10, 1.0, 1.0); k.box('concrete', W(cx - 8.5), top - 0.4, cz, 2.6, 2.0, 1.6);
   k.box('mustard', W(cx + 1.2), top - 1.0, cz + 1.0, 1.6, 1.8, 1.4); k.box('glass', W(cx + 2.02), top - 0.8, cz + 1.0, 0.03, 1.0, 1.2);
   k.cyl('steel', W(cx), top + 3.4, cz, 0.12, 5.6, 0.12, 6); for (const s of [-1, 1]) { const g = new THREE.CylinderGeometry(0.03, 0.03, Math.hypot(s > 0 ? 24 : 8, 5), 4); g.rotateZ(Math.atan2(s > 0 ? 24 : 8, 5) * -s); k.add('dark', g, W(cx + s * (s > 0 ? 12 : 4)), top + 3.6, cz); }
@@ -454,7 +455,7 @@ function makeAurora(k: Kit) {
 function makeArchDress(k: Kit) {
   const z = P.wall.z1;
   for (const s of [-1, 1]) { const x = s * 20;
-    k.box(K('graniteDark'), W(x), 1.2, z, 8.1, 2.4, 8.1); k.box('gold', W(x), 2.44, z, 8.14, 0.08, 8.14);
+    k.box(K('graniteDark'), W(x), 1.2, z, 8.1, 2.4, 8.1); k.box('gold', W(x), 2.43, z, 8.14, 0.08, 8.14);
     for (const y of [4.6, 21.6, 25.1, 28.6]) k.box(K('granite'), W(x), y, z, 8.1, 0.16, 8.1);   // пояса руста — над и под панно
     for (const f of [-1, 1]) for (const e of [-1, 1]) k.box(K('granite'), W(x + e * 3.78), 15.2, z + f * 3.78, 0.5, 25.6, 0.5);   // угловые лопатки
     plaque(k, s < 0 ? 'mosaic0' : 'mosaic1', W(x), 13.2, z + 4.05, 5.4, 12.15, 0, 'bronze');   // панно лицом к площади Сто первого
