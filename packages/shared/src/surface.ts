@@ -94,6 +94,10 @@ function river(): Box[] {
 }
 /** Ворота Ржавого Брода — два автобуса; проход закрыт, пока стража не пустит (флаг gate) */
 export const GATE_BOX: Box = { x: 500, z: -263, w: 12, d: 0.8, h: 3.4, kind: 'bound' };
+/** Открыты ли ворота Брода: стража пустила (флаг gate) и их не закрыли изнутри (gate_shut). Вызывают сервер и клиент (вид и столкновение) */
+export const fordGateOpen = (stage: number, flags: Record<string, unknown>) => stage > 7 && !!flags.gate && !flags.gate_shut;
+/** Ворота открывают клавишей действия: изнутри — всегда (из хаба не запереться), снаружи — когда стража уже пускает */
+export const FORD_GATE_IN: [number, number] = [500, -265.2], FORD_GATE_OUT: [number, number] = [500, -260.4];
 /** Салун «Ржавый Якорь» в северном конце моста */
 export const SALOON = { x0: 493, x1: 507, z0: -346, z1: -330 };
 

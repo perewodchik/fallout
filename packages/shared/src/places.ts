@@ -27,6 +27,7 @@ import { ZAVTRA_INTERACT, ZAVTRA_GATE_BOXES } from './legends/zavtra.ts';
 import { PLATEAU_INTERACT } from './legends/plateau.ts';
 import { HALL_DIALOGS, HALL_DWELLERS, HALL_INTERACT } from './legends/halls.ts';
 import { EXPO_DIALOGS, EXPO_DWELLERS, EXPO_KPP_BOXES } from './legends/expo.ts';
+import { EXPO_ROAD, EXPO_ENTRY_BOXES, EXPO_ENTRY_INTERACT } from './legends/expoEntry.ts';
 import { PROGRESS_DIALOGS, PROGRESS_DWELLERS, PROGRESS_FOLK } from './legends/progress.ts';
 import { SLUM_DIALOGS, SLUM_FOLK } from './legends/slums.ts';
 import { VAULT_BOXES, VAULT_INTERACT } from './vaults/vaultsData.ts';
@@ -78,6 +79,7 @@ export const placeAt = (x: number, z: number) => PLACES.find(p => Math.hypot(x -
 export const PAVED: [number, number][][] = [
   [[508, 40], [560, 41], [640, 43], [730, 46], [800, 48], [900, 46], [1000, 48], [1060, 48], [1130, 52], [1200, 56], [1276, 60]],   // Восточное шоссе: мимо Изделия и заставы Хмыря к Горе Мусора
   [[604, 610], [700, 640], [800, 650], [900, 640], [1000, 626], [1100, 610], [1200, 596], [1260, 580], [1284, 564]],                // Южная дорога: к Хутору Пасечника
+  EXPO_ROAD,                                                                                       // Выставочное шоссе: от Горы Мусора к Арке «Прогресса» (#104)
   ELEVATOR_PATH,                                                                                   // к Посту № 3 «Элеватор» (СЮО)
   [[548, 290], [500, 300], [440, 324], [414, 380], [404, 470], [400, 520], [392, 548]],            // Западная дорога: к Сухому Ключу
 ];
@@ -87,7 +89,7 @@ export const PATHS: [number, number][][] = [
   [[418, 95], [396, 98], [380, 130], [376, 200], [371, 264], [386, 330], [414, 380]],              // старая тропа: Холмы — радиовышка «Волна» — Западная дорога
   [[392, 548], [375, 550], [296, 552]],                                                            // улица Сухого Ключа
   [[385, 115], [372, 60], [368, 10], [360, 0]],                                                    // к Колесу
-  [[1276, 60], [1382, 60], [1412, 110], [1424, 200], [1428, 296], [1428, 356], [1442, 380]],       // улица Горы Мусора и дальше к вратам «Прогресса»
+  [[1276, 60], [1382, 60], [1412, 110]],                                                          // улица Горы Мусора; дальше к вратам «Прогресса» — асфальт EXPO_ROAD
   [[1000, 48], [990, 130], [972, 190], [984, 216], [1001, 234]],                                   // к Тихой Гавани
   [[972, 190], [948, 280], [930, 380], [922, 450], [930, 530], [914, 590], [900, 640]],            // от Гавани мимо «Ока» на Южную дорогу
   [[1284, 564], [1288, 586]],                                                                      // к Хутору
@@ -261,7 +263,7 @@ export const PLACE_BOXES: Box[] = [
   ...SPOT_BOXES,
   ...VOLNA_BOXES, ...TREE_BOXES, ...PROP_BOXES,
   ...TOWN_BOXES,
-  ...ZAVTRA_GATE_BOXES, ...EXPO_KPP_BOXES,
+  ...ZAVTRA_GATE_BOXES, ...EXPO_KPP_BOXES, ...EXPO_ENTRY_BOXES,
 ];
 
 /** Помещения мест (путь ИИ через дверь; open — двор под открытым небом, от бури не спасает) */
@@ -381,6 +383,7 @@ export const PLACE_INTERACT: PlaceUse[] = [
   ...FORT_INTERACT,
   ...VOLNA_INTERACT, ...EFIR_INTERACT, ...TREE_INTERACT,
   ...ZAVTRA_INTERACT,
+  ...EXPO_ENTRY_INTERACT,
   ...PLATEAU_INTERACT,
   ...HALL_INTERACT,
   ...M11_INTERACT,

@@ -1,7 +1,7 @@
 // Глава 2 на сервере: M02 «Первый свет» (дом №17, засада рейдеров) и M04 «Брод по колено» (ворота, расспросы о Вере, услуги).
 // Данные — packages/shared/src/chapter2.ts; документы — docs/missions/m02-first-light.md, m04-rustford.md. Машин нет (M6).
 import { S, ENEMIES, ES, PS, SURF_SPAWN, RAIDER_SPAWNS, GHOUL_DEN, REWARD_M02, REWARD_M04, REWARD_SERVICE, LEAK, DLG_STARTS, KLOD, HILLS,
-  setGateOpen, setRustDoors, RUST_ROOMS, RUST_DOOR, rustDoorAt, type Interactable, VOLNA_TOWER_POS } from '@db/shared';
+  setGateOpen, fordGateOpen, FORD_GATE_IN, setRustDoors, RUST_ROOMS, RUST_DOOR, rustDoorAt, type Interactable, VOLNA_TOWER_POS } from '@db/shared';
 import type { WorldRoom, Player, Enemy } from './WorldRoom.ts';
 import type { Mission } from './Mission.ts';
 import { valueOf } from './Mission.ts';
@@ -27,7 +27,7 @@ export class Chapter2 {
       const k = Math.min(RAIDER_SPAWNS.length, Math.max(3, Math.round(6 * countK)));
       for (const [x, z, id] of RAIDER_SPAWNS.slice(0, k)) { const e = r.spawnAt(ENEMIES[id], x, z); e.tag = 'ambush'; e.state = ES.Chase; e.alert = 30; }
     }
-    if (n >= S.gate) setGateOpen(!!this.m.flags.gate);
+    if (n >= S.gate) setGateOpen(fordGateOpen(n, this.m.flags));
     if (this.m.flags.sheriffJob && !this.m.flags.sheriffDone && n >= S.ask) this.spawnDen();
   }
   spawnDen() {
@@ -55,6 +55,21 @@ export class Chapter2 {
     }
   }
 
+  /** Ворота Брода по клавише действия. Изнутри открываются всегда — из хаба не запереться (баг #102);
+   *  снаружи — только если стража уже пускала, иначе разговор со стражником. Закрыть — если в проёме никого */
+  gate(p: Player, id: string) {
+    const m = this.m, r = this.room, open = fordGateOpen(m.stage, m.flags), inside = id === 'fordgate_in';
+    if (!open) {
+      if (!inside && !m.flags.gate) { m.say('Стражник Брода', 'Ворота не трогать! Сначала поговори со мной.'); return; }
+      if (!m.flags.gate) { m.flags.gate = true; if (m.stage >= S.ford && m.stage < S.ask) m.setStage(S.ask); }
+      m.flags.gate_shut = false;
+    } else {
+      const near = (s: { x: number; z: number }) => Math.abs(s.x - FORD_GATE_IN[0]) < 6.4 && s.z > -264 && s.z < -261.2;
+      if ([...r.players.values()].some(o => near(o.s)) || r.enemies.some(e => near(e))) { r.fx.push({ k: 'deny', id, text: 'Кто-то стоит в воротах' }); return; }
+      m.flags.gate_shut = true;
+    }
+    setGateOpen(fordGateOpen(m.stage, m.flags)); r.fx.push({ k: 'used', id, by: p.id, how: '' }); m.sync();
+  }
   /** Дверь каюты на барже: открыть, а закрыть — если в проёме никого */
   door(p: Player, id: string) {
     const d = RUST_ROOMS.find(o => o.id === id); if (!d) return; const m = this.m, r = this.room, k = `rd_${id}`, [x, z] = rustDoorAt(d), gap = RUST_DOOR.w / 2 + 0.4;

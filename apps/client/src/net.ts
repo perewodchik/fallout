@@ -5,7 +5,7 @@ import { getSlots, putSlots, onSlots, type Slots } from './slots';
 import { setBarrelsDown, DEAD_SUIT_SPEED, type PowerSuit, PORT, ROOM, WEAPON_IDS, INPUT_DT, INTERP_DELAY_MS, INTERP_MAX_MS, SERVER_HZ, DOWNED_SPEED, CARRY_SPEED, PS, RAD_MAX, START_WORLD_TIME, wrapTime, step, spawnState,
   ES, floorAt, CARS, NPCS, carStep, carBlobs, carObstacles, tramObstacles, seatPos, levelAt, type CarState, type CarType, type Blob,
   type FolkMood, type PState, type Input, type MsgHello, type MsgSnap, type MsgPong, type MsgRoster, type MsgClock, type MsgRoutine, type MsgLetters, type MsgCamp, type CampFireSnap, type MsgLegends, type MsgDefuse, type MsgPower, type MsgBlowVote, EMPTY_TAPES, type MsgFx, type Fx, type RosterEntry, type JoinOptions, type Anim,
-  type PlayerState, type EnemyState, type MsgQuest, type MsgDlg, type MsgTalk, type MsgInv, type MsgHack, type MsgPick, type MsgShop, type MsgPanel, MsgLootBox, type Look, type MsgBase, type MsgKlod, type KlodTease, type Piece, type Inv, setBuilt, rideAt, S, CH1_LAST, setDoorOpen, setGateOpen, setRustDoors, setPrologueDoors, type Sit } from '@db/shared';
+  type PlayerState, type EnemyState, type MsgQuest, type MsgDlg, type MsgTalk, type MsgInv, type MsgHack, type MsgPick, type MsgShop, type MsgPanel, MsgLootBox, type Look, type MsgBase, type MsgKlod, type KlodTease, type Piece, type Inv, setBuilt, rideAt, serpDriveTime, type SerpDir, S, CH1_LAST, setDoorOpen, setGateOpen, fordGateOpen, setRustDoors, setPrologueDoors, type Sit } from '@db/shared';
 
 export interface Frame { at: number; x: number; y: number; z: number; yaw: number; anim: Anim; state: number; hp: number; aim: boolean; rv: number; armed?: boolean; weapon?: string; rads?: number; frozen?: boolean; /** вид гостя передачи: 4 — тарелка разбита, 8 — сидит и слушает */ fl?: number; /** доля дела на удержании */ use?: number }
 export interface Remote { id: string; frames: Frame[]; view: Frame }
@@ -47,6 +47,9 @@ export class Net {
   /** Машины; своя (за рулём) — drive: предсказание с поправками, как у пешехода */
   cars = new Map<number, CarView>();
   drive: { id: number; s: CarState; prev: CarState; off: { x: number; y: number; z: number; yaw: number } } | null = null;
+  /** Сцены Серпантина по машинам (сообщение 'serp'): at — когда машина тронется по пути (performance.now). Свою машину в сцене
+   *  не предсказываем — её ведёт сервер, водитель едет как пассажир; шлагбаум и ворота Арки открываются по ним (ExpoEntry.tsx) */
+  serp = new Map<number, { dir: SerpDir; at: number; from?: [number, number] }>();
   alpha = 1;
   /** Где сидит: машина и место; null — пешком */
   seatOf(id: string): [CarView, number] | null { for (const c of this.cars.values()) { const i = (c.frames[c.frames.length - 1] ?? c.view).seats.indexOf(id); if (i >= 0) return [c, i]; } return null; }
@@ -190,12 +193,13 @@ export class Net {
     this.room.onMessage('snap', (m: MsgSnap) => this.onSnap(m));
     this.room.onMessage('fx', (m: MsgFx) => { for (const f of m.fx) if (f.k === 'ride') { const v = f.by === this.id ? this.me : this.remotes.get(f.by)?.view; if (v) this.rides.set(f.by, { id: f.id, at: performance.now(), start: [v.x, v.y, v.z], off: f.o }); }
       for (const f of m.fx) if (f.k === 'warp' && f.id === this.id) this.onFirstSnap({ ...this.me, yaw: f.yaw });
+      for (const f of m.fx) if (f.k === 'serp') this.serp.set(f.car, { dir: f.dir, at: performance.now() + f.lead * 1000, from: f.from });
       for (const f of m.fx) if (f.k === 'dance') { if (f.on) this.dancing.add(f.id); else this.dancing.delete(f.id); }
       for (const f of m.fx) if (f.k === 'folk') this.folk.set(f.id, { mood: f.mood, from: performance.now(), until: performance.now() + f.t * 1000, x: f.x, z: f.z });
       for (const f of m.fx) this.fxListeners.forEach(l => l(f)); });
     this.room.onMessage('klod', (m: MsgKlod | null) => { this.klodState = m; });
     this.room.onMessage('base', (m: MsgBase) => this.onBase(m));
-    this.room.onMessage('quest', (m: MsgQuest) => { this.quest = m; this.questVersion++; setDoorOpen(m.stage >= S.exit); setGateOpen(m.stage > CH1_LAST && !!m.flags.gate); setPrologueDoors(m.flags); setRustDoors(m.flags); });
+    this.room.onMessage('quest', (m: MsgQuest) => { this.quest = m; this.questVersion++; setDoorOpen(m.stage >= S.exit); setGateOpen(fordGateOpen(m.stage, m.flags)); setPrologueDoors(m.flags); setRustDoors(m.flags); });
     this.room.onMessage('clock', (m: MsgClock) => { this.clock = { t: m.t, day: m.day, rate: m.rate, at: performance.now() }; });
     this.room.onMessage('routine', (m: MsgRoutine) => { this.routine = { ...this.routine, [m.kind]: m.active }; this.questVersion++; });
     this.room.onMessage('letters', (m: MsgLetters) => { this.letters = m.ids; this.questVersion++; });
@@ -331,12 +335,13 @@ export class Net {
     if (this.clockOffset === null || Math.abs(lo - this.clockOffset) > 400) { this.clockOffset = lo; this.delay = this.wantDelay; }
     const at = m.t * TICK_MS;
     const seenC = new Set<number>(), myId = this.id;
+    for (const [id, v] of this.serp) if (now > v.at + serpDriveTime(v.dir) * 1000 + 300) this.serp.delete(id);
     for (const [id, type, x, y, z, yaw, vx, vy, vz, steer, nitro, hp, fl, seats] of m.c ?? []) {
       seenC.add(id); const f: CarFrame = { at, x, y, z, yaw, vx, vy, vz, steer, nitro, hp, ground: !!(fl & 1), hand: !!(fl & 2), boost: !!(fl & 4), fire: !!(fl & 8), gas: !!(fl & 16), brake: !!(fl & 32), seats };
       let c = this.cars.get(id); if (!c) { c = { id, type, frames: [], view: { ...f } }; this.cars.set(id, c); }
       const last = c.frames[c.frames.length - 1]; if (last && Math.hypot(last.x - x, last.z - z) > 8) c.frames = [];   // вернули на стоянку — без скольжения через всю карту
       c.frames.push(f); if (c.frames.length > 30) c.frames.shift();
-      if (seats[0] === myId && !f.fire) {
+      if (seats[0] === myId && !f.fire && !this.serp.has(id)) {
         let s: CarState = { x, y, z, yaw, vx, vy, vz, steer, nitro, ground: f.ground }; const ack = m.acks[myId] ?? -1, def = CARS[type], bl = this.blobs(id);
         for (const i of this.pending) if (i.seq > ack) s = carStep(s, i, INPUT_DT, def, bl);
         const d = this.drive; if (d?.id !== id) this.drive = { id, s, prev: s, off: { x: 0, y: 0, z: 0, yaw: 0 } };
