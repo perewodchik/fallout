@@ -157,10 +157,13 @@ export function ballUV(g: THREE.SphereGeometry, r: number, unit: number) {
 export class Build {
   private parts = new Map<Mat, THREE.BufferGeometry[]>();
   private where = new Map<Mat, string[]>();
+  private softs = new Map<Mat, boolean[]>();
   /** top — высота потолка: у пола и под потолком стены темнее (грязь и тень в углах) */
   constructor(private top = 0) {}
   /** Пыль пустоши: краска тусклее и теплее, у земли грязнее */
   dusty = false;
+  /** Мягкое (бельё на верёвке, занавеска, брезентовый полог): тело его раздвигает, столкновения нет — проверка мира не ищет у него коробку */
+  soft = false;
   add(mat: Mat, g: THREE.BufferGeometry, pos: V3, rot: V3 = [0, 0, 0]) {
     // рифлёный лист годится для плоских листов; на трубе, кольце и шаре его рисунок ложится чешуёй и читается как мятый чёрный мешок (кадр стенда 22-44)
     if (mat === 'steel' && g.type !== 'BoxGeometry') mat = 'steelRound';
@@ -176,7 +179,7 @@ export class Build {
     if (this.dusty && !/lamp|cold|amber|grow|glass/.test(mat)) { const v = 0.86 + 0.14 * Math.abs(Math.sin(pos[0] * 12.9 + pos[2] * 78.2 + pos[1] * 3.7)); for (let i = 0; i < p.count; i++) { const g0 = 0.74 + 0.26 * THREE.MathUtils.smoothstep(p.getY(i), 0, 1.1), k = v * g0; c[i * 3] *= 0.74 * k; c[i * 3 + 1] *= 0.62 * k; c[i * 3 + 2] *= 0.5 * k; } }
     g.setAttribute('color', new THREE.BufferAttribute(c, 3)); const ng = g.index ? g.toNonIndexed() : g; ng.deleteAttribute('uv1');
     if (!this.parts.has(mat)) this.parts.set(mat, []); this.parts.get(mat)!.push(ng);
-    if (WC_WHERE()) { if (!this.where.has(mat)) this.where.set(mat, []); this.where.get(mat)!.push(whereOf(new Error().stack)); }
+    if (WC_WHERE()) { if (!this.where.has(mat)) { this.where.set(mat, []); this.softs.set(mat, []); } this.where.get(mat)!.push(whereOf(new Error().stack)); this.softs.get(mat)!.push(this.soft); }
     return this;
   }
   /** Грани уже поставленных коробок: «ось+сторона+координата» → прямоугольники. Две разные краски в одной плоскости мерцают при движении камеры */
@@ -216,7 +219,7 @@ export class Build {
       const w = this.where.get(k); if (w) {   // для проверки мира: рамка и строка каждого куска, как у PlateauKit
         const pieces = new Float32Array(gs.length * 6), starts = new Int32Array(gs.length); let v = 0;
         gs.forEach((g, i) => { g.computeBoundingBox(); const b = g.boundingBox!; pieces.set([b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z], i * 6); starts[i] = v; v += g.attributes.position.count; });
-        Object.assign(m.userData, { pieces, starts, where: w, build: true });
+        Object.assign(m.userData, { pieces, starts, where: w, build: true, soft: Uint8Array.from(this.softs.get(k)!, v => +v) });
       }
       return m; });
   }

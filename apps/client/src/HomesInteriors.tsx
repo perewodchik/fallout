@@ -19,6 +19,7 @@ import {
   buildEvseyMap,
   containerById,
   homeAt,
+  homePosts,
   type CharacterHome,
   type EvseyMapPinView,
   type HomeProp,
@@ -611,21 +612,19 @@ function DynamicRoofs() {
             >
               <boxGeometry args={[b.w + 0.5, 0.12, b.d + 0.5]} />
             </mesh>
-            {h.id === 'home_evsey' && (
+            {h.posts && (
               <>
-                {[-1, 1].flatMap((sx) =>
-                  [-1, 1].map((sz) => (
+                {homePosts(h).map(([x, z]) => (
                     <mesh
-                      key={`${sx}_${sz}`}
-                      position={[b.x + sx * (b.w / 2 - 0.14), (b.h + 0.1) / 2, b.z + sz * (b.d / 2 - 0.14)]}
+                      key={`${x}_${z}`}
+                      position={[x, (b.h + 0.1) / 2, z]}
                       material={roofWood}
                       castShadow
                       receiveShadow
                     >
                       <boxGeometry args={[0.16, b.h + 0.1, 0.16]} />
                     </mesh>
-                  )),
-                )}
+                ))}
                 {[-1, 1].map((sz) => (
                   <mesh key={`bx_${sz}`} position={[b.x, b.h + 0.02, b.z + sz * (b.d / 2 - 0.14)]} material={roofWood} castShadow>
                     <boxGeometry args={[b.w - 0.12, 0.14, 0.14]} />
