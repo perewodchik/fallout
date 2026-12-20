@@ -650,9 +650,7 @@ function Props() {
     if (kind < 2) for (const [ox, ww, , y0] of houseWindows(kind)) for (let j = 0; j < Math.max(1, Math.floor(ww / 1.4)); j++) { const px = W(x + ox - ww / 2 + ww * (j + 0.5) / Math.max(1, Math.floor(ww / 1.4))); planters.push([px, fz + 0.27, 0, 1, y0 - 0.01]); flowers.push([px, fz + 0.27, r() * 6.28, 0.75, y0 + 0.3]); }   // в ящике — герань
   });
   for (const [x, s2] of PROSPECT_BEDS) for (const o of [-0.7, 0.7]) flowers.push([W(x + o), Pr.z + s2 * Pr.beds, r() * 6.28, 1.15, 0.6]);
-  // цветники: каймой по клумбам партеров аллеи и кольцом у карусели (на газоне — живые цветы, а не только картинка)
-  for (const [x0, x1, z0, z1] of PARTERRES) if (z0 > P.prospect.z + P.prospect.w / 2) { const fw = Math.max(2, x1 - x0 - 8), fd = Math.max(1.4, z1 - z0 - 8), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-    for (let t = 0; t < 2 * (fw + fd); t += 2.6) { const u = t % (fw + fd), side = t < fw + fd ? -1 : 1; const [fx, fz] = u < fw ? [cx - fw / 2 + u, cz + side * fd / 2] : [cx + side * fw / 2, cz - fd / 2 + (u - fw)]; flowers.push([W(fx), fz, r() * 6.28, 1.8]); } }
+  // цветники партеров аллеи — овальные клумбы с вазой: PlateauPark.tsx Beds (#136); здесь — кольцо у карусели
   for (let a = 0; a < Math.PI * 2; a += 0.34) flowers.push([W(P.carousel[0] + Math.cos(a) * 8), P.carousel[1] + Math.sin(a) * 8, r() * 6.28, 1.7]);
   return <>
     <Inst name="metal_trash_can" list={cans} /><Inst name="outdoor_table_chair_set_01" list={cafe} />
