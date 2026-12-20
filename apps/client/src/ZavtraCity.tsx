@@ -168,7 +168,12 @@ function makeStation(k: Kit) {
   for (const [a, b] of [[P.x0, S.x0], [S.x0 + 1.7, P.x1]]) { for (let x = a + 0.1; x < b; x += 1.6) k.box('steel', x, P.y + 0.5, P.z1 - 0.05, 0.05, 1.0, 0.05); k.box('steel', (a + b) / 2, P.y + 1.0, P.z1 - 0.05, b - a, 0.05, 0.05); }
   // лестница — марш от земли ступенями 0,3 × 0,18 м (STYLE.md §5), калитка внизу распахнута (ExpoEntry.tsx)
   const n = 48, L = S.x1 - S.x0, sz = (S.z0 + S.z1) / 2;
-  for (let i = 0; i < n; i++) { const top = (i + 1) * P.y / n; k.box('concrete', S.x1 - (i + 0.5) * L / n, top / 2, sz, L / n + 0.01, top, S.z1 - S.z0); }
+  // ступени — плитами на наклонной косоуре, под маршем три опоры: сплошной клин в 8 м читался белой стеной (#108)
+  for (let i = 0; i < n; i++) { const top = (i + 1) * P.y / n; k.box('concrete', S.x1 - (i + 0.5) * L / n, top - 0.09, sz, L / n + 0.01, 0.18, S.z1 - S.z0); }
+  tilt(k, 'concrete', [S.x1, -0.25, sz], [S.x0, P.y - 0.45, sz], S.z1 - S.z0 - 0.1, 0.4);
+  for (const f of [0.3, 0.55, 0.8]) { const x = S.x1 - f * L, top = f * P.y - 0.45; k.box('concrete', x, top / 2, sz, 0.5, top, 0.9); }
+  // под маршем — забитая досками кладовка (под лестницу не пройти, и видно почему)
+  for (let i = 4; i < 24; i++) { const x = S.x1 - (i + 0.5) * L / 24, top = (i + 0.5) * P.y / 24 - 0.6; for (const z of [S.z0 + 0.06, S.z1 - 0.06]) k.box('planks', x, top / 2, z, L / 24 + 0.01, top, 0.04); }
   for (const z of [S.z0 + 0.05, S.z1 - 0.05]) tilt(k, 'steel', [S.x1, 1.0, z], [S.x0, P.y + 1.0, z], 0.05, 0.05);
   for (const z of [S.z0, S.z1]) k.box('dark', S.x1 + 0.1, 0.6, z, 0.12, 1.2, 0.12);
   // балка с опорами вдоль станции до обрыва
