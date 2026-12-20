@@ -2,6 +2,7 @@
 // причёски на общем скелете, анимации из Universal Animation Library. Перенесено из макета mockups/js/character.js.
 import { bodyOf } from '../cull';
 import * as THREE from 'three';
+import { addBlob } from './blob';
 import { CUP, armRig, FOREND } from './arms';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -216,7 +217,7 @@ function makeBodyMaterial(src: THREE.MeshStandardMaterial, o: CharOpts, face: Fa
     sh.vertexShader = 'varying vec3 vBind; varying vec3 vRaw; uniform vec2 uNorm; uniform float uGhoul; uniform float uAndroid;\n' + faceVertex(sh.vertexShader).replace('transformed = faceShape(faceMorph(transformed));', `transformed = faceShape(faceMorph(transformed)); vBind = vRaw = position;${CLOTH_VERTEX}`);
     sh.fragmentShader = HEADER + sh.fragmentShader
       .replace('#include <map_fragment>', '#include <map_fragment>\n' + MASKS + COLOR)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.82 - trim * 0.25, suit); roughnessFactor = mix(roughnessFactor, 0.45, boot + belt * 0.5); roughnessFactor = mix(roughnessFactor, 0.95, uGhoul); roughnessFactor = mix(roughnessFactor, 0.22, (1.0 - suit) * uAndroid);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.82 - trim * 0.25, suit); roughnessFactor = mix(roughnessFactor, max(roughnessFactor, 0.62), (1.0 - suit) * (1.0 - uAndroid)); roughnessFactor = mix(roughnessFactor, 0.6, boot + belt * 0.5); roughnessFactor = mix(roughnessFactor, 0.95, uGhoul); roughnessFactor = mix(roughnessFactor, 0.22, (1.0 - suit) * uAndroid);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = mix(metalnessFactor, 0.92, (1.0 - suit) * (1.0 - glove) * (1.0 - boot) * uAndroid);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n if (uRad > 0.01) { vec3 vDir = normalize(vViewPosition); float rim = pow(1.0 - max(0.0, dot(normalize(normal), vDir)), 2.2); totalEmissiveRadiance += vec3(0.24, 1.0, 0.2) * rim * uRad * 1.5; }')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(mix(normal, nonPerturbedNormal, max(suit * (1.0 - uGhoul), gRag) * 0.82)); { float near = 1.0 - smoothstep(5.0, 11.0, -vViewPosition.z * -1.0); if (near > 0.0) normal = normalize(mix(normal, clothN(-vViewPosition, normal, clothH(P)), max(suit * (1.0 - uGhoul), gRag) * near)); }');
@@ -338,7 +339,7 @@ export async function createCharacter(o: CharOpts) {
   {
     const P = body.geometry.attributes.position, bones = body.skeleton.bones;
     const bi = (n: string) => bones.findIndex(b => b.name === n);
-    const bootMat = new THREE.MeshStandardMaterial({ color: o.ghoul ? '#1c1712' : '#2c1e14', roughness: 0.5, metalness: 0.05 });
+    const bootMat = new THREE.MeshStandardMaterial({ color: o.ghoul ? '#1c1712' : '#2c1e14', roughness: 0.62, metalness: 0.05 });
     for (const side of ['l', 'r']) {
       const sgn = side === 'l' ? 1 : -1, b = new THREE.Box3();
       for (let i = 0; i < P.count; i++) { const y = P.getY(i), x = P.getX(i); if (y < 0.1 && x * sgn > 0) b.expandByPoint(new THREE.Vector3(x, y, P.getZ(i))); }
@@ -394,6 +395,7 @@ export async function createCharacter(o: CharOpts) {
       root.add(mask); head.attach(mask);
     }
   }
+  if (!o.fpOnly) addBlob(root, root.getObjectByName('pelvis') ?? undefined);   // мягкое пятно под ногами (char/blob.ts)
   const handR = root.getObjectByName('hand_r');
   if (o.weapon) { const gun = await attachWeapon(root, o.weapon === true ? 'pistol10' : o.weapon); handR?.add(gun); root.userData.gun = gun; }
   let weaponReq = 0, power: { kind: SuitKind; shell: PowerShell } | null = null;
