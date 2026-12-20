@@ -74,7 +74,7 @@ function makeParkMats() {
     leaf: std({ color: mix(PAL.hedge, PAL.lawn, 0.35), vertexColors: true, map: leafTex(), roughness: 0.92 }),   // цвет вершин — свет и тень кроны и оттенок породы
     bark: std({ map: barkTex(), roughness: 0.97 }),
     stripe: std({ map: stripeTex(), roughness: 0.8, side: THREE.DoubleSide }),
-    enamel: std({ color: pale(PAL.cream, 0.45), roughness: 0.3 }),   // лошадки — лаковая эмаль
+    paint: std({ color: new THREE.Color(1, 1, 1), roughness: 0.32 }),   // эмаль кабин и лошадок: цвет — у каждой копии свой (setColorAt)
     kassa: std({ map: label(['КАССА', `КОЛЕСО ОБОЗРЕНИЯ · ${WHEEL_FARE} ЖЕТОНА`], PAL.cream, PAL.coral), roughness: 0.6 }),
     sandSign: std({ map: label(['ПЕСОК ПРИВОЗНОЙ', 'просеянный · не уносить'], PAL.teal, PAL.cream), roughness: 0.6 }),
     repair: std({ map: label(['НА РЕМОНТЕ'], PAL.mustard, PAL.leafDark, 256, 96), roughness: 0.7 }),
@@ -303,19 +303,33 @@ function makeCabin(k: Kit, paint: MK, broken: boolean) {
   if (broken) k.box(K('repair'), 0, y0 + 0.6, d / 2 + 0.04, 0.8, 0.3, 0.01);
 }
 
+/** Копии одной сборки Kit: по сетке на материал, у каждой — count копий (одна отрисовка на материал, а не на деталь).
+ *  tint — материал, который красится цветом копии (setColorAt) */
+function instanced(k: Kit, count: number, tint?: string) {
+  const keys = [...k.parts.keys()] as string[];
+  return meshesOf(k).map((m, i) => { const im = new THREE.InstancedMesh(m.geometry, m.material, count); im.castShadow = m.castShadow; im.receiveShadow = true; im.frustumCulled = false; im.userData.hangs = true; im.raycast = () => {}; im.userData.tint = keys[i] === tint; return im; });
+}
+const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1), UP = new THREE.Vector3(0, 1, 0);
+const place = (ims: THREE.InstancedMesh[], j: number, x: number, y: number, z: number, yaw = 0) => { M4.compose(V.set(x, y, z), Q.setFromAxisAngle(UP, yaw), ONE); for (const im of ims) { im.setMatrixAt(j, M4); im.instanceMatrix.needsUpdate = true; } };
+const paintOf = (ims: THREE.InstancedMesh[], j: number, c: string) => { for (const im of ims) if (im.userData.tint) { im.setColorAt(j, new THREE.Color(c)); im.instanceColor!.needsUpdate = true; } };
+
 function Wheel() {
-  const rotor = useRef<THREE.Group>(null!), cabs = useRef<(THREE.Group | null)[]>([]);
+  const rotor = useRef<THREE.Group>(null!);
   const base = useMemo(() => { const k = new Kit(); makeWheelBase(k); return meshesOf(k); }, []);
   const rot = useMemo(() => { const k = new Kit(); makeRotor(k); return meshesOf(k); }, []);
-  const paints: MK[] = ['pink', 'sky', 'mustard', 'mint'];
-  const cabins = useMemo(() => Array.from({ length: FERRIS.n }, (_, i) => { const k = new Kit(); makeCabin(k, paints[i % 4], WHEEL_BROKEN.includes(i)); return meshesOf(k); }), []);   // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => { for (const m of [...base, ...rot, ...cabins.flat()]) m.geometry.dispose(); }, [base, rot, cabins]);
+  // кабины — копиями: рабочие и заколоченные; цвет эмали у каждой свой
+  const cabs = useMemo(() => { const ok = Array.from({ length: FERRIS.n }, (_, i) => i).filter(i => !WHEEL_BROKEN.includes(i)), bad = [...WHEEL_BROKEN];
+    const mk = (broken: boolean, n: number) => { const k = new Kit(); makeCabin(k, K('paint'), broken); return instanced(k, n, 'paint'); };
+    const sets = [{ ids: ok, ims: mk(false, ok.length) }, { ids: bad, ims: mk(true, bad.length) }], paints = [PAL.coral, PAL.teal, PAL.mustard, mix(PAL.teal, PAL.cream, 0.5)];
+    for (const st of sets) st.ids.forEach((i, j) => { paintOf(st.ims, j, pale(paints[i % 4], 0.25)); const [x, y, z] = cabinPivot(i, parkTime()); place(st.ims, j, W(x), y, z); });
+    return sets; }, []);
+  useEffect(() => () => { for (const m of [...base, ...rot]) m.geometry.dispose(); for (const st of cabs) for (const im of st.ims) { im.geometry.dispose(); im.dispose(); } }, [base, rot, cabs]);
   useFrame(() => { const t = parkTime(); rotor.current.rotation.z = wheelTurn(t);
-    for (let i = 0; i < FERRIS.n; i++) { const g = cabs.current[i]; if (!g) continue; const [x, y, z] = cabinPivot(i, t); g.position.set(W(x), y, z); } });
+    for (const st of cabs) st.ids.forEach((i, j) => { const [x, y, z] = cabinPivot(i, t); place(st.ims, j, W(x), y, z); }); });
   return <>
     {base.map((m, i) => <primitive key={i} object={m} />)}
     <group ref={rotor} position={[W(FERRIS.x), FERRIS.hub, FERRIS.z]} userData={{ hangs: true }}>{rot.map((m, i) => <primitive key={i} object={m} />)}</group>
-    {cabins.map((ms, i) => <group key={i} ref={g => { cabs.current[i] = g; if (g) { const [x, y, z] = cabinPivot(i, parkTime()); g.position.set(W(x), y, z); } }} userData={{ hangs: true }}>{ms.map((m, j) => <primitive key={j} object={m} />)}</group>)}
+    {cabs.flatMap((st, a) => st.ims.map((m, i) => <primitive key={`${a}-${i}`} object={m} />))}
   </>;
 }
 
@@ -330,7 +344,7 @@ function makeHorse(k: Kit, coat: Key) {
   k.box('red', 0, 0.62, -0.02, 0.36, 0.05, 0.36); k.box('gold', 0, 0.63, -0.02, 0.38, 0.02, 0.08);
 }
 function Carousel() {
-  const C = CAROUSEL, spin = useRef<THREE.Group>(null!), hs = useRef<(THREE.Group | null)[]>([]);
+  const C = CAROUSEL, spin = useRef<THREE.Group>(null!);
   const deck = useMemo(() => { const k = new Kit(), D = C.deck;
     k.cyl('red', 0, D / 2, 0, C.r, D, C.r, 48); k.torus('gold', 0, D, 0, C.r, 0.04); disc(k, 'planks', 0, 0, C.r - 0.05, D + 0.005);
     for (let i = 0; i < 24; i++) { const a = i / 24 * TAU; k.box('gold', Math.cos(a) * (C.r + 0.01), D / 2, Math.sin(a) * (C.r + 0.01), 0.03, D - 0.1, 0.06, -a); }
@@ -345,13 +359,16 @@ function Carousel() {
     k.cyl('gold', 0, C.roofH + 0.4, 0, 0.04, 0.8, 0.08, 8); k.sphere('gold', 0, C.roofH + 0.85, 0, 0.12); k.box('red', 0.25, C.roofH + 0.6, 0, 0.4, 0.25, 0.02);
     k.cyl('cream', 0, 3.55, 0, C.r + 0.2, 0.12, C.r + 0.2, 48);   // потолок под тентом
     return meshesOf(k); }, [C]);
-  const horses = useMemo(() => Array.from({ length: HORSES }, (_, i) => { const k = new Kit(); makeHorse(k, i % 5 === 3 ? 'mustard' : i % 4 === 1 ? 'sky' : 'enamel'); return meshesOf(k); }), []);
-  useEffect(() => () => { for (const m of [...deck, ...horses.flat()]) m.geometry.dispose(); }, [deck, horses]);
+  // лошадки — копиями одной сборки: эмаль у каждой своего цвета (белые, голубые, горчичные)
+  const horses = useMemo(() => { const k = new Kit(); makeHorse(k, 'paint'); const ims = instanced(k, HORSES, 'paint');
+    for (let i = 0; i < HORSES; i++) { paintOf(ims, i, i % 5 === 3 ? pale(PAL.mustard, 0.2) : i % 4 === 1 ? pale(mix(PAL.teal, PAL.navy, 0.3), 0.35) : pale(PAL.cream, 0.5)); const h = horse(i, parkTime()); place(ims, i, W(h.x), C.deck + 0.35 + h.lift, h.z, h.yaw); }
+    return ims; }, [C]);
+  useEffect(() => () => { for (const m of deck) m.geometry.dispose(); for (const im of horses) { im.geometry.dispose(); im.dispose(); } }, [deck, horses]);
   useFrame(() => { const t = parkTime(); spin.current.rotation.y = -carouselTurn(t);
-    for (let i = 0; i < HORSES; i++) { const g = hs.current[i]; if (!g) continue; const h = horse(i, t); g.position.set(W(h.x), C.deck + 0.35 + h.lift, h.z); g.rotation.y = h.yaw; } });
+    for (let i = 0; i < HORSES; i++) { const h = horse(i, t); place(horses, i, W(h.x), C.deck + 0.35 + h.lift, h.z, h.yaw); } });
   return <>
     <group ref={spin} position={[W(C.x), 0, C.z]}>{deck.map((m, i) => <primitive key={i} object={m} />)}</group>
-    {horses.map((ms, i) => <group key={i} ref={g => { hs.current[i] = g; if (g) { const h = horse(i, parkTime()); g.position.set(W(h.x), C.deck + 0.35 + h.lift, h.z); g.rotation.y = h.yaw; } }} userData={{ hangs: true }}>{ms.map((m, j) => <primitive key={j} object={m} />)}</group>)}
+    {horses.map((m, i) => <primitive key={i} object={m} />)}
   </>;
 }
 
