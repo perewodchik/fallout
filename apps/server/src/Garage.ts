@@ -1,6 +1,6 @@
 // Машины на сервере: посадка и места, езда (физика — shared/vehicles.ts), удары, наезды, прочность, пожар и взрыв, ремонт.
 // Водитель предсказывает свою машину сам; остальные видят её по снимкам. См. docs/systems/vehicles.md
-import { garageShut, CARS, CAR_BACK, CAR_ENTER, CAR_FIX, CAR_FUSE, CH1_LAST, ES, IDLE_CAR, INPUT_DT, NPCS, PARKING, PS, SERVER_HZ, WORLD, blastDamage, carBlobs, carLocal, carObstacles, carSpeed, tramObstacles, carState, carStep, crashDamage,
+import { garageShut, CARS, CAR_BACK, CAR_ENTER, CAR_FIX, CAR_FUSE, CH1_LAST, ES, IDLE_CAR, INPUT_DT, NPCS, PARKING, PS, SERVER_HZ, WORLD, blastDamage, carBlobs, carLocal, carObstacles, carSpeed, carState, carStep, crashDamage,
   floorAt, levelAt, terrainAt, pushFromCar, pushOut, ramDamage, seatPos, type Blob, type CarDef, type CarInput, type CarState, type CarType, type SnapCar } from '@db/shared';
 import type { Player, WorldRoom } from './WorldRoom.ts';
 
@@ -9,6 +9,7 @@ export interface Car {
   id: number; type: CarType; def: CarDef; s: CarState; hp: number; seats: string[]   // '' — свободно
   /** горит, секунд до взрыва; взорвана, секунд до новой */ fuse: number; gone: number
   input: CarInput; bump: Map<number, number>; safe: CarState; safeT: number; crashT: number; hornT: number; driver: string; /** ввод Клода за рулём на этот тик */ pilot: CarInput | null
+  /** машину ведёт сцена (Серпантин, legends/Expo.ts): руль и педали не слушаются, выйти и сесть нельзя */ held?: boolean
 }
 
 export class Garage {
@@ -25,9 +26,9 @@ export class Garage {
 
   /** E: сесть в ближайшую (первый — за руль), в машине — выйти */
   toggle(p: Player) {
-    if (this.of(p.id)) { this.leave(p.id); return; }
+    const mine = this.of(p.id); if (mine) { if (mine[0].held) { this.room.fx.push({ k: 'deny', id: p.id, text: 'На ходу не выйти — машина едет по Серпантину' }); return; } this.leave(p.id); return; }
     if (!this.on || p.state !== PS.Ok || p.carrying || p.carriedBy || p.use || p.ride) return;
-    const near = this.cars.filter(c => !c.gone && !c.fuse && this.gap(c, p.s.x, p.s.z) < CAR_ENTER && c.seats.includes('') && !garageShut(c.s, p.s)).sort((a, b) => this.gap(a, p.s.x, p.s.z) - this.gap(b, p.s.x, p.s.z))[0];
+    const near = this.cars.filter(c => !c.gone && !c.fuse && !c.held && this.gap(c, p.s.x, p.s.z) < CAR_ENTER && c.seats.includes('') && !garageShut(c.s, p.s)).sort((a, b) => this.gap(a, p.s.x, p.s.z) - this.gap(b, p.s.x, p.s.z))[0];
     if (!near) return;
     if (this.room.power.of(p.id)) { this.room.fx.push({ k: 'deny', id: p.id, text: 'В силовой броне в машину не влезть. J — выйти из брони' }); return; }
     if (Math.abs(carSpeed(near.s)) > 4) { this.room.fx.push({ k: 'deny', id: p.id, text: 'Сначала пусть остановится' }); return; }
@@ -73,6 +74,7 @@ export class Garage {
   }
   /** Шаг машины от ввода водителя (1/60 с) — вызывает комната, когда разбирает его очередь */
   drive(c: Car, inp: CarInput) {
+    if (c.held) { c.input = IDLE_CAR; return; }
     const hit = { hit: 0, land: 0, blob: 0 }; c.input = inp; c.s = carStep(c.s, c.fuse ? { ...inp, mz: 0, sprint: false } : inp, INPUT_DT, c.def, this.blobs(c), hit);
     const v = Math.max(hit.hit, hit.blob, hit.land * 0.8); if (v < 3 || c.crashT > 0) return; c.crashT = 0.35; const d = crashDamage(v);
     this.hurt(c, d.car); if (v > 5) this.room.fx.push({ k: 'car', id: c.id, by: c.seats[0], what: hit.land * 0.8 >= v ? 'land' : 'crash', v: r3(v) });
@@ -80,7 +82,7 @@ export class Garage {
   }
 
   update() {
-    if (!this.on) { carObstacles.length = 0; carObstacles.push(...tramObstacles(this.room.now())); return; }
+    if (!this.on) { carObstacles.length = 0; return; }
     this.npcs = NPCS.filter(n => levelAt(n.x) === 4 && n.z > -262 && (!n.stages || n.stages.includes(this.room.mission!.stage))).map(n => ({ x: n.x, z: n.z, r: 0.35 }));
     for (const c of this.cars) {
       if (c.gone > 0) { if ((c.gone -= DT) <= 0) { const p = PARKING[c.id - 1]; c.gone = 0; c.s = carState(p.x, p.z, p.yaw); c.safe = c.s; c.hp = c.def.hp; } continue; }
@@ -111,7 +113,6 @@ export class Garage {
     for (const c of this.cars) c.seats.forEach((id, i) => { if (!id) return; const p = this.room.players.get(id); if (p) { if (p.state !== PS.Ok) this.leave(id); else this.seat(p, c, i); } else if (this.room.pals.some(l => l.id === id)) { const l = this.room.pals.find(l => l.id === id)!; this.seat(l, c, i); l.s.yaw = c.s.yaw; } else c.seats[i] = ''; });
     carObstacles.length = 0; for (const c of this.cars) if (!c.gone) carObstacles.push({ id: c.id, x: c.s.x, y: c.s.y, z: c.s.z, yaw: c.s.yaw, def: c.def, v: Math.hypot(c.s.vx, c.s.vz) });
     const jam = this.jam; if (jam) carObstacles.push(jam);
-    carObstacles.push(...tramObstacles(this.room.now()));   // трамваи Проспекта на плато
   }
   /** Высадить всех и вернуть машины на места (чекпоинт, новая игра) */
   reset() { for (const c of this.cars) this.resetOne(c.id); }
@@ -120,7 +121,7 @@ export class Garage {
     const c = this.cars.find(x => x.id === carId); if (!c) return null;
     for (const id of [...c.seats]) if (id) this.leave(id);
     const p = PARKING[c.id - 1];
-    c.s = carState(p.x, p.z, p.yaw); c.safe = c.s; c.hp = c.def.hp; c.fuse = c.gone = 0; c.input = IDLE_CAR;
+    c.s = carState(p.x, p.z, p.yaw); c.safe = c.s; c.hp = c.def.hp; c.fuse = c.gone = 0; c.input = IDLE_CAR; c.held = false;
     return c;
   }
   /** Починить машину и потушить (если горела/взорвана — вернуть в строй на месте) */

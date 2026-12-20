@@ -8,8 +8,9 @@ import type { Ride } from '../rides.ts';
 import type { Chair } from '../chairs.ts';
 import { S } from '../stages.ts';
 import { PLATEAU as P, FUTURE_HOUSES, LIDA_DOOR, pw } from './plateau.ts';
+import { PODKOVA_DOOR } from './slumRooms.ts';
 
-export type HallId = 'cosmos' | 'slots' | 'bar' | 'spire' | 'aurora' | 'sun' | 'orbita' | 'apt58' | 'clinic' | 'tseh' | 'house7' | 'shack';
+export type HallId = 'cosmos' | 'slots' | 'bar' | 'spire' | 'aurora' | 'sun' | 'orbita' | 'apt58' | 'clinic' | 'tseh' | 'house7' | 'shack' | 'podkova';
 export interface Hall { id: HallId; name: string; x0: number; x1: number; z0: number; z1: number; cx: number; h: number }
 const H = (id: HallId, name: string, cx: number, w: number, z0: number, z1: number, h: number): Hall => ({ id, name, x0: cx - w / 2, x1: cx + w / 2, z0, z1, cx, h });
 export const HALLS: Record<HallId, Hall> = {
@@ -27,9 +28,11 @@ export const HALLS: Record<HallId, Hall> = {
   tseh: H('tseh', 'Подземный цех', 3762, 34, -12, 12, 6),
   house7: H('house7', 'Дом № 7, Квартал Будущего', 3800, 24, -9, 9, 3.4),
   shack: H('shack', 'Лачуга Воронец', 3830, 12, -5, 5, 2.6),
+  // казино Сто первого (#128): подвал-лавка без окон, низкий потолок, сырость; вход — дверь в дерматине на улице (slumRooms.ts PODKOVA_DOOR)
+  podkova: H('podkova', 'Казино «Подкова»', 3866, 14, -6, 6, 3.2),
 };
 export const HALL_LIST = Object.values(HALLS);
-export const inHalls = (x: number) => x >= 3190 && x < 3450 || x >= 3640 && x < 3850;
+export const inHalls = (x: number) => x >= 3190 && x < 3450 || x >= 3640 && x < 3880;
 export const hallAt = (x: number) => HALL_LIST.find(h => x > h.x0 - 4 && x < h.x1 + 4);
 export const ceilHall = (x: number) => hallAt(x)?.h ?? 8;
 /** Вечернее представление «Авроры» и часы его начала и конца */
@@ -143,7 +146,15 @@ const shack: HallFurn[] = [
   F('shack', 'bunk', -4.6, -2.4, 2, 3.2, 1.9), F('shack', 'cot', 4.4, -3.8, 2.1, 0.9, 0.5), F('shack', 'stove', 4.6, 2.6, 1, 1, 1.2),
   F('shack', 'doortable', 0, -1.6, 1.8, 0.9, 0.72), F('shack', 'crate', -4.8, 3.6, 1, 1, 0.8), F('shack', 'barrel', 1.6, -4.2, 0.7, 0.7, 0.9),
 ];
-export const HALL_FURN: Record<HallId, HallFurn[]> = { cosmos, slots, bar, spire, aurora, sun, orbita, apt58, clinic, tseh, house7, shack };
+/** «Подкова» (#128): четыре «одноруких бандита» вдоль западной стены (свои барабаны и рычаг, CasinoGames), стол костей с крупье-роботом
+ *  из списанных, ломберный стол для очка на ящиках, касса за решёткой у двери, бочки и ящики. Игры — казино «Автоматика» (жетоны те же) */
+const podkova: HallFurn[] = [
+  ...[-4.2, -2.5, -0.8, 0.9].map(z => F('podkova', 'slot', -6.1, z, 0.9, 1, 2, E)),
+  F('podkova', 'dice', 2.6, -3.6, 3.2, 1.9, 0.95), F('podkova', 'bot', 4.7, -3.6, 0.8, 1.8, 2.1),
+  F('podkova', 'table', 3.0, 2.0, 1.3, 1.3, 0.76), ...[[1.9, 2.0], [4.1, 2.0], [3.0, 0.9]].map(([x, z]) => F('podkova', 'stool', x, z, 0.45, 0.45, 0.75)),
+  F('podkova', 'pkassa', 4.9, 5.3, 2.6, 0.8, 1.1, N), F('podkova', 'barrel', -6.2, 4.9, 0.7, 0.7, 0.9), F('podkova', 'crate', -5.1, 5.1, 1, 1, 0.8), F('podkova', 'crate', -6.1, -5.3, 1.1, 0.9, 1.1),
+];
+export const HALL_FURN: Record<HallId, HallFurn[]> = { cosmos, slots, bar, spire, aurora, sun, orbita, apt58, clinic, tseh, house7, shack, podkova };
 
 const T = 0.5, B = (x: number, z: number, w: number, d: number, h: number, kind: BoxKind = 'wall'): Box => ({ x, z, w, d, h, kind });
 const shell = (h: Hall): Box[] => { const w = h.x1 - h.x0, d = h.z1 - h.z0, cz = (h.z0 + h.z1) / 2; return [B(h.cx, h.z0, w + T, T, h.h), B(h.cx, h.z1, w + T, T, h.h), B(h.x0, cz, T, d, h.h), B(h.x1, cz, T, d, h.h)]; };
@@ -213,17 +224,19 @@ const GATES: [HallId, string, string, [number, number], 1 | -1][] = [
   ['clinic', 'zavtra_p_clinic', 'Клиника «Здоровье»: войти', [P.health.x, P.health.z + P.health.d / 2 + 2.4], -1],
   ['house7', 'zavtra_p_house7', 'Дом № 7: позвонить и войти', [HOUSE7[0] - 3, HOUSE7[1] + P.houses.d / 2 + 2.2], -1],
   ['shack', 'zavtra_p_shack', 'Лачуга Воронец: войти', LIDA_DOOR, 1],
+  ['podkova', 'zavtra_p_podkova', 'Казино «Подкова»: войти', [PODKOVA_DOOR[0], PODKOVA_DOOR[1] + 1.3], -1],
 ];
 /** Столы: подошёл, нажал E — окно сразу на этой игре. Имя точки: zavtra_t_<казино>_<игра>_<номер> */
 export const tableOf = (id: string): { casino: string; game: string } | null => { const m = /^zavtra_t_([a-z]+)_([a-z]+)_\d+$/.exec(id); return m ? { casino: m[1], game: m[2] } : null; };
 const table = (casino: string, game: string, n: number, name: string, at: [number, number], r = 1.6) => I(`zavtra_t_${casino}_${game}_${n}`, name, at, r);
 /** Каждый автомат — свой стол: подошёл к нему, E — плашка ставки, рычаг крутит его барабаны (баг #141). at — где стоит игрок, лицом к автомату */
-export const SLOT_MACHINES = (['cosmos', 'slots'] as const).flatMap(hall => HALL_FURN[hall].filter(f => f.t === 'slot').map((f, k) => ({
-  id: `zavtra_t_${hall === 'cosmos' ? 'cosmos' : 'automatics'}_slots_${k + 1}`, hall, f, at: [f.x + Math.sin(f.yaw) * 0.85, f.z + Math.cos(f.yaw) * 0.85] as [number, number] })));
+// «Подкова» — та же «Автоматика» (жетоны общие), номера её автоматов с 41
+export const SLOT_MACHINES = (['cosmos', 'slots', 'podkova'] as const).flatMap(hall => HALL_FURN[hall].filter(f => f.t === 'slot').map((f, k) => ({
+  id: `zavtra_t_${hall === 'cosmos' ? 'cosmos' : 'automatics'}_slots_${k + 1 + (hall === 'podkova' ? 40 : 0)}`, hall, f, at: [f.x + Math.sin(f.yaw) * 0.85, f.z + Math.cos(f.yaw) * 0.85] as [number, number] })));
 const LC = LIFT_CABS;
 export const HALL_INTERACT: Interactable[] = [
   ...GATES.map(([h, id, name, [x, z], s]) => I(id, name, pw(x, z + s * 0), h === 'bar' ? 2.2 : 2.6, inside(h))),
-  ...GATES.map(([h, , , [x, z], s]) => I(`zh_out_${h}`, h === 'bar' || h === 'shack' ? 'Выйти на улицу Сто первого' : 'Выйти на улицу', leave(h), 1.7, pw(x, z - s * 1.2))),
+  ...GATES.map(([h, , , [x, z], s]) => I(`zh_out_${h}`, h === 'bar' || h === 'shack' || h === 'podkova' ? 'Выйти на улицу Сто первого' : 'Выйти на улицу', leave(h), 1.7, pw(x, z - s * 1.2))),
   // Шпиль наверх: левая кабина — «Орбита» (40-й), лестница из машинного зала — квартира 58 (код на двери)
   I('zh_up_orbita', 'Лифт: 40-й этаж, ресторан «Орбита»', cabAt(LC.spireW, CAB_CALL), 1.5, cabAt(LC.orbita, CAB_OUT)), I('zh_out_orbita', 'Лифт: вниз, в вестибюль', cabAt(LC.orbita, CAB_CALL), 1.5, cabAt(LC.spireW, CAB_OUT)),
   { ...I('zh_up_58', 'Служебная лестница: 58-й этаж', L('sun', 7.6, 9.6), 1.6, L('apt58', 0, 5.2)), needs: 'm11_947' }, I('zh_out_58', 'Лестница: вниз, в машинный зал', L('apt58', 0, 7.2), 1.5, L('sun', 7.6, 8.4)),
@@ -239,6 +252,7 @@ export const HALL_INTERACT: Interactable[] = [
   ...SLOT_MACHINES.map(m => I(m.id, m.hall === 'cosmos' ? 'Автомат «Спутник»: сыграть' : 'Автомат: сыграть', m.at, 0.85)),
   I('zh_drink_cosmos', 'Бар «Невесомость»: коктейль за 5 жетонов', L('cosmos', 14.1, -5.7), 1.8),
   table('automatics', 'race', 1, 'Электроипподром: поставить на рысака', L('slots', 0, -4.5), 2.4), table('automatics', 'dice', 1, 'Кости: бросить', L('slots', 8.8, -6.2), 1.3),
+  table('automatics', 'dice', 2, '«Подкова», кости: бросить', L('podkova', 0.4, -3.6), 1.3),
   I('zh_drink_bar', 'Налить сто грамм за 10 крышек', L('bar', -1.4, -0.4), 1.6),
   { ...I('zh_director', 'Мозаика: поговорить с Директором', L('spire', 0, -9), 2), npc: 'zh_director' },
   table('aurora', 'sekach', 1, 'Стол «Секач»: сыграть', L('aurora', -13, 15)), table('aurora', 'dice', 1, 'Кости «Зарики»: бросить', L('aurora', 13, 14.8)), table('aurora', 'sportloto', 1, '«Спортлото-2077»: купить билет', L('aurora', 0, 10.9)),
@@ -319,6 +333,13 @@ export const HALL_GUESTS: Record<HallId, HallGuest[]> = {
     ...[-8, 0, 8].map((x, i) => G('tseh', x, 3.4, N, 'idle', K(i % 2 ? 'm' : 'f', i, 'Hair_Buzzed', '#4a3a2a', '#4a3d30', '#7a6650', { dirt: 0.9, mood: 'worried', build: 0.3 }))),
   ],
   house7: [G('house7', -4.6, -6.2, E, 'idle', K('f', 0, 'Hair_Long', '#c49a4a', '#b8644e', '#e8dfc8', { mood: 'smile' }))],
+  podkova: [
+    G('podkova', -5.2, -2.5, W, 'idle', K('m', 3, 'Hair_Buzzed', '#3a2a1a', '#4a3d30', '#7a6650', { dirt: 0.7, build: 0.4 })),
+    G('podkova', -5.2, 0.9, W, 'idle', K('f', 1, 'Hair_Long', '#5a3a2a', '#7a3a4a', '#c9b28a', { dirt: 0.5, mood: 'worried' })),
+    G('podkova', 2.0, 2.9, E, 'talk', K('m', 0, 'Hair_SimpleParted', '#2a1a10', '#3e3a30', '#8a7a5a', { dirt: 0.6, beard: true })),
+    G('podkova', 4.1, 2.9, W, 'idle', K('m', 2, 'Hair_Buzzed', '#1a1210', '#5a4a3a', '#a89584', { dirt: 0.8, build: 0.7 })),
+    G('podkova', 1.2, -2.2, N, 'idle', K('f', 4, 'Hair_SimpleParted', '#2a1810', '#5d7a48', '#d8c8a0', { dirt: 0.4 })),
+  ],
   shack: [G('shack', -4.6, -1.6, E, 'sit', K('f', 2, 'Hair_Long', '#2a1810', '#5a4a3a', '#8a7a5a', { dirt: 0.8, height: 0.7 }), { y: 1 }), G('shack', -4.4, -3.4, E, 'sit', K('m', 2, 'Hair_Buzzed', '#2a1810', '#4a3d30', '#8a7a5a', { dirt: 0.9, height: 0.6 }), { y: 0.1 })],
 };
 

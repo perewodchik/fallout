@@ -4,7 +4,7 @@
 // третья клетушка — проём, внутри койка, стол, печка с трубой; остальные двери на висячем замке или подпёрты. Наверх не ходят:
 // верхние этажи — окна, бельё и свет ночью. Координаты здесь — местные (x сектора, z мира); в мир их переводит slums.ts.
 import type { BoxKind } from '../world.ts';
-import { FIRE_BARRELS, SLUM_BARRELS, FIRE_Z } from './plateau.ts';
+import { FIRE_BARRELS, SLUM_BARRELS, FIRE_Z, SLUM_FRONT } from './plateau.ts';
 
 export interface LBox { x: number; z: number; w: number; d: number; h: number; kind: BoxKind; y?: number }
 const hash = (a: number, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -20,15 +20,21 @@ export function houseDoorDx(i: number, w: number, x: number) {
   for (const s of [0, 1.8, -1.8, 3.6, -3.6]) { const dx = Math.max(-lim, Math.min(lim, base + s)); if (!busy(dx)) return dx; }
   return base;
 }
-/** Своё в лавке, что стоит на полу и сталкивается (индекс SLUM_SHOPS, plateau.ts): 5 — «Подкова», «однорукий бандит»; 13 — шиномонтаж, покрышки столбом */
-export const SHOP_EXTRA: Record<number, 'slot' | 'tyres'> = { 5: 'slot', 13: 'tyres' };
+/** Своё в лавке, что стоит на полу и сталкивается (индекс SLUM_SHOPS, plateau.ts): 13 — шиномонтаж, покрышки столбом.
+ *  5 — казино «Подкова» (#128): не лавка с одним «бандитом», а свой зал (halls.ts, podkova): фасад глухой, дверь обита дерматином,
+ *  E у двери — внутрь, к автоматам и костям */
+export const SHOP_EXTRA: Record<number, 'hall' | 'tyres'> = { 5: 'hall', 13: 'tyres' };
+/** В лавку входят ногами (проём с открытой дверью); в лавку-зал — через дверь со сценой */
+export const shopWalk = (shop: number) => shop >= 0 && SHOP_EXTRA[shop] !== 'hall';
+/** Дверь «Подковы» на улицу Сто первого: местные x, z линии фасада */
+export const PODKOVA_DOOR: [number, number] = (() => { const i = SLUM_FRONT.findIndex(h => SHOP_EXTRA[h[5]] === 'hall'), [x, z, w, d] = SLUM_FRONT[i]; return [x + houseDoorDx(i, w, x), z + d / 2]; })();
 /** Лавка изнутри: глубина зала от фасада, толщина стен */
 export const houseRoom = (d: number) => Math.min(d - 1.2, 6.5);
 const WT = 0.3;
 /** Коробки дома [x, z, w, d, этажей, лавка]: жильё — глухой корпус, лавка — стены первого этажа с проёмом, прилавок и полки, сверху этажи */
 export function slumHouseBoxes([x, z, w, d, f, shop]: [number, number, number, number, number, number], i: number): LBox[] {
   const H = 3.8 + (f - 1) * 3.1 + 0.6, front = z + d / 2;
-  if (shop < 0) return [{ x, z, w, d, h: H, kind: 'pavilion' }];
+  if (!shopWalk(shop)) return [{ x, z, w, d, h: H, kind: 'pavilion' }];
   const D = houseRoom(d), zb = front - D, door = x + houseDoorDx(i, w, x), out: LBox[] = [];
   out.push({ x, z, w, d, h: H, kind: 'pavilion', y: SHOP_FLOOR });                                         // этажи над лавкой
   if (zb - (z - d / 2) > 0.05) out.push({ x, z: (z - d / 2 + zb) / 2, w, d: zb - (z - d / 2), h: SHOP_FLOOR, kind: 'pavilion' });   // подсобка за задней стеной
@@ -42,7 +48,6 @@ export function slumHouseBoxes([x, z, w, d, f, shop]: [number, number, number, n
   out.push({ x, z: zb + 0.22, w: w - 2 * WT - 0.2, d: 0.44, h: 2.2, kind: 'locker' });                     // полки у задней стены
   out.push({ x: door - 0.57, z: front - 0.62, w: 0.08, d: 1.1, h: 2.2, kind: 'door' });                    // полотно распахнуто внутрь, к косяку
   const ex = SHOP_EXTRA[shop], sx = door > x ? -1 : 1;
-  if (ex === 'slot') out.push({ x: x + sx * (w / 2 - WT - 0.4), z: front - 1.6, w: 0.6, d: 0.6, h: 1.7, kind: 'console' });
   if (ex === 'tyres') out.push({ x: x + sx * (w / 2 - WT - 0.5), z: front - 1.2, w: 0.75, d: 0.75, h: 0.9, kind: 'prop' });
   return out;
 }

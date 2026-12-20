@@ -189,3 +189,16 @@ test('говорящий ушёл посреди разговора — диал
   a.s = { ...a.s, x: 500, z: -40 }; run(r, 0.1); assert.equal(m.dlg, null, 'ушёл — прерван');
   const b = at(r, 'B', 'gate'); m.startUse(b, 'gate'); assert.equal(m.dlg?.speaker, 'B');
 });
+
+test('ворота Брода: изнутри открываются клавишей всегда, снаружи — только после стражи; закрыть и открыть снова (баг #102/#103)', () => {
+  const { r, join } = room(S.hub); join('A');
+  const m = r.mission; m.flags.gate = false; m.flags.gate_shut = false; run(r, 0.1);
+  const a = at(r, 'A', 'fordgate_out'); m.startUse(a, 'fordgate_out'); run(r, 0.1);
+  assert.ok(!m.flags.gate, 'снаружи без стражи — не открыть');
+  const b = at(r, 'A', 'fordgate_in'); m.startUse(b, 'fordgate_in'); run(r, 0.1);
+  assert.ok(m.flags.gate && WORLD.gateOpen, 'изнутри — открыто: из хаба не запереться');
+  b.s = { ...b.s, z: -267 }; m.startUse(b, 'fordgate_in'); run(r, 0.1);
+  assert.ok(!WORLD.gateOpen, 'закрыли изнутри');
+  const c = at(r, 'A', 'fordgate_out'); m.startUse(c, 'fordgate_out'); run(r, 0.1);
+  assert.ok(WORLD.gateOpen, 'стража уже пускала — снаружи тоже открывается');
+});

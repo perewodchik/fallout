@@ -483,7 +483,7 @@ export function Places() {
     <group name="places">
       <Tyres />
       <Wrecks />
-      {PLACE_BOXES.map((b, i) => inFort(b) || b.kind === 'prop' || builtHut(b) ? null : <PBox key={i} b={b} i={i} />)}
+      {PLACE_BOXES.map((b, i) => inFort(b) || b.kind === 'prop' || b.kind === 'bound' || builtHut(b) ? null : <PBox key={i} b={b} i={i} />)}
       <Arsenal />
       <Spots />
       <TownLife />

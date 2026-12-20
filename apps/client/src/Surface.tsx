@@ -9,7 +9,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { LodInstances, lodChain, toFloat } from './geoDetail';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
-import { inPost, STATION, ROAD_SIGNS, V189, terrainAt, isWildBox, inZone, RAMPS, PARKING, WORLD, SURF, ROAD, HOUSES, HOUSE_HALF, halfX, halfZ, RIVER, DECK, BARGES, SALOON, NPCS, SKIN_TONES, PATHS, PLACES, CH1_LAST, RAD_SPOTS, SIREN_MASTS, MAILBOXES, TRAFFIC_POS, STOPPED_CLOCK_SPOTS, SERVER_HZ, trafficState, levelAt, inPlateau, dwellerPosAt, pathStep, V156, type Box, type Look, type Npc, faceFor, SURFACE_PROPS } from '@db/shared';
+import { inPost, STATION, ROAD_SIGNS, V189, terrainAt, isWildBox, inZone, RAMPS, PARKING, WORLD, SURF, ROAD, HOUSES, HOUSE_HALF, halfX, halfZ, RIVER, DECK, BARGES, SALOON, NPCS, SKIN_TONES, PATHS, PLACES, CH1_LAST, fordGateOpen, RAD_SPOTS, SIREN_MASTS, MAILBOXES, TRAFFIC_POS, STOPPED_CLOCK_SPOTS, SERVER_HZ, trafficState, levelAt, inPlateau, dwellerPosAt, pathStep, V156, type Box, type Look, type Npc, faceFor, SURFACE_PROPS } from '@db/shared';
 import { net, flagOn } from './net';
 import { meterBox, pbr } from './pbr';
 import { BaseView, Station } from './baseView';
@@ -29,6 +29,8 @@ import { Wasteland } from './Wasteland';
 import { Rustford } from './Rustford';
 import { River, isPier } from './River';
 import { VaultGate, isGateRock } from './VaultGate';
+import { Bus, FordGate, makeFordBooth } from './FordGate';
+import { Built } from './PlateauKit';
 
 const ASSETS = `${import.meta.env.BASE_URL}assets/`;
 const texLoader = new THREE.TextureLoader();
@@ -201,19 +203,6 @@ function RockProp({ b }: { b: Box }) {
   return g ? <primitive object={g} /> : null;
 }
 
-function Bus({ b }: { b: Box }) {
-  const paint = useMemo(() => pbr('painted_metal_shutter', 2.5, { proj: true, color: b.x < 500 ? '#d8a83a' : '#5f8f8a' }), [b.x]);
-  return (
-    <group position={[b.x, 0, b.z]}>
-      <mesh position-y={1.75} material={paint} castShadow receiveShadow><boxGeometry args={[b.w, 2.6, b.d]} /></mesh>
-      <mesh position-y={3.1} material={paint} castShadow><boxGeometry args={[b.w - 0.3, 0.2, b.d - 0.2]} /></mesh>
-      {[-1, 1].map(s => <mesh key={s} position={[0, 2.25, s * (b.d / 2 + 0.01)]} rotation-y={s < 0 ? Math.PI : 0} material={dark}><planeGeometry args={[b.w - 1, 0.8]} /></mesh>)}
-      <mesh position-y={0.62} material={M.rust()}><boxGeometry args={[b.w + 0.05, 0.5, b.d + 0.05]} /></mesh>
-      {[-b.w / 2 + 1.6, b.w / 2 - 1.6].flatMap(x => [-1, 1].map(s => <mesh key={`${x}${s}`} position={[x, 0.5, s * b.d / 2]} rotation-x={Math.PI / 2} material={M.rust()}><cylinderGeometry args={[0.5, 0.5, 0.3, 16]} /></mesh>))}
-    </group>
-  );
-}
-
 function Stall({ b }: { b: Box }) {
   const canvas = useMemo(() => new THREE.MeshStandardMaterial({ color: b.z > -285 ? '#a8432e' : '#6d7a3a', roughness: 0.9, side: THREE.DoubleSide }), [b.z]);
   const side = b.x < 500 ? -1 : 1;              // продавец стоит снаружи прилавка (у перил)
@@ -283,7 +272,7 @@ function Bridge() {
       <mesh position={[500, 5.95, -262]} material={M.rust()} castShadow><boxGeometry args={[12.8, 0.28, 0.28]} /></mesh>
       <mesh position={[500, 4.25, -262]} material={M.rust()} castShadow><boxGeometry args={[12.6, 0.18, 0.18]} /></mesh>
       <Sign text="РЖАВЫЙ БРОД" sub="чужакам — оружие в кобуру" pos={[500, 5.1, -261.82]} w={7} />
-      <Gate />
+      <FordGate /><Built make={makeFordBooth} />
       <Sign text="ОРУЖИЕ · ГРИША" pos={[492.6, 3.0, -276]} rot={Math.PI / 2} w={2.6} />
       <Sign text="БАКАЛЕЯ · ТИМОФЕЙ" pos={[492.6, 3.0, -290]} rot={Math.PI / 2} w={2.6} />
       <Sign text="ХИМИЯ · БАБКА ФАЯ" pos={[507.4, 3.0, -280]} rot={-Math.PI / 2} w={2.6} />
@@ -291,16 +280,6 @@ function Bridge() {
     </group>
   );
 }
-function Gate() {
-  const l = useRef<THREE.Group>(null!), r = useRef<THREE.Group>(null!);
-  useFrame((_, dt) => {
-    const open = net.quest.stage > CH1_LAST && !!net.quest.flags.gate ? 1 : 0, k = l.current.userData.k ?? 0, n = k + (open - k) * Math.min(1, dt * 2);
-    l.current.userData.k = n; l.current.rotation.y = n * 1.6; r.current.rotation.y = -n * 1.6;
-  });
-  const leaf = <mesh position={[3, 1.4, 0]} material={M.iron()} castShadow><boxGeometry args={[6, 2.6, 0.12]} /></mesh>;
-  return <><group ref={l} position={[494, 0, -262.6]}>{leaf}</group><group ref={r} position={[506, 0, -262.6]} rotation-y={0}><group position={[-6, 0, 0]}>{leaf}</group></group></>;
-}
-
 /** Выход из пещеры: тёмный проём в скале и табличка над обзорной площадкой */
 function CaveMouth() {
   return (
