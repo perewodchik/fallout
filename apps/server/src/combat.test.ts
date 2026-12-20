@@ -155,7 +155,8 @@ test('передача предметов: рядом — да, далеко и 
   a.s.x = 0; a.s.z = 0; b.s.x = 2; b.s.z = 0;
   r.giveItem('A', 'stim', 'B'); assert.equal(a.inv.stim ?? 0, 0); assert.equal(b.inv.stim, 2);
   r.giveItem('A', 'ammo10', 'B'); assert.equal(b.inv.ammo10, 60);
-  r.giveItem('A', 'tape1', 'B'); assert.equal(b.inv.tape1, 1, 'кассета не передаётся');
+  a.inv.tape1 = 1;   // ключевая вещь: в песочнице нет пролога, а в стартовом наборе кассеты Веры № 1 больше нет (её находят в серверной, M00)
+  r.giveItem('A', 'tape1', 'B'); assert.equal(b.inv.tape1 ?? 0, 0, 'кассета не передаётся'); assert.equal(a.inv.tape1, 1);
   b.s.x = 20; r.giveItem('A', 'ammo10', 'B'); assert.equal(a.inv.ammo10, 36, 'далеко');
 });
 

@@ -12,7 +12,7 @@ import type { WastePlace } from '../places.ts';
 import type { Shop } from '../economy.ts';
 import type { FlagValue, WorldFlags } from './flags.ts';
 import { VOICE_TAPES, tapeDisplayText } from './tapes.ts';
-import { POST, POST_PROPS } from './post3.ts';
+import { POST, POST_PROPS, inPost } from './post3.ts';
 
 const SURF_ST = [S.light, S.raiders, S.ford, S.gate, S.ask, S.hub];
 const B = (x: number, z: number, w: number, d: number, kind: BoxKind, h = 3): Box => ({ x, z, w, d, h, kind });
@@ -377,9 +377,11 @@ export interface UnionDweller {
   pockets?: Record<string, number>; back?: number;
   show?: string;
   gone?: string;
+  /** Чьи: карманы и вещи жителей Поста — кража на глазах объявляет розыск (Towns.witness) */
+  town?: 'elevator';
 }
 
-export const UNION_DWELLERS: UnionDweller[] = [
+const UNION_DWELLERS_RAW: UnionDweller[] = [
   {
     id: 'bravina', name: 'Комиссар Лидия Бравина', title: 'Комиссар Поста «Элеватор» (башня 3)',
     x: 798, z: 330.2, yaw: 0, tower: 3, talk: true,
@@ -461,16 +463,20 @@ export const UNION_DWELLERS: UnionDweller[] = [
   { id: 'u_lekar', name: 'Фельдшер Ася', title: 'Лазарет (башня 5)', x: 786, z: 355.4, yaw: Math.PI, shop: 'union_apothecary', at: [786, 352.9], pockets: { bandage: 1 },
     look: L('f', 0, 'Hair_Long', '#3a2a20', '#e4dec8', '#b8322a', { mood: 'calm', height: 0.98, build: 0.35, dirt: 0.1 }) },
 ];
+/** Все, кто живёт за стеной Поста, — жители поселения: обчистить карман у них на глазах значит попасть в розыск.
+ *  сержант у ворот — тоже. Юрко (у реки) и Гречко (на своём наделе) — сами по себе */
+export const UNION_DWELLERS: UnionDweller[] = UNION_DWELLERS_RAW.map(d => inPost(d.x, d.z, 10) ? { ...d, town: 'elevator' as const } : d);
 
 export const UNION_CONTAINERS: Container[] = [
-  { id: 'u_bravina_safe', name: 'Сейф комиссара Бравиной (башня 3)', x: 802.4, z: 330.3, items: { union_secret_order: 1, union_bond: 500 }, lock: ['Взлом', 70] },
-  { id: 'u_gumenyuk_desk', name: 'Стол капитана Гуменюка (башня 1)', x: 775.8, z: 331.4, items: { union_assault_plan: 1, revolver44: 1, ammo44: 18 }, lock: ['Взлом', 55], key: 'union_pass_officer' },
-  { id: 'u_gumenyuk_chest', name: 'Сундук казармы (башня 1)', x: 770.2, z: 330.2, items: { union_death_notices: 1, stim: 2, ammo308: 20 }, lock: ['Взлом', 40] },
+  { id: 'u_bravina_safe', name: 'Сейф комиссара Бравиной (башня 3)', x: 802.4, z: 330.3, items: { union_secret_order: 1, union_bond: 500 }, lock: ['Взлом', 70], owner: 'elevator' },
+  { id: 'u_gumenyuk_desk', name: 'Стол капитана Гуменюка (башня 1)', x: 775.8, z: 331.4, items: { union_assault_plan: 1, revolver44: 1, ammo44: 18 }, lock: ['Взлом', 55], key: 'union_pass_officer', owner: 'elevator' },
+  { id: 'u_gumenyuk_chest', name: 'Сундук казармы (башня 1)', x: 770.2, z: 330.2, items: { union_death_notices: 1, stim: 2, ammo308: 20 }, lock: ['Взлом', 40], owner: 'elevator' },
   { id: 'u_polyn_stash', name: 'Бочка-тайник Полыни (башня 6)', x: 806.8, z: 354.2, items: { polyn_deserter_list: 1, water: 3, venison: 2 } },
-  { id: 'u_shpak_vault', name: 'Хранилище казначейства (башня 2)', x: 789.6, z: 330.4, items: { union_bond: 5000, union_gold_bar: 3, union_emission_book: 1 }, lock: ['Взлом', 80], key: 'shpak_abacus_code' },
-  { id: 'u_shpak_desk', name: 'Стол казначея Шпака (башня 2)', x: 782.6, z: 332.2, items: { shpak_abacus_code: 1, union_print_plate: 1 }, lock: ['Взлом', 50] },
-  { id: 'u_zinaida_stash', name: 'Мольберт под тряпкой (башня 4)', x: 770.4, z: 354.9, items: { sornyak_posters: 1, glue: 3, cloth: 4 }, lock: ['Взлом', 30] },
-  { id: 'u_archive_vitrine', name: 'Витрина архива Хартии (башня 6)', x: 801, z: 350, items: { anya_diary: 1 }, lock: ['Взлом', 70] },
+  // ящик учёта у хранилища: книга эмиссии и мелочь на сдачу. Золото и пачки — за дверью силоса, их берут ограблением (R02, Union.r02HeistAction)
+  { id: 'u_shpak_vault', name: 'Ящик учёта у хранилища (башня 2)', x: 789.6, z: 330.4, items: { union_bond: 400, union_emission_book: 1 }, lock: ['Взлом', 80], key: 'shpak_abacus_code', owner: 'elevator' },
+  { id: 'u_shpak_desk', name: 'Стол казначея Шпака (башня 2)', x: 782.6, z: 332.2, items: { shpak_abacus_code: 1, union_print_plate: 1 }, lock: ['Взлом', 50], owner: 'elevator' },
+  { id: 'u_zinaida_stash', name: 'Мольберт под тряпкой (башня 4)', x: 770.4, z: 354.9, items: { sornyak_posters: 1, glue: 3, cloth: 4 }, lock: ['Взлом', 30], owner: 'elevator' },
+  { id: 'u_archive_vitrine', name: 'Витрина архива Хартии (башня 6)', x: 801, z: 350, items: { anya_diary: 1 }, lock: ['Взлом', 70], owner: 'elevator' },
   { id: 'u_grechko_chest', name: 'Сундук семьи Гречко (надел № 117)', x: GRECHKO_HOMESTEAD.x + 2.5, z: GRECHKO_HOMESTEAD.z, items: { land_deed_117: 1, union_grain_sack: 1 } },
 ];
 
@@ -1676,8 +1682,11 @@ export const UNION_INTERACT: Interactable[] = [
   { id: 'union_exchange', name: 'Обменник: крышки на облигации и обратно', x: 763.4, z: 331.8, r: 2, hold: 0, stages: SURF_ST, place: true },
   { id: 'union_gora', name: 'Менялы Горы Мусора: крышки на облигации и обратно', x: 1356.5, z: 78.5, r: 2.2, hold: 0, stages: SURF_ST, place: true },
   { id: 'union_elections', name: 'Избирком: выборы коменданта, бидоны с фасолью', x: 800.4, z: 335.6, r: 2.2, hold: 0, stages: SURF_ST, place: true },
-  { id: 'union_vault', name: 'Дверь хранилища казначейства: осмотреть', x: 787.6, z: 330.4, r: 1.6, hold: 0, stages: SURF_ST, place: true },
-  { id: 'union_lift', name: 'Зерновой лифт: отправить мешок наверх (работа за облигации)', x: ELEVATOR.grainLift[0], z: ELEVATOR.grainLift[1] - 1.6, r: 2.0, hold: 2.5, stages: SURF_ST, place: true },
+  // R02, ограбление: каждый шаг — у своего предмета. Шаги открывают флаги легенд r02_heist_* (Union.r02HeistAction); подписи по шагу — MissionHud.interactHidden
+  { id: 'union_vault', name: 'Дверь хранилища казначейства: осмотреть', x: 787.6, z: 330.4, r: 1.6, hold: 0, stages: SURF_ST, place: true, gone: 'r02_heist_ready' },
+  { id: 'union_cashier', name: 'Окошко казначейства: затеять скандал в очереди (Красноречие 35)', x: 785, z: 336.3, r: 1.5, hold: 2, stages: SURF_ST, place: true, needs: 'r02_heist_scouted', gone: 'r02_heist_ready', stand: [785, 336.1], face: [785, 334.8], work: 'hands' },
+  { id: 'union_vault_lock', name: 'Замок хранилища: набрать код со счётов Шпака (или Взлом 80)', x: 788.2, z: 330.1, r: 1.3, hold: 3.5, stages: SURF_ST, place: true, needs: 'r02_heist_ready', gone: 'r02_heist_open', stand: [788.2, 330.05], face: [788.2, 329.3], hand: [788.2, 1.25, 329.45], work: 'safe' },
+  { id: 'union_lift', name: 'Зерновой лифт: отправить мешок наверх (работа за облигации)', x: ELEVATOR.grainLift[0], z: ELEVATOR.grainLift[1] - 1.6, r: 2.0, hold: 2.5, stages: SURF_ST, place: true, stand: [ELEVATOR.grainLift[0], ELEVATOR.grainLift[1] - 1.45], face: [ELEVATOR.grainLift[0], ELEVATOR.grainLift[1]] },
   { id: 'union_water', name: 'Теплица: полить грядки (работа за облигации)', x: 797, z: 320.4, r: 2.2, hold: 3, stages: SURF_ST, place: true },
   { id: 'union_archive', name: 'Архив Хартии: дневник Ани Зотовой', x: 794.8, z: 349, r: 2, hold: 0, stages: SURF_ST, place: true },
   { id: 'union_drezina', name: 'Бронедрезина Союза: осмотреть', x: ELEVATOR.drezina[0], z: ELEVATOR.drezina[1] - 2.2, r: 2.5, hold: 0, stages: SURF_ST, place: true },
