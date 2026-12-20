@@ -23,7 +23,7 @@ export const WEAR_OF: Record<string, WearKind> = {
   rusty_metal_02: 'rust', rusty_corrugated_iron: 'rust', metal_plate: 'rust', galvanized_sheet: 'rust',
   painted_metal_shutter: 'paint', corrugated_painted: 'paint', paint_chipped_metal: 'paint',
   cracked_concrete_wall: 'stone', concrete_panel: 'stone', large_red_bricks: 'stone', silicate_brick: 'stone', plaster_peeling: 'stone',
-  yellow_plaster: 'stone', white_stucco_02: 'stone', slate_corrugated: 'stone', clay_roof_tiles_02: 'stone', roofing_felt: 'stone',
+  yellow_plaster: 'stone', white_stucco_02: 'stone', sandstone_blocks_08: 'stone', slate_corrugated: 'stone', clay_roof_tiles_02: 'stone', roofing_felt: 'stone',
   weathered_planks: 'wood', wood_painted_peeling: 'wood', plywood: 'wood',
   tarp_canvas: 'cloth',
 };
