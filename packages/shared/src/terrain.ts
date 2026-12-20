@@ -221,4 +221,6 @@ export const WILD_BOXES: Box[] = [
 const WILD = new Set<Box>(WILD_BOXES);
 /** Камни, столбы, деревья и мизансцены рисует Wasteland.tsx */
 export const isWildBox = (b: Box) => WILD.has(b);
+/** Коробки, что лежат по рельефу, а не на ровной площадке (разброс долины в salvage.ts): для проверок «построенное стоит на ровном» */
+export const markWildBoxes = (bs: Box[]) => { for (const b of bs) WILD.add(b); };
 addWild(WILD_BOXES);

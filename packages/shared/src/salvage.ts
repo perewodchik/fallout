@@ -6,7 +6,7 @@ import { terrainAt } from './ground.ts';
 import { HOUSES, HOUSE_HALF, ROAD, RIVER, SURF } from './surface.ts';
 import { PATHS, PAVED, PLACES } from './places.ts';
 import { INTERACT, type Interactable } from './mission.ts';
-import { HOLES, ROCKS, TREES, POLES, SCENES, WILD_BOXES, asphaltDist, contentDist, trackDist, wildRng } from './terrain.ts';
+import { HOLES, ROCKS, TREES, POLES, SCENES, WILD_BOXES, asphaltDist, contentDist, trackDist, wildRng, markWildBoxes } from './terrain.ts';
 import { S } from './stages.ts';
 import { CARS, PARKING, RAMPS, type CarType } from './vehicles.ts';
 import { inZone } from './building.ts';
@@ -126,7 +126,7 @@ export const VALLEY_LITTER_BOXES: Box[] = [
   ...VALLEY_LOGS.flatMap(([x, z, r, s, y]) => alongX(x, z, r, -1.92 * s, 2.12 * s, 0.85 * s, y + 0.73 * s, 4)),
   ...VALLEY_TYRES.flatMap(([x, z, r, s, y]) => alongX(x, z, r, -0.3 * s, 0.3 * s, 0.17 * s, y + 0.3 * s, 2)),
 ];
-addWild([...WILD_BOXES, ...DIG_BOXES, ...VALLEY_LITTER_BOXES]);
+addWild([...WILD_BOXES, ...DIG_BOXES, ...VALLEY_LITTER_BOXES]); markWildBoxes(VALLEY_LITTER_BOXES);
 /** Кто живёт в лагерях: группы, как в Fauna.ts; возвращаются вместе с добром */
 export const CAMP_WILD: { id: string; type: string; at: P[]; respawn: number }[] = CAMPS.flatMap(d => d.kind === 'nest'
   ? [{ id: d.id, type: 'ghoul', at: ([[-2, 1], [2.2, 0.4], [0, -3.2], [-3.4, 3], [3.2, 3.2]] as P[]).slice(0, 3 + d.v % 3).map(([a, b]) => digPoint(d, a, b)), respawn: DIGS.nest.back }]
