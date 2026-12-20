@@ -1,12 +1,15 @@
-// Аттракционы Парка Чудес: касса и колесо обозрения, карусель с лошадками, качели. Седок сидит на стуле системы Chairs
+// Аттракционы Парка Чудес: касса и колесо обозрения, карусель с лошадками, качели, машинки электродрома, тир. Седок сидит на стуле системы Chairs
 // (как за пианино), только стул едет: его место в каждый миг — parkSeat(код, время сервера). Клиент считает то же по своему
 // времени (apps/client/src/PlateauPark.tsx), поэтому вдвоём кабины и лошадки совпадают. Данные — packages/shared/src/legends/plateauPark.ts
-import { PS, HORSES, parkDark, parkClock, WHEEL_BROKEN, WHEEL_FARE, cabinAtDeck, nextCabin, horse, CAROUSEL_GATE, type Interactable, type Chair } from '@db/shared';
+import { PS, HORSES, parkDark, parkClock, WHEEL_BROKEN, WHEEL_FARE, cabinAtDeck, nextCabin, horse, CAROUSEL_GATE, ELECTRO, ELECTRO_GATE, electroCar, TIR_SHOTS, TIR_FARE, tirHit, type Interactable, type Chair } from '@db/shared';
 import type { Player, WorldRoom } from './WorldRoom.ts';
 
 const TICKET = 'zavtra_wheel_ticket', CHIP = 'zavtra_chip';
 /** Что говорит кассирша колеса: по кругу */
 const KASSA_LINES = ['Один оборот — вся Выставка как на ладони. Не раскачивать!', 'Кабины четыре и девять не предлагать: на ремонте с открытия.', 'Сверху видно Сто первый? Видно. Не смотрите туда, смотрите на Шпиль.', 'Билет отрывают у двери. Детям до шести — с родителями.'];
+
+/** Что говорит тирщица по числу попаданий (0…5) */
+const TIR_LINES = ['Мимо всех. Мушку не трогайте, она так и стоит.', 'Одна утка. Утка довольна, вы — не очень.', 'Две из пяти. На приз — с пяти.', 'Три из пяти. Неплохо для Выставки: прицелы тут кривые нарочно.', 'Четыре! Почти медведь. Ещё жетон?', 'Пять из пяти! Медведя заслужили — берите, пока не передумала.'];
 
 export class ParkRides {
   private said = 0;
@@ -23,7 +26,7 @@ export class ParkRides {
 
   /** Нажали E у точки парка. true — обработано */
   use(p: Player, it: Interactable): boolean {
-    if ((it.id === 'zp_wheel' || it.id === 'zp_carousel') && this.dark) { this.deny(it.id, 'Аттракцион стоит: тока нет'); return true; }
+    if ((it.id === 'zp_wheel' || it.id === 'zp_carousel' || it.id === 'zp_electro') && this.dark) { this.deny(it.id, 'Аттракцион стоит: тока нет'); return true; }
     if (it.id === 'zp_wheel_kassa') {
       if ((p.inv[TICKET] ?? 0) > 0) { this.deny(it.id, 'Билет уже есть — наверх по лесенке, к двери кабины'); return true; }
       if ((p.inv[CHIP] ?? 0) < WHEEL_FARE) { this.deny(it.id, `Билет — ${WHEEL_FARE} жетона Выставки. Крышки здесь не берут`); return true; }
@@ -45,6 +48,22 @@ export class ParkRides {
       const free = Array.from({ length: HORSES }, (_, i) => i).filter(i => !this.taken(`c:${i}`)).sort((a, b) => { const A = horse(a, t), B = horse(b, t); return Math.hypot(A.x - gx, A.z - gz) - Math.hypot(B.x - gx, B.z - gz); });
       if (!free.length) { this.deny(it.id, 'Все лошадки заняты'); return true; }
       this.seat(p, `c:${free[0]}`); return true;
+    }
+    if (it.id === 'zp_electro') {
+      // ближайшая к калитке свободная машинка; сеанс идёт или стоит — садятся в любую
+      const t = this.t, [gx, gz] = ELECTRO_GATE;
+      const free = Array.from({ length: ELECTRO.n }, (_, i) => i).filter(i => !this.taken(`e:${i}`)).sort((a, b) => { const A = electroCar(a, t), B = electroCar(b, t); return Math.hypot(A.x - gx, A.z - gz) - Math.hypot(B.x - gx, B.z - gz); });
+      if (!free.length) { this.deny(it.id, 'Все машинки заняты — ждите сеанса'); return true; }
+      this.seat(p, `e:${free[0]}`); return true;
+    }
+    if (it.id === 'zp_tir') {
+      if ((p.inv[CHIP] ?? 0) < TIR_FARE) { this.deny(it.id, `Пять пулек — ${TIR_FARE} жетон Выставки. Крышки тирщица не берёт`); return true; }
+      p.inv[CHIP] -= TIR_FARE; if (p.inv[CHIP] <= 0) delete p.inv[CHIP];
+      const hits = Array.from({ length: TIR_SHOTS }, () => Math.random() < tirHit(this.dark) ? 1 : 0).reduce((a: number, b: number) => a + b, 0);
+      if (hits === TIR_SHOTS) p.inv.zavtra_bear = (p.inv.zavtra_bear ?? 0) + 1;
+      this.room.sendInv(p);
+      this.room.fx.push({ k: 'say', who: 'Тирщица', text: (this.dark ? 'Утки без тока стоят — стреляйте по стоячим. ' : '') + TIR_LINES[hits], near: [it.x, it.z, 12] });
+      return true;
     }
     if (it.id === 'zp_swing') {
       const s = [0, 1].find(k => !this.taken(`s:${k}`)); if (s === undefined) { this.deny(it.id, 'Обе качели заняты'); return true; }

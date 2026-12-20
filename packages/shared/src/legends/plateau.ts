@@ -9,7 +9,7 @@ import type { Box, BoxKind } from '../world.ts';
 import type { Interactable } from '../mission.ts';
 import type { Ride } from '../rides.ts';
 import type { ItemDef } from '../items.ts';
-import { FERRIS, CAROUSEL, PARK_ITEMS, WHEEL_KASSA, WHEEL_DECK, WHEEL_DECK_Y, WHEEL_FARE, CAROUSEL_GATE, PLAYGROUND, TREE_TRUNK, DIRECTOR_BENCHES, parkBoxes, treeKind } from './plateauPark.ts';
+import { FERRIS, CAROUSEL, PARK_ITEMS, WHEEL_KASSA, WHEEL_DECK, WHEEL_DECK_Y, WHEEL_FARE, CAROUSEL_GATE, PLAYGROUND, ELECTRO_GATE, TIR_FARE, TREE_TRUNK, DIRECTOR_BENCHES, parkBoxes, treeKind } from './plateauPark.ts';
 
 /** Начало координат сектора: всё ниже — в местных метрах (x — запад→восток, z — север→юг), в мир — плюс X0 */
 export const PLATEAU_X0 = 2400;
@@ -459,6 +459,8 @@ export const PLATEAU_INTERACT: Interactable[] = [
   I('zp_wheel', 'Колесо обозрения: сесть в кабину (по билету)', at(FERRIS.x, WHEEL_DECK.z0 + 1.1), 1.6, 0, undefined, { y: WHEEL_DECK_Y }),
   I('zp_carousel', 'Карусель: сесть на лошадку', at(CAROUSEL_GATE[0], CAROUSEL_GATE[1]), 1.6, 0),
   I('zp_swing', 'Качели: покачаться', at(PLAYGROUND.swing[0], PLAYGROUND.swing[1] + 1.9), 1.5, 0),
+  I('zp_electro', 'Электродром: сесть в машинку', at(ELECTRO_GATE[0], ELECTRO_GATE[1]), 1.6, 0),
+  I('zp_tir', `Тир: пять пулек за ${TIR_FARE} жетон`, at(P.tir[0], P.tir[1] - 2.4), 1.8, 0),
   // окон города больше нет: Сберкасса, экскурсовод и меняла — люди (legends/progress.ts)
 ];
 

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WorldRoom } from './WorldRoom.ts';
 WorldRoom.saveDir = null;
-import { DEFAULT_LOOK, DEFAULT_PROFILE, SERVER_HZ, WORLD, INTERACT, S, PLATEAU, PLATEAU_X0, FERRIS, DRUZHBA, PROSPECT_FOUNTAIN, WHEEL_DECK, WHEEL_DECK_Y, WHEEL_BROKEN, WHEEL_FARE, CAROUSEL, cabinAtDeck, shove, type Box } from '@db/shared';
+import { DEFAULT_LOOK, DEFAULT_PROFILE, SERVER_HZ, WORLD, INTERACT, S, PLATEAU, PLATEAU_X0, FERRIS, DRUZHBA, PROSPECT_FOUNTAIN, WHEEL_DECK, WHEEL_DECK_Y, WHEEL_BROKEN, WHEEL_FARE, CAROUSEL, ELECTRO, electroMoving, cabinAtDeck, shove, type Box } from '@db/shared';
 
 function room() {
   const r = new WorldRoom() as any;
@@ -53,6 +53,29 @@ test('карусель и качели: садятся, едут по кругу
   r.chairs.leave('A'); assert.ok(!r.chairs.of('A')); assert.ok(Math.hypot(a.s.x - PLATEAU_X0 - CAROUSEL.x, a.s.z - CAROUSEL.z) > CAROUSEL.r, 'встал снаружи платформы');
   const s = it('zp_swing'); put(a, s.x, s.z); use(r, a, 'zp_swing'); assert.ok(r.chairs.of('A')?.park?.startsWith('s:'), 'на качелях');
   r.chairs.leave('A'); run(r, 0.5); assert.ok(!r.chairs.of('A'));
+});
+
+test('электродром: садятся в машинку у калитки, вдвоём — в разные, сеанс везёт, между сеансами стоят, встают у калитки', () => {
+  const E = PLATEAU.electrodrome; assert.deepEqual([ELECTRO.x, ELECTRO.z, ELECTRO.w, ELECTRO.d], [E.x, E.z, E.w, E.d], 'электродром — тот же, что в раскладке города');
+  const { r, join } = room(); join('A'); join('B'); const a = r.players.get('A'), b = r.players.get('B');
+  while (!electroMoving(r.tick / SERVER_HZ + 1) || !electroMoving(r.tick / SERVER_HZ + 4)) r.tick++;
+  const g = it('zp_electro'); put(a, g.x, g.z); put(b, g.x + 0.3, g.z); use(r, a, 'zp_electro'); use(r, b, 'zp_electro');
+  const ca = r.chairs.of('A'), cb = r.chairs.of('B'); assert.ok(ca?.park?.startsWith('e:') && cb?.park?.startsWith('e:'), 'оба в машинках'); assert.notEqual(ca.park, cb.park, 'в разных');
+  const x0 = a.s.x, z0 = a.s.z; run(r, 2); assert.ok(Math.hypot(a.s.x - x0, a.s.z - z0) > 1.5, 'машинка едет');
+  const inside = (p: any) => Math.abs(p.s.x - PLATEAU_X0 - E.x) < E.w / 2 - 1 && Math.abs(p.s.z - E.z) < E.d / 2 - 1;
+  assert.ok(inside(a) && inside(b), 'внутри арены');
+  while (electroMoving(r.tick / SERVER_HZ)) r.tick++; run(r, 0.1); const x1 = a.s.x; run(r, 3); assert.ok(Math.abs(a.s.x - x1) < 0.01, 'между сеансами стоят');
+  r.chairs.leave('A'); assert.ok(!r.chairs.of('A')); assert.ok(a.s.z < E.z - E.d / 2, 'встал у калитки, снаружи сетки');
+});
+
+test('тир: пять пулек за жетон, без жетона не стреляют, пять из пяти — медведь', () => {
+  const { r, join, sent } = room(); join('A'); const a = r.players.get('A'), g = it('zp_tir'); put(a, g.x, g.z);
+  use(r, a, 'zp_tir'); assert.ok(denied(sent, /жетон/), 'без жетона не стреляют');
+  a.inv.zavtra_chip = 2; const rand = Math.random;
+  try { Math.random = () => 0.99; use(r, a, 'zp_tir'); assert.equal(a.inv.zavtra_chip, 1); assert.ok(!a.inv.zavtra_bear, 'мимо — без медведя');
+    Math.random = () => 0; use(r, a, 'zp_tir'); assert.ok(!a.inv.zavtra_chip, 'жетоны потрачены'); assert.equal(a.inv.zavtra_bear, 1, 'пять из пяти — медведь'); }
+  finally { Math.random = rand; }
+  assert.ok(fx(sent).some((f: any) => f.k === 'say' && f.who === 'Тирщица'), 'тирщица отвечает');
 });
 
 test('фонтаны: столкновение — круг по чаше; у края нет невидимого угла, в воду не войти', () => {

@@ -81,6 +81,30 @@ export const HORSES = CAROUSEL.nOut + CAROUSEL.nIn;
 /** Вход на карусель — разрыв в кольце скамеек с юга */
 export const CAROUSEL_GATE: [number, number] = [CAROUSEL.x, CAROUSEL.z + CAROUSEL.r + 0.9];
 
+// ——— электродром ———
+/** Электродром Парка Чудес (#166 «поприкольнее»): арена 18 × 13 м под навесом с сеткой токосъёма, вокруг — сетка-рабица до крыши
+ *  (столкновение арены — коробка павильона, теперь видно, обо что упираешься). Сеанс 44 с, потом 16 с машинки стоят.
+ *  Восемь машинок ходят по общей дорожке-эллипсу, виляя и крутясь, — друг в друга не въезжают (расставлены по кругу поровну).
+ *  Центр и размер — те же, что PLATEAU.electrodrome (plateau.ts, проверка в park.test.ts) */
+export const ELECTRO = { x: 56, z: 97, w: 18, d: 13, floor: 0.3, n: 8, a: 6.2, b: 3.9, weave: 0.16, lap: 13, session: 60, run: 44, carL: 1.9, carW: 1.3 };
+/** Вход на электродром — калитка в сетке с севера, к детской площадке */
+export const ELECTRO_GATE: [number, number] = [ELECTRO.x, ELECTRO.z - ELECTRO.d / 2 - 0.9];
+/** Сколько проехала дорожка к моменту t (рад): между сеансами стоит */
+export const electroRun = (t: number) => { const E = ELECTRO, c = Math.floor(t / E.session), w = t - c * E.session; return (c * E.run + Math.min(w, E.run)) / E.lap * TAU; };
+/** Идёт ли сеанс (машинки едут) */
+export const electroMoving = (t: number) => t % ELECTRO.session < ELECTRO.run;
+/** Машинка i: местные x, z и куда смотрит (по ходу, с заносом) */
+export function electroCar(i: number, t: number) {
+  const E = ELECTRO, at = (th: number) => { const k = 1 + E.weave * Math.sin(3 * th + i * 1.3); return [E.x + E.a * k * Math.cos(th), E.z + E.b * k * Math.sin(th)]; };
+  const th = electroRun(t) + i / E.n * TAU, [x, z] = at(th), [x1, z1] = at(th + 0.01);
+  return { x, z, yaw: Math.atan2(x1 - x, z1 - z) + 0.35 * Math.sin(5 * th + i * 2.1) };
+}
+
+// ——— тир ———
+/** Тир: пять пулек за жетон Выставки, по уткам на рейке. Пять из пяти — плюшевый медведь. Без тока утки стоят — попасть легче */
+export const TIR_SHOTS = 5, TIR_FARE = 1;
+export const tirHit = (dark: boolean) => dark ? 0.72 : 0.52;
+
 // ——— детская площадка: песочница с грибком, качели, горка ———
 /** Площадка на газоне Парка между «Кометой» и электродромом (#098): песочница с бортиком, грибок над ней, двое качелей, горка.
  *  Песок привозной и просеянный — за стеной его по колено, а тут за него платят (табличка у бортика) */
@@ -103,7 +127,7 @@ export const KOMETA_BANK: [number, number][] = [[47, 0.36], [48, 0.58], [49, 0.8
 export const KOMETA_CAR: [number, number, number] = [67.6, 84.6, 0.5];
 
 // ——— сиденья аттракционов ———
-/** Код сиденья: «w:кабина:место», «c:лошадка», «s:качели». Сиденье: мировые x, z, y пола под седоком, высота сиденья, куда лицом */
+/** Код сиденья: «w:кабина:место», «c:лошадка», «s:качели», «e:машинка». Сиденье: мировые x, z, y пола под седоком, высота сиденья, куда лицом */
 export interface ParkSeat { x: number; y: number; z: number; h: number; yaw: number }
 export function parkSeat(code: string, t: number): ParkSeat | null {
   const [k, a, b] = code.split(':'), i = Number(a), j = Number(b ?? 0);
@@ -111,13 +135,16 @@ export function parkSeat(code: string, t: number): ParkSeat | null {
   if (k === 'w' && i < FERRIS.n) { const [px, py, pz] = cabinPivot(i, t); return { x: X0 + px + (j ? 0.4 : -0.4), y: py - FERRIS.hang, z: pz - FERRIS.cabD / 2 + 0.36, h: 0.44, yaw: 0 }; }
   if (k === 'c' && i < HORSES) { const h = horse(i, t); return { x: X0 + h.x, y: CAROUSEL.deck + 0.35 + h.lift, z: h.z, h: 0.62, yaw: h.yaw }; }
   if (k === 's' && i < 2) { const s = swingAt(i, t); return { x: X0 + s.x, y: s.y - 0.42, z: s.z, h: 0.42, yaw: 0 }; }
+  if (k === 'e' && i < ELECTRO.n) { const e = electroCar(i, t), c = Math.cos(e.yaw), sn = Math.sin(e.yaw); return { x: X0 + e.x - sn * 0.25, y: ELECTRO.floor + 0.12, z: e.z - c * 0.25, h: 0.38, yaw: e.yaw }; }
   return null;
 }
-/** Где встаёт сошедший: колесо — на площадку перед дверью, карусель — на край платформы снаружи, качели — перед ними */
+/** Где встаёт сошедший: колесо — на площадку перед дверью, карусель — на край платформы снаружи, качели — перед ними,
+ *  электродром — у калитки снаружи сетки */
 export function parkExit(code: string, t: number): [number, number, number] {
   const [k, a] = code.split(':'), i = Number(a);
   if (k === 'w') return [X0 + FERRIS.x + (Number(code.split(':')[2]) ? 0.6 : -0.6), WHEEL_DECK_Y, WHEEL_DECK.z0 + 1.2];
   if (k === 'c') { const h = horse(i, t), r = CAROUSEL.r + 0.55; return [X0 + CAROUSEL.x + Math.cos(h.a) * r, 0, CAROUSEL.z + Math.sin(h.a) * r]; }
+  if (k === 'e') return [X0 + ELECTRO_GATE[0] + (i % 3 - 1) * 0.7, 0, ELECTRO_GATE[1] - 0.6];
   const G = PLAYGROUND; return [X0 + G.swing[0] + (i ? 0.75 : -0.75), 0, G.swing[1] + 2.4];
 }
 /** Колесо: сойти можно только у площадки */
@@ -139,9 +166,10 @@ export const DIRECTOR_BENCHES: [number, number, number][] = [0, 1, 2, 3].map(i =
 /** Ствол дерева — столкновение по ширине ствола, крона над головой */
 export const TREE_TRUNK = { linden: 0.5, poplar: 0.45, ball: 0.36 } as const;
 
-/** Билет на колесо: одна поездка, отрывается у двери кабины */
+/** Билет на колесо: одна поездка, отрывается у двери кабины. Медведь — приз тира за пять из пяти */
 export const PARK_ITEMS: Record<string, ItemDef> = {
   zavtra_wheel_ticket: { id: 'zavtra_wheel_ticket', name: 'Билет на колесо обозрения', cat: 'key', w: 0, price: 0, desc: 'Розовый корешок «Один оборот — вся Выставка». Отрывают у двери кабины.' },
+  zavtra_bear: { id: 'zavtra_bear', name: 'Плюшевый медведь из тира', cat: 'junk', w: 0.3, price: 5, desc: 'Приз тира Парка Чудес за пять из пяти. Набит опилками, один глаз пришит ниткой другого цвета.' },
 };
 
 /** Коробки столкновений Парка (мировые координаты): чаши фонтанов кругом, ноги колеса, площадка на сваях, лестница, касса, карусель кругом */

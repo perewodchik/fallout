@@ -8,12 +8,13 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { PLATEAU, TOPIARY, FERRIS, WHEEL_FENCE, WHEEL_DECK, WHEEL_DECK_Y, WHEEL_STAIRS, WHEEL_KASSA, WHEEL_BROKEN, WHEEL_FARE, CAROUSEL, HORSES, horse, carouselTurn, wheelTurn, cabinPivot,
-  PLAYGROUND, swingAt, DIRECTOR_SQ, KOMETA_PATH, KOMETA_POSTS, KOMETA_CAR, KOMETA_BANK, DRUZHBA, PROSPECT_FOUNTAIN, JETS, treeKind, parkSeat, parkDark, parkClock, canLeave, type Sit, type TreeKind } from '@db/shared';
+  PLAYGROUND, swingAt, DIRECTOR_SQ, KOMETA_PATH, KOMETA_POSTS, KOMETA_CAR, KOMETA_BANK, ELECTRO, electroCar, electroMoving, DRUZHBA, PROSPECT_FOUNTAIN, JETS, treeKind, parkSeat, parkDark, parkClock, canLeave, type Sit, type TreeKind } from '@db/shared';
 import { Kit, W, std, rnd, type MK } from './PlateauKit';
 import { pbr } from './pbr';
 import { PAL } from './style/palette';
 import { net } from './net';
 import { audioGraph } from './sfx';
+import { SKY } from './Sky';
 
 const P = PLATEAU, Pr = P.prospect, TAU = Math.PI * 2;
 const mix = (a: string, b: string, k: number) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString();
@@ -22,7 +23,7 @@ const pale = (c: string, k: number) => '#' + new THREE.Color(c).lerp(new THREE.C
 export const parkTime = () => parkClock(net.viewTime() / 1000, parkDark(k => net.legends.flags[k]));
 
 /** Подсказка «E — …» сидящему: на колесе наверху — что дверь откроют внизу */
-export const seatPrompt = (s: Sit) => !s[6] ? 'встать' : s[6].startsWith('w:') ? (canLeave(s[6], parkTime()) || parkDark(k => net.legends.flags[k]) ? 'выйти из кабины' : 'выйти можно внизу, у площадки') : s[6].startsWith('c:') ? 'слезть с лошадки' : 'слезть с качелей';
+export const seatPrompt = (s: Sit) => !s[6] ? 'встать' : s[6].startsWith('w:') ? (canLeave(s[6], parkTime()) || parkDark(k => net.legends.flags[k]) ? 'выйти из кабины' : 'выйти можно внизу, у площадки') : s[6].startsWith('c:') ? 'слезть с лошадки' : s[6].startsWith('e:') ? 'вылезти из машинки' : 'слезть с качелей';
 
 // ——— фактуры, нарисованные кодом ———
 function canvasTex(px: number, meters: number, draw: (g: CanvasRenderingContext2D, n: number, r: () => number) => void, srgb = true) {
@@ -50,6 +51,14 @@ const barkTex = () => canvasTex(64, 0.8, (g, n, r) => { g.fillStyle = mix(PAL.wo
   for (let k = 0; k < 70; k++) { g.fillStyle = r() < 0.5 ? PAL.woodDark : mix(PAL.wood, PAL.concrete, 0.3); g.globalAlpha = 0.6; g.fillRect(r() * n, r() * n, 1 + r() * 2, 8 + r() * 30); } g.globalAlpha = 1; });
 /** Полосатый тент карусели: коралл и крем клиньями (u — вокруг, 24 полосы) */
 const stripeTex = () => { const t = canvasTex(256, 1, (g, n) => { for (let i = 0; i < 24; i++) { g.fillStyle = i % 2 ? PAL.cream : PAL.coral; g.fillRect(i / 24 * n, 0, n / 24 + 1, n); } }); t.repeat.set(1, 1); return t; };
+/** Сетка-рабица: ромбы проволоки (белое — проволока, для alphaMap) */
+const chainTex = () => canvasTex(64, 0.12, (g, n) => { g.fillStyle = '#000'; g.fillRect(0, 0, n, n); g.strokeStyle = '#fff'; g.lineWidth = 5;
+  g.beginPath(); g.moveTo(0, 0); g.lineTo(n, n); g.moveTo(n, 0); g.lineTo(0, n); g.stroke(); }, false);
+/** Задник тира: тёмно-синяя крашеная фанера, звёзды и месяц — ночь, по которой «летят» утки */
+const tirBackTex = () => { const t = canvasTex(256, 1, (g, n, r) => { g.fillStyle = PAL.navy; g.fillRect(0, 0, n, n);
+  g.fillStyle = PAL.cream; for (let k = 0; k < 40; k++) { const x = r() * n, y = r() * n * 0.55, a = 1 + r() * 2.5; g.globalAlpha = 0.5 + r() * 0.5; g.beginPath(); for (let j = 0; j < 10; j++) { const ang = j / 10 * TAU, rr = j % 2 ? a * 0.45 : a * 1.4; g.lineTo(x + Math.cos(ang) * rr, y + Math.sin(ang) * rr); } g.fill(); }
+  g.globalAlpha = 1; g.fillStyle = PAL.mustard; g.beginPath(); g.arc(n * 0.8, n * 0.16, 16, 0, TAU); g.fill(); g.fillStyle = PAL.navy; g.beginPath(); g.arc(n * 0.8 + 7, n * 0.16 - 4, 14, 0, TAU); g.fill();
+  g.fillStyle = mix(PAL.navy, PAL.leafDark, 0.5); g.fillRect(0, n * 0.82, n, n * 0.18); }); t.repeat.set(1, 1); return t; };   // на плоскости с UV 0…1 — весь задник одной картинкой
 /** Табличка: надпись на эмали (касса колеса, песочница) */
 function label(lines: string[], bg: string, fg: string, w = 512, h = 192) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d')!; g.fillStyle = bg; g.fillRect(0, 0, w, h); g.strokeStyle = fg; g.lineWidth = 8; g.strokeRect(10, 10, w - 20, h - 20);
@@ -80,7 +89,17 @@ function makeParkMats() {
     repair: std({ map: label(['НА РЕМОНТЕ'], PAL.mustard, PAL.leafDark, 256, 96), roughness: 0.7 }),
     bronze: std({ color: PAL.bronze, metalness: 0.75, roughness: 0.42 }),
     iceSign: std({ map: label(['МОРОЖЕНОЕ', 'пломбир · 2 жетона'], PAL.cream, PAL.coral, 512, 96), roughness: 0.6 }),
-    kometaSign: std({ map: label(['«КОМЕТА»', 'закрыто на ремонт с 2071 г.'], PAL.mustard, PAL.rustDark), roughness: 0.7, side: THREE.DoubleSide }),
+    kometaSign: std({ map: label(['«КОМЕТА»', 'закрыто на ремонт с 2071 г.'], PAL.mustard, PAL.rustDark), roughness: 0.7 }),
+    // огни: две гирлянды вперебежку (колесо, тир, электродром) и лампа в кабине — днём стекло, ночью горят; без тока гаснут
+    chaseA: std({ color: pale(PAL.lampBulb, 0.4), emissive: PAL.lampBulb, emissiveIntensity: 0, roughness: 0.2 }),
+    chaseB: std({ color: pale(PAL.lampBulb, 0.4), emissive: PAL.lampWarm, emissiveIntensity: 0, roughness: 0.2 }),
+    cabLamp: std({ color: pale(PAL.lampSoft, 0.3), emissive: PAL.lampSoft, emissiveIntensity: 0, roughness: 0.3 }),
+    spark: std({ color: pale(PAL.lampCold, 0.5), emissive: PAL.lampCold, emissiveIntensity: 0, roughness: 0.2 }),
+    // сетка-рабица электродрома: ромбы проволоки в альфе
+    net: std({ color: PAL.steel, metalness: 0.6, roughness: 0.5, alphaMap: chainTex(), alphaTest: 0.45, side: THREE.DoubleSide }),
+    tirBack: std({ map: tirBackTex(), roughness: 0.75 }),
+    tirSign: std({ map: label(['ТИР', 'пять пулек — один жетон'], PAL.navy, PAL.mustard), roughness: 0.6 }),
+    electroSign: std({ map: label(['ЭЛЕКТРОДРОМ', 'сеанс — минута · вход свободный'], PAL.teal, PAL.cream), roughness: 0.6 }),
   };
 }
 type PM = ReturnType<typeof makeParkMats>; let pm: PM | null = null; const PMT = () => pm ??= makeParkMats();
@@ -94,6 +113,12 @@ function meshesOf(k: Kit) {
 }
 /** Без параметров примитива — чтобы geoDetail не пересобрал искривлённую сетку заново */
 const plain = (g: THREE.BufferGeometry) => new THREE.BufferGeometry().copy(g);
+/** Табличка с надписью: тонкая доска и на её лице — плоскость с картинкой (UV 0…1). У Kit.box UV в метрах мира — надпись на нём
+ *  растягивалась крайним столбцом пикселей и не читалась. ry — куда смотрит лицо (0 — на +z, π — на −z); both — с двух сторон */
+function plaque(k: Kit, m: Key, x: number, y: number, z: number, w: number, h: number, ry = 0, both = false, back: MK = 'dark') {
+  k.box(back, x, y, z, w + 0.04, h + 0.04, 0.02, ry);
+  for (const f of both ? [0, Math.PI] : [0]) { const a = ry + f; k.add(K(m), new THREE.PlaneGeometry(w, h), x + Math.sin(a) * 0.013, y, z + Math.cos(a) * 0.013, [0, a, 0]); }
+}
 /** Тело вращения: профиль [радиус, высота], UV в метрах (по окружности и по профилю) */
 function lathe(k: Kit, m: Key, x: number, z: number, prof: [number, number][], seg = 48, y = 0) {
   const g = new THREE.LatheGeometry(prof.map(([r, h]) => new THREE.Vector2(r, h)), seg), p = g.attributes.position, t = g.attributes.uv;
@@ -225,7 +250,7 @@ function makeKometa(k: Kit) {
   { const [cx, cz, a] = KOMETA_CAR; k.add('red', new THREE.BoxGeometry(1.05, 0.7, 1.9), W(cx), 0.55, cz, [0, a, 1.25]); k.add('mustard', new THREE.BoxGeometry(0.9, 0.5, 0.35), W(cx) + Math.sin(a) * 0.95, 0.5, cz + Math.cos(a) * 0.95, [0, a, 1.25]);
     for (const o of [-0.5, 0.5]) for (const s of [-1, 1]) k.cyl('dark', W(cx) + Math.sin(a) * o - 0.38, 0.35 + s * 0.38, cz + Math.cos(a) * o, 0.14, 0.1, 0.14, 10, [0, a, 0]); }
   // табличка у посадки
-  k.cyl('steel', W(46.2), 0.75, 74.6, 0.035, 1.5, 0.035, 6); k.box(K('kometaSign'), W(46.2), 1.4, 74.62, 1.2, 0.45, 0.02);
+  k.cyl('steel', W(46.2), 0.75, 74.6, 0.035, 1.5, 0.035, 6); plaque(k, 'kometaSign', W(46.2), 1.4, 74.62, 1.2, 0.45, 0, true);
 }
 
 // ——— киоск мороженого ———
@@ -235,9 +260,107 @@ function makeIcecream(k: Kit) {
   k.box('cream', x, 1.5, z, 3.9, 3.0, 3.9); k.box('pink', x, 0.45, z, 4.0, 0.9, 4.0); k.box('white', x, 3.08, z, 4.3, 0.16, 4.3);
   k.box('dark', x, 1.7, z - 1.96, 2.4, 1.1, 0.04); k.box('glass', x, 1.7, z - 1.99, 2.3, 1.0, 0.02); k.box('cream', x, 1.1, z - 2.15, 2.6, 0.08, 0.36);   // окошко и прилавок
   k.add(K('stripe'), new THREE.BoxGeometry(3.2, 0.04, 1.1), x, 2.55, z - 2.45, [0.35, 0, 0]);   // козырёк
-  k.box(K('iceSign'), x, 2.85, z - 1.97, 2.6, 0.4, 0.02);
+  plaque(k, 'iceSign', x, 2.85, z - 1.97, 2.6, 0.4, Math.PI);
   k.add('mustard', plain(new THREE.ConeGeometry(0.55, 1.5, 14).rotateX(Math.PI)), x, 3.16 + 0.75, z);
   k.sphere('pink', x, 4.75, z, 0.55); k.sphere('cream', x + 0.12, 5.25, z, 0.47); k.sphere('mint', x - 0.05, 5.68, z, 0.38); k.sphere('red', x + 0.05, 6.08, z, 0.1);
+}
+
+// ——— тир ———
+/** Тир (был навес на четырёх трубках со стойкой-доской): будка из досок с полосатым подзором и вывеской, задник — ночное небо,
+ *  по нему на рейке едут жестяные утки (Ducks), ниже крутятся две «мельницы» с мишенями, полка с бутылками; на прилавке —
+ *  три воздушки на цепочках и банка пулек, по бокам — полки с призами (плюшевые медведи). Лицом к парку (на −z), к прилавку
+ *  подходят с севера. Столкновение — прежняя коробка ларька 9,6 × 3,2 м (plateau.ts) */
+export const TIR = { x: P.tir[0], z: P.tir[1], w: 9.6, d: 3.2, h: 2.9, duckY: 1.86, mill: [35.4, 40.6], millY: 1.18, ducks: 8, duckV: 0.55 };
+function makeTir(k: Kit) {
+  const T = TIR, x = W(T.x), z0 = T.z - T.d / 2, z1 = T.z + T.d / 2, hw = T.w / 2;
+  k.box('planks', x, 0.08, T.z + 0.1, T.w - 0.2, 0.16, T.d - 0.2);   // пол будки
+  k.add(K('tirBack'), new THREE.PlaneGeometry(T.w - 0.25, T.h - 0.1), x, T.h / 2, z1 - 0.12, [0, Math.PI, 0]); k.box('planks', x, T.h / 2, z1 - 0.05, T.w, T.h, 0.1);
+  for (const s of [-1, 1]) { k.box('planks', x + s * (hw - 0.05), T.h / 2, T.z, 0.1, T.h, T.d); k.cyl('steel', x + s * (hw - 0.06), T.h / 2, z0 + 0.06, 0.06, T.h, 0.06, 8); }
+  k.box('canvasR', x, T.h + 0.05, T.z - 0.2, T.w + 0.4, 0.1, T.d + 0.6);   // крыша-брезент со свесом над прилавком
+  k.add(K('stripe'), new THREE.BoxGeometry(T.w + 0.4, 0.42, 0.03), x, T.h - 0.2, z0 - 0.48);   // полосатый подзор
+  plaque(k, 'tirSign', x, T.h + 0.55, z0 - 0.45, 3.4, 0.85, Math.PI, false, 'planks'); for (const s of [-1, 1]) k.box('steel', x + s * 1.4, T.h + 0.25, z0 - 0.45, 0.06, 0.4, 0.04);
+  for (let i = 0; i < 16; i++) k.sphere(K(i % 2 ? 'chaseA' : 'chaseB'), x - hw + 0.3 + i * (T.w - 0.6) / 15, T.h - 0.45, z0 - 0.5, 0.05);   // лампочки под подзором
+  // прилавок, на нём воздушки на цепочках и банка пулек
+  k.box('planks', x, 0.55, z0 + 0.25, T.w - 0.2, 1.1, 0.5); k.box('cream', x, 1.13, z0 + 0.2, T.w, 0.06, 0.66); k.box('red', x, 0.55, z0 - 0.01, T.w - 0.3, 0.12, 0.02);
+  for (const gx of [-2.6, 0, 2.6]) { const cx = x + gx;
+    k.cyl('dark', cx, 1.21, z0 + 0.3, 0.018, 0.75, 0.018, 8, [Math.PI / 2, 0, 0]); k.box('planks', cx, 1.2, z0 - 0.12, 0.07, 0.09, 0.36); k.box('dark', cx, 1.19, z0 + 0.04, 0.05, 0.06, 0.18);
+    rod(k, 'steel', [cx + 0.03, 1.17, z0 - 0.2], [cx + 0.25, 1.17, z0 + 0.45], 0.008, 4); }
+  k.cyl('gold', x + 1.2, 1.22, z0 + 0.35, 0.07, 0.12, 0.07, 12); k.box('dark', x - 1.2, 1.18, z0 + 0.35, 0.3, 0.04, 0.2);   // банка пулек, коробка мишеней
+  // рейка уток (сами утки едут — Ducks), щит под ней, ниже — две мельницы на осях (крутятся — Ducks), полка бутылок
+  k.box('steel', x, T.duckY - 0.02, z1 - 0.35, T.w - 0.6, 0.04, 0.06); k.box('red', x, T.duckY - 0.12, z1 - 0.3, T.w - 0.5, 0.2, 0.03);
+  for (const mx of T.mill) k.cyl('steel', W(mx), T.millY, z1 - 0.3, 0.05, 0.3, 0.05, 10, [Math.PI / 2, 0, 0]);
+  k.box('planks', x, 0.62, z1 - 0.35, T.w - 0.6, 0.05, 0.32);
+  for (let i = 0; i < 12; i++) { const bx = x - 3.8 + i * 0.69; k.cyl(i % 3 ? 'glass' : 'teal', bx, 0.78, z1 - 0.33, 0.045, 0.26, 0.045, 10); k.cyl(i % 3 ? 'glass' : 'teal', bx, 0.95, z1 - 0.33, 0.018, 0.08, 0.035, 8); }
+  // полки призов по бокам: плюшевые медведи — розовые, горчичные, голубые
+  for (const s of [-1, 1]) for (const [sy, n] of [[1.25, 3], [1.75, 2]] as const) { const sx = x + s * (hw - 0.3); k.box('planks', sx, sy, T.z + 0.3, 0.4, 0.04, 2.2);
+    for (let j = 0; j < n; j++) { const bz = T.z + 0.3 - 0.8 + j * (1.6 / Math.max(1, n - 1)), m: MK = (['pink', 'mustard', 'sky'] as MK[])[(j + (s > 0 ? 1 : 0) + (sy > 1.5 ? 2 : 0)) % 3];
+      k.sphere(m, sx, sy + 0.15, bz, 0.13); k.sphere(m, sx, sy + 0.36, bz, 0.1); for (const e of [-1, 1]) k.sphere(m, sx, sy + 0.45, bz + e * 0.07, 0.035); k.sphere('dark', sx - s * 0.09, sy + 0.36, bz, 0.02); } }
+}
+/** Жестяная утка в профиль, клювом на +x; низ — на рейке. На боку — мишень */
+function makeDuck(k: Kit) {
+  k.add('paintMustard', plain(new THREE.SphereGeometry(0.15, 14, 10).scale(1.45, 0.8, 0.45)), 0, 0.15, 0); k.sphere('paintMustard', 0.17, 0.3, 0, 0.075);
+  k.box('paintCoral', 0.27, 0.29, 0, 0.09, 0.03, 0.04); k.add('paintMustard', plain(new THREE.ConeGeometry(0.07, 0.14, 8).rotateZ(Math.PI / 2 + 0.6)), -0.2, 0.22, 0);
+  k.cyl('white', 0, 0.15, -0.075, 0.065, 0.01, 0.065, 16, [Math.PI / 2, 0, 0]); k.cyl('red', 0, 0.15, -0.081, 0.035, 0.01, 0.035, 14, [Math.PI / 2, 0, 0]);
+  k.sphere('dark', 0.2, 0.32, -0.05, 0.015); k.box('steel', 0, 0.02, 0, 0.03, 0.04, 0.03);
+}
+/** Мельница тира: крестовина с четырьмя круглыми мишенями на концах, крутится вокруг своей оси (на зрителя) */
+function makeMill(k: Kit) {
+  k.box('steel', 0, 0, 0, 0.95, 0.04, 0.03); k.box('steel', 0, 0, 0, 0.04, 0.95, 0.03);
+  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, cx = Math.cos(a) * 0.48, cy = Math.sin(a) * 0.48;
+    k.cyl('white', cx, cy, -0.02, 0.1, 0.012, 0.1, 18, [Math.PI / 2, 0, 0]); k.cyl(i % 2 ? 'red' : 'blue', cx, cy, -0.027, 0.06, 0.01, 0.06, 16, [Math.PI / 2, 0, 0]); k.cyl('white', cx, cy, -0.033, 0.025, 0.01, 0.025, 12, [Math.PI / 2, 0, 0]); }
+  k.cyl('gold', 0, 0, -0.03, 0.06, 0.06, 0.06, 12, [Math.PI / 2, 0, 0]);
+}
+const QZ = new THREE.Quaternion(), ZAX = new THREE.Vector3(0, 0, 1);
+function Ducks() {
+  const T = TIR, span = T.w - 1.2, z = T.z + T.d / 2 - 0.35;
+  const ducks = useMemo(() => { const k = new Kit(); makeDuck(k); return instanced(k, T.ducks); }, [T.ducks]);
+  const mills = useMemo(() => { const k = new Kit(); makeMill(k); return instanced(k, T.mill.length); }, [T.mill.length]);
+  useEffect(() => () => { for (const im of [...ducks, ...mills]) { im.geometry.dispose(); im.dispose(); } }, [ducks, mills]);
+  const step = () => { const t = parkTime();
+    for (let i = 0; i < T.ducks; i++) { const u = ((t * T.duckV + i * span / T.ducks) % span + span) % span; place(ducks, i, W(T.x) - span / 2 + u, T.duckY, z); }
+    T.mill.forEach((mx, j) => { M4.compose(V.set(W(mx), T.millY, z + 0.15), QZ.setFromAxisAngle(ZAX, (j ? -1 : 1) * t * 0.9), ONE); for (const im of mills) { im.setMatrixAt(j, M4); im.instanceMatrix.needsUpdate = true; } }); };
+  useMemo(step, [ducks, mills]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useFrame(step);
+  return <>{[...ducks, ...mills].map((m, i) => <primitive key={i} object={m} />)}</>;
+}
+
+// ——— электродром ———
+/** Сетка-рабица до крыши по краю арены (столкновение арены — коробка павильона, теперь видно, во что упираешься), стойки,
+ *  калитка с вывеской с севера; огни по краю крыши. Машинки — Electro */
+function makeElectro(k: Kit) {
+  const E = ELECTRO, x0 = E.x - E.w / 2 - 0.1, x1 = E.x + E.w / 2 + 0.1, z0 = E.z - E.d / 2 - 0.1, z1 = E.z + E.d / 2 + 0.1, H = 2.95, g = 0.8;
+  const net = (ax: number, az: number, bx: number, bz: number) => { const L = Math.hypot(bx - ax, bz - az); k.box(K('net'), W((ax + bx) / 2), H / 2, (az + bz) / 2, ax === bx ? 0.01 : L, H, ax === bx ? L : 0.01); };
+  net(x0, z1, x1, z1); net(x0, z0, x0, z1); net(x1, z0, x1, z1); net(x0, z0, E.x - g, z0); net(E.x + g, z0, x1, z0);
+  for (let x = x0; x <= x1 + 0.01; x += (x1 - x0) / 6) for (const zz of [z0, z1]) k.cyl('steel', W(x), H / 2, zz, 0.04, H, 0.04, 8);
+  for (let z = z0; z <= z1 + 0.01; z += (z1 - z0) / 4) for (const xx of [x0, x1]) k.cyl('steel', W(xx), H / 2, z, 0.04, H, 0.04, 8);
+  for (const zz of [z0, z1]) k.box('steel', W(E.x), H, zz, x1 - x0, 0.05, 0.05); for (const xx of [x0, x1]) k.box('steel', W(xx), H, E.z, 0.05, 0.05, z1 - z0);
+  // калитка: рама и закрытая створка (внутрь пускают по одному — E), вывеска над ней
+  for (const s of [-1, 1]) k.cyl('steel', W(E.x + s * g), 1.25, z0, 0.05, 2.5, 0.05, 8); k.box('steel', W(E.x), 2.5, z0, 2 * g + 0.1, 0.06, 0.06);
+  k.box('steel', W(E.x), 1.05, z0, 2 * g - 0.1, 1.7, 0.03); k.box(K('net'), W(E.x), 1.05, z0 - 0.02, 2 * g - 0.2, 1.6, 0.01);
+  plaque(k, 'electroSign', W(E.x), 3.45, z0 - 0.05, 3.6, 0.9, Math.PI, false, 'steel'); for (const s of [-1, 1]) k.box('steel', W(E.x + s * 1.5), 3.05, z0 - 0.05, 0.05, 0.25, 0.04);
+  for (let i = 0; i <= 30; i++) { const x = x0 + i * (x1 - x0) / 30; for (const zz of [z0 - 0.08, z1 + 0.08]) k.sphere(K(i % 2 ? 'chaseA' : 'chaseB'), W(x), H + 0.08, zz, 0.05); }
+}
+/** Машинка: резиновый бампер, кузов эмалью, капот, сиденье со спинкой, руль, штанга к сетке под крышей с токосъёмником.
+ *  Лицом к +z, начало — пол арены; седок — на 0,25 м позади середины (parkSeat 'e:') */
+function makeCar(k: Kit) {
+  const E = ELECTRO, L = E.carL, Wd = E.carW;
+  k.add('dark', plain(new RoundedBoxGeometry(Wd, 0.26, L, 3, 0.12)), 0, 0.17, 0);
+  k.add(K('paint'), plain(new RoundedBoxGeometry(Wd - 0.16, 0.34, L - 0.2, 3, 0.1)), 0, 0.42, 0); k.add(K('paint'), plain(new RoundedBoxGeometry(Wd - 0.2, 0.26, 0.55, 3, 0.1)), 0, 0.68, 0.55);
+  k.box('dark', 0, 0.6, -0.28, Wd - 0.34, 0.06, 0.62); k.box('cream', 0, 0.45 + 0.04, -0.3, 0.9, 0.08, 0.5); k.box('cream', 0, 0.78, -0.58, 0.9, 0.5, 0.1);   // ниша, подушка, спинка
+  k.cyl('steel', 0, 0.82, 0.2, 0.025, 0.4, 0.025, 6, [0.5, 0, 0]); k.torus('dark', 0, 0.98, 0.27, 0.14, 0.02, [Math.PI / 2 - 0.5, 0, 0]);   // руль
+  for (const s of [-1, 1]) k.sphere('lampN', s * 0.38, 0.62, L / 2 - 0.08, 0.05);
+  const top = 2.9 - E.floor - 0.05; k.cyl('steel', 0, (0.6 + top) / 2, -L / 2 + 0.12, 0.025, top - 0.6, 0.025, 6); k.box('dark', 0, top - 0.04, -L / 2 + 0.12, 0.16, 0.04, 0.05); k.sphere(K('spark'), 0, top, -L / 2 + 0.12, 0.04);
+}
+function Electro() {
+  const E = ELECTRO;
+  const cars = useMemo(() => { const k = new Kit(); makeCar(k); const ims = instanced(k, E.n, 'paint'); const c = [PAL.coral, PAL.teal, PAL.mustard, mix(PAL.teal, PAL.navy, 0.4), mix(PAL.coral, PAL.cream, 0.45)];
+    for (let i = 0; i < E.n; i++) paintOf(ims, i, pale(c[i % c.length], 0.15)); return ims; }, [E.n]);
+  useEffect(() => () => { for (const im of cars) { im.geometry.dispose(); im.dispose(); } }, [cars]);
+  const step = () => { const t = parkTime(), go = electroMoving(t) && t > 0;
+    for (let i = 0; i < E.n; i++) { const c = electroCar(i, t); place(cars, i, W(c.x), E.floor + (go ? Math.abs(Math.sin(t * 9 + i)) * 0.015 : 0), c.z, c.yaw); } };
+  useMemo(step, [cars]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useFrame(step);
+  return <>{cars.map((m, i) => <primitive key={i} object={m} />)}</>;
 }
 
 // ——— колесо обозрения ———
@@ -276,7 +399,7 @@ function makeWheelBase(k: Kit) {
   // будка кассы: крашеная фанера, окошко на юг, козырёк, табличка с ценой
   { const [kx, kz] = WHEEL_KASSA; k.box('paintCoral', W(kx), 1.35, kz, 2.4, 2.7, 2); k.box('cream', W(kx), 2.78, kz + 0.1, 2.7, 0.16, 2.4);
     k.box('dark', W(kx), 1.45, kz + 1.01, 1.1, 0.75, 0.04); k.box('glass', W(kx), 1.45, kz + 1.04, 1.0, 0.68, 0.02); k.box('cream', W(kx), 1.02, kz + 1.12, 1.3, 0.06, 0.28);
-    k.box(K('kassa'), W(kx), 2.3, kz + 1.03, 1.9, 0.6, 0.03); }
+    plaque(k, 'kassa', W(kx), 2.3, kz + 1.03, 1.9, 0.6); }
 }
 /** Обод с ступицей и спицами: крутится вокруг оси (z); в чертеже кабина i на угле i/n·2π */
 function makeRotor(k: Kit) {
@@ -285,6 +408,9 @@ function makeRotor(k: Kit) {
     for (let i = 0; i < 24; i++) { const a = i / 24 * TAU; rod(k, 'steel', [Math.cos(a) * 0.5, Math.sin(a) * 0.5, f * (Fz - 0.2)], [Math.cos(a) * R, Math.sin(a) * R, f * Fz], 0.035, 6); } }
   for (let i = 0; i < F.n; i++) { const a = i / F.n * TAU, cx = Math.cos(a) * R, cy = Math.sin(a) * R; rod(k, 'steel', [cx, cy, -Fz], [cx, cy, Fz], 0.06); k.sphere('lampN', Math.cos(a + 0.26) * (R + 0.05), Math.sin(a + 0.26) * (R + 0.05), Fz + 0.2, 0.09); }
   k.cyl('gold', 0, 0, 0, 0.65, 2 * Fz - 0.3, 0.65, 18, [Math.PI / 2, 0, 0]);
+  // гирлянды: по ободу снаружи и по каждой второй спице — ночью бегут огни (chaseA/chaseB вперебежку)
+  for (const f of [-1, 1]) { for (let i = 0; i < 60; i++) { const a = i / 60 * TAU; k.sphere(K(i % 2 ? 'chaseA' : 'chaseB'), Math.cos(a) * (R + 0.16), Math.sin(a) * (R + 0.16), f * (Fz + 0.02), 0.06); }
+    for (let j = 0; j < 12; j++) { const a = j / 12 * TAU; for (let q = 1; q <= 4; q++) { const rr = 0.5 + q * (R - 0.9) / 4; k.sphere(K((q + j) % 2 ? 'chaseA' : 'chaseB'), Math.cos(a) * rr, Math.sin(a) * rr, f * (Fz - 0.2 + 0.2 * (rr - 0.5) / (R - 0.5) + 0.04), 0.045); } } }
 }
 /** Кабина в местных координатах подвеса (ось — 0, пол — −hang): пол, глухой низ эмалью, остеклённый верх, купол-крыша,
  *  скамья у северной стенки (лицом к Проспекту), дверь на юг к площадке. Две кабины — на ремонте: заколочены */
@@ -296,11 +422,12 @@ function makeCabin(k: Kit, paint: MK, broken: boolean) {
   if (broken) for (const s of [-1, 1]) { k.box('planks', s * (w / 2 - 0.02), y0 + 1.45, 0, 0.04, 0.9, d - 0.1); k.box('planks', 0, y0 + 1.45, s * (d / 2 - 0.02), w - 0.1, 0.9, 0.04); }
   else for (const s of [-1, 1]) { k.box('glass', s * (w / 2 - 0.02), y0 + 1.45, 0, 0.02, 0.9, d - 0.1); k.box('glass', 0, y0 + 1.45, s * (d / 2 - 0.02), w - 0.1, 0.9, 0.02); }
   k.box('cream', 0, top - 0.14, 0, w + 0.1, 0.1, d + 0.1); k.sphere(paint, 0, top - 0.1, 0, 0.62, true);
+  if (!broken) k.sphere(K('cabLamp'), 0, top - 0.25, 0, 0.08);   // плафон под куполом: ночью кабины светятся
   k.box('cream', 0, y0 + 0.44, -d / 2 + 0.22, w - 0.2, 0.06, 0.34); k.box('cream', 0, y0 + 0.7, -d / 2 + 0.08, w - 0.2, 0.5, 0.05); k.box('dark', 0, y0 + 0.22, -d / 2 + 0.22, w - 0.3, 0.38, 0.3);   // скамья со спинкой
   k.box('gold', 0, y0 + 0.97, d / 2 + 0.01, 0.9, 0.04, 0.02); k.box('gold', 0.35, y0 + 0.62, d / 2 + 0.02, 0.06, 0.12, 0.03);   // кромка двери и ручка
   for (const s of [-1, 1]) rod(k, 'steel', [s * 0.32, top - 0.1, 0], [0, 0, 0], 0.03, 6);
   k.cyl('gold', 0, 0, 0, 0.09, 0.3, 0.09, 10, [Math.PI / 2, 0, 0]);
-  if (broken) k.box(K('repair'), 0, y0 + 0.6, d / 2 + 0.04, 0.8, 0.3, 0.01);
+  if (broken) plaque(k, 'repair', 0, y0 + 0.6, d / 2 + 0.04, 0.8, 0.3);
 }
 
 /** Копии одной сборки Kit: по сетке на материал, у каждой — count копий (одна отрисовка на материал, а не на деталь).
@@ -382,7 +509,7 @@ function makePlayground(k: Kit) {
   k.cyl('red', x + 1.1, 0.42, z + 0.5, 0.11, 0.22, 0.08, 10); k.box('teal', x + 0.7, 0.33, z + 0.9, 0.06, 0.04, 0.5, 0.4);   // ведёрко и совок
   k.cyl('cream', x, 1.2, z, 0.09, 2.4, 0.1, 10); k.add('red', plain(new THREE.ConeGeometry(1.7, 0.75, 20, 1, true)), x, 2.62, z); k.cyl('cream', x, 2.25, z, 1.68, 0.04, 1.68, 20);
   for (let i = 0; i < 9; i++) { const a = i * 2.4, rr = 0.45 + (i % 3) * 0.4; k.sphere('cream', x + Math.cos(a) * rr, 2.95 - rr * 0.44 + 0.04, z + Math.sin(a) * rr, 0.09); }
-  k.box(K('sandSign'), x - 0.6, 0.56, z - sd / 2 - 0.015, 0.9, 0.3, 0.02);   // табличка на северном бортике
+  plaque(k, 'sandSign', x - 0.6, 0.56, z - sd / 2 - 0.015, 0.9, 0.3, Math.PI);   // табличка на северном бортике
   // качели: две А-образные стойки, перекладина; сиденья — в Swings
   for (const s of [-1, 1]) for (const f of [-1, 1]) rod(k, 'teal', [W(G.swing[0] + s * 1.6), 0, G.swing[1] + f * 0.7], [W(G.swing[0] + s * 1.6), G.swingH + 0.1, G.swing[1]], 0.05);
   rod(k, 'teal', [W(G.swing[0] - 1.7), G.swingH + 0.08, G.swing[1]], [W(G.swing[0] + 1.7), G.swingH + 0.08, G.swing[1]], 0.06);
@@ -492,7 +619,7 @@ function makeAlley(k: Kit) {
 
 export function PlateauPark() {
   const built = useMemo(() => { const k = new Kit(), jets: THREE.BufferGeometry[] = [], sheets: THREE.BufferGeometry[] = [], splash: Splash[] = [];
-    makeAlley(k); makeFountains(k, jets, sheets, splash); makePlayground(k); makeKometa(k); makeDirector(k); makeIcecream(k);
+    makeAlley(k); makeFountains(k, jets, sheets, splash); makePlayground(k); makeKometa(k); makeDirector(k); makeIcecream(k); makeTir(k); makeElectro(k);
     const PMs = PMT(), jm = new THREE.Mesh(merge(jets), PMs.jet), sm = new THREE.Mesh(merge(sheets), PMs.sheet);
     for (const m of [jm, sm]) { m.raycast = () => {}; m.userData.passable = true; m.userData.hangs = true; m.renderOrder = 2; }
     return { meshes: meshesOf(k), jm, sm, splash }; }, []);
@@ -502,12 +629,16 @@ export function PlateauPark() {
     const t = parkTime(), T = PMT().textures, c = performance.now() / 1000;
     T.ripple.offset.set(c * 0.05, c * 0.033); T.jetT.offset.x = -c * 1.6; T.sheetT.offset.y = c * 0.9;
     spray.step(c); sound();
+    // огни Парка: ночью горят (гирлянды вперебежку), днём — стекло, без тока — гаснут; искрят токосъёмники машинок во время сеанса
+    { const M = PMT(), n = parkDark(f => net.legends.flags[f]) ? 0 : SKY.night, ph = Math.floor(c * 2.5) % 2;
+      M.chaseA.emissiveIntensity = n * (ph ? 3.2 : 0.7); M.chaseB.emissiveIntensity = n * (ph ? 0.7 : 3.2); M.cabLamp.emissiveIntensity = n * 2.2;
+      M.spark.emissiveIntensity = electroMoving(t) && t > 0 && Math.sin(c * 31) > 0.6 ? 4 + n * 4 : 0; }
     // едущие седоки: место на кабине, лошадке или качелях — по тому же времени, что и сервер (Game.tsx берёт его из net.sits)
     for (const s of Object.values(net.sits)) { if (!s[6]) continue; const q = parkSeat(s[6], t); if (q) { s[0] = q.x; s[1] = q.y; s[2] = q.z; s[3] = q.h; s[4] = q.yaw; } }
   });
   return <>
     {built.meshes.map((m, i) => <primitive key={i} object={m} />)}
     <primitive object={built.jm} /><primitive object={built.sm} /><primitive object={spray.pts} />
-    <Wheel /><Carousel /><Swings /><Trees />
+    <Wheel /><Carousel /><Swings /><Trees /><Ducks /><Electro />
   </>;
 }
