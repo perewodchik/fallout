@@ -5,7 +5,7 @@ import { getSlots, putSlots, onSlots, type Slots } from './slots';
 import { setBarrelsDown, DEAD_SUIT_SPEED, type PowerSuit, PORT, ROOM, WEAPON_IDS, INPUT_DT, INTERP_DELAY_MS, INTERP_MAX_MS, SERVER_HZ, DOWNED_SPEED, CARRY_SPEED, PS, RAD_MAX, START_WORLD_TIME, wrapTime, step, spawnState,
   ES, floorAt, CARS, NPCS, carStep, carBlobs, carObstacles, seatPos, levelAt, type CarState, type CarType, type Blob,
   type FolkMood, type PState, type Input, type MsgHello, type MsgSnap, type MsgPong, type MsgRoster, type MsgClock, type MsgRoutine, type MsgLetters, type MsgCamp, type CampFireSnap, type MsgLegends, type MsgDefuse, type MsgPower, type MsgBlowVote, EMPTY_TAPES, type MsgFx, type Fx, type RosterEntry, type JoinOptions, type Anim,
-  type PlayerState, type EnemyState, type MsgQuest, type MsgDlg, type MsgTalk, type MsgInv, type MsgHack, type MsgPick, type MsgShop, type MsgPanel, MsgLootBox, type Look, type MsgBase, type MsgKlod, type KlodTease, type Piece, type Inv, setBuilt, rideAt, S, CH1_LAST, setDoorOpen, setGateOpen, setRustDoors, setPrologueDoors, type Sit } from '@db/shared';
+  type PlayerState, type EnemyState, type MsgQuest, type MsgDlg, type MsgTalk, type MsgInv, type MsgHack, type MsgPick, type MsgShop, type MsgPanel, MsgLootBox, type Look, type MsgBase, type MsgKlod, type KlodTease, type Piece, type Inv, setBuilt, rideAt, S, CH1_LAST, setDoorOpen, setGateOpen, fordGateOpen, setRustDoors, setPrologueDoors, type Sit } from '@db/shared';
 
 export interface Frame { at: number; x: number; y: number; z: number; yaw: number; anim: Anim; state: number; hp: number; aim: boolean; rv: number; armed?: boolean; weapon?: string; rads?: number; frozen?: boolean; /** вид гостя передачи: 4 — тарелка разбита, 8 — сидит и слушает */ fl?: number; /** доля дела на удержании */ use?: number }
 export interface Remote { id: string; frames: Frame[]; view: Frame }
@@ -195,7 +195,7 @@ export class Net {
       for (const f of m.fx) this.fxListeners.forEach(l => l(f)); });
     this.room.onMessage('klod', (m: MsgKlod | null) => { this.klodState = m; });
     this.room.onMessage('base', (m: MsgBase) => this.onBase(m));
-    this.room.onMessage('quest', (m: MsgQuest) => { this.quest = m; this.questVersion++; setDoorOpen(m.stage >= S.exit); setGateOpen(m.stage > CH1_LAST && !!m.flags.gate); setPrologueDoors(m.flags); setRustDoors(m.flags); });
+    this.room.onMessage('quest', (m: MsgQuest) => { this.quest = m; this.questVersion++; setDoorOpen(m.stage >= S.exit); setGateOpen(fordGateOpen(m.stage, m.flags)); setPrologueDoors(m.flags); setRustDoors(m.flags); });
     this.room.onMessage('clock', (m: MsgClock) => { this.clock = { t: m.t, day: m.day, rate: m.rate, at: performance.now() }; });
     this.room.onMessage('routine', (m: MsgRoutine) => { this.routine = { ...this.routine, [m.kind]: m.active }; this.questVersion++; });
     this.room.onMessage('letters', (m: MsgLetters) => { this.letters = m.ids; this.questVersion++; });

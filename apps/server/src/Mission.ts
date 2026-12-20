@@ -3,7 +3,7 @@
 // Данные — packages/shared/src/mission.ts; документ — docs/missions/m01-escape-vault-67.md
 import { INTERACT, STAGES, S, DIALOGS, HVAT_TALK_RADIUS, DOOR_TIME, DOOR_DECAY, DOOR_WAVES, WAVE_SIZE, MISSION_XP, CHECKPOINT, LOUDSPEAKER, ROOM_LOCKERS, ROOM_PIPS, ROOM_KIT, NPCS,
   ENEMIES, EXIT_Z, SOLO_DOOR_K, HACK_TRIES, HACK_LOCKOUT, makePuzzle, hackDuds, likeness, pickZone, setPrologueDoors, spotOf, RANGE_SPAWN, levelAt, regionAt, PS, ES, STAT_KEYS, skillValue, setDoorOpen,
-  hallAt, M11_AT, START_INV, START_BG_ITEM, addItems, TURRETS, VACUUM_LINES, REACTOR_TIME, REACTOR_RETRY, CH1_LAST, DIALOGS2, DLG_STARTS, setGateOpen, setRustDoors,
+  hallAt, M11_AT, START_INV, START_BG_ITEM, addItems, TURRETS, VACUUM_LINES, REACTOR_TIME, REACTOR_RETRY, CH1_LAST, DIALOGS2, DLG_STARTS, setGateOpen, fordGateOpen, setRustDoors,
   RIDES, CAB_PAIR, STAND, floorAt, PLACE_DIALOGS, DWELLERS, dwellerPosAt, type MsgHack, type Interactable, type MsgQuest, type MsgDlg, type DlgCheck, type StatKey, type Inv, type JobState, type PowerSuit, type BaseSave, type LegendsSave, optionOpen } from '@db/shared';
 import type { WorldRoom, Player, Enemy } from './WorldRoom.ts';
 import { Lisa } from './Lisa.ts';
@@ -101,7 +101,7 @@ export class Mission {
     if (Array.isArray(w.askedQ)) this.room.camp.askedQ = w.askedQ.filter(Number.isInteger);
     this.room.legends.restore(w.legends); this.room.power.restore(w.suits);
     if (w.vaults) this.room.vaults.restore(w.vaults);
-    this.room.base.restore(w.base); this.eco.restore(w.jobs); setGateOpen(!!this.flags.gate); setRustDoors(this.flags);
+    this.room.base.restore(w.base); this.eco.restore(w.jobs); setGateOpen(fordGateOpen(this.stage, this.flags)); setRustDoors(this.flags);
     if (w.done) { this.stage = CH1_LAST; setDoorOpen(true); this.done = { seconds: 0, xp: 0, stats: [], pacifist: false }; return; }
     this.hvat = w.stage >= S.door && (w.hvat === 'surrender' || w.hvat === 'dead') ? w.hvat as Hvat : 'idle';
     this.setStage(Math.max(0, Math.min(STAGES.length - 1, w.stage | 0)));
@@ -215,6 +215,7 @@ export class Mission {
     if (it.id === 'builder') { p.client?.send('panel', { kind: 'stock', id: 'builder' }); return; }
     if (it.mirror) { p.client?.send('panel', { kind: 'mirror', id: it.id }); return; }
     if (it.id.startsWith('rustdoor_')) { this.ch2.door(p, it.id.slice(9)); return; }
+    if (it.id.startsWith('fordgate_')) { this.ch2.gate(p, it.id); return; }
     // места пустоши: карманы, клетки, колодец; лавка поселения в розыске не обслуживает
     if (this.plateau.use(p, it)) return;
     if (this.towns.use(p, it)) return;

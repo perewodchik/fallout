@@ -167,7 +167,7 @@ function dotTex(ring: boolean) {
 }
 const MARKS = 10, SEE = 6, GOAL_SEE = 13;
 /** Без меток: проход и так виден, а «сказаться больным» — для тех, кто ищет */
-const NO_MARK = /^(pocket_|event$|hvat$|door_[^t]|rustdoor_|m00_skip$|stairs)/;
+const NO_MARK = /^(pocket_|event$|hvat$|door_[^t]|rustdoor_|fordgate_|m00_skip$|stairs)/;
 /** Можно ли взяться за предмет прямо сейчас: метка не должна обещать того, чего нет */
 function usable(it: Interactable) {
   const q = net.quest, f = q.flags;

@@ -9,7 +9,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { LodInstances, lodChain, toFloat } from './geoDetail';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
-import { inPost, STATION, ROAD_SIGNS, V189, terrainAt, isWildBox, inZone, RAMPS, PARKING, WORLD, SURF, ROAD, HOUSES, HOUSE_HALF, halfX, halfZ, RIVER, DECK, BARGES, SALOON, NPCS, SKIN_TONES, PATHS, PLACES, CH1_LAST, RAD_SPOTS, SIREN_MASTS, MAILBOXES, TRAFFIC_POS, STOPPED_CLOCK_SPOTS, SERVER_HZ, trafficState, levelAt, inPlateau, dwellerPosAt, pathStep, V156, type Box, type Look, type Npc, faceFor, SURFACE_PROPS } from '@db/shared';
+import { inPost, STATION, ROAD_SIGNS, V189, terrainAt, isWildBox, inZone, RAMPS, PARKING, WORLD, SURF, ROAD, HOUSES, HOUSE_HALF, halfX, halfZ, RIVER, DECK, BARGES, SALOON, NPCS, SKIN_TONES, PATHS, PLACES, CH1_LAST, fordGateOpen, RAD_SPOTS, SIREN_MASTS, MAILBOXES, TRAFFIC_POS, STOPPED_CLOCK_SPOTS, SERVER_HZ, trafficState, levelAt, inPlateau, dwellerPosAt, pathStep, V156, type Box, type Look, type Npc, faceFor, SURFACE_PROPS } from '@db/shared';
 import { net, flagOn } from './net';
 import { meterBox, pbr } from './pbr';
 import { BaseView, Station } from './baseView';
@@ -300,7 +300,7 @@ function Bridge() {
 function Gate() {
   const l = useRef<THREE.Group>(null!), r = useRef<THREE.Group>(null!);
   useFrame((_, dt) => {
-    const open = net.quest.stage > CH1_LAST && !!net.quest.flags.gate ? 1 : 0, k = l.current.userData.k ?? 0, n = k + (open - k) * Math.min(1, dt * 2);
+    const open = fordGateOpen(net.quest.stage, net.quest.flags) ? 1 : 0, k = l.current.userData.k ?? 0, n = k + (open - k) * Math.min(1, dt * 2);
     l.current.userData.k = n; l.current.rotation.y = n * 1.6; r.current.rotation.y = -n * 1.6;
   });
   const leaf = <mesh position={[3, 1.4, 0]} material={M.iron()} castShadow><boxGeometry args={[6, 2.6, 0.12]} /></mesh>;

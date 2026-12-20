@@ -3,7 +3,7 @@
 // Машины и гараж Михалыча (M03, часть M04) — в M6, по решению владельца: здесь отряд идёт пешком.
 import { S } from './stages.ts';
 import { BUILDER, PILES, PILE_HOLD } from './building.ts';
-import { SURF_SPAWN } from './surface.ts';
+import { SURF_SPAWN, FORD_GATE_IN, FORD_GATE_OUT } from './surface.ts';
 import { HOME_INTERACT, VERA_STASH } from './hillhomes.ts';
 import { RUST_INTERACT } from './rustford.ts';
 import { HILLS_DIALOGS, HILLS_INTERACT, HILLS_NPCS } from './hills.ts';
@@ -55,6 +55,9 @@ export const INTERACT2: Interactable[] = [
   { id: 'mirror_hub', name: 'Зеркало цирюльни', x: 477.8, z: -323.95, r: 1.3, hold: 0, mirror: true, stages: HUB },
   // двери кают на баржах: открыть и закрыть
   ...RUST_ROOMS.map(d => { const [x, z] = rustDoorAt(d); return { id: `rustdoor_${d.id}`, name: `Дверь: ${d.name}`, x, z, r: 1.7, hold: 0, stages: HUB }; }),
+  // ворота Брода: изнутри открыть всегда, снаружи — если стража уже пускала (Surface.ts gate)
+  { id: 'fordgate_in', name: 'Ворота Брода', x: FORD_GATE_IN[0], z: FORD_GATE_IN[1], r: 2.2, hold: 0, place: true, stages: SURF },
+  { id: 'fordgate_out', name: 'Ворота Брода', x: FORD_GATE_OUT[0], z: FORD_GATE_OUT[1], r: 2.2, hold: 0, place: true, stages: SURF },
   // заказ «Доставка»: отшельник у западного края долины
   { id: 'hermit', name: 'Отшельник Пахом', x: 418, z: 140, r: 2, hold: 0, stages: SURF },
   // случайное событие пустоши: точка ездит за событием (сервер ставит её по событию, клиент — по quest.ev)
