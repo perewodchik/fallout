@@ -18,6 +18,7 @@ import { KLOD_LOOK } from './klodLook';
 import { Spark, CORAL } from './Spark';
 import { moveLips } from './voice';
 import { eyesOfNear } from './gaze';
+import { WC_WHERE, whereOf } from './wcWhere';
 
 const rng = (seed: number) => { let s = seed % 233280; return () => ((s = (s * 9301 + 49297) % 233280) / 233280); };
 const noRay = () => {};
@@ -58,11 +59,14 @@ const mats: Record<Mat, () => THREE.Material> = {
 function indexed(g: THREE.BufferGeometry) { if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]); return g; }
 class Kit {
   parts = new Map<Mat, THREE.BufferGeometry[]>();
+  /** для проверки мира: строка кода каждого куска (как у Build) — без кусков слитая сетка посёлка шире 60 м и в сверку не шла */
+  private where = new Map<Mat, string[]>();
   put(m: Mat, g: THREE.BufferGeometry, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) {
     indexed(g); if (!g.attributes.uv1) g.setAttribute('uv1', g.attributes.uv.clone());
     g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), new THREE.Vector3(1, 1, 1)));
     if (!this.parts.has(m)) this.parts.set(m, []);
     this.parts.get(m)!.push(g);
+    if (WC_WHERE()) { if (!this.where.has(m)) this.where.set(m, []); this.where.get(m)!.push(whereOf(new Error().stack)); }
   }
   box(m: Mat, w: number, h: number, d: number, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) { this.put(m, meterBox(w, h, d), x, y, z, rx, ry, rz); }
   rod(m: Mat, r: number, a: V3, b: V3, seg = 6) {
@@ -80,7 +84,14 @@ class Kit {
   }
   build() {
     const g = new THREE.Group();
-    for (const [m, list] of this.parts) { const mesh = new THREE.Mesh(mergeGeometries(list, false)!, mats[m]()); mesh.castShadow = m !== 'bulb' && m !== 'coral'; mesh.receiveShadow = true; g.add(mesh); }
+    for (const [m, list] of this.parts) {
+      const mesh = new THREE.Mesh(mergeGeometries(list, false)!, mats[m]()); mesh.castShadow = m !== 'bulb' && m !== 'coral'; mesh.receiveShadow = true; g.add(mesh);
+      const w = this.where.get(m); if (w) {
+        const pieces = new Float32Array(list.length * 6), starts = new Int32Array(list.length); let v = 0;
+        list.forEach((q, i) => { q.computeBoundingBox(); const b = q.boundingBox!; pieces.set([b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z], i * 6); starts[i] = v; v += q.attributes.position.count; });
+        Object.assign(mesh.userData, { pieces, starts, where: w, build: true });
+      }
+    }
     return g;
   }
 }
