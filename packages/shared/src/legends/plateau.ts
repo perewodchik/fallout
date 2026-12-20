@@ -18,6 +18,9 @@ export const inPlateau = (x: number) => x > 1900 && x < 2780;
 export const PLATEAU = {
   /** Край плато: дальше обрыв */
   edge: { x0: -170, x1: 170, z0: -50, z1: 236 },
+  /** Плато по бокам стены Выставки обрезано обрывом (#092, #097: «за стеной пусто — выпиливай»): севернее южной стены плато только
+   *  до |x| = flank, во всю ширину — лишь Сто первый километр. Внизу пустошь, на горизонте хребты (SlumOverhaul.tsx) */
+  flank: 79,
   /** Стена Выставки (внутри — город, снаружи с юга — Сто первый километр). Город сжат ещё вчетверо 18.12.2026: 150 × 150 м
    *  вместо 300 × 275 — от Арки до Шпиля сорок секунд шагом, павильоны стоят фасад к фасаду (docs/locations/progress-v2.md, Р10).
    *  Большие павильоны рисуются по своим чертежам в масштабе s (Plateau.tsx, Kit.scaled), коробки здесь — настоящего размера.
@@ -105,7 +108,7 @@ export const LIDA_SHACK: [number, number, number, number, number] = [-62, 156, 1
 /** Дверь лачуги Лиды: в северной стене, лицом к улице; точка E — в 2,3 м перед дверью (halls.ts) */
 export const LIDA_DOOR: [number, number] = [LIDA_SHACK[0] + 1.5, LIDA_SHACK[1] - LIDA_SHACK[3] / 2 - 2.32];
 /** Свободные полосы трущоб: здесь лачуг не ставим (улица, площадь Арки, места) */
-const SLUM_KEEP: [number, number, number, number][] = [
+export const SLUM_KEEP: [number, number, number, number][] = [
   [P.edge.x0, P.edge.x1, P.road.z - P.road.w / 2 - 2, P.road.z + P.road.w / 2 + 2],   // главная улица
   [-30, 30, 110, 150],                                                                   // площадь Арки
   [-132, -96, 148, 176],                                                                 // станция и караванный двор
@@ -327,6 +330,17 @@ export const TOPIARY: [number, number][] = [
 
 /** Стелы-плакаты по бокам входа на аллею с Проспекта */
 export const STELE_X = 8.5, STELE_Z = 70;
+/** Турникеты Арки: 12 тумб от x −15 до 15, открыты 4-я, 6-я и 8-я; проход 0,7 м — справа от открытой тумбы (вид — Plateau.tsx makeWall).
+ *  Вход — через середину открытых (6-я), выход — через левую (4-я) */
+export const TURNSTILES = { n: 12, x0: -15, x1: 15, open: [4, 6, 8] };
+export const turnstileX = (i: number) => TURNSTILES.x0 + i * (TURNSTILES.x1 - TURNSTILES.x0) / (TURNSTILES.n - 1);
+/** Середина прохода у открытой тумбы i: между тумбой и поручнем соседней */
+const turnGap = (i: number) => turnstileX(i) + 0.16 + 0.35;
+export const TURN_IN_X = turnGap(6), TURN_OUT_X = turnGap(4);
+/** Роторы, что проворачиваются на глазах при проходе (сцена → номер тумбы): их рисует SlumOverhaul.tsx (TurnRotors), не общий кит Арки */
+export const TURN_ROTORS: Record<string, number> = { zp_turn_in: 6, zp_turn_out: 4 };
+/** Точка E входа у турникетов (мировые): на неё же ведёт метка M11 */
+export const TURN_IN_AT = pw(TURN_IN_X, P.wall.z1 + 2.3);
 /** Кассы Арки снаружи и будки Справочного бюро и Сберкассы внутри (центры) */
 export const ARCH_KASSY: [number, number][] = [[-30, P.wall.z1 + 10], [30, P.wall.z1 + 10]];
 export const ARCH_BOOTHS: [number, number][] = [[-26, P.wall.z1 - 12], [26, P.wall.z1 - 12]];
@@ -347,8 +361,9 @@ export const PLATEAU_BOXES: Box[] = (() => {
   const out: Box[] = [], E = P.edge, Wl = P.wall, t = Wl.t;
   const box = (x: number, z: number, w: number, d: number, kind: BoxKind, h: number) => out.push(B(x, z, w, d, kind, h));
   // край плато — обрыв
-  box(E.x0 - 1, (E.z0 + E.z1) / 2, 2, E.z1 - E.z0 + 4, 'bound', 8); box(E.x1 + 1, (E.z0 + E.z1) / 2, 2, E.z1 - E.z0 + 4, 'bound', 8);
-  box(0, E.z0 - 1, E.x1 - E.x0 + 4, 2, 'bound', 8); box(0, E.z1 + 1, E.x1 - E.x0 + 4, 2, 'bound', 8);
+  const zc = Wl.z1 - t / 2;   // южная стена: севернее неё плато уже, обрыв по бокам — на |x| = flank
+  for (const s of [-1, 1]) { box(s * (E.x1 + 1), (zc + E.z1) / 2, 2, E.z1 - zc + 4, 'bound', 8); box(s * (P.flank + 1), (E.z0 + zc) / 2, 2, zc - E.z0 + 4, 'bound', 8); }
+  box(0, E.z0 - 1, 2 * P.flank + 4, 2, 'bound', 8); box(0, E.z1 + 1, E.x1 - E.x0 + 4, 2, 'bound', 8);
   // стена Выставки: север, запад, восток, юг с проёмом Арки
   box(0, Wl.z0, Wl.x1 - Wl.x0 + t, t, 'wall', Wl.h);
   box(Wl.x0, (Wl.z0 + Wl.z1) / 2, t, Wl.z1 - Wl.z0, 'wall', Wl.h); box(Wl.x1, (Wl.z0 + Wl.z1) / 2, t, Wl.z1 - Wl.z0, 'wall', Wl.h);   // боковые стены от северной до южной (стояли от z = 0 в обе стороны: у Арки была дыра в пустырь)
@@ -364,7 +379,7 @@ export const PLATEAU_BOXES: Box[] = (() => {
   for (const s of [-1, 1]) box(s * 1.6, Wl.z1 - 2.2, 0.35, 0.6, 'pillar', 2.8);   // стойки рамки металлоискателя за турникетами
   for (const [x, z] of ROBOT_POSTS) box(x, z, 1.2, 1.2, 'pillar', 2.8);   // тумбы роботов-охранников (были без столкновений — check:world «насквозь»)
   // кассы снаружи, Справочное бюро Гида-7 и Сберкасса внутри
-  for (const [x, z] of ARCH_KASSY) box(x, z, 7, 4, 'kiosk', 3.2);
+  // кассы снаружи — стенами с окошком и кассиршей внутри: slums.ts (SLUM_BOXES, #121)
   // будки у Арки изнутри — пустые: задняя стенка, бока и прилавок с окошком на юг, внутри кассир и экскурсовод (legends/progress.ts)
   for (const [kx, kz] of ARCH_BOOTHS) { box(kx, kz - 1.85, 7, 0.3, 'kiosk', 3.4); for (const s of [-1, 1]) box(kx + s * 3.35, kz, 0.3, 4, 'kiosk', 3.4); box(kx, kz + 1.85, 7, 0.3, 'kiosk', 1.05); box(kx + 2.4, kz - 1.2, 1.2, 0.7, 'kiosk', 1); }   // + шкафчик с кассой в углу
   // Проспект: чаши фонтанов (вода — не пройти, стрелять над ней можно)
@@ -421,8 +436,7 @@ export const PLATEAU_BOXES: Box[] = (() => {
   for (const [x, z] of PETRUSHKAS) box(x, z, 1, 1, 'barrel', 2);
   for (const [x, z] of GARLAND_POLES) box(x, z, 0.3, 0.3, 'pillar', 5);
   for (const [x, z, , k] of SLUM_CLUTTER) box(x, z, k === 'cardboard_box_01' ? 0.8 : 1, 1, 'barrel', 1);
-  box(P.bar.x, P.bar.z, P.bar.w, P.bar.d, 'pavilion', P.bar.h); box(P.bar.x, P.bar.z - P.bar.d / 2 - 0.2, 1.6, 0.4, 'prop', 2.4);   // + тамбур двери
-  box(P.bar.x + P.bar.w / 2 + 2.5, P.bar.z, 4, P.bar.d - 1, 'prop', 3.6);   // кабина грузовика у бара
+  // бар «Сто грамм» (барабан бетономешалки, тамбур, грузовик-кухня) — slums.ts BAR_BOXES (#117)
   const Y = P.yama, hs = Y.s / 2;
   for (const mx of [-1, 1]) for (const mz of [-1, 1]) box(Y.x + mx * (hs + 2), Y.z + mz * (hs + 2), 0.4, 0.4, 'pillar', 10);   // мачты прожекторов по углам Ямы
   box(Y.x, Y.z - hs, Y.s, 0.6, 'fence', 1.6); box(Y.x, Y.z + hs, Y.s, 0.6, 'fence', 1.6); box(Y.x + hs, Y.z, 0.6, Y.s, 'fence', 1.6);
@@ -433,10 +447,9 @@ export const PLATEAU_BOXES: Box[] = (() => {
   box((K.x0 + K.x1) / 2, (K.z0 + K.z1) / 2, kw - 2, kd - 2, 'bound', 4);   // яма: внутрь пока не спуститься
   box(P.pipe[0], P.pipe[1], 5, 7, 'pipe', 3.2);
   pav(P.clinic); pav(P.chapel); pav(P.gvozd);
-  for (const [x, z, w, d, h] of SLUM_SHACKS) box(x, z, w, d, 'shack', h);
+  // лачуги и дома вдоль улицы — в slums.ts (SLUM_BOXES): у части клетушек и у лавок теперь есть вход (#113, slumRooms.ts)
   // дома вдоль улицы, кучи хлама и остовы во дворах
   for (const s of [-1, 1]) box(E.x0 + 2.5, SERP_GATE_Z + s * 5, 0.6, 0.6, 'pillar', 6.4);   // ворота Серпантина
-  for (const [x, z, w, d, f] of SLUM_FRONT) box(x, z, w, d, 'pavilion', slumFrontH(f) + 0.6);
   for (const [x, z, rad, h] of SLUM_HEAPS) box(x, z, rad * 2, rad * 2, 'pile', h);   // куча сложена стенкой (SlumStreet.tsx)
   // остов: чётные — фермерский пикап (2,1 × 5 м), нечётные — песчаный багги (1,7 × 3,7 м, центр сдвинут назад) — как SlumStreet.tsx (i % 2)
   SLUM_WRECKS.forEach(([x, z, a], i) => {
@@ -459,16 +472,19 @@ export const PLATEAU_INTERACT: Interactable[] = [
   // Арка
   I('zp_kassa', 'Касса Арки: суточный билет (100 крышек или 25 жетонов)', at(ARCH_KASSY[0][0], ARCH_KASSY[0][1] + 4.2), 1.8, 0),
   I('zp_kvass', `Бочка «Квас»: кружка за ${KVASS_CUP.cost} крышки`, at(KVASS[0] + 1.1, KVASS[1] + 1.4), 1.5, 0),
-  I('zp_turn_in', 'Турникет Арки: войти на Выставку (билет, досмотр оружия)', at(0, P.wall.z1 + 6.5), 3, 0, at(0, P.wall.z1 - 8)),
-  I('zp_turn_out', 'Турникет Арки: выйти и забрать вещи из камеры хранения', at(0, P.wall.z1 - 6.5), 3, 0, at(0, P.wall.z1 + 8)),
+  // точки — у самих открытых проходов (#123: точка стояла в 6,5 м перед линией, и у турникета подсказка уже гасла)
+  I('zp_turn_in', 'Турникет Арки: войти на Выставку (билет, досмотр оружия)', TURN_IN_AT, 3.3, 0, at(0, P.wall.z1 - 8)),
+  I('zp_turn_out', 'Турникет Арки: выйти и забрать вещи из камеры хранения', at(TURN_OUT_X, P.wall.z1 - 2.3), 3.3, 0, at(0, P.wall.z1 + 8)),
   // окон города больше нет: Сберкасса, экскурсовод и меняла — люди (legends/progress.ts)
 ];
 
 /** Сцены переходов (rides.ts). Точка «to» сцены совпадает с it.to — там сервер ставит героя */
 const R = (x: number, y: number, z: number): [number, number, number] => [x, y, z], AX = pw(0, 0)[0], AZ = P.wall.z1;
 export const PLATEAU_RIDES: Record<string, Ride> = {
-  zp_turn_in: { in: 1.6, out: 1.4, from: [R(AX, 0, AZ + 3.5), R(AX, 0, AZ)], to: [R(AX, 0, AZ - 2), R(AX, 0, AZ - 5), R(AX, 0, AZ - 8)], pose: 'walk', label: 'Турникет Арки «Прогресс»' },
-  zp_turn_out: { in: 1.6, out: 1.4, from: [R(AX, 0, AZ - 3.5), R(AX, 0, AZ)], to: [R(AX, 0, AZ + 2), R(AX, 0, AZ + 5), R(AX, 0, AZ + 8)], pose: 'walk', label: 'Турникет Арки на выход' },
+  // без затемнения: герой на глазах проходит открытый турникет (ротор провернётся), на входе — сквозь рамку металлоискателя (#081).
+  // Раньше путь шёл по x = 0, то есть сквозь стекло между закрытыми тумбами
+  zp_turn_in: { in: 1.6, out: 1.4, from: [R(AX + TURN_IN_X, 0, AZ + 1.8), R(AX + TURN_IN_X, 0, AZ)], to: [R(AX + TURN_IN_X, 0, AZ), R(AX + TURN_IN_X, 0, AZ - 1.2), R(AX, 0, AZ - 2.2), R(AX, 0, AZ - 5), R(AX, 0, AZ - 8)], pose: 'walk', open: true, label: 'Турникет Арки «Прогресс»' },
+  zp_turn_out: { in: 1.6, out: 1.4, from: [R(AX + TURN_OUT_X, 0, AZ - 1.8), R(AX + TURN_OUT_X, 0, AZ)], to: [R(AX + TURN_OUT_X, 0, AZ), R(AX + TURN_OUT_X, 0, AZ + 2), R(AX, 0, AZ + 5), R(AX, 0, AZ + 8)], pose: 'walk', open: true, label: 'Турникет Арки на выход' },
 };
 
 /** Латунный номерок камеры хранения: пока он у вас, сданные стволы ждут на выходе */
