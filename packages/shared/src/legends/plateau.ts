@@ -9,7 +9,7 @@ import type { Box, BoxKind } from '../world.ts';
 import type { Interactable } from '../mission.ts';
 import type { Ride } from '../rides.ts';
 import type { ItemDef } from '../items.ts';
-import { FERRIS, CAROUSEL, PARK_ITEMS, WHEEL_KASSA, WHEEL_DECK, WHEEL_DECK_Y, WHEEL_FARE, CAROUSEL_GATE, PLAYGROUND, ELECTRO_GATE, TIR_FARE, TREE_TRUNK, DIRECTOR_BENCHES, parkBoxes, discBoxes, treeKind } from './plateauPark.ts';
+import { FERRIS, CAROUSEL, PARK_ITEMS, WHEEL_KASSA, WHEEL_DECK, WHEEL_DECK_Y, WHEEL_FARE, CAROUSEL_GATE, PLAYGROUND, ELECTRO_GATE, TIR_FARE, TREE_TRUNK, DIRECTOR_BENCHES, parkBoxes, treeKind } from './plateauPark.ts';
 
 /** Начало координат сектора: всё ниже — в местных метрах (x — запад→восток, z — север→юг), в мир — плюс X0 */
 export const PLATEAU_X0 = 2400;
@@ -237,8 +237,9 @@ export const SLUM_FRONT: [number, number, number, number, number, number][] = ((
 /** Этаж: первый (лавка) выше остальных */
 export const slumFrontH = (floors: number) => 3.8 + (floors - 1) * 3.1;
 /** Дворы за домами: кучи хлама (x, z, радиус, высота) и остовы машин (x, z, поворот) */
-export const SLUM_HEAPS: [number, number, number, number][] = [[-140, 116, 3, 2.2], [-75, 115.5, 3.4, 2.6], [-48, 116.5, 2.4, 1.8], [52, 116, 3.2, 2.4], [98, 116.5, 2.8, 2], [134, 115.5, 3, 2.4]];
-export const SLUM_WRECKS: [number, number, number][] = [[-116, 116, 0.15], [-94, 116.5, 1.65], [73, 116, 3.0], [116, 116.5, -0.12], [-144.5, 152.5, 1.5]];
+export const SLUM_HEAPS: [number, number, number, number][] = [[-140, 116, 3, 2.2], [-75, 115.5, 3.4, 2.6], [-48, 116.5, 2.4, 1.8], [52, 116, 3.2, 2.4], [98, 116.5, 2.8, 2], [134, 115.5, 3, 2.4],
+  [118, 168, 3.2, 2.4], [127, 176, 2.6, 1.9], [119, 192, 3.4, 2.6], [128, 200, 2.8, 2.0], [120, 207, 2.4, 1.6]];   // свалка Выставки у Котлована (#131): что выкинули сверху, внизу разбирают (prospekt.ts)
+export const SLUM_WRECKS: [number, number, number][] = [[-116, 116, 0.15], [-94, 116.5, 1.65], [73, 116, 3.0], [116, 116.5, -0.12], [-144.5, 152.5, 1.5], [126.5, 186.5, 0.4], [117.5, 182, 1.9]];
 /** Голос Директора по громкоговорителю: правила Выставки каждый час, с шутками */
 export const DIRECTOR_HOURLY = [
   'Говорит Дирекция! Правило номер один: оружие — в камеру хранения. Кто пронёс пистолет — я его не вижу. Пока.',
@@ -390,8 +391,7 @@ export const PLATEAU_BOXES: Box[] = (() => {
   const Sp = P.spire;
   pav(Sp); box(Sp.x, Sp.z, Sp.tower, Sp.tower, 'tower', Sp.towerH);    // портик с колоннами и торшеры — prospekt.ts (#154)
   pav(P.cosmos); box(P.rocket[0], P.rocket[1], 14 * P.cosmos.s, 14 * P.cosmos.s, 'pillar', 5 * P.cosmos.s);
-  // «Изобилие» — барабан: круг коробок (квадрат 19 × 18 оставлял невидимые углы перед дверью, #094), крылья — по своему чертежу
-  { const I = P.izobilie, r = I.d / 2; out.push(...discBoxes(PLATEAU_X0 + I.x, I.z, r, 'pavilion', I.h)); for (const s of [-1, 1]) box(I.x + s * (I.w / I.s / 2 - 6) * I.s, I.z, 8 * I.s, (I.d / I.s - 8) * I.s, 'pavilion', 6 * I.s); }
+  pav(P.izobilie);   // дверь посередине фасада (z 28) — к ней проход через разрезанный партер (#094)
   pav(P.aurora); pav(P.automatics); box(P.depot.x, P.depot.z + 0.15, P.depot.w, P.depot.d + 0.3, 'pavilion', P.depot.h);   /* депо: +0,3 м на ворота-жалюзи фасада */ pav(P.health); pav(P.electrodrome);
   { const D = P.depot, ds = D.s; for (let i = 0; i < 3; i++) box(D.x + 47 * ds, D.z + (-10 + i * 8) * ds, 0.6, 0.6, 'frame', (D.h / ds + 3.3) * ds); box(D.x + 47 * ds, D.z - 2 * ds, 3.6 * ds, 22.2 * ds, 'kiosk', 2.95 * ds); }   // мачты пневмопочты и коллектор у земли, куда ныряют трубы
   // Парк Чудес: «Комета» (руина), тир, киоск мороженого; колесо и карусель — выше, в parkBoxes

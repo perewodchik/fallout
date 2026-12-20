@@ -56,6 +56,13 @@ export const HEALTH_PROPS = { chair: [P.health.x + 4.2, P.health.z + P.health.d 
 /** Пандус для колясок вдоль фасада слева от двери: x0..x1, ширина; перила — столкновения */
 export const HEALTH_RAMP = { x0: P.health.x - 9.6, x1: P.health.x - 3.4, w: 1.5 };
 
+// ——— Котлован и свалка Выставки (#130, #131) ———
+/** Котлован — «Дворец Труда», заложенный в 2077-м и брошенный на первом этаже: башенный кран, каркас, щит стройки на заборе.
+ *  Рядом пустырь стал свалкой Выставки: что выкинули сверху, внизу разбирают. Кучи и остовы — SLUM_HEAPS и SLUM_WRECKS (plateau.ts) */
+export const TRAM_WRECK: [number, number] = [124.2, 160.5];   // красный вагон с Проспекта (#145): сняли с линии, в нём живут
+export const DUMP_SIGN: [number, number] = [114.6, 156.5];
+export const CRANE: [number, number] = [P.kotlovan.x0 + 9, P.kotlovan.z0 + 9];
+
 // ——— «Изобилие»: закрыто на учёт ———
 export const IZOB_DOOR = { x: P.izobilie.x, w: 3.2, h: 3.4 };
 
@@ -73,6 +80,7 @@ export const PROSPEKT_BOXES: Box[] = (() => {
   for (const s of [-1, 1]) b(C.x + s * C.posts, C.canopyZ, 0.32, 0.32, 'pillar', 4.2);
   for (const s of [-1, 1]) b(C.x + s * C.rope, (C.rope0 + C.rope1) / 2, 0.12, C.rope1 - C.rope0, 'fence', 1.0);
   for (const s of [-1, 1]) b(C.x + s * (C.portalW / 2 + 0.32), FACADE_Z + 0.32, 0.64, 0.6, 'pillar', C.portalH + 0.6);
+  b(C.x, FACADE_Z + 0.18, C.portalW, 0.36, 'door', 3.2);   // створки дверей выступают из стекла фасада
   // Шпиль: колонны портика, торшеры
   for (const [x, w] of SPIRE_COLS) b(x, SPIRE_PORTICO.z, w, w, 'pillar', SPIRE_PORTICO.h);
   for (const [x, z] of SPIRE_TORCH) b(x, z, 0.42, 0.42, 'pillar', 3.6);
@@ -96,6 +104,8 @@ export const PROSPEKT_BOXES: Box[] = (() => {
   const R = HEALTH_RAMP; b((R.x0 + R.x1) / 2, HEALTH_FRONT_Z + R.w + 0.05, R.x1 - R.x0, 0.08, 'fence', 1.0);
   for (const s of [0, 1]) b(P.health.x + P.health.w / 2 + 3.6, P.health.z - 4 + s * 8, 0.22, 0.22, 'pillar', 3.6);
   b(HEALTH_PROPS.chair[0], HEALTH_PROPS.chair[1], 0.7, 0.9, 'prop', 0.95); b(HEALTH_PROPS.box[0], HEALTH_PROPS.box[1], 0.5, 0.4, 'prop', 0.4);
+  // Котлован и свалка: списанный трамвай Проспекта на шпалах, щит свалки, башенный кран — внутри забора, туда не попасть
+  b(TRAM_WRECK[0], TRAM_WRECK[1], 2.7, 9.6, 'wreck', 3.6); b(DUMP_SIGN[0], DUMP_SIGN[1], 0.3, 0.3, 'pillar', 3.2);
   return out;
 })();
 

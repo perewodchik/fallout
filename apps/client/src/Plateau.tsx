@@ -252,7 +252,7 @@ function makePavilions(k: Kit) {
   // тир — PlateauPark.tsx makeTir, киоск мороженого — makeIcecream, «Комета» (руина горок) — makeKometa
   // «Здоровье»: стеклянная дверь под козырьком (вход в зал clinic) и пандус
   { const z = H.z + H.d / 2; k.box('glass', W(H.x), 1.4, z + 0.06, 3.2, 2.8, 0.06); for (const s of [-1, 0, 1]) k.box('steel', W(H.x + s * 1.65), 1.45, z + 0.09, 0.12, 2.9, 0.1); k.box('steel', W(H.x), 2.9, z + 0.09, 3.4, 0.12, 0.1);
-    k.box('white', W(H.x), 3.4, z + 1.2, 6, 0.25, 2.4); for (const s of [-1, 1]) k.cyl('steel', W(H.x + s * 2.8), 1.65, z + 2.2, 0.07, 3.3, 0.07, 8); k.box('cream', W(H.x), 0.05, z + 1.6, 4, 0.1, 3.2); }
+    k.box('white', W(H.x), 3.4, z + 1.2, 6, 0.25, 2.4); for (const s of [-1, 1]) k.cyl('steel', W(H.x + s * 2.8), 1.65, z + 2.2, 0.07, 3.3, 0.07, 8); }   // площадка у двери — Prospekt.tsx (гранит)
   makeHouses(k);
 }
 
@@ -440,7 +440,8 @@ function makeSlum(k: Kit) {
   // Яма: арена из покрышек и сетки, прожектора на мачтах
   const Y = P.yama; for (const [mx, mz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { k.cyl('steel', W(Y.x + mx * (Y.s / 2 + 2)), 5, Y.z + mz * (Y.s / 2 + 2), 0.18, 10, 0.18, 8); k.box('lampN', W(Y.x + mx * (Y.s / 2 + 2)), 10.2, Y.z + mz * (Y.s / 2 + 2), 1.4, 0.6, 0.6); }
   k.ground('dirt', W(Y.x - Y.s / 2), Y.z - Y.s / 2, W(Y.x + Y.s / 2), Y.z + Y.s / 2, 0.03);
-  for (const b of PLATEAU_BOXES) if (b.kind === 'fence') { k.box('steel', b.x, b.h / 2, b.z, Math.max(b.w, 0.08), b.h, Math.max(b.d, 0.08)); const X = b.w > b.d, len = X ? b.w : b.d; for (let a = -len / 2; a <= len / 2; a += 3) k.cyl('dark', b.x + (X ? a : 0), b.h / 2 + 0.2, b.z + (X ? 0 : a), 0.07, b.h + 0.4, 0.07, 6); }
+  const Ko = P.kotlovan, inKo = (b: { x: number; z: number }) => b.x - X0 >= Ko.x0 - 1 && b.x - X0 <= Ko.x1 + 1 && b.z >= Ko.z0 - 1 && b.z <= Ko.z1 + 1;   // забор Котлована — доски, Prospekt.tsx (#130)
+  for (const b of PLATEAU_BOXES) if (b.kind === 'fence' && !inKo(b)) { k.box('steel', b.x, b.h / 2, b.z, Math.max(b.w, 0.08), b.h, Math.max(b.d, 0.08)); const X = b.w > b.d, len = X ? b.w : b.d; for (let a = -len / 2; a <= len / 2; a += 3) k.cyl('dark', b.x + (X ? a : 0), b.h / 2 + 0.2, b.z + (X ? 0 : a), 0.07, b.h + 0.4, 0.07, 6); }
   // труба коллектора на краю Котлована (выход канализации)
   k.cyl('concrete', W(P.pipe[0]), 1.6, P.pipe[1], 1.8, 7, 1.8, 18, [Math.PI / 2, 0, 0], true); k.cyl('black', W(P.pipe[0]), 1.6, P.pipe[1] - 3.4, 1.6, 0.05, 1.6, 18, [Math.PI / 2, 0, 0]);
   // клиника Ады, часовня, штаб Гвоздя (контейнеры)

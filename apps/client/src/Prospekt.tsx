@@ -9,7 +9,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
   PLATEAU, PROSPECT_SHOPS, PROSPECT_LAMPS, ALLEY_LAMPS, ALLEY_LAMP_X, REST_PAVILIONS, PAV, COSMOS_DOOR, SPIRE_COLS, SPIRE_PORTICO, SPIRE_TORCH, SPIRE_AXIS,
-  AUTO_FRONT_Z, AUTO_DOOR, BILLBOARD, CAFE_HALL, cafeCounter, cafeTables, cafeChairs, RODNIK_SODA, HEALTH_PROPS, HEALTH_FRONT_Z, HEALTH_RAMP, IZOB_DOOR, FACADE_Z,
+  PLATEAU_BOXES, TRAM_WRECK, DUMP_SIGN, CRANE, AUTO_FRONT_Z, AUTO_DOOR, BILLBOARD, CAFE_HALL, cafeCounter, cafeTables, cafeChairs, RODNIK_SODA, HEALTH_PROPS, HEALTH_FRONT_Z, HEALTH_RAMP, IZOB_DOOR, FACADE_Z,
 } from '@db/shared';
 import { Kit, W, std, rnd, type MK } from './PlateauKit';
 import { pbr } from './pbr';
@@ -92,6 +92,7 @@ function makeMats() {
     carpet: pbr('velour_velvet', 0.8, { color: mix(PAL.danger, PAL.rustDark, 0.35), rough: 0.95 }),
     tileW: pbr('tile_ceramic', 0.6, { color: pale(PAL.cream, 0.5), rough: 0.35 }),
     parquet: pbr('herringbone_parquet', 1.4, { color: pale(PAL.wood, 0.25), rough: 0.6 }),
+    post: pbr('weathered_planks', 1.2, { color: mix(PAL.wood, PAL.woodDark, 0.6) }),
     walnut: pbr('black_walnut_veneer_01', 1.2, { color: pale(PAL.wood, 0.3), rough: 0.5 }),
     bronze: std({ color: PAL.bronze, metalness: 0.8, roughness: 0.38 }),
     glassD: std({ color: mix(PAL.navy, PAL.teal, 0.3), transparent: true, opacity: 0.55, roughness: 0.08, metalness: 0.4, side: THREE.DoubleSide, depthWrite: false }),
@@ -109,6 +110,9 @@ function makeMats() {
     menuL: std({ map: label(['МЕНЮ', 'кофе из зёрен — 6 крышек', 'пломбир с орехом — 6 крышек'], PAL.rustDark, PAL.cream, 512, 256), roughness: 0.7 }),
     menuR: std({ map: label(['ГАЗИРОВКА', 'без сиропа — даром', 'с сиропом — 2 жетона'], mix(PAL.teal, PAL.navy, 0.5), PAL.cream, 512, 256), roughness: 0.7 }),
     afisha: std({ map: afishaTex(), roughness: 0.6, emissive: '#ffffff', emissiveIntensity: 0.12 }),
+    stroika: std({ map: label(['ЗДЕСЬ БУДЕТ ДВОРЕЦ ТРУДА', 'стройка века · сдача объекта — 7 ноября 2078 г.', 'трест «Прогрессстрой» · бригада Героя Труда Лучинского'], mix(PAL.navy, PAL.cream, 0.25), PAL.cream, 1024, 266), roughness: 0.9 }),
+    tramPlate: std({ map: label(['ПРОСПЕКТ — АРКА'], PAL.cream, PAL.rustDark, 512, 84), roughness: 0.8 }),
+    dump: std({ map: label(['СВАЛКА ВЫСТАВКИ', 'вывоз по четвергам · ценное — на Толкучку'], mix(PAL.rust, PAL.sand, 0.4), PAL.cream, 512, 228), roughness: 0.9 }),
     autoDoor: std({ map: label(['ВХОД', 'играть могут лица старше 16 лет'], PAL.rustDark, PAL.vaultYellow, 512, 128), roughness: 0.6 }),
   };
 }
@@ -172,13 +176,13 @@ function makeRest(k: Kit) {
 function makeCosmos(k: Kit) {
   const C = COSMOS_DOOR, x = C.x, z = FACADE_Z, jw = 0.64, jx = C.portalW / 2 + jw / 2;
   k.box(K('marble'), W(x), 0.06, z + 0.75, C.portalW + 2 * jw + 0.4, 0.12, 1.5);                                // площадка у двери
-  for (const s of [-1, 1]) { k.box(K('marble'), W(x + s * jx), (C.portalH + 0.6) / 2, z + 0.32, jw, C.portalH + 0.6, 0.6); k.box('gold', W(x + s * (jx - jw / 2 - 0.02)), C.portalH / 2, z + 0.32, 0.04, C.portalH, 0.62); }
+  for (const s of [-1, 1]) { k.box(K('marble'), W(x + s * jx), (C.portalH + 0.6) / 2, z + 0.33, jw, C.portalH + 0.6, 0.6); k.box('gold', W(x + s * (jx - jw / 2 - 0.02)), C.portalH / 2, z + 0.32, 0.04, C.portalH, 0.62); }
   k.box(K('marble'), W(x), C.portalH + 0.3, z + 0.34, C.portalW + 2 * jw, 0.6, 0.64); k.box('gold', W(x), C.portalH + 0.02, z + 0.34, C.portalW, 0.04, 0.66);
   // двустворчатая дверь: бронза с латунью, стекло, ручки-кольца; над ней — веер-фрамуга с неоном
   for (const s of [-1, 1]) { const dx = x + s * C.portalW / 4;
     k.box(K('bronze'), W(dx), 1.55, z + 0.28, C.portalW / 2 - 0.06, 3.1, 0.08); k.box(K('glassD'), W(dx), 1.75, z + 0.33, C.portalW / 2 - 0.6, 2.1, 0.02);
     k.torus('gold', W(x + s * 0.22), 1.2, z + 0.35, 0.12, 0.025, [0, 0, 0]); }
-  k.box('dark', W(x), 3.75, z + 0.25, C.portalW, 1.3, 0.06);
+  k.box('dark', W(x), 3.75, z + 0.25, C.portalW - 0.1, 1.3, 0.06);
   for (let i = 0; i < 7; i++) { const a = 0.35 + i * (Math.PI - 0.7) / 6; k.add('pinkN', new THREE.BoxGeometry(0.05, 0.9, 0.03), W(x + Math.cos(a) * 0.55), 3.3 + Math.sin(a) * 0.55, z + 0.3, [0, 0, a - Math.PI / 2]); }   // веер-фрамуга
   // козырёк: плита со свесом, кромка с лампочками, снизу — потолок с огнями; две латунные колонны
   const cz = (z + 0.2 + C.canopyZ + 0.35) / 2, cd = C.canopyZ + 0.35 - z - 0.2;
@@ -197,16 +201,16 @@ function makeCosmos(k: Kit) {
 
 // ——— Шпиль: тяжёлый нижний объём, портик, бронзовые двери, лестница, парадная ось от аллеи ———
 function makeSpire(k: Kit) {
-  const z = FACADE_Z, Pt = SPIRE_PORTICO, top = Pt.h + Pt.top, bw = 20.4, bz0 = z - 6;
+  const z = FACADE_Z, Pt = SPIRE_PORTICO, top = Pt.h + Pt.top, bw = 20.4, bz0 = z - 5.7;   // задняя грань — не в плоскости окон башни (z 22)
   // вестибюльный объём: гранитный цоколь, мрамор выше, высокие окна с бронзовыми рёбрами
-  k.box(K('graniteDark'), W(0), 0.8, (bz0 + z) / 2, bw, 1.6, z - bz0); k.box(K('marble'), W(0), (1.6 + top) / 2, (bz0 + z - 0.1) / 2, bw - 0.2, top - 1.6, z - bz0 - 0.1);
+  k.box(K('graniteDark'), W(0), 0.81, (bz0 + z + 0.04) / 2, bw, 1.6, z - bz0 + 0.04);   // лицо на 4 см впереди стилобата k.box(K('marble'), W(0), (1.6 + top) / 2, (bz0 + z - 0.1) / 2, bw - 0.2, top - 1.6, z - bz0 - 0.1);
   k.box('gold', W(0), top + 0.12, (bz0 + z) / 2, bw + 0.3, 0.24, z - bz0 + 0.3); k.box(K('graniteDark'), W(0), 1.66, z + 0.06, bw, 0.12, 0.12);
   for (const s of [-1, 1]) for (let i = 0; i < 2; i++) { const wx = s * (4.6 + i * 2.7); if (Math.abs(wx) > bw / 2 - 1) continue;
     k.box(K('glassD'), W(wx), 4.2, z - 0.08, 1.5, 4.6, 0.04); k.add(K('bronze'), new THREE.BoxGeometry(0.1, 4.7, 0.18), W(wx), 4.2, z - 0.05); }
-  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) k.box(K('glassD'), W(s * (bw / 2 + 0.01)), 4.2, bz0 + 1.2 + i * 1.8, 0.04, 4.6, 1.2);
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) k.box(K('glassD'), W(s * (bw / 2 - 0.09)), 4.2, bz0 + 1.2 + i * 1.8, 0.04, 4.6, 1.2);
   // колонны портика: бронзовая база, гранитный ствол, латунная капитель; антаблемент с карнизом
   for (const [x, w] of SPIRE_COLS) { k.box(K('bronze'), W(x), 0.2, Pt.z, w + 0.16, 0.4, w + 0.16); k.box(K('granite'), W(x), Pt.h / 2 + 0.2, Pt.z, w, Pt.h - 0.4 - 0.3, w); k.box('gold', W(x), Pt.h - 0.15, Pt.z, w + 0.2, 0.3, w + 0.2); }
-  const ew = 2 * SPIRE_COLS[4][0] * -1 + 1.6; k.box(K('marble'), W(0), Pt.h + Pt.top / 2, Pt.z, ew, Pt.top, 1.5); k.box('gold', W(0), Pt.h + 0.05, Pt.z + 0.02, ew + 0.04, 0.1, 1.54); k.box('gold', W(0), top + 0.1, Pt.z + 0.05, ew + 0.4, 0.2, 1.7);
+  const ew = 2 * SPIRE_COLS[4][0] * -1 + 1.6; k.box(K('marble'), W(0), Pt.h + Pt.top / 2, Pt.z, ew, Pt.top, 1.5); k.box('gold', W(0), Pt.h + 0.04, Pt.z + 0.02, ew + 0.04, 0.1, 1.54); k.box('gold', W(0), top + 0.1, Pt.z + 0.05, ew + 0.4, 0.2, 1.7);
   // бронзовые двери с солнцем-фрамугой
   const dw = 2 * (SPIRE_COLS[0][0] * -1) - SPIRE_COLS[0][1] - 0.1;
   for (const s of [-1, 1]) { k.box(K('bronze'), W(s * dw / 4), 2.3, z + 0.06, dw / 2 - 0.05, 4.6, 0.1); k.box(K('glassD'), W(s * dw / 4), 2.6, z + 0.12, dw / 2 - 0.6, 3.2, 0.02); k.box('gold', W(s * 0.12), 2.1, z + 0.14, 0.05, 0.9, 0.05); }
@@ -248,7 +252,7 @@ function makeAutomatics(k: Kit) {
   k.box('dark', W(Bb.x), Bb.y + Bb.h / 2, Bb.z, Bb.w + 0.2, Bb.h + 0.2, 0.16);
   k.add(K('bill0'), new THREE.PlaneGeometry(Bb.w, Bb.h), W(Bb.x), Bb.y + Bb.h / 2, Bb.z + 0.085); k.add(K('bill1'), new THREE.PlaneGeometry(Bb.w, Bb.h), W(Bb.x), Bb.y + Bb.h / 2, Bb.z - 0.085, [0, Math.PI, 0]);
   for (const f of [-1, 1]) { k.box('steel', W(Bb.x), Bb.y - 0.12, Bb.z + f * 0.45, Bb.w, 0.05, 0.6);
-    for (const u of [-1.7, 0, 1.7]) { k.box('dark', W(Bb.x + u), Bb.y + Bb.h + 0.25, Bb.z + f * 0.25, 0.04, 0.5, 0.04); k.box('dark', W(Bb.x + u), Bb.y + Bb.h + 0.5, Bb.z + f * 0.45, 0.04, 0.04, 0.45); k.box('lampN', W(Bb.x + u), Bb.y + Bb.h + 0.45, Bb.z + f * 0.68, 0.3, 0.05, 0.14); } }
+    for (const u of [-1.7, 0, 1.7]) { k.box('dark', W(Bb.x + u), Bb.y + Bb.h + 0.25, Bb.z + f * 0.05, 0.04, 0.5, 0.04); k.box('dark', W(Bb.x + u), Bb.y + Bb.h + 0.5, Bb.z + f * 0.37, 0.04, 0.04, 0.66); k.box('lampN', W(Bb.x + u), Bb.y + Bb.h + 0.45, Bb.z + f * 0.68, 0.3, 0.05, 0.14); } }
 }
 
 // ——— кафе «Луна» и «Родник»: зал первого этажа ———
@@ -258,19 +262,19 @@ function makeCafes(k: Kit) {
     k.box('cream', W(sh.x), S.h / 2, (back + zb) / 2, sh.w, S.h, zb - back, 0, 3);                                         // подсобка
     for (const s of [-1, 1]) k.box(luna ? 'paintCoral' : 'paintTeal', W(sh.x + s * (sh.w / 2 - S.t / 2)), S.h / 2, (zb + FACADE_Z) / 2, S.t, S.h, S.depth);
     k.box(K(luna ? 'parquet' : 'tileW'), W(sh.x), 0.025, (zb + FACADE_Z) / 2, iw, 0.05, S.depth);                       // пол зала
-    k.box(K('walnut'), W(sh.x), 2.0, zb + 0.03, iw, 4.0, 0.06);                                                             // задняя стена — шпон
+    k.box(K('walnut'), W(sh.x), 2.0, zb + 0.04, iw, 4.0, 0.06);                                                             // задняя стена — шпон
     k.box('cream', W(sh.x), S.h - 0.05, (zb + FACADE_Z) / 2, iw, 0.1, S.depth);                                            // потолок
     // витрины по бокам от двери, фрамуга, латунный порог
     const half = (sh.w - S.door) / 2;
-    for (const s of [-1, 1]) { const hx = sh.x + s * (S.door / 2 + half / 2); k.box('glass', W(hx), 2.0, FACADE_Z - 0.06, half - 0.2, 3.4, 0.04); k.box('steel', W(sh.x + s * S.door / 2), S.h / 2, FACADE_Z - 0.06, 0.12, S.h, 0.12); k.box('steel', W(hx), 0.15, FACADE_Z - 0.06, half, 0.3, 0.12); }
-    k.box('glass', W(sh.x), 3.3, FACADE_Z - 0.06, S.door, 1.6, 0.04); k.box('steel', W(sh.x), 2.42, FACADE_Z - 0.06, S.door, 0.08, 0.12); k.box('gold', W(sh.x), 0.01, FACADE_Z - 0.05, S.door, 0.02, 0.2);
+    for (const s of [-1, 1]) { const hx = sh.x + s * (S.door / 2 + half / 2); k.box('glass', W(hx), 2.0, FACADE_Z - 0.06, half - 0.2, 3.4, 0.04); k.box('steel', W(sh.x + s * S.door / 2), S.h / 2, FACADE_Z - 0.05, 0.12, S.h, 0.14); k.box('steel', W(hx), 0.15, FACADE_Z - 0.06, half, 0.3, 0.12); }
+    k.box('glass', W(sh.x), 3.3, FACADE_Z - 0.06, S.door, 1.6, 0.04); k.box('steel', W(sh.x), 2.42, FACADE_Z - 0.06, S.door, 0.08, 0.12); k.box('gold', W(sh.x), 0.02, FACADE_Z - 0.05, S.door, 0.02, 0.2);
     // прилавок: шпон, латунный кант, сверху стекло витрины; за ним — полки с посудой и машина
     const [cx, cz, cw, cd] = cafeCounter(sh);
     k.box(K('walnut'), W(cx), 0.5, cz, cw, 1.0, cd); k.box('gold', W(cx), 1.02, cz, cw + 0.04, 0.04, cd + 0.04); k.box('glass', W(cx), 1.22, cz + 0.05, cw - 0.2, 0.36, cd - 0.25);
     const r = rnd(31 + i);
     for (let j = 0; j < Math.floor(cw / 0.5); j++) k.cyl(j % 3 ? 'cream' : luna ? 'pink' : 'mint', W(cx - cw / 2 + 0.3 + j * 0.5), 1.1, cz + 0.05, 0.14, 0.12, 0.13, 10);   // лотки пломбира / стаканы
     for (const y of [1.6, 2.2, 2.8]) { k.box(K('walnut'), W(sh.x), y, zb + 0.22, iw - 0.6, 0.04, 0.34); for (let j = 0; j < 10; j++) k.cyl(r() < 0.5 ? 'glass' : 'cream', W(sh.x - iw / 2 + 0.6 + j * (iw - 1.2) / 9), y + 0.1, zb + 0.22, 0.04, 0.16 + r() * 0.08, 0.05, 8); }
-    if (luna) { k.box('steel', W(cx + cw / 2 - 0.5), 1.25, cz - 0.05, 0.6, 0.42, 0.45); k.box('dark', W(cx + cw / 2 - 0.5), 1.5, cz - 0.05, 0.62, 0.06, 0.47); k.cyl('gold', W(cx + cw / 2 - 0.5), 1.62, cz - 0.05, 0.08, 0.2, 0.08, 10); }   // кофемашина
+    if (luna) { k.box('steel', W(cx + cw / 2 - 0.5), 1.27, cz - 0.05, 0.6, 0.42, 0.45); k.box('dark', W(cx + cw / 2 - 0.5), 1.5, cz - 0.05, 0.62, 0.06, 0.47); k.cyl('gold', W(cx + cw / 2 - 0.5), 1.62, cz - 0.05, 0.08, 0.2, 0.08, 10); }   // кофемашина
     else for (const [ax, az] of RODNIK_SODA) { k.box('teal', W(ax), 0.85, az, 0.7, 1.7, 0.9); k.box('cream', W(ax + 0.36), 1.15, az, 0.02, 0.5, 0.6); k.box('dark', W(ax + 0.36), 0.62, az, 0.03, 0.3, 0.4); k.cyl('glass', W(ax + 0.42), 0.68, az, 0.05, 0.14, 0.04, 8); k.box('cream', W(ax), 1.75, az, 0.72, 0.1, 0.92); }   // автоматы газводы у стены
     plaque(k, luna ? 'menuL' : 'menuR', W(sh.x), 3.35, zb + 0.08, 2.2, 1.1, 0, 'gold');
     for (let j = 0; j < 3; j++) { const lx = sh.x - iw / 2 + iw * (j + 0.5) / 3; k.cyl('dark', W(lx), S.h - 0.45, FACADE_Z - S.depth / 2, 0.01, 0.8, 0.01, 4); k.sphere(luna ? 'goldN' : 'lampN', W(lx), S.h - 0.9, FACADE_Z - S.depth / 2, 0.16); }
@@ -282,19 +286,19 @@ const chairList = (): InstP[] => PROSPECT_SHOPS.flatMap(sh => cafeChairs(sh).map
 // ——— «Здоровье»: поликлиника ———
 function makeHealth(k: Kit) {
   const H = P.health, z = HEALTH_FRONT_Z, x1 = H.x + H.w / 2;
-  k.box(K('tileW'), W(H.x), 0.6, z + 0.03, H.w + 0.06, 1.2, 0.06);                                                        // кафельный цоколь
-  k.box(K('tileW'), W(H.x), 3.3, z + 0.03, H.w + 0.06, 0.5, 0.06);                                                        // межэтажный пояс
+  k.box(K('tileW'), W(H.x), 0.61, z, H.w + 0.06, 1.2, 0.1);                                                        // кафельный цоколь
+  k.box(K('tileW'), W(H.x), 3.3, z, H.w + 0.06, 0.5, 0.1);                                                        // межэтажный пояс
   // окна в два ряда: рама, переплёт, подоконник; вечером горят (winLit)
   const win = (wx: number, y0: number, h: number) => { k.box('winLit', W(wx), y0 + h / 2, z + 0.03, 1.8, h, 0.04); k.box('white', W(wx), y0 + h / 2, z + 0.07, 0.07, h, 0.05); k.box('white', W(wx), y0 + h * 0.7, z + 0.07, 1.8, 0.06, 0.05);
     for (const s of [-1, 1]) k.box('white', W(wx + s * 0.93), y0 + h / 2, z + 0.07, 0.08, h + 0.08, 0.06); k.box('white', W(wx), y0 + h + 0.04, z + 0.07, 1.94, 0.08, 0.06); k.box('steel', W(wx), y0 - 0.04, z + 0.12, 2.0, 0.06, 0.2); };
   for (const wx of [-67, -64, -52, -49]) win(wx, 1.4, 1.6);
   for (const wx of [-67, -64, -61.3, -54.7, -52, -49]) win(wx, 4.0, 1.8);   // над дверью — зелёный крест, окна по бокам от него
   // красный крест на белом диске — фонарь-флажок на углу, виден вдоль Проспекта
-  { const cx = x1 + 0.55; k.box('steel', W(x1 + 0.12), 4.6, z - 0.4, 0.24, 0.1, 0.1); k.cyl('white', W(cx), 4.6, z - 0.4, 0.62, 0.16, 0.62, 28, [0, 0, Math.PI / 2]);
+  { const cx = x1 + 0.55; k.box('steel', W(x1 + 0.25), 4.6, z - 0.4, 0.6, 0.1, 0.1); k.cyl('white', W(cx), 4.6, z - 0.4, 0.62, 0.16, 0.62, 28, [0, 0, Math.PI / 2]);
     for (const f of [-1, 1]) { k.box(K('redCross'), W(cx + f * 0.09), 4.6, z - 0.4, 0.02, 0.8, 0.26); k.box(K('redCross'), W(cx + f * 0.09), 4.6, z - 0.4, 0.02, 0.26, 0.8); } }
   plaque(k, 'clinic', W(H.x + 3.6), 1.9, z + 0.04, 1.6, 0.8, 0, 'gold');
   // площадка у двери и пандус для колясок вдоль фасада с перилами
-  const R = HEALTH_RAMP; k.box(K('granite'), W(H.x), 0.07, z + 1.2, 5.2, 0.14, 2.4);
+  const R = HEALTH_RAMP; k.box(K('granite'), W(H.x), 0.08, z + 1.25, 5.2, 0.14, 2.42);
   { const L = R.x1 - R.x0, g = new THREE.BoxGeometry(L, 0.1, R.w); k.add(K('granite'), g, W((R.x0 + R.x1) / 2), 0.05, z + R.w / 2 + 0.05, [0, 0, Math.atan2(0.1, L)]); }
   for (let i = 0; i <= 4; i++) k.cyl('steel', W(R.x0 + i * (R.x1 - R.x0) / 4), 0.5, z + R.w + 0.05, 0.03, 1.0, 0.03, 8);
   k.cyl('steel', W((R.x0 + R.x1) / 2), 0.95, z + R.w + 0.05, 0.035, R.x1 - R.x0, 0.035, 8, [0, 0, Math.PI / 2]);
@@ -322,6 +326,52 @@ function makeIzobilie(k: Kit) {
   k.cyl('red', W(x), 0.82, z + 1.1, 0.025, 2.4, 0.025, 6, [0, 0, Math.PI / 2]);   // шнур поперёк входа
 }
 
+// ——— Котлован «Дворец Труда» и свалка Выставки (#130, #131) ———
+/** Забор из досок вместо голой нержавейки, щит стройки, башенный кран на уступе, каркас первого этажа с арматурой на дне,
+ *  вагончик прораба на кромке; на пустыре рядом — списанный трамвай Проспекта, в нём живут, и щит свалки */
+function makeKotlovan(k: Kit) {
+  const Ko = P.kotlovan, r = rnd(4077);
+  for (const b of KOTLOVAN_FENCE()) { const X = b.w > b.d, len = X ? b.w : b.d;
+    k.box('planks', b.x, 1.1, b.z, X ? len : 0.08, 2.2, X ? 0.08 : len);
+    for (let a = -len / 2; a <= len / 2 + 0.01; a += 2.5) k.box(K('post'), b.x + (X ? a : 0), 1.2, b.z + (X ? 0 : a), 0.14, 2.4, 0.14);
+    for (let a = -len / 2 + 1.25; a < len / 2; a += 7.5) if (r() < 0.6) k.box('paintMustard', b.x + (X ? a + r() * 2 : 0), 0.6 + r() * 0.9, b.z + (X ? 0 : a + r() * 2) + (X ? -0.06 : 0), X ? 1.1 : 0.03, 0.8, X ? 0.03 : 1.1); }   // латки крашеной фанеры
+  // щит стройки над забором, лицом к улице
+  const bx = (Ko.x0 + Ko.x1) / 2, bz = Ko.z0 + 0.6;
+  for (const s of [-1, 1]) k.box('planks', W(bx + s * 4.6), 2.5, bz, 0.2, 5.0, 0.2);
+  plaque(k, 'stroika', W(bx), 3.6, bz - 0.12, 10, 2.6, Math.PI, 'planks');
+  // кран: решётчатая башня на втором уступе, стрела над Котлованом, противовес, кабина, крюк с бадьёй
+  const [cx, cz] = CRANE, y0 = -4.6, top = 26, m = 0.8;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.box('rust', W(cx + sx * m), (y0 + top) / 2, cz + sz * m, 0.28, top - y0, 0.28);
+  for (let y = y0 + 1.2; y < top; y += 2.4) { for (const s of [-1, 1]) { k.box('rust', W(cx), y, cz + s * m, 2 * m, 0.16, 0.16); k.box('rust', W(cx + s * m), y, cz, 0.16, 0.16, 2 * m); }
+    const g = new THREE.BoxGeometry(0.08, Math.hypot(2.4, 2 * m), 0.08); g.rotateZ(Math.atan2(2 * m, 2.4)); k.add('rust', g, W(cx), y + 1.2, cz - m); k.add('rust', g.clone(), W(cx), y + 1.2, cz + m); }
+  k.box('concrete', W(cx), y0 + 0.5, cz, 3.2, 1.0, 3.2);
+  k.box('mustard', W(cx + 12), top + 0.6, cz, 28, 1.0, 1.0); k.box('mustard', W(cx - 5), top + 0.6, cz, 10, 1.0, 1.0); k.box('concrete', W(cx - 8.5), top - 0.4, cz, 2.6, 2.0, 1.6);
+  k.box('mustard', W(cx + 1.2), top - 1.0, cz + 1.0, 1.6, 1.8, 1.4); k.box('glass', W(cx + 2.02), top - 0.8, cz + 1.0, 0.03, 1.0, 1.2);
+  k.cyl('steel', W(cx), top + 3.4, cz, 0.12, 5.6, 0.12, 6); for (const s of [-1, 1]) { const g = new THREE.CylinderGeometry(0.03, 0.03, Math.hypot(s > 0 ? 24 : 8, 5), 4); g.rotateZ(Math.atan2(s > 0 ? 24 : 8, 5) * -s); k.add('dark', g, W(cx + s * (s > 0 ? 12 : 4)), top + 3.6, cz); }
+  const hx = cx + 17; k.box('dark', W(hx), top, cz, 1.0, 0.4, 1.2); k.cyl('dark', W(hx), (top + 4) / 2, cz, 0.02, top - 4, 0.02, 4); k.cyl('rust', W(hx), 3.4, cz, 0.7, 1.4, 0.5, 12);
+  // каркас на дне: колонны с торчащей арматурой, недолитая плита
+  const fy = -14.6, fx = (Ko.x0 + Ko.x1) / 2, fz = (Ko.z0 + Ko.z1) / 2;
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) { const px = fx - 6 + i * 6, pz = fz - 3 + j * 6, h = 3.4 + r() * 1.2; k.box('concrete', W(px), fy + h / 2, pz, 0.5, h, 0.5);
+    for (let q = 0; q < 4; q++) k.cyl('rust', W(px + (q % 2 ? 0.15 : -0.15)), fy + h + 0.5, pz + (q < 2 ? 0.15 : -0.15), 0.015, 1.0 + r() * 0.6, 0.015, 4, [r() * 0.3 - 0.15, 0, r() * 0.3 - 0.15]); }
+  k.box('concrete', W(fx - 3), fy + 3.55, fz - 3, 6.5, 0.3, 0.6); k.box('concrete', W(fx - 3), fy + 3.6, fz, 5.5, 0.22, 6);
+  // вагончик прораба на кромке
+  const tx = Ko.x1 - 9, tz = Ko.z0 + 2.2; k.box('paintTeal', W(tx), 1.45, tz, 6, 2.5, 2.3); k.box('rust', W(tx), 2.75, tz, 6.2, 0.1, 2.5); k.box('dark', W(tx - 1.5), 1.6, tz - 1.16, 1.2, 0.8, 0.04); k.box('planks', W(tx + 1.8), 1.2, tz - 1.16, 0.9, 2.0, 0.04);
+  for (const s of [-1, 1]) k.box('concrete', W(tx + s * 2.3), 0.1, tz, 0.6, 0.2, 2.0);
+  // списанный трамвай на шпалах: облезлый красный, выбитые окна, печная труба и бельё — в нём живут
+  const [wx, wz] = TRAM_WRECK;
+  for (const o of [-3.2, 0, 3.2]) k.box('planks', W(wx), 0.12, wz + o, 2.6, 0.24, 0.3);
+  k.box('red', W(wx), 1.5, wz, 2.4, 2.4, 9); k.box('cream', W(wx), 2.86, wz, 2.5, 0.32, 9.2); k.box('dark', W(wx), 0.42, wz, 2.0, 0.36, 8);
+  for (let i = 0; i < 6; i++) { const oz = wz - 3.5 + i * 1.4; for (const s of [-1, 1]) k.box(r() < 0.35 ? 'planks' : 'glass', W(wx + s * 1.21), 2.0, oz, 0.04, 0.9, 1.1); }
+  for (let i = 0; i < 7; i++) k.box('rust', W(wx + (r() < 0.5 ? -1.22 : 1.22)), 0.8 + r() * 1.4, wz - 4 + r() * 8, 0.03, 0.3 + r() * 0.5, 0.4 + r() * 0.8);
+  k.cyl('rust', W(wx + 0.6), 3.6, wz + 2.6, 0.08, 1.2, 0.08, 8); k.cyl('dark', W(wx + 0.6), 4.25, wz + 2.6, 0.14, 0.1, 0.12, 8);
+  plaque(k, 'tramPlate', W(wx), 2.86, wz - 4.62, 1.6, 0.26, Math.PI, 'cream');
+  for (const s of [-1, 1]) k.cyl('planks', W(wx + s * 3.2), 1.0, wz + 1, 0.05, 2.0, 0.05, 6); k.cyl('dark', W(wx), 1.95, wz + 1, 0.008, 6.4, 0.008, 4, [0, 0, Math.PI / 2]);
+  for (let i = 0; i < 5; i++) k.box(i % 2 ? 'canvasG' : 'cream', W(wx - 2.4 + i * 1.1), 1.55, wz + 1, 0.7, 0.8, 0.02);
+  // щит свалки
+  const [sx, sz] = DUMP_SIGN; k.cyl('planks', W(sx), 1.6, sz, 0.09, 3.2, 0.09, 8); plaque(k, 'dump', W(sx), 2.6, sz - 0.1, 1.8, 0.8, Math.PI, 'planks');
+}
+const KOTLOVAN_FENCE = () => { const Ko = P.kotlovan; return PLATEAU_BOXES.filter(b => b.kind === 'fence' && b.x - W(0) >= Ko.x0 - 1 && b.x - W(0) <= Ko.x1 + 1 && b.z >= Ko.z0 - 1 && b.z <= Ko.z1 + 1); };
+
 // ——— «Аврора»: двери за колоннадой и афиши в световых коробах ———
 function afishaTex() {
   return canvas(256, 384, g => { g.fillStyle = mix(PAL.rustDark, PAL.coral, 0.25); g.fillRect(0, 0, 256, 384); g.strokeStyle = PAL.vaultYellow; g.lineWidth = 6; g.strokeRect(10, 10, 236, 364);
@@ -337,7 +387,7 @@ function makeAurora(k: Kit) {
 
 /** Огни района: бегущие лампочки по времени, ночью горят плафоны и торшеры */
 export function Prospekt() {
-  const built = useMemo(() => { const k = new Kit(); makeBoulevard(k); makeRest(k); makeCosmos(k); makeSpire(k); makeAutomatics(k); makeCafes(k); makeHealth(k); makeIzobilie(k); makeAurora(k); return meshesOf(k); }, []);
+  const built = useMemo(() => { const k = new Kit(); makeBoulevard(k); makeRest(k); makeCosmos(k); makeSpire(k); makeAutomatics(k); makeCafes(k); makeHealth(k); makeIzobilie(k); makeAurora(k); makeKotlovan(k); return meshesOf(k); }, []);
   useEffect(() => () => built.forEach(m => m.geometry.dispose()), [built]);
   const globes = useMemo(() => { const g = new THREE.SphereGeometry(0.38, 18, 12), M = PMT(), list = [...LAMP_GLOBES(), ...SPIRE_TORCH], m = new THREE.InstancedMesh(g, M.globe, list.length), o = new THREE.Object3D();
     list.forEach(([x, z], i) => { const torch = i >= list.length - SPIRE_TORCH.length; o.position.set(W(x), torch ? 3.62 : 6.2, z); o.scale.setScalar(torch ? 0.75 : 1); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.raycast = () => {}; return m; }, []);
