@@ -34,6 +34,9 @@ function makeSlumMats() {
     plaster: pbr('plaster_peeling', 2.5, { color: pale(PAL.cream, 0.3) }), lino: pbr('linoleum_worn', 2, { color: pale(PAL.coral, 0.4) }),
     plate: pbr('metal_plate', 1.5, { color: pale(PAL.steel, 0.3), metal: 0.6 }), chipped: pbr('paint_chipped_metal', 1.5, { color: pale(PAL.teal, 0.3), metal: 0.4 }),
     tile: pbr('tile_ceramic', 1, { color: pale(PAL.cream, 0.3) }),
+    // облезлые фасады домов вдоль улицы (#113): силикатный кирпич под отбитой штукатуркой, потёки под окнами, копоть над трубами буржуек
+    brickW: pbr('silicate_brick', 1.2, { color: pale(PAL.cream, 0.35) }), stain: pbr('cracked_concrete_wall', 2, { color: mix(PAL.concreteDark, PAL.sandDark, 0.5) }),
+    soot: pbr('cracked_concrete_wall', 2, { color: mix(PAL.concreteDark, PAL.rustDark, 0.35) }),
     // бар «Сто грамм»: барабан крашен когда-то оранжевым, грузовик — кораллом; краска облезла до металла
     drum: pbr('paint_chipped_metal', 2, { color: pale(PAL.mustard, 0.25), metal: 0.4 }), truck: pbr('paint_chipped_metal', 1.6, { color: pale(PAL.coral, 0.2), metal: 0.4 }),
     // дальние хребты: туман сюда не дотягивается (SKY.far 520 м), дымку красим сами в цвет горизонта (Ridges)
@@ -364,23 +367,45 @@ function makeStation(kk: Kit) {
   k.box('concrete', W(St.x), St.h / 2, St.z, St.w, St.h, St.d, 0);
   k.box('white', W(St.x), St.h + 0.4, St.z, St.w + 4, 0.8, St.d + 6); k.box('steel', W(St.x), St.h + 0.02, fz - 2.95, St.w + 4, 0.1, 0.1);
   k.box('concrete', W(St.x), 0.3, fz - 0.06, St.w + 0.1, 0.6, 0.12);   // цоколь
-  for (let i = 0; i <= n; i++) k.box('cream', W(St.x - St.w / 2 + i * step), St.h / 2, fz - 0.05, 0.6, St.h, 0.1);   // лопатки
+  for (let i = 0; i <= n; i++) k.box('cream', W(Math.min(Math.max(St.x - St.w / 2 + i * step, St.x - St.w / 2 + 0.3), St.x + St.w / 2 - 0.3)), St.h / 2, fz - 0.05, 0.6, St.h, 0.1);   // лопатки (крайние — не за углом)
   for (let i = 0; i < n; i++) { const cx = St.x - St.w / 2 + (i + 0.5) * step; if (i === n / 2 - 1 || i === n / 2) continue;
     k.box('dark', W(cx), 3.4, fz - 0.03, step - 0.9, 4.6, 0.04); k.box('glass', W(cx), 3.4, fz - 0.08, step - 0.9, 4.6, 0.03);
     for (const y of [2.3, 4.5]) k.box('steel', W(cx), y, fz - 0.1, step - 0.9, 0.06, 0.05); k.box('steel', W(cx), 3.4, fz - 0.1, 0.06, 4.6, 0.05); }
   // портал: двустворчатые двери в остеклении, над ними козырёк на кронштейнах и часы
   k.box('dark', W(St.x), 1.6, fz - 0.05, step * 2 - 0.9, 3.2, 0.06); for (const s of [-1, 1]) k.box('glass', W(St.x + s * 0.9), 1.4, fz - 0.1, 1.7, 2.6, 0.03); k.box('steel', W(St.x), 1.4, fz - 0.11, 0.08, 2.6, 0.05);
   k.box('white', W(St.x), 2.98, fz - 1.6, step * 2 + 1, 0.22, 3.2); k.box('steel', W(St.x), 2.84, fz - 3.15, step * 2 + 1, 0.12, 0.1);   // козырёк консолью, над ним — вывеска (Plateau.tsx)
-  const cx = St.x + St.w / 2 - step / 2; k.cyl('cream', W(cx), 6.35, fz - 0.05, 0.55, 0.12, 0.55, 24, [Math.PI / 2, 0, 0]); k.box('dark', W(cx), 6.5, fz - 0.12, 0.05, 0.36, 0.02); k.add('dark', new THREE.BoxGeometry(0.05, 0.26, 0.02), W(cx + 0.1), 6.3, fz - 0.12, [0, 0, -2.1]);   // часы стоят на 9:47, как на Шпиле
+  const cx = St.x + St.w / 2 - step / 2; k.cyl('cream', W(cx), 6.35, fz - 0.05, 0.55, 0.12, 0.55, 24, [Math.PI / 2, 0, 0]); k.box('dark', W(cx), 6.5, fz - 0.12, 0.05, 0.36, 0.02); k.add('dark', new THREE.BoxGeometry(0.05, 0.26, 0.02), W(cx + 0.1), 6.3, fz - 0.12, [0, 0, -2.1]); k.box('steel', W(cx), (6.85 + St.h) / 2, fz - 0.06, 0.1, St.h - 6.85 + 0.02, 0.08);   // часы стоят на 9:47, как на Шпиле; подвешены к карнизу на скобе
   k.box('cyan', W(St.x), St.h - 0.6, fz - 0.09, St.w - 6, 0.15, 0.15);
 }
 
 /** Глухие торцы домов, что смотрят на площадь Арки (#090: «хрень за домами» — голая стена у площади): выцветшая роспись по штукатурке */
 const MURALS = (() => { const west = SLUM_FRONT.filter(h => h[0] < 0).sort((a, b) => b[0] - a[0])[0], east = SLUM_FRONT.filter(h => h[0] > 0).sort((a, b) => a[0] - b[0])[0];
   return [{ h: west, s: 1, text: 'ЛУЧШЕЕ — ВПЕРЕДИ!', sub: 'Выставка «Прогресс-2077» · вход через Арку' }, { h: east, s: -1, text: 'ПЕЙТЕ КВАС', sub: 'холодный · у Арки · 3 крышки' }]; })();
-/** Весь второй заход района. Монтирует Plateau.tsx рядом с SlumStreet */
+/** #113 фактуры домов вдоль улицы: штукатурка на простенках облетела до кирпича, под подоконниками — потёки, из форточек торчат трубы
+ *  буржуек с копотью над окном (в домах топят чем придётся). Всё — на 1–3 см перед стеной, на простенках между окнами и выше 3,4 м */
+function makeWear(kk: Kit) {
+  const k = K(kk), r = rnd(1130), fz = SLUM_FRONT_Z;
+  SLUM_FRONT.forEach(([x, , w, , f]) => {
+    const n = Math.max(2, Math.floor(w / 3.1)), sp = w / n, cxs = Array.from({ length: n }, (_, i) => x - w / 2 + sp * (i + 0.5));   // окна — как в SlumStreet.makeHouses
+    const piers = ([[x - w / 2 + 0.45, cxs[0] - 0.98], ...cxs.slice(1).map((c, i) => [cxs[i] + 0.98, c - 0.98]), [cxs[n - 1] + 0.98, x + w / 2 - 0.45]] as [number, number][]).filter(([a, b]) => b - a > 0.45);
+    for (let fl = 1; fl < f; fl++) { const y = 3.8 + (fl - 1) * 3.1 + 1.55;
+      for (const [a, b] of piers) if (r() < 0.4) {   // отбитая штукатурка: кирпич, по краю — светлый скол
+        const pw = Math.min(b - a - 0.04, 0.45 + r() * 0.75), px = a + pw / 2 + r() * (b - a - pw), ph = 0.35 + r() * 0.65, py = y - 0.45 + r() * 0.9;
+        k.box(r() < 0.55 ? 'brick' : 'brickW', W(px), py, fz + 0.02, pw, ph, 0.02); k.box('cream', W(px), py + ph / 2 + 0.03, fz + 0.025, pw * (0.6 + r() * 0.4), 0.06, 0.03);
+      }
+      for (const c of cxs) { const roll = r();
+        if (roll < 0.3) { const sx = W(c + (r() - 0.5) * 0.7), sw = 0.2 + r() * 0.25; k.box('stain', sx, y - 1.2, fz + 0.015, sw, 0.5, 0.015); k.box('stain', sx + (r() - 0.5) * sw * 0.3, y - 1.65, fz + 0.015, sw * 0.55, 0.42, 0.015); }   // потёк под подоконником сужается книзу
+        else if (roll < 0.42) {   // труба буржуйки из форточки: колено вверх, над окном копоть
+          const px = W(c + 0.35), py = y + 0.45; k.cyl('steel', px, py, fz + 0.27, 0.07, 0.42, 0.07, 8, [Math.PI / 2, 0, 0]); k.cyl('steel', px, py + 0.5, fz + 0.48, 0.07, 1.0, 0.07, 8);
+          k.cyl('dark', px, py + 1.04, fz + 0.48, 0.12, 0.08, 0.12, 8); k.box('soot', px, y + 1.35, fz + 0.015, 0.55, 0.9, 0.015);
+        }
+      }
+    }
+  });
+}
 /** Всё неподвижное района — одним китом: один меш на материал (раньше девять китов давали ~200 вызовов отрисовки) */
-function makeAll(k: Kit) { for (const f of [makeGroundSlum, makeRim, makeSigns, makeVendors, makeShacks, makeShops, makeBar, makeCaravans, makeStation]) f(k); }
+function makeAll(k: Kit) { for (const f of [makeGroundSlum, makeRim, makeSigns, makeVendors, makeShacks, makeShops, makeBar, makeCaravans, makeStation, makeWear]) f(k); }
+/** Весь второй заход района. Монтирует Plateau.tsx рядом с SlumStreet */
 export function SlumOverhaul() {
   return <group name="slum-overhaul">
     <SBuilt make={makeAll} /><Ridges /><VendorProps />
