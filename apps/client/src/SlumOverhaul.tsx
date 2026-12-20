@@ -5,7 +5,7 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { PLATEAU, PLATEAU_X0, ARCH_KASSY, CARAVANS, ALL_SHACKS, SLUM_FENCES, fenceSpans, SLUM_FRONT, SLUM_SHOPS, SLUM_FRONT_Z, LIDA_SHACK, houseDoorDx, houseRoom, shopCounter, SHOP_FLOOR, slumFrontH, SLUM_ROAD, ARCH_PLAZA, ROAD_HOLES, SERP_POINTERS, POINTER_Z, RULES_SIGN, BAR, SLUM_BUMPS, ARCH_VENDORS, SLUM_POOR, vendorStall, KASSA, shackCells, shackFurniture, shackCellAt, type ShackCell, SLUM_GUIDES, GUIDE_H, guideY, TURN_ROTORS, TURNSTILES, turnstileX, rideTime } from '@db/shared';
+import { PLATEAU, PLATEAU_X0, ARCH_KASSY, CARAVANS, ALL_SHACKS, SLUM_FENCES, fenceSpans, SLUM_FRONT, SLUM_SHOPS, SLUM_FRONT_Z, LIDA_SHACK, houseDoorDx, houseRoom, shopCounter, shopWalk, SHOP_FLOOR, slumFrontH, SLUM_ROAD, ARCH_PLAZA, ROAD_HOLES, SERP_POINTERS, POINTER_Z, RULES_SIGN, BAR, SLUM_BUMPS, ARCH_VENDORS, SLUM_POOR, vendorStall, KASSA, shackCells, shackFurniture, shackCellAt, type ShackCell, SLUM_GUIDES, GUIDE_H, guideY, TURN_ROTORS, TURNSTILES, turnstileX, rideTime } from '@db/shared';
 import { Kit, MT, W, rnd, noRay, std, type MK } from './PlateauKit';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { pbr } from './pbr';
@@ -196,7 +196,7 @@ function makeVendors(kk: Kit) {
 }
 /** Продавцы за прилавками лавок (#113: в лавку вошёл — за прилавком человек, а не пусто). Стоят между полками и прилавком, лицом к двери;
  *  только вид — торгуют барахольщики у Арки и жители со своими разговорами. Рисуются, когда игрок ближе 35 м */
-const SELLERS = SLUM_FRONT.flatMap(([x, , w, d, , s], hi) => { if (s < 0) return [];
+const SELLERS = SLUM_FRONT.flatMap(([x, , w, d, , s], hi) => { if (!shopWalk(s)) return [];
   const zb = SLUM_FRONT_Z - houseRoom(d), [cx, , cw] = shopCounter(x, w, zb, x + houseDoorDx(hi, w, x));
   return [{ x: cx + ((hi % 3) - 1) * Math.max(0, cw / 2 - 0.6), z: zb + 0.93, look: { ...wastelandLook(hi + 5), ...(SLUM_SHOPS[s].red ? { sex: 'f' as const } : {}) } }]; });
 const SELLER_KIT = { bracelet: false, weapon: false };
@@ -302,7 +302,7 @@ const GOODS: Goods[] = [
 function makeShops(kk: Kit) {
   const k = K(kk), r = rnd(113), F = SHOP_FLOOR;
   SLUM_FRONT.forEach(([x, z, w, d, , shop], hi) => {
-    if (shop < 0) return;
+    if (!shopWalk(shop)) return;
     const front = z + d / 2, D = houseRoom(d), zb = front - D, door = x + houseDoorDx(hi, w, x), iw = w - 0.6, G = GOODS[shop % GOODS.length];
     k.ground(shop % 3 === 0 ? 'tile' : 'lino', W(x - iw / 2), zb, W(x + iw / 2), front - 0.3, 0.03);
     k.box('plaster', W(x), F - 0.04, zb + D / 2, iw, 0.06, D - 0.3); for (const s of [-1, 1]) k.box('plaster', W(x + s * (iw / 2 - 0.01)), F / 2, zb + D / 2 - 0.15, 0.02, F - 0.1, D - 0.3);
@@ -336,7 +336,6 @@ function makeShops(kk: Kit) {
     if (name.startsWith('ВИДЕО')) { k.box('dark', W(x), 2.6, zb + 0.5, 1.6, 0.9, 0.08); k.box('sky', W(x), 2.6, zb + 0.55, 1.45, 0.78, 0.01); }
     if (name.startsWith('ПАРИК')) { const sx = door > x ? -1 : 1; k.box('glass', W(x + sx * (iw / 2 - 0.02)), 1.6, front - 1.6, 0.01, 0.9, 0.7); }
     if (name.startsWith('ЛОМБАРД')) for (let i = 0; i < 9; i++) k.box('steel', W(cx - cw / 2 + 0.1 + i * cw / 8), 1.55, cz - 0.2, 0.02, 1.1, 0.02);   // решётка над прилавком
-    if (name.startsWith('КАЗИНО')) { const sx = door > x ? -1 : 1; k.box('red', W(x + sx * (w / 2 - 0.7)), 0.85, front - 1.6, 0.6, 1.7, 0.6); k.box('goldN', W(x + sx * (w / 2 - 1.01)), 1.25, front - 1.6, 0.02, 0.35, 0.4); }
     void r;
   });
 }

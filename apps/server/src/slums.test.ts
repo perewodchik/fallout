@@ -2,7 +2,7 @@
 // закрытые лачуги глухие, касса — стенами с кассиршей внутри, заборы не перекрывают переулки
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { WORLD, DIALOGS, INTERACT, PLATEAU, PLATEAU_X0, CROWD_LOOPS, SLUM_FOLK, SLUM_FRONT, ALL_SHACKS, SLUM_INFILL, SLUM_SHACKS, SLUM_KEEP, ARCH_KASSY, shackCells, shackCellAt, houseDoorDx, houseRoom, shove, type Box } from '@db/shared';
+import { WORLD, DIALOGS, INTERACT, PLATEAU, PLATEAU_X0, CROWD_LOOPS, SLUM_FOLK, SLUM_FRONT, ALL_SHACKS, SLUM_INFILL, SLUM_SHACKS, SLUM_KEEP, ARCH_KASSY, shackCells, shackCellAt, shopWalk, houseDoorDx, houseRoom, shove, type Box } from '@db/shared';
 
 const X0 = PLATEAU_X0, solid = WORLD.boxes.filter(b => b.kind !== 'bound' && b.x > 1900 && b.x < 2780);
 const blocked = (x: number, z: number, pad = 0.3) => solid.find(b => (b.y ?? 0) < 1.7 && Math.abs(b.x - x) < b.w / 2 + pad && Math.abs(b.z - z) < b.d / 2 + pad);
@@ -34,7 +34,7 @@ test('Сто первый: кассирша, барахольщики и бед�
 test('Сто первый: в каждую лавку первого этажа входят через дверь, внутри есть где стоять; жильё глухое (#113)', () => {
   SLUM_FRONT.forEach(([x, z, w, d, , shop], i) => {
     const front = z + d / 2, door = X0 + x + houseDoorDx(i, w, x);
-    if (shop < 0) { assert.ok(blocked(X0 + x, front - 1), `жилой дом ${x}: внутри пусто`); return; }
+    if (!shopWalk(shop)) { assert.ok(blocked(X0 + x, front - 1), `жилой дом или казино ${x}: внутри пусто`); return; }   // «Подкова» — зал за дверью (halls.ts)
     assert.ok(!blocked(door, front + 1.2), `лавка ${x}: дверь загорожена снаружи`);
     const r = reach([door, front + 1.5], [door, front - Math.min(2.2, houseRoom(d) - 2.6)]);
     assert.equal(r, null, `лавка ${x}: внутрь не войти, застряли у ${r}`);
