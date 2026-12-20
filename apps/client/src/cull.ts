@@ -20,7 +20,12 @@ THREE.Object3D.prototype.updateMatrixWorld = function (this: Node, force?: boole
 /** Кусок сцены: корень, шар в его осях; far — светится сквозь туман; lamp — внутри лампа: прячем только по расстоянию */
 interface Unit { o: Node; x: number; y: number; z: number; r: number; /** самая крупная деталь куска: мелочь вдали не рисуем */ big: number; far: boolean; lamp: boolean; level: boolean; body: boolean }
 interface Ball { x: number; y: number; z: number; r: number; big: number; far: boolean; lamp: boolean; any: boolean }
-const MAX_R = 24, PER_FRAME = 350;
+const MAX_R = 24;
+/** Обход сцены делится по времени, а не по числу узлов: 350 узлов за кадр — это ~270 кадров на мир в 94 тыс. узлов, и пока первый обход
+ *  не кончился, кусков нет и рисуется весь мир (стенд: первый кадр в коридоре убежища — 2 700 вызовов и 7,5 млн треугольников).
+ *  Пока кусков нет (первый обход, загрузка) — до 30 мс за кадр, дальше — 1,5 мс */
+const SLICE_FIRST = 30, SLICE = 1.5;
+let until = 0;
 let units: Unit[] = [], always: Node[] = [], next: Unit[] = [], nextAlways: Node[] = [], job: Generator<void, void> | null = null, rest = 0, seen = 0;
 const v = new THREE.Vector3(), m4 = new THREE.Matrix4(), ball = new THREE.Sphere();
 
@@ -38,7 +43,7 @@ const unfogged = (m: THREE.Material | THREE.Material[]) => (Array.isArray(m) ? m
 const glows = (m: THREE.Material | THREE.Material[]) => (Array.isArray(m) ? m : [m]).some(q => { const e = (q as THREE.MeshStandardMaterial)?.emissive; return !!e && e.r + e.g + e.b > 0.2 && (q as THREE.MeshStandardMaterial).emissiveIntensity > 0.3; });
 /** Обойти ветку. Вернуть шар, если её можно прятать целиком; null — нельзя (внутри уже выданы куски поменьше) */
 function* walk(o: Node, level: boolean, inBody = false): Generator<void, Ball | null> {
-  if (++seen % PER_FRAME === 0) yield;
+  if ((++seen & 63) === 0 && performance.now() > until) yield;
   level ||= o.name === 'level'; inBody ||= o.name === 'character';
   const p = o.position; if (o._px !== undefined && Math.abs(p.x - o._px) + Math.abs(p.y - o._py!) + Math.abs(p.z - o._pz!) > 0.5) o._moves = true; o._px = p.x; o._py = p.y; o._pz = p.z;
   const b: Ball = { x: 0, y: 0, z: 0, r: 0, big: 0, far: false, lamp: false, any: false };
@@ -79,7 +84,9 @@ export const nearby: Node[] = [];
 export const cullStats = { units: 0, hidden: 0 };
 /** Перед кадром: спрятать невидимое. px, pz — игрок (вокруг него тени) */
 export function cullBegin(scene: THREE.Scene, camera: THREE.Camera, px: number, pz: number, shade: number, shadows: boolean) {
-  if (job) { if (job.next().done) { job = null; rest = 60; } } else if (--rest <= 0) job = scan(scene);
+  until = performance.now() + (units.length ? SLICE : SLICE_FIRST);
+  if (!job && --rest <= 0) job = scan(scene);
+  if (job && job.next().done) { job = null; rest = 60; }
   camera.updateWorldMatrix(true, false); fr.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix, pv.copy(camera.matrixWorld).invert()));
   const fog = (scene.fog as THREE.Fog | null)?.far ?? 1e9, all = (camera as THREE.PerspectiveCamera).far ?? 1e9, cx = camera.position.x, cy = camera.position.y, cz = camera.position.z, ce = camera.matrixWorld.elements, fx = -ce[8], fy = -ce[9], fz = -ce[10];
   hidden.length = 0; nearby.length = 0;
