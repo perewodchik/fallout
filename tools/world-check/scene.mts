@@ -51,7 +51,13 @@ export async function dumpScene(): Promise<SceneDump> {
     await R.default.act(async () => { await rp.advanceFrames(1, 0.016); });
     await R.default.act(async () => { await rp.advanceFrames(1, 0.016); });
     // дать догрузиться моделям (GLTF приходят асинхронно); кадры не крутим, чтобы двери и подвижное стояли как в разметке
-    if (process.env.WC_MODELS !== '0') for (let i = 0; i < 60; i++) await R.default.act(async () => { await new Promise(res => setTimeout(res, 250)); });
+    // ждём, пока загрузки не кончатся и не перестанут появляться новые (загруженная модель монтирует следующие); не дольше 40 с.
+    // Раньше было ровно 15 с: модель вербовщика на плато то успевала, то нет, и его коробка то была «невидимой стеной», то нет
+    if (process.env.WC_MODELS !== '0') {
+      const { gltfLoading } = await vite.ssrLoadModule('/src/char/character.ts');
+      for (let i = 0, calm = 0; i < 160 && calm < 6; i++) { await R.default.act(async () => { await new Promise(res => setTimeout(res, 250)); }); calm = i >= 8 && gltfLoading() === 0 ? calm + 1 : 0; }
+      if (gltfLoading()) console.warn(`проверка мира: не догрузилось файлов — ${gltfLoading()}`);
+    }
     const roots = [root, rp.scene.instance];
     // модели расставлены лесенкой детализации (LodInstances), а ступени выбирает кадр по месту игрока: ставим все копии на ближнюю ступень
     for (const top of roots) top.traverse((o: any) => { for (const l of o.userData?.lods ?? []) for (const im of l.meshes[0] ?? []) { l.m.forEach((mx: any, i: number) => im.setMatrixAt(i, mx)); im.count = l.m.length; im.visible = true; hiddenByJsx.delete(im); } });
