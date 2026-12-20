@@ -7,7 +7,7 @@ import type { DlgNode, NpcLook } from '../mission.ts';
 const SIZE: Record<string, [number, number, number]> = {
   wood: [2, 0.7, 1.1], bench: [1.8, 0.5, 0.5], hay: [2.2, 2.2, 1.8], coop: [2.2, 1.5, 1.5], cart: [2.8, 1.5, 1.1], apple: [0.5, 0.5, 3], tank: [2.2, 2.2, 6], outhouse: [1.2, 1.2, 2.3], table: [2.8, 1.5, 0.8],
   shack: [6, 2.6, 2.7], stack: [6, 2.6, 5.4], heap: [5, 4, 3], heapBig: [9, 7, 5], noodle: [4, 1.2, 1], crane: [2.4, 2.4, 12], slide: [3.4, 0.9, 1.6], busstop: [4, 1.4, 2.4], flag: [0.4, 0.4, 6], swing: [3, 1, 2.2], booth: [1.1, 1.1, 2.3],
-  tent: [4, 3, 2.2], crates: [2.4, 1.6, 1.6], target: [1, 0.4, 1.8], truck: [2.5, 6.2, 2.6], hive2: [0.8, 0.8, 1], press: [1, 1, 1.2], pipes: [4, 1.4, 1], barrels: [1.4, 1.4, 1], still: [1.6, 1, 1.8], pole: [0.25, 0.25, 5], board: [2.4, 0.25, 2.1], sofaSet: [2.1, 0.9, 1], poems: [2.7, 0.35, 1.7],
+  tent: [4, 3, 2.2], crates: [2.4, 1.6, 1.6], target: [1, 0.4, 1.8], truck: [2.5, 6.2, 2.6], hive2: [0.8, 0.8, 1], press: [1, 1, 1.2], pipes: [4, 1.4, 1], barrels: [1.4, 1.4, 1], still: [1.6, 1, 1.8], pole: [0.25, 0.25, 5], board: [2.4, 0.25, 2.1], sofaSet: [2.1, 0.9, 1], poems: [2.7, 0.35, 1.7], scare: [0.6, 0.3, 2],
 };
 /** Предмет: вид, место, поворот (только четвертями у больших), вариант цвета */
 export type Thing = [kind: string, x: number, z: number, r?: number, v?: number];
@@ -50,10 +50,18 @@ export const ROOMS: Record<string, [x: number, z: number, w: number, d: number, 
 export const roomFurniture = (w: number, d: number, s: number): [number, number, number, number, number][] => [[s * (w - 0.6), -d + 0.6, 1.1, 1.1, 2.2], [s * (w - 0.55), 1.5, 1, 2, 0.6], [-s * (w - 0.75), 0.5, 1, 1.5, 0.78]];
 const ROOM_BOXES: Box[] = Object.values(ROOMS).flatMap(([x, z, w, d, yaw, s]) => roomFurniture(w, d, s).map(([a, c, bw, bd, h]) => { const k = Math.round(Math.cos(yaw)); return { x: x + a * k, z: z + c * k, w: bw, d: bd, h, kind: 'prop' as const }; }));
 /** Столкновения предметов; при повороте на четверть ширина и глубина меняются местами */
-export const TOWN_BOXES: Box[] = ROOM_BOXES.concat(Object.values(THINGS).flat().flatMap(([k, x, z, r = 0]) => {
-  const s = SIZE[k]; if (!s) return []; const turn = Math.abs(Math.sin(r)) > 0.7;
-  return [{ x, z, w: turn ? s[1] : s[0], d: turn ? s[0] : s[1], h: s[2], kind: 'prop' as const }];
-}));
+/** Коробки предмета. Повёрнутый не четвертью — кусками по 0,7 м вдоль длинной стороны, рамка каждого мала: одна коробка
+ *  поворачивалась только четвертями, и доска со стихами под 57° стояла поперёк своей коробки (сквозь неё проходили) */
+const thingBoxes = ([k, x, z, r = 0]: Thing): Box[] => {
+  const s = SIZE[k]; if (!s) return []; const c = Math.cos(r), n = Math.sin(r), C = Math.abs(c), N = Math.abs(n);
+  if (C < 0.05 || N < 0.05) { const turn = N > 0.7; return [{ x, z, w: turn ? s[1] : s[0], d: turn ? s[0] : s[1], h: s[2], kind: 'prop' }]; }
+  const alongX = s[0] >= s[1], long = Math.max(s[0], s[1]), W = Math.min(s[0], s[1]), m = Math.max(1, Math.ceil(long / 0.7)), L = long / m;
+  return Array.from({ length: m }, (_, i) => { const a = -long / 2 + L * (i + 0.5);
+    // Local в Points.tsx: ось x предмета идёт в мир как (cos r, −sin r), ось z — как (sin r, cos r)
+    return alongX ? { x: x + a * c, z: z - a * n, w: L * C + W * N, d: L * N + W * C, h: s[2], kind: 'prop' as const }
+      : { x: x + a * n, z: z + a * c, w: W * C + L * N, d: W * N + L * C, h: s[2], kind: 'prop' as const }; });
+};
+export const TOWN_BOXES: Box[] = ROOM_BOXES.concat(Object.values(THINGS).flat().flatMap(thingBoxes));
 
 const K = (sex: 'm' | 'f', skin: number, hair: string, hairColor: string, suit: string, trim: string, o: NpcLook = {}): NpcLook => ({ sex, skin, hair, hairColor, suit, trim, beard: false, height: 1, build: 0.5, dirt: 0.5, ...o });
 export const TOWN_FOLK = [

@@ -8,7 +8,7 @@ import { existsSync, readFileSync } from 'node:fs';
 export interface Part { kind: 'mesh'; /** какой компонент нарисовал: файл:строка */ src: string; /** в каких зонах видна (бит на зону, см. zoneOf) */ zones: number; min: [number, number, number]; max: [number, number, number]; color: string; geo: string; path: string; /** висит намеренно (userData.hangs) */ hangs?: boolean; /** текстура pbr() на сетке с UV 0..1: во сколько раз узор крупнее задуманного (см. projectMeters) */ stretch?: number; /** кусок слитой сетки Build: только подпись для «насквозь», сама деталь — of */ of?: number; /** материал со сдвигом глубины (polygonOffset): рисуется поверх соседней грани и не мерцает */ offset?: boolean }
 /** Срез стены на высоте пояса: отрезок [x0, z0, x1, z1], номер детали и высота среза. */
 export type Slice = [number, number, number, number, number, number];
-export interface SceneDump { parts: Part[]; slices: Slice[]; shared: any; zoneOf: (x: number) => number; /** земля с обрывами и склонами за краем сетки */ groundAt: (x: number, z: number) => number }
+export interface SceneDump { parts: Part[]; slices: Slice[]; shared: any; /** где стоят жители с коробкой тела (userData.resident): их модели проверка не режет */ people: [number, number][]; zoneOf: (x: number) => number; /** земля с обрывами и склонами за краем сетки */ groundAt: (x: number, z: number) => number }
 
 // путь с диска, а не URL.pathname: на Windows тот давал «/C:/…», и vite не находил ни корень, ни пакеты
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url)).replace(/\\/g, '/');
@@ -142,7 +142,9 @@ export async function dumpScene(): Promise<SceneDump> {
       objs.forEach((o, i) => { if (shown(o)) parts[i].zones |= 1 << z; });
     }
     const groundAt = (x: number, z: number) => EXTRA_GROUND.reduce((h: number, f: (x: number, z: number) => number) => Math.max(h, f(x, z)), shared.terrainAt(x, z));
-    return { parts, slices, shared, zoneOf, groundAt };
+    const people: [number, number][] = []; const v = new THREE.Vector3();
+    for (const top of roots) top.traverse((o: any) => { if (o.userData?.resident) { o.getWorldPosition(v); people.push([v.x, v.z]); } });
+    return { parts, slices, shared, zoneOf, groundAt, people };
   } finally {
     console.error = quiet; console.warn = quietW; console.log = quietL;
   }
