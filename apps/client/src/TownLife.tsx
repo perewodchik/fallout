@@ -76,7 +76,8 @@ function heap(o: Local, w: number, d: number, h: number, s: number) {
 const DRAW: Record<string, Draw> = {
   laundry: (o, _v, x) => {
     for (const s of [-1, 1]) o.box('wood', s * 2, 1.05, 0, 0.1, 2.1, 0.1).box('wood', s * 2, 2.05, 0, 0.08, 0.08, 0.7);
-    for (const z of [-0.28, 0.28]) { o.cyl('dark', 0, 2, z, 0.01, 4, [0, 0, H]); for (let i = 0; i < 5; i++) { const w = 0.4 + hash(i, x) * 0.35, h = 0.6 + hash(i, x + z) * 0.5; o.box(CLOTH[Math.floor(hash(i + z * 9, x) * 8)], -1.6 + i * 0.8, 1.98 - h / 2, z, w, h, 0.02, [(hash(i, z) - 0.5) * 0.25, 0, 0]); } }
+    // бельё раздвигаешь плечом: мягкое, коробки у него нет (стойки — коробками в shared)
+    for (const z of [-0.28, 0.28]) { o.cyl('dark', 0, 2, z, 0.01, 4, [0, 0, H]); o.softly(o => { for (let i = 0; i < 5; i++) { const w = 0.4 + hash(i, x) * 0.35, h = 0.6 + hash(i, x + z) * 0.5; o.box(CLOTH[Math.floor(hash(i + z * 9, x) * 8)], -1.6 + i * 0.8, 1.98 - h / 2, z, w, h, 0.02, [(hash(i, z) - 0.5) * 0.25, 0, 0]); } }); }
   },
   wood: o => { for (let y = 0; y < 5; y++) for (let i = 0; i < 8 - (y % 2); i++) o.cyl('wood', -0.85 + i * 0.24 + (y % 2) * 0.12, 0.13 + y * 0.2, 0, 0.11, 0.6, [H, 0, 0], 0.11, 8); for (const s of [-1, 1]) o.box('wood', s * 1.02, 0.6, 0, 0.08, 1.2, 0.5); o.box('rib', 0, 1.2, 0.05, 2.3, 0.04, 0.9, [0.12, 0, 0]); },
   bench: o => { o.box('wood', 0, 0.45, 0, 1.8, 0.07, 0.4).box('wood', 0, 0.8, -0.2, 1.8, 0.2, 0.05, [-0.12, 0, 0]); for (const s of [-0.75, 0.75]) o.box('dark', s, 0.22, 0, 0.07, 0.44, 0.36).box('dark', s, 0.65, -0.2, 0.06, 0.5, 0.05); },

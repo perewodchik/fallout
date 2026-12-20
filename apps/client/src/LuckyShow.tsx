@@ -525,6 +525,8 @@ export function LuckyShow3D() {
           <group key={i} position={[-3.0, 0.36, cz]}>
             <mesh position={[0, 1.1, 0]} material={glassMat}><boxGeometry args={[1.35, 2.2, 1.35]} /></mesh>
             <mesh position={[0, 2.22, 0]} material={goldMat}><boxGeometry args={[1.45, 0.1, 1.45]} /></mesh>
+            {/* стеклянную кабину держат четыре латунные стойки по углам: крышка на них, а не на стекле */}
+            {[[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([sx, sz]) => <mesh key={`${sx}${sz}`} position={[sx * 0.665, 1.1, sz * 0.665]} material={goldMat}><boxGeometry args={[0.06, 2.2, 0.06]} /></mesh>)}
             {/* Люк в Яму уныния */}
             <mesh position={[0, 0.03, 0]} material={darkMetal}><boxGeometry args={[1.05, 0.04, 1.05]} /></mesh>
           </group>

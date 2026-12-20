@@ -36,6 +36,9 @@ export const SCHOOL_WALLS: SchoolWall[] = [
 const B = (x: number, z: number, w: number, d: number, h: number): Box => ({ x, z, w, d, h, kind: 'prop' });
 /** Сейф директора */
 export const SCHOOL_SAFE = { x: 636.3, z: 216.5 };
+/** Стулья зрителей у сцены (School.tsx рисует по этому же списку): часть мест пустует — шум по координатам */
+const shash = (a: number, b: number) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5; return s - Math.floor(s); };
+export const SCHOOL_HALL_CHAIRS: [number, number][] = [607.4, 608.6, 609.8].flatMap(x => [239.6, 241, 242.4].filter(z => shash(x, z) > 0.2).map((z): [number, number] => [x, z]));
 /** Вид «prop»: рисует School.tsx, здесь только столкновения */
 export const SCHOOL_BOXES: Box[] = [
   ...SCHOOL_WALLS.map(w => B(w.x, w.z, w.along === 'x' ? w.len : 0.4, w.along === 'x' ? 0.4 : w.len, w.h)),
@@ -45,6 +48,7 @@ export const SCHOOL_BOXES: Box[] = [
   B(611, 224.6, 1.5, 0.8, 0.8), ...[604, 606.6].flatMap(x => [225, 228].map(z => B(x, z, 1.2, 0.6, 0.75))),   // класс
   B(606, 236.1, 5.4, 0.9, 2.1), B(605, 232.4, 1.6, 0.8, 0.8),                    // ламповая ЭВМ
   B(604, 241, 3.4, 7, 0.45),                                                              // сцена
+  ...SCHOOL_HALL_CHAIRS.map(([x, z]) => B(x + 0.005, z, 0.53, 0.5, 0.46)),   // стулья зрителей — по сиденью, спинка на x + 0,24
   B(635.6, 224, 2, 0.8, 1.9), B(634.4, 228.6, 2, 0.9, 0.6),                       // медкабинет
   B(633.4, 234.2, 2.2, 0.9, 0.95), B(637.2, 232.6, 0.5, 3.4, 1),                  // станок и щит с инструментом
   B(631.5, 243.6, 5, 0.8, 1), B(632.6, 239.6, 2.2, 0.9, 0.75),                     // раздача и стол

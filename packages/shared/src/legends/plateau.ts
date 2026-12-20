@@ -89,6 +89,14 @@ export const PLATEAU = {
 };
 /** Чертёж павильона: тот же центр, размеры до сжатия. Рисуется в рамке Kit.scaled(s) — выходит настоящего размера */
 export const design = <T extends { w: number; d: number; h: number; s: number }>(p: T): T => ({ ...p, w: p.w / p.s, d: p.d / p.s, h: p.h / p.s });
+/** Трамваи Проспекта: вагон 9 × 2,4 м, крыша до 3,25 м, ходят навстречу по колеям Pr.z ∓ Pr.tram со скоростью 7 м/с.
+ *  Где вагоны сейчас — по часам сервера (мс): вид (Plateau.tsx) и столкновение (carObstacles: сервер Garage.ts, клиент net.ts) —
+ *  из одной формулы. Раньше вид качался по своим часам клиента, коробки не было — сквозь вагон проходили. */
+export const TRAM = { v: 7, hl: 4.6, hw: 1.25, h: 3.25 };
+export function tramsAt(ms: number): { x: number; z: number; yaw: number }[] {
+  const Pr = PLATEAU.prospect, L = 2 * Pr.x1 - 10, t = Math.max(0, ms) / 1000 * TRAM.v;
+  return [{ x: PLATEAU_X0 + (t % L) - L / 2, z: Pr.z - Pr.tram, yaw: Math.PI / 2 }, { x: PLATEAU_X0 + L / 2 - ((t + L / 2) % L), z: Pr.z + Pr.tram, yaw: -Math.PI / 2 }];
+}
 /** Местные → мировые координаты */
 export const pw = (x: number, z: number): [number, number] => [PLATEAU_X0 + x, z];
 
@@ -375,7 +383,7 @@ export const PLATEAU_BOXES: Box[] = (() => {
   for (const s of [-1, 1]) box(KVARTAL_SIGN[0] + s * 3.6, KVARTAL_SIGN[1] - 0.15, 0.3, 0.3, 'pillar', 5.1);   // стойки вывески «КВАРТАЛ БУДУЩЕГО»
   const sw = (P.arch.x0 - E.x0); box(E.x0 + sw / 2, Wl.z1, sw, t, 'wall', Wl.h); box(E.x1 - sw / 2, Wl.z1, sw, t, 'wall', Wl.h);
   // устои Арки и линия турникетов (через неё — только сценой, с билетом)
-  for (const s of [-1, 1]) box(s * 20, Wl.z1, 8, 8, 'pillar', 30);
+  for (const s of [-1, 1]) box(s * 20, Wl.z1, 8.3, 8.3, 'pillar', 30);   // по цоколю облицовки (Plateau.tsx)
   box(0, Wl.z1, P.arch.x1 - P.arch.x0, 1.2, 'frame', 2.6);
   for (const s of [-1, 1]) box(s * 1.6, Wl.z1 - 2.2, 0.35, 0.6, 'pillar', 2.8);   // стойки рамки металлоискателя за турникетами
   for (const [x, z] of ROBOT_POSTS) box(x, z, 1.2, 1.2, 'pillar', 2.8);   // тумбы роботов-охранников (были без столкновений — check:world «насквозь»)

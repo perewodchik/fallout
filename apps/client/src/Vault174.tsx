@@ -125,7 +125,7 @@ function Gates() {
 function Pero() {
   const arm = useRef<THREE.Group>(null!), head = useRef<THREE.Group>(null!), body = useMemo(() => (b: Build) => { b.cyl('dark', 0, 0.45, 0, 0.14, 0.9); b.box('green', 0, 1.2, 0, 0.6, 0.6, 0.4); b.box('gold', 0, 1.36, -0.21, 0.3, 0.1, 0.02); b.cyl('steel', 0.38, 1.25, -0.1, 0.04, 0.5, [0.5, 0, 0.3]); }, []), top = useMemo(() => (b: Build) => { b.box('cream', 0, 0, 0, 0.46, 0.32, 0.34); for (const s of [-1, 1]) b.cyl('amber', s * 0.11, 0.02, -0.18, 0.065, 0.04, [H, 0, 0]); b.box('wine', 0, 0.2, 0, 0.5, 0.06, 0.4); b.box('leaf', 0.22, 0.42, 0.05, 0.03, 0.5, 0.1, [0.3, 0, 0.2]); }, []), hand = useMemo(() => (b: Build) => { b.cyl('steel', 0, -0.2, -0.16, 0.035, 0.52, [0.9, 0, 0]); b.box('white', 0, -0.36, -0.4, 0.03, 0.22, 0.03, [0.4, 0, 0.3]); }, []);
   useFrame(({ clock }) => { const t = clock.elapsedTime; arm.current.position.x = -0.3 + Math.sin(t * 5) * 0.03 + (t * 0.06 % 0.3); arm.current.rotation.x = Math.sin(t * 11) * 0.05; head.current.rotation.y = Math.sin(t * 0.4) > 0.8 ? 0.5 : Math.sin(t * 0.8) * 0.08; });
-  return <group position={[3520, 0, 17.3]}><Static make={body} /><group ref={head} position={[0, 1.72, 0]}><Static make={top} /></group><group ref={arm} position={[-0.3, 1.35, -0.1]}><Static make={hand} /></group></group>;
+  return <group position={[3520, 0, 17.3]}><Static make={body} /><group ref={head} position={[0, 1.67, 0]}><Static make={top} /></group><group ref={arm} position={[-0.3, 1.35, -0.1]}><Static make={hand} /></group></group>;
 }
 /** Школьная доска с рисунками «Наружа» и портрет Атомчика в маске; надписи мелом на ярусе «Д» */
 function Pictures() {

@@ -113,9 +113,6 @@ function Props() {
       branches: scatter(40, 41, 4), bushes: scatter(40, 53, 4).map(([x, z, r, s]) => [x, z, r, (s ?? 1) * 1.4] as P),
       rims: scatter(8, 67, 3),
       tyres: scatter(14, 61, 3).map(([x, z, r]) => [x, z, r, 1.6, 0.48] as P),
-      barriers: [[STATION.x - 8, STATION.z + 8, 0.1], [STATION.x - 5.4, STATION.z + 7.4, -0.2], [508.6, 20, 0], [511, 20.4, 0.15], [508, -40, 0.05], [510.2, -40.3, -0.1], [497, -258.5, 0.2], [503.5, -258.2, -0.15]] as P[],
-      hydrants: [[432, 88.6, 0], [468, 101.4, Math.PI]] as P[],
-      boxes: [[428, 91, 0.3], [496, 101, 2]] as P[],
     };
   }, []);
   return (
@@ -125,10 +122,7 @@ function Props() {
       <Inst name="dry_branches_medium_01" list={L.branches} shadow={false} />
       <Inst name="wild_rooibos_bush" list={L.bushes} shadow={false} />
       <Inst name="old_tyre" list={L.tyres} />
-      <Inst name="concrete_road_barrier" list={L.barriers} />
       <Inst name="rusted_wheel_rim_01" list={L.rims} />
-      <Inst name="fire_hydrant" list={L.hydrants} />
-      <Inst name="utility_box_01" list={L.boxes} />
       {/* хаб, посёлок, Брод: товары на прилавках, верстак, бочки, столы — список общий с сервером (столкновения) */}
       {SURFACE_PROPS.map(([n, l], i) => <Inst key={n + i} name={n} list={l} />)}
     </>

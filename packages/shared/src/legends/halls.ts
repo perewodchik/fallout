@@ -168,9 +168,13 @@ const cabBoxes = (c: LiftCab): Box[] => { const side = CAB.w / 2 + CAB.t / 2, cz
     B(c.x, c.z - c.dir * 0.04, CAB.door, 0.08, CAB.h, 'frame')]; };
 /** Эстрада «Орбиты» — плита: на неё заступают с пола, как на ступень */
 const OS = ORBITA_STAGE, SPIRE_BOXES: Box[] = [{ ...B(HALLS.orbita.cx + OS.x, OS.z, OS.w, OS.d, OS.h, 'prop'), slab: true }];
+/** Стулья у стола «Секач» (вид — ZavtraHalls.tsx chair): по кругу на 1,45 м, четверть оборота на место; со стороны −z стоит крупье — там стула нет */
+export const SEKACH_SEATS = [0, 1, 3].map(k => k * Math.PI / 2), SEKACH_CHAIR_R = 1.45;
+/** Коробка стула: сиденье и спинка (спинка на 0,23 м дальше от стола), в осях стола f.yaw */
+const sekachChairs = (f: HallFurn): Box[] => f.t !== 'sekach' ? [] : SEKACH_SEATS.map(a => { const r = SEKACH_CHAIR_R + 0.1, q = a + f.yaw; return B(f.x + Math.sin(q) * r, f.z + Math.cos(q) * r, 0.62, 0.62, 1.2, 'prop'); });
 const A = HALLS.aurora;
 export const HALL_BOXES: Box[] = [
-  ...HALL_LIST.flatMap(shell), ...HALL_LIST.flatMap(h => HALL_FURN[h.id].filter(f => f.solid).map(turned)), ...Object.values(LIFT_CABS).flatMap(cabBoxes), ...SPIRE_BOXES,
+  ...HALL_LIST.flatMap(shell), ...HALL_LIST.flatMap(h => HALL_FURN[h.id].filter(f => f.solid).map(turned)), ...HALL_LIST.flatMap(h => HALL_FURN[h.id].flatMap(sekachChairs)), ...Object.values(LIFT_CABS).flatMap(cabBoxes), ...SPIRE_BOXES,
   // «Аврора»: стена между фойе и залом, два прохода
   B(A.cx, 7, 17, T, A.h), B(A.x0 + 3.5, 7, 7, T, A.h), B(A.x1 - 3.5, 7, 7, T, A.h),
 ];

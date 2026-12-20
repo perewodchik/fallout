@@ -8,6 +8,7 @@ import { PATHS, PAVED } from './places.ts';
 import { INTERACT, type Interactable } from './mission.ts';
 import { HOLES, ROCKS, TREES, POLES, SCENES, WILD_BOXES, asphaltDist, contentDist, trackDist, wildRng } from './terrain.ts';
 import { S } from './stages.ts';
+import { CARS, type CarType } from './vehicles.ts';
 import type { Work } from './work.ts';
 
 export type DigKind = 'car' | 'trash' | 'stay' | 'army' | 'camp' | 'nest';
@@ -67,8 +68,24 @@ const ST = [S.light, S.raiders, S.ford, S.gate, S.ask, S.hub];
 export const DIG_INTERACT: Interactable[] = ALL_DIGS.map(d => { const k = DIGS[d.kind], st = standOf(d), f = digSpot(d), face: P = d.kind === 'car' ? digPoint(d, 0, 1.2) : f; return { id: `dig_${d.id}`, name: k.name, x: st[0], z: st[1], r: 1.9, hold: k.hold, stages: ST, gone: digFlag(d.id), stand: st, face, work: k.work }; });
 INTERACT.push(...DIG_INTERACT);
 const box = ([x, z]: P, w: number, h: number): Box => ({ x, z, w, d: w, h: terrainAt(x, z) + h, kind: 'prop' });
-export const DIG_BOXES: Box[] = ALL_DIGS.flatMap(d => d.kind === 'car' ? [-1.3, 0, 1.3].map(b => box(digPoint(d, 0, b), 1.7, 1.4)) : d.kind === 'trash' ? [box([d.x, d.z], 1.8, 1)] : d.kind === 'army' ? [box([d.x, d.z], 0.9, 0.7)] : d.kind === 'stay' ? []
-  : d.kind === 'camp' ? [box(digPoint(d, 0, -5), 1, 0.8), box(digPoint(d, -4.6, -2), 2.4, 1.8), box(digPoint(d, 4.6, -2), 2.4, 1.8), box(digPoint(d, -3, 5.6), 1.2, 1.1), box(digPoint(d, 3, 5.6), 1.2, 1.1)] : [box(digPoint(d, -3.6, -2.6), 1.8, 1.3), box(digPoint(d, 3.8, -1.4), 1.6, 1.2)]);
+/** Остов у дороги: какой кузов лежит (вид — Salvage.tsx, коробки — ниже из размеров той же машины) */
+export const digHulk = (d: Dig): CarType => d.v % 2 ? 'kometa' : 'farmer';
+/** Прямоугольник A × B в осях места (A — вдоль a, B — вдоль b), повёрнутый ещё на rot: коробка по его рамке в осях мира.
+ *  Квадрат 1,7 м по линии остова на косом развороте оставлял борта снаружи — сквозь них проходили */
+const obox = (d: Dig, a: number, b: number, A: number, B: number, rot: number, h: number): Box => {
+  const [x, z] = digPoint(d, a, b), c = Math.abs(Math.cos(d.yaw + rot)), s = Math.abs(Math.sin(d.yaw + rot));
+  return { x, z, w: A * c + B * s, d: A * s + B * c, h: terrainAt(x, z) + h, kind: 'prop' };
+};
+/** Кузов — четыре куска вдоль длины: рамка каждого мала, на развороте углы не торчат в пустоту */
+const hulkBoxes = (d: Dig): Box[] => { const c = CARS[digHulk(d)], seg = c.hl / 2; return [0, 1, 2, 3].map(i => obox(d, 0, -c.hl + seg * (i + 0.5), c.hw * 2, seg, 0, 1.4)); };
+/** Что загораживает путь у каждого места — те же предметы, что рисует Salvage.tsx (rest, goods) */
+export const DIG_BOXES: Box[] = ALL_DIGS.flatMap((d): Box[] => d.kind === 'car' ? hulkBoxes(d) : d.kind === 'trash' ? [box([d.x, d.z], 1.8, 1)] : d.kind === 'army' ? [obox(d, 0, 0, 1.15, 0.7, 0, 0.7)] : d.kind === 'stay' ? []
+  : d.kind === 'camp' ? [
+    obox(d, 0, -5, 1.25, 0.8, 0, 0.8), obox(d, -2.2, -5, 0.75, 0.75, 0.3, 1.1), box(digPoint(d, -1.3, -5.4), 0.62, 0.9), box(digPoint(d, 2.1, -4.6), 0.16, 4),   // общак, ящики, бочка, шест с флагом
+    ...[-1, 1].flatMap(s => [obox(d, s * 4.6, -2, 1.5, 2.7, s * 0.35, 1.6),   // палатки
+      obox(d, s * 3, 5.6, 2.05, 0.5, s * 0.2, 0.85),                          // мешки с песком
+      obox(d, s * 5.2, 4.45, 2.3, 0.35, Math.atan2(0.5, s * 0.55), 1.3)])]   // колья за мешками
+  : [obox(d, -3.6, -2.6, 2, 1.6, 0.5, 1.3), obox(d, 3.8, -1.4, 1.6, 0.6, -0.4, 0.95)]);
 addWild([...WILD_BOXES, ...DIG_BOXES]);
 /** Кто живёт в лагерях: группы, как в Fauna.ts; возвращаются вместе с добром */
 export const CAMP_WILD: { id: string; type: string; at: P[]; respawn: number }[] = CAMPS.flatMap(d => d.kind === 'nest'

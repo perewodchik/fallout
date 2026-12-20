@@ -43,7 +43,8 @@ export function Fire({ at, level, smoke = true }: { at: Hearth[]; level: () => n
     for (let i = 0; i < kit.N; i++) { const h = at[i % n], q = (t * (0.35 + (i % 5) * 0.09) + i * 0.37) % 1, live = i / kit.N < off.current; kit.pos[i * 3] = h[0] + Math.sin(i * 7.1 + t * 1.7) * h[3] * 0.4 * (0.4 + q); kit.pos[i * 3 + 1] = live ? h[1] + q * h[4] * 1.7 : -5; kit.pos[i * 3 + 2] = h[2] + Math.cos(i * 3.3 + t * 1.3) * 0.22; }
     kit.geo.attributes.position.needsUpdate = true;
   });
-  return <group ref={root}><primitive object={kit.g} /></group>;
+  // языки пламени и дым — плоскости-спрайты, не стены: проверка мира их не режет (коробку даёт само кострище или очаг)
+  return <group ref={root} userData={{ passable: true }}><primitive object={kit.g} /></group>;
 }
 
 const BALL = `varying vec3 vP; uniform float t,seed,k; ${NOISE}

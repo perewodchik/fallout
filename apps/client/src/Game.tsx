@@ -25,7 +25,7 @@ import { gunshot, click, sfx } from './sfx';
 /** Стволы в инвентаре — по порядку кольца выбора */
 const owned = () => WEAPON_IDS.filter(w => (net.inv.items[w] ?? 0) > 0);
 /** ?q=low — без теней и с пониженным разрешением (слабые ПК, автотесты без GPU) */
-export const LOW = (new URLSearchParams(location.search).get('q') || localStorage.getItem('db.quality')) === 'low';
+export const LOW = QUALITY === 'low';
 import { moveLips } from './voice';
 import { eyesOfNear } from './gaze';
 import { useCharacter } from './char/useCharacter';
@@ -38,6 +38,7 @@ import { interactHidden, lootTarget, nearInteract, nearLoot } from './MissionHud
 import { EMOTE_CLIP, WORK_CLIP, jobsNow, makeHands } from './char/work';
 import { useUI } from './store';
 import { POSTFX, drawFrame } from './postfx';
+import { Q, QUALITY } from './quality';
 import { Viewmodel, vm } from './Viewmodel';
 import { getSlots } from './slots';
 import { Soundscape } from './Soundscape';
@@ -95,28 +96,29 @@ function roomEdge(p: THREE.Vector3, c: THREE.Vector3): number {
 export function Game() {
   return (
     <>
-      <Canvas shadows={LOW ? false : 'percentage'} dpr={LOW ? 0.75 : [1, 2]} camera={{ fov: 70, near: 0.1, far: 120 }} gl={{ antialias: !POSTFX, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
+      <Canvas shadows={Q.shadows ? 'percentage' : false} dpr={Q.dprStart} camera={{ fov: 70, near: 0.1, far: 120 }} gl={{ antialias: !POSTFX, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
         onCreated={({ gl, camera, scene }) => Object.assign(window, { __THREE: THREE, __gl: gl, __cam: camera, __scene: scene })}>
         <Scene />
-        {!LOW && POSTFX && <AutoRes />}
+        {!LOW && <AutoRes />}
       </Canvas>
       <Overlay />
     </>
   );
 }
 
-/** Разрешение под видеокарту. На ретине dpr 2 — вчетверо больше пикселей, чем dpr 1, и с теми же тенями и туманом кадр упирается в заливку,
- *  а не в число треугольников (в убежище на стенде — 27 кадров при 60 тыс. треугольников). Держим не ниже ~50 кадров, снижая плотность ступенями по ¼;
- *  есть запас — поднимаем обратно. Начинаем с 1.5: глаз разницы с 2 почти не видит. */
+/** Разрешение под видеокарту. На ретине dpr 2 — вчетверо больше пикселей, чем dpr 1, и с тенями, лампами и туманом кадр упирается в заливку,
+ *  а не в число треугольников (в убежище на стенде — 27 кадров при 60 тыс. треугольников). Держим ~50 кадров, снижая плотность ступенями по ¼;
+ *  есть запас — поднимаем обратно до потолка пресета (quality.ts). Работает всегда, не только с постобработкой: без неё Мак с ретиной
+ *  рисовал в плотности 2 со сглаживанием MSAA — 5 млн пикселей на кадр, отсюда 7–19 кадров в убежище и пустоши (стенд 19.12.2026). */
 function AutoRes() {
-  const setDpr = useThree(s => s.setDpr), max = Math.min(2, window.devicePixelRatio || 1), k = useRef({ dpr: Math.min(max, 1.5), t: 0, n: 0, cool: 0 });
+  const setDpr = useThree(s => s.setDpr), k = useRef({ dpr: Q.dprStart, t: 0, n: 0, cool: 0 });
   useEffect(() => { setDpr(k.current.dpr); }, [setDpr]);
   useFrame((_, dt) => {
     const s = k.current, pin = (window as any).__dprPin as number | null | undefined;   // пульт: dpr <n> — закрепить для замеров
     if (pin) { if (s.dpr !== pin) { s.dpr = pin; setDpr(pin); } return; }
     s.t += dt; s.n++; if (s.t < 1.5) return;
-    const fps = s.n / s.t; s.t = 0; s.n = 0; if (combatUI.loading || (s.cool -= 1.5) > 0) return;   // загрузка и только что сменили — не судим
-    const d = fps < 48 ? Math.max(0.75, s.dpr - 0.25) : fps > 58 ? Math.min(max, s.dpr + 0.25) : s.dpr;
+    const fps = s.n / s.t; s.t = 0; s.n = 0; if (combatUI.loading || document.hidden || (s.cool -= 1.5) > 0) return;   // загрузка, фон и только что сменили — не судим
+    const d = fps < Q.fpsLow ? Math.max(Q.dprMin, s.dpr - 0.25) : fps > Q.fpsHigh ? Math.min(Q.dprMax, s.dpr + 0.25) : s.dpr;
     if (d !== s.dpr) { s.cool = d < s.dpr ? 3 : 6; s.dpr = d; setDpr(d); }   // вверх — осторожнее: иначе качели
   });
   return null;
@@ -153,6 +155,7 @@ function Scene() {
 /** Свет снизу (полусфера): днём — отражённое от песка солнце, тёплое и цвета света (под навесами, карнизами и на нижних гранях
  *  был почти чёрный провал — мир выглядел вырезанным из картона); ночью — тёмно-синее; под землёй — как было */
 const BOUNCE = new THREE.Color(PAL.sandDark), BOUNCE_NIGHT = new THREE.Color(PAL.navy).multiplyScalar(0.3), BOUNCE_IN = new THREE.Color('#2a2418');
+const SF = new THREE.Vector3(), SR = new THREE.Vector3(), SU = new THREE.Vector3(), SO = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 /** Направленный свет (тени) ходит за игроком: уровни разнесены по карте, одна тень на всё — слишком мутная */
 function SunFollow() {
   const l = useRef<THREE.DirectionalLight>(null!), hemi = useRef<THREE.HemisphereLight>(null!);
@@ -162,9 +165,14 @@ function SunFollow() {
     const y = out ? net.me.y : 0; WEAR_OUT.value = out ? 1 : 0; hemi.current.intensity = out ? SKY.hemi : 0.55; if (out) { hemi.current.color.lerpColors(SKY.zenith, SKY.horizon, 0.65); hemi.current.groundColor.copy(BOUNCE).multiply(SKY.light).lerp(BOUNCE_NIGHT, SKY.night); } else { hemi.current.color.set('#c9d8e6'); hemi.current.groundColor.copy(BOUNCE_IN); } if (out) { L.position.set(x + SKY.dir.x * 70, y + SKY.dir.y * 70, z + SKY.dir.z * 70); L.intensity = SKY.power; L.color.copy(SKY.light); } else { L.position.set(x + 6, 14, z + 4); L.intensity = 1.1; L.color.set('#ffffff'); }
     const sc = L.shadow.camera, half = out ? 46 : 22;
     if (sc.right !== half) { sc.left = -half; sc.right = half; sc.top = half; sc.bottom = -half; sc.far = out ? 160 : 60; sc.updateProjectionMatrix(); }
-    L.target.position.set(x, y, z); L.target.updateMatrixWorld();
+    // Тень привязана к сетке своих текселей: камера тени ездит за игроком, и без привязки края теней «кипят» при каждом шаге.
+    // Сдвигаем свет и цель поперёк луча на долю текселя — направление то же, картинка тени стоит на месте
+    const tx = (2 * half) / Q.shadowSize; SF.set(L.position.x - x, L.position.y - y, L.position.z - z).normalize(); SR.crossVectors(UP, SF).normalize(); SU.crossVectors(SF, SR);
+    const a = x * SR.x + y * SR.y + z * SR.z, b = x * SU.x + y * SU.y + z * SU.z, da = Math.round(a / tx) * tx - a, db = Math.round(b / tx) * tx - b;
+    SO.copy(SR).multiplyScalar(da).addScaledVector(SU, db); L.position.add(SO);
+    L.target.position.set(x, y, z).add(SO); L.target.updateMatrixWorld();
   });
-  return <><hemisphereLight ref={hemi} args={['#c9d8e6', '#2a2418', 0.55]} /><directionalLight ref={l} intensity={1.1} castShadow shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004}
+  return <><hemisphereLight ref={hemi} args={['#c9d8e6', '#2a2418', 0.55]} /><directionalLight ref={l} intensity={1.1} castShadow shadow-mapSize={[Q.shadowSize, Q.shadowSize]} shadow-bias={-0.0004} shadow-normalBias={Q.shadowSize > 2048 ? 0.02 : 0.035} shadow-radius={Q.shadowSize > 2048 ? 3.5 : 2.5}
     shadow-camera-left={-22} shadow-camera-right={22} shadow-camera-top={22} shadow-camera-bottom={-22} /></>;
 }
 

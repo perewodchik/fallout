@@ -194,7 +194,13 @@ export const TOWERS: [number, number][] = [[352, -11], [352, 11], [307, -23]];
 /** Поля Сухого Ключа (изгородь и грядки) */
 export const FIELDS = { x0: 300, x1: 360, z0: 574, z1: 592, gate: 330 };
 
+/** Железные шкафчики тайников (вид — Points.tsx cabinet, 0,72 × 0,44 × 1,5 м; поворот — как у Local: yaw ±π/2 кладёт шкаф поперёк) */
+export const PLACE_LOCKERS: { x: number; z: number; yaw: number; color: 'green' | 'cream' | 'teal' }[] = [
+  { x: 1287, z: 86.1, yaw: Math.PI, color: 'green' }, { x: 994.6, z: 244.6, yaw: Math.PI / 2, color: 'cream' }, { x: 1017.3, z: 244.6, yaw: -Math.PI / 2, color: 'teal' }];
+const lockerBox = (l: typeof PLACE_LOCKERS[number]): Box => { const t = Math.abs(Math.sin(l.yaw)) > 0.5; return B(l.x, l.z, t ? 0.48 : 0.76, t ? 0.76 : 0.48, 'prop', 1.6); };
+
 export const PLACE_BOXES: Box[] = [
+  ...PLACE_LOCKERS.map(lockerBox),
   ...HUTS.flatMap(h => walls(h.x, h.z, h.w, h.d, h.door, h.kind, h.h, h.dw)),
   ...FORT_PROPS,
   // ——— Сухой Ключ ———
@@ -220,6 +226,8 @@ export const PLACE_BOXES: Box[] = [
   // ——— Гора Мусора ———
   ...scrapWall(GORA.x0, GORA.z0, GORA.x1, GORA.z0), ...scrapWall(GORA.x0, GORA.z1, GORA.x1, GORA.z1),
   ...scrapWall(GORA.x0, GORA.z0 + 0.3, GORA.x0, GORA.z1 - 0.3, [GORA.gate]), ...scrapWall(GORA.x1, GORA.z0 + 0.3, GORA.x1, GORA.z1 - 0.3, [GORA.gate]),
+  // столбы ворот с перекладиной и вывеской (вид — Places.tsx)
+  ...[GORA.x0 - 0.5, GORA.x1 + 0.5].flatMap(x => [GORA.gate[0] - 0.3, GORA.gate[1] + 0.3].map(z => B(x, z, 0.44, 0.44, 'prop', 4.8))),
   B(1297, 52, 3, 1, 'kiosk', 1.0), B(1312, 52, 3, 1, 'kiosk', 1.0), B(1327, 52, 3, 1, 'kiosk', 1.0),          // Винтик, Клёпа, (Рита)
   B(1357, 32, 14, 10, 'pile', 6),                                                // сама Гора: хлам до неба
   B(1342, 40, 6, 2.4, 'container', 2.6), B(1287, 34, 2.4, 6, 'container', 2.6), B(1287, 88, 6, 2.4, 'container', 2.6), B(1317, 90, 6, 2.4, 'container', 2.6), B(1372, 46, 2.4, 6, 'container', 2.6),
