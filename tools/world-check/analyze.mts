@@ -23,7 +23,8 @@ function grid<T>(items: T[], rect: (t: T) => [number, number, number, number]) {
 
 const f1 = (v: number) => v.toFixed(1);
 const dims = (p: Part) => [p.max[0] - p.min[0], p.max[1] - p.min[1], p.max[2] - p.min[2]];
-const label = (p: Part) => `${p.geo.replace('Geometry', '')} ${p.color}${p.src ? ' из ' + p.src : p.path ? ' в ' + p.path : ''}`;
+/** имя модели (inst:… у расставленных копий) подписываем всегда: строка Inst одна на все модели */
+const label = (p: Part) => `${p.geo.replace('Geometry', '')} ${p.color}${p.src ? ' из ' + p.src : p.path ? ' в ' + p.path : ''}${p.src && /inst:/.test(p.path) ? ' (' + p.path.match(/inst:[^/]+/)![0] + ')' : ''}`;
 /** Слишком большое (земля, небо, дороги одной сеткой) — в сверке не участвует. */
 const huge = (p: Part) => Math.max(...dims(p)) > 60;
 /** Большие, но тонкие (полы, крыши одной сеткой) — годятся как опора для висящего. */
@@ -122,7 +123,8 @@ export function analyze(parts: Part[], slices: Slice[], boxes: Box[], terrainAt:
     if (b.kind === 'bound' || b.kind === 'water') continue; // границы и вода невидимы намеренно
     const g = terrainAt(b.x, b.z), y0 = Math.max(bLow(b), g) + 0.2, y1 = Math.min(b.h, y0 + 1.5);
     if (y1 - y0 < 0.2 || b.w * b.d < 0.04) continue;
-    const ps = nearP(b.x - b.w / 2 - 0.5, b.z - b.d / 2 - 0.5, b.x + b.w / 2 + 0.5, b.z + b.d / 2 + 0.5).map(i => P[i]).filter(p => p.min[1] < y1 && p.max[1] > y0 && seenIn(p, b.x));
+    // куски слитых сеток Build (of) тоже вид: срезы стен есть только на высоте пояса над землёй, и мебель второго этажа (дом №17) без них была «невидимой»
+    const ps = nearQ(b.x - b.w / 2 - 0.5, b.z - b.d / 2 - 0.5, b.x + b.w / 2 + 0.5, b.z + b.d / 2 + 0.5).map(i => Q[i]).filter(p => p.min[1] < y1 && p.max[1] > y0 && seenIn(p, b.x));
     const ss = nearS(b.x - b.w / 2 - 0.5, b.z - b.d / 2 - 0.5, b.x + b.w / 2 + 0.5, b.z + b.d / 2 + 0.5).map(i => slices[i]).filter(q => seenIn(parts[q[4]], b.x));
     const pts: [number, number][] = [];
     const per = (x0: number, z0: number, x1: number, z1: number) => { const n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / 0.4)); for (let i = 0; i < n; i++) pts.push([x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n]); };

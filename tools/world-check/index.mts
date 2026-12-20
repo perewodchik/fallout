@@ -22,7 +22,9 @@ const closed = shared.WORLD.boxes; {
 const open = shared.WORLD.boxes; shared.WORLD.boxes = closed;
 const reach = reachMap(open, seeds, zoneOf, (x, z) => !E || !inDream(x) || (x > E.x0 && x < E.x1 && z > E.z0 && z < E.z1));
 if (process.env.WC_DEBUG) { const [x, z] = process.env.WC_DEBUG.split(',').map(Number); console.log('достижимо', x, z, reach.near(x, z), 'зона', zoneOf(x), 'площадь', reach.area); for (const s of seeds) if (zoneOf(s[0]) === zoneOf(x)) { const r1 = reachMap(open, [s], zoneOf); if (r1.near(x, z)) { console.log('  от', s); break; } } }
-const found: Finding[] = [...analyze(parts, slices, shared.WORLD.boxes.filter((b: Box) => !shared.isRedBarrelBox(b)), groundAt, reach.near, zoneOf), ...(() => { shared.WORLD.boxes = open; try { return checkData(shared); } finally { shared.WORLD.boxes = closed; } })()];
+// подвижные преграды (трамваи плато) в WORLD.boxes не живут — их ставит carObstacles; в сцене они стоят там же, где tramsAt(0): часов сервера у проверки нет
+const movers: Box[] = (shared.tramObstacles?.(0) ?? []).map((o: any) => { const s = Math.abs(Math.sin(o.yaw)), c = Math.abs(Math.cos(o.yaw)); return { x: o.x, z: o.z, w: 2 * (o.def.hl * s + o.def.hw * c), d: 2 * (o.def.hl * c + o.def.hw * s), h: o.y + o.def.h, kind: 'bus' }; });
+const found: Finding[] = [...analyze(parts, slices, [...shared.WORLD.boxes.filter((b: Box) => !shared.isRedBarrelBox(b)), ...movers], groundAt, reach.near, zoneOf), ...(() => { shared.WORLD.boxes = open; try { return checkData(shared); } finally { shared.WORLD.boxes = closed; } })()];
 
 const placeOf = (x: number, z: number) => {
   const p = shared.placeAt?.(x, z); if (p) return p.name;

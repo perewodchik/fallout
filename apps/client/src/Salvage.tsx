@@ -3,12 +3,13 @@
 import { useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { ALL_DIGS, digFlag, digPoint, levelAt, terrainAt, type Dig } from '@db/shared';
+import { ALL_DIGS, digFlag, digHulk, digPoint, levelAt, terrainAt, type Dig } from '@db/shared';
 import { net } from './net';
 import { Build, Static, type Mat } from './Vault';
 import { on } from './Points';
 import { HULK, wreckGeo } from './Places';
 import { pic } from './Vault163';
+import { WC_ALL } from './wcWhere';
 
 const H = Math.PI / 2, noRay = () => {}, hash = (a: number, b: number) => { const s = Math.sin(a * 91.7 + b * 47.3) * 43758.5; return s - Math.floor(s); };
 /** Предмет на земле в осях места: a — вправо, b — к дороге */
@@ -16,7 +17,7 @@ const at = (b: Build, d: Dig, a: number, c: number, yaw = 0) => { const [x, z] =
 const PAINT = ['#6a3c24', '#4f6a64', '#7a4a2c', '#8a6a3a'];
 const geo: Record<string, THREE.BufferGeometry | null> = {}, hulks: THREE.Material[] = [];
 const hulk = (v: number) => hulks[v] ??= (() => { const m = HULK.clone(); m.onBeforeCompile = HULK.onBeforeCompile; m.color.set(PAINT[v]); return m; })();
-const body = (v: number) => { const t = v % 2 ? 'kometa' : 'farmer'; return geo[t] ??= wreckGeo(t as never); };
+const body = (d: Dig) => { const t = digHulk(d); return geo[t] ??= wreckGeo(t); };
 
 function rest(b: Build, d: Dig) {
   if (d.kind === 'car') { at(b, d, 2.1, -1.4, 0.4).cyl('black', 0, 0.1, 0, 0.34, 0.2, undefined, 0.34, 18).cyl('rust', 0, 0.11, 0, 0.2, 0.22); at(b, d, -1.9, 1.8, 1).box('rust', 0, 0.06, 0, 1.1, 0.05, 0.7, [0.08, 0, 0.05]); for (let i = 0; i < 5; i++) at(b, d, 1.4 + hash(i, d.v) * 1.2, 1.6 + hash(d.v, i) * 1.6, i).box('rust', 0, 0.02, 0, 0.18, 0.03, 0.06); }
@@ -64,16 +65,16 @@ function Fire({ d }: { d: Dig }) {
   return <group position={[d.x, terrainAt(d.x, d.z) + 0.1, d.z]}><group ref={g}>{[[0, 0], [0.2, 0.1], [-0.17, 0.13], [0.02, -0.2]].map(([x, z], i) => <mesh key={i} position={[x, 0, z]} geometry={CONE} material={FLAME} raycast={noRay} />)}</group><group ref={s}>{[0, 1, 2, 3, 4, 5, 6].map(i => <sprite key={i} material={SMOKE()} raycast={noRay} />)}</group></group>;
 }
 function Place({ d }: { d: Dig }) {
-  const full = useRef<THREE.Group>(null!), open = useRef<THREE.Group>(null!), car = useMemo(() => d.kind === 'car' ? body(d.v) : null, [d]);
+  const full = useRef<THREE.Group>(null!), open = useRef<THREE.Group>(null!), car = useMemo(() => d.kind === 'car' ? body(d) : null, [d]);
   const [a, b, c] = useMemo(() => [rest, goods, lid].map(f => (q: Build) => f(q, d)), [d]);
   useFrame(() => { const dug = !!net.quest.flags[digFlag(d.id)]; full.current.visible = !dug; open.current.visible = dug; });
   return <><Static make={a} /><group ref={full}><Static make={b} /></group><group ref={open}><Static make={c} /></group>{car && <mesh geometry={car} material={hulk(d.v)} position={[d.x, terrainAt(d.x, d.z) - 0.14, d.z]} rotation={[0.02, d.yaw, 0.05]} castShadow receiveShadow />}{d.kind === 'camp' && <Fire d={d} />}</>;
 }
 /** Рисуем только то, что ближе двухсот метров */
 export function Salvage() {
-  const [near, set] = useState<string[]>([]), t = useRef(0);
+  const [near, set] = useState<string[]>(() => WC_ALL() ? ALL_DIGS.map(d => d.id) : []), t = useRef(0);
   useFrame((_, dt) => {
-    if ((t.current -= dt) > 0) return; t.current = 0.5; const here = levelAt(net.me.x) === 4;
+    if (WC_ALL() || (t.current -= dt) > 0) return; t.current = 0.5; const here = levelAt(net.me.x) === 4;
     const now = here ? ALL_DIGS.filter(d => Math.hypot(d.x - net.me.x, d.z - net.me.z) < (near.includes(d.id) ? 215 : 195)).map(d => d.id) : []; if (now.join() !== near.join()) set(now);
   });
   return <group name="salvage">{ALL_DIGS.filter(d => near.includes(d.id)).map(d => <Place key={d.id} d={d} />)}</group>;

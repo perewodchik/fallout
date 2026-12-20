@@ -16,7 +16,7 @@ import { SlumStreet, makeMesas, wastelandLook } from './SlumStreet';
 import {
   PLATEAU, PLATEAU_X0, PLATEAU_BOXES, LIDA_DOOR, HOUSE7, PARTERRES, PARTERRE_VASES, HOUSE_KIND, HOUSE_FENCE, YARD_LOUNGE, STREET_CANS, PARK_BENCHES, PROSPECT_SHOPS, CAFE_TABLES, TOPIARY, SLUM_SHACKS, PROSPECT_LAMPS, PROSPECT_BEDS, PROSPECT_BENCHES, ALLEY_LAMPS, ALLEY_PLANTS, SLUM_LAMPS, FIRE_BARRELS, CARAVANS, TOLK_STALLS, RAIL_PILLARS, FUTURE_HOUSES, CROWD_LOOPS, ZAVTRA,
   ARCH_KASSY, ARCH_BOOTHS, ROBOT_POSTS, WHEEL_PIT, PARK_SIGN, TOLK_SIGN, KVARTAL_SIGN, ALLEY_LAMP_X, ALLEY_PLANT_X, STELE_X, STELE_Z, SLUM_LAMP_Z, FIRE_Z, SERP_GATE_Z, GARLAND_R, CAROUSEL_BENCH_R, design,
-  inPlateau, isBetween, wallPylons, type Look,
+  inPlateau, isBetween, tramsAt, wallPylons, type Look,
 } from '@db/shared';
 import { net } from './net';
 import { Inst, Sign, PlateauNpcs, type P as InstP } from './Surface';
@@ -557,8 +557,7 @@ function Movers() {
   useFrame(({ clock: c }, dt) => {
     const t = c.elapsedTime, dark = net.legends.flags.opening_outcome === 'blackout' || net.legends.flags.m11_sun === 'dark';   // аттракционы встали
     if (!dark) { wheel.current.rotation.z += dt * 0.05; carousel.current.rotation.y += dt * 0.5; orb.current.rotation.y = t * 0.3; }
-    const L = 2 * Pr.x1 - 10, a = ((t * 7) % L) - L / 2, b = L / 2 - ((t * 7 + L / 2) % L);
-    tram.current.position.x = W(a); tram2.current.position.x = W(b);
+    const [ta, tb] = tramsAt(net.serverNow()); tram.current.position.x = ta.x; tram2.current.position.x = tb.x;   // по часам сервера: там же, где их коробка
     jets.current.children.forEach((j, i) => { j.scale.y = 0.8 + Math.sin(t * 3 + i) * 0.2; });
   });
   const S = P.spire, top = S.h + S.towerH;

@@ -3,7 +3,7 @@
 import { Client, type Room } from '@colyseus/sdk';
 import { getSlots, putSlots, onSlots, type Slots } from './slots';
 import { setBarrelsDown, DEAD_SUIT_SPEED, type PowerSuit, PORT, ROOM, WEAPON_IDS, INPUT_DT, INTERP_DELAY_MS, INTERP_MAX_MS, SERVER_HZ, DOWNED_SPEED, CARRY_SPEED, PS, RAD_MAX, START_WORLD_TIME, wrapTime, step, spawnState,
-  ES, floorAt, CARS, NPCS, carStep, carBlobs, carObstacles, seatPos, levelAt, type CarState, type CarType, type Blob,
+  ES, floorAt, CARS, NPCS, carStep, carBlobs, carObstacles, tramObstacles, seatPos, levelAt, type CarState, type CarType, type Blob,
   type FolkMood, type PState, type Input, type MsgHello, type MsgSnap, type MsgPong, type MsgRoster, type MsgClock, type MsgRoutine, type MsgLetters, type MsgCamp, type CampFireSnap, type MsgLegends, type MsgDefuse, type MsgPower, type MsgBlowVote, EMPTY_TAPES, type MsgFx, type Fx, type RosterEntry, type JoinOptions, type Anim,
   type PlayerState, type EnemyState, type MsgQuest, type MsgDlg, type MsgTalk, type MsgInv, type MsgHack, type MsgPick, type MsgShop, type MsgPanel, MsgLootBox, type Look, type MsgBase, type MsgKlod, type KlodTease, type Piece, type Inv, setBuilt, rideAt, S, CH1_LAST, setDoorOpen, setGateOpen, setRustDoors, setPrologueDoors, type Sit } from '@db/shared';
 
@@ -245,7 +245,7 @@ export class Net {
     if (!this.gotFirst) return 1;
     this.acc += Math.min(dtSec, 0.25); const seat = this.seatOf(this.id), blobs = this.drive ? this.blobs(this.drive.id) : [];
     carObstacles.length = 0; if (!seat) for (const c of this.cars.values()) carObstacles.push({ id: c.id, x: c.view.x, y: c.view.y, z: c.view.z, yaw: c.view.yaw, def: CARS[c.type], v: Math.hypot(c.view.vx, c.view.vz) });
-    const jam = seat ? null : this.jamBody(); if (jam) carObstacles.push(jam);
+    const jam = seat ? null : this.jamBody(); if (jam) carObstacles.push(jam); if (!seat) carObstacles.push(...tramObstacles(this.serverNow()));   // трамваи «Прогресса»
     while (this.acc >= INPUT_DT) {
       this.acc -= INPUT_DT;
       const inp: Input = { seq: ++this.seq, ...sample };
@@ -281,6 +281,8 @@ export class Net {
 
   /** Время мира, которое сейчас видит игрок (для лаг-компенсации выстрела) — то же, по которому интерполируются враги */
   viewTime() { return this.clockOffset === null ? 0 : performance.now() - this.clockOffset - this.delay; }
+  /** Часы сервера «сейчас», без задержки показа: по ним стоят трамваи плато и для своего шага, и для вида */
+  serverNow() { return this.clockOffset === null ? 0 : performance.now() - this.clockOffset; }
   /** Выстрел: луч первой пули (или дробины) и, у дробовика, направления остальных дробин; w — из какого ствола (смена на лету) */
   fire(o: [number, number, number], d: [number, number, number], ds?: [number, number, number][], w?: string, h?: ([number, number] | 0)[]) { this.room.send('fire', { seq: ++this.fireSeq, o, d, vt: this.viewTime(), ...(h?.some(Boolean) ? { h } : {}), ...(ds?.length ? { ds } : {}), ...(w ? { w } : {}) }); }
   weapon(id: string) { this.room.send('weapon', { id }); }

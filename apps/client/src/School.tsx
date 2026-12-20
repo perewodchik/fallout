@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { SCHOOL, SCHOOL_DOORS, SCHOOL_ROOMS, SCHOOL_SAFE, SCHOOL_WALLS, levelAt, terrainAt } from '@db/shared';
+import { SCHOOL, SCHOOL_DOORS, SCHOOL_HALL_CHAIRS, SCHOOL_ROOMS, SCHOOL_SAFE, SCHOOL_WALLS, levelAt, terrainAt } from '@db/shared';
 import { ALTYN_POS, ALTYN_SLOTS, PUNCHCARDS, punchcardById, type MsgMednogorsk } from '../../../packages/shared/src/legends/mednogorsk.ts';
 import { net } from './net';
 import { Build, Static, type Mat } from './Vault';
@@ -132,7 +132,7 @@ function makeSchool(b: Build) {
   b.box('wood', 604, 0.22, 241, 3.4, 0.45, 7).box('red', 602.35, 1.6, 238.6, 0.12, 2.3, 1.6).box('red', 602.35, 1.6, 243.8, 0.12, 2.3, 1.2);
   b.box('wood', 603.2, 1.08, 243.2, 0.66, 1.25, 1.6).box('wood', 603.7, 1.02, 243.2, 0.4, 0.1, 1.5).box('cream', 603.74, 1.08, 243.2, 0.26, 0.03, 1.4); for (let i = 0; i < 12; i++) if (i % 7 !== 2) b.box('black', 603.66, 1.105, 242.56 + i * 0.116, 0.15, 0.03, 0.05);
   b.cyl('dark', 604.9, 0.47, 240, 0.18, 0.03).cyl('steel', 604.9, 1.05, 240, 0.014, 1.15).sphere('steel', 604.9, 1.66, 240, 0.055);
-  for (const x of [607.4, 608.6, 609.8]) for (const z of [239.6, 241, 242.4]) if (hash(x, z) > 0.2) b.box('teal', x, 0.46, z, 0.5, 0.05, 0.5).box('teal', x + 0.24, 0.78, z, 0.04, 0.56, 0.5).box('dark', x, 0.22, z, 0.05, 0.44, 0.4);
+  for (const [x, z] of SCHOOL_HALL_CHAIRS) b.box('teal', x, 0.46, z, 0.5, 0.05, 0.5).box('teal', x + 0.24, 0.78, z, 0.04, 0.56, 0.5).box('dark', x, 0.22, z, 0.05, 0.44, 0.4);
   // медкабинет: стеклянный шкаф, кушетка, ростомер
   b.box('cream', 635.6, 0.95, 223.9, 2, 1.9, 0.7).box('glass', 635.6, 1.25, 224.27, 1.8, 1, 0.03).box('red', 635.6, 1.82, 224.27, 0.3, 0.08, 0.02).box('red', 635.6, 1.82, 224.27, 0.08, 0.3, 0.02);
   for (let y = 0; y < 3; y++) for (let k = 0; k < 8; k++) if (hash(y, k) > 0.35) b.cyl((['red', 'green', 'amber', 'cream'] as const)[(y + k) % 4], 634.8 + k * 0.23, 0.95 + y * 0.32, 224.28, 0.045, 0.16);

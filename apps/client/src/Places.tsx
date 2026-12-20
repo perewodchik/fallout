@@ -126,8 +126,10 @@ function Wrecks() {
     return out;
   }, []);
   const t = useRef(0);
+  // userData.lods — как у моделей в Surface.tsx: проверка мира (tools/world-check) ставит все копии на ближнюю ступень; без этого остовы в неё не попадали вовсе
+  const grp = useMemo(() => { const g = new THREE.Group(); for (const l of lods) g.add(l.group); g.userData.lods = lods; return g; }, [lods]);
   useFrame((_, dt) => { if ((t.current -= dt) > 0) return; t.current = 0.25; for (const l of lods) l.update(net.me.x, net.me.z); });   // как куски земли в Wasteland: от игрока
-  return <>{lods.map((l, i) => <primitive key={i} object={l.group} />)}</>;
+  return <primitive object={grp} />;
 }
 
 // ——— Гора: куча хлама из листов, ящиков, бочек и покрышек ———
