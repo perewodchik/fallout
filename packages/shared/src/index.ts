@@ -22,6 +22,7 @@ export * from './building.ts';
 export * from './vehicles.ts';
 export * from './surface.ts';
 export * from './gateCrag.ts';
+export * from './vaultCave.ts';
 export * from './hills.ts';
 export * from './hillhomes.ts';
 export * from './chapter2.ts';
