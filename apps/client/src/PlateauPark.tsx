@@ -53,7 +53,7 @@ const barkTex = () => canvasTex(64, 0.8, (g, n, r) => { g.fillStyle = mix(PAL.wo
 /** Полосатый тент карусели: коралл и крем клиньями (u — вокруг, 24 полосы) */
 const stripeTex = () => { const t = canvasTex(256, 1, (g, n) => { for (let i = 0; i < 24; i++) { g.fillStyle = i % 2 ? PAL.cream : PAL.coral; g.fillRect(i / 24 * n, 0, n / 24 + 1, n); } }); t.repeat.set(1, 1); return t; };
 /** Сетка-рабица: ромбы проволоки (белое — проволока, для alphaMap) */
-const chainTex = () => canvasTex(64, 0.12, (g, n) => { g.fillStyle = '#000'; g.fillRect(0, 0, n, n); g.strokeStyle = '#fff'; g.lineWidth = 5;
+const chainTex = () => canvasTex(64, 0.12, (g, n) => { g.fillStyle = 'rgb(0,0,0)'; g.fillRect(0, 0, n, n); g.strokeStyle = 'rgb(255,255,255)'; g.lineWidth = 5;
   g.beginPath(); g.moveTo(0, 0); g.lineTo(n, n); g.moveTo(n, 0); g.lineTo(0, n); g.stroke(); }, false);
 /** Задник тира: тёмно-синяя крашеная фанера, звёзды и месяц — ночь, по которой «летят» утки */
 const tirBackTex = () => { const t = canvasTex(256, 1, (g, n, r) => { g.fillStyle = PAL.navy; g.fillRect(0, 0, n, n);
