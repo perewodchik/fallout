@@ -268,15 +268,29 @@ function Mosaic() {
   return <><mesh position={[H.cx, 11.7 - 39 * S, -15.6]} raycast={noRay}><planeGeometry args={[96 * S, 78 * S]} /><meshStandardMaterial map={map} roughness={0.35} metalness={0.15} /></mesh>
     {[40.5, 56].map((px, i) => <group key={px} position={at(px, 32)} ref={e => { if (e) eyes.current[i] = e; }}><mesh material={plain('dark')} raycast={noRay}><sphereGeometry args={[0.3, 20, 14]} /></mesh><mesh position={[0, 0, 0.22]} material={beam} raycast={noRay}><sphereGeometry args={[0.16, 16, 12]} /></mesh></group>)}</>;
 }
-/** Гвардеец Шпиля: высокий парадный робот в кивере */
+/** Гвардеец Шпиля: высокий парадный робот в кивере — мундир с портупеями и эполетами, белые перчатки, алебарда; голова следит за гостем (баг #155) */
 function Guard({ f }: { f: HallFurn }) {
   const head = useRef<THREE.Group>(null!); useFrame(() => { const a = Math.atan2(net.me.x - f.x, net.me.z - f.z) - f.yaw; head.current.rotation.y += (Math.max(-0.9, Math.min(0.9, Math.atan2(Math.sin(a), Math.cos(a)))) - head.current.rotation.y) * 0.04; });
-  const B = ({ m, p, s }: { m: Mat; p: [number, number, number]; s: [number, number, number] }) => <mesh position={p} material={plain(m)} castShadow raycast={noRay}><boxGeometry args={s} /></mesh>;
+  const B = ({ m, p, s, r }: { m: Mat; p: [number, number, number]; s: [number, number, number]; r?: [number, number, number] }) => <mesh position={p} rotation={r} material={plain(m)} castShadow raycast={noRay}><boxGeometry args={s} /></mesh>;
+  const C = ({ m, p, r, r2 = r, h, rot, seg = 16 }: { m: Mat; p: [number, number, number]; r: number; r2?: number; h: number; rot?: [number, number, number]; seg?: number }) => <mesh position={p} rotation={rot} material={plain(m)} castShadow raycast={noRay}><cylinderGeometry args={[r2, r, h, seg]} /></mesh>;
+  const Ball = ({ m, p, r, s }: { m: Mat; p: [number, number, number]; r: number; s?: [number, number, number] }) => <mesh position={p} scale={s} material={plain(m)} castShadow raycast={noRay}><sphereGeometry args={[r, 14, 10]} /></mesh>;
   return <group position={[f.x, 0, f.z]} rotation-y={f.yaw}>
-    {[-0.18, 0.18].map(x => <group key={x}><B m="black" p={[x, 0.12, 0.05]} s={[0.24, 0.24, 0.4]} /><B m="white" p={[x, 0.62, 0]} s={[0.2, 0.8, 0.22]} /></group>)}
-    <B m="red" p={[0, 1.4, 0]} s={[0.7, 0.85, 0.42]} /><B m="gold" p={[0, 1.02, 0]} s={[0.74, 0.08, 0.46]} />{[0, 1, 2].map(i => <B key={i} m="gold" p={[0, 1.25 + i * 0.2, 0.22]} s={[0.4, 0.04, 0.02]} />)}
-    {[-1, 1].map(s => <group key={s}><B m="gold" p={[s * 0.45, 1.8, 0]} s={[0.26, 0.1, 0.34]} /><B m="red" p={[s * 0.46, 1.45, 0]} s={[0.17, 0.66, 0.2]} /><B m="white" p={[s * 0.46, 1.04, 0]} s={[0.16, 0.18, 0.18]} /></group>)}<B m="steel" p={[0.46, 1.5, 0.22]} s={[0.04, 1.3, 0.07]} />
-    <group ref={head} position={[0, 2.02, 0]}><B m="steel" p={[0, 0, 0]} s={[0.34, 0.32, 0.32]} /><B m="amber" p={[0, 0.03, 0.165]} s={[0.24, 0.05, 0.01]} /><mesh position={[0, 0.42, 0]} material={plain('black')} castShadow raycast={noRay}><cylinderGeometry args={[0.23, 0.2, 0.52, 18]} /></mesh><B m="gold" p={[0, 0.4, 0.21]} s={[0.14, 0.16, 0.03]} /><mesh position={[0, 0.78, 0]} material={plain('red')} raycast={noRay}><sphereGeometry args={[0.08, 12, 10]} /></mesh></group>
+    {[-0.15, 0.15].map(x => <group key={x}><B m="black" p={[x, 0.07, 0.04]} s={[0.17, 0.14, 0.3]} /><Ball m="black" p={[x, 0.08, 0.18]} r={0.085} s={[1, 0.8, 1]} /><C m="black" p={[x, 0.3, 0]} r={0.09} r2={0.085} h={0.34} /><C m="white" p={[x, 0.72, 0]} r={0.085} r2={0.1} h={0.62} /><B m="red" p={[x + (x < 0 ? -0.1 : 0.1), 0.72, 0]} s={[0.015, 0.6, 0.04]} /></group>)}
+    <C m="white" p={[0, 1.08, 0]} r={0.21} r2={0.23} h={0.16} /><C m="red" p={[0, 1.42, 0]} r={0.23} r2={0.29} h={0.6} seg={20} /><C m="red" p={[0, 1.08, 0]} r={0.26} r2={0.23} h={0.2} seg={20} />
+    <C m="gold" p={[0, 1.15, 0]} r={0.245} h={0.07} seg={20} /><B m="gold" p={[0, 1.15, 0.245]} s={[0.12, 0.09, 0.02]} />{[0, 1, 2, 3, 4].map(i => <Ball key={i} m="gold" p={[0, 1.24 + i * 0.1, 0.265 + i * 0.006]} r={0.018} />)}
+    {[-1, 1].flatMap(s => [0.27, -0.27].map(z => <B key={s + ':' + z} m="white" p={[0, 1.44, z]} s={[0.06, 0.74, 0.02]} r={[0, 0, s * 0.6]} />))}
+    <C m="gold" p={[0, 1.76, 0]} r={0.13} r2={0.11} h={0.1} /><C m="red" p={[0, 1.79, 0]} r={0.14} h={0.07} />
+    {[-1, 1].map(s => <group key={s}>
+      <C m="gold" p={[s * 0.33, 1.71, 0]} r={0.11} h={0.05} />{[0, 1, 2, 3, 4, 5].map(i => <C key={i} m="gold" p={[s * 0.33 + Math.cos(i) * 0.1, 1.64, Math.sin(i) * 0.08]} r={0.008} h={0.1} seg={6} />)}
+      <C m="red" p={[s * 0.36, 1.42, 0]} r={0.075} r2={0.085} h={0.5} rot={[0, 0, s * 0.08]} /><C m="red" p={[s * 0.39, 1.0, 0.05]} r={0.065} r2={0.075} h={0.38} rot={[-0.2, 0, s * 0.04]} /><C m="gold" p={[s * 0.4, 0.83, 0.08]} r={0.075} h={0.05} />
+      <Ball m="white" p={[s * 0.4, 0.75, 0.09]} r={0.075} s={[0.9, 1.1, 1]} /></group>)}
+    <C m="steel" p={[0.42, 1.35, 0.13]} r={0.018} h={2.5} /><B m="gold" p={[0.42, 2.66, 0.13]} s={[0.03, 0.26, 0.12]} /><C m="gold" p={[0.42, 2.82, 0.13]} r={0.02} r2={0.002} h={0.18} seg={8} /><C m="gold" p={[0.42, 0.12, 0.13]} r={0.03} h={0.06} />
+    <group ref={head} position={[0, 1.98, 0]}>
+      <Ball m="steel" p={[0, 0, 0]} r={0.17} s={[0.95, 1.05, 1]} /><B m="black" p={[0, 0.03, 0.135]} s={[0.24, 0.07, 0.05]} /><B m="amber" p={[0, 0.03, 0.162]} s={[0.2, 0.035, 0.01]} /><B m="dark" p={[0, -0.08, 0.15]} s={[0.1, 0.02, 0.02]} />
+      <C m="black" p={[0, 0.34, 0]} r={0.19} r2={0.21} h={0.42} seg={20} /><C m="gold" p={[0, 0.14, 0]} r={0.19} h={0.03} seg={20} /><C m="black" p={[0, 0.13, 0.12]} r={0.13} h={0.02} rot={[0.25, 0, 0]} seg={18} />
+      <Ball m="gold" p={[0, 0.34, 0.2]} r={0.07} s={[1, 1.15, 0.3]} /><C m="red" p={[0, 0.66, 0]} r={0.045} r2={0.06} h={0.22} seg={10} /><Ball m="white" p={[0, 0.78, 0]} r={0.06} />
+      {[-1, 1].map(s => <B key={s} m="gold" p={[s * 0.16, 0.0, 0.05]} s={[0.015, 0.28, 0.02]} r={[0.3, 0, 0]} />)}
+    </group>
   </group>;
 }
 /** Занавес «Авроры»: раздвинут, пока идёт представление; тогда же включается свет сцены и гаснет зал */
