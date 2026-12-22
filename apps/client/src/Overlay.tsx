@@ -1,4 +1,5 @@
 // HUD: отряд с ХП, здоровье и патроны, нокдаун/ревайв, лента событий, маркер попадания, опыт; Tab — пригласить, F3 — сеть.
+import { freeze } from './hitStop';
 import { Piano, nearChair } from './Chairs';
 import { seatPrompt } from './PlateauPark';
 import { useEffect, useState, useRef } from 'react';
@@ -58,7 +59,7 @@ export function Overlay() {
     });
     const offFx = net.onFx((f: Fx) => {
       const me = net.id;
-      if (f.k === 'hit' && f.by === me) setHitAt({ t: performance.now(), kill: f.kill });
+      if (f.k === 'hit' && f.by === me) { setHitAt({ t: performance.now(), kill: f.kill }); if (f.kill && f.eid !== undefined) freeze(f.eid); }
       if (f.k === 'hit' && f.kill) push(`${nameOf(f.by)} → ${f.name}${f.part === 'голова' ? ' · в голову' : ''}${f.crit ? ' · крит' : ''}`, f.by === me ? 'mine' : '');
       if (f.k === 'level' && f.id !== me) push(`${nameOf(f.id)} — уровень ${f.level}!`, 'lvl');
       if (f.k === 'perk') push(f.text, 'lvl');
@@ -164,13 +165,13 @@ export function Overlay() {
         </div>}
         <KlodRow />
       </div>
-      <div className={`ping ${q}`} title="Задержка до хоста">{Math.round(s.rtt)} мс</div>
+      <div className={`ping ${q}`} title="Задержка до хоста">{q === 'ok' ? '' : 'связь'}</div>
       <div className="feed">{feed.map(f => <div key={f.id} className={f.cls}>{f.text}</div>)}</div>
       {combatUI.scope && <div className="scope"><i /></div>}
       {locked() && v.state === PS.Ok && !combatUI.scope && <div style={{ ['--gap' as string]: `${Math.round(combatUI.gap)}px` }} className={`cross${v.armed ? '' : ' fist'}${now - hitAt.t < 180 ? ' hit' : ''}${hitAt.kill && now - hitAt.t < 300 ? ' kill' : ''}`}><i /><i /><i /><i /></div>}
-      {downed && !v.carrying && <div className="prompt"><kbd>{kb('KeyE')}</kbd> удерживайте — поднять {downed.name} · <kbd>{kb('KeyE')}</kbd><kbd>{kb('KeyE')}</kbd> на плечо<div className="bar"><b style={{ width: `${downed.rv * 100}%` }} /></div></div>}
+      {downed && !v.carrying && <div className="prompt"><kbd>{kb('KeyE')}</kbd> Удерживайте — поднять {downed.name} · <kbd>{kb('KeyE')}</kbd><kbd>{kb('KeyE')}</kbd> на плечо<div className="bar"><b style={{ width: `${downed.rv * 100}%` }} /></div></div>}
       {nearFire && !downed && !v.carrying && v.state === PS.Ok && (
-        <div className="prompt"><kbd>{kb('KeyE')}</kbd> сесть у костра · {nearFire.name}
+        <div className="prompt"><kbd>{kb('KeyE')}</kbd> Сесть у костра · {nearFire.name}
           {nearFire.seated.length > 0 && <button className="camp-mini" onClick={() => net.campCmd({ do: 'watch', id: nearFire.id })}>
             {nearFire.watch.includes(net.id) ? 'Сняться с часов' : 'Стоять на часах'}
           </button>}
@@ -178,7 +179,7 @@ export function Overlay() {
       )}
       {nearCol && <div className="prompt"><kbd>{kb('KeyE')}</kbd> Подобрать: <b>{nearCol.name}</b></div>}
       {nearBoard && <div className="prompt"><kbd>{kb('KeyE')}</kbd> Осмотреть: <b>{nearBoard.name}</b></div>}
-      {!nearFire && !myFire && !downed && !busy && !nearCol && !nearBoard && !net.sits[net.id] && !nearInteract() && !nearLoot() && !nearCar() && (() => { const c = nearChair(); return c && <div className="prompt"><kbd>{kb('KeyE')}</kbd> {c.piano ? 'сесть за пианино' : `сесть${c.name ? ` · ${c.name}` : ''}`}</div>; })()}
+      {!nearFire && !myFire && !downed && !busy && !nearCol && !nearBoard && !net.sits[net.id] && !nearInteract() && !nearLoot() && !nearCar() && (() => { const c = nearChair(); return c && <div className="prompt"><kbd>{kb('KeyE')}</kbd> {c.piano ? 'Сесть за пианино' : `Сесть${c.name ? ` · ${c.name}` : ''}`}</div>; })()}
       {net.sits[net.id] && !net.sits[net.id][5] && !pip && <div className="prompt"><kbd>{kb('KeyE')}</kbd> {seatPrompt(net.sits[net.id])}</div>}
       {myFire && (
         <div className="camp-bar">

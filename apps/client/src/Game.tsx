@@ -379,7 +379,7 @@ function LocalPlayer() {
     const a = net.prev, b = net.me, o = net.offset, m = motion.current, now = clock.elapsedTime;
     let x = car ? carAt.x : ride ? ride.x : a.x + (b.x - a.x) * alpha + o.x, y = car ? carAt.y : ride ? ride.y : a.y + (b.y - a.y) * alpha + o.y, z = car ? carAt.z : ride ? ride.z : a.z + (b.z - a.z) * alpha + o.z;
     const trip = boarding(net.id!, car, seatAt.set(x, y, z)); if (trip) { x = seatAt.x; y = seatAt.y; z = seatAt.z; }
-    g.current.position.set(x, y, z); if (car) g.current.quaternion.identity().slerp(car.pose.tilt, trip ? trip.k : 1); else g.current.quaternion.identity();
+    g.current.position.set(x, y, z); if (car) g.current.quaternion.identity().slerp(car.pose.tilt, trip ? trip.k : 1); else lieOn(g.current, x, z, net.vitals.state === PS.Down && !net.vitals.carried);
     const myFire = net.myFire(), seat = car ? undefined : net.sits[net.id]; if (seat) { x = seat[0]; y = seat[1]; z = seat[2]; g.current.position.set(x, y, z); }
     m.hip = car ? (m.hip ?? new THREE.Vector3()).copy(car.hip) : undefined; m.hipK = trip ? trip.k : 1; if (seat) m.hip = (m.hip ?? new THREE.Vector3()).set(0, seat[3] + SIT_UP, 0); m.sit = car?.sit ?? (myFire || seat ? 'sit' : undefined); m.anim = car || myFire || seat ? 'idle' : net.anim; m.speed = car || myFire || seat ? 0 : Math.hypot(b.vx, b.vz); m.state = net.vitals.state; m.armed = myFire || seat ? false : net.vitals.armed;
     m.radGlow = net.vitals.rads >= RAD_GLOW_TIER ? Math.min(1, 0.5 + (net.vitals.rads - RAD_GLOW_TIER) / 400) : 0;
@@ -632,6 +632,13 @@ const LISA_ENTRY: RosterEntry = { id: 'lisa', name: 'Лиза', color: '#f2f2f2'
 const AUTO = INTERACT.filter(i => i.auto);
 /** За что взялся напарник: сервер шлёт только ход дела — берём ближайшее */
 const jobNear = (x: number, z: number, y: number) => { let best: Interactable | undefined, bd = 3; for (const i of INTERACT) { if (!i.hold && !i.lever && i.id !== 'm00_lever' || interactHidden(i) || (i.y ?? 0) > 2 !== y - floorAt(x, z) > 2 || !i.stages.includes(net.quest.stage)) continue; const d = Math.hypot(i.x - x, i.z - z); if (d < Math.min(bd, i.r + 1)) { bd = d; best = i; } } return best; };
+/** Раненый лежит по склону: тело наклоняется вместе с землёй, а не уходит в бугор */
+const lieUp = new THREE.Vector3(), LIE_Y = new THREE.Vector3(0, 1, 0);
+function lieOn(g: THREE.Group, x: number, z: number, lying: boolean) {
+  g.quaternion.identity(); if (!lying) return; const e = 0.7;
+  lieUp.set(floorAt(x - e, z) - floorAt(x + e, z), 2 * e, floorAt(x, z - e) - floorAt(x, z + e)).normalize();
+  if (lieUp.y > 0.75) g.quaternion.setFromUnitVectors(LIE_Y, lieUp);   // круче — это край пола, а не склон
+}
 function Companion({ who, entry, extra, weapon }: { who: 'lisa' | 'klod'; entry: RosterEntry; extra?: Partial<CharOpts>; weapon?: string }) {
   const g = useRef<THREE.Group>(null!);
   const motion = useRef<Motion>({ anim: 'idle', speed: 0, facing: 0, fp: false, state: PS.Ok, aim: false, armed: !!weapon });
@@ -642,7 +649,7 @@ function Companion({ who, entry, extra, weapon }: { who: 'lisa' | 'klod'; entry:
     m.aim = v.aim; m.anim = v.anim; m.state = v.state; m.pose = who === 'klod' && v.state === PS.Ok && net.klodPose ? net.klodPose : undefined; m.speed = THREE.MathUtils.lerp(m.speed, sp, 1 - Math.exp(-dt * 10));
     const car = riding(who, seatAt, m.aim), at = car ? seatAt : seatAt.set(v.x, v.y, v.z), trip = boarding(who, car, at); m.hip = car ? (m.hip ?? new THREE.Vector3()).copy(car.hip) : undefined; m.hipK = trip ? trip.k : 1; m.sit = car?.sit; m.ride = undefined; g.current.position.copy(at);
     if (car) { g.current.quaternion.identity().slerp(car.pose.tilt, trip ? trip.k : 1); m.facing = seatFacing(car.pose.yaw, m, v.yaw, car.face); m.speed = 0; m.gaze = eyesOfNear(at.x, at.z); m.carried = false; if (trip) stepPose(m, trip); return; }
-    g.current.quaternion.identity(); m.carried = v.y - floorAt(v.x, v.z) > 0.9 && v.state === PS.Down; m.gaze = m.speed < 1 ? eyesOfNear(v.x, v.z) : null;
+    m.carried = v.y - floorAt(v.x, v.z) > 0.9 && v.state === PS.Down; lieOn(g.current, v.x, v.z, v.state === PS.Down && !m.carried); m.gaze = m.speed < 1 ? eyesOfNear(v.x, v.z) : null;
     m.facing = m.carried ? v.yaw + Math.PI / 2 : v.yaw + Math.PI; if (trip) stepPose(m, trip);
     const seat = net.sits[who], busy = /^job:(.+):([\d.]+)$/.exec(m.pose ?? ''); m.work = undefined;
     if (seat) { g.current.position.set(seat[0], seat[1], seat[2]); m.hip = (m.hip ?? new THREE.Vector3()).set(0, seat[3] + SIT_UP, 0); m.sit = 'sit'; m.speed = 0; m.anim = 'idle'; m.pose = undefined; m.facing = seat[4]; }
@@ -685,7 +692,7 @@ function RemotePlayer({ id }: { id: string }) {
     if (car) { g.current.quaternion.identity().slerp(car.pose.tilt, trip ? trip.k : 1); m.speed = 0; m.anim = 'idle'; m.carried = false; m.facing = seatFacing(car.pose.yaw, m, v.yaw, car.face); }
     else if (rFire) { g.current.quaternion.identity(); m.speed = 0; m.anim = 'idle'; m.armed = false; m.facing = Math.atan2(rFire.x - v.x, rFire.z - v.z); }
     else if (seat) { g.current.quaternion.identity(); m.speed = 0; m.anim = 'idle'; m.armed = false; m.facing = seat[4]; }
-    else g.current.quaternion.identity();
+    else lieOn(g.current, v.x, v.z, v.state === PS.Down && !m.carried);
     const lock = net.pick.open && net.pick.picker === id ? net.pick.id : net.hack.open && net.hack.hacker === id ? net.hack.id : '', job = lock ? INTERACT.find(i => i.id === lock) : v.use ? jobNear(v.x, v.z, v.y) : undefined, sp2 = job && spotOf(job), k2 = lock ? 0.5 : v.use ?? 0; m.work = job ? { kind: job.pick && !lock ? 'pry' : workOf(job), k: k2, at: sp2!.hand } : undefined; if (job) { jobsNow.set(job.id, { k: k2, at: performance.now() }); const f = sp2!.face ?? [job.x, job.z]; m.facing = Math.atan2(f[0] - v.x, f[1] - v.z); }
     m.climbY = ride ? ride.y - floorAt(ride.x, ride.z) : 0; m.ride = ride?.pose; if (trip) stepPose(m, trip); if (ride) { m.speed = 0; m.aim = false; if (ride.facing !== undefined) m.facing = ride.facing; }
   });

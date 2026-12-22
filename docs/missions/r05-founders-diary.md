@@ -1,6 +1,6 @@
 # R05. Дневник Основательницы
 
-> Статус: **дизайн**. Этап [M6.5](../scope/m6-5-people-and-legends.md), линия «Союз». Город — [Пост «Элеватор»](../locations/elevator.md), персонажи — [union-characters](../content/union-characters.md).
+> Статус: **в игре частично**, сколько сделано — [progress.md](../progress.md). Ниже замысел, игра местами от него отличается. Этап [M6.5](../scope/m6-5-people-and-legends.md), линия «Союз». Город — [Пост «Элеватор»](../locations/elevator.md), персонажи — [union-characters](../content/union-characters.md).
 > Уровень 10–16. Новая механика: [шифр по плёнкам](../systems/legends-mechanics.md#20-шифр-по-плёнкам). Связь с линией Медногорска (L01, L02, L10).
 
 ## Кратко

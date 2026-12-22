@@ -1,4 +1,5 @@
 // Бой на клиенте: гули (интерполяция со снимков сервера), трассеры, вспышки выстрелов, попадания.
+import { bodyDt } from './hitStop';
 import { makeBlasts } from './Fire';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
@@ -151,7 +152,7 @@ function Enemy({ id }: { id: number }) {
     if (!ch) return;
     if (v.state === ES.Dead) {
       if (!ch.rag) { const h = lastHit.current && performance.now() - lastHit.current.at < 1500 ? lastHit.current : { x: 0, y: 0, z: 0 }; g.current.updateWorldMatrix(true, true); ch.ragdoll({ ...h, vx: vel.current[0], vz: vel.current[1] }); }
-      ch.update(dt); glint.visible = false; return;
+      ch.update(bodyDt(id, dt)); glint.visible = false; return;
     }
     {   // удар и вздрагивание — слоями поверх ходьбы
       // люди с оружием: стоят — стойка или прицел (стреляли недавно), идут — шаг/трусца; гули — бег
@@ -164,7 +165,7 @@ function Enemy({ id }: { id: number }) {
       if (song) ch.speed(0.75 + (id % 5) * 0.07);
       if (clip === 'jog') ch.speed(THREE.MathUtils.clamp(speed.current / 3.4, 0.6, 1.3)); if (clip === 'walk') ch.speed(THREE.MathUtils.clamp(speed.current / 1.5, 0.6, 1.4));
     }
-    ch.update(dt);
+    ch.update(bodyDt(id, dt));
     if ((v.fl ?? 0) & 8 && speed.current <= 0.4) { for (const e of ['l', 'r'] as const) { ch.bend(`calf_${e}`, -1.15); ch.bend(`foot_${e}`, 0.5); } ch.bend('spine_01', -0.1); g.current.position.y -= 0.4; if (ch.head) ch.head.rotation.x += Math.sin(performance.now() / 900 + id) * 0.05; }
     if (v.frozen && ch.head) ch.head.rotation.x -= 0.55;   // сирена в полдень: гули замирают и смотрят в небо
     ch.root.rotation.y = lerpAngle(ch.root.rotation.y, v.yaw, 1 - Math.exp(-dt * 10));

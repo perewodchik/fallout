@@ -1,6 +1,6 @@
 # Z01. Входной билет
 
-> Статус: **дизайн**. Этап [M6.5](../scope/m6-5-people-and-legends.md), линия «Прогресс». Город — [«Прогресс»](../locations/zavtra.md), персонажи — [zavtra-characters](../content/zavtra-characters.md).
+> Статус: **в игре частично**, сколько сделано — [progress.md](../progress.md). Ниже замысел, игра местами от него отличается. Этап [M6.5](../scope/m6-5-people-and-legends.md), линия «Прогресс». Город — [«Прогресс»](../locations/zavtra.md), персонажи — [zavtra-characters](../content/zavtra-characters.md).
 > Уровень 10–14. Механики: [контрабанда через рамку](../systems/legends-mechanics.md#28-контрабанда-через-рамку), [КПП и документы](../systems/legends-mechanics.md#21-кпп-и-документы).
 
 ## Кратко

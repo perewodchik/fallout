@@ -1,6 +1,6 @@
 # R07. Водный договор
 
-> Статус: **дизайн**. Этап [M6.5](../scope/m6-5-people-and-legends.md), линия «Союз». Город — [Пост «Элеватор»](../locations/elevator.md), персонажи — [union-characters](../content/union-characters.md).
+> Статус: **в игре частично**, сколько сделано — [progress.md](../progress.md). Ниже замысел, игра местами от него отличается. Этап [M6.5](../scope/m6-5-people-and-legends.md), линия «Союз». Город — [Пост «Элеватор»](../locations/elevator.md), персонажи — [union-characters](../content/union-characters.md).
 > Уровень 14–20. Финал линии «Союз». Новая механика: [договор из пунктов](../systems/legends-mechanics.md#22-договор-из-пунктов). Связь с финалом сюжета (водохранилище «Ясное», ЖИВИЦА).
 
 ## Кратко

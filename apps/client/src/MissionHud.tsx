@@ -86,13 +86,13 @@ source('point', () => {
   return out;
 });
 /** Ближайший необысканный контейнер или сумка с лутом */
-interface LootView { id: string; name: string; own?: boolean; x: number; z: number }
+interface LootView { id: string; name: string; own?: boolean; /** чужой шкафчик: где стоит ваш */ alien?: string; x: number; z: number }
 export const nearLoot = () => chosen<LootView>('loot');
 source('loot', () => {
   const out: Cand[] = [], bd = LOOT_RADIUS; if (net.vitals.state !== PS.Ok) return out;
   const add = (d: number, v: LootView) => out.push({ x: v.x, z: v.z, d, v });
   // свой шкафчик в комнате жилого уровня (чужие — тоже видно, сервер ответит «не ваша комната»)
-  for (const l of ROOM_LOCKERS) { if (net.inv.looted.includes(l.id)) continue; const d = Math.hypot(net.me.x - l.x, net.me.z - l.z); if (d < bd) add(d, { x: l.x, z: l.z, id: l.id, name: l.name + (ROOM_LOCKERS[mySlot()]?.id === l.id ? ' (ваш)' : ' (напарника)') }); }
+  for (const l of ROOM_LOCKERS) { if (net.inv.looted.includes(l.id)) continue; const d = Math.hypot(net.me.x - l.x, net.me.z - l.z); if (d < bd) add(d, { x: l.x, z: l.z, id: l.id, name: l.name + (ROOM_LOCKERS[mySlot()]?.id === l.id ? ' (ваш)' : ''), alien: ROOM_LOCKERS[mySlot()]?.id === l.id ? undefined : ROOM_LOCKERS[mySlot()]?.name.split(' ').pop() }); }
   for (const b of ROOM_PIPS) { const own = mySlot() === b.slot; if (own ? net.hasPip : [...net.roster.values()].find(r => r.slot === b.slot)?.pip) continue; const d = Math.hypot(net.me.x - b.x, net.me.z - b.z); if (d < bd) add(d, { x: b.x, z: b.z, id: b.id, name: own ? 'надеть браслет «Пульс-3»' : 'браслет напарника', own }); }
   for (const c of CONTAINERS) {
     if (net.inv.looted.includes(c.id) || (c.needs && !flagOn(c.needs))) continue;
@@ -202,7 +202,7 @@ export function MissionHud() {
       {!it && !net.dlg.node && <SuitPrompt />}
       {it && !net.seatOf(net.id!) && !net.dlg.node && !net.rides.has(net.id!) && <Prompt it={it} />}
       {!it && !net.dlg.node && !net.seatOf(net.id!) && !nearCar() && nearPiece() && !build.on && !net.panel && <div className="prompt"><kbd>{kb('KeyE')}</kbd> {PIECES[nearPiece()!.t].use}</div>}
-      {!it && !net.dlg.node && !net.seatOf(net.id!) && !nearCar() && !nearPiece() && !nearSuit() && (() => { const l = nearLoot(); return l ? l.own ? <div className="prompt"><kbd>{kb('KeyE')}</kbd> {l.name}</div> : <LootPrompt name={l.name} /> : null; })()}
+      {!it && !net.dlg.node && !net.seatOf(net.id!) && !nearCar() && !nearPiece() && !nearSuit() && (() => { const l = nearLoot(); return l ? l.own ? <div className="prompt"><kbd>{kb('KeyE')}</kbd> {l.name}</div> : l.alien ? <div className="prompt bad">{l.name}<div className="muted small">чужой, ваш — в комнате {l.alien}</div></div> : <LootPrompt name={l.name} /> : null; })()}
       {deny && now - deny.at < 3000 && <div className="flash">{deny.text}</div>}
       <div className="subs">{lines.filter(l => l.who !== 'Цель').map(l => <div key={l.id}><b>{l.who}:</b> {l.text}</div>)}</div>
       {net.dlg.node && <Dialog />}
@@ -220,7 +220,7 @@ export function MissionHud() {
 
 /** Две кнопки у любой добычи: заглянуть и выбрать — или забрать всё сразу */
 function LootPrompt({ name }: { name: string }) {
-  return <div className="prompt loot"><div className="lootwhat">{name}</div><span><kbd>{kb('KeyE')}</kbd> обыскать</span><span><kbd>{kb('KeyZ')}</kbd> взять всё</span></div>;
+  return <div className="prompt loot"><div className="lootwhat">{name}</div><span><kbd>{kb('KeyE')}</kbd> Обыскать</span><span><kbd>{kb('KeyZ')}</kbd> Взять всё</span></div>;
 }
 /** Хозяйский сундук или тайник — точка с E, но обыскивается как обычный ящик */
 const boxOf = (it: Interactable | null) => !it ? '' : it.id.startsWith('home_box_') ? `home:${it.id.slice(9)}` : it.id.startsWith('home_stash_') ? `stash:${it.id.slice(11)}` : '';
@@ -229,7 +229,7 @@ export function lootTarget(): string { const it = nearInteract(); if (it) return
 function Prompt({ it }: { it: Interactable }) {
   if (boxOf(it)) return <LootPrompt name={it.name} />;
   const v = net.vitals;
-  let check = '', bad = false, label = it.id === 'builder' ? 'склад базы: материалы для стройки' : it.mirror ? 'зеркало: сменить облик' : it.shop ? `торговать: ${it.name}` : it.board ? 'доска заказов' : it.bench ? 'верстак: моды, химия, разбор хлама' : it.id === 'hermit' ? `поговорить: ${it.name}`
+  let check = '', bad = false, label = it.id === 'builder' ? 'склад базы: материалы для стройки' : it.mirror ? 'зеркало: сменить облик' : it.shop ? `торговать: ${it.name}` : it.board ? 'доска заказов' : it.bench ? 'верстак: моды, химия, припасы' : it.id === 'hermit' ? `поговорить: ${it.name}`
     : it.id === 'event' ? (net.quest.ev?.kind === 'robot' ? `торговать: ${it.name}` : `удерживайте — ${low(it.name)}`) : it.id === 'm11_rack' ? 'осмотреть стойку «Солнца-1»' : it.id === 'm11_dir' ? 'поговорить с Директором' : it.npc ? `поговорить: ${it.name}` : it.id === 'vent' ? (net.quest.flags.ladder ? 'залезть по лестнице в вентиляцию' : net.roster.size > 1 ? 'удерживайте — подсадить напарника · или E, пока подсаживают вас' : 'удерживайте — подставить ящик и залезть') : it.to ? (it.hold ? `удерживайте — ${low(it.name)}` : it.name) : it.pick ? `вскрыть: ${low(it.name)} («Отмычка»)` : it.hack ? `взломать: ${low(it.name)} («Подбор слова»)` : it.lever ? 'удерживайте — открывать дверь' : it.hold ? `удерживайте — ${low(it.name)}` : it.id.startsWith('talk_') ? `поговорить: ${it.name}` : it.name;
   if (it.skill) {
     const [sk, req] = it.skill, my = myValue(sk);
@@ -249,7 +249,7 @@ function Prompt({ it }: { it: Interactable }) {
   if (it.id === 'event' && net.quest.ev?.kind === 'doll') { const v = myValue('Взрывчатка'); check = v >= 25 ? `Взрывчатка ${v}: обезвредить` : `Взрывчатка ${v} < 25 — можно только пнуть и отбежать`; }
   return (
     <div className={`prompt${bad ? ' bad' : ''}`}>
-      <kbd>{kb('KeyE')}</kbd> {label}{check && <div className="muted small">{check}</div>}
+      <kbd>{kb('KeyE')}</kbd> {label[0].toUpperCase() + label.slice(1)}{check && <div className="muted small">{check}</div>}
       {v.use > 0 && <div className="bar"><b style={{ width: `${v.use * 100}%` }} /></div>}
     </div>
   );

@@ -1,6 +1,6 @@
 # Z13. Голос настоящего Лучинского
 
-> Статус: **дизайн**. Этап [M6.5](../scope/m6-5-people-and-legends.md), линия «Прогресс». Город — [«Прогресс»](../locations/zavtra.md), персонажи — [zavtra-characters](../content/zavtra-characters.md).
+> Статус: **в игре частично**, сколько сделано — [progress.md](../progress.md). Ниже замысел, игра местами от него отличается. Этап [M6.5](../scope/m6-5-people-and-legends.md), линия «Прогресс». Город — [«Прогресс»](../locations/zavtra.md), персонажи — [zavtra-characters](../content/zavtra-characters.md).
 > Уровень 18–25. Механики: [шифр по плёнкам](../systems/legends-mechanics.md#20-шифр-по-плёнкам), [личность из перфокарт](../systems/legends-mechanics.md#13-личность-из-перфокарт). Связь: [история долины](../lore/before-the-fall.md), [Аня Зотова](../locations/elevator.md#основательница-аня-зотова).
 
 ## Кратко

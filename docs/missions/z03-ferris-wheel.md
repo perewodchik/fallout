@@ -1,6 +1,6 @@
 # Z03. Колесо Обозрения
 
-> Статус: **дизайн**. Этап [M6.5](../scope/m6-5-people-and-legends.md), линия «Прогресс». Город — [«Прогресс»](../locations/zavtra.md), персонажи — [zavtra-characters](../content/zavtra-characters.md).
+> Статус: **в игре частично**, сколько сделано — [progress.md](../progress.md). Ниже замысел, игра местами от него отличается. Этап [M6.5](../scope/m6-5-people-and-legends.md), линия «Прогресс». Город — [«Прогресс»](../locations/zavtra.md), персонажи — [zavtra-characters](../content/zavtra-characters.md).
 > Уровень 12–16. Механики: [казино](../systems/legends-mechanics.md#23-казино), [долг и проценты](../systems/legends-mechanics.md#29-долг-и-проценты). Игры — [casino-games](../systems/casino-games.md#1-рулетка).
 
 ## Кратко

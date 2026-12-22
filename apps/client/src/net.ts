@@ -435,6 +435,7 @@ export class Net {
   }
 
   private onPong(m: MsgPong) {
+    if (!(window as { __ready?: boolean }).__ready) return;   // пока мир грузится, замер меряет загрузку, а не связь
     const rtt = performance.now() - m.t;
     this.stats.jitter = this.lastRtt ? this.stats.jitter * 0.8 + Math.abs(rtt - this.lastRtt) * 0.2 : 0;
     this.stats.rtt = this.stats.rtt ? this.stats.rtt * 0.7 + rtt * 0.3 : rtt; this.lastRtt = rtt;

@@ -44,7 +44,7 @@ export function Toasts() {
       for (const [k, s] of side) {
         const b = w.side.get(k); if (b?.step === s.step) continue;
         if (!b && s.done) continue;
-        sfx(s.done ? 'granted' : 'quest'); push({ kind: s.done ? 'done' : b ? 'step' : 'new', head: s.done ? 'Задание выполнено' : b ? 'Задание обновлено' : 'Новое побочное задание', title: s.title, text: b || s.done ? s.goal : `${s.goal}. Выбрать его: браслет [${kb('Tab')}], ЗАДАНИЯ` });
+        sfx(s.done ? 'granted' : 'quest'); push({ kind: s.done ? 'done' : b ? 'step' : 'new', head: s.done ? 'Задание выполнено' : b ? 'Задание обновлено' : 'Новое побочное задание', title: s.title, text: b || s.done ? s.goal : `${s.goal}${/[.!?…»]$/.test(s.goal) ? '' : '.'} Выбрать его: браслет [${kb('Tab')}], ЗАДАНИЯ` });
       }
       for (const [k, st] of jobs) { const b = w.jobs.get(k); if (b === st || st === 'open' || b === undefined && st === 'done') continue; const d = JOBS.find(j => j.id === k); if (d) { sfx(st === 'done' ? 'granted' : 'quest'); push({ kind: st === 'done' ? 'done' : 'new', head: st === 'done' ? 'Заказ выполнен' : 'Новый заказ', title: d.title, text: st === 'done' ? `+${d.xp} ОП` : d.text }); } }
     }, 300);

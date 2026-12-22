@@ -10,7 +10,9 @@ export const VASYA = hero('Вася', 'm', '#e8b83a', { stats: { СИЛ: 4, ВО
 export const MASHA = hero('Маша', 'f', '#58d4ff', { stats: { СИЛ: 7, ВОС: 6, ВЫН: 7, ИНТ: 4, ХАР: 4, ЛОВ: 7, УДЧ: 5 }, tags: ['Лёгкое оружие', 'Медицина', 'Вождение'], bg: 4 });
 export async function player(h) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } }); pages.push(page);
-  page.on('console', m => { if (m.type() === 'error') errors.push(`${h.name}: ${m.text()}`); });
+  page.on('console', m => { if (m.type() !== 'error') return; const at = m.location()?.url ?? '';
+    if (/\/voice\//.test(at)) return;   // на хосте без озвучки реплика остаётся субтитром: 503 и 404 с /voice/ — обычный ответ
+    errors.push(`${h.name}: ${m.text()} ${at}`); });
   page.on('pageerror', e => errors.push(`${h.name}: ${e.message} ${(e.stack || '').split('\n').slice(1, 4).join(' ')}`));
   await page.addInitScript(x => { localStorage.setItem('db.hero.v1', x); localStorage.setItem('db.view', 'tp'); }, JSON.stringify(h));
   await page.goto(URL); await page.click('.join .btn.primary');

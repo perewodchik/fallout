@@ -76,12 +76,14 @@ export class Towns {
   }
   // ——— Пост № 3: без пропуска ворота закрыты, но не стреляют ———
   private postHail = 0;
+  /** до какого времени Груша молчит: отказ у ворот не повторяется на каждый шаг */
+  private postNo = 0;
   private post(ps: Player[]) {
     const f = this.m.flags; setPost3(!!f.post3_pass); if (f.post3_pass) return; const r = this.room; this.postHail = Math.max(0, this.postHail - DT);
     // миры, начатые до появления ворот: пропуск уже в рюкзаке
     if (ps.some(p => p.inv.union_pass_temp || p.inv.union_citizen_card || p.inv.union_pass_officer)) { f.post3_job = f.post3_photo = f.post3_pass = true; setPost3(true); this.m.sync(); return; }
     for (const p of ps) {
-      if (inPost(p.s.x, p.s.z, -0.5)) { p.s.x = POST.gate.x - 6; p.s.z = POST.gate.z; this.m.say('Сержант Груша', 'Без пропуска внутрь нельзя. Фотобудка снаружи, я тоже.'); this.startPost(); continue; }
+      if (inPost(p.s.x, p.s.z, -0.5)) { p.s.x = POST.gate.x - 6; p.s.z = POST.gate.z; if (this.room.now() > this.postNo) { this.postNo = this.room.now() + 20_000; this.m.say('Сержант Груша', 'Без пропуска внутрь нельзя. Фотобудка снаружи, я тоже.'); } this.startPost(); continue; }
       if (!this.postHail && Math.hypot(p.s.x - POST.gate.x + 8, p.s.z - POST.gate.z) < 13) { this.postHail = 90; if (!f.post3_photo) this.m.say('Сержант Груша', 'Добрый день! Ворота закрыты, пока нет пропуска. Подойдите ко мне, это быстро.'); this.startPost(); }
     }
   }

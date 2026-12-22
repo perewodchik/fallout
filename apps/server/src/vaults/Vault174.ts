@@ -87,7 +87,7 @@ export class Vault174 {
         if (!f.v174_hatch_open) { if (!this.holder('key_174_deck_d')) { this.v.deny(p, id, 'Люк заперт изнутри. Скважина самодельная, таких ключей не делают на заводе.'); return true; } this.set('v174_hatch_open', true); this.done(); }
         m?.teleport(p, V174.hatchIn); return true;
       case 'hatch_in':
-        if (!f.v174_hatch_open) { if (!this.holder('key_174_deck_d')) { this.v.deny(p, id, 'Нужен ключ. Беглецы его выточили, но не успели. Он где-то здесь.'); return true; } this.set('v174_hatch_open', true); this.v.say('Ярус «Д»', 'Замок щёлкнул через сто восемьдесят лет. Наверху солнце.'); this.room.giveXp(30, 'Люк беглецов'); this.done(); }
+        if (!f.v174_hatch_open) { if (!this.holder('key_174_deck_d')) { this.v.deny(p, id, 'Нужен ключ. Беглецы его выточили, но не успели. Он где-то здесь.'); return true; } this.set('v174_hatch_open', true); this.v.say('Ярус «Д»', 'Замок щёлкнул через двести с лишним лет. Наверху солнце.'); this.room.giveXp(30, 'Люк беглецов'); this.done(); }
         m?.teleport(p, V174.hatchOut); return true;
       case 'filter_src':
         if (this.holder('v174_filter_heart')) { this.v.note(p, '«Фильтр-сердце» уже у вас. Несите Ефиму к остановке у скалы Тишь.'); this.v.sync(p.id); return true; }
@@ -103,7 +103,7 @@ export class Vault174 {
       }
       case 'crack':
         if ((p.profile.stats['ВОС'] ?? 5) < 6 && !f.v174_clue_deck_d) { this.v.deny(p, id, 'Стена как стена. Нужно ВОС 6 или подсказка: терминал смотрительницы, летописец «Перо».'); return true; }
-        this.set('v174_crack', true); this.quest('q174_deck_d', 2); this.v.say('Склад НЗ', 'Кладка осыпалась. За ней темно и пахнет старой пылью. Воздуха там не меняли сто восемьдесят лет.'); this.room.giveXp(40, 'Фальш-стена'); this.done(); return true;
+        this.set('v174_crack', true); this.quest('q174_deck_d', 2); this.v.say('Склад НЗ', 'Кладка осыпалась. За ней темно и пахнет старой пылью. Воздуха там не меняли двести с лишним лет.'); this.room.giveXp(40, 'Фальш-стена'); this.done(); return true;
       case 'bell': this.v.v174DayOfCount(p, 'calm'); this.set('v174_bell_ok', false); this.v.say('Евдокия Рябова', 'Двести двадцать лет. Откройте дверь. Дети, возьмитесь за руки.'); this.done(); return true;
       case 'mailbox': this.set('v174_letters_taken', true); this.quest('q174_post', 2); this.v.say('Почта 174', 'Пачка писем. На конвертах: «Кому-нибудь», «Птицам», «Тому, кто машет с дороги». Одни в Ржавый Брод, на доску заказов, другие на почту в Изделие.'); this.done(); return true;
       case 'mail_brod': case 'mail_izdelie':

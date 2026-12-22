@@ -9,7 +9,9 @@
 import * as THREE from 'three';
 import { drawFrame, fxSet } from './postfx';
 import { QUALITY } from './quality';
-import { PLACES, NPCS, INTERACT, REGIONS, STAGES, ITEMS, WEAPONS, ENEMIES, ROOM_LOCKERS, placeAt } from '@db/shared';
+import { PLACES, NPCS, INTERACT, REGIONS, STAGES, ITEMS, WEAPONS, ENEMIES, ROOM_LOCKERS, placeAt, sanitizeLook, validateProfile } from '@db/shared';
+import { useHero } from './hero';
+import { useUI } from './store';
 
 const qs = new URLSearchParams(location.search);
 export const DEBUG = qs.has('debug') ? qs.get('debug') !== '0' : localStorage.getItem('db.debug') === '1';
@@ -42,6 +44,9 @@ if (DEBUG && qs.get('bot')) {
     look: { sex: f ? 'f' : 'm', hair: f ? 'Hair_Long' : 'Hair_SimpleParted', hairColor: f ? '#8e2c1f' : '#3b2416', trim: f ? '#58d4ff' : '#e8b83a', num: '67' },
     profile: { stats: { СИЛ: 6, ВОС: 6, ВЫН: 5, ИНТ: 6, ХАР: 5, ЛОВ: 6, УДЧ: 6 }, tags: ['Лёгкое оружие', 'Взлом', 'Наука'], bg: 2 },
     heroId: 'h-debug-' + name.toLowerCase().replace(/[^a-zа-я0-9]/gi, '') }));
+  // hero.ts уже прочитал хранилище (его тянут импорты выше) — перечитываем, иначе открывается редактор
+  const h = JSON.parse(localStorage.getItem('db.hero.v1')!); useHero.setState({ name: h.name, look: sanitizeLook(h.look), profile: validateProfile(h.profile) ?? useHero.getState().profile, heroId: h.heroId, saved: true, made: !!h.made });
+  useUI.setState({ screen: 'lobby' });   // и первый экран store.ts выбрал тогда же, по пустому хранилищу
   localStorage.setItem('db.prologue.' + 'h-debug-' + name.toLowerCase().replace(/[^a-zа-я0-9]/gi, ''), '1');
   if (qs.get('view')) localStorage.setItem('db.view', qs.get('view')!);
   sessionStorage.setItem('db.enter', '1');   // Lobby сам войдёт в игру (как после обновления страницы)

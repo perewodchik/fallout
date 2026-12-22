@@ -1,7 +1,7 @@
 // «Отмычка»: мышь — угол шпильки (−90…90°), D/пробел — проворачивать цилиндр. Рядом с верным углом цилиндр идёт до конца (90° — открыто);
 // давить дальше, чем пускает замок, — шпилька гнётся и ломается. Мини-игра локальная, сервер получает итог (open/break/quit).
 import { useEffect, useRef, useState } from 'react';
-import { PICK, pickMaxTurn, type MsgPick } from '@db/shared';
+import { INTERACT, PICK, pickMaxTurn, type MsgPick } from '@db/shared';
 import { kb, nativeCode } from './input';
 import { net } from './net';
 import { sfx } from './sfx';
@@ -47,7 +47,7 @@ export function Lockpick({ st }: { st: MsgPick }) {
   return (
     <div className="hackwrap">
       <div className="panel pickbox">
-        <header>ОТМЫЧКА · СЕЙФ СМОТРИТЕЛЯ<span className="muted">шпилек: {st.pins}</span></header>
+        <header>ОТМЫЧКА · {(INTERACT.find(i => i.id === st.id)?.name ?? 'замок').toUpperCase()}<span className="muted">шпилек: {st.pins}</span></header>
         <div className="body">
           <svg ref={svg} viewBox="-120 -120 240 240" className="picksvg">
             <circle r="104" className="lockring" />

@@ -1,5 +1,6 @@
 // Звери и машины пустоши (M5): модели Quaternius (CC0) со своими анимациями. Модель масштабируется под хитбокс врага (рост h),
 // окраска приглушается под пустошь и «Купол-Строй». Тип врага → модель — ENEMIES[type].model (packages/shared/src/combat.ts).
+import { bodyDt } from './hitStop';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
@@ -57,6 +58,17 @@ function weathered(mat: THREE.MeshStandardMaterial, y0: number, hh: number, perM
   mat.customProgramCacheKey = () => 'weathered';
 }
 
+/** Общие нормали у вершин, стоящих в одной точке: грани сглаживаются, швы текстуры и кости остаются на месте */
+function smooth(src: THREE.BufferGeometry) {
+  const g = src.clone(), p = g.attributes.position, idx = g.index, sum = new Map<string, THREE.Vector3>(), key = (i: number) => `${p.getX(i).toFixed(4)},${p.getY(i).toFixed(4)},${p.getZ(i).toFixed(4)}`;
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = idx ? idx.count : p.count, at = (k: number) => idx ? idx.getX(k) : k;
+  for (let k = 0; k < n; k += 3) {
+    const [i, j, l] = [at(k), at(k + 1), at(k + 2)]; a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, j); c.fromBufferAttribute(p, l);
+    const f = b.sub(a).cross(c.sub(a)); for (const v of [i, j, l]) { const s = sum.get(key(v)); if (s) s.add(f); else sum.set(key(v), f.clone()); }
+  }
+  const out = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const s = sum.get(key(i)); if (s) a.copy(s).normalize().toArray(out, i * 3); }
+  g.setAttribute('normal', new THREE.BufferAttribute(out, 3)); return g;
+}
 function useModel(def: EnemyDef) {
   const name = def.model!;
   const [m, setM] = useState<{ root: THREE.Object3D; mixer: THREE.AnimationMixer; clips: Partial<Record<ClipKey, THREE.AnimationClip>> } | null>(null);
@@ -68,6 +80,7 @@ function useModel(def: EnemyDef) {
       inner.traverse(o => {
         const mm = o as THREE.Mesh; if (!mm.isMesh) return;
         mm.castShadow = true; mm.receiveShadow = true; mm.frustumCulled = false;
+        if (name === 'bat') mm.geometry = smooth(mm.geometry);   // гранёный рядом со сглаженными людьми
         mm.material = ([] as THREE.Material[]).concat(mm.material).map(src => {
           const mat = (src as THREE.MeshStandardMaterial).clone(), c = paint[mat.name];
           if (c) mat.color.set(c);
@@ -121,8 +134,8 @@ export function Creature({ id }: { id: number }) {
     if (f.k === 'eshot' && f.eid === id && m?.clips.shoot) { play('shoot', { once: true, fade: 0.05, speed: 1.4 }); s.busyUntil = now + 350; }
     if (f.k === 'hit' && f.eid === id && !f.kill && now > s.busyUntil) { play('hit', { once: true, fade: 0.05, speed: 1.5 }); s.busyUntil = now + 350; }
   }), [id, play, m]);
-  useFrame((_, dt) => {
-    const v = net.enemies.get(id)?.view; if (!v || !g.current) return;
+  useFrame((_, frame) => {
+    const v = net.enemies.get(id)?.view; if (!v || !g.current) return; const dt = bodyDt(id, frame);
     const s = st.current;
     // летун висит на своей высоте и покачивается; сбитый — падает на землю
     s.fall = v.state === ES.Dead ? Math.min(1, s.fall + dt * 2.5) : 0;

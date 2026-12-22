@@ -1,25 +1,6 @@
 // E2E: начало главы 1 — серверная → техтоннель → лестница → свои комнаты → доктор (берём Лизу) → вентиляция с подсадкой → офис смотрителя.
 // Сервер: NO_SAVE=1 GOD_MODE=1 START_STAGE=alarm npm run start (глава с начала, без пролога; финал — e2e/mission.mjs).  node apps/client/e2e/chapter.mjs [--shots dir]
-import { createRequire } from 'node:module';
-const { chromium } = createRequire(import.meta.url)('playwright');
-const URL = process.env.URL || 'http://localhost:7777/?q=low';
-const shots = process.argv.includes('--shots') ? process.argv[process.argv.indexOf('--shots') + 1] : null;
-const browser = await chromium.launch({ channel: process.env.CHANNEL || undefined, args: process.env.GPU ? [process.platform === 'darwin' ? '--use-angle=metal' : '--use-angle=d3d11', '--ignore-gpu-blocklist'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-const errors = [];
-const hero = (name, sex, trim, profile) => ({ name, look: { sex, hair: sex === 'f' ? 'Hair_Long' : 'Hair_SimpleParted', hairColor: sex === 'f' ? '#8e2c1f' : '#3b2416', trim, num: '67' }, profile });
-// Вася — технарь-болтун (Наука 32, Красноречие 40), Маша — боец
-const VASYA = hero('Вася', 'm', '#e8b83a', { stats: { СИЛ: 4, ВОС: 5, ВЫН: 5, ИНТ: 6, ХАР: 10, ЛОВ: 4, УДЧ: 6 }, tags: ['Красноречие', 'Наука', 'Взлом'], bg: 2 });
-const MASHA = hero('Маша', 'f', '#58d4ff', { stats: { СИЛ: 7, ВОС: 6, ВЫН: 7, ИНТ: 4, ХАР: 4, ЛОВ: 7, УДЧ: 5 }, tags: ['Лёгкое оружие', 'Медицина', 'Вождение'], bg: 4 });
-async function player(h) {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-  page.on('console', m => { if (m.type() === 'error') errors.push(`${h.name}: ${m.text()}`); });
-  page.on('pageerror', e => errors.push(`${h.name}: ${e.message} ${(e.stack || "").split("\n").slice(1, 4).join(" ")}`));
-  await page.addInitScript(x => { localStorage.setItem('db.hero.v1', x); localStorage.setItem('db.view', 'tp'); }, JSON.stringify({ made: true, ...h }));
-  await page.goto(URL); await page.click('.join .btn.primary'); await page.waitForSelector('.vitals', { state: 'attached', timeout: 30000 });
-  await page.evaluate(() => { window.__forceInput = true; });
-  await page.waitForFunction(() => window.__ready, null, { timeout: 30000 });   // экран загрузки ушёл
-  return page;
-}
+import { browser, errors, player, say, shots, VASYA, MASHA } from './bots.mjs';   // вход общий: он закрывает и пролог нового героя
 /** Идти по точкам: путь до каждой — через дверные проёмы (та же навигация, что у ИИ: window.__nav = pathStep), W + Shift */
 const walk = (page, pts) => page.evaluate(pts => new Promise((done, fail) => {
   const n = window.__net, k = window.__keys, nav = window.__nav, t0 = Date.now(); let i = 0;
@@ -53,7 +34,7 @@ try {
   for (const p of [a, b]) await p.evaluate(() => { window.__keys.press('KeyE'); window.__keys.release('KeyE'); });
   await Promise.all([a, b].map(p => p.waitForFunction(() => window.__net.hasPip, null, { timeout: 5000 })));
   await Promise.all([walk(a, [[144.2, 4.2]]), walk(b, [[162.2, 4.2]])]);
-  for (const p of [a, b]) await p.evaluate(() => { window.__keys.press('KeyE'); window.__keys.release('KeyE'); });
+  for (const p of [a, b]) await p.evaluate(() => { window.__keys.press('KeyZ'); window.__keys.release('KeyZ'); });   // Z — взять всё; E открыла бы окно обыска
   await until(a, () => window.__net.quest.stage === 2, 60000);
   if (!(await armed(a)) || !(await armed(b))) errors.push('после своих комнат оба должны быть с пистолетом');
   await shot(b, 'room');
@@ -63,7 +44,7 @@ try {
   await a.evaluate(() => { window.__keys.press('KeyE'); window.__keys.release('KeyE'); });
   await until(a, () => !!window.__net.dlg.node);
   await a.waitForTimeout(700); await shot(a, 'doctor');
-  await a.evaluate(() => window.__keys.press('Digit1'));
+  for (let i = 0; i < 6 && await stage(a) === 2; i++) { if (await a.evaluate(() => !!window.__net.dlg.node)) await say(a, i ? '' : 'Лиз').catch(() => say(a, '')); await a.waitForTimeout(600); }   // разговор в несколько реплик
   await until(a, () => window.__net.quest.stage === 3, 30000);
   console.log('доктор: ключ-карта', await a.evaluate(() => window.__net.quest.flags.keycard), 'Лиза с нами', await a.evaluate(() => window.__net.quest.flags.lisa));
   await until(a, () => !!window.__net.lisa, 5000);   // Лиза-компаньон в снимках

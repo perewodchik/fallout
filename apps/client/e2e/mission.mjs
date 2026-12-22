@@ -1,25 +1,6 @@
 // E2E: два «бота» проходят главу 1 (финал побега) целиком — как игроки, клавишами: идти, удерживать E, выбирать реплику.
 // Сервер: NO_SAVE=1 GOD_MODE=1 START_STAGE=code npm run start (финал главы; начало — e2e/chapter.mjs).  node apps/client/e2e/mission.mjs [--shots dir]
-import { createRequire } from 'node:module';
-const { chromium } = createRequire(import.meta.url)('playwright');
-const URL = process.env.URL || 'http://localhost:7777/?q=low';
-const shots = process.argv.includes('--shots') ? process.argv[process.argv.indexOf('--shots') + 1] : null;
-const browser = await chromium.launch({ channel: process.env.CHANNEL || undefined, args: process.env.GPU ? [process.platform === 'darwin' ? '--use-angle=metal' : '--use-angle=d3d11', '--ignore-gpu-blocklist'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-const errors = [];
-const hero = (name, sex, trim, profile) => ({ name, look: { sex, hair: sex === 'f' ? 'Hair_Long' : 'Hair_SimpleParted', hairColor: sex === 'f' ? '#8e2c1f' : '#3b2416', trim, num: '67' }, profile });
-// Вася — технарь-болтун (Наука 32, Красноречие 40), Маша — боец
-const VASYA = hero('Вася', 'm', '#e8b83a', { stats: { СИЛ: 4, ВОС: 5, ВЫН: 5, ИНТ: 6, ХАР: 10, ЛОВ: 4, УДЧ: 6 }, tags: ['Красноречие', 'Наука', 'Взлом'], bg: 2 });
-const MASHA = hero('Маша', 'f', '#58d4ff', { stats: { СИЛ: 7, ВОС: 6, ВЫН: 7, ИНТ: 4, ХАР: 4, ЛОВ: 7, УДЧ: 5 }, tags: ['Лёгкое оружие', 'Медицина', 'Вождение'], bg: 4 });
-async function player(h) {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-  page.on('console', m => { if (m.type() === 'error') errors.push(`${h.name}: ${m.text()}`); });
-  page.on('pageerror', e => errors.push(`${h.name}: ${e.message} ${(e.stack || "").split("\n").slice(1, 4).join(" ")}`));
-  await page.addInitScript(x => { localStorage.setItem('db.hero.v1', x); localStorage.setItem('db.view', 'tp'); }, JSON.stringify({ made: true, ...h }));
-  await page.goto(URL); await page.click('.join .btn.primary'); await page.waitForSelector('.vitals', { state: 'attached', timeout: 30000 });
-  await page.evaluate(() => { window.__forceInput = true; });
-  await page.waitForFunction(() => window.__ready, null, { timeout: 120000 });   // экран загрузки ушёл
-  return page;
-}
+import { browser, errors, player, say, shots, VASYA, MASHA } from './bots.mjs';   // вход общий: он закрывает и пролог нового героя
 /** Идти по точкам: путь до каждой — через дверные проёмы (та же навигация, что у ИИ: window.__nav = pathStep), W + Shift */
 const walk = (page, pts) => page.evaluate(pts => new Promise((done, fail) => {
   const n = window.__net, k = window.__keys, nav = window.__nav, t0 = Date.now(); let i = 0;
@@ -60,11 +41,14 @@ try {
   // 2. Хват: подойти и заговорить, выбрать убеждение (1)
   await walk(a, [[10, 9], [0, -1.5]]);
   await until(a, () => window.__net.enemies.size > 0);
-  await a.evaluate(() => { window.__keys.press('KeyE'); window.__keys.release('KeyE'); });
+  for (let i = 0; i < 5 && !(await a.evaluate(() => !!window.__net.dlg.node)); i++) { await a.waitForTimeout(500); await a.evaluate(() => { window.__keys.press('KeyE'); window.__keys.release('KeyE'); }); await a.waitForTimeout(700); }
+  console.log('подсказка', await a.evaluate(() => [...document.querySelectorAll('.prompt, .toast')].map(e => e.textContent).join(' | ')));
   console.log('у Хвата', JSON.stringify(await a.evaluate(() => ({ me: [window.__net.me.x, window.__net.me.z], st: window.__net.quest.stage, hv: window.__net.quest.hvat, en: window.__net.enemies.size, dlg: window.__net.dlg }))));
   await until(a, () => !!window.__net.dlg.node);
   await a.waitForTimeout(800); await shot(b, 'dialog');
-  await a.evaluate(() => window.__keys.press('Digit1'));
+  console.log('реплики', await a.evaluate(() => [...document.querySelectorAll('.dialog .opts button')].map(b => b.textContent.slice(0, 60)).join(' | ')));
+  for (let i = 0; i < 6 && await stage(a) === 5 && await a.evaluate(() => !!window.__net.dlg.node); i++) await say(a, i ? '' : 'Красноречие').catch(() => say(a, ''));
+  console.log('после разговора', await a.evaluate(() => JSON.stringify({ hv: window.__net.quest.hvat, st: window.__net.quest.stage, node: window.__net.dlg.node })));
   await until(a, () => window.__net.quest.stage === 6, 30000);
   console.log('Хват:', await a.evaluate(() => window.__net.quest.hvat));
   // 3. дверь: Вася вводит код, Маша держит рычаг

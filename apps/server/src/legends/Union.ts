@@ -982,7 +982,7 @@ export class UnionController {
     if (this.r05.done) { this.deny('union', 'Судьба дневника Ани Зотовой уже решена'); return false; }
     const hasAccess = !!(this.leg.get('union_archive_access') || this.leg.get('r01_winner') || p.inv.anya_diary || p.inv.union_citizen_card || skillValue(p.profile, 'Красноречие') >= 50);
     if (!hasAccess) {
-      this.deny('union', 'Нужен допуск Бравиной в архив (после или Красноречие 50)');
+      this.deny('union', 'В архив пускают граждан Поста и после выборов. Или уговорите: Красноречие 50');
       return false;
     }
     this.r05.active = true;

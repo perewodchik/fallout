@@ -34,9 +34,13 @@ export function HubPanel() {
       const pt = panelPoint();
       if (net.panel && (!pt || Math.hypot(net.me.x - pt[0], net.me.z - pt[1]) > 4.5)) net.closePanel();   // отошли — окно закрылось
     }, 200);
-    const k = (e: KeyboardEvent) => { if (e.code === 'Escape' && net.panel) { net.closePanel(); e.preventDefault(); } };
-    window.addEventListener('keydown', k);
-    return () => { clearInterval(t); window.removeEventListener('keydown', k); };
+    // Esc или E, как у обыска; E, набранная в поле ввода, — просто буква. Перехват — чтобы то же нажатие не открыло окно снова
+    const k = (e: KeyboardEvent) => {
+      if (!net.panel || e.repeat) return; const typing = !!(e.target as HTMLElement)?.closest?.('input, textarea');
+      if (e.code === 'Escape' || (nativeCode(e) === 'KeyE' && !typing)) { net.closePanel(); e.preventDefault(); e.stopImmediatePropagation(); }
+    };
+    window.addEventListener('keydown', k, true);
+    return () => { clearInterval(t); window.removeEventListener('keydown', k, true); };
   }, []);
   useEffect(() => { if (net.panel && document.pointerLockElement) document.exitPointerLock(); }, [net.panel]);
   const p = net.panel; if (!p) return null;

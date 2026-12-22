@@ -18,7 +18,8 @@ const drive = (page, pts, o = {}) => page.evaluate(([pts, o]) => new Promise((do
 }), [pts, o]);
 const need = (ok, why) => { if (!ok) throw new Error(why); };
 try {
-  const a = await player(VASYA), b = await player(MASHA); await until(a, () => window.__net.roster.size === 2 && window.__net.cars.size === 3);
+  const a = await player(VASYA), b = await player(MASHA); await until(a, () => window.__net.roster.size === 2 && window.__net.cars.size >= 3);
+  await dbg(a, { car: [509.6, 122, 0] });   // пикап — на дорогу, где бы он ни стоял в мире
   await dbg(a, { at: [507.8, 122] }); await dbg(b, { at: [511.2, 122] }); await a.waitForTimeout(1200);
   await tap(a, 'KeyE'); await until(a, () => !!window.__net.drive, 5000); await tap(b, 'KeyE'); await until(b, () => window.__net.seatOf(window.__net.id)?.[1] === 1, 5000); await tap(b, 'KeyF'); await until(b, () => window.__net.seatOf(window.__net.id)?.[1] === 2, 5000);
   await a.waitForTimeout(600); await shot(a, 'car-in'); console.log('сели: Вася за рулём, Маша в кузове');
