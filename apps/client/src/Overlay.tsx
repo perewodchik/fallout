@@ -23,17 +23,22 @@ import { UnionHud } from './UnionPanel';
 import { ZavtraHud } from './ZavtraPanel';
 import { Transit } from './Transit';
 import { VaultsHud } from './VaultsExtra';
+import { BaseBoardModal, nearBaseBoard, nearCollectible } from './Collectibles';
 import { Bracelet } from './Bracelet';
 import { Toasts } from './Toasts';
+import { chime, sfx } from './sfx';
 import { ES, floorAt, INPUT_HZ, SERVER_HZ, SNAP_HZ, PS, WEAPONS, REVIVE_DIST, ITEMS, COOK, radEffects, clockLabel, type Fx } from '@db/shared';
 
 interface Feed { id: number; text: string; cls: string; at: number }
+interface AchToast { id: number; kind: 'ach' | 'shame' | 'find'; title: string; desc: string; reward: string; line: string; by: string; duo?: boolean; at: number }
 let feedId = 0;
+let toastId = 0;
 
 export function Overlay() {
   const { net3, pip, note, set } = useUI();
   const [, force] = useState(0);
   const [feed, setFeed] = useState<Feed[]>([]);
+  const [achQueue, setAchQueue] = useState<AchToast[]>([]);
   const [hitAt, setHitAt] = useState({ t: 0, kill: false });
   const [hurtAt, setHurtAt] = useState(0);
   const push = (text: string, cls = '') => setFeed(f => [...f.slice(-5), { id: ++feedId, text, cls, at: performance.now() }]);
@@ -43,6 +48,13 @@ export function Overlay() {
       if (c === 'F3') set({ net3: !useUI.getState().net3 });
       if (c === 'Tab' && !net.hasPip) { combatUI.flash = { text: 'Браслета ещё нет: он на столе в вашей комнате на жилом уровне', at: performance.now() }; return; }
       if (c === 'Tab') { set({ pip: !useUI.getState().pip }); if (document.pointerLockElement) document.exitPointerLock(); }
+      if (c === 'Escape' && (net.panel?.kind === 'trophies' || net.panel?.kind === 'shame')) { net.closePanel(); return; }
+      if (c === 'KeyE' && locked() && !useUI.getState().pip && !modalOpen() && !net.myFire() && !nearInteract() && !nearLoot() && !nearCar()) {
+        const col = nearCollectible();
+        if (col) { net.achCmd({ do: 'pickup', id: col.id }); return; }
+        const board = nearBaseBoard();
+        if (board) { net.achCmd({ do: 'inspect', kind: board.kind }); if (document.pointerLockElement) document.exitPointerLock(); return; }
+      }
     });
     const offFx = net.onFx((f: Fx) => {
       const me = net.id;
@@ -68,8 +80,25 @@ export function Overlay() {
         if (f.what === 'dead') push(`${nameOf(f.id)}: смертельная доза радиации!`, 'bad');
       }
       if (f.k === 'boom' && f.hits > 1) push(`${nameOf(f.by)}: граната задела ${f.hits}`, f.by === me ? 'mine' : '');
+      if (f.k === 'ach') {
+        chime(f.shame ? 520 : 880, 0, 0, 0.9);
+        sfx(f.shame ? 'deny' : 'granted');
+        push(`${f.shame ? 'ДОСКА ПОЗОРА' : 'ЗАСЛУГА'}: ${f.name} (${f.by})`, f.shame ? 'bad' : 'lvl');
+        setAchQueue(q => [...q.slice(-3), { id: ++toastId, kind: f.shame ? 'shame' : 'ach', title: f.name, desc: f.desc, reward: f.reward, line: f.line, by: f.by, duo: f.duo, at: performance.now() }]);
+      }
+      if (f.k === 'find') {
+        chime(1174, 0, 0, 0.8);
+        sfx('pickup');
+        push(`НАХОДКА: ${f.name} · ${f.setName} (${f.count}/${f.total})`, 'ok');
+        setAchQueue(q => [...q.slice(-3), { id: ++toastId, kind: 'find', title: f.name, desc: `${f.setName} · ${f.count}/${f.total}`, reward: f.complete ? 'Набор собран полностью! Трофей на базе' : `Нашёл: ${f.by}`, line: '', by: f.by, at: performance.now() }]);
+      }
     });
-    const t = setInterval(() => { force(n => n + 1); setFeed(f => f.filter(x => performance.now() - x.at < 7000)); }, 150);
+    const t = setInterval(() => {
+      force(n => n + 1);
+      const nowMs = performance.now();
+      setFeed(f => f.filter(x => nowMs - x.at < 7000));
+      setAchQueue(q => q.filter(x => nowMs - x.at < 5200));
+    }, 150);
     if (pip || myFire || modalOpen()) release.modalAt = performance.now();
   return () => { off(); offFx(); clearInterval(t); };
   }, [set]);
@@ -98,6 +127,9 @@ export function Overlay() {
   const rawFood = Object.keys(COOK).filter(k => (net.inv.items[k] ?? 0) > 0);
   const prog = net.inv.prog, pts = prog?.skillPts ?? 0, perk = prog?.perkPts ?? 0;
   const busy = !locked() || pip || v.state !== PS.Ok || !!myFire || !!downed || !!net.dlg.node;
+  const nearCol = !busy && !nearFire && !nearInteract() && !nearLoot() && !nearCar() ? nearCollectible() : null;
+  const nearBoard = !busy && !nearFire && !nearCol && !nearInteract() && !nearLoot() && !nearCar() ? nearBaseBoard() : null;
+  const activeToast = achQueue[0] ?? null;
   return (
     <div className={`hud${resting ? ' camp-rest' : ''}`}>
       {myFire?.phase === 'wait' && <div className="camp-veil"><b>ПЕРЕЖИДАЕМ…</b><span>ДЕНЬ {net.clock.day} · {clockLabel(net.worldTimeNow())}</span></div>}
@@ -112,10 +144,11 @@ export function Overlay() {
       {combatUI.flash && now - combatUI.flash.at < 1500 && <div className="flash">{combatUI.flash.text}</div>}
       {v.state !== PS.Ok && <div className="downed-bg" />}
       <div className="party">
-        {players.filter(p => !p.self || p.state !== PS.Ok).map(p => (
+        {players.filter(p => !p.self || p.state !== PS.Ok || !!p.title).map(p => (
           <div key={p.id} className={`member${p.state !== PS.Ok ? ' down' : ''}`}>
             <i style={{ background: p.color }} />
             <div className="mname">{p.name}<span className="lvl">ур. {p.level}</span>
+              {p.title && <div className="mtitle">«{p.title}»</div>}
               <div className="mhp"><b style={{ width: `${p.hp * 100}%` }} /></div>
               {p.state === PS.Down && <div className="mstate">РАНЕН</div>}{p.state === PS.Dead && <div className="mstate">ВЫБЫЛ</div>}
             </div>
@@ -141,7 +174,9 @@ export function Overlay() {
           </button>}
         </div>
       )}
-      {!nearFire && !myFire && !downed && !busy && !net.sits[net.id] && !nearInteract() && !nearLoot() && !nearCar() && (() => { const c = nearChair(); return c && <div className="prompt"><kbd>{kb('KeyE')}</kbd> {c.piano ? 'сесть за пианино' : `сесть${c.name ? ` · ${c.name}` : ''}`}</div>; })()}
+      {nearCol && <div className="prompt"><kbd>{kb('KeyE')}</kbd> Подобрать: <b>{nearCol.name}</b></div>}
+      {nearBoard && <div className="prompt"><kbd>{kb('KeyE')}</kbd> Осмотреть: <b>{nearBoard.name}</b></div>}
+      {!nearFire && !myFire && !downed && !busy && !nearCol && !nearBoard && !net.sits[net.id] && !nearInteract() && !nearLoot() && !nearCar() && (() => { const c = nearChair(); return c && <div className="prompt"><kbd>{kb('KeyE')}</kbd> {c.piano ? 'сесть за пианино' : `сесть${c.name ? ` · ${c.name}` : ''}`}</div>; })()}
       {net.sits[net.id] && !net.sits[net.id][5] && !pip && <div className="prompt"><kbd>{kb('KeyE')}</kbd> {seatPrompt(net.sits[net.id])}</div>}
       {myFire && (
         <div className="camp-bar">
@@ -209,7 +244,20 @@ export function Overlay() {
           </tbody></table>
         </div>
       )}
+      {activeToast && (
+        <div key={activeToast.id} className={`ach-popup ${activeToast.kind}`}>
+          <div className="ach-pop-tag">
+            {activeToast.kind === 'find' ? '★ НАХОДКА!' : activeToast.kind === 'shame' ? '☠ ДОСКА ПОЗОРА!' : activeToast.duo ? '★ ЗАСЛУГА БАНДЫ!' : '★ ЗАСЛУГА!'}
+            <span>{activeToast.by}</span>
+          </div>
+          <div className="ach-pop-title">{activeToast.title}</div>
+          <div className="ach-pop-desc">{activeToast.desc}</div>
+          {activeToast.reward && <div className="ach-pop-rew">{activeToast.reward}</div>}
+          {activeToast.line && <div className="ach-pop-line">«{activeToast.line}»</div>}
+        </div>
+      )}
       <MissionHud /><Toasts />
+      <BaseBoardModal />
       <LegendsHud />
       <LuckyShowHud />
       <QuestsP46Hud />

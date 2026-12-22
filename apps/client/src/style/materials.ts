@@ -32,3 +32,7 @@ export const LITTER_COL = {
   tin: ['#7a3a22', '#8a7a62', '#5a5f58', '#7a2a20', '#4a5a3a', '#9a8a6a'],
   brick: ['#7a3826', '#8a4630', '#6a3020', '#94553a', '#5e2a1c'],
 };
+
+/** Стандартный материал библиотеки стиля (цвета передавать из PAL) */
+export const stdMat = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial(o);
+export const basicMat = (o: THREE.MeshBasicMaterialParameters) => new THREE.MeshBasicMaterial(o);

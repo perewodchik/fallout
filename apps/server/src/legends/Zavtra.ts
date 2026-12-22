@@ -540,6 +540,11 @@ export class ZavtraController {
       }
       const lim = recordCasinoResult(casino, rec, res.net, this.room.worldDay);
       if (lim.hitLimit && lim.message) this.say(def.ownerName, lim.message);
+      const zeroWin = res.number === 0 && bets.some(b => b.kind === 'straight' && b.target === 0);
+      this.room.achievements.onCasinoResult(p, 'roulette', {
+        net: res.net, bet: amount, payout: res.payout, zeroWin,
+        fairWheelWin: def.hasMagnet && magnetExposed && res.payout > 0,
+      });
       if (res.zeroRitual && casino === 'cosmos') {
         this.leg.set('scarlett_zero_ritual', true);
         this.say('Скарлетт «Сияние»', '«Всё на зеро» — и выпало зеро?! Смело. Прошу за мой личный стол «Секача».');
@@ -615,6 +620,14 @@ export class ZavtraController {
     if (round.payout > 0) this.giveChips(p, round.payout, `${def.name} (Очко 21)`);
     const lim = recordCasinoResult(round.casino, rec, round.payout - round.bet, this.room.worldDay);
     if (lim.hitLimit && lim.message) this.say(def.ownerName, lim.message);
+    const handScore = (cards: { rank: string }[]) => {
+      let sum = 0, aces = 0;
+      for (const c of cards) { if (c.rank === 'A') { aces++; sum += 11; } else if (c.rank === 'K' || c.rank === 'Q' || c.rank === 'J') sum += 10; else sum += Number(c.rank) || 0; }
+      while (sum > 21 && aces > 0) { sum -= 10; aces--; }
+      return sum;
+    };
+    const bjThreeCards21 = round.payout > round.bet && round.hands.some(h => h.length === 3 && handScore(h) === 21);
+    this.room.achievements.onCasinoResult(p, 'blackjack', { net: round.payout - round.bet, bet: round.bet, payout: round.payout, bjThreeCards21 });
     this.pushSeedLog({
       casino: round.casino, game: 'blackjack', seed: round.id, playerId: p.id, playerName: p.name,
       bet: round.bet, payout: round.payout, summary: `Очко (21): ${round.resultText}`,
@@ -735,6 +748,7 @@ export class ZavtraController {
         if (s.caught && s.message) this.say(CASINOS[casino].ownerName, s.message);
       }
       recordCasinoResult(casino, rec, res.net, this.room.worldDay);
+      this.room.achievements.onCasinoResult(p, 'dice', { net: res.net, bet, payout: res.payout, diceDoubleSix: res.d1 === 6 && res.d2 === 6 });
     } });
     this.tables.set(at, { n: (busy?.n ?? 0) + 1, game: 'dice', by: p.id, byName: p.name, left: DICE_ROLL_SEC, stake: bet, payout: res.payout, dice: [res.d1, res.d2], kind, note: res.note });
     this.lastDice.set(p.id, { d1: res.d1, d2: res.d2, sum: res.sum, payout: res.payout, net: res.net, seed: res.seed, note: res.note });
@@ -805,6 +819,10 @@ export class ZavtraController {
       });
       // Обыграли Скарлетт: это помнит M11 («обыграйте меня в „Секач“»). Финал турнира (Z04) — только за столом после записи у неё
       const won = st.winner === 'player' || st.winner === 'fold_npc';
+      this.room.achievements.onCasinoResult(p, 'sekach', {
+        net: st.payout - st.currentBet, bet: st.currentBet, payout: st.payout,
+        sekachTellWin: won && (!!st.npcTellHint || !!st.spotterSign),
+      });
       if (won && st.npcId === 'scarlett' && !this.leg.get('scarlett_beaten')) this.leg.set('scarlett_beaten', true);
       if (st.tournament && won) this.completeZ04(p, this.room.mission?.flags.z04_ilya ? 'family_win' : 'band_win');
       else if (st.tournament) this.loseZ04();
@@ -919,6 +937,11 @@ export class ZavtraController {
       if (pl) {
         if (res.payout > 0) this.giveChips(pl, res.payout, 'Электроипподром');
         recordCasinoResult('automatics', this.recOf(pl.id, 'automatics'), res.payout - b.amount, this.room.worldDay);
+        const odd = this.race.odds.find(o => o.racerId === b.targetId)?.winOdds ?? 0;
+        this.room.achievements.onCasinoResult(pl, 'races', {
+          net: res.payout - b.amount, bet: b.amount, payout: res.payout,
+          raceUnderdogWin: res.won && (b.kind === 'buran_upset' || odd >= 4),
+        });
       }
       summary.push(`${b.playerName}: ${res.note}`);
       this.pushSeedLog({
@@ -945,6 +968,7 @@ export class ZavtraController {
     const rigged = msg.rigZ12 && this.leg.get('zavtra_entered') ? 4 : undefined;
     const res = playSportloto(picked, seed, rigged);
     if (res.payout > 0) this.giveChips(p, res.payout, 'Спортлото-2077');
+    this.room.achievements.onCasinoResult(p, 'sportloto', { net: res.payout - SPORTLOTO_PRICE, bet: SPORTLOTO_PRICE, payout: res.payout, lotoMatches: res.matches });
     if (rigged) this.addVisitors(600, '«Счастливый билет» Спортлото');
     this.lastSportloto.set(p.id, res);
     this.pushSeedLog({
@@ -972,6 +996,7 @@ export class ZavtraController {
       }
     }
     this.wantedLevel = Math.min(3, Math.max(this.wantedLevel, rule.wantedBump)) as 0 | 1 | 2 | 3;
+    this.room.achievements.onProgressFine();
     this.leg.set('zavtra_wanted', this.wantedLevel);
     this.say('Директор', rule.directorQuip);
   }
@@ -1242,6 +1267,7 @@ export class ZavtraController {
     this.ringRobot.built = true;
     this.ringRobot.wonCup = win;
     this.leg.set('ring_robot_built', win ? true : 'lost');
+    this.room.achievements.onRingFight(p, win, win && this.ringRobot.power >= 95);
     this.room.giveXp(1400, 'Железный ринг');
     if (win) {
       this.giveChips(p, 900, 'Кубок Ладыги (Железный ринг)');
