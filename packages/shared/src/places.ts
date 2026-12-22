@@ -427,12 +427,10 @@ export const PLACE_CONTAINERS: Container[] = [
   ...VOLNA_CONTAINERS,
   // Сухой Ключ
   { id: 'k_barn', name: 'Амбарные закрома', x: 284, z: 537.4, items: { stew: 4, water: 4, cloth: 6, wood: 10, caps: 30 }, owner: 'klyuch', lock: ['Взлом', 40], key: 'barn_key' },
-  { id: 'k_elder', name: 'Сундук старосты', x: 337.5, z: 566.2, items: { caps: 80, stim: 1, ammo44: 12, pins: 3 }, owner: 'klyuch', lock: ['Взлом', 30] },
   { id: 'k_luka', name: 'Погреб Луки', x: 302, z: 538.6, items: { venison: 2, water: 3, caps: 25, glue: 1 }, owner: 'klyuch' },
   { id: 'k_mitrich', name: 'Сундучок Митрича', x: 322, z: 538.6, items: { tube_radio: 1, cola: 2, clock: 1 }, owner: 'klyuch' },
   { id: 'k_senka', name: 'Сундук Сеньки', x: 348, z: 538.6, items: { caps: 15, bandage: 2, pins: 2 }, owner: 'klyuch' },
   // Колесо
-  { id: 'w_king', name: 'Сундук Короля Покрышек', x: 305.6, z: 8, items: { caps: 200, smg: 1, ammo10: 60, stim: 3, chem: 4 }, lock: ['Взлом', 50], key: 'king_key' },
   { id: 'w_crate1', name: 'Рейдерский ящик', x: 343, z: -4.8, items: { ammo10: 24, shell12: 8, stew: 2 } },
   { id: 'w_crate2', name: 'Ящик с хабаром', x: 328, z: 13.2, items: { caps: 40, pipe: 1, toaster: 1, cola: 1 } },
   // Гора Мусора
@@ -440,7 +438,6 @@ export const PLACE_CONTAINERS: Container[] = [
   { id: 'g_klepa', name: 'Жестянка Клёпы', x: 1310.4, z: 50.6, items: { caps: 40, fuse: 2, copper: 3 }, owner: 'gora' },
   { id: 'g_clinic', name: 'Аптечный шкаф', x: 1306, z: 78.4, items: { stim: 3, bandage: 4, chem: 2, radshield: 2, radaway: 1 }, owner: 'gora', lock: ['Взлом', 25] },
   { id: 'g_bar', name: 'Касса «Шестерёнки»', x: 1340.6, z: 79, items: { caps: 90, cola: 2 }, owner: 'gora' },
-  { id: 'g_safe', name: 'Сейф Головы', x: 1367.6, z: 82.4, items: { caps: 150, ammo556: 30, elec: 2, stim: 2 }, owner: 'gora', lock: ['Взлом', 45], key: 'safe_key' },
   { id: 'g_home', name: 'Шкафчик в контейнере', x: 1287, z: 86.4, items: { cola: 1, stew: 1, caps: 12 }, owner: 'gora' },
   { id: 'g_pile', name: 'Склон Горы (хлам)', x: 1357, z: 38, items: { steel: 6, screw: 4, spring: 2, plastic: 3, copper: 2 } },
   // Тихая Гавань

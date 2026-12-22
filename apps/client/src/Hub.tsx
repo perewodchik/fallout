@@ -43,7 +43,7 @@ export function HubPanel() {
     return () => { clearInterval(t); window.removeEventListener('keydown', k, true); };
   }, []);
   useEffect(() => { if (net.panel && document.pointerLockElement) document.exitPointerLock(); }, [net.panel]);
-  const p = net.panel; if (!p) return null;
+  const p = net.panel; if (!p || p.kind === 'zavtra') return null;   // у окон «Прогресса» своя подложка (ZavtraPanel.tsx): вторая затемняла игру под плашкой ставки
   return (
     <div className={p.kind === 'mirror' ? 'hubwrap left' : 'hubwrap'}>
       {p.kind === 'mirror' && <MirrorPanel />}

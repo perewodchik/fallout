@@ -200,7 +200,7 @@ export function MissionHud() {
       )}
       <CarHud /><BuildHud /><SuitHud />
       {!it && !net.dlg.node && <SuitPrompt />}
-      {it && !net.seatOf(net.id!) && !net.dlg.node && !net.rides.has(net.id!) && <Prompt it={it} />}
+      {it && !net.seatOf(net.id!) && !net.dlg.node && !net.rides.has(net.id!) && !net.panel && <Prompt it={it} />}
       {!it && !net.dlg.node && !net.seatOf(net.id!) && !nearCar() && nearPiece() && !build.on && !net.panel && <div className="prompt"><kbd>{kb('KeyE')}</kbd> {PIECES[nearPiece()!.t].use}</div>}
       {!it && !net.dlg.node && !net.seatOf(net.id!) && !nearCar() && !nearPiece() && !nearSuit() && (() => { const l = nearLoot(); return l ? l.own ? <div className="prompt"><kbd>{kb('KeyE')}</kbd> {l.name}</div> : l.alien ? <div className="prompt bad">{l.name}<div className="muted small">чужой, ваш — в комнате {l.alien}</div></div> : <LootPrompt name={l.name} /> : null; })()}
       {deny && now - deny.at < 3000 && <div className="flash">{deny.text}</div>}

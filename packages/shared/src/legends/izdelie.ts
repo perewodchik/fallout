@@ -170,8 +170,6 @@ export const IZDELIE_INTERACT: Interactable[] = [
 /** Контейнеры Изделия (кружка подаяний, сейф Варвары, склад шерифа и др.) */
 export const IZDELIE_CONTAINERS: Container[] = [
   { id: 'iz_alms', name: 'Кружка подаяний часовни', x: 728.5, z: -16.4, items: { caps: 42, water: 1 }, owner: 'izdelie' },
-  { id: 'iz_varvara_safe', name: 'Сейф Варвары Кнут', x: 722.6, z: 7.6, items: { caps: 180, revolver44: 1, ammo44: 18, radaway: 1 }, owner: 'izdelie', lock: ['Взлом', 40] },
-  { id: 'iz_sheriff_stash', name: 'Склад шерифа Лаптева', x: 776.4, z: 6.8, items: { ammo556: 40, shell12: 16, stim: 2, radshield: 2, caps: 75 }, owner: 'izdelie', lock: ['Взлом', 35], key: 'laptev_key' },
   { id: 'iz_yolka_box', name: 'Ящик с запчастями Ёлки', x: 775.8, z: -15.2, items: { elec: 3, copper: 4, screw: 6, pins: 3 }, owner: 'izdelie' },
   { id: 'iz_pyl_box', name: 'Задник лавки Пыля', x: 726, z: -42.4, items: { tape_spool: 1, clock: 2, tube_radio: 1, caps: 55 }, owner: 'izdelie', lock: ['Взлом', 25] },
   { id: 'iz_post_box', name: 'Мешки старой почты', x: 774, z: -42.2, items: { prewar_letter: 1, cloth: 3, caps: 18 }, owner: 'izdelie' },

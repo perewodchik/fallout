@@ -53,7 +53,7 @@ function Dice({ at, cid, v, send }: Props) {
     <div className="zpline"><span>Ставка</span><Pick of={bets.map(q => [q, `${q}`])} value={bet} set={setBet} /></div>
     <div className="zpline"><span>На что</span><Pick of={DICE} value={kind} set={setKind} /></div>
     <button className="deal zlever" disabled={busy || poor} onClick={roll}>{poor ? `Нужно ${bet} жетонов: касса у Арки` : busy ? (mine ? 'Кубики катятся…' : `Бросает ${t!.byName}`) : 'Бросить кости'}<kbd>Пробел</kbd></button>
-    {t && done && <p className="zres">{mine ? '' : `${t.byName}: `}выпало {a} и {b} — {SUM[a + b]}{a === b ? ', дубль' : ''}. {t.payout > 0 ? `Выигрыш ${num(t.payout)}.` : 'Ставка проиграна.'}{t.note ? ` ${t.note}` : ''}</p>}
+    {t && done && <p className="zres">{mine ? '' : `${t.byName}: `}выпало {a} и {b} — {SUM[a + b]}{a === b ? ', дубль' : ''}. {t.payout > 0 ? `Выигрыш ${num(t.payout)}.` : 'Ставка проиграна.'}{t.note && !/^Выпало/.test(t.note) ? ` ${t.note}` : ''}</p>}
     <label className="zmore"><input type="checkbox" checked={loaded} onChange={e => setLoaded(e.target.checked)} /> Бросить свои, с грузом (шанс выше, подозрение тоже)</label>
   </>;
 }

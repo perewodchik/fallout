@@ -1,5 +1,6 @@
 // Места пустоши (M6): постройки не налезают на прежнюю долину, точки достижимы; карманы, замки, свидетели и розыск, штраф у старосты,
 // клетки на Колесе, Король Покрышек, ополчение и торговый обоз.
+import { OWNER_CONTAINERS } from '../../../packages/shared/src/legends/homes.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WorldRoom } from './WorldRoom.ts';
@@ -55,6 +56,10 @@ test('места: жители, точки E и тайники не внутри
     assert.ok(steps < 1500, `дошли ${from}→${to}, застряли у ${x.toFixed(1)},${z.toFixed(1)}`);
   }
   assert.ok(PLACE_INTERACT.every(i => INTERACT.includes(i)) && PLACE_CONTAINERS.every(c => CONTAINERS.includes(c)) && DWELLERS.every(d => NPCS.some(n => n.id === d.id)));
+});
+
+test('на одном месте один ящик: хозяйский сундук не стоит поверх обычного контейнера', () => {
+  for (const o of OWNER_CONTAINERS) for (const c of CONTAINERS) assert.ok(Math.hypot(o.x - c.x, o.z - c.z) > 0.9 || Math.abs(c.y ?? 0) > 1.5, `${o.id} и ${c.id} — одно хранилище, опишите его один раз (homes.ts)`);
 });
 
 test('карманы: тихо и со спины — добыча и опыт, на глазах — розыск, ополчение к бою', () => {

@@ -134,7 +134,8 @@ function DiceTable({ f, id, at }: { f: HallFurn; id: string; at: [number, number
     dice.current.forEach((m, k) => {
       if (!m) return;
       if (!s?.dice) { m.position.set((k - 0.5) * 0.2, felt + 0.05, back + 0.5); m.quaternion.setFromEuler(UP[k ? 5 : 3]); return; }
-      const v = s.dice[k], seed = s.n * 7 + k, fx = (rnd(seed, 1) - 0.5) * across * 0.5, fz = back + 0.35 + rnd(seed, 2) * 0.5, sx = (k - 0.5) * 0.16 + (rnd(seed, 3) - 0.5) * 0.1;
+      // место броска — общее на пару, кости ложатся по сторонам от него: порознь они в каждом восьмом броске ложились друг в друга
+      const v = s.dice[k], seed = s.n * 7 + k, fx = (k - 0.5) * 0.26 + (rnd(s.n * 7, 1) - 0.5) * across * 0.4 + (rnd(seed, 1) - 0.5) * 0.1, fz = back + 0.35 + rnd(seed, 2) * 0.5, sx = (k - 0.5) * 0.16 + (rnd(seed, 3) - 0.5) * 0.1;
       const T = DICE_ROLL_SEC - 0.25, hit = 0.75, u = Math.min(1, t / T);
       let x: number, z: number, y: number;
       if (t < hit) { const p = t / hit; x = sx + (fx * 0.5 - sx) * p; z = near0 + (back - near0) * p; y = felt + 0.05 + Math.sin(p * PI) * 0.45 + 0.04; }   // летят дугой к борту

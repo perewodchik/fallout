@@ -34,6 +34,7 @@ import { Overlay } from './Overlay';
 import { Level } from './Level';
 import { SKY, SurfaceSky } from './Sky';
 import { nearBaseBoard, nearCollectible } from './Collectibles';
+import { tableShot } from './tableCam';
 import { nearSuit } from './Arsenal';
 import { view } from './target';
 import { interactHidden, lootTarget, nearFire, nearInteract, nearLoot } from './MissionHud';
@@ -441,6 +442,12 @@ function LocalPlayer() {
       tmp.set(x + Math.sin(f + 0.22) * d, y + h + 0.05, z + Math.cos(f + 0.22) * d); camera.position.lerp(tmp, 1 - Math.exp(-dt * 8)); camera.lookAt(x, y + h, z);
       if (!cam.view?.enabled) cam.setViewOffset(innerWidth, innerHeight, -innerWidth * 0.2, 0, innerWidth, innerHeight);   // персонаж — справа от панели
       vm.on = false; if (cam.fov !== 45) { cam.fov = 45; cam.updateProjectionMatrix(); } return;
+    }
+    const shotAt = net.panel?.kind === 'zavtra' ? tableShot(net.panel.id) : null;
+    if (shotAt) {   // плашка ставки справа, игра — в левых двух третях кадра; героя перед камерой не видно
+      m.near = true; vm.on = false; tmp.set(...shotAt.eye); camera.position.lerp(tmp, 1 - Math.exp(-dt * 8)); camera.lookAt(...shotAt.to);
+      if (!cam.view?.enabled) cam.setViewOffset(innerWidth, innerHeight, innerWidth * 0.14, 0, innerWidth, innerHeight);
+      if (cam.fov !== shotAt.fov) { cam.fov = shotAt.fov; cam.updateProjectionMatrix(); } return;
     }
     if (myFire && myFire.phase !== 'idle') {   // привал у костра: камера медленно облетает костёр на высоте 2 м
       m.near = false; vm.on = false;

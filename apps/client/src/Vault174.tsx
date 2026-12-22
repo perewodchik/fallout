@@ -115,7 +115,10 @@ function make174(b: Build) {
   for (const f of V174_BOXES) if (f.kind !== 'wall') furniture(b, f);
   decor(b);
 }
+/** Табличка комнаты: щиток перед рёбрами стены — на самой стене буквы закрывала рама двери */
+const SIGNS = ROOMS174.filter(r => !['lock', 'hall', 'corr', 'water', 'gen', 'nz', 'deck'].includes(r.id)).map(r => { const n = r.z0 < 0, cell = CELLS174.some(c => c[0] === r.id), name = cell ? r.name.slice(7) : r.name; return { id: r.id, text: name.toUpperCase(), x: (r.x0 + r.x1) / 2, n, z: (r.x0 < 3540 ? 11.55 : 1.55) * (n ? -1 : 1), w: Math.min(4.6, 0.26 * r.name.length) }; });
 function decor(b: Build) {
+  for (const s of SIGNS) { const d = s.n ? -1 : 1; b.box('cream', s.x, 3.05, s.z + d * 0.05, s.w + 0.16, 0.42, 0.08); }
   const P = (m: Mat, x: number, y: number, z: number, w: number, h: number, d: number, r?: [number, number, number]) => b.box(m, x, y, z, w, h, d, r);
   // шлюз: гермодверь изнутри, шланги, щётки
   b.cyl('steel', 3502.32, 1.75, 0, 1.6, 0.2, [0, 0, H], 1.6, 32); b.torus('hazard', 3502.45, 1.75, 0, 1.62, 0.1, [0, H, 0]); b.cyl('red', 3502.5, 1.75, 0, 0.35, 0.12, [0, 0, H]); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; b.cyl('rib', 3502.5, 1.75 + Math.sin(a) * 0.8, Math.cos(a) * 0.8, 0.05, 1.1, [a, 0, 0]); }
@@ -235,7 +238,7 @@ export function Vault174() {
     <Static make={make174} top={4} /><Colliders174 /><Counter /><Heart /><Gates /><Pero /><Pictures />{people.map(n => <Person key={n.id} n={n} />)}
     <Stencil text="ЧИСТОТА — ЗАЛОГ СЧЁТА!" pos={[3539.5, 3.1, 8.4]} rot={[0, -H, 0]} w={5} h={0.5} color={PAL.danger} />
     <Stencil text="ТЫ ПРИНЁС ЗАРАЗУ? ПРИЗНАЙСЯ!" pos={[3511.52, 3.28, 0]} rot={[0, -H, 0]} w={4.4} h={0.4} color={PAL.danger} /><Stencil text="ПАРА ЗА ПАРОЙ, ПО УСТАВУ" pos={[3505, 3.2, -3.5]} w={3.4} h={0.34} rot={[0, 0, 0]} color={PAL.leafDark} />
-    {ROOMS174.filter(r => !['lock', 'hall', 'corr', 'water', 'gen', 'nz', 'deck'].includes(r.id)).map(r => { const n = r.z0 < 0, cell = CELLS174.some(c => c[0] === r.id), z = r.x0 < 3540 ? 11.7 : 1.7; return <Stencil key={r.id} text={(cell ? r.name.slice(7) : r.name).toUpperCase()} pos={[(r.x0 + r.x1) / 2, 3.05, n ? -z : z]} rot={[0, n ? 0 : Math.PI, 0]} w={Math.min(4.6, 0.26 * r.name.length)} h={0.32} color={PAL.leafDark} />; })}
+    {SIGNS.map(s => <Stencil key={s.id} text={s.text} pos={[s.x, 3.05, s.z]} rot={[0, s.n ? 0 : Math.PI, 0]} w={s.w} h={0.32} color={PAL.leafDark} />)}
     <Stencil text="ВОДООЧИСТКА" pos={[3579.7, 3.2, 0]} rot={[0, -H, 0]} w={2.6} h={0.36} color={PAL.leafDark} /><Stencil text="ГЕНЕРАТОРНАЯ" pos={[3595.7, 3.3, -7]} rot={[0, -H, 0]} w={2.4} h={0.34} /><Stencil text="СКЛАД НЗ" pos={[3595.7, 3.3, 4]} rot={[0, -H, 0]} w={2} h={0.36} />
     <Stencil text="ОДНА ПОРЦИЯ. ОДИН ЖЕТОН" pos={[3547, 2.3, -10.68]} rot={[0, 0, 0]} w={3.4} h={0.34} color={PAL.leafDark} /><Poster pos={[3513.6, 2.1, -11.7]} kind={1} s={1.2} /><Poster pos={[3512.3, 2.1, -7]} rot={H} kind={1} s={1.2} /><Poster pos={[3553.7, 1.9, -5]} rot={-H} kind={1} /><Poster pos={[3540.3, 2.1, -8]} rot={H} kind={0} />
   </group>;

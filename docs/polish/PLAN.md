@@ -15,7 +15,7 @@
 
 ## Б. Мешает каждую минуту
 - [x] Б1. [E] выбирает то, на что смотришь; одна подсказка: F1, F2.
-- [ ] Б1а. F12: пять пар ящиков на одном месте с разными вещами и замками — `home_agafya_chest`/`k_elder`, `home_gaika_safe`/`g_safe`, `home_king_chest`/`w_king`, `home_varvara_safe`/`iz_varvara_safe`, `home_laptev_locker`/`iz_sheriff_stash`. Слить в одно описание, ключи и ссылки заданий сохранить. [x] F23 (радиус автомата).
+- [x] Б1а. F12 (слито в `homes.ts`, тест в `places.test.ts`): пять пар ящиков на одном месте с разными вещами и замками — `home_agafya_chest`/`k_elder`, `home_gaika_safe`/`g_safe`, `home_king_chest`/`w_king`, `home_varvara_safe`/`iz_varvara_safe`, `home_laptev_locker`/`iz_sheriff_stash`. Слить в одно описание, ключи и ссылки заданий сохранить. [x] F23 (радиус автомата).
 - [x] Б2. HUD не перекрывает сам себя: F6, F7, F8, F10, F11.
 - [x] Б3. Масштаб интерфейса от высоты экрана: F5.
 - [x] Б4. Костёр: F3. Ответы 5+ цифрой: F9.
