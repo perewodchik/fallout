@@ -1,6 +1,6 @@
 // Места пустоши (M6.5): кражи и розыск в поселениях, карманы, замки, клетки на Колесе, колодец желаний, задания старост,
 // торговый обоз на дороге. Данные — packages/shared/src/places.ts; документы — docs/systems/crime.md, docs/locations/*.md
-import { SONG, TREE, type Note, FORT, POST, inPost, setFort, setPost3, ENEMIES, ES, PS, DWELLERS, TOWNS, POCKETS, PLACE_DIALOGS, PLACE_WILD, WHEEL_GROUPS, WHEEL, WHEEL_RZHAVY, SHOPS, CONVOY_PACK, WITNESS, ITEMS, INTERACT, wantedFlag, pocketChance, dwellerOf, levelAt,
+import { SONG, TREE, type Note, FORT, POST, inPost, setFort, setPost3, ENEMIES, ES, PS, DWELLERS, TOWNS, POCKETS, PLACE_DIALOGS, PLACE_WILD, WHEEL_GROUPS, WHEEL, WHEEL_RZHAVY, HMYR_BOSS_POS, HMYR_ZONE, SHOPS, CONVOY_PACK, WITNESS, ITEMS, INTERACT, wantedFlag, pocketChance, dwellerOf, levelAt,
   dwellerPosAt, IZDELIE_BELL_WINDOW, IZDELIE_SCHEDULES, V156_SCHEDULES, V189_SCHEDULES, V163_DWELLERS, v174Start, V174_SCHEDULES, isBetween,
   type Town, type Interactable, type Container } from '@db/shared';
 import type { WorldRoom, Player, Enemy } from './WorldRoom.ts';
@@ -124,7 +124,18 @@ export class Towns {
 
   // ——— контейнеры: чужое, запертое, тайное ———
   /** Можно ли открыть контейнер. Строка — отказ; '' — можно (и кража засчитана, если видели) */
-  container(p: Player, c: Container): string { const why = this.lockOf(p, c); if (!why) this.stealFrom(p, c); return why; }
+  container(p: Player, c: Container): string {
+    const why = this.lockOf(p, c);
+    if (!why) {
+      this.stealFrom(p, c);
+      if (c.id === 'h_keeper_stash' && !this.m.flags.harbor_stash_done) {
+        this.m.flags.harbor_stash_done = true;
+        this.room.giveXp(60, 'Тайник смотрителя Тихой Гавани');
+        this.m.sync();
+      }
+    }
+    return why;
+  }
   /** Почему ящик не открыть: нечего искать, замок без ключа и навыка; '' — открывается */
   lockOf(p: Player, c: Container): string {
     if (c.needs && !this.m.knows(c.needs)) return 'нечего искать';
@@ -171,6 +182,9 @@ export class Towns {
     if (it.id.startsWith('puddle_')) {
       p.use = { id: it.id, t: 0, hold: it.hold, how: 'Набрать воды' }; return true;
     }
+    if (it.id.startsWith('harbor_note_')) {
+      p.use = { id: it.id, t: 0, hold: it.hold, how: 'Прочитать записку' }; return true;
+    }
     if (it.id === 'bomb_izdelie' || it.id.startsWith('order_') || it.id === 'iz_bell' || it.id === 'iz_hatch' || it.id.startsWith('tape_') || it.id.startsWith('journal_') || it.id.startsWith('show_') || it.id.startsWith('l03_') || it.id.startsWith('l04_') || it.id.startsWith('l06_') || it.id.startsWith('oko_') || it.id.startsWith('altyn_') || it.id.startsWith('l09_') || it.id.startsWith('vityaz_') || it.id.startsWith('home_') || it.id === 'evsey_map_board' || it.id === 'nyura_post_wall' || it.id.startsWith('union_') || it.id.startsWith('zavtra_') || it.id.startsWith('vault_')) {
       if (it.hold <= 0) { this.complete(p, it, ''); return true; }
       p.use = { id: it.id, t: 0, hold: it.hold, how: '' }; return true;
@@ -203,6 +217,42 @@ export class Towns {
       if (war) continue;
       if (was === undefined) this.m.say('Ржавый', `Куда прёшь, ${p.name}?! Назад за ворота, считаю до пяти!`);
       else if (was < Towns.WHEEL_GRACE && t >= Towns.WHEEL_GRACE) { this.m.say('Ржавый', 'Сам напросился. Огонь!'); this.room.fx.push({ k: 'deny', id: 'wheel', text: 'Вы зашли на «Колесо» без спроса. Рейдеры стреляют' }); this.wheelWar(); }
+    }
+  }
+  // ——— Застава Хмыря: сперва окрик и разговор у шлагбаума, стрельба — только при прорыве или отказе ———
+  private hmyrHail = 0; private inHmyr = new Map<string, number>();
+  static HMYR_GRACE = 5;
+  hmyrGrace(id: string) { const t = this.inHmyr.get(id); return t !== undefined && t < Towns.HMYR_GRACE; }
+  private hmyrAlert() { return !!this.m.flags.hmyr_hostile || this.room.enemies.some(e => e.tag.startsWith('wild:hmyr') && e.state !== ES.Dead && e.alert > 0); }
+  private hmyrWar() {
+    this.m.flags.hmyr_hostile = true;
+    delete this.m.flags.hmyr_pass;
+    for (const e of this.room.enemies) if (e.tag.startsWith('wild:hmyr') && e.state !== ES.Dead) { e.passive = false; e.alert = Math.max(e.alert, 14); }
+    this.m.sync();
+  }
+  private hmyr(ps: Player[]) {
+    this.hmyrHail = Math.max(0, this.hmyrHail - DT);
+    const f = this.m.flags;
+    if (f.hmyr_pass || f.hmyr_hostile) { this.inHmyr.clear(); return; }
+    const war = this.hmyrAlert(), [bx, bz] = HMYR_BOSS_POS;
+    for (const p of ps) {
+      const inside = p.s.x > HMYR_ZONE.x0 && p.s.x < HMYR_ZONE.x1 && p.s.z > HMYR_ZONE.z0 && p.s.z < HMYR_ZONE.z1;
+      if (!inside) {
+        this.inHmyr.delete(p.id);
+        if (!war && !this.hmyrHail && Math.hypot(p.s.x - bx, p.s.z - bz) < 16) {
+          this.hmyrHail = 45;
+          this.m.say('Хмырь', 'Эй, стоять! Застава Хмыря — сперва ко мне к шлагбауму.');
+        }
+        continue;
+      }
+      const was = this.inHmyr.get(p.id), t = (was ?? -DT) + DT; this.inHmyr.set(p.id, t);
+      if (war) continue;
+      if (was === undefined) this.m.say('Хмырь', `Куда полез без оплаты, ${p.name}?! Назад за шлагбаум, считаю до пяти!`);
+      else if (was < Towns.HMYR_GRACE && t >= Towns.HMYR_GRACE) {
+        this.m.say('Хмырь', 'Зайцы на заставе! Огонь!');
+        this.room.fx.push({ k: 'deny', id: 'hmyr', text: 'Вы прорвались через Заставу Хмыря без уговора. Гарнизон стреляет' });
+        this.hmyrWar();
+      }
     }
   }
   /** Бьют замок клетки — на шум сбегается всё Колесо */
@@ -259,6 +309,24 @@ export class Towns {
     }
     if (it.id.startsWith('puddle_')) {
       r.give(p, { dirty_water: 1 }, 'лужа');
+      return true;
+    }
+    if (it.id.startsWith('harbor_note_')) {
+      const NOTES_TEXT: Record<string, string> = {
+        harbor_note_1: 'Страница 1 (14 октября): «В Тихой Гавани договорились не запирать калитки. Вода в бочке пока чистая, фонари жжём по очереди. Кто придёт с дороги — стучи, не входи.»',
+        harbor_note_2: 'Страница 2 (3 ноября): «Нас осталось шестеро. У Савелия кожа пошла пятнами, но он всё ещё чинит крышу у третьего трейлера. Решили не уходить — здесь наш дом.»',
+        harbor_note_3: 'Страница 3 (19 декабря): «Голоса охрипли, пальцы не слушаются. Я сложил револьвер, лекарства и общую кассу в сейф у восточной водонапорной бочки. Живому человеку пригодится.»',
+        harbor_note_4: 'Страница 4 (схема): «Стальной сейф спрятан прямо у южной опоры водонапорной бочки. Замок не заперт — просто проверни ручку.»',
+      };
+      f[it.id] = true;
+      const count = ['harbor_note_1', 'harbor_note_2', 'harbor_note_3', 'harbor_note_4'].filter(k => f[k]).length;
+      if (it.id === 'harbor_note_3' || it.id === 'harbor_note_4' || count >= 3) f.harbor_stash_open = true;
+      this.m.say('Дневник смотрителя', NOTES_TEXT[it.id] ?? '');
+      if (count >= 4 && !f.harbor_notes_xp) {
+        f.harbor_notes_xp = true;
+        r.giveXp(80, 'Собраны все страницы дневника Тихой Гавани');
+      }
+      this.m.sync();
       return true;
     }
     if (it.id === 'bomb_izdelie') {
@@ -380,6 +448,7 @@ export class Towns {
     const f = this.m.flags, town = (Object.keys(TOWNS) as Town[]).find(t => TOWNS[t].elder === npc);
     if (town && f[wantedFlag(town)] && tree.wanted) return 'wanted';
     if (npc === 'wheel_rzhavy') { const g = this.room.legends.mednogorsk.l09Gate(); return g.blown ? 'blown' : g.opened && g.mask ? 'inside' : g.disguise ? (g.mask ? 'sych' : 'face') : 'start'; }
+    if (npc === 'hmyr_boss') return f.hmyr_pass ? 'pass' : 'start';
     if (npc === 'rubezh') return f[wantedFlag('arsenal')] ? 'crime' : this.fortPass() ? 'start' : 'stop';
     if (npc === 'u_sergeant') return f.post3_pass ? 'start' : f.post3_photo ? 'photo' : f.post3_talk ? 'again' : 'stop';
     if (npc === 'bravina' && f.post3_pass && !f.post3_met) return 'intro';
@@ -410,6 +479,52 @@ export class Towns {
       case 'l09_gate_blown': r.legends.mednogorsk.l09GateBlown(); return;
       case 'wheel_fight': this.wheelWar(); return;
       case 'wheel_turn': this.wheelHail = 60; return;
+      case 'hmyr_pay':
+      case 'hmyr_talk':
+      case 'hmyr_fix': {
+        if (!f.hmyr_pass) {
+          f.hmyr_pass = true;
+          delete f.hmyr_hostile;
+          for (const e of r.enemies) if (e.tag.startsWith('wild:hmyr') && e.state !== ES.Dead) { e.passive = true; e.alert = 0; e.target = ''; e.state = ES.Idle; }
+          r.giveXp(end === 'hmyr_fix' ? 60 : end === 'hmyr_talk' ? 50 : 30, 'Проезд через Заставу Хмыря');
+          this.m.sync();
+        }
+        return;
+      }
+      case 'hmyr_fight': this.hmyrWar(); return;
+      case 'hmyr_turn': this.hmyrHail = 60; return;
+      case 'hutor_start': {
+        if (!f.hutor_job) {
+          f.hutor_job = true;
+          if (!r.enemies.some(e => e.tag === 'hutor_pest' && e.state !== ES.Dead)) {
+            for (const [ex, ez] of [[1265, 622], [1269, 625], [1273, 623]] as [number, number][]) {
+              const e = r.spawnAt(ENEMIES.dog, ex, ez);
+              e.tag = 'hutor_pest';
+            }
+          }
+          this.m.sync();
+        }
+        return;
+      }
+      case 'hutor_send_honey': {
+        if (!f.hutor_honey_sent) {
+          f.hutor_honey_sent = true;
+          if (sp) r.give(sp, { caps: 50, honey: 2 }, 'Улька');
+          r.giveXp(50, 'Защита пасеки');
+          this.m.sync();
+        }
+        return;
+      }
+      case 'hutor_deliver': {
+        if (!f.hutor_done) {
+          f.hutor_done = true;
+          if (sp && (sp.inv.honey ?? 0) > 0) r.take(sp, 'honey', 1);
+          if (sp) r.give(sp, { caps: 80, stim: 2 }, 'Староста Агафья');
+          r.giveXp(100, 'Мёд доставлен в Сухой Ключ');
+          this.m.sync();
+        }
+        return;
+      }
       case 'order_seen': f.order_seen = true; this.m.sync(); return;
       case 'order_pass': if (f.order_pass) return; f.order_pass = true; r.giveXp(40, 'Пропуск в форт'); this.m.sync(); return;
       case 'order_fine': this.clearWanted('arsenal'); return;
@@ -483,6 +598,7 @@ export class Towns {
   onEnemyHurt(e: Enemy) {
     if (e.tag.startsWith('efir_')) this.room.legends.mednogorsk.efir.onHurt(e);
     this.story.onEnemyHurt(e);
+    if (e.tag.startsWith('wild:hmyr') && !this.m.flags.hmyr_hostile) { this.hmyrWar(); return; }
     if (!e.passive) return;
     const t = TOWN_OF_TAG.get(e.tag);
     if (t) { this.setWanted(t, e.def.name); return; }
@@ -491,6 +607,12 @@ export class Towns {
   onEnemyKilled(e: Enemy) {
     this.fleeing.delete(e.id); this.volna.onKilled(e); this.story.onEnemyKilled(e);
     this.room.legends.mednogorsk.onEnemyKilled(e);
+    if (e.tag === 'hutor_pest' && !this.m.flags.hutor_pests_done && !this.room.enemies.some(o => o.tag === 'hutor_pest' && o.state !== ES.Dead && o.id !== e.id)) {
+      this.m.flags.hutor_pests_done = true;
+      this.room.giveXp(60, 'Дикие псы у пасеки прогнаны');
+      this.m.say('Улька', 'Получилось! Псы убрались прочь, ульи целы. Подойдите ко мне!');
+      this.m.sync();
+    }
     if (e.def.id === 'tireking' && !this.m.flags.kingDead) {
       this.m.flags.kingDead = true;
       this.m.say('Король Покрышек', 'Моё… Колесо…');
@@ -507,7 +629,7 @@ export class Towns {
   private walkers = [...Object.keys(IZDELIE_SCHEDULES), ...Object.keys(V156_SCHEDULES), ...Object.keys(V189_SCHEDULES), ...V163_IDS, ...Object.keys(V174_SCHEDULES)].flatMap(id => { const d = DWELLERS.find(x => x.id === id); return d ? [{ d, talk: INTERACT.find(i => i.id === `talk_${id}`), pock: INTERACT.find(i => i.id === `pocket_${id}`) }] : []; });
   update() {
     this.volna.update(); this.m11.update(); this.story.update();
-    const r = this.room, ps = [...r.players.values()].filter(p => p.state === PS.Ok && levelAt(p.s.x) === 4); this.fort(ps); this.post(ps); this.wheel(ps); this.zhgut(ps);
+    const r = this.room, ps = [...r.players.values()].filter(p => p.state === PS.Ok && levelAt(p.s.x) === 4); this.fort(ps); this.post(ps); this.wheel(ps); this.hmyr(ps); this.zhgut(ps);
     // Сдвигаем точки взаимодействия жителей с распорядком (Изделие) по часам долины
     if (--this.walkT < 0) { this.walkT = 9; for (const { d, talk, pock } of this.walkers) {
       if (this.m.dlg?.npc === d.id) continue;

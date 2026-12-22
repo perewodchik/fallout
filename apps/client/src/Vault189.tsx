@@ -2,17 +2,19 @@
 // Ярус 1 (север, z < −30): ломбард с лестницей с улицы, касса и рамка «банкомётов», холл с рулеткой ключей, бар «Последняя ставка», номера.
 // Ярус 2 (z −30…30): тамбур метро, Зал Жребия с Автоматом Судьбы и амфитеатром, крылья мастей, мастерская, хранилище, архив, кухня, ипподром.
 // Ярус 3 (юг, z > 30): прорубленный ход, наполовину залитый бетоном реактор, кабинет куратора за бетонной пробкой.
-// Палитра: изумрудный низ стен, винный ковролин, латунь, зелёное сукно. Мебель — процедурные коробки (моделей пока нет: Автомат, банкомёты, «однорукие», тараканы).
+// Палитра: изумрудный низ стен, винный ковролин, латунь, зелёное сукно. Детализированные модели: Автомат Судьбы, банкомёты, однорукие, тараканы и «Техник».
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { NPCS, V189, V189_BOXES, V189_PLUG_BOX, ROOMS189_1, ROOMS189_2, HOTEL_CZ, ceil189, levelAt, setV189Doors, type Box, type Room189 } from '@db/shared';
+import { ES, NPCS, V189, V189_BOXES, V189_PLUG_BOX, ROOMS189_1, ROOMS189_2, HOTEL_CZ, ceil189, levelAt, setV189Doors, type Box, type Room189 } from '@db/shared';
 import { net } from './net';
 import { Build, M, MP, Static, Stencil, Poster, doorway, tube, wall, wallsIn, type Mat, type Style, type V3 } from './Vault';
 import { SNpc } from './Surface';
 import { useVaultsState } from './VaultsExtra';
+import { PAL } from './style/palette';
 
 const noRay = () => {};
+const H = Math.PI / 2;
 const FONT = 'Oswald, Bahnschrift, Arial Narrow, sans-serif';
 const S189: Style = { h: 4.4, low: 'emerald', up: 'cream', rib: 2.4, dado: 1.2, door: 2.6 };
 const CONC: Style = { h: 5, low: 'concrete', up: 'concrete', rib: 3, dado: 0.4, door: 3 };
@@ -52,22 +54,144 @@ const ceilOver = (b: Box) => { const X = b.w >= b.d, o = 0.7; return Math.max(ce
 function furniture(b: Build, f: Box) {
   const { x, z, w, d, h } = f, top = (m: Mat) => b.box(m, x, h - 0.03, z, w + 0.06, 0.06, d + 0.06);
   switch (f.kind) {
-    case 'desk': b.box('wood', x, (h - 0.06) / 2, z, w - 0.12, h - 0.06, d - 0.12); top('felt'); b.box('gold', x, h - 0.07, z, w + 0.08, 0.03, d + 0.08); break;
-    case 'locker': b.box('emerald', x, h / 2, z, w, h, d); b.box('gold', x, h - 0.1, z, w + 0.02, 0.05, d + 0.02); break;
-    case 'safe': b.box('dark', x, h / 2, z, w, h, d); b.cyl('gold', x, h * 0.6, z + (z < 0 ? d / 2 + 0.02 : -d / 2 - 0.02), Math.min(0.5, h * 0.25), 0.05, [Math.PI / 2, 0, 0], undefined, 24); break;
-    case 'terminal': b.box('tech', x, h / 2, z, w, h, d); b.box('black', x, h * 0.75, z, w * 0.8, h * 0.3, d + 0.02); break;
-    case 'console': b.box('tech', x, h / 2, z, w, h, d); for (let i = 0; i < 6; i++) b.box(i % 3 ? 'white' : 'amber', x - w / 2 + 0.2 + i * (w - 0.4) / 5, h + 0.03, z, 0.06, 0.04, 0.06); break;
-    case 'bench2': b.box('wine', x, h, z, w, 0.08, d); b.box('gold', x, h + 0.05, z, w, 0.02, 0.04); for (const k of [-0.45, 0, 0.45]) b.box('rib', x + k * w, h / 2, z, 0.08, h, d - 0.08); break;
-    case 'board': b.box('felt', x, h / 2 + 0.4, z, w, h - 0.8, d); b.box('gold', x, h + 0.02, z, w + 0.1, 0.08, d + 0.04); break;
-    case 'pillar': b.box('emerald', x, 3.25, z, w, 6.5, d); b.box('gold', x, 1.06, z, w + 0.08, 0.1, d + 0.08); b.box('gold', x, 6.3, z, w + 0.3, 0.3, d + 0.3); break;
-    case 'bed': b.box('wood', x, h * 0.35, z, w, h * 0.7, d); b.box('wine', x, h * 0.75, z, w - 0.08, 0.16, d - 0.1); if (h > 1) { b.box('cloth', x, h, z, w - 0.08, 0.14, d - 0.1); for (const s of [-1, 1]) b.box('rib', x + s * w / 2, h / 2 + 0.1, z, 0.06, h + 0.2, d); } break;
-    case 'crate': b.box('crateBox', x, h / 2, z, w, h, d); break;
-    case 'frame': b.box('steel', x, h / 2, z, w, h, d); b.cyl('gold', x, h + 0.15, z, 0.18, 0.3, undefined, 0.12); b.box('black', x, h * 0.65, z + 0.18, 0.25, 0.18, 0.02); break;   // банкомёт (нужна модель)
-    case 'slot': b.box('wine', x, h / 2, z, w, h, d); b.box('black', x, h * 0.62, z + d / 2 + 0.01, w * 0.7, 0.35, 0.02); b.box('gold', x, h - 0.08, z, w + 0.04, 0.16, d + 0.04); b.cyl('steel', x + w / 2 + 0.05, h * 0.6, z, 0.03, 0.5); b.add('red', new THREE.SphereGeometry(0.07, 10, 8), [x + w / 2 + 0.05, h * 0.6 + 0.27, z]); break;
+    case 'desk': {
+      b.box('dark', x, 0.04, z, w - 0.14, 0.08, d - 0.14);
+      if (w >= 2.4 && d <= 1.2) {
+        // длинные стойки (бар, касса, ресепшн, раздача): цоколь, фасад с латунными пилястрами, суконная столешница
+        b.box('wood', x, 0.08 + (h - 0.14) / 2, z, w - 0.08, h - 0.14, d - 0.08);
+        const n = Math.max(2, Math.round(w / 1.1));
+        for (let i = 0; i <= n; i++) b.box('gold', x - w / 2 + 0.08 + i * (w - 0.16) / n, h / 2, z + d / 2 - 0.02, 0.05, h - 0.14, 0.05);
+        b.box('gold', x, 0.18, z + d / 2 + 0.03, w - 0.1, 0.035, 0.035);
+      } else {
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.box('wood', x + sx * (w / 2 - 0.09), (h - 0.08) / 2, z + sz * (d / 2 - 0.09), 0.08, h - 0.08, 0.08);
+        b.box('emerald', x, h - 0.18, z, w - 0.18, 0.2, d - 0.18);
+      }
+      top('felt');
+      b.box('gold', x, h - 0.075, z, w + 0.08, 0.032, d + 0.08);
+      break;
+    }
+    case 'locker': {
+      b.box('dark', x, 0.05, z, w - 0.04, 0.1, d - 0.04);
+      b.box('emerald', x, 0.1 + (h - 0.18) / 2, z, w, h - 0.18, d);
+      b.box('gold', x, h - 0.04, z, w + 0.04, 0.08, d + 0.04);
+      const X = w >= d, L = X ? w : d, n = Math.max(1, Math.round(L / 0.7));
+      for (let i = 0; i < n; i++) {
+        const a = -0.5 + (i + 0.5) / n, cx = x + (X ? a * w : 0), cz = z + (X ? 0 : a * d);
+        if (i > 0) { const s = -0.5 + i / n; b.box('dark', x + (X ? s * w : 0), h / 2, z + (X ? 0 : s * d), X ? 0.03 : w + 0.02, h - 0.2, X ? d + 0.02 : 0.03); }
+        for (const side of [-1, 1]) {
+          if (X) b.box('gold', cx + 0.14, h * 0.52, cz + side * (d / 2 + 0.014), 0.025, 0.18, 0.025);
+          else b.box('gold', cx + side * (w / 2 + 0.014), h * 0.52, cz + 0.14, 0.025, 0.18, 0.025);
+        }
+      }
+      break;
+    }
+    case 'safe': {
+      const fz = z < 0 ? d / 2 : -d / 2, sg = z < 0 ? 1 : -1, R = Math.min(0.45, h * 0.22);
+      b.box('dark', x, 0.06, z, w + 0.04, 0.12, d + 0.04);
+      b.box('rib', x, h / 2 + 0.02, z, w, h - 0.08, d);
+      b.box('dark', x, h / 2 + 0.02, z + fz + sg * 0.016, w - 0.14, h - 0.22, 0.032);
+      b.torus('gold', x, h * 0.56, z + fz + sg * 0.06, R, 0.028, [0, 0, 0]);
+      for (let k = 0; k < 4; k++) b.box('gold', x, h * 0.56, z + fz + sg * 0.06, 0.025, R * 1.9, 0.02, [0, 0, k * Math.PI / 4]);
+      b.cyl('steel', x, h * 0.56, z + fz + sg * 0.04, 0.07, 0.06, [H, 0, 0], 0.07, 10);
+      break;
+    }
+    case 'terminal': {
+      b.box('dark', x, 0.05, z, w, 0.1, d);
+      b.box('emerald', x, h * 0.34, z, w - 0.04, h * 0.58, d - 0.04);
+      b.box('tech', x, h * 0.8, z, w * 0.84, h * 0.4, d * 0.78);
+      b.box('black', x, h * 0.82, z + d * 0.4, w * 0.68, h * 0.26, 0.025);
+      b.box('lampG', x, h * 0.84, z + d * 0.415, w * 0.52, 0.025, 0.01);
+      b.box('gold', x, h * 0.62, z, w * 0.9, 0.04, d * 0.86);
+      break;
+    }
+    case 'console': {
+      b.box('dark', x, 0.05, z, w, 0.1, d);
+      b.box('tech', x, h * 0.48, z, w - 0.04, h * 0.86, d - 0.04);
+      b.box('dark', x, h + 0.02, z, w - 0.08, 0.06, d - 0.08, [0.18, 0, 0]);
+      for (let i = 0; i < 6; i++) b.box(i % 3 ? 'white' : 'amber', x - w / 2 + 0.2 + i * (w - 0.4) / 5, h + 0.06, z, 0.06, 0.04, 0.06);
+      break;
+    }
+    case 'bench2': {
+      b.box('wine', x, h, z, w, 0.09, d);
+      b.box('wine', x, h + 0.28, z + d / 2 - 0.05, w, 0.34, 0.08, [-0.14, 0, 0]);
+      b.box('gold', x, h + 0.46, z + d / 2 - 0.07, w + 0.02, 0.035, 0.06);
+      for (const k of [-0.45, 0, 0.45]) b.box('rib', x + k * w, h / 2, z, 0.08, h, d - 0.08);
+      break;
+    }
+    case 'board': b.box('felt', x, h / 2 + 0.4, z, w, h - 0.8, d); b.box('gold', x, h + 0.02, z, w + 0.1, 0.08, d + 0.04); b.box('gold', x, 0.82, z, w + 0.1, 0.06, d + 0.06); break;
+    case 'pillar': b.box('emerald', x, 3.25, z, w, 6.5, d); b.box('dark', x, 0.2, z, w + 0.14, 0.4, d + 0.14); b.box('gold', x, 1.06, z, w + 0.1, 0.1, d + 0.1); b.box('gold', x, 6.3, z, w + 0.3, 0.3, d + 0.3); break;
+    case 'bed': {
+      const tiers = h > 1 ? [0.36, 1.28] : [0.36];
+      for (const ty of tiers) {
+        b.box('wood', x, ty, z, w, 0.08, d);
+        b.box('cream', x, ty + 0.09, z, w - 0.08, 0.12, d - 0.1);
+        b.box('wine', x, ty + 0.14, z + 0.16, w - 0.04, 0.07, d * 0.65);
+        b.box('white', x, ty + 0.18, z - d / 2 + 0.3, w - 0.24, 0.1, 0.34);
+      }
+      const postH = h > 1 ? 1.82 : 0.85;
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.cyl('gold', x + sx * (w / 2 - 0.04), postH / 2, z + sz * (d / 2 - 0.04), 0.028, postH, undefined, 0.028, 8);
+      break;
+    }
+    case 'crate': b.box('crateBox', x, h / 2, z, w, h, d); b.box('wood', x, h - 0.04, z, w + 0.04, 0.08, d + 0.04); b.box('gold', x, h / 2, z, w + 0.02, 0.06, d + 0.02); break;
+    case 'frame': {
+      // Банкомёт-охранник рамки досмотра (ар-деко стойка с оптическим сканером, латунной короной и датчиком)
+      const faceZ = z < -48 ? 1 : -1;
+      b.cyl('dark', x, 0.1, z, 0.24, 0.2, undefined, 0.2, 8);
+      b.cyl('emerald', x, 0.9, z, 0.18, 1.4, undefined, 0.16, 8);
+      for (const ry of [0.35, 1.15, 1.62]) b.torus('gold', x, ry, z, 0.18, 0.022, [H, 0, 0]);
+      // грудной щиток банкомёта с щелью приёмника и шкалой
+      b.box('gold', x, 1.25, z + faceZ * 0.17, 0.26, 0.34, 0.06);
+      b.box('black', x, 1.32, z + faceZ * 0.205, 0.18, 0.12, 0.02);
+      b.box('lampG', x, 1.32, z + faceZ * 0.22, 0.12, 0.03, 0.01);
+      // голова-башенка с линзой и маячком
+      b.cyl('steel', x, 1.84, z, 0.15, 0.34, undefined, 0.13, 12);
+      b.sphere('amber', x, 1.86, z + faceZ * 0.13, 0.065);
+      b.cyl('gold', x, 2.18, z, 0.16, 0.34, undefined, 0.1, 10);
+      b.sphere('lampG', x, 2.4, z, 0.075);
+      // перекладина рамки досмотра над проходом (рисуется один раз от северной стойки)
+      if (faceZ > 0) {
+        b.box('emerald', x, 2.52, -48, 0.28, 0.22, 3.25);
+        b.box('gold', x, 2.66, -48, 0.34, 0.06, 3.35);
+        for (const lz of [-49, -48, -47]) b.sphere('lampG', x - 0.15, 2.52, lz, 0.045);
+      }
+      break;
+    }
+    case 'slot': {
+      // Однорукий бандит 1950-х: тумба, фигурный корпус ар-деко, 3 барабана в окошке, лоток монет, рычаг
+      b.box('dark', x, 0.05, z, w, 0.1, d);
+      b.box('emerald', x, 0.4, z, w - 0.08, 0.6, d - 0.08);
+      b.box('gold', x, 0.72, z, w + 0.02, 0.05, d + 0.02);
+      // верхний корпус автомата
+      b.box('wine', x, 1.14, z - 0.02, w - 0.04, 0.8, d - 0.06);
+      b.box('gold', x, 1.58, z - 0.02, w + 0.04, 0.1, d + 0.02);
+      b.cyl('gold', x, 1.68, z - 0.02, w * 0.34, 0.12, [H, 0, 0], w * 0.34, 12);
+      b.sphere('amber', x, 1.76, z - 0.02, 0.06);
+      // утопленное окно с тремя барабанами
+      const fz = z + d / 2;
+      b.box('black', x, 1.2, fz - 0.02, w * 0.72, 0.34, 0.06);
+      for (const rx of [-0.19, 0, 0.19]) {
+        b.cyl('cream', x + rx, 1.2, fz - 0.01, 0.12, 0.14, [0, 0, H], 0.12, 12);
+        b.cyl(rx === 0 ? 'red' : 'gold', x + rx, 1.2, fz - 0.006, 0.123, 0.045, [0, 0, H], 0.123, 12);
+      }
+      b.box('gold', x, 1.44, fz - 0.01, w * 0.76, 0.09, 0.03);
+      // монетоприёмник и хромированный лоток выигрыша
+      b.box('steel', x, 0.86, fz + 0.04, w * 0.64, 0.12, 0.16);
+      b.box('black', x, 0.9, fz + 0.06, w * 0.56, 0.06, 0.1);
+      // боковой рычаг с набалдашником
+      b.cyl('gold', x + w / 2 + 0.03, 1.05, z, 0.06, 0.08, [0, 0, H], 0.06, 8);
+      b.cyl('steel', x + w / 2 + 0.08, 1.28, z + 0.06, 0.024, 0.5, [-0.22, 0, -0.15], 0.024, 8);
+      b.sphere('red', x + w / 2 + 0.12, 1.54, z + 0.11, 0.075);
+      break;
+    }
     case 'rail': b.box('gold', x, h - 0.03, z, w, 0.06, d); for (let i = 0, n = Math.max(2, Math.round(Math.max(w, d) / 1.2)); i <= n; i++) { const a = -0.5 + i / n, X = w >= d; b.box('rib', x + (X ? a * w : 0), h / 2, z + (X ? 0 : a * d), 0.05, h, 0.05); } break;
-    case 'concrete': b.box('concrete', x, h / 2, z, w, h, d); for (let i = 0; i < 4; i++) b.cyl('rust', x - w / 3 + i * w / 4.5, h + 0.2, z + (i % 2 ? d / 4 : -d / 4), 0.025, 0.6, [0.3 * (i % 2 ? 1 : -1), 0, 0.2]); break;
-    case 'reactor': b.cyl('emerald', x, 0.6, z, w / 2, 1.2, undefined, w / 2 + 0.1, 28); b.cyl('rib', x, 3.2, z, w / 2 - 0.6, 4, undefined, w / 2 - 0.6, 28); b.box('concrete', x + w * 0.1, 2.2, z, w * 0.75, 4.4, w * 0.7); break;   // кожух не выходит за коробку столкновений
-    case 'tank': b.box('glass', x, h / 2, z, w, h, d); b.box('cold', x, h * 0.4, z, w * 0.9, h * 0.75, d * 0.95); break;   // окно-аквариум
+    case 'concrete': {
+      b.box('concrete', x, h * 0.42, z, w, h * 0.84, d);
+      b.box('concrete', x + w * 0.06, h * 0.86, z - d * 0.05, w * 0.78, h * 0.28, d * 0.8, [0.06, 0.14, -0.05]);
+      for (let i = 0; i < 6; i++) b.cyl('rust', x - w * 0.34 + i * w * 0.14, h + 0.22, z + (i % 2 ? d * 0.24 : -d * 0.24), 0.022, 0.65, [0.35 * (i % 2 ? 1 : -1), i * 0.6, 0.25], 0.022, 6);
+      break;
+    }
+    case 'reactor': b.cyl('emerald', x, 0.6, z, w / 2, 1.2, undefined, w / 2 + 0.1, 24); b.cyl('rib', x, 3.2, z, w / 2 - 0.6, 4, undefined, w / 2 - 0.6, 24); b.box('concrete', x + w * 0.1, 2.2, z, w * 0.75, 4.4, w * 0.7); break;
+    case 'tank': b.box('glass', x, h / 2, z, w, h, d); b.box('cold', x, h * 0.4, z, w * 0.9, h * 0.75, d * 0.95); break;
     case 'automat': break;   // Автомат — анимированный (Automat)
     default: b.box('tech', x, h / 2, z, w, h, d);
   }
@@ -93,19 +217,37 @@ function decor(b: Build) {
   for (let i = 0; i < 6; i++) P('steel', 1787, 0.02 - i * 0.22, -59 - i * 0.4, 4, 0.06, 0.4); P('black', 1787, -0.6, -61, 4.6, 0.05, 2);
   // касса: решётка, табличка курса
   for (let k = 0; k < 10; k++) P('gold', 1777.8 + k * 0.36, 1.7, -50.6, 0.03, 1.2, 0.03);
-  // холл: ковёр с ромбом, рулетка (диск на столе), фишки
+  // холл: ковёр с ромбом, рулетка (диск на столе с медной крестовиной), фишки
   P('felt', 1795, 0.006, -48, 10, 0.012, 6); P('gold', 1795, 0.008, -48, 3, 0.012, 3, [0, Math.PI / 4, 0]);
-  b.cyl('wood', 1795, 1.0, -53.6, 0.75, 0.08, undefined, 0.8, 37); b.cyl('red', 1795, 1.05, -53.6, 0.6, 0.02, undefined, 0.6, 37); b.cyl('gold', 1795, 1.12, -53.6, 0.06, 0.14);
+  b.cyl('wood', 1795, 1.0, -53.6, 0.78, 0.09, undefined, 0.82, 24);
+  b.torus('gold', 1795, 1.05, -53.6, 0.74, 0.035, [H, 0, 0]);
+  b.cyl('red', 1795, 1.05, -53.6, 0.62, 0.025, undefined, 0.62, 24);
+  b.cyl('black', 1795, 1.065, -53.6, 0.44, 0.02, undefined, 0.44, 18);
+  b.cyl('gold', 1795, 1.14, -53.6, 0.06, 0.16);
+  for (let a = 0; a < 4; a++) b.cyl('gold', 1795, 1.19, -53.6, 0.016, 0.32, [H, a * Math.PI / 2, 0], 0.016, 6);
   for (let k = 0; k < 6; k++) b.cyl(['red', 'black', 'gold', 'cream'][k % 4] as Mat, 1793 + k * 0.35, 1.1 + (k % 3) * 0.025, -40.4, 0.07, 0.025, undefined, 0.07, 12);
-  // бар: бутылки на полках, табурет-грибки у стойки
+  // бар: бутылки на полках, табуреты-грибки у стойки
   for (let k = 0; k < 22; k++) b.cyl((['glass', 'amber', 'green', 'cold'] as Mat[])[k % 4], 1812.4 + (k % 11) * 0.7, 1.2 + Math.floor(k / 11) * 0.7, -55.35, 0.06, 0.32, undefined, 0.06, 8);
   for (let k = 0; k < 6; k++) { b.cyl('rib', 1812.6 + k * 1.3, 0.35, -52.1, 0.04, 0.7); b.cyl('wine', 1812.6 + k * 1.3, 0.72, -52.1, 0.22, 0.06, undefined, 0.22, 14); }
   // Зал Жребия: вымпелы четырёх мастей над амфитеатром, ковровая дорожка к Автомату
   const SUITS: Mat[] = ['black', 'red', 'orange', 'green'];
   SUITS.forEach((m, i) => { P(m, 1775 + i * 8.5, 5.6, 15.6, 1.4, 2.2, 0.04); P('gold', 1775 + i * 8.5, 6.75, 15.6, 1.6, 0.06, 0.06); });
   P('wine', 1788, 0.007, 3, 3, 0.014, 12); P('gold', 1788, 0.009, -6, 6, 0.014, 0.1);
-  // ипподром: дорожка с разметкой, кормушка, пять «стойл»
-  P('sand', 1832, 0.01, 11.5, 19.4, 0.02, 7.6); for (let k = 1; k < 6; k++) P('cream', 1832, 0.022, 7.7 + k * 1.3, 19.4, 0.004, 0.04); P('gold', 1823, 0.024, 11.5, 0.12, 0.004, 7.6);
+  // ипподром: дорожка с разметкой, 5 стартовых боксов, финишная арка и табло ставок
+  P('sand', 1832, 0.01, 11.5, 19.4, 0.02, 7.6);
+  for (let k = 1; k < 6; k++) P('cream', 1832, 0.022, 7.7 + k * 1.3, 19.4, 0.004, 0.04);
+  P('gold', 1823, 0.024, 11.5, 0.14, 0.004, 7.6);
+  // стартовые стойла с перегородками на востоке дорожки (x = 1841.3)
+  P('wood', 1841.55, 0.22, 11.5, 0.16, 0.44, 7.4);
+  for (let k = 0; k <= 5; k++) P('gold', 1841.1, 0.2, 7.7 + k * 1.3, 0.9, 0.36, 0.05);
+  P('steel', 1840.62, 0.32, 11.5, 0.04, 0.05, 7.4);
+  // финишная арка на западе дорожки (x = 1823)
+  for (const zPost of [7.75, 15.25]) {
+    b.cyl('gold', 1823, 1.15, zPost, 0.06, 2.3, undefined, 0.08, 10);
+    b.sphere('red', 1823, 2.36, zPost, 0.1);
+  }
+  P('emerald', 1823, 2.15, 11.5, 0.14, 0.34, 7.7);
+  for (let k = 0; k < 12; k++) P(k % 2 ? 'cream' : 'black', 1822.92, 2.15, 8.0 + k * 0.63, 0.03, 0.24, 0.56);
   // крыло Треф: сырость (тёмные пятна) и тазик под капелью
   for (const [x, z] of [[1842, -10.9], [1847, -10.9], [1850, 9.9]]) P('dark', x, 2.6, z, 1.6, 1.2, 0.01);
   b.cyl('steel', 1845, 0.08, -7.4, 0.3, 0.16, undefined, 0.25, 14);
@@ -114,38 +256,219 @@ function decor(b: Build) {
   b.pipe('rust', 1840.5, 40, 1840.5, 57, 3.2, 0.1); b.pipe('black', 1814.5, 36, 1875.5, 36, 3.4, 0.05, false);
 }
 
-/** Автомат Судьбы: корпус с латунью, барабан с четырьмя секторами мастей крутится; увезён — пустой постамент */
+/** Автомат Судьбы: ар-деко корпус с латунными колоннами, резной короной, 3D-барабаном мастей, шестернёй и рычагом; увезён — пустой постамент */
 function Automat() {
-  const g = useRef<THREE.Group>(null!), drum = useRef<THREE.Group>(null!), body = useRef<THREE.Group>(null!);
-  const map = useMemo(() => canvas(512, 128, c => { c.fillStyle = '#4a1c24'; c.fillRect(0, 0, 512, 128); c.fillStyle = '#e2b546'; c.textAlign = 'center'; c.font = `700 64px ${FONT}`; c.fillText('ТЯНИ СУДЬБУ', 256, 88); }), []);
-  const suits = useMemo(() => ['♠', '♥', '♦', '♣'].map((s, i) => canvas(128, 128, c => { c.fillStyle = '#f0e6cc'; c.fillRect(0, 0, 128, 128); c.fillStyle = i === 1 || i === 2 ? '#a01c2a' : '#141414'; c.textAlign = 'center'; c.font = `700 96px ${FONT}`; c.fillText(s, 64, 100); })), []);
+  const g = useRef<THREE.Group>(null!), drum = useRef<THREE.Group>(null!), gear = useRef<THREE.Group>(null!), body = useRef<THREE.Group>(null!);
+  const map = useMemo(() => canvas(512, 128, c => {
+    c.fillStyle = PAL.blood; c.fillRect(0, 0, 512, 128);
+    c.strokeStyle = PAL.vaultYellow; c.lineWidth = 8; c.strokeRect(8, 8, 496, 112);
+    c.fillStyle = PAL.vaultYellow; c.textAlign = 'center'; c.font = `700 62px ${FONT}`; c.fillText('ТЯНИ СУДЬБУ', 256, 86);
+  }), []);
+  const suits = useMemo(() => ['♠', '♥', '♦', '♣'].map((s, i) => canvas(128, 128, c => {
+    c.fillStyle = PAL.cream; c.fillRect(0, 0, 128, 128);
+    c.strokeStyle = PAL.vaultYellow; c.lineWidth = 10; c.strokeRect(6, 6, 116, 116);
+    c.fillStyle = i === 1 || i === 2 ? PAL.danger : PAL.woodDark;
+    c.textAlign = 'center'; c.font = `700 94px ${FONT}`; c.fillText(s, 64, 98);
+  })), []);
+  // Детализированный корпус и постамент собираются через Build (один общий буфер на материал)
+  const makePlinth = useMemo(() => (b: Build) => {
+    b.box('dark', 0, 0.08, 0, 4.6, 0.16, 2.6);
+    b.box('gold', 0, 0.2, 0, 4.35, 0.1, 2.35);
+    for (const sx of [-2.12, 2.12]) for (const sz of [-1.12, 1.12]) b.cyl('gold', sx, 0.16, sz, 0.09, 0.32, undefined, 0.11, 10);
+  }, []);
+  const makeCabinet = useMemo(() => (b: Build) => {
+    // основное тело шкафа и утопленная ниша барабана
+    b.box('emerald', 0, 1.72, -0.1, 3.85, 2.95, 1.85);
+    b.box('black', 0, 1.66, 0.84, 2.45, 1.24, 0.18);
+    // 4 каннелированные латунные колонны по углам
+    for (const sx of [-1.88, 1.88]) for (const sz of [-0.94, 0.84]) {
+      b.cyl('gold', sx, 1.72, sz, 0.12, 2.96, undefined, 0.14, 12);
+      b.cyl('bronze', sx, 0.32, sz, 0.17, 0.16, undefined, 0.19, 12);
+      b.cyl('bronze', sx, 3.16, sz, 0.17, 0.14, undefined, 0.15, 12);
+    }
+    // латунная рамка вокруг окна барабана и боковые индикаторы-лампы
+    for (const sy of [1.02, 2.3]) b.box('gold', 0, sy, 0.94, 2.62, 0.1, 0.1);
+    for (const sx of [-1.26, 1.26]) b.box('gold', sx, 1.66, 0.94, 0.1, 1.38, 0.1);
+    for (let k = 0; k < 4; k++) b.sphere(k % 2 ? 'amber' : 'lampG', -1.56, 1.2 + k * 0.3, 0.92, 0.055);
+    for (let k = 0; k < 4; k++) b.sphere(k % 2 ? 'lampG' : 'amber', 1.56, 1.2 + k * 0.3, 0.92, 0.055);
+    // ступенчатая ар-деко корона-карниз сверху
+    b.box('gold', 0, 3.24, 0, 4.18, 0.14, 2.18);
+    b.box('wine', 0, 3.44, -0.02, 3.5, 0.28, 1.76);
+    b.box('gold', 0, 3.64, -0.02, 2.6, 0.14, 1.32);
+    b.cyl('gold', 0, 3.84, 0, 0.18, 0.34, undefined, 0.34, 12);
+    // лоток выдачи жетонов и монет снизу
+    b.box('steel', 0, 0.64, 0.94, 1.5, 0.26, 0.26);
+    b.box('black', 0, 0.68, 1.0, 1.32, 0.14, 0.16);
+    b.box('bronze', 0, 0.42, 0.9, 2.9, 0.16, 0.12);
+    // тяжёлый рычаг справа с набалдашником
+    b.cyl('gold', 2.08, 1.42, 0.28, 0.16, 0.26, [0, 0, H], 0.16, 12);
+    b.cyl('steel', 2.26, 1.98, 0.34, 0.055, 1.35, [0.1, 0, -0.26], 0.055, 10);
+    b.sphere('red', 2.46, 2.66, 0.4, 0.17);
+  }, []);
+  const makeGear = useMemo(() => (b: Build) => {
+    b.torus('gold', 0, 0, 0, 0.42, 0.06, [0, H, 0]);
+    b.cyl('bronze', 0, 0, 0, 0.14, 0.1, [0, 0, H], 0.14, 10);
+    for (let i = 0; i < 8; i++) {
+      const a = i / 8 * Math.PI * 2;
+      b.box('gold', 0, Math.sin(a) * 0.48, Math.cos(a) * 0.48, 0.08, 0.1, 0.1, [a, 0, 0]);
+    }
+  }, []);
   const [x, z] = V189.automat;
-  useFrame((_, dt) => { const f = net.quest.flags; body.current.visible = !f.v189_automat_stolen; drum.current.rotation.x += dt * (f.v189_automat_fair ? 0.6 : 1.4); });
+  useFrame((_, dt) => {
+    const f = net.quest.flags;
+    body.current.visible = !f.v189_automat_stolen;
+    const spd = f.v189_automat_fair ? 0.65 : 1.45;
+    drum.current.rotation.x += dt * spd;
+    gear.current.rotation.x -= dt * spd * 1.3;
+  });
   return <group ref={g} position={[x, 0, z]}>
-    <mesh position={[0, 0.1, 0]} material={MP().gold} raycast={noRay}><boxGeometry args={[4.4, 0.2, 2.4]} /></mesh>
+    <Static make={makePlinth} />
     <group ref={body}>
-      <mesh position={[0, 1.7, 0]} material={MP().emerald} raycast={noRay}><boxGeometry args={[4, 3.2, 2]} /></mesh>
-      <mesh position={[0, 3.35, 0]} material={MP().gold} raycast={noRay}><boxGeometry args={[4.2, 0.16, 2.2]} /></mesh>
-      <mesh position={[0, 2.9, 1.01]} raycast={noRay}><planeGeometry args={[3.2, 0.8]} /><meshStandardMaterial map={map} emissive="#e2b546" emissiveIntensity={0.25} emissiveMap={map} /></mesh>
-      <group ref={drum} position={[0, 1.7, 1.02]}>
-        {suits.map((t, i) => <mesh key={i} rotation-x={i * Math.PI / 2} position={[0, Math.sin(i * Math.PI / 2) * 0.55, Math.cos(i * Math.PI / 2) * 0.55 - 0.55]} raycast={noRay}><planeGeometry args={[1.2, 1.0]} /><meshStandardMaterial map={t} /></mesh>)}
+      <Static make={makeCabinet} />
+      <mesh position={[0, 2.74, 0.87]} raycast={noRay}>
+        <planeGeometry args={[3.1, 0.72]} />
+        <meshStandardMaterial map={map} emissive={PAL.vaultYellow} emissiveIntensity={0.28} emissiveMap={map} />
+      </mesh>
+      <group ref={drum} position={[0, 1.66, 0.56]}>
+        <mesh rotation-z={H} material={MP().bronze} raycast={noRay}><cylinderGeometry args={[0.48, 0.48, 2.15, 16]} /></mesh>
+        {suits.map((t, i) => <mesh key={i} rotation-x={i * H} position={[0, Math.sin(i * H) * 0.49, Math.cos(i * H) * 0.49]} raycast={noRay}>
+          <planeGeometry args={[1.3, 0.9]} />
+          <meshStandardMaterial map={t} />
+        </mesh>)}
       </group>
-      <mesh position={[2.2, 1.9, 0.3]} rotation-z={-0.3} material={MP().steel} raycast={noRay}><cylinderGeometry args={[0.06, 0.06, 1.6]} /></mesh>
-      <mesh position={[2.45, 2.65, 0.3]} raycast={noRay}><sphereGeometry args={[0.16, 14, 10]} /><meshStandardMaterial color="#a01c2a" /></mesh>
+      <group ref={gear} position={[-2.04, 1.66, 0.2]}><Static make={makeGear} /></group>
     </group>
   </group>;
 }
+
+/** Робот-банкомёт за стойкой бара «Последняя ставка»: перебирает жетоны и подаёт поднос */
+function BankBotBar() {
+  const head = useRef<THREE.Group>(null!), tray = useRef<THREE.Group>(null!);
+  const makeBase = useMemo(() => (b: Build) => {
+    b.cyl('dark', 0, 0.1, 0, 0.36, 0.2, undefined, 0.42, 14);
+    b.cyl('rib', 0, 0.44, 0, 0.16, 0.52, undefined, 0.2, 12);
+    b.cyl('emerald', 0, 1.02, 0, 0.34, 0.66, undefined, 0.28, 14);
+    b.torus('gold', 0, 1.32, 0, 0.34, 0.035, [H, 0, 0]);
+    b.torus('gold', 0, 0.74, 0, 0.29, 0.03, [H, 0, 0]);
+    b.box('gold', 0, 1.04, 0.33, 0.28, 0.18, 0.04);
+    b.box('black', 0, 1.04, 0.36, 0.18, 0.035, 0.02);
+    // левая рука-манипулятор с захватом
+    b.cyl('steel', -0.4, 1.06, 0.08, 0.04, 0.42, [0.4, 0, 0.25], 0.035, 8);
+    b.box('gold', -0.46, 0.88, 0.22, 0.1, 0.06, 0.12);
+  }, []);
+  const makeHead = useMemo(() => (b: Build) => {
+    b.cyl('cream', 0, 0.14, 0, 0.22, 0.28, undefined, 0.24, 14);
+    b.box('lampG', 0, 0.15, 0.22, 0.28, 0.09, 0.04);
+    b.cyl('gold', 0, 0.34, 0, 0.02, 0.16, undefined, 0.02, 6);
+    b.sphere('amber', 0, 0.44, 0, 0.045);
+  }, []);
+  const makeTray = useMemo(() => (b: Build) => {
+    b.cyl('steel', 0, 0.0, 0.16, 0.035, 0.38, [1.2, 0, -0.15], 0.035, 8);
+    b.cyl('gold', 0.04, 0.06, 0.36, 0.22, 0.025, undefined, 0.2, 12);
+    b.cyl('amber', 0.0, 0.18, 0.34, 0.045, 0.22, undefined, 0.04, 8);
+    b.cyl('glass', 0.1, 0.13, 0.4, 0.035, 0.12, undefined, 0.03, 8);
+  }, []);
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime;
+    head.current.rotation.y = Math.sin(t * 0.7) * 0.45;
+    tray.current.rotation.x = Math.sin(t * 1.4) * 0.08;
+    tray.current.position.y = 1.08 + Math.sin(t * 1.4) * 0.03;
+  });
+  return <group position={[1816.2, 0, -54.1]}>
+    <Static make={makeBase} />
+    <group ref={head} position={[0, 1.38, 0]}><Static make={makeHead} /></group>
+    <group ref={tray} position={[0.38, 1.08, 0.06]}><Static make={makeTray} /></group>
+  </group>;
+}
+
+/** Тараканьи бега на ипподроме (5 дорожек): шустрые усатые бегуны с номерными седёлками */
+function RoachRaces() {
+  const lanes = useMemo(() => [
+    { z: 8.35, speed: 1.55, phase: 0.1, color: 'red' as Mat },
+    { z: 9.65, speed: 1.72, phase: 2.3, color: 'gold' as Mat },
+    { z: 10.95, speed: 1.48, phase: 4.1, color: 'emerald' as Mat },
+    { z: 12.25, speed: 1.66, phase: 1.2, color: 'blue' as Mat },
+    { z: 13.55, speed: 1.6, phase: 3.4, color: 'cream' as Mat },
+  ], []);
+  const refs = useRef<THREE.Group[]>([]);
+  const makeRoach = useMemo(() => lanes.map(l => (b: Build) => {
+    // овальный хитиновый панцирь, голова, усы, 6 лапок и цветной флажок-номер
+    b.box('wood', 0, 0.09, 0, 0.42, 0.11, 0.22);
+    b.box('dark', -0.04, 0.13, 0, 0.34, 0.06, 0.18);
+    b.box('dark', -0.24, 0.07, 0, 0.12, 0.08, 0.14);
+    b.box(l.color, 0.02, 0.18, 0, 0.14, 0.04, 0.16);
+    // длинные усы вперёд (-X)
+    for (const s of [-1, 1]) b.cyl('black', -0.36, 0.1, s * 0.06, 0.008, 0.24, [0, s * 0.35, H - 0.18], 0.006, 5);
+    // 6 лапок с опорой на песок
+    for (const lx of [-0.14, 0, 0.14]) for (const s of [-1, 1]) {
+      b.cyl('dark', lx, 0.045, s * 0.13, 0.012, 0.11, [s * 0.65, 0, 0], 0.01, 5);
+    }
+  }), [lanes]);
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime;
+    for (let i = 0; i < lanes.length; i++) {
+      const g = refs.current[i]; if (!g) continue;
+      const l = lanes[i];
+      // забег справа налево (от стартовых стойл 1840.5 к финишу 1823.4) с коротким сбросом
+      const prog = ((t * l.speed * 0.085 + l.phase * 0.17) % 1);
+      const sprint = Math.sin(t * 3.1 + l.phase) * 0.18;
+      const rx = 1840.4 - prog * 17.0 + sprint * (1 - prog);
+      g.position.set(Math.max(1823.4, Math.min(1840.5, rx)), 0.025 + Math.abs(Math.sin(t * 14 + i)) * 0.014, l.z + Math.sin(t * 4.5 + l.phase) * 0.14);
+      g.rotation.y = Math.sin(t * 7 + l.phase) * 0.08;
+    }
+  });
+  return <group name="roachRaces">
+    {lanes.map((l, i) => <group key={l.z} ref={el => { if (el) refs.current[i] = el; }} position={[1838, 0.025, l.z]}>
+      <Static make={makeRoach[i]} />
+    </group>)}
+  </group>;
+}
+
+/** Светящийся реакторный ранец и лечебная аура босса «Техник» на 3-м ярусе (следит за живым v189_technik) */
+function TechnikRig() {
+  const g = useRef<THREE.Group>(null!), ring = useRef<THREE.Mesh>(null!);
+  const makePack = useMemo(() => (b: Build) => {
+    // медный ранец-реактор на спине, два светящихся радиевых баллона и шлем-визор
+    b.box('copper', 0, 1.18, -0.26, 0.44, 0.56, 0.22);
+    b.box('rib', 0, 1.48, -0.26, 0.48, 0.08, 0.26);
+    for (const sx of [-0.14, 0.14]) {
+      b.cyl('lampG', sx, 1.18, -0.34, 0.085, 0.44, undefined, 0.085, 10);
+      b.cyl('bronze', sx, 1.44, -0.34, 0.095, 0.08, undefined, 0.095, 10);
+    }
+    b.torus('copper', 0, 1.54, -0.1, 0.24, 0.03, [0.3, 0, 0]);
+    b.box('lampG', 0, 1.66, 0.16, 0.24, 0.1, 0.06);
+  }, []);
+  useFrame(({ clock }) => {
+    let found = null as { x: number; y: number; z: number; yaw: number } | null;
+    for (const e of net.enemies.values()) {
+      if (e.type === 'v189_technik' && e.view.state !== ES.Dead) { found = e.view; break; }
+    }
+    g.current.visible = !!found;
+    if (!found) return;
+    g.current.position.set(found.x, found.y, found.z);
+    g.current.rotation.y = found.yaw;
+    const pulse = 1 + Math.sin(clock.elapsedTime * 3.4) * 0.12;
+    ring.current.scale.set(pulse, pulse, 1);
+  });
+  return <group ref={g} visible={false}>
+    <Static make={makePack} />
+    <mesh ref={ring} position={[0, 0.04, 0]} rotation-x={-H} material={MP().lampG} raycast={noRay}>
+      <ringGeometry args={[1.25, 1.48, 28]} />
+    </mesh>
+  </group>;
+}
+
 /** Табло над Автоматом: жребий дня и вывеска (подкрученный / честный) */
 function DrawBoard() {
   const v = useVaultsState(), last = v?.v189.lastDraw, fair = net.quest.flags.v189_automat_fair, key = `${last?.day}:${last?.suit}:${fair}`;
   const map = useMemo(() => canvas(1024, 320, c => {
-    c.fillStyle = '#123a30'; c.fillRect(0, 0, 1024, 320); c.fillStyle = '#e2b546'; c.textAlign = 'center'; c.font = `700 60px ${FONT}`;
+    c.fillStyle = PAL.teal; c.fillRect(0, 0, 1024, 320); c.fillStyle = PAL.vaultYellow; c.textAlign = 'center'; c.font = `700 60px ${FONT}`;
     c.fillText(fair ? 'СЛУЧАЙ — ЧЕСТНЫЙ' : 'СЛУЧАЙ — ЗАКОН', 512, 78);
     const name: Record<string, string> = { spades: 'ПИКИ ♠', hearts: 'ЧЕРВИ ♥', diamonds: 'БУБНЫ ♦', clubs: 'ТРЕФЫ ♣' };
-    c.font = `500 46px ${FONT}`; c.fillStyle = '#f0e6cc'; c.fillText(last ? `ЖРЕБИЙ ДНЯ ${last.day}: ${name[last.suit]}` : 'ЖРЕБИЙ — В 08:00', 512, 170);
-    c.font = `400 34px ${FONT}`; c.fillStyle = '#9fd8b8'; c.fillText(last ? last.decree.toUpperCase().slice(0, 52) : 'НЕ ПРОСПИТЕ', 512, 250);
+    c.font = `500 46px ${FONT}`; c.fillStyle = PAL.cream; c.fillText(last ? `ЖРЕБИЙ ДНЯ ${last.day}: ${name[last.suit]}` : 'ЖРЕБИЙ — В 08:00', 512, 170);
+    c.font = `400 34px ${FONT}`; c.fillStyle = PAL.lampPool; c.fillText(last ? last.decree.toUpperCase().slice(0, 52) : 'НЕ ПРОСПИТЕ', 512, 250);
   }), [key]);
-  return <mesh position={[1788, 2.2, -15.53]} raycast={noRay}><planeGeometry args={[9.6, 3]} /><meshStandardMaterial map={map} emissive="#ffffff" emissiveMap={map} emissiveIntensity={0.35} /></mesh>;
+  return <mesh position={[1788, 2.2, -15.53]} raycast={noRay}><planeGeometry args={[9.6, 3]} /><meshStandardMaterial map={map} emissive={PAL.lampSoft} emissiveMap={map} emissiveIntensity={0.35} /></mesh>;
 }
 /** Бетонная пробка в двери кабинета куратора: исчезает, когда её подорвали */
 function Plug() {
@@ -156,9 +479,16 @@ function Plug() {
 /** Светящиеся пояса на колонне реактора: «Техник» жив — пульсируют зелёным, мёртв — едва тлеют.
  *  Колонна (case 'reactor') — радиус w/2 − 0.6 = 3.4 м, от 1.2 до 5.2 м: пояса чуть шире, иначе их не видно */
 function ReactorGlow() {
-  const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#0a2a1c', emissive: '#2de09c', emissiveIntensity: 1.6 }), []);
-  useFrame(({ clock }) => { const dead = !!net.quest.flags.v189_technik_dead; mat.emissiveIntensity = dead ? 0.25 : 1.4 + Math.sin(clock.elapsedTime * 2.1) * 0.5; });
-  return <>{[2.3, 3.9].map(y => <mesh key={y} position={[1858, y, 50]} material={mat} raycast={noRay}><cylinderGeometry args={[3.44, 3.44, 0.28, 32, 1, true]} /></mesh>)}</>;
+  const mats = useRef<THREE.MeshStandardMaterial[]>([]);
+  useFrame(({ clock }) => {
+    const dead = !!net.quest.flags.v189_technik_dead;
+    const inten = dead ? 0.25 : 1.4 + Math.sin(clock.elapsedTime * 2.1) * 0.5;
+    for (const m of mats.current) if (m) m.emissiveIntensity = inten;
+  });
+  return <>{[2.3, 3.9].map((y, i) => <mesh key={y} position={[1858, y, 50]} raycast={noRay}>
+    <cylinderGeometry args={[3.44, 3.44, 0.28, 28, 1, true]} />
+    <meshStandardMaterial ref={el => { if (el) mats.current[i] = el; }} color={PAL.leafDark} emissive={PAL.neonTeal} emissiveIntensity={1.6} />
+  </mesh>)}</>;
 }
 /** Невидимые коробки для лучей камеры и выстрелов */
 function Colliders189() {
@@ -189,23 +519,24 @@ export function Vault189() {
     <Static make={make189} top={4.4} />
     <Colliders189 />
     <group ref={g => { if (g) tier.current[0] = g; }}>
-      <Stencil text="ЧЁТ-НЕЧЕТ" pos={[1795, 4.2, -38.3]} rot={[0, Math.PI, 0]} w={6} h={1.1} color="#e2b546" />
-      <Stencil text="КАССА · ДОСМОТР" pos={[1776, 3.2, -44.3]} rot={[0, Math.PI, 0]} w={3.4} h={0.45} color="#e2b546" />
-      <Stencil text="БАР «ПОСЛЕДНЯЯ СТАВКА»" pos={[1807.7, 3.4, -48]} rot={[0, -Math.PI / 2, 0]} w={4.6} h={0.45} color="#e2b546" />
-      <Stencil text="ЗАЛ ЖРЕБИЯ ↓" pos={[1787, 3.4, -57.7]} w={3} h={0.5} rot={[0, 0, 0]} color="#f0e6cc" />
-      {ROOMS189_1.map(r => <Stencil key={r.id} text={r.name.toUpperCase()} pos={[r.door, 3.05, r.side === 'n' ? r.cz - 1.72 : r.cz + 1.72]} rot={[0, r.side === 'n' ? 0 : Math.PI, 0]} w={Math.min(5, 0.42 * r.name.length)} h={0.42} color="#e2b546" />)}
+      <BankBotBar />
+      <Stencil text="ЧЁТ-НЕЧЕТ" pos={[1795, 4.2, -38.3]} rot={[0, Math.PI, 0]} w={6} h={1.1} color={PAL.vaultYellow} />
+      <Stencil text="КАССА · ДОСМОТР" pos={[1776, 3.2, -44.3]} rot={[0, Math.PI, 0]} w={3.4} h={0.45} color={PAL.vaultYellow} />
+      <Stencil text="БАР «ПОСЛЕДНЯЯ СТАВКА»" pos={[1807.7, 3.4, -48]} rot={[0, -Math.PI / 2, 0]} w={4.6} h={0.45} color={PAL.vaultYellow} />
+      <Stencil text="ЗАЛ ЖРЕБИЯ ↓" pos={[1787, 3.4, -57.7]} w={3} h={0.5} rot={[0, 0, 0]} color={PAL.cream} />
+      {ROOMS189_1.map(r => <Stencil key={r.id} text={r.name.toUpperCase()} pos={[r.door, 3.05, r.side === 'n' ? r.cz - 1.72 : r.cz + 1.72]} rot={[0, r.side === 'n' ? 0 : Math.PI, 0]} w={Math.min(5, 0.42 * r.name.length)} h={0.42} color={PAL.vaultYellow} />)}
       <Poster pos={[1782.3, 2.2, -41]} rot={Math.PI / 2} kind={2} s={1.2} />
     </group>
     <group ref={g => { if (g) tier.current[1] = g; }}>
-      <Automat /><DrawBoard />
-      <Stencil text="189" pos={[1788, 0.03, 0]} w={3} h={2.2} color="#e2b546" />
-      <Stencil text="УСТАВ: СЛУЧАЙ РЕШАЕТ ВСЁ" pos={[1803.7, 5.2, -8]} rot={[0, -Math.PI / 2, 0]} w={8} h={0.7} color="#e2b546" />
+      <Automat /><DrawBoard /><RoachRaces />
+      <Stencil text="189" pos={[1788, 0.03, 0]} w={3} h={2.2} color={PAL.vaultYellow} />
+      <Stencil text="УСТАВ: СЛУЧАЙ РЕШАЕТ ВСЁ" pos={[1803.7, 5.2, -8]} rot={[0, -Math.PI / 2, 0]} w={8} h={0.7} color={PAL.vaultYellow} />
       <Stencil text="ГОСТИНИЦА ↑" pos={[1765, 0.03, 3.6]} rot={[-Math.PI / 2, 0, 0]} w={2.4} h={0.5} />
-      {ROOMS189_2.map(r => <Stencil key={r.id} text={r.name.toUpperCase()} pos={[r.door, 3.05, r.side === 'n' ? -1.72 : 1.72]} rot={[0, r.side === 'n' ? 0 : Math.PI, 0]} w={Math.min(5, 0.42 * r.name.length)} h={0.42} color="#e2b546" />)}
+      {ROOMS189_2.map(r => <Stencil key={r.id} text={r.name.toUpperCase()} pos={[r.door, 3.05, r.side === 'n' ? -1.72 : 1.72]} rot={[0, r.side === 'n' ? 0 : Math.PI, 0]} w={Math.min(5, 0.42 * r.name.length)} h={0.42} color={PAL.vaultYellow} />)}
     </group>
     <group ref={g => { if (g) tier.current[2] = g; }}>
-      <Plug /><ReactorGlow />
-      <Stencil text="КУРАТОР «КУПОЛ-СТРОЙ»" pos={[1876.3, 3.2, 49]} rot={[0, -Math.PI / 2, 0]} w={4} h={0.4} color="#c9bfa6" />
+      <Plug /><ReactorGlow /><TechnikRig />
+      <Stencil text="КУРАТОР «КУПОЛ-СТРОЙ»" pos={[1876.3, 3.2, 49]} rot={[0, -Math.PI / 2, 0]} w={4} h={0.4} color={PAL.cream} />
     </group>
     <Dwellers189 />
   </group>;

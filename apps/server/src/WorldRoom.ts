@@ -2,7 +2,7 @@
 import { NpcTalk } from './NpcTalk.ts';
 import { RedBarrels } from './RedBarrels.ts';
 import type { Box } from '@db/shared';
-import { barrelOf, OLD_PAGE, bodyBase, STAGES, CH1_LAST, WHEEL } from '@db/shared';
+import { barrelOf, OLD_PAGE, bodyBase, STAGES, CH1_LAST, WHEEL, HMYR_ZONE } from '@db/shared';
 import { Room, type Client } from 'colyseus';
 import { Mission, chapterStartInv } from './Mission.ts';
 import { Saves } from './persistence.ts';
@@ -1013,12 +1013,19 @@ export class WorldRoom extends Room {
       const aggro = e.alert > 0 ? Math.max(60, e.def.aggro) : e.def.aggro;
       const wheelCalm = e.tag.startsWith('wild:wheel') && e.alert <= 0 && !this.legends?.mednogorsk?.isL09Blown();
       const wheelCover = wheelCalm && !!this.legends?.mednogorsk?.isL09Undercover();
+      const hmyrCalm = e.tag.startsWith('wild:hmyr') && e.alert <= 0 && !this.mission?.flags.hmyr_hostile;
+      const hmyrPass = hmyrCalm && !!this.mission?.flags.hmyr_pass;
       for (const p of targets) {
         if (p.carriedBy || levelAt(p.s.x) !== levelAt(e.x)) continue;
         if (wheelCalm) {
           if (wheelCover) continue;
           if (p.s.x < WHEEL.x0 - 0.5 || p.s.x > WHEEL.x1 + 0.5 || p.s.z < WHEEL.z0 - 0.5 || p.s.z > WHEEL.z1 + 0.5) continue;
           if (this.mission?.towns.wheelGrace(p.id)) continue;   // привратник окрикнул: даём выйти за ворота
+        }
+        if (hmyrCalm) {
+          if (hmyrPass) continue;
+          if (p.s.x < HMYR_ZONE.x0 || p.s.x > HMYR_ZONE.x1 || p.s.z < HMYR_ZONE.z0 || p.s.z > HMYR_ZONE.z1) continue;
+          if (this.mission?.towns.hmyrGrace(p.id)) continue;   // Хмырь окрикнул: даём отойти за шлагбаум
         }
         const dd = Math.hypot(p.s.x - e.x, p.s.z - e.z);
         if (dd < dist && dd < aggro) { dist = dd; tgt = p; }

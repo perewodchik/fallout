@@ -148,7 +148,13 @@ export class Efir {
       return;
     }
     if (this.van === 'gone') { if (e) this.backOff(e); return; }
-    if (!e) { if (this.van === 'come') this.van = ''; else this.gone(''); return; }
+    if (!e) {
+      if (this.van === 'come') { this.van = ''; return; }
+      // после вайпа отряда Mission.resetStage чистит r.enemies: возвращаем фургон на точку глушения, а не засчитываем сцену
+      const [lx, lz] = road[road.length - 1], [px, pz] = road[road.length - 2];
+      const v = this.put('van', ENEMIES.jamvan, lx, lz, true); v.yaw = Math.atan2(lx - px, lz - pz);
+      return;
+    }
     if (this.van === 'come') {
       if (!this.drive(e, road[this.leg], EFIR_VAN.speed) || ++this.leg < road.length) return;
       this.van = 'jam'; this.wait = 0; this.flag('efir_jam', true); this.say(LENYA, 'Глушат! Голос держу на паузе. Разберитесь с тарелкой.');
