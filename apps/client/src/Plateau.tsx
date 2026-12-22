@@ -42,18 +42,28 @@ function makeGround(k: Kit) {
   k.ground('waste', W(E.x0), Wl.z1, W(E.x1), K.z0); k.ground('waste', W(E.x0), K.z1, W(E.x1), E.z1);
   k.ground('waste', W(E.x0), K.z0, W(K.x0), K.z1); k.ground('waste', W(K.x1), K.z0, W(E.x1), K.z1);
   // Проспект, аллея, главная улица трущоб
-  // Проспект: посередине газон с фонтанами, по бокам гранит под рельсами и тротуары (асфальт был тёмной рекой через весь город)
-  k.ground('paving', W(Pr.x0 - 8), Pr.z - Pr.w / 2, W(Pr.x1 + 8), Pr.z + Pr.w / 2, 0.02); k.ground('lawn', W(Pr.x0 - 3), Pr.z - LAWN, W(Pr.x1 + 3), Pr.z + LAWN, 0.03);
+  // Проспект: посередине газон с фонтанами, по бокам гранит и тротуары; лестница высот >= 2 см исключает мерцание (#195)
+  k.ground('paving', W(Pr.x0 - 8), Pr.z - Pr.w / 2, W(Pr.x1 + 8), Pr.z + Pr.w / 2, 0.02); k.ground('lawn', W(Pr.x0 - 3), Pr.z - LAWN, W(Pr.x1 + 3), Pr.z + LAWN, 0.04);
   for (const s of [-1, 1]) k.box('paving', W(0), 0.08, Pr.z + s * (LAWN + 0.1), 2 * Pr.x1 + 6, 0.16, 0.3, 0, 2);   // бордюр газона — камень, а не голый крем (#146)
-  // Парк Чудес и Квартал — на газоне, дорожки гранитом
-  k.ground('lawn', W(P.alley.w / 2 + 2), Pr.z + Pr.w / 2 + 4, W(Wl.x1 - 1.5), Wl.z1 - 1.5, 0.025); k.ground('lawn', W(4), Wl.z0 + 1.5, W(Wl.x1 - 1.5), P.aurora.z - P.aurora.d / 2 - 2, 0.025);
-  k.ground('paving', W(P.alley.w / 2 + 2), Pr.z + Pr.w / 2, W(Wl.x1 - 1.5), Pr.z + Pr.w / 2 + 6, 0.035); k.ground('paving', W(P.alley.w / 2 + 2), P.carousel[1] - 9, W(P.electrodrome.x - P.electrodrome.w / 2), P.carousel[1] + 9, 0.035);
-  k.ground('paving', W(P.electrodrome.x - P.electrodrome.w / 2 - 2), P.electrodrome.z - P.electrodrome.d / 2 - 2, W(P.electrodrome.x + P.electrodrome.w / 2 + 2), P.electrodrome.z + P.electrodrome.d / 2 + 2, 0.035);
-  k.ground('paving', W(P.tir[0] - 6), P.tir[1] - 4, W(P.tir[0] + 6), P.tir[1] + 3, 0.035); k.ground('paving', W(P.kometa[0]), P.kometa[1] - 2, W(P.kometa[0] + 32 * P.kometaS), P.kometa[1] + 2, 0.035);
-  for (const z of [P.houses.rows[0] + P.houses.d / 2 + 4.2, P.houses.rows[1] + P.houses.d / 2 + 4.2]) k.ground('paving', W(-2), z - 2, W(Wl.x1 - 1.5), z + 2, 0.035);
-  k.ground('paving', W(-2), P.houses.rows[1] - 6, W(2), P.aurora.z - P.aurora.d / 2 - 2, 0.035); k.ground('paving', W(47.5), P.houses.rows[1] - 6, W(51.5), P.aurora.z - P.aurora.d / 2 - 2, 0.035);
+  // Парк Чудес и Квартал — на газоне (y=0.02), единая система прогулочных дорожек (y=0.04, под кругами «Дружбы» и Карусели на 0.06 — #192, #195)
+  k.ground('lawn', W(P.alley.w / 2 + 2), Pr.z + Pr.w / 2 + 4, W(Wl.x1 - 1.5), Wl.z1 - 1.5, 0.02); k.ground('lawn', W(4), Wl.z0 + 1.5, W(Wl.x1 - 1.5), P.aurora.z - P.aurora.d / 2 - 2, 0.02);
+  // северная променадная аллея Парка Чудес (вдоль Проспекта к мороженому и беседке)
+  k.ground('paving', W(P.alley.w / 2 + 2), Pr.z + Pr.w / 2, W(Wl.x1 - 1.5), Pr.z + Pr.w / 2 + 5.6, 0.04);
+  // парадный проход от круга «Дружбы» прямо к круглой площади Карусели
+  k.ground('paving', W(10.5), 77.5, W(25.5), 81.5, 0.04);
+  // южная аллея аттракционов: от Карусели к Тиру, площадка перед Тиром, переход к Электродрому и вокруг него
+  k.ground('paving', W(34.5), 86.5, W(41.5), 99.5, 0.04);
+  k.ground('paving', W(32), 96.5, W(44), 103.5, 0.04);
+  k.ground('paving', W(43.5), 88.6, W(66), 91.4, 0.04);
+  k.ground('paving', W(P.electrodrome.x - P.electrodrome.w / 2 - 1.6), P.electrodrome.z - P.electrodrome.d / 2 - 1.4, W(P.electrodrome.x + P.electrodrome.w / 2 + 1.6), P.electrodrome.z + P.electrodrome.d / 2 + 1.4, 0.04);
+  // дорожка вдоль киоска мороженого, детской площадки и к беседке-ротонде
+  k.ground('paving', W(45.5), 69.5, W(52.5), 83.2, 0.04);
+  k.ground('paving', W(61.5), 70.4, W(68.2), 73.2, 0.04);
+  k.ground('paving', W(P.kometa[0] - 0.5), P.kometa[1] - 1.6, W(P.kometa[0] + 15.5), P.kometa[1] + 1.6, 0.04);
+  for (const z of [P.houses.rows[0] + P.houses.d / 2 + 4.2, P.houses.rows[1] + P.houses.d / 2 + 4.2]) k.ground('paving', W(-2), z - 2, W(Wl.x1 - 1.5), z + 2, 0.04);
+  k.ground('paving', W(-2), P.houses.rows[1] - 6, W(2), P.aurora.z - P.aurora.d / 2 - 2, 0.04); k.ground('paving', W(47.5), P.houses.rows[1] - 6, W(51.5), P.aurora.z - P.aurora.d / 2 - 2, 0.04);
   // аллея — гранитные плиты (PlateauPark.tsx makeAlley)
-  k.ground('plaza', W(Pr.x0 - 6), P.spire.z + P.spire.d / 2, W(Pr.x1 + 6), Pr.z - Pr.w / 2 - 0.05, 0.012);   // площадь перед фасадами
+  k.ground('plaza', W(Pr.x0 - 6), P.spire.z + P.spire.d / 2, W(Pr.x1 + 6), Pr.z - Pr.w / 2 - 0.05, 0.02);   // площадь перед фасадами
   // главная улица Сто первого и площадь перед Аркой — асфальт и бетонные плиты: SlumOverhaul.tsx (#110, #124)
   // бордюры Проспекта
   for (const s of [-1, 1]) k.box('white', W(0), 0.08, Pr.z + s * (Pr.w / 2 + 0.2), 2 * Pr.x1 + 16, 0.16, 0.4, 0, 2);
@@ -101,50 +111,68 @@ function makeWall(k: Kit) {
     // пилоны с шарами-фонарями через 24 м
     for (const p of wallPylons(b)) { k.box('white', p.x, p.h / 2, p.z, p.w, p.h, p.d); k.cyl('dark', p.x, b.h + 1.2, p.z, 0.28, 0.4, 0.4, 10); k.sphere('lampN', p.x, b.h + 1.9, p.z, 0.6); }   // шар сидит на чашке, а не парит над пилоном
   }
-  // Арка «Прогресс»: две бетонные ладони, солнце, перемычка с девизом
+  // Арка «Прогресс» (#188): парадный портал в духе Выставки 50-х — каменные устои с капителями, флагштоками, чистым фризом для вывески (ничто не перекрывает буквы!) и лучистым Солнцем
   const z = Wl.z1;
   for (const s of [-1, 1]) {
-    // устой облицован тёсаным камнем: цоколь темнее и шире (столкновение 8,3 м — plateau.ts), каннелюры-лопатки на фасадах,
-    // пояса-тяги через 10 м. Плоская штукатурка на 30 м читалась картоном (стенд 19.12.2026)
     const ax = W(s * 20);
-    k.box('ashlar', ax, 15, z, 8, 30, 8); k.box('gold', ax, 30.2, z, 8.6, 0.4, 8.6);
-    k.box('plinth', ax, 0.69, z, 8.3, 1.38, 8.3); k.box('plinth', ax, 1.46, z, 8.2, 0.16, 8.2);   // цоколь и его полка; верх цоколя на 2 см ниже белого пояса стены (у 1,4 м было мерцание)
-    for (const y of [10, 18]) k.box('ashlar', ax, y, z, 8.2, 0.35, 8.2);   // пояса — между неоновыми полосами
-    for (const f of [-1, 1]) for (let i = 0; i < 4; i++) { const px = ax + (i - 1.5) * 2, pz = z + f * 4.04;   // лопатки на северном и южном фасаде, мимо неона (±0,5 м от оси)
+    k.box('ashlar', ax, 15, z, 8, 30, 8);
+    k.box('white', ax, 30.3, z, 8.8, 0.6, 8.8); k.box('gold', ax, 30.72, z, 9.1, 0.24, 9.1);   // ступенчатый парадный венец устоя
+    k.box('plinth', ax, 0.69, z, 8.3, 1.38, 8.3); k.box('plinth', ax, 1.46, z, 8.2, 0.16, 8.2);
+    for (const y of [10, 18]) k.box('ashlar', ax, y, z, 8.2, 0.35, 8.2);
+    for (const f of [-1, 1]) for (let i = 0; i < 4; i++) { const px = ax + (i - 1.5) * 2, pz = z + f * 4.04;
       for (const [y0, y1] of [[1.56, 9.825], [10.175, 17.825], [18.175, 29.9]]) k.box('ashlar', px, (y0 + y1) / 2, pz, 0.6, y1 - y0, 0.16); }
-    k.box('ashlar', W(s * 15), 34, z, 4, 12, 5); k.add('ashlar', new THREE.BoxGeometry(3.4, 14, 4.4), W(s * 10.5), 42, z, [0, 0, s * 0.62]);
-    k.add('gold', new THREE.BoxGeometry(0.6, 9, 4.6), W(s * 7.5), 47, z, [0, 0, s * 0.9]);
+    // свод-ладонь, держащая солнце, с аккуратной золотой окантовкой
+    k.box('ashlar', W(s * 15), 34.2, z, 4.2, 12.2, 5.2); k.box('gold', W(s * 15), 30.8, z, 4.6, 0.3, 5.6);
+    k.add('ashlar', new THREE.BoxGeometry(3.5, 14.2, 4.6), W(s * 10.5), 42.2, z, [0, 0, s * 0.62]);
+    k.add('gold', new THREE.BoxGeometry(0.65, 9.2, 4.8), W(s * 7.5), 47.1, z, [0, 0, s * 0.9]);
+    // флагштоки на вершинах устоев с парадными стягами
+    for (const fx of [-2.4, 2.4]) {
+      k.cyl('gold', ax + fx, 33.8, z + 3.2, 0.08, 6.2, 0.06, 8); k.sphere('gold', ax + fx, 37.0, z + 3.2, 0.18);
+      k.box(fx < 0 ? 'red' : 'teal', ax + fx + 1.0, 35.6, z + 3.2, 1.9, 1.15, 0.05);
+    }
     for (let i = 0; i < 3; i++) k.box('goldN', W(s * (19.5 + i * 0.01)), 6 + i * 8, z - 4.1, 0.25, 5, 0.2);
   }
-  k.cyl('goldN', W(0), 47, z, 6, 1.2, 6, 40, [Math.PI / 2, 0, 0]); k.torus('cyan', W(0), 47, z, 7.4, 0.35, [0, 0, 0]);
-  k.box('dark', W(0), 26, z, 32, 3, 3); k.box('gold', W(0), 27.7, z, 33, 0.4, 3.4);
-  // турникеты: 12 стоек, три — зелёные; рама металлодетектора посередине
-  // Детали (19.12.2026, план «детали моделей»): тумба-трипод в нержавейке с эмалевым поясом и скруглённым верхом, валидатор билета с
-  // прорезью, ротор с тремя штангами (верхняя — поперёк прохода), над тумбой табло «стрелка / крест»; дальняя часть прохода закрыта
-  // поручнем, проход — 0,7 м, как у настоящих. Всё в пределах коробки линии турникетов (plateau.ts, frame 1,2 м)
-  // 19.12.2026: тумба — скруглённый в плане брусок (не коробка), бакелитовая кремовая крышка-«капот», хромированные «полосы скорости»
-  // и круглое табло-иллюминатор: турникет 50-х, а не серый ящик
+  // центральное лучистое солнце с двойным орбитальным кольцом
+  k.cyl('goldN', W(0), 47, z, 6.0, 1.3, 6.0, 40, [Math.PI / 2, 0, 0]);
+  k.torus('cyan', W(0), 47, z, 7.6, 0.34, [0, 0, 0]);
+  k.torus('gold', W(0), 47, z, 8.4, 0.16, [0.35, 0.2, 0]);
+  for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; k.add('gold', new THREE.BoxGeometry(0.28, 2.2, 0.24), W(Math.cos(a) * 6.9), 47 + Math.sin(a) * 6.9, z, [0, 0, a - Math.PI / 2]); }
+  // парадный антаблемент-перемычка: высокий фриз, верхний и нижний карнизы ВНЕ зоны букв вывески (#188 — никакая палка больше не режет буквы!)
+  k.box('ashlar', W(0), 26.2, z, 32.4, 7.2, 3.2);
+  k.box('dark', W(0), 26.2, z, 31.2, 6.6, 3.34);
+  k.box('gold', W(0), 29.95, z, 33.4, 0.45, 3.9); k.box('white', W(0), 30.35, z, 33.8, 0.35, 4.1);
+  k.box('gold', W(0), 22.45, z, 33.2, 0.42, 3.85);
+  // линейка тёплых прожекторов под нижним и над верхним карнизом перемычки
+  for (const f of [-1, 1]) for (let i = -12; i <= 12; i += 2) {
+    k.sphere('lampN', W(i * 1.2), 22.15, z + f * 1.82, 0.18);
+    k.sphere('goldN', W(i * 1.2), 30.65, z + f * 1.9, 0.15);
+  }
+  // турникеты (#082, #188): 12 скруглённых тумб 50-х; индикаторы «стрелка / крест» видны с ОБЕИХ сторон (с юга и с севера!)
   for (let i = 0; i < TURNSTILES.n; i++) {
     const x = turnstileX(i), open = TURNSTILES.open.includes(i), wx = W(x);
     k.add('dark', rbox(0.42, 1.16, 0.16, 0.06), wx, 0, z); k.add('steel', rbox(0.32, 1.1, 0.14, 0.9), wx, 0.06, z);
     k.add('teal', rbox(0.336, 1.116, 0.148, 0.14), wx, 0.66, z);   // эмалевый пояс
     for (const y of [0.3, 0.36, 0.42]) k.box('dark', wx, y + 0.007, z, 0.328, 0.014, 0.8);   // три тёмные полосы скорости по прямым бокам
     k.add('white', rbox(0.34, 1.12, 0.15, 0.04), wx, 0.94, z); k.cyl('white', wx, 0.98, z, 0.15, 0.94, 0.15, 14, [Math.PI / 2, 0, 0]);   // кремовый капот
-    k.box('dark', wx, 1.02, z + 0.5, 0.22, 0.14, 0.08); k.box('gold', wx, 1.06, z + 0.545, 0.12, 0.012, 0.01);   // валидатор с южной стороны: прорезь для билета
-    k.cyl('steel', wx, 1.32, z - 0.3, 0.025, 0.4, 0.025, 8); k.cyl('dark', wx, 1.56, z - 0.3, 0.14, 0.07, 0.14, 18, [Math.PI / 2, 0, 0]);   // круглое табло на штанге
-    k.cyl('steel', wx, 1.56, z - 0.3, 0.155, 0.06, 0.155, 18, [Math.PI / 2, 0, 0]);   // хромовый обод табло
-    if (open) { k.box('greenN', wx, 1.56, z - 0.338, 0.12, 0.03, 0.01); k.add('greenN', new THREE.BoxGeometry(0.07, 0.03, 0.01), wx + 0.045, 1.58, z - 0.338, [0, 0, -Math.PI / 4]); k.add('greenN', new THREE.BoxGeometry(0.07, 0.03, 0.01), wx + 0.045, 1.54, z - 0.338, [0, 0, Math.PI / 4]); }
-    else for (const a of [-1, 1]) k.add('redN', new THREE.BoxGeometry(0.15, 0.03, 0.01), wx, 1.56, z - 0.338, [0, 0, a * Math.PI / 4]);
+    k.box('dark', wx, 1.02, z + 0.5, 0.24, 0.15, 0.09); k.box('gold', wx, 1.06, z + 0.55, 0.13, 0.015, 0.012);   // валидатор билетов с юга
+    k.sphere(open ? 'greenN' : 'redN', wx + 0.08, 1.06, z + 0.55, 0.018);   // индикатор валидатора
+    k.cyl('steel', wx, 1.32, z - 0.15, 0.025, 0.42, 0.025, 8); k.cyl('dark', wx, 1.56, z - 0.15, 0.15, 0.08, 0.15, 18, [Math.PI / 2, 0, 0]);   // круглое табло
+    k.cyl('steel', wx, 1.56, z - 0.15, 0.168, 0.065, 0.168, 18, [Math.PI / 2, 0, 0]);   // хромовый обод табло
+    for (const f of [-1, 1]) {
+      const tz = z - 0.15 + f * 0.044;
+      if (open) { k.box('greenN', wx, 1.56, tz, 0.13, 0.03, 0.01); k.add('greenN', new THREE.BoxGeometry(0.075, 0.03, 0.01), wx + 0.045, 1.585, tz, [0, 0, -Math.PI / 4]); k.add('greenN', new THREE.BoxGeometry(0.075, 0.03, 0.01), wx + 0.045, 1.535, tz, [0, 0, Math.PI / 4]); }
+      else for (const a of [-1, 1]) k.add('redN', new THREE.BoxGeometry(0.16, 0.03, 0.01), wx, 1.56, tz, [0, 0, a * Math.PI / 4]);
+    }
     if (i === TURNSTILES.n - 1) continue;
     // ротор: ось наклонена к входящим, три штанги по 120°; верхняя — горизонтально поперёк прохода
     const hx = wx + 0.2, hy = 0.95, c = Math.SQRT1_2; if (!Object.values(TURN_ROTORS).includes(i)) k.cyl('steel', hx, hy, z, 0.07, 0.12, 0.07, 12, [Math.PI / 4, 0, 0]);   // роторы проходов со сценой крутятся: SlumOverhaul.tsx
     for (let j = 0; j < 3 && !Object.values(TURN_ROTORS).includes(i); j++) { const f = j * Math.PI * 2 / 3 + (open ? 0.35 : 0), dx = Math.cos(f), dy = -Math.sin(f) * c, dz = -Math.sin(f) * c, L = 0.5;
       const g = new THREE.CylinderGeometry(0.018, 0.018, L, 8); g.rotateX(Math.PI / 2); g.lookAt(new THREE.Vector3(dx, dy, dz)); k.add('steel', g, hx + dx * L / 2, hy + dy * L / 2, z + dz * L / 2); }
-    // поручень от конца штанги до соседней тумбы: проход остаётся 0,7 м
-    const r0 = x + 0.16 + 0.7, r1 = turnstileX(i + 1) - 0.16; for (const px of [r0, r1]) k.cyl('steel', W(px), 0.48, z, 0.025, 0.96, 0.025, 8); k.cyl('steel', W((r0 + r1) / 2), 0.96, z, 0.03, r1 - r0, 0.03, 8, [0, 0, Math.PI / 2]);
-    k.box('glass', W((r0 + r1) / 2), 0.55, z, r1 - r0 - 0.06, 0.7, 0.02);
+    // поручень и стеклянный барьер в латунной окантовке от конца штанги до соседней тумбы: проход остаётся 0,7 м
+    const r0 = x + 0.16 + 0.7, r1 = turnstileX(i + 1) - 0.16; for (const px of [r0, r1]) k.cyl('steel', W(px), 0.48, z, 0.025, 0.96, 0.025, 8); k.cyl('gold', W((r0 + r1) / 2), 0.96, z, 0.032, r1 - r0, 0.032, 8, [0, 0, Math.PI / 2]);
+    k.box('glass', W((r0 + r1) / 2), 0.55, z, r1 - r0 - 0.06, 0.7, 0.02); k.box('steel', W((r0 + r1) / 2), 0.18, z, r1 - r0 - 0.04, 0.04, 0.04);
   }
-  for (const s of [-1, 1]) k.box('dark', W(s * 1.6), 1.4, z - 2.2, 0.35, 2.8, 0.6); k.box('dark', W(0), 2.9, z - 2.2, 3.6, 0.35, 0.6); k.box('cyan', W(0), 2.7, z - 2.5, 3, 0.08, 0.08);
+  // лишняя чёрная арка-рамка металлодетектора убрана (#191)
   // кассы снаружи — будки с окошком и кассиршей: SlumOverhaul.tsx (#121)
   // внутри у Арки — справочное бюро и Сберкасса: открытые будки, прилавок с окошком на юг, внутри человек (legends/progress.ts).
   // Столкновения — те же стенки в plateau.ts
@@ -190,9 +218,9 @@ function makeGreen(k: Kit) {
     for (const [x, z, bw, bd] of [[cx, z0, w, 0.5], [cx, z1, w, 0.5], [x0, cz, 0.5, d], [x1, cz, 0.5, d]] as const) { const along = bw > bd, L = along ? bw : bd;
       for (const [o, l] of (gap ? [[-(L + gap) / 4, (L - gap) / 2], [(L + gap) / 4, (L - gap) / 2]] : [[0, L]]) as [number, number][]) { const px = along ? x + o : x, pz = along ? z : z + o, pw = along ? l : bw, pd = along ? bd : l;
         k.box('cream', W(px), 0.05, pz, pw + 0.1, 0.1, pd + 0.1); k.add('hedge', hedgeGeo(pw - 0.1, 0.42, pd - 0.1, px * 7 + pz), W(px), 0.31, pz); } }   // изгородь со скруглёнными кромками и стрижкой (PlateauPark.tsx hedgeGeo, #100)
-    // цветник: вытянутый вдоль длинной стороны, с узором из двух тонов
-    const fw = Math.max(2, w - 8), fd = Math.max(1.4, d - 8);
-    if (!sq) k.ground('flowers', W(cx - fw / 2), cz - fd / 2, W(cx + fw / 2), cz + fd / 2, 0.045);   // в сквере Дирекции посередине — памятник с круглой клумбой (PlateauPark.tsx)
+    // цветник: только для узких фасадных полос (в партерах аллеи стоят объёмные овальные клумбы FLOWER_BEDS и пергола — #192)
+    const fw = Math.max(2, w - 8), fd = Math.max(1.4, d - 8), alleyBed = z0 >= 70 && z1 <= 95;
+    if (!sq && !alleyBed) k.ground('flowers', W(cx - fw / 2), cz - fd / 2, W(cx + fw / 2), cz + fd / 2, 0.05);
     // гранитные вазы на углах (у узких полос перед фасадами — по краям; там же, где их столкновения)
     for (const [x, z] of PARTERRE_VASES) if (x > x0 && x < x1 && z > z0 && z < z1) { k.cyl('cream', W(x), 0.35, z, 0.32, 0.7, 0.22, 12); k.cyl('cream', W(x), 0.8, z, 0.55, 0.22, 0.4, 14); k.add('hedge', shrubGeo(0.5, x + z), W(x), 1.05, z); }   // в вазе — куст подушкой, а не зелёный диск
   }
@@ -234,10 +262,18 @@ function makePavilions(k: Kit) {
   k.cyl('white', W(rx), 5 + 20, rz, 3, 40, 3, 24); k.cyl('red', W(rx), 5 + 40 + 5, rz, 3, 10, 0.2, 24); k.cyl('red', W(rx), 5 + 12, rz, 3.05, 3, 3.05, 24);
   for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; k.add('red', new THREE.BoxGeometry(0.4, 9, 5), W(rx + Math.cos(a) * 4.5), 9.5, rz + Math.sin(a) * 4.5, [0, -a, 0]); }
   for (const s of [-1, 1]) { k.box('steel', W(rx + s * 6.5), 22, rz, 0.6, 44, 0.6); k.box('steel', W(rx + s * 6.5), 22, rz + 2, 0.6, 44, 0.6); } for (let y = 8; y < 44; y += 6) k.box('steel', W(rx), y, rz + 1, 13.6, 0.3, 0.3); });
-  // «Изобилие»: барабан и стеклянный купол
-  const I = design(P.izobilie); k.scaled(W(I.x), I.z, P.izobilie.s, () => { k.cyl('paintMustard', W(I.x), 4, I.z, I.d / 2, 8, I.d / 2, 40); k.sphere('glass', W(I.x), 8, I.z, I.d / 2 - 1, true); k.torus('goldN', W(I.x), 8.2, I.z, I.d / 2 - 0.5, 0.25, [Math.PI / 2, 0, 0]);
-  for (let i = 0; i < 16; i++) { if (i === 4) continue; const a = i / 16 * Math.PI * 2; k.box('white', W(I.x + Math.cos(a) * (I.d / 2 + 0.4)), 4, I.z + Math.sin(a) * (I.d / 2 + 0.4), 0.6, 8, 0.6, -a); }   // охра с белыми лопатками; лопатка i = 4 стояла посреди двери (#169, окна и витрины — Prospekt.tsx)
-  for (const s of [-1, 1]) k.box('paintCream', W(I.x + s * (I.w / 2 - 6)), 3, I.z, 8, 6, I.d - 8, 0, 3); });   // штукатурка вместо голого крема (#169)
+  // «Изобилие» (#094, #129): разомкнутый с юга барабан (свободный вход в торговый зал!), стеклянный купол и крылья
+  const I = design(P.izobilie); k.scaled(W(I.x), I.z, P.izobilie.s, () => {
+    const drum = new THREE.CylinderGeometry(I.d / 2, I.d / 2, 8, 40, 1, false, 0.24, Math.PI * 2 - 0.48), uv = drum.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * Math.PI * I.d, uv.getY(i) * 8);
+    k.add('paintMustard', drum, W(I.x), 4, I.z);
+    // верхняя перемычка барабана над открытым парадным входом (в scaled 0.5: y 6.2..8 → 3.1..4.0 м)
+    const lintel = new THREE.CylinderGeometry(I.d / 2, I.d / 2, 1.8, 8, 1, false, -0.25, 0.5);
+    k.add('paintMustard', lintel, W(I.x), 7.1, I.z);
+    k.sphere('glass', W(I.x), 8, I.z, I.d / 2 - 1, true); k.torus('goldN', W(I.x), 8.2, I.z, I.d / 2 - 0.5, 0.25, [Math.PI / 2, 0, 0]);
+    for (let i = 0; i < 16; i++) { if (i === 4) continue; const a = i / 16 * Math.PI * 2; k.box('white', W(I.x + Math.cos(a) * (I.d / 2 + 0.4)), 4, I.z + Math.sin(a) * (I.d / 2 + 0.4), 0.6, 8, 0.6, -a); }
+    for (const s of [-1, 1]) k.box('paintCream', W(I.x + s * (I.w / 2 - 6)), 3, I.z, 8, 6, I.d - 8, 0, 3);
+  });
   // «Аврора»: театр с колоннадой и фронтоном
   const A = design(P.aurora); k.scaled(W(A.x), A.z, P.aurora.s, () => { k.box('white', W(A.x), A.h / 2, A.z - 4, A.w, A.h, A.d - 8, 0, 3);
   for (let i = 0; i < 10; i++) k.cyl('white', W(A.x - A.w / 2 + 4 + i * (A.w - 8) / 9), (A.h - 1.1) / 2, A.z + A.d / 2 - 2, 1, A.h - 1.1, 1.1, 14); // колонны до карниза (раньше не доставали 0.9 м)
@@ -510,8 +546,8 @@ function Signs() {
   const S = P.spire, C = P.cosmos, A = P.aurora, I = P.izobilie, Au = P.automatics, z = P.wall.z1;
   return (
     <>
-      <Sign text="ЗАВТРА НАСТУПИЛО!" sub="ВЫСТАВКА «ПРОГРЕСС-2077» · ВХОД ПО БИЛЕТАМ" pos={[W(0), 26, z + 1.6]} w={30} color="#ffe38a" bg="#141a26" />
-      <Sign text="ЗАВТРА НАСТУПИЛО!" sub="ВЫ — В БУДУЩЕМ, ТОВАРИЩИ" pos={[W(0), 26, z - 1.6]} rot={Math.PI} w={30} color="#ffe38a" bg="#141a26" />
+      <Sign text="ЗАВТРА НАСТУПИЛО!" sub="ВЫСТАВКА «ПРОГРЕСС-2077» · ВХОД ПО БИЛЕТАМ" pos={[W(0), 26.2, z + 1.88]} w={29} color={PAL.vaultYellow} bg={PAL.navy} />
+      <Sign text="ЗАВТРА НАСТУПИЛО!" sub="ВЫ — В БУДУЩЕМ, ТОВАРИЩИ" pos={[W(0), 26.2, z - 1.88]} rot={Math.PI} w={29} color={PAL.vaultYellow} bg={PAL.navy} />
       <Sign text="ПРАВИЛА ПОСЕЩЕНИЯ" sub="1. Оружие — в камеру хранения · 2. Не драться · 5. Закрыто с 23:00" pos={[W(-8), 3.4, z + 6]} w={7} color="#38e8ff" bg="#0d1520" />
       <Sign text="КАССА" sub="Суточный билет: 100 крышек / 25 жетонов" pos={[W(ARCH_KASSY[0][0]), KASSA.h + 0.95, ARCH_KASSY[0][1] + KASSA.d / 2 + 0.36]} w={5} />
       <Sign text="КАССА" sub="Почётный посетитель — 2 000 крышек" pos={[W(ARCH_KASSY[1][0]), KASSA.h + 0.95, ARCH_KASSY[1][1] + KASSA.d / 2 + 0.36]} w={5} />
@@ -520,7 +556,7 @@ function Signs() {
       <Sign text="КОСМОС" sub="КАЗИНО · РУЛЕТКА · ОЧКО · КОСТИ" pos={[W(C.x), C.h + 3.4 * C.s, C.z + C.d / 2 + 0.6 * C.s]} w={24 * C.s} color="#ff6fb8" bg="#1a0d18" />
       <Sign text="ШПИЛЬ ПРОГРЕССА" sub="ДИРЕКЦИЯ ВЫСТАВКИ · ЛИФТ НА 60 ЭТАЖЕЙ" pos={[W(S.x), 7.65, 29.34]} w={9.6} color="#ffe38a" bg="#141a26" />
       <Sign text="АВРОРА" sub="ТЕАТР · СЕГОДНЯ: «ЗАВТРА — ЭТО МЫ»" pos={[W(A.x), A.h + 1.2 * A.s, A.z + A.d / 2 + 0.8 * A.s]} w={18 * A.s} color="#ffd0e0" bg="#2a1420" />
-      <Sign text="ИЗОБИЛИЕ" sub="УНИВЕРМАГ ДОСТАТКА" pos={[W(I.x), 7 * I.s, I.z + I.d / 2 + 0.6 * I.s]} w={14 * I.s} color="#9dff8a" bg="#10200c" />
+      <Sign text="ИЗОБИЛИЕ" sub="ГАСТРОНОМ · УНИВЕРМАГ ДОСТАТКА · ОТКРЫТО" pos={[W(I.x), 4.35, I.z + I.d / 2 + 0.55]} w={15 * I.s} color={PAL.vaultYellow} bg={PAL.navy} />
       <Sign text="ИГРОВЫЕ АВТОМАТЫ" sub="«СПУТНИК» · «ЭЛЕКТРОИППОДРОМ»" pos={[W(Au.x), 5.18, Au.z - Au.d / 2 - 0.25]} rot={Math.PI} w={20 * Au.s} color="#ffe38a" bg="#141a26" />
       <Sign text="АВТОМАТЫ" sub="вход с Проспекта · жетоны в Сберкассе" pos={[W(Au.x + Au.w / 2 + 0.15 * Au.s), 5.1 * Au.s, Au.z]} rot={Math.PI / 2} w={9 * Au.s} color={PAL.vaultYellow} bg={PAL.rustDark} />
       <Sign text="ПАРК ЧУДЕС" sub="КАРУСЕЛЬ · ЭЛЕКТРОДРОМ · ТИР" pos={[W(PARK_SIGN[0]), 4.2, PARK_SIGN[1]]} rot={Math.PI} w={6} color="#38e8ff" bg="#0d1520" />
@@ -602,32 +638,103 @@ function Passer({ slot }: { slot: number }) {
   return <group ref={g} visible={false}>{ch && <primitive object={ch.root} />}</group>;
 }
 
-// ——— роботы Выставки: постовые ПС-4 у Арки и уборщики «Метёлка» на Проспекте ———
+// ——— роботы Выставки: детализированные ретро-постовые ПС-4 у Арки (#189, #082) ———
 function Robots() {
-  const M = MT(), heads = useRef<THREE.Group[]>([]);
+  const M = MT(), heads = useRef<THREE.Group[]>([]), rArms = useRef<THREE.Group[]>([]), beacons = useRef<THREE.Mesh[]>([]);
   useFrame(({ clock }) => {
     const t = clock.elapsedTime;
-    heads.current.forEach((h, i) => { if (h) h.rotation.y = Math.sin(t * 0.6 + i * 2) * 0.9; });
+    ROBOT_POSTS.forEach(([x, z, face], i) => {
+      const h = heads.current[i], ra = rArms.current[i], b = beacons.current[i];
+      if (h) {
+        const dx = net.me.x - W(x), dz = net.me.z - z;
+        const near = Math.hypot(dx, dz) < 10;
+        const rel = Math.atan2(dx, dz) - face;
+        const want = near ? Math.max(-1.05, Math.min(1.05, Math.atan2(Math.sin(rel), Math.cos(rel)))) : Math.sin(t * 0.55 + i * 2) * 0.75;
+        h.rotation.y += (want - h.rotation.y) * 0.07;
+      }
+      if (ra) ra.rotation.x = -0.35 + Math.sin(t * 1.6 + i * 1.4) * 0.22;
+      if (b) b.rotation.y = t * 4.5 + i;
+    });
   });
   const post = (x: number, z: number, i: number, face: number) => (
     <group key={i} position={[W(x), 0, z]} rotation-y={face}>
-      <mesh position-y={0.9} material={M.dark} castShadow><cylinderGeometry args={[0.45, 0.6, 1.8, 14]} /></mesh>
-      <mesh position-y={1.95} material={M.gold}><cylinderGeometry args={[0.5, 0.5, 0.25, 14]} /></mesh>
-      {/* #082: у постового есть плечи, руки и дубинка, на груди — латунная звезда; раньше — конус с шаром */}
-      <mesh position={[0, 2.18, 0.02]} material={M.steel} castShadow><boxGeometry args={[0.9, 0.34, 0.5]} /></mesh>
-      <mesh position={[0, 2.2, 0.28]} material={M.gold}><cylinderGeometry args={[0.11, 0.11, 0.03, 5]} /></mesh>
-      {[-1, 1].map(s => <group key={s} position={[s * 0.55, 2.2, 0]}>
-        <mesh material={M.dark} castShadow><sphereGeometry args={[0.18, 12, 8]} /></mesh>
-        <mesh position={[s * 0.06, -0.34, 0.1]} rotation-x={-0.35} material={M.steel} castShadow><cylinderGeometry args={[0.07, 0.08, 0.6, 8]} /></mesh>
-        <mesh position={[s * 0.06, -0.66, 0.22]} material={M.dark}><sphereGeometry args={[0.1, 10, 8]} /></mesh>
-        {s > 0 && <mesh position={[0.06, -0.62, 0.46]} rotation-x={Math.PI / 2 - 0.2} material={M.dark}><cylinderGeometry args={[0.03, 0.03, 0.5, 6]} /></mesh>}
-      </group>)}
-      <mesh position-y={2.42} material={M.dark}><cylinderGeometry args={[0.12, 0.14, 0.12, 10]} /></mesh>
-      <group position-y={2.8} ref={el => { if (el) heads.current[i] = el; }}>
-        <mesh material={M.steel} castShadow><sphereGeometry args={[0.34, 16, 12]} /></mesh>
-        <mesh position={[0, 0.02, 0.29]} material={M.redN}><boxGeometry args={[0.42, 0.09, 0.1]} /></mesh>
+      {/* стабилизированная трёхопорная ходовая база с роликами, резиновым бампером и амортизаторами (не конус!) */}
+      <mesh position-y={0.09} material={M.dark} castShadow><cylinderGeometry args={[0.52, 0.56, 0.14, 18]} /></mesh>
+      <mesh position-y={0.18} material={M.gold}><cylinderGeometry args={[0.53, 0.53, 0.04, 18]} /></mesh>
+      <mesh position-y={0.3} material={M.blue} castShadow><cylinderGeometry args={[0.42, 0.5, 0.22, 16]} /></mesh>
+      {[0, 1, 2].map(k => { const a = k * Math.PI * 2 / 3 + Math.PI / 6; return (
+        <group key={k} position={[Math.cos(a) * 0.44, 0, Math.sin(a) * 0.44]} rotation-y={-a}>
+          <mesh position={[0, 0.06, 0]} rotation-z={Math.PI / 2} material={M.black}><cylinderGeometry args={[0.07, 0.07, 0.12, 10]} /></mesh>
+          <mesh position={[0, 0.06, 0]} rotation-z={Math.PI / 2} material={M.steel}><cylinderGeometry args={[0.035, 0.035, 0.13, 8]} /></mesh>
+          <mesh position={[-0.1, 0.62, 0]} rotation-z={0.22} material={M.steel} castShadow><cylinderGeometry args={[0.04, 0.05, 0.72, 8]} /></mesh>
+        </group>
+      ); })}
+      {/* телескопическая стойка с гофрой и кабелями */}
+      <mesh position-y={0.78} material={M.steel} castShadow><cylinderGeometry args={[0.2, 0.26, 0.82, 14]} /></mesh>
+      {[0.55, 0.72, 0.89, 1.04].map(y => <mesh key={y} position-y={y} rotation-x={Math.PI / 2} material={M.dark}><torusGeometry args={[0.22, 0.022, 6, 16]} /></mesh>)}
+      {/* фигурный корпус-будка регулировщика в эмали с рельефными панелями, динамиком и гербом */}
+      <mesh position-y={1.2} material={M.gold}><cylinderGeometry args={[0.38, 0.3, 0.14, 16]} /></mesh>
+      <mesh position-y={1.68} material={M.blue} castShadow><cylinderGeometry args={[0.44, 0.36, 0.86, 12]} /></mesh>
+      <mesh position-y={1.32} material={M.dark}><cylinderGeometry args={[0.385, 0.375, 0.09, 16]} /></mesh>
+      <mesh position={[0, 1.32, 0.37]} material={M.gold}><boxGeometry args={[0.18, 0.11, 0.04]} /></mesh>
+      {/* нагрудная панель с хромированной решёткой громкоговорителя, звездой и фонарём */}
+      <mesh position={[0, 1.72, 0.36]} material={M.cream}><boxGeometry args={[0.44, 0.56, 0.1]} /></mesh>
+      <mesh position={[0, 1.72, 0.415]} material={M.dark}><boxGeometry args={[0.36, 0.46, 0.02]} /></mesh>
+      {[-0.08, 0, 0.08].map(dy => <mesh key={dy} position={[0, 1.62 + dy, 0.43]} material={M.steel}><boxGeometry args={[0.28, 0.024, 0.02]} /></mesh>)}
+      <mesh position={[0, 1.88, 0.43]} rotation-x={Math.PI / 2} material={M.gold}><cylinderGeometry args={[0.09, 0.09, 0.03, 5]} /></mesh>
+      <mesh position={[0.16, 1.88, 0.43]} material={M.cyan}><sphereGeometry args={[0.035, 8, 6]} /></mesh>
+      <mesh position={[-0.16, 1.88, 0.43]} material={M.goldN}><sphereGeometry args={[0.035, 8, 6]} /></mesh>
+      {/* плечевой пояс и сочленённые руки на шарнирах с заклёпками; в правой — полосатый жезл регулировщика */}
+      <mesh position-y={2.12} material={M.steel} castShadow><boxGeometry args={[0.96, 0.14, 0.46]} /></mesh>
+      {[-1, 1].map(s => (
+        <group key={s} position={[s * 0.52, 2.06, 0]} ref={el => { if (s > 0 && el) rArms.current[i] = el; }}>
+          <mesh position={[0, 0.08, 0]} material={M.blue} castShadow><sphereGeometry args={[0.16, 12, 8]} /></mesh>
+          <mesh position={[0, 0.17, 0]} material={M.gold}><boxGeometry args={[0.18, 0.03, 0.12]} /></mesh>
+          <mesh position={[0, -0.02, 0]} material={M.dark}><sphereGeometry args={[0.11, 10, 8]} /></mesh>
+          <mesh position={[s * 0.04, -0.22, 0.04]} rotation-x={-0.18} material={M.steel} castShadow><cylinderGeometry args={[0.065, 0.075, 0.36, 10]} /></mesh>
+          <mesh position={[s * 0.06, -0.4, 0.09]} material={M.dark}><sphereGeometry args={[0.08, 10, 8]} /></mesh>
+          <mesh position={[s * 0.06, -0.58, 0.2]} rotation-x={-0.55} material={M.cream} castShadow><cylinderGeometry args={[0.055, 0.065, 0.34, 10]} /></mesh>
+          {/* кисть-манипулятор */}
+          <mesh position={[s * 0.06, -0.72, 0.32]} material={M.dark}><boxGeometry args={[0.11, 0.09, 0.12]} /></mesh>
+          {[-0.03, 0.03].map(fx => <mesh key={fx} position={[s * 0.06 + fx, -0.76, 0.39]} material={M.steel}><boxGeometry args={[0.024, 0.04, 0.07]} /></mesh>)}
+          {/* полосатый жезл регулировщика в правой руке */}
+          {s > 0 && (
+            <group position={[0.06, -0.7, 0.55]} rotation-x={Math.PI / 2 - 0.35}>
+              <mesh position-y={-0.14} material={M.dark}><cylinderGeometry args={[0.024, 0.024, 0.18, 8]} /></mesh>
+              {[0, 1, 2, 3, 4].map(st => <mesh key={st} position-y={-0.01 + st * 0.08} material={st % 2 ? M.cream : M.dark}><cylinderGeometry args={[0.028, 0.028, 0.078, 8]} /></mesh>)}
+              <mesh position-y={0.39} material={M.redN}><sphereGeometry args={[0.036, 8, 6]} /></mesh>
+            </group>
+          )}
+        </group>
+      ))}
+      {/* гофрированная шея и купольная голова-шлем с фуражкой, визором и маячком */}
+      <mesh position-y={2.26} material={M.dark}><cylinderGeometry args={[0.14, 0.17, 0.16, 12]} /></mesh>
+      <group position-y={2.58} ref={el => { if (el) heads.current[i] = el; }}>
+        <mesh material={M.steel} castShadow><sphereGeometry args={[0.29, 18, 12]} /></mesh>
+        <mesh position={[0, -0.1, 0]} material={M.dark}><cylinderGeometry args={[0.27, 0.24, 0.12, 16]} /></mesh>
+        {/* панорамный тёмный визор со светящейся бирюзовой полосой сканера */}
+        <mesh position={[0, 0.01, 0.21]} material={M.dark}><boxGeometry args={[0.38, 0.15, 0.14]} /></mesh>
+        <mesh position={[0, 0.01, 0.285]} material={M.cyan}><boxGeometry args={[0.32, 0.055, 0.02]} /></mesh>
+        <mesh position={[0, 0.01, 0.295]} material={M.goldN}><boxGeometry args={[0.08, 0.06, 0.015]} /></mesh>
+        {/* ушные антенны-локаторы */}
+        {[-1, 1].map(s => (
+          <group key={s} position={[s * 0.29, 0.02, 0]}>
+            <mesh rotation-z={Math.PI / 2} material={M.gold}><cylinderGeometry args={[0.07, 0.07, 0.06, 10]} /></mesh>
+            <mesh position={[s * 0.03, 0.18, 0]} material={M.steel}><cylinderGeometry args={[0.012, 0.015, 0.32, 6]} /></mesh>
+            <mesh position={[s * 0.03, 0.35, 0]} material={M.gold}><sphereGeometry args={[0.028, 8, 6]} /></mesh>
+          </group>
+        ))}
+        {/* фуражка постового с лаковым козырьком, золотой кокардой и проблесковым маячком */}
+        <mesh position={[0, 0.21, 0]} material={M.blue} castShadow><cylinderGeometry args={[0.31, 0.26, 0.16, 16]} /></mesh>
+        <mesh position={[0, 0.14, 0]} material={M.gold}><cylinderGeometry args={[0.275, 0.275, 0.04, 16]} /></mesh>
+        <mesh position={[0, 0.12, 0.22]} rotation-x={0.28} material={M.dark}><cylinderGeometry args={[0.22, 0.24, 0.03, 14]} /></mesh>
+        <mesh position={[0, 0.22, 0.28]} rotation-x={Math.PI / 2} material={M.gold}><cylinderGeometry args={[0.05, 0.05, 0.03, 5]} /></mesh>
+        <group position={[0, 0.33, 0]} ref={el => { if (el) beacons.current[i] = el as unknown as THREE.Mesh; }}>
+          <mesh material={M.dark}><cylinderGeometry args={[0.07, 0.08, 0.06, 10]} /></mesh>
+          <mesh position-y={0.07} material={M.redN}><cylinderGeometry args={[0.055, 0.065, 0.09, 10]} /></mesh>
+          <mesh position-y={0.12} material={M.gold}><sphereGeometry args={[0.045, 8, 6]} /></mesh>
+        </group>
       </group>
-      <mesh position={[0, 3.45, 0]} material={M.dark}><cylinderGeometry args={[0.03, 0.03, 0.7, 4]} /></mesh>
     </group>
   );
   return (
