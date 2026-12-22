@@ -59,6 +59,7 @@ export class Legends {
     this.flags[key] = value;
     // При смене значения флага NPC снова смогут на него отреагировать
     for (const s of [...this.spoken]) if (s.includes(`:${key}:`)) this.spoken.delete(s);
+    this.room.achievements?.onFlag(key, value);
     this.sync();
     this.room.saveAll();
   }
@@ -72,7 +73,11 @@ export class Legends {
         for (const s of [...this.spoken]) if (s.includes(`:${k}:`)) this.spoken.delete(s);
       }
     }
-    if (changed) { this.sync(); this.room.saveAll(); }
+    if (changed) {
+      for (const [k, v] of Object.entries(entries)) this.room.achievements?.onFlag(k, v);
+      this.sync();
+      this.room.saveAll();
+    }
   }
 
   /** Поставить отложенный эффект в очередь (повторяющийся id перезаписывает старый) */
@@ -169,12 +174,14 @@ export class Legends {
     this.room.giveXp(20, `Плёнка: ${t.title}`);
     if (t.damaged) this.room.fx.push({ k: 'deny', id: `tape_${tapeId}`, text: 'Лента повреждена. Починить можно в браслете: Ремонт 40 или катушка' });
     // Все 12 коллекционных плёнок → открываем полную финальную запись Зотова
-    if (COLLECTIBLE_TAPE_IDS.every(id => this.tapes.found.includes(id)) && !this.tapes.found.includes('zotov_final')) {
+    const allCollected = COLLECTIBLE_TAPE_IDS.every(id => this.tapes.found.includes(id));
+    if (allCollected && !this.tapes.found.includes('zotov_final')) {
       this.tapes.found.push('zotov_final');
       this.flags.mednogorsk_all_tapes = true;
       this.room.giveXp(100, 'Собраны все 12 «Голосов Медногорска»');
       this.room.mission?.say('Пульс-3', 'Все 12 голосов Медногорска собраны! Разблокирована полная финальная запись Гордея Зотова.');
     }
+    this.room.achievements?.onExternalFind(p, 'tapes', allCollected);
     // Плёнка звучит сразу при подборе для всех, повреждённая — с треском и провалами (#019)
     this.playTape(p, tapeId, true); this.room.saveAll();
     return true;

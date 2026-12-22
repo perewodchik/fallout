@@ -4,7 +4,7 @@ import { Client, type Room } from '@colyseus/sdk';
 import { getSlots, putSlots, onSlots, type Slots } from './slots';
 import { setBarrelsDown, DEAD_SUIT_SPEED, type PowerSuit, PORT, ROOM, WEAPON_IDS, INPUT_DT, INTERP_DELAY_MS, INTERP_MAX_MS, SERVER_HZ, DOWNED_SPEED, CARRY_SPEED, PS, RAD_MAX, START_WORLD_TIME, wrapTime, step, spawnState,
   ES, floorAt, CARS, NPCS, carStep, carBlobs, carObstacles, seatPos, levelAt, type CarState, type CarType, type Blob,
-  type FolkMood, type PState, type Input, type MsgHello, type MsgSnap, type MsgPong, type MsgRoster, type MsgClock, type MsgRoutine, type MsgLetters, type MsgCamp, type CampFireSnap, type MsgLegends, type MsgDefuse, type MsgPower, type MsgBlowVote, EMPTY_TAPES, type MsgFx, type Fx, type RosterEntry, type JoinOptions, type Anim,
+  type FolkMood, type PState, type Input, type MsgHello, type MsgSnap, type MsgPong, type MsgRoster, type MsgClock, type MsgRoutine, type MsgLetters, type MsgCamp, type CampFireSnap, type MsgLegends, type MsgDefuse, type MsgPower, type MsgBlowVote, EMPTY_TAPES, type MsgFx, type Fx, type RosterEntry, type JoinOptions, type Anim, type MsgAchievements,
   type PlayerState, type EnemyState, type MsgQuest, type MsgDlg, type MsgTalk, type MsgInv, type MsgHack, type MsgPick, type MsgShop, type MsgPanel, MsgLootBox, type Look, type MsgBase, type MsgKlod, type KlodTease, type Piece, type Inv, setBuilt, rideAt, serpDriveTime, type SerpDir, S, CH1_LAST, setDoorOpen, setGateOpen, fordGateOpen, setRustDoors, setPrologueDoors, type Sit } from '@db/shared';
 
 export interface Frame { at: number; x: number; y: number; z: number; yaw: number; anim: Anim; state: number; hp: number; aim: boolean; rv: number; armed?: boolean; weapon?: string; rads?: number; frozen?: boolean; /** вид гостя передачи: 4 — тарелка разбита, 8 — сидит и слушает */ fl?: number; /** доля дела на удержании */ use?: number }
@@ -106,8 +106,11 @@ export class Net {
   union: any = null;
   zavtra: any = null;
   vaults: any = null;
+  achievements: MsgAchievements | null = null;
+  achievementsVersion = 0;
   legendsVersion = 0;
   legendsCmd(msg: Record<string, unknown>) { this.room.send('legends', msg); }
+  achCmd(msg: Record<string, unknown>) { this.room.send('ach', msg); }
   /** Кто на чём сидит */ sits: Record<string, Sit> = {};
   campCmd(msg: Record<string, unknown>) { this.room.send('camp', msg); }
   myFire(): CampFireSnap | null { return this.camp.fires.find(f => f.seated.includes(this.id)) ?? null; }
@@ -217,6 +220,7 @@ export class Net {
     this.room.onMessage('union', (m: any) => { this.union = m; this.legendsVersion++; if (m?.openTab && document.pointerLockElement) document.exitPointerLock(); });
     this.room.onMessage('zavtra', (m: any) => { this.zavtra = m; this.legendsVersion++; });
     this.room.onMessage('vaults', (m: any) => { this.vaults = m; this.legendsVersion++; if (m?.activePanel && document.pointerLockElement) document.exitPointerLock(); });
+    this.room.onMessage('ach', (m: MsgAchievements) => { this.achievements = m; this.achievementsVersion++; });
     this.room.onMessage('suits', (m: { s: PowerSuit[] }) => { const key = (l: PowerSuit[]) => l.map(s => s.id + s.by).join(); const ch = key(m.s) !== key(this.suits); this.suits = m.s; if (ch) this.rosterVersion++; });
     this.room.onMessage('lootbox', (m: MsgLootBox) => { this.lootBox = m; this.questVersion++; });
     this.room.onMessage('panel', (m: MsgPanel) => { this.panel = m; this.questVersion++; });

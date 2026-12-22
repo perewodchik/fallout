@@ -144,3 +144,7 @@ export function combatSharedMats() {
     debris: new THREE.MeshStandardMaterial({ color: PAL.cream, roughness: 0.85, metalness: 0.2 }),
   };
 }
+
+/** Стандартный материал библиотеки стиля (цвета передавать из PAL) */
+export const stdMat = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial(o);
+export const basicMat = (o: THREE.MeshBasicMaterialParameters) => new THREE.MeshBasicMaterial(o);

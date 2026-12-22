@@ -17,7 +17,7 @@ export interface MsgHello { id: string; urls: string[]; code: string
   /** Личный ключ браслета: ссылка для телефона <адрес>/#pip=<ключ>. У телефона здесь же — чей это браслет */
   pip?: string; phone?: { profile: Profile; look: Look } }   // 'hello'
 /** 'roster' — «медленное» состояние отряда: рассылается при входе/выходе. color = окантовка (уникальна в комнате) */
-export interface RosterEntry { id: string; name: string; color: string; look: Look; level: number; xp: number; maxHp: number; /** место в отряде 0–3: чья комната, кровать и браслет */ slot: number; /** браслет надет */ pip?: boolean; /** к браслету подключён телефон */ phone?: boolean }
+export interface RosterEntry { id: string; name: string; color: string; look: Look; level: number; xp: number; maxHp: number; /** место в отряде 0–3: чья комната, кровать и браслет */ slot: number; /** браслет надет */ pip?: boolean; /** к браслету подключён телефон */ phone?: boolean; /** активный титул из заслуг */ title?: string }
 export interface MsgRoster { players: RosterEntry[]; note?: string }
 /** 'snap': t — тик сервера; acks — последний применённый seq по игрокам;
  *  p — [id, x, y, z, yaw, anim, vx, vy, vz, на земле] (скорости нужны клиенту для сверки предсказания; имя и внешность — в 'roster') */
@@ -59,7 +59,7 @@ export interface MsgCamp { fires: CampFireSnap[]; rested: Record<string, number>
 /** 'shop' — только покупателю: запас и касса торговца, скидка (спасли караван) */
 export interface MsgShop { id: string; items: Record<string, number>; caps: number; disc: number }
 /** 'panel' — только владельцу: открыть окно торговли, доски, верстака, лючка бомбы или города «Прогресс» (по E) */
-export interface MsgPanel { kind: 'shop' | 'board' | 'bench' | 'mirror' | 'stock' | 'neon' | 'bomb' | 'zavtra' | 'loot'; id: string }
+export interface MsgPanel { kind: 'shop' | 'board' | 'bench' | 'mirror' | 'stock' | 'neon' | 'bomb' | 'zavtra' | 'loot' | 'trophies' | 'shame'; id: string }
 /** 'lootbox' — открывшему: что лежит в ящике, сумке или тайнике прямо сейчас */
 export interface MsgLootBox { id: string; name: string; x: number; z: number; r: number; items: Record<string, number>; foreign: boolean; note: string }
 /** 'dlg' — диалог: узел, кто говорит за отряд, результаты проверок (у лучшего рядом); null — закрыт */
@@ -105,7 +105,9 @@ export type Fx =
   /** База: поставили, снесли, починили, удар врага, пролом, сложили на склад */ | { k: 'build'; what: 'place' | 'plan' | 'remove' | 'fix' | 'hit' | 'break' | 'stock'; x: number; z: number; lv: number; by: string; t: string }
   /** Машина: сели, вышли, гудок, удар, приземление, наезд, починили, загорелась; v — м/с */ | { k: 'car'; id: number; by: string; what: 'in' | 'out' | 'horn' | 'crash' | 'land' | 'ram' | 'fix' | 'fire'; v?: number }
   /** Житель среагировал: поза на t секунд, x z — на что */ | { k: 'folk'; id: string; mood: FolkMood; t: number; x: number; z: number }
-  | { k: 'say'; who: string; text: string; /** слышно только рядом: x, z, радиус (репродукторы, роботы) */ near?: [number, number, number] } | { k: 'used'; id: string; by: string; how: string } | { k: 'deny'; id: string; text: string } | /** спокойная строка сверху: счёт заказа, «осталось двое» */ { k: 'tally'; text: string } | /** пианино: кто и какая нота (MIDI) */ { k: 'note'; by: string; n: number };
+  | { k: 'say'; who: string; text: string; /** слышно только рядом: x, z, радиус (репродукторы, роботы) */ near?: [number, number, number] } | { k: 'used'; id: string; by: string; how: string } | { k: 'deny'; id: string; text: string } | /** спокойная строка сверху: счёт заказа, «осталось двое» */ { k: 'tally'; text: string } | /** пианино: кто и какая нота (MIDI) */ { k: 'note'; by: string; n: number }
+  /** Заслуга открыта (ретро-плашка и реплика браслета) */ | { k: 'ach'; id: string; achId: string; name: string; desc: string; reward: string; line: string; by: string; duo?: boolean; shame?: boolean }
+  /** Коллекционная находка подобрана или выдана */ | { k: 'find'; setId: string; itemId: string; name: string; setName: string; count: number; total: number; by: string; complete?: boolean };
 /** Разговор с жителем своими словами: think — думает, say — ответил, off — разум не подключён (ответ готовой фразой) */
 export interface MsgTalk { npc: string; name: string; q: string; a?: string; st: 'think' | 'say' | 'off' }
 /** Ближе этого житель слышит, что говорят ему, м */

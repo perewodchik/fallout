@@ -3,10 +3,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { STATION, BASE, BASE_CX, BASE_CZ, BLUEPRINTS, BUILDER, BUILD_CATS, CELL, ITEMS, LEVEL, MATS, PAINTS, PIECES, PILES, SLAB, cellCenter, lacking, levelY, pieceCost, pieceHp, planCost, powerOf, usedLoad, inZone,
+import { STATION, BASE, BASE_CX, BASE_CZ, BASE_TROPHY_WALL, BASE_SHAME_BOARD, BLUEPRINTS, BUILDER, BUILD_CATS, CELL, ITEMS, LEVEL, MATS, PAINTS, PIECES, PILES, SLAB, cellCenter, lacking, levelY, pieceCost, pieceHp, planCost, powerOf, usedLoad, inZone,
   type Inv, type Mat, type NewPiece, type Piece } from '@db/shared';
 import { net } from './net';
 import { meterBox, pbr } from './pbr';
+import { PAL } from './style/palette';
+import { stdMat } from './style/materials';
 import { loadGLTF } from './char/character';
 import { build, canBuild, entries, nextPaint, updateBuild } from './build';
 import { kb } from './input';
@@ -178,7 +180,7 @@ export function Station() {
         {[0, 1, 2].map(k => <mesh key={k} position-y={8} rotation={[0.35, k * 1.05, Math.PI / 2 * (k === 1 ? 1 : 0.4)]} material={brass}><torusGeometry args={[0.75, 0.035, 8, 40]} /></mesh>)}<mesh position-y={8} material={paint}><sphereGeometry args={[0.2, 18, 14]} /></mesh>
       </group>
       </group>
-      <Builder /><Piles />
+      <Builder /><Piles /><TrophyWall /><ShameBoard />
     </group>
   );
 }
@@ -199,6 +201,111 @@ function Builder() {
       </group>
       <Glb name="metal_toolbox" at={[x - 0.65, 0.92, z - 0.1]} ry={0.4} /><Glb name="metal_jerrycan" at={[x + 0.7, 0.92, z]} ry={1} s={0.7} /><Glb name="metal_toolbox" at={[x + 0.2, 0.33, z]} ry={-0.2} />
       {Array.from({ length: 7 }, (_, i) => <mesh key={i} position={[x + 1.9 + (i % 2) * 0.28, 0.06 + Math.floor(i / 2) * 0.09, z + 0.1]} rotation-y={0.04 * (i % 3 - 1)} material={w} castShadow><boxGeometry args={[0.24, 0.07, 2.4]} /></mesh>)}
+    </group>
+  );
+}
+
+/** Стена трофеев на базе «Атом-Ойл»: полки, табличка и 3D-трофеи собранных наборов и заслуг */
+function TrophyWall() {
+  const [count, setCount] = useState(0);
+  const seenVer = useRef(-1);
+  useFrame(() => {
+    if (seenVer.current !== net.achievementsVersion) {
+      seenVer.current = net.achievementsVersion;
+      setCount(net.achievements?.trophies.length ?? 0);
+    }
+  });
+  const w = useMemo(() => planks(), []);
+  const r = useMemo(() => rust(), []);
+  const goldMat = useMemo(() => stdMat({ color: PAL.vaultYellow, metalness: 0.75, roughness: 0.32 }), []);
+  const tealMat = useMemo(() => stdMat({ color: PAL.teal, roughness: 0.6, metalness: 0.25 }), []);
+  const coralMat = useMemo(() => stdMat({ color: PAL.coral, roughness: 0.65, metalness: 0.2 }), []);
+  const headerMat = useMemo(() => {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+    const g = c.getContext('2d')!;
+    g.fillStyle = PAL.navy; g.fillRect(0, 0, 512, 128);
+    g.strokeStyle = PAL.vaultYellow; g.lineWidth = 8; g.strokeRect(8, 8, 496, 112);
+    g.fillStyle = PAL.cream; g.font = '700 46px Oswald, Bahnschrift, sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('СТЕНА ТРОФЕЕВ', 256, 66);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    return stdMat({ map: t, roughness: 0.75 });
+  }, []);
+  const trophySlots = Math.min(8, count);
+  return (
+    <group position={[BASE_TROPHY_WALL.x, 0, BASE_TROPHY_WALL.z]} rotation-y={Math.PI / 2}>
+      {/* Стойки на бетонной плите (зазор 0 — уходят в плиту на 2 см) */}
+      {[-0.9, 0.9].map(sx => <mesh key={sx} position={[sx, 1.05, 0]} material={r} castShadow><boxGeometry args={[0.1, 2.14, 0.1]} /></mesh>)}
+      {/* Задний щит */}
+      <mesh position={[0, 1.28, -0.04]} material={w} castShadow receiveShadow><boxGeometry args={[1.95, 1.48, 0.06]} /></mesh>
+      {/* Табличка сверху */}
+      <mesh position={[0, 2.18, 0.02]} material={headerMat}><planeGeometry args={[1.7, 0.36]} /></mesh>
+      {/* Две полки для трофеев */}
+      {[0.88, 1.38].map(sy => <mesh key={sy} position={[0, sy, 0.14]} material={w} castShadow receiveShadow><boxGeometry args={[1.82, 0.06, 0.32]} /></mesh>)}
+      {/* 3D-трофеи встают на полки по мере сбора наборов */}
+      {Array.from({ length: trophySlots }, (_, i) => {
+        const row = Math.floor(i / 4), col = i % 4;
+        const tx = -0.62 + col * 0.41, ty = (row === 0 ? 1.41 : 0.91);
+        const m = i % 3 === 0 ? goldMat : i % 3 === 1 ? tealMat : coralMat;
+        return (
+          <group key={i} position={[tx, ty, 0.14]}>
+            <mesh position={[0, 0.04, 0]} material={r} castShadow><boxGeometry args={[0.16, 0.08, 0.16]} /></mesh>
+            <mesh position={[0, 0.15, 0]} material={m} castShadow><cylinderGeometry args={[0.06, 0.045, 0.14, 12]} /></mesh>
+          </group>
+        );
+      })}
+    </group>
+  );
+}
+
+/** Стенгазета «Доска позора» на базе «Атом-Ойл»: динамически показывает лидеров шуточных титулов */
+function ShameBoard() {
+  const [sig, setSig] = useState('');
+  const seenVer = useRef(-1);
+  useFrame(() => {
+    if (seenVer.current !== net.achievementsVersion) {
+      seenVer.current = net.achievementsVersion;
+      const leaders = net.achievements?.shameLeaders ?? [];
+      const next = leaders.slice(0, 4).map(l => `${l.name}:${l.count}:${l.titles.join(',')}`).join('|');
+      if (next !== sig) setSig(next);
+    }
+  });
+  const w = useMemo(() => planks(), []);
+  const r = useMemo(() => rust(), []);
+  const sheetMat = useMemo(() => {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 384;
+    const g = c.getContext('2d')!;
+    g.fillStyle = PAL.cream; g.fillRect(0, 0, 512, 384);
+    g.strokeStyle = PAL.coral; g.lineWidth = 10; g.strokeRect(10, 10, 492, 364);
+    g.fillStyle = PAL.danger; g.font = '700 44px Oswald, Bahnschrift, sans-serif';
+    g.textAlign = 'center'; g.fillText('ДОСКА ПОЗОРА', 256, 56);
+    g.fillStyle = PAL.rustDark; g.font = '500 20px Roboto Condensed, sans-serif';
+    g.fillText('СТЕНГАЗЕТА БАЗЫ «АТОМ-ОЙЛ»', 256, 88);
+    g.textAlign = 'left';
+    const leaders = net.achievements?.shameLeaders ?? [];
+    if (!leaders.length) {
+      g.textAlign = 'center'; g.font = '600 24px Roboto Condensed, sans-serif';
+      g.fillText('ПОКА ВСЕ ВЕДУТ СЕБЯ ПРИЛИЧНО', 256, 200);
+      g.font = '400 18px Roboto Condensed, sans-serif';
+      g.fillText('[E] Осмотреть стенгазету', 256, 240);
+    } else {
+      leaders.slice(0, 4).forEach((l, i) => {
+        const y = 142 + i * 56;
+        g.fillStyle = PAL.rustDark; g.font = '700 24px Oswald, sans-serif';
+        g.fillText(`${i + 1}. ${l.name} (${l.count})`, 34, y);
+        g.fillStyle = PAL.rust; g.font = '500 17px Roboto Condensed, sans-serif';
+        g.fillText(l.titles.slice(0, 3).map(t => `«${t}»`).join(' · '), 34, y + 22, 444);
+      });
+    }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    return stdMat({ map: t, roughness: 0.88 });
+  }, [sig]);
+
+  return (
+    <group position={[BASE_SHAME_BOARD.x, 0, BASE_SHAME_BOARD.z]} rotation-y={Math.PI / 2}>
+      {[-0.82, 0.82].map(sx => <mesh key={sx} position={[sx, 1.0, 0]} material={r} castShadow><boxGeometry args={[0.09, 2.04, 0.09]} /></mesh>)}
+      <mesh position={[0, 1.32, -0.03]} material={w} castShadow receiveShadow><boxGeometry args={[1.76, 1.32, 0.06]} /></mesh>
+      <mesh position={[0, 1.32, 0.015]} material={sheetMat}><planeGeometry args={[1.6, 1.18]} /></mesh>
     </group>
   );
 }

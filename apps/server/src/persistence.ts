@@ -2,14 +2,14 @@
 // Внешность и ПРОФИЛЬ живут у игрока (браузер, экспорт файлом); опыт, уровень и инвентарь — у хоста, чтобы не подделывать.
 import { mkdirSync, readFileSync, writeFileSync, renameSync, existsSync, unlinkSync } from 'node:fs';
 import { join, dirname, basename } from 'node:path';
-import { ITEMS, MODS, RAD_MAX, type Inv, type Mods, type JobState, type BaseSave, type LegendsSave, type HeroStats, type Prog, type PowerSuit } from '@db/shared';
+import { ITEMS, MODS, RAD_MAX, type Inv, type Mods, type JobState, type BaseSave, type LegendsSave, type HeroStats, type Prog, type PowerSuit, type AchProgressSave, type WorldAchSave, type CollectionFindRecord } from '@db/shared';
 import type { VaultsSave } from './vaults/VaultsController.ts';
 
 export const SAVE_VERSION = 1;
 /** Вещи, у которых сменился id: старое сохранение получает новую вещь, а не теряет её */
 const RENAMED: Record<string, string> = { ice_nuka_cola: 'ice_sitro' };
-export interface CharSave { v: number; name: string; xp: number; inv: Inv; looted: string[]; /** ящики, из которых взяли не всё: остаток */ boxes?: Record<string, Inv>; mods?: Mods; /** ствол в руках и патроны в магазинах */ weapon?: string; mags?: Record<string, number>; /** накопленная радиация 0–1000 */ rads?: number; /** статистика героя для шоу «Счастливый билет» (Ш1) */ stats?: HeroStats; /** прокачка: вложенные очки навыков и перки (чистится при входе — sanitizeProg) */ prog?: Prog; savedAt: string }
-export interface WorldSave { /** силовая броня, стоящая в мире */ suits?: PowerSuit[]; v: number; stage: number; flags: Record<string, boolean>; hvat: string; wipe: number; done: boolean; jobs?: JobState[]; /** база: детали и склад */ base?: BaseSave; /** часы долины (А2) */ time?: number; day?: number; /** последний костёр привала (А4) и заданные вопросы */ respawnAt?: string; askedQ?: number[]; /** каркас M6.5 и все его системы */ legends?: LegendsSave; /** убежища 156/174/189/163 (В0–В4) */ vaults?: VaultsSave; savedAt: string }
+export interface CharSave { v: number; name: string; xp: number; inv: Inv; looted: string[]; /** ящики, из которых взяли не всё: остаток */ boxes?: Record<string, Inv>; mods?: Mods; /** ствол в руках и патроны в магазинах */ weapon?: string; mags?: Record<string, number>; /** накопленная радиация 0–1000 */ rads?: number; /** статистика героя для шоу «Счастливый билет» (Ш1) */ stats?: HeroStats; /** прокачка: вложенные очки навыков и перки (чистится при входе — sanitizeProg) */ prog?: Prog; /** личные заслуги и прогресс */ achievements?: AchProgressSave; /** активный титул над именем */ title?: string; savedAt: string }
+export interface WorldSave { /** силовая броня, стоящая в мире */ suits?: PowerSuit[]; v: number; stage: number; flags: Record<string, boolean>; hvat: string; wipe: number; done: boolean; jobs?: JobState[]; /** база: детали и склад */ base?: BaseSave; /** часы долины (А2) */ time?: number; day?: number; /** последний костёр привала (А4) и заданные вопросы */ respawnAt?: string; askedQ?: number[]; /** каркас M6.5 и все его системы */ legends?: LegendsSave; /** убежища 156/174/189/163 (В0–В4) */ vaults?: VaultsSave; /** бандовые заслуги и Доска позора */ achievements?: WorldAchSave; /** прогресс наборов находок (кто что нашёл) */ collections?: Record<string, Record<string, CollectionFindRecord>>; savedAt: string }
 
 const okId = (id: unknown): id is string => typeof id === 'string' && /^[a-z0-9-]{8,40}$/i.test(id);
 const stamp = () => new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-');
