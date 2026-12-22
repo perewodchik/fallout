@@ -15,8 +15,8 @@ export const Q = {
   /** тень солнца */ shadows: QUALITY !== 'low', shadowSize: QUALITY === 'high' ? 4096 : 2048,
   /** тень рисуется каждый N-й кадр (солнце и игрок двигаются медленно — через кадр глаз не видит) */ shadowEvery: QUALITY === 'high' ? 1 : 2,
   /** плотность пикселей: старт, потолок, пол и сколько кадров держать (AutoRes) */
-  dprStart: QUALITY === 'low' ? 0.75 : Math.min(dev, QUALITY === 'high' ? 2 : 1.25), dprMax: QUALITY === 'low' ? 0.75 : Math.min(dev, QUALITY === 'high' ? 2 : 1.5),
-  dprMin: QUALITY === 'high' ? 1 : 0.75, fpsLow: QUALITY === 'high' ? 50 : 45, fpsHigh: QUALITY === 'high' ? 70 : 58,
+  dprStart: QUALITY === 'low' ? 0.75 : Math.min(dev, QUALITY === 'high' ? 2 : 1.5), dprMax: QUALITY === 'low' ? 0.75 : Math.min(dev, QUALITY === 'high' ? 2 : 1.5),
+  dprMin: QUALITY === 'high' ? 1 : 0.9, fpsLow: QUALITY === 'high' ? 48 : 38, fpsHigh: QUALITY === 'high' ? 68 : 55,
   /** точечных ламп в шейдере сразу (lights.tsx): каждая лишняя считается на каждом пикселе */ lamps: QUALITY === 'high' ? 12 : 8,
   /** постобработка по умолчанию (?fx= и db.fx перекрывают) */ postfx: QUALITY === 'high',
 };

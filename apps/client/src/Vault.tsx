@@ -22,6 +22,7 @@ import { combatUI } from './combat';
 import { jobK } from './char/work';
 import { Fire, makeBlasts, type Hearth } from './Fire';
 import { Reactor, CargoSign, cab } from './Reactor';
+import { registerCamHeader } from './cameraCollide';
 
 const noRay = () => {};
 const FONT = 'Oswald, Bahnschrift, Arial Narrow, sans-serif';
@@ -264,7 +265,12 @@ const DEC1: Decal[] = [...strew(-9, 9, -9, 9, 26), ...strew(-3, 3, 12, 18.5, 9),
 /** Проём: толстая рама, порог с разметкой и стена над ним. axis — вдоль чего идёт стена */
 export function doorway(b: Build, x: number, z: number, w: number, axis: 'x' | 'z', s: Style, t = 0.5, H = s.door) {
   const X = axis === 'x', B = (m: Mat, a: number, y: number, l: number, h: number, d: number) => b.box(m, x + (X ? a : 0), y, z + (X ? 0 : a), X ? l : d, h, X ? d : l);
-  if (s.h > H) B(s.up, 0, (s.h + H) / 2, w, s.h - H, t); B('rib', 0, s.h - 0.14, w, 0.28, t + 0.12);
+  if (s.h > H) {
+    B(s.up, 0, (s.h + H) / 2, w, s.h - H, t);
+    // перемычка над дверным проёмом: в WORLD.boxes её нет (там проход), регистрируем для коллизии камеры (#170)
+    registerCamHeader({ x, z, y: H - 0.14, h: s.h + 0.05, w: X ? w + 0.2 : t + 0.28, d: X ? t + 0.28 : w + 0.2, kind: 'wall' });
+  }
+  B('rib', 0, s.h - 0.14, w, 0.28, t + 0.12);
   for (const k of [-1, 1]) { B('rib', k * (w / 2 - 0.03), H / 2, 0.22, H, t + 0.24); B('hazard', k * (w / 2 - 0.145), 0.8, 0.02, 1.3, t + 0.02); }
   B('rib', 0, H + 0.02, w + 0.16, 0.26, t + 0.24); B('steel', 0, 0.012, w - 0.2, 0.024, t + 0.5); B('hazard', 0, 0.013, w - 0.3, 0.026, 0.12);
 }

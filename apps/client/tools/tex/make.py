@@ -54,6 +54,28 @@ def cells(seed, n, jitter=1.0, sx=1.0):
     r = np.random.default_rng(seed)
     pts = r.random((n, 2))
     k = int(round(np.sqrt(n)))
+    if jitter < 1 and k * k == n and sx == 1.0:
+        # быстрая сетка 3×3 соседей: в 100+ раз быстрее перебора всех n точек и точна при jitter < 1
+        off = 0.5 + (pts.reshape(k, k, 2) - 0.5) * jitter
+        gx = np.floor(XX * k).astype(np.int32)
+        gy = np.floor(YY * k).astype(np.int32)
+        fx0 = XX * k - gx
+        fy0 = YY * k - gy
+        f1 = np.full((N, N), 9.0)
+        f2 = np.full((N, N), 9.0)
+        idx = np.zeros((N, N), np.int32)
+        for dy in (-1, 0, 1):
+            ny = (gy + dy) % k
+            for dx in (-1, 0, 1):
+                nx = (gx + dx) % k
+                px = dx + off[ny, nx, 0] - fx0
+                py = dy + off[ny, nx, 1] - fy0
+                d = np.sqrt(px * px + py * py) / k
+                closer = d < f1
+                f2 = np.where(closer, f1, np.minimum(f2, d))
+                idx = np.where(closer, ny * k + nx, idx)
+                f1 = np.where(closer, d, f1)
+        return f1, f2, idx
     if jitter < 1 and k * k == n:   # сетка со сдвигом: ячейки ровнее, без мелких осколков у углов
         g = np.stack(np.meshgrid(np.arange(k), np.arange(k)), -1).reshape(-1, 2)
         pts = (g + 0.5 + (pts - 0.5) * jitter) / k
@@ -394,14 +416,92 @@ def cobblestone():
 
 
 def cracked_mud():
-    """Пересохшая глина: полигоны с загнутыми краями, пыль в трещинах"""
-    f1, f2, idx = cells(161, 121, 0.85)
-    r = np.random.default_rng(162).random(121)
-    gap = 1 - ss(f2 - f1, 0.003, 0.012)
-    col = rgb(168, 140, 104) * (0.86 + 0.14 * r[idx][..., None] + 0.08 * noise(163, 1.0)[..., None])
-    col = mix(col, rgb(96, 76, 56), gap)
-    h = ss(f2 - f1, 0.0, 0.05) ** 0.5 * 0.5 - gap * 0.6 + noise(164, 1.2) * 0.05
-    save('cracked_mud', col, h, 0.95, nstr=5)
+    """Пересохшая глина: полигоны с приподнятыми краями, вторичные трещины, песок в щелях"""
+    w1 = noise(165, 2.2) - 0.5
+    w2 = noise(166, 2.2) - 0.5
+    global XX, YY
+    ox, oy = XX, YY
+    XX = (ox + w1 * 0.045) % 1
+    YY = (oy + w2 * 0.045) % 1
+    f1, f2, idx = cells(161, 144, 0.85)
+    f1s, f2s, _ = cells(167, 529, 0.9)
+    XX, YY = ox, oy
+    r = np.random.default_rng(162).random(144)
+    edge = f2 - f1
+    gap = 1 - ss(edge, 0.003, 0.014)
+    sub = (1 - ss(f2s - f1s, 0.001, 0.0055)) * 0.65 * (1 - gap)
+    curl = ss(edge, 0.01, 0.032) * (1 - ss(edge, 0.032, 0.095))   # приподнятый край пересохшей пластины
+    grain = noise(163, 0.9)
+    peb = ss(noise(168, 0.5), 0.78, 0.88) * (1 - gap)
+    col = rgb(166, 136, 98) * (0.84 + 0.16 * r[idx][..., None] + 0.12 * grain[..., None])
+    col = mix(col, rgb(188, 160, 120), curl * 0.35 + peb * 0.35)
+    col = mix(col, rgb(86, 66, 46), np.clip(gap + sub * 0.65, 0, 1))
+    col = mix(col, rgb(146, 122, 88), gap * ss(noise(169, 1.4), 0.45, 0.75) * 0.45)   # песок, наметённый в швы
+    h = 0.5 + curl * 0.28 + grain * 0.08 + peb * 0.14 - gap * 0.78 - sub * 0.32
+    save('cracked_mud', col, h, 0.92 + 0.06 * gap, nstr=7.5)
+
+
+def wasteland_sand():
+    """Песок пустоши: ветровая рябь, угловатая мелкая галька, зерно и тонкие сухие трещинки"""
+    global XX, YY
+    warp = (noise(181, 2.3, hi=0.05) - 0.5) * 0.08 + (noise(182, 1.5, hi=0.14) - 0.5) * 0.02
+    rip = 0.5 + 0.5 * np.sin((XX * 12 + YY * 3 + warp * 15) * 2 * np.pi)
+    rip = rip ** 1.35   # чуть острее гребни, положе ложбинки — как настоящая ветровая рябь
+    rip2 = 0.5 + 0.5 * np.sin((XX * 26 - YY * 5 + warp * 22) * 2 * np.pi)
+    ripple = rip * 0.78 + rip2 * 0.22
+    # угловатые камешки: искажаем координаты шумом до расчёта Вороного — осколки вместо кружочков
+    jw1 = (noise(180, 1.4, hi=0.22) - 0.5) * 0.028
+    jw2 = (noise(179, 1.4, hi=0.22) - 0.5) * 0.028
+    ox, oy = XX, YY
+    XX, YY = (ox + jw1) % 1, (oy + jw2) % 1
+    f1a, f2a, ia = cells(183, 900, 0.92)
+    f1b, f2b, ib = cells(185, 2500, 0.92)
+    XX, YY = ox, oy
+    ra = np.random.default_rng(184).random((900, 3))
+    peb_shape = ss(f2a - f1a, 0.002, 0.011) * ss(0.011 - f1a, 0.0, 0.004)
+    peb_mask = (ra[ia, 0] > 0.84).astype(float) * peb_shape
+    rb = np.random.default_rng(186).random((2500, 2))
+    grit_mask = (rb[ib, 0] > 0.70).astype(float) * ss(0.0055 - f1b, 0.0, 0.0025)
+    fine = noise(187, 0.35)
+    med = noise(190, 1.25)
+    patches = noise(188, 2.4, hi=0.06)
+    cr = cracks(189, 64, 0.0011, 0.012) * ss(patches, 0.45, 0.75) * 0.65
+    # песок палитры пустоши (STYLE.md §2) с выраженным зерном и тенью в ложбинках ряби
+    base = mix(rgb(178, 148, 106), rgb(144, 116, 80), ss(patches, 0.28, 0.76))
+    base = base * (0.78 + 0.22 * ripple[..., None] + 0.14 * med[..., None] + 0.12 * fine[..., None])
+    peb_col = mix(rgb(112, 102, 88), rgb(192, 178, 152), ra[ia, 2]) * (0.85 + 0.3 * fine[..., None])
+    grit_col = mix(rgb(96, 82, 64), rgb(172, 154, 126), rb[ib, 1])
+    col = mix(base, grit_col, grit_mask * 0.72)
+    col = mix(col, peb_col, peb_mask * 0.92)
+    col = mix(col, rgb(76, 60, 42), cr * 0.85)
+    h = ripple * 0.42 + med * 0.18 + fine * 0.14 + grit_mask * 0.22 + peb_mask * (0.45 + 0.35 * ra[ia, 1]) - cr * 0.55
+    rough = np.clip(0.96 - 0.14 * peb_mask - 0.06 * grit_mask, 0.72, 0.98)
+    save('wasteland_sand', col, h, rough, nstr=8.5)
+
+
+def wasteland_loam():
+    """Каменистый суглинок пустоши: утоптанная земля, комки, угловатый щебень и сеть микротрещин"""
+    global XX, YY
+    clump = noise(191, 1.7, hi=0.2)
+    fine = noise(192, 0.35)
+    jw1 = (noise(197, 1.3, hi=0.24) - 0.5) * 0.03
+    jw2 = (noise(198, 1.3, hi=0.24) - 0.5) * 0.03
+    ox, oy = XX, YY
+    XX, YY = (ox + jw1) % 1, (oy + jw2) % 1
+    f1, f2, idx = cells(193, 1225, 0.92)
+    XX, YY = ox, oy
+    r = np.random.default_rng(194).random((1225, 3))
+    stones = (r[idx, 0] > 0.72).astype(float) * ss(f2 - f1, 0.002, 0.01) * ss(0.012 - f1, 0.0, 0.0045)
+    cr = cracks(195, 81, 0.0013, 0.015) * (1 - stones) * 0.75
+    dry = noise(196, 2.3, hi=0.06)
+    base = mix(rgb(122, 98, 72), rgb(156, 130, 96), ss(dry, 0.3, 0.74))
+    base = base * (0.74 + 0.32 * clump[..., None] + 0.18 * fine[..., None])
+    st_col = mix(rgb(96, 88, 78), rgb(174, 162, 142), r[idx, 1]) * (0.85 + 0.3 * fine[..., None])
+    col = mix(base, st_col, stones * 0.9)
+    col = mix(col, rgb(58, 46, 34), cr * 0.9)
+    h = clump * 0.36 + fine * 0.18 + stones * (0.45 + 0.35 * r[idx, 2]) - cr * 0.65
+    rough = np.clip(0.95 - 0.16 * stones, 0.72, 0.98)
+    save('wasteland_loam', col, h, rough, nstr=9.0)
 
 
 def wood_painted_peeling():
@@ -425,7 +525,7 @@ def wood_painted_peeling():
 
 SETS = [silicate_brick, slate_corrugated, corrugated_painted, asphalt_cracked, concrete_panel, plaster_peeling,
         paint_chipped_metal, galvanized_sheet, plywood, tarp_canvas, tile_ceramic, linoleum_worn, roofing_felt,
-        gravel_fine, cobblestone, cracked_mud, wood_painted_peeling]
+        gravel_fine, cobblestone, cracked_mud, wasteland_sand, wasteland_loam, wood_painted_peeling]
 
 if __name__ == '__main__':
     want = set(sys.argv[1:])
