@@ -143,7 +143,7 @@ export class Camp {
     if (act === 'sit') {
       if (d > 4.5 || r.garage.of(p.id)) return;
       if (f.seated.includes(p.id)) { this.leave(p.id); return; }
-      const why = canCamp(r.enemies.map(e => ({ x: e.x, z: e.z, state: e.state, ally: e.ally, civil: e.def.civil })), r.mission?.events.ev?.kind === 'storm', f.x, f.z);
+      const why = canCamp(r.enemies.map(e => ({ x: e.x, z: e.z, state: e.state, ally: e.ally, civil: e.def.civil, beast: e.def.beast })), r.mission?.events.ev?.kind === 'storm', f.x, f.z);
       if (why) { r.fx.push({ k: 'deny', id: 'camp', text: why }); return; }
       if (f.seated.length >= 6) { r.fx.push({ k: 'deny', id: 'camp', text: 'У костра нет свободных мест' }); return; }
       this.leave(p.id);
@@ -254,7 +254,7 @@ export class Camp {
     }
 
     const storm = r.mission?.events.ev?.kind === 'storm';
-    const enemies = r.enemies.map(e => ({ x: e.x, z: e.z, state: e.state, ally: e.ally, civil: e.def.civil }));
+    const enemies = r.enemies.map(e => ({ x: e.x, z: e.z, state: e.state, ally: e.ally, civil: e.def.civil, beast: e.def.beast }));
     let anyWait = false;
 
     for (const [id, f] of this.fires) {
@@ -284,6 +284,7 @@ export class Camp {
       // если рядом опасность — привал прерывается
       const danger = canCamp(enemies, storm, f.x, f.z);
       if (danger && f.seated.length) {
+        r.fx.push({ k: 'deny', id: 'camp', text: danger });   // не молча: та же причина, что при отказе
         f.seated = []; f.harmonica = []; f.phase = 'idle'; f.restT = 0; f.savedThisRest = false; f.question = undefined; f.storyTold = false; f.waitTo = undefined;
         this.dirty = true; continue;
       }

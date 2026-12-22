@@ -492,8 +492,8 @@ export function VaultsHud({ state, onCmd }: { state?: MsgVaults | null; onCmd?: 
     borderColor: theme.crtColor,
     boxShadow: `0 0 28px ${theme.crtColor}33, inset 0 0 22px rgba(0,0,0,0.65)`,
     maxWidth: 880,
-    width: '92vw',
-    maxHeight: '86vh',
+    width: 'calc(92vw / var(--ui, 1))',
+    maxHeight: 'calc(86vh / var(--ui, 1))',
     overflowY: 'auto',
   };
 

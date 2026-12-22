@@ -374,6 +374,8 @@ export class UnionController {
     this.room.giveXp(60, 'Пропуск на Пост № 3'); m.sync(); this.sync();
   }
 
+  /** Фальшивые облигации: три партии в день на весь отряд */
+  private printed = { day: 0, n: 0 };
   private beds = new Map<string, { day: number; n: number }>();
   /** Работа в теплице: 10 облигаций за полив, три раза в день */
   waterBeds(p: Player): boolean {
@@ -514,6 +516,9 @@ export class UnionController {
       this.deny('union', 'Нужна «Печатная форма облигации» со стола казначея Шпака');
       return false;
     }
+    const n = this.printed.day === this.room.worldDay ? this.printed.n : 0;
+    if (n >= 3) { this.deny('union', 'Краска кончилась. Новую привезут завтра'); return false; }
+    this.printed = { day: this.room.worldDay, n: n + 1 };
     this.giveItems(p, { union_bond: R02_CONFIG.counterfeitBatchBonds }, 'Подпольный печатный станок');
     this.counterfeitDrops = Math.max(-0.8, this.counterfeitDrops + R02_CONFIG.counterfeitRateHit);
     this.counterfeitHeat = Math.min(100, this.counterfeitHeat + R02_CONFIG.counterfeitHeatStep);

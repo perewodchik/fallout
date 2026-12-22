@@ -1097,6 +1097,13 @@ export class ShowController {
   // ВЫДАЧА ПРИЗОВ, РАСЧЁТ СТАВОК ВАРВАРЫ, СЛАВА И ДОСКА ПОЗОРА
   // ════════════════════════════════════════════════════════════════════════════
 
+  /** Враги исчезли не победой (Mission.foesLost): отряд лёг под турелями — утешительный приз, а не приз за храбрость */
+  foesLost() {
+    if (this.phase !== 'final_turrets') return;
+    this.setHost('Санитары! Унесите участников. И дайте им что-нибудь на память.', 'applause');
+    this.finishWithPrizes('consolation');
+  }
+
   private finishWithPrizes(outcome: DoorContent | null, is2077Finale = false) {
     this.clearStudioTurrets();
     const totalScore = this.effectiveTeamScore();

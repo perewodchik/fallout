@@ -79,7 +79,7 @@ export class Efir {
     }
     if (this.id === 'mother') {
       this.say(LENYA, 'Четвёртый голос. И у нас гости от Матери Атома. Пока просто стоят.');
-      this.r.enemies = this.r.enemies.filter(e => e.tag !== 'efir_cult'); EFIR_CULT.forEach((_, i) => { const [x, z] = EFIR_FROM[i % 2]; this.put('cult', { ...ENEMIES.raider, name: 'Свидетель Воронки' }, x + i, z + i, true); });
+      this.r.enemies = this.r.enemies.filter(e => e.tag !== 'efir_cult'); this.cult();
     }
     if (this.id === 'final') { this.say(LENYA, 'Всё. Тихо. Слушайте приёмник.'); for (const [who, text] of EFIR_REPLIES) this.say(who, text); this.say(LENYA, 'Последнее слово ваше. Микрофон на пульте.'); }
     this.changed();
@@ -137,6 +137,9 @@ export class Efir {
     if (this.id === 'mother' && (this.mother === 'ask' || this.mother === 'war')) return 'mother';
     return this.id === 'final' && this.m.flags.efir_final ? 'final' : '';
   }
+
+  /** Свита Матери Атома: приходят мирно */
+  private cult() { EFIR_CULT.forEach((_, i) => { const [x, z] = EFIR_FROM[i % 2]; this.put('cult', { ...ENEMIES.raider, name: 'Свидетель Воронки' }, x + i, z + i, true); }); }
 
   // ——— фургон ———
   private driveVan() {
@@ -207,6 +210,12 @@ export class Efir {
   onHurt(e: Enemy) {
     if (e.tag === 'efir_sit') this.scare();
     if (e.tag === 'efir_cult' && e.passive) { if (this.live && this.id === 'mother' && this.mother !== 'ok') this.war(); else for (const o of this.mine('cult')) { o.passive = false; o.alert = 30; } }
+  }
+  /** Враги исчезли не победой (Mission.foesLost): дикие придут снова, Мать Атома снова ждёт ответа вместе со свитой */
+  foesLost() {
+    if (!this.live) return;
+    if (this.wild === 'out') this.wild = '';
+    if (this.id === 'mother' && this.mother !== 'ok') { this.cult(); if (this.mother === 'war') { this.mother = 'ask'; this.flag('efir_answer', true); } this.changed(); }
   }
   onKilled(e: Enemy) { this.steps.delete(e.id); if (e.tag === 'efir_van' && (this.van === 'jam' || this.van === 'come')) this.broken(e); }
   use(p: Player, it: Interactable): string {

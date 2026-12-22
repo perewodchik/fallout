@@ -10,6 +10,7 @@ import { Fort } from './Fort';
 import { createCharacter } from './char/character';
 import { sfx } from './sfx';
 import { kb } from './input';
+import { chosen, source } from './target';
 
 const H = Math.PI / 2;
 const UNDER: Look = { sex: 'm', skin: '#3a3a38', hair: '', hairColor: '#111', beard: false, suit: '#22252a', trim: '#22252a', num: '', height: 1, build: 0.6, dirt: 0.6 };
@@ -47,7 +48,9 @@ export function Arsenal() {
 }
 
 // ——— управление и приборы ———
-export function nearSuit(): PowerSuit | null {
+export const nearSuit = () => chosen<PowerSuit>('suit');
+source('suit', () => { const s = closestSuit(); return s ? [{ x: s.x, z: s.z, d: Math.hypot(s.x - net.me.x, s.z - net.me.z), v: s }] : []; });
+function closestSuit(): PowerSuit | null {
   if (net.vitals.state !== PS.Ok || net.suitOf(net.id!) || net.seatOf(net.id!)) return null;
   return net.suits.filter(s => !s.by && Math.hypot(s.x - net.me.x, s.z - net.me.z) < SUIT_REACH).sort((a, b) => Math.hypot(a.x - net.me.x, a.z - net.me.z) - Math.hypot(b.x - net.me.x, b.z - net.me.z))[0] ?? null;
 }

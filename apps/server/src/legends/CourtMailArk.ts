@@ -333,7 +333,7 @@ export class CourtController {
       case 'court_reset_board': {
         // главное дело (L03) и уже открытое с доски сначала доводят до приговора; номер дела выбирает сервер — одно и то же не пересудить
         if (this.state.phase !== 'done') { this.room.fx.push({ k: 'deny', id: p.id, text: 'Сначала закончите текущее дело' }); return true; }
-        const seed = this.room.worldDay * 1440 + Math.floor(this.room.worldTime); if (seed === this.boardSeed) return true;
+        const seed = this.room.worldDay * 1440 + Math.floor(this.room.worldTime); if (this.boardSeed && Math.floor(this.boardSeed / 1440) === this.room.worldDay) { this.room.fx.push({ k: 'deny', id: p.id, text: 'На сегодня дел больше нет. Приходите завтра' }); return true; }
         this.boardSeed = seed;
         this.def = generateBoardCase(seed);
         this.state = createCaseState(this.def);
@@ -754,9 +754,10 @@ export class MailController {
           this.room.fx.push({ k: 'deny', id: 'mail', text: check.reason ?? 'Нельзя подделать письмо' });
           return true;
         }
+        const first = entry.forgedIdx === null;   // опыт — за письмо, а не за каждую правку
         entry.forgedIdx = vIdx;
         entry.sealed = true; // Аккуратно запечатываем обратно после подделки
-        this.room.giveXp(20, `Подделка письма: ${def.subject}`);
+        if (first) this.room.giveXp(20, `Подделка письма: ${def.subject}`);
         this.room.mission?.say(p.name, `Письмо переписано («${def.forgedVariants[vIdx].label}») и снова запечатано.`);
         this.broadcast();
         this.room.saveAll();

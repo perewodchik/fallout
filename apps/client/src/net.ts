@@ -61,7 +61,7 @@ export class Net {
     if (m.stock) b.stock = m.stock; if (m.raid !== undefined) b.raid = m.raid; if (m.piles) b.piles = m.piles;
     if (m.full || m.add || m.del) setBuilt(b.pieces.values()); b.version++; this.questVersion++;
   }
-  car(what: 'door' | 'swap' | 'horn' | 'fix') { this.room.send('car', { do: what }); }
+  car(what: 'door' | 'swap' | 'horn' | 'fix' | 'unstick') { this.room.send('car', { do: what }); }
   /** Фургон-глушилка у «Волны»: в него упираются, как в машину */
   private jamBody() { for (const e of this.enemies.values()) if (e.type === 'jamvan' && e.view.state !== ES.Dead) return { id: -1, x: e.view.x, y: floorAt(e.view.x, e.view.z), z: e.view.z, yaw: e.view.yaw + Math.PI, def: CARS.farmer, v: 0 }; return null; }
   private blobs(me: number): Blob[] { const jam = this.jamBody(); return [...(jam ? carBlobs(jam, jam.def) : []), ...[...this.cars.values()].filter(c => c.id !== me).flatMap(c => carBlobs(c.view, CARS[c.type])), ...NPCS.filter(n => levelAt(n.x) === 4 && n.z > -62 && (!n.stages || n.stages.includes(this.quest.stage))).map(n => ({ x: n.x, z: n.z, r: 0.35 }))]; }
@@ -324,7 +324,7 @@ export class Net {
   craft(id: string) { this.room.send('craft', { id }); }
   unmod(slot: string) { this.room.send('unmod', { slot }); }
   job(id: string, act: 'take' | 'turnin') { this.room.send('job', { id, act }); }
-  setLook(look: Look) { this.room.send('look', { look }); }
+  setLook(look: Look) { this.room.send('mirror', { look }); }
   closePanel() { if (this.panel?.kind === 'loot') this.room.send('lootClose'); this.panel = null; this.lootBox = null; this.shop = null; this.questVersion++; }
 
   private onSnap(m: MsgSnap) {

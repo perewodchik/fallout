@@ -43,6 +43,8 @@ export interface TapeProgress {
 
 export interface LegendsSave {
   flags: WorldFlags;
+  /** Прошлый номер соединения каждого героя: heroId → id */
+  lastId?: Record<string, string>;
   delayed: DelayedEffect[];
   tapes?: TapeProgress;
   cases?: CaseEntry[];

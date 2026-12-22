@@ -107,15 +107,15 @@ function makeYardLife(b: Build) {
   // склад горючего у ангара: бочки, ручной насос, лужа
   for (const [i, [x, z]] of [[491.6, 673.8], [492.4, 673.8], [493.2, 673.8], [491.6, 674.7], [492.4, 674.7], [493.2, 674.9]].entries()) { const m: Mat = i % 3 === 1 ? 'rust' : 'red'; b.cyl(m, x, 0.45, z, 0.29, 0.9, undefined, 0.29, 16); for (const y of [0.3, 0.6]) b.torus('dark', x, y, z, 0.295, 0.015, [Math.PI / 2, 0, 0]); }
   b.cyl('steel', 492.4, 1.15, 673.8, 0.03, 0.5).box('red', 492.4, 1.4, 673.8, 0.16, 0.2, 0.12).cyl('dark', 492.55, 1.45, 673.8, 0.015, 0.4, [0, 0, 1.2]);
-  b.cyl('black', 492.4, 0.068, 676.0, 0.9, 0.006, undefined, 1.2, 18);
+  b.stain(492.4, 0.07, 676, 1.1);
   // генератор Цитадели: кожух, выхлоп, кабели по земле к стене
   b.box('green', 485, 0.7, 627, 2.2, 1.2, 1.2).box('dark', 485, 1.33, 627, 2.3, 0.06, 1.3).box('steel', 484, 0.7, 627.61, 0.6, 0.5, 0.02).box('amber', 484.2, 0.95, 627.62, 0.12, 0.06, 0.01);
   b.cyl('rust', 485.8, 1.8, 626.7, 0.07, 1.0).cyl('dark', 485.8, 2.32, 626.7, 0.1, 0.06).box('dark', 485, 0.05, 627, 2.4, 0.1, 1.4);
   for (const [k, m] of [[-0.25, 'black'], [0.15, 'dark']] as const) b.pipe(m, 483.9, 627 + k, 481.4, 627 + k * 1.6, 0.075, 0.03, false);
   // пятна масла под техникой, колеи от ворот к ангару
-  for (const [x, z, r] of [[517.6, 659.2, 1.4], [515.4, 660.4, 0.8], [474.4, 658.6, 1.2], [470.8, 657.9, 0.7], [468, 666, 1.6]] as const) b.cyl('black', x, 0.067, z, r, 0.004, undefined, r * 0.8, 20);
+  for (const [x, z, r] of [[517.6, 659.2, 1.4], [515.4, 660.4, 0.8], [474.4, 658.6, 1.2], [470.8, 657.9, 0.7], [468, 666, 1.6]] as const) b.stain(x, 0.068, z, r);
   { const c = new THREE.CatmullRomCurve3([[529, 636], [512, 644.5], [494, 653.5], [480, 661.5], [468.5, 665.8]].map(([x, z]) => new THREE.Vector3(x, 0, z))), P = c.getSpacedPoints(30);
-    for (let i = 0; i < P.length - 1; i++) { const p = P[i], q = P[i + 1], l = p.distanceTo(q), yaw = Math.atan2(q.x - p.x, q.z - p.z); for (const k of [-0.9, 0.9]) b.box('soil', (p.x + q.x) / 2 + Math.cos(yaw) * k, 0.064, (p.z + q.z) / 2 - Math.sin(yaw) * k, 0.34, 0.006, l + 0.05, [0, yaw, 0]); } }
+    for (let i = 0; i < P.length - 1; i++) { const p = P[i], q = P[i + 1], l = p.distanceTo(q), yaw = Math.atan2(q.x - p.x, q.z - p.z); for (const k of [-0.9, 0.9]) b.add('rut', new THREE.PlaneGeometry(0.4, l), [(p.x + q.x) / 2 + Math.cos(yaw) * k, 0.066, (p.z + q.z) / 2 - Math.sin(yaw) * k], [-Math.PI / 2, yaw, 0]); } }
   // песок, нанесённый ветром к подножию стен
   const drift = (x: number, z: number, len: number, along: boolean) => { const g = new THREE.CylinderGeometry(1, 1, len, 10, 1, false, 0, Math.PI); g.rotateZ(Math.PI / 2); g.scale(1, 0.32, 1.1); if (!along) g.rotateY(Math.PI / 2); b.add('sand', g, [x, 0.02, z]); };
   for (const [x, z, len] of [[460, 607.8, 6], [497, 607.8, 4], [523, 607.8, 5]] as const) drift(x, z, len, true);

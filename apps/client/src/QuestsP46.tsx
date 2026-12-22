@@ -455,7 +455,7 @@ export function QuestsP46Props3D() {
 // ============================================================================
 
 const panelStyle = {
-  maxHeight: '84vh',
+  maxHeight: 'calc(84vh / var(--ui, 1))',
   overflowY: 'auto' as const,
 };
 

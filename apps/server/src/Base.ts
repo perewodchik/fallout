@@ -178,6 +178,9 @@ export class Base {
     m.towns.story.onBaseRaidWon();
   }
 
+  /** Враги исчезли не победой (Mission.foesLost): налёт проигран, наград нет */
+  foesLost() { if (this.raid) this.endRaid(false); }
+
   update(dt: number) {
     if (!this.open()) { if (this.raid) this.raid = null; return; }
     if (this.raidRest > 0) this.raidRest -= dt;

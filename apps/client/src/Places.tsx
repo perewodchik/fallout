@@ -162,10 +162,10 @@ function Pile({ b }: { b: Box }) {
       <primitive object={junk} /><primitive object={rubber} />
       {/* радиомачта с прожектором на вершине Горы и вывеска города (башенный кран Шурупа стоит рядом) */}
       <group position={[b.x + 1, 0, b.z]}>
-        <mesh position={[0, b.h + 2.2, 0]} material={MAT.rust()} castShadow><cylinderGeometry args={[0.12, 0.22, 4.4, 8]} /></mesh>
+        <mesh position={[0, (b.h + 4.4) / 2, 0]} material={MAT.rust()} castShadow><cylinderGeometry args={[0.12, 0.3, b.h + 4.4, 8]} /></mesh>
         <mesh position={[0, b.h + 4.2, 0]} material={BARS}><boxGeometry args={[2.2, 0.08, 0.08]} /></mesh>
         {[-0.9, 0.9].map(dx => <mesh key={dx} position={[dx, b.h + 4.35, 0]} material={GLOW}><sphereGeometry args={[0.14, 8, 6]} /></mesh>)}
-        <Sign text="ГОРА МУСОРА" sub="торг · ночлег · ремонт" pos={[0, b.h + 1.4, 3.2]} w={5} />
+        <Sign text="ГОРА МУСОРА" sub="торг · ночлег · ремонт" pos={[0, b.h + 1.4, 0.32]} w={5} />
       </group>
     </>
   );
@@ -343,7 +343,8 @@ function PBox({ b, i }: { b: Box; i: number }) {
     </group>;
     case 'kiosk': return <group position={at}>
       <mesh position-y={b.h / 2} geometry={geo} material={MAT.planks()} castShadow receiveShadow />
-      {[-1, 1].map(s => <mesh key={s} position={b.w > b.d ? [s * (b.w / 2 - 0.1), 1.2, -b.d / 2 - 0.8] : [b.w / 2 + 0.8, 1.2, s * (b.d / 2 - 0.1)]} material={MAT.rust()}><boxGeometry args={[0.08, 2.4, 0.08]} /></mesh>)}
+      {/* четыре стойки доходят до самого ската: навес держится, а не парит */}
+      {[-1, 1].flatMap(s => [-1, 1].map(e => { const along = b.w > b.d, a = s * ((along ? b.w : b.d) / 2 - 0.1), c = -0.5 + e * 1.05, h = 2.35 - (c + 0.5) * Math.tan(0.25); return <mesh key={`${s}${e}`} position={along ? [a, h / 2, c] : [-c, h / 2, a]} material={MAT.rust()}><boxGeometry args={[0.08, h, 0.08]} /></mesh>; }))}
       <mesh position={b.w > b.d ? [0, 2.35, -0.5] : [0.5, 2.35, 0]} rotation={b.w > b.d ? [0.25, 0, 0] : [0, 0, 0.25]} material={MAT.ironRoof()} castShadow><boxGeometry args={b.w > b.d ? [b.w + 0.6, 0.05, 2.4] : [2.4, 0.05, b.d + 0.6]} /></mesh>
     </group>;
     case 'safe': return <group position={at}>

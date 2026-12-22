@@ -32,6 +32,16 @@ function canvas(w: number, h: number, draw: (g: CanvasRenderingContext2D) => voi
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')!);
   const t = new THREE.CanvasTexture(c); if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
+/** Масляное пятно: кляксы, гуще к середине, край рваный */
+const blot = () => canvas(256, 256, g => {
+  const h = (n: number) => { const v = Math.sin(n * 127.1) * 43758.5; return v - Math.floor(v); };
+  for (let i = 0; i < 90; i++) { const a = h(i) * 6.28, r = h(i + 200) ** 0.7 * 84, s = (1 - r / 128) * 34 * (0.4 + h(i + 400)), x = 128 + Math.cos(a) * r, y = 128 + Math.sin(a) * r, q = g.createRadialGradient(x, y, 0, x, y, s); q.addColorStop(0, 'rgba(255,255,255,.34)'); q.addColorStop(0.7, 'rgba(255,255,255,.2)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(x - s, y - s, s * 2, s * 2); }
+}, false);
+/** Колея: след протектора поперёк ленты, местами стёрт */
+const rutMap = () => canvas(64, 512, g => {
+  const h = (n: number) => { const v = Math.sin(n * 91.7) * 43758.5; return v - Math.floor(v); };
+  for (let y = 0; y < 512; y += 8) { const k = Math.max(0, 0.15 + 0.85 * Math.sin(y / 512 * 6.28 + 1) ** 2 - h(y) * 0.35), m = 4 + h(y + 3) * 9; g.fillStyle = `rgba(255,255,255,${(k * 0.45).toFixed(2)})`; g.fillRect(m, y, 64 - m * 2, 8); g.fillStyle = `rgba(255,255,255,${(k * 0.6).toFixed(2)})`; g.fillRect(m + 3, y + 1, 26 - m, 4); g.fillRect(36, y + 3, 26 - m, 4); }
+});
 let seed = 7; const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
 /** Крашеный металл: выцветшие пятна, подтёки, сколы до грунта и ржавчины по кромкам листов, царапины; seam — шаг стыков, доля плитки */
 const paint = (base: string, seams: number[] = []) => canvas(1024, 1024, g => {
@@ -96,7 +106,10 @@ function makeMats() {
     rib: sheet('#59646c', [], { metalness: 0.55, roughness: 0.45 }), dark: std({ color: '#23282c', metalness: 0.6, roughness: 0.5 }), black: std({ color: '#08090a', metalness: 0.2, roughness: 0.9 }),
     yellow: sheet('#d8a624', [], { metalness: 0.2, roughness: 0.55 }), hazard: std({ map: hazard(), metalness: 0.2, roughness: 0.6 }), red: sheet('#9a2a1e', [], { metalness: 0.3, roughness: 0.5 }),
     copper: std({ color: '#a8643a', metalness: 0.85, roughness: 0.38 }), bronze: std({ color: PAL.bronze, metalness: 0.75, roughness: 0.5 }), pipe: sheet('#7c8a86', [], { metalness: 0.5, roughness: 0.42 }), steel: tinted(pbr('metal_plate', 1, { metal: 1 }), '#8d9499'), steelRound: sheet(PAL.steel, [], { metalness: 0.6, roughness: 0.45 }),
-    floorTech: tinted(pbr('metal_plate', 1, { metal: 1 }), '#5d676e', { roughness: 0.85 }), concrete: tinted(pbr('cracked_concrete_wall', 1), '#8f8d86'), ceil: std({ map: canvas(512, 512, g => { g.fillStyle = '#7f827c'; g.fillRect(0, 0, 512, 512); for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${rnd() < 0.5 ? '255,255,255' : '20,20,20'},${rnd() * 0.07})`; g.fillRect(rnd() * 512, rnd() * 512, 3, 3); } for (let i = 0; i < 26; i++) { const x = rnd() * 512, y = rnd() * 512, r = 15 + rnd() * 70, a = g.createRadialGradient(x, y, 0, x, y, r); a.addColorStop(0, `rgba(80,58,32,${0.05 + rnd() * 0.09})`); a.addColorStop(0.6, 'rgba(80,58,32,.04)'); a.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = a; g.fillRect(0, 0, 512, 512); } g.strokeStyle = '#3c3f3c'; g.lineWidth = 6; g.strokeRect(0, 0, 256, 256); g.strokeRect(256, 256, 256, 256); g.strokeRect(0, 0, 512, 512); }), roughness: 1, metalness: 0 }),
+    floorTech: tinted(pbr('metal_plate', 1, { metal: 1 }), '#5d676e', { roughness: 0.85 }), concrete: tinted(pbr('cracked_concrete_wall', 1, { soft: 0.45 }), '#8f8d86'), ceil: std({ map: canvas(512, 512, g => { g.fillStyle = '#7f827c'; g.fillRect(0, 0, 512, 512); for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${rnd() < 0.5 ? '255,255,255' : '20,20,20'},${rnd() * 0.07})`; g.fillRect(rnd() * 512, rnd() * 512, 3, 3); } for (let i = 0; i < 26; i++) { const x = rnd() * 512, y = rnd() * 512, r = 15 + rnd() * 70, a = g.createRadialGradient(x, y, 0, x, y, r); a.addColorStop(0, `rgba(80,58,32,${0.05 + rnd() * 0.09})`); a.addColorStop(0.6, 'rgba(80,58,32,.04)'); a.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = a; g.fillRect(0, 0, 512, 512); } g.strokeStyle = '#3c3f3c'; g.lineWidth = 6; g.strokeRect(0, 0, 256, 256); g.strokeRect(256, 256, 256, 256); g.strokeRect(0, 0, 512, 512); }), roughness: 1, metalness: 0 }),
+    // масло и колеи на земле: полупрозрачная наклейка с рваным краем вместо чёрных овалов и лент
+    stain: std({ map: blot(), color: PAL.rustDark, transparent: true, opacity: 0.8, roughness: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    rut: std({ map: rutMap(), color: PAL.rustDark, transparent: true, opacity: 0.5, roughness: 1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     deck: sheet('#86705f', [0, 0.5], { metalness: 0.08, roughness: 0.92 }), rust: tinted(pbr('rusty_metal_02', 1, { metal: 1 }), '#a39a90'), shutter: tinted(pbr('painted_metal_shutter', 1, { metal: 0.4 }), '#8fa0aa'), wood: std({ map: canvas(512, 512, g => { for (let i = 0; i < 8; i++) { const y = i * 64, l = 26 + rnd() * 9; g.fillStyle = `hsl(${24 + rnd() * 5},${34 + rnd() * 8}%,${l}%)`; g.fillRect(0, y, 512, 64); for (let k = 0; k < 34; k++) { g.strokeStyle = `rgba(${rnd() < 0.65 ? '25,12,4' : '190,140,90'},${0.06 + rnd() * 0.13})`; g.lineWidth = 0.6 + rnd() * 1.6; const yy = y + rnd() * 64; g.beginPath(); g.moveTo(0, yy); g.bezierCurveTo(170, yy + rnd() * 8 - 4, 340, yy + rnd() * 8 - 4, 512, yy); g.stroke(); } g.fillStyle = 'rgba(10,5,2,.6)'; g.fillRect(0, y, 512, 2.5); g.fillRect((i * 197) % 512, y, 2.5, 64); } }), roughness: 0.62 }), leather: std({ color: '#4a2c1c', roughness: 0.55 }), white: std({ color: '#d9d8cf', roughness: 0.55 }), cloth: tinted(pbr('tarp_canvas', 1), '#3f6391', { roughness: 0.95 }),
     lamp: std({ color: '#fff6df', emissive: '#ffefc8', emissiveIntensity: 2.4 }), cold: std({ color: '#e8f6ff', emissive: '#bfe4ff', emissiveIntensity: 2.2 }), amber: std({ color: '#ffb347', emissive: '#ff9a20', emissiveIntensity: 2 }), grow: std({ color: '#ffd0ff', emissive: '#d56bff', emissiveIntensity: 1.6 }), sky: std({ color: '#fff2d2', emissive: '#ffe9bd', emissiveIntensity: 2.6 }),
     crateBox: tinted(pbr('plywood', 1), PAL.sand, { roughness: 0.85, vertexColors: false }), doorLeaf: new THREE.MeshStandardMaterial({ map: paint('#6f7c82', [0]), metalness: 0.55, roughness: 0.4 }), prop: new THREE.MeshStandardMaterial({ color: '#8a6a42', roughness: 0.8 }),
@@ -181,6 +194,15 @@ export class Build {
     g.setAttribute('color', new THREE.BufferAttribute(c, 3)); const ng = g.index ? g.toNonIndexed() : g; ng.deleteAttribute('uv1');
     if (!this.parts.has(mat)) this.parts.set(mat, []); this.parts.get(mat)!.push(ng);
     if (WC_WHERE()) { if (!this.where.has(mat)) { this.where.set(mat, []); this.softs.set(mat, []); } this.where.get(mat)!.push(whereOf(new Error().stack)); this.softs.get(mat)!.push(this.soft); }
+    return this;
+  }
+  /** Пятно на земле поперечником 2r: масло, сажа */
+  stain(x: number, y: number, z: number, r: number) { return this.add('stain', new THREE.PlaneGeometry(r * 2.4, r * 2.1), [x, y, z], [-Math.PI / 2, (x * 7 + z * 3) % 6.28, 0]); }
+  /** Кустик на грядке: стебель и листья в разные стороны вместо шара на палочке; h — высота, fruit — плоды среди листьев */
+  sprout(x: number, y: number, z: number, h: number, fruit?: Mat, n = 6) {
+    const q = Math.abs(Math.sin(x * 12.9 + z * 78.2)); this.box('leaf', x, y + h * 0.45, z, 0.018, h * 0.9, 0.018);
+    for (let k = 0; k < n; k++) { const a = q * 6.28 + k * 2.4, t = (k + 0.6) / n, l = h * (0.62 - t * 0.3), up = 0.35 + t * 0.7; this.box(k % 3 ? 'leaf' : 'pine', x + Math.sin(a) * l * 0.42, y + h * (0.22 + t * 0.62), z + Math.cos(a) * l * 0.42, l * 0.42, 0.006, l, [-up, a, 0]); }
+    if (fruit) for (const k of [0, 1]) this.sphere(fruit, x + Math.sin(q * 9 + k * 3) * h * 0.2, y + h * (0.4 + k * 0.2), z + Math.cos(q * 9 + k * 3) * h * 0.2, 0.045);
     return this;
   }
   /** Грани уже поставленных коробок: «ось+сторона+координата» → прямоугольники. Две разные краски в одной плоскости мерцают при движении камеры */

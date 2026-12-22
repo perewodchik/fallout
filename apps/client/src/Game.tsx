@@ -34,7 +34,8 @@ import { Overlay } from './Overlay';
 import { Level } from './Level';
 import { SKY, SurfaceSky } from './Sky';
 import { nearSuit } from './Arsenal';
-import { interactHidden, lootTarget, nearInteract, nearLoot } from './MissionHud';
+import { view } from './target';
+import { interactHidden, lootTarget, nearFire, nearInteract, nearLoot } from './MissionHud';
 import { EMOTE_CLIP, WORK_CLIP, jobsNow, makeHands } from './char/work';
 import { useUI } from './store';
 import { POSTFX, drawFrame } from './postfx';
@@ -307,7 +308,9 @@ function LocalPlayer() {
       if (c === 'KeyE') { net.car('door'); return; }
       if (c === 'KeyF') { net.car('swap'); return; }
       if (c === 'KeyH' && seat[1] === 0) { net.car('horn'); return; }
-      if (seat[1] === 0 && c !== 'KeyV') { if (c === 'KeyR') net.car('fix'); return; }
+      if (seat[1] === 0 && c !== 'KeyV') { if (c === 'KeyR') {   // коротко — ремонт, держать секунду — вернуть застрявшую машину на дорогу
+        const t0 = performance.now(), iv = setInterval(() => { const down = held('KeyR'), long = performance.now() - t0 > 1000; if (down && !long) return; clearInterval(iv); net.car(long ? 'unstick' : 'fix'); }, 50);
+      } return; }
       if (c === 'KeyX') return;
     }
     if (!seat && !useUI.getState().pip && !net.panel && !net.dlg.node && buildKey(c)) return;   // режим стройки: свои клавиши
@@ -327,7 +330,7 @@ function LocalPlayer() {
       if (it && !downedNear && !using.current) { net.use(it.id, true); using.current = it.id; if (!it.hold && !it.lever && !it.npc && !it.to && it.id !== 'm00_lever') touch(...(spotOf(it).face ?? [it.x, it.z])); }
       else if (!it && !downedNear && nearSuit()) net.powerSuit('enter', nearSuit()!.id);
       else if (!it && !downedNear && car) net.car('door');
-      else if (!it && !downedNear && net.nearFire()) { net.campCmd({ do: 'sit', id: net.nearFire()!.id }); if (document.pointerLockElement) document.exitPointerLock(); }
+      else if (!it && !downedNear && nearFire()) { net.campCmd({ do: 'sit', id: nearFire()!.id }); if (document.pointerLockElement) document.exitPointerLock(); }
       else if (!it && !downedNear && nearPiece()) { net.build({ do: 'use', id: nearPiece()!.id }); sfx('pickup'); }
       else if (!it && !downedNear) { const l = nearLoot(); if (l) { if (l.x !== undefined) touch(l.x, l.z!); if (l.own) net.loot(l.id); else net.look(l.id); } else { const c = nearChair(); if (c) { sitDown(c); sfx('ui'); } } }
     }
@@ -496,6 +499,7 @@ function LocalPlayer() {
         camera.position.copy(headPos).addScaledVector(fwd, safeFwd);
       }
     }
+    view.me.x = net.me.x; view.me.y = net.me.y; view.me.z = net.me.z; view.eye.x = camera.position.x; view.eye.z = camera.position.z; view.yaw = look.yaw;   // клавиша E выбирает по взгляду (target.ts)
     const free = (window as any).__free as number[] | null; if (free) { camera.position.set(free[0], free[1], free[2]); camera.lookAt(free[3], free[4], free[5]); }   // снимки мест: e2e/look-at.mjs
     // граната: удержание G — дуга броска (дольше держишь — дальше), отпустил — бросок
     combatUI.arc = null;

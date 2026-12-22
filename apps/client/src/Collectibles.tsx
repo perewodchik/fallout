@@ -10,6 +10,7 @@ import {
 } from '@db/shared';
 import { net, flagOn } from './net';
 import { myProfile } from './prog';
+import { chosen, source } from './target';
 import { PAL } from './style/palette';
 import { basicMat, stdMat } from './style/materials';
 
@@ -30,7 +31,9 @@ function pyatakiVisible(it: CollectionItemDef, dist: number): boolean {
 }
 
 /** Ближайшая ненайденная физическая находка для подсказки [E] */
-export function nearCollectible(): CollectionItemDef | null {
+export const nearCollectible = () => chosen<CollectionItemDef>('col');
+source('col', () => { const c = closestCollectible(); return c?.at ? [{ x: c.at.x, z: c.at.z, d: Math.hypot(c.at.x - net.me.x, c.at.z - net.me.z), v: c }] : []; });
+function closestCollectible(): CollectionItemDef | null {
   if (net.vitals.state !== PS.Ok || net.vitals.carrying) return null;
   const lv = levelAt(net.me.x);
   let best: CollectionItemDef | null = null, bd = PICKUP_VIEW_DIST;
@@ -47,7 +50,10 @@ export function nearCollectible(): CollectionItemDef | null {
 }
 
 /** Ближайший стенд на базе «Атом-Ойл»: Стена трофеев или Доска позора */
-export function nearBaseBoard(): { kind: 'trophies' | 'shame'; name: string } | null {
+interface BoardView { kind: 'trophies' | 'shame'; name: string }
+export const nearBaseBoard = () => chosen<BoardView>('board');
+source('board', () => { const b = closestBoard(), at = b?.kind === 'trophies' ? BASE_TROPHY_WALL : BASE_SHAME_BOARD; return b ? [{ x: at.x, z: at.z, d: Math.hypot(at.x - net.me.x, at.z - net.me.z), v: b }] : []; });
+function closestBoard(): BoardView | null {
   if (net.vitals.state !== PS.Ok || levelAt(net.me.x) !== 4) return null;
   const dt = Math.hypot(net.me.x - BASE_TROPHY_WALL.x, net.me.z - BASE_TROPHY_WALL.z);
   const ds = Math.hypot(net.me.x - BASE_SHAME_BOARD.x, net.me.z - BASE_SHAME_BOARD.z);

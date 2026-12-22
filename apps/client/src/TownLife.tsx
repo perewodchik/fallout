@@ -128,7 +128,7 @@ const DRAW: Record<string, Draw> = {
   },
   bed: (o, v, x) => {
     o.box('wood', 0, 0.14, 0, 3, 0.28, 1.1).box('soil', 0, 0.28, 0, 2.9, 0.04, 1);
-    for (let i = 0; i < 16; i++) { const px = -1.3 + (i % 8) * 0.37, pz = i < 8 ? -0.24 : 0.24; if (v) o.cyl('leaf', px, 0.42, pz, 0.012, 0.28).ball(pick<Mat>(['red', 'yellow', 'lime', 'orange'], hash(i, x) * 4), px, 0.58, pz, 0.07); else o.ball('leaf', px, 0.38, pz, 0.1 + hash(i, x) * 0.05); }
+    for (let i = 0; i < 16; i++) { const px = -1.3 + (i % 8) * 0.37, pz = i < 8 ? -0.24 : 0.24; if (v) { o.cyl('leaf', px, 0.42, pz, 0.012, 0.28).cyl(pick<Mat>(['red', 'yellow', 'cream', 'orange'], hash(i, x) * 4), px, 0.57, pz, 0.075, 0.02, [0.3, 0, 0.2]).cyl('yellow', px, 0.582, pz, 0.025, 0.02, [0.3, 0, 0.2]); for (const s of [-1, 1]) o.box('leaf', px + s * 0.05, 0.4, pz, 0.12, 0.006, 0.05, [0, i, s * 0.5]); } else for (let k = 0; k < 6; k++) { const a = k * 1.05 + i, l = 0.15 + hash(i, x) * 0.05; o.box(k % 2 ? 'leaf' : 'pine', px + Math.sin(a) * 0.06, 0.34, pz + Math.cos(a) * 0.06, 0.12, 0.008, l, [-0.75, a, 0]); } }
   },
   sunflowers: (o, _v, x) => { for (let i = 0; i < 7; i++) { const px = -1.2 + i * 0.4, h = 1.4 + hash(i, x) * 0.7, pz = (hash(i, x + 1) - 0.5) * 0.4; o.cyl('leaf', px, h / 2, pz, 0.025, h).cyl('yellow', px, h, pz + 0.05, 0.21, 0.04, [H - 0.3, 0, 0]).cyl('soil', px, h, pz + 0.075, 0.1, 0.04, [H - 0.3, 0, 0]).box('leaf', px + 0.12, h * 0.55, pz, 0.26, 0.02, 0.14, [0, 0, 0.4]); } },
   /** Луговые цветы: кустик листьев, стебли разной высоты и плоские венчики, а не шарики на палочках */

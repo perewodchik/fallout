@@ -55,13 +55,18 @@ export class Garage {
     const at = this.of(p.id); if (!at || at[1] !== 0 || at[0].hornT > 0) return; const c = at[0]; c.hornT = 0.8; this.room.fx.push({ k: 'car', id: c.id, by: p.id, what: 'horn' });
     for (const e of this.room.enemies) if (!e.passive && !e.ally && Math.hypot(e.x - c.s.x, e.z - c.s.z) < 45) e.alert = Math.max(e.alert, 6);   // сигналят — значит, ужин приехал
   }
-  /** R: починить сталью из сумки; целая и застряла — вернуть туда, где ехала нормально */
+  /** Удержание R: застряла — вернуть туда, где ехала нормально. При любом корпусе и без стали */
+  unstick(p: Player) {
+    const at = this.of(p.id); if (!at || at[1] !== 0 || at[0].held || Math.abs(carSpeed(at[0].s)) > 1) return; const c = at[0];
+    c.s = { ...c.safe, vx: 0, vy: 0, vz: 0, steer: 0 };
+  }
+  /** R: починить сталью из сумки */
   fix(p: Player) {
     const at = this.of(p.id); if (!at || Math.abs(carSpeed(at[0].s)) > 1) return; const c = at[0];
     if (c.hp < c.def.hp - 1) {
       if ((p.inv[CAR_FIX.item] ?? 0) < CAR_FIX.n) { this.room.fx.push({ k: 'deny', id: p.id, text: `Ремонт: нужна сталь ×${CAR_FIX.n}` }); return; }
       this.room.take(p, CAR_FIX.item, CAR_FIX.n); c.hp = Math.min(c.def.hp, c.hp + c.def.hp * CAR_FIX.hp); c.fuse = 0; this.room.fx.push({ k: 'car', id: c.id, by: p.id, what: 'fix' });
-    } else { c.s = { ...c.safe, vx: 0, vy: 0, vz: 0, steer: 0 }; }
+    }
   }
   hurt(c: Car, dmg: number) { if (c.gone || c.fuse || dmg <= 0) return; c.hp = Math.max(0, c.hp - dmg); if (c.hp <= 0) { c.fuse = CAR_FUSE; this.room.fx.push({ k: 'car', id: c.id, by: '', what: 'fire' }); } }
   boom(c: Car) {

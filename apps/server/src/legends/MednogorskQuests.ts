@@ -118,7 +118,7 @@ export class MednogorskController {
   private l09HasDisguise = false;
   private l09WearingMask = false;
   private l09Suspicion = 0;
-  private l09Blown = false;
+  private l09Blown = false; private l09BlownDay = 0;
   private l09GateOpened = false;
   private l09InsiderId: string | null = null;
   private l09SpotterId: string | null = null;
@@ -742,7 +742,7 @@ export class MednogorskController {
     this.l09Suspicion = clampSuspicion(this.l09Suspicion + delta);
     if (this.l09Suspicion >= 100) {
       this.l09Blown = true;
-      this.leg.set('l09_blown', true);
+      this.l09BlownDay = this.room.worldDay; this.leg.set('l09_blown', true);
       for (const e of this.room.enemies) if (e.tag.startsWith('wild:wheel') && e.state !== ES.Dead) { e.passive = false; e.alert = Math.max(e.alert, 20); }
       this.say('Король Покрышек', 'Это не Сыч! Ребята, бей чужака!');
       const def = ENEMIES.raider;
@@ -790,6 +790,7 @@ export class MednogorskController {
 
   private l09LootStash(p: Player) {
     if (this.l09StashLooted) { this.deny('l09_stash', 'Общак Короля уже обчищен.'); return; }
+    if (!this.l09Active && !this.room.mission?.flags.kingDead) { this.deny('l09_stash', 'Общак под охраной. Подойти к нему может только свой, в куртке Сыча'); return; }
     const lock = skillValue(p.profile, 'Взлом');
     const hasKey = !!(p.inv.king_key);
     if (!hasKey && lock < 60) {
@@ -998,6 +999,12 @@ export class MednogorskController {
   // L10 · МЕХАНИКА 15 («ПОМНЯЩИЕ»): ПЕРЕДАЧА ИДЁТ В Efir.ts, ЗДЕСЬ — ПОСЛЕДСТВИЯ
   // ============================================================================
 
+  /** Враги исчезли не победой (Mission.foesLost): «Витязь» снова на посту и ждёт отзыв, эфир возвращает гостей */
+  foesLost() {
+    if (this.l05Stage === 'hostile' && !this.l05Outcome) { this.l05Stage = 'challenge'; this.l05TriesLeft = VITYAZ_MAX_TRIES; this.sync(); }
+    this.efir.foesLost();
+  }
+
   onEnemyKilled(e: Enemy) { if (e.tag.startsWith('efir_')) this.efir.onKilled(e); }
 
   private l10FinishBroadcast(ending: L10Ending) {
@@ -1072,6 +1079,12 @@ export class MednogorskController {
       }
     }
 
+    // 1в. L09: раскрыли ещё у ворот, внутрь не попали — на другой день можно прийти заново (решение временное, вопрос владельцу)
+    if (this.l09Blown && !this.l09Active && !this.l09Completed && this.room.worldDay > this.l09BlownDay) {
+      this.l09Blown = this.l09GateOpened = false; this.l09Suspicion = 0; this.leg.set('l09_blown', false);
+      for (const e of this.room.enemies) if (e.tag.startsWith('wild:wheel') && e.state !== ES.Dead) { e.passive = true; e.alert = 0; e.target = ''; }
+      this.say('Рация', 'Ржавый проспался и вчерашнего не помнит. Наденьте куртку Сыча и попробуйте ворота ещё раз.'); this.sync();
+    }
     // 1б. L09: вышли за ворота «Колеса», сделав дело (или раскрытыми) — задание закрыто
     if (this.l09Active && !this.l09Completed) {
       const inside = this.l09AnyInside();
@@ -1228,7 +1241,7 @@ export class MednogorskController {
         hasDisguise: this.l09HasDisguise,
         wearingMask: this.l09WearingMask,
         suspicion: this.l09Suspicion,
-        blown: this.l09Blown,
+        blown: this.l09Blown, blownDay: this.l09BlownDay,
         gateOpened: this.l09GateOpened,
         insiderId: this.l09InsiderId,
         spotterId: this.l09SpotterId,
@@ -1284,7 +1297,7 @@ export class MednogorskController {
       this.l09HasDisguise = !!raw.l09.hasDisguise;
       this.l09WearingMask = !!raw.l09.wearingMask;
       this.l09Suspicion = clampSuspicion(Number(raw.l09.suspicion ?? 0));
-      this.l09Blown = !!raw.l09.blown;
+      this.l09Blown = !!raw.l09.blown; this.l09BlownDay = Number(raw.l09.blownDay) || 0;
       this.l09GateOpened = !!raw.l09.gateOpened;
       this.l09InsiderId = raw.l09.insiderId ?? null;
       this.l09SpotterId = raw.l09.spotterId ?? null;

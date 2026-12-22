@@ -6,6 +6,7 @@ import { BASE, BLUEPRINTS, BUILD_CATS, BUILT, CELL, LEVEL, MAT_IDS, PAINTS, PIEC
 import { net } from './net';
 import { look } from './input';
 import { sfx } from './sfx';
+import { chosen, source } from './target';
 
 export interface Entry { id: string; name: string; plan?: boolean }
 export const entries = (cat: BuildCat): Entry[] => cat === 'plan' ? Object.entries(BLUEPRINTS).map(([id, b]) => ({ id, name: b.name, plan: true })) : Object.values(PIECES).filter(p => p.cat === cat);
@@ -104,7 +105,9 @@ export function buildKey(c: string): boolean {
   return true;
 }
 /** Предмет базы, которым можно воспользоваться (кровать, сундук, верстак, колокол, вывеска) */
-export function nearPiece(): Piece | null {
+export const nearPiece = () => chosen<Piece>('piece');
+source('piece', () => { const q = build.on ? null : closestPiece(); return q ? [{ x: q.x, z: q.z, d: Math.hypot(q.x - net.me.x, q.z - net.me.z), v: q }] : []; });
+function closestPiece(): Piece | null {
   if (!net.base.pieces.size || net.vitals.state !== PS.Ok || !inZone(net.me.x, net.me.z, 2)) return null; let best: Piece | null = null, bd = 2.2;
   for (const q of net.base.pieces.values()) { if (!PIECES[q.t].use || Math.abs((q.lv ? levelY(q.lv) : 0) - net.me.y) > 1) continue; const r = Math.hypot(q.x - net.me.x, q.z - net.me.z) - (q.t === 'bed' ? 0.6 : 0); if (r < bd) { bd = r; best = q; } }
   return best;

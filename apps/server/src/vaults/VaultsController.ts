@@ -73,10 +73,12 @@ export interface VaultsSave {
   v174DaysLeft: number;
   v174FilterBlocks: number;
   v189YesterdayCode: string;
-  v189DisputesDone: number;
+  v189DisputesDone: number; v189Modes?: Record<number, 'fair' | 'clubs' | 'bribe'>;
   v163ShiftNum: number;
   v163Stress: 0 | 1 | 2 | 3;
 }
+
+const V189_MODE = { fair: 'по-честному', clubs: 'в пользу Треф', bribe: 'за взятку Пик' } as const;
 
 export class VaultsController {
   flags: VaultFlags = {
@@ -126,7 +128,7 @@ export class VaultsController {
   // 189
   private v189YesterdayCode = '4712';
   private v189LastDraw: MsgVaults['v189']['lastDraw'] = null;
-  private v189DisputesDone = 0;
+  private v189DisputesDone = 0; private v189Modes: Record<number, 'fair' | 'clubs' | 'bribe'> = {};
   private v189Bets = new Map<string, { runnerId: number; chips: number }>();
   private v189Boosted = new Set<number>();
   private v189Scared = new Set<number>();
@@ -964,14 +966,17 @@ export class VaultsController {
   }
 
   private v189ResolveDispute(p: Player, dispute: 1 | 2 | 3, mode: 'fair' | 'clubs' | 'bribe') {
-    this.v189DisputesDone = Math.max(this.v189DisputesDone, dispute);
+    if (this.v189Modes[dispute]) { this.note(p, `Спор ${dispute} уже решён. Второй раз не судят.`); this.sync(p.id); return; }
+    this.v189Modes[dispute] = mode; this.v189DisputesDone = Object.keys(this.v189Modes).length;
     if (mode === 'bribe') this.giveVaultItems(p, { v189_chips: 60 }, 'Взятка крыла Пик');
     if (this.v189DisputesDone >= 3) {
-      this.setFlag('v189_croupier', mode);
-      this.completeQuest('q189_croupier', mode);
-      this.say('Зал Жребия 189', `Все 3 спора Крупье дня рассужены (итог: ${mode}).`);
+      // итог дня — чего было больше из трёх; поровну — решает последний спор
+      const all = Object.values(this.v189Modes), end = all.find(m => all.filter(o => o === m).length > 1) ?? mode;
+      this.setFlag('v189_croupier', end);
+      this.completeQuest('q189_croupier', end);
+      this.say('Зал Жребия 189', `Все три спора рассужены. Зал решил: ${V189_MODE[end]}.`);
     } else {
-      this.note(p, `Спор ${dispute}/3 решён (${mode}).`);
+      this.note(p, `Спор ${dispute} решён: ${V189_MODE[mode]}. Осталось ${3 - this.v189DisputesDone}.`);
     }
     this.sync();
     this.room.saveAll();
@@ -998,6 +1003,7 @@ export class VaultsController {
     } else {
       this.room.take(p, 'v189_chips', stake);
     }
+    const old = this.v189Bets.get(p.id); if (old) this.giveVaultItems(p, { v189_chips: old.chips }, 'Прежняя ставка снята');
     this.v189Bets.set(p.id, { runnerId, chips: stake });
     this.note(p, `Ставка принята: ${stake} фишек на «${runner.name}» (коэф. ×${runner.odds}).`);
     this.sync();
@@ -1045,7 +1051,7 @@ export class VaultsController {
     this.v189Bets.clear();
     this.v189Boosted.clear();
     this.v189Scared.clear();
-    this.completeQuest('q189_races', 'won');
+    if (totalPayout > 0) this.completeQuest('q189_races', 'won');
     this.say('Ипподром 189', `Финиш! Победил ${winner.name}! Выплата отряду: ${totalPayout} фишек.`);
     this.sync();
   }
@@ -1215,6 +1221,9 @@ export class VaultsController {
     this.sync();
     return true;
   }
+
+  /** Враги исчезли не победой (Mission.foesLost): налёт и «Техник» ждут отряд заново */
+  foesLost() { this.v189HeistIds = []; this.v189T3Ids = []; }
 
   /** Часы 189: утренний Жребий, ночной налёт «Туза», лечение гулей «Техником», зеркало флагов */
   private v189Step(dt: number) {
@@ -1400,7 +1409,7 @@ export class VaultsController {
       v174DaysLeft: this.v174DaysLeft,
       v174FilterBlocks: this.v174FilterBlocks,
       v189YesterdayCode: this.v189YesterdayCode,
-      v189DisputesDone: this.v189DisputesDone,
+      v189DisputesDone: this.v189DisputesDone, v189Modes: { ...this.v189Modes },
       v163ShiftNum: Number(this.flags.v163_shift_num ?? VAULT_163.initialShiftNum),
       v163Stress: (this.flags.v163_stress ?? 0) as 0 | 1 | 2 | 3,
     };
@@ -1421,6 +1430,8 @@ export class VaultsController {
     if (typeof d.v174FilterBlocks === 'number') this.v174FilterBlocks = Math.max(0, Math.min(3, Math.floor(d.v174FilterBlocks)));
     if (typeof d.v189YesterdayCode === 'string' && d.v189YesterdayCode) this.v189YesterdayCode = d.v189YesterdayCode;
     if (typeof d.v189DisputesDone === 'number') this.v189DisputesDone = Math.max(0, Math.min(3, Math.floor(d.v189DisputesDone)));
+    this.v189Modes = {}; for (let i = 1; i <= this.v189DisputesDone; i++) this.v189Modes[i] = 'fair';   // старое сохранение: сами решения не записаны
+    if (d.v189Modes) this.v189Modes = Object.fromEntries(Object.entries(d.v189Modes).filter(([, v]) => (v as string) in V189_MODE)) as typeof this.v189Modes;
     if (typeof d.v163ShiftNum === 'number') this.flags.v163_shift_num = d.v163ShiftNum;
     if (d.v163Stress === 0 || d.v163Stress === 1 || d.v163Stress === 2 || d.v163Stress === 3) this.flags.v163_stress = d.v163Stress;
     this.dream.restore(d);

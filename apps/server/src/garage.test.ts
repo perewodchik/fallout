@@ -71,3 +71,9 @@ test('Холмы: красная машина заперта в гараже д�
   use('h17_lever'); assert.ok(r.mission.flags.garage17); assert.ok(!WORLD.boxes.includes(GARAGE_DOOR)); put(497.3, 106.3); r.garage.toggle(a); assert.equal(c.seats[0], 'A');
   let s = carState(c.s.x, c.s.z, 0); for (let i = 0; i < 60 * 3; i++) s = carStep(s, { mx: 0, mz: -1, jump: false, sprint: false }, INPUT_DT, CARS.kometa); assert.ok(s.z < 98, `выехал: ${s.z}`); r.mission.flags.garage17 = false; setRustDoors({});
 });
+
+test('застряла: помятую без стали возвращает удержание R, а короткое R не переносит', () => {
+  const { r, p: [a] } = room(); const c = field(r, a); c.safe = { ...c.s, x: 450 }; r.garage.hurt(c, 100); const hp = c.hp, x = c.s.x; a.inv.steel = 0;
+  r.garage.fix(a); assert.equal(c.s.x, x, 'ремонт не переносит'); r.garage.unstick(a); assert.equal(c.s.x, 450); assert.equal(c.hp, hp, 'корпус тот же');
+  c.hp = c.def.hp; c.s = { ...c.s, x: 444 }; r.garage.fix(a); assert.equal(c.s.x, 444, 'целую случайное R не переносит');
+});

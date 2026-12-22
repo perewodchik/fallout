@@ -1,10 +1,11 @@
 // Посидеть: ближайший свободный стул под E, и пианино — две октавы с клавиатуры или мышью. Сервер — apps/server/src/Chairs.ts
 import { useEffect, useRef, useState } from 'react';
-import { CHAIRS, floorAt, levelAt, type Chair } from '@db/shared';
+import { CHAIRS, PS, floorAt, levelAt, type Chair } from '@db/shared';
 import { net } from './net';
 import { audioGraph } from './sfx';
 import { markPanel, release, relock } from './input';
 import { useUI } from './store';
+import { chosen, source } from './target';
 
 /** Стулья из готовых моделей: их расставляют разные сцены, поэтому место запоминает сам Inst */
 const MODEL: Record<string, [number, number[]]> = { SchoolChair_01: [0.46, [0]], ArmChair_01: [0.42, [0]], sofa_02: [0.44, [-0.5, 0.5]], metal_stool_01: [0.6, [0]] };
@@ -15,7 +16,9 @@ export function chairsFrom(name: string, list: readonly (readonly (number | unde
   return () => { extra.delete(key); };
 }
 const TIHON = [499.3, -341.9];
-export function nearChair(): Chair | null {
+export const nearChair = () => chosen<Chair>('chair');
+source('chair', () => { const c = net.vitals.state === PS.Ok && !net.sits[net.id] ? closestChair() : null; return c ? [{ x: c.x, z: c.z, d: Math.hypot(c.x - net.me.x, c.z - net.me.z), v: c }] : []; });
+function closestChair(): Chair | null {
   const me = net.me, y = me.y - floorAt(me.x, me.z); let best: Chair | null = null, bd = 1.05; const lv = levelAt(me.x);
   for (const l of [CHAIRS, ...extra.values()]) for (const c of l) { const dx = c.x - me.x, dz = c.z - me.z; if (Math.abs(dx) > 1.2 || Math.abs(dz) > 1.2) continue; const d = Math.hypot(dx, dz); if (d < bd && levelAt(c.x) === lv && Math.abs((c.y ?? 0) - y) < 1 && Math.hypot(c.x - TIHON[0], c.z - TIHON[1]) > 0.3 && !Object.values(net.sits).some(s => Math.hypot(s[0] - c.x, s[2] - c.z) < 0.4)) { bd = d; best = c; } }
   return best;

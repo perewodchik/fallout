@@ -68,6 +68,7 @@ export class StoryMissions {
     if (!f.m06_started && !f.m06_done && this.m.stage >= S.light && ps.some(p => Math.hypot(p.s.x - STATION.x, p.s.z - STATION.z) < 24)) {
       this.startM06();
     }
+    if (f.m06_started && !f.m06_cleared && ps.some(p => Math.hypot(p.s.x - STATION.x, p.s.z - STATION.z) < 90)) this.putSquatters();
     // Если уже построили базу до того, как расчистили заправку
     if (f.m06_cleared && !f.m06_built) this.onBaseChanged();
 
@@ -137,12 +138,20 @@ export class StoryMissions {
   startM06() {
     if (this.f.m06_started || this.f.m06_done) return;
     this.set('m06_started');
-    if (!this.f.m06_cleared && !this.countAlive('m06_squat')) {
-      for (const [x, z, id] of M06_SQUATTERS) {
-        const e = this.r.spawnAt(ENEMIES[id], x, z, { passive: true }); e.tag = 'm06_squat';
-      }
-    }
+    this.putSquatters();
     this.m.say('Главарь «Бензобак»', 'Эй, синие! Заправка занята! Подходите ко мне, поговорим — не лезьте к колонкам без спроса!');
+  }
+
+  /** Банда Бензобака на заправке, пока место не расчищено. Зовётся и из update: после гибели отряда или перезапуска банда возвращается */
+  private putSquatters() {
+    if (this.f.m06_cleared || this.countAlive('m06_squat')) return;
+    for (const [x, z, id] of M06_SQUATTERS) { const e = this.r.spawnAt(ENEMIES[id], x, z, { passive: true }); e.tag = 'm06_squat'; }
+  }
+  /** Враги исчезли не победой (Mission.foesLost): с Бензобаком можно говорить снова, рубильник снова включает налёт */
+  foesLost() {
+    const f = this.f;
+    if (f.m06_started && !f.m06_cleared) f.m06_benzobak_gone = false;
+    if (f.m06_raid_active) { f.m06_raid_active = false; this.r.legends.set('m06_sign_on', false); this.m.say('Кривой Лёня', 'Вывеска на «Атом-Ойл» погасла. Отдышитесь и щёлкните рубильник ещё раз.'); }
   }
 
   private startM06Fight() {

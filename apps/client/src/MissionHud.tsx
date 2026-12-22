@@ -1,7 +1,7 @@
 // HUD миссии: цель стадии, подсказка взаимодействия (удержание E), субтитры, диалог с выбором реплик, экран итогов.
 import { OwnWords, talkNow } from './Talk';
 import { tracked } from './Toasts';
-import { PIECES, optionOpen } from '@db/shared';
+import { PIECES, optionOpen, type CampFireSnap } from '@db/shared';
 import { useEffect, useRef, useState } from 'react';
 import { VOLNA, inVolnaPen, volnaCrowd, floorAt, chapter2Goal, m00Step, m00Goal, INTERACT, STAGES, DIALOGS, DOOR_WAVES, PS, ES, S, CH1_LAST, EVENTS, JOBS, STAT_KEYS, CONTAINERS, ROOM_LOCKERS, ROOM_PIPS, LOOT_RADIUS, HACK_TRIES, skillValue, hackDump, type Interactable, type StatKey }  from '@db/shared';
 import { useMemo } from 'react';
@@ -17,6 +17,7 @@ import { BuildHud } from './baseView';
 import { build, nearPiece } from './build';
 import { onKey, kb } from './input';
 import { sfx } from './sfx';
+import { chosen, source, type Cand } from './target';
 import { HubPanel } from './Hub';
 import { Radio } from './Radio';
 
@@ -71,36 +72,41 @@ export function interactHidden(it: Interactable): boolean {
   return false;
 }
 /** Ближайший предмет, с которым можно взаимодействовать сейчас (та же проверка, что на сервере, кроме навыка) */
-export function nearInteract(): Interactable | null {
-  const q = net.quest; if (net.vitals.state !== PS.Ok || q.done) return null;
-  let best: Interactable | null = null, bd = Infinity;
+export const nearInteract = () => chosen<Interactable>('point');
+source('point', () => {
+  const q = net.quest, out: Cand[] = []; if (net.vitals.state !== PS.Ok || q.done) return out;
   for (const it of INTERACT) {
     if (!it.stages.includes(q.stage)) continue;
     if (it.id === 'hvat' && q.hvat !== 'idle') continue;
     if (interactHidden(it)) continue;
     if (it.y !== undefined && Math.abs(net.me.y - floorAt(net.me.x, net.me.z) - it.y) > 2) continue;
     const d = Math.hypot(net.me.x - it.x, net.me.z - it.z);
-    if (d <= it.r && d < bd) { bd = d; best = it; }
+    if (d <= it.r) out.push({ x: it.x, z: it.z, d, v: it });
   }
-  return best;
-}
+  return out;
+});
 /** Ближайший необысканный контейнер или сумка с лутом */
-export function nearLoot(): { id: string; name: string; own?: boolean; x?: number; z?: number } | null {
-  if (net.vitals.state !== PS.Ok) return null;
-  let best: ReturnType<typeof nearLoot> = null, bd = LOOT_RADIUS;
+interface LootView { id: string; name: string; own?: boolean; x: number; z: number }
+export const nearLoot = () => chosen<LootView>('loot');
+source('loot', () => {
+  const out: Cand[] = [], bd = LOOT_RADIUS; if (net.vitals.state !== PS.Ok) return out;
+  const add = (d: number, v: LootView) => out.push({ x: v.x, z: v.z, d, v });
   // свой шкафчик в комнате жилого уровня (чужие — тоже видно, сервер ответит «не ваша комната»)
-  for (const l of ROOM_LOCKERS) { if (net.inv.looted.includes(l.id)) continue; const d = Math.hypot(net.me.x - l.x, net.me.z - l.z); if (d < bd) { bd = d; best = { x: l.x, z: l.z, id: l.id, name: l.name + (ROOM_LOCKERS[mySlot()]?.id === l.id ? ' (ваш)' : ' (напарника)') }; } }
-  for (const b of ROOM_PIPS) { const own = mySlot() === b.slot; if (own ? net.hasPip : [...net.roster.values()].find(r => r.slot === b.slot)?.pip) continue; const d = Math.hypot(net.me.x - b.x, net.me.z - b.z); if (d < bd) { bd = d; best = { x: b.x, z: b.z, id: b.id, name: own ? 'надеть браслет «Пульс-3»' : 'браслет напарника', own }; } }
+  for (const l of ROOM_LOCKERS) { if (net.inv.looted.includes(l.id)) continue; const d = Math.hypot(net.me.x - l.x, net.me.z - l.z); if (d < bd) add(d, { x: l.x, z: l.z, id: l.id, name: l.name + (ROOM_LOCKERS[mySlot()]?.id === l.id ? ' (ваш)' : ' (напарника)') }); }
+  for (const b of ROOM_PIPS) { const own = mySlot() === b.slot; if (own ? net.hasPip : [...net.roster.values()].find(r => r.slot === b.slot)?.pip) continue; const d = Math.hypot(net.me.x - b.x, net.me.z - b.z); if (d < bd) add(d, { x: b.x, z: b.z, id: b.id, name: own ? 'надеть браслет «Пульс-3»' : 'браслет напарника', own }); }
   for (const c of CONTAINERS) {
     if (net.inv.looted.includes(c.id) || (c.needs && !net.quest.flags[c.needs])) continue;
     const d = Math.hypot(net.me.x - c.x, net.me.z - c.z); if (d >= bd || Math.abs(net.me.y - floorAt(net.me.x, net.me.z) - (c.y ?? 0)) > 2) continue;
     // чужое и запертое — видно в подсказке: кража на глазах — розыск, замок — навык или ключ
     const lock = c.lock && !(c.key && (net.inv.items[c.key] ?? 0) > 0) ? ` (заперто: ${c.lock[0]} ${c.lock[1]}${c.key ? ' или ключ' : ''})` : c.key && (net.inv.items[c.key] ?? 0) > 0 ? ' (есть ключ)' : '';
-    bd = d; best = { x: c.x, z: c.z, id: c.id, name: c.name + lock + (c.owner ? ' · чужое' : '') };
+    add(d, { x: c.x, z: c.z, id: c.id, name: c.name + lock + (c.owner ? ' · чужое' : '') });
   }
-  for (const [id, x, z] of net.drops) { const d = Math.hypot(net.me.x - x, net.me.z - z); if (d < bd) { bd = d; best = { x, z, id: `drop:${id}`, name: 'сумка' }; } }
-  return best;
-}
+  for (const [id, x, z] of net.drops) { const d = Math.hypot(net.me.x - x, net.me.z - z); if (d < bd) add(d, { x, z, id: `drop:${id}`, name: 'сумка' }); }
+  return out;
+});
+/** Костёр, к которому можно подсесть */
+export const nearFire = () => chosen<CampFireSnap>('fire');
+source('fire', () => { const f = net.vitals.state === PS.Ok && !net.vitals.carrying && net.nearFire(); return f ? [{ x: f.x, z: f.z, d: Math.hypot(f.x - net.me.x, f.z - net.me.z), v: f }] : []; });
 /** Мой слот (его назначает сервер) — по нему своя комната: 0 — А1, 1 — Б2, 2 — А2, 3 — Б1 */
 /** Дела в своей комнате (стадия «Свои комнаты»): браслет — отдельным пунктом, чтобы не пропустить */
 export function roomTasks() {
@@ -108,7 +114,7 @@ export function roomTasks() {
   return [{ id: b.id, x: b.x, z: b.z, done: net.hasPip, text: `Наденьте браслет «Пульс-3» — на столе в комнате ${n}` }, { id: l.id, x: l.x, z: l.z, done: net.inv.looted.includes(l.id), text: `Заберите снаряжение из шкафчика ${n}` }];
 }
 export const mySlot = () => (net.self?.slot ?? 0) % 4;
-/** Номера реплик, которые видны отряду (реплика Лизы — только если она с вами): клавиши 1–4 идут по ним */
+/** Номера реплик, которые видны отряду (реплика Лизы — только если она с вами): клавиши 1–9 идут по ним */
 export function visibleOptions(): number[] {
   const d = net.dlg; if (!d.node) return [];
   const node = DIALOGS[d.npc ?? 'hvat'][d.node];
@@ -146,7 +152,7 @@ export function MissionHud() {
       if (talkNow(d.npc)?.st === 'think') return;
       const bye = !!DIALOGS[d.npc ?? 'hvat'][d.node].end;
       if (bye && (c === 'Digit1' || c === 'KeyE' || c === 'Enter')) { sfx('key'); net.say(0); return; }
-      const m = /^Digit([1-4])$/.exec(c); if (m) { const vis = visibleOptions(); const i = vis[+m[1] - 1]; if (i !== undefined) { sfx('key'); net.say(i); } }
+      const m = /^Digit([1-9])$/.exec(c); if (m) { const vis = visibleOptions(); const i = vis[+m[1] - 1]; if (i !== undefined) { sfx('key'); net.say(i); } }
     });
     const t = setInterval(() => { force(n => n + 1); setLines(l => l.filter(x => performance.now() - x.at < Math.max(7000, x.text.length * 75))); }, 150);
     return () => { off(); offKey(); clearInterval(t); };

@@ -103,6 +103,7 @@ export class Mission {
     if (w.vaults) this.room.vaults.restore(w.vaults);
     if (w.achievements || w.collections) this.room.achievements.restoreWorld(w.achievements, w.collections);
     this.room.base.restore(w.base); this.eco.restore(w.jobs); setGateOpen(fordGateOpen(this.stage, this.flags)); setRustDoors(this.flags);
+    this.foesLost();   // враги не сохраняются: бой, начатый до перезапуска, начинается заново
     if (w.done) { this.stage = CH1_LAST; setDoorOpen(true); this.done = { seconds: 0, xp: 0, stats: [], pacifist: false }; return; }
     this.hvat = w.stage >= S.door && (w.hvat === 'surrender' || w.hvat === 'dead') ? w.hvat as Hvat : 'idle';
     this.setStage(Math.max(0, Math.min(STAGES.length - 1, w.stage | 0)));
@@ -595,6 +596,7 @@ export class Mission {
     const r = this.room;
     this.wipe++; this.wipeT = 0; this.stageT = 0;
     r.enemies = []; r.nades = [];
+    this.foesLost();
     for (const p of r.players.values()) r.respawn(p);
     if (this.stage === S.hvat) { this.hvat = 'idle'; this.dlg = null; this.sendDlg(); }
     if (this.stage === S.door) { this.door = 0; this.waves = 0; this.wedge = false; }
@@ -604,6 +606,13 @@ export class Mission {
     this.enter(this.stage);
     this.say('Чекпоинт', 'Отряд пал — пробуем ещё раз с начала этапа');
     this.sync();
+  }
+  /** Врагов убрали из мира не победой: отряд пал, все вышли из игры, сервер перезапустился.
+   *  Каждое дело с боем возвращается к началу этого боя. «Врагов в списке нет» само по себе победой не считается нигде. */
+  foesLost() {
+    const r = this.room;
+    r.base?.foesLost(); r.vaults?.foesLost(); this.towns.story.foesLost();
+    r.legends?.show?.foesLost(); r.legends?.mednogorsk?.foesLost();
   }
   finish() {
     const r = this.room;

@@ -496,12 +496,7 @@ export class Towns {
       case 'hutor_start': {
         if (!f.hutor_job) {
           f.hutor_job = true;
-          if (!r.enemies.some(e => e.tag === 'hutor_pest' && e.state !== ES.Dead)) {
-            for (const [ex, ez] of [[1265, 622], [1269, 625], [1273, 623]] as [number, number][]) {
-              const e = r.spawnAt(ENEMIES.dog, ex, ez);
-              e.tag = 'hutor_pest';
-            }
-          }
+          this.hutorPests();
           this.m.sync();
         }
         return;
@@ -604,6 +599,11 @@ export class Towns {
     if (t) { this.setWanted(t, e.def.name); return; }
     if (e.tag === 'ev' && this.m.events.ev?.kind === 'convoy' && !this.fleeing.has(e.id)) this.convoyFight();
   }
+  /** Псы у ульев, пока не прогнаны. Зовётся и из update: после гибели отряда или перезапуска псы возвращаются */
+  private hutorPests() {
+    if (this.room.enemies.some(e => e.tag === 'hutor_pest' && e.state !== ES.Dead)) return;
+    for (const [x, z] of [[1265, 622], [1269, 625], [1273, 623]]) this.room.spawnAt(ENEMIES.dog, x, z).tag = 'hutor_pest';
+  }
   onEnemyKilled(e: Enemy) {
     this.fleeing.delete(e.id); this.volna.onKilled(e); this.story.onEnemyKilled(e);
     this.room.legends.mednogorsk.onEnemyKilled(e);
@@ -631,6 +631,7 @@ export class Towns {
     this.volna.update(); this.m11.update(); this.story.update();
     const r = this.room, ps = [...r.players.values()].filter(p => p.state === PS.Ok && levelAt(p.s.x) === 4); this.fort(ps); this.post(ps); this.wheel(ps); this.hmyr(ps); this.zhgut(ps);
     // Сдвигаем точки взаимодействия жителей с распорядком (Изделие) по часам долины
+    if (!this.walkT && this.m.flags.hutor_job && !this.m.flags.hutor_pests_done && ps.some(p => Math.hypot(p.s.x - 1269, p.s.z - 623) < 70)) this.hutorPests();
     if (--this.walkT < 0) { this.walkT = 9; for (const { d, talk, pock } of this.walkers) {
       if (this.m.dlg?.npc === d.id) continue;
       const pos = dwellerPosAt(d, r.worldTime);

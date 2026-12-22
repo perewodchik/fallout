@@ -61,7 +61,7 @@ function PauseMenu({ first }: { first: boolean }) {
         <p className="pnote">Мир не на паузе — игра сетевая.</p>
       </nav>
       <div className="panel pside">
-        {page === 'set' ? <SettingsPanel /> : page === 'keys' ? <ControlsPanel /> : page === 'join' ? <div className="pjoin"><Invite urls={net.hello?.urls} code={net.hello?.code} /><PhoneLink /></div> : <Around />}
+        {page === 'set' ? <SettingsPanel /> : page === 'keys' ? <ControlsPanel /> : page === 'join' ? <div className="pjoin"><section><h3>Напарник за другим компьютером</h3><Invite urls={net.hello?.urls} code={net.hello?.code} /></section><section><h3>Ваш браслет на телефоне</h3><PhoneLink /></section></div> : <Around />}
       </div>
     </div>
   );

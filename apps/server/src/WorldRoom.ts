@@ -1,4 +1,5 @@
 // Авторитетная комната мира: движение, бой (хитскан с лаг-компенсацией), ИИ врагов, нокдаун и ревайв, миссия. См. docs/03-networking.md, docs/systems/combat.md
+import { renameId } from './renameId.ts';
 import { NpcTalk } from './NpcTalk.ts';
 import { RedBarrels } from './RedBarrels.ts';
 import type { Box } from '@db/shared';
@@ -57,7 +58,7 @@ export interface Player {
   /** Ствол в руках ('' — без оружия), патроны в магазинах остальных стволов, предыдущий ствол (клавиша 1) */
   weapon: string; mags: Record<string, number>; prevWeapon: string
   /** Радиация (А1): накопленная доза 0–1000, базовое макс. ХП, таймер Рад-Щита, капельницы Рад-Вона, запрет ревайва (1000 рад), лимит бега при 600+ */
-  rads: number; baseMaxHp: number; radShieldT: number; radCures: { left: number; rate: number }[]; noRevive: boolean; sprintT: number; sprintCd: number; rested?: boolean
+  rads: number; baseMaxHp: number; radShieldT: number; radCures: { left: number; rate: number }[]; noRevive: boolean; /** Где игрок вошёл на этот уровень: в убежище встают у входа, а не за километр в хабе */ entry?: { lv: number; x: number; z: number }; sprintT: number; sprintCd: number; rested?: boolean
   /** Прокачка: ПРОФИЛЬ из редактора без прибавок, вложенные очки и перки; когда «Везунчик» снова готов (мс); пауза «Тарана» */
   base: Profile; prog: Prog; luckyAt: number; ramCd: number
   god?: boolean; frozen?: boolean; frozenUntil?: number
@@ -198,7 +199,7 @@ export class WorldRoom extends Room {
     this.onMessage('fire', (client: Client, msg: any) => later(() => this.fire(client.sessionId, msg)));
     // машины: сесть/выйти, пересесть, гудок, ремонт
     this.onMessage('car', (client: Client, msg: any) => later(() => { const p = this.players.get(client.sessionId); if (!p) return; const g = this.garage;
-      if (msg?.do === 'door') g.toggle(p); else if (msg?.do === 'swap') g.swap(p); else if (msg?.do === 'horn') g.horn(p); else if (msg?.do === 'fix') g.fix(p); }));
+      if (msg?.do === 'door') g.toggle(p); else if (msg?.do === 'swap') g.swap(p); else if (msg?.do === 'horn') g.horn(p); else if (msg?.do === 'fix') g.fix(p); else if (msg?.do === 'unstick') g.unstick(p); }));
     // стройка базы (Base.ts): поставить, снести, отменить, починить, склад, надпись
     this.onMessage('build', (client: Client, msg: any) => later(() => { const p = this.players.get(client.sessionId); if (p) this.base.on(p, msg); }));
     // привал у костра (Camp.ts): сесть, встать, жарка, переждать, дозор, набор для костра, гармошка
@@ -245,8 +246,8 @@ export class WorldRoom extends Room {
     // хаб (M5): торговля, верстак, доска заказов — сервер проверяет, что игрок рядом
     this.onMessage('trade', (client: Client, msg: any) => later(() => { const p = this.players.get(client.sessionId); if (p && this.mission) this.mission.eco.trade(p, String(msg?.shop), String(msg?.item), Number(msg?.n), !!msg?.sell); }));
     // зеркало: новая внешность (та же проверка, что при входе); цвет окантовки — если не занят напарником
-    this.onMessage('look', (client: Client, msg: any) => later(() => {
-      const p = this.players.get(client.sessionId); if (!p || p.state !== PS.Ok) return;
+    this.onMessage('mirror', (client: Client, msg: any) => later(() => {
+      const p = this.players.get(client.sessionId); if (!p || p.state !== PS.Ok || !msg?.look) return;
       if (!INTERACT.some(i => i.mirror && Math.hypot(p.s.x - i.x, p.s.z - i.z) < i.r + 1.5)) return;
       const look = sanitizeLook(msg?.look); let note = '';
       if ([...this.players.values()].some(o => o !== p && o.color === look.trim)) { note = `${p.name}: этот цвет окантовки занят напарником — остался прежний`; look.trim = p.color; }
@@ -357,6 +358,7 @@ export class WorldRoom extends Room {
     }
     this.refreshProfile(p, true);
     p.host = isLocal(client); this.players.set(client.sessionId, p);
+    if (p.heroId) { const old = this.legends.lastId[p.heroId]; if (old) for (const q of [this.legends, this.vaults]) renameId(q, old, p.id, [this, this.players, this.legends.lastId, ...(this.mission ? [this.mission] : [])]); this.legends.lastId[p.heroId] = p.id; }
     this.mission?.ensureKit(p);
     if (this.mission) { const [x, z] = this.mission.spawnPoint(slot); p.s = { ...p.s, x, z }; }
     if (was?.state === PS.Ok) p.s = { ...was.s, vx: 0, vy: 0, vz: 0 };
@@ -983,7 +985,7 @@ export class WorldRoom extends Room {
     if (g.burst && g.burst > 1) { e.burst = g.burst - 1; e.fireT = 0.1; } else e.fireT = pause();
   }
   updateEnemies() {
-    const n = this.players.size; if (!n) { this.enemies = []; return; }
+    const n = this.players.size; if (!n) { if (this.enemies.length) { this.enemies = []; this.mission?.foesLost(); } return; }
     const [hpK, countK] = this.scale();
     const alive = this.enemies.filter(e => e.state !== ES.Dead).length;
     this.spawnCd -= DT;
@@ -1178,6 +1180,7 @@ export class WorldRoom extends Room {
       else if (p.state === PS.Dead) { p.timer -= DT; if (p.timer <= 0) this.respawn(p); }
     }
     this.garage.update();
+    for (const p of this.players.values()) { const lv = levelAt(p.s.x); if (p.entry?.lv !== lv) p.entry = { lv, x: p.s.x, z: p.s.z }; }
     // раненый лежит на плече у несущего
     for (const p of this.players.values()) {
       if (!p.carrying) continue;
@@ -1262,7 +1265,7 @@ export class WorldRoom extends Room {
     this.garage.leave(p.id);
     if (p.noRevive) { p.rads = 500; p.noRevive = false; this.syncRadHp(p); }
     const s = spawnState(p.slot), at = { x: p.s.x, z: p.s.z }; p.s = { ...s, yaw: p.s.yaw }; p.state = PS.Ok; p.use = null; this.drop(p);
-    if (this.mission) { const usual = this.legends?.mednogorsk.efir.spawn(p.slot, at) ?? this.mission.towns.m11.spawn(p.slot, at) ?? this.mission.spawnPoint(p.slot), campAt = levelAt(at.x) === 4 && !this.mission.towns.m11.spawn(p.slot, at) ? this.camp.respawnPoint(p.slot) : null, home = this.base.spawn(p, at.x, at.z, campAt ?? usual); if (home) { [p.s.x, p.s.y, p.s.z] = home; } else if (campAt) { [p.s.x, p.s.z] = campAt; } else [p.s.x, p.s.z] = usual; } p.hp = p.maxHp; this.fixWeapon(p); if (p.weapon) p.ammo = gunOf(p).mag; p.timer = 0; p.ap = p.apMax; p.heals = []; p.radCures = []; p.pulse = null;
+    if (this.mission) { const lv = levelAt(at.x), door: [number, number] | null = lv > 4 && p.entry?.lv === lv ? [p.entry.x, p.entry.z] : null, usual = this.legends?.mednogorsk.efir.spawn(p.slot, at) ?? this.mission.towns.m11.spawn(p.slot, at) ?? door ?? this.mission.spawnPoint(p.slot), campAt = levelAt(at.x) === 4 && !this.mission.towns.m11.spawn(p.slot, at) ? this.camp.respawnPoint(p.slot) : null, home = this.base.spawn(p, at.x, at.z, campAt ?? usual); if (home) { [p.s.x, p.s.y, p.s.z] = home; } else if (campAt) { [p.s.x, p.s.z] = campAt; } else { [p.s.x, p.s.z] = usual; if (door) p.s.y = floorAt(...usual); } } p.hp = p.maxHp; this.fixWeapon(p); if (p.weapon) p.ammo = gunOf(p).mag; p.timer = 0; p.ap = p.apMax; p.heals = []; p.radCures = []; p.pulse = null;
     this.fx.push({ k: 'respawn', id: p.id });
   }
 }

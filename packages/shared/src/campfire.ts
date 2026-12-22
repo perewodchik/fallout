@@ -6,6 +6,7 @@ import type { Town } from './places.ts';
 export const CAMP = {
   radius: 15,         // м — все игроки ближе этого должны сесть, чтобы начался общий привал
   enemyClear: 30,     // м — враги в погоне/атаке не дают развести привал
+  enemyNear: 12,      // м — а звери (кожаны, псы) мешают только так близко
   heal: 0.02,         // +2% базового макс. ХП в секунду (не снимает хвост радиации)
   apMul: 2,           // ОД восстанавливаются вдвое быстрее
   restedAfter: 60,    // с — через минуту привала даётся эффект «Отдохнувший»
@@ -37,11 +38,12 @@ export const COOK: Record<string, CookRecipe> = {
 };
 
 /** Проверка: можно ли разбить привал в точке (x, z) */
-export function canCamp(enemies: { x: number; z: number; state: number; ally?: boolean; civil?: boolean }[], storm: boolean, x: number, z: number): string {
+export function canCamp(enemies: { x: number; z: number; state: number; ally?: boolean; civil?: boolean; /** зверь: огня боится, мешает только вблизи */ beast?: boolean }[], storm: boolean, x: number, z: number): string {
   if (storm) return 'Не время рассиживаться — радиобуря!';
   for (const e of enemies) {
     if (e.ally || e.civil) continue;
-    if ((e.state === ES.Chase || e.state === ES.Attack) && Math.hypot(e.x - x, e.z - z) < CAMP.enemyClear) {
+    const d = Math.hypot(e.x - x, e.z - z);
+    if ((e.state === ES.Chase || e.state === ES.Attack) && d < CAMP.enemyClear && (d < CAMP.enemyNear || !e.beast)) {
       return 'Не время рассиживаться — рядом враги!';
     }
   }

@@ -12,6 +12,7 @@ import { loopSound, sfx, type Loop, type Sfx } from './sfx';
 import { at } from './Soundscape';
 import { pbr } from './pbr';
 import { textTexture } from './Level';
+import { chosen, source } from './target';
 
 // ——— краска: два цвета, ржавчина пятнами, пыль снизу, копоть от повреждений ———
 const PAINT: Record<CarType, { a: string; b: string; split: number; rust: number; metal: number }> = {
@@ -125,11 +126,14 @@ function doorAt(car: number, side: number): number {
 const DOORS: Partial<Record<CarType, [number, number, number, number, number]>> = { farmer: [0.905, -0.72, 0.42, 0.48, 1.12], kometa: [0.955, -0.84, 0.2, 0.34, 0.93] };
 
 /** Машина, в которую можно сесть сейчас */
-export function nearCar(): CarView | null {
+export const nearCar = () => chosen<CarView>('car');
+source('car', () => { const c = levelAt(net.me.x) === 4 ? closestCar() : null; return c ? [{ x: c.view.x, z: c.view.z, d: carGap, v: c }] : []; });
+let carGap = 0;
+function closestCar(): CarView | null {
   if (net.vitals.state !== PS.Ok || net.vitals.carrying || net.seatOf(net.id)) return null; let best: CarView | null = null, bd = CAR_ENTER;
   for (const c of net.cars.values()) {
     if (c.view.fire || !c.view.seats.includes(0) || garageShut(c.view, net.me)) continue; const d = CARS[c.type], [a, b] = carLocal(c.view, net.me.x, net.me.z), g = Math.hypot(Math.max(0, Math.abs(a) - d.hw), Math.max(0, Math.abs(b) - d.hl));
-    if (g < bd) { bd = g; best = c; }
+    if (g < bd) { bd = carGap = g; best = c; }
   }
   return best;
 }
@@ -299,7 +303,7 @@ export function CarHud() {
       <b>{v}</b><u>км/ч</u><em>{d.name} · {d.seats[i].name}</em>
       <label>КОРПУС {bar(f.hp)}</label>{i === 0 && <label>ФОРСАЖ {bar(nitro)}</label>}
       {f.fire ? <strong>ГОРИМ! [{kb('KeyE')}] — НАРУЖУ</strong> : performance.now() - satAt < 9000 && <small>{i === 0
-        ? <><kbd>{kb('KeyW')}</kbd><kbd>{kb('KeyS')}</kbd> газ, тормоз <kbd>{kb('Space')}</kbd> ручник <kbd>{kb('ShiftLeft')}</kbd> форсаж <kbd>{kb('KeyH')}</kbd> гудок <kbd>{kb('KeyR')}</kbd> {f.hp < 0.99 ? `ремонт (сталь ${steel}/${CAR_FIX.n})` : 'если застряли'}</>
+        ? <><kbd>{kb('KeyW')}</kbd><kbd>{kb('KeyS')}</kbd> газ, тормоз <kbd>{kb('Space')}</kbd> ручник <kbd>{kb('ShiftLeft')}</kbd> форсаж <kbd>{kb('KeyH')}</kbd> гудок <kbd>{kb('KeyR')}</kbd> {f.hp < 0.99 ? `ремонт (сталь ${steel}/${CAR_FIX.n}), держать — застряли` : 'держать, если застряли'}</>
         : <><kbd>ПКМ</kbd> целиться</>} <kbd>{kb('KeyF')}</kbd> пересесть <kbd>{kb('KeyE')}</kbd> выйти</small>}
     </div>
   );

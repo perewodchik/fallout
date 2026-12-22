@@ -11,7 +11,7 @@ function clear(ax: number, az: number, bx: number, bz: number) {
 }
 
 export function TargetBar() {
-  const [t, setT] = useState<{ name: string; hp: number } | null>(null), keep = useRef({ id: -1, until: 0 });
+  const [t, setT] = useState<{ name: string; hp: number; calm: boolean } | null>(null), keep = useRef({ id: -1, until: 0 });
   useEffect(() => {
     const iv = setInterval(() => {
       const cam = (window as any).__cam; if (!cam) return;
@@ -24,10 +24,12 @@ export function TargetBar() {
       }
       if (best >= 0) keep.current = { id: best, until: now + 900 };
       const e = now < keep.current.until ? net.enemies.get(keep.current.id) : undefined;
-      setT(p => !e ? null : p && p.hp === e.view.hp && p.name === ENEMIES[e.type]?.name ? p : { name: ENEMIES[e.type]?.name ?? '', hp: e.view.hp });
+      // спокойный и целый — только имя: стражник у ворот не мишень
+      const calm = !!e && e.view.hp > 0.995 && e.view.state !== ES.Chase && e.view.state !== ES.Attack;
+      setT(p => !e ? null : p && p.hp === e.view.hp && p.calm === calm && p.name === ENEMIES[e.type]?.name ? p : { name: ENEMIES[e.type]?.name ?? '', hp: e.view.hp, calm });
     }, 90);
     return () => clearInterval(iv);
   }, []);
   if (!t) return null;
-  return <div className="target"><div className="gauge"><b style={{ width: `${Math.max(0, t.hp) * 100}%` }} /></div><span>{t.name}</span></div>;
+  return <div className="target">{!t.calm && <div className="gauge"><b style={{ width: `${Math.max(0, t.hp) * 100}%` }} /></div>}<span>{t.name}</span></div>;
 }

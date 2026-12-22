@@ -36,6 +36,8 @@ export class Legends {
   private handlers = new Map<string, EffectHandler[]>();
   /** Какие пары npc+flag+value уже озвучили в текущей сессии, чтобы не спамить на каждый клик */
   private spoken = new Set<string>();
+  /** Каким номером соединения герой был в прошлый раз (renameId.ts): heroId → p.id */
+  lastId: Record<string, string> = {};
 
   constructor(private room: WorldRoom) {
     this.defuse = new DefuseController(room);
@@ -291,6 +293,7 @@ export class Legends {
   save(): LegendsSave {
     return {
       flags: { ...this.flags },
+      lastId: { ...this.lastId },
       delayed: this.delayed.map(e => ({ ...e })),
       tapes: {
         found: [...this.tapes.found],
@@ -315,6 +318,7 @@ export class Legends {
       this.flags = {}; this.delayed = []; this.tapes = EMPTY_TAPES(); this.cases = [];
       return;
     }
+    this.lastId = Object.fromEntries(Object.entries(raw.lastId ?? {}).filter(([, v]) => typeof v === 'string'));
     this.flags = sanitizeWorldFlags(raw.flags);
     this.delayed = sanitizeDelayed(raw.delayed);
     this.tapes = sanitizeTapes(raw.tapes);

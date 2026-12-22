@@ -12,7 +12,7 @@ import { Chat, KlodRow } from './chat';
 import { TargetBar } from './TargetBar';
 import { Invite } from './Invite';
 import { combatUI } from './combat';
-import { MissionHud, nearInteract, nearLoot } from './MissionHud';
+import { MissionHud, nearFire as fireNear, nearInteract, nearLoot } from './MissionHud';
 import { nearCar } from './cars';
 import { LegendsHud } from './LegendsHud';
 import { LuckyShowHud } from './LuckyShow';
@@ -121,7 +121,7 @@ export function Overlay() {
   const baseMax = me?.maxHp ?? 100, radEff = radEffects(v.rads), effMax = Math.max(1, Math.round(baseMax * radEff.maxHpMul));
   const hpPct = Math.round(v.hp * 100), radTailPct = Math.round((1 - radEff.maxHpMul) * 100), hpAbs = Math.round(v.hp * baseMax);
   const radCls = radEff.tier >= 3 ? 'r3' : radEff.tier === 2 ? 'r2' : radEff.tier === 1 ? 'r1' : 'r0';
-  const myFire = net.myFire(), nearFire = !myFire ? net.nearFire() : null;
+  const myFire = net.myFire(), nearFire = !myFire ? fireNear() : null;
   const resting = !!myFire && myFire.phase !== 'idle';
   const restedLeft = net.camp.rested[net.id] ?? 0;
   const rawFood = Object.keys(COOK).filter(k => (net.inv.items[k] ?? 0) > 0);

@@ -57,7 +57,7 @@ function wheel(t: ReturnType<typeof on>, x: number, z: number, r: number, w: num
 function waterTower(b: Build, x: number, z: number) {
   b.cyl('concrete', x, 0.3, z, 1.1, 0.6, undefined, 1.2, 20).cyl('rust', x, 6, z, 0.5, 11, undefined, 0.5, 16);
   for (let y = 1.5; y < 11; y += 1.8) b.torus('steel', x, y, z, 0.52, 0.04, [H, 0, 0]);
-  b.cyl('rust', x, 12.7, z, 1.6, 2.6, undefined, 1.6, 24).cyl('dark', x, 11.35, z, 1.65, 0.12, undefined, 1.65, 24).cyl('steel', x, 14.4, z, 0.1, 0.8, undefined, 1.75, 24);
+  b.cyl('rust', x, 12.7, z, 1.6, 2.6, undefined, 1.6, 24).cyl('dark', x, 11.35, z, 1.65, 0.12, undefined, 1.65, 24).cyl('steel', x, 14.4, z, 1.75, 0.8, undefined, 0.1, 24);
   b.torus('steel', x, 11.5, z, 1.9, 0.03, [H, 0, 0]).torus('steel', x, 12.2, z, 1.9, 0.03, [H, 0, 0]);
   for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; b.box('steel', x + Math.cos(a) * 1.9, 11.85, z + Math.sin(a) * 1.9, 0.04, 0.7, 0.04); b.box('steel', x + Math.cos(a) * 1.75, 11.38, z + Math.sin(a) * 1.75, 0.3, 0.04, 0.1, [0, -a, 0]); }
   for (const k of [-0.22, 0.22]) b.box('rust', x + 0.62, 6, z + k, 0.05, 11, 0.05); for (let y = 0.6; y < 11.2; y += 0.4) b.box('rust', x + 0.62, y, z, 0.04, 0.04, 0.44);
@@ -153,7 +153,7 @@ function depo(b: Build) {
   DEPO_BUSES.forEach(([x, z], i) => bus(b, x, z, (['orange', 'teal', 'red'] as Mat[])[i]));
   const o = on(b, 630, 890); for (const s of [-1.2, 1.2]) o.box('yellow', s, 1, 0, 0.4, 2, 0.5).box('hazard', s, 0.1, 0, 0.7, 0.2, 5); o.box('steel', 0, 1.2, 0, 2.6, 0.2, 0.4).box('rust', 0, 1.55, 0, 2, 0.5, 4.4).box('rust', 0, 1.95, -0.5, 1.8, 0.5, 2.2);   // подъёмник с кузовом
   b.box('wood', 624.5, 0.85, 888, 2.6, 0.1, 0.8).box('tech', 624.5, 0.4, 888, 2.4, 0.8, 0.7).box('red', 624, 1.02, 888, 0.6, 0.24, 0.3).cyl('steel', 625.3, 1, 888, 0.08, 0.2);
-  for (const [x, z, r] of [[643, 904, 1.4], [628, 914, 1.8], [634, 902, 0.9]]) b.cyl('black', x, 0.02, z, r, 0.02, undefined, r, 20);   // масляные пятна
+  for (const [x, z, r] of [[643, 904, 1.4], [628, 914, 1.8], [634, 902, 0.9]]) b.stain(x, 0.03, z, r);   // масляные пятна
 }
 function meteo(b: Build) {
   for (const [x, z] of [[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]]) b.box('rust', 1358 + x, 3, 898 + z, 0.2, 6, 0.2); for (let y = 1.4; y < 6; y += 1.5) for (const s of [-1.5, 1.5]) b.box('rust', 1358, y, 898 + s, 3.2, 0.1, 0.1).box('rust', 1358 + s, y, 898, 0.1, 0.1, 3.2);
