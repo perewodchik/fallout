@@ -261,3 +261,22 @@ test('Z07: подменить бланк, предупредить атташе,
   d.m.plateau.quests.dialogEnd('z07_s2x', d.a); assert.ok(d.m.flags.z07_s2 && d.m.flags.z07_sus, 'два провала');
   use(d, 'zq_phone', 12); talk(d, 'zh_pryadko', ['Подпишите договор.']); assert.ok(d.m.flags.z07_blown); assert.equal(d.r.legends.get('con_attache'), 'blown');
 });
+
+test('Z08 «Оружейная палата»: шесть ящиков от Ладыги, три покупателя на караванном дворе, каждый «только нам»; молчать — доход, без ящиков не принимают', () => {
+  const o = room();
+  talk(o, 'zf_buy_wheel', ['Ухожу']); assert.equal(quest(o, 'z08'), undefined);
+  talk(o, 'zh_ladyga', ['ящики у вас под верстаком', 'Берёмся']); assert.ok(o.m.flags.z08_heard && o.m.flags.z08_job); assert.equal(o.a.inv.arms_crate, 6); assert.equal(quest(o, 'z08')?.step, 'deliver');
+  const chips = o.a.inv.zavtra_chip ?? 0;
+  talk(o, 'zf_buy_wheel', ['Два ящика']); talk(o, 'zf_buy_union', ['Два ящика']); assert.equal(o.a.inv.arms_crate, 2); assert.equal(o.a.inv.zavtra_chip, chips + 200);
+  o.a.inv.arms_crate = 0; talk(o, 'zf_buy_order', ['Два ящика']); assert.ok(!o.m.flags.z08_order, 'без ящиков не принимают');
+  o.a.inv.arms_crate = 2; talk(o, 'zf_buy_order', ['Два ящика']); assert.ok(o.m.flags.z08_order && o.m.flags.z08_all); assert.equal(quest(o, 'z08')?.step, 'choose');
+  talk(o, 'zh_ladyga', ['следующий обоз']); assert.ok(o.m.flags.z08_done); assert.equal(o.r.legends.get('arms_side'), 'everyone'); assert.ok(quest(o, 'z08')?.done);
+});
+
+test('Z08: книга заказов — отдать всё Союзу, сдать Директору, перековать Артель только с Кубком или креслом', () => {
+  const book = () => { const o = room(); talk(o, 'zh_ladyga', ['ящики у вас под верстаком', 'Не наше']); assert.ok(o.m.flags.z08_heard && !o.m.flags.z08_job); use(o, 'zq_orders'); assert.equal(o.a.inv.ladyga_orders, 1); return o; };
+  const a = book(); talk(a, 'zf_buy_union', ['всем троим']); assert.equal(a.r.legends.get('arms_side'), 'union'); assert.ok(!a.a.inv.ladyga_orders);
+  const b = book(); talk(b, 'zh_director', ['Книга заказов Ладыги']); assert.equal(b.r.legends.get('arms_side'), 'nobody'); assert.equal(b.r.legends.get('armory_closed'), true);
+  const c = book(); talk(c, 'zh_ladyga', ['Переводите Артель']); assert.ok(!c.m.flags.z08_done, 'без повода не перековать');
+  c.m.flags.z06_win = true; talk(c, 'zh_ladyga', ['Переводите Артель']); assert.ok(c.m.flags.z08_done); assert.equal(c.r.legends.get('artel_plow'), true); assert.equal(c.r.legends.get('arms_side'), 'nobody');
+});

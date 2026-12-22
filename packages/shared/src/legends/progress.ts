@@ -5,7 +5,7 @@ import type { DlgNode, DlgOption, NpcLook } from '../mission.ts';
 import type { ItemDef } from '../items.ts';
 import { CHIP_RATES } from './casino.ts';
 import { HALLS, type HallId } from './halls.ts';
-import { pw, PLATEAU, ARCH_BOOTHS, ARCH_KASSY, PARK_BENCHES, CAROUSEL_BENCH_R, KVASS, TOLK_STALLS, PROSPECT_SHOPS } from './plateau.ts';
+import { pw, PLATEAU, ARCH_BOOTHS, ARCH_KASSY, PARK_BENCHES, CAROUSEL_BENCH_R, KVASS, TOLK_STALLS, PROSPECT_SHOPS, CARAVANS } from './plateau.ts';
 import { AUTO_DOOR, AUTO_FRONT_Z, FACADE_Z, cafeCounter } from './prospekt.ts';
 
 const K = (sex: 'm' | 'f', skin: number, hair: string, hairColor: string, suit: string, trim: string, o: NpcLook = {}): NpcLook => ({ sex, skin, hair, hairColor, suit, trim, beard: false, height: 1, build: 0.5, dirt: 0.05, mood: 'calm', ...o });
@@ -71,6 +71,10 @@ export const PROGRESS_FOLK: ProgressFolk[] = [
   // площадь перед Аркой: квасница у бочки и очередь к закрытой кассе «Почётного посетителя» (правая, 2 000 крышек)
   // касса колеса обозрения: колесо стоит, Илья Баргузин даёт в долг под Книгу матери (Z03)
   F('zf_ilya', 'Илья Баргузин', [58, 27.6], 0, K('m', 1, 'Hair_SimpleParted', '#2a1810', '#2a2a30', '#c39a3e', { build: 0.75, mood: 'smile' })),
+  // Z08: три покупателя Артели у фургонов караванного двора, каждый думает, что он один
+  F('zf_buy_wheel', 'Шиша, человек Короля Покрышек', [CARAVANS[0][0], CARAVANS[0][1] - 2.4], Math.PI, K('m', 2, 'Hair_Buzzed', '#3a2a1a', '#4a3a2a', '#8a5a2a', { dirt: 0.8, build: 0.7, mood: 'stern' })),
+  F('zf_buy_union', 'Лейтенант Охрименко', [CARAVANS[1][0], CARAVANS[1][1] - 2.4], Math.PI, K('m', 1, 'Hair_SimpleParted', '#4a3a2a', '#4a5a3a', '#c9a227', { build: 0.6, mood: 'stern' })),
+  F('zf_buy_order', 'Интендант Ордена брат Савел', [CARAVANS[2][0], CARAVANS[2][1] - 2.4], Math.PI, K('m', 0, 'Hair_Buzzed', '#8a8478', '#5a5a60', '#9aa4ae', { build: 0.55, beard: true })),
   // Z06: Гвоздь у своего штаба из контейнеров, через улицу от Ямы
   F('zf_gvozd', 'Лёха «Гвоздь» Пряхин', [50, 216.4], Math.PI, K('m', 3, 'Hair_Buzzed', '#1a1410', '#3a3a30', '#c94f3d', { build: 0.55, dirt: 0.6, mood: 'stern', height: 0.98 })),
   F('zf_kvass', 'Квасница Раиса', [KVASS[0] + 2.05, KVASS[1] + 0.2], 0, K('f', 1, 'Hair_SimpleParted', '#7a4a2a', '#e8dfc8', '#c94f3d', { build: 0.75, mood: 'stern', dirt: 0.2 }), 'sit', 0.45),
@@ -113,7 +117,7 @@ const FOLK_DIALOGS: Record<string, Record<string, DlgNode>> = (() => {
   const sv = say('Художник Савва'), z = say('Мороженщица Зоя'), m = say('Дворник Мансур'), v = say('Бабушка Вера'), vo = say('Вовка');
   const gl = say('Тётя Глаша'), lu = say('Прачка Люба'), mo = say('Старьёвщик Мотя'), ta = say('Механик Тарас'), ku = say('Гармонист Кузьмич'), se = say('Водонос Сеня'), ah = say('Чистильщик Ахмет');
   const id = say('Ламповщица Ида'), gr = say('Шинник Гриня'), ke = say('Радист Кеша'), ma = say('Тётка Маланья');
-  const gv = say('Лёха «Гвоздь» Пряхин');
+  const gv = say('Лёха «Гвоздь» Пряхин'), sh = say('Шиша, человек Короля Покрышек'), oh = say('Лейтенант Охрименко'), sa = say('Интендант Ордена брат Савел');
   const fi = say('Зазывала Фима'), lu2 = say('Зазывала Люся'), ag = say('Буфетчица Аглая'), ti = say('Газировщик Тимофей');
   const ra = say('Квасница Раиса'), ev = say('Пенсионер Евлампий Петрович'), kp = say('Тётя Капитолина'), ya = say('Студент Ярик');
   return {
@@ -278,6 +282,28 @@ const FOLK_DIALOGS: Record<string, Record<string, DlgNode>> = (() => {
       long: ya('Третий день. За это время выучил, когда меняется постовой у турникета и когда квас свежий. Оба раза в девять.', [ok()]),
       never: ya('Тогда дед скажет, что так и знал. Ему это тоже нужно.', [ok()]),
       bye: ya('Если окошко откроется, крикните, ладно?', undefined, 'bye'),
+    },
+    // Z08: покупатели Артели. Два ящика — каждому; с книгой заказов можно предложить всё одному
+    zf_buy_wheel: {
+      start: sh('Чего встал? Тут ждут груз, а не гостей.', [{ text: 'Два ящика от мастера Ладыги.', ok: 'take', needFlag: 'z08_job', hideFlag: ['z08_wheel', 'z08_done'] },
+        { text: 'Ладыга возит всем троим: Союзу и Ордену тоже. Хотите всё — забирайте всё.', ok: 'side', needFlag: 'z08_book', hideFlag: 'z08_done' }, bye('Ухожу.')]),
+      take: sh('Мастер наш человек. Только нам возит, так Король сказал. Передай: Колесо помнит.', undefined, 'z08_wheel'),
+      side: sh('Всем троим? Ну, мастер… Ладно. Король заберёт весь обоз, а остальным передай, что дорога на Серпантин теперь наша.', undefined, 'z08_raiders'),
+      bye: sh('Иди, иди.', undefined, 'bye'),
+    },
+    zf_buy_union: {
+      start: oh('Лейтенант Охрименко, Союз Южных Общин. Документы спрашивать не буду, вы мои не спрашивайте.', [{ text: 'Два ящика от мастера Ладыги.', ok: 'take', needFlag: 'z08_job', hideFlag: ['z08_union', 'z08_done'] },
+        { text: 'Ладыга возит всем троим: Колесу и Ордену тоже. Хотите всё — забирайте всё.', ok: 'side', needFlag: 'z08_book', hideFlag: 'z08_done' }, bye('Не будем.')]),
+      take: oh('Принято. Колесу мастер не продаёт, он нам слово дал. Колесо стволами — это конец каравану Союза на первом же перевале.', undefined, 'z08_union'),
+      side: oh('…Значит, слово мастера стоит два ящика. Союз заберёт весь обоз. Перевалы будут наши, и караваны пойдут.', undefined, 'z08_union_side'),
+      bye: oh('Счастливо.', undefined, 'bye'),
+    },
+    zf_buy_order: {
+      start: sa('Мир вам. Орден принимает только то, что заказано, и платит только за то, что принял.', [{ text: 'Два ящика от мастера Ладыги.', ok: 'take', needFlag: 'z08_job', hideFlag: ['z08_order', 'z08_done'] },
+        { text: 'Ладыга возит всем троим: Колесу и Союзу тоже. Хотите всё — забирайте всё.', ok: 'side', needFlag: 'z08_book', hideFlag: 'z08_done' }, bye('Не будем.')]),
+      take: sa('Два. Записано. Мастер обещал, что кроме Ордена стволов в долине не будет ни у кого. Орден ценит обещания.', undefined, 'z08_order'),
+      side: sa('Обещания, значит, тоже по два ящика. Орден заберёт всё. Пусть Колесо и Союз ищут железо у кого-нибудь честнее.', undefined, 'z08_order_side'),
+      bye: sa('Ступайте с миром.', undefined, 'bye'),
     },
     // Z06: Гвоздь поставил деньги Котлована на «Молота» и просит банду лечь в третьем раунде
     zf_gvozd: {
@@ -532,6 +558,8 @@ export const Z13_RECORDER = [
 /** Вещи заданий города: письма из квартиры 58 ведут к главному сюжету (Галина Лучинская — конструктор ЖИВИЦЫ) */
 export const PROGRESS_ITEMS: Record<string, ItemDef> = {
   barguzin_ledger: { id: 'barguzin_ledger', name: 'Книга должников Баргузиных', cat: 'key', w: 1, price: 0, desc: 'Толстая конторская книга. Двести с лишним фамилий из Сто первого и с Толкучки, у каждой столбик цифр. Столбики растут каждую неделю, даже у тех, кто платит.' },
+  arms_crate: { id: 'arms_crate', name: 'Ящик «запчастей» Артели', cat: 'key', w: 8, price: 0, desc: 'Заколоченный ящик с биркой Артели «Золотые руки»: «Запчасти. Не кантовать». Тяжёлый, внутри брякает железо.' },
+  ladyga_orders: { id: 'ladyga_orders', name: 'Книга заказов Ладыги', cat: 'key', w: 1, price: 0, desc: 'Конторская книга Артели. Колесо, Союз, Орден: одни и те же ящики, одни и те же бирки, на каждой странице «только вам».' },
   troupe_script: { id: 'troupe_script', name: 'Сценарий «Наследник с юга»', cat: 'key', w: 0, price: 0, desc: 'Тетрадь суфлёра труппы Эраста: четыре сцены аферы против атташе Прядко, роли, реплики. Между страниц чистый бланк договора с печатью «Авроры».' },
   ring_chassis: { id: 'ring_chassis', name: 'Шасси «Метёлка»', cat: 'key', w: 6, price: 0, desc: 'Довоенный уборщик Выставки без щёток: колёса, корпус, гнёзда под руку и перфокарту. Подарок мастера Ладыги для Ямы.' },
   ring_saw: { id: 'ring_saw', name: 'Пила от станка', cat: 'key', w: 3, price: 0, desc: 'Дисковая пила на ремне, под крепёж «Метёлки». От механика Тараса.' },

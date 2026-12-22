@@ -6,6 +6,7 @@
 // Z04 «Секач по-крупному» — афиша у Эдуарда, запись у Скарлетт (500 жетонов или за Баргузиных), финал — legends/Zavtra.ts.
 // Z06 «Железный ринг» — шасси «Метёлка» от Ладыги, рука и перфокарта за Аркой, бой с «Молотом» в Яме; Гвоздь просит лечь.
 // Z07 «Карнавальная ночь» — труппа Эраста раздевает атташе Союза Прядко: четыре сцены в «Авроре»; сыграть, переиграть, предупредить, сдать Бравиной.
+// Z08 «Оружейная палата» — ящики Артели трём покупателям на караванном дворе, книга заказов в столе Ладыги; молчать, выбрать сторону, сдать Директору, перековать.
 // Z13 «Голос настоящего Лучинского» — после M11: лестница из машинного зала, квартира 58, диктофон, письма Галине (зацепка к главному сюжету).
 // Люди, разговоры, вещи — packages/shared/src/legends/progress.ts и halls.ts; журнал — packages/shared/src/quests.ts
 import { CHIP_ITEM_ID, HALLS, PLATEAU, Z02_STOPS, Z13_RECORDER, hallAt, pw, type Interactable } from '@db/shared';
@@ -51,6 +52,7 @@ export class ProgressQuests {
     if (it.id === 'zq_ring') { this.ring(p); return true; }
     if (it.id === 'zq_phone') { this.phone(); return true; }
     if (it.id === 'zq_scripts') { this.scripts(p); return true; }
+    if (it.id === 'zq_orders') { this.orders(p); return true; }
     return false;
   }
 
@@ -205,6 +207,44 @@ export class ProgressQuests {
     this.room.saveAll(); return true;
   }
 
+  /** Z08: два ящика покупателю. Без ящиков в сумках отряда — только ворчание */
+  private deliver(end: string, sp: Player | undefined) {
+    if (this.m.flags[end] || this.m.flags.z08_done) return;
+    const n = [...this.room.players.values()].reduce((a, q) => a + (q.inv.arms_crate ?? 0), 0);
+    if (n < 2) { this.later(1, 'Клод', 'Ящиков с собой нет. Они у Ладыги в накладной, а не у нас в руках.'); return; }
+    this.takeAny('arms_crate'); this.takeAny('arms_crate'); this.flag(end);
+    if (sp) this.room.give(sp, { [CHIP_ITEM_ID]: 100 }, 'Покупатель Артели');
+    this.room.giveXp(40, 'Ящики Артели доставлены');
+    if (this.m.flags.z08_wheel && this.m.flags.z08_union && this.m.flags.z08_order) {
+      this.flag('z08_all'); this.later(3, 'Клод', 'Три покупателя, три «только нам». Одни и те же бирки. Мастер торгует со всеми тремя войнами сразу.');
+    }
+    this.room.saveAll();
+  }
+  /** Z08: книга заказов из стола Ладыги */
+  private orders(p: Player) {
+    if (!this.flag('z08_book')) return;
+    this.room.give(p, { ladyga_orders: 1 }, 'Стол Ладыги');
+    this.room.giveXp(30, 'Книга заказов');
+    this.later(1.5, 'Клод', 'Колесо — шесть ящиков. Союз — шесть. Орден — шесть. На каждой странице: «только вам». Почерк один.', this.slots());
+    this.room.saveAll();
+  }
+  private slots(): [number, number, number] { const H = HALLS.slots; return [H.cx, -6, 30]; }
+  /** Z08: развязка. arms_side читают R07, Z14 и линия «Живая вода» */
+  private z08(kind: 'raiders' | 'union' | 'order' | 'everyone' | 'closed' | 'plow', sp: Player | undefined) {
+    if (this.m.flags.z08_done) return true;
+    this.flag('z08_done'); this.flag(`z08_${kind}_end`);
+    const side = kind === 'closed' || kind === 'plow' ? 'nobody' : kind;
+    this.room.legends.set('arms_side', side);
+    if (kind === 'closed') this.room.legends.set('armory_closed', true);
+    if (kind === 'plow') this.room.legends.set('artel_plow', true);
+    const [chips, xp] = ({ raiders: [600, 200], union: [600, 250], order: [600, 250], everyone: [1200, 150], closed: [300, 250], plow: [600, 350] } as const)[kind];
+    if (sp && chips) this.room.give(sp, { [CHIP_ITEM_ID]: chips }, kind === 'closed' ? 'Дирекция Выставки' : 'Оружейная палата');
+    this.room.giveXp(xp, 'Оружейная палата');
+    for (const q of this.room.players.values()) { if (q.inv.arms_crate) this.room.take(q, 'arms_crate', q.inv.arms_crate); if (kind !== 'everyone' && q.inv.ladyga_orders) this.room.take(q, 'ladyga_orders', q.inv.ladyga_orders); }
+    if (kind === 'plow') this.later(1.5, LADYGA, 'Вы знаете, как бьют, раз у вас Кубок или кресло. Ладно. С понедельника Артель делает «Пахарей». Ящики обратно на склад, переплавим на лемеха.', this.slots());
+    this.room.saveAll(); return true;
+  }
+
   /** Z10, третья развязка: выключили конвейер — цех встал, всех выгоняют наверх, Костя уходит с толпой. Старшина запомнит */
   private breaker() {
     if (this.m.flags.z10_home) return;
@@ -246,6 +286,17 @@ export class ProgressQuests {
       case 'z06_fair': this.flag('z06_asked'); this.unflag('z06_throw'); return true;
       // Z07 «Карнавальная ночь»: сцены с атташе и Эрастом; провал проверки — подозрение (два провала — Прядко ничего не подпишет)
       case 'z07_join': this.flag('z07_join'); return true;
+      // Z08 «Оружейная палата»
+      case 'z08_job': if (this.flag('z08_job') && sp) this.room.give(sp, { arms_crate: 6 }, 'Мастер Ладыга'); return true;
+      case 'z08_wheel': case 'z08_union': case 'z08_order': this.deliver(end, sp); return true;
+      case 'z08_raiders': return this.z08('raiders', sp);
+      case 'z08_union_side': return this.z08('union', sp);
+      case 'z08_order_side': return this.z08('order', sp);
+      case 'z08_everyone': return this.m.flags.z08_all ? this.z08('everyone', sp) : true;
+      case 'z08_closed': return this.z08('closed', sp);
+      case 'z08_plow':
+        if (this.m.flags.z06_win || this.m.flags.z04_win) return this.z08('plow', sp);
+        this.later(1.5, LADYGA, 'Повода нет. Был бы у вас Кубок Ямы или кресло в Совете, я бы вас слушал. А пока стволы кормят.'); return true;
       case 'z07_s1': if (this.flag('z07_s1')) this.room.giveXp(30, 'Сцена «Знакомство»'); return true;
       case 'z07_s2': if (this.flag('z07_s2')) this.room.giveXp(30, 'Сцена «Ставка»'); return true;
       case 'z07_s1x': case 'z07_s2x': this.flag(end); this.flag(end.slice(0, -1)); if (this.m.flags.z07_s1x && this.m.flags.z07_s2x) this.flag('z07_sus'); return true;
