@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { HALLS, HALL_FURN, LIFT_CABS, CAB, CAB_RIDES, RIDES, ORBITA_STAGE, ORBITA_PIANO, cabState, isBetween, type HallFurn, type HallId, type LiftCab } from '@db/shared';
+import { HALLS, HALL_DOORS, HALL_FURN, LIFT_CABS, CAB, CAB_RIDES, RIDES, ORBITA_STAGE, ORBITA_PIANO, cabState, isBetween, type HallFurn, type HallId, type LiftCab } from '@db/shared';
 import { net } from './net';
 import { PAL } from './style/palette';
 import { pbr } from './pbr';
@@ -25,6 +25,8 @@ const mixc = (a: string, b: string, k: number) => hex(col(a).lerp(col(b), k));
 const WHITE = hex(new THREE.Color(1, 1, 1)), BLACK = hex(new THREE.Color(0, 0, 0));
 /** Залы, стены и мебель которых рисует этот файл (ZavtraHalls их пропускает) */
 export const OWN_SHELL = new Set<HallId>(['spire', 'orbita', 'apt58', 'house7']);
+/** Залы, где этот файл строит только стены с панелями; пол, потолок и мебель — ZavtraHalls.tsx */
+export const LUX_WALLS = new Set<HallId>(['cosmos', 'slots', 'aurora', 'clinic']);
 /** Мебель, которую рисует этот файл; столкновения у неё — из halls.ts, как у всех */
 export const OWN_FURN = new Set(['sdesk', 'scol', 'sbench', 'srope', 'surn', 'otable', 'ochair', 'ochamp', 'obar', 'oshelf', 'ostage', 'opiano', 'odrums', 'ospeaker', 'omic', 'obooth', 'ococktail', 'opodium', 'olounge', 'aside', 'abed', 'ashelf', 'aclock', 'acoffee']);
 
@@ -35,8 +37,9 @@ function luxMats() {
     // мрамор Poly Haven тёплый, бежевый: пол светлее, панели и пилястры — медовые, вставки — тёмные, почти зелёные
     floorMarble: tinted('marble_01', 2.2, [1.25, 1.22, 1.18], { rough: 0.5 }), marbleWarm: tinted('marble_01', 1.4, [1.05, 0.98, 0.9], { rough: 0.45 }),
     marbleDark: tinted('marble_01', 1.1, [0.32, 0.4, 0.36], { rough: 0.4 }), marbleWine: tinted('marble_01', 1.1, [0.62, 0.3, 0.3], { rough: 0.4 }),
-    stucco: pbr('white_stucco_02', 3, { color: mixc(PAL.cream, WHITE, 0.35), rough: 0.95, soft: 0.35 }),
-    stuccoRose: pbr('white_stucco_02', 2, { color: mixc(PAL.coral, PAL.cream, 0.55), rough: 0.95, soft: 0.3 }),
+    stucco: pbr('white_stucco_02', 3, { color: mixc(PAL.cream, WHITE, 0.35), rough: 0.95, soft: 0.25, wear: false }),
+    stuccoRose: pbr('white_stucco_02', 2, { color: mixc(PAL.coral, PAL.cream, 0.55), rough: 0.95, soft: 0.3, wear: false }),
+    stuccoTeal: pbr('white_stucco_02', 3, { color: mixc(PAL.teal, PAL.cream, 0.3), rough: 0.95, soft: 0.25, wear: false }), wallNavy: pbr('white_stucco_02', 2, { color: mixc(PAL.navy, PAL.vaultBlue, 0.35), rough: 0.95, soft: 0.2, wear: false }), leatherette: std({ color: mixc(PAL.navy, BLACK, 0.35), roughness: 0.55 }),
     walnut: tinted('black_walnut_veneer_01', 1.2, [0.62, 0.46, 0.36], { rough: 0.55 }), walnutDark: tinted('black_walnut_veneer_01', 1, [0.36, 0.25, 0.2], { rough: 0.6 }),
     parquet: tinted('herringbone_parquet', 2.4, [0.95, 0.85, 0.78], { rough: 0.6 }), parquetOld: tinted('herringbone_parquet', 2, [0.7, 0.66, 0.6], { rough: 0.85 }),
     velour: tinted('velour_velvet', 1.2, [0.82, 0.6, 0.6], { rough: 1 }), velourDark: tinted('velour_velvet', 1.2, [0.5, 0.32, 0.36], { rough: 1 }),
@@ -208,29 +211,52 @@ export function SpireLift({ hall }: { hall: HallId }) {
 
 // ——— стены и пол залов Шпиля ———
 const T = 0.5;
-interface Shell { floor: LM; wall: LM; low: LM; lowH: number; rail: Any; ceil: Any; skirt: LM }
+interface Shell { floor?: Any; wall: Any; low: Any; lowH: number; rail: Any; ceil?: Any; skirt: Any; /** шаг пилястр, м */ pil?: number; pilM?: Any }
 const SHELL: Partial<Record<HallId, Shell>> = {
+  // казино и театр: бархат, орех и латунь вместо убежищного листа с заклёпками
+  cosmos: { wall: 'wallNavy', low: 'walnutDark', lowH: 1.2, rail: 'brass', skirt: 'walnutDark', pil: 5, pilM: 'walnut' },
+  slots: { wall: 'stuccoTeal', low: 'leatherette', lowH: 1.3, rail: 'chrome', skirt: 'walnutDark', pil: 7, pilM: 'chrome' },
+  aurora: { wall: 'stucco', low: 'velour', lowH: 1.6, rail: 'brass', ceil: 'stucco', skirt: 'walnutDark', pil: 5, pilM: 'stucco' },
+  clinic: { wall: 'stucco', low: 'kafel', lowH: 1.5, rail: 'chrome', skirt: 'chrome' },
   spire: { floor: 'floorMarble', wall: 'stucco', low: 'marbleWarm', lowH: 3.2, rail: 'brass', ceil: 'stucco', skirt: 'marbleDark' },
   orbita: { floor: 'parquet', wall: 'stucco', low: 'walnut', lowH: 1.1, rail: 'brass', ceil: 'navy', skirt: 'walnutDark' },
   apt58: { floor: 'parquetOld', wall: 'stuccoRose', low: 'walnutDark', lowH: 0.9, rail: 'walnut', ceil: 'cream', skirt: 'walnutDark' },
   // Дом № 7 Баргузиных: светлая штукатурка, орех, паркет — богатый дом рядом с лачугой Воронец, где стены из ржавого листа
-  house7: { floor: 'parquet', wall: 'stucco', low: 'walnut', lowH: 1.0, rail: 'brass', ceil: 'cream', skirt: 'walnutDark' },
+  house7: { floor: 'parquet', wall: 'stucco', low: 'walnut', lowH: 1.0, rail: 'brass', ceil: 'stucco', skirt: 'walnutDark' },
 };
 /** Стены по контуру зала: штукатурка, внизу панели, поручень-полоса, плинтус, карниз. skip — [ось, от, до] проёмы без панелей */
 function shell(k: Lux, id: HallId, skip: { side: 'n' | 's' | 'e' | 'w'; a: number; b: number; y0?: number; y1?: number }[] = []) {
   const H = HALLS[id], s = SHELL[id]!, w = H.x1 - H.x0, d = H.z1 - H.z0, cz = (H.z0 + H.z1) / 2;
-  k.box(s.floor, H.cx, -0.05, cz, w + T, 0.1, d + T); k.box(s.ceil, H.cx, H.h + 0.08, cz, w + T, 0.16, d + T);
+  if (s.floor) k.box(s.floor, H.cx, -0.05, cz, w + T, 0.1, d + T); if (s.ceil) k.box(s.ceil, H.cx, H.h + 0.08, cz, w + T, 0.16, d + T);
   const sides: ['n' | 's' | 'e' | 'w', number, number, number, boolean, number][] = [['n', H.cx, H.z0 + T / 2, w, true, 1], ['s', H.cx, H.z1 - T / 2, w, true, -1], ['w', H.x0 + T / 2, cz, d, false, 1], ['e', H.x1 - T / 2, cz, d, false, -1]];
   for (const [side, x, z, len, alongX, inward] of sides) {
-    k.box(s.wall, alongX ? x : x - inward * T / 2, H.h / 2, alongX ? z - inward * T / 2 : z, alongX ? len + T : T, H.h, alongX ? T : len + T);
+    k.box(s.wall, alongX ? x : x - inward * T / 2, H.h / 2 + (s.ceil ? 0 : 0.02), alongX ? z - inward * T / 2 : z, alongX ? len + T : T, H.h + (s.ceil ? 0 : 0.04), alongX ? T : len + T);
     // проёмы режут нижние панели на куски
     const cuts = skip.filter(q => q.side === side && (q.y0 ?? 0) < s.lowH).sort((a, b) => a.a - b.a), lo = alongX ? x - len / 2 : z - len / 2, hi = alongX ? x + len / 2 : z + len / 2;
     const runs: [number, number][] = []; let a = lo; for (const q of cuts) { const qa = (alongX ? H.cx : 0) + q.a, qb = (alongX ? H.cx : 0) + q.b; if (qa > a) runs.push([a, qa]); a = Math.max(a, qb); } if (a < hi) runs.push([a, hi]);
     for (const [r0, r1] of runs) { const m = (r0 + r1) / 2, l = r1 - r0, put = (mat: Any, y: number, h: number, t: number, o: number) => k.box(mat, alongX ? m : x + inward * (t / 2 + o), y, alongX ? z + inward * (t / 2 + o) : m, alongX ? l : t, h, alongX ? t : l);   // от стены на 6–12 мм: задние грани не мерцают
       put(s.low, s.lowH / 2, s.lowH, 0.05, 0.006); put(s.rail, s.lowH + 0.03, 0.07, 0.08, 0.009); put(s.skirt, 0.09, 0.18, 0.08, 0.012); }
     const put = (mat: Any, y: number, h: number, t: number) => k.box(mat, alongX ? x : x + inward * (t / 2 + 0.006), y, alongX ? z + inward * (t / 2 + 0.006) : z, alongX ? len - 0.02 : t, h, alongX ? t : len - 0.02);
+    if (s.pil) { const n = Math.round(len / s.pil), top = H.h - 0.5; for (let i = 1; i < n; i++) pilaster(k, s, alongX ? x - len / 2 + len * i / n : x + inward * 0.075, alongX ? z + inward * 0.075 : z - len / 2 + len * i / n, alongX, top); }
     k.box('brass', alongX ? x : x + inward * 0.069, H.h - 0.12, alongX ? z + inward * 0.069 : z, alongX ? len - 0.02 : 0.12, 0.08, alongX ? 0.12 : len - 0.02); put(s.skirt === 'walnutDark' && id !== 'spire' ? 'walnutDark' : 'stucco', H.h - 0.32, 0.32, 0.18);
   }
+}
+
+/** Пилястра: узкая доска от поручня до карниза с латунной базой и капителью */
+function pilaster(k: Lux, s: Shell, x: number, z: number, alongX: boolean, top: number) {
+  const b = (m: Any, y: number, w: number, h: number, t: number) => k.box(m, x, y, z, alongX ? w : t, h, alongX ? t : w), y0 = s.lowH + 0.07;
+  b(s.pilM!, (y0 + top) / 2, 0.34, top - y0 - 0.06, 0.09); b('brass', y0 + 0.07, 0.42, 0.14, 0.13); b('brass', top - 0.09, 0.44, 0.18, 0.135);   // тоньше 15 см от стены: вывески висят перед пилястрой
+}
+/** «Аврора»: стена между фойе и залом (три куска) и перемычки над проходами — тот же бархат и штукатурка с обеих сторон */
+function auroraMid(k: Lux) {
+  const H = HALLS.aurora, s = SHELL.aurora!, z = 7, run = (x0: number, x1: number) => { const m = (x0 + x1) / 2, l = x1 - x0; k.box(s.wall, m, H.h / 2, z, l, H.h, T);
+    for (const q of [-1, 1]) { const put = (mat: Any, y: number, h: number, t: number, o: number) => k.box(mat, m, y, z + q * (T / 2 + t / 2 + o), l - 0.02, h, t); put(s.low, s.lowH / 2, s.lowH, 0.05, 0.006); put(s.rail, s.lowH + 0.03, 0.07, 0.08, 0.009); put(s.skirt, 0.09, 0.18, 0.08, 0.012); put('brass', H.h - 0.12, 0.08, 0.12, 0.009); } };
+  run(H.cx - 8.5, H.cx + 8.5); run(H.x0, H.x0 + 7); run(H.x1 - 7, H.x1); for (const [x, dz, w] of HALL_DOORS) k.box(s.wall, x, (3.4 + H.h) / 2, dz, w, H.h - 3.4, T);
+}
+/** Стены залов из LUX_WALLS */
+export function LuxWalls({ id }: { id: HallId }) {
+  const make = useMemo(() => (k: Lux) => { shell(k, id, [{ side: 's', a: -1.8, b: 1.8 }]); if (id === 'aurora') auroraMid(k); }, [id]);
+  return <Built make={make} />;
 }
 
 // ——— вестибюль ———
@@ -491,6 +517,8 @@ export function Apt58() {
 function house7Room(k: Lux) {
   const H = HALLS.house7, X = (x: number) => H.cx + x, sz = H.z1 - T / 2;
   shell(k, 'house7', [{ side: 's', a: -3.3, b: 11.3 }]);
+  // торшеры и ковёр: островок у телевизора
+  k.box('velour', X(4), 0.012, -6.2, 5.2, 0.024, 3.2); k.box('brass', X(4), 0.008, -6.2, 5.36, 0.016, 3.36);
   k.box('walnutDark', X(0), 1.1, sz - 0.03, 1.3, 2.2, 0.05); k.box('brass', X(0), 2.25, sz - 0.05, 1.5, 0.08, 0.08); for (const s of [-1, 1]) k.box('brass', X(s * 0.7), 1.12, sz - 0.05, 0.08, 2.24, 0.08); k.box('brass', X(0.45), 1.0, sz - 0.08, 0.03, 0.2, 0.03);
 }
 export function House7() { return <Built make={house7Room} />; }

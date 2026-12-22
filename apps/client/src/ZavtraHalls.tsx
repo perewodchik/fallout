@@ -16,7 +16,8 @@ import { piano } from './Rustford';
 import { CasinoBot } from './CasinoBots';
 import { CasinoGames } from './CasinoGames';
 import { CosmosShow } from './CosmosShow';
-import { OWN_FURN, OWN_SHELL, SpireRoom } from './SpireHalls';
+import { LUX_WALLS, LuxWalls, OWN_FURN, OWN_SHELL, SpireRoom } from './SpireHalls';
+import { GardenGlass, HallPosters, PrompterBook } from './HallDressing';
 import { createCharacter, type Character } from './char/character';
 
 const noRay = () => {}, Q = Math.PI / 2, PI = Math.PI, FONT = 'Oswald, Bahnschrift, Arial Narrow, sans-serif';
@@ -26,12 +27,12 @@ const STYLE: Record<HallId, Style> = {
   spire: { h: 13, low: 'marble', up: 'cream', rib: 6.2, dado: 2.2, door: 4 }, aurora: { h: 9, low: 'velvet', up: 'cream', rib: 5, dado: 1.6, door: 3.2 },
   sun: { h: 7, low: 'steel', up: 'tech', rib: 4, dado: 1.3, door: 3 },
   orbita: { h: 5, low: 'wood', up: 'cream', rib: 4, dado: 1.1, door: 2.6 }, apt58: { h: 3.2, low: 'wood', up: 'cream', rib: 4, dado: 0.9, door: 2.2 },
-  clinic: { h: 5, low: 'tile', up: 'white', rib: 4, dado: 1.4, door: 3 }, tseh: { h: 6, low: 'concrete', up: 'concrete', rib: 4, dado: 1.2, door: 3 },
-  house7: { h: 3.4, low: 'teal', up: 'cream', rib: 4, dado: 1, door: 2.2 }, shack: { h: 2.6, low: 'rust', up: 'wood', rib: 3, dado: 0.8, door: 2 },
+  clinic: { h: 5, low: 'tile', up: 'white', rib: 4, dado: 1.4, door: 3 }, tseh: { h: 6, low: 'mintOut', up: 'limeOut', rib: 4, dado: 1.2, door: 3 },
+  house7: { h: 3.4, low: 'teal', up: 'cream', rib: 4, dado: 1, door: 2.2 }, shack: { h: 2.6, low: 'rust', up: 'woodOut', rib: 3, dado: 0.8, door: 2 },
   podkova: { h: 3.2, low: 'kafelGrime', up: 'crust', rib: 3, dado: 1.2, door: 2.2 },
 };
 const FLOOR: Record<HallId, [Mat, number]> = { cosmos: ['carpetB', 3], slots: ['checker', 2], bar: ['concrete', 3], spire: ['marble', 2.4], aurora: ['carpetR', 3], sun: ['floorTech', 2],
-  orbita: ['carpetR', 3], apt58: ['wood', 2], clinic: ['tile', 2], tseh: ['concrete', 3], house7: ['marble', 2.4], shack: ['wood', 2], podkova: ['lino', 2] };
+  orbita: ['carpetR', 3], apt58: ['wood', 2], clinic: ['tile', 2], tseh: ['concrete', 3], house7: ['marble', 2.4], shack: ['woodOut', 2], podkova: ['lino', 2] };
 const CEIL: Partial<Record<HallId, Mat>> = { bar: 'concrete', tseh: 'concrete', shack: 'rust', orbita: 'navy', apt58: 'cream', house7: 'cream', podkova: 'crust' };
 const show = () => isBetween(net.worldTimeNow(), ...SHOW_TIME);
 
@@ -101,8 +102,9 @@ function draw(b: Build, f: HallFurn, i: number) {
     case 'seat': o.box('crateBox', 0, h / 2, 0, w, h, d).box('dark', 0, h / 2, 0, w + 0.02, 0.06, d + 0.02).box('burlap', 0, h + 0.01, 0, w - 0.06, 0.02, d - 0.06); break;   // ящик-сиденье с мешковиной
     case 'racetrack': racetrack(o, w, d, h); break;
     case 'phone':   // телефон-автомат на стене фойе (Z07: «звонок комиссара Бравиной»)
-      o.box('wood', 0, 1.3, -0.08, 0.5, 0.9, 0.04).box('cream', 0, 1.35, 0, 0.32, 0.5, 0.14).box('dark', 0, 1.63, 0.01, 0.34, 0.06, 0.16).box('black', -0.13, 1.42, 0.09, 0.05, 0.26, 0.06)
-        .cyl('steel', 0.04, 1.36, 0.075, 0.075, 0.02, [Q, 0, 0]).cyl('black', -0.1, 1.17, 0.08, 0.008, 0.28); break;
+      o.box('wood', 0, 1.35, 0, 0.66, 1.2, 0.1).box('cream', 0, 1.35, 0.12, 0.32, 0.5, 0.14).box('dark', 0, 1.63, 0.13, 0.34, 0.06, 0.16).box('black', -0.13, 1.42, 0.21, 0.05, 0.26, 0.06)
+        .cyl('steel', 0.04, 1.36, 0.195, 0.075, 0.02, [Q, 0, 0]).cyl('black', -0.1, 1.17, 0.2, 0.008, 0.28).box('wood', 0, 0.82, 0.13, 0.6, 0.05, 0.3).box('white', 0.1, 0.86, 0.13, 0.2, 0.03, 0.16);
+      for (const q of [-1, 1]) o.box('wood', q * 0.36, 1.45, 0.15, 0.05, 1.3, 0.4); o.box('wood', 0, 2.12, 0.15, 0.78, 0.06, 0.42).box('lamp', 0, 2.07, 0.2, 0.4, 0.04, 0.1); break;   // козырёк-кабинка с лампой: корпус не тонет в панели
     case 'raceboard': o.box('dark', 0, h / 2 + 0.4, 0, w, h - 0.6, d).box('gold', 0, h + 0.12, 0.05, w + 0.2, 0.1, d + 0.1); for (let k = 0; k < 24; k++) o.ball(k % 2 ? 'amber' : 'lampR', -w / 2 + 0.3 + k * (w - 0.6) / 23, h + 0.25, 0.1, 0.07); break;
     case 'desk': o.box('green', 0, h / 2, 0, w, h, d).box('wood', 0, h + 0.03, 0, w + 0.1, 0.06, d + 0.1).box('cream', -1.2, h + 0.2, 0, 0.5, 0.3, 0.4).box('white', 0.4, h + 0.07, 0.1, 0.5, 0.02, 0.3).box('gold', 1.6, h + 0.12, 0, 0.24, 0.16, 0.24); break;
     case 'horse': horseStatue(on(b, f.x, f.z, f.yaw)); break;
@@ -122,8 +124,19 @@ function draw(b: Build, f: HallFurn, i: number) {
     case 'ribbon': o.box('wood', 0, 0.45, 0, w, 0.9, d).box('velvet', 0, 0.96, 0, 0.7, 0.12, 0.5).box('steel', 0, 1.05, 0, 0.34, 0.02, 0.05, [0, 0.5, 0]).box('steel', 0, 1.05, 0, 0.34, 0.02, 0.05, [0, -0.5, 0]).ring('gold', 0.16, 1.05, 0.12, 0.06, 0.012, [Q, 0, 0]).ring('gold', 0.16, 1.05, -0.12, 0.06, 0.012, [Q, 0, 0]).box('glass', 0, 1.3, 0, 1.1, 0.7, 0.8); break;
     case 'seats': { const n = Math.floor(w / 0.72); for (let k = 0; k < n; k++) { const x = -w / 2 + 0.4 + k * 0.72; o.box('velvet', x, 0.44, 0.02, 0.6, 0.12, 0.5).box('velvet', x, 0.8, -0.28, 0.6, 0.66, 0.09).box('wood', x + 0.34, 0.5, 0, 0.05, 0.36, 0.5); } break; }
     case 'wing': o.box('cream', 0, h / 2, 0, w, h, d).box('gold', (f.x < HALLS.aurora.cx ? 1 : -1) * (w / 2 - 0.2), h / 2, d / 2 + 0.04, 0.4, h, 0.1).box('gold', 0, 5.2, d / 2 + 0.04, w, 0.2, 0.1).box('velvet', 0, 3.2, d / 2 + 0.03, w - 1.6, 3, 0.06).box('gold', 0, 1.6, d / 2 + 0.06, w - 1.4, 0.14, 0.12); break;
-    case 'prompter': o.cyl('wood', 0, 0.4, 0, 0.75, 1.5, [0, 0, Q], 0.75, 24); break;
+    case 'prompter': {   // суфлёрская будка: козырёк-раковина спиной к залу, ниша и полка смотрят на сцену (−z); тетрадь — PrompterBook
+      for (let k = 0; k <= 6; k++) { const a = k / 6 * PI; o.box('wood', Math.cos(a) * 0.72, 0.42 + Math.sin(a) * 0.36, 0.02, 0.08, 0.4, 0.74, [0, 0, a]); }
+      o.box('velvet', 0, 0.44, 0.34, 1.36, 0.84, 0.06).box('gold', 0, 0.03, 0.02, 1.62, 0.06, 0.8).box('wood', 0, 0.36, -0.02, 1.3, 0.05, 0.5).box('gold', 0, 0.8, -0.37, 0.5, 0.05, 0.04).box('lamp', 0, 0.68, -0.1, 0.34, 0.04, 0.05); break; }
     case 'loto': o.box('wood', 0, 0.5, 0, w, 1, d).box('gold', 0, 1.03, 0, w + 0.1, 0.06, d + 0.1).cyl('gold', 1.1, 1.2, 0, 0.03, 0.4).cyl('gold', -1.1, 1.2, 0, 0.03, 0.4); break;
+    // ——— обстановка клиники, цеха и дома № 7 ———
+    case 'medcab': { const X = L, c = new Local(b, f.x, 0, f.z, f.yaw); c.box('white', 0, h / 2, 0, X, h, S).box('steel', 0, h + 0.02, 0, X + 0.04, 0.04, S + 0.04); for (const s of [-1, 1]) c.box('black', s * X / 4, h * 0.68, S / 2 + 0.005, X / 2 - 0.1, h * 0.52, 0.01).box('steel', s * 0.05, h * 0.5, S / 2 + 0.02, 0.02, 0.2, 0.03);
+      for (const y of [0.52, 0.7, 0.86]) { c.box('cream', 0, h * y - 0.06, S / 2 + 0.02, X - 0.14, 0.02, 0.05); for (let k = 0; k < 7; k++) c.box((['bronze', 'teal', 'cream', 'red'] as Mat[])[(k + Math.round(y * 10)) % 4], -X / 2 + 0.16 + k * (X - 0.32) / 6, h * y, S / 2 + 0.025, 0.06, 0.1, 0.05); } break; }
+    case 'drip': o.cyl('steel', 0, 1, 0, 0.015, 1.9).cyl('steel', 0, 0.03, 0, 0.2, 0.04, undefined, 0.05).box('steel', 0, 1.93, 0, 0.36, 0.02, 0.02).box('cream', 0.15, 1.76, 0, 0.12, 0.24, 0.05).cyl('steel', 0.15, 1.35, 0, 0.005, 0.6); break;
+    case 'gurney': { const c = new Local(b, f.x, 0, f.z, f.yaw); c.box('steel', 0, h - 0.12, 0, L, 0.05, S).box('white', 0, h - 0.04, 0, L - 0.1, 0.1, S - 0.08).box('cloth', -L / 2 + 0.28, h + 0.04, 0, 0.34, 0.07, S - 0.2); for (const p of [-1, 1]) for (const q of [-1, 1]) c.cyl('steel', p * (L / 2 - 0.2), h / 2 - 0.06, q * (S / 2 - 0.06), 0.02, h - 0.24).cyl('black', p * (L / 2 - 0.2), 0.07, q * (S / 2 - 0.06), 0.07, 0.04, [Q, 0, 0]); break; }
+    case 'press': {   // пресс у ленты: станина, ползун на колоннах, маховик, пульт
+      o.box('green', 0, 0.45, 0, w, 0.9, d).box('steel', 0, 0.93, 0, w - 0.1, 0.06, d - 0.1).box('green', 0, h - 0.35, 0, w, 0.7, d).box('hazard', 0, h - 0.74, 0, w + 0.02, 0.08, d + 0.02); for (const p of [-1, 1]) for (const q of [-1, 1]) o.cyl('steel', p * (w / 2 - 0.14), (0.96 + h - 0.7) / 2, q * (d / 2 - 0.14), 0.05, h - 1.66);
+      o.box('steel', 0, 1.36, 0, w - 0.5, 0.2, d - 0.4).cyl('steel', 0, 1.62, 0, 0.09, 0.4).cyl('dark', w / 2 + 0.06, h - 0.35, 0, 0.32, 0.08, [0, 0, Q]).box('dark', -w / 2 + 0.3, 0.7, d / 2 + 0.03, 0.4, 0.26, 0.06).box('lampR', -w / 2 + 0.2, 0.74, d / 2 + 0.07, 0.06, 0.06, 0.02).box('lampG', -w / 2 + 0.38, 0.74, d / 2 + 0.07, 0.06, 0.06, 0.02); break; }
+    case 'floorlamp': o.cyl('gold', 0, 0.02, 0, 0.17, 0.04).cyl('gold', 0, 0.8, 0, 0.018, 1.6).cyl('lamp', 0, 1.62, 0, 0.17, 0.24, undefined, 0.11, 18); break;
     case 'showcase':   // пустая витрина: на бархате вмятина, света в ней нет
       o.box('wood', 0, 0.42, 0, w, 0.84, d).box('gold', 0, 0.86, 0, w + 0.06, 0.05, d + 0.06).box('velvet', 0, 0.92, 0, 0.9, 0.08, 0.9).cyl('black', 0, 0.962, 0, 0.17, 0.006); for (const s of [-1, 1]) for (const q of [-1, 1]) o.box('gold', s * 0.55, 1.28, q * 0.55, 0.04, 0.8, 0.04); for (const s of [-1, 1]) o.box('gold', 0, 1.68, s * 0.55, 1.14, 0.04, 0.04).box('gold', s * 0.55, 1.68, 0, 0.04, 0.04, 1.14); break;
     case 'msafe': o.box('dark', 0, h / 2, 0, w, h, d).box('steel', 0, h / 2, d / 2 + 0.02, w - 0.14, h - 0.14, 0.05).cyl('gold', 0, 0.82, d / 2 + 0.07, 0.11, 0.05, [Q, 0, 0]).ring('gold', 0.2, 0.5, d / 2 + 0.09, 0.09, 0.018).box('wood', 0, h + 0.03, 0, w + 0.1, 0.06, d + 0.1).cyl('glass', 0.2, h + 0.14, 0, 0.05, 0.16); break;
@@ -219,17 +232,18 @@ function jukebox(o: Local) {
 /** Барабан бетономешалки изнутри (бар «Сто грамм», баг #120): свод из бетонных плит, жёлтые обручи, лопасти над головой, торцы-диски, проём двери */
 function barVault(b: Build, H: Hall) {
   const { r, axis } = BAR_VAULT, x = H.cx, L = H.x1 - H.x0, a0 = -Math.asin(axis / r), n = 24, da = (PI - 2 * a0) / n;
-  for (let i = 0; i < n; i++) { const a = a0 + (i + 0.5) * da, R = r + 0.07; b.box(i % 5 === 2 ? 'rust' : 'concrete', x, axis + R * Math.sin(a), R * Math.cos(a), L + 0.2, 0.14, 2 * R * Math.sin(da / 2) + 0.05, [PI / 2 - a, 0, 0], 3); }
+  for (let i = 0; i < n; i++) { const a = a0 + (i + 0.5) * da, R = r + 0.07; b.box(i < 2 || i > n - 3 ? 'concrete' : 'steelRound', x, axis + R * Math.sin(a), R * Math.cos(a), L + 0.2, 0.14, 2 * R * Math.sin(da / 2) + 0.05, [PI / 2 - a, 0, 0], 3); }   // крашеный лист; схватившийся бетон остался только внизу
+  for (let k = 1; k < 6; k++) b.torus('dark', x - L / 2 + k * L / 6, axis, 0, r - 0.005, 0.02, [0, Q, 0]);   // сварные швы
   for (let k = 0; k < 5; k++) b.torus(k % 2 ? 'rib' : 'yellow', x - L / 2 + 0.4 + k * (L - 0.8) / 4, axis, 0, r - 0.04, 0.09, [0, Q, 0]);
   for (let k = 0; k < 30; k++) { const a = 0.35 + ((k * 0.37) % 1) * (PI - 0.7), R = r - 0.14; b.box('rust', x - L / 2 + 0.7 + k * (L - 1.4) / 29, axis + R * Math.sin(a), R * Math.cos(a), 0.05, 0.28, 0.9, [PI / 2 - a, 0, 0]); }   // лопасти по спирали
-  for (const s of [-1, 1]) { b.cyl('concrete', x + s * (L / 2 + 0.06), axis, 0, r + 0.15, 0.12, [0, 0, Q], r + 0.15, 40); b.torus('rust', x + s * (L / 2 - 0.02), axis, 0, r - 0.1, 0.06, [0, Q, 0]); }
+  for (const s of [-1, 1]) { b.cyl('steelRound', x + s * (L / 2 + 0.06), axis, 0, r + 0.15, 0.12, [0, 0, Q], r + 0.15, 40); for (let q = 0; q < 6; q++) b.box('dark', x + s * (L / 2 - 0.015), axis, 0, 0.02, 2 * r - 0.1, 0.05, [q * PI / 6, 0, 0]); b.torus('rust', x + s * (L / 2 - 0.02), axis, 0, r - 0.1, 0.06, [0, Q, 0]); }
   const z1 = H.z1; b.box('concrete', x, 1.8, z1 + 0.07, 4.4, 3.6, 0.12); for (const s of [-1, 1]) b.box('concrete', x + s * 2.2, 1.8, z1 + 0.62, 0.12, 3.6, 1.24); b.box('concrete', x, 3.62, z1 + 0.62, 4.52, 0.12, 1.24);   // плоская переборка с дверью
 }
 /** Отделка: ковры, потолки, люстры, провода */
 function decor(b: Build, H: Hall) {
   const x = H.cx, P = (m: Mat, X: number, y: number, z: number, w: number, h: number, d: number, r?: [number, number, number]) => b.box(m, x + X, y, z, w, h, d, r);
   // двери на улицу
-  if (!OWN_SHELL.has(H.id) && H.id !== 'podkova') { P('wood', 0, 1.5, H.z1 - 0.29, 3, 3, 0.1); P('gold', 0, 3.1, H.z1 - 0.3, 3.5, 0.2, 0.16); for (const s of [-1, 1]) { P('gold', s * 1.65, 1.55, H.z1 - 0.3, 0.2, 3.1, 0.16); P('gold', s * 0.16, 1.25, H.z1 - 0.38, 0.05, 0.7, 0.06); } P('black', 0, 1.5, H.z1 - 0.345, 0.03, 3, 0.01); }   // залы Шпиля: свои двери (SpireHalls.tsx)
+  if (!OWN_SHELL.has(H.id) && H.id !== 'podkova' && H.id !== 'shack') { P('wood', 0, 1.5, H.z1 - 0.29, 3, 3, 0.1); P('gold', 0, 3.1, H.z1 - 0.3, 3.5, 0.2, 0.16); for (const s of [-1, 1]) { P('gold', s * 1.65, 1.55, H.z1 - 0.3, 0.2, 3.1, 0.16); P('gold', s * 0.16, 1.25, H.z1 - 0.38, 0.05, 0.7, 0.06); } P('black', 0, 1.5, H.z1 - 0.345, 0.03, 3, 0.01); }   // залы Шпиля: свои двери (SpireHalls.tsx)
   if (H.id === 'cosmos') {
     P('carpetR', 0, 0.012, 9.6, 3, 0.024, 13.6); for (const s of [-1, 1]) { P(s < 0 ? 'lampB' : 'lampP', s * 19.6, 4.6, 0, 0.05, 0.08, 33); P('lampB', 0, 5.2, s * 16.6, 39, 0.08, 0.05); P('gold', s * 1.55, 0.02, 9.6, 0.06, 0.03, 13.6); }
     for (const [tx, tz] of [[-10.5, -5], [-10.5, 4], [8.6, -5], [8.6, 4], [14.6, 11]]) { b.cyl('dark', x + tx, 5.9, tz, 0.02, 4.2); b.cyl('gold', x + tx, 3.9, tz, 0.62, 0.26, undefined, 0.2, 24); b.cyl('lamp', x + tx, 3.76, tz, 0.52, 0.03, undefined, 0.52, 24); }
@@ -264,7 +278,7 @@ function decor(b: Build, H: Hall) {
     for (const s of [-1, 1]) b.cyl('copper', x + s * 16.2, 5.2, 0, 0.12, 23, [Q, 0, 0]);
   }
   if (H.id === 'house7') {   // стена в сад: стекло во всю ширину, за ним — газон и забор
-    P('lime', 4, 1.4, H.z1 - 0.32, 14, 2.6, 0.03); P('glass', 4, 1.6, H.z1 - 0.38, 14, 3, 0.03); for (let k = 0; k <= 4; k++) P('steel', -3 + k * 3.5, 1.6, H.z1 - 0.4, 0.06, 3.2, 0.06);
+    P('glass', 4, 1.6, H.z1 - 0.38, 14, 3, 0.03);   // сад за стеклом — GardenGlass for (let k = 0; k <= 4; k++) P('steel', -3 + k * 3.5, 1.6, H.z1 - 0.4, 0.06, 3.2, 0.06);
     P('carpetB', -2, 0.012, -3, 5, 0.024, 4);
   }
   if (H.id === 'podkova') {   // дверь обита дерматином на латунных гвоздях; лампочки на проводах, жестяные абажуры; плакаты, пятна сырости, провода по стенам
@@ -276,6 +290,9 @@ function decor(b: Build, H: Hall) {
     P('kafelGrime', 1.4, 0.013, 0.4, 3.2, 0.02, 2.4); P('rust', -2.2, 3.12, -5.72, 2.6, 0.06, 0.02);
   }
   if (H.id === 'shack') {   // окно заткнуто тряпкой, лампочка на проводе, бельё на верёвке
+    // дверь из досок на трёх перекладинах, тряпичный половик, земля у порога
+    for (let k = 0; k < 5; k++) P('woodOut', -0.4 + k * 0.2, 1, H.z1 - 0.29, 0.19, 2, 0.05); for (const y of [0.35, 1.05, 1.75]) P('rust', 0, y, H.z1 - 0.33, 1, 0.09, 0.03); P('rust', 0.36, 1, H.z1 - 0.36, 0.05, 0.18, 0.05);
+    for (let k = 0; k < 9; k++) P((['wine', 'burlap', 'teal', 'cloth'] as Mat[])[k % 4], -1 + k * 0.25, 0.012, 1.3, 0.25, 0.024, 1.2); b.stain(x + 0.3, 0.02, H.z1 - 1, 0.9); b.stain(x - 4, 0.021, 2.4, 0.7);
     P('burlap', 3, 1.5, H.z0 + 0.3, 1.2, 0.8, 0.04); b.cyl('black', x, 2.3, -0.5, 0.008, 0.6); b.sphere('amber', x, 2.0, -0.5, 0.05); b.cyl('black', x + 1, 2.45, -4.5, 0.008, 6, [0, 0, Q]);   // бельё над нарами у северной стены — выше головы
     for (let k = 0; k < 4; k++) P((['cloth', 'wine', 'burlap', 'sky'] as Mat[])[k], -1.4 + k * 1.6, 2.15, -4.5, 0.5, 0.55, 0.02);
   }
@@ -283,9 +300,8 @@ function decor(b: Build, H: Hall) {
 function makeHall(H: Hall) {
   return (b: Build) => {
     const s = STYLE[H.id], cz = (H.z0 + H.z1) / 2, w = H.x1 - H.x0, d = H.z1 - H.z0, [fm, uv] = FLOOR[H.id];
-    if (!OWN_SHELL.has(H.id)) for (const q of HALL_BOXES) if (q.kind === 'wall' && q.x > H.x0 - 1 && q.x < H.x1 + 1 && H.id !== 'bar') wall(b, q, s);   // бар — круглый свод (barVault); стены и пол залов Шпиля — SpireHalls.tsx
-    if (H.id === 'aurora') for (const [x, z, dw] of HALL_DOORS) b.box('cream', x, (3.4 + H.h) / 2, z, dw, H.h - 3.4, 0.5);
-    if (!OWN_SHELL.has(H.id)) b.box(fm, H.cx, -0.05, cz, w + 0.5, 0.1, d + 0.5, undefined, uv); if (H.id !== 'cosmos' && H.id !== 'bar' && !OWN_SHELL.has(H.id)) b.box(CEIL[H.id] ?? 'ceil', H.cx, H.h + 0.08, cz, w + 0.5, 0.16, d + 0.5);
+    if (!OWN_SHELL.has(H.id)) for (const q of HALL_BOXES) if (q.kind === 'wall' && q.x > H.x0 - 1 && q.x < H.x1 + 1 && H.id !== 'bar' && !LUX_WALLS.has(H.id)) wall(b, q, s);   // бар — круглый свод (barVault); стены и пол залов Шпиля — SpireHalls.tsx
+    if (!OWN_SHELL.has(H.id)) b.box(fm, H.cx, -0.05, cz, w + 0.5, 0.1, d + 0.5, undefined, uv); if (H.id !== 'cosmos' && H.id !== 'bar' && H.id !== 'aurora' && !OWN_SHELL.has(H.id)) b.box(CEIL[H.id] ?? 'ceil', H.cx, H.h + 0.08, cz, w + 0.5, 0.16, d + 0.5);
     HALL_FURN[H.id].forEach((f, i) => draw(b, f, i)); decor(b, H);
   };
 }
@@ -364,10 +380,11 @@ function Curtain() {
   });
   return <>{[0, 1].map(i => <group key={i} ref={e => { if (e) g.current[i] = e; }} position={[H.cx + (i ? 6.5 : -6.5), 3.85, -14.75]}><mesh geometry={geo} material={mat} castShadow raycast={noRay} /></group>)}</>;
 }
-/** Барабан «Спортлото» с шарами */
+const LOTO_GLASS = new THREE.MeshStandardMaterial({ color: PAL.lampMoon, transparent: true, opacity: 0.3, roughness: 0.12, metalness: 0.2, depthWrite: false, side: THREE.DoubleSide });
+/** Барабан «Спортлото» с шарами: стекло в шести латунных прутьях */
 function Loto() {
   const g = useRef<THREE.Group>(null!); useFrame(({ clock }) => { g.current.rotation.x = clock.elapsedTime * 0.9; }); const x = HALLS.aurora.cx;
-  return <group ref={g} position={[x, 1.75, 9.6]}><mesh rotation-z={Q} material={plain('glass')}><cylinderGeometry args={[0.5, 0.5, 1.7, 24]} /></mesh>{[-0.85, 0.85].map(s => <mesh key={s} position={[s, 0, 0]} rotation={[0, Q, 0]} material={plain('gold')}><torusGeometry args={[0.5, 0.03, 8, 32]} /></mesh>)}{Array.from({ length: 22 }, (_, i) => <mesh key={i} position={[-0.75 + hash(i, 1) * 1.5, Math.sin(i * 2.4) * 0.36, Math.cos(i * 2.4) * 0.36]} material={plain((['red', 'yellow', 'white', 'teal'] as Mat[])[i % 4])}><sphereGeometry args={[0.07, 12, 8]} /></mesh>)}</group>;
+  return <group ref={g} position={[x, 1.75, 9.6]}><mesh rotation-z={Q} material={LOTO_GLASS}><cylinderGeometry args={[0.5, 0.5, 1.7, 24]} /></mesh>{[0, 1, 2, 3, 4, 5].map(i => <mesh key={`p${i}`} position={[0, Math.sin(i * PI / 3) * 0.51, Math.cos(i * PI / 3) * 0.51]} rotation-z={Q} material={plain('gold')}><cylinderGeometry args={[0.014, 0.014, 1.7, 8]} /></mesh>)}{[-0.85, 0.85].map(s => <mesh key={s} position={[s, 0, 0]} rotation={[0, Q, 0]} material={plain('gold')}><torusGeometry args={[0.5, 0.03, 8, 32]} /></mesh>)}{Array.from({ length: 22 }, (_, i) => <mesh key={i} position={[-0.75 + hash(i, 1) * 1.5, Math.sin(i * 2.4) * 0.36, Math.cos(i * 2.4) * 0.36]} material={plain((['red', 'yellow', 'white', 'teal'] as Mat[])[i % 4])}><sphereGeometry args={[0.07, 12, 8]} /></mesh>)}</group>;
 }
 /** Гость зала: стоит, сидит, танцует. Появляется, когда вы в этом зале; вечерние — только во время представления */
 function Guest({ q }: { q: HallGuest }) {
@@ -390,13 +407,13 @@ const EXTRA: Record<HallId, () => ReactNode> = {
   apt58: () => { const x = HALLS.apt58.cx; return <><SpireRoom id="apt58" /><Stencil text="23 ОКТЯБРЯ" pos={[x + 2.2, 1.95, -7.66]} rot={[0, 0, 0]} w={0.46} h={0.16} color={PAL.rustDark} /></>; },
   clinic: () => { const x = HALLS.clinic.cx; return <><Neon text="ЗДОРОВЬЕ" pos={[x, 3.8, -11.6]} w={4.4} color={PAL.neonTeal} /><Stencil text="ГРУЗОВОЙ · ТОЛЬКО ПЕРСОНАЛ" pos={[x + 6, 3.6, -11.6]} rot={[0, 0, 0]} w={2.6} h={0.3} color={PAL.vaultYellow} /><Stencil text="РАДОНОВЫЕ ВАННЫ · ПО ЗАПИСИ" pos={[x, 3.4, 11.6]} rot={[0, PI, 0]} w={3.6} h={0.4} color={PAL.navy} /><ClinicCandles x={x} /></>; },
   tseh: () => { const x = HALLS.tseh.cx; return <><Stencil text="ЦЕХ № 1 · ПЛАН: МИЛЛИОН ГОСТЕЙ" pos={[x, 4.2, -11.7]} rot={[0, 0, 0]} w={6} h={0.6} color={PAL.vaultYellow} /><Stencil text="ДОЛГ ОТРАБАТЫВАЕТСЯ ЧЕСТНО" pos={[x + 4, 3.2, 11.7]} rot={[0, PI, 0]} w={4.4} h={0.4} color={PAL.cream} /><Stencil text="УСТАВ ВЫСТАВКИ · ПРАВИЛО 12: ОТРАБОТКА НЕ ДОЛЬШЕ ГОДА" pos={[x - 16.7, 2.4, 2]} rot={[0, Q, 0]} w={3.4} h={0.26} color={PAL.concrete} /></>; },
-  house7: () => { const x = HALLS.house7.cx; return <><SpireRoom id="house7" /><Stencil text="ДОМ-АВТОМАТ «УЮТ»" pos={[x - 8, 2.7, -8.66]} rot={[0, 0, 0]} w={2.4} h={0.3} color={PAL.navy} /></>; },
+  house7: () => { const x = HALLS.house7.cx; return <><GardenGlass /><SpireRoom id="house7" /><Stencil text="ДОМ-АВТОМАТ «УЮТ»" pos={[x - 8, 2.7, -8.66]} rot={[0, 0, 0]} w={2.4} h={0.3} color={PAL.navy} /></>; },
   podkova: () => { const x = HALLS.podkova.cx; return <><CasinoGames hall="podkova" /><CasinoBot x={x + 4.7} z={-3.6} yaw={-Q} k={7} roam={0.3} />
     <Neon text="ПОДКОВА" pos={[x, 2.55, -5.7]} w={3.2} color={PAL.amber} /><Stencil text="В ДОЛГ НЕ ИГРАЕМ" pos={[x + 6.71, 2.35, 3.4]} rot={[0, -Q, 0]} w={2.4} h={0.32} color={PAL.cream} />
     <Stencil text="КАССА · ЖЕТОНЫ" pos={[x + 4.9, 2.75, 5.68]} rot={[0, PI, 0]} w={1.8} h={0.26} color={PAL.vaultYellow} /><Stencil text="КОСТИ" pos={[x + 2.6, 2.6, -5.72]} rot={[0, 0, 0]} w={1.2} h={0.3} color={PAL.neonTeal} /></>; },
   shack: () => { const x = HALLS.shack.cx; return <Stencil text="НЕ СОРИТЬ. ТУТ ЖИВУТ" pos={[x - 2, 1.7, -4.68]} rot={[0, 0, 0]} w={1.8} h={0.3} color={PAL.cream} />; },
   spire: () => <><Mosaic />{HALL_FURN.spire.filter(f => f.t === 'guard').map(f => <Guard key={f.x + f.z} f={f} />)}<SpireRoom id="spire" /></>,
-  aurora: () => { const x = HALLS.aurora.cx; return <><Curtain /><CasinoGames hall="aurora" /><Loto /><Neon text="АВРОРА" pos={[x, 5.6, 7.35]} w={6} color="#ff5fa8" /><Neon text="СПОРТЛОТО-2077" pos={[x, 3.4, 7.35]} w={3.6} color="#ffd35a" /><Neon text="СЕГОДНЯ ПРЕДСТАВЛЕНИЕ · 19:00–23:00" pos={[x, 7, 6.65]} rot={PI} w={8} color="#ffd35a" /><Neon text="БУФЕТ" pos={[x - 19.6, 3.2, 13]} rot={Q} w={2.2} /></>; },
+  aurora: () => { const x = HALLS.aurora.cx; return <><Curtain /><PrompterBook /><CasinoGames hall="aurora" /><Loto /><Neon text="АВРОРА" pos={[x, 5.6, 7.35]} w={6} color="#ff5fa8" /><Neon text="СПОРТЛОТО-2077" pos={[x, 3.4, 7.35]} w={3.6} color="#ffd35a" /><Neon text="СЕГОДНЯ ПРЕДСТАВЛЕНИЕ · 19:00–23:00" pos={[x, 7, 6.65]} rot={PI} w={8} color="#ffd35a" /><Neon text="БУФЕТ" pos={[x - 19.6, 3.2, 13]} rot={Q} w={2.2} /></>; },
 };
 function Stove() { useFrame(({ clock }) => { const l = lampOf('stoveBar'); if (l) l.intensity = 7 + Math.sin(clock.elapsedTime * 9) * 1.2 + Math.sin(clock.elapsedTime * 23) * 0.8; }); return null; }
 /** Свечи в клинике «Здоровье», когда после M11 солнце Выставки выключено (m11_sun === 'dark') */
@@ -433,6 +450,6 @@ function OneHall({ H }: { H: Hall }) {
   // кто виден по флагам (Костя в цеху, потом дома): пересчёт, когда флаги меняются, пока вы внутри
   const seen = (n: (typeof people)[number]) => (!n.show || flagOn(n.show)) && (!n.gone || !flagOn(n.gone)), [vis, setVis] = useState(() => people.filter(seen).map(n => n.id).join());
   useFrame(() => { const on = hallAt(net.me.x) === H; g.current.visible = on; if (on !== here) setHere(on); if (on) { const v = people.filter(seen).map(n => n.id).join(); if (v !== vis) setVis(v); } });
-  return <group ref={g} name={`hall_${H.id}`}><Static make={make} top={H.h} /><Extra />{here && <>{people.filter(n => vis.split(',').includes(n.id)).map(n => <SNpc key={n.id} n={n} />)}{HALL_GUESTS[H.id].map((q, i) => <Guest key={i} q={q} />)}</>}</group>;
+  return <group ref={g} name={`hall_${H.id}`}><Static make={make} top={H.h} />{LUX_WALLS.has(H.id) && <LuxWalls id={H.id} />}<HallPosters id={H.id} /><Extra />{here && <>{people.filter(n => vis.split(',').includes(n.id)).map(n => <SNpc key={n.id} n={n} />)}{HALL_GUESTS[H.id].map((q, i) => <Guest key={i} q={q} />)}</>}</group>;
 }
 export function ZavtraHalls() { return <group name="zavtraHalls"><Colliders />{HALL_LIST.map(H => <OneHall key={H.id} H={H} />)}</group>; }
