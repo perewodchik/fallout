@@ -7,6 +7,7 @@
 // Z06 «Железный ринг» — шасси «Метёлка» от Ладыги, рука и перфокарта за Аркой, бой с «Молотом» в Яме; Гвоздь просит лечь.
 // Z07 «Карнавальная ночь» — труппа Эраста раздевает атташе Союза Прядко: четыре сцены в «Авроре»; сыграть, переиграть, предупредить, сдать Бравиной.
 // Z08 «Оружейная палата» — ящики Артели трём покупателям на караванном дворе, книга заказов в столе Ладыги; молчать, выбрать сторону, сдать Директору, перековать.
+// Z09 «Сто первый» — неделю без хлеба: мука у Баргузиных, штурм с Гвоздём, Книга Баргузиных про его мать, служебные ворота с Адой по Уставу.
 // Z13 «Голос настоящего Лучинского» — после M11: лестница из машинного зала, квартира 58, диктофон, письма Галине (зацепка к главному сюжету).
 // Люди, разговоры, вещи — packages/shared/src/legends/progress.ts и halls.ts; журнал — packages/shared/src/quests.ts
 import { CHIP_ITEM_ID, HALLS, PLATEAU, Z02_STOPS, Z13_RECORDER, hallAt, pw, type Interactable } from '@db/shared';
@@ -207,6 +208,27 @@ export class ProgressQuests {
     this.room.saveAll(); return true;
   }
 
+  /** Z09: исход для толпы (Zavtra.resolveCrowd) и сцена у Арки репликами */
+  private z09(path: 'fed' | 'leader_gvozd' | 'leader_ada' | 'calmed', sp: Player | undefined) {
+    if (this.m.flags.z09_done || !this.room.legends.zavtra.resolveCrowd(path)) return true;
+    this.flag('z09_heard'); this.flag('z09_done'); this.flag(`z09_${path}`);
+    const arch: [number, number, number] = [...pw(0, PLATEAU.wall.z1 + 10), 60], ADA = 'Доктор Ада Кесс', STARSHINA = 'Старшина постовых';
+    if (path === 'fed') {
+      this.later(3, ADA, 'Мука пришла. С печатью Союза, но мука. Котлован сегодня ест хлеб, а не крапиву.', arch);
+      this.later(9, GVOZD, 'Пожрали, и сразу тише. Ладно. Пока.', arch);
+      if (sp) this.room.give(sp, { caps: 120 }, 'Доктор Ада Кесс');
+    } else if (path === 'leader_gvozd') {
+      this.later(2, GVOZD, 'Сто первый, вперёд! Этот свет наш, мы его моем каждое утро!', arch);
+      this.later(7, STARSHINA, 'Стоять! Стоять, я сказал!.. Отходим за турникеты! Всем отходить!', arch);
+      this.later(12, 'Голос из динамика', 'Внимание, товарищи посетители. На Выставке нештатная ситуация. Просим оставаться в павильонах.');
+    } else if (path === 'leader_ada') {
+      this.later(2, ADA, 'Товарищ старшина. Устав Выставки, правило шесть: «Выставка открыта для всех граждан». Мы граждане.', arch);
+      this.later(8, STARSHINA, 'Правило шесть… Есть такое. Служебные ворота открыты с девяти до шести. С оружием не пускаю, по правилу один.', arch);
+    } else this.later(4, 'Голос из толпы', 'Гвоздь пошёл к Кварталу! Один, без стволов. Говорит, разговор у него к Баргузиным.', arch);
+    this.room.giveXp(path === 'fed' || path === 'leader_ada' ? 300 : 250, 'Сто первый');
+    this.room.saveAll(); return true;
+  }
+
   /** Z08: два ящика покупателю. Без ящиков в сумках отряда — только ворчание */
   private deliver(end: string, sp: Player | undefined) {
     if (this.m.flags[end] || this.m.flags.z08_done) return;
@@ -286,6 +308,11 @@ export class ProgressQuests {
       case 'z06_fair': this.flag('z06_asked'); this.unflag('z06_throw'); return true;
       // Z07 «Карнавальная ночь»: сцены с атташе и Эрастом; провал проверки — подозрение (два провала — Прядко ничего не подпишет)
       case 'z07_join': this.flag('z07_join'); return true;
+      // Z09 «Сто первый»
+      case 'z09_fed': return this.z09('fed', sp);
+      case 'z09_storm': return this.z09('leader_gvozd', sp);
+      case 'z09_calm': return this.z09('calmed', sp);
+      case 'z09_ada': return this.z09('leader_ada', sp);
       // Z08 «Оружейная палата»
       case 'z08_job': if (this.flag('z08_job') && sp) this.room.give(sp, { arms_crate: 6 }, 'Мастер Ладыга'); return true;
       case 'z08_wheel': case 'z08_union': case 'z08_order': this.deliver(end, sp); return true;

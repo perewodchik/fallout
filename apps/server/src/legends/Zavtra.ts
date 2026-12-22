@@ -1209,6 +1209,16 @@ export class ZavtraController {
     }
   }
 
+  /** Z09 в мире: исход бунта Сто первого (разговоры — legends/progress.ts, развязки — ProgressQuests.ts). Посетителей меняет так же, как старая вкладка */
+  resolveCrowd(path: 'fed' | 'leader_gvozd' | 'leader_ada' | 'calmed') {
+    if (this.crowd.outcome) return false;
+    this.crowd.outcome = path; this.leg.set('slum_uprising', path);
+    if (path === 'fed') { this.crowd.hunger = Math.max(0, this.crowd.hunger - 40); this.crowd.anger = Math.max(0, this.crowd.anger - 30); }
+    if (path === 'leader_gvozd') this.addVisitors(-1500, 'Бунт Сто первого');
+    if (path === 'leader_ada') this.addVisitors(1200, 'Служебные ворота для Сто первого');
+    if (path === 'calmed') this.crowd.anger = Math.max(0, this.crowd.anger - 25);
+    return true;
+  }
   /** Z06 в мире: Котлован получил деньги на оружие (ставка Гвоздя) — злость толпы растёт */
   crowdAnger(n: number) { this.crowd.anger = Math.min(100, this.crowd.anger + n); }
 
