@@ -17,8 +17,8 @@ const flag = (k: string) => !!net.quest.flags[k];
 
 // ——— дома ———
 export const ROOF: Record<string, Mat> = { '#a8442e': 'roofR', '#2f6a74': 'roofB', '#c98a2a': 'orange', '#e8e4d8': 'lime', '#8a8a86': 'rib' };
-/** Дом с настоящими окнами и двускатной крышей; wall — краска стен. Так же построена студия «Волны» */
-export function house(b: Build, h: House163, wall?: Mat, floor: Mat = 'wood') {
+/** Дом с настоящими окнами и двускатной крышей; wall — краска стен. Так же построена студия «Волны». empty — дом брошен: часть окон заколочена, клумб нет */
+export function house(b: Build, h: House163, wall?: Mat, floor: Mat = 'wood', empty = false) {
   const x0 = h.x - h.w / 2, x1 = h.x + h.w / 2, z0 = h.z - h.d / 2, z1 = h.z + h.d / 2, t = 0.3, W: Mat = wall ?? (h.id === 'club' || h.id === 'canteen' ? 'lime' : h.id === 'med' || h.id === 'iso' ? 'white' : 'mint');
   const side = (s: 'n' | 's' | 'e' | 'w') => {
     const X = s === 'n' || s === 's', a0 = X ? x0 : z0, a1 = X ? x1 : z1, fix = s === 'n' ? z0 : s === 's' ? z1 : s === 'w' ? x0 : x1, out = s === 'n' || s === 'w' ? -1 : 1, mid = (a0 + a1) / 2;
@@ -30,7 +30,7 @@ export function house(b: Build, h: House163, wall?: Mat, floor: Mat = 'wood') {
       if (!n) { bx(W, (c0 + c1) / 2, h.h / 2, l, h.h); } else {
         const step = l / n; bx(W, (c0 + c1) / 2, 0.5, l, 1); bx(W, (c0 + c1) / 2, (h.h + 2.2) / 2, l, h.h - 2.2);
         for (let i = 0; i <= n; i++) { const w = i === 0 || i === n ? step / 2 - 0.65 : step - 1.3; if (w > 0.02) bx(W, i === 0 ? c0 + w / 2 : i === n ? c1 - w / 2 : c0 + i * step, 1.6, w, 1.2); }
-        for (let i = 0; i < n; i++) { const c = c0 + (i + 0.5) * step; bx('glass', c, 1.6, 1.3, 1.2, 0, 0.04); bx('lime', c, 1.6, 0.06, 1.2, 0, 0.08); bx('lime', c, 1.0, 1.5, 0.09, 0.1, 0.2); bx('lime', c, 2.2, 1.5, 0.12, 0.08, 0.12); for (const k of [-0.7, 0.7]) bx('lime', c + k, 1.6, 0.1, 1.3, 0.08, 0.1); }
+        for (let i = 0; i < n; i++) { const c = c0 + (i + 0.5) * step; bx('glass', c, 1.6, 1.3, 1.2, 0, 0.04); bx('lime', c, 1.6, 0.06, 1.2, 0, 0.08); bx('lime', c, 1.0, 1.5, 0.09, 0.1, 0.2); bx('lime', c, 2.2, 1.5, 0.12, 0.08, 0.12); for (const k of [-0.7, 0.7]) bx('lime', c + k, 1.6, 0.1, 1.3, 0.08, 0.1); if (empty && hash(c, fix) < 0.4) for (const [k, w] of [[1.28, 1.7], [1.62, 1.56], [1.95, 1.66]]) bx('wood', c + (k - 1.6) * 0.12, k, w, 0.17, 0.19, 0.05); }
       }
       bx('roofB', (c0 + c1) / 2, 0.14, l, 0.28, 0.02, t + 0.06);
     }
@@ -43,7 +43,7 @@ export function house(b: Build, h: House163, wall?: Mat, floor: Mat = 'wood') {
   for (const s of [-1, 1]) { const tri = new THREE.Shape([new THREE.Vector2(-S + 0.45, 0), new THREE.Vector2(S - 0.45, 0), new THREE.Vector2(0, up - 0.22)]), g = new THREE.ExtrudeGeometry(tri, { depth: 0.12, bevelEnabled: false }); b.add('lime', g, along ? [h.x + s * (h.w / 2), h.h + 0.1, h.z] : [h.x, h.h + 0.1, h.z + s * (h.d / 2) - 0.06], along ? [0, H, 0] : [0, 0, 0]); }
   // крыльцо и клумба у двери
   const dx = h.door === 'e' ? x1 + 0.9 : h.door === 'w' ? x0 - 0.9 : h.x, dz = h.door === 's' ? z1 + 0.9 : h.door === 'n' ? z0 - 0.9 : h.z, X = h.door === 'n' || h.door === 's'; b.box('wood', dx, 0.03, dz, X ? 2.6 : 1.6, 0.06, X ? 1.6 : 2.6);
-  for (const s of [-1, 1]) { const fx = dx + (X ? s * 2.2 : 0), fz = dz + (X ? 0 : s * 2.2); b.box('lime', fx, 0.1, fz, X ? 1.6 : 0.7, 0.2, X ? 0.7 : 1.6); b.box('soil', fx, 0.2, fz, X ? 1.5 : 0.6, 0.04, X ? 0.6 : 1.5); for (let i = 0; i < 7; i++) { const a = (i / 6 - 0.5) * 1.3, px = fx + (X ? a : (hash(i, h.x) - 0.5) * 0.4), pz = fz + (X ? (hash(i, h.z) - 0.5) * 0.4 : a); b.cyl('leaf', px, 0.33, pz, 0.015, 0.24); b.sphere((['red', 'yellow', 'white'] as Mat[])[i % 3], px, 0.47, pz, 0.07); } }
+  if (!empty) for (const s of [-1, 1]) { const fx = dx + (X ? s * 2.2 : 0), fz = dz + (X ? 0 : s * 2.2); b.box('lime', fx, 0.1, fz, X ? 1.6 : 0.7, 0.2, X ? 0.7 : 1.6); b.box('soil', fx, 0.2, fz, X ? 1.5 : 0.6, 0.04, X ? 0.6 : 1.5); for (let i = 0; i < 7; i++) { const a = (i / 6 - 0.5) * 1.3, px = fx + (X ? a : (hash(i, h.x) - 0.5) * 0.4), pz = fz + (X ? (hash(i, h.z) - 0.5) * 0.4 : a); b.cyl('leaf', px, 0.33, pz, 0.015, 0.24); b.sphere((['red', 'yellow', 'white'] as Mat[])[i % 3], px, 0.47, pz, 0.07); } }
 }
 function furniture(b: Build) {
   for (const f of V163_BOXES) {

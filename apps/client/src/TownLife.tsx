@@ -19,10 +19,15 @@ const STYLE: Record<string, [wall: Mat, roof: string]> = {
   k_luka: ['lime', '#2f6a74'], k_mitrich: ['wood', '#a8442e'], k_senka: ['mint', '#8a8a86'], k_south1: ['wood', '#2f6a74'], k_elder: ['lime', '#a8442e'], k_south3: ['cream', '#8a8a86'], k_barn: ['wood', '#8a8a86'],
   g_clinic: ['cream', '#a8442e'], g_bar: ['rust', '#c98a2a'], g_gaika: ['teal', '#8a8a86'], h_house: ['lime', '#c98a2a'],
   iz_sheriff: ['cream', '#2f6a74'], iz_chapel: ['lime', '#a8442e'], iz_workshop: ['rust', '#c98a2a'], iz_shop: ['mint', '#a8442e'], iz_school: ['cream', '#a8442e'], iz_post: ['blue', '#8a8a86'],
+  // малые места (SPOT_HUTS): строит Spots.tsx вместе с остальным местом
+  s_cabin1: ['mint', '#a8442e'], s_cabin2: ['cream', '#2f6a74'], s_cabin3: ['blue', '#a8442e'], s_club: ['lime', '#2f6a74'], s_dispatch: ['cream', '#8a8a86'], s_farmhouse: ['wood', '#a8442e'],
+  s_weather: ['teal', '#8a8a86'], s_kassa: ['cream', '#c98a2a'], s_chapel: ['wood', '#8a8a86'], s_booth: ['wood', '#8a8a86'],
 };
 /** Дом нарисован здесь — старые стены-коробки и плоская крыша не нужны */
 export const houseOf = (h: { id: string }) => h.id in STYLE;
 const BUILT = HUTS.filter(houseOf);
+/** Брошенный дом малого места: тот же набор, что в посёлках, но окна заколочены и клумб нет */
+export const spotHouse = (b: Build, id: string) => { const h = HUTS.find(q => q.id === id)!; house(b, { id, name: '', x: h.x, z: h.z, w: h.w, d: h.d, door: h.door, h: h.h, roof: STYLE[id][1] }, STYLE[id][0], 'wood', true); };
 /** Медпункт и бар на Горе Мусора — кафель: его можно отмыть, доски нет */
 const TILED = new Set(['g_clinic', 'g_bar']);
 export const builtHut = (b: Box) => BUILT.some(h => b.kind === h.kind && b.h <= h.h && Math.abs(b.x - h.x) <= h.w / 2 + 0.4 && Math.abs(b.z - h.z) <= h.d / 2 + 0.4);

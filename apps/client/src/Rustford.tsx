@@ -3,7 +3,7 @@
 import { useMemo, useRef, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { BARGES, RUST_CHAIRS, RUST_BEDS, RUST_DOOR, RUST_ROOMS, rustDoorAt, type RustRoom, RUST_PROPS } from '@db/shared';
+import { BARGES, RUST_CHAIRS, RUST_BEDS, RUST_DOOR, RUST_ROOMS, rustDoorAt, type RustRoom, RUST_PROPS, floorAt } from '@db/shared';
 import { Build, Static, type Mat } from './Vault';
 import { Inst, Sign } from './Surface';
 import { on } from './Points';
@@ -62,7 +62,7 @@ function eastDeck(b: Build) {
   const k = on(b, 530, -334.6); k.box('orange', 0, 1.3, 0, 6, 2.5, 2.4); for (let x = -2.8; x <= 2.8; x += 0.4) k.box('rust', x, 1.3, 1.22, 0.1, 2.4, 0.04); k.box('black', -1.4, 1.5, 1.26, 1.2, 0.7, 0.02).box('wood', 1.2, 1.05, 1.26, 0.9, 2, 0.04).box('cream', -1.4, 1.9, 1.3, 1.5, 0.3, 0.06);
   b.box('rust', 518, 0.35, -335, 4, 0.7, 3).box('steel', 518, 0.74, -335, 4.1, 0.08, 3.1);
   const s = on(b, 517.2, -297.6); for (const x of [-0.55, 0.55]) s.cyl('wood', x, 0.65, 0, 0.65, 0.08, [0, 0, H], 0.65, 20); s.cyl('black', 0, 0.65, 0, 0.44, 1, [0, 0, H]);   // катушка кабеля
-  const g = on(b, 521, -307.4); g.box('wood', 0, 0.3, 0, 4, 0.6, 1.3).box('soil', 0, 0.6, 0, 3.8, 0.04, 1.1); for (let i = 0; i < 8; i++) g.box('leaf', -1.7 + i * 0.48, 0.85, (i % 2) * 0.4 - 0.2, 0.3, 0.45 + (i % 3) * 0.15, 0.3).ball(i % 2 ? 'red' : 'yellow', -1.6 + i * 0.48, 0.9, (i % 2) * 0.4, 0.07);   // грядка с помидорами
+  const g = on(b, 521, -307.4); g.box('wood', 0, 0.3, 0, 4, 0.6, 1.3).box('soil', 0, 0.6, 0, 3.8, 0.04, 1.1); for (let i = 0; i < 8; i++) b.sprout(521 - 1.7 + i * 0.48, floorAt(521, -307.4) + 0.62, -307.4 + (i % 2) * 0.4 - 0.2, 0.55 + (i % 3) * 0.12, i % 2 ? 'red' : 'yellow', 9);   // грядка с помидорами
   on(b, 514.6, -324.4).box('tech', 0, 0.5, 0, 1.5, 1, 1.2).box('black', 0, 0.75, 0.61, 1, 0.3, 0.02).cyl('rust', 0.5, 1.5, -0.3, 0.07, 1);   // насос откачки
   const n = on(b, 523.6, -318.6, 0.1); n.box('wood', 0, 0.3, 0, 2, 0.6, 1.2).box('burlap', 0, 0.75, 0, 1.8, 0.35, 1.1).box('burlap', 0.2, 1, 0.1, 1.2, 0.25, 0.8);
 }
@@ -81,7 +81,7 @@ function bridge(b: Build) {
   on(b, 494, -301).box('wood', 0, 0.6, 0, 1.6, 1.2, 2.2).box('burlap', 0, 1.3, 0.3, 1.3, 0.3, 1.2); on(b, 506.4, -287).box('steel', 0, 0.55, 0, 1.2, 0.9, 2.2).cyl('black', -0.5, 0.35, 1, 0.35, 0.1, [0, 0, H]).cyl('black', 0.5, 0.35, 1, 0.35, 0.1, [0, 0, H]).box('crateBox', 0, 1.2, -0.4, 0.9, 0.5, 0.9);
   // будка стражи у ворот — FordGate.tsx makeFordBooth (каркас, доски, окно со щитом, навес, фонарь)
   const j = on(b, 499.4, -300); j.cyl('rust', 0, 0.45, 0, 0.42, 0.9, undefined, 0.42, 16).cyl('amber', 0, 0.91, 0, 0.36, 0.03); for (const a of [0.6, 2.2, 4, 5.4]) j.box('dark', Math.cos(a) * 0.43, 0.6, Math.sin(a) * 0.43, 0.1, 0.16, 0.1);
-  on(b, 494.2, -327.8).box('wood', 0, 0.3, 0, 1.8, 0.6, 1.2).box('soil', 0, 0.6, 0, 1.6, 0.04, 1).box('leaf', -0.4, 0.8, 0, 0.4, 0.4, 0.4).box('leaf', 0.4, 0.85, 0.1, 0.4, 0.5, 0.4);
+  on(b, 494.2, -327.8).box('wood', 0, 0.3, 0, 1.8, 0.6, 1.2).box('soil', 0, 0.6, 0, 1.6, 0.04, 1); for (let i = 0; i < 6; i++) b.sprout(494.2 - 0.6 + (i % 3) * 0.6, floorAt(494.2, -327.8) + 0.62, -327.8 + (i > 2 ? 0.25 : -0.25), 0.4 + (i % 2) * 0.1, undefined, 9);
   for (const x of [484.2, 515.8]) { const w = on(b, x, -264.6); for (let i = 0; i < 4; i++) { const z = -2.5 + i * 1.65; w.box((['rust', 'teal', 'orange', 'red'] as Mat[])[(i + (x > 500 ? 2 : 0)) % 4], (i % 2) * 0.2, 0.75 + (i % 2) * 0.5, z, 2.2, 0.8, 1.6, [0.1 * (i % 3 - 1), 0.15 * (i - 1.5), 0.12 * (i % 2 ? 1 : -1)]); for (const s of [-0.7, 0.7]) w.cyl('black', s, 0.34, z + 0.5, 0.34, 0.24, [H, 0.3 * i, 0]); } w.box('steel', 0, 2.1, 0, 0.06, 0.8, 6).box('wood', 0.3, 1.8, 0.6, 0.2, 0.16, 5.4, [0.15, 0, 0]); }   // завалы из кузовов
 }
 /** Гирлянды: провис между двумя точками, лампочки разного цвета */

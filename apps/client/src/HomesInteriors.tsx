@@ -526,6 +526,11 @@ function ProceduralProp({ prop }: { prop: HomeProp }) {
         <group position={[prop.x, y, prop.z]}>
           <mesh position={[0, 0.24, 0]} material={brass} castShadow><cylinderGeometry args={[0.11, 0.14, 0.46, 14]} /></mesh>
           <mesh position={[0, 0.5, 0]} material={brass}><cylinderGeometry args={[0.06, 0.11, 0.08, 12]} /></mesh>
+          <mesh position={[0, 0.02, 0]} material={rust}><cylinderGeometry args={[0.16, 0.17, 0.04, 14]} /></mesh>
+          <mesh position={[0, 0.6, 0]} material={rust}><cylinderGeometry args={[0.035, 0.035, 0.16, 10]} /></mesh>
+          {[-1, 1].map(s => <mesh key={s} position={[s * 0.15, 0.38, 0]} material={brass}><torusGeometry args={[0.045, 0.012, 6, 14]} /></mesh>)}
+          <mesh position={[0, 0.14, 0.17]} rotation-x={Math.PI / 2} material={brass}><cylinderGeometry args={[0.016, 0.016, 0.12, 8]} /></mesh>
+          <mesh position={[0, 0.17, 0.2]} material={rust}><boxGeometry args={[0.07, 0.02, 0.02]} /></mesh>
         </group>
       );
     case 'rocket_icon':

@@ -3,10 +3,11 @@
 import { useMemo, useRef, type ReactNode } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { DEPO_BUSES, GRAVES, PLANES, SPOTS, TRAIN, levelAt, type Spot, SPOT_PROPS } from '@db/shared';
+import { HUTS, DEPO_BUSES, GRAVES, PLANES, SPOTS, TRAIN, levelAt, type Spot, SPOT_PROPS } from '@db/shared';
 import { Build, Static, type Mat } from './Vault';
 import { Inst, Sign } from './Surface';
 import { on } from './Points';
+import { spotHouse } from './TownLife';
 
 const H = Math.PI / 2;
 type P4 = [number, number, number, number, number?];
@@ -175,7 +176,7 @@ function train(b: Build) {
 }
 function pogost(b: Build) {
   GRAVES.forEach(([x, z], i) => { const o = on(b, x, z, ((i * 37) % 11 - 5) * 0.03); o.box('soil', 0, 0.1, 0.5, 0.9, 0.2, 1.8); if (i % 3 === 1) o.box('slab', 0, 0.5, -0.5, 0.6, 1, 0.14, [0, 0, 0.05]); else o.box('wood', 0, 0.75, -0.5, 0.09, 1.5, 0.09, [0, 0, 0.06]).box('wood', 0, 1.1, -0.5, 0.6, 0.09, 0.08, [0, 0, 0.06]); });
-  b.box('wood', 470, 5, 764, 1.5, 1.6, 1.5).cyl('rust', 470, 6.7, 764, 1.2, 1.8, [0, Math.PI / 4, 0], 0.05, 4).sphere('gold', 470, 7.8, 764, 0.22);   // маковка часовни
+  b.box('wood', 470, 6.2, 764, 1.5, 1.6, 1.5).cyl('rust', 470, 7.9, 764, 1.2, 1.8, [0, Math.PI / 4, 0], 0.05, 4).sphere('gold', 470, 9, 764, 0.22);   // маковка часовни
   b.box('wood', 470, 0.9, 761.4, 1.6, 0.1, 0.7).box('wood', 470, 0.45, 761.4, 1.4, 0.9, 0.5); for (const x of [469.6, 470, 470.4]) b.cyl('cream', x, 1.04, 761.4, 0.03, 0.2).sphere('amber', x, 1.17, 761.4, 0.025); for (const x of [468.4, 471.6]) b.box('wood', x, 0.42, 765, 0.5, 0.08, 3);
 }
 function azs(b: Build) {
@@ -194,7 +195,31 @@ function aero(b: Build) {
   const o = on(b, 1216, 190); for (const [x, z] of [[-2.3, -2.3], [2.3, -2.3], [-2.3, 2.3], [2.3, 2.3]]) o.box('wood', x, 5.2, z, 0.2, 4.4, 0.2); o.box('wood', 0, 6.4, 0, 5.6, 0.2, 5.6).box('cream', 0, 7, 0, 4.6, 1, 4.6).box('black', 0, 7.9, 0, 4.4, 0.9, 4.4).box('rust', 0, 8.5, 0, 5.4, 0.2, 5.4);   // застеклённая вышка
   b.cyl('steel', 1210, 3, 182, 0.05, 6).cyl('orange', 1210.8, 5.8, 182, 0.28, 1.6, [0, 0, H], 0.14);   // ветроуказатель
 }
+/** Большая крыша над цехом, коровником и ангаром: скаты или свод вдоль длинной стороны, свес 0,5 м, закрытые торцы.
+ *  Плоский лист под ней (Roofs в Places.tsx) остаётся потолком. rise — подъём конька */
+function bigRoof(b: Build, id: string, m: Mat, end: Mat, rise: number, round = false) {
+  const h = HUTS.find(q => q.id === id)!, along = h.w >= h.d, L = (along ? h.w : h.d) + 1, S = (along ? h.d : h.w) / 2 + 0.5, y0 = h.h + 0.13, n = round ? 10 : 2, o = on(b, h.x, h.z, along ? 0 : H);
+  const at = (i: number): [number, number] => { const u = -1 + 2 * i / n; return [u * S, y0 + rise * (round ? Math.sqrt(Math.max(0, 1 - u * u)) : 1 - Math.abs(u))]; };
+  for (let i = 0; i < n; i++) { const [z0, a] = at(i), [z1, c] = at(i + 1), len = Math.hypot(z1 - z0, c - a); o.box(m, 0, (a + c) / 2, (z0 + z1) / 2, L, 0.1, len + 0.06, [-Math.atan2(c - a, z1 - z0), 0, 0]); }
+  const sh = new THREE.Shape(); sh.moveTo(-S + 0.3, 0); for (let i = 0; i <= n; i++) { const [z, y] = at(i); sh.lineTo(Math.max(-S + 0.3, Math.min(S - 0.3, z)), Math.max(0, y - y0 - 0.05)); } sh.lineTo(S - 0.3, 0);
+  for (const s of [-1, 1]) b.add(end, new THREE.ExtrudeGeometry(sh, { depth: 0.12, bevelEnabled: false }), along ? [h.x + s * (h.w / 2 - 0.02) - 0.06, y0, h.z] : [h.x, y0, h.z + s * (h.d / 2 - 0.02) - 0.06], along ? [0, H, 0] : [0, 0, 0]);
+  const cy = y0 + rise + 0.06; if (!round) o.box('rust', 0, cy, 0, L + 0.05, 0.08, 0.5);   // конёк
+  for (const k of [-0.25, 0.25]) o.cyl('steel', k * L, cy + 0.15, 0, 0.32, 0.5, undefined, 0.32, 14).cyl('rust', k * L, cy + 0.5, 0, 0.46, 0.2, undefined, 0.06, 14);   // вытяжки
+}
+/** Окна-ленты цеха и ангара: стекло в раме высоко на стене; x, z — середина на наружной грани, f — куда смотрит */
+function strip(b: Build, x: number, y: number, z: number, w: number, yaw: number) {
+  const o = on(b, x, z, yaw); o.box('dark', 0, y, 0.02, w, 0.9, 0.04); for (const s of [-1, 1]) o.box('rust', 0, y + s * 0.48, 0.05, w + 0.16, 0.09, 0.12); for (let i = 0, n = Math.round(w / 0.9); i <= n; i++) o.box('rust', -w / 2 + i * w / n, y, 0.045, 0.06, 0.9, 0.08);
+}
+/** Постройки мест: дома — общим набором, большие — своими крышами */
+const HOMES: Record<string, string[]> = { s_ferma: ['s_farmhouse'], s_kino: ['s_booth'], s_lager: ['s_cabin1', 's_cabin2', 's_cabin3', 's_club'], s_depo: ['s_dispatch'], s_meteo: ['s_weather'], s_pogost: ['s_chapel'], s_azs: ['s_kassa'] };
+function buildings(b: Build, id: string) {
+  b.dusty = true; for (const h of HOMES[id] ?? []) spotHouse(b, h); b.dusty = false;
+  if (id === 's_ferma') bigRoof(b, 's_barn', 'roofB', 'wood', 2.2);
+  if (id === 's_depo') { bigRoof(b, 's_garage', 'rib', 'rust', 1.9); for (const x of [624, 630, 636]) strip(b, x, 3.6, 886.34, 3.6, Math.PI); for (const s of [-1, 1]) strip(b, 630 + s * 9.16, 3.6, 892, 6, s * H); }
+  if (id === 's_aero') { bigRoof(b, 's_hangar', 'rib', 'rust', 3, true); for (const s of [-1, 1]) for (const x of [1239, 1249]) strip(b, x, 4.4, 162 + s * 6.66, 5, s > 0 ? 0 : Math.PI); }
+}
 const MAKE: Record<string, (b: Build) => void> = { s_ferma: farm, s_kino: kino, s_karier: karier, s_lager: lager, s_depo: depo, s_meteo: meteo, s_poezd: train, s_pogost: pogost, s_azs: azs, s_aero: aero };
+for (const [id, f] of Object.entries(MAKE)) MAKE[id] = b => { f(b); buildings(b, id); };
 
 /** Готовые предметы россыпью: [модель, [x, z, поворот, масштаб, высота][]] */
 const PROPS = SPOT_PROPS;
