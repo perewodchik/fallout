@@ -18,7 +18,7 @@ import { DIRECTOR_SQ } from '@db/shared';
 import { SlumOverhaul } from './SlumOverhaul';
 import { Prospekt } from './Prospekt';
 import {
-  PLATEAU, PLATEAU_X0, PLATEAU_BOXES, YAMA_MOLOT, LIDA_DOOR, HOUSE7, PARTERRES, PARTERRE_VASES, HOUSE_KIND, HOUSE_FENCE, YARD_LOUNGE, STREET_CANS, PARK_BENCHES, PROSPECT_SHOPS, CAFE_TABLES, TOPIARY, SLUM_SHACKS, PROSPECT_LAMPS, PROSPECT_BEDS, PROSPECT_BENCHES, ALLEY_LAMPS, ALLEY_PLANTS, SLUM_LAMPS, FIRE_BARRELS, CARAVANS, TOLK_STALLS, RAIL_PILLARS, FUTURE_HOUSES, CROWD_LOOPS, ZAVTRA,
+  PLATEAU, PLATEAU_X0, PLATEAU_BOXES, YAMA_MOLOT, PIT_GRATE, LIDA_DOOR, HOUSE7, PARTERRES, PARTERRE_VASES, HOUSE_KIND, HOUSE_FENCE, YARD_LOUNGE, STREET_CANS, PARK_BENCHES, PROSPECT_SHOPS, CAFE_TABLES, TOPIARY, SLUM_SHACKS, PROSPECT_LAMPS, PROSPECT_BEDS, PROSPECT_BENCHES, ALLEY_LAMPS, ALLEY_PLANTS, SLUM_LAMPS, FIRE_BARRELS, CARAVANS, TOLK_STALLS, RAIL_PILLARS, FUTURE_HOUSES, CROWD_LOOPS, ZAVTRA,
   ARCH_KASSY, ARCH_BOOTHS, ROBOT_POSTS, PARK_SIGN, TOLK_SIGN, KVARTAL_SIGN, ALLEY_LAMP_X, ALLEY_PLANT_X, STELE_X, STELE_Z, SLUM_LAMP_Z, FIRE_Z, SERP_GATE_Z, GARLAND_R, CAROUSEL_BENCH_R, design,
   inPlateau, isBetween, wallPylons, TURNSTILES, TURN_ROTORS, turnstileX, SLUM_BOXES, KASSA, type Look,
 } from '@db/shared';
@@ -467,6 +467,8 @@ function makeSlum(k: Kit) {
   // Яма: арена из покрышек и сетки, прожектора на мачтах
   const Y = P.yama; for (const [mx, mz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { k.cyl('steel', W(Y.x + mx * (Y.s / 2 + 2)), 5, Y.z + mz * (Y.s / 2 + 2), 0.18, 10, 0.18, 8); k.box('lampN', W(Y.x + mx * (Y.s / 2 + 2)), 10.2, Y.z + mz * (Y.s / 2 + 2), 1.4, 0.6, 0.6); }
   k.ground('dirt', W(Y.x - Y.s / 2), Y.z - Y.s / 2, W(Y.x + Y.s / 2), Y.z + Y.s / 2, 0.03);
+  // решётка старой пусковой шахты у основания ракеты «Космоса» (Z11): рама, прутья, ржавый замок сорван
+  { const [gx, gz] = PIT_GRATE; k.box('concrete', W(gx), 0.06, gz, 1.8, 0.12, 1.8); k.box('dark', W(gx), 0.125, gz, 1.4, 0.01, 1.4); for (let i = -3; i <= 3; i++) k.box('rust', W(gx + i * 0.19), 0.15, gz, 0.05, 0.05, 1.4); k.box('rust', W(gx + 0.75), 0.2, gz - 0.35, 0.08, 0.12, 0.08); }
   // «Молот» мастера Ладыги, чемпион Ямы (Z06): гусеницы, клёпаный корпус, кувалда на правой руке, клешня на левой
   { const [mx, mz, my] = YAMA_MOLOT, c = Math.cos(my), sn = Math.sin(my), R = (dx: number, dz: number): [number, number] => [W(mx + dx * c + dz * sn), mz - dx * sn + dz * c];
     const bx = (m: Parameters<typeof k.box>[0], dx: number, y: number, dz: number, w: number, h: number, d: number) => { const [x, z] = R(dx, dz); k.box(m, x, y, z, w, h, d, my); };

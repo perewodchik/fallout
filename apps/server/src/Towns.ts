@@ -391,7 +391,7 @@ export class Towns {
     if (end.startsWith('m11_')) { this.m11.dialogEnd(end, sp); return; }
     if (end.startsWith('expo_') && this.m.plateau.expo.dialogEnd(end, sp)) return;   // КПП «Серпантин»: пропуска и грузовик
     if (end.startsWith('zcash_') && this.m.plateau.city.dialogEnd(npc, end, sp)) return;   // кассы и меняла «Прогресса»
-    if (/^z(02|03|04|05|06|07|08|09|10|13)_/.test(end) && this.m.plateau.quests.dialogEnd(end, sp)) return;   // задания «Прогресса»: экскурсия, Книга, Секач, ипподром, ринг, афера, цех, квартира 58
+    if (/^z(02|03|04|05|06|07|08|09|10|11|13)_/.test(end) && this.m.plateau.quests.dialogEnd(end, sp)) return;   // задания «Прогресса»: экскурсия, Книга, Секач, ипподром, ринг, афера, цех, квартира 58
     if (end.startsWith('efir_')) { r.legends.mednogorsk.efir.dialogEnd(end); return; }
     if (end.startsWith('v156_')) { r.vaults.v156DialogEnd(end, sp); return; }   // Убежище 156: исходы разговоров и совета
     if (end.startsWith('v189_')) { r.vaults.v189DialogEnd(end, sp); return; }   // Убежище 189: исходы разговоров, собрание у Автомата

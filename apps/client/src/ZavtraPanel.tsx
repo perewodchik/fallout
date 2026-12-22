@@ -16,9 +16,9 @@ import { RouletteTable } from './Roulette';
 import { CasinoPlaque } from './CasinoPlaques';
 
 type Msg = Record<string, unknown>;
-type Tab = 'games' | 'cash' | 'guide' | 'deals' | 'spire';
+type Tab = 'games' | 'cash' | 'guide' | 'spire';
 type Game = 'roulette' | 'blackjack' | 'slots' | 'sekach' | 'dice' | 'race' | 'sportloto';
-const TABS: [Tab, string][] = [['games', 'Игры'], ['cash', 'Касса и вход'], ['guide', 'Экскурсия'], ['deals', 'Дела города'], ['spire', 'Шпиль']];
+const TABS: [Tab, string][] = [['games', 'Игры'], ['cash', 'Касса и вход'], ['guide', 'Экскурсия'], ['spire', 'Шпиль']];
 /** Окно открывают только игровые столы (zavtra_t_*): касса, экскурсия, дела и лифт стали людьми и точками в мире (решение Р2, docs/locations/progress-v2.md) */
 const GAME: Record<Game, [name: string, how: string]> = {
   roulette: ['Рулетка', 'Ставьте фишки прямо на сукно: на число, цвет, дюжину или линию между числами. Число платит 35 к 1, дюжина 2 к 1, цвет 1 к 1.'],
@@ -70,7 +70,6 @@ export function ZavtraHud() {
       {tab === 'games' && <Games key={at} v={v} send={send} table={table} sit={setWheel} />}
       {tab === 'cash' && <Cash v={v} send={send} />}
       {tab === 'guide' && <Guide v={v} send={send} />}
-      {tab === 'deals' && <Deals v={v} send={send} start='' />}
       {tab === 'spire' && <Spire v={v} send={send} />}
       <footer><span className="muted">{v.directorLine}</span><span className="muted"><kbd>Esc</kbd>закрыть</span></footer>
     </div></div>
@@ -182,24 +181,7 @@ function Guide({ v, send }: P) {
   </div>;
 }
 
-interface Deal { id: string; name: string; state: string; text: string; body: ReactNode }
-function Deals({ v, send, start }: P & { start: string }) {
-  const [sel, setSel] = useState(start), f = net.legends.flags, val = (id: keyof MsgZavtraView['quests']) => v.quests[id]?.done;
-  const end = (act: string, key: string, list: [id: string, name: string, note: string][]) => list.map(([id, n, t]) => <Row key={id} name={n} note={t} label="Решить так" go={() => send({ act, [key]: id })} />);
-  const closed = <p>Дело закрыто. Город запомнил ваш выбор.</p>, h = v.heist;
-  // Z02, Z03, Z04, Z05, Z06, Z07, Z08, Z09, Z10, Z13 идут в мире (docs/locations/progress-v2.md), здесь их нет
-  const all: Deal[] = [
-    { id: 'z11', name: 'Ограбление «Космоса»', state: h.outcome ? 'закрыто' : `план ${h.preparedCount} из 6`, text: 'Скарлетт хранит казну в топливном баке ракеты. Выберите по одному способу на шаг, начать можно с трёх.',
-      body: h.outcome ? <p>Бак пуст. В нём нашёлся и отчёт о реакторе «Солнце-1».</p> : <><Meter name="Без шума" v={h.stealthChance} />{(Object.keys(COSMOS_HEIST_BOARD) as HeistStageId[]).map(st => { const d = COSMOS_HEIST_BOARD[st], o = d.options.find(q => q.id === h.selected[st]); return <div key={st} className="zstage"><label>{d.title}<select value={o?.id ?? ''} onChange={e => e.target.value && send({ act: 'z11_board', stage: st, optionId: e.target.value })}><option value="">выбрать</option>{d.options.map(q => <option key={q.id} value={q.id}>{q.label.replace(/ \(Z13\)/, '')}{q.costChips > 0 ? ` · ${q.costChips} жетонов` : ''}</option>)}</select></label>{o && <small>{o.desc}</small>}</div>; })}
-        <button className="deal" disabled={h.preparedCount < 3} onClick={() => send({ act: 'z11_launch' })}>{h.preparedCount < 3 ? `Подготовьте ещё ${3 - h.preparedCount}` : `Начать. Добыча около ${num(h.estimatedLoot)}`}</button></> },
-  ];
-  // побочная линия города открывается после Регулятора; уже начатое в старых сохранениях видно и раньше
-  const deals = net.quest.flags.m11_regulator ? all : all.filter(q => !/^(не начато|ждёт решения|нужен робот|сцена [01] из|план 0 |злость)/.test(q.state));
-  if (!deals.length) return <p className="muted zpad">Сначала заберите Регулятор потока. После этого городу найдётся, что вам поручить.</p>;
-  const d = deals.find(q => q.id === sel) ?? deals.find(q => q.state !== 'закрыто') ?? deals[0];
-  return <div className="shopcols"><div className="hublist zlist">{deals.map(q => <div key={q.id} className={`shoprow${q === d ? ' on' : ''}${q.state === 'закрыто' ? ' poor' : ''}`} onClick={() => setSel(q.id)}><span>{q.name}</span><em>{q.state}</em></div>)}</div>
-    <div key={d.id} className="shopcard"><div className="shophead"><div><h3>{d.name}</h3><span>{d.state}</span></div></div><p>{d.text}</p>{d.body}</div></div>;
-}
+// «Дела города» больше нет: все задания Z02–Z11 и Z13 идут в мире (docs/locations/progress-v2.md)
 
 const TAPE: [string, string, string][] = [['guide7', 'Память Гида-7', 'Запись репетиции накануне войны'], ['erast', 'Плёнка прадеда Эраста', 'Семейная запись'], ['machine_hall', 'Перфолента из машинного зала', 'Рабочие записи Лучинского'], ['veta', 'Куплет певицы Веты', 'Последний куплет гимна «Утро»']];
 const FLOORS: Record<string, string> = { vestibule: 'visitors', directorate: 'council', hotel_orbita: '', machine_halls: 'sun', apt_58: 'tape', orb_60: 'opening' };

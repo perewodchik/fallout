@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WorldRoom } from './WorldRoom.ts';
-import { DEFAULT_LOOK, DEFAULT_PROFILE, DIALOGS, HALL_DWELLERS, EXPO_DIALOGS, INTERACT, PROGRESS_DIALOGS, PROGRESS_FOLK, S, SERVER_HZ, hallAt, optionOpen, sideQuests, CROWD_LOOPS, Z02_STOPS } from '@db/shared';
+import { DEFAULT_LOOK, DEFAULT_PROFILE, DIALOGS, HALL_DWELLERS, skillValue, EXPO_DIALOGS, INTERACT, PROGRESS_DIALOGS, PROGRESS_FOLK, S, SERVER_HZ, hallAt, optionOpen, sideQuests, CROWD_LOOPS, Z02_STOPS } from '@db/shared';
 
 function room() {
   WorldRoom.saveDir = null; WorldRoom.noEnemies = true; WorldRoom.arena = false; WorldRoom.startStage = S.hub;
@@ -299,4 +299,26 @@ test('Z09: повести с Гвоздём, Ада и Устав, Книга Б
   const c = room(); talk(c, 'zf_gvozd', ['Что творится в Котловане', 'Подумаем']);
   assert.ok(!DIALOGS.zf_gvozd.start.options!.some(q => optionOpen(q, k => !!c.m.flags[k]) && q.text.includes('мать')), 'без Книги про мать не сказать');
   c.m.flags.z03_book = true; talk(c, 'zf_gvozd', ['Твоя мать']); assert.equal(c.r.legends.get('slum_uprising'), 'calmed'); assert.ok(quest(c, 'z09')?.done);
+});
+
+test('Z11 «Ограбление „Космоса“»: Вета про бак, вход через шахту или ключ Ильи; без входа и без замка люк не открыть; тихо — с куплетом и Наукой', () => {
+  const o = room();
+  talk(o, 'zh_veta', ['Что в ракете', 'А вам-то что', 'последний куплет']); assert.ok(o.m.flags.z11_heard && o.m.flags.z11_song); assert.equal(quest(o, 'z11')?.step, 'in');
+  use(o, 'zq_tank'); assert.ok(!o.m.flags.z11_done, 'без своего входа к люку не подойти');
+  use(o, 'zq_pit'); assert.ok(o.m.flags.z11_pit); assert.equal(quest(o, 'z11')?.step, 'tank');
+  o.a.profile = { ...o.a.profile, up: { ...(o.a.profile.up ?? {}), 'Наука': 0 } };
+  if (skillValue(o.a.profile, 'Наука') < 80) { use(o, 'zq_tank'); assert.ok(!o.m.flags.z11_done, 'кодовый замок без Науки и резака'); }
+  o.a.profile = { ...o.a.profile, up: { ...(o.a.profile.up ?? {}), 'Наука': 100 } };
+  const chips = o.a.inv.zavtra_chip ?? 0;
+  use(o, 'zq_tank', 6); assert.ok(o.m.flags.z11_done && o.m.flags.z11_clean, 'шахта + куплет + Наука = тихо');
+  assert.equal(o.r.legends.get('cosmos_robbed'), 'clean'); assert.equal(o.a.inv.sun1_report, 1); assert.equal(o.a.inv.cosmos_gold_chip, 3); assert.equal(o.a.inv.zavtra_chip, chips + 600); assert.ok(quest(o, 'z11')?.done);
+});
+
+test('Z11: ключ Ильи только партнёрам Баргузиных, резак Ладыги без куплета — громко', () => {
+  const o = room(); talk(o, 'zh_veta', ['Что в ракете', 'Запомним']);
+  assert.ok(!DIALOGS.zf_ilya.start.options!.some(q => optionOpen(q, k => !!o.m.flags[k]) && q.text.includes('боковой двери')), 'чужим ключ не дают');
+  o.m.flags.z04_ilya = true; talk(o, 'zf_ilya', ['боковой двери']); assert.ok(o.m.flags.z11_key);
+  o.a.inv.caps = 300; talk(o, 'zh_ladyga', ['резак', 'Берём']); assert.equal(o.a.inv.ladyga_cutter, 1);
+  o.a.profile = { ...o.a.profile, up: { ...(o.a.profile.up ?? {}), 'Наука': -100 } };
+  use(o, 'zq_tank', 6); assert.ok(o.m.flags.z11_loud); assert.equal(o.r.legends.get('cosmos_robbed'), 'loud'); assert.ok(!o.a.inv.ladyga_cutter, 'резак сгорел'); assert.equal(o.a.inv.cosmos_gold_chip, 1);
 });

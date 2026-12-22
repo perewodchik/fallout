@@ -106,6 +106,8 @@ function rng(seed: number) { let s = seed >>> 0; return () => { s = (s + 0x6d2b7
 
 /** Лачуга Лиды Воронец (Z03): поставлена руками, а не жребием, — к её двери ведут задание и карта. x, z, ширина, глубина, высота */
 export const LIDA_SHACK: [number, number, number, number, number] = [-62, 156, 12, 6, 3];
+/** Решётка старой пусковой шахты у ракеты «Космоса» (Z11): рядом с основанием ракеты, на земле */
+export const PIT_GRATE: [number, number] = [-29.6, -1];
 /** «Молот» — бойцовый робот мастера Ладыги, чемпион Ямы (Z06): стоит в северо-восточном углу арены, лицом к центру */
 export const YAMA_MOLOT: [number, number, number] = [PLATEAU.yama.x + 6.5, PLATEAU.yama.z - 6.5, -Math.PI / 4];
 /** Дверь лачуги Лиды: в северной стене, лицом к улице; точка E — в 2,3 м перед дверью (halls.ts) */
@@ -481,6 +483,8 @@ export const PLATEAU_INTERACT: Interactable[] = [
   I('zp_electro', 'Электродром: сесть в машинку', at(ELECTRO_GATE[0], ELECTRO_GATE[1]), 1.6, 0),
   I('zp_tir', `Тир: пять пулек за ${TIR_FARE} жетон`, at(P.tir[0], P.tir[1] - 2.4), 1.8, 0),
   // окон города больше нет: Сберкасса, экскурсовод и меняла — люди (legends/progress.ts)
+  // Z11: решётка старой пусковой шахты у основания ракеты «Космоса» — вход в бак снизу
+  I('zq_pit', 'Решётка пусковой шахты: спуститься', at(PIT_GRATE[0], PIT_GRATE[1]), 1.6, 0, undefined, { needs: 'z11_heard', gone: 'z11_pit' }),
   // Z06: бой собранного у Ладыги робота против «Молота» (legends/ProgressQuests.ts)
   I('zq_ring', 'Яма: выставить «Метёлку» против «Молота»', at(P.yama.x - 3, P.yama.z), 3, 0, undefined, { needs: 'z06_built', gone: 'z06_done' }),
 ];

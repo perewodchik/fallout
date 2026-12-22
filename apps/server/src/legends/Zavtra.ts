@@ -1209,6 +1209,19 @@ export class ZavtraController {
     }
   }
 
+  /** Z11 в мире: бак вскрыт (люк у ракеты — ProgressQuests.ts). Реплики Скарлетт те же, что записаны в озвучку: текст не менять */
+  heistDone(clean: boolean) {
+    if (this.heist.outcome) return false;
+    this.heist.outcome = clean ? 'clean' : 'loud';
+    this.leg.setMany({ cosmos_robbed: this.heist.outcome, sun1_report_found: true, zavtra_tech_access: true });
+    if (clean) this.say('Скарлетт «Сияние»', 'Пустой топливный бак… и ни одной царапины. Вы хороши. Но вы нашли мой отчёт «Пусть горит» — давайте поговорим как взрослые.');
+    else {
+      this.wantedLevel = 3;
+      this.addVisitors(-1200, 'Перестрелка на ракете «Космоса»');
+      this.say('Скарлетт «Сияние»', 'ТРЕВОГА НА ФЕРМЕ! Они уносят золото и отчёт о «Солнце-1»! Закрыть «Космос»!');
+    }
+    return true;
+  }
   /** Z09 в мире: исход бунта Сто первого (разговоры — legends/progress.ts, развязки — ProgressQuests.ts). Посетителей меняет так же, как старая вкладка */
   resolveCrowd(path: 'fed' | 'leader_gvozd' | 'leader_ada' | 'calmed') {
     if (this.crowd.outcome) return false;

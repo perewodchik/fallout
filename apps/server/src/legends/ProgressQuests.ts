@@ -8,9 +8,10 @@
 // Z07 «Карнавальная ночь» — труппа Эраста раздевает атташе Союза Прядко: четыре сцены в «Авроре»; сыграть, переиграть, предупредить, сдать Бравиной.
 // Z08 «Оружейная палата» — ящики Артели трём покупателям на караванном дворе, книга заказов в столе Ладыги; молчать, выбрать сторону, сдать Директору, перековать.
 // Z09 «Сто первый» — неделю без хлеба: мука у Баргузиных, штурм с Гвоздём, Книга Баргузиных про его мать, служебные ворота с Адой по Уставу.
+// Z11 «Ограбление „Космоса“» — Вета про казну в баке; вход через боковую дверь (ключ Ильи) или шахту, куплет Веты, Наука 80 или резак Ладыги у люка.
 // Z13 «Голос настоящего Лучинского» — после M11: лестница из машинного зала, квартира 58, диктофон, письма Галине (зацепка к главному сюжету).
 // Люди, разговоры, вещи — packages/shared/src/legends/progress.ts и halls.ts; журнал — packages/shared/src/quests.ts
-import { CHIP_ITEM_ID, HALLS, PLATEAU, Z02_STOPS, Z13_RECORDER, hallAt, pw, type Interactable } from '@db/shared';
+import { CHIP_ITEM_ID, HALLS, PLATEAU, skillValue, Z02_STOPS, Z13_RECORDER, hallAt, pw, type Interactable } from '@db/shared';
 import type { WorldRoom, Player } from '../WorldRoom.ts';
 import type { Mission } from '../Mission.ts';
 
@@ -54,6 +55,8 @@ export class ProgressQuests {
     if (it.id === 'zq_phone') { this.phone(); return true; }
     if (it.id === 'zq_scripts') { this.scripts(p); return true; }
     if (it.id === 'zq_orders') { this.orders(p); return true; }
+    if (it.id === 'zq_pit') { if (this.flag('z11_pit')) this.later(1, 'Клод', 'Шахта сухая наполовину. Крысы, ржавая лестница вниз, под ракету. Отсюда к люку можно подойти снизу, мимо зала.'); return true; }
+    if (it.id === 'zq_tank') { this.heist(p); return true; }
     return false;
   }
 
@@ -208,6 +211,26 @@ export class ProgressQuests {
     this.room.saveAll(); return true;
   }
 
+  /** Z11: люк бака. Нужны вход (ключ или шахта) и способ открыть (Наука 80 или резак). Тихо — когда вход свой, поёт Вета и замок вскрыт без огня */
+  private heist(sp: Player) {
+    const f = this.m.flags;
+    if (f.z11_done) return;
+    const cosmos: [number, number, number] = [HALLS.cosmos.cx, 0, 30];
+    if (!f.z11_key && !f.z11_pit) { this.later(0.5, 'Клод', 'Посреди зала к люку не подойти: охрана Синдиката смотрит на ракету. Нужен свой вход — боковая дверь или шахта снизу.', cosmos); return; }
+    const team = [...this.room.players.values()], sci = team.some(q => skillValue(q.profile, 'Наука') >= 80), cutter = team.find(q => q.inv.ladyga_cutter);
+    if (!sci && !cutter) { this.later(0.5, 'Клод', 'Кодовый замок, старый, довоенный. Без Науки 80 не вскрыть. Или резать.', cosmos); return; }
+    const score = (f.z11_key ? 2 : 1) + (f.z11_song ? 2 : 0) + (sci ? 2 : -1), clean = score >= 4;
+    if (!this.room.legends.zavtra.heistDone(clean)) return;
+    this.flag('z11_done'); this.flag(clean ? 'z11_clean' : 'z11_loud');
+    if (!sci && cutter) this.room.take(cutter, 'ladyga_cutter', 1);
+    if (f.z11_song) this.room.fx.push({ k: 'say', who: 'Вета Звонарёва', text: 'Последний куплет «Утра». Для тех, кто не дождался Открытия.', near: cosmos });
+    const chips = (clean ? 600 : 400) + (f.z06_win ? 300 : 0);
+    for (const q of team) this.room.give(q, { [CHIP_ITEM_ID]: chips, sun1_report: 1, cosmos_gold_chip: clean ? 3 : 1 }, 'Топливный бак «Космоса»');
+    this.later(4, 'Клод', `Внутри стеллажи на кольцевых мостках, золото, жетоны${f.z06_win ? ', и «Метёлка» уносит вдвое больше' : ''}. И папка: отчёт о «Солнце-1», на нём рукой Скарлетт: «Пусть горит».`, cosmos);
+    this.room.giveXp(clean ? 400 : 300, 'Ограбление «Космоса»');
+    this.room.saveAll();
+  }
+
   /** Z09: исход для толпы (Zavtra.resolveCrowd) и сцена у Арки репликами */
   private z09(path: 'fed' | 'leader_gvozd' | 'leader_ada' | 'calmed', sp: Player | undefined) {
     if (this.m.flags.z09_done || !this.room.legends.zavtra.resolveCrowd(path)) return true;
@@ -308,6 +331,9 @@ export class ProgressQuests {
       case 'z06_fair': this.flag('z06_asked'); this.unflag('z06_throw'); return true;
       // Z07 «Карнавальная ночь»: сцены с атташе и Эрастом; провал проверки — подозрение (два провала — Прядко ничего не подпишет)
       case 'z07_join': this.flag('z07_join'); return true;
+      // Z11: куплет Веты, ключ Ильи, резак Ладыги
+      case 'z11_song': case 'z11_key': this.flag(end); return true;
+      case 'z11_cutter': if (this.flag('z11_cutter') && sp) this.room.give(sp, { ladyga_cutter: 1 }, 'Мастер Ладыга'); return true;
       // Z09 «Сто первый»
       case 'z09_fed': return this.z09('fed', sp);
       case 'z09_storm': return this.z09('leader_gvozd', sp);
