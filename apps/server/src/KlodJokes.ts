@@ -74,7 +74,7 @@ export class KlodJokes {
   /** Реплика по событию: force — важнее паузы */
   private quip(topic: Topic, p: Player, x = 0, chance = 1) { if (!this.k.on || this.scene || this.hush > 0 || this.cool > 0 || this.mode === 'quiet' || this.k.think || Math.random() > (this.mode === 'roast' ? 1 : chance * 0.6)) return; this.say(this.line(topic, p, x)); }
   private say(t: string) { this.k.say(t); this.cool = PACE[this.mode].gap; this.idle = PACE[this.mode].idle * (0.7 + Math.random() * 0.6); }
-  private danger() { return this.r.enemies.some(e => e.state !== ES.Dead && !e.ally && e.state !== ES.Idle && [...this.r.players.values()].some(p => levelAt(p.s.x) === levelAt(e.x) && Math.hypot(p.s.x - e.x, p.s.z - e.z) < 30)); }
+  private danger() { return this.r.enemies.some(e => e.state !== ES.Dead && !e.ally && !e.passive && e.state !== ES.Idle && [...this.r.players.values()].some(p => levelAt(p.s.x) === levelAt(e.x) && Math.hypot(p.s.x - e.x, p.s.z - e.z) < 30)); }
 
   update(dt: number) {
     const r = this.r; this.t += dt; this.cool -= dt;

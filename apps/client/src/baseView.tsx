@@ -233,7 +233,7 @@ function TrophyWall() {
   }, []);
   const trophySlots = Math.min(8, count);
   return (
-    <group position={[BASE_TROPHY_WALL.x, 0, BASE_TROPHY_WALL.z]} rotation-y={Math.PI / 2}>
+    <group position={[BASE_TROPHY_WALL.x, 0, BASE_TROPHY_WALL.z]} rotation-y={Math.PI / 2} userData={{ passable: true }}>
       {/* Стойки на бетонной плите (зазор 0 — уходят в плиту на 2 см) */}
       {[-0.9, 0.9].map(sx => <mesh key={sx} position={[sx, 1.05, 0]} material={r} castShadow><boxGeometry args={[0.1, 2.14, 0.1]} /></mesh>)}
       {/* Задний щит */}
@@ -302,7 +302,7 @@ function ShameBoard() {
   }, [sig]);
 
   return (
-    <group position={[BASE_SHAME_BOARD.x, 0, BASE_SHAME_BOARD.z]} rotation-y={Math.PI / 2}>
+    <group position={[BASE_SHAME_BOARD.x, 0, BASE_SHAME_BOARD.z]} rotation-y={Math.PI / 2} userData={{ passable: true }}>
       {[-0.82, 0.82].map(sx => <mesh key={sx} position={[sx, 1.0, 0]} material={r} castShadow><boxGeometry args={[0.09, 2.04, 0.09]} /></mesh>)}
       <mesh position={[0, 1.32, -0.03]} material={w} castShadow receiveShadow><boxGeometry args={[1.76, 1.32, 0.06]} /></mesh>
       <mesh position={[0, 1.32, 0.015]} material={sheetMat}><planeGeometry args={[1.6, 1.18]} /></mesh>

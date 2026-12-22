@@ -215,7 +215,8 @@ function makeFountains(k: Kit, jets: THREE.BufferGeometry[], sheets: THREE.Buffe
     // верхняя капитель и торжественная композиция «Мирный Атом и Ракета»
     k.cyl(K('granite'), x, 5.45, z, 0.62, 2.2, 0.46, 20);
     k.cyl('gold', x, 6.62, z, 0.76, 0.26, 0.52, 24);
-    const ay = 7.75;
+    const ay = 7.35;
+    k.cyl('gold', x, 6.85, z, 0.18, 0.55, 0.24, 14);
     k.sphere('gold', x, ay, z, 0.72);
     for (const a of [0, 1.05, -1.05]) k.torus('gold', x, ay, z, 1.55, 0.06, [Math.PI / 2, a, 0]);
     for (let i = 0; i < 3; i++) { const a = i * TAU / 3; k.sphere('cyan', x + Math.cos(a) * 1.55, ay, z + Math.sin(a) * 1.55, 0.14); }
@@ -901,10 +902,13 @@ function makeParkDecor(k: Kit) {
     for (let u = -1.6; u <= 1.61; u += 0.4) { const [cx, cz] = at(u, 0); k.box('planks', cx, 2.86, cz, 0.08, 0.1, 2.3, ry); }
     // зелёные шапки вьющегося плюща сверху перголы
     for (const [u, v, rad] of [[-1.1, -0.5, 0.45], [-0.2, 0.4, 0.52], [0.8, -0.3, 0.48], [1.2, 0.5, 0.42]] as const) { const [cx, cz] = at(u, v); k.add('hedge', shrubGeo(rad, px + u * 7 + v), cx, 2.98, cz); }
-    // уютная парковая скамейка внутри перголы
+    // уютная парковая скамейка внутри перголы (спинка опирается на задние стойки ножек)
     const [bx, bz] = at(0, 0);
-    k.box('planks', bx, 0.45, bz, 2.1, 0.06, 0.5, ry); k.box('planks', bx - s2 * 0.24, 0.78, bz - c * 0.24, 2.1, 0.36, 0.05, ry);
-    for (const u of [-0.85, 0.85]) { const [lx, lz] = at(u, 0); k.box('dark', lx, 0.22, lz, 0.08, 0.44, 0.52, ry); }
+    k.box('planks', bx, 0.45, bz, 2.1, 0.06, 0.5, ry); k.box('planks', bx - s2 * 0.22, 0.72, bz - c * 0.22, 2.1, 0.36, 0.06, ry);
+    for (const u of [-0.85, 0.85]) {
+      const [lx, lz] = at(u, 0); k.box('dark', lx, 0.22, lz, 0.08, 0.44, 0.52, ry);
+      const [rx, rz] = at(u, -0.22); k.box('dark', rx, 0.52, rz, 0.07, 0.68, 0.07, ry);
+    }
   }
   // 5. Парковые фонари вдоль новой аллеи к Тиру и Электродрому + гирлянда над дорожкой к Тиру
   const parkLamps: [number, number][] = [[34.2, 91.5], [41.8, 91.5], [34.2, 96.2], [41.8, 96.2], [49.5, 88.8], [62.5, 88.8]];

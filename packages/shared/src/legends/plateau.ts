@@ -365,8 +365,8 @@ export const PLATEAU_BOXES: Box[] = (() => {
   const box = (x: number, z: number, w: number, d: number, kind: BoxKind, h: number) => out.push(B(x, z, w, d, kind, h));
   // край плато — обрыв
   const zc = Wl.z1 - t / 2;   // южная стена: севернее неё плато уже, обрыв по бокам — на |x| = flank
-  for (const s of [-1, 1]) { box(s * (E.x1 + 1), (zc + E.z1) / 2, 2, E.z1 - zc + 4, 'bound', 8); box(s * (P.flank + 1), (E.z0 + zc) / 2, 2, zc - E.z0 + 4, 'bound', 8); }
-  box(0, E.z0 - 1, 2 * P.flank + 4, 2, 'bound', 8); box(0, E.z1 + 1, E.x1 - E.x0 + 4, 2, 'bound', 8);
+  for (const s of [-1, 1]) { box(s * (E.x1 + 0.7), (zc + E.z1) / 2, 2.6, E.z1 - zc + 4, 'bound', 8); box(s * (P.flank + 0.7), (E.z0 + zc) / 2, 2.6, zc - E.z0 + 4, 'bound', 8); }
+  box(0, E.z0 - 0.7, 2 * P.flank + 4, 2.6, 'bound', 8); box(0, E.z1 + 0.7, E.x1 - E.x0 + 4, 2.6, 'bound', 8);
   // стена Выставки: север, запад, восток, юг с проёмом Арки
   box(0, Wl.z0, Wl.x1 - Wl.x0 + t, t, 'wall', Wl.h);
   box(Wl.x0, (Wl.z0 + Wl.z1) / 2, t, Wl.z1 - Wl.z0, 'wall', Wl.h); box(Wl.x1, (Wl.z0 + Wl.z1) / 2, t, Wl.z1 - Wl.z0, 'wall', Wl.h);   // боковые стены от северной до южной (стояли от z = 0 в обе стороны: у Арки была дыра в пустырь)

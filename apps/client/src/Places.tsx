@@ -273,8 +273,9 @@ function BatchedPlaceBoxes() {
   const meshes = useMemo(() => {
     const groups = new Map<string, { mat: THREE.Material; geos: THREE.BufferGeometry[] }>();
     const push = (key: string, mat: THREE.Material, w: number, h: number, d: number, x: number, y: number, z: number) => {
-      let g = groups.get(key);
-      if (!g) { g = { mat, geos: [] }; groups.set(key, g); }
+      const ck = `${key}_${Math.floor(x / 64)}_${Math.floor(z / 64)}`;
+      let g = groups.get(ck);
+      if (!g) { g = { mat, geos: [] }; groups.set(ck, g); }
       const box = meterBox(w, h, d).translate(x, y, z);
       g.geos.push(box.index ? box.toNonIndexed() : box);
     };

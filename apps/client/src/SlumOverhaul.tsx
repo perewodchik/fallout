@@ -530,11 +530,12 @@ function makeStation(kk: Kit) {
     const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], len = Math.hypot(dx, dy, dz);
     k.add(m, new THREE.BoxGeometry(t, t, len + 0.04), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, [-Math.asin(dy / len), Math.atan2(dx, dz), 0]);
   };
-  const drawFlight = (f: { x0: number; x1: number; z0: number; z1: number; y0: number; y1: number }, steps: number) => {
+  const drawFlight = (f: { x0: number; x1: number; z0: number; z1: number; y0: number; y1: number }, steps: number, solidBase = false) => {
     const cx2 = (f.x0 + f.x1) / 2, fw = f.x1 - f.x0, fl = f.z1 - f.z0, dy = (f.y1 - f.y0) / steps;
     for (let i = 0; i < steps; i++) {
       const z = f.z0 + (i + 0.5) * fl / steps, top = Math.max(f.y0 + i * dy, f.y0 + (i + 1) * dy);
       k.box('concrete', W(cx2), top - 0.09, z, fw, 0.18, fl / steps + 0.02);
+      if (solidBase && top > 0.25) k.box('concrete', W(cx2), (top - 0.16) / 2, z, fw - 0.06, top - 0.16, fl / steps + 0.02);
     }
     for (const sx of [f.x0 + 0.15, f.x1 - 0.15]) bar3('concrete', [W(sx), f.y0 - 0.22, f.z0], [W(sx), f.y1 - 0.22, f.z1], 0.34);
     for (const sx of [f.x0 + 0.06, f.x1 - 0.06]) {
@@ -543,7 +544,7 @@ function makeStation(kk: Kit) {
       for (let i = 0; i <= 7; i++) { const t = i / 7; k.box('steel', W(sx), f.y0 + (f.y1 - f.y0) * t + 0.5, f.z0 + fl * t, 0.05, 1.0, 0.05); }
     }
   };
-  drawFlight(TS.upper, 25);
+  drawFlight(TS.upper, 25, true);
   drawFlight(TS.lower, 25);
   // промежуточная площадка на y = 4.5 + колонны до земли + перила + лампа
   const M = TS.mid, mx = (M.x0 + M.x1) / 2, mz = (M.z0 + M.z1) / 2, mw = M.x1 - M.x0, md = M.z1 - M.z0;
@@ -718,6 +719,7 @@ function makeLandmarks(kk: Kit) {
   // открытая звонница: 4 угловых столба + бронзовый колокол на балке
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.box('planks', W(chx + sx * 1.65), by + 4.5, bz + sz * 1.65, 0.42, 2.7, 0.42);
   k.box('planks', W(chx), by + 5.75, bz, 3.8, 0.22, 0.22);
+  k.cyl('steel', W(chx), by + 5.45, bz, 0.07, 0.65, 0.07, 8);
   k.cyl('gold', W(chx), by + 4.7, bz, 0.35, 1.05, 0.65, 14);
   k.box('felt', W(chx), by + 6.0, bz, 4.6, 0.35, 4.6);
   // барабан и золотой купол со шпилем
