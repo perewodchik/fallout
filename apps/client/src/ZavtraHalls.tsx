@@ -366,7 +366,7 @@ const EXTRA: Record<HallId, () => ReactNode> = {
   sun: () => <><SunHall /><SpireRoom id="sun" /></>,
   orbita: () => <SpireRoom id="orbita" />,
   apt58: () => { const x = HALLS.apt58.cx; return <><SpireRoom id="apt58" /><Stencil text="23 ОКТЯБРЯ" pos={[x + 2.2, 1.95, -7.66]} rot={[0, 0, 0]} w={0.46} h={0.16} color={PAL.rustDark} /></>; },
-  clinic: () => { const x = HALLS.clinic.cx; return <><Neon text="ЗДОРОВЬЕ" pos={[x, 3.8, -11.6]} w={4.4} color={PAL.neonTeal} /><Stencil text="ГРУЗОВОЙ · ТОЛЬКО ПЕРСОНАЛ" pos={[x + 6, 3.6, -11.6]} rot={[0, 0, 0]} w={2.6} h={0.3} color={PAL.vaultYellow} /><Stencil text="РАДОНОВЫЕ ВАННЫ · ПО ЗАПИСИ" pos={[x, 3.4, 11.6]} rot={[0, PI, 0]} w={3.6} h={0.4} color={PAL.navy} /></>; },
+  clinic: () => { const x = HALLS.clinic.cx; return <><Neon text="ЗДОРОВЬЕ" pos={[x, 3.8, -11.6]} w={4.4} color={PAL.neonTeal} /><Stencil text="ГРУЗОВОЙ · ТОЛЬКО ПЕРСОНАЛ" pos={[x + 6, 3.6, -11.6]} rot={[0, 0, 0]} w={2.6} h={0.3} color={PAL.vaultYellow} /><Stencil text="РАДОНОВЫЕ ВАННЫ · ПО ЗАПИСИ" pos={[x, 3.4, 11.6]} rot={[0, PI, 0]} w={3.6} h={0.4} color={PAL.navy} /><ClinicCandles x={x} /></>; },
   tseh: () => { const x = HALLS.tseh.cx; return <><Stencil text="ЦЕХ № 1 · ПЛАН: МИЛЛИОН ГОСТЕЙ" pos={[x, 4.2, -11.7]} rot={[0, 0, 0]} w={6} h={0.6} color={PAL.vaultYellow} /><Stencil text="ДОЛГ ОТРАБАТЫВАЕТСЯ ЧЕСТНО" pos={[x + 4, 3.2, 11.7]} rot={[0, PI, 0]} w={4.4} h={0.4} color={PAL.cream} /><Stencil text="УСТАВ ВЫСТАВКИ · ПРАВИЛО 12: ОТРАБОТКА НЕ ДОЛЬШЕ ГОДА" pos={[x - 16.7, 2.4, 2]} rot={[0, Q, 0]} w={3.4} h={0.26} color={PAL.concrete} /></>; },
   house7: () => { const x = HALLS.house7.cx; return <><SpireRoom id="house7" /><Stencil text="ДОМ-АВТОМАТ «УЮТ»" pos={[x - 8, 2.7, -8.66]} rot={[0, 0, 0]} w={2.4} h={0.3} color={PAL.navy} /></>; },
   podkova: () => { const x = HALLS.podkova.cx; return <><CasinoGames hall="podkova" /><CasinoBot x={x + 4.7} z={-3.6} yaw={-Q} k={7} roam={0.3} />
@@ -377,6 +377,26 @@ const EXTRA: Record<HallId, () => ReactNode> = {
   aurora: () => { const x = HALLS.aurora.cx; return <><Curtain /><CasinoGames hall="aurora" /><Loto /><Neon text="АВРОРА" pos={[x, 5.6, 7.35]} w={6} color="#ff5fa8" /><Neon text="СПОРТЛОТО-2077" pos={[x, 3.4, 7.35]} w={3.6} color="#ffd35a" /><Neon text="СЕГОДНЯ ПРЕДСТАВЛЕНИЕ · 19:00–23:00" pos={[x, 7, 6.65]} rot={PI} w={8} color="#ffd35a" /><Neon text="БУФЕТ" pos={[x - 19.6, 3.2, 13]} rot={Q} w={2.2} /></>; },
 };
 function Stove() { useFrame(({ clock }) => { const l = lampOf('stoveBar'); if (l) l.intensity = 7 + Math.sin(clock.elapsedTime * 9) * 1.2 + Math.sin(clock.elapsedTime * 23) * 0.8; }); return null; }
+/** Свечи в клинике «Здоровье», когда после M11 солнце Выставки выключено (m11_sun === 'dark') */
+function ClinicCandles({ x }: { x: number }) {
+  const g = useRef<THREE.Group>(null!), lt = useRef<THREE.PointLight>(null!);
+  useFrame(({ clock }) => {
+    const dark = net.legends.flags.m11_sun === 'dark';
+    if (g.current) g.current.visible = dark;
+    if (lt.current) lt.current.intensity = dark ? 4.5 + Math.sin(clock.elapsedTime * 11) * 0.6 : 0;
+  });
+  return (
+    <group ref={g} visible={false}>
+      <pointLight ref={lt} position={[x, 2.1, -2]} color={PAL.amber} distance={14} intensity={0} />
+      {[[-4.2, 1.02, -4.5], [4.2, 1.02, -4.5], [-4.2, 1.02, 2.5], [4.2, 1.02, 2.5]].map(([dx, y, z], i) => (
+        <group key={i} position={[x + dx, y, z]}>
+          <mesh position={[0, 0.09, 0]} material={plain('cream')}><cylinderGeometry args={[0.032, 0.038, 0.18, 8]} /></mesh>
+          <mesh position={[0, 0.21, 0]} material={plain('amber')}><sphereGeometry args={[0.028, 6, 6]} /></mesh>
+        </group>
+      ))}
+    </group>
+  );
+}
 /** Столкновения лучей камеры и выстрелов */
 function Colliders() {
   const ms = useMemo(() => {

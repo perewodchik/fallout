@@ -13,7 +13,6 @@ import { CAMPFIRES } from './campfire.ts';
 import { RAD_SPOTS } from './rad.ts';
 import { EFIR_VAN } from './legends/efir.ts';
 import { MAILBOXES, SIREN_MASTS, TRAFFIC_POS } from './routine.ts';
-import { STRELA_PYLONS, STRELA_SPLINE, STRELA_STATIONS } from './legends/mednogorsk.ts';
 
 type P = [number, number];
 const sst = (x: number, a: number, b: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -80,7 +79,7 @@ const CONTENT = (() => {
   const rect: [number, number, number, number][] = WORLD.boxes.filter(b => b.x > 250 && b.kind !== 'bound' && b.kind !== 'water').map(b => [b.x, b.z, b.w / 2, b.d / 2]);
   const add = (x: number, z: number, r: number) => { if (x > 250) rect.push([x, z, r, r]); };
   for (const i of INTERACT) add(i.x, i.z, 1.5); for (const n of NPCS) add(n.x, n.z, 1.5); for (const f of CAMPFIRES) add(f.x, f.z, 4); for (const s of RAD_SPOTS) add(s.x, s.z, 2);
-  for (const m of MAILBOXES) add(m.x, m.z, 1); for (const [x, z] of SIREN_MASTS) add(x, z, 1.5); for (const p of STRELA_PYLONS) add(p.x, p.z, 2.5); for (const p of PARKING) add(p.x, p.z, 4);
+  for (const m of MAILBOXES) add(m.x, m.z, 1); for (const [x, z] of SIREN_MASTS) add(x, z, 1.5); for (const p of PARKING) add(p.x, p.z, 4);
   // обстановка без столкновений, которую рисует клиент (кусты, вагонетка, навесы, стоянки событий)
   for (const [x, z, r] of [[366, 547, 4], [352, 584, 6], [307, 586, 3], [1254, 51, 4], [508, -251, 3], [805, 369, 6], [379, 590, 4], [529, 43, 4], [557, 51, 3], [375, -255, 4], [617, 58, 3], [1261, 42, 3]]) add(x, z, r);
   // у трамплина — укатанная полоса: разгон и приземление
@@ -109,8 +108,6 @@ export function contentDist(x: number, z: number): number {
 export const asphaltDist = lineField(ASPHALT.map(a => ({ line: a.line, half: a.w / 2 })));
 export const trackDist = lineField(PATHS.map(line => ({ line, half: 2.2 })));
 /** Колеи, по которым ездят по расписанию (фургон «Эфира»): ни валунов, ни кустов */
-/** Выемка под монорельс от Брода: эстакада «Стрелы» идёт на 5.4 м, холмы между Бродом и Изделием ниже неё */
-const railDist = lineField([{ line: STRELA_SPLINE.slice(0, STRELA_SPLINE.findIndex(([x, z]) => Math.hypot(x - STRELA_STATIONS[1].x, z - STRELA_STATIONS[1].z) < 1)), half: 3 }]);
 const routeDist = lineField([EFIR_VAN.road].map(line => ({ line, half: 2.2 })));
 /** Расстояние до края ближайшей линии: отрезки разложены по клеткам, дальше FAR — просто «далеко» */
 function lineField(lines: { line: P[]; half: number }[]) {
@@ -128,7 +125,7 @@ function lineField(lines: { line: P[]; half: number }[]) {
   };
 }
 
-function height(x: number, z: number, road: number, track: number, rail: number): number {
+function height(x: number, z: number, road: number, track: number): number {
   const c = contentDist(x, z), m = sst(c, 2, 19); if (m <= 0) return 0;
   const swell = Math.pow(noise2(x / 46 + 3, z / 46), 1.5) * 9.5, mid = (noise2(x / 17, z / 17 + 9) - 0.5) * 2.6, small = (noise2(x / 6.5 + 5, z / 6.5) - 0.5) * 0.75 + (noise2(x / 2.7, z / 2.7) - 0.5) * 0.22;
   let h = (swell + mid) * m + small * sst(c, 1, 8);
@@ -136,7 +133,6 @@ function height(x: number, z: number, road: number, track: number, rail: number)
   // дорога режет холмы, но и сама идёт волнами; грунтовка — почти по рельефу
   const low = swell * 0.42 * m, kr = 1 - sst(road, 0.5, 13), kt = 1 - sst(track, 1, 10);
   h += (swell * 0.6 * m + small * 0.25 * sst(c, 1, 8) - h) * kt; h += (low - h) * kr;
-  const kc = 1 - sst(rail, 1, 12); h += (Math.min(h, 1.6) - h) * kc;
   return h;
 }
 
@@ -144,7 +140,7 @@ function height(x: number, z: number, road: number, track: number, rail: number)
   const G = GROUND; G.x0 = SURF.x0; G.z0 = SURF.z0; G.nx = SURF.x1 - SURF.x0 + 1; G.nz = SURF.z1 - SURF.z0 + 1; const h = new Float32Array(G.nx * G.nz), rough = new Uint8Array(G.nx * G.nz);
   for (let j = 0; j < G.nz; j++) for (let i = 0; i < G.nx; i++) {
     const x = G.x0 + i, z = G.z0 + j, rd = asphaltDist(x, z), tr = trackDist(x, z), edge = Math.min(i, j, G.nx - 1 - i, G.nz - 1 - j);
-    h[j * G.nx + i] = Math.min(height(x, z, rd, tr, railDist(x, z)), 4 + edge * 0.4);   // у невидимой границы — ниже её верха
+    h[j * G.nx + i] = Math.min(height(x, z, rd, tr), 4 + edge * 0.4);   // у невидимой границы — ниже её верха
     rough[j * G.nx + i] = Math.round(255 * Math.min(sst(rd, -0.5, 1.5), 0.35 + 0.65 * sst(Math.min(tr, contentDist(x, z) - 1), 0, 4)));
   }
   G.h = h; G.rough = rough;

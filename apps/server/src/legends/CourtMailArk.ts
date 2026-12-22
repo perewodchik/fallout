@@ -352,7 +352,12 @@ export class CourtController {
   inspectFact(p: Player, factId: string): boolean {
     const fact = this.def.facts.find(f => f.id === factId);
     if (!fact) return false;
-    if (this.state.phase === 'idle') { this.state.phase = 'investigate'; if (this.def.id === L03_CASE.id) this.leg.set('l03_started', true); }
+    if (this.state.phase === 'idle') {
+      // Осмотр улики до открытия суда не пропускает выбор сторон и не запускает таймер до разговора у кафедры
+      this.state.phase = 'roles';
+      if (this.def.id === L03_CASE.id) this.leg.set('l03_started', true);
+      this.addLog('Улика замечена до начала заседания. Подойдите к кафедре в часовне, чтобы выбрать стороны и начать расследование.');
+    }
     if (this.state.trampled && !this.state.foundFacts.includes(factId)) {
       this.room.fx.push({ k: 'deny', id: 'court', text: 'Жители уже затоптали эту улику — пора идти в суд!' });
       return true;

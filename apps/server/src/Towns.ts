@@ -8,6 +8,7 @@ import type { Mission } from './Mission.ts';
 import { Volna } from './legends/Volna.ts';
 import { VOLNA } from '@db/shared';
 import { M11 } from './legends/M11.ts';
+import { StoryMissions } from './legends/StoryMissions.ts';
 import { valueOf } from './Mission.ts';
 
 const DT = 1 / 30;
@@ -25,7 +26,8 @@ export class Towns {
   bellRings = new Map<string, number>();
   readonly volna: Volna;
   readonly m11: M11;
-  constructor(private m: Mission, private room: WorldRoom) { this.volna = new Volna(m, room); this.m11 = new M11(m, room); }
+  readonly story: StoryMissions;
+  constructor(private m: Mission, private room: WorldRoom) { this.volna = new Volna(m, room); this.m11 = new M11(m, room); this.story = new StoryMissions(m, room); }
 
   wanted(t: Town | undefined) { return !!t && !!this.m.flags[wantedFlag(t)]; }
   /** Жители, которых сейчас видно (пленники ушли, Сенька дома — только с флагом) */
@@ -149,6 +151,7 @@ export class Towns {
     }
     if (it.id.startsWith('volna_') && !it.npc) { const why = this.volna.use(p, it); return why ? deny(why) : true; }
     if (it.id.startsWith('m11_')) { const why = this.m11.use(p, it); return why === null ? false : why ? deny(why) : true; }
+    if (/^m0[3678]_/.test(it.id) && !it.npc) { const why = this.story.use(p, it); return why === null ? false : why ? deny(why) : true; }
     if (it.id.startsWith('efir_') && !it.npc) { const why = r.legends.mednogorsk.efir.use(p, it); return why ? deny(why) : true; }
     if (it.id.startsWith('pocket_')) {
       if (p.looted.has(it.id)) return deny('Карманы уже пусты');
@@ -168,7 +171,7 @@ export class Towns {
     if (it.id.startsWith('puddle_')) {
       p.use = { id: it.id, t: 0, hold: it.hold, how: 'Набрать воды' }; return true;
     }
-    if (it.id === 'bomb_izdelie' || it.id.startsWith('order_') || it.id === 'iz_bell' || it.id === 'iz_hatch' || it.id.startsWith('tape_') || it.id.startsWith('journal_') || it.id.startsWith('show_') || it.id.startsWith('l03_') || it.id.startsWith('l04_') || it.id.startsWith('l06_') || it.id.startsWith('oko_') || it.id.startsWith('altyn_') || it.id.startsWith('l09_') || it.id.startsWith('vityaz_') || it.id.startsWith('strela_') || it.id.startsWith('home_') || it.id === 'evsey_map_board' || it.id === 'nyura_post_wall' || it.id.startsWith('union_') || it.id.startsWith('zavtra_') || it.id.startsWith('vault_')) {
+    if (it.id === 'bomb_izdelie' || it.id.startsWith('order_') || it.id === 'iz_bell' || it.id === 'iz_hatch' || it.id.startsWith('tape_') || it.id.startsWith('journal_') || it.id.startsWith('show_') || it.id.startsWith('l03_') || it.id.startsWith('l04_') || it.id.startsWith('l06_') || it.id.startsWith('oko_') || it.id.startsWith('altyn_') || it.id.startsWith('l09_') || it.id.startsWith('vityaz_') || it.id.startsWith('home_') || it.id === 'evsey_map_board' || it.id === 'nyura_post_wall' || it.id.startsWith('union_') || it.id.startsWith('zavtra_') || it.id.startsWith('vault_')) {
       if (it.hold <= 0) { this.complete(p, it, ''); return true; }
       p.use = { id: it.id, t: 0, hold: it.hold, how: '' }; return true;
     }
@@ -187,7 +190,7 @@ export class Towns {
   }
   private wheel(ps: Player[]) {
     const md = this.room.legends.mednogorsk; this.wheelHail = Math.max(0, this.wheelHail - DT);
-    if (this.m.flags.kingDead || md.isL09Blown() || md.isL09Undercover()) { this.inWheel.clear(); return; }
+    if (this.m.flags.kingDead || this.m.flags.wheel_ally || this.m.flags.m07_race_active || md.isL09Blown() || md.isL09Undercover()) { this.inWheel.clear(); return; }
     const war = this.wheelAlert(), [gx, gz] = WHEEL_RZHAVY;
     for (const p of ps) {
       const inside = p.s.x > WHEEL.x0 - 0.5 && p.s.x < WHEEL.x1 + 0.5 && p.s.z > WHEEL.z0 - 0.5 && p.s.z < WHEEL.z1 + 0.5;
@@ -221,6 +224,7 @@ export class Towns {
     const r = this.room, f = this.m.flags;
     if (it.id.startsWith('volna_')) { this.volna.complete(p, it.id); return true; }
     if (it.id.startsWith('m11_')) { this.m11.complete(p, it.id); return true; }
+    if (/^m0[3678]_/.test(it.id) && this.story.complete(p, it.id)) return true;
     if (it.id.startsWith('efir_')) { r.legends.mednogorsk.efir.complete(it.id); return true; }
     if (it.id.startsWith('pocket_')) {
       const d = dwellerOf(it.id)!;
@@ -372,6 +376,7 @@ export class Towns {
     if (npc.startsWith('v174_')) { this.room.vaults.count.mirror(); return v174Start(npc, this.m.flags) ?? 'start'; }   // Убежище 174
     if (npc === 'leonya') return this.volna.startNode();
     if (npc === 'efir_mother') return this.room.legends.mednogorsk.efir.motherNode();
+    const storyNode = this.story.startNode(npc); if (storyNode) return storyNode;
     const f = this.m.flags, town = (Object.keys(TOWNS) as Town[]).find(t => TOWNS[t].elder === npc);
     if (town && f[wantedFlag(town)] && tree.wanted) return 'wanted';
     if (npc === 'wheel_rzhavy') { const g = this.room.legends.mednogorsk.l09Gate(); return g.blown ? 'blown' : g.opened && g.mask ? 'inside' : g.disguise ? (g.mask ? 'sych' : 'face') : 'start'; }
@@ -389,6 +394,7 @@ export class Towns {
     if (npc === 'bravina' && f.post3_pass && !f.post3_met) { f.post3_met = true; r.giveXp(40, 'Комиссар Бравина'); this.m.sync(); }
     if (end.startsWith('volna_')) { this.volna.dialogEnd(end); return; }
     if (end.startsWith('m11_')) { this.m11.dialogEnd(end, sp); return; }
+    if (/^m0[3678]_/.test(end) && this.story.dialogEnd(end, sp)) return;
     if (end.startsWith('expo_') && this.m.plateau.expo.dialogEnd(end, sp)) return;   // КПП «Серпантин»: пропуска и грузовик
     if (end.startsWith('zcash_') && this.m.plateau.city.dialogEnd(npc, end, sp)) return;   // кассы и меняла «Прогресса»
     if (/^z(02|03|04|05|10|13)_/.test(end) && this.m.plateau.quests.dialogEnd(end, sp)) return;   // задания «Прогресса»: экскурсия, ипподром, цех, квартира 58
@@ -476,13 +482,14 @@ export class Towns {
   // ——— события боя ———
   onEnemyHurt(e: Enemy) {
     if (e.tag.startsWith('efir_')) this.room.legends.mednogorsk.efir.onHurt(e);
+    this.story.onEnemyHurt(e);
     if (!e.passive) return;
     const t = TOWN_OF_TAG.get(e.tag);
     if (t) { this.setWanted(t, e.def.name); return; }
     if (e.tag === 'ev' && this.m.events.ev?.kind === 'convoy' && !this.fleeing.has(e.id)) this.convoyFight();
   }
   onEnemyKilled(e: Enemy) {
-    this.fleeing.delete(e.id); this.volna.onKilled(e);
+    this.fleeing.delete(e.id); this.volna.onKilled(e); this.story.onEnemyKilled(e);
     this.room.legends.mednogorsk.onEnemyKilled(e);
     if (e.def.id === 'tireking' && !this.m.flags.kingDead) {
       this.m.flags.kingDead = true;
@@ -499,7 +506,7 @@ export class Towns {
   private walkT = 0;
   private walkers = [...Object.keys(IZDELIE_SCHEDULES), ...Object.keys(V156_SCHEDULES), ...Object.keys(V189_SCHEDULES), ...V163_IDS, ...Object.keys(V174_SCHEDULES)].flatMap(id => { const d = DWELLERS.find(x => x.id === id); return d ? [{ d, talk: INTERACT.find(i => i.id === `talk_${id}`), pock: INTERACT.find(i => i.id === `pocket_${id}`) }] : []; });
   update() {
-    this.volna.update(); this.m11.update();
+    this.volna.update(); this.m11.update(); this.story.update();
     const r = this.room, ps = [...r.players.values()].filter(p => p.state === PS.Ok && levelAt(p.s.x) === 4); this.fort(ps); this.post(ps); this.wheel(ps); this.zhgut(ps);
     // Сдвигаем точки взаимодействия жителей с распорядком (Изделие) по часам долины
     if (--this.walkT < 0) { this.walkT = 9; for (const { d, talk, pock } of this.walkers) {

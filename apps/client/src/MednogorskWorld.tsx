@@ -1,12 +1,11 @@
-// Клиентский модуль M6.5 П7–П12 (Медногорская линия: L02, L08, L09, L05, L07, L10).
+// Клиентский модуль M6.5 П7–П12 (Медногорская линия: L02, L08, L09, L05, L10).
 // Экспортирует:
 // 1) Mednogorsk3D() — многодетальные процедурные 3D-модели:
 //    — 60-метровая тарелка радиотелескопа «Око» с вращающейся чашей, фермами, бункером и лебёдками (вопрос #5)
 //    — кружащая стая птиц-трещоток с анимированными крыльями (вопрос #6)
 //    — школа и робот-учитель Алтын — School.tsx; силовая броня «Витязь» — та же, что у игрока (char/power.ts)
-//    — бетонные опоры, станции с мозаиками и обтекаемый вагон монорельса «Стрела-3» по расписанию (вопрос #4)
 //    — радиовышка «Волна» с импульсами финального эфира (L10)
-// 2) MednogorskHud() — компактные ретро-CRT панели всех 6 заданий и 9 механик.
+// 2) MednogorskHud() — компактные ретро-CRT панели заданий и механик.
 // 3) mednogorskStore — лёгкий стор для подключения сообщения Colyseus 'mednogorsk'.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
@@ -18,9 +17,9 @@ import { levelAt, SKIN_TONES, terrainAt, VOICE_TAPES,
 import {
   ALTYN_POS, ALTYN_SLOTS, L09_GATE_PASS, L09_POST_POS, L09_OVERLOOK_POS, L09_PRISONERS_TOTAL, L09_SYCH_POS, L09_ZHGUT_POS,
   L10_ENDINGS, OKO_BUNKER_POS, OKO_FREQ, OKO_INIT_AZ, OKO_INIT_EL, OKO_POS,
-  OKO_WINCH_AZ_POS, OKO_WINCH_EL_POS, PUNCHCARDS, STRELA_PYLONS, STRELA_SPLINE, STRELA_STATIONS,
-  VITYAZ_PROOFS, VITYAZ_ROUTE, VOLNA_TOWER_POS, punchcardById, strelaScheduleAt,
-  type L10FinaleChoice, type MsgMednogorsk, type OkoReplyKind, type StrelaMural, type StrelaOwner, type VityazOutcome,
+  OKO_WINCH_AZ_POS, OKO_WINCH_EL_POS, PUNCHCARDS,
+  VITYAZ_PROOFS, VITYAZ_ROUTE, VOLNA_TOWER_POS, punchcardById,
+  type L10FinaleChoice, type MsgMednogorsk, type OkoReplyKind, type VityazOutcome,
 } from '../../../packages/shared/src/legends/mednogorsk.ts';
 import { EFIR_NEED, efirVoice, efirVoices } from '@db/shared';
 import { EfirBar } from './Efir';
@@ -93,60 +92,6 @@ function makeDishTexture() {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  return t;
-}
-
-function makeStrelaLiveryTexture() {
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 256;
-  const g = c.getContext('2d')!;
-  // Советский ретрофутуризм: кремовый верх, карминно-красный низ, хромовая полоса «молния»
-  g.fillStyle = '#e5dcc2'; g.fillRect(0, 0, 1024, 130);
-  g.fillStyle = '#a83328'; g.fillRect(0, 130, 1024, 126);
-  g.fillStyle = '#d4a63a'; g.fillRect(0, 124, 1024, 12);
-  g.fillStyle = '#5e5a50';
-  for (let i = 0; i < 65; i++) g.fillRect((i * 97) % 1024, (i * 37) % 256, 18, 6);
-  g.fillStyle = '#f5eed6'; g.font = '700 40px sans-serif'; g.textAlign = 'center';
-  g.fillText('СТРЕЛА-3  ·  14 МИНУТ ДО ЗВЁЗД', 512, 200);
-  g.fillStyle = '#383028'; g.font = '700 22px monospace';
-  g.fillText('МЕДНОГОРСК-7 — ГРАНД-СИТИ', 512, 54);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
-function makeMosaicTexture(stationName: string, mural: StrelaMural | null) {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 256;
-  const g = c.getContext('2d')!;
-  // Мозаика: синее довоенное небо, золотое солнце в ладонях
-  const grad = g.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0, '#1e4268'); grad.addColorStop(1, '#3b6a7c');
-  g.fillStyle = grad; g.fillRect(0, 0, 512, 256);
-  // Плиточная сетка мозаики
-  g.strokeStyle = 'rgba(0,0,0,0.22)'; g.lineWidth = 1;
-  for (let x = 0; x < 512; x += 16) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 256); g.stroke(); }
-  for (let y = 0; y < 256; y += 16) { g.beginPath(); g.moveTo(0, y); g.lineTo(512, y); g.stroke(); }
-  // Золотое солнце в центре и лучи
-  g.fillStyle = '#f2b830'; g.beginPath(); g.arc(256, 118, 46, 0, Math.PI * 2); g.fill();
-  g.strokeStyle = '#ffd966'; g.lineWidth = 5;
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2;
-    g.beginPath(); g.moveTo(256 + Math.cos(a) * 54, 118 + Math.sin(a) * 54);
-    g.lineTo(256 + Math.cos(a) * 84, 118 + Math.sin(a) * 84); g.stroke();
-  }
-  // Две стилизованные ладони под солнцем
-  g.fillStyle = '#d99a6c';
-  g.beginPath(); g.moveTo(155, 195); g.lineTo(240, 165); g.lineTo(248, 185); g.lineTo(168, 215); g.closePath(); g.fill();
-  g.beginPath(); g.moveTo(357, 195); g.lineTo(272, 165); g.lineTo(264, 185); g.lineTo(344, 215); g.closePath(); g.fill();
-  // Подпись станции
-  g.fillStyle = '#fff5d6'; g.font = '700 22px sans-serif'; g.textAlign = 'center';
-  g.fillText(stationName.toUpperCase(), 256, 36);
-  if (mural) {
-    const tag: Record<StrelaMural, string> = { yolka: '+ ЁЛКА · ИНЖЕНЕР', mirra: '+ СЕСТРА МИРРА', king: '+ КОРОЛЬ ПОКРЫШЕК', gang: '+ ГЕРОИ ДОЛИНЫ' };
-    g.fillStyle = '#ffd15c'; g.font = '700 18px monospace';
-    g.fillText(tag[mural], 256, 240);
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
 
@@ -390,129 +335,7 @@ function VityazPowerArmor({ l05 }: { l05?: MsgMednogorsk['l05'] }) {
 }
 
 // ============================================================================
-// 5. МОНОРЕЛЬС «СТРЕЛА»: ОПОРЫ, СТАНЦИИ С МОЗАИКАМИ И ВАГОН «СТРЕЛА-3» (L07 — вопрос #4)
-// ============================================================================
-
-function StrelaMonorail({ l07 }: { l07?: MsgMednogorsk['l07'] }) {
-  const trainRef = useRef<THREE.Group>(null!);
-  const fireRef = useRef<THREE.PointLight>(null!);
-  const concrete = useMemo(() => pbr('cracked_concrete_wall', 3, { proj: true, color: '#8a867e', soft: 0.45 }), []);
-  const steel = useMemo(() => std({ color: '#4f5559', metalness: 0.7, roughness: 0.45 }), []);
-  const dark = useMemo(() => std({ color: '#1c1f22', metalness: 0.75, roughness: 0.5 }), []);
-  const liveryTex = useMemo(makeStrelaLiveryTexture, []);
-  const liveryMat = useMemo(() => new THREE.MeshStandardMaterial({ map: liveryTex, metalness: 0.38, roughness: 0.42 }), [liveryTex]);
-  const windowMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#241c12', emissive: '#ffcf78', emissiveIntensity: 1.4 }), []);
-  const lampMat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#fff', emissive: '#fff2be', emissiveIntensity: 3.2 }), []);
-
-  const mosaicMats = useMemo(() => STRELA_STATIONS.map(st =>
-    new THREE.MeshStandardMaterial({ map: makeMosaicTexture(st.name, l07?.mural ?? null), roughness: 0.65 }),
-  ), [l07?.mural]);
-
-  // Сегменты балки пути по сплайну
-  const beams = useMemo(() => {
-    const out: { mx: number; mz: number; len: number; yaw: number }[] = [];
-    for (let i = 0; i < STRELA_SPLINE.length - 1; i++) {
-      const [ax, az] = STRELA_SPLINE[i], [bx, bz] = STRELA_SPLINE[i + 1];
-      out.push({ mx: (ax + bx) / 2, mz: (az + bz) / 2, len: Math.hypot(bx - ax, bz - az), yaw: Math.atan2(bx - ax, bz - az) });
-    }
-    return out;
-  }, []);
-
-  useFrame(({ clock }) => {
-    if (levelAt(net.me.x) !== 4 || !trainRef.current) return;
-    const isRunning = !!(l07?.running || net.legends.flags.strela_running);
-    if (l07?.rideActive) {
-      trainRef.current.position.set(l07.trainX, 5.4, l07.trainZ);
-      trainRef.current.rotation.set(0, l07.trainYaw, (l07.rideTilt ?? 0) * 0.25);
-    } else if (isRunning) {
-      const powerMode = (l07?.powerMode ?? (net.legends.flags.izdelie_bomb === 'sun' ? 'sun2' : 'generators')) as 'sun2' | 'generators';
-      const sch = strelaScheduleAt(net.worldTimeNow(), powerMode);
-      trainRef.current.position.set(sch.x, 5.4, sch.z);
-      trainRef.current.rotation.set(0, sch.yaw, 0);
-    } else {
-      // Стоит в депо станции «Изделие»
-      trainRef.current.position.set(STRELA_STATIONS[1].x, 5.4, STRELA_STATIONS[1].z);
-      trainRef.current.rotation.set(0, 1.1, 0);
-    }
-    if (fireRef.current) {
-      const fl = l07?.fireLevel ?? 0;
-      fireRef.current.intensity = fl > 0 ? (fl / 100) * (4 + Math.sin(clock.elapsedTime * 18) * 1.5) : 0;
-    }
-  });
-
-  return (
-    <group>
-      {/* Эстакада монорельса: железобетонные балки и Т-образные опоры */}
-      {beams.map((b, i) => (
-        <mesh key={i} position={[b.mx, 4.9, b.mz]} rotation-y={b.yaw} material={concrete} castShadow receiveShadow>
-          <boxGeometry args={[1.15, 0.95, b.len]} />
-        </mesh>
-      ))}
-      {STRELA_SPLINE.map(([px, pz], i) => !STRELA_PYLONS.some(p => Math.hypot(p.x - px, p.z - pz) < 7) && (
-        <group key={i} position={[px, 0, pz]}>
-          <mesh position-y={2.4} material={concrete} castShadow><boxGeometry args={[1.35, 4.8, 1.35]} /></mesh>
-          <mesh position-y={4.55} material={concrete} castShadow><boxGeometry args={[2.8, 0.55, 1.6]} /></mesh>
-        </group>
-      ))}
-
-      {/* 3 ремонтируемые опоры (видимое состояние: broken / lifted / leveled / welded) */}
-      {STRELA_PYLONS.map(p => {
-        const st = l07?.pylons?.[p.id];
-        const welded = st?.stage === 'welded' || !!net.legends.flags.strela_running;
-        const liftY = welded ? 0 : -0.8 + ((st?.lift ?? 0) / 100) * 0.8;
-        const tiltZ = welded ? 0 : ((st?.levelOffset ?? 22) * Math.PI) / 180 * 0.45;
-        return (
-          <group key={p.id} position={[p.x, 0, p.z]}>
-            <mesh position={[0, 2.3 + liftY, 0]} rotation-z={tiltZ} material={concrete} castShadow><boxGeometry args={[1.55, 4.6, 1.55]} /></mesh>
-            {/* Гидравлический домкрат и сигнальный маяк опоры */}
-            {!welded && <mesh position={[1.15, 1.1, 0]} material={std({ color: '#c43b28', metalness: 0.55, roughness: 0.45 })}><cylinderGeometry args={[0.24, 0.3, 2.2, 10]} /></mesh>}
-            <mesh position={[0, 5.65, 0]}><sphereGeometry args={[0.22, 10, 8]} /><meshStandardMaterial color="#111" emissive={welded ? '#45ff7a' : '#ff5530'} emissiveIntensity={2.2} /></mesh>
-          </group>
-        );
-      })}
-
-      {/* 3 станции с мозаиками «Солнце в ладонях» */}
-      {STRELA_STATIONS.map((st, idx) => (
-        <group key={st.id} position={[st.x, 0, st.z + 5.2]}>
-          <mesh position-y={0.4} material={concrete} castShadow receiveShadow><boxGeometry args={[11, 0.8, 4.2]} /></mesh>
-          <mesh position={[0, 3.8, -1.6]} material={concrete} castShadow><boxGeometry args={[11, 0.35, 4.6]} /></mesh>
-          {[-4.8, 4.8].map((cx, j) => <mesh key={j} position={[cx, 2.2, -1.6]} material={steel} castShadow><cylinderGeometry args={[0.18, 0.22, 3.2, 8]} /></mesh>)}
-          <mesh position={[0, 2.25, -3.55]} material={mosaicMats[idx]}><planeGeometry args={[7.4, 2.7]} /></mesh>
-        </group>
-      ))}
-
-      {/* Обтекаемый вагон монорельса «Стрела-3» */}
-      <group ref={trainRef} position={[STRELA_STATIONS[1].x, 5.4, STRELA_STATIONS[1].z]}>
-        {/* Охватывающая тележка-юбка на балке */}
-        <mesh position-y={0.15} material={dark} castShadow><boxGeometry args={[2.1, 0.9, 10.6]} /></mesh>
-        {/* Главный кузов вагона */}
-        <mesh position-y={1.65} material={liveryMat} castShadow receiveShadow><boxGeometry args={[2.75, 2.35, 11.2]} /></mesh>
-        {/* Скруглённая крыша и блоки кондиционирования */}
-        <mesh position-y={2.95} material={steel} castShadow><boxGeometry args={[2.4, 0.36, 10.6]} /></mesh>
-        {[-3.2, 0, 3.2].map((oz, i) => <mesh key={i} position={[0, 3.24, oz]} material={dark}><boxGeometry args={[1.35, 0.26, 1.5]} /></mesh>)}
-        {/* Аэродинамические обтекатели носа и хвоста + прожекторы */}
-        {[-1, 1].map((dir, i) => (
-          <group key={i} position={[0, 1.6, dir * 5.95]}>
-            <mesh rotation-x={(dir * Math.PI) / 2} material={liveryMat} castShadow><cylinderGeometry args={[0.85, 1.38, 1.35, 12]} /></mesh>
-            <mesh position={[0, 0.35, dir * 0.58]} material={windowMat}><boxGeometry args={[1.65, 0.65, 0.24]} /></mesh>
-            <mesh position={[0, -0.35, dir * 0.72]} material={lampMat}><sphereGeometry args={[0.24, 10, 8]} /></mesh>
-          </group>
-        ))}
-        {/* Панорамные окна по обоим бортам */}
-        {[-4, -2, 0, 2, 4].map((wz, i) => (
-          <group key={i}>
-            <mesh position={[1.4, 1.9, wz]} rotation-y={Math.PI / 2} material={windowMat}><planeGeometry args={[1.55, 0.92]} /></mesh>
-            <mesh position={[-1.4, 1.9, wz]} rotation-y={-Math.PI / 2} material={windowMat}><planeGeometry args={[1.55, 0.92]} /></mesh>
-          </group>
-        ))}
-        <pointLight ref={fireRef} position={[0, 2.2, 1.5]} color="#ff6a18" distance={14} intensity={0} />
-      </group>
-    </group>
-  );
-}
-
-// ============================================================================
-// 6. РАДИОВЫШКА «ВОЛНА» (L10) + ОРИЕНТИРЫ L09
+// 5. РАДИОВЫШКА «ВОЛНА» (L10) + ОРИЕНТИРЫ L09
 // ============================================================================
 
 function VolnaRadioTower({ l10 }: { l10?: MsgMednogorsk['l10'] }) {
@@ -724,66 +547,9 @@ function DishPanel({ s, send }: { s: MsgMednogorsk['l02']; send: (msg: Record<st
   );
 }
 
-/** Строка «что это — кнопка» для окон «Стрелы» */
+/** Строка «что это — кнопка» для окон заданий */
 function LegRow({ name, note, label, go, off, done }: { name: string; note?: string; label: string; go: () => void; off?: boolean; done?: boolean }) {
   return <div className="plainrow"><div><b>{name}</b>{note && <small>{note}</small>}</div>{done ? <span>готово</span> : <button className="pbtn" disabled={off} onClick={go}>{label}</button>}</div>;
-}
-type StrelaProps = { s: MsgMednogorsk['l07']; send: (msg: Record<string, unknown>) => void };
-/** Ремонт опоры: три шага по порядку, активен только нужный */
-function PylonPanel({ s, send }: StrelaProps) {
-  const pid = s.activePylonId ?? STRELA_PYLONS[0].id, def = STRELA_PYLONS.find(p => p.id === pid) ?? STRELA_PYLONS[0];
-  const py = s.pylons[pid] ?? { stage: 'broken', lift: 0, levelOffset: 24, lifterId: null }, step = py.stage === 'welded' ? 3 : py.stage === 'leveled' ? 2 : py.lift >= 85 ? 1 : 0, off = py.levelOffset;
-  return (
-    <div className="hackwrap">
-      <div className="legbox plain">
-        <div className="leghead"><b>РЕМОНТ ОПОРЫ</b><span>{def.name.replace(/^Опора №(\d) \((.*)\)$/, 'опора $1, $2').toLowerCase()}</span></div>
-        <div className="legbody">
-          <p className="lead">{['Пролёт просел. Качайте домкрат, пока он не поднимется.', 'Теперь выровняйте пролёт: полоса должна встать посередине.', 'Ровно. Осталось закрепить сваркой.', 'Опора стоит крепко. Можно идти к следующей или в депо.'][step]}</p>
-          <div className={`strstep${step === 0 ? ' now' : ''}`}><b>1. Поднять</b><div className="pwrbar"><b style={barStyle(py.lift, step > 0 ? '#58ff8a' : 'var(--amber)')} /></div>{step === 0 ? <button className="pbtn" onClick={() => send({ do: 'l07_pylon_jack', pylonId: pid })}>Качнуть</button> : <span>готово</span>}</div>
-          <div className={`strstep${step === 1 ? ' now' : ''}`}><b>2. Выровнять</b><div className="strlevel"><i /><b style={{ left: `${50 + off / 30 * 46}%`, background: step > 1 ? '#58ff8a' : undefined }} /></div>{step === 1 ? <span className="two"><button className="pbtn" onClick={() => send({ do: 'l07_pylon_level', pylonId: pid, delta: -6 })}>Влево</button><button className="pbtn" onClick={() => send({ do: 'l07_pylon_level', pylonId: pid, delta: 6 })}>Вправо</button></span> : <span>{step > 1 ? 'готово' : 'потом'}</span>}</div>
-          <div className={`strstep${step === 2 ? ' now' : ''}`}><b>3. Закрепить</b><small>Сварка держит намертво, переделывать не придётся</small>{step === 2 ? <button className="pbtn" onClick={() => send({ do: 'l07_pylon_weld', pylonId: pid })}>Заварить</button> : <span>{step > 2 ? 'готово' : 'потом'}</span>}</div>
-          {step < 3 && <div className="legnote">Осторожно: {def.hazardDesc[0].toLowerCase() + def.hazardDesc.slice(1)}. Вдвоём опора чинится быстрее.</div>}
-        </div>
-        <div className="legfoot"><span>Починено опор: {Object.values(s.pylons).filter(p => p.stage === 'welded').length} из {STRELA_PYLONS.length}</span><button className="pbtn" onClick={() => send({ do: 'l07_close' })}>Закрыть · Esc</button></div>
-      </div>
-    </div>
-  );
-}
-const STATIONS: ['brod' | 'izdelie' | 'gora', string, string][] = [['brod', 'Ржавый Брод', 'Лавка, верстак и доска заказов'], ['izdelie', 'Изделие', 'Город вокруг бомбы'], ['gora', 'Гора Мусора', 'Сборщики и свалка']];
-const OWNERS: [StrelaOwner, string, string][] = [['izdelie', 'Городу Изделие', 'Проезд для всех бесплатный'], ['scavengers', 'Сборщикам', 'Вам десятая часть выручки'], ['syndicate', 'Синдикату', 'Сразу 900 крышек']];
-const MURALS: [StrelaMural, string][] = [['yolka', 'Мастер Ёлка'], ['mirra', 'Мирра'], ['king', 'Король'], ['gang', 'Ваша банда']];
-/** Монорельс: подготовка, первый рейс, потом поездки */
-function StrelaPanel({ s, send }: StrelaProps) {
-  const welded = Object.values(s.pylons).filter(p => p.stage === 'welded').length, all = STRELA_PYLONS.length;
-  const gauge = (name: string, v: number, bad: boolean) => <div className="dishsig"><span>{name}</span><div className="pwrbar"><b style={barStyle(v, bad ? '#ff5538' : 'var(--amber)')} /></div><strong>{Math.round(v)}%</strong></div>;
-  return (
-    <div className="hackwrap">
-      <div className="legbox plain">
-        <div className="leghead"><b>МОНОРЕЛЬС «СТРЕЛА»</b><span>{s.rideActive ? 'первый рейс' : s.running ? 'линия работает' : 'линия стоит'}</span></div>
-        <div className="legbody">
-          {s.rideActive ? <>
-            <p className="lead">{s.fireLevel > 30 ? 'Щиток горит! Тушите, пока не выгорел вагон.' : s.threatsLeft > 0 ? 'На вагон напали. Отбейтесь.' : s.rideTilt > 0.55 ? 'Вагон кренится. Сбавьте ход.' : 'Довезите вагон целым до конца линии.'}</p>
-            {gauge('Путь', s.rideT * 100, false)}{gauge('Вагон цел', s.wagonHp, s.wagonHp < 35)}{gauge('Крен', s.rideTilt * 100, s.rideTilt > 0.55)}{gauge('Огонь', s.fireLevel, s.fireLevel > 30)}
-            <div className="plainrow"><div><b>Скорость {Math.round(s.rideSpeed * 100)}%</b><small>Быстрее едете — сильнее кренит</small></div><span className="two"><button className="pbtn" onClick={() => send({ do: 'l07_speed', speed: Math.max(0.2, s.rideSpeed - 0.2) })}>Сбавить</button><button className="pbtn" onClick={() => send({ do: 'l07_speed', speed: Math.min(1, s.rideSpeed + 0.2) })}>Прибавить</button></span></div>
-            <LegRow name="Нападение" note={s.threatsLeft > 0 ? `Врагов: ${s.threatsLeft}` : 'Пока тихо'} label="Отстреляться" off={s.threatsLeft <= 0} go={() => send({ do: 'l07_shoot_threat' })} />
-            <LegRow name="Щиток" note={s.fireLevel > 0 ? 'Искрит и горит' : 'В порядке'} label="Тушить" off={s.fireLevel <= 0} go={() => send({ do: 'l07_extinguish' })} />
-          </> : s.running ? <>
-            <p className="lead">Куда едем?</p>
-            {STATIONS.map(([id, n, t]) => <LegRow key={id} name={n} note={t} label="Ехать" go={() => send({ do: 'l07_travel', station: id })} />)}
-            <p className="legsub" style={{ marginTop: 10 }}>{s.scheduleText}</p>
-            {!s.owner && <><h4>Кому отдать линию</h4>{OWNERS.map(([id, n, t]) => <LegRow key={id} name={n} note={t} label="Отдать" go={() => send({ do: 'l07_choose_owner', owner: id })} />)}</>}
-            {!s.mural && <><h4>Чей портрет выложить на вагоне</h4><div className="strrow">{MURALS.map(([id, n]) => <button key={id} className="pbtn" onClick={() => send({ do: 'l07_paint_mural', mural: id })}>{n}</button>)}</div></>}
-          </> : <>
-            <p className="lead">{!s.depoRepaired ? 'Почините вагон, потом опоры на линии. После этого можно ехать.' : welded < all ? 'Вагон на ходу. Осталось починить опоры: они отмечены на карте.' : 'Всё готово. В первом рейсе на вагон нападут, берите патроны.'}</p>
-            <LegRow name="Вагон" note="Нужен Ремонт 40" label="Починить" done={s.depoRepaired} go={() => send({ do: 'l07_repair_depo' })} />
-            {STRELA_PYLONS.map(p => <div key={p.id} className="plainrow"><div><b>{p.name.replace(/^Опора №(\d) \((.*)\)$/, 'Опора $1. $2')}</b><small>{p.hazardDesc}</small></div><span>{s.pylons[p.id]?.stage === 'welded' ? 'готово' : 'чинить на месте'}</span></div>)}
-            <button className="pbtn main" style={{ marginTop: 14 }} disabled={!s.depoRepaired || welded < all} onClick={() => send({ do: 'l07_start_ride' })}>Отправиться в первый рейс</button>
-          </>}
-        </div>
-        <div className="legfoot"><span>Питание: {s.powerMode === 'sun2' ? '«Солнце-2», круглые сутки' : 'генераторы'}</span><button className="pbtn" onClick={() => send({ do: 'l07_close' })}>Закрыть · Esc</button></div>
-      </div>
-    </div>
-  );
 }
 
 type Send = (msg: Record<string, unknown>) => void;
@@ -925,7 +691,7 @@ export function MednogorskHud({
 
   useEffect(() => {
     if (!st) return;
-    const anyOpen = st.l02.openPanel !== 'none' || st.l08.openPanel || st.l09.openPanel || st.l05.openPanel || st.l07.openPanel !== 'none' || st.l10.openPanel;
+    const anyOpen = st.l02.openPanel !== 'none' || st.l08.openPanel || st.l09.openPanel || st.l05.openPanel || st.l10.openPanel;
     if (!anyOpen) return;
     const onEsc = (e: KeyboardEvent) => {
       if (e.code !== 'Escape') return;
@@ -933,7 +699,6 @@ export function MednogorskHud({
       else if (st.l08.openPanel) send({ do: 'l08_close' });
       else if (st.l09.openPanel) send({ do: 'l09_close' });
       else if (st.l05.openPanel) send({ do: 'l05_close' });
-      else if (st.l07.openPanel !== 'none') send({ do: 'l07_close' });
       else if (st.l10.openPanel) send({ do: 'l10_close' });
     };
     window.addEventListener('keydown', onEsc);
@@ -953,11 +718,7 @@ export function MednogorskHud({
   if (st.l09.openPanel) return <CoverPanel s={st.l09} send={send} />;
   if (st.l05.openPanel) return <VityazPanel s={st.l05} send={send} />;
 
-  // — 5. L07: Монорельс «Стрела» —
-  if (st.l07.openPanel === 'pylon') return <PylonPanel s={st.l07} send={send} />;
-  if (st.l07.openPanel === 'ride' || st.l07.openPanel === 'schedule') return <StrelaPanel s={st.l07} send={send} />;
-
-  // — 6. L10: пульт эфира «Волны» —
+  // — 5. L10: пульт эфира «Волны» —
   if (st.l10.openPanel) return <VolnaPanel s={st.l10} send={send} />;
 
   if (st.l10.live) return <EfirBar />;

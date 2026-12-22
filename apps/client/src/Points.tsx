@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { PLACE_LOCKERS, PLACE_NOTES, TAPE2_CABINET, TAPE_DESKS, POSTMAN_BOOTH, CONTAINERS, INTERACT, S, WORLD, levelAt, floorAt, YURKO_HIDEOUT, rayBox, vaultGoal, type Interactable } from '@db/shared';
+import { PLACE_LOCKERS, PLACE_NOTES, TAPE2_CABINET, TAPE_DESKS, POSTMAN_BOOTH, CONTAINERS, INTERACT, M03_AT, M06_AT, M07_AT, M08_AT, S, WORLD, levelAt, floorAt, YURKO_HIDEOUT, rayBox, vaultGoal, type Interactable } from '@db/shared';
 import { PUNCHCARDS } from '../../../packages/shared/src/legends/mednogorsk.ts';
 import { net, flagOn } from './net';
 import { Build, Static, boxUV, tileOf, type Mat, type V3 } from './Vault';
@@ -119,6 +119,23 @@ function makeThings(b: Build) {
   { const o = on(b, 2509.8, 342, -H); o.box('rust', 0, 0.05, 0, 1.4, 0.1, 0.8).box('yellow', -0.8, 0.8, 0, 0.06, 1.6, 0.06).box('yellow', 0.8, 0.8, 0, 0.06, 1.6, 0.06); }
   // живая земля у Убежища 156: рыхлая грядка, лопата, мешок
   { const o = on(b, 366, 719.4); o.cyl('soil', 0, 0.12, 0, 1, 0.24, undefined, 0.5, 18).cyl('wood', 0.3, 0.75, 0, 0.022, 1.1, [0.1, 0, -0.15]).box('steel', 0.22, 0.2, 0.03, 0.22, 0.32, 0.03, [0.1, 0, -0.15]).ball('burlap', -0.85, 0.2, 0.3, 0.26); for (let i = 0; i < 7; i++) o.cyl('leaf', Math.sin(i * 2.4) * 0.5, 0.28, Math.cos(i * 2.4) * 0.5, 0.012, 0.2, [0.2, i, 0.15], 0.004, 5); }
+  // M03: колесо «Фермера-56», аккумулятор «Заряд-56», канистра с насосом
+  { const o = on(b, M03_AT.wheel[0], M03_AT.wheel[1], 0.4); o.ring('dark', 0, 0.42, 0, 0.32, 0.12, [0, 0.2, 0]).cyl('steel', 0, 0.42, 0, 0.2, 0.18, [H, 0, 0]).box('red', 0.45, 0.12, 0.15, 0.22, 0.24, 0.16); }
+  { const o = on(b, M03_AT.battery[0], M03_AT.battery[1], -0.3); o.box('wood', 0, 0.24, 0, 0.65, 0.48, 0.48).box('dark', 0, 0.62, 0, 0.38, 0.26, 0.24).cyl('copper', -0.11, 0.78, 0, 0.025, 0.06).cyl('steel', 0.11, 0.78, 0, 0.025, 0.06); }
+  { const o = on(b, M03_AT.fuel[0], M03_AT.fuel[1], 0.5); o.box('crateBox', 0, 0.22, 0, 0.8, 0.44, 0.55).box('red', -0.12, 0.64, 0, 0.3, 0.4, 0.18).cyl('steel', 0.2, 0.56, 0.04, 0.07, 0.24).cyl('dark', -0.12, 0.88, 0, 0.035, 0.08); }
+  // M06: рубильник вывески «Атом-Ойл» у шоссе
+  { const o = on(b, M06_AT.signSwitch[0], M06_AT.signSwitch[1], Math.PI); o.cyl('steel', 0, 0.7, 0, 0.06, 1.4).box('orange', 0, 1.25, 0.08, 0.42, 0.52, 0.22).box('dark', 0, 1.25, 0.2, 0.28, 0.36, 0.02).box('red', 0.08, 1.28, 0.24, 0.06, 0.22, 0.06, [0.45, 0, 0]); }
+  // M07: старый грузовик Степана Жука во дворе «Колеса» и медный Катализатор ЖИВИЦЫ в кузове
+  { const o = on(b, M07_AT.truckBox[0], M07_AT.truckBox[1], 0);
+    o.box('rust', 0, 0.9, -0.5, 2.2, 0.35, 2.8).box('green', 0, 1.35, 1.4, 2.1, 1.25, 1.5).box('green', 0, 1.0, 2.05, 1.85, 0.65, 0.5).box('cold', 0, 1.65, 2.16, 1.7, 0.48, 0.03);
+    o.box('wood', -1.04, 1.35, -0.5, 0.1, 0.65, 2.7).box('wood', 1.04, 1.35, -0.5, 0.1, 0.65, 2.7).box('wood', 0, 1.35, -1.85, 2.18, 0.65, 0.1);
+    for (const [wx, wz] of [[-1.08, 1.35], [1.08, 1.35], [-1.08, -1.1], [1.08, -1.1]]) o.cyl('dark', wx, 0.44, wz, 0.44, 0.28, [0, 0, H], 0.44, 14);
+    // медный перегонный «аппарат» (Катализатор ЖИВИЦЫ) в кузове
+    o.cyl('copper', 0, 1.58, -0.45, 0.36, 0.95, undefined, 0.32, 14).cyl('steel', 0, 2.12, -0.45, 0.14, 0.22).ring('copper', 0.42, 1.62, -0.45, 0.22, 0.035).cyl('copper', -0.42, 1.48, -0.2, 0.16, 0.55); }
+  // M08: кассеты Веры № 3 (сейф Мэрии), № 5 (часовня Изделия), № 6 (у крана Шурупа)
+  { const o = on(b, M08_AT.tape3[0], M08_AT.tape3[1], -H); o.box('tech', 0, 0.48, 0, 0.72, 0.96, 0.58).box('steel', 0, 0.52, 0.3, 0.56, 0.78, 0.03).ring('yellow', 0.12, 0.54, 0.33, 0.08, 0.015); }
+  { const o = on(b, M08_AT.tape5[0], M08_AT.tape5[1], 0); o.box('wood', 0, 0.34, 0, 0.7, 0.68, 0.48).box('dark', 0, 0.74, 0, 0.34, 0.12, 0.22).box('amber', -0.06, 0.81, 0, 0.12, 0.02, 0.08).box('cream', 0.18, 0.71, 0.06, 0.14, 0.03, 0.1, [0, 0.3, 0]); }
+  { const o = on(b, M08_AT.tape6[0], M08_AT.tape6[1], 0.5); o.box('rust', 0, 0.32, 0, 0.85, 0.64, 0.52).box('yellow', 0, 0.66, 0, 0.52, 0.05, 0.38).box('dark', 0.08, 0.72, 0.04, 0.26, 0.08, 0.18).box('amber', 0.08, 0.77, 0.04, 0.1, 0.015, 0.06); }
 }
 
 /** Подписи у плёнок: табличка Ксюши и календарь Громова */

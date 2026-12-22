@@ -12,10 +12,12 @@ import { IZDELIE } from './legends/izdelie.ts';
 import { COURT_TRIBUNE_POS } from './legends/case.ts';
 import { L04_NYURA_POINT } from './legends/letters.ts';
 import { ARK_BUNKER } from './legends/growth.ts';
+import { M03_AT, M06_AT, M07_AT, M07_RACE_POINTS, VERA_TAPES } from './legends/storyMissions.ts';
+import { VAULT_ENTRANCES } from './vaults/vaultsData.ts';
 
 export interface SideQuest { id: string; title: string; /** шаг: смена шага — всплывашка */ step: string; goal: string; hint: string; at: [number, number][]; done?: boolean;
   /** с чего всё началось; что уже сделано; какие есть пути (подпись, текст) */ story?: string; log?: string[]; ways?: [string, string][] }
-export interface QuestCtx { flags: Record<string, boolean>; /** флаги легенд (встречи, исходы); у Алтына и «Колеса» — ещё их окна */ legends?: Record<string, unknown>; l08?: Pick<MsgMednogorsk['l08'], 'taken' | 'totalFound' | 'slots' | 'locked' | 'quizIdx' | 'quizDone' | 'personaTitle'> | null; l09?: Pick<MsgMednogorsk['l09'], 'hasDisguise' | 'wearingMask' | 'gateOpened' | 'active' | 'blown' | 'stashLooted' | 'prisonersFreed' | 'zhgutEscorted' | 'fuelSabotaged' | 'completed' | 'suspicion'> | null; l05?: Pick<MsgMednogorsk['l05'], 'stage' | 'x' | 'z' | 'cluesFound' | 'proofsShown' | 'outcome'> | null; /** дела Поста № 3 */ union?: UnionView | null; /** чем кончился спор о деньгах */ money?: string }
+export interface QuestCtx { flags: Record<string, boolean>; /** флаги легенд (встречи, исходы); у Алтына и «Колеса» — ещё их окна */ legends?: Record<string, unknown>; l08?: Pick<MsgMednogorsk['l08'], 'taken' | 'totalFound' | 'slots' | 'locked' | 'quizIdx' | 'quizDone' | 'personaTitle'> | null; l09?: Pick<MsgMednogorsk['l09'], 'hasDisguise' | 'wearingMask' | 'gateOpened' | 'active' | 'blown' | 'stashLooted' | 'prisonersFreed' | 'zhgutEscorted' | 'fuelSabotaged' | 'completed' | 'suspicion'> | null; l05?: Pick<MsgMednogorsk['l05'], 'stage' | 'x' | 'z' | 'cluesFound' | 'proofsShown' | 'outcome'> | null; /** дела Поста № 3 */ union?: UnionView | null; /** чем кончился спор о деньгах */ money?: string; /** состояние убежищ 156/163/174/189 */ vaults?: { flags?: Record<string, unknown>; quests?: Record<string, { vault?: string; status?: string; stage?: number; outcome?: string }> } | null }
 type Step = [step: string, goal: string, hint: string, at?: [number, number]];
 const q = (id: string, title: string, s: Step): SideQuest => ({ id, title, step: s[0], goal: s[1], hint: s[2], at: s[3] ? [s[3]] : [], done: s[0] === 'done' });
 
@@ -201,15 +203,17 @@ const rfBar = rfJob('rf_valet', 'Шулер в салуне', ['barJob', 'valetD
 const LAPTEV: [number, number] = [765.4, 4], BOMB: [number, number] = [IZDELIE.bomb[0] + 2.4, IZDELIE.bomb[1]];
 const l01 = ({ legends: lg = {} }: QuestCtx): SideQuest | null => {
   if (!lg.l01_started) return null; const b = lg.izdelie_bomb, open = !!(lg.izdelie_permit || lg.fitil_offer);
+  const daysLeft = typeof lg.l01_days_left === 'number' ? lg.l01_days_left : null;
+  const daysNote = daysLeft !== null && daysLeft > 0 ? ` Осталось дней до развязки: ${daysLeft}.` : '';
   const r = q('l01', 'Тишина над Изделием',
     b === 'dead' ? ['done', '«Изделие № 7» обезврежено. Над посёлком тишина', ''] :
     b === 'blown' ? ['done', 'Посёлка «Изделие» больше нет', ''] :
     b === 'sun' ? ['done', '«Солнце-2» даёт посёлку свет', ''] :
-    open ? ['decide', 'Решите судьбу «Изделия № 7» в чаше посёлка', 'Подойдите к бомбе и нажмите «действие». Решать лучше всем отрядом', BOMB] :
-    ['talk', 'Узнайте у шерифа Лаптева, что за бомба стоит в чаше посёлка', 'Бомбу без допуска шерифа не трогайте: ополчение стреляет. Брат Фитиль в часовне думает иначе', LAPTEV]);
+    open ? ['decide', `Решите судьбу «Изделия № 7» в чаше посёлка.${daysNote}`, 'Подойдите к бомбе и нажмите «действие». Решать лучше всем отрядом', BOMB] :
+    ['talk', `Узнайте у шерифа Лаптева, что за бомба стоит в чаше посёлка.${daysNote}`, 'Бомбу без допуска шерифа не трогайте: ополчение стреляет. Брат Фитиль в часовне думает иначе', LAPTEV]);
   r.story = 'Посреди посёлка «Изделие» тридцать лет лежит неразорвавшаяся бомба. Недавно она снова загудела. Шериф хочет её обезвредить, Свидетели Воронки ей молятся.';
-  r.log = [lg.izdelie_permit && 'Шериф Лаптев дал допуск к бомбе', lg.fitil_offer && 'Брат Фитиль предложил «освободить» бомбу', lg.izdelie_board && 'Мастер Ёлка отдала плату для взрывателя'].filter((x): x is string => !!x);
-  if (!r.done) r.ways = [['Обезвредить.', 'Нужна Взрывчатка или Наука. Плата Мастера Ёлки упрощает дело.'], ['Взорвать.', 'Просит Брат Фитиль. Согласиться должен весь отряд.'], ['«Солнце-2».', 'Люк рядом с бомбой открывает пропуск из плёнки Зотова.'], ['Ничего не делать.', 'Через десять дней всё решится само.']];
+  r.log = [daysLeft !== null && !r.done && `До развязки осталось дней: ${daysLeft}`, lg.izdelie_permit && 'Шериф Лаптев дал допуск к бомбе', lg.fitil_offer && 'Брат Фитиль предложил «освободить» бомбу', lg.izdelie_board && 'Мастер Ёлка отдала плату для взрывателя'].filter((x): x is string => !!x);
+  if (!r.done) r.ways = [['Обезвредить.', 'Нужна Взрывчатка или Наука. Плата Мастера Ёлки упрощает дело.'], ['Взорвать.', 'Просит Брат Фитиль. Согласиться должен весь отряд.'], ['«Солнце-2».', 'Люк рядом с бомбой открывает пропуск из плёнки Зотова.'], ['Ничего не делать.', daysLeft !== null ? `Осталось дней: ${daysLeft}. Потом всё решится само.` : 'Через десять дней всё решится само.']];
   return r;
 };
 const L03_END: Record<string, string> = { truth: 'Убийцу Гаврилы нашли. Шериф Лаптев снял звезду', truth_order: 'Убийцу Гаврилы нашли, сын шерифа ушёл в Орден', innocent_hanged: 'Сторожа Нестора повесили', acquitted_unsolved: 'Нестора оправдали, убийца на свободе', deal: 'Суд кончился сделкой' };
@@ -239,10 +243,155 @@ const l06 = ({ legends: lg = {} }: QuestCtx): SideQuest | null => {
   return r;
 };
 
+// ——— Сюжетные задания до города «Прогресс»: M03, M06, M07, M08 ———
+const m03 = ({ flags: f }: QuestCtx): SideQuest | null => {
+  if (!(f.m03_started || f.m03_wheel || f.m03_battery || f.m03_fuel || f.m03_fixed || f.m03_done)) return null;
+  const parts: [boolean, string, [number, number]][] = [
+    [!!f.m03_wheel, 'Колесо «Фермера-56» (Солнечные Холмы)', M03_AT.wheel],
+    [!!f.m03_battery, 'Аккумулятор «Заряд-56» (Школа № 1)', M03_AT.battery],
+    [!!f.m03_fuel, 'Канистра и насос (стоянка рейдеров)', M03_AT.fuel],
+  ];
+  const got = parts.filter(p => p[0]).length;
+  const r = q('m03', 'Пожарный пикап',
+    f.m03_done ? ['done', 'Красный пожарный «Фермер-56» на ходу и доехал до Ржавого Брода', ''] :
+    f.m03_fixed ? ['drive', 'Доведите пожарный пикап до моста Ржавого Брода', 'На шоссе к северу могут выскочить рейдеры — держите руль и отстреливайтесь', M03_AT.bridge] :
+    got >= 3 ? ['repair', 'Все три детали собраны. Почините пожарный пикап у заправки', 'Подойдите к красному «Фермеру-56» рядом с Михалычем и нажмите «действие»', M03_AT.pickup] :
+    [`parts_${got}`, `Соберите детали для пожарного пикапа: ${got} из 3`, 'Нужны колесо в Солнечных Холмах, аккумулятор в школе № 1 и канистра на стоянке рейдеров']);
+  if (!f.m03_fixed && !f.m03_done && got < 3) r.at = parts.filter(p => !p[0]).map(p => p[2]);
+  r.story = 'У шоссе рядом с заправкой «Атом-Ойл» стоит старый красный пожарный пикап «Фермер-56». Механик Михалыч готов отдать машину, если собрать три узла и обкатать её до Брода.';
+  r.log = [f.m03_wheel && 'Колесо «Фермера-56» найдено в Солнечных Холмах', f.m03_battery && 'Аккумулятор «Заряд-56» взят в школе № 1', f.m03_fuel && 'Канистра с бензином забрана у рейдеров', f.m03_fixed && 'Пикап заведён, сирена работает', f.m03_done && 'Тест-драйв до моста пройден, получен перк «Вождение»'].filter((x): x is string => !!x);
+  return r;
+};
+
+const m06 = ({ flags: f }: QuestCtx): SideQuest | null => {
+  if (!(f.m06_started || f.m06_cleared || f.m06_built || f.m06_done)) return null;
+  const r = q('m06', 'Своя заправка',
+    f.m06_done ? ['done', f.m06_cook ? 'Заправка «Атом-Ойл» ваша, Бензобак готовит для банды' : 'Заправка «Атом-Ойл» стала базой вашего отряда', ''] :
+    f.m06_raid_active ? ['raid', 'Отразите первый налёт рейдеров на «Атом-Ойл»', 'На свет вывески пришли разведчики. Добейте всех нападающих вокруг заправки', M06_AT.center] :
+    f.m06_built ? ['sign', 'Включите рубильник вывески «Атом-Ойл» у шоссе', 'Вывеска загорится на всю долину — приготовьте патроны, рейдеры пойдут на свет', M06_AT.signSwitch] :
+    f.m06_cleared ? ['build', 'Обустройте базу: поставьте генератор и ещё две постройки', 'Нажмите B на территории заправки «Атом-Ойл» — подойдут генератор, верстак, стены или турель', M06_AT.center] :
+    ['clear', 'Разберитесь с главарем «Бензобаком» на заправке «Атом-Ойл»', 'С ним можно договориться (нанять поваром или прогнать) либо выбить банду силой', M06_AT.benzobak]);
+  r.story = 'Заброшенная заправка «Атом-Ойл» на шоссе № 7 — лучшее место для своей базы: бетонный навес, гараж и дорога в обе стороны. На ней засели люди Бензобака.';
+  r.log = [f.m06_cook && 'Бензобак стал поваром вашей базы', f.m06_cleared && !f.m06_cook && 'Заправка очищена от самозванцев', f.m06_built && 'Генератор запущен, первые постройки стоят', f.m06_done && 'Первый налёт отбит, база закреплена за отрядом'].filter((x): x is string => !!x);
+  if (!f.m06_cleared && !f.m06_done) r.ways = [['Нанять Бензобака поваром.', 'Красноречие 35 или 40 крышек — обойдётся без стрельбы, а на базе будет горячая еда.'], ['Прогнать словом.', 'Уговорить его уйти мирно и сразу начать стройку.'], ['Выбить силой.', 'Разобраться с самозванцами в бою.']];
+  return r;
+};
+
 /** Клетка Сеньки и трон Короля на «Колесе» (places.ts: cage_senka, wheel_king); Рубеж у ворот форта */
 const SENKA_CAGE: [number, number] = [314, -20], KING_THRONE: [number, number] = [311, 0], RUBEZH = ((d = FORT_DWELLERS.find(x => x.id === 'rubezh')!): [number, number] => [d.x, d.z])();
+const GAIKA: [number, number] = [1364, (GORA.z0 + GORA.z1) / 2 + 14];
+const M07_END: Record<string, string> = {
+  race: 'Вы выиграли гонку по Кольцу и мирно забрали Катализатор ЖИВИЦЫ. «Колесо» — союзник',
+  deal: 'Сделка с Королём Покрышек закрыта, Катализатор ЖИВИЦЫ у вас',
+  sabotage: 'После саботажа топлива вы забрали Катализатор ЖИВИЦЫ из грузовика без штурма',
+  heir_trade: 'Наследник «Штуцер» отдал Катализатор ЖИВИЦЫ после торга',
+  storm: 'Король Покрышек повержен, Катализатор ЖИВИЦЫ снят с грузовика',
+};
+const m07 = ({ flags: f, legends: lg = {} }: QuestCtx): SideQuest | null => {
+  if (!(f.m07_started || f.king_job || f.m07_done || f.m07_catalyst)) return null;
+  const cpIdx = Math.min(M07_RACE_POINTS.length - 1, Math.max(0, Number(lg.m07_race_cp ?? 0)));
+  const cp = M07_RACE_POINTS[cpIdx];
+  const r = q('m07', 'Король Покрышек',
+    f.m07_done && (!f.king_job || f.king_paid) ? ['done', M07_END[String(lg.m07_outcome)] ?? 'Катализатор ЖИВИЦЫ добыт на базе «Колесо»', ''] :
+    f.m07_done && f.king_job && !f.king_paid ? ['bounty', 'Катализатор у вас. Заберите награду за Короля у Головы Гайки на Горе Мусора', 'Гайка ждёт в своём шатре на Горе Мусора', GAIKA] :
+    f.m07_race_active ? [`race_${cpIdx}`, `Гонка по Кольцу: следующая вешка — ${cp.name} (${cpIdx + 1}/${M07_RACE_POINTS.length})`, 'Держите ход по кругу вокруг базы, пока не вышли две минуты', cp.at] :
+    (f.wheel_ally || f.m07_sabotaged || f.m07_heir_ok) ? ['truck', 'Заберите Катализатор ЖИВИЦЫ из старого грузовика во дворе «Колеса»', 'Медный перегонный аппарат стоит в кузове грузовика Степана Жука', M07_AT.truck] :
+    f.kingDead ? ['heir', 'Короля нет. Договоритесь со «Штуцером» у грузовика или заберите Катализатор силой', '«Штуцер» охраняет грузовик во дворе «Колеса». Его можно перекупить или перебить охрану', M07_AT.truck] :
+    ['choose', 'Добудьте Катализатор ЖИВИЦЫ на базе «Колесо»', 'Поговорите с Ржавым у ворот (гонка или выкуп), испортите топливо в цистернах или возьмите базу штурмом', [WHEEL_RZHAVY[0], WHEEL_RZHAVY[1]]]);
+  if (!f.m07_done && !f.m07_race_active && !(f.wheel_ally || f.m07_sabotaged || f.m07_heir_ok) && !f.kingDead) {
+    r.at = [[WHEEL_RZHAVY[0], WHEEL_RZHAVY[1]], M07_AT.sabotage, KING_THRONE];
+  }
+  r.story = 'Шиномонтажники на базе «Колесо» используют Катализатор ЖИВИЦЫ как самогонный аппарат в кузове старого грузовика. Без этой детали водоочистку плотины не запустить.';
+  r.log = [f.king_job && 'Голова Гайка назначила награду за Короля Покрышек', f.m07_race_won && 'Гонка по Кольцу выиграна, получена краска «Корона»', f.m07_deal_ok && 'Король продал «аппарат» за 250 крышек', f.m07_sabotaged && 'Топливные цистерны «Колеса» выведены из строя', f.kingDead && 'Король Покрышек погиб', f.m07_catalyst && 'Катализатор ЖИВИЦЫ и накладная Г. С. Лучинской у вас'].filter((x): x is string => !!x);
+  if (!f.m07_done && !f.kingDead) r.ways = [['Гонка или выкуп.', 'Поговорите с Ржавым у ворот: обогнать банду по Кольцу или выкупить аппарат за 250 крышек.'], ['Саботаж топлива.', 'Подмешайте песок в цистерны у гаража (или сделайте это под видом Сыча) — моторы встанут.'], ['Штурм.', 'Снять охрану на вышках и забрать Катализатор с боем.']];
+  return r;
+};
+
+const m08 = ({ flags: f, legends: lg = {} }: QuestCtx): SideQuest | null => {
+  const has = (t: typeof VERA_TAPES[number]) => t.id === 'tape1'
+    ? !!(f.m00_tape || f.tape2 || f.m08_tape3 || f.volna_tape || f.m08_tape5 || f.m08_tape6 || Number(lg.m08_count ?? 0) >= 1)
+    : !!f[t.flag];
+  const found = VERA_TAPES.filter(has);
+  if (!found.length && !f.m08_code_ready) return null;
+  const miss = VERA_TAPES.filter(t => !has(t));
+  const done = !!(f.m08_code_ready || found.length >= VERA_TAPES.length);
+  const next = miss[0];
+  const r = q('m08', 'Кассеты Веры',
+    done ? ['done', f.z13_letters ? 'Все шесть кассет Веры и письма Галины собраны. Код Убежища 12 готов' : 'Все шесть кассет Веры собраны. Их дорожки сложились в код Убежища 12', ''] :
+    [`tapes_${found.length}`, `Найдите кассеты Веры по пути до «Прогресса»: ${found.length} из ${VERA_TAPES.length}`, next ? `Следующая — ${next.title}: ${next.place}` : 'Прослушайте записи в браслете', next?.at]);
+  if (!done) r.at = miss.map(t => t.at);
+  r.story = 'Вера оставляла магнитные кассеты на каждом рубеже своего пути от Убежища 67 до города «Прогресс». Сложенные вместе, дорожки дают шифр двери Убежища 12.';
+  r.log = [...found.map(t => `${t.title} — ${t.place}`), f.z13_letters && 'Письма Галины Лучинской из квартиры 58 подтвердили записи Веры'].filter((x): x is string => !!x);
+  return r;
+};
+
+// ——— Убежища «Купол-Строя» 156, 174, 189, 163 в общем журнале и на компасе ———
+const vFlags = (c: QuestCtx): Record<string, unknown> => ({ ...(c.legends ?? {}), ...(c.vaults?.flags ?? {}) });
+const vQuests = (c: QuestCtx, vid: string) => Object.values(c.vaults?.quests ?? {}).filter(x => x.vault === vid);
+const vHasPrefix = (obj: Record<string, unknown>, p: string) => Object.entries(obj).some(([k, v]) => k.startsWith(p) && v !== undefined && v !== false && v !== 'none' && v !== 'closed' && v !== 'hidden' && v !== 'missing' && v !== 0);
+
+const v156 = (c: QuestCtx): SideQuest | null => {
+  const vf = vFlags(c), qs = vQuests(c, '156'), anyQ = qs.some(x => x.status === 'active' || x.status === 'done');
+  if (!(vf.v156_found || vf.v156_mitrich_hint || anyQ || vHasPrefix(vf, 'v156_'))) return null;
+  const e = VAULT_ENTRANCES['156'], at: [number, number] = [e.x, e.z], door = String(vf.v156_door ?? 'closed');
+  const done = door !== 'closed';
+  const r = q('v156', 'Убежище 156 · Тихий Эфир',
+    done ? ['done', door === 'open' ? 'Дверь Убежища 156 открыта для долины' : door === 'ksenia' ? 'Ксения повела жителей Убежища 156 наверх' : 'Убежище 156 осталось закрытым по решению совета', ''] :
+    vf.v156_found ? ['council', 'Разберитесь, что скрывает «Тихий Эфир», и решите судьбу двери на совете', 'Загляните в радиорубку, архив и зал портретов. У пульта решается, выйдут ли жители наружу', at] :
+    ['find', 'Найдите вход в Убежище 156 за Сухим Ключом', 'Гермодверь заперта изнутри — ищите люк тайного хода смотрителя в овраге рядом', at]);
+  r.story = 'За Сухим Ключом в холме скрыт бетонный оголовок Убежища 156. Из оврага доносятся обрывки радиопередач, хотя сверху бункер выглядит наглухо запечатанным.';
+  r.log = [vf.v156_mitrich_hint && 'Дед Митрич подсказал про люк в овраге', vf.v156_found && 'Вы проникли в Убежище 156', vf.v156_news && 'Правда о вечерних новостях раскрыта', vf.v156_portraits && 'Портреты разведчиков восстановлены'].filter((x): x is string => !!x);
+  return r;
+};
+
+const v174 = (c: QuestCtx): SideQuest | null => {
+  const vf = vFlags(c), qs = vQuests(c, '174'), anyQ = qs.some(x => x.status === 'active' || x.status === 'done');
+  const activeFlag = !!(vf.v174_open || vf.v174_quarantine || vf.v174_filter_fixed || vf.v174_mail || (vf.v174_hodok && vf.v174_hodok !== 'missing') || (vf.v174_deck_d && vf.v174_deck_d !== 'hidden') || (vf.v174_door && vf.v174_door !== 'closed'));
+  if (!(activeFlag || anyQ)) return null;
+  const e = VAULT_ENTRANCES['174'], at: [number, number] = [e.x, e.z], door = String(vf.v174_door ?? 'closed'), days = typeof vf.v174_days_left === 'number' ? vf.v174_days_left : null;
+  const done = door !== 'closed' && door !== 'countdown';
+  const r = q('v174', 'Убежище 174 · Долгий Счёт',
+    done ? ['done', 'День Счёта в Убежище 174 пройден, судьба шлюза решена', ''] :
+    vf.v174_open ? ['inside', `Помогите жителям Убежища 174 подготовиться ко Дню Счёта${days !== null ? ` (осталось дней: ${days})` : ''}`, 'Почините фильтр, проверьте ярус «Д» и решите, как пройдёт открытие двери', at] :
+    ['airlock', `Пройдите парный карантинный шлюз Убежища 174 у скалы Тишь${days !== null ? ` (на табло дней: ${days})` : ''}`, 'Две кабины дезактивации перед воротами. Также на склоне есть заросший люк яруса «Д»', at]);
+  r.story = 'Контрольное Убежище 174 у скалы Тишь живёт по внешнему табло обратного отсчёта. В День Счёта ворота должны открыться, но жители боятся пустоши.';
+  r.log = [vf.v174_open && 'Шлюз Убежища 174 открыт', vf.v174_filter_fixed && 'Фильтр воздухоочистки исправлен', vf.v174_deck_d && vf.v174_deck_d !== 'hidden' && 'Тайна яруса «Д» раскрыта'].filter((x): x is string => !!x);
+  return r;
+};
+
+const v189 = (c: QuestCtx): SideQuest | null => {
+  const vf = vFlags(c), qs = vQuests(c, '189'), anyQ = qs.some(x => x.status === 'active' || x.status === 'done');
+  const automat = String(vf.v189_automat ?? 'rigged_spades');
+  const activeFlag = !!(vf.v189_weapons_checked || vf.v189_syndicate || vf.v189_concrete || Number(vf.v189_evidence_count ?? 0) > 0 || (vf.v189_croupier && vf.v189_croupier !== 'none') || automat !== 'rigged_spades');
+  if (!(activeFlag || anyQ)) return null;
+  const e = VAULT_ENTRANCES['189'], at: [number, number] = [e.x, e.z];
+  const done = automat !== 'rigged_spades';
+  const r = q('v189', 'Убежище 189 · Чёт-Нечет',
+    done ? ['done', automat === 'stolen' ? 'Автомат Судьбы Убежища 189 ушёл из-под носа Пик' : 'Жребий Автомата Судьбы в Убежище 189 переигран', ''] :
+    ['automat', 'Разберитесь с подкрученным Автоматом Судьбы в Убежище 189', 'Соберите улики против Пик, рассудите споры крупье или загляните на бетонный ярус', at]);
+  r.story = 'В метро-павильоне Убежища 189 всем правит Автомат Судьбы. По закону здесь «равенство через случай», но масть Пик слишком часто вытягивает главные должности.';
+  r.log = [vf.v189_weapons_checked && 'Вы вошли в зал «Чёт-Нечет»', vf.v189_croupier && vf.v189_croupier !== 'none' && 'Споры дня крупье разобраны', vf.v189_concrete && 'Спущен бетонный ярус', done && `Итог Автомата Судьбы: ${automat}`].filter((x): x is string => !!x);
+  return r;
+};
+
+const v163 = (c: QuestCtx): SideQuest | null => {
+  const vf = vFlags(c), qs = vQuests(c, '163'), anyQ = qs.some(x => x.status === 'active' || x.status === 'done');
+  const outcome = String(vf.v163_outcome ?? 'none');
+  const activeFlag = !!(vf.v163_arrival || vf.v163_glitch || Number(vf.v163_badges ?? 0) > 0 || outcome !== 'none');
+  if (!(activeFlag || anyQ)) return null;
+  const e = VAULT_ENTRANCES['163'], at: [number, number] = [e.x, e.z];
+  const done = outcome !== 'none';
+  const V163_END: Record<string, string> = { freed: 'Отдыхающие лагеря «Утро» проснулись и ушли в Изделие', jailed: 'Дежурный Кречет заперт в изоляторе', executed: 'Капсула Кречета отключена, сон стал спокойным', tortured: 'Вы выполнили все поручения Дежурного', collapsed: 'Сердце сна разрушено' };
+  const r = q('v163', 'Убежище 163 · Сладкий Сон',
+    done ? ['done', V163_END[outcome] ?? 'История Убежища 163 завершена', ''] :
+    ['dream', 'Найдите выход из бесконечной смены лагеря «Утро» в Убежище 163', 'Помогайте отдыхающим, соберите значки для «Закрытия смены» или ищите способ остановить Дежурного', at]);
+  r.story = 'Под руинами купола лагеря «Утро» стоят стеклянные капсулы сна Убежища 163. Сорок человек двести лет проживают одно и то же 15 июня под присмотром Дежурного.';
+  r.log = [vf.v163_arrival && 'Вы вошли в смену лагеря «Утро»', Number(vf.v163_badges ?? 0) > 0 && `Значков отдыхающих: ${vf.v163_badges}`, vf.v163_glitch && 'Найден сбой между сном и реальностью'].filter((x): x is string => !!x);
+  return r;
+};
+
 const QUESTS: ((c: QuestCtx) => SideQuest | null)[] = [
-  l01, l03, l04, l06, altyn, borrowed, z02, z03, z04, z05, z10, z13, rfSheriff, rfMayor, rfBar,
+  m03, m06, m07, m08, l01, l03, l04, l06, altyn, borrowed, z02, z03, z04, z05, z10, z13, rfSheriff, rfMayor, rfBar, v156, v174, v189, v163,
   ({ flags: f }) => !(f.order_seen || f.order_pass || f.order_trial || f.order_in) ? null : q('order', 'Стальной Купол',
     f.order_suit ? ['done', 'Вы — послушники Ордена, и «Молот» вам впору', ''] :
     f.order_in ? ['suit', 'Ангар открыт. Наденьте силовую броню «Молот»', 'Подойдите к спине костюма и нажмите «действие». Выйти из брони — J', [FORT_STANDS[0][0], FORT_STANDS[0][1] - 2]] :
@@ -264,8 +413,6 @@ const QUESTS: ((c: QuestCtx) => SideQuest | null)[] = [
   ({ flags: f }) => !(f.senka_job || f.freed_senka) ? null : q('senka', 'Клетка для Сеньки',
     f.senka_paid ? ['done', 'Сенька дома', ''] : f.freed_senka ? ['back', 'Сенька свободен. Вернитесь к старосте Агафье в Сухой Ключ', '', [336.5, 565]] : ['cage', 'Освободите Сеньку на базе «Колесо»', 'Клетки у западной стены. Замок можно вскрыть тихо или сбить — но на шум сбежится вся банда', SENKA_CAGE]),
   ({ flags: f }) => !f.kl_song ? null : { ...q('song', 'Песня для колодца', f.kl_water ? ['done', 'В Сухом Ключе снова есть вода', ''] : ['play', 'Сыграйте на больших бутылках Дерева жажды: толстая, тонкая, рыжая, зелёная, снова толстая', 'Дерево растёт у колодца в Сухом Ключе. Сбились — начните с толстой', [324.2, 556]]), story: 'Колодец в Сухом Ключе пересох ещё до войны. Бабка деда Митрича верила, что вода ушла, потому что забыла свою песню.' },
-  ({ flags: f }) => !f.king_job ? null : q('king', 'Король Покрышек',
-    f.king_paid ? ['done', 'Голова Гайка расплатилась за Короля', ''] : f.kingDead ? ['back', 'Короля больше нет. Заберите награду у Головы Гайки на Горе Мусора', '', [1364, (GORA.z0 + GORA.z1) / 2 + 14]] : ['kill', 'Разберитесь с Королём Покрышек на «Колесе»', 'Он сидит на троне из шин у западной стены. Не лезьте в ворота в лоб: по углам вышки со стрелками', KING_THRONE]),
   post3, ...UNION_CASES.map(c => unionCase(c.tab)),
 ];
 export const sideQuests = (c: QuestCtx): SideQuest[] => QUESTS.map(f => f(c)).filter((x): x is SideQuest => !!x);
