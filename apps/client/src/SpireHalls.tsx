@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { HALLS, HALL_FURN, LIFT_CABS, CAB, CAB_RIDES, RIDES, ORBITA_STAGE, ORBITA_PIANO, cabState, type HallFurn, type HallId, type LiftCab } from '@db/shared';
+import { HALLS, HALL_FURN, LIFT_CABS, CAB, CAB_RIDES, RIDES, ORBITA_STAGE, ORBITA_PIANO, cabState, isBetween, type HallFurn, type HallId, type LiftCab } from '@db/shared';
 import { net } from './net';
 import { PAL } from './style/palette';
 import { pbr } from './pbr';
@@ -111,8 +111,8 @@ function Plaque({ lines, pos, rot = 0, w = 0.9, h = 1.1 }: { lines: string[]; po
   return <mesh position={pos} rotation-y={rot} raycast={noRay}><planeGeometry args={[w, h]} /><meshStandardMaterial map={map} metalness={0.6} roughness={0.35} /></mesh>;
 }
 /** Картина в раме: рисунок — функция холста */
-function Painting({ pos, rot = 0, w, h, draw }: { pos: V3; rot?: number; w: number; h: number; draw: (g: CanvasRenderingContext2D, W: number, H: number) => void }) {
-  const map = useMemo(() => pic(512, Math.round(512 * h / w), g => draw(g, 512, g.canvas.height)), [draw, w, h]);
+function Painting({ pos, rot = 0, w, h, draw, px = 512 }: { pos: V3; rot?: number; w: number; h: number; /** ширина холста */ px?: number; draw: (g: CanvasRenderingContext2D, W: number, H: number) => void }) {
+  const map = useMemo(() => pic(px, Math.round(px * h / w), g => draw(g, px, g.canvas.height)), [draw, w, h, px]);
   return <mesh position={pos} rotation-y={rot} raycast={noRay}><planeGeometry args={[w, h]} /><meshStandardMaterial map={map} roughness={0.7} /></mesh>;
 }
 
@@ -359,20 +359,67 @@ export function SpireVestibule() {
 }
 
 // ——— «Орбита» ———
-/** Вид из окна 40-го этажа ночью: звёзды, горы, внизу огни Выставки, колесо, а за Аркой — жаровни Сто первого */
-function nightView(g: CanvasRenderingContext2D, W: number, H: number) {
-  const sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, mixc(PAL.navy, BLACK, 0.8)); sky.addColorStop(0.55, mixc(PAL.navy, BLACK, 0.45)); sky.addColorStop(1, mixc(PAL.rustDark, BLACK, 0.6)); g.fillStyle = sky; g.fillRect(0, 0, W, H);
-  let s = 7; const r = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
-  for (let i = 0; i < 700; i++) { g.fillStyle = `rgba(255,248,230,${0.2 + r() * 0.7})`; g.fillRect(r() * W, r() * H * 0.5, 1 + (r() < 0.05 ? 1 : 0), 1 + (r() < 0.05 ? 1 : 0)); }
-  g.fillStyle = PAL.lampMoon; g.shadowColor = PAL.lampMoon; g.shadowBlur = 40; g.beginPath(); g.arc(W * 0.78, H * 0.16, H * 0.05, 0, 7); g.fill(); g.shadowBlur = 0;
-  g.fillStyle = mixc(PAL.navy, BLACK, 0.65); g.beginPath(); g.moveTo(0, H * 0.52); for (let x = 0; x <= W; x += W / 40) g.lineTo(x, H * (0.44 + 0.08 * Math.sin(x / W * 13) * Math.sin(x / W * 5 + 1) + r() * 0.02)); g.lineTo(W, H); g.lineTo(0, H); g.fill();
-  g.fillStyle = mixc(PAL.rustDark, BLACK, 0.55); g.fillRect(0, H * 0.6, W, H * 0.4);
-  // город наверху: тёплые окна по улицам, неон казино, колесо обозрения
-  for (let i = 0; i < 900; i++) { const x = W * 0.3 + r() * W * 0.65, y = H * (0.62 + r() * 0.3); g.fillStyle = r() < 0.12 ? PAL.neonTeal : r() < 0.2 ? PAL.neonRed : PAL.lampWarm; g.globalAlpha = 0.5 + r() * 0.5; g.fillRect(x, y, 2, 2); }
-  g.globalAlpha = 1; g.strokeStyle = PAL.lampBulb; g.lineWidth = 2; for (let k = 0; k < 4; k++) { g.beginPath(); g.moveTo(W * 0.3, H * (0.66 + k * 0.08)); g.lineTo(W * 0.95, H * (0.64 + k * 0.085)); g.globalAlpha = 0.35; g.stroke(); } g.globalAlpha = 1;
-  const wx = W * 0.62, wy = H * 0.66, wr = H * 0.11; g.strokeStyle = PAL.neonRed; g.lineWidth = 2; g.beginPath(); g.arc(wx, wy, wr, 0, 7); g.stroke(); for (let k = 0; k < 16; k++) { const a = k / 16 * PI * 2; g.beginPath(); g.moveTo(wx, wy); g.lineTo(wx + Math.cos(a) * wr, wy + Math.sin(a) * wr); g.stroke(); g.fillStyle = PAL.lampBulb; g.fillRect(wx + Math.cos(a) * wr - 2, wy + Math.sin(a) * wr - 2, 4, 4); }
-  // Сто первый внизу слева: тёмные крыши и жаровни
-  for (let i = 0; i < 40; i++) { const x = r() * W * 0.26, y = H * (0.8 + r() * 0.18), rr = 3 + r() * 6, gl = g.createRadialGradient(x, y, 0, x, y, rr * 4); gl.addColorStop(0, 'rgba(255,170,80,0.9)'); gl.addColorStop(1, 'rgba(255,120,40,0)'); g.fillStyle = gl; g.fillRect(x - rr * 4, y - rr * 4, rr * 8, rr * 8); }
+/** Вид из окна 40-го этажа: внизу Выставка с проспектом и колесом, слева за стеной Сто первый, дальше пустошь и горы.
+ *  Холст 4096 точек на 34 м стекла: на 512 огни расплывались в квадраты. Днём и ночью — разные картины */
+const nightView = (g: CanvasRenderingContext2D, W: number, H: number) => cityView(g, W, H, true);   // квартира 58: там вечно ночь накануне открытия
+const dark = (t: number) => isBetween(t, '19:30', '05:30');
+function cityView(g: CanvasRenderingContext2D, W: number, H: number, night: boolean) {
+  let s = 7; const r = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296), hz = H * 0.5;
+  const dim = (c: string, k: number) => night ? mixc(c, mixc(PAL.navy, BLACK, 0.7), k) : c;
+  const sky = g.createLinearGradient(0, 0, 0, hz);
+  if (night) { sky.addColorStop(0, mixc(PAL.navy, BLACK, 0.75)); sky.addColorStop(1, mixc(PAL.navy, BLACK, 0.25)); } else { sky.addColorStop(0, mixc(PAL.teal, PAL.cream, 0.35)); sky.addColorStop(1, mixc(PAL.cream, PAL.sand, 0.2)); }
+  g.fillStyle = sky; g.fillRect(0, 0, W, hz + 2);
+  if (night) {
+    for (let i = 0; i < 1100; i++) { g.globalAlpha = 0.25 + r() * 0.65; g.fillStyle = PAL.lampSoft; g.beginPath(); g.arc(r() * W, r() * hz * 0.92, 0.5 + r() * r() * 1.3, 0, 7); g.fill(); }
+    g.globalAlpha = 1; g.fillStyle = PAL.lampMoon; g.shadowColor = PAL.lampMoon; g.shadowBlur = 40; g.beginPath(); g.arc(W * 0.8, H * 0.15, H * 0.045, 0, 7); g.fill(); g.shadowBlur = 0;
+  } else for (let i = 0; i < 26; i++) {   // перистые облака полосами
+    const x = r() * W, y = H * (0.06 + r() * 0.3), w = W * (0.05 + r() * 0.1), c = g.createRadialGradient(0, 0, 0, 0, 0, w); c.addColorStop(0, 'rgba(255,250,238,0.4)'); c.addColorStop(1, 'rgba(255,250,238,0)');
+    g.save(); g.translate(x, y); g.scale(1, 0.05 + r() * 0.05); g.fillStyle = c; g.fillRect(-w, -w, w * 2, w * 2); g.restore();
+  }
+  // горы в три слоя: дальние растворяются в небе
+  for (let k = 0; k < 3; k++) {
+    const base = hz - H * (0.03 - k * 0.02), amp = H * (0.12 - k * 0.028), p = k * 5.3, air = night ? mixc(PAL.navy, BLACK, 0.35 + k * 0.13) : mixc(PAL.rust, PAL.cream, 0.68 - k * 0.17);
+    g.fillStyle = air; g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W; x += 6) { const u = x / W * 40; g.lineTo(x, base - amp * Math.max(0.05, 0.45 + 0.3 * Math.sin(u * 0.5 + p) + 0.17 * Math.sin(u * 1.37 + p * 2) + 0.07 * Math.sin(u * 4.1 + p) + 0.025 * Math.sin(u * 11 + p))); } g.lineTo(W, H); g.fill();
+  }
+  const land = g.createLinearGradient(0, hz, 0, H); land.addColorStop(0, dim(mixc(PAL.sand, PAL.cream, 0.35), 0.86)); land.addColorStop(1, dim(PAL.sandDark, 0.84)); g.fillStyle = land; g.fillRect(0, hz, W, H - hz);
+  g.fillStyle = dim(PAL.grass, 0.88); for (let i = 0; i < 900; i++) { const t = r(), y = hz + t * t * H * 0.5; g.globalAlpha = 0.35; g.fillRect(r() * W, y, 2 + t * 9, 1 + t * 2); } g.globalAlpha = 1;
+  /** Дом: фасад, теневой торец, крыша, окна в ряд; k — насколько близко */
+  const house = (x: number, y: number, w: number, h: number, c: string, k: number) => {
+    g.fillStyle = dim(c, 0.8); g.fillRect(x, y - h, w, h); g.fillStyle = dim(mixc(c, PAL.rustDark, 0.45), 0.85); g.fillRect(x + w, y - h, w * 0.28, h); g.fillStyle = dim(mixc(c, PAL.cream, 0.35), 0.75); g.fillRect(x - 1, y - h - 2 * k, w * 1.28 + 2, 2 * k);
+    const px = 5 * k, py = 7 * k; for (let yy = y - h + 3 * k; yy < y - py * 0.7; yy += py) for (let xx = x + 2 * k; xx < x + w - 2 * k; xx += px) {
+      const lit = night && r() < 0.42; g.fillStyle = lit ? r() < 0.8 ? PAL.lampWarm : PAL.lampCold : dim(mixc(PAL.navy, PAL.rustDark, 0.35), 0.75); g.globalAlpha = lit ? 0.6 + r() * 0.4 : 0.8; g.fillRect(xx, yy, 2.4 * k, 3.4 * k); } g.globalAlpha = 1;
+  };
+  // стена Выставки и город за ней: ряды домов от дальних к ближним
+  g.fillStyle = dim(PAL.concrete, 0.78); g.fillRect(W * 0.27, hz + H * 0.035, W * 0.73, H * 0.02);
+  const cols = [PAL.cream, PAL.concrete, PAL.coral, PAL.teal, PAL.mustard, PAL.cream].map(c => mixc(c, PAL.sand, 0.38));
+  for (let q = 0; q < 6; q++) {
+    const k = 0.7 + q * 0.42, y = hz + H * (0.075 + q * q * 0.0135 + q * 0.012);
+    for (let x = W * (0.285 - q * 0.004) + r() * 20 * k; x < W; x += (16 + r() * 26) * k) { const w = (12 + r() * 16) * k; if (Math.abs(x + w / 2 - W * 0.56) > (14 + q * 3.5) * k) house(x, y, w, (8 + r() * 17) * k, cols[Math.floor(r() * 6)], k); x += w; }
+  }
+  // проспект к Арке: полотно сходится к горизонту, фонари парами
+  g.fillStyle = dim(PAL.concreteDark, 0.8); g.beginPath(); g.moveTo(W * 0.558, hz + H * 0.06); g.lineTo(W * 0.562, hz + H * 0.06); g.lineTo(W * 0.578, H); g.lineTo(W * 0.542, H); g.fill();
+  g.fillStyle = dim(PAL.cream, 0.7); for (let i = 0; i < 16; i++) { const t = (i / 16) ** 2, y = hz + H * 0.065 + t * H * 0.43, k = 1 + t * 3; g.fillRect(W * 0.56 - k * 0.4, y, k * 0.8, 1 + t * 9); }
+  for (let i = 0; i < 22; i++) { const t = (i / 21) ** 2, y = hz + H * 0.065 + t * H * 0.43; for (const e of [-1, 1]) { const x = W * 0.56 + e * W * (0.003 + t * 0.0175), R = 1 + t * 3.2; g.fillStyle = dim(PAL.steel, 0.6); g.fillRect(x - R * 0.2, y - R * 6, Math.max(1, R * 0.4), R * 6); if (night) { const l = g.createRadialGradient(x, y - R * 6, 0, x, y - R * 6, R * 6); l.addColorStop(0, 'rgba(255,217,160,0.95)'); l.addColorStop(0.2, 'rgba(255,207,138,0.4)'); l.addColorStop(1, 'rgba(255,190,112,0)'); g.fillStyle = l; g.fillRect(x - R * 6, y - R * 12, R * 12, R * 12); } } }
+  // ракета «Космоса» и колесо обозрения
+  const rx = W * 0.44, ry = H * 0.8, rh = H * 0.36; g.fillStyle = dim(PAL.cream, 0.45); g.beginPath(); g.moveTo(rx, ry - rh); g.quadraticCurveTo(rx + rh * 0.1, ry - rh * 0.7, rx + rh * 0.075, ry); g.lineTo(rx - rh * 0.075, ry); g.quadraticCurveTo(rx - rh * 0.1, ry - rh * 0.7, rx, ry - rh); g.fill();
+  g.fillStyle = dim(PAL.coral, 0.4); for (const e of [-1, 1]) { g.beginPath(); g.moveTo(rx + e * rh * 0.075, ry - rh * 0.3); g.lineTo(rx + e * rh * 0.17, ry + 3); g.lineTo(rx + e * rh * 0.07, ry); g.fill(); } g.fillRect(rx - rh * 0.085, ry - rh * 0.62, rh * 0.17, rh * 0.05);
+  const wx = W * 0.7, wy = H * 0.7, wr = H * 0.15; g.lineCap = 'round'; g.strokeStyle = dim(PAL.steel, 0.5); g.lineWidth = 3; g.beginPath(); g.moveTo(wx - wr * 0.5, wy + wr * 1.25); g.lineTo(wx, wy); g.lineTo(wx + wr * 0.5, wy + wr * 1.25); g.stroke();
+  g.strokeStyle = night ? PAL.neonRed : PAL.coral; g.lineWidth = 2.5; for (const q of [1, 0.9]) { g.beginPath(); g.arc(wx, wy, wr * q, 0, 7); g.stroke(); } g.lineWidth = 1;
+  for (let k = 0; k < 18; k++) { const a = k / 18 * PI * 2, cx = wx + Math.cos(a) * wr, cy = wy + Math.sin(a) * wr; g.beginPath(); g.moveTo(wx, wy); g.lineTo(cx, cy); g.stroke(); g.fillStyle = night ? PAL.lampBulb : k % 2 ? PAL.mustard : PAL.teal; g.beginPath(); g.arc(cx, cy + 4, 4.5, 0, 7); g.fill(); }
+  // Сто первый за стеной: низкие крыши вразброс, ночью жаровни
+  for (let q = 0; q < 4; q++) for (let i = 0; i < 26; i++) { const k = 0.7 + q * 0.5, x = r() * W * (0.25 - q * 0.004), y = hz + H * (0.11 + q * 0.1 + r() * 0.05), w = (9 + r() * 12) * k, h = (4 + r() * 4) * k, c = [PAL.rust, PAL.wood, PAL.concreteDark, PAL.steel][Math.floor(r() * 4)]; g.fillStyle = dim(c, 0.84); g.fillRect(x, y - h, w, h); g.fillStyle = dim(mixc(c, PAL.sand, 0.35), 0.8); g.beginPath(); g.moveTo(x - 2, y - h); g.lineTo(x + w * 0.2, y - h - 3 * k); g.lineTo(x + w * 1.15, y - h - 3 * k); g.lineTo(x + w + 2, y - h); g.fill();
+    if (night && r() < 0.3) { const R = 7 * k, l = g.createRadialGradient(x, y, 0, x, y, R * 2); l.addColorStop(0, 'rgba(255,190,100,0.95)'); l.addColorStop(0.25, 'rgba(255,140,60,0.45)'); l.addColorStop(1, 'rgba(255,120,40,0)'); g.fillStyle = l; g.fillRect(x - R * 2, y - R * 2, R * 4, R * 4); } }
+  if (!night) { const haze = g.createLinearGradient(0, hz - H * 0.08, 0, hz + H * 0.2); haze.addColorStop(0, 'rgba(217,204,174,0)'); haze.addColorStop(0.4, 'rgba(217,204,174,0.45)'); haze.addColorStop(1, 'rgba(217,204,174,0)'); g.fillStyle = haze; g.fillRect(0, hz - H * 0.08, W, H * 0.28); }
+}
+/** Панорамное стекло «Орбиты»: картина по часу, вид чуть сдвигается за идущим — город не наклеен на стену */
+function CityWindow({ pos, w, h }: { pos: V3; w: number; h: number }) {
+  const [night, setNight] = useState(() => dark(net.worldTimeNow()));
+  const map = useMemo(() => { const t = pic(4096, Math.round(4096 * h / w), g => cityView(g, 4096, g.canvas.height, night)); return t; }, [night, w, h]);
+  // запас картины по краям — в развёртке плоскости (0,03…0,97), сдвиг вида — смещением: повтор меньше единицы проверка мира читает как растянутую плитку
+  const geo = useMemo(() => { const q = new THREE.PlaneGeometry(w, h), uv = q.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, 0.03 + uv.getX(i) * 0.94); return q; }, [w, h]);
+  useEffect(() => () => map.dispose(), [map]);
+  useFrame(() => { const d = dark(net.worldTimeNow()); if (d !== night) setNight(d); map.offset.x = Math.max(-0.03, Math.min(0.03, (net.me.x - pos[0]) * 0.0017)); });
+  return <mesh position={pos} raycast={noRay} geometry={geo}><meshBasicMaterial map={map} toneMapped={false} /></mesh>;
 }
 function orbitaRoom(k: Lux) {
   const H = HALLS.orbita, X = (x: number) => H.cx + x;
@@ -402,7 +449,7 @@ export function OrbitaHall() {
   return <>
     <Built make={orbitaRoom} /><Static make={orbitaVault} top={H.h} /><SpireLift hall="orbita" />
     <Inst name="dining_chair_02" list={p.chairs} /><Inst name="coffee_table_round_01" list={p.cocktail} /><Inst name="mid_century_lounge_chair" list={p.lounge} />
-    <Painting pos={[H.cx, 2.62, nz + 0.33]} w={34} h={3.64} draw={nightView} />
+    <CityWindow pos={[H.cx, 2.62, nz + 0.33]} w={34} h={3.64} />
     <Glow text="ОРБИТА" pos={[H.cx, 4.35, H.z1 - T / 2 - 0.05]} rot={PI} w={3.2} color={PAL.amber} k={1.6} />
     <Glow text="ДЖАЗ-ОРКЕСТР «ПЕРИГЕЙ»" pos={[H.cx + ORBITA_STAGE.x, 3.9, H.z1 - T / 2 - 0.3]} rot={PI} w={3.6} color={PAL.lampStage} k={1.2} />
     <Plaque lines={['40-й ЭТАЖ', 'ВИД НА ДОЛИНУ', 'ГОСТЕЙ ПРОСЯТ', 'НЕ СМОТРЕТЬ ВНИЗ', 'ПОСЛЕ ДЕСЕРТА']} pos={[H.cx + 17.7, 1.9, 11.4]} rot={-Q} w={0.9} h={1.1} />
@@ -437,7 +484,7 @@ export function Apt58() {
   return <>
     <Built make={aptRoom} /><StoppedClock f={clock} />
     <Inst name="old_bed_frame" list={p.bed} /><Inst name="side_table_01" list={p.side} /><Inst name="wooden_bookshelf_worn" list={p.shelf} /><Inst name="coffee_table_round_01" list={p.coffee} /><Inst name="ceramic_vase_01" list={p.vase} /><Inst name="standing_picture_frame_01" list={p.frame} />
-    <Painting pos={[H.cx - 2, 1.7, nz + 0.04]} w={4} h={1.6} draw={nightView} />
+    <Painting pos={[H.cx - 2, 1.7, nz + 0.04]} w={4} h={1.6} px={1400} draw={nightView} />
   </>;
 }
 // ——— Дом № 7 (Квартал Будущего): только стены, пол и дверь; мебель и стекло в сад — ZavtraHalls.tsx ———

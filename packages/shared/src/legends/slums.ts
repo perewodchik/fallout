@@ -8,7 +8,7 @@ import type { DlgNode, DlgOption, NpcLook } from '../mission.ts';
 import { PLATEAU as P, PLATEAU_X0, pw, ARCH_KASSY, SLUM_FRONT_Z, SLUM_FRONT, SLUM_SHACKS, SLUM_KEEP, PLATEAU_BOXES, PLATEAU_INTERACT, CROWD_LOOPS, FOLK_PROPS, SLUM_CLUTTER, LAUNDRY } from './plateau.ts';
 import { PROGRESS_FOLK, PROGRESS_DWELLERS } from './progress.ts';
 import { HALL_INTERACT } from './halls.ts';
-import { slumHouseBoxes, shackCells, shackCellBoxes, kassaBoxes, KASSA } from './slumRooms.ts';
+import { slumHouseBoxes, shackCells, shackCellBoxes, kassaBoxes, KASSA, houseDoorDx, houseRoom, shopCounter, SHOP_EXTRA } from './slumRooms.ts';
 import { TOP_STATION_BOXES } from './expoEntry.ts';
 
 /** Главная улица: асфальт от ворот Серпантина до восточного края, бордюры; к северу тротуар из бетонных плит до фасадов */
@@ -169,7 +169,26 @@ export const SLUM_BOXES: Box[] = (() => {
 const K = (sex: 'm' | 'f', skin: number, hair: string, hairColor: string, suit: string, trim: string, o: NpcLook = {}): NpcLook => ({ sex, skin, hair, hairColor, suit, trim, beard: false, height: 1, build: 0.5, dirt: 0.05, mood: 'calm', ...o });
 export interface SlumFolk { id: string; name: string; x: number; z: number; yaw: number; look: NpcLook; talk: true; idle?: string; sit?: number; shop?: string; at?: [number, number] }
 const F = (id: string, name: string, [x, z]: [number, number], yaw: number, look: NpcLook, o: Partial<SlumFolk> = {}): SlumFolk => { const [wx, wz] = pw(x, z); return { id, name, x: wx, z: wz, yaw, look, talk: true, ...o }; };
+/** Хозяева лавок Сто первого: [лавка SLUM_SHOPS, id, имя, облик, торговля из SLUM_TRADE]. Стоят за прилавком лицом к двери */
+const KEEPERS: [number, string, string, NpcLook, string?][] = [
+  [0, 'zs_hotel', 'Хозяйка «Привала» Раиса', K('f', 1, 'Hair_SimpleParted', '#8a7a6a', '#6a5a4a', '#b8644e', { build: 0.75, dirt: 0.3 })],
+  [1, 'zs_ammo', 'Оружейник Кузьма', K('m', 2, 'Hair_Buzzed', '#4a4038', '#4a3d30', '#8a7a5a', { beard: true, build: 0.7, dirt: 0.5, mood: 'stern' }), 'kuzma'],
+  [2, 'zs_water', 'Водовоз Прохор', K('m', 1, 'Hair_SimpleParted', '#6a5a3a', '#3e4f66', '#5e8c86', { build: 0.6, dirt: 0.35 }), 'prohor'],
+  [3, 'zs_bar', 'Рюмочница Клавдия', K('f', 2, 'Hair_Long', '#5a2a1a', '#7a6650', '#c39a3e', { build: 0.65, dirt: 0.25, mood: 'smile' })],
+  [4, 'zs_pawn', 'Ломбардщик Захар', K('m', 0, 'Hair_SimpleParted', '#b0a898', '#5f5b54', '#c39a3e', { build: 0.35, dirt: 0.15, height: 0.95 }), 'zahar'],
+  [6, 'zs_uyut', 'Хозяйка «Уюта» Элла', K('f', 0, 'Hair_Long', '#2a1a14', '#8a4e2c', '#d9ccae', { build: 0.5, dirt: 0.1 })],
+  [7, 'zs_barber', 'Парикмахер Семён', K('m', 3, 'Hair_SimpleParted', '#1a1410', '#9c978c', '#b8644e', { build: 0.4, dirt: 0.1, mood: 'smile' })],
+  [8, 'zs_cans', 'Лавочница Тамара', K('f', 3, 'Hair_SimpleParted', '#3a2a20', '#7b7a52', '#d9ccae', { build: 0.8, dirt: 0.3 }), 'tamara'],
+  [9, 'zs_radio', 'Радист Валентин', K('m', 1, 'Hair_Long', '#7a6a4a', '#5e8c86', '#4a3d30', { build: 0.3, dirt: 0.3, mood: 'worried' }), 'valentin'],
+  [10, 'zs_pills', 'Аптекарша Дора Львовна', K('f', 1, 'Hair_SimpleParted', '#c8c0b0', '#d9ccae', '#5e8c86', { build: 0.45, dirt: 0.05, mood: 'stern', height: 0.94 }), 'dora'],
+  [11, 'zs_video', 'Киномеханик Гоги', K('m', 2, 'Hair_Buzzed', '#1a1614', '#4a3d30', '#b8644e', { beard: true, build: 0.6, dirt: 0.25, mood: 'smile' })],
+  [12, 'zs_tattoo', 'Татуировщица Рита', K('f', 2, 'Hair_Buzzed', '#1a1410', '#4e2e1e', '#8a4e2c', { build: 0.45, dirt: 0.2 })],
+];
+export const SHOP_KEEPERS: SlumFolk[] = KEEPERS.flatMap(([shop, id, name, look, trade]) => { const i = SLUM_FRONT.findIndex(h => h[5] === shop); if (i < 0 || SHOP_EXTRA[shop] === 'hall') return [];
+  const [x, z, w, d] = SLUM_FRONT[i], zb = z + d / 2 - houseRoom(d), [cx, cz] = shopCounter(x, w, zb, x + houseDoorDx(i, w, x));
+  return [F(id, name, [cx, zb + 0.93], 0, look, trade ? { shop: trade, at: pw(cx + 0.9, cz + 0.8) } : {})]; });
 export const SLUM_FOLK: SlumFolk[] = [
+  ...SHOP_KEEPERS,
   // кассирша за окошком левой кассы (правая, «Почётный посетитель», закрыта — у неё стоит очередь, progress.ts)
   F('zs_cashier', 'Кассирша Зинаида Петровна', [ARCH_KASSY[0][0] + KASSA.clerk[0], ARCH_KASSY[0][1] + KASSA.clerk[1]], 0, K('f', 1, 'Hair_SimpleParted', '#5a3a2a', '#3e4f66', '#e8b83a', { mood: 'stern', build: 0.7, height: 0.96 })),
   ...ARCH_VENDORS.map(v => F(v.id, v.name, [v.x, v.z], v.ry, v.stall === 'badges' ? K('m', 1, 'Hair_Buzzed', '#3a2a1a', '#5a4a3a', '#d9ccae', { dirt: 0.45, build: 0.35, mood: 'smile' })
@@ -186,6 +205,12 @@ export const SLUM_FOLK: SlumFolk[] = [
 /** Лавка барахольщика (economy.ts SHOPS) */
 export const SLUM_TRADE = {
   fedor: { id: 'fedor', name: 'Барахольщик Фёдор', title: 'У АРКИ · БАРАХЛО', caps: 220, stock: { clock: 1, phone: 1, tube_radio: 1, cloth: 6, tape: 2, glue: 2, water: 4 }, buys: ['junk', 'part'] },
+  kuzma: { id: 'kuzma', name: 'Оружейник Кузьма', title: 'СТО ПЕРВЫЙ · ПАТРОНЫ', caps: 300, stock: { ammo10: 120, ammo556: 60, shell12: 32, ammo44: 18 }, buys: ['ammo', 'weapon'] },
+  prohor: { id: 'prohor', name: 'Водовоз Прохор', title: 'СТО ПЕРВЫЙ · ВОДА', caps: 120, stock: { water: 14, boiled_water: 10, dirty_water: 8 }, buys: ['junk'] },
+  zahar: { id: 'zahar', name: 'Ломбардщик Захар', title: 'СТО ПЕРВЫЙ · ЛОМБАРД', caps: 450, stock: { clock: 2, phone: 1 }, buys: ['junk', 'weapon', 'part'] },
+  tamara: { id: 'tamara', name: 'Лавочница Тамара', title: 'СТО ПЕРВЫЙ · КОНСЕРВЫ', caps: 160, stock: { stew: 10, pickles: 4, cola: 4 }, buys: ['aid'] },
+  valentin: { id: 'valentin', name: 'Радист Валентин', title: 'СТО ПЕРВЫЙ · РАДИОДЕТАЛИ', caps: 200, stock: { elec: 8, copper: 10, screw: 12, tape: 3, tube_radio: 1 }, buys: ['part', 'junk'] },
+  dora: { id: 'dora', name: 'Аптекарша Дора Львовна', title: 'СТО ПЕРВЫЙ · АПТЕКА № 101', caps: 220, stock: { bandage: 10, stim: 4, radaway: 3, radshield: 2, chem: 6 }, buys: ['aid'] },
 };
 const say = (who: string) => (text: string, options?: DlgOption[], end?: string): DlgNode => ({ who, text, ...(options ? { options } : {}), ...(end ? { end } : {}) });
 const ok = (t = 'Понятно.') => ({ text: t, ok: 'start' }), bye = (t = 'Не нужно.') => ({ text: t, ok: 'bye' });
@@ -193,6 +218,18 @@ export const SLUM_DIALOGS: Record<string, Record<string, DlgNode>> = (() => {
   const zi = say('Кассирша Зинаида Петровна'), go = say('Значкист Гоша'), nu = say('Бабка Нюра'), fe = say('Барахольщик Фёдор');
   const ti = say('Нищий Тимоша'), st = say('Инвалид Степан'), ga = say('Сборщица Галя'), sh = say('Пацан Шнырь');
   return {
+    zs_hotel: { start: say('Хозяйка «Привала» Раиса')('Койка пять крышек, верхняя четыре. Сапоги на матрас не класть, я потом на нём сама сплю.', [{ text: 'Есть свободные?', ok: 'a' }, { text: 'Кто у вас живёт?', ok: 'b' }, bye('Мы пойдём.')]), a: say('Хозяйка «Привала» Раиса')('Сегодня нет, третий день дождя ждут, никто не съезжает. Приходите после ярмарки.', [ok()]), b: say('Хозяйка «Привала» Раиса')('Кто на билет копит. Один копит шестой год. Как накопит, так цену поднимут.', [ok()]), bye: say('Хозяйка «Привала» Раиса')('Дверью не хлопайте, ночная смена спит.', undefined, 'bye') },
+    zs_ammo: { start: say('Оружейник Кузьма')('Патрон свой, капсюль чужой, претензии в письменном виде. Чего калибром?', [{ text: 'Осечки бывают?', ok: 'a' }, { text: 'Почините нам ствол?', ok: 'b' }, bye('Мы пойдём.')]), a: say('Оружейник Кузьма')('Одна на сотню. Кому попалась, тот не жаловался.', [ok()]), b: say('Оружейник Кузьма')('Верстак занят до пятницы: сержант с КПП сдал пять штук и ни одного масла не принёс.', [ok()]), bye: say('Оружейник Кузьма')('На улице не пробуйте. Постреляли тут уже.', undefined, 'bye') },
+    zs_water: { start: say('Водовоз Прохор')('Литр честный, до риски. Фильтр меняли в среду. В какую среду, не спрашивайте.', [{ text: 'Откуда воду возите?', ok: 'a' }, { text: 'А подешевле есть?', ok: 'b' }, bye('Мы пойдём.')]), a: say('Водовоз Прохор')('С колонки у шестого километра. Наверху фонтаны бьют, а мне оттуда ведра не дают.', [ok()]), b: say('Водовоз Прохор')('Мутная есть. Кипятить полчаса, потом нюхать, потом думать.', [ok()]), bye: say('Водовоз Прохор')('Тару верните, канистры нынче дороже воды.', undefined, 'bye') },
+    zs_bar: { start: say('Рюмочница Клавдия')('Стоя пьют, стоя платят. Сядешь, потом не поднимешь. Чего вам?', [{ text: 'Наливайте.', ok: 'a' }, { text: 'Что нового слышно?', ok: 'b' }, bye('Мы пойдём.')]), a: say('Рюмочница Клавдия')('Рано вам. Гляньте на себя: с дороги, пыльные. Сначала воды у Прохора, потом ко мне.', [ok()]), b: say('Рюмочница Клавдия')('Говорят, муки опять не привезут. Как хлеба нет, так ко мне очередь.', [ok()]), bye: say('Рюмочница Клавдия')('Стаканы на стол, не в карман.', undefined, 'bye') },
+    zs_pawn: { start: say('Ломбардщик Захар')('Берём всё. Совесть не берём, её тут никто не выкупает.', [{ text: 'Часто выкупают?', ok: 'a' }, { text: 'Чьи это часы у стены?', ok: 'b' }, bye('Мы пойдём.')]), a: say('Ломбардщик Захар')('Обручальные выкупают. Инструмент нет. Из этого я и понимаю, как дела в районе.', [ok()]), b: say('Ломбардщик Захар')('Бригадира со стройки Шпиля. Оставил на неделю, двадцать лет назад. Завожу каждое утро, вдруг зайдёт.', [ok()]), bye: say('Ломбардщик Захар')('Квитанцию не теряйте, без неё я вас не знаю.', undefined, 'bye') },
+    zs_uyut: { start: say('Хозяйка «Уюта» Элла')('На час или на ночь? Имён не спрашиваю, ботинки снимают у двери.', [{ text: 'Нам просто отдохнуть.', ok: 'a' }, { text: 'Дирекция не гоняет?', ok: 'b' }, bye('Мы пойдём.')]), a: say('Хозяйка «Уюта» Элла')('Все так говорят. Свободно будет к вечеру, бельё сохнет.', [ok()]), b: say('Хозяйка «Уюта» Элла')('Дирекция у меня по четвергам. Второй номер, просят не шуметь.', [ok()]), bye: say('Хозяйка «Уюта» Элла')('Занавеску задёрните за собой.', undefined, 'bye') },
+    zs_barber: { start: say('Парикмахер Семён')('Садитесь, кто первый. Стрижка, бритьё. Зубы не рвём, это через дорогу и по пьяни.', [{ text: 'Кого стрижёте чаще?', ok: 'a' }, { text: 'Что за одеколон?', ok: 'b' }, bye('Мы пойдём.')]), a: say('Парикмахер Семён')('Кто наверх собрался. Лохматых турникет не любит. Я считай тоже пропуска выдаю.', [ok()]), b: say('Парикмахер Семён')('«Рассвет», довоенный. На бороду капля, на рану две, внутрь ни одной. Проверено Клавдией.', [ok()]), bye: say('Парикмахер Семён')('Чёлку не трогайте сами, приходите.', undefined, 'bye') },
+    zs_cans: { start: say('Лавочница Тамара')('Банки без этикеток, крышки не вздутые. Что внутри, сама гадаю.', [{ text: 'А если там краска?', ok: 'a' }, { text: 'Мука есть?', ok: 'b' }, bye('Мы пойдём.')]), a: say('Лавочница Тамара')('Тогда у вас будет краска. Один забор покрасил, доволен.', [ok()]), b: say('Лавочница Тамара')('Нет. Второй раз спросите, и второй раз нет. Мука вся у Баргузиных, туда и ходите.', [ok()]), bye: say('Лавочница Тамара')('Банку сдадите, полкрышки верну.', undefined, 'bye') },
+    zs_radio: { start: say('Радист Валентин')('Тише. Слышите? Вот, пропало. Лампы, провод, аккумуляторы, говорите шёпотом.', [{ text: 'Что вы ловите?', ok: 'a' }, { text: 'Приёмник почините?', ok: 'b' }, bye('Мы пойдём.')]), a: say('Радист Валентин')('Каждую ночь в девять сорок семь Шпиль щёлкает в эфире. Один раз. Я четыре года записываю.', [ok()]), b: say('Радист Валентин')('Если лампа цела, починю. Если не цела, продам вам лампу. Так и живу.', [ok()]), bye: say('Радист Валентин')('Провод под ногами не рвите.', undefined, 'bye') },
+    zs_pills: { start: say('Аптекарша Дора Львовна')('На что жалуетесь? Если на жизнь, это к Клавдии. Если на рану, показывайте.', [{ text: 'Антирад настоящий?', ok: 'a' }, { text: 'Много больных?', ok: 'b' }, bye('Мы пойдём.')]), a: say('Аптекарша Дора Львовна')('Настоящий. Поддельный продают у Арки, он сладкий. Мой горький, от него и толк.', [ok()]), b: say('Аптекарша Дора Львовна')('Кашель у всех, кто в Котловане живёт. Там сыро. Я писала в Дирекцию, прислали плакат.', [ok()]), bye: say('Аптекарша Дора Львовна')('Бинт стирать в кипятке, слышите меня?', undefined, 'bye') },
+    zs_video: { start: say('Киномеханик Гоги')('Заходите, садитесь! Сегодня «Завтра — это мы». Завтра тоже «Завтра — это мы».', [{ text: 'Другого кино нет?', ok: 'a' }, { text: 'О чём фильм?', ok: 'b' }, bye('Мы пойдём.')]), a: say('Киномеханик Гоги')('Была вторая плёнка, комедия. Засмотрели до дыр. Теперь её рассказываю я, со звуками.', [ok()]), b: say('Киномеханик Гоги')('Как всем хорошо в будущем. Люди плачут. Я раньше думал, от радости.', [ok()]), bye: say('Киномеханик Гоги')('Приходите к вечеру, буду за комедию.', undefined, 'bye') },
+    zs_tattoo: { start: say('Татуировщица Рита')('Набью что угодно, сведу за двойную. Имена не советую, их сводят чаще всего.', [{ text: 'Что бьют чаще?', ok: 'a' }, { text: 'Больно?', ok: 'b' }, bye('Мы пойдём.')]), a: say('Татуировщица Рита')('Билет на Выставку. На запястье, с номером. Турникет не верит, а людям приятно.', [ok()]), b: say('Татуировщица Рита')('Мне нет. Кричать можно, стенка у Гоги тонкая, решат, что кино.', [ok()]), bye: say('Татуировщица Рита')('Надумаете, эскизы на стене.', undefined, 'bye') },
     zs_cashier: {
       start: zi('Суточный, сто крышек или двадцать пять жетонов. Деньги в лоток, билет из лотка. Следующий.', [{ text: 'А по пропуску с КПП пустят?', ok: 'pass' }, { text: 'Почему правая касса закрыта?', ok: 'right' }, bye('Пока не надо.')]),
       pass: zi('Картонка сержанта — на машину, до Арки. Турникет её не читает, ему нужен билет с номерком камеры хранения. Так что ко мне.', [ok()]),

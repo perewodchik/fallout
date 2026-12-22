@@ -2,68 +2,83 @@
 
 Сцена клиента без браузера; в круге тумана (520 м на поверхности, 48 м под землёй), мелочь вдали отсечена как в cull.ts. Направление взгляда не учтено — кадр примерно треть этого. Обновить: `npm run check:perf`.
 
-## точка (330, 14)
+## точка (462, 96)
 
-Всего: **2.65 млн треугольников**, **934 вызовов** отрисовки (+655 в тени солнца, если тень у всех).
+Всего: **2.08 млн треугольников**, **1260 вызовов** отрисовки (+944 в тени солнца, если тень у всех).
 
-Проход тени солнца (±46 м): **306 вызовов**, 1.79 млн треугольников; из них мелочь радиусом < 0.12 м — 0 вызовов, 0 треуг.
+Проход тени солнца (±46 м): **358 вызовов**, 583 тыс треугольников; из них мелочь радиусом < 0.12 м — 0 вызовов, 0 треуг.
 
 | Компонент | Треугольники | Вызовы | Сеток |
 |---|---:|---:|---:|
-| Places.tsx:96 | 675 тыс | 1 | 1 |
-| Places.tsx:135 | 597 тыс | 2 | 2 |
-| Wasteland.tsx:265 | 303 тыс | 81 | 81 |
-| Surface.tsx:85 | 290 тыс | 99 | 99 |
-| Vault.tsx:253 | 215 тыс | 174 | 174 |
-| Wasteland.tsx:301 | 130 тыс | 12 | 12 |
-| Points.tsx:174 | 84 тыс | 13 | 13 |
+| Wasteland.tsx:265 | 364 тыс | 88 | 88 |
+| Surface.tsx:85 | 297 тыс | 148 | 148 |
+| Fort.tsx:157 (через Vault.tsx) | 275 тыс | 43 | 43 |
+| Post3.tsx:254 (через Vault.tsx) | 264 тыс | 98 | 98 |
+| Wasteland.tsx:301 | 157 тыс | 18 | 18 |
+| Hills.tsx:506 | 119 тыс | 28 | 28 |
+| Salvage.tsx:71 | 111 тыс | 4 | 4 |
+| Surface.tsx:615 (через Vault.tsx) | 97 тыс | 29 | 29 |
 | Wasteland.tsx:465 | 82 тыс | 3 | 3 |
-| Hills.tsx:506 | 75 тыс | 26 | 26 |
-| Salvage.tsx:71 | 53 тыс | 2 | 2 |
-| Wasteland.tsx:315 | 48 тыс | 19 | 19 |
+| Wasteland.tsx:315 | 65 тыс | 24 | 24 |
+| School.tsx:283 (через Vault.tsx) | 64 тыс | 30 | 30 |
+| Places.tsx:135 | 45 тыс | 4 | 4 |
 | Surface.tsx:187 | 32 тыс | 5 | 5 |
-| Npcs.tsx:54 | 18 тыс | 4 | 4 |
+| Hills.tsx:505 (через Vault.tsx) | 28 тыс | 30 | 30 |
+| Points.tsx:238 (через Vault.tsx) | 15 тыс | 33 | 33 |
+| Wasteland.tsx:337 | 10 тыс | 8 | 8 |
 | Wasteland.tsx:387 | 10 тыс | 3 | 3 |
 | Wasteland.tsx:538 | 9 тыс | 4 | 4 |
-| Wasteland.tsx:337 | 6 тыс | 7 | 7 |
+| Salvage.tsx:80 (через Vault.tsx) | 8 тыс | 30 | 30 |
+| Wasteland.tsx:509 | 3 тыс | 3 | 3 |
+| Places.tsx:313 | 3 тыс | 32 | 32 |
+| doors.tsx:29 (через Vault.tsx) | 3 тыс | 23 | 23 |
 | FordGate.tsx:51 (через PlateauKit.tsx) | 3 тыс | 8 | 8 |
 | Level.tsx:136 | 3 тыс | 2 | 2 |
-| Wasteland.tsx:509 | 2 тыс | 2 | 2 |
-| Places.tsx:313 | 2 тыс | 20 | 20 |
-| Places.tsx:369 | 2 тыс | 96 | 96 |
+| Wasteland.tsx:480 | 2 тыс | 10 | 10 |
 | Izdelie.tsx:348 | 864 | 3 | 3 |
-| Wasteland.tsx:480 | 860 | 5 | 5 |
+| Wasteland.tsx:393 | 828 | 69 | 69 |
+| UnionYard.tsx:68 (через Vault.tsx) | 800 | 2 | 2 |
+| Wasteland.tsx:500 | 768 | 4 | 4 |
+| UnionElevator.tsx:176 | 576 | 6 | 6 |
+| UnionElevator.tsx:181 | 576 | 48 | 48 |
+| Rustford.tsx:201 (через Vault.tsx) | 528 | 8 | 8 |
+| Salvage.tsx:71 (через Vault.tsx) | 524 | 5 | 5 |
+| Izdelie.tsx:203 | 512 | 1 | 1 |
 | Surface.tsx:159 | 492 | 41 | 41 |
+| HillHomes.tsx:124 (через Vault.tsx) | 480 | 20 | 20 |
 | Izdelie.tsx:344 | 460 | 1 | 1 |
+| Surface.tsx:161 | 432 | 36 | 36 |
+| Hills.tsx:507 | 168 | 1 | 1 |
+| baseView.tsx:165 | 160 | 1 | 1 |
 
 Больше всего треугольников в тени солнца:
 
 | Компонент | Треугольники в тени |
 |---|---:|
-| Places.tsx:96 | 675 тыс |
-| Places.tsx:135 | 597 тыс |
-| Surface.tsx:85 | 285 тыс |
-| Wasteland.tsx:301 | 104 тыс |
-| Points.tsx:174 | 84 тыс |
-| Wasteland.tsx:315 | 18 тыс |
-| Vault.tsx:253 | 14 тыс |
-| Wasteland.tsx:265 | 6 тыс |
-| Wasteland.tsx:538 | 2 тыс |
-| Places.tsx:369 | 2 тыс |
+| Surface.tsx:85 | 293 тыс |
+| Hills.tsx:506 | 113 тыс |
+| Wasteland.tsx:301 | 83 тыс |
+| Hills.tsx:505 (через Vault.tsx) | 28 тыс |
+| Surface.tsx:187 | 19 тыс |
+| Points.tsx:238 (через Vault.tsx) | 14 тыс |
+| Wasteland.tsx:265 | 12 тыс |
+| Wasteland.tsx:315 | 11 тыс |
+| doors.tsx:29 (через Vault.tsx) | 3 тыс |
+| Wasteland.tsx:337 | 3 тыс |
 
 Больше всего вызовов:
 
 | Компонент | Вызовы | Треугольники |
 |---|---:|---:|
-| Vault.tsx:253 | 174 | 215 тыс |
-| Surface.tsx:85 | 99 | 290 тыс |
-| Places.tsx:369 | 96 | 2 тыс |
-| Wasteland.tsx:265 | 81 | 303 тыс |
+| Surface.tsx:85 | 148 | 297 тыс |
+| Post3.tsx:254 (через Vault.tsx) | 98 | 264 тыс |
+| Wasteland.tsx:265 | 88 | 364 тыс |
+| Wasteland.tsx:393 | 69 | 828 |
+| UnionElevator.tsx:181 | 48 | 576 |
+| Fort.tsx:157 (через Vault.tsx) | 43 | 275 тыс |
 | Surface.tsx:159 | 41 | 492 |
-| Surface.tsx:161 | 35 | 420 |
-| Wasteland.tsx:393 | 30 | 360 |
-| Places.tsx:387 | 27 | 324 |
-| Hills.tsx:506 | 26 | 75 тыс |
-| Places.tsx:313 | 20 | 2 тыс |
-| Wasteland.tsx:315 | 19 | 48 тыс |
-| Level.tsx:163 | 18 | 36 |
+| Surface.tsx:161 | 36 | 432 |
+| Points.tsx:238 (через Vault.tsx) | 33 | 15 тыс |
+| Places.tsx:313 | 32 | 3 тыс |
+| School.tsx:283 (через Vault.tsx) | 30 | 64 тыс |
+| Hills.tsx:505 (через Vault.tsx) | 30 | 28 тыс |

@@ -11,7 +11,7 @@
 // Z11 «Ограбление „Космоса“» — Вета про казну в баке; вход через боковую дверь (ключ Ильи) или шахту, куплет Веты, Наука 80 или резак Ладыги у люка.
 // Z13 «Голос настоящего Лучинского» — после M11: лестница из машинного зала, квартира 58, диктофон, письма Галине (зацепка к главному сюжету).
 // Люди, разговоры, вещи — packages/shared/src/legends/progress.ts и halls.ts; журнал — packages/shared/src/quests.ts
-import { CHIP_ITEM_ID, HALLS, PLATEAU, skillValue, Z02_STOPS, Z13_RECORDER, hallAt, pw, type Interactable } from '@db/shared';
+import { CHIP_ITEM_ID, HALLS, PLATEAU, skillValue, Z02_STOPS, Z13_RECORDER, TAPE_PARTS, hallAt, pw, type Interactable } from '@db/shared';
 import type { WorldRoom, Player } from '../WorldRoom.ts';
 import type { Mission } from '../Mission.ts';
 
@@ -40,9 +40,11 @@ export class ProgressQuests {
       const [at, who, text, near] = this.queue[i]; if (t < at) continue;
       this.queue.splice(i, 1); this.room.fx.push({ k: 'say', who, text, ...(near ? { near } : {}) });
     }
+    // Z13: куски плёнки Лучинского собираются сами из того, что отряд уже сделал в городе, — но только когда известно, что искать
+    if (this.m.knows('z13_heard')) for (const q of TAPE_PARTS) if (this.m.knows(q.flag) && this.room.legends.zavtra.tapePart(q.id)) this.later(3, 'Клод', `Кусок плёнки Лучинского: ${q.name.toLowerCase()}. ${q.got}`);
     // Z13: впервые вошли в квартиру 58 — шаг задания и тишина вместо гула машинного зала
     if (!this.m.flags.z13_in && [...this.room.players.values()].some(p => hallAt(p.s.x)?.id === 'apt58')) {
-      this.flag('z13_in'); this.room.giveXp(20, 'Квартира 58');
+      this.flag('z13_in'); this.room.legends.zavtra.openApt58(); this.room.giveXp(20, 'Квартира 58');
       this.later(1.5, 'Клод', 'Часы стоят. Тут все часы стоят, даже наручные на руке у того, кто в кресле.', this.hallNear('apt58'));
     }
   }
@@ -50,14 +52,15 @@ export class ProgressQuests {
   /** Нажали E у точки zq_*. true — обработано */
   use(p: Player, it: Interactable): boolean {
     if (it.id === 'zq_recorder') { this.recorder(); return true; }
-    if (it.id === 'zq_letters') { this.letters(); return true; }
+    if (it.id === 'zq_letters') { this.letters(p); return true; }
+    if (it.id === 'zq_punch') { if (this.flag('z13_punch')) this.later(1, 'Клод', 'Перфолента Лучинского. Рабочие записи: он диктовал, машина пробивала дырки. Переписал себе.', this.hallNear('sun')); return true; }
     if (it.id === 'zq_breaker') { this.breaker(); return true; }
     if (it.id === 'zq_ledger') { this.ledger(p); return true; }
     if (it.id === 'zq_ring') { this.ring(p); return true; }
     if (it.id === 'zq_phone') { this.phone(); return true; }
     if (it.id === 'zq_scripts') { this.scripts(p); return true; }
     if (it.id === 'zq_orders') { this.orders(p); return true; }
-    if (it.id === 'zq_pit') { if (this.flag('z11_pit')) this.later(1, 'Клод', 'Шахта сухая наполовину. Крысы, ржавая лестница вниз, под ракету. Отсюда к люку можно подойти снизу, мимо зала.'); return true; }
+    if (it.id === 'zq_pit') { if (this.flag('z11_pit')) this.later(4, 'Клод', 'Шахта сухая наполовину. Крысы, ржавые скобы, и вы прямо под ракетой. Люк бака над вами, охрана смотрит в зал.'); return false; }   // дальше — обычный переход: rides.ts
     if (it.id === 'zq_tank') { this.heist(p); return true; }
     return false;
   }
@@ -67,12 +70,16 @@ export class ProgressQuests {
     const near = this.hallNear('apt58');
     Z13_RECORDER.forEach((line, i) => this.later(i * 7, 'Голос с диктофона', line, near));
     this.later(Z13_RECORDER.length * 7 + 1, 'Клод', 'Это не тот голос, что внизу в мозаике. Похож, но живой. Директор внизу — запись того, кто сидит в кресле.', near);
-    if (this.flag('z13_heard')) this.room.giveXp(30, 'Голос настоящего Лучинского');
+    if (this.flag('z13_heard')) {
+      this.room.giveXp(30, 'Голос настоящего Лучинского');
+      this.later(Z13_RECORDER.length * 7 + 9, 'Клод', 'Половина плёнки осыпалась. Куски могли уцелеть у других: перфолента внизу, в машинном зале, семейная плёнка Эраста, экскурсия Ларисы Павловны и последний куплет у Веты.', near);
+    }
   }
 
   /** Письма: вещь всем в квартире, Вера по рации узнаёт фамилию конструктора ЖИВИЦЫ */
-  private letters() {
+  private letters(p: Player) {
     if (!this.flag('z13_letters')) return;
+    this.room.give(p, { gen_pass_1: 1, luchinsky_jacket: 1, mech_bird: 1 }, 'Квартира 58');
     for (const q of this.room.players.values()) if (hallAt(q.s.x)?.id === 'apt58' && !q.inv.galina_letters) this.room.give(q, { galina_letters: 1 }, 'Квартира 58');
     this.room.giveXp(60, 'Письма Галине Лучинской');
     this.later(4, VERA, 'Лучинская? Галина Сергеевна? Так подписаны чертежи ЖИВИЦЫ. Я думала, это просто фамилия на штампе. Выходит, у неё был муж, и он ждал её здесь.');
@@ -304,7 +311,7 @@ export class ProgressQuests {
   /** Z10, третья развязка: выключили конвейер — цех встал, всех выгоняют наверх, Костя уходит с толпой. Старшина запомнит */
   private breaker() {
     if (this.m.flags.z10_home) return;
-    this.flag('z10_riot'); this.flag('z10_home');
+    this.flag('z10_riot'); this.flag('z10_home'); this.room.legends.zavtra.resolveShop('riot');
     const near = this.hallNear('tseh');
     this.room.fx.push({ k: 'say', who: GLUHAR, text: 'Кто трогал рубильник?! Стоять! Всем стоять!', near });
     this.later(3, 'Голос из толпы', 'Конвейер встал! Наверх, пока не починили!', near);
@@ -318,8 +325,8 @@ export class ProgressQuests {
       case 'z10_job': this.flag('z10_job'); return true;
       case 'z13_dir': if (this.flag('z13_dir')) this.room.giveXp(25, 'Директор узнал почерк'); return true;
       case 'z10_rule12': this.flag('z10_rule12'); return true;
-      case 'z10_rule': this.flag('z10_rule'); this.flag('z10_home'); this.room.giveXp(80, 'Правило двенадцать'); return true;
-      case 'z10_buy': this.flag('z10_buy'); this.flag('z10_home'); this.room.giveXp(40, 'Костя выкуплен'); return true;
+      case 'z10_rule': this.flag('z10_rule'); this.flag('z10_home'); this.room.legends.zavtra.resolveShop('charter'); this.room.giveXp(80, 'Правило двенадцать'); return true;
+      case 'z10_buy': this.flag('z10_buy'); this.flag('z10_home'); this.room.legends.zavtra.resolveShop('deal'); this.room.giveXp(40, 'Костя выкуплен'); return true;
       case 'z10_paid':
         if (!this.flag('z10_paid')) return true;
         if (sp) this.room.give(sp, { caps: 40, stim: 1 }, 'Лида Воронец');

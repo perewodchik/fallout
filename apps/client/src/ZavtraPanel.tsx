@@ -9,7 +9,7 @@ import {
   ARKASHA_RUMORS, COSMOS_HEIST_BOARD, GUIDE7_TOUR_STOPS, GUIDE7_UPGRADES, SPIRE_FLOORS, ZAVTRA, ZAVTRA_ENDINGS, ZAVTRA_RULES,
   type HeistStageId, type MsgZavtraView,
 } from '../../../packages/shared/src/legends/zavtra.ts';
-import { tableOf } from '../../../packages/shared/src/legends/halls.ts';
+import { TAPE_PARTS, tableOf } from '../../../packages/shared/src/legends/halls.ts';
 import { flagOn, net } from './net';
 import { sfx } from './sfx';
 import { RouletteTable } from './Roulette';
@@ -183,7 +183,6 @@ function Guide({ v, send }: P) {
 
 // «Дела города» больше нет: все задания Z02–Z11 и Z13 идут в мире (docs/locations/progress-v2.md)
 
-const TAPE: [string, string, string][] = [['guide7', 'Память Гида-7', 'Запись репетиции накануне войны'], ['erast', 'Плёнка прадеда Эраста', 'Семейная запись'], ['machine_hall', 'Перфолента из машинного зала', 'Рабочие записи Лучинского'], ['veta', 'Куплет певицы Веты', 'Последний куплет гимна «Утро»']];
 const FLOORS: Record<string, string> = { vestibule: 'visitors', directorate: 'council', hotel_orbita: '', machine_halls: 'sun', apt_58: 'tape', orb_60: 'opening' };
 const VOTES: [string, string, string][] = [['free', 'За свободный город', 'Вход без билетов'], ['union', 'За Союз', 'Станет доступен финал, где город отходит Союзу'], ['families', 'За семьи', 'Всё останется у хозяев казино'], ['revolution', 'За Сто первый', 'Город тем, кого не пускали'], ['director', 'За Директора', 'Всё будет, как он задумал']];
 function Spire({ v, send }: P) {
@@ -195,7 +194,7 @@ function Spire({ v, send }: P) {
         <Row name="Впустить Сто первый" note="+5200 человек" label="Открыть" go={boost('open_101')} /><Row name="Подкрутить турникет" note="+4000. Нужен Ремонт 50, на третий раз Директор обидится" label="Подкрутить" go={boost('turnstile_cheat')} /></>}
       {what === 'council' && <><h4>Ваш голос в Совете</h4>{VOTES.map(([id, n, t]) => z.councilChoice === id ? <div key={id} className="plainrow"><div><b>{n}</b><small>{t}</small></div><em className="zdone">ваш голос</em></div> : <Row key={id} name={n} note={t} label="Голосовать" go={() => send({ act: 'z14_council', choice: id })} />)}</>}
       {what === 'sun' && <><Row name="Починить «Солнце-1»" note="Нужны Наука или Ремонт 65, либо детали «Солнца-2». Без ремонта после открытия может случиться авария" label="Починить" done={z.sun1Fixed} go={() => send({ act: 'z14_fix_sun1' })} /><Row name="Достать ядро памяти «9:47»" note="Лежит в сейфе зала. Им можно выключить Директора" label="Достать" done={v.z13.core947Found} go={() => send({ act: 'z13_core947' })} /></>}
-      {what === 'tape' && (!v.z13.apt58Open ? <button className="deal" onClick={() => send({ act: 'z13_climb' })}>Вскрыть дверь</button> : <><h4>Последняя плёнка Лучинского: {v.z13.fragments.length} из 4</h4>{TAPE.map(([id, n, t]) => <Row key={id} name={n} note={t} label="Вставить" done={v.z13.fragments.includes(id)} go={() => send({ act: 'z13_fragment', fragment: id })} />)}{v.z13.tapeRestored && <p>Плёнка собрана. На открытии её можно включить на весь город.</p>}</>)}
+      {what === 'tape' && (!v.z13.apt58Open ? <p>Дверь заварена, лифт сюда не ходит. В квартиру ведёт служебная лестница из машинного зала.</p> : <><h4>Последняя плёнка Лучинского: {v.z13.fragments.length} из {TAPE_PARTS.length}</h4>{TAPE_PARTS.map(q => <div key={q.id} className="plainrow"><div><b>{q.name}</b><small>{q.where}</small></div><em className="zdone">{v.z13.fragments.includes(q.id) ? 'есть' : 'нет'}</em></div>)}{v.z13.tapeRestored && <p>Плёнка собрана. На открытии её можно включить на весь город.</p>}</>)}
       {what === 'opening' && (z.outcome ? <p className="zres"><b>{ZAVTRA_ENDINGS[z.outcome].title}.</b> {ZAVTRA_ENDINGS[z.outcome].epilogue}</p> : <><h4>Кому отдать город</h4><p>Ленточку режут один раз, переиграть нельзя.{net.roster.size > 1 ? ' Нужны двое: пусть напарник выберет то же.' : ''}</p>{z.availableEndings.map(e => <Row key={e.id} name={ZAVTRA_ENDINGS[e.id].title} note={e.reason.replace(/ \((?:Z\d+(?:-[А-Я])?)\)/g, '')} label="Разрезать" off={!e.unlocked} go={() => send({ act: 'z14_open', ending: e.id })} />)}</>)}
     </div></div>;
 }

@@ -4,7 +4,7 @@ import { FORT, PATROL, FORT_STANDS, COURIER, FORT_DWELLERS } from './legends/ars
 import { VITYAZ_PASSWORDS, PUNCHCARDS, ALTYN_POS, L09_SYCH_POS, L09_OVERLOOK_POS, L09_STASH_POS, L09_CAGES_POS, L09_ZHGUT_POS, L09_FUEL_POS, type MsgMednogorsk } from './legends/mednogorsk.ts';
 import { UNION_CASES, YURKO_HIDEOUT, R04_STAKES, type UnionTab, type UnionView } from './legends/union.ts';
 import { GORA, WHEEL_RZHAVY } from './places.ts';
-import { HALLS } from './legends/halls.ts';
+import { HALLS, TAPE_PARTS } from './legends/halls.ts';
 import { PLATEAU as PL, LIDA_DOOR, TOLK_STALLS, pw } from './legends/plateau.ts';
 import { Z02_STOPS } from './legends/progress.ts';
 import { GHOUL_DEN } from './chapter2.ts';
@@ -258,7 +258,7 @@ const z13 = ({ flags: f }: QuestCtx): SideQuest | null => {
     f.z13_in ? ['apt', 'Осмотрите квартиру 58: диктофон у кресла и письма на столе', 'Квартира над машинным залом', hallAtQ('apt58', 0, 0)] :
     ['stairs', 'Поднимитесь на 58-й этаж Шпиля', 'Служебная лестница — в машинном зале, у двери справа. Код на замке — время, на котором стоят часы Шпиля', SPIRE]);
   r.story = 'Директор признался, что в 9:47 «записи нет», и отправил вас на пятьдесят восьмой этаж, куда сам не ходит.';
-  r.log = [f.z13_in && 'Квартира 58 открыта кодом 0947', f.z13_heard && 'Диктофон: настоящий Лучинский остался в городе в день открытия', f.z13_letters && 'Письма адресованы Галине Лучинской, конструктору ЖИВИЦЫ', f.z13_dir && 'Директор узнал почерк: он помнит, как Лучинский писал, но не что'].filter((x): x is string => !!x);
+  r.log = [f.z13_in && 'Квартира 58 открыта кодом 0947', f.z13_heard && 'Диктофон: настоящий Лучинский остался в городе в день открытия', f.z13_letters && 'Письма адресованы Галине Лучинской, конструктору ЖИВИЦЫ', f.z13_heard && `Плёнка Лучинского: ${TAPE_PARTS.filter(p => f[p.flag]).length} из ${TAPE_PARTS.length}. ${TAPE_PARTS.filter(p => !f[p.flag]).map(p => p.where).join('. ')}`, f.z13_dir && 'Директор узнал почерк: он помнит, как Лучинский писал, но не что'].filter((x): x is string => !!x);
   return r;
 };
 

@@ -50,7 +50,9 @@ await R.default.act(async () => { await rp.advanceFrames(2, 0.016); });
 for (let i = 0; i < 20; i++) await R.default.act(async () => { await new Promise(res => setTimeout(res, 150)); await r.advanceFrames(1, 0.016); });
 
 // общие сборщики (Static, кит плато) — не источник: показываем, кто их позвал
-const LIB = /^(Vault\.tsx:17\d|PlateauKit\.tsx:\d+)$/;
+// строку Static ищем в самом файле: вписанный номер устарел после первой же правки, и вся статика мира слилась в одну строку отчёта
+const staticAt = (() => { const L = readFileSync(here('../../apps/client/src/Vault.tsx'), 'utf8').split('\n'), i = L.findIndex(l => l.startsWith('export function Static')); return L.findIndex((l, k) => k > i && l.includes('<primitive')) + 1; })();
+const LIB = { test: (q: string) => q === `Vault.tsx:${staticAt}` || /^PlateauKit\.tsx:\d+$/.test(q) };
 const srcOf = (o: any) => { let lib = ''; for (let p = o; p; p = p.parent) if (p.__src) { if (LIB.test(p.__src)) { lib ||= p.__src; continue; } return lib ? `${p.__src} (через ${lib.replace(/:.*/, '')})` : p.__src; } return lib || '(без источника)'; };
 const shown = (o: any) => { for (let q = o; q; q = q.parent) if (q.visible === false) return false; return true; };
 const glows = (m: any) => [].concat(m).some((q: any) => q?.emissive && q.emissive.r + q.emissive.g + q.emissive.b > 0.2 && q.emissiveIntensity > 0.3);
@@ -66,7 +68,8 @@ for (const [name, x, z, fogAt] of SPOTS) {
     if (!o.isMesh || !o.geometry || !shown(o)) return;
     const mat = Array.isArray(o.material) ? o.material[0] : o.material; if (!mat || mat.visible === false) return;
     const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); if (!g.boundingSphere || !isFinite(g.boundingSphere.radius)) return;
-    const per = (g.index ? g.index.count : g.attributes.position?.count ?? 0) / 3, glow = glows(o.material);
+    o.userData.trim?.(new THREE.Vector3(x, y0, z));
+    const per = Math.min(g.index ? g.index.count : g.attributes.position?.count ?? 0, g.drawRange.count) / 3, glow = glows(o.material);
     const see = (mw: any) => { sph.copy(g.boundingSphere).applyMatrix4(mw); const d = Math.max(0, Math.hypot(sph.center.x - x, sph.center.y - y0, sph.center.z - z) - sph.radius), big = glow ? sph.radius * 4 : sph.radius;
       return d < FOG && !(d > 1 && big < d * (0.006 + 0.014 * Math.min(1, d / FOG) ** 2)); };
     let n = 0;

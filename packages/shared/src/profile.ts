@@ -111,13 +111,14 @@ export function faceFor(id: string | number, sex: Sex = 'm'): { face: FaceShape;
   const m = MARKS[(h >>> 8) % 9]?.[0] ?? 'none'; return { face: FACES[h % FACES.length][0], mark: sex === 'f' && m === 'stubble' ? 'none' : m };
 }
 const pick = <T,>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
-/** «Случайно» — правдоподобный житель; «Хаос» — крайние значения ради смеха */
-export function randomLook(chaos = false): Look {
-  const sex: Sex = Math.random() < 0.5 ? 'm' : 'f';
-  const ext = () => (Math.random() < 0.5 ? 0 : 1);
-  return { sex, skin: pick(SKIN_TONES), hair: pick(HAIRSTYLES[sex])[0], hairColor: chaos ? pick(HAIR_COLORS.slice(5)) : pick(HAIR_COLORS.slice(0, 6)), beard: sex === 'm' && Math.random() < 0.35,
+/** «Случайно» — правдоподобный житель; «Хаос» — крайние значения ради смеха. Свой rnd — один и тот же прохожий у всех игроков */
+export function randomLook(chaos = false, rnd: () => number = Math.random): Look {
+  const pick = <T,>(a: readonly T[]): T => a[Math.floor(rnd() * a.length)];
+  const sex: Sex = rnd() < 0.5 ? 'm' : 'f';
+  const ext = () => (rnd() < 0.5 ? 0 : 1);
+  return { sex, skin: pick(SKIN_TONES), hair: pick(HAIRSTYLES[sex])[0], hairColor: chaos ? pick(HAIR_COLORS.slice(5)) : pick(HAIR_COLORS.slice(0, 6)), beard: sex === 'm' && rnd() < 0.35,
     suit: pick(SUITS)[0], trim: pick(TRIM_COLORS), num: chaos ? pick(['000', '666', '1', 'ЫЫЫ', '42']) : '67',
-    height: chaos ? 0.92 + ext() * 0.16 : 0.96 + Math.random() * 0.08, build: chaos ? ext() : 0.2 + Math.random() * 0.6, dirt: chaos ? 1 : Math.random() * 0.4, face: pick(FACES)[0], mark: Math.random() < 0.5 ? 'none' : pick(MARKS.filter(m => sex === 'm' || m[0] !== 'stubble'))[0], mood: pick(MOODS)[0], gait: chaos ? pick(GAITS.slice(1))[0] : Math.random() < 0.5 ? 'plain' : pick(GAITS)[0], voice: pick(VOICES)[0] };
+    height: chaos ? 0.92 + ext() * 0.16 : 0.96 + rnd() * 0.08, build: chaos ? ext() : 0.2 + rnd() * 0.6, dirt: chaos ? 1 : rnd() * 0.4, face: pick(FACES)[0], mark: rnd() < 0.5 ? 'none' : pick(MARKS.filter(m => sex === 'm' || m[0] !== 'stubble'))[0], mood: pick(MOODS)[0], gait: chaos ? pick(GAITS.slice(1))[0] : rnd() < 0.5 ? 'plain' : pick(GAITS)[0], voice: pick(VOICES)[0] };
 }
 export function randomProfile(): Profile {
   const stats = Object.fromEntries(STAT_KEYS.map(k => [k, STAT_BASE])) as Record<StatKey, number>;

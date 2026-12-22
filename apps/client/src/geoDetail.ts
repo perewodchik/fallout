@@ -53,6 +53,28 @@ export function lodChain(g: THREE.BufferGeometry, size: number) {
   return [g, tris(mid) < tris(g) * 0.8 ? mid : g, tris(low) < tris(g) * 0.8 ? low : g];
 }
 
+const radiusOf = (g: THREE.BufferGeometry) => { if (!g.boundingSphere) g.computeBoundingSphere(); return g.boundingSphere!.radius; };
+/** Порядок кусков для слитой сетки: крупное первым, мелочь последней — тогда вдали хватает начала сетки (см. trimFar) */
+export const bySize = (gs: THREE.BufferGeometry[]) => gs.map((g, i) => [radiusOf(g), i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).map(e => e[1]);
+/** С какого радиуса деталь видна на расстоянии d: тот же порог, что у отсечения мелочи в cull.ts, — меньше пары пикселей */
+export const seenFrom = (d: number) => d * (0.006 + 0.014 * Math.min(1, d / 520) ** 2);
+const camAt = new THREE.Vector3(), boxW = new THREE.Box3();
+/** Слитая сетка вдали рисует только видимое. Отсечение (cull.ts) смотрит на сетку целиком, и болты с хомутами далёкого форта рисовались
+ *  вместе со стенами: на Холмах — полмиллиона треугольников. Куски gs — в порядке bySize. Лишних вызовов отрисовки нет: короче сам вызов. */
+export function trimFar(m: THREE.Mesh, gs: THREE.BufferGeometry[]) {
+  if (gs.length < 8) return;
+  const glows = () => { const q = m.material as THREE.MeshStandardMaterial; return !!q.emissive && q.emissiveIntensity > 0.3 && q.emissive.r + q.emissive.g + q.emissive.b > 0.2; };   // огни видно издалека; материал могут подменить после сборки
+  const r = gs.map(radiusOf), end: number[] = []; let n = 0; for (const g of gs) end.push(n += g.index ? g.index.count : g.attributes.position.count);
+  const set = (p: THREE.Vector3) => {
+    if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+    const min = glows() ? 0 : seenFrom(boxW.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld).distanceToPoint(p));
+    let a = 0, b = r.length; while (a < b) { const k = (a + b) >> 1; if (r[k] >= min) a = k + 1; else b = k; }
+    m.geometry.setDrawRange(0, a === r.length ? Infinity : a ? end[a - 1] : 0);
+  };
+  m.onBeforeRender = (_r, _s, camera) => set(camAt.setFromMatrixPosition(camera.matrixWorld));
+  m.userData.trim = set;   // замеру скорости (tools/world-check/perf.mts): там кадр не рисуется
+}
+
 /** Докуда от игрока достаёт тень солнца: её камера — квадрат ±46 м (Game.tsx SunFollow), до угла ~65 м */
 export const SUN_SHADOW_REACH = 66;
 /** Одинаковые модели россыпью: каждый экземпляр рисуется с той детализацией, что нужна на его расстоянии.

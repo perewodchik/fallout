@@ -125,13 +125,15 @@ const MASKS = /* glsl */`
   float neckW = 0.078 + 0.12 * smoothstep(1.575, 1.64, P.y);
   float head = smoothstep(neckY - 0.004, neckY + 0.004, P.y) * (1.0 - smoothstep(neckW - 0.006, neckW, ax)) * (1.0 - isArm);
   float glove = smoothstep(0.700, 0.708, ax) * isArm;
-  float boot = 1.0 - smoothstep(0.285, 0.292, P.y);
+  float city = step(1.5, uOutfit), shoe = mix(0.285, 0.085, city);   // горожанин: туфли вместо сапог, руки без перчаток
+  head = max(head, glove * city); glove *= 1.0 - city;
+  float boot = 1.0 - smoothstep(shoe, shoe + 0.007, P.y);
   float suit = (1.0 - head) * (1.0 - glove) * (1.0 - boot);
   // отделка
   float collar = band(P.y, neckY - 0.03 + 0.33 * ax, neckY + 0.012, 0.003) * (1.0 - isArm) * (1.0 - head);
   float cuff = band(ax, 0.665, 0.700, 0.003) * isArm;
   float zip = (1.0 - smoothstep(0.009, 0.012, ax)) * step(0.0, P.z) * band(P.y, 0.93, neckY, 0.003);
-  float bootTop = band(P.y, 0.262, 0.292, 0.003);
+  float bootTop = band(P.y, shoe - 0.023, shoe + 0.007, 0.003);
   float sole = 1.0 - smoothstep(0.022, 0.03, P.y);
   float belt = band(P.y, 1.0, 1.05, 0.003) * (1.0 - isArm);
   float buckle = belt * (1.0 - smoothstep(0.028, 0.032, ax)) * step(0.0, P.z);
@@ -140,7 +142,7 @@ const MASKS = /* glsl */`
   float num = (P.z < -0.02 && nuv.x > 0. && nuv.x < 1. && nuv.y > 0. && nuv.y < 1.) ? texture2D(uNumTex, nuv).a : 0.0;
   vec2 euv = vec2((P.x - 0.095) / 0.06 + 0.5, (P.y - 1.37) / 0.06 + 0.5);
   float emb = (P.z > 0.02 && euv.x > 0. && euv.x < 1. && euv.y > 0. && euv.y < 1.) ? texture2D(uEmblem, euv).a : 0.0;
-  float trim = max(max(collar, cuff), max(zip, max(num, emb))) * suit * (1.0 - uOutfit);   // рабочая одежда: без номера, эмблемы и цветного канта
+  float trim = max(max(collar, cuff), max(zip, max(num, emb))) * suit * (1.0 - min(uOutfit, 1.0));   // рабочая одежда: без номера, эмблемы и цветного канта
   float n = n3(P * 38.0), nBig = n3(P * 6.0);
 `;
 
@@ -157,23 +159,30 @@ const COLOR = /* glsl */`
     // нагрудные карманы и подол куртки строчкой. Раньше все жители носили облегающий комбинезон убежища (кадры стенда)
     float legs = 1.0 - smoothstep(0.995, 1.005, P.y), front = step(0.0, P.z) * (1.0 - isArm);
     vec3 pants = mix(uSuit * 0.45, vec3(0.17, 0.15, 0.12), 0.55) * shade * (0.9 + 0.15 * n);
+    pants = mix(pants, mix(vec3(0.075, 0.072, 0.075), uTrim * 0.3, 0.45) * shade, city);   // костюм: брюки темнее пиджака — в тон светлому пиджаку человек со спины казался голым
     // вырез — клином от груди к вороту, ниже куртка застёгнута: планка и три пуговицы. Рубаха — выцветшая, не белая
     float vw = 0.006 + 0.08 * smoothstep(1.30, 1.52, P.y);
     float open = front * band(P.y, 1.30, neckY, 0.004) * (1.0 - smoothstep(vw, vw + 0.004, ax));
     vec3 shirt = mix(vec3(0.6, 0.56, 0.46), uTrim, 0.12) * shade * (0.92 + 0.1 * n);
-    float pocket = front * band(ax, 0.06, 0.13, 0.002) * band(P.y, 1.24, 1.36, 0.002);
-    float flap = front * band(ax, 0.055, 0.135, 0.002) * band(P.y, 1.33, 1.37, 0.002);
+    float tie = city * front * (1.0 - smoothstep(0.012 + 0.012 * (1.52 - P.y) * 4.0, 0.016 + 0.012 * (1.52 - P.y) * 4.0, ax)) * band(P.y, 1.28, neckY - 0.012, 0.004);
+    shirt = mix(mix(shirt, vec3(0.72, 0.66, 0.53) * shade, city), uTrim * 0.75 * shade, tie);
+    float pocket = front * band(ax, 0.06, 0.13, 0.002) * band(P.y, 1.24, 1.36, 0.002) * (1.0 - city);
+    float flap = front * band(ax, 0.055, 0.135, 0.002) * band(P.y, 1.33, 1.37, 0.002) * (1.0 - city * step(P.x, 0.0));   // у пиджака один нагрудный клапан
     float placket = front * (1.0 - smoothstep(0.004, 0.007, ax)) * band(P.y, 1.07, 1.31, 0.002);
     float btn = front * (1.0 - smoothstep(0.009, 0.013, length(vec2(ax, mod(P.y - 1.0625, 0.075) - 0.0375)))) * band(P.y, 1.08, 1.29, 0.002);
     float stitch = max(max(pocket * (1.0 - band(ax, 0.066, 0.124, 0.002) * band(P.y, 1.246, 1.354, 0.002)), band(P.y, 1.05, 1.065, 0.002) * (1.0 - isArm)), placket);
+    // пиджак со спины: шов посередине, шлица, воротник и рукавный шов — иначе гладкая спина читается кожей
+    float seam = city * max(max((1.0 - step(0.0, P.z)) * (1.0 - smoothstep(0.003, 0.006, ax)) * (1.0 - isArm), band(ax, 0.185, 0.193, 0.002) * step(1.2, P.y)), band(P.y, 1.0, 1.02, 0.003) * (1.0 - isArm));
+    float lapel = city * (1.0 - open) * max(band(P.y, neckY - 0.045, neckY + 0.01, 0.003) * (1.0 - isArm), front * band(P.y, 1.30, neckY, 0.004) * (1.0 - smoothstep(vw + 0.022, vw + 0.026, ax)));
+    suitCol *= 1.0 - 0.45 * seam - 0.28 * lapel;
     suitCol = mix(suitCol, pants, legs);
     suitCol = mix(suitCol, shirt, open) * (1.0 - 0.32 * stitch * (1.0 - open)) * (1.0 - 0.22 * flap * (1.0 - open));
     suitCol = mix(suitCol, vec3(0.1, 0.09, 0.08) * shade, 0.85 * btn);
   }
   vec3 col = mix(skinCol, suitCol, suit);
   col = mix(col, uTrim * shade, trim);
-  col = mix(col, vec3(0.06, 0.035, 0.02) * (0.8 + 0.3 * n), belt * suit);
-  col = mix(col, vec3(0.75, 0.62, 0.3), buckle * suit);
+  col = mix(col, vec3(0.06, 0.035, 0.02) * (0.8 + 0.3 * n), belt * suit * (1.0 - city));
+  col = mix(col, vec3(0.75, 0.62, 0.3), buckle * suit * (1.0 - city));
   col = mix(col, uGlove * (0.9 + 0.15 * n), glove);
   col = mix(col, uBoot * (0.8 + 0.3 * n), boot);
   col = mix(col, uBoot * 0.55, bootTop);
@@ -204,14 +213,14 @@ ${MOUTH}  float gRag = 0.0;   // лохмотья гуля: ими же гаси
 `;
 
 export interface CharOpts extends Look {
-  /** Только руки перед камерой: хват ставит fpArms.ts */ fpOnly?: boolean; /** в силовой броне */ power?: SuitKind; ghoul?: boolean; android?: boolean; /** work — рабочая одежда пустоши вместо комбинезона убежища */ outfit?: 'work'; bracelet?: boolean; anim?: string; weapon?: boolean | string; mask?: boolean }
+  /** Только руки перед камерой: хват ставит fpArms.ts */ fpOnly?: boolean; /** в силовой броне */ power?: SuitKind; ghoul?: boolean; android?: boolean; /** work — рабочая одежда пустоши вместо комбинезона убежища, city — костюм и туфли гостя Выставки */ outfit?: 'work' | 'city'; bracelet?: boolean; anim?: string; weapon?: boolean | string; mask?: boolean }
 
 function makeBodyMaterial(src: THREE.MeshStandardMaterial, o: CharOpts, face: FaceUniforms) {
   const mat = src.clone();
   const u = {
     uSuit: { value: new THREE.Color(o.suit) }, uTrim: { value: new THREE.Color(o.trim) }, uSkin: { value: skinTint(o.skin) },
     uBoot: { value: new THREE.Color('#2a1d14') }, uGlove: { value: new THREE.Color('#2b2a2a') },
-    uNorm: { value: NORM[o.sex] }, uGhoul: { value: o.ghoul ? 1 : 0 }, uAndroid: { value: o.android ? 1 : 0 }, uDirt: { value: o.dirt ?? 0.35 }, uDebug: { value: 0 }, uRad: { value: 0 }, uOutfit: { value: o.outfit === 'work' && !o.ghoul && !o.android ? 1 : 0 },
+    uNorm: { value: NORM[o.sex] }, uGhoul: { value: o.ghoul ? 1 : 0 }, uAndroid: { value: o.android ? 1 : 0 }, uDirt: { value: o.dirt ?? 0.35 }, uDebug: { value: 0 }, uRad: { value: 0 }, uOutfit: { value: !o.outfit || o.ghoul || o.android ? 0 : o.outfit === 'city' ? 2 : 1 },
     uNumTex: { value: numberTexture(o.num) }, uEmblem: { value: emblemTex }, ...face,
   };
   mat.userData.u = u;
@@ -315,7 +324,7 @@ export async function createCharacter(o: CharOpts) {
   const face = createFace(faceU, o.mood); if (!o.ghoul && !o.android) setShape(faceU, o.face, o.mark);
   // ворот, карманы, ремень, наколенники — накладной геометрией поверх тела
   let shell: THREE.SkinnedMesh | null = null;
-  if (!o.ghoul && !o.android) {
+  if (!o.ghoul && o.outfit !== 'city' && !o.android) {   // костюм — без наколенников и подсумков
     shell = new THREE.SkinnedMesh(suitShell(o.sex, body, NORM[o.sex]), shellMaterial((body.material as THREE.Material).userData.u, NOISE));
     shell.castShadow = shell.receiveShadow = true; shell.frustumCulled = false; body.parent!.add(shell); shell.bind(body.skeleton, body.bindMatrix);
   }

@@ -489,7 +489,7 @@ export const PLATEAU_INTERACT: Interactable[] = [
   I('zp_tir', `Тир: пять пулек за ${TIR_FARE} жетон`, at(P.tir[0], P.tir[1] - 2.4), 1.8, 0),
   // окон города больше нет: Сберкасса, экскурсовод и меняла — люди (legends/progress.ts)
   // Z11: решётка старой пусковой шахты у основания ракеты «Космоса» — вход в бак снизу
-  I('zq_pit', 'Решётка пусковой шахты: спуститься', at(PIT_GRATE[0], PIT_GRATE[1]), 1.6, 0, undefined, { needs: 'z11_heard', gone: 'z11_pit' }),
+  I('zq_pit', 'Решётка пусковой шахты: спуститься', at(PIT_GRATE[0], PIT_GRATE[1]), 1.6, 0, [3220 + 3.1, 1], { needs: 'z11_heard', gone: 'z11_done' }),
   // Z06: бой собранного у Ладыги робота против «Молота» (legends/ProgressQuests.ts)
   I('zq_ring', 'Яма: выставить «Метёлку» против «Молота»', at(P.yama.x - 3, P.yama.z), 3, 0, undefined, { needs: 'z06_built', gone: 'z06_done' }),
 ];

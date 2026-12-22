@@ -47,14 +47,15 @@ test('Z10 «Подземный цех»: Лида → доктор → лифт 
   talk(o, 'zh_smolina', ['Лида Воронец ищет']); assert.ok(o.m.flags.z10_rule12); assert.equal(quest(o, 'z10')?.step, 'tseh'); assert.equal(quest(o, 'z10')?.ways?.length, 3);
   use(o, 'zh_flift_down'); assert.equal(hallAt(o.a.s.x)?.id, 'tseh');
   talk(o, 'zh_gluhar', ['Нам нужен Костя', 'Правило двенадцать']); assert.ok(o.m.flags.z10_rule && o.m.flags.z10_home); assert.equal(quest(o, 'z10')?.step, 'back');
+  assert.equal(o.r.legends.get('z10_outcome'), 'charter'); assert.equal(o.r.legends.get('shop_freed'), true, 'финал «Революция» открыт развязкой в мире');
   const caps = o.a.inv.caps ?? 0; talk(o, 'zh_lida', ['Костя свободен']); assert.equal(o.a.inv.caps, caps + 40); assert.ok(quest(o, 'z10')?.done);
 });
 
 test('Z10: выкуп за 300 крышек (без денег — отказ) и рубильник', () => {
   const o = room(); toKostya(o); o.a.inv.caps = 100;
   talk(o, 'zh_gluhar', ['Нам нужен Костя', 'Отдать триста']); assert.ok(!o.m.flags.z10_home, 'за сто не отпускают');
-  o.a.inv.caps = 300; talk(o, 'zh_gluhar', ['Нам нужен Костя', 'Отдать триста']); assert.ok(o.m.flags.z10_buy && o.m.flags.z10_home); assert.ok(!o.a.inv.caps);
-  const b = room(); toKostya(b); use(b, 'zq_breaker'); assert.ok(b.m.flags.z10_riot && b.m.flags.z10_home); assert.match(quest(b, 'z10')!.goal, /Лиде/);
+  o.a.inv.caps = 300; talk(o, 'zh_gluhar', ['Нам нужен Костя', 'Отдать триста']); assert.ok(o.m.flags.z10_buy && o.m.flags.z10_home); assert.ok(!o.a.inv.caps); assert.equal(o.r.legends.get('shop_freed'), false);
+  const b = room(); toKostya(b); use(b, 'zq_breaker'); assert.equal(b.r.legends.get('z10_outcome'), 'riot'); assert.ok(b.m.flags.z10_riot && b.m.flags.z10_home); assert.match(quest(b, 'z10')!.goal, /Лиде/);
 });
 
 test('Z13 «Голос настоящего Лучинского»: лестница по коду 9:47, квартира, диктофон, письма Галине — у всех в квартире', () => {
@@ -306,7 +307,7 @@ test('Z11 «Ограбление „Космоса“»: Вета про бак,
   const o = room();
   talk(o, 'zh_veta', ['Что в ракете', 'А вам-то что', 'последний куплет']); assert.ok(o.m.flags.z11_heard && o.m.flags.z11_song); assert.equal(quest(o, 'z11')?.step, 'in');
   use(o, 'zq_tank'); assert.ok(!o.m.flags.z11_done, 'без своего входа к люку не подойти');
-  use(o, 'zq_pit'); assert.ok(o.m.flags.z11_pit); assert.equal(quest(o, 'z11')?.step, 'tank');
+  use(o, 'zq_pit', 6); assert.ok(o.m.flags.z11_pit); assert.equal(hallAt(o.a.s.x)?.id, 'cosmos', 'шахта ведёт под ракету'); assert.ok(Math.hypot(o.a.s.x - 3223.1, o.a.s.z - 1) < 0.5); assert.equal(quest(o, 'z11')?.step, 'tank');
   o.a.profile = { ...o.a.profile, up: { ...(o.a.profile.up ?? {}), 'Наука': 0 } };
   if (skillValue(o.a.profile, 'Наука') < 80) { use(o, 'zq_tank'); assert.ok(!o.m.flags.z11_done, 'кодовый замок без Науки и резака'); }
   o.a.profile = { ...o.a.profile, up: { ...(o.a.profile.up ?? {}), 'Наука': 100 } };
@@ -322,4 +323,15 @@ test('Z11: ключ Ильи только партнёрам Баргузины�
   o.a.inv.caps = 300; talk(o, 'zh_ladyga', ['резак', 'Берём']); assert.equal(o.a.inv.ladyga_cutter, 1);
   o.a.profile = { ...o.a.profile, up: { ...(o.a.profile.up ?? {}), 'Наука': -100 } };
   use(o, 'zq_tank', 6); assert.ok(o.m.flags.z11_loud); assert.equal(o.r.legends.get('cosmos_robbed'), 'loud'); assert.ok(!o.a.inv.ladyga_cutter, 'резак сгорел'); assert.equal(o.a.inv.cosmos_gold_chip, 1);
+});
+
+test('Z13: плёнка Лучинского собирается только из найденного в мире, окно Шпиля её не выдаёт', () => {
+  const o = room(), z = o.r.legends.zavtra, parts = () => z.view(o.a.id).z13.fragments.length;
+  o.m.flags.m11_947 = true; o.m.flags.z02_done = true; o.m.flags.z11_song = true; run(o, 1);
+  assert.equal(parts(), 0, 'пока диктофон не слушали, искать нечего');
+  for (const act of ['z13_climb', 'z13_fragment', 'z10_resolve']) z.on(o.a, { act, fragment: 'veta' } as never); assert.equal(parts(), 0); assert.ok(!z.view(o.a.id).z13.apt58Open);
+  use(o, 'zh_up_58'); run(o, 1); assert.ok(z.view(o.a.id).z13.apt58Open);
+  use(o, 'zq_recorder', 5); assert.equal(parts(), 2, 'экскурсия и куплет уже есть');
+  talk(o, 'zh_erast', ['Ваш прадед']); run(o, 1); assert.equal(parts(), 3); assert.ok(!o.r.legends.get('luchinsky_tape'));
+  use(o, 'zq_punch', 3); assert.equal(parts(), 4); assert.equal(o.r.legends.get('luchinsky_tape'), true); assert.equal(o.a.inv.luchinsky_tape_item, 1);
 });

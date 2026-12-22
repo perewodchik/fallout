@@ -375,7 +375,7 @@ function burnt() {
 
 // ——— огонь и дым ———
 let puffTex: THREE.Texture | null = null;
-const puff = () => puffTex ??= canvasTex(128, (g, n) => { const a = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); a.addColorStop(0, 'rgba(255,255,255,.9)'); a.addColorStop(0.5, 'rgba(255,255,255,.35)'); a.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = a; g.fillRect(0, 0, n, n); });
+export const puff = () => puffTex ??= canvasTex(128, (g, n) => { const a = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); a.addColorStop(0, 'rgba(255,255,255,.9)'); a.addColorStop(0.5, 'rgba(255,255,255,.35)'); a.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = a; g.fillRect(0, 0, n, n); });
 function Fire({ at, y, size = 1, flame = true, smoke = 1 }: { at: readonly [number, number]; y: number; size?: number; flame?: boolean; smoke?: number }) {
   const g = useMemo(() => {
     const grp = new THREE.Group();

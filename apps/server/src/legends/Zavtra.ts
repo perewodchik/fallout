@@ -443,23 +443,7 @@ export class ZavtraController {
 
       // Задания Z01–Z14
       case 'z01_enter': this.cmdZ01Enter(p, msg); break;
-      case 'z03_debt_start': this.cmdZ03StartDebt(p); break;
-      case 'z03_resolve': this.cmdZ03Resolve(p, msg); break;
-      case 'z04_resolve': this.cmdZ04Resolve(p, msg); break;
-      case 'z05_resolve': this.cmdZ05Resolve(p, msg); break;
-      case 'z06_build': this.cmdZ06Build(p, msg); break;
-      case 'z06_fight': this.cmdZ06Fight(p, msg); break;
-      case 'z07_scene': this.cmdZ07Scene(p, msg); break;
-      case 'z07_resolve': this.cmdZ07Resolve(p, msg); break;
-      case 'z08_resolve': this.cmdZ08Resolve(p, msg); break;
-      case 'z09_action': this.cmdZ09Action(p, msg); break;
-      case 'z09_resolve': this.cmdZ09Resolve(p, msg); break;
-      case 'z10_resolve': this.cmdZ10Resolve(p, msg); break;
-      case 'z11_board': this.cmdZ11Board(p, msg); break;
-      case 'z11_launch': this.cmdZ11Launch(p); break;
       case 'z12_boost': this.cmdZ12Boost(p, msg); break;
-      case 'z13_climb': this.cmdZ13Climb(p); break;
-      case 'z13_fragment': this.cmdZ13Fragment(p, msg); break;
       case 'z13_core947': this.cmdZ13Core947(p); break;
       case 'z14_fix_sun1': this.cmdZ14FixSun1(p); break;
       case 'z14_council': this.cmdZ14Council(p, msg); break;
@@ -982,8 +966,8 @@ export class ZavtraController {
   private applyRuleViolation(p: Player, ruleId: string, overrideFine?: number) {
     const rule = ZAVTRA_RULES.find(r => r.id === ruleId);
     if (!rule) return;
-    // Если Старшина — союзник (после Z10), мелкие нарушения игнорируются
-    if (this.leg.get('shop_freed') && rule.wantedBump <= 1) {
+    // Если Старшина — союзник (Z10 по Правилу 12), мелкие нарушения игнорируются
+    if (this.leg.get('z10_outcome') === 'charter' && rule.wantedBump <= 1) {
       this.say('Старшина', 'Гражданин… а, это вы. Помню вашу помощь с Правилом 12. Проходите.');
       return;
     }
@@ -1138,47 +1122,6 @@ export class ZavtraController {
     }
   }
 
-  private cmdZ03StartDebt(_p: Player) {
-    if (this.debtBargu > 0 || this.leg.get('z03_outcome')) return;
-    this.addDebt(2000, 'Вы проснулись на вершине «Колеса Обозрения» с распиской на 2 000 жетонов');
-  }
-
-  private cmdZ03Resolve(p: Player, msg: any) {
-    if (this.debtBargu <= 0) { this.deny(p, 'Это дело уже закрыто'); return; }
-    const path = String(msg.path ?? 'expose');
-    if (path === 'pay') {
-      const owe = Math.max(2000, this.debtBargu);
-      if (!this.takeChipsOrCredit(p, 'cosmos', owe, false)) return;
-      this.debtBargu = 0;
-      this.leg.setMany({ debt_bargu: 0, z03_outcome: 'paid' });
-      this.say('Нинель Баргузина', 'Умницы! Всегда приятно иметь дело с честными людьми.');
-    } else if (path === 'win_magnet') {
-      this.debtBargu = 0;
-      this.leg.setMany({ debt_bargu: 0, z03_outcome: 'win_magnet' });
-      this.say('Феликс', 'Перехватили магнит прямо под носом у Мамы Нины! Долг списан — но берегитесь её сыновей.');
-    } else if (path === 'expose') {
-      this.debtBargu = 0;
-      this.leg.setMany({ debt_bargu: 0, wheel_rigged_exposed: true, z03_outcome: 'exposed' });
-      this.giveChips(p, 1000, 'Директор (награда за честность Z03)');
-      this.say('Старшина', 'Электромагнит изъят! Стол «Колесо фортуны» опечатан, семья Баргузиных оштрафована!');
-    } else if (path === 'burn_ledger') {
-      this.debtBargu = 0;
-      this.leg.setMany({ debt_bargu: 0, wheel_rigged_exposed: true, debt_ledger_burned: true, z03_outcome: 'burned' });
-      this.crowd.hope = Math.min(100, this.crowd.hope + 20);
-      this.say('Лёха «Гвоздь»', 'Книга должников сгорела дотла! Триста человек в Сто первом свободны! Вы наши друзья навсегда!');
-    } else {
-      this.debtBargu = 0;
-      this.leg.setMany({ debt_bargu: 0, z03_outcome: 'forged' });
-      this.say('Эраст Вольный', 'Подпись фальшивая — почерк моей бывшей актрисы! Долг аннулирован, а труппа ждёт вас на Z07.');
-    }
-    this.leg.cancel('zavtra_z03_collectors');
-    this.room.giveXp(1100, 'Колесо Обозрения');
-  }
-
-  private cmdZ04Resolve(p: Player, msg: any) {
-    this.completeZ04(p, msg.path === 'family_win' ? 'family_win' : 'band_win');
-  }
-
   private completeZ04(p: Player, path: 'band_win' | 'family_win') {
     if (this.leg.get('card_champion')) return;
     this.leg.setMany({ card_champion: path === 'band_win' ? true : 'family', zavtra_orbita_open: true });
@@ -1212,28 +1155,6 @@ export class ZavtraController {
     this.room.saveAll();
   }
 
-  private cmdZ05Resolve(p: Player, msg: any) {
-    if (this.leg.get('race_fixed')) { this.deny(p, 'Это дело уже закрыто'); return; }
-    const path = String(msg.path ?? 'ally');
-    const val = path === 'betray_nina' ? 'nina' : path === 'report_law' ? 'law' : path === 'own_racer' ? 'custom' : 'ally';
-    this.leg.set('race_fixed', val);
-    this.room.giveXp(1000, 'Электроипподром');
-    if (val === 'ally') {
-      this.giveChips(p, 600, 'Ося Каплун (Z05)');
-      this.leg.scheduleIn('zavtra_z05_income', 7, 0, { kind: 'zavtra_z05_income' });
-      this.say('Ося Каплун', '«Буран» взял тридцать к одному! Я ухожу на юг, а будка букмекера — ваша!');
-    } else if (val === 'nina') {
-      this.giveChips(p, 400, 'Нинель Баргузина (Z05)');
-      this.say('Нинель Баргузина', 'Спасибо за бдительность. Ося теперь поработает у Директора в Подземном цехе.');
-    } else if (val === 'law') {
-      this.giveChips(p, 500, 'Старшина (Z05)');
-      this.say('Старшина', 'Пульт саботажа изъят! Электроипподром очищен от мошенников.');
-    } else {
-      this.giveChips(p, 1200, 'Электроипподром (свой рысак Z05)');
-      this.say('Ося Каплун', 'Ваш самодельный рысак обошёл всех! Забирайте пожизненное стойло и куш!');
-    }
-  }
-
   /** Z11 в мире: бак вскрыт (люк у ракеты — ProgressQuests.ts). Реплики Скарлетт те же, что записаны в озвучку: текст не менять */
   heistDone(clean: boolean) {
     if (this.heist.outcome) return false;
@@ -1247,6 +1168,26 @@ export class ZavtraController {
     }
     return true;
   }
+  /** Z10 в мире: чем кончилось дело цеха (развязки — ProgressQuests.ts). От shop_freed зависят финал «Революция» и речь Директора */
+  resolveShop(path: 'charter' | 'riot' | 'deal') {
+    if (this.leg.get('z10_outcome')) return false;
+    const freed = path !== 'deal';
+    this.leg.setMany({ shop_freed: freed, z10_outcome: path, zavtra_tech_access: true });
+    if (freed) this.addVisitors(-500, 'Освобождённые должники покинули Цех');
+    if (path === 'charter') this.wantedLevel = 0;
+    if (path === 'riot') this.wantedLevel = Math.max(this.wantedLevel, 1);
+    return true;
+  }
+  /** Z13 в мире: дверь квартиры 58 открыта кодом */
+  openApt58() {
+    if (this.z13.apt58Open) return;
+    this.z13.apt58Open = true; this.leg.setMany({ z13_apt58_open: true, zavtra_tech_access: true });
+  }
+  /** Z13 в мире: найден кусок плёнки (кто его даёт — TAPE_PARTS в halls.ts). true — кусок новый */
+  tapePart(id: string) {
+    if (this.z13.fragments.includes(id)) return false;
+    this.addZ13Fragment(id); return true;
+  }
   /** Z09 в мире: исход бунта Сто первого (разговоры — legends/progress.ts, развязки — ProgressQuests.ts). Посетителей меняет так же, как старая вкладка */
   resolveCrowd(path: 'fed' | 'leader_gvozd' | 'leader_ada' | 'calmed') {
     if (this.crowd.outcome) return false;
@@ -1259,177 +1200,6 @@ export class ZavtraController {
   }
   /** Z06 в мире: Котлован получил деньги на оружие (ставка Гвоздя) — злость толпы растёт */
   crowdAnger(n: number) { this.crowd.anger = Math.min(100, this.crowd.anger + n); }
-
-  private cmdZ06Build(_p: Player, msg: any) {
-    const chassisMap: Record<string, number> = { metelka: 20, rysak: 35, guard: 50, truck: 45 };
-    const weaponMap: Record<string, number> = { saw: 20, hammer: 28, flame: 32, salute: 38 };
-    const coreMap: Record<string, number> = { std: 10, guide3: 25, reactor: 30 };
-    const cardMap: Record<string, number> = { balanced: 10, aggro: 15, acrobat: 24 };
-    const ch = Object.hasOwn(chassisMap, String(msg.chassis)) ? String(msg.chassis) : this.ringRobot.chassis;
-    const wp = Object.hasOwn(weaponMap, String(msg.weapon)) ? String(msg.weapon) : this.ringRobot.weapon;
-    const cr = Object.hasOwn(coreMap, String(msg.core)) ? String(msg.core) : this.ringRobot.core;
-    const cd = Object.hasOwn(cardMap, String(msg.card)) ? String(msg.card) : this.ringRobot.card;
-    this.ringRobot = {
-      ...this.ringRobot,
-      chassis: ch, weapon: wp, core: cr, card: cd,
-      power: chassisMap[ch] + weaponMap[wp] + coreMap[cr] + cardMap[cd],
-      built: true,
-    };
-    this.say('Мастер Ладыга', `Бойцовый робот собран (мощь ${this.ringRobot.power}/142)! Выходите против моего «Молота» на Железный ринг!`);
-  }
-
-  private cmdZ06Fight(p: Player, msg: any) {
-    if (this.ringRobot.wonCup || this.leg.get('ring_robot_built') === 'thrown') { this.deny(p, 'Это дело уже закрыто'); return; }
-    const throwForGvozd = !!msg.throwForGvozd;
-    if (throwForGvozd) {
-      this.ringRobot.built = true;
-      this.ringRobot.wonCup = false;
-      this.leg.set('ring_robot_built', 'thrown');
-      this.crowd.anger = Math.min(100, this.crowd.anger + 15);
-      this.room.giveXp(1400, 'Железный ринг (ставка Гвоздя)');
-      this.say('Лёха «Гвоздь»', '«Молот» взял финал — наша ставка зашла! Котлован вооружён до зубов!');
-      return;
-    }
-    const win = this.ringRobot.power >= 70 || createRng(this.nextSeed('ring_fight')).next() < this.ringRobot.power / 100;
-    this.ringRobot.built = true;
-    this.ringRobot.wonCup = win;
-    this.leg.set('ring_robot_built', win ? true : 'lost');
-    this.room.achievements.onRingFight(p, win, win && this.ringRobot.power >= 95);
-    this.room.giveXp(1400, 'Железный ринг');
-    if (win) {
-      this.giveChips(p, 900, 'Кубок Ладыги (Железный ринг)');
-      this.say('Мастер Ладыга', 'Вы одолели «Молота»! Кубок ваш, робот теперь сторожит вашу базу, а вот чертежи «Пахаря-1»!');
-    } else {
-      this.say('Мастер Ладыга', '«Молот» устоял! Усильте шасси или поставьте перфокарту «Акробат» и возвращайтесь!');
-    }
-  }
-
-  private cmdZ07Scene(p: Player, msg: any) {
-    if (this.conZ07.outcome) return;
-    const nextScene = Math.min(4, this.conZ07.scene + 1);
-    const speech = skillValue(p.profile, 'Красноречие');
-    const risky = !!msg.risky;
-    const suspGain = speech >= 50 ? (risky ? 12 : 6) : (risky ? 28 : 18);
-    this.conZ07.scene = nextScene;
-    this.conZ07.suspicion = Math.min(100, this.conZ07.suspicion + suspGain);
-    const names = ['', 'Знакомство южан', 'Крупная ставка бутафорией', 'Ложный звонок «Бравиной»', 'Подписание договора'];
-    this.say('Эраст Вольный', `Сцена ${nextScene}/4 «${names[nextScene]}» сыграна! Подозрение атташе Прядко: ${this.conZ07.suspicion}%.`);
-  }
-
-  private cmdZ07Resolve(p: Player, msg: any) {
-    if (this.conZ07.outcome) { this.deny(p, 'Это дело уже закрыто'); return; }
-    const path = String(msg.path ?? 'outplay');
-    const val = path === 'done' ? 'done' : path === 'foiled' ? 'foiled' : path === 'bravina' ? 'reported' : 'outplayed';
-    this.conZ07.outcome = val;
-    this.leg.set('con_attache', val);
-    this.room.giveXp(1300, 'Карнавальная ночь');
-    if (val === 'done') {
-      this.giveChips(p, 750, 'Доля аферы «Карнавальная ночь»');
-      this.say('Эраст Вольный', 'Занавес! Атташе подписал всё! Три тысячи облигаций и аплодисменты зала!');
-    } else if (val === 'foiled') {
-      this.giveChips(p, 500, 'Атташе Ростислав Прядко');
-      this.say('Ростислав Прядко', 'Вы спасли мою карьеру и казну Союза! Я ваш должник — караваны Союза придут на Выставку!');
-    } else if (val === 'outplayed') {
-      this.giveChips(p, 1000, 'Переигранный договор Z07');
-      this.say('Эраст Вольный', 'БРАВО!! Вы подменили договор на себя прямо в четвёртом акте! Лучший спектакль за тридцать лет!');
-    } else {
-      this.say('Комиссар Бравина (радиограмма)', 'Прядко отозван в Элеватор. Благодарим за сигнал о растрате.');
-    }
-  }
-
-  private cmdZ08Resolve(p: Player, msg: any) {
-    if (this.leg.get('arms_side')) { this.deny(p, 'Это дело уже закрыто'); return; }
-    const side = (['everyone', 'raiders', 'union', 'order', 'nobody'].includes(msg.side) ? msg.side : 'nobody');
-    this.leg.set('arms_side', side);
-    this.room.giveXp(1600, 'Оружейная палата');
-    this.giveChips(p, side === 'everyone' ? 1200 : 600, 'Оружейная палата (Z08)');
-    const lines: Record<string, string> = {
-      everyone: 'Ящики ушли всем трём фракциям. Бизнес цветёт, но в долине становится жарче.',
-      raiders: 'Все стволы Артели ушли Королю Покрышек на Колесо.',
-      union: 'Все стволы Артели переданы Союзу Южных Общин.',
-      order: 'Все стволы Артели переданы Ордену Стального Купола.',
-      nobody: 'Мастер Ладыга перековывает Артель на мирных роботов-пахарей «Пахарь-1»! Будущее пашет землю!',
-    };
-    this.say('Мастер Ладыга', lines[side]);
-  }
-
-  private cmdZ09Action(p: Player, msg: any) {
-    if (this.crowd.outcome) return;
-    const kind = String(msg.kind ?? 'feed');
-    if (kind === 'feed') {
-      if (this.chipsOf(p) >= 80) this.room.take(p, CHIP_ITEM_ID, 80);
-      this.crowd.hunger = Math.max(0, this.crowd.hunger - 25);
-      this.crowd.anger = Math.max(0, this.crowd.anger - 18);
-      this.crowd.hope = Math.min(100, this.crowd.hope + 15);
-      this.say('Доктор Ада Кесс', 'Хлеб роздан у «Икаруса» — голод в Котловане отступает.');
-    } else if (kind === 'speech') {
-      this.crowd.anger = Math.min(100, this.crowd.anger + 20);
-      this.crowd.hope = Math.min(100, this.crowd.hope + 12);
-      this.say('Лёха «Гвоздь»', 'Речь у бочки-костра завела толпу! Сто первый готов штурмовать стену!');
-    } else if (kind === 'calm') {
-      this.crowd.anger = Math.max(0, this.crowd.anger - 20);
-      this.crowd.fear = Math.min(100, this.crowd.fear + 10);
-      this.say(p.name, 'Вы остудили горячие головы у Арки и отвели постовых.');
-    }
-  }
-
-  private cmdZ09Resolve(_p: Player, msg: any) {
-    if (this.crowd.outcome) return;
-    const path = ['fed', 'stormed', 'crushed', 'leader_gvozd', 'leader_ada'].includes(msg.path) ? String(msg.path) : 'leader_ada';
-    this.crowd.outcome = path;
-    this.leg.set('slum_uprising', path);
-    this.room.giveXp(1800, 'Сто первый');
-    if (path === 'stormed' || path === 'leader_gvozd') {
-      this.addVisitors(-1500, 'Бунт Сто первого');
-      this.say('Лёха «Гвоздь»', 'Сто первый прорвал заслоны! Этот свет принадлежит тем, кто его моет каждое утро!');
-    } else if (path === 'leader_ada') {
-      this.addVisitors(1200, 'Служебные ворота для Сто первого');
-      this.say('Доктор Ада Кесс', 'По Правилу 6 Устава Старшина открыл днём служебные ворота! Ни капли крови — и 1 200 новых гостей!');
-    } else if (path === 'fed') {
-      this.say('Доктор Ада Кесс', 'Котлован накормлен. Бунт предотвращён — люди запомнят вашу доброту.');
-    } else {
-      this.say('Директор', 'Порядок у внешней стены восстановлен! Вы — по-настоящему ценные посетители.');
-    }
-  }
-
-  private cmdZ10Resolve(p: Player, msg: any) {
-    if (this.leg.get('z10_outcome')) { this.deny(p, 'Это дело уже закрыто'); return; }
-    const path = String(msg.path ?? 'charter');
-    const freed = path !== 'deal';
-    this.leg.setMany({ shop_freed: freed, z10_outcome: path, zavtra_tech_access: true });
-    this.room.giveXp(2000, 'Подземный цех');
-    if (freed) {
-      this.addVisitors(-500, 'Освобождённые должники покинули Цех');
-      this.room.give(p, { guard_uniform: 1, exhibition_charter: 1 }, 'Подземный цех (Z10)');
-      if (path === 'charter') {
-        this.wantedLevel = 0;
-        this.say('Старшина', 'Правило 12 Устава 2077: «Труд посетителей не используется»! Нарушитель — Директор. Постовые, вскрыть затворы Цеха! Люди свободны!');
-      } else {
-        this.wantedLevel = 2;
-        this.say('Подземный цех', 'Шестьдесят работников вырвались на свободу! Доктор Ада принимает беглецов, а Директор в ярости!');
-      }
-    } else {
-      this.addVisitors(4000, 'Ускорение подготовки Открытия');
-      this.say('Директор', 'Мудрое решение! Цех работает в три смены — Торжественное открытие уже близко.');
-    }
-  }
-
-  private cmdZ11Board(p: Player, msg: any) {
-    const stage = String(msg.stage) as HeistStageId;
-    const stageDef = Object.hasOwn(COSMOS_HEIST_BOARD, stage) ? COSMOS_HEIST_BOARD[stage] : null;
-    if (!stageDef || this.heist.outcome) return;
-    const opt = stageDef.options.find(o => o.id === msg.optionId);
-    if (!opt) return;
-    if (opt.needFlag && !this.leg.get(opt.needFlag)) {
-      this.deny(p, `Этап «${opt.label}» требует предварительного флага (${opt.needFlag}).`);
-      return;
-    }
-    if (opt.costChips > 0 && this.heist.selected[stage] !== opt.id) {
-      if (!this.takeChipsOrCredit(p, 'cosmos', opt.costChips, false)) return;
-    }
-    this.heist.selected[stage] = opt.id;
-    this.say('Доска планирования «Космоса»', `${stageDef.title} → выбран подход: «${opt.label}».`);
-  }
 
   private heistStats() {
     let preparedCount = 0;
@@ -1445,30 +1215,6 @@ export class ZavtraController {
       }
     }
     return { preparedCount, stealthChance: Math.max(10, Math.min(96, stealth)), estimatedLoot: loot };
-  }
-
-  private cmdZ11Launch(p: Player) {
-    if (this.heist.outcome) { this.deny(p, 'Топливный бак «Космоса» уже ограблен!'); return; }
-    const { preparedCount, stealthChance, estimatedLoot } = this.heistStats();
-    if (preparedCount < 3) { this.deny(p, `Подготовьте минимум 3 этапа на доске планирования (сейчас ${preparedCount}/6).`); return; }
-
-    const rng = createRng(this.nextSeed(`heist_z11_${p.id}`));
-    const clean = rng.next() * 100 < stealthChance;
-    this.heist.outcome = clean ? 'clean' : 'loud';
-    const share = Math.round((clean ? estimatedLoot : estimatedLoot * 0.65) / Math.max(1, this.room.players.size));
-    for (const pl of this.room.players.values()) {
-      this.giveChips(pl, Math.min(6000, Math.round(share / 4)), 'Топливный бак «Космоса» (Z11)');
-      this.room.give(pl, { sun1_report: 1, orbita_ball: 1, cosmos_gold_chip: clean ? 3 : 1 }, 'Ограбление «Космоса»');
-    }
-    this.leg.setMany({ cosmos_robbed: this.heist.outcome, sun1_report_found: true, zavtra_tech_access: true });
-    this.room.giveXp(3000, 'Ограбление «Космоса»');
-    if (clean) {
-      this.say('Скарлетт «Сияние»', 'Пустой топливный бак… и ни одной царапины. Вы хороши. Но вы нашли мой отчёт «Пусть горит» — давайте поговорим как взрослые.');
-    } else {
-      this.wantedLevel = 3;
-      this.addVisitors(-1200, 'Перестрелка на ракете «Космоса»');
-      this.say('Скарлетт «Сияние»', 'ТРЕВОГА НА ФЕРМЕ! Они уносят золото и отчёт о «Солнце-1»! Закрыть «Космос»!');
-    }
   }
 
   private cmdZ12Boost(p: Player, msg: any) {
@@ -1497,14 +1243,6 @@ export class ZavtraController {
     }
   }
 
-  private cmdZ13Climb(p: Player) {
-    if (this.z13.apt58Open) return;
-    this.z13.apt58Open = true;
-    this.leg.setMany({ z13_apt58_open: true, zavtra_tech_access: true });
-    this.room.give(p, { gen_pass_1: 1, luchinsky_jacket: 1, mech_bird: 1 }, 'Квартира 58 Шпиля (Z13)');
-    this.say('Квартира 58 Шпиля', 'Тишина 23 октября 2077 года. Завтрак на двоих, рояль, детский рисунок Ани Зотовой на холодильнике — и кресло у западного окна с диктофоном.');
-  }
-
   private addZ13Fragment(frag: string) {
     if (!this.z13.fragments.includes(frag)) this.z13.fragments.push(frag);
     if (this.z13.fragments.length >= 4 && !this.z13.tapeRestored) {
@@ -1514,19 +1252,6 @@ export class ZavtraController {
       this.room.giveXp(2200, 'Голос настоящего Лучинского');
       this.say('Аркадий Лучинский (плёнка 23.10.2077)', '«Тот, кто придёт: открой ворота. Без билетов. Без счётчиков. Пусть будет праздник, за который никто не платит. А ленточку разрежьте вдвоём…»');
     }
-  }
-
-  private cmdZ13Fragment(p: Player, msg: any) {
-    const frag = ['guide7', 'erast', 'machine_hall', 'veta'].includes(msg.fragment) ? String(msg.fragment) : 'machine_hall';
-    if (!this.z13.apt58Open) this.cmdZ13Climb(p);
-    this.addZ13Fragment(frag);
-    const labels: Record<string, string> = {
-      guide7: 'Запись репетиции 22.10.2077 из памяти Гида-7',
-      erast: 'Семейная плёнка прадеда Эраста Вольного',
-      machine_hall: 'Перфолента «Рабочие записи А.С.Л.» из машинного зала',
-      veta: 'Последний куплет гимна «Утро» из нот певицы Веты',
-    };
-    this.say('Пульс-3', `Синхронизирован фрагмент плёнки (${this.z13.fragments.length}/4): ${labels[frag]}.`);
   }
 
   private cmdZ13Core947(p: Player) {

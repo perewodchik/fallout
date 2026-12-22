@@ -20,17 +20,37 @@ export function houseDoorDx(i: number, w: number, x: number) {
   for (const s of [0, 1.8, -1.8, 3.6, -3.6]) { const dx = Math.max(-lim, Math.min(lim, base + s)); if (!busy(dx)) return dx; }
   return base;
 }
+const WT = 0.3;
 /** Своё в лавке, что стоит на полу и сталкивается (индекс SLUM_SHOPS, plateau.ts): 13 — шиномонтаж, покрышки столбом.
  *  5 — казино «Подкова» (#128): не лавка с одним «бандитом», а свой зал (halls.ts, podkova): фасад глухой, дверь обита дерматином,
  *  E у двери — внутрь, к автоматам и костям */
 export const SHOP_EXTRA: Record<number, 'hall' | 'tyres'> = { 5: 'hall', 13: 'tyres' };
+/** Мебель ремесла в зале лавки, у стены, дальней от двери: [что, от этой стены, от фасада (середина), ширина, глубина, высота].
+ *  Отсюда и столкновение (slumHouseBoxes), и вид (SlumOverhaul.tsx, shopThing). Ближе 2,6 м к фасаду: дальше — проход за прилавок */
+export type ShopThing = 'bunk' | 'sofa' | 'bed' | 'bench' | 'radios' | 'cistern' | 'canisters' | 'hightable' | 'glasscase' | 'clock' | 'barber' | 'crates' | 'couch' | 'cabinet' | 'seats' | 'safe';
+const SHOP_THINGS: Record<number, [ShopThing, number, number, number, number, number][]> = {
+  0: [['bunk', 0.5, 1.45, 0.9, 2, 1.75], ['sofa', 2.3, 0.8, 1.6, 0.75, 0.85]],
+  1: [['bench', 0.45, 1.5, 0.75, 2, 0.95], ['safe', 1.7, 0.7, 0.7, 0.6, 1.3]],
+  2: [['cistern', 0.8, 1.5, 1.3, 1.3, 1.9], ['canisters', 2.4, 0.75, 1.2, 0.6, 0.8]],
+  3: [['hightable', 0.65, 1, 0.7, 0.7, 1.05], ['hightable', 0.65, 2.25, 0.7, 0.7, 1.05]],
+  4: [['glasscase', 0.45, 1.5, 0.65, 1.8, 1], ['clock', 1.6, 0.6, 0.5, 0.4, 2.1]],
+  6: [['bed', 0.85, 1.4, 1.4, 2, 0.95], ['sofa', 2.9, 0.8, 1.6, 0.75, 0.85]],
+  7: [['barber', 1.15, 1, 0.75, 0.8, 1.25], ['barber', 1.15, 2.3, 0.75, 0.8, 1.25]],
+  8: [['crates', 0.6, 1.5, 1, 1.8, 1.35]],
+  9: [['radios', 0.45, 1.5, 0.75, 2, 1.5]],
+  10: [['couch', 0.5, 1.45, 0.75, 1.95, 0.6], ['cabinet', 1.8, 0.6, 0.9, 0.4, 1.9]],
+  11: [['seats', 1.3, 1, 1.9, 0.55, 0.9], ['seats', 1.3, 2.1, 1.9, 0.55, 0.9]],
+  12: [['barber', 1.3, 1.5, 0.75, 0.8, 1.25], ['cabinet', 2.8, 0.6, 0.9, 0.4, 1.9]],
+};
+/** Мебель лавки на местах: x, z, размеры и wall — в какой стороне по x стена, к которой она прислонена */
+export const shopThings = (shop: number, x: number, w: number, front: number, door: number) => { const wall = door > x ? -1 : 1;
+  return (SHOP_THINGS[shop] ?? []).map(([t, u, v, tw, td, h]) => ({ t, x: x + wall * (w / 2 - WT - u), z: front - WT - v, w: tw, d: td, h, wall })); };
 /** В лавку входят ногами (проём с открытой дверью); в лавку-зал — через дверь со сценой */
 export const shopWalk = (shop: number) => shop >= 0 && SHOP_EXTRA[shop] !== 'hall';
 /** Дверь «Подковы» на улицу Сто первого: местные x, z линии фасада */
 export const PODKOVA_DOOR: [number, number] = (() => { const i = SLUM_FRONT.findIndex(h => SHOP_EXTRA[h[5]] === 'hall'), [x, z, w, d] = SLUM_FRONT[i]; return [x + houseDoorDx(i, w, x), z + d / 2]; })();
 /** Лавка изнутри: глубина зала от фасада, толщина стен */
 export const houseRoom = (d: number) => Math.min(d - 1.2, 6.5);
-const WT = 0.3;
 /** Коробки дома [x, z, w, d, этажей, лавка]: жильё — глухой корпус, лавка — стены первого этажа с проёмом, прилавок и полки, сверху этажи */
 export function slumHouseBoxes([x, z, w, d, f, shop]: [number, number, number, number, number, number], i: number): LBox[] {
   const H = 3.8 + (f - 1) * 3.1 + 0.6, front = z + d / 2;
@@ -49,6 +69,7 @@ export function slumHouseBoxes([x, z, w, d, f, shop]: [number, number, number, n
   out.push({ x: door - 0.57, z: front - 0.62, w: 0.08, d: 1.1, h: 2.2, kind: 'door' });                    // полотно распахнуто внутрь, к косяку
   const ex = SHOP_EXTRA[shop], sx = door > x ? -1 : 1;
   if (ex === 'tyres') out.push({ x: x + sx * (w / 2 - WT - 0.5), z: front - 1.2, w: 0.75, d: 0.75, h: 0.9, kind: 'prop' });
+  for (const t of shopThings(shop, x, w, front, door)) out.push({ x: t.x, z: t.z, w: t.w, d: t.d, h: t.h, kind: 'prop' });
   return out;
 }
 /** Прилавок поперёк зала, в 1,7 м от задней стены; проход за него — со стороны, дальней от двери. x, z, ширина, глубина */

@@ -9,7 +9,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { WC_WHERE, whereOf } from './wcWhere';
-import { adaptSegments } from './geoDetail';
+import { adaptSegments, bySize, trimFar } from './geoDetail';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { WORLD, RIDES, S, alarmOn, levelAt, type Box, type M00Door } from '@db/shared';
 import { net } from './net';
@@ -239,11 +239,11 @@ export class Build {
   sphere(mat: Mat, x: number, y: number, z: number, r: number) { return this.add(mat, new THREE.SphereGeometry(r, 18, 12), [x, y, z]); }
   torus(mat: Mat, x: number, y: number, z: number, r: number, t: number, rot?: V3, arc = Math.PI * 2) { return this.add(mat, new THREE.TorusGeometry(r, t, r > 2 ? 10 : 8, r > 2 ? 72 : r > 1 ? 44 : 28, arc), [x, y, z], rot); }
   meshes() {
-    return [...this.parts].map(([k, gs]) => { const m = new THREE.Mesh(mergeGeometries(gs.map(g => { for (const a of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(a)) g.deleteAttribute(a); return g; })), M()[k]); m.castShadow = k !== 'glass' && k !== 'ceil'; m.receiveShadow = true; m.raycast = noRay;
-      const w = this.where.get(k); if (w) {   // для проверки мира: рамка и строка каждого куска, как у PlateauKit
+    return [...this.parts].map(([k, raw]) => { const order = bySize(raw), gs = order.map(i => raw[i]), m = new THREE.Mesh(mergeGeometries(gs.map(g => { for (const a of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(a)) g.deleteAttribute(a); return g; })), M()[k]); m.castShadow = k !== 'glass' && k !== 'ceil'; m.receiveShadow = true; m.raycast = noRay; trimFar(m, gs);
+      const w0 = this.where.get(k), w = w0 && order.map(i => w0[i]); if (w) {   // для проверки мира: рамка и строка каждого куска, как у PlateauKit
         const pieces = new Float32Array(gs.length * 6), starts = new Int32Array(gs.length); let v = 0;
         gs.forEach((g, i) => { g.computeBoundingBox(); const b = g.boundingBox!; pieces.set([b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z], i * 6); starts[i] = v; v += g.attributes.position.count; });
-        Object.assign(m.userData, { pieces, starts, where: w, build: true, soft: Uint8Array.from(this.softs.get(k)!, v => +v) });
+        Object.assign(m.userData, { pieces, starts, where: w, build: true, soft: Uint8Array.from(order, i => +this.softs.get(k)![i]) });
       }
       return m; });
   }

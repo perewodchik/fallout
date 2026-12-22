@@ -13,9 +13,9 @@ import { Kit, Built, MT, rnd, W, noRay, type MK } from './PlateauKit';
 import { PAL } from './style/palette';
 import { PlateauLife } from './PlateauLife';
 import { ExpoTop } from './ExpoGate';
-import { SlumStreet, makeMesas, wastelandLook } from './SlumStreet';
+import { SlumStreet, makeMesas, wastelandLook, cityLook } from './SlumStreet';
 import { PlateauPark, hedgeGeo, shrubGeo } from './PlateauPark';
-import { DIRECTOR_SQ } from '@db/shared';
+import { DIRECTOR_SQ, DAY_MINUTES, clockRateFor } from '@db/shared';
 import { SlumOverhaul } from './SlumOverhaul';
 import { Prospekt } from './Prospekt';
 import {
@@ -586,10 +586,9 @@ function Colliders() {
 }
 
 // ——— толпа ———
-interface Walker { loop: number; off: number; sp: number; lat: number; inside: boolean; color: THREE.Color }
+interface Walker { loop: number; off: number; sp: number; lat: number; inside: boolean; look: Look; color: THREE.Color }
 const LOOPS = CROWD_LOOPS.map(l => { const pts = l.pts, seg: number[] = []; let len = 0; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; seg.push(Math.hypot(b[0] - a[0], b[1] - a[1])); len += seg[i]; } return { ...l, seg, len }; });
-const CLOTH = ['#8a6a4a', '#4b5a6a', '#6a4a5a', '#3f5f4f', '#9a8a6a', '#5a5a5a', '#a0522d', '#2f4f6f', '#7a7a3a', '#b8a888'];
-const WALKERS: Walker[] = (() => { const r = rnd(2077), out: Walker[] = []; LOOPS.forEach((l, li) => { for (let i = 0; i < l.n; i++) out.push({ loop: li, off: (i + r() * 0.8) / l.n, sp: (0.9 + r() * 0.6) * (r() < 0.5 ? 1 : -1), lat: (r() - 0.5) * 3.2, inside: l.inside, color: new THREE.Color(CLOTH[Math.floor(r() * CLOTH.length)]) }); }); return out; })();
+const WALKERS: Walker[] = (() => { const r = rnd(2077), out: Walker[] = []; LOOPS.forEach((l, li) => { for (let i = 0; i < l.n; i++) { const look = l.inside ? cityLook(out.length) : wastelandLook(out.length); out.push({ loop: li, off: (i + r() * 0.8) / l.n, sp: (0.9 + r() * 0.6) * (r() < 0.5 ? 1 : -1), lat: (r() - 0.5) * 3.2, inside: l.inside, look, color: new THREE.Color(look.suit) }); } }); return out; })();
 /** Где прохожий в момент t (местные координаты): позиция и направление */
 function walkerAt(w: Walker, t: number, out: { x: number; z: number; yaw: number }) {
   const l = LOOPS[w.loop]; let s = ((w.off * l.len + w.sp * t) % l.len + l.len) % l.len, i = 0;
@@ -597,6 +596,8 @@ function walkerAt(w: Walker, t: number, out: { x: number; z: number; yaw: number
   const a = l.pts[i], b = l.pts[(i + 1) % l.pts.length], f = s / Math.max(0.01, l.seg[i]), dx = (b[0] - a[0]) / l.seg[i], dz = (b[1] - a[1]) / l.seg[i];
   out.x = a[0] + (b[0] - a[0]) * f - dz * w.lat; out.z = a[1] + (b[1] - a[1]) * f + dx * w.lat; out.yaw = Math.atan2(dx * Math.sign(w.sp), dz * Math.sign(w.sp));
 }
+/** Секунды толпы по часам долины (без перехода через полночь), одни на всех */
+const crowdTime = () => { const c = net.clock; return (c.day * DAY_MINUTES + c.t + (c.at ? (performance.now() - c.at) / 1000 * c.rate : 0)) / clockRateFor(); };
 /** Ближние прохожие — настоящие персонажи (SLOTS), силуэты — только дальше SIL м: столбик-человек в пяти шагах был на снимке 19.12 (STYLE §12) */
 const NEAR = 50, SLOTS = 16, SIL = 30;
 const crowd = { x: new Float32Array(WALKERS.length), z: new Float32Array(WALKERS.length), yaw: new Float32Array(WALKERS.length), on: new Uint8Array(WALKERS.length), slot: new Int16Array(SLOTS).fill(-1) };
@@ -609,9 +610,12 @@ function silhouette() {
 function Crowd() {
   const im = useMemo(() => { const m = new THREE.InstancedMesh(silhouette(), new THREE.MeshStandardMaterial({ roughness: 0.9 }), WALKERS.length); WALKERS.forEach((w, i) => m.setColorAt(i, w.color)); m.castShadow = false; m.raycast = noRay; m.frustumCulled = false; m.userData.passable = true; return m; }, []);   // толпа — люди, а не стены: проверка мира её не считает
   const tmp = useMemo(() => ({ o: { x: 0, z: 0, yaw: 0 }, m: new THREE.Matrix4(), q: new THREE.Quaternion(), p: new THREE.Vector3(), s: new THREE.Vector3(1, 1, 1), e: new THREE.Euler() }), []);
-  const next = useRef(0);
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime, night = isBetween(net.worldTimeNow(), '23:00', '07:00'), mx = net.me.x - X0, mz = net.me.z;
+  const next = useRef(0), walk = useRef(-1e6);
+  useFrame(({ clock }, dt) => {
+    // шаг толпы — по часам долины: у обоих игроков прохожий в одном месте. Мелкое расхождение догоняем шагом чуть быстрее, скачок часов (привал) — сразу
+    const goal = crowdTime(); walk.current += dt; const off = goal - walk.current; const even = Math.abs(net.clock.rate - clockRateFor()) < 0.01;   // часы стоят или бегут (привал) — толпа идёт своим шагом
+    if (walk.current < dt || (even && Math.abs(off) > 4)) walk.current = goal; else if (even) walk.current += Math.max(-0.2 * dt, Math.min(0.2 * dt, off));
+    const t = walk.current, night = isBetween(net.worldTimeNow(), '23:00', '07:00'), mx = net.me.x - X0, mz = net.me.z;
     let n = 0;
     WALKERS.forEach((w, i) => {
       walkerAt(w, t, tmp.o); const on = !(night && w.inside); crowd.x[i] = tmp.o.x; crowd.z[i] = tmp.o.z; crowd.yaw[i] = tmp.o.yaw; crowd.on[i] = on ? 1 : 0;
@@ -621,7 +625,7 @@ function Crowd() {
     });
     im.count = n; im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
     // раз в 0,3 с: ближайшие прохожие получают настоящих персонажей (кто ушёл дальше — отдаёт место)
-    if (t < next.current) return; next.current = t + 0.3;
+    if (clock.elapsedTime < next.current) return; next.current = clock.elapsedTime + 0.3;
     const d2 = (i: number) => (crowd.x[i] - mx) ** 2 + (crowd.z[i] - mz) ** 2;
     for (let s = 0; s < SLOTS; s++) { const i = crowd.slot[s]; if (i >= 0 && (!crowd.on[i] || d2(i) > (NEAR + 6) ** 2)) crowd.slot[s] = -1; }
     const want = WALKERS.map((_, i) => i).filter(i => crowd.on[i] && !crowd.slot.includes(i) && d2(i) < NEAR * NEAR).sort((a, b) => d2(a) - d2(b));
@@ -629,14 +633,15 @@ function Crowd() {
   });
   return <primitive object={im} />;
 }
-const LOOKS: Look[] = Array.from({ length: SLOTS }, (_, i) => wastelandLook(i + 2));   // не комбинезоны Убежища: одежда пустоши
-const EXTRA = { bracelet: false, weapon: false };
+const EXTRA = { in: { bracelet: false, weapon: false, outfit: 'city' as const }, out: { bracelet: false, weapon: false, outfit: 'work' as const } };   // не комбинезоны Убежища
 /** Один из ближних прохожих — настоящий персонаж; кого он изображает, решает Crowd */
 function Passer({ slot }: { slot: number }) {
-  const ch = useCharacter(LOOKS[slot], 'walk', EXTRA);
+  const [who, setWho] = useState(-1), w = WALKERS[who];   // облик — у прохожего, а не у места: раньше один и тот же человек менял лицо
+  const ch = useCharacter(w?.look, 'walk', w?.inside ? EXTRA.in : EXTRA.out);
   const g = useRef<THREE.Group>(null!);
   useFrame((_, dt) => {
-    if (!ch || !g.current) return; const i = crowd.slot[slot]; g.current.visible = i >= 0; if (i < 0) return;
+    const i = crowd.slot[slot]; if (i >= 0 && i !== who) setWho(i);
+    if (!ch || !g.current) return; g.current.visible = i >= 0 && i === who; if (i < 0) return;
     g.current.position.set(W(crowd.x[i]), 0, crowd.z[i]); ch.root.rotation.y = crowd.yaw[i];
     if (ch.anim !== 'walk') ch.play('walk', { fade: 0.2 }); ch.update(dt);
   });

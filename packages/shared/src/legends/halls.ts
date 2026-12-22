@@ -7,7 +7,7 @@ import type { Interactable, NpcLook, DlgNode, DlgOption } from '../mission.ts';
 import type { Ride } from '../rides.ts';
 import type { Chair } from '../chairs.ts';
 import { S } from '../stages.ts';
-import { PLATEAU as P, FUTURE_HOUSES, LIDA_DOOR, pw } from './plateau.ts';
+import { PIT_GRATE, PLATEAU as P, FUTURE_HOUSES, LIDA_DOOR, pw } from './plateau.ts';
 import { PODKOVA_DOOR } from './slumRooms.ts';
 
 export type HallId = 'cosmos' | 'slots' | 'bar' | 'spire' | 'aurora' | 'sun' | 'orbita' | 'apt58' | 'clinic' | 'tseh' | 'house7' | 'shack' | 'podkova';
@@ -208,6 +208,13 @@ export const HALL_CHAIRS: Chair[] = [
 
 // ——— точки E ———
 const ST = [S.light, S.raiders, S.ford, S.gate, S.ask, S.hub];
+/** Z13: куски последней плёнки Лучинского — у кого лежат и по какому флагу найдены. Одно описание для сервера, окна Шпиля и журнала */
+export const TAPE_PARTS: { id: string; flag: string; name: string; where: string; got: string }[] = [
+  { id: 'machine_hall', flag: 'z13_punch', name: 'Перфолента из машинного зала', where: '45-й этаж, столик у кресла', got: 'Тут он спорит сам с собой про ворота.' },
+  { id: 'erast', flag: 'z13_erast', name: 'Семейная плёнка Эраста', where: 'Спросите Эраста Вольного в театре «Аврора» про прадеда', got: 'Прадед Эраста держал ему микрофон.' },
+  { id: 'guide7', flag: 'z02_done', name: 'Запись репетиции', where: 'Пройдите экскурсию Ларисы Павловны до конца', got: 'Она лежала в путеводителе, на гибкой пластинке.' },
+  { id: 'veta', flag: 'z11_song', name: 'Последний куплет «Утра»', where: 'Уговорите Вету из «Космоса» спеть его', got: 'Вета помнит слова, которых в нотах нет.' },
+];
 const I = (id: string, name: string, [x, z]: [number, number], r: number, to?: [number, number]): Interactable => ({ id, name, x, z, r, hold: 0, stages: ST, place: true, ...(to ? { to } : {}) });
 const L = (h: HallId, x: number, z: number): [number, number] => [HALLS[h].cx + x, z];
 /** Куда входят и откуда выходят: у двери в южной стене */
@@ -243,6 +250,7 @@ export const HALL_INTERACT: Interactable[] = [
   // клиника: грузовой лифт в цех и обратно
   { ...I('zh_flift_down', 'Грузовой лифт: вниз', L('clinic', 6, -9.8), 1.8, L('tseh', -9, -8.6)), needs: 'z10_job' }, I('zh_flift_up', 'Грузовой лифт: наверх, в клинику', L('tseh', -9, -9.8), 1.8, L('clinic', 6, -8.6)),
   I('zh_drink_orbita', 'Ужин «Лунная дорожка» за 40 жетонов', L('orbita', 14.6, 6), 1.8),
+  I('zq_punch', 'Перфолента на столике: переписать', L('sun', -2.9, 5.7), 1.3),
   I('zq_recorder', 'Диктофон: послушать', L('apt58', -2.2, -5.2), 1.4), { ...I('zq_letters', 'Письма на столе: взять', L('apt58', 5.6, -5.6), 1.4), gone: 'z13_letters' },
   { ...I('zq_ledger', 'Шкаф Баргузиных: взять Книгу должников', L('house7', -10.6, 1.4), 1.3), needs: 'z03_heard', gone: 'z03_book' },
   { ...I('zq_breaker', 'Рубильник конвейера: выключить', L('tseh', 15.6, -6), 1.5), needs: 'z10_job', gone: 'z10_home' },
@@ -272,7 +280,10 @@ const cabRide = (a: LiftCab, b: LiftCab, label: string): Ride => { const v = (c:
 /** Какая кабина откуда и куда везёт: двери и табло обеих — по сцене (SpireLift.tsx) */
 export const CAB_RIDES: Record<string, [from: keyof typeof LIFT_CABS, to: keyof typeof LIFT_CABS]> = { zh_up_orbita: ['spireW', 'orbita'], zh_out_orbita: ['orbita', 'spireW'], zh_up_sun: ['spireE', 'sun'], zh_out_sun: ['sun', 'spireE'] };
 const lift = (a: [number, number], az: number, b: [number, number], bz: number, label: string): Ride => ({ in: 1.6, out: 1.4, from: [[a[0], 0, a[1]], [a[0], 0, a[1] + az]], to: [[b[0], 0, b[1] + bz], [b[0], 0, b[1]]], pose: 'walk', label });
+const PIT_OUT = L('cosmos', 3.1, 1), pit0 = (y: number): [number, number, number] => { const [x, z] = pw(PIT_GRATE[0], PIT_GRATE[1]); return [x, y, z]; };
 export const HALL_RIDES: Record<string, Ride> = {
+  // Z11: из решётки у ракеты — по скобам вниз и вверх, под люк бака, мимо зала с охраной
+  zq_pit: { in: 2.2, out: 1.8, from: [[...pit0(0)], [...pit0(-1.9)]], to: [[PIT_OUT[0], -1.8, PIT_OUT[1]], [PIT_OUT[0], 0, PIT_OUT[1]]], pose: 'climb', label: 'Пусковая шахта · под ракету' },
   zh_up_orbita: cabRide(LC.spireW, LC.orbita, 'Лифт Шпиля · 40-й этаж'), zh_out_orbita: cabRide(LC.orbita, LC.spireW, 'Лифт Шпиля · вестибюль'),
   zh_up_58: lift(L('sun', 7.6, 9.4), 1, L('apt58', 0, 5.2), 1.6, 'Служебная лестница · 58-й этаж'), zh_out_58: lift(L('apt58', 0, 6.8), 1, L('sun', 7.6, 8.4), -1.2, 'Лестница · машинный зал'),
   zh_flift_down: lift(L('clinic', 6, -9.6), -1, L('tseh', -9, -8.6), 1.6, 'Грузовой лифт · вниз'), zh_flift_up: lift(L('tseh', -9, -9.6), -1, L('clinic', 6, -8.6), 1.6, 'Грузовой лифт · клиника'),
@@ -491,7 +502,9 @@ export const HALL_DIALOGS: Record<string, Record<string, DlgNode>> = {
       { text: 'Мы передумали. Сыграем ваших южан.', ok: 'cast', needFlag: 'z07_heard', hideFlag: ['z07_join', 'z07_done'] },
       { text: 'Первая сцена сыграна. Что дальше?', ok: 's2', needFlag: 'z07_s1', hideFlag: ['z07_s2', 'z07_done'] },
       { text: 'А звонок когда?', ok: 's3', needFlag: 'z07_s2', hideFlag: ['z07_s3', 'z07_done'] },
+      { text: 'Ваш прадед знал Лучинского?', ok: 'ded', needFlag: 'z13_heard', hideFlag: 'z13_erast' },
       { text: 'Когда представление?', ok: 'show' }, { text: 'Можно нам на сцену?', ok: 'stage' }, { text: 'Тут все актёры?', ok: 'fake' }, { text: 'Мы пойдём.', ok: 'bye' }]),
+    ded: { ...er('Прадед носил за ним микрофон и термос. Дома осталась плёнка: семейный ужин, а на обороте Аркадий Семёнович репетирует речь. Нате, перепишите. Мы под неё двадцать лет котлеты жарим.', [{ text: 'Спасибо.', ok: 'bye' }]), mark: 'z13_erast' },
     show: er('Каждый вечер с семи до одиннадцати. Занавес, свет, танцы, Галочка в третьем ряду плачет. Вход свободный, выход через кассу.', [{ text: 'А нам выступить можно?', ok: 'stage' }, { text: 'Придём.', ok: 'bye' }]),
     stage: er('Вечером подойдите к рампе и нажмите на публику, то есть выступите. Раз в день зал бросает жетоны. Вдвоём платят больше: дуэт жалостнее.', [{ text: 'Попробуем.', ok: 'bye' }]),
     // Z07 «Карнавальная ночь»: атташе Союза проиграл труппе казённые облигации, Эрасту нужны ещё двое на роли «наследников с юга»

@@ -1,7 +1,7 @@
 // Общие кирпичики города «Прогресс»: материалы, сборщик мешей с UV в метрах, сид-генератор. Пользуются Plateau.tsx и PlateauLife.tsx
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
-import { adaptSegments } from './geoDetail';
+import { adaptSegments, bySize, trimFar } from './geoDetail';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PLATEAU_X0 } from '@db/shared';
 import { pbr } from './pbr';
@@ -172,11 +172,12 @@ export class Kit {
   torus(m: MK, x: number, y: number, z: number, R: number, r: number, rot: [number, number, number] = [0, 0, 0], arc = Math.PI * 2) { return this.add(m, new THREE.TorusGeometry(R, r, 8, Math.max(24, Math.round(R * 6)), arc), x, y, z, rot); }
   meshes() {
     const M = MT();
-    return [...this.parts].map(([k, gs]) => {
+    return [...this.parts].map(([k, raw]) => {
+      const order = bySize(raw), gs = order.map(i => raw[i]), boxy = this.boxy.get(k), where = this.where.get(k);
       // рамки и начала кусков — для проверки мира (tools/world-check): слитый меш в полгорода иначе проверить нельзя
       const pieces = new Float32Array(gs.length * 6), starts = new Int32Array(gs.length); let v = 0;
       gs.forEach((g, i) => { g.computeBoundingBox(); const b = g.boundingBox!; pieces.set([b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z], i * 6); starts[i] = v; v += g.attributes.position.count; });
-      const m = new THREE.Mesh(mergeGeometries(gs), M[k]); m.castShadow = !SHADOWLESS.has(k); m.receiveShadow = true; m.raycast = noRay; m.userData.pieces = pieces; m.userData.starts = starts; m.userData.boxy = Uint8Array.from(this.boxy.get(k) ?? []); if (this.where.has(k)) m.userData.where = this.where.get(k); return m;
+      const m = new THREE.Mesh(mergeGeometries(gs), M[k]); m.castShadow = !SHADOWLESS.has(k); m.receiveShadow = true; m.raycast = noRay; m.userData.pieces = pieces; m.userData.starts = starts; m.userData.boxy = Uint8Array.from(boxy ? order.map(i => +boxy[i]) : []); if (where) m.userData.where = order.map(i => where[i]); trimFar(m, gs); return m;
     });
   }
 }

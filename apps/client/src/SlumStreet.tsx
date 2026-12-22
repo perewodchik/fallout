@@ -54,7 +54,8 @@ function makeHouses(k: Kit) {
       for (const [a, b] of gaps) { k.box(skin, W((a + b) / 2), 0.31, front - 0.15, b - a, 0.62, 0.3); k.box(skin, W((a + b) / 2), (2.48 + F) / 2, front - 0.15, b - a, F - 2.48, 0.3); }
       k.box(skin, door, (2.3 + F) / 2, front - 0.15, 1.2, F - 2.3, 0.3);
       for (const s of [-1, 1]) k.box('concrete', door + s * 0.68, 1.2, front + 0.05, 0.16, 2.5, 0.12); k.box('concrete', door, 2.38, front + 0.05, 1.5, 0.16, 0.12); k.box('concrete', door, 0.03, front - 0.1, 1.2, 0.06, 0.5);
-      k.box('dark', door - 0.57, 1.12, front - 0.62, 0.05, 2.2, 1.1); k.box('gold', door - 0.6, 1.05, front - 1.05, 0.04, 0.04, 0.14);   // полотно у косяка, ручка
+      k.box('planks', door - 0.57, 1.12, front - 0.62, 0.05, 2.2, 1.1); k.box('gold', door - 0.52, 1.05, front - 1.05, 0.06, 0.04, 0.14);   // дощатое полотно у косяка, ручка
+      for (const y of [0.35, 1.9]) k.box('steel', door - 0.538, y, front - 0.62, 0.014, 0.09, 1.0);   // две полосы петель: полотно читается дверью, а не чёрной плитой
       // входной фонарик и порожек-ступенька у каждой открытой лавки (#129)
       k.box('concrete', door, 0.05, front + 0.36, 1.5, 0.1, 0.55);
       k.box('steel', door, 2.56, front + 0.22, 0.04, 0.04, 0.36); k.sphere('lampN', door, 2.48, front + 0.38, 0.075);
@@ -204,9 +205,14 @@ function Wrecks() {
 
 /** Люди у дверей лавок: стоят, курят, ждут. Видны только вблизи */
 const WEAR = [PAL.sandDark, PAL.wood, PAL.rust, PAL.concreteDark, PAL.navy, PAL.teal, PAL.woodDark];
-export const wastelandLook = (i: number): Look => ({ ...randomLook(), suit: WEAR[i % WEAR.length], trim: WEAR[(i + 3) % WEAR.length], num: '', dirt: 0.3 + (i % 4) * 0.12 });
+/** Облик по номеру: у всех игроков и при каждой встрече один и тот же человек */
+const lookRnd = (i: number) => rnd(Math.imul(i + 1, 0x9e3779b1));
+export const wastelandLook = (i: number): Look => ({ ...randomLook(false, lookRnd(i)), suit: WEAR[i % WEAR.length], trim: WEAR[(i + 3) % WEAR.length], num: '', dirt: 0.3 + (i % 4) * 0.12 });
+/** Гости Выставки: чистые костюмы и платья-жакеты цвета выгоревшей эмали — издалека отличимы от Сто первого */
+const CITY: [string, string][] = [[PAL.cream, PAL.coral], [PAL.navy, PAL.mustard], [PAL.teal, PAL.navy], [PAL.concrete, PAL.coral], [PAL.coral, PAL.navy], [PAL.sand, PAL.teal], [PAL.steel, PAL.mustard], [PAL.mustard, PAL.navy]];
+export const cityLook = (i: number): Look => { const [suit, trim] = CITY[i * 5 % CITY.length]; return { ...randomLook(false, lookRnd(i + 500)), suit, trim, num: '', dirt: 0.02 }; };
 const LOITER = SLUM_FRONT.filter(h => h[5] >= 0).slice(0, 8).map(([x, , w, , , s], i) => ({ x: x + (i % 2 ? -1 : 1) * Math.min(2.5, w / 3), z: FZ + 1.1, yaw: (i % 3 - 1) * 0.5, look: { ...wastelandLook(i), ...(SLUM_SHOPS[s].red ? { sex: 'f' as const } : {}) } }));
-const EXTRA = { bracelet: false, weapon: false };
+const EXTRA = { bracelet: false, weapon: false, outfit: 'work' as const };
 function Loiterer({ i }: { i: number }) {
   const L = LOITER[i], ch = useCharacter(L.look, 'idle', EXTRA), g = useRef<THREE.Group>(null!);
   useFrame((_, dt) => { if (!ch || !g.current) return; const near = inPlateau(net.me.x) && Math.hypot(net.me.x - W(L.x), net.me.z - L.z) < 70; g.current.visible = near; if (near) ch.update(dt); });

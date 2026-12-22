@@ -5,7 +5,7 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { PLATEAU, PLATEAU_X0, ARCH_KASSY, CARAVANS, ALL_SHACKS, SLUM_FENCES, fenceSpans, SLUM_FRONT, SLUM_SHOPS, SLUM_FRONT_Z, LIDA_SHACK, houseDoorDx, houseRoom, shopCounter, shopWalk, SHOP_FLOOR, slumFrontH, SLUM_ROAD, ARCH_PLAZA, ROAD_HOLES, SERP_POINTERS, POINTER_Z, RULES_SIGN, BAR, SLUM_BUMPS, ARCH_VENDORS, SLUM_POOR, vendorStall, KASSA, shackCells, shackFurniture, shackCellAt, type ShackCell, SLUM_GUIDES, GUIDE_H, guideY, TURN_ROTORS, TURNSTILES, turnstileX, rideTime, TOP_STATION_PLAT, TOP_STATION_STAIRS, SERP_GATE_Z, SLUM_DEEP_LAMPS, SLUM_DEEP_FIRES, SLUM_DEEP_BENCHES } from '@db/shared';
+import { PLATEAU, PLATEAU_X0, ARCH_KASSY, CARAVANS, ALL_SHACKS, SLUM_FENCES, fenceSpans, SLUM_FRONT, SLUM_SHOPS, SLUM_FRONT_Z, LIDA_SHACK, houseDoorDx, houseRoom, shopCounter, shopThings, shopWalk, SHOP_FLOOR, slumFrontH, SLUM_ROAD, ARCH_PLAZA, ROAD_HOLES, SERP_POINTERS, POINTER_Z, RULES_SIGN, BAR, SLUM_BUMPS, ARCH_VENDORS, SLUM_POOR, vendorStall, KASSA, shackCells, shackFurniture, shackCellAt, type ShackCell, SLUM_GUIDES, GUIDE_H, guideY, TURN_ROTORS, TURNSTILES, turnstileX, rideTime, TOP_STATION_PLAT, TOP_STATION_STAIRS, SERP_GATE_Z, SLUM_DEEP_LAMPS, SLUM_DEEP_FIRES, SLUM_DEEP_BENCHES } from '@db/shared';
 import { Kit, MT, W, rnd, noRay, std, type MK } from './PlateauKit';
 import { makeMonorailCar } from './MonorailTrain';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -269,17 +269,6 @@ function makeVendors(kk: Kit) {
     }
   }
 }
-/** Продавцы за прилавками лавок (#113: в лавку вошёл — за прилавком человек, а не пусто). Стоят между полками и прилавком, лицом к двери;
- *  только вид — торгуют барахольщики у Арки и жители со своими разговорами. Рисуются, когда игрок ближе 35 м */
-const SELLERS = SLUM_FRONT.flatMap(([x, , w, d, , s], hi) => { if (!shopWalk(s)) return [];
-  const zb = SLUM_FRONT_Z - houseRoom(d), [cx, , cw] = shopCounter(x, w, zb, x + houseDoorDx(hi, w, x));
-  return [{ x: cx + ((hi % 3) - 1) * Math.max(0, cw / 2 - 0.6), z: zb + 0.93, look: { ...wastelandLook(hi + 5), ...(SLUM_SHOPS[s].red ? { sex: 'f' as const } : {}) } }]; });
-const SELLER_KIT = { bracelet: false, weapon: false };
-function Seller({ i }: { i: number }) {
-  const S = SELLERS[i], ch = useCharacter(S.look, 'idle', SELLER_KIT), g = useRef<THREE.Group>(null!);
-  useFrame((_, dt) => { if (!ch || !g.current) return; const near = Math.hypot(net.me.x - W(S.x), net.me.z - S.z) < 35; g.current.visible = near; if (near) ch.update(dt); });
-  return <group ref={g} position={[W(S.x), 0, S.z]}>{ch && <primitive object={ch.root} />}</group>;
-}
 /** #081 ротор открытого турникета проворачивается на 120°, когда герой проходит его сценой (zp_turn_in / zp_turn_out): толкают штангу
  *  по ходу движения — на вход к северу, на выход к югу. Ось наклонена к проходу, как у тумбы в Plateau.tsx; три штанги, так что после
  *  поворота ротор выглядит как до него — помнить угол не нужно */
@@ -374,6 +363,35 @@ const GOODS: Goods[] = [
   { c: ['dark', 'teal', 'cream'], kind: 'mix' }, { c: ['cream', 'red', 'mint'], kind: 'box' }, { c: ['dark', 'red', 'blue'], kind: 'box' },
   { c: ['dark', 'cream', 'pink'], kind: 'mix' }, { c: ['dark', 'steel'], kind: 'tyre' },
 ];
+/** Одна вещь ремесла в лавке. a — вдоль x от стены в зал, b — вдоль z; размеры те же, что у коробки столкновения (slumRooms.ts) */
+function shopThing(k: ReturnType<typeof K>, q: ReturnType<typeof shopThings>[number], shop: number) {
+  const { w, d, h, wall } = q, H = Math.PI / 2, X = (a: number) => W(q.x - wall * a), Z = (b: number) => q.z + b;
+  const box = (m: SK, a: number, y: number, b: number, bw: number, bh: number, bd: number, r = 0) => k.box(m, X(a), y, Z(b), bw, bh, bd, r), cyl = (m: SK, a: number, y: number, b: number, r: number, ch: number, r2 = r, seg = 12, rot?: [number, number, number]) => k.cyl(m, X(a), y, Z(b), r, ch, r2, seg, rot);
+  const legs = (m: SK, y: number, t = 0.06) => { for (const s of [-1, 1]) for (const e of [-1, 1]) box(m, s * (w / 2 - t), y / 2, e * (d / 2 - t), t, y, t); };
+  const bedding = (y: number, m: SK) => { box('cream', 0, y + 0.07, 0, w - 0.08, 0.14, d - 0.1); box(m, 0, y + 0.13, d * 0.14, w - 0.02, 0.08, d * 0.66); box('cream', 0, y + 0.19, -d / 2 + 0.28, w * 0.66, 0.1, 0.34, 0.06); };
+  switch (q.t) {
+    case 'bunk': for (const s of [-1, 1]) for (const e of [-1, 1]) cyl('rust', s * (w / 2 - 0.03), h / 2, e * (d / 2 - 0.03), 0.025, h, 0.025, 8);
+      for (const y of [0.38, 1.28]) { box('steel', 0, y, 0, w, 0.05, d); bedding(y + 0.02, y < 1 ? 'tarpG' : 'canvasR'); } for (const y of [0.6, 0.9, 1.2, 1.5]) cyl('steel', 0, y, d / 2 - 0.03, 0.016, w - 0.05, 0.016, 6, [0, 0, H]); break;
+    case 'bed': box('planks', 0, 0.2, 0, w, 0.3, d); bedding(0.35, 'canvasR'); box('peel', 0, h / 2, -d / 2 + 0.04, w, h, 0.07); break;
+    case 'couch': legs('steel', 0.46, 0.05); box('dark', 0, 0.5, 0, w, 0.1, d); box('cream', 0, 0.56, 0.1, w - 0.1, 0.02, d - 0.3); box('dark', 0, 0.6, -d / 2 + 0.2, w - 0.08, 0.1, 0.36); break;
+    case 'sofa': box(shop === 6 ? 'canvasR' : 'canvasG', 0, 0.27, -0.03, w, 0.34, d - 0.1); box(shop === 6 ? 'canvasR' : 'canvasG', 0, 0.55, d / 2 - 0.1, w, 0.6, 0.18); for (const s of [-1, 1]) box('planks', s * (w / 2 - 0.05), 0.36, 0, 0.1, 0.56, d); box('mustard', 0.4, 0.55, 0.08, 0.36, 0.32, 0.12, 0.2); break;
+    case 'bench': case 'radios': legs('planks', 0.84, 0.08); box('planks', 0, 0.87, 0, w, 0.07, d); box('planks', 0, 0.3, 0, w - 0.1, 0.04, d - 0.1); box('plywood', -w / 2 + 0.03, 1.45, 0, 0.03, 0.9, d);
+      if (q.t === 'bench') { box('steel', 0.18, 0.98, 0.7, 0.16, 0.16, 0.2); cyl('dark', 0.32, 1, 0.7, 0.015, 0.26, 0.015, 6, [H, 0, 0]); for (let i = 0; i < 3; i++) { cyl('dark', -0.31, 1.25 + i * 0.22, -0.15, 0.018, 0.95, 0.018, 7, [H, 0, 0]); box('planks', -0.31, 1.22 + i * 0.22, 0.42, 0.04, 0.12, 0.34); } for (let i = 0; i < 9; i++) cyl('gold', 0.05 + (i % 3) * 0.05, 0.94, -0.6 + Math.floor(i / 3) * 0.05, 0.012, 0.07, 0.012, 6); box('tarpG', 0, 0.42, -0.5, 0.4, 0.2, 0.5); }
+      else { for (let i = 0; i < 3; i++) { const b = -0.68 + i * 0.66; box((['peel', 'cream', 'corrCoral'] as const)[i], -0.12, 1.07, b, 0.3, 0.32, 0.46); box('dark', 0.035, 1.12, b, 0.01, 0.16, 0.36); for (const e of [-1, 1]) cyl('gold', 0.045, 0.98, b + e * 0.13, 0.03, 0.03, 0.03, 10, [0, 0, H]); } for (let i = 0; i < 6; i++) { cyl('glass', -0.2, 1.52, -0.75 + i * 0.3, 0.035, 0.12, 0.035, 8); cyl('dark', -0.2, 1.44, -0.75 + i * 0.3, 0.03, 0.04, 0.03, 8); } box('planks', -0.22, 1.41, 0, 0.24, 0.03, d - 0.1); cyl('rust', 0.1, 0.42, 0.4, 0.22, 0.2, 0.22, 14); } break;
+    case 'safe': box('dark', 0, h / 2, 0, w, h, d); box('steel', 0, h / 2, -d / 2 - 0.005, w - 0.12, h - 0.14, 0.02); cyl('gold', 0.05, h * 0.55, -d / 2 - 0.03, 0.07, 0.04, 0.07, 14, [H, 0, 0]); break;
+    case 'cistern': for (const s of [-1, 1]) box('planks', s * 0.4, 0.2, 0, 0.16, 0.4, d); cyl('blue', 0, 1.1, 0, w / 2 - 0.02, 1.4, w / 2 - 0.02, 24); for (const y of [0.45, 1.1, 1.75]) cyl('steel', 0, y, 0, w / 2, 0.05, w / 2, 24); cyl('steel', 0, 1.84, 0, 0.3, 0.08, 0.3, 16); cyl('gold', w / 2 + 0.06, 0.62, 0, 0.03, 0.16, 0.03, 8, [0, 0, H]); box('red', w / 2 + 0.1, 0.7, 0, 0.03, 0.03, 0.14); cyl('steel', w / 2 + 0.12, 0.14, 0, 0.14, 0.28, 0.17, 12); break;
+    case 'canisters': for (let i = 0; i < 6; i++) { const a = -0.42 + (i % 3) * 0.42, y = i < 3 ? 0.2 : 0.6; box(i % 2 ? 'blue' : 'glass', a, y, 0, 0.34, 0.38, 0.5); cyl('dark', a, y + 0.2, -0.14, 0.04, 0.04, 0.04, 8); } break;
+    case 'hightable': cyl('steel', 0, 0.02, 0, 0.24, 0.04, 0.24, 16); cyl('steel', 0, 0.5, 0, 0.035, 1, 0.035, 8); cyl('planks', 0, h - 0.03, 0, w / 2, 0.06, w / 2, 20); cyl('glass', 0.1, h + 0.05, 0.08, 0.03, 0.1, 0.035, 8); cyl('glass', -0.12, h + 0.05, -0.04, 0.03, 0.1, 0.035, 8); cyl('glass', 0.02, h + 0.13, -0.15, 0.045, 0.26, 0.04, 8); cyl('cream', -0.05, h + 0.01, 0.17, 0.09, 0.02, 0.1, 12); break;
+    case 'glasscase': box('planks', 0, 0.3, 0, w, 0.6, d); box('glass', 0, 0.8, 0, w - 0.03, 0.38, d - 0.03); for (const s of [-1, 1]) for (const e of [-1, 1]) box('gold', s * (w / 2 - 0.012), 0.8, e * (d / 2 - 0.012), 0.025, 0.4, 0.025); box('planks', 0, h - 0.01, 0, w, 0.03, d); box('canvasR', 0, 0.61, 0, w - 0.06, 0.02, d - 0.06); for (let i = 0; i < 5; i++) { cyl('gold', 0.12, 0.66, -0.7 + i * 0.34, 0.045, 0.02, 0.045, 14); box(i % 2 ? 'steel' : 'gold', -0.12, 0.66, -0.62 + i * 0.3, 0.1, 0.06, 0.08, i); } break;
+    case 'clock': box('planks', 0, h / 2, 0, w - 0.1, h, d - 0.06); box('planks', 0, 0.12, 0, w, 0.24, d); box('planks', 0, h - 0.22, 0, w, 0.44, d); cyl('cream', 0, h - 0.24, -d / 2 - 0.005, 0.16, 0.02, 0.16, 20, [H, 0, 0]); box('dark', 0, h - 0.19, -d / 2 - 0.02, 0.015, 0.1, 0.01); box('dark', 0.03, h - 0.24, -d / 2 - 0.02, 0.07, 0.015, 0.01); box('dark', 0, 0.95, -d / 2 + 0.025, 0.24, 1, 0.01); cyl('gold', 0.03, 0.75, -d / 2 + 0.015, 0.06, 0.01, 0.06, 14, [H, 0, 0]); break;
+    case 'barber': {   // кресло лицом к зеркалу на стене; под зеркалом полка с пузырьками
+      cyl('steel', 0, 0.03, 0, 0.3, 0.06, 0.32, 18); cyl('steel', 0, 0.25, 0, 0.06, 0.4, 0.06, 12); const m = shop === 12 ? 'dark' : 'canvasR'; box(m, 0, 0.5, 0, 0.56, 0.14, 0.52); box(m, 0.29, 0.86, 0, 0.12, 0.66, 0.5); box(m, 0.29, h - 0.05, 0, 0.1, 0.16, 0.28); for (const e of [-1, 1]) box('steel', 0, 0.72, e * 0.33, 0.5, 0.05, 0.07); box('steel', -0.36, 0.2, 0, 0.12, 0.03, 0.4);
+      const far = -(w / 2 + (shop === 12 ? 0.9 : 0.75)) + 0.02; box('planks', far, 1.5, 0, 0.03, 1, 0.76); box('sky', far + 0.02, 1.5, 0, 0.01, 0.9, 0.66); box('planks', far + 0.09, 0.95, 0, 0.18, 0.04, 0.8); for (let i = 0; i < 4; i++) cyl((['glass', 'red', 'cream', 'blue'] as const)[i], far + 0.1, 1.04, -0.27 + i * 0.17, 0.03, 0.14, 0.03, 8); break; }
+    case 'crates': for (const [a, y, b, s] of [[-0.02, 0.24, -0.6, 0.1], [0, 0.24, 0.02, -0.05], [-0.03, 0.24, 0.62, 0.04], [-0.02, 0.7, -0.28, 0.08], [0, 0.7, 0.34, -0.1]] as const) { box('planks', a, y, b, 0.86, 0.45, 0.54, s); box('cream', a + 0.44, y, b, 0.01, 0.2, 0.3, s); } for (let i = 0; i < 10; i++) cyl((['red', 'steel', 'mustard'] as const)[i % 3], -0.2 + (i % 3) * 0.2, i < 7 ? 1 : 1.2, -0.35 + Math.floor(i / 3) * 0.24 + (i > 6 ? -0.3 : 0), 0.07, 0.17, 0.07, 10); break;
+    case 'cabinet': box('cream', 0, h / 2, 0.02, w, h, d - 0.04); box('dark', 0, 1.28, -d / 2 + 0.03, w - 0.12, 1.05, 0.01); for (const y of [0.85, 1.2, 1.55]) { box('steel', 0, y, -d / 2 + 0.04, w - 0.12, 0.02, 0.06); for (let i = 0; i < 6; i++) cyl((['glass', 'cream', 'red', 'blue'] as const)[(i + Math.round(y * 10)) % 4], -0.32 + i * 0.128, y + 0.09, -d / 2 + 0.045, 0.035, 0.15, 0.035, 8); } box('glass', 0, 1.28, -d / 2 - 0.0, w - 0.12, 1.05, 0.01); break;
+    case 'seats': for (let i = 0; i < 3; i++) { const a = -0.62 + i * 0.62; box('canvasR', a, 0.43, 0, 0.5, 0.08, 0.46); box('canvasR', a, 0.7, d / 2 - 0.05, 0.5, 0.42, 0.06); } for (let i = 0; i < 4; i++) { box('dark', -0.93 + i * 0.62, 0.32, 0, 0.05, 0.64, d - 0.06); } break;
+  }
+}
 function makeShops(kk: Kit) {
   const k = K(kk), r = rnd(113), F = SHOP_FLOOR;
   SLUM_FRONT.forEach(([x, z, w, d, , shop], hi) => {
@@ -390,8 +408,8 @@ function makeShops(kk: Kit) {
     const sw = w - 0.8;
     for (const y of [0.45, 1.05, 1.65, 2.2]) k.box('planks', W(x), y, zb + 0.22, sw, 0.04, 0.44);
     for (let sx = -sw / 2; sx <= sw / 2 + 0.01; sx += sw / Math.max(1, Math.round(sw / 1.6))) k.box('steel', W(x + sx), 1.1, zb + 0.04, 0.04, 2.2, 0.04);
-    // товар на трёх полках
-    for (const y of [0.47, 1.07, 1.67]) for (let gx = -sw / 2 + 0.25; gx < sw / 2 - 0.2;) {
+    // товар на трёх полках; в койках и номерах полки пустые, кроме нижней со стопками белья
+    for (const y of shop === 0 || shop === 6 ? [0.47] : [0.47, 1.07, 1.67]) for (let gx = -sw / 2 + 0.25; gx < sw / 2 - 0.2;) {
       const c = G.c[Math.floor(r() * G.c.length)], kind = G.kind === 'mix' ? (['box', 'can', 'bottle'] as const)[Math.floor(r() * 3)] : G.kind;
       if (r() < 0.18) { gx += 0.4; continue; }   // где-то пусто: торговля идёт
       if (kind === 'box') { const bw = 0.25 + r() * 0.3, bh = 0.15 + r() * 0.3; k.box(c, W(x + gx + bw / 2), y + 0.02 + bh / 2, zb + 0.24, bw, bh, 0.3); gx += bw + 0.05; }
@@ -407,10 +425,14 @@ function makeShops(kk: Kit) {
     if (name.startsWith('ШИНО')) for (let i = 0; i < 4; i++) k.cyl('dark', W(x + (door > x ? -1 : 1) * (w / 2 - 0.8)), 0.12 + i * 0.22, front - 1.2, 0.36, 0.2, 0.36, 14);   // коробка — slumRooms.ts SHOP_EXTRA
     if (name.startsWith('АПТЕКА')) { k.box('redN', W(x), 2.85, zb + 0.03, 0.6, 0.18, 0.02); k.box('redN', W(x), 2.85, zb + 0.03, 0.18, 0.6, 0.02); }
     if (name.startsWith('РЮМОЧ')) k.cyl('planks', W(cx + cw / 2 - 0.3), 1.22, cz, 0.22, 0.45, 0.22, 12, [0, 0, Math.PI / 2]);
-    if (name.startsWith('НОМЕРА')) k.box('canvasR', W(x), 1.5, zb + 0.5, Math.min(2.4, sw), 3, 0.03);
+    if (name.startsWith('НОМЕРА')) k.box('canvasR', W(x + (door > x ? 1 : -1) * (sw / 2 - 0.6)), 1.5, zb + 0.5, 1.1, 3, 0.03);
     if (name.startsWith('ВИДЕО')) { k.box('dark', W(x), 2.6, zb + 0.5, 1.6, 0.9, 0.08); k.box('sky', W(x), 2.6, zb + 0.55, 1.45, 0.78, 0.01); }
     if (name.startsWith('ПАРИК')) { const sx = door > x ? -1 : 1; k.box('glass', W(x + sx * (iw / 2 - 0.02)), 1.6, front - 1.6, 0.01, 0.9, 0.7); }
     if (name.startsWith('ЛОМБАРД')) for (let i = 0; i < 9; i++) k.box('steel', W(cx - cw / 2 + 0.1 + i * cw / 8), 1.55, cz - 0.2, 0.02, 1.1, 0.02);   // решётка над прилавком
+    for (const q of shopThings(shop, x, w, front, door)) shopThing(k, q, shop);
+    // койки и номера: вместо товара — доска с ключами; тату — листы с эскизами на боковой стене
+    if (shop === 0 || shop === 6) { const n = 12; k.box('plywood', W(cx), 1.55, zb + 0.5, 1.9, 1, 0.04); for (let i = 0; i < n; i++) { const a = cx - 0.78 + (i % 6) * 0.31, y = i < 6 ? 1.82 : 1.42; k.cyl('gold', W(a), y, zb + 0.535, 0.012, 0.05, 0.012, 6, [Math.PI / 2, 0, 0]); if (r() < 0.7) { k.box('steel', W(a), y - 0.09, zb + 0.535, 0.03, 0.14, 0.01); k.box('mustard', W(a), y - 0.2, zb + 0.535, 0.08, 0.1, 0.012); } } }
+    if (shop === 12) for (let i = 0; i < 8; i++) k.box(i % 3 ? 'cream' : 'canvasR', W(x + (door > x ? 1 : -1) * (iw / 2 - 0.03)), 1.35 + (i % 2) * 0.5, front - 1.2 - Math.floor(i / 2) * 0.5, 0.01, 0.4, 0.3);
     void r;
   });
 }
@@ -848,7 +870,7 @@ function makeAll(k: Kit) { for (const f of [makeGroundSlum, makeRim, makeSigns, 
 export function SlumOverhaul() {
   const Y = P.yama, hs = Y.s / 2, TS = TOP_STATION_STAIRS, lx = (TS.lower.x0 + TS.lower.x1) / 2;
   return <group name="slum-overhaul">
-    <SBuilt make={makeAll} /><Ridges /><VendorProps /><TurnRotors />{SELLERS.map((_, i) => <Seller key={i} i={i} />)}
+    <SBuilt make={makeAll} /><Ridges /><VendorProps /><TurnRotors />
     {SERP_POINTERS.map(x => <group key={x}>
       <Sign text="СЕРПАНТИН ►" sub="в долину" pos={[W(x - 1.25), 2.55, POINTER_Z - 0.03]} rot={Math.PI} w={2.4} color={PAL.amber} />
       <Sign text="◄ СЕРПАНТИН" sub="в долину" pos={[W(x - 1.25), 2.55, POINTER_Z + 0.03]} w={2.4} color={PAL.amber} />

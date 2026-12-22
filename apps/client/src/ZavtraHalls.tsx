@@ -50,6 +50,22 @@ function slot(o: Local, k: number) {
   for (const s of [-1, 1]) o.box('gold', s * 0.315, 1.34, 0.15, 0.03, 0.4, 0.03); o.box('lampB', 0, 0.62, 0.385, 0.6, 0.04, 0.01).box('steel', 0, 0.36, 0.42, 0.5, 0.06, 0.14).cyl('steel', 0.43, 1.02, 0, 0.05, 0.08, [0, 0, Q]);
 }
 function bottles(o: Local, w: number, y: number, z: number, k: number) { for (let i = 0; i < w / 0.22; i++) { const x = -w / 2 + 0.15 + i * 0.22, m = (['glass', 'green', 'amber', 'copper', 'lampB', 'red'] as Mat[])[Math.floor(hash(i, k) * 6)], h = 0.2 + hash(k, i) * 0.14; o.cyl(m, x, y + h / 2, z, 0.04, h).cyl(m, x, y + h + 0.05, z, 0.016, 0.1); } }
+/** Z11: люк топливного бака на боку ракеты (к нему ведёт точка zq_tank) и решётка шахты под ним. После ограбления створка распахнута */
+function RocketHatch() {
+  const [open, setOpen] = useState(() => !!flagOn('z11_done')), x = HALLS.cosmos.cx;
+  useFrame(() => { const o = !!flagOn('z11_done'); if (o !== open) setOpen(o); });
+  const make = useMemo(() => (b: Build) => {
+    const o = new Local(b, x, 0, 0);
+    o.ring('gold', 1.16, 1.75, 0, 0.46, 0.05, [0, Q, 0]).cyl('black', 1.13, 1.75, 0, 0.43, 0.08, [0, 0, Q]);
+    const d = open ? new Local(b, x + 1.2, 0, -0.46, -1.9) : new Local(b, x + 1.2, 0, -0.46);   // петли слева, за ними створка
+    d.cyl('steel', 0, 1.75, 0.46, 0.43, 0.07, [0, 0, Q], 0.43, 28).ring('dark', 0.07, 1.75, 0.46, 0.17, 0.022, [0, Q, 0]).cyl('dark', 0.06, 1.75, 0.46, 0.03, 0.08, [0, 0, Q]);
+    for (let k = 0; k < 8; k++) { const a = k / 8 * PI * 2; d.cyl('gold', 0.04, 1.75 + Math.sin(a) * 0.36, 0.46 + Math.cos(a) * 0.36, 0.022, 0.03, [0, 0, Q]); }
+    o.box('dark', 1.17, 1.72, 0.68, 0.08, 0.26, 0.18).box(open ? 'lampG' : 'lampR', 1.22, 1.8, 0.68, 0.02, 0.04, 0.12);
+    for (let k = 0; k < 6; k++) o.cyl('steel', 1.23, 1.62 + (k % 2) * 0.05, 0.63 + Math.floor(k / 2) * 0.05, 0.014, 0.02, [0, 0, Q]);
+    o.box('dark', 3.1, 0.012, 1, 1.1, 0.02, 1.1); for (let i = -3; i <= 3; i++) o.box('steel', 3.1 + i * 0.16, 0.03, 1, 0.04, 0.03, 1.1);
+  }, [open, x]);
+  return <Static key={String(open)} make={make} top={8} />;
+}
 function draw(b: Build, f: HallFurn, i: number) {
   const o = on(b, f.x, f.z, f.yaw), { w, d, h } = f, L = Math.max(w, d), S = Math.min(w, d);
   switch (f.t) {
@@ -123,7 +139,8 @@ function draw(b: Build, f: HallFurn, i: number) {
       o.box('steel', 0, 1.5, S / 2 - 0.06, 0.66, 0.03, 0.03).box('white', -0.6, h + 0.05, 0, 0.3, 0.02, 0.2).cyl('amber', 0.7, h + 0.08, 0, 0.04, 0.12); break; }
     case 'armchair': break;   // его двигают — M11Hall
     case 'bot': break;   // робот-крупье — CasinoBots.tsx, здесь только место
-    case 'teatable': o.cyl('wood', 0, 0.3, 0, 0.05, 0.6).cyl('wood', 0, 0.6, 0, 0.34, 0.04).cyl('glass', 0.05, 0.7, 0.04, 0.045, 0.14).cyl('steel', 0.05, 0.66, 0.04, 0.052, 0.07); break;
+    case 'teatable': o.cyl('wood', 0, 0.3, 0, 0.05, 0.6).cyl('wood', 0, 0.6, 0, 0.34, 0.04).cyl('glass', 0.05, 0.7, 0.04, 0.045, 0.14).cyl('steel', 0.05, 0.66, 0.04, 0.052, 0.07);
+      if (f.x > HALLS.sun.x0 && f.x < HALLS.sun.x1) o.cyl('cream', -0.14, 0.655, 0.1, 0.085, 0.05).cyl('dark', -0.14, 0.683, 0.1, 0.02, 0.01).box('cream', -0.14, 0.45, 0.335, 0.05, 0.36, 0.004); break;   // Z13: рулон перфоленты, конец свисает со стола
     case 'guard': break;   // робот — Guard
     // ——— второй ряд: «Орбита», квартира 58, клиника, цех, дом № 7, лачуга ———
     case 'dtable': {   // стол под скатертью до пола, свеча, ведёрко с шампанским; два стула напротив друг друга
@@ -364,7 +381,7 @@ function Guest({ q }: { q: HallGuest }) {
 }
 
 const EXTRA: Record<HallId, () => ReactNode> = {
-  cosmos: () => { const x = HALLS.cosmos.cx; return <><StarCeil /><CasinoGames hall="cosmos" /><CosmosShow /><CasePlate />{([[-10.5, -6.5, 0], [-10.5, 2.5, 1], [8.6, -6.5, 2], [8.6, 2.5, 3]] as const).map(([a, z, k]) => <CasinoBot key={k} x={x + a} z={z} k={k} />)}<CasinoBot x={x + 17.9} z={-5} yaw={-Q} kind="bar" roam={2.6} /><Wheel x={x - 11.65} z={-5} /><Wheel x={x - 11.65} z={4} />
+  cosmos: () => { const x = HALLS.cosmos.cx; return <><StarCeil /><RocketHatch /><CasinoGames hall="cosmos" /><CosmosShow /><CasePlate />{([[-10.5, -6.5, 0], [-10.5, 2.5, 1], [8.6, -6.5, 2], [8.6, 2.5, 3]] as const).map(([a, z, k]) => <CasinoBot key={k} x={x + a} z={z} k={k} />)}<CasinoBot x={x + 17.9} z={-5} yaw={-Q} kind="bar" roam={2.6} /><Wheel x={x - 11.65} z={-5} /><Wheel x={x - 11.65} z={4} />
     <Neon text="КАЗИНО «КОСМОС»" pos={[x, 4.4, -16.6]} w={9} color="#ff5fc0" /><Neon text="НЕВЕСОМОСТЬ" pos={[x + 19.6, 3.6, -5]} rot={-Q} w={4.6} /><Neon text="КАССА" pos={[x - 14.5, 3.2, -15]} w={2.4} color="#ffd35a" /><Neon text="РУЛЕТКА" pos={[x - 10.5, 4.6, -0.5]} w={2.6} color="#ff6a5a" /><Neon text="СПУТНИК" pos={[x - 19.6, 3.3, -2.5]} rot={Q} w={5} /></>; },
   slots: () => { const x = HALLS.slots.cx; return <><CasinoGames hall="slots" /><Neon text="КАССА" pos={[x - 11.6, 3.2, -10.2]} w={2.2} color="#ffd35a" /><Neon text="КОСТИ" pos={[x + 13.6, 3, -6.2]} rot={-Q} w={2.4} color="#7dffb0" /><Stencil text="МЕТЕОР · ЧЕМПИОН 2076" pos={[x - 11.66, 0.25, 0]} rot={[0, Q, 0]} w={1.1} h={0.16} color={PAL.navy} /><Neon text="АВТОМАТИКА" pos={[x, 4.2, 11.6]} rot={PI} w={5.6} color="#7dffb0" /></>; },
   bar: () => { const x = HALLS.bar.cx; return <><Neon text="СТО ГРАММ" pos={[x - 6.86, 3.4, 0]} rot={Q} w={3.2} color={PAL.amber} /><Stencil text="ЖЕТОНЫ НЕ БЕРЁМ" pos={[x - 6.86, 2.05, 0.4]} rot={[0, Q, 0]} w={2.2} h={0.34} color={PAL.cream} /><Stencil text="ДЕЛА" pos={[x + 6.86, 2.62, -0.4]} rot={[0, -Q, 0]} w={1.2} h={0.36} color={PAL.cream} /><Stove /></>; },
