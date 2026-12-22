@@ -156,3 +156,9 @@ test('163: повязка «Дежурного» переходит по вре�
   run(r, 3); assert.equal(D.duty, 'stepan', 'пока говорим — повязка на Степане');
   r.mission.dropDialog(); run(r, 0.3); assert.notEqual(D.duty, 'stepan', 'разговор кончился — повязка перешла');
 });
+
+test('163: до первого сна «Путёвка» не выдаёт дел лагеря', () => {
+  const { r, join } = room(), a = join('A'); run(r, 0.2);
+  assert.deepEqual(r.vaults.dream.todo(false), []);
+  r.vaults.dream.sleep(a); assert.ok(r.vaults.dream.todo(true).length > 0); assert.ok(r.vaults.dream.todo(false).length > 0, 'после сна дела видны и наяву');
+});

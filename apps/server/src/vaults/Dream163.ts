@@ -72,7 +72,7 @@ export class Dream163 {
     if (this.glitch) return this.v.deny(p, id, 'Питания нет: сначала почините три узла в генераторной, она с южной стороны зала.');
     const by = [...this.dreamers].find(([, c]) => c === n);
     if (by && by[0] !== p.id) return this.v.deny(p, id, `Капсула занята: спит ${this.names.get(by[0]) ?? 'напарник'}.`);
-    this.dreamers.set(p.id, n); this.names.set(p.id, p.name); p.holstered = true;
+    this.dreamers.set(p.id, n); this.names.set(p.id, p.name); p.holstered = true; this.f.v163_dreamed = true;
     this.room.mission?.teleport(p, DREAM.wake[V163.free.indexOf(n)] ?? DREAM.wake[0]);
     this.quest('q163_arrival', 2);
     this.tell(p, 'Лагерь «Утро»', this.f.v163_empty ? 'Лагерь пуст. Смена закрыта, только солнце стоит на том же месте.' : 'Десять… девять… восемь… Горн! Вы просыпаетесь в корпусе 2. Сегодня 15 июня.');
@@ -81,7 +81,7 @@ export class Dream163 {
   /** Уложить в свободную капсулу без проверок (админка). Возвращает причину отказа или '' */
   sleep(p: Player): string {
     const taken = [...this.dreamers.values()], n = this.dreamers.get(p.id) ?? V163.free.find(c => !taken.includes(c)); if (n === undefined) return 'Все капсулы заняты';
-    this.dreamers.set(p.id, n); this.names.set(p.id, p.name); p.holstered = true; this.room.mission?.teleport(p, DREAM.wake[V163.free.indexOf(n)] ?? DREAM.wake[0]); this.v.sync(); return '';
+    this.dreamers.set(p.id, n); this.names.set(p.id, p.name); p.holstered = true; this.f.v163_dreamed = true; this.room.mission?.teleport(p, DREAM.wake[V163.free.indexOf(n)] ?? DREAM.wake[0]); this.v.sync(); return '';
   }
   /** Проснуться: назад к своей капсуле */
   wake(p: Player, why: 'edge' | 'bed' | 'glitch' | 'end') {
@@ -377,6 +377,8 @@ export class Dream163 {
   /** Что делать дальше: строки для «Путёвки» и окна убежища */
   todo(sleeping: boolean): string[] {
     const f = this.f, out: string[] = [];
+    // наяву до первого сна дел лагеря не показываем: иначе список выдаёт, что в капсулах
+    if (!sleeping && !f.v163_dreamed && !f.v163_pass && !f.v163_compot && this.outcome === 'none') return [];
     if (this.outcome === 'freed') return ['Смена закрыта. Все проснулись.'];
     if (this.outcome === 'collapsed') return ['Сон разбит. Здесь больше никого нет.'];
     if (this.glitch) return [sleeping ? 'Сбой питания: ждите, пока проснувшиеся починят узлы' : `Починить узлы в генераторной: осталось ${[0, 1, 2].filter(n => f[`v163_node${n}`]).length}`];

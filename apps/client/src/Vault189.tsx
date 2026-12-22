@@ -29,7 +29,7 @@ const room = (r: Room189, m: Mat): Rect => [r.x0, r.x1, r.side === 'n' ? r.z : r
 const floorOf = (id: string): Mat => id === 'shop' || id === 'vault' ? 'floorTech' : id === 'kitchen' ? 'kafel' : id === 'races' ? 'concrete' : id.startsWith('p') ? 'wine' : 'wood';
 const RECTS: Rect[] = [
   // ярус 1
-  [1762, 1770, -52, -44, 'wood'], [1770, 1782, -52, -44, 'tile'], [1782, 1808, -58, -38, 'wine'], [1784.4, 1789.6, -62, -58, 'concrete'], [1808, 1824, -56, -40, 'wood'],
+  [1762, 1770, -52, -44, 'wood'], [1770, 1782, -52, -44, 'tile'], [1782, 1808, -58, -38, 'wine'], [1784.4, 1789.6, -59.75, -58, 'concrete'], [1808, 1824, -56, -40, 'wood'],
   [1824, 1850, HOTEL_CZ - 2, HOTEL_CZ + 2, 'wine'], ...ROOMS189_1.map(r => room(r, 'wine')),
   // ярус 2
   [1762, 1772, -5, 5, 'concrete'], [1772, 1804, -16, 16, 'checker'], [1804, 1884, -2, 2, 'tile'], ...ROOMS189_2.map(r => room(r, floorOf(r.id))),
@@ -55,6 +55,13 @@ function furniture(b: Build, f: Box) {
   const { x, z, w, d, h } = f, top = (m: Mat) => b.box(m, x, h - 0.03, z, w + 0.06, 0.06, d + 0.06);
   switch (f.kind) {
     case 'desk': {
+      if (x > 1804 && x < 1818 && z > 5 && z < 7) {   // столы столовой: скатерть, миски, табуреты — а не игорное сукно
+        for (const sx of [-1, 1]) b.box('wood', x + sx * (w / 2 - 0.14), (h - 0.06) / 2, z, 0.1, h - 0.06, d - 0.2);
+        b.box('wood', x, h - 0.03, z, w, 0.06, d); b.box('lime', x, h + 0.006, z, w * 0.62, 0.012, d + 0.01);
+        for (const sx of [-1, 1]) { b.cyl('steel', x + sx * 0.36, h + 0.035, z + 0.2, 0.09, 0.05, undefined, 0.13, 14); b.cyl('bronze', x + sx * 0.12, h + 0.06, z - 0.22, 0.04, 0.09, undefined, 0.045, 10); }
+        for (const [sx, sz] of [[-0.35, 0.75], [0.35, 0.78], [-0.3, -0.76], [0.38, -0.74]]) { b.cyl('wood', x + sx, 0.44, z + sz, 0.17, 0.05, undefined, 0.17, 14); for (const a of [0, 2.1, 4.2]) b.cyl('wood', x + sx + Math.sin(a) * 0.1, 0.21, z + sz + Math.cos(a) * 0.1, 0.02, 0.42, undefined, 0.02, 6); }
+        break;
+      }
       b.box('dark', x, 0.04, z, w - 0.14, 0.08, d - 0.14);
       if (w >= 2.4 && d <= 1.2) {
         // длинные стойки (бар, касса, ресепшн, раздача): цоколь, фасад с латунными пилястрами, суконная столешница
@@ -118,18 +125,20 @@ function furniture(b: Build, f: Box) {
       for (const k of [-0.45, 0, 0.45]) b.box('rib', x + k * w, h / 2, z, 0.08, h, d - 0.08);
       break;
     }
-    case 'board': b.box('felt', x, h / 2 + 0.4, z, w, h - 0.8, d); b.box('gold', x, h + 0.02, z, w + 0.1, 0.08, d + 0.04); b.box('gold', x, 0.82, z, w + 0.1, 0.06, d + 0.06); break;
+    case 'board':
+      if (z === V189.automat[1] - 4.7) { b.box('felt', x, 4, z, w, 6.4, d); b.box('gold', x, 7.24, z, w + 0.1, 0.08, d + 0.04); b.box('gold', x, 4.6, z, w + 0.1, 0.06, d + 0.04); b.box('gold', x, 0.82, z, w + 0.1, 0.06, d + 0.06); break; }   // щит жребия выше Автомата: табло видно поверх корпуса
+      b.box('felt', x, h / 2 + 0.4, z, w, h - 0.8, d); b.box('gold', x, h + 0.02, z, w + 0.1, 0.08, d + 0.04); b.box('gold', x, 0.82, z, w + 0.1, 0.06, d + 0.06); break;
     case 'pillar': b.box('emerald', x, 3.25, z, w, 6.5, d); b.box('dark', x, 0.2, z, w + 0.14, 0.4, d + 0.14); b.box('gold', x, 1.06, z, w + 0.1, 0.1, d + 0.1); b.box('gold', x, 6.3, z, w + 0.3, 0.3, d + 0.3); break;
     case 'bed': {
-      const tiers = h > 1 ? [0.36, 1.28] : [0.36];
+      const tiers = h > 1 ? [0.36, 1.28] : [0.36], poor = x > 1840 && x < 1856 && z > -30, frame: Mat = poor ? 'steel' : 'gold';   // у Треф — железные койки под серым одеялом
       for (const ty of tiers) {
         b.box('wood', x, ty, z, w, 0.08, d);
         b.box('cream', x, ty + 0.09, z, w - 0.08, 0.12, d - 0.1);
-        b.box('wine', x, ty + 0.14, z + 0.16, w - 0.04, 0.07, d * 0.65);
+        b.box(poor ? 'concrete' : 'wine', x, ty + 0.14, z + 0.16, w - 0.04, 0.07, d * 0.65);
         b.box('white', x, ty + 0.18, z - d / 2 + 0.3, w - 0.24, 0.1, 0.34);
       }
       const postH = h > 1 ? 1.82 : 0.85;
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.cyl('gold', x + sx * (w / 2 - 0.04), postH / 2, z + sz * (d / 2 - 0.04), 0.028, postH, undefined, 0.028, 8);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.cyl(frame, x + sx * (w / 2 - 0.04), postH / 2, z + sz * (d / 2 - 0.04), 0.028, postH, undefined, 0.028, 8);
       break;
     }
     case 'crate': b.box('crateBox', x, h / 2, z, w, h, d); b.box('wood', x, h - 0.04, z, w + 0.04, 0.08, d + 0.04); b.box('gold', x, h / 2, z, w + 0.02, 0.06, d + 0.02); break;
@@ -206,7 +215,29 @@ function make189(b: Build) {
   }
   for (const f of V189_BOXES) if (f.kind !== 'wall' && f.kind !== 'bound') furniture(b, f);
   for (const [x, z] of TUBES) tube(b, x, ceil189(x, z) - 0.1, z, 1.4, true, V189.tier(z) === 3 ? 'cold' : 'lamp');
-  decor(b);
+  lining(b); decor(b);
+}
+
+/** Масть видно по стенам: у Пик — дубовые панели, светлый штоф и латунь, у Червей — домашняя штукатурка, у Треф — штукатурка, облезлая до кирпича, и голый бетон.
+ *  Накладки на три стены комнаты: стены между комнатами общие, их самих не перекрасить */
+const SUIT: Record<string, { low: Mat; up: Mat; trim: Mat }> = {
+  p1: { low: 'wood', up: 'lime', trim: 'gold' }, p2: { low: 'wood', up: 'lime', trim: 'gold' }, ch: { low: 'wine', up: 'mintOut', trim: 'wood' },
+  tr: { low: 'concrete', up: 'creamOut', trim: 'steel' }, tr2: { low: 'concrete', up: 'creamOut', trim: 'steel' },
+};
+function lining(b: Build) {
+  for (const r of ROOMS189_2) {
+    const s = SUIT[r.id]; if (!s) continue;
+    const x0 = r.x0 + 0.25, x1 = r.x1 - 0.25, dir = Math.sign(r.z), zb = r.z - dir * 0.25, zf = r.cz + dir * 2.25, len = Math.abs(zb - zf), cz = (zb + zf) / 2, cx = (x0 + x1) / 2;
+    const put = (m: Mat, y: number, h: number, o: number) => {
+      b.box(m, cx, y, zb - dir * o / 2, x1 - x0, h, o);
+      b.box(m, x0 + o / 2, y, cz, o, h, len); b.box(m, x1 - o / 2, y, cz, o, h, len);
+    };
+    put(s.low, 0.68, 0.98, 0.045); put(s.trim, 1.23, 0.1, 0.06); put(s.up, 2.62, 2.66, 0.018);
+    if (s.trim === 'gold') {   // филёнки по дубу и карниз
+      put('gold', 3.98, 0.06, 0.05); const n = Math.round((x1 - x0) / 1.2); for (let i = 1; i < n; i++) b.box('gold', x0 + i * (x1 - x0) / n, 0.68, zb - dir * 0.05, 0.03, 0.8, 0.02);
+      b.cyl('gold', cx, 3.9, cz, 0.025, 0.9); b.torus('gold', cx, 3.45, cz, 0.42, 0.03, [H, 0, 0]); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; b.sphere('lamp', cx + Math.sin(a) * 0.42, 3.53, cz + Math.cos(a) * 0.42, 0.06); b.box('gold', cx + Math.sin(a) * 0.21, 3.45, cz + Math.cos(a) * 0.21, 0.02, 0.02, 0.42, [0, a, 0]); }
+    }
+  }
 }
 
 /** Обжитость: фишки на столах, бутылки в баре, вымпелы мастей, трибуна, тараканья дорожка, арматура и лужи внизу */
@@ -214,7 +245,11 @@ function decor(b: Build) {
   const P = (m: Mat, x: number, y: number, z: number, w: number, h: number, d: number, rot?: V3) => b.box(m, x, y, z, w, h, d, rot);
   // лестница с улицы в ломбарде и лестничная клетка вниз из холла
   for (let i = 0; i < 8; i++) P('steel', 1763.2, 0.12 + i * 0.3, -48 - 2.4 + i * 0.01, 1.4, 0.06, 0.3);
-  for (let i = 0; i < 6; i++) P('steel', 1787, 0.02 - i * 0.22, -59 - i * 0.4, 4, 0.06, 0.4); P('black', 1787, -0.6, -61, 4.6, 0.05, 2);
+  for (const y of [0.55, 0.98]) P('gold', 1787, y, -59.65, 4.7, 0.05, 0.06); for (let i = 0; i <= 4; i++) P('rib', 1784.7 + i * 1.15, 0.5, -59.65, 0.06, 1, 0.06);
+  // проём с маршем вниз: перила по краю шахты (столкновение — 'bound' в V189_BOXES), под ними шахта и сплошные ступени (раньше ступени лежали под целым полом)
+  for (const s of [-1, 1]) P('concrete', 1787 + s * 2.6, -1.3, -60.9, 0.3, 2.6, 2.4); P('concrete', 1787, -1.3, -62.05, 5.2, 2.6, 0.3); P('concrete', 1787, -1.3, -59.7, 5.2, 2.6, 0.1); P('black', 1787, -2.62, -60.9, 5.4, 0.06, 2.5);
+  for (let i = 0; i < 6; i++) { const y = -0.32 - i * 0.36, z = -59.95 - i * 0.34; P('concrete', 1787, (y - 2.6) / 2, z, 4.9, y + 2.6, 0.34); P('steel', 1787, y + 0.012, z + 0.14, 4.9, 0.024, 0.06); }
+  P('ceil', 1787, 4.48, -60.9, 5.7, 0.16, 2.8);
   // касса: решётка, табличка курса
   for (let k = 0; k < 10; k++) P('gold', 1777.8 + k * 0.36, 1.7, -50.6, 0.03, 1.2, 0.03);
   // холл: ковёр с ромбом, рулетка (диск на столе с медной крестовиной), фишки
@@ -305,6 +340,18 @@ function Automat() {
     b.cyl('steel', 2.26, 1.98, 0.34, 0.055, 1.35, [0.1, 0, -0.26], 0.055, 10);
     b.sphere('red', 2.46, 2.66, 0.4, 0.17);
   }, []);
+  // Сзади — сервисная ниша: шестерни, кулачок и две ручки по краям, за которые барабан держат вдвоём. Дверца откидывается, когда подходят
+  const door = useRef<THREE.Group>(null!), cam = useRef<THREE.Group>(null!);
+  const makeBack = useMemo(() => (b: Build) => {
+    b.box('black', 0, 1.55, -1.035, 1.9, 1.7, 0.02);
+    for (const y of [0.66, 2.44]) b.box('gold', 0, y, -1.1, 2.1, 0.08, 0.16); for (const s of [-1, 1]) b.box('gold', s * 1.01, 1.55, -1.1, 0.08, 1.86, 0.16);
+    b.cyl('steel', -0.52, 1.9, -1.1, 0.26, 0.07, [H, 0, 0], 0.26, 20); b.cyl('bronze', -0.52, 1.9, -1.15, 0.07, 0.1, [H, 0, 0], 0.07, 12); for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; b.box('steel', -0.52 + Math.sin(a) * 0.28, 1.9 + Math.cos(a) * 0.28, -1.1, 0.06, 0.07, 0.06, [0, 0, -a]); }
+    b.cyl('bronze', 0.68, 1.12, -1.1, 0.2, 0.07, [H, 0, 0], 0.2, 18); b.box('steel', 0.38, 1.36, -1.09, 0.7, 0.05, 0.05, [0, 0, 0.6]); b.box('steel', 0.1, 0.86, -1.1, 1.5, 0.06, 0.08);
+    for (const s of [-1, 1]) { b.cyl('steel', s * 1.45, 1.35, -1.1, 0.13, 0.08, [H, 0, 0], 0.13, 14); b.cyl('steel', s * 1.45, 1.35, -1.2, 0.03, 0.16, [H, 0, 0], 0.03, 8); b.cyl('red', s * 1.45, 1.35, -1.3, 0.035, 0.46, undefined, 0.035, 10); }
+  }, []);
+  const makeLeaf = useMemo(() => (b: Build) => { b.box('emerald', 0.95, 0, -0.1, 1.86, 1.66, 0.04); for (const y of [-0.6, 0.6]) b.box('gold', 0.95, y, -0.125, 1.7, 0.04, 0.02); b.cyl('gold', 1.7, 0, -0.14, 0.06, 0.05, [H, 0, 0], 0.06, 12); b.box('black', 1.7, -0.01, -0.17, 0.015, 0.05, 0.01); for (let i = 0; i < 5; i++) b.box('black', 0.8, 0.36 - i * 0.07, -0.122, 0.7, 0.025, 0.006); }, []);
+  /** Кулачок: у жульнического — горб, ровный — круглый */
+  const makeCam = useMemo(() => (b: Build) => { b.cyl('gold', 0, 0, 0, 0.16, 0.06, [H, 0, 0], 0.16, 18); b.cyl('steel', 0, 0, -0.04, 0.04, 0.08, [H, 0, 0], 0.04, 10); }, []);
   const makeGear = useMemo(() => (b: Build) => {
     b.torus('gold', 0, 0, 0, 0.42, 0.06, [0, H, 0]);
     b.cyl('bronze', 0, 0, 0, 0.14, 0.1, [0, 0, H], 0.14, 10);
@@ -320,6 +367,9 @@ function Automat() {
     const spd = f.v189_automat_fair ? 0.65 : 1.45;
     drum.current.rotation.x += dt * spd;
     gear.current.rotation.x -= dt * spd * 1.3;
+    const mz = net.me.z - z, near = mz < -1 && mz > -4.4 && Math.abs(net.me.x - x) < 2.6;
+    door.current.rotation.y += ((near ? 2.1 : 0) - door.current.rotation.y) * Math.min(1, dt * 5);
+    cam.current.rotation.z += dt * spd; cam.current.scale.set(f.v189_automat_fair ? 1 : 1.5, 1, 1);
   });
   return <group ref={g} position={[x, 0, z]}>
     <Static make={makePlinth} />
@@ -336,6 +386,9 @@ function Automat() {
           <meshStandardMaterial map={t} />
         </mesh>)}
       </group>
+      <Static make={makeBack} />
+      <group ref={door} position={[-0.95, 1.55, -1.1]}><Static make={makeLeaf} /></group>
+      <group ref={cam} position={[0.1, 1.62, -1.16]}><Static make={makeCam} /></group>
       <group ref={gear} position={[-2.04, 1.66, 0.2]}><Static make={makeGear} /></group>
     </group>
   </group>;
@@ -466,9 +519,12 @@ function DrawBoard() {
     c.fillText(fair ? 'СЛУЧАЙ — ЧЕСТНЫЙ' : 'СЛУЧАЙ — ЗАКОН', 512, 78);
     const name: Record<string, string> = { spades: 'ПИКИ ♠', hearts: 'ЧЕРВИ ♥', diamonds: 'БУБНЫ ♦', clubs: 'ТРЕФЫ ♣' };
     c.font = `500 46px ${FONT}`; c.fillStyle = PAL.cream; c.fillText(last ? `ЖРЕБИЙ ДНЯ ${last.day}: ${name[last.suit]}` : 'ЖРЕБИЙ — В 08:00', 512, 170);
-    c.font = `400 34px ${FONT}`; c.fillStyle = PAL.lampPool; c.fillText(last ? last.decree.toUpperCase().slice(0, 52) : 'НЕ ПРОСПИТЕ', 512, 250);
+    c.font = `400 34px ${FONT}`; c.fillStyle = PAL.lampPool;
+    // указ целиком, в две строки по словам: раньше обрывался на полуслове
+    const rows = ['']; for (const w of (last ? last.decree.toUpperCase() : 'НЕ ПРОСПИТЕ').split(' ')) { const t = `${rows[rows.length - 1]} ${w}`.trim(); if (rows.length < 3 && c.measureText(t).width > 960) rows.push(w); else rows[rows.length - 1] = t; }
+    rows.forEach((t, i) => c.fillText(t, 512, (rows.length > 2 ? 222 : 236) + i * 38, 980));
   }), [key]);
-  return <mesh position={[1788, 2.2, -15.53]} raycast={noRay}><planeGeometry args={[9.6, 3]} /><meshStandardMaterial map={map} emissive={PAL.lampSoft} emissiveMap={map} emissiveIntensity={0.35} /></mesh>;
+  return <mesh position={[1788, 5.92, -15.53]} raycast={noRay}><planeGeometry args={[7.9, 2.47]} /><meshStandardMaterial map={map} emissive={PAL.lampSoft} emissiveMap={map} emissiveIntensity={0.35} /></mesh>;
 }
 /** Бетонная пробка в двери кабинета куратора: исчезает, когда её подорвали */
 function Plug() {

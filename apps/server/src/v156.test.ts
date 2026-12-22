@@ -131,3 +131,13 @@ test('156: ящики и терминалы — только рядом; кра�
   use(r, b, 'vault_156_c_fridge');
   assert.ok(r.mission.flags.wanted_v156, 'видели — розыск');
 });
+
+test('156: судьбу двери решают вдвоём — один голос ждёт второго, спор не засчитывается, ушедший не держит совет', () => {
+  const { r, join } = room(), a = join('A'), b = join('B'); run(r, 0.2);
+  put(a, 1578, 0); put(b, 1580, 0);
+  r.vaults.v156DialogEnd('v156_council_open', a); assert.equal(r.vaults.flags.v156_door, 'closed', 'ждём второго');
+  r.vaults.v156DialogEnd('v156_council_secret', b); assert.equal(r.vaults.flags.v156_door, 'closed', 'голоса разошлись');
+  r.vaults.v156DialogEnd('v156_council_open', b); assert.equal(r.vaults.flags.v156_door, 'open', 'договорились');
+  const q = room(), c = q.join('C'), d = q.join('D'); run(q.r, 0.2); put(c, 1578, 0); put(d, 374, 700);
+  q.r.vaults.v156DialogEnd('v156_council_ksenia', c); assert.equal(q.r.vaults.flags.v156_door, 'ksenia', 'напарник снаружи не держит совет');
+});

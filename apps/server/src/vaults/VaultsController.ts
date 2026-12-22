@@ -1,7 +1,7 @@
 // Единый серверный контроллер 4 убежищ «Купол-Строя»: 156 «Тихий Эфир», 174 «Долгий Счёт», 189 «Чёт-Нечет» и 163 «Сладкий Сон».
 // Убежище 67 не затрагивается. Обрабатывает команды 'vaults', терминалы с паролями, сейфы «код или Взлом», контейнеры с хозяином и ВОС,
 // задания, парный шлюз 174, Автомат Судьбы и тараканьи бега 189, вход/выход в сон 163, связь слоёв и 5 концовок 163.
-import { ITEMS, ENEMIES, DWELLERS, ES, V156, V156_INTERACT, V156_LINKS, V189, V189_INTERACT, V189_LINKS, dwellerPosAt, isBetween, levelAt, setV156Doors, setV189Doors, skillValue, type FlagValue, type Inv } from '@db/shared';
+import { ITEMS, ENEMIES, DWELLERS, ES, V156, V156_INTERACT, V156_LINKS, V189, V189_INTERACT, V189_LINKS, dwellerPosAt, in156, isBetween, levelAt, setV156Doors, setV189Doors, skillValue, type FlagValue, type Inv } from '@db/shared';
 import type { Player, WorldRoom } from '../WorldRoom.ts';
 import { Dream163 } from './Dream163.ts';
 import { Vault174 } from './Vault174.ts';
@@ -575,7 +575,14 @@ export class VaultsController {
 
   private v156Council(p: Player | undefined, outcome: Exclude<V156DoorOutcome, 'closed'>) {
     if (this.flags.v156_door !== 'closed') return;   // совет уже решил
-    if (p) this.councilVotes.set(p.id, outcome);
+    if (p) {
+      this.councilVotes.set(p.id, outcome);
+      // судьба двери — общее решение: кто сейчас в убежище, тот голосует. Напарник снаружи совет не держит
+      const word = { open: 'открыть дверь', ksenia: 'передать дело Ксении', secret: 'сохранить тайну' } as const;
+      const here = [...this.room.players.values()].filter(q => !q.offline && in156(q.s.x)), wait = here.filter(q => !this.councilVotes.has(q.id));
+      if (wait.length) { this.say('Совет Убежища 156', `${p.name} — за то, чтобы ${word[outcome]}. Ждём голос: ${wait.map(q => q.name).join(', ')}. Подойдите к столу совета.`); this.sync(); return; }
+      if (here.some(q => this.councilVotes.get(q.id) !== outcome)) { this.say('Совет Убежища 156', `Голоса разошлись: ${here.map(q => `${q.name} — ${word[this.councilVotes.get(q.id) as keyof typeof word]}`).join('; ')}. Договоритесь: любой может подойти к столу и сменить голос.`); this.sync(); return; }
+    }
     this.setFlag('v156_door', outcome);
     this.completeQuest('q156_door', outcome);
     if (outcome === 'open') {

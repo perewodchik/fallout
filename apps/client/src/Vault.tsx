@@ -98,6 +98,10 @@ const tinted = (m: THREE.MeshStandardMaterial, color: string, o: THREE.MeshStand
 const C = { cream: '#b7ae97', blue: '#38597a', teal: '#2a5661', lime: '#efe6cf', mint: '#a9cfc0', roofR: '#b5503a', roofB: '#3a7f8c' };
 /** Под открытым небом те же стены и крыши берут выветренную текстуру; в убежище и во сне 163 — чистые */
 const OUTDOOR: Partial<Record<string, string>> = { lime: 'limeOut', mint: 'mintOut', cream: 'creamOut', teal: 'tealOut', blue: 'blueOut', wood: 'woodOut', roofR: 'roofROut', roofB: 'roofBOut', rib: 'ribOut', orange: 'orangeOut' };
+/** Сон 163: лагерь только что покрасили. Штукатурка, доски и черепица без сколов, клёпки и потёков — подмену видно, лишь когда сон трещит */
+const DREAM: Partial<Record<string, string>> = { lime: 'limeNew', mint: 'mintNew', white: 'limeNew', wood: 'woodNew', roofR: 'roofRNew', roofB: 'roofBNew', orange: 'orangeNew' };
+/** Ровная свежая краска: цвет — свой, от штукатурки только тихое зерно в рельефе (карта цвета давала пятна, похожие на плесень) */
+const freshPaint = (c: string) => { const q = pbr('white_stucco_02', 2.4, { wear: false }); return std({ color: c, roughness: 0.82, metalness: 0, normalMap: q.normalMap, normalScale: new THREE.Vector2(0.18, 0.18) }); };
 function makeMats() {
   return {
     cream: sheet(C.cream, [0], { metalness: 0.15, roughness: 0.6 }), blue: sheet(C.blue, [0], { metalness: 0.25, roughness: 0.5 }),
@@ -124,6 +128,8 @@ function makeMats() {
     // лагерь «Утро» (сон 163): побелка, крашеный шифер, берёзы и хвоя; skin — лица спящих в капсулах
     lime: std({ map: paint(C.lime, [0]), metalness: 0, roughness: 0.9 }), mint: std({ map: paint(C.mint, [0]), metalness: 0, roughness: 0.85 }), roofR: std({ map: paint(C.roofR, [0, 0.25, 0.5, 0.75]), metalness: 0.05, roughness: 0.75 }), roofB: std({ map: paint(C.roofB, [0, 0.25, 0.5, 0.75]), metalness: 0.05, roughness: 0.75 }),
     // дома посёлков под открытым небом (Build.dusty): штукатурка облезла до кирпича, крашеные доски шелушатся, профлист в сколах, шифер в лишайнике
+    limeNew: freshPaint(C.lime), mintNew: freshPaint(C.mint), roofBNew: freshPaint(C.roofB),
+    woodNew: pbr('weathered_planks', 1.6, { color: C.lime, soft: 0.5, wear: false }), roofRNew: pbr('clay_roof_tiles_02', 1.6, { color: C.lime, soft: 0.5, wear: false }), orangeNew: pbr('clay_roof_tiles_02', 1.6, { color: PAL.lampSoft, soft: 0.4, wear: false }),
     limeOut: tinted(pbr('plaster_peeling', 1), C.lime), mintOut: tinted(pbr('plaster_peeling', 1), C.mint), creamOut: tinted(pbr('plaster_peeling', 1), C.cream),
     tealOut: tinted(pbr('wood_painted_peeling', 1), C.teal), blueOut: tinted(pbr('wood_painted_peeling', 1), C.blue), woodOut: tinted(pbr('weathered_planks', 1), PAL.sand),
     roofROut: tinted(pbr('corrugated_painted', 1, { metal: 0.4 }), C.roofR), roofBOut: tinted(pbr('corrugated_painted', 1, { metal: 0.4 }), C.roofB),
@@ -176,13 +182,13 @@ export class Build {
   /** top — высота потолка: у пола и под потолком стены темнее (грязь и тень в углах) */
   constructor(private top = 0) {}
   /** Пыль пустоши: краска тусклее и теплее, у земли грязнее */
-  dusty = false;
+  dusty = false; /** свежая краска сна 163 */ fresh = false;
   /** Мягкое (бельё на верёвке, занавеска, брезентовый полог): тело его раздвигает, столкновения нет — проверка мира не ищет у него коробку */
   soft = false;
   add(mat: Mat, g: THREE.BufferGeometry, pos: V3, rot: V3 = [0, 0, 0]) {
     // рифлёный лист годится для плоских листов; на трубе, кольце и шаре его рисунок ложится чешуёй и читается как мятый чёрный мешок (кадр стенда 22-44)
     if (mat === 'steel' && g.type !== 'BoxGeometry') mat = 'steelRound';
-    if (this.dusty) mat = (OUTDOOR[mat] ?? mat) as Mat;
+    if (this.dusty) mat = (OUTDOOR[mat] ?? mat) as Mat; else if (this.fresh) mat = (DREAM[mat] ?? mat) as Mat;
     g = adaptSegments(g);
     // UV в метрах для цилиндров и шаров — уже после упрощения сетки, оно пересоздаёт геометрию (коробки размечают box и Local.box)
     const gp = (g as THREE.CylinderGeometry | THREE.SphereGeometry).parameters as Record<string, number> | undefined;
