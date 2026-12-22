@@ -119,6 +119,7 @@ export function makeMats() {
     stucTeal: pbr('cracked_concrete_wall', 3, { color: fade(PAL.teal), soft: 0.4 }), stucCoral: pbr('cracked_concrete_wall', 3, { color: fade(PAL.coral), soft: 0.4 }), stucMustard: pbr('cracked_concrete_wall', 3, { color: fade(PAL.mustard), soft: 0.4 }),
     // окна по ночам (NightGlow в PlateauLife): днём — тёмное стекло, к ночи загораются. Квартал — ровный тёплый свет ламп, Сто первый —
     // жёлтый от керосинок и голых лампочек; владелец 19.12.2026: «чтобы там чувствовалась жизнь»
+    winHall: std({ color: '#1d2430', emissive: PAL.lampBulb, emissiveIntensity: 0, roughness: 0.35 }) /* высокие окна залов: светят вполсилы, иначе стена ночью — белые плиты */,
     winLit: std({ color: '#1d2430', emissive: mix(PAL.cream, PAL.mustard, 0.35), emissiveIntensity: 0, roughness: 0.35 }), winSlum: std({ color: '#1d2430', emissive: mix(PAL.mustard, PAL.coral, 0.3), emissiveIntensity: 0, roughness: 0.6 }),
     cyan: neon('#38e8ff'), pinkN: neon('#ff4fa8'), goldN: neon('#ffc23d'), redN: neon('#ff3b30', 2.8), greenN: neon('#3dff8a'), lampN: neon('#fff1cf', 2), pit: std({ color: '#3a2e24', roughness: 1 }),
   };

@@ -444,14 +444,26 @@ function makeDense(k: Kit) {
   for (const [x, sd] of PROSPECT_BENCHES) bench(x, Pr.z + sd * Pr.beds, sd > 0 ? 0 : Math.PI);   // спинкой к газону, лицом к тротуару
   for (const [x, z, a] of PARK_BENCHES) bench(x, z, a);
   // глухие бока и спины павильонов (теперь до них десять шагов): лопатки, высокие окна, латунный пояс
-  const dress = (cx: number, cz: number, w: number, d: number, h: number, faces: ('n' | 'e' | 'w')[]) => {
+  const dress = (cx: number, cz: number, w: number, d: number, h: number, faces: ('n' | 'e' | 'w')[], doorAt = -1) => {
+    // деталь на стене: u — вдоль стены от середины проёма, out — середина толщины от стены. Каждая утоплена в стену на свою глубину: задние грани в одной плоскости мерцали
+    let deep = 0;
+    const on = (f: 'n' | 'e' | 'w', wx: number, wz: number) => (m: MK, u: number, y: number, a: number, b: number, t0: number, out0 = t0 / 2) => { const e = out0 === t0 / 2 ? 0.02 + (deep++ % 9) * 0.012 : 0, t = t0 + e, out = out0 - e / 2, s = f === 'e' ? 1 : -1; f === 'n' ? k.box(m, W(wx + u), y, wz - out, a, b, t) : k.box(m, W(wx + s * out), y, wz + u, t, b, a); };
     for (const f of faces) { const X = f === 'n', len = X ? w : d, n = Math.floor(len / 5);
       for (let i = 0; i <= n; i++) { const o = -len / 2 + (len - n * 5) / 2 + i * 5, px = X ? cx + o : cx + (f === 'e' ? 1 : -1) * (w / 2 + 0.09), pz = X ? cz - d / 2 - 0.09 : cz + o;
         k.box('white', W(px), h / 2, pz, X ? 0.8 : 0.2, h - 0.6, X ? 0.2 : 0.8);   // лопатка не дальше 0,2 м от стены: дальше игрок входит в неё (check:world «насквозь»)
-        if (i < n) { const wx = X ? px + 2.5 : cx + (f === 'e' ? 1 : -1) * (w / 2 + 0.03), wz = X ? cz - d / 2 - 0.03 : pz + 2.5; k.box('dark', W(wx), h * 0.5, wz, X ? 2 : 0.06, h * 0.55, X ? 0.06 : 2); } }   // окно лежит на стене, а не в воздухе
+        if (i < n) {
+          const q = on(f, X ? px + 2.5 : cx + (f === 'e' ? 1 : -1) * w / 2, X ? cz - d / 2 : pz + 2.5), gate = X && i === doorAt, y0 = gate ? 3.3 : h * 0.225, y1 = h * 0.775, H = y1 - y0, ym = (y0 + y1) / 2;
+          // окно лежит на стене: стекло (часть горит вечером), рама, переплёт, подоконник. Голая чёрная плита читалась дырой
+          q((i * 5 + f.charCodeAt(0)) % 3 ? 'winHall' : 'dark', 0, ym, 2, H, 0.06); for (const s of [-1, 1]) q('white', s * 1.02, ym, 0.14, H + 0.14, 0.12); for (const y of [y0, y1]) q('white', 0, y, 2.18, 0.14, 0.12);
+          q('white', 0, ym, 0.07, H, 0.09); for (let j = 1; j < Math.round(H / 1.15); j++) q('white', 0, y0 + j * H / Math.round(H / 1.15), 2, 0.06, 0.09); q('concrete', 0, y0 - 0.12, 2.5, 0.12, 0.2);
+          if (gate) {   // служебные ворота декораций: две створки, порог, козырёк, лампа
+            q('dark', 0, 1.3, 2.6, 2.6, 0.05); for (const s of [-1, 1]) { q('shutter', s * 0.62, 1.28, 1.2, 2.46, 0.1); q('steel', s * 0.14, 1.15, 0.05, 0.4, 0.05, 0.14); q('white', s * 1.34, 1.35, 0.16, 2.7, 0.14); }
+            q('white', 0, 2.68, 2.84, 0.16, 0.14); q('red', 0, 2.95, 3.2, 0.08, 0.9); q('lampN', 0, 2.84, 0.5, 0.08, 0.14, 0.3); q('mustard', 0, 0.06, 2.6, 0.1, 0.18); } } }
       k.box('gold', W(X ? cx : cx + (f === 'e' ? 1 : -1) * (w / 2 + 0.2)), h - 0.9, X ? cz - d / 2 - 0.2 : cz, X ? w : 0.3, 0.25, X ? 0.3 : d); }
   };
-  { const A = P.aurora; dress(A.x, A.z - 4 * A.s, A.w, A.d - 8 * A.s, A.h, ['n', 'e', 'w']); const H = P.health; dress(H.x, H.z, H.w, H.d, H.h, ['n', 'e', 'w']); }
+  { const A = P.aurora; dress(A.x, A.z - 4 * A.s, A.w, A.d - 8 * A.s, A.h, ['n', 'e', 'w'], 1);
+    for (const o of [-7.5, 2.5]) { const px = W(A.x + o + 0.62), pz = A.z - A.d / 2 - 0.1; k.cyl('steel', px, A.h / 2 - 0.4, pz, 0.07, A.h - 1.1, 0.07, 8); for (const y of [1.4, 3.6, 5.8]) k.box('dark', px, y, pz, 0.2, 0.06, 0.18); }   // водостоки у лопаток
+    const H = P.health; dress(H.x, H.z, H.w, H.d, H.h, ['n', 'e', 'w']); }
   const tops: MK[] = ['red', 'teal', 'mustard', 'cream'];
   CAFE_TABLES.forEach(([x, z], i) => {
     // стол и два стула — модель outdoor_table_chair_set_01 (Props); здесь зонт: стойка сквозь стол и купол

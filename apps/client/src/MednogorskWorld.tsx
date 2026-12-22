@@ -26,6 +26,8 @@ import { EfirBar } from './Efir';
 import { net } from './net';
 import { pbr } from './pbr';
 import { sfx } from './sfx';
+import { SKY } from './Sky';
+import { PAL } from './style/palette';
 import { AltynPanel } from './AltynPanel';
 import { School } from './School';
 import { Inst, Sign, type P } from './Surface';
@@ -107,6 +109,8 @@ function OkoTelescope({ l02 }: { l02?: MsgMednogorsk['l02'] }) {
   const beaconMat = useRef<THREE.MeshStandardMaterial>(null!);
   const dishTex = useMemo(makeDishTexture, []);
   const concrete = useMemo(() => pbr('cracked_concrete_wall', 3, { proj: true, color: '#7d7a72', soft: 0.45 }), []);
+  const darkConcrete = useMemo(() => pbr('cracked_concrete_wall', 3, { proj: true, color: PAL.concreteDark, soft: 0.5 }), []);
+  const glow = useMemo(() => new THREE.MeshStandardMaterial({ color: PAL.rustDark, emissive: PAL.lampBulb, emissiveIntensity: 0.04, roughness: 0.35 }), []);
   const rust = useMemo(() => pbr('rusty_metal_02', 2.5, { proj: true, metal: 0.65 }), []);
   const steel = useMemo(() => std({ color: '#4c5458', metalness: 0.72, roughness: 0.48 }), []);
   const redSteel = useMemo(() => std({ color: '#8f3024', metalness: 0.45, roughness: 0.6 }), []);
@@ -135,6 +139,7 @@ function OkoTelescope({ l02 }: { l02?: MsgMednogorsk['l02'] }) {
     const targetTiltRad = ((90 - elDeg) * Math.PI) / 180;
     if (azRef.current) azRef.current.rotation.y = THREE.MathUtils.lerp(azRef.current.rotation.y, targetAzRad, 1 - Math.exp(-dt * 4));
     if (elRef.current) elRef.current.rotation.x = THREE.MathUtils.lerp(elRef.current.rotation.x, targetTiltRad, 1 - Math.exp(-dt * 4));
+    glow.emissiveIntensity = 0.04 + SKY.night * 0.7;
     if (beaconMat.current) {
       const t = clock.elapsedTime;
       const stage = l02?.signalStage ?? 1;
@@ -219,6 +224,21 @@ function OkoTelescope({ l02 }: { l02?: MsgMednogorsk['l02'] }) {
         {/* Гермодверь */}
         <mesh position={[l02?.bunkerOpen ? 1.8 : 0, 1.3, 3.28]} material={steel} castShadow><boxGeometry args={[2.1, 2.5, 0.24]} /></mesh>
         <mesh position={[0, 2.75, 3.26]}><boxGeometry args={[0.5, 0.22, 0.12]} /><meshStandardMaterial color="#111" emissive={l02?.bunkerOpen ? '#45ff7a' : '#ff4d2e'} emissiveIntensity={2.2} /></mesh>
+        {/* Цоколь, козырёк, смотровая щель (за ней вечером горит свет аппаратной), вентиляция, кабели к тарелке */}
+        <mesh position-y={0.2} material={darkConcrete} receiveShadow><boxGeometry args={[8.6, 0.6, 6.6]} /></mesh>
+        <mesh position={[0, 3.05, 3.6]} material={rust} castShadow><boxGeometry args={[2.7, 0.1, 0.9]} /></mesh>
+        {[[-2.75, 3.2, 0], [4.2, 1.2, Math.PI / 2]].map(([x, z, r], i) => <group key={i} position={[x, 2.25, z]} rotation-y={r}>
+          <mesh position-z={0.03} material={glow}><boxGeometry args={[1.5, 0.5, 0.06]} /></mesh>
+          {[-0.33, 0.33].map(y => <mesh key={y} position={[0, y, 0.09]} material={steel} castShadow><boxGeometry args={[1.8, 0.16, 0.18]} /></mesh>)}
+          {[-0.82, -0.27, 0.27, 0.82].map(u => <mesh key={u} position={[u, 0, 0.08]} material={steel}><boxGeometry args={[Math.abs(u) > 0.5 ? 0.14 : 0.05, 0.52, 0.12]} /></mesh>)}
+        </group>)}
+        {[-2.6, -1.4].map(x => <group key={x} position={[x, 3.9, -1.2]}><mesh position-y={0.35} material={steel} castShadow><cylinderGeometry args={[0.2, 0.2, 0.7, 12]} /></mesh><mesh position-y={0.78} material={rust} castShadow><coneGeometry args={[0.36, 0.24, 12]} /></mesh></group>)}
+        <mesh position={[4.32, 1.5, -2.2]} material={redSteel} castShadow><boxGeometry args={[0.24, 0.9, 0.8]} /></mesh>
+        {[-0.24, 0, 0.24].map(u => <mesh key={u} position={[4.3, 0.62, -2.2 + u]} material={dark}><cylinderGeometry args={[0.06, 0.06, 0.9, 8]} /></mesh>)}
+        <group position={[4.3, 0, -2.2]} rotation-y={0.54}>
+          {[-0.24, 0, 0.24].map(u => <mesh key={u} position={[3.1, 0.2, u]} rotation-z={Math.PI / 2} material={dark} castShadow><cylinderGeometry args={[0.06, 0.06, 6.3, 8]} /></mesh>)}
+          {[0.6, 2.2, 3.8, 5.4].map(x => <mesh key={x} position={[x, 0.06, 0]} material={concrete} receiveShadow><boxGeometry args={[0.24, 0.24, 0.85]} /></mesh>)}
+        </group>
         {/* Антенная мачта бункера */}
         <mesh position={[2.8, 6.0, -1.8]} material={steel}><cylinderGeometry args={[0.08, 0.14, 4.4, 8]} /></mesh>
       </group>
