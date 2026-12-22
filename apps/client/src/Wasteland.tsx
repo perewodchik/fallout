@@ -61,7 +61,7 @@ function blur(px: Uint8Array, W: number, H: number, c: number, r: number, k: num
   for (let q = 0; q < k; q++) { pass(H, W, (y, x) => y * W + x); pass(W, H, (x, y) => y * W + x); }
 }
 /** Шум картинкой: в шейдере земли его два десятка выборок, считать каждую по формуле — лишние миллисекунды */
-function noiseTex() { const r = wildRng(99), px = new Uint8Array(256 * 256 * 4); for (let i = 0; i < px.length; i++) px[i] = r() * 256; const t = new THREE.DataTexture(px, 256, 256); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }
+function noiseTex() { const r = wildRng(99), px = new Uint8Array(256 * 256 * 4); for (let i = 0; i < px.length; i++) px[i] = r() * 256; const t = new THREE.DataTexture(px, 256, 256); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; }   // мип-уровни: без них мелкий шум вдали рябил при повороте камеры
 /** Брусчатка — только где её правда клали: улица и пятачок у колодца Сухого Ключа, круг камней у костра Холмов (собрали со старой
  *  мостовой), улица Горы Мусора. [ax, az, bx, bz, ширина]; отрезок нулевой длины — круг с этим поперечником. Раньше площади Холмов
  *  и Ключа были сплошь в плитке на 17–22 м — двор читался полом. «Прогресс» мостит своя задача */
@@ -86,7 +86,7 @@ uniform vec4 uStreet[${COBBLE.length}]; uniform float uStreetW[${COBBLE.length}]
 uniform sampler2D uNoise; float gn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return texture2D(uNoise, (i + f + .5) / 256.).r; }
 // трещины: границы ячеек — плиты с углами, а не петли; возвращает расстояние до ближайшей трещины
 float crack(vec2 p){ p += vec2(gn(p * 1.9), gn(p * 1.9 + 31.)) * .55; vec2 i = floor(p), f = fract(p); float a = 9., b = 9.;
-  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y), o = texture2D(uNoise, (i + g + .5) / 256.).rg; float d = length(g + o - f); if (d < a) { b = a; a = d; } else b = min(b, d); } return b - a; }
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y), o = textureLod(uNoise, (i + g + .5) / 256., 0.).rg; float d = length(g + o - f); if (d < a) { b = a; a = d; } else b = min(b, d); } return b - a; }
 ` + sh.fragmentShader
       .replace('#include <map_fragment>', `
         vec2 P = vW.xz; gDx = dFdx(P); gDy = dFdy(P); vec3 wDx = dFdx(vW), wDy = dFdy(vW); float n1 = gn(P * .05), n2 = gn(P * .31), n3 = gn(P * 1.7), nf = gn(P * 6.1);
@@ -179,11 +179,13 @@ float crack(vec2 p){ p += vec2(gn(p * 1.9), gn(p * 1.9 + 31.)) * .55; vec2 i = f
           vec3 dN = textureGrad(normalMap, vW.xz / 1.2 + .61, gDx / 1.2, gDy / 1.2).xyz * 2. - 1.;
           mapN.xy += dN.xy * (.42 * nearN * (1. - gRoad));
         }
-        // экранный микро-бамп по высоте/трещинам для суглинка, такыров, брусчатки, склонов и швов асфальта
+        // микро-бамп по высоте/трещинам для суглинка, такыров, брусчатки, склонов и швов асфальта. Производные экранные, поэтому наклон
+        // переводим в оси земли (x, z): раньше экранные оси складывались с мировой нормалью, и при повороте камеры бугорки освещались с другой стороны
         if (gBumpK > .05) {
           vec2 bGrad = vec2(dFdx(gBump), dFdy(gBump));
-          float bScale = clamp(1. / max(length(gDx) + length(gDy), .004), 0., 18.);
-          mapN.xy -= clamp(bGrad * bScale * gBumpK * .22, vec2(-.55), vec2(.55));
+          float bDet = gDx.x * gDy.y - gDx.y * gDy.x, bFoot = length(gDx) + length(gDy);
+          vec2 bW = vec2(bGrad.x * gDy.y - bGrad.y * gDx.y, bGrad.y * gDx.x - bGrad.x * gDy.x) * sign(bDet) / max(abs(bDet), 1e-7);
+          mapN.xy -= clamp(bW * .35 * (1. - smoothstep(.04, .25, bFoot)) * gBumpK * .22, vec2(-.55), vec2(.55));
         }
         mapN.xy *= normalScale * 1.38; normal = normalize(tbn * mapN);`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(.95, .8, gRoad); roughnessFactor = mix(roughnessFactor, .72, gCob * .6); roughnessFactor = mix(roughnessFactor, .45, gWet);');

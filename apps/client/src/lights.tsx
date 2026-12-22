@@ -8,8 +8,9 @@ import { PAL } from './style/palette';
 import { HALL_LIST, hallAt, levelAt, V156, V189 } from '@db/shared';
 import { net } from './net';
 import { combatUI } from './combat';
-import { cullBegin, cullEnd, inView } from './cull';
+import { cullBegin, cullEnd } from './cull';
 import { Q } from './quality';
+import { SKY } from './Sky';
 import { drawFrame, withPostTarget } from './postfx';
 
 /** x, y, z, сила, дальность, цвет, спад, имя — именованными управляют компоненты (ядро «Опекуна», реактор) */
@@ -74,8 +75,8 @@ export const outdoors = (x: number) => { const l = levelAt(x); return l === 4 ||
 LEVELS[3.5] = [...LEVELS[3].slice(0, 8), [90.5, 3.6, 5.4, 13, 11, WARM, 1.5], [97.5, 3.6, 5.4, 13, 11, WARM, 1.5], [91, 3.6, -5, 16, 13, '#e6f4ff', 1.5], [97, 3.6, -5, 16, 13, '#e6f4ff', 1.5]];
 /** Сколько точечных ламп считает шейдер — одно число на поверхности и под землёй (пресет, quality.ts). Каждая лампа считается на каждом
  *  пикселе, даже если до него не достаёт: раньше под землёй их было 14 (все лампы самого большого уровня) — убежище упиралось в заливку
- *  (466 вызовов и 28 кадров на M2). Теперь в счёт идут только лампы, чей круг света попадает в кадр, ближайшие и самые сильные из них;
- *  новая лампа разгорается, выбывшая гаснет за ~0,3 с — без щелчков. Одно число ещё и значит один вариант шейдеров: прогрев вдвое короче */
+ *  (466 вызовов и 28 кадров на M2). Теперь светят ближайшие к ИГРОКУ и самые сильные; новая разгорается, выбывшая гаснет за ~0,9 с.
+ *  Куда смотрит камера, в счёт не идёт: раньше лампы вне кадра выключались, и при каждом повороте свет в комнате перераспределялся на глазах. Одно число ещё и значит один вариант шейдеров: прогрев вдвое короче */
 const LAMPS = Q.lamps;
 /** Каждая точечная лампа сцены записывается сюда сама; перед кадром включены только ближайшие, всегда одно и то же число */
 const lamps = new Set<THREE.PointLight>();
@@ -94,12 +95,10 @@ function budget(scene: THREE.Scene, max: number, dt = 0) {
     const was = glow.get(l) ?? 0; l.visible = false;
     if (!shown || l.intensity <= 0.01) { glow.delete(l); continue; }
     at3.setFromMatrixPosition(l.matrixWorld);
-    // круг света целиком вне кадра — лампа не осветит ни одного видимого пикселя (теней у точечных ламп нет)
-    const range = l.distance > 0 ? l.distance : 60; if (!inView(at3.x, at3.y, at3.z, range)) { glow.delete(l); continue; }
-    ranked.push({ l, k: l.intensity / (4 + (at3.x - net.me.x) ** 2 + (at3.z - net.me.z) ** 2) * (was > 0 ? 1.25 : 1) });
+    ranked.push({ l, k: l.intensity / (4 + (at3.x - net.me.x) ** 2 + (at3.z - net.me.z) ** 2) * (was > 0 ? 1.5 : 1) });
   }
   ranked.sort((a, b) => b.k - a.k);
-  const want = Math.min(max, ranked.length), step = dt > 0 ? Math.min(1, dt / 0.3) : 1; let n = 0;
+  const want = Math.min(max, ranked.length), step = dt > 0 ? Math.min(1, dt / 0.9) : 1; let n = 0;
   for (let i = 0; i < ranked.length; i++) {
     const l = ranked[i].l, was = glow.get(l) ?? 0, on = i < want;
     if (!on && (was <= 0 || n >= max)) { glow.delete(l); continue; }   // выбыла: гаснет, пока есть свободное место, иначе сразу (она и так слабее всех)
@@ -150,10 +149,12 @@ export function Warmup() {
   });
   // рисуем сами (приоритет 1 выключает автоматическую отрисовку): до готовности шейдеров — экран загрузки
   useFrame((_, dt) => { if (!combatUI.loading || st.current.phase === 2) { const out = outdoors(net.me.x), sh = (tick.current = (tick.current + 1) % Q.shadowEvery) === 0 || combatUI.loading; gl.shadowMap.autoUpdate = false; gl.shadowMap.needsUpdate = sh;   // тени — через кадр (пресет): глаз не замечает, а стоят они трети кадра
-    cullBegin(scene, camera, net.me.x, net.me.z, out ? 62 : 32, sh); budget(scene, LAMPS, dt); dimLamps(); drawFrame(gl, scene, camera, dt); undimLamps(); cullEnd(); } }, 1);   // с постобработкой — postfx.ts
+    cullBegin(scene, camera, net.me.x, net.me.z, out ? 62 : 32, sh, out ? SKY.dir : IN_SUN, (out ? net.me.y : 0) - 5); budget(scene, LAMPS, dt); dimLamps(); drawFrame(gl, scene, camera, dt); undimLamps(); cullEnd(); } }, 1);   // с постобработкой — postfx.ts
   useFrame(() => { if (combatUI.loading && st.current.phase < 2) return; const t = queue.tex.pop(); if (t) try { gl.initTexture(t); } catch { /* текстура ещё не готова — загрузится при показе */ } });
   return null;
 }
+/** «Технический» свет убежищ — туда же, куда ставит его SunFollow (Game.tsx) */
+const IN_SUN = new THREE.Vector3(6, 14, 4).normalize();
 /** Сколько файлов сейчас грузится */
 const loading = { n: 0 };
 { const m = THREE.DefaultLoadingManager, s = m.itemStart.bind(m), e = m.itemEnd.bind(m); m.itemStart = u => { loading.n++; s(u); }; m.itemEnd = u => { loading.n = Math.max(0, loading.n - 1); e(u); }; }

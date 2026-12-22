@@ -78,35 +78,41 @@ function* scan(scene: THREE.Scene): Generator<void, void> { next = []; nextAlway
 /** Персонаж сам решает, считать ли позу: не виден — не считать, далеко — через кадр */
 export const bodyOf = (root: THREE.Object3D) => (root.parent?.userData ?? {}) as { unseen?: boolean; distant?: boolean };
 
+/** Попадает ли в кадр тень шара: сам шар, сдвинутый вдоль луча до земли (floor — чуть ниже самой низкой земли рядом) */
+function shadowSeen(x: number, y: number, z: number, r: number, sun: { x: number; y: number; z: number }, floor: number) {
+  const len = Math.min(70, Math.max(0, y + r - floor) / Math.max(0.15, sun.y)), step = Math.max(r * 1.2, len / 14); ball.radius = r + step / 2;
+  for (let t = step / 2; t < len + step / 2; t += step) { ball.center.set(x - sun.x * t, y - sun.y * t, z - sun.z * t); if (fr.intersectsSphere(ball)) return true; }
+  return false;
+}
 const fr = new THREE.Frustum(), pv = new THREE.Matrix4(), hidden: Node[] = [];
 /** Куски уровня рядом с игроком: по ним камера ищет стены, а не по всему миру */
 export const nearby: Node[] = [];
 export const cullStats = { units: 0, hidden: 0 };
 /** Перед кадром: спрятать невидимое. px, pz — игрок (вокруг него тени) */
-export function cullBegin(scene: THREE.Scene, camera: THREE.Camera, px: number, pz: number, shade: number, shadows: boolean) {
+export function cullBegin(scene: THREE.Scene, camera: THREE.Camera, px: number, pz: number, shade: number, shadows: boolean, sun: { x: number; y: number; z: number }, floor: number) {
   until = performance.now() + (units.length ? SLICE : SLICE_FIRST);
   if (!job && --rest <= 0) job = scan(scene);
   if (job && job.next().done) { job = null; rest = 60; }
   camera.updateWorldMatrix(true, false); fr.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix, pv.copy(camera.matrixWorld).invert()));
-  const fog = (scene.fog as THREE.Fog | null)?.far ?? 1e9, all = (camera as THREE.PerspectiveCamera).far ?? 1e9, cx = camera.position.x, cy = camera.position.y, cz = camera.position.z, ce = camera.matrixWorld.elements, fx = -ce[8], fy = -ce[9], fz = -ce[10];
+  const fog = (scene.fog as THREE.Fog | null)?.far ?? 1e9, all = (camera as THREE.PerspectiveCamera).far ?? 1e9, cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
   hidden.length = 0; nearby.length = 0;
   for (const u of units) {
     const o = u.o, e = o.matrixWorld.elements, x = e[0] * u.x + e[4] * u.y + e[8] * u.z + e[12], y = e[1] * u.x + e[5] * u.y + e[9] * u.z + e[13], z = e[2] * u.x + e[6] * u.y + e[10] * u.z + e[14];
     const r = u.r * Math.max(Math.hypot(e[0], e[1], e[2]), Math.hypot(e[4], e[5], e[6]), Math.hypot(e[8], e[9], e[10])), d = Math.hypot(x - cx, y - cy, z - cz) - r, p = Math.hypot(x - px, z - pz) - r;
     if (u.level && !u.body && p < 9) nearby.push(o);
-    const deep = (x - cx) * fx + (y - cy) * fy + (z - cz) * fz - r;   // туман считается по глубине кадра, а не по расстоянию: у краёв видно дальше
-    let show = deep < (u.far || (u.big > 1.5 && y - cy > d * 0.08) ? all : Math.min(fog, all));   // высокое над горизонтом (шпиль «Прогресса») видно силуэтом на небе
-    if (show && !u.far && !u.lamp && u.big < d * (0.006 + 0.014 * Math.min(1, d / fog) ** 2)) show = false;   // меньше пары пикселей; в тумане — ещё строже
+    let show = d <   // туман — по расстоянию (style/fog.ts), поэтому и прячем по расстоянию: от поворота камеры ничего не появляется и не пропадает
+       (u.far || (u.big > 1.5 && y - cy > d * 0.08) ? all : Math.min(fog, all));   // высокое над горизонтом (шпиль «Прогресса») видно силуэтом на небе
+    const near = Math.min(d + 8, Math.max(0, p));   // мелочь меряем от игрока: камера за плечом ходит по кругу, и от неё мусор вдали мигал при повороте
+    if (show && !u.far && !u.lamp && u.big < near * (0.006 + 0.014 * Math.min(1, near / fog) ** 2)) show = false;   // меньше пары пикселей; в тумане — ещё строже
     // вне кадра кусок нужен только ради тени: мелочь даёт её рядом, крупное — во весь радиус
-    if (show && !u.lamp && (!shadows || p > (u.big < 0.6 ? 14 : u.big < 1.6 ? 30 : shade))) { ball.center.set(x, y, z); ball.radius = r; show = fr.intersectsSphere(ball); }
+    // вне кадра кусок нужен, только если в кадр падает его тень: ведём шар по лучу солнца до земли. Раньше был порог по размеру (мелочь — 14 м,
+    // среднее — 30 м): тень столба за спиной пропадала при повороте, а дома, чья тень в кадр не попадает, рисовались зря
+    if (show && !u.lamp) { ball.center.set(x, y, z); ball.radius = r; show = fr.intersectsSphere(ball) || (shadows && p <= (u.big < 0.3 ? 14 : shade) && shadowSeen(x, y, z, r, sun, floor)); }
     if (u.body) { o.userData.unseen = !show && p > shade; o.userData.distant = d > 32; }
     if (!show && o.visible) { o.visible = false; hidden.push(o); }
   }
   if (always.length) nearby.push(...always); cullStats.units = units.length; cullStats.hidden = hidden.length;
 }
-/** Шар (x, y, z, r) попадает в кадр — по пирамиде видимости последнего cullBegin (лампы: свет, который не виден, не считаем) */
-const vb = new THREE.Sphere();
-export function inView(x: number, y: number, z: number, r: number) { vb.center.set(x, y, z); vb.radius = r; return fr.intersectsSphere(vb); }
 /** После кадра: вернуть всё как было */
 export function cullEnd() { for (const o of hidden) o.visible = true; hidden.length = 0; }
 (window as any).__cull = cullStats;

@@ -112,15 +112,18 @@ export function Game() {
  *  есть запас — поднимаем обратно до потолка пресета (quality.ts). Работает всегда, не только с постобработкой: без неё Мак с ретиной
  *  рисовал в плотности 2 со сглаживанием MSAA — 5 млн пикселей на кадр, отсюда 7–19 кадров в убежище и пустоши (стенд 19.12.2026). */
 function AutoRes() {
-  const setDpr = useThree(s => s.setDpr), k = useRef({ dpr: Q.dprStart, t: 0, n: 0, cool: 0 });
+  const setDpr = useThree(s => s.setDpr), k = useRef({ dpr: Q.dprStart, t: 0, n: 0, cool: 0, low: 0, up: 0, hold: 0 });
   useEffect(() => { setDpr(k.current.dpr); }, [setDpr]);
   useFrame((_, dt) => {
     const s = k.current, pin = (window as any).__dprPin as number | null | undefined;   // пульт: dpr <n> — закрепить для замеров
     if (pin) { if (s.dpr !== pin) { s.dpr = pin; setDpr(pin); } return; }
     s.t += dt; s.n++; if (s.t < 1.5) return;
     const fps = s.n / s.t; s.t = 0; s.n = 0; if (combatUI.loading || document.hidden || (s.cool -= 1.5) > 0) return;   // загрузка, фон и только что сменили — не судим
-    const d = fps < Q.fpsLow ? Math.max(Q.dprMin, s.dpr - 0.25) : fps > Q.fpsHigh ? Math.min(Q.dprMax, s.dpr + 0.25) : s.dpr;
-    if (d !== s.dpr) { s.cool = d < s.dpr ? 3 : 6; s.dpr = d; setDpr(d); }   // вверх — осторожнее: иначе качели
+    // смена плотности видна глазом (вся картинка на миг мылится), поэтому — только если просело или есть запас несколько замеров подряд;
+    // подняли и тут же просели — минуту не пробуем снова: иначе качели
+    s.low = fps < Q.fpsLow ? s.low + 1 : 0; s.up = fps > Q.fpsHigh ? s.up + 1 : 0; s.hold = Math.max(0, s.hold - 1);
+    const d = s.low >= 2 ? Math.max(Q.dprMin, s.dpr - 0.25) : s.up >= 4 && !s.hold ? Math.min(Q.dprMax, s.dpr + 0.25) : s.dpr;
+    if (d !== s.dpr) { if (d < s.dpr) s.hold = 40; s.cool = 3; s.low = s.up = 0; s.dpr = d; setDpr(d); }
   });
   return null;
 }
@@ -173,7 +176,7 @@ function SunFollow() {
     SO.copy(SR).multiplyScalar(da).addScaledVector(SU, db); L.position.add(SO);
     L.target.position.set(x, y, z).add(SO); L.target.updateMatrixWorld();
   });
-  return <><hemisphereLight ref={hemi} args={['#c9d8e6', '#2a2418', 0.55]} /><directionalLight ref={l} intensity={1.1} castShadow shadow-mapSize={[Q.shadowSize, Q.shadowSize]} shadow-bias={-0.0003} shadow-normalBias={Q.shadowSize > 2048 ? 0.018 : 0.028} shadow-radius={Q.shadowSize > 2048 ? 3.0 : 2.2}
+  return <><hemisphereLight ref={hemi} args={['#c9d8e6', '#2a2418', 0.55]} /><directionalLight ref={l} intensity={1.1} castShadow shadow-mapSize={[Q.shadowSize, Q.shadowSize]} shadow-bias={-0.0003} shadow-normalBias={Q.shadowSize > 2048 ? 0.035 : 0.055} shadow-radius={Q.shadowSize > 2048 ? 3.0 : 2.2}
     shadow-camera-left={-22} shadow-camera-right={22} shadow-camera-top={22} shadow-camera-bottom={-22} /></>;
 }
 

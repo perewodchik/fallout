@@ -377,9 +377,10 @@ kbd::before { content: "["; } kbd::after { content: "]"; }
 
 /* заставка: комната с включённым терминалом */
 .lobby, .prologue, .prologue.night { background: radial-gradient(ellipse at 50% 46%, color-mix(in srgb, var(--p) 11%, #020302) 0%, color-mix(in srgb, var(--p) 4%, #010201) 62%, #000 100%); }
-.lobby::after, .prologue::after, .editor::after, .hud::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 50;
+/* полосы кинескопа — только на экранах-терминалах; поверх мира (.hud) их нет: читались как «рендерится криво» */
+.lobby::after, .prologue::after, .editor::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 50;
   background: repeating-linear-gradient(0deg, rgba(0,0,0,.22) 0 1px, transparent 1px 3px), radial-gradient(ellipse at center, transparent 62%, rgba(0,0,0,.55) 100%); }
-.editor::after, .hud::after { opacity: .5; }
+.editor::after { opacity: .5; }
 .logo { font: 600 76px/.95 var(--sign); letter-spacing: .02em; color: var(--p); text-shadow: 0 0 22px var(--a45); left: 64px; top: 48px; }
 .logo small { font: 500 15px/1 var(--h); letter-spacing: 0; text-transform: none; color: var(--a70); margin-top: 12px; }
 .join, .side { top: 190px; } .join { left: 64px; } .side { right: 64px; }
@@ -668,7 +669,7 @@ body.modal .klodthink { display: none; }
 .tip { position: absolute; left: 50%; top: 76%; transform: translateX(-50%); font: 500 15px var(--h); color: var(--p); opacity: .85; text-shadow: 0 1px 3px #000; white-space: nowrap; pointer-events: none; }
 .ptsbadge { position: absolute; left: 36px; bottom: 66px; font: 600 14px/20px var(--h); color: var(--p); text-shadow: 0 1px 3px #000; pointer-events: none; }
 .hud:has(.dialog, .hack, .pickbox, .donebox, .hub) > :is(.compass, .ptsbadge) { display: none; }
-:root[data-crt="off"] .lobby::after, :root[data-crt="off"] .prologue::after, :root[data-crt="off"] .editor::after, :root[data-crt="off"] .hud::after, :root[data-crt="off"] .crt::after, :root[data-crt="off"] .hack::after { display: none; }
+:root[data-crt="off"] .lobby::after, :root[data-crt="off"] .prologue::after, :root[data-crt="off"] .editor::after, :root[data-crt="off"] .crt::after, :root[data-crt="off"] .hack::after { display: none; }
 /* редактор: шаги по группам, отметки, «Назад / Далее», камера */
 .edrail { overflow: auto; } .edgroup { display: flex; flex-direction: column; } .edgroup small { font: 700 11px/26px var(--h); letter-spacing: .12em; color: var(--a70); padding: 6px 10px 0; }
 .edrail button { display: flex; align-items: center; gap: 8px; text-align: left; padding: 0 10px; width: 148px; }
