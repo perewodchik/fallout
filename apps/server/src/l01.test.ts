@@ -150,9 +150,11 @@ test('П3 L01 Путь Г: 10 игровых дней без решения → 
   join('A', DEFAULT_PROFILE);
   const a = r.players.get('A');
   r.setWorldTime(10 * 60, 1);
-  // Входим в Изделие → стартует 10-дневный таймер
-  a.s = { ...a.s, x: 750, z: 4 };
+  // Прошли мимо — срок не идёт; заговорили с Лаптевым → стартует 10-дневный таймер
+  a.s = { ...a.s, x: 765.6, z: 4 };
   r.legends.step(r.worldDay, r.worldTime);
+  assert.ok(!r.legends.get('izdelie_bomb'));
+  r.mission.openDialog(a, 'laptev');
   assert.equal(r.legends.get('izdelie_bomb'), 'sleep');
 
   // День 10 (через 9 дней) — предупреждение DJ, ещё не взорвалось

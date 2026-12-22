@@ -292,8 +292,11 @@ test('последствия M11: наводка Шурупа, бесплатн�
 
 test('правки аудита: таймер дней L01, осмотр улики L03 не ломает выбор сторон, подсказка Агафьи про L06', () => {
   const o = room(['A']);
-  // L01: таймер 10 дней виден в legends.flags.l01_days_left и убывает по дням
-  o.r.legends.l01.ensureTimer();
+  // L01: проход через посёлок срока не запускает, первый разговор — запускает
+  const l01p = [...o.r.players.values()][0], l01at = { ...l01p.s }; l01p.s.x = 765.6; l01p.s.z = 4;
+  o.r.legends.step(o.r.worldDay, o.r.worldTime); assert.ok(!o.w.l01_started, 'прошёл мимо — срок не идёт');
+  o.r.mission.openDialog(l01p, 'laptev'); assert.ok(o.w.l01_started, 'поговорил — срок пошёл'); o.r.mission.talks.clear(); l01p.s = l01at;
+  // таймер 10 дней виден в legends.flags.l01_days_left и убывает по дням
   assert.equal(o.w.l01_days_left, 10);
   o.r.worldDay += 3;
   o.r.legends.l01.syncDaysLeft();

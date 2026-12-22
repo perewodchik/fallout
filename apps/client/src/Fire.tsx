@@ -47,9 +47,13 @@ export function Fire({ at, level, smoke = true }: { at: Hearth[]; level: () => n
   return <group ref={root} userData={{ passable: true }}><primitive object={kit.g} /></group>;
 }
 
-const BALL = `varying vec3 vP; uniform float t,seed,k; ${NOISE}
-void main(){ float a=fb(vP.xy*2.2+seed+t*.6), b=fb(vP.zy*3.1-seed-t*.9), f=a*.6+b*.6; float heat=1.-k; vec3 c=mix(vec3(.05,.035,.03),vec3(.9,.1,.01),smoothstep(.15,.5,f*heat*1.6)); c=mix(c,vec3(1.,.5,.08),smoothstep(.4,.75,f*heat*1.6)); c=mix(c,vec3(1.,.93,.6),smoothstep(.72,1.1,f*heat*1.6)); gl_FragColor=vec4(c*(1.+heat),smoothstep(k*.95-.12,k*.95+.2,f+.12)*(1.-smoothstep(.8,1.,k))); }`;
-const BVERT = `varying vec3 vP; uniform float t,seed,k; ${NOISE} void main(){ vP=position; float d=fb(position.xy*2.+seed)+fb(position.yz*2.-seed); gl_Position=projectionMatrix*modelViewMatrix*vec4(position*(.75+d*.45),1.); }`;
+// Огонь живёт первую треть, дальше клубы остывают в бурый дым и рвутся. Край мягкий: у силуэта шара прозрачность падает, иначе он читается твёрдым куполом
+const BALL = `varying vec3 vP,vN,vV; uniform float t,seed,k; ${NOISE}
+void main(){ float a=fb(vP.xy*2.6+seed+t*.5), b=fb(vP.zy*3.6-seed-t*.7), f=a*.6+b*.6, heat=pow(1.-k,2.2), h=f*heat*1.55;
+ vec3 c=mix(vec3(.2,.16,.13)*(.55+f*.8),vec3(.62,.2,.06),smoothstep(.12,.42,h)); c=mix(c,vec3(1.,.52,.16),smoothstep(.38,.75,h)); c=mix(c,vec3(1.,.9,.66),smoothstep(.75,1.15,h));
+ float rim=abs(dot(normalize(vN),normalize(vV))), edge=smoothstep(.12,.75,rim+(f-.55)*.9), torn=smoothstep(k*.6-.1,k*.6+.3,f+.1);
+ gl_FragColor=vec4(c*(1.+heat*.45),edge*torn*mix(.8,.97,heat)*(1.-smoothstep(.6,1.,k))); }`;
+const BVERT = `varying vec3 vP,vN,vV; uniform float t,seed,k; ${NOISE} void main(){ vP=position; float d=(fb(position.xy*3.4+seed+t*.25)+fb(position.yz*3.4-seed)+fb(position.zx*3.4+seed*1.7))*.667; vec4 v=modelViewMatrix*vec4(position*(.72+d*.42)+vec3(0.,k*.25,0.),1.); vN=normalMatrix*position; vV=-v.xyz; gl_Position=projectionMatrix*v; }`;
 /** Взрывы по команде: клубящийся огненный шар, искры, обломки. go(x, y, z, r) */
 export function makeBlasts(count = 2) {
   const root = new THREE.Group(), geo = new THREE.IcosahedronGeometry(1, 5), chunk = new THREE.BoxGeometry(0.07, 0.05, 0.1), dark = new THREE.MeshStandardMaterial({ color: '#1c1a18', roughness: 0.9 });

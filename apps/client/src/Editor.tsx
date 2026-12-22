@@ -306,9 +306,11 @@ function MedRoom() {
     <pointLight position={[0, 3.2, BACK - 4]} intensity={30} color="#ffc98a" distance={14} />
   </>;
 }
+/** «Пульс-3» жителю вручат утром: пока его не создали, рука пустая */
+const BARE = { bracelet: false }, WORN = {};
 function Medbay({ look, pose, gate }: { look: Look; pose: string; gate?: boolean }) {
   const { gl, scene, camera } = useThree();
-  const ch = useCharacter(look, pose);
+  const made = useHero(s => s.made), ch = useCharacter(look, pose, made ? WORN : BARE);
   const yaw = useRef(edCam.yaw), drag = useRef<number | null>(null);
   useEffect(() => { ch?.play(pose); }, [ch, pose]);
   useEffect(() => {

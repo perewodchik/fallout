@@ -18,6 +18,8 @@ export const resetKeys = () => setBinds(defaultBinds());
 /** Родной код нажатой клавиши — для окон, которые слушают клавиатуру сами (обыск, браслет, взлом) */
 export const nativeCode = (e: KeyboardEvent) => remapCode(table, e.code);
 /** Подпись клавиши действия по родному коду (KeyE → то, что игрок назначил на «Действие») */
+/** Клавиши, написанные буквой в текстах заданий, вещей и реплик («уберите ствол (X)»): игрок переназначил — показываем его клавишу */
+export const keyText = (text: string) => text.replace(/(?<![\p{L}\d-])([A-Z]|Tab)(?![\p{L}\d-])/gu, (m) => { const code = m === 'Tab' ? m : 'Key' + m; return KEY_ACTIONS.some(a => a.code === code && binds[a.id] !== code) ? kb(code) : m; });
 export const kb = (nativeCode: string) => { const a = KEY_ACTIONS.find(x => x.code === nativeCode); return keyLabel(a ? binds[a.id] : nativeCode); };
 
 /** Почему мышь отпущена: panel — игра сама открыла окно (вернём захват, когда окно закроется), esc — игрок нажал Esc, away — ушли из окна */

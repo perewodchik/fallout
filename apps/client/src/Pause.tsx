@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { PS, ES } from '@db/shared';
 import { medOpen, net } from './net';
 import { useUI } from './store';
-import { release, relock, markPanel, kb } from './input';
+import { release, relock, markPanel, kb, keyText } from './input';
 import { Invite, PhoneLink } from './Invite';
 import { objectiveNow } from './MissionHud';
 import { SettingsPanel, ControlsPanel } from './SettingsPanels';
@@ -79,7 +79,7 @@ function Around() {
   if (net.klod) squad.push({ name: 'Клод', hp: net.klod.view.hp, state: net.klod.view.state, color: '#b9c2c9' });
   return <div className="around">
     <div className={`danger${near ? ' on' : ''}`}>{near ? `Враги рядом: ${near}` : 'Рядом тихо'}</div>
-    {st && <section><h3>Цель</h3><b>{st.title}</b><p>{st.goal}</p></section>}
+    {st && <section><h3>Цель</h3><b>{st.title}</b><p>{keyText(st.goal)}</p></section>}
     <section><h3>Отряд</h3>{squad.map(m => <div key={m.name} className="sq">
       <i style={{ background: m.color }} /><span>{m.name}</span>
       <div className="mhp"><b style={{ width: `${Math.max(0, Math.min(1, m.hp)) * 100}%` }} /></div>

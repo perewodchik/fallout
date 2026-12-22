@@ -1,5 +1,6 @@
 // 3D-отображение физических находок в мире и осмотр «Стены трофеев» / «Доски позора» на базе «Атом-Ойл».
 // Материалы — только из библиотеки стиля (style/materials.ts), цвета — только из палитры (style/palette.ts).
+import { kb } from './input';
 import { useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -245,7 +246,7 @@ export function BaseBoardModal() {
       </div>
       <footer>
         <button onClick={() => net.closePanel()}>ЗАКРЫТЬ</button>
-        <span className="muted">Находки и заслуги также видны в браслете «Пульс-3» (Tab)</span>
+        <span className="muted">Находки и заслуги также видны в браслете «Пульс-3» ({kb('Tab')})</span>
       </footer>
     </div>
   );

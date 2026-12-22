@@ -4,7 +4,7 @@ import { Fragment, useEffect, useState } from 'react';
 import { ITEMS, CAT_NAMES, SHOPS, JOBS, SALVAGE, RECIPES, MODS, slotName, gunMods, weaponOf, WEAPONS, WEAPON_IDS, INTERACT, buyPrice, sellPrice, canSellTo, lotSize, hasItems, skillValue, radCurePrice,
   type ItemCat, type Inv } from '@db/shared';
 import { net } from './net';
-import { kb, nativeCode } from './input';
+import { kb, keyText, nativeCode } from './input';
 import { myProfile } from './prog';
 import { NeonPanel, StockPanel } from './baseView';
 import { MirrorPanel } from './Mirror';
@@ -113,7 +113,7 @@ function ShopPanel({ id }: { id: string }) {
         </div>
         {it && cur ? <div className="shopcard">
           <div className="shophead"><ItemIcon id={cur} size={72} /><div><h3>{it.name}</h3><span>{CAT_NAMES[it.cat].toLowerCase()} · {it.w ? `${it.w} кг` : 'без веса'}</span></div></div>
-          <p>{it.desc}</p>
+          <p>{keyText(it.desc)}</p>
           <dl><dt>{sell ? 'У вас' : 'На прилавке'}</dt><dd>{count(cur) * lot} шт.</dd>{!sell && <><dt>У вас уже есть</dt><dd>{inv[cur] ?? 0} шт.</dd></>}<dt>Цена{lot > 1 ? ` за ${lot} шт.` : ''}</dt><dd>{price(cur)} кр.{!sell && disc > 0 ? ` · скидка ${Math.round(disc * 100)}%` : ''}</dd></dl>
           <div className="shopqty"><button disabled={n <= 1} onClick={() => setWant(n - 1)}>−</button><input type="range" min={1} max={Math.max(1, max)} value={n} disabled={max < 2} onChange={e => setWant(+e.target.value)} /><button disabled={n >= max} onClick={() => setWant(n + 1)}>+</button><b>{n * lot} шт.</b></div>
           <button className="deal" disabled={!s || max < 1} onClick={() => deal(cur, n)}>{max < 1 ? (sell ? 'В кассе не хватает крышек' : `Не хватает ${price(cur) - caps} кр.`) : `${sell ? 'Продать' : 'Купить'} за ${price(cur) * n} кр.`}</button>

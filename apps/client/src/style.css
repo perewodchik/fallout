@@ -1022,3 +1022,9 @@ body.modal .klodthink { display: none; }
 .cross, .scope { zoom: calc(1 / var(--ui, 1)); --ui: 1; }
 /* выбранная строка: тёмный текст на светлом, тень HUD превращала его в пятно */
 .hud .on, .hud .sel, .hud .on *, .hud .sel * { text-shadow: none; }
+/* клавиша на залитой кнопке — цветом надписи, иначе зелёное на зелёном; от слова — отступ */
+.hub footer button.on kbd, .hub footer button:hover:not(:disabled) kbd { color: inherit; } .hub footer button kbd { margin: 0 0 0 .45em; }
+/* заголовок редактора лежит на лампах и рентген-рамке: подложка, как у реплики внизу */
+.edtitle { width: max-content; max-width: calc(100% - 560px); right: 20px; margin: 0 auto; padding: 6px 22px 8px; background: rgba(4,14,10,.72); }
+/* 3D-сцена внутри увеличенного интерфейса меряет себя уже увеличенной и растёт второй раз: житель уезжал за край на 1920. Снимаем масштаб с её обёртки */
+:is(.hud, .lobby, .editor, .prologue, .pause) div:has(> div > canvas[data-engine]) { zoom: calc(1 / var(--ui, 1)); }

@@ -27,7 +27,7 @@ export class L01Quest {
     });
   }
 
-  /** Как только кто-то впервые входит в Изделие — запускается 10-дневный таймер Пути Г */
+  /** Срок пошёл: с первого разговора в «Изделии» или с первого дела у бомбы. Проход мимо посёлка его не запускает: игрок ещё ничего не знает */
   ensureTimer() {
     const leg = this.room.legends;
     if (leg.get('izdelie_bomb') || leg.get('l01_started')) return;
@@ -63,13 +63,8 @@ export class L01Quest {
     if (leg.get('l01_days_left') !== rem) leg.set('l01_days_left', rem);
   }
 
-  /** Проверка входа в Изделие (вызывается из тика) */
-  checkEntry() {
-    if (this.room.legends.get('l01_started')) { this.syncDaysLeft(); return; }
-    for (const p of this.room.players.values()) {
-      if (placeAt(p.s.x, p.s.z)?.id === 'izdelie') { this.ensureTimer(); return; }
-    }
-  }
+  /** Заговорили с жителем: в «Изделии» все разговоры о бомбе */
+  onTalk(p: Player) { if (placeAt(p.s.x, p.s.z)?.id === 'izdelie') this.ensureTimer(); }
 
   /** Лучший релевантный навык (Взрывчатка или Наука) среди игроков рядом */
   bestDefuseSkill(): number {

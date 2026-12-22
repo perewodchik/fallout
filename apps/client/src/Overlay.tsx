@@ -13,6 +13,8 @@ import { Chat, KlodRow } from './chat';
 import { TargetBar } from './TargetBar';
 import { Invite } from './Invite';
 import { combatUI } from './combat';
+import { nearSuit } from './Arsenal';
+import { nearPiece } from './build';
 import { MissionHud, nearFire as fireNear, nearInteract, nearLoot } from './MissionHud';
 import { nearCar } from './cars';
 import { LegendsHud } from './LegendsHud';
@@ -50,7 +52,7 @@ export function Overlay() {
       if (c === 'Tab' && !net.hasPip) { combatUI.flash = { text: 'Браслета ещё нет: он на столе в вашей комнате на жилом уровне', at: performance.now() }; return; }
       if (c === 'Tab') { set({ pip: !useUI.getState().pip }); if (document.pointerLockElement) document.exitPointerLock(); }
       if (c === 'Escape' && (net.panel?.kind === 'trophies' || net.panel?.kind === 'shame')) { net.closePanel(); return; }
-      if (c === 'KeyE' && locked() && !useUI.getState().pip && !modalOpen() && !net.myFire() && !nearInteract() && !nearLoot() && !nearCar()) {
+      if (c === 'KeyE' && locked() && !useUI.getState().pip && !modalOpen() && !net.myFire() && !net.sits[net.id] && !fireNear() && !nearInteract() && !nearSuit() && !nearLoot() && !nearCar() && !nearPiece()) {
         const col = nearCollectible();
         if (col) { net.achCmd({ do: 'pickup', id: col.id }); return; }
         const board = nearBaseBoard();
@@ -128,8 +130,8 @@ export function Overlay() {
   const rawFood = Object.keys(COOK).filter(k => (net.inv.items[k] ?? 0) > 0);
   const prog = net.inv.prog, pts = prog?.skillPts ?? 0, perk = prog?.perkPts ?? 0;
   const busy = !locked() || pip || v.state !== PS.Ok || !!myFire || !!downed || !!net.dlg.node;
-  const nearCol = !busy && !nearFire && !nearInteract() && !nearLoot() && !nearCar() ? nearCollectible() : null;
-  const nearBoard = !busy && !nearFire && !nearCol && !nearInteract() && !nearLoot() && !nearCar() ? nearBaseBoard() : null;
+  const nearCol = !busy && !nearFire && !net.sits[net.id] && !nearInteract() && !nearSuit() && !nearLoot() && !nearCar() && !nearPiece() ? nearCollectible() : null;
+  const nearBoard = !busy && !nearFire && !nearCol && !net.sits[net.id] && !nearInteract() && !nearSuit() && !nearLoot() && !nearCar() && !nearPiece() ? nearBaseBoard() : null;
   const activeToast = achQueue[0] ?? null;
   return (
     <div className={`hud${resting ? ' camp-rest' : ''}`}>

@@ -449,6 +449,7 @@ export class Mission {
     const node = this.nodeFor(npc);
     const whoLabel = DWELLERS.find(d => d.id === npc)?.name ?? NPCS.find(n => n.id === npc)?.name ?? npc;
     this.room.legends.reactFor(npc, whoLabel);
+    this.room.legends.l01.onTalk(p);
     this.dlg = { npc, node, speaker: p.id, endAt: DIALOGS[npc][node].end ? this.t + DLG_WAIT : 0 };   // последняя реплика: закрывает сам игрок («До свидания»)
     this.heard(); this.sendDlg(); this.sync();
   }

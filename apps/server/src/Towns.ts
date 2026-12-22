@@ -375,7 +375,7 @@ export class Towns {
       return true;
     }
     if (it.id === 'iz_hatch') {
-      r.legends.l01.startSunPower(p);
+      r.legends.l01.ensureTimer(); r.legends.l01.startSunPower(p);
       return true;
     }
     if (it.id.startsWith('tape_')) {

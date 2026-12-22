@@ -324,9 +324,12 @@ function NadeArc() {
 /** Взрывы: клубящийся огненный шар с искрами и обломками, дым, вспышка света */
 function Booms() {
   const blasts = useMemo(() => makeBlasts(3), []);
+  const puffTex = useMemo(() => fxTexture('puff'), []);
   const pool = useMemo(() => Array.from({ length: 2 }, () => {
-    const smoke = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), new THREE.MeshStandardMaterial({ color: '#2a2622', transparent: true, depthWrite: false, roughness: 1 })); smoke.raycast = () => {};
-    const light = lamp('#ff8a30', 0, 16, 1.6); smoke.visible = false; return { smoke, light, t: 9 };
+    // клубы из мягких пятен: гладкая сфера читалась прозрачным куполом
+    const mat = new THREE.SpriteMaterial({ map: puffTex, color: PAL.concreteDark, transparent: true, depthWrite: false, opacity: 0 }), smoke = new THREE.Group();
+    for (let i = 0; i < 9; i++) { const s = new THREE.Sprite(mat); s.raycast = () => {}; const a = i * 2.4, q = Math.sqrt(i / 9); s.position.set(Math.cos(a) * q * 0.8, (i % 3) * 0.3, Math.sin(a) * q * 0.8); s.scale.setScalar(0.9 + (i % 4) * 0.22); smoke.add(s); }
+    const light = lamp('#ff8a30', 0, 16, 1.6); smoke.visible = false; return { smoke, mat, light, t: 9 };
   }), []);
   const next = useRef(0);
   useEffect(() => net.onFx(f => {
@@ -337,7 +340,7 @@ function Booms() {
     blasts.update(dt);
     for (const b of pool) {
       if (b.t > 3) continue; b.t += dt;
-      b.smoke.scale.setScalar(0.4 + Math.min(1, b.t / 1.5) * GRENADE.radius * 0.5); b.smoke.position.y += dt * 0.6; (b.smoke.material as THREE.MeshStandardMaterial).opacity = Math.max(0, 0.5 * Math.min(1, b.t * 3) * (1 - b.t / 3));
+      b.smoke.scale.setScalar(0.4 + Math.min(1, b.t / 1.5) * GRENADE.radius * 0.5); b.smoke.position.y += dt * 0.6; b.mat.opacity = Math.max(0, 0.42 * Math.min(1, b.t * 3) * (1 - b.t / 3));
       b.light.intensity = Math.max(0, 70 * (1 - b.t / 0.5)); if (b.t > 3) b.smoke.visible = false;
     }
   });

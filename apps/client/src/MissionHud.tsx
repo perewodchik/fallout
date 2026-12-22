@@ -15,7 +15,7 @@ import { nearSuit, SuitHud, SuitPrompt } from './Arsenal';
 import { useHero } from './hero';
 import { BuildHud } from './baseView';
 import { build, nearPiece } from './build';
-import { onKey, kb } from './input';
+import { onKey, kb, keyText } from './input';
 import { sfx } from './sfx';
 import { chosen, source, type Cand } from './target';
 import { HubPanel } from './Hub';
@@ -143,7 +143,7 @@ export function MissionHud() {
       // собеседник из открытого окна разговора озвучивается ниже, ровно тем текстом, что стоит в окне
       const inBox = f.k === 'say' && !!net.dlg.node && DIALOGS[net.dlg.npc ?? 'hvat']?.[net.dlg.node]?.who === f.who;
       if (f.k === 'say' && !inBox && ![...net.roster.values()].some(p => p.name === f.who)) void speak(f.who, f.text);
-      if (f.k === 'say') setLines(l => [...l.slice(-2), { id: ++lineId, who: f.who, text: f.text, at: performance.now() }]);
+      if (f.k === 'say') setLines(l => [...l.slice(-2), { id: ++lineId, who: f.who, text: keyText(f.text), at: performance.now() }]);
       if (f.k === 'deny') setDeny({ text: f.text, at: performance.now() });
       if (f.k === 'tally') net.onNote(f.text);
     });
@@ -188,11 +188,11 @@ export function MissionHud() {
       {step === 'night' && <div className="m00night"><b>Ночь</b><span>уровень 3 · 02:40</span></div>}
       {!q.done && (
         <div className="objective">
-          {side ? <><b className="new" key={side.id}>{side.title.toUpperCase()}</b><span>{side.goal}</span></> : <>
+          {side ? <><b className="new" key={side.id}>{side.title.toUpperCase()}</b><span>{keyText(side.goal)}</span></> : <>
           <b className="new" key={st.id}>{st.title.toUpperCase()}</b>
-          <span>{q.stage === S.door && q.flags.unlocked ? 'Держите рычаг у двери (E), остальные — прикрывайте' : st.goal}</span>
+          <span>{q.stage === S.door && q.flags.unlocked ? keyText('Держите рычаг у двери (E), остальные — прикрывайте') : keyText(st.goal)}</span>
           {q.stage === S.rooms && roomTasks().map(t => <em key={t.id} className={`task${t.done ? ' ok' : ''}`}>{t.done ? '✓' : '·'} {t.text}</em>)}
-          {st.hint && now - seen.current.at < 25000 && <em>{st.hint}</em>}
+          {st.hint && now - seen.current.at < 25000 && <em>{keyText(st.hint)}</em>}
           {q.stage === S.door && <div className="doorbar"><b style={{ width: `${net.door * 100}%` }} />{DOOR_WAVES.map(w => <i key={w} style={{ left: `${w * 100}%` }} />)}<span>Гермодверь {Math.round(net.door * 100)}%</span></div>}
           </>}
           {net.reactor != null && <div className={`reactor${net.reactor < 60 ? ' crit' : ''}`}>РЕАКТОР · ДО ВЫБРОСА {Math.floor(net.reactor / 60)}:{String(Math.floor(net.reactor % 60)).padStart(2, '0')}</div>}

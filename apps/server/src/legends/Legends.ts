@@ -111,7 +111,7 @@ export class Legends {
   step(day: number, min: number, dt = 1 / 30) {
     this.defuse.update(dt);
     this.power.update(dt);
-    this.l01.checkEntry();
+    this.l01.syncDaysLeft();
     this.show.update(dt);
     this.p46.update(dt);
     this.mednogorsk.update(dt);
@@ -249,10 +249,10 @@ export class Legends {
     if (msg.do === 'defuse_abort') { this.defuse.abort(p); return; }
     if (msg.do === 'power_toggle' && typeof msg.node === 'string') { this.power.toggle(p, msg.node); return; }
     if (msg.do === 'power_close') { this.power.close(); return; }
-    if (msg.do === 'l01_defuse') { this.l01.startDefuse(p); return; }
-    if (msg.do === 'l01_blow_vote') { this.l01.startBlowVote(p); return; }
+    if (msg.do === 'l01_defuse') { this.l01.ensureTimer(); this.l01.startDefuse(p); return; }
+    if (msg.do === 'l01_blow_vote') { this.l01.ensureTimer(); this.l01.startBlowVote(p); return; }
     if (msg.do === 'l01_vote' && typeof msg.yes === 'boolean') { this.l01.castBlowVote(p, msg.yes); return; }
-    if (msg.do === 'l01_sun') { this.l01.startSunPower(p); return; }
+    if (msg.do === 'l01_sun') { this.l01.ensureTimer(); this.l01.startSunPower(p); return; }
     if (this.p46.on(p, msg)) return;
     if (this.mednogorsk.on(p, msg)) return;
     if (this.union.on(p, msg)) return;

@@ -10,7 +10,7 @@ import { ItemIcon } from './icons';
 import { PipMan } from './PipMan';
 import { PipMap } from './PipMap';
 import { STATIONS, useRadio, radioLine, clean, radioVol, setRadioVol, type Station } from './Radio';
-import { kb, nativeCode } from './input';
+import { kb, keyText, nativeCode } from './input';
 import { objectiveNow, roomTasks } from './MissionHud';
 import { pickQuest, questsNow, tracked } from './Toasts';
 import { canSlot, setSlot, slotOf } from './slots';
@@ -214,7 +214,7 @@ function Inventory() {
             <button className="pback" onClick={() => setOpen(false)}>‹ к списку</button>
             <div className="ppic"><ItemIcon id={it.id} size={150} /></div>
             <div className="big">{it.name}</div>
-            <p>{it.desc}</p>
+            <p>{keyText(it.desc)}</p>
             <table><tbody>
               <tr><td>Количество</td><td>{inv[it.id]}</td></tr>
               {it.w > 0 && <tr><td>Вес</td><td>{it.w} кг</td></tr>}
@@ -233,7 +233,7 @@ function Inventory() {
             {usable(it.id) && <button className="pbtn" disabled={!ok} onClick={() => net.useItem(it.id)}>{it.id === 'camp_kit' ? 'РАЗВЕСТИ КОСТЁР' : 'ИСПОЛЬЗОВАТЬ'}</button>}
             {(it.id === 'radaway' || it.id === 'stim') && <Inject id={it.id} />}
             {w && <button className="pbtn" disabled={!ok || net.vitals.weapon === it.id} onClick={() => net.weapon(it.id)}>{net.vitals.weapon === it.id ? 'УЖЕ В РУКАХ' : 'ВЗЯТЬ В РУКИ'}</button>}
-            {it.id === 'nade' && <p>Бросок — удерживать G: видно дугу и круг поражения.</p>}
+            {it.id === 'nade' && <p>Бросок — удерживать {kb('KeyG')}: видно дугу и круг поражения.</p>}
             {canSlot(it.id) && <div className="pslots"><em>Быстрый слот</em>{[1, 2, 3, 4, 5, 6, 7, 8].map(n => <button key={n} className={slotOf(it.id) === n ? 'on' : ''} onClick={() => slot(n)}>{n}</button>)}</div>}
             {canGive(it.id) && <Give id={it.id} />}
           </div>
@@ -265,10 +265,10 @@ function Quests() {
         {past.length + fin.length + jD.length > 0 && <div className="grp"><em>Выполнено</em>{fin.map(x => renderRow(x.id, x.title, true))}{jD.map(j => renderRow(`job:${j.id}`, j.d.title, true))}{[...past].reverse().map(({ s }) => renderRow(`old:${s.id}`, s.title, true))}</div>}
       </div></div>
       <div className="pinfo scroll pquest">
-        {cur ? <><div className="big">{cur.title}</div>{cur.story && <p className="dim">{cur.story}</p>}{cur.log?.map((l, i) => <p key={i} className="pstep ok">✓ {l}</p>)}<p className="pstep">{cur.done ? '✓ ' : '▶ '}{cur.goal}</p>{cur.ways?.map((w, i) => <p key={i} className="pway"><b>{w[0]}</b> {w[1]}</p>)}{cur.hint && <p className="dim">{cur.hint}</p>}</>
+        {cur ? <><div className="big">{cur.title}</div>{cur.story && <p className="dim">{cur.story}</p>}{cur.log?.map((l, i) => <p key={i} className="pstep ok">✓ {l}</p>)}<p className="pstep">{cur.done ? '✓ ' : '▶ '}{keyText(cur.goal)}</p>{cur.ways?.map((w, i) => <p key={i} className="pway"><b>{w[0]}</b> {keyText(w[1])}</p>)}{cur.hint && <p className="dim">{keyText(cur.hint)}</p>}</>
           : job ? <><div className="big">{job.d.title}</div><p>{job.state === 'active' ? job.d.text : 'Заказ выполнен.'}</p></>
           : old ? <><div className="big">{old.s.title}</div><p>{old.s.goal}</p><p className="dim">Выполнено.</p></>
-          : q.done ? <p>Глава пройдена. Впереди — пустошь.</p> : <><div className="big">{st.title}</div><p className="pstep">▶ {st.goal}</p>{q.stage === S.rooms && roomTasks().map(t => <p key={t.id}>{t.done ? '✓' : '·'} {t.text}</p>)}{mainWays?.map((w, i) => <p key={i} className="pway"><b>{w[0]}</b> {w[1]}</p>)}{st.hint && <p className="dim">{st.hint}</p>}</>}
+          : q.done ? <p>Глава пройдена. Впереди — пустошь.</p> : <><div className="big">{st.title}</div><p className="pstep">▶ {keyText(st.goal)}</p>{q.stage === S.rooms && roomTasks().map(t => <p key={t.id}>{t.done ? '✓' : '·'} {t.text}</p>)}{mainWays?.map((w, i) => <p key={i} className="pway"><b>{w[0]}</b> {keyText(w[1])}</p>)}{st.hint && <p className="dim">{keyText(st.hint)}</p>}</>}
       </div>
     </div>
   );

@@ -33,6 +33,7 @@ import type { Strike } from './char/character';
 import { Overlay } from './Overlay';
 import { Level } from './Level';
 import { SKY, SurfaceSky } from './Sky';
+import { nearBaseBoard, nearCollectible } from './Collectibles';
 import { nearSuit } from './Arsenal';
 import { view } from './target';
 import { interactHidden, lootTarget, nearFire, nearInteract, nearLoot } from './MissionHud';
@@ -334,7 +335,7 @@ function LocalPlayer() {
       else if (!it && !downedNear && car) net.car('door');
       else if (!it && !downedNear && nearFire()) { net.campCmd({ do: 'sit', id: nearFire()!.id }); if (document.pointerLockElement) document.exitPointerLock(); }
       else if (!it && !downedNear && nearPiece()) { net.build({ do: 'use', id: nearPiece()!.id }); sfx('pickup'); }
-      else if (!it && !downedNear) { const l = nearLoot(); if (l) { if (l.x !== undefined) touch(l.x, l.z!); if (l.own) net.loot(l.id); else net.look(l.id); } else { const c = nearChair(); if (c) { sitDown(c); sfx('ui'); } } }
+      else if (!it && !downedNear) { const l = nearLoot(); if (l) { if (l.x !== undefined) touch(l.x, l.z!); if (l.own) net.loot(l.id); else net.look(l.id); } else { const c = nearCollectible() || nearBaseBoard() ? null : nearChair(); if (c) { sitDown(c); sfx('ui'); } } }
     }
     if (c === 'KeyJ' && net.suitOf(net.id!)) net.powerSuit('exit');
     if (c === 'KeyZ' && ok && !net.dlg.node) { const id = lootTarget(); if (id) { net.loot(id); sfx('pickup'); } }   // взять всё, не открывая
