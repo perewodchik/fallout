@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WorldRoom } from './WorldRoom.ts';
-import { DEFAULT_LOOK, DEFAULT_PROFILE, DIALOGS, EXPO_DIALOGS, INTERACT, PROGRESS_DIALOGS, PROGRESS_FOLK, S, SERVER_HZ, hallAt, optionOpen, sideQuests, CROWD_LOOPS, Z02_STOPS } from '@db/shared';
+import { DEFAULT_LOOK, DEFAULT_PROFILE, DIALOGS, HALL_DWELLERS, EXPO_DIALOGS, INTERACT, PROGRESS_DIALOGS, PROGRESS_FOLK, S, SERVER_HZ, hallAt, optionOpen, sideQuests, CROWD_LOOPS, Z02_STOPS } from '@db/shared';
 
 function room() {
   WorldRoom.saveDir = null; WorldRoom.noEnemies = true; WorldRoom.arena = false; WorldRoom.startStage = S.hub;
@@ -232,4 +232,32 @@ test('Z06: сговор с Гвоздём — «Метёлка» ложится,
   assert.equal(z.crowd.anger, Math.min(100, anger + 15)); assert.equal(o.a.inv.caps, 150);
   const b = build(); talk(b, 'zf_gvozd', ['Ты звал', 'Ляжем']); talk(b, 'zf_gvozd', ['передумали']); assert.ok(!b.m.flags.z06_throw && b.m.flags.z06_asked);
   use(b, 'zq_ring', 25); assert.ok(b.m.flags.z06_lost && !b.m.flags.z06_thrown && !b.m.flags.z06_done);
+});
+
+test('Z07 «Карнавальная ночь»: Эраст зовёт в аферу, четыре сцены с Прядко, звонок «Бравиной» по телефону, договор труппы', () => {
+  const o = room();
+  assert.equal(quest(o, 'z07'), undefined);
+  talk(o, 'zh_erast', ['на диване', 'в деле']); assert.ok(o.m.flags.z07_heard && o.m.flags.z07_join); assert.equal(quest(o, 'z07')?.step, 's1');
+  assert.equal(INTERACT.find(i => i.id === 'zq_phone')?.needs, 'z07_s2', 'телефон — после «Ставки»');
+  talk(o, 'zh_pryadko', ['Мы с юга', 'Неважно откуда']); assert.ok(o.m.flags.z07_s1 && o.m.flags.z07_s1x && !o.m.flags.z07_sus);
+  talk(o, 'zh_erast', ['Первая сцена', 'Ставим']); assert.ok(o.m.flags.z07_s2, 'сцена сыграна, удачно или нет');
+  use(o, 'zq_phone', 12); assert.ok(o.m.flags.z07_s3); assert.equal(quest(o, 'z07')?.step, 's4');
+  const chips = o.a.inv.zavtra_chip ?? 0;
+  if (o.m.flags.z07_sus) { talk(o, 'zh_pryadko', ['Подпишите договор.']); assert.ok(o.m.flags.z07_blown && o.m.flags.z07_gone); assert.equal(o.r.legends.get('con_attache'), 'blown'); return; }
+  talk(o, 'zh_pryadko', ['культурном обмене', 'договор труппы']); assert.ok(o.m.flags.z07_done);
+  assert.equal(o.r.legends.get('con_attache'), 'done'); assert.equal(o.a.inv.zavtra_chip, chips + 750); assert.ok(quest(o, 'z07')?.done);
+  assert.ok(!DIALOGS.zh_pryadko.start.options!.some(q => optionOpen(q, k => !!o.m.flags[k]) && /Подпишите/.test(q.text)), 'после подписи договора не предлагают');
+});
+
+test('Z07: подменить бланк, предупредить атташе, дать радиограмму Бравиной; два провала — атташе не подпишет', () => {
+  const play = () => { const o = room(); talk(o, 'zh_erast', ['на диване', 'в деле']); use(o, 'zq_scripts'); assert.equal(o.a.inv.troupe_script, 1); return o; };
+  const a = play(); talk(a, 'zh_pryadko', ['Вас обыграли нарочно']); assert.ok(a.m.flags.z07_foiled); assert.equal(a.r.legends.get('con_attache'), 'foiled'); assert.ok(!a.a.inv.troupe_script, 'тетрадь у атташе');
+  const b = play(); b.m.flags.z07_s1 = b.m.flags.z07_s2 = true; use(b, 'zq_phone', 12);
+  talk(b, 'zh_pryadko', ['культурном обмене', 'подложить свой бланк']); assert.ok(b.m.flags.z07_outplayed); assert.equal(b.r.legends.get('con_attache'), 'outplayed'); assert.equal(b.a.inv.zavtra_chip, 1000);
+  const c = room(); talk(c, 'zh_erast', ['на диване', 'Не наше']); assert.ok(c.m.flags.z07_heard && !c.m.flags.z07_join); assert.equal(quest(c, 'z07')?.step, 'choose');
+  c.a.inv.caps = 20; talk(c, 'zf_radio', ['радиограмму', 'Игру подстроили']); assert.ok(c.m.flags.z07_reported && c.m.flags.z07_gone); assert.ok(!c.a.inv.caps);
+  assert.equal(c.r.legends.get('con_attache'), 'reported'); assert.equal(HALL_DWELLERS.find(h => h.id === 'zh_pryadko')?.gone, 'z07_gone', 'атташе уезжает');
+  const d = room(); talk(d, 'zh_erast', ['на диване', 'в деле']); talk(d, 'zh_pryadko', ['Мы с юга', 'Неважно откуда']);
+  d.m.plateau.quests.dialogEnd('z07_s2x', d.a); assert.ok(d.m.flags.z07_s2 && d.m.flags.z07_sus, 'два провала');
+  use(d, 'zq_phone', 12); talk(d, 'zh_pryadko', ['Подпишите договор.']); assert.ok(d.m.flags.z07_blown); assert.equal(d.r.legends.get('con_attache'), 'blown');
 });

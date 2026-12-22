@@ -5,12 +5,14 @@
 // Z03 «Книга Баргузиных» — тётя Глаша, Илья у колеса, Книга должников в доме № 7; четыре развязки.
 // Z04 «Секач по-крупному» — афиша у Эдуарда, запись у Скарлетт (500 жетонов или за Баргузиных), финал — legends/Zavtra.ts.
 // Z06 «Железный ринг» — шасси «Метёлка» от Ладыги, рука и перфокарта за Аркой, бой с «Молотом» в Яме; Гвоздь просит лечь.
+// Z07 «Карнавальная ночь» — труппа Эраста раздевает атташе Союза Прядко: четыре сцены в «Авроре»; сыграть, переиграть, предупредить, сдать Бравиной.
 // Z13 «Голос настоящего Лучинского» — после M11: лестница из машинного зала, квартира 58, диктофон, письма Галине (зацепка к главному сюжету).
 // Люди, разговоры, вещи — packages/shared/src/legends/progress.ts и halls.ts; журнал — packages/shared/src/quests.ts
 import { CHIP_ITEM_ID, HALLS, PLATEAU, Z02_STOPS, Z13_RECORDER, hallAt, pw, type Interactable } from '@db/shared';
 import type { WorldRoom, Player } from '../WorldRoom.ts';
 import type { Mission } from '../Mission.ts';
 
+const ERAST = 'Эраст Вольный', PRYADKO = 'Ростислав Прядко', LUSYA = 'Комиссар Бравина (по телефону)';
 const LADYGA = 'Мастер Самсон Ладыга', GVOZD = 'Лёха «Гвоздь» Пряхин', BARKER = 'Зазывала Ямы';
 /** Z06: мощь робота по шкале Ладыги. Шасси 20 и штатное ядро 10, рука (пила 20, кувалда 28), карта (своя 10, «Акробат» 24). «Молот» держит до 70 */
 export const RING_WIN = 70;
@@ -47,6 +49,8 @@ export class ProgressQuests {
     if (it.id === 'zq_breaker') { this.breaker(); return true; }
     if (it.id === 'zq_ledger') { this.ledger(p); return true; }
     if (it.id === 'zq_ring') { this.ring(p); return true; }
+    if (it.id === 'zq_phone') { this.phone(); return true; }
+    if (it.id === 'zq_scripts') { this.scripts(p); return true; }
     return false;
   }
 
@@ -163,6 +167,44 @@ export class ProgressQuests {
     this.room.saveAll();
   }
 
+  private aurora(): [number, number, number] { const H = HALLS.aurora; return [H.cx, 13, 30]; }
+  /** Z07, сцена «Звонок»: актриса Люся играет комиссара Бравину, атташе слышит это из трубки в фойе */
+  private phone() {
+    if (this.m.flags.z07_done || !this.flag('z07_s3')) return;
+    const near = this.aurora();
+    this.room.fx.push({ k: 'say', who: LUSYA, text: 'Прядко? Бравина. Отчёт по облигациям у меня на столе к семи утра. Не будет отчёта — будет трибунал. Всё.', near });
+    this.later(5, PRYADKO, 'Да, товарищ комиссар… Конечно, товарищ комиссар… К семи.', near);
+    this.later(9, 'Клод', 'Голос в трубке молодой. Комиссар Бравина, если верить его лицу, старше лет на тридцать. Прядко этого не слышит.', near);
+    this.room.giveXp(30, 'Сцена «Звонок»'); this.room.saveAll();
+  }
+  /** Z07: суфлёрская тетрадь — доказательство для Прядко и чистый бланк договора, чтобы переиграть Эраста */
+  private scripts(p: Player) {
+    if (!this.flag('z07_scripts')) return;
+    this.room.give(p, { troupe_script: 1 }, 'Суфлёрская будка');
+    this.later(1.5, 'Клод', '«Сцена третья. Звонок. Люся — комиссар Бравина». Атташе в тетради зовут «клиент». Между страниц чистый бланк договора с печатью «Авроры».', this.aurora());
+    this.room.saveAll();
+  }
+  /** Z07: развязка. con_attache читают Z12 и Z14 (foiled — караваны Союза) */
+  private z07(kind: 'done' | 'outplayed' | 'foiled' | 'reported' | 'blown', sp: Player | undefined) {
+    if (this.m.flags.z07_done) return true;
+    this.flag('z07_done'); this.flag(`z07_${kind}`); this.room.legends.set('con_attache', kind);
+    const near = this.aurora(), [chips, xp] = ({ done: [750, 200], outplayed: [1000, 300], foiled: [500, 250], reported: [0, 150], blown: [0, 50] } as const)[kind];
+    if (sp && chips) this.room.give(sp, { [CHIP_ITEM_ID]: chips }, kind === 'foiled' ? PRYADKO : ERAST);
+    this.room.giveXp(xp, 'Карнавальная ночь');
+    if (kind === 'foiled') for (const q of this.room.players.values()) if (q.inv.troupe_script) this.room.take(q, 'troupe_script', q.inv.troupe_script);
+    if (kind === 'reported' || kind === 'blown') this.flag('z07_gone');
+    const line = {
+      done: 'Занавес! Атташе подписал. Ваша доля — три тысячи облигаций, по курсу Выставки семьсот пятьдесят жетонов. Приходите ещё, у меня на каждый сезон по атташе.',
+      outplayed: 'Подменили бланк в четвёртом акте? У меня на глазах? Браво! Тридцать лет на сцене, лучшего не видел. Договор ваш, я аплодирую стоя.',
+      foiled: 'Вы унесли мою суфлёрскую тетрадь. В «Аврору» вам теперь только с билетом, и на галёрку.',
+      blown: 'Провал. Он ушёл сдаваться сам. Вы сорвали мне премьеру, я вам гонорар. Мы квиты.',
+      reported: '',
+    }[kind];
+    if (line) this.later(kind === 'foiled' ? 6 : 2, ERAST, line, near);
+    if (kind === 'reported') this.later(12, 'Комиссар Бравина (радиограмма)', 'Сигнал получен. Атташе Прядко отозван в Элеватор, вместо него приедет другой. Благодарим за бдительность.');
+    this.room.saveAll(); return true;
+  }
+
   /** Z10, третья развязка: выключили конвейер — цех встал, всех выгоняют наверх, Костя уходит с толпой. Старшина запомнит */
   private breaker() {
     if (this.m.flags.z10_home) return;
@@ -202,6 +244,16 @@ export class ProgressQuests {
       case 'z06_build': this.build(); return true;
       case 'z06_throw': this.flag('z06_asked'); this.flag('z06_throw'); return true;
       case 'z06_fair': this.flag('z06_asked'); this.unflag('z06_throw'); return true;
+      // Z07 «Карнавальная ночь»: сцены с атташе и Эрастом; провал проверки — подозрение (два провала — Прядко ничего не подпишет)
+      case 'z07_join': this.flag('z07_join'); return true;
+      case 'z07_s1': if (this.flag('z07_s1')) this.room.giveXp(30, 'Сцена «Знакомство»'); return true;
+      case 'z07_s2': if (this.flag('z07_s2')) this.room.giveXp(30, 'Сцена «Ставка»'); return true;
+      case 'z07_s1x': case 'z07_s2x': this.flag(end); this.flag(end.slice(0, -1)); if (this.m.flags.z07_s1x && this.m.flags.z07_s2x) this.flag('z07_sus'); return true;
+      case 'z07_done_con': return this.z07('done', sp);
+      case 'z07_outplay': return this.z07('outplayed', sp);
+      case 'z07_foiled': return this.z07('foiled', sp);
+      case 'z07_report': return this.z07('reported', sp);
+      case 'z07_blown': return this.z07('blown', sp);
       // Z03 «Книга Баргузиных»: заплатили за Глашу, продали Книгу Илье, отдали Директору, сожгли в Глашином костре
       case 'z03_paid': return this.z03('z03_paid', 60, 'Глаша ничего не должна', sp, 0);
       case 'z03_sold': return this.z03('z03_sold', 30, 'Книга вернулась к Баргузиным', sp, 300);

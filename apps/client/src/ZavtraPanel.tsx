@@ -186,11 +186,9 @@ interface Deal { id: string; name: string; state: string; text: string; body: Re
 function Deals({ v, send, start }: P & { start: string }) {
   const [sel, setSel] = useState(start), f = net.legends.flags, val = (id: keyof MsgZavtraView['quests']) => v.quests[id]?.done;
   const end = (act: string, key: string, list: [id: string, name: string, note: string][]) => list.map(([id, n, t]) => <Row key={id} name={n} note={t} label="Решить так" go={() => send({ act, [key]: id })} />);
-  const closed = <p>Дело закрыто. Город запомнил ваш выбор.</p>, h = v.heist, c = v.crowd, con = v.conZ07;
-  // Z02, Z03, Z04, Z05, Z06, Z10, Z13 идут в мире (docs/locations/progress-v2.md), здесь их нет
+  const closed = <p>Дело закрыто. Город запомнил ваш выбор.</p>, h = v.heist, c = v.crowd;
+  // Z02, Z03, Z04, Z05, Z06, Z07, Z10, Z13 идут в мире (docs/locations/progress-v2.md), здесь их нет
   const all: Deal[] = [
-    { id: 'z07', name: 'Карнавальная ночь', state: con.outcome ? 'закрыто' : `сцена ${con.scene} из 4`, text: 'Эраст разыгрывает перед атташе Союза Прядко «наследника с юга», чтобы выманить казну. Вы в спектакле.',
-      body: con.outcome ? closed : <><Meter name="Подозрение" v={con.suspicion} bad />{con.scene < 4 && <button className="deal" onClick={() => send({ act: 'z07_scene' })}>Сыграть сцену {con.scene + 1}</button>}{end('z07_resolve', 'path', [['done', 'Довести аферу', '750 жетонов'], ['foiled', 'Предупредить Прядко', '500 жетонов и дружба Союза'], ['outplay', 'Обмануть Эраста', '1000 жетонов: договор на ваше имя'], ['bravina', 'Сообщить Бравиной', 'Прядко отзовут домой']])}</> },
     { id: 'z08', name: 'Оружейная палата', state: val('Z08') ? 'закрыто' : 'ждёт решения', text: 'Артель Ладыги тайно делает оружие сразу для трёх враждующих сторон. Вам решать, кому уйдут ящики.',
       body: val('Z08') ? closed : end('z08_resolve', 'side', [['nobody', 'Никому', '600 жетонов. Мастерская начнёт делать роботов-пахарей'], ['union', 'Союзу', '600 жетонов'], ['order', 'Ордену', '600 жетонов'], ['raiders', 'Рейдерам Колеса', '600 жетонов'], ['everyone', 'Всем троим', '1200 жетонов, в долине станет жарче']]) },
     { id: 'z09', name: 'Сто первый', state: c.outcome ? 'закрыто' : `злость ${Math.round(c.anger)}%`, text: 'В Котловане голодают те, кого не пустили в город. Если злость перевалит за 80, начнётся бунт.',
