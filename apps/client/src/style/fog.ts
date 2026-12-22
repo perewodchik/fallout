@@ -13,6 +13,7 @@
 // передаёт по ссылке — один объект на все материалы, без обхода сцены. У ShaderMaterial с fog: true этих юниформ нет —
 // там они нули, и формула сводится к старой.
 import * as THREE from 'three';
+import './shadow';
 
 /** куда смотрит солнце (единичный вектор) */
 export const FOG_SUN = { x: 0.6, y: 0.6, z: 0.5 };
@@ -52,9 +53,9 @@ THREE.ShaderChunk.fog_pars_fragment = `#ifdef USE_FOG
 #endif`;
 THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
 	#ifdef FOG_EXP2
-		float fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
+		float fogFactor = 1.0 - exp( - fogDensity * fogDensity * dot( vFogWorld - cameraPosition, vFogWorld - cameraPosition ) );
 	#else
-		float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
+		float fogFactor = smoothstep( fogNear, fogFar, length( vFogWorld - cameraPosition ) );   // по расстоянию, а не по глубине кадра: иначе дом у края экрана чище, чем в центре, и «меняет цвет» при повороте камеры
 	#endif
 	vec3 fogRay = vFogWorld - cameraPosition; float fogLen = length( fogRay ); vec3 fogDir = fogRay / max( fogLen, 1e-3 );
 	// высотная дымка: средняя плотность экспоненты между высотой глаза и точки, умноженная на длину луча

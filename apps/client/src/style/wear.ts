@@ -71,7 +71,9 @@ float wearF( vec2 p ) { return wearN( p ) * .55 + wearN( p * 2.07 + 17. ) * .3 +
 	float wUp = smoothstep( .55, .9, wNn.y ), wSide = 1. - smoothstep( .45, .8, abs( wNn.y ) );
 	vec2 wG = ( wP.xz - uWearBox.xy ) / uWearBox.zw;
 	float wAbove = ${o.local ? '9.' : 'wP.y - ( wG.x >= 0. && wG.y >= 0. && wG.x <= 1. && wG.y <= 1. ? texture2D( uWearGround, wG ).r : 0. )'};
-	vec2 wT = normalize( vec2( wNn.z, -wNn.x ) + vec2( 1e-4, 0. ) ); float wAlong = dot( wP.xz, wT );
+	// вдоль стены — по главной оси мира. Раньше брали касательную к нормали: на бочке или трубе она поворачивается, а координаты мира — сотни
+	// метров, и узор сжимался в частую вертикальную рябь, которая мерцала при каждом движении камеры. 1.02 — чтобы стена под 45° не дрожала между осями
+	float wAlong = abs( wNn.x ) > abs( wNn.z ) * 1.02 ? wP.z : wP.x;
 	vec2 wFace = wSide > .5 ? vec2( wAlong, wP.y ) : wP.xz;
 	diffuseColor.rgb *= .9 + .2 * wearF( wP.xz * .21 + wP.y * .13 );
 	float wDirt = ( 1. - smoothstep( 0., .25 + .75 * wearF( vec2( wAlong * 1.3, 3.7 ) ), wAbove ) ) * wSide * ${f(k.dirt)};

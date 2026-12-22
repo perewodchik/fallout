@@ -11,8 +11,18 @@ import { FOREND } from './char/arms';
 import { createFpArms, type FpArms } from './char/fpArms';
 
 /** Состояние, которое двигает руки: включено, ствол, прицел 0–1, отдача, перезарядка, качание при ходьбе; muzzle — дуло в мире (для трассера) */
-export const vm = { on: false, weapon: 'pistol10', aim: 0, kick: 0, reload: false, speed: 0, look: null as Look | null, muzzle: null as THREE.Vector3 | null,
+export const vm = { on: false, weapon: 'pistol10', aim: 0, kick: 0, kickAt: 0, reload: false, speed: 0, look: null as Look | null, muzzle: null as THREE.Vector3 | null,
   /** Ближний бой: удар (1 → 0), какая рука, дубинка в руке; нога — пинок (1 → 0) */ punch: 0, side: 0, baton: false, leg: 0 };
+
+/** Характер пружины отдачи от 1-го лица по классу ствола: откат Z, подброс Pitch, крен Roll, жёсткость K, демпфирование D */
+const RECOIL_SPRING: Record<string, { back: number; pitch: number; roll: number; K: number; D: number }> = {
+  pistol:   { back: 0.95, pitch: 1.15, roll: 0.7,  K: 340, D: 0.56 },
+  revolver: { back: 1.35, pitch: 2.0,  roll: 1.1,  K: 210, D: 0.50 },
+  smg:      { back: 0.75, pitch: 0.65, roll: 0.95, K: 420, D: 0.62 },
+  rifle:    { back: 1.15, pitch: 0.95, roll: 0.65, K: 310, D: 0.58 },
+  shotgun:  { back: 1.85, pitch: 1.75, roll: 1.25, K: 185, D: 0.48 },
+  sniper:   { back: 1.95, pitch: 1.65, roll: 0.9,  K: 170, D: 0.50 },
+};
 
 /** Как держать: где ствол в кадре от бедра [x, y, z], в прицеле [y, z] (мушка — по центру кадра) */
 const HOLD: Record<string, { hip: [number, number, number]; ads: [number, number] }> = {
@@ -36,7 +46,9 @@ export function Viewmodel() {
   const arms = useRef<FpArms | null>(null), key = useRef('');
   useEffect(() => { root.visible = false; scene.add(root); scene.add(leg.g); return () => { scene.remove(root); scene.remove(leg.g); arms.current?.dispose(); arms.current = null; key.current = ''; }; }, [root, leg, scene]);
   const t = useMemo(() => ({ off: new THREE.Vector3(), q: new THREE.Quaternion(), e: new THREE.Euler(), gun: new THREE.Matrix4(), one: new THREE.Vector3(1, 1, 1), mz: new THREE.Vector3(), /** перед камерой руки короче, чем кажется: за цевьё берёмся чуть ближе */ fore: (f?: [number, number]): [number, number] | null => f ? [Math.min(f[0], 0.25), f[1]] : null, turn: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2) }), []);
-  const st = useRef({ yaw: 0, pitch: 0, sx: 0, sy: 0, run: 0, step: 0, re: 0, up: 0, last: '', clip: '', pip: undefined as THREE.Object3D | null | undefined });
+  const st = useRef({ yaw: 0, pitch: 0, sx: 0, sy: 0, run: 0, step: 0, re: 0, up: 0, last: '', clip: '', pip: undefined as THREE.Object3D | null | undefined,
+    // пружина отдачи (STYLE.md §9): откат Z, подброс Pitch, крен Roll и откат затвора пистолета
+    kickSeen: 0, rz: 0, rzv: 0, rp: 0, rpv: 0, rr: 0, rrv: 0, slide: 0 });
   useFrame(({ clock }, dt) => {
     const look = vm.look, s = st.current;
     if (look && key.current !== rebuildKey(look)) {   // внешность сменилась (зеркало) — новые руки
@@ -64,14 +76,34 @@ export function Viewmodel() {
       a.ch.update(dt); root.position.add(t.off.set(bx - s.sx, by + s.sy, 0).applyQuaternion(camera.quaternion)); root.updateMatrixWorld(true); a.guard(vm.baton, vm.side && !vm.baton ? 0 : hit, vm.side && !vm.baton ? hit : 0, -low); return;
     }
     if (s.clip !== 'aim') { s.clip = 'aim'; a.ch.play('aim', { fade: 0 }); }
-    const w = WEAPONS[vm.weapon] ?? WEAPONS.pistol10, H = HOLD[w.id] ?? HOLD.pistol10, long = w.hands === 2, heavy = w.kick > 0.04, k = vm.kick * vm.kick;
+    const w = WEAPONS[vm.weapon] ?? WEAPONS.pistol10, H = HOLD[w.id] ?? HOLD.pistol10, long = w.hands === 2;
+    const rpDef = RECOIL_SPRING[w.cls] ?? RECOIL_SPRING.pistol;
+    if (vm.kickAt !== s.kickSeen) {
+      s.kickSeen = vm.kickAt;
+      const adsK = 1 - aim * 0.38;
+      s.rzv += 19 * rpDef.back * (0.85 + Math.random() * 0.3) * adsK;
+      s.rpv += 17 * rpDef.pitch * (0.85 + Math.random() * 0.3) * adsK;
+      s.rrv += (Math.random() < 0.5 ? -1 : 1) * 12 * rpDef.roll * adsK;
+      s.slide = 1;
+    }
+    const h = Math.min(dt, 1 / 30), C = 2 * Math.sqrt(rpDef.K) * rpDef.D;
+    s.rzv += (-rpDef.K * s.rz - C * s.rzv) * h; s.rz = cl(s.rz + s.rzv * h, -0.35, 1.8);
+    s.rpv += (-rpDef.K * 0.85 * s.rp - C * 0.92 * s.rpv) * h; s.rp = cl(s.rp + s.rpv * h, -0.35, 2.0);
+    s.rrv += (-rpDef.K * 1.1 * s.rr - C * s.rrv) * h; s.rr = cl(s.rr + s.rrv * h, -1.2, 1.2);
+    s.slide = Math.max(0, s.slide - dt * 15);
     // перезарядка: ствол к груди и набок, левая уходит за магазином и возвращается — по кругу, пока сервер не закончит
     s.re = vm.reload ? s.re + dt / (w.perRound ? w.reload : Math.max(0.8, w.reload)) : 0; const rp = s.re % 1, re = vm.reload ? w.perRound ? ss(s.re, 0, 0.3) : ss(rp, 0, 0.15) * (1 - ss(rp, 0.85, 1)) : 0, away = vm.reload ? ss(rp, 0.12, 0.36) * (1 - ss(rp, 0.5, 0.74)) : 0;
-    const x = lerp(H.hip[0], 0, aim) - s.run * 0.05, y = lerp(H.hip[1], H.ads[0], aim) - s.run * 0.05 - re * 0.03, z = lerp(H.hip[2], H.ads[1], aim) + k * (long ? 0.07 : 0.045) * (heavy ? 1.5 : 1) + s.run * 0.05 + re * 0.06;
-    t.e.set(k * (long ? 0.09 : 0.22) * (heavy ? 1.7 : 1) * (1 - aim * 0.4) - s.run * 0.42 + re * 0.35 - s.sy * 0.8 - low, s.run * (long ? 0.75 : 0.35) + s.sx * 1.2 + lerp(0.045, 0, aim), re * 0.45 + s.run * 0.15 - s.sx * 1.5, 'YXZ');
+    const x = lerp(H.hip[0], 0, aim) - s.run * 0.05 + s.rr * 0.004;
+    const y = lerp(H.hip[1], H.ads[0], aim) - s.run * 0.05 - re * 0.03 + s.rp * (long ? 0.014 : 0.018);
+    const z = lerp(H.hip[2], H.ads[1], aim) + s.rz * (long ? 0.052 : 0.042) + s.run * 0.05 + re * 0.06;
+    t.e.set(s.rp * (long ? 0.12 : 0.24) - s.run * 0.42 + re * 0.35 - s.sy * 0.8 - low, s.run * (long ? 0.75 : 0.35) + s.sx * 1.2 + lerp(0.045, 0, aim) + s.rr * 0.03, re * 0.45 + s.run * 0.15 - s.sx * 1.5 + s.rr * 0.09, 'YXZ');
     t.gun.compose(t.off.set(x + bx - s.sx, y + by + s.sy - low, z), t.q.setFromEuler(t.e).multiply(t.turn), t.one);
     a.ch.update(dt); root.updateMatrixWorld(true); a.hold(t.gun, t.fore(FOREND[w.id]), away);
-    const g = a.gun(); vm.muzzle = g && g.userData.id === vm.weapon ? g.children[0].localToWorld(t.mz.set(...w.muzzle)) : null;
+    const g = a.gun();
+    // откат затвора на пистолете охраны 10мм
+    const slideMesh = g?.getObjectByName('service_pistol_slide_a');
+    if (slideMesh) { if (slideMesh.userData.baseX === undefined) slideMesh.userData.baseX = slideMesh.position.x; slideMesh.position.x = slideMesh.userData.baseX - s.slide * 0.032; }
+    vm.muzzle = g && g.userData.id === vm.weapon ? g.children[0].localToWorld(t.mz.set(...w.muzzle)) : null;
   });
   return null;
 }

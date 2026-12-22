@@ -33,6 +33,7 @@ export class L01Quest {
     if (leg.get('izdelie_bomb') || leg.get('l01_started')) return;
     leg.set('l01_started', true);
     leg.set('izdelie_bomb', 'sleep');
+    leg.set('l01_days_left', L01.expireDays);
     leg.scheduleIn('l01_warn', L01.warnDays, 0, {
       say: { who: 'DJ Кривой Лёня', text: 'Говорят, в Изделии гость с подарком. Не люблю такие подарки. Кто рядом — загляните к воронке!' },
     });
@@ -44,11 +45,27 @@ export class L01Quest {
   private cancelTimers() {
     this.room.legends.cancel('l01_warn');
     this.room.legends.cancel('l01_expire');
+    if (this.room.legends.get('l01_days_left') !== 0) this.room.legends.set('l01_days_left', 0);
+  }
+
+  /** Обновить остаток игровых дней до развязки L01 для журнала и браслета */
+  syncDaysLeft() {
+    const leg = this.room.legends;
+    if (!leg.get('l01_started')) return;
+    const state = leg.get('izdelie_bomb');
+    if (state === 'dead' || state === 'blown' || state === 'sun') {
+      if (leg.get('l01_days_left') !== 0) leg.set('l01_days_left', 0);
+      return;
+    }
+    const eff = leg.delayed.find(e => e.id === 'l01_expire');
+    if (!eff) return;
+    const rem = Math.max(0, Math.ceil((eff.atDay - this.room.worldDay) + (eff.atMin - this.room.worldTime) / 1440));
+    if (leg.get('l01_days_left') !== rem) leg.set('l01_days_left', rem);
   }
 
   /** Проверка входа в Изделие (вызывается из тика) */
   checkEntry() {
-    if (this.room.legends.get('l01_started')) return;
+    if (this.room.legends.get('l01_started')) { this.syncDaysLeft(); return; }
     for (const p of this.room.players.values()) {
       if (placeAt(p.s.x, p.s.z)?.id === 'izdelie') { this.ensureTimer(); return; }
     }

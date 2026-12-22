@@ -377,9 +377,10 @@ kbd::before { content: "["; } kbd::after { content: "]"; }
 
 /* заставка: комната с включённым терминалом */
 .lobby, .prologue, .prologue.night { background: radial-gradient(ellipse at 50% 46%, color-mix(in srgb, var(--p) 11%, #020302) 0%, color-mix(in srgb, var(--p) 4%, #010201) 62%, #000 100%); }
-.lobby::after, .prologue::after, .editor::after, .hud::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 50;
+/* полосы кинескопа — только на экранах-терминалах; поверх мира (.hud) их нет: читались как «рендерится криво» */
+.lobby::after, .prologue::after, .editor::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 50;
   background: repeating-linear-gradient(0deg, rgba(0,0,0,.22) 0 1px, transparent 1px 3px), radial-gradient(ellipse at center, transparent 62%, rgba(0,0,0,.55) 100%); }
-.editor::after, .hud::after { opacity: .5; }
+.editor::after { opacity: .5; }
 .logo { font: 600 76px/.95 var(--sign); letter-spacing: .02em; color: var(--p); text-shadow: 0 0 22px var(--a45); left: 64px; top: 48px; }
 .logo small { font: 500 15px/1 var(--h); letter-spacing: 0; text-transform: none; color: var(--a70); margin-top: 12px; }
 .join, .side { top: 190px; } .join { left: 64px; } .side { right: 64px; }
@@ -668,7 +669,7 @@ body.modal .klodthink { display: none; }
 .tip { position: absolute; left: 50%; top: 76%; transform: translateX(-50%); font: 500 15px var(--h); color: var(--p); opacity: .85; text-shadow: 0 1px 3px #000; white-space: nowrap; pointer-events: none; }
 .ptsbadge { position: absolute; left: 36px; bottom: 66px; font: 600 14px/20px var(--h); color: var(--p); text-shadow: 0 1px 3px #000; pointer-events: none; }
 .hud:has(.dialog, .hack, .pickbox, .donebox, .hub) > :is(.compass, .ptsbadge) { display: none; }
-:root[data-crt="off"] .lobby::after, :root[data-crt="off"] .prologue::after, :root[data-crt="off"] .editor::after, :root[data-crt="off"] .hud::after, :root[data-crt="off"] .crt::after, :root[data-crt="off"] .hack::after { display: none; }
+:root[data-crt="off"] .lobby::after, :root[data-crt="off"] .prologue::after, :root[data-crt="off"] .editor::after, :root[data-crt="off"] .crt::after, :root[data-crt="off"] .hack::after { display: none; }
 /* редактор: шаги по группам, отметки, «Назад / Далее», камера */
 .edrail { overflow: auto; } .edgroup { display: flex; flex-direction: column; } .edgroup small { font: 700 11px/26px var(--h); letter-spacing: .12em; color: var(--a70); padding: 6px 10px 0; }
 .edrail button { display: flex; align-items: center; gap: 8px; text-align: left; padding: 0 10px; width: 148px; }
@@ -966,3 +967,49 @@ body.modal .klodthink { display: none; }
 .zmore { align-self: flex-start; background: none; border: none; opacity: .7; font-size: 13px; padding: 0; cursor: pointer; text-decoration: underline dotted; }
 .zhorses { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; } .zhorses button { display: grid; grid-template-columns: 10px 1fr auto; gap: 2px 6px; align-items: center; text-align: left; padding: 5px 7px; font-size: 13px; }
 .zhorses button.on { outline: 1px solid var(--acc); background: var(--a10); } .zhorses i { width: 10px; height: 10px; border-radius: 50%; } .zhorses em { font-style: normal; opacity: .8; } .zhorses small { grid-column: 2 / 4; opacity: .75; font-size: 12px; } .zhorses .zteam { color: var(--acc); opacity: 1; }
+
+/* Заслуги и находки (Bracelet.tsx, Overlay.tsx, Collectibles.tsx) */
+.mtitle { flex-basis: 100%; font: 600 11px/1.2 var(--h); letter-spacing: .08em; color: var(--acc); opacity: .9; }
+.ach-cur-title { color: var(--p); font-weight: 700; margin: 2px 0 8px; }
+.ach-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 0 0 8px; margin-bottom: 8px; border-bottom: 1px solid var(--a22); font-size: 14px; }
+.ach-bonus { border-left: 2px solid var(--p); padding-left: 8px; margin: 6px 0; font-size: 14px; }
+.finds-body { grid-template-columns: 0.72fr 1.28fr; }
+.find-done { font-weight: 700; }
+.find-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin-top: 10px; }
+.find-card { border: 1px solid var(--a45); background: var(--a10); padding: 8px 10px; display: flex; flex-direction: column; gap: 5px; }
+.find-card.miss { border-style: dashed; border-color: var(--a22); background: transparent; opacity: .72; }
+.find-top { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; font-size: 14px; }
+.find-meta { font-size: 12px; opacity: .85; padding: 0 4px; border: 1px solid var(--a22); }
+.find-sil { font: 700 28px/1 var(--sign); text-align: center; padding: 6px 0; opacity: .35; letter-spacing: .1em; border: 1px dashed var(--a22); }
+.find-card p { margin: 0; font-size: 13px; line-height: 1.3; }
+.find-by { margin-top: auto; font-size: 12px; opacity: .8; border-top: 1px solid var(--a10); padding-top: 4px; }
+.ach-list { display: flex; flex-direction: column; gap: 8px; }
+.ach-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 8px 10px; border: 1px solid var(--a22); background: transparent; }
+.ach-row.got { border-color: var(--p); background: var(--a10); }
+.ach-row.shame.got { border-color: var(--bad); }
+.ach-main { flex: 1; min-width: 0; }
+.ach-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 16px; }
+.ach-row p { margin: 3px 0; font-size: 14px; }
+.ach-rew { font-size: 13px; opacity: .88; }
+.ach-tag { font: 700 11px/16px var(--h); letter-spacing: .08em; padding: 0 5px; border: 1px solid var(--a45); }
+.ach-tag.ok { background: var(--p); color: var(--ink); border-color: var(--p); text-shadow: none; }
+.ach-tag.shame { border-color: var(--bad); color: var(--bad); text-shadow: none; }
+.ach-prog { display: flex; align-items: center; gap: 8px; margin-top: 5px; font-size: 12px; }
+.ach-prog i { flex: 1; max-width: 240px; height: 6px; background: var(--a10); border: 1px solid var(--a22); display: block; }
+.ach-prog b { display: block; height: 100%; background: var(--p); }
+.ach-vars { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.pbtn.ach-mini { display: inline-block; padding: 2px 10px; font-size: 13px; margin: 0; }
+.pbtn.ach-mini.on { background: var(--p); color: var(--ink); text-shadow: none; }
+.ach-extra-title { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--a22); }
+
+/* Ретро-всплывашка «ЗАСЛУГА!» / «НАХОДКА!» */
+.ach-popup { position: absolute; left: 50%; top: 76px; transform: translateX(-50%); min-width: 360px; max-width: 520px; padding: 10px 16px; background: var(--bg); border: 2px solid var(--p); box-shadow: 0 0 24px var(--a22); pointer-events: none; z-index: 120; animation: pop .24s ease-out; }
+.ach-popup.shame { border-color: var(--bad); }
+.ach-pop-tag { display: flex; justify-content: space-between; font: 700 12px/1 var(--h); letter-spacing: .16em; color: var(--p); margin-bottom: 4px; }
+.ach-popup.shame .ach-pop-tag { color: var(--bad); }
+.ach-pop-title { font: 700 22px/1.15 var(--sign); letter-spacing: .04em; color: var(--tx); }
+.ach-pop-desc { font-size: 13px; color: var(--tx); opacity: .9; margin-top: 3px; }
+.ach-pop-rew { font: 600 12px/1.3 var(--h); color: var(--acc); margin-top: 4px; }
+.ach-pop-line { font-size: 12px; color: var(--mut); margin-top: 4px; font-style: italic; }
+.board-modal .board-done b { color: var(--acc); }
+.board-modal .board-shame b { color: var(--bad); }

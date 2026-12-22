@@ -8,6 +8,7 @@ import { BENCHES174, BLOCKS174, CELLS174, CRACK174, DOORS174, NZ_DOOR, ROOMS174,
 import { net } from './net';
 import { lampOf } from './lights';
 import { Build, Static, Stencil, Poster, doorway, tube, wall, type Mat, type Style } from './Vault';
+import { PAL } from './style/palette';
 import { on } from './Points';
 import { pic } from './Vault163';
 import { SNpc } from './Surface';
@@ -29,11 +30,63 @@ function furniture(b: Build, f: Box) {
     case 'prop': b.box('wood', x, 0.1, z, w, 0.2, d); for (const s of [-1, 1]) b.box('wood', x, h / 2, z + s * 0.36, 0.14, h, 0.1); b.box('wood', x, h, z, 0.18, 0.14, d + 0.2); b.cyl('gold', x, 1.68, z, 0.3, 0.5, undefined, 0.14, 24); b.torus('gold', x, 1.44, z, 0.3, 0.035, [H, 0, 0]); b.sphere('dark', x, 1.38, z, 0.07); b.cyl('cloth', x, 1.05, z, 0.015, 0.6); break;
     case 'mailbox': b.box('red', x, 0.95, z, w * 0.8, 0.7, d * 0.8); b.box('rib', x, 0.3, z, 0.12, 0.6, 0.12); b.box('black', x + w * 0.41, 1.12, z, 0.02, 0.05, 0.5); break;
     case 'tub': b.cyl('cream', x, 0.32, z, 0.3, 0.64, undefined, 0.42); b.cyl('wood', x, 1.1, z, 0.04, 1); for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; b.box('leaf', x + Math.sin(a) * 0.36, 1.6 - (i % 2) * 0.12, z + Math.cos(a) * 0.36, 0.14, 0.02, 0.85, [0.5, a, 0]); } break;
-    case 'desk': b.box('wood', x, (h - 0.06) / 2, z, w - 0.1, h - 0.06, d - 0.1); top('mint'); break;
-    case 'terminal': { const s = x < 3560 ? 1 : -1; b.box('tech', x, h * 0.35, z, w, h * 0.7, d); b.box('cream', x, h * 0.83, z, w * 0.75, h * 0.38, d * 0.7); b.box('black', x + s * w * 0.385, h * 0.85, z, 0.02, h * 0.24, d * 0.5); b.box('grow', x + s * w * 0.4, h * 0.85, z, 0.01, 0.03, d * 0.4); break; }
-    case 'safe': b.box('dark', x, h / 2, z, w, h, d); b.cyl('steel', x, 0.75, z + d / 2 + 0.03, 0.2, 0.05, [H, 0, 0], 0.2, 20); b.box('gold', x, 1.1, z + d / 2 + 0.02, 0.3, 0.08, 0.02); break;
+    case 'desk': {
+      // Двухтумбовый стол с ящиками и выдвижными ручками вместо глухого куба
+      top('mint');
+      const X = w >= d;
+      if (Math.max(w, d) >= 1.3) {
+        const pedW = X ? Math.min(0.46, w * 0.28) : w - 0.1;
+        const pedD = X ? d - 0.12 : Math.min(0.46, d * 0.28);
+        for (const s of [-1, 1]) {
+          const px = X ? x + s * (w / 2 - pedW / 2 - 0.04) : x;
+          const pz = X ? z : z + s * (d / 2 - pedD / 2 - 0.04);
+          b.box('wood', px, (h - 0.06) / 2, pz, pedW, h - 0.06, pedD);
+          for (const dy of [0.22, 0.46]) b.box('steel', px, dy, pz + (X ? pedD / 2 + 0.01 : 0), X ? pedW * 0.45 : 0.02, 0.025, X ? 0.02 : pedD * 0.45);
+        }
+        b.box('wood', x, h * 0.56, z, X ? w - 2 * pedW - 0.08 : 0.06, h * 0.6, X ? 0.06 : d - 2 * pedD - 0.08);
+      } else {
+        b.box('wood', x, h - 0.14, z, w - 0.08, 0.16, d - 0.08);
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.box('rib', x + sx * (w / 2 - 0.07), (h - 0.06) / 2, z + sz * (d / 2 - 0.07), 0.055, h - 0.06, 0.055);
+      }
+      break;
+    }
+    case 'terminal': {
+      const s = x < 3560 ? 1 : -1;
+      b.box('tech', x, h * 0.34, z, w, h * 0.68, d);
+      b.box('rib', x, h * 0.68, z, w + 0.04, 0.05, d + 0.04);
+      b.box('cream', x - s * 0.04, h * 0.84, z, w * 0.72, h * 0.36, d * 0.72);
+      b.box('black', x + s * w * 0.34, h * 0.85, z, 0.03, h * 0.24, d * 0.54);
+      b.box('lampG', x + s * w * 0.36, h * 0.85, z, 0.015, 0.035, d * 0.44);
+      b.box('dark', x + s * w * 0.36, h * 0.71, z, 0.24, 0.05, d * 0.56, [0, 0, -s * 0.22]);
+      break;
+    }
+    case 'safe': {
+      b.box('dark', x, h / 2, z, w, h, d);
+      b.box('rib', x, h / 2, z + d / 2 + 0.01, w - 0.08, h - 0.08, 0.03);
+      b.torus('steel', x, 0.75, z + d / 2 + 0.05, 0.18, 0.025);
+      for (let i = 0; i < 4; i++) b.cyl('steel', x, 0.75, z + d / 2 + 0.05, 0.016, 0.34, [0, 0, i * Math.PI / 4], 0.016, 6);
+      b.box('gold', x, 1.1, z + d / 2 + 0.03, 0.3, 0.08, 0.025);
+      break;
+    }
     case 'pillar': b.cyl('rib', x, h / 2, z, 0.16, h, undefined, 0.16, 18); b.cyl('copper', x, 1.5, z, 0.22, 0.3); b.box('dark', x + 0.2, 1.5, z, 0.2, 0.16, 0.26); for (const s of [-1, 1]) b.cyl('steel', x, 1.4, z + s * 0.32, 0.025, 0.34, [H, 0, 0]); break;
-    case 'locker': b.box(z > 0 && x > 3590 ? 'blue' : 'mint', x, h / 2, z, w, h, d); b.box('rib', x, h - 0.06, z, w + 0.03, 0.06, d + 0.03); b.box('dark', x, h / 2, z, 0.02 + (w > d ? 0 : w + 0.01), h - 0.3, w > d ? d + 0.01 : 0.02); break;
+    case 'locker': {
+      const m: Mat = z > 0 && x > 3590 ? 'blue' : 'mint', X = w >= d;
+      b.box(m, x, h / 2, z, w, h, d);
+      b.box('rib', x, h - 0.05, z, w + 0.04, 0.07, d + 0.04);
+      b.box('dark', x, 0.05, z, w - 0.02, 0.1, d - 0.02);
+      // створки, жалюзи и ручки
+      const n = Math.max(2, Math.round((X ? w : d) / 0.55));
+      for (let i = 1; i < n; i++) {
+        const a = -0.5 + i / n;
+        b.box('dark', x + (X ? a * w : 0), h / 2, z + (X ? 0 : a * d), X ? 0.02 : w + 0.015, h - 0.24, X ? d + 0.015 : 0.02);
+      }
+      for (let i = 0; i < n; i++) {
+        const a = -0.5 + (i + 0.5) / n;
+        b.box('steel', x + (X ? a * w : 0), h * 0.56, z + (X ? 0 : a * d), X ? 0.03 : w + 0.04, 0.14, X ? d + 0.04 : 0.03);
+        b.box('dark', x + (X ? a * w : 0), h - 0.24, z + (X ? 0 : a * d), X ? 0.22 : w + 0.02, 0.08, X ? d + 0.02 : 0.22);
+      }
+      break;
+    }
     case 'bed': for (const y of h > 1.5 ? [0.35, 1.35] : [0.35]) { b.box('rib', x, y - 0.08, z, w, 0.08, d); b.box('white', x, y + 0.04, z, w - 0.06, 0.16, d - 0.06); b.box('green', x, y + 0.12, z - d * 0.12, w - 0.02, 0.06, d * 0.6); b.box('cloth', x, y + 0.16, z + d * 0.36, w - 0.3, 0.1, 0.34); } if (h > 1.5) for (const p of [-1, 1]) for (const q of [-1, 1]) b.cyl('rib', x + p * (w / 2 - 0.04), 0.85, z + q * (d / 2 - 0.04), 0.03, 1.7); break;
     case 'shelf': { const X = w > d, L = X ? w : d; b.box('wood', x, h / 2, z, X ? w : 0.06, h, X ? 0.06 : d); for (const q of [-1, 1]) b.box('wood', x + (X ? q * L / 2 : 0), h / 2, z + (X ? 0 : q * L / 2), X ? 0.08 : w, h, X ? d : 0.08); for (let r = 0; r < 6; r++) { const y = 0.12 + r * 0.56; b.box('wood', x, y, z, w, 0.05, d); for (let i = 0; i < L / 0.17; i++) for (const s of [-1, 1]) { const a = -L / 2 + 0.15 + i * 0.17, hh = 0.36 + hash(i, r) * 0.08; if (a < L / 2 - 0.1) b.box((['green', 'wine', 'wood', 'blue'] as Mat[])[r % 4], x + (X ? a : s * 0.26), y + 0.03 + hh / 2, z + (X ? s * 0.24 : a), X ? 0.14 : 0.3, hh, X ? 0.3 : 0.14); } } break; }
     case 'counter': b.box('green', x, h / 2, z, w, h, d); top('steel'); b.box('glass', x, 1.6, z, w, 0.9, 0.04); b.box('cream', x, 2.3, z, w, 0.5, 0.2); for (let i = 0; i < 6; i++) b.cyl('white', x - 3.6 + i * 1.4, h + 0.05, z + 0.26, 0.16, 0.05, undefined, 0.2); break;
@@ -121,9 +174,35 @@ function Gates() {
   return <><group ref={nz}><Static make={mk.nz} /><Stencil text="ВСКРЫТЬ В ДЕНЬ СЧЁТА" pos={[NZ_DOOR.x - 0.22, 1.9, NZ_DOOR.z]} rot={[0, -H, 0]} w={1.2} h={0.18} color="#8a1c14" /></group>
     <group ref={cr}><Static make={mk.crack} top={4.4} /><mesh position={[CRACK174.x - 0.32, 1.4, CRACK174.z]} rotation-y={-H} raycast={noRay}><planeGeometry args={[1.5, 2]} /><meshStandardMaterial map={lines} transparent roughness={1} polygonOffset polygonOffsetFactor={-2} /></mesh></group></>;
 }
-/** Летописец «Перо»: робот-секретарь за столом, пишет без остановки */
+/** Летописец «Перо»: детализированный робот-секретарь за столом, с опорой на пол и пишущей рукой */
 function Pero() {
-  const arm = useRef<THREE.Group>(null!), head = useRef<THREE.Group>(null!), body = useMemo(() => (b: Build) => { b.cyl('dark', 0, 0.45, 0, 0.14, 0.9); b.box('green', 0, 1.2, 0, 0.6, 0.6, 0.4); b.box('gold', 0, 1.36, -0.21, 0.3, 0.1, 0.02); b.cyl('steel', 0.38, 1.25, -0.1, 0.04, 0.5, [0.5, 0, 0.3]); }, []), top = useMemo(() => (b: Build) => { b.box('cream', 0, 0, 0, 0.46, 0.32, 0.34); for (const s of [-1, 1]) b.cyl('amber', s * 0.11, 0.02, -0.18, 0.065, 0.04, [H, 0, 0]); b.box('wine', 0, 0.2, 0, 0.5, 0.06, 0.4); b.box('leaf', 0.22, 0.42, 0.05, 0.03, 0.5, 0.1, [0.3, 0, 0.2]); }, []), hand = useMemo(() => (b: Build) => { b.cyl('steel', 0, -0.2, -0.16, 0.035, 0.52, [0.9, 0, 0]); b.box('white', 0, -0.36, -0.4, 0.03, 0.22, 0.03, [0.4, 0, 0.3]); }, []);
+  const arm = useRef<THREE.Group>(null!), head = useRef<THREE.Group>(null!);
+  const body = useMemo(() => (b: Build) => {
+    b.cyl('rib', 0, 0.08, 0, 0.34, 0.16, undefined, 0.38, 14);
+    b.cyl('dark', 0, 0.5, 0, 0.15, 0.72, undefined, 0.18, 12);
+    b.torus('gold', 0, 0.88, 0, 0.22, 0.03, [H, 0, 0]);
+    b.box('green', 0, 1.2, 0, 0.62, 0.62, 0.42);
+    b.box('cream', 0, 1.2, -0.22, 0.44, 0.42, 0.03);
+    b.box('gold', 0, 1.38, -0.24, 0.34, 0.09, 0.02);
+    for (const s of [-0.14, 0, 0.14]) b.sphere(s === 0 ? 'lampG' : 'amber', s, 1.08, -0.24, 0.03);
+    b.cyl('steel', 0.38, 1.24, -0.1, 0.04, 0.52, [0.5, 0, 0.3], 0.035, 8);
+    b.box('gold', 0.46, 1.0, -0.26, 0.09, 0.06, 0.12);
+  }, []);
+  const top = useMemo(() => (b: Build) => {
+    b.cyl('rib', 0, -0.1, 0, 0.11, 0.14, undefined, 0.14, 10);
+    b.box('cream', 0, 0.04, 0, 0.48, 0.34, 0.36);
+    for (const s of [-1, 1]) {
+      b.torus('gold', s * 0.12, 0.05, -0.19, 0.072, 0.016);
+      b.cyl('amber', s * 0.12, 0.05, -0.18, 0.062, 0.04, [H, 0, 0], 0.062, 10);
+    }
+    b.box('wine', 0, 0.24, 0, 0.52, 0.07, 0.42);
+    b.box('leaf', 0.22, 0.44, 0.05, 0.03, 0.48, 0.1, [0.3, 0, 0.2]);
+  }, []);
+  const hand = useMemo(() => (b: Build) => {
+    b.cyl('steel', 0, -0.2, -0.16, 0.035, 0.52, [0.9, 0, 0], 0.03, 8);
+    b.cyl('gold', 0, -0.35, -0.38, 0.022, 0.26, [0.4, 0, 0.3], 0.008, 6);
+    b.box('white', 0.03, -0.44, -0.44, 0.06, 0.18, 0.015, [0.4, 0, 0.3]);
+  }, []);
   useFrame(({ clock }) => { const t = clock.elapsedTime; arm.current.position.x = -0.3 + Math.sin(t * 5) * 0.03 + (t * 0.06 % 0.3); arm.current.rotation.x = Math.sin(t * 11) * 0.05; head.current.rotation.y = Math.sin(t * 0.4) > 0.8 ? 0.5 : Math.sin(t * 0.8) * 0.08; });
   return <group position={[3520, 0, 17.3]}><Static make={body} /><group ref={head} position={[0, 1.67, 0]}><Static make={top} /></group><group ref={arm} position={[-0.3, 1.35, -0.1]}><Static make={hand} /></group></group>;
 }
@@ -154,16 +233,16 @@ export function Vault174() {
   const people = useMemo(() => NPCS.filter(n => PEOPLE.has(n.id) && levelAt(n.x) === 11), []);
   return <group name="vault174">
     <Static make={make174} top={4} /><Colliders174 /><Counter /><Heart /><Gates /><Pero /><Pictures />{people.map(n => <Person key={n.id} n={n} />)}
-    <Stencil text="ЧИСТОТА — ЗАЛОГ СЧЁТА!" pos={[3539.5, 3.1, 8.4]} rot={[0, -H, 0]} w={5} h={0.5} color="#8a1c14" />
-    <Stencil text="ТЫ ПРИНЁС ЗАРАЗУ? ПРИЗНАЙСЯ!" pos={[3511.52, 3.28, 0]} rot={[0, -H, 0]} w={4.4} h={0.4} color="#8a1c14" /><Stencil text="ПАРА ЗА ПАРОЙ, ПО УСТАВУ" pos={[3505, 3.2, -3.5]} w={3.4} h={0.34} rot={[0, 0, 0]} color="#23302a" />
-    {ROOMS174.filter(r => !['lock', 'hall', 'corr', 'water', 'gen', 'nz', 'deck'].includes(r.id)).map(r => { const n = r.z0 < 0, cell = CELLS174.some(c => c[0] === r.id), z = r.x0 < 3540 ? 11.7 : 1.7; return <Stencil key={r.id} text={(cell ? r.name.slice(7) : r.name).toUpperCase()} pos={[(r.x0 + r.x1) / 2, 3.05, n ? -z : z]} rot={[0, n ? 0 : Math.PI, 0]} w={Math.min(4.6, 0.26 * r.name.length)} h={0.32} color="#23302a" />; })}
-    <Stencil text="ВОДООЧИСТКА" pos={[3579.7, 3.2, 0]} rot={[0, -H, 0]} w={2.6} h={0.36} color="#23302a" /><Stencil text="ГЕНЕРАТОРНАЯ" pos={[3595.7, 3.3, -7]} rot={[0, -H, 0]} w={2.4} h={0.34} /><Stencil text="СКЛАД НЗ" pos={[3595.7, 3.3, 4]} rot={[0, -H, 0]} w={2} h={0.36} />
-    <Stencil text="ОДНА ПОРЦИЯ. ОДИН ЖЕТОН" pos={[3547, 2.3, -10.68]} rot={[0, 0, 0]} w={3.4} h={0.34} color="#23302a" /><Poster pos={[3513.6, 2.1, -11.7]} kind={1} s={1.2} /><Poster pos={[3512.3, 2.1, -7]} rot={H} kind={1} s={1.2} /><Poster pos={[3553.7, 1.9, -5]} rot={-H} kind={1} /><Poster pos={[3540.3, 2.1, -8]} rot={H} kind={0} />
+    <Stencil text="ЧИСТОТА — ЗАЛОГ СЧЁТА!" pos={[3539.5, 3.1, 8.4]} rot={[0, -H, 0]} w={5} h={0.5} color={PAL.danger} />
+    <Stencil text="ТЫ ПРИНЁС ЗАРАЗУ? ПРИЗНАЙСЯ!" pos={[3511.52, 3.28, 0]} rot={[0, -H, 0]} w={4.4} h={0.4} color={PAL.danger} /><Stencil text="ПАРА ЗА ПАРОЙ, ПО УСТАВУ" pos={[3505, 3.2, -3.5]} w={3.4} h={0.34} rot={[0, 0, 0]} color={PAL.leafDark} />
+    {ROOMS174.filter(r => !['lock', 'hall', 'corr', 'water', 'gen', 'nz', 'deck'].includes(r.id)).map(r => { const n = r.z0 < 0, cell = CELLS174.some(c => c[0] === r.id), z = r.x0 < 3540 ? 11.7 : 1.7; return <Stencil key={r.id} text={(cell ? r.name.slice(7) : r.name).toUpperCase()} pos={[(r.x0 + r.x1) / 2, 3.05, n ? -z : z]} rot={[0, n ? 0 : Math.PI, 0]} w={Math.min(4.6, 0.26 * r.name.length)} h={0.32} color={PAL.leafDark} />; })}
+    <Stencil text="ВОДООЧИСТКА" pos={[3579.7, 3.2, 0]} rot={[0, -H, 0]} w={2.6} h={0.36} color={PAL.leafDark} /><Stencil text="ГЕНЕРАТОРНАЯ" pos={[3595.7, 3.3, -7]} rot={[0, -H, 0]} w={2.4} h={0.34} /><Stencil text="СКЛАД НЗ" pos={[3595.7, 3.3, 4]} rot={[0, -H, 0]} w={2} h={0.36} />
+    <Stencil text="ОДНА ПОРЦИЯ. ОДИН ЖЕТОН" pos={[3547, 2.3, -10.68]} rot={[0, 0, 0]} w={3.4} h={0.34} color={PAL.leafDark} /><Poster pos={[3513.6, 2.1, -11.7]} kind={1} s={1.2} /><Poster pos={[3512.3, 2.1, -7]} rot={H} kind={1} s={1.2} /><Poster pos={[3553.7, 1.9, -5]} rot={-H} kind={1} /><Poster pos={[3540.3, 2.1, -8]} rot={H} kind={0} />
   </group>;
 }
 /** Снаружи: куча фильтров на Горе Мусора */
 export function Surface174() {
   const make = useMemo(() => (b: Build) => { const o = on(b, 1303, 41.6, 0); for (let i = 0; i < 26; i++) { const a = hash(i, 1) * 6.3, r = hash(i, 2) * 1.3, y = 0.15 + (1.3 - r) * 0.5 * hash(i, 3); if (i % 3) o.cyl((['pipe', 'rust', 'cream', 'blue'] as Mat[])[i % 4], Math.sin(a) * r, y, Math.cos(a) * r * 0.6, 0.14 + hash(i, 4) * 0.1, 0.5 + hash(i, 5) * 0.4, [hash(i, 6) * 3, hash(i, 7) * 3, 1.2]); else o.box('rust', Math.sin(a) * r, y, Math.cos(a) * r * 0.6, 0.5, 0.2, 0.4, [hash(i, 6), hash(i, 7) * 3, 0.3]); } o.box('wood', 1.9, 0.7, 0.2, 0.08, 1.4, 0.08).box('cream', 1.9, 1.3, 0.25, 0.9, 0.4, 0.04); }, []);
-  return <><Static make={make} /><Stencil text="ФИЛЬТРЫ" pos={[1304.9, 1.3, 41.89]} rot={[0, 0, 0]} w={0.8} h={0.26} color="#5a2a1a" /></>;
+  return <><Static make={make} /><Stencil text="ФИЛЬТРЫ" pos={[1304.9, 1.3, 41.89]} rot={[0, 0, 0]} w={0.8} h={0.26} color={PAL.rustDark} /></>;
 }
 export function Flags174() { useFrame(() => { setV174(net.quest.flags); setFort(!!net.quest.flags.order_in); }); return null; }

@@ -26,6 +26,8 @@ import { UnionYard } from './UnionYard';
 import { Post3 } from './Post3';
 import { ZavtraHorizon3D } from './ZavtraCity';
 import { VaultsSurface3D } from './VaultsExtra';
+import { Build, MP, Static } from './Vault';
+import { PAL } from './style/palette';
 import { wear } from './style/wear';
 
 /** Форт Ордена рисует Arsenal.tsx, Пост № 3 — Post3.tsx */
@@ -158,12 +160,11 @@ function Pile({ b }: { b: Box }) {
   return (
     <>
       <primitive object={junk} /><primitive object={rubber} />
-      {/* кран-стрела на вершине и вывеска города */}
+      {/* радиомачта с прожектором на вершине Горы и вывеска города (башенный кран Шурупа стоит рядом) */}
       <group position={[b.x + 1, 0, b.z]}>
-        <mesh position={[0, b.h + 2.5, 0]} material={MAT.rust()} castShadow><boxGeometry args={[0.3, 5, 0.3]} /></mesh>
-        <mesh position={[2.2, b.h + 4.8, 0]} rotation-z={-0.25} material={MAT.rust()} castShadow><boxGeometry args={[5, 0.25, 0.25]} /></mesh>
-        <mesh position={[4.3, b.h + 3.2, 0]} material={BARS}><cylinderGeometry args={[0.02, 0.02, 2.6]} /></mesh>
-        <mesh position={[4.3, b.h + 1.8, 0]} material={MAT.rust()} castShadow><boxGeometry args={[0.8, 0.5, 0.8]} /></mesh>
+        <mesh position={[0, b.h + 2.2, 0]} material={MAT.rust()} castShadow><cylinderGeometry args={[0.12, 0.22, 4.4, 8]} /></mesh>
+        <mesh position={[0, b.h + 4.2, 0]} material={BARS}><boxGeometry args={[2.2, 0.08, 0.08]} /></mesh>
+        {[-0.9, 0.9].map(dx => <mesh key={dx} position={[dx, b.h + 4.35, 0]} material={GLOW}><sphereGeometry args={[0.14, 8, 6]} /></mesh>)}
         <Sign text="ГОРА МУСОРА" sub="торг · ночлег · ремонт" pos={[0, b.h + 1.4, 3.2]} w={5} />
       </group>
     </>
@@ -267,24 +268,59 @@ const TRAILER = () => pbr('paint_chipped_metal', 2.5, { color: '#cfcabd', metal:
 /** Колхозный коровник сложен из белого силикатного кирпича, а не из досок, как избы */
 const BRICK_HUTS = HUTS.filter(h => h.id === 's_barn');
 const inBrickHut = (b: Box) => BRICK_HUTS.some(h => Math.abs(b.x - h.x) <= h.w / 2 + 0.4 && Math.abs(b.z - h.z) <= h.d / 2 + 0.4);
+/** Слияние однотипных коробок (заборы, листы стен, контейнеры) в один меш на материал — экономит ~150+ вызовов отрисовки */
+function BatchedPlaceBoxes() {
+  const meshes = useMemo(() => {
+    const groups = new Map<string, { mat: THREE.Material; geos: THREE.BufferGeometry[] }>();
+    const push = (key: string, mat: THREE.Material, w: number, h: number, d: number, x: number, y: number, z: number) => {
+      const ck = `${key}_${Math.floor(x / 64)}_${Math.floor(z / 64)}`;
+      let g = groups.get(ck);
+      if (!g) { g = { mat, geos: [] }; groups.set(ck, g); }
+      const box = meterBox(w, h, d).translate(x, y, z);
+      g.geos.push(box.index ? box.toNonIndexed() : box);
+    };
+    const mRust = MAT.rust(), mZinc = MAT.zinc(), mIron = MAT.iron(), mPlanks = MAT.planks(), mDark = MAT.darkPlanks();
+    const contMats = CONTAINER_PAINT.map(c => MAT.shutter(c));
+    PLACE_BOXES.forEach((b, i) => {
+      if (inFort(b) || builtHut(b)) return;
+      if (b.kind === 'scrap') {
+        const k = i % 4 === 2 ? 'rust' : i % 5 === 0 ? 'zinc' : 'iron';
+        push(k, k === 'rust' ? mRust : k === 'zinc' ? mZinc : mIron, b.w, b.h, b.d, b.x, b.h / 2, b.z);
+        if (b.w > b.d) for (const s of [-1, 1]) push('rust', mRust, 0.14, b.h + 0.3, b.d + 0.16, b.x + s * (b.w / 2 - 0.16), b.h / 2 + 0.15, b.z);
+        else for (const s of [-1, 1]) push('rust', mRust, b.w + 0.16, b.h + 0.3, 0.14, b.x, b.h / 2 + 0.15, b.z + s * (b.d / 2 - 0.16));
+      } else if (b.kind === 'container') {
+        const ci = i % CONTAINER_PAINT.length;
+        push(`cont${ci}`, contMats[ci], b.w, b.h, b.d, b.x, b.h / 2, b.z);
+        push('rust', mRust, b.w + 0.04, 0.06, b.d + 0.04, b.x, b.h + 0.02, b.z);
+      } else if (b.kind === 'fence') {
+        push('planks', mPlanks, b.w, 0.12, b.d, b.x, b.h * 0.75, b.z);
+        push('planks', mPlanks, b.w, 0.12, b.d, b.x, b.h * 0.35, b.z);
+        const cnt = Math.max(2, Math.round(Math.max(b.w, b.d) / 2.5) + 1);
+        const div = Math.max(1, Math.round(Math.max(b.w, b.d) / 2.5));
+        for (let k = 0; k < cnt; k++) {
+          const f = k / div - 0.5;
+          push('darkPlanks', mDark, 0.14, b.h, 0.14, b.x + (b.w > b.d ? f * b.w : 0), b.h / 2, b.z + (b.w > b.d ? 0 : f * b.d));
+        }
+      }
+    });
+    return [...groups.values()].map(({ mat, geos }) => {
+      const m = new THREE.Mesh(mergeGeometries(geos, false)!, mat);
+      m.castShadow = m.receiveShadow = true;
+      return m;
+    });
+  }, []);
+  return <group name="batched-place-boxes">{meshes.map((m, i) => <primitive key={i} object={m} />)}</group>;
+}
+
 function PBox({ b, i }: { b: Box; i: number }) {
   const geo = useMemo(() => meterBox(b.w, b.h, b.d), [b]);
   const at: [number, number, number] = [b.x, 0, b.z];
   switch (b.kind) {
-    case 'tyres': case 'wreck': case 'bomb': return null;                                   // Tyres, Wrecks и «Изделие № 7» рисуются отдельно
+    case 'tyres': case 'wreck': case 'bomb': case 'scrap': case 'container': case 'fence': return null;   // рисуются батчем / отдельно
     case 'wagon': return <WagonGate b={b} />;
     case 'pile': return <Pile b={b} />;
     case 'hull': return b.w > 20 ? <Envelope b={b} /> : <mesh position={[b.x, b.h / 2, b.z]} geometry={geo} material={MAT.plate()} castShadow receiveShadow />;
     case 'hut': return <mesh position={[b.x, b.h / 2, b.z]} geometry={geo} material={inBrickHut(b) ? MAT.silicate() : MAT.planks()} castShadow receiveShadow />;
-    case 'scrap': return <group position={at}>
-      <mesh position-y={b.h / 2} geometry={geo} material={i % 4 === 2 ? MAT.rust() : i % 5 === 0 ? MAT.zinc() : MAT.iron()} castShadow receiveShadow />
-      {b.w > b.d ? [-1, 1].map(s => <mesh key={s} position={[s * (b.w / 2 - 0.16), b.h / 2 + 0.15, 0]} material={MAT.rust()}><boxGeometry args={[0.14, b.h + 0.3, b.d + 0.16]} /></mesh>)
-        : [-1, 1].map(s => <mesh key={s} position={[0, b.h / 2 + 0.15, s * (b.d / 2 - 0.16)]} material={MAT.rust()}><boxGeometry args={[b.w + 0.16, b.h + 0.3, 0.14]} /></mesh>)}
-    </group>;
-    case 'container': return <group position={at}>
-      <mesh position-y={b.h / 2} geometry={geo} material={MAT.shutter(CONTAINER_PAINT[i % CONTAINER_PAINT.length])} castShadow receiveShadow />
-      <mesh position-y={b.h + 0.02} material={MAT.rust()}><boxGeometry args={[b.w + 0.04, 0.06, b.d + 0.04]} /></mesh>
-    </group>;
     case 'trailer': { const long = b.d > b.w; return <group position={at} rotation-y={long ? 0 : Math.PI / 2}>
       <mesh position-y={Math.min(b.w, b.d) / 2 + 0.15} rotation-x={Math.PI / 2} castShadow receiveShadow material={TRAILER()}><capsuleGeometry args={[Math.min(b.w, b.d) / 2, Math.max(b.w, b.d) - Math.min(b.w, b.d), 6, 16]} /></mesh>
       {[-1, 1].map(s => <mesh key={s} position={[s * (Math.min(b.w, b.d) / 2 + 0.01), 1.7, -0.8]} rotation-y={s * Math.PI / 2} material={DARK}><planeGeometry args={[2.4, 0.6]} /></mesh>)}
@@ -311,16 +347,11 @@ function PBox({ b, i }: { b: Box; i: number }) {
       <mesh position={b.w > b.d ? [0, 2.35, -0.5] : [0.5, 2.35, 0]} rotation={b.w > b.d ? [0.25, 0, 0] : [0, 0, 0.25]} material={MAT.ironRoof()} castShadow><boxGeometry args={b.w > b.d ? [b.w + 0.6, 0.05, 2.4] : [2.4, 0.05, b.d + 0.6]} /></mesh>
     </group>;
     case 'safe': return <group position={at}>
-      <mesh position-y={b.h / 2} geometry={geo} material={std({ color: '#3a4a46', metalness: 0.7, roughness: 0.45 })} castShadow receiveShadow />
-      <mesh position={[0, b.h * 0.55, b.d / 2 + 0.01]} material={MAT.plate()}><cylinderGeometry args={[0.12, 0.12, 0.04, 16]} /></mesh>
+      <mesh position-y={b.h / 2} geometry={geo} material={MP().teal} castShadow receiveShadow />
+      <mesh position={[0, b.h * 0.55, b.d / 2 + 0.01]} rotation-x={Math.PI / 2} material={MAT.plate()}><cylinderGeometry args={[0.12, 0.12, 0.04, 14]} /></mesh>
     </group>;
     case 'locker': return <mesh position={[b.x, b.h / 2, b.z]} geometry={geo} material={MAT.rust()} castShadow receiveShadow />;
     case 'desk': return <mesh position={[b.x, b.h / 2, b.z]} geometry={geo} material={MAT.darkPlanks()} castShadow receiveShadow />;
-    case 'fence': return <group position={at}>
-      <mesh position-y={b.h * 0.75} material={MAT.planks()} castShadow><boxGeometry args={[b.w, 0.12, b.d]} /></mesh>
-      <mesh position-y={b.h * 0.35} material={MAT.planks()} castShadow><boxGeometry args={[b.w, 0.12, b.d]} /></mesh>
-      {Array.from({ length: Math.max(2, Math.round(Math.max(b.w, b.d) / 2.5) + 1) }, (_, k) => { const f = k / Math.max(1, Math.round(Math.max(b.w, b.d) / 2.5)) - 0.5; return <mesh key={k} position={b.w > b.d ? [f * b.w, b.h / 2, 0] : [0, b.h / 2, f * b.d]} material={MAT.darkPlanks()} castShadow><boxGeometry args={[0.14, b.h, 0.14]} /></mesh>; })}
-    </group>;
     default: return <mesh position={[b.x, b.h / 2, b.z]} geometry={geo} material={MAT.planks()} castShadow receiveShadow />;
   }
 }
@@ -412,10 +443,75 @@ function Gates() {
       <Sign text="ОВОЩИ · ВОДА" pos={[352, 2.2, 547.2]} w={2.2} color="#2a1a0a" bg="#d8c9a0" />
       <Sign text="ИЗБА СТАРОСТЫ" pos={[335, 2.7, 559.8]} rot={Math.PI} w={2.4} color="#2a1a0a" bg="#d8c9a0" />
       <Sign text="МЁД" sub="Хутор Ефима" pos={[1284.4, 1.9, 598]} rot={-Math.PI / 2} w={1.8} color="#2a1a0a" bg="#e8c860" />
-      <Sign text="ТИХАЯ ГАВАНЬ" sub="стучи, не входи" pos={[1010, 2.2, 237]} rot={Math.PI} w={3} color="#4a8a8a" bg="rgba(14,20,20,.92)" />
-      <Sign text="ПРОЕЗД — 20 КРЫШЕК" sub="Застава Хмыря" pos={[1050.6, 2.4, 48]} rot={-Math.PI / 2} w={3.4} color="#e85a2a" bg="rgba(20,10,6,.95)" />
+      <Sign text="ТИХАЯ ГАВАНЬ" sub="стучи, не входи" pos={[1010, 2.2, 237]} rot={Math.PI} w={3} color={PAL.teal} bg="rgba(14,20,20,.92)" />
     </>
   );
+}
+
+/** Обустроенный пост Заставы Хмыря: будка-навес с мешками, заземлённая вывеска и поднимающийся шлагбаум */
+function HmyrGate() {
+  const arm = useRef<THREE.Group>(null!);
+  const makePost = useMemo(() => (b: Build) => {
+    const x = 1050.6, z = 43.6;
+    // пол, 4 стойки, бруствер из мешков с песком и жестяная крыша-навес (вписывается в коробку 1.4×1.4)
+    b.box('concrete', x, 0.06, z, 1.4, 0.12, 1.4);
+    for (const sx of [-0.62, 0.62]) for (const sz of [-0.62, 0.62]) b.box('rib', x + sx, 1.2, z + sz, 0.1, 2.35, 0.1);
+    b.box('rust', x, 2.42, z, 1.72, 0.09, 1.72, [0, 0, -0.1]);
+    b.box('wood', x - 0.62, 0.54, z, 0.12, 0.96, 1.24);
+    b.box('wood', x, 0.54, z - 0.62, 1.24, 0.96, 0.12);
+    for (let i = 0; i < 3; i++) b.box('burlap', x - 0.72, 0.16 + i * 0.28, z + (i % 2 ? 0.1 : -0.1), 0.36, 0.26, 0.92);
+    // стойка шлагбаума у южного края проезда и упорная вилка на северном крае
+    b.box('concrete', 1051.8, 0.14, 44.2, 0.62, 0.28, 0.62);
+    b.box('hazard', 1051.8, 0.78, 44.2, 0.32, 1.05, 0.32);
+    b.box('rib', 1051.8, 0.56, 52.2, 0.14, 1.12, 0.14);
+    b.box('steel', 1051.8, 1.12, 52.2, 0.24, 0.08, 0.2);
+  }, []);
+  const makeArm = useMemo(() => (b: Build) => {
+    // полосатая стрела шлагбаума (от z = 0 до z = +8.1 м) и противовес сзади (-0.9 м)
+    b.box('dark', 0, 0, -0.75, 0.28, 0.3, 0.65);
+    for (let i = 0; i < 10; i++) b.box(i % 2 ? 'red' : 'cream', 0, 0, 0.4 + i * 0.8, 0.09, 0.1, 0.8);
+  }, []);
+  useFrame((_, dt) => {
+    if (!arm.current) return;
+    const want = net.quest.flags.hmyr_pass ? -1.32 : 0;
+    arm.current.rotation.x += (want - arm.current.rotation.x) * Math.min(1, dt * 4);
+  });
+  return <group name="hmyrGate">
+    <Static make={makePost} />
+    <group ref={arm} position={[1051.8, 1.16, 44.2]}><Static make={makeArm} /></group>
+    <Sign text="ПРОЕЗД — 20 КРЫШЕК" sub="Застава Хмыря" pos={[1049.75, 2.15, 43.6]} rot={-Math.PI / 2} w={2.6} color={PAL.neonRed} bg="rgba(20,10,6,.95)" />
+  </group>;
+}
+
+/** Четыре страницы дневника смотрителя в Тихой Гавани: лежат строго на столах, ящике и тележке (не на земле!) */
+const HARBOR_NOTE_AT: [id: string, x: number, y: number, z: number, ry: number][] = [
+  ['harbor_note_1', 1004.0, 0.77, 255.0, 0.4],
+  ['harbor_note_2', 1016.2, 0.82, 248.4, -0.35],
+  ['harbor_note_3', 1010.0, 0.80, 259.8, 0.18],
+  ['harbor_note_4', 996.0, 0.82, 258.6, 0.7],
+];
+function HarborNotes() {
+  const glowRefs = useRef<THREE.Mesh[]>([]);
+  const mp = MP();
+  useFrame(({ clock }) => {
+    const f = net.quest.flags, t = clock.elapsedTime;
+    HARBOR_NOTE_AT.forEach(([id], i) => {
+      const m = glowRefs.current[i];
+      if (!m) return;
+      m.visible = !f[id];
+      m.position.y = 0.08 + Math.sin(t * 3 + i) * 0.02;
+    });
+  });
+  return <group name="harborNotes">
+    {HARBOR_NOTE_AT.map(([id, x, y, z, ry], i) => (
+      <group key={id} position={[x, y, z]} rotation-y={ry}>
+        <mesh position={[0, 0.012, 0]} material={mp.leather}><boxGeometry args={[0.3, 0.024, 0.4]} /></mesh>
+        <mesh position={[0, 0.026, 0]} material={mp.cream}><boxGeometry args={[0.25, 0.008, 0.34]} /></mesh>
+        <mesh position={[0.06, 0.034, -0.05]} rotation={[Math.PI / 2, 0, 0.4]} material={mp.wood}><cylinderGeometry args={[0.009, 0.009, 0.18, 6]} /></mesh>
+        <mesh ref={el => { if (el) glowRefs.current[i] = el; }} position={[0, 0.08, 0]} material={mp.amber}><sphereGeometry args={[0.032, 6, 6]} /></mesh>
+      </group>
+    ))}
+  </group>;
 }
 
 // ——— мелкие модели: бочки, ящики, генераторы, мебель по местам ———
@@ -483,6 +579,7 @@ export function Places() {
     <group name="places">
       <Tyres />
       <Wrecks />
+      <BatchedPlaceBoxes />
       {PLACE_BOXES.map((b, i) => inFort(b) || b.kind === 'prop' || b.kind === 'bound' || builtHut(b) ? null : <PBox key={i} b={b} i={i} />)}
       <Arsenal />
       <Spots />
@@ -490,6 +587,8 @@ export function Places() {
       <Points />
       <Roofs />
       <Gates />
+      <HmyrGate />
+      <HarborNotes />
       <Props />
       <IzdelieBomb />
       <IzdelieLandmarks />

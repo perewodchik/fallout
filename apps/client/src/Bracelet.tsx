@@ -1,7 +1,7 @@
 // Браслет «Пульс-3» (Tab): СТАТ, ИНВЕНТАРЬ и ДАННЫЕ (задания, карта, радио, записи). Экран в корпусе — как в макете (mockups, экран 5).
 // PipScreen — сам экран: он же открывается на телефоне (Phone.tsx), поэтому всё берёт из net и ничего не знает о мыши и 3D.
 import { useEffect, useState } from 'react';
-import { ITEMS, STATS, SKILLS, m00Goal, STAGES, S, CH1_LAST, BACKGROUNDS, PS, GIVE_RADIUS, JOBS, derived, skillValue, xpTotal, PERKS, perkBlock, rankOf, emptyProg, STAT_KEYS, healAmount, canGive, giveCount, weaponOf, WEAPONS, radEffects, radResist, RAD_MAX, clockLabel, clockPhase, LETTERS, VOICE_TAPES, ZOTOV_JOURNALS, COLLECTIBLE_TAPE_IDS, tapeById, journalById, tapeDisplayText, type ItemCat, type KlodTease } from '@db/shared';
+import { ITEMS, STATS, SKILLS, m00Goal, STAGES, S, CH1_LAST, BACKGROUNDS, PS, GIVE_RADIUS, JOBS, derived, skillValue, xpTotal, PERKS, perkBlock, rankOf, emptyProg, STAT_KEYS, healAmount, canGive, giveCount, weaponOf, WEAPONS, radEffects, radResist, RAD_MAX, clockLabel, clockPhase, LETTERS, VOICE_TAPES, ZOTOV_JOURNALS, COLLECTIBLE_TAPE_IDS, tapeById, journalById, tapeDisplayText, ACHIEVEMENTS, ACH_GROUPS, COLLECTION_SETS, ATOMCHIK_BOOKS, achRewardText, emptyAchProgress, emptyWorldAch, isCollectionSetComplete, unlockedTitlesOf, type AchGroup, type ItemCat, type KlodTease } from '@db/shared';
 import { net } from './net';
 import { myProfile, sendProg } from './prog';
 import { useHero } from './hero';
@@ -16,8 +16,8 @@ import { pickQuest, questsNow, tracked } from './Toasts';
 import { canSlot, setSlot, slotOf } from './slots';
 import { sfx } from './sfx';
 
-export type Tab = 'stat' | 'inv' | 'data';
-const TABS: [Tab, string][] = [['stat', 'СТАТ'], ['inv', 'ИНВ'], ['data', 'ДАННЫЕ']];
+export type Tab = 'stat' | 'inv' | 'data' | 'finds' | 'ach';
+const TABS: [Tab, string][] = [['stat', 'СТАТ'], ['inv', 'ИНВ'], ['data', 'ДАННЫЕ'], ['finds', 'НАХОДКИ'], ['ach', 'ЗАСЛУГИ']];
 const DATA = ['ЗАДАНИЯ', 'КАРТА', 'РАДИО', 'ЗАПИСИ'] as const;
 /** Открыть браслет сразу на карте, заданиях, радио или записях */
 export const openData = (sub: (typeof DATA)[number]) => { localStorage.setItem('db.pipTab', 'data'); localStorage.setItem('db.pipData', sub); };
@@ -58,6 +58,8 @@ export function PipScreen({ phone = false }: { phone?: boolean }) {
         {tab === 'stat' && <Stat />}
         {tab === 'inv' && <Inventory />}
         {tab === 'data' && <Data />}
+        {tab === 'finds' && <FindsTab />}
+        {tab === 'ach' && <AchievementsTab />}
       </div>
       <div className="pfoot">
         <span className={net.vitals.hp < 0.35 ? 'low' : ''}>ХП {Math.round(net.vitals.hp * max)}/{max}</span>
@@ -128,6 +130,7 @@ function Special() {
       <div className="pinfo scroll">{STATS.map(([k, n]) => <div key={k} className="prow"><span>{n}</span><span className="ppips">{Array.from({ length: 10 }, (_, i) => <i key={i} className={i < p.stats[k] ? 'on' : ''} />)}</span><b>{p.stats[k]}{re.special[k] ? ` (${re.special[k]})` : ''}</b></div>)}</div>
       <div className="pinfo scroll">
         <div className="big">{me?.name ?? ''}</div>
+        {me?.title && <p className="ach-cur-title">Титул: «{me.title}»</p>}
         <p>Предыстория: {BACKGROUNDS[p.bg][0]} — {BACKGROUNDS[p.bg][1]}</p>
         <table><tbody>
           <tr><td>Уровень</td><td>{lvl}</td></tr><tr><td>Опыт</td><td>{xp - xpTotal(lvl)} / {xpTotal(lvl + 1) - xpTotal(lvl)}</td></tr>
@@ -383,4 +386,247 @@ function Inject({ id }: { id: string }) {
   const near = [...net.remotes.values()].filter(r => Math.hypot(r.view.x - net.me.x, r.view.z - net.me.z) <= 3 && r.view.state === PS.Ok);
   if (!near.length) return null;
   return <div className="give">{near.map(r => <button key={r.id} className="pbtn" onClick={() => net.injectItem(id, r.id)}>ВКОЛОТЬ: {net.roster.get(r.id)?.name ?? '?'}</button>)}</div>;
+}
+
+// ——— НАХОДКИ (коллекции: 8 новых наборов + «Голоса Медногорска» + «Атомчики») ———
+type FindSetKey = (typeof COLLECTION_SETS)[number]['id'] | 'tapes' | 'atomchiki';
+
+function FindsTab() {
+  const [sel, setSel] = useState<FindSetKey>('postcards');
+  const cols = net.achievements?.world.collections ?? {};
+  const tapesFound = net.legends.tapes.found;
+  const inv = net.inv.items;
+
+  const tapeItems = VOICE_TAPES.filter(t => COLLECTIBLE_TAPE_IDS.includes(t.id) || t.id === 'zotov_tape');
+  const tapeCount = COLLECTIBLE_TAPE_IDS.filter(id => tapesFound.includes(id)).length;
+  const atomCount = ATOMCHIK_BOOKS.filter(b => (inv[b.id] ?? 0) > 0 || !!net.legends.flags[b.id]).length;
+
+  const setsMeta: { id: FindSetKey; name: string; region: string; count: number; total: number }[] = [
+    ...COLLECTION_SETS.map(s => ({
+      id: s.id as FindSetKey,
+      name: s.name,
+      region: s.region,
+      count: Object.keys(cols[s.id] ?? {}).length,
+      total: s.items.length,
+    })),
+    { id: 'tapes', name: 'Голоса Медногорска', region: 'Долина', count: tapeCount, total: COLLECTIBLE_TAPE_IDS.length },
+    { id: 'atomchiki', name: 'Книжки «Атомчик»', region: 'Убежища и долина', count: atomCount, total: ATOMCHIK_BOOKS.length },
+  ];
+
+  const totalFound = setsMeta.reduce((n, s) => n + s.count, 0);
+  const totalAll = setsMeta.reduce((n, s) => n + s.total, 0);
+  const activeSet = COLLECTION_SETS.find(s => s.id === sel);
+
+  return (
+    <div className="pbody finds-body">
+      <div className="pinfo scroll">
+        <div className="ach-head">
+          <span>НАБОРЫ НАХОДОК</span>
+          <b>{totalFound} / {totalAll}</b>
+        </div>
+        <div className="plist pquests">
+          {setsMeta.map(s => {
+            const done = s.count >= s.total;
+            return (
+              <div key={s.id} role="button" className={`${sel === s.id ? 'sel' : ''}${done ? ' find-done' : ''}`} onClick={() => { setSel(s.id); sfx('tick'); }}>
+                <span>{done ? '★ ' : ''}{s.name}</span>
+                <span>{s.count}/{s.total}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="pinfo scroll">
+        {activeSet ? (
+          <>
+            <div className="big">{activeSet.name} · {Object.keys(cols[activeSet.id] ?? {}).length}/{activeSet.items.length}</div>
+            <p className="dim">{activeSet.region} — {activeSet.desc}</p>
+            {activeSet.halfBonus && <p className="ach-bonus">▸ {activeSet.halfBonus}</p>}
+            <p className="ach-bonus">★ Полный набор: {activeSet.bonus}</p>
+            <p className="dim">Трофей на стену базы: «{activeSet.trophy.name}» {isCollectionSetComplete(activeSet.id, cols) ? '· УСТАНОВЛЕН' : ''}</p>
+            <div className="find-grid">
+              {activeSet.items.map(it => {
+                const rec = cols[activeSet.id]?.[it.id];
+                return (
+                  <div key={it.id} className={`find-card${rec ? ' got' : ' miss'}`}>
+                    <div className="find-top">
+                      <b>{rec ? it.name : '??? · Не найдено'}</b>
+                      {it.meta && <span className="find-meta">{rec ? it.meta : '·'}</span>}
+                    </div>
+                    {rec ? (
+                      <>
+                        <p>{it.note}</p>
+                        <div className="find-by">Нашёл: <b>{rec.by}</b> · {it.place}</div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="find-sil">?</div>
+                        <p className="dim">{it.riddle}</p>
+                        <div className="find-by">{it.kind === 'casino' ? 'Награда в игре' : it.needBoost ? 'Нужна подсадка вдвоём' : it.place}</div>
+                      </>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        ) : sel === 'tapes' ? (
+          <>
+            <div className="big">Голоса Медногорска · {tapeCount}/{COLLECTIBLE_TAPE_IDS.length}</div>
+            <p className="dim">12 довоенных плёнок долины и запись инженера Зотова. Общий прогресс на всю банду.</p>
+            <p className="ach-bonus">★ Полный набор: полная финальная запись Зотова и +100 опыта.</p>
+            <div className="find-grid">
+              {tapeItems.map(t => {
+                const got = tapesFound.includes(t.id);
+                return (
+                  <div key={t.id} className={`find-card${got ? ' got' : ' miss'}`}>
+                    <div className="find-top"><b>{got ? `№${t.num} ${t.title}` : `Плёнка №${t.num} · ???`}</b></div>
+                    {got ? (
+                      <>
+                        <p>{t.who} ({t.year}) · {t.place}</p>
+                        <button className="pbtn ach-mini" onClick={() => { net.legendsCmd({ do: 'play', id: t.id, loud: false }); sfx('ui'); }}>СЛУШАТЬ</button>
+                      </>
+                    ) : (
+                      <>
+                        <div className="find-sil">?</div>
+                        <p className="dim">Ищи магнитную катушку в районе: {t.place}.</p>
+                      </>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="big">Книжки-пупсы «Атомчик» · {atomCount}/{ATOMCHIK_BOOKS.length}</div>
+            <p className="dim">Редкие довоенные книжки с фигуркой. Каждая даёт +1 к своей характеристике ПРОФИЛЯ.</p>
+            <div className="find-grid">
+              {ATOMCHIK_BOOKS.map(b => {
+                const got = (inv[b.id] ?? 0) > 0 || !!net.legends.flags[b.id];
+                return (
+                  <div key={b.id} className={`find-card${got ? ' got' : ' miss'}`}>
+                    <div className="find-top"><b>{got ? b.name : 'Атомчик · ???'}</b><span className="find-meta">+1 {b.stat}</span></div>
+                    {got ? (
+                      <div className="find-by">Найдено · {b.place}</div>
+                    ) : (
+                      <>
+                        <div className="find-sil">?</div>
+                        <p className="dim">{b.riddle}</p>
+                        <div className="find-by">{b.place}</div>
+                      </>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ——— ЗАСЛУГИ (44 ачивки, группы, скрытые «???», «Доска позора» после открытия, выбор титула) ———
+type AchFilter = 'all' | AchGroup;
+
+function AchievementsTab() {
+  const [group, setGroup] = useState<AchFilter>('all');
+  const ach = net.achievements;
+  const personal = ach?.personal ?? emptyAchProgress();
+  const world = ach?.world ?? emptyWorldAch();
+  const activeTitle = net.self?.title ?? personal.title ?? '';
+
+  const isUnlocked = (id: string) => !!personal.unlocked[id] || !!world.duoUnlocked[id];
+  const hasAnyShame = ACHIEVEMENTS.some(a => a.shame && isUnlocked(a.id));
+  const unlockedCount = ACHIEVEMENTS.filter(a => isUnlocked(a.id)).length;
+  const myTitles = unlockedTitlesOf(personal, world);
+
+  const tabs: { id: AchFilter; label: string }[] = [
+    { id: 'all', label: 'ВСЕ' },
+    ...ACH_GROUPS.filter(g => !g.shame || hasAnyShame).map(g => ({ id: g.id as AchFilter, label: g.short })),
+  ];
+  const curGroup = tabs.some(t => t.id === group) ? group : 'all';
+
+  const list = ACHIEVEMENTS.filter(a => {
+    if (a.shame && !isUnlocked(a.id)) return false; // «Доска позора» не видна до получения
+    if (curGroup !== 'all' && a.group !== curGroup) return false;
+    return true;
+  });
+
+  const equip = (title: string) => {
+    net.achCmd({ do: 'setTitle', title: activeTitle === title ? '' : title });
+    sfx('key');
+  };
+
+  return (
+    <>
+      <Sub list={tabs.map(t => t.label)} at={tabs.find(t => t.id === curGroup)!.label} set={lbl => { const f = tabs.find(t => t.label === lbl); if (f) setGroup(f.id); }} />
+      <div className="pbody one">
+        <div className="pinfo scroll">
+          <div className="ach-head">
+            <span>ОТКРЫТО ЗАСЛУГ: <b>{unlockedCount} / {ACHIEVEMENTS.length}</b></span>
+            <span>
+              {activeTitle ? <>ТИТУЛ: <b>«{activeTitle}»</b> <button className="pbtn ach-mini" onClick={() => equip(activeTitle)}>СНЯТЬ</button></> : <em className="dim">Титул не выбран ({myTitles.length} доступно)</em>}
+            </span>
+          </div>
+          {ach?.disabled && <p className="low">В этом мире активны хаос-мутаторы или отладка — новые заслуги временно не начисляются.</p>}
+          <div className="ach-list">
+            {list.map(a => {
+              const got = isUnlocked(a.id);
+              const hiddenMasked = !!a.hidden && !got;
+              const cur = personal.counters[a.id] ?? 0;
+              const goal = a.goal ?? 1;
+              const openedVariants = a.variants
+                ? a.variants.filter(v => personal.variants[a.id]?.includes(v.id) || world.duoVariants[a.id]?.includes(v.id))
+                : [];
+              return (
+                <div key={a.id} className={`ach-row${got ? ' got' : ''}${a.shame ? ' shame' : ''}`}>
+                  <div className="ach-main">
+                    <div className="ach-title">
+                      <b>#{a.num} · {hiddenMasked ? '???' : a.name}</b>
+                      {a.duo && <span className="ach-tag">БАНДА</span>}
+                      {a.shame && <span className="ach-tag shame">ПОЗОР</span>}
+                      {got && <span className="ach-tag ok">ПОЛУЧЕНО</span>}
+                    </div>
+                    <p className={hiddenMasked ? 'dim' : ''}>{hiddenMasked ? 'Скрытая заслуга — условие откроется само.' : a.desc}</p>
+                    {!hiddenMasked && <div className="ach-rew">Награда: {achRewardText(a)}</div>}
+                    {!hiddenMasked && !got && goal > 1 && (
+                      <div className="ach-prog">
+                        <i><b style={{ width: `${Math.min(100, (cur / goal) * 100)}%` }} /></i>
+                        <span>{Math.floor(cur)} / {goal}</span>
+                      </div>
+                    )}
+                    {a.variants && openedVariants.length > 0 && (
+                      <div className="ach-vars">
+                        {openedVariants.map(v => (
+                          <button key={v.id} className={`pbtn ach-mini${activeTitle === v.title ? ' on' : ''}`} onClick={() => equip(v.title)}>
+                            {activeTitle === v.title ? `✓ «${v.title}»` : `НАДЕТЬ «${v.title}»`}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  {got && !a.variants && a.reward.title && (
+                    <button className={`pbtn ach-mini${activeTitle === a.reward.title ? ' on' : ''}`} onClick={() => equip(a.reward.title!)}>
+                      {activeTitle === a.reward.title ? '✓ НАДЕТ' : 'НАДЕТЬ ТИТУЛ'}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          {myTitles.includes('Автостопщик') && (
+            <div className="ach-extra-title">
+              <span>Титул за все 16 номерных знаков: <b>«Автостопщик»</b></span>
+              <button className={`pbtn ach-mini${activeTitle === 'Автостопщик' ? ' on' : ''}`} onClick={() => equip('Автостопщик')}>
+                {activeTitle === 'Автостопщик' ? '✓ НАДЕТ' : 'НАДЕТЬ ТИТУЛ'}
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </>
+  );
 }

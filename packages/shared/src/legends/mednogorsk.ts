@@ -1,8 +1,7 @@
-// Пакеты M6.5 П7–П12: Медногорская линия (L02, L08, L09, L05, L07, L10) и переиспользуемые механики 3, 4, 8, 9, 11, 12, 13, 14, 15.
+// Пакеты M6.5 П7–П12: Медногорская линия (L02, L08, L09, L05, L10) и переиспользуемые механики 3, 4, 8, 9, 13, 14, 15.
 // Чистая логика и данные, общие для сервера и клиента.
-// Документы: docs/missions/l02-*, l05-*, l07-*, l08-*, l09-*, l10-*, docs/systems/legends-mechanics.md
+// Документы: docs/missions/l02-*, l05-*, l08-*, l09-*, l10-*, docs/systems/legends-mechanics.md
 import { S } from '../stages.ts';
-import { DAY_MINUTES } from '../clock.ts';
 import { SCHOOL_SAFE } from './school.ts';
 import type { Interactable } from '../mission.ts';
 import type { Box } from '../world.ts';
@@ -617,185 +616,6 @@ export const VITYAZ_PROOFS = [
 export type VityazOutcome = 'guard_izdelie' | 'join_gang' | 'sold_order' | 'destroyed';
 
 // ============================================================================
-// МЕХАНИКИ 11 И 12 · L07 «МОНОРЕЛЬС «СТРЕЛА»» (ОПОРЫ, РЕЙС-ОБОРОНА, РАСПИСАНИЕ)
-// ============================================================================
-
-export interface StrelaStation {
-  id: 'brod' | 'izdelie' | 'gora';
-  name: string;
-  x: number;
-  z: number;
-  t: number; // позиция 0..1 на сплайне
-}
-
-export const STRELA_STATIONS: StrelaStation[] = [
-  { id: 'brod', name: 'Станция «Ржавый Брод»', x: 532, z: -244, t: 0 },
-  { id: 'izdelie', name: 'Станция «Изделие» (Депо)', x: 744, z: 28, t: 0.32 },
-  { id: 'gora', name: 'Станция «Гора Мусора»', x: 1282, z: 56, t: 1 },
-];
-
-/** Опорные точки пути монорельса «Стрела» (Ржавый Брод → Изделие → Гора Мусора) */
-export const STRELA_SPLINE: [number, number][] = [
-  [532, -244],
-  [537, -190],
-  [544, -130],
-  [545, -75],
-  [541, -31],
-  [600, -2],
-  [680, 22],
-  [744, 28],
-  [830, 38],
-  [940, 36],
-  [1066, 40],
-  [1180, 46],
-  [1254, 51],
-  [1282, 56],
-];
-
-export type PylonStage = 'broken' | 'lifted' | 'leveled' | 'welded';
-
-export interface StrelaPylonDef {
-  id: string;
-  name: string;
-  x: number;
-  z: number;
-  t: number;
-  hazard: 'raiders' | 'rad' | 'tower';
-  hazardDesc: string;
-}
-
-export const STRELA_PYLONS: StrelaPylonDef[] = [
-  { id: 'pylon_1', name: 'Опора №1 (Перегон у Брода)', x: 544, z: -130, t: 0.055, hazard: 'raiders', hazardDesc: 'На пролёте устроили гнездо рейдеры Колеса' },
-  { id: 'pylon_2', name: 'Опора №2 (Подход к Изделию)', x: 682, z: 25, t: 0.24, hazard: 'rad', hazardDesc: 'Радиоактивная лужа у бетонного башмака' },
-  { id: 'pylon_3', name: 'Опора №3 (Восточный виадук)', x: 1074, z: 40.4, t: 0.735, hazard: 'tower', hazardDesc: 'Перекошена ферма, рядом вышка налётчиков' },
-];
-
-/** Доля пути «Стрелы» до ближайшей к точке позиции. Станции и опоры берут t отсюда: путь меняется — t не расходится */
-export function strelaTAt(x: number, z: number): number {
-  let total = 0, best = Infinity, at = 0;
-  for (let i = 0; i < STRELA_SPLINE.length - 1; i++) {
-    const [ax, az] = STRELA_SPLINE[i], [bx, bz] = STRELA_SPLINE[i + 1], dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz);
-    const f = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (l * l))), d = Math.hypot(x - ax - dx * f, z - az - dz * f);
-    if (d < best) { best = d; at = total + f * l; }
-    total += l;
-  }
-  return Math.round(at / total * 1000) / 1000;
-}
-for (const s of [...STRELA_STATIONS, ...STRELA_PYLONS]) s.t = strelaTAt(s.x, s.z);
-const TI = STRELA_STATIONS[1].t;
-
-export const STRELA_DEPO_POS = { x: 744, z: 28 } as const;
-export const STRELA_RUN_DURATION_S = 150; // 2.5 мин напряжённого первого рейса
-export const STRELA_SCHEDULE_CYCLE_MIN = 60; // полный оборот по долине каждые 60 игровых минут
-
-export type StrelaOwner = 'scavengers' | 'izdelie' | 'syndicate';
-export type StrelaMural = 'yolka' | 'mirra' | 'king' | 'gang';
-export type StrelaRole = 'driver' | 'gunner' | 'firefighter';
-
-/** Вычислить точку, направление и кривизну пути «Стрелы» при параметре t ∈ [0, 1] */
-export function strelaPosAt(tRaw: number): { x: number; z: number; yaw: number; curve: number } {
-  const t = Math.max(0, Math.min(1, tRaw));
-  const segs: number[] = [];
-  let total = 0;
-  for (let i = 0; i < STRELA_SPLINE.length - 1; i++) {
-    const d = Math.hypot(STRELA_SPLINE[i + 1][0] - STRELA_SPLINE[i][0], STRELA_SPLINE[i + 1][1] - STRELA_SPLINE[i][1]);
-    segs.push(d);
-    total += d;
-  }
-  let target = t * total;
-  for (let i = 0; i < segs.length; i++) {
-    if (target <= segs[i] || i === segs.length - 1) {
-      const f = segs[i] > 0 ? Math.max(0, Math.min(1, target / segs[i])) : 0;
-      const [ax, az] = STRELA_SPLINE[i];
-      const [bx, bz] = STRELA_SPLINE[i + 1];
-      const dx = bx - ax, dz = bz - az;
-      const yaw = Math.atan2(dx, dz);
-      // Кривизна выше на стыке у Изделия (сегменты 2-3) и повороте к Горе Мусора
-      let curve = 0.15;
-      if (i > 0) {
-        const [px, pz] = STRELA_SPLINE[i - 1];
-        const prevYaw = Math.atan2(ax - px, az - pz);
-        const turn = Math.abs(Math.atan2(Math.sin(yaw - prevYaw), Math.cos(yaw - prevYaw)));
-        if (f < 0.35) curve = Math.max(curve, Math.min(1, turn * 1.4));
-      }
-      if (i < segs.length - 1) {
-        const [nx, nz] = STRELA_SPLINE[i + 2];
-        const nextYaw = Math.atan2(nx - bx, nz - bz);
-        const turn = Math.abs(Math.atan2(Math.sin(nextYaw - yaw), Math.cos(nextYaw - yaw)));
-        if (f > 0.65) curve = Math.max(curve, Math.min(1, turn * 1.4));
-      }
-      return { x: ax + dx * f, z: az + dz * f, yaw, curve: Math.round(curve * 100) / 100 };
-    }
-    target -= segs[i];
-  }
-  const last = STRELA_SPLINE[STRELA_SPLINE.length - 1];
-  return { x: last[0], z: last[1], yaw: 0, curve: 0 };
-}
-
-export interface StrelaScheduleInfo {
-  running: boolean;
-  t: number;
-  x: number;
-  z: number;
-  yaw: number;
-  dir: 1 | -1;
-  atStation: StrelaStation['id'] | null;
-  nextStation: string;
-  etaMin: number;
-}
-
-/**
- * Расписание поезда «Стрела» по игровому времени (0..1440 мин).
- * От «Солнца-2» ходит круглосуточно; от генераторов — только днём (07:00–21:00).
- */
-export function strelaScheduleAt(worldTimeMin: number, powerMode: 'sun2' | 'generators' = 'sun2'): StrelaScheduleInfo {
-  const m = ((worldTimeMin % DAY_MINUTES) + DAY_MINUTES) % DAY_MINUTES;
-  const daytime = m >= 7 * 60 && m <= 21 * 60;
-  if (powerMode === 'generators' && !daytime) {
-    const p = strelaPosAt(TI);
-    return { running: false, t: TI, x: p.x, z: p.z, yaw: p.yaw, dir: 1, atStation: 'izdelie', nextStation: 'Депо (пуск в 07:00)', etaMin: Math.round((7 * 60 - m + DAY_MINUTES) % DAY_MINUTES) };
-  }
-  const phase = (m % STRELA_SCHEDULE_CYCLE_MIN) / STRELA_SCHEDULE_CYCLE_MIN; // 0..1
-  // 0..0.08 стоянка Брод, 0.08..0.46 ход Брод→Гора, 0.46..0.54 стоянка Гора, 0.54..0.92 ход Гора→Брод, 0.92..1 стоянка Брод
-  let t = 0;
-  let dir: 1 | -1 = 1;
-  let atStation: StrelaStation['id'] | null = null;
-  let nextStation = 'Гора Мусора';
-  let etaMin = 0;
-
-  if (phase < 0.08) {
-    t = 0; dir = 1; atStation = 'brod'; nextStation = 'Изделие'; etaMin = Math.round((0.08 + 0.38 * TI - phase) * STRELA_SCHEDULE_CYCLE_MIN);
-  } else if (phase < 0.46) {
-    t = (phase - 0.08) / 0.38; dir = 1;
-    if (Math.abs(t - TI) < 0.04) atStation = 'izdelie';
-    nextStation = t < TI ? 'Изделие' : 'Гора Мусора';
-    etaMin = Math.max(1, Math.round(((t < TI ? 0.08 + 0.38 * TI : 0.46) - phase) * STRELA_SCHEDULE_CYCLE_MIN));
-  } else if (phase < 0.54) {
-    t = 1; dir = -1; atStation = 'gora'; nextStation = 'Изделие'; etaMin = Math.round((0.54 + 0.38 * (1 - TI) - phase) * STRELA_SCHEDULE_CYCLE_MIN);
-  } else if (phase < 0.92) {
-    t = 1 - (phase - 0.54) / 0.38; dir = -1;
-    if (Math.abs(t - TI) < 0.04) atStation = 'izdelie';
-    nextStation = t > TI ? 'Изделие' : 'Ржавый Брод';
-    etaMin = Math.max(1, Math.round(((t > TI ? 0.54 + 0.38 * (1 - TI) : 0.92) - phase) * STRELA_SCHEDULE_CYCLE_MIN));
-  } else {
-    t = 0; dir = 1; atStation = 'brod'; nextStation = 'Изделие'; etaMin = Math.round((1.08 + 0.38 * TI - phase) * STRELA_SCHEDULE_CYCLE_MIN);
-  }
-
-  const pos = strelaPosAt(t);
-  return {
-    running: true,
-    t,
-    x: pos.x,
-    z: pos.z,
-    yaw: dir === 1 ? pos.yaw : pos.yaw + Math.PI,
-    dir,
-    atStation,
-    nextStation,
-    etaMin,
-  };
-}
-
-// ============================================================================
 // МЕХАНИКА 15 · L10 «ПОМНЯЩИЕ» (ЭФИР НА ВСЮ ДОЛИНУ, ХОД — efir.ts, 3 КОНЦОВКИ)
 // ============================================================================
 
@@ -900,29 +720,6 @@ export interface MsgMednogorsk {
     proofsShown: string[];
     outcome: VityazOutcome | null;
   };
-  /** L07: монорельс «Стрела» */
-  l07: {
-    openPanel: 'none' | 'pylon' | 'ride' | 'schedule';
-    activePylonId: string | null;
-    pylons: Record<string, { stage: PylonStage; lift: number; levelOffset: number; lifterId: string | null }>;
-    depoRepaired: boolean;
-    powerMode: 'sun2' | 'generators';
-    rideActive: boolean;
-    rideT: number;
-    rideSpeed: number; // 0..1
-    rideTilt: number;  // 0..1
-    wagonHp: number;
-    fireLevel: number; // 0..100
-    threatsLeft: number;
-    roles: Record<string, StrelaRole>;
-    running: boolean;
-    owner: StrelaOwner | null;
-    mural: StrelaMural | null;
-    trainX: number;
-    trainZ: number;
-    trainYaw: number;
-    scheduleText: string;
-  };
   /** L10: «Помнящие» — финальный эфир */
   l10: EfirView & { ending: L10Ending | null };
 }
@@ -981,8 +778,6 @@ export const MEDNOGORSK_ITEMS: Record<string, ItemDef> = {
   newspaper_2077: { id: 'newspaper_2077', name: 'Газета «Медногорский вестник» 24.10.2077', cat: 'key', w: 0, price: 0, desc: 'Неотправленный выпуск из почты Нюры. Доказательство окончания войны (proof_war_over).' },
   ark_calendar: { id: 'ark_calendar', name: 'Табель-календарь Ковчега', cat: 'key', w: 0, price: 0, desc: '220 лет отметок Бабки Зои. Доказательство окончания войны (proof_war_over).' },
   mirra_testimony: { id: 'mirra_testimony', name: 'Свидетельство Сестры Мирры', cat: 'key', w: 0, price: 0, desc: 'Подтверждение, что мирный город жив и война давно прошла (proof_war_over).' },
-  strela_pass: { id: 'strela_pass', name: 'Проездной «Стрела-3»', cat: 'key', w: 0, price: 0, desc: 'Бесплатный проезд для банды между Бродом, Изделием и Горой Мусора.' },
-  mural_paint: { id: 'mural_paint', name: 'Краска для мозаик «Стрелы»', cat: 'part', w: 0.8, price: 30, desc: 'Позволяет дорисовать новые лица на мозаиках станций монорельса.' },
   voice_of_valley: { id: 'voice_of_valley', name: 'Перк «Голос долины»', cat: 'key', w: 0, price: 0, desc: 'Красноречие +15. Торговцы и жители Медной Долины помнят вашу передачу.' },
 };
 
@@ -990,7 +785,6 @@ export const MEDNOGORSK_REACTIONS: NpcReaction[] = [
   { npc: 'dj', flag: 'oko_answered', value: true, priority: 9, line: 'Вы слышали 91,7?! «Пустошный дятел» ожил — ставлю его как трек недели!' },
   { npc: 'dj', flag: 'oko_signal_stage', value: 2, priority: 10, line: 'У меня мурашки: на 91,7 появился второй тон. Кто-то там наверху всё-таки услышал.' },
   { npc: 'yolka', flag: 'altyn_persona', value: 'teacher', priority: 9, line: 'Алтын задал мне задачи по термояду! Впервые за всю жизнь мне есть у кого спросить.' },
-  { npc: 'gaika', flag: 'strela_running', value: true, priority: 10, line: '«Стрела» свистнула на подъезде к Горе Мусора — весь рынок сбежался смотреть!' },
   { npc: 'laptev', flag: 'vityaz_outcome', value: 'guard_izdelie', priority: 10, line: 'Железный караульный сел у воронки и не шелохнётся. Рейдеры теперь обходят нас за три версты.' },
   { npc: 'laptev', flag: 'l09_zhgut_freed', value: true, priority: 10, line: 'Он живой… Сын мой, и стихи пишет. Не знаю, как вас благодарить.' },
   { npc: 'mirra', flag: 'l10_ending', value: 'remembering', priority: 10, line: 'Мы больше не Сторожа Тишины. Мы — Помнящие. Имя Гордея Зотова выбьем у самой арки.' },

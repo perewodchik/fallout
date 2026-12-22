@@ -24,7 +24,7 @@ export function SettingsPanel() {
     <h3>Экран</h3>
     <div className="field"><label>Угол обзора <b>{prefs.fov}°</b></label><input type="range" min={FOV_MIN} max={FOV_MAX} step={1} value={prefs.fov} onChange={e => { setPref('fov', +e.target.value); upd(); }} /></div>
     <div className="field"><label>Цвет интерфейса</label><div className="seg">{TUBES.map(([t, n]) => <button key={t} className={tube() === t ? 'on' : ''} onClick={() => { setTube(t); upd(); }}>{n}</button>)}</div></div>
-    <Two label="Полосы кинескопа" on={prefs.crt} a="Выключены" b="Включены" set={pref('crt')} />
+    <Two label="Полосы кинескопа (меню и браслет)" on={prefs.crt} a="Выключены" b="Включены" set={pref('crt')} />
     <div className="field"><label>Графика (после обновления страницы){q !== QUALITY && <b> · обновите страницу</b>}</label><div className="seg">{QUALITIES.map(([k, n]) => <button key={k} className={q === k ? 'on' : ''} onClick={() => { setQuality(k); sfx('tick'); upd(); }}>{n}</button>)}</div></div>
     <p className="muted small">{q === 'high' ? 'Чёткие мягкие тени, затенение в углах и свечение ламп — для сильной видеокарты.' : q === 'low' ? 'Без теней и постобработки, пониженное разрешение.' : 'Тени и полное освещение; разрешение само подстраивается, чтобы держать кадры.'}</p>
   </div>;

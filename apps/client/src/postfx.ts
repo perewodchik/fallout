@@ -1,5 +1,5 @@
 // Постобработка кадра (STYLE.md §4): затенение в углах и щелях (N8AO), свечение только у ярких огней (bloom по HDR до тонмаппинга),
-// тонмаппинг ACES один раз на весь кадр, цветокоррекция пустоши (style/grade.ts), виньетка, сглаживание SMAA, зерно 3 %.
+// тонмаппинг ACES один раз на весь кадр, цветокоррекция пустоши (style/grade.ts), виньетка; края сглаживает MSAA буфера.
 //
 // Как это встроено:
 // - Кадр рисует Warmup (lights.tsx) через drawFrame. Сцена рисуется в буфер с половинной точностью (HDR), без тонмаппинга:
@@ -39,30 +39,18 @@ void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor)
   vec2 d = (uv - 0.5) * vec2(1.15, 1.0); c *= 1.0 - vignette * smoothstep(0.32, 0.9, length(d));
   outputColor = vec4(c, inputColor.a);
 }`;
-const GRAIN = /* glsl */`
-uniform float amount; uniform float seed;
-float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
-  float n = h21(uv * vec2(1931.7, 1137.3) + seed) - 0.5;
-  outputColor = vec4(inputColor.rgb * (1.0 + n * amount * 2.0), inputColor.a);
-}`;
 class GradeEffect extends Effect {
   constructor() { super('GradeEffect', GRADE, { uniforms: new Map<string, THREE.Uniform>([['hiTint', new THREE.Uniform(new THREE.Color(1, 1, 1))], ['loTint', new THREE.Uniform(new THREE.Color(1, 1, 1))], ['sat', new THREE.Uniform(1)], ['contrast', new THREE.Uniform(0)], ['vignette', new THREE.Uniform(0.25)]]) }); }
 }
-class GrainEffect extends Effect {
-  constructor(amount: number) { super('GrainEffect', GRAIN, { uniforms: new Map<string, THREE.Uniform>([['amount', new THREE.Uniform(amount)], ['seed', new THREE.Uniform(0)]]) }); }
-  update() { this.uniforms.get('seed')!.value = Math.random() * 100; }
-}
-
 /** Что включено. Пульт отладки (команда fx) меняет это на ходу — так стенд меряет цену каждой части на настоящей видеокарте */
 const LIFT = 1.12;
-export const fxOpts = { on: POSTFX, ao: true, bloom: true, smaa: true, hdr: true, aoq: (QUALITY === 'high' ? 'Medium' : 'Low') as 'Performance' | 'Low' | 'Medium' };   // «Высокая» — для сильной видеокарты: затенение подробнее
+export const fxOpts = { on: POSTFX, ao: true, bloom: true, smaa: false, msaa: true, hdr: true, aoq: (QUALITY === 'high' ? 'Medium' : 'Low') as 'Performance' | 'Low' | 'Medium' };   // «Высокая» — для сильной видеокарты: затенение подробнее
 interface Fx { composer: EffectComposer; scene: THREE.Scene; camera: THREE.Camera; ao: N8AOPostPass | null; bloom: BloomEffect; grade: GradeEffect; size: THREE.Vector2 }
 let fx: Fx | null = null, failed = !POSTFX;
 const sz = new THREE.Vector2();
 
 function make(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera): Fx {
-  const composer = new EffectComposer(gl, { frameBufferType: fxOpts.hdr ? THREE.HalfFloatType : THREE.UnsignedByteType, multisampling: 0 });
+  const composer = new EffectComposer(gl, { frameBufferType: fxOpts.hdr ? THREE.HalfFloatType : THREE.UnsignedByteType, multisampling: fxOpts.msaa ? 4 : 0 });
   gl.getDrawingBufferSize(sz);
   composer.addPass(new RenderPass(scene, camera));
   // затенение: радиус в метрах — щель у стены, угол комнаты, земля под ящиком; полразрешения, дёшево
@@ -73,7 +61,7 @@ function make(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera)
     // перерисовывает её ещё дважды (в коридоре убежища 2740 вызовов вместо 466). Прозрачное в затенении нам не нужно — выключаем
     ao.autoDetectTransparency = false;
     ao.configuration.transparencyAware = false;
-    Object.assign(ao.configuration, { aoRadius: 2.0, distanceFalloff: 1, intensity: 3.2, halfRes: true, gammaCorrection: false, color: new THREE.Color(0, 0, 0) });
+    Object.assign(ao.configuration, { aoRadius: 1.4, distanceFalloff: 1, intensity: 2.0, halfRes: QUALITY !== 'high', gammaCorrection: false, color: new THREE.Color(0, 0, 0) });
     ao.setQualityMode(fxOpts.aoq);
     composer.addPass(ao);
   }
@@ -82,7 +70,9 @@ function make(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera)
   const tone = new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC });
   const grade = new GradeEffect();
   composer.addPass(new EffectPass(camera, ...(fxOpts.bloom ? [bloom] : []), tone, grade));
-  composer.addPass(new EffectPass(camera, ...(fxOpts.smaa ? [new SMAAEffect({ preset: SMAAPreset.LOW, edgeDetectionMode: EdgeDetectionMode.COLOR })] : []), new GrainEffect(0.03)));
+  // края сглаживает MSAA буфера — он трогает только границы предметов. SMAA искал границы по цвету и заодно мылил узор текстур;
+  // зерно убрано: шум, привязанный к экрану, читался рябью при каждом повороте камеры
+  if (fxOpts.smaa) composer.addPass(new EffectPass(camera, new SMAAEffect({ preset: SMAAPreset.LOW, edgeDetectionMode: EdgeDetectionMode.COLOR })));
   return { composer, scene, camera, ao, bloom, grade, size: sz.clone() };
 }
 
@@ -125,13 +115,13 @@ export function withPostTarget<T>(gl: THREE.WebGLRenderer, scene: THREE.Scene, c
 export function fxSet(args: string[]): string {
   for (const a of args) {
     if (a === 'on' || a === 'off') fxOpts.on = a === 'on';
-    else if (a === 'all') { fxOpts.on = true; fxOpts.ao = fxOpts.bloom = fxOpts.smaa = fxOpts.hdr = true; fxOpts.aoq = 'Low'; }
-    else if (a === 'reset') { fxOpts.on = POSTFX; fxOpts.ao = fxOpts.bloom = fxOpts.smaa = fxOpts.hdr = true; fxOpts.aoq = 'Low'; }   // как при запуске: с ?fx=off — выключено
+    else if (a === 'all') { fxOpts.on = true; fxOpts.ao = fxOpts.bloom = fxOpts.msaa = fxOpts.hdr = true; fxOpts.smaa = false; fxOpts.aoq = 'Low'; }
+    else if (a === 'reset') { fxOpts.on = POSTFX; fxOpts.ao = fxOpts.bloom = fxOpts.msaa = fxOpts.hdr = true; fxOpts.smaa = false; fxOpts.aoq = 'Low'; }   // как при запуске: с ?fx=off — выключено
     else if (a === 'bare') { fxOpts.on = true; fxOpts.ao = fxOpts.bloom = fxOpts.smaa = false; }
-    else if (/^[+-](ao|bloom|smaa|hdr)$/.test(a)) fxOpts[a.slice(1) as 'ao' | 'bloom' | 'smaa' | 'hdr'] = a[0] === '+';
+    else if (/^[+-](ao|bloom|smaa|msaa|hdr)$/.test(a)) fxOpts[a.slice(1) as 'ao' | 'bloom' | 'smaa' | 'msaa' | 'hdr'] = a[0] === '+';
     else if (/^ao=(Performance|Low|Medium)$/.test(a)) fxOpts.aoq = a.slice(3) as typeof fxOpts.aoq;
   }
   if (args.length) { if (fx) { fx.composer.dispose(); fx = null; } failed = !fxOpts.on; w.__postfx = false; }
   const g = w.__gl as THREE.WebGLRenderer | undefined, b = g ? g.getDrawingBufferSize(new THREE.Vector2()) : null;
-  return `постобработка: ${fxOpts.on ? 'вкл' : 'выкл'}; затенение ${fxOpts.ao ? 'да' : 'нет'}, свечение ${fxOpts.bloom ? 'да' : 'нет'}, SMAA ${fxOpts.smaa ? 'да' : 'нет'}, HDR ${fxOpts.hdr ? 'да' : 'нет'}, качество затенения ${fxOpts.aoq}; плотность ${g?.getPixelRatio().toFixed(2)}, буфер ${b?.x}×${b?.y}`;
+  return `постобработка: ${fxOpts.on ? 'вкл' : 'выкл'}; затенение ${fxOpts.ao ? 'да' : 'нет'}, свечение ${fxOpts.bloom ? 'да' : 'нет'}, MSAA ${fxOpts.msaa ? 'да' : 'нет'}, SMAA ${fxOpts.smaa ? 'да' : 'нет'}, HDR ${fxOpts.hdr ? 'да' : 'нет'}, качество затенения ${fxOpts.aoq}; плотность ${g?.getPixelRatio().toFixed(2)}, буфер ${b?.x}×${b?.y}`;
 }

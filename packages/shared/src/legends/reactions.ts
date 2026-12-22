@@ -3,6 +3,7 @@ import { flagSeen } from './flags.ts';
 import type { FlagValue, WorldFlags } from './flags.ts';
 import { MEDNOGORSK_REACTIONS } from './mednogorsk.ts';
 import { EXTRA_NPC_REACTIONS } from './homes.ts';
+import { STORY_REACTIONS } from './storyMissions.ts';
 
 export interface NpcReaction {
   /** id жителя или NPC (например 'agafya', 'gaika', 'sheriff', 'laptev', 'dj') */
@@ -99,6 +100,7 @@ export const NPC_REACTIONS: NpcReaction[] = [
     line: 'Корпус в Изделии не выдержал… Кто успел уйти к Броду — ищите Бинта на Горе Мусора.' },
   ...MEDNOGORSK_REACTIONS,
   ...EXTRA_NPC_REACTIONS,
+  ...STORY_REACTIONS,
 ];
 
 /** Все подходящие реакции NPC на текущие флаги мира, от старших по приоритету к младшим */

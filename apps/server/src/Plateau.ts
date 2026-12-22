@@ -33,7 +33,9 @@ export class Plateau {
     if (hour !== this.hour) {
       const first = this.hour < 0; this.hour = hour;
       if (!first && ps.length && this.room.legends.get('m11_sun') !== 'dark') {   // в темноте про праздничную подсветку не объявляют
-        if (hour === 9) this.near('Директор', DIRECTOR_OPEN, ALL_PLATEAU);
+        if (this.room.legends.get('m11_sun') === 'rest' && this.room.legends.get('m11_rest_day') === this.room.worldDay && (hour >= 22 || hour < 9)) {
+          this.near('Директор', 'Внимание! Санитарный день продолжается: ворота Арки открыты для жителей Сто первого километра без билета. Добро пожаловать на Выставку.', ALL_PLATEAU);
+        } else if (hour === 9) this.near('Директор', DIRECTOR_OPEN, ALL_PLATEAU);
         else if (hour === 23) this.near('Директор', DIRECTOR_CLOSE, ALL_PLATEAU);
         else if (hour > 9 && hour < 23) this.near('Директор', DIRECTOR_HOURLY[this.said++ % DIRECTOR_HOURLY.length], ALL_PLATEAU);
       }
@@ -100,7 +102,8 @@ export class Plateau {
 
   /** Вход через турникет: часы работы, билет или пропуск, досмотр оружия (рамка) */
   turnIn(p: Player, it: Interactable) {
-    const guest = this.m.towns.m11.on, free = !!this.m.flags.m11_regulator;   // по делу пускают и ночью, а после него — всегда без билета
+    const restDay = this.room.legends.get('m11_sun') === 'rest' && this.room.legends.get('m11_rest_day') === this.room.worldDay;
+    const guest = this.m.towns.m11.on || restDay, free = !!this.m.flags.m11_regulator || restDay;   // по делу и в санитарный день пускают и ночью, и без билета
     if (!guest && isBetween(this.room.worldTime, ...PLATEAU_CLOSED)) { this.deny(p, it, 'Выставка закрыта с 23:00 до 09:00. Постовой: «Приходите завтра, товарищи!»'); return; }
     if (!free && !TURNSTILE_PASSES.some(id => (p.inv[id] ?? 0) > 0)) { this.deny(p, it, (p.inv.expo_car_pass ?? 0) > 0 ? 'Турникет мигает красным: пропуск на машину — не билет. Билет — в кассе слева от Арки' : 'Турникет мигает красным: нужен билет — касса слева от Арки'); return; }
     if (!NO_FRISK_PASSES.some(id => (p.inv[id] ?? 0) > 0)) this.frisk(p);
@@ -139,10 +142,11 @@ export class Plateau {
     this.room.give(p, box.inv, 'Камера хранения Арки');
   }
 
-  /** Сцена перехода дошла до середины: напарник-робот, стоявший рядом, переходит вместе с игроком */
+  /** Сцена перехода дошла до середины: напарник-робот, стоявший рядом, переходит вместе с игроком; при спуске в долину возвращаем оружие */
   arrive(p: Player, it: Interactable) {
-    if (!it.to || !/^(zp|zh_out|zh_up|zavtra_p)_/.test(it.id)) return;
+    if (!it.to || !/^(zp|zh_out|zh_up|zavtra_p|expo_rail)_/.test(it.id)) return;
+    if (it.id.startsWith('expo_rail_down')) this.giveBack(p);
     const k = this.room.klod?.body; if (!k || this.room.garage.of(k.id)) return;
-    if (Math.hypot(k.s.x - it.x, k.s.z - it.z) < 30) k.behind(p);
+    if (Math.hypot(k.s.x - it.x, k.s.z - it.z) < 35) k.behind(p);
   }
 }

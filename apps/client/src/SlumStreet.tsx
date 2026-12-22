@@ -28,8 +28,12 @@ function makeHouses(k: Kit) {
       for (const s of [-1, 1]) k.box(skin, W(x + s * (w / 2 - 0.15)), F / 2, zb + D / 2, 0.3, F, D); }
     k.box('concrete', W(x), 0.35, front + 0.06, w + 0.12, 0.7, 0.14);
     k.box('concrete', W(x), 3.85, front + 0.16, w + 0.24, 0.26, 0.36);
-    k.box('concrete', W(x), H + 0.3, z, w + 0.3, 0.6, d + 0.3);
-    for (const s of [-1, 1]) k.box('concrete', W(x + s * (w / 2 - 0.2)), H / 2, front + 0.08, 0.42, H, 0.18);   // лопатки по углам
+    k.box('concrete', W(x), H + 0.3, z, w + 0.45, 0.62, d + 0.45);   // выразительный карниз со свесом со всех сторон (#089)
+    for (const s of [-1, 1]) {
+      k.box('concrete', W(x + s * (w / 2 - 0.2)), H / 2, front + 0.08, 0.42, H, 0.18);   // лопатки по передним углам
+      k.box('concrete', W(x + s * (w / 2 + 0.04)), 0.35, z, 0.1, 0.7, d + 0.08);         // боковой цоколь (#089)
+      k.box('concrete', W(x + s * (w / 2 + 0.06)), 3.85, z, 0.16, 0.24, d + 0.14);       // боковая межетажная тяга
+    }
     k.cyl('steel', W(x + w / 2 - 0.6), H / 2 + 0.2, front + 0.32, 0.07, H + 0.4, 0.07, 6);   // водосток
     // первый этаж: лавка — витрины, дверь, вывеска на фризе, тент; жильё — окна заколочены
     r(); const dx = houseDoorDx(hi, w, x), door = W(x + dx);   // дверь — общая со столкновениями (slumRooms.ts); жребий r() оставлен, чтобы облик домов не сменился
@@ -51,6 +55,9 @@ function makeHouses(k: Kit) {
       k.box(skin, door, (2.3 + F) / 2, front - 0.15, 1.2, F - 2.3, 0.3);
       for (const s of [-1, 1]) k.box('concrete', door + s * 0.68, 1.2, front + 0.05, 0.16, 2.5, 0.12); k.box('concrete', door, 2.38, front + 0.05, 1.5, 0.16, 0.12); k.box('concrete', door, 0.03, front - 0.1, 1.2, 0.06, 0.5);
       k.box('dark', door - 0.57, 1.12, front - 0.62, 0.05, 2.2, 1.1); k.box('gold', door - 0.6, 1.05, front - 1.05, 0.04, 0.04, 0.14);   // полотно у косяка, ручка
+      // входной фонарик и порожек-ступенька у каждой открытой лавки (#129)
+      k.box('concrete', door, 0.05, front + 0.36, 1.5, 0.1, 0.55);
+      k.box('steel', door, 2.56, front + 0.22, 0.04, 0.04, 0.36); k.sphere('lampN', door, 2.48, front + 0.38, 0.075);
     }
     for (const [a, b] of [[left, dl], [dr, right]] as [number, number][]) {
       if (b - a < 1.2) continue; const cx = W((a + b) / 2), ww = b - a;
@@ -92,6 +99,14 @@ function makeHouses(k: Kit) {
       if (r() < 0.25) {   // верёвка с бельём поперёк фасада
         const yy = y + 0.95; k.box('black', W(x), yy, front + 0.7, w - 1.2, 0.015, 0.015); for (const s of [-1, 1]) k.box('rust', W(x + s * (w / 2 - 0.6)), yy, front + 0.35, 0.04, 0.04, 0.72); // кронштейны: верёвка держится за стену
         for (let c = 0; c < Math.floor(w / 1.4); c++) if (r() < 0.55) k.box(CLOTH[Math.floor(r() * CLOTH.length)], W(x - w / 2 + 1 + c * 1.4), yy - 0.3, front + 0.7, 0.5, 0.55, 0.02);
+      }
+      // боковые окна на торцах верхних этажей: дома перестают быть глухими коробками с боков (#089)
+      for (const s of [-1, 1]) for (const oz of [-d * 0.24, d * 0.24]) {
+        const sx = W(x + s * (w / 2 + 0.04)), sz = z + oz;
+        k.box('cream', sx, y, sz, 0.08, 1.66, 1.32);
+        k.box(fl % 2 === 0 ? 'winSlum' : 'dark', sx + s * 0.03, y, sz, 0.04, 1.42, 1.08);
+        k.box('cream', sx + s * 0.05, y + 0.16, sz, 0.03, 0.05, 1.08);
+        k.box('concrete', sx + s * 0.07, y - 0.86, sz, 0.22, 0.08, 1.48);
       }
     }
     // крыша: бак на ножках, антенны, будка выхода

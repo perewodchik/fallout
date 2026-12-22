@@ -91,8 +91,8 @@ export class Mission {
   }
 
   /** Для world.json: только то, что переживает перезапуск (враги и дверь — заново с начала стадии, как чекпоинт) */
-  saveState() { return { stage: this.stage, flags: this.flags, hvat: this.hvat, wipe: this.wipe, done: !!this.done, jobs: this.eco.saveState(), base: this.room.base.save(), suits: this.room.power.save(), time: Math.round(this.room.worldTime * 10) / 10, day: this.room.worldDay, respawnAt: this.room.camp.respawnAt || undefined, askedQ: this.room.camp.askedQ.length ? [...this.room.camp.askedQ] : undefined, legends: this.room.legends.save(), vaults: this.room.vaults.save() }; }
-  restore(w: { stage: number; flags: Record<string, boolean>; hvat: string; wipe: number; done: boolean; jobs?: JobState[]; suits?: PowerSuit[]; base?: BaseSave; time?: number; day?: number; respawnAt?: string; askedQ?: number[]; legends?: LegendsSave; vaults?: any }) {
+  saveState() { return { stage: this.stage, flags: this.flags, hvat: this.hvat, wipe: this.wipe, done: !!this.done, jobs: this.eco.saveState(), base: this.room.base.save(), suits: this.room.power.save(), time: Math.round(this.room.worldTime * 10) / 10, day: this.room.worldDay, respawnAt: this.room.camp.respawnAt || undefined, askedQ: this.room.camp.askedQ.length ? [...this.room.camp.askedQ] : undefined, legends: this.room.legends.save(), vaults: this.room.vaults.save(), ...this.room.achievements.saveWorld() }; }
+  restore(w: { stage: number; flags: Record<string, boolean>; hvat: string; wipe: number; done: boolean; jobs?: JobState[]; suits?: PowerSuit[]; base?: BaseSave; time?: number; day?: number; respawnAt?: string; askedQ?: number[]; legends?: LegendsSave; vaults?: any; achievements?: any; collections?: any }) {
     this.room.enemies = [];
     this.flags = { ...w.flags }; this.wipe = w.wipe | 0;
     if (typeof w.time === 'number' && Number.isFinite(w.time)) { this.room.worldTime = ((w.time % 1440) + 1440) % 1440; this.room.routine?.clockJumped(); }
@@ -101,6 +101,7 @@ export class Mission {
     if (Array.isArray(w.askedQ)) this.room.camp.askedQ = w.askedQ.filter(Number.isInteger);
     this.room.legends.restore(w.legends); this.room.power.restore(w.suits);
     if (w.vaults) this.room.vaults.restore(w.vaults);
+    if (w.achievements || w.collections) this.room.achievements.restoreWorld(w.achievements, w.collections);
     this.room.base.restore(w.base); this.eco.restore(w.jobs); setGateOpen(fordGateOpen(this.stage, this.flags)); setRustDoors(this.flags);
     if (w.done) { this.stage = CH1_LAST; setDoorOpen(true); this.done = { seconds: 0, xp: 0, stats: [], pacifist: false }; return; }
     this.hvat = w.stage >= S.door && (w.hvat === 'surrender' || w.hvat === 'dead') ? w.hvat as Hvat : 'idle';
@@ -195,7 +196,7 @@ export class Mission {
     if (it.id === 'event' && !this.events.ev) return 'сейчас не нужно';
     if (it.id.startsWith('leak') && this.flags.mayorDone) return 'Течь заварена';
     if (it.id.startsWith('pile') && this.room.base.pileBusy(it.id)) return 'Здесь уже всё разобрано — загляните позже';
-    if (it.id === 'expo_rail_up' && !hasExpoPass(p.inv)) return 'Турникет эстакады не пускает: нужен пропуск Выставки. Суточный продаёт сержант у будки КПП';
+    if (it.id === 'expo_rail_up' && !hasExpoPass(p.inv)) return 'Посадка на «Стрелу» по пропуску Выставки: нужен пропуск. Суточный продаёт сержант у будки КПП';
     return '';
   }
   /** Чем пользуется игрок: своим навыком (у терминалов и сейфов — руками, не «лучший рядом»); если не хватает — грубым способом */
@@ -608,8 +609,9 @@ export class Mission {
     const r = this.room;
     r.giveXp(MISSION_XP, 'Побег из Убежища 67');
     this.stage = CH1_LAST;
-    this.done = { seconds: Math.round(this.t), xp: MISSION_XP, pacifist: false,
-      stats: [...r.players.values()].map(p => ({ id: p.id, name: p.name, ...this.stat(p.id) })) };
+    const stats = [...r.players.values()].map(p => ({ id: p.id, name: p.name, ...this.stat(p.id) }));
+    this.done = { seconds: Math.round(this.t), xp: MISSION_XP, pacifist: false, stats };
+    r.achievements.onMissionComplete(stats.reduce((n, s) => n + s.downs, 0));
     this.sync(); r.saveAll();
   }
   restart() {

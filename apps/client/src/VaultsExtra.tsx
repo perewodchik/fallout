@@ -14,6 +14,8 @@ import { sfx } from './sfx';
 import { useUI } from './store';
 import { Camp163 } from './Camp163';
 import { Sign } from './Surface';
+import { MP } from './Vault';
+import { PAL } from './style/palette';
 import {
   VAULT_THEMES,
   type MsgVaults,
@@ -246,23 +248,11 @@ function Vault156Entrance3D({ doorState, liveRadio }: { doorState: string; liveR
 function Vault174Entrance3D({ daysLeft, open, cabins }: { daysLeft: number; open: boolean; cabins: [string | null, string | null] }) {
   const e = VAULT_ENTRANCES['174'];
   const th = VAULT_THEMES['174'];
-  const rock = useMemo(() => pbr('cracked_concrete_wall', 3, { proj: true, color: '#6b706d' }), []);
-  const steel = useMemo(() => std({ color: th.primary, metalness: 0.55, roughness: 0.45 }), [th.primary]);
-  const darkSteel = useMemo(() => std({ color: th.secondary, metalness: 0.6, roughness: 0.5 }), [th.secondary]);
-  const glass = useMemo(() => new THREE.MeshStandardMaterial({ color: '#b7dfd5', transparent: true, opacity: 0.34, metalness: 0.2, roughness: 0.15 }), []);
-  const hazard = useMemo(() => std({ color: '#d4a62a', roughness: 0.6 }), []);
-  const redLamp = useMemo(() => std({ color: '#ff524a', emissive: '#ff2b20', emissiveIntensity: 2.6 }), []);
-  const greenLamp = useMemo(() => std({ color: '#5effa8', emissive: '#22df7e', emissiveIntensity: 2.4 }), []);
-  const doorTex = useMemo(() => makeGearDoorTex('174', th.secondary, open ? '#39e08d' : th.accent), [th.secondary, th.accent, open]);
-  const doorMat = useMemo(() => new THREE.MeshStandardMaterial({ map: doorTex, metalness: 0.52, roughness: 0.45 }), [doorTex]);
+  const rock = useMemo(() => pbr('cracked_concrete_wall', 3, { proj: true, color: PAL.concreteDark }), []);
+  const mp = MP();
+  const steel = mp.teal, darkSteel = mp.rib, glass = mp.glass, hazard = mp.hazard, redLamp = mp.lampR, greenLamp = mp.lampG;
+  const doorTex = useMemo(() => makeGearDoorTex('174', th.secondary, open ? PAL.neonTeal : th.accent), [th.secondary, th.accent, open]);
   const counterTex = useMemo(() => makeCounterTex(daysLeft, open), [daysLeft, open]);
-  const counterMat = useMemo(() => new THREE.MeshStandardMaterial({
-    map: counterTex,
-    emissiveMap: counterTex,
-    emissive: new THREE.Color(open ? '#2be88a' : '#ff3c30'),
-    emissiveIntensity: 0.9,
-    roughness: 0.35,
-  }), [counterTex, open]);
 
   return (
     <group position={[e.x, 0, e.z]}>
@@ -274,15 +264,19 @@ function Vault174Entrance3D({ daysLeft, open, cabins }: { daysLeft: number; open
       {/* Огромное табло-счётчик с механическими цифрами над входом */}
       <group position={[0, 6.45, -0.4]}>
         <mesh material={darkSteel} castShadow><boxGeometry args={[6.4, 2.45, 0.7]} /></mesh>
-        <mesh position={[0, 0, 0.37]} material={counterMat}><planeGeometry args={[5.9, 2.15]} /></mesh>
+        <mesh position={[0, 0, 0.37]}>
+          <planeGeometry args={[5.9, 2.15]} />
+          <meshStandardMaterial map={counterTex} emissiveMap={counterTex} emissive={open ? PAL.neonTeal : PAL.danger} emissiveIntensity={0.9} roughness={0.35} />
+        </mesh>
         {/* Красные лампы-маяки по углам табло */}
         {[-3.0, 3.0].map((lx, i) => (
           <mesh key={i} position={[lx, 1.0, 0.36]} material={open ? greenLamp : redLamp}><sphereGeometry args={[0.16, 10, 10]} /></mesh>
         ))}
       </group>
       {/* Гермодверь 174 */}
-      <mesh position={[open ? 1.8 : 0, 2.15, -1.85]} rotation-x={Math.PI / 2} material={doorMat} castShadow>
+      <mesh position={[open ? 1.8 : 0, 2.15, -1.85]} rotation-x={Math.PI / 2} castShadow>
         <cylinderGeometry args={[1.95, 1.95, 0.42, 24]} />
+        <meshStandardMaterial map={doorTex} metalness={0.52} roughness={0.45} />
       </mesh>
       {/* Две кабины дезактивации (пара за парой по Уставу!) */}
       {([-4.5, 4.5] as const).map((cx, idx) => {
@@ -302,16 +296,18 @@ function Vault174Entrance3D({ daysLeft, open, cabins }: { daysLeft: number; open
             <mesh position={[0, 2.45, 0]} material={darkSteel}><cylinderGeometry args={[0.26, 0.12, 0.22, 12]} /></mesh>
             {/* Индикатор занятости сверху */}
             <mesh position={[0, 3.08, 0.8]} material={occupied ? greenLamp : redLamp}><sphereGeometry args={[0.16, 10, 10]} /></mesh>
-            <Sign text={idx === 0 ? 'КАБИНА А' : 'КАБИНА Б'} sub={occupied ? 'ЗАНЯТО' : 'ДЕЗАКТИВАЦИЯ'} pos={[0, 3.45, 0.8]} w={2.2} color={occupied ? '#5effa8' : '#ff6b60'} />
+            <Sign text={idx === 0 ? 'КАБИНА А' : 'КАБИНА Б'} sub={occupied ? 'ЗАНЯТО' : 'ДЕЗАКТИВАЦИЯ'} pos={[0, 3.45, 0.8]} w={2.2} color={occupied ? PAL.neonTeal : PAL.neonRed} />
           </group>
         );
       })}
-      {/* Остановка «ПОСАДКА ПО СПИСКАМ» */}
+      {/* Остановка «ПОСАДКА ПО СПИСКАМ»: навес со скамьёй и опорами в землю */}
       <group position={[0, 0, 6.4]}>
-        <mesh position={[0, 1.3, 0]} material={darkSteel}><boxGeometry args={[3.4, 0.12, 1.2]} /></mesh>
-        <mesh position={[-1.55, 0.65, 0]} material={darkSteel}><boxGeometry args={[0.12, 1.3, 0.12]} /></mesh>
-        <mesh position={[1.55, 0.65, 0]} material={darkSteel}><boxGeometry args={[0.12, 1.3, 0.12]} /></mesh>
-        <Sign text="УБЕЖИЩЕ 174" sub="ПОСАДКА ПО СПИСКАМ" pos={[0, 2.15, 0]} w={3.4} color="#a8dfd0" />
+        <mesh position={[0, 2.25, 0]} material={steel} castShadow><boxGeometry args={[3.6, 0.14, 1.5]} /></mesh>
+        <mesh position={[0, 1.15, -0.68]} material={darkSteel}><boxGeometry args={[3.4, 2.1, 0.08]} /></mesh>
+        <mesh position={[0, 0.5, -0.25]} material={mp.wood}><boxGeometry args={[2.8, 0.08, 0.44]} /></mesh>
+        {[-1.2, 1.2].map(bx => <mesh key={bx} position={[bx, 0.25, -0.25]} material={darkSteel}><boxGeometry args={[0.08, 0.5, 0.36]} /></mesh>)}
+        {[-1.65, 1.65].map(px => <mesh key={px} position={[px, 1.12, 0.56]} material={darkSteel}><boxGeometry args={[0.12, 2.24, 0.12]} /></mesh>)}
+        <Sign text="УБЕЖИЩЕ 174" sub="ПОСАДКА ПО СПИСКАМ" pos={[0, 2.75, 0.2]} w={3.4} color={PAL.lampPool} />
       </group>
     </group>
   );
@@ -319,16 +315,11 @@ function Vault174Entrance3D({ daysLeft, open, cabins }: { daysLeft: number; open
 
 function Vault189Entrance3D({ automatState }: { automatState: string }) {
   const e = VAULT_ENTRANCES['189'];
-  const th = VAULT_THEMES['189'];
   const drumRef = useRef<THREE.Group>(null);
   const neonRef = useRef<THREE.MeshStandardMaterial>(null);
 
-  const emerald = useMemo(() => std({ color: th.primary, metalness: 0.42, roughness: 0.42 }), [th.primary]);
-  const burgundy = useMemo(() => std({ color: th.secondary, metalness: 0.25, roughness: 0.55 }), [th.secondary]);
-  const gold = useMemo(() => std({ color: th.accent, metalness: 0.78, roughness: 0.28 }), [th.accent]);
-  const glass = useMemo(() => new THREE.MeshStandardMaterial({ color: '#c4fff0', transparent: true, opacity: 0.32, metalness: 0.1, roughness: 0.1 }), []);
-  const diceWhite = useMemo(() => std({ color: '#ece3cd', roughness: 0.45 }), []);
-  const diceDot = useMemo(() => std({ color: '#1b1716', roughness: 0.6 }), []);
+  const mp = MP();
+  const emerald = mp.emerald, burgundy = mp.wine, gold = mp.gold, glass = mp.glass, diceWhite = mp.cream, diceDot = mp.black;
   const neonLabel = automatState === 'fair' ? 'СЛУЧАЙ — ЧЕСТНЫЙ' : automatState === 'stolen' ? 'СИНДИКАТ «СИЯНИЕ»' : 'ЧЁТ-НЕЧЕТ · 189';
   const neonTex = useMemo(() => makeNeon189Tex(neonLabel), [neonLabel]);
 
@@ -343,7 +334,7 @@ function Vault189Entrance3D({ automatState }: { automatState: string }) {
     }
   });
 
-  const ballColors = ['#e8c44a', '#2de09c', '#e65555', '#f2f0e6', '#56b5ff', '#d678f5'];
+  const ballMats = [mp.gold, mp.lampG, mp.red, mp.cream, mp.lampB, mp.amber];
 
   return (
     <group position={[e.x, 0, e.z]}>
@@ -362,12 +353,12 @@ function Vault189Entrance3D({ automatState }: { automatState: string }) {
         <mesh material={burgundy} castShadow><boxGeometry args={[6.4, 2.0, 0.45]} /></mesh>
         <mesh position={[0, 0, 0.25]}>
           <planeGeometry args={[6.0, 1.75]} />
-          <meshStandardMaterial ref={neonRef} map={neonTex} emissiveMap={neonTex} emissive="#ffda75" emissiveIntensity={1.25} />
+          <meshStandardMaterial ref={neonRef} map={neonTex} emissiveMap={neonTex} emissive={PAL.vaultYellow} emissiveIntensity={1.25} />
         </mesh>
       </group>
       {/* Огромные игральные кости (1 и 6) по бокам входа */}
       {([-2.7, 2.7] as const).map((dx, i) => (
-        <group key={i} position={[dx, 0.65, 0.55]} rotation-y={i === 0 ? 0.28 : -0.32}>
+        <group key={i} position={[dx, 0.58, 0.55]} rotation-y={i === 0 ? 0.28 : -0.32}>
           <mesh material={diceWhite} castShadow><boxGeometry args={[1.15, 1.15, 1.15]} /></mesh>
           {i === 0 ? (
             <mesh position={[0, 0, 0.59]} material={diceDot}><sphereGeometry args={[0.14, 10, 10]} /></mesh>
@@ -378,30 +369,42 @@ function Vault189Entrance3D({ automatState }: { automatState: string }) {
           )}
         </group>
       ))}
-      {/* Автомат Судьбы (шкаф с крутящимся лото-барабаном и рычагом!) */}
+      {/* Автомат Судьбы (ар-деко киоск с цоколем, колоннами, крутящимся лото-барабаном, лотком и рычагом) */}
       <group position={[4.6, 0, 2.2]} rotation-y={-0.35}>
-        <mesh position-y={0.8} material={burgundy} castShadow><boxGeometry args={[1.65, 1.6, 1.25]} /></mesh>
-        <mesh position-y={2.45} material={gold} castShadow><boxGeometry args={[1.75, 0.32, 1.32]} /></mesh>
+        <mesh position-y={0.09} material={mp.dark} receiveShadow><boxGeometry args={[1.92, 0.18, 1.48]} /></mesh>
+        <mesh position-y={0.86} material={burgundy} castShadow><boxGeometry args={[1.65, 1.42, 1.24]} /></mesh>
+        {/* латунные угловые стойки и лоток выдачи жетонов */}
+        {[[-0.78, -0.58], [0.78, -0.58], [-0.78, 0.58], [0.78, 0.58]].map(([px, pz], k) => (
+          <mesh key={k} position={[px, 1.26, pz]} material={gold}><cylinderGeometry args={[0.06, 0.07, 2.32, 8]} /></mesh>
+        ))}
+        <mesh position={[0, 0.52, 0.66]} material={mp.steel}><boxGeometry args={[0.92, 0.22, 0.18]} /></mesh>
+        <mesh position={[0, 0.55, 0.72]} material={mp.black}><boxGeometry args={[0.78, 0.12, 0.1]} /></mesh>
+        {/* ступенчатая ар-деко корона */}
+        <mesh position-y={2.48} material={gold} castShadow><boxGeometry args={[1.82, 0.22, 1.38]} /></mesh>
+        <mesh position-y={2.7} material={emerald} castShadow><boxGeometry args={[1.36, 0.22, 1.02]} /></mesh>
+        <mesh position-y={2.86} material={gold}><cylinderGeometry args={[0.1, 0.22, 0.14, 10]} /></mesh>
         {/* Витрина лото-барабана */}
-        <mesh position={[0, 1.95, 0]} material={glass}><boxGeometry args={[1.45, 0.95, 1.05]} /></mesh>
+        <mesh position={[0, 1.98, 0]} material={glass}><boxGeometry args={[1.42, 0.88, 1.04]} /></mesh>
         {automatState !== 'stolen' && (
-          <group ref={drumRef} position={[0, 1.95, 0]}>
-            <mesh rotation-x={Math.PI / 2} material={gold}><torusGeometry args={[0.38, 0.035, 8, 20]} /></mesh>
-            {ballColors.map((col, idx) => {
-              const a = (idx / ballColors.length) * Math.PI * 2;
+          <group ref={drumRef} position={[0, 1.98, 0]}>
+            <mesh rotation-x={Math.PI / 2} material={gold}><torusGeometry args={[0.36, 0.032, 8, 18]} /></mesh>
+            <mesh rotation-y={Math.PI / 2} material={gold}><torusGeometry args={[0.36, 0.025, 8, 18]} /></mesh>
+            <mesh rotation-z={Math.PI / 2} material={mp.bronze}><cylinderGeometry args={[0.04, 0.04, 0.86, 8]} /></mesh>
+            {ballMats.map((bm, idx) => {
+              const a = (idx / ballMats.length) * Math.PI * 2;
               return (
-                <mesh key={idx} position={[Math.cos(a) * 0.22, Math.sin(a) * 0.22, ((idx % 2) - 0.5) * 0.22]}>
-                  <sphereGeometry args={[0.085, 8, 8]} />
-                  <meshStandardMaterial color={col} emissive={col} emissiveIntensity={0.45} />
+                <mesh key={idx} position={[Math.cos(a) * 0.21, Math.sin(a) * 0.21, ((idx % 2) - 0.5) * 0.2]} material={bm}>
+                  <sphereGeometry args={[0.08, 8, 8]} />
                 </mesh>
               );
             })}
           </group>
         )}
         {/* Рычаг «ТЯНУТЬ» */}
-        <mesh position={[0.96, 1.45, 0]} rotation-z={-0.3} material={gold}><cylinderGeometry args={[0.04, 0.04, 0.85, 8]} /></mesh>
-        <mesh position={[1.1, 1.88, 0]} material={burgundy}><sphereGeometry args={[0.13, 10, 10]} /></mesh>
-        <Sign text="АВТОМАТ СУДЬБЫ" sub={automatState === 'stolen' ? 'ПОХИЩЕН' : 'ЖРЕБИЙ ДНЯ 08:00'} pos={[0, 3.05, 0.2]} w={2.6} color="#ffd96b" />
+        <mesh position={[0.88, 1.15, 0]} rotation-z={Math.PI / 2} material={gold}><cylinderGeometry args={[0.09, 0.09, 0.14, 10]} /></mesh>
+        <mesh position={[1.0, 1.55, 0]} rotation-z={-0.28} material={mp.steel}><cylinderGeometry args={[0.038, 0.038, 0.88, 8]} /></mesh>
+        <mesh position={[1.14, 1.98, 0]} material={mp.red}><sphereGeometry args={[0.125, 10, 10]} /></mesh>
+        <Sign text="АВТОМАТ СУДЬБЫ" sub={automatState === 'stolen' ? 'ПОХИЩЕН' : 'ЖРЕБИЙ ДНЯ 08:00'} pos={[0, 3.25, 0.2]} w={2.6} color={PAL.vaultYellow} />
       </group>
     </group>
   );

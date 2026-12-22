@@ -8,6 +8,7 @@ import { EFIR_NEED, efirStep, efirVoices, type EfirView } from './legends/efir.t
 import { TOWN_FOLK, VERA_VOICES } from './legends/townlife.ts';
 import { m11Goal } from './legends/m11.ts';
 import { VOLNA, VOLNA_PEN, VOLNA_SPEAKERS, volnaCrowd } from './legends/volna.ts';
+import { WHEEL_RZHAVY } from './places.ts';
 
 export interface Goal2 { id: string; title: string; goal: string; hint: string; at: [number, number][]; ways?: [string, string][] }
 export interface Goal2Ctx { flags: Record<string, boolean>; /** найденные плёнки */ tapes: string[]; /** эфир с вышки уже был */ aired: boolean; /** флаги долины */ world?: Record<string, unknown>; /** гули у вышки, которых ещё не увели: последних показывает компас */ crowd?: [number, number][]; /** передача «Помнящие» идёт */ efir?: EfirView | null; /** где игрок: ближайшая плёнка ищется от него */ x: number; z: number }
@@ -61,7 +62,9 @@ export function chapter2Goal(stage: number, c: Goal2Ctx): Goal2 | null {
     }
     if (c.aired && f.volnaSeen && !f.volna_reply) return g('reply', 'Ответ', 'На передачу кто-то ответил. Вернитесь в студию «Волны» и включите приёмник', 'Приёмник стоит рядом с магнитофоном', [TOWER]);
     const zero = m11Goal(f, c.world ?? {}, c.x, c.z); if (zero) return g(zero.id, 'Всё на зеро', zero.goal, zero.hint, zero.at);
-    if (f.m11_bye) return g('free', 'Регулятор у вас', 'Вера ищет след Катализатора и вызовет вас. Пока долина открыта: заказы, убежища и чужие истории', 'В «Прогрессе» открылись дела города, Гид-7 ждёт у Арки', []);
+    if (f.m11_bye) return f.m07_done
+      ? g('free', 'Две части ЖИВИЦЫ у вас', 'Регулятор потока и Катализатор собраны. Собирайте кассеты Веры и готовьтесь к дороге к Убежищу 12', 'В «Прогрессе» открылись дела города, Гид-7 ждёт у Арки', [])
+      : g('free', 'Король Покрышек', 'Регулятор у вас. Остался Катализатор ЖИВИЦЫ — он на базе «Колесо» у Короля Покрышек', 'Поговорите с Ржавым у ворот «Колеса» или найдите грузовик с «самогонным аппаратом» во дворе', [[WHEEL_RZHAVY[0], WHEEL_RZHAVY[1]]]);
     if (c.aired) return g('free', 'Долина услышала', 'Передача прозвучала. Сейчас вас вызовут по радио', 'Доска заказов в Броде даёт работу и крышки', []);
     if (!f.volnaSeen) return g('tower', 'Вышка «Волна»', 'Вера ушла к радиовышке «Волна». Идите туда', 'Вышка стоит к западу от Солнечных Холмов, к ней ведёт старая тропа. Перед дорогой запаситесь в Броде', [TOWER]);
     if (voices < EFIR_NEED) {

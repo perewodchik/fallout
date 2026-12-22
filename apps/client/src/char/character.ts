@@ -486,10 +486,15 @@ export async function createCharacter(o: CharOpts) {
   const gl = new THREE.Vector3(), gr = new THREE.Vector3(), gq = new THREE.Quaternion(), ge = new THREE.Euler(), g1 = new THREE.Vector3(1, 1, 1), gm = new THREE.Matrix4(), barrel = new THREE.Quaternion().setFromAxisAngle(UP, -Math.PI / 2);
   let twoW = 0, lowW = 0;
   // отдача от 3-го лица: недодемпфированная пружина (ствол отбрасывает назад и вверх, он возвращается с лёгким перелётом)
-  let recX = 0, recV = 0;
+  let recX = 0, recV = 0, slideT = 0;
   const stepRecoil = (dt: number) => {
-    if (recX === 0 && recV === 0) return; const K = 420, C = 2 * Math.sqrt(K) * 0.55, h = Math.min(dt, 1 / 30);
-    recV += (-K * recX - C * recV) * h; recX = THREE.MathUtils.clamp(recX + recV * h, -0.6, 1.6);
+    if (slideT > 0) {
+      slideT = Math.max(0, slideT - dt * 15);
+      const slide = (root.userData.gun as THREE.Object3D | undefined)?.getObjectByName('service_pistol_slide_a');
+      if (slide) { if (slide.userData.baseX === undefined) slide.userData.baseX = slide.position.x; slide.position.x = slide.userData.baseX - slideT * 0.032; }
+    }
+    if (recX === 0 && recV === 0) return; const K = 360, C = 2 * Math.sqrt(K) * 0.52, h = Math.min(dt, 1 / 30);
+    recV += (-K * recX - C * recV) * h; recX = THREE.MathUtils.clamp(recX + recV * h, -0.6, 1.8);
     if (Math.abs(recX) < 1e-3 && Math.abs(recV) < 1e-2) recX = recV = 0;
   };
   /** Пистолет в прицеле: обе руки вытянуты перед лицом, левая обхватывает правую — стоя, на ходу, присев и в прыжке одинаково */
@@ -583,7 +588,7 @@ export async function createCharacter(o: CharOpts) {
     /** Пинок правой ногой (поверх текущей анимации) */
     kick() { kickT = 0; strike = null; },
     /** Выстрел: отдача в руки и плечи, k — сила (пистолет ≈ 0,8, дробовик ≈ 1,5) */
-    recoil(k = 1) { recV += 30 * k; },
+    recoil(k = 1) { recV += 36 * k; slideT = 1; },
     /** Удар: касание ровно через hitAt секунд; ноги — от ходьбы, если персонаж движется. После удара руки ещё держат стойку */
     strike(k: Strike, hitAt: number) {
       const s = STRIKE[k], L = layer(s.clip, { t: s.from, hit: s.hit, to: s.to, speed: (s.hit - s.from) / hitAt, after: 1.35, fadeIn: Math.min(0.08, hitAt * 0.6), fadeOut: 0.3, hold: k === 'baton' ? 0.15 : 0.9 });

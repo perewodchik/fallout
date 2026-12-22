@@ -46,9 +46,10 @@ for (const [npc, g] of Object.entries(DIALOGS)) {
   for (const id of ids) if (id !== 'start' && !into.has(id) && !templ(id, all) && !new RegExp(`['"\`]${id}['"\`]`).test(all.replace(new RegExp(`\\b${id}\\s*:`, 'g'), ''))) orphan.push([`${npc}.${id}`, g[id].text.slice(0, 70)]);
 }
 // исходы: строка end должна встречаться в коде сервера ещё где-то, кроме самих разговоров
-const server = src.filter(([f]) => f.startsWith('apps/server')).map(([, s]) => s).join('\n');
-// bye — обычное «до свидания»; volna_voice_ulka и v163_task_3 разбираются по началу строки
+const server = src.filter(([f]) => f.replace(/\\/g, '/').startsWith('apps/server')).map(([, s]) => s).join('\n');
+// bye — обычное «до свидания»; volna_voice_ulka, v163_task_3 и z02_next1 разбираются по началу строки
 const handled = (end: string) => { if (end === 'bye') return true; if (new RegExp(`['"]${end}['"]`).test(server)) return true;
+  if (/\d+$/.test(end) && new RegExp(`['"\`^]${end.replace(/\d+$/, '')}`).test(server)) return true;
   for (let i = end.lastIndexOf('_'); i > 3; i = end.lastIndexOf('_', i - 1)) if (new RegExp(`['"\`^]${end.slice(0, i + 1)}`).test(server)) return true; return false; };
 for (const [key, where] of endsSeen) { const end = key.split(':')[1]; if (!handled(end)) ends.push([where, `исход ${end}`]); }
 

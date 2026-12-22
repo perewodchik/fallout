@@ -77,6 +77,7 @@ export class Base {
     const who = this.someone([q]); if (who) { this.deny(p, `Мешает: ${who}`); return; }
     const no = this.pay(p, pieceCost(PIECES[q.t], q.m)); if (no) { this.deny(p, no); return; }
     const n = this.add(p, q); this.remember(p, [n.id]); this.sync([n]); this.r.fx.push({ k: 'build', what: 'place', x: this.where(n)[0], z: this.where(n)[1], lv: n.lv, by: p.id, t: n.t });
+    this.r.mission?.towns.story.onBaseChanged();
   }
   private plan(p: Player, m: any) {
     const id = String(m.id); if (!Object.hasOwn(BLUEPRINTS, id) || this.raid) return;
@@ -88,7 +89,9 @@ export class Base {
     const ok = checkPlan(list, new Grid(this.pieces.values())), who = ok.ok ? this.someone(list) : '', no = !ok.ok ? ok.why : who ? `Мешает: ${who}` : this.pay(p, planCost(list));
     if (no) { this.deny(p, no); return no; }
     const add = list.map(q => this.add(p, q)); this.remember(p, add.map(a => a.id)); this.sync(add);
-    const [x, z] = this.where(list[0]); this.r.fx.push({ k: 'build', what: 'plan', x, z, lv: 0, by: p.id, t: '' }); return '';
+    const [x, z] = this.where(list[0]); this.r.fx.push({ k: 'build', what: 'plan', x, z, lv: 0, by: p.id, t: '' });
+    this.r.mission?.towns.story.onBaseChanged();
+    return '';
   }
   private remember(p: Player, ids: number[]) { const l = this.last.get(p.id) ?? []; l.push([this.now, ...ids]); if (l.length > 20) l.shift(); this.last.set(p.id, l); }
   private undo(p: Player) {
@@ -172,6 +175,7 @@ export class Base {
     if (!won) { m.say('Радио', 'Колокол замолчал. Гости разошлись по своим делам.'); return; }
     const caps = 40 + Math.min(80, this.pieces.size); for (const p of r.players.values()) r.give(p, { caps }, 'налёт отбит'); r.giveXp(120, 'Налёт отбит'); addItems(this.stock, { steel: 8, screw: 6, cloth: 3 }); this.sendStock();
     if (m.lisa) m.say('Лиза', 'Стоит! Ну… почти вся стоит.'); else m.say('Радио', 'Говорят, у заправки отбились. Крыша на месте, звон тоже.');
+    m.towns.story.onBaseRaidWon();
   }
 
   update(dt: number) {

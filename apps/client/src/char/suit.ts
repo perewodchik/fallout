@@ -16,6 +16,8 @@ export const CLOTH_VERTEX = /* glsl */`
 /** Высота ткани для света: складки у суставов, швы, строчка по краю карманов (м) */
 export const CLOTH_BUMP = /* glsl */`
 float clothH(vec3 P) {
+  // сколько метров ткани в одном пикселе: что мельче пикселя, в рельеф не идёт — иначе свет на бегущем герое рябил и «менялся» с каждым шагом
+  float px = max(length(dFdx(P)), length(dFdy(P))), fold = 1.0 - smoothstep(0.004, 0.012, px), fine = 1.0 - smoothstep(0.0004, 0.0012, px);
   float ax = abs(P.x), arm = smoothstep(0.17, 0.22, ax);
   float knee = exp(-pow((P.y - 0.50) / 0.07, 2.0)), hip = exp(-pow((P.y - 0.90) / 0.06, 2.0)), ankle = exp(-pow((P.y - 0.33) / 0.05, 2.0)), waist = exp(-pow((P.y - 1.10) / 0.05, 2.0));
   float elbow = exp(-pow((ax - 0.45) / 0.06, 2.0)), pit = exp(-pow((ax - 0.21) / 0.04, 2.0)), wrist = exp(-pow((ax - 0.63) / 0.04, 2.0));
@@ -23,11 +25,11 @@ float clothH(vec3 P) {
   float legs = sin((P.y * 1.0 + abs(P.z) * 0.35 + nz * 0.05) * 170.0) * (knee * 0.9 + ankle * 1.1 + hip * 0.6) + sin((P.y * 0.55 + P.z * 0.6 + ax + nz * 0.06) * 95.0) * 0.35;
   float torso = sin((P.y + ax * 0.5 * sign(P.z) + nz * 0.05) * 130.0) * waist * 0.9 + sin((P.y * 0.7 - ax * 0.9 + nz * 0.07) * 85.0) * 0.25;
   float sl = sin((ax + P.z * 0.4 + nz * 0.04) * 185.0) * (elbow * 0.9 + pit * 0.7 + wrist * 0.9) + sin((ax * 0.6 + P.y + nz * 0.05) * 95.0) * 0.3;
-  float h = mix(mix(legs, torso, smoothstep(0.92, 1.0, P.y)), sl, arm) * 0.00085;
+  float h = mix(mix(legs, torso, smoothstep(0.92, 1.0, P.y)), sl, arm) * 0.00085 * fold;
   // швы: по бокам штанин и рукавов, кокетка на груди и спине
-  float seam = 1.0 - smoothstep(0.0, 0.0022, abs(P.y - (1.425 - ax * 0.10))) ; h -= seam * (1.0 - arm) * 0.0012;
-  float side = (1.0 - smoothstep(0.0, 0.002, abs(P.z + 0.012))) * step(P.y, 0.98) * step(0.1, ax); h -= side * 0.0010;
-  return h + (n3(P * 420.0) - 0.5) * 0.00016;   // сама ткань
+  float seam = 1.0 - smoothstep(0.0, 0.0022, abs(P.y - (1.425 - ax * 0.10))) ; h -= seam * (1.0 - arm) * 0.0012 * (1.0 - smoothstep(0.001, 0.004, px));
+  float side = (1.0 - smoothstep(0.0, 0.002, abs(P.z + 0.012))) * step(P.y, 0.98) * step(0.1, ax); h -= side * 0.0010 * (1.0 - smoothstep(0.001, 0.004, px));
+  return h + (n3(P * 420.0) - 0.5) * 0.00016 * fine;   // сама ткань
 }
 vec3 clothN(vec3 pos, vec3 N, float h) {
   vec3 sx = dFdx(pos), sy = dFdy(pos), r1 = cross(sy, N), r2 = cross(N, sx); float det = dot(sx, r1);

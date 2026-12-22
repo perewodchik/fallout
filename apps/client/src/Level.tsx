@@ -25,6 +25,7 @@ import { BottleTree } from './BottleTree';
 import { Volna } from './Volna';
 import { VaultWalls } from './VaultWalls';
 import { Plateau, OffPlateau } from './Plateau';
+import { Collectibles } from './Collectibles';
 
 const MAT = {
   wall: new THREE.MeshStandardMaterial({ color: '#56626c', metalness: 0.55, roughness: 0.55 }),
@@ -107,6 +108,7 @@ export function Level() {
       <OnLevel n={10}><ZavtraHalls /></OnLevel>
       <OnLevel n={11}><Vault174 /></OnLevel><Flags174 />
       <OnLevel n={9}><Dream163 /></OnLevel><Flags163 />
+      <Collectibles />
     </group>
   );
 }

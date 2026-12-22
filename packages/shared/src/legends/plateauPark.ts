@@ -78,8 +78,12 @@ export function horse(i: number, t: number) {
   return { a, r: rr, x: C.x + Math.cos(a) * rr, z: C.z + Math.sin(a) * rr, lift: Math.sin(a * 2 + i * 1.7) * C.bob, yaw: Math.atan2(-Math.sin(a), Math.cos(a)) };
 }
 export const HORSES = CAROUSEL.nOut + CAROUSEL.nIn;
-/** Вход на карусель — разрыв в кольце скамеек с юга */
+/** Вход на карусель — главная точка с юга и 7 дополнительных точек вокруг всей платформы (#196: удобно сесть с любой стороны) */
 export const CAROUSEL_GATE: [number, number] = [CAROUSEL.x, CAROUSEL.z + CAROUSEL.r + 0.9];
+export const CAROUSEL_GATES: [number, number][] = Array.from({ length: 8 }, (_, i) => {
+  const a = Math.PI / 2 + i / 8 * TAU, r = CAROUSEL.r + 0.9;
+  return [CAROUSEL.x + Math.cos(a) * r, CAROUSEL.z + Math.sin(a) * r];
+});
 
 // ——— электродром ———
 /** Электродром Парка Чудес (#166 «поприкольнее»): арена 18 × 13 м под навесом с сеткой токосъёма, вокруг — сетка-рабица до крыши
@@ -101,8 +105,10 @@ export function electroCar(i: number, t: number) {
 }
 
 // ——— тир ———
-/** Тир: пять пулек за жетон Выставки, по уткам на рейке. Пять из пяти — плюшевый медведь. Без тока утки стоят — попасть легче */
-export const TIR_SHOTS = 5, TIR_FARE = 1;
+/** Тир (#197): пять пулек за жетон Выставки, по уткам на рейке. Лимит игр в игровой день на жителя (нельзя бесконечно фармить).
+ *  Награды: 3 попадания — возврат 1 жетона, 4 — 2 жетона, 5 из 5 — 3 жетона и плюшевый медведь. Без тока утки стоят — попасть легче */
+export const TIR_SHOTS = 5, TIR_FARE = 1, TIR_DAILY_LIMIT = 5;
+export const TIR_PRIZES: Record<number, number> = { 3: 1, 4: 2, 5: 3 };
 export const tirHit = (dark: boolean) => dark ? 0.72 : 0.52;
 
 // ——— детская площадка: песочница с грибком, качели, горка ———
@@ -151,10 +157,20 @@ export function parkExit(code: string, t: number): [number, number, number] {
 export const canLeave = (code: string, t: number) => !code.startsWith('w:') || Math.abs(fromBottom(Number(code.split(':')[1]), t)) < WHEEL_WINDOW * 1.6;
 
 // ——— деревья и стриженые кусты ———
-/** Порода дерева у точки: ряды у фасадов и во дворах — липы (крупная крона из нескольких шапок), у стен — пирамидальные тополя,
- *  в сквере Дирекции и на аллее — стриженые шары. Раньше везде был шар на палочке (#093, #100, #165) */
-export type TreeKind = 'linden' | 'poplar' | 'ball';
-export const treeKind = (x: number, z: number): TreeKind => Math.abs(x) > 68 || z > 99 ? 'poplar' : Math.abs(x) < 21 && z > 70 && z < 98 ? 'ball' : 'linden';
+/** Порода дерева у точки (#192): ряды у фасадов, аллея и парк — раскидистые липы и многоярусные клёны (без круглых деревьев-яиц),
+ *  у стен — стройные пирамидальные тополя */
+export type TreeKind = 'linden' | 'poplar' | 'maple';
+export const treeKind = (x: number, z: number): TreeKind => Math.abs(x) > 68 || z > 99 ? 'poplar' : Math.abs(x) < 22 && z > 70 && z < 98 ? 'maple' : 'linden';
+
+// ——— новые осмысленные объекты Парка Чудес (#192) ———
+/** Беседка-ротонда в северо-восточном уголке парка: ступенчатый подиум, колонны, купол со шпилем и круговая скамья */
+export const PARK_GAZEBO = { x: 67.8, z: 71.8, r: 2.3 };
+/** Уличные парковые часы-башенка на парадном входе в Парк Чудес (четыре циферблата на 09:47) */
+export const PARK_CLOCK: [number, number] = [22.8, 66.2];
+/** Питьевые фонтанчики (гранитная чаша, латунный кран и струйка воды): у западного партера и между Тиром и Электродромом */
+export const DRINK_FOUNTAINS: [number, number][] = [[-13.15, 72.6], [44.9, 95.5]];
+/** Перголы с вьющейся зеленью и скамейкой внутри: в северном партере у парка и в тихом сквере за электродромом */
+export const PARK_PERGOLAS: [number, number, number][] = [[17.35, 74.0, 0], [69.5, 96.5, Math.PI / 2]];
 
 // ——— сквер Дирекции за Шпилем ———
 /** Сквер Дирекции (#166: «поприкольнее»): посередине газона — памятник Главному конструктору Выставки на гранитном постаменте
@@ -163,11 +179,10 @@ export const treeKind = (x: number, z: number): TreeKind => Math.abs(x) > 68 || 
 export const DIRECTOR_SQ = { x: -13, z: -13, plinth: 1.5, plinthH: 1.9, bed: 2.3, ring: 3.7, gap: 1.8 };
 /** Скамьи у кольца: x, z, куда смотрит сидящий (на памятник) */
 export const DIRECTOR_BENCHES: [number, number, number][] = [0, 1, 2, 3].map(i => { const a = (i + 0.5) * Math.PI / 2, r = DIRECTOR_SQ.ring - 0.5; return [DIRECTOR_SQ.x + Math.cos(a) * r, DIRECTOR_SQ.z + Math.sin(a) * r, Math.atan2(-Math.cos(a), -Math.sin(a))]; });
-/** Клумбы посередине двух партеров аллеи у «Дружбы» (#136): гранитный бордюр по щиколотку (перешагнуть), насыпь земли, два
- *  кольца цветов и в середине — бетонная ваза на тумбе с кустом (столкновение — тумба). Местные x, z, полуоси по x и z */
-export const FLOWER_BEDS: [number, number, number, number][] = [[-19.5, 86, 3.4, 5.6], [16.5, 86, 1.7, 5.6]];
+/** Клумбы посередине партеров аллеи у «Дружбы» (#136, #192): выровнены точно по центрам обновлённых партеров (западный z=83, южный восточный z=88) */
+export const FLOWER_BEDS: [number, number, number, number][] = [[-20.6, 83, 3.2, 5.2], [17.35, 88, 1.5, 3.4]];
 /** Ствол дерева — столкновение по ширине ствола, крона над головой */
-export const TREE_TRUNK = { linden: 0.5, poplar: 0.45, ball: 0.36 } as const;
+export const TREE_TRUNK = { linden: 0.5, poplar: 0.45, maple: 0.48 } as const;
 
 /** Билет на колесо: одна поездка, отрывается у двери кабины. Медведь — приз тира за пять из пяти */
 export const PARK_ITEMS: Record<string, ItemDef> = {
@@ -210,5 +225,13 @@ export function parkBoxes(fountainsX: number[], prospectZ: number): Box[] {
   out.push({ x: X0 + G.x, z: G.z, w: 0.18, d: 0.18, h: 2.4, kind: 'pillar' });   // ножка грибка
   for (const s of [-1, 1]) for (const f of [-1, 1]) out.push({ x: X0 + G.swing[0] + s * 1.6, z: G.swing[1] + f * 0.45, w: 0.24, d: 0.5, h: G.swingH + 0.1, kind: 'frame' });   // ноги А-стоек: между ними не пролезть
   out.push({ x: X0 + G.slide[0], z: G.slide[1] - 0.6, w: 1.1, d: 1.1, h: 2.2, kind: 'frame' }, { x: X0 + G.slide[0], z: G.slide[1] + 1.3, w: 0.7, d: 2.6, h: 0.5, kind: 'prop' });
+  // новые парковые объекты (#192): колонны беседки-ротонды, башенка часов, питьевые фонтанчики, стойки пергол
+  for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; out.push({ x: X0 + PARK_GAZEBO.x + Math.cos(a) * (PARK_GAZEBO.r - 0.2), z: PARK_GAZEBO.z + Math.sin(a) * (PARK_GAZEBO.r - 0.2), w: 0.3, d: 0.3, h: 3.1, kind: 'pillar' }); }
+  out.push({ x: X0 + PARK_CLOCK[0], z: PARK_CLOCK[1], w: 0.75, d: 0.75, h: 4.5, kind: 'pillar' });
+  for (const [fx, fz] of DRINK_FOUNTAINS) out.push({ x: X0 + fx, z: fz, w: 0.6, d: 0.6, h: 1.05, kind: 'prop' });
+  for (const [px, pz, ry] of PARK_PERGOLAS) {
+    const c = Math.cos(ry), s2 = Math.sin(ry);
+    for (const sx of [-1.45, 1.45]) for (const sz of [-0.9, 0.9]) out.push({ x: X0 + px + sx * c + sz * s2, z: pz - sx * s2 + sz * c, w: 0.24, d: 0.24, h: 2.8, kind: 'pillar' });
+  }
   return out;
 }

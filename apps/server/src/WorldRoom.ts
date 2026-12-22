@@ -2,7 +2,7 @@
 import { NpcTalk } from './NpcTalk.ts';
 import { RedBarrels } from './RedBarrels.ts';
 import type { Box } from '@db/shared';
-import { barrelOf, OLD_PAGE, bodyBase, STAGES, CH1_LAST, WHEEL } from '@db/shared';
+import { barrelOf, OLD_PAGE, bodyBase, STAGES, CH1_LAST, WHEEL, HMYR_ZONE } from '@db/shared';
 import { Room, type Client } from 'colyseus';
 import { Mission, chapterStartInv } from './Mission.ts';
 import { Saves } from './persistence.ts';
@@ -19,6 +19,7 @@ import { Camp } from './Camp.ts';
 import { Chairs } from './Chairs.ts';
 import { Legends } from './legends/Legends.ts';
 import { VaultsController } from './vaults/VaultsController.ts';
+import { Achievements } from './Achievements.ts';
 import { updateBeast } from './Fauna.ts';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
@@ -60,6 +61,7 @@ export interface Player {
   /** Прокачка: ПРОФИЛЬ из редактора без прибавок, вложенные очки и перки; когда «Везунчик» снова готов (мс); пауза «Тарана» */
   base: Profile; prog: Prog; luckyAt: number; ramCd: number
   god?: boolean; frozen?: boolean; frozenUntil?: number
+  /** Активный титул из системы заслуг */ title?: string
 }
 interface Grenade extends Nade { id: number; by: string }
 const SLIDE = 9;   // как быстро гаснет толчок, 1/с
@@ -138,6 +140,7 @@ export class WorldRoom extends Room {
   camp = new Camp(this); chairs = new Chairs(this);
   legends = new Legends(this);
   vaults = new VaultsController(this);
+  achievements = new Achievements(this);
   static urls: string[] = [];
   /** Сборка страницы, которую раздаёт сервер (index.ts); пусто — не проверяем */
   static build = '';
@@ -205,6 +208,7 @@ export class WorldRoom extends Room {
     this.onMessage('legends', (client: Client, msg: any) => later(() => { const p = this.players.get(this.who(client)); if (p) this.legends.on(p, msg); }));
     this.onMessage('show', (client: Client, msg: any) => later(() => { const p = this.players.get(client.sessionId); if (p) this.legends.show.on(p, msg); }));
     this.onMessage('vaults', (client: Client, msg: any) => later(() => { const p = this.players.get(client.sessionId); if (p) this.vaults.on(p, msg); }));
+    this.onMessage('ach', (client: Client, msg: any) => later(() => { const p = this.players.get(this.who(client)); if (p) this.achievements.on(p, msg); }));
     this.onMessage('reload', (client: Client) => later(() => this.reload(client.sessionId)));
     this.onMessage('weapon', (client: Client, msg: any) => later(() => this.switchWeapon(this.who(client), String(msg?.id ?? ''))));
     // отладка (только с DEBUG_CMDS=1): ранить себя — проверить нокдаун, ревайв и перенос без долгого боя
@@ -314,6 +318,7 @@ export class WorldRoom extends Room {
     this.camp.send((t, d) => client.send(t, d)); client.send('sits', this.chairs.msg());
     this.legends.send((t, d) => client.send(t, d), p.id);
     if (!phone) this.vaults.sync(p.id);
+    client.send('ach', this.achievements.viewFor(p));
     client.send('suits', { s: this.power.suits }); this.sendInv(p); if (p.slots) client.send('slots', p.slots); client.send('drops', { d: this.drops.map(d => [d.id, r2(d.x), r2(d.z)]) });
   }
   onJoin(client: Client, options: any) {
@@ -346,6 +351,9 @@ export class WorldRoom extends Room {
       const c = this.saves.loadChar(hid);
       if (c) { p.xp = c.xp; p.level = levelOf(c.xp); p.inv = c.inv; p.looted = new Set(c.looted); p.boxes = c.boxes ?? {}; p.mods = c.mods ?? {}; p.mags = { ...(c.mags ?? {}) }; p.rads = c.rads ?? 0; this.legends.show.loadHeroStats(p, c.stats); this.syncRadHp(p); if (c.weapon && WEAPONS[c.weapon]) { p.weapon = c.weapon; p.ammo = p.mags[c.weapon] ?? gunOf(p).mag; delete p.mags[c.weapon]; } p.ammo = Math.min(p.ammo, gunOf(p).mag); console.log(`[сохранения] ${name}: уровень ${p.level}, предметов ${Object.keys(c.inv).length}`); }
       if (c) p.prog = sanitizeProg(c.prog, profile, p.level);
+      this.achievements.loadChar(p, c?.achievements, c?.title);
+    } else {
+      this.achievements.loadChar(p, undefined, undefined);
     }
     this.refreshProfile(p, true);
     p.host = isLocal(client); this.players.set(client.sessionId, p);
@@ -374,6 +382,7 @@ export class WorldRoom extends Room {
     this.camp.send((t, d) => client.send(t, d)); client.send('sits', this.chairs.msg());
     this.legends.send((t, d) => client.send(t, d), client.sessionId);
     this.vaults.sync(client.sessionId);
+    client.send('ach', this.achievements.viewFor(p));
     if (this.mission) { client.send('quest', this.mission.state()); if (this.mission.hack) { const { password, ...pub } = this.mission.hack; client.send('hack', pub); } }
     client.send('suits', { s: this.power.suits }); this.sendInv(p); client.send('drops', { d: this.drops.map(d => [d.id, r2(d.x), r2(d.z)]) });
     this.sendRoster(`${p.name}: снова на связи`); console.log(`[мир] вернулся ${p.name}`);
@@ -386,7 +395,7 @@ export class WorldRoom extends Room {
     console.log(`[мир] вышел ${p?.name ?? client.sessionId}, игроков: ${this.players.size}`);
   }
 
-  saveChar(p: Player) { if (this.saves && p.heroId) this.saves.saveChar(p.heroId, { name: p.name, xp: p.xp, inv: p.inv, looted: [...p.looted], boxes: p.boxes, mods: p.mods, weapon: p.weapon, mags: { ...p.mags, ...(p.weapon ? { [p.weapon]: p.ammo } : {}) }, rads: Math.round(p.rads), stats: this.legends.show.statsOf(p), prog: p.prog }); }
+  saveChar(p: Player) { if (this.saves && p.heroId) this.saves.saveChar(p.heroId, { name: p.name, xp: p.xp, inv: p.inv, looted: [...p.looted], boxes: p.boxes, mods: p.mods, weapon: p.weapon, mags: { ...p.mags, ...(p.weapon ? { [p.weapon]: p.ammo } : {}) }, rads: Math.round(p.rads), stats: this.legends.show.statsOf(p), prog: p.prog, ...this.achievements.saveChar(p) }); }
   /** Сохранить всё: мир и всех жителей (смена стадии, раз в 2 мин, выход, остановка сервера) */
   saveAll() {
     if (!this.saves) return;
@@ -406,7 +415,7 @@ export class WorldRoom extends Room {
       stage: m ? m.stage : null, flags: m ? Object.keys(m.flags).filter(k => m.flags[k]) : [], uptime: Math.round(process.uptime()), mem: Math.round(process.memoryUsage().rss / 1e6) + ' МБ' };
   }
   sendRoster(note = '') {
-    const msg: MsgRoster = { players: [...this.players.values()].map(p => ({ id: p.id, name: p.name, color: p.color, look: p.look, level: p.level, xp: p.xp, maxHp: p.baseMaxHp, slot: p.slot, pip: p.inv.pulse3 > 0, phone: [...this.phones.values()].some(f => f.owner === p.id) })), ...(note ? { note } : {}) };
+    const msg: MsgRoster = { players: [...this.players.values()].map(p => ({ id: p.id, name: p.name, color: p.color, look: p.look, level: p.level, xp: p.xp, maxHp: p.baseMaxHp, slot: p.slot, pip: p.inv.pulse3 > 0, phone: [...this.phones.values()].some(f => f.owner === p.id), ...(p.title ? { title: p.title } : {}) })), ...(note ? { note } : {}) };
     this.broadcast('roster', msg);
   }
   now() { return this.tick * TICK_MS; }
@@ -439,6 +448,7 @@ export class WorldRoom extends Room {
     if (Math.hypot(o.x - eye.x, o.y - eye.y, o.z - eye.z) > (this.garage.of(id) ? 6.5 : 4.5)) return;   // луч должен начинаться у стрелка (камера за плечом)
     const gun = gunOf(p);
     p.ammo--; p.nextShot = Math.max(t, p.nextShot) + 1000 / gun.rate;
+    this.achievements.onShot(p);
     // «Тихий час» в посёлке «Изделие»: выстрел во время полуденной сирены — немедленный розыск
     if (this.routine.sirenT > 0 && placeAt(p.s.x, p.s.z)?.id === 'izdelie') this.mission?.towns.onQuietHourShot(p);
     // дробь: остальные дробины — в конусе разумного разброса вокруг первой (не «наводка» по разным врагам)
@@ -508,7 +518,9 @@ export class WorldRoom extends Room {
     if (e.state === ES.Dead || e.leaving || e.ally) return false;
     if (e.target && e.target !== p.id && this.players.has(e.target) && hasPerk(p.profile, 'cover')) dmg *= 1.25;   // «Прикрою!»
     this.mission?.onEnemyHurt(e);
+    const wasStunned = e.stun > 0.05;
     e.hp -= dmg;
+    this.achievements.onEnemyDamage(p, dmg);
     if (e.state === ES.Idle) { e.state = ES.Chase; e.target = p.id; }
     e.stun = Math.max(e.stun, e.def.robot ? 0.05 : 0.12);   // вздрагивает от попадания (машины — почти нет)
     if (e.def.prey) e.fleeT = 6;
@@ -520,7 +532,7 @@ export class WorldRoom extends Room {
     if (e.tag) for (const o of this.enemies) if (o !== e && o.tag === e.tag && o.state !== ES.Dead && !o.ally && Math.hypot(o.x - e.x, o.z - e.z) < 30) { if (o.def.prey) o.fleeT = 6; else o.alert = Math.max(o.alert, 8); }
     const kill = e.hp <= 0;
     this.fx.push({ k: 'hit', by: p.id, eid: e.id, dmg: Math.round(dmg), part, crit, kill, name: e.def.name, ...(by ? { w: by } : {}) });
-    if (kill) { e.hp = 0; e.state = ES.Dead; e.t = 8; this.giveXp(e.def.xp, e.def.name); this.dropLoot(e); this.mission?.onEnemyKilled(e, p.id); }
+    if (kill) { e.hp = 0; e.state = ES.Dead; e.t = 8; this.giveXp(e.def.xp, e.def.name); this.dropLoot(e); this.mission?.onEnemyKilled(e, p.id); this.achievements.onEnemyKill(p, wasStunned); }
     return kill;
   }
 
@@ -540,6 +552,7 @@ export class WorldRoom extends Room {
       const d = this.carried(p);
       if (d) { d.carriedBy = ''; d.s = { ...d.s, x: p.s.x - Math.sin(p.s.yaw) * 0.9, z: p.s.z - Math.cos(p.s.yaw) * 0.9, y: p.s.y, vy: 0 }; pushOut(d.s, WORLD.boxes, 0.35); this.fx.push({ k: 'carry', by: p.id, id: d.id, on: false }); }
       p.carrying = '';
+      this.achievements.onDropCarry(p);
     }
     if (p.carriedBy) { const c = this.players.get(p.carriedBy); if (c) c.carrying = ''; p.carriedBy = ''; }
   }
@@ -578,6 +591,7 @@ export class WorldRoom extends Room {
       if (o !== p && o.state === PS.Down && !o.noRevive && !o.carriedBy && hasPerk(p.profile, 'kickup') && inCone(o.s.x, o.s.z)) {
         o.state = PS.Ok; o.hp = Math.round(o.maxHp * REVIVE_HP); o.revive = 0; o.revivingId = ''; o.timer = 0; this.fx.push({ k: 'up', id: o.id, by: p.id });
         if (this.mission) this.mission.stat(p.id).revives++;
+        this.achievements.onRevive(p);
       }
       if (o === p || o.state !== PS.Ok || !inCone(o.s.x, o.s.z)) continue;
       o.s = { ...o.s, vy: 3, ground: false };   // «дружеский пинок»
@@ -638,7 +652,15 @@ export class WorldRoom extends Room {
       if (dmg > 0 && e.state !== ES.Dead && !e.ally && p) { hits++; e.stun = 0.8; this.damageEnemy(p, e, Math.max(dmg * 0.2, dmg - e.def.dt), 'торс', false); }
     }
     // взрывы бьют и своих (×0,25 — настройка мира по умолчанию), включая бросившего
-    for (const o of this.players.values()) { const dmg = at(Math.hypot(o.s.x - x, o.s.y + 0.9 - y, o.s.z - z)) * GRENADE.friendly; if (dmg > 0 && !this.mission?.flags.m00) this.hurt(o, dmg, -1); }
+    for (const o of this.players.values()) {
+      const dmg = at(Math.hypot(o.s.x - x, o.s.y + 0.9 - y, o.s.z - z)) * GRENADE.friendly;
+      if (dmg > 0 && !this.mission?.flags.m00) {
+        const wasOk = o.state === PS.Ok;
+        this.hurt(o, dmg, -1);
+        if (o.id === by && wasOk && o.state === PS.Down) this.achievements.onSelfGrenadeDown(o);
+        else if (p && o.id !== by) this.achievements.onFriendlyDamage(p, dmg);
+      }
+    }
     this.base.blast(x, y, z, at);
     for (const c of this.garage.cars) if (!c.gone) this.garage.hurt(c, at(this.garage.gap(c, x, z)));
     this.barrels.near(x, z, by);
@@ -732,6 +754,7 @@ export class WorldRoom extends Room {
     if (def.radCure) {
       if (p.rads <= 0) { this.fx.push({ k: 'deny', id: 'item', text: 'Радиации нет' }); return; }
       p.radCures.push({ left: def.radCure, rate: def.radCure / (def.radCureTime ?? 10) });
+      this.achievements.onUseRadaway(p);
       this.take(p, item, 1); this.fx.push({ k: 'rad', id: p.id, what: 'cure' }); return;
     }
     if (!def.heal) return;
@@ -780,6 +803,7 @@ export class WorldRoom extends Room {
   setRads(p: Player, val: number) {
     p.rads = Math.max(0, Math.min(RAD_MAX, val));
     this.syncRadHp(p);
+    this.achievements.onRadsChanged(p);
     if (p.rads >= RAD_MAX && p.state === PS.Ok && !GOD && !p.god && !p.frozen) this.radDown(p);
   }
   addRads(p: Player, delta: number) {
@@ -989,12 +1013,19 @@ export class WorldRoom extends Room {
       const aggro = e.alert > 0 ? Math.max(60, e.def.aggro) : e.def.aggro;
       const wheelCalm = e.tag.startsWith('wild:wheel') && e.alert <= 0 && !this.legends?.mednogorsk?.isL09Blown();
       const wheelCover = wheelCalm && !!this.legends?.mednogorsk?.isL09Undercover();
+      const hmyrCalm = e.tag.startsWith('wild:hmyr') && e.alert <= 0 && !this.mission?.flags.hmyr_hostile;
+      const hmyrPass = hmyrCalm && !!this.mission?.flags.hmyr_pass;
       for (const p of targets) {
         if (p.carriedBy || levelAt(p.s.x) !== levelAt(e.x)) continue;
         if (wheelCalm) {
           if (wheelCover) continue;
           if (p.s.x < WHEEL.x0 - 0.5 || p.s.x > WHEEL.x1 + 0.5 || p.s.z < WHEEL.z0 - 0.5 || p.s.z > WHEEL.z1 + 0.5) continue;
           if (this.mission?.towns.wheelGrace(p.id)) continue;   // привратник окрикнул: даём выйти за ворота
+        }
+        if (hmyrCalm) {
+          if (hmyrPass) continue;
+          if (p.s.x < HMYR_ZONE.x0 || p.s.x > HMYR_ZONE.x1 || p.s.z < HMYR_ZONE.z0 || p.s.z > HMYR_ZONE.z1) continue;
+          if (this.mission?.towns.hmyrGrace(p.id)) continue;   // Хмырь окрикнул: даём отойти за шлагбаум
         }
         const dd = Math.hypot(p.s.x - e.x, p.s.z - e.z);
         if (dd < dist && dd < aggro) { dist = dd; tgt = p; }
@@ -1183,6 +1214,7 @@ export class WorldRoom extends Room {
     this.camp.update(); this.chairs.update(DT);
     this.legends.step(this.worldDay, this.worldTime, DT);
     this.vaults.step(DT);
+    this.achievements.step(DT);
     this.klod?.update(DT);
     this.base.update(DT);
     // след врагов для перемотки: в конце тика — ровно те же положения и время, что уходят игрокам в снимке
@@ -1218,12 +1250,12 @@ export class WorldRoom extends Room {
       if (!helper) { d.revive = 0; d.revivingId = ''; continue; }
       const medic = hasPerk(helper.profile, 'medic');   // «Санитар»: вдвое быстрее и с половиной здоровья
       d.revivingId = helper.id; d.revive += medic ? DT * 2 : DT;
-      if (d.revive >= REVIVE_TIME) { if (this.mission) this.mission.stat(helper.id).revives++; d.state = PS.Ok; d.hp = Math.round(d.maxHp * (medic ? 0.5 : REVIVE_HP)); d.revive = 0; d.revivingId = ''; this.fx.push({ k: 'up', id: d.id, by: helper.id }); }
+      if (d.revive >= REVIVE_TIME) { if (this.mission) this.mission.stat(helper.id).revives++; d.state = PS.Ok; d.hp = Math.round(d.maxHp * (medic ? 0.5 : REVIVE_HP)); d.revive = 0; d.revivingId = ''; this.fx.push({ k: 'up', id: d.id, by: helper.id }); this.achievements.onRevive(helper); }
     }
     // Лизу поднимают так же: удерживать E рядом 4 с
     for (const l of this.pals) if (l.state === PS.Down && !l.carriedBy) {
       const helper = [...this.players.values()].find(h => h.state === PS.Ok && !h.carrying && h.reviveHeld && Math.hypot(h.s.x - l.s.x, h.s.z - l.s.z) < REVIVE_DIST);
-      if (!helper) l.revive = 0; else if ((l.revive += DT) >= REVIVE_TIME) { this.mission!.stat(helper.id).revives++; l.getUp(helper.id); }
+      if (!helper) l.revive = 0; else if ((l.revive += DT) >= REVIVE_TIME) { this.mission!.stat(helper.id).revives++; l.getUp(helper.id); this.achievements.onRevive(helper); }
     }
   }
   respawn(p: Player) {

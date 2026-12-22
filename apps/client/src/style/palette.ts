@@ -11,7 +11,9 @@ export const PAL = {
   vaultBlue: '#2f5da8', vaultYellow: '#e8b83a', neonRed: '#ff5a3c', neonTeal: '#4fe0d0', radGreen: '#7cff4f', amber: '#ffb000', danger: '#d9381e',
   // свет ламп (STYLE.md §4): накаливание, лампочка на проводе, бар, сцена, холодный больничный, луна в окне, печка, бассейн
   lampWarm: '#ffd9a0', lampBulb: '#ffcf8a', lampBar: '#ffbe70', lampStage: '#ffc8a0', lampSoft: '#ffe6b8', lampCold: '#e6f0ff', lampMoon: '#9fb8e0', lampFire: '#ff9a4a', lampPool: '#9fe8e0',
-  // бой: вспышка у дула, трассер, кровь и пыль от попадания
-  flash: '#ffd890', tracer: '#ffe9b8', blood: '#5c1c14', ghoulBlood: '#4a3a1c',
+  // бой: вспышка у дула, трассер, гильзы, искры, дым, пробоина, кровь
+  flash: '#ffd890', tracer: '#ffe9b8', tracerCore: '#fff6d8', tracerTail: '#ff9432', enemyTracer: '#ff522e',
+  brass: '#cca349', shellRed: '#a82e20', sparkHot: '#ffd36b', sparkElec: '#7ce8ff', smokeGun: '#9e978a', scorch: '#1a1510',
+  blood: '#5c1c14', ghoulBlood: '#4a3a1c',
 } as const;
 export type PalName = keyof typeof PAL;

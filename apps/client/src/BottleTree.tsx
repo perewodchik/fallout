@@ -11,6 +11,8 @@ import { pbr } from './pbr';
 import { chime } from './sfx';
 import { SKY } from './Sky';
 import { Sign } from './Surface';
+import { Build, Static } from './Vault';
+import { PAL } from './style/palette';
 
 const V = THREE.Vector3, [WX, WZ] = TREE.well;
 const rng = (s: number) => () => { s |= 0; s = s + 0x6d2b79f5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -38,8 +40,10 @@ function grow() {
   return { geo: mergeGeometries(parts.map(g => g.toNonIndexed()))!, hang };
 }
 /** Бутылка донышком вниз: привязана за горлышко, верёвка входит в модель; начало координат — узел на ветке */
-const bottle = (rope: number) => {
-  const P = (x: number, y: number) => new THREE.Vector2(x, y), y = -rope, b = new THREE.LatheGeometry([P(0.001, y - 1), P(0.3, y - 1), P(0.34, y - 0.96), P(0.34, y - 0.5), P(0.27, y - 0.36), P(0.11, y - 0.24), P(0.1, y - 0.05), P(0.13, y - 0.04), P(0.13, y), P(0.09, y)], 12).toNonIndexed(), s = new THREE.CylinderGeometry(0.02, 0.02, rope + 0.1, 4, 1, true).translate(0, -rope / 2 + 0.02, 0).toNonIndexed();
+const bottle = (rope: number, seg = 8) => {
+  const P = (x: number, y: number) => new THREE.Vector2(x, y), y = -rope;
+  const b = new THREE.LatheGeometry([P(0.001, y - 1), P(0.32, y - 0.99), P(0.34, y - 0.5), P(0.24, y - 0.34), P(0.11, y - 0.22), P(0.12, y), P(0.08, y)], seg).toNonIndexed();
+  const s = new THREE.CylinderGeometry(0.02, 0.02, rope + 0.1, 4, 1, true).translate(0, -rope / 2 + 0.02, 0).toNonIndexed();
   const g = mergeGeometries([b, s])!, n = b.attributes.position.count, c = new Float32Array(g.attributes.position.count * 3).fill(1); for (let i = n; i < g.attributes.position.count; i++) c.set([0.3, 0.22, 0.14], i * 3); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g;
 };
 // цвета настоящего бутылочного стекла: кобальт, зелёное, бурое, прозрачное с прозеленью. Лиловые и жёлтые читались как ёлочные игрушки
@@ -74,7 +78,7 @@ export function BottleTree() {
     const spot = document.createElement('canvas'); spot.width = spot.height = 64; const x = spot.getContext('2d')!, gr = x.createRadialGradient(32, 32, 2, 32, 32, 31); gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(0.35, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
     const glow = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(spot), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.4 }), pts = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), glow, 90);
     for (let i = 0; i < 90; i++) { const a = r() * 6.283, d = 1.2 + Math.sqrt(r()) * 4.5, s = 0.2 + r() * 0.45; pts.setMatrixAt(i, m.compose(new V(Math.cos(a) * d - 1, 0.05 + i * 0.0004, Math.sin(a) * d - 1), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, r() * 3, 0)), new V(s, 1, s * (1.2 + r())))); pts.setColorAt(i, c.set(COLORS[i % COLORS.length])); }
-    const notes = NOTES.map(n => { const q = g.clone(); q.onBeforeCompile = g.onBeforeCompile; q.color.set(n.color); const l = n.r / 0.34; return { n, mat: q, geo: bottle(3.05), s: new V(l, 0.5, l) }; });
+    const notes = NOTES.map(n => { const q = g.clone(); q.onBeforeCompile = g.onBeforeCompile; q.color.set(n.color); const l = n.r / 0.34; return { n, mat: q, geo: bottle(3.05, 12), s: new V(l, 0.5, l) }; });
     const drop = new THREE.InstancedMesh(new THREE.SphereGeometry(0.035, 6, 5), new THREE.MeshStandardMaterial({ color: '#bfe6f2', roughness: 0.05, transparent: true, opacity: 0.75, envMapIntensity: 2 }), DROPS); drop.frustumCulled = false; const D = Array.from({ length: DROPS }, () => ({ t: -r() * 2, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 }));
     return { tree, small, g, glow, pts, notes, drop, D, m, one: new V(1, 1, 1), q: new THREE.Quaternion(), p: new V() };
   }, []);
@@ -95,12 +99,25 @@ export function BottleTree() {
       if (q.t > 0) { q.vy -= 9.8 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; } const z = q.t > 0 ? 1 + power : 0; w.m.compose(w.p.set(q.x, q.y, q.z), w.q, w.one); w.m.scale(w.p.set(z, z * (1 + Math.abs(q.vy) * 0.22), z)); w.drop.setMatrixAt(i, w.m);
     }); w.drop.instanceMatrix.needsUpdate = true;
   });
+  // Аккуратная каменная отмостка у корней, ящик с запасными бутылками и деревянное ведро у колодца
+  const makeCurb = useMemo(() => (b: Build) => {
+    for (let i = 0; i < 14; i++) {
+      const a = i / 14 * Math.PI * 2;
+      b.box('concrete', TREE.x + Math.cos(a) * 1.45, 0.09, TREE.z + Math.sin(a) * 1.45, 0.52, 0.18, 0.28, [0, -a, 0]);
+    }
+    // ящик с бутылками у основания ствола и ведро у колодца
+    b.box('wood', TREE.x + 1.55, 0.18, TREE.z + 0.95, 0.56, 0.36, 0.42, [0, 0.3, 0]);
+    for (let k = 0; k < 4; k++) b.cyl(k % 2 ? 'green' : 'amber', TREE.x + 1.45 + (k % 2) * 0.18, 0.44, TREE.z + 0.86 + Math.floor(k / 2) * 0.16, 0.04, 0.24, undefined, 0.025, 6);
+    b.cyl('wood', WX - 1.15, 0.19, WZ + 0.55, 0.19, 0.38, undefined, 0.15, 10);
+    b.torus('steel', WX - 1.15, 0.32, WZ + 0.55, 0.19, 0.015, [Math.PI / 2, 0, 0]);
+  }, []);
   return <group ref={root}>
+    <Static make={makeCurb} />
     <group position={[TREE.x, 0, TREE.z]}><primitive object={w.tree} /><primitive object={w.small} /><primitive object={w.pts} /></group>
     {w.notes.map(({ n, mat, geo, s }, i) => <group key={n.id} ref={g => { big.current[i] = g; }} position={[n.x, 3.25, n.z]}><mesh geometry={geo} material={mat} scale={s} castShadow /></group>)}
-    <mesh ref={pool} position={[WX, 0.5, WZ]} rotation-x={-Math.PI / 2} visible={false}><circleGeometry args={[0.74, 24]} /><meshStandardMaterial color="#3f8fa0" roughness={0.04} metalness={0.2} envMapIntensity={2} /></mesh>
-    <mesh ref={strike} position={[366.14, 2.5, 547.97]} rotation-x={0.05} visible={false}><boxGeometry args={[0.03, 0.1, 1.1]} /><meshStandardMaterial color="#b02a1e" roughness={0.8} /></mesh>
+    <mesh ref={pool} position={[WX, 0.5, WZ]} rotation-x={-Math.PI / 2} visible={false}><circleGeometry args={[0.74, 24]} /><meshStandardMaterial color={PAL.teal} roughness={0.04} metalness={0.2} envMapIntensity={2} /></mesh>
+    <mesh ref={strike} position={[366.14, 2.5, 547.97]} rotation-x={0.05} visible={false}><boxGeometry args={[0.03, 0.1, 1.1]} /><meshStandardMaterial color={PAL.danger} roughness={0.8} /></mesh>
     <primitive object={w.drop} />
-    <Sign text="ДЕРЕВО ЖАЖДЫ" sub="одна бутылка — одно лето без воды" pos={[TREE.x - 0.1, 1.75, TREE.z - 0.95]} rot={Math.PI} w={1.5} color="#2a1a0a" bg="#d8c9a0" />
+    <Sign text="ДЕРЕВО ЖАЖДЫ" sub="одна бутылка — одно лето без воды" pos={[TREE.x - 0.1, 1.75, TREE.z - 0.95]} rot={Math.PI} w={1.5} color={PAL.woodDark} bg={PAL.cream} />
   </group>;
 }

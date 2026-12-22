@@ -15,13 +15,14 @@
     "klod:login": "tsx apps/server/tools/klod-login.mjs",
     "stand": "node tools/stand.mjs",
     "stand:boot": "node tools/stand-boot.mjs",
-    "test": "npm test -w @db/shared && npm test -w @db/server",
+    "test": "npm test -w @db/shared && npm test -w @db/client && npm test -w @db/server",
     "shot": "tsx tools/model-shot/index.mts",
     "check:world": "tsx tools/world-check/index.mts",
     "check:perf": "tsx tools/world-check/perf.mts",
     "check:quests": "tsx tools/quest-check.mts",
     "quest-walk": "tsx apps/server/tools/quest-walk.mts",
     "check:drive": "tsx tools/drive-check.mts",
+    "check:look": "node tools/look-stable.mjs",
     "lint:style": "node tools/lint-style.mjs"
   }
 }

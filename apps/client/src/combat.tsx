@@ -5,7 +5,8 @@ import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { PAL } from './style/palette';
-import { VOLNA_SPEAKERS, volnaCrowd, bodyBase, bodySize, SHEET, floorAt, ES, ENEMIES, WEAPONS, SKIN_TONES, GRENADE, PULSE, type Look, faceFor } from '@db/shared';
+import { combatSharedMats, makeHoleMat, makeMuzzleMat, makeSmokeTrailMat, makeTracerMat } from './style/materials';
+import { VOLNA_SPEAKERS, volnaCrowd, bodyBase, bodySize, SHEET, floorAt, ES, ENEMIES, WEAPONS, SKIN_TONES, GRENADE, PULSE, type Look, type WeaponClass, faceFor } from '@db/shared';
 import { gunshot } from './sfx';
 import { net, lerpAngle } from './net';
 import { useCharacter } from './char/useCharacter';
@@ -128,14 +129,14 @@ function Enemy({ id }: { id: number }) {
   useEffect(() => net.onFx(f => {
     if (!ch) return;
     if (f.k === 'atk' && f.eid === id) { ch.strike(type === 'raiderb' || type === 'guardb' ? 'baton' : id % 2 ? 'punch' : 'jab', def.windup); }
-    if (f.k === 'eshot' && f.eid === id) { shotAt.current = performance.now(); glintUntil.current = 0; }
+    if (f.k === 'eshot' && f.eid === id) { shotAt.current = performance.now(); glintUntil.current = 0; ch.recoil(0.8); }
     if (f.k === 'glint' && f.eid === id) { glintUntil.current = performance.now() + f.t * 1000; shotAt.current = performance.now(); }
     if (f.k === 'hit' && f.eid === id && f.kill) {   // чем убили — так и упадёт: пуля толкает слегка, дробь и взрыв отбрасывают
       const v = net.enemies.get(id)?.view, by = f.by === net.room?.sessionId ? net.me : net.remotes.get(f.by)?.view, bm = boomAt && performance.now() - boomAt.at < 250 ? boomAt : null;
-      if (v) { const src = bm ?? by, dx = v.x - (src?.x ?? v.x), dz = v.z - (src?.z ?? v.z + 1), d = Math.hypot(dx, dz) || 1, k = bm ? 7 : f.w ? 3.6 : Math.min(4.5, 1.2 + f.dmg / 22);
-        lastHit.current = { x: dx / d * k, y: bm ? 4.5 : f.w ? 1.2 : 0.5, z: dz / d * k, part: f.part, at: performance.now() }; }
+      if (v) { const src = bm ?? by, dx = v.x - (src?.x ?? v.x), dz = v.z - (src?.z ?? v.z + 1), d = Math.hypot(dx, dz) || 1, k = bm ? 7 : f.w ? 3.8 : Math.min(4.8, 1.35 + f.dmg / 20);
+        lastHit.current = { x: dx / d * k, y: bm ? 4.5 : f.w ? 1.3 : 0.65, z: dz / d * k, part: f.part, at: performance.now() }; }
     }
-    if (f.k === 'hit' && f.eid === id && !f.kill) { const v = net.enemies.get(id)?.view, by = f.by === net.room?.sessionId ? net.me : net.remotes.get(f.by)?.view; if (v) ch.flinch(v.x - (by?.x ?? v.x), v.z - (by?.z ?? v.z + 1), def.hp >= 300 ? 0.45 : f.w ? 1.15 : 0.8); }
+    if (f.k === 'hit' && f.eid === id && !f.kill) { const v = net.enemies.get(id)?.view, by = f.by === net.room?.sessionId ? net.me : net.remotes.get(f.by)?.view; if (v) { const headK = f.part === 'head' ? 1.35 : 1; ch.flinch(v.x - (by?.x ?? v.x), v.z - (by?.z ?? v.z + 1), (def.hp >= 300 ? 0.55 : f.w ? 1.25 : 0.95) * headK); } }
   }), [ch, id]);
   const [targeted, setTargeted] = useState(false);
   useFrame((_, dt) => {
@@ -201,21 +202,97 @@ function enemyShotClass(type?: string): Parameters<typeof gunshot>[0] {
   return WEAPONS[def.weapon ?? 'pistol10']?.cls ?? 'pistol';
 }
 /** on: во что попала пуля — 0 мимо, 1 стена или земля, 2 живое (тело) */
-/** Кровь по тому, в кого попали: гули и звери — бурая, люди — тёмно-красная, машины — без крови (искры и пыль) */
-function bloodOf(at: THREE.Vector3): string | undefined {
-  let best: string | undefined, bd = 1.6;   // ближайший враг к точке попадания
-  for (const [, e] of net.enemies) { const v = e.view; if (!v) continue; const d = Math.hypot(v.x - at.x, v.z - at.z); if (d < bd) { bd = d; best = bloodFor(e.type); } }
+/** Кровь по тому, в кого попали: гули и звери — бурая, люди — тёмно-красная, машины — без крови (искры и обломки) */
+function enemyAt(at: THREE.Vector3) {
+  let best: { blood: string; robot: boolean } | undefined, bd = 1.6;
+  for (const [, e] of net.enemies) { const v = e.view; if (!v) continue; const d = Math.hypot(v.x - at.x, v.z - at.z); if (d < bd) { bd = d; const def = ENEMIES[e.type]; best = { blood: bloodFor(e.type), robot: !!def?.robot }; } }
   return best;
 }
 export function bloodFor(type?: string): string { const def = type ? ENEMIES[type] : undefined; return def?.robot ? PAL.steel : def?.human ? PAL.blood : PAL.ghoulBlood; }
-interface Shot { from: THREE.Vector3; to: THREE.Vector3; hit: boolean; color: string; flash: boolean; on: 0 | 1 | 2; blood?: string }
+export interface ShotOpt {
+  cls?: WeaponClass;
+  normal?: THREE.Vector3;
+  robot?: boolean;
+  eject?: THREE.Vector3;
+  right?: THREE.Vector3;
+  suppressed?: boolean;
+}
+interface Shot { from: THREE.Vector3; to: THREE.Vector3; hit: boolean; color: string; flash: boolean; on: 0 | 1 | 2; blood?: string; opt?: ShotOpt }
 const queue: Shot[] = [];
-/** Поставить трассер в очередь (свой выстрел — сразу, чужие — по событию сервера) */
-export function shotFx(from: THREE.Vector3, to: THREE.Vector3, hit: boolean, color = '#ffd27a', flash = true, on: 0 | 1 | 2 = hit ? 1 : 0, blood?: string) { queue.push({ from, to, hit, color, flash, on, blood }); }
+/** Поставить выстрел в очередь эффектов (свой — сразу, чужие — по событию сервера) */
+export function shotFx(from: THREE.Vector3, to: THREE.Vector3, hit: boolean, color: string = PAL.tracer, flash = true, on: 0 | 1 | 2 = hit ? 1 : 0, blood?: string, opt?: ShotOpt) {
+  queue.push({ from, to, hit, color, flash, on, blood, opt });
+}
 
-const TRACERS = 24, LIGHTS = 2;
-const unitCyl = new THREE.CylinderGeometry(1, 1, 1, 5, 1, true).translate(0, 0.5, 0).rotateX(Math.PI / 2);
-const sparkGeo = new THREE.SphereGeometry(0.06, 8, 6);
+/** Профиль трассера и вспышки по классу ствола (STYLE.md §9) */
+const SHOT_PROFILE: Record<WeaponClass, { speed: number; streak: number; width: number; flash: number; light: number; smoke: boolean; shell: 'brass' | 'red' | null }> = {
+  pistol:   { speed: 145, streak: 4.4,  width: 0.052, flash: 0.34, light: 9,  smoke: false, shell: 'brass' },
+  revolver: { speed: 168, streak: 5.8,  width: 0.072, flash: 0.56, light: 13, smoke: true,  shell: null },
+  smg:      { speed: 155, streak: 3.6,  width: 0.046, flash: 0.30, light: 8,  smoke: false, shell: 'brass' },
+  shotgun:  { speed: 118, streak: 2.5,  width: 0.040, flash: 0.68, light: 15, smoke: true,  shell: 'red' },
+  rifle:    { speed: 215, streak: 7.4,  width: 0.066, flash: 0.48, light: 12, smoke: true,  shell: 'brass' },
+  sniper:   { speed: 270, streak: 11.5, width: 0.085, flash: 0.62, light: 14, smoke: true,  shell: 'brass' },
+};
+
+/** 3 пересекающиеся плоскости вдоль +Z (от 0 — хвост до 1 — нос пули): объёмный светящийся след под любым углом */
+function makeCrossRibbon(len = 1, w = 1, centerOffset = 0.5) {
+  const parts: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 3; i++) {
+    const p = new THREE.PlaneGeometry(w, len);
+    // uv.y = 1 наверху (нос) → перевернём, чтобы v=0 (нос в текстуре) был на +Z=len
+    p.rotateX(-Math.PI / 2);
+    p.translate(0, 0, len * centerOffset);
+    p.rotateZ((i * Math.PI) / 3);
+    parts.push(p);
+  }
+  const pos: number[] = [], uv: number[] = [], idx: number[] = [];
+  let base = 0;
+  for (const g of parts) {
+    const pa = g.attributes.position, ua = g.attributes.uv, ia = g.index!;
+    for (let k = 0; k < pa.count; k++) { pos.push(pa.getX(k), pa.getY(k), pa.getZ(k)); uv.push(ua.getX(k), 1 - ua.getY(k)); }
+    for (let k = 0; k < ia.count; k++) idx.push(ia.getX(k) + base);
+    base += pa.count; g.dispose();
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  out.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  out.setIndex(idx);
+  return out;
+}
+
+/** 3D-лепестки дульной вспышки вдоль +Z (видны сбоку от 3-го лица и спереди от 1-го) */
+function makeMuzzleGeo() {
+  const parts: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 3; i++) {
+    const p = new THREE.PlaneGeometry(1, 0.72);
+    // в flameTex корень у x=0, язык к x=1 → повернём плоскость, чтобы +X стал +Z
+    p.translate(0.46, 0, 0);
+    p.rotateY(-Math.PI / 2);
+    p.rotateZ((i * Math.PI) / 3);
+    parts.push(p);
+  }
+  const pos: number[] = [], uv: number[] = [], idx: number[] = [];
+  let base = 0;
+  for (const g of parts) {
+    const pa = g.attributes.position, ua = g.attributes.uv, ia = g.index!;
+    for (let k = 0; k < pa.count; k++) { pos.push(pa.getX(k), pa.getY(k), pa.getZ(k)); uv.push(ua.getX(k), ua.getY(k)); }
+    for (let k = 0; k < ia.count; k++) idx.push(ia.getX(k) + base);
+    base += pa.count; g.dispose();
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  out.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  out.setIndex(idx);
+  return out;
+}
+
+const TRACERS = 36, TRAILS = 10, LIGHTS = 2, SHELLS = 44, SPARKS = 96, DEBRIS = 64, HOLES = 48;
+const tracerGeo = makeCrossRibbon(1, 1, 0.5);
+const muzzleGeo = makeMuzzleGeo();
+const shellGeo = new THREE.CylinderGeometry(0.0085, 0.009, 0.032, 6).rotateX(Math.PI / 2);
+const sparkStreakGeo = new THREE.BoxGeometry(0.011, 0.011, 0.14);
+const debrisGeo = new THREE.BoxGeometry(0.022, 0.016, 0.024);
+const holeGeo = new THREE.PlaneGeometry(1, 1);
 
 function Grenades() {
   const [ids, setIds] = useState<number[]>([]);
@@ -274,71 +351,360 @@ function fxTexture(kind: 'star' | 'puff') {
   if (kind === 'star') { x.globalCompositeOperation = 'lighter'; x.strokeStyle = 'rgba(255,255,255,0.8)'; x.lineCap = 'round'; for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 + 0.3, r = i % 2 ? 22 : 30; x.lineWidth = i % 2 ? 3 : 5; x.beginPath(); x.moveTo(32, 32); x.lineTo(32 + Math.cos(a) * r, 32 + Math.sin(a) * r); x.stroke(); } }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
-const FLASHES = 6, PUFFS = 32;
-interface Puff { s: THREE.Sprite; t: number; life: number; v: THREE.Vector3; grow: number }
+const FLASHES = 8, PUFFS = 48;
+interface Puff { s: THREE.Sprite; t: number; life: number; v: THREE.Vector3; grow: number; grav: number; alpha: number }
+interface TracerSlot {
+  m: THREE.Mesh; mat: THREE.MeshBasicMaterial;
+  from: THREE.Vector3; dir: THREE.Vector3; len: number;
+  speed: number; streak: number; width: number;
+  dist: number; active: boolean;
+  // отложенное срабатывание попадания в момент долёта пули (для дальних дистанций)
+  impactPending: boolean; to: THREE.Vector3; on: 0 | 1 | 2; blood?: string; robot: boolean; normal: THREE.Vector3; cls: WeaponClass;
+}
+interface TrailSlot { m: THREE.Mesh; mat: THREE.MeshBasicMaterial; t: number; life: number; baseOp: number }
+interface MuzzleSlot { g: THREE.Group; mat: THREE.MeshBasicMaterial; star: THREE.Sprite; t: number; life: number; baseScale: number }
+interface ShellSlot { alive: boolean; t: number; life: number; p: THREE.Vector3; v: THREE.Vector3; r: THREE.Euler; rv: THREE.Vector3; bounces: number; red: boolean }
+interface SparkSlot { alive: boolean; t: number; life: number; p: THREE.Vector3; v: THREE.Vector3; len: number; grav: number }
+interface DebrisSlot { alive: boolean; t: number; life: number; p: THREE.Vector3; v: THREE.Vector3; r: THREE.Euler; rv: THREE.Vector3; s: number }
+interface HoleSlot { m: THREE.Mesh; mat: THREE.MeshBasicMaterial; t: number; life: number }
+
+const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _s3 = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _z = new THREE.Vector3(0, 0, 1), _col = new THREE.Color();
 
 export function Effects() {
-  // пулы объектов: число источников света не меняется — без перекомпиляции шейдеров
-  const tracers = useMemo(() => Array.from({ length: TRACERS }, () => {
-    const m = new THREE.Mesh(unitCyl, new THREE.MeshBasicMaterial({ color: '#ffd27a', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
-    const s = new THREE.Mesh(sparkGeo, new THREE.MeshBasicMaterial({ color: '#ffe2a0', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
-    m.visible = s.visible = false; m.frustumCulled = false;
-    return { m, s, t: 0, life: 0 };
+  const shared = useMemo(() => combatSharedMats(), []);
+  // летящие объёмные трассеры
+  const tracers = useMemo((): TracerSlot[] => Array.from({ length: TRACERS }, () => {
+    const mat = makeTracerMat(PAL.tracer);
+    const m = new THREE.Mesh(tracerGeo, mat);
+    m.visible = false; m.frustumCulled = false; m.raycast = () => {}; m.renderOrder = 14;
+    return { m, mat, from: new THREE.Vector3(), dir: new THREE.Vector3(), len: 0, speed: 150, streak: 4, width: 0.05, dist: 0, active: false, impactPending: false, to: new THREE.Vector3(), on: 0, robot: false, normal: new THREE.Vector3(0, 1, 0), cls: 'pistol' };
   }), []);
-  const lights = useMemo(() => Array.from({ length: LIGHTS }, () => ({ l: lamp('#ffb35a', 0, 7, 1.8), t: 0 })), []);
-  // вспышка у дула — видна и днём (свет лампы днём не заметен); облачка от попадания: кровь из тела, пыль от стены и земли
-  const flashes = useMemo(() => { const map = fxTexture('star'); return Array.from({ length: FLASHES }, () => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: PAL.flash, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); sp.visible = false; sp.renderOrder = 15; return { s: sp, t: 0 }; }); }, []);
-  const puffs = useMemo((): Puff[] => { const map = fxTexture('puff'); return Array.from({ length: PUFFS }, () => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false })); sp.visible = false; return { s: sp, t: 0, life: 0, v: new THREE.Vector3(), grow: 0 }; }); }, []);
-  const nextF = useRef(0), nextP = useRef(0);
-  const puff = (at: THREE.Vector3, back: THREE.Vector3, color: string, size: number, life: number, up: number) => {
-    const p = puffs[nextP.current++ % PUFFS]; p.s.position.copy(at).addScaledVector(back, 0.08); (p.s.material as THREE.SpriteMaterial).color.set(color); (p.s.material as THREE.SpriteMaterial).rotation = Math.random() * 6.3;
-    p.s.scale.setScalar(size); p.grow = size * 2.2; p.t = 0; p.life = life; p.s.visible = true;
-    p.v.copy(back).multiplyScalar(0.6 + Math.random() * 0.8).add(new THREE.Vector3((Math.random() - 0.5) * 0.5, up, (Math.random() - 0.5) * 0.5));
+  // тонкие дымные следы за тяжёлыми пулями (винтовка/снайперка/револьвер)
+  const trails = useMemo((): TrailSlot[] => Array.from({ length: TRAILS }, () => {
+    const mat = makeSmokeTrailMat();
+    const m = new THREE.Mesh(tracerGeo, mat);
+    m.visible = false; m.frustumCulled = false; m.raycast = () => {}; m.renderOrder = 12;
+    return { m, mat, t: 0, life: 0.5, baseOp: 0.25 };
+  }), []);
+  const lights = useMemo(() => Array.from({ length: LIGHTS }, () => ({ l: lamp(PAL.flash, 0, 9, 1.7), t: 0, max: 10 })), []);
+  // 3D-дульные вспышки (лепестки + фронтальная звезда)
+  const flashes = useMemo((): MuzzleSlot[] => {
+    const starMap = fxTexture('star');
+    return Array.from({ length: FLASHES }, () => {
+      const mat = makeMuzzleMat();
+      const g = new THREE.Group();
+      const petals = new THREE.Mesh(muzzleGeo, mat); petals.raycast = () => {}; petals.renderOrder = 16;
+      const star = new THREE.Sprite(new THREE.SpriteMaterial({ map: starMap, color: PAL.tracerCore, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+      star.renderOrder = 16; star.position.z = 0.05;
+      g.add(petals, star); g.visible = false;
+      return { g, mat, star, t: 0, life: 0.05, baseScale: 0.4 };
+    });
+  }, []);
+  const puffs = useMemo((): Puff[] => {
+    const map = fxTexture('puff');
+    return Array.from({ length: PUFFS }, () => {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false }));
+      sp.visible = false; sp.renderOrder = 13;
+      return { s: sp, t: 0, life: 0, v: new THREE.Vector3(), grow: 0, grav: 0, alpha: 0.85 };
+    });
+  }, []);
+  // гильзы (один InstancedMesh на 44 штуки)
+  const shellInst = useMemo(() => {
+    const im = new THREE.InstancedMesh(shellGeo, shared.brass, SHELLS);
+    im.frustumCulled = false; im.raycast = () => {}; im.count = 0;
+    const slots: ShellSlot[] = Array.from({ length: SHELLS }, () => ({ alive: false, t: 0, life: 3, p: new THREE.Vector3(), v: new THREE.Vector3(), r: new THREE.Euler(), rv: new THREE.Vector3(), bounces: 0, red: false }));
+    return { im, slots };
+  }, [shared]);
+  // горячие искры попаданий (один InstancedMesh на 96 штук)
+  const sparkInst = useMemo(() => {
+    const im = new THREE.InstancedMesh(sparkStreakGeo, shared.spark, SPARKS);
+    im.frustumCulled = false; im.raycast = () => {}; im.count = 0; im.renderOrder = 15;
+    const slots: SparkSlot[] = Array.from({ length: SPARKS }, () => ({ alive: false, t: 0, life: 0.3, p: new THREE.Vector3(), v: new THREE.Vector3(), len: 1, grav: 11 }));
+    return { im, slots };
+  }, [shared]);
+  // капли крови / щепки / металлические осколки роботов (один InstancedMesh на 64 штуки)
+  const debrisInst = useMemo(() => {
+    const im = new THREE.InstancedMesh(debrisGeo, shared.debris, DEBRIS);
+    im.frustumCulled = false; im.raycast = () => {}; im.count = 0;
+    const slots: DebrisSlot[] = Array.from({ length: DEBRIS }, () => ({ alive: false, t: 0, life: 0.6, p: new THREE.Vector3(), v: new THREE.Vector3(), r: new THREE.Euler(), rv: new THREE.Vector3(), s: 1 }));
+    return { im, slots };
+  }, [shared]);
+  // пробоины/подпалины на стенах и земле
+  const holes = useMemo((): HoleSlot[] => Array.from({ length: HOLES }, () => {
+    const mat = makeHoleMat();
+    const m = new THREE.Mesh(holeGeo, mat);
+    m.visible = false; m.raycast = () => {}; m.renderOrder = 3;
+    return { m, mat, t: 0, life: 18 };
+  }), []);
+
+  const idx = useRef({ tr: 0, trail: 0, l: 0, f: 0, p: 0, sh: 0, sp: 0, db: 0, h: 0 });
+  const puff = (at: THREE.Vector3, dir: THREE.Vector3, color: string, size: number, life: number, up: number, speed = 0.8, grav = 0, alpha = 0.8) => {
+    const p = puffs[idx.current.p++ % PUFFS];
+    p.s.position.copy(at).addScaledVector(dir, 0.06);
+    const sm = p.s.material as THREE.SpriteMaterial;
+    sm.color.set(color); sm.rotation = Math.random() * 6.3; sm.opacity = alpha;
+    p.s.scale.setScalar(size); p.grow = size * 2.4; p.t = 0; p.life = life; p.grav = grav; p.alpha = alpha; p.s.visible = true;
+    p.v.copy(dir).multiplyScalar(speed * (0.6 + Math.random() * 0.8)).add(_v3.set((Math.random() - 0.5) * 0.6, up, (Math.random() - 0.5) * 0.6));
   };
-  const next = useRef(0), nextL = useRef(0);
+  const spawnSpark = (at: THREE.Vector3, dir: THREE.Vector3, spread: number, speed: number, color: string, life = 0.28) => {
+    const k = idx.current.sp++ % SPARKS, s = sparkInst.slots[k];
+    s.alive = true; s.t = 0; s.life = life * (0.7 + Math.random() * 0.6); s.p.copy(at); s.grav = 11; s.len = 0.8 + Math.random() * 0.9;
+    s.v.copy(dir).add(_v3.set((Math.random() - 0.5) * spread, (Math.random() - 0.25) * spread, (Math.random() - 0.5) * spread)).normalize().multiplyScalar(speed * (0.55 + Math.random() * 0.75));
+    sparkInst.im.setColorAt(k, _col.set(color));
+    if (sparkInst.im.instanceColor) sparkInst.im.instanceColor.needsUpdate = true;
+  };
+  const spawnDebris = (at: THREE.Vector3, dir: THREE.Vector3, spread: number, speed: number, color: string, scale = 1, life = 0.55) => {
+    const k = idx.current.db++ % DEBRIS, d = debrisInst.slots[k];
+    d.alive = true; d.t = 0; d.life = life * (0.7 + Math.random() * 0.6); d.p.copy(at); d.s = scale * (0.65 + Math.random() * 0.7);
+    d.v.copy(dir).add(_v3.set((Math.random() - 0.5) * spread, Math.random() * spread * 0.6, (Math.random() - 0.5) * spread)).normalize().multiplyScalar(speed * (0.5 + Math.random() * 0.8));
+    d.r.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+    d.rv.set((Math.random() - 0.5) * 18, (Math.random() - 0.5) * 18, (Math.random() - 0.5) * 18);
+    debrisInst.im.setColorAt(k, _col.set(color));
+    if (debrisInst.im.instanceColor) debrisInst.im.instanceColor.needsUpdate = true;
+  };
+  const spawnShell = (at: THREE.Vector3, right: THREE.Vector3, forward: THREE.Vector3, red: boolean) => {
+    const k = idx.current.sh++ % SHELLS, s = shellInst.slots[k];
+    s.alive = true; s.t = 0; s.life = 3.2; s.bounces = 0; s.red = red;
+    s.p.copy(at);
+    s.v.copy(right).multiplyScalar(1.35 + Math.random() * 0.75).addScaledVector(forward, -0.35 - Math.random() * 0.45);
+    s.v.y += 1.15 + Math.random() * 0.65;
+    s.r.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+    s.rv.set(14 + Math.random() * 14, (Math.random() - 0.5) * 18, 12 + Math.random() * 14);
+    shellInst.im.setColorAt(k, _col.set(red ? PAL.shellRed : PAL.brass));
+    if (shellInst.im.instanceColor) shellInst.im.instanceColor.needsUpdate = true;
+  };
+  const triggerImpact = (to: THREE.Vector3, shotDir: THREE.Vector3, on: 0 | 1 | 2, normal: THREE.Vector3, blood: string | undefined, robot: boolean, cls: WeaponClass) => {
+    if (!on) return;
+    const back = _v1.copy(shotDir).negate();
+    const outN = normal.lengthSq() > 0.2 ? _v2.copy(normal).normalize() : back;
+    if (on === 2) {
+      if (robot) {
+        // робот/турель: яркий сноп искр (горячие + электро) и отлетающие обломки металла
+        for (let i = 0; i < 10; i++) spawnSpark(to, outN, 1.6, 5.8, i % 3 === 0 ? PAL.sparkElec : PAL.sparkHot, 0.34);
+        for (let i = 0; i < 4; i++) spawnDebris(to, outN, 1.5, 4.2, i % 2 ? PAL.steel : PAL.rust, 1.15, 0.75);
+        puff(to, outN, PAL.smokeGun, 0.16, 0.42, 0.45, 0.7, 0, 0.65);
+      } else {
+        // человек/гуль/зверь: брызги крови навстречу + вылет капель по ходу пули
+        const col = blood ?? PAL.blood;
+        const heavy = cls === 'shotgun' || cls === 'sniper' || cls === 'revolver' ? 1.35 : 1;
+        puff(to, back, col, 0.17 * heavy, 0.36, -0.35, 0.9, -2.5, 0.9);
+        puff(to, shotDir, col, 0.13 * heavy, 0.32, -0.25, 1.35, -3.2, 0.8);
+        const drops = cls === 'shotgun' ? 3 : 5;
+        for (let i = 0; i < drops; i++) spawnDebris(to, i < 2 ? back : shotDir, 1.2, 3.8 * heavy, col, 0.65, 0.42);
+      }
+    } else {
+      // стена, пол, камень, металл: веер горячих искр, пыль/крошка и пробоина на поверхности
+      const nSparks = cls === 'shotgun' ? 3 : cls === 'rifle' || cls === 'sniper' ? 8 : 6;
+      for (let i = 0; i < nSparks; i++) spawnSpark(to, outN, 1.5, 5.2, i === 0 ? PAL.tracerCore : PAL.sparkHot, 0.28);
+      for (let i = 0; i < 3; i++) spawnDebris(to, outN, 1.4, 3.2, i % 2 ? PAL.concrete : PAL.sandDark, 0.75, 0.55);
+      puff(to, outN, PAL.sand, 0.16, 0.62, 0.45, 0.9, 0.3, 0.72);
+      puff(to, outN, PAL.concrete, 0.11, 0.48, 0.75, 0.6, 0.2, 0.55);
+      // след пробоины/подпалины, ориентированный по нормали
+      const h = holes[idx.current.h++ % HOLES];
+      h.m.position.copy(to).addScaledVector(outN, 0.014);
+      h.m.quaternion.setFromUnitVectors(_z, outN);
+      h.m.rotateZ(Math.random() * Math.PI * 2);
+      const sz = (cls === 'sniper' || cls === 'revolver' ? 0.13 : cls === 'shotgun' ? 0.08 : 0.10) * (0.85 + Math.random() * 0.3);
+      h.m.scale.setScalar(sz);
+      h.t = 0; h.life = 18; h.mat.opacity = 0.9; h.m.visible = true;
+    }
+  };
+
   useEffect(() => net.onFx(f => {
-    if (f.k === 'eshot') { shotFx(new THREE.Vector3(...f.o), new THREE.Vector3(...f.e), f.hit, '#ff6a4a'); hear(enemyShotClass(net.enemies.get(f.eid)?.type), f.o); return; }
+    if (f.k === 'eshot') {
+      const cls = enemyShotClass(net.enemies.get(f.eid)?.type);
+      const mapped: WeaponClass = cls === 'rifle' || cls === 'sniper' || cls === 'shotgun' || cls === 'smg' || cls === 'revolver' ? cls : 'pistol';
+      shotFx(new THREE.Vector3(...f.o), new THREE.Vector3(...f.e), f.hit, PAL.enemyTracer, true, f.hit ? 1 : 0, undefined, { cls: mapped });
+      hear(cls, f.o);
+      return;
+    }
     if (f.k !== 'shot' || f.by === net.id) return;
-    const o = new THREE.Vector3(...f.o), col = net.roster.get(f.by)?.color;
-    const eb = f.hit === 2 ? bloodOf(new THREE.Vector3(...f.e)) : undefined;
-    shotFx(o, new THREE.Vector3(...f.e), f.hit > 0, col, true, f.hit === 2 ? 2 : f.hit ? 1 : 0, eb);
-    for (const e of f.es ?? []) shotFx(o, new THREE.Vector3(...e), false, col, false);   // остальные дробины
-    hear(WEAPONS[f.w ?? 'pistol10']?.cls ?? 'pistol', f.o);
+    const o = new THREE.Vector3(...f.o), e0 = new THREE.Vector3(...f.e), col = PAL.tracer;
+    const cls = WEAPONS[f.w ?? 'pistol10']?.cls ?? 'pistol';
+    const info = f.hit === 2 ? enemyAt(e0) : undefined;
+    shotFx(o, e0, f.hit > 0, col, true, f.hit === 2 ? 2 : f.hit ? 1 : 0, info?.blood, { cls, robot: info?.robot });
+    for (const e of f.es ?? []) shotFx(o, new THREE.Vector3(...e), false, col, false, 0, undefined, { cls });
+    hear(cls, f.o);
   }), []);
+
   useFrame((_, dt) => {
+    dt = Math.min(dt, 0.05);
     while (queue.length) {
       const q = queue.shift()!;
-      const tr = tracers[next.current++ % TRACERS];
-      const len = q.from.distanceTo(q.to);
-      tr.m.position.copy(q.from); tr.m.lookAt(q.to); tr.m.scale.set(0.012, 0.012, len);
-      (tr.m.material as THREE.MeshBasicMaterial).color.set(q.color).lerp(new THREE.Color('#fff2c8'), 0.6);
-      tr.m.visible = true; tr.t = 0; tr.life = 0.09;
-      tr.s.position.copy(q.to); tr.s.visible = q.hit && q.on !== 2;   // искра — от металла и камня; в тело попадание показывает кровь, а не белый шар на плече
-      if (q.flash) { const L = lights[nextL.current++ % LIGHTS]; L.l.position.copy(q.from); L.l.intensity = 6; L.t = 0.06;
-        const F = flashes[nextF.current++ % FLASHES]; F.s.position.copy(q.from); F.s.scale.setScalar(0.28 + Math.random() * 0.18); (F.s.material as THREE.SpriteMaterial).rotation = Math.random() * 6.3; (F.s.material as THREE.SpriteMaterial).opacity = 1; F.s.visible = true; F.t = 0; }
-      if (q.on) {   // облачко навстречу стрелку: из тела — тёмная кровь (и чуть падает), от стены и земли — пыль (поднимается)
-        const back = q.from.clone().sub(q.to).normalize();
-        if (q.on === 2) { puff(q.to, back, q.blood ?? PAL.blood, 0.16, 0.35, -0.4); puff(q.to, back, q.blood ?? PAL.blood, 0.1, 0.25, 0.1); }
-        else { puff(q.to, back, PAL.sand, 0.14, 0.6, 0.5); if (Math.random() < 0.5) puff(q.to, back, PAL.concrete, 0.09, 0.45, 0.8); }
+      const cls: WeaponClass = q.opt?.cls ?? 'pistol';
+      const prof = SHOT_PROFILE[cls];
+      const delta = _v1.subVectors(q.to, q.from);
+      const len = Math.max(0.05, delta.length());
+      const dir = delta.clone().divideScalar(len);
+      // 1. Летящий объёмный трассер
+      const tr = tracers[idx.current.tr++ % TRACERS];
+      tr.from.copy(q.from); tr.dir.copy(dir); tr.len = len;
+      tr.speed = prof.speed; tr.streak = Math.min(len, prof.streak); tr.width = prof.width;
+      tr.dist = Math.min(len, Math.max(0.35, prof.streak * 0.35));
+      tr.active = true; tr.m.visible = true;
+      tr.mat.color.set(q.color); tr.mat.opacity = 1;
+      tr.to.copy(q.to); tr.on = q.on; tr.blood = q.blood; tr.robot = !!q.opt?.robot; tr.cls = cls;
+      if (q.opt?.normal) tr.normal.copy(q.opt.normal); else tr.normal.copy(dir).negate();
+      // на ближней дистанции (< 18 м) попадание показываем сразу в кадр выстрела, на дальней — при долёте трассера
+      if (len < 18) { tr.impactPending = false; triggerImpact(q.to, dir, q.on, tr.normal, q.blood, tr.robot, cls); }
+      else tr.impactPending = q.on > 0;
+      // 2. Дымный след в воздухе для винтовки/снайперки/револьвера/главной дробины
+      if (q.flash && prof.smoke && len > 1.2) {
+        const tl = trails[idx.current.trail++ % TRAILS];
+        tl.m.position.copy(q.from); tl.m.lookAt(q.to);
+        const w = cls === 'sniper' ? 0.042 : 0.028;
+        tl.m.scale.set(w, w, Math.min(len, 45));
+        tl.t = 0; tl.life = cls === 'sniper' ? 0.75 : 0.42; tl.baseOp = cls === 'sniper' ? 0.32 : 0.2;
+        tl.mat.opacity = tl.baseOp; tl.m.visible = true;
+      }
+      // 3. 3D-дульная вспышка + свет + пороховой дымок + гильза
+      if (q.flash) {
+        const sup = !!q.opt?.suppressed;
+        const L = lights[idx.current.l++ % LIGHTS];
+        L.l.position.copy(q.from); L.max = sup ? 2.5 : prof.light; L.l.intensity = L.max; L.t = sup ? 0.025 : 0.05;
+        const F = flashes[idx.current.f++ % FLASHES];
+        F.g.position.copy(q.from); F.g.lookAt(q.to); F.g.rotateZ(Math.random() * Math.PI * 2);
+        F.baseScale = (sup ? 0.14 : prof.flash) * (0.85 + Math.random() * 0.3);
+        F.g.scale.setScalar(F.baseScale); F.mat.opacity = 1;
+        (F.star.material as THREE.SpriteMaterial).opacity = sup ? 0.4 : 1;
+        F.star.scale.setScalar(0.55 + Math.random() * 0.25);
+        F.t = 0; F.life = sup ? 0.03 : 0.052; F.g.visible = true;
+        // короткий пороховой дымок из ствола
+        puff(q.from, dir, PAL.smokeGun, sup ? 0.07 : 0.11 + prof.flash * 0.12, 0.48, 0.55, 0.9, 0.35, sup ? 0.25 : 0.42);
+        if (cls === 'shotgun' || cls === 'revolver') puff(q.from, dir, PAL.smokeGun, 0.22, 0.65, 0.35, 1.3, 0.25, 0.45);
+        // летящая гильза (у револьвера гильзы остаются в барабане)
+        if (prof.shell) {
+          const right = q.opt?.right ? _v2.copy(q.opt.right) : _v2.crossVectors(dir, _up).normalize();
+          if (right.lengthSq() < 0.01) right.set(1, 0, 0);
+          const eject = q.opt?.eject ? _v3.copy(q.opt.eject) : _v3.copy(q.from).addScaledVector(dir, -0.22).addScaledVector(right, 0.05);
+          spawnShell(eject, right, dir, prof.shell === 'red');
+        }
       }
     }
-    for (const F of flashes) if (F.s.visible) { F.t += dt; (F.s.material as THREE.SpriteMaterial).opacity = Math.max(0, 1 - F.t / 0.05); if (F.t > 0.05) F.s.visible = false; }
-    for (const p of puffs) if (p.s.visible) {
-      p.t += dt; const k = p.t / p.life; if (k >= 1) { p.s.visible = false; continue; }
-      p.s.position.addScaledVector(p.v, dt); p.v.multiplyScalar(Math.exp(-dt * 4)); p.s.scale.setScalar(p.grow * (0.45 + 0.55 * Math.sqrt(k)));
-      (p.s.material as THREE.SpriteMaterial).opacity = (1 - k) * 0.85;
-    }
+
+    // обновление летящих трассеров
     for (const tr of tracers) {
-      if (!tr.m.visible && !tr.s.visible) continue;
-      tr.t += dt; const k = 1 - tr.t / tr.life;
-      (tr.m.material as THREE.MeshBasicMaterial).opacity = Math.max(0, k);
-      (tr.s.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 1 - tr.t / 0.15); tr.s.scale.setScalar(1 + tr.t * 3);
-      if (tr.t > tr.life) tr.m.visible = false;
-      if (tr.t > 0.15) tr.s.visible = false;
+      if (!tr.active) continue;
+      tr.dist += tr.speed * dt;
+      const head = Math.min(tr.len, tr.dist);
+      const tail = Math.max(0, tr.dist - tr.streak);
+      if (tr.impactPending && tr.dist >= tr.len) {
+        tr.impactPending = false;
+        triggerImpact(tr.to, tr.dir, tr.on, tr.normal, tr.blood, tr.robot, tr.cls);
+      }
+      const seg = head - tail;
+      if (seg <= 0.02 || tail >= tr.len) { tr.active = false; tr.m.visible = false; continue; }
+      tr.m.position.copy(tr.from).addScaledVector(tr.dir, tail);
+      tr.m.lookAt(_v1.copy(tr.from).addScaledVector(tr.dir, head));
+      const fade = Math.min(1, seg / Math.max(0.4, tr.streak * 0.45));
+      tr.m.scale.set(tr.width, tr.width, seg);
+      tr.mat.opacity = fade;
     }
-    for (const L of lights) { L.t -= dt; if (L.t <= 0) L.l.intensity = 0; }
+    // дымные следы
+    for (const tl of trails) {
+      if (!tl.m.visible) continue;
+      tl.t += dt; const k = tl.t / tl.life;
+      if (k >= 1) { tl.m.visible = false; continue; }
+      tl.mat.opacity = tl.baseOp * (1 - k) * (1 - k);
+      const w = tl.m.scale.x + dt * 0.09;
+      tl.m.scale.set(w, w, tl.m.scale.z);
+    }
+    // 3D-дульные вспышки
+    for (const F of flashes) {
+      if (!F.g.visible) continue;
+      F.t += dt; const k = F.t / F.life;
+      if (k >= 1) { F.g.visible = false; continue; }
+      const op = 1 - k * k;
+      F.mat.opacity = op; (F.star.material as THREE.SpriteMaterial).opacity = op;
+      F.g.scale.setScalar(F.baseScale * (1 + k * 0.35));
+    }
+    // дым и облачка попаданий
+    for (const p of puffs) {
+      if (!p.s.visible) continue;
+      p.t += dt; const k = p.t / p.life;
+      if (k >= 1) { p.s.visible = false; continue; }
+      p.v.y += p.grav * dt;
+      p.s.position.addScaledVector(p.v, dt); p.v.multiplyScalar(Math.exp(-dt * 3.8));
+      p.s.scale.setScalar(p.grow * (0.4 + 0.6 * Math.sqrt(k)));
+      (p.s.material as THREE.SpriteMaterial).opacity = (1 - k) * p.alpha;
+    }
+    // пробоины на стенах и земле
+    for (const h of holes) {
+      if (!h.m.visible) continue;
+      h.t += dt;
+      if (h.t >= h.life) { h.m.visible = false; continue; }
+      if (h.t > h.life - 4) h.mat.opacity = 0.9 * (h.life - h.t) / 4;
+    }
+    // латунные гильзы (InstancedMesh)
+    let shCount = 0;
+    for (let i = 0; i < SHELLS; i++) {
+      const s = shellInst.slots[i];
+      if (!s.alive) { _m4.makeScale(0, 0, 0); shellInst.im.setMatrixAt(i, _m4); continue; }
+      s.t += dt;
+      if (s.t >= s.life) { s.alive = false; _m4.makeScale(0, 0, 0); shellInst.im.setMatrixAt(i, _m4); continue; }
+      if (s.bounces < 3) {
+        s.v.y -= 9.8 * dt;
+        s.p.addScaledVector(s.v, dt);
+        s.r.x += s.rv.x * dt; s.r.y += s.rv.y * dt; s.r.z += s.rv.z * dt;
+        const fl = floorAt(s.p.x, s.p.z) + 0.012;
+        if (s.p.y < fl) {
+          s.p.y = fl; s.bounces++;
+          s.v.y = Math.abs(s.v.y) * 0.38; s.v.x *= 0.55; s.v.z *= 0.55; s.rv.multiplyScalar(0.5);
+          if (s.bounces >= 3 || s.v.y < 0.25) { s.bounces = 3; s.r.x = Math.PI / 2; s.r.z = 0; }
+        }
+      }
+      const fade = s.t > s.life - 0.6 ? Math.max(0.01, (s.life - s.t) / 0.6) : 1;
+      const sx = (s.red ? 1.45 : 1) * fade, sz = (s.red ? 1.6 : 1) * fade;
+      _q.setFromEuler(s.r); _m4.compose(s.p, _q, _s3.set(sx, sx, sz));
+      shellInst.im.setMatrixAt(i, _m4); shCount = i + 1;
+    }
+    shellInst.im.count = shCount; if (shCount > 0) shellInst.im.instanceMatrix.needsUpdate = true;
+    // горячие искры (InstancedMesh, вытянуты вдоль вектора скорости)
+    let spCount = 0;
+    for (let i = 0; i < SPARKS; i++) {
+      const s = sparkInst.slots[i];
+      if (!s.alive) { _m4.makeScale(0, 0, 0); sparkInst.im.setMatrixAt(i, _m4); continue; }
+      s.t += dt;
+      if (s.t >= s.life) { s.alive = false; _m4.makeScale(0, 0, 0); sparkInst.im.setMatrixAt(i, _m4); continue; }
+      s.v.y -= s.grav * dt; s.p.addScaledVector(s.v, dt); s.v.multiplyScalar(Math.exp(-dt * 2.5));
+      const fl = floorAt(s.p.x, s.p.z) + 0.01;
+      if (s.p.y < fl) { s.p.y = fl; s.v.y = Math.abs(s.v.y) * 0.45; s.v.x *= 0.7; s.v.z *= 0.7; }
+      const k = 1 - s.t / s.life, spd = s.v.length();
+      if (spd > 0.05) _q.setFromUnitVectors(_z, _v1.copy(s.v).divideScalar(spd)); else _q.identity();
+      _m4.compose(s.p, _q, _s3.set(k * 0.85, k * 0.85, s.len * k * Math.min(2.2, 0.4 + spd * 0.3)));
+      sparkInst.im.setMatrixAt(i, _m4); spCount = i + 1;
+    }
+    sparkInst.im.count = spCount; if (spCount > 0) sparkInst.im.instanceMatrix.needsUpdate = true;
+    // капли крови / щепки / обломки роботов
+    let dbCount = 0;
+    for (let i = 0; i < DEBRIS; i++) {
+      const d = debrisInst.slots[i];
+      if (!d.alive) { _m4.makeScale(0, 0, 0); debrisInst.im.setMatrixAt(i, _m4); continue; }
+      d.t += dt;
+      if (d.t >= d.life) { d.alive = false; _m4.makeScale(0, 0, 0); debrisInst.im.setMatrixAt(i, _m4); continue; }
+      d.v.y -= 10.5 * dt; d.p.addScaledVector(d.v, dt);
+      d.r.x += d.rv.x * dt; d.r.y += d.rv.y * dt; d.r.z += d.rv.z * dt;
+      const fl = floorAt(d.p.x, d.p.z) + 0.01;
+      if (d.p.y < fl) { d.p.y = fl; d.v.y = Math.abs(d.v.y) * 0.25; d.v.x *= 0.45; d.v.z *= 0.45; }
+      const k = Math.min(1, (d.life - d.t) / 0.18);
+      _q.setFromEuler(d.r); _m4.compose(d.p, _q, _s3.setScalar(d.s * k));
+      debrisInst.im.setMatrixAt(i, _m4); dbCount = i + 1;
+    }
+    debrisInst.im.count = dbCount; if (dbCount > 0) debrisInst.im.instanceMatrix.needsUpdate = true;
+    // точечные вспышки света
+    for (const L of lights) {
+      if (L.t > 0) { L.t -= dt; L.l.intensity = L.t > 0 ? L.max * (L.t / 0.05) : 0; }
+      else if (L.l.intensity !== 0) L.l.intensity = 0;
+    }
   });
-  return <>{tracers.map((t, i) => <group key={i}><primitive object={t.m} /><primitive object={t.s} /></group>)}{lights.map((L, i) => <primitive key={i} object={L.l} />)}
-    {flashes.map((F, i) => <primitive key={`f${i}`} object={F.s} />)}{puffs.map((p, i) => <primitive key={`p${i}`} object={p.s} />)}
-    <Grenades /><NadeArc /><Booms /></>;
+  return <>
+    {tracers.map((t, i) => <primitive key={`tr${i}`} object={t.m} />)}
+    {trails.map((t, i) => <primitive key={`tl${i}`} object={t.m} />)}
+    {lights.map((L, i) => <primitive key={`l${i}`} object={L.l} />)}
+    {flashes.map((F, i) => <primitive key={`f${i}`} object={F.g} />)}
+    {puffs.map((p, i) => <primitive key={`p${i}`} object={p.s} />)}
+    {holes.map((h, i) => <primitive key={`h${i}`} object={h.m} />)}
+    <primitive object={shellInst.im} /><primitive object={sparkInst.im} /><primitive object={debrisInst.im} />
+    <Grenades /><NadeArc /><Booms />
+  </>;
 }

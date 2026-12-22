@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import type { CharOpts } from './char/character';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { CARS, SURFACE_REGIONS, HUTS, HOUSES, SALOON, halfX, halfZ, RUST_ROOMS, H17, H17_LIDS, nearBoxes, floorAt, terrainAt, RIDES, cabState, WORLD, PS, WEAPONS, LISA, KLOD, SKIN_TONES, levelAt, ceilAt, weaponOf, WEAPON_IDS, GRENADE, skillValue, spreadNow, nadeLaunch, nadeStep, ITEMS, MELEE, KICK, meleeKind, meleeTarget, radEffects, RAD_GLOW_TIER, type Anim, type Box, type RosterEntry, type Look, INTERACT, rayBox, rayTerrain, workOf, spotOf, type Interactable, type Work } from '@db/shared';
+import { CARS, ENEMIES, REGIONS, SURFACE_REGIONS, HUTS, HOUSES, SALOON, halfX, halfZ, RUST_ROOMS, H17, H17_LIDS, nearBoxes, floorAt, terrainAt, RIDES, cabState, WORLD, PS, WEAPONS, LISA, KLOD, SKIN_TONES, levelAt, ceilAt, weaponOf, WEAPON_IDS, GRENADE, skillValue, spreadNow, nadeLaunch, nadeStep, ITEMS, MELEE, KICK, meleeKind, meleeTarget, radEffects, RAD_GLOW_TIER, type Anim, type Box, type RosterEntry, type Look, INTERACT, rayBox, rayTerrain, workOf, spotOf, type Interactable, type Work } from '@db/shared';
 import { build, buildKey, nearPiece, placeNow, topCamera } from './build';
 import { KLOD_LOOK } from './klodLook';
 import { Spark } from './Spark';
@@ -49,10 +49,11 @@ import { LevelLights, Warmup, useLamps, outdoors } from './lights';
 import { prefs } from './settings';
 import { PAL } from './style/palette';
 import { WEAR_OUT } from './style/wear';
+import { clampCameraSafe, nearHeaders, resolveThirdPersonCamera, sweepBoxes } from './cameraCollide';
 
 /** Перекрытия тонкие, а луч камеры идёт полого: край кадра пролезал сквозь потолок и показывал соседний этаж.
- *  Камера остаётся на том же этаже, что и голова: не ближе 0,22 м к плите сверху и снизу */
-const LID = 0.28;
+ *  Камера остаётся на том же этаже, что и голова: не ближе 0,34 м к плите сверху (ниже балок) и снизу */
+const LID = 0.34;
 function underSlab(c: THREE.Vector3, pivot: THREE.Vector3) {
   const head = pivot.y;
   const clampCeil = (low: number, pad = LID) => { if (head < low && c.y > low - pad) c.y = Math.max(head - 0.6, low - pad); };
@@ -96,7 +97,7 @@ function roomEdge(p: THREE.Vector3, c: THREE.Vector3): number {
 export function Game() {
   return (
     <>
-      <Canvas shadows={Q.shadows ? 'percentage' : false} dpr={Q.dprStart} camera={{ fov: 70, near: 0.1, far: 120 }} gl={{ antialias: !POSTFX, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
+      <Canvas shadows={Q.shadows ? 'percentage' : false} dpr={Q.dprStart} camera={{ fov: 70, near: 0.1, far: 120 }} gl={{ antialias: !POSTFX, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.08 }}
         onCreated={({ gl, camera, scene }) => Object.assign(window, { __THREE: THREE, __gl: gl, __cam: camera, __scene: scene })}>
         <Scene />
         {!LOW && <AutoRes />}
@@ -111,15 +112,18 @@ export function Game() {
  *  есть запас — поднимаем обратно до потолка пресета (quality.ts). Работает всегда, не только с постобработкой: без неё Мак с ретиной
  *  рисовал в плотности 2 со сглаживанием MSAA — 5 млн пикселей на кадр, отсюда 7–19 кадров в убежище и пустоши (стенд 19.12.2026). */
 function AutoRes() {
-  const setDpr = useThree(s => s.setDpr), k = useRef({ dpr: Q.dprStart, t: 0, n: 0, cool: 0 });
+  const setDpr = useThree(s => s.setDpr), k = useRef({ dpr: Q.dprStart, t: 0, n: 0, cool: 0, low: 0, up: 0, hold: 0 });
   useEffect(() => { setDpr(k.current.dpr); }, [setDpr]);
   useFrame((_, dt) => {
     const s = k.current, pin = (window as any).__dprPin as number | null | undefined;   // пульт: dpr <n> — закрепить для замеров
     if (pin) { if (s.dpr !== pin) { s.dpr = pin; setDpr(pin); } return; }
     s.t += dt; s.n++; if (s.t < 1.5) return;
     const fps = s.n / s.t; s.t = 0; s.n = 0; if (combatUI.loading || document.hidden || (s.cool -= 1.5) > 0) return;   // загрузка, фон и только что сменили — не судим
-    const d = fps < Q.fpsLow ? Math.max(Q.dprMin, s.dpr - 0.25) : fps > Q.fpsHigh ? Math.min(Q.dprMax, s.dpr + 0.25) : s.dpr;
-    if (d !== s.dpr) { s.cool = d < s.dpr ? 3 : 6; s.dpr = d; setDpr(d); }   // вверх — осторожнее: иначе качели
+    // смена плотности видна глазом (вся картинка на миг мылится), поэтому — только если просело или есть запас несколько замеров подряд;
+    // подняли и тут же просели — минуту не пробуем снова: иначе качели
+    s.low = fps < Q.fpsLow ? s.low + 1 : 0; s.up = fps > Q.fpsHigh ? s.up + 1 : 0; s.hold = Math.max(0, s.hold - 1);
+    const d = s.low >= 2 ? Math.max(Q.dprMin, s.dpr - 0.25) : s.up >= 4 && !s.hold ? Math.min(Q.dprMax, s.dpr + 0.25) : s.dpr;
+    if (d !== s.dpr) { if (d < s.dpr) s.hold = 40; s.cool = 3; s.low = s.up = 0; s.dpr = d; setDpr(d); }
   });
   return null;
 }
@@ -172,7 +176,7 @@ function SunFollow() {
     SO.copy(SR).multiplyScalar(da).addScaledVector(SU, db); L.position.add(SO);
     L.target.position.set(x, y, z).add(SO); L.target.updateMatrixWorld();
   });
-  return <><hemisphereLight ref={hemi} args={['#c9d8e6', '#2a2418', 0.55]} /><directionalLight ref={l} intensity={1.1} castShadow shadow-mapSize={[Q.shadowSize, Q.shadowSize]} shadow-bias={-0.0004} shadow-normalBias={Q.shadowSize > 2048 ? 0.02 : 0.035} shadow-radius={Q.shadowSize > 2048 ? 3.5 : 2.5}
+  return <><hemisphereLight ref={hemi} args={['#c9d8e6', '#2a2418', 0.55]} /><directionalLight ref={l} intensity={1.1} castShadow shadow-mapSize={[Q.shadowSize, Q.shadowSize]} shadow-bias={-0.0003} shadow-normalBias={Q.shadowSize > 2048 ? 0.035 : 0.055} shadow-radius={Q.shadowSize > 2048 ? 3.0 : 2.2}
     shadow-camera-left={-22} shadow-camera-right={22} shadow-camera-top={22} shadow-camera-bottom={-22} /></>;
 }
 
@@ -259,7 +263,7 @@ function seatFacing(carYaw: number, m: Motion, lookYaw: number, face = 0) {
 function stepPose(m: Motion, s: Step) { if (s.clip) { m.sit = undefined; m.ride = s.clip; m.aim = false; } if (s.facing !== undefined) m.facing = s.facing; }
 const carAt = new THREE.Vector3(), seatAt = new THREE.Vector3();
 const ray = new THREE.Raycaster();
-const tmp = new THREE.Vector3(), dir = new THREE.Vector3(), headPos = new THREE.Vector3(), fwd = new THREE.Vector3(), muzzle = new THREE.Vector3();
+const tmp = new THREE.Vector3(), dir = new THREE.Vector3(), headPos = new THREE.Vector3(), fwd = new THREE.Vector3(), muzzle = new THREE.Vector3(), camRight = new THREE.Vector3(), camUp = new THREE.Vector3(), hitNormal = new THREE.Vector3(), nMat3 = new THREE.Matrix3();
 
 function useRoster() {
   const [v, setV] = useState(0);
@@ -441,30 +445,56 @@ function LocalPlayer() {
       g.current.updateMatrixWorld(true);
       // глаза — над точкой, где стоит игрок; от головы модели берём только высоту и сглаживаем её: иначе на бегу картинку трясёт
       const eye = head ? head.getWorldPosition(headPos).y - y + 0.1 : 1.62 * height; eyeY.current = eyeY.current ? THREE.MathUtils.damp(eyeY.current, m.anim === 'crouch' || m.state !== PS.Ok ? eye : Math.max(eye, 1.55 * height), 9, dt) : eye;
-      headPos.set(x, y + eyeY.current, z); camera.position.copy(headPos).add(dir.set(0, 0, -0.12).applyEuler(camera.rotation));
+      headPos.set(x, y + eyeY.current, z);
+      dir.set(0, 0, -1).applyEuler(camera.rotation).normalize();
+      const fpBoxes = [...nearBoxes(WORLD.boxes, x, z), ...nearHeaders(x, z, 6)];
+      const fpFwd = sweepBoxes(headPos, dir, 0.12, fpBoxes, 0.14);
+      camera.position.copy(headPos).addScaledVector(dir, fpFwd);
     } else {
-      // от 3-го лица: за правым плечом (в прицеле — ближе), камера не проходит сквозь стены
+      // от 3-го лица: за правым плечом (в прицеле — ближе); каждый кадр проверяем объёмный sweep по коробкам мира + перемычкам + 5 лучей по мешам (#170, #171)
       const crouch = seat ? 0.95 - seat[3] : m.anim === 'crouch' ? 0.45 : m.state !== PS.Ok ? 1.1 : 0;
       const big = !!car && CARS[car.car.type].h > 2.4, carUp = big ? 2.9 : 1.95, carBack = big ? 9 : 6.2;   // автобус выше и длиннее: смотрим над крышей
-      const pivot = !car ? tmp.set(x, y + 1.6 * height - crouch, z) : drv ? tmp.set(car.pose.x, car.pose.y + carUp, car.pose.z) : tmp.set(car.pose.x, car.pose.y + carUp, car.pose.z).lerp(dir.set(x, y + (car.sit === 'sit' ? 1.75 : 1.65), z), zoom.current);   // пассажир видит машину так же, как водитель; в прицеле — с своего места
-      if (car && trip) pivot.lerp(dir.set(x, y + 1.6 * height, z), 1 - trip.k);   // камера отъезжает к машине вместе с посадкой
-      // сначала вбок — плечо (у стены прижимается к голове), потом прямо назад: в узких тоннелях камера не упирается в боковую стену
+      const pivot = !car ? tmp.set(x, y + 1.6 * height - crouch, z) : drv ? tmp.set(car.pose.x, car.pose.y + carUp, car.pose.z) : tmp.set(car.pose.x, car.pose.y + carUp, car.pose.z).lerp(dir.set(x, y + (car.sit === 'sit' ? 1.75 : 1.65), z), zoom.current);
+      if (car && trip) pivot.lerp(dir.set(x, y + 1.6 * height, z), 1 - trip.k);
       const level = scene.getObjectByName('level');
-      const free = (d: THREE.Vector3, far: number) => {   // дым, свет и таблички камеру не держат
-        if (!level) return far; ray.set(pivot, d); ray.far = far + 0.25; ray.camera = camera;   // без камеры three ругается на каждую табличку-спрайт в уровне
-        const hit = (nearby.length ? ray.intersectObjects(nearby, true) : ray.intersectObject(level, true)).find(h => !((h.object as THREE.Mesh).material as THREE.Material)?.transparent); return hit ? Math.max(0, hit.distance - 0.25) : far;
-      };
-      const side = dir.set(1, 0, 0).applyEuler(camera.rotation); camTurn.current ^= 1; if (camTurn.current) camSide.current = free(side, 0.62); pivot.addScaledVector(side, drv ? 0 : car ? camSide.current * zoom.current : camSide.current);   // лучи по очереди: плечо и спина через кадр
+      const rayTargets = nearby.length ? nearby : level ? [level] : [];
+      const rayMesh = rayTargets.length ? (o: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }, far: number) => {
+        ray.ray.origin.set(o.x, o.y, o.z); ray.ray.direction.set(d.x, d.y, d.z); ray.near = 0; ray.far = far + 0.24; ray.camera = camera;
+        const hit = ray.intersectObjects(rayTargets, true).find(h => !((h.object as THREE.Mesh).material as THREE.Material)?.transparent);
+        return hit ? Math.max(0, hit.distance - 0.24) : far;
+      } : undefined;
+      camRight.set(1, 0, 0).applyEuler(camera.rotation).normalize();
+      camUp.set(0, 1, 0).applyEuler(camera.rotation).normalize();
       const back = dir.set(0, 0.12 - 0.06 * zoom.current, 1).applyEuler(camera.rotation).normalize();
-      const full = drv ? carBack : car ? carBack - (carBack - 1.8) * zoom.current : 3.1 - 1.7 * zoom.current; if (!camTurn.current) { camBack.current = free(back, full); camFull.current = full; }
-      const want = Math.max(0.45, camBack.current >= camFull.current ? full : Math.min(full, camBack.current));
-      camDist.current = want < camDist.current ? want : THREE.MathUtils.lerp(camDist.current, want, 1 - Math.exp(-dt * 6));
-      camera.position.copy(pivot).addScaledVector(back, camDist.current);
-      if (levelAt(pivot.x) === 4 && pivot.y - terrainAt(pivot.x, pivot.z) < 2.6) { const k = roomEdge(pivot, camera.position); if (k < 1) { camDist.current = Math.max(0.5, camDist.current * k); camera.position.copy(pivot).addScaledVector(back, camDist.current); } }
-      if (!car) underSlab(camera.position, pivot);
-      // прижаты к стене — камере нет места: временно смотрим из глаз, с руками в кадре (запас 0.85/1.25, чтобы не мигало)
-      m.near = !car && m.state === PS.Ok && want < (m.near ? 0.95 : 0.6);
-      if (m.near) camera.position.set(x, y + 1.62 * height - crouch, z).add(dir.set(0, 0.04, -0.1).applyEuler(camera.rotation));
+      const full = drv ? carBack : car ? carBack - (carBack - 1.8) * zoom.current : 3.1 - 1.7 * zoom.current;
+      const wantSide = drv ? 0 : car ? 0.62 * zoom.current : 0.62;
+      const camBoxes = [...nearBoxes(WORLD.boxes, pivot.x, pivot.z), ...nearHeaders(pivot.x, pivot.z, 10)];
+      const useRegions = levelAt(pivot.x) !== 4 || pivot.y - terrainAt(pivot.x, pivot.z) < 2.6;
+      const res = resolveThirdPersonCamera({ head: pivot, right: camRight, up: camUp, back, wantSide, wantBack: full, boxes: camBoxes, regions: useRegions ? REGIONS : undefined, rayMesh, margin: 0.24 });
+      camSide.current = res.side; camBack.current = res.dist; camFull.current = full;
+      const want = Math.min(full, res.dist);
+      camDist.current = want < camDist.current ? want : THREE.MathUtils.lerp(camDist.current, want, 1 - Math.exp(-dt * 8));
+      camera.position.set(res.pivot.x + back.x * camDist.current, res.pivot.y + back.y * camDist.current, res.pivot.z + back.z * camDist.current);
+      if (levelAt(pivot.x) === 4 && pivot.y - terrainAt(pivot.x, pivot.z) < 2.6) {
+        const k = roomEdge(pivot, camera.position);
+        if (k < 1) { camDist.current = Math.max(0.25, camDist.current * k); camera.position.set(res.pivot.x + back.x * camDist.current, res.pivot.y + back.y * camDist.current, res.pivot.z + back.z * camDist.current); }
+      }
+      if (!car) {
+        underSlab(camera.position, pivot);
+        // страховка после underSlab: сдвиг вниз от потолка не может вдавить камеру в дверную перемычку или стену (#170)
+        const safe = clampCameraSafe(camera.position, pivot, camBoxes, 0.21);
+        camera.position.set(safe.x, safe.y, safe.z);
+        camDist.current = Math.min(camDist.current, Math.hypot(safe.x - res.pivot.x, safe.y - res.pivot.y, safe.z - res.pivot.z));
+      }
+      // прижаты к стене — камере нет места: временно смотрим из глаз, с руками в кадре (гистерезис, чтобы не мигало)
+      const headClear = Math.hypot(camera.position.x - pivot.x, camera.position.y - pivot.y, camera.position.z - pivot.z);
+      m.near = !car && m.state === PS.Ok && Math.min(want, headClear) < (m.near ? 0.85 : 0.56);
+      if (m.near) {
+        headPos.set(x, y + 1.62 * height - crouch, z);
+        fwd.set(0, 0, -1).applyEuler(camera.rotation).normalize();
+        const safeFwd = sweepBoxes(headPos, fwd, 0.08, camBoxes, 0.14);
+        camera.position.copy(headPos).addScaledVector(fwd, safeFwd);
+      }
     }
     const free = (window as any).__free as number[] | null; if (free) { camera.position.set(free[0], free[1], free[2]); camera.lookAt(free[3], free[4], free[5]); }   // снимки мест: e2e/look-at.mjs
     // граната: удержание G — дуга броска (дольше держишь — дальше), отпустил — бросок
@@ -523,11 +553,13 @@ function LocalPlayer() {
         const dirs = w.pellets ? Array.from({ length: w.pellets }, () => jitter(center.clone(), w.spread)) : [center];
         const p = camera.position, R = (d: THREE.Vector3): [number, number, number] => [r5(d.x), r5(d.y), r5(d.z)], seen: ([number, number] | 0)[] = [];
         net.vitals.ammo--;                                   // предсказание счётчика; сервер поправит следующим снимком
-        vm.kick = 1; m.shotAt = performance.now(); m.shotK = recoilK(w.kick);
+        vm.kick = 1; vm.kickAt = performance.now(); m.shotAt = performance.now(); m.shotK = recoilK(w.kick);
         // дуло: от 1-го лица — у модели в руках перед камерой, от 3-го — у ствола в руке персонажа
         if ((m.fp || m.near) && vm.muzzle) muzzle.copy(vm.muzzle);
         else { let gun: THREE.Object3D | null = null; g.current.traverse(o => { if (o.userData.id === v.weapon) gun = o; });
           if (gun) (gun as THREE.Object3D).children[0].localToWorld(muzzle.set(...w.muzzle)); else muzzle.set(x, y + 1.4, z); }
+        camRight.set(1, 0, 0).applyEuler(camera.rotation).normalize();
+        const suppressed = w.noise < 15;
         // свои трассеры — сразу (не ждём сервер): от ствола до первой преграды
         const targets = [scene.getObjectByName('level')!, scene.getObjectByName('enemies')!].filter(Boolean);
         dirs.forEach((d, i) => {
@@ -535,7 +567,11 @@ function LocalPlayer() {
           ray.set(p, d); ray.near = Math.max(0, tmp.set(x, y + 1.6, z).sub(p).dot(d) - 0.3); ray.far = ray.near + w.range;
           const hit = ray.intersectObjects(targets, true)[0], eid = hit?.object.userData.eid; ray.near = 0; seen.push(eid !== undefined ? [eid, r3(hit.point.y)] : 0);
           const end = hit?.point ?? p.clone().addScaledVector(d, w.range);
-          if (i < 5 || hit) shotFx(muzzle.clone(), end.clone(), !!hit, me?.color ?? '#ffd27a', i === 0, eid !== undefined ? 2 : hit ? 1 : 0, eid !== undefined ? bloodFor(net.enemies.get(eid)?.type) : undefined);
+          let nVec: THREE.Vector3 | undefined;
+          if (hit?.face) { nVec = hitNormal.copy(hit.face.normal).applyMatrix3(nMat3.getNormalMatrix(hit.object.matrixWorld)).normalize().clone(); if (nVec.dot(d) > 0) nVec.negate(); }
+          const foe = eid !== undefined ? net.enemies.get(eid) : undefined;
+          const isBot = foe ? !!ENEMIES[foe.type]?.robot : false;
+          if (i < 5 || hit) shotFx(muzzle.clone(), end.clone(), !!hit, PAL.tracer, i === 0, eid !== undefined ? 2 : hit ? 1 : 0, eid !== undefined ? bloodFor(foe?.type) : undefined, { cls: w.cls, normal: nVec, robot: isBot, right: camRight.clone(), suppressed });
         });
         net.fire([r3(p.x), r3(p.y), r3(p.z)], R(dirs[0]), dirs.slice(1).map(R), v.weapon, seen);
         gunshot(w.cls);
@@ -543,7 +579,7 @@ function LocalPlayer() {
         const kick = w.kick * (net.aim ? 0.75 : 1) * (crouch ? 0.8 : 1);
         look.pitch = Math.min(0.9, look.pitch + kick); recoil.current += kick * 0.6;
         look.yaw += (Math.random() - 0.5) * 2 * w.sway;
-        if (w.cls === 'sniper' || w.cls === 'shotgun' || w.cls === 'revolver') combatUI.shake = Math.max(combatUI.shake, 0.12);
+        combatUI.shake = Math.max(combatUI.shake, w.cls === 'sniper' || w.cls === 'shotgun' || w.cls === 'revolver' ? 0.16 : 0.045);
       }
     }
   });

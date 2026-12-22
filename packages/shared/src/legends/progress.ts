@@ -6,7 +6,7 @@ import type { ItemDef } from '../items.ts';
 import { CHIP_RATES } from './casino.ts';
 import { HALLS, type HallId } from './halls.ts';
 import { pw, PLATEAU, ARCH_BOOTHS, ARCH_KASSY, PARK_BENCHES, CAROUSEL_BENCH_R, KVASS, TOLK_STALLS, PROSPECT_SHOPS, CARAVANS } from './plateau.ts';
-import { AUTO_DOOR, AUTO_FRONT_Z, FACADE_Z, cafeCounter } from './prospekt.ts';
+import { AUTO_DOOR, AUTO_FRONT_Z, FACADE_Z, IZOB_HALL, cafeCounter } from './prospekt.ts';
 
 const K = (sex: 'm' | 'f', skin: number, hair: string, hairColor: string, suit: string, trim: string, o: NpcLook = {}): NpcLook => ({ sex, skin, hair, hairColor, suit, trim, beard: false, height: 1, build: 0.5, dirt: 0.05, mood: 'calm', ...o });
 export interface ProgressDweller { id: string; name: string; x: number; z: number; yaw: number; look: NpcLook; talk: true; /** виден, когда флаг есть / пока флага нет */ show?: string; gone?: string }
@@ -88,6 +88,7 @@ export const PROGRESS_FOLK: ProgressFolk[] = [
   F('zf_barker2', 'Зазывала Люся', [AUTO_DOOR.x + 4.3, AUTO_FRONT_Z - 2.5], -0.25, K('f', 1, 'Hair_Long', '#e0c080', '#d9a62c', '#2a2a30', { mood: 'smile', build: 0.4 })),
   F('zf_cafe_luna', 'Буфетчица Аглая', [cafeCounter(PROSPECT_SHOPS[0])[0], FACADE_Z - 5.85], 0, K('f', 0, 'Hair_SimpleParted', '#6a4a3a', '#e8dfc8', '#c94f3d', { mood: 'smile', build: 0.6 })),
   F('zf_cafe_rodnik', 'Газировщик Тимофей', [cafeCounter(PROSPECT_SHOPS[1])[0], FACADE_Z - 5.85], 0, K('m', 0, 'Hair_Buzzed', '#cfcac0', '#e8dfc8', '#3e4f66', { build: 0.55 })),
+  { ...F('zf_izobilie', 'Завмаг Галина Сергеевна', IZOB_HALL.clerk, 0, K('f', 1, 'Hair_SimpleParted', '#5a3a2a', '#e8dfc8', '#5e8c86', { mood: 'smile', build: 0.65 })), shop: 'izobilie', at: pw(IZOB_HALL.shopAt[0], IZOB_HALL.shopAt[1]) },
 ];
 
 const say = (who: string) => (text: string, options?: DlgOption[], end?: string): DlgNode => ({ who, text, ...(options ? { options } : {}), ...(end ? { end } : {}) });
@@ -121,7 +122,7 @@ const FOLK_DIALOGS: Record<string, Record<string, DlgNode>> = (() => {
   const id = say('Ламповщица Ида'), gr = say('Шинник Гриня'), ke = say('Радист Кеша'), ma = say('Тётка Маланья');
   const ad = say('Доктор Ада Кесс'), gv = say('Лёха «Гвоздь» Пряхин'), sh = say('Шиша, человек Короля Покрышек'), oh = say('Лейтенант Охрименко'), sa = say('Интендант Ордена брат Савел');
   const fi = say('Зазывала Фима'), lu2 = say('Зазывала Люся'), ag = say('Буфетчица Аглая'), ti = say('Газировщик Тимофей');
-  const ra = say('Квасница Раиса'), ev = say('Пенсионер Евлампий Петрович'), kp = say('Тётя Капитолина'), ya = say('Студент Ярик');
+  const ra = say('Квасница Раиса'), ev = say('Пенсионер Евлампий Петрович'), kp = say('Тётя Капитолина'), ya = say('Студент Ярик'), gs2 = say('Завмаг Галина Сергеевна');
   return {
     zf_gardener: {
       start: g('Тюльпаны не топчите, товарищ. Они тут дороже вас стоят. Шучу. Ненамного.', [{ text: 'Откуда вода на всё это?', ok: 'water' }, { text: 'Цветы кто-то ворует?', ok: 'thief' }, bye()]),
@@ -362,6 +363,12 @@ const FOLK_DIALOGS: Record<string, Record<string, DlgNode>> = (() => {
       start: ti('Газировка! Без сиропа — даром, подходите к прилавку. С сиропом — для гостей Шпиля.', [{ text: 'Почему даром?', ok: 'free' }, bye('Спасибо.')]),
       free: ti('Вода своя, со скважины под Шпилем. Директор велел: чтобы видели, что у Выставки воды — хоть залейся. За Аркой её по литру продают.', [ok()]),
       bye: ti('Стакан оставьте на прилавке, я помою.', undefined, 'bye'),
+    },
+    zf_izobilie: {
+      start: gs2('Добро пожаловать в гастроном «Изобилие»! Учёт окончен — прилавки полные, берите, что приглянулось.', [{ text: 'Откуда столько продуктов?', ok: 'stock' }, { text: 'А почему недавно было закрыто?', ok: 'audit' }, bye('Осмотрюсь пока.')]),
+      stock: gs2('Склады Дирекции и оранжереи под куполом. Тушёнка, мёд, чистая вода, лекарства — всё по твёрдым ценам.', [ok()]),
+      audit: gs2('Пересчитывали каждую банку перед открытием сезона. Недостачи нет, всё по ведомости.', [ok()]),
+      bye: gs2('Подходите к прилавку — отпущу без очереди.', undefined, 'bye'),
     },
   };
 })();

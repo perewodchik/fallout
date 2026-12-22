@@ -99,10 +99,10 @@ test('просьбы: «помолчи», «жги», «подколи», «ра
   assert.match(await ask('Клод, за мной'), /Иду|рядом|след/); assert.equal(k.body!.order.k, 'follow'); await ask('Клод, стой'); assert.equal(k.body!.order.k, 'stay');
 });
 test('розыгрыши безвредны: доигрываются до конца и обрываются, если рядом враг', () => {
-  const { r, sent, k, p: [v, m] } = room(['Вася', 'Маша']); run(r, 1); put(v, 588, 470); put(m, 589, 472); put(k.body as any, 590, 470);
-  for (const q of PRANKS) { sent.length = 0; const hp = [v.hp, m.hp], inv = { ...v.inv }; assert.ok(k.jokes.prank(v, q.id), q.id); run(r, 9); const t = said(sent); assert.ok(t.length >= 2, `${q.id}: ${t}`); assert.ok(!t.some(s => /[{}]/.test(s)), t.join()); assert.deepEqual([v.hp, m.hp], hp); for (const [i, n] of Object.entries(inv)) assert.ok((v.inv[i] ?? 0) >= (n as number)); put(k.body as any, 590, 470); }
+  const { r, sent, k, p: [v, m] } = room(['Вася', 'Маша']); run(r, 1); put(v, 550, 440); put(m, 551, 442); put(k.body as any, 552, 440);
+  for (const q of PRANKS) { sent.length = 0; const hp = [v.hp, m.hp], inv = { ...v.inv }; assert.ok(k.jokes.prank(v, q.id), q.id); run(r, 9); const t = said(sent); assert.ok(t.length >= 2, `${q.id}: ${t}`); assert.ok(!t.some(s => /[{}]/.test(s)), t.join()); assert.deepEqual([v.hp, m.hp], hp); for (const [i, n] of Object.entries(inv)) assert.ok((v.inv[i] ?? 0) >= (n as number)); put(k.body as any, 552, 440); }
   assert.ok(k.body!.glitch <= 0 && k.body!.spin <= 0);
-  k.jokes.prank(v, 'freeze'); run(r, 0.3); assert.ok(k.body!.glitch > 0); const e = r.spawnAt(ENEMIES.raider, 596, 470); e.state = ES.Chase; e.stun = 99; sent.length = 0; run(r, 0.4); assert.ok(k.body!.glitch <= 0, 'в бою не дурачится');
+  k.jokes.prank(v, 'freeze'); run(r, 0.3); assert.ok(k.body!.glitch > 0); const e = r.spawnAt(ENEMIES.raider, 558, 440); e.state = ES.Chase; e.stun = 99; sent.length = 0; run(r, 0.4); assert.ok(k.body!.glitch <= 0, 'в бою не дурачится');
 });
 test('за рулём: ждёт отряд, довозит до каждого места на каждой машине и никого не сбивает', () => {
   for (const to of DRIVE_PLACES) for (const park of PARKING.slice(0, 3)) {

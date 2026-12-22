@@ -37,6 +37,7 @@ import { V156_DWELLERS, V156_INTERACT, V156_DIALOGS, V156_MITRICH } from './vaul
 import { V189_DWELLERS, V189_INTERACT, V189_DIALOGS } from './vaults/v189.ts';
 import { V163_DWELLERS, V163_INTERACT, V163_DIALOGS } from './vaults/v163.ts';
 import { V174_DWELLERS, V174_INTERACT, V174_DIALOGS } from './vaults/v174.ts';
+import { STORY_BOXES, STORY_DWELLERS, STORY_INTERACT, STORY_DIALOGS } from './legends/storyMissions.ts';
 import type { Box, BoxKind } from './world.ts';
 import type { Interactable, Npc, NpcLook, DlgNode } from './mission.ts';
 import type { Container } from './items.ts';
@@ -190,6 +191,9 @@ function scrapWall(ax: number, az: number, bx: number, bz: number, gaps: [number
 export const WHEEL = { x0: 302, x1: 358, z0: -28, z1: 28, gate: [-3, 3] as [number, number] };
 /** Где стоит привратник Ржавый: снаружи, у южного столба ворот, лицом к дороге */
 export const WHEEL_RZHAVY: [number, number] = [361.4, -3.9];
+/** Застава Хмыря: сам Хмырь перед шлагбаумом и граница самого поста */
+export const HMYR_BOSS_POS: [number, number] = [1049.4, 45.8];
+export const HMYR_ZONE = { x0: 1052.5, x1: 1074, z0: 32, z1: 62 };
 /** Гора Мусора: стены, ворота на западе и востоке, улица z = 60 */
 export const GORA = { x0: 1278, x1: 1382, z0: 22, z1: 98, gate: [56, 64] as [number, number] };
 /** Вышки Колеса: на площадке — стрелок (высота площадки — fly у raider_tower) */
@@ -242,6 +246,7 @@ export const PLACE_BOXES: Box[] = [
   B(1306, 79.2, 1.2, 0.7, 'locker', 1.8), B(1367.6, 83.2, 1, 0.8, 'safe', 1.2), B(1340.6, 79.6, 1, 0.6, 'locker', 1.1),
   // ——— Тихая Гавань ———
   B(993, 244, 3, 7, 'trailer', 2.8), B(1001, 247, 3, 7, 'trailer', 2.8), B(1019, 244, 3, 7, 'trailer', 2.8), B(1027, 247, 3, 7, 'trailer', 2.8), B(1010, 262, 7, 3, 'trailer', 2.8),
+  B(1016.2, 248.4, 1.0, 0.8, 'crate', 0.8), B(1010.0, 259.8, 1.2, 0.7, 'desk', 0.78), B(1029.0, 256.4, 0.9, 0.7, 'safe', 0.8),
   // ——— «Буревестник» ———
   // оболочка дирижабля 40 × 9 м лежит брюхом (рисует Envelope в Places.tsx по середине коробки hull); столкновения — по сечению эллипсоида, хвост — каркас
   B(1252, 298, 22, 8.8, 'hull', 6.5), B(1266.5, 298, 7, 7, 'prop', 5.5), B(1272, 298, 4, 4.2, 'prop', 3.8), B(1237.5, 298, 7, 7, 'prop', 5.5), B(1233.3, 298, 2.2, 5, 'prop', 4),
@@ -250,8 +255,9 @@ export const PLACE_BOXES: Box[] = [
   B(1267, 311, 1, 0.8, 'safe', 1.2),
   // ——— стоянка Почтаря (Points.tsx: postBooth, повёрнута лицом к дороге): задняя стенка, щиток, тумба для писем (у полок стоит бочка); середина свободна для робота ———
   B(POSTMAN_BOOTH[0] - 0.95, POSTMAN_BOOTH[1], 0.2, 2.8, 'prop', 2.4), B(POSTMAN_BOOTH[0] - 0.74, POSTMAN_BOOTH[1] - 0.86, 0.34, 0.5, 'prop', 1.3), B(POSTMAN_BOOTH[0] + 0.62, POSTMAN_BOOTH[1] - 1.05, 0.44, 0.48, 'prop', 1.05),
-  // ——— Застава Хмыря: машины поперёк дороги, проезд посередине ———
+  // ——— Застава Хмыря: машины поперёк дороги, будка поста и шлагбаум посередине ———
   B(1053, 41, 2.2, 5, 'wreck', 1.6), B(1053, 55.5, 2.2, 5, 'wreck', 1.6), B(1061, 41.5, 2, 2, 'tyres', 2.2), B(1061, 54.5, 2, 2, 'tyres', 2.2),
+  B(1050.6, 43.6, 1.4, 1.4, 'prop', 2.4),
   B(1066, 37, 4, 3, 'tent', 2.2), B(1064.4, 41.6, 1.2, 1.2, 'crate', 1.0),
   // ——— Хутор ———
   B(1300.6, 608.2, 1.2, 0.8, 'locker', 1.1),
@@ -269,6 +275,7 @@ export const PLACE_BOXES: Box[] = [
   ...VOLNA_BOXES, ...TREE_BOXES, ...PROP_BOXES,
   ...TOWN_BOXES,
   ...ZAVTRA_GATE_BOXES, ...EXPO_KPP_BOXES, ...EXPO_ENTRY_BOXES,
+  ...STORY_BOXES,
 ];
 
 /** Помещения мест (путь ИИ через дверь; open — двор под открытым небом, от бури не спасает) */
@@ -307,6 +314,9 @@ export const DWELLERS: Dweller[] = [
   // Колесо: привратник у ворот. С ним говорят, а не перекрикиваются через трубу: пароль, кличка пса Сыча, расспросы о лагере
   { id: 'wheel_rzhavy', name: 'Ржавый, привратник «Колеса»', x: WHEEL_RZHAVY[0], z: WHEEL_RZHAVY[1], yaw: Math.PI / 2, talk: true, gone: 'kingDead', pockets: { ammo10: 8, caps: 9 },
     look: L('m', 3, 'Hair_Buzzed', '#3a2410', '#4a3a2a', '#8a3a1a', { mood: 'stern', beard: true, height: 1.03, build: 0.8, dirt: 0.85 }) },
+  // Застава Хмыря: начальник заставы стоит у шлагбаума — с ним можно договориться вместо безальтернативной стрельбы
+  { id: 'hmyr_boss', name: 'Хмырь, начальник заставы', x: HMYR_BOSS_POS[0], z: HMYR_BOSS_POS[1], yaw: -Math.PI / 2, talk: true, gone: 'hmyr_hostile', pockets: { caps: 35, ammo10: 12 },
+    look: L('m', 3, 'Hair_Buzzed', '#2a1d14', '#4d3a2c', '#d8822a', { mood: 'stern', beard: true, height: 1.04, build: 0.85, dirt: 0.8 }) },
   // Гора Мусора
   { id: 'vintik', name: 'Механик Винтик', x: 1297, z: 50.6, yaw: 0, town: 'gora', shop: 'vintik', at: [1297, 53.8], pockets: { spring: 2, ammo10: 12, caps: 25 },
     look: L('m', 3, 'Hair_Buzzed', '#1a1008', '#3a3a3a', '#c9a227', { mood: 'stern', build: 0.6, dirt: 0.8 }) },
@@ -347,6 +357,8 @@ export const DWELLERS: Dweller[] = [
   ...PROGRESS_DWELLERS, ...PROGRESS_FOLK,
   // Сто первый: кассирша Арки и барахольщики у Арки (legends/slums.ts, #121, #126)
   ...SLUM_FOLK,
+  // Сюжетные задания M03, M06, M07 (storyMissions.ts)
+  ...STORY_DWELLERS,
 ];
 /** Дети и пленники: карманов нет */
 const behind = (d: Dweller, k = d.back ?? 1): [number, number] => [d.x - Math.sin(d.yaw) * k, d.z - Math.cos(d.yaw) * k];
@@ -368,6 +380,11 @@ export const PLACE_INTERACT: PlaceUse[] = [
   { id: 'cage_rita', name: 'Клетка: торговка Рита', x: 314, z: 20, r: 1.6, hold: 3, skill: ['Взлом', 25], fallback: { hold: 8, label: 'Сбить замок прикладом', alarm: true }, stages: SURF_ST, place: true, gone: 'freed_rita' },
   // колодец желаний: бросить крышку
   { id: 'wish_well', name: 'Бросить крышку в колодец', x: 325, z: 554.6, r: 1.4, hold: 1, stages: SURF_ST, place: true },
+  // Тихая Гавань: четыре страницы дневника смотрителя на столах и ящиках (точка E — вплотную перед мебелью; открывают сейф у бочки)
+  { id: 'harbor_note_1', name: 'Записка № 1: журнал смотрителя (на столе)', x: 1002.4, z: 255.0, r: 2.2, hold: 0.4, stages: SURF_ST, place: true },
+  { id: 'harbor_note_2', name: 'Записка № 2: список жильцов (на ящике)', x: 1015.1, z: 248.4, r: 1.8, hold: 0.4, stages: SURF_ST, place: true },
+  { id: 'harbor_note_3', name: 'Записка № 3: последняя запись (на столике)', x: 1010.0, z: 258.9, r: 1.8, hold: 0.4, stages: SURF_ST, place: true },
+  { id: 'harbor_note_4', name: 'Записка № 4: схема тайника (в тележке)', x: 996.0, z: 257.3, r: 2.2, hold: 0.4, stages: SURF_ST, place: true },
   // светящиеся лужи: набрать грязной воды во флягу (А1)
   ...RAD_SPOTS.filter(s => s.kind === 'puddle').map(s => ({ id: `puddle_${s.id}`, name: 'Набрать грязной воды', x: s.x, z: s.z, r: 2.2, hold: 1.2, stages: SURF_ST, place: true })),
   // почтовые ящики Солнечных Холмов и гражданские роботы (А3)
@@ -397,6 +414,7 @@ export const PLACE_INTERACT: PlaceUse[] = [
   ...V189_INTERACT,
   ...V163_INTERACT,
   ...V174_INTERACT,
+  ...STORY_INTERACT,
 ];
 
 /** Что лежит в карманах (у каждого игрока — своя попытка) */
@@ -430,6 +448,7 @@ export const PLACE_CONTAINERS: Container[] = [
   { id: 'h_tr2', name: 'Бардачок трейлера', x: 1003, z: 247, items: { ammo10: 12, pins: 2, clock: 1 } },
   { id: 'h_tr3', name: 'Шкафчик в трейлере', x: 1017, z: 244, items: { bandage: 2, rags: 2, phone: 1 } },
   { id: 'h_rita', name: 'Тайник Риты', x: 1029, z: 247, items: { caps: 120, hunting: 1, ammo308: 10, stim: 2 }, needs: 'freed_rita' },
+  { id: 'h_keeper_stash', name: 'Сейф смотрителя Тихой Гавани', x: 1029.0, z: 257.3, items: { caps: 140, revolver44: 1, ammo44: 18, stim: 2, radaway: 2 }, needs: 'harbor_stash_open' },
   // «Буревестник»
   { id: 'z_safe', name: 'Сейф с электронным замком', x: 1267, z: 311.8, items: { caps: 120, elec: 3, servo: 1, stim: 2, rifle: 1, radshield: 2, radaway: 1 }, lock: ['Наука', 35] },
   { id: 'z_cargo1', name: 'Грузовой контейнер «Купол-Строй»', x: 1243.6, z: 314, items: { steel: 8, screw: 6, servo: 1 } },
@@ -490,6 +509,7 @@ const RZ = 'Ржавый';
 const pass = (ok: string, bad: string, at: number) => { const o = [{ text: '«Колесо спит, шина крутится.»', ok: bad }, { text: '«Крути колесо, пока шина спит.»', ok: bad }]; o.splice(at, 0, { text: '«Шина спит, колесо крутится.»', ok }); return o; };
 const WHEEL_GATE_DIALOG: Record<string, DlgNode> = {
   start: { who: RZ, text: 'Стой где стоишь! Это «Колесо». Чужим тут не рады, а стрелять у нас любят. Кто такие и чего надо?', options: [
+    { text: 'Нам нужен «самогонный аппарат» из старого грузовика. Вызовем Короля на гонку.', ok: 'catalyst', hideFlag: ['m07_done', 'wheel_ally', 'm07_race_active'] },
     { text: 'Кто у вас главный?', ok: 'king' },
     { text: 'Нам бы внутрь. Поторговать.', ok: 'trade' },
     { text: 'Кто такой Сыч?', ok: 'sych_who', needFlag: 'wheel_sych' },
@@ -497,6 +517,23 @@ const WHEEL_GATE_DIALOG: Record<string, DlgNode> = {
     { text: 'Уходим.', ok: 'bye' },
     { text: '[Вскинуть оружие]', ok: 'fight' },
   ] },
+  catalyst: { who: RZ, text: 'Аппарат из грузовика Степана? Ха! От него одного башка с утра не трещит. Король просто так не отдаст, но скорость и наглость он уважает. Проедете круг по Кольцу быстрее его рекорда — заберёте железку с почестями. Или можем решить по-тихому, за двести пятьдесят крышек.', mark: 'm07_started', options: [
+    { text: 'Вызываем Короля на гонку по Кольцу! Показывайте трассу.', check: { skill: 'Красноречие', req: 30 }, ok: 'race_go', fail: 'race_bold' },
+    { text: '[Нагло] Пусть Король ставит свой «аппарат» на кон — объедем его хоть на телеге.', ok: 'race_bold' },
+    { text: '[Заплатить 250 крышек] Двести пятьдесят за мир и «аппарат», без лишней крови.', check: { skill: 'Красноречие', req: 40 }, pay: 250, ok: 'deal_ok', fail: 'deal_no' },
+    { text: 'Подумаем ещё.', ok: 'bye' },
+  ] },
+  race_go: { who: RZ, text: 'Красиво зашли! Король аж с трона привстал. Правила простые: круг по Кольцу вокруг «Колеса» через три вешки и обратно к воротам. Уложитесь в две минуты — «аппарат» ваш, и «Колесо» вас не тронет. По машинам!', end: 'm07_race_start' },
+  race_bold: { who: RZ, text: 'А ты наглый, синий! Король таких любит. Ладно: три вешки по Кольцу вокруг «Колеса» и финиш тут, у ворот. Две минуты на круг — уложитесь, заберёте «аппарат» с миром. Старт!', end: 'm07_race_start' },
+  deal_ok: { who: RZ, text: 'Двести пятьдесят крышек и ни одного выстрела? Король ворчит, но берёт — говорит, на эти деньги мы целый завод спирта купим. Проходите во двор к грузовику, наши стволы опустили.', end: 'm07_deal' },
+  deal_no: { who: RZ, text: 'Король сказал: за одни крышки без уважения не отдаст. Либо гонка по Кольцу, либо идите своей дорогой.', options: [
+    { text: 'Тогда гонка по Кольцу!', ok: 'race_bold' }, { text: 'Уходим.', ok: 'bye' },
+  ] },
+  broke: { who: RZ, text: 'Двести пятьдесят — не десять. Накопите крышек или садитесь за руль на гонку.', options: [
+    { text: 'Ладно, едем гонку по Кольцу!', ok: 'race_bold' }, { text: 'Вернёмся позже.', ok: 'bye' },
+  ] },
+  race_on: { who: RZ, text: 'Время тикает! Объезжайте три вешки вокруг «Колеса» и гоните к воротам!', end: 'bye' },
+  ally: { who: RZ, text: 'Своим — дорога открыта! Проходите на «Колесо», вышки вас не тронут. А «аппарат» в старом грузовике, если ещё не забрали.', end: 'bye' },
   king: { who: RZ, text: 'Король Покрышек. Сидит на троне из шин, ключ от общака носит на шее. Говорит громко, стреляет ещё громче. Тебе к нему не надо, поверь.', options: [
     { text: 'А если надо?', ok: 'trade' }, { text: 'Чем живёт «Колесо»?', ok: 'life' }, { text: 'Понятно. Уходим.', ok: 'bye' },
   ] },
@@ -533,8 +570,52 @@ const WHEEL_GATE_DIALOG: Record<string, DlgNode> = {
   inside: { who: RZ, text: 'Чего вернулся, Сыч? Дань отнёс? Не крутись у ворот, Король не любит.', end: 'bye' },
   blown: { who: RZ, text: 'Опять ты?! Огонь по нему!', end: 'wheel_fight' },
 };
+const HMYR = 'Хмырь';
+const HMYR_DIALOG: Record<string, DlgNode> = {
+  start: { who: HMYR, text: 'Стой, не спеши. Застава Хмыря. Шоссе до Горы Мусора нынче платное — двадцать крышек с отряда, и шлагбаум вверх.', options: [
+    { text: '[Заплатить 20 крышек] Держи, поднимай шлагбаум.', pay: 20, ok: 'paid' },
+    { text: 'Мы идём к Голове Гайке с делом. Пропусти по-хорошему.', check: { skill: 'Красноречие', req: 35 }, ok: 'talked', fail: 'fail_talk' },
+    { text: '[Посмотреть в глаза] Сними руку со ствола и подними шлагбаум.', check: { skill: 'СИЛ', req: 7 }, ok: 'scared', fail: 'fail_str' },
+    { text: 'У вас генератор за будкой троит. Подкручу карбюратор — и пройдём даром.', check: { skill: 'Ремонт', req: 30 }, ok: 'fixed', fail: 'fail_fix' },
+    { text: 'Что слышно на дороге?', ok: 'road' },
+    { text: 'Обойдёмся без пошлины. [В бой]', ok: 'fight' },
+    { text: 'Подумаем. Пока отойдём.', ok: 'bye' },
+  ] },
+  road: { who: HMYR, text: 'На восток — Гора Мусора, там торгуют и чинят стволы. На юг — Тихая Гавань, только в трейлеры без нужды не суйтесь: гули там нервные. Ну что, платить будете?', options: [
+    { text: '[Заплатить 20 крышек] Держи, открывай.', pay: 20, ok: 'paid' },
+    { text: 'А курьер Сыч здесь не проходил?', ok: 'sych', needFlag: 'wheel_sych' },
+    { text: 'Пока отойдём.', ok: 'bye' },
+  ] },
+  sych: { who: HMYR, text: 'Проходил три дня назад, в противогазе и с псом. Пошёл к старой заправке на юго-запад, да так и не вернулся. Если его найдёте — привет от меня не передавайте.', options: [
+    { text: '[Заплатить 20 крышек] Ладно, открывай проезд.', pay: 20, ok: 'paid' },
+    { text: 'Ясно. Отойдём.', ok: 'bye' },
+  ] },
+  paid: { who: HMYR, text: 'Вот это по-деловому. Ребята, не трогать синих! Проезд открыт, доброй дороги.', end: 'hmyr_pay' },
+  talked: { who: HMYR, text: 'От Головы, говорите? С Гайкой ссориться мне не с руки — у неё ополченцы меткие. Ладно, проходите, шлагбаум поднимаю.', end: 'hmyr_talk' },
+  scared: { who: HMYR, text: 'Тихо, тихо… Вижу, вы люди серьёзные, мне лишних дырок в будке не надо. Поднимаю шлагбаум, идите с миром.', end: 'hmyr_talk' },
+  fixed: { who: HMYR, text: 'Слышь, ровно заурчал! Две недели с ним мучились. Слово держу — проходите свободно, и на обратном пути не тронем.', end: 'hmyr_fix' },
+  fail_talk: { who: HMYR, text: 'Гайка сюда не ходит, а я тут стою. Двадцать крышек — или разворот.', options: [
+    { text: '[Заплатить 20 крышек] Ладно, держи.', pay: 20, ok: 'paid' },
+    { text: 'Тогда поговорим иначе. [В бой]', ok: 'fight' },
+    { text: 'Отойдём.', ok: 'bye' },
+  ] },
+  fail_str: { who: HMYR, text: 'Пугать вздумали? У меня за бочками трое с дробовиками. Лучше платите.', options: [
+    { text: '[Заплатить 20 крышек] Ладно, вот.', pay: 20, ok: 'paid' },
+    { text: 'Проверим, кто быстрее. [В бой]', ok: 'fight' },
+    { text: 'Отойдём.', ok: 'bye' },
+  ] },
+  fail_fix: { who: HMYR, text: 'Нет уж, после таких мастеров генератор вообще встанет. Платите крышками.', options: [
+    { text: '[Заплатить 20 крышек] Вот двадцать крышек.', pay: 20, ok: 'paid' },
+    { text: 'Отойдём.', ok: 'bye' },
+  ] },
+  broke: { who: HMYR, text: 'Двадцати крышек нет? Тогда разворачивайтесь или ищите тропу в обход.', end: 'hmyr_turn' },
+  bye: { who: HMYR, text: 'Вот и правильно. За шлагбаум без спросу не лезьте.', end: 'hmyr_turn' },
+  fight: { who: HMYR, text: 'Зайцы, значит! Ребята, к бою!', end: 'hmyr_fight' },
+  pass: { who: HMYR, text: 'Проезд для вас открыт. Свои стволы держите в покое — и мы вас не тронем.', end: 'bye' },
+};
 export const PLACE_DIALOGS: Record<string, Record<string, DlgNode>> = {
   wheel_rzhavy: WHEEL_GATE_DIALOG,
+  hmyr_boss: HMYR_DIALOG,
   ...VOLNA_DIALOGS,
   ...EFIR_DIALOGS,
   ...TOWN_DIALOGS,
@@ -543,14 +624,20 @@ export const PLACE_DIALOGS: Record<string, Record<string, DlgNode>> = {
       { text: 'Что это за место?', ok: 'about', hideFlag: 'kl_water' },
       { text: 'Как вам вода?', ok: 'wet', needFlag: 'kl_water' },
       { text: 'Говорят, у вас беда.', ok: 'senka', hideFlag: ['freed_senka', 'senka_paid'] },
+      { text: 'Вам передали банку мёда с Хутора Пасечника.', ok: 'hutor_honey', needFlag: 'hutor_honey_sent', hideFlag: 'hutor_done' },
       { text: 'Ничего. Хорошего дня.', ok: 'bye' },
     ] },
     about: { who: 'Староста Агафья', text: 'Сухой Ключ. Колодец без воды да три грядки. Живём тихо, пока рейдеры с Колеса не придут за «налогом». Лука торгует, Митрич болтает, я за всех отвечаю.', options: [
       { text: 'А что за Колесо?', ok: 'wheel' },
+      { text: 'Говорят, из вашего колодца кто-то ругается.', ok: 'well_hint' },
       { text: 'Понятно.', ok: 'bye' },
+    ] },
+    well_hint: { who: 'Староста Агафья', text: 'Это Митрич балуется — крышки туда кидает. Говорит, если накидать десяток крышек, снизу сначала ругаются, а потом за южным домом старый люк отпирается. Чудит старик, но проверьте, коли крышек не жалко.', options: [
+      { text: 'Проверим. Спасибо.', ok: 'bye' },
     ] },
     wet: { who: 'Староста Агафья', text: 'Я тридцать лет носила воду из чужих луж. А вы постучали по бутылкам. Не знаю, смеяться или плакать. Пейте сколько влезет, вам тут всегда нальют.', options: [
       { text: 'А что за Колесо?', ok: 'wheel' },
+      { text: 'Говорят, в колодце раньше кто-то ругался.', ok: 'well_hint' },
       { text: 'Спасибо.', ok: 'bye' },
     ] },
     wheel: { who: 'Староста Агафья', text: 'Логово к северу отсюда, по тропе: стена из машин и покрышек. Главный там — Король Покрышек, сидит на троне из шин, ключ от сундука на шее носит. Голова Гайка с Горы Мусора за его голову крышки обещала.', options: [
@@ -562,6 +649,7 @@ export const PLACE_DIALOGS: Record<string, Record<string, DlgNode>> = {
     ] },
     senka_ok: { who: 'Староста Агафья', text: 'Храни вас Ключ. Клетки у них в западном углу. Замок хлипкий, но если бить — сбежится вся банда.', end: 'senka_job' },
     senka_back: { who: 'Староста Агафья', text: 'Сенька дома! Живой, только тощий. Вот, берите: сто двадцать крышек и стимулятор. Больше нет, хоть режьте.', end: 'senka_reward' },
+    hutor_honey: { who: 'Староста Агафья', text: 'От Ефима и Ульки? Вот радость-то! Пахнет чистым лугом, будто войны и не было. Держите восемьдесят крышек и два стимулятора за дорогу. Передайте им поклон от всего Ключа.', end: 'hutor_deliver' },
     bye: { who: 'Староста Агафья', text: 'Ступайте. И в колодец не плюйте — он и так сухой.', end: 'bye' },
     ...wanted('Староста Агафья', 'Вы! Мне всё про вас рассказали. Воров в Ключе не жалуют: штраф — сто крышек, или ополченцы проводят вас за околицу. Насовсем.', TOWNS.klyuch.fine, 50),
   },
@@ -583,7 +671,7 @@ export const PLACE_DIALOGS: Record<string, Record<string, DlgNode>> = {
     ...V156_MITRICH, ...TREE_MITRICH,
   },
   senka: {
-    start: { who: 'Сенька', text: 'Спасибо, что вытащили! Король там орал про какую-то «налоговую реформу». Бабушка вам что-то приготовила, зайдите к ней.', end: 'bye' },
+    start: { who: 'Сенька', text: 'Спасибо, что вытащили! Король там орал про какую-то «налоговую реформу», а по ночам из старого грузовика во дворе что-то булькает — рейдеры говорят, самогонный аппарат, от которого голова не болит. Бабушка вам что-то приготовила, зайдите к ней.', mark: 'm07_started', end: 'bye' },
   },
   gaika: {
     start: { who: 'Голова Гайка', text: 'Добро пожаловать на Гору Мусора, единственный город, который сам себя собрал. Правило одно: чужое не трогать. Остальное обсудим.', options: [
@@ -628,6 +716,7 @@ export const PLACE_DIALOGS: Record<string, Record<string, DlgNode>> = {
   ...EXPO_DIALOGS,
   ...PROGRESS_DIALOGS,
   ...SLUM_DIALOGS,
+  ...STORY_DIALOGS,
   v156_vershinin: { ...V156_DIALOGS.v156_vershinin, ...wanted('Смотритель Платон Вершинин', 'Кража в моём убежище? Сто двадцать крышек в фонд порядка. Или Дымов проводит вас к люку.', TOWNS.v156.fine, 55) },
   v189_sema: { ...V189_DIALOGS.v189_sema, ...wanted('Сёма «Чёт» Бубнов', 'Ой-ой, у гостей пропадают вещи, а банкомёты всё пишут. Сто крышек в кассу — и я ничего не видел.', TOWNS.v189.fine, 50) },
   // торговый обоз (случайное событие): поторговать, отнять груз или разойтись
