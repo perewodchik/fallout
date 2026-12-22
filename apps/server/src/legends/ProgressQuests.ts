@@ -34,6 +34,8 @@ export class ProgressQuests {
 
   update() {
     const t = this.m.t;
+    if (this.ringEnd && t >= this.ringEnd.at) { const e = this.ringEnd; this.ringEnd = null; e.run(); this.room.saveAll(); }
+    if (this.room.legends.get('ring_fight') && t >= this.ringBusy) this.room.legends.set('ring_fight', '');   // бой кончился или мир загружен посреди боя
     for (let i = this.queue.length - 1; i >= 0; i--) {
       const [at, who, text, near] = this.queue[i]; if (t < at) continue;
       this.queue.splice(i, 1); this.room.fx.push({ k: 'say', who, text, ...(near ? { near } : {}) });
@@ -136,6 +138,8 @@ export class ProgressQuests {
 
   /** Z06: бой в Яме. Первый раз Гвоздь зовёт к себе; потом — три раунда, исход по мощи или по сговору */
   private ringBusy = 0;
+  /** Итог боя: выдаётся с последним ударом, а не с первым */
+  private ringEnd: { at: number; run: () => void } | null = null;
   private ring(sp: Player) {
     const f = this.m.flags;
     if (f.z06_done || this.m.t < this.ringBusy) return;
@@ -148,6 +152,8 @@ export class ProgressQuests {
     const power = ringPower(f), thrown = !!f.z06_throw, win = !thrown && power >= RING_WIN;
     const say = (dt: number, who: string, text: string) => this.later(dt, who, text, near);
     this.ringBusy = this.m.t + 22;
+    this.room.legends.set('ring_fight', thrown ? 'thrown' : win ? 'win' : 'lost');   // по этой записи клиент показывает бой (RingFight.tsx)
+    const end = (run: () => void) => { this.ringEnd = { at: this.m.t + 16, run }; }, who = () => this.room.players.get(sp.id) ?? [...this.room.players.values()][0];
     say(0, BARKER, 'Кубок Ладыги! Слева «Молот», три года никто не устоял. Справа «Метёлка», бывший уборщик с Выставки. Ставки закрыты!');
     say(5, BARKER, f.z06_rhammer ? 'Кувалда в кувалду! Звон на весь Сто первый!' : '«Метёлка» пилит «Молоту» колено, искры до первого ряда!');
     say(10, BARKER, f.z06_rcard ? 'Это что, кувырок? «Метёлка» кувыркается! «Молот» бьёт в пустое место!' : '«Метёлка» стоит и ждёт. «Молот» ждать не любит.');
@@ -155,21 +161,25 @@ export class ProgressQuests {
       say(15, BARKER, 'Третий раунд, и «Метёлка» падает сама! «Молот» даже не замахнулся! Чемпион тот же!');
       say(19, LADYGA, 'Сама упала. Руки у пилота дрожали, что ли. Ладно. Не моё дело.');
       say(22, GVOZD, 'Вот это я понимаю. Котлован сегодня гуляет, а завтра вооружается.');
-      this.flag('z06_thrown'); this.flag('z06_done'); this.room.legends.set('ring_robot_built', 'thrown');
-      this.room.legends.zavtra.crowdAnger(15);
-      this.room.give(sp, { caps: 150 }, 'Лёха «Гвоздь»');
-      this.room.giveXp(200, 'Железный ринг: ставка Гвоздя');
+      end(() => {
+        this.flag('z06_thrown'); this.flag('z06_done'); this.room.legends.set('ring_robot_built', 'thrown');
+        this.room.legends.zavtra.crowdAnger(15);
+        const p = who(); if (p) this.room.give(p, { caps: 150 }, 'Лёха «Гвоздь»');
+        this.room.giveXp(200, 'Железный ринг: ставка Гвоздя');
+      });
     } else if (win) {
       say(15, BARKER, '«Молот» лежит! Впервые за три года! Кубок Ладыги уходит банде!');
       say(19, LADYGA, 'Кувыркается, зараза. Я так не умею. Кубок ваш, а чертежи «Пахаря» покажу в «Автоматике», заходите.');
       if (f.z06_asked && !f.z06_throw) say(23, GVOZD, 'Выиграли. Котлован остался без денег. Запомню.');
-      this.flag('z06_win'); this.flag('z06_done'); this.room.legends.set('ring_robot_built', true);
-      this.room.give(sp, { [CHIP_ITEM_ID]: 900 }, 'Кубок Ладыги');
-      this.room.giveXp(300, 'Железный ринг: Кубок Ладыги');
+      end(() => {
+        this.flag('z06_win'); this.flag('z06_done'); this.room.legends.set('ring_robot_built', true);
+        const p = who(); if (p) this.room.give(p, { [CHIP_ITEM_ID]: 900 }, 'Кубок Ладыги');
+        this.room.giveXp(300, 'Железный ринг: Кубок Ладыги');
+      });
     } else {
       say(15, BARKER, '«Метёлка» лежит, «Молот» стоит. Чемпион тот же!');
       say(19, LADYGA, 'Железо у вас честное, а карта пустая. Найдите поживее и приходите, ринг никуда не денется.');
-      this.flag('z06_lost');
+      end(() => this.flag('z06_lost'));
     }
     this.room.saveAll();
   }

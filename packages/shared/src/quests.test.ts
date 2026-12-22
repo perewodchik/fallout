@@ -52,7 +52,8 @@ test('M03, M06, M07, M08: полноценные сюжетные записи �
   assert.equal(one('m07', { m07_race_cp: 2 }, { m07_started: true, m07_race_active: true }).step, 'race_2');
   assert.equal(one('m07', {}, { m07_started: true, wheel_ally: true }).step, 'truck');
   assert.equal(one('m07', {}, { m07_started: true, kingDead: true }).step, 'heir');
-  assert.equal(one('m07', {}, { m07_done: true, king_job: true }).step, 'bounty');
+  assert.equal(one('m07', {}, { m07_done: true, king_job: true }).step, 'done', 'Король жив — награды за него нет');
+  assert.equal(one('m07', {}, { m07_done: true, king_job: true, kingDead: true }).step, 'bounty');
   assert.ok(one('m07', { m07_outcome: 'race' }, { m07_done: true }).done);
 
   // M08 «Кассеты Веры»

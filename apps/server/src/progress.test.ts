@@ -219,7 +219,8 @@ test('Z06 «Железный ринг»: шасси у Ладыги, рука и
   o.a.inv.caps = 40; talk(o, 'zf_junk', ['Перфокарты', 'Акробата']); assert.equal(o.a.inv.ring_card, 1);
   talk(o, 'zh_ladyga', ['Соберите робота']); assert.ok(o.m.flags.z06_rcard && o.m.flags.z06_strong); assert.ok(!o.a.inv.ring_card);
   const chips = o.a.inv.zavtra_chip ?? 0;
-  use(o, 'zq_ring', 25); assert.ok(o.m.flags.z06_win && o.m.flags.z06_done); assert.equal(o.r.legends.get('ring_robot_built'), true);
+  use(o, 'zq_ring', 3); assert.equal(o.r.legends.get('ring_fight'), 'win'); assert.ok(!o.m.flags.z06_done && (o.a.inv.zavtra_chip ?? 0) === chips, 'кубок — после боя, не до');
+  run(o, 22); assert.ok(!o.r.legends.get('ring_fight')); assert.ok(o.m.flags.z06_win && o.m.flags.z06_done); assert.equal(o.r.legends.get('ring_robot_built'), true);
   assert.equal(o.a.inv.zavtra_chip, chips + 900); assert.ok(quest(o, 'z06')?.done);
   assert.ok(!DIALOGS.zh_ladyga.start.options!.some(q => optionOpen(q, k => !!o.m.flags[k]) && q.text.includes('робота')), 'после Кубка собирать нечего');
 });
