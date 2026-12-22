@@ -278,7 +278,7 @@ function LocalPlayer() {
   const usedClicks = useRef(0), queued = useRef(-9), recoil = useRef(0), wasReloading = useRef(false);
   const motion = useRef<Motion>({ anim: 'idle', speed: 0, facing: look.yaw + Math.PI, fp: localStorage.getItem('db.view') === 'fp', state: PS.Ok, aim: false });
   /** Камера машины: сглаженная высота (null — не в машине), сколько секунд едем назад, добавка к углу обзора */
-  const carCam = useRef({ y: null as number | null, back: 0, fov: 0 });
+  const carCam = useRef({ y: null as number | null, back: 0, fov: 0, turned: false });
   const lastLook = useRef(0), lookIdle = useRef(9), gazeAt = useRef(new THREE.Vector3()), camDist = useRef(3.6), camTurn = useRef(0), camSide = useRef(0.62), camBack = useRef(3.1), camFull = useRef(3.1), zoom = useRef(0), nextShot = useRef(0), lastShot = useRef(-9), bloom = useRef(0);
   const { camera, scene, gl } = useThree();
   const roster = useRoster();
@@ -397,9 +397,11 @@ function LocalPlayer() {
     if (car) {   // сидим по ходу машины; в кузове — лицом, куда смотрим; взгляд поворачивается вместе с машиной
       m.facing = seatFacing(car.pose.yaw, m, look.yaw, car.face); lookIdle.current = Math.abs(look.yaw - lastLook.current) < 0.002 ? lookIdle.current + dt : 0;
       if (!drv || m.fp) look.yaw += car.pose.dYaw;
-      const cc = carCam.current, v = car.pose.speed; cc.back = v < -2 ? cc.back + dt : v > 1 ? 0 : v > -0.5 ? Math.max(0, Math.min(cc.back, 1.2) - dt) : cc.back;   // встали — через полсекунды снова вперёд
+      const cc = carCam.current, v = car.pose.speed; cc.back = v < -2 ? cc.back + dt : v > 1 ? 0 : v > -1.2 ? Math.max(0, Math.min(cc.back, 1.2) - dt) : cc.back;   // встали — через полсекунды снова вперёд
       const rear = cc.back > 0.7;   // едем назад — смотрим назад
-      if (drv && !m.fp && lookIdle.current > 0.6 && (v > 2 || rear && v < -2)) { look.yaw = lerpAngle(look.yaw, car.pose.yaw + (rear ? Math.PI : 0), 1 - Math.exp(-dt * 5.5)); look.pitch = THREE.MathUtils.lerp(look.pitch, -0.17, 1 - Math.exp(-dt * 1.5)); }
+      if (drv && !m.fp && lookIdle.current > 0.6 && (v > 2 || rear && v < -2 || cc.turned && !rear)) {   // сама обернулась назад — сама и вернётся, даже если машина стоит
+        cc.turned = rear || cc.turned && Math.abs(lerpAngle(0, look.yaw - car.pose.yaw, 1)) > 0.06;
+        look.yaw = lerpAngle(look.yaw, car.pose.yaw + (rear ? Math.PI : 0), 1 - Math.exp(-dt * 5.5)); look.pitch = THREE.MathUtils.lerp(look.pitch, -0.17, 1 - Math.exp(-dt * 1.5)); }
       lastLook.current = look.yaw;
     }
     m.ride = ride?.pose; if (trip) stepPose(m, trip);
