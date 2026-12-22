@@ -112,7 +112,7 @@ export const LIDA_DOOR: [number, number] = [LIDA_SHACK[0] + 1.5, LIDA_SHACK[1] -
 export const SLUM_KEEP: [number, number, number, number][] = [
   [P.edge.x0, P.edge.x1, P.road.z - P.road.w / 2 - 2, P.road.z + P.road.w / 2 + 2],   // главная улица
   [-30, 30, 110, 150],                                                                   // площадь Арки
-  [-132, -96, 148, 176],                                                                 // станция и караванный двор
+  [-132, -93, 148, 176],                                                                 // станция, лестница к перрону и караванный двор
   [P.edge.x0, -96, 147, 156],                                                            // опоры монорельса и остов под эстакадой
   [-54, -6, 150, 184],                                                                   // Толкучка
   [-75, -50, 188, 204],                                                                  // бар «Сто грамм»
@@ -433,9 +433,13 @@ export const PLATEAU_BOXES: Box[] = (() => {
   for (const [x, z, , k] of SLUM_CLUTTER) box(x, z, k === 'cardboard_box_01' ? 0.8 : 1, 1, 'barrel', 1);
   // бар «Сто грамм» (барабан бетономешалки, тамбур, грузовик-кухня) — slums.ts BAR_BOXES (#117)
   const Y = P.yama, hs = Y.s / 2;
-  for (const mx of [-1, 1]) for (const mz of [-1, 1]) box(Y.x + mx * (hs + 2), Y.z + mz * (hs + 2), 0.4, 0.4, 'pillar', 10);   // мачты прожекторов по углам Ямы
-  box(Y.x, Y.z - hs, Y.s, 0.6, 'fence', 1.6); box(Y.x, Y.z + hs, Y.s, 0.6, 'fence', 1.6); box(Y.x + hs, Y.z, 0.6, Y.s, 'fence', 1.6);
-  box(Y.x - hs, Y.z - hs / 2 - 2, 0.6, hs - 4, 'fence', 1.6); box(Y.x - hs, Y.z + hs / 2 + 2, 0.6, hs - 4, 'fence', 1.6);   // проход с запада
+  for (const mx of [-1, 1]) for (const mz of [-1, 1]) box(Y.x + mx * (hs + 2), Y.z + mz * (hs + 2), 0.55, 0.55, 'pillar', 10);   // мачты прожекторов по углам Ямы
+  box(Y.x, Y.z - hs, Y.s, 0.6, 'fence', 2.8); box(Y.x, Y.z + hs, Y.s, 0.6, 'fence', 2.8); box(Y.x + hs, Y.z, 0.6, Y.s, 'fence', 2.8);
+  box(Y.x - hs, Y.z - hs / 2 - 2, 0.6, hs - 4, 'fence', 2.8); box(Y.x - hs, Y.z + hs / 2 + 2, 0.6, hs - 4, 'fence', 2.8);   // проход с запада
+  for (const s of [-1, 1]) box(Y.x - hs, Y.z + s * 3.55, 0.55, 0.55, 'pillar', 4.6);   // стойки входной арки вывески «ЯМА» (#187)
+  box(Y.x - hs - 1.5, Y.z - 5.6, 1.3, 0.8, 'desk', 0.95);   // стол букмекера у входа в Яму
+  // зрительские скамьи-помосты вдоль северной, восточной и южной стен внутри Ямы (с зазором от стен)
+  box(Y.x + 1, Y.z - hs + 1.2, Y.s - 6, 1.1, 'bench', 0.85); box(Y.x + 1, Y.z + hs - 1.2, Y.s - 6, 1.1, 'bench', 0.85); box(Y.x + hs - 1.2, Y.z, 1.1, Y.s - 6, 'bench', 0.85);
   const K = P.kotlovan, kw = K.x1 - K.x0, kd = K.z1 - K.z0;
   box((K.x0 + K.x1) / 2, K.z0, kw, 0.3, 'fence', 1.8); box((K.x0 + K.x1) / 2, K.z1, kw, 0.3, 'fence', 1.8);   // толщина — по дощатому забору (Prospekt.tsx makeKotlovan), не метр: иначе невидимая стенка вдоль досок
   box(K.x0, (K.z0 + K.z1) / 2, 0.3, kd, 'fence', 1.8); box(K.x1, (K.z0 + K.z1) / 2, 0.3, kd, 'fence', 1.8);

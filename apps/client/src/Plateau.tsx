@@ -62,10 +62,15 @@ function makeGround(k: Kit) {
     k.box('rock', W((x0 + x1) / 2), -d / 2 - (i ? 2.6 * (i - 1) : 0) + (i ? 0 : 0), z0 + TER / 2, x1 - x0, i ? 2.6 : 2, TER, 0, 6); k.box('rock', W((x0 + x1) / 2), -d / 2 - (i ? 2.6 * (i - 1) : 0), z1 - TER / 2, x1 - x0, i ? 2.6 : 2, TER, 0, 6);
     k.box('rock', W(x0 + TER / 2), -d / 2 - (i ? 2.6 * (i - 1) : 0), (z0 + z1) / 2, TER, i ? 2.6 : 2, z1 - z0, 0, 6); k.box('rock', W(x1 - TER / 2), -d / 2 - (i ? 2.6 * (i - 1) : 0), (z0 + z1) / 2, TER, i ? 2.6 : 2, z1 - z0, 0, 6); }
   k.ground('pit', W(K.x0 + 6 * TER - 2), K.z0 + 6 * TER - 2, W(K.x1 - 6 * TER + 2), K.z1 - 6 * TER + 2, -14.6);
-  // край плато: обрыв в низину (низина — далеко, её прячет дымка)
-  const drop = 90, ring: [number, number, number, number][] = [[-FL - 6, E.z0 - 6, FL + 6, E.z0], [E.x0 - 6, E.z1, E.x1 + 6, E.z1 + 6], [E.x0 - 6, zc - 6, E.x0, E.z1], [E.x1, zc - 6, E.x1 + 6, E.z1],
-    [-FL - 6, E.z0, -FL, zc], [FL, E.z0, FL + 6, zc], [E.x0, zc - 6, -FL, zc], [FL, zc - 6, E.x1, zc]];   // обрыв по контуру: узкая северная часть и широкая южная
-  for (const [x0, z0, x1, z1] of ring) k.box('rock', W((x0 + x1) / 2), -drop / 2 + 0.6, (z0 + z1) / 2, x1 - x0, drop, z1 - z0, 0, 12);
+  // край плато: многоярусный скальный обрыв в низину (верх вровень с поверхностью, без торчащего борта #186/#200; парапет — SlumOverhaul.tsx)
+  const drop = 90, ring: [number, number, number, number][] = [[-FL - 8, E.z0 - 8, FL + 8, E.z0], [E.x0 - 8, E.z1, E.x1 + 8, E.z1 + 8], [E.x0 - 8, zc - 8, E.x0, E.z1], [E.x1, zc - 8, E.x1 + 8, E.z1],
+    [-FL - 8, E.z0, -FL, zc], [FL, E.z0, FL + 8, zc], [E.x0, zc - 8, -FL, zc], [FL, zc - 8, E.x1, zc]];
+  for (const [x0, z0, x1, z1] of ring) k.box('rock', W((x0 + x1) / 2), -drop / 2 - 0.05, (z0 + z1) / 2, x1 - x0, drop, z1 - z0, 0, 12);
+  // нижний скальный уступ-основание на глубине -14..-90 м, чтобы плато читалось горой, а не столом в пустоте (#186, #200)
+  const skirt: [number, number, number, number][] = [[-FL - 24, E.z0 - 24, FL + 24, E.z0 - 6], [E.x0 - 24, E.z1 + 6, E.x1 + 24, E.z1 + 24],
+    [E.x0 - 24, zc - 20, E.x0 - 6, E.z1 + 10], [E.x1 + 6, zc - 20, E.x1 + 24, E.z1 + 10],
+    [-FL - 24, E.z0 - 6, -FL - 6, zc - 6], [FL + 6, E.z0 - 6, FL + 24, zc - 6]];
+  for (const [x0, z0, x1, z1] of skirt) k.box('rock', W((x0 + x1) / 2), -14 - (drop - 14) / 2, (z0 + z1) / 2, x1 - x0, drop - 14, z1 - z0, 0, 14);
   k.ground('waste', W(E.x0 - 1400), E.z0 - 1400, W(E.x1 + 1400), E.z1 + 1400, -drop);
   // скальные останцы-мезы в низине (силуэты на горизонте); Серпантин петлями по отрогу — SlumStreet.tsx
   makeMesas(k, drop);
@@ -464,23 +469,11 @@ function makeSlum(k: Kit) {
     }); }
   // бар «Сто грамм»: лежачий барабан бетономешалки с прорезанной дверью и кабина грузовика
   // бар «Сто грамм» — SlumOverhaul.tsx makeBar (#117)
-  // Яма: арена из покрышек и сетки, прожектора на мачтах
-  const Y = P.yama; for (const [mx, mz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { k.cyl('steel', W(Y.x + mx * (Y.s / 2 + 2)), 5, Y.z + mz * (Y.s / 2 + 2), 0.18, 10, 0.18, 8); k.box('lampN', W(Y.x + mx * (Y.s / 2 + 2)), 10.2, Y.z + mz * (Y.s / 2 + 2), 1.4, 0.6, 0.6); }
-  k.ground('dirt', W(Y.x - Y.s / 2), Y.z - Y.s / 2, W(Y.x + Y.s / 2), Y.z + Y.s / 2, 0.03);
-  const Ko = P.kotlovan, inKo = (b: { x: number; z: number }) => b.x - X0 >= Ko.x0 - 1 && b.x - X0 <= Ko.x1 + 1 && b.z >= Ko.z0 - 1 && b.z <= Ko.z1 + 1;   // забор Котлована — доски, Prospekt.tsx (#130)
-  for (const b of PLATEAU_BOXES) if (b.kind === 'fence' && !inKo(b)) { k.box('steel', b.x, b.h / 2, b.z, Math.max(b.w, 0.08), b.h, Math.max(b.d, 0.08)); const X = b.w > b.d, len = X ? b.w : b.d; for (let a = -len / 2; a <= len / 2; a += 3) k.cyl('dark', b.x + (X ? a : 0), b.h / 2 + 0.2, b.z + (X ? 0 : a), 0.07, b.h + 0.4, 0.07, 6); }
+  // Яма (арена, сетка, входная арка, трибуны, мачты прожекторов — #187) — SlumOverhaul.tsx makeYama
   // труба коллектора на краю Котлована (выход канализации)
   k.cyl('concrete', W(P.pipe[0]), 1.6, P.pipe[1], 1.8, 7, 1.8, 18, [Math.PI / 2, 0, 0], true); k.cyl('black', W(P.pipe[0]), 1.6, P.pipe[1] - 3.4, 1.6, 0.05, 1.6, 18, [Math.PI / 2, 0, 0]);
-  // клиника Ады, часовня, штаб Гвоздя (контейнеры)
-  const Cl = P.clinic; k.box('cream', W(Cl.x), Cl.h / 2, Cl.z, Cl.w, Cl.h, Cl.d); k.box('redN', W(Cl.x), Cl.h - 1, Cl.z - Cl.d / 2 - 0.1, 0.6, 2, 0.1); k.box('redN', W(Cl.x), Cl.h - 1, Cl.z - Cl.d / 2 - 0.1, 2, 0.6, 0.1);
-  const Ch = P.chapel; k.box('planks', W(Ch.x), Ch.h / 2, Ch.z, Ch.w, Ch.h, Ch.d, 0, 2); k.cyl('planks', W(Ch.x), Ch.h + 3, Ch.z - Ch.d / 2 + 3, 2.2, 6, 2.2, 8); k.sphere('gold', W(Ch.x), Ch.h + 6.5, Ch.z - Ch.d / 2 + 3, 1.6);
-  const G = P.gvozd, gw = G.w / 3 - 0.1; for (let i = 0; i < 3; i++) k.box(i === 1 ? 'blue' : 'rust', W(G.x + (i - 1) * G.w / 3), G.h / 4 + (i === 1 ? G.h / 2 : 0), G.z, gw, G.h / 2, G.d, 0, 2); k.box('rust', W(G.x), G.h / 4, G.z, gw, G.h / 2, G.d);   // контейнеры не шире штаба (стояли на 2 м за его коробкой)
-  // станция «Выставка», эстакада монорельса до края плато, караванный двор
-  const St = P.station; k.box('concrete', W(St.x), St.h / 2, St.z, St.w, St.h, St.d, 0, 3); k.box('white', W(St.x), St.h + 0.4, St.z, St.w + 4, 0.8, St.d + 6);
-  // фасад станции (окна в переплёте, лопатки, портал с козырьком, часы) — SlumOverhaul.tsx makeStation (#088)
-  k.box('concrete', W((P.edge.x0 + St.x) / 2 - 8), P.rail.h + 0.6, P.rail.z, St.x - P.edge.x0 + 4, 1.2, 2.4, 0, 3); k.box('steel', W((P.edge.x0 + St.x) / 2 - 8), P.rail.h + 1.5, P.rail.z, St.x - P.edge.x0 + 4, 0.6, 0.8);
+  // клиника Ады, часовня, штаб Гвоздя (#185) и верхняя станция «Выставка» с перроном, лестницей и поездом «Стрела» (#184) — SlumOverhaul.tsx
   for (const x of RAIL_PILLARS) k.box('concrete', W(x), P.rail.h / 2, P.rail.z, 2.2, P.rail.h, 2.2, 0, 3);
-  k.box('white', W(St.x - 4), P.rail.h + 2.4, P.rail.z + 0.2, 14, 3, 3); k.box('blue', W(St.x - 4), P.rail.h + 2.4, P.rail.z + 1.75, 14, 1, 0.1);   // вагон «Стрелы» у платформы
   // фургоны караванщиков — SlumOverhaul.tsx makeCaravans (#079)
   // дым и свет: бочки-жаровни вдоль улицы
   for (const x of FIRE_BARRELS) { k.cyl('rust', W(x), 0.5, FIRE_Z, 0.45, 1, 0.45, 12); k.cyl('goldN', W(x), 1.02, FIRE_Z, 0.38, 0.05, 0.38, 10); }
@@ -537,7 +530,7 @@ function Signs() {
       <Sign text="СТАНЦИЯ «ВЫСТАВКА»" sub="монорельс «Стрела»" pos={[W(P.station.x), P.station.h - 2.6, P.station.z - P.station.d / 2 - 0.3]} rot={Math.PI} w={12} color="#38e8ff" bg="#0d1520" />
       <Sign text="СТО ГРАММ" sub="бар · слухи · сто грамм и огурец" pos={[W(P.bar.x), P.bar.h + 0.8, P.bar.z - P.bar.d / 2 - 0.6]} rot={Math.PI} w={7} color="#ffb347" bg="#1a0f06" />
       <Sign text="ТОЛКУЧКА" sub="меняем всё на всё" pos={[W(TOLK_SIGN[0]), 4.2, TOLK_SIGN[1]]} rot={Math.PI} w={8} color="#ffb347" bg="#1a0f06" />
-      <Sign text="ЯМА" sub="бои по пятницам" pos={[W(P.yama.x - P.yama.s / 2 - 1), 3.4, P.yama.z]} rot={-Math.PI / 2} w={5} color="#ff6a4a" bg="#1a0806" />
+      {/* вывеска Ямы — на входной арке в SlumOverhaul.tsx (#187) */}
     </>
   );
 }

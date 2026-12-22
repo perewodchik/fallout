@@ -195,7 +195,7 @@ export class Mission {
     if (it.id === 'event' && !this.events.ev) return 'сейчас не нужно';
     if (it.id.startsWith('leak') && this.flags.mayorDone) return 'Течь заварена';
     if (it.id.startsWith('pile') && this.room.base.pileBusy(it.id)) return 'Здесь уже всё разобрано — загляните позже';
-    if (it.id === 'expo_rail_up' && !hasExpoPass(p.inv)) return 'Турникет эстакады не пускает: нужен пропуск Выставки. Суточный продаёт сержант у будки КПП';
+    if (it.id === 'expo_rail_up' && !hasExpoPass(p.inv)) return 'Посадка на «Стрелу» по пропуску Выставки: нужен пропуск. Суточный продаёт сержант у будки КПП';
     return '';
   }
   /** Чем пользуется игрок: своим навыком (у терминалов и сейфов — руками, не «лучший рядом»); если не хватает — грубым способом */

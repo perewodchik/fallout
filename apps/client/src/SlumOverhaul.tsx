@@ -5,8 +5,9 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { PLATEAU, PLATEAU_X0, ARCH_KASSY, CARAVANS, ALL_SHACKS, SLUM_FENCES, fenceSpans, SLUM_FRONT, SLUM_SHOPS, SLUM_FRONT_Z, LIDA_SHACK, houseDoorDx, houseRoom, shopCounter, shopWalk, SHOP_FLOOR, slumFrontH, SLUM_ROAD, ARCH_PLAZA, ROAD_HOLES, SERP_POINTERS, POINTER_Z, RULES_SIGN, BAR, SLUM_BUMPS, ARCH_VENDORS, SLUM_POOR, vendorStall, KASSA, shackCells, shackFurniture, shackCellAt, type ShackCell, SLUM_GUIDES, GUIDE_H, guideY, TURN_ROTORS, TURNSTILES, turnstileX, rideTime } from '@db/shared';
+import { PLATEAU, PLATEAU_X0, ARCH_KASSY, CARAVANS, ALL_SHACKS, SLUM_FENCES, fenceSpans, SLUM_FRONT, SLUM_SHOPS, SLUM_FRONT_Z, LIDA_SHACK, houseDoorDx, houseRoom, shopCounter, shopWalk, SHOP_FLOOR, slumFrontH, SLUM_ROAD, ARCH_PLAZA, ROAD_HOLES, SERP_POINTERS, POINTER_Z, RULES_SIGN, BAR, SLUM_BUMPS, ARCH_VENDORS, SLUM_POOR, vendorStall, KASSA, shackCells, shackFurniture, shackCellAt, type ShackCell, SLUM_GUIDES, GUIDE_H, guideY, TURN_ROTORS, TURNSTILES, turnstileX, rideTime, TOP_STATION_PLAT, TOP_STATION_STAIRS, SERP_GATE_Z, SLUM_DEEP_LAMPS, SLUM_DEEP_FIRES, SLUM_DEEP_BENCHES } from '@db/shared';
 import { Kit, MT, W, rnd, noRay, std, type MK } from './PlateauKit';
+import { makeMonorailCar } from './MonorailTrain';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { pbr } from './pbr';
 import { Inst, Sign, type P as InstP } from './Surface';
@@ -98,7 +99,7 @@ function makeGroundSlum(kk: Kit) {
   for (let i = 0; i < 70; i++) { const x = E.x0 + 6 + r() * (E.x1 - E.x0 - 12), z = SLUM_FRONT_Z + 18 + r() * (E.z1 - SLUM_FRONT_Z - 24); k.add(r() < 0.5 ? 'loam' : 'gravel', disc(1.5 + r() * 3.5, 12, 0.3, i), W(x), 0.012, z); }
 }
 
-// ——— край плато и дальний рельеф (#112, #125, #092): чтобы город не «летал» ———
+// ——— край плато и архитектурные границы города (#112, #125, #186, #200): город на скале, а не летающий стол ———
 /** Скальная губа по краю: неровные глыбы на кромке обрыва вместо ровной линии (за коробкой границы, столкновения не нужны) */
 function rockGeo(r: () => number, s: number) { const g = new THREE.DodecahedronGeometry(1, 0), p = g.attributes.position;
   for (let i = 0; i < p.count; i++) { const k = 0.75 + r() * 0.5; p.setXYZ(i, p.getX(i) * s * k * 1.4, p.getY(i) * s * k * 0.7, p.getZ(i) * s * k); }
@@ -106,11 +107,83 @@ function rockGeo(r: () => number, s: number) { const g = new THREE.DodecahedronG
 function makeRim(kk: Kit) {
   const k = K(kk), E = P.edge, r = rnd(125);
   const F = P.flank, zc = P.wall.z1 - P.wall.t / 2;
-  const edge: [number, number, number, number][] = [[-F, E.z0, F, E.z0], [E.x0, E.z1, E.x1, E.z1], [E.x0, zc, E.x0, E.z1], [E.x1, zc, E.x1, E.z1], [-F, E.z0, -F, zc - 1], [F, E.z0, F, zc - 1]];
-  for (const [x0, z0, x1, z1] of edge) { const len = Math.hypot(x1 - x0, z1 - z0), nx = z0 === z1 ? 0 : x0 < 0 ? -1 : 1, nz = z0 === z1 ? (z0 < 50 ? -1 : 1) : 0;
-    for (let a = 0; a < len; a += 2.5 + r() * 4) { const t = a / len, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t, s = 0.8 + r() * 1.8, out = s * 1.45 + 0.4 + r() * 1.5;   // глыба целиком за кромкой: по краю ходят, сквозь камень — нет
-      if (nx < 0 && Math.abs(z - (P.road.z + 3)) < 9) continue;   // у ворот Серпантина дорога уходит вниз
-      k.add('rock', rockGeo(r, s), W(x + nx * out), s * 0.25 - 0.2, z + nz * out, [0, r() * 6, 0]); } }
+  /** Участок границы: [x0, z0, x1, z1, выставочный ли (верх/фланги #200) или промышленный периметр Сто первого (#186)] */
+  const spans: [number, number, number, number, boolean][] = [
+    // Сто первый: юг, восток, запад (с проёмом ворот Серпантина)
+    [E.x0, E.z1, E.x1, E.z1, false],
+    [E.x1, zc, E.x1, E.z1, false],
+    [E.x0, zc, E.x0, SERP_GATE_Z - 6.8, false],
+    [E.x0, SERP_GATE_Z + 6.8, E.x0, E.z1, false],
+    // Выставочная часть (#200): север, боковые набережные и ступеньки-стыки у южной стены
+    [-F, E.z0, F, E.z0, true],
+    [-F, E.z0, -F, zc, true],
+    [F, E.z0, F, zc, true],
+    [E.x0, zc, -F, zc, true],
+    [F, zc, E.x1, zc, true],
+  ];
+  for (const [x0, z0, x1, z1, expo] of spans) {
+    const alongX = Math.abs(z1 - z0) < 0.01, len = Math.hypot(x1 - x0, z1 - z0);
+    if (len < 1) continue;
+    const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+    const nx = alongX ? 0 : (x0 < 0 ? -1 : 1), nz = alongX ? (z0 < 120 ? -1 : 1) : 0;
+    // 1. Бетонный парапет-подпорная стена вкопана вниз на 1,4 м и возвышается на 1,15 м (чёткий видимый край города!)
+    const wallH = expo ? 1.45 : 1.15, wallT = 0.65;
+    k.box('concrete', W(mx), (wallH - 1.4) / 2, mz, alongX ? len + 0.6 : wallT, wallH + 1.4, alongX ? wallT : len + 0.6);
+    k.box('dark', W(mx), wallH + 0.08, mz, alongX ? len + 0.7 : wallT + 0.14, 0.16, alongX ? wallT + 0.14 : len + 0.7);
+    // 2. Столбы, пролёты ограждения с колючкой/перилами, контрфорсы в скалу и фонари периметра
+    const step = expo ? 12 : 10, n = Math.max(1, Math.round(len / step));
+    for (let i = 0; i <= n; i++) {
+      const f = i / n, px = x0 + (x1 - x0) * f, pz = z0 + (z1 - z0) * f;
+      // под кромкой — бетонный контрфорс уходит на 12 м в скальный откос
+      k.box('concrete', W(px + nx * 0.55), -6.2, pz + nz * 0.55, alongX ? 1.1 : 1.5, 12.4, alongX ? 1.5 : 1.1);
+      if (expo) {
+        // набережная Выставки: аккуратные каменные тумбы с шарами-фонарями (стыкуется со стеной Выставки на #200)
+        k.box('white', W(px), 0.95, pz, 1.15, 1.9, 1.15);
+        k.box('gold', W(px), 1.94, pz, 1.25, 0.12, 1.25);
+        if (i % 2 === 0) { k.cyl('dark', W(px), 2.15, pz, 0.16, 0.3, 0.24, 8); k.sphere('lampN', W(px), 2.52, pz, 0.32); }
+      } else {
+        // промышленная граница Сто первого: бетонный столб, стойка колючки и фонари каждые 30 м
+        k.box('concrete', W(px), 1.28, pz, 0.82, 2.56, 0.82);
+        k.box('dark', W(px), 2.6, pz, 0.92, 0.1, 0.92);
+        k.box('steel', W(px + nx * 0.18), 2.95, pz + nz * 0.18, 0.07, 0.7, 0.07);
+        if (i % 3 === 1 && i < n) {
+          // фонарная мачта на границе
+          k.cyl('steel', W(px - nx * 0.35), 2.9, pz - nz * 0.35, 0.06, 5.8, 0.08, 8);
+          k.box('steel', W(px - nx * 0.85), 5.75, pz - nz * 0.85, alongX ? 0.08 : 1.1, 0.08, alongX ? 1.1 : 0.08);
+          k.sphere('lampN', W(px - nx * 1.3), 5.62, pz - nz * 1.3, 0.18);
+        }
+      }
+      // пролёты забора / решётки между столбами
+      if (i < n) {
+        const ax = px + (x1 - x0) / n / 2, az = pz + (z1 - z0) / n / 2, slen = len / n - 0.8;
+        if (expo) {
+          // выставочные перила-балюстрада поверх парапета
+          k.box('steel', W(ax), wallH + 0.72, az, alongX ? slen : 0.07, 0.07, alongX ? 0.07 : slen);
+          k.box('steel', W(ax), wallH + 0.38, az, alongX ? slen : 0.05, 0.05, alongX ? 0.05 : slen);
+          for (let b = -slen / 2 + 0.6; b < slen / 2; b += 1.2) k.box('steel', W(ax + (alongX ? b : 0)), wallH + 0.42, az + (alongX ? 0 : b), 0.05, 0.72, 0.05);
+        } else {
+          // решётчатый забор с рамой и тремя нитками колючей проволоки сверху (#186)
+          for (const dy of [1.55, 2.05, 2.45]) k.box('rust', W(ax), dy, az, alongX ? slen : 0.05, 0.05, alongX ? 0.05 : slen);
+          for (let b = -slen / 2 + 0.5; b < slen / 2; b += 0.9) k.box('rust', W(ax + (alongX ? b : 0)), 1.85, az + (alongX ? 0 : b), 0.04, 1.35, 0.04);
+          for (const [dy, out] of [[2.78, 0.12], [3.02, 0.2], [3.24, 0.28]]) {
+            k.box('steel', W(ax + nx * out), dy, az + nz * out, alongX ? slen + 0.6 : 0.03, 0.03, alongX ? 0.03 : slen + 0.6);
+          }
+        }
+      }
+    }
+    // 3. Скальные выступы и глыбы за парапетом — рваная естественная бровка обрыва
+    for (let a = 0; a < len; a += 3.2 + r() * 4.5) {
+      const t = a / len, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t, s = 1.0 + r() * 2.1, out = s * 1.4 + 0.8 + r() * 1.6;
+      k.add('rock', rockGeo(r, s), W(x + nx * out), s * 0.15 - 0.55, z + nz * out, [0, r() * 6, 0]);
+    }
+  }
+  // Угловые бастионы на стыках ступенек Выставки (#200) и углах плато — убирают любую «кривизну» на стыках
+  for (const [bx, bz, h] of [[-F, E.z0, 3.4], [F, E.z0, 3.4], [-F, zc, 4.2], [F, zc, 4.2], [E.x0, zc, 3.2], [E.x1, zc, 3.2], [E.x0, E.z1, 3.0], [E.x1, E.z1, 3.0]] as [number, number, number][]) {
+    k.box('concrete', W(bx), h / 2 - 0.6, bz, 2.8, h + 1.2, 2.8);
+    k.box('dark', W(bx), h + 0.12, bz, 3.1, 0.24, 3.1);
+    k.cyl('dark', W(bx), h + 0.42, bz, 0.2, 0.4, 0.28, 8);
+    k.sphere('lampN', W(bx), h + 0.82, bz, 0.38);
+  }
 }
 /** Пустошь внизу и хребты на горизонте: ближние холмы (в тумане), дальние хребты — без тумана, дымку даёт цвет горизонта */
 function ring(r: () => number, R0: number, R1: number, yBase: number, hMin: number, hMax: number, n: number, seed: number) {
@@ -396,18 +469,348 @@ function makeCaravans(kk: Kit) {
 }
 function makeStation(kk: Kit) {
   const k = K(kk), St = P.station, fz = St.z - St.d / 2, n = 8, step = St.w / n;
+  const TP = TOP_STATION_PLAT, TS = TOP_STATION_STAIRS;
+  // 1. Вестибюль станции
   k.box('concrete', W(St.x), St.h / 2, St.z, St.w, St.h, St.d, 0);
   k.box('white', W(St.x), St.h + 0.4, St.z, St.w + 4, 0.8, St.d + 6); k.box('steel', W(St.x), St.h + 0.02, fz - 2.95, St.w + 4, 0.1, 0.1);
   k.box('concrete', W(St.x), 0.3, fz - 0.06, St.w + 0.1, 0.6, 0.12);   // цоколь
-  for (let i = 0; i <= n; i++) k.box('cream', W(Math.min(Math.max(St.x - St.w / 2 + i * step, St.x - St.w / 2 + 0.3), St.x + St.w / 2 - 0.3)), St.h / 2, fz - 0.05, 0.6, St.h, 0.1);   // лопатки (крайние — не за углом)
+  for (let i = 0; i <= n; i++) k.box('cream', W(Math.min(Math.max(St.x - St.w / 2 + i * step, St.x - St.w / 2 + 0.3), St.x + St.w / 2 - 0.3)), St.h / 2, fz - 0.05, 0.6, St.h, 0.1);
   for (let i = 0; i < n; i++) { const cx = St.x - St.w / 2 + (i + 0.5) * step; if (i === n / 2 - 1 || i === n / 2) continue;
     k.box('dark', W(cx), 3.4, fz - 0.03, step - 0.9, 4.6, 0.04); k.box('glass', W(cx), 3.4, fz - 0.08, step - 0.9, 4.6, 0.03);
     for (const y of [2.3, 4.5]) k.box('steel', W(cx), y, fz - 0.1, step - 0.9, 0.06, 0.05); k.box('steel', W(cx), 3.4, fz - 0.1, 0.06, 4.6, 0.05); }
-  // портал: двустворчатые двери в остеклении, над ними козырёк на кронштейнах и часы
+  // портал входа в вестибюль
   k.box('dark', W(St.x), 1.6, fz - 0.05, step * 2 - 0.9, 3.2, 0.06); for (const s of [-1, 1]) k.box('glass', W(St.x + s * 0.9), 1.4, fz - 0.1, 1.7, 2.6, 0.03); k.box('steel', W(St.x), 1.4, fz - 0.11, 0.08, 2.6, 0.05);
-  k.box('white', W(St.x), 2.98, fz - 1.6, step * 2 + 1, 0.22, 3.2); k.box('steel', W(St.x), 2.84, fz - 3.15, step * 2 + 1, 0.12, 0.1);   // козырёк консолью, над ним — вывеска (Plateau.tsx)
-  const cx = St.x + St.w / 2 - step / 2; k.cyl('cream', W(cx), 6.35, fz - 0.05, 0.55, 0.12, 0.55, 24, [Math.PI / 2, 0, 0]); k.box('dark', W(cx), 6.5, fz - 0.12, 0.05, 0.36, 0.02); k.add('dark', new THREE.BoxGeometry(0.05, 0.26, 0.02), W(cx + 0.1), 6.3, fz - 0.12, [0, 0, -2.1]); k.box('steel', W(cx), (6.85 + St.h) / 2, fz - 0.06, 0.1, St.h - 6.85 + 0.02, 0.08);   // часы стоят на 9:47, как на Шпиле; подвешены к карнизу на скобе
+  k.box('white', W(St.x), 2.98, fz - 1.6, step * 2 + 1, 0.22, 3.2); k.box('steel', W(St.x), 2.84, fz - 3.15, step * 2 + 1, 0.12, 0.1);
+  const cx = St.x + St.w / 2 - step / 2; k.cyl('cream', W(cx), 6.35, fz - 0.05, 0.55, 0.12, 0.55, 24, [Math.PI / 2, 0, 0]); k.box('dark', W(cx), 6.5, fz - 0.12, 0.05, 0.36, 0.02); k.add('dark', new THREE.BoxGeometry(0.05, 0.26, 0.02), W(cx + 0.1), 6.3, fz - 0.12, [0, 0, -2.1]); k.box('steel', W(cx), (6.85 + St.h) / 2, fz - 0.06, 0.1, St.h - 6.85 + 0.02, 0.08);
   k.box('cyan', W(St.x), St.h - 0.6, fz - 0.09, St.w - 6, 0.15, 0.15);
+
+  // 2. Балка монорельса до конца перрона, дополнительные опоры и тупиковый буфер (#184)
+  const bx0 = P.edge.x0 - 2, bx1 = TP.x1 + 1.5;
+  k.box('concrete', W((bx0 + bx1) / 2), P.rail.h - 0.35, P.rail.z, bx1 - bx0, 1.1, 1.6);
+  k.box('steel', W((bx0 + bx1) / 2), P.rail.h + 0.22, P.rail.z, bx1 - bx0, 0.16, 0.65);
+  for (const x of [-124, -104]) { k.box('concrete', W(x), (P.rail.h - 0.9) / 2, P.rail.z, 1.5, P.rail.h - 0.9, 1.5); k.box('concrete', W(x), P.rail.h - 1.0, P.rail.z, 2.0, 0.45, 2.4); }
+  // тупиковый упор с красным фонарём в конце балки
+  k.box('dark', W(bx1 - 0.5), P.rail.h + 0.75, P.rail.z, 0.7, 1.2, 1.8); k.box('mustard', W(bx1 - 0.88), P.rail.h + 0.85, P.rail.z, 0.06, 0.45, 1.5); k.sphere('redN', W(bx1 - 0.5), P.rail.h + 1.5, P.rail.z, 0.16);
+
+  // 3. Полноценный верхний перрон, навес 50-х, скамьи, валидатор и детализированный вагон «Стрела» (#184, #175)
+  const px = (TP.x0 + TP.x1) / 2, pz = (TP.z0 + TP.z1) / 2, pw = TP.x1 - TP.x0, pd = TP.z1 - TP.z0, py = TP.y;
+  k.box('concrete', W(px), py - 0.22, pz, pw, 0.45, pd);
+  k.box('gold', W(px), py + 0.015, TP.z0 + 0.28, pw, 0.02, 0.18);
+  for (const x of [-126, -118, -108, -98.6]) k.box('concrete', W(x), (py - 0.45) / 2, 152.2, 0.75, py - 0.45, 0.75);
+  // навес над верхним перроном
+  for (const x of [-128, -118, -108, -98.2]) k.cyl('steel', W(x), py + 1.65, TP.z1 - 0.22, 0.1, 3.3, 0.1, 8);
+  k.box('white', W(px), py + 3.4, pz - 0.15, pw + 0.8, 0.28, pd + 1.1);
+  k.box('cyan', W(px), py + 3.28, TP.z0 - 0.72, pw + 0.6, 0.08, 0.06);
+  for (const x of [-123, -115, -107, -100]) { k.box('dark', W(x), py + 3.22, pz, 1.8, 0.08, 0.24); k.box('lampN', W(x), py + 3.17, pz, 1.55, 0.03, 0.14); }
+  // перила верхнего перрона (с посадочными проёмами к дверям вагона и выходом на лестницу x = -99.8..-97.4)
+  const prail = (a: number, b: number, z: number) => {
+    if (b - a < 0.2) return;
+    k.box('steel', W((a + b) / 2), py + 1.0, z, b - a, 0.05, 0.05);
+    k.box('steel', W((a + b) / 2), py + 0.52, z, b - a, 0.035, 0.035);
+    const cnt = Math.max(1, Math.round((b - a) / 1.6));
+    for (let i = 0; i <= cnt; i++) k.box('steel', W(a + (b - a) * i / cnt), py + 0.5, z, 0.05, 1.0, 0.05);
+  };
+  prail(TP.x0 + 0.06, -118.8, TP.z0 + 0.06);
+  prail(-116.3, -113.7, TP.z0 + 0.06);
+  prail(-111.2, TP.x1 - 0.06, TP.z0 + 0.06);
+  prail(TP.x0 + 0.06, TS.upper.x0, TP.z1 - 0.06);
+  for (const x of [TP.x0 + 0.06, TP.x1 - 0.06]) {
+    k.box('steel', W(x), py + 1.0, pz, 0.05, 0.05, pd);
+    k.box('steel', W(x), py + 0.52, pz, 0.035, 0.035, pd);
+    for (const z of [TP.z0 + 0.1, pz, TP.z1 - 0.1]) k.box('steel', W(x), py + 0.5, z, 0.05, 1.0, 0.05);
+  }
+  // скамьи и тумба валидатора наверху
+  for (const x of [-123, -106]) { k.box('planks', W(x), py + 0.45, TP.z1 - 0.55, 1.6, 0.06, 0.45); k.box('planks', W(x), py + 0.8, TP.z1 - 0.34, 1.6, 0.4, 0.05); for (const s of [-1, 1]) k.box('dark', W(x + s * 0.7), py + 0.22, TP.z1 - 0.55, 0.06, 0.44, 0.4); }
+  k.box('steel', W(-115), py + 0.52, TP.z0 + 0.25, 0.55, 1.04, 0.34); k.box('greenN', W(-115.1), py + 0.96, TP.z0 + 0.43, 0.1, 0.06, 0.02);
+  // ретро-вагон монорельса «Стрела» 50-х (тот же, что внизу!)
+  makeMonorailCar(kk, W(-115), P.rail.h + 0.25, P.rail.z, 1);
+
+  // 4. Честная двухмаршевая лестница с верхнего перрона вниз на площадь станции (#184, вид из тех же координат, что TOP_STATION_STAIRS)
+  const bar3 = (m: SK, a: [number, number, number], b: [number, number, number], t: number) => {
+    const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], len = Math.hypot(dx, dy, dz);
+    k.add(m, new THREE.BoxGeometry(t, t, len + 0.04), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, [-Math.asin(dy / len), Math.atan2(dx, dz), 0]);
+  };
+  const drawFlight = (f: { x0: number; x1: number; z0: number; z1: number; y0: number; y1: number }, steps: number) => {
+    const cx2 = (f.x0 + f.x1) / 2, fw = f.x1 - f.x0, fl = f.z1 - f.z0, dy = (f.y1 - f.y0) / steps;
+    for (let i = 0; i < steps; i++) {
+      const z = f.z0 + (i + 0.5) * fl / steps, top = Math.max(f.y0 + i * dy, f.y0 + (i + 1) * dy);
+      k.box('concrete', W(cx2), top - 0.09, z, fw, 0.18, fl / steps + 0.02);
+    }
+    for (const sx of [f.x0 + 0.15, f.x1 - 0.15]) bar3('concrete', [W(sx), f.y0 - 0.22, f.z0], [W(sx), f.y1 - 0.22, f.z1], 0.34);
+    for (const sx of [f.x0 + 0.06, f.x1 - 0.06]) {
+      bar3('steel', [W(sx), f.y0 + 1.0, f.z0], [W(sx), f.y1 + 1.0, f.z1], 0.05);
+      bar3('steel', [W(sx), f.y0 + 0.52, f.z0], [W(sx), f.y1 + 0.52, f.z1], 0.035);
+      for (let i = 0; i <= 7; i++) { const t = i / 7; k.box('steel', W(sx), f.y0 + (f.y1 - f.y0) * t + 0.5, f.z0 + fl * t, 0.05, 1.0, 0.05); }
+    }
+  };
+  drawFlight(TS.upper, 25);
+  drawFlight(TS.lower, 25);
+  // промежуточная площадка на y = 4.5 + колонны до земли + перила + лампа
+  const M = TS.mid, mx = (M.x0 + M.x1) / 2, mz = (M.z0 + M.z1) / 2, mw = M.x1 - M.x0, md = M.z1 - M.z0;
+  k.box('concrete', W(mx), M.y - 0.18, mz, mw, 0.36, md);
+  for (const x of [M.x0 + 0.3, M.x1 - 0.3]) k.box('concrete', W(x), (M.y - 0.36) / 2, M.z1 - 0.3, 0.45, M.y - 0.36, 0.45);
+  for (const x of [TS.lower.x0 + 0.25, TS.lower.x1 - 0.25]) k.box('concrete', W(x), 1.1, (TS.lower.z0 + TS.lower.z1) / 2, 0.36, 2.2, 0.36);
+  // перила промежуточной площадки (юг, запад, восток)
+  k.box('steel', W(mx), M.y + 1.0, M.z1 - 0.06, mw, 0.05, 0.05); k.box('steel', W(mx), M.y + 0.52, M.z1 - 0.06, mw, 0.035, 0.035);
+  for (let i = 0; i <= 4; i++) k.box('steel', W(M.x0 + mw * i / 4), M.y + 0.5, M.z1 - 0.06, 0.05, 1.0, 0.05);
+  for (const x of [M.x0 + 0.06, M.x1 - 0.06]) { k.box('steel', W(x), M.y + 1.0, mz, 0.05, 0.05, md); k.box('steel', W(x), M.y + 0.52, mz, 0.035, 0.035, md); k.box('steel', W(x), M.y + 0.5, mz, 0.05, 1.0, 0.05); }
+  // аккуратный портал входа на лестницу снизу (для вывески «НА ПЕРРОН ▲»)
+  const lx = (TS.lower.x0 + TS.lower.x1) / 2;
+  for (const s of [-1, 1]) k.cyl('steel', W(lx + s * 1.15), 1.6, TS.lower.z0 - 0.1, 0.06, 3.2, 0.07, 8);
+  k.box('dark', W(lx), 2.95, TS.lower.z0 - 0.1, 2.5, 0.55, 0.08);
+  k.ground('slab', W(TS.lower.x0 - 1.5), 147.2, W(TS.lower.x1 + 1.2), TS.lower.z0, 0.026);
+}
+
+// ——— Яма (#187): бойцовская арена с входной аркой, профлистом, сеткой-клеткой, трибунами, рингом и фермами прожекторов ———
+function makeYama(kk: Kit) {
+  const k = K(kk), Y = P.yama, hs = Y.s / 2, r = rnd(187);
+  // утрамбованное дно арены и меловой круг ринга
+  k.ground('dirt', W(Y.x - hs), Y.z - hs, W(Y.x + hs), Y.z + hs, 0.03);
+  k.ground('loam', W(Y.x - 6.5), Y.z - 6.5, W(Y.x + 6.5), Y.z + 6.5, 0.036);
+  k.torus('paint', W(Y.x), 0.045, Y.z, 5.2, 0.09, [Math.PI / 2, 0, 0]);
+  // четыре столба ринга с канатами (внутри круга радиусом 5,6 м — не мешают ходить, но задают центр боя!)
+  const ringR = 5.6;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    k.cyl('rust', W(Y.x + sx * ringR), 0.85, Y.z + sz * ringR, 0.07, 1.7, 0.08, 8);
+    k.box(sx * sz > 0 ? 'red' : 'blue', W(Y.x + sx * ringR), 1.0, Y.z + sz * ringR, 0.18, 0.9, 0.18);
+  }
+  for (const y of [0.55, 1.0, 1.45]) {
+    for (const s of [-1, 1]) {
+      k.box('cream', W(Y.x), y, Y.z + s * ringR, ringR * 2, 0.03, 0.03);
+      k.box('cream', W(Y.x + s * ringR), y, Y.z, 0.03, 0.03, ringR * 2);
+    }
+  }
+  // ограждение Ямы: снизу — щиты из профлиста/ржавого железа на столбах, сверху (1,6..2,8 м) — сетка-клетка с обвязкой
+  const fenceSeg = (x0: number, z0: number, x1: number, z1: number) => {
+    const alongX = Math.abs(z1 - z0) < 0.01, len = Math.hypot(x1 - x0, z1 - z0);
+    const n = Math.max(2, Math.round(len / 2.2));
+    for (let i = 0; i < n; i++) {
+      const a = i / n, b = (i + 1) / n, mx = x0 + (x1 - x0) * (a + b) / 2, mz = z0 + (z1 - z0) * (a + b) / 2, seg = len / n;
+      const mat: SK = (['iron', 'rust', 'corrCoral', 'corrTeal', 'galv'] as SK[])[Math.floor(r() * 5)];
+      // нижний щит (0..1.6 м)
+      k.box(mat, W(mx), 0.8, mz, alongX ? seg - 0.04 : 0.18, 1.6, alongX ? 0.18 : seg - 0.04);
+      // решётка-клетка сверху (1.6..2.8 м)
+      for (const hy of [1.62, 2.2, 2.78]) k.box('dark', W(mx), hy, mz, alongX ? seg : 0.08, 0.06, alongX ? 0.08 : seg);
+      const bars = Math.max(2, Math.round(seg / 0.55));
+      for (let j = 1; j < bars; j++) {
+        const f = a + (b - a) * j / bars;
+        k.box('steel', W(x0 + (x1 - x0) * f), 2.2, z0 + (z1 - z0) * f, 0.03, 1.16, 0.03);
+      }
+      // стойка-двутавр на стыке секций
+      const px = x0 + (x1 - x0) * a, pz = z0 + (z1 - z0) * a;
+      k.box('dark', W(px), 1.45, pz, 0.16, 2.9, 0.16);
+    }
+    k.box('dark', W(x1), 1.45, z1, 0.16, 2.9, 0.16);
+  };
+  fenceSeg(Y.x - hs, Y.z - hs, Y.x + hs, Y.z - hs);
+  fenceSeg(Y.x - hs, Y.z + hs, Y.x + hs, Y.z + hs);
+  fenceSeg(Y.x + hs, Y.z - hs, Y.x + hs, Y.z + hs);
+  fenceSeg(Y.x - hs, Y.z - hs, Y.x - hs, Y.z - 4);
+  fenceSeg(Y.x - hs, Y.z + 4, Y.x - hs, Y.z + hs);
+
+  // входная арка с прочным креплением вывески «ЯМА» (больше не летает! #187)
+  const gx = Y.x - hs;
+  for (const s of [-1, 1]) {
+    const gz = Y.z + s * 3.55;
+    k.box('concrete', W(gx), 0.25, gz, 0.72, 0.5, 0.72);
+    k.box('rust', W(gx), 2.35, gz, 0.36, 4.7, 0.36);
+    for (const dy of [1.2, 2.4, 3.6]) k.box('steel', W(gx), dy, gz, 0.44, 0.08, 0.44);
+  }
+  // ферменная перемычка над входом и подложка щита вывески
+  k.box('dark', W(gx), 4.05, Y.z, 0.28, 1.35, 7.4);
+  for (const y of [3.35, 4.75]) k.box('rust', W(gx), y, Y.z, 0.42, 0.14, 7.6);
+  // лампочки над входом в Яму
+  for (let i = -3; i <= 3; i++) k.sphere(i % 2 ? 'redN' : 'goldN', W(gx - 0.24), 3.22, Y.z + i * 0.9, 0.09);
+
+  // зрительские скамьи-трибуны в два яруса вдоль северной, южной и восточной стен (внутри коробок bench)
+  const benchRow = (x: number, z: number, len: number, alongX: boolean) => {
+    k.box('planks', W(x), 0.45, z, alongX ? len : 0.48, 0.08, alongX ? 0.48 : len);
+    k.box('planks', W(x + (alongX ? 0 : 0.3)), 0.82, z + (alongX ? (z < Y.z ? -0.3 : 0.3) : 0), alongX ? len : 0.44, 0.08, alongX ? 0.44 : len);
+    const n = Math.max(2, Math.round(len / 2.8));
+    for (let i = 0; i <= n; i++) {
+      const o = -len / 2 + len * i / n;
+      k.box('concrete', W(x + (alongX ? o : 0)), 0.22, z + (alongX ? 0 : o), 0.35, 0.44, 0.35);
+      k.box('dark', W(x + (alongX ? o : 0.3)), 0.41, z + (alongX ? (z < Y.z ? -0.3 : 0.3) : o), 0.14, 0.82, 0.14);
+    }
+  };
+  benchRow(Y.x + 1, Y.z - hs + 1.2, Y.s - 6, true);
+  benchRow(Y.x + 1, Y.z + hs - 1.2, Y.s - 6, true);
+  benchRow(Y.x + hs - 1.2, Y.z, Y.s - 6, false);
+
+  // столик букмекера у входа с ящиками и лампой
+  const bx = Y.x - hs - 1.5, bz = Y.z - 5.6;
+  k.box('planks', W(bx), 0.46, bz, 1.3, 0.92, 0.8);
+  k.box('dark', W(bx), 0.95, bz, 1.38, 0.06, 0.86);
+  k.box('planks', W(bx + 0.1), 1.45, bz + 0.38, 1.2, 0.9, 0.06);
+  k.cyl('steel', W(bx - 0.55), 1.35, bz - 0.3, 0.025, 0.8, 0.025, 6);
+  k.sphere('lampN', W(bx - 0.55), 1.78, bz - 0.3, 0.09);
+
+  // 4 решётчатые мачты прожекторов по углам арены (с двойными фонарями, направленными на ринг)
+  for (const [mx, mz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    const px = Y.x + mx * (hs + 2), pz = Y.z + mz * (hs + 2);
+    k.box('concrete', W(px), 0.25, pz, 0.85, 0.5, 0.85);
+    for (const dx of [-0.18, 0.18]) for (const dz of [-0.18, 0.18]) k.box('steel', W(px + dx), 5.0, pz + dz, 0.06, 10.0, 0.06);
+    for (let y = 1.4; y < 9.8; y += 1.4) {
+      k.box('steel', W(px), y, pz + 0.18, 0.4, 0.05, 0.05); k.box('steel', W(px), y, pz - 0.18, 0.4, 0.05, 0.05);
+      k.box('steel', W(px + 0.18), y, pz, 0.05, 0.05, 0.4); k.box('steel', W(px - 0.18), y, pz, 0.05, 0.05, 0.4);
+    }
+    // площадка и два направленных прожектора наверху
+    k.box('dark', W(px), 9.95, pz, 0.9, 0.12, 0.9);
+    const a = Math.atan2(-mx, -mz);
+    for (const off of [-0.35, 0.35]) {
+      const fx = px + Math.cos(a) * off, fz = pz - Math.sin(a) * off;
+      k.add('dark', new THREE.BoxGeometry(0.55, 0.45, 0.42), W(fx), 10.32, fz, [0.35, a, 0]);
+      k.add('lampN', new THREE.BoxGeometry(0.46, 0.36, 0.04), W(fx + Math.sin(a) * 0.22), 10.25, fz + Math.cos(a) * 0.22, [0.35, a, 0]);
+    }
+  }
+}
+
+// ——— Часовня (#185), Клиника Ады и Штаб Гвоздя: настоящая архитектура вместо глухих кубов ———
+function makeLandmarks(kk: Kit) {
+  const k = K(kk);
+  // 1. ЧАСОВНЯ (#185): цоколь с контрфорсами, оштукатуренные и дощатые стены, двускатная крыша со свесами, окна, крыльцо и звонница с колоколом
+  const Ch = P.chapel, chx = Ch.x, chz = Ch.z, chw = Ch.w, chd = Ch.d, chh = Ch.h, fz = chz - chd / 2;
+  k.box('concrete', W(chx), 0.35, chz, chw + 0.35, 0.7, chd + 0.35);
+  k.box('plaster', W(chx), chh / 2 + 0.2, chz, chw, chh - 0.4, chd);
+  // деревянная обшивка цокольного пояса и вертикальные пилястры-контрфорсы по бокам
+  k.box('planks', W(chx), 1.35, chz, chw + 0.08, 1.3, chd + 0.08);
+  for (let dz = -chd / 2 + 1.2; dz <= chd / 2 - 1.1; dz += 3.8) {
+    for (const s of [-1, 1]) k.box('concrete', W(chx + s * (chw / 2 + 0.16)), chh * 0.45, chz + dz, 0.34, chh * 0.9, 0.55);
+  }
+  // двускатная крыша со свесами и закрытыми фронтонами
+  const roofRise = 3.2, slopeRun = chw / 2 + 0.7, slopeAng = Math.atan2(roofRise, chw / 2), slopeLen = Math.hypot(slopeRun, Math.tan(slopeAng) * slopeRun);
+  for (const s of [-1, 1]) {
+    k.add('felt', new THREE.BoxGeometry(slopeLen, 0.18, chd + 1.2), W(chx + s * slopeRun / 2), chh + roofRise - Math.tan(slopeAng) * slopeRun / 2, chz, [0, 0, -s * slopeAng]);
+    k.box('rust', W(chx + s * (chw / 2 + 0.65)), chh - 0.25, chz, 0.14, 0.2, chd + 1.2);
+  }
+  k.cyl('rust', W(chx), chh + roofRise + 0.06, chz, 0.14, chd + 1.2, 0.14, 8, [Math.PI / 2, 0, 0]);
+  // фронтоны спереди и сзади (треугольники)
+  const gableShape = new THREE.Shape(); gableShape.moveTo(-chw / 2, 0); gableShape.lineTo(chw / 2, 0); gableShape.lineTo(0, roofRise); gableShape.closePath();
+  for (const gz of [fz, chz + chd / 2 - 0.2]) k.add('plaster', new THREE.ExtrudeGeometry(gableShape, { depth: 0.2, bevelEnabled: false }), W(chx), chh, gz);
+  // высокие окна с рамами и тёплым светом ночью вдоль обеих боковых стен и на фасаде
+  for (let i = 0; i < 4; i++) {
+    const wz = fz + 2.7 + i * 4.1;
+    for (const s of [-1, 1]) {
+      const wx = chx + s * (chw / 2 + 0.04);
+      k.box('planks', W(wx), 4.2, wz, 0.12, 3.2, 1.35);
+      k.box('winSlum', W(wx + s * 0.04), 4.2, wz, 0.04, 2.85, 1.05);
+      k.box('planks', W(wx + s * 0.06), 4.2, wz, 0.04, 2.85, 0.08);
+      k.box('planks', W(wx + s * 0.06), 4.75, wz, 0.04, 0.08, 1.05);
+    }
+  }
+  // круглое окно-роза на северном фронтоне
+  k.cyl('planks', W(chx), 6.2, fz - 0.06, 0.95, 0.14, 0.95, 16, [Math.PI / 2, 0, 0]);
+  k.cyl('winSlum', W(chx), 6.2, fz - 0.11, 0.78, 0.06, 0.78, 16, [Math.PI / 2, 0, 0]);
+  // парадный вход с севера: крыльцо со ступенями, навес на двух столбах, двустворчатая дверь с оковкой, фонарь
+  for (let j = 0; j < 2; j++) k.box('concrete', W(chx), 0.12 + j * 0.16, fz - 1.3 + j * 0.45, 3.6 - j * 0.4, 0.24 + j * 0.16, 1.4 - j * 0.4);
+  k.box('planks', W(chx), 1.85, fz - 0.06, 2.2, 3.1, 0.14);
+  k.box('rust', W(chx), 1.85, fz - 0.13, 0.08, 3.0, 0.05);
+  for (const s of [-1, 1]) {
+    k.box('planks', W(chx + s * 1.65), 1.9, fz - 1.5, 0.22, 3.6, 0.22);
+    k.box('rust', W(chx + s * 0.55), 1.6, fz - 0.14, 0.9, 0.08, 0.04);
+  }
+  k.box('felt', W(chx), 3.75, fz - 0.9, 3.9, 0.18, 2.0);
+  k.box('steel', W(chx), 3.55, fz - 1.7, 0.06, 0.24, 0.06); k.sphere('lampN', W(chx), 3.35, fz - 1.7, 0.14);
+  // ярусная колокольня-звонница с подвешенным колоколом и золочёным куполом со шпилем
+  const bz = fz + 3.2, by = chh + 1.8;
+  k.box('plaster', W(chx), by + 1.4, bz, 4.4, 3.2, 4.4);
+  k.box('concrete', W(chx), by + 3.05, bz, 4.8, 0.25, 4.8);
+  // открытая звонница: 4 угловых столба + бронзовый колокол на балке
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.box('planks', W(chx + sx * 1.65), by + 4.5, bz + sz * 1.65, 0.42, 2.7, 0.42);
+  k.box('planks', W(chx), by + 5.75, bz, 3.8, 0.22, 0.22);
+  k.cyl('gold', W(chx), by + 4.7, bz, 0.35, 1.05, 0.65, 14);
+  k.box('felt', W(chx), by + 6.0, bz, 4.6, 0.35, 4.6);
+  // барабан и золотой купол со шпилем
+  k.cyl('plaster', W(chx), by + 6.75, bz, 1.35, 1.2, 1.45, 12);
+  k.sphere('gold', W(chx), by + 7.9, bz, 1.45);
+  k.cyl('gold', W(chx), by + 10.1, bz, 0.06, 2.0, 0.12, 8);
+  k.box('gold', W(chx), by + 10.35, bz, 0.85, 0.08, 0.08);
+  // плиточная дорожка к входу в часовню (#185)
+  k.ground('slab', W(chx - 2.6), fz - 9.5, W(chx + 2.6), fz - 1.5, 0.025);
+
+  // 2. КЛИНИКА АДЫ: цоколь, оштукатуренный медпункт с большими окнами, козырьком, пандусом и светящимся красным крестом
+  const Cl = P.clinic, clx = Cl.x, clz = Cl.z, clw = Cl.w, cld = Cl.d, clh = Cl.h, clf = clz - cld / 2;
+  k.box('concrete', W(clx), 0.28, clz, clw + 0.3, 0.56, cld + 0.3);
+  k.box('plaster', W(clx), clh / 2 + 0.15, clz, clw, clh - 0.3, cld);
+  k.box('paintTeal', W(clx), 0.95, clz, clw + 0.06, 0.85, cld + 0.06);
+  k.box('felt', W(clx), clh + 0.12, clz, clw + 0.9, 0.26, cld + 1.0);
+  k.box('white', W(clx), clh + 0.28, clf - 0.45, clw + 0.95, 0.12, 0.14);
+  // козырёк над входом на двух стойках + двустворчатая дверь с окошками + ступенька
+  k.box('white', W(clx), 2.85, clf - 1.0, 3.6, 0.16, 2.0);
+  for (const s of [-1, 1]) k.cyl('steel', W(clx + s * 1.55), 1.4, clf - 1.8, 0.06, 2.8, 0.06, 8);
+  k.box('concrete', W(clx), 0.08, clf - 0.55, 2.4, 0.16, 1.1);
+  k.box('steel', W(clx), 1.25, clf - 0.05, 1.9, 2.35, 0.08);
+  for (const s of [-1, 1]) k.box('glass', W(clx + s * 0.44), 1.55, clf - 0.09, 0.62, 0.9, 0.03);
+  // окна с тёплым светом и переплётами на фасаде и сбоку
+  for (const ox of [-3.9, 3.9]) {
+    k.box('white', W(clx + ox), 2.25, clf - 0.05, 2.1, 1.5, 0.08);
+    k.box('winSlum', W(clx + ox), 2.25, clf - 0.09, 1.85, 1.25, 0.04);
+    k.box('white', W(clx + ox), 2.25, clf - 0.11, 0.07, 1.25, 0.03);
+  }
+  for (const s of [-1, 1]) for (const oz of [-1.8, 1.8]) {
+    k.box('white', W(clx + s * (clw / 2 + 0.04)), 2.25, clz + oz, 0.08, 1.5, 1.8);
+    k.box('winSlum', W(clx + s * (clw / 2 + 0.08)), 2.25, clz + oz, 0.04, 1.25, 1.55);
+  }
+  // светящийся красный крест на стальной раме над козырьком
+  k.box('dark', W(clx), clh + 1.1, clf - 0.15, 2.2, 2.0, 0.12);
+  k.box('redN', W(clx), clh + 1.1, clf - 0.24, 0.48, 1.55, 0.06);
+  k.box('redN', W(clx), clh + 1.1, clf - 0.24, 1.55, 0.48, 0.06);
+  k.ground('slab', W(clx - 2.4), clf - 6.0, W(clx + 2.4), clf - 0.9, 0.025);
+
+  // 3. ШТАБ ГВОЗДЯ: три рельефных грузовых контейнера в два яруса, с гофрами, настилом, ограждением, лестницей и антенной
+  const G = P.gvozd, gw = G.w / 3 - 0.12, gh = G.h / 2;
+  const container = (cx2: number, cy: number, cz2: number, m: SK) => {
+    k.box(m, W(cx2), cy, cz2, gw, gh, G.d);
+    for (const s of [-1, 1]) {
+      k.box('dark', W(cx2 + s * (gw / 2 - 0.08)), cy, cz2, 0.18, gh + 0.04, G.d + 0.04);
+      for (let z = -G.d / 2 + 0.6; z < G.d / 2 - 0.4; z += 0.9) k.box('dark', W(cx2 + s * (gw / 2 + 0.02)), cy, cz2 + z, 0.04, gh - 0.24, 0.14);
+    }
+    k.box('dark', W(cx2), cy, cz2 - G.d / 2 - 0.04, gw - 0.5, gh - 0.35, 0.06);
+    k.box('steel', W(cx2), cy, cz2 - G.d / 2 - 0.08, 0.06, gh - 0.4, 0.04);
+  };
+  container(G.x - G.w / 3, gh / 2, G.z, 'corrCoral');
+  container(G.x, gh / 2, G.z, 'rust');
+  container(G.x + G.w / 3, gh / 2, G.z, 'iron');
+  container(G.x, gh + gh / 2, G.z, 'corrTeal');
+  // окно-бойница и прожектор на верхнем контейнере, перила на крыше боковых контейнеров
+  k.box('winSlum', W(G.x), gh + gh * 0.55, G.z - G.d / 2 - 0.09, 1.4, 0.65, 0.04);
+  k.box('planks', W(G.x - G.w / 3), gh + 0.05, G.z, gw - 0.2, 0.08, G.d - 0.4);
+  k.box('steel', W(G.x - G.w / 3), gh + 0.95, G.z - G.d / 2 + 0.1, gw - 0.2, 0.05, 0.05);
+  for (const ox of [-gw / 2 + 0.2, 0, gw / 2 - 0.2]) k.box('steel', W(G.x - G.w / 3 + ox), gh + 0.5, G.z - G.d / 2 + 0.1, 0.05, 0.95, 0.05);
+  // приставная стальная лестница на второй ярус + антенна на крыше
+  for (const dx of [-0.28, 0.28]) k.box('steel', W(G.x - G.w / 3 + dx), gh / 2 + 0.2, G.z - G.d / 2 - 0.2, 0.05, gh + 0.4, 0.05);
+  for (let y = 0.35; y < gh + 0.1; y += 0.35) k.box('steel', W(G.x - G.w / 3), y, G.z - G.d / 2 - 0.2, 0.56, 0.035, 0.035);
+  k.cyl('steel', W(G.x + 1.2), G.h + 1.6, G.z, 0.04, 3.2, 0.05, 6);
+  k.sphere('redN', W(G.x + 1.2), G.h + 3.25, G.z, 0.1);
+}
+
+// ——— Насыщение глубины Сто первого (#078, #185, #186): фонари в переулках, жаровни, скамьи, дорожки вдоль южной границы ———
+function makeDeepLife(kk: Kit) {
+  const k = K(kk);
+  // фонарные столбы вдоль переулков и южной окраинной улочки
+  for (const [x, z] of SLUM_DEEP_LAMPS) {
+    k.box('concrete', W(x), 0.15, z, 0.46, 0.3, 0.46);
+    k.cyl('rust', W(x), 2.65, z, 0.07, 5.3, 0.09, 8);
+    k.box('steel', W(x), 5.2, z - 0.45, 0.07, 0.07, 1.0);
+    k.cyl('dark', W(x), 5.1, z - 0.92, 0.22, 0.16, 0.1, 10);
+    k.sphere('lampN', W(x), 4.98, z - 0.92, 0.15);
+  }
+  // бочки-жаровни в глубине квартала (тёплые ориентиры у Часовни, Ямы, переулков)
+  for (const [x, z] of SLUM_DEEP_FIRES) {
+    k.cyl('rust', W(x), 0.5, z, 0.38, 1.0, 0.38, 12);
+    k.cyl('goldN', W(x), 1.01, z, 0.32, 0.05, 0.32, 10);
+    k.box('planks', W(x + 0.55), 0.16, z + 0.25, 0.42, 0.32, 0.32, 0.4);
+  }
+  // дворовые скамьи
+  for (const [x, z, ry] of SLUM_DEEP_BENCHES) {
+    const side = Math.abs(Math.sin(ry)) > 0.7;
+    k.box('planks', W(x), 0.46, z, side ? 0.48 : 1.8, 0.07, side ? 1.8 : 0.48);
+    for (const s of [-1, 1]) k.box('dark', W(x + (side ? 0 : s * 0.72)), 0.22, z + (side ? s * 0.72 : 0), 0.12, 0.44, 0.38);
+  }
+  // натоптанная окраинная дорожка из бетонных плит вдоль южного парапета (убирает ощущение голого пустыря на #186)
+  for (let x = -152; x <= 148; x += 24) {
+    k.ground('gravel', W(x), 229.5, W(x + 22), 233.5, 0.018);
+  }
 }
 
 /** Глухие торцы домов, что смотрят на площадь Арки (#090: «хрень за домами» — голая стена у площади): выцветшая роспись по штукатурке */
@@ -436,9 +839,10 @@ function makeWear(kk: Kit) {
   });
 }
 /** Всё неподвижное района — одним китом: один меш на материал (раньше девять китов давали ~200 вызовов отрисовки) */
-function makeAll(k: Kit) { for (const f of [makeGroundSlum, makeRim, makeSigns, makeVendors, makeShacks, makeShops, makeBar, makeCaravans, makeStation, makeWear]) f(k); }
+function makeAll(k: Kit) { for (const f of [makeGroundSlum, makeRim, makeSigns, makeVendors, makeShacks, makeShops, makeBar, makeCaravans, makeStation, makeYama, makeLandmarks, makeDeepLife, makeWear]) f(k); }
 /** Весь второй заход района. Монтирует Plateau.tsx рядом с SlumStreet */
 export function SlumOverhaul() {
+  const Y = P.yama, hs = Y.s / 2, TS = TOP_STATION_STAIRS, lx = (TS.lower.x0 + TS.lower.x1) / 2;
   return <group name="slum-overhaul">
     <SBuilt make={makeAll} /><Ridges /><VendorProps /><TurnRotors />{SELLERS.map((_, i) => <Seller key={i} i={i} />)}
     {SERP_POINTERS.map(x => <group key={x}>
@@ -450,5 +854,22 @@ export function SlumOverhaul() {
         : <group key={k}><Sign text={t.dir === 'w' ? t.text + ' ►' : '◄ ' + t.text} sub={t.sub} pos={[W(g.x + (t.dir === 'w' ? -1.15 : 1.15)), y, g.z - 0.03]} rot={Math.PI} w={2.2} color={PAL.cream} /><Sign text={t.dir === 'w' ? '◄ ' + t.text : t.text + ' ►'} sub={t.sub} pos={[W(g.x + (t.dir === 'w' ? -1.15 : 1.15)), y, g.z + 0.03]} w={2.2} color={PAL.cream} /></group>; }))}
     {MURALS.map(({ h: [x, z, w, d, f], s, text, sub }) => <Sign key={text} text={text} sub={sub} pos={[W(x + s * (w / 2 + 0.02)), Math.min(slumFrontH(f) - 1.6, 4.6), z]} rot={s * Math.PI / 2} w={Math.min(d - 1.5, 8)} color={PAL.cream} bg={PAL.rustDark} />)}
     <Sign text="ЗАКРЫТО" pos={[W(ARCH_KASSY[1][0]), 1.8, ARCH_KASSY[1][1] + KASSA.d / 2 - 0.03]} w={1.5} color={PAL.neonRed} />
+    {/* Вывеска Ямы — жёстко закреплена на входной арке с обеих сторон (#187) */}
+    <Sign text="ЯМА" sub="бои по пятницам · вход свободный" pos={[W(Y.x - hs - 0.16), 4.05, Y.z]} rot={-Math.PI / 2} w={6.6} color={PAL.neonRed} bg={PAL.rustDark} />
+    <Sign text="ЯМА" sub="бои по пятницам" pos={[W(Y.x - hs + 0.16), 4.05, Y.z]} rot={Math.PI / 2} w={6.6} color={PAL.neonRed} bg={PAL.rustDark} />
+    {/* Вывеска лестницы на перрон верхней станции «Выставка» (#184) */}
+    <Sign text="НА ПЕРРОН ▲" sub="поезд «Стрела» вниз, в долину" pos={[W(lx), 2.95, TS.lower.z0 - 0.15]} rot={Math.PI} w={2.35} color={PAL.neonTeal} bg={PAL.navy} />
+    <Sign text="ПОСАДКА · «СТРЕЛА»" sub="[E] вниз, в долину" pos={[W(-115), TOP_STATION_PLAT.y + 0.72, TOP_STATION_PLAT.z0 + 0.44]} w={0.78} color={PAL.cream} bg={PAL.navy} />
+    {/* Вывески Часовни, Клиники Ады и Штаба Гвоздя (#185) */}
+    <Sign text="ЧАСОВНЯ" sub="тихое место · открыто всем" pos={[W(P.chapel.x), 3.75, P.chapel.z - P.chapel.d / 2 - 1.92]} rot={Math.PI} w={3.4} color={PAL.vaultYellow} bg={PAL.woodDark} />
+    <Sign text="КЛИНИКА АДЫ" sub="приём бесплатный · бинт и антирад" pos={[W(P.clinic.x), 3.35, P.clinic.z - P.clinic.d / 2 - 0.12]} rot={Math.PI} w={5.2} color={PAL.radGreen} bg={PAL.navy} />
+    <Sign text="ШТАБ КТЛ-101" sub="люди Гвоздя · чужим не лезть" pos={[W(P.gvozd.x), P.gvozd.h * 0.9, P.gvozd.z - P.gvozd.d / 2 - 0.14]} rot={Math.PI} w={3.8} color={PAL.amber} bg={PAL.rustDark} />
+    {/* Предупреждающие таблички по южному парапету (#186) */}
+    {[-110, 0, 110].map(x => <Sign key={x} text="КРАЙ ПЛАТО · ОБРЫВ" sub="прохода нет" pos={[W(x), 1.95, P.edge.z1 - 0.08]} rot={Math.PI} w={2.6} color={PAL.mustard} bg={PAL.rustDark} />)}
+    {/* Тёплый свет в глубине Сто первого и на верхнем перроне (бюджет lights.tsx выберет ближайшие) */}
+    <pointLight position={[W(P.chapel.x), 4.2, P.chapel.z - P.chapel.d / 2 - 3]} color={PAL.lampWarm} intensity={16} distance={26} decay={1.6} />
+    <pointLight position={[W(P.clinic.x), 3.8, P.clinic.z - P.clinic.d / 2 - 2.5]} color={PAL.lampCold} intensity={16} distance={24} decay={1.6} />
+    <pointLight position={[W(-115), TOP_STATION_PLAT.y + 2.8, TOP_STATION_PLAT.z0 + 2]} color={PAL.lampCold} intensity={18} distance={24} decay={1.6} />
+    <pointLight position={[W(-97), TOP_STATION_STAIRS.mid.y + 2.5, TOP_STATION_STAIRS.mid.z0 + 1]} color={PAL.lampWarm} intensity={14} distance={20} decay={1.6} />
   </group>;
 }

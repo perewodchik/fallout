@@ -19,21 +19,23 @@ export function xAt(y: number, z: number) {
 }
 export const edgeX = (z: number) => foot(z) + CLIFF_FACE;
 
-/** Серпантин по стене: четыре плеча [z0, y0, z1, y1], три разворота-бастиона. Ширина полотна и вынос плеча у разворота */
-export const SERP_LEGS: [number, number, number, number][] = [[352, 6, 418, 14], [418, 14, 356, 22], [356, 22, 418, 30], [418, 30, 372, SERP_TOP]];
+/** Серпантин по стене: четыре плеча [z0, y0, z1, y1], три разворота-бастиона (развороты разнесены по z, чтобы не нависали друг над другом). Ширина полотна и вынос плеча у разворота */
+export const SERP_LEGS: [number, number, number, number][] = [[352, 6, 422, 14], [422, 14, 358, 22], [358, 22, 408, 30], [408, 30, 372, SERP_TOP]];
 export const SERP_W = 5, SERP_OUT = 5.4;
+/** Зазор от расчётного лица скалы наружу (−x), чтобы рельефный шум скалы не вылезал на проезжую часть (#182) */
+export const SERP_FACE_CLEAR = -0.7;
 /** Верхние ворота Серпантина на склоне долины (z). Не путать с SERP_GATE_Z в plateau.ts — головой Серпантина на плато:
  *  раньше обе звались SERP_GATE_Z, index.ts отдавал эту, и ворота «ВНИЗ, В ДОЛИНУ» на плато рисовались на 224 м южнее своих коробок */
 export const SERP_TOP_GATE_Z = 368;
 /** Середина полотна плеча leg на высоте z (у разворота плечо уходит наружу, потом прижимается к скале) */
 export function serpLaneX(leg: number, z: number) {
   const [z0, y0, z1, y1] = SERP_LEGS[leg], y = y0 + (y1 - y0) * (z - z0) / (z1 - z0), off = leg > 0 ? SERP_OUT * (1 - sst(Math.abs(z - z0), 14, 30)) : 0;
-  return xAt(y, z) + 0.8 - off - SERP_W / 2;
+  return xAt(y, z) + SERP_FACE_CLEAR - off - SERP_W / 2;
 }
 /** Площадка у подножия, куда выходит эстакада: x от / до, высота */
-export const serpFoot = () => { const x1 = xAt(6, 352) + 0.8; return { x0: x1 - SERP_W, x1, y: 6, z: 352 }; };
+export const serpFoot = () => { const x1 = xAt(6, 352) + SERP_FACE_CLEAR; return { x0: x1 - SERP_W, x1, y: 6, z: 352 }; };
 /** Эстакада от ворот Арки до подножия: начинается на земле сразу за воротами (#107 «дорога должна соединяться с землёй») */
-export const SERP_RAMP = { x0: 1449, z0: 349, z1: 355, y0: 0 };
+export const SERP_RAMP = { x0: 1448.5, z0: 349, z1: 355, y0: 0 };
 /** Высота полотна эстакады */
 export const rampTop = (x: number) => { const f = serpFoot(); return Math.max(0, Math.min(f.y, (x - SERP_RAMP.x0) / (f.x0 - SERP_RAMP.x0) * f.y)); };
 
@@ -94,10 +96,10 @@ export function serpDriveAt(dir: SerpDir, t: number, from?: [number, number]): S
   return { x: a[0] + (b[0] - a[0]) * f, y: a[1] + (b[1] - a[1]) * f, z: a[2] + (b[2] - a[2]) * f, yaw: Math.atan2(-(hx || b[0] - a[0]), -(hz || b[2] - a[2])),
     vx: moving ? (b[0] - a[0]) / dt : 0, vy: moving ? (b[1] - a[1]) / dt : 0, vz: moving ? (b[2] - a[2]) / dt : 0, done: tt >= end };
 }
-/** Насколько открыты шлагбаум и ворота Арки (0…1): вверх — в начале сцены, вниз — когда машина подъезжает к Арке */
-export function serpGateOpen(dir: SerpDir, t: number): number {
-  if (dir === 'up') { const pass = serpDriveAt('up', t); return t < SERP_OPEN ? sst(t, 0, SERP_OPEN * 0.85) : pass.x < 1458 || t < SERP_OPEN + 2 ? 1 : 1 - sst(pass.x, 1458, 1464); }
+/** Насколько открыты шлагбаум и ворота Арки (0…1): вверх — в начале сцены (с учётом точки старта from, чтобы не закрылись раньше машины, #181), вниз — когда машина подъезжает к Арке */
+export function serpGateOpen(dir: SerpDir, t: number, from?: [number, number]): number {
+  if (dir === 'up') { const pass = serpDriveAt('up', t, from); return t < SERP_OPEN ? sst(t, 0, SERP_OPEN * 0.8) : pass.x < 1466 || t < SERP_OPEN + 4.5 ? 1 : 1 - sst(pass.x, 1466, 1473); }
   const p = serpDriveAt('down', t), d = p.x - 1446;
-  return p.done ? 0 : d > 22 ? 0 : d > -6 ? sst(22 - d, 0, 7) : 1 - sst(-d, 6, 9);
+  return p.done ? 0 : d > 24 ? 0 : d > -6 ? sst(24 - d, 0, 8) : 1 - sst(-d, 6, 10);
 }
 export type { P3 };
