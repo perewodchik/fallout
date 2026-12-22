@@ -214,7 +214,9 @@ function decor(b: Build, H: Hall) {
     P('carpetR', 0, 0.012, 9.6, 3, 0.024, 13.6); for (const s of [-1, 1]) { P(s < 0 ? 'lampB' : 'lampP', s * 19.6, 4.6, 0, 0.05, 0.08, 33); P('lampB', 0, 5.2, s * 16.6, 39, 0.08, 0.05); P('gold', s * 1.55, 0.02, 9.6, 0.06, 0.03, 13.6); }
     for (const [tx, tz] of [[-10.5, -5], [-10.5, 4], [8.6, -5], [8.6, 4], [14.6, 11]]) { b.cyl('dark', x + tx, 5.9, tz, 0.02, 4.2); b.cyl('gold', x + tx, 3.9, tz, 0.62, 0.26, undefined, 0.2, 24); b.cyl('lamp', x + tx, 3.76, tz, 0.52, 0.03, undefined, 0.52, 24); }
     b.torus('steel', x, 7.9, 0, 4, 0.18, [Q, 0, 0]); b.torus('lampP', x, 7.7, 0, 3.8, 0.05, [Q, 0, 0]); for (let k = 0; k < 8; k++) { const a = k / 8 * PI * 2; P('steel', Math.sin(a) * 2.6, 7.9, Math.cos(a) * 2.6, 0.12, 0.12, 2.8, [0, a, 0]); }
-    for (let k = 0; k < 3; k++) { const px = [-13, 12, 6][k], pz = [-9, 8, 12][k]; b.sphere((['orange', 'teal', 'copper'] as Mat[])[k], x + px, 6.6, pz, [0.8, 0.55, 0.45][k]); if (k < 2) b.torus('gold', x + px, 6.6, pz, [1.25, 0.85][k], 0.05, [Q + 0.4, 0, 0.2]); }
+    // живой подвесной планетарий Солнечной системы вокруг ракеты — CosmosShow.tsx (#151); здесь — золотые столбики VIP-дорожки к подиуму
+    for (const s of [-1, 1]) for (const pz of [5.8, 8.8, 11.8, 14.8]) { b.cyl('gold', x + s * 1.72, 0.48, pz, 0.035, 0.96); b.sphere('gold', x + s * 1.72, 0.99, pz, 0.055); }
+    for (const s of [-1, 1]) b.cyl('velvet', x + s * 1.72, 0.86, 10.3, 0.02, 9.0, [Q, 0, 0]);
   }
   if (H.id === 'slots') {
     for (const s of [-7, 0, 7]) { P('yellow', s, 5.5, 0, 0.5, 0.4, 23.4); for (const z of [0, 4]) { b.cyl('dark', x + s, 4.9, z, 0.02, 1); b.cyl('green', x + s, 4.35, z, 0.5, 0.2, undefined, 0.15, 20); b.cyl('lamp', x + s, 4.24, z, 0.4, 0.03, undefined, 0.4, 20); } P('hazard', s, 0.012, 1.9, 3.4, 0.024, 9); P('floorTech', s, 0.016, 1.9, 3.1, 0.028, 8.7); }

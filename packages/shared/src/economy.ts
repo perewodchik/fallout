@@ -38,9 +38,10 @@ export const SHOPS: Record<string, Shop> = {
   pyl: { id: 'pyl', name: 'Аристарх Пыль', title: 'ЛАВКА «ПОДЛИННИКИ ПРОШЛОГО»', caps: 480, town: 'izdelie', stock: { fake_shard: 4, tape_spool: 3, clock: 3, tube_radio: 2, phone: 2, radshield: 3, radaway: 2, ammo44: 24 }, buys: ['junk', 'part', 'aid'], bonus: { junk: 1.45 } },
   convoy: { id: 'convoy', name: 'Обозник Савва', title: 'ОБОЗ «МЕДНЫЙ ПУТЬ»', caps: 600, stock: { ammo10: 120, ammo556: 60, ammo44: 24, stim: 6, chem: 6, elec: 4, copper: 10, revolver44: 1, hunting: 1 }, buys: ['weapon', 'ammo', 'aid', 'junk', 'part'] },
   opis: { id: 'opis', name: 'Сестра Опись', title: 'АРСЕНАЛ-9 · СКЛАД ОРДЕНА', caps: 700, town: 'arsenal', stock: { power_cell: 4, ammo556: 180, ammo308: 30, nade: 6, stim: 6, radaway: 3, servo: 3, elec: 8 }, buys: ['weapon', 'ammo', 'part', 'junk'], bonus: { part: 1.3 } },
-  // Толкучка «Прогресса», Сто первый километр (legends/progress.ts)
+  // Толкучка «Прогресса», Сто первый километр и гастроном «Изобилие» (legends/progress.ts, #094, #129)
   kesha: { id: 'kesha', name: 'Радист Кеша', title: 'ТОЛКУЧКА · РАДИОДЕТАЛИ', caps: 300, stock: { elec: 6, copper: 12, fuse: 4, tape: 3, tube_radio: 1 }, buys: ['part', 'junk'] },
   malanya: { id: 'malanya', name: 'Тётка Маланья', title: 'ТОЛКУЧКА · СОЛЕНЬЯ', caps: 200, stock: { pickles: 10, stew: 4, water: 10 }, buys: ['aid', 'junk'] },
+  izobilie: { id: 'izobilie', name: 'Завмаг Галина Сергеевна', title: 'ГАСТРОНОМ «ИЗОБИЛИЕ»', caps: 650, stock: { stew: 14, water: 16, cola: 12, honey: 6, venison: 6, pickles: 8, stim: 6, bandage: 10, radshield: 4, radaway: 3, cloth: 8, camp_kit: 3 }, buys: ['aid', 'junk', 'part'], bonus: { aid: 1.15 } },
   ...UNION_SHOPS,
   ...SLUM_TRADE,   // барахольщик у Арки, Сто первый (legends/slums.ts)
 };

@@ -63,8 +63,16 @@ export const TRAM_WRECK: [number, number] = [124.2, 160.5];   // красный 
 export const DUMP_SIGN: [number, number] = [114.6, 156.5];
 export const CRANE: [number, number] = [P.kotlovan.x0 + 9, P.kotlovan.z0 + 9];
 
-// ——— «Изобилие»: закрыто на учёт ———
-export const IZOB_DOOR = { x: P.izobilie.x, w: 3.2, h: 3.4 };
+// ——— «Изобилие»: открытый гастроном-универмаг (#094, #129) ———
+export const IZOB_DOOR = { x: P.izobilie.x, w: 2.6, h: 3.1 };
+/** Торговый зал гастронома внутри барабана «Изобилия»: вход прямо с Проспекта через парадную дверь */
+export const IZOB_HALL = {
+  x: P.izobilie.x, w: 8.4, z0: 19.2, z1: 26.8, h: 3.9,
+  counter: [P.izobilie.x, 21.3, 5.6, 0.8] as [number, number, number, number],
+  island: [P.izobilie.x, 24.4, 1.4, 1.4] as [number, number, number, number],
+  clerk: [P.izobilie.x, 20.15] as [number, number],
+  shopAt: [P.izobilie.x, 22.35] as [number, number],
+};
 
 /** Всё, что в этом районе сталкивается */
 export const PROSPEKT_BOXES: Box[] = (() => {
@@ -100,6 +108,22 @@ export const PROSPEKT_BOXES: Box[] = (() => {
     for (const [cx2, cz2] of cafeChairs(sh)) b(cx2, cz2, 0.4, 0.42, 'bench', 0.5);
   }
   for (const [x, z] of RODNIK_SODA) b(x, z, 0.7, 0.9, 'console', 1.7);
+  // «Изобилие»: открытый торговый зал вместо глухой коробки — подсобка сзади, боковые крылья, верхний купол, стена с дверным проёмом, прилавок, стеллажи и витрина-островок (#094, #129)
+  {
+    const Iz = P.izobilie, H = IZOB_HALL, D = IZOB_DOOR;
+    const xMin = Iz.x - Iz.w / 2, xMax = Iz.x + Iz.w / 2, zBack = Iz.z - Iz.d / 2;
+    const hLeft = H.x - H.w / 2, hRight = H.x + H.w / 2, dLeft = D.x - D.w / 2, dRight = D.x + D.w / 2;
+    b(Iz.x, (zBack + H.z0) / 2, Iz.w, H.z0 - zBack, 'pavilion', Iz.h);                                     // подсобка севернее зала
+    b((xMin + hLeft) / 2, (H.z0 + FACADE_Z) / 2, hLeft - xMin, FACADE_Z - H.z0, 'pavilion', Iz.h);        // западное крыло
+    b((hRight + xMax) / 2, (H.z0 + FACADE_Z) / 2, xMax - hRight, FACADE_Z - H.z0, 'pavilion', Iz.h);      // восточное крыло
+    b(H.x, (H.z0 + FACADE_Z) / 2, H.w, FACADE_Z - H.z0, 'pavilion', Iz.h, H.h);                           // барабан и купол над залом
+    b((hLeft + dLeft) / 2, (H.z1 + FACADE_Z) / 2, dLeft - hLeft, FACADE_Z - H.z1, 'wall', H.h);           // южная стена слева от входа
+    b((dRight + hRight) / 2, (H.z1 + FACADE_Z) / 2, hRight - dRight, FACADE_Z - H.z1, 'wall', H.h);       // южная стена справа от входа
+    b(D.x, (H.z1 + FACADE_Z) / 2, D.w, FACADE_Z - H.z1, 'frame', H.h, D.h);                               // фрамуга над дверью
+    const [cx, cz, cw, cd] = H.counter; b(cx, cz, cw, cd, 'desk', 1.05);                                  // главный прилавок гастронома
+    const [ix, iz, iw, id] = H.island; b(ix, iz, iw, id, 'prop', 1.15);                                   // центральный островок-витрина
+    for (const s of [-1, 1]) b(H.x + s * (H.w / 2 - 0.4), 23.8, 0.7, 4.2, 'locker', 2.2);                 // боковые стеллажи с товарами
+  }
   // «Здоровье»: перила пандуса и стойки навеса «Скорой» у восточного торца
   const R = HEALTH_RAMP; b((R.x0 + R.x1) / 2, HEALTH_FRONT_Z + R.w + 0.05, R.x1 - R.x0, 0.08, 'fence', 1.0);
   for (const s of [0, 1]) b(P.health.x + P.health.w / 2 + 3.6, P.health.z - 4 + s * 8, 0.22, 0.22, 'pillar', 3.6);

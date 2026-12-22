@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WorldRoom } from './WorldRoom.ts';
 WorldRoom.saveDir = null;
-import { DEFAULT_LOOK, DEFAULT_PROFILE, SERVER_HZ, WORLD, INTERACT, S, PLATEAU, PLATEAU_X0, FERRIS, DRUZHBA, PROSPECT_FOUNTAIN, WHEEL_DECK, WHEEL_DECK_Y, WHEEL_BROKEN, WHEEL_FARE, CAROUSEL, ELECTRO, electroMoving, cabinAtDeck, shove, type Box } from '@db/shared';
+import { DEFAULT_LOOK, DEFAULT_PROFILE, SERVER_HZ, WORLD, INTERACT, S, PLATEAU, PLATEAU_X0, FERRIS, DRUZHBA, PROSPECT_FOUNTAIN, WHEEL_DECK, WHEEL_DECK_Y, WHEEL_BROKEN, WHEEL_FARE, CAROUSEL, ELECTRO, TIR_DAILY_LIMIT, TIR_PRIZES, electroMoving, cabinAtDeck, shove, type Box } from '@db/shared';
 
 function room() {
   const r = new WorldRoom() as any;
@@ -45,12 +45,18 @@ test('колесо обозрения: касса продаёт билет за
   run(r, 1); assert.ok(Math.abs(a.s.y - WHEEL_DECK_Y) < 0.15, `стоит на площадке, а не провалился: y = ${a.s.y}`);
 });
 
-test('карусель и качели: садятся, едут по кругу, встают рядом', () => {
+test('карусель и качели: садятся с любой стороны платформы, едут по кругу, встают рядом', () => {
   const { r, join } = room(); join('A'); const a = r.players.get('A');
   const g = it('zp_carousel'); put(a, g.x, g.z); use(r, a, 'zp_carousel'); const c = r.chairs.of('A'); assert.ok(c?.park?.startsWith('c:'), 'на лошадке');
   const x0 = a.s.x, z0 = a.s.z; run(r, 2); assert.ok(Math.hypot(a.s.x - x0, a.s.z - z0) > 1, 'карусель везёт');
   assert.ok(Math.abs(Math.hypot(a.s.x - PLATEAU_X0 - CAROUSEL.x, a.s.z - CAROUSEL.z) - CAROUSEL.outer) < 1.6, 'по кругу');
   r.chairs.leave('A'); assert.ok(!r.chairs.of('A')); assert.ok(Math.hypot(a.s.x - PLATEAU_X0 - CAROUSEL.x, a.s.z - CAROUSEL.z) > CAROUSEL.r, 'встал снаружи платформы');
+  // посадка с обратной (северной/западной) стороны платформы (#196)
+  for (const id of ['zp_carousel_2', 'zp_carousel_4', 'zp_carousel_6']) {
+    const p2 = it(id); assert.ok(p2, `точка посадки ${id} есть`);
+    put(a, p2.x, p2.z); use(r, a, id); assert.ok(r.chairs.of('A')?.park?.startsWith('c:'), `сел с ${id}`);
+    r.chairs.leave('A');
+  }
   const s = it('zp_swing'); put(a, s.x, s.z); use(r, a, 'zp_swing'); assert.ok(r.chairs.of('A')?.park?.startsWith('s:'), 'на качелях');
   r.chairs.leave('A'); run(r, 0.5); assert.ok(!r.chairs.of('A'));
 });
@@ -68,13 +74,30 @@ test('электродром: садятся в машинку у калитки
   r.chairs.leave('A'); assert.ok(!r.chairs.of('A')); assert.ok(a.s.z < E.z - E.d / 2, 'встал у калитки, снаружи сетки');
 });
 
-test('тир: пять пулек за жетон, без жетона не стреляют, пять из пяти — медведь', () => {
-  const { r, join, sent } = room(); join('A'); const a = r.players.get('A'), g = it('zp_tir'); put(a, g.x, g.z);
+test('тир: пять пулек за жетон, призы за меткость, лимит игр в игровой день на жителя (#197)', () => {
+  const { r, join, sent } = room(); join('A'); join('B'); const a = r.players.get('A'), b = r.players.get('B'), g = it('zp_tir');
+  put(a, g.x, g.z); put(b, g.x, g.z);
   use(r, a, 'zp_tir'); assert.ok(denied(sent, /жетон/), 'без жетона не стреляют');
-  a.inv.zavtra_chip = 2; const rand = Math.random;
-  try { Math.random = () => 0.99; use(r, a, 'zp_tir'); assert.equal(a.inv.zavtra_chip, 1); assert.ok(!a.inv.zavtra_bear, 'мимо — без медведя');
-    Math.random = () => 0; use(r, a, 'zp_tir'); assert.ok(!a.inv.zavtra_chip, 'жетоны потрачены'); assert.equal(a.inv.zavtra_bear, 1, 'пять из пяти — медведь'); }
-  finally { Math.random = rand; }
+  a.inv.zavtra_chip = 20; b.inv.zavtra_chip = 5; const rand = Math.random;
+  try {
+    // промах: минус 1 жетон, без медведя
+    Math.random = () => 0.99; use(r, a, 'zp_tir'); assert.equal(a.inv.zavtra_chip, 19); assert.ok(!a.inv.zavtra_bear, 'мимо — без медведя');
+    // пять из пяти: минус 1 жетон + приз TIR_PRIZES[5] и медведь
+    Math.random = () => 0; use(r, a, 'zp_tir'); assert.equal(a.inv.zavtra_chip, 19 - 1 + TIR_PRIZES[5], 'призовые жетоны за 5/5'); assert.equal(a.inv.zavtra_bear, 1, 'пять из пяти — медведь');
+    // доигрываем до дневного лимита
+    Math.random = () => 0.99;
+    for (let k = 2; k < TIR_DAILY_LIMIT; k++) use(r, a, 'zp_tir');
+    const chipsAtCap = a.inv.zavtra_chip; sent.length = 0;
+    use(r, a, 'zp_tir');
+    assert.ok(denied(sent, /Лимит тира/), 'после дневного лимита играть нельзя');
+    assert.equal(a.inv.zavtra_chip, chipsAtCap, 'жетон при отказе не списывается');
+    // у напарника свой независимый лимит
+    sent.length = 0; use(r, b, 'zp_tir'); assert.ok(!denied(sent, /Лимит тира/), 'у второго игрока свой лимит');
+    // на следующий игровой день лимит сбрасывается
+    r.worldDay += 1; sent.length = 0; use(r, a, 'zp_tir');
+    assert.ok(!denied(sent, /Лимит тира/), 'на следующий день снова можно играть');
+    assert.equal(a.inv.zavtra_chip, chipsAtCap - 1);
+  } finally { Math.random = rand; }
   assert.ok(fx(sent).some((f: any) => f.k === 'say' && f.who === 'Тирщица'), 'тирщица отвечает');
 });
 

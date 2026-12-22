@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WorldRoom } from './WorldRoom.ts';
 WorldRoom.saveDir = null;
-import { DEFAULT_LOOK, DEFAULT_PROFILE, SERVER_HZ, WORLD, INTERACT, DIALOGS, S, PLATEAU, PLATEAU_X0, PLATEAU_BOXES, PROSPEKT_BOXES, PROSPECT_SHOPS, CAFE_MENU, BARKER_AT, PLATEAU_INTERACT, CROWD_LOOPS, PETRUSHKAS, PROGRESS_FOLK, PROGRESS_DIALOGS, FOLK_PROPS, KVASS_CUP, ITEMS, RECRUITER, RIDES, EXPO_KPP, EXPO_TOP, EXPO_TRANSIT, EXPO_DWELLERS, levelAt, insideExpo, inPlateau, optionOpen, shove, type Box } from '@db/shared';
+import { DEFAULT_LOOK, DEFAULT_PROFILE, SERVER_HZ, WORLD, INTERACT, DIALOGS, S, PLATEAU, PLATEAU_X0, PLATEAU_BOXES, PROSPEKT_BOXES, PROSPECT_SHOPS, CAFE_MENU, BARKER_AT, PLATEAU_INTERACT, CROWD_LOOPS, PETRUSHKAS, PROGRESS_FOLK, PROGRESS_DIALOGS, FOLK_PROPS, KVASS_CUP, ITEMS, RECRUITER, RIDES, EXPO_KPP, EXPO_TOP, EXPO_TRANSIT, EXPO_DWELLERS, PARTERRES, PARK_BENCHES, IZOB_HALL, levelAt, insideExpo, inPlateau, optionOpen, shove, type Box } from '@db/shared';
 
 function room() {
   const r = new WorldRoom() as any;
@@ -219,4 +219,27 @@ test('Проспект: в кафе «Луна» входят через две�
   assert.equal(a.hp, a.maxHp - 30 + CAFE_MENU.zp_cafe_rodnik.hp, 'газировка без сиропа — даром');
   put(a, PLATEAU_X0 + BARKER_AT[0], BARKER_AT[1]); run(r, 1);
   assert.ok(fx(sent).some((f: any) => f.k === 'say' && /Зазывала/.test(f.who)), 'зазывала кричит, когда подходишь');
+});
+
+test('Парк и «Изобилие»: скамейки не режут кусты партеров (#193); в гастроном «Изобилие» входят пешком и торгуют (#094, #129)', () => {
+  // #193: ни одна скамья у партеров не пересекается с изгородью (ширина изгороди 0.5 м по периметру каждого партера)
+  for (const [bx, bz, ba] of PARK_BENCHES) {
+    const c = Math.abs(Math.cos(ba)), bw = c > 0.92 ? 2.2 : c < 0.39 ? 0.8 : 1.7, bd = c > 0.92 ? 0.8 : c < 0.39 ? 2.2 : 1.7;
+    for (const [x0, x1, z0, z1] of PARTERRES) {
+      const edges: [number, number, number, number][] = [
+        [(x0 + x1) / 2, z0, x1 - x0, 0.5], [(x0 + x1) / 2, z1, x1 - x0, 0.5],
+        [x0, (z0 + z1) / 2, 0.5, z1 - z0], [x1, (z0 + z1) / 2, 0.5, z1 - z0],
+      ];
+      for (const [ex, ez, ew, ed] of edges) {
+        assert.ok(!(Math.abs(bx - ex) < (bw + ew) / 2 && Math.abs(bz - ez) < (bd + ed) / 2), `скамья (${bx.toFixed(1)},${bz.toFixed(1)}) режет куст партера [${x0}..${x1}, ${z0}..${z1}]`);
+      }
+    }
+  }
+  // #094, #129: в гастроном «Изобилие» можно войти пешком с Проспекта до прилавка и купить товар
+  const { r, join } = room(); join('A'); const a = r.players.get('A'), m = r.mission;
+  const shop = INTERACT.find(i => i.id === 'shop_izobilie')!; assert.ok(shop, 'точка торговли shop_izobilie есть');
+  const stuck = walk([[PLATEAU_X0 + IZOB_HALL.x, 33], [PLATEAU_X0 + IZOB_HALL.x, 26.2], [PLATEAU_X0 + IZOB_HALL.x + 2.4, 24.4], [shop.x, shop.z]]);
+  assert.ok(!stuck, `в «Изобилие» не войти до прилавка: застряли у ${stuck}`);
+  a.inv.caps = 500; delete a.inv.stew; put(a, shop.x, shop.z); m.eco.trade(a, 'izobilie', 'stew', 1, false);
+  assert.equal(a.inv.stew, 1, 'гастроном «Изобилие» продаёт продукты'); assert.ok(a.inv.caps < 500);
 });
