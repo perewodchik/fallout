@@ -1,9 +1,11 @@
 // Въезд в «Прогресс» (решение Р1, docs/locations/progress-v2.md): только на машине и по пропуску.
-// Машина встала у шлагбаума КПП «Серпантин» → сержант смотрит пропуска у всех в машине → затемнение «Серпантин» →
-// машина с людьми (и Клод, если шёл рядом) стоит наверху, на улице Сто первого. Вниз — через верхний пост, тоже машиной;
-// без машины вниз отвозит служебный грузовик. Пеших к шлагбауму не пускают: окрик, и всё.
-// Данные — packages/shared/src/legends/expo.ts
-import { EXPO_KPP, EXPO_TOP, EXPO_TRANSIT, EXPO_DWELLERS, hasExpoPass, inExpoZone, groundAt, PS } from '@db/shared';
+// Машина встала у шлагбаума КПП «Серпантин» → сержант смотрит пропуска у всех в машине → шлагбаум и ворота Арки открываются,
+// машина сама едет по эстакаде и всем четырём плечам Серпантина до верхних ворот (сцена, баги #107, #076) → короткое затемнение →
+// машина с людьми (и Клод, если шёл рядом) стоит наверху, на улице Сто первого. Вниз — через верхний пост: затемнение, машина
+// появляется у верхних ворот Серпантина и спускается до КПП. Сервер ведёт машину по пути (serpDriveAt) — все видят одно;
+// клиент по сообщению 'serp' знает путь заранее и не предсказывает руль. Без машины вниз отвозит служебный грузовик.
+// Пеших к шлагбауму не пускают: окрик. Данные — packages/shared/src/legends/expo.ts и serpentine.ts
+import { EXPO_KPP, EXPO_TOP, EXPO_TRANSIT, EXPO_TRUCK_T, EXPO_DWELLERS, SERP_FADE, hasExpoPass, inExpoZone, groundAt, serpDriveAt, serpDriveTime, PS } from '@db/shared';
 import type { WorldRoom, Player } from '../WorldRoom.ts';
 import type { Mission } from '../Mission.ts';
 import type { Car } from '../Garage.ts';
@@ -17,8 +19,8 @@ export class Expo {
   constructor(private m: Mission, private room: WorldRoom) {}
   /** Машина → когда снова можно ехать через пост (чтобы не крутило туда-сюда) */
   private cool = new Map<number, number>();
-  /** Затемнение идёт: на середине машину переставляем */
-  private going: { car: Car; dir: Dir; at: number }[] = [];
+  /** Сцены Серпантина: машина едет по пути; t0 — начало пути, fade — затемнение уже дано, there — вниз: машина уже в долине */
+  private going: { car: Car; dir: Dir; t0: number; from: [number, number]; fade: boolean; there: boolean; ids: string[] }[] = [];
   private walk: { ids: string[]; at: number }[] = [];
   private shoutAt = -1e9; private denyAt = -1e9;
 
@@ -27,8 +29,8 @@ export class Expo {
 
   update() {
     const t = this.m.t;
-    for (const g of this.going.filter(g => t >= g.at)) this.move(g.car, g.dir);
-    this.going = this.going.filter(g => t < g.at);
+    for (const g of this.going) this.step(g, t);
+    this.going = this.going.filter(g => g.car.held);
     for (const w of this.walk.filter(w => t >= w.at)) this.walkDown(w.ids);
     this.walk = this.walk.filter(w => t < w.at);
     for (const c of this.room.garage.cars) {
@@ -51,25 +53,45 @@ export class Expo {
   }
 
   private start(c: Car, dir: Dir, ps: Player[]) {
-    const t = this.m.t;
+    const t = this.m.t, ids = ps.map(p => p.id), from: [number, number] = [c.s.x, c.s.z];
     this.cool.set(c.id, t + EXPO_TRANSIT + 6);
-    this.going.push({ car: c, dir, at: t + EXPO_TRANSIT / 2 });
-    c.s = { ...c.s, vx: 0, vz: 0, steer: 0 };
-    this.room.fx.push({ k: 'transit', ids: ps.map(p => p.id), label: LABEL[dir], t: EXPO_TRANSIT });
+    // вниз: сначала затемнение на плато, на его середине машина появляется у верхних ворот Серпантина в долине
+    const lead = dir === 'down' ? SERP_FADE / 2 : 0;
+    this.going.push({ car: c, dir, t0: t + lead, from, fade: false, there: dir === 'up', ids });
+    c.held = true; c.s = { ...c.s, vx: 0, vy: 0, vz: 0, steer: 0 };
+    this.room.fx.push({ k: 'serp', car: c.id, dir, lead, ...(dir === 'up' ? { from } : {}) });
+    if (dir === 'down') this.room.fx.push({ k: 'transit', ids, label: LABEL[dir], t: SERP_FADE });
     if (dir === 'up') this.say(SGT, ps.some(p => p.inv.expo_guest_pass) ? 'Представители конструктора. Поднять шлагбаум! Счастливого пути.' : 'Пропуск в порядке. Поднять шлагбаум! Наверху стволы — в камеру хранения.', [EXPO_KPP.x, 350]);
     else this.say(TOP, 'Ворота! Выпускаю вниз.', [at('expo_top').x, at('expo_top').z]);
   }
 
-  /** Середина затемнения: машина и все, кто в ней, — по ту сторону Серпантина. Клод, шедший рядом, — следом */
-  private move(c: Car, dir: Dir) {
-    const to = dir === 'up' ? EXPO_TOP.up : EXPO_KPP.back, from: [number, number] = [c.s.x, c.s.z];
-    c.s = { ...c.s, x: to.x, z: to.z, y: groundAt(to.x, to.z) + 0.1, yaw: to.yaw, vx: 0, vy: 0, vz: 0, steer: 0 };
+  /** Шаг сцены: машина на пути; вверх у верхних ворот — затемнение и улица Сто первого; вниз — до места у КПП */
+  private step(g: Expo['going'][number], t: number) {
+    const c = g.car; if (c.gone || c.fuse) { c.held = false; return; }
+    const tt = t - g.t0, end = serpDriveTime(g.dir), p = serpDriveAt(g.dir, tt, g.dir === 'up' ? g.from : undefined);
+    if (!g.there) { if (t < g.t0) return; g.there = true; this.move(c, 'down', p); }
+    c.s = { ...c.s, x: p.x, y: p.y + 0.05, z: p.z, yaw: p.yaw, vx: p.vx, vy: p.vy, vz: p.vz, steer: 0, ground: false };
+    if (g.dir === 'up' && !g.fade && tt >= end - SERP_FADE / 2) { g.fade = true; this.room.fx.push({ k: 'transit', ids: g.ids, label: LABEL.up, t: SERP_FADE }); }
+    if (tt < end) return;
+    c.held = false;
+    if (g.dir === 'up') { this.move(c, 'up'); this.follow(c, g.from); return; }
+    const to = EXPO_KPP.back; c.s = { ...c.s, x: to.x, z: to.z, y: groundAt(to.x, to.z) + 0.1, yaw: to.yaw, vx: 0, vy: 0, vz: 0, ground: true }; c.safe = { ...c.s };
+    this.follow(c, g.from); this.m.sync();
+  }
+  /** Машина и все, кто в ней, — по ту сторону Серпантина (вверх — после сцены, вниз — в начале). Клод, шедший рядом, — следом */
+  private move(c: Car, dir: Dir, at?: { x: number; y: number; z: number; yaw: number }) {
+    const to = at ?? EXPO_TOP.up;
+    c.s = { ...c.s, x: to.x, z: to.z, y: at ? at.y + 0.05 : groundAt(to.x, to.z) + 0.1, yaw: to.yaw, vx: 0, vy: 0, vz: 0, steer: 0, ground: !at };
     c.safe = { ...c.s };
     c.seats.forEach((id, i) => { const p = this.room.players.get(id) ?? this.room.pals.find(l => l.id === id); if (p) this.room.garage.seat(p, c, i); });
-    const lead = this.riders(c)[0], k = this.room.klod?.body;
-    if (lead && k && !this.room.garage.of(k.id) && Math.hypot(k.s.x - from[0], k.s.z - from[1]) < 30) k.behind(lead);
     if (dir === 'down') for (const p of this.riders(c)) this.m.plateau.giveBack(p);   // сданное на Арке не остаётся наверху
     this.m.sync();
+  }
+
+  /** Клод, шедший рядом с машиной там, откуда она уехала, — следом за отрядом */
+  private follow(c: Car, from: [number, number]) {
+    const lead = this.riders(c)[0], k = this.room.klod?.body;
+    if (lead && k && !this.room.garage.of(k.id) && Math.hypot(k.s.x - from[0], k.s.z - from[1]) < 30) k.behind(lead);
   }
 
   /** Служебный грузовик: всех, кто стоит у верхнего поста, — вниз к будке КПП */
@@ -96,14 +118,14 @@ export class Expo {
     }
     if (end === 'expo_buy') {
       const ps = near('expo_sgt', 14); if (sp && !ps.includes(sp)) ps.push(sp);
-      for (const p of ps) this.room.give(p, { zavtra_ticket: 1 }, SGT);
+      for (const p of ps) this.room.give(p, { expo_car_pass: 1 }, SGT);   // только въезд: билет на Выставку — в кассе у Арки (#121)
       return true;
     }
     if (end === 'expo_truck') {
       const ps = near('expo_top', 12); if (sp && !ps.includes(sp)) ps.push(sp);
       const ids = ps.map(p => p.id);
-      this.room.fx.push({ k: 'transit', ids, label: 'Служебный грузовик · вниз по Серпантину, в кузове', t: EXPO_TRANSIT });
-      this.walk.push({ ids, at: this.m.t + EXPO_TRANSIT / 2 });
+      this.room.fx.push({ k: 'transit', ids, label: 'Служебный грузовик · вниз по Серпантину, в кузове', t: EXPO_TRUCK_T });
+      this.walk.push({ ids, at: this.m.t + EXPO_TRUCK_T / 2 });
       return true;
     }
     return false;

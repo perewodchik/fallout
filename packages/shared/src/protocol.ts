@@ -92,8 +92,9 @@ export type Fx =
   /** перк: взят или сработал («Везунчик») */ | { k: 'perk'; id: string; text: string }
   | { k: 'kick'; by: string } | { k: 'bump'; by: string; id: string }   // bump — пинком достался напарник
   | { k: 'melee'; by: string; w: 'fists' | 'baton' }
-  /** Переход между уровнями начался (rides.ts): модель и камеру ведёт клиент */ | { k: 'ride'; by: string; id: string }
+  /** Переход между уровнями начался (rides.ts): модель и камеру ведёт клиент */ | { k: 'ride'; by: string; id: string; /** сдвиг пути по x: двое в одной кабине лифта */ o?: number }
   /** Переезд с затемнением (Серпантин «Прогресса»): ids — кому темнеет экран, label — подпись, t — длина, с */ | { k: 'transit'; ids: string[]; label: string; t: number }
+  /** Сцена Серпантина (legends/serpentine.ts): машина car едет по пути dir; lead — сколько секунд до старта пути (вниз — затемнение), from — где стояла у шлагбаума */ | { k: 'serp'; car: number; dir: 'up' | 'down'; lead: number; from?: [number, number] }
   | { k: 'carry'; by: string; id: string; on: boolean }
   | { k: 'pulse'; by: string; eid: number; shots: number; chance: number } | { k: 'sync'; eid: number; by: string[] }
   | { k: 'boom'; x: number; y: number; z: number; by: string; hits: number }

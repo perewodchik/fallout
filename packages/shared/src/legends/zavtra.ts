@@ -894,9 +894,9 @@ export const ZAVTRA_INTERACT: Interactable[] = [];
 export const ZAVTRA_GATE = {
   x: 1446, pylons: [343, 357], towers: [325, 375], booths: [345.55, 354.45], lanes: [348.3, 350, 351.7],
   /** платформа монорельса «Выставка» (y — высота настила) и лестница к ней (низ — восточный конец) */
-  plat: { x0: 1422, x1: 1444, z0: 331.6, z1: 335.4, y: 8.4 }, stair: { x0: 1430, x1: 1441.5, z0: 335.5, z1: 337.5 }, beamZ: 330,
-  /** эстакада к Серпантину: от шлагбаума до подножия обрыва */
-  ramp: { x0: 1462, x1: 1480, z0: 349, z1: 355 }, checkpoint: [1458.6, 345.6] as [number, number],
+  plat: { x0: 1422, x1: 1444, z0: 331.6, z1: 335.4, y: 8.4 }, stair: { x0: 1427, x1: 1441.5, z0: 335.5, z1: 337.5 }, beamZ: 330,
+  /** эстакада к Серпантину: от земли сразу за воротами Арки до подножия обрыва (legends/serpentine.ts SERP_RAMP); второго поста за Аркой нет (#107) */
+  ramp: { x0: 1449, x1: 1480, z0: 349, z1: 355 },
 } as const;
 const G = ZAVTRA_GATE;
 export const ZAVTRA_GATE_BOXES: Box[] = [
@@ -904,21 +904,20 @@ export const ZAVTRA_GATE_BOXES: Box[] = [
   ...G.towers.map((z): Box => ({ x: G.x, z, w: 3.2, d: 3.2, h: 9, kind: 'prop' })),
   { x: G.x, z: (G.towers[0] + 1.6 + G.pylons[0] - 1.5) / 2, w: 1.4, d: G.pylons[0] - 1.5 - G.towers[0] - 1.6, h: 6.4, kind: 'prop' },
   { x: G.x, z: (G.pylons[1] + 1.5 + G.towers[1] - 1.6) / 2, w: 1.4, d: G.towers[1] - 1.6 - G.pylons[1] - 1.5, h: 6.4, kind: 'prop' },
-  // в проёме между пилонами — шлагбаум КПП «Серпантин» (legends/expo.ts), касс и турникетов внизу больше нет
-  { x: (G.stair.x0 + G.stair.x1) / 2, z: (G.stair.z0 + G.stair.z1) / 2, w: G.stair.x1 - G.stair.x0, d: G.stair.z1 - G.stair.z0, h: G.plat.y, kind: 'prop' },
+  // в проёме между пилонами — шлагбаум КПП «Серпантин» (legends/expo.ts), касс и турникетов внизу больше нет.
+  // Лестница станции, платформа и эстакада за Аркой — ступени и плиты в legends/expoEntry.ts (по ним ходят)
   ...[1424, 1431, 1437, 1443].map((x): Box => ({ x, z: 333.5, w: 0.8, d: 0.8, h: G.plat.y, kind: 'prop' })),
   ...[1452, 1464, 1476].map((x): Box => ({ x, z: G.beamZ, w: 1.3, d: 1.3, h: 8, kind: 'prop' })),
-  // эстакада; край карты (x 1480) коробки не переходят
-  { x: (G.ramp.x0 + 1479.9) / 2, z: (G.ramp.z0 + G.ramp.z1) / 2, w: 1479.9 - G.ramp.x0, d: G.ramp.z1 - G.ramp.z0, h: 6, kind: 'prop' },
-  { x: G.checkpoint[0], z: G.checkpoint[1], w: 2, d: 2, h: 2.8, kind: 'prop' },
-  // стойка и рычаг шлагбаума, столбы портала над эстакадой
-  { x: G.checkpoint[0] + 1.2, z: 347.25, w: 0.35, d: 1.0, h: 1.2, kind: 'prop' },
+  // столбы портала над эстакадой
   ...[348.6, 355.4].map((z): Box => ({ x: 1462.6, z, w: 0.4, d: 0.4, h: 6.2, kind: 'prop' })),
   // опоры нижней петли Серпантина у подножия обрыва
   { x: 1478.7, z: 389, w: 2.3, d: 62, h: 8, kind: 'prop' },
 ];
 
 /** Снимок состояния города «Прогресс» и всех 4 казино для конкретного игрока (сервер → клиент) */
+/** Показ у стола: автомат или кости (решение Р2 и баги #141, #143 — docs/locations/progress-audit/kazino.md) */
+export interface TableShow { n: number; game: 'slots' | 'dice'; by: string; byName: string; left: number; stake: number; payout: number;
+  reels?: [string, string, string]; jackpot?: boolean; dice?: [number, number]; kind?: string; note?: string }
 export interface MsgZavtraView {
   entered: boolean;
   entryMethod: string | null;
@@ -960,6 +959,9 @@ export interface MsgZavtraView {
   lastSlots: { reels: [string, string, string]; payout: number; net: number; jackpotWon: boolean; seed: number; shout: string } | null;
   lastDice: { d1: number; d2: number; sum: number; payout: number; net: number; seed: number; note: string } | null;
   lastSportloto: { drawn: number[]; matches: number; payout: number; seed: number } | null;
+  /** Что видно у стола всем, кто рядом: последнее вращение автомата и последний бросок костей. Ключ — точка стола (zavtra_t_…).
+   *  n — номер (новый — крутим барабаны или бросаем), left — сколько секунд ещё идёт показ; барабаны и кубики у обоих одни */
+  tables: Record<string, TableShow>;
   /** Активная партия Очка (21) */
   blackjack: {
     casino: string;
@@ -997,6 +999,10 @@ export interface MsgZavtraView {
   race: {
     running: boolean;
     progress: number; // 0..1
+    /** Номер забега, сколько секунд он идёт и сколько длится; кривые хода рысаков (0..100 на 11 отсечках) — клиент плавно рисует забег сам */
+    n: number; elapsed: number; duration: number; curves: Record<string, number[]>; order: string[]; exploded: string[];
+    /** Ставки всего отряда на этот забег: видно, на кого поставил напарник */
+    bets: { by: string; byName: string; kind: string; targetId: string; amount: number }[];
     odds: { id: string; name: string; lane: number; color: string; winOdds: number; placeOdds: number; osyaPitch: string; inspectedWear?: number }[];
     positions: Record<string, number>;
     sabotage: { bearing?: string; lube?: string; remote?: string; customName?: string };

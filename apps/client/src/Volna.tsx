@@ -4,7 +4,7 @@ import { useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { jerrycan, jobK } from './char/work';
-import { VOLNA, VOLNA_BAGS, VOLNA_PEN, VOLNA_SPEAKERS, floorAt, levelAt, setVolna, volnaCrowd } from '@db/shared';
+import { VOLNA, VOLNA_BAGS, VOLNA_PEN, VOLNA_SPEAKERS, VOLNA_TRESTLES, floorAt, levelAt, setVolna, volnaCrowd } from '@db/shared';
 import { net } from './net';
 import { Build, M, MP, Static, type Mat } from './Vault';
 import { on } from './Points';
@@ -71,7 +71,7 @@ function yard(b: Build) {
   on(b, 334.8, 263.2).box('rust', 0, 0.5, 0, 0.6, 1, 0.6).cyl('red', 0, 1.06, 0, 0.1, 0.1); b.box('tech', 339.6, 1.4, 262, 0.12, 0.9, 0.7);
   // грузовик сам рисует Places; у бака — шланг, канистра, лужа
   const t = on(b, 364.5, 281); t.cyl('steel', 0.42, 0.72, 0.1, 0.07, 0.12, [0, 0, H]); on(b, 369, 284.6).cyl('rust', 0, 0.45, 0, 0.32, 0.9, undefined, 0.32, 18);
-  for (const [x, z, r] of [[348, 285, 0.3], [345.6, 286.2, 0.1], [328, 276, 1.1], [327.2, 273.4, 1.4]]) { const o = on(b, x, z, r); o.box('wood', -1, 0.55, 0, 0.1, 1.1, 0.1).box('wood', 1, 0.5, 0, 0.1, 1, 0.1, [0, 0, 0.15]).box('wood', 0, 0.8, 0.02, 2.1, 0.1, 0.05, [0, 0, 0.06]).box('wood', 0, 0.45, 0.02, 2.1, 0.1, 0.05); }
+  for (const [x, z, r] of VOLNA_TRESTLES) { const o = on(b, x, z, r); o.box('wood', -1, 0.55, 0, 0.1, 1.1, 0.1).box('wood', 1, 0.5, 0, 0.1, 1, 0.1, [0, 0, 0.15]).box('wood', 0, 0.8, 0.02, 2.1, 0.1, 0.05, [0, 0, 0.06]).box('wood', 0, 0.45, 0.02, 2.1, 0.1, 0.05); }
 }
 /** Дизель на раме: отдельно, потому что на ходу дрожит. Горловина с воронкой — куда лить */
 const engine = (b: Build) => {

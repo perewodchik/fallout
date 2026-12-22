@@ -1,0 +1,454 @@
+// Сто первый километр, второй заход (19.12.2026, баги #110–#126): асфальт улицы с бордюрами, ямами и латками, бетонные плиты площади
+// перед Арки и брусчатка под турникетами, касса с окошком и кассиршей, указатели на столбах, щит правил на стойках, лотки барахольщиков,
+// лачуги из листов на каркасе с проёмами и обжитыми клетушками, кочки и щебень, скальный край плато и дальние хребты за ним.
+// Раскладка и столкновения — packages/shared/src/legends/slums.ts и slumRooms.ts (одно описание для вида и сервера).
+import { useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import * as THREE from 'three';
+import { PLATEAU, PLATEAU_X0, ARCH_KASSY, CARAVANS, ALL_SHACKS, SLUM_FENCES, fenceSpans, SLUM_FRONT, SLUM_SHOPS, SLUM_FRONT_Z, LIDA_SHACK, houseDoorDx, houseRoom, shopCounter, shopWalk, SHOP_FLOOR, slumFrontH, SLUM_ROAD, ARCH_PLAZA, ROAD_HOLES, SERP_POINTERS, POINTER_Z, RULES_SIGN, BAR, SLUM_BUMPS, ARCH_VENDORS, SLUM_POOR, vendorStall, KASSA, shackCells, shackFurniture, shackCellAt, type ShackCell, SLUM_GUIDES, GUIDE_H, guideY, TURN_ROTORS, TURNSTILES, turnstileX, rideTime } from '@db/shared';
+import { Kit, MT, W, rnd, noRay, std, type MK } from './PlateauKit';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { pbr } from './pbr';
+import { Inst, Sign, type P as InstP } from './Surface';
+import { SKY } from './Sky';
+import { PAL } from './style/palette';
+import { net } from './net';
+import { useCharacter } from './char/useCharacter';
+import { wastelandLook } from './SlumStreet';
+
+const P = PLATEAU;
+// ——— свои материалы района (общие PlateauKit не трогаем: их же правит поток «графика») ———
+const pale = (c: string, k: number) => '#' + new THREE.Color(c).lerp(new THREE.Color(1, 1, 1), k).getHexString();
+const mix = (a: string, b: string, k: number) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString();
+function makeSlumMats() {
+  return {
+    // бетонные плиты площади и тротуара, гранитная брусчатка у турникетов, щебень обочины, пыльный суглинок кочек
+    slab: pbr('concrete_panel', 3, { color: pale(PAL.concrete, 0.45) }), cobble: pbr('cobblestone', 1.4, { color: pale(PAL.concrete, 0.3) }),
+    gravel: pbr('gravel_fine', 1.6, { color: pale(PAL.sand, 0.35) }), loam: pbr('cracked_mud', 4, { color: pale(PAL.sand, 0.25) }),
+    // латка на асфальте темнее старого полотна; разметка выгорела до крема; лужа — тёмная гладкая вода
+    patch: pbr('asphalt_cracked', 3, { color: mix(PAL.concreteDark, PAL.concrete, 0.3) }), paint: std({ color: pale(PAL.cream, 0.2), roughness: 0.9 }),
+    puddle: std({ color: mix(PAL.concreteDark, PAL.navy, 0.4), roughness: 0.04, metalness: 0.4 }),
+    // листы лачуг: оцинковка, крашеный профлист трёх цветов, фанера, рубероид на крышах, брезент навесов, облезлая крашеная доска
+    galv: pbr('galvanized_sheet', 2, { color: pale(PAL.steel, 0.4), metal: 0.5 }), corrTeal: pbr('corrugated_painted', 2, { color: pale(PAL.teal, 0.35) }),
+    corrCoral: pbr('corrugated_painted', 2, { color: pale(PAL.coral, 0.3) }), corrCream: pbr('corrugated_painted', 2, { color: pale(PAL.cream, 0.2) }),
+    plywood: pbr('plywood', 1.4), felt: pbr('roofing_felt', 2, { color: pale(PAL.concreteDark, 0.3) }), tarp: pbr('tarp_canvas', 2, { color: pale(PAL.navy, 0.35) }),
+    tarpG: pbr('tarp_canvas', 2, { color: pale(PAL.grass, 0.3) }), peel: pbr('wood_painted_peeling', 1.4, { color: pale(PAL.teal, 0.3) }),
+    plaster: pbr('plaster_peeling', 2.5, { color: pale(PAL.cream, 0.3) }), lino: pbr('linoleum_worn', 2, { color: pale(PAL.coral, 0.4) }),
+    plate: pbr('metal_plate', 1.5, { color: pale(PAL.steel, 0.3), metal: 0.6 }), chipped: pbr('paint_chipped_metal', 1.5, { color: pale(PAL.teal, 0.3), metal: 0.4 }),
+    tile: pbr('tile_ceramic', 1, { color: pale(PAL.cream, 0.3) }),
+    // облезлые фасады домов вдоль улицы (#113): силикатный кирпич под отбитой штукатуркой, потёки под окнами, копоть над трубами буржуек
+    brickW: pbr('silicate_brick', 1.2, { color: pale(PAL.cream, 0.35) }), stain: pbr('cracked_concrete_wall', 2, { color: mix(PAL.concreteDark, PAL.sandDark, 0.5) }),
+    soot: pbr('cracked_concrete_wall', 2, { color: mix(PAL.concreteDark, PAL.rustDark, 0.35) }),
+    // бар «Сто грамм»: барабан крашен когда-то оранжевым, грузовик — кораллом; краска облезла до металла
+    drum: pbr('paint_chipped_metal', 2, { color: pale(PAL.mustard, 0.25), metal: 0.4 }), truck: pbr('paint_chipped_metal', 1.6, { color: pale(PAL.coral, 0.2), metal: 0.4 }),
+    // дальние хребты: туман сюда не дотягивается (SKY.far 520 м), дымку красим сами в цвет горизонта (Ridges)
+    ridge: std({ color: PAL.sandDark, roughness: 1, fog: false, side: THREE.DoubleSide }), ridgeFar: std({ color: PAL.rustDark, roughness: 1, fog: false, side: THREE.DoubleSide }),
+    ridgeNear: std({ color: PAL.sandDark, roughness: 1, side: THREE.DoubleSide }),
+  };
+}
+type SM = ReturnType<typeof makeSlumMats>; export type SK = MK | keyof SM;
+let sm: SM | null = null; export const SMT = () => sm ??= makeSlumMats();
+const FLAT = new Set<string>(['slab', 'cobble', 'gravel', 'loam', 'patch', 'paint', 'puddle', 'road', 'dirt', 'sand', 'ridge', 'ridgeFar']);
+/** Сборка китом с материалами района: Kit знает только общие имена, поэтому меши собираем сами (рамки кусков — для world-check) */
+function SBuilt({ make }: { make: (k: Kit) => void }) {
+  const ms = useMemo(() => {
+    const k = new Kit(); make(k); const M = { ...MT(), ...SMT() } as Record<string, THREE.Material>;
+    return [...k.parts].map(([key, gs]) => {
+      const pieces = new Float32Array(gs.length * 6), starts = new Int32Array(gs.length); let v = 0;
+      gs.forEach((g, i) => { g.computeBoundingBox(); const b = g.boundingBox!; pieces.set([b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z], i * 6); starts[i] = v; v += g.attributes.position.count; });
+      const m = new THREE.Mesh(mergeGeometries(gs), M[key as string]); m.castShadow = !FLAT.has(key as string) && !String(key).endsWith('N'); m.receiveShadow = true; m.raycast = noRay;
+      m.userData.pieces = pieces; m.userData.starts = starts; m.userData.boxy = new Uint8Array(gs.length); return m;
+    });
+  }, [make]);
+  return <>{ms.map((m, i) => <primitive key={i} object={m} />)}</>;
+}
+const K = (k: Kit) => k as unknown as { box(m: SK, ...a: number[]): Kit; ground(m: SK, x0: number, z0: number, x1: number, z1: number, y?: number): Kit; cyl(m: SK, x: number, y: number, z: number, r: number, h: number, r2?: number, seg?: number, rot?: [number, number, number], open?: boolean): Kit; add(m: SK, g: THREE.BufferGeometry, x: number, y: number, z: number, rot?: [number, number, number]): Kit; sphere(m: SK, x: number, y: number, z: number, r: number, half?: boolean): Kit; torus(m: SK, x: number, y: number, z: number, R: number, r: number, rot?: [number, number, number], arc?: number): Kit };
+
+// ——— земля: асфальт улицы (#110), площадь у Арки (#124), обочины и кочки (#111) ———
+function disc(r: number, seg = 14, jag = 0.18, seed = 1) { const g = new THREE.CircleGeometry(r, seg); g.rotateX(-Math.PI / 2); const p = g.attributes.position, t = g.attributes.uv;
+  for (let i = 1; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), k = 1 + Math.sin(a * 3 + seed) * jag + Math.sin(a * 7 + seed * 2) * jag * 0.5; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); }
+  for (let i = 0; i < p.count; i++) t.setXY(i, p.getX(i), p.getZ(i)); return g; }
+function mound(r: number, h: number, seed: number) { const g = new THREE.SphereGeometry(1, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2); const p = g.attributes.position, t = g.attributes.uv;
+  for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i), p.getX(i)), k = 1 + Math.sin(a * 3 + seed) * 0.2 + Math.sin(a * 5 + seed) * 0.1; p.setXYZ(i, p.getX(i) * r * k, p.getY(i) * h, p.getZ(i) * r * k); t.setXY(i, p.getX(i), p.getZ(i)); }
+  g.computeVertexNormals(); return g; }
+function makeGroundSlum(kk: Kit) {
+  const k = K(kk), R = SLUM_ROAD, r = rnd(110), E = P.edge;
+  // асфальт той же фактуры, что дорога к воротам Выставки в долине (MT().road), поверх — латки, ямы с лужами, выгоревшая осевая
+  k.ground('road', W(R.x0), R.z0, W(R.x1), R.z1, 0.02);
+  for (let x = R.x0 + 6; x < R.x1 - 4; x += 3 + r() * 8) if (r() < 0.55) { const w = 1.5 + r() * 4, d = 1 + r() * 3.5, z = R.z0 + 1 + r() * (R.z1 - R.z0 - 2 - d); k.ground('patch', W(x), z, W(x + w), z + d, 0.024); }
+  for (let x = R.x0 + 4; x < R.x1 - 4; x += 6) if (r() < 0.7 && Math.abs(x) > 4) k.ground('paint', W(x), P.road.z - 0.07, W(x + 3), P.road.z + 0.07, 0.027);
+  ROAD_HOLES.forEach(([x, z, rad], i) => { k.add('gravel', disc(rad, 14, 0.22, i), W(x), 0.028, z); if (i % 2 === 0) k.add('puddle', disc(rad * 0.62, 12, 0.25, i + 3), W(x), 0.032, z); });
+  // бордюр из бетонного камня: у площади Арки опущен, у ворот Серпантина — съезд
+  for (const [z, s] of [[R.z0, -1], [R.z1, 1]] as [number, number][]) for (let x = E.x0 + 8; x < E.x1 - 1; x += 1.0) {
+    if (s < 0 && Math.abs(x) < ARCH_PLAZA.x1 + 0.5) continue; if (r() < 0.06) continue;   // где-то камень выломан
+    k.box('concrete', W(x + 0.5), 0.06, z + s * 0.12, 0.96, 0.14 - r() * 0.04, 0.24, (r() - 0.5) * 0.04);
+  }
+  // северный тротуар из плит до фасадов, южная обочина — щебень и суглинок
+  for (const [x0, x1] of [[E.x0 + 8, ARCH_PLAZA.x0], [ARCH_PLAZA.x1, E.x1]] as [number, number][]) k.ground('slab', W(x0), R.walk, W(x1), R.z0, 0.025);
+  k.ground('gravel', W(E.x0 + 3), R.z1, W(E.x1 - 2), R.z1 + 3.2, 0.018);
+  // площадь Арки: плиты, по краю — гранитный поребрик; под турникетами и у кассы — брусчатка
+  const A = ARCH_PLAZA; k.ground('slab', W(A.x0), A.z0 + 1.5, W(A.x1), A.z1, 0.022); k.ground('slab', W(P.arch.x0), A.z0, W(P.arch.x1), A.z0 + 1.5, 0.022);
+  k.ground('cobble', W(P.arch.x0 - 0.5), A.z0 - 2.2, W(P.arch.x1 + 0.5), A.z0 + 3.5, 0.026);
+  for (const [x] of ARCH_KASSY) k.ground('cobble', W(x - 4.2), ARCH_KASSY[0][1] + 2.2, W(x + 4.2), ARCH_KASSY[0][1] + 5.6, 0.026);
+  for (const s of [-1, 1]) k.box('concrete', W(s * A.x1), 0.07, (A.z0 + 1.5 + A.z1) / 2, 0.3, 0.14, A.z1 - A.z0 - 1.5);
+  // кочки, щебень и бой у стены и вдоль южной обочины: по низким идут, высокие — куча с коробкой (slums.ts)
+  SLUM_BUMPS.forEach(([x, z, rad, h], i) => { k.add(i % 3 ? 'loam' : 'gravel', mound(rad, h, i), W(x), 0, z);
+    for (let j = 0; j < 3; j++) { const a = r() * 6.3, d = r() * rad * 0.7; k.box(j % 2 ? 'concrete' : 'patch', W(x + Math.cos(a) * d), h * 0.55, z + Math.sin(a) * d, 0.3 + r() * 0.4, 0.08, 0.2 + r() * 0.3, r() * 3); } });
+  // пыльные пятна суглинка по всему пустырю: плато не стол
+  for (let i = 0; i < 70; i++) { const x = E.x0 + 6 + r() * (E.x1 - E.x0 - 12), z = SLUM_FRONT_Z + 18 + r() * (E.z1 - SLUM_FRONT_Z - 24); k.add(r() < 0.5 ? 'loam' : 'gravel', disc(1.5 + r() * 3.5, 12, 0.3, i), W(x), 0.012, z); }
+}
+
+// ——— край плато и дальний рельеф (#112, #125, #092): чтобы город не «летал» ———
+/** Скальная губа по краю: неровные глыбы на кромке обрыва вместо ровной линии (за коробкой границы, столкновения не нужны) */
+function rockGeo(r: () => number, s: number) { const g = new THREE.DodecahedronGeometry(1, 0), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const k = 0.75 + r() * 0.5; p.setXYZ(i, p.getX(i) * s * k * 1.4, p.getY(i) * s * k * 0.7, p.getZ(i) * s * k); }
+  const ng = g.toNonIndexed(); ng.computeVertexNormals(); const t = new Float32Array(ng.attributes.position.count * 2); for (let i = 0; i < t.length / 2; i++) { t[i * 2] = ng.attributes.position.getX(i) + ng.attributes.position.getZ(i); t[i * 2 + 1] = ng.attributes.position.getY(i); } ng.setAttribute('uv', new THREE.BufferAttribute(t, 2)); return ng; }
+function makeRim(kk: Kit) {
+  const k = K(kk), E = P.edge, r = rnd(125);
+  const F = P.flank, zc = P.wall.z1 - P.wall.t / 2;
+  const edge: [number, number, number, number][] = [[-F, E.z0, F, E.z0], [E.x0, E.z1, E.x1, E.z1], [E.x0, zc, E.x0, E.z1], [E.x1, zc, E.x1, E.z1], [-F, E.z0, -F, zc - 1], [F, E.z0, F, zc - 1]];
+  for (const [x0, z0, x1, z1] of edge) { const len = Math.hypot(x1 - x0, z1 - z0), nx = z0 === z1 ? 0 : x0 < 0 ? -1 : 1, nz = z0 === z1 ? (z0 < 50 ? -1 : 1) : 0;
+    for (let a = 0; a < len; a += 2.5 + r() * 4) { const t = a / len, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t, s = 0.8 + r() * 1.8, out = s * 1.45 + 0.4 + r() * 1.5;   // глыба целиком за кромкой: по краю ходят, сквозь камень — нет
+      if (nx < 0 && Math.abs(z - (P.road.z + 3)) < 9) continue;   // у ворот Серпантина дорога уходит вниз
+      k.add('rock', rockGeo(r, s), W(x + nx * out), s * 0.25 - 0.2, z + nz * out, [0, r() * 6, 0]); } }
+}
+/** Пустошь внизу и хребты на горизонте: ближние холмы (в тумане), дальние хребты — без тумана, дымку даёт цвет горизонта */
+function ring(r: () => number, R0: number, R1: number, yBase: number, hMin: number, hMax: number, n: number, seed: number) {
+  const pos: number[] = [], cx = W(0), cz = 100;
+  const prof = (a: number) => { const u = a / (Math.PI * 2); return hMin + (hMax - hMin) * (0.5 + 0.28 * Math.sin(u * 6.28 * 3 + seed) + 0.16 * Math.sin(u * 6.28 * 7 + seed * 2) + 0.06 * Math.sin(u * 6.28 * 19 + seed * 3)); };
+  const rad = (a: number) => R0 + (R1 - R0) * (0.5 + 0.5 * Math.sin(a * 5 + seed));
+  for (let i = 0; i < n; i++) { const a0 = i / n * Math.PI * 2, a1 = (i + 1) / n * Math.PI * 2, h0 = prof(a0) * (0.85 + r() * 0.3), h1 = prof(a1), r0 = rad(a0), r1 = rad(a1);
+    const p = (a: number, R: number, y: number) => [cx + Math.cos(a) * R, y, cz + Math.sin(a) * R];
+    const A = p(a0, r0, yBase), Bq = p(a1, r1, yBase), C = p(a0, r0 + 60, yBase + h0), D = p(a1, r1 + 60, yBase + h1);
+    pos.push(...A, ...C, ...Bq, ...Bq, ...C, ...D); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g;
+}
+function Ridges() {
+  const [near, far, mid] = useMemo(() => { const r = rnd(112), M = SMT();
+    const mk = (g: THREE.BufferGeometry, m: THREE.Material) => { const o = new THREE.Mesh(g, m); o.raycast = noRay; o.frustumCulled = false; return o; };
+    return [mk(ring(r, 330, 430, -92, 18, 95, 90, 1), M.ridgeNear), mk(ring(r, 1150, 1350, -92, 160, 330, 140, 4), M.ridgeFar), mk(ring(r, 720, 820, -92, 90, 190, 120, 2.5), M.ridge)]; }, []);
+  const c = useMemo(() => ({ a: new THREE.Color(PAL.sandDark), b: new THREE.Color(PAL.rustDark), t: new THREE.Color() }), []);
+  useFrame(() => { const M = SMT(); (M.ridge as THREE.MeshStandardMaterial).color.copy(c.t.copy(c.a).lerp(SKY.horizon, 0.5)); (M.ridgeFar as THREE.MeshStandardMaterial).color.copy(c.t.copy(c.b).lerp(SKY.horizon, 0.68));
+    (M.ridge as THREE.MeshStandardMaterial).emissive.copy(SKY.horizon).multiplyScalar(0.22); (M.ridgeFar as THREE.MeshStandardMaterial).emissive.copy(SKY.horizon).multiplyScalar(0.34); });
+  return <><primitive object={near} /><primitive object={mid} /><primitive object={far} /></>;
+}
+
+// ——— указатели, щит правил, касса (#114, #122, #121) ———
+function makeSigns(kk: Kit) {
+  const k = K(kk);
+  // указатель: ржавая труба, к ней хомутами прикручена доска-стрелка; доска смотрит на дорогу и уходит в сторону Серпантина
+  for (const x of SERP_POINTERS) { k.cyl('rust', W(x), 1.5, POINTER_Z, 0.055, 3, 0.06, 8); k.cyl('rust', W(x), 3.03, POINTER_Z, 0.075, 0.06, 0.075, 8);
+    k.box('dark', W(x - 1.25), 2.55, POINTER_Z, 2.5, 0.56, 0.05); for (const y of [2.38, 2.72]) k.box('steel', W(x), y, POINTER_Z, 0.16, 0.05, 0.16); k.box('concrete', W(x), 0.08, POINTER_Z, 0.5, 0.16, 0.5); }
+  // указатели к местам в глубине: труба выше, доски-стрелки друг над другом; вглубь — доска вдоль переулка, вдоль улицы — поперёк
+  for (const g of SLUM_GUIDES) { k.cyl('rust', W(g.x), GUIDE_H / 2, g.z, 0.055, GUIDE_H, 0.06, 8); k.cyl('rust', W(g.x), GUIDE_H + 0.03, g.z, 0.075, 0.06, 0.075, 8); k.box('concrete', W(g.x), 0.08, g.z, 0.5, 0.16, 0.5);
+    g.to.forEach((t, i) => { const y = guideY(i), s = t.dir === 'w' ? -1 : 1; k.box('steel', W(g.x), y, g.z, 0.16, 0.05, 0.16);
+      if (t.dir === 'in') k.box('dark', W(g.x), y, g.z + 1.15, 0.05, 0.5, 2.3); else k.box('dark', W(g.x + s * 1.15), y, g.z, 2.3, 0.5, 0.05); }); }
+  // щит правил на двух стойках с подкосами и бетонными башмаками
+  const S = RULES_SIGN, hh = S.w * 220 / 1024;
+  for (const s of [-1, 1]) { const px = S.x + s * (S.w / 2 - 0.4); k.box('steel', W(px), (S.y + hh / 2 + 0.15) / 2, S.z - 0.1, 0.12, S.y + hh / 2 + 0.15, 0.12); k.box('concrete', W(px), 0.15, S.z - 0.1, 0.45, 0.3, 0.45); }
+  k.box('dark', W(S.x), S.y, S.z - 0.05, S.w + 0.16, hh + 0.16, 0.06);
+  // касса: цоколь, крашеные стены, угловые пилястры, витрина с переплётом и окошком, полка-лоток снаружи, крыша с козырьком; внутри стол, касса, стул, полка, лампа
+  ARCH_KASSY.forEach(([x, z], i) => {
+    const { w, d, h } = KASSA, fz = z + d / 2, wall: SK = i ? 'paintCoral' : 'paintTeal';
+    for (const f of [-1, 1]) { k.box('concrete', W(x), 0.12, z + f * (d / 2 - 0.05), w + 0.2, 0.24, 0.4); k.box('concrete', W(x + f * (w / 2 - 0.05)), 0.12, z, 0.4, 0.24, d + 0.2); }   // цоколь по периметру
+    k.box(wall, W(x), h / 2, z - d / 2 + 0.15, w, h, 0.3); for (const s of [-1, 1]) k.box(wall, W(x + s * (w / 2 - 0.15)), h / 2, z, 0.3, h, d - 0.6);
+    k.box(wall, W(x), 0.55, fz - 0.15, w, 1.1, 0.3); k.box(wall, W(x), 2.85, fz - 0.15, w, 0.7, 0.3);   // под окном и над ним
+    for (const s of [-1, 1]) k.box(wall, W(x + s * 3.0), 1.8, fz - 0.15, 1.0, 1.4, 0.3);
+    for (const s of [-1, 1]) for (const f of [-1, 1]) k.box('cream', W(x + s * (w / 2 - 0.1)), h / 2, z + f * (d / 2 - 0.1), 0.26, h, 0.26);
+    k.box('glass', W(x), 1.8, fz - 0.15, 5, 1.4, 0.03); for (const mx of [-1.25, 0, 1.25]) k.box('steel', W(x + mx), 1.8, fz - 0.13, 0.06, 1.4, 0.06); k.box('steel', W(x), 2.47, fz - 0.13, 5, 0.06, 0.06);
+    if (i === 0) { k.box('dark', W(x), 1.32, fz - 0.12, 0.7, 0.42, 0.05); k.box('steel', W(x), 1.13, fz + 0.12, 1.1, 0.04, 0.5); }   // окошко с полукруглой щелью и лоток для денег
+    else { k.box('shutter', W(x), 1.8, fz - 0.1, 5, 1.4, 0.04); k.box('dark', W(x), 1.8, fz - 0.06, 1.6, 0.4, 0.02); }   // правая закрыта жалюзи, табличка «ЗАКРЫТО»
+    k.box('white', W(x), h + 0.18, z + 0.2, w + 0.8, 0.36, d + 0.8); k.box('goldN', W(x), h + 0.02, z + d / 2 + 0.6, w + 0.6, 0.05, 0.05);
+    k.box('dark', W(x), h + 0.95, fz + 0.32, 5.2, 1.25, 0.06); for (const s of [-1, 1]) k.box('steel', W(x + s * 2.2), h + 0.5, fz + 0.2, 0.08, 0.6, 0.2);   // щит «КАССА» на крыше, на двух упорах
+    k.box('planks', W(x - w / 2 - 0.01), 1.05, z - 0.6, 0.04, 2.0, 0.9); k.box('steel', W(x - w / 2 - 0.04), 1.0, z - 0.25, 0.04, 0.04, 0.14);   // дверь кассира сбоку
+    k.ground('lino', W(x - w / 2 + 0.3), z - d / 2 + 0.3, W(x + w / 2 - 0.3), z + d / 2 - 0.3, 0.03);
+    k.box('planks', W(x), KASSA.desk - 0.03, fz - 0.55, 4.6, 0.06, 0.5); k.box('dark', W(x), KASSA.desk / 2, fz - 0.75, 4.4, KASSA.desk - 0.06, 0.08);
+    if (i === 0) { k.box('dark', W(x - 0.9), KASSA.desk + 0.12, fz - 0.55, 0.45, 0.22, 0.35); k.cyl('cream', W(x + 0.8), KASSA.desk + 0.06, fz - 0.5, 0.07, 0.1, 0.07, 10); }   // кассовый аппарат и рулон билетов
+    k.box('planks', W(x), 1.6, z - d / 2 + 0.5, w - 1, 0.04, 0.35); k.box('planks', W(x), 2.1, z - d / 2 + 0.5, w - 1, 0.04, 0.35); k.cyl('lampN', W(x), h - 0.15, z, 0.12, 0.1, 0.18, 10);
+  });
+}
+
+// ——— барахольщики у Арки (#126) ———
+function makeVendors(kk: Kit) {
+  const k = K(kk), r = rnd(126);
+  // бедняки: ящик под сидящим, перед нищим — консервная банка для подаяния и картонка, у сборщицы — мешок с бутылками
+  for (const p of SLUM_POOR) { const fz = p.ry ? -1 : 1;
+    if (p.sit) { k.box('planks', W(p.x), p.sit / 2, p.z - fz * 0.05, 0.45, p.sit, 0.45); k.box('dark', W(p.x), p.sit / 2, p.z - fz * 0.05, 0.47, 0.04, 0.47); }
+    if (p.id === 'zs_beggar') { k.cyl('steel', W(p.x + 0.3), 0.06, p.z + fz * 0.6, 0.06, 0.12, 0.06, 10); k.box('cream', W(p.x - 0.25), 0.01, p.z + fz * 0.55, 0.5, 0.01, 0.35, 0.2); k.box('tarp', W(p.x), 0.02, p.z, 1.0, 0.03, 0.8); }
+    if (p.id === 'zs_bottles') { k.sphere('tarpG', W(p.x + 0.55), 0.3, p.z, 0.33); for (let i = 0; i < 3; i++) k.cyl('glass', W(p.x + 0.45 + i * 0.1), 0.62, p.z + (i - 1) * 0.08, 0.035, 0.22, 0.035, 6); }
+    if (p.id === 'zs_veteran') { k.cyl('planks', W(p.x + 0.4), 0.55, p.z + 0.25, 0.025, 1.1, 0.025, 6, [0.3, 0, 0.25]); }   // костыль прислонён к ящику
+  }
+  for (const v of ARCH_VENDORS) { const [sx, sz, sw, sd, sh] = vendorStall(v);
+    if (v.stall === 'badges') {   // складной стол, на нём коробки со значками, над ним доска с вымпелами
+      k.box('planks', W(sx), sh - 0.03, sz, sw, 0.05, sd); for (const a of [-1, 1]) for (const b of [-1, 1]) k.cyl('steel', W(sx + a * (sw / 2 - 0.08)), (sh - 0.05) / 2, sz + b * (sd / 2 - 0.06), 0.015, sh - 0.05, 0.015, 6);
+      for (let i = 0; i < 4; i++) { k.box('dark', W(sx - 0.5 + i * 0.33), sh + 0.03, sz, 0.28, 0.04, 0.4); for (let j = 0; j < 6; j++) k.cyl(j % 3 ? 'gold' : 'red', W(sx - 0.6 + i * 0.33 + (j % 3) * 0.08), sh + 0.055, sz - 0.12 + Math.floor(j / 3) * 0.2, 0.025, 0.01, 0.025, 8); }
+      k.box('planks', W(sx), sh + 0.6, sz - 0.25, sw - 0.1, 0.9, 0.03, 0); for (const a of [-1, 1]) k.box('steel', W(sx + a * 0.65), sh + 0.3, sz - 0.25, 0.03, 0.6, 0.03);
+      for (let i = 0; i < 5; i++) { k.add(i % 2 ? 'red' : 'mustard', new THREE.ConeGeometry(0.1, 0.36, 3), W(sx - 0.5 + i * 0.25), sh + 0.75, sz - 0.23, [0, 0, Math.PI]); for (let j = 0; j < 3; j++) k.cyl('gold', W(sx - 0.55 + i * 0.25 + j * 0.05), sh + 0.35, sz - 0.23, 0.02, 0.01, 0.02, 6, [Math.PI / 2, 0, 0]); }
+    } else if (v.stall === 'seeds') {   // ящик, на нём мешок семечек с гранёным стаканом; табурет бабки — её коробка 'bench'
+      k.box('planks', W(sx), 0.25, sz, 0.6, 0.5, 0.45); k.cyl('cream', W(sx), 0.6, sz, 0.22, 0.24, 0.2, 10); k.cyl('planks', W(sx), 0.72, sz, 0.18, 0.02, 0.18, 10);
+      k.cyl('glass', W(sx + 0.2), 0.56, sz + 0.12, 0.04, 0.12, 0.035, 6); k.cyl('planks', W(v.x), (v.sit ?? 0.42) - 0.03, v.z + 0.05, 0.2, 0.06, 0.2, 10); for (let i = 0; i < 3; i++) k.cyl('planks', W(v.x + Math.cos(i * 2.1) * 0.13), ((v.sit ?? 0.42) - 0.06) / 2, v.z + 0.05 + Math.sin(i * 2.1) * 0.13, 0.02, (v.sit ?? 0.42) - 0.06, 0.02, 5);
+    } else {   // одеяло на плитах, на нём барахло: часы, чайник, сапоги, бюст, книги стопкой
+      k.box('canvasR', W(sx), 0.01, sz, sw, 0.02, sd, 0.05); k.box('cream', W(sx + 0.5), 0.07, sz + 0.2, 0.3, 0.1, 0.22); k.cyl('steel', W(sx - 0.6), 0.1, sz + 0.1, 0.11, 0.18, 0.13, 10);
+      for (const s of [-1, 1]) k.box('dark', W(sx + 0.1 + s * 0.09), 0.18, sz - 0.15, 0.1, 0.34, 0.24); k.cyl('gold', W(sx + 0.85), 0.12, sz - 0.2, 0.12, 0.2, 0.1, 10); k.sphere('gold', W(sx + 0.85), 0.32, sz - 0.2, 0.11);
+      for (let i = 0; i < 4; i++) k.box(i % 2 ? 'red' : 'blue', W(sx - 0.2), 0.04 + i * 0.04, sz + 0.25, 0.26, 0.04, 0.18, r() * 0.4);
+    }
+  }
+}
+/** Продавцы за прилавками лавок (#113: в лавку вошёл — за прилавком человек, а не пусто). Стоят между полками и прилавком, лицом к двери;
+ *  только вид — торгуют барахольщики у Арки и жители со своими разговорами. Рисуются, когда игрок ближе 35 м */
+const SELLERS = SLUM_FRONT.flatMap(([x, , w, d, , s], hi) => { if (!shopWalk(s)) return [];
+  const zb = SLUM_FRONT_Z - houseRoom(d), [cx, , cw] = shopCounter(x, w, zb, x + houseDoorDx(hi, w, x));
+  return [{ x: cx + ((hi % 3) - 1) * Math.max(0, cw / 2 - 0.6), z: zb + 0.93, look: { ...wastelandLook(hi + 5), ...(SLUM_SHOPS[s].red ? { sex: 'f' as const } : {}) } }]; });
+const SELLER_KIT = { bracelet: false, weapon: false };
+function Seller({ i }: { i: number }) {
+  const S = SELLERS[i], ch = useCharacter(S.look, 'idle', SELLER_KIT), g = useRef<THREE.Group>(null!);
+  useFrame((_, dt) => { if (!ch || !g.current) return; const near = Math.hypot(net.me.x - W(S.x), net.me.z - S.z) < 35; g.current.visible = near; if (near) ch.update(dt); });
+  return <group ref={g} position={[W(S.x), 0, S.z]}>{ch && <primitive object={ch.root} />}</group>;
+}
+/** #081 ротор открытого турникета проворачивается на 120°, когда герой проходит его сценой (zp_turn_in / zp_turn_out): толкают штангу
+ *  по ходу движения — на вход к северу, на выход к югу. Ось наклонена к проходу, как у тумбы в Plateau.tsx; три штанги, так что после
+ *  поворота ротор выглядит как до него — помнить угол не нужно */
+function TurnRotors() {
+  const list = useMemo(() => Object.entries(TURN_ROTORS).map(([id, i]) => ({ id, i, sign: id.endsWith('_in') ? 1 : -1 })), []), refs = useRef<(THREE.Group | null)[]>([]);
+  const geo = useMemo(() => ({ arm: new THREE.CylinderGeometry(0.018, 0.018, 0.5, 8), hub: new THREE.CylinderGeometry(0.07, 0.07, 0.12, 12) }), []), mat = MT().steel;
+  useFrame(() => { const now = performance.now();
+    list.forEach(({ id, sign }, n) => { let a = 0;
+      for (const rd of net.rides.values()) if (rd.id === id) { const t = (now - rd.at) / 1000, f = Math.min(1, Math.max(0, (t - 1.25) / 0.9)); if (t < rideTime(id) + 0.5) a = Math.max(a, f * f * (3 - 2 * f)); }
+      const g = refs.current[n]; if (g) g.rotation.y = sign * a * Math.PI * 2 / 3; }); });
+  return <>{list.map(({ i }, n) => <group key={i} position={[W(turnstileX(i)) + 0.2, 0.95, P.wall.z1]} rotation-x={-Math.PI / 4}>
+    <mesh geometry={geo.hub} material={mat} />
+    <group ref={el => { refs.current[n] = el; }}>{[0, 1, 2].map(j => <group key={j} rotation-y={j * Math.PI * 2 / 3 + (TURNSTILES.open.includes(i) ? 0.35 : 0)}>
+      <mesh geometry={geo.arm} material={mat} position={[0.25, 0, 0]} rotation-z={-Math.PI / 2} /></group>)}</group>
+  </group>)}</>;
+}
+function VendorProps() {
+  const junk = ARCH_VENDORS.find(v => v.stall === 'junk')!, [sx, sz] = vendorStall(junk);
+  const radio = useMemo<InstP[]>(() => [[W(sx - 0.15), sz - 0.2, 0.3, 0.6]], [sx, sz]), clock = useMemo<InstP[]>(() => [[W(sx + 0.5), sz + 0.25, -0.4, 0.8, 0.12]], [sx, sz]);
+  return <><Inst name="vintage_radio_transceiver" list={radio} /><Inst name="vintage_telephone_wall_clock" list={clock} /></>;
+}
+
+// ——— лачуги (#115, #116): листы на каркасе, у каждой клетушки своя крыша; треть клетушек открыта и обжита ———
+const SHEETS: SK[] = ['iron', 'galv', 'corrTeal', 'rust', 'corrCoral', 'plywood', 'corrCream', 'iron', 'peel'];
+function makeShacks(kk: Kit) {
+  const k = K(kk), r = rnd(116);
+  ALL_SHACKS.forEach(({ s, i: si }) => {
+    if (si === 0) {   // лачуга Воронец — глухая, вход — дверь зала (Plateau.tsx); стены теми же листами
+      const [x, z, w, d, h] = LIDA_SHACK; for (let p = 0; p < 4; p++) k.box(SHEETS[(p + 2) % SHEETS.length], W(x - w / 2 + w / 8 + p * w / 4), h / 2, z, w / 4 - 0.02, h, d, 0);
+      k.add('felt', new THREE.BoxGeometry(w + 0.6, 0.1, d + 1.2), W(x), h + 0.25, z, [0.12, 0, 0]); return;
+    }
+    for (const c of shackCells(s, si)) cell(k, c, r);
+  });
+  // заборы из листа между соседями: столбы из трубы, листы разного цвета внахлёст, поверху у части — колючка; калитка открыта
+  for (const f of SLUM_FENCES) for (const [a, b] of fenceSpans(f)) {
+    const z = f[2], h = f[3]; for (const px of [a, b]) k.cyl('rust', W(px), h / 2 + 0.05, z, 0.04, h + 0.1, 0.045, 6);
+    for (let x = a; x < b - 0.05;) { const sw = Math.min(0.9 + r() * 0.3, b - x), hh = h - r() * 0.25; k.add(SHEETS[Math.floor(r() * 5)], new THREE.BoxGeometry(sw + 0.03, hh, 0.04), W(x + sw / 2), hh / 2, z + (r() - 0.5) * 0.04, [(r() - 0.5) * 0.04, 0, (r() - 0.5) * 0.03]); x += sw; }
+    k.box('rust', W((a + b) / 2), h * 0.75, z + 0.05, b - a, 0.06, 0.04);   // прожилина
+    if (r() < 0.4) k.box('dark', W((a + b) / 2), h + 0.12, z, b - a, 0.02, 0.02);   // колючка поверху
+  }
+}
+function cell(k: ReturnType<typeof K>, c: ShackCell, r: () => number) {
+  const w = c.cw - 0.1, { d, h } = c, fs = c.north ? -1 : 1, fz = c.z + fs * d / 2, bz = c.z - fs * d / 2, door = c.cx + c.dx;
+  const mat = () => SHEETS[Math.floor(r() * SHEETS.length)];
+  // каркас: столбы по углам и у двери, обвязка поверху
+  for (const sx of [-1, 1]) for (const z of [fz, bz]) k.box('planks', W(c.cx + sx * (w / 2 - 0.06)), h / 2, z - fs * 0.06 * (z === fz ? 1 : -1), 0.12, h, 0.12);
+  // стены — листами по 1,0–1,4 м, каждый своего цвета и чуть кривой; у открытой — тонкие, у закрытой — на всю коробку
+  const sheetRow = (z: number, x0: number, x1: number, y0: number, y1: number, out: number) => { for (let x = x0; x < x1 - 0.05;) { const sw = Math.min(1 + r() * 0.4, x1 - x), m = mat();
+    k.add(m, new THREE.BoxGeometry(sw + 0.04, y1 - y0, 0.04), W(x + sw / 2), (y0 + y1) / 2, z + out * (0.02 + r() * 0.02), [0, 0, (r() - 0.5) * 0.03]); x += sw; } };
+  if (!c.open) { k.box(mat(), W(c.cx), h / 2, c.z, w - 0.04, h, d - 0.04); sheetRow(fz, c.cx - w / 2, c.cx + w / 2, 0, h, fs);   // листы внахлёст — только с лица: сзади хватает коробки своего листа
+    // дверь заперта: доски, накладка и висячий замок, или подпёрта ломом
+    k.box(r() < 0.5 ? 'peel' : 'plywood', W(door), 1.0, fz + fs * 0.07, 0.95, 2.0, 0.05); k.box('steel', W(door + 0.36), 1.05, fz + fs * 0.11, 0.05, 0.2, 0.03); k.box('dark', W(door + 0.36), 0.92, fz + fs * 0.12, 0.09, 0.1, 0.04);
+    if (r() < 0.4) for (const a of [-1, 1]) k.add('planks', new THREE.BoxGeometry(1.25, 0.14, 0.04), W(door), 1.05, fz + fs * 0.12, [0, 0, a * 0.95]);
+  } else {
+    const t = 0.14;   // стены — как коробки slumRooms.ts (лист 0,14 м на каркасе)
+    k.box(mat(), W(c.cx), h / 2, bz + fs * t / 2, w, h, t); for (const sx of [-1, 1]) k.box(mat(), W(c.cx + sx * (w / 2 - t / 2)), h / 2, c.z, t, h, d);
+    const l1 = door - 0.5, r0 = door + 0.5; k.box(mat(), W((c.cx - w / 2 + l1) / 2), h / 2, fz - fs * t / 2, l1 - (c.cx - w / 2), h, t); k.box(mat(), W((r0 + c.cx + w / 2) / 2), h / 2, fz - fs * t / 2, c.cx + w / 2 - r0, h, t);
+    k.box(mat(), W(door), (2 + h) / 2, fz - fs * t / 2, 1.0, h - 2, t);
+    // дверь распахнута внутрь, коробка двери, порог из доски
+    for (const sx of [-1, 1]) k.box('planks', W(door + sx * 0.52), 1.0, fz, 0.08, 2.0, 0.16); k.box('planks', W(door), 2.03, fz, 1.12, 0.08, 0.16); k.box('planks', W(door), 0.03, fz, 1.0, 0.06, 0.24);
+    k.box('peel', W(door - 0.48), 1.0, fz - fs * 0.5, 0.06, 1.95, 0.9);
+    // пол — фанера и выцветший линолеум, на стенах внутри — газеты и коврик
+    k.ground(r() < 0.5 ? 'lino' : 'plywood', W(c.cx - w / 2 + t), Math.min(fz, bz) + t, W(c.cx + w / 2 - t), Math.max(fz, bz) - t, 0.03);
+    k.box('canvasR', W(c.cx), 1.4, bz + fs * (t + 0.01), Math.min(1.6, w - 1), 1.0, 0.01);
+    for (const f of shackFurniture(c)) { const [fx, fzz] = shackCellAt(c, f.u, f.v), X = W(fx);
+      if (f.what === 'cot') { k.box('steel', X, 0.25, fzz, f.w, 0.06, f.d); for (const a of [-1, 1]) for (const b of [-1, 1]) k.box('steel', X + a * (f.w / 2 - 0.04), 0.13, fzz + b * (f.d / 2 - 0.04), 0.04, 0.26, 0.04);
+        k.box('cream', X, 0.36, fzz, f.w - 0.1, 0.16, f.d - 0.08); k.box('tarp', X + 0.3, 0.47, fzz, f.w * 0.6, 0.06, f.d - 0.06); k.box('cream', X - f.w / 2 + 0.3, 0.49, fzz, 0.4, 0.1, f.d * 0.6); }
+      else if (f.what === 'table') { k.box('planks', X, f.h - 0.03, fzz, f.w, 0.05, f.d); for (const a of [-1, 1]) for (const b of [-1, 1]) k.box('planks', X + a * (f.w / 2 - 0.05), (f.h - 0.05) / 2, fzz + b * (f.d / 2 - 0.05), 0.05, f.h - 0.05, 0.05);
+        k.cyl('steel', X, f.h + 0.07, fzz - 0.2, 0.08, 0.14, 0.07, 10); k.cyl('glass', X + 0.1, f.h + 0.1, fzz + 0.25, 0.04, 0.2, 0.04, 8); }
+      else { k.box('dark', X, 0.45, fzz, f.w, 0.9, f.d); k.box('rust', X, 0.93, fzz, f.w + 0.04, 0.06, f.d + 0.04); k.box('goldN', X, 0.35, fzz + (c.north ? -1 : 1) * (f.d / 2 + 0.005), 0.25, 0.14, 0.01);
+        k.cyl('rust', X, (0.95 + h + 0.9) / 2, fzz, 0.07, h + 0.9 - 0.95, 0.07, 8); k.cyl('rust', X, h + 1.0, fzz, 0.13, 0.12, 0.1, 8); }   // буржуйка, труба выходит сквозь крышу
+    }
+    k.cyl('dark', W(c.cx), h - 0.15, c.z, 0.005, 0.3, 0.005, 4); k.sphere('lampN', W(c.cx), h - 0.33, c.z, 0.05);   // лампочка на проводе
+  }
+  // крыша: скат к проходу, рубероид или профлист на лагах, свес над дверью; придавлена покрышкой или кирпичами
+  const roof: SK = r() < 0.5 ? 'felt' : r() < 0.5 ? 'iron' : 'galv', tilt = fs * 0.12;
+  k.add(roof, new THREE.BoxGeometry(w + 0.4, 0.06, d + 1.0), W(c.cx), h + 0.12, c.z + fs * 0.3, [tilt, 0, 0]);
+  for (const a of [-1, 0, 1]) k.box('planks', W(c.cx + a * (w / 2 - 0.2)), h + 0.04, c.z + fs * 0.3, 0.08, 0.08, d + 0.8);
+  if (r() < 0.45) k.cyl('dark', W(c.cx + (r() - 0.5) * w * 0.6), h + 0.3, c.z + (r() - 0.5) * d * 0.5, 0.35, 0.2, 0.35, 12);
+  else for (let i = 0; i < 3; i++) k.box('brick', W(c.cx - w / 3 + i * w / 3), h + 0.26, c.z + (r() - 0.5) * d * 0.4, 0.25, 0.12, 0.12);
+  // навес над входом на двух жердях (у половины), окно с плёнкой или ставней
+  if (r() < 0.5) { const tz = fz + fs * 1.1; k.add(r() < 0.5 ? 'tarp' : 'tarpG', new THREE.BoxGeometry(2.2, 0.03, 1.6), W(door), 2.25, tz, [-fs * 0.15, 0, 0]); for (const sx of [-1, 1]) k.cyl('planks', W(door + sx * 1.05), 1.1, fz + fs * 1.85, 0.035, 2.2, 0.035, 6); }
+  const wx = c.cx + (c.dx > 0 ? -1 : 1) * Math.min(1.6, w / 2 - 0.9); k.box('planks', W(wx), 1.5, fz + fs * 0.06, 0.9, 0.7, 0.04); k.box(r() < 0.5 ? 'glass' : 'plywood', W(wx), 1.5, fz + fs * 0.08, 0.72, 0.52, 0.02);
+}
+
+// ——— лавки первых этажей изнутри (#113): пол, потолок с лампой, прилавок, полки с товаром своей лавки ———
+type Goods = { c: SK[]; kind: 'box' | 'can' | 'bottle' | 'tyre' | 'mix' };
+const GOODS: Goods[] = [
+  { c: ['cream', 'tarp', 'canvasR'], kind: 'box' }, { c: ['dark', 'mustard', 'rust'], kind: 'box' }, { c: ['blue', 'glass', 'sky'], kind: 'bottle' },
+  { c: ['glass', 'canvasG', 'teal'], kind: 'bottle' }, { c: ['gold', 'dark', 'steel', 'cream'], kind: 'mix' }, { c: ['red', 'gold', 'dark'], kind: 'mix' },
+  { c: ['pink', 'cream', 'red'], kind: 'box' }, { c: ['glass', 'cream', 'blue'], kind: 'bottle' }, { c: ['steel', 'rust', 'red'], kind: 'can' },
+  { c: ['dark', 'teal', 'cream'], kind: 'mix' }, { c: ['cream', 'red', 'mint'], kind: 'box' }, { c: ['dark', 'red', 'blue'], kind: 'box' },
+  { c: ['dark', 'cream', 'pink'], kind: 'mix' }, { c: ['dark', 'steel'], kind: 'tyre' },
+];
+function makeShops(kk: Kit) {
+  const k = K(kk), r = rnd(113), F = SHOP_FLOOR;
+  SLUM_FRONT.forEach(([x, z, w, d, , shop], hi) => {
+    if (!shopWalk(shop)) return;
+    const front = z + d / 2, D = houseRoom(d), zb = front - D, door = x + houseDoorDx(hi, w, x), iw = w - 0.6, G = GOODS[shop % GOODS.length];
+    k.ground(shop % 3 === 0 ? 'tile' : 'lino', W(x - iw / 2), zb, W(x + iw / 2), front - 0.3, 0.03);
+    k.box('plaster', W(x), F - 0.04, zb + D / 2, iw, 0.06, D - 0.3); for (const s of [-1, 1]) k.box('plaster', W(x + s * (iw / 2 - 0.01)), F / 2, zb + D / 2 - 0.15, 0.02, F - 0.1, D - 0.3);
+    k.box('plaster', W(x), F / 2, zb + 0.01, iw, F - 0.1, 0.02);
+    // лампа под потолком: абажур, ночью светится (winSlum — тот же жёлтый, что окна Сто первого)
+    k.cyl('dark', W(x), F - 0.3, zb + D / 2, 0.01, 0.5, 0.01, 4); k.cyl('winSlum', W(x), F - 0.62, zb + D / 2, 0.08, 0.18, 0.32, 12, undefined, true); k.sphere('lampN', W(x), F - 0.66, zb + D / 2, 0.06);
+    // прилавок: короб из досок с крашеной столешницей; полки у задней стены на стойках
+    const [cx, cz, cw, cd] = shopCounter(x, w, zb, door);
+    k.box(shop % 2 ? 'peel' : 'planks', W(cx), 0.47, cz, cw, 0.94, cd); k.box(shop % 2 ? 'dark' : 'chipped', W(cx), 0.97, cz, cw + 0.06, 0.06, cd + 0.08);
+    const sw = w - 0.8;
+    for (const y of [0.45, 1.05, 1.65, 2.2]) k.box('planks', W(x), y, zb + 0.22, sw, 0.04, 0.44);
+    for (let sx = -sw / 2; sx <= sw / 2 + 0.01; sx += sw / Math.max(1, Math.round(sw / 1.6))) k.box('steel', W(x + sx), 1.1, zb + 0.04, 0.04, 2.2, 0.04);
+    // товар на трёх полках
+    for (const y of [0.47, 1.07, 1.67]) for (let gx = -sw / 2 + 0.25; gx < sw / 2 - 0.2;) {
+      const c = G.c[Math.floor(r() * G.c.length)], kind = G.kind === 'mix' ? (['box', 'can', 'bottle'] as const)[Math.floor(r() * 3)] : G.kind;
+      if (r() < 0.18) { gx += 0.4; continue; }   // где-то пусто: торговля идёт
+      if (kind === 'box') { const bw = 0.25 + r() * 0.3, bh = 0.15 + r() * 0.3; k.box(c, W(x + gx + bw / 2), y + 0.02 + bh / 2, zb + 0.24, bw, bh, 0.3); gx += bw + 0.05; }
+      else if (kind === 'can') { for (let i = 0; i < 3; i++) k.cyl(c, W(x + gx + 0.06), y + 0.08 + i * 0.13, zb + 0.24, 0.055, 0.12, 0.055, 6); gx += 0.15; }
+      else if (kind === 'bottle') { k.cyl(c, W(x + gx + 0.05), y + 0.15, zb + 0.24, 0.045, 0.26, 0.045, 5); k.cyl(c, W(x + gx + 0.05), y + 0.32, zb + 0.24, 0.018, 0.08, 0.02, 4); gx += 0.13; }
+      else { k.cyl('dark', W(x + gx + 0.28), y + 0.3, zb + 0.24, 0.28, 0.2, 0.28, 12, [Math.PI / 2, 0, 0]); gx += 0.6; }
+    }
+    // на прилавке: весы или касса, газета; у двери — коврик из мешковины
+    k.box('dark', W(cx - cw / 4), 1.1, cz, 0.35, 0.2, 0.3); k.box('cream', W(cx + cw / 4), 1.01, cz, 0.4, 0.01, 0.3, 0.3);
+    k.box('canvasG', W(door), 0.035, front - 0.9, 1.0, 0.01, 0.7);
+    // своё у каждой: шиномонтаж — покрышки столбом, аптека — крест, рюмочная — бочонок, номера — занавеска, видеосалон — экран
+    const name = SLUM_SHOPS[shop].name;
+    if (name.startsWith('ШИНО')) for (let i = 0; i < 4; i++) k.cyl('dark', W(x + (door > x ? -1 : 1) * (w / 2 - 0.8)), 0.12 + i * 0.22, front - 1.2, 0.36, 0.2, 0.36, 14);   // коробка — slumRooms.ts SHOP_EXTRA
+    if (name.startsWith('АПТЕКА')) { k.box('redN', W(x), 2.85, zb + 0.03, 0.6, 0.18, 0.02); k.box('redN', W(x), 2.85, zb + 0.03, 0.18, 0.6, 0.02); }
+    if (name.startsWith('РЮМОЧ')) k.cyl('planks', W(cx + cw / 2 - 0.3), 1.22, cz, 0.22, 0.45, 0.22, 12, [0, 0, Math.PI / 2]);
+    if (name.startsWith('НОМЕРА')) k.box('canvasR', W(x), 1.5, zb + 0.5, Math.min(2.4, sw), 3, 0.03);
+    if (name.startsWith('ВИДЕО')) { k.box('dark', W(x), 2.6, zb + 0.5, 1.6, 0.9, 0.08); k.box('sky', W(x), 2.6, zb + 0.55, 1.45, 0.78, 0.01); }
+    if (name.startsWith('ПАРИК')) { const sx = door > x ? -1 : 1; k.box('glass', W(x + sx * (iw / 2 - 0.02)), 1.6, front - 1.6, 0.01, 0.9, 0.7); }
+    if (name.startsWith('ЛОМБАРД')) for (let i = 0; i < 9; i++) k.box('steel', W(cx - cw / 2 + 0.1 + i * cw / 8), 1.55, cz - 0.2, 0.02, 1.1, 0.02);   // решётка над прилавком
+    void r;
+  });
+}
+
+// ——— бар «Сто грамм» (#117): барабан бетономешалки на бетонных опорах, тамбур с дверью, вывеска на трубах, грузовик-кухня ———
+function makeBar(kk: Kit) {
+  const k = K(kk), b = P.bar, x = b.x, z = b.z, { r, rEnd, mid, cy } = BAR, L = mid / 2 + 3;
+  // барабан: токарный профиль, ось — вдоль x; по нему приварены рёбра (не обручи на отлёте), спереди сварной шов
+  const prof = [new THREE.Vector2(0.01, -L), new THREE.Vector2(rEnd, -L), new THREE.Vector2(r, -mid / 2), new THREE.Vector2(r, mid / 2), new THREE.Vector2(rEnd, L), new THREE.Vector2(0.01, L)];
+  const lathe = new THREE.LatheGeometry(prof, 28); const t = lathe.attributes.uv; for (let i = 0; i < t.count; i++) t.setXY(i, t.getX(i) * Math.PI * 2 * r, t.getY(i) * 2 * L);
+  k.add('drum', lathe, W(x), cy, z, [0, 0, Math.PI / 2]);
+  for (const a of [-3, -1, 1, 3]) k.torus('rust', W(x + a), cy, z, r + 0.02, 0.07, [0, Math.PI / 2, 0]);
+  for (const s of [-1, 1]) { k.torus('rust', W(x + s * (L - 0.05)), cy, z, rEnd - 0.05, 0.12, [0, Math.PI / 2, 0]); k.cyl('dark', W(x + s * (L + 0.05)), cy, z, 0.9, 0.3, 0.9, 16, [0, 0, Math.PI / 2]); }   // горловины торцов
+  // лежит на бетонных опорах: под барабаном не пусто
+  for (const s of [-1, 1]) k.box('concrete', W(x + s * 2.6), 0.35, z, 1.2, 0.7, 2 * r - 0.6);
+  // тамбур из листа, дверь — стальная, на петлях, с ручкой и смотровым окошком; над ней козырёк и лампа на кронштейне; ступень из поддона
+  const [vw, vd, vh] = BAR.vest, fz = z - r - vd + 0.7;
+  k.box('plate', W(x), vh / 2, fz + vd / 2, vw, vh, vd); k.box('rust', W(x), vh + 0.05, fz + vd / 2 - 0.1, vw + 0.5, 0.08, vd + 0.6);
+  k.box('dark', W(x), 1.06, fz - 0.03, 1.0, 2.08, 0.06); for (const s of [-1, 1]) k.box('rust', W(x + s * 0.56), 1.06, fz - 0.05, 0.1, 2.16, 0.08); k.box('rust', W(x), 2.17, fz - 0.05, 1.22, 0.1, 0.08);
+  for (const y of [0.45, 1.7]) k.box('steel', W(x - 0.5), y, fz - 0.08, 0.08, 0.16, 0.05);   // петли
+  k.box('gold', W(x + 0.36), 1.05, fz - 0.09, 0.05, 0.22, 0.04); k.box('black', W(x), 1.6, fz - 0.065, 0.3, 0.16, 0.01);   // ручка и окошко
+  k.box('planks', W(x), 0.07, fz - 0.55, 1.4, 0.14, 1.0); k.box('steel', W(x), vh - 0.2, fz - 0.35, 0.04, 0.04, 0.6); k.sphere('lampN', W(x), vh - 0.32, fz - 0.62, 0.11);
+  // вывеска на двух трубах, растяжки к барабану
+  for (const s of [-1, 1]) { k.cyl('rust', W(x + s * BAR.postX), 3.8, z - b.d / 2 - 0.45, 0.07, 7.6, 0.08, 8); k.box('concrete', W(x + s * BAR.postX), 0.12, z - b.d / 2 - 0.45, 0.45, 0.24, 0.45); }
+  k.box('dark', W(x), b.h + 0.8, z - b.d / 2 - 0.5, 7.2, 1.62, 0.08);
+  // грузовик-кухня: кабина носом на север, капот, рама, кузов-будка с окном раздачи, колёса
+  const T = BAR.truck, tx = x + T.dx, n = z - T.l / 2;
+  k.box('dark', W(tx), 0.75, z, T.w - 0.5, 0.25, T.l - 0.4);   // рама
+  k.box('truck', W(tx), 1.75, n + 0.9, T.w, 1.8, 1.8); k.box('truck', W(tx), 1.15, n + 0.05, T.w - 0.2, 0.7, 0.4);   // кабина и бампер-капот
+  k.box('glass', W(tx), 2.2, n - 0.01, T.w - 0.4, 0.75, 0.02); for (const s of [-1, 1]) k.box('glass', W(tx + s * (T.w / 2 + 0.01)), 2.2, n + 0.9, 0.02, 0.7, 1.1);
+  for (const s of [-1, 1]) k.sphere('cream', W(tx + s * 0.9), 1.15, n - 0.15, 0.13);
+  k.box('chipped', W(tx), 1.85, z + 1.3, T.w + 0.1, 2.3, T.l - 2.4); k.box('dark', W(tx - T.w / 2 - 0.06), 1.9, z + 1.2, 0.04, 0.8, 1.6); k.box('planks', W(tx - T.w / 2 - 0.25), 1.48, z + 1.2, 0.4, 0.05, 1.7);   // окно раздачи и полка
+  for (const zz of [n + 1.1, z + 2.4]) for (const s of [-1, 1]) k.cyl('dark', W(tx + s * (T.w / 2 - 0.2)), 0.55, zz, 0.55, 0.32, 0.55, 14, [0, 0, Math.PI / 2]);
+  k.cyl('rust', W(tx + 0.6), 3.4, z + 2.8, 0.08, 0.8, 0.08, 8);   // труба печки из крыши будки
+}
+
+// ——— фургоны караванщиков (#079) и станция «Выставка» (#088) ———
+function makeCaravans(kk: Kit) {
+  const k = K(kk), r = rnd(79);
+  for (const [x, z] of CARAVANS) {   // коробка — 7 × 3,2 м (plateau.ts): кузов 5,6 м, впереди дышло
+    const bx = x + 0.5, L = 5.6, B = 2.3, y0 = 0.95;
+    k.box('dark', W(bx), y0 - 0.12, z, L + 0.2, 0.18, B - 0.3);   // рама
+    k.box('planks', W(bx), y0 + 0.04, z, L, 0.08, B);   // пол
+    for (const s of [-1, 1]) { k.box('planks', W(bx), y0 + 0.6, z + s * (B / 2 - 0.04), L, 1.1, 0.08); k.box('planks', W(bx + s * (L / 2 - 0.04)), y0 + 0.6, z, 0.08, 1.1, B); }
+    for (let i = 0; i < 4; i++) k.box('rust', W(bx - L / 2 + 0.3 + i * (L - 0.6) / 3), y0 + 0.6, z + (B / 2 + 0.01), 0.08, 1.12, 0.03);   // оковка
+    // тент на дугах: полукруг брезента, дуги ржавые
+    k.cyl(r() < 0.5 ? 'tarp' : 'tarpG', W(bx), y0 + 1.15, z, B / 2 + 0.06, L - 0.1, B / 2 + 0.06, 14, [0, 0, Math.PI / 2], true);
+    for (let i = 0; i < 4; i++) k.torus('rust', W(bx - L / 2 + 0.4 + i * (L - 0.8) / 3), y0 + 1.15, z, B / 2 + 0.08, 0.035, [0, Math.PI / 2, 0], Math.PI);
+    // колёса со спицами, оси, дышло с поперечиной, фонарь на крюке, ступенька сзади
+    for (const ax of [bx - L / 2 + 1.1, bx + L / 2 - 1.1]) { k.cyl('dark', W(ax), 0.55, z, 0.06, B + 0.5, 0.06, 6, [Math.PI / 2, 0, 0]);
+      for (const s of [-1, 1]) { const wz = z + s * (B / 2 + 0.15); k.torus('dark', W(ax), 0.55, wz, 0.5, 0.07); k.cyl('rust', W(ax), 0.55, wz, 0.1, 0.14, 0.1, 8, [Math.PI / 2, 0, 0]);
+        for (let sp = 0; sp < 6; sp++) k.add('planks', new THREE.BoxGeometry(0.05, 0.9, 0.05), W(ax), 0.55, wz, [0, 0, sp * Math.PI / 6]); } }
+    k.add('planks', new THREE.BoxGeometry(1.6, 0.1, 0.1), W(bx - L / 2 - 0.75), 0.75, z, [0, 0, -0.25]); k.box('planks', W(bx - L / 2 - 1.4), 0.55, z, 0.1, 0.1, 1.1);
+    k.cyl('steel', W(bx + L / 2 - 0.2), y0 + 1.8, z + B / 2, 0.08, 0.2, 0.08, 8); k.sphere('lampN', W(bx + L / 2 - 0.2), y0 + 1.65, z + B / 2, 0.06);
+    k.box('planks', W(bx + L / 2 + 0.25), 0.5, z, 0.35, 0.06, 0.9);
+    for (let i = 0; i < 2; i++) k.box('planks', W(bx - 1 + i * 1.1), y0 + 0.4, z, 0.7, 0.6, 0.6, r());   // ящики в кузове
+  }
+}
+function makeStation(kk: Kit) {
+  const k = K(kk), St = P.station, fz = St.z - St.d / 2, n = 8, step = St.w / n;
+  k.box('concrete', W(St.x), St.h / 2, St.z, St.w, St.h, St.d, 0);
+  k.box('white', W(St.x), St.h + 0.4, St.z, St.w + 4, 0.8, St.d + 6); k.box('steel', W(St.x), St.h + 0.02, fz - 2.95, St.w + 4, 0.1, 0.1);
+  k.box('concrete', W(St.x), 0.3, fz - 0.06, St.w + 0.1, 0.6, 0.12);   // цоколь
+  for (let i = 0; i <= n; i++) k.box('cream', W(Math.min(Math.max(St.x - St.w / 2 + i * step, St.x - St.w / 2 + 0.3), St.x + St.w / 2 - 0.3)), St.h / 2, fz - 0.05, 0.6, St.h, 0.1);   // лопатки (крайние — не за углом)
+  for (let i = 0; i < n; i++) { const cx = St.x - St.w / 2 + (i + 0.5) * step; if (i === n / 2 - 1 || i === n / 2) continue;
+    k.box('dark', W(cx), 3.4, fz - 0.03, step - 0.9, 4.6, 0.04); k.box('glass', W(cx), 3.4, fz - 0.08, step - 0.9, 4.6, 0.03);
+    for (const y of [2.3, 4.5]) k.box('steel', W(cx), y, fz - 0.1, step - 0.9, 0.06, 0.05); k.box('steel', W(cx), 3.4, fz - 0.1, 0.06, 4.6, 0.05); }
+  // портал: двустворчатые двери в остеклении, над ними козырёк на кронштейнах и часы
+  k.box('dark', W(St.x), 1.6, fz - 0.05, step * 2 - 0.9, 3.2, 0.06); for (const s of [-1, 1]) k.box('glass', W(St.x + s * 0.9), 1.4, fz - 0.1, 1.7, 2.6, 0.03); k.box('steel', W(St.x), 1.4, fz - 0.11, 0.08, 2.6, 0.05);
+  k.box('white', W(St.x), 2.98, fz - 1.6, step * 2 + 1, 0.22, 3.2); k.box('steel', W(St.x), 2.84, fz - 3.15, step * 2 + 1, 0.12, 0.1);   // козырёк консолью, над ним — вывеска (Plateau.tsx)
+  const cx = St.x + St.w / 2 - step / 2; k.cyl('cream', W(cx), 6.35, fz - 0.05, 0.55, 0.12, 0.55, 24, [Math.PI / 2, 0, 0]); k.box('dark', W(cx), 6.5, fz - 0.12, 0.05, 0.36, 0.02); k.add('dark', new THREE.BoxGeometry(0.05, 0.26, 0.02), W(cx + 0.1), 6.3, fz - 0.12, [0, 0, -2.1]); k.box('steel', W(cx), (6.85 + St.h) / 2, fz - 0.06, 0.1, St.h - 6.85 + 0.02, 0.08);   // часы стоят на 9:47, как на Шпиле; подвешены к карнизу на скобе
+  k.box('cyan', W(St.x), St.h - 0.6, fz - 0.09, St.w - 6, 0.15, 0.15);
+}
+
+/** Глухие торцы домов, что смотрят на площадь Арки (#090: «хрень за домами» — голая стена у площади): выцветшая роспись по штукатурке */
+const MURALS = (() => { const west = SLUM_FRONT.filter(h => h[0] < 0).sort((a, b) => b[0] - a[0])[0], east = SLUM_FRONT.filter(h => h[0] > 0).sort((a, b) => a[0] - b[0])[0];
+  return [{ h: west, s: 1, text: 'ЛУЧШЕЕ — ВПЕРЕДИ!', sub: 'Выставка «Прогресс-2077» · вход через Арку' }, { h: east, s: -1, text: 'ПЕЙТЕ КВАС', sub: 'холодный · у Арки · 3 крышки' }]; })();
+/** #113 фактуры домов вдоль улицы: штукатурка на простенках облетела до кирпича, под подоконниками — потёки, из форточек торчат трубы
+ *  буржуек с копотью над окном (в домах топят чем придётся). Всё — на 1–3 см перед стеной, на простенках между окнами и выше 3,4 м */
+function makeWear(kk: Kit) {
+  const k = K(kk), r = rnd(1130), fz = SLUM_FRONT_Z;
+  SLUM_FRONT.forEach(([x, , w, , f]) => {
+    const n = Math.max(2, Math.floor(w / 3.1)), sp = w / n, cxs = Array.from({ length: n }, (_, i) => x - w / 2 + sp * (i + 0.5));   // окна — как в SlumStreet.makeHouses
+    const piers = ([[x - w / 2 + 0.45, cxs[0] - 0.98], ...cxs.slice(1).map((c, i) => [cxs[i] + 0.98, c - 0.98]), [cxs[n - 1] + 0.98, x + w / 2 - 0.45]] as [number, number][]).filter(([a, b]) => b - a > 0.45);
+    for (let fl = 1; fl < f; fl++) { const y = 3.8 + (fl - 1) * 3.1 + 1.55;
+      for (const [a, b] of piers) if (r() < 0.4) {   // отбитая штукатурка: кирпич, по краю — светлый скол
+        const pw = Math.min(b - a - 0.04, 0.45 + r() * 0.75), px = a + pw / 2 + r() * (b - a - pw), ph = 0.35 + r() * 0.65, py = y - 0.45 + r() * 0.9;
+        k.box(r() < 0.55 ? 'brick' : 'brickW', W(px), py, fz + 0.02, pw, ph, 0.02); k.box('cream', W(px), py + ph / 2 + 0.03, fz + 0.025, pw * (0.6 + r() * 0.4), 0.06, 0.03);
+      }
+      for (const c of cxs) { const roll = r();
+        if (roll < 0.3) { const sx = W(c + (r() - 0.5) * 0.7), sw = 0.2 + r() * 0.25; k.box('stain', sx, y - 1.2, fz + 0.015, sw, 0.5, 0.015); k.box('stain', sx + (r() - 0.5) * sw * 0.3, y - 1.65, fz + 0.015, sw * 0.55, 0.42, 0.015); }   // потёк под подоконником сужается книзу
+        else if (roll < 0.42) {   // труба буржуйки из форточки: колено вверх, над окном копоть
+          const px = W(c + 0.35), py = y + 0.45; k.cyl('steel', px, py, fz + 0.27, 0.07, 0.42, 0.07, 8, [Math.PI / 2, 0, 0]); k.cyl('steel', px, py + 0.5, fz + 0.48, 0.07, 1.0, 0.07, 8);
+          k.cyl('dark', px, py + 1.04, fz + 0.48, 0.12, 0.08, 0.12, 8); k.box('soot', px, y + 1.35, fz + 0.015, 0.55, 0.9, 0.015);
+        }
+      }
+    }
+  });
+}
+/** Всё неподвижное района — одним китом: один меш на материал (раньше девять китов давали ~200 вызовов отрисовки) */
+function makeAll(k: Kit) { for (const f of [makeGroundSlum, makeRim, makeSigns, makeVendors, makeShacks, makeShops, makeBar, makeCaravans, makeStation, makeWear]) f(k); }
+/** Весь второй заход района. Монтирует Plateau.tsx рядом с SlumStreet */
+export function SlumOverhaul() {
+  return <group name="slum-overhaul">
+    <SBuilt make={makeAll} /><Ridges /><VendorProps /><TurnRotors />{SELLERS.map((_, i) => <Seller key={i} i={i} />)}
+    {SERP_POINTERS.map(x => <group key={x}>
+      <Sign text="СЕРПАНТИН ►" sub="в долину" pos={[W(x - 1.25), 2.55, POINTER_Z - 0.03]} rot={Math.PI} w={2.4} color={PAL.amber} />
+      <Sign text="◄ СЕРПАНТИН" sub="в долину" pos={[W(x - 1.25), 2.55, POINTER_Z + 0.03]} w={2.4} color={PAL.amber} />
+    </group>)}
+    {SLUM_GUIDES.flatMap(g => g.to.map((t, i) => { const y = guideY(i), k = `${g.x}-${i}`;
+      return t.dir === 'in' ? <group key={k}><Sign text={'◄ ' + t.text} sub={t.sub} pos={[W(g.x) + 0.03, y, g.z + 1.15]} rot={Math.PI / 2} w={2.2} color={PAL.cream} /><Sign text={t.text + ' ►'} sub={t.sub} pos={[W(g.x) - 0.03, y, g.z + 1.15]} rot={-Math.PI / 2} w={2.2} color={PAL.cream} /></group>
+        : <group key={k}><Sign text={t.dir === 'w' ? t.text + ' ►' : '◄ ' + t.text} sub={t.sub} pos={[W(g.x + (t.dir === 'w' ? -1.15 : 1.15)), y, g.z - 0.03]} rot={Math.PI} w={2.2} color={PAL.cream} /><Sign text={t.dir === 'w' ? '◄ ' + t.text : t.text + ' ►'} sub={t.sub} pos={[W(g.x + (t.dir === 'w' ? -1.15 : 1.15)), y, g.z + 0.03]} w={2.2} color={PAL.cream} /></group>; }))}
+    {MURALS.map(({ h: [x, z, w, d, f], s, text, sub }) => <Sign key={text} text={text} sub={sub} pos={[W(x + s * (w / 2 + 0.02)), Math.min(slumFrontH(f) - 1.6, 4.6), z]} rot={s * Math.PI / 2} w={Math.min(d - 1.5, 8)} color={PAL.cream} bg={PAL.rustDark} />)}
+    <Sign text="ЗАКРЫТО" pos={[W(ARCH_KASSY[1][0]), 1.8, ARCH_KASSY[1][1] + KASSA.d / 2 - 0.03]} w={1.5} color={PAL.neonRed} />
+  </group>;
+}

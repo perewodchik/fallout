@@ -1,13 +1,14 @@
 // Город «Прогресс» на Восточном плато (П18а): турникеты Арки, касса, камера хранения оружия (Правило 1), монорельс по флагу
 // «Стрела» ходит, Клод — следом при переходе. Сами переходы — обычные сцены Mission.travel (rides.ts).
 // Данные сектора — packages/shared/src/legends/plateau.ts; документ — docs/locations/zavtra.md
-import { NO_FRISK_PASSES, PLATEAU_CLOSED, TURNSTILE_PASSES, WEAPONS, PLATEAU_X0, PETRUSHKAS, RECRUITER, DIRECTOR_HOURLY, DIRECTOR_OPEN, DIRECTOR_CLOSE, PETRUSHKA_LINES, RECRUITER_LINES, KVASS_CUP, inPlateau, isBetween, type Interactable } from '@db/shared';
+import { NO_FRISK_PASSES, PLATEAU_CLOSED, TURNSTILE_PASSES, WEAPONS, PLATEAU_X0, PETRUSHKAS, RECRUITER, DIRECTOR_HOURLY, DIRECTOR_OPEN, DIRECTOR_CLOSE, PETRUSHKA_LINES, RECRUITER_LINES, KVASS_CUP, CAFE_MENU, BARKER_LINES, BARKER_AT, inPlateau, isBetween, type Interactable } from '@db/shared';
 import type { WorldRoom, Player } from './WorldRoom.ts';
 import type { Mission } from './Mission.ts';
 import { Halls } from './Halls.ts';
 import { Expo } from './legends/Expo.ts';
 import { Progress } from './legends/Progress.ts';
 import { ProgressQuests } from './legends/ProgressQuests.ts';
+import { ParkRides } from './ParkRides.ts';
 
 /** Что лежит в ячейке: стволы и патроны в их магазинах */
 interface Locker { inv: Record<string, number>; mags: Record<string, number> }
@@ -17,8 +18,8 @@ const lockerKey = (p: Player) => `zp_locker_${p.heroId || p.name}`;
 const ALL_PLATEAU: [number, number, number] = [PLATEAU_X0, 100, 520];
 
 export class Plateau {
-  readonly halls: Halls; readonly expo: Expo; readonly city: Progress; readonly quests: ProgressQuests;
-  constructor(private m: Mission, private room: WorldRoom) { this.halls = new Halls(room); this.expo = new Expo(m, room); this.city = new Progress(m, room); this.quests = new ProgressQuests(m, room); }
+  readonly halls: Halls; readonly expo: Expo; readonly city: Progress; readonly quests: ProgressQuests; readonly park: ParkRides;
+  constructor(private m: Mission, private room: WorldRoom) { this.park = new ParkRides(room); this.halls = new Halls(room); this.expo = new Expo(m, room); this.city = new Progress(m, room); this.quests = new ProgressQuests(m, room); }
   private hour = -1; private said = 0;
   private quiet = new Map<string, number>();   // кто и когда говорил в последний раз (Петрушки, вербовщик)
 
@@ -45,6 +46,7 @@ export class Plateau {
     };
     if (night) PETRUSHKAS.forEach(([x, z], i) => call(`petr${i}`, PLATEAU_X0 + x, z, 7, PETRUSHKA_LINES, 'Робот «Петрушка»', 40));
     else call('recruiter', PLATEAU_X0 + RECRUITER.x, RECRUITER.z, RECRUITER.r, RECRUITER_LINES, 'Вербовщик Союза', 60);
+    if (!night) call('barker', PLATEAU_X0 + BARKER_AT[0], BARKER_AT[1], BARKER_AT[2], BARKER_LINES, Math.floor(t / 37) % 2 ? 'Зазывала Люся' : 'Зазывала Фима', 30);   // зазывалы у зала автоматов (#140)
   }
 
   private deny(p: Player, it: Interactable, text: string) { this.room.fx.push({ k: 'deny', id: it.id, text }); }
@@ -60,8 +62,10 @@ export class Plateau {
     if (it.id.startsWith('zq_')) return this.quests.use(p, it);
     if (it.to && it.id.startsWith('zavtra_p_')) { this.m.travel(p, it); return true; }   // двери залов; остальные zavtra_* открывают окно в Towns
     if (!it.id.startsWith('zp_')) return false;
+    if (this.park.use(p, it)) return true;   // колесо, карусель, качели (ParkRides.ts)
     if (it.id === 'zp_kassa') { this.kassa(p, it); return true; }
     if (it.id === 'zp_kvass') { this.kvass(p, it); return true; }
+    if (CAFE_MENU[it.id]) { this.cafe(p, it); return true; }
     if (it.id === 'zp_turn_in') { this.turnIn(p, it); return true; }
     if (it.id === 'zp_turn_out') { this.turnOut(p, it); return true; }
     return false;
@@ -84,11 +88,21 @@ export class Plateau {
     this.room.fx.push({ k: 'say', who: c.who, text: c.lines[this.kvassN++ % c.lines.length], near: [it.x, it.z, 30] });
   }
 
+  /** Кафе Проспекта: «Луна» — за крышки, «Родник» — газировка без сиропа даром (prospekt.ts CAFE_MENU) */
+  private cafeN = 0;
+  cafe(p: Player, it: Interactable) {
+    const c = CAFE_MENU[it.id];
+    if ((p.inv.caps ?? 0) < c.cost) { this.deny(p, it, `Нужно ${c.cost} крышек. ${c.who}: «В долг не наливаю, у меня ревизия»`); return; }
+    if (c.cost) { p.inv.caps -= c.cost; if (p.inv.caps <= 0) delete p.inv.caps; }
+    p.hp = Math.min(p.maxHp, p.hp + c.hp); this.room.sendInv(p);
+    this.room.fx.push({ k: 'say', who: c.who, text: c.lines[this.cafeN++ % c.lines.length], near: [it.x, it.z, 20] });
+  }
+
   /** Вход через турникет: часы работы, билет или пропуск, досмотр оружия (рамка) */
   turnIn(p: Player, it: Interactable) {
     const guest = this.m.towns.m11.on, free = !!this.m.flags.m11_regulator;   // по делу пускают и ночью, а после него — всегда без билета
     if (!guest && isBetween(this.room.worldTime, ...PLATEAU_CLOSED)) { this.deny(p, it, 'Выставка закрыта с 23:00 до 09:00. Постовой: «Приходите завтра, товарищи!»'); return; }
-    if (!free && !TURNSTILE_PASSES.some(id => (p.inv[id] ?? 0) > 0)) { this.deny(p, it, 'Турникет мигает красным: нужен билет — касса слева от Арки'); return; }
+    if (!free && !TURNSTILE_PASSES.some(id => (p.inv[id] ?? 0) > 0)) { this.deny(p, it, (p.inv.expo_car_pass ?? 0) > 0 ? 'Турникет мигает красным: пропуск на машину — не билет. Билет — в кассе слева от Арки' : 'Турникет мигает красным: нужен билет — касса слева от Арки'); return; }
     if (!NO_FRISK_PASSES.some(id => (p.inv[id] ?? 0) > 0)) this.frisk(p);
     this.m.travel(p, it);
   }

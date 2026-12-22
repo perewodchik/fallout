@@ -48,3 +48,14 @@ test('в каждый дом можно войти, к каждой точке �
   for (const d of DWELLERS.filter(d => inPost(d.x, d.z, 12))) for (const b of WORLD.boxes) if (!b.y && b.h > 0.5) assert.ok(Math.abs(b.x - d.x) > b.w / 2 + 0.1 || Math.abs(b.z - d.z) > b.d / 2 + 0.1, `${d.id} в ${b.kind} ${b.x},${b.z}`);
   setPost3(false);
 });
+
+test('R02, ограбление казначейства в мире: разведка у двери, скандал у окошка, лифт, замок, дрезина', () => {
+  const { r, p } = room(), U = r.legends.union, lg = () => r.legends.flags, ids = () => INTERACT.filter(i => i.id === 'union_cashier' || i.id === 'union_vault_lock');
+  assert.equal(ids().length, 2, 'точки шагов есть');
+  p.profile = { ...DEFAULT_PROFILE, up: { 'Красноречие': 60, 'Ремонт': 60, 'Взлом': 90 } };
+  U.r02HeistAction(p, 'scout'); assert.ok(lg().r02_heist_scouted, 'после разведки видно окошко кассы'); assert.ok(!lg().r02_heist_ready);
+  use(r, p, 'union_cashier'); assert.equal(U.heistStep, 'distracted'); assert.ok(lg().r02_heist_ready, 'кассиры отвлечены — виден замок');
+  use(r, p, 'union_lift'); assert.equal(U.heistStep, 'lift_jammed', 'лифт во время ограбления заклинивают, а не грузят');
+  use(r, p, 'union_vault_lock'); assert.equal(U.heistStep, 'vault_open'); assert.ok(lg().r02_heist_open);
+  use(r, p, 'union_drezina'); assert.equal(U.heistStep, 'escaped'); assert.ok(p.inv.union_gold_bar, 'добыча у отряда'); assert.equal(lg().r02_outcome, 'heist');
+});

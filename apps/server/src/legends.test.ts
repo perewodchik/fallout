@@ -101,3 +101,14 @@ test('П0: NPC произносит реакцию на выставленный
   a.r.mission.openDialog(p, 'agafya');
   assert.ok(a.r.fx.some((x: any) => x.k === 'say' && x.text.includes('Зотов')));
 });
+
+test('отладка kill: гибнут только враги — охрана на посту, свои и жители живут, розыска нет', () => {
+  const a = mkRoom(null); const ca = a.join('A'); const dbg = a.handlers.get('dbg')!;
+  const p = a.r.players.get('A'); const [x, z] = [p.s.x + 6, p.s.z];
+  dbg(ca, { spawn: ['guard', x, z] }); dbg(ca, { spawn: ['guard', x + 2, z], passive: true });
+  const [foe, post] = a.r.enemies.slice(-2); const ally = a.r.spawnAt(foe.def, x + 4, z); ally.ally = true; const civ = a.r.spawnAt(foe.def, x + 6, z); civ.tag = 'civil';
+  dbg(ca, { kill: true });
+  assert.ok(foe.hp <= 0, 'враг убит');
+  for (const e of [post, ally, civ]) assert.ok(e.hp > 0, 'не враг — жив');
+  assert.deepEqual(Object.keys(a.r.mission.flags).filter(k => /want/.test(k) && a.r.mission.flags[k]), []);
+});

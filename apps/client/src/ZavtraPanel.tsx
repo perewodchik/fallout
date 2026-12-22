@@ -13,6 +13,7 @@ import { tableOf } from '../../../packages/shared/src/legends/halls.ts';
 import { net } from './net';
 import { sfx } from './sfx';
 import { RouletteTable } from './Roulette';
+import { CasinoPlaque } from './CasinoPlaques';
 
 type Msg = Record<string, unknown>;
 type Tab = 'games' | 'cash' | 'guide' | 'deals' | 'spire';
@@ -56,6 +57,8 @@ export function ZavtraHud() {
   const v = net.zavtra as MsgZavtraView | null, send = (m: Msg) => { sfx('ui'); net.legendsCmd({ do: 'zavtra', ...m }); };
   if (!v) return <div className="hubwrap"><div className="panel hub shop"><header>ГОРОД «ПРОГРЕСС»</header><p className="muted zpad">Загрузка…</p></div></div>;
   const table = tableOf(at);   // сели за стол — окно только этой игры
+  // автомат, кости и ипподром играются в мире: окно — только маленькая плашка ставки (баги #141–#143, CasinoPlaques.tsx)
+  if (table && (table.game === 'slots' || table.game === 'dice' || table.game === 'race')) return <CasinoPlaque key={at} at={at} game={table.game} cid={table.casino as CasinoId} v={v} send={send} />;
   const sit = (table?.game === 'roulette' ? table.casino : wheel) as CasinoId | '';
   if (sit) return <RouletteTable key={at + sit} v={v} cid={sit} closed={closedIn(v, sit)} send={send} back={table ? undefined : () => setWheel('')} />;
   const note = v.blackoutLeftSec > 0 ? 'В городе погас свет.' : v.z14.sun1MeltdownDay !== null && !v.z14.sun1Fixed && !v.z14.sun1Melted ? `Реактор «Солнце-1» перегреется на ${v.z14.sun1MeltdownDay}-й день. Почините его во вкладке «Шпиль».` : v.activeEvent ? `${v.activeEvent.title}. ${v.activeEvent.text}` : '';

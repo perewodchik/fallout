@@ -12,6 +12,9 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ZAVTRA, ZAVTRA_GATE as G } from '../../../packages/shared/src/legends/zavtra.ts';
 import { EXPO_KPP as KPP } from '../../../packages/shared/src/legends/expo.ts';
+import { ExpoEntry } from './ExpoEntry';
+import { rampTop } from '../../../packages/shared/src/legends/serpentine.ts';
+import { SERP_TOP, CLIFF_FACE, SERP_LEGS, SERP_W, SERP_OUT, SERP_TOP_GATE_Z, sst, taper, foot, cliffBase, xAt, edgeX } from '../../../packages/shared/src/legends/serpentine.ts';
 import { net } from './net';
 import { pbr } from './pbr';
 import { Sign } from './Surface';
@@ -79,25 +82,12 @@ function makeCounterTexture(visitors: number): THREE.CanvasTexture {
 // ——— ОБРЫВ ВОСТОЧНОГО ПЛАТО ———
 // Подножие идёт чуть восточнее границы долины, лицо в 16 м по горизонтали поднимается на TOP с тремя уступами-слоями;
 // к краям (z 150 и 565) обрыв сходит на нет и отступает — плато кончается отрогом, а не стеной из ниоткуда.
-const TOP = 38, FOOT = 1481, FACE = 16, SH = 60;
-const sst = (x: number, a: number, b: number) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const taper = (z: number) => sst(z, 150, 235) * (1 - sst(z, 485, 565));
-const foot = (z: number) => FOOT + 3 + 2.5 * Math.sin(z / 23) + 1.5 * Math.sin(z / 9.7 + 1) + (1 - taper(z)) * 80;
-const prof = (s: number) => s - Math.sin(6 * Math.PI * s) / (6 * Math.PI) * 0.6;
-/** Высота скалы без шума: по ней ставим дороги, опоры и дома */
-const cliffBase = (x: number, z: number) => { const d = x - foot(z); if (d <= 0) return -1.5; return -1.5 + (TOP * taper(z) + 1.5) * prof(Math.min(1, d / FACE)); };
+const TOP = SERP_TOP, FACE = CLIFF_FACE, SH = 60;   // форма обрыва и Серпантина — legends/serpentine.ts (по ней едет и машина)
 const cliffH = (x: number, z: number) => {
   const d = x - foot(z); if (d <= 0) return -1.5;
   const n = Math.sin(x * 0.71 + z * 0.31) * Math.sin(z * 0.53 - x * 0.23) * 0.9 + Math.sin(z * 1.7 + x * 0.9) * 0.35;
   return cliffBase(x, z) + n * Math.min(1, d / 2) * (d < FACE ? 0.6 : 0.4 * (1 - sst(d, FACE, FACE + 10)));
 };
-/** Где на высоте y стоит лицо обрыва */
-function xAt(y: number, z: number) {
-  const top = TOP * taper(z), f = (y + 1.5) / (top + 1.5); if (f >= 1) return foot(z) + FACE;
-  let a = 0, b = 1; for (let i = 0; i < 30; i++) { const m = (a + b) / 2; if (prof(m) < f) a = m; else b = m; }
-  return foot(z) + a * FACE;
-}
-const edgeX = (z: number) => foot(z) + FACE;
 
 EXTRA_GROUND.push((x, z) => x >= 1477 && x <= 1790 && z >= 130 && z <= 580 ? cliffH(x, z) : -Infinity);
 
@@ -130,12 +120,12 @@ const SUN: [number, number, number] = [G.x, 21.9, 350];
 /** Застава у Арки: площадь, пилоны с ладонями, стены, кассы, турникеты */
 function makeGate(k: Kit) {
   const X = G.x;
-  k.box('paving', 1447.5, -0.04, 350, 29, 0.12, 21);
+  // площадь перед Аркой — асфальт КПП (ExpoEntry.tsx, #109); светлая плитка читалась кафелем посреди пустоши
   for (const [i, zb] of G.pylons.entries()) {
     const s = i === 0 ? 1 : -1;
     k.box('concrete', X, 0.5, zb, 3.1, 1, 3.1); k.box('concrete', X, 6.5, zb, 3, 11, 3); k.box('dark', X, 12.15, zb, 3.4, 0.5, 3.4);
     k.box('cyan', X - 1.52, 6.6, zb, 0.06, 9, 0.24); k.box('cyan', X + 1.52, 6.6, zb, 0.06, 9, 0.24);
-    k.box('gold', X - 1.53, 2.4, zb, 0.06, 1.1, 2.2);
+    k.box('dark', X - 1.53, 2.4, zb, 0.06, 0.62, 2.3);   // доска под бронзовую табличку (надпись — ZavtraHorizon3D, #106)
     // ладонь: предплечье, кисть, четыре пальца — тянутся к солнцу над проходом
     let [y, z] = limb(k, X, 12.3, zb, 7.2, s * 0.35, 1.9, 2.2);
     [y, z] = limb(k, X, y - 0.3, z, 3.4, s * 0.75, 1.5, 3.0);
@@ -157,47 +147,7 @@ function makeGate(k: Kit) {
   for (const z of G.towers) { k.box('concrete', X, 4.5, z, 3.2, 9, 3.2); k.box('dark', X, 9.15, z, 3.6, 0.3, 3.6); k.cyl('dark', X, 9.6, z, 0.22, 0.6, 0.22, 8); k.sphere('lampN', X, 10.1, z, 0.42); }
 }
 
-/** КПП «Серпантин» в проёме Арки: шлагбаум в красно-кремовую полосу на стойке с противовесом, за ним откатные ворота из сетки
- *  (пешком не пролезть), будка сержанта у южного пилона окошком к проезду, мешки с песком, фонарь на столбе.
- *  У обочины — стоянка пеших: ящики, на которых сидят, бочка-печка, тряпичный навес. Коробки столкновений — EXPO_KPP_BOXES */
-function makeKpp(k: Kit) {
-  const X = KPP.x, z0 = KPP.z0, z1 = KPP.z1, L = z1 - z0, zc = (z0 + z1) / 2;
-  // ворота из сетки на рельсе: рама, сетка редкими прутьями, поверх — колючка
-  k.box('dark', X + 0.15, 0.04, zc, 0.3, 0.08, L);
-  for (const z of [z0 + 0.1, zc, z1 - 0.1]) k.box('steel', X + 0.15, 1.2, z, 0.1, 2.4, 0.1);
-  for (const y of [0.15, 2.35]) k.box('steel', X + 0.15, y, zc, 0.08, 0.08, L);
-  for (let z = z0 + 0.35; z < z1 - 0.2; z += 0.25) k.box('iron', X + 0.15, 1.25, z, 0.02, 2.2, 0.02);
-  for (let y = 0.45; y < 2.3; y += 0.3) k.box('iron', X + 0.15, y, zc, 0.02, 0.02, L - 0.2);
-  for (let z = z0 + 0.3; z < z1; z += 0.6) k.torus('iron', X + 0.15, 2.55, z, 0.17, 0.012, [0, Math.PI / 2, 0]);
-  // шлагбаум перед воротами: тумба с противовесом у южного пилона, стрела через весь проезд, подставка-рогатка у северного
-  const bx = X - 0.35;
-  k.box('dark', bx, 0.55, z0 + 0.35, 0.45, 1.1, 0.5); k.box('mustard', bx - 0.23, 0.75, z0 + 0.35, 0.02, 0.4, 0.4);
-  k.box('iron', bx, 1.05, z0 - 0.25, 0.3, 0.3, 0.7);
-  for (let i = 0; i < 14; i++) k.box(i % 2 ? 'cream' : 'red', bx, 1.05, z0 + 0.6 + i * 0.74 + 0.37, 0.1, 0.12, 0.74);
-  k.box('dark', bx, 0.5, z1 - 0.3, 0.12, 1.0, 0.12); k.box('dark', bx, 0.98, z1 - 0.3, 0.3, 0.06, 0.12);
-  k.box('red', bx - 0.09, 0.9, zc, 0.02, 0.22, 0.42); k.box('cream', bx - 0.1, 0.9, zc, 0.01, 0.12, 0.3);   // табличка «СТОП» на стреле
-  // будка сержанта: бетонный цоколь, крашеный лист, окошко на север к проезду, плоская крыша со свесом, дверь на запад
-  const [hx, hz] = KPP.booth;
-  k.box('concrete', hx, 0.15, hz, 2.5, 0.3, 2.3); k.box('stucCream', hx, 1.62, hz, 2.4, 2.6, 2.2);   // низ стены на 2 см выше цоколя: общая плоскость мерцала
-  k.box('stucTeal', hx, 1.6, hz, 2.42, 0.9, 2.22); k.box('rust', hx, 0.45, hz, 2.43, 0.3, 2.23);
-  k.box('dark', hx, 2.98, hz, 2.9, 0.16, 2.7); k.box('steel', hx, 3.08, hz, 2.6, 0.06, 2.4);
-  k.box('glass', hx, 1.85, hz + 1.115, 1.5, 0.8, 0.04); for (const dx of [-0.77, 0, 0.77]) k.box('steel', hx + dx, 1.85, hz + 1.12, 0.06, 0.86, 0.07);
-  k.box('dark', hx, 1.38, hz + 1.25, 1.6, 0.05, 0.3);   // полка под окошком: туда кладут пропуск
-  k.box('glass', hx - 1.215, 1.85, hz - 0.5, 0.04, 0.6, 0.6);
-  k.box('rust', hx - 1.22, 1.05, hz + 0.45, 0.05, 1.95, 0.85); k.box('gold', hx - 1.25, 1.0, hz + 0.15, 0.04, 0.04, 0.12);
-  k.cyl('steel', hx + 0.7, 3.4, hz - 0.6, 0.05, 0.7, 0.05, 8); k.cyl('dark', hx + 0.7, 3.78, hz - 0.6, 0.14, 0.08, 0.14, 10);   // печная труба
-  // мешки с песком полукругом у будки, со стороны проезда
-  for (let i = 0; i < 7; i++) { const a = -0.3 + i * 0.32, r = 2.0; for (let j = 0; j < 2; j++) k.box('sand', hx + 1.2 + Math.cos(a) * r * 0.5, 0.16 + j * 0.3, hz - 0.6 + Math.sin(a) * r * 0.3 - 1.2, 0.62, 0.28, 0.4, a + j * 0.2); }
-  // фонарь на столбе над проездом
-  k.cyl('steel', X - 1.3, 2.5, z0 + 0.6, 0.07, 5, 0.09, 8); k.box('steel', X - 0.8, 4.95, z0 + 0.6, 1.1, 0.06, 0.06); k.cyl('dark', X - 0.3, 4.82, z0 + 0.6, 0.22, 0.2, 0.08, 12); k.sphere('lampN', X - 0.3, 4.7, z0 + 0.6, 0.1);
-  // пешие у обочины: ящики-сиденья под каждым, кто сидит, бочка-печка, тряпичный навес на кольях, узлы
-  const seat = (x: number, z: number, a: number) => k.box('planks', x, 0.21, z, 0.6, 0.42, 0.45, a);
-  seat(1438.2, 342.4, 0.6); seat(1437.0, 341.8, 0.9); seat(1436.4, 358.6, 2.6);
-  k.cyl('rust', 1438.0, 0.42, 340.6, 0.3, 0.84, 0.3, 12); k.cyl('pit', 1438.0, 0.845, 340.6, 0.26, 0.01, 0.26, 12);
-  for (const [dx, dz] of [[-1.4, -1.1], [1.4, -1.1], [-1.4, 0.9], [1.4, 0.9]]) k.cyl('planks', 1437.8 + dx, 1.0, 341.4 + dz, 0.04, 2.0 - (dz > 0 ? 0.3 : 0), 0.04, 6);
-  k.add('canvasG', new THREE.BoxGeometry(3.0, 0.03, 2.3), 1437.8, 1.86, 341.3, [0.12, 0.05, 0]);
-  for (const [x, z, a] of [[1439.9, 340.2, 0.3], [1436.0, 340.3, -0.4], [1437.4, 359.8, 0.8]] as const) { k.box('canvasG', x, 0.18, z, 0.55, 0.36, 0.4, a); k.box('planks', x, 0.4, z, 0.4, 0.08, 0.3, a + 0.2); }   // узлы и мешки с пожитками
-}
+// КПП «Серпантин» (навес досмотра, будка, шлагбаум и распашные ворота, стоянка пеших) — ExpoEntry.tsx
 
 /** Люки старой канализации за шлагбаумом: крышки на месте и заварены крест-накрест (лаз в город закрыла охрана Выставки) */
 function makeHatches(k: Kit) {
@@ -214,13 +164,18 @@ function makeStation(k: Kit) {
   for (const x of [1424, 1431, 1437, 1443]) k.box('concrete', x, (P.y - 0.4) / 2, 333.5, 0.8, P.y - 0.4, 0.8);
   for (const x of [1423, 1433, 1443]) k.cyl('steel', x, P.y + 1.6, P.z1 - 0.2, 0.1, 3.2, 0.1, 8);
   k.box('dark', cx, P.y + 3.3, cz, P.x1 - P.x0 + 0.6, 0.25, 4.6);
-  for (let x = S.x0 + 1; x < P.x1; x += 1.6) k.box('steel', x, P.y + 0.5, P.z1 - 0.05, 0.05, 1.0, 0.05);
-  k.box('steel', (S.x0 + 1 + P.x1) / 2, P.y + 1.0, P.z1 - 0.05, P.x1 - S.x0 - 1, 0.05, 0.05);
-  // лестница — сплошной марш от земли, внизу закрытая калитка
-  const n = 20, L = S.x1 - S.x0, sz = (S.z0 + S.z1) / 2;
-  for (let i = 0; i < n; i++) { const top = (i + 1) * P.y / n; k.box('concrete', S.x1 - (i + 0.5) * L / n, top / 2, sz, L / n + 0.01, top, S.z1 - S.z0); }
+  // перила южного края: проём над верхом лестницы (по ней поднимаются пешком, #108)
+  for (const [a, b] of [[P.x0, S.x0], [S.x0 + 1.7, P.x1]]) { for (let x = a + 0.1; x < b; x += 1.6) k.box('steel', x, P.y + 0.5, P.z1 - 0.05, 0.05, 1.0, 0.05); k.box('steel', (a + b) / 2, P.y + 1.0, P.z1 - 0.05, b - a, 0.05, 0.05); }
+  // лестница — марш от земли ступенями 0,3 × 0,18 м (STYLE.md §5), калитка внизу распахнута (ExpoEntry.tsx)
+  const n = 48, L = S.x1 - S.x0, sz = (S.z0 + S.z1) / 2;
+  // ступени — плитами на наклонной косоуре, под маршем три опоры: сплошной клин в 8 м читался белой стеной (#108)
+  for (let i = 0; i < n; i++) { const top = (i + 1) * P.y / n; k.box('concrete', S.x1 - (i + 0.5) * L / n, top - 0.09, sz, L / n + 0.01, 0.18, S.z1 - S.z0); }
+  tilt(k, 'concrete', [S.x1, -0.25, sz], [S.x0, P.y - 0.45, sz], S.z1 - S.z0 - 0.1, 0.4);
+  for (const f of [0.3, 0.55, 0.8]) { const x = S.x1 - f * L, top = f * P.y - 0.45; k.box('concrete', x, top / 2, sz, 0.5, top, 0.9); }
+  // под маршем — забитая досками кладовка (под лестницу не пройти, и видно почему)
+  for (let i = 4; i < 24; i++) { const x = S.x1 - (i + 0.5) * L / 24, top = (i + 0.5) * P.y / 24 - 0.6; for (const z of [S.z0 + 0.06, S.z1 - 0.06]) k.box('planks', x, top / 2, z, L / 24 + 0.01, top, 0.04); }
   for (const z of [S.z0 + 0.05, S.z1 - 0.05]) tilt(k, 'steel', [S.x1, 1.0, z], [S.x0, P.y + 1.0, z], 0.05, 0.05);
-  k.box('steel', S.x1 + 0.1, 0.55, sz, 0.06, 1.1, S.z1 - S.z0); for (const z of [S.z0, S.z1]) k.box('dark', S.x1 + 0.1, 0.6, z, 0.12, 1.2, 0.12);
+  for (const z of [S.z0, S.z1]) k.box('dark', S.x1 + 0.1, 0.6, z, 0.12, 1.2, 0.12);
   // балка с опорами вдоль станции до обрыва
   tilt(k, 'concrete', [1420, 8, G.beamZ], [1478, 8, G.beamZ], 1.15, 0.95);
   for (const x of [1452, 1464, 1476]) { k.box('concrete', x, 3.8, G.beamZ, 1.3, 7.6, 1.3); k.box('concrete', x, 7.3, G.beamZ, 1.6, 0.5, 2.6); }
@@ -235,26 +190,22 @@ function makeStation(k: Kit) {
   k.add('canvasG', new THREE.BoxGeometry(2.9, 0.06, 2.9), mx, 2.32, mz, [0.08, 0, 0]); k.box('planks', mx, 0.45, mz - 0.4, 1.6, 0.9, 0.7);
 }
 
-/** Шлагбаум Серпантина, портал с вывеской и эстакада-насыпь к подножию */
+/** Портал с вывеской над эстакадой. Второго шлагбаума и будки за Аркой больше нет (#107): пропуск смотрят один раз, у Арки */
 function makeCheckpoint(k: Kit) {
-  const [cx, cz] = G.checkpoint;
-  k.box('dark', cx, 0.2, cz, 2, 0.4, 2); k.box('cream', cx, 1.45, cz, 2, 2.1, 2); k.box('dark', cx, 2.65, cz, 2.5, 0.25, 2.5); k.box('glass', cx, 1.7, cz + 1.01, 1.4, 0.8, 0.04);
-  k.cyl('steel', cx + 1.2, 0.55, 347.6, 0.15, 1.1, 0.15, 10); k.box('dark', cx + 1.2, 1.05, 347.0, 0.3, 0.3, 0.8);
-  for (let i = 0; i < 10; i++) k.box(i % 2 ? 'cream' : 'red', cx + 1.2, 1.05, 347.95 + i * 0.75, 0.12, 0.12, 0.75);
   for (const z of [348.6, 355.4]) k.box('steel', 1462.6, 3.1, z, 0.25, 6.2, 0.25);
   k.box('dark', 1462.6, 6.1, 352, 0.3, 0.3, 7.1);
 }
+/** Эстакада от земли сразу за воротами Арки до площадки у подножия (#107: дорога соединяется с землёй). Полотно — по rampTop,
+ *  по нему едет машина в сцене Серпантина; под полотном насыпь, по краям — бетонные отбойники */
 function makeRamp(k: Kit, xEnd: number) {
-  const R = G.ramp, y0 = 1.2, y1 = 6, len = xEnd - R.x0, zc = (R.z0 + R.z1) / 2;
-  k.box('concrete', R.x0 + 0.2, y0 / 2, zc, 0.4, y0, R.z1 - R.z0 + 0.6);
-  const n = 12; for (let i = 0; i < n; i++) { const x = R.x0 + (i + 0.5) * len / n, top = y0 + (y1 - y0) * (i + 0.5) / n; for (const z of [R.z0 - 0.15, R.z1 + 0.15]) k.box('concrete', x, (top - 1) / 2, z, len / n + 0.02, top + 1, 0.3); }
-  tilt(k, 'road', [R.x0, y0, zc], [xEnd, y1, zc], 5.96, 0.3);
-  for (const z of [R.z0 - 0.15, R.z1 + 0.15]) tilt(k, 'concrete', [R.x0, y0 + 0.45, z], [xEnd, y1 + 0.45, z], 0.3, 0.9);
+  const R = G.ramp, y1 = 6, len = xEnd - R.x0, zc = (R.z0 + R.z1) / 2;
+  const n = 14; for (let i = 0; i < n; i++) { const x = R.x0 + (i + 0.5) * len / n, top = rampTop(x); if (top < 0.25) continue; for (const z of [R.z0 - 0.15, R.z1 + 0.15]) k.box('concrete', x, (top - 0.3) / 2, z, len / n + 0.02, top + 0.3, 0.3); }
+  tilt(k, 'road', [R.x0, 0.02, zc], [xEnd, y1, zc], 5.96, 0.3);
+  for (const z of [R.z0 - 0.15, R.z1 + 0.15]) tilt(k, 'concrete', [R.x0 + 1.5, rampTop(R.x0 + 1.5) + 0.45, z], [xEnd, y1 + 0.45, z], 0.3, 0.9);
 }
 
 /** Серпантин по стене: четыре плеча, три разворота-бастиона. Каждое следующее плечо у разворота уходит наружу и потом прижимается к скале */
-const LEGS: [number, number, number, number][] = [[352, 6, 418, 14], [418, 14, 356, 22], [356, 22, 418, 30], [418, 30, 372, TOP]];
-const DW = 5, OUT = 5.4;
+const LEGS = SERP_LEGS, DW = SERP_W, OUT = SERP_OUT;
 function makeSerpentine(k: Kit) {
   const deck = (x: number, ya: number, yb: number, za: number, zb: number, lamp: boolean) => {
     const ym = (ya + yb) / 2, zm = (za + zb) / 2;
@@ -304,7 +255,7 @@ function makeRail(k: Kit) {
 /** Наверху: городская стена по всему видимому краю плато — от южного отрога до северного. Бетонный парапет с колючкой,
  *  башни с фонарями через 36 м, щиты над стеной лицом к долине; верхние ворота Серпантина с большим щитом «ПРОГРЕСС».
  *  Стена идёт ступенями за кромкой: на сходящих на нет отрогах она спускается вместе со скалой и уходит на восток. */
-const GATE_Z = 368;
+const GATE_Z = SERP_TOP_GATE_Z;
 /** Высота верха плато за кромкой */
 const topY = (z: number) => TOP * taper(z);
 const RIM_Z0 = 156, RIM_Z1 = 558;
@@ -433,7 +384,7 @@ function makeRoofs(k: Kit) {
 
 const makeStatic = (k: Kit) => {
   k.add('rock', cliffGeo(), 0, 0, 0);
-  makeGate(k); makeKpp(k); makeHatches(k); makeStation(k); makeCheckpoint(k);
+  makeGate(k); makeHatches(k); makeStation(k); makeCheckpoint(k);
   makeRamp(k, makeSerpentine(k)); makeRail(k); makeRim(k); makeTalus(k); makeRoofs(k);
 };
 
@@ -526,12 +477,14 @@ export function ZavtraHorizon3D() {
       <Sign text="ОРУЖИЕ — В КАМЕРУ ХРАНЕНИЯ" sub="выдача на выходе по латунному номерку" pos={[G.x - 0.73, 3.4, 334]} rot={W} w={6.4} color={PAL.cream} bg="#3b2a20" />
       <Sign text="НАС УЖЕ ПОЧТИ МИЛЛИОН!" sub="стань миллионным посетителем Выставки" pos={[G.x - 0.73, 3.4, 366]} rot={W} w={6.4} color={PAL.cream} bg="#3b2a20" />
       <Sign text="КПП «СЕРПАНТИН»" sub="въезд по пропускам · с транспортом · стоп" pos={[KPP.booth[0], 2.6, KPP.booth[1] + 1.16]} w={2.3} color={PAL.cream} bg={PAL.navy} />
-      <Sign text="ПЕШИМ ПРОХОДА НЕТ" sub="суточный пропуск на машину — 150 крышек" pos={[KPP.x + 0.08, 1.75, KPP.z1 - 1.6]} rot={W} w={2.4} color={PAL.cream} bg={PAL.rustDark} />
       <Sign text="СТАНЦИЯ «ВЫСТАВКА»" sub="монорельс до Верхнего города" pos={[1433, G.plat.y + 2.6, G.plat.z1 + 0.05]} w={5} color={PAL.vaultYellow} bg="#141a26" />
       <Sign text="РЕЙСОВ НЕТ" sub="монорельс стоит с 2077 года" pos={[1437, 1.9, G.stair.z1 + 0.02]} w={2.4} color={PAL.cream} bg="#141a26" />
       <Sign text="МИССИЯ СОЮЗА" sub="Союз Южных Общин · вода и бумаги" pos={[ZAVTRA.station[0] - 1.25, 1.9, ZAVTRA.station[1] - 1.2]} rot={W} w={2.2} color={PAL.cream} bg="#2c3a2a" />
+      <ExpoEntry />
+      {/* бронзовые таблички на пилонах (#106: голые жёлтые прямоугольники читались непонятным пятном) */}
+      <Sign text="ВОРОТА ВЫСТАВКИ" sub="заложены 1 мая 2077 года · строили всем Союзом" pos={[G.x - 1.57, 2.4, G.pylons[0]]} rot={W} w={2.2} color={PAL.vaultYellow} bg={PAL.bronze} />
+      <Sign text="ЗАВТРА — ДЛЯ ВСЕХ" sub="кто-то дописал мелом: «по пропускам»" pos={[G.x - 1.57, 2.4, G.pylons[1]]} rot={W} w={2.2} color={PAL.vaultYellow} bg={PAL.bronze} />
       <Sign text="СЕРПАНТИН · 12 КМ" sub="только транспорт · пешеходам ход запрещён" pos={[1462.42, 5.25, 352]} rot={W} w={6.6} color={PAL.amber} bg="#141a26" />
-      <Sign text="ПРОПУСКНОЙ ПУНКТ" sub="второй пост · стой" pos={[G.checkpoint[0], 2.25, G.checkpoint[1] + 1.02]} w={1.9} color={PAL.cream} bg="#3b2a20" />
       <Sign text="ПРОГРЕСС" sub="ВСЕСОЮЗНАЯ ВЫСТАВКА · 2077" pos={[gx + 0.15, TOP + 18.2, GATE_Z]} rot={W} w={26} color={PAL.amber} bg="#141a26" />
       <Sign text="ВЕРХНИЕ ВОРОТА" sub="проспект Республик" pos={[gx - 0.82, TOP + 9.6, GATE_Z]} rot={W} w={7.2} color={PAL.vaultYellow} bg="#141a26" />
 

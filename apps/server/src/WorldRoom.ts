@@ -48,7 +48,7 @@ export interface Player {
   /** Пауза ближнего боя; ствол убран вручную (X) — не доставать сам */
   /** связь потеряна, ждём возвращения */ offline?: boolean; /** играет за ПК хоста */ host?: boolean; /** предметы в кадре в миг последней фразы: имя, x, z */ see?: [string, number, number][]; /** точка под прицелом в миг последней фразы: «иди туда» */ aimAt?: [number, number]; chatAt?: number
   meleeCd: number; holstered: boolean; /** удар в полёте: когда долетит */ swing: { t: number; yaw: number; kind: MeleeKind | 'kick' } | null
-  /** едет между уровнями (rides.ts): сколько прошло, сменил ли уровень */ ride: { id: string; t: number; done: boolean } | null
+  /** едет между уровнями (rides.ts): сколько прошло, сменил ли уровень */ ride: { id: string; t: number; done: boolean; off?: number } | null
   /** Удержание E на предмете миссии */
   use: { id: string; t: number; hold: number; how: string; /** идёт к рабочему месту, с */ walk?: number; /** дошёл */ here?: boolean } | null
   /** Моды пистолета (верстак, M5) — сохраняются с жителем */
@@ -215,7 +215,9 @@ export class WorldRoom extends Room {
       if (Array.isArray(msg?.flags)) for (const f of msg.flags) if (this.mission) { this.mission.flags[String(f)] = true; this.mission.sync(); }
       if (Array.isArray(msg?.spawn) && ENEMIES[msg.spawn[0]]) { const e = this.spawnAt(ENEMIES[msg.spawn[0]], +msg.spawn[1], +msg.spawn[2]); e.passive = !!msg.passive; e.yaw = +msg.yaw || 0; }
       if (msg?.event && this.mission) this.mission.events.start(msg.event, msg.pos);
-      if (msg?.kill) for (const e of [...this.enemies]) if (p && e.state !== ES.Dead) this.damageEnemy(p, e, 9999, 'торс', false);
+      // «убить всех врагов» — только врагов: охрана на посту, жители, свои и гражданские роботы живут (иначе стенд объявлял розыск в шести посёлках и убирал людей заданий с кадров)
+      // Король Покрышек — один на игру: его смерть ставит kingDead, и с «Колеса» уходит привратник Ржавый (стенд терял его на всех кадрах)
+      if (msg?.kill) for (const e of [...this.enemies]) if (p && e.state !== ES.Dead && !e.ally && !e.passive && !e.def.civil && e.tag !== 'civil' && e.def.id !== 'tireking') this.damageEnemy(p, e, 9999, 'торс', false);
       if (p && Number.isFinite(msg?.hp)) p.hp = p.maxHp * msg.hp;
       if (p && Number.isFinite(msg?.level)) { const lv = Math.max(1, Math.min(40, Math.round(msg.level))); p.xp = xpTotal(lv); p.level = levelOf(p.xp); this.fx.push({ k: 'level', id: p.id, level: p.level }); this.sendInv(p); this.sendRoster(); }
       if (msg?.dump) client.send('dbg', this.debugDump());
@@ -425,7 +427,7 @@ export class WorldRoom extends Room {
   // ——— стрельба ———
   fire(id: string, msg: any) {
     const p = this.players.get(id); if (!p || p.frozen || p.state !== PS.Ok || this.garage.of(id)?.[1] === 0 || this.vaults.isInDream(id)) return;   // водитель держит руль; во сне 163 без боя
-    this.camp.leave(id); this.chairs.leave(id);
+    this.camp.leave(id); this.chairs.leave(id, true);
     const t = this.now();
     if (!armed(p) || p.pulse || p.reloadT > 0 || p.ammo <= 0 || t < p.nextShot - Math.max(250, 1000 / gunOf(p).rate + 100)) return;   // в Пульсе стреляет сервер; выстрелы могут прийти пачкой — темп считаем в среднем, с запасом на один выстрел
     if (msg?.w && msg.w !== p.weapon) return;                                                    // выстрел из ствола, который уже убран (смена на лету)
@@ -1119,7 +1121,7 @@ export class WorldRoom extends Room {
           if (raw.mx || raw.mz || raw.jump) this.camp.leave(p.id);
           else { p.s.yaw = raw.yaw; p.ack = raw.seq; continue; }
         }
-        if (this.chairs.of(p.id)) { if (raw.mx || raw.mz || raw.jump) this.chairs.leave(p.id); else { p.s.yaw = raw.yaw; p.ack = raw.seq; continue; } }
+        if (this.chairs.of(p.id)) { if (raw.mx || raw.mz || raw.jump) this.chairs.leave(p.id); if (this.chairs.of(p.id)) { p.s.yaw = raw.yaw; p.ack = raw.seq; continue; } }   // кабина колеса наверху не отпускает: сидит дальше
         let i = raw;
         if (radEff.sprintCap) {
           if (raw.sprint && (raw.mx || raw.mz) && p.sprintCd <= 0) {

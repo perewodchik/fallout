@@ -336,7 +336,9 @@ export class Dream163 {
       this.v.say('«Дежурный»', 'Догорело. Завтра она ничего не вспомнит. А вы вспомните.'); this.done();
     }
     if (this.dreamers.size) {
-      if (this.krechet && !this.f.v163_in_iso && (this.dutyT -= dt) <= 0) { this.dutyT = 60 + Math.random() * 30; this.rotate(); this.mirror(); this.v.sync(); }
+      // повязка не переходит посреди разговора с персоналом: иначе «Дежурный» договаривает чужим голосом, а повязка уже на другом
+      const talk = this.room.mission?.dlg?.npc ?? '', withStaff = STAFF.some(s => talk === `v163_${s}`);
+      if (this.krechet && !this.f.v163_in_iso && (this.dutyT -= dt) <= 0 && !withStaff) { this.dutyT = 60 + Math.random() * 30; this.rotate(); this.mirror(); this.v.sync(); }
       if (this.day !== this.room.worldDay) { if (this.day >= 0 && !this.f.v163_empty) this.v.say('Лагерь «Утро»', 'Отбой. И сразу горн: снова семь утра, снова 15 июня. Что вы сделали, не пропало.'); this.day = this.room.worldDay; }
     } else this.day = this.room.worldDay;
     if ((this.mirrorT -= dt) <= 0) { this.mirrorT = 0.5; this.mirror(); }

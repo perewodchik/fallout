@@ -23,7 +23,7 @@ export const WEAR_OF: Record<string, WearKind> = {
   rusty_metal_02: 'rust', rusty_corrugated_iron: 'rust', metal_plate: 'rust', galvanized_sheet: 'rust',
   painted_metal_shutter: 'paint', corrugated_painted: 'paint', paint_chipped_metal: 'paint',
   cracked_concrete_wall: 'stone', concrete_panel: 'stone', large_red_bricks: 'stone', silicate_brick: 'stone', plaster_peeling: 'stone',
-  yellow_plaster: 'stone', white_stucco_02: 'stone', slate_corrugated: 'stone', clay_roof_tiles_02: 'stone', roofing_felt: 'stone',
+  yellow_plaster: 'stone', white_stucco_02: 'stone', sandstone_blocks_08: 'stone', slate_corrugated: 'stone', clay_roof_tiles_02: 'stone', roofing_felt: 'stone',
   weathered_planks: 'wood', wood_painted_peeling: 'wood', plywood: 'wood',
   tarp_canvas: 'cloth',
 };
@@ -86,6 +86,8 @@ float wearF( vec2 p ) { return wearN( p ) * .55 + wearN( p * 2.07 + 17. ) * .3 +
 	diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( wLum ), diffuseColor.rgb, .5 ) * 1.12, uWearOut * ${f(k.sun)} * ( .35 + .65 * wUp ) * .6 );
 	// пыль на верхе — ровной плёнкой с лёгкой рябью: крупные пятна на крышах сверху читались камуфляжем
 	diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .34, .27, .18 ), uWearOut * ${f(k.dust)} * wUp * ( .75 + .25 * wearF( wP.xz * 3.1 ) ) * .32 );
+	// контакт с землёй: у самого низа стены свет снизу и сбоку не доходит — тёмная полоса 0–40 см, вещь стоит, а не висит
+	diffuseColor.rgb *= 1. - ${o.local ? '0.' : '.3 * ( 1. - smoothstep( 0., .42, wAbove ) ) * wSide'};
 	float wearRough = max( wDirt, max( wSt * ${f(k.rust)}, wChip ) );`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n\troughnessFactor = mix( roughnessFactor, 1., wearRough * .7 );')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n\tmetalnessFactor *= 1. - wearRough * .8;');

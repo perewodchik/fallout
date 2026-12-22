@@ -2,51 +2,51 @@
 
 Сцена клиента без браузера; в круге тумана 520 м, мелочь вдали отсечена как в cull.ts. Направление взгляда не учтено — кадр примерно треть этого. Обновить: `npm run check:perf`.
 
-## точка (2400, 200)
+## точка (2400, 150)
 
-Всего: **1.22 млн треугольников**, **727 вызовов** отрисовки (+405 в тени солнца, если тень у всех).
+Всего: **1.63 млн треугольников**, **1000 вызовов** отрисовки (+628 в тени солнца, если тень у всех).
 
 | Компонент | Треугольники | Вызовы | Сеток |
 |---|---:|---:|---:|
-| Plateau.tsx:558 | 457 тыс | 69 | 69 |
-| Plateau.tsx:643 (через PlateauKit.tsx) | 454 тыс | 290 | 290 |
-| SlumStreet.tsx:166 | 126 тыс | 4 | 4 |
-| Surface.tsx:80 | 56 тыс | 44 | 44 |
-| PlateauLife.tsx:81 | 49 тыс | 4 | 4 |
-| Plateau.tsx:545 | 37 тыс | 2 | 2 |
-| SlumStreet.tsx:155 | 16 тыс | 2 | 2 |
-| Plateau.tsx:444 | 15 тыс | 4 | 4 |
-| Plateau.tsx:575 | 3 тыс | 8 | 8 |
-| Plateau.tsx:456 | 2 тыс | 2 | 2 |
-| Plateau.tsx:457 | 2 тыс | 2 | 2 |
-| Plateau.tsx:447 | 1 тыс | 10 | 10 |
-| PlateauLife.tsx:67 | 864 | 12 | 12 |
-| Plateau.tsx:572 | 448 | 8 | 8 |
-| Plateau.tsx:573 | 448 | 8 | 8 |
-| Plateau.tsx:445 | 432 | 36 | 36 |
-| Plateau.tsx:452 | 256 | 16 | 16 |
-| Plateau.tsx:449 | 168 | 10 | 10 |
-| Plateau.tsx:588 | 160 | 2 | 2 |
-| Surface.tsx:141 | 156 | 78 | 78 |
-| Surface.tsx:142 | 156 | 78 | 78 |
-| Plateau.tsx:578 | 128 | 8 | 8 |
-| Plateau.tsx:448 | 120 | 8 | 8 |
-| Plateau.tsx:576 | 96 | 8 | 8 |
-| SlumStreet.tsx:131 | 96 | 4 | 4 |
+| Plateau.tsx:633 | 661 тыс | 84 | 84 |
+| Plateau.tsx:718 (через PlateauKit.tsx) | 373 тыс | 350 | 350 |
+| SlumStreet.tsx:168 | 206 тыс | 4 | 4 |
+| SlumStreet.tsx:179 | 106 тыс | 12 | 12 |
+| Surface.tsx:83 | 97 тыс | 56 | 56 |
+| cars.tsx:251 | 60 тыс | 14 | 14 |
+| PlateauLife.tsx:83 | 54 тыс | 6 | 6 |
+| Plateau.tsx:620 | 30 тыс | 2 | 2 |
+| Plateau.tsx:519 | 15 тыс | 4 | 4 |
+| SlumStreet.tsx:157 | 11 тыс | 2 | 2 |
+| Plateau.tsx:650 | 3 тыс | 8 | 8 |
+| Plateau.tsx:531 | 2 тыс | 2 | 2 |
+| Plateau.tsx:532 | 2 тыс | 2 | 2 |
+| Plateau.tsx:522 | 1 тыс | 10 | 10 |
+| PlateauLife.tsx:68 | 864 | 12 | 12 |
+| Plateau.tsx:647 | 448 | 8 | 8 |
+| Plateau.tsx:648 | 448 | 8 | 8 |
+| Plateau.tsx:520 | 432 | 36 | 36 |
+| ExpoGate.tsx:26 (через PlateauKit.tsx) | 288 | 14 | 14 |
+| Plateau.tsx:527 | 256 | 16 | 16 |
+| SlumStreet.tsx:131 | 240 | 10 | 10 |
+| PlateauLife.tsx:126 | 196 | 98 | 98 |
+| Surface.tsx:144 | 176 | 88 | 88 |
+| Surface.tsx:145 | 176 | 88 | 88 |
+| Plateau.tsx:523 | 168 | 10 | 10 |
 
 Больше всего вызовов:
 
 | Компонент | Вызовы | Треугольники |
 |---|---:|---:|
-| Plateau.tsx:643 (через PlateauKit.tsx) | 290 | 454 тыс |
-| Surface.tsx:141 | 78 | 156 |
-| Surface.tsx:142 | 78 | 156 |
-| Plateau.tsx:558 | 69 | 457 тыс |
-| Surface.tsx:80 | 44 | 56 тыс |
-| Plateau.tsx:445 | 36 | 432 |
-| Plateau.tsx:452 | 16 | 256 |
-| PlateauLife.tsx:67 | 12 | 864 |
-| Plateau.tsx:447 | 10 | 1 тыс |
-| Plateau.tsx:449 | 10 | 168 |
-| Plateau.tsx:575 | 8 | 3 тыс |
-| Plateau.tsx:572 | 8 | 448 |
+| Plateau.tsx:718 (через PlateauKit.tsx) | 350 | 373 тыс |
+| PlateauLife.tsx:126 | 98 | 196 |
+| Surface.tsx:144 | 88 | 176 |
+| Surface.tsx:145 | 88 | 176 |
+| Plateau.tsx:633 | 84 | 661 тыс |
+| Surface.tsx:83 | 56 | 97 тыс |
+| Plateau.tsx:520 | 36 | 432 |
+| PlateauLife.tsx:69 | 18 | 36 |
+| Plateau.tsx:527 | 16 | 256 |
+| cars.tsx:251 | 14 | 60 тыс |
+| ExpoGate.tsx:26 (через PlateauKit.tsx) | 14 | 288 |
+| SlumStreet.tsx:179 | 12 | 106 тыс |

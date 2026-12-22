@@ -58,7 +58,7 @@ export class Prologue {
     if (id === 'm00_journal' && !f.m00_code) { this.m.say(p.name, M00_LINES.code); this.pass('code'); }
     if (id === 'm00_lever') { f.m00_wedge = true; this.m.say(p.name, 'Держится. Теперь код.'); this.m.sync(); }
     if (id === 'm00_panel' && !f.m00_door) { for (const o of this.r.players.values()) if (o.use?.id === 'm00_lever') o.use = null; this.m.say('Панель', M00_LINES.door); this.pass('door'); }
-    if (id === 'm00_tape' && !f.m00_tape) { this.m.say('Вера', M00_LINES.vera); this.pass('tape'); }
+    if (id === 'm00_tape' && !f.m00_tape) { for (const o of this.r.players.values()) if (!o.inv.tape1) this.r.give(o, { tape1: 1 }, 'стол в серверной'); this.m.say('Вера', M00_LINES.vera); this.pass('tape'); }
   }
   /** Отбой: казённое — на стойку, у каждого остаётся его стартовый набор */
   private night() {

@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { TAPE2_CABINET, TAPE_DESKS, POSTMAN_BOOTH, CONTAINERS, INTERACT, S, WORLD, levelAt, floorAt, YURKO_HIDEOUT, rayBox, vaultGoal, type Interactable } from '@db/shared';
+import { PLACE_LOCKERS, PLACE_NOTES, TAPE2_CABINET, TAPE_DESKS, POSTMAN_BOOTH, CONTAINERS, INTERACT, S, WORLD, levelAt, floorAt, YURKO_HIDEOUT, rayBox, vaultGoal, type Interactable } from '@db/shared';
 import { PUNCHCARDS } from '../../../packages/shared/src/legends/mednogorsk.ts';
 import { net, flagOn } from './net';
 import { Build, Static, boxUV, tileOf, type Mat, type V3 } from './Vault';
@@ -21,6 +21,8 @@ export class Local {
   box(m: Mat, x: number, y: number, z: number, w: number, h: number, d: number, r?: V3) { this.b.add(m, boxUV(new THREE.BoxGeometry(w, h, d), tileOf(m)), this.at(x, y, z), this.turn(r)); return this; }
   cyl(m: Mat, x: number, y: number, z: number, r: number, h: number, rot?: V3, r2 = r, seg = 16) { this.b.add(m, new THREE.CylinderGeometry(r2, r, h, seg), this.at(x, y, z), this.turn(rot)); return this; }
   ball(m: Mat, x: number, y: number, z: number, r: number) { this.b.add(m, new THREE.SphereGeometry(r, 16, 12), this.at(x, y, z)); return this; }
+  /** Нарисовать мягкое (бельё, полог): см. Build.soft */
+  softly(f: (o: this) => void) { const was = this.b.soft; this.b.soft = true; try { f(this); } finally { this.b.soft = was; } return this; }
   ring(m: Mat, x: number, y: number, z: number, r: number, t: number, rot?: V3) { this.b.add(m, new THREE.TorusGeometry(r, t, 8, 24), this.at(x, y, z), this.turn(rot)); return this; }
 }
 /** Место предмета на земле (высота рельефа) */
@@ -83,9 +85,10 @@ function makeThings(b: Build) {
   crate(on(b, 966, 500.4, 0.4)); crate(on(b, 967.2, 499.6, -0.3), 'crateBox', 0.8, 0.5);
   { const o = on(b, 572, 63, -0.5); crate(o, 'rust', 1, 0.5); o.ball('burlap', -0.75, 0.2, 0.1, 0.28).ball('burlap', -0.6, 0.18, 0.5, 0.24).cyl('wood', 0.7, 0.6, -0.2, 0.03, 1.2, [0.2, 0, 0.1]).box('red', 0.78, 1.05, -0.12, 0.4, 0.26, 0.01, [0, 0.4, 0]); }
   toolbox(on(b, 1295.4, 50.4, 0.2)); { const o = on(b, 1310.4, 50.4); o.box('crateBox', 0, 0.28, 0, 0.6, 0.56, 0.5).cyl('copper', 0, 0.68, 0, 0.16, 0.24).cyl('steel', 0, 0.81, 0, 0.165, 0.03).box('cream', 0, 0.68, 0.162, 0.16, 0.12, 0.005); }
-  cabinet(on(b, 1287, 86.1, Math.PI), 'green'); crate(on(b, 1244.1, 314, H), 'crateBox', 1.3, 0.75); crate(on(b, 1276.1, 288, H), 'crateBox', 1.3, 0.75);
-  cabinet(on(b, 994.6, 244.6, H), 'cream'); { const o = on(b, 1002.6, 247.4, H); o.box('tech', 0, 0.5, 0, 0.6, 0.3, 0.4).box('dark', 0, 0.5, 0.21, 0.5, 0.2, 0.02).box('steel', 0, 0.57, 0.23, 0.14, 0.03, 0.02).box('rust', -0.2, 0.18, 0, 0.06, 0.36, 0.3).box('rust', 0.2, 0.18, 0, 0.06, 0.36, 0.3); }
-  cabinet(on(b, 1017.3, 244.6, -H), 'teal'); { const o = on(b, 1029, 247.2, 0.3); o.box('wood', 0, 0.06, 0, 0.9, 0.05, 0.7, [0.05, 0, 0.12]).box('soil', 0, 0.02, 0, 1.1, 0.05, 0.9).box('rust', 0.15, 0.16, 0.12, 0.46, 0.22, 0.3).box('steel', 0.15, 0.2, 0.28, 0.1, 0.08, 0.02); }
+  for (const l of PLACE_LOCKERS) cabinet(on(b, l.x, l.z, l.yaw), l.color);
+  crate(on(b, 1244.1, 314, H), 'crateBox', 1.3, 0.75); crate(on(b, 1276.1, 288, H), 'crateBox', 1.3, 0.75);
+  { const o = on(b, 1002.6, 247.4, H); o.box('tech', 0, 0.5, 0, 0.6, 0.3, 0.4).box('dark', 0, 0.5, 0.21, 0.5, 0.2, 0.02).box('steel', 0, 0.57, 0.23, 0.14, 0.03, 0.02).box('rust', -0.2, 0.18, 0, 0.06, 0.36, 0.3).box('rust', 0.2, 0.18, 0, 0.06, 0.36, 0.3); }
+  { const o = on(b, 1029, 247.2, 0.3); o.box('wood', 0, 0.06, 0, 0.9, 0.05, 0.7, [0.05, 0, 0.12]).box('soil', 0, 0.02, 0, 1.1, 0.05, 0.9).box('rust', 0.15, 0.16, 0.12, 0.46, 0.22, 0.3).box('steel', 0.15, 0.2, 0.28, 0.1, 0.08, 0.02); }
   { const o = on(b, 774.2, -42.6); for (const [x, z, r] of [[-0.3, 0, 0.3], [0.28, 0.1, 0.27], [0, -0.3, 0.26]]) o.ball('burlap', x, r * 0.9, z, r).cyl('burlap', x, r * 1.9, z, 0.06, 0.14, undefined, 0.11).ring('rust', x, r * 1.75, z, 0.07, 0.015, [H, 0, 0]); o.box('cream', 0.1, 0.02, 0.5, 0.2, 0.01, 0.13, [0, 0.4, 0]).box('cream', -0.2, 0.02, 0.56, 0.2, 0.01, 0.13, [0, -0.6, 0]); }
   { const o = on(b, 390.2, 578, -H); o.box('wood', 0, 0.3, 0, 1.1, 0.5, 0.6).cyl('wood', 0, 0.55, 0, 0.3, 1.1, [0, 0, H]).box('rust', -0.36, 0.42, 0.01, 0.07, 0.86, 0.64).box('rust', 0.36, 0.42, 0.01, 0.07, 0.86, 0.64).box('copper', 0, 0.5, 0.32, 0.14, 0.16, 0.03); }
 
@@ -107,7 +110,7 @@ function makeThings(b: Build) {
   { const o = on(b, 744.4, -15.2); tent(o, 0.4, 0.1); o.box('rust', 0, 0.05, 0, 0.26, 0.07, 0.18, [0, 0.5, 0.1]).box('wood', -0.3, 0.05, 0.2, 0.05, 0.05, 0.8, [0, 0.8, 0]); }
   { const o = on(b, 753.6, -14.8); tent(o, 0.3, 0.1); o.box('steel', 0, 0.35, -0.1, 0.8, 0.7, 0.04, [-0.2, 0, 0]); for (let i = 0; i < 5; i++) o.box('cold', -0.2 + i * 0.1, 0.4, -0.05, 0.015, 0.34, 0.01, [-0.2, 0, 0.3]); o.box('steel', 0.1, 0.04, 0.3, 0.4, 0.03, 0.06, [0, 0.5, 0]); }
   // записи пароля «Витязя»
-  note(on(b, 1056, 44, 0.5)); note(on(b, 760, -14, -0.4)); note(on(b, 1258, 308, Math.PI));
+  for (const [x, z, r] of PLACE_NOTES) note(on(b, x, z, r));
   // «Медь-ТВ»: окошки кассы и ставок, прожектор над воротами гаража
   for (const [z, glow] of [[-32.2, 'amber'], [-25.8, 'cold']] as const) { const o = on(b, 727.78, z, H); o.box('cream', 0, 1.5, 0.35, 1.5, 1.1, 0.06).box('black', 0, 1.5, 0.39, 1.2, 0.8, 0.02).box(glow, 0, 1.86, 0.41, 1.1, 0.06, 0.02).box('wood', 0, 1.05, 0.5, 1.6, 0.07, 0.4); for (let i = 0; i < 5; i++) o.cyl('steel', -0.4 + i * 0.2, 1.5, 0.42, 0.014, 0.8); }
   // Восточное плато: стойки у дверей (застава у Арки строится в ZavtraCity.tsx)
@@ -167,7 +170,7 @@ function dotTex(ring: boolean) {
 }
 const MARKS = 10, SEE = 6, GOAL_SEE = 13;
 /** Без меток: проход и так виден, а «сказаться больным» — для тех, кто ищет */
-const NO_MARK = /^(pocket_|event$|hvat$|door_[^t]|rustdoor_|m00_skip$|stairs)/;
+const NO_MARK = /^(pocket_|event$|hvat$|door_[^t]|rustdoor_|fordgate_|m00_skip$|stairs)/;
 /** Можно ли взяться за предмет прямо сейчас: метка не должна обещать того, чего нет */
 function usable(it: Interactable) {
   const q = net.quest, f = q.flags;
@@ -219,7 +222,6 @@ export function Points() {
       <Static make={makeThings} /><TapeNotes /><Static make={postBooth} /><Leaks />
       <Sign text="ПОЧТА" sub="робот на обходе, письма у него" pos={[POSTMAN_BOOTH[0] - 0.86, floorAt(...POSTMAN_BOOTH) + 2.02, POSTMAN_BOOTH[1]]} rot={H} w={2.3} color="#ffd86a" />
       <Person look="sych" x={370.2} z={48.4} yaw={0.6} anim="death" />
-      <Person look="zhgut" x={336} z={-15.9} yaw={0.2} show={() => !l09()?.zhgutEscorted} />
       {[-13.6, -15.4].map((z, i) => <Person key={z} look="captive" x={312.8} z={z} yaw={H + i * 0.5} show={() => (l09()?.prisonersFreed ?? 0) < 3} />)}
           </group>
   );

@@ -8,6 +8,7 @@
 // Без ?debug=1 модуль ничего не меняет в игре: только ловит ошибки консоли в кольцевой буфер (это дёшево).
 import * as THREE from 'three';
 import { drawFrame, fxSet } from './postfx';
+import { QUALITY } from './quality';
 import { PLACES, NPCS, INTERACT, REGIONS, STAGES, ITEMS, WEAPONS, ENEMIES, ROOM_LOCKERS, placeAt } from '@db/shared';
 
 const qs = new URLSearchParams(location.search);
@@ -98,7 +99,7 @@ export function state() {
 /** calls/tris — проход основной камеры по сцене (как до постобработки); frameCalls/frameTris/passes — весь кадр.
  *  Стенд считает их сам (countFrames в stand.ts); без стенда — gl.info, то есть последний gl.render. */
 export function fps() {
-  const gl = w.__gl, info = gl?.info?.render, f = w.__frameInfo, base = { now: fpsState.fps, min30s: fpsState.min === 999 ? 0 : fpsState.min, gpu: gpuName() };
+  const gl = w.__gl, info = gl?.info?.render, f = w.__frameInfo, base = { now: fpsState.fps, min30s: fpsState.min === 999 ? 0 : fpsState.min, gpu: gpuName(), /** плотность пикселей (AutoRes), пресет и сколько ламп реально светит */ dpr: gl?.getPixelRatio?.(), q: QUALITY, lamps: w.__lamps };
   return f ? { ...base, calls: f.sCalls || info?.calls, tris: f.sTris || info?.triangles, frameCalls: f.calls, frameTris: f.tris, passes: f.passes, postfx: f.postfx }
     : { ...base, calls: info?.calls, tris: info?.triangles };
 }

@@ -1,13 +1,15 @@
 // Добыча по дороге, за которую надо поработать: остовы машин, кучи хлама, брошенные стоянки, армейские ящики — и лагеря рейдеров
 // с гнёздами гулей, где общак открывается, только когда хозяев не осталось. Места считаются от дорог один раз при загрузке:
 // сервер и клиент получают одно и то же. Сервер — apps/server/src/Salvage.ts, вид — apps/client/src/Salvage.tsx
-import { addWild, type Box } from './world.ts';
+import { WORLD, addWild, type Box } from './world.ts';
 import { terrainAt } from './ground.ts';
-import { ROAD, RIVER, SURF } from './surface.ts';
-import { PATHS, PAVED } from './places.ts';
+import { HOUSES, HOUSE_HALF, ROAD, RIVER, SURF } from './surface.ts';
+import { PATHS, PAVED, PLACES } from './places.ts';
 import { INTERACT, type Interactable } from './mission.ts';
-import { HOLES, ROCKS, TREES, POLES, SCENES, WILD_BOXES, asphaltDist, contentDist, trackDist, wildRng } from './terrain.ts';
+import { HOLES, ROCKS, TREES, POLES, SCENES, WILD_BOXES, asphaltDist, contentDist, trackDist, wildRng, markWildBoxes } from './terrain.ts';
 import { S } from './stages.ts';
+import { CARS, PARKING, RAMPS, type CarType } from './vehicles.ts';
+import { inZone } from './building.ts';
 import type { Work } from './work.ts';
 
 export type DigKind = 'car' | 'trash' | 'stay' | 'army' | 'camp' | 'nest';
@@ -67,9 +69,64 @@ const ST = [S.light, S.raiders, S.ford, S.gate, S.ask, S.hub];
 export const DIG_INTERACT: Interactable[] = ALL_DIGS.map(d => { const k = DIGS[d.kind], st = standOf(d), f = digSpot(d), face: P = d.kind === 'car' ? digPoint(d, 0, 1.2) : f; return { id: `dig_${d.id}`, name: k.name, x: st[0], z: st[1], r: 1.9, hold: k.hold, stages: ST, gone: digFlag(d.id), stand: st, face, work: k.work }; });
 INTERACT.push(...DIG_INTERACT);
 const box = ([x, z]: P, w: number, h: number): Box => ({ x, z, w, d: w, h: terrainAt(x, z) + h, kind: 'prop' });
-export const DIG_BOXES: Box[] = ALL_DIGS.flatMap(d => d.kind === 'car' ? [-1.3, 0, 1.3].map(b => box(digPoint(d, 0, b), 1.7, 1.4)) : d.kind === 'trash' ? [box([d.x, d.z], 1.8, 1)] : d.kind === 'army' ? [box([d.x, d.z], 0.9, 0.7)] : d.kind === 'stay' ? []
-  : d.kind === 'camp' ? [box(digPoint(d, 0, -5), 1, 0.8), box(digPoint(d, -4.6, -2), 2.4, 1.8), box(digPoint(d, 4.6, -2), 2.4, 1.8), box(digPoint(d, -3, 5.6), 1.2, 1.1), box(digPoint(d, 3, 5.6), 1.2, 1.1)] : [box(digPoint(d, -3.6, -2.6), 1.8, 1.3), box(digPoint(d, 3.8, -1.4), 1.6, 1.2)]);
+/** Остов у дороги: какой кузов лежит (вид — Salvage.tsx, коробки — ниже из размеров той же машины) */
+export const digHulk = (d: Dig): CarType => d.v % 2 ? 'kometa' : 'farmer';
+/** Прямоугольник A × B в осях места (A — вдоль a, B — вдоль b), повёрнутый ещё на rot: коробка по его рамке в осях мира.
+ *  Квадрат 1,7 м по линии остова на косом развороте оставлял борта снаружи — сквозь них проходили */
+const obox = (d: Dig, a: number, b: number, A: number, B: number, rot: number, h: number): Box => {
+  const [x, z] = digPoint(d, a, b), c = Math.abs(Math.cos(d.yaw + rot)), s = Math.abs(Math.sin(d.yaw + rot));
+  return { x, z, w: A * c + B * s, d: A * s + B * c, h: terrainAt(x, z) + h, kind: 'prop' };
+};
+/** Кузов — четыре куска вдоль длины: рамка каждого мала, на развороте углы не торчат в пустоту */
+const hulkBoxes = (d: Dig): Box[] => { const c = CARS[digHulk(d)], seg = c.hl / 2; return [0, 1, 2, 3].map(i => obox(d, 0, -c.hl + seg * (i + 0.5), c.hw * 2, seg, 0, 1.4)); };
+/** Что загораживает путь у каждого места — те же предметы, что рисует Salvage.tsx (rest, goods) */
+export const DIG_BOXES: Box[] = ALL_DIGS.flatMap((d): Box[] => d.kind === 'car' ? hulkBoxes(d) : d.kind === 'trash' ? [box([d.x, d.z], 1.8, 1)] : d.kind === 'army' ? [obox(d, 0, 0, 1.15, 0.7, 0, 0.7)] : d.kind === 'stay' ? []
+  : d.kind === 'camp' ? [
+    obox(d, 0, -5, 1.25, 0.8, 0, 0.8), obox(d, -2.2, -5, 0.75, 0.75, 0.3, 1.1), box(digPoint(d, -1.3, -5.4), 0.62, 0.9), box(digPoint(d, 2.1, -4.6), 0.16, 4),   // общак, ящики, бочка, шест с флагом
+    ...[-1, 1].flatMap(s => [obox(d, s * 4.6, -2, 1.5, 2.7, s * 0.35, 1.6),   // палатки
+      obox(d, s * 3, 5.6, 2.05, 0.5, s * 0.2, 0.85),                          // мешки с песком
+      obox(d, s * 5.2, 4.45, 2.3, 0.35, Math.atan2(0.5, s * 0.55), 1.3)])]   // колья за мешками
+  : [obox(d, -3.6, -2.6, 2, 1.6, 0.5, 1.3), obox(d, 3.8, -1.4, 1.6, 0.6, -0.4, 0.95)]);
 addWild([...WILD_BOXES, ...DIG_BOXES]);
+
+// ——— мелочь долины: сухие стволы, покрышки, ветки, кусты, ободья (вид — Surface.tsx Props) ———
+// Раньше клиент раскладывал их сам, и у стволов и покрышек не было коробок: сквозь лежачий ствол в метр высотой проходили.
+// Разброс считается здесь, после коробок мест, камней и добычи (WORLD.boxes) — как раньше у клиента, — и уже потом кладутся их коробки.
+/** [x, z, поворот, масштаб, подъём] — как список экземпляров Inst в Surface.tsx */
+export type LitterAt = [number, number, number, number, number];
+/** Детерминированный разброс по долине, в стороне от дорог, домов и реки */
+export function valleyScatter(n: number, seed: number, pad = 6): [number, number, number, number][] {
+  let s = seed; const r = () => ((s = (s * 9301 + 49297) % 233280) / 233280); const out: [number, number, number, number][] = []; let guard = 0;
+  while (out.length < n && guard++ < n * 30) {
+    const x = SURF.x0 + 4 + r() * (SURF.x1 - SURF.x0 - 8), z = SURF.z0 + 4 + r() * (SURF.z1 - SURF.z0 - 8);
+    if (z < RIVER.z1 + 4) continue;                                                  // мост и река
+    if (Math.abs(z - 95) < 6 && x < 516) continue;                                   // улица
+    if (HOUSES.some(h => Math.abs(x - h.x) < HOUSE_HALF + pad && Math.abs(z - h.z) < HOUSE_HALF + pad)) continue;
+    if (WORLD.boxes.some(b => b.x > 250 && b.kind !== 'bound' && Math.abs(x - b.x) < b.w / 2 + 1.5 && Math.abs(z - b.z) < b.d / 2 + 1.5) || inZone(x, z, 3)) continue;
+    let near = Infinity; for (let i = 0; i < ROAD.length - 1; i++) { const [ax, az] = ROAD[i], [bx, bz] = ROAD[i + 1], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); near = Math.min(near, Math.hypot(x - ax - dx * t, z - az - dz * t)); }
+    for (const path of PATHS) for (let i = 0; i < path.length - 1; i++) { const [ax, az] = path[i], [bx, bz] = path[i + 1], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); near = Math.min(near, Math.hypot(x - ax - dx * t, z - az - dz * t) + 2); }
+    if (PLACES.some(p => Math.hypot(x - p.x, z - p.z) < p.r + 4)) continue;
+    if (near < pad || RAMPS.some(q => Math.hypot(x - q.x, z - q.z) < 12) || PARKING.some(q => Math.hypot(x - q.x, z - q.z) < 5)) continue;
+    out.push([x, z, r() * 6.28, 0.7 + r() * 0.7]);
+  }
+  return out;
+}
+const edgeScatter = (n: number, seed: number) => valleyScatter(n * 4, seed, 6).filter(([x, z]) => x < SURF.x0 + 25 || x > SURF.x1 - 25 || z > SURF.z1 - 20).slice(0, n);
+/** Лежачие сухие стволы (dead_tree_trunk_02): крупные у края долины и немного по ней */
+export const VALLEY_LOGS: LitterAt[] = [...edgeScatter(10, 31), ...valleyScatter(8, 37, 10)].map(([x, z, r, s]) => [x, z, r, s * 1.2, -0.2]);
+/** Стоячие покрышки (old_tyre: колесо в плоскости xy, 0,6 м, начало в середине — подъём ставит на землю) */
+export const VALLEY_TYRES: LitterAt[] = valleyScatter(14, 61, 3).map(([x, z, r]) => [x, z, r, 1.6, 0.48]);
+/** Повёрнутый на r прямоугольник по оси модели x: n кусков вдоль длины, рамка каждого мала — на развороте углы не торчат в пустоту */
+const alongX = (x: number, z: number, r: number, a0: number, a1: number, wide: number, top: number, n: number): Box[] => {
+  const c = Math.cos(r), s = Math.sin(r), L = (a1 - a0) / n;
+  return Array.from({ length: n }, (_, i) => { const a = a0 + L * (i + 0.5); return { x: x + a * c, z: z - a * s, w: L * Math.abs(c) + wide * Math.abs(s), d: L * Math.abs(s) + wide * Math.abs(c), h: terrainAt(x, z) + top, kind: 'prop' as const }; });
+};
+// ствол в файле: x −1,92…2,12, высота −0,33…0,73, толщина ~1 м (на высоте пояса уже — 0,85)
+export const VALLEY_LITTER_BOXES: Box[] = [
+  ...VALLEY_LOGS.flatMap(([x, z, r, s, y]) => alongX(x, z, r, -1.92 * s, 2.12 * s, 0.85 * s, y + 0.73 * s, 4)),
+  ...VALLEY_TYRES.flatMap(([x, z, r, s, y]) => alongX(x, z, r, -0.3 * s, 0.3 * s, 0.17 * s, y + 0.3 * s, 2)),
+];
+addWild([...WILD_BOXES, ...DIG_BOXES, ...VALLEY_LITTER_BOXES]); markWildBoxes(VALLEY_LITTER_BOXES);
 /** Кто живёт в лагерях: группы, как в Fauna.ts; возвращаются вместе с добром */
 export const CAMP_WILD: { id: string; type: string; at: P[]; respawn: number }[] = CAMPS.flatMap(d => d.kind === 'nest'
   ? [{ id: d.id, type: 'ghoul', at: ([[-2, 1], [2.2, 0.4], [0, -3.2], [-3.4, 3], [3.2, 3.2]] as P[]).slice(0, 3 + d.v % 3).map(([a, b]) => digPoint(d, a, b)), respawn: DIGS.nest.back }]

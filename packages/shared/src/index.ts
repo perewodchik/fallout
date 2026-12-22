@@ -21,6 +21,8 @@ export * from './chairs.ts';
 export * from './building.ts';
 export * from './vehicles.ts';
 export * from './surface.ts';
+export * from './gateCrag.ts';
+export * from './vaultCave.ts';
 export * from './hills.ts';
 export * from './hillhomes.ts';
 export * from './chapter2.ts';
@@ -48,6 +50,8 @@ export * from './legends/volna.ts';
 export * from './legends/efir.ts';
 export * from './legends/m11.ts';
 export * from './legends/expo.ts';
+export { SERP_TOP, SERP_LEGS, SERP_W, SERP_TOP_GATE_Z, SERP_RAMP, SERP_OPEN, SERP_FADE, serpFoot, rampTop, serpPath, serpDriveAt, serpDriveTime, serpGateOpen, type SerpDir, type SerpPose } from './legends/serpentine.ts';
+export * from './legends/expoEntry.ts';
 export * from './legends/progress.ts';
 export * from './legends/bottletree.ts';
 export * from './legends/townlife.ts';
@@ -56,6 +60,8 @@ export * from './ground.ts';
 export * from './terrain.ts';   // последним: рельеф обходит всё, что построено выше
 export * from './chapter2goal.ts';
 export * from './legends/halls.ts';
+export * from './legends/slums.ts';
+export * from './legends/slumRooms.ts';
 export * from './work.ts';
 export * from './salvage.ts';   // после рельефа: места считаются от дорог, камней и ям
 export * from './quests.ts';

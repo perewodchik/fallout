@@ -37,6 +37,8 @@ export interface ValleyLegendNpc {
   town?: Town;
   /** true, если NPC уже размещён в IZDELIE_DWELLERS и здесь хранится его расширенный лор/почта/диалог */
   existingInIzdelie?: boolean;
+  /** флаг легенды, после которого житель уходит со своего места */
+  gone?: string;
   look: NpcLook;
   pockets?: Inv;
   want: string;
@@ -73,6 +75,7 @@ export const VALLEY_LEGENDS_NPCS: ValleyLegendNpc[] = [
     id: 'zhgut',
     name: 'Жгут',
     role: 'Рейдер-поэт с Колеса, замечен у заставы и шоссе',
+    gone: 'l09_inside',   // «Сыча» пустили на «Колесо»: Жгут там, у мастерской (MednogorskWorld: ZhgutAtWheel), на шоссе его больше нет
     x: 530,
     z: 26,
     yaw: -Math.PI * 0.65,
@@ -735,6 +738,8 @@ export interface CharacterHome {
   bounds: { x: number; z: number; w: number; d: number; h: number; door: 'n' | 's' | 'w' | 'e'; kind: BoxKind };
   /** Полная крыша, которая скрывается, когда игрок заходит внутрь */
   hideRoofInside: boolean;
+  /** навес на четырёх угловых стойках (фургон Евсея): стойки рисует HomesInteriors.tsx, коробки — HOME_PARTITION_BOXES */
+  posts?: boolean;
   entryRule: string;
   /** Три слоя рассказа дома (docs/content/homes-and-props.md) */
   layers: { look: string; personal: string; secret: string };
@@ -1146,6 +1151,7 @@ export const CHARACTER_HOMES: CharacterHome[] = [
     placeName: 'Ржавый Брод',
     bounds: { x: 495.2, z: -284, w: 5.2, d: 6.4, h: 2.8, door: 'e', kind: 'hut' },
     hideRoofInside: true,
+    posts: true,
     entryRule: 'Открыто днём у прилавков моста; сундук с картами сокровищ — Взлом 35.',
     layers: {
       look: 'Настенная карта всей долины с цветными булавками, походный столик, теодолит и самодельный глобус из хлама.',
@@ -2040,11 +2046,11 @@ export const theftReactionFor = (ownerId: string, itemId?: string) =>
 
 /** Столкновения перегородок домов: картинка (HomesInteriors.tsx) и столкновения берутся из одних и тех же partitions.
  *  Раньше перегородки только рисовались — сквозь них проходили (найдено npm run check:world). */
-export const HOME_PARTITION_BOXES = CHARACTER_HOMES.flatMap(h => h.partitions.map(p => ({
+export const HOME_PARTITION_BOXES = CHARACTER_HOMES.flatMap(h => [...h.partitions.map(p => ({
   x: p.x, z: p.z, w: Math.max(p.w, 0.12), d: Math.max(p.d, 0.12), h: p.h,
   // 'prop': рисует только HomesInteriors.tsx; с 'wall'/'cage'/'crate' их ещё раз рисовал Surface.tsx — белая стена поверх досок и решётки
   kind: 'prop' as BoxKind,
-})));
+})), ...homePosts(h).map(([x, z]) => ({ x, z, w: 0.22, d: 0.22, h: h.bounds.h + 0.1, kind: 'prop' as BoxKind }))]);
 
 /** Мебель домов, что стоит на полу: ширина вдоль своей оси X, глубина, высота (размеры как в HomesInteriors.tsx).
  *  Раньше её только рисовали — холодильник, шкаф, кровать и витрины проходили насквозь (npm run check:world). */
@@ -2063,6 +2069,12 @@ export const HOME_PROP_BOXES = CHARACTER_HOMES.flatMap(h => h.props.flatMap(p =>
   const k = p.scale ?? 1, c = Math.abs(Math.cos(p.rot ?? 0)), n = Math.abs(Math.sin(p.rot ?? 0)), w = s[0] * k, d = s[1] * k;
   return [{ x: p.x, z: p.z, w: w * c + d * n, d: w * n + d * c, h: (p.y ?? 0) + s[2] * k, kind: 'prop' as BoxKind }];
 }));
+
+/** Угловые стойки навеса (posts): на 0,14 м внутрь от углов рамки дома */
+export function homePosts(h: CharacterHome): [number, number][] {
+  if (!h.posts) return []; const b = h.bounds;
+  return [-1, 1].flatMap(sx => [-1, 1].map(sz => [b.x + sx * (b.w / 2 - 0.14), b.z + sz * (b.d / 2 - 0.14)] as [number, number]));
+}
 
 /** Находится ли точка (x, z) внутри одного из 11 домов персонажей */
 export function homeAt(x: number, z: number): CharacterHome | null {

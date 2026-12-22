@@ -13,6 +13,7 @@ function room() {
   const r = new WorldRoom() as any; const sent: any[] = [];
   r.broadcast = (t: string, m: any) => sent.push([t, m]); r.setSimulationInterval = () => {}; r.setPatchRate = () => {}; r.onMessage = () => {};
   r.onCreate();
+  r.vaults.dream.dutyT = Infinity;   // повязка «Дежурного» сама не переходит: тесты ставят D.duty руками (переход по времени — отдельный тест)
   const join = (id: string, prof: Partial<Profile> = {}) => {
     const profile: Profile = { ...DEFAULT_PROFILE, stats: { ...DEFAULT_PROFILE.stats }, tags: [...DEFAULT_PROFILE.tags], ...prof };
     r.onJoin({ sessionId: id, send: () => {} }, { name: id, look: DEFAULT_LOOK, profile: DEFAULT_PROFILE, heroId: '' });
@@ -144,4 +145,14 @@ test('163: решётка Кречета — ключ или Взлом 80; се
   use(r, a, 'heart'); assert.equal(f.v163_outcome, 'executed', 'первый раз — предупреждение'); use(r, a, 'heart'); assert.equal(f.v163_outcome, 'collapsed');
   use(r, a, 'pod61'); assert.equal(levelAt(a.s.x), 8);
   const save = r.vaults.save(); const q = room(); q.r.vaults.restore(save); assert.ok(q.r.mission.flags.v163_empty); setV163({});
+});
+
+test('163: повязка «Дежурного» переходит по времени, но не посреди разговора с тем, на ком она', () => {
+  const { r, join } = room(); const a = join('A'); const f = flags(r), D = r.vaults.dream;
+  use(r, a, 'dome'); use(r, a, 'pod61'); f.v163_pass = true;
+  D.duty = 'stepan'; D.dutyT = 0.5;
+  const st = V163_DWELLERS.find(d => d.id === 'v163_stepan')!, at = dwellerPosAt(st, r.worldTime); put(a, at.x, at.z + 1);
+  r.mission.openDialog(a, 'v163_stepan'); assert.equal(r.mission.dlg?.npc, 'v163_stepan');
+  run(r, 3); assert.equal(D.duty, 'stepan', 'пока говорим — повязка на Степане');
+  r.mission.dropDialog(); run(r, 0.3); assert.notEqual(D.duty, 'stepan', 'разговор кончился — повязка перешла');
 });

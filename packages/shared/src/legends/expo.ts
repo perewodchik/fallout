@@ -7,6 +7,8 @@ import type { Box } from '../world.ts';
 import type { DlgNode, NpcLook } from '../mission.ts';
 import type { ItemDef } from '../items.ts';
 import { PLATEAU_X0, PLATEAU } from './plateau.ts';
+import { serpDriveTime, SERP_FADE } from './serpentine.ts';
+import { EXPO_CAMP, faceFire } from './expoEntry.ts';
 /** Верхний пост стоит у западного края плато, на главной улице Сто первого: всё — от края и от улицы */
 const TX = PLATEAU_X0 + PLATEAU.edge.x0, TZ = PLATEAU.road.z;
 
@@ -39,14 +41,17 @@ export const EXPO_TOP = {
   truck: [TX + 22.5, TZ - 10.4] as P,
   booth: [TX + 14, TZ - 11.6] as P,
 };
-/** Сколько длится затемнение «Серпантин», с; машину переставляют на середине */
-export const EXPO_TRANSIT = 3.2;
+/** Сколько длится сцена «Серпантин» целиком, с (машина едет по всем плечам, legends/serpentine.ts); служебный грузовик — затемнение */
+export const EXPO_TRANSIT = Math.ceil(Math.max(serpDriveTime('up'), serpDriveTime('down')) + SERP_FADE), EXPO_TRUCK_T = 3.2;
 export const EXPO_DAY_PASS_CAPS = 150, EXPO_TRUCK_CAPS = 20;
 
-/** Чем можно проехать: пропуск представителя конструктора, суточный на машину, «Почётный», пресса, Генеральный */
-export const EXPO_PASSES = ['expo_guest_pass', 'zavtra_ticket', 'zavtra_vip_pass', 'press_pass', 'gen_pass_1'] as const;
+/** Чем можно проехать: пропуск представителя конструктора, суточный на машину, «Почётный», пресса, Генеральный.
+ *  Суточный на машину — только въезд по Серпантину: на Выставку за Арку с ним не пускают, билет — в кассе у Арки (#121).
+ *  Раньше сержант выдавал за 150 крышек сам билет «Посетитель», и турникет пускал без кассы */
+export const EXPO_PASSES = ['expo_guest_pass', 'expo_car_pass', 'zavtra_ticket', 'zavtra_vip_pass', 'press_pass', 'gen_pass_1'] as const;
 export const hasExpoPass = (inv: Record<string, number>) => EXPO_PASSES.some(id => (inv[id] ?? 0) > 0);
 export const EXPO_ITEMS: Record<string, ItemDef> = {
+  expo_car_pass: { id: 'expo_car_pass', name: 'Суточный пропуск на машину', cat: 'key', w: 0, price: 0, desc: 'Жёлтая картонка с номером КПП «Серпантин»: въезд на плато с транспортом. На Выставку не пускает — билет за Аркой продаёт касса.' },
   expo_guest_pass: { id: 'expo_guest_pass', name: 'Пропуск представителя конструктора', cat: 'key', w: 0, price: 0, desc: 'Картонка с латунной печатью Дирекции: «Пропустить с транспортом в любое время. Лучинский». Бессрочный. Сержант на КПП козыряет.' },
 };
 
@@ -67,14 +72,14 @@ export interface ExpoDweller { id: string; name: string; x: number; z: number; y
 export const EXPO_DWELLERS: ExpoDweller[] = [
   // сержант стоит у будки, сбоку от проезда, лицом к подъезжающим (на северо-запад)
   { id: 'expo_sgt', name: 'Сержант Гладких', x: 1441.4, z: 343.7, yaw: -0.8, talk: true, look: K('m', 2, 'Hair_Buzzed', '#2a2016', '#3e4f66', '#e8b83a', { mood: 'stern', build: 0.75, height: 1.03, dirt: 0.05 }) },
-  // пешие у обочины: не пустили — сидят, ждут, вдруг сержант подобреет
-  { id: 'expo_walker', name: 'Пеший Федот', x: 1438.2, z: 342.4, yaw: 0.6, talk: true, idle: 'sit', sit: 0.42, look: K('m', 3, 'Hair_Long', '#5a4a3a', '#5a4a3a', '#8a7a5a', { beard: true, mood: 'worried', dirt: 0.85, build: 0.35 }) },
+  // пешие — на стоянке у обочины шоссе, в двадцати метрах от шлагбаума (#109): сидят у костра лицом к огню, мальчишка
+  // стоит с мешком, Таисья развешивает бельё. Ждут смену: вдруг сменщик подобреет (legends/expoEntry.ts EXPO_CAMP)
+  { id: 'expo_walker', name: 'Пеший Федот', x: EXPO_CAMP.seats[0][0], z: EXPO_CAMP.seats[0][1], yaw: faceFire(EXPO_CAMP.seats[0]), talk: true, idle: 'sit', sit: 0.42, look: K('m', 3, 'Hair_Long', '#5a4a3a', '#5a4a3a', '#8a7a5a', { beard: true, mood: 'worried', dirt: 0.85, build: 0.35 }) },
+  { id: 'expo_w1', name: 'Пешая Нюра', x: EXPO_CAMP.seats[1][0], z: EXPO_CAMP.seats[1][1], yaw: faceFire(EXPO_CAMP.seats[1]), idle: 'sit', sit: 0.42, look: K('f', 1, 'Hair_Long', '#2a1810', '#6a4a3a', '#a89070', { dirt: 0.8, mood: 'worried' }) },
+  { id: 'expo_w2', name: 'Мальчишка с мешком', x: 1423.4, z: 357.9, yaw: faceFire([1423.4, 357.9]), look: K('m', 0, 'Hair_Buzzed', '#3a2a1a', '#4a4a3a', '#7a6a4a', { dirt: 0.9, height: 0.86, build: 0.2 }) },
+  { id: 'expo_w3', name: 'Пеший Ермолай', x: EXPO_CAMP.seats[2][0], z: EXPO_CAMP.seats[2][1], yaw: faceFire(EXPO_CAMP.seats[2]), idle: 'sit', sit: 0.42, look: K('m', 4, 'Hair_SimpleParted', '#1a1a1a', '#3a3a30', '#8a7a5a', { dirt: 0.8, beard: true }) },
+  { id: 'expo_w4', name: 'Пешая Таисья', x: 1416.1, z: 364.3, yaw: 0.12, look: K('f', 2, 'Hair_BuzzedFemale', '#4a2a18', '#5a5040', '#a89070', { dirt: 0.7 }) },
   // верхний пост: ефрейтор у будки на северной стороне улицы, лицом к воротам Серпантина и к улице
-  // остальные пешие: говорить им не о чем, сидят на мешках и ящиках у обочины, двое стоят — вдруг сержант подобреет
-  { id: 'expo_w1', name: 'Пешая Нюра', x: 1437.0, z: 341.8, yaw: 0.9, idle: 'sit', sit: 0.42, look: K('f', 1, 'Hair_Long', '#2a1810', '#6a4a3a', '#a89070', { dirt: 0.8, mood: 'worried' }) },
-  { id: 'expo_w2', name: 'Мальчишка с мешком', x: 1439.6, z: 341.0, yaw: -0.3, look: K('m', 0, 'Hair_Buzzed', '#3a2a1a', '#4a4a3a', '#7a6a4a', { dirt: 0.9, height: 0.86, build: 0.2 }) },
-  { id: 'expo_w3', name: 'Пеший Ермолай', x: 1436.4, z: 358.6, yaw: 2.6, idle: 'sit', sit: 0.42, look: K('m', 4, 'Hair_SimpleParted', '#1a1a1a', '#3a3a30', '#8a7a5a', { dirt: 0.8, beard: true }) },
-  { id: 'expo_w4', name: 'Пешая Таисья', x: 1438.0, z: 359.4, yaw: 2.9, look: K('f', 2, 'Hair_BuzzedFemale', '#4a2a18', '#5a5040', '#a89070', { dirt: 0.7 }) },
   { id: 'expo_top', name: 'Ефрейтор Мокеева', x: TX + 16.6, z: TZ - 9.6, yaw: 0, talk: true, look: K('f', 1, 'Hair_BuzzedFemale', '#3a2418', '#3e4f66', '#e8b83a', { mood: 'stern', build: 0.6, dirt: 0.05 }) },
 ];
 
@@ -90,11 +95,11 @@ export const EXPO_DIALOGS: Record<string, Record<string, DlgNode>> = {
       { text: 'Счастливо оставаться.', ok: 'bye' },
     ]),
     list: sg('Секунду… Есть такие. «Представители конструктора, лично от Дирекции». Двадцать лет тут стою, первый раз такую запись вижу. Держите пропуска. С машиной — хоть ночью.', undefined, 'expo_list'),
-    price: sg(`Суточный на машину — ${EXPO_DAY_PASS_CAPS} крышек. Со всех, кто в машине, один. Пешим не продаю, пешим наверху делать нечего.`, [
+    price: sg(`Суточный на машину — ${EXPO_DAY_PASS_CAPS} крышек. Со всех, кто в машине, один. Без машины тоже продам: полезете по балке монорельса, дело ваше.`, [
       { text: `Берём. ${EXPO_DAY_PASS_CAPS} крышек.`, ok: 'buy', pay: EXPO_DAY_PASS_CAPS }, { text: 'Дорого.', ok: 'dear' }]),
-    buy: sg('Пропуск. Наверху у Арки отдадите стволы в камеру хранения, это их правило, не моё. Шлагбаум подниму, как подъедете.', undefined, 'expo_buy'),
+    buy: sg('Пропуск на машину. Это только въезд: на саму Выставку билет в кассе у Арки, там свои порядки и стволы — в камеру хранения. Шлагбаум подниму, как подъедете.', undefined, 'expo_buy'),
     dear: sg('Дорого. Поэтому внизу и сидят. Надумаете — я тут до смены.', [{ text: 'Ладно.', ok: 'bye' }]),
-    walk: sg('Серпантин — двенадцать километров по скале, четыре петли, тротуара нет. Пешего сносит первая же машина, а отчёт пишу я. Приезжайте на колёсах.', [{ text: 'Понятно.', ok: 'start' }]),
+    walk: sg('По Серпантину — нет: тротуара нет, пешего сносит первая же машина, а отчёт пишу я. С пропуском лезьте по лестнице станции и дальше по балке монорельса, турникет на платформе пропуск читает. Без пропуска не пробуйте.', [{ text: 'Понятно.', ok: 'start' }]),
     poor: sg('Пешие. Кто без машины, кто без пропуска, кто без того и другого. Сидят, ждут смену, думают, сменщик подобреет. Не подобреет.', [{ text: 'Понятно.', ok: 'start' }]),
     broke: sg('Крышек не хватает. Внизу в долине за такие деньги дом продают, а тут пропуск на сутки. Соберёте — приезжайте.', [{ text: 'Ладно.', ok: 'bye' }]),
     bye: sg('Проезжайте, не задерживайте.', undefined, 'bye'),
