@@ -139,10 +139,11 @@ export class Plateau {
     this.room.give(p, box.inv, 'Камера хранения Арки');
   }
 
-  /** Сцена перехода дошла до середины: напарник-робот, стоявший рядом, переходит вместе с игроком */
+  /** Сцена перехода дошла до середины: напарник-робот, стоявший рядом, переходит вместе с игроком; при спуске в долину возвращаем оружие */
   arrive(p: Player, it: Interactable) {
-    if (!it.to || !/^(zp|zh_out|zh_up|zavtra_p)_/.test(it.id)) return;
+    if (!it.to || !/^(zp|zh_out|zh_up|zavtra_p|expo_rail)_/.test(it.id)) return;
+    if (it.id.startsWith('expo_rail_down')) this.giveBack(p);
     const k = this.room.klod?.body; if (!k || this.room.garage.of(k.id)) return;
-    if (Math.hypot(k.s.x - it.x, k.s.z - it.z) < 30) k.behind(p);
+    if (Math.hypot(k.s.x - it.x, k.s.z - it.z) < 35) k.behind(p);
   }
 }

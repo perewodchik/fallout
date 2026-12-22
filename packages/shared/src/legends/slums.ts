@@ -9,6 +9,7 @@ import { PLATEAU as P, PLATEAU_X0, pw, ARCH_KASSY, SLUM_FRONT_Z, SLUM_FRONT, SLU
 import { PROGRESS_FOLK, PROGRESS_DWELLERS } from './progress.ts';
 import { HALL_INTERACT } from './halls.ts';
 import { slumHouseBoxes, shackCells, shackCellBoxes, kassaBoxes, KASSA } from './slumRooms.ts';
+import { TOP_STATION_BOXES } from './expoEntry.ts';
 
 /** Главная улица: асфальт от ворот Серпантина до восточного края, бордюры; к северу тротуар из бетонных плит до фасадов */
 export const SLUM_ROAD = { x0: P.edge.x0, x1: P.edge.x1, z0: P.road.z - P.road.w / 2, z1: P.road.z + P.road.w / 2, walk: SLUM_FRONT_Z };
@@ -96,15 +97,36 @@ const clearOf = (x: number, z: number, w: number, d: number, pad: number) =>
 export const SLUM_INFILL: [number, number, number, number, number][] = (() => {
   const out: [number, number, number, number, number][] = []; let s = 9201;
   const r = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
-  for (let z = 154; z < P.edge.z1 - 6; z += 5.5) for (let x = P.edge.x0 + 8; x < P.edge.x1 - 8; x += 3.5) {
-    const w = 8 + Math.round(r() * 4), d = 5 + Math.round(r() * 1), h = 2.5 + r() * 1.1, cx = x + w / 2, cz = z + r();
-    if (cx + w / 2 > P.edge.x1 - 4 || cz + d / 2 > P.edge.z1 - 4) continue;
-    if (!clearOf(cx, cz, w, d, 2.6)) continue;
-    if ([...SLUM_SHACKS, ...out].some(([ox, oz, ow, od]) => Math.abs(ox - cx) < (ow + w) / 2 + 2.6 && Math.abs(oz - cz) < (od + d) / 2 + 2.6)) continue;
+  for (let z = 154; z < P.edge.z1 - 5; z += 5.0) for (let x = P.edge.x0 + 7; x < P.edge.x1 - 7; x += 3.0) {
+    const w = 7 + Math.round(r() * 5), d = 5 + Math.round(r() * 1), h = 2.5 + r() * 1.1, cx = x + w / 2, cz = z + r();
+    if (cx + w / 2 > P.edge.x1 - 3.5 || cz + d / 2 > P.edge.z1 - 4.5) continue;
+    if (!clearOf(cx, cz, w, d, 2.3)) continue;
+    if ([...SLUM_SHACKS, ...out].some(([ox, oz, ow, od]) => Math.abs(ox - cx) < (ow + w) / 2 + 2.3 && Math.abs(oz - cz) < (od + d) / 2 + 2.3)) continue;
     out.push([cx, cz, w, d, h]); x += w;
   }
   return out;
 })();
+
+/** Фонарные столбы в глубине Сто первого (#078, #185, #186): вдоль переулков, у Часовни, Ямы, клиники и вдоль южного парапета */
+export const SLUM_DEEP_LAMPS: [number, number][] = [
+  [-132, 184], [-132, 214], [-132, 232.5],
+  [-85, 178], [-85, 206], [-85, 232.5],
+  [-44, 198], [-44, 232.5],
+  [-6, 176], [-6, 206], [-6, 232.5],
+  [36, 188], [36, 232.5],
+  [82, 214], [82, 232.5],
+  [124, 178], [124, 210], [124, 232.5],
+];
+/** Дворовые бочки-жаровни в глубине района (тёплый свет и живые точки) */
+export const SLUM_DEEP_FIRES: [number, number][] = [
+  [-93.5, 204], [-108, 204], [-55, 191], [5.5, 198], [5.5, 207], [-20, 208], [41, 218], [-126, 224], [96, 224],
+];
+/** Дворовые скамейки и столики в глубине Сто первого (у Часовни, клиники, переулков) */
+export const SLUM_DEEP_BENCHES: [number, number, number][] = [
+  [-94.5, 207, -Math.PI / 2], [-109.5, 207, Math.PI / 2], [-102, 202.5, 0],
+  [-21, 211, Math.PI / 2], [-7, 211, -Math.PI / 2],
+  [-124, 231, Math.PI], [-62, 231, Math.PI], [12, 231, Math.PI], [76, 231, Math.PI],
+];
 /** Все ряды лачуг с номером для жребия клетушек (старые — 0…, новые — с 100) */
 export const ALL_SHACKS: { s: [number, number, number, number, number]; i: number }[] = [...SLUM_SHACKS.map((s, i) => ({ s, i })), ...SLUM_INFILL.map((s, i) => ({ s, i: 100 + i }))];
 /** Заборы из листа между соседними лачугами одного ряда, по линии фасадов; посередине калитка 1,6 м. x0, x1, z, высота */
@@ -136,6 +158,10 @@ export const SLUM_BOXES: Box[] = (() => {
   SLUM_FRONT.forEach((h, i) => out.push(...slumHouseBoxes(h, i).map(b => B(b.x, b.z, b.w, b.d, b.kind, b.h, b.y))));
   for (const { s, i } of ALL_SHACKS) for (const c of shackCells(s, i)) out.push(...shackCellBoxes(c).map(b => B(b.x, b.z, b.w, b.d, b.kind, b.h, b.y)));
   for (const f of SLUM_FENCES) for (const [a, b] of fenceSpans(f)) out.push(B((a + b) / 2, f[2], b - a, 0.12, 'fence', f[3]));
+  for (const [x, z] of SLUM_DEEP_LAMPS) out.push(B(x, z, 0.32, 0.32, 'pillar', 5.4));
+  for (const [x, z] of SLUM_DEEP_FIRES) out.push(B(x, z, 0.8, 0.8, 'barrel', 1.0));
+  for (const [x, z, ry] of SLUM_DEEP_BENCHES) { const s = Math.abs(Math.sin(ry)) > 0.7; out.push(B(x, z, s ? 0.65 : 1.9, s ? 1.9 : 0.65, 'bench', 0.85)); }
+  out.push(...TOP_STATION_BOXES);
   return out;
 })();
 

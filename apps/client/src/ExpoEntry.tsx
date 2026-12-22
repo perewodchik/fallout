@@ -7,7 +7,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { EXPO_KPP as KPP } from '../../../packages/shared/src/legends/expo.ts';
 import { serpGateOpen } from '../../../packages/shared/src/legends/serpentine.ts';
-import { KPP_APRON, KPP_CANOPY, KPP_STOP_X, KPP_BUMP_X, KPP_NEST, KPP_LIGHT, KPP_PATROL, KPP_SEIZED, KPP_BOARD, EXPO_CAMP as C, EXPO_STATION as ST, STATION_STAIR as SS,
+import { KPP_APRON, KPP_CANOPY, KPP_STOP_X, KPP_BUMP_X, KPP_NEST, KPP_LIGHT, KPP_PATROL, KPP_SEIZED, KPP_BOARD, EXPO_CAMP as C, EXPO_STATION as ST, STATION_STAIR as SS, STATION_LANDING as SL,
   STATION_BENCHES, RAIL_TURN, EXPO_LAMPS, EXPO_BOARDS } from '../../../packages/shared/src/legends/expoEntry.ts';
 import { net } from './net';
 import { Sign } from './Surface';
@@ -140,28 +140,46 @@ function makeRoad(k: Kit) {
   }
 }
 
-// ——— станция «Выставка»: калитка открыта, скамьи, касса, перила, турникет эстакады, мостик на балку и тропа по балке ———
+// ——— станция «Выставка»: подход от площади, скамьи, касса, перила с проёмами к дверям поезда и валидатор посадки ———
 function makeStation(k: Kit) {
   const y = ST.y;
-  k.add('steel', new THREE.BoxGeometry(0.06, 1.1, 2.0), SS.x1 + 0.1, 0.55, SS.z1 + 1.0, [0, 0, 0]);   // калитка распахнута наружу, к пилону
-  k.box('dark', SS.x1 + 0.1, 0.6, SS.z1 + 2.05, 0.1, 1.2, 0.1);
+  // удобная мощёная дорожка от асфальта КПП (z=340.6) прямо к нижней ступени лестницы (#177) — и никакой лишней калитки (#174)
+  k.box('concrete', SS.x1 + 0.9, 0.03, 338.1, 3.2, 0.08, 5.2);
+  k.box('concrete', SS.x1 + 0.9, 0.06, 335.45, 3.2, 0.14, 0.18);
+  // аккуратный указатель у начала лестницы (сбоку, проход не загораживает)
+  k.cyl('steel', SS.x1 + 1.8, 1.45, SS.z1 + 0.65, 0.05, 2.9, 0.06, 8);
+  k.box('concrete', SS.x1 + 1.8, 0.1, SS.z1 + 0.65, 0.38, 0.2, 0.38);
+  k.box('dark', SS.x1 + 1.8, 2.5, SS.z1 + 0.65, 1.75, 0.6, 0.06);
+  // скамьи на платформе у южного края
   for (const x of STATION_BENCHES) { k.box('planks', x, y + 0.45, 334.85, 1.6, 0.06, 0.45); k.box('planks', x, y + 0.8, 335.08, 1.6, 0.4, 0.05); for (const s of [-1, 1]) k.box('dark', x + s * 0.7, y + 0.22, 334.85, 0.06, 0.44, 0.4); }
-  // касса: будка с опущенными ставнями
-  k.box('stucCream', 1423.3, y + 1.19, 332.7, 1.5, 2.4, 1.7); k.box('dark', 1423.3, y + 2.46, 332.7, 1.8, 0.12, 2.0); k.box('shutter', 1424.06, y + 1.35, 332.7, 0.04, 0.8, 1.1);
-  // перила там, где их не было: северный край вне вагона, западный и восточный края; на восточном — проём турникета
-  for (const [a, b] of [[ST.x0, 1427.3], [1438.7, ST.x1]]) { k.box('steel', (a + b) / 2, y + 1.0, ST.z0 + 0.05, b - a, 0.05, 0.05); for (let x = a + 0.1; x <= b; x += 1.6) k.box('steel', x, y + 0.5, ST.z0 + 0.05, 0.05, 1.0, 0.05); }
-  k.box('steel', ST.x0 + 0.05, y + 1.0, (ST.z0 + ST.z1) / 2, 0.05, 0.05, ST.z1 - ST.z0); for (const z of [ST.z0 + 0.1, 333.5, ST.z1 - 0.1]) k.box('steel', ST.x0 + 0.05, y + 0.5, z, 0.05, 1.0, 0.05);
-  k.box('steel', ST.x1 - 0.05, y + 1.0, (333.2 + ST.z1) / 2, 0.05, 0.05, ST.z1 - 333.2); for (const z of [333.2, 334.3, ST.z1 - 0.1]) k.box('steel', ST.x1 - 0.05, y + 0.5, z, 0.05, 1.0, 0.05);
-  for (const z of [ST.z0 + 0.1]) k.box('steel', ST.x1 - 0.05, y + 0.5, z, 0.05, 1.0, 0.05);
-  // турникет: тумба со щелью для пропуска (зелёный глазок), ротор из трёх штанг
-  const [tx, tz] = RAIL_TURN;
-  k.box('steel', tx - 0.9, y + 0.51, tz, 0.3, 1.04, 1.4); k.box('dark', tx - 0.74, y + 0.95, tz + 0.3, 0.02, 0.08, 0.2); k.box('greenN', tx - 0.74, y + 0.95, tz - 0.2, 0.02, 0.06, 0.06);
-  for (let i = 0; i < 3; i++) { const a = i * Math.PI * 2 / 3; bar(k, 'steel', [tx - 0.72, y + 0.85, tz], [tx - 0.72 + Math.cos(a) * 0.05, y + 0.85 + Math.sin(a) * 0.5, tz - Math.abs(Math.cos(a)) * 0.55], 0.04); }
-  // мостик с северо-восточного угла платформы на балку и тропа по балке: стойки с канатом до обрыва
-  k.box('planks', ST.x1 - 0.4, y + 0.03, 330.95, 0.9, 0.06, 1.3);
-  for (const s of [-1, 1]) k.box('dark', ST.x1 - 0.4 + s * 0.42, y + 0.5, 330.95, 0.04, 1.0, 1.3);
-  for (let x = 1446; x <= 1478; x += 4) { k.box('rust', x, 8.48 + 0.5, 330.52, 0.05, 1.0, 0.05); }
-  bar(k, 'cream', [1446, 9.4, 330.52], [1478, 9.4, 330.52], 0.02);
+  // касса в западном углу платформы (не перекрывает выход с поворотной площадки SL)
+  k.box('stucCream', 1422.75, y + 1.19, 332.65, 1.2, 2.4, 1.6); k.box('dark', 1422.75, y + 2.46, 332.65, 1.45, 0.12, 1.85);
+  k.box('glass', 1423.36, y + 1.4, 332.65, 0.04, 0.85, 1.05); k.box('steel', 1423.38, y + 0.96, 332.65, 0.18, 0.05, 1.15);
+  // перила платформы: северный край с двумя посадочными проёмами напротив дверей вагона «Стрела», западный и восточный края
+  const railSeg = (x0: number, x1: number, z: number) => {
+    if (x1 - x0 < 0.2) return;
+    k.box('steel', (x0 + x1) / 2, y + 1.0, z, x1 - x0, 0.05, 0.05);
+    k.box('steel', (x0 + x1) / 2, y + 0.52, z, x1 - x0, 0.035, 0.035);
+    const n = Math.max(1, Math.round((x1 - x0) / 1.5));
+    for (let i = 0; i <= n; i++) k.box('steel', x0 + (x1 - x0) * i / n, y + 0.5, z, 0.05, 1.0, 0.05);
+  };
+  railSeg(ST.x0 + 0.06, 1429.2, ST.z0 + 0.06);
+  railSeg(1431.7, 1434.3, ST.z0 + 0.06);
+  railSeg(1436.8, ST.x1 - 0.06, ST.z0 + 0.06);
+  for (const x of [ST.x0 + 0.06, ST.x1 - 0.06]) {
+    k.box('steel', x, y + 1.0, (ST.z0 + ST.z1) / 2, 0.05, 0.05, ST.z1 - ST.z0);
+    k.box('steel', x, y + 0.52, (ST.z0 + ST.z1) / 2, 0.035, 0.035, ST.z1 - ST.z0);
+    for (const z of [ST.z0 + 0.1, 333.5, ST.z1 - 0.1]) k.box('steel', x, y + 0.5, z, 0.05, 1.0, 0.05);
+  }
+  // тумба валидатора посадки у дверей вагона «Стрела» (зелёный глазок — челнок работает, #180)
+  const tx = RAIL_TURN[0], tz = ST.z0 + 0.22;
+  k.box('steel', tx, y + 0.52, tz, 0.55, 1.04, 0.34);
+  k.box('dark', tx, y + 1.06, tz, 0.6, 0.06, 0.38);
+  k.box('greenN', tx - 0.12, y + 0.96, tz + 0.18, 0.1, 0.06, 0.02);
+  k.box('gold', tx + 0.12, y + 0.96, tz + 0.18, 0.14, 0.03, 0.02);
+  // тёплые лампы под навесом платформы (вечером и ночью перрон освещён)
+  for (const x of [1426, 1433, 1440]) { k.box('dark', x, y + 3.12, 333.5, 1.6, 0.08, 0.24); k.box('lampN', x, y + 3.07, 333.5, 1.4, 0.03, 0.14); }
+  void SL;
 }
 
 const LOCAL = 0;   // распашные части строятся в своих осях — вращаются вокруг петель
@@ -176,8 +194,8 @@ const makeLeaf = (k: Kit) => {
   for (let y = 0.45; y < 2.3; y += 0.3) k.box('iron', 0, y, LEAF / 2, 0.02, 0.02, LEAF - 0.2);
   for (let z = 0.3; z < LEAF; z += 0.6) k.torus('iron', 0, 2.55, z, 0.17, 0.012, [0, Math.PI / 2, 0]);
 };
-/** Сколько открыты шлагбаум и ворота: по всем идущим сценам Серпантина, со сдвигом на задержку интерполяции машин */
-export function kppOpen() { let o = 0; const now = performance.now() - net.delay; for (const v of net.serp.values()) o = Math.max(o, serpGateOpen(v.dir, (now - v.at) / 1000)); return o; }
+/** Сколько открыты шлагбаум и ворота: по всем идущим сценам Серпантина, со сдвигом на задержку интерполяции и точкой старта from (#181) */
+export function kppOpen() { let o = 0; const now = performance.now() - net.delay; for (const v of net.serp.values()) o = Math.max(o, serpGateOpen(v.dir, (now - v.at) / 1000, v.from)); return o; }
 function KppGates() {
   const arm = useRef<THREE.Group>(null!), a = useRef<THREE.Group>(null!), b = useRef<THREE.Group>(null!);
   const red = useMemo(() => MT().redN.clone(), []), green = useMemo(() => MT().greenN.clone(), []), off = useMemo(() => MT().dark, []);
@@ -223,8 +241,8 @@ export function ExpoEntry() {
     <Sign text="ПУСТИТЕ К ДОЧКЕ" sub="третью неделю жду · Федот" pos={[px, 1.62, pz + 0.05]} rot={W + 0.4} w={1.1} color={PAL.rustDark} bg={PAL.cream} />
     <Sign text="ПОСТ ОХРАНЫ" sub="стой · стрелять буду" pos={[lx - 0.45, 4.1, lz]} rot={W} w={1.0} color={PAL.cream} bg={PAL.rustDark} />
     {EXPO_BOARDS.map(([x, z, a, t, s]) => <Sign key={t} text={t} sub={s} pos={[x + Math.sin(a) * 0.08, 3.0, z + Math.cos(a) * 0.08]} rot={a} w={6.2} color={PAL.vaultYellow} bg={PAL.navy} />)}
-    <Sign text="НА ПЛАТФОРМУ" sub="по балке наверх — с пропуском и на свой страх" pos={[1435.2, 1.35, SS.z1 + 0.02]} w={1.7} color={PAL.cream} bg={PAL.rustDark} />
-    <Sign text="ЭСТАКАДА" sub="проход по пропускам Выставки" pos={[RAIL_TURN[0] - 0.9, ST.y + 0.75, RAIL_TURN[1] + 0.71]} w={0.9} color={PAL.cream} bg={PAL.navy} />
-    <Sign text="КАССА" sub="закрыто до пуска «Стрелы»" pos={[1424.09, ST.y + 2.1, 332.7]} rot={Math.PI / 2} w={1.2} color={PAL.vaultYellow} bg={PAL.navy} />
+    <Sign text="СТАНЦИЯ «ВЫСТАВКА» ▲" sub="посадка в «Стрелу» · по пропускам КПП" pos={[SS.x1 + 1.8, 2.5, SS.z1 + 0.69]} w={1.7} color={PAL.vaultYellow} bg={PAL.navy} />
+    <Sign text="ПОСАДКА · «СТРЕЛА»" sub="[E] у дверей вагона · по пропуску" pos={[RAIL_TURN[0], ST.y + 0.65, ST.z0 + 0.41]} w={0.75} color={PAL.cream} bg={PAL.navy} />
+    <Sign text="КАССА" sub="билеты на Выставку — наверху у Арки" pos={[1423.39, ST.y + 2.08, 332.65]} rot={Math.PI / 2} w={1.15} color={PAL.vaultYellow} bg={PAL.navy} />
   </group>;
 }

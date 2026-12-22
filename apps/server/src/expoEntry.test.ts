@@ -48,3 +48,27 @@ test('станция «Выставка»: по лестнице — на пла
   a.s = { ...a.s, x: a.s.x + 2, z: a.s.z + 0.6 }; m.startUse(a, 'expo_rail_down'); run(r, rideTime('expo_rail_down') + 0.3);
   assert.ok(!inPlateau(a.s.x) && Math.hypot(a.s.x - PLATEAU.surfRail[0], a.s.z - PLATEAU.surfRail[1]) < 1.5, `внизу у станции: ${a.s.x},${a.s.z}`);
 });
+
+test('лестницы станций и ворота Серпантина (#178, #180, #181, #184): честный подъём на перроны и спуск с верхнего перрона на поезде', async () => {
+  const { stairsAt, TOP_STATION_PLAT, TOP_STATION_STAIRS, STATION_LANDING, EXPO_STATION, PLATEAU, PLATEAU_X0, rideTime, serpGateOpen, serpDriveAt, SERP_OPEN } = await import('@db/shared');
+  // 1. Ворота КПП не закрываются, пока машина со старта x=1437.5 не проедет Арку (#181)
+  const from: [number, number] = [1437.5, 350];
+  for (let t = SERP_OPEN; t < SERP_OPEN + 4.0; t += 0.25) {
+    const p = serpDriveAt('up', t, from);
+    if (p.x >= 1443 && p.x <= 1464) assert.ok(serpGateOpen('up', t, from) > 0.95, `ворота закрылись раньше машины при x=${p.x.toFixed(1)}, t=${t}`);
+  }
+  // 2. Нижняя станция: поворотная площадка вровень с платформой
+  assert.equal(STATION_LANDING.y, EXPO_STATION.y);
+  // 3. Верхняя станция: двухмаршевая лестница от земли (y=0) до промежуточной (y=4.5) и до перрона (y=9.0)
+  const TS = TOP_STATION_STAIRS, X0 = PLATEAU_X0;
+  const lowMidX = X0 + (TS.lower.x0 + TS.lower.x1) / 2, upMidX = X0 + (TS.upper.x0 + TS.upper.x1) / 2;
+  assert.ok(stairsAt(lowMidX, TS.lower.z0 + 0.2, 0) < 0.4, 'низ нижней лестницы — у земли');
+  assert.ok(Math.abs(stairsAt(lowMidX, TS.lower.z1 - 0.2, 4.5) - TS.mid.y) < 0.3, 'верх нижнего марша — вровень с промежуточной площадкой');
+  assert.ok(Math.abs(stairsAt(upMidX, TS.upper.z1 - 0.2, 4.5) - TS.mid.y) < 0.3, 'низ верхнего марша — от промежуточной площадки');
+  assert.ok(Math.abs(stairsAt(upMidX, TS.upper.z0 + 0.2, 9.0) - TOP_STATION_PLAT.y) < 0.3, 'верх верхнего марша — вровень с верхним перроном');
+  // 4. Посадка на поезд вниз прямо с верхнего перрона (#184)
+  const { r, join } = room(); join('A'); const a = r.players.get('A'), m = r.mission;
+  a.s = { ...a.s, x: X0 - 115, z: 152.3, y: TOP_STATION_PLAT.y }; m.startUse(a, 'expo_rail_down_plat');
+  run(r, rideTime('expo_rail_down_plat') + 0.3);
+  assert.ok(!inPlateau(a.s.x) && Math.hypot(a.s.x - PLATEAU.surfRail[0], a.s.z - PLATEAU.surfRail[1]) < 1.5, `с верхнего перрона вниз: ${a.s.x},${a.s.z}`);
+});
