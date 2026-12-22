@@ -25,9 +25,12 @@ import { M11_INTERACT, M11_DIALOGS } from './legends/m11.ts';
 import { TOWN_BOXES, TOWN_FOLK, TOWN_DIALOGS } from './legends/townlife.ts';
 import { ZAVTRA_INTERACT, ZAVTRA_GATE_BOXES } from './legends/zavtra.ts';
 import { PLATEAU_INTERACT } from './legends/plateau.ts';
+import { PROSPEKT_INTERACT } from './legends/prospekt.ts';
 import { HALL_DIALOGS, HALL_DWELLERS, HALL_INTERACT } from './legends/halls.ts';
 import { EXPO_DIALOGS, EXPO_DWELLERS, EXPO_KPP_BOXES } from './legends/expo.ts';
+import { EXPO_ROAD, EXPO_ENTRY_BOXES, EXPO_ENTRY_INTERACT } from './legends/expoEntry.ts';
 import { PROGRESS_DIALOGS, PROGRESS_DWELLERS, PROGRESS_FOLK } from './legends/progress.ts';
+import { SLUM_DIALOGS, SLUM_FOLK } from './legends/slums.ts';
 import { VAULT_BOXES, VAULT_INTERACT } from './vaults/vaultsData.ts';
 import { FORT, FORT_HUTS, FORT_PROPS, FORT_DWELLERS, FORT_INTERACT, FORT_CONTAINERS, FORT_GUARDS, FORT_GUNNERS, FORT_REGION, PATROL_FOES, FORT_DIALOGS } from './legends/arsenal.ts';
 import { V156_DWELLERS, V156_INTERACT, V156_DIALOGS, V156_MITRICH } from './vaults/v156.ts';
@@ -77,6 +80,7 @@ export const placeAt = (x: number, z: number) => PLACES.find(p => Math.hypot(x -
 export const PAVED: [number, number][][] = [
   [[508, 40], [560, 41], [640, 43], [730, 46], [800, 48], [900, 46], [1000, 48], [1060, 48], [1130, 52], [1200, 56], [1276, 60]],   // Восточное шоссе: мимо Изделия и заставы Хмыря к Горе Мусора
   [[604, 610], [700, 640], [800, 650], [900, 640], [1000, 626], [1100, 610], [1200, 596], [1260, 580], [1284, 564]],                // Южная дорога: к Хутору Пасечника
+  EXPO_ROAD,                                                                                       // Выставочное шоссе: от Горы Мусора к Арке «Прогресса» (#104)
   ELEVATOR_PATH,                                                                                   // к Посту № 3 «Элеватор» (СЮО)
   [[548, 290], [500, 300], [440, 324], [414, 380], [404, 470], [400, 520], [392, 548]],            // Западная дорога: к Сухому Ключу
 ];
@@ -86,7 +90,7 @@ export const PATHS: [number, number][][] = [
   [[418, 95], [396, 98], [380, 130], [376, 200], [371, 264], [386, 330], [414, 380]],              // старая тропа: Холмы — радиовышка «Волна» — Западная дорога
   [[392, 548], [375, 550], [296, 552]],                                                            // улица Сухого Ключа
   [[385, 115], [372, 60], [368, 10], [360, 0]],                                                    // к Колесу
-  [[1276, 60], [1382, 60], [1412, 110], [1424, 200], [1428, 296], [1428, 356], [1442, 380]],       // улица Горы Мусора и дальше к вратам «Прогресса»
+  [[1276, 60], [1382, 60], [1412, 110]],                                                          // улица Горы Мусора; дальше к вратам «Прогресса» — асфальт EXPO_ROAD
   [[1000, 48], [990, 130], [972, 190], [984, 216], [1001, 234]],                                   // к Тихой Гавани
   [[972, 190], [948, 280], [930, 380], [922, 450], [930, 530], [914, 590], [900, 640]],            // от Гавани мимо «Ока» на Южную дорогу
   [[1284, 564], [1288, 586]],                                                                      // к Хутору
@@ -193,7 +197,16 @@ export const TOWERS: [number, number][] = [[352, -11], [352, 11], [307, -23]];
 /** Поля Сухого Ключа (изгородь и грядки) */
 export const FIELDS = { x0: 300, x1: 360, z0: 574, z1: 592, gate: 330 };
 
+/** Железные шкафчики тайников (вид — Points.tsx cabinet, 0,72 × 0,44 × 1,5 м; поворот — как у Local: yaw ±π/2 кладёт шкаф поперёк) */
+export const PLACE_LOCKERS: { x: number; z: number; yaw: number; color: 'green' | 'cream' | 'teal' }[] = [
+  { x: 1287, z: 86.1, yaw: Math.PI, color: 'green' }, { x: 994.6, z: 244.6, yaw: Math.PI / 2, color: 'cream' }, { x: 1017.3, z: 244.6, yaw: -Math.PI / 2, color: 'teal' }];
+const lockerBox = (l: typeof PLACE_LOCKERS[number]): Box => { const t = Math.abs(Math.sin(l.yaw)) > 0.5; return B(l.x, l.z, t ? 0.48 : 0.76, t ? 0.76 : 0.48, 'prop', 1.6); };
+
+/** Записки на колышке (вид — Points.tsx note): x, z, поворот */
+export const PLACE_NOTES: [number, number, number][] = [[1056, 44, 0.5], [760, -14, -0.4], [1258, 308, Math.PI]];
 export const PLACE_BOXES: Box[] = [
+  ...PLACE_LOCKERS.map(lockerBox),
+  ...PLACE_NOTES.map(([x, z]) => B(x, z, 0.3, 0.3, 'prop', 1.3)), B(956, 489.6, 1.5, 0.7, 'prop', 1.45),   // колышки записок; пульт «Ока» (Points.tsx)
   ...HUTS.flatMap(h => walls(h.x, h.z, h.w, h.d, h.door, h.kind, h.h, h.dw)),
   ...FORT_PROPS,
   // ——— Сухой Ключ ———
@@ -213,12 +226,15 @@ export const PLACE_BOXES: Box[] = [
   B(308, 0, 2.4, 3.2, 'tyres', 2.6),                                            // трон из покрышек
   B(322, -18, 4, 3, 'tent', 2.2), B(336, -18, 4, 3, 'tent', 2.2), B(322, 18, 4, 3, 'tent', 2.2), B(336, 18, 4, 3, 'tent', 2.2),
   B(312, -20, 2.6, 2.6, 'cage', 2.4), B(312, 20, 2.6, 2.6, 'cage', 2.4),           // клетки с пленными
+  B(312.45, -14.6, 2.3, 4.1, 'cage', 2.3),                                     // пустая клетка с запертой дверцей (Points.tsx)
   B(305.6, 7, 1.4, 0.9, 'locker', 1.0),                                         // сундук Короля
   B(343, -6, 1.2, 1.2, 'crate', 1.0), B(328, 12, 1.2, 1.2, 'crate', 1.0), B(346, 8, 2.4, 1.0, 'tyres', 1.2), B(318, -6, 2.2, 1.0, 'tyres', 1.2),
   ...TOWERS.map(([x, z]) => B(x, z, 1, 1, 'tower', 3.2)),
   // ——— Гора Мусора ———
   ...scrapWall(GORA.x0, GORA.z0, GORA.x1, GORA.z0), ...scrapWall(GORA.x0, GORA.z1, GORA.x1, GORA.z1),
   ...scrapWall(GORA.x0, GORA.z0 + 0.3, GORA.x0, GORA.z1 - 0.3, [GORA.gate]), ...scrapWall(GORA.x1, GORA.z0 + 0.3, GORA.x1, GORA.z1 - 0.3, [GORA.gate]),
+  // столбы ворот с перекладиной и вывеской (вид — Places.tsx)
+  ...[GORA.x0 - 0.5, GORA.x1 + 0.5].flatMap(x => [GORA.gate[0] - 0.3, GORA.gate[1] + 0.3].map(z => B(x, z, 0.44, 0.44, 'prop', 4.8))),
   B(1297, 52, 3, 1, 'kiosk', 1.0), B(1312, 52, 3, 1, 'kiosk', 1.0), B(1327, 52, 3, 1, 'kiosk', 1.0),          // Винтик, Клёпа, (Рита)
   B(1357, 32, 14, 10, 'pile', 6),                                                // сама Гора: хлам до неба
   B(1342, 40, 6, 2.4, 'container', 2.6), B(1287, 34, 2.4, 6, 'container', 2.6), B(1287, 88, 6, 2.4, 'container', 2.6), B(1317, 90, 6, 2.4, 'container', 2.6), B(1372, 46, 2.4, 6, 'container', 2.6),
@@ -252,7 +268,7 @@ export const PLACE_BOXES: Box[] = [
   ...SPOT_BOXES,
   ...VOLNA_BOXES, ...TREE_BOXES, ...PROP_BOXES,
   ...TOWN_BOXES,
-  ...ZAVTRA_GATE_BOXES, ...EXPO_KPP_BOXES,
+  ...ZAVTRA_GATE_BOXES, ...EXPO_KPP_BOXES, ...EXPO_ENTRY_BOXES,
 ];
 
 /** Помещения мест (путь ИИ через дверь; open — двор под открытым небом, от бури не спасает) */
@@ -311,7 +327,7 @@ export const DWELLERS: Dweller[] = [
     look: L('m', 0, 'Hair_Long', '#b8a888', '#c9b28a', '#5a5040', { mood: 'calm', beard: true, build: 0.7 }) },
   // Посёлок «Изделие» (M6.5 П1), персонажи долины (П13) и Пост «Элеватор» (П15)
   ...IZDELIE_DWELLERS,
-  ...VALLEY_LEGENDS_NPCS.filter(n => !n.existingInIzdelie).map(n => ({ id: n.id, name: n.name, x: n.x, z: n.z, yaw: n.yaw, town: n.town, talk: true, look: n.look, pockets: n.pockets })),
+  ...VALLEY_LEGENDS_NPCS.filter(n => !n.existingInIzdelie).map(n => ({ id: n.id, name: n.name, x: n.x, z: n.z, yaw: n.yaw, town: n.town, talk: true, look: n.look, pockets: n.pockets, gone: n.gone })),
   ...UNION_DWELLERS,
   ...FORT_DWELLERS,
   // Убежище 156 «Тихий Эфир» (В1): жители внутри (town v156), после совета — у двери и в Сухом Ключе
@@ -329,6 +345,8 @@ export const DWELLERS: Dweller[] = [
   ...EXPO_DWELLERS,
   // люди «Прогресса» вместо окон: кассы, меняла, экскурсовод, лифтёр (legends/progress.ts)
   ...PROGRESS_DWELLERS, ...PROGRESS_FOLK,
+  // Сто первый: кассирша Арки и барахольщики у Арки (legends/slums.ts, #121, #126)
+  ...SLUM_FOLK,
 ];
 /** Дети и пленники: карманов нет */
 const behind = (d: Dweller, k = d.back ?? 1): [number, number] => [d.x - Math.sin(d.yaw) * k, d.z - Math.cos(d.yaw) * k];
@@ -370,7 +388,8 @@ export const PLACE_INTERACT: PlaceUse[] = [
   ...FORT_INTERACT,
   ...VOLNA_INTERACT, ...EFIR_INTERACT, ...TREE_INTERACT,
   ...ZAVTRA_INTERACT,
-  ...PLATEAU_INTERACT,
+  ...EXPO_ENTRY_INTERACT,
+  ...PLATEAU_INTERACT, ...PROSPEKT_INTERACT,
   ...HALL_INTERACT,
   ...M11_INTERACT,
   ...VAULT_INTERACT,
@@ -573,7 +592,7 @@ export const PLACE_DIALOGS: Record<string, Record<string, DlgNode>> = {
       { text: 'Пока.', ok: 'bye' },
     ] },
     about: { who: 'Голова Гайка', text: 'Винтик продаёт и чинит стволы, Клёпа — хлам, Бинт штопает, у Люси в «Шестерёнке» наливают. Тронете чужое — ополчение дважды не спрашивает.', options: [{ text: 'Понял.', ok: 'bye' }] },
-    king: { who: 'Голова Гайка', text: 'Сидит в Колесе, южнее Сухого Ключа. Его ребята сожгли наш обоз. Принесёте весть, что Король больше не король, — двести крышек из городской кассы.', options: [
+    king: { who: 'Голова Гайка', text: 'Сидит в Колесе, к северу от Сухого Ключа, по тропе. Его ребята сожгли наш обоз. Принесёте весть, что Король больше не король, — двести крышек из городской кассы.', options: [
       { text: 'Берёмся.', ok: 'king_ok' },
       { text: 'Подумаем.', ok: 'bye' },
     ] },
@@ -608,6 +627,7 @@ export const PLACE_DIALOGS: Record<string, Record<string, DlgNode>> = {
   ...M11_DIALOGS,
   ...EXPO_DIALOGS,
   ...PROGRESS_DIALOGS,
+  ...SLUM_DIALOGS,
   v156_vershinin: { ...V156_DIALOGS.v156_vershinin, ...wanted('Смотритель Платон Вершинин', 'Кража в моём убежище? Сто двадцать крышек в фонд порядка. Или Дымов проводит вас к люку.', TOWNS.v156.fine, 55) },
   v189_sema: { ...V189_DIALOGS.v189_sema, ...wanted('Сёма «Чёт» Бубнов', 'Ой-ой, у гостей пропадают вещи, а банкомёты всё пишут. Сто крышек в кассу — и я ничего не видел.', TOWNS.v189.fine, 50) },
   // торговый обоз (случайное событие): поторговать, отнять груз или разойтись

@@ -49,4 +49,5 @@ if (typeof globalThis.ProgressEvent === 'undefined') globalThis.ProgressEvent = 
 process.on('unhandledRejection', () => {});
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 globalThis.__WC_WHERE = process.env.WC_WHERE !== '0';   // сборщик Build помнит строку каждого куска (Vault.tsx, whereOf)
+globalThis.__WC_ALL = true;   // подгружаемое по расстоянию (Salvage.tsx) рисуется всё: проверка смотрит мир целиком, а не вокруг одного игрока
 Error.stackTraceLimit = 20;

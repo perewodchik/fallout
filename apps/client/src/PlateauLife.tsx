@@ -6,7 +6,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
   PLATEAU, SPEAKERS, POSTER_POSTS, RECRUITER, PETRUSHKAS, GARLAND_POLES, SLUM_CLUTTER, LAUNDRY, SLUM_SHACKS, FIRE_BARRELS,
-  PROSPECT_LAMPS, ALLEY_LAMPS, SLUM_LAMPS, ALLEY_LAMP_X, SLUM_LAMP_Z, FIRE_Z, FOLK_PROPS, KVASS, KVASS_CUP, PLATEAU_BOXES, PLATEAU_X0, randomLook, type Look,
+  PROSPECT_LAMPS, ALLEY_LAMPS, SLUM_LAMPS, ALLEY_LAMP_X, SLUM_LAMP_Z, FIRE_Z, FOLK_PROPS, KVASS, KVASS_CUP, PLATEAU_BOXES, SLUM_BOXES, PLATEAU_X0, randomLook, type Look,
 } from '@db/shared';
 import { net } from './net';
 import { Inst, Sign, type P as InstP } from './Surface';
@@ -79,7 +79,8 @@ function Recruiter() {
   const pole = useMemo(() => pbr('weathered_planks', 1, { proj: true, color: '#7a6550' }), []);   // древко: узор по метрам, а не растянут на 3 м
   const g = useRef<THREE.Group>(null!);
   useFrame((_, dt) => { if (!ch) return; const dx = net.me.x - W(RECRUITER.x), dz = net.me.z - RECRUITER.z; if (Math.hypot(dx, dz) < 15) g.current.rotation.y = THREE.MathUtils.lerp(g.current.rotation.y, Math.atan2(dx, dz), Math.min(1, dt * 3)); ch.update(dt); });
-  return <group ref={g} position={[W(RECRUITER.x), 0, RECRUITER.z]} rotation-y={RECRUITER.yaw}>
+  // resident: коробка тела в plateau.ts стоит на его месте — проверка мира знает, что это человек
+  return <group ref={g} position={[W(RECRUITER.x), 0, RECRUITER.z]} rotation-y={RECRUITER.yaw} userData={{ resident: true }}>
     {ch && <primitive object={ch.root} />}
     <mesh position={[0.45, 1.6, 0.1]} material={pole} raycast={noRay}><cylinderGeometry args={[0.03, 0.03, 3.2, 6]} /></mesh>
     <mesh position={[0.45, 2.75, 0.14]} material={mat} raycast={noRay} castShadow><planeGeometry args={[0.8, 1.2]} /></mesh>
@@ -89,13 +90,16 @@ function Recruiter() {
 // ——— ночная подсветка ———
 const NEON_BASE: [keyof ReturnType<typeof MT>, number][] = [['cyan', 2.4], ['pinkN', 2.4], ['goldN', 2.4], ['redN', 2.8], ['greenN', 2.4], ['lampN', 2]];
 const BEAM = new THREE.MeshBasicMaterial({ color: '#fff3c8', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
-const POOL = new THREE.MeshBasicMaterial({ color: '#ffd58a', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+/** Пятно света под фонарём: мягкий спад от середины к краю (#132: ровный диск с резким краем читался наклейкой, а не светом) */
+const poolTex = () => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d')!, gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  for (const [o, a] of [[0, 1], [0.25, 0.8], [0.55, 0.38], [0.8, 0.12], [1, 0]] as const) gr.addColorStop(o, `rgba(255,255,255,${a})`); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); return t; };
+const POOL = new THREE.MeshBasicMaterial({ color: '#ffd58a', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, map: poolTex() });
 function NightGlow() {
   const beams = useRef<THREE.Group>(null!), pools = useRef<THREE.InstancedMesh>(null!);
   const S = P.spire, top = S.h + S.towerH;
   const beamGeo = useMemo(() => { const g = new THREE.ConeGeometry(16, 360, 24, 1, true); g.translate(0, -180, 0); g.rotateX(Math.PI); return g; }, []);   // вершина в 0, раструб — вверх
   const spots = useMemo(() => { const out: [number, number][] = []; for (const x of PROSPECT_LAMPS) for (const s of [-1, 1]) out.push([x, P.prospect.z + s * P.prospect.lamps]); for (const z of ALLEY_LAMPS) for (const s of [-1, 1]) out.push([s * ALLEY_LAMP_X, z]); for (const x of SLUM_LAMPS) out.push([x, SLUM_LAMP_Z]); return out; }, []);
-  const poolMesh = useMemo(() => { const g = new THREE.CircleGeometry(4.5, 24); g.rotateX(-Math.PI / 2); const m = new THREE.InstancedMesh(g, POOL, spots.length); const o = new THREE.Object3D();
+  const poolMesh = useMemo(() => { const g = new THREE.CircleGeometry(6, 32); g.rotateX(-Math.PI / 2); const m = new THREE.InstancedMesh(g, POOL, spots.length); const o = new THREE.Object3D();
     spots.forEach(([x, z], i) => { o.position.set(W(x), 0.06, z); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.raycast = noRay; m.renderOrder = 2; return m; }, [spots]);
   useFrame(({ clock }) => {
     const n = dark() ? 0 : SKY.night * half(), t = clock.elapsedTime, M = MT();
@@ -103,7 +107,7 @@ function NightGlow() {
     for (const [k, base] of NEON_BASE) (M[k] as THREE.MeshStandardMaterial).emissiveIntensity = dark() || noAds() || !all && i++ % 2 ? 0.05 : base * (0.55 + 0.9 * n);
     (M.winLit as THREE.MeshStandardMaterial).emissiveIntensity = (dark() ? 0 : SKY.night) * 2.6;   // Квартал питается от города: в темноте Открытия гаснет
     (M.winSlum as THREE.MeshStandardMaterial).emissiveIntensity = SKY.night * (1.7 + Math.sin(t * 7.3) * 0.09 + Math.sin(t * 2.1) * 0.11);   // керосинки чуть дрожат
-    BEAM.opacity = 0.055 * n; POOL.opacity = 0.22 * n; beams.current.visible = n > 0.05; pools.current.visible = n > 0.05;
+    BEAM.opacity = 0.055 * n; POOL.opacity = 0.42 * n; beams.current.visible = n > 0.05; pools.current.visible = n > 0.05;
     beams.current.children.forEach((b, i) => { b.rotation.set(0.42 + Math.sin(t * 0.21 + i) * 0.12, t * 0.12 + i * Math.PI / 2, 0, 'YXZ'); });
   });
   return <>
@@ -230,8 +234,10 @@ function FolkProps() {
         const r = rnd(5); for (let i = 0; i < 5; i++) bx('cream', -0.5 + i * 0.25, 0.92 + r() * 0.03, 0.1 * (r() - 0.5), 0.22, 0.03 + r() * 0.04, 0.3);
         for (const u of [-0.66, 0.66]) bx('steel', u, 1.35, -0.3, 0.04, 0.9, 0.04); bx('canvasR', 0, 1.82, 0, 1.6, 0.04, 1.0); }
       if (kind === 'easel') { leg('planks', -0.3, -0.1, 1.75, 0, 0.02); leg('planks', 0.3, -0.1, 1.75, 0, 0.02); leg('planks', 0, 0.35, 1.7, 0, 0.0);
-        bx('planks', 0, 0.85, -0.06, 0.66, 0.04, 0.06); bx('cream', 0, 1.2, -0.1, 0.62, 0.68, 0.03); bx('sky', 0, 1.3, -0.12, 0.58, 0.4, 0.01); bx('white', 0, 1.12, -0.125, 0.06, 0.4, 0.01); }   // голубое небо и белый Шпиль
-      if (kind === 'cooler') { bx('white', 0, 0.42, 0, 0.88, 0.7, 0.58); bx('sky', 0, 0.8, 0, 0.9, 0.06, 0.6); bx('pink', 0, 0.45, 0.295, 0.6, 0.18, 0.01); for (const u of [-0.35, 0.35]) cy('dark', u, 0.07, -0.2, 0.07, 0.06, [0, 0, Math.PI / 2]); }
+        bx('planks', 0, 0.85, -0.06, 0.66, 0.04, 0.06); bx('cream', 0, 1.2, -0.1, 0.62, 0.68, 0.03);
+        bx('planks', 0, 1.555, -0.1, 0.1, 0.05, 0.05);   // верхний зажим подрамника
+        { const [x, z] = at(0, -0.127), g = new THREE.PlaneGeometry(0.58, 0.64); k.add('painting', g, x, 1.2, z, [0, ry + Math.PI, 0]); } }   // картина маслом (PlateauKit paintingTex): Шпиль над партером, правая треть — карандаш
+      if (kind === 'cooler') { bx('white', 0, 0.42, 0, 0.88, 0.7, 0.58); bx('mint', 0, 0.8, 0, 0.9, 0.06, 0.6); bx('pink', 0, 0.45, 0.295, 0.6, 0.18, 0.01); for (const u of [-0.35, 0.35]) cy('dark', u, 0.07, -0.2, 0.07, 0.06, [0, 0, Math.PI / 2]); }
       if (kind === 'trolley') { bx('teal', 0, 0.5, 0.05, 0.6, 0.8, 0.7); bx('dark', 0, 0.92, 0.05, 0.64, 0.04, 0.74); cy('dark', 0, 0.12, -0.35, 0.12, 0.62, [0, 0, Math.PI / 2]);
         bx('steel', 0, 1.0, -0.45, 0.5, 0.03, 0.03); leg('planks', 0.25, 0.5, 1.3, 0.28, 0.42); bx('mustard', 0.25, 0.08, 0.62, 0.32, 0.14, 0.1); }   // метла прислонена к баку
       if (kind === 'tub') { cy('steel', 0, 0.22, 0, 0.44, 0.44, undefined, 0.38); cy('water', 0, 0.4, 0, 0.42, 0.02); bx('cream', 0.1, 0.43, 0.05, 0.3, 0.04, 0.25);
@@ -266,7 +272,7 @@ function FolkProps() {
  *  Общий Litter.tsx плато не покрывает (там места пустоши), поэтому здесь свой; в шаге от коробок, не под ногами у стен */
 function SlumLitter() {
   const make = useMemo(() => (k: Kit) => {
-    const r = rnd(2077), solid = PLATEAU_BOXES.filter(b => b.kind !== 'bound' && b.kind !== 'water');
+    const r = rnd(2077), solid = [...PLATEAU_BOXES, ...SLUM_BOXES].filter(b => b.kind !== 'bound' && b.kind !== 'water' && (b.y ?? 0) < 1);
     const free = (x: number, z: number) => !solid.some(b => Math.abs(b.x - PLATEAU_X0 - x) < b.w / 2 + 0.35 && Math.abs(b.z - z) < b.d / 2 + 0.35);
     const nearWall = (x: number, z: number) => solid.some(b => b.h > 1.5 && Math.abs(b.x - PLATEAU_X0 - x) < b.w / 2 + 2.5 && Math.abs(b.z - z) < b.d / 2 + 2.5);
     const E = P.edge; let n = 0;

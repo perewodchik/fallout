@@ -15,3 +15,5 @@ export * from './union.ts';
 export * from './casino.ts';
 export * from './zavtra.ts';
 export * from './plateau.ts';
+export * from './plateauPark.ts';
+export * from './prospekt.ts';

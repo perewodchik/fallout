@@ -4,7 +4,7 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { PLATEAU, SLUM_FRONT, SLUM_FRONT_Z, SLUM_SHOPS, SLUM_HEAPS, SLUM_WRECKS, slumFrontH, SERP_GATE_Z, inPlateau, randomLook, type Look } from '@db/shared';
+import { PLATEAU, SLUM_FRONT, SLUM_FRONT_Z, SLUM_SHOPS, SLUM_HEAPS, SLUM_WRECKS, slumFrontH, SERP_GATE_Z, inPlateau, randomLook, houseDoorDx, houseRoom, SHOP_FLOOR, shopWalk, type Look } from '@db/shared';
 import { Kit, Built, MT, rnd, W, noRay, std, type MK } from './PlateauKit';
 import { Inst, Sign, type P as InstP } from './Surface';
 import { wreckGeo, HULK } from './Places';
@@ -19,23 +19,46 @@ const CLOTH: MK[] = ['canvasR', 'canvasG', 'cream', 'sky', 'pink'];
 /** Дом: корпус в штукатурке, цоколь, пояс над лавкой, окна с переплётами и подоконниками, балконы с бельём, водосток, парапет, баки и антенны */
 function makeHouses(k: Kit) {
   const r = rnd(4041);
-  SLUM_FRONT.forEach(([x, z, w, d, f, shop]) => {
-    const H = slumFrontH(f), skin = SKINS[Math.floor(r() * SKINS.length)], front = FZ;
-    k.box(skin, W(x), H / 2, z, w, H, d, 0, 2);
+  SLUM_FRONT.forEach(([x, z, w, d, f, shop], hi) => {
+    const H = slumFrontH(f), skin = SKINS[Math.floor(r() * SKINS.length)], front = FZ, walk = shopWalk(shop);
+    // в лавку входят (#113, slumRooms.ts): корпус над лавкой и подсобка — коробками, первый этаж — стены с витринами и проёмом
+    if (!walk) k.box(skin, W(x), H / 2, z, w, H, d, 0, 2);
+    else { const D = houseRoom(d), zb = front - D, back = zb - (z - d / 2), F = SHOP_FLOOR;
+      k.box(skin, W(x), (F + H) / 2, z, w, H - F, d, 0, 2); if (back > 0.05) k.box(skin, W(x), F / 2, (z - d / 2 + zb) / 2, w, F, back, 0, 2);
+      for (const s of [-1, 1]) k.box(skin, W(x + s * (w / 2 - 0.15)), F / 2, zb + D / 2, 0.3, F, D); }
     k.box('concrete', W(x), 0.35, front + 0.06, w + 0.12, 0.7, 0.14);
     k.box('concrete', W(x), 3.85, front + 0.16, w + 0.24, 0.26, 0.36);
     k.box('concrete', W(x), H + 0.3, z, w + 0.3, 0.6, d + 0.3);
     for (const s of [-1, 1]) k.box('concrete', W(x + s * (w / 2 - 0.2)), H / 2, front + 0.08, 0.42, H, 0.18);   // лопатки по углам
     k.cyl('steel', W(x + w / 2 - 0.6), H / 2 + 0.2, front + 0.32, 0.07, H + 0.4, 0.07, 6);   // водосток
     // первый этаж: лавка — витрины, дверь, вывеска на фризе, тент; жильё — окна заколочены
-    const dx = (r() - 0.5) * Math.max(0, w - 5), door = W(x + dx);
-    k.box('concrete', door, 1.2, front + 0.05, 1.5, 2.5, 0.1); k.box(shop >= 0 ? 'dark' : 'planks', door, 1.12, front + 0.12, 1.15, 2.24, 0.06);   // полотно на 2 см впереди цоколя: лицом в лицо мерцало
+    r(); const dx = houseDoorDx(hi, w, x), door = W(x + dx);   // дверь — общая со столкновениями (slumRooms.ts); жребий r() оставлен, чтобы облик домов не сменился
     const left = x - w / 2 + 0.7, right = x + w / 2 - 0.7, dl = x + dx - 1.05, dr = x + dx + 1.05;
+    if (!walk && shop >= 0) {   // казино «Подкова» (#128): дверь обита дерматином на гвоздях, латунная ручка, над ней — голая лампа; E — в зал (halls.ts)
+      k.box('concrete', door, 1.2, front + 0.05, 1.5, 2.5, 0.1); k.box('rust', door, 1.12, front + 0.12, 1.2, 2.24, 0.04); k.box('canvasR', door, 1.1, front + 0.15, 1.04, 2.04, 0.03);
+      for (let a = 0; a < 6; a++) for (let b = 0; b < 4; b++) k.sphere('gold', door - 0.39 + b * 0.26, 0.3 + a * 0.33, front + 0.165, 0.02);
+      k.box('gold', door + 0.38, 1.05, front + 0.2, 0.05, 0.28, 0.05); k.box('concrete', door, 0.06, front + 0.45, 1.6, 0.12, 0.8);   // ручка, ступенька
+      k.box('steel', door, 2.58, front + 0.25, 0.04, 0.04, 0.4); k.sphere('lampN', door, 2.5, front + 0.45, 0.08);
+    } else if (!walk) {   // жильё: дверь заколочена крест-накрест, накладка с замком (#113)
+      k.box('concrete', door, 1.2, front + 0.05, 1.5, 2.5, 0.1); k.box('planks', door, 1.12, front + 0.12, 1.15, 2.24, 0.06);   // полотно на 2 см впереди цоколя: лицом в лицо мерцало
+      for (const a of [-1, 1]) k.add('planks', new THREE.BoxGeometry(1.5, 0.16, 0.05), door, 1.15, front + 0.18, [0, 0, a * 1.0]);
+      k.box('steel', door + 0.42, 1.1, front + 0.2, 0.05, 0.22, 0.03); k.box('dark', door + 0.42, 0.96, front + 0.21, 0.1, 0.11, 0.04);
+    } else {   // лавка: фасадная стена первого этажа вокруг витрин и проёма, коробка двери, полотно распахнуто внутрь
+      const F = SHOP_FLOOR, d0 = x + dx - 0.6, d1 = x + dx + 0.6, gaps = ([[left, dl], [dr, right]] as [number, number][]).filter(([a, b]) => b - a >= 1.2);
+      const solid: [number, number][] = []; let at = x - w / 2; for (const [a, b] of [...gaps, [d0, d1]].sort((p, q) => p[0] - q[0])) { if (a - at > 0.02) solid.push([at, a]); at = b; } if (x + w / 2 - at > 0.02) solid.push([at, x + w / 2]);
+      for (const [a, b] of solid) k.box(skin, W((a + b) / 2), F / 2, front - 0.15, b - a, F, 0.3);
+      for (const [a, b] of gaps) { k.box(skin, W((a + b) / 2), 0.31, front - 0.15, b - a, 0.62, 0.3); k.box(skin, W((a + b) / 2), (2.48 + F) / 2, front - 0.15, b - a, F - 2.48, 0.3); }
+      k.box(skin, door, (2.3 + F) / 2, front - 0.15, 1.2, F - 2.3, 0.3);
+      for (const s of [-1, 1]) k.box('concrete', door + s * 0.68, 1.2, front + 0.05, 0.16, 2.5, 0.12); k.box('concrete', door, 2.38, front + 0.05, 1.5, 0.16, 0.12); k.box('concrete', door, 0.03, front - 0.1, 1.2, 0.06, 0.5);
+      k.box('dark', door - 0.57, 1.12, front - 0.62, 0.05, 2.2, 1.1); k.box('gold', door - 0.6, 1.05, front - 1.05, 0.04, 0.04, 0.14);   // полотно у косяка, ручка
+    }
     for (const [a, b] of [[left, dl], [dr, right]] as [number, number][]) {
       if (b - a < 1.2) continue; const cx = W((a + b) / 2), ww = b - a;
-      k.box('concrete', cx, 1.55, front + 0.05, ww + 0.16, 2.06, 0.1);
-      if (shop >= 0) {
-        k.box('winSlum', cx, 1.55, front + 0.1, ww - 0.1, 1.86, 0.04);   // стекло за гранью цоколя, а не в ней; лавка ночью светится
+      if (!walk && shop < 0) k.box('concrete', cx, 1.55, front + 0.05, ww + 0.16, 2.06, 0.1);
+      else if (!walk) { k.box('concrete', cx, 1.55, front + 0.02, ww + 0.16, 2.06, 0.04); k.box('winSlum', cx, 1.55, front + 0.05, ww - 0.1, 1.86, 0.03); for (let m = a + 0.9; m < b - 0.4; m += 0.9) k.box('planks', W(m), 1.55, front + 0.09, 0.12, 1.9, 0.04); }   // «Подкова»: окна закрашены изнутри, светятся ночью, заколочены рейками
+      else { k.box('concrete', cx, 0.56, front + 0.05, ww + 0.16, 0.08, 0.36); k.box('concrete', cx, 2.54, front + 0.05, ww + 0.16, 0.12, 0.12); for (const s of [-1, 1]) k.box('concrete', cx + s * (ww / 2 + 0.02), 1.55, front + 0.05, 0.12, 2.0, 0.12); }
+      if (walk) {
+        k.box('glass', cx, 1.55, front + 0.0, ww - 0.1, 1.86, 0.03);   // витрина прозрачная: видно прилавок и товар (раньше — тёмное стекло)
         for (let m = a + 1.6; m < b - 0.6; m += 1.6) k.box('concrete', W(m), 1.55, front + 0.14, 0.08, 1.86, 0.05);
         if (r() < 0.45) { const down = 0.4 + r() * 0.5; k.box('shutter', cx, 2.5 - down * 0.93, front + 0.17, ww, down * 1.86, 0.05); }
       } else for (let p = 0; p < 4; p++) k.add('planks', new THREE.BoxGeometry(ww - 0.1, 0.32, 0.05), cx, 0.9 + p * 0.42, front + 0.13, [0, 0, (r() - 0.5) * 0.08]);
@@ -121,16 +144,12 @@ export function makeMesas(k: Kit, drop: number) {
 /** Вывески лавок, ворот Серпантина и указатели к нему вдоль улицы */
 function Signs() {
   const shops = SLUM_FRONT.filter(h => h[5] >= 0);
-  const pointers = [-125, -75, 45, 95, 140], pz = P.road.z + 7;   // указатели на северной обочине, между фонарями
+  // указатели «СЕРПАНТИН» на столбах — SlumOverhaul.tsx (#114)
   return (
     <>
       {shops.map(([x, , w, , , s]) => { const S = SLUM_SHOPS[s]; return <Sign key={s} text={S.name} sub={S.sub} pos={[W(x), 3.2, FZ + 0.18]} w={Math.min(w - 1.8, 7.2)} color={S.color} />; })}
       <Sign text="ВНИЗ, В ДОЛИНУ" sub="Серпантин · до ворот Выставки в долине" pos={[W(P.edge.x0 + 2.75), 5.25, SERP_GATE_Z]} rot={Math.PI / 2} w={9} color={PAL.amber} />
       <Sign text="СТО ПЕРВЫЙ КИЛОМЕТР" sub="до Выставки — рукой подать" pos={[W(P.edge.x0 + 2.25), 5.25, SERP_GATE_Z]} rot={-Math.PI / 2} w={9} color={PAL.amber} />
-      {pointers.map(x => <group key={x}>
-        <mesh position={[W(x), 1.4, pz]} material={MT().steel}><cylinderGeometry args={[0.05, 0.05, 2.8, 6]} /></mesh>
-        <Sign text="◄ СЕРПАНТИН" sub="в долину" pos={[W(x), 2.55, pz]} rot={Math.PI / 2} w={2.4} color={PAL.amber} />
-      </group>)}
     </>
   );
 }

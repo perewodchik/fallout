@@ -24,6 +24,8 @@ export const IZDELIE = {
   bell: [736.5, -18] as [number, number],
   /** Арка «МЫ СТРОИМ УТРО» над воротами */
   arch: [750, 19.6] as [number, number],
+  /** Фонарные столбы улицы (загораются при «Солнце-2») */
+  lamps: [[742, 10], [758, 10], [738, -8], [762, -8]] as [number, number][],
 };
 
 /** Тропа от восточной дороги к воротам Изделия */
@@ -56,12 +58,31 @@ export const IZDELIE_HUTS: IzHut[] = [
 ];
 
 /** Объекты внутри Изделия (без стен изб и периметра — они добавляются в places.ts) */
+/** Корпус «Изделия № 7»: цилиндр длиной с автобус и носовой обтекатель, ушедший в глину. Поворот — Euler XYZ группы (Izdelie.tsx).
+ *  Вид и коробки — отсюда: одна коробка 2,8 × 5,6 вдоль z стояла поперёк корпуса, развёрнутого на 33°, и в хвост входили на метр */
+export const BOMB7 = { y: 1.6, dz: 0.15, rot: [-0.44, 0.58, 0.06] as [number, number, number], len: 5.8, r: 1.12, nose: 1.9, noseR: 1.05 };
+/** Ось корпуса: точка на расстоянии t от середины (t < 0 — к носу). [x, y, z] относительно IZDELIE.bomb */
+export const bomb7Axis = (t: number): [number, number, number] => {
+  const [ax, ay] = BOMB7.rot, d = [Math.sin(ay), -Math.cos(ay) * Math.sin(ax), Math.cos(ay) * Math.cos(ax)];
+  return [d[0] * t, BOMB7.y + d[1] * t, BOMB7.dz + d[2] * t];
+};
+function bomb7Boxes(): Box[] {
+  const [bx, bz] = IZDELIE.bomb, yaw = BOMB7.rot[1], c = Math.abs(Math.cos(yaw)), s = Math.abs(Math.sin(yaw)), t0 = -BOMB7.len / 2 - BOMB7.nose * 0.75, t1 = BOMB7.len / 2, n = 8, seg = (t1 - t0) / n;
+  return Array.from({ length: n }, (_, i) => {
+    const t = t0 + seg * (i + 0.5), [x, y, z] = bomb7Axis(t), r = t < -BOMB7.len / 2 ? BOMB7.noseR * (t + BOMB7.len / 2 + BOMB7.nose) / BOMB7.nose : BOMB7.r;
+    const L = seg * Math.hypot(Math.sin(yaw), Math.cos(yaw) * Math.cos(BOMB7.rot[0])), W = r * 1.8;   // на поясе срез корпуса уже диаметра
+    return B(bx + x, bz + z, L * s + W * c, L * c + W * s, 'bomb', y + r);
+  });
+}
+
 export const IZDELIE_PROPS: Box[] = [
   // Ворота-вагоны по бокам от проёма [618, 630]
+  ...[-4.8, 4.8].map(dx => B(IZDELIE.arch[0] + dx, IZDELIE.arch[1], 1.15, 1.15, 'prop', 5.8)),   // столбы арки «МЫ СТРОИМ УТРО» (Izdelie.tsx) — сквозь них проходили
   B(739, 20, 8, 2.8, 'wagon', 3.4),
   B(761, 20, 8, 2.8, 'wagon', 3.4),
-  // «Изделие № 7» в центре чаши
-  B(750, -18, 2.8, 5.6, 'bomb', 3.4),
+  // «Изделие № 7» в центре чаши: корпус лежит наискось, коробки — цепочкой по его оси (BOMB7)
+  ...bomb7Boxes(),
+  ...IZDELIE.lamps.map(([x, z]) => B(x, z, 0.2, 0.2, 'pillar', 4.3)), ...[-0.95, 0.95].map(dz => B(IZDELIE.bell[0], IZDELIE.bell[1] + dz, 0.2, 0.2, 'pillar', 3.3)),   // фонари и стойки звонницы
   // Внутри построек
   B(725.6, 5.6, 4.4, 0.8, 'desk', 1.1), // стойка бара «Последний звонок»
   B(721.4, 7.6, 1.0, 0.8, 'safe', 1.2),        // сейф Варвары

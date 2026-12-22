@@ -126,8 +126,10 @@ function Wrecks() {
     return out;
   }, []);
   const t = useRef(0);
+  // userData.lods — как у моделей в Surface.tsx: проверка мира (tools/world-check) ставит все копии на ближнюю ступень; без этого остовы в неё не попадали вовсе
+  const grp = useMemo(() => { const g = new THREE.Group(); for (const l of lods) g.add(l.group); g.userData.lods = lods; return g; }, [lods]);
   useFrame((_, dt) => { if ((t.current -= dt) > 0) return; t.current = 0.25; for (const l of lods) l.update(net.me.x, net.me.z); });   // как куски земли в Wasteland: от игрока
-  return <>{lods.map((l, i) => <primitive key={i} object={l.group} />)}</>;
+  return <primitive object={grp} />;
 }
 
 // ——— Гора: куча хлама из листов, ящиков, бочек и покрышек ———
@@ -139,7 +141,9 @@ function Pile({ b }: { b: Box }) {
       const u = r() * 2 - 1, v = r() * 2 - 1, rad = Math.hypot(u, v); if (rad > 1) continue;
       const h = b.h * Math.pow(1 - rad, 0.8) * (0.7 + r() * 0.3), y = r() * h;
       const sx = 0.6 + r() * 2.2, sy = 0.2 + r() * 1.0, sz = 0.6 + r() * 2.2;
-      j.push(new THREE.Matrix4().compose(new THREE.Vector3(b.x + u * b.w / 2, y, b.z + v * b.d / 2), new THREE.Quaternion().setFromEuler(new THREE.Euler((r() - 0.5) * 1.2, r() * 6.3, (r() - 0.5) * 1.2)), new THREE.Vector3(sx, sy, sz)));
+      // то, что торчит выше колена, не вылезает за коробку кучи: иначе край листа на высоте пояса проходили насквозь (check:world)
+      const ext = y + sy > 0.7 ? Math.hypot(sx, sz) / 2 : 0, kx = Math.max(0, b.w / 2 - ext), kz = Math.max(0, b.d / 2 - ext);
+      j.push(new THREE.Matrix4().compose(new THREE.Vector3(b.x + u * kx, y, b.z + v * kz), new THREE.Quaternion().setFromEuler(new THREE.Euler((r() - 0.5) * 1.2, r() * 6.3, (r() - 0.5) * 1.2)), new THREE.Vector3(sx, sy, sz)));
       c.push(new THREE.Color(PAL[Math.floor(r() * PAL.length)]));
     }
     for (let i = 0; i < 26; i++) {
@@ -479,7 +483,7 @@ export function Places() {
     <group name="places">
       <Tyres />
       <Wrecks />
-      {PLACE_BOXES.map((b, i) => inFort(b) || b.kind === 'prop' || builtHut(b) ? null : <PBox key={i} b={b} i={i} />)}
+      {PLACE_BOXES.map((b, i) => inFort(b) || b.kind === 'prop' || b.kind === 'bound' || builtHut(b) ? null : <PBox key={i} b={b} i={i} />)}
       <Arsenal />
       <Spots />
       <TownLife />

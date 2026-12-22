@@ -1,7 +1,7 @@
 // Форт «Арсенал-9», части сборки: стены с ходом поверху, бастионы, лестницы, коробка здания с окнами и полной крышей, мебель.
 // Размеры — packages/shared/src/legends/arsenal.ts. Сами здания и двор собирает Fort.tsx
 import * as THREE from 'three';
-import { BASTION, BASTIONS, FORT_GATE_BAGS, FORT_HEDGEHOGS, FORT_TEETH, RAMPARTS, buttressAlong, FORT, FORT_HUTS, FORT_PARAPETS, FORT_STAIRS, GATE_HOUSE, GATE_ROOM, terrainAt } from '@db/shared';
+import { BASTION, BASTIONS, FORT_GATE_BAGS, GATE_BUTTRESSES, FORT_HEDGEHOGS, FORT_TEETH, RAMPARTS, buttressAlong, FORT, FORT_HUTS, FORT_PARAPETS, FORT_STAIRS, GATE_HOUSE, GATE_ROOM, terrainAt } from '@db/shared';
 import type { Build, Mat, V3 } from './Vault';
 import { makeApc, makeTruck } from './fortVehicles';
 
@@ -66,9 +66,10 @@ export function makeWalls(b: Build) {
   // надвратная башня: два сплошных основания, комната с бойницами, створки, герса, прожекторы
   for (const s of [-1, 1]) {
     const z = gate.z + s * 7; b.box('concrete', G.x, WH / 2, z, G.w, WH, 6).box('slab', G.x, 0.6, z, G.w + 0.4, 1.2, 6.2).box('dark', G.x, 1.24, z, G.w + 0.24, 0.1, 6.1);
-    for (const e of [-1, 1]) b.box('steel', G.x + e * G.w / 2, WH / 2 + 0.3, z - s * 2.95, 0.34, WH + 0.6, 0.34).box('hazard', G.x + e * (G.w / 2 + 0.02), 1.9, z - s * 2.6, 0.04, 2.6, 0.5).box('concrete', G.x + e * (G.w / 2 + 0.2), WH / 2 - 0.2, z + s * 2.2, 0.5, WH - 0.4, 1);
+    for (const e of [-1, 1]) b.box('steel', G.x + e * G.w / 2, WH / 2 + 0.3, z - s * 2.95, 0.34, WH + 0.6, 0.34).box('hazard', G.x + e * (G.w / 2 + 0.02), 1.9, z - s * 2.6, 0.04, 2.6, 0.5);
     b.box('steel', G.x - 6.2, 2, gate.z + s * 3.86, 4, 3.9, 0.22).box('hazard', G.x - 6.2, 1, gate.z + s * 3.74, 3.9, 0.4, 0.02); for (const y of [0.5, 2, 3.5]) b.box('dark', G.x - 6.2, y, gate.z + s * 3.71, 4, 0.18, 0.1); for (const k of [-1.9, 0, 1.9]) b.box('dark', G.x - 6.2 + k, 2, gate.z + s * 3.72, 0.16, 3.9, 0.1);
   }
+  for (const [x, z] of GATE_BUTTRESSES) b.box('concrete', x, WH / 2 - 0.2, z, 0.5, WH - 0.4, 1);   // контрфорсы башен: место и коробка — arsenal.ts
   b.box('concrete', G.x, WH - 0.25, gate.z, G.w, 0.5, 8).box('steel', G.x + G.w / 2 + 0.05, WH - 0.1, gate.z, 0.2, 0.9, 8.4).box('slab', G.x, WH + 0.01, gate.z, G.w - 0.4, 0.04, 19.6); for (let i = 0; i < 4; i++) b.box('dark', G.x - 2.4 + i * 1.6, WH - 0.6, gate.z, 0.24, 0.22, 8); for (const k of [-2, 2]) b.box('lamp', G.x, WH - 0.55, gate.z + k, 3, 0.06, 0.2);
   for (const r of GATE_ROOM) b.box('concrete', r.x, (r.y! + r.h) / 2, r.z, r.w, r.h - r.y!, r.d);
   for (const e of [-1, 1]) { const x = G.x + e * (G.w / 2 - 0.2); b.box('steel', x, WH + 1.24, gate.z, 0.5, 0.08, 20).box('steel', x, WH + 2.18, gate.z, 0.5, 0.08, 20); for (let i = 0; i <= 8; i++) b.box('concrete', x, WH + 1.7, G.z0 + 0.2 + i * 2.45, 0.4, 1, 0.5); }

@@ -342,7 +342,11 @@ export class Towns {
       if (it.id.startsWith('union_track_')) { un.r03InspectClue(p, it.id.slice(12)); return true; }
       if (it.id.startsWith('union_stake_')) { un.on(p, { do: 'union_open', tab: 'r04' }); return true; }
       if (it.id === 'union_lift' && !['scouted', 'distracted'].includes(un.heistStep)) { un.loadSack(p); return true; }
-      if (it.id === 'union_lift') { un.on(p, { do: 'union_open', tab: 'heist' }); return true; }
+      // R02, ограбление в мире: каждый шаг делается у своего предмета, окно — только для ролей и плана
+      if (it.id === 'union_lift') { un.r02HeistAction(p, 'jam_lift'); return true; }
+      if (it.id === 'union_cashier') { un.r02HeistAction(p, 'distract'); return true; }
+      if (it.id === 'union_vault_lock') { un.r02HeistAction(p, 'crack_vault'); return true; }
+      if (it.id === 'union_drezina' && un.heistStep === 'vault_open') { un.r02HeistAction(p, 'loot_escape'); return true; }
       if (it.id === 'union_water') { un.waterBeds(p); return true; }
       if (it.id === 'union_photobooth') r.legends.union.on(p, { do: 'union_photo' });
       else r.legends.union.on(p, { do: 'union_open', tab: tabMap[it.id] ?? 'r02' });

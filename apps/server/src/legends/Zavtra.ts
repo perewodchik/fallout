@@ -3,11 +3,11 @@
 // — Обмен жетонов (zavtra_chip), 8 Правил посещения, штрафы, выдворение, расписание дня и 9 городских событий
 // — Компаньон Гид-7 (23 точки маршрута, апгрейды у Ладыги), слухи Аркаши, лифт Шпиля
 // — Полная серверная логика всех 14 заданий Z01–Z14, 6 финалов Z14 и таймер аварии «Солнца-1»
-import { INTERACT, hallAt, isBetween, skillValue } from '@db/shared';
+import { INTERACT, hallAt, isBetween, skillValue, tableOf } from '@db/shared';
 import {
   CASINOS, CASINO_IDS, CHIP_ITEM_ID, CHIP_RATES, RACERS, SEKACH_NPCS, SPORTLOTO_PRICE,
   addCasinoSuspicion, calcRaceOdds, checkCasinoAccess, createBlackjackShoe, createRng, createSekachGame,
-  emptyCasinoRecord, makeGameSeed, playDice, playRouletteTable, cleanRouletteBets, ROULETTE_SPIN_SEC, playSlots, playSportloto, recordCasinoResult,
+  emptyCasinoRecord, makeGameSeed, playDice, playRouletteTable, cleanRouletteBets, ROULETTE_SPIN_SEC, SLOT_SPIN_SEC, DICE_ROLL_SEC, playSlots, playSportloto, recordCasinoResult,
   resetDailyIfNeeded, settleRaceBet, shoeNeedsReshuffle, shoeTrueCount, simulateRace, startBlackjackRound,
   stepBlackjackRound, stepSekachGame,
   type BlackjackAction, type BlackjackRound, type BlackjackShoe, type CasinoGameId, type CasinoId,
@@ -18,7 +18,7 @@ import {
 import {
   ARKASHA_RUMORS, COSMOS_HEIST_BOARD, GUIDE7_TOUR_STOPS, GUIDE7_UPGRADES, SPIRE_FLOORS, ZAVTRA,
   ZAVTRA_ENDINGS, ZAVTRA_EVENTS, ZAVTRA_QUESTS, ZAVTRA_RULES, ZAVTRA_SCHEDULE, directorLineForFlags,
-  type HeistStageId, type MsgZavtraView, type SpireFloorId, type ZavtraEndingId, type ZavtraQuestId,
+  type HeistStageId, type MsgZavtraView, type TableShow, type SpireFloorId, type ZavtraEndingId, type ZavtraQuestId,
 } from '../../../../packages/shared/src/legends/zavtra.ts';
 import type { WorldRoom, Player } from '../WorldRoom.ts';
 import type { Legends } from './Legends.ts';
@@ -71,6 +71,8 @@ interface ActiveRaceState {
   sim: RaceSimulation | null;
   odds: RaceEntryOdds[];
   lastSummary: string[];
+  /** Номер забега: новый — клиенты запускают показ с начала */
+  n: number;
 }
 
 export class ZavtraController {
@@ -100,6 +102,8 @@ export class ZavtraController {
   private spins = new Map<string, { left: number; pay: () => void }>();
   private lastSlots = new Map<string, MsgZavtraView['lastSlots']>();
   private lastDice = new Map<string, MsgZavtraView['lastDice']>();
+  /** Показ у столов: барабаны автомата и кубики видят все, кто рядом (ключ — точка стола) */
+  private tables = new Map<string, TableShow>();
   private lastSportloto = new Map<string, MsgZavtraView['lastSportloto']>();
   /** Кто из напарников сейчас «отвлекает» крупье (истекает через 15 с) */
   private distractUntil = new Map<CasinoId, { by: string; at: number }>();
@@ -116,6 +120,7 @@ export class ZavtraController {
     sim: null,
     odds: calcRaceOdds(RACERS.slice(0, 6)),
     lastSummary: ['Ставки на следующий забег Электроипподрома открыты!'],
+    n: 0,
   };
 
   // Городские события и расписание
@@ -303,6 +308,7 @@ export class ZavtraController {
 
   update(dt: number) {
     for (const [id, q] of this.spins) if ((q.left -= dt) <= 0) { this.settle(id); this.broadcastView(); this.room.saveAll(); }
+    for (const t of this.tables.values()) t.left = Math.max(0, t.left - dt);
     // 1. Блэкаут от сбоя «Солнца-1»
     if (this.blackoutLeftSec > 0) {
       this.blackoutLeftSec = Math.max(0, this.blackoutLeftSec - dt);
@@ -632,11 +638,20 @@ export class ZavtraController {
 
   // ——— 3. ИГРОВЫЕ АВТОМАТЫ «СПУТНИК» ———
 
+  /** Точка стола из сообщения: только настоящая точка этой игры в этом казино, иначе первая */
+  private tableAt(msg: any, casino: CasinoId, game: 'slots' | 'dice') {
+    const at = String(msg.at ?? ''), t = tableOf(at);
+    return t && t.casino === casino && t.game === game && INTERACT.some(i => i.id === at) ? at : `zavtra_t_${casino}_${game}_1`;
+  }
+
   private cmdSlotsSpin(p: Player, msg: any) {
     const casino: CasinoId = msg.casino === 'automatics' ? 'automatics' : 'cosmos';
     const rec = this.recOf(p.id, casino);
     const access = checkCasinoAccess(casino, rec, this.room.worldDay, { disguised: this.isDisguised(p) });
     if (!access.ok) { this.deny(p, access.reason!); return; }
+    const at = this.tableAt(msg, casino, 'slots'), busy = this.tables.get(at);
+    if (this.spins.has(p.id)) { this.deny(p, 'Барабаны ещё крутятся.'); return; }
+    if (busy && busy.left > 0) { this.deny(p, `За этим автоматом играет ${busy.byName}.`); return; }
 
     const stake = [1, 5, 25].includes(Number(msg.stake)) ? Number(msg.stake) : 5;
     if (!this.takeChipsOrCredit(p, casino, stake, false)) return;
@@ -648,11 +663,14 @@ export class ZavtraController {
     const seed = this.nextSeed(`slots_${p.id}`);
     const res = playSlots(stake, seed, this.slotJackpot, { horseshoeHacked: hacked, spinCount: this.slotSpinsTotal });
     this.slotJackpot = res.jackpotPoolAfter;
-    if (res.payout > 0) this.giveChips(p, res.payout, 'Автомат «Спутник»');
-    if (res.jackpotWon) this.say('Автомат «Спутник»', `«ПОЕХАЛИ!» ${p.name} сорвал общий джекпот: ${res.payout} жетонов!`);
-
-    const lim = recordCasinoResult(casino, rec, res.net, this.room.worldDay);
-    if (lim.hitLimit && lim.message) this.say(CASINOS[casino].ownerName, lim.message);
+    // выплата и крик автомата — когда встанет третий барабан (баг #141)
+    this.spins.set(p.id, { left: SLOT_SPIN_SEC, pay: () => {
+      if (res.payout > 0) this.giveChips(p, res.payout, 'Автомат «Спутник»');
+      if (res.jackpotWon) this.say('Автомат «Спутник»', `«ПОЕХАЛИ!» ${p.name} сорвал общий джекпот: ${res.payout} жетонов!`);
+      const lim = recordCasinoResult(casino, rec, res.net, this.room.worldDay);
+      if (lim.hitLimit && lim.message) this.say(CASINOS[casino].ownerName, lim.message);
+    } });
+    this.tables.set(at, { n: (busy?.n ?? 0) + 1, game: 'slots', by: p.id, byName: p.name, left: SLOT_SPIN_SEC, stake, payout: res.payout, reels: res.reels, jackpot: res.jackpotWon, note: res.shout });
     this.lastSlots.set(p.id, {
       reels: res.reels, payout: res.payout, net: res.net, jackpotWon: res.jackpotWon, seed: res.seed, shout: res.shout,
     });
@@ -693,6 +711,9 @@ export class ZavtraController {
     const rec = this.recOf(p.id, casino);
     const access = checkCasinoAccess(casino, rec, this.room.worldDay, { disguised: this.isDisguised(p) });
     if (!access.ok) { this.deny(p, access.reason!); return; }
+    const at = this.tableAt(msg, casino, 'dice'), busy = this.tables.get(at);
+    if (this.spins.has(p.id)) { this.deny(p, 'Кубики ещё катятся.'); return; }
+    if (busy && busy.left > 0) { this.deny(p, `Кости сейчас бросает ${busy.byName}.`); return; }
 
     const bet = Math.max(5, Math.min(300, Math.floor(Number(msg.amount) || 10)));
     if (!this.takeChipsOrCredit(p, casino, bet, false)) return;
@@ -706,12 +727,16 @@ export class ZavtraController {
       luck: p.profile.stats['УДЧ'],
     });
 
-    if (res.payout > 0) this.giveChips(p, res.payout, 'Кости «Зарики»');
-    if (res.suspicionDelta > 0 || res.caughtCheating) {
-      const s = addCasinoSuspicion(casino, rec, res.suspicionDelta, this.room.worldDay, res.caughtCheating);
-      if (s.caught && s.message) this.say(CASINOS[casino].ownerName, s.message);
-    }
-    recordCasinoResult(casino, rec, res.net, this.room.worldDay);
+    // кубики летят и катятся: выплата — когда легли (баг #143)
+    this.spins.set(p.id, { left: DICE_ROLL_SEC, pay: () => {
+      if (res.payout > 0) this.giveChips(p, res.payout, 'Кости «Зарики»');
+      if (res.suspicionDelta > 0 || res.caughtCheating) {
+        const s = addCasinoSuspicion(casino, rec, res.suspicionDelta, this.room.worldDay, res.caughtCheating);
+        if (s.caught && s.message) this.say(CASINOS[casino].ownerName, s.message);
+      }
+      recordCasinoResult(casino, rec, res.net, this.room.worldDay);
+    } });
+    this.tables.set(at, { n: (busy?.n ?? 0) + 1, game: 'dice', by: p.id, byName: p.name, left: DICE_ROLL_SEC, stake: bet, payout: res.payout, dice: [res.d1, res.d2], kind, note: res.note });
     this.lastDice.set(p.id, { d1: res.d1, d2: res.d2, sum: res.sum, payout: res.payout, net: res.net, seed: res.seed, note: res.note });
     this.pushSeedLog({
       casino, game: 'dice', seed: res.seed, playerId: p.id, playerName: p.name,
@@ -875,6 +900,7 @@ export class ZavtraController {
     this.race.sim = simulateRace(this.currentLineup(), seed, this.race.sabotage);
     this.race.running = true;
     this.race.elapsed = 0;
+    this.race.n += 1;
     this.race.duration = 12; // сжатый динамичный забег (в лоре 30с, в HUD 12с чтобы веселее играть)
     this.race.osya = !!this.room.mission?.flags.z05_deal && !this.leg.get('race_fixed');
     this.say('Ося Каплун', 'СТАВОК БОЛЬШЕ НЕТ! Рысаки Электроипподрома пошли по первому кругу!');
@@ -1657,12 +1683,16 @@ export class ZavtraController {
       lastRoulette: ((r) => r ? { ...r, left: Math.max(0, this.spins.get(playerId)?.left ?? 0) } : null)(this.lastRoulette.get(playerId)),
       lastSlots: this.lastSlots.get(playerId) ?? null,
       lastDice: this.lastDice.get(playerId) ?? null,
+      tables: Object.fromEntries(this.tables),
       lastSportloto: this.lastSportloto.get(playerId) ?? null,
       blackjack: bjView,
       sekach: skView,
       race: {
         running: this.race.running,
         progress: Math.round(progress * 1000) / 1000,
+        n: this.race.n, elapsed: this.race.elapsed, duration: this.race.duration,
+        curves: this.race.sim?.curves ?? {}, order: this.race.running ? [] : this.race.sim?.order ?? [], exploded: this.race.sim?.racers.filter(r => r.exploded).map(r => r.id) ?? [],
+        bets: this.race.bets.map(b => ({ by: b.playerId, byName: b.playerName, kind: b.kind, targetId: b.targetId, amount: b.amount })),
         odds: oddsWithInspect,
         positions,
         sabotage: {

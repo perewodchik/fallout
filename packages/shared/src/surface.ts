@@ -4,6 +4,7 @@
 import type { Box, BoxKind } from './world.ts';
 import { GATE67, STATION, byGate } from './anchors.ts';
 import { ramp } from './ramps.ts';
+import { CRAG, cragBoxes } from './gateCrag.ts';
 import { HUTS, PLACE_BOXES, PLACE_REGIONS } from './places.ts';
 import { BARGES, RUST_BOXES, RUST_REGIONS } from './rustford.ts';
 import { HILLS_BOXES } from './hills.ts';
@@ -17,9 +18,10 @@ import { HOME_PARTITION_BOXES, HOME_PROP_BOXES } from './legends/homes.ts';
 const W = (x: number, z: number, w: number, d: number, kind: BoxKind = 'ruin', h = 3.2): Box => ({ x, z, w, d, h, kind });
 const { x: GX, z: GZ } = GATE67, { x: AX, z: AZ } = STATION;
 /** Скала над Убежищем 67 (вид — VaultGate.tsx) */
-export const GATE_ROCKS: Box[] = [W(GX - 7.4, GZ + 4.25, 7.4, 9.7, 'rock', 7), W(GX + 7.4, GZ + 4.25, 7.4, 9.7, 'rock', 7), W(GX, GZ + 8.35, 10, 2.7, 'rock', 7), W(GX, GZ + 17.6, 34.4, 13, 'rock', 11), W(GX, GZ + 19.9, 25, 20.6, 'rock', 11),
-  // крылья по бокам у подножия: скала шире входа (|x| до 16,6) и спускается к земле косо — VaultGate.tsx cragGeo
-  ...[-1, 1].flatMap(s => [W(GX + s * 12.4, GZ + 5.9, 2.8, 10.4, 'rock', 6), W(GX + s * 15.5, GZ + 7.6, 3.4, 7, 'rock', 4.6), W(GX + s * 13.25, GZ + 25.8, 3.5, 3.4, 'rock', 9)]),
+export const GATE_ROCKS: Box[] = [
+  // стенки штольни (до двери) и скала за дверью; сама скала — полосы коробок по её сетке высот (gateCrag.ts, вид — VaultGate.tsx cragGeo)
+  ...[-1, 1].map(s => W(GX + s * 4.6, GZ + 4.35, 1.8, 9.9, 'rock', 7)), W(GX, GZ + 8.35, 10, 2.7, 'rock', 7),
+  ...cragBoxes(GX - CRAG.X, GZ - CRAG.Z0),
   // перед порталом: подпорные стенки расходятся наружу (две коробки вдоль косой стенки) и бетонные тумбы
   ...[-1, 1].flatMap(s => [W(GX + s * 6.25, GZ - 0.95, 1.7, 1.2, 'prop', 2.7), W(GX + s * 7.85, GZ - 2.05, 1.7, 1.2, 'prop', 2.7), W(GX + s * 4.45, GZ - 1.6, 0.6, 0.6, 'prop', 1)]),
   // два крупных обломка у входа в штольню (VaultGate.tsx Massif, k 1,9 и 2,2)
@@ -92,6 +94,10 @@ function river(): Box[] {
 }
 /** Ворота Ржавого Брода — два автобуса; проход закрыт, пока стража не пустит (флаг gate) */
 export const GATE_BOX: Box = { x: 500, z: -263, w: 12, d: 0.8, h: 3.4, kind: 'bound' };
+/** Открыты ли ворота Брода: стража пустила (флаг gate) и их не закрыли изнутри (gate_shut). Вызывают сервер и клиент (вид и столкновение) */
+export const fordGateOpen = (stage: number, flags: Record<string, unknown>) => stage > 7 && !!flags.gate && !flags.gate_shut;
+/** Ворота открывают клавишей действия: изнутри — всегда (из хаба не запереться), снаружи — когда стража уже пускает */
+export const FORD_GATE_IN: [number, number] = [500, -265.2], FORD_GATE_OUT: [number, number] = [500, -260.4];
 /** Салун «Ржавый Якорь» в северном конце моста */
 export const SALOON = { x0: 493, x1: 507, z0: -346, z1: -330 };
 

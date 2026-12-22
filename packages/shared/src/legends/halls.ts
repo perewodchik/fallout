@@ -5,16 +5,19 @@
 import type { Box, BoxKind } from '../world.ts';
 import type { Interactable, NpcLook, DlgNode, DlgOption } from '../mission.ts';
 import type { Ride } from '../rides.ts';
+import type { Chair } from '../chairs.ts';
 import { S } from '../stages.ts';
 import { PLATEAU as P, FUTURE_HOUSES, LIDA_DOOR, pw } from './plateau.ts';
+import { PODKOVA_DOOR } from './slumRooms.ts';
 
-export type HallId = 'cosmos' | 'slots' | 'bar' | 'spire' | 'aurora' | 'sun' | 'orbita' | 'apt58' | 'clinic' | 'tseh' | 'house7' | 'shack';
+export type HallId = 'cosmos' | 'slots' | 'bar' | 'spire' | 'aurora' | 'sun' | 'orbita' | 'apt58' | 'clinic' | 'tseh' | 'house7' | 'shack' | 'podkova';
 export interface Hall { id: HallId; name: string; x0: number; x1: number; z0: number; z1: number; cx: number; h: number }
 const H = (id: HallId, name: string, cx: number, w: number, z0: number, z1: number, h: number): Hall => ({ id, name, x0: cx - w / 2, x1: cx + w / 2, z0, z1, cx, h });
 export const HALLS: Record<HallId, Hall> = {
   cosmos: H('cosmos', 'Казино «Космос»', 3220, 40, -17, 17, 8),
   slots: H('slots', 'Зал автоматов', 3274, 28, -12, 12, 6),
-  bar: H('bar', 'Бар «Сто грамм»', 3308, 16, -8, 8, 4.4),
+  // бар — лежачий барабан бетономешалки, как снаружи (павильон P.bar в plateau.ts): 14 м вдоль, свод BAR_VAULT (баг #120)
+  bar: H('bar', 'Бар «Сто грамм»', 3308, 14, -3.2, 3.2, 7.2),
   spire: H('spire', 'Вестибюль Шпиля', 3344, 28, -16, 16, 13),
   aurora: H('aurora', 'Театр «Аврора»', 3395, 40, -24, 20, 9),
   sun: H('sun', 'Машинный зал', 3432, 20, -11, 11, 7),
@@ -25,9 +28,11 @@ export const HALLS: Record<HallId, Hall> = {
   tseh: H('tseh', 'Подземный цех', 3762, 34, -12, 12, 6),
   house7: H('house7', 'Дом № 7, Квартал Будущего', 3800, 24, -9, 9, 3.4),
   shack: H('shack', 'Лачуга Воронец', 3830, 12, -5, 5, 2.6),
+  // казино Сто первого (#128): подвал-лавка без окон, низкий потолок, сырость; вход — дверь в дерматине на улице (slumRooms.ts PODKOVA_DOOR)
+  podkova: H('podkova', 'Казино «Подкова»', 3866, 14, -6, 6, 3.2),
 };
 export const HALL_LIST = Object.values(HALLS);
-export const inHalls = (x: number) => x >= 3190 && x < 3450 || x >= 3640 && x < 3850;
+export const inHalls = (x: number) => x >= 3190 && x < 3450 || x >= 3640 && x < 3880;
 export const hallAt = (x: number) => HALL_LIST.find(h => x > h.x0 - 4 && x < h.x1 + 4);
 export const ceilHall = (x: number) => hallAt(x)?.h ?? 8;
 /** Вечернее представление «Авроры» и часы его начала и конца */
@@ -37,35 +42,49 @@ export const SHOW_TIME: [string, string] = ['19:00', '23:00'];
 export interface HallFurn { t: string; x: number; z: number; w: number; d: number; h: number; yaw: number; solid: boolean }
 const F = (hall: HallId, t: string, x: number, z: number, w: number, d: number, h: number, yaw = 0, solid = true): HallFurn => ({ t, x: HALLS[hall].cx + x, z, w, d, h, yaw, solid });
 const N = Math.PI, E = Math.PI / 2, W = -Math.PI / 2;   // лицом: 0 — к югу (+z), N — к северу, E — к востоку, W — к западу
+/** Табуреты бара «Невесомость» (местное z) и рояль на эстраде «Космоса» (местные x, z; на эстраде высотой 0,6) — из Ржавого Брода, баги #149, #150 */
+const COSMOS_STOOLS = [-8.4, -6.6, -4.8, -3, -1.2], COSMOS_PIANO: [number, number] = [-3.4, -14.6], STAGE_H = 0.6;
 const cosmos: HallFurn[] = [
   F('cosmos', 'rocket', 0, 0, 4.6, 4.6, 8), F('cosmos', 'showcase', 0, 4.4, 1.2, 1.2, 1.5), F('cosmos', 'msafe', 19.2, 7.2, 0.9, 0.9, 1.3, W),
   F('cosmos', 'roulette', -10.5, -5, 3.6, 1.8, 0.95), F('cosmos', 'roulette', -10.5, 4, 3.6, 1.8, 0.95),
-  F('cosmos', 'blackjack', 8.6, -5, 2.8, 1.7, 0.95), F('cosmos', 'blackjack', 8.6, 4, 2.8, 1.7, 0.95), F('cosmos', 'sekach', 14.6, 11, 2.2, 2.2, 0.85),
+  F('cosmos', 'blackjack', 8.6, -5, 2.8, 1.7, 0.95), F('cosmos', 'blackjack', 8.6, 4, 2.8, 1.7, 0.95), F('cosmos', 'sekach', 14.6, 11, 3.1, 3.1, 0.85),
   ...Array.from({ length: 10 }, (_, i) => F('cosmos', 'slot', -19.2, -12 + i * 2.1, 1.2, 0.9, 2, E)),
   ...[-15, -12.6, -10.2, -7.8, 6, 8.4].map(x => F('cosmos', 'slot', x, 16.3, 0.9, 1.2, 2, N)),
   F('cosmos', 'stage', 0, -14.3, 13, 5, 0.6), F('cosmos', 'cash', -14.5, -15.4, 5, 1.0, 1.15),
   F('cosmos', 'counter', 16.4, -5, 1, 10, 1.12, W), F('cosmos', 'shelf', 19.3, -5, 0.8, 10, 2.8, W),
-  ...[-8.4, -6.1, -3.9, -1.6].map(z => F('cosmos', 'swing', 15, z, 0.5, 0.5, 0.8, 0, false)),
+  ...COSMOS_STOOLS.map(z => F('cosmos', 'barstool', 15, z, 0.44, 0.44, 0.8, E)), F('cosmos', 'grand', COSMOS_PIANO[0], COSMOS_PIANO[1], 1.3, 2.5, 1.7, E),
   F('cosmos', 'sofa', 12, -16, 4, 1, 0.5), F('cosmos', 'sofa', -19, 13, 1, 4, 0.5, E), F('cosmos', 'tub', 18.8, 15.8, 1, 1, 1.2), F('cosmos', 'tub', -4.2, 16, 1, 1, 1.2), F('cosmos', 'tub', 4.2, 16, 1, 1, 1.2),
   ...[[-5.6, -9], [5.6, -9], [-5.6, 9], [5.6, 9]].map(([x, z]) => F('cosmos', 'column', x, z, 0.9, 0.9, 8)),
+  // где стоят роботы-крупье (их рисует CasinoBots.tsx): сквозь них не пройти
+  ...[[-10.5, -6.5], [-10.5, 2.5], [8.6, -6.5], [8.6, 2.5]].map(([x, z]) => F('cosmos', 'bot', x, z, 1.4, 0.8, 2.1)),
 ];
 const slots: HallFurn[] = [
-  ...[-7, 0, 7].flatMap(x => Array.from({ length: 6 }, (_, i) => [F('slots', 'slot', x - 0.5, -3.2 + i * 1.7, 0.9, 1, 2, W), F('slots', 'slot', x + 0.5, -3.2 + i * 1.7, 0.9, 1, 2, E)]).flat()),
-  F('slots', 'raceboard', 0, -11.6, 14, 0.5, 4.6), F('slots', 'desk', 0, -8.6, 5, 0.9, 1.1, N), F('slots', 'dice', 11, -7.6, 2, 3.2, 0.95), F('slots', 'cash', -11.6, -10.6, 4, 1.0, 1.15),
-  F('slots', 'dummy', -12.6, 0, 1.6, 1.6, 2.4, E), F('slots', 'dummy', 12.6, 3.4, 1.6, 1.6, 2.4, W), F('slots', 'bench', -8, 11.2, 4, 0.8, 0.5, N), F('slots', 'bench', 8, 11.2, 4, 0.8, 0.5, N), F('slots', 'crate', -12.8, 8, 1.4, 1.4, 1.2), F('slots', 'crate', 12.9, 8.6, 1.2, 1.6, 0.9),
+  // три ряда автоматов спина к спине; перед табло — сам ипподром: стол-дорожка с механическими рысаками (баг #142), справа — стол костей (баг #143)
+  ...[-7, 0, 7].flatMap(x => Array.from({ length: 5 }, (_, i) => [F('slots', 'slot', x - 0.5, -1.5 + i * 1.7, 0.9, 1, 2, W), F('slots', 'slot', x + 0.5, -1.5 + i * 1.7, 0.9, 1, 2, E)]).flat()),
+  F('slots', 'raceboard', 0, -11.6, 14, 0.5, 4.6), F('slots', 'desk', 0, -8.6, 5, 0.9, 1.1, N), F('slots', 'racetrack', 0, -6.2, 12.4, 1.9, 1.05), F('slots', 'dice', 11, -6.2, 3.2, 1.9, 0.95), F('slots', 'bot', 13.1, -6.2, 0.8, 1.8, 2.1), F('slots', 'cash', -11.6, -10.6, 4, 1.0, 1.15),
+  F('slots', 'horse', -12.5, 0, 1.5, 2.9, 2.3, E), F('slots', 'jukebox', 12.9, 3.4, 0.8, 1.3, 1.8, W),   // вместо непонятного робота-станка (баг #144): чемпион Электроипподрома на постаменте и музыкальный автомат F('slots', 'bench', -8, 11.2, 4, 0.8, 0.5, N), F('slots', 'bench', 8, 11.2, 4, 0.8, 0.5, N), F('slots', 'crate', -12.8, 8, 1.4, 1.4, 1.2), F('slots', 'crate', 12.9, 8.6, 1.2, 1.6, 0.9),
 ];
+/** «Сто грамм» внутри барабана бетономешалки: свод радиусом 4,4 на оси в 3 м над полом (BAR_VAULT) сходится с полом у стен z = ±3,2.
+ *  Стойка вдоль северного бока, три стола с ящиками-сиденьями, печка, место чистильщика */
+export const BAR_VAULT = { r: 4.4, axis: 3 };
+const BAR_TABLES: [number, number][] = [[-4.6, 1.7], [3.6, 1.7], [4.9, -1.4]], BAR_STOOLS = [-3.8, -2.3, -0.8, 0.7], BAR_STOOL_Z = -0.75, SEAT = 0.95;
 const bar: HallFurn[] = [
-  F('bar', 'mixer', 0, -5.4, 7, 1, 1.12), F('bar', 'shelf', 0, -7.6, 8, 0.6, 2.6),
-  ...[-2.7, -0.9, 0.9, 2.7].map(x => F('bar', 'stool', x, -4.2, 0.4, 0.4, 0.75, 0, false)),
-  F('bar', 'table', -5, -0.6, 1.3, 1.3, 0.78), F('bar', 'table', 5, -0.6, 1.3, 1.3, 0.78), F('bar', 'table', -5, 4.2, 1.3, 1.3, 0.78), F('bar', 'table', 5, 4.2, 1.3, 1.3, 0.78),
-  F('bar', 'barrel', -7.2, -6.8, 0.9, 0.9, 1.1), F('bar', 'barrel', 7.2, -6.8, 0.9, 0.9, 1.1), F('bar', 'stove', 7, 1.8, 1, 1, 1.2), F('bar', 'shine', -7.2, 1.8, 1, 1.2, 1.5, E),
+  F('bar', 'mixer', -1.4, -1.6, 6.6, 0.9, 1.12), F('bar', 'shelf', -1.4, -2.95, 6.6, 0.5, 2.4),
+  ...BAR_STOOLS.map(x => F('bar', 'stool', x, BAR_STOOL_Z, 0.36, 0.36, 0.75)),
+  ...BAR_TABLES.flatMap(([x, z]) => [F('bar', 'table', x, z, 1.3, 1.3, 0.78), ...[-1, 1].map(k => F('bar', 'seat', x + k * SEAT, z, 0.44, 0.44, 0.44, k < 0 ? E : W))]),
+  F('bar', 'barrel', -6.3, -2.6, 0.9, 0.9, 1.1), F('bar', 'barrel', 6.4, -2.5, 0.9, 0.9, 1.1), F('bar', 'stove', 6.3, 1.9, 1, 1, 1.2), F('bar', 'shine', -6.2, -0.6, 1, 1.2, 1.5, E),
 ];
+/** Стойки с канатом у лифтов вестибюля: по сторонам прохода к каждой кабине (местные x, z) */
+const SPIRE_ROPES: [number, number][] = [-11.4, 11.4].flatMap(x => [-1, 1].map((s): [number, number] => [x + s * 1.45, -11.9]));
 const spire: HallFurn[] = [
-  F('spire', 'reception', 0, -10.6, 7, 1.2, 1.15), F('spire', 'gate', -11.4, -15.2, 3.4, 1.4, 4), F('spire', 'gate', 11.4, -15.2, 3.4, 1.4, 4),
-  ...[-9.5, -3.4, 2.7, 8.8].flatMap(z => [F('spire', 'column', -7.4, z, 1.1, 1.1, 13), F('spire', 'column', 7.4, z, 1.1, 1.1, 13)]),
+  // стойка дежурного Дирекции: орех, мраморная столешница (вид — SpireHalls.tsx); по бокам от мозаики — кабины лифта (LIFT_CABS)
+  F('spire', 'sdesk', 0, -10.6, 7, 1.2, 1.15),
+  ...[-9.5, -3.4, 2.7, 8.8].flatMap(z => [F('spire', 'scol', -7.4, z, 1.1, 1.1, 13), F('spire', 'scol', 7.4, z, 1.1, 1.1, 13)]),
   F('spire', 'guard', -4.6, -12.6, 1, 1, 2.6), F('spire', 'guard', 4.6, -12.6, 1, 1, 2.6), F('spire', 'guard', -4, 13, 1, 1, 2.6, E), F('spire', 'guard', 4, 13, 1, 1, 2.6, W),
-  F('spire', 'bench', -12.8, -4, 1, 4, 0.5, E), F('spire', 'bench', -12.8, 4, 1, 4, 0.5, E), F('spire', 'bench', 12.8, -4, 1, 4, 0.5, W), F('spire', 'model', 10.8, 6, 3, 3, 1.1), F('spire', 'ribbon', -10.8, 10, 2.6, 1, 1.1),
+  F('spire', 'sbench', -12.8, -4, 1, 4, 0.5, E), F('spire', 'sbench', -12.8, 4, 1, 4, 0.5, E), F('spire', 'sbench', 12.8, -4, 1, 4, 0.5, W), F('spire', 'model', 10.8, 6, 3, 3, 1.1), F('spire', 'ribbon', -10.8, 10, 2.6, 1, 1.1),
   F('spire', 'tub', -12.8, 14.6, 1, 1, 1.2), F('spire', 'tub', 12.8, 14.6, 1, 1, 1.2),
+  // очередь к лифтам: латунные стойки с бархатным канатом по бокам прохода; урны с песком у банкеток
+  ...SPIRE_ROPES.map(([x, z]) => F('spire', 'srope', x, z, 0.14, 2.6, 0.95)), F('spire', 'surn', -12.9, -6.7, 0.44, 0.44, 0.75), F('spire', 'surn', 12.9, -6.7, 0.44, 0.44, 0.75),
 ];
 const aurora: HallFurn[] = [
   F('aurora', 'sekach', -13, 13, 2.2, 2.2, 0.85), F('aurora', 'dice', 13, 13, 3.2, 2, 0.95), F('aurora', 'loto', 0, 9.6, 3.4, 1.1, 1.2),
@@ -78,20 +97,28 @@ const sun: HallFurn[] = [
   F('sun', 'reactor', 0, -8.2, 6.4, 4, 6.4), F('sun', 'lever', -6.9, 0.5, 1, 1.8, 1.1, E), F('sun', 'dirpost', 6.6, -1, 1, 1.8, 1.1, W), F('sun', 'armchair', -4.4, 4.7, 0.9, 0.9, 1.1, 0, false), F('sun', 'teatable', -2.9, 4.9, 0.7, 0.7, 0.6, 0, false),
   ...[-8.6, -5.4, 4, 7.2].map(z => F('sun', 'evm', -9.3, z, 0.9, 2.8, 2.5, E)), ...[-8.6, -5.4, 3, 6.2].map(z => F('sun', 'evm', 9.3, z, 0.9, 2.8, 2.5, W)),
 ];
-/** «Орбита»: столы со скатертями вдоль панорамного окна на севере, бар, рояль на эстраде. Шампанское — пока внизу жгут покрышки */
+/** «Орбита»: столы со скатертями вдоль панорамного окна на севере, бар у восточной стены, эстрада с роялем в юго-западном углу,
+ *  перед ней танцевальный круг, у лифта — диваны и конторка метрдотеля. Шампанское — пока внизу жгут покрышки (вид — SpireHalls.tsx) */
+export const ORBITA_TABLES: [number, number][] = [...[-13, -6.5, 0, 6.5, 13].map((x): [number, number] => [x, -9.6]), ...[-9.75, -3.25, 3.25, 9.75].map((x): [number, number] => [x, -3.6]), [-4.6, 2.8], [5.4, 2.8]];
+/** Эстрада: угол у южной и западной стен, высота 0,4 — на неё заступают; рояль из салуна Ржавого Брода (на нём играют), банкетка к югу */
+export const ORBITA_STAGE = { x: -13.4, z: 10.875, w: 8.7, d: 5.75, h: 0.4 }, ORBITA_PIANO: [number, number] = [-14.2, 10.2];
 const orbita: HallFurn[] = [
-  ...[-13, -6.5, 0, 6.5, 13].map(x => F('orbita', 'dtable', x, -9.6, 1.4, 1.4, 0.76)),
-  ...[-9.75, -3.25, 3.25, 9.75].map(x => F('orbita', 'dtable', x, -3.6, 1.4, 1.4, 0.76)),
-  F('orbita', 'counter', 15.6, 6, 1, 8, 1.12, W), F('orbita', 'shelf', 17.5, 6, 0.6, 8, 2.6, W),
-  F('orbita', 'stage', -12, 9.8, 8, 4, 0.4), F('orbita', 'piano', -13.4, 9.6, 1.6, 1.8, 1.05),
-  F('orbita', 'sofa', -4, 12.8, 4, 1, 0.5, N), F('orbita', 'sofa', 4, 12.8, 4, 1, 0.5, N),
-  F('orbita', 'tub', -17.2, -13, 1, 1, 1.2), F('orbita', 'tub', 17.2, -13, 1, 1, 1.2), F('orbita', 'tub', -17.2, 3, 1, 1, 1.2),
+  ...ORBITA_TABLES.flatMap(([x, z]) => [F('orbita', 'otable', x, z, 1.4, 1.4, 0.76), F('orbita', 'ochair', x, z - 0.95, 0.5, 0.5, 0.95), F('orbita', 'ochair', x, z + 0.95, 0.5, 0.5, 0.95, N)]),
+  F('orbita', 'ochamp', 0.4, 2.8, 1.5, 1.5, 1.05),
+  F('orbita', 'obar', 15.6, 6, 1, 8, 1.12, W), F('orbita', 'oshelf', 17.5, 6, 0.6, 8, 2.6, W),
+  F('orbita', 'ostage', ORBITA_STAGE.x, ORBITA_STAGE.z, ORBITA_STAGE.w, ORBITA_STAGE.d, ORBITA_STAGE.h, 0, false), F('orbita', 'opiano', ORBITA_PIANO[0], ORBITA_PIANO[1], 2.5, 1.5, 1.45),
+  F('orbita', 'odrums', -11, 12.6, 1.6, 1.3, 1.4), F('orbita', 'ospeaker', -9.7, 13.1, 0.7, 0.55, 1.75), F('orbita', 'ospeaker', -17.2, 8.6, 0.55, 0.7, 1.75), F('orbita', 'omic', -11.6, 9.2, 0.3, 0.3, 1.9),
+  F('orbita', 'obooth', -4, 12.8, 4, 1, 0.5, N), F('orbita', 'obooth', 4, 12.8, 4, 1, 0.5, N), F('orbita', 'ococktail', -4, 11.6, 0.8, 0.8, 0.4), F('orbita', 'ococktail', 4, 11.6, 0.8, 0.8, 0.4),
+  F('orbita', 'opodium', 2.4, 10.6, 0.7, 0.5, 1.1),
+  // уголок с креслами между баром и лифтом: курят, ждут столик
+  ...[[9, 7], [10, 11.3]].flatMap(([x, z]) => [F('orbita', 'olounge', x - 1.4, z, 1, 1, 0.9, E), F('orbita', 'olounge', x + 1.4, z, 1, 1, 0.9, W), F('orbita', 'ococktail', x, z, 0.8, 0.8, 0.4)]),
+  F('orbita', 'tub', -17.2, -13, 1, 1, 1.2), F('orbita', 'tub', 17.2, -13, 1, 1, 1.2), F('orbita', 'tub', -17.2, 3, 1, 1, 1.2), F('orbita', 'tub', 17.2, 12.9, 1, 1, 1.2),
 ];
-/** Квартала 58: время остановилось. Кресло у окна (в нём тот, кто ждал), стол с письмами, кровать, шкаф */
+/** Квартира 58: время остановилось. Кресло у окна (в нём тот, кто ждал), стол с письмами, кровать, книжный шкаф, напольные часы на 9:47 */
 const apt58: HallFurn[] = [
-  F('apt58', 'body', -3.4, -6.3, 0.9, 0.9, 1.1, N), F('apt58', 'teatable', -2.2, -6.2, 0.7, 0.7, 0.6, 0, false),
-  F('apt58', 'writing', 5.6, -6.6, 2, 0.9, 0.76), F('apt58', 'bed', 5.4, 3.6, 2, 2.2, 0.55, W), F('apt58', 'wardrobe', 7.4, -1.2, 0.7, 1.8, 2.2, W),
-  F('apt58', 'sofa', -7.4, 1, 1, 3, 0.5, E), F('apt58', 'radio', -7.5, 5.6, 0.6, 1, 1.1, E), F('apt58', 'tub', -7.3, -7.3, 0.8, 0.8, 1.2),
+  F('apt58', 'body', -3.4, -6.3, 0.9, 0.9, 1.1, N), F('apt58', 'aside', -2.2, -6.2, 0.56, 0.46, 0.55),
+  F('apt58', 'writing', 5.6, -6.6, 2, 0.9, 0.76), F('apt58', 'abed', 6.7, 3.6, 2.0, 0.95, 0.7, W), F('apt58', 'aside', 7.3, 2.3, 0.56, 0.46, 0.55), F('apt58', 'ashelf', 7.4, -1.6, 0.58, 1.38, 2.06, W),
+  F('apt58', 'aclock', 3.2, -7.5, 0.62, 0.45, 2.2), F('apt58', 'sofa', -7.4, 1, 1, 3, 0.5, E), F('apt58', 'acoffee', -5.9, 1, 1, 1, 0.4), F('apt58', 'radio', -7.5, 5.6, 0.6, 1, 1.1, E), F('apt58', 'tub', -7.3, -7.3, 0.8, 0.8, 1.2),
 ];
 /** «Здоровье»: радоновые ванны за ширмами, стойка, грузовой лифт в северной стене — он едет вниз полный */
 const clinic: HallFurn[] = [
@@ -119,14 +146,46 @@ const shack: HallFurn[] = [
   F('shack', 'bunk', -4.6, -2.4, 2, 3.2, 1.9), F('shack', 'cot', 4.4, -3.8, 2.1, 0.9, 0.5), F('shack', 'stove', 4.6, 2.6, 1, 1, 1.2),
   F('shack', 'doortable', 0, -1.6, 1.8, 0.9, 0.72), F('shack', 'crate', -4.8, 3.6, 1, 1, 0.8), F('shack', 'barrel', 1.6, -4.2, 0.7, 0.7, 0.9),
 ];
-export const HALL_FURN: Record<HallId, HallFurn[]> = { cosmos, slots, bar, spire, aurora, sun, orbita, apt58, clinic, tseh, house7, shack };
+/** «Подкова» (#128): четыре «одноруких бандита» вдоль западной стены (свои барабаны и рычаг, CasinoGames), стол костей с крупье-роботом
+ *  из списанных, ломберный стол для очка на ящиках, касса за решёткой у двери, бочки и ящики. Игры — казино «Автоматика» (жетоны те же) */
+const podkova: HallFurn[] = [
+  ...[-4.2, -2.5, -0.8, 0.9].map(z => F('podkova', 'slot', -6.1, z, 0.9, 1, 2, E)),
+  F('podkova', 'dice', 2.6, -3.6, 3.2, 1.9, 0.95), F('podkova', 'bot', 4.7, -3.6, 0.8, 1.8, 2.1),
+  F('podkova', 'table', 3.0, 2.0, 1.3, 1.3, 0.76), ...[[1.9, 2.0], [4.1, 2.0], [3.0, 0.9]].map(([x, z]) => F('podkova', 'stool', x, z, 0.45, 0.45, 0.75)),
+  F('podkova', 'pkassa', 4.9, 5.3, 2.6, 0.8, 1.1, N), F('podkova', 'barrel', -6.2, 4.9, 0.7, 0.7, 0.9), F('podkova', 'crate', -5.1, 5.1, 1, 1, 0.8), F('podkova', 'crate', -6.1, -5.3, 1.1, 0.9, 1.1),
+];
+export const HALL_FURN: Record<HallId, HallFurn[]> = { cosmos, slots, bar, spire, aurora, sun, orbita, apt58, clinic, tseh, house7, shack, podkova };
 
 const T = 0.5, B = (x: number, z: number, w: number, d: number, h: number, kind: BoxKind = 'wall'): Box => ({ x, z, w, d, h, kind });
 const shell = (h: Hall): Box[] => { const w = h.x1 - h.x0, d = h.z1 - h.z0, cz = (h.z0 + h.z1) / 2; return [B(h.cx, h.z0, w + T, T, h.h), B(h.cx, h.z1, w + T, T, h.h), B(h.x0, cz, T, d, h.h), B(h.x1, cz, T, d, h.h)]; };
 const turned = (f: HallFurn): Box => B(f.x, f.z, f.w, f.d, f.h, f.t === 'column' || f.t === 'rocket' ? 'pillar' : f.t === 'cash' || f.t === 'desk' || f.t === 'counter' ? 'desk' : 'prop');
+
+// ——— лифт Шпиля: две кабины в вестибюле, по одной в «Орбите» и в машинном зале (docs/locations/progress-audit/shpil.md) ———
+/** Кабина: x — середина дверей, z — плоскость дверей, dir — куда смотрят двери (+1 — на юг), floor — этаж на табло.
+ *  Все кабины одинаковые изнутри: пока двери закрыты, игрок переезжает из одной в другую незаметно — без затемнения */
+export interface LiftCab { id: string; hall: HallId; x: number; z: number; dir: 1 | -1; floor: number }
+/** Размеры кабины внутри (w × d × h), ширина проёма, толщина стенок и высота портала */
+export const CAB = { w: 2.0, d: 2.2, h: 2.6, door: 1.2, t: 0.15, top: 3.3 };
+const cab = (id: string, hall: HallId, x: number, dir: 1 | -1, floor: number): LiftCab => ({ id, hall, x: HALLS[hall].cx + x, z: dir > 0 ? HALLS[hall].z0 + T / 2 + CAB.d : HALLS[hall].z1 - T / 2 - CAB.d, dir, floor });
+export const LIFT_CABS: Record<'spireW' | 'spireE' | 'orbita' | 'sun', LiftCab> = { spireW: cab('spireW', 'spire', -11.4, 1, 1), spireE: cab('spireE', 'spire', 11.4, 1, 1), orbita: cab('orbita', 'orbita', 0, -1, 40), sun: cab('sun', 'sun', 0, -1, 45) };
+/** Точка на оси кабины: k метров перед дверями (минус — внутри) */
+export const cabAt = (c: LiftCab, k: number): [number, number] => [c.x, c.z + c.dir * k];
+/** Где жать кнопку вызова и где стоять, выйдя из кабины */
+export const CAB_CALL = 0.9, CAB_OUT = 1.2;
+/** Стенки кабины: бока до стены зала и щёки портала по сторонам от проёма */
+const cabBoxes = (c: LiftCab): Box[] => { const side = CAB.w / 2 + CAB.t / 2, cz = c.z - c.dir * (CAB.d - CAB.t) / 2, jw = (CAB.w + 2 * CAB.t - CAB.door) / 2;
+  return [B(c.x - side, cz, CAB.t, CAB.d + CAB.t, CAB.top, 'frame'), B(c.x + side, cz, CAB.t, CAB.d + CAB.t, CAB.top, 'frame'), ...[-1, 1].map(s => B(c.x + s * (CAB.door / 2 + jw / 2), c.z + c.dir * CAB.t / 2, jw, CAB.t, CAB.top, 'frame')),
+    // двери кабины: в пустую кабину пешком не войти — только вызвав лифт (E)
+    B(c.x, c.z - c.dir * 0.04, CAB.door, 0.08, CAB.h, 'frame')]; };
+/** Эстрада «Орбиты» — плита: на неё заступают с пола, как на ступень */
+const OS = ORBITA_STAGE, SPIRE_BOXES: Box[] = [{ ...B(HALLS.orbita.cx + OS.x, OS.z, OS.w, OS.d, OS.h, 'prop'), slab: true }];
+/** Стулья у стола «Секач» (вид — ZavtraHalls.tsx chair): по кругу на 1,45 м, четверть оборота на место; со стороны −z стоит крупье — там стула нет */
+export const SEKACH_SEATS = [0, 1, 3].map(k => k * Math.PI / 2), SEKACH_CHAIR_R = 1.45;
+/** Коробка стула: сиденье и спинка (спинка на 0,23 м дальше от стола), в осях стола f.yaw */
+const sekachChairs = (f: HallFurn): Box[] => f.t !== 'sekach' ? [] : SEKACH_SEATS.map(a => { const r = SEKACH_CHAIR_R + 0.1, q = a + f.yaw; return B(f.x + Math.sin(q) * r, f.z + Math.cos(q) * r, 0.62, 0.62, 1.2, 'prop'); });
 const A = HALLS.aurora;
 export const HALL_BOXES: Box[] = [
-  ...HALL_LIST.flatMap(shell), ...HALL_LIST.flatMap(h => HALL_FURN[h.id].filter(f => f.solid).map(turned)),
+  ...HALL_LIST.flatMap(shell), ...HALL_LIST.flatMap(h => HALL_FURN[h.id].filter(f => f.solid).map(turned)), ...HALL_LIST.flatMap(h => HALL_FURN[h.id].flatMap(sekachChairs)), ...Object.values(LIFT_CABS).flatMap(cabBoxes), ...SPIRE_BOXES,
   // «Аврора»: стена между фойе и залом, два прохода
   B(A.cx, 7, 17, T, A.h), B(A.x0 + 3.5, 7, 7, T, A.h), B(A.x1 - 3.5, 7, 7, T, A.h),
 ];
@@ -137,12 +196,22 @@ export const HALL_REGIONS = [
   { id: 'hall_aurora', x0: A.x0, x1: A.x1, z0: 7, z1: A.z1 }, { id: 'hall_aurora2', x0: A.x0, x1: A.x1, z0: A.z0, z1: 7, door: [A.cx - 10.75, 7] as [number, number], out: [0, 1] as [number, number] },
 ];
 
+/** Где в залах можно сесть (packages/shared/src/chairs.ts берёт их в общий список): табуреты баров, рояль «Космоса», свободные ящики у столов «Ста грамм» */
+const sitAt = (h: HallId, x: number, z: number, yaw: number, hh: number, o: Partial<Chair> = {}): Chair => ({ x: HALLS[h].cx + x, z, yaw, h: hh, ...o });
+export const HALL_CHAIRS: Chair[] = [
+  ...COSMOS_STOOLS.map(z => sitAt('cosmos', 15, z, E, 0.8, { name: 'табурет' })),
+  sitAt('cosmos', COSMOS_PIANO[0] + 1.2, COSMOS_PIANO[1], W, 0.51, { y: STAGE_H, piano: true, name: 'рояль' }),
+  ...BAR_STOOLS.map(x => sitAt('bar', x, BAR_STOOL_Z, N, 0.75, { name: 'табурет' })),
+  // ящики у столов: первый стол — Аркаша на западном, второй занят гостями, третий свободен
+  sitAt('bar', BAR_TABLES[0][0] + SEAT, BAR_TABLES[0][1], W, 0.44, { name: 'ящик' }), ...[-1, 1].map(k => sitAt('bar', BAR_TABLES[2][0] + k * SEAT, BAR_TABLES[2][1], k < 0 ? E : W, 0.44, { name: 'ящик' })),
+];
+
 // ——— точки E ———
 const ST = [S.light, S.raiders, S.ford, S.gate, S.ask, S.hub];
 const I = (id: string, name: string, [x, z]: [number, number], r: number, to?: [number, number]): Interactable => ({ id, name, x, z, r, hold: 0, stages: ST, place: true, ...(to ? { to } : {}) });
 const L = (h: HallId, x: number, z: number): [number, number] => [HALLS[h].cx + x, z];
 /** Куда входят и откуда выходят: у двери в южной стене */
-const inside = (h: HallId): [number, number] => [HALLS[h].cx, HALLS[h].z1 - 3.6], leave = (h: HallId): [number, number] => [HALLS[h].cx, HALLS[h].z1 - 1];
+const inside = (h: HallId): [number, number] => [HALLS[h].cx, HALLS[h].z1 - (h === 'bar' ? 1.9 : 3.6)], leave = (h: HallId): [number, number] => [HALLS[h].cx, HALLS[h].z1 - 1];
 /** Дом № 7 — седьмой в первом ряду Квартала; лачуга Лиды — у главной улицы Сто первого, дверь к дороге */
 export const HOUSE7 = FUTURE_HOUSES[6];
 /** Вход на плато: точка у павильона и сторона двери (−1 — дверь к северу от точки) */
@@ -155,15 +224,21 @@ const GATES: [HallId, string, string, [number, number], 1 | -1][] = [
   ['clinic', 'zavtra_p_clinic', 'Клиника «Здоровье»: войти', [P.health.x, P.health.z + P.health.d / 2 + 2.4], -1],
   ['house7', 'zavtra_p_house7', 'Дом № 7: позвонить и войти', [HOUSE7[0] - 3, HOUSE7[1] + P.houses.d / 2 + 2.2], -1],
   ['shack', 'zavtra_p_shack', 'Лачуга Воронец: войти', LIDA_DOOR, 1],
+  ['podkova', 'zavtra_p_podkova', 'Казино «Подкова»: войти', [PODKOVA_DOOR[0], PODKOVA_DOOR[1] + 1.3], -1],
 ];
 /** Столы: подошёл, нажал E — окно сразу на этой игре. Имя точки: zavtra_t_<казино>_<игра>_<номер> */
 export const tableOf = (id: string): { casino: string; game: string } | null => { const m = /^zavtra_t_([a-z]+)_([a-z]+)_\d+$/.exec(id); return m ? { casino: m[1], game: m[2] } : null; };
 const table = (casino: string, game: string, n: number, name: string, at: [number, number], r = 1.6) => I(`zavtra_t_${casino}_${game}_${n}`, name, at, r);
+/** Каждый автомат — свой стол: подошёл к нему, E — плашка ставки, рычаг крутит его барабаны (баг #141). at — где стоит игрок, лицом к автомату */
+// «Подкова» — та же «Автоматика» (жетоны общие), номера её автоматов с 41
+export const SLOT_MACHINES = (['cosmos', 'slots', 'podkova'] as const).flatMap(hall => HALL_FURN[hall].filter(f => f.t === 'slot').map((f, k) => ({
+  id: `zavtra_t_${hall === 'cosmos' ? 'cosmos' : 'automatics'}_slots_${k + 1 + (hall === 'podkova' ? 40 : 0)}`, hall, f, at: [f.x + Math.sin(f.yaw) * 0.85, f.z + Math.cos(f.yaw) * 0.85] as [number, number] })));
+const LC = LIFT_CABS;
 export const HALL_INTERACT: Interactable[] = [
   ...GATES.map(([h, id, name, [x, z], s]) => I(id, name, pw(x, z + s * 0), h === 'bar' ? 2.2 : 2.6, inside(h))),
-  ...GATES.map(([h, , , [x, z], s]) => I(`zh_out_${h}`, h === 'bar' || h === 'shack' ? 'Выйти на улицу Сто первого' : 'Выйти на улицу', leave(h), 1.7, pw(x, z - s * 1.2))),
+  ...GATES.map(([h, , , [x, z], s]) => I(`zh_out_${h}`, h === 'bar' || h === 'shack' || h === 'podkova' ? 'Выйти на улицу Сто первого' : 'Выйти на улицу', leave(h), 1.7, pw(x, z - s * 1.2))),
   // Шпиль наверх: левая кабина — «Орбита» (40-й), лестница из машинного зала — квартира 58 (код на двери)
-  I('zh_up_orbita', 'Лифт: 40-й этаж, ресторан «Орбита»', L('spire', -11.4, -13.6), 1.9, L('orbita', 0, 10.4)), I('zh_out_orbita', 'Лифт: вниз, в вестибюль', L('orbita', 0, 13), 1.7, L('spire', -11.4, -12.4)),
+  I('zh_up_orbita', 'Лифт: 40-й этаж, ресторан «Орбита»', cabAt(LC.spireW, CAB_CALL), 1.5, cabAt(LC.orbita, CAB_OUT)), I('zh_out_orbita', 'Лифт: вниз, в вестибюль', cabAt(LC.orbita, CAB_CALL), 1.5, cabAt(LC.spireW, CAB_OUT)),
   { ...I('zh_up_58', 'Служебная лестница: 58-й этаж', L('sun', 7.6, 9.6), 1.6, L('apt58', 0, 5.2)), needs: 'm11_947' }, I('zh_out_58', 'Лестница: вниз, в машинный зал', L('apt58', 0, 7.2), 1.5, L('sun', 7.6, 8.4)),
   // клиника: грузовой лифт в цех и обратно
   { ...I('zh_flift_down', 'Грузовой лифт: вниз', L('clinic', 6, -9.8), 1.8, L('tseh', -9, -8.6)), needs: 'z10_job' }, I('zh_flift_up', 'Грузовой лифт: наверх, в клинику', L('tseh', -9, -9.8), 1.8, L('clinic', 6, -8.6)),
@@ -174,25 +249,31 @@ export const HALL_INTERACT: Interactable[] = [
   table('cosmos', 'roulette', 1, 'Рулетка: сыграть', L('cosmos', -10.5, -3.2)), table('cosmos', 'roulette', 2, 'Рулетка: сыграть', L('cosmos', -10.5, 5.8)),
   table('cosmos', 'blackjack', 1, 'Стол «Очко»: сыграть', L('cosmos', 8.6, -3.2)), table('cosmos', 'blackjack', 2, 'Стол «Очко»: сыграть', L('cosmos', 8.6, 5.8)),
   table('cosmos', 'sekach', 1, 'Стол «Секач»: сесть против Скарлетт', L('cosmos', 14.6, 13)),
-  ...[0, 2, 4, 6, 8].map((i, k) => table('cosmos', 'slots', k + 1, 'Автомат «Спутник»: дёрнуть рычаг', L('cosmos', -17.9, -12 + (i + 0.5) * 2.1), 1.2)), table('cosmos', 'slots', 6, 'Автомат «Спутник»: дёрнуть рычаг', L('cosmos', -11.4, 15), 1.4), table('cosmos', 'slots', 7, 'Автомат «Спутник»: дёрнуть рычаг', L('cosmos', 7.2, 15), 1.4),
-  I('zh_drink_cosmos', 'Бар «Невесомость»: коктейль за 5 жетонов', L('cosmos', 15, -5), 1.8),
-  ...[-7, 0, 7].flatMap((x, k) => [table('automatics', 'slots', k * 2 + 1, 'Автомат: дёрнуть рычаг', L('slots', x - 1.6, 1), 2), table('automatics', 'slots', k * 2 + 2, 'Автомат: дёрнуть рычаг', L('slots', x + 1.6, 1), 2)]),
-  table('automatics', 'race', 1, 'Электроипподром: поставить на рысака', L('slots', 0, -7.4), 2), table('automatics', 'dice', 1, 'Кости: бросить', L('slots', 9.4, -7.6)),
-  I('zh_drink_bar', 'Налить сто грамм за 10 крышек', L('bar', 0, -4.2), 1.6),
+  ...SLOT_MACHINES.map(m => I(m.id, m.hall === 'cosmos' ? 'Автомат «Спутник»: сыграть' : 'Автомат: сыграть', m.at, 0.85)),
+  I('zh_drink_cosmos', 'Бар «Невесомость»: коктейль за 5 жетонов', L('cosmos', 14.1, -5.7), 1.8),
+  table('automatics', 'race', 1, 'Электроипподром: поставить на рысака', L('slots', 0, -4.5), 2.4), table('automatics', 'dice', 1, 'Кости: бросить', L('slots', 8.8, -6.2), 1.3),
+  table('automatics', 'dice', 2, '«Подкова», кости: бросить', L('podkova', 0.4, -3.6), 1.3),
+  I('zh_drink_bar', 'Налить сто грамм за 10 крышек', L('bar', -1.4, -0.4), 1.6),
   { ...I('zh_director', 'Мозаика: поговорить с Директором', L('spire', 0, -9), 2), npc: 'zh_director' },
   table('aurora', 'sekach', 1, 'Стол «Секач»: сыграть', L('aurora', -13, 15)), table('aurora', 'dice', 1, 'Кости «Зарики»: бросить', L('aurora', 13, 14.8)), table('aurora', 'sportloto', 1, '«Спортлото-2077»: купить билет', L('aurora', 0, 10.9)),
-  I('zh_up_sun', 'Лифт: машинный зал, 45-й этаж', L('spire', 11.4, -13.6), 1.9, L('sun', 0, 7.4)), I('zh_out_sun', 'Лифт: вниз, в вестибюль', L('sun', 0, 10), 1.7, L('spire', 11.4, -12.4)),
+  I('zh_up_sun', 'Лифт: машинный зал, 45-й этаж', cabAt(LC.spireE, CAB_CALL), 1.5, cabAt(LC.sun, CAB_OUT)), I('zh_out_sun', 'Лифт: вниз, в вестибюль', cabAt(LC.sun, CAB_CALL), 1.5, cabAt(LC.spireE, CAB_OUT)),
   I('zh_drink_aurora', 'Буфет: сироп за 5 жетонов', L('aurora', -17.2, 13), 1.7), I('zh_ramp', 'Рампа: выступить перед залом', L('aurora', 0, -12.6), 1.8),
 ];
 
 // ——— сцены переходов: шаг в дверь и из двери ———
 type V = [number, number, number];
+/** Лифт Шпиля: вошёл, повернулся к дверям, двери закрылись, кабина едет (табло, тряска, гул), на месте двери открылись — вышел.
+ *  Всё вместе не дольше четырёх секунд: дольше держать игрока на месте скучно */
+const cabRide = (a: LiftCab, b: LiftCab, label: string): Ride => { const v = (c: LiftCab, k: number): V => { const [x, z] = cabAt(c, k); return [x, 0, z]; };
+  return { in: 2.75, out: 1.2, stay: 1.7, wait: 0.4, from: [v(a, 0.3), v(a, -CAB.d / 2)], to: [v(b, -CAB.d / 2), v(b, 0.3), v(b, CAB_OUT)], pose: 'walk', face: a.dir > 0 ? 0 : Math.PI, face2: b.dir > 0 ? 0 : Math.PI, cab: { floors: [a.floor, b.floor] }, label }; };
+/** Какая кабина откуда и куда везёт: двери и табло обеих — по сцене (SpireLift.tsx) */
+export const CAB_RIDES: Record<string, [from: keyof typeof LIFT_CABS, to: keyof typeof LIFT_CABS]> = { zh_up_orbita: ['spireW', 'orbita'], zh_out_orbita: ['orbita', 'spireW'], zh_up_sun: ['spireE', 'sun'], zh_out_sun: ['sun', 'spireE'] };
 const lift = (a: [number, number], az: number, b: [number, number], bz: number, label: string): Ride => ({ in: 1.6, out: 1.4, from: [[a[0], 0, a[1]], [a[0], 0, a[1] + az]], to: [[b[0], 0, b[1] + bz], [b[0], 0, b[1]]], pose: 'walk', label });
 export const HALL_RIDES: Record<string, Ride> = {
-  zh_up_orbita: lift(L('spire', -11.4, -13.4), -1, L('orbita', 0, 10.4), 2.4, 'Лифт Шпиля · 40-й этаж'), zh_out_orbita: lift(L('orbita', 0, 12.6), 1, L('spire', -11.4, -12.4), -1.4, 'Лифт Шпиля · вестибюль'),
+  zh_up_orbita: cabRide(LC.spireW, LC.orbita, 'Лифт Шпиля · 40-й этаж'), zh_out_orbita: cabRide(LC.orbita, LC.spireW, 'Лифт Шпиля · вестибюль'),
   zh_up_58: lift(L('sun', 7.6, 9.4), 1, L('apt58', 0, 5.2), 1.6, 'Служебная лестница · 58-й этаж'), zh_out_58: lift(L('apt58', 0, 6.8), 1, L('sun', 7.6, 8.4), -1.2, 'Лестница · машинный зал'),
   zh_flift_down: lift(L('clinic', 6, -9.6), -1, L('tseh', -9, -8.6), 1.6, 'Грузовой лифт · вниз'), zh_flift_up: lift(L('tseh', -9, -9.6), -1, L('clinic', 6, -8.6), 1.6, 'Грузовой лифт · клиника'),
-  zh_up_sun: lift(L('spire', 11.4, -13.4), -1, L('sun', 0, 7.4), 2.4, 'Лифт Шпиля · 45-й этаж'), zh_out_sun: lift(L('sun', 0, 9.6), 1, L('spire', 11.4, -12.4), -1.4, 'Лифт Шпиля · вестибюль'), ...Object.fromEntries(GATES.flatMap(([h, id, , [x, z], s]): [string, Ride][] => {
+  zh_up_sun: cabRide(LC.spireE, LC.sun, 'Лифт Шпиля · 45-й этаж'), zh_out_sun: cabRide(LC.sun, LC.spireE, 'Лифт Шпиля · вестибюль'), ...Object.fromEntries(GATES.flatMap(([h, id, , [x, z], s]): [string, Ride][] => {
   const [gx, gz] = pw(x, z), a = inside(h), b = HALLS[h].z1, out: [number, number] = [gx, gz - s * 1.2], v = (px: number, pz: number): V => [px, 0, pz];
   return [
     [id, { in: 1.5, out: 1.3, from: [v(gx, gz + s * 1.4), v(gx, gz + s * 2.6)], to: [v(a[0], b - 0.9), v(a[0], b - 2), v(...a)], pose: 'walk', label: HALLS[h].name }],
@@ -202,14 +283,14 @@ export const HALL_RIDES: Record<string, Ride> = {
 
 // ——— люди ———
 const K = (sex: 'm' | 'f', skin: number, hair: string, hairColor: string, suit: string, trim: string, o: NpcLook = {}): NpcLook => ({ sex, skin, hair, hairColor, suit, trim, beard: false, height: 1, build: 0.5, dirt: 0.1, mood: 'calm', ...o });
-export interface HallDweller { id: string; name: string; x: number; z: number; yaw: number; look: NpcLook; talk: true; /** виден только по флагу */ show?: string; gone?: string }
-const D = (id: string, name: string, h: HallId, x: number, z: number, yaw: number, look: NpcLook, o: { show?: string; gone?: string } = {}): HallDweller => ({ id: `zh_${id}`, name, x: HALLS[h].cx + x, z, yaw, look, talk: true, ...o });
+export interface HallDweller { id: string; name: string; x: number; z: number; yaw: number; look: NpcLook; talk: true; /** виден только по флагу */ show?: string; gone?: string; /** сидит: высота сиденья, м */ sit?: number; idle?: string }
+const D = (id: string, name: string, h: HallId, x: number, z: number, yaw: number, look: NpcLook, o: { show?: string; gone?: string; sit?: number } = {}): HallDweller => ({ id: `zh_${id}`, name, x: HALLS[h].cx + x, z, yaw, look, talk: true, ...o, ...(o.sit ? { idle: 'sit' } : {}) });
 export const HALL_DWELLERS: HallDweller[] = [
   D('scarlett', 'Скарлетт «Сияние»', 'cosmos', 14.6, 9.2, 0, K('f', 1, 'Hair_Long', '#b84a2a', '#94a3b8', '#38bdf8', { mood: 'smile', height: 1.04 })),
   D('veta', 'Вета Звонарёва', 'cosmos', 4.8, -10.8, 0.4, K('f', 5, 'Hair_Long', '#d8d2c4', '#334155', '#e2e8f0')),
   D('ladyga', 'Мастер Самсон Ладыга', 'slots', 4.4, -9.6, 0, K('m', 2, 'Hair_Buzzed', '#4a4540', '#4f3b28', '#22c55e', { beard: true, build: 0.8, dirt: 0.6 })),
-  D('arkasha', 'Чистильщик Аркаша', 'bar', -5, 2.6, 0, K('m', 5, 'Hair_SimpleParted', '#8a8478', '#5a4a3a', '#c9a227', { mood: 'smile', height: 0.95, build: 0.3, dirt: 0.8 })),
-  D('zoya', 'Барменша Зоя Бетон', 'bar', 0, -6.5, 0, K('f', 2, 'Hair_BuzzedFemale', '#2a1a12', '#6a6f72', '#e0702a', { mood: 'stern', build: 0.8, dirt: 0.5 })),
+  D('arkasha', 'Чистильщик Аркаша', 'bar', BAR_TABLES[0][0] - SEAT, BAR_TABLES[0][1], E, K('m', 5, 'Hair_SimpleParted', '#8a8478', '#5a4a3a', '#c9a227', { mood: 'smile', height: 0.95, build: 0.3, dirt: 0.8 }), { sit: 0.44 }),
+  D('zoya', 'Барменша Зоя Бетон', 'bar', -1.4, -2.38, 0, K('f', 2, 'Hair_BuzzedFemale', '#2a1a12', '#6a6f72', '#e0702a', { mood: 'stern', build: 0.8, dirt: 0.5 })),
   D('osya', 'Букмекер Ося Каплун', 'slots', -1.4, -9.8, 0, K('m', 1, 'Hair_SimpleParted', '#2a2016', '#6a4a2a', '#e0b040', { mood: 'smile', build: 0.35, height: 0.94 }), { gone: 'z05_nina' }),
   D('erast', 'Эраст Вольный', 'aurora', -13, 11, 0, K('m', 1, 'Hair_Long', '#1c1816', '#6b1d2f', '#f59e0b', { mood: 'smile', height: 1.02 })),
   // второй ряд: разговоры — legends/progress.ts
@@ -231,8 +312,8 @@ export const HALL_GUESTS: Record<HallId, HallGuest[]> = {
     G('cosmos', -12.3, 5.9, N, 'talk', K('m', 3, 'Hair_Buzzed', '#1a1a1a', '#5a4a2a', '#c9a227', { build: 0.9, mood: 'worried' })), G('cosmos', 10, 5.8, N, 'idle', K('m', 0, 'Hair_Long', '#c8c0b0', '#3a4a5a', '#a8dfd0', { beard: true })),
     G('cosmos', 10, -3.2, N, 'talk', K('f', 0, 'Hair_SimpleParted', '#c49a4a', '#2a5a4a', '#e8d7b0', { mood: 'smile' })), G('cosmos', -17.8, -6.6, W, 'idle', K('m', 2, 'Hair_SimpleParted', '#4a3a2a', '#6a3a2a', '#d8c8a0', { mood: 'worried' })),
   ],
-  slots: [G('slots', -5.4, -1.4, W, 'idle', K('m', 1, 'Hair_Buzzed', '#5a3a1a', '#4a5a3a', '#c9b28a')), G('slots', 8.6, 3.6, W, 'idle', K('f', 3, 'Hair_Long', '#1a1210', '#7a3a5a', '#e8d7b0')), G('slots', -2.6, -7.2, N, 'talk', K('m', 4, 'Hair_Buzzed', '#1a1a1a', '#3a3a4a', '#e0702a', { build: 0.8, mood: 'smile' }))],
-  bar: [G('bar', 6.1, -0.6, W, 'sit', K('m', 2, 'Hair_Buzzed', '#2a1a12', '#4a3a2a', '#8a7a5a', { beard: true, dirt: 0.9, build: 0.9 })), G('bar', 3.9, -0.6, E, 'sit', K('f', 1, 'Hair_Long', '#6a3a1a', '#5a4a3a', '#a8a080', { dirt: 0.8 })), G('bar', -2.7, -4, N, 'idle', K('m', 0, 'Hair_Long', '#e0d8c8', '#3a4a3a', '#8a8a6a', { dirt: 0.8, height: 0.95 }))],
+  slots: [G('slots', -5.4, -1.4, W, 'idle', K('m', 1, 'Hair_Buzzed', '#5a3a1a', '#4a5a3a', '#c9b28a')), G('slots', 8.6, 3.6, W, 'idle', K('f', 3, 'Hair_Long', '#1a1210', '#7a3a5a', '#e8d7b0')), G('slots', -2.6, -4.2, N, 'talk', K('m', 4, 'Hair_Buzzed', '#1a1a1a', '#3a3a4a', '#e0702a', { build: 0.8, mood: 'smile' }))],
+  bar: [G('bar', BAR_TABLES[1][0] + SEAT, BAR_TABLES[1][1], W, 'sit', K('m', 2, 'Hair_Buzzed', '#2a1a12', '#4a3a2a', '#8a7a5a', { beard: true, dirt: 0.9, build: 0.9 })), G('bar', BAR_TABLES[1][0] - SEAT, BAR_TABLES[1][1], E, 'sit', K('f', 1, 'Hair_Long', '#6a3a1a', '#5a4a3a', '#a8a080', { dirt: 0.8 })), G('bar', 1.6, -0.55, N, 'idle', K('m', 0, 'Hair_Long', '#e0d8c8', '#3a4a3a', '#8a8a6a', { dirt: 0.8, height: 0.95 }))],
   spire: [G('spire', -3, 3, 0.6, 'talk', K('f', 1, 'Hair_SimpleParted', '#a86a3a', '#3a5a7a', '#e8d7b0', { mood: 'smile' })), G('spire', -2, 4.2, -2.4, 'idle', K('m', 2, 'Hair_SimpleParted', '#2a2016', '#5a5a5a', '#c9a227'))],
   aurora: [
     G('aurora', -14.6, 14.8, N, 'idle', K('m', 1, 'Hair_SimpleParted', '#1a1a1a', '#2a2a3a', '#d8c8a0')), G('aurora', 14.6, 14.9, N, 'talk', K('f', 0, 'Hair_Long', '#d8a050', '#8a3a4a', '#ffd86a', { mood: 'smile' })),
@@ -252,6 +333,13 @@ export const HALL_GUESTS: Record<HallId, HallGuest[]> = {
     ...[-8, 0, 8].map((x, i) => G('tseh', x, 3.4, N, 'idle', K(i % 2 ? 'm' : 'f', i, 'Hair_Buzzed', '#4a3a2a', '#4a3d30', '#7a6650', { dirt: 0.9, mood: 'worried', build: 0.3 }))),
   ],
   house7: [G('house7', -4.6, -6.2, E, 'idle', K('f', 0, 'Hair_Long', '#c49a4a', '#b8644e', '#e8dfc8', { mood: 'smile' }))],
+  podkova: [
+    G('podkova', -5.2, -2.5, W, 'idle', K('m', 3, 'Hair_Buzzed', '#3a2a1a', '#4a3d30', '#7a6650', { dirt: 0.7, build: 0.4 })),
+    G('podkova', -5.2, 0.9, W, 'idle', K('f', 1, 'Hair_Long', '#5a3a2a', '#7a3a4a', '#c9b28a', { dirt: 0.5, mood: 'worried' })),
+    G('podkova', 2.0, 2.9, E, 'talk', K('m', 0, 'Hair_SimpleParted', '#2a1a10', '#3e3a30', '#8a7a5a', { dirt: 0.6, beard: true })),
+    G('podkova', 4.1, 2.9, W, 'idle', K('m', 2, 'Hair_Buzzed', '#1a1210', '#5a4a3a', '#a89584', { dirt: 0.8, build: 0.7 })),
+    G('podkova', 1.2, -2.2, N, 'idle', K('f', 4, 'Hair_SimpleParted', '#2a1810', '#5d7a48', '#d8c8a0', { dirt: 0.4 })),
+  ],
   shack: [G('shack', -4.6, -1.6, E, 'sit', K('f', 2, 'Hair_Long', '#2a1810', '#5a4a3a', '#8a7a5a', { dirt: 0.8, height: 0.7 }), { y: 1 }), G('shack', -4.4, -3.4, E, 'sit', K('m', 2, 'Hair_Buzzed', '#2a1810', '#4a3d30', '#8a7a5a', { dirt: 0.9, height: 0.6 }), { y: 0.1 })],
 };
 
@@ -364,3 +452,14 @@ export const HALL_SOUNDS = {
   erast: ['Почтеннейшая публика! Сегодня в программе любовь, разлука и ни одного настоящего выстрела!', 'Занавес! Свет на девушек! Вентилятор на занавес!', 'Следующий номер посвящается Галочке из третьего ряда!', 'Не бросайте на сцену бутылки, бросайте жетоны!', 'Антракта не будет: после антракта не все возвращаются!'],
   act: ['исполняет романс. Фальшиво, но с чувством.', 'читает со сцены «Правила посещения Выставки». Зал рыдает.', 'показывает фокус: крышка исчезла. Обратно не появилась.', 'танцует чечётку в армейских ботинках. Люстра звенит.'],
 };
+
+/** Где сесть в залах Шпиля (packages/shared/src/chairs.ts): банкетка рояля «Орбиты» на эстраде — на нём играют; свободные стулья у столов
+ *  (где не сидит гость), кресла уголков и диваны-кабинки у лифта */
+type SpireChair = { x: number; z: number; yaw: number; h: number; y?: number; piano?: boolean; name: string };
+const taken = (x: number, z: number) => HALL_GUESTS.orbita.some(g => Math.hypot(g.x - x, g.z - z) < 0.3);
+export const SPIRE_CHAIRS: SpireChair[] = [
+  { x: HALLS.orbita.cx + ORBITA_PIANO[0], z: ORBITA_PIANO[1] + 1.2, yaw: Math.PI, h: 0.51, y: ORBITA_STAGE.h, piano: true, name: 'рояль' },
+  ...HALL_FURN.orbita.filter(f => f.t === 'ochair' && !taken(f.x, f.z)).map(f => ({ x: f.x, z: f.z, yaw: f.yaw, h: 0.47, name: 'стул' })),
+  ...HALL_FURN.orbita.filter(f => f.t === 'olounge').map(f => ({ x: f.x, z: f.z, yaw: f.yaw, h: 0.42, name: 'кресло' })),
+  ...HALL_FURN.orbita.filter(f => f.t === 'obooth').flatMap(f => [-1, 1].map(k => ({ x: f.x + k, z: f.z - 0.08, yaw: f.yaw, h: 0.46, name: 'диван' }))),
+];

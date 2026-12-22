@@ -809,6 +809,10 @@ export const SLOT_SYMBOLS: { id: SlotSymbol; icon: string; name: string; weight:
 ];
 
 export const SLOT_STAKES = [1, 5, 25] as const;
+/** Сколько крутятся барабаны «Спутника»: первый встаёт через 1,4 с, третий — к концу. Выплата — когда встал третий */
+export const SLOT_SPIN_SEC = 2.8;
+/** Сколько летят и катятся кубики «Зарики» до остановки; выплата — когда легли */
+export const DICE_ROLL_SEC = 2.6;
 
 export interface SlotResult {
   seed: number;

@@ -3,8 +3,8 @@
 // Данные — packages/shared/src/mission.ts; документ — docs/missions/m01-escape-vault-67.md
 import { INTERACT, STAGES, S, DIALOGS, HVAT_TALK_RADIUS, DOOR_TIME, DOOR_DECAY, DOOR_WAVES, WAVE_SIZE, MISSION_XP, CHECKPOINT, LOUDSPEAKER, ROOM_LOCKERS, ROOM_PIPS, ROOM_KIT, NPCS,
   ENEMIES, EXIT_Z, SOLO_DOOR_K, HACK_TRIES, HACK_LOCKOUT, makePuzzle, hackDuds, likeness, pickZone, setPrologueDoors, spotOf, RANGE_SPAWN, levelAt, regionAt, PS, ES, STAT_KEYS, skillValue, setDoorOpen,
-  hallAt, M11_AT, START_INV, START_BG_ITEM, addItems, TURRETS, VACUUM_LINES, REACTOR_TIME, REACTOR_RETRY, CH1_LAST, DIALOGS2, DLG_STARTS, setGateOpen, setRustDoors,
-  RIDES, STAND, floorAt, PLACE_DIALOGS, DWELLERS, dwellerPosAt, type MsgHack, type Interactable, type MsgQuest, type MsgDlg, type DlgCheck, type StatKey, type Inv, type JobState, type PowerSuit, type BaseSave, type LegendsSave, optionOpen } from '@db/shared';
+  hallAt, M11_AT, START_INV, START_BG_ITEM, addItems, TURRETS, VACUUM_LINES, REACTOR_TIME, REACTOR_RETRY, CH1_LAST, DIALOGS2, DLG_STARTS, setGateOpen, fordGateOpen, hasExpoPass, setRustDoors,
+  RIDES, CAB_PAIR, STAND, floorAt, PLACE_DIALOGS, DWELLERS, dwellerPosAt, type MsgHack, type Interactable, type MsgQuest, type MsgDlg, type DlgCheck, type StatKey, type Inv, type JobState, type PowerSuit, type BaseSave, type LegendsSave, optionOpen } from '@db/shared';
 import type { WorldRoom, Player, Enemy } from './WorldRoom.ts';
 import { Lisa } from './Lisa.ts';
 import { Chapter2 } from './Surface.ts';
@@ -83,7 +83,12 @@ export class Mission {
   spawnPoint(slot: number): [number, number] { if (this.stage === S.alarm && this.flags.m00) return RANGE_SPAWN[slot % 4]; const c = CHECKPOINT[Math.min(this.stage, CHECKPOINT.length - 1)]; return c[slot % c.length]; }
   say(who: string, text: string) { this.room.fx.push({ k: 'say', who, text }); }
   /** Вошедший в середине главы (или после перезапуска) получает снаряжение своей комнаты, если оно уже должно у него быть */
-  ensureKit(p: Player) { if (this.stage >= S.med && !p.inv.pistol10) { addItems(p.inv, ROOM_KIT); p.looted.add(ROOM_LOCKERS[p.slot % 4].id); } if (this.stage >= S.med && !p.inv.pulse3) p.inv.pulse3 = 1; }
+  ensureKit(p: Player) {
+    if (this.stage >= S.med && !p.inv.pistol10) { addItems(p.inv, ROOM_KIT); p.looted.add(ROOM_LOCKERS[p.slot % 4].id); } if (this.stage >= S.med && !p.inv.pulse3) p.inv.pulse3 = 1;
+    // кассету Веры № 1 находят в серверной: в тире её ещё нет, после пролога (или без него) она есть у каждого
+    const prologue = this.stage === S.alarm && !!this.flags.m00 && !this.flags.m00_tape;
+    if (prologue) delete p.inv.tape1; else if (!p.inv.tape1) p.inv.tape1 = 1;
+  }
 
   /** Для world.json: только то, что переживает перезапуск (враги и дверь — заново с начала стадии, как чекпоинт) */
   saveState() { return { stage: this.stage, flags: this.flags, hvat: this.hvat, wipe: this.wipe, done: !!this.done, jobs: this.eco.saveState(), base: this.room.base.save(), suits: this.room.power.save(), time: Math.round(this.room.worldTime * 10) / 10, day: this.room.worldDay, respawnAt: this.room.camp.respawnAt || undefined, askedQ: this.room.camp.askedQ.length ? [...this.room.camp.askedQ] : undefined, legends: this.room.legends.save(), vaults: this.room.vaults.save() }; }
@@ -96,7 +101,7 @@ export class Mission {
     if (Array.isArray(w.askedQ)) this.room.camp.askedQ = w.askedQ.filter(Number.isInteger);
     this.room.legends.restore(w.legends); this.room.power.restore(w.suits);
     if (w.vaults) this.room.vaults.restore(w.vaults);
-    this.room.base.restore(w.base); this.eco.restore(w.jobs); setGateOpen(!!this.flags.gate); setRustDoors(this.flags);
+    this.room.base.restore(w.base); this.eco.restore(w.jobs); setGateOpen(fordGateOpen(this.stage, this.flags)); setRustDoors(this.flags);
     if (w.done) { this.stage = CH1_LAST; setDoorOpen(true); this.done = { seconds: 0, xp: 0, stats: [], pacifist: false }; return; }
     this.hvat = w.stage >= S.door && (w.hvat === 'surrender' || w.hvat === 'dead') ? w.hvat as Hvat : 'idle';
     this.setStage(Math.max(0, Math.min(STAGES.length - 1, w.stage | 0)));
@@ -190,6 +195,7 @@ export class Mission {
     if (it.id === 'event' && !this.events.ev) return 'сейчас не нужно';
     if (it.id.startsWith('leak') && this.flags.mayorDone) return 'Течь заварена';
     if (it.id.startsWith('pile') && this.room.base.pileBusy(it.id)) return 'Здесь уже всё разобрано — загляните позже';
+    if (it.id === 'expo_rail_up' && !hasExpoPass(p.inv)) return 'Турникет эстакады не пускает: нужен пропуск Выставки. Суточный продаёт сержант у будки КПП';
     return '';
   }
   /** Чем пользуется игрок: своим навыком (у терминалов и сейфов — руками, не «лучший рядом»); если не хватает — грубым способом */
@@ -210,6 +216,7 @@ export class Mission {
     if (it.id === 'builder') { p.client?.send('panel', { kind: 'stock', id: 'builder' }); return; }
     if (it.mirror) { p.client?.send('panel', { kind: 'mirror', id: it.id }); return; }
     if (it.id.startsWith('rustdoor_')) { this.ch2.door(p, it.id.slice(9)); return; }
+    if (it.id.startsWith('fordgate_')) { this.ch2.gate(p, it.id); return; }
     // места пустоши: карманы, клетки, колодец; лавка поселения в розыске не обслуживает
     if (this.plateau.use(p, it)) return;
     if (this.towns.use(p, it)) return;
@@ -310,7 +317,10 @@ export class Mission {
   /** Начать переход: сцена на rides.ts, уровень меняется посередине */
   travel(p: Player, it: Interactable) {
     if (p.ride) return;
-    p.ride = { id: it.id, t: 0, done: false }; p.use = null; p.swing = null; p.s = { ...p.s, vx: 0, vz: 0 }; this.room.fx.push({ k: 'ride', by: p.id, id: it.id });
+    // кабина лифта: напарник у дверей едет вместе, оба стоят рядом и видят одну поездку
+    const mate = RIDES[it.id]?.cab ? [...this.room.players.values()].find(q => q !== p && q.state === PS.Ok && !q.ride && !q.carrying && !q.carriedBy && Math.hypot(q.s.x - it.x, q.s.z - it.z) < 2.4) : undefined;
+    const go = (q: Player, off: number) => { q.ride = { id: it.id, t: 0, done: false, ...(off ? { off } : {}) }; q.use = null; q.swing = null; q.s = { ...q.s, vx: 0, vz: 0 }; this.room.fx.push({ k: 'ride', by: q.id, id: it.id, ...(off ? { o: off } : {}) }); };
+    go(p, mate ? -CAB_PAIR : 0); if (mate) go(mate, CAB_PAIR);
   }
   /** Смена у реактора: появляется один раз, когда кто-то впервые входит в зал */
   reactorCrew() {
@@ -328,7 +338,7 @@ export class Mission {
     if (r.t >= R.in + R.out) p.ride = null;
   }
   arrive(p: Player, it: Interactable) {
-    const end = RIDES[it.id]?.to.at(-1)?.[1] ?? 0; this.teleport(p, it.to!, end > 5 || RIDES[it.id]?.open && end > 1 ? end - floorAt(...it.to!) : 0);   // на мачту — на высоту площадки
+    const end = RIDES[it.id]?.to.at(-1)?.[1] ?? 0, off = p.ride?.off ?? 0; this.teleport(p, off ? [it.to![0] + off, it.to![1]] : it.to!, end > 5 || RIDES[it.id]?.open && end > 1 ? end - floorAt(...it.to!) : 0);   // на мачту — на высоту площадки
     this.plateau.arrive(p, it);
     if (it.id === 'lift2') {
       this.flags.path = true;
@@ -609,7 +619,7 @@ export class Mission {
     this.eco = new Economy(this, r); this.salvage = new Salvage(this, r); this.events = new Events(this, r); this.wild = new Wildlife(r); this.towns = new Towns(this, r);
     r.enemies = []; r.nades = [];
     r.drops = []; r.sendDrops();
-    for (const p of r.players.values()) { p.inv = chapterStartInv(p.profile.bg); p.looted.clear(); p.boxes = {}; p.weapon = ''; p.mags = {}; p.ammo = 0; r.respawn(p); r.sendInv(p); } r.sendRoster();
+    for (const p of r.players.values()) { p.inv = chapterStartInv(p.profile.bg); this.ensureKit(p); p.looted.clear(); p.boxes = {}; p.weapon = ''; p.mags = {}; p.ammo = 0; r.respawn(p); r.sendInv(p); } r.sendRoster();
     this.sendDlg(); this.setStage(S.alarm);
   }
 }
