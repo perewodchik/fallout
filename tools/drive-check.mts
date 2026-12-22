@@ -5,7 +5,7 @@
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { CARS, PATHS, PLACES, ROAD, WORLD, carSpeed, carState, carStep, carLocal, groundAt, type CarHit, type CarType } from '../packages/shared/src/index.ts';
 
-const DT = 1 / 30;
+const DT = 1 / 60;   // шаг игры
 type P = [number, number];
 const place = (x: number, z: number) => { let best = '', d = Infinity; for (const pl of PLACES as { name: string; x: number; z: number }[]) { const k = Math.hypot(pl.x - x, pl.z - z); if (k < d) { d = k; best = pl.name; } } return `${best} (${Math.round(d)} м)`; };
 /** Что стоит в точке удара: ближайший коробок мира */

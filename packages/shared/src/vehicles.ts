@@ -15,19 +15,19 @@ export interface Seat { x: number; y: number; z: number; name: string; /** та�
 export interface CarDef {
   name: string; hp: number
   /** половина длины и ширины, высота крыши, м */ hl: number; hw: number; h: number
-  /** разгон м/с², предел м/с, сцепление (боковое, 1/с), поворотливость, м — колёсная база */ acc: number; vmax: number; grip: number; turn: number; base: number
+  /** разгон м/с², предел м/с, сцепление (боковое, 1/с), поворотливость, м — колёсная база; тормоз м/с², предел бокового ускорения в повороте м/с² */ acc: number; brake: number; lat: number; vmax: number; grip: number; turn: number; base: number
   /** доля урона, которая проходит к сидящим */ cover: number
   /** доля предела скорости на целине */ off: number
   seats: Seat[]
 }
 export const CARS: Record<CarType, CarDef> = {
-  farmer: { name: 'Пикап «Фермер-56»', hp: 500, hl: 2.5, hw: 0.98, h: 1.75, acc: 8, vmax: 22, grip: 7, turn: 0.56, base: 3.0, cover: 0.45, off: 0.65,
+  farmer: { name: 'Пикап «Фермер-56»', hp: 500, hl: 2.5, hw: 0.98, h: 1.75, acc: 6.5, brake: 12, lat: 10.5, vmax: 22, grip: 7, turn: 0.56, base: 3.0, cover: 0.45, off: 0.65,
     seats: [{ x: -0.42, y: 0.34, z: 0.16, hip: [0.96, -0.1], name: 'за рулём' }, { x: 0.42, y: 0.34, z: 0.16, hip: [0.96, -0.1], name: 'в кабине' }, { x: -0.6, y: 0.74, z: -1.05, hip: [1.27, -1.05], name: 'в кузове', open: true, face: -Math.PI / 2 }, { x: 0.6, y: 0.74, z: -1.3, hip: [1.27, -1.3], name: 'в кузове', open: true, face: Math.PI / 2 }, { x: -0.6, y: 0.74, z: -1.8, hip: [1.27, -1.8], name: 'в кузове', open: true, face: -Math.PI / 2 }, { x: 0.6, y: 0.74, z: -2.05, hip: [1.27, -2.05], name: 'в кузове', open: true, face: Math.PI / 2 }] },
-  kometa: { name: 'Седан «Комета»', hp: 400, hl: 2.65, hw: 0.97, h: 1.42, acc: 10, vmax: 30, grip: 8.5, turn: 0.52, base: 3.05, cover: 0.35, off: 0.45,
+  kometa: { name: 'Седан «Комета»', hp: 400, hl: 2.65, hw: 0.97, h: 1.42, acc: 7.5, brake: 14, lat: 13, vmax: 30, grip: 8.5, turn: 0.52, base: 3.05, cover: 0.35, off: 0.45,
     seats: [{ x: -0.4, y: 0.09, z: 0.14, hip: [0.65, -0.08], name: 'за рулём' }, { x: 0.4, y: 0.09, z: 0.14, hip: [0.65, -0.08], name: 'впереди' }, { x: -0.42, y: 0.11, z: -0.78, hip: [0.66, -1.02], name: 'сзади слева' }, { x: 0.42, y: 0.11, z: -0.78, hip: [0.66, -1.02], name: 'сзади справа' }] },
-  sand: { name: 'Багги «Пескоструй»', hp: 300, hl: 1.85, hw: 0.95, h: 1.7, acc: 12, vmax: 26, grip: 6, turn: 0.62, base: 2.5, cover: 0.7, off: 0.85,
+  sand: { name: 'Багги «Пескоструй»', hp: 300, hl: 1.85, hw: 0.95, h: 1.7, acc: 9, brake: 13, lat: 12, vmax: 26, grip: 6, turn: 0.62, base: 2.5, cover: 0.7, off: 0.85,
     seats: [{ x: -0.34, y: 0.16, z: 0.02, hip: [0.67, -0.08], name: 'за рулём', open: true }, { x: 0.34, y: 0.16, z: 0.02, hip: [0.67, -0.08], name: 'рядом', open: true }, { x: 0, y: 0.74, z: -0.98, hip: [1.28, -0.8], name: 'на стрелковой площадке', open: true, face: Math.PI }] },
-  bus: { name: 'Автобус № 7', hp: 750, hl: 3.95, hw: 1.2, h: 2.7, acc: 5.5, vmax: 18, grip: 6.5, turn: 0.66, base: 4.2, cover: 0.3, off: 0.62,
+  bus: { name: 'Автобус № 7', hp: 750, hl: 3.95, hw: 1.2, h: 2.7, acc: 4.2, brake: 9, lat: 8, vmax: 18, grip: 6.5, turn: 0.66, base: 4.2, cover: 0.3, off: 0.62,
     seats: [{ x: -0.62, y: 0.58, z: 2.5, hip: [1.2, 2.3], name: 'за рулём' }, { x: 0.72, y: 0.58, z: 1.35, hip: [1.2, 1.15], name: 'у двери' }, { x: -0.72, y: 0.58, z: 1.0, hip: [1.2, 0.8], name: 'у окна слева' }, { x: 0.72, y: 0.58, z: -0.05, hip: [1.2, -0.25], name: 'у окна справа' }, { x: -0.72, y: 0.58, z: -0.4, hip: [1.2, -0.6], name: 'сзади слева' }, { x: 0.72, y: 0.58, z: -1.45, hip: [1.2, -1.65], name: 'сзади справа' }] },
 };
 /** Где стоят машины: у дороги, на улице посёлка и у старой мойки */
@@ -85,23 +85,25 @@ export function carStep(s0: CarState, inp: CarInput, dt: number, d: CarDef, blob
   const s = { ...s0 }, sn = Math.sin(s.yaw), cs = Math.cos(s.yaw);
   let vf = -s.vx * sn - s.vz * cs, vl = s.vx * cs - s.vz * sn;      // вдоль и поперёк
   const gas = Math.max(-1, Math.min(1, -inp.mz)), want = Math.max(-1, Math.min(1, inp.mx));
-  s.steer += Math.max(-dt * 5, Math.min(dt * 5, want - s.steer));
+  // на скорости руль набирается медленнее, к нулю возвращается быстро: короткий тычок подправляет курс, а не бросает машину
+  const turnIn = dt * (Math.abs(want) < Math.abs(s.steer) ? 8 : 5 / (1 + 0.03 * Math.abs(vf))); s.steer += Math.max(-turnIn, Math.min(turnIn, want - s.steer));
   const boost = inp.sprint && gas > 0.1 && s.nitro > 0 && s.ground;
   s.nitro = boost ? Math.max(0, s.nitro - dt * 0.3) : Math.min(1, s.nitro + dt * 0.07);
   if (s.ground) {
     const wild = roughAt(s.x, s.z), top = d.vmax * (boost ? 1.3 : 1) * (1 - (1 - d.off) * wild), b = d.base / 2;
     if (gas > 0.02 && vf >= -0.3) { if (vf < top) vf += d.acc * (boost ? 1.8 : 1) * gas * Math.max(0.06, 1 - (vf / top) ** 2) * dt; else vf -= (4 + 6 * wild) * dt; }
     else if (gas < -0.02 && vf <= 0.3) vf = Math.max(-7.5, vf + d.acc * 0.7 * gas * dt);
-    else if (Math.abs(gas) > 0.02) vf += Math.sign(gas) * Math.min(Math.abs(vf), 17 * dt);                  // тормоз
+    else if (Math.abs(gas) > 0.02) vf += Math.sign(gas) * Math.min(Math.abs(vf), d.brake * dt);                  // тормоз
     else vf -= Math.sign(vf) * Math.min(Math.abs(vf), (1.6 + Math.abs(vf) * 0.12) * dt);                    // накат
     // уклон: в гору тяжелее, с горы разгоняет; стоящую без газа держит тормоз
     if (Math.abs(gas) > 0.02 || Math.abs(vf) > 0.7) vf -= 8.5 * (terrainAt(s.x - sn * b, s.z - cs * b) - terrainAt(s.x + sn * b, s.z + cs * b)) / d.base * dt;
-    if (inp.jump) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 7 * dt);                                     // ручник
+    if (inp.jump) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 4.5 * dt);                                     // ручник
     const speed = Math.abs(vf), ang = s.steer * d.turn / (1 + speed * 0.028);
-    let rate = vf * Math.tan(ang) / d.base; const lim = (inp.jump ? 17 : 12.5) / Math.max(3, speed); rate = Math.max(-lim, Math.min(lim, rate));
+    let rate = vf * Math.tan(ang) / d.base; const lim = (inp.jump ? 17 : d.lat) / Math.max(3, speed); rate = Math.max(-lim, Math.min(lim, rate));
     if (inp.jump && speed > 4) rate *= 1.5;
     s.yaw -= rate * dt;
-    vl *= Math.exp(-(inp.jump ? 1.1 : d.grip) * dt);
+    // занос: сорвавшиеся шины хватают не сразу, скорость не съедается в один миг
+    const slip = Math.abs(vl) / Math.max(4, speed); vl *= Math.exp(-(inp.jump ? 1.3 : d.grip * (slip > 0.22 ? 0.35 : 1)) * dt);
   }
   s.vx = cs * vl - sn * vf; s.vz = -sn * vl - cs * vf;
   const px = s.x, pz = s.z; s.x += s.vx * dt; s.z += s.vz * dt;
@@ -114,8 +116,8 @@ export function carStep(s0: CarState, inp: CarInput, dt: number, d: CarDef, blob
   const push = (bx: number, bz: number, nx: number, nz: number, depth: number, soft: number) => {
     s.x += nx * depth; s.z += nz * depth; const vn = s.vx * nx + s.vz * nz; if (vn >= 0) return;
     if (out) { if (soft < 1) out.blob = Math.max(out.blob, -vn); else out.hit = Math.max(out.hit, -vn); }
-    s.vx -= vn * nx * (1 + 0.2 * soft); s.vz -= vn * nz * (1 + 0.2 * soft); const k = 1 - 0.6 * dt * Math.min(6, -vn); s.vx *= k; s.vz *= k;
-    const ox = bx - s.x, oz = bz - s.z; s.yaw += Math.max(-0.05, Math.min(0.05, (oz * nx - ox * nz) * -vn * 0.006));
+    s.vx -= vn * nx * (1 + 0.08 * soft); s.vz -= vn * nz * (1 + 0.08 * soft); const k = 1 - 0.6 * dt * Math.min(6, -vn); s.vx *= k; s.vz *= k;
+    const ox = bx - s.x, oz = bz - s.z; s.yaw += Math.max(-0.06, Math.min(0.06, (oz * nx - ox * nz) * -vn * 0.03));
   };
   const solid = [...CAR_STOP, ...nearBoxes(boxes, s.x, s.z)];
   for (let k = 0; k < 3; k++) for (const b of solid) {
