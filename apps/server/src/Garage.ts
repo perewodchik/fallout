@@ -1,6 +1,6 @@
 // Машины на сервере: посадка и места, езда (физика — shared/vehicles.ts), удары, наезды, прочность, пожар и взрыв, ремонт.
 // Водитель предсказывает свою машину сам; остальные видят её по снимкам. См. docs/systems/vehicles.md
-import { carNpcs, garageShut, CARS, CAR_BACK, CAR_ENTER, CAR_FIX, CAR_FUSE, CH1_LAST, ES, IDLE_CAR, INPUT_DT, NPCS, PARKING, PS, SERVER_HZ, WORLD, blastDamage, carBlobs, carLocal, carObstacles, carSpeed, carState, carStep, crashDamage,
+import { skillValue, carNpcs, garageShut, CARS, CAR_BACK, CAR_ENTER, CAR_FIX, CAR_FUSE, CH1_LAST, ES, IDLE_CAR, INPUT_DT, NPCS, PARKING, PS, SERVER_HZ, WORLD, blastDamage, carBlobs, carLocal, carObstacles, carSpeed, carState, carStep, crashDamage,
   floorAt, levelAt, terrainAt, pushFromCar, pushOut, ramDamage, seatPos, type Blob, type CarDef, type CarInput, type CarState, type CarType, type SnapCar } from '@db/shared';
 import type { Player, WorldRoom } from './WorldRoom.ts';
 
@@ -77,12 +77,17 @@ export class Garage {
     for (const p of this.room.players.values()) if (!ids.includes(p.id)) { const d = blastDamage(Math.hypot(p.s.x - x, p.s.z - z), 40) * 0.5; if (d > 0) this.room.hurt(p, d, -1); }
     for (const o of this.cars) if (o !== c && !o.gone) this.hurt(o, blastDamage(Math.hypot(o.s.x - x, o.s.z - z) * 0.6, 60));
   }
+  /** Умелый водитель бережёт кузов: навык «Вождение» снимает до 30% урона от ударов, перк за М03 — ещё четверть. Физику не трогает */
+  care(c: Car) {
+    const p = this.room.players.get(c.seats[0] || c.driver);
+    return (1 - 0.3 * Math.min(100, p ? skillValue(p.profile, 'Вождение') : 0) / 100) * (this.room.legends?.flags.perk_driving ? 0.75 : 1);
+  }
   /** Шаг машины от ввода водителя (1/60 с) — вызывает комната, когда разбирает его очередь */
   drive(c: Car, inp: CarInput) {
     if (c.held) { c.input = IDLE_CAR; return; }
     const hit = { hit: 0, land: 0, blob: 0 }; c.input = inp; c.s = carStep(c.s, c.fuse ? { ...inp, mz: 0, sprint: false } : inp, INPUT_DT, c.def, this.blobs(c), hit);
     const v = Math.max(hit.hit, hit.blob, hit.land * 0.8); if (v < 3 || c.crashT > 0) return; c.crashT = 0.35; const d = crashDamage(v);
-    this.hurt(c, d.car); if (v > 5) this.room.fx.push({ k: 'car', id: c.id, by: c.seats[0], what: hit.land * 0.8 >= v ? 'land' : 'crash', v: r3(v) });
+    this.hurt(c, d.car * this.care(c)); if (v > 5) this.room.fx.push({ k: 'car', id: c.id, by: c.seats[0], what: hit.land * 0.8 >= v ? 'land' : 'crash', v: r3(v) });
     if (d.men) for (const id of c.seats) { const p = this.room.players.get(id); if (p) this.room.hurt(p, d.men, -1); }
   }
 

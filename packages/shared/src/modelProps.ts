@@ -69,6 +69,7 @@ export const SPOT_PROPS: Record<string, List> = {
 
 /** Посёлки (TownLife.tsx) */
 export const TOWN_PROPS: Record<string, List> = {
+  wheel: [['old_tyre', [[348.6, 23.2, 0.4, 1], [343.4, -21, 1, 1]]], ['metal_jerrycan', [[349.3, 22.4, 0.6, 1]]]],
   klyuch: [['metal_stool_01', [[342.6, 558.4, 0, 1], [340, 555.4, 0, 1]]], ['metal_jerrycan', [[294.8, 550.4, 0.4, 1], [326.6, 551.8, 1, 1]]], ['vintage_radio_transceiver', [[341.6, 556.8, 0.3, 0.7, 0.79]]]],
   gora: [['old_tyre', [[1337, 34, 0, 1], [1350, 40, 1, 1], [1366, 39, 2, 1], [1329, 34.6, 1, 1]]], ['Television_01', [[1311, 84, Math.PI, 1]]], ['hand_truck', [[1336.6, 47.4, 0.5, 1]]], ['wheelchair_01', [[1306, 70, 2, 1]]], ['cardboard_box_01', [[1320.6, 43, 0.3, 1], [1291.6, 74, 1, 1]]]],
   hutor: [['metal_stool_01', [[1291.6, 602.8, 0, 1]]], ['wheelchair_01', [[1294, 599.4, -1, 1]]]],

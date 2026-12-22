@@ -288,7 +288,7 @@ export class MednogorskController {
     const act: string = msg.do;
 
     // — L02 —
-    if (act === 'l02_open_df') { this.l02OpenPanel = 'df'; this.sync(); return true; }
+    if (act === 'l02_open_df') { this.leg.set('l02_started', true); this.l02OpenPanel = 'df'; this.sync(); return true; }
     if (act === 'l02_open_dish') { this.l02OpenPanel = 'dish'; this.sync(); return true; }
     if (act === 'l02_close') { this.l02OpenPanel = 'none'; this.sync(); return true; }
     if (act === 'l02_df_measure') { this.l02Measure(p); return true; }
@@ -415,6 +415,7 @@ export class MednogorskController {
     this.l02Readings.push(reading);
     if (this.l02Readings.length > 8) this.l02Readings.shift();
     const tri = dfTriangulate(this.l02Readings, this.isSolo());
+    this.leg.set('l02_started', true);
     if (tri.ok && !this.leg.get('oko_found')) {
       this.leg.set('oko_found', true);
       this.room.giveXp(150, 'Источник сигнала 91,7 МГц запеленгован');
@@ -449,6 +450,7 @@ export class MednogorskController {
       this.deny('oko_bunker', `Нужна ключ-карта «Солнца-2», Взлом 70 (у вас ${lock}) или подрыв двери.`);
       return;
     }
+    this.leg.setMany({ l02_started: true, oko_bunker_open: true });
     this.l02OpenPanel = 'dish';
     this.sync();
     this.room.saveAll();
@@ -467,7 +469,7 @@ export class MednogorskController {
   private l02TryLock() {
     if (this.l02Locked || !isDishLocked(this.l02Az, this.l02El)) return;
     this.l02Locked = true;
-    this.leg.set('oko_restored', true);
+    this.leg.setMany({ l02_started: true, oko_restored: true });
     this.say('Радиотелескоп «Око»', `Захват сигнала на ${OKO_FREQ}! Тарелка выведена в небо (${this.l02Az}° / ${this.l02El}°). Выберите ответ на пульте.`);
     this.room.giveXp(250, 'Тарелка «Око» наведена');
   }
@@ -508,6 +510,10 @@ export class MednogorskController {
         this.deny('oko_console', `Для передачи «Голосов Медногорска» нужно минимум 6 плёнок (найдено ${voices}).`);
         return;
       }
+    }
+    if (kind === 'zotov_tape' && !this.leg.tapes.found.includes('zotov_tape')) {
+      this.deny('oko_console', 'Плёнки Зотова у вас нет. Её надо найти.');
+      return;
     }
     this.l02Answered = true;
     this.l02ReplyKind = kind;

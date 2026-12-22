@@ -16,6 +16,8 @@ import { Plateau } from './Plateau.ts';
 import { Salvage } from './Salvage.ts';
 import { Folk } from './Folk.ts';
 import { Prologue } from './Prologue.ts';
+import { Legends } from './legends/Legends.ts';
+import { VaultsController } from './vaults/VaultsController.ts';
 
 const DT = 1 / 30;
 type Hvat = MsgQuest['hvat'];
@@ -651,6 +653,8 @@ export class Mission {
   restart() {
     const r = this.room;
     Object.assign(this, { stage: S.alarm, flags: {}, hvat: 'idle', door: 0, waves: 0, wipe: 0, wipeT: 0, alarm: false, t: 0, done: undefined, dlg: null, wedge: false, hackLockUntil: 0, lisa: null, exitWarned: false, reactorAt: 0 }); this.closeHack(); this.closePick();
+    // мир — с начала: легенды, убежища и отложенные события. База, дома и счёт героев остаются: это их, а не мира
+    const was = r.legends; r.legends = new Legends(r); r.legends.homes.restore(was.homes.save()); r.legends.show.heroStats = was.show.heroStats; r.legends.lastId = was.lastId; r.vaults = new VaultsController(r); r.vaults.restore({});
     this.stats.clear(); setDoorOpen(false); setGateOpen(false); setRustDoors({});
     this.eco = new Economy(this, r); this.salvage = new Salvage(this, r); this.events = new Events(this, r); this.wild = new Wildlife(r); this.towns = new Towns(this, r);
     r.enemies = []; r.nades = [];

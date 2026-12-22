@@ -1,7 +1,7 @@
 // Побочные задания одним списком: название, текущий шаг, подсказка и точка на карте. Считаются по флагам мира, поэтому одинаково
 // видны на экране, в браслете, на компасе и на карте. Новое задание — новая функция в QUESTS.
 import { FORT, PATROL, FORT_STANDS, COURIER, FORT_DWELLERS } from './legends/arsenal.ts';
-import { VITYAZ_PASSWORDS, PUNCHCARDS, ALTYN_POS, L09_SYCH_POS, L09_OVERLOOK_POS, L09_STASH_POS, L09_CAGES_POS, L09_ZHGUT_POS, L09_FUEL_POS, type MsgMednogorsk } from './legends/mednogorsk.ts';
+import { VITYAZ_PASSWORDS, PUNCHCARDS, ALTYN_POS, OKO_POS, OKO_BUNKER_POS, L09_SYCH_POS, L09_OVERLOOK_POS, L09_STASH_POS, L09_CAGES_POS, L09_ZHGUT_POS, L09_FUEL_POS, type MsgMednogorsk } from './legends/mednogorsk.ts';
 import { UNION_CASES, YURKO_HIDEOUT, R04_STAKES, type UnionTab, type UnionView } from './legends/union.ts';
 import { GORA, WHEEL_RZHAVY } from './places.ts';
 import { HALLS, TAPE_PARTS } from './legends/halls.ts';
@@ -12,7 +12,7 @@ import { IZDELIE } from './legends/izdelie.ts';
 import { COURT_TRIBUNE_POS } from './legends/case.ts';
 import { L04_NYURA_POINT } from './legends/letters.ts';
 import { ARK_BUNKER } from './legends/growth.ts';
-import { M03_AT, M06_AT, M07_AT, M07_RACE_POINTS, VERA_TAPES } from './legends/storyMissions.ts';
+import { M03_AT, M06_AT, M07_AT, M07_RACE_POINTS, M07_RACE_TIME, VERA_TAPES } from './legends/storyMissions.ts';
 import { VAULT_ENTRANCES } from './vaults/vaultsData.ts';
 
 export interface SideQuest { id: string; title: string; /** шаг: смена шага — всплывашка */ step: string; goal: string; hint: string; at: [number, number][]; done?: boolean;
@@ -294,6 +294,20 @@ const l01 = ({ legends: lg = {} }: QuestCtx): SideQuest | null => {
   if (!r.done) r.ways = [['Обезвредить.', 'Нужна Взрывчатка или Наука. Плата Мастера Ёлки упрощает дело.'], ['Взорвать.', 'Просит Брат Фитиль. Согласиться должен весь отряд.'], ['«Солнце-2».', 'Люк рядом с бомбой открывает пропуск из плёнки Зотова.'], ['Ничего не делать.', daysLeft !== null ? `Осталось дней: ${daysLeft}. Потом всё решится само.` : 'Через десять дней всё решится само.']];
   return r;
 };
+// Начало — вкладка РАДИО браслета: на волне «Волны Пустоши» между песнями слышен чужой стук
+const OKO_END: Record<string, string> = { zotov_tape: 'В небо ушла плёнка Гордея Зотова', voices: 'В небо ушли «Голоса Медногорска»', custom: 'В небо ушли ваши слова' };
+const l02 = ({ legends: lg = {} }: QuestCtx): SideQuest | null => {
+  if (!lg.l02_started && !lg.oko_found && !lg.oko_restored && !lg.oko_answered) return null;
+  const r = q('l02', 'Последний сеанс Зотова',
+    lg.oko_answered ? ['done', OKO_END[String(lg.oko_reply_kind)] ?? '«Око» ответило', ''] :
+    lg.oko_restored ? ['reply', 'Выберите на пульте «Ока», что ответить в небо', 'Плёнка Зотова, шесть «Голосов Медногорска» или свои слова', [OKO_POS.x - 4, OKO_POS.z + 10]] :
+    lg.oko_bunker_open ? ['dish', 'Наведите тарелку «Ока» на сигнал', 'Крутите с пульта или двумя лебёдками на улице. Вразнобой нельзя: скрип поднимет птиц', [OKO_POS.x - 4, OKO_POS.z + 10]] :
+    lg.oko_found ? ['bunker', 'Войдите в бункер у радиотелескопа «Око»', 'Дверь открывают пропуск «Солнца-2», Взлом 70 или взрыв', [OKO_BUNKER_POS.x, OKO_BUNKER_POS.z + 4]] :
+    ['find', 'Запеленгуйте чужой стук на волне 91,7', 'Браслет: ДАННЫЕ, РАДИО, «Запеленговать». Нужны два замера: вдвоём в 150 м друг от друга, одному хватит 90 м']);
+  r.story = 'Между песнями Лёни на 91,7 кто-то стучит: один и тот же узор каждые 41 секунду. До войны этот стук слушал инженер Гордей Зотов.';
+  r.log = [lg.oko_found && 'Пеленги сошлись на радиотелескопе «Око»', lg.oko_bunker_open && (lg.oko_bunker_blasted ? 'Дверь бункера взорвана, часть плёнок сгорела' : 'Бункер открыт'), lg.oko_restored && 'Тарелка поймала сигнал', Number(lg.oko_signal_stage) >= 2 && 'В сигнале появился второй тон'].filter((x): x is string => !!x);
+  return r;
+};
 const L03_END: Record<string, string> = { truth: 'Убийцу Гаврилы нашли. Шериф Лаптев снял звезду', truth_order: 'Убийцу Гаврилы нашли, сын шерифа ушёл в Орден', innocent_hanged: 'Сторожа Нестора повесили', acquitted_unsolved: 'Нестора оправдали, убийца на свободе', deal: 'Суд кончился сделкой' };
 const l03 = ({ legends: lg = {} }: QuestCtx): SideQuest | null => {
   if (!lg.l03_started && !lg.l03_done) return null;
@@ -372,7 +386,7 @@ const m07 = ({ flags: f, legends: lg = {} }: QuestCtx): SideQuest | null => {
   const r = q('m07', 'Король Покрышек',
     f.m07_done && (!f.king_job || f.king_paid || !f.kingDead) ? ['done', M07_END[String(lg.m07_outcome)] ?? 'Катализатор ЖИВИЦЫ добыт на базе «Колесо»', ''] :
     f.m07_done && f.king_job && !f.king_paid ? ['bounty', 'Катализатор у вас. Заберите награду за Короля у Головы Гайки на Горе Мусора', 'Гайка ждёт в своём шатре на Горе Мусора', GAIKA] :
-    f.m07_race_active ? [`race_${cpIdx}`, `Гонка по Кольцу: следующая вешка — ${cp.name} (${cpIdx + 1}/${M07_RACE_POINTS.length})`, 'Держите ход по кругу вокруг базы, пока не вышли две минуты', cp.at] :
+    f.m07_race_active ? [`race_${cpIdx}`, `Гонка по Кольцу: следующая вешка — ${cp.name} (${cpIdx + 1}/${M07_RACE_POINTS.length})`, `Вешки берут только на колёсах. На круг ${M07_RACE_TIME} секунд`, cp.at] :
     (f.wheel_ally || f.m07_sabotaged || f.m07_heir_ok) ? ['truck', 'Заберите Катализатор ЖИВИЦЫ из старого грузовика во дворе «Колеса»', 'Медный перегонный аппарат стоит в кузове грузовика Степана Жука', M07_AT.truck] :
     f.kingDead ? ['heir', 'Короля нет. Договоритесь со «Штуцером» у грузовика или заберите Катализатор силой', '«Штуцер» охраняет грузовик во дворе «Колеса». Его можно перекупить или перебить охрану', M07_AT.truck] :
     ['choose', 'Добудьте Катализатор ЖИВИЦЫ на базе «Колесо»', 'Поговорите с Ржавым у ворот (гонка или выкуп), испортите топливо в цистернах или возьмите базу штурмом', [WHEEL_RZHAVY[0], WHEEL_RZHAVY[1]]]);
@@ -469,7 +483,7 @@ const v163 = (c: QuestCtx): SideQuest | null => {
 };
 
 const QUESTS: ((c: QuestCtx) => SideQuest | null)[] = [
-  m03, m06, m07, m08, l01, l03, l04, l06, altyn, borrowed, z02, z03, z04, z05, z06, z07, z08, z09, z10, z11, z13, rfSheriff, rfMayor, rfBar, v156, v174, v189, v163,
+  m03, m06, m07, m08, l01, l02, l03, l04, l06, altyn, borrowed, z02, z03, z04, z05, z06, z07, z08, z09, z10, z11, z13, rfSheriff, rfMayor, rfBar, v156, v174, v189, v163,
   ({ flags: f }) => !(f.order_seen || f.order_pass || f.order_trial || f.order_in) ? null : q('order', 'Стальной Купол',
     f.order_suit ? ['done', 'Вы — послушники Ордена, и «Молот» вам впору', ''] :
     f.order_in ? ['suit', 'Ангар открыт. Наденьте силовую броню «Молот»', 'Подойдите к спине костюма и нажмите «действие». Выйти из брони — J', [FORT_STANDS[0][0], FORT_STANDS[0][1] - 2]] :

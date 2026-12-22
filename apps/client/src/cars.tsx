@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { garageShut, CARS, CAR_ENTER, CAR_FIX, PS, RAMPS, carLocal, carSpeed, groundAt, levelAt, roughAt, terrainAt, type CarType } from '@db/shared';
 import { carModel } from './carModels';
 import { look, kb } from './input';
-import { net, type CarView } from './net';
+import { flagOn, net, type CarView } from './net';
 import { useUI } from './store';
 import { loopSound, sfx, type Loop, type Sfx } from './sfx';
 import { at } from './Soundscape';
@@ -210,6 +210,7 @@ function Car({ id, type }: { id: number; type: CarType }) {
       // колесо стоит на земле под собой, а не на плоскости машины; в воздухе провисает
       if (close) { v3.set(w.x, 0, -w.f).applyEuler(root.current.rotation).add(root.current.position); g.position.y = THREE.MathUtils.damp(g.position.y, w.y + (f.ground ? THREE.MathUtils.clamp(groundAt(v3.x, v3.z) - v3.y, -0.14, 0.14) : -0.1), 18, dt); } g.rotation.y = w.steer ? -p.steer * d.turn * 0.95 : 0; g.children[0].rotation.x = p.spin / w.r; });
     [-1, 1].forEach((s, i) => { const g = doors.current[i], h = holes.current[i]; if (!g || !h) return; const v = doorAt(id, s); g.visible = h.visible = v > 0.01; g.rotation.y = s * v * 1.1; });
+    if (type === 'farmer') { const crown = flagOn('car_paint_crown'); if (paint.userData.crown !== crown) { paint.userData.crown = crown; paint.userData.u.uA.value.set(crown ? PAL.navy : PAINT.farmer.a); paint.userData.u.uB.value.set(crown ? PAL.mustard : PAINT.farmer.b); } }   // краска «Корона» за гонку Короля (М07)
     const on = !!f.seats[0], hurt = 1 - f.hp; paint.userData.u.uHurt.value = f.fire ? 1 : Math.max(0, hurt - 0.15); head.emissiveIntensity = on ? 3 : 0.15; tail.emissiveIntensity = on ? f.brake || f.hand ? 3.5 : 0.9 : 0.2;
     // пыль из-под колёс, выхлоп, дым повреждений, огонь форсажа и пожар
     const v = Math.abs(p.speed), slip = Math.abs(f.vx * Math.cos(p.yaw) - f.vz * Math.sin(p.yaw)), near = Math.hypot(p.x - net.me.x, p.z - net.me.z) < 90, rough = roughAt(p.x, p.z);

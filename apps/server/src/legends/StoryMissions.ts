@@ -241,7 +241,7 @@ export class StoryMissions {
     this.r.legends.set('m07_race_cp', 0);
     this.calmWheel();
     this.m.sync();
-    this.m.say('Ржавый', `Гонка пошла! Первая вешка — ${M07_RACE_POINTS[0].name}. Садитесь в машину: две минуты на круг!`);
+    this.m.say('Ржавый', `Гонка пошла! Первая вешка — ${M07_RACE_POINTS[0].name}. Садитесь в машину: ${M07_RACE_TIME} секунд на круг!`);
   }
 
   private finishRace() {

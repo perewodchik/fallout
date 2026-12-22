@@ -366,6 +366,10 @@ function RadioTab() {
         <div className="plist stations">{STATIONS.map(([s, n]) => <div key={s} role="button" className={st === s ? 'sel' : ''} onClick={() => pick(s)}><span>{st === s ? '■ ' : '▶ '}{n}</span><span>{clean(s) ? 'ловится' : 'помехи'}</span></div>)}</div>
         <label className="pvol">Громкость <input type="range" min={0} max={1} step={0.05} value={vol} onChange={e => { setRadioVol(+e.target.value); setVol(+e.target.value); }} /></label>
         <p className="dim">«Купол» слышно в убежище, «Волну Пустоши» — только на поверхности.</p>
+        {clean('wave') && !net.legends.flags.oko_found && <>
+          <p className="dim">На 91,7 между песнями кто-то стучит: один и тот же узор каждые 41 секунду. Лёня зовёт его «пустошный дятел».</p>
+          <button className="pbtn" onClick={() => { sfx('ui'); net.legendsCmd({ do: 'l02_open_df' }); useUI.getState().set({ pip: false }); }}>Запеленговать</button>
+        </>}
       </div>
       <div className="pinfo"><div className={`pwave${st ? ' on' : ''}${st && !clean(st) ? ' bad' : ''}`}>{Array.from({ length: 36 }, (_, i) => <i key={i} style={{ animationDelay: `${-((i * 37) % 23) / 17}s`, animationDuration: `${0.5 + ((i * 13) % 7) / 10}s` }} />)}</div>{st ? <p className="pline2">{radioLine(st, line)}</p> : <p className="dim">Радио выключено.</p>}</div>
     </div>

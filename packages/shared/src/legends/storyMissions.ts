@@ -56,7 +56,7 @@ export const M07_RACE_POINTS: { id: string; name: string; at: P }[] = [
   { id: 'cp3', name: 'Северный разворот', at: [294, 34] },
   { id: 'finish', name: 'Финиш у ворот «Колеса»', at: [368, 6] },
 ];
-export const M07_RACE_TIME = 120; // секунд на круг по Кольцу
+export const M07_RACE_TIME = 75; // секунд на круг по Кольцу: простой водитель проходит за 30–37 с, остальное — дойти до машины
 export const M07_HEIR_GUARDS: [number, number, string][] = [[326, -4, 'raider_smg'], [324, -10, 'raider_shot'], [331, -8, 'raiderb']];
 
 // ——— M08: 6 кассет Веры до «Прогресса» (из них складывается код Убежища 12) ———
