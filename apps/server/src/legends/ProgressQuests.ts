@@ -4,12 +4,22 @@
 // Z02 «Экскурсия для бедных» — Лариса Павловна ведёт по пяти остановкам; кто спрашивал, тому ужин в «Орбите» (Halls.ts).
 // Z03 «Книга Баргузиных» — тётя Глаша, Илья у колеса, Книга должников в доме № 7; четыре развязки.
 // Z04 «Секач по-крупному» — афиша у Эдуарда, запись у Скарлетт (500 жетонов или за Баргузиных), финал — legends/Zavtra.ts.
+// Z06 «Железный ринг» — шасси «Метёлка» от Ладыги, рука и перфокарта за Аркой, бой с «Молотом» в Яме; Гвоздь просит лечь.
+// Z07 «Карнавальная ночь» — труппа Эраста раздевает атташе Союза Прядко: четыре сцены в «Авроре»; сыграть, переиграть, предупредить, сдать Бравиной.
+// Z08 «Оружейная палата» — ящики Артели трём покупателям на караванном дворе, книга заказов в столе Ладыги; молчать, выбрать сторону, сдать Директору, перековать.
+// Z09 «Сто первый» — неделю без хлеба: мука у Баргузиных, штурм с Гвоздём, Книга Баргузиных про его мать, служебные ворота с Адой по Уставу.
+// Z11 «Ограбление „Космоса“» — Вета про казну в баке; вход через боковую дверь (ключ Ильи) или шахту, куплет Веты, Наука 80 или резак Ладыги у люка.
 // Z13 «Голос настоящего Лучинского» — после M11: лестница из машинного зала, квартира 58, диктофон, письма Галине (зацепка к главному сюжету).
 // Люди, разговоры, вещи — packages/shared/src/legends/progress.ts и halls.ts; журнал — packages/shared/src/quests.ts
-import { CHIP_ITEM_ID, HALLS, Z02_STOPS, Z13_RECORDER, hallAt, pw, type Interactable } from '@db/shared';
+import { CHIP_ITEM_ID, HALLS, PLATEAU, skillValue, Z02_STOPS, Z13_RECORDER, hallAt, pw, type Interactable } from '@db/shared';
 import type { WorldRoom, Player } from '../WorldRoom.ts';
 import type { Mission } from '../Mission.ts';
 
+const ERAST = 'Эраст Вольный', PRYADKO = 'Ростислав Прядко', LUSYA = 'Комиссар Бравина (по телефону)';
+const LADYGA = 'Мастер Самсон Ладыга', GVOZD = 'Лёха «Гвоздь» Пряхин', BARKER = 'Зазывала Ямы';
+/** Z06: мощь робота по шкале Ладыги. Шасси 20 и штатное ядро 10, рука (пила 20, кувалда 28), карта (своя 10, «Акробат» 24). «Молот» держит до 70 */
+export const RING_WIN = 70;
+export const ringPower = (f: Record<string, unknown>) => 30 + (f.z06_rhammer ? 28 : f.z06_rsaw ? 20 : 0) + (f.z06_rcard ? 24 : 10);
 const GLUHAR = 'Старшина цеха Глухарёв', VERA = 'Вера, по рации', LARISA = 'Экскурсовод Лариса Павловна';
 
 export class ProgressQuests {
@@ -41,6 +51,12 @@ export class ProgressQuests {
     if (it.id === 'zq_letters') { this.letters(); return true; }
     if (it.id === 'zq_breaker') { this.breaker(); return true; }
     if (it.id === 'zq_ledger') { this.ledger(p); return true; }
+    if (it.id === 'zq_ring') { this.ring(p); return true; }
+    if (it.id === 'zq_phone') { this.phone(); return true; }
+    if (it.id === 'zq_scripts') { this.scripts(p); return true; }
+    if (it.id === 'zq_orders') { this.orders(p); return true; }
+    if (it.id === 'zq_pit') { if (this.flag('z11_pit')) this.later(1, 'Клод', 'Шахта сухая наполовину. Крысы, ржавая лестница вниз, под ракету. Отсюда к люку можно подойти снизу, мимо зала.'); return true; }
+    if (it.id === 'zq_tank') { this.heist(p); return true; }
     return false;
   }
 
@@ -92,6 +108,189 @@ export class ProgressQuests {
     this.flag('z04_seat'); this.room.saveAll(); return true;
   }
 
+  /** Z06: у кого из отряда вещь — тот её и отдаёт */
+  private takeAny(id: string): boolean {
+    for (const q of this.room.players.values()) if ((q.inv[id] ?? 0) > 0) { this.room.take(q, id, 1); return true; }
+    return false;
+  }
+  private yama(): [number, number, number] { return [...pw(PLATEAU.yama.x, PLATEAU.yama.z), 40]; }
+  /** Z06: сборка на верстаке Ладыги. Детали уходят из сумок в робота; лучшая рука и «Акробат» остаются, если принесли позже */
+  private build() {
+    if (this.m.flags.z06_done) return;
+    const f = this.m.flags;
+    if (!f.z06_rchassis) { if (!this.takeAny('ring_chassis')) { this.later(1, LADYGA, 'А шасси где? «Метёлку» я вам отдал, несите её сюда.'); return; } this.flag('z06_rchassis'); }
+    let news = false;
+    if (!f.z06_rhammer && this.takeAny('ring_hammer')) { this.flag('z06_rhammer'); news = true; }
+    if (!f.z06_rhammer && !f.z06_rsaw && this.takeAny('ring_saw')) { this.flag('z06_rsaw'); news = true; }
+    if (!f.z06_rcard && this.takeAny('ring_card')) { this.flag('z06_rcard'); news = true; }
+    if (!f.z06_rhammer && !f.z06_rsaw) { this.later(1, LADYGA, 'Шасси есть, а рук нет. Чем ей драться, шваброй? Пилу спросите у Тараса за Аркой, кувалду у Грини на Толкучке.'); return; }
+    if (!news && f.z06_built) { this.later(1, LADYGA, 'Нового ничего не вижу. Робот тот же, и «Молот» тот же.'); return; }
+    const power = ringPower(f), first = this.flag('z06_built');
+    if (first) this.room.giveXp(50, 'Робот собран');
+    if (power >= RING_WIN) {
+      this.flag('z06_strong');
+      this.later(1, LADYGA, f.z06_rcard ? `По моей шкале ${power}. С этой картой «Метёлка» вертится, как я в молодости. Ведите её в Яму, я буду там с «Молотом».` : `По моей шкале ${power}. Хватит. Ведите в Яму.`);
+    } else this.later(1, LADYGA, `Собрал. По моей шкале ${power}, а «Молот» держит до семидесяти. Честно? Он её сложит: «Метёлка» стоит и ждёт удара. Ей нужна перфокарта поживее. Мотя-старьёвщик скупал архив Выставки, поройтесь у него.`);
+    this.room.saveAll();
+  }
+
+  /** Z06: бой в Яме. Первый раз Гвоздь зовёт к себе; потом — три раунда, исход по мощи или по сговору */
+  private ringBusy = 0;
+  private ring(sp: Player) {
+    const f = this.m.flags;
+    if (f.z06_done || this.m.t < this.ringBusy) return;
+    const near = this.yama();
+    if (!f.z06_asked) {
+      this.flag('z06_call');
+      this.room.fx.push({ k: 'say', who: GVOZD, text: 'Стой, не выпускай пока. Подойди к контейнерам, разговор есть. Две минуты.', near });
+      return;
+    }
+    const power = ringPower(f), thrown = !!f.z06_throw, win = !thrown && power >= RING_WIN;
+    const say = (dt: number, who: string, text: string) => this.later(dt, who, text, near);
+    this.ringBusy = this.m.t + 22;
+    say(0, BARKER, 'Кубок Ладыги! Слева «Молот», три года никто не устоял. Справа «Метёлка», бывший уборщик с Выставки. Ставки закрыты!');
+    say(5, BARKER, f.z06_rhammer ? 'Кувалда в кувалду! Звон на весь Сто первый!' : '«Метёлка» пилит «Молоту» колено, искры до первого ряда!');
+    say(10, BARKER, f.z06_rcard ? 'Это что, кувырок? «Метёлка» кувыркается! «Молот» бьёт в пустое место!' : '«Метёлка» стоит и ждёт. «Молот» ждать не любит.');
+    if (thrown) {
+      say(15, BARKER, 'Третий раунд, и «Метёлка» падает сама! «Молот» даже не замахнулся! Чемпион тот же!');
+      say(19, LADYGA, 'Сама упала. Руки у пилота дрожали, что ли. Ладно. Не моё дело.');
+      say(22, GVOZD, 'Вот это я понимаю. Котлован сегодня гуляет, а завтра вооружается.');
+      this.flag('z06_thrown'); this.flag('z06_done'); this.room.legends.set('ring_robot_built', 'thrown');
+      this.room.legends.zavtra.crowdAnger(15);
+      this.room.give(sp, { caps: 150 }, 'Лёха «Гвоздь»');
+      this.room.giveXp(200, 'Железный ринг: ставка Гвоздя');
+    } else if (win) {
+      say(15, BARKER, '«Молот» лежит! Впервые за три года! Кубок Ладыги уходит банде!');
+      say(19, LADYGA, 'Кувыркается, зараза. Я так не умею. Кубок ваш, а чертежи «Пахаря» покажу в «Автоматике», заходите.');
+      if (f.z06_asked && !f.z06_throw) say(23, GVOZD, 'Выиграли. Котлован остался без денег. Запомню.');
+      this.flag('z06_win'); this.flag('z06_done'); this.room.legends.set('ring_robot_built', true);
+      this.room.give(sp, { [CHIP_ITEM_ID]: 900 }, 'Кубок Ладыги');
+      this.room.giveXp(300, 'Железный ринг: Кубок Ладыги');
+    } else {
+      say(15, BARKER, '«Метёлка» лежит, «Молот» стоит. Чемпион тот же!');
+      say(19, LADYGA, 'Железо у вас честное, а карта пустая. Найдите поживее и приходите, ринг никуда не денется.');
+      this.flag('z06_lost');
+    }
+    this.room.saveAll();
+  }
+
+  private aurora(): [number, number, number] { const H = HALLS.aurora; return [H.cx, 13, 30]; }
+  /** Z07, сцена «Звонок»: актриса Люся играет комиссара Бравину, атташе слышит это из трубки в фойе */
+  private phone() {
+    if (this.m.flags.z07_done || !this.flag('z07_s3')) return;
+    const near = this.aurora();
+    this.room.fx.push({ k: 'say', who: LUSYA, text: 'Прядко? Бравина. Отчёт по облигациям у меня на столе к семи утра. Не будет отчёта — будет трибунал. Всё.', near });
+    this.later(5, PRYADKO, 'Да, товарищ комиссар… Конечно, товарищ комиссар… К семи.', near);
+    this.later(9, 'Клод', 'Голос в трубке молодой. Комиссар Бравина, если верить его лицу, старше лет на тридцать. Прядко этого не слышит.', near);
+    this.room.giveXp(30, 'Сцена «Звонок»'); this.room.saveAll();
+  }
+  /** Z07: суфлёрская тетрадь — доказательство для Прядко и чистый бланк договора, чтобы переиграть Эраста */
+  private scripts(p: Player) {
+    if (!this.flag('z07_scripts')) return;
+    this.room.give(p, { troupe_script: 1 }, 'Суфлёрская будка');
+    this.later(1.5, 'Клод', '«Сцена третья. Звонок. Люся — комиссар Бравина». Атташе в тетради зовут «клиент». Между страниц чистый бланк договора с печатью «Авроры».', this.aurora());
+    this.room.saveAll();
+  }
+  /** Z07: развязка. con_attache читают Z12 и Z14 (foiled — караваны Союза) */
+  private z07(kind: 'done' | 'outplayed' | 'foiled' | 'reported' | 'blown', sp: Player | undefined) {
+    if (this.m.flags.z07_done) return true;
+    this.flag('z07_done'); this.flag(`z07_${kind}`); this.room.legends.set('con_attache', kind);
+    const near = this.aurora(), [chips, xp] = ({ done: [750, 200], outplayed: [1000, 300], foiled: [500, 250], reported: [0, 150], blown: [0, 50] } as const)[kind];
+    if (sp && chips) this.room.give(sp, { [CHIP_ITEM_ID]: chips }, kind === 'foiled' ? PRYADKO : ERAST);
+    this.room.giveXp(xp, 'Карнавальная ночь');
+    if (kind === 'foiled') for (const q of this.room.players.values()) if (q.inv.troupe_script) this.room.take(q, 'troupe_script', q.inv.troupe_script);
+    if (kind === 'reported' || kind === 'blown') this.flag('z07_gone');
+    const line = {
+      done: 'Занавес! Атташе подписал. Ваша доля — три тысячи облигаций, по курсу Выставки семьсот пятьдесят жетонов. Приходите ещё, у меня на каждый сезон по атташе.',
+      outplayed: 'Подменили бланк в четвёртом акте? У меня на глазах? Браво! Тридцать лет на сцене, лучшего не видел. Договор ваш, я аплодирую стоя.',
+      foiled: 'Вы унесли мою суфлёрскую тетрадь. В «Аврору» вам теперь только с билетом, и на галёрку.',
+      blown: 'Провал. Он ушёл сдаваться сам. Вы сорвали мне премьеру, я вам гонорар. Мы квиты.',
+      reported: '',
+    }[kind];
+    if (line) this.later(kind === 'foiled' ? 6 : 2, ERAST, line, near);
+    if (kind === 'reported') this.later(12, 'Комиссар Бравина (радиограмма)', 'Сигнал получен. Атташе Прядко отозван в Элеватор, вместо него приедет другой. Благодарим за бдительность.');
+    this.room.saveAll(); return true;
+  }
+
+  /** Z11: люк бака. Нужны вход (ключ или шахта) и способ открыть (Наука 80 или резак). Тихо — когда вход свой, поёт Вета и замок вскрыт без огня */
+  private heist(sp: Player) {
+    const f = this.m.flags;
+    if (f.z11_done) return;
+    const cosmos: [number, number, number] = [HALLS.cosmos.cx, 0, 30];
+    if (!f.z11_key && !f.z11_pit) { this.later(0.5, 'Клод', 'Посреди зала к люку не подойти: охрана Синдиката смотрит на ракету. Нужен свой вход — боковая дверь или шахта снизу.', cosmos); return; }
+    const team = [...this.room.players.values()], sci = team.some(q => skillValue(q.profile, 'Наука') >= 80), cutter = team.find(q => q.inv.ladyga_cutter);
+    if (!sci && !cutter) { this.later(0.5, 'Клод', 'Кодовый замок, старый, довоенный. Без Науки 80 не вскрыть. Или резать.', cosmos); return; }
+    const score = (f.z11_key ? 2 : 1) + (f.z11_song ? 2 : 0) + (sci ? 2 : -1), clean = score >= 4;
+    if (!this.room.legends.zavtra.heistDone(clean)) return;
+    this.flag('z11_done'); this.flag(clean ? 'z11_clean' : 'z11_loud');
+    if (!sci && cutter) this.room.take(cutter, 'ladyga_cutter', 1);
+    if (f.z11_song) this.room.fx.push({ k: 'say', who: 'Вета Звонарёва', text: 'Последний куплет «Утра». Для тех, кто не дождался Открытия.', near: cosmos });
+    const chips = (clean ? 600 : 400) + (f.z06_win ? 300 : 0);
+    for (const q of team) this.room.give(q, { [CHIP_ITEM_ID]: chips, sun1_report: 1, cosmos_gold_chip: clean ? 3 : 1 }, 'Топливный бак «Космоса»');
+    this.later(4, 'Клод', `Внутри стеллажи на кольцевых мостках, золото, жетоны${f.z06_win ? ', и «Метёлка» уносит вдвое больше' : ''}. И папка: отчёт о «Солнце-1», на нём рукой Скарлетт: «Пусть горит».`, cosmos);
+    this.room.giveXp(clean ? 400 : 300, 'Ограбление «Космоса»');
+    this.room.saveAll();
+  }
+
+  /** Z09: исход для толпы (Zavtra.resolveCrowd) и сцена у Арки репликами */
+  private z09(path: 'fed' | 'leader_gvozd' | 'leader_ada' | 'calmed', sp: Player | undefined) {
+    if (this.m.flags.z09_done || !this.room.legends.zavtra.resolveCrowd(path)) return true;
+    this.flag('z09_heard'); this.flag('z09_done'); this.flag(`z09_${path}`);
+    const arch: [number, number, number] = [...pw(0, PLATEAU.wall.z1 + 10), 60], ADA = 'Доктор Ада Кесс', STARSHINA = 'Старшина постовых';
+    if (path === 'fed') {
+      this.later(3, ADA, 'Мука пришла. С печатью Союза, но мука. Котлован сегодня ест хлеб, а не крапиву.', arch);
+      this.later(9, GVOZD, 'Пожрали, и сразу тише. Ладно. Пока.', arch);
+      if (sp) this.room.give(sp, { caps: 120 }, 'Доктор Ада Кесс');
+    } else if (path === 'leader_gvozd') {
+      this.later(2, GVOZD, 'Сто первый, вперёд! Этот свет наш, мы его моем каждое утро!', arch);
+      this.later(7, STARSHINA, 'Стоять! Стоять, я сказал!.. Отходим за турникеты! Всем отходить!', arch);
+      this.later(12, 'Голос из динамика', 'Внимание, товарищи посетители. На Выставке нештатная ситуация. Просим оставаться в павильонах.');
+    } else if (path === 'leader_ada') {
+      this.later(2, ADA, 'Товарищ старшина. Устав Выставки, правило шесть: «Выставка открыта для всех граждан». Мы граждане.', arch);
+      this.later(8, STARSHINA, 'Правило шесть… Есть такое. Служебные ворота открыты с девяти до шести. С оружием не пускаю, по правилу один.', arch);
+    } else this.later(4, 'Голос из толпы', 'Гвоздь пошёл к Кварталу! Один, без стволов. Говорит, разговор у него к Баргузиным.', arch);
+    this.room.giveXp(path === 'fed' || path === 'leader_ada' ? 300 : 250, 'Сто первый');
+    this.room.saveAll(); return true;
+  }
+
+  /** Z08: два ящика покупателю. Без ящиков в сумках отряда — только ворчание */
+  private deliver(end: string, sp: Player | undefined) {
+    if (this.m.flags[end] || this.m.flags.z08_done) return;
+    const n = [...this.room.players.values()].reduce((a, q) => a + (q.inv.arms_crate ?? 0), 0);
+    if (n < 2) { this.later(1, 'Клод', 'Ящиков с собой нет. Они у Ладыги в накладной, а не у нас в руках.'); return; }
+    this.takeAny('arms_crate'); this.takeAny('arms_crate'); this.flag(end);
+    if (sp) this.room.give(sp, { [CHIP_ITEM_ID]: 100 }, 'Покупатель Артели');
+    this.room.giveXp(40, 'Ящики Артели доставлены');
+    if (this.m.flags.z08_wheel && this.m.flags.z08_union && this.m.flags.z08_order) {
+      this.flag('z08_all'); this.later(3, 'Клод', 'Три покупателя, три «только нам». Одни и те же бирки. Мастер торгует со всеми тремя войнами сразу.');
+    }
+    this.room.saveAll();
+  }
+  /** Z08: книга заказов из стола Ладыги */
+  private orders(p: Player) {
+    if (!this.flag('z08_book')) return;
+    this.room.give(p, { ladyga_orders: 1 }, 'Стол Ладыги');
+    this.room.giveXp(30, 'Книга заказов');
+    this.later(1.5, 'Клод', 'Колесо — шесть ящиков. Союз — шесть. Орден — шесть. На каждой странице: «только вам». Почерк один.', this.slots());
+    this.room.saveAll();
+  }
+  private slots(): [number, number, number] { const H = HALLS.slots; return [H.cx, -6, 30]; }
+  /** Z08: развязка. arms_side читают R07, Z14 и линия «Живая вода» */
+  private z08(kind: 'raiders' | 'union' | 'order' | 'everyone' | 'closed' | 'plow', sp: Player | undefined) {
+    if (this.m.flags.z08_done) return true;
+    this.flag('z08_done'); this.flag(`z08_${kind}_end`);
+    const side = kind === 'closed' || kind === 'plow' ? 'nobody' : kind;
+    this.room.legends.set('arms_side', side);
+    if (kind === 'closed') this.room.legends.set('armory_closed', true);
+    if (kind === 'plow') this.room.legends.set('artel_plow', true);
+    const [chips, xp] = ({ raiders: [600, 200], union: [600, 250], order: [600, 250], everyone: [1200, 150], closed: [300, 250], plow: [600, 350] } as const)[kind];
+    if (sp && chips) this.room.give(sp, { [CHIP_ITEM_ID]: chips }, kind === 'closed' ? 'Дирекция Выставки' : 'Оружейная палата');
+    this.room.giveXp(xp, 'Оружейная палата');
+    for (const q of this.room.players.values()) { if (q.inv.arms_crate) this.room.take(q, 'arms_crate', q.inv.arms_crate); if (kind !== 'everyone' && q.inv.ladyga_orders) this.room.take(q, 'ladyga_orders', q.inv.ladyga_orders); }
+    if (kind === 'plow') this.later(1.5, LADYGA, 'Вы знаете, как бьют, раз у вас Кубок или кресло. Ладно. С понедельника Артель делает «Пахарей». Ящики обратно на склад, переплавим на лемеха.', this.slots());
+    this.room.saveAll(); return true;
+  }
+
   /** Z10, третья развязка: выключили конвейер — цех встал, всех выгоняют наверх, Костя уходит с толпой. Старшина запомнит */
   private breaker() {
     if (this.m.flags.z10_home) return;
@@ -123,6 +322,43 @@ export class ProgressQuests {
       case 'z04_ilya': this.flag('z04_ilya'); return true;
       case 'z04_tonic': if (sp) this.room.give(sp, { stone_face_tonic: 1 }, 'Мастер Ладыга'); return true;
       case 'z04_entry': return this.z04entry(sp);
+      // Z06 «Железный ринг»: шасси от Ладыги, детали у Тараса, Грини и Моти, сборка у Ладыги, сговор с Гвоздём
+      case 'z06_chassis': if (this.flag('z06_chassis') && sp) this.room.give(sp, { ring_chassis: 1 }, 'Мастер Ладыга'); return true;
+      case 'z06_saw': if (sp) this.room.give(sp, { ring_saw: 1 }, 'Механик Тарас'); return true;
+      case 'z06_hammer': if (sp) this.room.give(sp, { ring_hammer: 1 }, 'Шинник Гриня'); return true;
+      case 'z06_card': if (sp) this.room.give(sp, { ring_card: 1 }, 'Старьёвщик Мотя'); return true;
+      case 'z06_build': this.build(); return true;
+      case 'z06_throw': this.flag('z06_asked'); this.flag('z06_throw'); return true;
+      case 'z06_fair': this.flag('z06_asked'); this.unflag('z06_throw'); return true;
+      // Z07 «Карнавальная ночь»: сцены с атташе и Эрастом; провал проверки — подозрение (два провала — Прядко ничего не подпишет)
+      case 'z07_join': this.flag('z07_join'); return true;
+      // Z11: куплет Веты, ключ Ильи, резак Ладыги
+      case 'z11_song': case 'z11_key': this.flag(end); return true;
+      case 'z11_cutter': if (this.flag('z11_cutter') && sp) this.room.give(sp, { ladyga_cutter: 1 }, 'Мастер Ладыга'); return true;
+      // Z09 «Сто первый»
+      case 'z09_fed': return this.z09('fed', sp);
+      case 'z09_storm': return this.z09('leader_gvozd', sp);
+      case 'z09_calm': return this.z09('calmed', sp);
+      case 'z09_ada': return this.z09('leader_ada', sp);
+      // Z08 «Оружейная палата»
+      case 'z08_job': if (this.flag('z08_job') && sp) this.room.give(sp, { arms_crate: 6 }, 'Мастер Ладыга'); return true;
+      case 'z08_wheel': case 'z08_union': case 'z08_order': this.deliver(end, sp); return true;
+      case 'z08_raiders': return this.z08('raiders', sp);
+      case 'z08_union_side': return this.z08('union', sp);
+      case 'z08_order_side': return this.z08('order', sp);
+      case 'z08_everyone': return this.m.flags.z08_all ? this.z08('everyone', sp) : true;
+      case 'z08_closed': return this.z08('closed', sp);
+      case 'z08_plow':
+        if (this.m.flags.z06_win || this.m.flags.z04_win) return this.z08('plow', sp);
+        this.later(1.5, LADYGA, 'Повода нет. Был бы у вас Кубок Ямы или кресло в Совете, я бы вас слушал. А пока стволы кормят.'); return true;
+      case 'z07_s1': if (this.flag('z07_s1')) this.room.giveXp(30, 'Сцена «Знакомство»'); return true;
+      case 'z07_s2': if (this.flag('z07_s2')) this.room.giveXp(30, 'Сцена «Ставка»'); return true;
+      case 'z07_s1x': case 'z07_s2x': this.flag(end); this.flag(end.slice(0, -1)); if (this.m.flags.z07_s1x && this.m.flags.z07_s2x) this.flag('z07_sus'); return true;
+      case 'z07_done_con': return this.z07('done', sp);
+      case 'z07_outplay': return this.z07('outplayed', sp);
+      case 'z07_foiled': return this.z07('foiled', sp);
+      case 'z07_report': return this.z07('reported', sp);
+      case 'z07_blown': return this.z07('blown', sp);
       // Z03 «Книга Баргузиных»: заплатили за Глашу, продали Книгу Илье, отдали Директору, сожгли в Глашином костре
       case 'z03_paid': return this.z03('z03_paid', 60, 'Глаша ничего не должна', sp, 0);
       case 'z03_sold': return this.z03('z03_sold', 30, 'Книга вернулась к Баргузиным', sp, 300);

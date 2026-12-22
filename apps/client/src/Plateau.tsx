@@ -18,7 +18,7 @@ import { DIRECTOR_SQ } from '@db/shared';
 import { SlumOverhaul } from './SlumOverhaul';
 import { Prospekt } from './Prospekt';
 import {
-  PLATEAU, PLATEAU_X0, PLATEAU_BOXES, LIDA_DOOR, HOUSE7, PARTERRES, PARTERRE_VASES, HOUSE_KIND, HOUSE_FENCE, YARD_LOUNGE, STREET_CANS, PARK_BENCHES, PROSPECT_SHOPS, CAFE_TABLES, TOPIARY, SLUM_SHACKS, PROSPECT_LAMPS, PROSPECT_BEDS, PROSPECT_BENCHES, ALLEY_LAMPS, ALLEY_PLANTS, SLUM_LAMPS, FIRE_BARRELS, CARAVANS, TOLK_STALLS, RAIL_PILLARS, FUTURE_HOUSES, CROWD_LOOPS, ZAVTRA,
+  PLATEAU, PLATEAU_X0, PLATEAU_BOXES, YAMA_MOLOT, PIT_GRATE, LIDA_DOOR, HOUSE7, PARTERRES, PARTERRE_VASES, HOUSE_KIND, HOUSE_FENCE, YARD_LOUNGE, STREET_CANS, PARK_BENCHES, PROSPECT_SHOPS, CAFE_TABLES, TOPIARY, SLUM_SHACKS, PROSPECT_LAMPS, PROSPECT_BEDS, PROSPECT_BENCHES, ALLEY_LAMPS, ALLEY_PLANTS, SLUM_LAMPS, FIRE_BARRELS, CARAVANS, TOLK_STALLS, RAIL_PILLARS, FUTURE_HOUSES, CROWD_LOOPS, ZAVTRA,
   ARCH_KASSY, ARCH_BOOTHS, ROBOT_POSTS, PARK_SIGN, TOLK_SIGN, KVARTAL_SIGN, ALLEY_LAMP_X, ALLEY_PLANT_X, STELE_X, STELE_Z, SLUM_LAMP_Z, FIRE_Z, SERP_GATE_Z, GARLAND_R, CAROUSEL_BENCH_R, design,
   inPlateau, isBetween, wallPylons, TURNSTILES, TURN_ROTORS, turnstileX, SLUM_BOXES, KASSA, type Look,
 } from '@db/shared';
@@ -506,6 +506,17 @@ function makeSlum(k: Kit) {
   // бар «Сто грамм»: лежачий барабан бетономешалки с прорезанной дверью и кабина грузовика
   // бар «Сто грамм» — SlumOverhaul.tsx makeBar (#117)
   // Яма (арена, сетка, входная арка, трибуны, мачты прожекторов — #187) — SlumOverhaul.tsx makeYama
+  // решётка старой пусковой шахты у основания ракеты «Космоса» (Z11): рама, прутья, ржавый замок сорван
+  { const [gx, gz] = PIT_GRATE; k.box('concrete', W(gx), 0.06, gz, 1.8, 0.12, 1.8); k.box('dark', W(gx), 0.125, gz, 1.4, 0.01, 1.4); for (let i = -3; i <= 3; i++) k.box('rust', W(gx + i * 0.19), 0.15, gz, 0.05, 0.05, 1.4); k.box('rust', W(gx + 0.75), 0.2, gz - 0.35, 0.08, 0.12, 0.08); }
+  // «Молот» мастера Ладыги, чемпион Ямы (Z06): гусеницы, клёпаный корпус, кувалда на правой руке, клешня на левой
+  { const [mx, mz, my] = YAMA_MOLOT, c = Math.cos(my), sn = Math.sin(my), R = (dx: number, dz: number): [number, number] => [W(mx + dx * c + dz * sn), mz - dx * sn + dz * c];
+    const bx = (m: Parameters<typeof k.box>[0], dx: number, y: number, dz: number, w: number, h: number, d: number) => { const [x, z] = R(dx, dz); k.box(m, x, y, z, w, h, d, my); };
+    for (const sx of [-0.55, 0.55]) { bx('dark', sx, 0.3, 0, 0.34, 0.6, 1.4); bx('steel', sx, 0.3, 0.72, 0.3, 0.42, 0.06); }
+    bx('rust', 0, 1.1, 0, 1.2, 0.95, 1); bx('red', 0, 1.25, 0.51, 0.8, 0.5, 0.04); bx('steel', 0, 0.68, 0, 1.25, 0.1, 1.05);
+    bx('steel', 0, 1.75, 0, 0.5, 0.36, 0.46); bx('goldN', 0, 1.79, 0.235, 0.32, 0.07, 0.02); bx('dark', 0, 1.99, -0.1, 0.06, 0.25, 0.06);
+    bx('steel', 0.78, 1.35, 0.25, 0.2, 0.2, 0.9); bx('rust', 0.78, 1.35, 0.85, 0.46, 0.46, 0.66); bx('dark', 0.78, 1.35, 1.19, 0.5, 0.5, 0.04);
+    bx('steel', -0.78, 1.05, 0.15, 0.18, 0.8, 0.18); bx('dark', -0.86, 0.62, 0.3, 0.06, 0.26, 0.3); bx('dark', -0.7, 0.62, 0.3, 0.06, 0.26, 0.3);
+    for (const [dx, dz] of [[-0.45, -0.45], [0.45, -0.45], [-0.45, 0.45], [0.45, 0.45]]) bx('dark', dx, 1.58, dz, 0.08, 0.04, 0.08); }
   // труба коллектора на краю Котлована (выход канализации)
   k.cyl('concrete', W(P.pipe[0]), 1.6, P.pipe[1], 1.8, 7, 1.8, 18, [Math.PI / 2, 0, 0], true); k.cyl('black', W(P.pipe[0]), 1.6, P.pipe[1] - 3.4, 1.6, 0.05, 1.6, 18, [Math.PI / 2, 0, 0]);
   // клиника Ады, часовня, штаб Гвоздя (#185) и верхняя станция «Выставка» с перроном, лестницей и поездом «Стрела» (#184) — SlumOverhaul.tsx
@@ -567,6 +578,7 @@ function Signs() {
       <Sign text="СТО ГРАММ" sub="бар · слухи · сто грамм и огурец" pos={[W(P.bar.x), P.bar.h + 0.8, P.bar.z - P.bar.d / 2 - 0.6]} rot={Math.PI} w={7} color="#ffb347" bg="#1a0f06" />
       <Sign text="ТОЛКУЧКА" sub="меняем всё на всё" pos={[W(TOLK_SIGN[0]), 4.2, TOLK_SIGN[1]]} rot={Math.PI} w={8} color="#ffb347" bg="#1a0f06" />
       {/* вывеска Ямы — на входной арке в SlumOverhaul.tsx (#187) */}
+      <Sign text="«МОЛОТ»" sub="чемпион Ямы три года · Кубок Ладыги" pos={[W(P.yama.x + 2.5), 2.3, P.yama.z - P.yama.s / 2 + 0.45]} w={3.6} color="#ff6a4a" bg="#1a0806" />
     </>
   );
 }

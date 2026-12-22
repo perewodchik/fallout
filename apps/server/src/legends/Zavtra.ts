@@ -1186,8 +1186,9 @@ export class ZavtraController {
     this.giveChips(p, path === 'band_win' ? 1500 : 800, 'Турнир арендаторов по «Секачу» (Z04)');
     this.room.giveXp(250, 'Секач по-крупному');
     this.say('Скарлетт «Сияние»', path === 'band_win'
-      ? 'Двадцать лет никто не обыгрывал меня за этим столом… Что ж. Пятое кресло в Совете арендаторов ваше. Выпьем.'
-      : 'Отличная игра. Кресло уходит Баргузиным, а Илья должен вам половину. Проследите, чтобы не записал её в Книгу.');
+      ? 'Двадцать лет никто не обыгрывал меня за этим столом… Что ж. Место в Совете арендаторов ваше. Выпьем.'
+      : 'Отличная игра. Ваша семья получает кресло в Совете.');   // обе реплики записаны в озвучку: текст не менять
+    if (path === 'family_win') this.say('Илья Баргузин', 'Кресло наше, половина выигрыша ваша, как договаривались. В Книгу не запишу, честное слово.');
     this.room.saveAll();
   }
   /** Z04: финал проигран — кресло снова свободно, записаться можно ещё раз */
@@ -1232,6 +1233,32 @@ export class ZavtraController {
       this.say('Ося Каплун', 'Ваш самодельный рысак обошёл всех! Забирайте пожизненное стойло и куш!');
     }
   }
+
+  /** Z11 в мире: бак вскрыт (люк у ракеты — ProgressQuests.ts). Реплики Скарлетт те же, что записаны в озвучку: текст не менять */
+  heistDone(clean: boolean) {
+    if (this.heist.outcome) return false;
+    this.heist.outcome = clean ? 'clean' : 'loud';
+    this.leg.setMany({ cosmos_robbed: this.heist.outcome, sun1_report_found: true, zavtra_tech_access: true });
+    if (clean) this.say('Скарлетт «Сияние»', 'Пустой топливный бак… и ни одной царапины. Вы хороши. Но вы нашли мой отчёт «Пусть горит» — давайте поговорим как взрослые.');
+    else {
+      this.wantedLevel = 3;
+      this.addVisitors(-1200, 'Перестрелка на ракете «Космоса»');
+      this.say('Скарлетт «Сияние»', 'ТРЕВОГА НА ФЕРМЕ! Они уносят золото и отчёт о «Солнце-1»! Закрыть «Космос»!');
+    }
+    return true;
+  }
+  /** Z09 в мире: исход бунта Сто первого (разговоры — legends/progress.ts, развязки — ProgressQuests.ts). Посетителей меняет так же, как старая вкладка */
+  resolveCrowd(path: 'fed' | 'leader_gvozd' | 'leader_ada' | 'calmed') {
+    if (this.crowd.outcome) return false;
+    this.crowd.outcome = path; this.leg.set('slum_uprising', path);
+    if (path === 'fed') { this.crowd.hunger = Math.max(0, this.crowd.hunger - 40); this.crowd.anger = Math.max(0, this.crowd.anger - 30); }
+    if (path === 'leader_gvozd') this.addVisitors(-1500, 'Бунт Сто первого');
+    if (path === 'leader_ada') this.addVisitors(1200, 'Служебные ворота для Сто первого');
+    if (path === 'calmed') this.crowd.anger = Math.max(0, this.crowd.anger - 25);
+    return true;
+  }
+  /** Z06 в мире: Котлован получил деньги на оружие (ставка Гвоздя) — злость толпы растёт */
+  crowdAnger(n: number) { this.crowd.anger = Math.min(100, this.crowd.anger + n); }
 
   private cmdZ06Build(_p: Player, msg: any) {
     const chassisMap: Record<string, number> = { metelka: 20, rysak: 35, guard: 50, truck: 45 };

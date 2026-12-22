@@ -16,9 +16,9 @@ import { RouletteTable } from './Roulette';
 import { CasinoPlaque } from './CasinoPlaques';
 
 type Msg = Record<string, unknown>;
-type Tab = 'games' | 'cash' | 'guide' | 'deals' | 'spire';
+type Tab = 'games' | 'cash' | 'guide' | 'spire';
 type Game = 'roulette' | 'blackjack' | 'slots' | 'sekach' | 'dice' | 'race' | 'sportloto';
-const TABS: [Tab, string][] = [['games', 'Игры'], ['cash', 'Касса и вход'], ['guide', 'Экскурсия'], ['deals', 'Дела города'], ['spire', 'Шпиль']];
+const TABS: [Tab, string][] = [['games', 'Игры'], ['cash', 'Касса и вход'], ['guide', 'Экскурсия'], ['spire', 'Шпиль']];
 /** Окно открывают только игровые столы (zavtra_t_*): касса, экскурсия, дела и лифт стали людьми и точками в мире (решение Р2, docs/locations/progress-v2.md) */
 const GAME: Record<Game, [name: string, how: string]> = {
   roulette: ['Рулетка', 'Ставьте фишки прямо на сукно: на число, цвет, дюжину или линию между числами. Число платит 35 к 1, дюжина 2 к 1, цвет 1 к 1.'],
@@ -70,7 +70,6 @@ export function ZavtraHud() {
       {tab === 'games' && <Games key={at} v={v} send={send} table={table} sit={setWheel} />}
       {tab === 'cash' && <Cash v={v} send={send} />}
       {tab === 'guide' && <Guide v={v} send={send} />}
-      {tab === 'deals' && <Deals v={v} send={send} start='' />}
       {tab === 'spire' && <Spire v={v} send={send} />}
       <footer><span className="muted">{v.directorLine}</span><span className="muted"><kbd>Esc</kbd>закрыть</span></footer>
     </div></div>
@@ -182,33 +181,7 @@ function Guide({ v, send }: P) {
   </div>;
 }
 
-interface Deal { id: string; name: string; state: string; text: string; body: ReactNode }
-function Deals({ v, send, start }: P & { start: string }) {
-  const [sel, setSel] = useState(start), f = net.legends.flags, val = (id: keyof MsgZavtraView['quests']) => v.quests[id]?.done;
-  const end = (act: string, key: string, list: [id: string, name: string, note: string][]) => list.map(([id, n, t]) => <Row key={id} name={n} note={t} label="Решить так" go={() => send({ act, [key]: id })} />);
-  const closed = <p>Дело закрыто. Город запомнил ваш выбор.</p>, h = v.heist, c = v.crowd, r = v.ringRobot, con = v.conZ07, ringDone = r.wonCup || f.ring_robot_built === 'thrown';
-  // Z02, Z03, Z04, Z05, Z10, Z13 идут в мире (docs/locations/progress-v2.md), здесь их нет
-  const all: Deal[] = [
-    { id: 'z06', name: 'Железный ринг', state: ringDone ? 'закрыто' : r.built ? `мощь ${r.power}` : 'нужен робот', text: 'Соберите робота и выйдите против «Молота» мастера Ладыги. Гвоздь просит поддаться: он поставил против вас ради оружия для Котлована.',
-      body: ringDone ? closed : <><Row name="Собрать робота «Акробат»" note="Корпус охранника, салютная пушка, мозг Гида-3" label="Собрать" done={r.built} go={() => send({ act: 'z06_build', chassis: 'guard', weapon: 'salute', core: 'guide3', card: 'acrobat' })} /><Row name="Драться с «Молотом»" note="Победа даст Кубок Ладыги" label="В бой" off={!r.built} go={() => send({ act: 'z06_fight', throwForGvozd: false })} /><Row name="Поддаться" note="Котлован получит оружие" label="Проиграть" off={!r.built} go={() => send({ act: 'z06_fight', throwForGvozd: true })} /></> },
-    { id: 'z07', name: 'Карнавальная ночь', state: con.outcome ? 'закрыто' : `сцена ${con.scene} из 4`, text: 'Эраст разыгрывает перед атташе Союза Прядко «наследника с юга», чтобы выманить казну. Вы в спектакле.',
-      body: con.outcome ? closed : <><Meter name="Подозрение" v={con.suspicion} bad />{con.scene < 4 && <button className="deal" onClick={() => send({ act: 'z07_scene' })}>Сыграть сцену {con.scene + 1}</button>}{end('z07_resolve', 'path', [['done', 'Довести аферу', '750 жетонов'], ['foiled', 'Предупредить Прядко', '500 жетонов и дружба Союза'], ['outplay', 'Обмануть Эраста', '1000 жетонов: договор на ваше имя'], ['bravina', 'Сообщить Бравиной', 'Прядко отзовут домой']])}</> },
-    { id: 'z08', name: 'Оружейная палата', state: val('Z08') ? 'закрыто' : 'ждёт решения', text: 'Артель Ладыги тайно делает оружие сразу для трёх враждующих сторон. Вам решать, кому уйдут ящики.',
-      body: val('Z08') ? closed : end('z08_resolve', 'side', [['nobody', 'Никому', '600 жетонов. Мастерская начнёт делать роботов-пахарей'], ['union', 'Союзу', '600 жетонов'], ['order', 'Ордену', '600 жетонов'], ['raiders', 'Рейдерам Колеса', '600 жетонов'], ['everyone', 'Всем троим', '1200 жетонов, в долине станет жарче']]) },
-    { id: 'z09', name: 'Сто первый', state: c.outcome ? 'закрыто' : `злость ${Math.round(c.anger)}%`, text: 'В Котловане голодают те, кого не пустили в город. Если злость перевалит за 80, начнётся бунт.',
-      body: <><Meter name="Злость" v={c.anger} bad /><Meter name="Голод" v={c.hunger} bad /><Meter name="Страх" v={c.fear} /><Meter name="Надежда" v={c.hope} />{c.outcome ? <p>Чем кончилось: {CROWD[c.outcome] ?? 'дело закрыто'}.</p> : <><Row name="Раздать хлеб" note="80 жетонов" label="Раздать" off={v.chips < 80} go={() => send({ act: 'z09_action', kind: 'feed' })} /><Row name="Сказать речь у костра" label="Говорить" go={() => send({ act: 'z09_action', kind: 'speech' })} /><Row name="Успокоить людей" label="Успокоить" go={() => send({ act: 'z09_action', kind: 'calm' })} />
-        <h4>Чем закончить</h4>{end('z09_resolve', 'path', [['leader_ada', 'Поддержать доктора Аду', 'Откроет служебные ворота по Уставу'], ['leader_gvozd', 'Поддержать Гвоздя', 'Люди пойдут с оружием'], ['fed', 'Накормить всех', 'Без драки'], ['stormed', 'Вести на штурм Арки', 'С боем'], ['crushed', 'Подавить бунт', 'На стороне Директора']])}</>}</> },
-    { id: 'z11', name: 'Ограбление «Космоса»', state: h.outcome ? 'закрыто' : `план ${h.preparedCount} из 6`, text: 'Скарлетт хранит казну в топливном баке ракеты. Выберите по одному способу на шаг, начать можно с трёх.',
-      body: h.outcome ? <p>Бак пуст. В нём нашёлся и отчёт о реакторе «Солнце-1».</p> : <><Meter name="Без шума" v={h.stealthChance} />{(Object.keys(COSMOS_HEIST_BOARD) as HeistStageId[]).map(st => { const d = COSMOS_HEIST_BOARD[st], o = d.options.find(q => q.id === h.selected[st]); return <div key={st} className="zstage"><label>{d.title}<select value={o?.id ?? ''} onChange={e => e.target.value && send({ act: 'z11_board', stage: st, optionId: e.target.value })}><option value="">выбрать</option>{d.options.map(q => <option key={q.id} value={q.id}>{q.label.replace(/ \(Z13\)/, '')}{q.costChips > 0 ? ` · ${q.costChips} жетонов` : ''}</option>)}</select></label>{o && <small>{o.desc}</small>}</div>; })}
-        <button className="deal" disabled={h.preparedCount < 3} onClick={() => send({ act: 'z11_launch' })}>{h.preparedCount < 3 ? `Подготовьте ещё ${3 - h.preparedCount}` : `Начать. Добыча около ${num(h.estimatedLoot)}`}</button></> },
-  ];
-  // побочная линия города открывается после Регулятора; уже начатое в старых сохранениях видно и раньше
-  const deals = net.quest.flags.m11_regulator ? all : all.filter(q => !/^(не начато|ждёт решения|нужен робот|сцена [01] из|план 0 |злость)/.test(q.state));
-  if (!deals.length) return <p className="muted zpad">Сначала заберите Регулятор потока. После этого городу найдётся, что вам поручить.</p>;
-  const d = deals.find(q => q.id === sel) ?? deals.find(q => q.state !== 'закрыто') ?? deals[0];
-  return <div className="shopcols"><div className="hublist zlist">{deals.map(q => <div key={q.id} className={`shoprow${q === d ? ' on' : ''}${q.state === 'закрыто' ? ' poor' : ''}`} onClick={() => setSel(q.id)}><span>{q.name}</span><em>{q.state}</em></div>)}</div>
-    <div key={d.id} className="shopcard"><div className="shophead"><div><h3>{d.name}</h3><span>{d.state}</span></div></div><p>{d.text}</p>{d.body}</div></div>;
-}
+// «Дела города» больше нет: все задания Z02–Z11 и Z13 идут в мире (docs/locations/progress-v2.md)
 
 const TAPE: [string, string, string][] = [['guide7', 'Память Гида-7', 'Запись репетиции накануне войны'], ['erast', 'Плёнка прадеда Эраста', 'Семейная запись'], ['machine_hall', 'Перфолента из машинного зала', 'Рабочие записи Лучинского'], ['veta', 'Куплет певицы Веты', 'Последний куплет гимна «Утро»']];
 const FLOORS: Record<string, string> = { vestibule: 'visitors', directorate: 'council', hotel_orbita: '', machine_halls: 'sun', apt_58: 'tape', orb_60: 'opening' };

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WorldRoom } from './WorldRoom.ts';
-import { DEFAULT_LOOK, DEFAULT_PROFILE, DIALOGS, EXPO_DIALOGS, INTERACT, PROGRESS_DIALOGS, PROGRESS_FOLK, S, SERVER_HZ, hallAt, optionOpen, sideQuests, CROWD_LOOPS, Z02_STOPS } from '@db/shared';
+import { DEFAULT_LOOK, DEFAULT_PROFILE, DIALOGS, HALL_DWELLERS, skillValue, EXPO_DIALOGS, INTERACT, PROGRESS_DIALOGS, PROGRESS_FOLK, S, SERVER_HZ, hallAt, optionOpen, sideQuests, CROWD_LOOPS, Z02_STOPS } from '@db/shared';
 
 function room() {
   WorldRoom.saveDir = null; WorldRoom.noEnemies = true; WorldRoom.arena = false; WorldRoom.startStage = S.hub;
@@ -202,4 +202,123 @@ test('Z04: за Баргузиных взнос не берут, кресло у
   sekach(o, true); assert.ok(o.m.flags.z04_family); assert.equal(o.r.legends.get('card_champion'), 'family');
   const b = room(); talk(b, 'zh_maitre', ['афиша']); b.m.flags.z03_burn = true;
   assert.ok(!DIALOGS.zf_ilya.start.options!.some(q => optionOpen(q, k => !!b.m.flags[k]) && q.text.includes('Турнир')));
+});
+
+test('Z06 «Железный ринг»: шасси у Ладыги, рука и карта за Аркой, без «Акробата» «Молот» сильнее, Гвоздь останавливает бой, победа даёт Кубок', () => {
+  const o = room();
+  assert.equal(INTERACT.find(i => i.id === 'zq_ring')?.needs, 'z06_built', 'ринг только для собранного робота');
+  talk(o, 'zh_ladyga', ['Кубок Ладыги', 'Берём']); assert.ok(o.m.flags.z06_heard && o.m.flags.z06_chassis); assert.equal(o.a.inv.ring_chassis, 1); assert.equal(quest(o, 'z06')?.step, 'parts');
+  talk(o, 'zh_ladyga', ['Соберите робота']); assert.ok(!o.m.flags.z06_built, 'без руки не собирает'); assert.equal(o.a.inv.ring_chassis ?? 0, 0, 'шасси уже на верстаке');
+  o.a.inv.caps = 30; talk(o, 'zf_mechanic', ['рука для бойцового', 'Давай пилу']); assert.ok(!o.a.inv.ring_saw, 'за тридцать не продаёт');
+  o.a.inv.caps = 60; talk(o, 'zf_mechanic', ['рука для бойцового', 'Давай пилу']); assert.equal(o.a.inv.ring_saw, 1); assert.ok(!o.a.inv.caps);
+  talk(o, 'zh_ladyga', ['Соберите робота']); assert.ok(o.m.flags.z06_built && o.m.flags.z06_rsaw && !o.m.flags.z06_strong); assert.ok(!o.a.inv.ring_saw);
+  assert.equal(quest(o, 'z06')?.step, 'ring');
+  use(o, 'zq_ring'); assert.ok(o.m.flags.z06_call && !o.m.flags.z06_done, 'сначала Гвоздь'); assert.equal(quest(o, 'z06')?.step, 'gvozd');
+  talk(o, 'zf_gvozd', ['Ты звал', 'побеждать']); assert.ok(o.m.flags.z06_asked && !o.m.flags.z06_throw); assert.equal(quest(o, 'z06')?.ways?.length, 2);
+  use(o, 'zq_ring', 25); assert.ok(o.m.flags.z06_lost && !o.m.flags.z06_done, 'пила со своей картой проигрывает');
+  o.a.inv.caps = 40; talk(o, 'zf_junk', ['Перфокарты', 'Акробата']); assert.equal(o.a.inv.ring_card, 1);
+  talk(o, 'zh_ladyga', ['Соберите робота']); assert.ok(o.m.flags.z06_rcard && o.m.flags.z06_strong); assert.ok(!o.a.inv.ring_card);
+  const chips = o.a.inv.zavtra_chip ?? 0;
+  use(o, 'zq_ring', 25); assert.ok(o.m.flags.z06_win && o.m.flags.z06_done); assert.equal(o.r.legends.get('ring_robot_built'), true);
+  assert.equal(o.a.inv.zavtra_chip, chips + 900); assert.ok(quest(o, 'z06')?.done);
+  assert.ok(!DIALOGS.zh_ladyga.start.options!.some(q => optionOpen(q, k => !!o.m.flags[k]) && q.text.includes('робота')), 'после Кубка собирать нечего');
+});
+
+test('Z06: сговор с Гвоздём — «Метёлка» ложится, Котлован с деньгами и злее; передумали — бой честный', () => {
+  const build = () => { const o = room(); talk(o, 'zh_ladyga', ['Кубок Ладыги', 'Берём']); o.a.inv.caps = 40; talk(o, 'zf_tires', ['тяжёлое для робота', 'Беру']); talk(o, 'zh_ladyga', ['Соберите робота']); assert.ok(o.m.flags.z06_rhammer && !o.m.flags.z06_strong, 'кувалда без карты — 68'); use(o, 'zq_ring'); return o; };
+  const o = build(), z = o.r.legends.zavtra as any, anger = z.crowd.anger;
+  talk(o, 'zf_gvozd', ['Ты звал', 'Ляжем']); assert.ok(o.m.flags.z06_throw); assert.match(quest(o, 'z06')!.goal, /третьем раунде/);
+  use(o, 'zq_ring', 25); assert.ok(o.m.flags.z06_thrown && o.m.flags.z06_done && !o.m.flags.z06_win); assert.equal(o.r.legends.get('ring_robot_built'), 'thrown');
+  assert.equal(z.crowd.anger, Math.min(100, anger + 15)); assert.equal(o.a.inv.caps, 150);
+  const b = build(); talk(b, 'zf_gvozd', ['Ты звал', 'Ляжем']); talk(b, 'zf_gvozd', ['передумали']); assert.ok(!b.m.flags.z06_throw && b.m.flags.z06_asked);
+  use(b, 'zq_ring', 25); assert.ok(b.m.flags.z06_lost && !b.m.flags.z06_thrown && !b.m.flags.z06_done);
+});
+
+test('Z07 «Карнавальная ночь»: Эраст зовёт в аферу, четыре сцены с Прядко, звонок «Бравиной» по телефону, договор труппы', () => {
+  const o = room();
+  assert.equal(quest(o, 'z07'), undefined);
+  talk(o, 'zh_erast', ['на диване', 'в деле']); assert.ok(o.m.flags.z07_heard && o.m.flags.z07_join); assert.equal(quest(o, 'z07')?.step, 's1');
+  assert.equal(INTERACT.find(i => i.id === 'zq_phone')?.needs, 'z07_s2', 'телефон — после «Ставки»');
+  talk(o, 'zh_pryadko', ['Мы с юга', 'Неважно откуда']); assert.ok(o.m.flags.z07_s1 && o.m.flags.z07_s1x && !o.m.flags.z07_sus);
+  talk(o, 'zh_erast', ['Первая сцена', 'Ставим']); assert.ok(o.m.flags.z07_s2, 'сцена сыграна, удачно или нет');
+  use(o, 'zq_phone', 12); assert.ok(o.m.flags.z07_s3); assert.equal(quest(o, 'z07')?.step, 's4');
+  const chips = o.a.inv.zavtra_chip ?? 0;
+  if (o.m.flags.z07_sus) { talk(o, 'zh_pryadko', ['Подпишите договор.']); assert.ok(o.m.flags.z07_blown && o.m.flags.z07_gone); assert.equal(o.r.legends.get('con_attache'), 'blown'); return; }
+  talk(o, 'zh_pryadko', ['культурном обмене', 'договор труппы']); assert.ok(o.m.flags.z07_done);
+  assert.equal(o.r.legends.get('con_attache'), 'done'); assert.equal(o.a.inv.zavtra_chip, chips + 750); assert.ok(quest(o, 'z07')?.done);
+  assert.ok(!DIALOGS.zh_pryadko.start.options!.some(q => optionOpen(q, k => !!o.m.flags[k]) && /Подпишите/.test(q.text)), 'после подписи договора не предлагают');
+});
+
+test('Z07: подменить бланк, предупредить атташе, дать радиограмму Бравиной; два провала — атташе не подпишет', () => {
+  const play = () => { const o = room(); talk(o, 'zh_erast', ['на диване', 'в деле']); use(o, 'zq_scripts'); assert.equal(o.a.inv.troupe_script, 1); return o; };
+  const a = play(); talk(a, 'zh_pryadko', ['Вас обыграли нарочно']); assert.ok(a.m.flags.z07_foiled); assert.equal(a.r.legends.get('con_attache'), 'foiled'); assert.ok(!a.a.inv.troupe_script, 'тетрадь у атташе');
+  const b = play(); b.m.flags.z07_s1 = b.m.flags.z07_s2 = true; use(b, 'zq_phone', 12);
+  talk(b, 'zh_pryadko', ['культурном обмене', 'подложить свой бланк']); assert.ok(b.m.flags.z07_outplayed); assert.equal(b.r.legends.get('con_attache'), 'outplayed'); assert.equal(b.a.inv.zavtra_chip, 1000);
+  const c = room(); talk(c, 'zh_erast', ['на диване', 'Не наше']); assert.ok(c.m.flags.z07_heard && !c.m.flags.z07_join); assert.equal(quest(c, 'z07')?.step, 'choose');
+  c.a.inv.caps = 20; talk(c, 'zf_radio', ['радиограмму', 'Игру подстроили']); assert.ok(c.m.flags.z07_reported && c.m.flags.z07_gone); assert.ok(!c.a.inv.caps);
+  assert.equal(c.r.legends.get('con_attache'), 'reported'); assert.equal(HALL_DWELLERS.find(h => h.id === 'zh_pryadko')?.gone, 'z07_gone', 'атташе уезжает');
+  const d = room(); talk(d, 'zh_erast', ['на диване', 'в деле']); talk(d, 'zh_pryadko', ['Мы с юга', 'Неважно откуда']);
+  d.m.plateau.quests.dialogEnd('z07_s2x', d.a); assert.ok(d.m.flags.z07_s2 && d.m.flags.z07_sus, 'два провала');
+  use(d, 'zq_phone', 12); talk(d, 'zh_pryadko', ['Подпишите договор.']); assert.ok(d.m.flags.z07_blown); assert.equal(d.r.legends.get('con_attache'), 'blown');
+});
+
+test('Z08 «Оружейная палата»: шесть ящиков от Ладыги, три покупателя на караванном дворе, каждый «только нам»; молчать — доход, без ящиков не принимают', () => {
+  const o = room();
+  talk(o, 'zf_buy_wheel', ['Ухожу']); assert.equal(quest(o, 'z08'), undefined);
+  talk(o, 'zh_ladyga', ['ящики у вас под верстаком', 'Берёмся']); assert.ok(o.m.flags.z08_heard && o.m.flags.z08_job); assert.equal(o.a.inv.arms_crate, 6); assert.equal(quest(o, 'z08')?.step, 'deliver');
+  const chips = o.a.inv.zavtra_chip ?? 0;
+  talk(o, 'zf_buy_wheel', ['Два ящика']); talk(o, 'zf_buy_union', ['Два ящика']); assert.equal(o.a.inv.arms_crate, 2); assert.equal(o.a.inv.zavtra_chip, chips + 200);
+  o.a.inv.arms_crate = 0; talk(o, 'zf_buy_order', ['Два ящика']); assert.ok(!o.m.flags.z08_order, 'без ящиков не принимают');
+  o.a.inv.arms_crate = 2; talk(o, 'zf_buy_order', ['Два ящика']); assert.ok(o.m.flags.z08_order && o.m.flags.z08_all); assert.equal(quest(o, 'z08')?.step, 'choose');
+  talk(o, 'zh_ladyga', ['следующий обоз']); assert.ok(o.m.flags.z08_done); assert.equal(o.r.legends.get('arms_side'), 'everyone'); assert.ok(quest(o, 'z08')?.done);
+});
+
+test('Z08: книга заказов — отдать всё Союзу, сдать Директору, перековать Артель только с Кубком или креслом', () => {
+  const book = () => { const o = room(); talk(o, 'zh_ladyga', ['ящики у вас под верстаком', 'Не наше']); assert.ok(o.m.flags.z08_heard && !o.m.flags.z08_job); use(o, 'zq_orders'); assert.equal(o.a.inv.ladyga_orders, 1); return o; };
+  const a = book(); talk(a, 'zf_buy_union', ['всем троим']); assert.equal(a.r.legends.get('arms_side'), 'union'); assert.ok(!a.a.inv.ladyga_orders);
+  const b = book(); talk(b, 'zh_director', ['Книга заказов Ладыги']); assert.equal(b.r.legends.get('arms_side'), 'nobody'); assert.equal(b.r.legends.get('armory_closed'), true);
+  const c = book(); talk(c, 'zh_ladyga', ['Переводите Артель']); assert.ok(!c.m.flags.z08_done, 'без повода не перековать');
+  c.m.flags.z06_win = true; talk(c, 'zh_ladyga', ['Переводите Артель']); assert.ok(c.m.flags.z08_done); assert.equal(c.r.legends.get('artel_plow'), true); assert.equal(c.r.legends.get('arms_side'), 'nobody');
+});
+
+test('Z09 «Сто первый»: Ада и Гвоздь рассказывают про голод; Сеня видел мешки у Баргузиных, Илья отдаёт муку', () => {
+  const o = room(), z = o.r.legends.zavtra as any;
+  assert.equal(quest(o, 'z09'), undefined);
+  talk(o, 'zf_ada', ['Что случилось с хлебом', 'Понятно']); assert.ok(o.m.flags.z09_heard); assert.equal(quest(o, 'z09')?.step, 'choose'); assert.equal(quest(o, 'z09')?.ways?.length, 4);
+  talk(o, 'zf_water', ['ограбил караван']); assert.ok(o.m.flags.z09_clue);
+  o.a.profile = { ...o.a.profile, up: { ...(o.a.profile.up ?? {}), 'Красноречие': 100 } };
+  talk(o, 'zf_ilya', ['караванным хлебом', 'Голодный должник']);
+  assert.ok(o.m.flags.z09_done); assert.equal(o.r.legends.get('slum_uprising'), 'fed'); assert.equal(z.crowd.outcome, 'fed'); assert.ok(quest(o, 'z09')?.done);
+});
+
+test('Z09: повести с Гвоздём, Ада и Устав, Книга Баргузиных про мать Гвоздя', () => {
+  const a = room();
+  talk(a, 'zf_gvozd', ['Что творится в Котловане', 'Мы с вами']); assert.ok(a.m.flags.z09_leader_gvozd); assert.equal(a.r.legends.get('slum_uprising'), 'leader_gvozd');
+  const b = room(); talk(b, 'zf_ada', ['Что случилось с хлебом', 'Как остановить', 'Идём к Старшине']); assert.equal(b.r.legends.get('slum_uprising'), 'leader_ada');
+  assert.ok(!DIALOGS.zf_gvozd.start.options!.some(q => optionOpen(q, k => !!b.m.flags[k]) && /на Арку/.test(q.text)), 'после развязки на Арку не зовёт');
+  const c = room(); talk(c, 'zf_gvozd', ['Что творится в Котловане', 'Подумаем']);
+  assert.ok(!DIALOGS.zf_gvozd.start.options!.some(q => optionOpen(q, k => !!c.m.flags[k]) && q.text.includes('мать')), 'без Книги про мать не сказать');
+  c.m.flags.z03_book = true; talk(c, 'zf_gvozd', ['Твоя мать']); assert.equal(c.r.legends.get('slum_uprising'), 'calmed'); assert.ok(quest(c, 'z09')?.done);
+});
+
+test('Z11 «Ограбление „Космоса“»: Вета про бак, вход через шахту или ключ Ильи; без входа и без замка люк не открыть; тихо — с куплетом и Наукой', () => {
+  const o = room();
+  talk(o, 'zh_veta', ['Что в ракете', 'А вам-то что', 'последний куплет']); assert.ok(o.m.flags.z11_heard && o.m.flags.z11_song); assert.equal(quest(o, 'z11')?.step, 'in');
+  use(o, 'zq_tank'); assert.ok(!o.m.flags.z11_done, 'без своего входа к люку не подойти');
+  use(o, 'zq_pit'); assert.ok(o.m.flags.z11_pit); assert.equal(quest(o, 'z11')?.step, 'tank');
+  o.a.profile = { ...o.a.profile, up: { ...(o.a.profile.up ?? {}), 'Наука': 0 } };
+  if (skillValue(o.a.profile, 'Наука') < 80) { use(o, 'zq_tank'); assert.ok(!o.m.flags.z11_done, 'кодовый замок без Науки и резака'); }
+  o.a.profile = { ...o.a.profile, up: { ...(o.a.profile.up ?? {}), 'Наука': 100 } };
+  const chips = o.a.inv.zavtra_chip ?? 0;
+  use(o, 'zq_tank', 6); assert.ok(o.m.flags.z11_done && o.m.flags.z11_clean, 'шахта + куплет + Наука = тихо');
+  assert.equal(o.r.legends.get('cosmos_robbed'), 'clean'); assert.equal(o.a.inv.sun1_report, 1); assert.equal(o.a.inv.cosmos_gold_chip, 3); assert.equal(o.a.inv.zavtra_chip, chips + 600); assert.ok(quest(o, 'z11')?.done);
+});
+
+test('Z11: ключ Ильи только партнёрам Баргузиных, резак Ладыги без куплета — громко', () => {
+  const o = room(); talk(o, 'zh_veta', ['Что в ракете', 'Запомним']);
+  assert.ok(!DIALOGS.zf_ilya.start.options!.some(q => optionOpen(q, k => !!o.m.flags[k]) && q.text.includes('боковой двери')), 'чужим ключ не дают');
+  o.m.flags.z04_ilya = true; talk(o, 'zf_ilya', ['боковой двери']); assert.ok(o.m.flags.z11_key);
+  o.a.inv.caps = 300; talk(o, 'zh_ladyga', ['резак', 'Берём']); assert.equal(o.a.inv.ladyga_cutter, 1);
+  o.a.profile = { ...o.a.profile, up: { ...(o.a.profile.up ?? {}), 'Наука': -100 } };
+  use(o, 'zq_tank', 6); assert.ok(o.m.flags.z11_loud); assert.equal(o.r.legends.get('cosmos_robbed'), 'loud'); assert.ok(!o.a.inv.ladyga_cutter, 'резак сгорел'); assert.equal(o.a.inv.cosmos_gold_chip, 1);
 });

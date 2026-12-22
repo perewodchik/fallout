@@ -84,6 +84,9 @@ function draw(b: Build, f: HallFurn, i: number) {
     case 'grand': piano(new Local(b, f.x, 0.6, f.z, f.yaw)); break;   // рояль из салуна Ржавого Брода на эстраде (0,6 м) — на нём играют, баг #149
     case 'seat': o.box('crateBox', 0, h / 2, 0, w, h, d).box('dark', 0, h / 2, 0, w + 0.02, 0.06, d + 0.02).box('burlap', 0, h + 0.01, 0, w - 0.06, 0.02, d - 0.06); break;   // ящик-сиденье с мешковиной
     case 'racetrack': racetrack(o, w, d, h); break;
+    case 'phone':   // телефон-автомат на стене фойе (Z07: «звонок комиссара Бравиной»)
+      o.box('wood', 0, 1.3, -0.08, 0.5, 0.9, 0.04).box('cream', 0, 1.35, 0, 0.32, 0.5, 0.14).box('dark', 0, 1.63, 0.01, 0.34, 0.06, 0.16).box('black', -0.13, 1.42, 0.09, 0.05, 0.26, 0.06)
+        .cyl('steel', 0.04, 1.36, 0.075, 0.075, 0.02, [Q, 0, 0]).cyl('black', -0.1, 1.17, 0.08, 0.008, 0.28); break;
     case 'raceboard': o.box('dark', 0, h / 2 + 0.4, 0, w, h - 0.6, d).box('gold', 0, h + 0.12, 0.05, w + 0.2, 0.1, d + 0.1); for (let k = 0; k < 24; k++) o.ball(k % 2 ? 'amber' : 'lampR', -w / 2 + 0.3 + k * (w - 0.6) / 23, h + 0.25, 0.1, 0.07); break;
     case 'desk': o.box('green', 0, h / 2, 0, w, h, d).box('wood', 0, h + 0.03, 0, w + 0.1, 0.06, d + 0.1).box('cream', -1.2, h + 0.2, 0, 0.5, 0.3, 0.4).box('white', 0.4, h + 0.07, 0.1, 0.5, 0.02, 0.3).box('gold', 1.6, h + 0.12, 0, 0.24, 0.16, 0.24); break;
     case 'horse': horseStatue(on(b, f.x, f.z, f.yaw)); break;
