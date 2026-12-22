@@ -203,3 +203,33 @@ test('Z04: за Баргузиных взнос не берут, кресло у
   const b = room(); talk(b, 'zh_maitre', ['афиша']); b.m.flags.z03_burn = true;
   assert.ok(!DIALOGS.zf_ilya.start.options!.some(q => optionOpen(q, k => !!b.m.flags[k]) && q.text.includes('Турнир')));
 });
+
+test('Z06 «Железный ринг»: шасси у Ладыги, рука и карта за Аркой, без «Акробата» «Молот» сильнее, Гвоздь останавливает бой, победа даёт Кубок', () => {
+  const o = room();
+  assert.equal(INTERACT.find(i => i.id === 'zq_ring')?.needs, 'z06_built', 'ринг только для собранного робота');
+  talk(o, 'zh_ladyga', ['Кубок Ладыги', 'Берём']); assert.ok(o.m.flags.z06_heard && o.m.flags.z06_chassis); assert.equal(o.a.inv.ring_chassis, 1); assert.equal(quest(o, 'z06')?.step, 'parts');
+  talk(o, 'zh_ladyga', ['Соберите робота']); assert.ok(!o.m.flags.z06_built, 'без руки не собирает'); assert.equal(o.a.inv.ring_chassis ?? 0, 0, 'шасси уже на верстаке');
+  o.a.inv.caps = 30; talk(o, 'zf_mechanic', ['рука для бойцового', 'Давай пилу']); assert.ok(!o.a.inv.ring_saw, 'за тридцать не продаёт');
+  o.a.inv.caps = 60; talk(o, 'zf_mechanic', ['рука для бойцового', 'Давай пилу']); assert.equal(o.a.inv.ring_saw, 1); assert.ok(!o.a.inv.caps);
+  talk(o, 'zh_ladyga', ['Соберите робота']); assert.ok(o.m.flags.z06_built && o.m.flags.z06_rsaw && !o.m.flags.z06_strong); assert.ok(!o.a.inv.ring_saw);
+  assert.equal(quest(o, 'z06')?.step, 'ring');
+  use(o, 'zq_ring'); assert.ok(o.m.flags.z06_call && !o.m.flags.z06_done, 'сначала Гвоздь'); assert.equal(quest(o, 'z06')?.step, 'gvozd');
+  talk(o, 'zf_gvozd', ['Ты звал', 'побеждать']); assert.ok(o.m.flags.z06_asked && !o.m.flags.z06_throw); assert.equal(quest(o, 'z06')?.ways?.length, 2);
+  use(o, 'zq_ring', 25); assert.ok(o.m.flags.z06_lost && !o.m.flags.z06_done, 'пила со своей картой проигрывает');
+  o.a.inv.caps = 40; talk(o, 'zf_junk', ['Перфокарты', 'Акробата']); assert.equal(o.a.inv.ring_card, 1);
+  talk(o, 'zh_ladyga', ['Соберите робота']); assert.ok(o.m.flags.z06_rcard && o.m.flags.z06_strong); assert.ok(!o.a.inv.ring_card);
+  const chips = o.a.inv.zavtra_chip ?? 0;
+  use(o, 'zq_ring', 25); assert.ok(o.m.flags.z06_win && o.m.flags.z06_done); assert.equal(o.r.legends.get('ring_robot_built'), true);
+  assert.equal(o.a.inv.zavtra_chip, chips + 900); assert.ok(quest(o, 'z06')?.done);
+  assert.ok(!DIALOGS.zh_ladyga.start.options!.some(q => optionOpen(q, k => !!o.m.flags[k]) && q.text.includes('робота')), 'после Кубка собирать нечего');
+});
+
+test('Z06: сговор с Гвоздём — «Метёлка» ложится, Котлован с деньгами и злее; передумали — бой честный', () => {
+  const build = () => { const o = room(); talk(o, 'zh_ladyga', ['Кубок Ладыги', 'Берём']); o.a.inv.caps = 40; talk(o, 'zf_tires', ['тяжёлое для робота', 'Беру']); talk(o, 'zh_ladyga', ['Соберите робота']); assert.ok(o.m.flags.z06_rhammer && !o.m.flags.z06_strong, 'кувалда без карты — 68'); use(o, 'zq_ring'); return o; };
+  const o = build(), z = o.r.legends.zavtra as any, anger = z.crowd.anger;
+  talk(o, 'zf_gvozd', ['Ты звал', 'Ляжем']); assert.ok(o.m.flags.z06_throw); assert.match(quest(o, 'z06')!.goal, /третьем раунде/);
+  use(o, 'zq_ring', 25); assert.ok(o.m.flags.z06_thrown && o.m.flags.z06_done && !o.m.flags.z06_win); assert.equal(o.r.legends.get('ring_robot_built'), 'thrown');
+  assert.equal(z.crowd.anger, Math.min(100, anger + 15)); assert.equal(o.a.inv.caps, 150);
+  const b = build(); talk(b, 'zf_gvozd', ['Ты звал', 'Ляжем']); talk(b, 'zf_gvozd', ['передумали']); assert.ok(!b.m.flags.z06_throw && b.m.flags.z06_asked);
+  use(b, 'zq_ring', 25); assert.ok(b.m.flags.z06_lost && !b.m.flags.z06_thrown && !b.m.flags.z06_done);
+});

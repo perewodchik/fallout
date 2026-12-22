@@ -14,7 +14,7 @@ import { PlateauLife } from './PlateauLife';
 import { ExpoTop } from './ExpoGate';
 import { SlumStreet, makeMesas, wastelandLook } from './SlumStreet';
 import {
-  PLATEAU, PLATEAU_X0, PLATEAU_BOXES, LIDA_DOOR, HOUSE7, PARTERRES, PARTERRE_VASES, HOUSE_KIND, HOUSE_FENCE, YARD_LOUNGE, STREET_CANS, PARK_BENCHES, PROSPECT_SHOPS, CAFE_TABLES, TOPIARY, SLUM_SHACKS, PROSPECT_LAMPS, PROSPECT_BEDS, PROSPECT_BENCHES, ALLEY_LAMPS, ALLEY_PLANTS, SLUM_LAMPS, FIRE_BARRELS, CARAVANS, TOLK_STALLS, RAIL_PILLARS, FUTURE_HOUSES, CROWD_LOOPS, ZAVTRA,
+  PLATEAU, PLATEAU_X0, PLATEAU_BOXES, YAMA_MOLOT, LIDA_DOOR, HOUSE7, PARTERRES, PARTERRE_VASES, HOUSE_KIND, HOUSE_FENCE, YARD_LOUNGE, STREET_CANS, PARK_BENCHES, PROSPECT_SHOPS, CAFE_TABLES, TOPIARY, SLUM_SHACKS, PROSPECT_LAMPS, PROSPECT_BEDS, PROSPECT_BENCHES, ALLEY_LAMPS, ALLEY_PLANTS, SLUM_LAMPS, FIRE_BARRELS, CARAVANS, TOLK_STALLS, RAIL_PILLARS, FUTURE_HOUSES, CROWD_LOOPS, ZAVTRA,
   ARCH_KASSY, ARCH_BOOTHS, ROBOT_POSTS, WHEEL_PIT, PARK_SIGN, TOLK_SIGN, KVARTAL_SIGN, ALLEY_LAMP_X, ALLEY_PLANT_X, STELE_X, STELE_Z, SLUM_LAMP_Z, FIRE_Z, SERP_GATE_Z, GARLAND_R, CAROUSEL_BENCH_R, design,
   inPlateau, isBetween, wallPylons, type Look,
 } from '@db/shared';
@@ -471,6 +471,15 @@ function makeSlum(k: Kit) {
   // Яма: арена из покрышек и сетки, прожектора на мачтах
   const Y = P.yama; for (const [mx, mz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { k.cyl('steel', W(Y.x + mx * (Y.s / 2 + 2)), 5, Y.z + mz * (Y.s / 2 + 2), 0.18, 10, 0.18, 8); k.box('lampN', W(Y.x + mx * (Y.s / 2 + 2)), 10.2, Y.z + mz * (Y.s / 2 + 2), 1.4, 0.6, 0.6); }
   k.ground('dirt', W(Y.x - Y.s / 2), Y.z - Y.s / 2, W(Y.x + Y.s / 2), Y.z + Y.s / 2, 0.03);
+  // «Молот» мастера Ладыги, чемпион Ямы (Z06): гусеницы, клёпаный корпус, кувалда на правой руке, клешня на левой
+  { const [mx, mz, my] = YAMA_MOLOT, c = Math.cos(my), sn = Math.sin(my), R = (dx: number, dz: number): [number, number] => [W(mx + dx * c + dz * sn), mz - dx * sn + dz * c];
+    const bx = (m: Parameters<typeof k.box>[0], dx: number, y: number, dz: number, w: number, h: number, d: number) => { const [x, z] = R(dx, dz); k.box(m, x, y, z, w, h, d, my); };
+    for (const sx of [-0.55, 0.55]) { bx('dark', sx, 0.3, 0, 0.34, 0.6, 1.4); bx('steel', sx, 0.3, 0.72, 0.3, 0.42, 0.06); }
+    bx('rust', 0, 1.1, 0, 1.2, 0.95, 1); bx('red', 0, 1.25, 0.51, 0.8, 0.5, 0.04); bx('steel', 0, 0.68, 0, 1.25, 0.1, 1.05);
+    bx('steel', 0, 1.82, 0, 0.5, 0.36, 0.46); bx('goldN', 0, 1.86, 0.235, 0.32, 0.07, 0.02); bx('dark', 0, 2.06, -0.1, 0.06, 0.25, 0.06);
+    bx('steel', 0.78, 1.35, 0.25, 0.2, 0.2, 0.9); bx('rust', 0.78, 1.35, 0.85, 0.46, 0.46, 0.66); bx('dark', 0.78, 1.35, 1.19, 0.5, 0.5, 0.04);
+    bx('steel', -0.78, 1.05, 0.15, 0.18, 0.8, 0.18); bx('dark', -0.86, 0.62, 0.3, 0.06, 0.26, 0.3); bx('dark', -0.7, 0.62, 0.3, 0.06, 0.26, 0.3);
+    for (const [dx, dz] of [[-0.45, -0.45], [0.45, -0.45], [-0.45, 0.45], [0.45, 0.45]]) bx('dark', dx, 1.58, dz, 0.08, 0.04, 0.08); }
   for (const b of PLATEAU_BOXES) if (b.kind === 'fence') { k.box('steel', b.x, b.h / 2, b.z, Math.max(b.w, 0.08), b.h, Math.max(b.d, 0.08)); const X = b.w > b.d, len = X ? b.w : b.d; for (let a = -len / 2; a <= len / 2; a += 3) k.cyl('dark', b.x + (X ? a : 0), b.h / 2 + 0.2, b.z + (X ? 0 : a), 0.07, b.h + 0.4, 0.07, 6); }
   // труба коллектора на краю Котлована (выход канализации)
   k.cyl('concrete', W(P.pipe[0]), 1.6, P.pipe[1], 1.8, 7, 1.8, 18, [Math.PI / 2, 0, 0], true); k.cyl('black', W(P.pipe[0]), 1.6, P.pipe[1] - 3.4, 1.6, 0.05, 1.6, 18, [Math.PI / 2, 0, 0]);
@@ -565,6 +574,7 @@ function Signs() {
       <Sign text="СТАНЦИЯ «ВЫСТАВКА»" sub="монорельс «Стрела»" pos={[W(P.station.x), P.station.h - 2.6, P.station.z - P.station.d / 2 - 0.3]} rot={Math.PI} w={12} color="#38e8ff" bg="#0d1520" />
       <Sign text="СТО ГРАММ" sub="бар · слухи · сто грамм и огурец" pos={[W(P.bar.x), P.bar.h + 0.8, P.bar.z - P.bar.d / 2 - 0.6]} rot={Math.PI} w={7} color="#ffb347" bg="#1a0f06" />
       <Sign text="ТОЛКУЧКА" sub="меняем всё на всё" pos={[W(TOLK_SIGN[0]), 4.2, TOLK_SIGN[1]]} rot={Math.PI} w={8} color="#ffb347" bg="#1a0f06" />
+      <Sign text="«МОЛОТ»" sub="чемпион Ямы три года · Кубок Ладыги" pos={[W(P.yama.x + 2.5), 2.3, P.yama.z - P.yama.s / 2 + 0.45]} w={3.6} color="#ff6a4a" bg="#1a0806" />
       <Sign text="ЯМА" sub="бои по пятницам" pos={[W(P.yama.x - P.yama.s / 2 - 1), 3.4, P.yama.z]} rot={-Math.PI / 2} w={5} color="#ff6a4a" bg="#1a0806" />
     </>
   );

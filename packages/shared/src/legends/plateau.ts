@@ -102,6 +102,8 @@ function rng(seed: number) { let s = seed >>> 0; return () => { s = (s + 0x6d2b7
 
 /** Лачуга Лиды Воронец (Z03): поставлена руками, а не жребием, — к её двери ведут задание и карта. x, z, ширина, глубина, высота */
 export const LIDA_SHACK: [number, number, number, number, number] = [-62, 156, 12, 6, 3];
+/** «Молот» — бойцовый робот мастера Ладыги, чемпион Ямы (Z06): стоит в северо-восточном углу арены, лицом к центру */
+export const YAMA_MOLOT: [number, number, number] = [PLATEAU.yama.x + 6.5, PLATEAU.yama.z - 6.5, -Math.PI / 4];
 /** Дверь лачуги Лиды: в северной стене, лицом к улице; точка E — в 2,3 м перед дверью (halls.ts) */
 export const LIDA_DOOR: [number, number] = [LIDA_SHACK[0] + 1.5, LIDA_SHACK[1] - LIDA_SHACK[3] / 2 - 2.32];
 /** Свободные полосы трущоб: здесь лачуг не ставим (улица, площадь Арки, места) */
@@ -427,6 +429,7 @@ export const PLATEAU_BOXES: Box[] = (() => {
   for (const mx of [-1, 1]) for (const mz of [-1, 1]) box(Y.x + mx * (hs + 2), Y.z + mz * (hs + 2), 0.4, 0.4, 'pillar', 10);   // мачты прожекторов по углам Ямы
   box(Y.x, Y.z - hs, Y.s, 0.6, 'fence', 1.6); box(Y.x, Y.z + hs, Y.s, 0.6, 'fence', 1.6); box(Y.x + hs, Y.z, 0.6, Y.s, 'fence', 1.6);
   box(Y.x - hs, Y.z - hs / 2 - 2, 0.6, hs - 4, 'fence', 1.6); box(Y.x - hs, Y.z + hs / 2 + 2, 0.6, hs - 4, 'fence', 1.6);   // проход с запада
+  box(YAMA_MOLOT[0], YAMA_MOLOT[1], 1.6, 1.4, 'prop', 2.6);   // «Молот» Ладыги в своём углу (Plateau.tsx)
   const K = P.kotlovan, kw = K.x1 - K.x0, kd = K.z1 - K.z0;
   box((K.x0 + K.x1) / 2, K.z0, kw, 1, 'fence', 1.8); box((K.x0 + K.x1) / 2, K.z1, kw, 1, 'fence', 1.8);
   box(K.x0, (K.z0 + K.z1) / 2, 1, kd, 'fence', 1.8); box(K.x1, (K.z0 + K.z1) / 2, 1, kd, 'fence', 1.8);
@@ -462,6 +465,8 @@ export const PLATEAU_INTERACT: Interactable[] = [
   I('zp_turn_in', 'Турникет Арки: войти на Выставку (билет, досмотр оружия)', at(0, P.wall.z1 + 6.5), 3, 0, at(0, P.wall.z1 - 8)),
   I('zp_turn_out', 'Турникет Арки: выйти и забрать вещи из камеры хранения', at(0, P.wall.z1 - 6.5), 3, 0, at(0, P.wall.z1 + 8)),
   // окон города больше нет: Сберкасса, экскурсовод и меняла — люди (legends/progress.ts)
+  // Z06: бой собранного у Ладыги робота против «Молота» (legends/ProgressQuests.ts)
+  I('zq_ring', 'Яма: выставить «Метёлку» против «Молота»', at(P.yama.x - 3, P.yama.z), 3, 0, undefined, { needs: 'z06_built', gone: 'z06_done' }),
 ];
 
 /** Сцены переходов (rides.ts). Точка «to» сцены совпадает с it.to — там сервер ставит героя */
