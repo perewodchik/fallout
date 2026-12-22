@@ -13,6 +13,10 @@ import { at } from './Soundscape';
 import { pbr } from './pbr';
 import { textTexture } from './Level';
 import { chosen, source } from './target';
+import { lamp } from './lights';
+import { PAL } from './style/palette';
+import { SKY } from './Sky';
+import { combatUI } from './combat';
 
 // ——— краска: два цвета, ржавчина пятнами, пыль снизу, копоть от повреждений ———
 const PAINT: Record<CarType, { a: string; b: string; split: number; rust: number; metal: number }> = {
@@ -201,15 +205,18 @@ function Car({ id, type }: { id: number; type: CarType }) {
     const c = net.cars.get(id), p = poses.get(id); if (!c || !p) return; const f = net.drive?.id === id ? { ...c.frames[c.frames.length - 1], ...net.drive.s } : c.view, d = CARS[type];
     root.current.position.set(p.x, p.y, p.z); root.current.rotation.set(p.pitch, p.yaw, p.roll, 'YXZ'); body.current.position.y = p.by; body.current.rotation.set(p.bp, 0, p.br); helm.current.rotation.z = -p.steer * 2.2;
     shadowMat.opacity = Math.max(0, 1 - Math.max(0, p.y - groundAt(p.x, p.z)) * 0.45);
-    M.wheels.forEach((w, i) => { const g = wh.current[i]; if (!g) return; g.rotation.y = w.steer ? -p.steer * d.turn * 0.95 : 0; g.children[0].rotation.x = p.spin / w.r; });
+    const close = Math.hypot(p.x - net.me.x, p.z - net.me.z) < 45;
+    M.wheels.forEach((w, i) => { const g = wh.current[i]; if (!g) return;
+      // колесо стоит на земле под собой, а не на плоскости машины; в воздухе провисает
+      if (close) { v3.set(w.x, 0, -w.f).applyEuler(root.current.rotation).add(root.current.position); g.position.y = THREE.MathUtils.damp(g.position.y, w.y + (f.ground ? THREE.MathUtils.clamp(groundAt(v3.x, v3.z) - v3.y, -0.14, 0.14) : -0.1), 18, dt); } g.rotation.y = w.steer ? -p.steer * d.turn * 0.95 : 0; g.children[0].rotation.x = p.spin / w.r; });
     [-1, 1].forEach((s, i) => { const g = doors.current[i], h = holes.current[i]; if (!g || !h) return; const v = doorAt(id, s); g.visible = h.visible = v > 0.01; g.rotation.y = s * v * 1.1; });
     const on = !!f.seats[0], hurt = 1 - f.hp; paint.userData.u.uHurt.value = f.fire ? 1 : Math.max(0, hurt - 0.15); head.emissiveIntensity = on ? 3 : 0.15; tail.emissiveIntensity = on ? f.brake || f.hand ? 3.5 : 0.9 : 0.2;
     // пыль из-под колёс, выхлоп, дым повреждений, огонь форсажа и пожар
-    const v = Math.abs(p.speed), slip = Math.abs(f.vx * Math.cos(p.yaw) - f.vz * Math.sin(p.yaw)), near = Math.hypot(p.x - net.me.x, p.z - net.me.z) < 90;
+    const v = Math.abs(p.speed), slip = Math.abs(f.vx * Math.cos(p.yaw) - f.vz * Math.sin(p.yaw)), near = Math.hypot(p.x - net.me.x, p.z - net.me.z) < 90, rough = roughAt(p.x, p.z);
     acc.current += dt;
     if (near && acc.current > 0.045) {
       acc.current = 0; const L = (x: number, y: number, z: number) => v3.set(x, y, z).applyMatrix4(p.m);
-      if (f.ground && (v > 5 || (f.gas && on))) for (const w of M.wheels) { if (w.steer || Math.random() > 0.25 + v / 24 + slip / 5) continue; L(w.x, 0.12, -w.f + 0.2); puff(v3.x, v3.y, v3.z, DUST, Math.min(0.42, 0.1 + v * 0.008 + slip * 0.05), 0.5, 1.6 + v * 0.05, 1.3 + Math.random(), f.vx * 0.25, 0.5, f.vz * 0.25); }
+      if (f.ground && (v > 5 || (f.gas && on))) for (const w of M.wheels) { if (w.steer || Math.random() > (0.25 + v / 24) * (0.25 + 0.75 * rough) + slip / 5) continue; L(w.x, 0.12, -w.f + 0.2); puff(v3.x, v3.y, v3.z, rough > 0.4 ? DUST : slip > 2.5 ? [0.62, 0.6, 0.57] : DUST, Math.min(0.42, 0.1 + v * 0.008 + slip * 0.05) * (0.25 + 0.75 * Math.max(rough, Math.min(1, slip / 5))), 0.5, 1.6 + v * 0.05, 1.3 + Math.random(), f.vx * 0.25, 0.5, f.vz * 0.25); }
       if (on && v < 6 && Math.random() < 0.35) for (const [x, y, z] of M.exhaust) { L(x, y, -z); puff(v3.x, v3.y, v3.z, [0.3, 0.3, 0.31], 0.14, 0.12, 0.5, 0.9, f.vx * 0.5, 0.3, f.vz * 0.5); }
       if (f.boost) for (const [x, y, z] of M.exhaust) for (let k = 0; k < 3; k++) { L(x, y, -z + k * 0.16); puff(v3.x, v3.y, v3.z, type === 'kometa' ? [0.35, 0.8, 1.6] : [1.8, 0.8, 0.2], 0.85, 0.3 - k * 0.05, -0.5, 0.14, f.vx * 0.9, 0, f.vz * 0.9); }
       if (hurt > 0.55 || f.fire) { L(M.engine[0], M.engine[1], -M.engine[2]); puff(v3.x, v3.y, v3.z, f.fire ? [0.05, 0.045, 0.04] : [0.2, 0.19, 0.18], f.fire ? 0.6 : 0.3, 0.4, 1.4, 1.7, f.vx * 0.6, 1.8, f.vz * 0.6); }
@@ -220,7 +227,7 @@ function Car({ id, type }: { id: number; type: CarType }) {
     const dx = p.x - net.me.x, dz = p.z - net.me.z, dist = Math.hypot(dx, dz), inside = net.seatOf(net.id)?.[0].id === id, vol = inside ? 1 : 1 / (1 + dist / 7), pan = dist > 1.5 ? (dx * Math.cos(look.yaw) - dz * Math.sin(look.yaw)) / dist * 0.8 : 0, S = snd.current;
     const loop = (n: Sfx, a: number, r = 1) => { if (a < 0.012 || dist > 90) { if (S[n]) { S[n]!.stop(); S[n] = null; } return; } S[n] ??= loopSound(n); S[n]?.set(a * vol, r, pan, inside ? 20000 : Math.max(700, 9000 - dist * 160)); };
     loop(`car_${type === 'bus' ? 'farmer' : type}`, rpm.current > 0.15 ? (f.gas ? 0.5 : 0.3) * Math.min(1, rpm.current * 1.4) : 0, Math.max(0.35, rpm.current) * (type === 'bus' ? 0.72 : 1)); if (type === 'kometa') loop('car_hum', rpm.current * 0.16, 0.6 + rpm.current * 0.6);
-    loop('car_gravel', f.ground ? Math.min(0.3, v * 0.014) : 0, 0.75 + v * 0.015); loop('car_skid', f.ground ? Math.min(0.4, Math.max(0, slip - 1.2) * 0.09) : 0, 0.9 + slip * 0.02);
+    loop('car_gravel', f.ground ? Math.min(0.3, v * 0.014) * (0.3 + 0.7 * rough) : 0, 0.75 + v * 0.015); loop('car_skid', f.ground ? Math.min(0.4, Math.max(0, slip - 2.5) * 0.12 * (1 - rough)) : 0, 0.9 + slip * 0.02);
   });
   const big = M.wheels[2], D = DOORS[type], dim = CARS[type];
   const leaf = useMemo(() => { if (!D) return null; const [x, a, b, y0, y1] = D, box = (s: number, w: number, off: number, pad: number) => new THREE.BoxGeometry(w, y1 - y0 - pad, b - a - pad).translate(s * (x + off), (y0 + y1) / 2, (a + b) / 2); return [-1, 1].map(s => ({ s, skin: box(s, 0.03, 0.012, 0), trim: box(s, 0.03, -0.018, 0.08), hole: box(s, 0.012, 0.002, 0.03) })); }, [D]);
@@ -228,7 +235,7 @@ function Car({ id, type }: { id: number; type: CarType }) {
     <group ref={root} name={`car-${type}`}>
       <mesh position={[0, 0.04, 0]} rotation-x={-Math.PI / 2} material={shadowMat} renderOrder={1} raycast={() => {}}><planeGeometry args={[dim.hw * 2.8, dim.hl * 2.6]} /></mesh>
       <group ref={body}>
-        {[...M.parts].map(([k, g]) => <mesh key={k} geometry={g} material={k === 'paint' ? paint : k === 'head' ? head : k === 'tail' ? tail : MAT[k]} receiveShadow={k !== 'glass'} renderOrder={k === 'glass' ? 2 : 0} />)}
+        {[...M.parts].map(([k, g]) => <mesh key={k} geometry={g} material={k === 'paint' ? paint : k === 'head' ? head : k === 'tail' ? tail : MAT[k]} castShadow={k === 'paint'} receiveShadow={k !== 'glass'} renderOrder={k === 'glass' ? 2 : 0} />)}
         {leaf && D && leaf.map(({ s, skin, trim, hole }, i) => <group key={s}>
           <mesh ref={m => { holes.current[i] = m; }} geometry={hole} material={MAT.dark} visible={false} />
           <group ref={g => { doors.current[i] = g; }} position={[s * D[0], 0, D[1]]} visible={false}><group position={[-s * D[0], 0, -D[1]]}><mesh geometry={skin} material={paint} /><mesh geometry={trim} material={MAT.seat} />
@@ -241,7 +248,7 @@ function Car({ id, type }: { id: number; type: CarType }) {
       </group>
       {M.wheels.map((w, i) => (
         <group key={i} ref={g => { wh.current[i] = g; }} position={[w.x, w.y, -w.f]}><group>
-          <group rotation-y={w.x < 0 ? Math.PI : 0} scale={[w.w / big.w, w.r / big.r, w.r / big.r]}><mesh geometry={M.wheel.tyre} material={MAT.tyre} /><mesh geometry={M.wheel.metal} material={type === 'sand' ? MAT.red : MAT.rim} /></group>
+          <group rotation-y={w.x < 0 ? Math.PI : 0} scale={[w.w / big.w, w.r / big.r, w.r / big.r]}><mesh geometry={M.wheel.tyre} material={MAT.tyre} castShadow /><mesh geometry={M.wheel.metal} material={type === 'sand' ? MAT.red : MAT.rim} /></group>
         </group></group>))}
     </group>
   );
@@ -273,6 +280,16 @@ function Ramps() {
     </group>))}</>;
 }
 
+/** Фары: одна лампа на ближайшую машину с водителем (своя — первой). Одна и всегда на сцене: число ламп меняться не должно (lights.tsx) */
+function Headlight() {
+  const l = useMemo(() => { const l = lamp(PAL.lampWarm, 0, 26, 1.3); l.name = 'headlight'; return l; }, []);
+  useFrame(() => {
+    l.intensity = 0; if (levelAt(net.me.x) !== 4 || SKY.night < 0.05) return; const own = net.seatOf(net.id ?? '')?.[0].id; let best: Pose | undefined, bd = 60, len = 0;
+    for (const c of net.cars.values()) { const p = poses.get(c.id); if (!p || !c.view.seats[0]) continue; const d = c.id === own ? -1 : Math.hypot(p.x - net.me.x, p.z - net.me.z); if (d < bd) { bd = d; best = p; len = CARS[c.type].hl; } }
+    if (!best) return; l.position.set(0, 1.7, -len - 5.5).applyMatrix4(best.m); l.position.y = Math.max(l.position.y, groundAt(l.position.x, l.position.z) + 1.5); l.intensity = 80 * SKY.night;
+  });
+  return <primitive object={l} />;
+}
 export function Cars() {
   const [list, set] = useState<{ id: number; type: CarType }[]>([]);
   useFrame(() => { if (list.length !== net.cars.size || list.some(c => !net.cars.has(c.id))) set([...net.cars.values()].map(c => ({ id: c.id, type: c.type }))); });
@@ -286,9 +303,10 @@ export function Cars() {
     if (f.what === 'land') s('clank', 0.5);
     if (f.what === 'ram') { s('kickHit', 1.2); s('metalHit', 0.6); }
     if (f.what === 'fire') s('steam');
+    if (mine) combatUI.shake = Math.max(combatUI.shake, f.what === 'crash' ? Math.min(0.6, v / 30) : f.what === 'land' ? Math.min(0.3, v / 35) : f.what === 'ram' ? 0.15 : 0);
     if (f.what === 'crash' || f.what === 'land') { const p = poses.get(f.id); if (p) p.vb -= Math.min(2, v * 0.14); for (let i = 0; i < 6; i++) puff(x, 0.2, z, DUST, 0.35, 0.8, 2.4, 1.2, (Math.random() - 0.5) * 5, 0.6, (Math.random() - 0.5) * 5); }
   }), []);
-  return <>{list.map(c => <Car key={c.id} {...c} />)}<Ramps /><Puffs /></>;
+  return <>{list.map(c => <Car key={c.id} {...c} />)}<Headlight /><Ramps /><Puffs /></>;
 }
 
 /** Приборы: скорость, прочность, форсаж, клавиши; рядом с машиной — подсказка «сесть» */
@@ -299,12 +317,13 @@ export function CarHud() {
   const [c, i] = seat, d = CARS[c.type], f = c.frames[c.frames.length - 1], v = Math.round(Math.abs(poses.get(c.id)?.speed ?? 0) * 3.6), nitro = net.drive?.s.nitro ?? f.nitro, steel = net.inv.items[CAR_FIX.item] ?? 0;
   const bar = (k: number, n = 14) => <span className="segs">{Array.from({ length: n }, (_, j) => <i key={j} className={j < Math.round(k * n) ? 'on' : ''} />)}</span>;
   return (
-    <div className={`carhud${f.hp < 0.35 ? ' bad' : ''}`}>
+    <><div className={`carhud${f.hp < 0.35 ? ' bad' : ''}${i === 0 ? ' drv' : ''}`}>
       <b>{v}</b><u>км/ч</u><em>{d.name} · {d.seats[i].name}</em>
       <label>КОРПУС {bar(f.hp)}</label>{i === 0 && <label>ФОРСАЖ {bar(nitro)}</label>}
-      {f.fire ? <strong>ГОРИМ! [{kb('KeyE')}] — НАРУЖУ</strong> : performance.now() - satAt < 9000 && <small>{i === 0
+      {f.fire && <strong>ГОРИМ! [{kb('KeyE')}] — НАРУЖУ</strong>}</div>
+      {!f.fire && performance.now() - satAt < 9000 && <div className="carkeys">{i === 0
         ? <><kbd>{kb('KeyW')}</kbd><kbd>{kb('KeyS')}</kbd> газ, тормоз <kbd>{kb('Space')}</kbd> ручник <kbd>{kb('ShiftLeft')}</kbd> форсаж <kbd>{kb('KeyH')}</kbd> гудок <kbd>{kb('KeyR')}</kbd> {f.hp < 0.99 ? `ремонт (сталь ${steel}/${CAR_FIX.n}), держать — застряли` : 'держать, если застряли'}</>
-        : <><kbd>ПКМ</kbd> целиться</>} <kbd>{kb('KeyF')}</kbd> пересесть <kbd>{kb('KeyE')}</kbd> выйти</small>}
-    </div>
+        : <><kbd>ПКМ</kbd> целиться</>} <kbd>{kb('KeyF')}</kbd> пересесть <kbd>{kb('KeyE')}</kbd> выйти</div>}
+    </>
   );
 }

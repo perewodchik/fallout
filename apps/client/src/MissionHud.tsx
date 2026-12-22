@@ -95,7 +95,7 @@ source('loot', () => {
   for (const l of ROOM_LOCKERS) { if (net.inv.looted.includes(l.id)) continue; const d = Math.hypot(net.me.x - l.x, net.me.z - l.z); if (d < bd) add(d, { x: l.x, z: l.z, id: l.id, name: l.name + (ROOM_LOCKERS[mySlot()]?.id === l.id ? ' (ваш)' : ' (напарника)') }); }
   for (const b of ROOM_PIPS) { const own = mySlot() === b.slot; if (own ? net.hasPip : [...net.roster.values()].find(r => r.slot === b.slot)?.pip) continue; const d = Math.hypot(net.me.x - b.x, net.me.z - b.z); if (d < bd) add(d, { x: b.x, z: b.z, id: b.id, name: own ? 'надеть браслет «Пульс-3»' : 'браслет напарника', own }); }
   for (const c of CONTAINERS) {
-    if (net.inv.looted.includes(c.id) || (c.needs && !net.quest.flags[c.needs])) continue;
+    if (net.inv.looted.includes(c.id) || (c.needs && !flagOn(c.needs))) continue;
     const d = Math.hypot(net.me.x - c.x, net.me.z - c.z); if (d >= bd || Math.abs(net.me.y - floorAt(net.me.x, net.me.z) - (c.y ?? 0)) > 2) continue;
     // чужое и запертое — видно в подсказке: кража на глазах — розыск, замок — навык или ключ
     const lock = c.lock && !(c.key && (net.inv.items[c.key] ?? 0) > 0) ? ` (заперто: ${c.lock[0]} ${c.lock[1]}${c.key ? ' или ключ' : ''})` : c.key && (net.inv.items[c.key] ?? 0) > 0 ? ' (есть ключ)' : '';
@@ -118,7 +118,7 @@ export const mySlot = () => (net.self?.slot ?? 0) % 4;
 export function visibleOptions(): number[] {
   const d = net.dlg; if (!d.node) return [];
   const node = DIALOGS[d.npc ?? 'hvat'][d.node];
-  return (node.options ?? []).flatMap((o, i) => (optionOpen(o, f => !!net.quest.flags[f] || !!net.legends.flags[f]) ? [i] : []));
+  return (node.options ?? []).flatMap((o, i) => (optionOpen(o, flagOn) ? [i] : []));
 }
 const myValue = (key: string) => { const p = myProfile(); return (STAT_KEYS as readonly string[]).includes(key) ? p.stats[key as StatKey] : skillValue(p, key); };
 
@@ -236,7 +236,7 @@ function Prompt({ it }: { it: Interactable }) {
     check = `${sk} ${req} · у вас ${my}`;
     if (my < req) { bad = !it.fallback; if (it.fallback) { label = `удерживайте — ${low(it.fallback.label)}`; check += ' — не хватает'; } else check += ' — не хватает, позовите напарника'; }
   }
-  if (it.needs && !net.quest.flags[it.needs]) { bad = true; check = ({ code: 'нужен код из офиса смотрителя', unlocked: 'сначала введите код на терминале двери', keycard: 'нужна ключ-карта уровня 1 — у доктора Мирского', cargo: 'обесточен — откройте три вентиля в реакторном зале', mayorJob: 'сначала поговорите с мэром' } as Record<string, string>)[it.needs] ?? ''; }
+  if (it.needs && !flagOn(it.needs)) { bad = true; check = ({ code: 'нужен код из офиса смотрителя', unlocked: 'сначала введите код на терминале двери', keycard: 'нужна ключ-карта уровня 1 — у доктора Мирского', cargo: 'обесточен — откройте три вентиля в реакторном зале', mayorJob: 'сначала поговорите с мэром' } as Record<string, string>)[it.needs] ?? ''; }
   if (it.id === 'lift2' && !net.quest.flags.liftAlarm) check = check || 'наверху встретит охрана';
   if (it.id === 'fire') { label = 'удерживайте — потушить огнетушителем'; check = 'дым больше не будет жечь'; } if (it.id === 'guardian_log') { label = 'удерживайте — снять журнал «Опекуна»'; check = 'что на самом деле наверху?'; }
   if (it.id.startsWith('valve_')) { label = `удерживайте — ${low(it.name)}`; check = `открыто ${['valve_w', 'valve_s', 'valve_e'].filter(v => net.quest.flags[v]).length} из 3 — и подъёмник получит ток`; }

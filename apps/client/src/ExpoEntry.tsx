@@ -9,6 +9,8 @@ import { EXPO_KPP as KPP } from '../../../packages/shared/src/legends/expo.ts';
 import { serpGateOpen } from '../../../packages/shared/src/legends/serpentine.ts';
 import { KPP_APRON, KPP_CANOPY, KPP_STOP_X, KPP_BUMP_X, KPP_NEST, KPP_LIGHT, KPP_PATROL, KPP_SEIZED, KPP_BOARD, EXPO_CAMP as C, EXPO_STATION as ST, STATION_STAIR as SS, STATION_LANDING as SL,
   STATION_BENCHES, RAIL_TURN, EXPO_LAMPS, EXPO_BOARDS } from '../../../packages/shared/src/legends/expoEntry.ts';
+import { levelAt } from '@db/shared';
+import { Fire, type Hearth } from './Fire';
 import { net } from './net';
 import { Sign } from './Surface';
 import { Built, MT, type Kit } from './PlateauKit';
@@ -226,13 +228,15 @@ function GroundText({ text, pos, w, rot = 0 }: { text: string; pos: [number, num
 }
 
 const STATIC = (k: Kit) => { makeKpp(k); makeCamp(k); makeRoad(k); makeStation(k); };
+const CAMP_FIRE: Hearth[] = [[C.fire[0], 0.08, C.fire[1], 0.6, 0.7]];
 export function ExpoEntry() {
   const spin = useRef(0), [bdx, bdz] = KPP_BOARD, [px, pz] = C.sign, [lx, lz] = KPP_LIGHT;
   return <group name="expo-entry">
     <Built make={STATIC} />
     <KppGates />
-    <GroundText text="СТОП" pos={[KPP_STOP_X - 1.4, 0.04, 348.1]} w={2.4} rot={Math.PI / 2} />
-    <GroundText text="СТОП" pos={[KPP_STOP_X - 1.4, 0.04, 351.9]} w={2.4} rot={Math.PI / 2} />
+    <Fire at={CAMP_FIRE} level={() => levelAt(net.me.x) === 4 ? 1 : 0} />   {/* костёр пеших; свет от него — в lights.tsx */}
+    <GroundText text="СТОП" pos={[KPP_STOP_X - 1.4, 0.04, 348.1]} w={2.4} rot={-Math.PI / 2} />
+    <GroundText text="СТОП" pos={[KPP_STOP_X - 1.4, 0.04, 351.9]} w={2.4} rot={-Math.PI / 2} />
     {/* патрульная «Комета» охраны Выставки, носом в долину */}
     <group position={[KPP_PATROL.x, 0, KPP_PATROL.z]} rotation-y={-Math.PI / 2}><CarShell type="kometa" a={PAL.navy} b={PAL.cream} spin={spin} /></group>
     <Sign text="ДОСМОТР ТРАНСПОРТА" sub="стоп · заглушите мотор · пропуск — в окошко" pos={[KPP_CANOPY.x0 - 0.66, KPP_CANOPY.h - 0.1, 350]} rot={W} w={2.3} color={PAL.navy} bg={PAL.mustard} />

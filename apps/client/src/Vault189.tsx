@@ -487,7 +487,7 @@ function ReactorGlow() {
   });
   return <>{[2.3, 3.9].map((y, i) => <mesh key={y} position={[1858, y, 50]} raycast={noRay}>
     <cylinderGeometry args={[3.44, 3.44, 0.28, 28, 1, true]} />
-    <meshStandardMaterial ref={el => { if (el) mats.current[i] = el; }} color={PAL.leafDark} emissive={PAL.neonTeal} emissiveIntensity={1.6} />
+    <meshStandardMaterial ref={el => { if (el) mats.current[i] = el; }} color={PAL.leafDark} emissive={PAL.radGreen} emissiveIntensity={1.6} />
   </mesh>)}</>;
 }
 /** Невидимые коробки для лучей камеры и выстрелов */
@@ -524,7 +524,7 @@ export function Vault189() {
       <Stencil text="КАССА · ДОСМОТР" pos={[1776, 3.2, -44.3]} rot={[0, Math.PI, 0]} w={3.4} h={0.45} color={PAL.vaultYellow} />
       <Stencil text="БАР «ПОСЛЕДНЯЯ СТАВКА»" pos={[1807.7, 3.4, -48]} rot={[0, -Math.PI / 2, 0]} w={4.6} h={0.45} color={PAL.vaultYellow} />
       <Stencil text="ЗАЛ ЖРЕБИЯ ↓" pos={[1787, 3.4, -57.7]} w={3} h={0.5} rot={[0, 0, 0]} color={PAL.cream} />
-      {ROOMS189_1.map(r => <Stencil key={r.id} text={r.name.toUpperCase()} pos={[r.door, 3.05, r.side === 'n' ? r.cz - 1.72 : r.cz + 1.72]} rot={[0, r.side === 'n' ? 0 : Math.PI, 0]} w={Math.min(5, 0.42 * r.name.length)} h={0.42} color={PAL.vaultYellow} />)}
+      {ROOMS189_1.map(r => <Stencil key={r.id} text={r.name.toUpperCase()} pos={[r.door, 3.05, r.side === 'n' ? r.cz - 1.72 : r.cz + 1.72]} rot={[0, r.side === 'n' ? 0 : Math.PI, 0]} w={2.1} h={0.34} color={PAL.vaultYellow} />)}
       <Poster pos={[1782.3, 2.2, -41]} rot={Math.PI / 2} kind={2} s={1.2} />
     </group>
     <group ref={g => { if (g) tier.current[1] = g; }}>
@@ -532,7 +532,7 @@ export function Vault189() {
       <Stencil text="189" pos={[1788, 0.03, 0]} w={3} h={2.2} color={PAL.vaultYellow} />
       <Stencil text="УСТАВ: СЛУЧАЙ РЕШАЕТ ВСЁ" pos={[1803.7, 5.2, -8]} rot={[0, -Math.PI / 2, 0]} w={8} h={0.7} color={PAL.vaultYellow} />
       <Stencil text="ГОСТИНИЦА ↑" pos={[1765, 0.03, 3.6]} rot={[-Math.PI / 2, 0, 0]} w={2.4} h={0.5} />
-      {ROOMS189_2.map(r => <Stencil key={r.id} text={r.name.toUpperCase()} pos={[r.door, 3.05, r.side === 'n' ? -1.72 : 1.72]} rot={[0, r.side === 'n' ? 0 : Math.PI, 0]} w={Math.min(5, 0.42 * r.name.length)} h={0.42} color={PAL.vaultYellow} />)}
+      {ROOMS189_2.map(r => <Stencil key={r.id} text={r.name.toUpperCase()} pos={[r.door, 3.05, r.side === 'n' ? -1.72 : 1.72]} rot={[0, r.side === 'n' ? 0 : Math.PI, 0]} w={2.1} h={0.34} color={PAL.vaultYellow} />)}
     </group>
     <group ref={g => { if (g) tier.current[2] = g; }}>
       <Plug /><ReactorGlow /><TechnikRig />

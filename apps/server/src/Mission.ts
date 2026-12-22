@@ -24,9 +24,12 @@ export const chapterStartInv = (bg: number): Inv => addItems(addItems({}, START_
 
 /** Отошёл от собеседника дальше, м — разговор прерывается */
 const TALK_LEAVE = 7;
+/** С какого расстояния слышно чужой разговор, м */
+const TALK_HEAR = 14;
 /** Сколько секунд последняя реплика ждёт «До свидания» (страховка, если игрок отошёл от компьютера). В тестах нажимать некому — закрывается быстро */
 const DLG_WAIT = process.env.NODE_TEST_CONTEXT ? 4 : 60;
 
+interface Dlg { npc: string; node: string; speaker: string; endAt: number; result?: MsgDlg['result'] }
 export class Mission {
   stage: number = S.alarm;
   flags: Record<string, boolean> = {};
@@ -40,7 +43,13 @@ export class Mission {
   stageT = 0;
   smokeT = 0;
   done: MsgQuest['done'];
-  dlg: { npc: string; node: string; speaker: string; endAt: number; result?: MsgDlg['result'] } | null = null;
+  /** Разговоры идут независимо: у каждого говорящего свой. dlg — тот, с которым сейчас работает код (cur), иначе любой открытый */
+  readonly talks = new Map<string, Dlg>();
+  private cur = '';
+  /** Что показано каждому игроку: пересылаем, только когда меняется, кого он слышит */
+  private heardBy = new Map<string, string>();
+  get dlg(): Dlg | null { return this.talks.get(this.cur) ?? this.talks.values().next().value ?? null; }
+  set dlg(d: Dlg | null) { if (d) { this.cur = d.speaker; this.talks.set(d.speaker, d); } else { const now = this.dlg; if (now) this.talks.delete(now.speaker); } }
   speakerLine = 0;
   speakerT = 0;
   stats = new Map<string, { kills: number; revives: number; downs: number }>();
@@ -190,7 +199,7 @@ export class Mission {
     if (Math.hypot(p.s.x - it.x, p.s.z - it.z) > it.r + 1 && !(it.auto && Math.hypot(p.s.x - it.auto[0], p.s.z - it.auto[1]) < it.auto[2] + 1.5) || it.y !== undefined && Math.abs(p.s.y - floorAt(p.s.x, p.s.z) - it.y) > 2) return 'далеко';
     if (it.id === 'cargo3' && !this.flags.keycard) return 'Подъёмник просит ключ-карту уровня 1 — она у доктора Мирского в медотсеке';
     if (it.id === 'hvat' && this.hvat !== 'idle') return 'уже не до разговоров';
-    if (it.npc && this.dlg) return 'уже разговаривают';
+    if (it.npc && (this.talks.has(p.id) || [...this.talks.values()].some(d => d.npc === it.npc || d.npc === 'hvat' || it.npc === 'hvat' || this.hears(p, d)))) return 'уже разговаривают';   // мешает только разговор рядом или с тем же человеком
     if (it.id === 'vacuum') { const v = this.vacuum(); if (!v || v.ally || v.off) return 'сейчас не нужно'; }
     if (it.id === 'turret_term' && this.flags.turrets) return 'Турели уже работают на вас';
     if (it.id === 'reactor_term' && this.flags.reactor) return 'Реактор уже идёт в разнос — уходите!';
@@ -461,9 +470,21 @@ export class Mission {
       return [{ i, who: best?.name ?? '—', value: Math.max(0, bv), ok: bv >= o.check.req }];
     });
   }
-  sendDlg() { const d = this.dlg; this.room.broadcast('dlg', d ? { npc: d.npc, node: d.node, speaker: d.speaker, checks: this.checks(), ...(d.npc === 'leonya' ? { text: this.towns.volna.textOf(d.node) } : {}), ...(d.result ? { result: d.result } : {}) } : { node: null, speaker: '', checks: [] }); }
+  /** Слышит ли игрок чужой разговор: стоит рядом с говорящим (сцену с Хватом слышат все) */
+  private hears(p: Player, d: Dlg) { const sp = this.room.players.get(d.speaker); return d.npc === 'hvat' || !!sp && Math.hypot(sp.s.x - p.s.x, sp.s.z - p.s.z) < TALK_HEAR; }
+  private talkFor(p: Player) { return this.talks.get(p.id) ?? [...this.talks.values()].find(d => this.hears(p, d)) ?? null; }
+  /** Каждому — свой разговор или тот, что идёт рядом; кто далеко, тому чужие реплики экран не закрывают */
+  sendDlg(changed = true) {
+    const was = this.cur;
+    for (const p of this.room.players.values()) {
+      const d = this.talkFor(p), key = d?.speaker ?? ''; if (!changed && this.heardBy.get(p.id) === key) continue; this.heardBy.set(p.id, key);
+      if (d) this.cur = d.speaker;
+      p.client?.send('dlg', d ? { npc: d.npc, node: d.node, speaker: d.speaker, checks: this.checks(), ...(d.npc === 'leonya' ? { text: this.towns.volna.textOf(d.node) } : {}), ...(d.result ? { result: d.result } : {}) } : { node: null, speaker: '', checks: [] });
+    }
+    this.cur = was;
+  }
   choose(p: Player, i: number) {
-    const d = this.dlg; if (!d || d.speaker !== p.id) return;
+    const d = this.talks.get(p.id); if (!d) return; this.cur = p.id;
     if (d.endAt) { if (i === 0 || i === -1) this.endDialog(); return; }   // «До свидания»: итог разговора наступает сейчас
     if (i === -1) { if (d.npc !== 'hvat') this.dropDialog(); return; }       // Esc посреди разговора — уйти без последствий
     const tree = DIALOGS[d.npc], o = tree[d.node].options?.[i]; if (!o) return;
@@ -482,6 +503,8 @@ export class Mission {
   knows = (f: string) => !!this.flags[f] || !!this.room.legends.get(f);
   /** Услышали реплику с важным — запомнить, чтобы об этом можно было спрашивать других */
   private heard() { const d = this.dlg!, k = DIALOGS[d.npc][d.node].mark; if (k && !this.flags[k]) { this.flags[k] = true; this.sync(); } }
+  /** Собеседник ушёл сам: оборвать разговор с ним, чей бы он ни был */
+  dropTalk(npc: string) { for (const d of [...this.talks.values()]) if (d.npc === npc) { this.cur = d.speaker; this.dropDialog(); } }
   dropDialog() { this.dlg = null; this.sendDlg(); this.sync(); }
   endDialog() {
     const d = this.dlg!, end = DIALOGS[d.npc][d.node].end!;
@@ -507,7 +530,7 @@ export class Mission {
   }
   startFight() {
     if (this.hvat === 'fight' || this.hvat === 'dead' || this.hvat === 'surrender') return;
-    this.hvat = 'fight'; this.dlg = null; this.sendDlg();
+    this.hvat = 'fight'; this.talks.clear(); this.sendDlg();
     for (const e of this.room.enemies) e.passive = false;
     this.sync();
   }
@@ -548,12 +571,14 @@ export class Mission {
     // взламывающий отошёл или упал — сеанс закрывается
     if (this.hack?.open) { const hp = r.players.get(this.hack.hacker), it = this.find(this.hack.id)!; if (!hp || hp.state !== PS.Ok || Math.hypot(hp.s.x - it.x, hp.s.z - it.z) > it.r + 1.2) this.closeHack(); }
     if (this.pick) { const pp = r.players.get(this.pick.picker), it = this.find(this.pick.id)!; if (!pp || pp.state !== PS.Ok || Math.hypot(pp.s.x - it.x, pp.s.z - it.z) > it.r + 1.2) this.closePick(); }
+    for (const id of [...this.talks.keys()]) { if (!this.talks.has(id)) continue; this.cur = id;
     if (this.dlg?.endAt && this.t >= this.dlg.endAt) this.endDialog();
     // говорящий ушёл, упал или вышел — разговор прерван: иначе он висел бы вечно и никто в отряде не смог бы начать новый
     else if (this.dlg && this.dlg.npc !== 'hvat') {
       const sp = r.players.get(this.dlg.speaker), at = this.npcPos(this.dlg.npc);
       if (!sp || sp.state !== PS.Ok || (at && Math.hypot(sp.s.x - at[0], sp.s.z - at[1]) > TALK_LEAVE)) this.dlg.endAt ? this.endDialog() : this.dropDialog();   // последнюю реплику уже услышал — итог засчитан
-    }
+    } }
+    if (this.talks.size || this.heardBy.size) this.sendDlg(false);   // подошёл — слышит, отошёл — экран свободен
     this.reactorCrew();
     const alive = [...r.players.values()].filter(p => p.state === PS.Ok);
     if (this.stage === S.alarm && this.flags.m00) this.prologue.update();
@@ -598,7 +623,7 @@ export class Mission {
     r.enemies = []; r.nades = [];
     this.foesLost();
     for (const p of r.players.values()) r.respawn(p);
-    if (this.stage === S.hvat) { this.hvat = 'idle'; this.dlg = null; this.sendDlg(); }
+    if (this.stage === S.hvat) { this.hvat = 'idle'; this.talks.clear(); this.sendDlg(); }
     if (this.stage === S.door) { this.door = 0; this.waves = 0; this.wedge = false; }
     if (this.lisa) { const [x, z] = this.spawnPoint(3); this.lisa.reset(x, z); }
     for (const j of this.eco.jobs) if (j.state === 'active') j.state = 'open';   // враги заказов исчезли — заказ снова на доске

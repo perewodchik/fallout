@@ -109,7 +109,10 @@ function cliffGeo() {
 // ——— сборка в мировых координатах ———
 const tilt = (k: Kit, m: MK, a: [number, number, number], b: [number, number, number], w: number, h: number) => {
   const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], len = Math.hypot(dx, dy, dz);
-  k.add(m, new THREE.BoxGeometry(w, h, len + 0.05), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, [-Math.asin(dy / len), Math.atan2(dx, dz), 0]);
+  // развёртка в метрах: у наклонной детали Kit.box её не считает, и асфальт первого подъёма был размазан на всю длину
+  const g = new THREE.BoxGeometry(w, h, len + 0.05), p = g.attributes.position, n = g.attributes.normal, t = g.attributes.uv;
+  for (let i = 0; i < p.count; i++) t.setXY(i, Math.abs(n.getX(i)) > 0.5 ? p.getY(i) : p.getX(i), Math.abs(n.getZ(i)) > 0.5 ? p.getY(i) : p.getZ(i));
+  k.add(m, g, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, [-Math.asin(dy / len), Math.atan2(dx, dz), 0]);
 };
 /** Кусок «руки»: брусок длиной len из точки (y, z), наклонённый к z на угол a; возвращает конец */
 const limb = (k: Kit, x: number, y: number, z: number, len: number, a: number, w: number, t: number): [number, number] => {
@@ -230,11 +233,11 @@ function makeCheckpoint(k: Kit) {
 /** Эстакада от земли сразу за воротами Арки до площадки у подножия (#107, #181): сплошная бетонная насыпь без дыр, полотно и отбойники */
 function makeRamp(k: Kit, xEnd: number) {
   const R = G.ramp, y1 = 6, len = xEnd - R.x0, zc = (R.z0 + R.z1) / 2, w = R.z1 - R.z0;
-  const n = 16;
+  const n = 48;   // ступени насыпи мельче и всегда ниже полотна: раньше верх ступени торчал поперёк дороги балкой
   for (let i = 0; i < n; i++) {
-    const x = R.x0 + (i + 0.5) * len / n, top = rampTop(x);
-    if (top < 0.15) continue;
-    k.box('concrete', x, (top - 0.15) / 2, zc, len / n + 0.04, top + 0.2, w + 0.2);
+    const x = R.x0 + (i + 0.5) * len / n, top = rampTop(x - len / n / 2) - 0.12;
+    if (top < 0.1) continue;
+    k.box('concrete', x, (top - 0.2) / 2, zc, len / n + 0.04, top + 0.2, w + 0.2);
   }
   tilt(k, 'road', [R.x0, 0.02, zc], [xEnd, y1, zc], w - 0.04, 0.22);
   for (const z of [R.z0 - 0.15, R.z1 + 0.15]) tilt(k, 'concrete', [R.x0 + 0.6, rampTop(R.x0 + 0.6) + 0.45, z], [xEnd, y1 + 0.45, z], 0.32, 0.9);
@@ -532,8 +535,8 @@ export function ZavtraHorizon3D() {
       {/* Вывески заставы */}
       <Sign text="ЗАВТРА НАСТУПИЛО!" sub="ДОБРО ПОЖАЛОВАТЬ НА ВЫСТАВКУ · ВЪЕЗД ПО ПРОПУСКАМ" pos={[G.x - 0.52, 9.4, 350]} rot={W} w={10.4} color={PAL.vaultYellow} bg="#141a26" />
       <Sign text="ДО НОВЫХ ВСТРЕЧ!" sub="выход в долину" pos={[G.x + 0.52, 9.4, 350]} rot={E} w={6} color={PAL.vaultYellow} bg="#141a26" />
-      <Sign text="ОРУЖИЕ — В КАМЕРУ ХРАНЕНИЯ" sub="выдача на выходе по латунному номерку" pos={[G.x - 0.73, 3.4, 334]} rot={W} w={6.4} color={PAL.cream} bg="#3b2a20" />
-      <Sign text="НАС УЖЕ ПОЧТИ МИЛЛИОН!" sub="стань миллионным посетителем Выставки" pos={[G.x - 0.73, 3.4, 366]} rot={W} w={6.4} color={PAL.cream} bg="#3b2a20" />
+      <Sign text="ОРУЖИЕ — В КАМЕРУ ХРАНЕНИЯ" sub="выдача на выходе по латунному номерку" pos={[G.x - 0.84, 3.4, 334]} rot={W} w={6.4} color={PAL.cream} bg="#3b2a20" />
+      <Sign text="НАС УЖЕ ПОЧТИ МИЛЛИОН!" sub="стань миллионным посетителем Выставки" pos={[G.x - 0.84, 3.4, 366]} rot={W} w={6.4} color={PAL.cream} bg="#3b2a20" />
       <Sign text="КПП «СЕРПАНТИН»" sub="въезд по пропускам · с транспортом · стоп" pos={[KPP.booth[0], 2.6, KPP.booth[1] + 1.16]} w={2.3} color={PAL.cream} bg={PAL.navy} />
       <Sign text="СТАНЦИЯ «ВЫСТАВКА»" sub="монорельс «Стрела» до Верхнего города" pos={[1433, G.plat.y + 4.02, G.plat.z1 + 0.44]} w={5.2} color={PAL.vaultYellow} bg={PAL.navy} />
       <Sign text="МИССИЯ СОЮЗА" sub="Союз Южных Общин · вода и бумаги" pos={[MISSION_TENT[0], 2.05, MISSION_TENT[1] + 1.24]} w={2.2} color={PAL.cream} bg={PAL.hedge} />

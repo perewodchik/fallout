@@ -277,6 +277,8 @@ function LocalPlayer() {
   const g = useRef<THREE.Group>(null!);
   const usedClicks = useRef(0), queued = useRef(-9), recoil = useRef(0), wasReloading = useRef(false);
   const motion = useRef<Motion>({ anim: 'idle', speed: 0, facing: look.yaw + Math.PI, fp: localStorage.getItem('db.view') === 'fp', state: PS.Ok, aim: false });
+  /** Камера машины: сглаженная высота (null — не в машине), сколько секунд едем назад, добавка к углу обзора */
+  const carCam = useRef({ y: null as number | null, back: 0, fov: 0 });
   const lastLook = useRef(0), lookIdle = useRef(9), gazeAt = useRef(new THREE.Vector3()), camDist = useRef(3.6), camTurn = useRef(0), camSide = useRef(0.62), camBack = useRef(3.1), camFull = useRef(3.1), zoom = useRef(0), nextShot = useRef(0), lastShot = useRef(-9), bloom = useRef(0);
   const { camera, scene, gl } = useThree();
   const roster = useRoster();
@@ -393,9 +395,11 @@ function LocalPlayer() {
     else if (performance.now() < strikeUntil.current) m.facing = strikeYaw.current;
     else if (m.fp || m.aim) m.facing = look.yaw + Math.PI; else if (m.speed > 0.5) m.facing = Math.atan2(b.vx, b.vz);
     if (car) {   // сидим по ходу машины; в кузове — лицом, куда смотрим; взгляд поворачивается вместе с машиной
-      m.facing = seatFacing(car.pose.yaw, m, look.yaw, car.face); lookIdle.current = Math.abs(look.yaw - lastLook.current) < 1e-5 ? lookIdle.current + dt : 0;
+      m.facing = seatFacing(car.pose.yaw, m, look.yaw, car.face); lookIdle.current = Math.abs(look.yaw - lastLook.current) < 0.002 ? lookIdle.current + dt : 0;
       if (!drv || m.fp) look.yaw += car.pose.dYaw;
-      else if (lookIdle.current > 0.9 && car.pose.speed > 2) { look.yaw = lerpAngle(look.yaw, car.pose.yaw, 1 - Math.exp(-dt * 3.2)); look.pitch = THREE.MathUtils.lerp(look.pitch, -0.17, 1 - Math.exp(-dt * 1.5)); }
+      const cc = carCam.current, v = car.pose.speed; cc.back = v < -2 ? cc.back + dt : v > 1 ? 0 : v > -0.5 ? Math.max(0, Math.min(cc.back, 1.2) - dt) : cc.back;   // встали — через полсекунды снова вперёд
+      const rear = cc.back > 0.7;   // едем назад — смотрим назад
+      if (drv && !m.fp && lookIdle.current > 0.6 && (v > 2 || rear && v < -2)) { look.yaw = lerpAngle(look.yaw, car.pose.yaw + (rear ? Math.PI : 0), 1 - Math.exp(-dt * 5.5)); look.pitch = THREE.MathUtils.lerp(look.pitch, -0.17, 1 - Math.exp(-dt * 1.5)); }
       lastLook.current = look.yaw;
     }
     m.ride = ride?.pose; if (trip) stepPose(m, trip);
@@ -418,7 +422,9 @@ function LocalPlayer() {
     else { if (air.current) { m.landAt = performance.now(); m.landK = THREE.MathUtils.clamp(-fall.current / 14, 0.2, 0.75) * (m.speed > 1 ? 0.6 : 1); } air.current = false; fall.current = 0; }
     zoom.current = THREE.MathUtils.lerp(zoom.current, net.aim ? 1 : 0, 1 - Math.exp(-dt * 12));
     const cam = camera as THREE.PerspectiveCamera;
-    const fov = (drv ? Math.min(12, Math.max(0, Math.abs(car?.pose.speed ?? 0) - 8) * 0.6) : 0) + prefs.fov - (prefs.fov - (net.vitals.armed ? pistol.zoom : 52)) * zoom.current;   // угол обзора — в настройках
+    carCam.current.fov = THREE.MathUtils.damp(carCam.current.fov, drv ? Math.min(12, Math.max(0, Math.abs(car?.pose.speed ?? 0) - 8) * 0.6) : 0, 4, dt);
+    if (!car) { carCam.current.y = null; carCam.current.back = 0; } else { const c = carCam.current, y1 = car.pose.y; c.y = c.y === null || Math.abs(c.y - y1) > 2 ? y1 : THREE.MathUtils.damp(c.y, y1, 12, dt); }   // земля идёт изломами по метру — камера их не повторяет
+    const fov = carCam.current.fov + prefs.fov - (prefs.fov - (net.vitals.armed ? pistol.zoom : 52)) * zoom.current;   // угол обзора — в настройках
     // оптика: в прицеле видно, как дышит стрелок; пригнулся — ствол спокойнее
     combatUI.scope = !!pistol.scope && net.vitals.armed && zoom.current > 0.85 && ok; if (Math.abs(cam.fov - fov) > 0.05) { cam.fov = fov; cam.updateProjectionMatrix(); }
     camera.rotation.set(look.pitch, look.yaw, 0, 'YXZ');
@@ -457,13 +463,13 @@ function LocalPlayer() {
       // от 3-го лица: за правым плечом (в прицеле — ближе); каждый кадр проверяем объёмный sweep по коробкам мира + перемычкам + 5 лучей по мешам (#170, #171)
       const crouch = seat ? 0.95 - seat[3] : m.anim === 'crouch' ? 0.45 : m.state !== PS.Ok ? 1.1 : 0;
       const big = !!car && CARS[car.car.type].h > 2.4, carUp = big ? 2.9 : 1.95, carBack = big ? 9 : 6.2;   // автобус выше и длиннее: смотрим над крышей
-      const pivot = !car ? tmp.set(x, y + 1.6 * height - crouch, z) : drv ? tmp.set(car.pose.x, car.pose.y + carUp, car.pose.z) : tmp.set(car.pose.x, car.pose.y + carUp, car.pose.z).lerp(dir.set(x, y + (car.sit === 'sit' ? 1.75 : 1.65), z), zoom.current);
+      const pivot = !car ? tmp.set(x, y + 1.6 * height - crouch, z) : drv ? tmp.set(car.pose.x, (carCam.current.y ?? car.pose.y) + carUp, car.pose.z) : tmp.set(car.pose.x, (carCam.current.y ?? car.pose.y) + carUp, car.pose.z).lerp(dir.set(x, y + (car.sit === 'sit' ? 1.75 : 1.65), z), zoom.current);
       if (car && trip) pivot.lerp(dir.set(x, y + 1.6 * height, z), 1 - trip.k);
       const level = scene.getObjectByName('level');
       const rayTargets = nearby.length ? nearby : level ? [level] : [];
       const rayMesh = rayTargets.length ? (o: { x: number; y: number; z: number }, d: { x: number; y: number; z: number }, far: number) => {
         ray.ray.origin.set(o.x, o.y, o.z); ray.ray.direction.set(d.x, d.y, d.z); ray.near = 0; ray.far = far + 0.24; ray.camera = camera;
-        const hit = ray.intersectObjects(rayTargets, true).find(h => !((h.object as THREE.Mesh).material as THREE.Material)?.transparent);
+        const hit = ray.intersectObjects(rayTargets, true).find(h => !((h.object as THREE.Mesh).material as THREE.Material)?.transparent && !(car && ((h.object as THREE.Mesh).geometry?.boundingSphere?.radius ?? 9) < 0.5));   // за рулём мелочь на дороге камеру не дёргает
         return hit ? Math.max(0, hit.distance - 0.24) : far;
       } : undefined;
       camRight.set(1, 0, 0).applyEuler(camera.rotation).normalize();

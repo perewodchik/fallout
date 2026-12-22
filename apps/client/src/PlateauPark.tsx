@@ -63,7 +63,7 @@ const tirBackTex = () => { const t = canvasTex(256, 1, (g, n, r) => { g.fillStyl
 /** Табличка: надпись на эмали (касса колеса, песочница) */
 function label(lines: string[], bg: string, fg: string, w = 512, h = 192) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d')!; g.fillStyle = bg; g.fillRect(0, 0, w, h); g.strokeStyle = fg; g.lineWidth = 8; g.strokeRect(10, 10, w - 20, h - 20);
-  g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; lines.forEach((l, i) => { g.font = `${i ? 'bold 34' : 'bold 62'}px sans-serif`; g.fillText(l, w / 2, h * (lines.length === 1 ? 0.5 : i ? 0.42 + i * 0.22 : 0.3)); });
+  g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; lines.forEach((l, i) => { g.font = `${i ? 'bold 34' : 'bold 62'}px sans-serif`; g.fillText(l, w / 2, h * (lines.length === 1 ? 0.5 : i ? 0.42 + i * 0.22 : 0.3), w - 44); });
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 

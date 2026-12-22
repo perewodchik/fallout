@@ -183,7 +183,7 @@ export class Efir {
     this.leg = this.van === 'come' ? this.leg - 1 : EFIR_VAN.road.length - 2; this.van = 'gone'; this.flag('efir_jam', false);
     const e = this.mine('van')[0]; if (e) { e.leaving = true; e.hp = Math.max(1, e.hp); }
     for (const c of this.mine('colt')) { c.tag = 'efir_off'; c.ally = false; }
-    if (this.m.dlg?.npc === 'efir_driver') this.m.dropDialog();
+    this.m.dropTalk('efir_driver');
     if (line) this.say('Водитель фургона', line); this.say(LENYA, 'Чисто! Продолжаем с того же слова.');
     if (this.has('live_praskovya')) { for (const p of this.near()) this.r.give(p, { water: 2, bandage: 2 }, 'караван из Сухого Ключа'); this.say('Караванщик', 'Мы из Ключа. Прасковья велела передать воду и бинты. Сказала, у вас тут война с тарелкой.'); }
   }
@@ -202,7 +202,7 @@ export class Efir {
   }
   private scare() { if (this.scared) return; this.scared = true; for (const e of this.mine('sit')) { e.tag = 'efir_off'; e.fl = 0; } this.say(LENYA, 'Разбежались… Жалко. Одна шевелила губами вместе с плёнкой.'); }
   private war() {
-    if (this.mother === 'ok' || this.mother === 'war') return; this.mother = 'war'; this.flag('efir_answer', false); if (this.m.dlg?.npc === 'efir_mother') this.m.dropDialog();
+    if (this.mother === 'ok' || this.mother === 'war') return; this.mother = 'war'; this.flag('efir_answer', false); this.m.dropTalk('efir_mother');
     for (const e of this.mine('cult')) { e.passive = false; e.alert = 90; } this.changed();
   }
 

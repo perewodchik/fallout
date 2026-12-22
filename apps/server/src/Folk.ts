@@ -28,6 +28,15 @@ const L = {
   lisa: ['Смотрю, вас теперь больше. Это хорошо.', 'Вдвоём-то дорога короче.'],
   hi: ['День добрый.', 'А, снова вы.', 'Осторожнее на шоссе, там неспокойно.', 'Хорошая погода. Не светится.', 'Если что — я тут. Я всегда тут.', 'Говорят, у дороги лагерь видели. С костром.', 'Вам бы поесть. Всем бы поесть.'],
 };
+/** В убежищах своя жизнь: там не были на шоссе, а в 156 верят, что наверху всё заражено */
+const UNDER: Record<number, string[]> = {
+  6: ['Говорите тише, эфир идёт.', 'Вы к нам с какой рубки? Не припомню.', 'Утро начинается с дяди Паши. Остальное — потом.', 'От двери подальше держитесь. Там зараза.', 'Чай по талонам, разговоры бесплатно.'],
+  7: ['Чёт или нечет? Да просто так спросил.', 'Сегодня точно повезёт. Вчера тоже так говорил.', 'На сукно не облокачивайтесь, Крупье сердится.', 'Фишек не одолжите? Нет? Ну и правильно.'],
+  9: ['Доброе утро, сосед!', 'Чудесный день. Прямо как вчера.', 'Газон сам себя не польёт.'],
+  10: ['Добрый день.', 'Вы по пропуску или так?', 'Обувь вытирайте, тут моют.'],
+  8: ['Тише. Они спят.', 'Капсулы руками не трогайте.'],
+  11: ['Руки мыли? Покажите.', 'Не дышите на меня, пожалуйста.', 'Вас уже посчитали? Встаньте в список.', 'По белой линии ходите, по белой.'],
+};
 export class Folk {
   private t = 0; private clock = 0; private quiet = new Map<string, number>(); private aimed = new Map<string, number>(); private seen = new Map<string, number>(); private last = 0;
   constructor(private m: Mission, private r: WorldRoom) {}
@@ -43,7 +52,7 @@ export class Folk {
   private free(key: string, cd: number) { if ((this.quiet.get(key) ?? 0) > this.clock) return false; this.quiet.set(key, this.clock + cd); return true; }
   private pose(n: Npc, mood: FolkMood, t: number, by: { x: number; z: number }) { this.r.fx.push({ k: 'folk', id: n.id, mood, t, x: Math.round(by.x * 10) / 10, z: Math.round(by.z * 10) / 10 }); }
   /** Реплика: не чаще раза в gap секунд на всех и не поверх разговора */
-  private say(n: Npc, x: number, z: number, text: string, gap = 5) { if (this.m.dlg || this.clock - this.last < gap) return false; this.last = this.clock; this.r.fx.push({ k: 'say', who: n.name, text, near: [x, z, 14] }); return true; }
+  private say(n: Npc, x: number, z: number, text: string, gap = 5) { if ([...this.m.talks.values()].some(d => { const s = this.r.players.get(d.speaker)?.s; return s && Math.hypot(s.x - x, s.z - z) < 20; }) || this.clock - this.last < gap) return false; this.last = this.clock; this.r.fx.push({ k: 'say', who: n.name, text, near: [x, z, 14] }); return true; }
   /** Выстрел или взрыв рядом */
   noise(p: { s: { x: number; z: number } }, rad = 20) {
     const near = this.list(p.s.x, p.s.z, rad); let said = false;
@@ -57,7 +66,7 @@ export class Folk {
     if (c.length) return pick(c[0]);
     if (p.weapon && !p.holstered && !armed(n.id) && Math.random() < 0.5) return pick(L.gun);
     if (k && close(k.s) && Math.random() < 0.35) return pick(L.klod); if (close(this.m.lisa?.s) && Math.random() < 0.2) return pick(L.lisa);
-    return pick(h >= 22 || h < 5 ? L.night : h < 8 ? L.dawn : L.hi);
+    return pick(UNDER[levelAt(p.s.x)] ?? (h >= 22 || h < 5 ? L.night : h < 8 ? L.dawn : L.hi));
   }
   update() {
     this.clock += DT; if ((this.t += DT) < 0.25) return; const dt = this.t; this.t = 0; const r = this.r;

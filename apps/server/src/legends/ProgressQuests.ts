@@ -236,7 +236,7 @@ export class ProgressQuests {
   private z09(path: 'fed' | 'leader_gvozd' | 'leader_ada' | 'calmed', sp: Player | undefined) {
     if (this.m.flags.z09_done || !this.room.legends.zavtra.resolveCrowd(path)) return true;
     this.flag('z09_heard'); this.flag('z09_done'); this.flag(`z09_${path}`);
-    const arch: [number, number, number] = [...pw(0, PLATEAU.wall.z1 + 10), 60], ADA = 'Доктор Ада Кесс', STARSHINA = 'Старшина постовых';
+    const arch: [number, number, number] = [...pw(0, PLATEAU.wall.z1 + 10), 130], ADA = 'Доктор Ада Кесс', STARSHINA = 'Старшина постовых';
     if (path === 'fed') {
       this.later(3, ADA, 'Мука пришла. С печатью Союза, но мука. Котлован сегодня ест хлеб, а не крапиву.', arch);
       this.later(9, GVOZD, 'Пожрали, и сразу тише. Ладно. Пока.', arch);

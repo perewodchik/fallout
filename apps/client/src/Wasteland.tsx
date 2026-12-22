@@ -116,6 +116,8 @@ float crack(vec2 p){ p += vec2(gn(p * 1.9), gn(p * 1.9 + 31.)) * .55; vec2 i = f
           float top = smoothstep(.62, .78, vGN.y); vec3 rk = textureGrad(uRock, P / 3.4, gDx / 3.4, gDy / 3.4).rgb;
           if (top < .99) { bool ax = abs(vGN.x) > abs(vGN.z); vec2 sp = ax ? vW.zy : vW.xy;
             rk = mix(textureGrad(uRock, sp / 3.4, (ax ? wDx.zy : wDx.xy) / 3.4, (ax ? wDy.zy : wDy.xy) / 3.4).rgb, rk, top); }
+          // вдали рисунок камня каждые 3,4 м складывался в ровную сетку: переходит на крупный шаг
+          float rfar = smoothstep(50., 150., camD); if (rfar > 0.) { vec2 sq = top > .5 ? P : abs(vGN.x) > abs(vGN.z) ? vW.zy : vW.xy; rk = mix(rk, textureGrad(uRock, sq / 37., (top > .5 ? gDx : abs(vGN.x) > abs(vGN.z) ? wDx.zy : wDx.xy) / 37., (top > .5 ? gDy : abs(vGN.x) > abs(vGN.z) ? wDy.zy : wDy.xy) / 37.).rgb, rfar); }
           float rl = clamp(dot(rk, vec3(.333)) / .34, .5, 1.6), lay = gn(vec2(vW.y * 2.6 + n2 * 1.2, P.x * .03));
           vec3 clay = mix(vec3(.27, .18, .125), vec3(.5, .39, .28), lay) * (.78 + .44 * n3) * rl;
           float stony = smoothstep(.45, .7, gn(P * .045 + 51.) + (n3 - .5) * .3 + (n1 - .5) * .3);

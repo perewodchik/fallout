@@ -1,10 +1,10 @@
 // HUD: отряд с ХП, здоровье и патроны, нокдаун/ревайв, лента событий, маркер попадания, опыт; Tab — пригласить, F3 — сеть.
 import { Piano, nearChair } from './Chairs';
 import { seatPrompt } from './PlateauPark';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useUI } from './store';
 import { net } from './net';
-import { locked, onKey, kb, release } from './input';
+import { look, locked, onKey, kb, release } from './input';
 import { Compass } from './Compass';
 import { PlaceBanner } from './Places';
 import { Pause, modalOpen } from './Pause';
@@ -40,7 +40,7 @@ export function Overlay() {
   const [feed, setFeed] = useState<Feed[]>([]);
   const [achQueue, setAchQueue] = useState<AchToast[]>([]);
   const [hitAt, setHitAt] = useState({ t: 0, kill: false });
-  const [hurtAt, setHurtAt] = useState(0);
+  const [hurtAt, setHurtAt] = useState(0), hits = useRef<{ x: number; z: number; at: number }[]>([]);
   const push = (text: string, cls = '') => setFeed(f => [...f.slice(-5), { id: ++feedId, text, cls, at: performance.now() }]);
   const nameOf = (id: string) => id === 'lisa' ? 'Лиза' : id === 'klod' ? 'Клод' : net.roster.get(id)?.name ?? '?';
   useEffect(() => {
@@ -65,7 +65,7 @@ export function Overlay() {
       if (f.k === 'down') push(f.id === me ? 'Вы ранены! Напарник может поднять вас' : `${nameOf(f.id)} ранен(а) — поднимите! [${kb('KeyE')}]`, 'bad');
       if (f.k === 'up') push(`${nameOf(f.by)} поднимает ${nameOf(f.id)}`, 'ok');
       if (f.k === 'respawn') push(`${nameOf(f.id)} снова в строю (у входа)`, '');
-      if (f.k === 'hurt' && f.id === me) setHurtAt(performance.now());
+      if (f.k === 'hurt' && f.id === me) { setHurtAt(performance.now()); const e = f.from >= 0 ? net.enemies.get(f.from)?.view : null; if (e) hits.current = [...hits.current.slice(-2), { x: e.x, z: e.z, at: performance.now() }]; }
       if (f.k === 'carry' && f.on) push(`${nameOf(f.by)} взваливает ${nameOf(f.id)} на плечо`, 'ok');
       if (f.k === 'bump') push(`${nameOf(f.by)} пинает ${nameOf(f.id)}!`, f.id === me ? 'bad' : '');
       if (f.k === 'sync') push(`СИНХРОННЫЙ ЗАЛП: ${f.by.map(nameOf).join(' + ')} · урон +30%`, 'lvl');
@@ -135,6 +135,8 @@ export function Overlay() {
       {myFire?.phase === 'wait' && <div className="camp-veil"><b>ПЕРЕЖИДАЕМ…</b><span>ДЕНЬ {net.clock.day} · {clockLabel(net.worldTimeNow())}</span></div>}
       {myFire?.question && <div className="camp-question"><small>ВОПРОС У КОСТРА</small><div>«{myFire.question}»</div></div>}
       <div className={`hurt${now - hurtAt < 350 ? ' on' : ''}`} />
+      {/* откуда ранили: дуга вокруг прицела со стороны врага, гаснет за секунду */}
+      {v.state === PS.Ok && hits.current.filter(h => now - h.at < 1000).map(h => { const a = Math.atan2(h.x - net.me.x, -(h.z - net.me.z)) + look.yaw; return <i key={h.at} className="hitfrom" style={{ transform: `rotate(${a}rad)`, opacity: 1 - (now - h.at) / 1000 }} />; })}
       <div className={`pulsefx${v.pulse || (combatUI.pulseTarget >= 0 && now < combatUI.pulseUntil) ? ' on' : ''}`} />
       {now - combatUI.syncAt < 1600 && <div className="banner">СИНХРОННЫЙ ЗАЛП</div>}
       <PlaceBanner />
@@ -204,8 +206,8 @@ export function Overlay() {
       )}
       {v.carrying && <div className="prompt">Несёте раненого — медленнее, без бега · <kbd>{kb('KeyE')}</kbd><kbd>{kb('KeyE')}</kbd> положить</div>}
       {v.state === PS.Down && (v.noRevive
-        ? <div className="downed"><b>ЛУЧЕВАЯ БОЛЕЗНЬ</b><div>Смертельная доза радиации — ревайв невозможен.</div><div className="muted">Возрождение с 500 рад через {v.timer} с</div></div>
-        : <div className="downed"><b>ВЫ РАНЕНЫ</b><div>{v.carried ? 'Вас несут в безопасное место' : <>Напарник поднимет вас — пусть подойдёт и удерживает «действие» 4 с</>}</div>
+        ? <div className="downed"><b>ЛУЧЕВАЯ БОЛЕЗНЬ</b><div>Смертельная доза радиации — поднять вас уже нельзя.</div><div className="muted">Возрождение с 500 рад через {v.timer} с</div></div>
+        : <div className="downed"><b>ВЫ РАНЕНЫ</b><div>{v.carried ? 'Вас несут в безопасное место' : net.remotes.size ? <>Напарник поднимет вас — пусть подойдёт и удерживает «действие» 4 с</> : net.klod || net.lisa ? `${net.klod ? 'Клод' : 'Лиза'} рядом — держитесь, вас поднимут` : 'Помощи ждать неоткуда — очнётесь у чекпоинта'}</div>
           <div className="bar"><b style={{ width: `${v.revive * 100}%` }} /></div><div className="muted">Без помощи — выбываете через {v.timer} с</div></div>)}
       {v.state === PS.Dead && <div className="downed"><b>ВЫБЫЛИ</b><div>Возрождение у чекпоинта через {v.timer} с</div></div>}
       {net.offline && <div className="lost"><b>НЕТ СВЯЗИ</b>Возвращаемся к хосту. Житель ждёт на месте 45 секунд.</div>}

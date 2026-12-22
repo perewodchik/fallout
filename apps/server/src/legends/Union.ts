@@ -837,6 +837,7 @@ export class UnionController {
 
   r03Resolve(p: Player, choice: 'return' | 'release' | 'bravina' | 'betray_polyn'): boolean {
     if (!this.r03.active || this.r03.done) return false;
+    if (!this.r03.highwayReady) { this.deny('union', 'Сначала найдите Юрко по следам'); return false; }
     if (choice === 'betray_polyn' && !p.inv.polyn_deserter_list && !this.r03.polynSuspected) {
       this.deny('union', 'Нет доказательств против Полыни (нужно раскрыть её на следу или найти список в тайнике)');
       return false;
@@ -891,12 +892,25 @@ export class UnionController {
     return true;
   }
 
+  /** Межу меряют ногами: рейку и отсчёт — только у самого столба */
+  private atStake(p: Player, st: { x: number; z: number; name: string }): boolean {
+    if (Math.hypot(p.s.x - st.x, p.s.z - st.z) < 8) return true;
+    this.deny('union', `Подойдите к столбу: ${st.name}`); return false;
+  }
+  /** Напарник вышел — оставшийся меряет один */
+  dropSurveyor(id: string) {
+    if (!this.r04.roles.delete(id)) return;
+    for (const k of this.r04.roles.keys()) if (this.r04.roles.size === 1) this.r04.roles.set(k, 'solo');
+    if (this.r04.active) this.sync();
+  }
+
   r04PlaceRod(p: Player, stakeId: string, bias: -1 | 0 | 1): boolean {
     if (!this.r04.active || this.r04.done) return false;
     const role = this.r04.roles.get(p.id) ?? 'solo';
     if (role === 'theodolite') { this.deny('union', 'Вы у теодолита — рейку ставит напарник'); return false; }
     const st = R04_STAKES.find(s => s.id === stakeId);
     if (!st) return false;
+    if (!this.atStake(p, st)) return false;
     const clamped: -1 | 0 | 1 = bias < 0 ? -1 : bias > 0 ? 1 : 0;
     this.r04.pendingStake = st.id;
     this.r04.pendingBias = clamped;
@@ -913,7 +927,8 @@ export class UnionController {
     if (!this.r04.active || this.r04.done) return false;
     const id = stakeId || this.r04.pendingStake || R04_STAKES[this.r04.stakesDone.length]?.id;
     const st = R04_STAKES.find(s => s.id === id);
-    if (!st) return false;
+    if (!st || !this.atStake(p, st)) return false;
+    if (this.r04.roles.get(p.id) === 'theodolite' && this.r04.pendingStake !== st.id) { this.deny('union', 'Напарник ещё не поставил рейку на этот столб'); return false; }
     const bias = this.r04.pendingStake === st.id ? this.r04.pendingBias : 0;
     this.r04.biases[st.id] = bias;
     if (!this.r04.stakesDone.includes(st.id)) this.r04.stakesDone.push(st.id);
@@ -1269,6 +1284,7 @@ export class UnionController {
 
   r07ResolveAssault(p: Player, choice: 'defend_dam' | 'aid_union' | 'mutiny' | 'force_withdraw'): boolean {
     if (this.r07.done) return false;
+    if (!this.r07.active) { this.deny('union', 'Переговоры ещё не начались: откройте их на барже'); return false; }
     if (choice === 'mutiny') {
       const ok = !!(p.inv.union_assault_plan || this.leg.get('r03_outcome') === 'release' || this.leg.get('r03_outcome') === 'bravina');
       if (!ok) {

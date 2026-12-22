@@ -5,8 +5,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { Fire, type Hearth } from './Fire';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { FORT, inPost, PLACE_BOXES, PLACE_PROPS, HUTS, TOWNS, WHEEL, GORA, VOICE_TAPES, ZOTOV_JOURNALS, placeAt, wantedFlag, levelAt, floorAt, type Box, type CarType, type Town } from '@db/shared';
+import { VAULT_BOXES, FORT, inPost, PLACE_BOXES, PLACE_PROPS, HUTS, TOWNS, WHEEL, GORA, VOICE_TAPES, ZOTOV_JOURNALS, placeAt, wantedFlag, levelAt, floorAt, type Box, type CarType, type Town } from '@db/shared';
 import { net } from './net';
 import { meterBox, pbr } from './pbr';
 import { carModel } from './carModels';
@@ -312,6 +313,8 @@ function BatchedPlaceBoxes() {
   return <group name="batched-place-boxes">{meshes.map((m, i) => <primitive key={i} object={m} />)}</group>;
 }
 
+/** Входы убежищ рисует VaultGate; здесь это только преграда — иначе гермодверь закрывает дощатый ящик */
+const GATE_BOXES = new Set<Box>(VAULT_BOXES);
 function PBox({ b, i }: { b: Box; i: number }) {
   const geo = useMemo(() => meterBox(b.w, b.h, b.d), [b]);
   const at: [number, number, number] = [b.x, 0, b.z];
@@ -390,15 +393,17 @@ function Tower({ b }: { b: Box }) {
 
 // ——— крыши и полы построек: крыша на две трети, как у домов пригорода (камера видит, что внутри) ———
 const KAFEL = new Set(['iz_bar']);   // медпункт и бар Горы Мусора строит TownLife — кафель им кладёт он
+/** Пламя над краем бочки — то же, что в кострах и печах (Fire.tsx); свет от него — в lights.tsx */
+const BARREL_FIRE = PLACE_PROPS.fireBarrels.map(([x, z]): Hearth => [x, floorAt(x, z) + 0.84, z, 0.5, 0.62]);
 function Roofs() {
   return <>{HUTS.filter(h => h.town !== 'arsenal' && h.town !== 'elevator' && h.kind !== 'prop' && !houseOf(h)).map(h => {
     const scrap = h.kind === 'scrap', hull = h.kind === 'hull';
-    const along = h.door === 'n' || h.door === 's', cut = 0.34, off = (h.door === 'n' ? 1 : h.door === 's' ? -1 : h.door === 'w' ? 1 : -1) * cut / 2;
-    const rw = along ? h.w + 0.6 : (h.w + 0.6) * (1 - cut), rd = along ? (h.d + 0.6) * (1 - cut) : h.d + 0.6;
+    // крыша целая, со свесом: на две трети короче стен дом читался недостроенным
+    const rw = h.w + 0.6, rd = h.d + 0.6;
     return (
       <group key={h.id}>
         <mesh rotation-x={-Math.PI / 2} position={[h.x, 0.03, h.z]} receiveShadow material={KAFEL.has(h.id) ? MAT.kafel() : scrap || hull ? MAT.plate() : MAT.planks()}><planeGeometry args={[h.w, h.d]} /></mesh>
-        {h.id !== 'iz_bar' && <mesh position={[h.x + (along ? 0 : off * h.w), h.h + 0.08, h.z + (along ? off * h.d : 0)]} rotation={along ? [off > 0 ? 0.08 : -0.08, 0, 0] : [0, 0, off > 0 ? -0.08 : 0.08]}
+        {h.id !== 'iz_bar' && <mesh position={[h.x, h.h + 0.08, h.z]}
           material={hull ? MAT.plate() : MAT.ironRoof()} castShadow><boxGeometry args={[rw, 0.1, rd]} /></mesh>}
         {h.kind === 'hut' && <mesh position={[h.x, h.h + 0.02, h.z]} material={MAT.darkPlanks()}><boxGeometry args={[h.w + 0.1, 0.12, h.d + 0.1]} /></mesh>}
       </group>
@@ -542,23 +547,25 @@ function Props() {
       <Inst name="namaqualand_boulder_05" list={L.boulders} />
       <Inst name="industrial_storage_cart" list={L.carts} />
       <Inst name="cardboard_box_01" list={L.boxes} />
-      <FireGlow list={L.fireBarrels} />
+      <Fire at={BARREL_FIRE} level={() => levelAt(net.me.x) === 4 ? 1 : 0} smoke={false} />
       <Fields />
     </>
   );
 }
 
-/** Огонь в бочках: мерцающий свет и язык пламени */
-function FireGlow({ list }: { list: P[] }) {
-  const g = useRef<THREE.Group>(null!);
-  useFrame(({ clock }) => {
-    if (!g.current) return; g.current.visible = levelAt(net.me.x) === 4;
-    g.current.children.forEach((c, i) => { const f = 0.85 + Math.sin(clock.elapsedTime * 11 + i * 3) * 0.1 + Math.sin(clock.elapsedTime * 23 + i) * 0.05; c.scale.set(1, f, 1); });
-  });
-  return <group ref={g}>{list.map(([x, z], i) => <mesh key={i} position={[x, 1.1, z]} material={GLOW}><coneGeometry args={[0.22, 0.5, 8]} /></mesh>)}</group>;
-}
 
 /** Грядки Сухого Ключа: ряды тёмной земли и чахлой зелени */
+/** Росток на грядке: восемь узких листьев веером, с изгибом наружу, а не зелёная пирамидка */
+function sproutGeo() {
+  const v: number[] = [], n: number[] = [];
+  for (let k = 0; k < 8; k++) {
+    const a = k * 2.4, s = Math.sin(a), c = Math.cos(a), h = 0.34 + (k * 37 % 5) * 0.05, w = 0.035, r = 0.1 + (k % 3) * 0.05;
+    const p = (out: number, y: number, side: number) => [s * out + c * side, y - 0.25, c * out - s * side];
+    const A = p(0.01, 0, -w * 0.5), B = p(0.01, 0, w * 0.5), C = p(r * 0.6, h * 0.65, w), D = p(r * 0.6, h * 0.65, -w), E = p(r * 1.7, h, 0);
+    v.push(...A, ...B, ...C, ...A, ...C, ...D, ...D, ...C, ...E); for (let i = 0; i < 9; i++) n.push(s * 0.5, 0.8, c * 0.5);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); return g;
+}
 function Fields() {
   const { soil, sprouts } = useMemo(() => {
     const rows: THREE.Matrix4[] = [], sp: THREE.Matrix4[] = [], r = rng(3);
@@ -567,7 +574,7 @@ function Fields() {
       for (let x = 305; x < 356; x += 1.3 + r()) sp.push(new THREE.Matrix4().compose(new THREE.Vector3(x, 0.3, z + (r() - 0.5) * 0.3), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, r() * 6, 0)), new THREE.Vector3(1, 0.6 + r() * 0.8, 1)));
     }
     const soil = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), std({ color: '#4a3424', roughness: 1 }), rows.length); rows.forEach((m, i) => soil.setMatrixAt(i, m));
-    const sprouts = new THREE.InstancedMesh(new THREE.ConeGeometry(0.22, 0.5, 5), std({ color: '#6a7a3a', roughness: 0.9 }), sp.length); sp.forEach((m, i) => sprouts.setMatrixAt(i, m));
+    const sprouts = new THREE.InstancedMesh(sproutGeo(), std({ color: PAL.lawn, roughness: 0.9, side: THREE.DoubleSide }), sp.length); sp.forEach((m, i) => sprouts.setMatrixAt(i, m));
     soil.receiveShadow = true; sprouts.castShadow = true; soil.computeBoundingSphere(); sprouts.computeBoundingSphere();
     return { soil, sprouts };
   }, []);
@@ -581,7 +588,7 @@ export function Places() {
       <Tyres />
       <Wrecks />
       <BatchedPlaceBoxes />
-      {PLACE_BOXES.map((b, i) => inFort(b) || b.kind === 'prop' || b.kind === 'bound' || builtHut(b) ? null : <PBox key={i} b={b} i={i} />)}
+      {PLACE_BOXES.map((b, i) => inFort(b) || b.kind === 'prop' || b.kind === 'bound' || GATE_BOXES.has(b) || builtHut(b) ? null : <PBox key={i} b={b} i={i} />)}
       <Arsenal />
       <Spots />
       <TownLife />

@@ -370,7 +370,7 @@ const m07 = ({ flags: f, legends: lg = {} }: QuestCtx): SideQuest | null => {
   const cpIdx = Math.min(M07_RACE_POINTS.length - 1, Math.max(0, Number(lg.m07_race_cp ?? 0)));
   const cp = M07_RACE_POINTS[cpIdx];
   const r = q('m07', 'Король Покрышек',
-    f.m07_done && (!f.king_job || f.king_paid) ? ['done', M07_END[String(lg.m07_outcome)] ?? 'Катализатор ЖИВИЦЫ добыт на базе «Колесо»', ''] :
+    f.m07_done && (!f.king_job || f.king_paid || !f.kingDead) ? ['done', M07_END[String(lg.m07_outcome)] ?? 'Катализатор ЖИВИЦЫ добыт на базе «Колесо»', ''] :
     f.m07_done && f.king_job && !f.king_paid ? ['bounty', 'Катализатор у вас. Заберите награду за Короля у Головы Гайки на Горе Мусора', 'Гайка ждёт в своём шатре на Горе Мусора', GAIKA] :
     f.m07_race_active ? [`race_${cpIdx}`, `Гонка по Кольцу: следующая вешка — ${cp.name} (${cpIdx + 1}/${M07_RACE_POINTS.length})`, 'Держите ход по кругу вокруг базы, пока не вышли две минуты', cp.at] :
     (f.wheel_ally || f.m07_sabotaged || f.m07_heir_ok) ? ['truck', 'Заберите Катализатор ЖИВИЦЫ из старого грузовика во дворе «Колеса»', 'Медный перегонный аппарат стоит в кузове грузовика Степана Жука', M07_AT.truck] :

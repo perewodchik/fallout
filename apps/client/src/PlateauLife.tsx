@@ -100,7 +100,8 @@ function NightGlow() {
   const beamGeo = useMemo(() => { const g = new THREE.ConeGeometry(16, 360, 24, 1, true); g.translate(0, -180, 0); g.rotateX(Math.PI); return g; }, []);   // вершина в 0, раструб — вверх
   const spots = useMemo(() => { const out: [number, number][] = []; for (const x of PROSPECT_LAMPS) for (const s of [-1, 1]) out.push([x, P.prospect.z + s * P.prospect.lamps]); for (const z of ALLEY_LAMPS) for (const s of [-1, 1]) out.push([s * ALLEY_LAMP_X, z]); for (const x of SLUM_LAMPS) out.push([x, SLUM_LAMP_Z]); return out; }, []);
   const poolMesh = useMemo(() => { const g = new THREE.CircleGeometry(6, 32); g.rotateX(-Math.PI / 2); const m = new THREE.InstancedMesh(g, POOL, spots.length); const o = new THREE.Object3D();
-    spots.forEach(([x, z], i) => { o.position.set(W(x), 0.06, z); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.raycast = noRay; m.renderOrder = 2; return m; }, [spots]);
+    spots.forEach(([x, z], i) => { o.position.set(W(x), 0.06, z); o.scale.setScalar(z === SLUM_LAMP_Z ? 1.9 : 1);   // на Сто первом фонари в один ряд — свет достаёт до другой стороны улицы
+      o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.raycast = noRay; m.renderOrder = 2; return m; }, [spots]);
   useFrame(({ clock }) => {
     const n = dark() ? 0 : SKY.night * half(), t = clock.elapsedTime, M = MT();
     const all = half() === 1; let i = 0;   // без Регулятора горит каждая вторая вывеска

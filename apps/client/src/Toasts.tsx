@@ -55,7 +55,7 @@ export function Toasts() {
   const cur = q[0]; useEffect(() => { if (!cur || busy) return; const t = setTimeout(() => setQ(l => l.filter(x => x.id !== cur.id)), q.length > 1 ? SHOW[cur.kind] * 0.6 : SHOW[cur.kind]); return () => clearTimeout(t); }, [cur?.id, busy]);
   const me = net.self, lvl = me?.level ?? 1, have = (me?.xp ?? 0) - xpTotal(lvl), need = xpTotal(lvl + 1) - xpTotal(lvl);
   return <>
-    {cur && !busy && <div className={`qtoast ${cur.kind}`} key={cur.id}><em>{cur.head}</em><b>{cur.title}</b><span>{cur.text}</span></div>}
+    {cur && !busy && <div className={`qtoast t-${cur.kind}`   /* с приставкой: просто done ловил чужой полноэкранный .done */} key={cur.id}><em>{cur.head}</em><b>{cur.title}</b><span>{cur.text}</span></div>}
     {xp.length > 0 && <div className="xptoast">{xp.map(x => <div key={x.id}><b>+{x.n} ОП</b> {x.why}</div>)}<i><u style={{ width: `${Math.max(0, Math.min(100, have / need * 100))}%` }} /></i><small>уровень {lvl} · до следующего {Math.max(0, need - have)} ОП</small></div>}
   </>;
 }

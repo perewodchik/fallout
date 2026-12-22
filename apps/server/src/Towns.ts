@@ -31,7 +31,7 @@ export class Towns {
 
   wanted(t: Town | undefined) { return !!t && !!this.m.flags[wantedFlag(t)]; }
   /** Жители, которых сейчас видно (пленники ушли, Сенька дома — только с флагом) */
-  present(d: { show?: string; gone?: string }) { return (!d.show || this.m.flags[d.show]) && !(d.gone && this.m.flags[d.gone]); }
+  present(d: { show?: string; gone?: string }) { return (!d.show || this.m.knows(d.show)) && !(d.gone && this.m.knows(d.gone)); }
   guards(t: Town) { return this.room.enemies.filter(e => TOWN_OF_TAG.get(e.tag) === t && e.state !== ES.Dead); }
 
   // ——— форт Ордена: без пропуска не войти ———
@@ -633,7 +633,7 @@ export class Towns {
     // Сдвигаем точки взаимодействия жителей с распорядком (Изделие) по часам долины
     if (!this.walkT && this.m.flags.hutor_job && !this.m.flags.hutor_pests_done && ps.some(p => Math.hypot(p.s.x - 1269, p.s.z - 623) < 70)) this.hutorPests();
     if (--this.walkT < 0) { this.walkT = 9; for (const { d, talk, pock } of this.walkers) {
-      if (this.m.dlg?.npc === d.id) continue;
+      if ([...this.m.talks.values()].some(t => t.npc === d.id)) continue;
       const pos = dwellerPosAt(d, r.worldTime);
       if (talk) { talk.x = pos.x; talk.z = pos.z; }
       if (pock) { pock.x = pos.x - Math.sin(pos.yaw); pock.z = pos.z - Math.cos(pos.yaw); }

@@ -268,7 +268,7 @@ function makePavilions(k: Kit) {
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * Math.PI * I.d, uv.getY(i) * 8);
     k.add('paintMustard', drum, W(I.x), 4, I.z);
     // верхняя перемычка барабана над открытым парадным входом (в scaled 0.5: y 6.2..8 → 3.1..4.0 м)
-    const lintel = new THREE.CylinderGeometry(I.d / 2, I.d / 2, 1.8, 8, 1, false, -0.25, 0.5);
+    const lintel = new THREE.CylinderGeometry(I.d / 2, I.d / 2, 1.8, 8, 1, true, -0.25, 0.5);
     k.add('paintMustard', lintel, W(I.x), 7.1, I.z);
     k.sphere('glass', W(I.x), 8, I.z, I.d / 2 - 1, true); k.torus('goldN', W(I.x), 8.2, I.z, I.d / 2 - 0.5, 0.25, [Math.PI / 2, 0, 0]);
     for (let i = 0; i < 16; i++) { if (i === 4) continue; const a = i / 16 * Math.PI * 2; k.box('white', W(I.x + Math.cos(a) * (I.d / 2 + 0.4)), 4, I.z + Math.sin(a) * (I.d / 2 + 0.4), 0.6, 8, 0.6, -a); }
@@ -428,7 +428,7 @@ function makeDense(k: Kit) {
     k.box(sh.color === 'pink' ? 'paintCoral' : 'paintTeal', W(sh.x), 6.1, sh.z, sh.w, 3.8, sh.d, 0, 3);
     k.box('white', W(sh.x), 8.15, sh.z, sh.w + 0.8, 0.3, sh.d + 0.8); k.box('gold', W(sh.x), 4.25, fz + 0.12, sh.w + 0.2, 0.18, 0.24);
     k.box(nm, W(sh.x), 3.75, fz + 0.1, sh.w - 1.4, 0.12, 0.08);
-    for (let j = 0; j < 4; j++) k.box('dark', W(sh.x - sh.w / 2 + 2.5 + j * (sh.w - 5) / 3), 6.1, fz + 0.04, 1.6, 1.8, 0.06);   // окна второго этажа
+    for (let j = 0; j < 3; j++) { const wx = W(sh.x + (j - 1) * sh.w / 3); k.box('cream', wx, 6.1, fz + 0.03, 1.34, 1.94, 0.06).box('winLit', wx, 6.1, fz + 0.05, 1.1, 1.7, 0.06).box('cream', wx, 6.1, fz + 0.09, 0.06, 1.7, 0.03); }   // окна второго этажа
     for (let j = 0; j < Math.round(sh.w / 1.2); j++) k.add(j % 2 ? 'cream' : sh.color === 'pink' ? 'red' : 'teal', new THREE.BoxGeometry(1.2, 0.06, 2.2), W(sh.x - sh.w / 2 + 0.6 + j * 1.2), 3.75, fz + 1.05, [0.3, 0, 0]);   // полосатая маркиза
   }
   // скамьи: чугунные боковины, деревянные рейки сиденья и спинки; рядом урна (STREET_CANS). Модель painted_wooden_bench

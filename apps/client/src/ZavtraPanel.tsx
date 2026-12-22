@@ -10,7 +10,7 @@ import {
   type HeistStageId, type MsgZavtraView,
 } from '../../../packages/shared/src/legends/zavtra.ts';
 import { tableOf } from '../../../packages/shared/src/legends/halls.ts';
-import { net } from './net';
+import { flagOn, net } from './net';
 import { sfx } from './sfx';
 import { RouletteTable } from './Roulette';
 import { CasinoPlaque } from './CasinoPlaques';
@@ -187,7 +187,7 @@ const TAPE: [string, string, string][] = [['guide7', 'Память Гида-7', 
 const FLOORS: Record<string, string> = { vestibule: 'visitors', directorate: 'council', hotel_orbita: '', machine_halls: 'sun', apt_58: 'tape', orb_60: 'opening' };
 const VOTES: [string, string, string][] = [['free', 'За свободный город', 'Вход без билетов'], ['union', 'За Союз', 'Станет доступен финал, где город отходит Союзу'], ['families', 'За семьи', 'Всё останется у хозяев казино'], ['revolution', 'За Сто первый', 'Город тем, кого не пускали'], ['director', 'За Директора', 'Всё будет, как он задумал']];
 function Spire({ v, send }: P) {
-  const fl = SPIRE_FLOORS.find(q => q.id === v.spireFloor) ?? SPIRE_FLOORS[0], what = FLOORS[fl.id], z = v.z14, shut = (q: typeof fl) => !!q.needFlag && !net.inv.items.gen_pass_1 && !net.legends.flags.gen_pass_1 && !net.legends.flags[q.needFlag], boost = (kind: string) => () => send({ act: 'z12_boost', kind });
+  const fl = SPIRE_FLOORS.find(q => q.id === v.spireFloor) ?? SPIRE_FLOORS[0], what = FLOORS[fl.id], z = v.z14, shut = (q: typeof fl) => !!q.needFlag && !net.inv.items.gen_pass_1 && !net.legends.flags.gen_pass_1 && !flagOn(q.needFlag), boost = (kind: string) => () => send({ act: 'z12_boost', kind });
   return <div className="shopcols"><div className="hublist zlist">{[...SPIRE_FLOORS].reverse().map(q => <div key={q.id} className={`shoprow${q === fl ? ' on' : ''}`} onClick={() => send({ act: 'spire_floor', floor: q.id })}><span>{q.name}</span><em>{shut(q) ? 'закрыто' : `${q.floors} этаж`}</em></div>)}<div className="zside"><p className="muted small">Нажмите на этаж, и лифт поедет туда. Закрытые этажи откроются по ходу дел города.</p></div></div>
     <div key={fl.id} className="shopcard"><div className="shophead"><div><h3>{fl.name}</h3><span>{fl.floors} этаж</span></div></div><p>{fl.desc}</p>
       {what === 'visitors' && <><h4>Счётчик посетителей</h4><p>{num(v.visitorsCount)} из {num(v.targetVisitors)}. На миллионном Директор объявит открытие.</p><Meter name="До миллиона" v={(v.visitorsCount - ZAVTRA.startVisitors) / (v.targetVisitors - ZAVTRA.startVisitors) * 100} />

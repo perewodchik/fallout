@@ -222,7 +222,7 @@ export function Marks() {
         const h = it.hand; if (h) put(it.id, h[0], h[1] + 0.16, h[2], d); else put(it.id, it.x, floorAt(it.x, it.z) + (it.y ?? 0) + markY(it.id), it.z, d);
       }
       if (q.stage === S.rooms) for (const t of roomTasks()) if (!t.done) { const d = Math.hypot(me.x - t.x, me.z - t.z); if (d < GOAL_SEE) put(t.id, t.x, markY(t.id), t.z, d); }
-      for (const c of CONTAINERS) { const d = Math.hypot(me.x - c.x, me.z - c.z); if (d < SEE && Math.abs(me.y - floorAt(me.x, me.z) - (c.y ?? 0)) < 2 && !net.inv.looted.includes(c.id) && (!c.needs || q.flags[c.needs])) put(c.id, c.x, floorAt(c.x, c.z) + (c.y ?? 0) + (c.top ? c.top + 0.12 : markY(c.id)), c.z, d); }
+      for (const c of CONTAINERS) { const d = Math.hypot(me.x - c.x, me.z - c.z); if (d < SEE && Math.abs(me.y - floorAt(me.x, me.z) - (c.y ?? 0)) < 2 && !net.inv.looted.includes(c.id) && (!c.needs || flagOn(c.needs))) put(c.id, c.x, floorAt(c.x, c.z) + (c.y ?? 0) + (c.top ? c.top + 0.12 : markY(c.id)), c.z, d); }
       list.sort((a, b) => a.d - b.d);
     }
     const active = off ? undefined : nearInteract()?.id ?? nearLoot()?.id;

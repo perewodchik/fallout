@@ -1,7 +1,7 @@
 // Компас вверху по центру: стороны света, цель (ромб), напарники (их цвет), враги рядом (риски). Холст — чтобы ход был плавным, без React.
 import { useEffect, useRef } from 'react';
 import { INTERACT, ES, S, PLACES, levelAt, vaultGoal } from '@db/shared';
-import { net } from './net';
+import { flagOn, net } from './net';
 import { look } from './input';
 import { phosphor } from './settings';
 import { tracked } from './Toasts';
@@ -21,7 +21,7 @@ export function goals(lv = levelAt(net.me.x)): { x: number; z: number }[] {
     if (lv !== 4) return [];
     return (tracked()?.at ?? g2.at).map(([x, z]) => ({ x, z }));
   }
-  return INTERACT.filter(i => i.stages.includes(q.stage) && levelAt(i.x) === lv && !i.shop && !i.board && !i.bench && (!i.place || i.id === 'order_wreck' && !q.flags.order_core) && i.id !== 'event' && (!i.needs || q.flags[i.needs]) && !interactHidden(i) && vaultGoal(i.id, q.stage, q.flags, lv) !== false);
+  return INTERACT.filter(i => i.stages.includes(q.stage) && levelAt(i.x) === lv && !i.shop && !i.board && !i.bench && (!i.place || i.id === 'order_wreck' && !q.flags.order_core) && i.id !== 'event' && (!i.needs || flagOn(i.needs)) && !interactHidden(i) && vaultGoal(i.id, q.stage, q.flags, lv) !== false);
 }
 
 export function Compass() {

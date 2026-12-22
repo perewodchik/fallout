@@ -4,6 +4,7 @@
 import type { FaceShape, Mark } from './profile.ts';
 import type { SuitKind } from './power.ts';
 import { S } from './stages.ts';
+import { levelAt } from './world.ts';
 import { STAGES2, CHECKPOINT2, INTERACT2, NPCS2, DIALOGS2 } from './chapter2.ts';
 import { PLACE_INTERACT, PLACE_NPCS, PLACE_DIALOGS, type Town } from './places.ts';
 export { S };
@@ -124,6 +125,8 @@ export interface NpcLook { sex?: 'm' | 'f'; skin?: number; hair?: string; hairCo
 export interface Npc { id: string; name: string; x: number; z: number; yaw: number; stages?: number[]; look?: NpcLook; idle?: string; /** сидит: высота сиденья, м */ sit?: number
   /** Места пустоши: town — житель поселения; show — виден только с флагом; gone — исчезает с флагом */
   town?: Town; show?: string; gone?: string; /** ходит в силовой броне */ power?: SuitKind }
+/** Жители, в которых упирается машина. Одна функция на сервер и клиент: разошлись списки — машину рывком отбрасывает на метры */
+export const carNpcs = (stage: number) => NPCS.filter(n => levelAt(n.x) === 4 && n.z > -262 && (!n.stages || n.stages.includes(stage as never))).map(n => ({ x: n.x, z: n.z, r: 0.35 }));
 export const NPCS: Npc[] = [
   { id: 'doctor', name: 'Доктор Мирский', x: 170.4, z: 6, yaw: -Math.PI / 2 },
   { id: 'lisa_med', name: 'Лиза Глухова', x: 166.5, z: 6.2, yaw: Math.PI / 2 },

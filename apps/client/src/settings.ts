@@ -26,5 +26,5 @@ export function setPref<K extends keyof Prefs>(k: K, v: Prefs[K]) { prefs[k] = v
 applyPrefs();
 /** Масштаб окон и показателей: 1 при высоте 720, 1,35 при 1080, не больше 2 — и поправка из настроек. Применяет style.css (--uis) */
 export const uiScale = () => Math.min(2, Math.max(1, 1 + (innerHeight - 720) / 360 * 0.35)) * prefs.ui / 100;
-const applyScale = () => document.documentElement.style.setProperty('--uis', uiScale().toFixed(3));
+const applyScale = () => document.documentElement.style.setProperty?.('--uis', uiScale().toFixed(3));
 if (typeof window !== 'undefined') { applyScale(); window.addEventListener('resize', applyScale); }

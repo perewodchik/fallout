@@ -523,13 +523,13 @@ export function Vault156() {
       <Poster pos={[1591.7, 2.2, -8]} rot={-Math.PI / 2} kind={2} s={1.3} /><Poster pos={[1564.3, 2.2, -8]} rot={Math.PI / 2} kind={0} s={1.3} />
     </group>
     <group ref={g => { if (g) tier.current[1] = g; }}>
-      {ROOMS2.map(r => <Stencil key={r.id} text={r.name.toUpperCase()} pos={[r.door, 3.05, r.side === 'n' ? -1.72 : 1.72]} rot={[0, r.side === 'n' ? 0 : Math.PI, 0]} w={Math.min(5, 0.42 * r.name.length)} h={0.42} color={PAL.lampWarm} />)}
+      {ROOMS2.map(r => <Stencil key={r.id} text={r.name.toUpperCase()} pos={[r.door, 3.05, r.side === 'n' ? -1.72 : 1.72]} rot={[0, r.side === 'n' ? 0 : Math.PI, 0]} w={2.1} h={0.34} color={PAL.lampWarm} />)}
       <Stencil text="АТРИУМ ↑" pos={[1625.6, 0.03, 0]} rot={[-Math.PI / 2, 0, Math.PI / 2]} w={2} h={0.5} />
       <Stencil text="ТЕХЯРУС ↓" pos={[1700.6, 0.03, 0]} rot={[-Math.PI / 2, 0, -Math.PI / 2]} w={2} h={0.5} />
       <Poster pos={[1648, 2.2, -2.27]} kind={1} s={1.1} /><Poster pos={[1676, 2.2, 2.27]} rot={Math.PI} kind={3} s={1.1} />
     </group>
     <group ref={g => { if (g) tier.current[2] = g; }}>
-      {ROOMS3.map(r => <Stencil key={r.id} text={r.name.toUpperCase()} pos={[r.door, 3.05, r.side === 'n' ? -1.72 : 1.72]} rot={[0, r.side === 'n' ? 0 : Math.PI, 0]} w={Math.min(5, 0.42 * r.name.length)} h={0.42} color={PAL.lampWarm} />)}
+      {ROOMS3.map(r => <Stencil key={r.id} text={r.name.toUpperCase()} pos={[r.door, 3.05, r.side === 'n' ? -1.72 : 1.72]} rot={[0, r.side === 'n' ? 0 : Math.PI, 0]} w={2.1} h={0.34} color={PAL.lampWarm} />)}
       <Stencil text="ЖИЛОЙ ЯРУС ↑" pos={[1716.6, 0.03, 0]} rot={[-Math.PI / 2, 0, Math.PI / 2]} w={2.4} h={0.5} />
       <ReactorGlow />
     </group>

@@ -148,7 +148,7 @@ export const RAIL_PILLARS: number[] = [-162, -150, -138];
 // (фонтаны |z|<4.5, колеи, тротуар толпы, клумбы и скамьи, фонари), вдоль клумбы и скамьи чередуются и не встают на фонари
 /** Двери фасадов северного ряда: перед ними клумб и скамей нет (Изобилие, Космос, «Луна», Шпиль, «Родник», Аврора) */
 export const FACADE_DOORS = [P.izobilie.x, P.cosmos.x, -16.75, P.spire.x, 15.75, P.aurora.x];
-export const PROSPECT_LAMPS: number[] = []; for (let x = -65; x <= 65; x += 10) PROSPECT_LAMPS.push(x);
+export const PROSPECT_LAMPS: number[] = []; for (let x = -65; x <= 65; x += 10) { const d = FACADE_DOORS.find(d => Math.abs(d - x) < 1.2); PROSPECT_LAMPS.push(d === undefined ? x : x - 2.5); }   // не на оси двери: столб резал вывеску «Космоса»
 export const PROSPECT_BEDS: [number, number][] = [], PROSPECT_BENCHES: [number, number][] = [];
 for (const s of [-1, 1]) for (let i = 0, x = -62.5 + (s > 0 ? 2.5 : 0); x <= 63; i++, x += 5) { if (PROSPECT_LAMPS.some(l => Math.abs(l - x) < 2.2) || (s > 0 ? Math.abs(x) < P.alley.w / 2 + 1 : FACADE_DOORS.some(d => Math.abs(d - x) < 2.8))) continue; (i % 2 ? PROSPECT_BENCHES : PROSPECT_BEDS).push([x, s]); }
 /** Партеры Выставки: газоны с бордюром из стриженых кустов и вазами на углах [x0, x1, z0, z1]. Вид — Plateau.tsx makeGreen, вазы сталкиваются (ниже).

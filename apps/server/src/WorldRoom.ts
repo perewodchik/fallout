@@ -394,6 +394,7 @@ export class WorldRoom extends Room {
     const p = this.players.get(client.sessionId);
     if (p) for (const [sid, f] of this.phones) if (f.owner === p.id) { this.phones.delete(sid); f.client.leave(4002, 'Житель вышел из игры'); }
     if (p) { this.legends.zavtra.settle(p.id); this.camp.leave(p.id); this.garage.leave(p.id); this.drop(p); this.saveChar(p); } this.players.delete(client.sessionId); this.sendRoster();
+    if (p) { this.legends.l01.dropVoter(p.id); this.legends.union.dropSurveyor(p.id); }   // не ждать голос и рейку того, кого нет
     console.log(`[мир] вышел ${p?.name ?? client.sessionId}, игроков: ${this.players.size}`);
   }
 

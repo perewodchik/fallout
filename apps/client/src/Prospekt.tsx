@@ -143,6 +143,7 @@ const litPic = (t: THREE.Texture) => std({ map: t, emissiveMap: t, emissive: '#f
 function makeMats() {
   return {
     granite: pbr('terrazzo_tiles', 1.4, { color: pale(mix(PAL.concrete, PAL.cream, 0.35), 0.2), rough: 0.5 }),
+    wreckPaint: pbr('paint_chipped_metal', 1.6, { color: PAL.coral, metal: 0.4 }),
     graniteDark: pbr('terrazzo_tiles', 1.4, { color: mix(PAL.concreteDark, PAL.navy, 0.25), rough: 0.45 }),
     marble: pbr('marble_01', 1.6, { color: pale(PAL.cream, 0.45), rough: 0.35 }),
     slab: pbr('concrete_panel', 2.2, { color: pale(mix(PAL.cream, PAL.concrete, 0.2), 0.35), rough: 0.85 }),
@@ -399,7 +400,6 @@ function makeIzobilie(k: Kit) {
   k.box('dark', W(x), D.h + 0.42, z + 1.15, D.w + 2.2, 0.24, 1.7);
   k.box('gold', W(x), D.h + 0.42, z + 2.02, D.w + 2.24, 0.28, 0.05);
   for (let i = 0; i < 9; i++) k.sphere(K(i % 2 ? 'bulbA' : 'bulbB'), W(x - (D.w + 1.6) / 2 + i * (D.w + 1.6) / 8), D.h + 0.28, z + 1.92, 0.055);
-  plaque(k, 'izobOpen', W(x), D.h + 0.62, z + 2.06, 2.6, 0.62, 0, 'gold');
 
   // внутренний светлый ретро-зал гастронома (стены, мраморный пол, потолок с люстрами, прилавок, стеллажи, центральная витрина)
   k.box(K('tileW'), W(x), 0.03, (z0 + 0.12 + z) / 2, iw - 0.36, 0.06, z - z0 - 0.12);
@@ -526,7 +526,7 @@ function makeKotlovan(k: Kit) {
   // списанный трамвай на шпалах: облезлый красный, выбитые окна, печная труба и бельё — в нём живут
   const [wx, wz] = TRAM_WRECK;
   for (const o of [-3.2, 0, 3.2]) k.box('planks', W(wx), 0.12, wz + o, 2.6, 0.24, 0.3);
-  k.box('red', W(wx), 1.5, wz, 2.4, 2.4, 9); k.box('cream', W(wx), 2.86, wz, 2.5, 0.32, 9.2); k.box('dark', W(wx), 0.42, wz, 2.0, 0.36, 8);
+  k.box(K('wreckPaint'), W(wx), 1.5, wz, 2.4, 2.4, 9); k.box('cream', W(wx), 2.86, wz, 2.5, 0.32, 9.2); k.box('dark', W(wx), 0.42, wz, 2.0, 0.36, 8);
   for (let i = 0; i < 6; i++) { const oz = wz - 3.5 + i * 1.4; for (const s of [-1, 1]) k.box(r() < 0.35 ? 'planks' : 'glass', W(wx + s * 1.21), 2.0, oz, 0.04, 0.9, 1.1); }
   for (let i = 0; i < 7; i++) k.box('rust', W(wx + (r() < 0.5 ? -1.22 : 1.22)), 0.8 + r() * 1.4, wz - 4 + r() * 8, 0.03, 0.3 + r() * 0.5, 0.4 + r() * 0.8);
   k.cyl('rust', W(wx + 0.6), 3.6, wz + 2.6, 0.08, 1.2, 0.08, 8); k.cyl('dark', W(wx + 0.6), 4.25, wz + 2.6, 0.14, 0.1, 0.12, 8);
@@ -584,8 +584,8 @@ function makeBooths(k: Kit) {
 function makeIzobilieDress(k: Kit) {
   const I = P.izobilie, R = I.d / 2, cz = I.z, cx = I.x;
   // цоколь и карниз разомкнуты в секторе парадной двери (чтобы не перекрывать вход!)
-  k.add(K('graniteDark'), new THREE.CylinderGeometry(R + 0.1, R + 0.1, 0.6, 48, 1, false, 0.25, TAU - 0.5), W(cx), 0.3, cz);
-  k.cyl('gold', W(cx), 3.86, cz, R + 0.14, 0.14, R + 0.14, 64);
+  k.add(K('graniteDark'), new THREE.CylinderGeometry(R + 0.1, R + 0.1, 0.6, 48, 1, true, 0.25, TAU - 0.5), W(cx), 0.3, cz);
+  k.add('gold', new THREE.CylinderGeometry(R + 0.14, R + 0.14, 0.14, 64, 1, true), W(cx), 3.86, cz);   // кольца без крышек: крышка цоколя заливала пол зала синим, крышка карниза висела под потолком
   for (let i = 0; i < 16; i++) { const a = (i + 0.5) / 16 * TAU, dx = Math.cos(a) * R, dz = Math.sin(a) * R;
     if (dz > 7 || Math.abs(dx) > 4.2 && Math.abs(dz) < 7.4) continue;   // перед дверью — вывеска, по бокам — крылья
     const ry = Math.atan2(Math.cos(a), Math.sin(a)), at = (r: number): [number, number] => [cx + Math.cos(a) * r, cz + Math.sin(a) * r];

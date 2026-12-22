@@ -136,7 +136,7 @@ function Enemy({ id }: { id: number }) {
       if (v) { const src = bm ?? by, dx = v.x - (src?.x ?? v.x), dz = v.z - (src?.z ?? v.z + 1), d = Math.hypot(dx, dz) || 1, k = bm ? 7 : f.w ? 3.8 : Math.min(4.8, 1.35 + f.dmg / 20);
         lastHit.current = { x: dx / d * k, y: bm ? 4.5 : f.w ? 1.3 : 0.65, z: dz / d * k, part: f.part, at: performance.now() }; }
     }
-    if (f.k === 'hit' && f.eid === id && !f.kill) { const v = net.enemies.get(id)?.view, by = f.by === net.room?.sessionId ? net.me : net.remotes.get(f.by)?.view; if (v) { const headK = f.part === 'head' ? 1.35 : 1; ch.flinch(v.x - (by?.x ?? v.x), v.z - (by?.z ?? v.z + 1), (def.hp >= 300 ? 0.55 : f.w ? 1.25 : 0.95) * headK); } }
+    if (f.k === 'hit' && f.eid === id && !f.kill) { const v = net.enemies.get(id)?.view, by = f.by === net.room?.sessionId ? net.me : net.remotes.get(f.by)?.view; if (v) { const headK = f.part === 'голова' ? 1.35 : 1; ch.flinch(v.x - (by?.x ?? v.x), v.z - (by?.z ?? v.z + 1), (def.hp >= 300 ? 0.55 : f.w ? 1.25 : 0.95) * headK); } }
   }), [ch, id]);
   const [targeted, setTargeted] = useState(false);
   useFrame((_, dt) => {

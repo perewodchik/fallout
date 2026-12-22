@@ -3,7 +3,7 @@
 import { Client, type Room } from '@colyseus/sdk';
 import { getSlots, putSlots, onSlots, type Slots } from './slots';
 import { setBarrelsDown, DEAD_SUIT_SPEED, type PowerSuit, PORT, ROOM, WEAPON_IDS, INPUT_DT, INTERP_DELAY_MS, INTERP_MAX_MS, SERVER_HZ, DOWNED_SPEED, CARRY_SPEED, PS, RAD_MAX, START_WORLD_TIME, wrapTime, step, spawnState,
-  ES, floorAt, CARS, NPCS, carStep, carBlobs, carObstacles, seatPos, levelAt, type CarState, type CarType, type Blob,
+  ES, floorAt, CARS, carNpcs, carStep, carBlobs, carObstacles, seatPos, levelAt, type CarState, type CarType, type Blob,
   type FolkMood, type PState, type Input, type MsgHello, type MsgSnap, type MsgPong, type MsgRoster, type MsgClock, type MsgRoutine, type MsgLetters, type MsgCamp, type CampFireSnap, type MsgLegends, type MsgDefuse, type MsgPower, type MsgBlowVote, EMPTY_TAPES, type MsgFx, type Fx, type RosterEntry, type JoinOptions, type Anim, type MsgAchievements,
   type PlayerState, type EnemyState, type MsgQuest, type MsgDlg, type MsgTalk, type MsgInv, type MsgHack, type MsgPick, type MsgShop, type MsgPanel, MsgLootBox, type Look, type MsgBase, type MsgKlod, type KlodTease, type Piece, type Inv, setBuilt, rideAt, serpDriveTime, type SerpDir, S, CH1_LAST, setDoorOpen, setGateOpen, fordGateOpen, setRustDoors, setPrologueDoors, type Sit } from '@db/shared';
 
@@ -64,7 +64,7 @@ export class Net {
   car(what: 'door' | 'swap' | 'horn' | 'fix' | 'unstick') { this.room.send('car', { do: what }); }
   /** Фургон-глушилка у «Волны»: в него упираются, как в машину */
   private jamBody() { for (const e of this.enemies.values()) if (e.type === 'jamvan' && e.view.state !== ES.Dead) return { id: -1, x: e.view.x, y: floorAt(e.view.x, e.view.z), z: e.view.z, yaw: e.view.yaw + Math.PI, def: CARS.farmer, v: 0 }; return null; }
-  private blobs(me: number): Blob[] { const jam = this.jamBody(); return [...(jam ? carBlobs(jam, jam.def) : []), ...[...this.cars.values()].filter(c => c.id !== me).flatMap(c => carBlobs(c.view, CARS[c.type])), ...NPCS.filter(n => levelAt(n.x) === 4 && n.z > -62 && (!n.stages || n.stages.includes(this.quest.stage))).map(n => ({ x: n.x, z: n.z, r: 0.35 }))]; }
+  private blobs(me: number): Blob[] { const jam = this.jamBody(); return [...(jam ? carBlobs(jam, jam.def) : []), ...[...this.cars.values()].filter(c => c.id !== me).flatMap(c => carBlobs(c.view, CARS[c.type])), ...carNpcs(this.quest.stage)]; }
   nades = new Map<number, { frames: Frame[]; view: Frame }>();
   /** Лиза-компаньон (если идёт с отрядом); rt — секунд до взрыва реактора (перегруз) */
   lisa: { frames: Frame[]; view: Frame } | null = null;
@@ -275,7 +275,7 @@ export class Net {
     }
     const k = Math.exp(-dtSec * 12);                // затухание поправки
     this.offset.x *= k; this.offset.y *= k; this.offset.z *= k;
-    if (this.drive) { const o = this.drive.off; o.x *= k; o.y *= k; o.z *= k; o.yaw *= k; }
+    if (this.drive) { const o = this.drive.off; const q = Math.exp(-dtSec * 7); o.x *= q; o.y *= q; o.z *= q; o.yaw *= q; }   // машина тяжёлая: поправка после наезда мягче, чем у пешего
     this.alpha = this.acc / INPUT_DT; this.stats.pending = this.pending.length;
     return this.acc / INPUT_DT;
   }

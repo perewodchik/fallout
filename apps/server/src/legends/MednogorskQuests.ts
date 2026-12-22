@@ -528,7 +528,7 @@ export class MednogorskController {
     const summary = kind === 'zotov_tape' ? 'плёнка Гордея Зотова'
       : kind === 'voices' ? '«Голоса Медногорска»'
       : `сообщение «${this.l02ReplyText}»`;
-    this.say('Радиотелескоп «Око»', `Передача ушла в небо (${summary}). «Око» открыто для быстрого перемещения. Через неделю послушайте ${OKO_FREQ} снова…`);
+    this.say('Радиотелескоп «Око»', `Передача ушла в небо (${summary}). Через неделю послушайте ${OKO_FREQ} снова…`);
     this.sync();
     this.room.saveAll();
   }

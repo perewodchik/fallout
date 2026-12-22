@@ -114,10 +114,18 @@ test('M03 «Пожарный пикап»: полное прохождение �
   const capsBefore = o.ps[0].inv.caps ?? 0;
   put(o.ps[0], M03_AT.bridge[0], M03_AT.bridge[1]);
   run(o, 1.0);
+  assert.ok(!o.f.m03_done, 'пешком до моста — пикап не доехал');
+  seat(o, o.ps[0], 'farmer', M03_AT.bridge);
+  run(o, 1.0);
   assert.ok(o.f.m03_done, 'M03 завершён');
   assert.equal(o.w.perk_driving, true, 'выдан перк Вождение');
   assert.equal((o.ps[0].inv.caps ?? 0) - capsBefore, 120);
 });
+
+/** Посадить жителя за руль машины этого вида и поставить её в точку */
+function seat(o: any, p: any, type: string, at: readonly number[]) {
+  const c = o.r.garage.cars.find((x: any) => x.type === type); c.s = { ...c.s, x: at[0], z: at[1], vx: 0, vz: 0 }; c.safe = { ...c.s }; c.seats[0] = p.id; o.r.garage.seat(p, c, 0);
+}
 
 test('M06 «Своя заправка»: старт у мэра/подходом, найм Бензобака поваром, стройка Base.ts, вывеска и оборона', () => {
   const o = room(['A']);
@@ -162,10 +170,10 @@ test('M07 «Король Покрышек» — Путь А (гонка по К�
   o.f.m07_started = true;
   talk(o, 'talk_wheel_rzhavy', ['самогонный аппарат', 'Вызываем Короля на гонку']);
   assert.ok(o.f.m07_race_active, 'гонка стартовала');
-  for (const cp of M07_RACE_POINTS) {
-    put(o.p, cp.at[0], cp.at[1]);
-    run(o, 0.2);
-  }
+  put(o.p, M07_RACE_POINTS[0].at[0], M07_RACE_POINTS[0].at[1]); run(o, 0.2);
+  assert.equal(o.w.m07_race_cp, 0, 'вешка пешком не считается');
+  for (const cp of M07_RACE_POINTS) { seat(o, o.p, 'farmer', cp.at); run(o, 0.2); }
+  o.r.garage.leave(o.p.id);
   assert.ok(o.f.m07_race_won && o.f.wheel_ally, 'гонка выиграна');
   assert.equal(o.w.car_paint_crown, true);
 

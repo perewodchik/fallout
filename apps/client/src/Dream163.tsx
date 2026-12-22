@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { BERRIES, DREAM, FAKE_TREES, HOUSES163, INTERACT, NPCS, REAL_TREES, V163_BOXES, ISO_DOOR, levelAt, type House163 } from '@db/shared';
-import { net } from './net';
+import { flagOn, net } from './net';
 import { Build, M, MP, Static, type Mat } from './Vault';
 import { on } from './Points';
 import { SNpc, Sign } from './Surface';
@@ -185,7 +185,7 @@ function People() {
 function One({ id }: { id: string }) {
   const n = NPCS.find(x => x.id === id)!, g = useRef<THREE.Group>(null!), band = useRef<THREE.Mesh | null>(null), staff = STAFF_IDS.includes(id.slice(5));
   useFrame(() => {
-    g.current.visible = !n.gone || !net.quest.flags[n.gone]; if (!staff) return;
+    g.current.visible = !n.gone || !flagOn(n.gone); if (!staff) return;
     if (!band.current) { const arm = g.current.getObjectByName('upperarm_l'); if (!arm) return; const m = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.07, 0.11, 18, 1, true), new THREE.MeshStandardMaterial({ color: '#d01c12', emissive: '#7a0c06', emissiveIntensity: 0.6, side: THREE.DoubleSide })), k = arm.getWorldScale(new THREE.Vector3()).x || 1; m.scale.setScalar(1 / k); m.position.set(0, 0.14 / k, 0); m.raycast = noRay; arm.add(m); band.current = m; }
     band.current.visible = flag(`v163_duty_${id.slice(5)}`);
   });

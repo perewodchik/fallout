@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { INTERACT, WORLD, type Box } from '@db/shared';
+import { V156, V189, INTERACT, WORLD, type Box } from '@db/shared';
 import { Build, Static, type Mat } from './Vault';
 import { Local } from './Points';
 import { pic } from './Vault163';
@@ -11,17 +11,17 @@ import { pic } from './Vault163';
 const H = Math.PI / 2, FONT = 'Oswald, Bahnschrift, Arial Narrow, sans-serif', noRay = () => {};
 const hash = (a: number, b: number) => { const s = Math.sin(a * 91.7 + b * 47.3) * 43758.5; return s - Math.floor(s); };
 type Poster = [bg: string, ink: string, head: string, lines: string[], art: 'sun' | 'mic' | 'door' | 'cards' | 'horse' | 'hand' | 'cup' | 'list'];
-interface Theme { x: [number, number]; rib: number; skip: [number, number, number][]; posters: Poster[]; flags: Mat[]; strings: [number, number, number, number, number][] }
+interface Theme { /** Технические и заброшенные ярусы: ни цветов, ни книг, ни афиш — щитки, решётки и трубы */ bare: (x: number, z: number) => boolean; x: [number, number]; rib: number; skip: [number, number, number][]; posters: Poster[]; flags: Mat[]; strings: [number, number, number, number, number][] }
 const THEMES: Record<string, Theme> = {
   '156': {
-    x: [1505, 1758], rib: 2.4, skip: [[1578, -11.5, 4]], flags: ['orange', 'cream', 'teal'], strings: [[1566, -10, 1591, 10, 4.6], [1566, 10, 1591, -10, 4.6], [1566, 0, 1591, 0, 4.8]],
+    bare: x => V156.tier(x) === 3, x: [1505, 1758], rib: 2.4, skip: [[1578, -11.5, 4]], flags: ['orange', 'cream', 'teal'], strings: [[1566, -10, 1591, 10, 4.6], [1566, 10, 1591, -10, 4.6], [1566, 0, 1591, 0, 4.8]],
     posters: [
       ['#e8dcc0', '#1f5560', 'ТИШЕ! ИДЁТ ЭФИР', ['Говори после сигнала', 'и только хорошее'], 'mic'], ['#d97b35', '#2a1a10', 'УТРО НАЧИНАЕТСЯ', ['с голоса дяди Паши', '6:55, все рубки'], 'sun'], ['#1f5560', '#f1e6c8', 'ДВЕРЬ ЗАКРЫТА', ['значит, тебя любят'], 'door'], ['#f1e6c8', '#8a2a1e', 'МОЙ РУКИ', ['вирус не слушает радио'], 'hand'],
       ['#efe6cf', '#3a4a4a', 'КРУЖКИ И СЕКЦИИ', ['вт: хор без слов', 'ср: вязание антенн', 'пт: танцы сидя', 'сб: вспоминаем море'], 'list'], ['#c9b48a', '#2a3a3a', 'ЧАЙ ПО ТАЛОНАМ', ['разговоры бесплатно'], 'cup'], ['#efe6cf', '#3a4a4a', 'ДЕЖУРСТВО', ['А-1: полив', 'А-2: полы', 'А-3: совесть', 'А-4: снова полы'], 'list'],
     ],
   },
   '189': {
-    x: [1760, 1890], rib: 2.4, skip: [[1788, -15.5, 6]], flags: ['gold', 'emerald', 'wine'], strings: [[1774, -13, 1802, 13, 5], [1774, 13, 1802, -13, 5], [1774, 0, 1802, 0, 5.2], [1820, 4, 1844, 16, 4.6], [1820, 16, 1844, 4, 4.6]],
+    bare: (_x, z) => V189.tier(z) === 3, x: [1760, 1890], rib: 2.4, skip: [[1788, -15.5, 6]], flags: ['gold', 'emerald', 'wine'], strings: [[1774, -13, 1802, 13, 5], [1774, 13, 1802, -13, 5], [1774, 0, 1802, 0, 5.2], [1820, 4, 1844, 16, 4.6], [1820, 16, 1844, 4, 4.6]],
     posters: [
       ['#16382e', '#e2b546', 'СЕГОДНЯ ПОВЕЗЁТ', ['вчера мы шутили'], 'cards'], ['#4a1c24', '#f0d890', 'СКАЧКИ', ['каждый вечер', 'ставки до первого звонка'], 'horse'], ['#e2b546', '#2a1a10', 'НЕ ЧЁТ, ТАК НЕЧЕТ', ['третьего не раздавали'], 'cards'], ['#efe2c0', '#4a1c24', 'ДОЛЖНИКИ НЕДЕЛИ', ['1. Гена (опять)', '2. Гена (за брата)', '3. брат Гены', '4. место свободно'], 'list'],
       ['#efe2c0', '#16382e', 'ПРАВИЛА ДОМА', ['не плакать на сукно', 'не кусать жетоны', 'не спорить с Автоматом'], 'list'], ['#16382e', '#efe2c0', 'УБЕРИ РУКИ', ['от рычага. это рычаг судьбы'], 'hand'], ['#4a1c24', '#efe2c0', 'БУФЕТ', ['проиграл: чай даром'], 'cup'],
@@ -73,15 +73,16 @@ function fitting(o: Local, k: number, s: number, flags: Mat[]) {
 export function VaultWalls({ id }: { id: '156' | '189' }) {
   const t = THEMES[id];
   const { posters, make } = useMemo(() => {
+    const poster = (s: Spot, k: number) => k >= 0.12 && k <= 0.3 && !t.bare(s.x, s.z);   // плакат — на каждом пятом месте: через каждые два метра они сливались в обои
     const at = spots(t), geo: THREE.BufferGeometry[][] = t.posters.map(() => []), rest: Spot[] = []; let last = 0;
     at.forEach((s, i) => {
-      const k = hash(s.x, s.z); if (k < 0.12) return; if (k > 0.62) { rest.push(s); return; }
+      const k = hash(s.x, s.z); if (t.bare(s.x, s.z)) { if (k > 0.55) rest.push(s); return; } if (k > 0.62) rest.push(s); if (!poster(s, k)) return;
       last = (last + 1 + Math.floor(hash(i, 5) * (t.posters.length - 1))) % t.posters.length;
       const g = new THREE.PlaneGeometry(0.9, 1.2); g.applyMatrix4(new THREE.Matrix4().makeRotationY(s.yaw).setPosition(s.x + Math.sin(s.yaw) * 0.1, 1.95, s.z + Math.cos(s.yaw) * 0.1)); geo[last].push(g);
     });
     const make = (b: Build) => {
-      for (const s of at) { const k = hash(s.x, s.z); if (k >= 0.12 && k <= 0.62) new Local(b, s.x, 0, s.z, s.yaw).box('wood', 0, 1.95, 0.065, 0.98, 1.28, 0.05); }
-      rest.forEach(s => fitting(new Local(b, s.x, 0, s.z, s.yaw), hash(s.x + 3, s.z + 7), Math.round(s.x), t.flags));
+      for (const s of at) { if (poster(s, hash(s.x, s.z))) new Local(b, s.x, 0, s.z, s.yaw).box('wood', 0, 1.95, 0.065, 0.98, 1.28, 0.05); }
+      rest.forEach(s => fitting(new Local(b, s.x, 0, s.z, s.yaw), t.bare(s.x, s.z) ? 0.53 + hash(s.x + 3, s.z + 7) * 0.32 : hash(s.x + 3, s.z + 7), Math.round(s.x), t.flags));
       for (const [x0, z0, x1, z1, y] of t.strings) {   // вымпелы через зал
         const l = Math.hypot(x1 - x0, z1 - z0), yaw = Math.atan2(-(z1 - z0), x1 - x0), n = Math.round(l / 0.8);
         for (let i = 0; i < n; i++) { const f = (i + 0.5) / n, o = new Local(b, x0 + (x1 - x0) * f, y - Math.sin(f * Math.PI) * 0.8, z0 + (z1 - z0) * f, yaw); o.box('dark', 0, 0, 0, l / n + 0.02, 0.015, 0.015); const sh = new THREE.ConeGeometry(0.2, 0.42, 3); sh.scale(1, 1, 0.08); sh.rotateX(Math.PI); b.add(t.flags[i % t.flags.length], sh, [x0 + (x1 - x0) * f, y - Math.sin(f * Math.PI) * 0.8 - 0.21, z0 + (z1 - z0) * f], [0, yaw, 0]); }

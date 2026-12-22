@@ -43,6 +43,8 @@ let cachedVaults: MsgVaults | null = null;
 const vaultListeners = new Set<VaultListener>();
 let boundRoomRef: unknown = null;
 
+/** Как настроен Автомат Судьбы — словами, а не кодом из данных */
+const V189_RULE: Record<string, string> = { rigged_spades: 'ПИКИ В ПОЧЁТЕ', fair: 'ПО-ЧЕСТНОМУ', fair_quiet: 'ПО-ЧЕСТНОМУ', rigged_band: 'ДРУЗЬЯ ДОМА', stolen: 'АВТОМАТ УВЕЗЁН' };
 export function setVaultsState(v: MsgVaults) {
   cachedVaults = v;
   for (const fn of vaultListeners) fn(v);
@@ -301,13 +303,13 @@ function Vault174Entrance3D({ daysLeft, open, cabins }: { daysLeft: number; open
         );
       })}
       {/* Остановка «ПОСАДКА ПО СПИСКАМ»: навес со скамьёй и опорами в землю */}
-      <group position={[0, 0, 6.4]}>
+      <group position={[-8.6, 0, 6.4]}>
         <mesh position={[0, 2.25, 0]} material={steel} castShadow><boxGeometry args={[3.6, 0.14, 1.5]} /></mesh>
         <mesh position={[0, 1.15, -0.68]} material={darkSteel}><boxGeometry args={[3.4, 2.1, 0.08]} /></mesh>
         <mesh position={[0, 0.5, -0.25]} material={mp.wood}><boxGeometry args={[2.8, 0.08, 0.44]} /></mesh>
         {[-1.2, 1.2].map(bx => <mesh key={bx} position={[bx, 0.25, -0.25]} material={darkSteel}><boxGeometry args={[0.08, 0.5, 0.36]} /></mesh>)}
         {[-1.65, 1.65].map(px => <mesh key={px} position={[px, 1.12, 0.56]} material={darkSteel}><boxGeometry args={[0.12, 2.24, 0.12]} /></mesh>)}
-        <Sign text="УБЕЖИЩЕ 174" sub="ПОСАДКА ПО СПИСКАМ" pos={[0, 2.75, 0.2]} w={3.4} color={PAL.lampPool} />
+        <Sign text="УБЕЖИЩЕ 174" sub="ПОСАДКА ПО СПИСКАМ" pos={[0, 2.64, 0.2]} w={3.4} color={PAL.lampPool} />
       </group>
     </group>
   );
@@ -348,6 +350,17 @@ function Vault189Entrance3D({ automatState }: { automatState: string }) {
       ))}
       {/* Портал спуска в метро-убежище */}
       <mesh position={[0, 1.75, -0.78]} material={burgundy}><boxGeometry args={[3.2, 3.5, 0.3]} /></mesh>
+      {/* двойная дверь ломбарда: рама, створки со стеклом и ручками, крыльцо, лампа под козырьком */}
+      {[-1.02, 1.02].map(x => <mesh key={x} position={[x, 1.32, -0.6]} material={gold}><boxGeometry args={[0.14, 2.64, 0.12]} /></mesh>)}
+      <mesh position={[0, 2.62, -0.6]} material={gold}><boxGeometry args={[2.18, 0.14, 0.12]} /></mesh>
+      {[-1, 1].map(s => <group key={s} position={[s * 0.48, 1.34, -0.6]}>
+        <mesh material={emerald}><boxGeometry args={[0.93, 2.36, 0.07]} /></mesh>
+        <mesh position={[0, 0.42, 0.045]} material={diceDot}><boxGeometry args={[0.62, 1.1, 0.02]} /></mesh>
+        <mesh position={[0, 0.42, 0.06]} material={gold}><boxGeometry args={[0.66, 0.05, 0.02]} /></mesh>
+        <mesh position={[-s * 0.36, -0.22, 0.09]} material={gold}><boxGeometry args={[0.05, 0.42, 0.06]} /></mesh>
+      </group>)}
+      <mesh position={[0, 0.07, 0.15]} material={mp.rib} receiveShadow><boxGeometry args={[3.4, 0.14, 1.5]} /></mesh>
+      <mesh position={[0, 3.1, -0.42]} material={mp.amber}><sphereGeometry args={[0.13, 12, 8]} /></mesh>
       {/* Неоновая вывеска «ЧЁТ-НЕЧЕТ» */}
       <group position={[0, 5.65, -0.4]}>
         <mesh material={burgundy} castShadow><boxGeometry args={[6.4, 2.0, 0.45]} /></mesh>
@@ -659,7 +672,7 @@ export function VaultsHud({ state, onCmd }: { state?: MsgVaults | null; onCmd?: 
           <div className="legbox" style={crtBoxStyle}>
             <div className="leghead" style={{ borderColor: theme.crtColor, color: theme.crtColor }}>
               <b>УБЕЖИЩЕ 189 · АВТОМАТ СУДЬБЫ</b>
-              <span>РЕЖИМ: {String(v.flags.v189_automat ?? 'rigged_spades').toUpperCase()}</span>
+              <span>РЕЖИМ: {V189_RULE[String(v.flags.v189_automat ?? 'rigged_spades')] ?? 'НЕИЗВЕСТЕН'}</span>
             </div>
             <div className="legbody" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>

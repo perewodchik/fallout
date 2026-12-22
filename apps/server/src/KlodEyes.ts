@@ -44,7 +44,7 @@ export function sights(r: WorldRoom, p: Player, body: Klod | null): Sight[] {
   for (const e of r.enemies) if (e.state !== ES.Dead && !e.ally) add({ id: `e${e.id}`, name: e.def.name, kind: e.def.civil ? 'person' : 'enemy', x: e.x, z: e.z, r: 3, big: 0 }, 70);
   for (const o of r.players.values()) if (o !== p) add({ id: `p${o.slot + 1}`, name: o.name, kind: 'player', x: o.s.x, z: o.s.z, r: 1.8, big: 0 }, 90);
   if (r.mission?.lisa) add({ id: 'lisa', name: 'Лиза', kind: 'person', x: r.mission.lisa.s.x, z: r.mission.lisa.s.z, r: 1.8, big: 0, also: /лиз/ }, 90);
-  for (const d of DWELLERS) { if (d.gone && r.mission?.flags[d.gone] || d.show && !r.mission?.flags[d.show]) continue; const at = dwellerPosAt(d, r.worldTime); add({ id: `npc:${d.id}`, name: d.name, kind: 'person', x: at.x, z: at.z, r: 1.7, big: 0 }, 55); }
+  for (const d of DWELLERS) { if (d.gone && r.mission?.knows(d.gone) || d.show && !r.mission?.knows(d.show)) continue; const at = dwellerPosAt(d, r.worldTime); add({ id: `npc:${d.id}`, name: d.name, kind: 'person', x: at.x, z: at.z, r: 1.7, big: 0 }, 55); }
   const m = r.mission; if (m) for (const it of INTERACT) if (handy(it) && it.stages.includes(m.stage) && !(it.gone && m.knows(it.gone)) && !(it.needs && !m.knows(it.needs))) add({ id: `use:${it.id}`, name: it.name, kind: 'use', x: it.x, z: it.z, r: Math.min(1.2, it.r * 0.6), big: 0 }, 45);
   if (body) for (const l of body.lootNear(45)) out.push({ id: l.id, name: l.name, kind: 'loot', x: l.x, z: l.z, r: 1.6, big: 0 });
   for (const f of r.camp.fires.values()) add({ id: `fire:${f.id}`, name: 'костёр', kind: 'fire', x: f.x, z: f.z, r: 2, big: 0 }, 80);

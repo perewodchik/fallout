@@ -14,7 +14,7 @@ export type M07Outcome = 'race' | 'deal' | 'storm' | 'sabotage' | 'heir_trade';
 
 export class StoryMissions {
   private slow = 0;
-  private raceT = 0;
+  private raceT: number | null = null;   // null — гонка не идёт в этом запуске сервера
   private raceCp = 0;
 
   constructor(private m: Mission, private r: WorldRoom) {}
@@ -31,15 +31,19 @@ export class StoryMissions {
   /** Тик: автозапуск M06/M07, финиш поездки M03, чекпоинты гонки M07, синхронизация L09 саботажа и M08 */
   update() {
     const f = this.f;
-    if (f.m07_race_active) {
+    if (f.m07_race_active && this.raceT === null) {   // мир загружен посреди гонки: часов нет — снять без проигрыша
+      f.m07_race_active = false; this.raceCp = 0; this.r.legends.set('m07_race_cp', 0); this.m.sync();
+      this.m.say('Ржавый', 'Заезд сорвался, не считаем. Готовы заново — подходите к воротам.');
+    }
+    if (f.m07_race_active && this.raceT !== null) {
       this.raceT -= DT;
       const cp = M07_RACE_POINTS[this.raceCp];
       const ps = this.alivePlayers();
-      if (cp && ps.some(p => Math.hypot(p.s.x - cp.at[0], p.s.z - cp.at[1]) < 16)) {
+      if (cp && ps.some(p => this.r.garage.of(p.id) && Math.hypot(p.s.x - cp.at[0], p.s.z - cp.at[1]) < 16)) {   // вешку берут на колёсах, пешком не считается
         this.raceCp++;
         this.r.legends.set('m07_race_cp', this.raceCp);
         if (this.raceCp >= M07_RACE_POINTS.length) {
-          this.finishRace();
+          this.raceT = null; this.finishRace();
         } else {
           const next = M07_RACE_POINTS[this.raceCp];
           this.m.say('Ржавый', `Вешка пройдена! Следующая точка — ${next.name}. Осталось ${Math.max(1, Math.ceil(this.raceT))} с!`);
@@ -60,7 +64,7 @@ export class StoryMissions {
 
     // M03: доехать на починенном пикапе до моста Ржавого Брода
     if (f.m03_fixed && !f.m03_done) {
-      const atBridge = ps.some(p => Math.hypot(p.s.x - M03_AT.bridge[0], p.s.z - M03_AT.bridge[1]) < 40);
+      const atBridge = ps.some(p => this.r.garage.of(p.id)?.[0].type === 'farmer' && Math.hypot(p.s.x - M03_AT.bridge[0], p.s.z - M03_AT.bridge[1]) < 40);
       if (atBridge) this.completeM03();
     }
 
@@ -237,7 +241,7 @@ export class StoryMissions {
     this.r.legends.set('m07_race_cp', 0);
     this.calmWheel();
     this.m.sync();
-    this.m.say('Ржавый', `Гонка пошла! Первая вешка — ${M07_RACE_POINTS[0].name}. У вас две минуты на круг!`);
+    this.m.say('Ржавый', `Гонка пошла! Первая вешка — ${M07_RACE_POINTS[0].name}. Садитесь в машину: две минуты на круг!`);
   }
 
   private finishRace() {

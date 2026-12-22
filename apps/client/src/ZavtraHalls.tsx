@@ -31,7 +31,7 @@ const STYLE: Record<HallId, Style> = {
   podkova: { h: 3.2, low: 'kafelGrime', up: 'crust', rib: 3, dado: 1.2, door: 2.2 },
 };
 const FLOOR: Record<HallId, [Mat, number]> = { cosmos: ['carpetB', 3], slots: ['checker', 2], bar: ['concrete', 3], spire: ['marble', 2.4], aurora: ['carpetR', 3], sun: ['floorTech', 2],
-  orbita: ['carpetR', 3], apt58: ['wood', 2], clinic: ['tile', 2], tseh: ['concrete', 3], house7: ['marble', 2.4], shack: ['sand', 2], podkova: ['lino', 2] };
+  orbita: ['carpetR', 3], apt58: ['wood', 2], clinic: ['tile', 2], tseh: ['concrete', 3], house7: ['marble', 2.4], shack: ['wood', 2], podkova: ['lino', 2] };
 const CEIL: Partial<Record<HallId, Mat>> = { bar: 'concrete', tseh: 'concrete', shack: 'rust', orbita: 'navy', apt58: 'cream', house7: 'cream', podkova: 'crust' };
 const show = () => isBetween(net.worldTimeNow(), ...SHOW_TIME);
 
@@ -146,7 +146,7 @@ function draw(b: Build, f: HallFurn, i: number) {
       o.box('wood', 0, h / 2, 0, X, h, Z).box('dark', 0, h / 2, Z / 2 + 0.005, 0.02, h - 0.2, 0.01); for (const s of [-1, 1]) o.cyl('gold', s * 0.08, 1.1, Z / 2 + 0.03, 0.015, 0.12); break; }
     case 'radio': o.box('wood', 0, 0.5, 0, 1, 1, 0.6).box('burlap', 0, 0.62, 0.305, 0.8, 0.4, 0.01).box('cream', 0, 0.94, 0.305, 0.5, 0.08, 0.01).cyl('bronze', -0.3, 0.94, 0.32, 0.04, 0.03, [Q, 0, 0]).cyl('bronze', 0.3, 0.94, 0.32, 0.04, 0.03, [Q, 0, 0]); break;
     case 'bath': { const X = Math.abs(Math.sin(f.yaw)) > 0.5 ? d : w, Z = Math.abs(Math.sin(f.yaw)) > 0.5 ? w : d;
-      o.box('marble', 0, 0.3, 0, X, 0.6, Z).box('sky', 0, 0.61, 0, X - 0.2, 0.01, Z - 0.2); for (const s of [-1, 1]) { o.box('marble', s * (X / 2 - 0.05), 0.66, 0, 0.1, 0.12, Z).box('marble', 0, 0.66, s * (Z / 2 - 0.05), X, 0.12, 0.1); }
+      o.box('marble', 0, 0.3, 0, X, 0.6, Z).box('water', 0, 0.61, 0, X - 0.2, 0.01, Z - 0.2); for (const s of [-1, 1]) { o.box('marble', s * (X / 2 - 0.05), 0.66, 0, 0.1, 0.12, Z).box('marble', 0, 0.66, s * (Z / 2 - 0.05), X, 0.12, 0.1); }
       o.cyl('gold', 0, 0.95, -Z / 2 + 0.1, 0.02, 0.5).cyl('gold', 0, 1.18, -Z / 2 + 0.22, 0.02, 0.26, [Q, 0, 0]); break; }
     case 'screen': o.box('cloth', 0, 1.05, 0, 0.04, 1.6, d - 0.1).box('steel', 0, 1.87, 0, 0.06, 0.04, d).box('steel', 0, 0.25, 0, 0.06, 0.04, d); for (const s of [-1, 0, 1]) o.cyl('steel', 0, 0.9, s * (d / 2 - 0.05), 0.02, 1.8); break;
     case 'cot': { const X = Math.abs(Math.sin(f.yaw)) > 0.5 ? d : w, Z = Math.abs(Math.sin(f.yaw)) > 0.5 ? w : d, y = h - 0.15;
@@ -167,7 +167,7 @@ function draw(b: Build, f: HallFurn, i: number) {
       for (let k = 0; k < 6; k++) o.box('steel', -X / 2 + 0.5 + k * (X - 1) / 5, h / 2, Z / 2 + 0.01, 0.02, h - 0.2, 0.01);
       o.cyl('steel', -1.4, 1.75, -0.1, 0.05, 0.9).box('steel', -1.25, 1.55, 0.1, 0.06, 0.06, 0.45, [0.6, 0, 0]).ball('lampG', -1.4, 2.22, -0.1, 0.06).cyl('dark', -1.25, 1.3, 0.3, 0.04, 0.12); break; }
     case 'tvwall': o.box('wood', 0, h / 2, 0, w, h, d).box('lampB', 0, 1.4, d / 2 + 0.01, 2.6, 1.4, 0.02).box('gold', 0, 1.4, d / 2 + 0.005, 2.8, 1.6, 0.01); for (const s of [-1, 1]) o.box('burlap', s * 2.2, 1.1, d / 2 + 0.01, 0.8, 1.6, 0.02); break;
-    case 'pool': o.box('tile', 0, 0.06, 0, w, 0.12, d).box('sky', 0, 0.2, 0, w - 0.6, 0.02, d - 0.6); for (const s of [-1, 1]) { o.box('marble', s * (w / 2 - 0.15), 0.18, 0, 0.3, 0.3, d).box('marble', 0, 0.18, s * (d / 2 - 0.15), w, 0.3, 0.3); } o.cyl('steel', w / 2 - 0.45, 0.6, -d / 2 + 0.6, 0.03, 0.9).cyl('steel', w / 2 - 0.45, 0.6, -d / 2 + 1.1, 0.03, 0.9); break;
+    case 'pool': o.box('tile', 0, 0.06, 0, w, 0.12, d).box('water', 0, 0.2, 0, w - 0.6, 0.02, d - 0.6); for (const s of [-1, 1]) { o.box('marble', s * (w / 2 - 0.15), 0.18, 0, 0.3, 0.3, d).box('marble', 0, 0.18, s * (d / 2 - 0.15), w, 0.3, 0.3); } o.cyl('steel', w / 2 - 0.45, 0.6, -d / 2 + 0.6, 0.03, 0.9).cyl('steel', w / 2 - 0.45, 0.6, -d / 2 + 1.1, 0.03, 0.9); break;
     case 'doortable': for (const s of [-1, 1]) o.box('crateBox', s * 0.6, 0.33, 0, 0.5, 0.66, 0.6); o.box('doorLeaf', 0, 0.69, 0, 1.9, 0.06, 0.9).cyl('steel', 0.3, 0.78, 0.1, 0.05, 0.12).cyl('steel', -0.2, 0.77, -0.15, 0.06, 0.1).box('white', -0.6, 0.73, 0.2, 0.2, 0.01, 0.15); break;
     default: if (!OWN_FURN.has(f.t)) o.box('tech', 0, h / 2, 0, w, h, d);   // мебель Шпиля рисует SpireHalls.tsx
   }

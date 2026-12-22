@@ -27,7 +27,7 @@ function makeSlumMats() {
     slab: pbr('concrete_panel', 3, { color: pale(PAL.concrete, 0.45) }), cobble: pbr('cobblestone', 1.4, { color: pale(PAL.concrete, 0.3) }),
     gravel: pbr('gravel_fine', 1.6, { color: pale(PAL.sand, 0.35) }), loam: pbr('cracked_mud', 4, { color: pale(PAL.sand, 0.25) }),
     // латка на асфальте темнее старого полотна; разметка выгорела до крема; лужа — тёмная гладкая вода
-    patch: pbr('asphalt_cracked', 3, { color: mix(PAL.concreteDark, PAL.concrete, 0.3) }), paint: std({ color: pale(PAL.cream, 0.2), roughness: 0.9 }),
+    patch: pbr('asphalt_cracked', 3), paint: std({ color: pale(PAL.cream, 0.2), roughness: 0.9 }),
     puddle: std({ color: mix(PAL.concreteDark, PAL.navy, 0.4), roughness: 0.04, metalness: 0.4 }),
     // листы лачуг: оцинковка, крашеный профлист трёх цветов, фанера, рубероид на крышах, брезент навесов, облезлая крашеная доска
     galv: pbr('galvanized_sheet', 2, { color: pale(PAL.steel, 0.4), metal: 0.5 }), corrTeal: pbr('corrugated_painted', 2, { color: pale(PAL.teal, 0.35) }),
@@ -190,7 +190,9 @@ function ring(r: () => number, R0: number, R1: number, yBase: number, hMin: numb
   const pos: number[] = [], cx = W(0), cz = 100;
   const prof = (a: number) => { const u = a / (Math.PI * 2); return hMin + (hMax - hMin) * (0.5 + 0.28 * Math.sin(u * 6.28 * 3 + seed) + 0.16 * Math.sin(u * 6.28 * 7 + seed * 2) + 0.06 * Math.sin(u * 6.28 * 19 + seed * 3)); };
   const rad = (a: number) => R0 + (R1 - R0) * (0.5 + 0.5 * Math.sin(a * 5 + seed));
-  for (let i = 0; i < n; i++) { const a0 = i / n * Math.PI * 2, a1 = (i + 1) / n * Math.PI * 2, h0 = prof(a0) * (0.85 + r() * 0.3), h1 = prof(a1), r0 = rad(a0), r1 = rad(a1);
+  // высота у каждой вершины одна на оба соседних отрезка: раньше левая и правая считались порознь, и хребет выходил пилой
+  const hs = Array.from({ length: n }, (_, i) => prof(i / n * Math.PI * 2) * (0.93 + r() * 0.14));
+  for (let i = 0; i < n; i++) { const a0 = i / n * Math.PI * 2, a1 = (i + 1) / n * Math.PI * 2, h0 = hs[i], h1 = hs[(i + 1) % n], r0 = rad(a0), r1 = rad(a1);
     const p = (a: number, R: number, y: number) => [cx + Math.cos(a) * R, y, cz + Math.sin(a) * R];
     const A = p(a0, r0, yBase), Bq = p(a1, r1, yBase), C = p(a0, r0 + 60, yBase + h0), D = p(a1, r1 + 60, yBase + h1);
     pos.push(...A, ...C, ...Bq, ...Bq, ...C, ...D); }

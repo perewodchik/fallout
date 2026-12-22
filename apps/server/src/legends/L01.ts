@@ -134,16 +134,20 @@ export class L01Quest {
     const state = leg.get('izdelie_bomb');
     if (state === 'dead' || state === 'blown' || state === 'sun') return false;
     const votes: Record<string, 'yes' | 'no' | null> = {};
-    for (const pl of this.room.players.values()) votes[pl.id] = pl.id === p.id ? 'yes' : null;
+    for (const pl of this.room.players.values()) votes[pl.id] = pl.id === p.id && this.room.players.size > 1 ? 'yes' : null;   // в одиночку — то же окно вопросом «точно?»: посёлок не вернуть
     this.vote = { initiator: p.id, votes };
-    // Если играет соло — сразу переходим к подключению детонатора
-    if (Object.keys(votes).length <= 1) {
-      this.vote = null;
-      this.broadcastVote();
-      return this.startArm(p);
-    }
     this.broadcastVote();
     return true;
+  }
+
+  /** Кто-то вышел: его голос не ждём; ушёл тот, кто предложил, — голосование снято */
+  dropVoter(id: string) {
+    if (!this.vote || !(id in this.vote.votes)) return;
+    delete this.vote.votes[id];
+    const left = Object.entries(this.vote.votes);
+    if (id === this.vote.initiator || !left.length) { this.vote = null; this.broadcastVote(); return; }
+    if (left.every(([, v]) => v === 'yes')) { const p = this.room.players.get(this.vote.initiator); this.vote = null; this.broadcastVote(); if (p) this.startArm(p); return; }
+    this.broadcastVote();
   }
 
   castBlowVote(p: Player, yes: boolean, seed?: number) {
