@@ -11,6 +11,7 @@ import { SKIN_TONES, levelAt, type Look } from '@db/shared';
 import { net } from './net';
 import { pbr } from './pbr';
 import { sfx } from './sfx';
+import { Static, type Build, type Mat } from './Vault';
 import { Sign } from './Surface';
 import { useCharacter } from './char/useCharacter';
 import { eyesOfNear } from './gaze';
@@ -356,40 +357,36 @@ function BabkaZoya3D() {
   );
 }
 
+/** Трибуна суда: доски, филёнки и поручни; стороны узнаются по полотнищам — синее у защиты, красное у обвинения */
+function courtBuild(b: Build) {
+  const beige: Mat = 'cream';
+  // помост судьи: настил на лагах, ступенька спереди
+  b.box('wood', 0, 0.19, 0, 3.4, 0.1, 2.2).box('dark', 0, 0.07, 0, 3.2, 0.14, 2);
+  // кафедра с филёнками и наклонной крышкой
+  b.box('wood', 0, 0.74, 0.25, 1.25, 1, 0.62).box('dark', 0, 0.3, 0.25, 1.35, 0.12, 0.72).box('wood', 0, 1.27, 0.25, 1.35, 0.07, 0.74);
+  for (const x of [-0.31, 0.31]) b.box('dark', x, 0.78, 0.575, 0.46, 0.62, 0.03).box(beige, x, 0.78, 0.595, 0.34, 0.5, 0.025);
+  b.cyl('gold', 0.3, 1.34, 0.25, 0.035, 0.22, [0, 0.4, Math.PI / 2]).cyl('dark', 0.42, 1.34, 0.12, 0.05, 0.12).cyl('gold', -0.45, 1.33, 0.25, 0.09, 0.05).cyl('amber', -0.45, 1.46, 0.25, 0.07, 0.2).cyl('gold', -0.45, 1.58, 0.25, 0.1, 0.04, undefined, 0.03);
+  // пюпитры сторон: стойки, полка и полотнище с бахромой
+  for (const [x, cloth] of [[-2.2, 'navy'], [2.2, 'velvet']] as [number, Mat][]) {
+    for (const s of [-1, 1]) for (const e of [-1, 1]) b.box('wood', x + s * 0.38, 0.54, 1.6 + e * 0.26, 0.09, 1.08, 0.09);
+    b.box('wood', x, 1.12, 1.6, 0.94, 0.07, 0.68, [0.12, 0, 0]).box('wood', x, 0.55, 1.6, 0.7, 0.9, 0.44).box('dark', x, 0.1, 1.6, 0.84, 0.1, 0.6);
+    b.box(cloth, x, 0.72, 1.92, 0.58, 0.72, 0.025).box('gold', x, 0.345, 1.92, 0.58, 0.05, 0.035).box('lime', x - 0.1, 1.17, 1.58, 0.26, 0.012, 0.34, [0.12, 0.2, 0]);
+  }
+  // лавки присяжных на ножках, со спинкой
+  for (const x of [-1.2, 1.2]) {
+    b.box('wood', x, 0.43, 3.2, 2, 0.06, 0.44); for (const s of [-0.85, 0.85]) b.box('dark', x + s, 0.2, 3.2, 0.08, 0.4, 0.38);
+    b.box('dark', x, 0.18, 3.2, 1.62, 0.07, 0.07);
+  }
+  for (const x of [-1.4, 1.4]) b.box('wood', x, 1.3, -0.68, 0.11, 2.6, 0.11).box('dark', x, 0.9, -0.5, 0.07, 1.6, 0.07, [0.28, 0, 0]);   // стойки вывески
+}
+
 /** Судебная трибуна в Изделии (L03 «Суд в воронке») */
 function IzdelieCourtTribune3D() {
-  const wood = useMemo(() => pbr('weathered_planks', 2, { proj: true, color: '#705238' }), []);
-  const darkWood = useMemo(() => std({ color: '#3b281a', roughness: 0.85 }), []);
-  const brass = useMemo(() => std({ color: '#d8ad42', metalness: 0.72, roughness: 0.35 }), []);
-  const clothDef = useMemo(() => std({ color: '#345e7d', roughness: 0.92 }), []);
-  const clothPros = useMemo(() => std({ color: '#823328', roughness: 0.92 }), []);
-  const lantern = useMemo(() => std({ color: '#ffe5a0', emissive: '#ffb845', emissiveIntensity: 1.8 }), []);
-
   const [tx, tz] = COURT_TRIBUNE_POS;
   return (
     <group position={[tx, 0, tz]}>
-      {/* Деревянный помост судьи (Шерифа Лаптева) */}
-      <mesh position={[0, 0.12, 0]} material={wood} castShadow receiveShadow><boxGeometry args={[3.4, 0.24, 2.2]} /></mesh>
-      {/* Центральная кафедра судьи */}
-      <mesh position={[0, 0.78, 0.25]} material={darkWood} castShadow receiveShadow><boxGeometry args={[1.35, 1.12, 0.72]} /></mesh>
-      {/* Судейский молоток и латунная лампа */}
-      <mesh position={[0.28, 1.38, 0.25]} rotation={[0, 0.4, Math.PI / 2]} material={brass}><cylinderGeometry args={[0.04, 0.04, 0.26, 8]} /></mesh>
-      <mesh position={[0.38, 1.38, 0.25]} material={darkWood}><cylinderGeometry args={[0.06, 0.06, 0.14, 10]} /></mesh>
-      <mesh position={[-0.45, 1.52, 0.25]} material={lantern}><cylinderGeometry args={[0.09, 0.1, 0.22, 10]} /></mesh>
-      {/* Пюпитр защиты (синее сукно) и пюпитр обвинения (красное сукно) */}
-      <group position={[-2.2, 0, 1.6]}>
-        <mesh position={[0, 0.58, 0]} material={wood} castShadow><boxGeometry args={[0.9, 1.16, 0.65]} /></mesh>
-        <mesh position={[0, 0.68, 0.34]} material={clothDef}><planeGeometry args={[0.76, 0.85]} /></mesh>
-      </group>
-      <group position={[2.2, 0, 1.6]}>
-        <mesh position={[0, 0.58, 0]} material={wood} castShadow><boxGeometry args={[0.9, 1.16, 0.65]} /></mesh>
-        <mesh position={[0, 0.68, 0.34]} material={clothPros}><planeGeometry args={[0.76, 0.85]} /></mesh>
-      </group>
-      {/* Две лавки для 8 присяжных */}
-      {[-1.2, 1.2].map((bx, i) => (
-        <mesh key={i} position={[bx, 0.28, 3.2]} material={wood} castShadow receiveShadow><boxGeometry args={[2.0, 0.1, 0.46]} /></mesh>
-      ))}
-      <Sign text="СУД ИЗДЕЛИЯ" sub="ЗАЩИТА · ОБВИНЕНИЕ · ПРИСЯЖНЫЕ" pos={[0, 2.35, -0.55]} rot={0} w={3.1} />
+      <Static make={courtBuild} />
+      <Sign text="СУД ИЗДЕЛИЯ" sub="ЗАЩИТА · ОБВИНЕНИЕ · ПРИСЯЖНЫЕ" pos={[0, 2.25, -0.58]} rot={0} w={3.1} />
     </group>
   );
 }

@@ -22,6 +22,7 @@ import { HomesInteriors3D } from './HomesInteriors';
 import { Arsenal } from './Arsenal';
 import { UnionElevator3D } from './UnionElevator';
 import { Spots } from './Spots';
+import { GearBar } from './GearBar';
 import { TownLife, builtHut, houseOf } from './TownLife';
 import { UnionYard } from './UnionYard';
 import { Post3 } from './Post3';
@@ -51,6 +52,7 @@ const MAT = {
   plate: () => pbr('metal_plate', 2, { metal: 0.5, proj: true }),
   /** кафель на полу баров и медпункта: старая плитка из разобранных домов, в сколах и грязных швах */
   kafel: () => pbr('tile_ceramic', 1.8, { proj: true }),
+  heap: () => pbr('rusty_metal_02', 2.4, { color: PAL.sandDark, metal: 0.2, proj: true }),
   silicate: () => pbr('silicate_brick', 1.2, { proj: true }),
   concrete: () => pbr('cracked_concrete_wall', 2, { proj: true }),
   shutter: (color: string) => pbr('painted_metal_shutter', 2.5, { color, proj: true }),
@@ -135,38 +137,47 @@ function Wrecks() {
   return <primitive object={grp} />;
 }
 
-// ——— Гора: куча хлама из листов, ящиков, бочек и покрышек ———
+// ——— Гора: хлам до неба. Бугор, на нём листы и ящики, по склону остовы машин, наверху радиомачта с вывеской ———
+/** Высота вершины, м. Столкновение ниже (b.h): на склон не забраться, а сердцевина выше человека никому не мешает */
+const PEAK = 13;
 function Pile({ b }: { b: Box }) {
-  const { junk, rubber } = useMemo(() => {
-    const r = rng(Math.round(b.x * 7 + b.z)), j: THREE.Matrix4[] = [], c: THREE.Color[] = [], ty: THREE.Matrix4[] = [];
-    const PAL = ['#6a4a34', '#8a7a62', '#5a6a6a', '#a8432e', '#c9a227', '#7a6a5a', '#4a5a3a'];
-    for (let i = 0; i < 170; i++) {
-      const u = r() * 2 - 1, v = r() * 2 - 1, rad = Math.hypot(u, v); if (rad > 1) continue;
-      const h = b.h * Math.pow(1 - rad, 0.8) * (0.7 + r() * 0.3), y = r() * h;
-      const sx = 0.6 + r() * 2.2, sy = 0.2 + r() * 1.0, sz = 0.6 + r() * 2.2;
-      // то, что торчит выше колена, не вылезает за коробку кучи: иначе край листа на высоте пояса проходили насквозь (check:world)
-      const ext = y + sy > 0.7 ? Math.hypot(sx, sz) / 2 : 0, kx = Math.max(0, b.w / 2 - ext), kz = Math.max(0, b.d / 2 - ext);
-      j.push(new THREE.Matrix4().compose(new THREE.Vector3(b.x + u * kx, y, b.z + v * kz), new THREE.Quaternion().setFromEuler(new THREE.Euler((r() - 0.5) * 1.2, r() * 6.3, (r() - 0.5) * 1.2)), new THREE.Vector3(sx, sy, sz)));
-      c.push(new THREE.Color(PAL[Math.floor(r() * PAL.length)]));
+  const parts = useMemo(() => {
+    const r = rng(Math.round(b.x * 7 + b.z)), PAL_J = [PAL.rust, PAL.wood, PAL.steel, PAL.coral, PAL.mustard, PAL.concreteDark, PAL.grass, PAL.teal, PAL.cream].map(c => new THREE.Color(c));
+    const top = (rad: number) => PEAK * Math.pow(Math.max(0, 1 - rad), 0.85), E = (x: number, y: number, z: number) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z));
+    type Bag = { m: THREE.Matrix4[]; c: THREE.Color[] }; const bag = (): Bag => ({ m: [], c: [] }), box = bag(), tyre = bag(), drum = bag(), car = bag();
+    const put = (to: Bag, rad: number, a: number, half: number, lift: number, q: THREE.Quaternion, s: THREE.Vector3) => {
+      const y = top(rad) + lift, ext = y + s.y > 0.7 ? half : 0;   // выше колена ничто не торчит за коробку столкновений: иначе край листа проходили насквозь (check:world)
+      const kx = Math.max(0, b.w / 2 - ext), kz = Math.max(0, b.d / 2 - ext), x = Math.cos(a) * rad * b.w / 2, z = Math.sin(a) * rad * b.d / 2;
+      to.m.push(new THREE.Matrix4().compose(new THREE.Vector3(b.x + THREE.MathUtils.clamp(x, -kx, kx), y, b.z + THREE.MathUtils.clamp(z, -kz, kz)), q, s)); to.c.push(PAL_J[Math.floor(r() * PAL_J.length)]);
+    };
+    for (let i = 0; i < 520; i++) {
+      const rad = Math.sqrt(r()) * 0.98, a = r() * 6.283, kind = r();
+      const s = kind < 0.45 ? new THREE.Vector3(0.7 + r() * 1.3, 0.05 + r() * 0.08, 0.6 + r()) : kind < 0.6 ? new THREE.Vector3(0.12, 0.12, 1.6 + r() * 1.8) : kind < 0.72 ? new THREE.Vector3(0.7, 1.5, 0.65) : new THREE.Vector3(0.4 + r() * 0.8, 0.3 + r() * 0.6, 0.4 + r() * 0.8);
+      put(box, rad, a, Math.hypot(s.x, s.y, s.z) / 2, r() * 0.3 - 0.1, E((r() - 0.5) * 1.5, r() * 6.3, (r() - 0.5) * 1.5), s);
     }
-    for (let i = 0; i < 26; i++) {
-      const u = r() * 2 - 1, v = r() * 2 - 1; if (Math.hypot(u, v) > 1) continue;
-      ty.push(new THREE.Matrix4().compose(new THREE.Vector3(b.x + u * b.w / 2, r() * b.h * (1 - Math.hypot(u, v)) * 0.8, b.z + v * b.d / 2), new THREE.Quaternion().setFromEuler(new THREE.Euler(r() * 3, r() * 6.3, r() * 3)), new THREE.Vector3(1, 1, 1)));
-    }
-    const junk = new THREE.InstancedMesh(meterBox(1, 1, 1), MAT.rust(), j.length); j.forEach((m, i) => { junk.setMatrixAt(i, m); junk.setColorAt(i, c[i]); });
-    const rubber = new THREE.InstancedMesh(new THREE.TorusGeometry(0.3, 0.13, 8, 16), RUBBER, ty.length); ty.forEach((m, i) => rubber.setMatrixAt(i, m));
-    for (const m of [junk, rubber]) { m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); }
-    return { junk, rubber };
+    for (let i = 0; i < 60; i++) put(tyre, Math.sqrt(r()) * 0.98, r() * 6.283, 0.45, 0.1, E(Math.PI / 2 + (r() - 0.5) * 1.6, r() * 6.3, 0), new THREE.Vector3(1, 1, 1));
+    for (let i = 0; i < 40; i++) put(drum, Math.sqrt(r()) * 0.95, r() * 6.283, 0.55, 0.15, E(r() * 3, r() * 6.3, r() * 3), new THREE.Vector3(1, 1, 1));
+    // остовы лежат поперёк склона: борт в гору, нос по кругу
+    for (let i = 0; i < 11; i++) { const rad = 0.28 + (i % 4) * 0.13, a = i * 2.4 + r() * 0.4, tan = Math.atan2(-Math.sin(a) * b.d, Math.cos(a) * b.w); put(car, rad, a, 2.2, -0.35, E((r() - 0.5) * 0.4, tan + (r() - 0.5) * 0.5, (r() - 0.5) * 1.1), new THREE.Vector3(0.85, 0.85, 0.85)); car.c[i] = new THREE.Color(WRECK_PAINT[i % WRECK_PAINT.length]); }
+    // сердцевина: рыхлый бугор под хламом, чтобы между вещами не светилось небо
+    const core = new THREE.LatheGeometry([[1, 0], [0.86, 0.16], [0.66, 0.38], [0.44, 0.6], [0.22, 0.8], [0.08, 0.93], [0, 0.96]].map(([x, y]) => new THREE.Vector2(x, y * PEAK)), 22), cp = core.attributes.position;
+    for (let i = 0; i < cp.count; i++) { const x = cp.getX(i), y = cp.getY(i), z = cp.getZ(i), n = 0.9 + 0.09 * Math.sin(Math.atan2(z, x) * 5 + y * 1.3); cp.setXYZ(i, x * n * b.w / 2, y, z * n * b.d / 2); } core.computeVertexNormals();
+    const heart = new THREE.Mesh(core, MAT.heap()); heart.position.set(b.x, -0.05, b.z);
+    const inst = (g: THREE.BufferGeometry, mat: THREE.Material, l: Bag, paint = true) => { const m = new THREE.InstancedMesh(g, mat, l.m.length); l.m.forEach((q, i) => { m.setMatrixAt(i, q); if (paint) m.setColorAt(i, l.c[i]); }); m.computeBoundingSphere(); return m; };
+    const hull = wreckGeo('farmer'), out: THREE.Mesh[] = [heart, inst(meterBox(1, 1, 1), MAT.rust(), box), inst(new THREE.TorusGeometry(0.3, 0.13, 7, 14), RUBBER, tyre, false), inst(new THREE.CylinderGeometry(0.29, 0.29, 0.86, 12), HULK, drum)];
+    if (hull) out.push(inst(clusterSimplify(hull, 0.18, false), HULK, car));
+    for (const m of out) m.castShadow = m.receiveShadow = true;
+    return out;
   }, [b]);
   return (
     <>
-      <primitive object={junk} /><primitive object={rubber} />
+      {parts.map((m, i) => <primitive key={i} object={m} />)}
       {/* радиомачта с прожектором на вершине Горы и вывеска города (башенный кран Шурупа стоит рядом) */}
-      <group position={[b.x + 1, 0, b.z]}>
-        <mesh position={[0, (b.h + 4.4) / 2, 0]} material={MAT.rust()} castShadow><cylinderGeometry args={[0.12, 0.3, b.h + 4.4, 8]} /></mesh>
-        <mesh position={[0, b.h + 4.2, 0]} material={BARS}><boxGeometry args={[2.2, 0.08, 0.08]} /></mesh>
-        {[-0.9, 0.9].map(dx => <mesh key={dx} position={[dx, b.h + 4.35, 0]} material={GLOW}><sphereGeometry args={[0.14, 8, 6]} /></mesh>)}
-        <Sign text="ГОРА МУСОРА" sub="торг · ночлег · ремонт" pos={[0, b.h + 1.4, 0.32]} w={5} />
+      <group position={[b.x, 0, b.z]}>
+        <mesh position={[0, (PEAK + 4.4) / 2, 0]} material={MAT.rust()} castShadow><cylinderGeometry args={[0.12, 0.3, PEAK + 4.4, 8]} /></mesh>
+        <mesh position={[0, PEAK + 4.2, 0]} material={BARS}><boxGeometry args={[2.2, 0.08, 0.08]} /></mesh>
+        {[-0.9, 0.9].map(dx => <mesh key={dx} position={[dx, PEAK + 4.35, 0]} material={GLOW}><sphereGeometry args={[0.14, 8, 6]} /></mesh>)}
+        <Sign text="ГОРА МУСОРА" sub="торг · ночлег · ремонт" pos={[0, PEAK + 1.6, 0.32]} w={5} />
       </group>
     </>
   );
@@ -440,6 +451,7 @@ function Gates() {
         {[-1, 1].map(s => <mesh key={`l${s}`} position={[i ? 0.3 : -0.3, 4.2, s * 3.6]} material={GLOW}><sphereGeometry args={[0.12, 8, 6]} /></mesh>)}
       </group>)}
       {/* вывески построек и прилавков */}
+      <GearBar />
       <Sign text="ШЕСТЕРЁНКА" sub="бар · ночлег" pos={[1337, 2.9, 71.3]} rot={Math.PI} w={3.6} color="#e8b83a" />
       <Sign text="МЕДПУНКТ" pos={[1302, 2.5, 71.8]} rot={Math.PI} w={2.4} color="#b8322a" bg="#e8e0d0" />
       <Sign text="ГОЛОВА" sub="приём по делу" pos={[1364, 2.6, 75.8]} rot={Math.PI} w={2.2} color="#1b3a73" bg="#e8dcc0" />

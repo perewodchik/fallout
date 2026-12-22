@@ -53,8 +53,9 @@ export const FORT_HEDGEHOGS: [number, number][] = [[538.6, 623], [540, 651], [54
 export const FORT_GATE_BAGS: [number, number][] = [[522.4, 628.6], [522.4, 643.4]];
 /** Контрфорсы башен ворот снаружи и изнутри (вид — fortBuild.ts makeWalls): по 0,45 м за гранью основания */
 export const GATE_BUTTRESSES: [number, number][] = [-1, 1].flatMap(s => [-1, 1].map(e => [GATE_HOUSE.x + e * (GATE_HOUSE.w / 2 + 0.2), gate.z + s * 9.2] as [number, number]));
+/** Вид у всех — 'prop': подъезд за чертой inFort (Places.tsx), и любой другой вид рисовался поверх зубов и ежей дощатым ящиком */
 const FORT_APPROACH_BOXES: Box[] = [
-  ...FORT_TEETH.map(([x, z]) => B(x, z, 1.1, 1.1, 'rock', 1.2)), ...FORT_HEDGEHOGS.map(([x, z]) => B(x, z, 1.4, 1.4, 'crate', 1.2)),
+  ...FORT_TEETH.map(([x, z]) => B(x, z, 1.1, 1.1, 'prop', 1.3)), ...FORT_HEDGEHOGS.map(([x, z]) => B(x, z, 1.4, 1.4, 'prop', 1.2)),
   ...FORT_GATE_BAGS.map(([x, z]) => B(x, z, 0.6, 3.1, 'crate', 1.15)),
   ...FORT_GATE_BAGS.map(([x, z]) => B(x - 1, z, 0.6, 0.6, 'crate', 1.1)),   // пулемёт на треноге за мешками (fortBuild.ts gun): тренога 0,5 м, короб на высоте пояса
   ...GATE_BUTTRESSES.map(([x, z]) => B(x, z, 0.5, 1, 'wall', H - 0.4)),

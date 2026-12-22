@@ -79,7 +79,7 @@ export function makeWalls(b: Build) {
   b.cyl('rust', G.x + 2.2, WH + 0.7, gate.z, 0.36, 2.4, [H, 0, 0], 0.36, 18).torus('steel', G.x + 2.2, WH + 0.7, gate.z + 1.5, 0.5, 0.04); for (const k of [-1.4, 1.4]) b.box('dark', G.x + 2.2, WH + 0.5, gate.z + k, 0.5, 1, 0.2); for (const z of [-5, 0, 5]) b.box('lamp', G.x, G.top - 0.1, gate.z + z, 0.2, 0.06, 1.6);
   for (let i = 0; i < 13; i++) b.box('steel', G.x + 3.6, WH - 0.75, gate.z - 3.7 + i * 0.62, 0.1, 0.8, 0.1); b.box('steel', G.x + 3.6, WH - 0.6, gate.z, 0.12, 0.1, 7.8);
   // подъезд: бетонные зубы, ежи, мешки с пулемётами внутри ворот
-  for (const [x, z] of FORT_TEETH) b.cyl('concrete', x, terrainAt(x, z) + 0.5, z, 0.75, 1.2, [0, H / 2, 0], 0.25, 4); for (const [x, z] of FORT_HEDGEHOGS) ewe(b, x, z);
+  for (const [x, z] of FORT_TEETH) { const y = terrainAt(x, z); b.cyl('concrete', x, y + 0.55, z, 0.76, 1.5, [0, H / 2, 0], 0.3, 4).box('slab', x, y + 0.03, z, 1.5, 0.3, 1.5).torus('rust', x, y + 1.32, z, 0.09, 0.02, [0, x, 0], Math.PI); } for (const [x, z] of FORT_HEDGEHOGS) ewe(b, x, z);
   for (const [x, z] of FORT_GATE_BAGS) { bags(b, x, z, 5, false); gun(b, x - 1, 0, z, H); }
   // плац, флагшток, водяной бак с генератором, ящики, техника
   for (let x = 485; x < 526; x += 4) for (let z = 625; z < 670; z += 4) b.box('slab', x + 2, 0.012, z + 2, 3.95, 0.024, 3.95); b.box('yellow', 504, 0.03, 636, 42, 0.01, 0.16); for (const z of [631.4, 640.6]) b.box('cream', 504, 0.03, z, 42, 0.01, 0.1);
