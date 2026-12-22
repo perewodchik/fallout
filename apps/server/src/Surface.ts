@@ -102,6 +102,7 @@ export class Chapter2 {
       for (const o of r.players.values()) r.give(o, { tape2: 1 }, 'тайник Веры');
       m.say('Вера (кассета)', 'Если вы это слушаете — вы выбрались. Я иду в Ржавый Брод, на мост через Медянку. Если вы за мной — спросите обо мне на мосту. И… осторожнее с рейдерами, они слышат всё.');
       r.giveXp(60, 'Тайник Веры');
+      m.towns.story.checkM08();
       m.setStage(S.raiders);
       return true;
     }
@@ -147,6 +148,7 @@ export class Chapter2 {
       case 'water_job': m.flags.hw_job = true; m.sync(); return true;
       case 'water_done': if (!m.flags.hw_done) { m.flags.hw_done = true; if (speaker) r.give(speaker, { ded_key: 1, caps: 40 }, 'Дед Архип'); r.giveXp(80, 'Чистая вода'); m.sync(); } return true;
       case 'mayor_job': m.flags.mayorJob = true; m.sync(); return true;
+      case 'm06_start': m.towns.story.startM06(); return true;
       case 'barman_job': m.flags.barJob = true; m.sync(); return true;
       case 'valet_done':
         m.flags.valetDone = true;

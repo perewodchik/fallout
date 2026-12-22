@@ -1,6 +1,6 @@
-// Серверный контроллер пакетов M6.5 П7–П12 (Медногорская линия: L02, L08, L09, L05, L07, L10).
+// Серверный контроллер пакетов M6.5 П7–П12 (Медногорская линия: L02, L08, L09, L05, L10).
 // Реализует механики 3, 4 (пеленгация и тарелка «Око»), 13 (перфокарты Алтына), 14 (прикрытие на Колесе и порванный дневник),
-// 8 и 9 (нормализация паролей и неуправляемый патруль «Витязь»), 11 и 12 (ремонт опор и рейс-оборона «Стрелы» + расписание),
+// 8 и 9 (нормализация паролей и неуправляемый патруль «Витязь»),
 // 15 (передача «Помнящие»: последствия; сама передача — Efir.ts).
 import { ENEMIES, ES, ITEMS, SCHOOL, WHEEL, skillValue, type Inv } from '@db/shared';
 import {
@@ -8,12 +8,12 @@ import {
   L09_COVER_CHECKS, L09_GATE_PASS, L09_GATE_POS, L09_PRISONERS_TOTAL,
   L10_ENDINGS,
   OKO_FREQ, OKO_INIT_AZ, OKO_INIT_EL, OKO_POS, OKO_REPLY_SHIFT_DAYS, OKO_TARGET_AZ, OKO_TARGET_EL,
-  PUNCHCARDS, STRELA_PYLONS, STRELA_RUN_DURATION_S, SUSPICION_DELTA, SYCH_DIARY_PAGES,
+  PUNCHCARDS, SUSPICION_DELTA, SYCH_DIARY_PAGES,
   VITYAZ_ENCOUNTERS, VITYAZ_MAX_TRIES, VITYAZ_PASSWORDS, VITYAZ_PROOFS, VITYAZ_ROUTE,
   checkPassword, clampSuspicion, dfBearing, dfTriangulate, dishSignalQuality,
-  evaluateAltynPersona, isDishDesynced, isDishLocked, punchcardById, strelaPosAt, strelaScheduleAt, wrapDeg,
+  evaluateAltynPersona, isDishDesynced, isDishLocked, punchcardById, wrapDeg,
   type AltynPersona, type DFReading, type L10Ending, type MsgMednogorsk,
-  type OkoReplyKind, type PylonStage, type StrelaMural, type StrelaOwner, type StrelaRole, type VityazOutcome,
+  type OkoReplyKind, type VityazOutcome,
 } from '../../../../packages/shared/src/legends/mednogorsk.ts';
 import type { WorldRoom, Player, Enemy } from '../WorldRoom.ts';
 import type { Legends } from './Legends.ts';
@@ -69,14 +69,6 @@ export interface MednogorskSave {
     innocentsKilled: number;
     proofsShown: string[];
     outcome: VityazOutcome | null;
-  };
-  l07: {
-    pylons: Record<string, { stage: PylonStage; lift: number; levelOffset: number }>;
-    depoRepaired: boolean;
-    powerMode: 'sun2' | 'generators';
-    running: boolean;
-    owner: StrelaOwner | null;
-    mural: StrelaMural | null;
   };
   l10: EfirSave;
 }
@@ -141,6 +133,7 @@ export class MednogorskController {
   private l09WasIn = false;
   isL09Blown() { return this.l09Blown; }
   isL09Undercover() { return this.l09GateOpened && this.l09WearingMask && !this.l09Blown; }
+  isL09FuelSabotaged() { return this.l09FuelSabotaged; }
   /** Что видит привратник Ржавый: маскировку, маску, пропущен ли уже, раскрыт ли */
   l09Gate() { return { disguise: this.l09HasDisguise, mask: this.l09WearingMask, opened: this.l09GateOpened, blown: this.l09Blown }; }
   /** Ржавый пропустил «Сыча» в ворота; doubt — с сомнением (перепутал кличку пса): подозрение с порога */
@@ -171,28 +164,6 @@ export class MednogorskController {
   private l05Outcome: VityazOutcome | null = null;
   private l05EncounterWait = 0;
 
-  // — L07 «Монорельс «Стрела»» —
-  private l07Panel: 'none' | 'pylon' | 'ride' | 'schedule' = 'none';
-  private l07ActivePylon: string | null = null;
-  private l07Pylons: Record<string, { stage: PylonStage; lift: number; levelOffset: number; lifterId: string | null }> = {};
-  private l07DepoRepaired = false;
-  private l07PowerMode: 'sun2' | 'generators' = 'generators';
-  private l07RideActive = false;
-  private l07RideT = 0;
-  private l07RideSpeed = 0.5;
-  private l07RideTilt = 0;
-  private l07WagonHp = 100;
-  private l07Fire = 0;
-  private l07Threats = 0;
-  private l07EventAcc = 0;
-  private l07Roles: Record<string, StrelaRole> = {};
-  private l07Running = false;
-  private l07Owner: StrelaOwner | null = null;
-  private l07Mural: StrelaMural | null = null;
-  private l07TrainX = STRELA_PYLONS[1].x;
-  private l07TrainZ = STRELA_PYLONS[1].z;
-  private l07TrainYaw = 0;
-
   // — L10 «Помнящие»: сама передача — в Efir.ts —
   private l10Open = false;
   readonly efir: Efir;
@@ -201,7 +172,6 @@ export class MednogorskController {
 
   constructor(private room: WorldRoom, private leg: Legends) {
     this.efir = new Efir(room, leg, () => this.sync(), e => this.l10FinishBroadcast(e));
-    this.initPylons();
     // Отложенное изменение сигнала 91,7 МГц через 7 игровых дней после ответа с «Ока»
     leg.onEffect('oko_signal_shift', () => {
       if (this.l02SignalStage < 2) {
@@ -211,13 +181,6 @@ export class MednogorskController {
         this.sync();
       }
     });
-  }
-
-  private initPylons() {
-    this.l07Pylons = {};
-    for (const p of STRELA_PYLONS) {
-      this.l07Pylons[p.id] = { stage: 'broken', lift: 0, levelOffset: 24, lifterId: null };
-    }
   }
 
   /** Безопасная выдача предметов (работает и до слияния MEDNOGORSK_ITEMS в ITEMS) */
@@ -260,7 +223,7 @@ export class MednogorskController {
   /** Кто сейчас смотрит в окно: само окно общее на мир, но показываем его только открывшему */
   private viewers: Record<string, Set<string>> = {};
   private openNow(): Record<string, boolean> {
-    return { l02: this.l02OpenPanel !== 'none', l08: this.l08Open, l09: this.l09Open, l05: this.l05Open, l07: this.l07Panel !== 'none', l10: this.l10Open };
+    return { l02: this.l02OpenPanel !== 'none', l08: this.l08Open, l09: this.l09Open, l05: this.l05Open, l10: this.l10Open };
   }
   private sees(k: string, id: string): boolean { const v = this.viewers[k]; return !v || v.has(id); }
   /** Выполнить действие игрока и отметить, какие окна он открыл или закрыл */
@@ -306,20 +269,6 @@ export class MednogorskController {
     // L05 «Витязь»
     if (id === 'l05_vityaz') { this.l05Approach(p); return true; }
     if (id.startsWith('l05_clue_')) { this.l05PickupClue(p, id.slice(9)); return true; }
-
-    // L07 «Стрела»
-    if (id === 'l07_depo') {
-      this.l07PowerMode = this.leg.get('izdelie_bomb') === 'sun' ? 'sun2' : 'generators';
-      this.l07Panel = this.l07Running ? 'schedule' : 'ride';
-      this.sync();
-      return true;
-    }
-    if (id.startsWith('l07_pylon_')) {
-      this.l07ActivePylon = id.slice(4);
-      this.l07Panel = 'pylon';
-      this.sync();
-      return true;
-    }
 
     // L10 «Помнящие»
     if (id === 'l10_console') { this.l10Open = true; this.sync(); return true; }
@@ -393,37 +342,6 @@ export class MednogorskController {
     if (act === 'l05_clear_encounter' && typeof msg.id === 'string') { this.l05ClearEncounter(p, msg.id); return true; }
     if (act === 'l05_show_proof' && typeof msg.proofId === 'string') { this.l05ShowProof(p, msg.proofId); return true; }
     if (act === 'l05_decide' && typeof msg.outcome === 'string') { this.l05Decide(p, msg.outcome as VityazOutcome); return true; }
-
-    // — L07 —
-    if (act === 'l07_open' && typeof msg.mode === 'string') {
-      if (msg.mode === 'pylon' && typeof msg.pylonId === 'string') this.l07ActivePylon = msg.pylonId;
-      this.l07Panel = msg.mode as 'none' | 'pylon' | 'ride' | 'schedule';
-      this.sync();
-      return true;
-    }
-    if (act === 'l07_close') { this.l07Panel = 'none'; this.sync(); return true; }
-    if (act === 'l07_repair_depo') { this.l07RepairDepo(p); return true; }
-    if (act === 'l07_pylon_jack' && typeof msg.pylonId === 'string') { this.l07PylonJack(p, msg.pylonId); return true; }
-    if (act === 'l07_pylon_level' && typeof msg.pylonId === 'string') { this.l07PylonLevel(p, msg.pylonId, Number(msg.delta) || 0); return true; }
-    if (act === 'l07_pylon_weld' && typeof msg.pylonId === 'string') { this.l07PylonWeld(p, msg.pylonId); return true; }
-    if (act === 'l07_start_ride') { this.l07StartRide(p); return true; }
-    if (act === 'l07_role' && (msg.role === 'driver' || msg.role === 'gunner' || msg.role === 'firefighter')) {
-      this.l07Roles[p.id] = msg.role; this.sync(); return true;
-    }
-    if (act === 'l07_speed' && typeof msg.speed === 'number') {
-      this.l07RideSpeed = Math.max(0.1, Math.min(1, msg.speed)); this.sync(); return true;
-    }
-    if (act === 'l07_extinguish') { this.l07Extinguish(p); return true; }
-    if (act === 'l07_shoot_threat') { this.l07ShootThreat(p); return true; }
-    if (act === 'l07_choose_owner' && (msg.owner === 'scavengers' || msg.owner === 'izdelie' || msg.owner === 'syndicate')) {
-      this.l07ChooseOwner(p, msg.owner); return true;
-    }
-    if (act === 'l07_paint_mural' && (msg.mural === 'yolka' || msg.mural === 'mirra' || msg.mural === 'king' || msg.mural === 'gang')) {
-      this.l07PaintMural(p, msg.mural); return true;
-    }
-    if (act === 'l07_travel' && (msg.station === 'brod' || msg.station === 'izdelie' || msg.station === 'gora')) {
-      this.l07FastTravel(p, msg.station); return true;
-    }
 
     // — L10 —
     if (act === 'l10_open') { this.l10Open = true; this.sync(); return true; }
@@ -1077,154 +995,6 @@ export class MednogorskController {
   }
 
   // ============================================================================
-  // L07 · МЕХАНИКИ 11 (РЕМОНТ ОПОР ВДВОЁМ) И 12 (РЕЙС-ОБОРОНА «СТРЕЛЫ»)
-  // ============================================================================
-
-  private l07RepairDepo(p: Player) {
-    if (this.l07DepoRepaired) return;
-    const rep = skillValue(p.profile, 'Ремонт');
-    if (rep < 40) {
-      this.deny('l07_depo', `Для ремонта вагона «Стрела-3» нужен Ремонт 40 (у вас ${rep}).`);
-      return;
-    }
-    this.l07DepoRepaired = true;
-    this.l07PowerMode = this.leg.get('izdelie_bomb') === 'sun' ? 'sun2' : 'generators';
-    this.say('Мастер Ёлка', `Вагон «Стрела-3» на ходу! Питание: ${this.l07PowerMode === 'sun2' ? '«Солнце-2» (круглосуточно!)' : 'станционные генераторы (днём)'}. Осталось починить 3 опоры!`);
-    this.sync();
-    this.room.saveAll();
-  }
-
-  private l07PylonJack(p: Player, pylonId: string) {
-    const py = this.l07Pylons[pylonId];
-    if (!py || py.stage === 'welded') return;
-    py.lifterId = p.id;
-    py.lift = Math.min(100, py.lift + (this.isSolo() ? 24 : 30));
-    if (py.lift >= 85 && py.stage === 'broken') {
-      py.stage = 'lifted';
-      this.say('Ремонт опоры', `${p.name} поднял пролёт домкратом (${py.lift}%). Второй игрок — выравнивайте по нивелиру!`);
-    }
-    this.sync();
-  }
-
-  private l07PylonLevel(p: Player, pylonId: string, delta: number) {
-    const py = this.l07Pylons[pylonId];
-    if (!py || py.stage === 'welded') return;
-    if (py.lift < 85) {
-      this.deny(`l07_${pylonId}`, 'Сначала поднимите опору домкратом минимум до 85%!');
-      return;
-    }
-    const duoBonus = !this.isSolo() && py.lifterId && py.lifterId !== p.id ? 1.35 : 1;
-    py.levelOffset = Math.max(-30, Math.min(30, Math.round((py.levelOffset + delta * duoBonus) * 10) / 10));
-    if (Math.abs(py.levelOffset) <= 4) {
-      py.levelOffset = 0;
-      py.stage = 'leveled';
-      this.say('Ремонт опоры', `${p.name} поймал горизонт в нивелир! Теперь закрепите сваркой.`);
-    }
-    this.sync();
-  }
-
-  private l07PylonWeld(p: Player, pylonId: string) {
-    const py = this.l07Pylons[pylonId];
-    if (!py || py.stage !== 'leveled') {
-      this.deny(`l07_${pylonId}`, 'Опора должна быть поднята домкратом и выровнена по нивелиру!');
-      return;
-    }
-    py.stage = 'welded';
-    this.room.giveXp(140, `Опора монорельса закреплена: ${Object.values(this.l07Pylons).filter(x => x.stage === 'welded').length} из ${Object.keys(this.l07Pylons).length}`);
-    const allDone = Object.values(this.l07Pylons).every(x => x.stage === 'welded');
-    this.say('Мастер Ёлка', allDone
-      ? 'Все опоры стоят как струна! Возвращайтесь в депо Изделия — запускаем первый рейс «Стрелы»!'
-      : `Опора сварена! Осталось опор: ${Object.values(this.l07Pylons).filter(x => x.stage !== 'welded').length}.`);
-    this.sync();
-    this.room.saveAll();
-  }
-
-  private l07StartRide(p: Player) {
-    if (this.l07RideActive || this.l07Running) return;
-    if (!this.l07DepoRepaired) { this.deny('l07_depo', 'Сначала почините вагон в депо (Ремонт 40)!'); return; }
-    if (!Object.values(this.l07Pylons).every(x => x.stage === 'welded')) {
-      this.deny('l07_depo', 'Не все опоры отремонтированы — состав сойдёт с пути!');
-      return;
-    }
-    this.l07RideActive = true;
-    this.l07RideT = 0;
-    this.l07RideSpeed = 0.5;
-    this.l07RideTilt = 0;
-    this.l07WagonHp = 100;
-    this.l07Fire = 0;
-    this.l07Threats = 2;
-    this.l07EventAcc = 0;
-    this.l07Roles[p.id] = 'driver';
-    this.l07Panel = 'ride';
-    this.say('Мастер Ёлка', 'ПОЕХАЛИ!! Держите скорость на поворотах, отстреливайте рейдеров и трещоток, и тушите щиток, если задымится!');
-    this.sync();
-  }
-
-  private l07Extinguish(p: Player) {
-    if (!this.l07RideActive) return;
-    this.l07Fire = Math.max(0, this.l07Fire - 35);
-    this.say('Стрела-3', `${p.name} сбил пламя на щитке (огонь: ${Math.round(this.l07Fire)}%).`);
-    this.sync();
-  }
-
-  private l07ShootThreat(p: Player) {
-    if (!this.l07RideActive || this.l07Threats <= 0) return;
-    this.l07Threats--;
-    this.room.giveXp(35, 'Отражён налёт на «Стрелу»');
-    this.say('Стрела-3', `${p.name} снял нападающего с пролёта! Осталось угроз: ${this.l07Threats}.`);
-    this.sync();
-  }
-
-  private l07CompleteRide() {
-    this.l07RideActive = false;
-    this.l07Running = true;
-    this.l07PowerMode = this.leg.get('izdelie_bomb') === 'sun' ? 'sun2' : 'generators';
-    this.leg.setMany({ strela_running: true, strela_power: this.l07PowerMode });
-    this.room.giveXp(1400, 'Монорельс «Стрела» запущен!');
-    this.grantAll({ strela_pass: 1, mural_paint: 1 }, 'Депо «Стрелы»');
-    this.say('Тётя Гайка', '«Стрела» дошла до Горы Мусора! Весь базар сбежался! Кому отдадим управление линией — Сборщикам, Изделию или Синдикату?');
-    this.l07Panel = 'schedule';
-    this.sync();
-    this.room.saveAll();
-  }
-
-  private l07ChooseOwner(p: Player, owner: StrelaOwner) {
-    if (!this.l07Running) return;
-    this.l07Owner = owner;
-    this.leg.set('strela_owner', owner);
-    if (owner === 'scavengers') {
-      this.grantAll({ caps: 250 }, 'Тётя Гайка (доля 10%)');
-      this.say('Тётя Гайка', 'По рукам! 10% с каждого рейса — ваши, а банда ездит бесплатно.');
-    } else if (owner === 'izdelie') {
-      this.say('Мастер Ёлка', 'Изделие сделает проезд бесплатным для бедных и караванщиков. Зотов бы гордился!');
-    } else {
-      this.grantAll({ caps: 900 }, 'Синдикат «Сияние»');
-      this.say('Синдикат', '900 крышек на руки. Не спрашивайте, что поедет в закрытых ночных вагонах…');
-    }
-    this.sync();
-    this.room.saveAll();
-  }
-
-  private l07PaintMural(p: Player, mural: StrelaMural) {
-    if (!this.l07Running) return;
-    this.l07Mural = mural;
-    this.leg.set('strela_mural', mural);
-    const names: Record<StrelaMural, string> = { yolka: 'Ёлку с разводным ключом', mirra: 'Сестру Мирру с колокольчиком', king: 'Короля Покрышек на колесе', gang: 'ваш отряд рядом с довоенными строителями' };
-    this.say('Станция «Стрелы»', `${p.name} дорисовал мозаику: теперь солнце в ладонях держат и новые герои — ${names[mural]}!`);
-    this.sync();
-    this.room.saveAll();
-  }
-
-  private l07FastTravel(p: Player, stationId: 'brod' | 'izdelie' | 'gora') {
-    if (!this.l07Running) return;
-    const targets = { brod: [532, -35], izdelie: [744, 28], gora: [1282, 56] } as const;
-    const [tx, tz] = targets[stationId];
-    p.s.x = tx; p.s.z = tz; p.s.vx = 0; p.s.vz = 0;
-    this.say('Монорельс «Стрела»', `${p.name} прибыл на станцию «${stationId === 'brod' ? 'Ржавый Брод' : stationId === 'izdelie' ? 'Изделие' : 'Гора Мусора'}» (проезд для банды бесплатный).`);
-    this.sync();
-  }
-
-  // ============================================================================
   // L10 · МЕХАНИКА 15 («ПОМНЯЩИЕ»): ПЕРЕДАЧА ИДЁТ В Efir.ts, ЗДЕСЬ — ПОСЛЕДСТВИЯ
   // ============================================================================
 
@@ -1309,50 +1079,6 @@ export class MednogorskController {
       else if (this.l09WasIn && (this.l09AnyJob() || this.l09Blown)) { this.l09WasIn = false; this.l09Escape(this.room.players.get(this.l09InsiderId ?? '') ?? this.room.players.values().next().value!); dirty = true; }
     }
 
-    // 2. L07: откат домкрата в соло на опорах + рейс-оборона + расписание «Стрелы»
-    if (this.isSolo()) {
-      for (const py of Object.values(this.l07Pylons)) {
-        if (py.stage === 'broken' && py.lift > 0) {
-          py.lift = Math.max(0, Math.round((py.lift - dt * 2.5) * 10) / 10);
-        }
-      }
-    }
-
-    if (this.l07RideActive) {
-      const rate = (0.45 + this.l07RideSpeed * 0.95) / STRELA_RUN_DURATION_S;
-      this.l07RideT = Math.min(1, this.l07RideT + rate * dt);
-      const pos = strelaPosAt(this.l07RideT);
-      this.l07TrainX = pos.x; this.l07TrainZ = pos.z; this.l07TrainYaw = pos.yaw;
-      this.l07RideTilt = Math.round(pos.curve * this.l07RideSpeed * 100) / 100;
-      // Слишком высокая скорость на крутом повороте кренит вагон и поджигает проводку
-      if (this.l07RideTilt > 0.58) {
-        this.l07Fire = Math.min(100, this.l07Fire + dt * 9);
-      }
-      if (this.l07Fire > 0) {
-        this.l07WagonHp = Math.max(0, this.l07WagonHp - (this.l07Fire / 100) * dt * 2.8);
-      }
-      if (this.l07Threats > 0) {
-        this.l07WagonHp = Math.max(0, this.l07WagonHp - this.l07Threats * dt * 1.4);
-      }
-      this.l07EventAcc += dt;
-      if (this.l07EventAcc >= 26) {
-        this.l07EventAcc = 0;
-        this.l07Threats = Math.min(4, this.l07Threats + 2);
-        this.l07Fire = Math.min(100, this.l07Fire + 22);
-        this.say('Мастер Ёлка', 'Налёт вдоль пути и искрит щиток! Стрелки — отбивайте, пожарный — хватай огнетушитель!');
-      }
-      if (this.l07WagonHp <= 0) {
-        this.l07RideActive = false;
-        this.say('Мастер Ёлка', 'Вагон встал на пролёте — щиток выгорел! Вернитесь в депо Изделия, перезапустим рейс.');
-      } else if (this.l07RideT >= 1) {
-        this.l07CompleteRide();
-      }
-      dirty = true;
-    } else if (this.l07Running) {
-      const sch = strelaScheduleAt(this.room.worldTime, this.l07PowerMode);
-      this.l07TrainX = sch.x; this.l07TrainZ = sch.z; this.l07TrainYaw = sch.yaw;
-    }
-
     this.efir.update();
 
     this.syncAcc += dt;
@@ -1389,14 +1115,6 @@ export class MednogorskController {
     const nextWp = Math.min(this.l05Waypoint + 1, VITYAZ_ROUTE.length - 1);
     const activeEncounter = VITYAZ_ENCOUNTERS.find(e => (e.waypointIdx === nextWp || e.waypointIdx === this.l05Waypoint) && !this.l05Cleared.has(e.id) && !this.l05Failed.has(e.id)) ?? null;
     const curPass = VITYAZ_PASSWORDS[Math.min(this.l05PasswordsSolved, VITYAZ_PASSWORDS.length - 1)];
-
-    // L07: расписание
-    const sch = strelaScheduleAt(this.room.worldTime, this.l07PowerMode);
-    const scheduleText = this.l07Running
-      ? (sch.running
-          ? `Следует к ст. «${sch.nextStation}» (~${sch.etaMin} игр. мин) · Питание: ${this.l07PowerMode === 'sun2' ? 'Солнце-2 (24/7)' : 'генераторы (07–21)'}`
-          : `Стоянка в депо · ${sch.nextStation}`)
-      : 'Линия не запущена';
 
     return {
       l02: {
@@ -1465,28 +1183,6 @@ export class MednogorskController {
         innocentsKilled: this.l05Innocents,
         proofsShown: [...this.l05Proofs],
         outcome: this.l05Outcome,
-      },
-      l07: {
-        openPanel: this.sees('l07', playerId) ? this.l07Panel : 'none',
-        activePylonId: this.l07ActivePylon,
-        pylons: Object.fromEntries(Object.entries(this.l07Pylons).map(([k, v]) => [k, { ...v }])),
-        depoRepaired: this.l07DepoRepaired,
-        powerMode: this.l07PowerMode,
-        rideActive: this.l07RideActive,
-        rideT: Math.round(this.l07RideT * 1000) / 1000,
-        rideSpeed: this.l07RideSpeed,
-        rideTilt: this.l07RideTilt,
-        wagonHp: Math.round(this.l07WagonHp),
-        fireLevel: Math.round(this.l07Fire),
-        threatsLeft: this.l07Threats,
-        roles: { ...this.l07Roles },
-        running: this.l07Running,
-        owner: this.l07Owner,
-        mural: this.l07Mural,
-        trainX: Math.round(this.l07TrainX * 10) / 10,
-        trainZ: Math.round(this.l07TrainZ * 10) / 10,
-        trainYaw: Math.round(this.l07TrainYaw * 100) / 100,
-        scheduleText,
       },
       l10: { ...this.efir.view(), openPanel: this.l10Open && this.sees('l10', playerId) },
     };
@@ -1558,14 +1254,6 @@ export class MednogorskController {
         proofsShown: [...this.l05Proofs],
         outcome: this.l05Outcome,
       },
-      l07: {
-        pylons: Object.fromEntries(Object.entries(this.l07Pylons).map(([k, v]) => [k, { stage: v.stage, lift: v.lift, levelOffset: v.levelOffset }])),
-        depoRepaired: this.l07DepoRepaired,
-        powerMode: this.l07PowerMode,
-        running: this.l07Running,
-        owner: this.l07Owner,
-        mural: this.l07Mural,
-      },
       l10: this.efir.save(),
     };
   }
@@ -1625,17 +1313,6 @@ export class MednogorskController {
       this.l05Innocents = Number(raw.l05.innocentsKilled ?? 0);
       this.l05Proofs = new Set(raw.l05.proofsShown ?? []);
       this.l05Outcome = raw.l05.outcome ?? null;
-    }
-    if (raw.l07) {
-      this.initPylons();
-      for (const [k, v] of Object.entries(raw.l07.pylons ?? {})) {
-        if (this.l07Pylons[k]) this.l07Pylons[k] = { stage: v.stage, lift: v.lift, levelOffset: v.levelOffset, lifterId: null };
-      }
-      this.l07DepoRepaired = !!raw.l07.depoRepaired;
-      this.l07PowerMode = raw.l07.powerMode === 'sun2' ? 'sun2' : 'generators';
-      this.l07Running = !!raw.l07.running;
-      this.l07Owner = raw.l07.owner ?? null;
-      this.l07Mural = raw.l07.mural ?? null;
     }
     if (raw.l10) this.efir.restore(raw.l10);
   }

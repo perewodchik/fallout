@@ -27,8 +27,8 @@ export function serverAddress(): string {
   return location.port === String(PORT) || !import.meta.env.DEV ? location.host : `${location.hostname}:${PORT}`;
 }
 
-/** Открыто ли окно заданий Медногорска (тарелка, Алтын, ворота, «Витязь», «Стрела», эфир) */
-export const medOpen = (m: any) => !!m && ([m.l02?.openPanel, m.l07?.openPanel].some(v => v && v !== 'none') || [m.l05, m.l08, m.l09, m.l10].some(v => !!v?.openPanel));
+/** Открыто ли окно заданий Медногорска (тарелка, Алтын, ворота, «Витязь», эфир) */
+export const medOpen = (m: any) => !!m && ((m.l02?.openPanel && m.l02.openPanel !== 'none') || [m.l05, m.l08, m.l09, m.l10].some(v => !!v?.openPanel));
 export class Net {
   room!: Room;
   /** Связь потеряна, идёт возвращение */

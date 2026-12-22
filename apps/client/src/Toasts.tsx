@@ -8,7 +8,7 @@ import { modalOpen } from './Pause';
 import { useUI } from './store';
 import { objectiveNow } from './MissionHud';
 
-export const questsNow = (): SideQuest[] => net.quest.done ? [] : sideQuests({ flags: net.quest.flags, legends: net.legends.flags, l05: net.mednogorsk?.l05, l08: net.mednogorsk?.l08, l09: net.mednogorsk?.l09, union: net.union, money: net.legends.flags.r02_outcome ? String(net.legends.flags.r02_outcome) : undefined });
+export const questsNow = (): SideQuest[] => net.quest.done ? [] : sideQuests({ flags: net.quest.flags, legends: net.legends.flags, l05: net.mednogorsk?.l05, l08: net.mednogorsk?.l08, l09: net.mednogorsk?.l09, union: net.union, money: net.legends.flags.r02_outcome ? String(net.legends.flags.r02_outcome) : undefined, vaults: net.vaults });
 /** Выбранное в браслете задание: 'main' — сюжет, id побочного или job:<id> заказа. Только оно справа сверху и на компасе */
 const track = { id: localStorage.getItem('db.track') || 'main' };
 export const pickQuest = (id: string) => { track.id = id; localStorage.setItem('db.track', id); };

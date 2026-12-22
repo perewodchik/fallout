@@ -1182,7 +1182,7 @@ export class ZavtraController {
   private completeZ04(p: Player, path: 'band_win' | 'family_win') {
     if (this.leg.get('card_champion')) return;
     this.leg.setMany({ card_champion: path === 'band_win' ? true : 'family', zavtra_orbita_open: true });
-    const m = this.room.mission; if (m) { m.flags.z04_done = true; m.flags[path === 'band_win' ? 'z04_win' : 'z04_family'] = true; m.flags.z04_seat = false; m.sync(); }
+    const m = this.room.mission; if (m) { m.flags.z04_done = true; if (path === 'band_win') m.flags.z04_win = true; else m.flags.z04_family = true; m.flags.z04_seat = false; m.sync(); }
     this.giveChips(p, path === 'band_win' ? 1500 : 800, 'Турнир арендаторов по «Секачу» (Z04)');
     this.room.giveXp(250, 'Секач по-крупному');
     this.say('Скарлетт «Сияние»', path === 'band_win'

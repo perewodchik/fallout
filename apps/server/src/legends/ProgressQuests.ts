@@ -81,10 +81,11 @@ export class ProgressQuests {
     this.room.saveAll(); return true;
   }
 
-  /** Z04: запись в финал. За Баргузиных бесплатно, иначе 500 жетонов с того, кто говорит */
+  /** Z04: запись в финал. За Баргузиных или если обыграли Скарлетт в M11 — бесплатно, иначе 500 жетонов с того, кто говорит */
   private z04entry(sp: Player | undefined) {
     if (this.m.flags.z04_seat || this.m.flags.z04_done) return true;
-    if (!this.m.flags.z04_ilya) {
+    const freeByM11 = this.m.knows('m11_scarlett_won') || this.room.legends.get('m11_scarlett') === 'won';
+    if (!this.m.flags.z04_ilya && !freeByM11) {
       if (!sp || (sp.inv[CHIP_ITEM_ID] ?? 0) < 500) { this.later(0.5, 'Скарлетт «Сияние»', 'Пятьсот, мои дорогие. Жетонами, у Сберкассы у Арки их меняют. Я не торгуюсь.'); return true; }
       this.room.take(sp, CHIP_ITEM_ID, 500);
     }
