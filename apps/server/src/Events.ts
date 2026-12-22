@@ -62,7 +62,7 @@ export class Events {
     if (m.stage < S.ford || m.done) return;
     const e = this.ev;
     if (!e) {
-      if (this.surfacePlayers().length && (this.next -= DT) <= 0) this.start();
+      if (this.surfacePlayers().length && !this.room.legends?.mednogorsk.efir.live && (this.next -= DT) <= 0) this.start();
       return;
     }
     e.t -= DT;

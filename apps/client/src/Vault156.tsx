@@ -1,7 +1,7 @@
 // Убежище 156 «Тихий Эфир» (уровень 6, x 1510–1760): вид. Столкновения, помещения, точки E и жители — packages/shared/src/vaults/v156.ts.
 // Ярус 1: труба тайного хода, архив, кабинет и радиорубка смотрителя, атриум с кафе и Доской почёта, пост охраны, шлюз с гермоворотами.
 // Ярус 2: жилые блоки, класс, медотсек, сад, парикмахерская, клуб, спортзал, покои смотрителя. Ярус 3: реактор, водоочистка, мастерская, склад, техтоннель.
-// Палитра «Тихого Эфира»: бирюзовый низ стен, песочный верх, оранжевые полосы; лампы тёплые. Мебель — процедурные коробки (моделей пока нет).
+// Палитра «Тихого Эфира»: бирюзовый низ стен, песочный верх, оранжевые полосы; лампы тёплые. Мебель — 50-е (стол совета, шкафы, бобинники, пульт).
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -10,6 +10,7 @@ import { net } from './net';
 import { Build, M, MP, Static, Stencil, Screen, Poster, doorway, tube, wall, wallsIn, type Mat, type Style, type V3 } from './Vault';
 import { SNpc } from './Surface';
 import { useVaultsState } from './VaultsExtra';
+import { PAL } from './style/palette';
 
 const noRay = () => {};
 const FONT = 'Oswald, Bahnschrift, Arial Narrow, sans-serif';
@@ -45,26 +46,249 @@ const TUBES: [number, number, boolean?][] = [[1520, 0], [1534, 0], [1546.5, 0], 
 
 const ceilOver = (b: Box) => { const X = b.w >= b.d, o = 0.7; return Math.max(ceil156(b.x + (X ? 0 : o), b.z + (X ? o : 0)), ceil156(b.x - (X ? 0 : o), b.z - (X ? o : 0))); };
 
+const H = Math.PI / 2;
 function furniture(b: Build, f: Box) {
-  const { x, z, w, d, h } = f, top = (m: Mat) => b.box(m, x, h - 0.03, z, w + 0.06, 0.06, d + 0.06);
+  const { x, z, w, d, h } = f;
   switch (f.kind) {
-    case 'desk': b.box('wood', x, (h - 0.06) / 2, z, w - 0.12, h - 0.06, d - 0.12); top('dark'); b.box('orange', x, 0.12, z, w - 0.1, 0.06, d - 0.1); break;
-    case 'locker': b.box('teal', x, h / 2, z, w, h, d); for (let i = 0, n = Math.max(1, Math.round(Math.max(w, d) / 0.6)); i < n; i++) { const a = -0.5 + (i + 0.5) / n, X = w >= d; b.box('rib', x + (X ? a * w : 0), h / 2, z + (X ? 0 : a * d), X ? 0.03 : d + 0.02, h - 0.1, X ? d + 0.02 : 0.03); } b.box('orange', x, h - 0.1, z, w + 0.02, 0.06, d + 0.02); break;
-    case 'safe': b.box('dark', x, h / 2, z, w, h, d); b.cyl('steel', x, h * 0.6, z + d / 2 + 0.02, 0.12, 0.04, [Math.PI / 2, 0, 0]); break;
-    case 'terminal': b.box('tech', x, h / 2, z, w, h, d); b.box('black', x, h * 0.75, z, w * 0.8, h * 0.3, d + 0.02); break;
-    case 'tape': b.box('tech', x, h / 2, z, w, h, d); for (let i = 0; i < Math.floor(w / 0.9); i++) for (const y of [1.4, 1.75]) b.cyl('black', x - w / 2 + 0.45 + i * 0.9, y, z - d / 2 - 0.01, 0.15, 0.03, [Math.PI / 2, 0, 0], 0.15, 20); break;
-    case 'console': b.box('tech', x, h / 2, z, w, h, d); b.box('dark', x + 0.2, h + 0.08, z, 0.5, 0.06, d - 0.1, [0, 0, 0.35]); for (let i = 0; i < 10; i++) b.box(i % 4 ? 'white' : 'orange', x + 0.2, h + 0.13, z - d / 2 + 0.25 + i * (d - 0.5) / 9, 0.05, 0.04, 0.05); break;
-    case 'bench2': b.box('wood', x, h, z, w, 0.06, d); for (const k of [-0.42, 0.42]) b.box('rib', x + k * w, h / 2, z, 0.06, h, d - 0.06); break;
-    case 'board': b.box('wood', x, h / 2 + 0.4, z, w, h - 0.8, d); break;
+    case 'desk': {
+      // 1) Большой стол совета в атриуме: две резные тумбы, сукно, микрофоны, графин и папки
+      if (Math.abs(x - 1578) < 0.2 && Math.abs(z + 3.4) < 0.2) {
+        b.box('dark', x - 1.35, 0.04, z, 0.72, 0.08, d - 0.36); b.box('dark', x + 1.35, 0.04, z, 0.72, 0.08, d - 0.36);
+        b.box('teal', x - 1.35, (h - 0.14) / 2 + 0.08, z, 0.56, h - 0.14, d - 0.52); b.box('teal', x + 1.35, (h - 0.14) / 2 + 0.08, z, 0.56, h - 0.14, d - 0.52);
+        b.box('wood', x, h - 0.16, z, w - 0.4, 0.14, d - 0.48);
+        b.box('wood', x, h - 0.04, z, w, 0.08, d);
+        b.box('felt', x, h + 0.006, z, w - 0.36, 0.012, d - 0.34);
+        b.box('orange', x, h - 0.085, z, w + 0.02, 0.025, d + 0.02);
+        // микрофоны на гусиных шеях, папки и графин с водой
+        for (const mx of [-1.45, -0.5, 0.5, 1.45]) {
+          b.cyl('dark', x + mx, h + 0.02, z + 0.32, 0.065, 0.03, undefined, 0.055, 10);
+          b.cyl('steel', x + mx, h + 0.14, z + 0.3, 0.01, 0.22, [-0.25, 0, 0], 0.01, 6);
+          b.cyl('steel', x + mx, h + 0.24, z + 0.24, 0.03, 0.06, [H + 0.2, 0, 0], 0.024, 8);
+        }
+        b.box('cream', x - 0.9, h + 0.025, z - 0.15, 0.32, 0.03, 0.24, [0, 0.18, 0]);
+        b.box('red', x + 0.85, h + 0.025, z - 0.18, 0.3, 0.03, 0.22, [0, -0.22, 0]);
+        b.cyl('glass', x, h + 0.12, z - 0.1, 0.075, 0.22, undefined, 0.05, 12);
+        b.cyl('glass', x + 0.18, h + 0.05, z - 0.06, 0.035, 0.09, undefined, 0.04, 10);
+        break;
+      }
+      // 2) Стойка кафе в атриуме: цоколь, рифлёный фасад с полосой, столешница, кофеварка и витрина
+      if (Math.abs(x - 1569.5) < 0.2 && Math.abs(z - 8.4) < 0.2) {
+        b.box('dark', x, 0.06, z, w - 0.08, 0.12, d - 0.1);
+        b.box('teal', x, h / 2 + 0.02, z, w - 0.04, h - 0.16, d - 0.06);
+        b.box('orange', x, h * 0.62, z - d / 2 - 0.006, w - 0.02, 0.07, 0.02);
+        b.box('cream', x, h * 0.42, z - d / 2 - 0.006, w - 0.02, 0.05, 0.02);
+        for (let i = -3; i <= 3; i++) b.box('rib', x + i * 0.56, h / 2, z - d / 2 - 0.004, 0.03, h - 0.2, 0.02);
+        b.box('cream', x, h - 0.03, z, w + 0.06, 0.06, d + 0.08);
+        // кофеварка с краниками и стопка кружек
+        b.cyl('steel', x - 1.0, h + 0.24, z + 0.05, 0.16, 0.44, undefined, 0.15, 14);
+        b.cyl('dark', x - 1.0, h + 0.48, z + 0.05, 0.14, 0.05, undefined, 0.05, 12);
+        for (let k = 0; k < 4; k++) b.cyl('cream', x + 1.15 + k * 0.14, h + 0.055, z + 0.08, 0.042, 0.09, undefined, 0.045, 10);
+        break;
+      }
+      // 3) Столик с радиоприёмником под тряпкой в радиорубке
+      if (Math.abs(x - 1562.6) < 0.2 && Math.abs(z - 10.2) < 0.2) {
+        b.box('wood', x, h - 0.03, z, w, 0.06, d);
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.box('rib', x + sx * (w / 2 - 0.08), (h - 0.06) / 2, z + sz * (d / 2 - 0.08), 0.06, h - 0.06, 0.06);
+        b.box('tech', x - 0.05, h + 0.18, z, 0.58, 0.34, 0.36);
+        b.box('amber', x - 0.14, h + 0.23, z - 0.185, 0.28, 0.09, 0.012);
+        b.cyl('dark', x + 0.14, h + 0.22, z - 0.185, 0.04, 0.03, [H, 0, 0], 0.04, 10);
+        b.cyl('steel', x + 0.2, h + 0.56, z + 0.08, 0.008, 0.52);
+        b.box('burlap', x + 0.16, h + 0.2, z + 0.05, 0.46, 0.36, 0.42, [0.06, 0.12, -0.08]);
+        break;
+      }
+      // 4) Обычные столы: двухтумбовые (широкие) или на 4 ножках с ящиками и фаской
+      b.box('wood', x, h - 0.03, z, w + 0.04, 0.06, d + 0.04);
+      b.box('orange', x, h - 0.075, z, w - 0.04, 0.03, d - 0.04);
+      if (w >= 1.7) {
+        const pw = Math.min(0.54, w * 0.24), pd = d - 0.12, ph = h - 0.08;
+        for (const s of [-1, 1]) {
+          const px = x + s * (w / 2 - pw / 2 - 0.06);
+          b.box('dark', px, 0.04, z, pw, 0.08, pd);
+          b.box('teal', px, 0.08 + (ph - 0.08) / 2, z, pw - 0.02, ph - 0.08, pd - 0.02);
+          for (const dy of [0.24, 0.5]) for (const fz of [-1, 1]) {
+            b.box('cream', px, dy, z + fz * (pd / 2), pw - 0.08, 0.18, 0.015);
+            b.box('steel', px, dy, z + fz * (pd / 2 + 0.015), 0.14, 0.022, 0.02);
+          }
+        }
+        b.box('wood', x, h * 0.56, z, w - pw * 2 - 0.12, h * 0.48, 0.05);
+      } else {
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.box('rib', x + sx * (w / 2 - 0.07), (h - 0.06) / 2, z + sz * (d / 2 - 0.07), 0.06, h - 0.06, 0.06);
+        b.box('teal', x, h - 0.16, z, w - 0.16, 0.18, d - 0.16);
+      }
+      break;
+    }
+    case 'locker': {
+      // Стиральные машины в парикмахерской (1678.8, 8.3)
+      if (Math.abs(x - 1678.8) < 0.2 && Math.abs(z - 8.3) < 0.2) {
+        for (const dx of [-0.4, 0.4]) {
+          b.box('cream', x + dx, h / 2, z, 0.74, h, d - 0.04);
+          b.box('teal', x + dx, h - 0.12, z - d / 2 - 0.005, 0.72, 0.16, 0.02);
+          b.torus('steel', x + dx, h * 0.48, z - d / 2, 0.22, 0.032, [0, 0, 0]);
+          b.cyl('glass', x + dx, h * 0.48, z - d / 2 - 0.01, 0.19, 0.03, [H, 0, 0], 0.19, 14);
+          b.cyl('dark', x + dx - 0.22, h - 0.12, z - d / 2 - 0.02, 0.035, 0.02, [H, 0, 0], 0.035, 8);
+        }
+        break;
+      }
+      // Архивные открытые стеллажи (x < 1552): стальной каркас + полки + цветные папки
+      if (x < 1552) {
+        const X = w >= d, L = X ? w : d, T = X ? d : w;
+        b.box('dark', x, 0.05, z, w, 0.1, d);
+        for (const s of [-1, 1]) for (const t of [-1, 1]) b.box('rib', x + (X ? s * (L / 2 - 0.04) : t * (T / 2 - 0.04)), h / 2, z + (X ? t * (T / 2 - 0.04) : s * (L / 2 - 0.04)), 0.06, h, 0.06);
+        for (let r = 0; r < 4; r++) {
+          const sy = 0.14 + r * 0.56;
+          b.box('tech', x, sy, z, w - 0.04, 0.04, d - 0.04);
+          const n = Math.floor((L - 0.24) / 0.22);
+          for (let k = 0; k < n; k++) {
+            const p = -L / 2 + 0.18 + k * 0.22, fh = 0.34 + ((k + r) % 3) * 0.04;
+            b.box((['cream', 'teal', 'orange', 'blue', 'red'] as Mat[])[(k + r * 2) % 5], x + (X ? p : 0), sy + 0.02 + fh / 2, z + (X ? 0 : p), X ? 0.15 : T - 0.16, fh, X ? T - 0.16 : 0.15);
+          }
+        }
+        b.box('orange', x, h - 0.04, z, w + 0.02, 0.08, d + 0.02);
+        break;
+      }
+      // Типовой шкаф 50-х: цоколь, дверцы с жалюзи вентиляции, ручки, карниз
+      const X = w >= d, L = X ? w : d, n = Math.max(1, Math.round(L / 0.65));
+      b.box('dark', x, 0.05, z, w - 0.04, 0.1, d - 0.04);
+      b.box('teal', x, 0.1 + (h - 0.18) / 2, z, w, h - 0.18, d);
+      b.box('orange', x, h - 0.04, z, w + 0.04, 0.08, d + 0.04);
+      for (let i = 0; i < n; i++) {
+        const a = -0.5 + (i + 0.5) / n, cx = x + (X ? a * w : 0), cz = z + (X ? 0 : a * d);
+        if (i > 0) {
+          const sep = -0.5 + i / n;
+          b.box('rib', x + (X ? sep * w : 0), h / 2, z + (X ? 0 : sep * d), X ? 0.03 : w + 0.02, h - 0.2, X ? d + 0.02 : 0.03);
+        }
+        // ручка и верхние/нижние жалюзи на обеих сторонах шкафа
+        for (const s of [-1, 1]) {
+          if (X) {
+            b.box('steel', cx + 0.16, h * 0.52, cz + s * (d / 2 + 0.015), 0.025, 0.16, 0.025);
+            for (const ly of [h - 0.26, h - 0.34, 0.26]) b.box('dark', cx, ly, cz + s * (d / 2 + 0.008), Math.min(0.36, w / n - 0.16), 0.025, 0.012);
+          } else {
+            b.box('steel', cx + s * (w / 2 + 0.015), h * 0.52, cz + 0.16, 0.025, 0.16, 0.025);
+            for (const ly of [h - 0.26, h - 0.34, 0.26]) b.box('dark', cx + s * (w / 2 + 0.008), ly, cz, 0.012, 0.025, Math.min(0.36, d / n - 0.16));
+          }
+        }
+      }
+      break;
+    }
+    case 'safe': {
+      b.box('dark', x, 0.06, z, w + 0.04, 0.12, d + 0.04);
+      b.box('rib', x, h / 2 + 0.02, z, w, h - 0.08, d);
+      b.box('dark', x, h / 2 + 0.02, z + d / 2 + 0.015, w - 0.12, h - 0.2, 0.03);
+      b.torus('steel', x, h * 0.56, z + d / 2 + 0.055, 0.14, 0.02, [0, 0, 0]);
+      for (let k = 0; k < 3; k++) b.box('steel', x, h * 0.56, z + d / 2 + 0.055, 0.022, 0.26, 0.02, [0, 0, k * Math.PI / 3]);
+      b.cyl('gold', x + w * 0.22, h * 0.72, z + d / 2 + 0.035, 0.045, 0.025, [H, 0, 0], 0.045, 10);
+      for (const hy of [h * 0.28, h * 0.76]) b.cyl('dark', x - w / 2 + 0.04, hy, z + d / 2 + 0.03, 0.028, 0.12, undefined, 0.028, 8);
+      break;
+    }
+    case 'terminal': {
+      b.box('dark', x, 0.05, z, w, 0.1, d);
+      b.box('tech', x, h * 0.34, z, w - 0.04, h * 0.58, d - 0.04);
+      b.box('teal', x, h * 0.8, z - d * 0.06, w * 0.84, h * 0.42, d * 0.76);
+      b.box('black', x, h * 0.82, z + d * 0.33, w * 0.68, h * 0.28, 0.03);
+      b.box('lampG', x, h * 0.84, z + d * 0.35, w * 0.54, 0.025, 0.01);
+      b.box('dark', x, h * 0.58, z + d * 0.32, w * 0.74, 0.06, d * 0.26, [0.22, 0, 0]);
+      for (let k = 0; k < 4; k++) b.box(k === 0 ? 'orange' : 'cream', x - w * 0.24 + k * w * 0.16, h * 0.62, z + d * 0.36, 0.07, 0.025, 0.05);
+      break;
+    }
+    case 'tape': {
+      // Стена бобинников радиорубки (7 стоек с магнитными катушками, лентой, VU-индикаторами и тумблерами)
+      const n = Math.max(2, Math.round(w / 1.0)), bw = w / n;
+      b.box('dark', x, 0.06, z, w + 0.02, 0.12, d + 0.02);
+      b.box('tech', x, 0.12 + (h - 0.22) / 2, z, w, h - 0.22, d);
+      b.box('orange', x, h - 0.05, z, w + 0.04, 0.1, d + 0.04);
+      for (let i = 0; i < n; i++) {
+        const bx = x - w / 2 + (i + 0.5) * bw, fz = z - d / 2;
+        if (i > 0) b.box('rib', x - w / 2 + i * bw, h / 2, fz - 0.01, 0.035, h - 0.22, 0.03);
+        // нижняя решётка усилителя
+        for (let k = 0; k < 5; k++) b.box('dark', bx, 0.26 + k * 0.1, fz - 0.012, bw - 0.18, 0.032, 0.015);
+        // полоса VU-индикаторов и ручек управления
+        b.box('dark', bx, 0.94, fz - 0.018, bw - 0.12, 0.24, 0.025);
+        for (const dx of [-0.22, 0.22]) {
+          b.box('amber', bx + dx, 0.98, fz - 0.032, 0.18, 0.1, 0.01);
+          b.cyl('cream', bx + dx, 0.87, fz - 0.038, 0.032, 0.025, [H, 0, 0], 0.032, 8);
+        }
+        b.box('red', bx, 0.88, fz - 0.035, 0.05, 0.04, 0.02);
+        // ниша лентопротяга с двумя катушками и натянутой магнитной лентой
+        b.box('dark', bx, 1.58, fz - 0.012, bw - 0.14, 0.82, 0.02);
+        for (const rx of [-0.22, 0.22]) {
+          b.cyl('steel', bx + rx, 1.72, fz - 0.038, 0.18, 0.024, [H, 0, 0], 0.18, 16);
+          b.cyl('black', bx + rx, 1.72, fz - 0.048, 0.135, 0.02, [H, 0, 0], 0.135, 14);
+          b.cyl('orange', bx + rx, 1.72, fz - 0.06, 0.048, 0.025, [H, 0, 0], 0.048, 10);
+        }
+        // ролики и блок магнитных головок + полоска ленты
+        b.box('steel', bx, 1.32, fz - 0.045, 0.16, 0.1, 0.05);
+        for (const gx of [-0.24, 0.24]) b.cyl('steel', bx + gx, 1.34, fz - 0.042, 0.028, 0.04, [H, 0, 0], 0.028, 8);
+        b.box('black', bx, 1.35, fz - 0.045, 0.48, 0.022, 0.01);
+      }
+      break;
+    }
+    case 'console': {
+      // Пульт радиорубки «ЭФИР»: тумбы с проёмом для ног, наклонный микшер с ползунками, мост приборов и студийный микрофон
+      b.box('dark', x, 0.05, z, w, 0.1, d);
+      for (const s of [-1, 1]) b.box('teal', x, 0.48, z + s * (d / 2 - 0.28), w - 0.08, 0.82, 0.48);
+      b.box('tech', x - 0.22, 0.5, z, 0.42, 0.84, d - 0.1);
+      b.box('dark', x + 0.08, h - 0.04, z, w - 0.1, 0.08, d, [0, 0, -0.22]);
+      // фейдеры и ручки на наклонной панели
+      const ch = 8;
+      for (let i = 0; i < ch; i++) {
+        const cz = z - d / 2 + 0.26 + i * (d - 0.52) / (ch - 1);
+        b.box('black', x + 0.18, h + 0.005, cz, 0.28, 0.012, 0.025, [0, 0, -0.22]);
+        b.box(i % 3 === 0 ? 'orange' : 'cream', x + 0.14 + (i % 3) * 0.06, h + 0.03, cz, 0.04, 0.04, 0.05, [0, 0, -0.22]);
+        b.cyl('steel', x - 0.06, h + 0.05, cz, 0.03, 0.04, [0, 0, -0.22], 0.03, 8);
+      }
+      // верхний приборный мост с 4 стрелочными индикаторами и микрофоном на стойке
+      b.box('tech', x - 0.3, h + 0.22, z, 0.28, 0.38, d - 0.12);
+      for (let k = 0; k < 4; k++) b.box(k === 0 ? 'lampG' : 'amber', x - 0.15, h + 0.25, z - 0.78 + k * 0.52, 0.02, 0.14, 0.32);
+      b.cyl('dark', x + 0.24, h + 0.02, z - 0.35, 0.07, 0.03, undefined, 0.06, 10);
+      b.cyl('steel', x + 0.24, h + 0.18, z - 0.35, 0.012, 0.3, [0, 0, -0.3]);
+      b.cyl('steel', x + 0.32, h + 0.33, z - 0.35, 0.04, 0.09, [0, 0, H - 0.2], 0.032, 10);
+      break;
+    }
+    case 'bench2': {
+      b.box('wood', x, h, z, w, 0.07, d);
+      b.box('wood', x, h + 0.32, z + d / 2 - 0.04, w, 0.26, 0.05, [-0.14, 0, 0]);
+      for (const k of [-0.42, 0, 0.42]) {
+        b.box('rib', x + k * w, h / 2, z, 0.07, h, d - 0.08);
+        b.box('rib', x + k * w, h + 0.18, z + d / 2 - 0.04, 0.05, 0.38, 0.05);
+      }
+      break;
+    }
+    case 'board': {
+      b.box('wood', x, h / 2 + 0.4, z, w, h - 0.8, d);
+      b.box('orange', x, h - 0.04, z, w + 0.08, 0.08, d + 0.06);
+      b.box('wood', x, 0.82, z, w + 0.08, 0.06, d + 0.16);
+      break;
+    }
     case 'pillar': b.box('teal', x, 3.25, z, w, 6.5, d); b.box('slab', x, 0.5, z, w + 0.3, 1, d + 0.3); b.box('orange', x, 1.06, z, w + 0.28, 0.1, d + 0.28); b.box('rib', x, 6.3, z, w + 0.4, 0.4, d + 0.4); break;
-    case 'bed': b.box('rib', x, h * 0.35, z, w, h * 0.7, d); b.box('cloth', x, h * 0.75, z, w - 0.08, 0.16, d - 0.1); b.box('white', x, h * 0.8, z - Math.sign(z) * (d / 2 - 0.3), w - 0.2, 0.12, 0.4); if (h > 1) { b.box('cloth', x, h, z, w - 0.08, 0.14, d - 0.1); for (const s of [-1, 1]) b.box('rib', x + s * w / 2, h / 2 + 0.1, z, 0.06, h + 0.2, d); } break;
-    case 'crate': if (Math.abs(z) > 4 && x > 1660 && x < 1672) { b.box('green', x, h / 2, z, w, h, d); b.box('soil', x, h - 0.04, z, w - 0.12, 0.08, d - 0.12); for (let k = 0; k < 30; k++) { const px = x - w / 2 + 0.15 + rnd() * (w - 0.3), pz = z - d / 2 + 0.15 + rnd() * (d - 0.3), hh = 0.15 + rnd() * 0.3; b.box('leaf', px, h + hh / 2, pz, 0.14, hh, 0.004, [rnd() * 0.6 - 0.3, rnd() * 3, 0]); } b.box('grow', x, 2.3, z, w * 0.8, 0.04, d * 0.9); } else b.box('crateBox', x, h / 2, z, w, h, d); break;
-    case 'frame': b.box('rib', x, h / 2, z, w, 0.08, d); for (const s of [-1, 1]) b.box('steel', x + s * (w / 2 - 0.05), h / 2, z, 0.08, h, 0.08); b.box('steel', x, h - 0.04, z, w, 0.08, 0.08); b.box('black', x, 0.5, z, w * 0.7, 0.2, d * 0.7); break;
-    case 'reactor': b.cyl('teal', x, 0.6, z, w / 2, 1.2, undefined, w / 2 + 0.1, 28); b.cyl('rib', x, 3.2, z, w / 2 - 0.4, 4, undefined, w / 2 - 0.4, 28); b.cyl('orange', x, 1.3, z, w / 2 + 0.02, 0.12, undefined, w / 2 + 0.02, 28); b.cyl('rib', x, 5.4, z, w / 2, 0.6, undefined, w / 2, 28); break;
-    case 'tank': b.cyl('pipe', x, h / 2, z, w / 2, h, undefined, w / 2, 20); b.cyl('orange', x, h * 0.7, z, w / 2 + 0.02, 0.1, undefined, w / 2 + 0.02, 20); break;
-    case 'tub': { b.cyl('orange', x, h * 0.36, z, w * 0.4, h * 0.72, undefined, w * 0.5, 16); b.cyl('soil', x, h * 0.72, z, w * 0.46, 0.04, undefined, w * 0.46, 16); b.cyl('wood', x, h + 0.35, z, 0.04, 0.8);
+    case 'bed': {
+      const tiers = h > 1 ? [0.36, 1.28] : [0.36];
+      for (const ty of tiers) {
+        b.box('rib', x, ty, z, w, 0.07, d);
+        b.box('cream', x, ty + 0.1, z, w - 0.08, 0.14, d - 0.1);
+        b.box('cloth', x, ty + 0.14, z + Math.sign(z) * 0.22, w - 0.04, 0.08, d * 0.62);
+        b.box('white', x, ty + 0.2, z - Math.sign(z) * (d / 2 - 0.32), w - 0.22, 0.1, 0.36);
+      }
+      const postH = h > 1 ? 1.82 : 0.88;
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) b.cyl('rib', x + sx * (w / 2 - 0.04), postH / 2, z + sz * (d / 2 - 0.04), 0.028, postH, undefined, 0.028, 8);
+      b.box('teal', x, 0.64, z - Math.sign(z) * (d / 2 - 0.04), w - 0.08, 0.44, 0.04);
+      break;
+    }
+    case 'crate': if (Math.abs(z) > 4 && x > 1660 && x < 1672) { b.box('green', x, h / 2, z, w, h, d); b.box('soil', x, h - 0.04, z, w - 0.12, 0.08, d - 0.12); for (let k = 0; k < 30; k++) { const px = x - w / 2 + 0.15 + rnd() * (w - 0.3), pz = z - d / 2 + 0.15 + rnd() * (d - 0.3), hh = 0.15 + rnd() * 0.3; b.box('leaf', px, h + hh / 2, pz, 0.14, hh, 0.004, [rnd() * 0.6 - 0.3, rnd() * 3, 0]); } b.box('grow', x, 2.3, z, w * 0.8, 0.04, d * 0.9); } else { b.box('crateBox', x, h / 2, z, w, h, d); b.box('wood', x, h - 0.04, z, w + 0.04, 0.08, d + 0.04); b.box('rib', x, h / 2, z, w + 0.02, 0.08, d + 0.02); } break;
+    case 'frame': {
+      // Спортзал: силовая рама со скамьёй и штангой с блинами
+      b.box('dark', x, 0.05, z, w, 0.1, d);
+      b.box('leather', x, 0.46, z + 0.12, 0.36, 0.1, d - 0.36);
+      for (const sz of [-0.55, 0.55]) b.box('rib', x, 0.24, z + sz, 0.28, 0.4, 0.06);
+      for (const s of [-1, 1]) { b.box('steel', x + s * (w / 2 - 0.06), h / 2, z - 0.35, 0.07, h, 0.07); b.box('orange', x + s * (w / 2 - 0.06), h * 0.72, z - 0.28, 0.08, 0.06, 0.16); }
+      b.cyl('steel', x, h * 0.75, z - 0.26, 0.022, w + 0.3, [0, 0, H], 0.022, 8);
+      for (const s of [-1, 1]) for (const o of [0.06, 0.13]) b.cyl('dark', x + s * (w / 2 + o), h * 0.75, z - 0.26, 0.18 - o * 0.3, 0.04, [0, 0, H], 0.18 - o * 0.3, 12);
+      break;
+    }
+    case 'reactor': b.cyl('teal', x, 0.6, z, w / 2, 1.2, undefined, w / 2 + 0.1, 24); b.cyl('rib', x, 3.2, z, w / 2 - 0.4, 4, undefined, w / 2 - 0.4, 24); b.cyl('orange', x, 1.3, z, w / 2 + 0.02, 0.12, undefined, w / 2 + 0.02, 24); b.cyl('rib', x, 5.4, z, w / 2, 0.6, undefined, w / 2, 24); break;
+    case 'tank': b.cyl('pipe', x, h / 2, z, w / 2, h, undefined, w / 2, 18); b.cyl('orange', x, h * 0.7, z, w / 2 + 0.02, 0.1, undefined, w / 2 + 0.02, 18); break;
+    case 'tub': { b.cyl('orange', x, h * 0.36, z, w * 0.4, h * 0.72, undefined, w * 0.5, 14); b.cyl('soil', x, h * 0.72, z, w * 0.46, 0.04, undefined, w * 0.46, 14); b.cyl('wood', x, h + 0.35, z, 0.04, 0.8);
       for (let k = 0; k < 14; k++) { const a = k * 2.4, y = h + 0.4 + rnd() * 0.9; b.box('leaf', x + Math.cos(a) * 0.22, y, z + Math.sin(a) * 0.22, 0.3, 0.22, 0.004, [rnd() * 0.8 - 0.4, a, 0.3]); } break; }
-    case 'barrel': b.cyl('rust', x, h / 2, z, w / 2, h, undefined, w / 2, 16); for (const y of [0.2, h - 0.2]) b.cyl('rib', x, y, z, w / 2 + 0.02, 0.05, undefined, w / 2 + 0.02, 16); b.cyl('hazard', x, h * 0.55, z, w / 2 + 0.01, 0.16, undefined, w / 2 + 0.01, 16); break;
+    case 'barrel': b.cyl('rust', x, h / 2, z, w / 2, h, undefined, w / 2, 14); for (const y of [0.2, h - 0.2]) b.cyl('rib', x, y, z, w / 2 + 0.02, 0.05, undefined, w / 2 + 0.02, 14); b.cyl('hazard', x, h * 0.55, z, w / 2 + 0.01, 0.16, undefined, w / 2 + 0.01, 14); break;
     case 'vent': b.box('rib', x, h / 2, z, w, h, d); b.box('grate', x, h / 2, z - d / 2 - 0.01, w - 0.2, h - 0.2, 0.02, undefined, 0.5); break;
     default: b.box('tech', x, h / 2, z, w, h, d);
   }
@@ -80,17 +304,24 @@ function make156(b: Build) {
   for (const f of V156_BOXES) if (f.kind !== 'wall') furniture(b, f);
   decor(b);
   for (const [x, z] of TUBES) tube(b, x, ceil156(x, z) - 0.1, z, 1.4, Math.abs(z) < 3);
-  // труба тайного хода: бетонные кольца, лужи, скобы-лестница к люку
+  // труба тайного хода: бетонные кольца, лужи, скобы-лестница к люку, гнездо летучих мышей и нора кротокрыса
   for (let x = 1512; x < 1541; x += 2.4) { b.box('rib', x, 2.2, -1.42, 0.3, 4.4, 0.2); b.box('rib', x, 2.2, 1.42, 0.3, 4.4, 0.2); b.box('rib', x, 4.25, 0, 0.3, 0.3, 3.2); }
   for (let y = 0.5; y < 4.2; y += 0.42) b.box('steel', 1510.35, y, 0, 0.06, 0.05, 0.8); b.cyl('dark', 1511.2, 4.4, 0, 0.6, 0.1); b.box('glass', 1522, 0.005, 0.3, 2.4, 0.01, 1.4); b.pipe('rust', 1510.4, -1.2, 1541, -1.2, 3.6, 0.12);
-  // архив: стол с зелёной лампой, папки
+  // нора кротокрыса у края трубы и мышеловка с костью в архиве
+  b.cyl('soil', 1538.8, 0.14, -1.15, 0.52, 0.28, undefined, 0.26, 12); b.cyl('black', 1538.8, 0.26, -1.15, 0.2, 0.06, undefined, 0.2, 10);
+  b.box('wood', 1546.2, 0.815, 3.2, 0.16, 0.025, 0.24, [0, 0.35, 0]); b.torus('steel', 1546.2, 0.835, 3.2, 0.05, 0.008, [H, 0, 0.35]);
+  // спящие летучие мыши под рёбрами потолка трубы (силуэты, вверху вне прохода)
+  for (const [bx, bz] of [[1519.2, -0.7], [1524.0, 0.8], [1528.8, -0.5], [1533.6, 0.6]]) {
+    b.cyl('dark', bx, 4.02, bz, 0.06, 0.22, undefined, 0.09, 8); b.box('black', bx, 4.03, bz, 0.16, 0.18, 0.04, [0, 0.4, 0]);
+  }
+  // архив: стол с зелёной лампой и печатной машинкой
   b.cyl('green', 1547, 0.95, 3.0, 0.16, 0.2, undefined, 0.05); b.cyl('dark', 1547, 0.84, 3.0, 0.1, 0.04);
-  for (let i = 0; i < 24; i++) b.box((['cream', 'teal', 'orange', 'white'] as Mat[])[i % 4], 1542.4 + (i % 8) * 0.32, 0.5 + Math.floor(i / 8) * 0.7, -4.15, 0.22, 0.5, 0.36);
+  b.box('dark', 1547.6, 0.88, 3.25, 0.34, 0.14, 0.28); b.cyl('black', 1547.6, 0.97, 3.36, 0.035, 0.32, [0, 0, H]); b.box('cream', 1547.6, 1.06, 3.37, 0.22, 0.18, 0.01, [-0.25, 0, 0]);
   // кабинет: ковёр, кресло, аквариум
   b.box('red', 1558.6, 0.006, -0.6, 4.6, 0.012, 3.2); b.box('leather', 1558.6, 0.5, -3.2, 0.8, 1.0, 0.7); b.box('glass', 1556, 1.4, 4.4, 1.9, 0.6, 0.5); b.box('cold', 1556, 1.12, 4.4, 1.8, 0.04, 0.45);
-  // атриум: эмблема на полу, кафе (кофемашина, витрина), столики-табуреты, лестничная клетка
+  // атриум: эмблема на полу, кафе (витрина, козырёк, холодильник), столики-табуреты, лестничная клетка
   b.cyl('teal', 1578, 0.004, 0, 4.2, 0.008, undefined, 4.2, 64); b.add('orange', new THREE.RingGeometry(4.2, 4.45, 72), [1578, 0.012, 0], [-Math.PI / 2, 0, 0]);
-  b.box('steel', 1568.5, 1.35, 8.5, 0.5, 0.6, 0.4); b.box('glass', 1570.5, 1.3, 8.2, 1.4, 0.5, 0.3); b.box('teal', 1569.5, 2.8, 11.7, 4.2, 0.5, 0.4); b.box('dark', 1565.2, 1, 11.4, 0.9, 2, 0.7);
+  b.box('glass', 1570.5, 1.3, 8.2, 1.2, 0.46, 0.3); b.box('teal', 1569.5, 2.8, 11.7, 4.2, 0.5, 0.4); b.box('cream', 1565.2, 1, 11.4, 0.9, 2, 0.7); b.box('steel', 1565.58, 1.15, 11.02, 0.04, 0.36, 0.04);
   for (const [x, z] of [[1573, 6.2], [1574.4, 8.6]]) for (const [dx, dz] of [[0.9, 0], [-0.9, 0], [0, 0.9]]) { b.cyl('rib', x + dx, 0.25, z + dz, 0.04, 0.5); b.cyl('orange', x + dx, 0.5, z + dz, 0.2, 0.05, undefined, 0.2, 16); }
   for (let i = 0; i < 10; i++) b.box('steel', 1578, 0.12 - i * 0.0001 + 0.0001, 12.6 + i * 0.32, 5.6, 0.04, 0.3); b.box('black', 1578, -0.5, 15.2, 5.8, 0.05, 1.6);
   // пост охраны: решётка оружейной, мониторы дежурного; шлюз: разметка и душ
@@ -220,6 +451,57 @@ function Gate156Npc({ id }: { id: string }) {
   return <group ref={g}><SNpc n={n} /></group>;
 }
 
+/** Ручной кротокрыс «Шуршик» у норы в трубе: коренастое тело на лапах, розовая морда с резцами, хвост, шевелит носом */
+function MoleRat156() {
+  const g = useRef<THREE.Group>(null!), head = useRef<THREE.Group>(null!), tail = useRef<THREE.Mesh>(null!);
+  const mp = MP();
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime;
+    if (head.current) { head.current.rotation.y = Math.sin(t * 2.1) * 0.24; head.current.rotation.x = Math.sin(t * 4.5) * 0.06; }
+    if (tail.current) tail.current.rotation.y = Math.sin(t * 3.2) * 0.28;
+    if (g.current) g.current.position.y = Math.max(0, Math.sin(t * 3.8)) * 0.015;
+  });
+  return <group position={[1538.8, 0, -0.9]} rotation-y={0.65} ref={g}>
+    {/* Коренастое тело с опорой на 4 лапы (y = 0) */}
+    <mesh position={[0, 0.19, 0]} rotation-x={H} material={mp.leather} raycast={noRay}><capsuleGeometry args={[0.14, 0.24, 5, 10]} /></mesh>
+    <mesh position={[0, 0.22, -0.06]} material={mp.rust} raycast={noRay}><sphereGeometry args={[0.135, 10, 8]} /></mesh>
+    {[[-0.12, 0.12], [0.12, 0.12], [-0.11, -0.13], [0.11, -0.13]].map(([px, pz], i) => (
+      <group key={i} position={[px, 0.06, pz]}>
+        <mesh material={mp.skin} raycast={noRay}><boxGeometry args={[0.065, 0.12, 0.09]} /></mesh>
+        <mesh position={[0, -0.045, 0.045]} material={mp.cream} raycast={noRay}><boxGeometry args={[0.07, 0.03, 0.04]} /></mesh>
+      </group>
+    ))}
+    {/* Голова, морда, пара крупных резцов и уши */}
+    <group ref={head} position={[0, 0.21, 0.24]}>
+      <mesh material={mp.skin} raycast={noRay}><sphereGeometry args={[0.11, 10, 8]} /></mesh>
+      <mesh position={[0, -0.015, 0.1]} rotation-x={H} material={mp.skin} raycast={noRay}><cylinderGeometry args={[0.045, 0.075, 0.12, 8]} /></mesh>
+      <mesh position={[0, -0.01, 0.165]} material={mp.red} raycast={noRay}><sphereGeometry args={[0.025, 6, 6]} /></mesh>
+      {[-0.022, 0.022].map((tx, i) => <mesh key={i} position={[tx, -0.065, 0.13]} material={mp.cream} raycast={noRay}><boxGeometry args={[0.018, 0.055, 0.016]} /></mesh>)}
+      {[-0.065, 0.065].map((ex, i) => <mesh key={i} position={[ex, 0.04, 0.07]} material={mp.black} raycast={noRay}><sphereGeometry args={[0.016, 6, 6]} /></mesh>)}
+      {[-0.09, 0.09].map((ux, i) => <mesh key={i} position={[ux, 0.07, -0.02]} material={mp.skin} raycast={noRay}><boxGeometry args={[0.035, 0.055, 0.025]} /></mesh>)}
+    </group>
+    <mesh ref={tail} position={[0, 0.14, -0.3]} rotation-x={-0.35} material={mp.skin} raycast={noRay}><cylinderGeometry args={[0.012, 0.032, 0.26, 6]} /></mesh>
+  </group>;
+}
+
+/** Вращающиеся катушки главного бобинника радиорубки во время эфира */
+function StudioReels() {
+  const r0 = useRef<THREE.Group>(null!), r1 = useRef<THREE.Group>(null!);
+  const mp = MP();
+  useFrame((_, dt) => {
+    const sp = net.quest.flags.v156_news ? 2.4 : 0.35;
+    if (r0.current) r0.current.rotation.z -= dt * sp;
+    if (r1.current) r1.current.rotation.z -= dt * sp * 1.15;
+  });
+  return <group position={[1557, 1.72, 10.135]}>
+    {([[-0.22, r0], [0.22, r1]] as const).map(([dx, ref], i) => (
+      <group key={i} ref={ref} position={[dx, 0, 0]}>
+        {[0, 1, 2].map(k => <mesh key={k} rotation-z={k * Math.PI / 3} material={mp.orange} raycast={noRay}><boxGeometry args={[0.3, 0.022, 0.012]} /></mesh>)}
+      </group>
+    ))}
+  </group>;
+}
+
 /** Всё Убежище 156 (внутри OnLevel 6): заодно держит столкновения портрета и ворот в такт флагам */
 export function Vault156() {
   useFrame(() => { const f = net.quest.flags; setV156Doors(!!f.v156_portrait_open, !!f.v156_gate_open); });
@@ -229,25 +511,25 @@ export function Vault156() {
     <Static make={make156} top={4.4} />
     <Colliders156 />
     <group ref={g => { if (g) tier.current[0] = g; }}>
-      <Portrait /><Gate /><Board /><OnAir />
-      <Stencil text="156" pos={[1578, 0.03, 0]} w={3} h={2.2} color="#e88234" />
-      <Stencil text="ТИШИНА — ЭТО ПОРЯДОК" pos={[1578, 5.2, 11.72]} rot={[0, Math.PI, 0]} w={8} h={0.8} color="#e88234" />
-      <Stencil text="ЖИЛОЙ ЯРУС ↓" pos={[1578, 3.0, 11.7]} rot={[0, Math.PI, 0]} w={3} h={0.5} color="#ffd7a3" />
+      <Portrait /><Gate /><Board /><OnAir /><MoleRat156 /><StudioReels />
+      <Stencil text="156" pos={[1578, 0.03, 0]} w={3} h={2.2} color={PAL.amber} />
+      <Stencil text="ТИШИНА — ЭТО ПОРЯДОК" pos={[1578, 5.2, 11.72]} rot={[0, Math.PI, 0]} w={8} h={0.8} color={PAL.amber} />
+      <Stencil text="ЖИЛОЙ ЯРУС ↓" pos={[1578, 3.0, 11.7]} rot={[0, Math.PI, 0]} w={3} h={0.5} color={PAL.lampWarm} />
       <Stencil text="ПОСТ · ШЛЮЗ" pos={[1589.5, 0.03, 0]} rot={[-Math.PI / 2, 0, -Math.PI / 2]} w={2.6} h={0.5} arrow={1} />
-      <Stencil text="КАБИНЕТ СМОТРИТЕЛЯ" pos={[1564.3, 3, 0]} rot={[0, Math.PI / 2, 0]} w={3} h={0.4} color="#ffd7a3" />
-      <Stencil text="РАДИОРУБКА" pos={[1564.3, 2.4, 8]} rot={[0, Math.PI / 2, 0]} w={1.8} h={0.36} color="#ffd7a3" />
-      <Stencil text="АРХИВ" pos={[1541.3, 3.6, 0]} rot={[0, Math.PI / 2, 0]} w={1.4} h={0.4} color="#c9bfa6" />
-      <Screen pos={[1554.82, 1.25, 7.6]} rot={[0, Math.PI / 2, -0.3]} w={0.7} h={0.4} kind={1} color="#7fffb0" />
+      <Stencil text="КАБИНЕТ СМОТРИТЕЛЯ" pos={[1564.3, 3, 0]} rot={[0, Math.PI / 2, 0]} w={3} h={0.4} color={PAL.lampWarm} />
+      <Stencil text="РАДИОРУБКА" pos={[1564.3, 2.4, 8]} rot={[0, Math.PI / 2, 0]} w={1.8} h={0.36} color={PAL.lampWarm} />
+      <Stencil text="АРХИВ" pos={[1541.3, 3.6, 0]} rot={[0, Math.PI / 2, 0]} w={1.4} h={0.4} color={PAL.cream} />
+      <Screen pos={[1554.82, 1.25, 7.6]} rot={[0, Math.PI / 2, -0.3]} w={0.7} h={0.4} kind={1} color={PAL.radGreen} />
       <Poster pos={[1591.7, 2.2, -8]} rot={-Math.PI / 2} kind={2} s={1.3} /><Poster pos={[1564.3, 2.2, -8]} rot={Math.PI / 2} kind={0} s={1.3} />
     </group>
     <group ref={g => { if (g) tier.current[1] = g; }}>
-      {ROOMS2.map(r => <Stencil key={r.id} text={r.name.toUpperCase()} pos={[r.door, 3.05, r.side === 'n' ? -1.72 : 1.72]} rot={[0, r.side === 'n' ? 0 : Math.PI, 0]} w={Math.min(5, 0.42 * r.name.length)} h={0.42} color="#ffd7a3" />)}
+      {ROOMS2.map(r => <Stencil key={r.id} text={r.name.toUpperCase()} pos={[r.door, 3.05, r.side === 'n' ? -1.72 : 1.72]} rot={[0, r.side === 'n' ? 0 : Math.PI, 0]} w={Math.min(5, 0.42 * r.name.length)} h={0.42} color={PAL.lampWarm} />)}
       <Stencil text="АТРИУМ ↑" pos={[1625.6, 0.03, 0]} rot={[-Math.PI / 2, 0, Math.PI / 2]} w={2} h={0.5} />
       <Stencil text="ТЕХЯРУС ↓" pos={[1700.6, 0.03, 0]} rot={[-Math.PI / 2, 0, -Math.PI / 2]} w={2} h={0.5} />
       <Poster pos={[1648, 2.2, -2.27]} kind={1} s={1.1} /><Poster pos={[1676, 2.2, 2.27]} rot={Math.PI} kind={3} s={1.1} />
     </group>
     <group ref={g => { if (g) tier.current[2] = g; }}>
-      {ROOMS3.map(r => <Stencil key={r.id} text={r.name.toUpperCase()} pos={[r.door, 3.05, r.side === 'n' ? -1.72 : 1.72]} rot={[0, r.side === 'n' ? 0 : Math.PI, 0]} w={Math.min(5, 0.42 * r.name.length)} h={0.42} color="#ffd7a3" />)}
+      {ROOMS3.map(r => <Stencil key={r.id} text={r.name.toUpperCase()} pos={[r.door, 3.05, r.side === 'n' ? -1.72 : 1.72]} rot={[0, r.side === 'n' ? 0 : Math.PI, 0]} w={Math.min(5, 0.42 * r.name.length)} h={0.42} color={PAL.lampWarm} />)}
       <Stencil text="ЖИЛОЙ ЯРУС ↑" pos={[1716.6, 0.03, 0]} rot={[-Math.PI / 2, 0, Math.PI / 2]} w={2.4} h={0.5} />
       <ReactorGlow />
     </group>
@@ -255,7 +537,10 @@ export function Vault156() {
   </group>;
 }
 function ReactorGlow() {
-  const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#0a2a30', emissive: '#4fe0d0', emissiveIntensity: 1.6 }), []);
-  useFrame(({ clock }) => { mat.emissiveIntensity = 1.4 + Math.sin(clock.elapsedTime * 1.3) * 0.3; });
-  return <mesh position={[1726, 2.6, -7.5]} material={mat} raycast={noRay}><cylinderGeometry args={[1.1, 1.1, 2.2, 24]} /></mesh>;
+  const mat = useRef<THREE.MeshStandardMaterial>(null!);
+  useFrame(({ clock }) => { if (mat.current) mat.current.emissiveIntensity = 1.4 + Math.sin(clock.elapsedTime * 1.3) * 0.3; });
+  return <mesh position={[1726, 2.6, -7.5]} raycast={noRay}>
+    <cylinderGeometry args={[1.1, 1.1, 2.2, 24]} />
+    <meshStandardMaterial ref={mat} color={PAL.navy} emissive={PAL.neonTeal} emissiveIntensity={1.6} />
+  </mesh>;
 }

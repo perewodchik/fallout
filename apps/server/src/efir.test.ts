@@ -72,7 +72,7 @@ test('загрузка на каждой сцене: передача продо
   }
 });
 test('погиб во время передачи — встаёт в студии, эфир на месте; второй вошёл посреди сцены', () => {
-  const o = air(); tune(o); until(o.r, 'фургон', () => o.efir.van === 'jam'); o.r.damagePlayer?.(o.p, 9999); o.r.mission.wipeT = 0; until(o.r, 'встал', () => o.p.state === PS.Ok && o.p.hp > 0, 90);
+  const o = air(); tune(o); until(o.r, 'фургон', () => o.efir.van === 'jam'); o.r.hurt(o.p, 9999, -1); until(o.r, 'встал', () => o.p.state === PS.Ok && o.p.hp > 0, 90);
   assert.ok(Math.hypot(o.p.s.x - VOLNA.studio[0], o.p.s.z - VOLNA.studio[1]) < 12, `в студии: ${o.p.s.x},${o.p.s.z}`); assert.equal(o.efir.scene, 1); assert.ok(o.efir.live); o.ps.push(o.join('B')); pay(o); song(o); peace(o); word(o, 'own_word', 'Да');
 });
 test('пульт: четыре разных голоса, живые считаются, цель ведёт к одному ближайшему и по каждой сцене', () => {

@@ -5,7 +5,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { HUTS, ROOMS, THINGS, floorAt, levelAt, terrainAt, type Box, type Hut, type Thing, TOWN_PROPS } from '@db/shared';
-import { Build, Static, type Mat } from './Vault';
+import { Build, MP, Static, type Mat } from './Vault';
 import { on, type Local } from './Points';
 import { house } from './Dream163';
 import { Inst, Sign, type P } from './Surface';
@@ -173,7 +173,27 @@ const DRAW: Record<string, Draw> = {
     o.box('yellow', 0, 12.8, 0.4, 1.7, 1.5, 1.9).box('glass', 0, 12.9, 1.38, 1.4, 0.9, 0.05).box('dark', 0, 13.65, 0.3, 2, 0.1, 2.3);
     for (const s of [-0.4, 0.4]) o.box('orange', s, 14.3, -5, 0.14, 0.14, 12.5, [0.06, 0, 0]).box('orange', s, 14.1, 3.6, 0.14, 0.14, 4.5);
     for (let i = 0; i < 12; i++) o.box('orange', 0, 14.1 + i * 0.05, -i, 0.07, 0.07, 1.2, [0, i % 2 ? 0.7 : -0.7, 0]);
-    o.box('concrete', 0, 13.6, 5.2, 1.5, 1.3, 1.1).cyl('dark', 0, 10.2, -10.6, 0.025, 9).box('yellow', 0, 5.6, -10.6, 0.5, 0.5, 0.5).cyl('rust', 0, 5.1, -10.6, 0.9, 0.4).box('rust', 0.3, 4.6, -10.6, 1.4, 0.8, 1, [0.3, 0.4, 0.2]).ball('red', 0, 14.9, -11, 0.14);
+    // противовес, трос и тяжёлая шайба электромагнита с медной обмоткой, цепями и прилипшим ломом
+    o.box('concrete', 0, 13.6, 5.2, 1.5, 1.3, 1.1).cyl('dark', 0, 10.6, -10.6, 0.03, 7.6).box('yellow', 0, 6.6, -10.6, 0.46, 0.48, 0.46);
+    for (let k = 0; k < 3; k++) {
+      const a = k * Math.PI * 2 / 3;
+      o.cyl('steel', Math.cos(a) * 0.42, 5.85, -10.6 + Math.sin(a) * 0.42, 0.02, 1.15, [Math.sin(a) * 0.45, 0, -Math.cos(a) * 0.45], 0.02, 6);
+    }
+    o.cyl('dark', 0, 5.22, -10.6, 1.05, 0.34, undefined, 1.05, 18).ring('hazard', 0, 5.22, -10.6, 1.06, 0.08, [H, 0, 0]).ring('copper', 0, 5.38, -10.6, 0.72, 0.09, [H, 0, 0]);
+    o.box('rust', 0.25, 4.78, -10.6, 1.35, 0.56, 0.95, [0.18, 0.4, 0.14]).box('teal', -0.4, 4.7, -10.4, 0.7, 0.4, 0.5, [-0.2, 0.7, 0.1]).ball('red', 0, 14.9, -11, 0.14);
+  },
+  /** Гидравлический пресс Горы Мусора: тяжёлая станина, цилиндр, пульт и брикеты спрессованного металла */
+  scrapPress: o => {
+    o.box('concrete', 0, 0.12, 0, 2.8, 0.24, 2.2);
+    o.box('rust', 0, 0.58, 0, 2.2, 0.68, 1.5).box('dark', 0, 0.95, 0, 1.8, 0.08, 1.1);
+    for (const sx of [-1.02, 1.02]) o.box('rib', sx, 1.4, 0, 0.24, 2.3, 1.2).box('hazard', sx, 1.4, 0.62, 0.22, 0.28, 0.04);
+    o.box('rib', 0, 2.48, 0, 2.4, 0.3, 1.3).cyl('steel', 0, 1.98, 0, 0.26, 0.8, undefined, 0.26, 14).cyl('orange', 0, 2.86, 0, 0.34, 0.55, undefined, 0.34, 14);
+    o.box('steel', 0, 1.52, 0, 1.55, 0.16, 0.96);
+    // смятый тюк металлолома прямо под прессом и два готовых брикета сбоку
+    o.box('teal', 0, 1.2, 0, 1.15, 0.44, 0.85, [0, 0.06, 0]).box('rust', 0.12, 1.24, 0.08, 0.75, 0.38, 0.62, [0, -0.14, 0]);
+    o.box('rust', -1.05, 0.48, 0.9, 0.58, 0.46, 0.54, [0, 0.18, 0]).box('orange', -0.45, 0.46, 0.92, 0.52, 0.44, 0.52, [0, -0.1, 0]);
+    // пульт управления с рычагами
+    o.box('tech', 1.22, 0.68, 0.72, 0.36, 1.1, 0.42).box('red', 1.22, 1.28, 0.72, 0.12, 0.08, 0.12).cyl('steel', 1.12, 1.38, 0.72, 0.02, 0.28, [0.25, 0, 0], 0.02, 6);
   },
   noodle: o => {
     o.box('wood', 0, 0.5, 0.2, 4, 1, 0.7).box('steel', 0, 1.03, 0.2, 4.1, 0.06, 0.8); for (const s of [-1.9, 1.9]) o.box('wood', s, 1.3, -0.8, 0.1, 2.6, 0.1).box('wood', s, 1.3, 0.6, 0.1, 2.6, 0.1);
@@ -295,9 +315,32 @@ function AppleLeaves({ list }: { list: Thing[] }) {
   }, [list]);
   return mesh && <primitive object={mesh} />;
 }
+/** Жужжащие пчёлы вокруг ульев Хутора Пасечника (1 InstancedMesh) */
+function HutorBees() {
+  const hives = useMemo(() => THINGS.hutor.filter(t => t[0] === 'hive2').map(([, x, z]) => [x, z] as const), []);
+  const count = hives.length * 6;
+  const ref = useRef<THREE.InstancedMesh>(null!);
+  const tmp = useMemo(() => ({ m: new THREE.Matrix4(), p: new THREE.Vector3(), q: new THREE.Quaternion(), s: new THREE.Vector3(1, 1, 1) }), []);
+  useFrame(({ clock }) => {
+    const im = ref.current; if (!im) return;
+    const t = clock.elapsedTime;
+    for (let i = 0; i < count; i++) {
+      const [hx, hz] = hives[i % hives.length], ph = i * 1.73;
+      const a = t * (2.2 + (i % 3) * 0.6) + ph, r = 0.42 + Math.sin(t * 1.9 + ph) * 0.22;
+      tmp.p.set(hx + Math.cos(a) * r, 0.75 + Math.sin(t * 4.2 + ph) * 0.25 + (i % 2) * 0.2, hz + Math.sin(a) * r);
+      tmp.m.compose(tmp.p, tmp.q, tmp.s);
+      im.setMatrixAt(i, tmp.m);
+    }
+    im.instanceMatrix.needsUpdate = true;
+  });
+  return <instancedMesh ref={ref} args={[undefined, undefined, count]} material={MP().amber} raycast={() => {}}>
+    <boxGeometry args={[0.045, 0.032, 0.06]} />
+  </instancedMesh>;
+}
 const TOWN_MAKE = Object.keys(THINGS).map(id => ({ id, make: make(id) }));
 export function TownLife() {
   return <group name="townlife">{TOWN_MAKE.map(({ id, make }) => <Near key={id} list={THINGS[id]}><Static make={make} /><AppleLeaves list={THINGS[id]} />
+    {id === 'hutor' && <HutorBees />}
     {PROPS[id].map(([n, l]) => <Inst key={n} name={n} list={l} />)}
     {SIGNS[id].map(([text, at, ry, w, sub, posts], i) => <group key={i}><Sign text={text} pos={at} rot={ry} w={w} sub={sub} />{posts && <SignPosts at={at} ry={ry} w={w} />}</group>)}</Near>)}</group>;
 }
