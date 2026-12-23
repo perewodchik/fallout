@@ -529,11 +529,19 @@ function makeKotlovan(k: Kit) {
   // списанный трамвай на шпалах: облезлый красный, выбитые окна, печная труба и бельё — в нём живут
   const [wx, wz] = TRAM_WRECK;
   for (const o of [-3.2, 0, 3.2]) k.box('planks', W(wx), 0.12, wz + o, 2.6, 0.24, 0.3);
-  k.box(K('wreckPaint'), W(wx), 1.5, wz, 2.4, 2.4, 9); k.box('cream', W(wx), 2.86, wz, 2.5, 0.32, 9.2); k.box('dark', W(wx), 0.42, wz, 2.0, 0.36, 8);
-  for (let i = 0; i < 6; i++) { const oz = wz - 3.5 + i * 1.4; for (const s of [-1, 1]) k.box(r() < 0.35 ? 'planks' : 'glass', W(wx + s * 1.21), 2.0, oz, 0.04, 0.9, 1.1); }
-  for (let i = 0; i < 7; i++) k.box('rust', W(wx + (r() < 0.5 ? -1.22 : 1.22)), 0.8 + r() * 1.4, wz - 4 + r() * 8, 0.03, 0.3 + r() * 0.5, 0.4 + r() * 0.8);
+  // кузов со скруглёнными торцами: низ и пояс над окнами коралловые, кремовая полоса, окна поясом между стойками, крыша в два уступа
+  const plan = (w: number, l: number, rr: number, h: number) => { const s = new THREE.Shape(), a = w / 2, b = l / 2; s.moveTo(-a + rr, -b); s.lineTo(a - rr, -b); s.quadraticCurveTo(a, -b, a, -b + rr); s.lineTo(a, b - rr); s.quadraticCurveTo(a, b, a - rr, b); s.lineTo(-a + rr, b); s.quadraticCurveTo(-a, b, -a, b - rr); s.lineTo(-a, -b + rr); s.quadraticCurveTo(-a, -b, -a + rr, -b);
+    return new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false, curveSegments: 6 }).rotateX(-Math.PI / 2); };
+  k.add(K('wreckPaint'), plan(2.4, 9.2, 0.55, 1.0), W(wx), 0.5, wz); k.add('cream', plan(2.44, 9.24, 0.57, 0.1), W(wx), 1.42, wz); k.add('dark', plan(2.32, 9.12, 0.52, 1.0), W(wx), 1.5, wz); k.add(K('wreckPaint'), plan(2.4, 9.2, 0.55, 0.32), W(wx), 2.45, wz);
+  k.add('cream', plan(2.5, 9.3, 0.6, 0.14), W(wx), 2.77, wz); k.add('cream', plan(1.9, 8.4, 0.6, 0.16), W(wx), 2.91, wz); k.box('dark', W(wx), 0.42, wz, 2.0, 0.36, 8);
+  for (const s of [-1, 1]) for (let i = 0; i <= 6; i++) k.box(K('wreckPaint'), W(wx + s * 1.17), 1.98, wz - 4.1 + i * 1.367, 0.07, 0.96, 0.16);
+  for (const s of [-1, 1]) { const fz2 = wz + s * 4.57; for (const o of [-0.62, 0, 0.62]) k.box(K('wreckPaint'), W(wx + o), 1.98, fz2, 0.08, 0.96, 0.08); k.box(s < 0 ? 'glass' : 'planks', W(wx - 0.31), 1.98, fz2, 0.54, 0.8, 0.05); k.box('glass', W(wx + 0.31), 1.98, fz2, 0.54, 0.8, 0.05);   // лобовое стекло; сзади половина забита доской
+    k.cyl('steel', W(wx), 1.05, wz + s * 4.62, 0.17, 0.08, 0.17, 16, [Math.PI / 2, 0, 0]); k.cyl('dark', W(wx), 1.05, wz + s * 4.665, 0.13, 0.03, 0.13, 16, [Math.PI / 2, 0, 0]); k.box('rust', W(wx), 0.56, wz + s * 4.64, 1.7, 0.16, 0.14); }   // фара без стекла, буфер
+  for (const [s, o] of [[-1, -3.9], [-1, 3.9], [1, 3.9]] as const) { k.box('rust', W(wx + s * 1.205), 1.32, wz + o * 0.86, 0.03, 1.6, 0.78); k.box('dark', W(wx + s * 1.225), 1.32, wz + o * 0.86, 0.02, 1.5, 0.04); k.box('steel', W(wx + s * 1.3), 0.42, wz + o * 0.86, 0.24, 0.05, 0.8); }   // двери-гармошки и подножки
+  for (let i = 0; i < 6; i++) { const oz = wz - 3.5 + i * 1.4; for (const s of [-1, 1]) k.box(r() < 0.35 ? 'planks' : 'glass', W(wx + s * 1.18), 1.98, oz + 0.07, 0.04, 0.86, 1.1); }
+  for (let i = 0; i < 7; i++) k.box('rust', W(wx + (r() < 0.5 ? -1.21 : 1.21)), 0.85 + r() * 0.3, wz - 2.4 + r() * 4.8, 0.03, 0.2 + r() * 0.3, 0.3 + r() * 0.5);
   k.cyl('rust', W(wx + 0.6), 3.6, wz + 2.6, 0.08, 1.2, 0.08, 8); k.cyl('dark', W(wx + 0.6), 4.25, wz + 2.6, 0.14, 0.1, 0.12, 8);
-  plaque(k, 'tramPlate', W(wx), 2.86, wz - 4.62, 1.6, 0.26, Math.PI, 'cream');
+  plaque(k, 'tramPlate', W(wx), 2.61, wz - 4.64, 1.25, 0.24, Math.PI, 'cream');
   for (const s of [-1, 1]) k.cyl('planks', W(wx + s * 3.2), 1.0, wz + 1, 0.05, 2.0, 0.05, 6); k.cyl('dark', W(wx), 1.95, wz + 1, 0.008, 6.4, 0.008, 4, [0, 0, Math.PI / 2]);
   for (let i = 0; i < 5; i++) k.box(i % 2 ? 'canvasG' : 'cream', W(wx - 2.4 + i * 1.1), 1.55, wz + 1, 0.7, 0.8, 0.02);
   // щит свалки
@@ -596,6 +604,7 @@ function makeIzobilieDress(k: Kit) {
     k.box(K('bronze'), W(fx), 2.0, fz, 1.6, 2.5, 0.06, ry); k.box(K('glassD'), W(gx), 2.0, gz, 1.36, 2.26, 0.02, ry);
     const [mx, mz] = at(R + 0.11); k.box('gold', W(mx), 2.0, mz, 0.05, 2.26, 0.03, ry); k.box('gold', W(mx), 2.55, mz, 1.36, 0.05, 0.03, ry);
   }
+  for (const s of [-1, 1]) { k.box('steel', W(cx + s * 2.3), 4.75, cz + R + 0.44, 0.1, 1.5, 0.1); k.box('steel', W(cx + s * 2.3), 5.2, cz + R - 0.2, 0.06, 0.06, 1.3); }   // вывеска над козырьком — на стойках
   for (const s of [-1, 1]) { const wx = cx + s * 6.5, fz = cz + 7;   // крылья 4 × 14 м, высота 3
     plaque(k, s < 0 ? 'vitr0' : 'vitr1', W(wx), 1.4, fz + 0.04, 3.2, 1.8, 0, 'bronze');
     k.box(K('graniteDark'), W(wx), 0.25, fz + 0.04, 4.0, 0.5, 0.08);

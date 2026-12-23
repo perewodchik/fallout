@@ -74,7 +74,7 @@ export function interactHidden(it: Interactable): boolean {
 /** Ближайший предмет, с которым можно взаимодействовать сейчас (та же проверка, что на сервере, кроме навыка) */
 export const nearInteract = () => chosen<Interactable>('point');
 source('point', () => {
-  const q = net.quest, out: Cand[] = []; if (net.vitals.state !== PS.Ok || q.done) return out;
+  const q = net.quest, out: Cand[] = []; if (net.vitals.state !== PS.Ok || q.done || net.sits[net.id]) return out;   // сидя E — только встать
   for (const it of INTERACT) {
     if (!it.stages.includes(q.stage)) continue;
     if (it.id === 'hvat' && q.hvat !== 'idle') continue;
@@ -209,7 +209,7 @@ export function MissionHud() {
       {net.pick.open && net.pick.picker === net.id && net.pick.sweet !== undefined && <Lockpick st={net.pick} />}
       {net.pick.open && net.pick.picker !== net.id && <div className="flash">{net.roster.get(net.pick.picker)?.name} вскрывает сейф — прикройте</div>}
       {net.hack.open && (net.hack.hacker === net.id || nearTerminal(net.hack.id)) && <Hack />}
-      {q.ev && !q.done && <div className="evlabel">{q.ev.name}<span>{EVENTS[q.ev.kind].hint ?? ''}</span></div>}
+      {q.ev && !q.done && !net.serp.size && <div className="evlabel">{q.ev.name}<span>{EVENTS[q.ev.kind].hint ?? ''}</span></div>}
       {q.ev?.kind === 'storm' && <div className="storm" />}
       <Radio />
       <HubPanel />

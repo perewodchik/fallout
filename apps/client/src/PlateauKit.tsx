@@ -79,6 +79,8 @@ const LAWN = PAL.lawn, HEDGE = PAL.hedge, LEAF = PAL.leafDark;   // зелень
 const stucco = (c: string, tile = 3) => pbr('white_stucco_02', tile, { color: pale(c, 0.2), rough: 0.95, soft: 0.35 });   // зерно приглушено: крупная «наждачка» читалась пробкой
 /** Светлый материал из тёмной фактуры: цвет выше единицы осветляет картинку (гранит Poly Haven почти чёрный) */
 const lit = (name: string, tile: number, k: [number, number, number]) => { const m = pbr(name, tile).clone(); m.color.setRGB(...k); return m; };
+/** Брезент под цвет: свой набор tarp_canvas, развёртка в метрах из координат (полотнища кладут коробками и своей геометрией) */
+const canvas = (c: string) => { const m = pbr('tarp_canvas', 1.6, { color: pale(c, 0.12), proj: true }); m.side = THREE.DoubleSide; return m; };
 export function makeMats() {
   return {
     concrete: pbr('cracked_concrete_wall', 3, { color: '#dcd3bc', soft: 0.4 }),
@@ -105,14 +107,14 @@ export function makeMats() {
     waste: wasteGround() /* плато снаружи стены: песок, грунт и улица одним шейдером (wasteGround.ts) */,
     dirt: pbr('dry_ground_rocks', 6, { color: '#a08a6c' }), rock: pbr('dry_ground_rocks', 10, { color: '#9a7f62' }),
     steel: std({ color: '#a7b0bb', metalness: 0.75, roughness: 0.32 }) /* нержавейка города гладкая: рифлёный лист был на столбах, рельсах и турникетах */, dark: std({ color: '#1d2430', metalness: 0.7, roughness: 0.45 }), black: std({ color: '#0b0c0e', roughness: 0.9 }),
-    gold: std({ color: '#e0b040', metalness: 0.82, roughness: 0.28, emissive: '#5a3a06', emissiveIntensity: 0.3 }),
+    gold: std({ color: mix(PAL.mustard, PAL.rust, 0.22), metalness: 1, roughness: 0.3, envMapIntensity: 2.2, emissive: PAL.rustDark, emissiveIntensity: 0.25 }),
     glass: std({ color: '#6fc3e0', transparent: true, opacity: 0.42, roughness: 0.08, metalness: 0.3, side: THREE.DoubleSide, depthWrite: false }),
     water: std({ color: '#2b7d9c', transparent: true, opacity: 0.82, roughness: 0.06, metalness: 0.2 }),
     // эмаль Выставки матовая (STYLE §3: шероховатость мира 0,7–1,0): при 0,5–0,6 тумбы, будки и вывески блестели пластмассой
     red: std({ color: '#b5382b', roughness: 0.78 }), blue: std({ color: '#2f5f90', roughness: 0.75, metalness: 0.15 }), teal: std({ color: '#2f8f88', roughness: 0.75 }),
     mint: std({ color: '#9ad4bd', roughness: 0.8 }), pink: std({ color: '#e08aa4', roughness: 0.8 }), sky: std({ color: '#86b8d8', roughness: 0.8 }), mustard: std({ color: '#d9a62c', roughness: 0.78 }),
     rust: pbr('rusty_metal_02', 2, { color: '#b08070', metal: 0.5 }), iron: pbr('rusty_corrugated_iron', 2, { color: '#a89584', metal: 0.4 }), planks: pbr('weathered_planks', 1.6),
-    shutter: pbr('painted_metal_shutter', 2, { color: '#9fb0b8', metal: 0.4 }), canvasR: std({ color: '#a8463a', roughness: 0.95, side: THREE.DoubleSide }), canvasG: std({ color: '#5d7a48', roughness: 0.95, side: THREE.DoubleSide }),
+    shutter: pbr('painted_metal_shutter', 2, { color: '#9fb0b8', metal: 0.4 }), canvasR: canvas(mix(PAL.coral, PAL.rust, 0.25)), canvasG: canvas(mix(PAL.grass, PAL.hedge, 0.3)),   // брезент с нитью и грязью: голый цвет на тентах и палатках читался пластмассой
     // штукатурка домов Сто первого: выгоревшая эмаль поверх бетона (палитра, разбавленная кремом); узор трещин смягчён (soft),
     // иначе город завтрашнего дня на кадрах стенда читался скалой из песчаника
     stucCream: pbr('cracked_concrete_wall', 3, { color: PAL.cream, soft: 0.4 }), stucSand: pbr('cracked_concrete_wall', 3, { color: PAL.sand, soft: 0.4 }),
@@ -186,6 +188,19 @@ export function Built({ make }: { make: (k: Kit) => void }) {
   const ms = useMemo(() => { const k = new Kit(); make(k); return k.meshes(); }, [make]);
   useEffect(() => () => ms.forEach(m => m.geometry.dispose()), [ms]);
   return <>{ms.map((m, i) => <primitive key={i} object={m} />)}</>;
+}
+/** Полотнище: w вдоль x, d вдоль z, в середине провисает на sag м (меньше нуля — вздуто), кромки чуть волной. Лежит в y = 0 */
+export function clothGeo(w: number, d: number, sag: number, seed = 0) {
+  const g = new THREE.BufferGeometry().copy(new THREE.PlaneGeometry(w, d, 6, 4).rotateX(-Math.PI / 2) as THREE.BufferGeometry), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const u = p.getX(i) / w * 2, v = p.getZ(i) / d * 2; p.setY(i, -sag * (1 - u * u) * (1 - v * v * 0.55) + Math.sin(u * 5 + v * 3 + seed) * 0.012); }
+  g.computeVertexNormals(); return g;
+}
+/** Узел с пожитками: мешок из тряпки — приплюснутый, в складках, сверху завязан */
+export function bundleGeo(r: number, seed: number) {
+  const g = new THREE.BufferGeometry().copy(new THREE.SphereGeometry(r, 14, 10) as THREE.BufferGeometry), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x), t = y / r, k = 1 + Math.sin(a * 5 + seed) * 0.07 * (0.4 + Math.max(0, t)) + Math.sin(a * 2 + seed * 2) * 0.09, neck = t > 0.75 ? 0.75 : 1;
+    p.setXYZ(i, x * k * 1.12 * neck, (t < -0.55 ? -0.55 : t > 0.75 ? 0.62 + (t - 0.75) * 1.5 : t * 0.83) * r, z * k * neck); }
+  g.computeVertexNormals(); return g;
 }
 export const rnd = (seed: number) => { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); };
 

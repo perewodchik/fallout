@@ -6,8 +6,9 @@ import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { bySize, trimFar } from './geoDetail';
 import * as THREE from 'three';
-import { PLATEAU, PLATEAU_X0, ARCH_KASSY, CARAVANS, ALL_SHACKS, SLUM_FENCES, fenceSpans, SLUM_FRONT, SLUM_SHOPS, SLUM_FRONT_Z, LIDA_SHACK, houseDoorDx, houseRoom, shopCounter, shopThings, shopWalk, SHOP_FLOOR, slumFrontH, SLUM_ROAD, ARCH_PLAZA, ROAD_HOLES, SERP_POINTERS, POINTER_Z, RULES_SIGN, BAR, SLUM_BUMPS, ARCH_VENDORS, SLUM_POOR, vendorStall, KASSA, shackCells, shackFurniture, shackCellAt, type ShackCell, SLUM_GUIDES, GUIDE_H, guideY, TURN_ROTORS, TURNSTILES, turnstileX, rideTime, TOP_STATION_PLAT, TOP_STATION_STAIRS, SERP_GATE_Z, SLUM_DEEP_LAMPS, SLUM_DEEP_FIRES, SLUM_DEEP_BENCHES } from '@db/shared';
-import { Kit, MT, W, rnd, noRay, std, type MK } from './PlateauKit';
+import { PLATEAU, PLATEAU_X0, ARCH_KASSY, CARAVANS, ALL_SHACKS, SLUM_FENCES, fenceSpans, SLUM_FRONT, SLUM_SHOPS, SLUM_FRONT_Z, LIDA_SHACK, houseDoorDx, houseRoom, shopCounter, shopThings, shopWalk, SHOP_FLOOR, slumFrontH, SLUM_ROAD, ARCH_PLAZA, ROAD_HOLES, SERP_POINTERS, POINTER_Z, RULES_SIGN, BAR, SLUM_BUMPS, ARCH_VENDORS, SLUM_POOR, vendorStall, KASSA, shackCells, shackFurniture, shackCellAt, type ShackCell, SLUM_GUIDES, GUIDE_H, guideY, TURN_ROTORS, TURNSTILES, turnstileX, rideTime, TOP_STATION_PLAT, TOP_STATION_STAIRS, SERP_GATE_Z, SLUM_DEEP_LAMPS, SLUM_DEEP_FIRES, SLUM_DEEP_BENCHES, SLUM_YARD } from '@db/shared';
+import { Kit, MT, W, rnd, noRay, std, clothGeo, type MK } from './PlateauKit';
+import { Fire, type Hearth } from './Fire';
 import { makeMonorailCar } from './MonorailTrain';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { pbr } from './pbr';
@@ -97,8 +98,7 @@ function makeGroundSlum(kk: Kit) {
   // кочки, щебень и бой у стены и вдоль южной обочины: по низким идут, высокие — куча с коробкой (slums.ts)
   SLUM_BUMPS.forEach(([x, z, rad, h], i) => { k.add(i % 3 ? 'loam' : 'gravel', mound(rad, h, i), W(x), 0, z);
     for (let j = 0; j < 3; j++) { const a = r() * 6.3, d = r() * rad * 0.7; k.box(j % 2 ? 'concrete' : 'patch', W(x + Math.cos(a) * d), h * 0.55, z + Math.sin(a) * d, 0.3 + r() * 0.4, 0.08, 0.2 + r() * 0.3, r() * 3); } });
-  // пыльные пятна суглинка по всему пустырю: плато не стол
-  for (let i = 0; i < 70; i++) { const x = E.x0 + 6 + r() * (E.x1 - E.x0 - 12), z = SLUM_FRONT_Z + 18 + r() * (E.z1 - SLUM_FRONT_Z - 24); k.add(r() < 0.5 ? 'loam' : 'gravel', disc(1.5 + r() * 3.5, 12, 0.3, i), W(x), 0.012, z); }
+  // пятна суглинка и щебня по пустырю — SoftGround
 }
 
 // ——— край плато и архитектурные границы города (#112, #125, #186, #200): город на скале, а не летающий стол ———
@@ -813,6 +813,75 @@ function makeLandmarks(kk: Kit) {
 }
 
 // ——— Насыщение глубины Сто первого (#078, #185, #186): фонари в переулках, жаровни, скамьи, дорожки вдоль южной границы ———
+// ——— задние стены (Ю4): часовня, клиника и глухие спины лачуг со стороны переулков ———
+function makeBacks(kk: Kit) {
+  const k = K(kk), r = rnd(404), Cl = P.clinic, Ch = P.chapel, cb = Cl.z + Cl.d / 2, hb = Ch.z + Ch.d / 2;
+  const pipe = (x: number, z: number, h: number) => { k.cyl('rust', W(x), h / 2 + 0.1, z, 0.06, h - 0.2, 0.06, 8); for (const y of [0.9, h * 0.5, h - 0.6]) k.box('steel', W(x), y, z - 0.05, 0.2, 0.05, 0.08); };
+  // клиника: два окна с занавеской света, чёрный ход, водостоки, вытяжка и отбитая штукатурка до кирпича
+  for (const ox of [-4, 4]) { k.box('white', W(Cl.x + ox), 2.25, cb + 0.05, 1.7, 1.4, 0.08); k.box('winSlum', W(Cl.x + ox), 2.25, cb + 0.1, 1.45, 1.15, 0.04); k.box('white', W(Cl.x + ox), 2.25, cb + 0.13, 0.07, 1.15, 0.03); k.box('stain', W(Cl.x + ox + 0.5), 1.46, cb + 0.05, 0.3, 0.16, 0.06); }
+  k.box('steel', W(Cl.x), 1.3, cb + 0.06, 1.05, 2.1, 0.08); k.box('dark', W(Cl.x + 0.38), 1.25, cb + 0.12, 0.05, 0.2, 0.04); k.box('concrete', W(Cl.x), 0.12, cb + 0.5, 1.5, 0.24, 0.9); k.box('felt', W(Cl.x), 2.62, cb + 0.45, 1.6, 0.08, 0.9);
+  for (const s of [-1, 1]) pipe(Cl.x + s * (Cl.w / 2 - 0.35), cb + 0.12, Cl.h);
+  k.box('galv', W(Cl.x + 1.9), 2.9, cb + 0.2, 0.5, 0.5, 0.36); k.cyl('galv', W(Cl.x + 1.9), 4.35, cb + 0.24, 0.12, 2.5, 0.12, 10);
+  k.box('brickW', W(Cl.x - 1.7), 3.7, cb + 0.02, 1.3, 0.8, 0.05); k.box('brickW', W(Cl.x - 1.3), 3.2, cb + 0.02, 0.7, 0.4, 0.05);
+  // часовня: два узких окна, заколоченная дверца ризницы, водостоки, кирпич из-под штукатурки, поленница у стены не ставим — там тропа
+  for (const s of [-1, 1]) { k.box('planks', W(Ch.x + s * 4), 4.2, hb + 0.05, 1.35, 3.0, 0.12); k.box('winSlum', W(Ch.x + s * 4), 4.2, hb + 0.1, 1.05, 2.65, 0.05); k.box('planks', W(Ch.x + s * 4), 4.2, hb + 0.14, 0.08, 2.65, 0.04); k.box('planks', W(Ch.x + s * 4), 4.7, hb + 0.14, 1.05, 0.08, 0.04); pipe(Ch.x + s * (Ch.w / 2 - 0.4), hb + 0.14, Ch.h - 0.2); }
+  k.box('peel', W(Ch.x), 1.45, hb + 0.08, 1.1, 2.1, 0.08); for (const a of [-1, 1]) k.add('planks', new THREE.BoxGeometry(1.5, 0.16, 0.05), W(Ch.x), 1.5, hb + 0.15 + (a > 0 ? 0.055 : 0), [0, 0, a * 0.6]);
+  k.box('brickW', W(Ch.x + 1.4), 5.9, hb + 0.02, 1.6, 0.9, 0.05); k.box('brickW', W(Ch.x - 1.8), 3.3, hb + 0.02, 0.9, 0.7, 0.05); k.box('stain', W(Ch.x - 4), 2.4, hb + 0.03, 0.9, 0.5, 0.05);
+  // лачуги: у запертых клетушек сзади окошко под фанерой, вытяжка или заплата
+  ALL_SHACKS.forEach(({ s, i }) => { if (!i) return; for (const c of shackCells(s, i)) { if (c.open) continue; const o = c.north ? 1 : -1, z = c.z + o * (c.d / 2 - 0.07), x = c.cx + (r() - 0.5) * (c.cw - 2.6), what = r();
+    if (what < 0.45) { k.box('planks', W(x), 1.55, z + o * 0.08, 1.0, 0.75, 0.05); k.box(r() < 0.4 ? 'winSlum' : r() < 0.5 ? 'plywood' : 'glass', W(x), 1.55, z + o * 0.115, 0.82, 0.57, 0.03); k.box('planks', W(x), 1.55, z + o * 0.14, 0.05, 0.57, 0.03); }
+    else if (what < 0.7) { k.box('dark', W(x), 1.5, z + o * 0.07, 0.34, 0.34, 0.05); k.cyl('rust', W(x), 1.5, z + o * 0.17, 0.08, 0.2, 0.08, 8, [Math.PI / 2, 0, 0]); k.cyl('rust', W(x), (1.42 + c.h + 0.7) / 2, z + o * 0.28, 0.08, c.h - 0.72, 0.08, 8); k.cyl('dark', W(x), c.h + 0.75, z + o * 0.28, 0.13, 0.08, 0.1, 8); }
+    k.add((['rust', 'galv', 'corrTeal', 'plywood'] as SK[])[Math.floor(r() * 4)], new THREE.BoxGeometry(0.9 + r() * 0.5, 0.7 + r() * 0.5, 0.03), W(c.cx + (x > c.cx ? -1 : 1) * (c.cw / 2 - 1.0)), 0.75 + r() * 0.6, z + o * 0.06, [0, 0, (r() - 0.5) * 0.16]); } });
+}
+// ——— обжитые пустыри (Ю2): размеры и места — SLUM_YARD (slums.ts), отсюда же столкновения ———
+const YARD_PIT = SLUM_YARD.find(y => y[0] === 'pit')!, YARD_FIRE: Hearth[] = [[W(YARD_PIT[1]), 0.12, YARD_PIT[2], 0.6, 0.7]];
+function makeYard(kk: Kit) {
+  const k = K(kk), r = rnd(171);
+  const logs = (x: number, z: number, w: number, d: number, h: number) => { const along = w > d, L = along ? w : d, R = 0.1;   // поленница: торцы наружу, по краям колья
+    for (let y = R; y < h - R; y += R * 1.8) for (let u = -L / 2 + R + (Math.round(y / R / 1.8) % 2) * R; u < L / 2 - R; u += R * 2.02) { const l = (along ? d : w) - 0.06 - r() * 0.1, rr = R * (0.8 + r() * 0.2);
+      k.cyl('planks', W(x + (along ? u : 0)), y, z + (along ? 0 : u), rr, l, rr, 7, along ? [Math.PI / 2, 0, 0] : [0, 0, Math.PI / 2]); }
+    for (const s of [-1, 1]) k.box('dark', W(x + (along ? s * (L / 2 - 0.03) : 0)), h / 2, z + (along ? 0 : s * (L / 2 - 0.03)), 0.06, h, 0.06); };
+  for (const [kind, x, z, w, d, h] of SLUM_YARD) switch (kind) {
+    case 'pit': for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; k.box(i % 3 ? 'concrete' : 'brickW', W(x + Math.cos(a) * 0.54), 0.12, z + Math.sin(a) * 0.54, 0.28, 0.24 + (i % 2) * 0.05, 0.2, -a); }
+      for (const s of [-1, 1]) k.cyl('rust', W(x + s * 0.62), 0.75, z, 0.025, 1.5, 0.025, 6); k.cyl('rust', W(x), 1.5, z, 0.022, 1.3, 0.022, 6, [0, 0, Math.PI / 2]);   // рогатки, перекладина, котёл
+      k.cyl('dark', W(x), 1.25, z, 0.012, 0.5, 0.012, 5); k.cyl('dark', W(x), 0.88, z, 0.2, 0.3, 0.27, 14); k.cyl('rust', W(x), 1.03, z, 0.28, 0.03, 0.28, 14); break;
+    case 'table': k.box('planks', W(x), h - 0.03, z, w, 0.06, d); for (const sx of [-1, 1]) { for (const sz of [-1, 1]) k.box('planks', W(x + sx * (w / 2 - 0.15)), (h - 0.06) / 2, z + sz * (d / 2 - 0.1), 0.08, h - 0.06, 0.08); }
+      for (let i = 0; i < 5; i++) { const bx = x - w / 2 + 0.35 + i * 0.52, bz = z + (i % 2 ? 0.2 : -0.2); k.cyl(i % 2 ? 'cream' : 'steel', W(bx), h + 0.03, bz, 0.07, 0.06, 0.11, 10); }
+      k.cyl('steel', W(x + 0.3), h + 0.1, z, 0.1, 0.2, 0.1, 12); k.box('planks', W(x - 0.5), h + 0.015, z + 0.05, 0.4, 0.03, 0.22, 0.2); k.add('canvasG', clothGeo(4.9, 4.5, 0.28, 5), W(x), 2.54, z, [0, 0, 0]); break;   // миски, котелок, доска; сверху брезент на жердях
+    case 'post': k.cyl('planks', W(x), h / 2, z, 0.05, h, 0.065, 7); break;
+    case 'bench': k.box('planks', W(x), h - 0.03, z, w, 0.06, d); for (const s of [-1, 1]) k.box('planks', W(x + (w > d ? s * (w / 2 - 0.25) : 0)), (h - 0.06) / 2, z + (w > d ? 0 : s * (d / 2 - 0.25)), w > d ? 0.1 : d > w ? w - 0.08 : 0.1, h - 0.06, w > d ? d - 0.08 : 0.1); break;
+    case 'crate': k.box('plywood', W(x), h / 2, z, w - 0.04, h, d - 0.04, 0.06); k.box('planks', W(x), h * 0.75, z, w, 0.07, d, 0.06); break;
+    case 'wood': logs(x, z, w, d, h); break;
+    case 'drums': for (const s of [-1, 1]) { k.cyl(s < 0 ? 'corrTeal' : 'rust', W(x + s * 0.35), h / 2, z, 0.32, h, 0.32, 16); for (const y of [0.3, 0.62]) k.torus('rust', W(x + s * 0.35), y, z, 0.325, 0.014, [Math.PI / 2, 0, 0]); } break;
+    case 'boiler': k.box('brickW', W(x), 0.3, z, w, 0.6, d); k.box('dark', W(x), 0.26, z - d / 2 - 0.005, 0.45, 0.32, 0.03); k.cyl('steel', W(x), 0.86, z, 0.44, 0.52, 0.44, 20); k.cyl('rust', W(x), 1.13, z, 0.47, 0.03, 0.47, 20); k.cyl('rust', W(x + 0.6), 1.35, z + 0.3, 0.07, 1.5, 0.07, 8); k.cyl('dark', W(x + 0.6), 2.13, z + 0.3, 0.12, 0.07, 0.09, 8); break;
+    case 'tubs': k.box('planks', W(x), 0.42, z, w, 0.06, d - 0.1); for (const sx of [-1, 1]) k.box('planks', W(x + sx * (w / 2 - 0.15)), 0.2, z, 0.08, 0.4, d - 0.15);
+      for (const s of [-1, 1]) { k.cyl('galv', W(x + s * 0.47), 0.6, z, 0.28, 0.3, 0.36, 18); k.cyl('cream', W(x + s * 0.47), 0.74, z, 0.33, 0.02, 0.33, 18); } k.add('galv', new THREE.BoxGeometry(0.34, 0.5, 0.03), W(x + 0.47), 0.84, z - 0.05, [0.4, 0, 0]); break;   // тазы с пеной и стиральная доска
+    case 'pump': k.box('concrete', W(x), 0.06, z, 0.8, 0.12, 0.8); k.cyl('chipped', W(x), 0.72, z, 0.08, 1.2, 0.1, 12); k.sphere('chipped', W(x), 1.33, z, 0.1); k.cyl('steel', W(x + 0.16), 0.95, z, 0.03, 0.28, 0.03, 8, [0, 0, 1.25]); k.add('rust', new THREE.BoxGeometry(0.6, 0.04, 0.04), W(x - 0.28), 1.36, z, [0, 0, -0.35]); k.cyl('galv', W(x + 0.32), 0.25, z, 0.11, 0.26, 0.14, 12); break;
+    case 'bed': k.box('dirt', W(x), 0.13, z, w - 0.1, 0.26, d - 0.1); for (const s of [-1, 1]) { k.box('planks', W(x), h / 2, z + s * (d / 2 - 0.03), w, h, 0.05); k.box('planks', W(x + s * (w / 2 - 0.03)), h / 2, z, 0.05, h, d - 0.12); } break;
+    case 'butt': k.cyl('rust', W(x), h / 2, z, 0.34, h, 0.34, 16); k.cyl('puddle', W(x), h - 0.04, z, 0.31, 0.02, 0.31, 16); for (const y of [0.33, 0.66]) k.torus('rust', W(x), y, z, 0.345, 0.014, [Math.PI / 2, 0, 0]); break;
+    case 'saw': for (const s of [-1, 1]) for (const a of [-1, 1]) k.add('planks', new THREE.BoxGeometry(0.07, 1.0, 0.07), W(x + s * 0.5 + a * 0.04), 0.42, z, [a * 0.6, 0, 0]); k.box('planks', W(x), 0.3, z, 1.1, 0.06, 0.06); k.cyl('planks', W(x), 0.66, z, 0.12, w, 0.13, 9, [0, 0, Math.PI / 2]); k.box('steel', W(x + 0.25), 0.82, z, 0.02, 0.14, 0.9); break;
+    case 'reel': k.cyl('planks', W(x), h - 0.04, z, 0.64, 0.08, 0.64, 20); k.cyl('planks', W(x), 0.04, z, 0.64, 0.08, 0.64, 20); k.cyl('planks', W(x), h / 2, z, 0.28, h - 0.16, 0.28, 14); k.cyl('glass', W(x + 0.2), h + 0.12, z - 0.1, 0.04, 0.24, 0.04, 8); for (let i = 0; i < 6; i++) k.box('cream', W(x - 0.25 + (i % 3) * 0.13), h + 0.004, z + 0.1 + Math.floor(i / 3) * 0.18, 0.08, 0.006, 0.12, i); break;   // катушка вместо стола, на ней партия в карты
+  }
+}
+/** Всходы на грядках и ботва */
+function Beds() {
+  const list = useMemo(() => { const r = rnd(18), out: InstP[] = []; for (const [k, x, z, w] of SLUM_YARD) if (k === 'bed') for (let u = -w / 2 + 0.4; u < w / 2 - 0.2; u += 0.55) out.push([W(x + u), z + (r() - 0.5) * 0.3, r() * 6.28, 0.42 + r() * 0.18, 0.24]); return out; }, []);
+  return <Inst name="shrub_02" list={list} shadow={false} />;
+}
+/** Пятна суглинка и щебня по пустырю: край растворяется в земле (прозрачность вершин), а не режет её многоугольником */
+function SoftGround() {
+  const ms = useMemo(() => (['loam', 'gravel'] as const).map((key, m) => {
+    const r = rnd(111 + m), E = P.edge, pos: number[] = [], uv: number[] = [], col: number[] = [], idx: number[] = [], seg = 22, rings = [0.45, 0.75, 1], alpha = [0.85, 0.55, 0];
+    for (let i = 0; i < 38; i++) { const cx = W(E.x0 + 8 + r() * (E.x1 - E.x0 - 16)), cz = SLUM_FRONT_Z + 19 + r() * (E.z1 - SLUM_FRONT_Z - 26), rad = 2.2 + r() * 3.6, y = 0.008 + (i % 6) * 0.0012 + m * 0.0006, b = pos.length / 3, s = r() * 9;
+      const put = (x: number, z: number, a: number) => { pos.push(x, y, z); uv.push(x, z); col.push(1, 1, 1, a); }; put(cx, cz, key === 'loam' ? 0.95 : 0.7);
+      rings.forEach((q, j) => { for (let a = 0; a < seg; a++) { const t = a / seg * Math.PI * 2, k = q * rad * (1 + Math.sin(t * 3 + s) * 0.16 + Math.sin(t * 5 + s * 2 + j) * 0.1); put(cx + Math.cos(t) * k, cz + Math.sin(t) * k * 0.8, alpha[j] * (key === 'loam' ? 1 : 0.65) * (0.85 + 0.15 * Math.sin(t * 4 + s))); } });
+      for (let a = 0; a < seg; a++) { const n = (a + 1) % seg; idx.push(b, b + 1 + n, b + 1 + a); for (let j = 0; j < 2; j++) { const p = b + 1 + j * seg, q = p + seg; idx.push(p + a, p + n, q + a, p + n, q + n, q + a); } } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setIndex(idx); g.computeVertexNormals();
+    const mat = key === 'loam' ? pbr('cracked_mud', 4, { color: pale(PAL.sand, 0.25), rough: 0.99 }) : pbr('gravel_fine', 1.6, { color: pale(PAL.sand, 0.35), rough: 0.99 });
+    mat.vertexColors = true; mat.transparent = true; mat.depthWrite = false; const me = new THREE.Mesh(g, mat); me.receiveShadow = true; me.raycast = noRay; me.renderOrder = 1; return me;
+  }), []);
+  return <>{ms.map((m, i) => <primitive key={i} object={m} />)}</>;
+}
 function makeDeepLife(kk: Kit) {
   const k = K(kk);
   // фонарные столбы вдоль переулков и южной окраинной улочки
@@ -867,12 +936,12 @@ function makeWear(kk: Kit) {
   });
 }
 /** Всё неподвижное района — одним китом: один меш на материал (раньше девять китов давали ~200 вызовов отрисовки) */
-function makeAll(k: Kit) { for (const f of [makeGroundSlum, makeRim, makeSigns, makeVendors, makeShacks, makeShops, makeBar, makeCaravans, makeStation, makeYama, makeLandmarks, makeDeepLife, makeWear]) f(k); }
+function makeAll(k: Kit) { for (const f of [makeGroundSlum, makeRim, makeSigns, makeVendors, makeShacks, makeShops, makeBar, makeCaravans, makeStation, makeYama, makeLandmarks, makeBacks, makeDeepLife, makeYard, makeWear]) f(k); }
 /** Весь второй заход района. Монтирует Plateau.tsx рядом с SlumStreet */
 export function SlumOverhaul() {
   const Y = P.yama, hs = Y.s / 2, TS = TOP_STATION_STAIRS, lx = (TS.lower.x0 + TS.lower.x1) / 2;
   return <group name="slum-overhaul">
-    <SBuilt make={makeAll} /><Ridges /><VendorProps /><TurnRotors />
+    <SBuilt make={makeAll} /><SoftGround /><Beds /><Fire at={YARD_FIRE} level={() => Math.hypot(net.me.x - YARD_FIRE[0][0], net.me.z - YARD_FIRE[0][2]) < 90 ? 1 : 0} /><Ridges /><VendorProps /><TurnRotors />
     {SERP_POINTERS.map(x => <group key={x}>
       <Sign text="СЕРПАНТИН ►" sub="в долину" pos={[W(x - 1.25), 2.55, POINTER_Z - 0.03]} rot={Math.PI} w={2.4} color={PAL.amber} />
       <Sign text="◄ СЕРПАНТИН" sub="в долину" pos={[W(x - 1.25), 2.55, POINTER_Z + 0.03]} w={2.4} color={PAL.amber} />
@@ -895,6 +964,7 @@ export function SlumOverhaul() {
     {/* Предупреждающие таблички по южному парапету (#186) */}
     {[-110, 0, 110].map(x => <Sign key={x} text="КРАЙ ПЛАТО · ОБРЫВ" sub="прохода нет" pos={[W(x), 1.95, P.edge.z1 - 0.08]} rot={Math.PI} w={2.6} color={PAL.mustard} bg={PAL.rustDark} />)}
     {/* Тёплый свет в глубине Сто первого и на верхнем перроне (бюджет lights.tsx выберет ближайшие) */}
+    <pointLight position={[YARD_FIRE[0][0], 1.3, YARD_FIRE[0][2]]} color={PAL.lampFire} intensity={14} distance={13} decay={1.6} />
     <pointLight position={[W(P.chapel.x), 4.2, P.chapel.z - P.chapel.d / 2 - 3]} color={PAL.lampWarm} intensity={16} distance={26} decay={1.6} />
     <pointLight position={[W(P.clinic.x), 3.8, P.clinic.z - P.clinic.d / 2 - 2.5]} color={PAL.lampCold} intensity={16} distance={24} decay={1.6} />
     <pointLight position={[W(-115), TOP_STATION_PLAT.y + 2.8, TOP_STATION_PLAT.z0 + 2]} color={PAL.lampCold} intensity={18} distance={24} decay={1.6} />

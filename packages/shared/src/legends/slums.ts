@@ -127,6 +127,20 @@ export const SLUM_DEEP_BENCHES: [number, number, number][] = [
   [-21, 211, Math.PI / 2], [-7, 211, -Math.PI / 2],
   [-124, 231, Math.PI], [-62, 231, Math.PI], [12, 231, Math.PI], [76, 231, Math.PI],
 ];
+/** Обжитые пустыри в глубине района: общая кухня между двумя переулками, постирочная Любы, огород у часовни, дровяной угол у котлована.
+ *  Вид (SlumOverhaul.tsx, makeYard) и столкновение — отсюда: вид, x, z, ширина, глубина, высота */
+export type YardKind = 'pit' | 'table' | 'bench' | 'wood' | 'post' | 'drums' | 'boiler' | 'tubs' | 'pump' | 'bed' | 'butt' | 'saw' | 'reel' | 'crate';
+export const SLUM_YARD: [YardKind, number, number, number, number, number][] = [
+  ['pit', 10.2, 171.2, 1.3, 1.3, 0.45], ['bench', 8.2, 171.2, 0.4, 1.8, 0.46], ['bench', 12.2, 171.2, 0.4, 1.8, 0.46], ['wood', 7.4, 175.4, 2.4, 0.8, 1.15], ['drums', 12.4, 175.4, 1.4, 0.7, 0.95],
+  ['table', 10.2, 165.6, 2.8, 0.9, 0.78], ['bench', 10.2, 164.4, 2.6, 0.4, 0.46], ['bench', 10.2, 166.8, 2.6, 0.4, 0.46],
+  ...[8, 12.4].flatMap(x => [163.6, 167.6].map((z): [YardKind, number, number, number, number, number] => ['post', x, z, 0.14, 0.14, 2.5])),
+  ['boiler', 28.6, 167.2, 1.5, 1.0, 1.15], ['tubs', 32, 168.6, 1.9, 0.8, 0.8], ['pump', 26.4, 164.6, 0.4, 0.4, 1.35], ['wood', 26.6, 169.6, 2.0, 0.8, 0.9],
+  ...[183.5, 186.5, 189.5].map((z): [YardKind, number, number, number, number, number] => ['bed', -98.5, z, 5, 1.2, 0.34]), ['butt', -95, 181.4, 0.7, 0.7, 1.0],
+  ['wood', 46.4, 163.4, 0.8, 2.6, 1.2], ['saw', 46.4, 159.6, 1.5, 0.8, 0.85],
+  ['reel', -57.5, 174.5, 1.3, 1.3, 0.72], ['crate', -58.9, 173.7, 0.5, 0.5, 0.45], ['crate', -56.2, 175.4, 0.5, 0.5, 0.45],
+];
+/** Верёвки постирочной: x0, x1, z (рисует PlateauLife Laundry вместе с дворовыми) */
+export const SLUM_YARD_LINES: [number, number, number][] = [[25, 30.4, 157.8], [25, 30.4, 160.4]];
 /** Все ряды лачуг с номером для жребия клетушек (старые — 0…, новые — с 100) */
 export const ALL_SHACKS: { s: [number, number, number, number, number]; i: number }[] = [...SLUM_SHACKS.map((s, i) => ({ s, i })), ...SLUM_INFILL.map((s, i) => ({ s, i: 100 + i }))];
 /** Заборы из листа между соседними лачугами одного ряда, по линии фасадов; посередине калитка 1,6 м. x0, x1, z, высота */
@@ -161,6 +175,7 @@ export const SLUM_BOXES: Box[] = (() => {
   for (const [x, z] of SLUM_DEEP_LAMPS) out.push(B(x, z, 0.32, 0.32, 'pillar', 5.4));
   for (const [x, z] of SLUM_DEEP_FIRES) out.push(B(x, z, 0.8, 0.8, 'barrel', 1.0));
   for (const [x, z, ry] of SLUM_DEEP_BENCHES) { const s = Math.abs(Math.sin(ry)) > 0.7; out.push(B(x, z, s ? 0.65 : 1.9, s ? 1.9 : 0.65, 'bench', 0.85)); }
+  for (const [k, x, z, w, d, h] of SLUM_YARD) out.push(B(x, z, w, d, k === 'post' ? 'pillar' : k === 'bench' || k === 'crate' ? 'bench' : 'prop', h));
   out.push(...TOP_STATION_BOXES);
   return out;
 })();

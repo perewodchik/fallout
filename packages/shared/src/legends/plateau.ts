@@ -243,6 +243,8 @@ export const SLUM_FRONT: [number, number, number, number, number, number][] = ((
   }
   return out;
 })();
+/** Северный ряд фонарей Сто первого: у тротуара напротив просветов между домами, вразбежку с южным (SLUM_LAMPS) и не вплотную к жаровням */
+export const SLUM_LAMPS_N: number[] = [-113, -82, -55.5, 49.4, 64.4, 93.5, 123.5];
 /** Этаж: первый (лавка) выше остальных */
 export const slumFrontH = (floors: number) => 3.8 + (floors - 1) * 3.1;
 /** Дворы за домами: кучи хлама (x, z, радиус, высота) и остовы машин (x, z, поворот) */
@@ -433,6 +435,7 @@ export const PLATEAU_BOXES: Box[] = (() => {
   for (const z of ALLEY_LAMPS) for (const s of [-1, 1]) box(s * ALLEY_LAMP_X, z, 0.4, 0.4, 'pillar', 6);
   for (const z of ALLEY_PLANTS) for (const s of [-1, 1]) box(s * ALLEY_PLANT_X, z, 1, 1, 'barrel', 1.1);
   for (const x of SLUM_LAMPS) box(x, SLUM_LAMP_Z, 0.4, 0.4, 'pillar', 5);
+  for (const x of SLUM_LAMPS_N) box(x, FIRE_Z, 0.4, 0.4, 'pillar', 5);
   for (const x of FIRE_BARRELS) box(x, FIRE_Z, 0.9, 0.9, 'barrel', 1);
   for (const [x, z] of CARAVANS) box(x, z, 7, 3.2, 'stall', 2.6);
   for (const [x, z] of POSTER_POSTS) box(x, z, 1.8, 1.8, 'pillar', 3.4);
