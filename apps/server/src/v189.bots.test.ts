@@ -139,7 +139,7 @@ test('боты 189: жители в мебели не стоят ни в как�
   const bad: string[] = [];
   for (const t of [8 * 60 + 5, 9 * 60, 12 * 60, 15 * 60, 20 * 60 + 15, 23 * 60 + 30, 3 * 60]) {
     for (const d of ids) {
-      const at = dwellerPosAt(d, t); if (levelAt(at.x) !== 7) continue;
+      const at = dwellerPosAt(d, t); if (levelAt(at.x) !== 7 || d.sit) continue;   // сидячие — на лавках и койках, внутри их коробок
       const hit = WORLD.boxes.find(b => b.kind !== 'bound' && inside(at.x, at.z, b, 0.25));
       if (hit) bad.push(`${d.id} в ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} стоит в ${hit.kind} (${hit.x}, ${hit.z})`);
     }

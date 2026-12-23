@@ -130,6 +130,10 @@ const FURN1: Box[] = [
   B(1795, -53.6, 1.8, 1.8, 'desk', 0.95), B(1792.6, -57.4, 0.9, 0.7, 'slot', 1.7), B(1794.2, -57.4, 0.9, 0.7, 'slot', 1.7),
   B(1795, -40.4, 5, 0.9, 'desk', 1.05), B(1785.8, -40.0, 2.6, 0.6, 'bench2', 0.45), B(1804.2, -40.0, 2.6, 0.6, 'bench2', 0.45),
   B(1801, -57.7, 3.4, 0.3, 'board', 2.4),
+  // игорные столы посреди холла; табуреты и карты — furniture в Vault189.tsx
+  B(1791, -46.9, 1.4, 2.0, 'desk', 0.8), B(1799, -46.9, 1.4, 2.0, 'desk', 0.8),
+  // ломбард: марш к люку на улицу вдоль западной стены (подъём — точкой [E] у подножия)
+  B(1762.95, -48.75, 1.45, 6.0, 'bound', 4.4),
   // бар: стойка с зелёным сукном, полки с бутылками, стол «Девятки», столик, доска пари, холодильник
   B(1816, -53.2, 8, 1.0, 'desk', 1.1), B(1816, -55.5, 8, 0.5, 'locker', 2.4), B(1813, -45.6, 1.6, 1.6, 'desk', 0.8), B(1819.4, -45.6, 1.2, 1.2, 'desk', 0.8),
   B(1816, -40.3, 4, 0.3, 'board', 2.4), B(1823.2, -42, 0.8, 0.8, 'locker', 1.8),
@@ -138,6 +142,8 @@ const R189_1_BOXES: Box[] = wing(HOTEL_CZ, 1824, 1850, ROOMS189_1, { w: [[-48, 2
 const FURN_R189_1: Box[] = ROOMS189_1.flatMap(r => {
   const sg = r.side === 'n' ? -1 : 1, back = r.z - sg * 1.2;
   const list = [B(r.x0 + 1.4, back, 1.2, 2.0, 'bed', 0.6), B(r.x1 - 1.0, r.z - sg * 0.5, 0.8, 0.6, 'desk', 0.75)];
+  list.push(B(r.x1 - 1, r.z - sg * 1.02, 0.44, 0.46, 'bound', 1));   // стул у столика: рисует decor
+  if (r.id !== 'n6') list.push(B(r.x1 - 0.55, r.z - sg * 3.4, 0.6, 1.3, 'locker', 1.0));   // комод
   if (r.id === 'n6') list.push(B(r.x1 - 0.6, r.z - sg * 3.4, 0.7, 0.7, 'safe', 1.3), B(r.x1 - 0.45, r.z - sg * 5.6, 0.6, 1.6, 'locker', 2.1));
   return list;
 });
@@ -204,7 +210,7 @@ const FURN3: Box[] = [
 /** Неподвижные стены и мебель Убежища 189 */
 export const V189_BOXES: Box[] = [...TIER1, ...FURN1, ...R189_1_BOXES, ...FURN_R189_1, ...TIER2, ...FURN2, ...R189_2_BOXES, ...FURN_R189_2, ...TIER3, ...FURN3];
 /** Бетонная пробка в двери кабинета куратора: стоит, пока её не взорвали или не разбили */
-export const V189_PLUG_BOX: Box = B(1876, 49, 1.2, 2.6, 'concrete', 4);
+export const V189_PLUG_BOX: Box = B(1876, 49, 1.2, 2.6, 'concrete', 3.1);
 
 /** Помещения для пути ИИ: холл гостиницы, коридоры ярусов и прорубленный ход — общее пространство (хаб) */
 export const V189_REGIONS: { id: string; x0: number; x1: number; z0: number; z1: number; door?: [number, number]; out?: [number, number]; in?: string }[] = [
@@ -225,7 +231,7 @@ const P = (id: string, name: string, x: number, z: number, r = 1.6, hold = 0, o:
 const stair = (id: string, name: string) => P(id, name, V189.stairs[id].at[0], V189.stairs[id].at[1], 1.6, id.startsWith('vault_189_crack') ? 1 : 0);
 export const V189_INTERACT: Interactable[] = [
   // ярус 1
-  P('vault_189_exit', 'Лестница наверх, в ломбард', 1763.4, -48, 1.6),
+  P('vault_189_exit', 'Лестница наверх, в ломбард', 1763.4, -45, 1.6),
   P('vault_189_frame', 'Рамка досмотра «банкомётов»', 1776, -48, 1.8),
   P('vault_189_cash_buy', 'Касса: купить 10 фишек (20 крышек)', 1778.6, -50.2, 1.3),
   P('vault_189_cash_sell', 'Касса: сдать 10 фишек (10 крышек)', 1780.4, -50.2, 1.3),
@@ -234,7 +240,8 @@ export const V189_INTERACT: Interactable[] = [
   P('vault_189_onearm', 'Однорукий бандит (1 фишка)', 1793.4, -56.4, 1.4),
   P('vault_189_board', 'Доска объявлений гостиницы (задания)', 1801, -56.8, 1.8),
   stair('vault_189_down1', 'Лестница вниз · Зал Жребия'),
-  P('vault_189_dice', 'Кости «чёт-нечет» (5 фишек)', 1813, -44.2, 1.6),
+  P('vault_189_dice', 'Кости: 5 фишек на чёт', 1812.4, -44.2, 0.9),
+  P('vault_189_dice_odd', 'Кости: 5 фишек на нечет', 1814.4, -45.2, 0.9),
   P('vault_189_c_bet_board', 'Доска пари мелом', 1816, -41.2, 1.3),
   P('vault_189_c_bar_fridge', 'Холодильник бара', 1822.2, -42, 1.2),
   P('v189c_barbot', 'Банкомёт-Бар (стойка)', 1816, -51.8, 1.6, 0, { npc: 'v189_barbot' }),
@@ -292,12 +299,12 @@ export const v189At = (target: string): [number, number] | null => {
 
 // ——— жители ———
 const L = (sex: 'm' | 'f', skin: number, hair: string, hairColor: string, o: NpcLook = {}): NpcLook => ({ sex, skin, hair, hairColor, suit: '#175442', trim: '#e2b546', beard: false, height: 1, build: 0.5, dirt: 0.1, ...o });
-export interface Dweller189 { id: string; name: string; x: number; z: number; yaw: number; look: NpcLook; talk?: boolean; pockets?: Record<string, number>; show?: string; gone?: string }
+export interface Dweller189 { id: string; name: string; x: number; z: number; yaw: number; look: NpcLook; talk?: boolean; pockets?: Record<string, number>; show?: string; gone?: string; /** сидит: высота сиденья, м */ sit?: number; idle?: string }
 const N = Math.PI, E = Math.PI / 2, W = -Math.PI / 2;   // лицом: на север (−z) — N, на юг — 0
 /** Масти: цвет жилета жителя */
 const SUIT = { spades: '#1a1a22', hearts: '#7a1c2a', diamonds: '#a8602a', clubs: '#2a4a2a' } as const;
 export const V189_DWELLERS: Dweller189[] = [
-  { id: 'v189_sema', name: 'Сёма «Чёт» Бубнов', x: 1795, z: -42.4, yaw: 0, talk: true, pockets: { v189_chips: 25, caps: 20 },
+  { id: 'v189_sema', name: 'Сёма «Чёт» Бубнов', x: 1795, z: -39.3, yaw: N, talk: true, pockets: { v189_chips: 25, caps: 20 },
     look: L('m', 1, 'Hair_SimpleParted', '#3a2a1a', { suit: SUIT.diamonds, mood: 'smile', build: 0.6 }) },
   { id: 'v189_tuz', name: '«Туз», посланник Синдиката', x: 1818.4, z: -50.6, yaw: 0, talk: true, pockets: { caps: 60 }, gone: 'v189_tuz_gone',
     look: L('m', 2, 'Hair_SimpleParted', '#141414', { suit: '#e8e4da', trim: '#c8a040', mood: 'calm', build: 0.45, height: 1.03 }) },
@@ -321,6 +328,10 @@ export const V189_DWELLERS: Dweller189[] = [
     look: L('m', 3, 'Hair_Buzzed', '#1a1a1a', { suit: SUIT.clubs, mood: 'stern', build: 0.7, dirt: 0.5 }) },
   { id: 'v189_bookie', name: 'Букмекер Лёва Бубнов', x: 1820, z: 5.4, yaw: N, talk: true, pockets: { v189_chips: 20 },
     look: L('m', 1, 'Hair_Buzzed', '#8a5a2a', { suit: SUIT.diamonds, mood: 'smile', build: 0.6 }) },
+  // завсегдатаи: днём сидят на первом ряду амфитеатра и ждут жребия, вечером четверо играют в холле, ночью — на койках у своих (V189_SCHEDULES)
+  ...([['pavla', 'Павла Червонная', 1777.8, 'f', '#8a6a4a', 'hearts'], ['ignat', 'Игнат Бубнов', 1779, 'm', '#4a3a2a', 'diamonds'], ['lyusya', 'Люся Трефилова', 1782.9, 'f', '#2a1a12', 'clubs'],
+    ['makar', 'Макар Трефилов', 1793.4, 'm', '#c8c0b0', 'clubs'], ['zinaida', 'Зинаида Пиковая', 1796.6, 'f', '#d8d4cc', 'spades'], ['efrem', 'Ефрем Пиковый', 1797.8, 'm', '#1e1a18', 'spades']] as const)
+    .map(([id, name, x, sex, hair, suit], i): Dweller189 => ({ id: `v189_${id}`, name, x, z: 2.92, yaw: N, sit: 0.5, idle: 'sit', look: L(sex, i % 4, sex === 'f' ? 'Hair_Long' : i % 2 ? 'Hair_SimpleParted' : 'Hair_Buzzed', hair, { suit: SUIT[suit], build: 0.3 + (i % 3) * 0.2, height: 0.94 + (i % 3) * 0.04, dirt: suit === 'clubs' ? 0.4 : 0.1 }) })),
 ];
 /** Распорядок: Жребий дня в 8:00 — все в амфитеатре; вечер — бар и крылья; ночь — по комнатам */
 const at = (from: string, to: string, x: number, z: number, yaw: number) => ({ from, to, x, z, yaw });
@@ -335,6 +346,9 @@ export const V189_SCHEDULES: Record<string, { from: string; to: string; x: numbe
   v189_vitalik: [DRAW(1785, 4.6), at('19:00', '23:00', 1820.6, -47.6, N), NIGHT(1819.6, -5.4, N)],
   v189_gena: [DRAW(1798, 10.4), NIGHT(1851.6, 5.4, 0)],
   v189_bookie: [DRAW(1794, 4.6), NIGHT(1834.6, -6.2, N)],
+  v189_pavla: [at('19:00', '23:00', 1789.7, -46.9, E), NIGHT(1825.9, -9.9, E)], v189_ignat: [at('19:00', '23:00', 1792.3, -46.9, W), NIGHT(1833.9, -9.9, E)],
+  v189_lyusya: [NIGHT(1850.9, 8, E)], v189_makar: [NIGHT(1850.9, 8.9, E)],
+  v189_zinaida: [at('19:00', '23:00', 1797.7, -46.9, E), NIGHT(1807.2, -9.8, E)], v189_efrem: [at('19:00', '23:00', 1800.3, -46.9, W), NIGHT(1807.2, -9, E)],
 };
 
 // ——— диалоги (концовки v189_* — VaultsController.v189DialogEnd) ———
@@ -360,7 +374,8 @@ export const V189_DIALOGS: Record<string, Record<string, DlgNode>> = {
       { text: 'Мы просто пьём.', ok: 'bye' },
     ]),
     offer: TU('Тысяча крышек отряду. Автомат едет в «Звёздный Луч», Сёмин долг сгорает, все счастливы. Решайте вместе: я договариваюсь только со всеми сразу.', [{ text: 'Подумаем.', ok: 'bye' }]),
-    sell: TU('Разумно. Как только все ваши скажут «да» — мои люди с тележкой будут у перегона.', undefined, 'v189_sell'),
+    sell: TU('Разумно. Как только все ваши скажут «да» — мои люди с тележкой будут у перегона.', [{ text: 'Да. Все согласны, забирайте Автомат.', ok: 'sold' }, { text: 'Мы ещё не решили.', ok: 'bye' }]),
+    sold: TU('Ставки сделаны.', undefined, 'v189_sell'),   // продажа необратима: последнее слово — отдельной репликой, а не первым же щелчком
     refuse: TU('Жаль. Ночи в этом убежище такие тёмные… Не засиживайтесь в Зале Жребия после одиннадцати.', undefined, 'v189_ace_refuse'),
     bye: TU('Ставки сделаны.', undefined, 'bye'),
   },

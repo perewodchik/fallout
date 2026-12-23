@@ -635,6 +635,7 @@ export class WorldRoom extends Room {
   putAway(id: string) {
     const p = this.players.get(id); if (!p || p.state !== PS.Ok || p.pulse) return;
     if (armed(p)) { this.holster(p); p.prevWeapon = p.weapon; p.weapon = ''; p.ammo = 0; p.holstered = true; return; }
+    if (this.vaults.gunsHeld(p)) return;   // ствол в шкафу у кассы 189
     p.holstered = false;
     if (p.prevWeapon && p.inv[p.prevWeapon] > 0) this.draw(p, p.prevWeapon); else this.fixWeapon(p);
   }
@@ -722,6 +723,7 @@ export class WorldRoom extends Room {
   /** Сменить ствол (колесо мыши, клавиша 1): магазин убранного запоминается; новый ствол из лута — заряжен */
   switchWeapon(id: string, wid: string) {
     const p = this.players.get(id); if (!p || p.state !== PS.Ok || p.pulse || !WEAPONS[wid] || !(p.inv[wid] > 0) || wid === p.weapon) return;
+    if (this.vaults.gunsHeld(p)) return;
     this.holster(p); p.prevWeapon = p.weapon; this.draw(p, wid);
     p.nextShot = Math.max(p.nextShot, this.now() + 450);   // достать ствол — не мгновенно
   }

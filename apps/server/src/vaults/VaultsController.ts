@@ -142,6 +142,8 @@ export class VaultsController {
   private v189DrawDay = -1;
   /** Сдали оружие на рамке (в ярусах 1–2 не стреляют) */
   private v189Disarmed = new Set<string>();
+  /** У кого ствол из рук забрали банкомёты (а не сам игрок убрал его клавишей X) */
+  private v189Stowed = new Set<string>();
   /** Пронесли ствол и попались: сколько раз выводили сетью; до какого дня бан */
   private v189Strikes = new Map<string, number>();
   private v189BanUntil = new Map<string, number>();
@@ -295,6 +297,8 @@ export class VaultsController {
     this.v156MirrorT -= dt;
     if (this.v156MirrorT <= 0) { this.v156MirrorT = 0.5; this.mirror156(); }
     this.v189Step(dt);
+    // кожаны не вылетают из трубы: за отрядом в архив и кабинет смотрителя они не гонятся (последние метры — порог)
+    for (const b of this.room.enemies) if (b.def.id === 'bat' && b.x > V156.batsTo && b.x < V156.batsTo + 60) { b.x = V156.batsTo; }
     // 1. Синхронизация обратного отсчёта Убежища 174 с часами долины
     if (this.room.worldDay !== this.v174LastDaySynced) {
       const diff = Math.max(0, this.room.worldDay - this.v174LastDaySynced);
@@ -1090,7 +1094,8 @@ export class VaultsController {
         m?.teleport(p, V189.hotelIn);
         if (f.v189_bots_hacked) this.note(p, 'Банкомёты на рамке спят: протокол досмотра выключен. Стволы при вас.');
         else if (skillValue(p.profile, 'Проворство') >= 40) { this.v189Disarmed.delete(p.id); this.note(p, 'Банкомёт сканирует… «ЧИСТО». Ствол вы пронесли (Проворство 40). Выстрел при свидетелях — и вас вынесут сетью.'); }
-        else { this.v189Disarmed.add(p.id); this.note(p, 'Банкомёты на рамке забирают стволы под расписку: в гостинице и Зале Жребия стрелять нечем. Отдадут на выходе.'); }
+        else { this.v189Disarmed.add(p.id); this.v189Arms();
+          this.note(p, 'Банкомёты на рамке забирают стволы под расписку: в гостинице и Зале Жребия стрелять нечем. Отдадут на выходе.'); }
         this.sync(p.id);
         return true;
       }
@@ -1106,7 +1111,7 @@ export class VaultsController {
         this.note(p, 'Тамбур Зала Жребия. Здесь вас никто не досматривал.'); this.sync(p.id);
         return true;
       }
-      case 'vault_189_exit': this.v189Disarmed.delete(p.id); m?.teleport(p, V189.surfaceOut); this.note(p, 'Банкомёт на выходе возвращает сданное. «ПРИХОДИТЕ ЕЩЁ. КАЗИНО СКУЧАЕТ».'); this.sync(p.id); return true;
+      case 'vault_189_exit': this.v189Disarmed.delete(p.id); this.v189Arms(); m?.teleport(p, V189.surfaceOut); this.note(p, 'Банкомёт на выходе возвращает сданное. «ПРИХОДИТЕ ЕЩЁ. КАЗИНО СКУЧАЕТ».'); this.sync(p.id); return true;
       case 'vault_189_metro_door': this.v189Disarmed.delete(p.id); m?.teleport(p, V189.metroOut); return true;
       case 'vault_189_frame':
         this.note(p, f.v189_bots_hacked ? 'Рамка молчит: банкомёты взломаны.' : this.v189Disarmed.has(p.id) ? 'Ваш ствол в шкафу у кассы. Вернут на выходе.' : 'Рамка пищит, но банкомёт смотрит в другую сторону.');
@@ -1140,10 +1145,10 @@ export class VaultsController {
         if (win) this.giveVaultItems(p, { v189_chips: win }, 'Однорукий бандит');
         this.note(p, win >= 25 ? 'ДЖЕКПОТ! Три туза — 25 фишек!' : win ? 'Две вишни: 2 фишки.' : 'Лимон, бочонок, пика. Мимо.'); this.sync(p.id); return true;
       }
-      case 'vault_189_dice': {
+      case 'vault_189_dice': case 'vault_189_dice_odd': {   // на что ставите, решает точка [E]: у стола их две
         if (!chips(5)) { this.deny(p, id, 'Ставка в кости — 5 фишек.'); return true; }
         this.room.take(p, 'v189_chips', 5);
-        const a = roll(), b = roll(), even = (a + b) % 2 === 0, bet = Math.random() < 0.5;   // вы ставите на чёт или нечет наугад
+        const a = roll(), b = roll(), even = (a + b) % 2 === 0, bet = id === 'vault_189_dice';
         if (even === bet) this.giveVaultItems(p, { v189_chips: 10 }, 'Кости «чёт-нечет»');
         this.note(p, `${a} + ${b} = ${a + b}, ${even ? 'чёт' : 'нечет'}. ${even === bet ? 'Угадали: +10 фишек.' : 'Не угадали.'}`); this.sync(p.id); return true;
       }
@@ -1216,6 +1221,15 @@ export class VaultsController {
     this.say('Убежище 189', `${p.name} пролез в трещину. Внизу хрипят гули, а над реактором что-то светится зелёным.`);
   }
 
+  /** Ствол сдан и достать его нельзя: гостиница и Зал Жребия, пока нет налёта и банкомёты не взломаны */
+  gunsHeld(p: Player): boolean { return this.v189Disarmed.has(p.id) && levelAt(p.s.x) === 7 && V189.tier(p.s.z) !== 3 && !this.flags.v189_bots_hacked && !this.v189Hostiles(); }
+  /** Сданное уходит из рук (и вид, и счётчик патронов), а на выходе, в бетоне и при налёте возвращается само */
+  private v189Arms() {
+    for (const p of this.room.players.values()) {
+      if (this.gunsHeld(p)) { if (p.weapon && !p.holstered) { this.room.putAway(p.id); if (p.holstered) this.v189Stowed.add(p.id); } }
+      else if (this.v189Stowed.has(p.id)) { this.v189Stowed.delete(p.id); if (p.holstered) this.room.putAway(p.id); }
+    }
+  }
   /** Выстрел в ярусах 1–2 189: сданный ствол — нечем; пронесённый — сеть и вон (второй раз — бан на 3 дня) */
   fireBlocked189(p: Player): boolean {
     if (levelAt(p.s.x) !== 7 || V189.tier(p.s.z) === 3 || this.flags.v189_bots_hacked || this.v189Hostiles()) return false;
@@ -1234,7 +1248,7 @@ export class VaultsController {
 
   /** Часы 189: утренний Жребий, ночной налёт «Туза», лечение гулей «Техником», зеркало флагов */
   private v189Step(dt: number) {
-    this.v189T += dt;
+    this.v189T += dt; if (this.v189Disarmed.size || this.v189Stowed.size) this.v189Arms();
     const f = this.flags, t = this.room.worldTime, day = this.room.worldDay;
     if (this.v189DrawDay !== day && isBetween(t, V189.drawAt, '08:30') && f.v189_automat !== 'stolen') { this.v189DrawDay = day; this.v189Draw(); }
     // налёт Синдиката: после отказа «Тузу», ночью, если отряд в Зале Жребия
@@ -1301,7 +1315,7 @@ export class VaultsController {
         activate('q189_unfair');
         if (sp && !this.flags.v189_asya_book_given) { this.setFlag('v189_asya_book_given', true); this.giveVaultItems(sp, { v189_asya_notebook: 1 }, 'Ася'); }
         break;
-      case 'v189_bots_hack': this.setFlag('v189_bots_hacked', true); this.v189Disarmed.clear(); this.say('Банкомёт-Бар', 'ПРОТОКОЛ ДОСМОТРА ОТКЛЮЧЁН. СТВОЛЫ — ПОД ВАШУ ОТВЕТСТВЕННОСТЬ.'); break;
+      case 'v189_bots_hack': this.setFlag('v189_bots_hacked', true); this.v189Disarmed.clear(); this.v189Arms(); this.say('Банкомёт-Бар', 'ПРОТОКОЛ ДОСМОТРА ОТКЛЮЧЁН. СТВОЛЫ — ПОД ВАШУ ОТВЕТСТВЕННОСТЬ.'); break;
       case 'v189_ace_refuse': this.setFlag('v189_ace_refused', true); activate('q189_ace'); break;
       case 'v189_sell': if (sp) { this.setFlag('v189_sell_offered', true); this.v189AutomatOutcome(sp, 'stolen'); } break;
       case 'v189_expose': if (sp) this.v189AutomatOutcome(sp, 'fair'); break;

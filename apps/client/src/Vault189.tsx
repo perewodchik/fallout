@@ -10,7 +10,9 @@ import { ES, NPCS, V189, V189_BOXES, V189_PLUG_BOX, ROOMS189_1, ROOMS189_2, HOTE
 import { net } from './net';
 import { Build, M, MP, Static, Stencil, Poster, doorway, tube, wall, wallsIn, type Mat, type Style, type V3 } from './Vault';
 import { SNpc } from './Surface';
+import { on } from './Points';
 import { useVaultsState } from './VaultsExtra';
+import { VaultSign } from './VaultSign';
 import { PAL } from './style/palette';
 
 const noRay = () => {};
@@ -42,7 +44,7 @@ const DOORS: [number, number, number, 'x' | 'z'][] = [
   ...ROOMS189_1.map(r => [r.door, r.side === 'n' ? r.cz - 2 : r.cz + 2, r.wide ?? 1.8, 'x'] as [number, number, number, 'x']),
   [1772, 0, 3, 'z'], [1804, 0, 3, 'z'],
   ...ROOMS189_2.map(r => [r.door, r.side === 'n' ? -2 : 2, r.wide ?? 1.8, 'x'] as [number, number, number, 'x']),
-  [1858, 39, 4, 'x'],
+  [1858, 39, 4, 'x'], [1876, 49, 2.4, 'z'],
 ];
 /** Плафоны под потолком; свет — lights.tsx LEVELS[7.x] */
 const TUBES: [number, number][] = [[1766, -48], [1776, -48], [1795, -45], [1795, -51], [1816, -48], [1837, -48], ...ROOMS189_1.map(r => [r.door, (r.z + r.cz) / 2] as [number, number]),
@@ -62,6 +64,13 @@ function furniture(b: Build, f: Box) {
         for (const [sx, sz] of [[-0.35, 0.75], [0.35, 0.78], [-0.3, -0.76], [0.38, -0.74]]) { b.cyl('wood', x + sx, 0.44, z + sz, 0.17, 0.05, undefined, 0.17, 14); for (const a of [0, 2.1, 4.2]) b.cyl('wood', x + sx + Math.sin(a) * 0.1, 0.21, z + sz + Math.cos(a) * 0.1, 0.02, 0.42, undefined, 0.02, 6); }
         break;
       }
+      if (z === -46.9) {   // игорный стол в холле: сукно с разметкой, карты, стопки фишек и четыре табурета
+        b.cyl('wood', x, 0.36, z, 0.2, 0.72, undefined, 0.14, 12); b.cyl('dark', x, 0.03, z, 0.5, 0.06, undefined, 0.44, 16); b.box('wood', x, h - 0.05, z, w, 0.1, d); b.box('felt', x, h + 0.008, z, w - 0.16, 0.02, d - 0.16); b.box('gold', x, h - 0.05, z, w + 0.03, 0.03, d + 0.03);
+        b.box('gold', x, h + 0.024, z, 0.02, 0.012, d - 0.4);
+        for (const s of [-1, 1]) { for (let i = 0; i < 4; i++) b.box('white', x + s * 0.34 + (i - 1.5) * 0.02, h + 0.026 + i * 0.004, z + (i - 1.5) * 0.075, 0.13, 0.004, 0.09, [0, (i - 1.5) * 0.16, 0]); (['red', 'gold', 'black'] as Mat[]).forEach((m, i) => b.cyl(m, x + s * 0.42, h + 0.03 + (i + 1) * 0.012, z + 0.42 + i * 0.1, 0.035, (i + 1) * 0.026, undefined, 0.035, 12)); }
+        for (const s of [-1, 1]) for (const dz of [0, 0.62 * s]) { b.cyl('wood', x + s * 1.3, 0.24, z + dz, 0.04, 0.42); b.cyl('dark', x + s * 1.3, 0.02, z + dz, 0.18, 0.04, undefined, 0.16, 14); b.cyl('wine', x + s * 1.3, 0.47, z + dz, 0.2, 0.07, undefined, 0.2, 16); }
+        break;
+      }
       b.box('dark', x, 0.04, z, w - 0.14, 0.08, d - 0.14);
       if (w >= 2.4 && d <= 1.2) {
         // длинные стойки (бар, касса, ресепшн, раздача): цоколь, фасад с латунными пилястрами, суконная столешница
@@ -78,6 +87,14 @@ function furniture(b: Build, f: Box) {
       break;
     }
     case 'locker': {
+      if (z === -55.5) {   // задняя стена бара: открытые полки с бутылками (раньше бутылки стояли внутри глухого шкафа)
+        b.box('wood', x, h / 2, z - d / 2 + 0.03, w, h, 0.06); for (const s of [-1, -0.33, 0.33, 1]) b.box('wood', x + s * (w / 2 - 0.04), h / 2, z, 0.08, h, d); b.box('gold', x, h + 0.02, z, w + 0.06, 0.05, d + 0.04); b.box('emerald', x, 0.36, z + 0.02, w - 0.02, 0.72, d - 0.02);
+        for (const [r, y] of [0.76, 1.26, 1.76].entries()) {
+          b.box('wood', x, y, z, w - 0.04, 0.05, d - 0.02); b.box('lamp', x, y + 0.44, z - d / 2 + 0.09, w - 0.3, 0.02, 0.02);
+          for (let i = 0; i < 30; i++) { const bx = x - w / 2 + 0.25 + i * (w - 0.5) / 29, k = (i * 7 + r * 5) % 11, m = (['green', 'bronze', 'amber', 'glass', 'wine'] as Mat[])[k % 5], bh = 0.2 + (k % 3) * 0.035; if (k > 8) continue; b.cyl(m, bx, y + 0.025 + bh / 2, z + 0.06 + (k % 2) * 0.05, 0.042, bh, undefined, 0.042, 9); b.cyl(m, bx, y + 0.065 + bh, z + 0.06 + (k % 2) * 0.05, 0.016, 0.09, undefined, 0.014, 7); }
+        }
+        break;
+      }
       b.box('dark', x, 0.05, z, w - 0.04, 0.1, d - 0.04);
       b.box('emerald', x, 0.1 + (h - 0.18) / 2, z, w, h - 0.18, d);
       b.box('gold', x, h - 0.04, z, w + 0.04, 0.08, d + 0.04);
@@ -244,7 +261,13 @@ function lining(b: Build) {
 function decor(b: Build) {
   const P = (m: Mat, x: number, y: number, z: number, w: number, h: number, d: number, rot?: V3) => b.box(m, x, y, z, w, h, d, rot);
   // лестница с улицы в ломбарде и лестничная клетка вниз из холла
-  for (let i = 0; i < 8; i++) P('steel', 1763.2, 0.12 + i * 0.3, -48 - 2.4 + i * 0.01, 1.4, 0.06, 0.3);
+  // марш вдоль западной стены: сплошные дубовые ступени, накладки, косоур, перила и люк в потолке, куда он приходит (столкновение — 'bound')
+  const N0 = 22, z0 = -45.9, run = 0.255, up = 0.198, ang = Math.atan2(up, run), len = Math.hypot(up, run) * N0, zm = z0 - run * N0 / 2, ym = up * N0 / 2;
+  for (let i = 0; i < N0; i++) { const y = (i + 1) * up, z = z0 - i * run - run / 2; P('wood', 1762.88, y / 2, z, 1.24, y, run); P('gold', 1762.88, y + 0.008, z + run / 2 - 0.02, 1.2, 0.02, 0.04); }
+  P('dark', 1763.54, ym + 0.02, zm, 0.06, 0.3, len + 0.2, [ang, 0, 0]);
+  for (let i = 0; i <= 5; i++) { const k = i / 5 * (N0 - 5) + 0.5; P('gold', 1763.56, k * up + 0.55, z0 - k * run, 0.045, 0.95, 0.045); }
+  { const l = Math.hypot(up, run) * (N0 - 5), k = (N0 - 5) / 2 + 0.5; P('wood', 1763.56, k * up + 1.05, z0 - k * run, 0.08, 0.07, l + 0.1, [ang, 0, 0]); }
+  P('black', 1762.9, 4.385, z0 - run * (N0 - 5), 1.2, 0.02, 2.6); for (const s of [-1, 1]) P('gold', 1762.9, 4.35, z0 - run * (N0 - 5) + s * 1.33, 1.34, 0.1, 0.08); P('gold', 1763.56, 4.35, z0 - run * (N0 - 5), 0.08, 0.1, 2.74);
   for (const y of [0.55, 0.98]) P('gold', 1787, y, -59.65, 4.7, 0.05, 0.06); for (let i = 0; i <= 4; i++) P('rib', 1784.7 + i * 1.15, 0.5, -59.65, 0.06, 1, 0.06);
   // проём с маршем вниз: перила по краю шахты (столкновение — 'bound' в V189_BOXES), под ними шахта и сплошные ступени (раньше ступени лежали под целым полом)
   for (const s of [-1, 1]) P('concrete', 1787 + s * 2.6, -1.3, -60.9, 0.3, 2.6, 2.4); P('concrete', 1787, -1.3, -62.05, 5.2, 2.6, 0.3); P('concrete', 1787, -1.3, -59.7, 5.2, 2.6, 0.1); P('black', 1787, -2.62, -60.9, 5.4, 0.06, 2.5);
@@ -260,10 +283,29 @@ function decor(b: Build) {
   b.cyl('black', 1795, 1.065, -53.6, 0.44, 0.02, undefined, 0.44, 18);
   b.cyl('gold', 1795, 1.14, -53.6, 0.06, 0.16);
   for (let a = 0; a < 4; a++) b.cyl('gold', 1795, 1.19, -53.6, 0.016, 0.32, [H, a * Math.PI / 2, 0], 0.016, 6);
+  // люстра из игральных костей: обод с лампами на цепях, кости висят на прутках
+  b.cyl('gold', 1795, 5.75, -48, 0.035, 1.5); b.cyl('gold', 1795, 6.44, -48, 0.3, 0.08, undefined, 0.2, 18); b.torus('gold', 1795, 5, -48, 1.7, 0.05, [H, 0, 0]); b.torus('gold', 1795, 5, -48, 0.8, 0.035, [H, 0, 0]);
+  for (let i = 0; i < 4; i++) P('gold', 1795, 5, -48, 0.04, 0.04, 3.4, [0, i * Math.PI / 4, 0]);
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, x = 1795 + Math.sin(a) * 1.7, z = -48 + Math.cos(a) * 1.7; b.cyl('gold', x, 5.07, z, 0.05, 0.1, undefined, 0.07, 10); b.sphere('lamp', x, 5.18, z, 0.085); }
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + 0.26, q = i % 2 ? 0.8 : 1.7, l = i % 2 ? 0.85 : 0.4, x = 1795 + Math.sin(a) * q, z = -48 + Math.cos(a) * q, d = on(b, x, z, a); b.cyl('gold', x, 5 - l / 2, z, 0.012, l); d.box('cream', 0, 4.85 - l, 0, 0.32, 0.32, 0.32); for (const s of [-1, 1]) for (const [u, v] of s > 0 ? [[-0.08, 0.08], [0.08, -0.08], [0, 0]] : [[-0.08, 0.08], [0.08, -0.08], [0.08, 0.08], [-0.08, -0.08]]) { d.box('black', u, 4.85 - l + v, s * 0.163, 0.055, 0.055, 0.012); d.box('black', s * 0.163, 4.85 - l + v, u, 0.012, 0.055, 0.055); } }
+  // зелёные абажуры над сукном
+  for (const x of [1791, 1799]) { b.cyl('dark', x, 4.5, -46.9, 0.012, 4); b.cyl('emerald', x, 2.4, -46.9, 0.42, 0.24, undefined, 0.12, 20); b.cyl('lamp', x, 2.29, -46.9, 0.3, 0.02, undefined, 0.3, 18); }
   for (let k = 0; k < 6; k++) b.cyl(['red', 'black', 'gold', 'cream'][k % 4] as Mat, 1793 + k * 0.35, 1.1 + (k % 3) * 0.025, -40.4, 0.07, 0.025, undefined, 0.07, 12);
-  // бар: бутылки на полках, табуреты-грибки у стойки
-  for (let k = 0; k < 22; k++) b.cyl((['glass', 'amber', 'green', 'cold'] as Mat[])[k % 4], 1812.4 + (k % 11) * 0.7, 1.2 + Math.floor(k / 11) * 0.7, -55.35, 0.06, 0.32, undefined, 0.06, 8);
+  // бар: табуреты-грибки у стойки (бутылки — на полках, furniture)
   for (let k = 0; k < 6; k++) { b.cyl('rib', 1812.6 + k * 1.3, 0.35, -52.1, 0.04, 0.7); b.cyl('wine', 1812.6 + k * 1.3, 0.72, -52.1, 0.22, 0.06, undefined, 0.22, 14); }
+  // номера: коврик, лампа и графин на столике, стул, чемодан, вешалка; номер 6 — люкс Синдиката: ковёр, лампа-торшер, коньяк, белый пиджак, карта метро
+  for (const [i, r] of ROOMS189_1.entries()) {
+    const g = r.side === 'n' ? -1 : 1, dz = r.z - g * 0.5, dx = r.x1 - 1, rich = r.id === 'n6', cx = (r.x0 + r.x1) / 2;
+    P(rich ? 'carpetR' : i % 2 ? 'felt' : 'burlap', cx - 0.4, 0.008, r.z - g * 3.6, rich ? 4.6 : 2.2, 0.016, rich ? 3 : 1.5); if (rich) for (const s of [-1, 1]) P('gold', cx - 0.4, 0.012, r.z - g * 3.6 + s * 1.36, 4.4, 0.016, 0.06);
+    b.cyl('gold', dx + 0.2, 0.79, dz, 0.07, 0.03); b.cyl('gold', dx + 0.2, 0.92, dz, 0.012, 0.26); b.cyl(rich ? 'wine' : 'emerald', dx + 0.2, 1.1, dz, 0.15, 0.16, undefined, 0.08, 16); b.sphere('lamp', dx + 0.2, 1.04, dz, 0.045);
+    b.cyl(rich ? 'amber' : 'glass', dx - 0.2, 0.88, dz, 0.05, 0.18, undefined, 0.03, 12); b.cyl('glass', dx - 0.05, 0.83, dz - g * 0.12, 0.03, 0.08);
+    const c = on(b, dx, dz - g * 0.5, g < 0 ? Math.PI : 0); c.box('wood', 0, 0.45, 0, 0.42, 0.05, 0.42).box('wood', 0, 0.78, -0.19, 0.42, 0.5, 0.04); for (const u of [-1, 1]) for (const v of [-1, 1]) c.box('wood', u * 0.17, 0.21, v * 0.17, 0.045, 0.42, 0.045);
+    const k = on(b, r.x0 + 0.62, r.z - g * 3.1, 0.12); k.box((['wine', 'emerald', 'wood', 'navy', 'bronze', 'cream'] as Mat[])[i], 0, 0.22, 0, 0.26, 0.42, 0.66).box('gold', 0, 0.3, 0, 0.275, 0.03, 0.67).box('dark', 0, 0.46, 0, 0.04, 0.06, 0.16);
+    const wx = r.x0 + 0.33, wz = r.z - g * 5; P('wood', wx, 1.7, wz, 0.05, 0.12, 0.9); for (const q of [-0.3, 0, 0.3]) b.cyl('gold', wx + 0.07, 1.68, wz + q, 0.014, 0.1, [0, 0, H]); P(rich ? 'white' : 'burlap', wx + 0.13, 1.28, wz + 0.3, 0.1, 0.78, 0.4); if (rich) P('white', wx + 0.13, 1.28, wz - 0.3, 0.1, 0.78, 0.4);
+    if (!rich) { b.cyl('white', r.x1 - 0.55, 1.05, r.z - g * 3.4, 0.17, 0.09, undefined, 0.24, 18); b.cyl('white', r.x1 - 0.55, 1.12, r.z - g * 3.75, 0.05, 0.2, undefined, 0.07, 12); }
+    else { b.cyl('dark', r.x0 + 0.7, 0.02, r.z - g * 6, 0.17, 0.04); b.cyl('gold', r.x0 + 0.7, 0.85, r.z - g * 6, 0.018, 1.65); b.cyl('wine', r.x0 + 0.7, 1.72, r.z - g * 6, 0.26, 0.28, undefined, 0.16, 18); b.sphere('lamp', r.x0 + 0.7, 1.64, r.z - g * 6, 0.06);
+      P('wood', cx - 0.6, 1.9, r.z - g * 0.36, 1.7, 1.15, 0.04); P('cream', cx - 0.6, 1.9, r.z - g * 0.385, 1.58, 1.03, 0.02); for (const [a, y, l, t] of [[-0.1, 1.95, 1.2, 0.16], [0.15, 1.8, 1, -0.5], [-0.3, 1.8, 0.7, 1.1]]) P('red', cx - 0.6 + a, y, r.z - g * 0.4, l, 0.02, 0.012, [0, 0, t]); b.sphere('red', cx - 0.32, 1.98, r.z - g * 0.41, 0.03); }
+  }
   // Зал Жребия: вымпелы четырёх мастей над амфитеатром, ковровая дорожка к Автомату
   const SUITS: Mat[] = ['black', 'red', 'orange', 'green'];
   SUITS.forEach((m, i) => { P(m, 1775 + i * 8.5, 5.6, 15.6, 1.4, 2.2, 0.04); P('gold', 1775 + i * 8.5, 6.75, 15.6, 1.6, 0.06, 0.06); });
@@ -576,23 +618,23 @@ export function Vault189() {
     <Colliders189 />
     <group ref={g => { if (g) tier.current[0] = g; }}>
       <BankBotBar />
-      <Stencil text="ЧЁТ-НЕЧЕТ" pos={[1795, 4.2, -38.3]} rot={[0, Math.PI, 0]} w={6} h={1.1} color={PAL.vaultYellow} />
-      <Stencil text="КАССА · ДОСМОТР" pos={[1776, 3.2, -44.3]} rot={[0, Math.PI, 0]} w={3.4} h={0.45} color={PAL.vaultYellow} />
-      <Stencil text="БАР «ПОСЛЕДНЯЯ СТАВКА»" pos={[1807.7, 3.4, -48]} rot={[0, -Math.PI / 2, 0]} w={4.6} h={0.45} color={PAL.vaultYellow} />
-      <Stencil text="ЗАЛ ЖРЕБИЯ ↓" pos={[1787, 3.4, -57.7]} w={3} h={0.5} rot={[0, 0, 0]} color={PAL.cream} />
-      {ROOMS189_1.map(r => <Stencil key={r.id} text={r.name.toUpperCase()} pos={[r.door, 3.05, r.side === 'n' ? r.cz - 1.72 : r.cz + 1.72]} rot={[0, r.side === 'n' ? 0 : Math.PI, 0]} w={2.1} h={0.34} color={PAL.vaultYellow} />)}
+      <VaultSign text="ЧЁТ-НЕЧЕТ" pos={[1795, 4.2, -38.25]} rot={Math.PI} w={6} h={1.1} bg={PAL.rustDark} neon={PAL.neonRed} />
+      <VaultSign text="КАССА · ДОСМОТР" pos={[1776, 3.2, -44.25]} rot={Math.PI} w={3.2} h={0.45} />
+      <VaultSign text="БАР «ПОСЛЕДНЯЯ СТАВКА»" pos={[1807.75, 3.1, -48]} rot={-H} w={4.2} h={0.5} />
+      <VaultSign text="ЗАЛ ЖРЕБИЯ ↓" pos={[1787, 3.1, -57.75]} w={2.6} h={0.45} />
+      {ROOMS189_1.map(r => <VaultSign key={r.id} text={r.name.toUpperCase()} pos={[r.door, 3.02, r.cz + (r.side === 'n' ? -1.75 : 1.75)]} rot={r.side === 'n' ? 0 : Math.PI} w={1.9} h={0.34} />)}
       <Poster pos={[1782.3, 2.2, -41]} rot={Math.PI / 2} kind={2} s={1.2} />
     </group>
     <group ref={g => { if (g) tier.current[1] = g; }}>
       <Automat /><DrawBoard /><RoachRaces />
       <Stencil text="189" pos={[1788, 0.03, 0]} w={3} h={2.2} color={PAL.vaultYellow} />
-      <Stencil text="УСТАВ: СЛУЧАЙ РЕШАЕТ ВСЁ" pos={[1803.7, 5.2, -8]} rot={[0, -Math.PI / 2, 0]} w={8} h={0.7} color={PAL.vaultYellow} />
+      <VaultSign text="УСТАВ: СЛУЧАЙ РЕШАЕТ ВСЁ" pos={[1803.75, 5.2, -8]} rot={-H} w={7} h={0.8} />
       <Stencil text="ГОСТИНИЦА ↑" pos={[1765, 0.03, 3.6]} rot={[-Math.PI / 2, 0, 0]} w={2.4} h={0.5} />
-      {ROOMS189_2.map(r => <Stencil key={r.id} text={r.name.toUpperCase()} pos={[r.door, 3.05, r.side === 'n' ? -1.72 : 1.72]} rot={[0, r.side === 'n' ? 0 : Math.PI, 0]} w={2.1} h={0.34} color={PAL.vaultYellow} />)}
+      {ROOMS189_2.map(r => <VaultSign key={r.id} text={r.name.toUpperCase()} pos={[r.door, 3.02, r.side === 'n' ? -1.75 : 1.75]} rot={r.side === 'n' ? 0 : Math.PI} w={r.wide ?? 1.9} h={0.36} />)}
     </group>
     <group ref={g => { if (g) tier.current[2] = g; }}>
       <Plug /><ReactorGlow /><TechnikRig />
-      <Stencil text="КУРАТОР «КУПОЛ-СТРОЙ»" pos={[1876.3, 3.2, 49]} rot={[0, -Math.PI / 2, 0]} w={4} h={0.4} color={PAL.cream} />
+      <VaultSign text="КУРАТОР «КУПОЛ-СТРОЙ»" pos={[1875.75, 3.42, 49]} rot={-H} w={2.6} h={0.36} bg={PAL.navy} />
     </group>
     <Dwellers189 />
   </group>;
