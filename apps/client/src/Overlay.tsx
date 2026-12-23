@@ -18,6 +18,7 @@ import { nearPiece } from './build';
 import { MissionHud, nearFire as fireNear, nearInteract, nearLoot } from './MissionHud';
 import { nearCar } from './cars';
 import { LegendsHud } from './LegendsHud';
+import { Credits14 } from './Credits14';
 import { LuckyShowHud } from './LuckyShow';
 import { QuestsP46Hud } from './QuestsP46';
 import { MednogorskHud } from './MednogorskWorld';
@@ -263,7 +264,7 @@ export function Overlay() {
       )}
       <MissionHud /><Toasts />
       <BaseBoardModal />
-      <LegendsHud />
+      <LegendsHud /><Credits14 />
       <LuckyShowHud />
       <QuestsP46Hud />
       <MednogorskHud />

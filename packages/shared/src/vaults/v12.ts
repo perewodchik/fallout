@@ -235,7 +235,7 @@ export const V12_DWELLERS: Dweller12[] = [
   ...LIVING, ...COPIES.map(d => ({ ...d, copy: true, gone: 'm13_off' })), ...FROZEN,
   D('vera', 'Вера Сомова', 4177.6, -12.4, 0, VERA_LOOK, { show: 'm13_door', gone: 'm13_vera' }), D('vera_core', 'Вера Сомова', 4186, 3.4, E, VERA_LOOK, { show: 'm13_vera', gone: 'm13_done' }),
   // после развязки «Отключить» живые уходят в Ржавый Брод
-  D('philip_ford', 'Филипп Репин', 497.4, -58.6, E, { ...PHILIP, dirt: 0.5 }, { show: 'v12_ford' }), D('tosya_ford', 'Тося Репина', 498.6, -57.4, 0, { ...TOSYA, dirt: 0.6 }, { show: 'v12_ford' }), D('lidia_ford', 'Лидия Незабудова', 496.2, -60.4, E, { ...LIDIA, mood: 'calm', dirt: 0.4 }, { show: 'v12_ford' }),
+  D('philip_ford', 'Филипп Репин', 505.6, -257.4, 0, { ...PHILIP, dirt: 0.5 }, { show: 'v12_ford' }), D('tosya_ford', 'Тося Репина', 507, -256.2, 0, { ...TOSYA, dirt: 0.6 }, { show: 'v12_ford' }), D('lidia_ford', 'Лидия Незабудова', 508.4, -257.6, 0, { ...LIDIA, mood: 'calm', dirt: 0.4 }, { show: 'v12_ford' }),
 ];
 type Slot = { from: string; to: string; x: number; z: number; yaw: number };
 const at = (from: string, to: string, x: number, z: number, yaw: number): Slot => ({ from, to, x, z, yaw });

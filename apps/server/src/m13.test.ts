@@ -1,17 +1,9 @@
 // «Опекун»: от кодовой плиты до решения — каждым путём к лифту и каждой развязкой, соло и вдвоём, с загрузкой посередине. Плюс правила Улицы и побочные дела.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { WorldRoom } from './WorldRoom.ts';
-import { DEFAULT_LOOK, DEFAULT_PROFILE, DIALOGS, ES, FINDS13, GATES12, INTERACT, PS, S, SERVER_HZ, SPRINT, TAGS12, V12, V12_BOXES, V12_DWELLERS, V12_INTERACT, V12_SCHEDULES, WORLD, chapter2Goal, in12, levelAt, m13Goal, setV12, tier12 } from '@db/shared';
+import { room } from './storyRoom.ts';
+import { DIALOGS, ES, FINDS13, GATES12, INTERACT, PS, S, SERVER_HZ, SPRINT, TAGS12, V12, V12_BOXES, V12_DWELLERS, V12_INTERACT, V12_SCHEDULES, WORLD, chapter2Goal, in12, levelAt, m13Goal, setV12, tier12 } from '@db/shared';
 
-export function room(names = ['A']) {
-  WorldRoom.saveDir = null; WorldRoom.noEnemies = true; WorldRoom.arena = false; WorldRoom.startStage = S.hub;
-  const r = new WorldRoom() as any, said: string[] = [], denied: string[] = []; r.broadcast = (t: string, m: any) => { if (t === 'fx') for (const f of m.fx) { if (f.k === 'say') said.push(`${f.who}: ${f.text}`); if (f.k === 'deny') denied.push(f.text); } };
-  r.setSimulationInterval = () => {}; r.setPatchRate = () => {}; r.onMessage = () => {}; r.onCreate();
-  const ps = names.map(id => { r.onJoin({ sessionId: id, send: () => {} }, { name: id, look: DEFAULT_LOOK, profile: DEFAULT_PROFILE, heroId: '' }); return r.players.get(id); });
-  Object.assign(r.mission.flags, { volna_reply: true, m11_call: true, m11_regulator: true, m11_bye: true, m07_done: true, m08_code_ready: true, volnaSeen: true, volna_tape: true }); r.worldTime = 12 * 60;
-  return { r, ps, p: ps[0], f: r.mission.flags as Record<string, boolean>, w: r.legends.flags as Record<string, any>, said, denied };
-}
 type R = ReturnType<typeof room>;
 const run = (o: R, sec: number) => { for (let i = 0; i < sec * SERVER_HZ; i++) o.r.update(); };
 const put = (p: any, x: number, z: number) => { p.s = { ...p.s, x, z, y: 0, vx: 0, vz: 0 }; };

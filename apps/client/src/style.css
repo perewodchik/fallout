@@ -1029,3 +1029,13 @@ body.modal .klodthink { display: none; }
 .edtitle { width: max-content; max-width: calc(100% - 560px); right: 20px; margin: 0 auto; padding: 6px 22px 8px; background: rgba(4,14,10,.72); }
 /* 3D-сцена внутри увеличенного интерфейса меряет себя уже увеличенной и растёт второй раз: житель уезжал за край на 1920. Снимаем масштаб с её обёртки */
 :is(.hud, .lobby, .editor, .prologue, .pause) div:has(> div > canvas[data-engine]) { zoom: calc(1 / var(--ui, 1)); }
+
+/* титры «Живой воды»: открытки на тёмном */
+.cr14 { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: rgba(20, 14, 10, .82); pointer-events: none; animation: cr14in 1.6s ease both; }
+.cr14card { width: min(680px, 74vw); padding: 44px 56px 40px; background: var(--cr14-paper, #d9ccae); color: #3e4f66; border: 10px solid #efe6cf; outline: 2px solid #5e8c86; box-shadow: 0 18px 60px rgba(0, 0, 0, .55); text-align: center; animation: cr14card 8.2s ease both; }
+.cr14card h2 { margin: 4px 0 18px; font: 700 40px/1.1 Oswald, 'Arial Narrow', sans-serif; letter-spacing: .04em; text-transform: uppercase; color: #b8644e; }
+.cr14card p { margin: 10px 0; font: 500 21px/1.45 'Roboto Condensed', 'Segoe UI', sans-serif; }
+.cr14card small { opacity: .55; font: 500 14px 'Roboto Condensed', sans-serif; }
+.cr14keys { position: fixed; bottom: 28px; color: #d9ccae; opacity: .7; font: 500 15px 'Roboto Condensed', sans-serif; }
+@keyframes cr14in { from { opacity: 0; } }
+@keyframes cr14card { 0% { opacity: 0; transform: translateY(18px) rotate(-1.4deg); } 9%, 90% { opacity: 1; transform: rotate(-.5deg); } 100% { opacity: 0; transform: translateY(-12px); } }

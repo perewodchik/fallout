@@ -37,6 +37,7 @@ import { V156_DWELLERS, V156_INTERACT, V156_DIALOGS, V156_MITRICH } from './vaul
 import { V189_DWELLERS, V189_INTERACT, V189_DIALOGS } from './vaults/v189.ts';
 import { V163_DWELLERS, V163_INTERACT, V163_DIALOGS } from './vaults/v163.ts';
 import { V12_DWELLERS, V12_INTERACT } from './vaults/v12.ts';
+import { M14_DIALOGS, M14_DWELLERS, M14_INTERACT } from './legends/m14.ts';
 import { M13_DIALOGS } from './legends/m13.ts';
 import { V174_DWELLERS, V174_INTERACT, V174_DIALOGS } from './vaults/v174.ts';
 import { STORY_BOXES, STORY_DWELLERS, STORY_INTERACT, STORY_DIALOGS } from './legends/storyMissions.ts';
@@ -67,6 +68,7 @@ export const PLACES: WastePlace[] = [
   { id: 'wheel', name: 'Колесо', sub: 'логово банды Короля Покрышек', x: 330, z: 0, r: 40 },
   { id: 'gora', name: 'Гора Мусора', sub: 'город, который сам себя собрал', x: 1330, z: 60, r: 62, town: 'gora' },
   { id: 'vault12', name: 'Белый портал', sub: 'дверь в холме, у которой нет ни ржавчины, ни следов', x: 1244, z: -170, r: 20 },
+  { id: 'dam', name: 'Плотина «Ясное»', sub: 'ГЭС, которую не успели включить', x: 1438, z: -240, r: 30 },
   { id: 'harbor', name: 'Тихая Гавань', sub: 'трейлерный парк. Тихо — потому что гули', x: 1010, z: 250, r: 26 },
   { id: 'zeppelin', name: 'Обломки «Буревестника»', sub: 'дирижабль «Купол-Строй»', x: 1260, z: 304, r: 34 },
   { id: 'hmyr', name: 'Застава Хмыря', sub: 'шлагбаум. Проезд — по договорённости', x: 1060, z: 46, r: 18 },
@@ -108,6 +110,7 @@ export const PATHS: [number, number][][] = [
   [[1276, 60], [1382, 60], [1412, 110]],                                                          // улица Горы Мусора; дальше к вратам «Прогресса» — асфальт EXPO_ROAD
   [[740, 826], [734, 808], [716, 795], [698, 787]],                                                // от порога Убежища 67 к указателю у шоссе
   [[1276, 60], [1268, 0], [1262, -70], [1250, -130], [1244, -166]],                               // от Восточного шоссе к Убежищу 12
+  [[1262, -70], [1310, -120], [1370, -160], [1420, -196], [1431, -218], [1432, -234]],               // к плотине «Ясное»
   [[1000, 48], [990, 130], [972, 190], [984, 216], [1001, 234]],                                   // к Тихой Гавани
   [[972, 190], [948, 280], [930, 380], [922, 450], [930, 530], [914, 590], [900, 640]],            // от Гавани мимо «Ока» на Южную дорогу
   [[1284, 564], [1288, 586]],                                                                      // к Хутору
@@ -314,7 +317,7 @@ const SURF_ST = [S.light, S.raiders, S.ford, S.gate, S.ask, S.hub];
 const L = (sex: 'm' | 'f', skin: number, hair: string, hairColor: string, suit: string, trim: string, o: NpcLook = {}): NpcLook => ({ sex, skin, hair, hairColor, suit, trim, beard: false, height: 1, build: 0.5, dirt: 0.55, ...o });
 /** Житель места: разговор (talk — ключ диалога), торговля (shop, at — где стоит покупатель), карманы (pockets) */
 export interface Dweller { id: string; name: string; x: number; z: number; yaw: number; town?: Town; look: NpcLook
-  talk?: boolean; shop?: string; at?: [number, number]; pockets?: Record<string, number>; /** сколько места за спиной, м: у стены меньше метра */ back?: number; show?: string; gone?: string; /** поза: 'sit' — сидит на высоте sit, м */ idle?: string; sit?: number }
+  talk?: boolean; /** стоит выше земли (гребень плотины) */ y?: number; shop?: string; at?: [number, number]; pockets?: Record<string, number>; /** сколько места за спиной, м: у стены меньше метра */ back?: number; show?: string; gone?: string; /** поза: 'sit' — сидит на высоте sit, м */ idle?: string; sit?: number }
 export const DWELLERS: Dweller[] = [
   // Сухой Ключ
   { id: 'agafya', name: 'Староста Агафья', x: 336.5, z: 565.4, yaw: Math.PI, town: 'klyuch', talk: true, pockets: { barn_key: 1, caps: 12 },
@@ -366,7 +369,7 @@ export const DWELLERS: Dweller[] = [
   // люди сна Убежища 163: закона и карманов у них нет
   ...V163_DWELLERS,
   ...V174_DWELLERS,
-  ...V12_DWELLERS,
+  ...V12_DWELLERS, ...M14_DWELLERS,
   // залы города «Прогресс»
   ...HALL_DWELLERS,
   // КПП «Серпантин» внизу и верхний пост на плато (въезд только на машине, по пропуску)
@@ -382,7 +385,7 @@ export const DWELLERS: Dweller[] = [
 const behind = (d: Dweller, k = d.back ?? 1): [number, number] => [d.x - Math.sin(d.yaw) * k, d.z - Math.cos(d.yaw) * k];
 const front = (d: Dweller, k = 1.2): [number, number] => [d.x + Math.sin(d.yaw) * k, d.z + Math.cos(d.yaw) * k];
 
-export const PLACE_NPCS: Npc[] = DWELLERS.map(d => ({ id: d.id, name: d.name, x: d.x, z: d.z, yaw: d.yaw, stages: SURF_ST, look: d.look, town: d.town, show: d.show, gone: d.gone, idle: d.idle, sit: d.sit }));
+export const PLACE_NPCS: Npc[] = DWELLERS.map(d => ({ y: d.y, id: d.id, name: d.name, x: d.x, z: d.z, yaw: d.yaw, stages: SURF_ST, look: d.look, town: d.town, show: d.show, gone: d.gone, idle: d.idle, sit: d.sit }));
 
 type PlaceUse = Interactable
 export const PLACE_INTERACT: PlaceUse[] = [
@@ -432,7 +435,7 @@ export const PLACE_INTERACT: PlaceUse[] = [
   ...V189_INTERACT,
   ...V163_INTERACT,
   ...V174_INTERACT,
-  ...V12_INTERACT,
+  ...V12_INTERACT, ...M14_INTERACT,
   ...STORY_INTERACT,
 ];
 
@@ -727,7 +730,7 @@ export const PLACE_DIALOGS: Record<string, Record<string, DlgNode>> = {
   ...V189_DIALOGS,
   ...V163_DIALOGS,
   ...V174_DIALOGS,
-  ...M13_DIALOGS,
+  ...M13_DIALOGS, ...M14_DIALOGS,
   ...HALL_DIALOGS,
   ...M11_DIALOGS,
   ...EXPO_DIALOGS,
