@@ -200,7 +200,7 @@ export class M13 {
     }
     if (vote) { if (!f.m13_core || f.m13_done) return; if (vote[1] === 'reform' && !(f.m13_can_reform || f.m13_klod || skillValue(p.profile, 'Наука') >= 80)) return; this.votes.set(p.id, vote[1] as End); if (this.votes.size === 1) this.voteT = 30; this.count(false); return; }
     switch (end) {
-      case 'v12_guest': if (!f.v12_guest) { for (const q of this.r.players.values()) this.r.give(q, { v12_card: 1 }, 'Сестра Забота'); this.set('v12_guest'); } return;
+      case 'v12_guest': if (!f.v12_guest) { this.r.reward({ v12_card: 1 }, 'Сестра Забота'); this.set('v12_guest'); } return;
       case 'v12_philip_open': if (!f.v12_philip_open) { this.set('v12_philip_open', 'v12_real_philip', 'v12_repin_back'); this.r.giveXp(120, 'Филипп настоящий'); } return;
       case 'v12_real_tosya': if (!f.v12_real_tosya) { this.set('v12_real_tosya'); this.r.giveXp(120, 'Тося настоящая'); } return;
       case 'v12_lidia_truth': case 'v12_lidia_quiet': if (!f.v12_real_lidia) { this.set('v12_real_lidia', ...(end === 'v12_lidia_truth' ? ['v12_lidia_knows'] : [])); this.r.giveXp(120, 'Лидия настоящая'); } return;
@@ -208,9 +208,9 @@ export class M13 {
       case 'v12_st_school': if (!f.v12_st_school) { this.set('v12_st_school'); this.stamp('Роза Марковна'); } return;
       case 'v12_sorry': if (f.v12_alarm) { delete f.v12_alarm; this.r.legends.set('v12_strikes', 0); this.r.enemies = this.r.enemies.filter(e => e.tag !== STREET); this.spawned.delete('street'); this.bad.clear(); this.set('v12_apologized'); } return;
       case 'v12_tact': if (!f.v12_tact) this.set('v12_tact'); return;
-      case 'v12_tact_done': { const h = [...this.r.players.values()].find(q => q.inv.v12_waltz); if (h) this.r.take(h, 'v12_waltz', 1); if (!f.v12_tact_done) { this.set('v12_tact_done'); this.r.giveXp(300, 'Последний такт'); for (const q of this.r.players.values()) this.r.give(q, { caps: 120 }, 'Аполлон Ветошкин'); } return; }
+      case 'v12_tact_done': { const h = [...this.r.players.values()].find(q => q.inv.v12_waltz); if (h) this.r.take(h, 'v12_waltz', 1); if (!f.v12_tact_done) { this.set('v12_tact_done'); this.r.giveXp(300, 'Последний такт'); this.r.reward({ caps: 120 }, 'Аполлон Ветошкин'); } return; }
       case 'v12_tags_ask': if (!f.v12_tags_ask) this.set('v12_tags_ask'); return;
-      case 'v12_tags_done': if (!f.v12_tags_done) { this.set('v12_tags_done'); this.r.giveXp(400, 'Двенадцать имён'); for (const q of this.r.players.values()) this.r.give(q, { honey: 1, caps: 150 }, 'Семён Грядкин'); } return;
+      case 'v12_tags_done': if (!f.v12_tags_done) { this.set('v12_tags_done'); this.r.giveXp(400, 'Двенадцать имён'); this.r.reward({ honey: 1, caps: 150 }, 'Семён Грядкин'); } return;
       case 'm13_exam': if (!f.m13_exam) { this.set('m13_exam'); this.r.giveXp(200, 'Экзамен Опекуна'); } return;
       case 'm13_vera': if (!f.m13_vera) { this.r.give(p, { vera_tape12: 1 }, 'Вера Сомова'); this.set('m13_vera'); this.r.giveXp(400, 'Вера найдена'); this.queue = []; for (const l of M13_TAPE12) this.say(...l); } return;
       case 'm13_nodes': if (!f.m13_nodes) { this.spawned.delete('guards'); this.spawned.delete('drones'); this.set('m13_nodes'); if (!pair13(f).length) this.set('m13_open'); } return;
@@ -226,7 +226,7 @@ export class M13 {
   }
   private finish(end: End) {
     const f = this.f; if (f.m13_done) return; this.r.legends.setMany({ m13_end: end, m13_done: true, m13_end_day: this.r.worldDay }); this.queue = [];
-    delete f.v12_alarm; this.set('m13_done'); this.r.giveXp(3000, 'Опекун'); for (const p of this.r.players.values()) this.r.give(p, { caps: 400, stim: 3 }, 'Убежище 12');
+    delete f.v12_alarm; this.set('m13_done'); this.r.giveXp(3000, 'Опекун'); this.r.reward({ caps: 400, stim: 3 }, 'Убежище 12');
     for (const l of END_LINES[end]) this.say(...l); this.klodSay(end);
     if (end === 'off') {
       this.set('v12_left'); const found = f.v12_real_philip || f.v12_real_tosya || f.v12_real_lidia;

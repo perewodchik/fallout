@@ -35,9 +35,10 @@ test('места: всё в границах поверхности и не на
   for (const p of PLACES) assert.equal(placeAt(p.x, p.z)?.id, p.id, `центр места ${p.id}`);
 });
 
+// низкий помост (до 0,35 м) — ступень: на нём стоят, а не в нём
 test('места: жители, точки E и тайники не внутри стен, до них можно дойти', () => {
   const boxes = WORLD.boxes.filter(b => b.x > 250 && solid(b));
-  for (const d of DWELLERS) assert.ok(!boxes.some(b => b.kind !== 'cage' && !(d.sit && ['bench', 'bench2', 'table', 'prop'].includes(b.kind as string) && b.h < d.sit + 0.5) && (b.y ?? 0) < (d.y ?? 0) + 1.7 && b.h > (d.y ?? 0) + 0.05 && inside(d.x, d.z, b)), `житель ${d.id} не в стене`);   // пленники — в клетках, сидящие — на своей скамье
+  for (const d of DWELLERS) assert.ok(!boxes.some(b => b.kind !== 'cage' && !(b.slab && b.h <= 0.35) && !(d.sit && ['bench', 'bench2', 'table', 'prop'].includes(b.kind as string) && b.h < d.sit + 0.5) && (b.y ?? 0) < (d.y ?? 0) + 1.7 && b.h > (d.y ?? 0) + 0.05 && inside(d.x, d.z, b)), `житель ${d.id} не в стене`);   // пленники — в клетках, сидящие — на своей скамье
   // предмет может лежать на мебели (карта на парте), если рядом, в радиусе E, есть где встать
   const stand = (x: number, z: number, r: number) => Array.from({ length: 16 }, (_, i) => [x + Math.cos(i * Math.PI / 8) * r, z + Math.sin(i * Math.PI / 8) * r]).some(([x, z]) => !boxes.some(b => (b.y ?? 0) < 1.7 && inside(x, z, b, 0.35)));
   for (const it of PLACE_INTERACT) { const at = boxes.filter(b => (b.y ?? 0) < (it.y ?? 0) + 1.8 && b.h > (it.y ?? 0) + 0.1 && !b.slab && inside(it.x, it.z, b, 0.25)); assert.ok(at.every(b => b.kind === 'prop' || b.kind === 'bench') && (!at.length || stand(it.x, it.z, it.r * 0.9)), `точка ${it.id} не в стене`); }

@@ -128,7 +128,7 @@ export class M14 {
   }
   private finish() {
     const f = this.f; if (!f.m14_water || f.m14_done) return; const end = this.w.m14_ending as End14;
-    this.r.legends.setMany({ m14_done: true, m14_done_day: this.r.worldDay }); this.r.giveXp(5000, 'Живая вода'); for (const p of this.r.players.values()) { this.r.give(p, { caps: 1000, water: 5 }, 'Живая вода'); this.r.achievements?.unlock(p, 'noon'); }
+    this.r.legends.setMany({ m14_done: true, m14_done_day: this.r.worldDay }); this.r.giveXp(5000, 'Живая вода'); this.r.reward({ caps: 1000, water: 5 }, 'Живая вода'); for (const p of this.r.players.values()) this.r.achievements?.unlock(p, 'noon');
     this.set('m14_done'); this.r.legends.scheduleIn('m14_radio', 0, 4 * 60, { setFlags: { m14_radio: true }, say: { who: 'Кривой Лёня', text: END14[end].radio } });
   }
 
@@ -142,7 +142,7 @@ export class M14 {
   /** Хозяева реки получают долю каждое утро */
   private kings() {
     if (!this.f.m14_done || !this.f.m14_kings || this.r.worldTime < 8 * 60 || Number(this.w.m14_share_day ?? this.w.m14_done_day ?? 0) >= this.r.worldDay || !this.r.players.size) return;
-    this.r.legends.set('m14_share_day', this.r.worldDay); for (const p of this.r.players.values()) this.r.give(p, { caps: 60 }, 'Доля хозяев реки'); this.m.say('Сборщик', 'Ваша доля за воду, хозяева. По шестьдесят. В очереди просили передать… нет, это я повторять не буду.');
+    this.r.legends.set('m14_share_day', this.r.worldDay); this.r.reward({ caps: 60 }, 'Доля хозяев реки'); this.m.say('Сборщик', 'Ваша доля за воду, хозяева. По шестьдесят. В очереди просили передать… нет, это я повторять не буду.');
   }
 
   spawn(slot: number, at: { x: number; z: number }): [number, number] | null {

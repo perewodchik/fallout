@@ -52,7 +52,7 @@ export const Z12_EYE = { look: 7, away: 11 };
 export const SOUTH_STOPS: [P2, number][] = [[[CARAVANS[3][0] + 1.5, CARAVANS[3][1] - 3.4], Math.PI], [[-30, 146.2], Math.PI], [[-9.5, 118.6], Math.PI]];
 
 const K = (sex: 'm' | 'f', skin: number, hair: string, hairColor: string, suit: string, trim: string, o: NpcLook = {}): NpcLook => ({ sex, skin, hair, hairColor, suit, trim, beard: false, height: 1, build: 0.5, dirt: 0.1, mood: 'calm', ...o });
-const At = (id: string, name: string, [x, z]: P2, yaw: number, look: NpcLook, o: { show?: string; gone?: string } = {}): ProgressDweller => ({ id, name, x: PLATEAU_X0 + x, z, yaw, look, talk: true, ...o });
+const At = (id: string, name: string, [x, z]: P2, yaw: number, look: NpcLook, o: { show?: string; gone?: string; y?: number } = {}): ProgressDweller => ({ id, name, x: PLATEAU_X0 + x, z, yaw, look, talk: true, ...o });
 const EVL = K('m', 0, 'Hair_SimpleParted', '#d8d2c4', '#4a4a40', '#d9ccae', { beard: true, height: 0.95, dirt: 0.3 });
 const NYUSYA = K('f', 2, 'Hair_Long', '#4a3a2a', '#7a5a4a', '#c9b28a', { height: 0.72, build: 0.12, dirt: 0.6 });
 const FORT = K('m', 1, 'Hair_SimpleParted', '#1c1816', '#6b1d2f', '#e0b040', { mood: 'smile', build: 0.7 });
@@ -79,8 +79,8 @@ export const OPENING_DWELLERS: ProgressDweller[] = [
   At('zo_scar', 'Скарлетт «Сияние»', [-7.6, 44.2], Math.PI / 2, K('f', 1, 'Hair_Long', '#b84a2a', '#94a3b8', '#38bdf8', { mood: 'smile', height: 1.04 }), { show: 'z14_guests' }),
   At('zo_ada', 'Доктор Ада Кесс', [-7.8, 48.6], 2.2, ADA, { show: 'z14_guest_101' }),
   At('zo_union', 'Уполномоченный Союза', [7.8, 46.2], -Math.PI / 2, K('m', 0, 'Hair_SimpleParted', '#6a5a48', '#3a4a3a', '#c9a227', { build: 0.65, height: 0.98 }), { show: 'z14_guest_union' }),
-  At('zo_singer', 'Вета Звонарёва', [1.4, 43.6], 0, K('f', 5, 'Hair_Long', '#d8d2c4', '#334155', '#e2e8f0'), { show: 'z14_singer_veta' }),
-  At('zo_singer2', 'Гармонист Кузьмич', [1.4, 43.6], 0, K('m', 0, 'Hair_SimpleParted', '#bab4a8', '#5a3a3a', '#d8c8a0', { beard: true, dirt: 0.4, mood: 'smile' }), { show: 'z14_singer_kuz' }),
+  At('zo_singer', 'Вета Звонарёва', [1.4, 43.6], 0, K('f', 5, 'Hair_Long', '#d8d2c4', '#334155', '#e2e8f0'), { show: 'z14_singer_veta', y: 0.3 }),
+  At('zo_singer2', 'Гармонист Кузьмич', [1.4, 43.6], 0, K('m', 0, 'Hair_SimpleParted', '#bab4a8', '#5a3a3a', '#d8c8a0', { beard: true, dirt: 0.4, mood: 'smile' }), { show: 'z14_singer_kuz', y: 0.3 }),
 ];
 
 // ——— точки E ———
