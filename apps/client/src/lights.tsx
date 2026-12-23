@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { extend, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { PAL } from './style/palette';
-import { PLACE_PROPS, HALL_LIST, hallAt, levelAt, V156, V189, tier12, part14 } from '@db/shared';
+import { PLACE_PROPS, HALL_LIST, hallAt, levelAt, V156, V189, tier12, part14, part12 } from '@db/shared';
 import { net } from './net';
 import { combatUI } from './combat';
 import { cullBegin, cullEnd } from './cull';
@@ -65,6 +65,10 @@ LEVELS[11.3] = [[3588, 3.6, 2.6, 10, 13, '#ffb060', 1.5, 'heart174'], [3585, 4.6
 LEVELS[14.1] = [[4411, 3.7, 0, 24, 16, PAL.lampWarm, 1.4], [4412, 3, -6, 11, 9, LAMP, 1.5], [4405, 3, 5.5, 10, 9, LAMP, 1.5], [4418, 3, 5.5, 10, 9, LAMP, 1.5], [4432, 3.7, 0, 20, 14, PAL.lampWarm, 1.4], [4437, 2.8, 5, 10, 9, PAL.lampBar, 1.5], [4430, 2.6, -6, 9, 9, PAL.lampBar, 1.5]];
 LEVELS[14.2] = [[4449, 2.8, 0, 7, 9, LAMP, 1.5], [4456, 2.8, 0, 7, 9, LAMP, 1.5], [4462, 2.8, 0, 6, 8, LAMP, 1.5], [4458, 2.6, 6, 12, 11, PAL.lampWarm, 1.5], [4452, 2.4, 9, 6, 8, LAMP, 1.5]];
 LEVELS[14.3] = [[4474, 2.6, 0, 12, 12, LAMP, 1.5], [4482, 2.6, 0, 12, 12, LAMP, 1.5], [4489, 2.6, 0, 9, 10, PAL.lampFire, 1.5], [4480, 2.4, -7.5, 6, 8, PAL.lampFire, 1.5], [4480, 2.4, 7.5, 6, 8, PAL.lampFire, 1.5]];
+// Башня «Купол-Строй»: 15 — этаж 10 и архив (по части), 16 — под небом
+LEVELS[15.1] = [[4524, 2.8, -4, 11, 11, PAL.lampCold, 1.5], [4524, 2.8, 5, 11, 11, PAL.lampCold, 1.5], [4531, 2.8, 0, 11, 11, PAL.lampCold, 1.5], [4535.4, -1, 0, 7, 9, PAL.lampFire, 1.5], [4542, 2.8, -5, 11, 11, LAMP, 1.5], [4543, 2.8, 4, 11, 11, LAMP, 1.5]];
+LEVELS[15.2] = [[4556, 2.9, 0, 12, 12, LAMP, 1.5], [4564, 2.9, 0, 12, 12, LAMP, 1.5], [4572, 2.9, 0, 12, 12, LAMP, 1.5], [4558, 2.4, -7, 8, 8, PAL.lampWarm, 1.5], [4566, 2.4, 7, 8, 8, PAL.lampWarm, 1.5], [4571, 2.4, -7, 8, 8, PAL.lampWarm, 1.5]];
+LEVELS[16] = [[4665, 3, 7, 14, 14, PAL.lampBulb, 1.5, 'night'], [4676, 3, -5, 14, 16, PAL.lampBulb, 1.5, 'night'], [4624, 3, 0, 12, 14, PAL.lampBulb, 1.5, 'night'], [4604, 3, 0, 12, 14, PAL.lampBulb, 1.5, 'night'], [4645, 3, 0, 12, 14, PAL.lampBulb, 1.5, 'night']];
 LEVELS[13] = [[4306, 6.6, 5, 26, 17, LAMP, 1.4], [4317, 6.8, 5, 28, 17, LAMP, 1.4], [4327, 6.8, 6, 26, 16, LAMP, 1.4], [4309, 6.6, -6, 24, 16, PAL.lampCold, 1.4], [4321, 6.6, -6, 24, 16, PAL.lampCold, 1.4], [4329.6, 3.2, -4, 4, 12, PAL.neonTeal, 1.5, 'core13'], [4331, 3, 8, 9, 8, PAL.lampBulb, 1.5]];   // машинный зал «Ясного»
 LEVELS[12.1] = [[4008, 4.4, 0, 16, 12, PAL.lampCold, 1.5], [4022, 3.6, -3, 11, 11, LAMP, 1.5], [4022, 3.6, 4, 11, 11, LAMP, 1.5], [4022, 2.6, -15, 9, 10, PAL.lampCold, 1.5], [4020, 2.5, -24, 5, 8, PAL.lampFire, 1.6]];
 LEVELS[12.2] = [[4042, 7.6, 0, 26, 21, PAL.lampSky, 1.4], [4058, 8.4, 0, 26, 21, PAL.lampSky, 1.4], [4074, 8.4, 0, 26, 21, PAL.lampSky, 1.4], [4090, 8.4, 0, 26, 21, PAL.lampSky, 1.4], [4102, 5, 0, 18, 14, PAL.lampStage, 1.5], [4038, 3.2, -17, 8, 9, WARM, 1.5, 'h'], [4050, 3.2, -17, 9, 9, LAMP, 1.5, 'h'], [4064, 3.2, -17, 10, 10, LAMP, 1.5, 'h'], [4078, 3, -17, 4, 8, PAL.lampFire, 1.6, 'h'], [4090, 3.5, -17.5, 9, 10, PAL.lampCold, 1.5, 'h'],
@@ -88,7 +92,7 @@ LEVELS[10.3] = [[3306.6, 3.4, -1.6, 11, 9, PAL.lampBar, 1.5], [3302.5, 3.8, 1.4,
 LEVELS[10.4] = [[3344, 6, -5, 22, 20, '#ffe6b8', 1.5], [3344, 6, 4, 30, 18, '#fff0d4', 1.5], [3344, 5, 12, 26, 15, '#fff0d4', 1.5], [3332.5, 4, -10, 14, 11, '#ffd9a0', 1.5], [3355.5, 4, -10, 14, 11, '#ffd9a0', 1.5], [3333, 4, 4, 14, 12, '#ffe6c8', 1.5], [3355, 4, 4, 14, 12, '#ffe6c8', 1.5]];
 LEVELS[10.6] = [[3432, 3.4, -5.4, 26, 17, '#ffc06a', 1.5, 'sunCore'], [3427, 5.6, -2, 15, 13, '#e6f0ff', 1.5, 'sunA'], [3437, 5.6, -2, 15, 13, '#e6f0ff', 1.5, 'sunB'], [3427, 5.6, 5, 13, 13, '#ffe6c0', 1.5], [3437, 5.6, 5, 13, 13, '#ffe6c0', 1.5]];
 LEVELS[10.5] = [[3395, 5.5, 13, 34, 17, '#ffdca8', 1.5], [3382, 3.2, 13, 12, 9, '#ffd09a', 1.5], [3408, 3.2, 13, 12, 9, '#ffd09a', 1.5], [3378, 3.4, 15, 8, 9, '#ffd09a', 1.5], [3395, 7, -3, 26, 20, '#ffcf90', 1.5, 'aurHall'], [3386, 6, -13, 4, 16, '#ff7ab8', 1.5, 'aurL'], [3404, 6, -13, 4, 16, '#7ab8ff', 1.5, 'aurR'], [3395, 6.5, -15, 6, 16, '#ffe6b0', 1.5, 'aurC']];
-export const outdoors = (x: number) => { const l = levelAt(x); return l === 4 || l === 9; };
+export const outdoors = (x: number) => { const l = levelAt(x); return l === 4 || l === 9 || l === 16; };
 /** В тире лампы реакторного зала переезжают сюда: оттуда зал не виден, а лишние источники стоят кадров */
 LEVELS[3.5] = [...LEVELS[3].slice(0, 8), [90.5, 3.6, 5.4, 13, 11, WARM, 1.5], [97.5, 3.6, 5.4, 13, 11, WARM, 1.5], [91, 3.6, -5, 16, 13, '#e6f4ff', 1.5], [97, 3.6, -5, 16, 13, '#e6f4ff', 1.5]];
 /** Сколько точечных ламп считает шейдер — одно число на поверхности и под землёй (пресет, quality.ts). Каждая лампа считается на каждом
@@ -147,7 +151,7 @@ export function LevelLights() {
   useFrame(() => {
     // стекло ламп гаснет вместе со светом: иначе после отбоя трубки сияют, а под ними темно
     const rest = REST.k = RESTS.has(lv.current) ? lightsOut() : 0, m = M(); (m.lamp as THREE.MeshStandardMaterial).emissiveIntensity = 2.4 - 1.7 * rest; (m.cold as THREE.MeshStandardMaterial).emissiveIntensity = 2.2 - 1.5 * rest;
-    const at = levelAt(net.me.x), l = at === 3 && net.me.z < 8.5 && net.me.x > 86.5 ? 3.5 : at === 14 ? 14 + part14(net.me.x) / 10 : at === 6 ? 6 + V156.tier(net.me.x) / 10 : at === 7 ? 7 + V189.tier(net.me.z) / 10 : at === 12 ? (net.me.x < 4030 ? 12.1 : 12 + (tier12(net.me.x) + 1) / 10) : at === 11 ? (net.me.x < 3540 ? 11.1 : net.me.x < 3580 ? 11.2 : 11.3) : at === 10 ? hallKey(HALL_LIST.indexOf(hallAt(net.me.x)!)) : at; if (l === lv.current) {   // уличные фонари следят за часом: раньше яркость бралась один раз, при входе на уровень, и пришедший днём ночью оставался без света
+    const at = levelAt(net.me.x), l = at === 3 && net.me.z < 8.5 && net.me.x > 86.5 ? 3.5 : at === 15 ? 15 + part12(net.me.x) / 10 : at === 14 ? 14 + part14(net.me.x) / 10 : at === 6 ? 6 + V156.tier(net.me.x) / 10 : at === 7 ? 7 + V189.tier(net.me.z) / 10 : at === 12 ? (net.me.x < 4030 ? 12.1 : 12 + (tier12(net.me.x) + 1) / 10) : at === 11 ? (net.me.x < 3540 ? 11.1 : net.me.x < 3580 ? 11.2 : 11.3) : at === 10 ? hallKey(HALL_LIST.indexOf(hallAt(net.me.x)!)) : at; if (l === lv.current) {   // уличные фонари следят за часом: раньше яркость бралась один раз, при входе на уровень, и пришедший днём ночью оставался без света
       LEVELS[l]?.forEach((s, i) => { if (s[7] === 'night') pool[i].intensity = s[3] * SKY.night; else if (!s[7] && RESTS.has(l)) pool[i].intensity = s[3] * duty(i); }); return;
     }
     lv.current = l; named.clear();

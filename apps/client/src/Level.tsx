@@ -21,6 +21,7 @@ import { PAL } from './style/palette';
 import { ZavtraHalls } from './ZavtraHalls';
 import { Flags174, Surface174, Vault174 } from './Vault174';
 import { Hall13, SurfaceDam } from './Dam';
+import { SurfaceTower, Tower15, Tower16 } from './Tower';
 import { Hotel14, SurfaceHotel } from './Hotel';
 import { Home67 } from './Home67';
 import { Flags12, Surface12, Vault12 } from './Vault12';
@@ -106,7 +107,7 @@ export function Level() {
       
       <Marks />
       <Lower />
-      <OnLevel n={4}><OffPlateau><Surface /><Salvage /><Volna /><BottleTree /><Surface174 /><Surface12 /><SurfaceDam /><SurfaceHotel /></OffPlateau><Plateau /><TagDeclutter /></OnLevel>
+      <OnLevel n={4}><OffPlateau><Surface /><Salvage /><Volna /><BottleTree /><Surface174 /><Surface12 /><SurfaceDam /><SurfaceHotel /><SurfaceTower /></OffPlateau><Plateau /><TagDeclutter /></OnLevel>
       <RedBarrels />
       <Home67 />
       <OnLevel n={6}><Vault156 /><VaultWalls id="156" /></OnLevel>
@@ -114,6 +115,7 @@ export function Level() {
       <OnLevel n={8}><Vault163 /></OnLevel>
       <OnLevel n={10}><ZavtraHalls /></OnLevel>
       <OnLevel n={11}><Vault174 /></OnLevel><Flags174 />
+      <OnLevel n={15}><Tower15 /></OnLevel><OnLevel n={16}><Tower16 /></OnLevel>
       <OnLevel n={14}><Hotel14 /></OnLevel>
       <OnLevel n={13}><Hall13 /></OnLevel>
       <OnLevel n={12}><Vault12 /></OnLevel><Flags12 />

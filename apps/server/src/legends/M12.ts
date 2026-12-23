@@ -107,7 +107,7 @@ export class M12Quest {
     if (this.flight) return; const near = [...this.r.players.values()].filter(q => q.state === PS.Ok && !q.ride && !q.carriedBy && !this.r.garage.of(q.id) && (a === 9 ? in16(q.s.x) && part12(q.s.x) === 4 : Math.hypot(q.s.x - PADS[a].x, q.s.z - PADS[a].z) < 11)).sort((x, y) => +(y === p) - +(x === p)).slice(0, 4);
     const now = this.r.now() / 1000; near.forEach((q, i) => { q.use = null; this.r.chairs.leave(q.id, true); this.r.chairs.put(q.id, { x: q.s.x, z: q.s.z, yaw: 0, h: 0.46, park: heliCode(i, now, a, b) }); });
     this.flight = { end: now + flyTime(a, b), b, first: a === 9 }; this.r.legends.set('m12_fly', `${Math.round(now * 10)}:${a}:${b}`); this.mirror(); this.m.sync();
-    if (a === 9) { this.say('Крановщик Шуруп (рация)', 'Летит! Мамочки, летит! Двадцать лет я на неё смотрел, а она летит!'); this.say(this.r.klod?.on ? 'Клод' : 'Автопилот «Стрекозы»', 'Слева река. Она бурая. Запомните её такой.'); this.say('Вера (рация)', 'Вижу вас от Белого портала. Дверь Убежища 12 прямо под вами. Садитесь, я жду.'); }
+    if (a === 9) { this.say('Крановщик Шуруп (рация)', 'Летит! Мамочки, летит! Двадцать лет я на неё смотрел, а она летит!'); this.say(this.r.klod?.on ? 'Клод' : 'Автопилот «Стрекозы»', 'Слева река. Она бурая. Запомните её такой.'); this.say('Вера (рация)', 'Я слышу винт! …Над долиной двести лет никто не летал. Осталась одна дверь, шесть кассет и Ядро.'); }
   }
   private land() {
     const fl = this.flight; if (!fl) { if (this.w.m12_fly) this.r.legends.set('m12_fly', ''); return; } if (this.r.now() / 1000 < fl.end) return;
