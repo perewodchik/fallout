@@ -730,7 +730,7 @@ export interface MsgMednogorsk {
 // ============================================================================
 
 export const MEDNOGORSK_PLACES = [
-  { id: 'oko', name: 'Радиотелескоп «Око»', sub: '60-метровая тарелка Зотова · 91,7 МГц', x: OKO_POS.x, z: OKO_POS.z, r: 30 },
+  { id: 'oko', name: 'Радиотелескоп «Око»', sub: 'двадцатиметровая тарелка Зотова · 91,7 МГц', x: OKO_POS.x, z: OKO_POS.z, r: 30 },
   { id: 'school1', name: 'Школа-интернат №1', sub: 'развалины школы и робот-учитель Алтын', x: ALTYN_POS.x, z: ALTYN_POS.z, r: 30 },
   { id: 'volna', name: 'Радиовышка «Волна»', sub: 'передатчик на всю Медную Долину', x: VOLNA_TOWER_POS.x, z: VOLNA_TOWER_POS.z, r: 20 },
 ] as const;
