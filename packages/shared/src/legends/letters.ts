@@ -767,7 +767,7 @@ export const LIVING_LETTERS: LivingLetter[] = [
       burned: {
         delayDays: 2,
         setFlags: { pyl_scam_stopped: true },
-        say: { who: 'Аристарх Пыль', text: 'Ни банок, ни ответа от Клёпы… Хорошо, что на складе ещё ящик древностей!' },
+        say: { who: 'Аристарх Пыль', text: 'Ни банок, ни ответа от Клёпы… Хорошо, что на складе ещё ящик старья!' },
         journalText: 'Заказ Пыля сгорел. Торгует тем, что успел наштамповать.',
         xp: 25, caps: 0,
       },
