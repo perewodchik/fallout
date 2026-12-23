@@ -1,13 +1,14 @@
 // Город «Прогресс» на Восточном плато (П18а): турникеты Арки, касса, камера хранения оружия (Правило 1), монорельс по флагу
 // «Стрела» ходит, Клод — следом при переходе. Сами переходы — обычные сцены Mission.travel (rides.ts).
 // Данные сектора — packages/shared/src/legends/plateau.ts; документ — docs/locations/zavtra.md
-import { NO_FRISK_PASSES, PLATEAU_CLOSED, TURNSTILE_PASSES, WEAPONS, PLATEAU_X0, PETRUSHKAS, RECRUITER, DIRECTOR_HOURLY, DIRECTOR_OPEN, DIRECTOR_CLOSE, PETRUSHKA_LINES, RECRUITER_LINES, KVASS_CUP, CAFE_MENU, BARKER_LINES, BARKER_AT, inPlateau, isBetween, type Interactable } from '@db/shared';
+import { NO_FRISK_PASSES, PLATEAU_CLOSED, TURNSTILE_PASSES, WEAPONS, PLATEAU_X0, PETRUSHKAS, RECRUITER, DIRECTOR_HOURLY, DIRECTOR_OPEN, DIRECTOR_CLOSE, PETRUSHKA_LINES, RECRUITER_LINES, OPENING_HOURLY, KVASS_CUP, CAFE_MENU, BARKER_LINES, BARKER_AT, inPlateau, isBetween, type Interactable } from '@db/shared';
 import type { WorldRoom, Player } from './WorldRoom.ts';
 import type { Mission } from './Mission.ts';
 import { Halls } from './Halls.ts';
 import { Expo } from './legends/Expo.ts';
 import { Progress } from './legends/Progress.ts';
 import { ProgressQuests } from './legends/ProgressQuests.ts';
+import { Opening } from './legends/Opening.ts';
 import { ParkRides } from './ParkRides.ts';
 
 /** Что лежит в ячейке: стволы и патроны в их магазинах */
@@ -18,8 +19,8 @@ const lockerKey = (p: Player) => `zp_locker_${p.heroId || p.name}`;
 const ALL_PLATEAU: [number, number, number] = [PLATEAU_X0, 100, 520];
 
 export class Plateau {
-  readonly halls: Halls; readonly expo: Expo; readonly city: Progress; readonly quests: ProgressQuests; readonly park: ParkRides;
-  constructor(private m: Mission, private room: WorldRoom) { this.park = new ParkRides(room); this.halls = new Halls(room); this.expo = new Expo(m, room); this.city = new Progress(m, room); this.quests = new ProgressQuests(m, room); }
+  readonly halls: Halls; readonly expo: Expo; readonly city: Progress; readonly quests: ProgressQuests; readonly park: ParkRides; readonly opening: Opening;
+  constructor(private m: Mission, private room: WorldRoom) { this.park = new ParkRides(room); this.halls = new Halls(room); this.expo = new Expo(m, room); this.city = new Progress(m, room); this.quests = new ProgressQuests(m, room); this.opening = new Opening(m, room); }
   private hour = -1; private said = 0;
   private quiet = new Map<string, number>();   // кто и когда говорил в последний раз (Петрушки, вербовщик)
 
@@ -27,14 +28,16 @@ export class Plateau {
 
   /** Каждый тик: Директор по репродукторам в начале часа, «Петрушки» ночью, вербовщик днём — только если на плато кто-то есть */
   update() {
-    this.halls.update(this.m.t); this.expo.update(); this.quests.update();
+    this.halls.update(this.m.t); this.expo.update(); this.quests.update(); this.opening.update();
     const ps = [...this.room.players.values()].filter(p => inPlateau(p.s.x));
     const hour = Math.floor(this.room.worldTime / 60) % 24;
     if (hour !== this.hour) {
       const first = this.hour < 0; this.hour = hour;
-      if (!first && ps.length && this.room.legends.get('m11_sun') !== 'dark') {   // в темноте про праздничную подсветку не объявляют
+      const out = String(this.room.legends.get('opening_outcome') ?? '') as keyof typeof OPENING_HOURLY | 'blackout';
+      if (!first && ps.length && out !== 'blackout' && this.room.legends.get('m11_sun') !== 'dark') {   // в темноте про праздничную подсветку не объявляют
         if (this.room.legends.get('m11_sun') === 'rest' && this.room.legends.get('m11_rest_day') === this.room.worldDay && (hour >= 22 || hour < 9)) {
           this.near('Директор', 'Внимание! Санитарный день продолжается: ворота Арки открыты для жителей Сто первого километра без билета. Добро пожаловать на Выставку.', ALL_PLATEAU);
+        } else if (OPENING_HOURLY[out as 'free'] && hour >= 9 && hour < 23) { const [who, lines] = OPENING_HOURLY[out as 'free']; this.near(who, lines[this.said++ % lines.length], ALL_PLATEAU);
         } else if (hour === 9) this.near('Директор', DIRECTOR_OPEN, ALL_PLATEAU);
         else if (hour === 23) this.near('Директор', DIRECTOR_CLOSE, ALL_PLATEAU);
         else if (hour > 9 && hour < 23) this.near('Директор', DIRECTOR_HOURLY[this.said++ % DIRECTOR_HOURLY.length], ALL_PLATEAU);
@@ -61,6 +64,7 @@ export class Plateau {
   /** Нажали E у точки плато. true — обработано здесь (дальше Mission не смотрит) */
   use(p: Player, it: Interactable): boolean {
     if (it.id.startsWith('zh_')) return this.halls.use(p, it);
+    if (it.id.startsWith('zo_')) return this.opening.start(p, it);
     if (it.id.startsWith('zq_')) return this.quests.use(p, it);
     if (it.to && it.id.startsWith('zavtra_p_')) { this.m.travel(p, it); return true; }   // двери залов; остальные zavtra_* открывают окно в Towns
     if (!it.id.startsWith('zp_')) return false;
@@ -75,6 +79,7 @@ export class Plateau {
 
   /** Касса: суточный билет через Z01 (первый вход в город — бонусы Выставки) */
   kassa(p: Player, it: Interactable) {
+    if (this.free()) { this.deny(p, it, 'Касса закрыта: вход свободный. На окошке записка «Проходите»'); return; }
     if (this.m.towns.m11.on && !TURNSTILE_PASSES.some(id => (p.inv[id] ?? 0) > 0)) { this.room.legends.zavtra.on(p, { act: 'z01_enter', route: 'invite' }); return; }   // представителям конструктора билет бесплатно
     if (TURNSTILE_PASSES.some(id => (p.inv[id] ?? 0) > 0)) { this.deny(p, it, 'Билет уже есть — турникеты прямо по ходу'); return; }
     this.room.legends.zavtra.on(p, { act: 'z01_enter', route: 'ticket' });
@@ -100,14 +105,16 @@ export class Plateau {
     this.room.fx.push({ k: 'say', who: c.who, text: c.lines[this.cafeN++ % c.lines.length], near: [it.x, it.z, 20] });
   }
 
+  /** После Открытия турникеты подняты: воля Лучинского, Сто первый или темнота (Z14) */
+  free() { return ['free', 'revolution', 'blackout'].includes(String(this.room.legends.get('opening_outcome') ?? '')); }
   /** Вход через турникет: часы работы, билет или пропуск, досмотр оружия (рамка) */
   turnIn(p: Player, it: Interactable) {
     const restDay = this.room.legends.get('m11_sun') === 'rest' && this.room.legends.get('m11_rest_day') === this.room.worldDay;
-    const guest = this.m.towns.m11.on || restDay, free = !!this.m.flags.m11_regulator || restDay;   // по делу и в санитарный день пускают и ночью, и без билета
+    const open = this.free(), guest = this.m.towns.m11.on || restDay || open, free = !!this.m.flags.m11_regulator || restDay || open;   // по делу и в санитарный день пускают и ночью, и без билета
     if (!guest && isBetween(this.room.worldTime, ...PLATEAU_CLOSED)) { this.deny(p, it, 'Выставка закрыта с 23:00 до 09:00. Постовой: «Приходите завтра, товарищи!»'); return; }
     if (!free && !TURNSTILE_PASSES.some(id => (p.inv[id] ?? 0) > 0)) { this.deny(p, it, (p.inv.expo_car_pass ?? 0) > 0 ? 'Турникет мигает красным: пропуск на машину — не билет. Билет — в кассе слева от Арки' : 'Турникет мигает красным: нужен билет — касса слева от Арки'); return; }
     if (!NO_FRISK_PASSES.some(id => (p.inv[id] ?? 0) > 0)) this.frisk(p);
-    this.m.travel(p, it);
+    this.m.travel(p, it); this.opening.passed();
   }
 
   /** Рамка Арки: всё длинноствольное — в камеру хранения (пистолет и револьвер в кобуре разрешены), выдаётся номерок */

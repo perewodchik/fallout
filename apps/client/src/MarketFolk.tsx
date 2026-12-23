@@ -10,6 +10,7 @@ import { makeHands } from './char/work';
 import { wastelandLook } from './SlumStreet';
 import { crowdTime } from './Plateau';
 
+const EXTRA_CITY = { bracelet: false, weapon: false, outfit: 'city' as const };
 const EXTRA = { bracelet: false, weapon: false, outfit: 'work' as const }, CX = 1322, SHOW = 75, SIT_UP = 0.1;   // таз над доской, м — как у жителей (Surface.tsx)
 /** Место на круге в секунду t: по часам долины, поэтому у обоих игроков прохожий в одной точке */
 function along(q: Shopper, t: number): [number, number, number] {
@@ -18,8 +19,8 @@ function along(q: Shopper, t: number): [number, number, number] {
   const a = p[i], b = p[(i + 1) % p.length], f = s / seg[i], k = Math.sign(q.sp!); return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, Math.atan2((b[0] - a[0]) * k, (b[1] - a[1]) * k)];
 }
 /** cheer — насколько подняты руки, 0..1 (трибуны после удара) */
-function One({ q, i, cheer }: { q: Shopper; i: number; cheer?: () => number }) {
-  const [look] = useState(() => wastelandLook(40 + i)), ch = useCharacter(look, q.loop ? 'walk' : q.anim, EXTRA), g = useRef<THREE.Group>(null!), yaw = useRef<number | null>(null);
+export function One({ q, i, cheer, look: own, city }: { q: Shopper; i: number; cheer?: () => number; look?: ReturnType<typeof wastelandLook>; city?: boolean }) {
+  const [look] = useState(() => own ?? wastelandLook(40 + i)), ch = useCharacter(look, q.loop ? 'walk' : q.anim, city ? EXTRA_CITY : EXTRA), g = useRef<THREE.Group>(null!), yaw = useRef<number | null>(null);
   const hands = useMemo(() => ch && cheer ? makeHands(ch) : null, [ch, cheer]), at = useMemo(() => new THREE.Vector3(), []), first = useRef(true);
   useFrame((_, dt) => {
     if (!ch) return; ch.update(first.current ? i * 0.7 : dt); first.current = false;   // каждый начинает со своего места клипа: иначе весь ряд дышит в такт
@@ -32,7 +33,7 @@ function One({ q, i, cheer }: { q: Shopper; i: number; cheer?: () => number }) {
   return <group ref={g} position={[q.x, floorAt(q.x, q.z), q.z]} rotation-y={q.yaw} userData={{ passable: true }}>{ch && <primitive object={ch.root} />}</group>;
 }
 /** Раз в полсекунды: пора ли людям быть здесь (was — уже здесь) */
-function useHere(test: (was: boolean) => boolean) {
+export function useHere(test: (was: boolean) => boolean) {
   const [on, setOn] = useState(false), next = useRef(0);
   useFrame(({ clock }) => { if (clock.elapsedTime < next.current) return; next.current = clock.elapsedTime + 0.5; const v = test(on); if (v !== on) setOn(v); });
   return on;

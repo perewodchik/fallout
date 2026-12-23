@@ -1,24 +1,21 @@
-// Окно города «Прогресс»: игры казино, касса, экскурсия Гида-7, дела города и Шпиль.
+// Окно игрового стола в городе «Прогресс»: очко, «Секач», спортлото, рулетка. Касса, экскурсия, задания и Шпиль — люди и точки в мире.
 // Вид как у лавки: слева список, справа — выбранное с пояснением и одной главной кнопкой. Правила и выплаты считает сервер (legends/Zavtra.ts).
 import { useEffect, useState, type ReactNode } from 'react';
 import {
-  CASINOS, CASINO_IDS, CHIP_RATES, SEKACH_NPCS, SLOT_STAKES, SLOT_SYMBOLS,
+  CASINOS, SEKACH_NPCS, SLOT_STAKES, SLOT_SYMBOLS,
   type CasinoId, type DiceBetKind, type DuetSignal21, type RaceBetKind,
 } from '../../../packages/shared/src/legends/casino.ts';
 import {
-  ARKASHA_RUMORS, COSMOS_HEIST_BOARD, GUIDE7_TOUR_STOPS, GUIDE7_UPGRADES, SPIRE_FLOORS, ZAVTRA, ZAVTRA_ENDINGS, ZAVTRA_RULES,
-  type HeistStageId, type MsgZavtraView,
+  type MsgZavtraView,
 } from '../../../packages/shared/src/legends/zavtra.ts';
-import { TAPE_PARTS, tableOf } from '../../../packages/shared/src/legends/halls.ts';
-import { flagOn, net } from './net';
+import { tableOf } from '../../../packages/shared/src/legends/halls.ts';
+import { net } from './net';
 import { sfx } from './sfx';
 import { RouletteTable } from './Roulette';
 import { CasinoPlaque } from './CasinoPlaques';
 
 type Msg = Record<string, unknown>;
-type Tab = 'games' | 'cash' | 'guide' | 'spire';
 type Game = 'roulette' | 'blackjack' | 'slots' | 'sekach' | 'dice' | 'race' | 'sportloto';
-const TABS: [Tab, string][] = [['games', 'Игры'], ['cash', 'Касса и вход'], ['guide', 'Экскурсия'], ['spire', 'Шпиль']];
 /** Окно открывают только игровые столы (zavtra_t_*): касса, экскурсия, дела и лифт стали людьми и точками в мире (решение Р2, docs/locations/progress-v2.md) */
 const GAME: Record<Game, [name: string, how: string]> = {
   roulette: ['Рулетка', 'Ставьте фишки прямо на сукно: на число, цвет, дюжину или линию между числами. Число платит 35 к 1, дюжина 2 к 1, цвет 1 к 1.'],
@@ -31,7 +28,6 @@ const GAME: Record<Game, [name: string, how: string]> = {
 };
 const SIGNALS: [DuetSignal21, string][] = [['hot', 'Бери'], ['cold', 'Пусто'], ['hold', 'Стой'], ['stand_down', 'Охрана']];
 const signalName = (s: string) => SIGNALS.find(q => q[0] === s)?.[1] ?? s;
-const CROWD: Record<string, string> = { fed: 'Сто первый накормлен', stormed: 'толпа взяла Арку', crushed: 'бунт подавлен', leader_gvozd: 'людей ведёт Гвоздь', leader_ada: 'людей ведёт доктор Ада' };
 const num = (n: number) => n.toLocaleString('ru-RU');
 
 /** Строка «что это — кнопка» */
@@ -50,27 +46,20 @@ const Cards = ({ cards, hidden, pick }: { cards: { rank: string; suit: string }[
 
 export function ZavtraHud() {
   const [, tick] = useState(0), open = net.panel?.kind === 'zavtra', at = open ? net.panel!.id : '';
-  const [tab, setTab] = useState<Tab>('games'), [wheel, setWheel] = useState('');
-  useEffect(() => { const t = setInterval(() => tick(n => n + 1), 300); return () => clearInterval(t); }, []);
-  useEffect(() => { setWheel(''); if (at) setTab('games'); }, [at]);
+    useEffect(() => { const t = setInterval(() => tick(n => n + 1), 300); return () => clearInterval(t); }, []);
   if (!open) return null;
   const v = net.zavtra as MsgZavtraView | null, send = (m: Msg) => { sfx('ui'); net.legendsCmd({ do: 'zavtra', ...m }); };
   if (!v) return <div className="hubwrap"><div className="panel hub shop"><header>ГОРОД «ПРОГРЕСС»</header><p className="muted zpad">Загрузка…</p></div></div>;
-  const table = tableOf(at);   // сели за стол — окно только этой игры
+  const table = tableOf(at); if (!table) return null;   // сели за стол — окно только этой игры
   // автомат, кости и ипподром играются в мире: окно — только маленькая плашка ставки (баги #141–#143, CasinoPlaques.tsx)
-  if (table && (table.game === 'slots' || table.game === 'dice' || table.game === 'race')) return <CasinoPlaque key={at} at={at} game={table.game} cid={table.casino as CasinoId} v={v} send={send} />;
-  const sit = (table?.game === 'roulette' ? table.casino : wheel) as CasinoId | '';
-  if (sit) return <RouletteTable key={at + sit} v={v} cid={sit} closed={closedIn(v, sit)} send={send} back={table ? undefined : () => setWheel('')} />;
-  const note = v.blackoutLeftSec > 0 ? 'В городе погас свет.' : v.z14.sun1MeltdownDay !== null && !v.z14.sun1Fixed && !v.z14.sun1Melted ? `Реактор «Солнце-1» перегреется на ${v.z14.sun1MeltdownDay}-й день. Почините его во вкладке «Шпиль».` : v.activeEvent ? `${v.activeEvent.title}. ${v.activeEvent.text}` : '';
+  if (table.game === 'slots' || table.game === 'dice' || table.game === 'race') return <CasinoPlaque key={at} at={at} game={table.game} cid={table.casino as CasinoId} v={v} send={send} />;
+  if (table.game === 'roulette') { const cid = table.casino as CasinoId; return <RouletteTable key={at + cid} v={v} cid={cid} closed={closedIn(v, cid)} send={send} />; }
+  const note = v.blackoutLeftSec > 0 ? 'В городе погас свет.' : v.z14.sun1MeltdownDay !== null && !v.z14.sun1Fixed && !v.z14.sun1Melted ? `Реактор «Солнце-1» перегреется на ${v.z14.sun1MeltdownDay}-й день. Закройте вентили в машинном зале Шпиля.` : v.activeEvent ? `${v.activeEvent.title}. ${v.activeEvent.text}` : '';
   return (
     <div className="hubwrap"><div className="panel hub shop zavtra">
-      <header>{table ? CASINOS[table.casino as CasinoId].name.toUpperCase() : 'ГОРОД «ПРОГРЕСС»'}<span className="purses">{v.wantedLevel > 0 && <span className="bad">розыск <b>{v.wantedLevel} из 3</b></span>}{v.debtBargu > 0 && <span className="bad">долг <b>{num(v.debtBargu)}</b></span>}<span>жетоны <b>{num(v.chips)}</b></span><span>крышки <b>{num(v.caps)}</b></span></span></header>
-      {!table && <div className="shopbar">{TABS.map(([t, n]) => <button key={t} className={t === tab ? 'on' : ''} onClick={() => setTab(t)}>{n}</button>)}</div>}
+      <header>{CASINOS[table.casino as CasinoId].name.toUpperCase()}<span className="purses">{v.wantedLevel > 0 && <span className="bad">розыск <b>{v.wantedLevel} из 3</b></span>}{v.debtBargu > 0 && <span className="bad">долг <b>{num(v.debtBargu)}</b></span>}<span>жетоны <b>{num(v.chips)}</b></span><span>крышки <b>{num(v.caps)}</b></span></span></header>
       {note && <p className="znote">{note}</p>}
-      {tab === 'games' && <Games key={at} v={v} send={send} table={table} sit={setWheel} />}
-      {tab === 'cash' && <Cash v={v} send={send} />}
-      {tab === 'guide' && <Guide v={v} send={send} />}
-      {tab === 'spire' && <Spire v={v} send={send} />}
+      <Games key={at} v={v} send={send} table={table} />
       <footer><span className="muted">{v.directorLine}</span><span className="muted"><kbd>Esc</kbd>закрыть</span></footer>
     </div></div>
   );
@@ -78,23 +67,21 @@ export function ZavtraHud() {
 const closedIn = (v: MsgZavtraView, cid: CasinoId) => { const rec = v.casinoRecords[cid]; return rec?.lifetimeBan ? 'Вас сюда больше не пускают.' : (rec?.bannedUntilDay ?? 0) > v.worldDay ? `Вас не пустят до ${rec.bannedUntilDay}-го дня.` : ''; };
 interface P { v: MsgZavtraView; send: (m: Msg) => void }
 
-function Games({ v, send, table, sit }: P & { table: { casino: string; game: string } | null; sit: (c: CasinoId) => void }) {
-  const [cid, setCid] = useState((table?.casino ?? 'cosmos') as CasinoId), [pick, setPick] = useState((table?.game ?? 'roulette') as Game), def = CASINOS[cid], rec = v.casinoRecords[cid];
-  const games = def.games as readonly string[] as Game[], g = games.includes(pick) ? pick : games[0], [name, how] = GAME[g];
+function Games({ v, send, table }: P & { table: { casino: string; game: string } }) {
+  const cid = table.casino as CasinoId, g = table.game as Game, def = CASINOS[cid], rec = v.casinoRecords[cid], [name, how] = GAME[g];
   const bets = [5, 10, 25, 50, 100, 250, 500].filter(b => b >= def.minBet && b <= def.maxBet), [want, setWant] = useState(25), bet = bets.includes(want) ? want : bets[0];
   const closed = closedIn(v, cid);
   return <>
-    {!table && <div className="zcas">{CASINO_IDS.map(c => <button key={c} className={c === cid ? 'on' : ''} onClick={() => setCid(c)}>{CASINOS[c].name.replace(/^(Казино|Театр-казино) /, '')}</button>)}</div>}
     <div className="shopcols">
       <div className="hublist zlist">
-        {(table ? [g] : games).map(q => <div key={q} className={`shoprow${q === g ? ' on' : ''}`} onClick={() => setPick(q)}><span>{GAME[q][0]}</span><em>{q === 'slots' ? `джекпот ${num(v.slotJackpot)}` : q === 'race' && v.race.running ? 'идёт забег' : ''}</em></div>)}
+        <div className="shoprow on"><span>{name}</span></div>
         <div className="zside"><p>{def.subtitle}</p><p>Хозяин: {def.ownerName}</p>
           <Meter name="Подозрение" v={rec?.suspicion ?? 0} bad /><p className="muted small">Растёт, если жульничать или много выигрывать.</p>
           <p>Выиграно сегодня: {num(rec?.dailyWon ?? 0)} из {num(def.dailyLimit)}</p>
           {g !== 'sportloto' && <Row name="Отвлечь крупье" note="Пока он смотрит на вас, напарнику проще жульничать" label="Отвлечь" go={() => send({ act: 'distract', casino: cid })} />}</div>
       </div>
       <div className="shopcard"><div className="shophead"><div><h3>{name}</h3><span>{def.name}</span></div></div><p>{how}</p>
-        {closed ? <p className="bad">{closed}</p> : g === 'roulette' ? <button className="deal" onClick={() => sit(cid)}>Сесть за стол</button> : <GameBody key={cid + g} g={g} cid={cid} v={v} send={send} bet={bet} bets={bets} setBet={setWant} />}
+        {closed ? <p className="bad">{closed}</p> : <GameBody key={cid + g} g={g} cid={cid} v={v} send={send} bet={bet} bets={bets} setBet={setWant} />}
       </div>
     </div>
   </>;
@@ -145,56 +132,4 @@ function GameBody({ g, cid, v, send, bet, bets, setBet }: P & { g: Game; cid: Ca
       <Row name="Подлить «смазку» Ладыги" label="Подлить" off={r.running} go={() => send({ act: 'race_sabotage', mode: 'lube', racerId: h?.id })} /></>;
   }
   return <>{v.lastSportloto && <p className="zres">Выпали {v.lastSportloto.drawn.join(', ')}. Совпало: {v.lastSportloto.matches}. {v.lastSportloto.payout > 0 ? `Выигрыш ${v.lastSportloto.payout}.` : ''}</p>}{main('Купить билет за 2 жетона', 2, { act: 'sportloto_play', numbers: [7, 14, 23, 31, 42, 47] })}</>;
-}
-
-function Cash({ v, send }: P) {
-  const [sell, setSell] = useState(false), rate = sell ? CHIP_RATES.sberkassaSell : CHIP_RATES.sberkassaBuy, max = sell ? v.chips : Math.floor(v.caps / rate), [want, setWant] = useState(25), n = Math.max(1, Math.min(want, Math.max(1, max)));
-  const enter = (route: string) => () => send({ act: 'z01_enter', route });
-  return <div className="shopcols">
-    <div className="shopcard"><div className="shophead"><div><h3>Обмен жетонов</h3><span>один жетон стоит {rate} крышки</span></div></div><p>В казино играют только на жетоны. Обратно их меняют по тому же курсу.</p>
-      <Pick title="Обмен" value={sell ? 1 : 0} set={q => setSell(!!q)} of={[[0, 'Купить жетоны'], [1, 'Сдать жетоны']]} />
-      <div className="shopqty"><button disabled={n <= 1} onClick={() => setWant(n - 1)}>−</button><input type="range" min={1} max={Math.max(1, max)} value={n} disabled={max < 2} onChange={e => setWant(+e.target.value)} /><button disabled={n >= max} onClick={() => setWant(n + 1)}>+</button><b>{n} шт.</b></div>
-      <button className="deal" disabled={max < 1} onClick={() => send({ act: 'exchange', dir: sell ? 'sell' : 'buy', place: 'sberkassa', amount: n })}>{max < 1 ? (sell ? 'Жетонов нет' : 'Не хватает крышек') : sell ? `Сдать за ${n * rate} кр.` : `Купить за ${n * rate} кр.`}</button>
-      {v.finesDue > 0 && <Row name="Штраф" note="За нарушение правил города" label={`Заплатить ${v.finesDue}`} off={v.chips < v.finesDue} go={() => send({ act: 'fine_pay' })} />}
-      <Row name="Слух от Аркаши" note={`Подскажет, где что лежит. Куплено ${v.rumors.length} из ${ARKASHA_RUMORS.length}`} label="Купить за 5" off={v.chips < 5} done={v.rumors.length >= ARKASHA_RUMORS.length} go={() => send({ act: 'rumor_buy' })} />
-      {v.rumors.length > 0 && <p className="zres">{ARKASHA_RUMORS.find(r => r.id === v.rumors.at(-1))?.text ?? v.rumors.at(-1)}</p>}</div>
-    <div className="shopcard">{!v.entered ? <><div className="shophead"><div><h3>Как войти в город</h3><span>хватит одного способа</span></div></div>
-      <Row name="Купить билет" note={`${ZAVTRA.ticketCaps} крышек или ${ZAVTRA.ticketChips} жетонов`} label="Войти" off={v.caps < ZAVTRA.ticketCaps && v.chips < ZAVTRA.ticketChips} go={enter('ticket')} />
-      <Row name="Пропуск прессы" note="Поддельный, зато без досмотра" label="Показать" go={enter('press')} /><Row name="Пронести оружие по частям" note="Разобрать ствол и собрать за Аркой" label="Пронести" go={enter('parts')} />
-      <Row name="Через дыру в стене" note="Со стороны Котлована" label="Пролезть" go={enter('wall')} /><Row name="По приглашению" note="От Скарлетт или Союза" label="Войти" go={enter('invite')} /></>
-      : <><div className="shophead"><div><h3>Правила города</h3><span>что грозит за нарушение</span></div></div>{ZAVTRA_RULES.map(r => <div key={r.id} className="zrule"><b>{r.title}</b><small>{r.penalty}</small></div>)}</>}</div>
-  </div>;
-}
-
-function Guide({ v, send }: P) {
-  const g = v.guide7, total = GUIDE7_TOUR_STOPS.length, stop = GUIDE7_TOUR_STOPS[Math.max(0, Math.min(total, g.currentStop || 1) - 1)], begun = g.currentStop > 0, answered = g.completedStops.includes(stop.num);
-  return <div className="shopcols">
-    <div className="shopcard"><div className="shophead"><div><h3>{!begun ? 'Экскурсия Гида-7' : stop.title}</h3><span>{begun ? `остановка ${stop.num} из ${total}` : `${total} остановки за один день`}</span></div></div>
-      {begun ? <><p>Гид-7 говорит: «{stop.quote2077}»</p><p>На деле: {stop.reality}</p></> : <p>Робот покажет весь город. Если группе понравится, он пойдёт с вами.</p>}
-      {begun && stop.scene && !answered ? <><p className="zres">{stop.scene.prompt}</p>{stop.scene.choices.map(c => <Row key={c.id} name={c.label} label="Выбрать" go={() => send({ act: 'guide_choice', stop: stop.num, choiceId: c.id })} />)}</> : null}
-      {g.recruited && g.completedStops.length >= total ? <p>Экскурсия пройдена.</p> : <button className="deal" onClick={() => send({ act: 'guide_next' })}>{begun ? (g.currentStop >= total ? 'Закончить экскурсию' : 'Дальше по маршруту') : 'Начать экскурсию'}</button>}</div>
-    <div className="shopcard"><div className="shophead"><div><h3>Гид-7</h3><span>{g.recruited ? 'идёт с вами' : 'пока просто экскурсовод'}</span></div></div>
-      <Meter name="Пройдено" v={g.completedStops.length / total * 100} /><Meter name="Довольны" v={g.groupScore} />
-      <Row name="Задать вопрос" note="Он ждал этого двести лет. Группа станет довольнее" label="Спросить" go={() => send({ act: 'guide_question' })} />
-      {g.recruited && <Row name="Отвлечь постовых" note="«У меня экскурсия!»" label="Отвлечь" go={() => send({ act: 'guide_distract' })} />}
-      <h4>Починить у Ладыги</h4>{GUIDE7_UPGRADES.map(u => <Row key={u.id} name={u.name} note={u.desc.replace(/ \(ключ к Z13\)/, '')} label={`${u.costChips} жетонов`} off={v.chips < u.costChips} done={g.upgrades.includes(u.id)} go={() => send({ act: 'guide_upgrade', id: u.id })} />)}</div>
-  </div>;
-}
-
-// «Дела города» больше нет: все задания Z02–Z11 и Z13 идут в мире (docs/locations/progress-v2.md)
-
-const FLOORS: Record<string, string> = { vestibule: 'visitors', directorate: 'council', hotel_orbita: '', machine_halls: 'sun', apt_58: 'tape', orb_60: 'opening' };
-const VOTES: [string, string, string][] = [['free', 'За свободный город', 'Вход без билетов'], ['union', 'За Союз', 'Станет доступен финал, где город отходит Союзу'], ['families', 'За семьи', 'Всё останется у хозяев казино'], ['revolution', 'За Сто первый', 'Город тем, кого не пускали'], ['director', 'За Директора', 'Всё будет, как он задумал']];
-function Spire({ v, send }: P) {
-  const fl = SPIRE_FLOORS.find(q => q.id === v.spireFloor) ?? SPIRE_FLOORS[0], what = FLOORS[fl.id], z = v.z14, shut = (q: typeof fl) => !!q.needFlag && !net.inv.items.gen_pass_1 && !net.legends.flags.gen_pass_1 && !flagOn(q.needFlag), boost = (kind: string) => () => send({ act: 'z12_boost', kind });
-  return <div className="shopcols"><div className="hublist zlist">{[...SPIRE_FLOORS].reverse().map(q => <div key={q.id} className={`shoprow${q === fl ? ' on' : ''}`} onClick={() => send({ act: 'spire_floor', floor: q.id })}><span>{q.name}</span><em>{shut(q) ? 'закрыто' : `${q.floors} этаж`}</em></div>)}<div className="zside"><p className="muted small">Нажмите на этаж, и лифт поедет туда. Закрытые этажи откроются по ходу дел города.</p></div></div>
-    <div key={fl.id} className="shopcard"><div className="shophead"><div><h3>{fl.name}</h3><span>{fl.floors} этаж</span></div></div><p>{fl.desc}</p>
-      {what === 'visitors' && <><h4>Счётчик посетителей</h4><p>{num(v.visitorsCount)} из {num(v.targetVisitors)}. На миллионном Директор объявит открытие.</p><Meter name="До миллиона" v={(v.visitorsCount - ZAVTRA.startVisitors) / (v.targetVisitors - ZAVTRA.startVisitors) * 100} />
-        <Row name="Позвать караван Союза" note="+4500 человек" label="Позвать" go={boost('caravan_union')} /><Row name="Позвать Гору Мусора" note="+3500 человек" label="Позвать" go={boost('caravan_gora')} /><Row name="Реклама у Кривого Лёни" note="+3000 человек" label="В эфир" go={boost('radio')} />
-        <Row name="Впустить Сто первый" note="+5200 человек" label="Открыть" go={boost('open_101')} /><Row name="Подкрутить турникет" note="+4000. Нужен Ремонт 50, на третий раз Директор обидится" label="Подкрутить" go={boost('turnstile_cheat')} /></>}
-      {what === 'council' && <><h4>Ваш голос в Совете</h4>{VOTES.map(([id, n, t]) => z.councilChoice === id ? <div key={id} className="plainrow"><div><b>{n}</b><small>{t}</small></div><em className="zdone">ваш голос</em></div> : <Row key={id} name={n} note={t} label="Голосовать" go={() => send({ act: 'z14_council', choice: id })} />)}</>}
-      {what === 'sun' && <><Row name="Починить «Солнце-1»" note="Нужны Наука или Ремонт 65, либо детали «Солнца-2». Без ремонта после открытия может случиться авария" label="Починить" done={z.sun1Fixed} go={() => send({ act: 'z14_fix_sun1' })} /><Row name="Достать ядро памяти «9:47»" note="Лежит в сейфе зала. Им можно выключить Директора" label="Достать" done={v.z13.core947Found} go={() => send({ act: 'z13_core947' })} /></>}
-      {what === 'tape' && (!v.z13.apt58Open ? <p>Дверь заварена, лифт сюда не ходит. В квартиру ведёт служебная лестница из машинного зала.</p> : <><h4>Последняя плёнка Лучинского: {v.z13.fragments.length} из {TAPE_PARTS.length}</h4>{TAPE_PARTS.map(q => <div key={q.id} className="plainrow"><div><b>{q.name}</b><small>{q.where}</small></div><em className="zdone">{v.z13.fragments.includes(q.id) ? 'есть' : 'нет'}</em></div>)}{v.z13.tapeRestored && <p>Плёнка собрана. На открытии её можно включить на весь город.</p>}</>)}
-      {what === 'opening' && (z.outcome ? <p className="zres"><b>{ZAVTRA_ENDINGS[z.outcome].title}.</b> {ZAVTRA_ENDINGS[z.outcome].epilogue}</p> : <><h4>Кому отдать город</h4><p>Ленточку режут один раз, переиграть нельзя.{net.roster.size > 1 ? ' Нужны двое: пусть напарник выберет то же.' : ''}</p>{z.availableEndings.map(e => <Row key={e.id} name={ZAVTRA_ENDINGS[e.id].title} note={e.reason.replace(/ \((?:Z\d+(?:-[А-Я])?)\)/g, '')} label="Разрезать" off={!e.unlocked} go={() => send({ act: 'z14_open', ending: e.id })} />)}</>)}
-    </div></div>;
 }

@@ -4,9 +4,10 @@ import { FORT, PATROL, FORT_STANDS, COURIER, FORT_DWELLERS } from './legends/ars
 import { VITYAZ_PASSWORDS, PUNCHCARDS, ALTYN_POS, OKO_POS, OKO_BUNKER_POS, L09_SYCH_POS, L09_OVERLOOK_POS, L09_STASH_POS, L09_CAGES_POS, L09_ZHGUT_POS, L09_FUEL_POS, type MsgMednogorsk } from './legends/mednogorsk.ts';
 import { UNION_CASES, YURKO_HIDEOUT, R04_STAKES, type UnionTab, type UnionView } from './legends/union.ts';
 import { GORA, WHEEL_RZHAVY } from './places.ts';
-import { HALLS, LADYGA_BENCH, TAPE_PARTS } from './legends/halls.ts';
+import { HALLS, HALL_DWELLERS, LADYGA_BENCH, TAPE_PARTS } from './legends/halls.ts';
 import { PLATEAU as PL, LIDA_DOOR, CARAVANS, TOLK_STALLS, pw } from './legends/plateau.ts';
-import { Z02_STOPS } from './legends/progress.ts';
+import { PROGRESS_DWELLERS, PROGRESS_FOLK, Z02_STOPS } from './legends/progress.ts';
+import { COUNT_BOX, COUNT_DESK, OPEN_CUSHION, OPEN_PANEL, OPEN_RIBBON, SOUTH_STOPS, SUN_VALVES } from './legends/opening.ts';
 import { GHOUL_DEN } from './chapter2.ts';
 import { IZDELIE } from './legends/izdelie.ts';
 import { COURT_TRIBUNE_POS } from './legends/case.ts';
@@ -265,6 +266,48 @@ const z13 = ({ flags: f }: QuestCtx): SideQuest | null => {
   return r;
 };
 
+// Z12 «Миллионный посетитель» и Z14 «Торжественное открытие»: счётный пост у Арки и помост перед Шпилем (legends/opening.ts, Opening.ts)
+const COUNT_AT = pw(COUNT_DESK[0], COUNT_DESK[1] - 1), TURN_AT = pw(0, PL.wall.z1 + 4), RIMMA = pw(-24, 116), STAGE_AT = pw(-8.2, 46.6), CLINIC_AT = pw(PL.clinic.x - 4.4, PL.clinic.z - PL.clinic.d / 2 - 1.3);
+const at12 = (id: string): [number, number] => { const d = [...PROGRESS_DWELLERS, ...PROGRESS_FOLK, ...HALL_DWELLERS].find(q => q.id === id); return d ? [d.x, d.z] : RIMMA; };
+const z12 = ({ flags: f, legends: lg = {} }: QuestCtx): SideQuest | null => {
+  if (!f.z12_heard && !f.z12_done) return null;
+  const n = Number(lg.visitors_count ?? 981406), left = Math.max(0, 999999 - n);
+  const end = f.z12_broken ? 'Провод перерезан. На табло навсегда 999 999' : f.z12_evl ? 'Миллионным прошёл Евлампий Петрович, внук строителя' : f.z12_nyusya ? 'Миллионной прошла Нюся с бидоном' : f.z12_fort ? 'Место миллионного продано Фортунату Ловчеву' : f.z12_self ? 'Миллионными стали вы сами' : 'Миллион на табло';
+  const south: [number, number] = pw(...SOUTH_STOPS[f.z12_s3 ? 2 : f.z12_s2 ? 1 : 0][0]);
+  const r = q('z12', 'Миллионный посетитель', f.z12_done ? ['done', end, ''] :
+    f.z12_last ? ['last', 'Решите, кто пройдёт турникет миллионным', 'Трое ждут у турникетов снаружи. Можно пройти самим или перерезать провод в шкафу датчика', TURN_AT] :
+    ['count', `Приведите людей к Арке: до миллиона ${left.toLocaleString('ru-RU')}`, 'Каждый, кто прошёл турникет, щёлкает на табло у счётчицы Эммы Карловны', COUNT_AT]);
+  if (!f.z12_done && !f.z12_last) r.at = [...(f.z12_south ? [] : [south]), ...(f.z12_ad ? [] : [at12(f.z12_text ? 'zf_radio' : 'zf_news')]), ...(f.z12_gora ? [] : [at12(f.z12_gora_job && !f.z12_list ? 'zp_sber' : 'zp_menyala')]), ...(f.z09_done && !f.z12_slum ? [f.z12_slum_ok ? pw(-13.4, PL.wall.z1 - 2.4) : COUNT_AT] : []), pw(COUNT_BOX[0] - 0.9, COUNT_BOX[1])];
+  r.story = 'Директор откроет Выставку, когда через турникет пройдёт миллионный посетитель. Он ждёт этого двадцать лет и считает сам.';
+  r.log = [f.z12_ad && (f.z12_fooled ? 'Объявление вышло: «каждому гостю тысяча жетонов». Тысячи ни у кого нет' : 'Объявление Тони прочли в эфире на всю долину'), f.z12_south && 'Южане с Дуней прошли турникет', f.z12_gora && 'Сорок торговцев с Горы вошли по групповой ведомости', f.z12_slum && 'Сто первый прошёл через служебную калитку, и каждого посчитали', f.z12_done && end].filter((x): x is string => !!x);
+  if (!f.z12_done && !f.z12_last) r.ways = [['Объявление.', 'Текст у газетчицы Тони, эфир у радиста Кеши.'], ['Южане.', 'Довести группу с караванного двора до Арки.'], ['Торговцы с Горы.', 'Ведомость у кассира Риммы, люди у менялы Жоры.'], ...(f.z09_done ? [['Сто первый.', 'Счётчица разрешит, если открыть служебную калитку.'] as [string, string]] : []), ['Шкаф датчика.', 'Крутить колёсико, пока постовой отвернулся. Поймают — счётчик откатят.']];
+  if (f.z12_last && !f.z12_done) r.ways = [['Отдать место.', 'Старику, девочке или дельцу: поговорите с ними.'], ['Пройти самим.', 'Просто войдите через турникет.'], ['Остановить счёт.', 'Перерезать провод: миллиона не будет никогда.']];
+  return r;
+};
+const OPEN_WORDS: Record<string, string> = { director: 'Ленточку разрезали. Город открыт таким, каким был', free: 'Из репродукторов говорил настоящий Лучинский. Турникеты подняты навсегда', union: 'Выставку принял Союз. Казино закрыты, действует комендантский час', families: 'Ножницы у Скарлетт. Билет теперь двести крышек', revolution: 'Ленточку резал Сто первый. Проспект общий', blackout: 'Ядро «9:47» остановило Директора. Город стоит тёмный' };
+const z14 = ({ flags: f, legends: lg = {} }: QuestCtx): SideQuest | null => {
+  if (!f.z14_ready && !lg.z14_ready) return null;
+  const out = String(lg.opening_outcome ?? ''), risk = !!f.z14_done && !f.z14_sun && !lg.sun1_fixed && !lg.sun1_meltdown && (out === 'director' || out === 'families');
+  const lamps = !!(f.z14_lamp1 && f.z14_lamp2), light = f.z14_light || lamps;
+  const step: Step = risk ? ['save', '«Солнце-1» перегружено: закройте вентили на 45-м этаже', f.z14_scheme ? 'Два вентиля в машинном зале, крутить вместе, три оборота' : 'Техник Лёва у клиники Ады знает схему', f.z14_scheme ? pw(...SUN_VALVES[0]) : CLINIC_AT] :
+    f.z14_done ? ['done', OPEN_WORDS[out] ?? 'Открытие состоялось', ''] :
+    f.z14_scissors ? ['cut', 'Режьте ленточку или отдайте ножницы тому, кому верите', 'Гости стоят у помоста. Плёнку ставят на пульт, ядро — в щиток', pw(0, OPEN_RIBBON.z)] :
+    f.z14_cut ? ['scissors', 'Возьмите ножницы с подушки', 'Или решите иначе: пульт трансляции и щиток питания тоже на помосте', pw(...OPEN_CUSHION)] :
+    f.z14_storm ? ['between', 'Встаньте между постовыми и людьми Сто первого', 'Площадь перед помостом', pw(0, 63.4)] :
+    f.z14_flicker ? ['breaker', 'Удержите рубильник на щитке помоста', 'Свет садится', pw(...OPEN_PANEL)] :
+    f.z14_run ? ['listen', 'Слушайте речь у помоста', 'Площадь перед Шпилем', STAGE_AT] :
+    !f.z14_heard ? ['nonna', 'Поговорите с распорядительницей Нонной Павловной у помоста', 'Проспект, перед входом в Шпиль', STAGE_AT] :
+    f.z14_start_ok ? ['begin', 'Скажите Нонне Павловне, что всё готово', 'После начала гостей уже не позвать', STAGE_AT] :
+    ['prep', `Подготовьте помост: ${[!light && 'свет', !f.z14_voice && 'голос'].filter(Boolean).join(' и ')}`, 'Остальное по желанию: гости и починка «Солнца-1»', STAGE_AT];
+  const r = q('z14', 'Торжественное открытие', step);
+  if (step[0] === 'prep') r.at = [...(light ? [] : f.z14_lamps ? [STAGE_AT] : [at12('zf_lamps')]), ...(f.z14_voice ? [] : [at12('zh_veta'), at12('zf_accordion')])];
+  r.story = 'Двадцать лет помост перед Шпилем ждал людей. Теперь люди есть, и кто-то должен разрезать ленточку.';
+  r.log = [light && 'Прожекторы на мачтах горят', f.z14_voice_veta && 'Вета Звонарёва споёт «Утро» на площади', (f.z14_voice_kuz || f.z14_voice_kuz2) && 'Гармонь Кузьмича выкуплена, он сыграет «Утро»', f.z14_g101 && 'Доктор Ада приведёт Сто первый', f.z14_truce && 'Гвоздь придёт без оружия', f.z14_sun && '«Солнце-1» починено: полную мощность выдержит', f.z14_done && OPEN_WORDS[out]].filter((x): x is string => !!x);
+  if (step[0] === 'prep' || step[0] === 'begin') r.ways = [['Свет.', 'Костя Воронец с цехом, если его освободили, или ламповщица Ида: 60 крышек и две мачты.'], ['Голос.', 'Вета из «Космоса» или гармонист Кузьмич.'], ['Гости.', 'Ада или Гвоздь приведут Сто первый. Кого не позвали, тот может прийти сам, с железом.'], ['«Солнце-1».', 'Техник Лёва у клиники Ады знает, почему свет мигает.']];
+  if (step[0] === 'cut' || step[0] === 'scissors') r.ways = [['Резать.', 'Открыть город для Директора.'], ['Отдать.', 'Скарлетт, Союзу или Сто первому, если они здесь.'], ...(lg.luchinsky_tape ? [['Плёнка.', 'Поставить голос настоящего Лучинского.'] as [string, string]] : []), ...(lg.core_947_found ? [['Ядро «9:47».', 'Выключить Директора.'] as [string, string]] : [])];
+  return r;
+};
+
 // ——— Ржавый Брод: дела шерифа, мэра и бармена. Пока ищут Веру, их ведёт цель главы (chapter2goal.ts);
 // после ответа о Вере взятое и недоделанное дело живёт здесь, иначе оно пропадало из журнала и с карты ———
 const RF_SHERIFF: [number, number] = [486.4, -308.6], RF_MAYOR: [number, number] = [515.2, -306], RF_BARMAN: [number, number] = [500, -342], RF_VALET: [number, number] = [496, -334.4], RF_LEAK: [number, number] = [518, -321];
@@ -486,7 +529,7 @@ const v163 = (c: QuestCtx): SideQuest | null => {
 };
 
 const QUESTS: ((c: QuestCtx) => SideQuest | null)[] = [
-  m03, m06, m07, m08, l01, l02, l03, l04, l06, altyn, borrowed, z02, z03, z04, z05, z06, z07, z08, z09, z10, z11, z13, rfSheriff, rfMayor, rfBar, v156, v174, v189, v163,
+  m03, m06, m07, m08, l01, l02, l03, l04, l06, altyn, borrowed, z02, z03, z04, z05, z06, z07, z08, z09, z10, z11, z12, z13, z14, rfSheriff, rfMayor, rfBar, v156, v174, v189, v163,
   ({ flags: f }) => !(f.order_seen || f.order_pass || f.order_trial || f.order_in) ? null : q('order', 'Стальной Купол',
     f.order_suit ? ['done', 'Вы — послушники Ордена, и «Молот» вам впору', ''] :
     f.order_in ? ['suit', 'Ангар открыт. Наденьте силовую броню «Молот»', 'Подойдите к спине костюма и нажмите «действие». Выйти из брони — J', [FORT_STANDS[0][0], FORT_STANDS[0][1] - 2]] :

@@ -1068,7 +1068,6 @@ export interface MsgZavtraView {
     councilChoice: string | null;
     ribbonReadyBy: string[];
     outcome: ZavtraEndingId | null;
-    availableEndings: { id: ZavtraEndingId; unlocked: boolean; reason: string }[];
   };
   /** Статусы всех 14 заданий Z01–Z14 */
   quests: Record<ZavtraQuestId, { done: boolean; value: string | boolean | number | null }>;

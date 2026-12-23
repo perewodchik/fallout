@@ -13,9 +13,10 @@ import { clothGeo, Kit, Built, MT, rnd, W, noRay, type MK } from './PlateauKit';
 import { PAL } from './style/palette';
 import { PlateauLife } from './PlateauLife';
 import { ExpoTop } from './ExpoGate';
+import { OpeningScene } from './Opening';
 import { SlumStreet, makeMesas, wastelandLook, cityLook } from './SlumStreet';
 import { PlateauPark, hedgeGeo, shrubGeo } from './PlateauPark';
-import { DIRECTOR_SQ, DAY_MINUTES, clockRateFor } from '@db/shared';
+import { COUNT_BOX, DIRECTOR_SQ, DAY_MINUTES, clockRateFor } from '@db/shared';
 import { SlumOverhaul } from './SlumOverhaul';
 import { Prospekt } from './Prospekt';
 import {
@@ -23,7 +24,7 @@ import {
   ARCH_KASSY, ARCH_BOOTHS, ROBOT_POSTS, PARK_SIGN, TOLK_SIGN, KVARTAL_SIGN, ALLEY_LAMP_X, ALLEY_PLANT_X, STELE_X, STELE_Z, SLUM_LAMP_Z, FIRE_Z, SERP_GATE_Z, GARLAND_R, CAROUSEL_BENCH_R, design,
   inPlateau, isBetween, wallPylons, TURNSTILES, TURN_ROTORS, turnstileX, SLUM_BOXES, KASSA, type Look,
 } from '@db/shared';
-import { net } from './net';
+import { flagOn, net } from './net';
 import { Inst, Sign, PlateauNpcs, type P as InstP } from './Surface';
 import { useCharacter } from './char/useCharacter';
 
@@ -688,7 +689,8 @@ function Robots() {
         const dx = net.me.x - W(x), dz = net.me.z - z;
         const near = Math.hypot(dx, dz) < 10;
         const rel = Math.atan2(dx, dz) - face;
-        const want = near ? Math.max(-1.05, Math.min(1.05, Math.atan2(Math.sin(rel), Math.cos(rel)))) : Math.sin(t * 0.55 + i * 2) * 0.75;
+        const guard = i === 1 && flagOn('z12_heard') && !flagOn('z12_last') && !flagOn('z12_done');   // этот сторожит шкаф датчика (Z12): взгляд — с сервера
+        const want = guard ? (flagOn('z12_eye') ? Math.atan2(COUNT_BOX[0] - x, COUNT_BOX[1] - z) - face : 0.6) : near ? Math.max(-1.05, Math.min(1.05, Math.atan2(Math.sin(rel), Math.cos(rel)))) : Math.sin(t * 0.55 + i * 2) * 0.75;
         h.rotation.y += (want - h.rotation.y) * 0.07;
       }
       if (ra) ra.rotation.x = -0.35 + Math.sin(t * 1.6 + i * 1.4) * 0.22;
@@ -832,7 +834,7 @@ export function Plateau() {
   return (
     <group ref={g} name="plateau">
       <Built make={ground} /><Built make={green} /><Built make={dense} /><Built make={wall} /><Built make={pros} /><Built make={pav} /><Built make={slum} />
-      <Movers /><RingFight /><PlateauPark /><Prospekt /><Signs /><Colliders /><Crowd /><Robots /><Props /><Lights /><PlateauLife /><SlumStreet /><SlumOverhaul /><ExpoTop /><PlateauNpcs />
+      <Movers /><RingFight /><OpeningScene /><PlateauPark /><Prospekt /><Signs /><Colliders /><Crowd /><Robots /><Props /><Lights /><PlateauLife /><SlumStreet /><SlumOverhaul /><ExpoTop /><PlateauNpcs />
       {Array.from({ length: SLOTS }, (_, i) => <Passer key={i} slot={i} />)}
     </group>
   );
