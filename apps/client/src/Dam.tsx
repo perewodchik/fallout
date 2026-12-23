@@ -1,10 +1,12 @@
 // Плотина «Ясное» (финал M14): стена, двор ГЭС, лагерь Веры, водохранилище — на поверхности; машинный зал с ЖИВИЦЕЙ — уровень 13.
 // Коробки, точки и люди — packages/shared/src/legends/m14.ts, ход дела — legends/M14.ts на сервере. Здесь только вид.
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { BURST14, DAM, HALL13, HALL13_BOXES, M14_DWELLERS, NPCS, ORDER14, SOCKETS14, TAPS14, TURBINES14, VALVES14, YARD14, terrainAt, type Npc } from '@db/shared';
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { flagOn, net } from './net';
+import { loadGLTF } from './char/character';
 import { Build, Poster, Static, Stencil } from './Vault';
 import { PAL } from './style/palette';
 import { basicMat, stdMat } from './style/materials';
@@ -22,13 +24,12 @@ const hash = (a: number, b: number) => { const s = Math.sin(a * 91.7 + b * 47.3)
 function wall(b: Build) {
   const cx = (W.x0 + W.x1) / 2, cz = (W.z0 + W.z1) / 2, L = W.z1 - W.z0;
   b.box('slab', cx, 3.4, cz, 10, 11.2, L).box('slab', 1467, 3.4, -258.8, 26, 11.2, 6.4);                               // тело плотины и береговой устой, подошва — ниже воды
-  for (const z of [-266, -276, -288, -312, -324, -336, -347]) b.box('slab', W.x0 - 0.7, 3, z, 1.8, 10.4, 1.4);             // контрфорсы
+  for (const z of [-276, -288, -312, -324, -336, -347]) b.box('slab', W.x0 - 0.7, 3, z, 1.8, 10.4, 1.4);             // контрфорсы
   for (const z of [-294, -300, -306]) { b.box('dark', W.x0 - 0.04, 5.6, z, 0.1, 3, 4.4); b.box('steelRound', W.x0 - 0.2, 7.3, z, 0.5, 0.5, 4.8); for (const s of [-1, 1]) b.box('slab', W.x0 - 0.9, 4.4, z + s * 3, 1.8, 7.6, 0.7); b.box('rust', W.x0 + 0.6, 9.7, z, 0.8, 1.4, 1.4).cyl('steelRound', W.x0 + 0.6, 10.7, z, 0.45, 0.08, [H, 0, 0]); }   // водосбросы и лебёдки затворов
   for (const [x, z, w, d] of [[1456.15, -306, 0.3, 88], [1465.85, -306, 0.3, 88], [1461, -349.8, 10, 0.3], [1473, -261.9, 14, 0.3], [1469.4, -255.75, 21, 0.3], [1454.15, -259, 0.3, 6]]) { b.box('slab', x, 9.35, z, w, 0.7, d); const X = w > d, n = Math.floor((X ? w : d) / 2.4); for (let i = 0; i <= n; i++) b.cyl('steelRound', x + (X ? (i / n - 0.5) * (w - 0.3) : 0), 9.9, z + (X ? 0 : (i / n - 0.5) * (d - 0.3)), 0.03, 0.5); b.box('steelRound', x, 10.12, z, X ? w : 0.07, 0.06, X ? 0.07 : d); }
   for (let i = 0; i < 6; i++) { const z = -270 - i * 14; b.cyl('slab', 1465, 11, z, 0.09, 4).cyl('steelRound', 1464.5, 13, z, 0.04, 1.1, [0, 0, H]).box('dark', 1464, 12.9, z, 0.5, 0.1, 0.24).box('lamp', 1464, 12.83, z, 0.4, 0.04, 0.18); }
   b.box('rust', cx, 9.02, cz, 0.12, 0.04, L).box('rust', cx + 1.4, 9.02, cz, 0.12, 0.04, L);                                    // рельсы крана по гребню
-  for (let i = 0; i < 14; i++) b.box('slab', 1457, 9 - i * 0.643 - 0.4, -254.7 + i * 1.71, 3.6, 0.8, 1.75);              // площадки лестницы под ступенями
-  for (let i = 0; i < 48; i++) b.box('slab', 1457, 9 - (i + 0.5) * 0.1875 - 0.09, -255.35 + i * 0.5, 3.6, 0.19, 0.52);
+  for (let i = 0; i < 48; i++) { const t = 9 - (i + 0.5) * 0.1875; b.box('slab', 1457, t / 2 - 0.1, -255.35 + i * 0.5, 3.6, t + 0.2, 0.5); }   // ступени до самой земли: под маршем не пройти
   for (const x of [1455.05, 1458.95]) { b.box('slab', x, 4.95, -243.6, 0.25, 0.5, 25.6, [Math.atan2(9, 24), 0, 0]); for (let i = 0; i < 13; i++) b.cyl('steelRound', x, 9.5 - i * 0.75, -255.2 + i * 2, 0.03, 0.8); b.box('steelRound', x, 5.55, -243.6, 0.07, 0.06, 25.6, [Math.atan2(9, 24), 0, 0]); }
   b.box('wood', 1461, 9.46, -279.7, 0.5, 0.07, 1.8).box('wood', 1461.24, 9.85, -279.7, 0.06, 0.4, 1.8); for (const z of [-280.4, -279]) b.box('steelRound', 1461, 9.23, z, 0.4, 0.44, 0.08);
 }
@@ -54,7 +55,7 @@ function yard(b: Build) {
   for (const [x, z, w, d] of YARD14.fence) { const X = w > d, L = X ? w : d, n = Math.ceil(L / 2.4); for (let i = 0; i <= n; i++) { const a = (i / n - 0.5) * L, px = x + (X ? a : 0), pz = z + (X ? 0 : a), g = terrainAt(px, pz); b.cyl('steelRound', px, g + 1.25, pz, 0.045, 2.6); } for (const y of [0.15, 1.25, 2.4]) b.box('steelRound', x, terrainAt(x, z) + y, z, X ? L : 0.04, 0.04, X ? 0.04 : L); }
   for (const [x, z, w, d] of YARD14.bags) { const X = w > d, L = X ? w : d; for (let r = 0; r < 3; r++) for (let i = 0; i < 6 - (r % 2); i++) { const a = (i + 0.5 + (r % 2) * 0.5) / 6 - 0.5; b.box('burlap', x + (X ? a * L : (hash(i, r) - 0.5) * 0.1), 0.17 + r * 0.32, z + (X ? (hash(i, r) - 0.5) * 0.1 : a * L), X ? 0.58 : 0.8 - r * 0.08, 0.33, X ? 0.8 - r * 0.08 : 0.58, [0, (hash(r, i) - 0.5) * 0.12, 0]); } }
   for (const [x, z] of YARD14.trans) { const o = on(b, x, z, 0); o.box('concrete', 0, 0.15, 0, 2.6, 0.3, 2).box('digger', 0, 1.2, 0, 1.7, 1.8, 1.2); for (let i = 0; i < 6; i++) for (const s of [-1, 1]) o.box('steelRound', -0.7 + i * 0.28, 1.15, s * 0.78, 0.07, 1.5, 0.36); for (const i of [-0.5, 0, 0.5]) o.cyl('white', i, 2.35, 0, 0.09, 0.5).cyl('copper', i, 2.65, 0, 0.03, 0.14); }
-  for (const x of [1429.2, 1434.8]) { b.box('concrete', x, 1.4, -232, 0.5, 2.8, 0.5).box('hazard', x, 0.6, -231.72, 0.5, 0.5, 0.05); } b.box('steelRound', 1432, 3, -232, 6.1, 0.2, 0.2);
+  for (const x of [1429.2, 1434.8]) { b.box('concrete', x, 1.5, -232, 0.5, 3, 0.5).box('hazard', x, 0.6, -231.72, 0.5, 0.5, 0.05); } b.box('steelRound', 1432, 3.1, -232, 6.1, 0.24, 0.2);
   // клочок живой земли: грядка, полив от настольного образца
   const [gx, gz] = DAM.green; b.cyl('soil', gx, 0.02, gz, 1.9, 0.08); for (let i = 0; i < 46; i++) { const a = i * 2.4, r = Math.sqrt(i / 46) * 1.7; b.sprout(gx + Math.cos(a) * r, 0.05, gz + Math.sin(a) * r, 0.16 + hash(i, 1) * 0.2, undefined, 4); } b.cyl('glass', gx + 1.5, 0.75, gz - 1, 0.2, 0.7).cyl('steelRound', gx + 1.5, 0.2, gz - 1, 0.26, 0.4).cyl('copper', gx + 1.5, 1.15, gz - 1, 0.22, 0.1);
   for (const [x, z, r] of [[1431, -238, 1], [1440, -243, 1.3], [1446, -251, 0.9]]) b.stain(x, 0.02, z, r);
@@ -97,7 +98,17 @@ function Waters() {
     <group ref={falls}>{[-294, -300, -306].map(z => <group key={z}><mesh position={[W.x0, 0, z]} rotation-y={-H} geometry={curve} material={m} raycast={noRay} /><mesh position={[W.x0 - 3.2, -0.42, z]} rotation-x={-H} raycast={noRay}><circleGeometry args={[2.8, 20]} /><meshStandardMaterial color={PAL.cream} transparent opacity={0.35} depthWrite={false} /></mesh></group>)}</group></>;
 }
 /** Два робота Директора у ворот: приехали, если солнце «Прогресса» пощадили */
-const SENTRIES = (b: Build) => { b.fresh = true; for (const [x, z] of [[1428, -229.6], [1436, -229.6]]) { const o = on(b, x, z, 0); o.cyl('gold', 0, 0.12, 0, 0.42, 0.24).cyl('white', 0, 0.9, 0, 0.34, 1.3, undefined, 0.28).box('navy', 0, 1.05, 0.3, 0.4, 0.5, 0.06).cyl('white', 0, 1.72, 0, 0.2, 0.26, undefined, 0.24).box('amber', 0, 1.74, 0.2, 0.28, 0.07, 0.06); for (const s of [-1, 1]) o.cyl('steelRound', s * 0.4, 1.05, 0.05, 0.06, 0.9); } };
+const SENTRY: Record<string, string> = { Main: PAL.cream, Main2: PAL.navy, Edge: PAL.mustard, LightGrey: PAL.steel, Grey: PAL.concreteDark, Eye: PAL.amber };
+function Sentry({ x, z, yaw }: { x: number; z: number; yaw: number }) {
+  const [m, set] = useState<{ o: THREE.Object3D; mix: THREE.AnimationMixer } | null>(null);
+  useEffect(() => { let off = false; void loadGLTF('robots/robot_gunner.glb').then(g => {
+    if (off) return; const o = SkeletonUtils.clone(g.scene), mix = new THREE.AnimationMixer(o), clip = g.animations.find(a => a.name.endsWith('Idle')) ?? g.animations[0]; if (clip) { mix.clipAction(clip).play(); mix.update(0); }
+    o.updateMatrixWorld(true); const box = new THREE.Box3().setFromObject(o, true), k = 1.95 / (box.max.y - box.min.y); o.scale.setScalar(k); o.position.y = -box.min.y * k;
+    o.traverse(q => { const e = q as THREE.Mesh; if (!e.isMesh) return; const one = (a: THREE.Material) => { const c = (a as THREE.MeshStandardMaterial).clone(); if (SENTRY[c.name]) c.color.set(SENTRY[c.name]); c.roughness = 0.5; return c; }; e.material = Array.isArray(e.material) ? e.material.map(one) : one(e.material); e.castShadow = true; e.frustumCulled = false; e.raycast = noRay; });
+    set({ o, mix }); }); return () => { off = true; }; }, []);
+  useFrame((_, dt) => { if (m && Math.hypot(net.me.x - x, net.me.z - z) < 60) m.mix.update(dt); });
+  return m ? <group position={[x, terrainAt(x, z), z]} rotation-y={yaw}><primitive object={m.o} /></group> : null;
+}
 const TAPS = (b: Build) => { b.dusty = true; for (const t of TAPS14) { const o = on(b, t.x, t.z - 0.7, 0); o.box('concrete', 0, 0.12, 0.2, 1.4, 0.24, 1.2).cyl('digger', 0, 0.8, 0, 0.13, 1.2).cyl('digger', 0, 1.42, 0, 0.17, 0.1).cyl('steelRound', 0, 1.1, 0.24, 0.035, 0.4, [H, 0, 0]).box('steelRound', 0.24, 1.25, 0, 0.5, 0.05, 0.05, [0, 0, 0.4]).cyl('steelRound', 0, 0.4, 0.46, 0.17, 0.3).cyl('water', 0, 0.53, 0.46, 0.15, 0.02); } };
 const PEOPLE = new Set(M14_DWELLERS.map(d => d.id));
 
@@ -106,9 +117,9 @@ export function SurfaceDam() {
   const sun = useRef<THREE.Group>(null!), taps = useRef<THREE.Group>(null!), sign = { bg: PAL.cream, ink: PAL.navy, edge: PAL.teal };
   useFrame(() => { sun.current.visible = flag('m14_a_sun') && flag('m13_done') && !flag('m14_done'); taps.current.visible = flag('m14_done'); });
   return <group name="dam"><Static make={mkWall} /><Static make={mkHouse} /><Static make={mkYard} /><Static make={mkCamp} /><Banks /><Waters />
-    <group ref={sun}><Static make={SENTRIES} /></group><group ref={taps}><Static make={TAPS} /></group>
+    <group ref={sun}><Sentry x={1427.6} z={-230} yaw={0.2} /><Sentry x={1436.4} z={-230} yaw={-0.2} /></group><group ref={taps}><Static make={TAPS} /></group>
     <Inst name="wooden_military_crate" list={CRATES} /><Inst name="namaqualand_boulder_05" list={ROCKS14} /><Inst name="shrub_02" list={BUSH14} />
-    <VaultSign text="ГЭС «ЯСНОЕ»" pos={[1445, 5.1, -255.66]} w={5} h={0.8} {...sign} /><VaultSign text="ВХОД ТОЛЬКО С ХОРОШИМ НАСТРОЕНИЕМ" pos={[1432, 3.4, -231.9]} w={5} h={0.36} {...sign} />
+    <VaultSign text="ГЭС «ЯСНОЕ»" pos={[1445, 5.1, -255.66]} w={5} h={0.8} {...sign} /><VaultSign text="ВХОД ТОЛЬКО С ХОРОШИМ НАСТРОЕНИЕМ" pos={[1432, 3.26, -231.88]} w={5} h={0.36} {...sign} />
     <Stencil text="ЯСНОЕ" pos={[W.x0 - 0.06, 6.4, -281.8]} rot={[0, -H, 0]} w={7.6} h={2.4} color={PAL.cream} /></group>;
 }
 

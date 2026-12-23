@@ -125,8 +125,7 @@ const FURN: Box[] = [
   // Сад: ядро, грядки, узлы, пульт
   B(4199, 0, 4.4, 4.4, 'core', 6), ...BEDS12.map(([x, z, w, d]) => B(x, z, w, d, 'grave', 0.45)), ...Object.values(V12.nodes).map(([x, z]) => B(x + (x < 4199 ? -1.3 : 1.3), z, 1.4, 1.8, 'node', 3)), B(4186.4, 5.6, 0.9, 2, 'console', 1.1), B(4194.2, 0, 0.5, 1.2, 'stand', 1.1),
 ];
-export const V12_BOXES: Box[] = [...wallsOf(ROOMS12), ...FURN];
-
+export const V12_BOXES: Box[] = [...wallsOf(ROOMS12), ...FURN, ...[-1, 1].map(s => B(4175, s * 3.35, 2.6, 0.5, 'bench2', 0.5))];   // и скамьи тамбура Сада
 /** Двери, которые открывает ход дела: стоят в мире, пока флага нет */
 export const GATES12: { flag: string; box: Box; name: string }[] = [
   { flag: 'v12_linen', box: B(4022, -8, 1.4, 0.36, 'door', 4), name: 'Бельевая' },

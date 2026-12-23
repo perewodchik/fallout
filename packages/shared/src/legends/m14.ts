@@ -34,7 +34,7 @@ const w14 = DAM.wall;
 export const DAM_BOXES: Box[] = [
   { ...B((w14.x0 + w14.x1) / 2, (w14.z0 + w14.z1) / 2, 10, w14.z1 - w14.z0, 9), slab: true }, { ...B(1467, -258.8, 26, 6.4, 9), slab: true },   // плотина и береговой устой
   B(1456.15, -306, 0.3, 88, 10.1, 'prop', 9), B(1465.85, -306, 0.3, 88, 10.1, 'prop', 9), B(1461, -349.8, 10, 0.3, 10.1, 'prop', 9), B(1473, -261.9, 14, 0.3, 10.1, 'prop', 9), B(1469.4, -255.75, 21, 0.3, 10.1, 'prop', 9), B(1454.15, -259, 0.3, 6, 10.1, 'prop', 9),   // парапеты
-  B(1445, -260.6, 17, 9.6, 6.4),   // машинный зал снаружи
+  B(1444.9, -260.6, 17.6, 9.6, 6.4), B(1429.2, -232, 0.5, 0.5, 3), B(1434.8, -232, 0.5, 0.5, 3),   // машинный зал снаружи
   ...ramp({ x0: 1455.2, x1: 1458.8, z0: -255.6, z1: -231.6, axis: 'z', a: 9, b: 0 }), B(1455.05, -243.6, 0.25, 24, 1), B(1458.95, -243.6, 0.25, 24, 1),
   ...YARD14.bags.map(([x, z, w, d, h]) => B(x, z, w, d, h)), ...YARD14.trans.map(([x, z, w, d, h]) => B(x, z, w, d, h)), ...YARD14.crates.map(([x, z, w, d, h]) => B(x, z, w, d, h)), ...YARD14.fence.map(([x, z, w, d]) => B(x, z, w, d, 2.6)),
   B(...DAM.pylon, 2.8, 2.8, 21, 'prop', 9), B(1461, -279.7, 0.6, 1.8, 9.5, 'prop', 9),   // скамья на гребне
@@ -44,7 +44,8 @@ export interface Valve14 { x: number; z: number; name: string }
 export const VALVES14: Valve14[] = [{ x: 4309, z: 10.2, name: 'Левый водовод' }, { x: 4317, z: 10.2, name: 'Средний водовод' }, { x: 4325, z: 10.2, name: 'Правый водовод' }];
 /** Порядок, в котором их просят манометры */
 export const ORDER14 = [1, 2, 0];
-export const SOCKETS14: { x: number; z: number; name: string; flag: string }[] = [{ x: 4330.2, z: -6.6, name: 'Катализатор', flag: 'm14_part1' }, { x: 4330.2, z: -4, name: 'Регулятор', flag: 'm14_part2' }, { x: 4330.2, z: -1.4, name: 'Ядро «Сад»', flag: 'm14_part3' }];
+/** Гнёзда ЖИВИЦЫ; item — вещь из рюкзака, которую в них ставят */
+export const SOCKETS14: { x: number; z: number; name: string; flag: string; item: string }[] = [{ x: 4330.2, z: -6.6, item: 'catalyst_zhivitsa', name: 'Катализатор', flag: 'm14_part1' }, { x: 4330.2, z: -4, item: 'flow_regulator', name: 'Регулятор', flag: 'm14_part2' }, { x: 4330.2, z: -1.4, item: 'core_garden', name: 'Ядро «Сад»', flag: 'm14_part3' }];
 export const BURST14: P2[] = [[4305, -10.4], [4337.4, 10.2]];
 export const BURST_WINDOW = { duo: 3, solo: 20 };
 export const TURBINES14: P2[] = [[4309, -5], [4317, -5], [4325, -5]];

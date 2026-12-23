@@ -13,7 +13,10 @@ export function checkData(shared: any): Finding[] {
   const G = new Map<string, Box[]>(), C = 8;
   for (const b of boxes) for (let i = Math.floor((b.x - b.w / 2) / C); i <= Math.floor((b.x + b.w / 2) / C); i++) for (let j = Math.floor((b.z - b.d / 2) / C); j <= Math.floor((b.z + b.d / 2) / C); j++) { const k = i + ',' + j; (G.get(k) ?? G.set(k, []).get(k)!).push(b); }
   const near = (x: number, z: number) => G.get(Math.floor(x / C) + ',' + Math.floor(z / C)) ?? [];
-  const blocked = (x: number, z: number, pad = R) => near(x, z).some(b => hits(x, z, b, pad));
+  // высокий настил (гребень плотины): стоят на нём, поэтому всё, что ниже его верха, не мешает
+  const decks: Box[] = shared.WORLD.boxes.filter((b: Box) => b.slab && b.h > 4), topAt = (x: number, z: number) => decks.reduce((h, b) => hits(x, z, b, 0) ? Math.max(h, b.h) : h, 0);
+  const solidAt = (x: number, z: number, b: Box, pad: number) => hits(x, z, b, pad) && b.h > topAt(x, z) + 0.05;
+  const blocked = (x: number, z: number, pad = R) => near(x, z).some(b => solidAt(x, z, b, pad));
   /** Где встать в радиусе r от точки (16 направлений, три кольца) */
   const standAt = (x: number, z: number, r: number): [number, number] | null => {
     if (!blocked(x, z)) return [x, z];
@@ -43,7 +46,7 @@ export function checkData(shared: any): Finding[] {
   };
   for (const it of shared.INTERACT) check('точка E', it.id, it.name, it.x, it.z, it.r);
   for (const n of [...shared.NPCS, ...(shared.NPCS2 ?? [])]) {
-    if (near(n.x, n.z).some((b: Box) => b.kind !== 'cage' && hits(n.x, n.z, b, 0.1)) && !(n.sit)) out.push({ check: 'в стене', x: n.x, z: n.z, y: 0, size: '', what: `житель «${n.name}» (${n.id}) стоит внутри коробки столкновений`, score: 9 });
+    if (near(n.x, n.z).some((b: Box) => b.kind !== 'cage' && solidAt(n.x, n.z, b, 0.1)) && !(n.sit)) out.push({ check: 'в стене', x: n.x, z: n.z, y: 0, size: '', what: `житель «${n.name}» (${n.id}) стоит внутри коробки столкновений`, score: 9 });
   }
   // метки заданий: собираем со всеми флагами выключенными и включёнными — сколько удастся
   const pts = new Map<string, [number, number, string]>();

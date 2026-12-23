@@ -29,8 +29,8 @@ const LOOKS: Record<string, Look> = {
   lock: K('white', 'mintNew', 1.4, 'kafel', 'white'), recept: K('limeNew', 'mintNew', 1.2, 'marble'), linen: K('white', 'white', 0.4, 'kafel', 'white'), back: RAW,
   repin: K('homeLime', 'mintNew', 1, 'woodNew'), shop: K('limeNew', 'roofBNew', 1, 'checker'), school: K('limeNew', 'homeMint', 1.2, 'marble'), flat: RAW, lift: K('white', 'mintNew', 1.2, 'kafel', 'white'),
   bar: K('homeLime', 'teal', 1.1, 'checker'), clinic: K('white', 'mintNew', 1.6, 'kafel', 'white'), piano: K('homeLime', 'wine', 1, 'woodNew'), post: K('limeNew', 'roofBNew', 1.2, 'marble'),
-  lift2: LAB, lab: LAB, exam: K('white', 'white', 0.3, 'white', 'white'), model: K('white', 'white', 0.4, 'kafel', 'white'), arch: K('white', 'navy', 1, 'kafel', 'white'), zero: K('white', 'wine', 1, 'kafel', 'white'), atelier: K('kafel', 'kafel', 1, 'kafel', 'white'), staff: K('homeLime', 'mintNew', 1, 'lino'),
-  hall3: K('white', 'homeMint', 1.2, 'kafel', 'white'), vera: K('white', 'white', 0.3, 'white', 'white'), shed: K('concrete', 'homeMint', 1.2, 'concrete', 'concrete'), garden: K('white', 'homeMint', 1.4, 'concrete', 'white'),
+  lift2: LAB, lab: LAB, exam: K('white', 'white', 0.3, 'white', 'white'), model: K('white', 'white', 0.4, 'kafel', 'white'), arch: K('white', 'navy', 1, 'kafel', 'white'), zero: K('white', 'wine', 1, 'kafel', 'white'), atelier: K('kafel', 'kafel', 1, 'kafel', 'white'), staff: K('homeLime', 'mintNew', 1, 'checker'),
+  hall3: K('white', 'homeMint', 1.2, 'kafel', 'white'), vera: K('white', 'white', 0.3, 'white', 'white'), shed: K('homeLime', 'homeMint', 1.2, 'woodNew', 'white'), garden: K('white', 'homeMint', 1.4, 'concrete', 'white'),
 };
 const LINERS = new Set(ROOMS12.filter(r => r.id !== 'street').map(r => r.id));
 const topOf = (w: Box) => { const X = w.w >= w.d, L = X ? w.w : w.d, n = Math.max(1, Math.round(L)); let h = 0; for (let i = 0; i <= n; i++) { const a = (i / n - 0.5) * (L - 0.7); for (const s of [-0.7, 0.7]) { const x = w.x + (X ? a : s), z = w.z + (X ? s : a), r = ROOMS12.find(q => x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1); if (r) h = Math.max(h, r.id === 'street' ? SKY0 + 0.3 : r.h); } } return h || 4; };
@@ -184,7 +184,7 @@ const treeAt: [number, number, number, number][] = [...TREES12.map(([x, z], i): 
 const Trees12 = () => { const o = useMemo(() => parkTree(treeAt), []); return <primitive object={o} />; };
 
 // ——— мелочь моделями Poly Haven ———
-const SOFAS: P[] = [[4017, 6.6, PI, 1], [4147, 12, PI, 1]], LOUNGE: P[] = [[4019.8, 5.8, -2.4, 1], [4042.4, -18.2, -1, 1], [4144.6, 10.2, 1.4, 1]], POTS: P[] = [[4016, -6.6, 0, 1.6], [4183, -3.2, 0, 1.4], [4183, 3.2, 1, 1.4]];
+const SOFAS: P[] = [[4017, 6.6, PI, 1], [4147, 12, PI, 1]], LOUNGE: P[] = [[4019.8, 5.8, -2.4, 1], [4042.4, -18.2, -1, 1], [4144.6, 10.2, 1.4, 1]], POTS: P[] = [[4172.8, 3.3, 0, 1.3], [4172.8, -3.3, 2, 1.3], [4121, 2.4, 1, 1.2], [4121, -2.4, 2, 1.2], [4016, -6.6, 0, 1.6], [4183, -3.2, 0, 1.4], [4183, 3.2, 1, 1.4]];
 const SCHOOL: P[] = [4060, 4064, 4068].flatMap(x => [-18, -15.6].map((z): P => [x, z + 0.75, PI, 0.92])), DINING: P[] = [[4034.4, 14.4, 0], [4045.6, 14.4, 0], [4041.6, -14.8, PI], [4068, 19.9, 0], [4134.6, -9.8, PI], [4181.4, -13.6, PI]], TVS: P[] = [[4134.6, -10.9, 0, 0.8, 0.76]], VASES: P[] = [[4041.6, -16, 0, 0.6, 0.76], [4034.4, 15.4, 0, 0.5, 0.76], [4045.6, 15.4, 0, 0.5, 0.76], [4147, 9.6, 0, 0.6, 0.5]];
 const CAMS: P[] = [[4070, 7.2, PI, 1.5, 3.05], [4037, -12.3, 0.6, 1.3, 3], [4090, -12.3, -0.4, 1.3, 3], [4100, 12.3, PI, 1.3, 3], [4129, -1.5, 0.8, 1.3, 2.9], [4157, 1.5, PI, 1.3, 2.9]], FLOWERS: P[] = BEDS12.flatMap(([x, z, w, d], i) => Array.from({ length: 4 }, (_, k): P => [x + (hash(i, k) - 0.5) * (w - 1), z + (hash(k, i + 3) - 0.5) * (d - 1), k * 2, 1.3, 0.42])), CLOCKS: P[] = [[4014.4, 3, H, 1.4, 2.6], [4064, -21.68, 0, 1.3, 2.9]];
 const Models = () => <><Inst name="sofa_02" list={SOFAS} /><Inst name="mid_century_lounge_chair" list={LOUNGE} /><Inst name="potted_plant_02" list={POTS} /><Inst name="SchoolChair_01" list={SCHOOL} /><Inst name="dining_chair_02" list={DINING} /><Inst name="Television_01" list={TVS} /><Inst name="ceramic_vase_01" list={VASES} /><Inst name="security_camera_01" list={CAMS} /><Inst name="flower_gazania" list={FLOWERS} /><Inst name="wall_clock" list={CLOCKS} /></>;
@@ -200,6 +200,8 @@ function decor(b: Build) {
   for (let i = 0; i < 9; i++) b.box('wood', 4073 + i * 1.25, 1.75, -13.4, 0.16, 3.4, 0.1); for (const y of [0.6, 1.8, 3]) b.box('wood', 4078, y, -13.5, 11, 0.14, 0.08); b.box('amber', 4078, 3.5, -17, 0.12, 0.06, 0.12); b.cyl('dark', 4078, 3.55, -17, 0.02, 0.1);
   // школа и дом: ковёр, зарубки; лавка: весы
   b.box('carpetR', 4038, 0.012, -17.4, 4, 0.02, 3); for (let i = 0; i < 9; i++) b.box('rust', 4038.92, 0.85 + i * 0.07, -13.68, 0.14, 0.012, 0.03); b.box('carpetB', 4068, 0.012, 17.4, 6, 0.02, 3.4);
+  // лаборатория: цветная линия на полу ведёт от лифта к экзамену, как в больнице; в тамбуре Сада — та же, зелёная
+  b.box('red', 4141, 0.006, 0.9, 34, 0.012, 0.09).box('gold', 4141, 0.006, 0.75, 34, 0.012, 0.09).box('mintNew', 4141, 0.006, 0.6, 34, 0.012, 0.09); b.box('mintNew', 4178, 0.006, 0, 11.4, 0.012, 1.7);
   // лифты
   for (const [x, z, r] of [[4090, -21.6, 0], [4120.4, 0, H], [4166.6, 1.6, -H], [4172.4, 0, H]] as [number, number, number][]) { const o = on(b, x, z, r); o.box('steelRound', 0, 1.2, 0, 2, 2.4, 0.1).box('white', 0, 2.5, 0.02, 2.4, 0.2, 0.2); for (const s of [-1, 1]) o.box('white', s * 1.1, 1.2, 0.02, 0.2, 2.4, 0.2); o.box('dark', 0, 1.2, 0.055, 0.03, 2.3, 0.01).box('lampG', 0, 2.5, 0.13, 0.4, 0.07, 0.01); }
   // камера Веры: лампы повсюду, ни одной тени
@@ -256,6 +258,17 @@ function Pictures12() {
   return <><I map={board} pos={[4064, 1.7, -21.54]} rot={0} w={4.7} h={1.5} /><I map={rules} pos={[4028.4, 1.9, 7.68]} rot={PI} w={1.5} h={1.9} /><I map={rules} pos={[4030.32, 1.9, 4.4]} rot={H} w={1.5} h={1.9} />
     {[0, 1, 2].map(i => { const a = i * 2.1 + 0.4; return <I key={i} map={i === 1 ? rules : poster} pos={[4036.4 + Math.sin(a) * 0.52, 1.3, 4.6 + Math.cos(a) * 0.52]} rot={a} w={0.72} h={1} />; })}</>;
 }
+/** «Сотрудник месяца»: двадцать портретов одного и того же глаза вдоль лаборатории, рамки ровные. И правила тамбура Сада */
+const MONTHS = ['Январь', 'Март', 'Июнь', 'Сентябрь', 'Ноябрь'];
+function Portraits12() {
+  const [heroes, still] = useMemo(() => [
+    MONTHS.map((m, i) => pic(256, 340, g => { g.fillStyle = PAL.cream; g.fillRect(0, 0, 256, 340); g.strokeStyle = PAL.mustard; g.lineWidth = 12; g.strokeRect(10, 10, 236, 320); g.fillStyle = PAL.navy; g.textAlign = 'center'; g.font = `700 24px ${FONT}`; g.fillText('СОТРУДНИК МЕСЯЦА', 128, 52); g.beginPath(); g.arc(128, 152, 66, 0, 7); g.fillStyle = PAL.concrete; g.fill(); g.beginPath(); g.arc(128, 152, 26, 0, 7); g.fillStyle = PAL.amber; g.fill(); g.beginPath(); g.arc(128 + (i - 2) * 5, 152, 10, 0, 7); g.fillStyle = PAL.rustDark; g.fill(); g.fillStyle = PAL.navy; g.font = `600 30px ${FONT}`; g.fillText('ОПЕКУН', 128, 262); g.font = `400 22px ${FONT}`; g.fillText(`${m} ${2101 + i * 43}`, 128, 298); })),
+    pic(700, 440, g => { g.fillStyle = PAL.cream; g.fillRect(0, 0, 700, 440); g.strokeStyle = PAL.hedge; g.lineWidth = 14; g.strokeRect(14, 14, 672, 412); g.fillStyle = PAL.hedge; g.textAlign = 'center'; g.font = `700 56px ${FONT}`; g.fillText('ПЕРЕД ВХОДОМ В САД', 350, 96); g.font = `400 34px ${FONT}`; ['Вытрите ноги.', 'Говорите тише.', 'Не называйте грядки по именам:', 'они откликаются.'].forEach((s, i) => g.fillText(s, 350, 176 + i * 58)); }),
+  ], []);
+  const P = ({ map, pos, rot, w, h }: { map: THREE.Texture; pos: V3; rot: number; w: number; h: number }) => <mesh position={pos} rotation-y={rot} raycast={noRay}><planeGeometry args={[w, h]} /><meshStandardMaterial map={map} roughness={0.8} /></mesh>;
+  return <>{Array.from({ length: 20 }, (_, i) => { const n = i % 2, x = 4127.6 + (i >> 1) * 3.4; return DOORS12.some(q => q[1] === (n ? 2 : -2) && Math.abs(q[0] - x) < 1.3) ? null : <P key={i} map={heroes[i % 5]} pos={[x, 1.95, n ? 1.7 : -1.7]} rot={n ? PI : 0} w={0.5} h={0.66} />; })}
+    <P map={still} pos={[4183.7, 2.1, 2.6]} rot={-H} w={1.7} h={1.07} /><Poster pos={[4174.2, 2.1, 3.7]} rot={PI} kind={2} s={1.3} /><Poster pos={[4174.2, 2.1, -3.7]} rot={0} kind={0} s={1.3} /></>;
+}
 function Colliders12() {
   const ms = useMemo(() => {
     const mat = basicMat({ visible: false }), add = (x: number, y: number, z: number, w: number, h: number, d: number) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.updateMatrixWorld(); return m; };
@@ -274,7 +287,7 @@ const NUM = ROOMS12.filter(r => ['model', 'arch', 'zero', 'atelier', 'staff'].in
 export function Vault12() {
   const people = useMemo(() => NPCS.filter(n => PEOPLE.has(n.id) && levelAt(n.x) === 12), []), sign = { bg: PAL.cream, ink: PAL.navy, edge: PAL.coral };
   return <group name="vault12">
-    <Static make={makeShell} /><Static make={makeStreet} /><Static make={makeFurn} /><Static make={makeDecor} /><Ground12 /><Sky12 /><Dome /><Trees12 /><Models /><Live /><Pictures12 /><Colliders12 />
+    <Static make={makeShell} /><Static make={makeStreet} /><Static make={makeFurn} /><Static make={makeDecor} /><Ground12 /><Sky12 /><Dome /><Trees12 /><Models /><Live /><Pictures12 /><Portraits12 /><Colliders12 />
     {GATES12.map((g, i) => <Gate key={g.flag} i={i} />)}{people.map(n => <Person key={n.id} n={n} />)}
     {HOUSES.filter(h => h[4]).map(([x0, x1, s, , text]) => { const d = DOORS12.find(q => q[1] === s * 13 && q[0] > x0 && q[0] < x1), x = d ? d[0] : (x0 + x1) / 2; return <VaultSign key={text} text={text} pos={[x, 3.24, s * 12.7]} rot={s < 0 ? 0 : PI} w={Math.min(4.4, 0.24 * text.length + 0.8)} h={0.42} {...sign} />; })}
     <VaultSign text="УЛИЦА СЧАСТЬЯ" pos={[4029.7, 3.3, 0]} rot={-H} w={3.6} h={0.5} {...sign} /><VaultSign text="УБЕЖИЩЕ 12 · ВСЕ НА МЕСТЕ" pos={[4013.7, 3.6, 0]} rot={-H} w={4.6} h={0.5} {...sign} /><VaultSign text="БЕЛЬЁ" pos={[4022, 3, -7.7]} w={1.4} h={0.32} {...sign} /><VaultSign text="ПОТЕРЬ: 0" pos={[4030.3, 5, 0]} rot={H} w={4} h={0.8} {...sign} />
@@ -292,6 +305,8 @@ const portal = (b: Build) => {
   o.box('limeNew', 0, 2.6, 0.9, 7.4, 5.2, 2.2).box('white', 0, 5.3, 1.1, 8.2, 0.3, 3).box('mintNew', 0, 4.95, 2.05, 7.4, 0.3, 0.1);
   for (const s of [-1, 1]) o.box('white', s * 3.3, 2.5, 2.1, 0.7, 5, 0.6).cyl('white', s * 3.3, 5.75, 1.9, 0.06, 0.8).ball('lamp', s * 3.3, 6.3, 1.9, 0.26);
   o.ring('gold', 0, 2.15, 2.06, 1.95, 0.1); o.box('white', 0, 0.06, 4, 5, 0.12, 4.4); for (let i = 0; i < 9; i++) o.box('white', 0, 0.03, 7 + i * 1.1, 2.4, 0.06, 0.9);
+  b.cyl('white', 1240.2, 0.3, -166.2, 0.24, 0.6).cyl('white', 1240.2, 2, -166.2, 0.07, 3.6).torus('gold', 1240.2, 3.6, -166.2, 0.2, 0.03, [H, 0, 0]).sphere('lamp', 1240.2, 3.95, -166.2, 0.26);   // фонарь и клумбы: их тоже моют
+  for (const x of [1236.4, 1251.6]) { b.box('white', x, 0.26, -163.4, 2.4, 0.56, 1).box('soil', x, 0.56, -163.4, 2.16, 0.06, 0.78); for (let i = 0; i < 9; i++) b.sprout(x - 0.92 + i * 0.23, 0.58, -163.4 + (i % 3 - 1) * 0.22, 0.34, i % 2 ? 'red' : 'gold', 5); }
   o.box('white', 4.4, 0.6, 3.1, 0.5, 1.2, 0.4).box('mintNew', 4.4, 1.3, 3.2, 0.7, 0.5, 0.3, [-0.5, 0, 0]); for (let i = 0; i < 6; i++) o.box('gold', 4.18 + (i % 3) * 0.22, 1.38 + (i > 2 ? -0.1 : 0.06), 3.34 + (i > 2 ? 0.05 : -0.03), 0.16, 0.03, 0.1, [-0.5 + H, 0, 0]);
 };
 const leaf12 = (b: Build) => { b.fresh = true; const o = on(b, E12.x, E12.z, 0); o.cyl('white', 0, 2.15, 2.12, 1.86, 0.3, [H, 0, 0], 1.86, 40).ring('mintNew', 0, 2.15, 2.28, 1.4, 0.08).cyl('gold', 0, 2.15, 2.3, 0.42, 0.12, [H, 0, 0], 0.42, 28); for (let i = 0; i < 12; i++) { const a = i * PI / 6; o.box('white', Math.cos(a) * 1.9, 2.15 + Math.sin(a) * 1.9, 2.1, 0.32, 0.3, 0.28, [0, 0, a]); } };

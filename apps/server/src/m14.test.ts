@@ -1,7 +1,7 @@
 // «Живая вода»: от лагеря у плотины до скамьи и титров — каждой концовкой, соло и вдвоём, с загрузкой между шагами. Плюс вентили, тишина, ничья, колонки.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DAM, DAM_BOXES, DIALOGS, END14, ES, HALL13, HALL13_BOXES, INTERACT, M14_DWELLERS, M14_INTERACT, M14_REACTIONS, ORDER14, PS, S, SERVER_HZ, WORLD, chapter2Goal, credits14, in13, levelAt, npcReaction, type End14 } from '@db/shared';
+import { DAM, DAM_BOXES, DIALOGS, END14, ES, HALL13, HALL13_BOXES, INTERACT, ITEMS, M14_DWELLERS, M14_INTERACT, M14_REACTIONS, ORDER14, PS, S, SERVER_HZ, SOCKETS14, WORLD, chapter2Goal, credits14, in13, levelAt, npcReaction, type End14 } from '@db/shared';
 import { room } from './storyRoom.ts';
 
 type R = ReturnType<typeof room>;
@@ -15,7 +15,7 @@ const talk = (o: R, id: string, picks: string[], p = o.p) => {
   const d = o.r.mission.dlg; if (d && DIALOGS[d.npc][d.node].end) o.r.mission.endDialog(); else o.r.mission.dropDialog(); run(o, 0.7);
 };
 const start = (names = ['A'], f: Record<string, any> = {}, w: Record<string, any> = {}) => {
-  const o = room(names); Object.assign(o.f, { m13_done: true, m13_off: true }, f); o.r.legends.setMany({ m13_end: 'off', ...w }); for (const p of o.ps) { p.hp = p.maxHp = 1e6; Object.assign(p.inv, { caps: 2000 }); } Object.assign(o.p.inv, { m07_catalyst: 1, m11_regulator: 1, core_garden: 1 }); run(o, 0.7); return o;
+  const o = room(names); Object.assign(o.f, { m13_done: true, m13_off: true }, f); o.r.legends.setMany({ m13_end: 'off', ...w }); for (const p of o.ps) { p.hp = p.maxHp = 1e6; Object.assign(p.inv, { caps: 2000 }); } Object.assign(o.p.inv, { catalyst_zhivitsa: 1, flow_regulator: 1, core_garden: 1 }); run(o, 0.7); return o;
 };
 const reload = (o: R): R => {
   const n = room(o.ps.map(p => p.name)); for (const k of Object.keys(n.f)) delete n.f[k]; Object.assign(n.f, JSON.parse(JSON.stringify(o.f))); n.r.legends.setMany(JSON.parse(JSON.stringify(o.w))); n.r.worldTime = o.r.worldTime;
@@ -38,7 +38,7 @@ const hall = (o: R) => {
   use(o, `m14_valve_${ORDER14[0]}`); assert.equal(o.w.m14_valve_n, 1); use(o, `m14_valve_${ORDER14[0]}`); assert.equal(o.w.m14_valve_n, 0, 'ошибка сбрасывает'); for (const k of ORDER14) use(o, `m14_valve_${k}`); assert.ok(o.f.m14_valves);
 };
 const parts = (o: R) => {
-  use(o, 'm14_part1'); assert.ok(o.f.m14_part1); assert.ok(!o.p.inv.m07_catalyst); assert.equal(goal(o), 'm14_quiet'); run(o, 5); o.r.mission.towns.m14.shot(o.p); run(o, 22); assert.ok(!o.f.m14_ready2, 'выстрел сбил прогрев'); run(o, 5); assert.ok(o.f.m14_ready2);
+  use(o, 'm14_part1'); assert.ok(o.f.m14_part1); assert.ok(!o.p.inv.catalyst_zhivitsa, 'вещь ушла в гнездо'); assert.equal(goal(o), 'm14_quiet'); run(o, 5); o.r.mission.towns.m14.shot(o.p); run(o, 22); assert.ok(!o.f.m14_ready2, 'выстрел сбил прогрев'); run(o, 5); assert.ok(o.f.m14_ready2);
   o = reload(o); use(o, 'm14_part2'); run(o, 0.7); if (o.w.m14_syndicate === 'beaten' && !o.f.m14_a_guard) { assert.equal(goal(o), 'm14_wave'); assert.ok(kill(o, 'm14_hall') >= 2); run(o, 0.7); } assert.ok(o.f.m14_ready3);
   o = reload(o); use(o, 'm14_part3'); assert.equal(goal(o), 'm14_burst'); const duo = o.ps.length > 1;
   use(o, 'm14_burst_0'); run(o, duo ? 4 : 21); use(o, 'm14_burst_1'); assert.ok(!o.f.m14_ready4, 'опоздали'); run(o, duo ? 4 : 21);
@@ -73,6 +73,7 @@ test('погибший встаёт в лагере или у входа зал�
 test('плотина: точки и люди не в стенах, до скамьи и пульта можно дойти, реплик на каждую концовку поровну', () => {
   const near = (x: number, z: number, m: number) => WORLD.boxes.filter(b => !b.slab && !(b.y && b.y >= 9) && Math.abs(x - b.x) < b.w / 2 + m && Math.abs(z - b.z) < b.d / 2 + m).map(b => b.kind + b.x);
   for (const i of M14_INTERACT) if (!['m14_bench', 'm14_card', 'm14_plate', 'm14_rear'].includes(i.id)) assert.deepEqual(near(i.x, i.z, 0.2), [], i.id); for (const d of M14_DWELLERS) if (!d.y) assert.deepEqual(near(d.x, d.z, 0.2), [], d.id);
+  for (const s of SOCKETS14) assert.ok(ITEMS[s.item], `нет вещи ${s.item}`);
   const st = 0.25, seen = new Set<string>(), q: [number, number][] = [HALL13.inside.map(v => Math.round(v / st)) as [number, number]];
   while (q.length) { const [x, z] = q.pop()!, k = `${x},${z}`; if (seen.has(k) || HALL13_BOXES.some(b => Math.abs(x * st - b.x) < b.w / 2 + 0.35 && Math.abs(z * st - b.z) < b.d / 2 + 0.35)) continue; seen.add(k); assert.ok(in13(x * st)); q.push([x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]); }
   for (const i of M14_INTERACT.filter(i => in13(i.x))) assert.ok([...seen].some(k => { const [x, z] = k.split(',').map(Number); return Math.hypot(x * st - i.x, z * st - i.z) < i.r; }), i.id);

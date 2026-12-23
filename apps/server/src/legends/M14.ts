@@ -1,6 +1,6 @@
 // «Живая вода» (M14, финал) на сервере: кто приехал к плотине, двор ГЭС, вентили, три части, голосование, пуск, скамья на гребне и долина после.
 // Данные и тексты — packages/shared/src/legends/m14.ts. Зовёт Towns.ts. Провалить нельзя: погибший встаёт в лагере или у входа зала, сделанное остаётся.
-import { BURST_WINDOW, DAM, END14, ENEMIES, ES, HALL13, ORDER14, PS, READ14, TAPS14, in13, type End14, type Interactable } from '@db/shared';
+import { BURST_WINDOW, DAM, END14, ENEMIES, ES, HALL13, ORDER14, PS, READ14, SOCKETS14, TAPS14, in13, type End14, type Interactable } from '@db/shared';
 import type { Player, WorldRoom } from '../WorldRoom.ts';
 import type { Mission } from '../Mission.ts';
 
@@ -93,7 +93,7 @@ export class M14 {
   }
   private part(p: Player, n: number) {
     const f = this.f; if (f[`m14_part${n}`]) return; this.r.giveXp(250, `ЖИВИЦА: часть ${n} из 3`);
-    const item = ['m07_catalyst', 'm11_regulator', 'core_garden'][n - 1]; for (const q of this.r.players.values()) if (q.inv[item]) { this.r.take(q, item, 1); break; }
+    const item = SOCKETS14[n - 1].item; for (const q of this.r.players.values()) if (q.inv[item]) { this.r.take(q, item, 1); break; }
     if (n === 1) { this.quiet = QUIET; this.m.say('Вера', 'Встал как родной. Теперь тишина. Двадцать пять секунд, и ни одного выстрела.'); }
     if (n === 2) { this.spawned.delete('hall'); this.m.say('Вера', 'Регулятор держит поток. Стойте… Слышите? Внизу кто-то ходит.'); }
     if (n === 3) { this.taker = p.id; f.m14_burst = true; this.m.say('Вера', 'Есть! …Клапаны! Сорвало оба, в разных концах! Закрывайте вместе!'); }
