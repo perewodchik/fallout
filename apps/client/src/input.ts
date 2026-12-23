@@ -81,7 +81,7 @@ export function bindInput(el: HTMLElement) {
     look.pitch = Math.max(-1.2, Math.min(0.9, look.pitch - e.movementY * look.sens * (prefs.invertY ? -1 : 1)));
   };
   const click = () => { if (!locked()) el.requestPointerLock?.(); };
-  const mdown = (e: MouseEvent) => { if (!locked()) return; if (e.button === 0) { mouse.fire = true; mouse.clicks++; } if (e.button === 2) mouse.aim = prefs.aimToggle ? !mouse.aim : true; };
+  const mdown = (e: MouseEvent) => { if (!locked()) return; if (e.button === 0) { mouse.fire = true; mouse.clicks++; } if (e.button === 1) { e.preventDefault(); listeners.forEach(f => f('Mark')); } if (e.button === 2) mouse.aim = prefs.aimToggle ? !mouse.aim : true; };
   const mup = (e: MouseEvent) => { if (e.button === 0) mouse.fire = false; if (e.button === 2 && !prefs.aimToggle) mouse.aim = false; };
   const ctx = (e: Event) => e.preventDefault();
   // колесо — смена ствола: слушатели получают WheelUp / WheelDown

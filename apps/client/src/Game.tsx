@@ -39,6 +39,7 @@ import { nearSuit } from './Arsenal';
 import { view } from './target';
 import { interactHidden, lootTarget, nearFire, nearInteract, nearLoot } from './MissionHud';
 import { EMOTE_CLIP, WORK_CLIP, jobsNow, makeHands } from './char/work';
+import { MarkProjector, pressMark } from './Marks';
 import { useUI } from './store';
 import { POSTFX, drawFrame } from './postfx';
 import { Q, QUALITY } from './quality';
@@ -146,7 +147,7 @@ function Scene() {
       <LevelLights /><Warmup />
       <Level />
       <SurfaceSky /><Mirrors />
-      <LocalPlayer />
+      <LocalPlayer /><MarkProjector />
       <Remotes />
       <Enemies />
       <Effects />
@@ -307,6 +308,7 @@ function LocalPlayer() {
   useEffect(() => { net.aimPoint = () => { const o = camera.position, d = camera.getWorldDirection(new THREE.Vector3()); let t = levelAt(net.me.x) === 4 ? rayTerrain(o, d, 400) : 400; for (const b of WORLD.boxes) { if (b.kind === 'bound') continue; const k = rayBox(o, d, b); if (k > 1.5 && k < t) t = k; } t = Math.min(400, t); return [Math.round((o.x + d.x * t) * 10) / 10, Math.round((o.z + d.z * t) * 10) / 10]; }; net.seen = () => seenProps(camera as THREE.PerspectiveCamera); return () => { net.aimPoint = null; net.seen = null; }; }, [camera]);
   const nadeHold = useRef(-1), lastE = useRef(0), using = useRef(''), jobT = useRef(0), autoAt = useRef(new Set<string>()), fpBack = useRef(false);
   useEffect(() => onKey(c => {
+    if ((c === 'KeyT' || c === 'Mark') && !build.on && !useUI.getState().pip && !net.panel && !net.dlg.node) { pressMark(); return; }   // метка напарнику: пешком, за рулём, раненым
     const seat = useUI.getState().pip || net.panel ? null : net.seatOf(net.id);
     if (seat) {   // в машине: выйти, пересесть, гудок, ремонт; водителю — только руль
       if (c === 'KeyE') { net.car('door'); return; }

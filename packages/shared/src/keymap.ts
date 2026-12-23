@@ -25,7 +25,7 @@ export const KEY_ACTIONS: KeyAction[] = [
   { id: 'lootall', group: 'act', code: 'KeyZ', label: 'Взять всё из ящика', hint: 'не открывая; в стройке — отменить' },
   { id: 'suitout', group: 'act', code: 'KeyJ', label: 'Выйти из силовой брони' },
   { id: 'build', group: 'act', code: 'KeyB', label: 'Стройка на базе' },
-  { id: 'mat', group: 'act', code: 'KeyT', label: 'Материал в стройке' },
+  { id: 'mat', group: 'act', code: 'KeyT', label: 'Метка напарнику', hint: 'дважды — «опасно»; колёсико мыши — тоже метка; в стройке — материал' },
   { id: 'view', group: 'act', code: 'KeyV', label: 'Вид от 1-го или 3-го лица' },
   { id: 'pip', group: 'pip', code: 'Tab', label: 'Браслет «Пульс-3»' },
   { id: 'radio', group: 'pip', code: 'KeyN', label: 'Радио' },

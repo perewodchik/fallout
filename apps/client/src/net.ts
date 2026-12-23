@@ -4,7 +4,7 @@ import { Client, type Room } from '@colyseus/sdk';
 import { getSlots, putSlots, onSlots, type Slots } from './slots';
 import { setBarrelsDown, DEAD_SUIT_SPEED, type PowerSuit, PORT, ROOM, WEAPON_IDS, INPUT_DT, INTERP_DELAY_MS, INTERP_MAX_MS, SERVER_HZ, DOWNED_SPEED, CARRY_SPEED, PS, RAD_MAX, START_WORLD_TIME, wrapTime, step, spawnState,
   ES, floorAt, CARS, carNpcs, carStep, carBlobs, carObstacles, seatPos, levelAt, type CarState, type CarType, type Blob,
-  type FolkMood, type PState, type Input, type MsgHello, type MsgSnap, type MsgPong, type MsgRoster, type MsgClock, type MsgRoutine, type MsgLetters, type MsgCamp, type CampFireSnap, type MsgLegends, type MsgDefuse, type MsgPower, type MsgBlowVote, EMPTY_TAPES, type MsgFx, type Fx, type RosterEntry, type JoinOptions, type Anim, type MsgAchievements,
+  type FolkMood, type PState, type Input, type MsgHello, type MsgSnap, type MsgPong, type MsgRoster, type MsgClock, type MsgRoutine, type MsgLetters, type MsgCamp, type CampFireSnap, type MsgLegends, type MsgDefuse, type MsgPower, type MsgBlowVote, EMPTY_TAPES, type MsgFx, type Fx, type RosterEntry, type JoinOptions, type Anim, type MsgAchievements, type TeamMark, type MsgMark, type MsgMarks,
   type PlayerState, type EnemyState, type MsgQuest, type MsgDlg, type MsgTalk, type MsgInv, type MsgHack, type MsgPick, type MsgShop, type MsgPanel, MsgLootBox, type Look, type MsgBase, type MsgKlod, type KlodTease, type Piece, type Inv, setBuilt, rideAt, serpDriveTime, type SerpDir, S, CH1_LAST, setDoorOpen, setGateOpen, fordGateOpen, setRustDoors, setPrologueDoors, type Sit } from '@db/shared';
 
 export interface Frame { at: number; x: number; y: number; z: number; yaw: number; anim: Anim; state: number; hp: number; aim: boolean; rv: number; armed?: boolean; weapon?: string; rads?: number; frozen?: boolean; /** вид гостя передачи: 4 — тарелка разбита, 8 — сидит и слушает */ fl?: number; /** доля дела на удержании */ use?: number }
@@ -61,6 +61,9 @@ export class Net {
     if (m.stock) b.stock = m.stock; if (m.raid !== undefined) b.raid = m.raid; if (m.piles) b.piles = m.piles;
     if (m.full || m.add || m.del) setBuilt(b.pieces.values()); b.version++; this.questVersion++;
   }
+  /** Метки отряда (Marks.tsx) */ marks: TeamMark[] = []; private markFns: ((m: TeamMark[]) => void)[] = [];
+  mark(m: MsgMark) { this.room.send('mark', m); }
+  onMarks(fn: (m: TeamMark[]) => void) { this.markFns.push(fn); return () => { this.markFns = this.markFns.filter(f => f !== fn); }; }
   car(what: 'door' | 'swap' | 'horn' | 'fix' | 'unstick') { this.room.send('car', { do: what }); }
   /** Фургон-глушилка у «Волны»: в него упираются, как в машину */
   private jamBody() { for (const e of this.enemies.values()) if (e.type === 'jamvan' && e.view.state !== ES.Dead) return { id: -1, x: e.view.x, y: floorAt(e.view.x, e.view.z), z: e.view.z, yaw: e.view.yaw + Math.PI, def: CARS.farmer, v: 0 }; return null; }
@@ -185,7 +188,7 @@ export class Net {
   async connect(opts: JoinOptions | { pip: string; build?: string }) {
     // повторный вход после «Выйти»: начинаем с чистого листа
     this.remotes.clear(); this.enemies.clear(); this.cars.clear(); this.drive = null; carObstacles.length = 0; this.nades.clear(); this.roster.clear(); this.pending = []; this.outbox = []; this.lastSent = []; this.ackSeq = 0;
-    this.gotFirst = false; this.clockOffset = null; this.offs = []; this.offset = { x: 0, y: 0, z: 0 }; this.stats.corrMax = 0;
+    this.marks = []; this.gotFirst = false; this.clockOffset = null; this.offs = []; this.offset = { x: 0, y: 0, z: 0 }; this.stats.corrMax = 0;
     const client = new Client(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${serverAddress()}`);
     let resolveHello: (m: MsgHello) => void = () => {};
     const helloP = new Promise<MsgHello>((res) => { resolveHello = res; });
@@ -206,6 +209,7 @@ export class Net {
     this.room.onMessage('clock', (m: MsgClock) => { this.clock = { t: m.t, day: m.day, rate: m.rate, at: performance.now() }; });
     this.room.onMessage('routine', (m: MsgRoutine) => { this.routine = { ...this.routine, [m.kind]: m.active }; this.questVersion++; });
     this.room.onMessage('letters', (m: MsgLetters) => { this.letters = m.ids; this.questVersion++; });
+    this.room.onMessage('marks', (m: MsgMarks) => { this.marks = m.m; this.markFns.forEach(f => f(m.m)); });
     this.room.onMessage('sits', (m: Record<string, Sit>) => { this.sits = m ?? {}; });
     this.room.onMessage('camp', (m: MsgCamp) => { this.camp = m; this.campVersion++; });
     this.room.onMessage('legends', (m: MsgLegends) => { this.legends = m; this.legendsVersion++; this.questVersion++; });

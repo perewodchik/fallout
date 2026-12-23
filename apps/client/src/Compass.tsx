@@ -5,6 +5,7 @@ import { flagOn, net } from './net';
 import { look } from './input';
 import { phosphor } from './settings';
 import { tracked } from './Toasts';
+import { drawMark, markAt } from './Marks';
 import { interactHidden, roomTasks, goal2 } from './MissionHud';
 
 const W = 460, H = 46, FOV = Math.PI * 0.95;
@@ -60,6 +61,9 @@ export function Compass() {
       for (const t of goals()) {   // цель за краем обзора — прижата к краю компаса
         const x = Math.max(8, Math.min(W - 8, X(bearing(t.x, t.z))));
         g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 6, 7); g.lineTo(x, 14); g.lineTo(x - 6, 7); g.closePath(); g.fill();
+      }
+      for (const m of net.marks) {   // метки отряда: за краем обзора прижаты к краю, как цель
+        if (levelAt(m.x) !== levelAt(net.me.x)) continue; const [mx, , mz] = markAt(m); drawMark(g, m, Math.max(9, Math.min(W - 9, X(bearing(mx, mz)))), 11, 8);
       }
     };
     draw(); return () => cancelAnimationFrame(raf);

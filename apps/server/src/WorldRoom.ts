@@ -19,6 +19,7 @@ import { pushEvent } from './admin/EventTap.ts';
 import { Camp } from './Camp.ts';
 import { safeSpot } from './SafeSpot.ts';
 import { Chairs } from './Chairs.ts';
+import { Marks } from './Marks.ts';
 import { Legends } from './legends/Legends.ts';
 import { VaultsController } from './vaults/VaultsController.ts';
 import { Achievements } from './Achievements.ts';
@@ -140,6 +141,7 @@ export class WorldRoom extends Room {
   base = new Base(this);
   routine = new Routine(this);
   camp = new Camp(this); chairs = new Chairs(this);
+  marks = new Marks(this);
   legends = new Legends(this);
   vaults = new VaultsController(this);
   achievements = new Achievements(this);
@@ -273,6 +275,7 @@ export class WorldRoom extends Room {
     this.onMessage('kick', (client: Client, msg: any) => later(() => this.kick(client.sessionId, Number(msg?.yaw))));
     this.onMessage('melee', (client: Client, msg: any) => later(() => this.melee(client.sessionId, Number(msg?.yaw))));
     this.onMessage('holster', (client: Client) => later(() => this.putAway(this.who(client))));
+    this.onMessage('mark', (client: Client, msg: any) => later(() => { const p = this.players.get(client.sessionId); if (p) this.marks.on(p, msg); }));
     this.onMessage('nade', (client: Client, msg: any) => later(() => this.throwNade(client.sessionId, msg)));
     this.onMessage('pulse', (client: Client, msg: any) => later(() => this.startPulse(client.sessionId, Number(msg?.eid))));
     this.onMessage('ping', (client: Client, msg: any) => later(() => { const st = Date.now(); later(() => client.send('pong', { t: msg?.t, st })); }));   // туда и обратно — по LAG/2
@@ -317,7 +320,7 @@ export class WorldRoom extends Room {
     client.send('barrels', this.barrels.msg()); client.send('base', this.base.full()); if (this.klod) client.send('klod', this.klod.msg());
     client.send('clock', this.clockMsg());
     this.routine.sendSync((t, d) => client.send(t, d));
-    this.camp.send((t, d) => client.send(t, d)); client.send('sits', this.chairs.msg());
+    this.camp.send((t, d) => client.send(t, d)); client.send('sits', this.chairs.msg()); client.send('marks', this.marks.msg());
     this.legends.send((t, d) => client.send(t, d), p.id);
     if (!phone) this.vaults.sync(p.id);
     client.send('ach', this.achievements.viewFor(p));
@@ -1218,7 +1221,7 @@ export class WorldRoom extends Room {
     this.updateNades(); this.barrels.update(DT);
     this.mission?.update();
     this.routine.update();
-    this.camp.update(); this.chairs.update(DT);
+    this.camp.update(); this.chairs.update(DT); this.marks.update();
     this.legends.step(this.worldDay, this.worldTime, DT);
     this.vaults.step(DT);
     this.achievements.step(DT);
