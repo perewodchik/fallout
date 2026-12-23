@@ -127,9 +127,17 @@ function bed(b: Build, x: number, z: number, side: number, tiers: number, i: num
   if (tiers > 1) for (let y = 0.5; y < 1.6; y += 0.3) o.box('rust', 0.5, y, 0.6, 0.04, 0.04, 0.4);
 }
 const table = (b: Build, x: number, z: number, w: number, d: number, h: number, m: Mat = 'wood') => { b.box(m, x, h, z, w, 0.07, d); for (const s of [-1, 1]) for (const k of [-1, 1]) b.box(m, x + s * (w / 2 - 0.08), h / 2, z + k * (d / 2 - 0.08), 0.08, h, 0.08); };
+/** Товар на полке: ящик с крышкой и биркой, ряд банок, мешок или канистра — а не цветной кубик */
+const goods = (b: Build, x: number, y: number, z: number, w: number, h: number, d: number, n: number) => {
+  const m = (['crateBox', 'wood', 'green', 'red'] as Mat[])[n % 4], f = z < -328 ? 1 : -1;
+  if (n % 3 === 0) { const c = Math.max(2, Math.floor(w / 0.15)); for (let i = 0; i < c; i++) for (const k of [-0.09, 0.09]) b.cyl(i % 3 ? 'steel' : m, x - w / 2 + 0.08 + i * 0.15, y + 0.09, z + k, 0.06, 0.18).cyl('cream', x - w / 2 + 0.08 + i * 0.15, y + 0.09, z + k, 0.066, 0.09); }
+  else if (n % 3 === 1) b.box(m, x, y + h / 2, z, w, h, d).box('dark', x, y + h - 0.03, z, w + 0.02, 0.04, d + 0.02).box('cream', x, y + h * 0.45, z + f * (d / 2 + 0.006), w * 0.5, h * 0.3, 0.01);
+  else if (n % 2) b.sphere('burlap', x, y + 0.15, z, 0.17).cyl('burlap', x, y + 0.33, z, 0.05, 0.1);
+  else b.box('green', x, y + 0.2, z, Math.min(w, 0.32), 0.4, 0.18).cyl('dark', x + 0.08, y + 0.42, z, 0.03, 0.06).box('dark', x - 0.04, y + 0.44, z, 0.14, 0.02, 0.03);
+};
 const shelf = (b: Build, x: number, z: number, w: number, d: number, h: number, seed: number) => {   // стеллаж с товаром
   for (const s of [-1, 1]) for (const k of [-1, 1]) b.box('steel', x + s * (w / 2 - 0.04), h / 2, z + k * (d / 2 - 0.04), 0.06, h, 0.06);
-  for (let y = 0.15, q = 0; y < h; y += 0.75, q++) { b.box('steel', x, y, z, w, 0.04, d); let a = -w / 2 + 0.3; while (a < w / 2 - 0.2) { const k = hash(a + seed, q), l = 0.25 + k * 0.4; if (k > 0.2) b.box((['crateBox', 'wood', 'green', 'tech', 'burlap', 'red'] as Mat[])[Math.floor(k * 37) % 6], x + a, y + 0.04 + (0.16 + k * 0.2) / 1, z, l, 0.32 + k * 0.4, d * 0.7); a += l + 0.1; } }
+  for (let y = 0.15, q = 0; y < h; y += 0.75, q++) { b.box('steel', x, y, z, w, 0.04, d); let a = -w / 2 + 0.3; while (a < w / 2 - 0.2) { const k = hash(a + seed, q), l = 0.25 + k * 0.4; if (k > 0.2) goods(b, x + a, y + 0.02, z, l, 0.28 + k * 0.3, d * 0.7, Math.floor(k * 37)); a += l + 0.1; } }
 };
 function inside(b: Build) {
   RUST_BEDS.forEach(([x, z, s, n], i) => bed(b, x, z, s, n, i));

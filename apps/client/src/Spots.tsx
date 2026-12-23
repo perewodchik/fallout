@@ -3,7 +3,7 @@
 import { useMemo, useRef, type ReactNode } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { HUTS, DEPO_BUSES, GRAVES, PLANES, SPOTS, TRAIN, levelAt, type Spot, SPOT_PROPS } from '@db/shared';
+import { HUTS, DEPO_BUSES, GRAVES, PLANES, ROADSIDE, SPOTS, TRAIN, levelAt, type Spot, SPOT_PROPS } from '@db/shared';
 import { Build, Static, type Mat } from './Vault';
 import { Inst, Sign } from './Surface';
 import { on } from './Points';
@@ -223,6 +223,23 @@ function buildings(b: Build, id: string) {
   if (id === 's_depo') { bigRoof(b, 's_garage', 'rib', 'rust', 1.9); for (const x of [624, 630, 636]) strip(b, x, 3.6, 886.34, 3.6, Math.PI); for (const s of [-1, 1]) strip(b, 630 + s * 9.16, 3.6, 892, 6, s * H); }
   if (id === 's_aero') { bigRoof(b, 's_hangar', 'rib', 'rust', 3, true); for (const s of [-1, 1]) for (const x of [1239, 1249]) strip(b, x, 4.4, 162 + s * 6.66, 5, s > 0 ? 0 : Math.PI); }
 }
+/** Западная дорога: автобус заглох на обочине, люди ночевали под навесом у борта; дальше — пустой пост сборщиков «Колеса» */
+function roadside(b: Build) {
+  const { bus: B, toll: T } = ROADSIDE; bus(b, B.x, B.z, 'teal');
+  const o = on(b, B.x, B.z);
+  o.box('burlap', 0.4, 2.35, 2.6, 4.4, 0.03, 2.8, [0.2, 0, 0]); for (const x of [-1.7, 2.5]) o.cyl('wood', x, 1.02, 3.9, 0.04, 2.05);
+  for (const [x, m, r] of [[-0.8, 'green', 0.08], [0.5, 'burlap', -0.12], [1.8, 'navy', 0.05]] as [number, Mat, number][]) o.box(m, x, 0.06, 2.6, 0.75, 0.1, 1.9, [0, r, 0]).box('cloth', x, 0.15, 1.85, 0.5, 0.1, 0.3, [0, r, 0]);
+  const f = on(b, B.x + 0.6, B.z + 6.4); for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; f.ball('concrete', Math.cos(a) * 0.5, 0.06, Math.sin(a) * 0.5, 0.13); } for (const a of [0.3, 1.5, 2.6]) f.box('black', 0, 0.09, 0, 0.75, 0.09, 0.09, [0, a, 0.08]);
+  f.cyl('steel', 0.95, 0.11, 0.3, 0.12, 0.2).cyl('rust', -0.9, 0.07, 0.5, 0.05, 0.12).cyl('rust', -1.1, 0.05, 0.3, 0.05, 0.12, [H, 0, 0.6]);
+  on(b, 470, 329.6).box('wood', 0, 0.3, 0, 1.2, 0.6, 0.8).box('cream', -0.2, 0.62, 0, 0.3, 0.02, 0.22, [0, 0.3, 0]).cyl('green', 0.3, 0.73, 0.1, 0.04, 0.24);
+  o.cyl('black', -5.6, 0.16, 1.2, 0.5, 0.3, undefined, 0.5, 18).box('steel', 5.1, 0.9, 0, 0.05, 0.9, 1.9, [0, 0, -0.9]);   // снятое колесо и откинутый капот
+  const t = on(b, T.x, T.z);
+  for (const z of [-2.4, 2.4]) for (let i = 0; i < 4; i++) t.cyl('black', 1.1 + (i % 2) * 0.05, 0.15 + i * 0.3, z, 0.46, 0.28, undefined, 0.46, 18);
+  t.box('rust', 2.3, 1.15, 0, 0.08, 2.3, 3.6).box('shutter', 1.1, 2.42, 0, 3, 0.06, 4, [0, 0, 0.05]); for (const z of [-1.8, 1.8]) t.cyl('wood', -0.2, 1.17, z, 0.05, 2.34);
+  t.box('wood', 0.3, 0.78, 0.6, 0.8, 0.06, 1.5); for (const x of [0, 0.6]) for (const z of [0, 1.2]) t.box('wood', x, 0.38, z, 0.07, 0.75, 0.07);
+  t.cyl('rust', 0.3, 0.88, 0.3, 0.1, 0.14).box('cream', 0.25, 0.82, 0.9, 0.3, 0.02, 0.4, [0, 0.2, 0]).cyl('green', 0.5, 0.93, 1.1, 0.04, 0.24);
+  t.box('steel', -2.1, 0.6, -2.6, 0.2, 1.2, 0.2); for (let i = 0; i < 6; i++) t.cyl(i % 2 ? 'cream' : 'red', -2.1 - i * 0.26, 1.1 + i * 0.62, -2.6, 0.045, 0.68, [0, 0, 0.4]);   // поднятый шлагбаум
+}
 const MAKE: Record<string, (b: Build) => void> = { s_ferma: farm, s_kino: kino, s_karier: karier, s_lager: lager, s_depo: depo, s_meteo: meteo, s_poezd: train, s_pogost: pogost, s_azs: azs, s_aero: aero };
 for (const [id, f] of Object.entries(MAKE)) MAKE[id] = b => { f(b); buildings(b, id); };
 
@@ -240,8 +257,10 @@ function Near({ s, children }: { s: Spot; children: ReactNode }) {
   useFrame(() => { g.current.visible = levelAt(camera.position.x) === 4 && Math.hypot(camera.position.x - s.x, camera.position.z - s.z) < FAR; });
   return <group ref={g}>{children}</group>;
 }
+const ROADS = [{ id: 'roadside', name: '', sub: '', x: (ROADSIDE.bus.x + ROADSIDE.toll.x) / 2, z: (ROADSIDE.bus.z + ROADSIDE.toll.z) / 2, r: 0 }];
 export function Spots() {
   const list = useMemo(() => SPOTS, []);
   return <>{list.map(s => <Near key={s.id} s={s}><Static make={MAKE[s.id]} />{PROPS[s.id].map(([n, l]) => l.length ? <Inst key={n} name={n} list={l as never} /> : null)}
-    {(SIGNS[s.id] ?? []).map(([text, at, ry, w, sub], i) => <Sign key={i} text={text} pos={at} rot={ry} w={w} sub={sub} />)}</Near>)}</>;
+    {(SIGNS[s.id] ?? []).map(([text, at, ry, w, sub], i) => <Sign key={i} text={text} pos={at} rot={ry} w={w} sub={sub} />)}</Near>)}
+    {ROADS.map(s => <Near key={s.id} s={s}><Static make={roadside} /></Near>)}</>;
 }
