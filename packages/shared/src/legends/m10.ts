@@ -22,7 +22,7 @@ export const ceil14 = (x: number) => x < 4444 ? 5 : 3.4;
 export const part14 = (x: number) => x < 4444 ? 1 : x < 4466 ? 2 : 3;
 const B = (x: number, z: number, w: number, d: number, h: number, kind = 'prop'): Box => ({ x, z, w, d, h, kind: kind as BoxKind }), T = 0.4;
 const room = (x0: number, x1: number, z0: number, z1: number, h: number): Box[] => [B((x0 + x1) / 2, z0, x1 - x0 + T, T, h), B((x0 + x1) / 2, z1, x1 - x0 + T, T, h), B(x0, (z0 + z1) / 2, T, z1 - z0 + T, h), B(x1, (z0 + z1) / 2, T, z1 - z0 + T, h)];
-export const ZENIT_BOXES: Box[] = [B(ZENIT.x, ZENIT.z, ZENIT.w, ZENIT.d, ZENIT.h), B(1327.2, 366.4, 0.4, 0.4, 3.4, 'pillar'), B(1327.2, 373.6, 0.4, 0.4, 3.4, 'pillar'), B(1327.4, 389.6, 1.4, 1, 1.4)];
+export const ZENIT_BOXES: Box[] = [B(ZENIT.x, ZENIT.z, ZENIT.w + 0.5, ZENIT.d + 0.5, ZENIT.h), B(1327.2, 366.4, 0.4, 0.4, 3.4, 'pillar'), B(1327.2, 373.6, 0.4, 0.4, 3.4, 'pillar'), B(1327.4, 389.6, 1.4, 1, 1.4)];
 export const TABLES10: P2[] = [[4430, -5], [4430, 0], [4430, 5], [4435, -2.4]];
 export const HOTEL_BOXES: Box[] = [
   ...room(4400, 4440, -9, 9, 5), B(4424, -6.2, T, 5.6, 5), B(4424, 6.2, T, 5.6, 5),           // между вестибюлем и рестораном — широкий проём
@@ -46,7 +46,7 @@ export const M10_INTERACT: Interactable[] = [
   P('m10_lev', 'Решётка коллектора: кто-то дышит', [4490.4, 0], 1.8, 0, { npc: 'm10_lev', needs: 'm10_waves_done', gone: 'm10_cellar' }),
   P('m10_open', 'Вентиль отеля: открыть', [ZENIT.valve[0], ZENIT.valve[1]], 1.8, 2, { needs: 'm10_syn_gone', gone: 'm10_water', work: 'wheel' }),
   P('m10_dance', 'Пригласить Галину на танец', [4456.2, 6.4], 1.8, 0, { needs: 'm10_ask', gone: 'm10_danced' }),
-  P('m10_sleep', 'Кровать в номере: выспаться', [4452.8, 8.3], 1.6, 2, { needs: 'm10_done' }), P('m10_menu', 'Меню «Орбиты»', [4430, 1.2], 1.3), P('m10_book', 'Книга гостей', [4414.6, -6.4], 1.2),
+  P('m10_sleep', 'Кровать в номере: выспаться', [4452.8, 8.3], 1.6, 2, { needs: 'm10_done' }), P('m10_menu', 'Меню «Орбиты»', [4434.4, -2.4], 1.3), P('m10_book', 'Книга гостей', [4414.6, -6.4], 1.2),
 ];
 export const READ10: Record<string, [string, string]> = {
   m10_menu: ['Меню «Орбиты»', '«Стерлядь по-министерски. Нет. Котлета «Зенит». Нет. Суп. Есть». Последнее слово подчёркнуто двести двадцать раз.'],
@@ -57,8 +57,8 @@ const D = (id: string, name: string, x: number, z: number, yaw: number, look: Np
 const SYN = (hair: string, o: NpcLook = {}): NpcLook => ({ sex: 'm', skin: 1, hair, hairColor: '#1a1008', suit: '#3E4F66', trim: '#c39a3e', dirt: 0, mood: 'stern', ...o }), GAL = L('f', 'Hair_SimpleParted', '#5E8C86', '#D9CCAE', { height: 0.95, build: 0.3, dirt: 0.2 });
 export const M10_DWELLERS: Dweller12[] = [
   D('philip', 'Филипп, портье', 4412, -8.4, 0, L('m', 'Hair_SimpleParted', '#4E2E1E', '#C39A3E', { dirt: 0.15, build: 0.4, height: 1.03 })),
-  D('orbit', 'Повар Кастрюлькин', 4437.4, -5.6, -H, L('m', 'Hair_Buzzed', '#D9CCAE', '#B8644E', { build: 0.85 })), D('duo1', 'Гость из 212-го', 4428.9, 0, H, L('m', 'Hair_SimpleParted', '#5F5B54', '#D9CCAE')), D('duo2', 'Гостья из 212-го', 4431.1, 0, -H, L('f', 'Hair_Long', '#B8644E', '#D9CCAE'), { talk: false }),
-  D('pianist', 'Тапёр Семитонов', 4436.4, 7, 0, L('m', 'Hair_Buzzed', '#3E4F66', '#D9CCAE', { build: 0.3 })), D('maid', 'Горничная Пелагея', 4460.4, -1, -H, L('f', 'Hair_SimpleParted', '#5F5B54', '#D9CCAE')),
+  D('orbit', 'Повар Кастрюлькин', 4437.4, -5.6, -H, L('m', 'Hair_Buzzed', '#D9CCAE', '#B8644E', { build: 0.85 })), D('duo1', 'Гость из 212-го', 4430, -1.05, 0, L('m', 'Hair_SimpleParted', '#5F5B54', '#D9CCAE'), { idle: 'sit', sit: 0.46 }), D('duo2', 'Гостья из 212-го', 4430, 1.05, Math.PI, L('f', 'Hair_Long', '#B8644E', '#D9CCAE'), { talk: false, idle: 'sit', sit: 0.46 }),
+  D('pianist', 'Тапёр Семитонов', 4436.4, 7, 0, L('m', 'Hair_Buzzed', '#3E4F66', '#D9CCAE', { build: 0.3 }), { idle: 'sit', sit: 0.5 }), D('maid', 'Горничная Пелагея', 4460.4, -1, -H, L('f', 'Hair_SimpleParted', '#5F5B54', '#D9CCAE')),
   D('galina', 'Галина Сергеевна Лучинская', HOTEL.galina[0], HOTEL.galina[1], -2.2, GAL, { show: 'm10_404', gone: 'm10_g_left' }),
   D('syn', 'Старший Синдиката у вентиля', 1325.6, 386.4, -2.6, SYN('Hair_SimpleParted', { beard: true, build: 0.7 }), { show: 'm10_tank', gone: 'm10_syn_gone' }), D('syn1', 'Боец Синдиката', 1329.6, 386.2, 2.8, SYN('Hair_Buzzed'), { show: 'm10_tank', gone: 'm10_syn_gone', talk: false }), D('syn2', 'Боец Синдиката', 1324.4, 390.4, -1.6, SYN('Hair_Buzzed', { skin: 3 }), { show: 'm10_tank', gone: 'm10_syn_gone', talk: false }),
 ];
