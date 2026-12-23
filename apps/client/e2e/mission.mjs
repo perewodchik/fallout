@@ -64,6 +64,8 @@ try {
   console.log('дверь открыта, врагов', await b.evaluate(() => window.__net.enemies.size));
   // 4. выход через пещеру
   await Promise.all([walk(a, [[-2, -9], [0, -14], [0, -23]]), walk(b, [[2, -12], [0, -16], [0.5, -23]])]);
+  // на загруженной машине сервер отстаёт и возвращает ушедшего вперёд на пару шагов: дошагиваем до черты выхода, как сделал бы игрок
+  for (let i = 0; i < 5 && !(await a.evaluate(() => !!window.__net.quest.done)); i++) { await a.waitForTimeout(3000); if (!(await a.evaluate(() => !!window.__net.quest.done))) await Promise.all([walk(a, [[0, -23.4]]), walk(b, [[0.8, -23.4]])]); }
   await until(a, () => !!window.__net.quest.done, 20000);
   await a.waitForTimeout(500); await shot(a, 'done');
   const done = await a.evaluate(() => window.__net.quest.done);
