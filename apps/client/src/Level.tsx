@@ -16,7 +16,8 @@ import { lampOf } from './lights';
 import { Colliders, OnLevel, Vault } from './Vault';
 import { Vault156 } from './Vault156';
 import { Vault189 } from './Vault189';
-import { Flags163, Vault163 } from './Vault163';
+import { Flags163, pic, Vault163 } from './Vault163';
+import { PAL } from './style/palette';
 import { ZavtraHalls } from './ZavtraHalls';
 import { Flags174, Surface174, Vault174 } from './Vault174';
 import { Dream163 } from './Dream163';
@@ -129,11 +130,32 @@ function Cave() {
       if (k < K && i < N) { const o = k * (N + 1) + i; idx.push(o, o + 1, o + N + 1, o + 1, o + N + 2, o + N + 1); }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-    const wall = pbr('cracked_concrete_wall', 1, { color: '#8a6a4c' }).clone(); wall.side = THREE.DoubleSide; wall.roughnessMap = null; wall.metalnessMap = null; wall.roughness = 1; const floor = pbr('cracked_concrete_wall', 0.25, { color: '#6d543d' });
+    const wall = pbr('cracked_concrete_wall', 3, { color: PAL.sandDark, proj: true, soft: 0.5 }).clone(); wall.side = THREE.DoubleSide; wall.roughnessMap = null; wall.metalnessMap = null; wall.roughness = 1; const floor = pbr('gravelly_sand', 2.5, { color: PAL.sandDark, proj: true });
     return { wall: new THREE.Mesh(g, wall), floor };
   }, []);
   useMemo(() => { wall.receiveShadow = true; wall.raycast = () => {}; }, [wall]);
-  return <><primitive object={wall} /><mesh rotation-x={-Math.PI / 2} position={[0, 0.002, -19.8]} material={floor} receiveShadow><planeGeometry args={[14, 17]} /></mesh></>;
+  return <><primitive object={wall} /><mesh rotation-x={-Math.PI / 2} position={[0, 0.002, -19.8]} material={floor} receiveShadow><planeGeometry args={[14, 17]} /></mesh><CaveMouth /></>;
+}
+/** Что видно в пролом: утреннее небо, гряды холмов в дымке и песок у порога; из пролома — столбы света с пылью и тёплое пятно на полу */
+function CaveMouth() {
+  const { view, ray, spot } = useMemo(() => ({
+    view: pic(1024, 512, g => {
+      const l = g.createLinearGradient(0, 0, 0, 512); l.addColorStop(0, PAL.teal); l.addColorStop(0.34, PAL.cream); l.addColorStop(0.55, PAL.lampSoft); l.addColorStop(1, PAL.sand); g.fillStyle = l; g.fillRect(0, 0, 1024, 512);
+      const sun = g.createRadialGradient(600, 215, 6, 600, 215, 230); sun.addColorStop(0, 'rgba(255,244,214,1)'); sun.addColorStop(0.2, 'rgba(255,236,196,.6)'); sun.addColorStop(1, 'rgba(255,236,196,0)'); g.fillStyle = sun; g.fillRect(0, 0, 1024, 512);
+      for (const [y, a, c, f] of [[300, 0.35, PAL.concrete, 1], [328, 0.6, PAL.sandDark, 2.3], [366, 0.95, PAL.sandDark, 3.7], [410, 1, PAL.sand, 5.1]] as [number, number, string, number][]) { g.globalAlpha = a; g.fillStyle = c; g.beginPath(); g.moveTo(0, 512); for (let x = 0; x <= 1024; x += 8) g.lineTo(x, y - 26 * Math.sin(x * 0.006 * f + f) - 11 * Math.sin(x * 0.021 + f * 3) - 3 * Math.sin(x * 0.09 + f)); g.lineTo(1024, 512); g.fill(); } g.globalAlpha = 1;
+      g.fillStyle = PAL.woodDark; g.fillRect(396, 262, 5, 116); g.fillRect(378, 274, 41, 4); g.fillRect(384, 290, 29, 4);   // столб линии у дороги
+    }),
+    ray: pic(64, 256, g => { const l = g.createLinearGradient(0, 0, 0, 256); l.addColorStop(0, 'rgba(255,226,176,.5)'); l.addColorStop(1, 'rgba(255,226,176,0)'); g.fillStyle = l; g.fillRect(0, 0, 64, 256); g.globalCompositeOperation = 'destination-in'; const m = g.createLinearGradient(0, 0, 64, 0); m.addColorStop(0, 'rgba(0,0,0,0)'); m.addColorStop(0.5, 'rgba(0,0,0,1)'); m.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = m; g.fillRect(0, 0, 64, 256); }),
+    spot: pic(128, 128, g => { const l = g.createRadialGradient(64, 64, 2, 64, 64, 64); l.addColorStop(0, 'rgba(255,222,168,.55)'); l.addColorStop(1, 'rgba(255,222,168,0)'); g.fillStyle = l; g.fillRect(0, 0, 128, 128); }),
+  }), []);
+  const rays = useRef<THREE.Group>(null!), sand = pbr('gravelly_sand', 2.5, { proj: true, color: PAL.sand });
+  useFrame(({ clock }) => rays.current.children.forEach((c, i) => { ((c as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.42 + Math.sin(clock.elapsedTime * 0.5 + i * 1.9) * 0.14; }));
+  return <group>
+    <mesh position={[0, 4.4, -44]} raycast={() => {}}><planeGeometry args={[38, 19]} /><meshBasicMaterial map={view} fog={false} /></mesh>
+    <mesh rotation-x={-Math.PI / 2} position={[0, -0.01, -36]} material={sand}><planeGeometry args={[24, 16]} /></mesh>
+    <group ref={rays}>{[[-1.3, 0.16, 1.5], [0, 0, 2], [1.2, -0.14, 1.4]].map(([x, t, w], i) => <mesh key={i} position={[x * 0.7, 2.3, -25.2]} rotation={[Math.PI / 2 - 0.32, 0, t]} raycast={() => {}}><planeGeometry args={[w, 7.6]} /><meshBasicMaterial map={ray} transparent depthWrite={false} blending={THREE.AdditiveBlending} side={THREE.DoubleSide} /></mesh>)}</group>
+    <mesh rotation-x={-Math.PI / 2} position={[0, 0.014, -25]} raycast={() => {}}><planeGeometry args={[6, 9]} /><meshBasicMaterial map={spot} transparent depthWrite={false} blending={THREE.AdditiveBlending} /></mesh>
+  </group>;
 }
 
 /** Камень: неровные многогранники; длинная стена пещеры — цепочка валунов, а не один вытянутый «осколок» */

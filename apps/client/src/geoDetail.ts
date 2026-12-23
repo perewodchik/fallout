@@ -10,7 +10,11 @@ export function adaptSegments(g: THREE.BufferGeometry): THREE.BufferGeometry {
   if (g.type === 'SphereGeometry') { const w = segs(p.widthSegments, p.radius, 14, 6), h = Math.max(4, Math.min(p.heightSegments, Math.round(w * 0.62))); if (w < p.widthSegments || h < p.heightSegments) out = new THREE.SphereGeometry(p.radius, w, h, p.phiStart, p.phiLength, p.thetaStart, p.thetaLength); }
   else if (g.type === 'TorusGeometry') { const t = segs(p.tubularSegments, p.radius, 26, 10), r = segs(p.radialSegments, p.tube, 14, 4); if (t < p.tubularSegments || r < p.radialSegments) out = new THREE.TorusGeometry(p.radius, p.tube, r, t, p.arc); }
   else if (g.type === 'CylinderGeometry') { const n = segs(p.radialSegments, Math.max(p.radiusTop, p.radiusBottom), 20, 6); if (n < p.radialSegments) out = new THREE.CylinderGeometry(p.radiusTop, p.radiusBottom, p.height, n, p.heightSegments, p.openEnded, p.thetaStart, p.thetaLength); }
-  if (!out) return g; g.dispose(); return out;
+  if (!out) return g;
+  // фигуру уже растянули или повернули (geometry.scale — булка, холмик одеяла): parameters об этом не знают, и пересборка вернула бы ровный шар
+  g.computeBoundingBox(); out.computeBoundingBox(); const a = g.boundingBox!, b = out.boundingBox!, tol = 0.12 * b.max.distanceTo(b.min);
+  if (a.max.distanceTo(b.max) > tol || a.min.distanceTo(b.min) > tol) { out.dispose(); return g; }
+  g.dispose(); return out;
 }
 
 /** Дальняя копия сетки: вершины стягиваются в ячейки по cell метров (кластеризация), выродившиеся треугольники уходят.
