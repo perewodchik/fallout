@@ -34,5 +34,5 @@
 Каждому: 3000 опыта, 400 крышек, 3 стимулятора. Отряду: Ядро «Сад».
 
 ## Флаги
-`m13_door`, `m13_guest`, `m13_stamp1…3`, `m13_lift`, `m13_find_log|tapes|atelier|zero`, `m13_exam`, `m13_vera`, `m13_shields`, `m13_pair1|2`, `m13_core`, `m13_done`.
+`m13_door`, `m13_lift`, `m13_exam`, `m13_cell`, `m13_vera`, `m13_nodes`, `m13_off_a…d`, `m13_open`, `m13_core`, `m13_done`, `m13_off|reform|deal`; гостевой путь и правила — `v12_guest`, `v12_alarm`, `v12_strikes`; побочные — `v12_tact*`, `v12_tag*`, `v12_real_*`.
 Мир: `m13_way` = guest / back / force, `m13_end` = off / reform / deal.

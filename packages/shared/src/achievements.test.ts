@@ -9,14 +9,14 @@ import {
   WORLD, levelAt, floorAt, inPlateau, in156, in189,
 } from './index.ts';
 
-test('заслуги: ровно 44 заслуги с уникальными номерами 1..44, id и 6 группами', () => {
-  assert.equal(ACHIEVEMENTS.length, 44);
+test('заслуги: ровно 45 заслуги с уникальными номерами 1..45, id и 6 группами', () => {
+  assert.equal(ACHIEVEMENTS.length, 45);
   assert.equal(ACH_GROUPS.length, 6);
   const nums = new Set(ACHIEVEMENTS.map(a => a.num));
   const ids = new Set(ACHIEVEMENTS.map(a => a.id));
-  assert.equal(nums.size, 44);
-  assert.equal(ids.size, 44);
-  for (let i = 1; i <= 44; i++) assert.ok(nums.has(i), `нет заслуги №${i}`);
+  assert.equal(nums.size, 45);
+  assert.equal(ids.size, 45);
+  for (let i = 1; i <= 45; i++) assert.ok(nums.has(i), `нет заслуги №${i}`);
   const groupIds = new Set(ACH_GROUPS.map(g => g.id));
   for (const a of ACHIEVEMENTS) {
     assert.ok(groupIds.has(a.group), `неизвестная группа у ${a.id}`);

@@ -17,9 +17,10 @@ export const bankY = (x: number, into: number, north: boolean) => {
   return (k < 1 ? WATER_Y * k * k * (1.6 - 0.6 * k) : WATER_Y - (1 - Math.exp(-(into - s) / 5)) * 2.4) + (noise2(x / 1.9, into / 1.9) - 0.5) * 0.14 * Math.min(1, into / 1.5);
 };
 
-export function Water() {
+/** Вода реки; area — другая вода теми же волнами (водохранилище над плотиной): x0, x1, z0, z1, высота */
+export function Water({ area }: { area?: [number, number, number, number, number] }) {
   const mat = useMemo(() => {
-    const m = new THREE.MeshStandardMaterial({ color: '#2f3a2c', roughness: 0.16, metalness: 0, transparent: true, envMapIntensity: 0.9, depthWrite: false }), u = { uT: { value: 0 }, uClean: { value: net.quest.flags.m14_done ? 1 : 0 }, uZ: { value: new THREE.Vector2(RIVER.z0, RIVER.z1) } }; m.userData.u = u;
+    const m = new THREE.MeshStandardMaterial({ color: '#2f3a2c', roughness: 0.16, metalness: 0, transparent: true, envMapIntensity: 0.9, depthWrite: false }), u = { uT: { value: 0 }, uClean: { value: net.quest.flags.m14_done ? 1 : 0 }, uZ: { value: area ? new THREE.Vector2(area[2], area[3]) : new THREE.Vector2(RIVER.z0, RIVER.z1) } }; m.userData.u = u;
     m.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, u);
       sh.vertexShader = 'varying vec3 vW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.)).xyz;');
@@ -46,6 +47,7 @@ float shoreD(vec2 p){ float d = min(box2(p, vec2(477., -314.), vec2(11., 24.)), 
   }, []);
   useFrame(({ clock }, dt) => { const c = mat.userData.u.uClean; c.value = Math.max(0, Math.min(1, c.value + (net.quest.flags.m14_water ? dt / 60 : -dt)));   // «Живая вода»: после пуска плотины река светлеет за минуту
     mat.userData.u.uT.value = clock.elapsedTime; mat.envMapIntensity = 0.35 + 0.5 * Math.min(1, SKY.light.r); });
+  if (area) return <mesh rotation-x={-Math.PI / 2} position={[(area[0] + area[1]) / 2, area[4], (area[2] + area[3]) / 2]} material={mat} raycast={() => null} receiveShadow><planeGeometry args={[area[1] - area[0], area[3] - area[2]]} /></mesh>;
   return <mesh rotation-x={-Math.PI / 2} position={[SURF.cx, WATER_Y, (RIVER.z0 + RIVER.z1) / 2]} material={mat} raycast={() => null} receiveShadow><planeGeometry args={[2600, RIVER.z1 - RIVER.z0 + 4]} /></mesh>;
 }
 

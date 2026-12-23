@@ -285,6 +285,8 @@ function Records() {
   if (q.flags.veraInfo) notes.push(['Вера', 'Была в Ржавом Броде и ушла к радиовышке «Волна». Говорила, что «голос пустоши» поможет найти детали.']);
   if (q.flags.volna_tape) notes.push(['Кассета Веры №4', 'ЖИВИЦА чистит воду и землю, стоит на плотине «Ясное». Не хватает трёх частей: Катализатор у Шиномонтажников, Регулятор в Гранд-Сити, Ядро в Убежище 12. Вера ушла за Ядром.']);
   if (q.flags.volna_reply) notes.push(['Вера на связи', 'Жива. Убежище 12, третий ярус, под присмотром машины по имени Опекун. Просит прийти не одним, а с людьми.']);
+  if (q.flags.m13_vera) notes.push(['Кассета Веры №12', '«Двенадцатая. Если Опекун опять предложит чай, соглашайтесь: пока он наливает, он не смотрит. Семь шагов до двери, я считала».']);
+  if (q.flags.m13_done) notes.push(['ЖИВИЦА', q.flags.m14_done ? 'Работает. Часы на пульте идут, манометры протирает Вера.' : q.flags.m14_water ? 'Пущена. Вера ждёт на гребне плотины.' : 'Катализатор, Регулятор и Ядро «Сад» у вас. Плотина «Ясное» на востоке, выше по Медянке.']);
   for (const id of net.letters) { const l = LETTERS.find(x => x.id === id); if (l) notes.push([`Письмо · ${l.title}`, l.body]); }
   const tp = VOICE_TAPES.filter(t => tapes.found.includes(t.id)), js = ZOTOV_JOURNALS.filter(j => tapes.journals.includes(j.id)), klod = !!q.flags.klodMet;
   const first = klod ? 'klod' : notes[0] ? `n:${notes[0][0]}` : cases[0] ? `c:${cases[0].id}` : tp[0] ? `t:${tp[0].id}` : js[0] ? `j:${js[0].id}` : '', [pick, setPick] = useState(first), sel = pick || first;

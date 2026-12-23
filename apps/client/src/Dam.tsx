@@ -7,11 +7,13 @@ import { BURST14, DAM, HALL13, HALL13_BOXES, M14_DWELLERS, NPCS, ORDER14, SOCKET
 import { flagOn, net } from './net';
 import { Build, Poster, Static, Stencil } from './Vault';
 import { PAL } from './style/palette';
+import { basicMat, stdMat } from './style/materials';
 import { pbr } from './pbr';
 import { on } from './Points';
 import { Inst, SNpc, type P } from './Surface';
 import { VaultSign } from './VaultSign';
 import { lampOf } from './lights';
+import { Water } from './River';
 
 const noRay = () => {}, H = Math.PI / 2, PI = Math.PI, W = DAM.wall, flag = (k: string) => !!net.quest.flags[k], num = (k: string) => Number(net.legends.flags[k] ?? -1);
 const hash = (a: number, b: number) => { const s = Math.sin(a * 91.7 + b * 47.3) * 43758.5; return s - Math.floor(s); };
@@ -19,22 +21,30 @@ const hash = (a: number, b: number) => { const s = Math.sin(a * 91.7 + b * 47.3)
 // ——— плотина ———
 function wall(b: Build) {
   const cx = (W.x0 + W.x1) / 2, cz = (W.z0 + W.z1) / 2, L = W.z1 - W.z0;
-  b.box('concrete', cx, 3.4, cz, 10, 11.2, L).box('concrete', 1467, 3.4, -258.8, 26, 11.2, 6.4);                               // тело плотины и береговой устой, подошва — ниже воды
-  for (const z of [-266, -276, -288, -312, -324, -336, -347]) b.box('concrete', W.x0 - 0.7, 3, z, 1.8, 10.4, 1.4);             // контрфорсы
-  for (const z of [-294, -300, -306]) { b.box('dark', W.x0 - 0.04, 5.6, z, 0.1, 3, 4.4); b.box('steelRound', W.x0 - 0.2, 7.3, z, 0.5, 0.5, 4.8); for (const s of [-1, 1]) b.box('concrete', W.x0 - 0.9, 4.4, z + s * 3, 1.8, 7.6, 0.7); b.box('rust', W.x0 + 0.6, 9.7, z, 0.8, 1.4, 1.4).cyl('steelRound', W.x0 + 0.6, 10.7, z, 0.45, 0.08, [H, 0, 0]); }   // водосбросы и лебёдки затворов
-  for (const [x, z, w, d] of [[1456.15, -306, 0.3, 88], [1465.85, -306, 0.3, 88], [1461, -349.8, 10, 0.3], [1473, -261.9, 14, 0.3], [1469.4, -255.75, 21, 0.3], [1454.15, -259, 0.3, 6]]) { b.box('concrete', x, 9.35, z, w, 0.7, d); const X = w > d, n = Math.floor((X ? w : d) / 2.4); for (let i = 0; i <= n; i++) b.cyl('steelRound', x + (X ? (i / n - 0.5) * (w - 0.3) : 0), 9.9, z + (X ? 0 : (i / n - 0.5) * (d - 0.3)), 0.03, 0.5); b.box('steelRound', x, 10.12, z, X ? w : 0.07, 0.06, X ? 0.07 : d); }
-  for (let i = 0; i < 6; i++) { const z = -270 - i * 14; b.cyl('concrete', 1465, 11, z, 0.09, 4).cyl('steelRound', 1464.5, 13, z, 0.04, 1.1, [0, 0, H]).box('dark', 1464, 12.9, z, 0.5, 0.1, 0.24).box('lamp', 1464, 12.83, z, 0.4, 0.04, 0.18); }
+  b.box('slab', cx, 3.4, cz, 10, 11.2, L).box('slab', 1467, 3.4, -258.8, 26, 11.2, 6.4);                               // тело плотины и береговой устой, подошва — ниже воды
+  for (const z of [-266, -276, -288, -312, -324, -336, -347]) b.box('slab', W.x0 - 0.7, 3, z, 1.8, 10.4, 1.4);             // контрфорсы
+  for (const z of [-294, -300, -306]) { b.box('dark', W.x0 - 0.04, 5.6, z, 0.1, 3, 4.4); b.box('steelRound', W.x0 - 0.2, 7.3, z, 0.5, 0.5, 4.8); for (const s of [-1, 1]) b.box('slab', W.x0 - 0.9, 4.4, z + s * 3, 1.8, 7.6, 0.7); b.box('rust', W.x0 + 0.6, 9.7, z, 0.8, 1.4, 1.4).cyl('steelRound', W.x0 + 0.6, 10.7, z, 0.45, 0.08, [H, 0, 0]); }   // водосбросы и лебёдки затворов
+  for (const [x, z, w, d] of [[1456.15, -306, 0.3, 88], [1465.85, -306, 0.3, 88], [1461, -349.8, 10, 0.3], [1473, -261.9, 14, 0.3], [1469.4, -255.75, 21, 0.3], [1454.15, -259, 0.3, 6]]) { b.box('slab', x, 9.35, z, w, 0.7, d); const X = w > d, n = Math.floor((X ? w : d) / 2.4); for (let i = 0; i <= n; i++) b.cyl('steelRound', x + (X ? (i / n - 0.5) * (w - 0.3) : 0), 9.9, z + (X ? 0 : (i / n - 0.5) * (d - 0.3)), 0.03, 0.5); b.box('steelRound', x, 10.12, z, X ? w : 0.07, 0.06, X ? 0.07 : d); }
+  for (let i = 0; i < 6; i++) { const z = -270 - i * 14; b.cyl('slab', 1465, 11, z, 0.09, 4).cyl('steelRound', 1464.5, 13, z, 0.04, 1.1, [0, 0, H]).box('dark', 1464, 12.9, z, 0.5, 0.1, 0.24).box('lamp', 1464, 12.83, z, 0.4, 0.04, 0.18); }
   b.box('rust', cx, 9.02, cz, 0.12, 0.04, L).box('rust', cx + 1.4, 9.02, cz, 0.12, 0.04, L);                                    // рельсы крана по гребню
-  for (let i = 0; i < 14; i++) b.box('concrete', 1457, 9 - i * 0.643 - 0.4, -254.7 + i * 1.71, 3.6, 0.8, 1.75);              // площадки лестницы под ступенями
-  for (let i = 0; i < 48; i++) b.box('concrete', 1457, 9 - (i + 0.5) * 0.1875 - 0.09, -255.35 + i * 0.5, 3.6, 0.19, 0.52);
-  for (const x of [1455.05, 1458.95]) { b.box('concrete', x, 4.95, -243.6, 0.25, 0.5, 25.6, [Math.atan2(9, 24), 0, 0]); for (let i = 0; i < 13; i++) b.cyl('steelRound', x, 9.5 - i * 0.75, -255.2 + i * 2, 0.03, 0.8); b.box('steelRound', x, 5.55, -243.6, 0.07, 0.06, 25.6, [Math.atan2(9, 24), 0, 0]); }
+  for (let i = 0; i < 14; i++) b.box('slab', 1457, 9 - i * 0.643 - 0.4, -254.7 + i * 1.71, 3.6, 0.8, 1.75);              // площадки лестницы под ступенями
+  for (let i = 0; i < 48; i++) b.box('slab', 1457, 9 - (i + 0.5) * 0.1875 - 0.09, -255.35 + i * 0.5, 3.6, 0.19, 0.52);
+  for (const x of [1455.05, 1458.95]) { b.box('slab', x, 4.95, -243.6, 0.25, 0.5, 25.6, [Math.atan2(9, 24), 0, 0]); for (let i = 0; i < 13; i++) b.cyl('steelRound', x, 9.5 - i * 0.75, -255.2 + i * 2, 0.03, 0.8); b.box('steelRound', x, 5.55, -243.6, 0.07, 0.06, 25.6, [Math.atan2(9, 24), 0, 0]); }
   b.box('wood', 1461, 9.46, -279.7, 0.5, 0.07, 1.8).box('wood', 1461.24, 9.85, -279.7, 0.06, 0.4, 1.8); for (const z of [-280.4, -279]) b.box('steelRound', 1461, 9.23, z, 0.4, 0.44, 0.08);
+}
+/** Опора линии на устое: её видно с шоссе, красный огонь — ночью */
+function pylon(b: Build) {
+  const [x, z] = DAM.pylon, y0 = 9, h = 24, r = (y: number) => 1.15 - y / h * 0.85, P4 = [[-1, -1], [1, -1], [1, 1], [-1, 1]]; b.box('concrete', x, y0 + 0.2, z, 2.8, 0.4, 2.8);
+  const bar = (p: THREE.Vector3, q: THREE.Vector3, t: number) => { const d = q.clone().sub(p), e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()), 'YXZ'), m = p.clone().add(q).multiplyScalar(0.5); b.cyl('steelRound', m.x, m.y, m.z, t, d.length(), [e.x, e.y, e.z], t, 5); }, V = (k: number, y: number) => new THREE.Vector3(x + P4[k][0] * r(y), y0 + 0.4 + y, z + P4[k][1] * r(y));
+  for (let k = 0; k < 4; k++) { bar(V(k, 0), V(k, h), 0.08); for (let i = 0; i < 8; i++) { const a = i * 3, n = (k + 1) % 4; bar(V(k, a), V(n, a + 3), 0.04); bar(V(k, a + 3), V(n, a + 3), 0.035); } }
+  for (const [y, w] of [[17, 7], [20.5, 5.4], [23.6, 3.6]]) { b.box('steelRound', x, y0 + y, z, 0.16, 0.16, w); for (const s of [-1, 1]) b.cyl('white', x, y0 + y - 0.45, z + s * (w / 2 - 0.2), 0.07, 0.75); } b.sphere('lampR', x, y0 + h + 0.7, z, 0.22);
 }
 /** Машинный зал снаружи: кирпич, высокие окна, ворота, трубы водоводов */
 function house(b: Build) {
   const [x, z] = [1445, -260.6], f = z + 4.8;
   b.box('concrete', x, 0.3, z, 17.4, 0.8, 10).box('creamOut', x, 3.4, z, 17, 5.6, 9.6).box('concrete', x, 6.35, z, 17.8, 0.3, 10.4).box('teal', x, 6.05, f + 0.1, 17.4, 0.3, 0.14);
   for (let i = 0; i < 6; i++) if (i !== 2 && i !== 3) { const wx = x - 6.9 + i * 2.76; b.box('dark', wx, 3.4, f + 0.02, 1.5, 3.4, 0.06); b.box('pane', wx, 3.4, f + 0.045, 1.36, 3.26, 0.03); for (const k of [-0.68, 0, 0.68]) b.box('teal', wx + k, 3.4, f + 0.08, 0.06, 3.3, 0.05); for (const k of [-1.6, -0.5, 0.6, 1.66]) b.box('teal', wx, 3.4 + k, f + 0.08, 1.4, 0.06, 0.05); }
+  for (const dz of [-4.4, 0, 4.4]) b.box('concrete', x - 8.6, 3.2, z + dz, 0.4, 6, 0.7); for (const dz of [-2.2, 2.2]) { b.box('dark', x - 8.52, 3.4, z + dz, 0.06, 3.4, 2); b.box('pane', x - 8.56, 3.4, z + dz, 0.03, 3.26, 1.86); for (const k of [-0.93, -0.31, 0.31, 0.93]) b.box('teal', x - 8.6, 3.4, z + dz + k, 0.05, 3.3, 0.06); for (const k of [-1.6, -0.5, 0.6, 1.66]) b.box('teal', x - 8.6, 3.4 + k, z + dz, 0.05, 0.06, 1.9); }
   b.box('steelRound', 1445, 1.6, f + 0.06, 3.4, 3.2, 0.12).box('concrete', 1445, 3.35, f + 0.2, 4.2, 0.3, 0.6); for (const s of [-1, 1]) { b.box('teal', 1445 + s * 0.84, 1.55, f + 0.14, 1.56, 2.9, 0.06); b.box('steelRound', 1445 + s * 0.2, 1.4, f + 0.22, 0.06, 0.5, 0.08); b.box('concrete', 1445 + s * 1.95, 1.7, f + 0.15, 0.3, 3.4, 0.4); }
   b.box('dark', 1442.6, 3.1, f + 0.18, 0.4, 0.2, 0.2).box('lamp', 1442.6, 2.98, f + 0.2, 0.32, 0.05, 0.16).box('dark', 1447.4, 3.1, f + 0.18, 0.4, 0.2, 0.2).box('lamp', 1447.4, 2.98, f + 0.2, 0.32, 0.05, 0.16);
   for (const dz of [-3, 0, 3]) { b.cyl('rust', 1454.6, 3, z + dz, 0.9, 3.4, [0, 0, H]); b.torus('steelRound', 1453.7, 3, z + dz, 0.95, 0.1, [0, H, 0]); }
@@ -58,7 +68,7 @@ function camp(b: Build) {
   q.box('wood', 0, 0.74, 0, 1.8, 0.07, 0.8); for (const [x, z] of [[-0.8, -0.3], [0.8, -0.3], [-0.8, 0.3], [0.8, 0.3]]) q.box('wood', x, 0.36, z, 0.07, 0.72, 0.07); q.box('homeLime', -0.2, 0.785, 0, 0.9, 0.01, 0.6, [0, 0.1, 0]).cyl('white', 0.55, 0.83, 0.1, 0.045, 0.1).box('dark', 0.6, 0.85, -0.2, 0.3, 0.16, 0.22);
   c.box('wood', -0.5, 0.35, 0, 1.1, 0.7, 0.8).box('wood', 0.6, 0.3, 0.1, 0.9, 0.6, 0.7, [0, 0.15, 0]).box('digger', -0.5, 0.95, 0, 0.7, 0.5, 0.5);
 }
-const mkWall = (b: Build) => { b.dusty = true; wall(b); }, mkHouse = (b: Build) => { b.dusty = true; house(b); }, mkYard = (b: Build) => { b.dusty = true; yard(b); }, mkCamp = (b: Build) => { b.dusty = true; camp(b); };
+const mkWall = (b: Build) => { b.dusty = true; wall(b); pylon(b); }, mkHouse = (b: Build) => { b.dusty = true; house(b); }, mkYard = (b: Build) => { b.dusty = true; yard(b); }, mkCamp = (b: Build) => { b.dusty = true; camp(b); };
 const CRATES: P[] = YARD14.crates.map(([x, z], i) => [x, z, i * 0.3, 1.3]), ROCKS14: P[] = [[1418, -226, 0.4, 1.2], [1448, -228, 2, 0.9], [1451.5, -252.5, 1, 0.5], [1424, -205, 3, 1], [1440, -207, 1.7, 0.8]], BUSH14: P[] = [[1420.8, -222, 0, 1], [1441, -222, 1, 1.2], [1437, -206, 2, 1], [1450, -234, 3, 0.8]];
 
 /** Берега водохранилища: пологая гряда, крупная сетка */
@@ -76,13 +86,14 @@ function Banks() {
 }
 /** Струи: полосы, бегущие вниз. Цвет — ржавый, пока ЖИВИЦА не прочистила трубы, потом прозрачно-бирюзовый */
 const fallMat = () => { const c = document.createElement('canvas'); c.width = 64; c.height = 256; const g = c.getContext('2d')!; for (let i = 0; i < 150; i++) { g.fillStyle = `rgba(255,255,255,${0.12 + hash(i, 1) * 0.4})`; g.fillRect(hash(i, 2) * 64, hash(i, 3) * 256, 1 + hash(i, 4) * 3, 20 + hash(i, 5) * 70); } const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 1);
-  return new THREE.MeshStandardMaterial({ map: t, color: PAL.rust, transparent: true, opacity: 0.9, roughness: 0.2, depthWrite: false, side: THREE.DoubleSide }); };
+  return stdMat({ map: t, color: PAL.rust, transparent: true, opacity: 0.9, roughness: 0.2, depthWrite: false, side: THREE.DoubleSide }); };
 const RUSTY = new THREE.Color(PAL.rust), CLEAN = new THREE.Color(PAL.lampCold);
+const RESERVOIR: [number, number, number, number, number] = [1466, 1610, -358, -254, 7.4];
 function Waters() {
-  const falls = useRef<THREE.Group>(null!), m = useMemo(fallMat, []), res = useMemo(() => new THREE.MeshStandardMaterial({ color: PAL.navy, roughness: 0.14, metalness: 0.05, envMapIntensity: 0.9 }), []), k = useRef(flag('m14_done') ? 1 : 0);
+  const falls = useRef<THREE.Group>(null!), m = useMemo(fallMat, []), k = useRef(flag('m14_done') ? 1 : 0);
   const curve = useMemo(() => { const g = new THREE.PlaneGeometry(4.2, 1, 1, 10), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const t = 0.5 - p.getY(i); p.setXYZ(i, p.getX(i), 6.6 - t * t * 7.3, 0.2 + t * 2.6); } g.computeVertexNormals(); return g; }, []);
   useFrame((_, dt) => { const w = flag('m14_water'); falls.current.visible = w; if (!w) { k.current = 0; return; } k.current = Math.min(1, k.current + dt / 50); m.color.lerpColors(RUSTY, CLEAN, k.current); m.map!.offset.y += dt * 0.9; });
-  return <><mesh position={[(1466 + 1610) / 2, 7.4, -306]} rotation-x={-H} material={res} raycast={noRay}><planeGeometry args={[144, 100]} /></mesh>
+  return <><Water area={RESERVOIR} />
     <group ref={falls}>{[-294, -300, -306].map(z => <group key={z}><mesh position={[W.x0, 0, z]} rotation-y={-H} geometry={curve} material={m} raycast={noRay} /><mesh position={[W.x0 - 3.2, -0.42, z]} rotation-x={-H} raycast={noRay}><circleGeometry args={[2.8, 20]} /><meshStandardMaterial color={PAL.cream} transparent opacity={0.35} depthWrite={false} /></mesh></group>)}</group></>;
 }
 /** Два робота Директора у ворот: приехали, если солнце «Прогресса» пощадили */
@@ -103,7 +114,7 @@ export function SurfaceDam() {
 
 // ——— машинный зал ———
 function shell(b: Build) {
-  const c = (HALL13.x0 + HALL13.x1) / 2; b.box('tile', c, -0.05, 0, 40, 0.1, 24).box('concrete', c, 9.1, 0, 40.5, 0.2, 24.5);
+  const c = (HALL13.x0 + HALL13.x1) / 2; b.box('tile', c, -0.05, 0, 40, 0.1, 24).box('white', c, 9.1, 0, 40.5, 0.2, 24.5); for (let i = 0; i < 9; i++) b.box('teal', HALL13.x0 + 2 + i * 4.5, 8.8, 0, 0.3, 0.4, 24);
   for (const s of [-1, 1]) { b.box('homeLime', c, 5.4, s * 12, 40.5, 7.2, 0.5).box('teal', c, 0.9, s * 12, 40.5, 1.8, 0.54).box('dark', c, 1.84, s * 11.74, 40, 0.06, 0.06); for (let i = 0; i < 9; i++) b.box('homeLime', HALL13.x0 + 2 + i * 4.5, 4.5, s * 11.6, 0.6, 9, 0.4); }
   for (const x of [HALL13.x0, HALL13.x1]) b.box('homeLime', x, 5.4, 0, 0.5, 7.2, 24.5).box('teal', x, 0.9, 0, 0.54, 1.8, 24.5);
   for (let i = 0; i < 8; i++) { const x = HALL13.x0 + 4.2 + i * 4.5; b.box('dark', x, 6, -11.72, 3, 3.6, 0.06).box('pane', x, 6, -11.69, 2.8, 3.4, 0.03); for (const k of [-1.4, -0.47, 0.47, 1.4]) b.box('teal', x + k, 6, -11.65, 0.07, 3.5, 0.06); for (const k of [-0.85, 0.85]) b.box('teal', x, 6 + k, -11.65, 2.9, 0.07, 0.06); }
@@ -130,17 +141,18 @@ function machines(b: Build) {
   for (const [x, z, w, d] of [[4313, 3.6, 1.8, 1.2], [4327.6, 4.6, 1.8, 1]]) b.box('wood', x, 0.78, z, w, 0.08, d).box('teal', x, 0.38, z, w - 0.2, 0.74, d - 0.2); b.cyl('white', 4312.6, 0.88, 3.5, 0.045, 0.1).box('homeLime', 4313.3, 0.83, 3.6, 0.4, 0.02, 0.3, [0, 0.3, 0]).box('burlap', 4327.4, 0.9, 4.6, 0.35, 0.14, 0.22).cyl('white', 4328, 0.88, 4.5, 0.045, 0.1); b.box('teal', 4321.4, 0.5, 3.2, 1.2, 1, 1.8);
 }
 const mkShell = (b: Build) => { b.fresh = true; shell(b); }, mkMach = (b: Build) => { b.fresh = true; machines(b); };
+const CARTS: P[] = [[4304.6, 6.4, 0.4, 1], [4321, -10.4, H, 1]], CHEST: P[] = [[4313, -10.6, 0, 1], [4329.4, 10.8, PI, 1]], SHELF14: P[] = [[4338.8, 2.4, -H, 1], [4338.8, -10.4, -H, 1]], TRUCK: P[] = [[4329, -10.6, 0.3, 1]], POT14: P[] = [[4301.4, 3.4, 0, 1.2], [4338.4, 4.4, 1, 1.1]];
 const CHAIRS14: P[] = [[4313, 4.8, PI], [4327.6, 5.8, PI]], EXT: P[] = [[4316, 11.4, PI, 1.2, 1.2], [4301, -7, H, 1.2, 1.2]];
 /** Столкновения для камеры: стены, потолок и станки */
 function Col13() {
-  const ms = useMemo(() => { const mat = new THREE.MeshBasicMaterial({ visible: false }), add = (x: number, y: number, z: number, w: number, h: number, d: number) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.updateMatrixWorld(); return m; }; return [...HALL13_BOXES.map(b => add(b.x, b.h / 2, b.z, b.w, b.h, b.d)), add(4320, 9.1, 0, 41, 0.2, 25), add(4320, -0.1, 0, 41, 0.2, 25)]; }, []);
+  const ms = useMemo(() => { const mat = basicMat({ visible: false }), add = (x: number, y: number, z: number, w: number, h: number, d: number) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.updateMatrixWorld(); return m; }; return [...HALL13_BOXES.map(b => add(b.x, b.h / 2, b.z, b.w, b.h, b.d)), add(4320, 9.1, 0, 41, 0.2, 25), add(4320, -0.1, 0, 41, 0.2, 25)]; }, []);
   return <group name="colliders13">{ms.map((m, i) => <primitive key={i} object={m} />)}</group>;
 }
 /** Всё подвижное: колёса вентилей, стрелки, пар, части машины, вода в колоннах, часы, турбины */
 function Live13() {
   const needles = useRef<(THREE.Mesh | null)[]>([]), wheels = useRef<(THREE.Group | null)[]>([]), parts = useRef<(THREE.Mesh | null)[]>([]), rotors = useRef<(THREE.Group | null)[]>([]), steam = useRef<(THREE.Group | null)[]>([]), hm = useRef<THREE.Mesh>(null!), mm = useRef<THREE.Mesh>(null!), started = useRef(0), clean = useRef(flag('m14_done') ? 1 : 0);
-  const mats = useMemo(() => ({ water: new THREE.MeshStandardMaterial({ color: PAL.rust, emissive: PAL.rust, emissiveIntensity: 0.35, transparent: true, opacity: 0.75, roughness: 0.1 }), glass: new THREE.MeshStandardMaterial({ color: PAL.lampCold, transparent: true, opacity: 0.16, roughness: 0.05, depthWrite: false }), steam: new THREE.MeshStandardMaterial({ color: PAL.cream, transparent: true, opacity: 0.22, depthWrite: false }),
-    p: [PAL.amber, PAL.neonTeal, PAL.radGreen].map(c => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.3 })), red: new THREE.MeshStandardMaterial({ color: PAL.coral, metalness: 0.3, roughness: 0.5 }), face: new THREE.MeshStandardMaterial({ color: PAL.cream, emissive: PAL.lampSoft, emissiveIntensity: 0.35 }), ink: new THREE.MeshStandardMaterial({ color: PAL.rustDark }) }), []);
+  const mats = useMemo(() => ({ water: stdMat({ color: PAL.rust, emissive: PAL.rust, emissiveIntensity: 0.35, transparent: true, opacity: 0.75, roughness: 0.1 }), glass: stdMat({ color: PAL.lampCold, transparent: true, opacity: 0.16, roughness: 0.05, depthWrite: false }), steam: stdMat({ color: PAL.cream, transparent: true, opacity: 0.22, depthWrite: false }),
+    p: [PAL.amber, PAL.neonTeal, PAL.radGreen].map(c => stdMat({ color: c, emissive: c, emissiveIntensity: 1.3 })), red: stdMat({ color: PAL.coral, metalness: 0.3, roughness: 0.5 }), face: stdMat({ color: PAL.cream, emissive: PAL.lampSoft, emissiveIntensity: 0.35 }), ink: stdMat({ color: PAL.rustDark }) }), []);
   const wheel = useMemo(() => new THREE.TorusGeometry(0.34, 0.035, 8, 28), []), spoke = useMemo(() => new THREE.BoxGeometry(0.64, 0.04, 0.04), []), [cx] = HALL13.core;
   useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime, f = net.quest.flags, n = f.m14_valves ? 3 : Math.max(0, num('m14_valve_n')), run = !!f.m14_water;
@@ -166,7 +178,7 @@ function Person13({ n }: { n: Npc }) {
 }
 export function Hall13() {
   const people = useMemo(() => NPCS.filter(n => PEOPLE.has(n.id) && n.x > 4290), []), sign = { bg: PAL.cream, ink: PAL.navy, edge: PAL.teal };
-  return <group name="hall13"><Static make={mkShell} /><Static make={mkMach} /><Live13 /><Col13 />{people.map(n => <Person13 key={n.id} n={n} />)}<Inst name="dining_chair_02" list={CHAIRS14} /><Inst name="korean_fire_extinguisher_01" list={EXT} />
+  return <group name="hall13"><Static make={mkShell} /><Static make={mkMach} /><Live13 /><Col13 />{people.map(n => <Person13 key={n.id} n={n} />)}<Inst name="tool_cart" list={CARTS} /><Inst name="metal_tool_chest" list={CHEST} /><Inst name="steel_frame_shelves_03" list={SHELF14} /><Inst name="hand_truck" list={TRUCK} /><Inst name="potted_plant_02" list={POT14} /><Inst name="dining_chair_02" list={CHAIRS14} /><Inst name="korean_fire_extinguisher_01" list={EXT} />
     {VALVES14.map((v, i) => <group key={i}><VaultSign text={v.name.toUpperCase()} pos={[v.x, 2.55, v.z + 0.52]} rot={PI} w={1.5} h={0.24} {...sign} /></group>)}
     <VaultSign text="ЖИВИЦА" pos={[HALL13.core[0] - 0.1, 6.5, HALL13.core[1]]} rot={-H} w={4.4} h={0.8} {...sign} />{SOCKETS14.map(s => <VaultSign key={s.name} text={s.name.toUpperCase()} pos={[HALL13.core[0] - 2.78, 1.2, s.z]} rot={-H} w={0.86} h={0.16} {...sign} />)}
     <VaultSign text="НИЖНЯЯ ГАЛЕРЕЯ" pos={[4302.4, 2.85, 11.7]} rot={PI} w={2.2} h={0.28} {...sign} /><Poster pos={[4306, 2.6, -11.38]} rot={0} kind={1} s={1.3} /></group>;

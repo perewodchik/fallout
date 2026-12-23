@@ -128,7 +128,7 @@ export class M14 {
   }
   private finish() {
     const f = this.f; if (!f.m14_water || f.m14_done) return; const end = this.w.m14_ending as End14;
-    this.r.legends.setMany({ m14_done: true, m14_done_day: this.r.worldDay }); this.r.giveXp(5000, 'Живая вода'); for (const p of this.r.players.values()) this.r.give(p, { caps: 1000, water: 5 }, 'Живая вода');
+    this.r.legends.setMany({ m14_done: true, m14_done_day: this.r.worldDay }); this.r.giveXp(5000, 'Живая вода'); for (const p of this.r.players.values()) { this.r.give(p, { caps: 1000, water: 5 }, 'Живая вода'); this.r.achievements?.unlock(p, 'noon'); }
     this.set('m14_done'); this.r.legends.scheduleIn('m14_radio', 0, 4 * 60, { setFlags: { m14_radio: true }, say: { who: 'Кривой Лёня', text: END14[end].radio } });
   }
 

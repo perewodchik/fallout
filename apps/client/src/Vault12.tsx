@@ -7,6 +7,7 @@ import { BEDS12, DOORS12, GATES12, NPCS, ROOMS12, SPARES12, TAGS12, TREES12, V12
 import { net } from './net';
 import { Build, MP, Poster, Static, Stencil, tube, type Mat, type V3 } from './Vault';
 import { PAL } from './style/palette';
+import { basicMat, stdMat } from './style/materials';
 import { pbr } from './pbr';
 import { on } from './Points';
 import { pic } from './Vault163';
@@ -168,7 +169,7 @@ function Sky12() {
       for (let i = 0; i < 13; i++) { const x = (i % 6) * 340 + 90 + (i > 5 ? 170 : 0), y = i > 5 ? 520 : 210; for (let k = 0; k < 9; k++) { const q = g.createRadialGradient(x + (k - 4) * 22, y - (k % 3) * 16, 4, x + (k - 4) * 22, y - (k % 3) * 16, 46); q.addColorStop(0, 'rgba(255,255,250,.75)'); q.addColorStop(1, 'rgba(255,255,250,0)'); g.fillStyle = q; g.fillRect(x - 160, y - 110, 320, 200); } } seams(g); }),
     pic(2048, 768, g => { g.fillStyle = '#16283f'; g.fillRect(0, 0, 2048, 768); g.fillStyle = '#ffe6b8'; g.textAlign = 'center'; const F = ['Репина А.', 'Незабудов В.', 'Ладушкин Б.', 'Ладушкина Н.', 'Сдобный Л.', 'Вейс Р. М.', 'Ветошкин А.', 'Конвертова З.', 'Синицына Г.', 'Лужин П.', 'Зебров Е.', 'Грядкин С.', 'Лаврушин О.', 'Лаврушина М.', 'Весна']; for (let i = 0; i < 212; i++) { g.font = `500 21px ${FONT}`; g.fillText(`${F[i % 15]} ${2091 + (i * 37) % 186}`, 75 + (i % 14) * 146, 40 + Math.floor(i / 14) * 47); } seams(g); })];
   }, []);
-  const mat = useMemo(() => new THREE.MeshStandardMaterial({ color: '#30404c', emissive: '#ffffff', emissiveMap: day, emissiveIntensity: 0.8, roughness: 0.9, side: THREE.DoubleSide }), [day]);
+  const mat = useMemo(() => stdMat({ color: '#30404c', emissive: '#ffffff', emissiveMap: day, emissiveIntensity: 0.8, roughness: 0.9, side: THREE.DoubleSide }), [day]);
   useFrame((_, dt) => { const h = net.worldTimeNow() / 60 % 24, sun = THREE.MathUtils.smoothstep(h, 6, 7.2) * (1 - THREE.MathUtils.smoothstep(h, 20.4, 22)), off = flag('m13_off'), nm = flag('m13_reform') || net.quest.flags.m13_end === ('reform' as never), want = off ? 0.02 : nm ? 0.75 : 0.1 + sun * 0.72, map = nm && !off ? names : day; if (mat.emissiveMap !== map) mat.emissiveMap = map; mat.emissiveIntensity = THREE.MathUtils.damp(mat.emissiveIntensity, want, 1.2, dt); });
   const ends = useMemo(() => { const s = new THREE.Shape(); s.moveTo(-12.8, 0); for (let i = 0; i <= 24; i++) { const v = -1 + i / 12; s.lineTo(v * 12.8, 3.8 * Math.sqrt(Math.max(0, 1 - v * v))); } return new THREE.ShapeGeometry(s); }, []);
   return <><mesh geometry={geo} material={mat} raycast={noRay} />{[S.x0 + 0.26, S.x1 - 0.26].map((x, i) => <mesh key={x} geometry={ends} position={[x, SKY0, 0]} rotation-y={i ? -H : H} raycast={noRay}><meshStandardMaterial color={PAL.cream} roughness={0.9} /></mesh>)}</>;
@@ -214,7 +215,7 @@ const makeShell = (b: Build) => { b.fresh = true; shell(b); }, makeFurn = (b: Bu
 
 /** Купол Сада */
 function Dome() {
-  const m = useMemo(() => new THREE.MeshStandardMaterial({ color: PAL.lampCold, emissive: PAL.lampCold, emissiveIntensity: 0.25, roughness: 0.6, side: THREE.DoubleSide }), []);
+  const m = useMemo(() => stdMat({ color: PAL.lampCold, emissive: PAL.lampCold, emissiveIntensity: 0.25, roughness: 0.6, side: THREE.DoubleSide }), []);
   useFrame(() => { m.emissiveIntensity = flag('m13_off') ? 0.02 : 0.25; });
   return <><mesh position={[4199, 6, 0]} rotation={[0, 0, H]} material={m} raycast={noRay}><cylinderGeometry args={[14.6, 14.6, 29.6, 48, 1, true, 0, PI]} /></mesh>{[4184.3, 4213.7].map(x => <mesh key={x} position={[x, 6, 0]} rotation-y={H} material={m} raycast={noRay}><circleGeometry args={[14.7, 48, 0, PI]} /></mesh>)}</>;
 }
@@ -228,8 +229,8 @@ function Gate({ i }: { i: number }) {
 /** Часы на эстраде показывают час долины; глаз Опекуна в экзаменационной и лампы узлов живут от флагов */
 function Live() {
   const hm = useRef<THREE.Mesh>(null!), mm = useRef<THREE.Mesh>(null!), eye = useRef<THREE.Group>(null!), shield = useRef<THREE.Mesh>(null!), core = useRef<THREE.Group>(null!);
-  const mats = useMemo(() => ({ iris: new THREE.MeshStandardMaterial({ color: PAL.rustDark, emissive: PAL.amber, emissiveIntensity: 2 }), shield: new THREE.MeshStandardMaterial({ color: PAL.lampCold, emissive: PAL.neonTeal, emissiveIntensity: 0.5, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }), glass: new THREE.MeshStandardMaterial({ color: PAL.lampCold, transparent: true, opacity: 0.14, roughness: 0.05, depthWrite: false, side: THREE.DoubleSide }), core: new THREE.MeshStandardMaterial({ color: PAL.lawn, emissive: PAL.radGreen, emissiveIntensity: 1.6 }) }), []);
-  const nodes = useMemo(() => Object.entries(V12.nodes).map(([k, [x, z]]) => ({ k, x: x + (x < V12.core[0] ? -0.66 : 0.66), z, m: new THREE.MeshStandardMaterial({ color: PAL.rustDark, emissive: PAL.danger, emissiveIntensity: 1.5 }) })), []);
+  const mats = useMemo(() => ({ iris: stdMat({ color: PAL.rustDark, emissive: PAL.amber, emissiveIntensity: 2 }), shield: stdMat({ color: PAL.lampCold, emissive: PAL.neonTeal, emissiveIntensity: 0.5, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }), glass: stdMat({ color: PAL.lampCold, transparent: true, opacity: 0.14, roughness: 0.05, depthWrite: false, side: THREE.DoubleSide }), core: stdMat({ color: PAL.lawn, emissive: PAL.radGreen, emissiveIntensity: 1.6 }) }), []);
+  const nodes = useMemo(() => Object.entries(V12.nodes).map(([k, [x, z]]) => ({ k, x: x + (x < V12.core[0] ? -0.66 : 0.66), z, m: stdMat({ color: PAL.rustDark, emissive: PAL.danger, emissiveIntensity: 1.5 }) })), []);
   useFrame(({ clock }) => {
     const t = clock.elapsedTime, w = net.worldTimeNow(), f = net.quest.flags; hm.current.rotation.x = -(w / 720 % 1) * PI * 2; mm.current.rotation.x = -(w / 60 % 1) * PI * 2;
     const dx = net.me.x - 4164.6, dz = net.me.z + 1.75; eye.current.rotation.set(0, Math.max(-0.7, Math.min(0.7, Math.atan2(dx, Math.max(0.3, dz)))), 0); mats.iris.emissive.set(f.m13_exam ? PAL.neonTeal : PAL.amber); mats.iris.emissiveIntensity = Math.sin(t * 0.7) > 0.985 ? 0.1 : 2;
@@ -257,7 +258,7 @@ function Pictures12() {
 }
 function Colliders12() {
   const ms = useMemo(() => {
-    const mat = new THREE.MeshBasicMaterial({ visible: false }), add = (x: number, y: number, z: number, w: number, h: number, d: number) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.updateMatrixWorld(); return m; };
+    const mat = basicMat({ visible: false }), add = (x: number, y: number, z: number, w: number, h: number, d: number) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.updateMatrixWorld(); return m; };
     return [...V12_BOXES.map(b => { const h = Math.min(b.h, b.kind === 'wall' ? 10 : b.h); return add(b.x, h / 2, b.z, b.w, h, b.d); }), ...ROOMS12.map(r => add((r.x0 + r.x1) / 2, ceil12((r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2) + (r.id === 'street' ? -1 : 0.1), (r.z0 + r.z1) / 2, r.x1 - r.x0, 0.2, r.z1 - r.z0)), add(4108, -0.1, 0, 220, 0.2, 60), ...DOORS12.map(([x, z, w, a]) => add(x, (DOOR + 0.2 + 10) / 2, z, a === 'x' ? w : 0.5, 10 - DOOR - 0.2, a === 'x' ? 0.5 : w))];
   }, []);
   return <group name="colliders12">{ms.map((m, i) => <primitive key={i} object={m} />)}</group>;

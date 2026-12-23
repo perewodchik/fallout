@@ -1,6 +1,6 @@
 # Убежище 12 «Опекун»
 
-Уровень 12, x 4000–4214. Общие данные — `packages/shared/src/vaults/v12.ts`, механики — `apps/server/src/vaults/Vault12.ts`, вид — `apps/client/src/Vault12.tsx`.
+Уровень 12, x 4000–4214. Общие данные — `packages/shared/src/vaults/v12.ts`, механики — `apps/server/src/legends/M13.ts`, вид — `apps/client/src/Vault12.tsx`.
 Задание — [M13](../missions/m13-guardian.md), после него — [M14](../missions/m14-living-water.md). Правда сюжета — [«Живая вода»](../lore/living-water.md#опекун).
 
 ## Что здесь случилось

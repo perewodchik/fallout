@@ -9,7 +9,7 @@ export function Credits14() {
   const [cards, setCards] = useState<Card14[] | null>(null), [n, setN] = useState(0), was = useRef<boolean | null>(null);
   useEffect(() => {
     const t = setInterval(() => {
-      const done = !!net.quest.flags.m14_done; if (was.current === false && done && net.quest.flags.m14_water) { const names = [net.me.name, ...[...net.others.values()].map(o => o.name)].filter(Boolean); setCards(credits14(net.quest.flags, net.legends.flags, names)); setN(0); }
+      const done = !!net.quest.flags.m14_done; if (was.current === false && done && net.quest.flags.m14_water) { const names = [...net.roster.values()].map(o => o.name).filter(Boolean); setCards(credits14(net.quest.flags, net.legends.flags, names)); setN(0); }
       if (Object.keys(net.quest.flags).length) was.current = done;
     }, 400); return () => clearInterval(t);
   }, []);
