@@ -13,7 +13,9 @@ import { levelAt } from '@db/shared';
 import { Fire, type Hearth } from './Fire';
 import { net } from './net';
 import { Sign } from './Surface';
-import { Built, MT, type Kit } from './PlateauKit';
+import { Built, MT, clothGeo, bundleGeo, noRay, type Kit } from './PlateauKit';
+import { SKY } from './Sky';
+import { ZAVTRA_GATE as G } from '../../../packages/shared/src/legends/zavtra.ts';
 import { CarShell } from './cars';
 import { PAL } from './style/palette';
 
@@ -82,7 +84,7 @@ function makeKpp(k: Kit) {
   const [bdx, bdz] = KPP_BOARD;
   for (const s of [-1, 1]) k.box('planks', bdx + s * 0.9, 1.1, bdz, 0.12, 2.2, 0.12);
   k.box('planks', bdx, 1.45, bdz, 2.0, 1.2, 0.06);
-  for (const [x, y] of [[-0.6, 1.3], [-0.1, 1.25], [0.45, 1.3], [-0.35, 0.95], [0.3, 0.95]]) k.box('cream', bdx + x, y, bdz + 0.04, 0.38, 0.26, 0.01);
+  for (const x of [-0.74, -0.25, 0.25, 0.74]) k.box('rust', bdx + x, 1.79, bdz + 0.045, 0.03, 0.03, 0.03);   // гвозди; сами листки — Wanted
   // конусы на кромке проезда
   for (const [x, z] of [[1436.2, 346.3], [1436.2, 353.7], [1434.4, 346.6], [1434.4, 353.4]]) { k.cyl('red', x, 0.28, z, 0.17, 0.5, 0.02, 10); k.box('dark', x, 0.02, z, 0.38, 0.04, 0.38); }
 }
@@ -103,12 +105,14 @@ function makeCamp(k: Kit) {
     if (i === 1) {   // навес-шалаш: лист профлиста на кольях и брезент сбоку
       k.add('iron', new THREE.BoxGeometry(2.3, 0.04, 2.2), x, 1.05, z, [0.42, a, 0]); for (const [u, v] of [[-1.05, -0.9], [1.05, -0.9]]) { const [px, pz] = at(u, v); k.cyl('planks', px, 0.75, pz, 0.04, 1.5, 0.04, 6); }
       const [qx, qz] = at(-1.1, 0.1), [mx, mz] = at(0.2, 0.3), [jx, jz] = at(-0.4, 0.6);
-      k.add('canvasR', new THREE.BoxGeometry(0.03, 1.3, 2.1), qx, 0.62, qz, [0, a, 0.1]);
+      k.add('canvasR', clothGeo(1.3, 2.1, 0.08, 2).rotateZ(Math.PI / 2), qx, 0.62, qz, [0, a, 0.1]);
       k.box('canvasG', mx, 0.03, mz, 1.6, 0.06, 1.2, a).box('planks', jx, 0.15, jz, 0.5, 0.3, 0.4, a);   // подстилка и ящик
       return;
     }
     const m = i ? 'canvasR' : 'canvasG';
-    for (const s of [-1, 1]) { const [px, pz] = at(s * 0.55, 0); k.add(m, new THREE.BoxGeometry(0.03, 1.55, 2.2), px, 0.67, pz, [0, a, s * -0.62]); }
+    for (const s of [-1, 1]) { const [px, pz] = at(s * 0.55, 0); k.add(m, clothGeo(1.55, 2.2, s * -0.09, i).rotateZ(Math.PI / 2), px, 0.67, pz, [0, a, s * 0.62]); }   // скаты провисают внутрь
+    { const g = new THREE.Shape(); g.moveTo(-0.94, 0.03); g.lineTo(0.94, 0.03); g.lineTo(0, 1.26); g.closePath(); const [px, pz] = at(0, 1.02); k.add(m, new THREE.ShapeGeometry(g), px, 0, pz, [0, a, 0]); }   // задняя стенка
+    { const [px, pz] = at(0.12, 0); k.box(i ? 'canvasG' : 'canvasR', px, 0.03, pz, 1.1, 0.06, 1.8, a); const [qx, qz] = at(0.1, 0.62); k.add('cream', bundleGeo(0.2, i + 4), qx, 0.16, qz, [0, a, 0]); }   // подстилка и узел под голову
     const [ex, ez] = at(0, -1.1), [bx2, bz2] = at(0, 1.1); bar(k, 'planks', [ex, 1.3, ez], [bx2, 1.3, bz2], 0.05);
     for (const [u, v] of [[0, -1.12], [0, 1.12]]) { const [px, pz] = at(u, v); k.cyl('planks', px, 0.65, pz, 0.03, 1.3, 0.03, 6); }
     for (const s of [-1, 1]) { const [px, pz] = at(s * 1.5, -1.6), [qx, qz] = at(0, -1.12); bar(k, 'cream', [qx, 1.28, qz], [px, 0.02, pz], 0.012); }   // растяжки
@@ -119,7 +123,7 @@ function makeCamp(k: Kit) {
   k.box('planks', cx, 0.62, cz, 1.4, 0.08, 0.85); for (const s of [-1, 1]) k.box('planks', cx, 0.8, cz + s * 0.42, 1.4, 0.3, 0.04);
   for (const s of [-1, 1]) k.cyl('dark', cx + 0.2, 0.38, cz + s * 0.5, 0.36, 0.06, 0.36, 14, [Math.PI / 2, 0, 0]);
   for (const s of [-1, 1]) bar(k, 'planks', [cx - 0.7, 0.62, cz + s * 0.35], [cx - 1.55, 0.25, cz + s * 0.38], 0.05);
-  for (const [dx, dz, s] of [[-0.3, -0.15, 0.5], [0.25, 0.1, 0.45], [0, 0.05, 0.38]]) k.sphere('canvasG', cx + dx, 0.82 + s * 0.4, cz + dz, s * 0.6);
+  for (const [dx, dz, s] of [[-0.3, -0.15, 0.5], [0.25, 0.1, 0.45], [0, 0.05, 0.38]]) { k.add(s > 0.47 ? 'canvasG' : s > 0.4 ? 'canvasR' : 'cream', bundleGeo(s * 0.62, s * 20), cx + dx, 0.7 + s * 0.34, cz + dz); k.torus('dark', cx + dx, 0.7 + s * 0.34 + s * 0.44, cz + dz, s * 0.13, 0.012, [Math.PI / 2, 0, 0]); }
   const [rx, rz] = C.barrel; k.cyl('rust', rx, 0.5, rz, 0.3, 1.0, 0.3, 14); k.cyl('water', rx, 0.97, rz, 0.27, 0.02, 0.27, 14); k.cyl('dark', rx + 0.05, 1.02, rz, 0.06, 0.08, 0.06, 8);
   const [[l0x, l0z], [l1x, l1z]] = C.line;
   for (const [x, z] of C.line) k.cyl('planks', x, 0.95, z, 0.05, 1.9, 0.05, 6);
@@ -227,13 +231,49 @@ function GroundText({ text, pos, w, rot = 0 }: { text: string; pos: [number, num
   return <mesh position={pos} rotation={[-Math.PI / 2, 0, rot]}><planeGeometry args={[w, w * 160 / 512]} /><meshStandardMaterial map={map} transparent alphaTest={0.4} roughness={0.9} polygonOffset polygonOffsetFactor={-2} /></mesh>;
 }
 
+/** Листки «РОЗЫСК»: портрет углём, вознаграждение и отрывные уголки. Рисуются кодом, у каждого своё лицо */
+function wantedTex(i: number, sum: string) {
+  const c = document.createElement('canvas'); c.width = 192; c.height = 256; const g = c.getContext('2d')!; g.fillStyle = [PAL.cream, PAL.sand, PAL.cream, PAL.concrete][i]; g.fillRect(0, 0, 192, 256);
+  g.globalAlpha = 0.12; g.fillStyle = PAL.rust; for (let k = 0; k < 9; k++) { g.beginPath(); g.ellipse((k * 73 + i * 31) % 192, (k * 97 + i * 53) % 256, 14 + k * 3, 8 + k * 2, k, 0, 7); g.fill(); } g.globalAlpha = 1;
+  g.strokeStyle = g.fillStyle = PAL.rustDark; g.lineWidth = 3; g.strokeRect(18, 16, 156, 158); g.save(); g.beginPath(); g.rect(18, 16, 156, 158); g.clip();
+  const E = (x: number, y: number, a: number, b: number, fill = true) => { g.beginPath(); g.ellipse(x, y, a, b, 0, 0, Math.PI * 2); if (fill) g.fill(); else g.stroke(); }, L = (...p: number[]) => { g.beginPath(); g.moveTo(p[0], p[1]); for (let k = 2; k < p.length; k += 2) g.lineTo(p[k], p[k + 1]); g.stroke(); };
+  E(96, 196, 66, 44);   // плечи
+  if (i === 3) { g.fillStyle = PAL.steel; g.fillRect(58, 52, 76, 84); g.strokeRect(58, 52, 76, 84); g.fillStyle = PAL.rustDark; E(78, 84, 10, 10); E(114, 84, 10, 10); for (let k = 0; k < 5; k++) L(70 + k * 13, 108, 70 + k * 13, 124); L(96, 52, 96, 28); E(96, 28, 6, 6); }   // беглый робот
+  else {
+    g.fillStyle = PAL.sand; E(96, 98, 36, 46); E(96, 98, 36, 46, false); g.fillStyle = PAL.rustDark;
+    E(82, 92, 4, 4); E(110, 92, 4, 4); L(74, 82, 90, 84 + (i % 2) * 3); L(102, 84 + (i % 2) * 3, 118, 82); L(96, 94, 92, 110, 99, 111); L(84, 124, 108, 123);
+    if (i === 0) { g.fillRect(48, 58, 96, 8); g.fillRect(64, 34, 64, 28); }   // шляпа
+    if (i === 1) { E(96, 62, 38, 20); g.fillRect(56, 62, 12, 58); g.fillRect(124, 62, 12, 58); L(112, 100, 122, 122); }   // длинные волосы, шрам
+    if (i === 2) { E(96, 60, 34, 12); E(96, 132, 26, 16); g.fillRect(70, 86, 24, 13); L(60, 82, 132, 88); }   // борода и повязка на глазу
+  }
+  g.restore(); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 40px Oswald, Bahnschrift, Arial Narrow, sans-serif'; g.fillText(sum, 96, 202, 156); g.font = '500 20px Roboto Condensed, Arial, sans-serif'; g.fillText('КРЫШЕК', 96, 234, 156);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+function Wanted() {
+  const maps = useMemo(() => ['300', '800', '1200', '500'].map((s, i) => new THREE.MeshStandardMaterial({ map: wantedTex(i, s), roughness: 0.95 })), []), [x, z] = KPP_BOARD;
+  return <>{maps.map((m, i) => <mesh key={i} material={m} raycast={noRay} position={[x - 0.74 + i * 0.493, 1.52 + (i % 2) * 0.03, z + 0.042 + i * 0.001]} rotation-z={[0.03, -0.04, 0.05, -0.02][i]}><planeGeometry args={[0.41, 0.547]} /></mesh>)}</>;
+}
+/** Ночь на КПП: лампа под навесом светит по-настоящему, под шарами башен и прожектором — мягкие пятна на земле */
+const KPP_POOLS: [number, number, number][] = [...G.towers.map((z): [number, number, number] => [G.x - 3.5, z, 6]), [KPP_LIGHT[0] - 4.5, KPP_LIGHT[1] - 4, 4.5], [KPP_STOP_X - 5, 350, 6.5]];
+function KppNight() {
+  const lamps = useRef<(THREE.PointLight | null)[]>([]), pools = useRef<THREE.Group>(null!);
+  const mat = useMemo(() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!, gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,.42)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    return new THREE.MeshBasicMaterial({ color: PAL.lampWarm, map: new THREE.CanvasTexture(c), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }); }, []);
+  useFrame(() => { const n = net.legends.flags.opening_outcome === 'blackout' ? 0 : SKY.night; lamps.current.forEach((l, i) => { if (l) l.intensity = n * (i ? 16 : 30); }); mat.opacity = 0.3 * n; pools.current.visible = n > 0.05; });
+  return <>
+    <pointLight ref={l => { lamps.current[0] = l; }} position={[(KPP_CANOPY.x0 + KPP_CANOPY.x1) / 2 - 1.5, KPP_CANOPY.h - 0.7, 350]} color={PAL.lampCold} intensity={0} distance={18} decay={1.5} />
+    <pointLight ref={l => { lamps.current[1] = l; }} position={[KPP_BUMP_X - 1, 4.6, 343.6]} color={PAL.lampWarm} intensity={0} distance={15} decay={1.5} />
+    <group ref={pools}>{KPP_POOLS.map(([x, z, r], i) => <mesh key={i} material={mat} position={[x, 0.075 + i * 0.002, z]} rotation-x={-Math.PI / 2} raycast={noRay} renderOrder={2}><circleGeometry args={[r, 28]} /></mesh>)}</group>
+  </>;
+}
+
 const STATIC = (k: Kit) => { makeKpp(k); makeCamp(k); makeRoad(k); makeStation(k); };
 const CAMP_FIRE: Hearth[] = [[C.fire[0], 0.08, C.fire[1], 0.6, 0.7]];
 export function ExpoEntry() {
   const spin = useRef(0), [bdx, bdz] = KPP_BOARD, [px, pz] = C.sign, [lx, lz] = KPP_LIGHT;
   return <group name="expo-entry">
     <Built make={STATIC} />
-    <KppGates />
+    <KppGates /><Wanted /><KppNight />
     <Fire at={CAMP_FIRE} level={() => levelAt(net.me.x) === 4 ? 1 : 0} />   {/* костёр пеших; свет от него — в lights.tsx */}
     <GroundText text="СТОП" pos={[KPP_STOP_X - 1.4, 0.04, 348.1]} w={2.4} rot={-Math.PI / 2} />
     <GroundText text="СТОП" pos={[KPP_STOP_X - 1.4, 0.04, 351.9]} w={2.4} rot={-Math.PI / 2} />

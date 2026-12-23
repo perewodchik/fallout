@@ -6,12 +6,13 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
   PLATEAU, SPEAKERS, POSTER_POSTS, RECRUITER, PETRUSHKAS, GARLAND_POLES, SLUM_CLUTTER, LAUNDRY, SLUM_SHACKS, FIRE_BARRELS,
-  PROSPECT_LAMPS, ALLEY_LAMPS, SLUM_LAMPS, ALLEY_LAMP_X, SLUM_LAMP_Z, FIRE_Z, FOLK_PROPS, KVASS, KVASS_CUP, PLATEAU_BOXES, SLUM_BOXES, PLATEAU_X0, randomLook, type Look,
+  PROSPECT_LAMPS, ALLEY_LAMPS, SLUM_LAMPS, SLUM_LAMPS_N, SLUM_YARD_LINES, ALLEY_LAMP_X, SLUM_LAMP_Z, FIRE_Z, FOLK_PROPS, KVASS, KVASS_CUP, PLATEAU_BOXES, SLUM_BOXES, PLATEAU_X0, randomLook, type Look,
 } from '@db/shared';
 import { net } from './net';
 import { Inst, Sign, type P as InstP } from './Surface';
 import { useCharacter } from './char/useCharacter';
 import { SKY } from './Sky';
+import { PAL } from './style/palette';
 import { Kit, Built, MT, rnd, W, noRay } from './PlateauKit';
 import { pbr } from './pbr';
 
@@ -98,9 +99,9 @@ function NightGlow() {
   const beams = useRef<THREE.Group>(null!), pools = useRef<THREE.InstancedMesh>(null!);
   const S = P.spire, top = S.h + S.towerH;
   const beamGeo = useMemo(() => { const g = new THREE.ConeGeometry(16, 360, 24, 1, true); g.translate(0, -180, 0); g.rotateX(Math.PI); return g; }, []);   // вершина в 0, раструб — вверх
-  const spots = useMemo(() => { const out: [number, number][] = []; for (const x of PROSPECT_LAMPS) for (const s of [-1, 1]) out.push([x, P.prospect.z + s * P.prospect.lamps]); for (const z of ALLEY_LAMPS) for (const s of [-1, 1]) out.push([s * ALLEY_LAMP_X, z]); for (const x of SLUM_LAMPS) out.push([x, SLUM_LAMP_Z]); return out; }, []);
+  const spots = useMemo(() => { const out: [number, number][] = []; for (const x of PROSPECT_LAMPS) for (const s of [-1, 1]) out.push([x, P.prospect.z + s * P.prospect.lamps]); for (const z of ALLEY_LAMPS) for (const s of [-1, 1]) out.push([s * ALLEY_LAMP_X, z]); for (const x of SLUM_LAMPS) out.push([x, SLUM_LAMP_Z]); for (const x of SLUM_LAMPS_N) out.push([x, FIRE_Z]); return out; }, []);
   const poolMesh = useMemo(() => { const g = new THREE.CircleGeometry(6, 32); g.rotateX(-Math.PI / 2); const m = new THREE.InstancedMesh(g, POOL, spots.length); const o = new THREE.Object3D();
-    spots.forEach(([x, z], i) => { o.position.set(W(x), 0.06, z); o.scale.setScalar(z === SLUM_LAMP_Z ? 1.9 : 1);   // на Сто первом фонари в один ряд — свет достаёт до другой стороны улицы
+    spots.forEach(([x, z], i) => { o.position.set(W(x), 0.06, z); o.scale.setScalar(z === SLUM_LAMP_Z ? 1.9 : z === FIRE_Z ? 1.5 : 1);   // на Сто первом фонари выше и реже — пятна шире
       o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.raycast = noRay; m.renderOrder = 2; return m; }, [spots]);
   useFrame(({ clock }) => {
     const n = dark() ? 0 : SKY.night * half(), t = clock.elapsedTime, M = MT();
@@ -120,11 +121,12 @@ function NightGlow() {
 
 // ——— Сто первый: бельё, хлам у стен, дым жаровен ———
 const CLOTHES = ['#c94f3d', '#e8dfc8', '#5d7a48', '#2f5f90', '#d9a62c', '#9a8a6a', '#e08aa4', '#6a4a5a'].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 1, side: THREE.DoubleSide }));
+const LINES = [...LAUNDRY, ...SLUM_YARD_LINES];
 function Laundry() {
   const lines = useRef<THREE.Group>(null!);
   const make = useMemo(() => (k: Kit) => {   // заполняет Kit, который даёт Built (раньше возвращал свой — и Built рисовал пустоту)
-    for (const [x0, x1, z] of LAUNDRY) { for (const x of [x0, x1]) k.cyl('planks', W(x), 1.25, z, 0.05, 2.5, 0.05, 6); k.box('dark', W((x0 + x1) / 2), 2.4, z, x1 - x0, 0.02, 0.02); } }, []);
-  const cloth = useMemo(() => { const r = rnd(33), out: { x: number; z: number; w: number; h: number; m: number }[] = []; for (const [x0, x1, z] of LAUNDRY) for (let x = x0 + 0.8; x < x1 - 0.6; x += 0.9 + r() * 0.8) if (r() < 0.75) out.push({ x, z, w: 0.5 + r() * 0.5, h: 0.5 + r() * 0.6, m: Math.floor(r() * CLOTHES.length) }); return out; }, []);
+    for (const [x0, x1, z] of LINES) { for (const x of [x0, x1]) k.cyl('planks', W(x), 1.25, z, 0.05, 2.5, 0.05, 6); k.box('dark', W((x0 + x1) / 2), 2.4, z, x1 - x0, 0.02, 0.02); } }, []);
+  const cloth = useMemo(() => { const r = rnd(33), out: { x: number; z: number; w: number; h: number; m: number }[] = []; for (const [x0, x1, z] of LINES) for (let x = x0 + 0.8; x < x1 - 0.6; x += 0.9 + r() * 0.8) if (r() < 0.75) out.push({ x, z, w: 0.5 + r() * 0.5, h: 0.5 + r() * 0.6, m: Math.floor(r() * CLOTHES.length) }); return out; }, []);
   const plane = useMemo(() => new THREE.PlaneGeometry(1, 1).translate(0, -0.5, 0), []);
   useFrame(({ clock }) => { const t = clock.elapsedTime; lines.current.children.forEach((c, i) => { c.rotation.x = Math.sin(t * 1.7 + i * 0.9) * 0.18 + 0.1; }); });
   return <>
@@ -152,6 +154,15 @@ function Smoke() {
     a.needsUpdate = true;
   });
   return <primitive object={pts} />;
+}
+/** Фонари главной улицы Сто первого светят по-настоящему: лампа в каждом, ближайшие к игроку выбирает бюджет lights.tsx. Без них ночью на
+ *  дороге были только пятна-наклейки, а люди и фасады под фонарём оставались чёрными */
+const STREET: [number, number][] = [...SLUM_LAMPS.map((x): [number, number] => [x, SLUM_LAMP_Z]), ...SLUM_LAMPS_N.map((x): [number, number] => [x, FIRE_Z])], BULB_Y = 3.27;
+function StreetLamps() {
+  const ls = useRef<(THREE.PointLight | null)[]>([]), mat = useMemo(() => new THREE.MeshStandardMaterial({ color: PAL.cream, emissive: PAL.lampWarm, emissiveIntensity: 0, roughness: 0.6 }), []);
+  const bulbs = useMemo(() => { const m = new THREE.InstancedMesh(new THREE.SphereGeometry(0.1, 10, 8), mat, STREET.length), o = new THREE.Matrix4(); STREET.forEach(([x, z], i) => m.setMatrixAt(i, o.makeTranslation(W(x), BULB_Y, z))); m.raycast = noRay; return m; }, [mat]);
+  useFrame(() => { const n = dark() ? 0 : SKY.night * half(); mat.emissiveIntensity = 3.2 * n; for (const l of ls.current) if (l) l.intensity = 30 * n; });
+  return <><primitive object={bulbs} userData={{ hangs: true }} />{STREET.map(([x, z], i) => <pointLight key={i} ref={el => { ls.current[i] = el; }} position={[W(x), BULB_Y + 0.5, z + (z === FIRE_Z ? 0.7 : -0.7)]} color={PAL.lampWarm} intensity={0} distance={17} decay={1.5} />)}</>;
 }
 /** Жаровни мерцают огнём */
 function Fires() {
@@ -294,5 +305,5 @@ function SlumLitter() {
 }
 
 export function PlateauLife() {
-  return <><Posters /><Recruiter /><NightGlow /><Laundry /><Clutter /><Smoke /><Fires /><Garlands /><Petrushkas /><FolkProps /><SlumLitter /></>;
+  return <><Posters /><Recruiter /><NightGlow /><Laundry /><Clutter /><Smoke /><Fires /><StreetLamps /><Garlands /><Petrushkas /><FolkProps /><SlumLitter /></>;
 }

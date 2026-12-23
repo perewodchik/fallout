@@ -24,6 +24,7 @@ import { Salvage } from './Salvage';
 import { BottleTree } from './BottleTree';
 import { Volna } from './Volna';
 import { VaultWalls } from './VaultWalls';
+import { TagDeclutter } from './TagDeclutter';
 import { Plateau, OffPlateau } from './Plateau';
 import { Collectibles } from './Collectibles';
 
@@ -100,7 +101,7 @@ export function Level() {
       
       <Marks />
       <Lower />
-      <OnLevel n={4}><OffPlateau><Surface /><Salvage /><Volna /><BottleTree /><Surface174 /></OffPlateau><Plateau /></OnLevel>
+      <OnLevel n={4}><OffPlateau><Surface /><Salvage /><Volna /><BottleTree /><Surface174 /></OffPlateau><Plateau /><TagDeclutter /></OnLevel>
       <RedBarrels />
       <OnLevel n={6}><Vault156 /><VaultWalls id="156" /></OnLevel>
       <OnLevel n={7}><Vault189 /><VaultWalls id="189" /></OnLevel>

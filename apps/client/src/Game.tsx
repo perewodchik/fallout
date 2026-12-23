@@ -436,7 +436,7 @@ function LocalPlayer() {
     if (combatUI.scope) { const k = m.anim === 'crouch' ? 0.4 : 1; camera.rotation.x += Math.sin(now * 1.1) * 0.004 * k; camera.rotation.y += Math.sin(now * 0.7 + 1) * 0.003 * k; }
     if (radEffects(net.vitals.rads).sway && ok) { camera.rotation.x += Math.sin(now * 1.6) * 0.0045; camera.rotation.y += Math.cos(now * 1.1) * 0.0035; }
     const height = me?.look.height ?? 1;
-    vm.on = !drv && (m.fp || !!m.near) && m.state === PS.Ok && !combatUI.scope; vm.baton = stick; vm.weapon = net.vitals.weapon; vm.aim = zoom.current; vm.speed = m.speed; vm.reload = net.vitals.reloading; vm.look = me?.look ?? null;
+    vm.on = !drv && !seat && (m.fp || !!m.near) && m.state === PS.Ok && !combatUI.scope; vm.baton = stick; vm.weapon = net.vitals.weapon; vm.aim = zoom.current; vm.speed = m.speed; vm.reload = net.vitals.reloading; vm.look = me?.look ?? null;
     if (net.panel?.kind === 'mirror') {   // перед зеркалом камера смотрит на своё лицо (колесо — не нужно: вкладка решает, лицо или весь рост)
       m.near = false; m.gaze = camera.position; m.aim = false; const full = mirrorUI.full, f = m.facing, d = full ? 2.9 : 1.0, h = (full ? 0.95 : 1.58) * height;
       tmp.set(x + Math.sin(f + 0.22) * d, y + h + 0.05, z + Math.cos(f + 0.22) * d); camera.position.lerp(tmp, 1 - Math.exp(-dt * 8)); camera.lookAt(x, y + h, z);

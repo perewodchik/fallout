@@ -591,6 +591,7 @@ const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector
 const place = (ims: THREE.InstancedMesh[], j: number, x: number, y: number, z: number, yaw = 0) => { M4.compose(V.set(x, y, z), Q.setFromAxisAngle(UP, yaw), ONE); for (const im of ims) { im.setMatrixAt(j, M4); im.instanceMatrix.needsUpdate = true; } };
 const paintOf = (ims: THREE.InstancedMesh[], j: number, c: string) => { for (const im of ims) if (im.userData.tint) { im.setColorAt(j, new THREE.Color(c)); im.instanceColor!.needsUpdate = true; } };
 
+const GONE = new THREE.Matrix4().makeScale(0, 0, 0);
 function Wheel() {
   const rotor = useRef<THREE.Group>(null!);
   const base = useMemo(() => { const k = new Kit(); makeWheelBase(k); return meshesOf(k); }, []);
@@ -602,8 +603,10 @@ function Wheel() {
     for (const st of sets) st.ids.forEach((i, j) => { paintOf(st.ims, j, pale(paints[i % 4], 0.25)); const [x, y, z] = cabinPivot(i, parkTime()); place(st.ims, j, W(x), y, z); });
     return sets; }, []);
   useEffect(() => () => { for (const m of [...base, ...rot]) m.geometry.dispose(); for (const st of cabs) for (const im of st.ims) { im.geometry.dispose(); im.dispose(); } }, [base, rot, cabs]);
-  useFrame(() => { const t = parkTime(); rotor.current.rotation.z = wheelTurn(t);
-    for (const st of cabs) st.ids.forEach((i, j) => { const [x, y, z] = cabinPivot(i, t); place(st.ims, j, W(x), y, z); }); });
+  useFrame(({ camera }) => { const t = parkTime(); rotor.current.rotation.z = wheelTurn(t);
+    for (const st of cabs) st.ids.forEach((i, j) => { const [x, y, z] = cabinPivot(i, t); place(st.ims, j, W(x), y, z);
+      // кабина, сквозь которую смотрит камера стоящего внизу, на миг пропадает: её дно и стенки закрывали весь кадр. Своя кабина седока остаётся
+      if (camera.position.y < 9 && Math.hypot(camera.position.x - W(x), camera.position.z - z) < 1.7 && camera.position.y < y + 0.6 && camera.position.y > y - 2.9 && net.sits[net.id]?.[6] !== `w:${i}`) for (const im of st.ims) im.setMatrixAt(j, GONE); }); });
   return <>
     {base.map((m, i) => <primitive key={i} object={m} />)}
     <group ref={rotor} position={[W(FERRIS.x), FERRIS.hub, FERRIS.z]} userData={{ hangs: true }}>{rot.map((m, i) => <primitive key={i} object={m} />)}</group>
