@@ -56,7 +56,7 @@ export class Opening {
   private counter(t: number) {
     if (this.f.z12_done || !this.f.z12_heard) return;
     if (!this.f.z12_last && this.leg.zavtra.visitors >= 999999) {
-      this.flag('z12_last'); this.room.giveXp(100, 'Остался один посетитель'); this.room.saveAll();
+      this.flag('z12_last', 'z12_evl_off'); this.room.giveXp(100, 'Остался один посетитель'); this.room.saveAll();
       this.later(1, EMMA, 'Стойте! Никто не проходит! Девятьсот девяносто девять тысяч девятьсот девяносто девять. Следующий — миллионный.', [ARCH[0], ARCH[1], 400]);
       this.later(8, 'Клод', 'У турникетов снаружи трое, и каждый хочет быть миллионным. Кто пройдёт, решать вам.', [ARCH[0], ARCH[1], 400]);
     }
@@ -77,7 +77,7 @@ export class Opening {
   /** Миллионный прошёл (или не пройдёт никогда): 1500 опыта каждому, последствия — людьми у Арки, в Квартале и у карусели */
   private million(kind: 'z12_evl' | 'z12_nyusya' | 'z12_fort' | 'z12_self') {
     if (!this.f.z12_last || this.f.z12_done) return;
-    this.flag('z12_done', kind); this.leg.zavtra.million();
+    this.flag('z12_done', kind); if (kind !== 'z12_evl') this.unflag('z12_evl_off'); this.leg.zavtra.million();
     this.room.giveXp(1500, 'Миллионный посетитель');
     if (kind === 'z12_fort') this.room.reward({ [CHIP_ITEM_ID]: 300 }, 'Фортунат Ловчев');
     if (kind === 'z12_self') this.room.reward({ zavtra_vip_pass: 1 }, 'Дирекция Выставки');
@@ -122,7 +122,7 @@ export class Opening {
       if (n === 3) this.later(0.5, EMMA, 'Странно. Щёлкает, а никто не идёт. Наверное, сквозняк.', ARCH);
     } else if (id === 'zo_wire') {
       if (!this.f.z12_last || this.f.z12_done) return;
-      this.flag('z12_done', 'z12_broken'); this.room.saveAll();
+      this.flag('z12_done', 'z12_broken'); this.unflag('z12_evl_off'); this.room.saveAll();
       this.later(0.5, EMMA, 'Табло погасло… нет, горит. Просто не щёлкает. Девятьсот девяносто девять тысяч девятьсот девяносто девять. Навсегда?', ARCH);
       this.later(7, 'Пенсионер Евлампий Петрович', 'Сломали? Ну и правильно. Не хочу я быть миллионным, я хочу колонну посмотреть. Пустите без номера.', ARCH);
       this.later(14, 'Клод', 'Директор ждал один щелчок, а его не будет. Поговорите с ним сами: он в холле Шпиля.', ARCH);

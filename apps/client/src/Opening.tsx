@@ -122,7 +122,7 @@ export function OpeningScene() {
   const lampM = useMemo(() => ({ red: new THREE.MeshStandardMaterial({ color: PAL.danger, emissive: PAL.danger, emissiveIntensity: 2.4 }), off: MT().dark, green: new THREE.MeshStandardMaterial({ color: PAL.radGreen, emissive: PAL.radGreen, emissiveIntensity: 1.6 }) }), []);
   useFrame(({ clock }) => {
     const t = clock.elapsedTime, lit = !!flagOn('z14_light') && !flagOn('z14_blackout'), low = flagOn('z14_dim') ? 0 : flagOn('z14_flicker') ? (Math.sin(t * 19) * Math.sin(t * 7.3) > 0 ? 0.9 : 0.12) : 1;
-    key.current.intensity = fill.current.intensity = lit ? 34 * low : 0; if (lens.current) lens.current.visible = lit && low > 0.5;
+    key.current.intensity = fill.current.intensity = lit ? 22 * low : 0; if (lens.current) lens.current.visible = lit && low > 0.5;
     eye.current.material = flagOn('z12_heard') && !flagOn('z12_last') && !flagOn('z12_done') ? flagOn('z12_eye') ? lampM.red : lampM.green : lampM.off;
     if (t < next.current) return; next.current = t + 0.25;
     const w: Record<string, boolean> = { cover: !flagOn('z14_heard') && !flagOn('z14_done'), l1: !!flagOn('z14_lamp1'), l2: !!flagOn('z14_lamp2'), crew: !!flagOn('z14_crew'), take: !!flagOn('z14_scissors') || !!flagOn('z14_done'), done: !!flagOn('z14_done'), run: !!(flagOn('z14_run')),
@@ -136,7 +136,7 @@ export function OpeningScene() {
     <mesh ref={eye} position={[W(COUNT_BOX[0]) - 0.1, 1.78, COUNT_BOX[1]]}><sphereGeometry args={[0.07, 12, 8]} /></mesh>
     {f.cover && <Built make={makeCover} />}{!f.cover && (f.done && end !== 'blackout' && end !== 'free' ? <Built make={makeCutRibbon} /> : <Built make={makeRibbon} />)}{!f.cover && !f.take && <Built make={makeScissors} />}
     {f.l1 && <Built make={lamp1} />}{f.l2 && <Built make={lamp2} />}<group ref={lens} visible={false}><Built make={makeLens} />{f.crew && <Built make={makeGarland} />}</group>
-    <pointLight ref={key} position={[X0 - 4.4, 4, ZB + 1.6]} color={PAL.lampStage} distance={20} decay={1.5} intensity={0} /><pointLight ref={fill} position={[X0 + 4.4, 4, ZB + 1.6]} color={PAL.lampSoft} distance={20} decay={1.5} intensity={0} />
+    <pointLight ref={key} position={[X0 - 4, 3.4, ZB + 2.6]} color={PAL.lampStage} distance={20} decay={1.5} intensity={0} /><pointLight ref={fill} position={[X0 + 4, 3.4, ZB + 2.6]} color={PAL.lampSoft} distance={20} decay={1.5} intensity={0} />
     <Sign key={text} text={text} sub={sub || undefined} pos={[X0, 4.72, ZB + 0.37]} w={9.6} color={end === 'blackout' ? PAL.steel : PAL.vaultYellow} bg={end === 'revolution' ? PAL.coral : PAL.navy} />
     {end === 'union' && <Built make={makeUnion} />}{end === 'blackout' && <><Built make={makeCandles} /><pointLight position={[X0, 0.9, ZF - 0.4]} color={PAL.lampFire} intensity={7} distance={10} decay={1.7} /></>}
     {near && f.run && <Crowd />}{near && party && <Confetti />}

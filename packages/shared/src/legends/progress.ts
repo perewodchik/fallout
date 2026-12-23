@@ -80,7 +80,7 @@ export const PROGRESS_FOLK: ProgressFolk[] = [
   // Z06: Гвоздь у своего штаба из контейнеров, через улицу от Ямы
   F('zf_gvozd', 'Лёха «Гвоздь» Пряхин', [50, 216.4], Math.PI, K('m', 3, 'Hair_Buzzed', '#1a1410', '#3a3a30', '#c94f3d', { build: 0.55, dirt: 0.6, mood: 'stern', height: 0.98 })),
   F('zf_kvass', 'Квасница Раиса', [KVASS[0] + 2.05, KVASS[1] + 0.2], 0, K('f', 1, 'Hair_SimpleParted', '#7a4a2a', '#e8dfc8', '#c94f3d', { build: 0.75, mood: 'stern', dirt: 0.2 }), 'sit', 0.45),
-  F('zf_queue1', 'Пенсионер Евлампий Петрович', [ARCH_KASSY[1][0], ARCH_KASSY[1][1] + 3], Math.PI, K('m', 0, 'Hair_SimpleParted', '#d8d2c4', '#4a4a40', '#d9ccae', { beard: true, height: 0.95, dirt: 0.3 })),
+  { ...F('zf_queue1', 'Пенсионер Евлампий Петрович', [ARCH_KASSY[1][0], ARCH_KASSY[1][1] + 3], Math.PI, K('m', 0, 'Hair_SimpleParted', '#d8d2c4', '#4a4a40', '#d9ccae', { beard: true, height: 0.95, dirt: 0.3 })), gone: 'z12_evl_off' },   // к последнему щелчку уходит к турникету (Z12)
   F('zf_queue2', 'Тётя Капитолина', [ARCH_KASSY[1][0] + 0.25, ARCH_KASSY[1][1] + 4.1], Math.PI, K('f', 2, 'Hair_Long', '#5a4030', '#7a5a8a', '#d8c8a0', { build: 0.7, dirt: 0.35, mood: 'worried' })),
   F('zf_queue3', 'Студент Ярик', [ARCH_KASSY[1][0] - 0.2, ARCH_KASSY[1][1] + 5.2], Math.PI, K('m', 3, 'Hair_Buzzed', '#2a1a10', '#3e4f66', '#e8dfc8', { build: 0.35, dirt: 0.3, mood: 'smile' })),
   // зазывалы у подъезда зала автоматов (#140) и буфетчики за прилавками кафе «Луна» и «Родник» (#153): лицом к входящим
