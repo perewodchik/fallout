@@ -339,6 +339,10 @@ export class ProgressQuests {
       case 'z02_go': if (!this.m.flags.z02_done) { this.flag('z02_out'); this.tourAt(1); } return true;
       case 'z02_stop': this.tourAt(0); this.unflag('z02_out'); return true;
       case 'z02_end': return this.tourEnd();
+      // Z02: как Лариса водит дальше. Правда — слушатели у будки и выговор Дирекции; текст — чаевые за молчание
+      case 'z02_truth': if (this.flag('z02_truth')) { this.room.giveXp(60, 'Экскурсия без бумажки'); this.room.legends.zavtra.crowdAnger(-10); this.later(4, 'Голос из динамика', 'Экскурсовод Кравцова, верните текст экскурсии. Экскурсовод Кравцова!'); this.room.saveAll(); } return true;
+      case 'z02_script': if (this.flag('z02_script')) { this.room.reward({ [CHIP_ITEM_ID]: 25 }, 'Лариса Павловна'); this.room.saveAll(); } return true;
+      case 'z05_free': if (this.flag('z05_free')) { this.room.giveXp(80, 'Ося на свободе'); this.later(3, GLUHAR, 'Каплун! С вещами на выход! Вещей у тебя нет, так что просто на выход.', this.hallNear('tseh')); this.room.saveAll(); } return true;
       // Z04 «Секач по-крупному»: Илья сажает за стол за маму, Ладыга продаёт тоник, Скарлетт записывает в финал
       case 'z04_ilya': this.flag('z04_ilya'); return true;
       case 'z04_tonic': if (sp) this.room.give(sp, { stone_face_tonic: 1 }, 'Мастер Ладыга'); return true;

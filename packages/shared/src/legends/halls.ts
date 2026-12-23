@@ -321,7 +321,7 @@ export const HALL_DWELLERS: HallDweller[] = [
   D('maitre', 'Метрдотель Эдуард', 'orbita', 14.6, 4.6, W, K('m', 0, 'Hair_SimpleParted', '#d8d2c4', '#1d2430', '#e8dfc8', { height: 1.04, build: 0.3 })),
   D('smolina', 'Доктор Белла Смолина', 'clinic', 0, -3.2, N, K('f', 0, 'Hair_SimpleParted', '#c49a4a', '#e8dfc8', '#9ad4bd', { mood: 'calm' })),
   D('kostya_t', 'Костя Воронец', 'tseh', 6.4, -1.6, N, K('m', 2, 'Hair_Buzzed', '#4a3a2a', '#4a3d30', '#7a6650', { dirt: 0.9, build: 0.3, height: 0.97, mood: 'worried' }), { gone: 'z10_home' }),
-  D('osya_t', 'Ося Каплун', 'tseh', -8, 3.6, N, K('m', 1, 'Hair_SimpleParted', '#2a2016', '#4a3d30', '#7a6650', { mood: 'worried', build: 0.35, height: 0.94, dirt: 0.7 }), { show: 'z05_nina' }),
+  D('osya_t', 'Ося Каплун', 'tseh', -8, 3.6, N, K('m', 1, 'Hair_SimpleParted', '#2a2016', '#4a3d30', '#7a6650', { mood: 'worried', build: 0.35, height: 0.94, dirt: 0.7 }), { show: 'z05_nina', gone: 'z05_free' }),
   D('gluhar', 'Старшина цеха Глухарёв', 'tseh', 10, 8.6, 0, K('m', 3, 'Hair_Buzzed', '#3a3a3a', '#3e4f66', '#c39a3e', { build: 0.9, beard: true, mood: 'stern' })),
   D('barguzina', 'Ирина Баргузина', 'house7', -5.8, -3.2, E, K('f', 1, 'Hair_Long', '#2a1810', '#5e8c86', '#d9ccae', { mood: 'smile' })),
   D('kostya', 'Костя Воронец', 'shack', 3.2, 1.6, W, K('m', 2, 'Hair_Buzzed', '#4a3a2a', '#4a3d30', '#7a6650', { dirt: 0.9, build: 0.3, height: 0.97, mood: 'worried' }), { show: 'z10_home' }),

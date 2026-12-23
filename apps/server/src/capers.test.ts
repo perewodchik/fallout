@@ -56,3 +56,11 @@ test('Z11: засиделись в зале с пустым баком — тр�
   const o = plan(); tank(o); use(o, 'zq_pit', 6); skill(o.a, 'Наука'); for (let i = 0; i < 3; i++) { go(o.a, 'zq_tank'); o.m.startUse(o.a, 'zq_tank'); run(o, HEIST.sci + 0.3); } at(o.a, C + 12, 14); run(o, HEIST.quiet + 1); assert.ok(o.leg.get('cosmos_alarm'));
   o.m.resetStage(); run(o, 0.5); assert.ok(!o.m.flags.z11_loot && !o.m.flags.z11_done && !o.leg.get('cosmos_alarm')); assert.equal(quest(o, 'z11')?.step, 'tank');
 });
+
+// ——— последствия Z02, Z05–Z07 ———
+test('Z02: после экскурсии Лариса спрашивает, как водить дальше — правда или чаевые, но не то и другое', () => {
+  for (const [pick, flag] of [['как есть', 'z02_truth'], ['по тексту', 'z02_script']]) { const o = room(2); assert.ok(!offers(o, 'zp_guide', 'решили')); o.m.flags.z02_done = true; const c = o.b.inv.zavtra_chip ?? 0; talk(o, 'zp_guide', ['решили', pick]); assert.ok(o.m.flags[flag] && !offers(o, 'zp_guide', 'решили')); assert.equal((o.b.inv.zavtra_chip ?? 0) - c, flag === 'z02_script' ? 25 : 0); talk(o, 'zp_guide', ['Как ваши группы']); }
+});
+test('Z05: Осю, которого сдали Баргузиным, выкупают из цеха — он торгует программками', () => {
+  const o = room(); o.m.flags.z05_nina = o.m.flags.z05_done = true; o.a.inv.caps = 200; talk(o, 'zh_osya_t', ['твой долг', 'Вот двести']); assert.ok(o.m.flags.z05_free && !o.a.inv.caps); assert.throws(() => talk(o, 'zh_osya_t', [])); talk(o, 'zt_osya', ['Кто победит']);
+});
