@@ -23,7 +23,7 @@ const vite = await createServer({
   root: here('../../apps/client/'), configFile: false, logLevel: 'silent',
   server: { middlewareMode: true, hmr: false, watch: null }, appType: 'custom',
   ssr: { noExternal: ['@db/shared', /^@react-three\//], resolve: { conditions: ['module', 'import'] } },
-  resolve: { alias: { 'detect-gpu': here('./stub-detect-gpu.mjs'), 'react/jsx-dev-runtime': here('./jsx-src.mjs') } },
+  resolve: { alias: [{ find: 'detect-gpu', replacement: here('./stub-detect-gpu.mjs') }, { find: 'react/jsx-dev-runtime', replacement: here('./jsx-src.mjs') }, { find: /^@react-three\/drei$/, replacement: here('./drei-shim.mjs') }] },
   esbuild: { jsx: 'automatic', jsxDev: true }, plugins: [],
 });
 const out = console.log; console.error = console.warn = console.log = () => {};
