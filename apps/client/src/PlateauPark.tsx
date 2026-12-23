@@ -756,6 +756,12 @@ function treeGeos(kind: TreeKind): [THREE.BufferGeometry, THREE.BufferGeometry] 
   ]);
   return [trunk, cr];
 }
+/** Те же клёны вне города: крона стянутой копией, [x, y, z, масштаб] — Убежище 12 */
+export function parkTree(list: [number, number, number, number][]) {
+  const PMs = PMT(), [tg, cg] = treeGeos('maple'), out = new THREE.Group();
+  for (const [g, m] of [[tg, PMs.bark], [clusterSimplify(cg, 0.2), PMs.leaf]] as [THREE.BufferGeometry, THREE.Material][]) { const im = new THREE.InstancedMesh(g, m, list.length); list.forEach(([x, y, z, s], i) => im.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), i * 2.1), new THREE.Vector3(s, s, s)))); im.computeBoundingSphere(); im.castShadow = im.receiveShadow = true; im.raycast = () => {}; out.add(im); }
+  return out;
+}
 function Trees() {
   const ms = useMemo(() => {
     const PMs = PMT(), by: Record<TreeKind, [number, number][]> = { linden: [], poplar: [], maple: [] }; for (const [x, z] of TOPIARY) by[treeKind(x, z)].push([x, z]);

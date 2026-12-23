@@ -1,13 +1,13 @@
 // Карта браслета: три уровня убежища и пустошь. Рисуется из тех же столкновений, что и мир (WORLD.boxes), — не разойдётся с уровнем.
 // Тянуть — мышью или пальцем, масштаб — колесо, щипок или кнопки. Стрелка — вы, цветные — напарники, ромб — цель.
 import { useEffect, useRef, useState } from 'react';
-import { GATE67, PATROL, ROOMS2, ROOMS3, ROOMS189_1, ROOMS189_2, ROOMS163, ROOMS174, HOUSES163, WORLD, SURF, ROAD, PATHS, RIVER, DECK, HOUSES, PLACES, PS, ES, levelAt, type Box, EVSEY_RUMORS, HALL_LIST, containerById } from '@db/shared';
+import { GATE67, PATROL, ROOMS2, ROOMS3, ROOMS189_1, ROOMS189_2, ROOMS163, ROOMS174, ROOMS12, HOUSES163, WORLD, SURF, ROAD, PATHS, RIVER, DECK, HOUSES, PLACES, PS, ES, levelAt, type Box, EVSEY_RUMORS, HALL_LIST, containerById } from '@db/shared';
 import { VOICE_TAPES, ZOTOV_JOURNALS } from '../../../packages/shared/src/legends/tapes.ts';
 import { net } from './net';
 import { phosphor } from './settings';
 import { goals } from './Compass';
 
-type Lv = 1 | 2 | 3 | 4 | 6 | 7 | 8 | 9 | 10 | 11;
+type Lv = 1 | 2 | 3 | 4 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
 interface View { name: string; x0: number; x1: number; z0: number; z1: number; labels: [string, number, number][] }
 const VIEWS: Record<Lv, View> = {
   1: { name: 'Уровень 1 · вход', x0: -20, x1: 20, z0: -30, z1: 24, labels: [['АТРИУМ', 0, 1], ['ПОСТ ОХРАНЫ', -11, 17], ['ОФИС', 11, 14.4], ['ЛИФТ', 0, 21], ['ГЕРМОДВЕРЬ', 0, -9.4], ['ПЕЩЕРА', 0, -17], ['ПОДЪЁМНИК', -13.5, 21.2]] },
@@ -20,6 +20,7 @@ const VIEWS: Record<Lv, View> = {
   8: { name: 'Убежище 163', x0: 2800, x1: 2889, z0: -27, z1: 28, labels: [['ЛЕСТНИЦА', 2806, 0], ['ПРИЁМНАЯ', 2818, 0], ['ЗАЛ КАПСУЛ', 2846, 0], ['ПУЛЬТОВАЯ', 2873, 2], ['КРЕЧЕТ', 2884, 2.6], ...ROOMS163.map((r): [string, number, number] => [r.name.toUpperCase(), r.door, (r.z0 + r.z1) / 2])] },
   9: { name: 'Лагерь «Утро»', x0: 3002, x1: 3098, z0: -49, z1: 46, labels: [['ОЗЕРО', 3030, -38], ['ПИРС', 3050, -33], ['ВЫШКА', 3064, -29], ['ЛИНЕЙКА', 3050, 13], ['ВОРОТА', 3050, 35], ['КОСТЁР', 3064, 24], ...HOUSES163.map((h): [string, number, number] => [h.name, h.x, h.z])] },
   11: { name: 'Убежище 174', x0: 3498, x1: 3622, z0: -24, z1: 24, labels: ROOMS174.filter(r => r.id !== 'deck').map((r): [string, number, number] => [r.name.replace('Ячейка ', '').toUpperCase(), (r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2]) },
+  12: { name: 'Убежище 12', x0: 3998, x1: 4218, z0: -30, z1: 30, labels: ROOMS12.filter(r => !['lift2', 'lab', 'hall3'].includes(r.id)).map((r): [string, number, number] => [r.name.toUpperCase(), (r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2]) },
   10: { name: 'Залы «Прогресса»', x0: 3196, x1: 3846, z0: -26, z1: 22, labels: [['СЦЕНА', 3220, -14.3], ['РУЛЕТКА', 3209.5, -0.5], ['ОЧКО', 3228.6, -0.5], ['СЕКАЧ', 3234.6, 11], ['БАР', 3237, -5], ['КАССА', 3205.5, -15.4], ['БЕГА', 3274, -10], ['АВТОМАТЫ', 3274, 1], ['КОСТИ', 3285, -7.6], ['СТОЙКА', 3308, -5.4], ['ДИРЕКТОР', 3344, -12.8], ['ЛИФТ', 3332.6, -14], ['ЛИФТ', 3355.4, -14], ['СЦЕНА', 3395, -19], ['ЗРИТЕЛЬНЫЙ ЗАЛ', 3395, -3.8], ['ФОЙЕ', 3395, 13], ['«СОЛНЦЕ-1»', 3432, -8], ...HALL_LIST.map((h): [string, number, number] => [h.name.toUpperCase(), h.cx, h.z1 + 2])] },
   4: { name: 'Пустошь', ...SURF, labels: [['р. МЕДЯНКА', 390, -306], ['р. МЕДЯНКА', 660, -306], ['р. МЕДЯНКА', 1000, -306], ['р. МЕДЯНКА', 1320, -306], ['СОЛНЕЧНЫЕ ХОЛМЫ', 455, 95], ['РЖАВЫЙ БРОД', 500, -306], ['УБЕЖИЩЕ 67', GATE67.x, GATE67.z + 16], ['ШОССЕ №7', 552, 255], ['ШОССЕ №7', 672, 760], ['ВОСТОЧНОЕ ШОССЕ', 920, 36], ['ЮЖНАЯ ДОРОГА', 1000, 636], ['ЗАПАДНАЯ ДОРОГА', 452, 312]] },
 };

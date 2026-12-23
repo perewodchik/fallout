@@ -9,7 +9,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { LodInstances, lodChain, toFloat } from './geoDetail';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
-import { VALLEY_LOGS, VALLEY_TYRES, valleyScatter, inPost, STATION, ROAD_SIGNS, V189, terrainAt, isWildBox, inZone, RAMPS, PARKING, WORLD, SURF, ROAD, HOUSES, HOUSE_HALF, halfX, halfZ, RIVER, DECK, BARGES, SALOON, NPCS, SKIN_TONES, PATHS, PLACES, CH1_LAST, fordGateOpen, RAD_SPOTS, SIREN_MASTS, MAILBOXES, TRAFFIC_POS, STOPPED_CLOCK_SPOTS, SERVER_HZ, trafficState, levelAt, inPlateau, dwellerPosAt, pathStep, V156, type Box, type Look, type Npc, faceFor, SURFACE_PROPS } from '@db/shared';
+import { VALLEY_LOGS, VALLEY_TYRES, valleyScatter, inPost, STATION, ROAD_SIGNS, V189, tier12, terrainAt, isWildBox, inZone, RAMPS, PARKING, WORLD, SURF, ROAD, HOUSES, HOUSE_HALF, halfX, halfZ, RIVER, DECK, BARGES, SALOON, NPCS, SKIN_TONES, PATHS, PLACES, CH1_LAST, fordGateOpen, RAD_SPOTS, SIREN_MASTS, MAILBOXES, TRAFFIC_POS, STOPPED_CLOCK_SPOTS, SERVER_HZ, trafficState, levelAt, inPlateau, dwellerPosAt, pathStep, V156, type Box, type Look, type Npc, faceFor, SURFACE_PROPS } from '@db/shared';
 import { net, flagOn } from './net';
 import { meterBox, pbr } from './pbr';
 import { BaseView, Station } from './baseView';
@@ -328,11 +328,11 @@ export function SNpc({ n }: { n: Npc }) {
   const extra = useMemo(() => { const e = n.id.startsWith('guard') || n.id === 'sheriff' || n.id === 'laptev' || n.id === 'h_guard' ? GUARD_EXTRA : n.power ? POWER_EXTRA : NPC_EXTRA; return levelAt(n.x) === 4 && !n.power ? { ...e, outfit: 'work' as const } : e; }, [n]);
   const ch = useCharacter(look, 'idle', extra);
   const [show, setShow] = useState(false), near = useRef(false);
-  const gRef = useRef<THREE.Group>(null!);
+  const gRef = useRef<THREE.Group>(null!), stood = useRef(0);
   const cur = useRef({ x: n.x, z: n.z, yaw: n.yaw, w: 0, ox: 0, oz: 0, mood: '' }), arms = useMemo(() => ch ? makeHands(ch) : null, [ch]);
   useFrame((_, dt) => {
     if (!ch || !gRef.current) return;
-    const goal = dwellerPosAt(n, net.worldTimeNow()), lv = levelAt(n.x), vault = lv >= 6, tier = (x: number, z: number) => lv === 7 ? V189.tier(z) : lv === 6 ? V156.tier(x) : 0;
+    const goal = dwellerPosAt(n, net.worldTimeNow()), lv = levelAt(n.x), vault = lv >= 6, tier = (x: number, z: number) => lv === 7 ? V189.tier(z) : lv === 6 ? V156.tier(x) : lv === 12 ? tier12(x) : 0;
     if (vault && (tier(goal.x, goal.z) !== tier(cur.current.x, cur.current.z) || Math.hypot(goal.x - cur.current.x, goal.z - cur.current.z) > 40)) { cur.current.x = goal.x; cur.current.z = goal.z; }
     const [tx, tz] = vault ? pathStep(cur.current.x, cur.current.z, goal.x, goal.z) : [goal.x, goal.z];
     const dx = tx - cur.current.x, dz = tz - cur.current.z, dist = Math.hypot(dx, dz);
@@ -351,9 +351,10 @@ export function SNpc({ n }: { n: Npc }) {
     const fk = net.folk.get(n.id), act = fk && fk.until > performance.now() ? fk : null, c = cur.current; if (act) c.mood = act.mood; c.w = THREE.MathUtils.damp(c.w, act ? 1 : 0, act ? 12 : 6, dt); if (c.w < 0.03) c.mood = '';
     const push = act?.mood === 'bump' ? 0.35 : 0, bx = act ? c.x - act.x : 0, bz = act ? c.z - act.z : 0, bl = Math.hypot(bx, bz) || 1; c.ox = THREE.MathUtils.damp(c.ox, push * bx / bl, 9, dt); c.oz = THREE.MathUtils.damp(c.oz, push * bz / bl, 9, dt);
     gRef.current.position.set(cur.current.x + c.ox, terrainAt(cur.current.x, cur.current.z) - (n.id === 'v163_g1' && net.quest.flags.v163_lida_water ? 1.1 : 0), cur.current.z + c.oz);   // Лидия (сон 163) уходит в воду
-    const clip = c.mood === 'scared' ? 'crouch' : c.mood === 'hands' || c.mood === 'cheer' ? 'idle' : c.mood === 'alert' ? 'aim' : moving ? 'walk' : talk && !n.idle ? 'talk' : n.id.startsWith('guard') || n.id === 'h_guard' ? 'pistolIdle' : n.idle ?? 'idle'; if (ch.anim !== clip) ch.play(clip, { fade: 0.3 });
+    const clip = c.mood === 'scared' ? 'crouch' : c.mood === 'hands' || c.mood === 'cheer' ? 'idle' : c.mood === 'alert' ? 'aim' : moving ? 'walk' : talk && !n.idle ? 'talk' : n.id.startsWith('guard') || n.id === 'h_guard' ? 'pistolIdle' : n.idle === 'frozen' ? 'idle' : n.idle ?? 'idle'; if (ch.anim !== clip) ch.play(clip, { fade: 0.3 });
     moveLips(ch.face, n.name); ch.look(eyesOfNear(cur.current.x, cur.current.z));
-    ch.update(dt); ch.root.rotation.y = cur.current.yaw; if (n.sit) { const pv = ch.root.getObjectByName('pelvis'); ch.root.position.set(0, 0, 0); if (pv && !moving) { gRef.current.updateMatrixWorld(true); gRef.current.worldToLocal(pv.getWorldPosition(sitAt)); ch.root.position.set(-sitAt.x, n.sit + SIT_UP - sitAt.y, -sitAt.z); } }
+    if (!(n.id.endsWith('_off') && lv === 12 && ch.anim === clip && stood.current++ > 40)) ch.update(dt);   // копия Опекуна остановилась на полувздохе
+    ch.root.rotation.y = cur.current.yaw; if (n.sit) { const pv = ch.root.getObjectByName('pelvis'); ch.root.position.set(0, 0, 0); if (pv && !moving) { gRef.current.updateMatrixWorld(true); gRef.current.worldToLocal(pv.getWorldPosition(sitAt)); ch.root.position.set(-sitAt.x, n.sit + SIT_UP - sitAt.y, -sitAt.z); } }
     if (arms && c.mood && c.mood !== 'bump' && c.mood !== 'alert' && !(c.mood === 'greet' && (n.idle || talk)) && near.current) arms.folk(c.mood, performance.now() / 1000, c.w);
     const nn = Math.hypot(net.me.x - cur.current.x, net.me.z - cur.current.z) < 9; if (nn !== near.current) { near.current = nn; setShow(nn); }
   });
