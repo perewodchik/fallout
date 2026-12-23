@@ -34,6 +34,15 @@ export const EMOTE_LABELS: Record<string, string> = {
   shrug: 'Пожать плечами',
   point: 'Указать вперёд',
   laugh: 'Смех',
+  sit: 'Посидеть на земле',
+  bow: 'Поклон',
+  five: 'Дать «пять»',
+  pat: 'Похлопать по спине',
+  way: 'Показать дорогу',
+  hush: 'Палец к губам',
+  wings: 'Руки в стороны',
+  curtain: 'Поклон со сцены',
+  doze: 'Спать на ходу',
 };
 
 export interface HeroStats {

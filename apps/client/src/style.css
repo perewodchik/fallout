@@ -1029,3 +1029,39 @@ body.modal .klodthink { display: none; }
 .edtitle { width: max-content; max-width: calc(100% - 560px); right: 20px; margin: 0 auto; padding: 6px 22px 8px; background: rgba(4,14,10,.72); }
 /* 3D-сцена внутри увеличенного интерфейса меряет себя уже увеличенной и растёт второй раз: житель уезжал за край на 1920. Снимаем масштаб с её обёртки */
 :is(.hud, .lobby, .editor, .prologue, .pause) div:has(> div > canvas[data-engine]) { zoom: calc(1 / var(--ui, 1)); }
+/* метка для напарника (Marks.tsx): значок цвета поставившего, у края кадра — стрелка на цель */
+.marks { position: absolute; inset: 0; overflow: hidden; }
+.mark { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; color: var(--mc); }
+.mark canvas { position: absolute; left: -17px; top: -17px; width: 34px; height: 34px; animation: markin .22s ease-out; }
+/* подпись над значком: под ним цель, её не закрываем */
+.mark span { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: grid; justify-items: center; white-space: nowrap; font: 700 13px/1.2 var(--h); text-shadow: 0 0 3px #000, 0 1px 3px #000, 0 0 6px #000; }
+.mark em { font-style: normal; font-weight: 600; font-size: 12px; color: var(--tx); }
+.mark i { display: none; }
+.mark.off span { bottom: 27px; }
+.mark.off i { display: block; position: absolute; left: -29px; top: -29px; width: 58px; height: 58px; }
+.mark.off i::before { content: ""; position: absolute; left: 21px; top: -6px; border: 8px solid transparent; border-bottom: 11px solid var(--mc); border-top: 0; filter: drop-shadow(0 0 2px #000); }
+.mark.danger canvas { animation: markin .22s ease-out, markpulse .7s ease-in-out 5; }
+.mark.lost { opacity: .55; }
+@keyframes markin { from { transform: scale(2.2); opacity: 0; } }
+@keyframes markpulse { 50% { transform: scale(1.25); } }
+body.modal .marks { opacity: .35; }
+/* колесо эмоций (Emotes.tsx) */
+.emotes { position: absolute; left: 50%; top: 50%; width: 460px; height: 460px; transform: translate(-50%, -50%); display: grid; place-items: center; }
+.emotes > * { grid-area: 1 / 1; }
+.emotes svg { width: 100%; height: 100%; }
+.emotes path, .emotes circle { fill: rgba(2, 12, 7, .86); stroke: var(--p); stroke-opacity: .45; }
+.emotes text { fill: var(--p); font: 600 11.5px var(--h); text-anchor: middle; }
+.emotes .shut text { opacity: .4; }
+.emotes .on path { fill: var(--p); fill-opacity: .9; }
+.emotes .on text { fill: #020a06; opacity: 1; }
+.emotes .on.shut path { fill-opacity: .4; }
+.emotes p { margin: 0; width: 132px; text-align: center; font: 600 14px/1.25 var(--h); color: var(--p); }
+.fivehint { position: absolute; left: 50%; top: 62%; transform: translateX(-50%); white-space: nowrap; font: 600 16px var(--h); color: var(--p); text-shadow: 0 0 4px #000, 0 1px 3px #000; }
+/* возглас врага над головой: янтарный — насторожен или ищет, красный — тревога */
+.shout { white-space: nowrap; font: 700 14px var(--h); color: #ffb000; text-shadow: 0 0 3px #000, 0 1px 4px #000; animation: markin .18s ease-out; }
+.shout.fight { color: #ff5a3c; font-size: 17px; }
+.shout.sign { font-size: 26px; }
+.shout.home { opacity: .7; }
+/* подсказка «впервые» (hints.tsx) */
+.firsthint { position: absolute; left: 50%; top: 31%; transform: translateX(-50%); max-width: 560px; padding: 7px 14px; background: rgba(2, 12, 7, .78); border-left: 3px solid var(--p); font: 600 16px/1.35 var(--h); color: var(--p); animation: hintin .3s ease-out; }
+@keyframes hintin { from { opacity: 0; transform: translate(-50%, -8px); } }

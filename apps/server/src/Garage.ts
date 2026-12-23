@@ -56,7 +56,7 @@ export class Garage {
   seat(p: { s: Player['s'] }, c: Car, i: number) { const [x, y, z] = seatPos(c.s, c.def.seats[i]); p.s = { ...p.s, x, y, z, vx: c.s.vx, vy: 0, vz: c.s.vz, ground: true }; }
   horn(p: Player) {
     const at = this.of(p.id); if (!at || at[1] !== 0 || at[0].hornT > 0) return; const c = at[0]; c.hornT = c.id === FIRE_CAR ? 3 : 0.8; this.room.fx.push({ k: 'car', id: c.id, by: p.id, what: 'horn' });
-    for (const e of this.room.enemies) if (!e.passive && !e.ally && Math.hypot(e.x - c.s.x, e.z - c.s.z) < 45) e.alert = Math.max(e.alert, 6);   // сигналят — значит, ужин приехал
+    for (const e of this.room.enemies) if (!e.passive && !e.ally && Math.hypot(e.x - c.s.x, e.z - c.s.z) < 45) if (this.room.senses.has(e)) this.room.senses.hear(e, c.s.x, c.s.z, 45); else e.alert = Math.max(e.alert, 6);   // сигналят — значит, ужин приехал
   }
   /** Удержание R: застряла — вернуть туда, где ехала нормально. При любом корпусе и без стали */
   unstick(p: Player) {

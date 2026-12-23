@@ -21,6 +21,8 @@ export function SettingsPanel() {
     <Two label="Мышь по вертикали" on={prefs.invertY} a="Обычно" b="Наоборот" set={pref('invertY')} />
     <Two label="Присесть" on={prefs.crouchToggle} a="Держать" b="Нажал — сидит" set={pref('crouchToggle')} />
     <Two label="Прицел (ПКМ)" on={prefs.aimToggle} a="Держать" b="Нажал — держит" set={pref('aimToggle')} />
+    <Two label="Камера в разговоре" on={prefs.talkCam} a="Своя" b="На собеседников" set={pref('talkCam')} />
+    <Two label="Подсказки новичку" on={prefs.hints} a="Выключены" b="Включены" set={pref('hints')} />
     <h3>Экран</h3>
     <div className="field"><label>Угол обзора <b>{prefs.fov}°</b></label><input type="range" min={FOV_MIN} max={FOV_MAX} step={1} value={prefs.fov} onChange={e => { setPref('fov', +e.target.value); upd(); }} /></div>
     <div className="field"><label>Цвет интерфейса</label><div className="seg">{TUBES.map(([t, n]) => <button key={t} className={tube() === t ? 'on' : ''} onClick={() => { setTube(t); upd(); }}>{n}</button>)}</div></div>
@@ -32,7 +34,7 @@ export function SettingsPanel() {
 }
 
 /** Клавиши, которые не меняются */
-const FIXED: [string, string][] = [['ЛКМ', 'огонь, без ствола — удар'], ['ПКМ', 'прицел'], ['Колесо', 'сменить ствол'], ['1 … 8', 'быстрые слоты, назначаются в браслете'], ['Esc', 'пауза'], ['F3', 'сеть']];
+const FIXED: [string, string][] = [['ЛКМ', 'огонь, без ствола — удар'], ['ПКМ', 'прицел'], ['Колесо', 'сменить ствол'], ['Нажать колёсико', 'метка напарнику'], ['1 … 8', 'быстрые слоты, назначаются в браслете'], ['Esc', 'пауза'], ['F3', 'сеть']];
 
 export function ControlsPanel() {
   const [wait, setWait] = useState(''), [note, setNote] = useState(''), [, force] = useState(0);

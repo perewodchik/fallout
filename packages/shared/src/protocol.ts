@@ -81,7 +81,6 @@ export interface MsgDlg { npc?: string; node: string | null; speaker: string; /*
 export interface MsgFire { seq: number; o: [number, number, number]; d: [number, number, number]; vt: number; ds?: [number, number, number][]; w?: string; /** в кого попал луч на экране стрелка: номер врага и высота попадания — по каждой пуле (0 — мимо) */ h?: ([number, number] | 0)[] }
 /** Сервер → клиенты: события боя для эффектов и интерфейса */
 export type Fx =
-  | { k: 'dance'; id: string; on: boolean }   // «Гулий твист»: игрок танцует, пока не пошёл
   | { k: 'shot'; by: string; o: [number, number, number]; e: [number, number, number]; hit: 0 | 1 | 2; w?: string; es?: [number, number, number][] }   // 0 — мимо, 1 — стена, 2 — враг; es — концы остальных дробин
   | { k: 'hit'; by: string; eid: number; dmg: number; part: string; crit: boolean; kill: boolean; name: string; w?: string }
   | { k: 'hurt'; id: string; dmg: number; from: number }
@@ -105,6 +104,7 @@ export type Fx =
   /** База: поставили, снесли, починили, удар врага, пролом, сложили на склад */ | { k: 'build'; what: 'place' | 'plan' | 'remove' | 'fix' | 'hit' | 'break' | 'stock'; x: number; z: number; lv: number; by: string; t: string }
   /** Машина: сели, вышли, гудок, удар, приземление, наезд, починили, загорелась; v — м/с */ | { k: 'car'; id: number; by: string; what: 'in' | 'out' | 'horn' | 'crash' | 'land' | 'ram' | 'fix' | 'fire'; v?: number }
   /** Житель среагировал: поза на t секунд, x z — на что */ | { k: 'folk'; id: string; mood: FolkMood; t: number; x: number; z: number }
+  | /** враг насторожился, поднял тревогу, ищет, вернулся; text — у людей */ { k: 'shout'; eid: number; mood: 'wary' | 'fight' | 'search' | 'home'; text: string }
   | { k: 'say'; who: string; text: string; /** слышно только рядом: x, z, радиус (репродукторы, роботы) */ near?: [number, number, number] } | { k: 'used'; id: string; by: string; how: string } | { k: 'deny'; id: string; text: string } | /** спокойная строка сверху: счёт заказа, «осталось двое» */ { k: 'tally'; text: string } | /** пианино: кто и какая нота (MIDI) */ { k: 'note'; by: string; n: number }
   /** Заслуга открыта (ретро-плашка и реплика браслета) */ | { k: 'ach'; id: string; achId: string; name: string; desc: string; reward: string; line: string; by: string; duo?: boolean; shame?: boolean }
   /** Коллекционная находка подобрана или выдана */ | { k: 'find'; setId: string; itemId: string; name: string; setName: string; count: number; total: number; by: string; complete?: boolean };

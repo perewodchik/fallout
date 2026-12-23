@@ -39,6 +39,9 @@ import { nearSuit } from './Arsenal';
 import { view } from './target';
 import { interactHidden, lootTarget, nearFire, nearInteract, nearLoot } from './MissionHud';
 import { EMOTE_CLIP, WORK_CLIP, jobsNow, makeHands } from './char/work';
+import { pressEmote } from './Emotes';
+import { talkBoxes, talkCamera, talkFace, talkHeld } from './talkCam';
+import { MarkProjector, pressMark } from './Marks';
 import { useUI } from './store';
 import { POSTFX, drawFrame } from './postfx';
 import { Q, QUALITY } from './quality';
@@ -146,7 +149,7 @@ function Scene() {
       <LevelLights /><Warmup />
       <Level />
       <SurfaceSky /><Mirrors />
-      <LocalPlayer />
+      <LocalPlayer /><MarkProjector />
       <Remotes />
       <Enemies />
       <Effects />
@@ -185,7 +188,7 @@ function SunFollow() {
 
 // ——— персонажи ———
 /** Движение для анимации: передаётся через ref, чтобы не перерисовывать React каждый кадр */
-export interface Motion { /** руки заняты делом и доля сделанного */ work?: { kind: Work; k: number; at?: [number, number, number] }; /** жест (Клод) */ pose?: string; /** высота на лестнице */ climbY?: number; /** место в машине: куда сдвинуть таз и насколько (0–1 — ещё садится) */ hip?: THREE.Vector3; hipK?: number; /** камера вплотную к спине: тело не рисуем */ near?: boolean; anim: Anim; speed: number; facing: number; fp: boolean; state: number; aim: boolean; act?: string; actUntil?: number; actAt?: number; kickAt?: number; /** выстрел: когда и сила отдачи */ shotAt?: number; shotK?: number; strike?: Strike; strikeAt?: number; landAt?: number; landK?: number; moveYaw?: number; pitch?: number; ride?: string; /** в машине: за рулём, сидит, стоит в кузове */ sit?: 'drive' | 'sit' | 'stand'; carried?: boolean; armed?: boolean; /** куда смотрит (точка мира) */ gaze?: THREE.Vector3 | null; /** сила зелёного свечения радиации 0–1 (при 600+ рад) */ radGlow?: number }
+export interface Motion { /** руки заняты делом и доля сделанного */ work?: { kind: Work; k: number; at?: [number, number, number] }; /** жест (Клод, эмоции) */ pose?: string; /** когда начат жест игрока */ poseAt?: number; /** высота на лестнице */ climbY?: number; /** место в машине: куда сдвинуть таз и насколько (0–1 — ещё садится) */ hip?: THREE.Vector3; hipK?: number; /** камера вплотную к спине: тело не рисуем */ near?: boolean; anim: Anim; speed: number; facing: number; fp: boolean; state: number; aim: boolean; act?: string; actUntil?: number; actAt?: number; kickAt?: number; /** выстрел: когда и сила отдачи */ shotAt?: number; shotK?: number; strike?: Strike; strikeAt?: number; landAt?: number; landK?: number; moveYaw?: number; pitch?: number; ride?: string; /** в машине: за рулём, сидит, стоит в кузове */ sit?: 'drive' | 'sit' | 'stand'; carried?: boolean; armed?: boolean; /** куда смотрит (точка мира) */ gaze?: THREE.Vector3 | null; /** сила зелёного свечения радиации 0–1 (при 600+ рад) */ radGlow?: number }
 
 export function pickClip(m: Motion): [string, number, boolean?] {
   if (m.state !== PS.Ok) return ['death', 1, true];                       // лежит (нокдаун) — поза падения
@@ -213,7 +216,8 @@ function Avatar({ entry, motion, self, weapon = '', extra = UNARMED }: { extra?:
   useFrame((_, dt) => {
     if (!ch) return;
     const m = motion.current;
-    if (net.dancing.has(entry.id)) { if (m.state !== PS.Ok || m.speed > 0.6 || m.aim || m.work || m.ride || m.sit) { net.dancing.delete(entry.id); m.pose = undefined; } else m.pose = 'dance'; } else if (m.pose === 'dance' && entry.id !== 'klod') m.pose = undefined;
+    const em = net.emotes.get(entry.id);   // жест: руки пусты, стоит лицом, куда смотрел в начале; «пять» — друг к другу
+    if (em && m.state === PS.Ok && !m.ride && !m.sit && !m.work) { m.pose = em.e; m.poseAt = em.at; m.facing = em.yaw + Math.PI; m.aim = false; m.gaze = undefined; m.speed = 0; } else if (m.poseAt) { m.pose = undefined; m.poseAt = undefined; }
     if (m.kickAt && m.kickAt !== kicked.current) { kicked.current = m.kickAt; ch.kick(); }
     if (m.shotAt && m.shotAt !== shot.current) { shot.current = m.shotAt; ch.recoil(m.shotK ?? 1); }
     if (m.strikeAt && m.strikeAt !== struck.current) { struck.current = m.strikeAt; ch.strike(m.strike!, m.strike === 'baton' ? MELEE.baton.hitAt : MELEE.fists.hitAt); }
@@ -240,7 +244,7 @@ function Avatar({ entry, motion, self, weapon = '', extra = UNARMED }: { extra?:
     }
     // руки заняты: ствол убран, кисти — на деле (канистра, вентиль, скобы), жесты Клода
     const full = !!(m.work || m.pose || m.ride === 'climb'), gun = ch.root.userData.gun as THREE.Object3D | undefined; clock.current += dt; if (gun) gun.visible = !full && !m.fp;
-    if (busy) { if (m.pose) ch.root.position.y += busy.emote(m.pose, clock.current, dt); else if (m.work) busy.work(m.work.kind, m.work.k, clock.current, m.work.at); else if (m.ride === 'climb') { ch.root.updateMatrixWorld(true); busy.climb(m.climbY ?? 0); } else busy.clear(); }
+    if (busy) { if (m.pose) ch.root.position.y += busy.emote(m.pose, clock.current, dt, m.poseAt ? (performance.now() - m.poseAt) / 1000 : undefined); else if (m.work) busy.work(m.work.kind, m.work.k, clock.current, m.work.at); else if (m.ride === 'climb') { ch.root.updateMatrixWorld(true); busy.climb(m.climbY ?? 0); } else busy.clear(); }
     if (m.carried) {
       const pelvis = ch.root.getObjectByName('pelvis');
       if (pelvis) { ch.root.parent?.updateMatrixWorld(true); pelvis.getWorldPosition(pw); ch.root.parent!.getWorldPosition(gw); ch.root.position.set(gw.x - pw.x, 0.25 - (pw.y - gw.y), gw.z - pw.z); }
@@ -307,6 +311,7 @@ function LocalPlayer() {
   useEffect(() => { net.aimPoint = () => { const o = camera.position, d = camera.getWorldDirection(new THREE.Vector3()); let t = levelAt(net.me.x) === 4 ? rayTerrain(o, d, 400) : 400; for (const b of WORLD.boxes) { if (b.kind === 'bound') continue; const k = rayBox(o, d, b); if (k > 1.5 && k < t) t = k; } t = Math.min(400, t); return [Math.round((o.x + d.x * t) * 10) / 10, Math.round((o.z + d.z * t) * 10) / 10]; }; net.seen = () => seenProps(camera as THREE.PerspectiveCamera); return () => { net.aimPoint = null; net.seen = null; }; }, [camera]);
   const nadeHold = useRef(-1), lastE = useRef(0), using = useRef(''), jobT = useRef(0), autoAt = useRef(new Set<string>()), fpBack = useRef(false);
   useEffect(() => onKey(c => {
+    if ((c === 'KeyT' || c === 'Mark') && !build.on && !useUI.getState().pip && !net.panel && !net.dlg.node) { pressMark(); return; }   // метка напарнику: пешком, за рулём, раненым
     const seat = useUI.getState().pip || net.panel ? null : net.seatOf(net.id);
     if (seat) {   // в машине: выйти, пересесть, гудок, ремонт; водителю — только руль
       if (c === 'KeyE') { net.car('door'); return; }
@@ -342,7 +347,7 @@ function LocalPlayer() {
     if (c === 'KeyZ' && ok && !net.dlg.node) { const id = lootTarget(); if (id) { net.loot(id); sfx('pickup'); } }   // взять всё, не открывая
     if (c === 'KeyH' && ok) {
       const mf = net.myFire();
-      if (mf) net.campCmd({ do: 'harmonica', id: mf.id }); else net.dance();
+      if (mf) net.campCmd({ do: 'harmonica', id: mf.id }); else pressEmote();
     }
     if (c === 'KeyF' && ok) { { if (performance.now() - lastKick.current < 900) return; lastKick.current = performance.now(); } net.kick(look.yaw); vm.leg = 1; motion.current.kickAt = performance.now(); sfx('whooshBig'); faceFoe(KICK.reach); }
     if (c === 'KeyG' && ok && net.vitals.nades > 0 && nadeHold.current < 0) nadeHold.current = performance.now();
@@ -415,9 +420,12 @@ function LocalPlayer() {
     if (!m.work && ok && net.panel?.kind === 'loot' && net.lootBox) { const up = /шкаф|полк|стелл|холодил|аптеч|витрин|автомат/i.test(net.lootBox.name ?? ''); m.work = { kind: up ? 'take' : 'dig', k: (now % 1.7) / 1.7 }; m.aim = false; }   // окно обыска открыто — роется, а не стоит столбом
     if (working) { const f = spot?.face ?? [working.x, working.z]; if (Math.hypot(f[0] - x, f[1] - z) > 0.15) m.facing = Math.atan2(f[0] - x, f[1] - z); m.aim = false; }
     if (working?.id === 'union_photobooth' && spot?.stand && Math.hypot(spot.stand[0] - x, spot.stand[1] - z) < 0.35) { x = spot.stand[0]; z = spot.stand[1]; g.current.position.set(x, y, z); m.sit = 'sit'; m.hip = (m.hip ?? new THREE.Vector3()).set(0, 0.58 + SIT_UP, 0); m.work = undefined; m.speed = 0; m.armed = false; }
+    // разговор: герой лицом к собеседнику, камера сбоку (talkCam.ts)
+    const face = ok && !car && !ride && !seat && !working && m.speed < 0.6 && !net.vitals.pulse ? talkFace(x, z) : null;
+    if (face) { m.facing = Math.atan2(face.x - x, face.z - z); m.aim = false; }
     // за делом и на лестнице — вид со стороны, потом как было
-    const show = !!working || ride?.pose === 'climb' && !!RIDES[ride.id].open; if (show && m.fp) { m.fp = false; fpBack.current = true; } else if (!show && fpBack.current) { fpBack.current = false; m.fp = true; }
-    if (working && spot?.hand) m.gaze = gazeAt.current.set(...spot.hand); else m.gaze = gazeAt.current.set(x - Math.sin(look.yaw) * 8, y + 1.6 + Math.tan(look.pitch) * 8, z - Math.cos(look.yaw) * 8);
+    const show = !!working || net.emotes.has(net.id) || !!face || talkHeld() || ride?.pose === 'climb' && !!RIDES[ride.id].open; if (show && m.fp) { m.fp = false; fpBack.current = true; } else if (!show && fpBack.current) { fpBack.current = false; m.fp = true; }
+    if (working && spot?.hand) m.gaze = gazeAt.current.set(...spot.hand); else if (face) m.gaze = gazeAt.current.copy(face); else m.gaze = gazeAt.current.set(x - Math.sin(look.yaw) * 8, y + 1.6 + Math.tan(look.pitch) * 8, z - Math.cos(look.yaw) * 8);
     combatUI.fade = ride && !RIDES[ride.id].open && !RIDES[ride.id].cab ? THREE.MathUtils.clamp(ride.second ? 1 - (-ride.left - 0.18) / 0.45 : 1 - (ride.left - 0.08) / 0.4, 0, 1) : 0; combatUI.ride = ride && !RIDES[ride.id].open && !RIDES[ride.id].cab ? RIDES[ride.id].label : '';
     m.moveYaw = Math.atan2(b.vx, b.vz); m.pitch = look.pitch;
     // прыжок: ящик в 10 см не считается полётом; при касании пола — присед по силе падения
@@ -515,6 +523,7 @@ function LocalPlayer() {
         camera.position.copy(headPos).addScaledVector(fwd, safeFwd);
       }
     }
+    talkCamera(cam, dt, face, x, y, z, height, () => ({ boxes: talkBoxes(x, y, z, nearBoxes), mesh: nearby.length ? nearby : [scene.getObjectByName('level')!].filter(Boolean) }));
     view.me.x = net.me.x; view.me.y = net.me.y; view.me.z = net.me.z; view.eye.x = camera.position.x; view.eye.z = camera.position.z; view.yaw = look.yaw;   // клавиша E выбирает по взгляду (target.ts)
     const free = (window as any).__free as number[] | null; if (free) { camera.position.set(free[0], free[1], free[2]); camera.lookAt(free[3], free[4], free[5]); }   // снимки мест: e2e/look-at.mjs
     // граната: удержание G — дуга броска (дольше держишь — дальше), отпустил — бросок

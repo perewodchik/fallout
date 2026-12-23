@@ -4,7 +4,7 @@ import { Client, type Room } from '@colyseus/sdk';
 import { getSlots, putSlots, onSlots, type Slots } from './slots';
 import { setBarrelsDown, DEAD_SUIT_SPEED, type PowerSuit, PORT, ROOM, WEAPON_IDS, INPUT_DT, INTERP_DELAY_MS, INTERP_MAX_MS, SERVER_HZ, DOWNED_SPEED, CARRY_SPEED, PS, RAD_MAX, START_WORLD_TIME, wrapTime, step, spawnState,
   ES, floorAt, CARS, carNpcs, carStep, carBlobs, carObstacles, seatPos, levelAt, type CarState, type CarType, type Blob,
-  type FolkMood, type PState, type Input, type MsgHello, type MsgSnap, type MsgPong, type MsgRoster, type MsgClock, type MsgRoutine, type MsgLetters, type MsgCamp, type CampFireSnap, type MsgLegends, type MsgDefuse, type MsgPower, type MsgBlowVote, EMPTY_TAPES, type MsgFx, type Fx, type RosterEntry, type JoinOptions, type Anim, type MsgAchievements,
+  type FolkMood, type PState, type Input, type MsgHello, type MsgSnap, type MsgPong, type MsgRoster, type MsgClock, type MsgRoutine, type MsgLetters, type MsgCamp, type CampFireSnap, type MsgLegends, type MsgDefuse, type MsgPower, type MsgBlowVote, EMPTY_TAPES, type MsgFx, type Fx, type RosterEntry, type JoinOptions, type Anim, type MsgAchievements, type TeamMark, type MsgMark, type MsgMarks, type MsgEmotes,
   type PlayerState, type EnemyState, type MsgQuest, type MsgDlg, type MsgTalk, type MsgInv, type MsgHack, type MsgPick, type MsgShop, type MsgPanel, MsgLootBox, type Look, type MsgBase, type MsgKlod, type KlodTease, type Piece, type Inv, setBuilt, rideAt, serpDriveTime, type SerpDir, S, CH1_LAST, setDoorOpen, setGateOpen, fordGateOpen, setRustDoors, setPrologueDoors, type Sit } from '@db/shared';
 
 export interface Frame { at: number; x: number; y: number; z: number; yaw: number; anim: Anim; state: number; hp: number; aim: boolean; rv: number; armed?: boolean; weapon?: string; rads?: number; frozen?: boolean; /** вид гостя передачи: 4 — тарелка разбита, 8 — сидит и слушает */ fl?: number; /** доля дела на удержании */ use?: number }
@@ -61,6 +61,9 @@ export class Net {
     if (m.stock) b.stock = m.stock; if (m.raid !== undefined) b.raid = m.raid; if (m.piles) b.piles = m.piles;
     if (m.full || m.add || m.del) setBuilt(b.pieces.values()); b.version++; this.questVersion++;
   }
+  /** Метки отряда (Marks.tsx) */ marks: TeamMark[] = []; private markFns: ((m: TeamMark[]) => void)[] = [];
+  mark(m: MsgMark) { this.room.send('mark', m); }
+  onMarks(fn: (m: TeamMark[]) => void) { this.markFns.push(fn); return () => { this.markFns = this.markFns.filter(f => f !== fn); }; }
   car(what: 'door' | 'swap' | 'horn' | 'fix' | 'unstick') { this.room.send('car', { do: what }); }
   /** Фургон-глушилка у «Волны»: в него упираются, как в машину */
   private jamBody() { for (const e of this.enemies.values()) if (e.type === 'jamvan' && e.view.state !== ES.Dead) return { id: -1, x: e.view.x, y: floorAt(e.view.x, e.view.z), z: e.view.z, yaw: e.view.yaw + Math.PI, def: CARS.farmer, v: 0 }; return null; }
@@ -185,7 +188,7 @@ export class Net {
   async connect(opts: JoinOptions | { pip: string; build?: string }) {
     // повторный вход после «Выйти»: начинаем с чистого листа
     this.remotes.clear(); this.enemies.clear(); this.cars.clear(); this.drive = null; carObstacles.length = 0; this.nades.clear(); this.roster.clear(); this.pending = []; this.outbox = []; this.lastSent = []; this.ackSeq = 0;
-    this.gotFirst = false; this.clockOffset = null; this.offs = []; this.offset = { x: 0, y: 0, z: 0 }; this.stats.corrMax = 0;
+    this.marks = []; this.emotes = new Map(); this.gotFirst = false; this.clockOffset = null; this.offs = []; this.offset = { x: 0, y: 0, z: 0 }; this.stats.corrMax = 0;
     const client = new Client(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${serverAddress()}`);
     let resolveHello: (m: MsgHello) => void = () => {};
     const helloP = new Promise<MsgHello>((res) => { resolveHello = res; });
@@ -197,7 +200,6 @@ export class Net {
     this.room.onMessage('fx', (m: MsgFx) => { for (const f of m.fx) if (f.k === 'ride') { const v = f.by === this.id ? this.me : this.remotes.get(f.by)?.view; if (v) this.rides.set(f.by, { id: f.id, at: performance.now(), start: [v.x, v.y, v.z], off: f.o }); }
       for (const f of m.fx) if (f.k === 'warp' && f.id === this.id) this.onFirstSnap({ ...this.me, yaw: f.yaw });
       for (const f of m.fx) if (f.k === 'serp') this.serp.set(f.car, { dir: f.dir, at: performance.now() + f.lead * 1000, from: f.from });
-      for (const f of m.fx) if (f.k === 'dance') { if (f.on) this.dancing.add(f.id); else this.dancing.delete(f.id); }
       for (const f of m.fx) if (f.k === 'folk') this.folk.set(f.id, { mood: f.mood, from: performance.now(), until: performance.now() + f.t * 1000, x: f.x, z: f.z });
       for (const f of m.fx) this.fxListeners.forEach(l => l(f)); });
     this.room.onMessage('klod', (m: MsgKlod | null) => { this.klodState = m; });
@@ -206,6 +208,8 @@ export class Net {
     this.room.onMessage('clock', (m: MsgClock) => { this.clock = { t: m.t, day: m.day, rate: m.rate, at: performance.now() }; });
     this.room.onMessage('routine', (m: MsgRoutine) => { this.routine = { ...this.routine, [m.kind]: m.active }; this.questVersion++; });
     this.room.onMessage('letters', (m: MsgLetters) => { this.letters = m.ids; this.questVersion++; });
+    this.room.onMessage('marks', (m: MsgMarks) => { this.marks = m.m; this.markFns.forEach(f => f(m.m)); });
+    this.room.onMessage('emotes', (m: MsgEmotes) => { const now = performance.now(), was = this.emotes; const clap = Object.keys(m.m).find(id => m.m[id].e === 'clap' && was.get(id)?.e !== 'clap'); if (clap) this.onClap?.(clap); this.emotes = new Map(Object.entries(m.m).map(([id, v]) => { const o = was.get(id); return [id, { e: v.e, yaw: v.yaw, at: o?.e === v.e ? o.at : now - v.t * 1000 }]; })); });
     this.room.onMessage('sits', (m: Record<string, Sit>) => { this.sits = m ?? {}; });
     this.room.onMessage('camp', (m: MsgCamp) => { this.camp = m; this.campVersion++; });
     this.room.onMessage('legends', (m: MsgLegends) => { this.legends = m; this.legendsVersion++; this.questVersion++; });
@@ -295,8 +299,9 @@ export class Net {
   fire(o: [number, number, number], d: [number, number, number], ds?: [number, number, number][], w?: string, h?: ([number, number] | 0)[]) { this.room.send('fire', { seq: ++this.fireSeq, o, d, vt: this.viewTime(), ...(h?.some(Boolean) ? { h } : {}), ...(ds?.length ? { ds } : {}), ...(w ? { w } : {}) }); }
   weapon(id: string) { this.room.send('weapon', { id }); }
   reload() { this.room.send('reload', {}); }
-  /** Кто сейчас танцует «Гулий твист» */ dancing = new Set<string>();
-  dance() { if (this.quest.flags.volna_twist) this.room.send('dance', { on: !this.dancing.has(this.id) }); }
+  /** Кто что показывает жестом (Emotes.tsx); at — начало по часам страницы */ emotes = new Map<string, { e: string; yaw: number; at: number }>();
+  /** Ладони сошлись */ onClap: ((id: string) => void) | null = null;
+  emote(e: string) { this.room.send('emote', { e }); }
   kick(yaw: number) { this.room.send('kick', { yaw }); }
   melee(yaw: number) { this.room.send('melee', { yaw }); }
   holster() { this.room.send('holster', {}); }

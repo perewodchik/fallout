@@ -6,6 +6,8 @@ import { VOICE_TAPES, ZOTOV_JOURNALS } from '../../../packages/shared/src/legend
 import { net } from './net';
 import { phosphor } from './settings';
 import { goals } from './Compass';
+import { drawMark, markColor } from './Marks';
+import { PAL } from './style/palette';
 
 type Lv = 1 | 2 | 3 | 4 | 6 | 7 | 8 | 9 | 10 | 11;
 interface View { name: string; x0: number; x1: number; z0: number; z1: number; labels: [string, number, number][] }
@@ -87,6 +89,8 @@ export function PipMap() {
       // цели: ромб; за краем экрана — прижат к рамке
       const pulse = 1 + Math.sin(now / 260) * 0.18; g.globalAlpha = 1;
       for (const t of goals(lv)) { const x = Math.max(10, Math.min(W - 10, X(t.x))), z = Math.max(10, Math.min(H - 10, Z(t.z))), s = 7 * pulse; g.beginPath(); g.moveTo(x, z - s); g.lineTo(x + s, z); g.lineTo(x, z + s); g.lineTo(x - s, z); g.closePath(); g.fillStyle = '#020a06'; g.fill(); g.fillStyle = col; g.lineWidth = 2.5; g.stroke(); g.fillRect(x - 1.5, z - 1.5, 3, 3); }
+      // метки отряда: значок и чья
+      for (const m of net.marks) if (levelAt(m.x) === lv) { g.globalAlpha = 1; const x = Math.max(12, Math.min(W - 12, X(m.x))), z = Math.max(12, Math.min(H - 12, Z(m.z))); g.beginPath(); g.arc(x, z, 12, 0, 7); g.fillStyle = PAL.leafDark; g.fill(); drawMark(g, m, x, z, 8); g.fillStyle = markColor(m); g.font = '700 10px Iosevka, monospace'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(m.danger ? 'ОПАСНО' : net.roster.get(m.by)?.name ?? '', x, z + 19); g.fillStyle = g.strokeStyle = col; }
       if (lv === 4 && net.quest.flags.order_trial && !net.quest.flags.order_core) text('РАЗБИТЫЙ ДОЗОР', PATROL.x, PATROL.z + 16 / o.k, 11);
       // люди: стрелка по взгляду
       const man = (x: number, z: number, yaw: number, cl: string, big: boolean, down: boolean, name = '') => { if (levelAt(x) !== lv) return; const s = big ? 9 : 7; g.globalAlpha = 1; g.save(); g.translate(X(x), Z(z)); g.rotate(-yaw); g.fillStyle = cl; g.strokeStyle = '#020a06'; g.lineWidth = 2; g.beginPath(); if (down) { g.rect(-s * 0.6, -s * 0.6, s * 1.2, s * 1.2); } else { g.moveTo(0, -s); g.lineTo(s * 0.72, s * 0.8); g.lineTo(0, s * 0.35); g.lineTo(-s * 0.72, s * 0.8); } g.closePath(); g.stroke(); g.fill(); g.restore(); g.strokeStyle = g.fillStyle = col; if (name) text(name, x, z + 15 / o.k, 10); };

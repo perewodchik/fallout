@@ -7,6 +7,9 @@ import { useUI } from './store';
 import { net } from './net';
 import { look, locked, onKey, kb, release } from './input';
 import { Compass } from './Compass';
+import { MarkLayer } from './Marks';
+import { EmoteWheel } from './Emotes';
+import { Hints } from './hints';
 import { PlaceBanner } from './Places';
 import { Pause, modalOpen } from './Pause';
 import { Chat, KlodRow } from './chat';
@@ -142,7 +145,7 @@ export function Overlay() {
       {v.state === PS.Ok && hits.current.filter(h => now - h.at < 1000).map(h => { const a = Math.atan2(h.x - net.me.x, -(h.z - net.me.z)) + look.yaw; return <i key={h.at} className="hitfrom" style={{ transform: `rotate(${a}rad)`, opacity: 1 - (now - h.at) / 1000 }} />; })}
       <div className={`pulsefx${v.pulse || (combatUI.pulseTarget >= 0 && now < combatUI.pulseUntil) ? ' on' : ''}`} />
       {now - combatUI.syncAt < 1600 && <div className="banner">СИНХРОННЫЙ ЗАЛП</div>}
-      <PlaceBanner />
+      <MarkLayer /><EmoteWheel /><Hints /><PlaceBanner />
       {combatUI.loading && <><div className="ridefade" /><div className="ridelabel mid">УБЕЖИЩЕ 67<br /><small>прогреваем лампы…</small></div></>}
       {combatUI.ride && <><div className="ridefade" style={{ opacity: combatUI.fade }} /><div className="ridelabel">{combatUI.ride}</div></>}
       <Transit />
