@@ -6,6 +6,7 @@ import { GROUND, terrainAt } from './ground.ts';
 import { IZDELIE } from './legends/izdelie.ts';
 import { SURF, ROAD, SURF_SPAWN, OVERLOOK, RIVER } from './surface.ts';
 import { PATHS, PAVED, PLACES } from './places.ts';
+import { PADS, KUPOL } from './legends/m12.ts';
 import { ZENIT } from './legends/m10.ts';
 import { DAM } from './legends/m14.ts';
 import { PARKING, RAMPS } from './vehicles.ts';
@@ -91,7 +92,7 @@ const CONTENT = (() => {
   for (const r of RAMPS) { const along = Math.abs(Math.cos(r.yaw)) > 0.5; rect.push([r.x, r.z, along ? 4 : 25, along ? 25 : 4]); }
   for (const [x, z] of SURF_SPAWN) add(x, z, 2); add(...OVERLOOK, 4); add(...(TRAFFIC_POS as P), 2);
   rect.push([BASE_CX, BASE_CZ, BASE.size * CELL / 2 + 1, BASE.size * CELL / 2 + 1], [STATION.x + 0.5, STATION.z, 5.5, 9]);
-  for (const [x, z] of ROAD_SIGNS) add(x, z, 2); rect.push([DAM.x, DAM.z - 2, 20, 14], [...DAM.camp, 9, 8], [ZENIT.x - 4, ZENIT.z + 3, 13, 20]);   // двор ГЭС и лагерь ровные
+  for (const [x, z] of ROAD_SIGNS) add(x, z, 2); rect.push([DAM.x, DAM.z - 2, 20, 14], [...DAM.camp, 9, 8], [ZENIT.x - 4, ZENIT.z + 3, 13, 20], [KUPOL.x - 3, KUPOL.z, 14, 13], ...PADS.map((p): [number, number, number, number] => [p.x, p.z, 7, 7]));   // двор ГЭС и лагерь ровные
   const C = 3, nx = Math.ceil((SURF.x1 - SURF.x0) / C) + 2, nz = Math.ceil((SURF.z1 - SURF.z0) / C) + 2, d = new Float32Array(nx * nz);
   // каждая постройка метит только клетки вокруг себя: дальше FAR расстояние никому не нужно
   const near = new Float32Array(nx * nz).fill(FAR);

@@ -6,6 +6,7 @@ import type { DlgNode, DlgOption, Interactable, NpcLook } from '../mission.ts';
 import type { NpcReaction } from './reactions.ts';
 import { ramp } from '../ramps.ts';
 import { S } from '../stages.ts';
+import { m12Credits } from './m12.ts';
 import { M10_DWELLERS, m10Credits } from './m10.ts';
 import { m09Credits } from './m09.ts';
 import { VERA_LOOK, type Dweller12 } from '../vaults/v12.ts';
@@ -83,6 +84,7 @@ const SISTER = L('f', 0, 'Hair_SimpleParted', '#e8dcc0', '#e6ece6', '#d9381e', {
 export const ALLIES14: { flag: string; why: string }[] = [
   { flag: 'm14_a_sun', why: 'Роботы Директора держат ворота: первая волна вдвое меньше' }, { flag: 'm14_a_union', why: 'Шериф держит западный лаз: второй волны не будет' },
   { flag: 'm14_a_guard', why: 'Дроны Опекуна закрыли галерею: в зале людей Синдиката не будет' }, { flag: 'm14_a_vaults', why: 'Остап подписал вентили' },
+  { flag: 'm14_a_heli', why: '«Стрекоза» висит над двором с пулемётом: первая волна меньше' }, { flag: 'm14_a_reg', why: 'В реестре «Купол-Строя» нашлась схема: вентили подписаны' },
   { flag: 'm14_a_gal', why: 'Галина Лучинская приехала сама: Катализатор греется вдвое быстрее' },
   { flag: 'm14_a_67', why: 'Люди из Убежища 67 держат аварийный клапан: на второй времени больше' },
 ];
@@ -159,7 +161,7 @@ export const M14_DIALOGS: Record<string, Record<string, DlgNode>> = {
 };
 export function m14Start(npc: string, f: Record<string, unknown>): string | null {
   if (npc === 'm14_vera') return f.m14_camp ? 'hub' : null;
-  if (npc === 'm14_vera_hall') return f.z13_letters && !f.m14_letter ? 'letters' : f.m14_a_vaults && !f.m14_valves ? 'mark' : null;
+  if (npc === 'm14_vera_hall') return f.z13_letters && !f.m14_letter ? 'letters' : (f.m14_a_vaults || f.m14_a_reg) && !f.m14_valves ? 'mark' : null;
   return null;
 }
 export const READ14: Record<string, [string, string]> = {
@@ -202,6 +204,7 @@ export function credits14(f: Record<string, unknown>, w: Record<string, unknown>
     f.v12_tact_done ? 'Вальс доиграли до конца. Дальше сами.' : 'Вальс всё так же обрывается на сто двенадцатом такте.'] });
   const v: string[] = []; if (f.v174_open) v.push('Убежище 174 досчитало до нуля и вышло на солнце.'); if (f.m13_arg_can156) v.push('В 156-м сняли портрет и открыли дверь.'); if (f.m13_arg_can163) v.push('Спящие 163-го проснулись и ищут озеро.'); if (v.length) out.push({ title: 'Другие двери', lines: v });
   const home = m09Credits(f, w); if (home.length) out.push({ title: 'Убежище 67', lines: home });
+  const fly = m12Credits(f, w); if (fly.length) out.push({ title: '«Стрекоза»', lines: fly });
   const inn = m10Credits(f, w); if (inn.length) out.push({ title: 'Отель «Зенит»', lines: inn });
   const m: string[] = []; if (f.volna_reply) m.push('«Волна» больше не говорит в пустоту.'); if (w.m11_sun === 'dark') m.push('Над «Прогрессом» погасло солнце. Зажгли фонари, оказалось уютнее.'); else if (w.m11_sun) m.push('Солнце «Прогресса» светит с перерывами на ночь.'); if (f.m07_done) m.push(f.kingDead ? 'На «Колесе» новый король. Старый был громче.' : 'Король Покрышек гонит самогон в обычном ведре и жалуется на вкус.'); if (w.union_treaty === 'signed_all') m.push('Водный договор повесили в рамку. Рамка крепче договора, но держатся оба.'); if (m.length) out.push({ title: 'Долина', lines: m });
   out.push({ title: 'Вера Сомова', lines: ['Протирает манометры. Кассету № 13 начинала трижды и трижды стирала.', 'На ней только шум воды.'] });

@@ -47,7 +47,7 @@ export class M14 {
   private fight() {
     if (this.w.m14_syndicate !== 'fight' || this.f.m14_yard) return; const ps = this.yard; if (!ps.length) { if (this.spawned.size) { this.drop(YARD); this.spawned.clear(); } return; }
     const wave = (k: string, n: number, at: [number, number][]) => { this.spawned.add(k); n = Math.max(1, Math.round(n * this.r.scale()[1])); for (let i = 0; i < n; i++) this.wake(YARD, i % 3 === 1 ? 'synd_rifle' : 'synd_smg', at[i % at.length][0] + Math.floor(i / at.length) * 0.9, at[i % at.length][1], ps); };
-    if (!this.spawned.has('w1')) { wave('w1', this.f.m14_a_sun ? 2 : 4, [[1429, -245.6], [1436.4, -241], [1440, -248], [1433.4, -247]]); if (this.f.m14_a_sun) this.say('Постовой Директора', 'Граждане нарушают режим завтрашнего дня. Двое задержаны до завтра.'); return; }
+    if (!this.spawned.has('w1')) { if (this.f.m14_a_heli) this.say('Крановщик Шуруп (рация)', 'Прикрываю сверху! Голову не поднимайте!'); wave('w1', Math.max(1, (this.f.m14_a_sun ? 2 : 4) - (this.f.m14_a_heli ? 2 : 0)), [[1429, -245.6], [1436.4, -241], [1440, -248], [1433.4, -247]]); if (this.f.m14_a_sun) this.say('Постовой Директора', 'Граждане нарушают режим завтрашнего дня. Двое задержаны до завтра.'); return; }
     if (this.foes(YARD).length) return;
     if (!this.spawned.has('w2') && !this.f.m14_a_union && !this.f.m14_flank) { wave('w2', 3, [[1417, -244.6], [1416, -242.6], [1415, -246]]); this.m.say('Вера', 'С запада! Они лезут через сетку!'); return; }
     if (this.f.m14_a_union) this.say('Шериф Колт', 'Западный лаз наш. Тут ещё трое лежат и думают о жизни.');

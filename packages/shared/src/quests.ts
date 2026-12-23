@@ -17,6 +17,7 @@ import { COURT_TRIBUNE_POS } from './legends/case.ts';
 import { L04_NYURA_POINT } from './legends/letters.ts';
 import { ARK_BUNKER } from './legends/growth.ts';
 import { M03_AT, M06_AT, M07_AT, M07_RACE_POINTS, M07_RACE_TIME, VERA_TAPES } from './legends/storyMissions.ts';
+import { m12Goal } from './legends/m12.ts';
 import { m10Goal } from './legends/m10.ts';
 import { m09Goal } from './legends/m09.ts';
 import { TAGS12, V12_INTERACT } from './vaults/v12.ts';
@@ -587,8 +588,14 @@ const zenit = ({ flags: f, legends: w }: QuestCtx): SideQuest | null => {
   r.log = [f.m10_cellar && (w?.m10_sewer === 'bell' ? 'Коллектор заварили, Лёве оставили колокольчик' : 'Коллектор взорвали'), f.m10_water && 'Вентиль отеля открыт', f.m10_met && 'Порядок частей ЖИВИЦЫ: Катализатор, Регулятор, Ядро', f.m10_danced && !f.m10_goes && 'Галине можно отнести письма из квартиры 58'].filter((x): x is string => !!x); return r;
 };
 
+const dragonfly = ({ flags: f, legends: w }: QuestCtx): SideQuest | null => {
+  if (!f.m12_call) return null; const s = m12Goal(f, 400); if (s && !f.m13_door && !f.m13_done) return null;
+  const r = q('dragonfly', 'Стрекоза', !s ? ['done', '«Стрекоза» летает между четырьмя площадками', ''] : [s.id, s.goal, s.hint, s.at[0]]);
+  r.log = [f.m12_papers && 'ЖИВИЦУ приказали разобрать: чистая вода мешала продавать места в убежищах', f.m12_fixed && 'Вертолёт починили под дронами Опекуна', f.m12_loaded && (w?.m12_load === 'archive' ? 'Увезли реестр убежищ' : 'Увезли пулемёт, реестр остался дронам')].filter((x): x is string => !!x); return r;
+};
+
 const QUESTS: ((c: QuestCtx) => SideQuest | null)[] = [
-  home67, zenit, tact12, tags12, real12,
+  home67, zenit, dragonfly, tact12, tags12, real12,
   m03, m06, m07, m08, l01, l02, l03, l04, l06, altyn, borrowed, z01, z02, z03, z04, z05, z06, z07, z08, z09, z10, z11, z12, z13, z14, rfSheriff, rfMayor, rfBar, v156, v174, v189, v163,
   ({ flags: f }) => !(f.order_seen || f.order_pass || f.order_trial || f.order_in) ? null : q('order', 'Стальной Купол',
     f.order_suit ? ['done', 'Вы — послушники Ордена, и «Молот» вам впору', ''] :

@@ -1,7 +1,7 @@
 // Места пустоши (M6.5): кражи и розыск в поселениях, карманы, замки, клетки на Колесе, колодец желаний, задания старост,
 // торговый обоз на дороге. Данные — packages/shared/src/places.ts; документы — docs/systems/crime.md, docs/locations/*.md
 import { SONG, TREE, type Note, FORT, POST, inPost, setFort, setPost3, ENEMIES, ES, PS, DWELLERS, TOWNS, POCKETS, PLACE_DIALOGS, PLACE_WILD, WHEEL_GROUPS, WHEEL, WHEEL_RZHAVY, HMYR_BOSS_POS, HMYR_ZONE, SHOPS, CONVOY_PACK, WITNESS, ITEMS, INTERACT, wantedFlag, pocketChance, dwellerOf, levelAt,
-  dwellerPosAt, IZDELIE_BELL_WINDOW, IZDELIE_SCHEDULES, V156_SCHEDULES, V189_SCHEDULES, V163_DWELLERS, v174Start, V174_SCHEDULES, V12_SCHEDULES, m09Start, m10Start, m13Start, m14Start, isBetween,
+  dwellerPosAt, IZDELIE_BELL_WINDOW, IZDELIE_SCHEDULES, V156_SCHEDULES, V189_SCHEDULES, V163_DWELLERS, v174Start, V174_SCHEDULES, V12_SCHEDULES, m09Start, m10Start, m12Start, m13Start, m14Start, isBetween,
   type Town, type Interactable, type Container } from '@db/shared';
 import type { WorldRoom, Player, Enemy } from './WorldRoom.ts';
 import type { Mission } from './Mission.ts';
@@ -9,6 +9,7 @@ import { Volna } from './legends/Volna.ts';
 import { VOLNA } from '@db/shared';
 import { M11 } from './legends/M11.ts';
 import { M09Quest } from './legends/M09.ts';
+import { M12Quest } from './legends/M12.ts';
 import { M10Quest } from './legends/M10.ts';
 import { M13 } from './legends/M13.ts';
 import { M14 } from './legends/M14.ts';
@@ -32,10 +33,11 @@ export class Towns {
   readonly m11: M11;
   readonly m09: M09Quest;
   readonly m10: M10Quest;
+  readonly m12: M12Quest;
   readonly m13: M13;
   readonly m14: M14;
   readonly story: StoryMissions;
-  constructor(private m: Mission, private room: WorldRoom) { this.volna = new Volna(m, room); this.m11 = new M11(m, room); this.m09 = new M09Quest(m, room); this.m10 = new M10Quest(m, room); this.m13 = new M13(m, room); this.m14 = new M14(m, room); this.story = new StoryMissions(m, room); }
+  constructor(private m: Mission, private room: WorldRoom) { this.volna = new Volna(m, room); this.m11 = new M11(m, room); this.m09 = new M09Quest(m, room); this.m10 = new M10Quest(m, room); this.m12 = new M12Quest(m, room); this.m13 = new M13(m, room); this.m14 = new M14(m, room); this.story = new StoryMissions(m, room); }
 
   wanted(t: Town | undefined) { return !!t && !!this.m.flags[wantedFlag(t)]; }
   /** Жители, которых сейчас видно (пленники ушли, Сенька дома — только с флагом) */
@@ -172,6 +174,7 @@ export class Towns {
     }
     if (it.id.startsWith('volna_') && !it.npc) { const why = this.volna.use(p, it); return why ? deny(why) : true; }
     if (it.id.startsWith('m09_')) { const why = this.m09.use(p, it); return why === null ? false : why ? deny(why) : true; }   // возвращение в Убежище 67
+    if (it.id.startsWith('m12_')) { const why = this.m12.use(p, it); return why === null ? false : why ? deny(why) : true; }   // башня и «Стрекоза»
     if (it.id.startsWith('m10_')) { const why = this.m10.use(p, it); return why === null ? false : why ? deny(why) : true; }   // отель «Зенит»
     if (it.id.startsWith('m14_')) { const why = this.m14.use(p, it); return why === null ? false : why ? deny(why) : true; }   // плотина «Ясное»
     if (/^(m13|v12)_/.test(it.id)) { const why = this.m13.use(p, it); return why === null ? false : why ? deny(why) : true; }   // Убежище 12
@@ -294,6 +297,7 @@ export class Towns {
     if (it.id.startsWith('zo_')) { this.m.plateau.opening.complete(p, it.id); return true; }   // счётный пост и помост Открытия
     if (it.id.startsWith('m11_')) { this.m11.complete(p, it.id); return true; }
     if (it.id.startsWith('m09_')) { this.m09.complete(p, it.id); return true; }
+    if (it.id.startsWith('m12_')) { this.m12.complete(p, it.id); return true; }
     if (it.id.startsWith('m10_')) { this.m10.complete(p, it.id); return true; }
     if (it.id.startsWith('m14_')) { this.m14.complete(p, it.id); return true; }
     if (/^(m13|v12)_/.test(it.id)) { this.m13.complete(p, it.id); return true; }
@@ -466,6 +470,7 @@ export class Towns {
     const dream = this.room.vaults.dream.startNode(npc); if (dream) return dream;   // сон Убежища 163
     if (npc.startsWith('v174_')) { this.room.vaults.count.mirror(); return v174Start(npc, this.m.flags) ?? 'start'; }   // Убежище 174
     if (npc.startsWith('m09_')) return m09Start(npc, this.m.flags) ?? 'start';
+    if (npc.startsWith('m12_')) return m12Start(npc, this.m.flags) ?? 'start';
     if (npc.startsWith('m10_')) return m10Start(npc, this.m.flags) ?? 'start';
     if (npc.startsWith('m14_')) return m14Start(npc, this.m.flags) ?? 'start';
     if (/^(m13|v12)_/.test(npc)) return m13Start(npc, this.m.flags) ?? 'start';   // Убежище 12
@@ -491,6 +496,7 @@ export class Towns {
     if (end.startsWith('volna_')) { this.volna.dialogEnd(end); return; }
     if (end.startsWith('m11_')) { this.m11.dialogEnd(end, sp); return; }
     if (end.startsWith('m09_')) { this.m09.dialogEnd(end, sp); return; }
+    if (end.startsWith('m12_')) { this.m12.dialogEnd(end, sp); return; }
     if (end.startsWith('m10_')) { this.m10.dialogEnd(end, sp); return; }
     if (end.startsWith('m14_')) { this.m14.dialogEnd(end, sp); return; }
     if (/^(m13|v12)_/.test(end)) { this.m13.dialogEnd(end, sp); return; }
@@ -662,7 +668,7 @@ export class Towns {
   private walkT = 0;
   private walkers = [...Object.keys(IZDELIE_SCHEDULES), ...Object.keys(V156_SCHEDULES), ...Object.keys(V189_SCHEDULES), ...V163_IDS, ...Object.keys(V174_SCHEDULES), ...Object.keys(V12_SCHEDULES)].flatMap(id => { const d = DWELLERS.find(x => x.id === id); return d ? [{ d, talk: INTERACT.find(i => i.id === `talk_${id}`), pock: INTERACT.find(i => i.id === `pocket_${id}`) }] : []; });
   update() {
-    this.volna.update(); this.m11.update(); this.m09.update(); this.m10.update(); this.m13.update(); this.m14.update(); this.story.update();
+    this.volna.update(); this.m11.update(); this.m09.update(); this.m10.update(); this.m12.update(); this.m13.update(); this.m14.update(); this.story.update();
     const r = this.room, ps = [...r.players.values()].filter(p => p.state === PS.Ok && levelAt(p.s.x) === 4); this.fort(ps); this.post(ps); this.wheel(ps); this.hmyr(ps); this.zhgut(ps);
     // Сдвигаем точки взаимодействия жителей с распорядком (Изделие) по часам долины
     if (!this.walkT && this.m.flags.hutor_job && !this.m.flags.hutor_pests_done && ps.some(p => Math.hypot(p.s.x - 1269, p.s.z - 623) < 70)) this.hutorPests();

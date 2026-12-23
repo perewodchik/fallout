@@ -1,5 +1,5 @@
 // Кто на каком стуле сидит и кто играет на пианино. Список мест — packages/shared/src/chairs.ts; лишние стулья присылает клиент.
-import { CHAIRS, PS, TUNES, WORLD, floorAt, levelAt, parkSeat, parkExit, canLeave, parkDark, parkClock, type Chair, type Sit } from '@db/shared';
+import { CHAIRS, PS, TUNES, WORLD, floorAt, levelAt, parkSeat, parkExit, canLeave, parkDark, parkClock, heliExit, heliParse, heliSeat, type Chair, type Sit } from '@db/shared';
 import type { Player, WorldRoom } from './WorldRoom.ts';
 
 export class Chairs {
@@ -17,6 +17,10 @@ export class Chairs {
   /** Встаёт: шаг вперёд, чтобы не застрять в мебели */
   leave(id: string, force = false) {
     const c = this.on_.get(id); if (!c) return;
+    if (heliParse(c.park)) {   // «Стрекоза»: на ходу не выходят (M12.ts сам высаживает)
+      if (!force) { if (this.r.now() - (this.nagAt.get(id) ?? -1e9) > 2500) { this.nagAt.set(id, this.r.now()); this.r.fx.push({ k: 'deny', id: 'sit', to: id, text: 'Выйдете, когда сядем' }); } return; }
+      this.on_.delete(id); const s = this.r.players.get(id)?.s; if (s) { const [x, y, z] = heliExit(c.park!); Object.assign(s, { x, y, z, vx: 0, vy: 0, vz: 0, ground: true }); } this.sync(); return;
+    }
     if (c.park) {   // аттракцион: с колеса сходят только у площадки; встают рядом с местом, а не в нём
       const dark = parkDark(k => this.r.legends.get(k)), t = parkClock(this.r.now() / 1000, dark), s = this.r.players.get(id)?.s, p = this.r.players.get(id);
       if (!force && !dark && !canLeave(c.park, t) && p && p.state === PS.Ok) { if (this.r.now() - (this.nagAt.get(id) ?? -1e9) > 2500) { this.nagAt.set(id, this.r.now()); this.r.fx.push({ k: 'deny', id: 'sit', text: 'Дверь кабины откроют внизу, у площадки' }); } return; }
@@ -49,7 +53,7 @@ export class Chairs {
   update(dt: number) {
     // едущие места: седок движется с кабиной или лошадкой (клиент рисует то же по времени сервера)
     const now = parkClock(this.r.now() / 1000, parkDark(k => this.r.legends.get(k)));   // без тока кабины стоят; сойти можно сразу (служитель спустит)
-    for (const [id, c] of this.on_) { if (!c.park) continue; const q = parkSeat(c.park, now), p = this.r.players.get(id); if (!q) continue; c.x = q.x; c.z = q.z; c.y = q.y; c.h = q.h; c.yaw = q.yaw; if (p) Object.assign(p.s, { x: q.x, y: q.y, z: q.z, vx: 0, vy: 0, vz: 0, ground: true }); }
+    for (const [id, c] of this.on_) { if (!c.park) continue; const q = heliSeat(c.park, this.r.now() / 1000) ?? parkSeat(c.park, now), p = this.r.players.get(id); if (!q) continue; c.x = q.x; c.z = q.z; c.y = q.y; c.h = q.h; c.yaw = q.yaw; if (p) Object.assign(p.s, { x: q.x, y: q.y, z: q.z, vx: 0, vy: 0, vz: 0, ground: true }); }
     for (const [id] of this.on_) { const p = this.r.players.get(id); if (id !== 'klod' && (!p || p.state !== PS.Ok || p.carriedBy || p.ride)) { this.on_.delete(id); this.sync(); } }
     const t = this.tune; if (!t) return; const d = TUNES.find(q => q.id === t.id)!; if ((t.t -= dt) > 0) return; const q = d.notes[t.i++]; if (!q) { this.tune = null; return; } if (q[0]) this.play(t.who, q[0]); t.t += q[1] * 60 / d.bpm;
   }
