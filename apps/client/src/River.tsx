@@ -7,6 +7,7 @@ import { DECK, RIVER, SURF, noise2, wildRng } from '@db/shared';
 import { meterBox, pbr } from './pbr';
 import { SKY } from './Sky';
 import { net } from './net';
+import { PAL } from './style/palette';
 
 export const WATER_Y = -0.55;
 /** На сколько метров от берега отступает вода: кромка неровная, с мысами и заводями */
@@ -20,7 +21,7 @@ export const bankY = (x: number, into: number, north: boolean) => {
 /** Вода реки; area — другая вода теми же волнами (водохранилище над плотиной): x0, x1, z0, z1, высота */
 export function Water({ area }: { area?: [number, number, number, number, number] }) {
   const mat = useMemo(() => {
-    const m = new THREE.MeshStandardMaterial({ color: '#2f3a2c', roughness: 0.16, metalness: 0, transparent: true, envMapIntensity: 0.9, depthWrite: false }), u = { uT: { value: 0 }, uClean: { value: net.quest.flags.m14_done ? 1 : 0 }, uZ: { value: area ? new THREE.Vector2(area[2], area[3]) : new THREE.Vector2(RIVER.z0, RIVER.z1) } }; m.userData.u = u;
+    const m = new THREE.MeshStandardMaterial({ color: PAL.leafDark, roughness: 0.16, metalness: 0, transparent: true, envMapIntensity: 0.9, depthWrite: false }), u = { uT: { value: 0 }, uClean: { value: net.quest.flags.m14_done ? 1 : 0 }, uZ: { value: area ? new THREE.Vector2(area[2], area[3]) : new THREE.Vector2(RIVER.z0, RIVER.z1) } }; m.userData.u = u;
     m.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, u);
       sh.vertexShader = 'varying vec3 vW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.)).xyz;');

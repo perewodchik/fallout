@@ -101,8 +101,8 @@ const MELEE = { weapon: 'baton', bracelet: false };
 function humanLook(id: number, type: string): Look {
   if (type === 'hvat') return { sex: 'm', skin: SKIN_TONES[2], hair: 'Hair_Buzzed', hairColor: '#3b2416', beard: true, suit: '#2a3340', trim: '#c9a227', num: '01', height: 1.06, build: 1, dirt: 0.2 };
   // рейдеры пустоши (M4): рваная кожа и ржавчина, без номера убежища; Шипастый — громила с бородой
-  if (type === 'orderly') return { sex: id % 2 ? 'f' : 'm', skin: SKIN_TONES[1], hair: id % 2 ? 'Hair_SimpleParted' : 'Hair_Buzzed', hairColor: '#e8dcc0', beard: false, suit: '#e6ece6', trim: '#d9381e', num: '12', height: 1.04, build: 0.7, dirt: 0 };   // Убежище 12: одинаковые и чистые
-  if (type.startsWith('synd')) return { sex: id % 3 ? 'm' : 'f', skin: SKIN_TONES[(id * 5) % 6], hair: id % 3 ? 'Hair_SimpleParted' : 'Hair_Long', hairColor: '#1a1008', beard: id % 4 === 1, suit: PAL.navy, trim: PAL.mustard, num: '', height: 1.02, build: 0.7, dirt: 0.1 };   // Синдикат: костюм и золотая кайма
+  if (type === 'orderly') return { sex: id % 2 ? 'f' : 'm', skin: SKIN_TONES[1], hair: id % 2 ? 'Hair_SimpleParted' : 'Hair_Buzzed', hairColor: PAL.cream, beard: false, suit: PAL.lampCold, trim: PAL.danger, num: '12', height: 1.04, build: 0.7, dirt: 0 };   // Убежище 12: одинаковые и чистые
+  if (type.startsWith('synd')) return { sex: id % 3 ? 'm' : 'f', skin: SKIN_TONES[(id * 5) % 6], hair: id % 3 ? 'Hair_SimpleParted' : 'Hair_Long', hairColor: PAL.scorch, beard: id % 4 === 1, suit: PAL.navy, trim: PAL.mustard, num: '', height: 1.02, build: 0.7, dirt: 0.1 };   // Синдикат: костюм и золотая кайма
   if (type === 'spiky') return { sex: 'm', skin: SKIN_TONES[3], hair: 'Hair_Long', hairColor: '#1a1008', beard: true, suit: '#3a2418', trim: '#8a8a8a', num: '', height: 1.1, build: 1, dirt: 0.9 };
   // ополчение поселений: латаные куртки, повязка цвета поселения; Король Покрышек — громила; обоз — торговец и охрана
   if (type === 'militia') return { sex: id % 3 === 1 ? 'f' : 'm', skin: SKIN_TONES[(id * 3) % 7], hair: id % 3 === 1 ? 'Hair_BuzzedFemale' : ['Hair_SimpleParted', 'Hair_Buzzed'][id % 2], hairColor: ['#3a2a1a', '#6a4a2a', '#1c1410'][id % 3],
