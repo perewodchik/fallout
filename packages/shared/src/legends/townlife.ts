@@ -8,7 +8,7 @@ const SIZE: Record<string, [number, number, number]> = {
   wood: [2, 0.7, 1.1], bench: [1.8, 0.5, 0.5], hay: [2.2, 2.2, 1.8], coop: [2.2, 1.5, 1.5], cart: [2.8, 1.5, 1.1], apple: [0.5, 0.5, 3], tank: [2.2, 2.2, 6], outhouse: [1.2, 1.2, 2.3], table: [2.8, 1.5, 0.8],
   shack: [6, 2.6, 2.7], stack: [6, 2.6, 5.4], heap: [5, 4, 3], heapBig: [9, 7, 5], noodle: [4, 1.2, 1], crane: [2.4, 2.4, 12], slide: [3.4, 0.9, 1.6], busstop: [4, 1.4, 2.4], flag: [0.4, 0.4, 6], swing: [3, 1, 2.2], booth: [1.1, 1.1, 2.3],
   tent: [4, 3, 2.2], crates: [2.4, 1.6, 1.6], target: [1, 0.4, 1.8], truck: [2.5, 6.2, 2.6], hive2: [0.8, 0.8, 1], press: [1, 1, 1.2], scrapPress: [2.8, 2.2, 2.6], pipes: [4, 1.4, 1], barrels: [1.4, 1.4, 1], still: [1.6, 1, 1.8], pole: [0.25, 0.25, 5], board: [2.4, 0.25, 2.1], sofaSet: [2.1, 0.9, 1], poems: [2.7, 0.35, 1.7], scare: [0.6, 0.3, 2],
-  lavka: [3.6, 1.2, 1.05], larder: [3, 0.6, 2.2], sacks: [1.7, 1.2, 1.1], scales: [0.8, 0.8, 1.3], bunkBed: [2, 0.9, 1.8], potStove: [0.8, 0.8, 1.7], cards: [1.1, 1.1, 0.8], workbench: [2.6, 0.75, 1], hoist: [1.7, 1.7, 2.3], tyrePile: [1.5, 1.5, 1.4], bigWheel: [5, 1, 7.6],
+  lavka: [3.6, 1.2, 1.05], larder: [3, 0.6, 2.2], sacks: [1.7, 1.2, 1.1], scales: [0.8, 0.8, 1.3], bunkBed: [2, 0.9, 1.8], potStove: [0.8, 0.8, 1.7], cards: [1.1, 1.1, 0.8], workbench: [2.6, 0.75, 1], hoist: [1.7, 1.7, 2.3], tyrePile: [1.5, 1.5, 1.4], bigWheel: [5, 1, 7.6], rag: [0.3, 0.3, 4.4],
 };
 /** Предмет: вид, место, поворот (только четвертями у больших), вариант цвета */
 export type Thing = [kind: string, x: number, z: number, r?: number, v?: number];
@@ -19,6 +19,8 @@ export const MARKET_STALLS: [number, string][] = [[1296, 'm_zahar'], [1304, 'm_f
 export const THINGS: Record<string, Thing[]> = {
   // «Колесо»: барак (342, −22), мастерская (346, 22) и само колесо за троном — его видно с дороги поверх стены
   wheel: [
+    // аллея от ворот к трону: шесты с тряпками, между ними вкопанные покрышки
+    ...[351.5, 338.5, 329.5, 321.5].flatMap((x, i): Thing[] => [['rag', x, -4.6, 0, i], ['rag', x, 4.6, 0, i + 1]]), ...[347, 325.5, 314.5].flatMap((x): Thing[] => [['tyreRow', x, -4.6], ['tyreRow', x, 4.6]]),
     ['bigWheel', 304, 1.6, Q],
     ['bunkBed', 339.4, -24.3], ['bunkBed', 341.8, -24.3, 0, 1], ['bunkBed', 344.2, -24.3, 0, 2], ['potStove', 345.3, -21.6], ['cards', 339.6, -21.4],
     ['workbench', 347.9, 24.4, Math.PI], ['hoist', 344.4, 22.8], ['tyrePile', 349, 20.4], ['tyrePile', 343, 24.1, 0, 1],
