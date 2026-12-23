@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PLATEAU_X0, insideExpo } from '@db/shared';
-import { INTERACT, at, go, quest, room, run, said, talk, until, use, type O } from './cityTest.ts';
+import { INTERACT, at, go, offers, quest, room, run, said, talk, until, use, type O } from './cityTest.ts';
 
 const arrive = (o: O) => { at(o.a, PLATEAU_X0, 125); run(o, 0.6); assert.ok(o.m.flags.z01_seen); assert.equal(quest(o, 'z01')?.step, 'in'); assert.equal(quest(o, 'z01')?.ways?.length, 5); };
 const inside = (p: any) => insideExpo(p.s.x, p.s.z);
@@ -48,4 +48,8 @@ for (const sold of [false, true]) test(`Z01: лист миссии — паке�
 test('Z01: старый мир, где в городе уже были, — без нового дела и без второй награды', () => {
   const o = room(); o.leg.set('zavtra_entered', true); at(o.a, PLATEAU_X0, 125); run(o, 1); assert.ok(!o.m.flags.z01_seen && !quest(o, 'z01')); o.a.inv.zavtra_ticket = 1; use(o, 'zp_turn_in', 4); assert.ok(!o.a.inv.zavtra_chip);
   assert.ok(INTERACT.some(i => i.id === 'zn_pipe'));
+});
+
+test('Штраф и розыск гасят у кассира Сберкассы, а без розыска ответа нет', () => {
+  const o = room(1); assert.ok(!offers(o, 'zp_sber', 'штрафа')); o.leg.zavtra.applyRuleViolation(o.a, 'robots', 100); assert.ok(o.leg.get('zavtra_wanted')); o.a.inv.zavtra_chip = 150; talk(o, 'zp_sber', ['штрафа', 'Гасим']); assert.ok(!o.leg.get('zavtra_wanted')); assert.equal(o.a.inv.zavtra_chip, 50);
 });

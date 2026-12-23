@@ -23,7 +23,7 @@ function makeFixed(k: Kit) {
   const [bx, bz] = KEG_UP, B = W(bx); k.box('planks', B, 0.06, bz, 1.3, 0.12, 1.2); k.cyl('mustard', B, 0.66, bz, 0.5, 1.08, 0.5, 24); for (const y of [0.28, 0.66, 1.04]) k.cyl('steel', B, y, bz, 0.515, 0.05, 0.515, 24);
   k.cyl('dark', B, 1.205, bz, 0.44, 0.012, 0.44, 24); k.box('steel', B, 0.32, bz - 0.51, 0.36, 0.22, 0.03); for (const s of [0, 1]) k.cyl('white', B - 0.2 + s * 0.22, 1.27, bz + 0.12, 0.05, 0.12, 0.05, 12);
   // прожектор на гребне стены: стойка и скоба (сам корпус поворачивается)
-  const [lx, lz] = PIPE_LAMP, L = W(lx); k.cyl('steel', L, 9.25, lz, 0.09, 0.6, 0.14, 12); k.box('dark', L, 9.05, lz, 0.6, 0.1, 0.6);
+  const [lx, lz] = PIPE_LAMP, L = W(lx); k.cyl('steel', L, 9.25, lz, 0.09, 0.6, 0.14, 12); k.box('dark', L, 9.07, lz, 0.6, 0.1, 0.6);
 }
 const makeHead = (k: Kit) => { k.cyl('dark', 0, 0, 0, 0.3, 0.6, 0.36, 20, [Math.PI / 2, 0, 0]); k.cyl('steel', 0, 0, 0.3, 0.4, 0.06, 0.4, 20, [Math.PI / 2, 0, 0]); k.cyl('lampN', 0, 0, 0.335, 0.34, 0.02, 0.34, 20, [Math.PI / 2, 0, 0]); };
 

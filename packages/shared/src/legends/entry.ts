@@ -103,6 +103,9 @@ export const ENTRY_DIALOGS: Record<string, Record<string, DlgNode>> = {
 type Ext = Record<string, { who: string; options: DlgOption[]; nodes: Record<string, [text: string, end?: string, options?: DlgOption[]]> }>;
 /** Что Z01 добавляет знакомым людям (extendTalks в places.ts) */
 export const ENTRY_EXT: Ext = {
+  // штраф и розыск постовых гасят здесь: другого места в городе нет
+  zp_sber: { who: 'Кассир Римма Аркадьевна', options: [{ text: 'Мы насчёт штрафа. Постовые нас ищут.', ok: 'n_fine', needFlag: 'zavtra_wanted' }], nodes: {
+    n_fine: ['Штраф гасится здесь, жетонами, без сдачи. Четвертной минимум: бумага тоже денег стоит.', undefined, [{ text: 'Гасим.', ok: 'n_paid' }, { text: 'Позже.', ok: 'start' }]], n_paid: ['Квитанцию носите при себе. Постовые грамотные, но забывчивые.', 'z01_fine'] } },
   zf_junk: { who: 'Старьёвщик Мотя', options: [{ text: 'Есть бланки «Правды Завтра»?', ok: 'n_blank', needFlag: 'z01_seen', hideFlag: ['z01_blank', 'z01_press'] }], nodes: {
     n_blank: ['Пачка из растопки, с шапкой, чистые. Удостоверения рисовать? Пятнадцать крышек лист. Печать вам Гриня-шинник вырежет, у него рука твёрдая.', undefined, [{ text: 'Беру лист.', ok: 'n_got', pay: 15 }, ok('Не надо.')]],
     n_got: ['Аккуратнее, он один раз уже горел. И лицо туда надо. Студент в очереди у кассы рисует, за еду.', 'z01_blank'] } },

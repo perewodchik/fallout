@@ -16,7 +16,7 @@ import {
   type SekachState,
 } from '../../../../packages/shared/src/legends/casino.ts';
 import {
-  ARKASHA_RUMORS, COSMOS_HEIST_BOARD, GUIDE7_TOUR_STOPS, GUIDE7_UPGRADES, SPIRE_FLOORS, ZAVTRA,
+  COSMOS_HEIST_BOARD, GUIDE7_TOUR_STOPS, GUIDE7_UPGRADES, SPIRE_FLOORS, ZAVTRA,
   ZAVTRA_ENDINGS, ZAVTRA_EVENTS, ZAVTRA_QUESTS, ZAVTRA_RULES, ZAVTRA_SCHEDULE, directorLineForFlags,
   type HeistStageId, type MsgZavtraView, type TableShow, type SpireFloorId, type ZavtraEndingId, type ZavtraQuestId,
 } from '../../../../packages/shared/src/legends/zavtra.ts';
@@ -428,9 +428,6 @@ export class ZavtraController {
       case 'sportloto_play': this.cmdSportloto(p, msg); break;
 
       // Правила посещения, штрафы, слухи
-      case 'rule_violate': this.cmdViolateRule(p, msg); break;
-      case 'fine_pay': this.cmdPayFine(p); break;
-      case 'rumor_buy': this.cmdBuyRumor(p, msg); break;
 
       // Задания Z01–Z14
       case 'sync': this.sendView(p); break;
@@ -977,11 +974,8 @@ export class ZavtraController {
     this.say('Директор', rule.directorQuip);
   }
 
-  private cmdViolateRule(p: Player, msg: any) {
-    this.applyRuleViolation(p, String(msg.ruleId ?? 'litter'));
-  }
-
-  private cmdPayFine(p: Player) {
+  /** Штраф и розыск гасят в окошке Сберкассы (разговор z01_fine) */
+  payFine(p: Player) {
     if (this.finesDue <= 0 && this.wantedLevel === 0) return;
     const pay = Math.max(25, this.finesDue);
     if (!this.takeChipsOrCredit(p, 'cosmos', pay, false)) return;
@@ -989,15 +983,6 @@ export class ZavtraController {
     this.wantedLevel = 0;
     this.leg.set('zavtra_wanted', 0);
     this.say('Старшина', 'Квитанция погашена. Розыск снят. Приятного отдыха на Выставке «Прогресс-2077»!');
-  }
-
-  private cmdBuyRumor(p: Player, msg: any) {
-    const r = ARKASHA_RUMORS.find(x => x.id === msg.id) ?? ARKASHA_RUMORS.find(x => !this.rumors.has(x.id));
-    if (!r) { this.deny(p, 'Аркаша уже рассказал вам все городские слухи.'); return; }
-    if (!this.takeChipsOrCredit(p, 'cosmos', r.price, false)) return;
-    this.rumors.add(r.id);
-    this.leg.addCaseEntry({ id: `rumor_${r.id}`, caseId: r.hintQuest, title: `Слух Аркаши (${r.hintQuest})`, kind: 'note', body: r.text });
-    this.say('Аркаша (чистильщик обуви)', r.text);
   }
 
   // ——— ВСЕ 14 ЗАДАНИЙ Z01–Z14 ———
@@ -1093,7 +1078,7 @@ export class ZavtraController {
     return true;
   }
   /** Z06 в мире: Котлован получил деньги на оружие (ставка Гвоздя) — злость толпы растёт */
-  crowdAnger(n: number) { this.crowd.anger = Math.min(100, this.crowd.anger + n); }
+  crowdAnger(n: number) { this.crowd.anger = Math.max(0, Math.min(100, this.crowd.anger + n)); }
 
   private heistStats() {
     let preparedCount = 0;

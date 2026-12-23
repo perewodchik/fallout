@@ -110,6 +110,7 @@ export class Entry {
     const all = () => [...this.room.players.values()], item = (id: string, from: string) => { if (sp) this.room.give(sp, { [id]: 1 }, from); };
     const drop = (id: string) => { for (const q of all()) if (q.inv[id]) this.room.take(q, id, q.inv[id]); };
     switch (end) {
+      case 'z01_fine': if (sp) this.room.legends.zavtra.payFine(sp); break;
       case 'z01_blank': if (this.flag('z01_blank')) item('press_blank', 'Старьёвщик Мотя'); break;
       case 'z01_stamp': if (this.flag('z01_stamp')) item('press_stamp', 'Шинник Гриня'); break;
       case 'z01_photo': if (this.flag('z01_photo')) item('press_photo', 'Студент Ярик'); break;

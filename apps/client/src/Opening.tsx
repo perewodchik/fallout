@@ -42,13 +42,13 @@ const makeCutRibbon = (k: Kit) => { for (const s of [-1, 1]) { k.box('red', X0 +
 const makeScissors = (k: Kit) => { const [cx, cz] = OPEN_CUSHION, y = G.h + 1.06, X = W(cx); for (const s of [-1, 1]) { k.box('gold', X + s * 0.015, y, cz - 0.07, 0.03, 0.012, 0.26, s * 0.12); k.torus('gold', X + s * 0.05, y, cz + 0.11, 0.042, 0.011, [Math.PI / 2, 0, 0]); } };
 /** До того как распорядительница сняла чехол: тумба, пульт и стойки под брезентом, вокруг листья и ведро */
 const makeCover = (k: Kit) => {
-  const [cx, cz] = OPEN_CUSHION, [dx, dz] = OPEN_DESK; k.box('canvasG', W(cx), G.h + 0.58, cz, 0.7, 1.16, 0.7); k.box('canvasG', W(dx), G.h + 0.6, dz, 1.42, 1.2, 0.82);
+  const [cx, cz] = OPEN_CUSHION, [dx, dz] = OPEN_DESK; k.box('canvasG', W(cx), G.h + 0.595, cz, 0.7, 1.15, 0.7); k.box('canvasG', W(dx), G.h + 0.615, dz, 1.42, 1.19, 0.82);
   k.box('canvasG', X0, G.h + 0.68, R.z, R.x * 2 + 0.4, 1.36, 0.3);
 };
 /** Прожектор на мачте: корпус, линза, козырёк */
 const makeLamp = (k: Kit, s: number) => { const x = X0 + s * (G.mast - 0.6), z = ZB + 0.42; k.cyl('dark', x, 4.12, z, 0.24, 0.42, 0.19, 18, [Math.PI / 2 + 0.55, 0, 0]); k.cyl('steel', x, 4.0, z + 0.2, 0.26, 0.05, 0.26, 18, [Math.PI / 2 + 0.55, 0, 0]); k.box('dark', x, 4.32, z + 0.2, 0.4, 0.02, 0.24); };
 const lamp1 = (k: Kit) => makeLamp(k, -1), lamp2 = (k: Kit) => makeLamp(k, 1);
-const makeLens = (k: Kit) => { for (const s of [-1, 1]) k.cyl('lampN', X0 + s * (G.mast - 0.6), 3.98, ZB + 0.66, 0.21, 0.03, 0.21, 18, [Math.PI / 2 + 0.55, 0, 0]); };
+const makeLens = (s: number) => (k: Kit) => k.cyl('lampN', X0 + s * (G.mast - 0.6), 3.98, ZB + 0.66, 0.21, 0.03, 0.21, 18, [Math.PI / 2 + 0.55, 0, 0]), lens1 = makeLens(-1), lens2 = makeLens(1);
 /** Гирлянда бригады Кости: от мачты к мачте и к краям настила */
 const makeGarland = (k: Kit) => { for (let i = 0; i <= 22; i++) { const u = i / 22 * 2 - 1, x = X0 + u * (G.mast - 0.15), y = G.mastH - 0.35 - (1 - u * u) * 0.55; k.sphere(i % 3 ? 'lampN' : i % 2 ? 'goldN' : 'redN', x, y, ZB + 0.4, 0.05); if (i < 22) k.box('dark', x + 0.25, y + 0.05, ZB + 0.4, 0.5, 0.012, 0.012); } };
 /** Счётный пост: стол, стул, книга, табло на столбе; шкаф датчика у стены */
@@ -135,7 +135,7 @@ export function OpeningScene() {
     <Built make={makeStage} /><Built make={makeCount} /><Tablo />
     <mesh ref={eye} position={[W(COUNT_BOX[0]) - 0.1, 1.78, COUNT_BOX[1]]}><sphereGeometry args={[0.07, 12, 8]} /></mesh>
     {f.cover && <Built make={makeCover} />}{!f.cover && (f.done && end !== 'blackout' && end !== 'free' ? <Built make={makeCutRibbon} /> : <Built make={makeRibbon} />)}{!f.cover && !f.take && <Built make={makeScissors} />}
-    {f.l1 && <Built make={lamp1} />}{f.l2 && <Built make={lamp2} />}<group ref={lens} visible={false}><Built make={makeLens} />{f.crew && <Built make={makeGarland} />}</group>
+    {f.l1 && <Built make={lamp1} />}{f.l2 && <Built make={lamp2} />}<group ref={lens} visible={false}>{f.l1 && <Built make={lens1} />}{f.l2 && <Built make={lens2} />}{f.crew && <Built make={makeGarland} />}</group>
     <pointLight ref={key} position={[X0 - 4, 3.4, ZB + 2.6]} color={PAL.lampStage} distance={20} decay={1.5} intensity={0} /><pointLight ref={fill} position={[X0 + 4, 3.4, ZB + 2.6]} color={PAL.lampSoft} distance={20} decay={1.5} intensity={0} />
     <Sign key={text} text={text} sub={sub || undefined} pos={[X0, 4.72, ZB + 0.37]} w={9.6} color={end === 'blackout' ? PAL.steel : PAL.vaultYellow} bg={end === 'revolution' ? PAL.coral : PAL.navy} />
     {end === 'union' && <Built make={makeUnion} />}{end === 'blackout' && <><Built make={makeCandles} /><pointLight position={[X0, 0.9, ZF - 0.4]} color={PAL.lampFire} intensity={7} distance={10} decay={1.7} /></>}
