@@ -363,11 +363,13 @@ function crownGeo() {
   }
   return mergeGeometries(out)!;
 }
+/** Листва у самой камеры тает точками: иначе одна ветка закрывает треть кадра. Тень остаётся */
+const NEAR_FADE = 'if (fract(dot(floor(gl_FragCoord.xy), vec2(.7548776662, .56984029))) > smoothstep(.8, 2.2, length(vViewPosition))) discard;';
 let leafKit: { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial } | null = null;
 function leaves() {
   if (leafKit) return leafKit;
   const mat = new THREE.MeshStandardMaterial({ map: sprigTex(), vertexColors: true, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.95, envMapIntensity: 0.7 });
-  mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); };   // изнанка листа освещена так же, как лицо
+  mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;').replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\n  ' + NEAR_FADE); };   // изнанка листа освещена так же, как лицо
   mat.customProgramCacheKey = () => 'apple-leaves'; return leafKit = { geo: crownGeo(), mat };
 }
 function AppleLeaves({ list }: { list: Thing[] }) {

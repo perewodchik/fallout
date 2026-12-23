@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
-import { levelAt } from '@db/shared';
+import { levelAt, terrainAt } from '@db/shared';
 import { net } from './net';
 import { outdoors } from './lights';
 import { setFarGlow } from './style/materials';
@@ -32,7 +32,7 @@ function tick(dt: number) {
   const h = net.worldTimeNow() / 60; let i = 0; while (i < KEYS.length - 2 && KEYS[i + 1][0] <= h) i++;
   const a = KEYS[i], b = KEYS[i + 1], k = THREE.MathUtils.clamp((h - a[0]) / (b[0] - a[0]), 0, 1), m = (n: 4 | 5 | 6 | 7) => a[n] + (b[n] - a[n]) * k, S = SKY;
   S.zenith.lerpColors(COL[i][0], COL[i + 1][0], k); S.horizon.lerpColors(COL[i][1], COL[i + 1][1], k); S.light.lerpColors(COL[i][2], COL[i + 1][2], k);
-  S.power = m(4); S.env = m(5); S.hemi = m(6); S.far = m(7);
+  S.power = m(4); S.env = m(5); S.hemi = m(6); S.far = m(7) * (1 + 0.9 * lift);
   const day = (h - 5.6) / 15, up = day >= 0 && day <= 1; S.sun.set(Math.cos(day * Math.PI), Math.sin(day * Math.PI) * 0.95, 0.62).normalize();
   if (up) S.dir.copy(S.sun); else { const n = ((h + 24 - 20.6) % 24) / 9; S.dir.set(Math.cos(n * Math.PI) * 0.8, 0.45 + Math.sin(n * Math.PI) * 0.5, 0.5).normalize(); }
   S.dir.y = Math.max(0.2, S.dir.y); S.dir.normalize();
@@ -45,6 +45,9 @@ function tick(dt: number) {
  *  Основание дымки — под ногами игрока (плавно): в долине и на плато одинаково, на холме низина под ним тонет в дымке.
  *  Утром дымка гуще (роса и пыль не осели), днём — пыль, ночью — слабее, в бурю — стена песка, во сне 163 — почти чисто */
 let hazeBase = NaN;
+/** 0…1: насколько высоко игрок над землёй долины. С мачты «Волны» (30 м) дымка отступает: видны Холмы, дорога и горы, а не пустой песок */
+let lift = 0;
+function liftTick(dt: number) { const { x, y, z } = net.me, want = levelAt(x) === 4 ? THREE.MathUtils.smoothstep(y - terrainAt(x, z), 12, 26) : 0; lift += (want - lift) * (1 - Math.exp(-dt * 0.9)); }
 function hazeTick(dt: number) {
   const S = SKY, h = net.worldTimeNow() / 60, day = (1 - S.night) * (1 - S.storm);
   FOG_SUN.x = S.sun.x; FOG_SUN.y = S.sun.y; FOG_SUN.z = S.sun.z;
@@ -52,7 +55,7 @@ function hazeTick(dt: number) {
   const y = net.me.y; hazeBase = Number.isFinite(hazeBase) && Math.abs(y - hazeBase) < 40 ? hazeBase + (y - hazeBase) * (1 - Math.exp(-dt * 0.8)) : y;
   const morning = Math.exp(-(((h - 6.8) / 1.4) ** 2)), evening = Math.exp(-(((h - 19.6) / 1.2) ** 2));
   FOG_H.x = hazeBase - 1; FOG_H.z = 14;
-  FOG_H.y = levelAt(net.me.x) === 9 ? 0.0006 : (0.0022 + 0.0018 * morning + 0.001 * evening) * (1 - 0.35 * S.night) + 0.03 * S.storm;
+  FOG_H.y = levelAt(net.me.x) === 9 ? 0.0006 : (0.0022 + 0.0018 * morning + 0.001 * evening) * (1 - 0.35 * S.night) * (1 - 0.75 * lift) + 0.03 * S.storm;
 }
 
 const domeMat = () => new THREE.ShaderMaterial({
@@ -90,7 +93,7 @@ export function SurfaceSky() {
   useFrame(({ clock }, dt) => {
     const o = outdoors(net.me.x); if (o !== out) setOut(o); if (dome.current) dome.current.visible = o; if (!o) { FOG_H.y = 0; FOG_GLOW.x = FOG_GLOW.y = FOG_GLOW.z = 0; return; }
     if (levelAt(net.me.x) === 9) dreamTick(dt); else tick(dt); dome.current.position.copy(camera.position); mat.uniforms.uT.value = clock.elapsedTime; mat.uniforms.uN.value = SKY.night; mat.uniforms.uS.value = SKY.storm; setFarGlow(SKY.night * (1 - SKY.storm * 0.7));
-    hazeTick(dt);
+    liftTick(dt); hazeTick(dt);
     const f = scene.fog as THREE.Fog | null; if (f && out) { f.color.copy(SKY.horizon); f.near = THREE.MathUtils.lerp(8, 1, SKY.storm); f.far = SKY.far; scene.environmentIntensity = SKY.env; }
   });
   useEffect(() => {
