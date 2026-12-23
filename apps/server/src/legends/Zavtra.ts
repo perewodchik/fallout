@@ -3,7 +3,7 @@
 // — Обмен жетонов (zavtra_chip), 8 Правил посещения, штрафы, выдворение, расписание дня и 9 городских событий
 // — Компаньон Гид-7 (23 точки маршрута, апгрейды у Ладыги), слухи Аркаши, лифт Шпиля
 // — Полная серверная логика всех 14 заданий Z01–Z14, 6 финалов Z14 и таймер аварии «Солнца-1»
-import { INTERACT, hallAt, isBetween, skillValue, tableOf } from '@db/shared';
+import { INTERACT, hallAt, isBetween, skillValue, tableOf, type EntryRoute } from '@db/shared';
 import {
   CASINOS, CASINO_IDS, CHIP_ITEM_ID, CHIP_RATES, RACERS, SEKACH_NPCS, SPORTLOTO_PRICE,
   addCasinoSuspicion, calcRaceOdds, checkCasinoAccess, createBlackjackShoe, createRng, createSekachGame,
@@ -432,7 +432,6 @@ export class ZavtraController {
       case 'rumor_buy': this.cmdBuyRumor(p, msg); break;
 
       // Задания Z01–Z14
-      case 'z01_enter': this.cmdZ01Enter(p, msg); break;
       case 'sync': this.sendView(p); break;
       default: handled = false;
     }
@@ -1002,31 +1001,18 @@ export class ZavtraController {
 
   // ——— ВСЕ 14 ЗАДАНИЙ Z01–Z14 ———
 
-  private cmdZ01Enter(p: Player, msg: any) {
-    const route = String(msg.route ?? 'ticket');
-    if (route === 'ticket') {
-      const [caps, chips] = this.ticket();
-      if ((p.inv.caps ?? 0) >= caps) this.room.take(p, 'caps', caps);
-      else if (this.chipsOf(p) >= chips) this.room.take(p, CHIP_ITEM_ID, chips);
-      else { this.deny(p, `Билет стоит ${caps} крышек или ${chips} жетонов.`); return; }
-      this.room.give(p, { zavtra_ticket: 1 }, 'Касса Арки «Прогресс»');
-    } else if (route === 'invite') {
-      if (!this.room.mission?.towns.m11.on) return;
-      this.room.give(p, { zavtra_ticket: 1 }, 'Директор, по приглашению');
-    } else if (route === 'press') {
-      this.room.give(p, { press_pass: 1 }, 'Киоск «Правда Завтра»');
-    } else if (route === 'wall') {
-      if (this.chipsOf(p) >= 10) this.room.take(p, CHIP_ITEM_ID, 10);
-      this.say('Пятак', 'Тихо, постовой повернулся! Ныряйте в дыру у депо — только билета у вас нет, на глаза Старшине не лезьте!');
-    }
-    this.entryMethod = route;
-    if (!this.leg.get('zavtra_entered')) {
-      this.leg.setMany({ zavtra_entered: true, zavtra_entry_route: route });
-      this.addVisitors(Math.max(1, this.room.players.size), 'Новый посетитель');
-      this.room.giveXp(400, 'Входной билет в город «Прогресс»');
-      this.room.reward({ [CHIP_ITEM_ID]: 50 }, 'Приветственный бонус Выставки');
-      this.say('Директор', `Товарищи посетители! Вы — ${this.visitorsCount.toLocaleString('ru-RU')}-й гость Выставки! Добро пожаловать в будущее!`);
-    }
+  /** Касса Арки: суточный билет за крышки или жетоны */
+  buyTicket(p: Player): string {
+    const [caps, chips] = this.ticket();
+    if ((p.inv.caps ?? 0) >= caps) this.room.take(p, 'caps', caps); else if (this.chipsOf(p) >= chips) this.room.take(p, CHIP_ITEM_ID, chips); else return `Билет стоит ${caps} крышек или ${chips} жетонов`;
+    this.room.give(p, { zavtra_ticket: 1 }, 'Касса Арки «Прогресс»'); return '';
+  }
+  /** Отряд впервые внутри Выставки, каким бы путём ни вошёл (legends/Entry.ts): Директор считает и дарит жетоны */
+  enterCity(route: EntryRoute) {
+    this.entryMethod = route; if (this.leg.get('zavtra_entered')) return;
+    this.leg.set('zavtra_entered', true); this.addVisitors(Math.max(1, this.room.players.size), 'Новый посетитель');
+    this.room.giveXp(400, 'Входной билет в город «Прогресс»'); this.room.reward({ [CHIP_ITEM_ID]: 50 }, 'Приветственный бонус Выставки');
+    this.say('Директор', `Товарищи посетители! Вы — ${this.visitorsCount.toLocaleString('ru-RU')}-й гость Выставки! Добро пожаловать в будущее!`);
   }
 
   private completeZ04(p: Player, path: 'band_win' | 'family_win') {

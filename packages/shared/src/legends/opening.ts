@@ -7,6 +7,7 @@ import type { DlgNode, DlgOption, Interactable, NpcLook } from '../mission.ts';
 import type { ItemDef } from '../items.ts';
 import type { ProgressDweller } from './progress.ts';
 import { HALLS } from './halls.ts';
+import { extendTalks } from './entry.ts';
 import { CARAVANS, PLATEAU, PLATEAU_X0 } from './plateau.ts';
 
 export type OpeningEnding = 'director' | 'free' | 'union' | 'families' | 'revolution' | 'blackout';
@@ -256,13 +257,7 @@ FOUR.forEach((id, i) => { ext[id] = { who: FOUR_WHO[i], options: OPENING_ENDINGS
 
 /** Разговоры города вместе с тем, что добавляет финал: новые строки встают перед последней («уйти»), старые не меняются */
 export function withOpening(all: Record<string, Record<string, DlgNode>>): Record<string, Record<string, DlgNode>> {
-  const out = { ...all };
-  for (const [id, x] of Object.entries(ext)) {
-    const tree = out[id]; if (!tree?.start?.options) throw new Error(`Открытие: нет разговора ${id}`);
-    const o = tree.start.options;
-    out[id] = { ...Object.fromEntries(Object.entries(x.nodes).map(([k, [text, end, options]]) => [k, { who: x.who, text, ...(options ? { options } : {}), ...(end ? { end } : {}) }])), ...tree, start: { ...tree.start, options: [...o.slice(0, -1), ...x.options, o[o.length - 1]] } };
-  }
-  return out;
+  return extendTalks(all, ext, 'Открытие');
 }
 
 // ——— тексты церемонии ———

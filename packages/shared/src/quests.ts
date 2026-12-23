@@ -5,8 +5,9 @@ import { VITYAZ_PASSWORDS, PUNCHCARDS, ALTYN_POS, OKO_POS, OKO_BUNKER_POS, L09_S
 import { UNION_CASES, YURKO_HIDEOUT, R04_STAKES, type UnionTab, type UnionView } from './legends/union.ts';
 import { GORA, WHEEL_RZHAVY } from './places.ts';
 import { HALLS, HALL_DWELLERS, LADYGA_BENCH, TAPE_PARTS } from './legends/halls.ts';
-import { PLATEAU as PL, LIDA_DOOR, CARAVANS, TOLK_STALLS, pw } from './legends/plateau.ts';
+import { ARCH_KASSY, PLATEAU as PL, LIDA_DOOR, CARAVANS, TOLK_STALLS, pw } from './legends/plateau.ts';
 import { PROGRESS_DWELLERS, PROGRESS_FOLK, Z02_STOPS } from './legends/progress.ts';
+import { ENTRY_DWELLERS } from './legends/entry.ts';
 import { COUNT_BOX, COUNT_DESK, OPEN_CUSHION, OPEN_PANEL, OPEN_RIBBON, SOUTH_STOPS, SUN_VALVES } from './legends/opening.ts';
 import { GHOUL_DEN } from './chapter2.ts';
 import { IZDELIE } from './legends/izdelie.ts';
@@ -263,6 +264,22 @@ const z13 = ({ flags: f }: QuestCtx): SideQuest | null => {
     ['stairs', 'Поднимитесь на 58-й этаж Шпиля', 'Служебная лестница — в машинном зале, у двери справа. Код на замке — время, на котором стоят часы Шпиля', SPIRE]);
   r.story = 'Директор признался, что в 9:47 «записи нет», и отправил вас на пятьдесят восьмой этаж, куда сам не ходит.';
   r.log = [f.z13_in && 'Квартира 58 открыта кодом 0947', f.z13_heard && 'Диктофон: настоящий Лучинский остался в городе в день открытия', f.z13_letters && 'Письма адресованы Галине Лучинской, конструктору ЖИВИЦЫ', f.z13_heard && `Плёнка Лучинского: ${TAPE_PARTS.filter(p => f[p.flag]).length} из ${TAPE_PARTS.length}. ${TAPE_PARTS.filter(p => !f[p.flag]).map(p => p.where).join('. ')}`, f.z13_dir && 'Директор узнал почерк: он помнит, как Лучинский писал, но не что'].filter((x): x is string => !!x);
+  return r;
+};
+
+// Z01 «Входной билет»: начинается, когда отряд увидел Арку; пять способов — пять мест (legends/entry.ts, Entry.ts)
+const KASSA_AT = pw(ARCH_KASSY[0][0], ARCH_KASSY[0][1] + 4.2), at01 = (id: string): [number, number] => { const d = [...ENTRY_DWELLERS, ...PROGRESS_DWELLERS, ...PROGRESS_FOLK].find(q => q.id === id); return d ? [d.x, d.z] : KASSA_AT; };
+const BY: Record<string, string> = { ticket: 'По билету, как приличные люди', guest: 'По гостевому пропуску с КПП', press: 'По удостоверению «Правды Завтра», без досмотра', parts: 'По билету, а стволы проехали в бочке с квасом', wall: 'Старой трубой под стеной, пока прожектор отвернулся', invite: 'По листу миссии Союза' };
+const z01 = ({ flags: f, legends: lg = {} }: QuestCtx): SideQuest | null => {
+  if (!f.z01_seen) return null;
+  const way = BY[String(lg.zavtra_entry_route ?? 'ticket')] ?? BY.ticket, press = f.z01_fake ? 'zn_starsh' : !f.z01_blank ? 'zf_junk' : !f.z01_stamp ? 'zf_tires' : 'zf_queue3';
+  const r = q('z01', 'Входной билет', lg.zavtra_entered ? ['done', way, ''] : ['in', 'Попадите на Выставку', 'Касса слева от Арки. Остальные входы знают те, кто живёт у стены', KASSA_AT]);
+  if (!lg.zavtra_entered) {
+    r.at = [KASSA_AT, at01('zn_starsh'), at01(press), at01('zf_kvass'), at01('zn_pyatak'), at01('zf_buy_union')];
+    r.ways = [['Билет.', 'Сто крышек в кассе. Длинные стволы сдать в камеру.'], ['Пресса.', 'Бланк у старьёвщика Моти, печать у шинника Грини, портрет у Ярика в очереди. Потом вопросы Старшины.'], ['Квас.', 'Раиса возит наверх бочку с двойным дном: стволы проедут, вы — по билету.'], ['Труба.', 'Пятак у Котлована. Прожектор светит на решётку и ненадолго отворачивается.'], ['Лист миссии.', 'Лейтенант Охрименко на караванном дворе ищет, с кем отправить пакет.']];
+  }
+  r.story = 'За стеной горит свет, играет музыка и пахнет пломбиром. По эту сторону люди неделями стоят у касс.';
+  r.log = [f.z01_fake && !f.z01_press && 'Удостоверение склеено: бланк, печать из покрышки и портрет углём', f.z01_press && 'Старшина Кнутов поверил, что вы пресса', f.z01_barrel && 'Раиса открыла двойное дно бочки', f.z01_pipe && 'Пятак отогнул решётку старой трубы', f.z01_list && !f.z01_packet && !f.z01_packet_sold && 'У вас пакет для атташе Прядко: он в баре «Авроры»', f.z01_packet && 'Прядко получил пакет целым', f.z01_packet_sold && 'Пакет Союза продан Илье Баргузину'].filter((x): x is string => !!x);
   return r;
 };
 
@@ -529,7 +546,7 @@ const v163 = (c: QuestCtx): SideQuest | null => {
 };
 
 const QUESTS: ((c: QuestCtx) => SideQuest | null)[] = [
-  m03, m06, m07, m08, l01, l02, l03, l04, l06, altyn, borrowed, z02, z03, z04, z05, z06, z07, z08, z09, z10, z11, z12, z13, z14, rfSheriff, rfMayor, rfBar, v156, v174, v189, v163,
+  m03, m06, m07, m08, l01, l02, l03, l04, l06, altyn, borrowed, z01, z02, z03, z04, z05, z06, z07, z08, z09, z10, z11, z12, z13, z14, rfSheriff, rfMayor, rfBar, v156, v174, v189, v163,
   ({ flags: f }) => !(f.order_seen || f.order_pass || f.order_trial || f.order_in) ? null : q('order', 'Стальной Купол',
     f.order_suit ? ['done', 'Вы — послушники Ордена, и «Молот» вам впору', ''] :
     f.order_in ? ['suit', 'Ангар открыт. Наденьте силовую броню «Молот»', 'Подойдите к спине костюма и нажмите «действие». Выйти из брони — J', [FORT_STANDS[0][0], FORT_STANDS[0][1] - 2]] :

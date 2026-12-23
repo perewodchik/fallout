@@ -61,6 +61,7 @@ export * from './terrain.ts';   // последним: рельеф обходи
 export * from './chapter2goal.ts';
 export * from './legends/halls.ts';
 export * from './legends/opening.ts';
+export * from './legends/entry.ts';
 export * from './legends/slums.ts';
 export * from './legends/slumRooms.ts';
 export * from './work.ts';

@@ -14,6 +14,7 @@ import { PAL } from './style/palette';
 import { PlateauLife } from './PlateauLife';
 import { ExpoTop } from './ExpoGate';
 import { OpeningScene } from './Opening';
+import { EntryScene } from './Entry';
 import { SlumStreet, makeMesas, wastelandLook, cityLook } from './SlumStreet';
 import { PlateauPark, hedgeGeo, shrubGeo } from './PlateauPark';
 import { COUNT_BOX, DIRECTOR_SQ, DAY_MINUTES, clockRateFor } from '@db/shared';
@@ -834,7 +835,7 @@ export function Plateau() {
   return (
     <group ref={g} name="plateau">
       <Built make={ground} /><Built make={green} /><Built make={dense} /><Built make={wall} /><Built make={pros} /><Built make={pav} /><Built make={slum} />
-      <Movers /><RingFight /><OpeningScene /><PlateauPark /><Prospekt /><Signs /><Colliders /><Crowd /><Robots /><Props /><Lights /><PlateauLife /><SlumStreet /><SlumOverhaul /><ExpoTop /><PlateauNpcs />
+      <Movers /><RingFight /><OpeningScene /><EntryScene /><PlateauPark /><Prospekt /><Signs /><Colliders /><Crowd /><Robots /><Props /><Lights /><PlateauLife /><SlumStreet /><SlumOverhaul /><ExpoTop /><PlateauNpcs />
       {Array.from({ length: SLOTS }, (_, i) => <Passer key={i} slot={i} />)}
     </group>
   );
