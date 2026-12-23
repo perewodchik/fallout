@@ -5,6 +5,7 @@ import { WEAPONS, type Weapon } from './combat.ts';
 import type { Profile } from './profile.ts';
 import { skillValue } from './profile.ts';
 import type { Town } from './places.ts';
+import { M09_SHOP } from './legends/m09.ts';
 import { UNION_SHOPS } from './legends/union.ts';
 import { SLUM_TRADE } from './legends/slums.ts';
 
@@ -42,6 +43,7 @@ export const SHOPS: Record<string, Shop> = {
   kesha: { id: 'kesha', name: 'Радист Кеша', title: 'ТОЛКУЧКА · РАДИОДЕТАЛИ', caps: 300, stock: { elec: 6, copper: 12, fuse: 4, tape: 3, tube_radio: 1 }, buys: ['part', 'junk'] },
   malanya: { id: 'malanya', name: 'Тётка Маланья', title: 'ТОЛКУЧКА · СОЛЕНЬЯ', caps: 200, stock: { pickles: 10, stew: 4, water: 10 }, buys: ['aid', 'junk'] },
   izobilie: { id: 'izobilie', name: 'Завмаг Галина Сергеевна', title: 'ГАСТРОНОМ «ИЗОБИЛИЕ»', caps: 650, stock: { stew: 14, water: 16, cola: 12, honey: 6, venison: 6, pickles: 8, stim: 6, bandage: 10, radshield: 4, radaway: 3, cloth: 8, camp_kit: 3 }, buys: ['aid', 'junk', 'part'], bonus: { aid: 1.15 } },
+  vault67: M09_SHOP,   // склад Убежища 67, если дверь открыли (M09)
   ...UNION_SHOPS,
   ...SLUM_TRADE,   // барахольщик у Арки, Сто первый (legends/slums.ts)
 };

@@ -18,7 +18,7 @@ const EXTRA = { bracelet: true, weapon: false };
 
 /** Где стоит Лиза-NPC: в медотсеке до разговора с доктором и если осталась. Ушла с отрядом — она компаньон (Game.tsx → Companion) */
 function lisaPos(): [number, number, number] | null {
-  const q = net.quest; if (q.done || q.flags.lisa || net.lisa) return null;
+  const q = net.quest; if (q.done || q.flags.lisa || q.flags.m09_r_council || net.lisa) return null;
   return [166.5, 6.2, Math.PI / 2];
 }
 

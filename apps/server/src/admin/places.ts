@@ -28,7 +28,7 @@ const OWN: Record<string, Spot[]> = {
 const vault = (inside: P, outside: P): Spot[] => [{ name: 'Внутрь', at: inside }, { name: 'Ко входу', at: outside }];
 
 export const SPOTS_OF: Record<string, Spot[]> = {
-  'Убежище 67': [{ name: 'Уровень 1', at: [0, -2] }, { name: 'Уровень 2', at: [161, 0] }, { name: 'Уровень 3', at: [92.6, 5.6] }],
+  'Убежище 67': [{ name: 'Уровень 1', at: [0, -2] }, { name: 'Уровень 2', at: [161, 0] }, { name: 'Уровень 3', at: [92.6, 5.6] }, { name: 'Водоочистка', at: [88, 20.4] }],
   'Ржавый Брод': [{ name: 'На мост', at: [500, -273], look: [500, -300] }],
   ...Object.fromEntries(PLACES.map(p => [p.name, OWN[p.id] ?? [{ name: 'К месту', at: byRoad(p.x, p.z), look: [p.x, p.z] as P }]])),
   'База «Атом-Ойл»': [{ name: 'К месту', at: byRoad(STATION.x, STATION.z), look: [STATION.x, STATION.z] }],

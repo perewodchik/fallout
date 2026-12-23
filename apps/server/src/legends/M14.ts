@@ -25,7 +25,7 @@ export class M14 {
   private mirror() {
     const f = this.f, w = this.w, v = this.r.vaults?.flags as Record<string, unknown> | undefined, end = String(w.m14_ending ?? ''), sun = String(w.m11_sun ?? '');
     const want: Record<string, boolean> = {
-      m14_a_sun: ['swapped', 'rest'].includes(sun), m14_a_dark: sun === 'dark', m14_a_union: w.union_treaty === 'signed_all', m14_a_guard: w.m13_end === 'reform',
+      m14_a_sun: ['swapped', 'rest'].includes(sun), m14_a_dark: sun === 'dark', m14_a_union: w.union_treaty === 'signed_all', m14_a_guard: w.m13_end === 'reform', m14_a_67: !!f.m09_open && !f.m14_done, m14_a_67h: !!f.m09_open && !!f.m14_hall && !f.m14_done,
       m14_a_vaults: !!f.v174_open || !!v?.v174_open || ['freed', 'jailed'].includes(String(v?.v163_outcome ?? '')), m14_can_gold: ['talked', 'paid'].includes(String(w.m14_syndicate ?? '')),
       ...Object.fromEntries((Object.keys(END14) as End14[]).map(k => [`m14_${k}`, end === k])),
     };
@@ -64,7 +64,7 @@ export class M14 {
     if (!this.foes(HALL).length) { this.r.giveXp(300, 'Зал удержан'); this.say('Вера', 'Тихо. Теперь Ядро. Осторожно, оно пугается резких движений.'); this.set('m14_ready3'); }
   }
   shot(p: Player) { if (in13(p.s.x) && this.f.m14_part1 && !this.f.m14_ready2 && this.quiet < QUIET - 1) { this.quiet = QUIET; this.m.say('Вера', 'Не стреляйте! Он сбился. Греем сначала.'); } }
-  private window() { return this.hall.length > 1 ? BURST_WINDOW.duo : BURST_WINDOW.solo; }
+  private window() { const k = this.hall.length > 1 ? 'duo' : 'solo'; return BURST_WINDOW[k] + (this.f.m09_open ? BURST_WINDOW.home[k] : 0); }
   private share() { this.r.legends.set('m14_lever', this.lever?.k ?? -1); }
 
   use(p: Player, it: Interactable): string | null {
@@ -102,7 +102,7 @@ export class M14 {
   private burst(p: Player, k: number) {
     if (this.f.m14_ready4) return;
     if (this.lever && this.lever.k !== k) { this.lever = null; this.share(); delete this.f.m14_burst; this.r.giveXp(400, 'Клапаны закрыты'); this.m.say('Вера', 'Держит. Всё держит. Подойдите к пульту, он спрашивает не меня.'); this.set('m14_ready4'); return; }
-    this.lever = { k, t: this.clock }; this.share(); this.m.say(this.hall.length > 1 ? p.name : 'Вера', this.hall.length > 1 ? 'Мой закрыт! Давай второй!' : 'Я держу первый! Двадцать секунд, бегите ко второму!');
+    this.lever = { k, t: this.clock }; this.share(); this.m.say(this.hall.length > 1 ? p.name : 'Вера', this.hall.length > 1 ? 'Мой закрыт! Давай второй!' : `Я держу первый! ${this.f.m09_open ? 'Петя, помогай! Полминуты' : 'Двадцать секунд'}, бегите ко второму!`);
   }
 
   // ——— разговоры ———
