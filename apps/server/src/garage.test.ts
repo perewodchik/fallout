@@ -3,14 +3,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WorldRoom } from './WorldRoom.ts';
 WorldRoom.saveDir = null;
-import { GARAGE17, GARAGE_DOOR, INTERACT, WORLD, setRustDoors, GROUND, WILD_BOXES, addWild, CARS, CAR_FUSE, ENEMIES, DEFAULT_LOOK, DEFAULT_PROFILE, ES, INPUT_DT, PS, S, SERVER_HZ, RAMPS, carSpeed, carState, carStep, groundAt, spawnState, step, SURF, type Input } from '@db/shared';
+import { FIRE_CAR, GARAGE17, GARAGE_DOOR, INTERACT, WORLD, setRustDoors, GROUND, WILD_BOXES, addWild, CARS, CAR_FUSE, ENEMIES, DEFAULT_LOOK, DEFAULT_PROFILE, ES, INPUT_DT, PS, S, SERVER_HZ, RAMPS, carSpeed, carState, carStep, groundAt, spawnState, step, SURF, type Input } from '@db/shared';
 
 function room(ids = ['A']) {
   const r = new WorldRoom() as any;
   r.broadcast = () => {}; r.setSimulationInterval = () => {}; r.setPatchRate = () => {}; r.onMessage = () => {};
   WorldRoom.noEnemies = true; WorldRoom.arena = false; WorldRoom.startStage = S.light; r.onCreate();
   for (const id of ids) r.onJoin({ sessionId: id, send: () => {} }, { name: id, look: DEFAULT_LOOK, profile: DEFAULT_PROFILE });
-  r.mission.ch2.start?.(); r.enemies = []; r.mission.lisa = null;
+  r.mission.ch2.start?.(); r.enemies = []; r.mission.lisa = null; r.mission.flags.m03_fixed = true;   // первый «Фермер» — пожарный, до ремонта не заводится
   return { r, p: ids.map(id => r.players.get(id)) };
 }
 let seq = 1;
@@ -76,4 +76,12 @@ test('застряла: помятую без стали возвращает у
   const { r, p: [a] } = room(); const c = field(r, a); c.safe = { ...c.s, x: 450 }; r.garage.hurt(c, 100); const hp = c.hp, x = c.s.x; a.inv.steel = 0;
   r.garage.fix(a); assert.equal(c.s.x, x, 'ремонт не переносит'); r.garage.unstick(a); assert.equal(c.s.x, 450); assert.equal(c.hp, hp, 'корпус тот же');
   c.hp = c.def.hp; c.s = { ...c.s, x: 444 }; r.garage.fix(a); assert.equal(c.s.x, 444, 'целую случайное R не переносит');
+});
+
+test('пожарный пикап (Н9): до ремонта не заводится ни у кого, после — едет; другие «Фермеры» прежние; старое сохранение с М03 на ходу', () => {
+  const { r, p: [a, b] } = room(['A', 'B']), f = r.mission.flags; f.m03_fixed = false; const c = r.garage.cars[FIRE_CAR - 1]; assert.equal(c.type, 'farmer');
+  c.s = carState(440, 40, 0); for (const p of [a, b]) { p.s = { ...p.s, x: 440 - c.def.hw - 0.6, z: 40, y: 0 }; r.fx = []; r.garage.toggle(p); assert.ok(!r.garage.of(p.id)); assert.match(r.fx[0].text, /не заводится/); }
+  const o = r.garage.cars[3]; assert.equal(o.type, 'farmer'); o.s = carState(440 - 2 * c.def.hw - 1.5, 40, 0); r.garage.toggle(a); assert.equal(r.garage.of('A')[0], o, 'исправная рядом важнее сломанной'); r.garage.toggle(a); o.s = carState(600, 600, 0);
+  a.s = { ...a.s, x: 440 - c.def.hw - 0.6, z: 40, y: 0 }; f.m03_done = true; r.garage.toggle(a); r.garage.toggle(b); assert.equal(c.seats[0], 'A'); assert.equal(c.seats[1], 'B');
+  r.garage.horn(a); assert.equal(c.hornT, 3, 'сирена не накладывается сама на себя');
 });

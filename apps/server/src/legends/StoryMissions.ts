@@ -1,7 +1,7 @@
 // Серверный контроллер сюжетных заданий M03 «Пожарный пикап», M06 «Своя заправка», M07 «Король Покрышек» и M08 «Кассеты Веры».
 // Общие данные — packages/shared/src/legends/storyMissions.ts; журнал — packages/shared/src/quests.ts.
 import {
-  ENEMIES, ES, M03_AT, M03_CHASE_RAIDERS, M03_FUEL_RAIDERS, M06_AT, M06_RAID_SPAWNS, M06_SQUATTERS,
+  ENEMIES, ES, FIRE_CAR, M03_AT, M03_CHASE_RAIDERS, M03_FUEL_RAIDERS, M06_AT, M06_RAID_SPAWNS, M06_SQUATTERS,
   M07_AT, M07_HEIR_GUARDS, M07_RACE_POINTS, M07_RACE_TIME, PS, S, STATION, VERA_TAPES,
   addItems, levelAt, powerOf, type Interactable,
 } from '@db/shared';
@@ -64,7 +64,7 @@ export class StoryMissions {
 
     // M03: доехать на починенном пикапе до моста Ржавого Брода
     if (f.m03_fixed && !f.m03_done) {
-      const atBridge = ps.some(p => this.r.garage.of(p.id)?.[0].type === 'farmer' && Math.hypot(p.s.x - M03_AT.bridge[0], p.s.z - M03_AT.bridge[1]) < 40);
+      const atBridge = ps.some(p => this.r.garage.of(p.id)?.[0].id === FIRE_CAR && Math.hypot(p.s.x - M03_AT.bridge[0], p.s.z - M03_AT.bridge[1]) < 40);
       if (atBridge) this.completeM03();
     }
 
@@ -111,7 +111,7 @@ export class StoryMissions {
       }
     }
     // Починить и усилить пожарный пикап (PARKING[0])
-    const car = this.r.garage.cars[0];
+    const car = this.r.garage.cars[FIRE_CAR - 1];
     if (car) {
       car.gone = 0; car.fuse = 0; car.hp = car.def.hp;
     }

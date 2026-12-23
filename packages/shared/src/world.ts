@@ -216,6 +216,10 @@ export function setGateOpen(open: boolean) {
 }
 /** Между этими точками — закрытые ворота гаража дома №17: машину внутри снаружи не достать */
 export const garageShut = (a: { x: number; z: number }, b: { x: number; z: number }) => !WORLD.garage && inGarage17(a.x, a.z) !== inGarage17(b.x, b.z);
+/** Пожарный пикап у «Атом-Ойл» (первая стоянка в PARKING). До ремонта в М03 не заводится ни у кого; в старых сохранениях с пройденным М03 — на ходу. knows — Mission.knows или flagOn */
+export const FIRE_CAR = 1;
+export const fireCarDead = (id: number, knows: (flag: string) => boolean) => id === FIRE_CAR && !knows('m03_fixed') && !knows('m03_done');
+export const FIRE_CAR_DEAD = 'Пожарный пикап не заводится: нет колеса, аккумулятора и бензина. Спросите Михалыча на заправке';
 /** Двери кают Ржавого Брода (флаги rd_<id>) и ворота гаража в Холмах (garage17) — вызывают и сервер, и клиент */
 export function setRustDoors(flags: Record<string, unknown>) {
   if (WORLD.garage !== !!flags.garage17) { WORLD.garage = !!flags.garage17; rebuild(); }
