@@ -312,7 +312,7 @@ test('Z11 «Ограбление „Космоса“»: Вета про бак,
   if (skillValue(o.a.profile, 'Наука') < 80) { use(o, 'zq_tank'); assert.ok(!o.m.flags.z11_done, 'кодовый замок без Науки и резака'); }
   o.a.profile = { ...o.a.profile, up: { ...(o.a.profile.up ?? {}), 'Наука': 100 } };
   const chips = o.a.inv.zavtra_chip ?? 0;
-  use(o, 'zq_tank', 6); assert.ok(o.m.flags.z11_done && o.m.flags.z11_clean, 'шахта + куплет + Наука = тихо');
+  use(o, 'zq_tank', 6); assert.ok(o.m.flags.z11_done && o.m.flags.z11_clean, 'шахта + куплет + Наука = тихо'); assert.ok(!o.r.legends.get('cosmos_alarm'), 'тихо — без сирены');
   assert.equal(o.r.legends.get('cosmos_robbed'), 'clean'); assert.equal(o.a.inv.sun1_report, 1); assert.equal(o.a.inv.cosmos_gold_chip, 3); assert.equal(o.a.inv.zavtra_chip, chips + 600); assert.ok(quest(o, 'z11')?.done);
 });
 
@@ -322,7 +322,7 @@ test('Z11: ключ Ильи только партнёрам Баргузины�
   o.m.flags.z04_ilya = true; talk(o, 'zf_ilya', ['боковой двери']); assert.ok(o.m.flags.z11_key);
   o.a.inv.caps = 300; talk(o, 'zh_ladyga', ['резак', 'Берём']); assert.equal(o.a.inv.ladyga_cutter, 1);
   o.a.profile = { ...o.a.profile, up: { ...(o.a.profile.up ?? {}), 'Наука': -100 } };
-  use(o, 'zq_tank', 6); assert.ok(o.m.flags.z11_loud); assert.equal(o.r.legends.get('cosmos_robbed'), 'loud'); assert.ok(!o.a.inv.ladyga_cutter, 'резак сгорел'); assert.equal(o.a.inv.cosmos_gold_chip, 1);
+  use(o, 'zq_tank', 6); assert.ok(o.m.flags.z11_loud); assert.ok(o.r.legends.get('cosmos_alarm'), 'громко — воет сирена'); for (let i = 0; i < 31 * SERVER_HZ; i++) o.m.update(); assert.ok(!o.r.legends.get('cosmos_alarm'), 'через полминуты смолкла'); assert.equal(o.r.legends.get('cosmos_robbed'), 'loud'); assert.ok(!o.a.inv.ladyga_cutter, 'резак сгорел'); assert.equal(o.a.inv.cosmos_gold_chip, 1);
 });
 
 test('Z11: ключ и Наука без куплета Веты — громко, как обещает журнал', () => {

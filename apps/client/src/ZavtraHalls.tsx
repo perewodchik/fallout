@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { BAR_VAULT, HALLS, HALL_BOXES, HALL_DOORS, HALL_DWELLERS, HALL_FURN, HALL_GUESTS, HALL_LIST, NPCS, SEKACH_CHAIR_R, SEKACH_SEATS, SHOW_TIME, hallAt, isBetween, type Hall, type HallFurn, type HallGuest, type HallId } from '@db/shared';
 import { net, flagOn } from './net';
 import { PAL } from './style/palette';
+import { sfx } from './sfx';
 import { lampOf } from './lights';
 import { Build, M, Static, Stencil, wall, type Mat, type Style } from './Vault';
 import { Local, on } from './Points';
@@ -51,6 +52,21 @@ function slot(o: Local, k: number) {
   for (const s of [-1, 1]) o.box('gold', s * 0.315, 1.34, 0.15, 0.03, 0.4, 0.03); o.box('lampB', 0, 0.62, 0.385, 0.6, 0.04, 0.01).box('steel', 0, 0.36, 0.42, 0.5, 0.06, 0.14).cyl('steel', 0.43, 1.02, 0, 0.05, 0.08, [0, 0, Q]);
 }
 function bottles(o: Local, w: number, y: number, z: number, k: number) { for (let i = 0; i < w / 0.22; i++) { const x = -w / 2 + 0.15 + i * 0.22, m = (['glass', 'green', 'amber', 'copper', 'lampB', 'red'] as Mat[])[Math.floor(hash(i, k) * 6)], h = 0.2 + hash(k, i) * 0.14; o.cyl(m, x, y + h / 2, z, 0.04, h).cyl(m, x, y + h + 0.05, z, 0.016, 0.1); } }
+/** Два маяка на ракете: над люком и со стороны входа. Громкое ограбление (cosmos_alarm, ProgressQuests.ts) — полминуты сирены, красный свет ходит по залу */
+function HatchAlarm({ x }: { x: number }) {
+  const lamps = useRef<(THREE.PointLight | null)[]>([]), heads = useRef<(THREE.Group | null)[]>([]), next = useRef(0), glow = useMemo(() => { const m = plain('red').clone(); m.emissive.set(PAL.neonRed); m.emissiveIntensity = 0.05; return m; }, []);
+  useEffect(() => () => glow.dispose(), [glow]);
+  useFrame(({ clock }) => {
+    const on = !!net.legends.flags.cosmos_alarm, t = clock.elapsedTime, beat = 0.5 + 0.5 * Math.sin(t * 7);
+    glow.emissiveIntensity = on ? 0.6 + beat * 2.6 : 0.05; lamps.current.forEach(l => { if (l) l.intensity = on ? 40 + beat * 120 : 0; }); if (on) heads.current.forEach(h => { if (h) h.rotation.y = t * 5; });
+    if (on && t > next.current) { next.current = t + 6; sfx('siren', Math.hypot(net.me.x - x, net.me.z), 0, 0.9); }
+  });
+  return <>{[1, -1].map((s, i) => <group key={s} position={[x + s * 1.3, 2.62, 0]}>
+    <mesh position={[-0.08 * s, -0.12, 0]} material={plain('dark')} raycast={noRay}><boxGeometry args={[0.3, 0.05, 0.2]} /></mesh><mesh position={[0, -0.07, 0]} material={plain('steel')} raycast={noRay}><cylinderGeometry args={[0.09, 0.1, 0.06, 16]} /></mesh>
+    <mesh position={[0, 0.03, 0]} material={glow} raycast={noRay}><cylinderGeometry args={[0.055, 0.075, 0.14, 16]} /></mesh><group ref={h => { heads.current[i] = h; }}><mesh position={[0.05, 0.03, 0]} material={plain('dark')} raycast={noRay}><boxGeometry args={[0.02, 0.1, 0.1]} /></mesh></group>
+    <pointLight ref={l => { lamps.current[i] = l; }} position={[s * 1.7, 0.8, 0]} color={PAL.neonRed} intensity={0} distance={26} decay={1.4} />
+  </group>)}</>;
+}
 /** Z11: люк топливного бака на боку ракеты (к нему ведёт точка zq_tank) и решётка шахты под ним. После ограбления створка распахнута */
 function RocketHatch() {
   const [open, setOpen] = useState(() => !!flagOn('z11_done')), x = HALLS.cosmos.cx;
@@ -65,7 +81,7 @@ function RocketHatch() {
     for (let k = 0; k < 6; k++) o.cyl('steel', 1.23, 1.62 + (k % 2) * 0.05, 0.63 + Math.floor(k / 2) * 0.05, 0.014, 0.02, [0, 0, Q]);
     o.box('dark', 3.1, 0.012, 1, 1.1, 0.02, 1.1); for (let i = -3; i <= 3; i++) o.box('steel', 3.1 + i * 0.16, 0.03, 1, 0.04, 0.03, 1.1);
   }, [open, x]);
-  return <Static key={String(open)} make={make} top={8} />;
+  return <><Static key={String(open)} make={make} top={8} /><HatchAlarm x={x} /></>;
 }
 function draw(b: Build, f: HallFurn, i: number) {
   const o = on(b, f.x, f.z, f.yaw), { w, d, h } = f, L = Math.max(w, d), S = Math.min(w, d);

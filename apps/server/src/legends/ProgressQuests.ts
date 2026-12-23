@@ -36,6 +36,7 @@ export class ProgressQuests {
     const t = this.m.t;
     if (this.ringEnd && t >= this.ringEnd.at) { const e = this.ringEnd; this.ringEnd = null; e.run(); this.room.saveAll(); }
     if (this.room.legends.get('ring_fight') && t >= this.ringBusy) this.room.legends.set('ring_fight', '');   // бой кончился или мир загружен посреди боя
+    if (this.room.legends.get('cosmos_alarm') && t >= this.alarmEnd) this.room.legends.set('cosmos_alarm', '');
     for (let i = this.queue.length - 1; i >= 0; i--) {
       const [at, who, text, near] = this.queue[i]; if (t < at) continue;
       this.queue.splice(i, 1); this.room.fx.push({ k: 'say', who, text, ...(near ? { near } : {}) });
@@ -230,6 +231,7 @@ export class ProgressQuests {
   }
 
   /** Z11: люк бака. Нужны вход (ключ или шахта) и способ открыть (Наука 80 или резак). Тихо — когда вход свой, поёт Вета и замок вскрыт без огня */
+  private alarmEnd = 0;
   private heist(sp: Player) {
     const f = this.m.flags;
     if (f.z11_done) return;
@@ -241,6 +243,7 @@ export class ProgressQuests {
     if (!this.room.legends.zavtra.heistDone(clean)) return;
     this.flag('z11_done'); this.flag(clean ? 'z11_clean' : 'z11_loud');
     if (!sci && cutter) this.room.take(cutter, 'ladyga_cutter', 1);
+    if (!clean) { this.alarmEnd = this.m.t + 30; this.room.legends.set('cosmos_alarm', true); }   // полминуты сирены и красных огней: вид — RocketHatch (ZavtraHalls.tsx)
     if (f.z11_song) this.room.fx.push({ k: 'say', who: 'Вета Звонарёва', text: 'Последний куплет «Утра». Для тех, кто не дождался Открытия.', near: cosmos });
     const chips = (clean ? 600 : 400) + (f.z06_win ? 300 : 0);
     for (const q of team) this.room.give(q, { [CHIP_ITEM_ID]: chips, sun1_report: 1, cosmos_gold_chip: clean ? 3 : 1 }, 'Топливный бак «Космоса»');
