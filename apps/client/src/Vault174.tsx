@@ -7,11 +7,12 @@ import * as THREE from 'three';
 import { BENCHES174, BLOCKS174, CELLS174, CRACK174, DOORS174, NZ_DOOR, ROOMS174, V174, V174_BOXES, V174_DWELLERS, ceil174, setV174, setFort, NPCS, levelAt, type Box, type Npc } from '@db/shared';
 import { net } from './net';
 import { lampOf } from './lights';
-import { Build, Static, Stencil, Poster, doorway, tube, wall, type Mat, type Style } from './Vault';
+import { Build, MP, Static, Stencil, Poster, doorway, tube, wall, type Mat, type Style } from './Vault';
 import { PAL } from './style/palette';
 import { on } from './Points';
 import { pic } from './Vault163';
 import { SNpc } from './Surface';
+import { VaultSign } from './VaultSign';
 import { useVaultsState } from './VaultsExtra';
 
 const noRay = () => {}, H = Math.PI / 2, FONT = 'Oswald, Bahnschrift, Arial Narrow, sans-serif';
@@ -103,22 +104,30 @@ function furniture(b: Build, f: Box) {
     case 'turbine': b.box('rib', x, 0.25, z, w, 0.5, d); b.cyl('green', x, 1.05, z, 0.75, w * 0.9, [0, 0, H], 0.75, 24); for (let i = 0; i < 5; i++) b.torus('dark', x - w * 0.36 + i * w * 0.18, 1.05, z, 0.77, 0.03, [0, H, 0]); break;
     case 'server': b.box('dark', x, h / 2, z, w, h, d); for (let i = 0; i < 12; i++) b.box(i % 4 ? 'grow' : 'amber', x - w / 2 - 0.01, 0.5 + (i % 4) * 0.4, z - 0.8 + Math.floor(i / 4) * 0.8, 0.02, 0.05, 0.3); break;
     case 'crate': b.box(x < 3520 ? 'shutter' : 'crateBox', x, h / 2, z, w, h, d); if (w > 2) { b.box('crateBox', x + 0.3, h + 0.35, z, w * 0.6, 0.7, d * 0.8, [0, 0.12, 0]); for (const s of [-0.8, 0.8]) b.box('steel', x + s, h / 2, z, 0.08, h + 0.02, d + 0.02); } break;
-    case 'rug': b.box('wine', x, 0.06, z, w, 0.12, d, [0, hash(x, 1) * 0.2, 0]); b.box('cloth', x, 0.2, z, 0.5, 0.14, 1.2, [0, 0.1, 0]); b.sphere('cream', x, 0.2, z - 0.7, 0.12); break;
+    case 'rug': {   // детская постель: тюфяк, пустая подушка, одеяло укрыто с головой; рядом то, что поставили сами, — ботиночки, кружка, игрушка
+      const o = on(b, x, z, (hash(x, 1) - 0.5) * 0.16), i = Math.round((x - 3609) / 2.4); o.box('burlap', 0, 0.05, 0, w - 0.1, 0.1, d).box('cream', 0, 0.13, -0.58, 0.5, 0.07, 0.28, [0, 0.1, 0]);
+      const g = new THREE.SphereGeometry(1, 24, 12, 0, Math.PI * 2, 0, H); g.scale(0.34, 0.2, 0.62); b.add((['navy', 'wine', 'green'] as Mat[])[i % 3], g, [x, 0.095, z + 0.12]); o.box((['navy', 'wine', 'green'] as Mat[])[i % 3], 0, 0.107, 0.14, 0.84, 0.014, 1.2); o.box('cream', 0, 0.118, -0.4, 0.84, 0.012, 0.12);
+      for (const s of [-1, 1]) o.box('leather', 0.62 + s * 0.055, 0.035, 0.62, 0.075, 0.07, 0.17, [0, s * 0.12, 0]).box('leather', 0.62 + s * 0.055, 0.09, 0.67, 0.07, 0.07, 0.07);
+      o.cyl('white', 0.64, 0.045, -0.5, 0.04, 0.09, undefined, 0.045); b.torus('white', x + 0.7, 0.05, z - 0.5, 0.025, 0.007);
+      if (i === 0) { o.ball('sand', -0.3, 0.2, -0.5, 0.075).ball('sand', -0.3, 0.31, -0.5, 0.055); for (const s of [-1, 1]) o.ball('sand', -0.3 + s * 0.045, 0.36, -0.5, 0.022); }   // мишка
+      else if (i === 1) { o.box('red', -0.62, 0.07, 0.1, 0.12, 0.08, 0.24).box('cream', -0.62, 0.13, 0.05, 0.1, 0.06, 0.1); for (const s of [-1, 1]) for (const q of [-1, 1]) o.cyl('dark', -0.62 + s * 0.065, 0.03, 0.1 + q * 0.07, 0.03, 0.02, [0, 0, H]); }   // машинка
+      else for (let k = 0; k < 4; k++) o.box((['red', 'yellow', 'blue', 'green'] as Mat[])[k], -0.62 + (k % 2) * 0.13 - (k === 3 ? 0.07 : 0), k === 3 ? 0.15 : 0.05, 0.1 + (k === 2 ? 0.14 : 0), 0.1, 0.1, 0.1, [0, k * 0.4, 0]);   // кубики
+      break;
+    }
     case 'chest': b.box('wood', x, 0.3, z, w, 0.6, d); b.cyl('wood', x, 0.6, z, d / 2, w, [0, 0, H], d / 2, 16); for (const s of [-0.5, 0.5]) b.box('rust', x + s, 0.5, z, 0.08, 1, d + 0.04); break;
     default: b.box('tech', x, h / 2, z, w, h, d);
   }
 }
 function make174(b: Build) {
-  for (const w of V174_BOXES) if (w.kind === 'wall') if (w.x > 3606.3) { b.box('concrete', w.x, 1.5, w.z, w.w, 3, w.d); b.box('rust', w.x, 0.5, w.z, w.w + (w.w < 1 ? 0.06 : 0), 0.04, w.d + (w.d < 1 ? 0.06 : 0)); } else wall(b, w, { ...styleAt(w.x), h: overH(w) });
+  for (const w of V174_BOXES) if (w.kind === 'wall') if (w.x > 3606.3) { b.box('slab', w.x, 1.5, w.z, w.w, 3, w.d); b.box('rust', w.x, 0.5, w.z, w.w + (w.w < 1 ? 0.06 : 0), 0.04, w.d + (w.d < 1 ? 0.06 : 0)); } else wall(b, w, { ...styleAt(w.x), h: overH(w) });
   for (const [x, z, w, a] of DOORS174) { const s = styleAt(x); doorway(b, x, z, w, a, { ...s, h: overH({ x, z, w: a === 'x' ? w : 0.5, d: a === 'x' ? 0.5 : w, h: 1 } as Box) }); }
   for (const r of ROOMS174) { const cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2, w = r.x1 - r.x0, d = r.z1 - r.z0; b.box(FLOOR[r.id] ?? 'tile', cx, -0.05, cz, w + 0.5, 0.1, d + 0.5, undefined, 1.4); b.box(r.id === 'deck' ? 'concrete' : 'ceil', cx, r.h + 0.08, cz, w + 0.5, 0.16, d + 0.5); if (r.id !== 'deck') for (let i = 0, n = Math.max(1, Math.round(w / 6)); i < n; i++) tube(b, r.x0 + (i + 0.5) * w / n, r.h - 0.06, cz, 1.5, true, r.x0 >= 3580 ? 'cold' : 'lamp'); }
   for (const f of V174_BOXES) if (f.kind !== 'wall') furniture(b, f);
   decor(b);
 }
 /** Табличка комнаты: щиток перед рёбрами стены — на самой стене буквы закрывала рама двери */
-const SIGNS = ROOMS174.filter(r => !['lock', 'hall', 'corr', 'water', 'gen', 'nz', 'deck'].includes(r.id)).map(r => { const n = r.z0 < 0, cell = CELLS174.some(c => c[0] === r.id), name = cell ? r.name.slice(7) : r.name; return { id: r.id, text: name.toUpperCase(), x: (r.x0 + r.x1) / 2, n, z: (r.x0 < 3540 ? 11.55 : 1.55) * (n ? -1 : 1), w: Math.min(4.6, 0.26 * r.name.length) }; });
+const SIGNS = ROOMS174.filter(r => !['lock', 'hall', 'corr', 'water', 'gen', 'nz', 'deck'].includes(r.id)).map(r => { const n = r.z0 < 0, cell = CELLS174.some(c => c[0] === r.id), name = cell ? r.name.slice(7) : r.name; return { id: r.id, text: name.toUpperCase(), x: (r.x0 + r.x1) / 2, n, z: (r.x0 < 3540 ? 11.75 : 1.75) * (n ? -1 : 1), w: Math.min(4.6, 0.26 * r.name.length) }; });
 function decor(b: Build) {
-  for (const s of SIGNS) { const d = s.n ? -1 : 1; b.box('cream', s.x, 3.05, s.z + d * 0.05, s.w + 0.16, 0.42, 0.08); }
   const P = (m: Mat, x: number, y: number, z: number, w: number, h: number, d: number, r?: [number, number, number]) => b.box(m, x, y, z, w, h, d, r);
   // шлюз: гермодверь изнутри, шланги, щётки
   b.cyl('steel', 3502.32, 1.75, 0, 1.6, 0.2, [0, 0, H], 1.6, 32); b.torus('hazard', 3502.45, 1.75, 0, 1.62, 0.1, [0, H, 0]); b.cyl('red', 3502.5, 1.75, 0, 0.35, 0.12, [0, 0, H]); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; b.cyl('rib', 3502.5, 1.75 + Math.sin(a) * 0.8, Math.cos(a) * 0.8, 0.05, 1.1, [a, 0, 0]); }
@@ -126,7 +135,7 @@ function decor(b: Build) {
   // зал: дорожка к счётчику, балки, короб счётчика, лампы
   P('carpetR', 3525.6, 0.01, 0, 26.6, 0.02, 2); for (const x of [3516, 3522, 3528, 3534]) { P('cream', x, 6.8, 0, 0.4, 0.4, 23.6); for (const z of [-6, 6]) { b.cyl('dark', x + 3, 6, z, 0.02, 2); b.cyl('green', x + 3, 5, z, 0.5, 0.24, undefined, 0.16, 24); b.cyl('lamp', x + 3, 4.88, z, 0.42, 0.03, undefined, 0.42, 24); } }
   P('dark', 3539.45, 5, 0, 0.5, 3.1, 15); for (const s of [-1, 1]) { P('gold', 3539.1, 5, s * 7.6, 0.5, 3.5, 0.24); P('wood', 3538.9, 3.36, s * 4.6, 0.7, 0.16, 6); } P('gold', 3539.1, 6.66, 0, 0.5, 0.2, 15.4); for (const z of [-4.35, -1.45, 1.45, 4.35]) P('gold', 3538.6, 5, z, 0.2, 2.9, 0.1);
-  for (let i = 0; i < 14; i++) { const s = i < 7 ? -1 : 1, x = 3514.6 + (i % 7) * 3.8; if ((i % 7 === 1 || i % 7 === 5)) continue; P('wood', x, 2.5, s * 11.7, 0.8, 1, 0.05); P('cream', x, 2.5, s * 11.66, 0.66, 0.86, 0.04); b.sphere('skin', x, 2.6, s * 11.64, 0.11); P(i % 3 ? 'green' : 'wine', x, 2.28, s * 11.63, 0.34, 0.26, 0.04); }   // «Первая смена 2077»
+  for (let i = 0; i < 14; i++) { const s = i < 7 ? -1 : 1, x = 3514.6 + (i % 7) * 3.8; if ((i % 7 === 1 || i % 7 === 5)) continue; P('wood', x, 2.5, s * 11.7, 0.8, 1, 0.05); }   // рамы портретов, сами портреты — Portraits
   for (const [x, z] of BENCHES174) P('mint', x + 0.1, 0.52, z + (hash(x, z) - 0.5) * 5, 0.3, 0.04, 0.24);
   // кабинет: карта, рамка «Устава», лампа, графин
   P('wood', 3520, 2.1, -20.7, 3, 1.5, 0.06); P('sand', 3520, 2.1, -20.66, 2.8, 1.3, 0.04); for (let i = 0; i < 8; i++) P(i % 3 ? 'green' : 'teal', 3518.9 + i * 0.3, 2 + hash(i, 1) * 0.5 - 0.25, -20.63, 0.2, 0.12, 0.02, [0, 0, hash(i, 2) * 3]);
@@ -137,7 +146,13 @@ function decor(b: Build) {
   for (let i = 0; i < 64; i++) P((i + (i >> 3)) % 2 ? 'dark' : 'cream', 3533.72 + (i % 8) * 0.08, 0.775, 15.12 + (i >> 3) * 0.08, 0.08, 0.02, 0.08); for (let i = 0; i < 11; i++) b.cyl(i % 2 ? 'red' : 'white', 3533.72 + (i * 3 % 8) * 0.08, 0.8, 15.12 + (i * 5 % 8) * 0.08, 0.03, 0.02); for (const s of [-1, 1]) { b.cyl('wood', 3534 + s, 0.24, 15.4, 0.17, 0.48); b.cyl('mint', 3534 + s, 0.5, 15.4, 0.2, 0.05); }
   // коридор: трубы, номера; школа: стулья; ячейки: мелочи
   b.pipe('pipe', 3541, -1.6, 3579.6, -1.6, 3.3, 0.1); b.pipe('copper', 3541, 1.65, 3579.6, 1.65, 3.35, 0.06); for (const x of [3557.4, 3560, 3562.8]) for (const z of [-7.6, -5]) { P('wood', x, 0.4, z + 0.7, 0.4, 0.05, 0.36); P('wood', x, 0.65, z + 0.88, 0.4, 0.4, 0.04); P('rib', x, 0.2, z + 0.7, 0.3, 0.4, 0.04); P('white', x + 0.2, 0.69, z, 0.3, 0.02, 0.22, [0, 0.2, 0]); }
-  for (let i = 0; i < 5; i++) b.cyl('glass', 3542.5 + i * 0.22, 0.88, 8.3, 0.05, 0.2); for (let i = 0; i < 6; i++) P(i % 2 ? 'cream' : 'sand', 3549.3 + (i % 3) * 0.75 - 0.6, 1.7 + Math.floor(i / 3) * 0.6, 8.72, 0.6, 0.45, 0.02); for (let i = 0; i < 8; i++) P((['wine', 'green', 'blue'] as Mat[])[i % 3], 3554.6 + i * 0.09, 0.92, 8.3, 0.07, 0.3, 0.22); P('cream', 3561, 1.8, 8.72, 1, 0.8, 0.02); b.torus('wine', 3561, 1.8, 8.7, 0.25, 0.02); b.sphere('wine', 3566.7, 0.9, 8.2, 0.14); b.sphere('mint', 3567, 0.88, 8.4, 0.12); P('white', 3567.3, 0.79, 8.2, 0.3, 0.03, 0.22);
+  // №4 Сыч: склянки, весы, книга с закладкой, маска и халат на крюке, саквояж; №17 Варя: рюкзак, ботинки у двери, компас, банка с перьями
+  for (let i = 0; i < 5; i++) b.cyl(i % 2 ? 'amber' : 'glass', 3542.5 + i * 0.12, 0.85, 8.5, 0.04, 0.16 + (i % 3) * 0.03);
+  P('dark', 3543.42, 0.78, 8.3, 0.3, 0.04, 0.16); b.cyl('gold', 3543.42, 0.94, 8.3, 0.012, 0.3); P('gold', 3543.42, 1.08, 8.3, 0.32, 0.015, 0.015, [0, 0, 0.1]); for (const s of [-1, 1]) { b.cyl('gold', 3543.42 + s * 0.15, 1 + s * 0.015, 8.3, 0.003, 0.15); b.cyl('gold', 3543.42 + s * 0.15, 0.93 + s * 0.015, 8.3, 0.05, 0.012, undefined, 0.06, 14); }
+  P('green', 3542.95, 0.78, 8.14, 0.3, 0.05, 0.22, [0, 0.2, 0]); P('red', 3542.98, 0.808, 8.02, 0.02, 0.006, 0.08, [0, 0.2, 0]); P('wood', 3544.1, 1.75, 8.7, 0.6, 0.08, 0.04); b.cyl('steel', 3544.1, 1.72, 8.64, 0.012, 0.1, [H, 0, 0]); P('white', 3544.1, 1.24, 8.62, 0.46, 0.92, 0.1); for (const s of [-1, 1]) P('white', 3544.1 + s * 0.27, 1.38, 8.62, 0.1, 0.6, 0.09, [0, 0, s * 0.08]); P('leather', 3542, 0.17, 6, 0.5, 0.3, 0.24, [0, 0.3, 0]); P('gold', 3542, 0.33, 6, 0.12, 0.03, 0.06, [0, 0.3, 0]);
+  P('green', 3553.9, 0.24, 6, 0.4, 0.46, 0.26, [0.1, 0.4, 0]); P('burlap', 3553.9, 0.52, 6, 0.44, 0.13, 0.15, [0, 0.4, 0]); for (const s of [-1, 1]) { P('leather', 3554.6 + s * 0.08, 0.05, 2.5, 0.1, 0.1, 0.27); P('leather', 3554.6 + s * 0.08, 0.15, 2.58, 0.09, 0.14, 0.1); }
+  for (let i = 0; i < 5; i++) P((['cream', 'sand', 'mint'] as Mat[])[i % 3], 3554.2 + (i % 3) * 0.6, 1.5 + Math.floor(i / 3) * 0.5 + hash(i, 2) * 0.08, 8.72, 0.42, 0.32, 0.015, [0, 0, (hash(i, 4) - 0.5) * 0.16]); for (let i = 0; i < 5; i++) { b.sphere('yellow', 3554.2 + (i % 3) * 0.6 - 0.1, 1.56 + Math.floor(i / 3) * 0.5, 8.705, 0.05); P('green', 3554.2 + (i % 3) * 0.6, 1.4 + Math.floor(i / 3) * 0.5, 8.708, 0.32, 0.05, 0.006); }
+  b.cyl('gold', 3554.75, 0.775, 8.1, 0.05, 0.02, undefined, 0.05, 18); b.cyl('white', 3554.75, 0.788, 8.1, 0.04, 0.006, undefined, 0.04, 18); b.cyl('glass', 3555.5, 0.84, 8.45, 0.05, 0.15); for (const q of [-0.2, 0, 0.22]) P('cream', 3555.5 + q * 0.2, 0.97, 8.45, 0.02, 0.22, 0.006, [0, 0, q]); for (let i = 0; i < 6; i++) P(i % 2 ? 'cream' : 'sand', 3549.3 + (i % 3) * 0.75 - 0.6, 1.7 + Math.floor(i / 3) * 0.6, 8.72, 0.6, 0.45, 0.02); for (let i = 0; i < 8; i++) P((['wine', 'green', 'blue'] as Mat[])[i % 3], 3554.6 + i * 0.09, 0.92, 8.3, 0.07, 0.3, 0.22); P('cream', 3561, 1.8, 8.72, 1, 0.8, 0.02); b.torus('wine', 3561, 1.8, 8.7, 0.25, 0.02); b.sphere('wine', 3566.7, 0.9, 8.2, 0.14); b.sphere('mint', 3567, 0.88, 8.4, 0.12); P('white', 3567.3, 0.79, 8.2, 0.3, 0.03, 0.22);
   // оранжерея: лампы для рассады
   for (const x of [3569, 3577]) { P('rib', x, 2.5, -7.6, 1.2, 0.1, 6.2); for (const s of [-0.35, 0.35]) P('lampP', x + s, 2.43, -7.6, 0.08, 0.05, 6); } P('lampP', 3573, 2.43, -10.6, 2.6, 0.05, 0.1);
   // водоочистка и генераторная: магистрали, лужи, шланг Остапа
@@ -151,11 +166,33 @@ function decor(b: Build) {
 
 /** Счётчик: пять барабанов с цифрами. В семь утра и при колоколе проворачиваются */
 function Counter() {
-  const v = useVaultsState(), days = v?.flags.v174_open ? 0 : v?.v174.daysLeft ?? 14, gs = useRef<THREE.Mesh[]>([]);
+  const v = useVaultsState(), mp = MP(), days = v?.flags.v174_open ? 0 : v?.v174.daysLeft ?? 14, gs = useRef<THREE.Mesh[]>([]);
   const geo = useMemo(() => { const g = new THREE.BufferGeometry(), p: number[] = [], n: number[] = [], uv: number[] = [], ix: number[] = [], r = 1.38, w = 1.36, N = 60; for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2; for (const s of [-1, 1]) { p.push(-Math.cos(a) * r, Math.sin(a) * r, s * w); n.push(-Math.cos(a), Math.sin(a), 0); uv.push((s + 1) / 2, i / N); } if (i < N) { const o = i * 2; ix.push(o, o + 1, o + 3, o, o + 3, o + 2); } } g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); return g; }, []);
   const mat = useMemo(() => { const map = pic(256, 2048, g => { g.fillStyle = '#e6ddc4'; g.fillRect(0, 0, 256, 2048); g.textAlign = 'center'; g.textBaseline = 'middle'; for (let d = 0; d < 10; d++) { const y = 2048 - (d + 0.5) * 204.8; g.fillStyle = d % 2 ? '#e0d6ba' : '#ece4cf'; g.fillRect(0, y - 102, 256, 204); g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, y + 100, 256, 4); g.fillStyle = '#8e1f16'; g.font = `700 190px ${FONT}`; g.fillText(String(d), 128, y + 8); } for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(70,50,25,${hash(i, 1) * 0.16})`; g.fillRect(hash(i, 2) * 256, hash(i, 3) * 2048, 3 + hash(i, 4) * 12, 2); } }); return new THREE.MeshStandardMaterial({ map, roughness: 0.6, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.14 }); }, []);
   useFrame((_, dt) => gs.current.forEach((m, i) => { if (!m) return; const d = Math.floor(days / 10 ** (4 - i)) % 10, to = (d + 0.5) / 10 * Math.PI * 2; m.rotation.z += (to - m.rotation.z) * Math.min(1, dt * 1.2); }));
-  return <>{[0, 1, 2, 3, 4].map(i => <mesh key={i} ref={e => { if (e) gs.current[i] = e; }} position={[3539.75, 5, (i - 2) * 2.9]} geometry={geo} material={mat} raycast={noRay} />)}</>;
+  return <>{[0, 1, 2, 3, 4].map(i => <mesh key={i} ref={e => { if (e) gs.current[i] = e; }} position={[3539.75, 5, (i - 2) * 2.9]} geometry={geo} material={mat} raycast={noRay} />)}
+    {/* окошко счёта: средняя строка в латунной рамке со стрелками, соседние строки за матовым стеклом */}
+    {[-1, 1].map(s => <group key={s}>
+      <mesh position={[3538.27, 5 + s * 1.02, 0]} rotation-y={-H} raycast={noRay}><planeGeometry args={[14.6, 1.02]} /><meshStandardMaterial color={PAL.rustDark} transparent opacity={0.66} roughness={0.6} depthWrite={false} /></mesh>
+      <mesh position={[3538.24, 5 + s * 0.5, 0]} material={mp.gold} raycast={noRay}><boxGeometry args={[0.1, 0.07, 14.7]} /></mesh>
+      <mesh position={[3538.2, 5, s * 7.62]} rotation={[s * H, 0, 0]} material={mp.red} raycast={noRay}><coneGeometry args={[0.2, 0.36, 3]} /></mesh></group>)}</>;
+}
+/** «Первая смена 2077»: шесть нарисованных лиц на десять рам, у каждого имя и должность на латунной полоске */
+function Portraits() {
+  const maps = useMemo(() => ([['А. РЯБОВ', 'СМОТРИТЕЛЬ', PAL.concreteDark, PAL.concrete, 1], ['З. СЫЧ', 'ВРАЧ', PAL.cream, PAL.woodDark, 0], ['П. ГУЛЬ', 'ИНЖЕНЕР', PAL.mustard, PAL.rustDark, 1], ['О. ЛОЗОВАЯ', 'АГРОНОМ', PAL.lawn, PAL.rust, 0], ['Н. ВЕРЕСОВ', 'СНАБЖЕНИЕ', PAL.wood, PAL.sandDark, 1], ['Т. НОРКИНА', 'ПОВАР', PAL.cream, PAL.rustDark, 0]] as const).map(([name, job, suit, hair, man], k) => pic(264, 344, g => {
+    const bg = g.createLinearGradient(0, 0, 0, 344); bg.addColorStop(0, PAL.concrete); bg.addColorStop(1, PAL.woodDark); g.fillStyle = bg; g.fillRect(0, 0, 264, 344); const skin = [PAL.lampSoft, PAL.sand, PAL.cream][k % 3], shade = 'rgba(80,45,25,.28)';
+    if (!man) { g.fillStyle = hair; g.beginPath(); g.ellipse(132, 138, 66, 82, 0, 0, 7); g.fill(); }
+    g.fillStyle = suit; g.beginPath(); g.moveTo(22, 300); g.quadraticCurveTo(30, 222, 100, 210); g.lineTo(164, 210); g.quadraticCurveTo(234, 222, 242, 300); g.fill(); g.fillStyle = skin; g.fillRect(110, 176, 44, 44); g.fillStyle = shade; g.fillRect(110, 184, 44, 14);
+    g.fillStyle = PAL.cream; g.beginPath(); g.moveTo(104, 208); g.lineTo(132, 246); g.lineTo(160, 208); g.lineTo(148, 204); g.lineTo(132, 222); g.lineTo(116, 204); g.fill();
+    g.fillStyle = skin; g.beginPath(); g.ellipse(132, 130, 45, 58, 0, 0, 7); g.fill(); for (const e of [-46, 46]) { g.beginPath(); g.ellipse(132 + e, 134, 8, 14, 0, 0, 7); g.fill(); }
+    g.fillStyle = shade; g.beginPath(); g.ellipse(158, 136, 20, 50, 0.1, 0, 7); g.fill(); g.fillStyle = hair; g.beginPath(); g.moveTo(84, 122); g.quadraticCurveTo(82, 62, 134, 62); g.quadraticCurveTo(184, 62, 180, 122); g.quadraticCurveTo(168, 92, k % 2 ? 150 : 112, 92); g.quadraticCurveTo(94, 96, 84, 122); g.fill();
+    for (const e of [-18, 18]) { g.fillStyle = PAL.cream; g.beginPath(); g.ellipse(132 + e, 128, 9, 5.5, 0, 0, 7); g.fill(); g.fillStyle = PAL.rustDark; g.beginPath(); g.arc(132 + e, 128, 4.4, 0, 7); g.fill(); g.strokeStyle = hair; g.lineWidth = 5; g.beginPath(); g.moveTo(132 + e - 12, 115); g.quadraticCurveTo(132 + e, 109, 132 + e + 12, 115); g.stroke(); }
+    g.strokeStyle = 'rgba(80,45,25,.6)'; g.lineWidth = 4; g.beginPath(); g.moveTo(132, 130); g.lineTo(127, 150); g.lineTo(136, 152); g.stroke(); g.strokeStyle = PAL.coral; g.beginPath(); g.moveTo(118, 168); g.quadraticCurveTo(132, 168 + (k % 3) * 4, 146, 168); g.stroke();
+    if (k === 1 || k === 4) { g.strokeStyle = PAL.rustDark; g.lineWidth = 3; for (const e of [-18, 18]) { g.beginPath(); g.arc(132 + e, 128, 14, 0, 7); g.stroke(); } g.beginPath(); g.moveTo(128, 128); g.lineTo(136, 128); g.stroke(); } if (k === 2 || k === 0) { g.fillStyle = hair; g.beginPath(); g.moveTo(108, 162); g.quadraticCurveTo(132, 150, 156, 162); g.quadraticCurveTo(132, 164, 108, 162); g.fill(); }
+    g.fillStyle = PAL.mustard; g.fillRect(0, 292, 264, 52); g.fillStyle = PAL.rustDark; g.textAlign = 'center'; g.font = `700 25px ${FONT}`; g.fillText(name, 132, 315); g.font = `500 17px ${FONT}`; g.fillText(job, 132, 336);
+    for (let i = 0; i < 26; i++) { g.fillStyle = `rgba(70,50,25,${hash(i, k) * 0.2})`; g.fillRect(hash(i, k + 1) * 264, hash(i, k + 2) * 344, 2 + hash(i, 3) * 14, 2); }
+  })), []);
+  return <>{Array.from({ length: 14 }, (_, i) => i).filter(i => i % 7 !== 1 && i % 7 !== 5).map((i, n) => { const s = i < 7 ? -1 : 1; return <mesh key={i} position={[3514.6 + (i % 7) * 3.8, 2.5, s * 11.66]} rotation-y={s > 0 ? Math.PI : 0} raycast={noRay}><planeGeometry args={[0.66, 0.86]} /><meshStandardMaterial map={maps[n % 6]} roughness={0.7} /></mesh>; })}</>;
 }
 /** «Фильтр-сердце»: окошко с мутной водой, лампы блоков, манометр, крутящийся вентиль */
 function Heart() {
@@ -235,12 +272,12 @@ const PEOPLE = new Set(V174_DWELLERS.map(d => d.id));
 export function Vault174() {
   const people = useMemo(() => NPCS.filter(n => PEOPLE.has(n.id) && levelAt(n.x) === 11), []);
   return <group name="vault174">
-    <Static make={make174} top={4} /><Colliders174 /><Counter /><Heart /><Gates /><Pero /><Pictures />{people.map(n => <Person key={n.id} n={n} />)}
-    <Stencil text="ЧИСТОТА — ЗАЛОГ СЧЁТА!" pos={[3539.5, 3.1, 8.4]} rot={[0, -H, 0]} w={5} h={0.5} color={PAL.danger} />
-    <Stencil text="ТЫ ПРИНЁС ЗАРАЗУ? ПРИЗНАЙСЯ!" pos={[3511.52, 3.28, 0]} rot={[0, -H, 0]} w={4.4} h={0.4} color={PAL.danger} /><Stencil text="ПАРА ЗА ПАРОЙ, ПО УСТАВУ" pos={[3505, 3.2, -3.5]} w={3.4} h={0.34} rot={[0, 0, 0]} color={PAL.leafDark} />
-    {SIGNS.map(s => <Stencil key={s.id} text={s.text} pos={[s.x, 3.05, s.z]} rot={[0, s.n ? 0 : Math.PI, 0]} w={s.w} h={0.32} color={PAL.leafDark} />)}
-    <Stencil text="ВОДООЧИСТКА" pos={[3579.7, 3.2, 0]} rot={[0, -H, 0]} w={2.6} h={0.36} color={PAL.leafDark} /><Stencil text="ГЕНЕРАТОРНАЯ" pos={[3595.7, 3.3, -7]} rot={[0, -H, 0]} w={2.4} h={0.34} /><Stencil text="СКЛАД НЗ" pos={[3595.7, 3.3, 4]} rot={[0, -H, 0]} w={2} h={0.36} />
-    <Stencil text="ОДНА ПОРЦИЯ. ОДИН ЖЕТОН" pos={[3547, 2.3, -10.68]} rot={[0, 0, 0]} w={3.4} h={0.34} color={PAL.leafDark} /><Poster pos={[3513.6, 2.1, -11.7]} kind={1} s={1.2} /><Poster pos={[3512.3, 2.1, -7]} rot={H} kind={1} s={1.2} /><Poster pos={[3553.7, 1.9, -5]} rot={-H} kind={1} /><Poster pos={[3540.3, 2.1, -8]} rot={H} kind={0} />
+    <Static make={make174} top={4} /><Colliders174 /><Counter /><Portraits /><Heart /><Gates /><Pero /><Pictures />{people.map(n => <Person key={n.id} n={n} />)}
+    <VaultSign text="ЧИСТОТА — ЗАЛОГ СЧЁТА!" pos={[3539.75, 2.7, 8.4]} rot={-H} w={4.4} h={0.5} bg={PAL.cream} ink={PAL.danger} edge={PAL.danger} />
+    <VaultSign text="ТЫ ПРИНЁС ЗАРАЗУ? ПРИЗНАЙСЯ!" pos={[3511.75, 3.2, 0]} rot={-H} w={4.2} h={0.42} bg={PAL.cream} ink={PAL.danger} edge={PAL.danger} /><VaultSign text="ПАРА ЗА ПАРОЙ, ПО УСТАВУ" pos={[3505, 3.2, -3.75]} w={3.2} h={0.36} bg={PAL.cream} ink={PAL.leafDark} edge={PAL.leafDark} />
+    {SIGNS.map(s => <VaultSign key={s.id} text={s.text} pos={[s.x, 3.05, s.z]} rot={s.n ? 0 : Math.PI} w={s.w} h={0.36} bg={PAL.cream} ink={PAL.leafDark} edge={PAL.leafDark} />)}
+    <VaultSign text="ВОДООЧИСТКА" pos={[3579.75, 3.2, 0]} rot={-H} w={2.4} h={0.38} bg={PAL.cream} ink={PAL.leafDark} edge={PAL.leafDark} /><VaultSign text="ГЕНЕРАТОРНАЯ" pos={[3595.75, 3.2, -7]} rot={-H} w={2.2} h={0.38} bg={PAL.cream} ink={PAL.leafDark} edge={PAL.leafDark} /><VaultSign text="СКЛАД НЗ" pos={[3595.75, 3.2, 4]} rot={-H} w={1.8} h={0.38} bg={PAL.cream} ink={PAL.leafDark} edge={PAL.leafDark} />
+    <Stencil text="ОДНА ПОРЦИЯ. ОДИН ЖЕТОН" pos={[3547, 2.3, -10.48]} rot={[0, 0, 0]} w={3.4} h={0.34} color={PAL.leafDark} /><Poster pos={[3513.6, 2.1, -11.7]} kind={1} s={1.2} /><Poster pos={[3512.3, 2.1, -7]} rot={H} kind={1} s={1.2} /><Poster pos={[3553.7, 1.9, -5]} rot={-H} kind={1} /><Poster pos={[3540.3, 2.1, -8]} rot={H} kind={0} />
   </group>;
 }
 /** Снаружи: куча фильтров на Горе Мусора */

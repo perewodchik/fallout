@@ -73,7 +73,7 @@ const FURN: Box[] = [
   // гостевая: койки, стол с шашками
   B(3528, 19.4, 1, 2.2, 'bed', 0.6), B(3530.4, 19.4, 1, 2.2, 'bed', 0.6), B(3535.6, 19.4, 1, 2.2, 'bed', 0.6), B(3534, 15.4, 1.2, 1.2, 'desk', 0.76),
   // столовая: раздача, столы
-  B(3547, -10.8, 9, 0.9, 'counter', 1.05), B(3543.6, -6.6, 2, 3.6, 'table', 0.76), B(3550.4, -6.6, 2, 3.6, 'table', 0.76),
+  B(3547, -10.6, 9, 0.8, 'counter', 1.05), B(3543.6, -6.6, 2, 3.6, 'table', 0.76), B(3550.4, -6.6, 2, 3.6, 'table', 0.76),
   // школа: доска, стол наставницы, шесть парт
   B(3560, -11.5, 5, 0.3, 'board', 2.6), B(3556.4, -10, 1.6, 0.8, 'desk', 0.8), ...[3557.4, 3560, 3562.8].flatMap(x => [-7.6, -5].map(z => B(x, z, 1.2, 0.7, 'desk', 0.66))),
   // оранжерея: грядки, клетки
@@ -136,7 +136,7 @@ export const v174At = (target: string): [number, number] | null => {
 // ——— люди ———
 const SUIT = '#8fa59a', N = Math.PI, E = Math.PI / 2, W = -Math.PI / 2;
 const L = (sex: 'm' | 'f', skin: number, hair: string, hairColor: string, o: NpcLook = {}): NpcLook => ({ sex, skin, hair, hairColor, suit: SUIT, trim: '#e6ece6', dirt: 0, mood: 'calm', build: 0.4, ...o });
-export interface Dweller174 { id: string; name: string; x: number; z: number; yaw: number; look: NpcLook; talk?: boolean; show?: string; gone?: string }
+export interface Dweller174 { id: string; name: string; x: number; z: number; yaw: number; look: NpcLook; talk?: boolean; show?: string; gone?: string; /** сидит: высота сиденья, м */ sit?: number; idle?: string }
 const D = (id: string, name: string, x: number, z: number, yaw: number, look: NpcLook, o: Partial<Dweller174> = {}): Dweller174 => ({ id: `v174_${id}`, name, x, z, yaw, look, talk: true, ...o });
 const EFIM = L('m', 1, 'Hair_SimpleParted', '#6a4a2a', { mood: 'worried', build: 0.2 }), VARYA = L('f', 0, 'Hair_Long', '#a8683a', { build: 0.25, mood: 'smile' });
 export const V174_DWELLERS: Dweller174[] = [
@@ -147,12 +147,12 @@ export const V174_DWELLERS: Dweller174[] = [
   D('kira', 'Кира, 12 лет', 3564.6, -7.4, N, L('f', 3, 'Hair_Long', '#2a1a12', { height: 0.84, build: 0.15 })),
   D('efim', 'Ефим Лунёв, ходок', 3592, 4.4, W, EFIM, { show: 'v174_efim_in' }), D('efim_out', 'Ефим Лунёв, ходок', 553, 806, 0, EFIM, { show: 'v174_efim_out' }),
   D('efim_ford', 'Ефим Лунёв', 502.4, -66.4, E, EFIM, { show: 'v174_ford' }), D('varya_ford', 'Варя Рябова', 502.4, -65, E, VARYA, { show: 'v174_ford' }), D('efim_base', 'Ефим Лунёв', STATION.x + 4.4, STATION.z + 4.4, E, EFIM, { show: 'v174_base' }),
-  // жители без имён: на скамье, у раздачи, в оранжерее, дежурный у генератора
-  ...([[3518, -4, E, 'f', '#4a3a2a'], [3522, 4.6, E, 'm', '#1e1a18'], [3545.4, -9.2, N, 'm', '#6a5a4a'], [3548.6, -9.2, N, 'f', '#a89a8a'], [3571.4, -7, W, 'f', '#3a2a1e'], [3574.6, -5.6, E, 'm', '#8a7a6a'], [3601, -6.4, N, 'm', '#5a4a3a'], [3575, 5, 0, 'f', '#c8a060']] as const)
-    .map(([x, z, yaw, sex, hair], i) => D(`res${i}`, 'Житель 174', x, z, yaw, L(sex, i % 4, sex === 'f' ? 'Hair_Long' : 'Hair_Buzzed', hair, { build: 0.3 + (i % 3) * 0.2 }), { talk: false })),
+  // без заданий: двое на скамьях зала, двое за столом столовой, повар за раздачей, двое в оранжерее, дежурный у генератора
+  ...([['Анфиса Прядко', 3517.1, -4, E, 'f', '#4a3a2a', 0.52], ['Глеб Прядко', 3521.1, 4.6, E, 'm', '#1e1a18', 0.52], ['Тихон Вересов', 3542.95, -6.2, E, 'm', '#6a5a4a', 0.49], ['Марта Вересова', 3551.05, -6.8, W, 'f', '#a89a8a', 0.49], ['Дарья Лозовая', 3571.4, -7, W, 'f', '#3a2a1e', 0], ['Прохор Лозовой', 3574.6, -5.6, E, 'm', '#8a7a6a', 0], ['Дежурный Кузьма', 3601, -6.4, N, 'm', '#5a4a3a', 0], ['Повар Клавдия Норкина', 3546, -11.35, 0, 'f', '#c8a060', 0]] as const)
+    .map(([name, x, z, yaw, sex, hair, sit], i) => D(`res${i}`, name, x, z, yaw, L(sex, i % 4, sex === 'f' ? 'Hair_Long' : 'Hair_Buzzed', hair, { build: 0.3 + (i % 3) * 0.2, mood: 'worried', ...(i === 7 ? { suit: '#e0d8c8' } : {}) }), { talk: false, ...(sit ? { sit, idle: 'sit' } : {}) })),
 ];
 /** Утренний Счёт: к семи все стоят между скамьями и смотрят на барабаны */
-const COUNT: Record<string, [number, number]> = { ryabova: [3535.2, 3.6], varya: [3531.4, 3.4], sych: [3531.4, -3.4], zlata: [3527, -3], ostap: [3523, 6.4], misha: [3527, 3.6], sonya: [3527, -6], kira: [3527, -4.6], res0: [3519, -4], res1: [3519, 4.6], res2: [3523, -4], res3: [3523, -6.4], res4: [3527, 6.4], res5: [3531.4, -7], res7: [3531.4, 7] };
+const COUNT: Record<string, [number, number]> = { ryabova: [3535.2, 3.6], varya: [3531.4, 3.4], sych: [3531.4, -3.4], zlata: [3527, -3], ostap: [3523, 6.4], misha: [3527, 3.6], sonya: [3527, -6], kira: [3527, -4.6], /* сидячие — и на Счёте на скамьях */ res0: [3517.1, -4], res1: [3521.1, 4.6], res2: [3521.1, -4], res3: [3521.1, -6.4], res4: [3527, 6.4], res5: [3531.4, -7], res7: [3531.4, 7] };
 export const COUNT_TIME: [string, string] = ['06:45', '07:20'];
 export const V174_SCHEDULES: Record<string, { from: string; to: string; x: number; z: number; yaw: number }[]> = Object.fromEntries(Object.entries(COUNT).map(([id, [x, z]]) => [`v174_${id}`, [{ from: COUNT_TIME[0], to: COUNT_TIME[1], x, z, yaw: id === 'ryabova' ? W : E }]]));
 

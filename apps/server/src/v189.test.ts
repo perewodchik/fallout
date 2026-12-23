@@ -41,6 +41,7 @@ test('189: рамка досмотра — сдал ствол: стрелять
   assert.ok(at(a, V189.hotelIn), 'спустились в гостиницу');
   put(a, 1788, 0);
   assert.equal(r.vaults.fireBlocked189(a), true, 'сданный ствол не стреляет');
+  assert.equal(a.weapon, '', 'сданный ствол не остаётся в руках'); r.putAway(a.id); assert.equal(a.weapon, '', 'и не достаётся клавишей X');
   assert.ok(at(a, [1788, 0]), 'никуда не выносят');
   use(r, b, 'vault_189_door'); put(b, 1788, 0);
   assert.equal(r.vaults.fireBlocked189(b), true);

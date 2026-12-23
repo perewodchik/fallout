@@ -38,6 +38,8 @@ export const V156 = {
   yuraAway: 60,
   /** Летучие мыши в трубе при первом входе */
   bats: [[1521, 0.6], [1527, -0.5], [1534, 0.4]] as [number, number][],
+  /** Дальше этого x кожаны из трубы не вылетают */
+  batsTo: 1538.5,
   /** Где копать живую землю для Оли (овраг у люка) */
   soil: [366, 719.4] as [number, number],
 };
@@ -233,7 +235,7 @@ export const v156At = (target: string): [number, number] | null => {
 
 // ——— жители ———
 const L = (sex: 'm' | 'f', skin: number, hair: string, hairColor: string, o: NpcLook = {}): NpcLook => ({ sex, skin, hair, hairColor, suit: '#1f5a66', trim: '#e88234', beard: false, height: 1, build: 0.5, dirt: 0.15, ...o });
-export interface Dweller156 { id: string; name: string; x: number; z: number; yaw: number; look: NpcLook; talk?: boolean; pockets?: Record<string, number>; show?: string; gone?: string }
+export interface Dweller156 { id: string; name: string; x: number; z: number; yaw: number; look: NpcLook; talk?: boolean; pockets?: Record<string, number>; show?: string; gone?: string; /** сидит: высота сиденья, м */ sit?: number; idle?: string }
 const N = Math.PI, E = Math.PI / 2, W = -Math.PI / 2;   // лицом: на север (−z) — N, на юг — 0
 export const V156_DWELLERS: Dweller156[] = [
   { id: 'v156_vershinin', name: 'Смотритель Платон Вершинин', x: 1557.6, z: -3.4, yaw: 0, talk: true, pockets: { caps: 40, v156_talon: 10 },
@@ -262,6 +264,10 @@ export const V156_DWELLERS: Dweller156[] = [
     look: L('m', 1, 'Hair_Buzzed', '#6a4a2a', { mood: 'smile', build: 0.85, height: 1.05 }) },
   { id: 'v156_remizov', name: 'Тёма Ремизов', x: 1631, z: -6, yaw: E, talk: true,
     look: L('m', 1, 'Hair_Buzzed', '#c8a060', { mood: 'smile', height: 0.7, build: 0.2 }) },
+  // без заданий: пары на скамьях атриума, двое на первой лавке клуба
+  ...([['raisa', 'Раиса Копылова', 1585, 6.35, 'f', 1, '#8a8078'], ['fedor', 'Фёдор Копылов', 1586.8, 6.35, 'm', 0, '#5a4a3a'], ['nina', 'Нина Сомова', 1569.4, -6.45, 'f', 3, '#2a1c14'], ['valya', 'Валя Сомова', 1570.6, -6.45, 'f', 3, '#3a2418'],
+    ['ignatov', 'Савва Игнатов', 1682.6, 4.95, 'm', 2, '#1e1a18'], ['lida', 'Лида Игнатова', 1683.8, 4.95, 'f', 2, '#4a2a1a']] as const).map(([id, name, x, z, sex, skin, hair], i): Dweller156 => ({ id: `v156_${id}`, name, x, z, yaw: N, talk: false, idle: 'sit', sit: i < 4 ? 0.48 : 0.53,
+    look: L(sex, skin, sex === 'f' ? 'Hair_Long' : 'Hair_SimpleParted', hair, { mood: 'calm', build: 0.3 + (i % 3) * 0.2 }) })),
   // после совета: Захар выходит первым — стоит у двери снаружи; Тамара открывает столовую в Сухом Ключе
   { id: 'v156_zahar_out', name: 'Дед Захар Лапин', x: 375.8, z: 714.2, yaw: 0, talk: true, show: 'v156_gate_open',
     look: L('m', 0, 'Hair_Long', '#e8e8e8', { mood: 'smile', beard: true, height: 0.92, build: 0.3 }) },
@@ -285,6 +291,8 @@ export const V156_SCHEDULES: Record<string, { from: string; to: string; x: numbe
   v156_gosha: [EVE(1584, 3.4, W), NIGHT(1654.2, 6.4)],
   v156_grisha: [EVE(1587, 3.6, W), NIGHT(1657.6, 6.4)],
   v156_remizov: [EVE(1575.6, 2.4), NIGHT(1640, -6.4, N)],
+  // сидячие ночью сидят на краю своих коек (в каждом блоке койка у западной стены)
+  ...Object.fromEntries([['raisa', 1637.7], ['fedor', 1645.7], ['nina', 1653.7], ['valya', 1661.7], ['ignatov', 1685.7], ['lida', 1677.7]].map(([id, x]) => [`v156_${id}`, [NIGHT(x as number, -7.8, E)]])),
 };
 
 // ——— диалоги (концовки v156_* — VaultsController.v156DialogEnd) ———

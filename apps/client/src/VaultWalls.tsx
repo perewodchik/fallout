@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { V156, V189, INTERACT, WORLD, type Box } from '@db/shared';
+import { V156, V189, INTERACT, WORLD, type Box, ROOMS189_1 } from '@db/shared';
 import { Build, Static, type Mat } from './Vault';
 import { Local } from './Points';
 import { pic } from './Vault163';
@@ -21,7 +21,7 @@ const THEMES: Record<string, Theme> = {
     ],
   },
   '189': {
-    bare: (_x, z) => V189.tier(z) === 3, x: [1760, 1890], rib: 2.4, skip: [[1788, -15.5, 6]], flags: ['gold', 'emerald', 'wine'], strings: [[1774, -13, 1802, 13, 5], [1774, 13, 1802, -13, 5], [1774, 0, 1802, 0, 5.2], [1820, 4, 1844, 16, 4.6], [1820, 16, 1844, 4, 4.6]],
+    bare: (_x, z) => V189.tier(z) === 3, x: [1760, 1890], rib: 2.4, skip: [[1788, -15.5, 6], [1844.4, -38.25, 1.4], ...ROOMS189_1.map((r): [number, number, number] => [r.x0 + 0.25, r.z + (r.side === 'n' ? 5 : -5), 1.3])], flags: ['gold', 'emerald', 'wine'], strings: [[1774, -13, 1802, 13, 5], [1774, 13, 1802, -13, 5], [1774, 0, 1802, 0, 5.2], [1820, 4, 1844, 16, 4.6], [1820, 16, 1844, 4, 4.6]],
     posters: [
       ['#16382e', '#e2b546', 'СЕГОДНЯ ПОВЕЗЁТ', ['вчера мы шутили'], 'cards'], ['#4a1c24', '#f0d890', 'СКАЧКИ', ['каждый вечер', 'ставки до первого звонка'], 'horse'], ['#e2b546', '#2a1a10', 'НЕ ЧЁТ, ТАК НЕЧЕТ', ['третьего не раздавали'], 'cards'], ['#efe2c0', '#4a1c24', 'ДОЛЖНИКИ НЕДЕЛИ', ['1. Гена (опять)', '2. Гена (за брата)', '3. брат Гены', '4. место свободно'], 'list'],
       ['#efe2c0', '#16382e', 'ПРАВИЛА ДОМА', ['не плакать на сукно', 'не кусать жетоны', 'не спорить с Автоматом'], 'list'], ['#16382e', '#efe2c0', 'УБЕРИ РУКИ', ['от рычага. это рычаг судьбы'], 'hand'], ['#4a1c24', '#efe2c0', 'БУФЕТ', ['проиграл: чай даром'], 'cup'],

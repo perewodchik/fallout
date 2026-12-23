@@ -40,7 +40,7 @@ test('156: свой уровень, потолки, помещения и про
   }
   assert.ok(walk([1609, 0], [1560, 2]), 'из шлюза через пост и атриум в кабинет');
   // жители днём, вечером и ночью — не в стенах
-  for (const d of DWELLERS.filter(d => d.id.startsWith('v156_') && levelAt(d.x) === 6)) for (const t of [600, 1630, 1810]) {
+  for (const d of DWELLERS.filter(d => d.id.startsWith('v156_') && levelAt(d.x) === 6 && !d.sit)) for (const t of [600, 1630, 1810]) {
     const at = dwellerPosAt(d, t); assert.ok(!WORLD.boxes.some(b => b.kind !== 'bound' && inside(at.x, at.z, b, 0.2)), `${d.id} в ${t} мин не в стене`);
   }
 });

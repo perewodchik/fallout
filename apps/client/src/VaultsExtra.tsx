@@ -7,13 +7,13 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { levelAt } from '@db/shared';
+import { levelAt, terrainAt } from '@db/shared';
 import { net } from './net';
 import { meterBox, pbr } from './pbr';
 import { sfx } from './sfx';
 import { useUI } from './store';
 import { Camp163 } from './Camp163';
-import { Sign } from './Surface';
+import { Inst, Sign } from './Surface';
 import { MP } from './Vault';
 import { PAL } from './style/palette';
 import {
@@ -156,11 +156,11 @@ function Vault156Entrance3D({ doorState, liveRadio }: { doorState: string; liveR
   const th = VAULT_THEMES['156'];
   const dishRef = useRef<THREE.Group>(null);
   const beaconRef = useRef<THREE.MeshStandardMaterial>(null);
-  const concrete = useMemo(() => pbr('cracked_concrete_wall', 3, { proj: true, color: '#7d8a8e' }), []);
+  const concrete = useMemo(() => pbr('cracked_concrete_wall', 3, { proj: true, color: PAL.concrete, soft: 0.45 }), []);
   const tealMetal = useMemo(() => std({ color: th.primary, metalness: 0.45, roughness: 0.55 }), [th.primary]);
   const orangeTrim = useMemo(() => std({ color: th.accent, metalness: 0.3, roughness: 0.45 }), [th.accent]);
   const iron = useMemo(() => std({ color: '#31393d', metalness: 0.72, roughness: 0.5 }), []);
-  const rock = useMemo(() => pbr('dry_ground_rocks', 3, { proj: true, color: '#6b6355' }), []);
+  const rock = useMemo(() => pbr('gravelly_sand', 3, { proj: true, color: PAL.sand }), []);
   const doorTex = useMemo(() => makeGearDoorTex('156', th.secondary, th.accent), [th.secondary, th.accent]);
   const doorMat = useMemo(() => new THREE.MeshStandardMaterial({ map: doorTex, metalness: 0.5, roughness: 0.48 }), [doorTex]);
   const warmLamp = useMemo(() => std({ color: '#ffd999', emissive: th.glow, emissiveIntensity: 2.2 }), [th.glow]);
@@ -176,12 +176,11 @@ function Vault156Entrance3D({ doorState, liveRadio }: { doorState: string; liveR
 
   return (
     <group>
+      {/* Насыпь за оголовком: земля поверх коробок столкновения (первые две — холм и его плечи) */}
+      <EarthBank boxes={e.boxes.slice(0, 2)} mat={rock} />
+      <Inst name="shrub_02" list={BANK156} /><Inst name="namaqualand_boulder_02" list={STONES156} />
       {/* Основной бетонный оголовок 156 у холма Сухого Ключа */}
       <group position={[e.x, 0, e.z]}>
-        {/* Холм-насыпь за бетонным оголовком */}
-        <mesh position={[0, 2.1, -3.1]} material={rock} castShadow receiveShadow><boxGeometry args={[10.5, 4.2, 4.4]} /></mesh>
-        <mesh position={[-4.4, 1.4, -2.0]} material={rock} castShadow><boxGeometry args={[2.8, 2.8, 4.0]} /></mesh>
-        <mesh position={[4.4, 1.4, -2.0]} material={rock} castShadow><boxGeometry args={[2.8, 2.8, 4.0]} /></mesh>
         {/* Бетонный портал с бирюзово-тёплой обводкой */}
         <mesh position={[0, 2.4, -0.7]} geometry={meterBox(7.4, 4.8, 2.6)} material={concrete} castShadow receiveShadow />
         <mesh position={[0, 4.9, -0.5]} material={tealMetal} castShadow><boxGeometry args={[8.0, 0.45, 3.2]} /></mesh>
@@ -234,23 +233,55 @@ function Vault156Entrance3D({ doorState, liveRadio }: { doorState: string; liveR
         />
       </group>
 
-      {/* Тайный люк смотрителя в овраге (368, 146) с перископом и ящиком обмена */}
-      <group position={[hatch.x, 0, hatch.z]}>
-        <mesh position-y={0.18} material={iron} castShadow><cylinderGeometry args={[0.85, 0.96, 0.36, 16]} /></mesh>
-        <mesh position={[0, 0.39, 0]} material={orangeTrim}><torusGeometry args={[0.42, 0.06, 8, 16]} /></mesh>
-        <mesh position={[0.9, 1.1, -0.4]} material={iron}><cylinderGeometry args={[0.06, 0.08, 2.2, 8]} /></mesh>
-        <mesh position={[0.9, 2.2, -0.25]} material={tealMetal}><boxGeometry args={[0.2, 0.22, 0.42]} /></mesh>
-        <mesh position={[-1.15, 0.35, 0.3]} material={tealMetal} castShadow><boxGeometry args={[0.9, 0.7, 0.65]} /></mesh>
-        <Sign text="ЛЮК В ОВРАГЕ" sub="ЗАПИСКА: «КОФЕ — ДВЕ БАНКИ»" pos={[0, 1.65, 0]} w={2.8} color="#ffb35c" />
+      {/* Тайный люк смотрителя: утоплен в промоину под кустами, вывески нет — его ищут по следам. Кабель, окурки, банка из-под кофе, ящик обмена */}
+      <EarthBank boxes={HATCH_BERM} mat={rock} soft />
+      <group position={[hatch.x, terrainAt(hatch.x, hatch.z), hatch.z]}>
+        <mesh position-y={0.05} material={iron} receiveShadow><cylinderGeometry args={[0.72, 0.78, 0.14, 20]} /></mesh>
+        <mesh position-y={0.14} rotation-x={Math.PI / 2} material={M156.rust}><torusGeometry args={[0.6, 0.035, 8, 24]} /></mesh>
+        <mesh position={[0.24, 0.17, 0]} rotation-x={Math.PI / 2} material={M156.rust}><torusGeometry args={[0.13, 0.025, 8, 16]} /></mesh>
+        <mesh position={[-0.98, 0.5, -0.86]} material={iron}><cylinderGeometry args={[0.045, 0.055, 1, 8]} /></mesh>
+        <mesh position={[-0.98, 1.02, -0.8]} material={iron}><boxGeometry args={[0.13, 0.13, 0.24]} /></mesh>
+        {[0, 1, 2, 3, 4].map(i => <mesh key={i} position={[-0.6 + i * 1.02, 0.03, -1.2 - i * 1.18]} rotation={[Math.PI / 2, 0, -0.71 + (i % 2 ? 0.2 : -0.16)]} material={M156.black}><cylinderGeometry args={[0.022, 0.022, 1.66, 6]} /></mesh>)}
+        {[[1.02, 0.5], [1.12, 0.38], [0.94, 0.66], [1.2, 0.56], [1.05, 0.24]].map(([x, z], i) => <mesh key={i} position={[x, 0.03, z]} rotation={[Math.PI / 2, 0, i * 1.3]} material={M156.cream}><cylinderGeometry args={[0.012, 0.012, 0.06, 6]} /></mesh>)}
+        <mesh position={[1.3, 0.07, 0.3]} material={M156.bronze} castShadow><cylinderGeometry args={[0.06, 0.06, 0.13, 12]} /></mesh>
       </group>
+      <Inst name="old_military_crate" list={CRATE156} /><Inst name="shrub_02" list={HATCH_BUSH} /><Inst name="wild_rooibos_bush" list={HATCH_ROOI} />
     </group>
   );
+}
+/** Мелочи у входов; списки стоят вне компонентов — Inst строит инстансы заново при каждом новом массиве */
+const M156 = { get rust() { return MP().rust; }, get black() { return MP().black; }, get cream() { return MP().cream; }, get bronze() { return MP().bronze; } };
+const BANK156: InstAt[] = [[367.6, 703.2, 0.4, 1], [380.6, 704, 2, 1.1], [371.6, 701.9, 1.3, 0.9], [377, 701.7, 3.1, 1.15], [381, 707.2, 4.2, 0.8]];
+const STONES156: InstAt[] = [[367.7, 706.8, 0.8, 0.5], [380.7, 705.6, 2.2, 0.55], [374.4, 701.8, 4, 0.6]];
+const HATCH = VAULT_ENTRANCES['156'].altEntrance!, HATCH_BERM = [{ x: HATCH.x - 0.4, z: HATCH.z - 2, w: 4.4, d: 1, h: 0.5 }, { x: HATCH.x - 2, z: HATCH.z - 0.2, w: 1, d: 3.6, h: 0.42 }];
+const HATCH_BUSH: InstAt[] = [[HATCH.x - 1.7, HATCH.z + 1.1, 0.3, 1.8], [HATCH.x - 1.6, HATCH.z - 1.4, 1.9, 2], [HATCH.x + 0.3, HATCH.z - 1.7, 3, 1.9], [HATCH.x + 1.8, HATCH.z - 1.3, 4.4, 1.7]], HATCH_ROOI: InstAt[] = [[HATCH.x - 0.4, HATCH.z + 1.6, 0.9, 1.5], [HATCH.x - 2, HATCH.z - 0.2, 2.4, 1.7], [HATCH.x + 1.1, HATCH.z - 1.9, 1.4, 1.6], [HATCH.x + 1.9, HATCH.z - 0.5, 5, 1.3]];
+const CRATE156: InstAt[] = [[HATCH.x - 1.35, HATCH.z + 0.1, 1.45, 0.8]];
+// скала — внутри своих коробок столкновения, но за дверью отступает: откос не должен закрыть портал, плечи встают по бокам
+const [CORE174, ARMS174] = VAULT_ENTRANCES['174'].boxes, ROCK174 = [{ ...CORE174, z: CORE174.z - 0.4, d: CORE174.d - 0.8 }, ...[-1, 1].map(k => ({ ...ARMS174, x: ARMS174.x + k * (ARMS174.w / 2 - 1.9), w: 3.6 }))];
+const CLIFF174: InstAt[] = [[549, 797.6, 0.6, 0.8], [561.2, 797.4, 2.4, 0.75], [547.6, 794.6, 1.4, 1]];
+const LANE189 = Array.from({ length: 9 }, (_, i) => [1112 + Math.sin(i * 0.9) * 0.22, 880.2 + i * 1.15, Math.sin(i * 2.3) * 0.12, 1.5 - (i % 3) * 0.14] as const);
+const BIN189: InstAt[] = [[1108.4, 879.6, 0.4, 1]], CRATES189: InstAt[] = [[1107.2, 878.7, 0.2, 0.9], [1107.3, 877.6, 1.7, 0.8]], TYRE189: InstAt[] = [[1117.8, 877.9, 0.3, 1]], PLANT189: InstAt[] = [[1110.5, 879.15, 0, 0.8], [1113.5, 879.15, 2, 0.8]];
+type InstAt = [number, number, number?, number?, number?];
+/** Земляной вал или скала поверх коробок столкновения: высота в каждой точке — от самих коробок, поэтому вид с ними не расходится.
+ *  Откос начинается у самого края коробки и набирает высоту внутри неё; soft — низкий бугор без коробки, через него перешагивают */
+function EarthBank({ boxes, mat, soft = false }: { boxes: { x: number; z: number; w: number; d: number; h: number }[]; mat: THREE.Material; soft?: boolean }) {
+  const geo = useMemo(() => {
+    const m = 1.4, x0 = Math.min(...boxes.map(b => b.x - b.w / 2)) - m, x1 = Math.max(...boxes.map(b => b.x + b.w / 2)) + m, z0 = Math.min(...boxes.map(b => b.z - b.d / 2)) - m, z1 = Math.max(...boxes.map(b => b.z + b.d / 2)) + m;
+    const nx = Math.ceil((x1 - x0) / 0.3), nz = Math.ceil((z1 - z0) / 0.3), pos: number[] = [], idx: number[] = [], lump = (x: number, z: number) => Math.sin(x * 1.7 + z * 0.6) * 0.5 + Math.sin(z * 2.3 - x * 0.9) * 0.3 + Math.sin(x * 4.1 + z * 3.7) * 0.2;
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+      const x = x0 + (x1 - x0) * i / nx, z = z0 + (z1 - z0) * j / nz, n = lump(x, z); let y = 0;
+      for (const b of boxes) { const inn = Math.min(b.w / 2 - Math.abs(x - b.x), b.d / 2 - Math.abs(z - b.z)); y = Math.max(y, b.h * THREE.MathUtils.smoothstep(inn + n * (soft ? 0.22 : 0.08), soft ? -0.7 : -0.18, soft ? 0.5 : 0.75) * (0.93 + n * 0.09)); }
+      pos.push(x, terrainAt(x, z) - 0.12 + y, z); if (i < nx && j < nz) { const k = j * (nx + 1) + i; idx.push(k, k + nx + 1, k + 1, k + 1, k + nx + 1, k + nx + 2); }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(pos.flatMap((_, i) => i % 3 ? [] : [pos[i] / 3, pos[i + 2] / 3]), 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+  }, [boxes, soft]);
+  return <mesh geometry={geo} material={mat} castShadow receiveShadow />;
 }
 
 function Vault174Entrance3D({ daysLeft, open, cabins }: { daysLeft: number; open: boolean; cabins: [string | null, string | null] }) {
   const e = VAULT_ENTRANCES['174'];
   const th = VAULT_THEMES['174'];
-  const rock = useMemo(() => pbr('cracked_concrete_wall', 3, { proj: true, color: PAL.concreteDark }), []);
+  const rock = useMemo(() => pbr('rock_boulder_dry', 3, { proj: true, color: PAL.concrete }), []);
   const mp = MP();
   const steel = mp.teal, darkSteel = mp.rib, glass = mp.glass, hazard = mp.hazard, redLamp = mp.lampR, greenLamp = mp.lampG;
   const doorTex = useMemo(() => makeGearDoorTex('174', th.secondary, open ? PAL.neonTeal : th.accent), [th.secondary, th.accent, open]);
@@ -259,9 +290,8 @@ function Vault174Entrance3D({ daysLeft, open, cabins }: { daysLeft: number; open
   return (
     <group position={[e.x, 0, e.z]}>
       {/* Скала Тишь и бетонный козырёк */}
-      <mesh position={[0, 3.6, -4.4]} material={rock} castShadow receiveShadow><boxGeometry args={[12.4, 7.2, 4.8]} /></mesh>
-      <mesh position={[-5.2, 2.2, -3.2]} material={rock} castShadow><boxGeometry args={[3.4, 4.4, 4.4]} /></mesh>
-      <mesh position={[5.2, 2.2, -3.2]} material={rock} castShadow><boxGeometry args={[3.4, 4.4, 4.4]} /></mesh>
+      <group position={[-e.x, 0, -e.z]}><EarthBank boxes={ROCK174} mat={rock} /><Inst name="namaqualand_boulder_05" list={CLIFF174} /></group>
+      <mesh position={[0, 2.6, -1.98]} material={mp.slab} castShadow receiveShadow><boxGeometry args={[6.6, 5.2, 0.4]} /></mesh>
       <mesh position={[0, 5.2, -1.2]} material={steel} castShadow><boxGeometry args={[9.2, 0.7, 4.2]} /></mesh>
       {/* Огромное табло-счётчик с механическими цифрами над входом */}
       <group position={[0, 6.45, -0.4]}>
@@ -336,6 +366,7 @@ function Vault189Entrance3D({ automatState }: { automatState: string }) {
     }
   });
 
+  const slab = useMemo(() => pbr('concrete_panel', 2, { proj: true, color: PAL.concrete }), []);
   const ballMats = [mp.gold, mp.lampG, mp.red, mp.cream, mp.lampB, mp.amber];
 
   return (
@@ -361,6 +392,11 @@ function Vault189Entrance3D({ automatState }: { automatState: string }) {
       </group>)}
       <mesh position={[0, 0.07, 0.15]} material={mp.rib} receiveShadow><boxGeometry args={[3.4, 0.14, 1.5]} /></mesh>
       <mesh position={[0, 3.1, -0.42]} material={mp.amber}><sphereGeometry args={[0.13, 12, 8]} /></mesh>
+      {/* дорожка из плит к порогу, урна, ящики с пустой тарой, кадки: сюда ходят */}
+      <group position={[-e.x, 0, -e.z]}>
+        {LANE189.map(([x, z, yaw, w], i) => <mesh key={i} position={[x, terrainAt(x, z) + 0.012, z]} rotation-y={yaw} material={slab} receiveShadow><boxGeometry args={[w, 0.07, 0.98]} /></mesh>)}
+        <Inst name="metal_trash_can" list={BIN189} /><Inst name="old_military_crate" list={CRATES189} /><Inst name="old_tyre" list={TYRE189} /><Inst name="potted_plant_02" list={PLANT189} />
+      </group>
       {/* Неоновая вывеска «ЧЁТ-НЕЧЕТ» */}
       <group position={[0, 5.65, -0.4]}>
         <mesh material={burgundy} castShadow><boxGeometry args={[6.4, 2.0, 0.45]} /></mesh>

@@ -145,7 +145,7 @@ test('боты 156: жители в мебели не стоят, и к кажд
   for (const t of [9 * 60, 12 * 60, 15 * 60, 20 * 60 + 15, 23 * 60]) {
     r.worldTime = t;
     for (const d of DWELLERS.filter(d => d.id.startsWith('v156_'))) {
-      const at = dwellerPosAt(d, t); if (levelAt(at.x) !== 6) continue;
+      const at = dwellerPosAt(d, t); if (levelAt(at.x) !== 6 || d.sit) continue;   // сидячие — на лавках и койках
       const hit = WORLD.boxes.find(b => b.kind !== 'bound' && inside(at.x, at.z, b, 0.25));
       if (hit) bad.push(`${d.id} в ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} стоит в ${hit.kind} (${hit.x}, ${hit.z})`);
     }

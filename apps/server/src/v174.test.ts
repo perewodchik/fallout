@@ -28,8 +28,8 @@ test('174: уровень 11, до всех точек и людей можно 
   const shut = walkable(false); assert.ok(shut(3594.6, 4, 0.6)); assert.ok(!shut(3601, 4, 0.6), 'склад НЗ заперт');
   const ok = walkable(true);
   for (const i of V174_INTERACT.filter(i => levelAt(i.x) === 11)) assert.ok(ok(i.x, i.z, Math.min(0.9, i.r - 0.4)), `не дойти: ${i.id}`);
-  for (const d of V174_DWELLERS) { assert.ok(free(d.x, d.z, 0.05), `в мебели: ${d.name} ${d.id}`); if (d.talk && levelAt(d.x) === 11) assert.ok(ok(d.x, d.z, 1.6), `не подойти: ${d.name}`); }
-  for (const [id, [s]] of Object.entries(V174_SCHEDULES)) { assert.ok(DWELLERS.some(d => d.id === id), id); assert.ok(free(s.x, s.z, 0.1), `на Счёте в мебели: ${id}`); }
+  for (const d of V174_DWELLERS) { assert.ok(d.sit || free(d.x, d.z, 0.05), `в мебели: ${d.name} ${d.id}`); if (d.talk && levelAt(d.x) === 11) assert.ok(ok(d.x, d.z, 1.6), `не подойти: ${d.name}`); }
+  for (const [id, [s]] of Object.entries(V174_SCHEDULES)) { assert.ok(DWELLERS.some(d => d.id === id), id); assert.ok(DWELLERS.find(d => d.id === id)!.sit || free(s.x, s.z, 0.1), `на Счёте в мебели: ${id}`); }
   for (const i of V174_INTERACT.filter(i => levelAt(i.x) === 4)) assert.ok([0, 1, 2, 3, 4, 5, 6, 7].some(k => free(i.x + Math.cos(k * 0.785) * (i.r - 0.5), i.z + Math.sin(k * 0.785) * (i.r - 0.5))), `снаружи не подойти: ${i.id}`);
   for (const [x, z] of [V174.inside, V174.surfaceOut, V174.hatchIn, V174.hatchOut]) assert.ok(free(x, z), `выход в стене ${x},${z}`);
   setV174({});

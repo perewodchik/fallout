@@ -41,7 +41,8 @@ export function VaultDoor() {
   const g = useRef<THREE.Group>(null!), lamps = useRef<THREE.Group>(null!), k = useRef(-1);
   const lamp = useMemo(() => new THREE.MeshStandardMaterial({ color: '#301008', emissive: '#ff2a12', emissiveIntensity: 2 }), []);
   useFrame(({ clock }, dt) => {
-    const target = net.quest.stage >= S.exit ? 1 : net.door; k.current = k.current < 0 ? target : k.current + (target - k.current) * Math.min(1, dt * 4);
+    const shut = !!net.quest.done;   // оба ушли в пещеру — дверь закатывается за спиной (об этом говорит и экран победы)
+    const target = shut ? 0 : net.quest.stage >= S.exit ? 1 : net.door; k.current = k.current < 0 ? target : k.current + (target - k.current) * Math.min(1, dt * (shut ? 1.4 : 4));
     const v = k.current, out = ss(v, 0, 0.22), roll = ss(v, 0.18, 1);
     g.current.position.set(-roll * ROLL, Y, -11.3 - out * 0.75); g.current.rotation.z = roll * ROLL / R;
     const moving = net.quest.stage === S.door && net.door > 0.01; lamp.emissive.set(v > 0.97 ? '#38ff70' : '#ff2a12'); lamp.emissiveIntensity = moving && Math.sin(clock.elapsedTime * 8) < 0 ? 0.1 : 2.2;

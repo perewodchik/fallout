@@ -10,6 +10,7 @@ import { net } from './net';
 import { Build, M, MP, Static, Stencil, Screen, Poster, doorway, tube, wall, wallsIn, type Mat, type Style, type V3 } from './Vault';
 import { SNpc } from './Surface';
 import { useVaultsState } from './VaultsExtra';
+import { VaultSign } from './VaultSign';
 import { PAL } from './style/palette';
 
 const noRay = () => {};
@@ -513,34 +514,39 @@ export function Vault156() {
     <group ref={g => { if (g) tier.current[0] = g; }}>
       <Portrait /><Gate /><Board /><OnAir /><MoleRat156 /><StudioReels />
       <Stencil text="156" pos={[1578, 0.03, 0]} w={3} h={2.2} color={PAL.amber} />
-      <Stencil text="ТИШИНА — ЭТО ПОРЯДОК" pos={[1578, 5.2, 11.72]} rot={[0, Math.PI, 0]} w={8} h={0.8} color={PAL.amber} />
-      <Stencil text="ЖИЛОЙ ЯРУС ↓" pos={[1578, 3.0, 11.7]} rot={[0, Math.PI, 0]} w={3} h={0.5} color={PAL.lampWarm} />
+      <VaultSign text="ТИШИНА — ЭТО ПОРЯДОК" pos={[1578, 5.2, 11.75]} rot={Math.PI} w={7.4} h={0.8} bg={PAL.navy} ink={PAL.lampBar} />
+      <VaultSign text="ЖИЛОЙ ЯРУС ↓" pos={[1578, 3.1, 11.75]} rot={Math.PI} w={2.6} h={0.46} bg={PAL.navy} />
       <Stencil text="ПОСТ · ШЛЮЗ" pos={[1589.5, 0.03, 0]} rot={[-Math.PI / 2, 0, -Math.PI / 2]} w={2.6} h={0.5} arrow={1} />
-      <Stencil text="КАБИНЕТ СМОТРИТЕЛЯ" pos={[1564.3, 3, 0]} rot={[0, Math.PI / 2, 0]} w={3} h={0.4} color={PAL.lampWarm} />
-      <Stencil text="РАДИОРУБКА" pos={[1564.3, 2.4, 8]} rot={[0, Math.PI / 2, 0]} w={1.8} h={0.36} color={PAL.lampWarm} />
-      <Stencil text="АРХИВ" pos={[1541.3, 3.6, 0]} rot={[0, Math.PI / 2, 0]} w={1.4} h={0.4} color={PAL.cream} />
+      <VaultSign text="КАБИНЕТ СМОТРИТЕЛЯ" pos={[1564.25, 3.05, 0]} rot={H} w={2.6} h={0.36} bg={PAL.navy} />
+      <VaultSign text="РАДИОРУБКА" pos={[1564.25, 3.05, 8]} rot={H} w={1.8} h={0.36} bg={PAL.navy} />
+      <VaultSign text="АРХИВ" pos={[1541.25, 3.2, 0]} rot={H} w={1.4} h={0.36} bg={PAL.navy} />
       <Screen pos={[1554.82, 1.25, 7.6]} rot={[0, Math.PI / 2, -0.3]} w={0.7} h={0.4} kind={1} color={PAL.radGreen} />
       <Poster pos={[1591.7, 2.2, -8]} rot={-Math.PI / 2} kind={2} s={1.3} /><Poster pos={[1564.3, 2.2, -8]} rot={Math.PI / 2} kind={0} s={1.3} />
     </group>
     <group ref={g => { if (g) tier.current[1] = g; }}>
-      {ROOMS2.map(r => <Stencil key={r.id} text={r.name.toUpperCase()} pos={[r.door, 3.05, r.side === 'n' ? -1.72 : 1.72]} rot={[0, r.side === 'n' ? 0 : Math.PI, 0]} w={2.1} h={0.34} color={PAL.lampWarm} />)}
+      {ROOMS2.map(r => <VaultSign key={r.id} text={r.name.toUpperCase()} pos={[r.door, 3.05, r.side === 'n' ? -1.75 : 1.75]} rot={r.side === 'n' ? 0 : Math.PI} w={2.1} h={0.36} bg={PAL.navy} />)}
       <Stencil text="АТРИУМ ↑" pos={[1625.6, 0.03, 0]} rot={[-Math.PI / 2, 0, Math.PI / 2]} w={2} h={0.5} />
       <Stencil text="ТЕХЯРУС ↓" pos={[1700.6, 0.03, 0]} rot={[-Math.PI / 2, 0, -Math.PI / 2]} w={2} h={0.5} />
       <Poster pos={[1648, 2.2, -2.27]} kind={1} s={1.1} /><Poster pos={[1676, 2.2, 2.27]} rot={Math.PI} kind={3} s={1.1} />
     </group>
     <group ref={g => { if (g) tier.current[2] = g; }}>
-      {ROOMS3.map(r => <Stencil key={r.id} text={r.name.toUpperCase()} pos={[r.door, 3.05, r.side === 'n' ? -1.72 : 1.72]} rot={[0, r.side === 'n' ? 0 : Math.PI, 0]} w={2.1} h={0.34} color={PAL.lampWarm} />)}
+      {ROOMS3.map(r => <VaultSign key={r.id} text={r.name.toUpperCase()} pos={[r.door, 3.05, r.side === 'n' ? -1.75 : 1.75]} rot={r.side === 'n' ? 0 : Math.PI} w={2.1} h={0.36} bg={PAL.navy} />)}
       <Stencil text="ЖИЛОЙ ЯРУС ↑" pos={[1716.6, 0.03, 0]} rot={[-Math.PI / 2, 0, Math.PI / 2]} w={2.4} h={0.5} />
       <ReactorGlow />
     </group>
     <Dwellers156 />
   </group>;
 }
+/** Окно реактора: стекло с бирюзовым светом в проёме кожуха, за ним ходят стержни; кольца кожуха пульсируют в такт */
 function ReactorGlow() {
-  const mat = useRef<THREE.MeshStandardMaterial>(null!);
-  useFrame(({ clock }) => { if (mat.current) mat.current.emissiveIntensity = 1.4 + Math.sin(clock.elapsedTime * 1.3) * 0.3; });
-  return <mesh position={[1726, 2.6, -7.5]} raycast={noRay}>
-    <cylinderGeometry args={[1.1, 1.1, 2.2, 24]} />
-    <meshStandardMaterial ref={mat} color={PAL.navy} emissive={PAL.neonTeal} emissiveIntensity={1.6} />
-  </mesh>;
+  const mat = useRef<THREE.MeshStandardMaterial>(null!), rods = useRef<THREE.Group>(null!), mp = MP();
+  useFrame(({ clock }) => { const t = clock.elapsedTime; if (mat.current) mat.current.emissiveIntensity = 1.3 + Math.sin(t * 1.3) * 0.35; rods.current?.children.forEach((c, i) => { c.position.y = 0.45 + Math.sin(t * 0.5 + i * 1.7) * 0.4; }); });
+  const at = (a: number, q: number): V3 => [Math.sin(a) * q, 0, Math.cos(a) * q];
+  return <group position={[1726, 2.7, -7.5]}>
+    <mesh raycast={noRay}><cylinderGeometry args={[1.33, 1.33, 1.7, 28, 1, true, -0.85, 1.7]} /><meshStandardMaterial ref={mat} color={PAL.navy} emissive={PAL.neonTeal} emissiveIntensity={1.4} /></mesh>
+    <group ref={rods}>{[-0.6, -0.3, 0, 0.3, 0.6].map(a => <mesh key={a} position={at(a, 1.35)} rotation-y={a} material={mp.dark} raycast={noRay}><boxGeometry args={[0.09, 0.9, 0.03]} /></mesh>)}</group>
+    {[-0.9, -0.45, 0.45, 0.9].map(a => <mesh key={a} position={at(a, 1.38)} rotation-y={a} material={mp.rib} raycast={noRay}><boxGeometry args={[0.1, 1.9, 0.14]} /></mesh>)}
+    {[-0.9, 0.9].map(y => <mesh key={y} position-y={y} material={mp.rib} raycast={noRay}><cylinderGeometry args={[1.46, 1.46, 0.14, 28, 1, false, -0.95, 1.9]} /></mesh>)}
+    {[1.55, -1.25].map(y => <mesh key={y} position-y={y} rotation-x={H} material={mp.lampB} raycast={noRay}><torusGeometry args={[1.32, 0.04, 8, 40]} /></mesh>)}
+  </group>;
 }
