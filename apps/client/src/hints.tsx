@@ -39,6 +39,7 @@ export function Hints() {
     const t = setInterval(() => {
       const at = performance.now(), s = load();
       if (!prefs.hints || !net.room || combatUI.loading) { if (now) put(null); last = at; return; }
+      if (now && (net.dlg.node || net.panel || useUI.getState().pip && now.id !== 'map')) { put(null); last = at; return; }   // окно открыто — не мешаем
       if (now) {   // сделал — гаснет сразу и больше не придёт; не сделал — уйдёт сама, показана один раз
         if (now.done()) { forget(now.id); put(null); last = at; } else if (at - since > SHOW) { put(null); last = at; } return;
       }

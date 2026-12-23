@@ -130,7 +130,7 @@ function Shout({ id }: { id: number }) {
   useEffect(() => { if (!s) return; const t = setTimeout(() => set(null), 2200); return () => clearTimeout(t); }, [s]);
   useFrame(() => { const v = net.enemies.get(id)?.view; if (v && g.current) g.current.position.set(v.x, floorAt(v.x, v.z) + bodyBase(def) + bodySize(def)[0] + 0.45, v.z); });
   if (!s || !def) return null;
-  return <group ref={g}><Html center pointerEvents="none" zIndexRange={[35, 0]}><div className={`shout ${s.mood}`}>{s.text || (s.mood === 'fight' ? '!' : s.mood === 'home' ? '…' : '?')}</div></Html></group>;
+  return <group ref={g}><Html center pointerEvents="none" zIndexRange={[35, 0]}><div className={`shout ${s.mood}${s.text ? '' : ' sign'}`}>{s.text || (s.mood === 'fight' ? '!' : s.mood === 'home' ? '…' : '?')}</div></Html></group>;
 }
 
 function Enemy({ id }: { id: number }) {
