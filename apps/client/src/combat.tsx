@@ -101,6 +101,7 @@ const MELEE = { weapon: 'baton', bracelet: false };
 function humanLook(id: number, type: string): Look {
   if (type === 'hvat') return { sex: 'm', skin: SKIN_TONES[2], hair: 'Hair_Buzzed', hairColor: '#3b2416', beard: true, suit: '#2a3340', trim: '#c9a227', num: '01', height: 1.06, build: 1, dirt: 0.2 };
   // рейдеры пустоши (M4): рваная кожа и ржавчина, без номера убежища; Шипастый — громила с бородой
+  if (type === 'orderly') return { sex: id % 2 ? 'f' : 'm', skin: SKIN_TONES[1], hair: id % 2 ? 'Hair_SimpleParted' : 'Hair_Buzzed', hairColor: '#e8dcc0', beard: false, suit: '#e6ece6', trim: '#d9381e', num: '12', height: 1.04, build: 0.7, dirt: 0 };   // Убежище 12: одинаковые и чистые
   if (type === 'spiky') return { sex: 'm', skin: SKIN_TONES[3], hair: 'Hair_Long', hairColor: '#1a1008', beard: true, suit: '#3a2418', trim: '#8a8a8a', num: '', height: 1.1, build: 1, dirt: 0.9 };
   // ополчение поселений: латаные куртки, повязка цвета поселения; Король Покрышек — громила; обоз — торговец и охрана
   if (type === 'militia') return { sex: id % 3 === 1 ? 'f' : 'm', skin: SKIN_TONES[(id * 3) % 7], hair: id % 3 === 1 ? 'Hair_BuzzedFemale' : ['Hair_SimpleParted', 'Hair_Buzzed'][id % 2], hairColor: ['#3a2a1a', '#6a4a2a', '#1c1410'][id % 3],
@@ -119,7 +120,7 @@ function Enemy({ id }: { id: number }) {
   const type = net.enemies.get(id)?.type ?? 'ghoul', human = !!ENEMIES[type]?.human;
   const look = useMemo((): Look => human ? { ...humanLook(id, type), ...faceFor(type === 'hvat' ? 'hvat' : id), mood: 'stern', gait: (['plain', 'swagger', 'plain', 'tired', 'swagger'] as const)[id % 5] } : ghoulLook(id), [id, type, human]);
   // люди — со своим стволом в руках (обрез, автомат, винтовка…), стрелки-рейдеры — в противогазе; с дубинкой — без ствола
-  const extra = useMemo(() => !human ? GHOUL : type === 'raiderb' || type === 'guardb' ? MELEE : { weapon: ENEMIES[type]?.weapon ?? 'pistol10', mask: !!ENEMIES[type]?.mask, bracelet: false, power: ENEMIES[type]?.power }, [human, type]);
+  const extra = useMemo(() => !human ? GHOUL : type === 'raiderb' || type === 'guardb' || type === 'orderly' ? MELEE : { weapon: ENEMIES[type]?.weapon ?? 'pistol10', mask: !!ENEMIES[type]?.mask, bracelet: false, power: ENEMIES[type]?.power }, [human, type]);
   const ch = useCharacter(look, 'idle', extra);
   const shotAt = useRef(0), lastHit = useRef<(Impulse & { at: number }) | null>(null), vel = useRef<[number, number]>([0, 0]);
   const last = useRef<{ x: number; z: number } | null>(null), speed = useRef(0);
@@ -160,7 +161,7 @@ function Enemy({ id }: { id: number }) {
       const move = speed.current > 0.4; ch.gait(move); ch.stance(aiming && move ? 'aim' : '');
       const onAir = !!net.mednogorsk?.l10?.live, rest = !!((v.fl ?? 0) & 8) && !move;   // слушатели передачи сидят на земле
       const song = !human && !move && !rest && net.quest.flags.volna_power && (!onAir || volnaCrowd(net.legends.flags).music === 'pen') && VOLNA_SPEAKERS.some(s => (s.id === volnaCrowd(net.legends.flags).music || s.id === 'pen') && Math.hypot(v.x - s.x, v.z - s.z) < 8);   // у играющего динамика гуль танцует
-      const clip = rest ? 'sit' : song ? 'dance' : move ? (human && speed.current < 2 ? 'walk' : 'jog') : human ? (type === 'raiderb' || type === 'guardb' ? 'guard' : aiming ? 'aim' : 'pistolIdle') : 'idle';
+      const clip = rest ? 'sit' : song ? 'dance' : move ? (human && speed.current < 2 ? 'walk' : 'jog') : human ? (type === 'raiderb' || type === 'guardb' || type === 'orderly' ? 'guard' : aiming ? 'aim' : 'pistolIdle') : 'idle';
       if (ch.anim !== clip) ch.play(clip, { fade: 0.2 });
       if (song) ch.speed(0.75 + (id % 5) * 0.07);
       if (clip === 'jog') ch.speed(THREE.MathUtils.clamp(speed.current / 3.4, 0.6, 1.3)); if (clip === 'walk') ch.speed(THREE.MathUtils.clamp(speed.current / 1.5, 0.6, 1.4));

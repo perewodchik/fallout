@@ -4,6 +4,7 @@
 // Мир (legends.flags): m13_way = guest | back | force, m13_end = off | reform | deal. Булевы зеркала развязки: m13_off, m13_reform, m13_deal.
 import type { DlgNode, DlgOption } from '../mission.ts';
 import type { ItemDef } from '../items.ts';
+import { VERA_TAPES } from './storyMissions.ts';
 import { V12, tier12, in12 } from '../vaults/v12.ts';
 
 type Tree = Record<string, DlgNode>;
@@ -184,8 +185,7 @@ export function m13Start(npc: string, f: Record<string, unknown>): string | unde
 // ——— реплики по ходу ———
 /** Плита играет по фразе с каждой кассеты: дверь узнаёт голос */
 export const M13_DOOR: [string, string][] = [
-  ['Вера (кассета)', '«Меня зовут Вера Сомова. Я инженер. Я иду чинить воду».'], ['Вера (кассета)', '«…насос качает, а она горчит. Значит, дело не в насосе».'], ['Вера (кассета)', '«…в углу знак: две ладони держат солнце».'],
-  ['Вера (кассета)', '«…если вы это слышите, вы тоже не послушались».'], ['Вера (кассета)', '«…он умеет считать людей по одному».'], ['Вера (кассета)', '«…третий ярус, камера с хорошим освещением. Код — это я сама».'],
+  ...VERA_TAPES.map((t): [string, string] => [`Вера (кассета № ${t.num})`, `«${t.quote.split(/(?<=[.!?])\s/)[0]}»`]),
   ['Опекун', 'Голос опознан. Добро пожаловать домой, дорогие гости. Вытирайте ноги, пожалуйста.'],
 ];
 export const M13_TAPE12: [string, string][] = [
@@ -226,6 +226,8 @@ export const KLOD12: Record<string, string> = {
 
 // ——— цель по шагам ———
 export interface Goal13 { id: string; goal: string; hint: string; at: P2[] }
+/** Каких кассет Веры ещё нет: их дорожки складываются в код Убежища 12 */
+export const tapesLeft = (f: Record<string, unknown>) => f.m08_code_ready ? [] : VERA_TAPES.filter(t => !f[t.flag] && !(t.id === 'tape1' && VERA_TAPES.some(q => q.id !== 'tape1' && f[q.flag])));
 /** Чего отряду не хватает до пуска ЖИВИЦЫ: null — M13 ещё не началась или уже кончилась */
 export function m13Goal(f: Record<string, unknown>, w: Record<string, unknown>, x: number): Goal13 | null {
   if (!(f.m11_regulator && (f.m08_code_ready || w.m08_vault12_code)) || f.m13_done) return null;

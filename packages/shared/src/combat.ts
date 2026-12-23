@@ -75,6 +75,8 @@ export interface EnemyDef { /** в силовой броне (вид) */ power?:
   /** Модель машины/зверя (assets/creatures, assets/robots) */
   model?: string }
 export const ENEMIES: Record<string, EnemyDef> = {
+  // Убежище 12: санитары Опекуна — андроиды в белом, с дубинками и извинениями
+  orderly: { id: 'orderly', name: 'Санитар', level: 9, hp: 130, dt: 3, speed: 3.3, reach: 1.4, windup: 0.55, cooldown: 1.4, dmg: 20, xp: 90, aggro: 40, human: true, weapon: 'baton' },
   // Убежище 189: громила Синдиката «Сияние» (ночной налёт на Зал Жребия) и светящийся «Техник» бетонного яруса (лечит гулей рядом)
   v189_thug: { id: 'v189_thug', name: 'Громила Синдиката', level: 5, hp: 75, dt: 2, speed: 3.1, reach: 1.3, windup: 0.45, cooldown: 1.2, dmg: 13, xp: 50, aggro: 36, human: true,
     gun: { dmg: 10, rate: 1.2, near: 5, far: 13, acc: 0.5 }, weapon: 'pistol10' },

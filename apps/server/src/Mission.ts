@@ -642,7 +642,7 @@ export class Mission {
    *  Каждое дело с боем возвращается к началу этого боя. «Врагов в списке нет» само по себе победой не считается нигде. */
   foesLost() {
     const r = this.room;
-    r.base?.foesLost(); r.vaults?.foesLost(); this.towns.story.foesLost();
+    r.base?.foesLost(); r.vaults?.foesLost(); this.towns.story.foesLost(); this.towns.m13.foesLost();
     r.legends?.show?.foesLost(); r.legends?.mednogorsk?.foesLost();
   }
   finish() {

@@ -1,13 +1,14 @@
 // Места пустоши (M6.5): кражи и розыск в поселениях, карманы, замки, клетки на Колесе, колодец желаний, задания старост,
 // торговый обоз на дороге. Данные — packages/shared/src/places.ts; документы — docs/systems/crime.md, docs/locations/*.md
 import { SONG, TREE, type Note, FORT, POST, inPost, setFort, setPost3, ENEMIES, ES, PS, DWELLERS, TOWNS, POCKETS, PLACE_DIALOGS, PLACE_WILD, WHEEL_GROUPS, WHEEL, WHEEL_RZHAVY, HMYR_BOSS_POS, HMYR_ZONE, SHOPS, CONVOY_PACK, WITNESS, ITEMS, INTERACT, wantedFlag, pocketChance, dwellerOf, levelAt,
-  dwellerPosAt, IZDELIE_BELL_WINDOW, IZDELIE_SCHEDULES, V156_SCHEDULES, V189_SCHEDULES, V163_DWELLERS, v174Start, V174_SCHEDULES, isBetween,
+  dwellerPosAt, IZDELIE_BELL_WINDOW, IZDELIE_SCHEDULES, V156_SCHEDULES, V189_SCHEDULES, V163_DWELLERS, v174Start, V174_SCHEDULES, V12_SCHEDULES, m13Start, isBetween,
   type Town, type Interactable, type Container } from '@db/shared';
 import type { WorldRoom, Player, Enemy } from './WorldRoom.ts';
 import type { Mission } from './Mission.ts';
 import { Volna } from './legends/Volna.ts';
 import { VOLNA } from '@db/shared';
 import { M11 } from './legends/M11.ts';
+import { M13 } from './legends/M13.ts';
 import { StoryMissions } from './legends/StoryMissions.ts';
 import { valueOf } from './Mission.ts';
 
@@ -26,8 +27,9 @@ export class Towns {
   bellRings = new Map<string, number>();
   readonly volna: Volna;
   readonly m11: M11;
+  readonly m13: M13;
   readonly story: StoryMissions;
-  constructor(private m: Mission, private room: WorldRoom) { this.volna = new Volna(m, room); this.m11 = new M11(m, room); this.story = new StoryMissions(m, room); }
+  constructor(private m: Mission, private room: WorldRoom) { this.volna = new Volna(m, room); this.m11 = new M11(m, room); this.m13 = new M13(m, room); this.story = new StoryMissions(m, room); }
 
   wanted(t: Town | undefined) { return !!t && !!this.m.flags[wantedFlag(t)]; }
   /** Жители, которых сейчас видно (пленники ушли, Сенька дома — только с флагом) */
@@ -163,6 +165,7 @@ export class Towns {
       return deny(`Воров не обслуживаем. Штраф — старосте: ${TOWNS[shop.town!].name}`);
     }
     if (it.id.startsWith('volna_') && !it.npc) { const why = this.volna.use(p, it); return why ? deny(why) : true; }
+    if (/^(m13|v12)_/.test(it.id)) { const why = this.m13.use(p, it); return why === null ? false : why ? deny(why) : true; }   // Убежище 12
     if (it.id.startsWith('m11_')) { const why = this.m11.use(p, it); return why === null ? false : why ? deny(why) : true; }
     if (/^m0[3678]_/.test(it.id) && !it.npc) { const why = this.story.use(p, it); return why === null ? false : why ? deny(why) : true; }
     if (it.id.startsWith('efir_') && !it.npc) { const why = r.legends.mednogorsk.efir.use(p, it); return why ? deny(why) : true; }
@@ -276,6 +279,7 @@ export class Towns {
     const r = this.room, f = this.m.flags;
     if (it.id.startsWith('volna_')) { this.volna.complete(p, it.id); return true; }
     if (it.id.startsWith('m11_')) { this.m11.complete(p, it.id); return true; }
+    if (/^(m13|v12)_/.test(it.id)) { this.m13.complete(p, it.id); return true; }
     if (/^m0[3678]_/.test(it.id) && this.story.complete(p, it.id)) return true;
     if (it.id.startsWith('efir_')) { r.legends.mednogorsk.efir.complete(it.id); return true; }
     if (it.id.startsWith('pocket_')) {
@@ -444,6 +448,7 @@ export class Towns {
     const tree = PLACE_DIALOGS[npc]; if (!tree) return undefined;
     const dream = this.room.vaults.dream.startNode(npc); if (dream) return dream;   // сон Убежища 163
     if (npc.startsWith('v174_')) { this.room.vaults.count.mirror(); return v174Start(npc, this.m.flags) ?? 'start'; }   // Убежище 174
+    if (/^(m13|v12)_/.test(npc)) return m13Start(npc, this.m.flags) ?? 'start';   // Убежище 12
     if (npc === 'leonya') return this.volna.startNode();
     if (npc === 'efir_mother') return this.room.legends.mednogorsk.efir.motherNode();
     const storyNode = this.story.startNode(npc); if (storyNode) return storyNode;
@@ -465,6 +470,7 @@ export class Towns {
     if (npc === 'bravina' && f.post3_pass && !f.post3_met) { f.post3_met = true; r.giveXp(40, 'Комиссар Бравина'); this.m.sync(); }
     if (end.startsWith('volna_')) { this.volna.dialogEnd(end); return; }
     if (end.startsWith('m11_')) { this.m11.dialogEnd(end, sp); return; }
+    if (/^(m13|v12)_/.test(end)) { this.m13.dialogEnd(end, sp); return; }
     if (/^m0[3678]_/.test(end) && this.story.dialogEnd(end, sp)) return;
     if (end.startsWith('expo_') && this.m.plateau.expo.dialogEnd(end, sp)) return;   // КПП «Серпантин»: пропуска и грузовик
     if (end.startsWith('zcash_') && this.m.plateau.city.dialogEnd(npc, end, sp)) return;   // кассы и меняла «Прогресса»
@@ -628,9 +634,9 @@ export class Towns {
 
   /** Жители с распорядком и их точки: ищем один раз, двигаем три раза в секунду */
   private walkT = 0;
-  private walkers = [...Object.keys(IZDELIE_SCHEDULES), ...Object.keys(V156_SCHEDULES), ...Object.keys(V189_SCHEDULES), ...V163_IDS, ...Object.keys(V174_SCHEDULES)].flatMap(id => { const d = DWELLERS.find(x => x.id === id); return d ? [{ d, talk: INTERACT.find(i => i.id === `talk_${id}`), pock: INTERACT.find(i => i.id === `pocket_${id}`) }] : []; });
+  private walkers = [...Object.keys(IZDELIE_SCHEDULES), ...Object.keys(V156_SCHEDULES), ...Object.keys(V189_SCHEDULES), ...V163_IDS, ...Object.keys(V174_SCHEDULES), ...Object.keys(V12_SCHEDULES)].flatMap(id => { const d = DWELLERS.find(x => x.id === id); return d ? [{ d, talk: INTERACT.find(i => i.id === `talk_${id}`), pock: INTERACT.find(i => i.id === `pocket_${id}`) }] : []; });
   update() {
-    this.volna.update(); this.m11.update(); this.story.update();
+    this.volna.update(); this.m11.update(); this.m13.update(); this.story.update();
     const r = this.room, ps = [...r.players.values()].filter(p => p.state === PS.Ok && levelAt(p.s.x) === 4); this.fort(ps); this.post(ps); this.wheel(ps); this.hmyr(ps); this.zhgut(ps);
     // Сдвигаем точки взаимодействия жителей с распорядком (Изделие) по часам долины
     if (!this.walkT && this.m.flags.hutor_job && !this.m.flags.hutor_pests_done && ps.some(p => Math.hypot(p.s.x - 1269, p.s.z - 623) < 70)) this.hutorPests();

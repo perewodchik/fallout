@@ -130,7 +130,7 @@ export const IZDELIE_SCHEDULES: Record<string, IzSchedule[]> = {
 /** Позиция жителя в заданное время суток (в минутах 0–1440) */
 export function dwellerPosAt(d: { id: string; x: number; z: number; yaw: number }, worldTime: number): { x: number; z: number; yaw: number } {
   const in163 = v163Pos(d.id, worldTime); if (in163) return in163;   // сон Убежища 163 живёт по своим часам
-  const list = IZDELIE_SCHEDULES[d.id] ?? V156_SCHEDULES[d.id] ?? V189_SCHEDULES[d.id] ?? V174_SCHEDULES[d.id] ?? V12_SCHEDULES[d.id];   // посёлок «Изделие», Убежища 156 и 189
+  const list = IZDELIE_SCHEDULES[d.id] ?? V156_SCHEDULES[d.id] ?? V189_SCHEDULES[d.id] ?? V174_SCHEDULES[d.id] ?? V12_SCHEDULES[d.id];   // посёлок «Изделие», Убежища 156, 189, 174 и 12
   if (list) {
     for (const s of list) {
       if (isBetween(worldTime, s.from, s.to)) return { x: s.x, z: s.z, yaw: s.yaw };
