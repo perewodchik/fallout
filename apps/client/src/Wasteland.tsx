@@ -136,7 +136,7 @@ float crack(vec2 p){ p += vec2(gn(p * 1.9), gn(p * 1.9 + 31.)) * .55; vec2 i = f
           col = mix(col, mudC * (.8 + .3 * n3), bed * .85); col = mix(col, mudC * mix(vec3(.9, .86, .8), vec3(1.), n2) * (.86 + .2 * n1), tak * (.46 + .28 * n3));
           gSand *= 1. - mm; gBump = mix(gBump, dot(mudC, vec3(.333)), mm); gBumpK = mix(gBumpK, 1.65, mm); }
         vec2 ruv = (P - uBox.xy) / uBox.zw; vec4 R = (ruv.x > 0. && ruv.y > 0. && ruv.x < 1. && ruv.y < 1.) ? texture2D(uRoad, ruv) : vec4(0.);
-        col = mix(col, sandC * vec3(.78, .7, .6) * (.8 + .3 * n3), clamp(R.g * (.75 + .5 * n2), 0., .9));   // накатанная колея
+        col = mix(col, sandC * vec3(.66, .57, .46) * (.8 + .3 * n3), clamp(R.g * (.8 + .5 * n2), 0., .92));   // накатанная колея
         // асфальт: выгоревший серый, в трещинах и заплатах; по краю — щебень и песок
         float e = R.r + (n3 - .5) * .36 + (nf - .5) * .34 + (gn(P * 17.) - .5) * .2, as = smoothstep(.47, .53, e);
         if (R.a < .004) col = mix(col, ground * .55 + vec3(.1, .09, .075), smoothstep(.12, .46, e) * .7);

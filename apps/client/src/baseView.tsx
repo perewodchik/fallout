@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { STATION, BASE, BASE_CX, BASE_CZ, BASE_TROPHY_WALL, BASE_SHAME_BOARD, BLUEPRINTS, BUILDER, BUILD_CATS, CELL, ITEMS, LEVEL, MATS, PAINTS, PIECES, PILES, SLAB, cellCenter, lacking, levelY, pieceCost, pieceHp, planCost, powerOf, usedLoad, inZone,
   type Inv, type Mat, type NewPiece, type Piece } from '@db/shared';
 import { net } from './net';
+import { SKY } from './Sky';
 import { meterBox, pbr } from './pbr';
 import { PAL } from './style/palette';
 import { stdMat } from './style/materials';
@@ -153,7 +154,9 @@ export function Station() {
   const paint = useMemo(() => pbr('painted_metal_shutter', 2.5, { proj: true, color: '#c8452f' }), []), cream = useMemo(() => pbr('painted_metal_shutter', 3, { proj: true, color: '#e6dcc2' }), []);
   const sign = useMemo(() => { const c = document.createElement('canvas'); c.width = 1024; c.height = 384; const g = c.getContext('2d')!; g.fillStyle = '#1d5560'; g.fillRect(0, 0, 1024, 384); g.strokeStyle = '#f3e3b4'; g.lineWidth = 14; g.strokeRect(16, 16, 992, 352); g.fillStyle = '#f3e3b4'; g.font = '700 190px Oswald, Bahnschrift, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('АТОМ-ОЙЛ', 512, 170); g.font = '500 58px Roboto Condensed, sans-serif'; g.fillText('топливо · вода · надежда кончилась', 512, 310);
     g.globalCompositeOperation = 'source-over'; for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(${90 + Math.random() * 50},${45 + Math.random() * 20},20,${Math.random() * 0.35})`; const x = Math.random() * 1024, r = Math.random() * 18; g.fillRect(x, Math.random() < 0.5 ? Math.random() * 60 : 320 + Math.random() * 64, r, r * 2.5); }
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return S({ map: t, roughness: 0.6, metalness: 0.2 }); }, []);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return S({ map: t, emissiveMap: t, emissive: PAL.lampWarm, emissiveIntensity: 0, roughness: 0.6, metalness: 0.2 }); }, []);
+  // ночью вывеска еле тлеет и мигает: издалека видно, куда идти
+  useFrame(({ clock }) => { const t = clock.elapsedTime, blink = Math.sin(t * 1.7) > 0.93 || Math.sin(t * 23) * Math.sin(t * 3.1) > 0.8; (sign as THREE.MeshStandardMaterial).emissiveIntensity = SKY.night * (blink ? 0.12 : 0.6); });
   const r = rust(), gauge = useMemo(() => S({ color: '#f2ecd8', roughness: 0.4 }), []);
   return (
     <group name="station">
@@ -180,6 +183,7 @@ export function Station() {
         {[0, 1, 2].map(k => <mesh key={k} position-y={8} rotation={[0.35, k * 1.05, Math.PI / 2 * (k === 1 ? 1 : 0.4)]} material={brass}><torusGeometry args={[0.75, 0.035, 8, 40]} /></mesh>)}<mesh position-y={8} material={paint}><sphereGeometry args={[0.2, 18, 14]} /></mesh>
       </group>
       </group>
+      <mesh position={[STATION.x, 3.45, STATION.z]} raycast={() => null}><sphereGeometry args={[0.1, 12, 8]} /><meshStandardMaterial color={PAL.cream} emissive={PAL.lampWarm} emissiveIntensity={1.6} /></mesh><mesh position={[STATION.x, 3.72, STATION.z]} material={r} raycast={() => null}><cylinderGeometry args={[0.012, 0.012, 0.5, 5]} /></mesh>
       <Builder /><Piles /><TrophyWall /><ShameBoard />
     </group>
   );

@@ -5,7 +5,7 @@ import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { HOUSES, HOUSE_HALF, HILLS, SANDBAGS, SIGNPOST, DOGHOUSE, halfX, halfZ, KLOD_HOME, CH1_LAST, type House, HILLS_PROPS } from '@db/shared';
+import { HOUSES, HOUSE_HALF, HILLS, SANDBAGS, SIGNPOSTS, terrainAt, DOGHOUSE, halfX, halfZ, KLOD_HOME, CH1_LAST, type House, HILLS_PROPS } from '@db/shared';
 import { net } from './net';
 import { meterBox, pbr } from './pbr';
 import { textTexture } from './Level';
@@ -265,12 +265,12 @@ function settlement() {
 
 /** Мелочи, по которым видно, что тут живут: указатель у въезда, банки-сигнализация на проволоке, флюгер-петух, классики на асфальте, будка Дружка */
 function charms(k: Kit) {
-  const [sx, sz] = SIGNPOST.at;
-  k.rod('dark', 0.07, [sx, 0, sz], [sx, 2.75, sz], 8); k.put('rust', new THREE.ConeGeometry(0.1, 0.16, 8), sx, 2.83, sz);
-  SIGNPOST.to.forEach(([, tx, tz], i) => {
-    const a = Math.atan2(-(tz - sz), tx - sx), y = 2.45 - i * 0.34, c = Math.cos(a), n = -Math.sin(a);
-    k.box('planks', 1.5, 0.27, 0.05, sx + c * 0.83, y, sz + n * 0.83, 0, a); k.box('planks', 0.19, 0.19, 0.05, sx + c * 1.58, y, sz + n * 1.58, 0, a, Math.PI / 4);
-  });
+  for (const { at: [sx, sz], to } of SIGNPOSTS) { const g = terrainAt(sx, sz);
+    k.rod('dark', 0.07, [sx, g - 0.1, sz], [sx, g + 2.75, sz], 8); k.put('rust', new THREE.ConeGeometry(0.1, 0.16, 8), sx, g + 2.83, sz);
+    to.forEach(([, tx, tz], i) => {
+      const a = Math.atan2(-(tz - sz), tx - sx), y = g + 2.45 - i * 0.34, c = Math.cos(a), n = -Math.sin(a);
+      k.box('planks', 1.5, 0.27, 0.05, sx + c * 0.83, y, sz + n * 0.83, 0, a); k.box('planks', 0.19, 0.19, 0.05, sx + c * 1.58, y, sz + n * 1.58, 0, a, Math.PI / 4);
+    }); }
   for (const z of [87.2, 103.6]) { const e = z < 95 ? -0.45 : 0.45; k.line([504.45, 1.45, z], [501.2, 1.2, z + e], 0.18, 7, p => { k.rod('char', 0.006, p, [p[0], p[1] - 0.12, p[2]], 3); k.put('rust', new THREE.CylinderGeometry(0.04, 0.04, 0.11, 8, 1, true), p[0], p[1] - 0.18, p[2]); }); }
   { const [x, z] = HILLS.tower, y = 8.4;   // флюгер: стрелка с оперением и жестяной петух
     k.rod('rust', 0.02, [x, y - 0.1, z], [x, y + 0.95, z]); for (const a of [0, Math.PI / 2]) k.box('rust', 0.6, 0.02, 0.02, x, y + 0.3, z, 0, a);
@@ -416,10 +416,10 @@ function Wind() {
 /** Надписи краской на стенах и вывески */
 /** Надписи на стрелках указателя — с обеих сторон доски */
 function Boards() {
-  const list = useMemo(() => { const [sx, sz] = SIGNPOST.at; return SIGNPOST.to.map(([t, tx, tz], i) => {
+  const list = useMemo(() => { return SIGNPOSTS.flatMap(({ at: [sx, sz], to }) => to.map(([t, tx, tz], i) => {
     const a = Math.atan2(-(tz - sz), tx - sx), map = textTexture([t], 1024, 180, { font: '700 110px Oswald, Bahnschrift, Arial Narrow, sans-serif', color: PAL.cream });
-    return { map, a, x: sx + Math.cos(a) * 0.8, z: sz - Math.sin(a) * 0.8, y: 2.45 - i * 0.34 };
-  }); }, []);
+    return { map, a, x: sx + Math.cos(a) * 0.8, z: sz - Math.sin(a) * 0.8, y: terrainAt(sx, sz) + 2.45 - i * 0.34 };
+  })); }, []);
   return <>{list.map(({ map, a, x, z, y }, i) => [1, -1].map(f => <mesh key={`${i}${f}`} position={[x + Math.sin(a) * 0.028 * f, y, z + Math.cos(a) * 0.028 * f]} rotation-y={f > 0 ? a : a + Math.PI} raycast={noRay}><planeGeometry args={[1.36, 0.24]} /><meshStandardMaterial map={map} transparent roughness={1} polygonOffset polygonOffsetFactor={-3} /></mesh>))}</>;
 }
 /** Выгоревшее солнце и название посёлка на баке водонапорной башни, лицом к улице */

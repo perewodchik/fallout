@@ -9,13 +9,14 @@ import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { ES, ENEMIES, floorAt, type EnemyDef } from '@db/shared';
 import { net, lerpAngle } from './net';
 import { loadGLTF } from './char/character';
+import { PAL } from './style/palette';
 
 const DIR: Record<string, string> = { wolf: 'creatures', crab: 'creatures', bat: 'creatures', stag: 'creatures', robot_gunner: 'robots', robot_flyer: 'robots', robot_large: 'robots', turret_double: 'robots' };
 /** Окраска: материалы моделей по имени → цвет; машины — ещё и металл */
 const PAINT: Record<string, Record<string, string>> = {
   wolf: { Main: '#5e5548', Main_Light: '#8a7c62' },                         // облезлый пёс пустоши
   bat: { Main: '#3a2c2a', Belly: '#7a5f45', Nose: '#5a3a36' },
-  crab: { Main: '#7a4a30', Main_Dark: '#4f2f22', White: '#c8bfa8' },        // рак-переросток в иле
+  crab: { Main: PAL.woodDark, Main_Dark: PAL.rustDark, Black: PAL.rust },        // рак-переросток в иле
   robot_gunner: { Main: '#a8873c', Main2: '#7d827a', Edge: '#b9b29a', LightGrey: '#7a7a70', Grey: '#5e5f58' },
   robot_large: { Main: '#a8873c', Main2: '#7d827a', Edge: '#b9b29a' },
   robot_flyer: { 'Material.001': '#a8873c', 'Material.002': '#7d827a', 'Material.004': '#b9b29a' },
@@ -37,17 +38,17 @@ float wHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.
 float wNoise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(wHash(i), wHash(i + vec3(1, 0, 0)), f.x), mix(wHash(i + vec3(0, 1, 0)), wHash(i + vec3(1, 1, 0)), f.x), f.y),
              mix(mix(wHash(i + vec3(0, 0, 1)), wHash(i + vec3(1, 0, 1)), f.x), mix(wHash(i + vec3(0, 1, 1)), wHash(i + vec3(1, 1, 1)), f.x), f.y), f.z); }`;
-function weathered(mat: THREE.MeshStandardMaterial, y0: number, hh: number, perM: number) {
+function weathered(mat: THREE.MeshStandardMaterial, y0: number, hh: number, perM: number, up: 'y' | 'z' = 'y') {
   mat.onBeforeCompile = sh => {
     sh.uniforms.wY0 = { value: y0 }; sh.uniforms.wH = { value: hh }; sh.uniforms.wF = { value: 1 / perM };
-    sh.vertexShader = 'varying vec3 wPos;\n' + sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n  wPos = transformed;');
+    sh.vertexShader = 'varying vec3 wPos;\n' + (up === 'z' ? sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  wPos = position;') : sh.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n  wPos = transformed;'));
     sh.fragmentShader = 'varying vec3 wPos;\nuniform float wY0, wH, wF;\n' + NOISE + '\n' + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
   vec3 wm = wPos * wF;                                   // метры
   float wn = wNoise(wm * 3.0) * 0.65 + wNoise(wm * 11.0) * 0.35;
   float rust = smoothstep(0.6, 0.78, wn);
   float chip = step(0.86, wNoise(wm * 23.0));
-  float wLow = 1.0 - smoothstep(0.0, 0.4, (wPos.y - wY0) / wH);
+  float wLow = 1.0 - smoothstep(0.0, 0.4, (wPos.${up} - wY0) / wH);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.16, 0.08) * (0.7 + 0.5 * wNoise(wm * 31.0)), rust * 0.85);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.22, 0.21, 0.2), chip * (1.0 - rust) * 0.6);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.35, 0.26) * 0.7, wLow * 0.55);
@@ -55,7 +56,7 @@ function weathered(mat: THREE.MeshStandardMaterial, y0: number, hh: number, perM
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.95, max(wRust, wLow * 0.6));')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n  metalnessFactor *= 1.0 - wRust * 0.8;');
   };
-  mat.customProgramCacheKey = () => 'weathered';
+  mat.customProgramCacheKey = () => 'weathered' + up;
 }
 
 /** Общие нормали у вершин, стоящих в одной точке: грани сглаживаются, швы текстуры и кости остаются на месте */
@@ -69,6 +70,25 @@ function smooth(src: THREE.BufferGeometry) {
   const out = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const s = sum.get(key(i)); if (s) a.copy(s).normalize().toArray(out, i * 3); }
   g.setAttribute('normal', new THREE.BufferAttribute(out, 3)); return g;
 }
+/** Рак-переросток: у модели мультяшная морда (рот с зубами, брови, глаза в треть панциря). Лишнее убираем по связным кускам сетки:
+ *  глаза сжимаем в бусины и сдвигаем к поверхности, рот, губы и зубы не рисуем. null — рисовать нечего. Вверх у этой сетки смотрит z, вперёд — −y */
+function crabGeo(src: THREE.BufferGeometry, mat: string): THREE.BufferGeometry | null {
+  if (mat === 'White') return null;
+  const g = src.clone(), p = g.attributes.position = src.attributes.position.clone(), idx = g.index!, n = p.count, par = Array.from({ length: n }, (_, i) => i), at = new Map<string, number>();
+  const root = (a: number) => { while (par[a] !== a) a = par[a] = par[par[a]]; return a; };
+  for (let i = 0; i < n; i++) { const k = `${p.getX(i).toFixed(4)},${p.getY(i).toFixed(4)},${p.getZ(i).toFixed(4)}`, was = at.get(k); if (was === undefined) at.set(k, i); else par[root(i)] = root(was); }
+  for (let t = 0; t < idx.count; t += 3) { par[root(idx.getX(t))] = root(idx.getX(t + 1)); par[root(idx.getX(t + 1))] = root(idx.getX(t + 2)); }
+  const parts = new Map<number, THREE.Box3>(), v = new THREE.Vector3(); for (let i = 0; i < n; i++) { const r = root(i); if (!parts.has(r)) parts.set(r, new THREE.Box3()); parts.get(r)!.expandByPoint(v.fromBufferAttribute(p, i)); }
+  const drop = new Set<number>(), c = new THREE.Vector3(), all = new THREE.Box3(); for (const b of parts.values()) all.union(b); const w = all.max.x;
+  for (const [r, b] of parts) { b.getCenter(c); if (Math.abs(c.x) < w * 0.12 && c.y < 0 && (mat === 'Black' || mat === 'Main' && b.max.z < 0 && b.max.x < w * 0.2)) drop.add(r); if (mat === 'Main_Dark' && Math.abs(c.x) > w * 0.12) drop.add(r); }   // тёмные валики над глазами — брови
+  if (mat === 'Black') for (let i = 0; i < n; i++) { const b = parts.get(root(i))!; b.getCenter(c); const e = b.max.x - b.min.x; v.fromBufferAttribute(p, i).sub(c).multiplyScalar(0.36).add(c); p.setXYZ(i, v.x, v.y - e * 0.32, v.z + e * 0.3); }
+  // впадина рта в самом панцире: точки спереди выносим на поверхность шара, иначе остаётся разинутая пасть
+  if (mat === 'Main') { const body = [...parts].sort((q, e) => e[1].getSize(v).length() - q[1].getSize(new THREE.Vector3()).length()).find(([, b]) => Math.abs(b.getCenter(c).x) < w * 0.05)![0], b = parts.get(body)!, R = b.max.x * 0.98; b.getCenter(c);
+    for (let i = 0; i < n; i++) if (root(i) === body) { v.fromBufferAttribute(p, i).sub(c); const l = v.length(); if (v.y < -l * 0.35 && Math.abs(v.x) < l * 0.62 && l < R) { v.multiplyScalar(R / l).add(c); p.setXYZ(i, v.x, v.y, v.z); } }
+    g.computeVertexNormals(); }
+  const out: number[] = []; for (let t = 0; t < idx.count; t += 3) if (!drop.has(root(idx.getX(t)))) out.push(idx.getX(t), idx.getX(t + 1), idx.getX(t + 2));
+  g.setIndex(out); return g;
+}
 function useModel(def: EnemyDef) {
   const name = def.model!;
   const [m, setM] = useState<{ root: THREE.Object3D; mixer: THREE.AnimationMixer; clips: Partial<Record<ClipKey, THREE.AnimationClip>> } | null>(null);
@@ -80,6 +100,7 @@ function useModel(def: EnemyDef) {
       inner.traverse(o => {
         const mm = o as THREE.Mesh; if (!mm.isMesh) return;
         mm.castShadow = true; mm.receiveShadow = true; mm.frustumCulled = false;
+        if (name === 'crab') { const q = crabGeo(mm.geometry, ([] as THREE.Material[]).concat(mm.material)[0].name); if (q) mm.geometry = q; else mm.visible = false; }
         if (name === 'bat') mm.geometry = smooth(mm.geometry);   // гранёный рядом со сглаженными людьми
         mm.material = ([] as THREE.Material[]).concat(mm.material).map(src => {
           const mat = (src as THREE.MeshStandardMaterial).clone(), c = paint[mat.name];
@@ -88,6 +109,8 @@ function useModel(def: EnemyDef) {
           else { mat.roughness = 0.9; mat.metalness = 0; }
           if (/Eye|^Material$/.test(mat.name) && robot) { mat.emissive = new THREE.Color('#ff3a1a'); mat.emissiveIntensity = 1.6; }
           else if (robot) { mm.geometry.computeBoundingBox(); const bb = mm.geometry.boundingBox!; wear.push([mat, bb]); }
+          if (name === 'crab' && mat.name === 'Black') { mat.roughness = 0.25; }   // влажные глаза-бусины
+          else if (name === 'crab') { mm.geometry.computeBoundingBox(); const b = mm.geometry.boundingBox!; wear.push([mat, new THREE.Box3(new THREE.Vector3(0, b.min.z, 0), new THREE.Vector3(0, b.max.z, 0))]); }
           return mat;
         });
         if (Array.isArray(mm.material) && mm.material.length === 1) mm.material = mm.material[0];
@@ -102,9 +125,12 @@ function useModel(def: EnemyDef) {
       const box = new THREE.Box3().setFromObject(inner, true), size = box.getSize(new THREE.Vector3());
       const h = def.h ?? 1.8, k = size.y > 1e-4 ? h / size.y : 1;
       const c = box.getCenter(new THREE.Vector3());
-      inner.scale.setScalar(k); inner.position.set(-c.x * k, -box.min.y * k, -c.z * k);   // по центру хитбокса, ногами на земле
+      let low = box.min.y;   // рак в покое подпрыгивает: ставим на землю по верхней точке скачка, иначе он висит на ладонь
+      if (name === 'crab' && clips.idle) for (let t = 0; t < 8; t++) { mixer.setTime(clips.idle.duration * t / 8); inner.updateMatrixWorld(true); low = Math.max(low, new THREE.Box3().setFromObject(inner, true).min.y); }
+      inner.scale.setScalar(k); if (name === 'crab') inner.scale.multiply(new THREE.Vector3(1.16, 0.74, 1.16));   // приземистый панцирь, а не шар
+      inner.position.set(-c.x * k, -low * inner.scale.y, -c.z * k);   // по центру хитбокса, ногами на земле
       // единиц сетки на метр: высота сетки в покое против роста хитбокса (у скелетных моделей сетка в своих единицах)
-      for (const [mat, bb] of wear) { const hh = Math.max(1e-4, bb.max.y - bb.min.y); weathered(mat, bb.min.y, hh, hh / h); }
+      for (const [mat, bb] of wear) { const hh = Math.max(1e-4, bb.max.y - bb.min.y); weathered(mat, bb.min.y, hh, hh / h, name === 'crab' ? 'z' : 'y'); }
       const root = new THREE.Group(); root.add(inner);
       mixer.stopAllAction();
       setM({ root, mixer, clips });

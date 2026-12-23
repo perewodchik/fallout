@@ -7,6 +7,7 @@ import { HUTS, DEPO_BUSES, GRAVES, PLANES, SPOTS, TRAIN, levelAt, type Spot, SPO
 import { Build, Static, type Mat } from './Vault';
 import { Inst, Sign } from './Surface';
 import { on } from './Points';
+import { hash } from './fortBuild';
 import { spotHouse } from './TownLife';
 
 const H = Math.PI / 2;
@@ -121,9 +122,13 @@ function farm(b: Build) {
 }
 function kino(b: Build) {
   const [x, z] = [700, 474];
-  b.box('cream', x, 6, z + 0.3, 18, 7.4, 0.14).box('dark', x, 2.2, z, 18.6, 0.3, 0.5).box('dark', x, 9.85, z, 18.6, 0.3, 0.5); for (const k of [-9.2, 9.2]) b.box('dark', x + k, 6, z, 0.3, 8, 0.5);
+  // полотно с двумя рваными прорехами: сквозь них видно фермы и небо, с верхнего края свисают лоскуты
+  { const sh = new THREE.Shape([[-9, -3.7], [9, -3.7], [9, 3.7], [-9, 3.7]].map(([a, c]) => new THREE.Vector2(a, c)));
+    for (const [a, y, w, h] of [[-5.4, 1.8, 1.25, 1], [4.6, -1.8, 0.95, 0.75]]) { sh.holes.push(new THREE.Path(Array.from({ length: 13 }, (_, i) => { const t = -i / 13 * Math.PI * 2, k = 0.72 + hash(i, a) * 0.5; return new THREE.Vector2(a + Math.cos(t) * w * k, y + Math.sin(t) * h * k); })));
+      for (let i = 0; i < 4; i++) b.box('cream', x + a - w * 0.6 + i * w * 0.4, y + 6 + h * (0.72 - (i % 2) * 0.12), z + 0.44 + (i % 2) * 0.03, 0.2 + hash(i, 5) * 0.14, 0.5 + hash(i, 6) * 0.4, 0.015, [-0.24, 0, (hash(i, 7) - 0.5) * 0.5]); }
+    b.add('cream', new THREE.ExtrudeGeometry(sh, { depth: 0.14, bevelEnabled: false }), [x, 6, z + 0.23]); }
+  b.box('dark', x, 2.2, z, 18.6, 0.3, 0.5).box('dark', x, 9.85, z, 18.6, 0.3, 0.5); for (const k of [-9.2, 9.2]) b.box('dark', x + k, 6, z, 0.3, 8, 0.5);
   for (const k of [-8, -3, 3, 8]) { b.box('rust', x + k, 5, z - 0.15, 0.3, 10, 0.3); b.box('rust', x + k, 2.6, z - 1.6, 0.2, 6, 0.2, [-0.52, 0, 0]); }
-  for (const [a, y, w, h] of [[-5.4, 7.8, 2, 1.6], [4.6, 4.2, 1.4, 1.2]]) b.box('black', x + a, y, z + 0.38, w, h, 0.02);   // дыры в полотне
   for (const sz of [484, 493]) for (const sx of [692.5, 700, 708.5]) b.cyl('steel', sx, 0.6, sz, 0.04, 1.2).box('tech', sx, 1.25, sz, 0.3, 0.36, 0.2).box('black', sx, 1.25, sz - 0.105, 0.2, 0.2, 0.01);   // колонки-громкоговорители
   const o = on(b, 700, 507.4); o.box('wood', 0, 0.5, 0, 1.2, 1, 0.8).box('tech', 0, 1.3, 0, 0.6, 0.6, 1).cyl('steel', 0, 1.3, -0.7, 0.1, 0.4, [H, 0, 0]).cyl('black', 0.45, 1.75, 0.1, 0.34, 0.06, [0, 0, H]).cyl('black', 0.45, 1.75, -0.6, 0.34, 0.06, [0, 0, H]);
   for (let i = 0; i < 12; i++) b.sphere(i % 3 ? 'amber' : 'lamp', x - 8.25 + i * 1.5, 10.2, z + 0.1, 0.12);
