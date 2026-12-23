@@ -43,6 +43,9 @@ import { V189_DWELLERS, V189_INTERACT, V189_DIALOGS } from './vaults/v189.ts';
 import { V163_DWELLERS, V163_INTERACT, V163_DIALOGS } from './vaults/v163.ts';
 import { V12_DWELLERS, V12_INTERACT } from './vaults/v12.ts';
 import { M14_DIALOGS, M14_DWELLERS, M14_INTERACT } from './legends/m14.ts';
+import { M09_DIALOGS, M09_DWELLERS, M09_INTERACT } from './legends/m09.ts';
+import { M12_DIALOGS, M12_INTERACT } from './legends/m12.ts';
+import { M10_DIALOGS, M10_DWELLERS, M10_INTERACT } from './legends/m10.ts';
 import { M13_DIALOGS } from './legends/m13.ts';
 import { V174_DWELLERS, V174_INTERACT, V174_DIALOGS } from './vaults/v174.ts';
 import { STORY_BOXES, STORY_DWELLERS, STORY_INTERACT, STORY_DIALOGS } from './legends/storyMissions.ts';
@@ -73,6 +76,8 @@ export const PLACES: WastePlace[] = [
   { id: 'wheel', name: 'Колесо', sub: 'логово банды Короля Покрышек', x: 330, z: 0, r: 40 },
   { id: 'gora', name: 'Гора Мусора', sub: 'город, который сам себя собрал', x: 1330, z: 60, r: 62, town: 'gora' },
   { id: 'vault12', name: 'Белый портал', sub: 'дверь в холме, у которой нет ни ржавчины, ни следов', x: 1244, z: -170, r: 20 },
+  { id: 'kupol', name: 'Башня «Купол-Строй»', sub: 'контора, которая продавала убежища. Лифт до десятого', x: 970, z: 330, r: 26 },
+  { id: 'zenit', name: 'Отель «Зенит»', sub: 'гостиница для гостей Выставки. Гости ещё живут', x: 1336, z: 370, r: 24 },
   { id: 'dam', name: 'Плотина «Ясное»', sub: 'ГЭС, которую не успели включить', x: 1438, z: -240, r: 30 },
   { id: 'harbor', name: 'Тихая Гавань', sub: 'трейлерный парк. Тихо — потому что гули', x: 1010, z: 250, r: 26 },
   { id: 'zeppelin', name: 'Обломки «Буревестника»', sub: 'дирижабль «Купол-Строй»', x: 1260, z: 304, r: 34 },
@@ -374,7 +379,7 @@ export const DWELLERS: Dweller[] = [
   // люди сна Убежища 163: закона и карманов у них нет
   ...V163_DWELLERS,
   ...V174_DWELLERS,
-  ...V12_DWELLERS, ...M14_DWELLERS,
+  ...V12_DWELLERS, ...M14_DWELLERS, ...M09_DWELLERS, ...M10_DWELLERS,
   // залы города «Прогресс»
   ...HALL_DWELLERS,
   // КПП «Серпантин» внизу и верхний пост на плато (въезд только на машине, по пропуску)
@@ -444,7 +449,7 @@ export const PLACE_INTERACT: PlaceUse[] = [
   ...V189_INTERACT,
   ...V163_INTERACT,
   ...V174_INTERACT,
-  ...V12_INTERACT, ...M14_INTERACT,
+  ...V12_INTERACT, ...M14_INTERACT, ...M09_INTERACT, ...M10_INTERACT, ...M12_INTERACT,
   ...STORY_INTERACT,
 ];
 
@@ -746,7 +751,7 @@ export const PLACE_DIALOGS: Record<string, Record<string, DlgNode>> = extendTalk
   ...V189_DIALOGS,
   ...V163_DIALOGS,
   ...V174_DIALOGS,
-  ...M13_DIALOGS, ...M14_DIALOGS,
+  ...M13_DIALOGS, ...M14_DIALOGS, ...M09_DIALOGS, ...M10_DIALOGS, ...M12_DIALOGS,
   ...HALL_DIALOGS,
   ...M11_DIALOGS,
   ...EXPO_DIALOGS,

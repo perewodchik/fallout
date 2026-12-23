@@ -25,7 +25,7 @@ export class M14 {
   private mirror() {
     const f = this.f, w = this.w, v = this.r.vaults?.flags as Record<string, unknown> | undefined, end = String(w.m14_ending ?? ''), sun = String(w.m11_sun ?? '');
     const want: Record<string, boolean> = {
-      m14_a_sun: ['swapped', 'rest'].includes(sun), m14_a_dark: sun === 'dark', m14_a_union: w.union_treaty === 'signed_all', m14_a_guard: w.m13_end === 'reform',
+      m14_a_sun: ['swapped', 'rest'].includes(sun), m14_a_dark: sun === 'dark', m14_a_union: w.union_treaty === 'signed_all', m14_a_guard: w.m13_end === 'reform', m14_a_galh: !!f.m10_goes && !!f.m14_hall && !f.m14_done, m14_a_67: !!f.m09_open && !f.m14_done, m14_a_67h: !!f.m09_open && !!f.m14_hall && !f.m14_done,
       m14_a_vaults: !!f.v174_open || !!v?.v174_open || ['freed', 'jailed'].includes(String(v?.v163_outcome ?? '')), m14_can_gold: ['talked', 'paid'].includes(String(w.m14_syndicate ?? '')),
       ...Object.fromEntries((Object.keys(END14) as End14[]).map(k => [`m14_${k}`, end === k])),
     };
@@ -47,7 +47,7 @@ export class M14 {
   private fight() {
     if (this.w.m14_syndicate !== 'fight' || this.f.m14_yard) return; const ps = this.yard; if (!ps.length) { if (this.spawned.size) { this.drop(YARD); this.spawned.clear(); } return; }
     const wave = (k: string, n: number, at: [number, number][]) => { this.spawned.add(k); n = Math.max(1, Math.round(n * this.r.scale()[1])); for (let i = 0; i < n; i++) this.wake(YARD, i % 3 === 1 ? 'synd_rifle' : 'synd_smg', at[i % at.length][0] + Math.floor(i / at.length) * 0.9, at[i % at.length][1], ps); };
-    if (!this.spawned.has('w1')) { wave('w1', this.f.m14_a_sun ? 2 : 4, [[1429, -245.6], [1436.4, -241], [1440, -248], [1433.4, -247]]); if (this.f.m14_a_sun) this.say('Постовой Директора', 'Граждане нарушают режим завтрашнего дня. Двое задержаны до завтра.'); return; }
+    if (!this.spawned.has('w1')) { if (this.f.m14_a_heli) this.say('Крановщик Шуруп (рация)', 'Прикрываю сверху! Голову не поднимайте!'); wave('w1', Math.max(1, (this.f.m14_a_sun ? 2 : 4) - (this.f.m14_a_heli ? 2 : 0)), [[1429, -245.6], [1436.4, -241], [1440, -248], [1433.4, -247]]); if (this.f.m14_a_sun) this.say('Постовой Директора', 'Граждане нарушают режим завтрашнего дня. Двое задержаны до завтра.'); return; }
     if (this.foes(YARD).length) return;
     if (!this.spawned.has('w2') && !this.f.m14_a_union && !this.f.m14_flank) { wave('w2', 3, [[1417, -244.6], [1416, -242.6], [1415, -246]]); this.m.say('Вера', 'С запада! Они лезут через сетку!'); return; }
     if (this.f.m14_a_union) this.say('Шериф Колт', 'Западный лаз наш. Тут ещё трое лежат и думают о жизни.');
@@ -64,7 +64,7 @@ export class M14 {
     if (!this.foes(HALL).length) { this.r.giveXp(300, 'Зал удержан'); this.say('Вера', 'Тихо. Теперь Ядро. Осторожно, оно пугается резких движений.'); this.set('m14_ready3'); }
   }
   shot(p: Player) { if (in13(p.s.x) && this.f.m14_part1 && !this.f.m14_ready2 && this.quiet < QUIET - 1) { this.quiet = QUIET; this.m.say('Вера', 'Не стреляйте! Он сбился. Греем сначала.'); } }
-  private window() { return this.hall.length > 1 ? BURST_WINDOW.duo : BURST_WINDOW.solo; }
+  private window() { const k = this.hall.length > 1 ? 'duo' : 'solo'; return BURST_WINDOW[k] + (this.f.m09_open ? BURST_WINDOW.home[k] : 0); }
   private share() { this.r.legends.set('m14_lever', this.lever?.k ?? -1); }
 
   use(p: Player, it: Interactable): string | null {
@@ -94,7 +94,7 @@ export class M14 {
   private part(p: Player, n: number) {
     const f = this.f; if (f[`m14_part${n}`]) return; this.r.giveXp(250, `ЖИВИЦА: часть ${n} из 3`);
     const item = SOCKETS14[n - 1].item; for (const q of this.r.players.values()) if (q.inv[item]) { this.r.take(q, item, 1); break; }
-    if (n === 1) { this.quiet = QUIET; this.m.say('Вера', 'Встал как родной. Теперь тишина. Двадцать пять секунд, и ни одного выстрела.'); }
+    if (n === 1) { this.quiet = this.f.m10_goes ? QUIET / 2 : QUIET; if (this.f.m10_goes) this.say('Галина Лучинская', 'Вполоборота влево. Вот. Теперь ему хватит и двенадцати секунд. Я его воспитывала.'); this.m.say('Вера', 'Встал как родной. Теперь тишина. Двадцать пять секунд, и ни одного выстрела.'); }
     if (n === 2) { this.spawned.delete('hall'); this.m.say('Вера', 'Регулятор держит поток. Стойте… Слышите? Внизу кто-то ходит.'); }
     if (n === 3) { this.taker = p.id; f.m14_burst = true; this.m.say('Вера', 'Есть! …Клапаны! Сорвало оба, в разных концах! Закрывайте вместе!'); }
     this.set(`m14_part${n}`);
@@ -102,7 +102,7 @@ export class M14 {
   private burst(p: Player, k: number) {
     if (this.f.m14_ready4) return;
     if (this.lever && this.lever.k !== k) { this.lever = null; this.share(); delete this.f.m14_burst; this.r.giveXp(400, 'Клапаны закрыты'); this.m.say('Вера', 'Держит. Всё держит. Подойдите к пульту, он спрашивает не меня.'); this.set('m14_ready4'); return; }
-    this.lever = { k, t: this.clock }; this.share(); this.m.say(this.hall.length > 1 ? p.name : 'Вера', this.hall.length > 1 ? 'Мой закрыт! Давай второй!' : 'Я держу первый! Двадцать секунд, бегите ко второму!');
+    this.lever = { k, t: this.clock }; this.share(); this.m.say(this.hall.length > 1 ? p.name : 'Вера', this.hall.length > 1 ? 'Мой закрыт! Давай второй!' : `Я держу первый! ${this.f.m09_open ? 'Петя, помогай! Полминуты' : 'Двадцать секунд'}, бегите ко второму!`);
   }
 
   // ——— разговоры ———

@@ -8,6 +8,9 @@ import { EFIR_NEED, efirStep, efirVoices, type EfirView } from './legends/efir.t
 import { TOWN_FOLK, VERA_VOICES } from './legends/townlife.ts';
 import { m11Goal } from './legends/m11.ts';
 import { TAPS14, m14Goal } from './legends/m14.ts';
+import { m12Goal } from './legends/m12.ts';
+import { m10Goal } from './legends/m10.ts';
+import { m09Goal } from './legends/m09.ts';
 import { m13Goal, tapesLeft } from './legends/m13.ts';
 import { VOLNA, VOLNA_PEN, VOLNA_SPEAKERS, volnaCrowd } from './legends/volna.ts';
 import { WHEEL_RZHAVY } from './places.ts';
@@ -64,6 +67,10 @@ export function chapter2Goal(stage: number, c: Goal2Ctx): Goal2 | null {
     }
     if (c.aired && f.volnaSeen && !f.volna_reply) return g('reply', 'Ответ', 'На передачу кто-то ответил. Вернитесь в студию «Волны» и включите приёмник', 'Приёмник стоит рядом с магнитофоном', [TOWER]);
     const zero = m11Goal(f, c.world ?? {}, c.x, c.z); if (zero) return g(zero.id, 'Всё на зеро', zero.goal, zero.hint, zero.at);
+    // дом зовёт раньше, чем открыта дверь Убежища 12; в сохранениях, где она уже открыта, M09 — побочное дело в журнале (quests.ts)
+    const home = f.m13_door || f.m13_done ? null : m09Goal(f, c.world ?? {}, c.x); if (home) return g(home.id, 'Дом, милый дом', home.goal, home.hint, home.at);
+    const hotel = f.m13_door || f.m13_done ? null : m10Goal(f, c.world ?? {}, c.x); if (hotel) return g(hotel.id, 'Постояльцы «Зенита»', hotel.goal, hotel.hint, hotel.at);
+    const tower = f.m13_door || f.m13_done ? null : m12Goal(f, c.x); if (tower) return g(tower.id, 'Стрекоза', tower.goal, tower.hint, tower.at);
     const keeper = f.m07_done ? m13Goal(f, c.world ?? {}, c.x) : null; if (keeper) return g(keeper.id, 'Опекун', keeper.goal, keeper.hint, keeper.at);
     const dam = m14Goal(f, c.world ?? {}, c.x); if (dam) return g(dam.id, 'Живая вода', dam.goal, dam.hint, dam.at);
     if (f.m14_done) return g('after', 'Долина после полудня', 'Вода идёт. Загляните к тем, кому обещали', 'У колонок в Броде и на Горе Мусора теперь чистая вода', TAPS14.map(t => [t.x, t.z] as [number, number]));

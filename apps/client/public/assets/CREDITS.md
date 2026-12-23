@@ -46,3 +46,6 @@
 ## Шрифты (SIL Open Font License 1.1 — единственное исключение из CC0)
 - Iosevka — Belleve Invis (npm `@fontsource/iosevka`)
 - Oswald — The Oswald Project Authors (npm `@fontsource/oswald`)
+
+## kazuma — https://poly.pizza/u/kazuma
+- `vehicles/strekoza.glb` — Helicopter (CC0 1.0, https://poly.pizza/m/EQJ2MECUbx), перекрашен в игре, винт крутится отдельно

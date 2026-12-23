@@ -1287,7 +1287,7 @@ export class WorldRoom extends Room {
     if (p.noRevive) { p.rads = 500; p.noRevive = false; this.syncRadHp(p); }
     const s = spawnState(p.slot), at = { x: p.s.x, z: p.s.z }; p.s = { ...s, yaw: p.s.yaw }; p.state = PS.Ok; p.use = null; this.drop(p);
     if (this.mission) {
-      const lv = levelAt(at.x), door: [number, number] | null = lv > 4 && p.entry?.lv === lv ? [p.entry.x, p.entry.z] : null, quest = this.legends?.mednogorsk.efir.spawn(p.slot, at) ?? this.mission.towns.m11.spawn(p.slot, at) ?? this.mission.towns.m13.spawn(p.slot, at) ?? this.mission.towns.m14.spawn(p.slot, at);
+      const lv = levelAt(at.x), door: [number, number] | null = lv > 4 && p.entry?.lv === lv ? [p.entry.x, p.entry.z] : null, quest = this.legends?.mednogorsk.efir.spawn(p.slot, at) ?? this.mission.towns.m11.spawn(p.slot, at) ?? this.mission.towns.m09.spawn(p.slot, at) ?? this.mission.towns.m10.spawn(p.slot, at) ?? this.mission.towns.m12.spawn(p.slot, at) ?? this.mission.towns.m13.spawn(p.slot, at) ?? this.mission.towns.m14.spawn(p.slot, at);
       const safe = quest || door ? null : safeSpot(this, p, at), usual = quest ?? door ?? (safe ? [safe[0], safe[1]] as [number, number] : this.mission.spawnPoint(p.slot));
       const far = (q: readonly number[]) => Math.hypot(q[0] - at.x, q[1] - at.z), fire = lv === 4 && !quest ? this.camp.respawnPoint(p.slot) : null, campAt = fire && (!safe || far(fire) <= far(safe)) ? fire : null;   // свой костёр — если он ближе поселения и напарника
       const home = this.base.spawn(p, at.x, at.z, campAt ?? usual);

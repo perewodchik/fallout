@@ -17,6 +17,9 @@ import { COURT_TRIBUNE_POS } from './legends/case.ts';
 import { L04_NYURA_POINT } from './legends/letters.ts';
 import { ARK_BUNKER } from './legends/growth.ts';
 import { M03_AT, M06_AT, M07_AT, M07_RACE_POINTS, M07_RACE_TIME, VERA_TAPES } from './legends/storyMissions.ts';
+import { m12Goal } from './legends/m12.ts';
+import { m10Goal } from './legends/m10.ts';
+import { m09Goal } from './legends/m09.ts';
 import { TAGS12, V12_INTERACT } from './vaults/v12.ts';
 import { VAULT_ENTRANCES } from './vaults/vaultsData.ts';
 
@@ -571,8 +574,28 @@ const real12 = ({ flags: f }: QuestCtx): SideQuest | null => {
   return q('real12', 'Настоящие', n === l.length ? ['done', 'Все трое живых знают, что они живые', ''] : f.v12_left ? ['done', `Живых на Улице нашли: ${n} из 3`, ''] : [`real${n}`, `Найдите на Улице Счастья живых людей: ${n} из 3`, 'Копии повторяют одно и то же. Живой ошибается, спорит и помнит вчерашнее', atV12(`talk_v12_${left![0]}`)]);
 };
 
+// Дом, милый дом (M09): основная цель, пока не открыта дверь Убежища 12; потом — побочное дело
+const HOME67_END = { open: 'Дверь Убежища 67 открыта, в атриуме рынок', close: 'Убежище 67 закрылось, но помнит, кто дал воду', take: 'Убежище 67 платит вам долю' };
+const home67 = ({ flags: f, legends: w }: QuestCtx): SideQuest | null => {
+  if (!f.m09_call) return null; const s = m09Goal(f, w ?? {}, 400); if (s && !f.m13_door && !f.m13_done) return null;
+  const r = q('home67', 'Дом, милый дом', !s ? ['done', HOME67_END[f.m09_open ? 'open' : f.m09_close ? 'close' : 'take'], ''] : [s.id, s.goal, s.hint, s.at[0]]);
+  r.log = [f.m09_in && 'Вы вернулись в Убежище 67', f.m09_proof && 'Воду закрыл узел «Опекуна»: дверь открывалась', f.m09_ledger && 'Запасной клапан со склада выдали Раисе Замковой', f.m09_water && 'Водоочистка работает', w?.m09_riot === 'blood' && 'У рычага стреляли по своим'].filter((x): x is string => !!x); return r;
+};
+
+const zenit = ({ flags: f, legends: w }: QuestCtx): SideQuest | null => {
+  if (!f.m10_call) return null; const s = m10Goal(f, w ?? {}, 400); if (s && !f.m13_door && !f.m13_done) return null;
+  const r = q('zenit', 'Постояльцы «Зенита»', !s ? ['done', f.m10_goes ? 'Галина Лучинская едет на плотину' : 'В «Зените» есть вода и тихо в подвале. Галина ждёт звонка', ''] : [s.id, s.goal, s.hint, s.at[0]]);
+  r.log = [f.m10_cellar && (w?.m10_sewer === 'bell' ? 'Коллектор заварили, Лёве оставили колокольчик' : 'Коллектор взорвали'), f.m10_water && 'Вентиль отеля открыт', f.m10_met && 'Порядок частей ЖИВИЦЫ: Катализатор, Регулятор, Ядро', f.m10_danced && !f.m10_goes && 'Галине можно отнести письма из квартиры 58'].filter((x): x is string => !!x); return r;
+};
+
+const dragonfly = ({ flags: f, legends: w }: QuestCtx): SideQuest | null => {
+  if (!f.m12_call) return null; const s = m12Goal(f, 400); if (s && !f.m13_door && !f.m13_done) return null;
+  const r = q('dragonfly', 'Стрекоза', !s ? ['done', '«Стрекоза» летает между четырьмя площадками', ''] : [s.id, s.goal, s.hint, s.at[0]]);
+  r.log = [f.m12_papers && 'ЖИВИЦУ приказали разобрать: чистая вода мешала продавать места в убежищах', f.m12_fixed && 'Вертолёт починили под дронами Опекуна', f.m12_loaded && (w?.m12_load === 'archive' ? 'Увезли реестр убежищ' : 'Увезли пулемёт, реестр остался дронам')].filter((x): x is string => !!x); return r;
+};
+
 const QUESTS: ((c: QuestCtx) => SideQuest | null)[] = [
-  tact12, tags12, real12,
+  home67, zenit, dragonfly, tact12, tags12, real12,
   m03, m06, m07, m08, l01, l02, l03, l04, l06, altyn, borrowed, z01, z02, z03, z04, z05, z06, z07, z08, z09, z10, z11, z12, z13, z14, rfSheriff, rfMayor, rfBar, v156, v174, v189, v163,
   ({ flags: f }) => !(f.order_seen || f.order_pass || f.order_trial || f.order_in) ? null : q('order', 'Стальной Купол',
     f.order_suit ? ['done', 'Вы — послушники Ордена, и «Молот» вам впору', ''] :

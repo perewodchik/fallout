@@ -17,7 +17,7 @@ export function at(name: Sfx, x: number, z: number, vol = 1) {
   const dx = x - net.me.x, dz = z - net.me.z, d = Math.hypot(dx, dz);
   sfx(name, d, d > 0.4 ? (dx * Math.cos(look.yaw) - dz * Math.sin(look.yaw)) / d : 0, vol);
 }
-const stepOf = (x: number, z: number): Sfx => levelAt(x) === 4 || levelAt(x) === 9 ? 'stepSand' : levelAt(x) === 3 ? 'stepMetal' : inCave(z) && levelAt(x) === 1 ? 'stepSand' : 'step';
+const stepOf = (x: number, z: number): Sfx => levelAt(x) === 4 || levelAt(x) === 9 ? 'stepSand' : levelAt(x) === 16 ? 'stepMetal' : levelAt(x) === 3 ? 'stepMetal' : inCave(z) && levelAt(x) === 1 ? 'stepSand' : 'step';
 const foe = (id: number) => net.enemies.get(id);
 
 export function Soundscape() {
@@ -76,7 +76,7 @@ export function Soundscape() {
     if (t > siren.current && !q.done && (alarmOn(q.stage, q.flags) || net.reactor != null)) { siren.current = t + 6; sfx('siren', 9); }
     if (Math.abs(net.door - lastDoor.current) > 0.001) { if (t > door.current) { door.current = t + 4; at('door', 0, -11, 1.6); } if (net.door >= 1 && lastDoor.current < 1) at('clank', 0, -11, 1.8); lastDoor.current = net.door; }
     if (q.stage !== stage.current) { if (stage.current >= 0) sfx('quest'); stage.current = q.stage; }
-    if (t > amb.current) { amb.current = t + 0.5; const l = levelAt(m.x); if (l === 4) gustSound(0.55 + SKY.gust * 0.22); ambience(l === 4 || l === 9 ? 'waste' : l === 3 ? m.z > 16 ? 'reactor' : 'tech' : inCave(m.z) ? 'cave' : 'vault'); }
+    if (t > amb.current) { amb.current = t + 0.5; const l = levelAt(m.x); if (l === 4 || l === 16) gustSound(0.55 + SKY.gust * 0.22); ambience(l === 4 || l === 9 || l === 16 ? 'waste' : l === 3 ? m.z > 16 ? 'reactor' : 'tech' : inCave(m.z) ? 'cave' : 'vault'); }
     // счётчик Гейгера: локальный фон + «фон» облучённого напарника рядом (только звук, без дозы)
     const lv = levelAt(m.x);
     let rate = radRate(m.x, m.z, { storm: q.ev?.kind === 'storm', sheltered: sheltered(m.x, m.z) || inHub(m.x, m.z), level: lv, reactor: net.reactor != null });

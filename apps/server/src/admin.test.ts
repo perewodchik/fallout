@@ -27,7 +27,7 @@ test('у каждого места из таблицы есть точка, и �
   assert.ok(table.rows.length > 30, `строк: ${table.rows.length}`); assert.ok(table.paper.length > 3);
   assert.deepEqual(table.rows.filter(r => !r.spots.length).map(r => r.name), [], 'места без точки');
   const names = new Set(table.rows.map(r => r.name)); assert.deepEqual(Object.keys(SPOTS_OF).filter(n => !names.has(n)), [], 'точки, которых нет в таблице');
-  assert.deepEqual(SPOTS_OF['Убежище 67'].map(s => levelAt(s.at[0])), [1, 2, 3], 'подпись уровня совпадает с уровнем');
+  assert.deepEqual(SPOTS_OF['Убежище 67'].filter(s => s.name.startsWith('Уровень')).map(s => levelAt(s.at[0])), [1, 2, 3], 'подпись уровня совпадает с уровнем');
 });
 test('вдвоём можно встать в каждую точку: не в стене, не друг в друге, через секунду там же', () => {
   const { r, join } = room(), a = join('A'), b = join('B'); run(r, 0.2);

@@ -120,7 +120,7 @@ export class Mission {
     this.hvat = w.stage >= S.door && (w.hvat === 'surrender' || w.hvat === 'dead') ? w.hvat as Hvat : 'idle';
     this.setStage(Math.max(0, Math.min(STAGES.length - 1, w.stage | 0)));
     if (this.flags.lisa && this.stage >= S.path) { const [x, z] = this.spawnPoint(3); this.lisa = new Lisa(this.room, x, z); }
-    if (this.flags.reactor) this.reactorAt = this.t + REACTOR_RETRY;   // после перезапуска сервера — запас аварийных стержней
+    if (this.flags.reactor && this.stage <= CH1_LAST) this.reactorAt = this.t + REACTOR_RETRY;   // после перезапуска сервера — запас аварийных стержней
   }
   /** Перегруз реактора: секунд до взрыва (undefined — реактор в норме) */
   reactorLeft(): number | undefined { return this.reactorAt && !this.done ? Math.max(0, this.reactorAt - this.t) : undefined; }
@@ -143,7 +143,7 @@ export class Mission {
     if (n === S.rooms || n === S.med || n === S.path) this.spawnVacuum();
     if (n >= S.hvat && n <= S.exit) this.spawnTurrets(n);
     if (n === S.exit) { setDoorOpen(true); this.speakerLine = 0; this.speakerT = 1.5; }
-    if (n > CH1_LAST) { setDoorOpen(true); this.ch2.enter(n); }
+    if (n > CH1_LAST) { this.reactorAt = 0; setDoorOpen(true); this.ch2.enter(n); }
   }
   /** Охрана на жилом уровне: появляется, когда кто-то забрал оружие из своей комнаты */
   spawnL2() { const r = this.room; for (const [x, z] of [[178, 0.6], [178, -0.6], [176.5, 0]].slice(0, Math.max(2, Math.round(2 * r.scale()[1])))) r.spawnAt(ENEMIES.guard, x, z); }
@@ -642,7 +642,7 @@ export class Mission {
    *  Каждое дело с боем возвращается к началу этого боя. «Врагов в списке нет» само по себе победой не считается нигде. */
   foesLost() {
     const r = this.room;
-    r.base?.foesLost(); r.vaults?.foesLost(); this.towns.story.foesLost(); this.towns.m13.foesLost(); this.towns.m14.foesLost(); this.plateau.quests.foesLost();
+    r.base?.foesLost(); r.vaults?.foesLost(); this.towns.story.foesLost(); this.towns.m09.foesLost(); this.towns.m10.foesLost(); this.towns.m12.foesLost(); this.towns.m13.foesLost(); this.towns.m14.foesLost(); this.plateau.quests.foesLost();
     r.legends?.show?.foesLost(); r.legends?.mednogorsk?.foesLost();
   }
   finish() {

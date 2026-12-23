@@ -26,7 +26,7 @@ const pale = (c: string, k: number) => '#' + new THREE.Color(c).lerp(new THREE.C
 export const parkTime = () => parkClock(net.viewTime() / 1000, parkDark(k => net.legends.flags[k]));
 
 /** Подсказка «E — …» сидящему: на колесе наверху — что дверь откроют внизу */
-export const seatPrompt = (s: Sit) => !s[6] ? 'встать' : s[6].startsWith('w:') ? (canLeave(s[6], parkTime()) || parkDark(k => net.legends.flags[k]) ? 'выйти из кабины' : 'выйти можно внизу, у площадки') : s[6].startsWith('c:') ? 'слезть с лошадки' : s[6].startsWith('e:') ? 'вылезти из машинки' : 'слезть с качелей';
+export const seatPrompt = (s: Sit) => !s[6] ? 'встать' : s[6].startsWith('h:') ? 'выйти можно после посадки' : s[6].startsWith('w:') ? (canLeave(s[6], parkTime()) || parkDark(k => net.legends.flags[k]) ? 'выйти из кабины' : 'выйти можно внизу, у площадки') : s[6].startsWith('c:') ? 'слезть с лошадки' : s[6].startsWith('e:') ? 'вылезти из машинки' : 'слезть с качелей';
 
 // ——— фактуры, нарисованные кодом ———
 function canvasTex(px: number, meters: number, draw: (g: CanvasRenderingContext2D, n: number, r: () => number) => void, srgb = true) {
@@ -949,7 +949,7 @@ export function PlateauPark() {
       M.poolGlow.emissiveIntensity = dark ? 0 : 0.45 + n * 2.4;
       M.spark.emissiveIntensity = electroMoving(t) && t > 0 && Math.sin(c * 31) > 0.6 ? 4 + n * 4 : 0; }
     // едущие седоки: место на кабине, лошадке или качелях — по тому же времени, что и сервер (Game.tsx берёт его из net.sits)
-    for (const s of Object.values(net.sits)) { if (!s[6]) continue; const q = parkSeat(s[6], t); if (q) { s[0] = q.x; s[1] = q.y; s[2] = q.z; s[3] = q.h; s[4] = q.yaw; } }
+    for (const s of Object.values(net.sits)) { if (!s[6] || s[6].startsWith('h:')) continue; const q = parkSeat(s[6], t); if (q) { s[0] = q.x; s[1] = q.y; s[2] = q.z; s[3] = q.h; s[4] = q.yaw; } }
   });
   return <>
     {built.meshes.map((m, i) => <primitive key={i} object={m} />)}

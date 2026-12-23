@@ -1,9 +1,11 @@
 // Вход в Убежище 67 со стороны пустоши: бетонный портал в скале, короткая штольня и закрытая круглая дверь с номером.
 // Столкновения — четыре коробки 'rock' в packages/shared/src/surface.ts; здесь только вид.
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CRAG, GATE67, GATE_ROCKS, cragGrid, noise2, wildRng } from '@db/shared';
+import { Behind67, Gate67Props } from './Home67';
+import { net } from './net';
 import { Static, Stencil, type Build } from './Vault';
 import { makePlug, makePortal } from './VaultDoor';
 import { rockGeo, rockMat } from './Wasteland';
@@ -75,16 +77,19 @@ function Massif() {
 export function VaultGate() {
   const lamp = useMemo(() => new THREE.MeshStandardMaterial({ color: '#301008', emissive: '#ff5a1e', emissiveIntensity: 2 }), []), glow = useRef<THREE.PointLight>(null!);
   const bulb = useMemo(() => new THREE.MeshStandardMaterial({ color: '#fff0c8', emissive: '#ffcf8a', emissiveIntensity: 2.2 }), []);
+  // M09: дверь решили открыть — она откатывается в стену, за ней видно тёплый свет
+  const [open, setOpen] = useState(!!net.quest.flags.m09_open), plug = useRef<THREE.Group>(null!);
+  useFrame((_, dt) => { const o = !!net.quest.flags.m09_open; if (o !== open) setOpen(o); const g = plug.current, want = o ? -5.6 : 0; g.position.x += (want - g.position.x) * Math.min(1, dt * 0.8); g.rotation.z = -g.position.x / 2.9; });
   useFrame(({ clock }) => { const t = clock.elapsedTime, k = Math.sin(t * 2.1) > -0.2 ? 1 : 0.12; lamp.emissiveIntensity = 2.4 * k; const f = Math.sin(t * 31) * Math.sin(t * 7.3) > 0.86 ? 0.35 : 1; bulb.emissiveIntensity = 2.2 * f; if (glow.current) glow.current.intensity = 16 * f; });
   return (
     <group position={[GATE67.x - X, 0, GATE67.z - Z0]}>
-      <Massif />
+      <group position={[X - GATE67.x, 0, Z0 - GATE67.z]}><Gate67Props /></group><Massif />
       <Static make={makeTunnel} top={H + 2.5} />
       {/* та же дверь, что изнутри: снаружи видна её внешняя сторона */}
       <group position={[X, 0, Z1 - 11.95]} scale={[1, 1, 1]}><group position={[0, 0, 23.0]} scale={[1, 1, 1]}><Static make={makePortal} top={7} /></group>
-        <group position={[0, 2.75, 11.7]}><Static make={makePlug} /><Stencil text="67" pos={[0, 0, -0.62]} rot={[0, Math.PI, 0]} w={1.9} h={1.3} color="#1b1404" /></group></group>
+        {open && <Behind67 />}<group ref={plug} position={[0, 2.75, 11.7]}><Static make={makePlug} /><Stencil text="67" pos={[0, 0, -0.62]} rot={[0, Math.PI, 0]} w={1.9} h={1.3} color="#1b1404" /></group></group>
       <Stencil text="УБЕЖИЩЕ 67" pos={[X, H + 0.98, Z0 - 0.53]} rot={[0, Math.PI, 0]} w={5.6} h={0.86} color="#e0ad2a" />
-      <Stencil text="ВХОД ЗАКРЫТ. НАВСЕГДА" pos={[X, H + 0.28, Z0 - 0.53]} rot={[0, Math.PI, 0]} w={5.4} h={0.5} color="#f2ead2" />
+      <Stencil text={open ? 'ВХОД ОТКРЫТ. ВЫТИРАЙТЕ НОГИ' : 'ВХОД ЗАКРЫТ. НАВСЕГДА'} pos={[X, H + 0.28, Z0 - 0.53]} rot={[0, Math.PI, 0]} w={5.4} h={0.5} color="#f2ead2" />
       {[-1, 1].map(s => <group key={s} position={[X + s * 3.1, H + 0.35, Z0 - 0.62]}><mesh><boxGeometry args={[0.36, 0.36, 0.2]} /><meshStandardMaterial color="#23262a" roughness={0.6} metalness={0.5} /></mesh><mesh position-z={-0.13} material={lamp}><sphereGeometry args={[0.13, 14, 10]} /></mesh></group>)}
       {[Z0 + 1.3, Z0 + 3.75, Z0 + 6.1].map(z => <group key={z} position={[X, H - 0.1, z]}><mesh><boxGeometry args={[1.5, 0.1, 0.26]} /><meshStandardMaterial color="#2a2d30" metalness={0.5} roughness={0.5} /></mesh><mesh position-y={-0.07} material={bulb}><boxGeometry args={[1.36, 0.06, 0.14]} /></mesh></group>)}
       <pointLight ref={glow} position={[X, 4.6, Z0 + 4.6]} color="#ffc480" intensity={16} distance={15} decay={2} />
