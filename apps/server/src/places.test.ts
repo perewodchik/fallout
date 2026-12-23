@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { WorldRoom } from './WorldRoom.ts';
 WorldRoom.saveDir = null;
 import { acrossCounter, DEFAULT_LOOK, DEFAULT_PROFILE, SERVER_HZ, ES, WORLD, INTERACT, CONTAINERS, NPCS, S, SURF, PLACE_BOXES, PLACE_INTERACT, PLACE_CONTAINERS, DWELLERS, PLACES, ENEMIES,
-  wantedFlag, placeAt, pathStep, shove, type Box } from '@db/shared';
+  BRIDGE_FOLK, MARKET_FOLK, wantedFlag, placeAt, pathStep, shove, type Box } from '@db/shared';
 
 function room() {
   const r = new WorldRoom() as any;
@@ -175,4 +175,17 @@ test('места: мелочь мест не ставится поверх об�
     const near = h.props.find(p => Math.hypot(p.x - x, p.z - z) < 0.9 && (p.y ?? 0) < 1);
     assert.ok(!near, `${kind} ${x.toFixed(1)},${z.toFixed(1)} стоит в ${near?.model} дома ${h.id}`);
   }
+});
+
+test('покупатели и прохожие рынка и моста не проходят сквозь вещи и жителей', () => {
+  const bad: string[] = [];
+  for (const [name, list] of [['рынок', MARKET_FOLK], ['мост', BRIDGE_FOLK]] as const) list.forEach((q, i) => {
+    const pts: [number, number][] = [];
+    if (!q.loop) pts.push([q.x, q.z]); else q.loop.forEach((a, k) => { const b = q.loop![(k + 1) % q.loop!.length], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.25); for (let s = 0; s < n; s++) pts.push([a[0] + (b[0] - a[0]) * s / n, a[1] + (b[1] - a[1]) * s / n]); });
+    for (const [x, z] of pts) {
+      const w = WORLD.boxes.find(b => (b.y ?? 0) < 1.7 && b.h > 0.3 && Math.abs(x - b.x) < b.w / 2 + 0.25 && Math.abs(z - b.z) < b.d / 2 + 0.25);
+      if (w) { bad.push(`${name} ${i}: ${x.toFixed(1)},${z.toFixed(1)} — ${w.kind} ${w.x},${w.z}`); break; }
+    }
+  });
+  assert.deepEqual(bad, []);
 });

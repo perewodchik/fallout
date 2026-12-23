@@ -1,5 +1,5 @@
 // Дома Солнечных Холмов внутри: мебель, перегородки, дом №17 в два этажа с чердаком и лестница водонапорной башни. Данные — packages/shared/src/hillhomes.ts.
-import { GARAGE17, WORLD, DOORWAYS, FURN, H17, H17_ATTIC, H17_FLOOR2, HOME_FURN, HOME_WALLS, TOWER, YAW, type Box, type Furn } from '@db/shared';
+import { GARAGE17, WORLD, HOUSES, HOUSE_HALF, DOORWAYS, FURN, H17, H17_ATTIC, H17_FLOOR2, HOME_FURN, HOME_WALLS, TOWER, YAW, type Box, type Furn } from '@db/shared';
 import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import type * as THREE from 'three';
@@ -52,10 +52,17 @@ function ladder(b: Build, x: number, z: number, y0: number, y1: number, alongX: 
 function make(b: Build) {
   for (const f of HOME_FURN) furn(b, f);
   // перегородки: штукатурка до потолка, плинтус, над проёмами — стена, по бокам — косяки
-  for (const w of HOME_WALLS) { const x = (w.x0 + w.x1) / 2, z = (w.z0 + w.z1) / 2, W = Math.max(0.14, w.x1 - w.x0), D = Math.max(0.14, w.z1 - w.z0); b.box('lime', x, (w.y + w.h) / 2, z, W, w.h - w.y, D).box('wood', x, w.y + 0.1, z, W + (D > W ? 0.05 : 0), 0.14, D + (D > W ? 0 : 0.05)); }
+  for (const w of HOME_WALLS) { const x = (w.x0 + w.x1) / 2, z = (w.z0 + w.z1) / 2, W = Math.max(0.14, w.x1 - w.x0), D = Math.max(0.14, w.z1 - w.z0); b.box('homeLime', x, (w.y + w.h) / 2, z, W, w.h - w.y, D).box('wood', x, w.y + 0.1, z, W + (D > W ? 0.05 : 0), 0.14, D + (D > W ? 0 : 0.05)); }
+  // внутри домов — штукатурка поверх уличной обшивки: стена одна на обе стороны (Surface.tsx), без неё комнаты выглядели двором
+  for (const h of HOUSES) if (h.n !== 17) {
+    const I = HOUSE_HALF - 0.2, m: Mat = h.n % 3 ? 'homeLime' : 'homeMint', door = h.door === 'n' ? -1 : 1, H = 3.2;
+    for (const s of [-1, 1]) b.box(m, h.x + s * (I - 0.005), H / 2, h.z, 0.01, H, I * 2).box('wood', h.x + s * (I - 0.015), 0.1, h.z, 0.03, 0.16, I * 2);
+    b.box(m, h.x, H / 2, h.z - door * (I - 0.005), I * 2, H, 0.01).box('wood', h.x, 0.1, h.z - door * (I - 0.015), I * 2, 0.16, 0.03);
+    for (const s of [-1, 1]) b.box(m, h.x + s * (I + 1.04) / 2, H / 2, h.z + door * (I - 0.005), I - 1.04, H, 0.01).box('wood', h.x + s * (I + 1.04) / 2, 0.1, h.z + door * (I - 0.015), I - 1.04, 0.16, 0.03);
+  }
   for (const d of DOORWAYS) {
     const top = d.y + 2.15, B = (m: Mat, a: number, y: number, w: number, h: number, t: number) => b.box(m, d.x + (d.X ? a : 0), y, d.z + (d.X ? 0 : a), d.X ? w : t, h, d.X ? t : w);
-    B('lime', 0, (top + d.h) / 2, d.w, d.h - top, 0.14); B('wood', 0, top, d.w + 0.2, 0.1, 0.2); for (const s of [-1, 1]) B('wood', s * (d.w / 2 + 0.01), d.y + 1.07, 0.1, 2.14, 0.2);
+    B('homeLime', 0, (top + d.h) / 2, d.w, d.h - top, 0.14); B('wood', 0, top, d.w + 0.2, 0.1, 0.2); for (const s of [-1, 1]) B('wood', s * (d.w / 2 + 0.01), d.y + 1.07, 0.1, 2.14, 0.2);
   }
   // №17: полы, лестница с перилами, крыша, окна
   for (const s of [...H17_FLOOR2, ...H17_ATTIC]) slab(b, s);

@@ -96,6 +96,13 @@ export const MARKET_FOLK: Shopper[] = [
   { x: 1295.4, z: 62.6, yaw: 0, anim: 'talk' }, { x: 1304.5, z: 62.5, yaw: 0.15, anim: 'idle' }, { x: 1326.4, z: 62.6, yaw: -0.2, anim: 'talk' }, { x: 1341.2, z: 62.6, yaw: 0.2, anim: 'idle' },
   { x: 1290, z: 58, yaw: 0, anim: 'idle', sp: 1.05, loop: [[1290, 57.6], [1352, 57.6], [1352, 61], [1290, 61]] }, { x: 1330, z: 58, yaw: 0, anim: 'idle', sp: -0.95, loop: [[1290, 58.6], [1350, 58.6], [1350, 60], [1290, 60]] }, { x: 1366, z: 59, yaw: 0, anim: 'idle', sp: 1.15, loop: [[1322, 57.2], [1372, 57.2], [1372, 61.4], [1322, 61.4]] },
 ];
+/** Мост Ржавого Брода: очередь у бакалеи, покупатели у восточных лавок и прохожие между воротами и салуном */
+export const BRIDGE_FOLK: Shopper[] = [
+  { x: 495.3, z: -290, yaw: -Math.PI / 2, anim: 'talk' }, { x: 496.4, z: -289.6, yaw: -1.7, anim: 'idle' }, { x: 503.7, z: -279.8, yaw: Math.PI / 2, anim: 'talk' }, { x: 503.7, z: -294.2, yaw: 1.4, anim: 'idle' },
+  { x: 0, z: 0, yaw: 0, anim: 'idle', sp: 1.1, loop: [[498.4, -267], [502.5, -267], [502.5, -306], [498.4, -306]] }, { x: 40, z: 0, yaw: 0, anim: 'idle', sp: 1.1, loop: [[498.4, -267], [502.5, -267], [502.5, -306], [498.4, -306]] },
+  { x: 20, z: 0, yaw: 0, anim: 'idle', sp: -0.95, loop: [[493.8, -310.6], [501.2, -310.6], [501.2, -315.4], [493.8, -315.4]] }, { x: 5, z: 0, yaw: 0, anim: 'idle', sp: 0.85, loop: [[495.8, -296.6], [503.6, -296.6], [503.6, -305.4], [495.8, -305.4]] },
+];
+export const BRIDGE_AT = [500, -292] as const;
 export const VERA_VOICES = ['praskovya', 'shurup', 'ulka', 'shura'];
 
 type Opt = NonNullable<DlgNode['options']>[number];

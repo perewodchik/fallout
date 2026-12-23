@@ -130,6 +130,8 @@ function makeMats() {
     // дома посёлков под открытым небом (Build.dusty): штукатурка облезла до кирпича, крашеные доски шелушатся, профлист в сколах, шифер в лишайнике
     limeNew: freshPaint(C.lime), mintNew: freshPaint(C.mint), roofBNew: freshPaint(C.roofB),
     woodNew: pbr('weathered_planks', 1.6, { color: C.lime, soft: 0.5, wear: false }), roofRNew: pbr('clay_roof_tiles_02', 1.6, { color: C.lime, soft: 0.5, wear: false }), orangeNew: pbr('clay_roof_tiles_02', 1.6, { color: PAL.lampSoft, soft: 0.4, wear: false }),
+    // комнаты сельских домов: выгоревшая штукатурка без заклёпок и уличных потёков
+    homeLime: freshPaint(PAL.cream), homeMint: freshPaint(PAL.grass),
     limeOut: tinted(pbr('plaster_peeling', 1), C.lime), mintOut: tinted(pbr('plaster_peeling', 1), C.mint), creamOut: tinted(pbr('plaster_peeling', 1), C.cream),
     tealOut: tinted(pbr('wood_painted_peeling', 1), C.teal), blueOut: tinted(pbr('wood_painted_peeling', 1), C.blue), woodOut: tinted(pbr('weathered_planks', 1), PAL.sand),
     roofROut: tinted(pbr('corrugated_painted', 1, { metal: 0.4 }), C.roofR), roofBOut: tinted(pbr('corrugated_painted', 1, { metal: 0.4 }), C.roofB),

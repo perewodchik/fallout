@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { HOUSES, HOUSE_HALF, HILLS, SANDBAGS, SIGNPOSTS, terrainAt, DOGHOUSE, halfX, halfZ, KLOD_HOME, CH1_LAST, type House, HILLS_PROPS } from '@db/shared';
 import { net } from './net';
+import { SKY } from './Sky';
 import { meterBox, pbr } from './pbr';
 import { textTexture } from './Level';
 import { PAL } from './style/palette';
@@ -26,7 +27,7 @@ const near = (x: number, z: number, d: number) => Math.hypot(net.me.x - x, net.m
 type V3 = [number, number, number];
 
 // ——— сборка: детали по материалам ———
-type Mat = 'planks' | 'dark' | 'iron' | 'rust' | 'roof' | 'roof2' | 'roof3' | 'chimney' | 'shutter' | 'gable' | 'concrete' | 'glass' | 'frame' | 'soil' | 'rubber' | 'bulb' | 'coral' | 'red' | 'white' | 'cloth1' | 'cloth2' | 'char';
+type Mat = 'planks' | 'dark' | 'iron' | 'rust' | 'roof' | 'roof2' | 'roof3' | 'chimney' | 'shutter' | 'gable' | 'concrete' | 'glass' | 'pane' | 'frame' | 'soil' | 'rubber' | 'bulb' | 'coral' | 'red' | 'white' | 'cloth1' | 'cloth2' | 'char';
 const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial(o);
 const own = new Map<string, THREE.Material>();
 const once = (k: string, f: () => THREE.Material) => { if (!own.has(k)) own.set(k, f()); return own.get(k)!; };
@@ -44,6 +45,8 @@ const mats: Record<Mat, () => THREE.Material> = {
   gable: () => pbr('weathered_planks', 2, { color: '#cbbfa6' }),
   concrete: () => pbr('concrete_panel', 2),
   glass: () => once('glass', () => std({ color: '#20292b', roughness: 0.18, metalness: 0.4 })),
+  // окно изнутри: грязное стекло светится небом, ночью гаснет (paneLight)
+  pane: () => once('pane', () => std({ color: PAL.concreteDark, emissive: PAL.cream, emissiveIntensity: 0, roughness: 0.6 })),
   frame: () => once('frame', () => std({ color: '#b3a78c', roughness: 0.9 })),
   soil: () => pbr('dry_ground_rocks', 1.5, { color: '#6a5038' }),
   rubber: () => once('rubber', () => std({ color: '#191715', roughness: 0.96 })),
@@ -55,6 +58,7 @@ const mats: Record<Mat, () => THREE.Material> = {
   cloth2: () => once('cloth2', () => std({ color: '#8a3f30', roughness: 1, side: THREE.DoubleSide })),
   char: () => once('char', () => std({ color: '#1c1815', roughness: 1 })),
 };
+const paneLight: THREE.Mesh['onBeforeRender'] = (_r, _s, _c, _g, m) => { const q = m as THREE.MeshStandardMaterial; q.emissive.copy(SKY.horizon); q.emissiveIntensity = 0.04 + 0.6 * (1 - SKY.night); };
 /** Вытянутая фигура three без индексов → с индексами, чтобы сливалась с коробками */
 function indexed(g: THREE.BufferGeometry) { if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]); return g; }
 class Kit {
@@ -85,7 +89,7 @@ class Kit {
   build() {
     const g = new THREE.Group();
     for (const [m, list] of this.parts) {
-      const mesh = new THREE.Mesh(mergeGeometries(list, false)!, mats[m]()); mesh.castShadow = m !== 'bulb' && m !== 'coral'; mesh.receiveShadow = true; g.add(mesh);
+      const mesh = new THREE.Mesh(mergeGeometries(list, false)!, mats[m]()); mesh.castShadow = m !== 'bulb' && m !== 'coral'; mesh.receiveShadow = true; g.add(mesh); if (m === 'pane') mesh.onBeforeRender = paneLight;
       const w = this.where.get(m); if (w) {
         const pieces = new Float32Array(list.length * 6), starts = new Int32Array(list.length); let v = 0;
         list.forEach((q, i) => { q.computeBoundingBox(); const b = q.boundingBox!; pieces.set([b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z], i * 6); starts[i] = v; v += q.attributes.position.count; });
@@ -112,7 +116,7 @@ function houseKit(k: Kit, h: House, i: number) {
     const ox = Math.sin(ry), oz = Math.cos(ry), at = (d: number, side = 0): [number, number] => [x + ox * d + oz * side, z + oz * d - ox * side], boarded = r() < (ruined ? 0.75 : 0.35);
     const [gx, gz] = at(0.215); k.box('glass', 1.4, 1.15, 0.03, gx, 1.75, gz, 0, ry);
     for (const [w, hh, y, s] of [[1.64, 0.12, 2.39, 0], [1.64, 0.12, 1.11, 0], [0.12, 1.3, 1.75, -0.76], [0.12, 1.3, 1.75, 0.76], [0.06, 1.15, 1.75, 0], [1.4, 0.06, 1.75, 0]] as const) { const [fx, fz] = at(0.24, s); k.box('frame', w, hh, 0.08, fx, y, fz, 0, ry); }
-    const [ix, iz] = at(-0.215); k.box('glass', 1.4, 1.15, 0.03, ix, 1.75, iz, 0, ry); for (const [w, hh, y, s] of [[1.64, 0.12, 2.39, 0], [1.8, 0.1, 1.11, 0], [0.12, 1.3, 1.75, -0.76], [0.12, 1.3, 1.75, 0.76], [0.06, 1.15, 1.75, 0], [1.4, 0.06, 1.75, 0]] as const) { const [fx, fz] = at(-0.24, s); k.box('frame', w, hh, 0.08, fx, y, fz, 0, ry); }
+    const [ix, iz] = at(-0.215); k.box('pane', 1.4, 1.15, 0.03, ix, 1.75, iz, 0, ry); for (const [w, hh, y, s] of [[1.64, 0.12, 2.39, 0], [1.8, 0.1, 1.11, 0], [0.12, 1.3, 1.75, -0.76], [0.12, 1.3, 1.75, 0.76], [0.06, 1.15, 1.75, 0], [1.4, 0.06, 1.75, 0]] as const) { const [fx, fz] = at(-0.24, s); k.box('frame', w, hh, 0.08, fx, y, fz, 0, ry); }
     const [sx, sz] = at(0.32); k.box('frame', 1.8, 0.06, 0.3, sx, 1.04, sz, 0, ry);
     if (boarded) for (let q = 0; q < 3; q++) { const [bx, bz] = at(0.3 + q * 0.02, (r() - 0.5) * 0.15); k.box('planks', 1.9, 0.2, 0.04, bx, 1.35 + q * 0.4, bz, 0, ry, (r() - 0.5) * 0.4); }
   };
@@ -161,8 +165,8 @@ function houseDetail(k: Kit, h: House, r: () => number, o: { rise: number; run: 
     for (const y of [0.25, 0.65]) k.put('char', new THREE.TorusGeometry(0.33, 0.015, 4, 20), bx, y, bz, Math.PI / 2); }
   // печная труба у конька, у части домов — антенна на мачте с растяжками
   if (h.n !== 16) {
-    const cx = h.x + (r() - 0.5) * 5, cz = h.z + back * 0.9, top = eave + rise + 0.95;
-    k.box('chimney', 0.7, top - 2.9, 0.7, cx, (top + 2.9) / 2, cz); k.box('concrete', 0.86, 0.12, 0.86, cx, top + 0.06, cz); k.box('char', 0.4, 0.06, 0.4, cx, top + 0.13, cz);
+    const cx = h.x + (r() - 0.5) * 5, cz = h.z + back * 0.9, top = eave + rise + 0.95, foot = eave + rise * (1 - 1.25 / run);   // низ — у самой кровли: ниже он висел кирпичным обрубком над комнатой
+    k.box('chimney', 0.7, top - foot, 0.7, cx, (top + foot) / 2, cz); k.box('concrete', 0.86, 0.12, 0.86, cx, top + 0.06, cz); k.box('char', 0.4, 0.06, 0.4, cx, top + 0.13, cz);
     k.box('rust', 0.8, 0.04, 0.5, cx, eave + rise * (1 - 0.4 / run) + 0.09, cz + out * 0.5, back * a);   // фартук
   }
   if (h.n % 3 !== 1) {
@@ -265,6 +269,8 @@ function settlement() {
 
 /** Мелочи, по которым видно, что тут живут: указатель у въезда, банки-сигнализация на проволоке, флюгер-петух, классики на асфальте, будка Дружка */
 function charms(k: Kit) {
+  // вешки строителей вдоль тропы от порога Убежища 67 к шоссе
+  for (const [x, z] of [[737.6, 819.5], [731.4, 804.6], [722.6, 802.4], [716.6, 792.8], [706.4, 793]]) { const g = terrainAt(x, z); k.rod('dark', 0.025, [x, g - 0.1, z], [x, g + 1.5, z], 6); k.box('cloth2', 0.42, 0.26, 0.015, x + 0.23, g + 1.34, z, 0, 0, -0.12); }
   for (const { at: [sx, sz], to } of SIGNPOSTS) { const g = terrainAt(sx, sz);
     k.rod('dark', 0.07, [sx, g - 0.1, sz], [sx, g + 2.75, sz], 8); k.put('rust', new THREE.ConeGeometry(0.1, 0.16, 8), sx, g + 2.83, sz);
     to.forEach(([, tx, tz], i) => {

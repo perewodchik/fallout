@@ -1,5 +1,6 @@
 // Ржавый Брод: две старые баржи у моста, кран над мэрией, каюты с дверями и обстановкой, салун внутри, хлам на настиле.
 // Где что стоит и обо что упираешься — packages/shared/src/rustford.ts; сам мост, ворота и прилавки — Surface.tsx
+import { BridgeFolk } from './MarketFolk';
 import { useMemo, useRef, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -214,7 +215,7 @@ const outside = (b: Build) => { hull(b, 0); hull(b, 1); decks(b); westDeck(b); e
 const interiors = (b: Build) => { inside(b); saloon(b); };
 export function Rustford() {
   return <>
-    <Static make={outside} />
+    <Static make={outside} /><BridgeFolk />
     {RUST_ROOMS.map(r => <group key={r.id}><Door r={r} /><Roof r={r} /></group>)}
     <Far><Static make={interiors} /><Batwing />{PROPS.map(([n, l]) => l.length ? <Inst key={n} name={n} list={l as never} /> : null)}</Far>
     {SIGNS.map(([t, at, ry, w, sub]) => <Sign key={t} text={t} pos={at} rot={ry} w={w} sub={sub} />)}
