@@ -7,6 +7,8 @@ import * as THREE from 'three';
 import { GRATE163, PODS163, ROOMS163, V163, V163_BOXES, ceil163, levelAt, setV163, type Box, type Pod163 } from '@db/shared';
 import { net } from './net';
 import { lampOf } from './lights';
+import { VaultSign } from './VaultSign';
+import { PAL } from './style/palette';
 import { Build, M, MP, Static, Stencil, Poster, doorway, tube, wall, wallsIn, type Mat, type Style } from './Vault';
 import { on } from './Points';
 import { useVaultsState } from './VaultsExtra';
@@ -103,12 +105,19 @@ function decor(b: Build) {
   for (let i = 0; i < 8; i++) { const x = 2847.2, z = 20 + i * 0.42; b.cyl('glass', x, 1.64, z, 0.1, 0.28); b.cyl(i % 2 ? 'amber' : 'grow', x, 1.58, z, 0.07, 0.12); }
   P('wine', 2852.6, 0.75, 21.6, 0.9, 0.1, 1.2); P('wine', 2852.6, 1.15, 22.2, 0.9, 0.8, 0.1); for (const s of [-0.36, 0.36]) P('wood', 2852.6 + s, 0.95, 21.5, 0.1, 0.08, 0.6); b.cyl('steel', 2852.6, 2, 22.5, 0.03, 1.6); b.torus('copper', 2852.6, 1.75, 21.9, 0.2, 0.02, [H, 0, 0]);
   for (let i = 0; i < 9; i++) P('white', 2848.3 + hash(i, 1) * 1.4, 0.785, -21.8 + hash(i, 2) * 0.8, 0.1, 0.02, 0.05, [0, hash(i, 3) * 3, 0]); P('wood', 2849, 1.1, -24.6, 0.9, 0.36, 0.4); b.cyl('amber', 2848.8, 1.12, -24.38, 0.06, 0.02, [H, 0, 0]); for (const [x, z] of [[2848, -20.2], [2850, -20.2], [2849.6, -22.6]]) { b.cyl('wood', x, 0.24, z, 0.04, 0.48); b.cyl('teal', x, 0.5, z, 0.2, 0.06); }
+  // следы смены: халат на крюке, чашка с остывшим чаем, журнал снов с ручкой, тапочки
+  P('steel', 2822.6, 1.72, -7.7, 0.5, 0.05, 0.05); P('white', 2822.6, 1.2, -7.64, 0.46, 0.96, 0.1); for (const s of [-1, 1]) P('white', 2822.6 + s * 0.27, 1.36, -7.64, 0.1, 0.62, 0.09, [0, 0, s * 0.08]); P('red', 2822.72, 1.42, -7.585, 0.1, 0.03, 0.01); P('red', 2822.72, 1.42, -7.585, 0.03, 0.1, 0.01);
+  b.cyl('white', 2816.3, 1.16, -5.75, 0.04, 0.09, undefined, 0.048, 16); b.cyl('rust', 2816.3, 1.19, -5.75, 0.038, 0.01, undefined, 0.038, 16); b.cyl('white', 2816.3, 1.112, -5.75, 0.08, 0.012, undefined, 0.09, 18); b.cyl('blue', 2818.42, 1.16, -5.75, 0.007, 0.16, [H, 0, 0.5]);
   for (const x of [2826, 2832, 2838]) { P('wine', x + 3, 0.008, -21, 1.6, 0.012, 2.4); P('cream', x + 2.4, 0.9, -24.4, 0.2, 0.28, 0.02); P('lamp', x + 2.7, 0.9, -24.5, 0.1, 0.16, 0.1); }
 }
 
 /** Небо на потолке и утро на стенах: краска двухсотлетней давности, местами облезла */
 function Murals() {
-  const sky = useMemo(() => pic(1024, 640, g => { const l = g.createLinearGradient(0, 0, 1024, 0); l.addColorStop(0, '#6fa7c6'); l.addColorStop(1, '#a9c9cf'); g.fillStyle = l; g.fillRect(0, 0, 1024, 640); for (let i = 0; i < 46; i++) { const x = hash(i, 1) * 1024, y = hash(i, 2) * 640; for (let k = 0; k < 6; k++) { g.fillStyle = 'rgba(245,240,225,.28)'; g.beginPath(); g.ellipse(x + (k - 3) * 22, y + hash(i, k) * 14, 34, 16, 0, 0, 7); g.fill(); } } for (let i = 0; i < 70; i++) { g.fillStyle = `rgba(90,84,74,${0.1 + hash(i, 4) * 0.3})`; g.beginPath(); g.ellipse(hash(i, 5) * 1024, hash(i, 6) * 640, 4 + hash(i, 7) * 26, 3 + hash(i, 8) * 14, hash(i, 9) * 3, 0, 7); g.fill(); } }), []);
+  const sky = useMemo(() => pic(1024, 640, g => { const l = g.createLinearGradient(0, 0, 1024, 0); l.addColorStop(0, '#6fa7c6'); l.addColorStop(1, '#a9c9cf'); g.fillStyle = l; g.fillRect(0, 0, 1024, 640); for (let i = 0; i < 46; i++) { const x = hash(i, 1) * 1024, y = hash(i, 2) * 640; for (let k = 0; k < 6; k++) { g.fillStyle = 'rgba(245,240,225,.28)'; g.beginPath(); g.ellipse(x + (k - 3) * 22, y + hash(i, k) * 14, 34, 16, 0, 0, 7); g.fill(); } }
+    // потёки начинаются у балок (они поперёк зала) и рвутся неровным краем; рядом отстала краска — видна светлая грунтовка с тёмной кромкой
+    for (let i = 0; i < 34; i++) { const bx = [153, 332, 512, 691, 870][i % 5] + (hash(i, 6) - 0.5) * 16, y = hash(i, 7) * 640, side = hash(i, 8) > 0.5 ? 1 : -1, len = 24 + hash(i, 9) * 74, wd = 8 + hash(i, 10) * 26; const l2 = g.createLinearGradient(bx, 0, bx + side * len, 0); l2.addColorStop(0, 'rgba(96,74,50,.5)'); l2.addColorStop(1, 'rgba(96,74,50,0)'); g.fillStyle = l2; g.beginPath(); g.moveTo(bx, y - wd / 2); for (let k = 1; k <= 7; k++) g.lineTo(bx + side * len * k / 7, y - wd / 2 * (1 - k / 9) + (hash(i, k) - 0.5) * 11); for (let k = 7; k >= 0; k--) g.lineTo(bx + side * len * k / 7, y + wd / 2 * (1 - k / 9) + (hash(k, i) - 0.5) * 11); g.fill(); }
+    for (let i = 0; i < 22; i++) { const x = hash(i, 11) * 1024, y = hash(i, 12) * 640, q = 7 + hash(i, 13) * 20; g.beginPath(); for (let k = 0; k < 11; k++) { const a = k / 11 * 6.283, q2 = q * (0.55 + hash(i * 13 + k, 14) * 0.8); g.lineTo(x + Math.cos(a) * q2 * 1.5, y + Math.sin(a) * q2); } g.closePath(); g.fillStyle = 'rgba(214,204,178,.75)'; g.fill(); g.strokeStyle = 'rgba(70,58,44,.5)'; g.lineWidth = 2; g.stroke(); }
+    }), []);
   const lake = useMemo(() => pic(1024, 300, g => { const l = g.createLinearGradient(0, 0, 0, 300); l.addColorStop(0, '#f1c56c'); l.addColorStop(0.5, '#f6e3b0'); l.addColorStop(0.52, '#3f88a2'); l.addColorStop(1, '#2a6076'); g.fillStyle = l; g.fillRect(0, 0, 1024, 300); g.fillStyle = '#fff1b8'; g.beginPath(); g.arc(512, 152, 74, Math.PI, 0); g.fill(); g.strokeStyle = '#f7d98a'; g.lineWidth = 10; for (let i = 1; i < 12; i++) { const a = Math.PI * i / 12; g.beginPath(); g.moveTo(512 - Math.cos(a) * 90, 152 - Math.sin(a) * 90); g.lineTo(512 - Math.cos(a) * 136, 152 - Math.sin(a) * 136); g.stroke(); }
     g.fillStyle = '#2f5a3a'; for (let i = 0; i < 40; i++) { const x = i * 27, h = 30 + hash(i, 1) * 46; if (Math.abs(x - 512) < 170) continue; g.beginPath(); g.moveTo(x - 15, 156); g.lineTo(x, 156 - h); g.lineTo(x + 15, 156); g.fill(); } g.fillStyle = '#f5ecd2'; g.textAlign = 'center'; g.font = `700 66px ${FONT}`; g.fillText('ДОБРОЕ УТРО!', 512, 252); for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(120,112,96,${hash(i, 2) * 0.35})`; g.fillRect(hash(i, 3) * 1024, hash(i, 4) * 300, 4 + hash(i, 5) * 30, 2 + hash(i, 6) * 9); } }), []);
   return <><mesh position={[2846, 6.5, 0]} rotation-x={H} raycast={noRay}><planeGeometry args={[40, 26]} /><meshStandardMaterial map={sky} roughness={1} emissive="#ffffff" emissiveMap={sky} emissiveIntensity={0.22} /></mesh>
@@ -197,10 +206,10 @@ export function Vault163() {
   return <group name="vault163">
     <Static make={make163} top={4.2} /><Colliders163 /><Murals /><Numbers /><Lids /><Monitors /><Heart /><Nodes /><Grate /><Flicker />
     <Nanny path={[[2829, 0]]} wait={0} /><Nanny path={[[2829, -7.6], [2863, -7.6]]} wait={1} /><Nanny path={[[2863, 7.6], [2829, 7.6]]} wait={3} />
-    <Stencil text="ЛАГЕРЬ «УТРО»" pos={[2818, 2.9, -7.4]} rot={[0, 0, 0]} w={5} h={0.8} color="#e2b546" /><Stencil text="ТИШЕ! ИДЁТ СОН" pos={[2825.7, 3.4, 0]} rot={[0, -H, 0]} w={3.6} h={0.5} />
-    <Stencil text="НАВЕРХ, В КЛУБ" pos={[2809.7, 3.2, 0]} rot={[0, -H, 0]} w={2.6} h={0.4} /><Stencil text="ПУЛЬТОВАЯ" pos={[2865.7, 2.85, 0]} rot={[0, -H, 0]} w={2.4} h={0.36} color="#f5ecd2" />
-    <Stencil text="ГЕНЕРАТОРНАЯ · МЕДПОСТ · ЛАБОРАТОРИЯ" pos={[2846, 3.1, 12.7]} rot={[0, Math.PI, 0]} w={7} h={0.5} color="#f5ecd2" /><Stencil text="ПЕРСОНАЛ · СКЛАД" pos={[2846, 3.1, -12.7]} rot={[0, 0, 0]} w={4} h={0.5} color="#f5ecd2" />
-    {ROOMS163.map(r => <Stencil key={r.id} text={r.name.toUpperCase()} pos={[r.door, 2.95, r.south ? 16.7 : -16.7]} rot={[0, r.south ? Math.PI : 0, 0]} w={Math.min(4.4, 0.34 * r.name.length)} h={0.34} color="#e2b546" />)}
+    <VaultSign text="ЛАГЕРЬ «УТРО»" pos={[2818, 2.9, -7.75]} rot={0} w={4.6} h={0.8} bg={PAL.rustDark} ink={PAL.cream} /><VaultSign text="ТИШЕ! ИДЁТ СОН" pos={[2825.75, 3.2, 0]} rot={-H} w={3.4} h={0.5} bg={PAL.rustDark} ink={PAL.cream} />
+    <VaultSign text="НАВЕРХ, В КЛУБ" pos={[2809.75, 3.1, 0]} rot={-H} w={2.6} h={0.42} bg={PAL.rustDark} ink={PAL.cream} /><VaultSign text="ПУЛЬТОВАЯ" pos={[2865.75, 2.95, 0]} rot={-H} w={2.4} h={0.4} bg={PAL.rustDark} ink={PAL.cream} />
+    <VaultSign text="ГЕНЕРАТОРНАЯ · МЕДПОСТ · ЛАБОРАТОРИЯ" pos={[2846, 3.1, 12.75]} rot={Math.PI} w={5.6} h={0.5} bg={PAL.rustDark} ink={PAL.cream} /><VaultSign text="ПЕРСОНАЛ · СКЛАД" pos={[2846, 3.1, -12.75]} rot={0} w={3.2} h={0.5} bg={PAL.rustDark} ink={PAL.cream} />
+    {ROOMS163.map(r => <VaultSign key={r.id} text={r.name.toUpperCase()} pos={[r.door, 2.95, r.south ? 16.75 : -16.75]} rot={r.south ? Math.PI : 0} w={2.3} h={0.38} bg={PAL.rustDark} ink={PAL.cream} />)}
     <Poster pos={[2813, 2.1, 7.7]} rot={Math.PI} kind={0} s={1.2} /><Poster pos={[2822, 2.1, 7.7]} rot={Math.PI} kind={1} s={1.2} /><Poster pos={[2842, 2.1, -12.7]} kind={1} /><Poster pos={[2850, 2.1, 12.7]} rot={Math.PI} kind={0} />
   </group>;
 }
