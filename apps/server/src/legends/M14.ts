@@ -25,7 +25,7 @@ export class M14 {
   private mirror() {
     const f = this.f, w = this.w, v = this.r.vaults?.flags as Record<string, unknown> | undefined, end = String(w.m14_ending ?? ''), sun = String(w.m11_sun ?? '');
     const want: Record<string, boolean> = {
-      m14_a_sun: ['swapped', 'rest'].includes(sun), m14_a_dark: sun === 'dark', m14_a_union: w.union_treaty === 'signed_all', m14_a_guard: w.m13_end === 'reform', m14_a_67: !!f.m09_open && !f.m14_done, m14_a_67h: !!f.m09_open && !!f.m14_hall && !f.m14_done,
+      m14_a_sun: ['swapped', 'rest'].includes(sun), m14_a_dark: sun === 'dark', m14_a_union: w.union_treaty === 'signed_all', m14_a_guard: w.m13_end === 'reform', m14_a_galh: !!f.m10_goes && !!f.m14_hall && !f.m14_done, m14_a_67: !!f.m09_open && !f.m14_done, m14_a_67h: !!f.m09_open && !!f.m14_hall && !f.m14_done,
       m14_a_vaults: !!f.v174_open || !!v?.v174_open || ['freed', 'jailed'].includes(String(v?.v163_outcome ?? '')), m14_can_gold: ['talked', 'paid'].includes(String(w.m14_syndicate ?? '')),
       ...Object.fromEntries((Object.keys(END14) as End14[]).map(k => [`m14_${k}`, end === k])),
     };
@@ -94,7 +94,7 @@ export class M14 {
   private part(p: Player, n: number) {
     const f = this.f; if (f[`m14_part${n}`]) return; this.r.giveXp(250, `ЖИВИЦА: часть ${n} из 3`);
     const item = SOCKETS14[n - 1].item; for (const q of this.r.players.values()) if (q.inv[item]) { this.r.take(q, item, 1); break; }
-    if (n === 1) { this.quiet = QUIET; this.m.say('Вера', 'Встал как родной. Теперь тишина. Двадцать пять секунд, и ни одного выстрела.'); }
+    if (n === 1) { this.quiet = this.f.m10_goes ? QUIET / 2 : QUIET; if (this.f.m10_goes) this.say('Галина Лучинская', 'Вполоборота влево. Вот. Теперь ему хватит и двенадцати секунд. Я его воспитывала.'); this.m.say('Вера', 'Встал как родной. Теперь тишина. Двадцать пять секунд, и ни одного выстрела.'); }
     if (n === 2) { this.spawned.delete('hall'); this.m.say('Вера', 'Регулятор держит поток. Стойте… Слышите? Внизу кто-то ходит.'); }
     if (n === 3) { this.taker = p.id; f.m14_burst = true; this.m.say('Вера', 'Есть! …Клапаны! Сорвало оба, в разных концах! Закрывайте вместе!'); }
     this.set(`m14_part${n}`);

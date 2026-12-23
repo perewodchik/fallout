@@ -6,6 +6,7 @@ import type { DlgNode, DlgOption, Interactable, NpcLook } from '../mission.ts';
 import type { NpcReaction } from './reactions.ts';
 import { ramp } from '../ramps.ts';
 import { S } from '../stages.ts';
+import { M10_DWELLERS, m10Credits } from './m10.ts';
 import { m09Credits } from './m09.ts';
 import { VERA_LOOK, type Dweller12 } from '../vaults/v12.ts';
 
@@ -82,6 +83,7 @@ const SISTER = L('f', 0, 'Hair_SimpleParted', '#e8dcc0', '#e6ece6', '#d9381e', {
 export const ALLIES14: { flag: string; why: string }[] = [
   { flag: 'm14_a_sun', why: 'Роботы Директора держат ворота: первая волна вдвое меньше' }, { flag: 'm14_a_union', why: 'Шериф держит западный лаз: второй волны не будет' },
   { flag: 'm14_a_guard', why: 'Дроны Опекуна закрыли галерею: в зале людей Синдиката не будет' }, { flag: 'm14_a_vaults', why: 'Остап подписал вентили' },
+  { flag: 'm14_a_gal', why: 'Галина Лучинская приехала сама: Катализатор греется вдвое быстрее' },
   { flag: 'm14_a_67', why: 'Люди из Убежища 67 держат аварийный клапан: на второй времени больше' },
 ];
 export const M14_DWELLERS: Dweller14[] = [
@@ -92,6 +94,7 @@ export const M14_DWELLERS: Dweller14[] = [
   D('sheriff', 'Шериф Колт', 1425.6, -216.6, E, L('m', 2, 'Hair_SimpleParted', '#6a6a6a', '#4a3424', '#c9a227', { beard: true, mood: 'stern' }), { show: 'm14_a_union', gone: 'm14_done' }),
   D('mil1', 'Ополченка Союза', 1424, -213.6, E, L('f', 3, 'Hair_BuzzedFemale', '#1c1410', '#5a5a3a', '#c9a227'), { show: 'm14_a_union', gone: 'm14_done', talk: false }),
   D('ostap', 'Остап Гуль, инженер', 1436.6, -217.4, -E, L('m', 2, 'Hair_Buzzed', '#8a8478', '#3c5a50', '#d9ccae', { beard: true, build: 0.6 }), { show: 'm14_a_vaults', gone: 'm14_done' }),
+  D('galina', 'Галина Сергеевна Лучинская', 1427.4, -212.6, E, M10_DWELLERS.find(d => d.id === 'm10_galina')!.look, { show: 'm14_a_gal', gone: 'm14_hall' }), D('galina_hall', 'Галина Сергеевна Лучинская', 4329.2, 7.6, -E, M10_DWELLERS.find(d => d.id === 'm10_galina')!.look, { show: 'm14_a_galh' }),
   D('petya67', 'Петя из 67-го', 1438, -214.6, -E, L('m', 0, 'Hair_SimpleParted', '#a8683a', '#2F5DA8', '#E8B83A', { build: 0.3 }), { show: 'm14_a_67', gone: 'm14_hall' }), D('petya67h', 'Петя из 67-го', 4307, -8.6, 0, L('m', 0, 'Hair_SimpleParted', '#a8683a', '#2F5DA8', '#E8B83A', { build: 0.3 }), { show: 'm14_a_67h' }),
   D('clerk_union', 'Сборщица Союза', 1319.4, 75.2, -E, L('f', 1, 'Hair_Long', '#5a3a24', '#5a5a3a', '#c9a227'), { show: 'm14_union' }), D('clerk_union2', 'Сборщик Союза', 512, -257.4, -E, L('m', 3, 'Hair_Buzzed', '#1c1410', '#5a5a3a', '#c9a227'), { show: 'm14_union' }),
   D('clerk_gold', 'Кассир Синдиката', 1319.4, 75.2, -E, L('m', 0, 'Hair_SimpleParted', '#1a1008', '#3E4F66', '#c39a3e', { dirt: 0 }), { show: 'm14_gold' }), D('clerk_gold2', 'Кассирша Синдиката', 512, -257.4, -E, L('f', 2, 'Hair_Long', '#1a1008', '#3E4F66', '#c39a3e', { dirt: 0 }), { show: 'm14_gold' }),
@@ -106,6 +109,9 @@ const UNION14 = clerk('Сборщик Союза', 'Двадцать литро�
 const GOLD14 = clerk('Кассир Синдиката', 'Чистая, пять крышек фляга. Дорого? Вчера вы пили бесплатную, и как, понравилось?');
 const CARE14 = clerk('Сестра Забота', 'Тридцать шесть и шесть. Пейте маленькими глотками. Опекун просил передать, что гордится вами. Это бесплатно и обязательно.');
 export const M14_DIALOGS: Record<string, Record<string, DlgNode>> = {
+  m14_galina: { start: K('Галина Лучинская')('Верочка держит ключ правильно. Я уже спросила, кто её учил. Говорит, никто. Вот это и есть конструктор.') },
+  m14_galina_hall: { start: K('Галина Лучинская')('Девять сорок семь. Они остановили мои часы. Ну ничего. Сейчас мы их догоним.') },
+  m14_petya67: { start: K('Петя из 67-го')('Нас звали держать клапан. Я не знаю, что такое клапан, но держать умею.') }, m14_petya67h: { start: K('Петя из 67-го')('Вот этот? Держу. Уже держу. Можно моргать?') },
   m14_vera: {
     start: V('Вот она. Галина Сергеевна строила её одиннадцать лет, а включить собиралась в полдень. До полудня оставалось два часа тринадцать минут.', [{ text: 'Что нужно сделать?', ok: 'plan' }, { text: 'Кто это во дворе?', ok: 'yard' }]),
     plan: V('Зал у подножия. Открыть три вентиля по манометрам, поставить Катализатор, Регулятор и Ядро. Потом пульт. Он спросит, кому отдать воду, и ответ будет ваш.', [{ text: 'Кто это во дворе?', ok: 'yard' }]),
@@ -196,6 +202,7 @@ export function credits14(f: Record<string, unknown>, w: Record<string, unknown>
     f.v12_tact_done ? 'Вальс доиграли до конца. Дальше сами.' : 'Вальс всё так же обрывается на сто двенадцатом такте.'] });
   const v: string[] = []; if (f.v174_open) v.push('Убежище 174 досчитало до нуля и вышло на солнце.'); if (f.m13_arg_can156) v.push('В 156-м сняли портрет и открыли дверь.'); if (f.m13_arg_can163) v.push('Спящие 163-го проснулись и ищут озеро.'); if (v.length) out.push({ title: 'Другие двери', lines: v });
   const home = m09Credits(f, w); if (home.length) out.push({ title: 'Убежище 67', lines: home });
+  const inn = m10Credits(f, w); if (inn.length) out.push({ title: 'Отель «Зенит»', lines: inn });
   const m: string[] = []; if (f.volna_reply) m.push('«Волна» больше не говорит в пустоту.'); if (w.m11_sun === 'dark') m.push('Над «Прогрессом» погасло солнце. Зажгли фонари, оказалось уютнее.'); else if (w.m11_sun) m.push('Солнце «Прогресса» светит с перерывами на ночь.'); if (f.m07_done) m.push(f.kingDead ? 'На «Колесе» новый король. Старый был громче.' : 'Король Покрышек гонит самогон в обычном ведре и жалуется на вкус.'); if (w.union_treaty === 'signed_all') m.push('Водный договор повесили в рамку. Рамка крепче договора, но держатся оба.'); if (m.length) out.push({ title: 'Долина', lines: m });
   out.push({ title: 'Вера Сомова', lines: ['Протирает манометры. Кассету № 13 начинала трижды и трижды стирала.', 'На ней только шум воды.'] });
   out.push({ title: names.join(' и ') || 'Двое из 67-го', lines: [names.length > 1 ? 'Вышли из Убежища 67 вдвоём. Дошли вдвоём.' : 'Вышли из Убежища 67 и дошли до самой воды.', 'Дверь, как и говорила Вера, открывалась изнутри.'] });

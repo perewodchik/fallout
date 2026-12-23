@@ -1,6 +1,6 @@
 // Куда может перенести админка: все места из таблицы docs/progress.md. Ключ — название места в таблице, слово в слово.
 // Проценты, заметки и «проверял владелец» страница берёт из самой таблицы, поэтому здесь только точки.
-import { CAMPS, DAM, DREAM, FORT, HALL13, HALL_LIST, PATHS, PLACES, PLATEAU, POST, ROAD, STATION, V12, V156, V163, V174, V189, VOLNA, WORLD, floorAt, levelAt, pushOut, pw } from '@db/shared';
+import { CAMPS, DAM, DREAM, HOTEL, ZENIT, FORT, HALL13, HALL_LIST, PATHS, PLACES, PLATEAU, POST, ROAD, STATION, V12, V156, V163, V174, V189, VOLNA, WORLD, floorAt, levelAt, pushOut, pw } from '@db/shared';
 
 type P = [number, number];
 /** name — подпись кнопки; look — куда повернуть игрока лицом; dream — лечь в капсулу Убежища 163; y — высота настила, если точка не на земле */
@@ -40,6 +40,7 @@ export const SPOTS_OF: Record<string, Spot[]> = {
   'Сон Убежища 163': [{ name: 'Заснуть в капсуле', at: DREAM.wake[0], dream: true }],
   'Убежище 174': vault(V174.inside, V174.surfaceOut),
   'Убежище 12': [...vault(V12.inside, V12.surfaceOut), { name: 'Лаборатория', at: V12.lift2 }, { name: 'Третий ярус', at: V12.lift3 }],
+  'Отель «Зенит»': [{ name: 'У входа', at: ZENIT.out, look: ZENIT.door as P }, { name: 'Вестибюль', at: HOTEL.inside as P }, { name: 'Подвал', at: HOTEL.lift0 as P }, { name: 'Номер 404', at: HOTEL.inside404 as P }],
   'Плотина «Ясное»': [{ name: 'Лагерь Веры', at: [DAM.camp[0], DAM.camp[1] - 4] as P, look: DAM.gate as P }, { name: 'Гребень', at: [1460, -276] as P, y: 9 }, { name: 'Машинный зал', at: HALL13.inside as P }],
   'Убежище 189': [{ name: 'Внутрь', at: V189.metroIn }, { name: 'Ко входу', at: V189.surfaceOut }],
 };

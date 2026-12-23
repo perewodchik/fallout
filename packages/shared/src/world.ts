@@ -39,6 +39,7 @@ import { ENTRY_BOXES } from './legends/entry.ts';
 import { OPENING_BOXES } from './legends/opening.ts';
 import { SLUM_BOXES } from './legends/slums.ts';
 import { PROSPEKT_BOXES } from './legends/prospekt.ts';
+import { HOTEL_BOXES, REGIONS14, ZENIT_BOXES, ceil14, in14 } from './legends/m10.ts';
 import { DAM_BOXES, HALL13_BOXES, REGION13, ceil13, in13 } from './legends/m14.ts';
 import { V12_BOXES, V12_REGIONS, GATES12, ceil12, in12 } from './vaults/v12.ts';
 import { V174_BOXES, V174_REGIONS, NZ_DOOR, CRACK174, ceil174, in174 } from './vaults/v174.ts';
@@ -120,7 +121,7 @@ const LEVEL2: Box[] = [
 ];
 
 const STATIC: Box[] = [
-  ...LEVEL3, ...LEVEL2, ...SURFACE_BOXES, ...PLATEAU_BOXES, ...PROSPEKT_BOXES, ...OPENING_BOXES, ...ENTRY_BOXES, ...SLUM_BOXES, ...EXPO_TOP_BOXES, ...V156_BOXES, ...V189_BOXES, ...V163_BOXES, ...HALL_BOXES, ...V174_BOXES, ...V12_BOXES, ...DAM_BOXES, ...HALL13_BOXES, ...BARREL_BOXES,
+  ...LEVEL3, ...LEVEL2, ...SURFACE_BOXES, ...PLATEAU_BOXES, ...PROSPEKT_BOXES, ...OPENING_BOXES, ...ENTRY_BOXES, ...SLUM_BOXES, ...EXPO_TOP_BOXES, ...V156_BOXES, ...V189_BOXES, ...V163_BOXES, ...HALL_BOXES, ...V174_BOXES, ...V12_BOXES, ...DAM_BOXES, ...HALL13_BOXES, ...ZENIT_BOXES, ...HOTEL_BOXES, ...BARREL_BOXES,
   // атриум 36 × 22: северная стена с проёмом гермодвери (x −3,6…3,6)
   W(-11.05, -11.25, 14.9, 0.5), W(11.05, -11.25, 14.9, 0.5), ...[-1, 1].map(s => W(s * 4.95, -10.6, 0.7, 1.1, 'pillar', 7)),   // пилоны у гермодвери с трубами (Vault.tsx)
   W(-17.75, 5.2, 0.5, 0.6, 'console', 1.1), W(6.1, 18.3, 0.7, 0.7, 'pillar', 1.4),   // щиток у западной стены, глобус смотрителя
@@ -266,9 +267,9 @@ export function setV174(flags: Record<string, unknown>) {
 }
 /** Уровень по координате X: 1 — вход (−20…20), 3 — технический (60…110), 2 — жилой (135…185), 4 — поверхность (400…600), 6 — Убежище 156 (1505…1760), 7 — Убежище 189 (1760…1910), 8 — Убежище 163 (2800…2900), 9 — сон, лагерь «Утро» (3000…3100).
  *  ИИ не видит и не ходит сквозь уровни */
-export const levelAt = (x: number) => x < 40 ? 1 : x < 120 ? 3 : x < 250 ? 2 : x >= 1505 && x < 1760 ? 6 : x >= 1760 && x < 1910 ? 7 : in163(x) ? 8 : inDream(x) ? 9 : inHalls(x) ? 10 : in174(x) ? 11 : in12(x) ? 12 : in13(x) ? 13 : 4;
+export const levelAt = (x: number) => x < 40 ? 1 : x < 120 ? 3 : x < 250 ? 2 : x >= 1505 && x < 1760 ? 6 : x >= 1760 && x < 1910 ? 7 : in163(x) ? 8 : inDream(x) ? 9 : inHalls(x) ? 10 : in174(x) ? 11 : in12(x) ? 12 : in13(x) ? 13 : in14(x) ? 14 : 4;
 /** Потолок уровня (для лучей и гранат): под открытым небом — нет */
-export const ceilAt = (x: number, z = 0) => { const l = levelAt(x); return l === 6 ? ceil156(x, z) : l === 7 ? ceil189(x, z) : l === 8 ? ceil163(x, z) : l === 9 ? 80 : l === 10 ? ceilHall(x) : l === 13 ? ceil13() : l === 12 ? ceil12(x, z) : l === 11 ? ceil174(x, z) : l === 3 && z > 17.5 ? 8 : [7, 7, 3.6, 4.2, 80][l]; };
+export const ceilAt = (x: number, z = 0) => { const l = levelAt(x); return l === 6 ? ceil156(x, z) : l === 7 ? ceil189(x, z) : l === 8 ? ceil163(x, z) : l === 9 ? 80 : l === 10 ? ceilHall(x) : l === 14 ? ceil14(x) : l === 13 ? ceil13() : l === 12 ? ceil12(x, z) : l === 11 ? ceil174(x, z) : l === 3 && z > 17.5 ? 8 : [7, 7, 3.6, 4.2, 80][l]; };
 
 /** Помещения с дверными проёмами — для путевых точек ИИ: из комнаты — через её проём, в комнату — через проём цели.
  *  hub — общее пространство уровня (атриум, коридор, тоннель); door — точка в проёме, out — шаг наружу (в хаб) */
@@ -308,7 +309,7 @@ export const REGIONS: Region[] = [
   ...HALL_REGIONS,
   // Убежище 174
   ...V174_REGIONS,
-  ...V12_REGIONS, REGION13,
+  ...V12_REGIONS, REGION13, ...REGIONS14,
 ];
 export const regionAt = (x: number, z: number) => REGIONS.find(r => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1);
 /** Вложенные помещения (изба во дворе города): в чьих границах лежит помещение — тот двор его «родитель» */
