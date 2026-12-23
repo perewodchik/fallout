@@ -91,10 +91,15 @@ export const TOWN_FOLK = [
     .map(([id, name, look]) => ({ id, name, x: MARKET_STALLS.find(m => m[1] === id)![0], z: MARKET_Z + 1.25, yaw: Math.PI, town: 'gora' as const, talk: true as const, look })),
 ];
 /** Покупатели и прохожие рынка: стоят у лавок (yaw) или ходят по кругу (loop, скорость м/с) — рисует MarketFolk.tsx */
-export interface Shopper { x: number; z: number; yaw: number; anim: 'idle' | 'talk'; loop?: [number, number][]; sp?: number }
+export interface Shopper { x: number; z: number; yaw: number; anim: 'idle' | 'talk' | 'sit'; loop?: [number, number][]; sp?: number; /** сидит: высота сиденья, м */ sit?: number }
 export const MARKET_FOLK: Shopper[] = [
   { x: 1295.4, z: 62.6, yaw: 0, anim: 'talk' }, { x: 1304.5, z: 62.5, yaw: 0.15, anim: 'idle' }, { x: 1326.4, z: 62.6, yaw: -0.2, anim: 'talk' }, { x: 1341.2, z: 62.6, yaw: 0.2, anim: 'idle' },
   { x: 1290, z: 58, yaw: 0, anim: 'idle', sp: 1.05, loop: [[1290, 57.6], [1352, 57.6], [1352, 61], [1290, 61]] }, { x: 1330, z: 58, yaw: 0, anim: 'idle', sp: -0.95, loop: [[1290, 58.6], [1350, 58.6], [1350, 60], [1290, 60]] }, { x: 1366, z: 59, yaw: 0, anim: 'idle', sp: 1.15, loop: [[1322, 57.2], [1372, 57.2], [1372, 61.4], [1322, 61.4]] },
+];
+/** Гости бара «Шестерёнка» (с 10 до 2 ночи): двое за столом, один над бутылкой, один у стойки спорит с Люсей. Места на табуретах — из PLACE_PROPS.stools */
+export const BAR_GUESTS: Shopper[] = [
+  { x: 1340, z: 74.2, yaw: Math.atan2(1, -0.4), anim: 'sit', sit: 0.6 }, { x: 1341.8, z: 73, yaw: Math.atan2(-0.8, 0.8), anim: 'sit', sit: 0.6 },
+  { x: 1332.4, z: 74.6, yaw: Math.atan2(0.8, -0.8), anim: 'sit', sit: 0.6 }, { x: 1339, z: 76.55, yaw: -0.15, anim: 'talk' },
 ];
 export const VERA_VOICES = ['praskovya', 'shurup', 'ulka', 'shura'];
 

@@ -110,6 +110,11 @@ export const LIDA_SHACK: [number, number, number, number, number] = [-62, 156, 1
 export const PIT_GRATE: [number, number] = [-29.6, -1];
 /** «Молот» — бойцовый робот мастера Ладыги, чемпион Ямы (Z06): стоит в северо-восточном углу арены, лицом к центру */
 export const YAMA_MOLOT: [number, number, number] = [PLATEAU.yama.x + 6.5, PLATEAU.yama.z - 6.5, -Math.PI / 4];
+/** Зрители кубка Ладыги (Z06) на нижних досках скамей Ямы: местные x, z и куда смотрят (на ринг). Скамьи — коробки 'bench' ниже */
+export const YAMA_BENCH_SIT = 0.49;
+export const YAMA_CROWD: [number, number, number][] = (() => { const { x, z, s } = PLATEAU.yama, b = s / 2 - 1.2;
+  return ([[-5.2, -b], [-3.9, -b], [-1, -b], [0.4, -b], [2.6, -b], [-3.2, b], [-0.6, b], [0.8, b], [4.3, b], [b, -2.4], [b, 0.3], [b, 1.6]] as const)
+    .map(([dx, dz]) => [x + dx, z + dz, Math.atan2(2 - dx, -dz)]); })();
 /** Дверь лачуги Лиды: в северной стене, лицом к улице; точка E — в 2,3 м перед дверью (halls.ts) */
 export const LIDA_DOOR: [number, number] = [LIDA_SHACK[0] + 1.5, LIDA_SHACK[1] - LIDA_SHACK[3] / 2 - 2.32];
 /** Свободные полосы трущоб: здесь лачуг не ставим (улица, площадь Арки, места) */

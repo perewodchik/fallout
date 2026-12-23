@@ -1,6 +1,6 @@
 // Посидеть: ближайший свободный стул под E, и пианино — две октавы с клавиатуры или мышью. Сервер — apps/server/src/Chairs.ts
 import { useEffect, useRef, useState } from 'react';
-import { CHAIRS, PS, floorAt, levelAt, type Chair } from '@db/shared';
+import { BAR_GUESTS, CHAIRS, PS, floorAt, levelAt, type Chair } from '@db/shared';
 import { net } from './net';
 import { audioGraph } from './sfx';
 import { markPanel, release, relock } from './input';
@@ -12,7 +12,7 @@ const MODEL: Record<string, [number, number[]]> = { SchoolChair_01: [0.46, [0]],
 const extra = new Map<string, Chair[]>();
 export function chairsFrom(name: string, list: readonly (readonly (number | undefined)[])[]) {
   const m = MODEL[name]; if (!m) return () => {}; const key = `${name}${list[0]}${list.length}`;
-  extra.set(key, list.flatMap(([x, z, r = 0, k = 1, y = 0]) => m[1].map(d => ({ x: x! + Math.cos(r!) * d, z: z! - Math.sin(r!) * d, yaw: r!, h: m[0] * k!, y: y! }))).filter(c => !CHAIRS.some(q => Math.hypot(q.x - c.x, q.z - c.z) < 0.3)));
+  extra.set(key, list.flatMap(([x, z, r = 0, k = 1, y = 0]) => m[1].map(d => ({ x: x! + Math.cos(r!) * d, z: z! - Math.sin(r!) * d, yaw: r!, h: m[0] * k!, y: y! }))).filter(c => ![...CHAIRS, ...BAR_GUESTS].some(q => Math.hypot(q.x - c.x, q.z - c.z) < 0.3)));
   return () => { extra.delete(key); };
 }
 const TIHON = [499.3, -341.9];
