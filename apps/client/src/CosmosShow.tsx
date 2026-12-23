@@ -131,7 +131,8 @@ export function CosmosShow() {
       <mesh position={[0, 1.05, -0.05]} material={plain('gold')} raycast={noRay}><cylinderGeometry args={[0.04, 0.05, 2.1, 10]} /></mesh>
       <mesh position={[0, 0.04, -0.05]} material={plain('marble')} raycast={noRay}><cylinderGeometry args={[0.22, 0.26, 0.08, 14]} /></mesh>
       <mesh position={[0, 2.25, 0]} material={plain('dark')} raycast={noRay}><boxGeometry args={[1.45, 0.4, 0.07]} /></mesh>
-      <mesh position={[0, 2.25, 0.04]} raycast={noRay}><planeGeometry args={[1.38, 0.34]} /><meshStandardMaterial map={photoSign} emissiveMap={photoSign} emissive={PAL.cream} emissiveIntensity={1.15} /></mesh>
+      {/* надпись с обеих сторон: вокруг ракеты ходят */}
+      {[0, PI].map(q => <mesh key={q} position={[0, 2.25, (q ? -1 : 1) * 0.04]} rotation-y={q} raycast={noRay}><planeGeometry args={[1.38, 0.34]} /><meshStandardMaterial map={photoSign} emissiveMap={photoSign} emissive={PAL.cream} emissiveIntensity={1.15} /></mesh>)}
       {/* сувенирный шлем космонавта на подставке у подиума */}
       <mesh position={[0.42, 0.55, 0.12]} material={plain('marble')} raycast={noRay}><cylinderGeometry args={[0.2, 0.24, 1.1, 14]} /></mesh>
       <mesh position={[0.42, 1.24, 0.12]} material={plain('white')} raycast={noRay}><sphereGeometry args={[0.19, 16, 12]} /></mesh>
@@ -146,7 +147,8 @@ export function CosmosShow() {
     </group>
     {/* табло пуска на стойке у края пускового стола, вполоборота к входу — ракету не закрывает */}
     <group position={[x - 1.95, 2.3, 1.25]} rotation-y={0.2}><mesh position={[0, -1.0, -0.05]} material={plain('steel')} raycast={noRay}><boxGeometry args={[0.08, 1.7, 0.08]} /></mesh><mesh material={plain('dark')} raycast={noRay}><boxGeometry args={[1.3, 0.38, 0.08]} /></mesh>
-      <mesh position={[0, 0, 0.045]} raycast={noRay}><planeGeometry args={[1.22, 0.32]} /><meshStandardMaterial map={board.t} emissiveMap={board.t} emissive={PAL.cream} emissiveIntensity={1.4} /></mesh></group>
+      {/* надпись с обеих сторон: вокруг ракеты ходят */}
+      {[0, PI].map(q => <mesh key={q} position={[0, 0, (q ? -1 : 1) * 0.045]} rotation-y={q} raycast={noRay}><planeGeometry args={[1.22, 0.32]} /><meshStandardMaterial map={board.t} emissiveMap={board.t} emissive={PAL.cream} emissiveIntensity={1.4} /></mesh>)}</group>
     {/* вечерний номер Веты: микрофон на стойке и луч прожектора с купола */}
     <group position={[x + 4.95, 0, -10.15]}><mesh position={[0, 0.02, 0]} material={plain('dark')} raycast={noRay}><cylinderGeometry args={[0.14, 0.16, 0.04, 14]} /></mesh><mesh position={[0, 0.75, 0]} material={plain('steel')} raycast={noRay}><cylinderGeometry args={[0.012, 0.012, 1.5, 6]} /></mesh>
       <mesh position={[0, 1.52, -0.04]} rotation-x={0.6} material={plain('black')} raycast={noRay}><capsuleGeometry args={[0.025, 0.07, 4, 8]} /></mesh></group>

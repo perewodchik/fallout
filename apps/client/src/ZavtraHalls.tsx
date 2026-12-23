@@ -17,7 +17,7 @@ import { CasinoBot } from './CasinoBots';
 import { CasinoGames } from './CasinoGames';
 import { CosmosShow } from './CosmosShow';
 import { LUX_WALLS, LuxWalls, OWN_FURN, OWN_SHELL, SpireRoom } from './SpireHalls';
-import { GardenGlass, HallPosters, PrompterBook } from './HallDressing';
+import { GardenGlass, HallPosters, OrdersBook, PrompterBook } from './HallDressing';
 import { createCharacter, type Character } from './char/character';
 
 const noRay = () => {}, Q = Math.PI / 2, PI = Math.PI, FONT = 'Oswald, Bahnschrift, Arial Narrow, sans-serif';
@@ -136,6 +136,12 @@ function draw(b: Build, f: HallFurn, i: number) {
     case 'press': {   // пресс у ленты: станина, ползун на колоннах, маховик, пульт
       o.box('green', 0, 0.45, 0, w, 0.9, d).box('steel', 0, 0.93, 0, w - 0.1, 0.06, d - 0.1).box('green', 0, h - 0.35, 0, w, 0.7, d).box('hazard', 0, h - 0.74, 0, w + 0.02, 0.08, d + 0.02); for (const p of [-1, 1]) for (const q of [-1, 1]) o.cyl('steel', p * (w / 2 - 0.14), (0.96 + h - 0.7) / 2, q * (d / 2 - 0.14), 0.05, h - 1.66);
       o.box('steel', 0, 1.36, 0, w - 0.5, 0.2, d - 0.4).cyl('steel', 0, 1.62, 0, 0.09, 0.4).cyl('dark', w / 2 + 0.06, h - 0.35, 0, 0.32, 0.08, [0, 0, Q]).box('dark', -w / 2 + 0.3, 0.7, d / 2 + 0.03, 0.4, 0.26, 0.06).box('lampR', -w / 2 + 0.2, 0.74, d / 2 + 0.07, 0.06, 0.06, 0.02).box('lampG', -w / 2 + 0.38, 0.74, d / 2 + 0.07, 0.06, 0.06, 0.02); break; }
+    case 'artbench': {   // верстак Ладыги: тиски, лампа, инструмент на щите; под столешницей ящики «запчастей» (книга сверху — OrdersBook)
+      const X = L, c = new Local(b, f.x, 0, f.z, f.yaw); c.box('wood', 0, h - 0.04, 0, X, 0.08, S); for (const p of [-1, 1]) for (const q of [-1, 1]) c.box('steel', p * (X / 2 - 0.06), (h - 0.08) / 2, q * (S / 2 - 0.06), 0.07, h - 0.08, 0.07);
+      c.box('steel', 0, 0.12, 0, X - 0.12, 0.03, S - 0.12); for (const k of [-1, 0, 1]) c.box('crateBox', k * 0.68, 0.36, 0, 0.6, 0.44, S - 0.24).box('dark', k * 0.68, 0.36, 0, 0.61, 0.05, S - 0.23).box('cream', k * 0.68, 0.46, S / 2 - 0.115, 0.16, 0.08, 0.01);
+      c.box('dark', -X / 2 + 0.25, h + 0.08, 0.1, 0.16, 0.16, 0.3).box('steel', -X / 2 + 0.25, h + 0.1, 0.3, 0.2, 0.1, 0.05).cyl('steel', -X / 2 + 0.25, h + 0.06, 0.4, 0.012, 0.26, [0, 0, Q]);
+      c.cyl('dark', X / 2 - 0.2, h + 0.2, -0.2, 0.015, 0.4).cyl('green', X / 2 - 0.2, h + 0.42, -0.1, 0.12, 0.1, undefined, 0.04).cyl('lamp', X / 2 - 0.2, h + 0.36, -0.1, 0.09, 0.02);
+      c.cyl('rust', 0.55, h + 0.02, 0.15, 0.09, 0.05).cyl('steel', 0.38, h + 0.02, 0.2, 0.06, 0.04).box('steel', -0.4, h + 0.015, 0.18, 0.3, 0.02, 0.04, [0, 0.3, 0]).box('red', -0.6, h + 0.02, 0.2, 0.14, 0.035, 0.05, [0, 0.3, 0]); break; }
     case 'floorlamp': o.cyl('gold', 0, 0.02, 0, 0.17, 0.04).cyl('gold', 0, 0.8, 0, 0.018, 1.6).cyl('lamp', 0, 1.62, 0, 0.17, 0.24, undefined, 0.11, 18); break;
     case 'showcase':   // пустая витрина: на бархате вмятина, света в ней нет
       o.box('wood', 0, 0.42, 0, w, 0.84, d).box('gold', 0, 0.86, 0, w + 0.06, 0.05, d + 0.06).box('velvet', 0, 0.92, 0, 0.9, 0.08, 0.9).cyl('black', 0, 0.962, 0, 0.17, 0.006); for (const s of [-1, 1]) for (const q of [-1, 1]) o.box('gold', s * 0.55, 1.28, q * 0.55, 0.04, 0.8, 0.04); for (const s of [-1, 1]) o.box('gold', 0, 1.68, s * 0.55, 1.14, 0.04, 0.04).box('gold', s * 0.55, 1.68, 0, 0.04, 0.04, 1.14); break;
@@ -278,7 +284,8 @@ function decor(b: Build, H: Hall) {
     for (const s of [-1, 1]) b.cyl('copper', x + s * 16.2, 5.2, 0, 0.12, 23, [Q, 0, 0]);
   }
   if (H.id === 'house7') {   // стена в сад: стекло во всю ширину, за ним — газон и забор
-    P('glass', 4, 1.6, H.z1 - 0.38, 14, 3, 0.03);   // сад за стеклом — GardenGlass for (let k = 0; k <= 4; k++) P('steel', -3 + k * 3.5, 1.6, H.z1 - 0.4, 0.06, 3.2, 0.06);
+    P('glass', 4, 1.6, H.z1 - 0.38, 14, 3, 0.03);   // сад за стеклом — GardenGlass
+    for (let k = 0; k <= 4; k++) P('steel', -3 + k * 3.5, 1.6, H.z1 - 0.4, 0.06, 3.2, 0.06);
     P('carpetB', -2, 0.012, -3, 5, 0.024, 4);
   }
   if (H.id === 'podkova') {   // дверь обита дерматином на латунных гвоздях; лампочки на проводах, жестяные абажуры; плакаты, пятна сырости, провода по стенам
@@ -400,7 +407,7 @@ function Guest({ q }: { q: HallGuest }) {
 const EXTRA: Record<HallId, () => ReactNode> = {
   cosmos: () => { const x = HALLS.cosmos.cx; return <><StarCeil /><RocketHatch /><CasinoGames hall="cosmos" /><CosmosShow /><CasePlate />{([[-10.5, -6.5, 0], [-10.5, 2.5, 1], [8.6, -6.5, 2], [8.6, 2.5, 3]] as const).map(([a, z, k]) => <CasinoBot key={k} x={x + a} z={z} k={k} />)}<CasinoBot x={x + 17.9} z={-5} yaw={-Q} kind="bar" roam={2.6} /><Wheel x={x - 11.65} z={-5} /><Wheel x={x - 11.65} z={4} />
     <Neon text="КАЗИНО «КОСМОС»" pos={[x, 4.4, -16.6]} w={9} color="#ff5fc0" /><Neon text="НЕВЕСОМОСТЬ" pos={[x + 19.6, 3.6, -5]} rot={-Q} w={4.6} /><Neon text="КАССА" pos={[x - 14.5, 3.2, -15]} w={2.4} color="#ffd35a" /><Neon text="РУЛЕТКА" pos={[x - 10.5, 4.6, -0.5]} w={2.6} color="#ff6a5a" /><Neon text="СПУТНИК" pos={[x - 19.6, 3.3, -2.5]} rot={Q} w={5} /></>; },
-  slots: () => { const x = HALLS.slots.cx; return <><CasinoGames hall="slots" /><Neon text="КАССА" pos={[x - 11.6, 3.2, -10.2]} w={2.2} color="#ffd35a" /><Neon text="КОСТИ" pos={[x + 13.6, 3, -6.2]} rot={-Q} w={2.4} color="#7dffb0" /><Stencil text="МЕТЕОР · ЧЕМПИОН 2076" pos={[x - 11.66, 0.25, 0]} rot={[0, Q, 0]} w={1.1} h={0.16} color={PAL.navy} /><Neon text="АВТОМАТИКА" pos={[x, 4.2, 11.6]} rot={PI} w={5.6} color="#7dffb0" /></>; },
+  slots: () => { const x = HALLS.slots.cx; return <><CasinoGames hall="slots" /><OrdersBook /><Neon text="КАССА" pos={[x - 11.6, 3.2, -10.2]} w={2.2} color="#ffd35a" /><Neon text="КОСТИ" pos={[x + 13.6, 3, -6.2]} rot={-Q} w={2.4} color="#7dffb0" /><Stencil text="МЕТЕОР · ЧЕМПИОН 2076" pos={[x - 11.66, 0.25, 0]} rot={[0, Q, 0]} w={1.1} h={0.16} color={PAL.navy} /><Neon text="АВТОМАТИКА" pos={[x, 4.2, 11.6]} rot={PI} w={5.6} color="#7dffb0" /></>; },
   bar: () => { const x = HALLS.bar.cx; return <><Neon text="СТО ГРАММ" pos={[x - 6.86, 3.4, 0]} rot={Q} w={3.2} color={PAL.amber} /><Stencil text="ЖЕТОНЫ НЕ БЕРЁМ" pos={[x - 6.86, 2.05, 0.4]} rot={[0, Q, 0]} w={2.2} h={0.34} color={PAL.cream} /><Stencil text="ДЕЛА" pos={[x + 6.86, 2.62, -0.4]} rot={[0, -Q, 0]} w={1.2} h={0.36} color={PAL.cream} /><Stove /></>; },
   sun: () => <><SunHall /><SpireRoom id="sun" /></>,
   orbita: () => <SpireRoom id="orbita" />,

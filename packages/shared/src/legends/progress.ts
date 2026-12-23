@@ -72,9 +72,9 @@ export const PROGRESS_FOLK: ProgressFolk[] = [
   // касса колеса обозрения: колесо стоит, Илья Баргузин даёт в долг под Книгу матери (Z03)
   F('zf_ilya', 'Илья Баргузин', [58, 27.6], 0, K('m', 1, 'Hair_SimpleParted', '#2a1810', '#2a2a30', '#c39a3e', { build: 0.75, mood: 'smile' })),
   // Z08: три покупателя Артели у фургонов караванного двора, каждый думает, что он один
-  F('zf_buy_wheel', 'Шиша, человек Короля Покрышек', [CARAVANS[0][0], CARAVANS[0][1] - 2.4], Math.PI, K('m', 2, 'Hair_Buzzed', '#3a2a1a', '#4a3a2a', '#8a5a2a', { dirt: 0.8, build: 0.7, mood: 'stern' })),
-  F('zf_buy_union', 'Лейтенант Охрименко', [CARAVANS[1][0], CARAVANS[1][1] - 2.4], Math.PI, K('m', 1, 'Hair_SimpleParted', '#4a3a2a', '#4a5a3a', '#c9a227', { build: 0.6, mood: 'stern' })),
-  F('zf_buy_order', 'Интендант Ордена брат Савел', [CARAVANS[2][0], CARAVANS[2][1] - 2.4], Math.PI, K('m', 0, 'Hair_Buzzed', '#8a8478', '#5a5a60', '#9aa4ae', { build: 0.55, beard: true })),
+  F('zf_buy_wheel', 'Шиша, человек Короля Покрышек', [CARAVANS[0][0], CARAVANS[0][1] + 2.6], 0, K('m', 2, 'Hair_Buzzed', '#3a2a1a', '#4a3a2a', '#8a5a2a', { dirt: 0.8, build: 0.7, mood: 'stern' })),
+  F('zf_buy_union', 'Лейтенант Охрименко', [CARAVANS[1][0], CARAVANS[1][1] + 2.6], 0, K('m', 1, 'Hair_SimpleParted', '#4a3a2a', '#4a5a3a', '#c9a227', { build: 0.6, mood: 'stern' })),
+  F('zf_buy_order', 'Интендант Ордена брат Савел', [CARAVANS[2][0], CARAVANS[2][1] + 2.6], 0, K('m', 0, 'Hair_Buzzed', '#8a8478', '#5a5a60', '#9aa4ae', { build: 0.55, beard: true })),
   // Z09: доктор Ада у дверей своей клиники в Сто первом
   F('zf_ada', 'Доктор Ада Кесс', [PLATEAU.clinic.x, PLATEAU.clinic.z - PLATEAU.clinic.d / 2 - 1.4], Math.PI, K('f', 1, 'Hair_SimpleParted', '#3a2a1a', '#e8e4d8', '#5e8c86', { build: 0.45, mood: 'worried', dirt: 0.3 })),
   // Z06: Гвоздь у своего штаба из контейнеров, через улицу от Ямы

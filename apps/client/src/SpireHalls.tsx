@@ -28,7 +28,7 @@ export const OWN_SHELL = new Set<HallId>(['spire', 'orbita', 'apt58', 'house7'])
 /** Залы, где этот файл строит только стены с панелями; пол, потолок и мебель — ZavtraHalls.tsx */
 export const LUX_WALLS = new Set<HallId>(['cosmos', 'slots', 'aurora', 'clinic']);
 /** Мебель, которую рисует этот файл; столкновения у неё — из halls.ts, как у всех */
-export const OWN_FURN = new Set(['sdesk', 'scol', 'sbench', 'srope', 'surn', 'otable', 'ochair', 'ochamp', 'obar', 'oshelf', 'ostage', 'opiano', 'odrums', 'ospeaker', 'omic', 'obooth', 'ococktail', 'opodium', 'olounge', 'aside', 'abed', 'ashelf', 'aclock', 'acoffee']);
+export const OWN_FURN = new Set(['sdesk', 'scol', 'sbench', 'srope', 'surn', 'otable', 'ochair', 'ochamp', 'obar', 'oshelf', 'ostage', 'opiano', 'odrums', 'ospeaker', 'omic', 'obooth', 'ococktail', 'opodium', 'olounge', 'aside', 'abed', 'ashelf', 'aclock', 'acoffee', 'apwall', 'acoats']);
 
 // ——— материалы: фактуры Poly Haven (CC0), тон — из палитры ———
 const tinted = (name: string, tile: number, k: V3, o: Parameters<typeof pbr>[2] = {}) => { const m = pbr(name, tile, o).clone(); m.color.setRGB(...k); return m; };
@@ -237,7 +237,7 @@ function shell(k: Lux, id: HallId, skip: { side: 'n' | 's' | 'e' | 'w'; a: numbe
     for (const [r0, r1] of runs) { const m = (r0 + r1) / 2, l = r1 - r0, put = (mat: Any, y: number, h: number, t: number, o: number) => k.box(mat, alongX ? m : x + inward * (t / 2 + o), y, alongX ? z + inward * (t / 2 + o) : m, alongX ? l : t, h, alongX ? t : l);   // от стены на 6–12 мм: задние грани не мерцают
       put(s.low, s.lowH / 2, s.lowH, 0.05, 0.006); put(s.rail, s.lowH + 0.03, 0.07, 0.08, 0.009); put(s.skirt, 0.09, 0.18, 0.08, 0.012); }
     const put = (mat: Any, y: number, h: number, t: number) => k.box(mat, alongX ? x : x + inward * (t / 2 + 0.006), y, alongX ? z + inward * (t / 2 + 0.006) : z, alongX ? len - 0.02 : t, h, alongX ? t : len - 0.02);
-    if (s.pil) { const n = Math.round(len / s.pil), top = H.h - 0.5; for (let i = 1; i < n; i++) pilaster(k, s, alongX ? x - len / 2 + len * i / n : x + inward * 0.075, alongX ? z + inward * 0.075 : z - len / 2 + len * i / n, alongX, top); }
+    if (s.pil) { const n = Math.round(len / s.pil), top = H.h - 0.5; for (let i = 1; i < n; i++) if (!skip.some(q => q.side === side && Math.abs((q.a + q.b) / 2 + (alongX ? H.cx : 0) - (alongX ? x : z) - (len * i / n - len / 2)) < (q.b - q.a) / 2 + 0.2)) pilaster(k, s, alongX ? x - len / 2 + len * i / n : x + inward * 0.075, alongX ? z + inward * 0.075 : z - len / 2 + len * i / n, alongX, top); }
     k.box('brass', alongX ? x : x + inward * 0.069, H.h - 0.12, alongX ? z + inward * 0.069 : z, alongX ? len - 0.02 : 0.12, 0.08, alongX ? 0.12 : len - 0.02); put(s.skirt === 'walnutDark' && id !== 'spire' ? 'walnutDark' : 'stucco', H.h - 0.32, 0.32, 0.18);
   }
 }
@@ -336,7 +336,8 @@ function deskAndCo(k: Lux, f: HallFurn) {
       for (const y of [1.1, 1.55, 2.0]) { B('glass', 0, y, 0.0, d - 0.4, 0.03, w * 0.6); B('shade', 0, y - 0.02, w * 0.3, d - 0.4, 0.012, 0.012); for (let i = 0; i < (d - 0.6) / 0.24; i++) { const bx = -d / 2 + 0.4 + i * 0.24, m: Any = (['emerald', 'glass', 'wine', 'copper', 'cloth'] as Any[])[(i * 7 + Math.round(y * 10)) % 5], bh = 0.2 + ((i * 13) % 5) * 0.03; B(m, bx, y + 0.015 + bh / 2, 0, 0.07, bh, 0.07); } }
       B('walnutDark', 0, h - 0.05, -w / 2 + 0.15, d + 0.1, 0.1, 0.3); break;
     case 'ostage': {   // эстрада: паркетный настил, ореховый борт с латунью и лампочками, задник — бархатный занавес на южной стене
-      k.box('parquet', f.x + 0.05, h / 2, f.z - 0.05, w - 0.1, h, d - 0.1);   // от стен на 10 см: там панели и занавес k.box('walnutDark', f.x, h / 2, f.z - d / 2 + 0.03, w, h, 0.06); k.box('walnutDark', f.x + w / 2 - 0.03, h / 2, f.z, 0.06, h, d);
+      k.box('parquet', f.x + 0.05, h / 2, f.z - 0.05, w - 0.1, h, d - 0.1);   // от стен на 10 см: там панели и занавес
+      k.box('walnutDark', f.x, h / 2 - 0.006, f.z - d / 2 + 0.018, w, h - 0.012, 0.06); k.box('walnutDark', f.x + w / 2 - 0.018, h / 2 - 0.006, f.z, 0.06, h - 0.012, d - 0.03);
       k.box('brass', f.x, h + 0.005, f.z - d / 2 + 0.03, w, 0.02, 0.08); k.box('brass', f.x + w / 2 - 0.03, h + 0.005, f.z, 0.08, 0.02, d);
       for (let i = 0; i < 12; i++) k.ball('bulb', f.x - w / 2 + 0.4 + i * (w - 0.8) / 11, h / 2, f.z - d / 2 - 0.005, 0.045); for (let i = 0; i < 8; i++) k.ball('bulb', f.x + w / 2 + 0.005, h / 2, f.z - d / 2 + 0.4 + i * (d - 0.8) / 7, 0.045);
       const wz = HALLS.orbita.z1 - T / 2; for (let i = 0; i < 18; i++) k.box(i % 2 ? 'velour' : 'velourDark', f.x - w / 2 + 0.25 + i * (w - 0.5) / 17, 2.5, wz - 0.12 - (i % 2) * 0.08, (w - 0.5) / 17 + 0.08, 4.2, 0.1);
@@ -492,6 +493,15 @@ function aptRoom(k: Lux) {
   for (const s of [-1, 1]) k.box('velourDark', X(-2 + s * 2.35), 1.55, nz + 0.16, 0.6, 2.9, 0.08); k.box('walnutDark', X(-2), 3.0, nz + 0.14, 5.4, 0.06, 0.06);
   const sz = H.z1 - T / 2; k.box('walnutDark', X(0), 1.05, sz - 0.04, 1.2, 2.1, 0.06); k.box('walnut', X(0), 2.15, sz - 0.06, 1.4, 0.1, 0.1); for (const s of [-1, 1]) k.box('walnut', X(s * 0.65), 1.05, sz - 0.06, 0.1, 2.1, 0.1); k.box('brass', X(0.42), 1.0, sz - 0.1, 0.04, 0.16, 0.04);
   k.box('velourDark', X(-1), 0.004, -1.5, 6, 0.006, 4); k.box('wine', X(-1), 0.011, -1.5, 5.6, 0.006, 3.6);
+  // спальня за перегородкой, фотографии на ней, стопки книг, вешалка у двери
+  for (const f of HALL_FURN.apt58) if (f.t === 'apwall') {
+    k.box('stuccoRose', f.x, f.h / 2, f.z, f.w, f.h, f.d); k.box('walnut', f.x, 1.55, f.z - f.d / 2 - 0.02, f.w + 0.08, 3.1, 0.06);
+    for (const s of [-1, 1]) { k.box('walnutDark', f.x + s * (f.w / 2 + 0.02), 0.45, f.z, 0.04, 0.9, f.d - 0.02); k.box('walnut', f.x + s * (f.w / 2 + 0.03), 0.93, f.z, 0.06, 0.07, f.d - 0.02); }
+  } else if (f.t === 'acoats') {
+    k.box('walnutDark', f.x, 1.7, f.z + 0.24, f.w, 0.16, 0.24); for (let i = 0; i < 4; i++) k.box('brass', f.x - 0.45 + i * 0.3, 1.66, f.z + 0.05, 0.03, 0.06, 0.1); k.box('velourDark', f.x - 0.45, 1.13, f.z + 0.02, 0.36, 0.98, 0.12); k.box('wine', f.x + 0.15, 1.26, f.z + 0.02, 0.3, 0.72, 0.1);
+    k.box('walnut', f.x, 0.4, f.z - 0.02, f.w, 0.05, 0.3); for (const s of [-1, 1]) k.box('walnut', f.x + s * (f.w / 2 - 0.05), 0.2, f.z - 0.02, 0.05, 0.38, 0.28); for (const s of [-1, 1]) k.box('black', f.x - 0.3 + s * 0.07, 0.05, f.z - 0.02, 0.1, 0.1, 0.27);
+  }
+  ([[6.4, -1.5, 5], [6.95, -0.45, 7], [4.35, -6.9, 4], [-6.6, 3.1, 3]] as const).forEach(([x, z, n], q) => { for (let i = 0; i < n; i++) k.box((['wine', 'emerald', 'walnut', 'cloth', 'velourDark'] as Any[])[(i * 3 + q) % 5], X(x) + ((i * 7 + q) % 3 - 1) * 0.02, 0.03 + i * 0.05, z, 0.3, 0.045, 0.22, ((i * 5 + q) % 4 - 1.5) * 0.12); });
   for (const f of HALL_FURN.apt58) deskAndCo(k, f);
 }
 /** Напольные часы: стрелки остановлены на 9:47 (у модели они отдельными узлами) */
@@ -503,13 +513,15 @@ function StoppedClock({ f }: { f: HallFurn }) {
 const aptProps = () => {
   const f = HALL_FURN.apt58, one = (t: string) => f.filter(q => q.t === t), desk = f.find(q => q.t === 'writing')!, cof = one('acoffee')[0];
   return { bed: one('abed').map(q => [q.x, q.z, q.yaw, 1] as P), side: one('aside').map(q => [q.x, q.z, q.yaw, 1] as P), shelf: one('ashelf').map(q => [q.x, q.z, q.yaw, 1] as P),
-    coffee: [[cof.x, cof.z, 0, 0.8]] as P[], vase: [[cof.x + 0.1, cof.z - 0.05, 0, 1, 0.4]] as P[], frame: [[desk.x - 0.55, desk.z - 0.15, -Q + 0.4, 1, desk.h]] as P[] };
+    coffee: [[cof.x, cof.z, 0, 0.8]] as P[], vase: [[cof.x + 0.1, cof.z - 0.05, 0, 1, 0.4]] as P[], chairs: one('ochair').map(q => [q.x, q.z, q.yaw, 1] as P), frame: [[desk.x - 0.55, desk.z - 0.15, -Q + 0.4, 1, desk.h]] as P[] };
 };
 export function Apt58() {
   const H = HALLS.apt58, p = useMemo(aptProps, []), clock = HALL_FURN.apt58.find(f => f.t === 'aclock')!, nz = H.z0 + T / 2;
   return <>
     <Built make={aptRoom} /><StoppedClock f={clock} />
     <Inst name="old_bed_frame" list={p.bed} /><Inst name="side_table_01" list={p.side} /><Inst name="wooden_bookshelf_worn" list={p.shelf} /><Inst name="coffee_table_round_01" list={p.coffee} /><Inst name="ceramic_vase_01" list={p.vase} /><Inst name="standing_picture_frame_01" list={p.frame} />
+    <Inst name="dining_chair_02" list={p.chairs} />
+    {[paint3, paint1, paint2].map((d, i) => <Painting key={i} pos={[H.cx + 3.8 - 0.12, 1.75 + (i % 2) * 0.12, 3.4 + i * 0.95]} rot={-Q} w={0.6} h={0.75} px={256} draw={d} />)}
     <Painting pos={[H.cx - 2, 1.7, nz + 0.04]} w={4} h={1.6} px={1400} draw={nightView} />
   </>;
 }

@@ -4,8 +4,8 @@ import { FORT, PATROL, FORT_STANDS, COURIER, FORT_DWELLERS } from './legends/ars
 import { VITYAZ_PASSWORDS, PUNCHCARDS, ALTYN_POS, OKO_POS, OKO_BUNKER_POS, L09_SYCH_POS, L09_OVERLOOK_POS, L09_STASH_POS, L09_CAGES_POS, L09_ZHGUT_POS, L09_FUEL_POS, type MsgMednogorsk } from './legends/mednogorsk.ts';
 import { UNION_CASES, YURKO_HIDEOUT, R04_STAKES, type UnionTab, type UnionView } from './legends/union.ts';
 import { GORA, WHEEL_RZHAVY } from './places.ts';
-import { HALLS, TAPE_PARTS } from './legends/halls.ts';
-import { PLATEAU as PL, LIDA_DOOR, TOLK_STALLS, pw } from './legends/plateau.ts';
+import { HALLS, LADYGA_BENCH, TAPE_PARTS } from './legends/halls.ts';
+import { PLATEAU as PL, LIDA_DOOR, CARAVANS, TOLK_STALLS, pw } from './legends/plateau.ts';
 import { Z02_STOPS } from './legends/progress.ts';
 import { GHOUL_DEN } from './chapter2.ts';
 import { IZDELIE } from './legends/izdelie.ts';
@@ -208,7 +208,7 @@ const z07 = ({ flags: f }: QuestCtx): SideQuest | null => {
   if (!f.z07_done) r.ways = [['Сыграть до конца.', 'Доля труппы, Союз в долгах.'], ['Подменить договор.', 'Нужен бланк из суфлёрской будки на сцене.'], ['Предупредить Прядко.', 'Нужен сценарий из той же будки. Атташе станет должником.'], ['Сдать Бравиной.', 'Радиограмма через радиста Кешу, двадцать крышек.']];
   return r;
 };
-const YARD = pw(PL.station.x, PL.station.z + 9), ORDERS = hallAtQ('slots', -2.5, -10.2);
+const YARD = pw(CARAVANS[1][0], CARAVANS[1][1] + 4.5), ORDERS = hallAtQ('slots', ...LADYGA_BENCH);
 const z08 = ({ flags: f }: QuestCtx): SideQuest | null => {
   if (!f.z08_heard) return null;
   const end = f.z08_raiders_end ? 'Весь обоз Артели ушёл людям Короля Покрышек' : f.z08_union_end ? 'Весь обоз Артели ушёл Союзу Южных Общин' : f.z08_order_end ? 'Весь обоз Артели ушёл Ордену' :

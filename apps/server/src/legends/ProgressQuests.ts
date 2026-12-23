@@ -221,7 +221,7 @@ export class ProgressQuests {
       done: 'Занавес! Атташе подписал. Ваша доля — три тысячи облигаций, по курсу Выставки семьсот пятьдесят жетонов. Приходите ещё, у меня на каждый сезон по атташе.',
       outplayed: 'Подменили бланк в четвёртом акте? У меня на глазах? Браво! Тридцать лет на сцене, лучшего не видел. Договор ваш, я аплодирую стоя.',
       foiled: 'Вы унесли мою суфлёрскую тетрадь. В «Аврору» вам теперь только с билетом, и на галёрку.',
-      blown: 'Провал. Он ушёл сдаваться сам. Вы сорвали мне премьеру, я вам гонорар. Мы квиты.',
+      blown: 'Провал. Он ушёл сдаваться сам. Ни подписи, ни премьеры, ни гонорара. Учите роль, товарищи.',
       reported: '',
     }[kind];
     if (line) this.later(kind === 'foiled' ? 6 : 2, ERAST, line, near);
@@ -237,7 +237,7 @@ export class ProgressQuests {
     if (!f.z11_key && !f.z11_pit) { this.later(0.5, 'Клод', 'Посреди зала к люку не подойти: охрана Синдиката смотрит на ракету. Нужен свой вход — боковая дверь или шахта снизу.', cosmos); return; }
     const team = [...this.room.players.values()], sci = team.some(q => skillValue(q.profile, 'Наука') >= 80), cutter = team.find(q => q.inv.ladyga_cutter);
     if (!sci && !cutter) { this.later(0.5, 'Клод', 'Кодовый замок, старый, довоенный. Без Науки 80 не вскрыть. Или резать.', cosmos); return; }
-    const score = (f.z11_key ? 2 : 1) + (f.z11_song ? 2 : 0) + (sci ? 2 : -1), clean = score >= 4;
+    const score = (f.z11_key ? 2 : 1) + (f.z11_song ? 2 : 0) + (sci ? 2 : -1), clean = score >= 5;   // тихо — только со своим входом, куплетом Веты и Наукой: так обещает журнал
     if (!this.room.legends.zavtra.heistDone(clean)) return;
     this.flag('z11_done'); this.flag(clean ? 'z11_clean' : 'z11_loud');
     if (!sci && cutter) this.room.take(cutter, 'ladyga_cutter', 1);

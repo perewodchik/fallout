@@ -2,7 +2,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { HALLS, type HallId } from '@db/shared';
+import { HALLS, HALL_FURN, type HallId } from '@db/shared';
 import { net, flagOn } from './net';
 import { PAL } from './style/palette';
 import { pic } from './Vault163';
@@ -62,9 +62,13 @@ export function GardenGlass() {
     <mesh position-z={0.012} raycast={noRay}><planeGeometry args={[14, 3]} /><meshBasicMaterial ref={night} map={dark} transparent /></mesh>
   </group>;
 }
-/** Тетрадь со сценарием труппы на полке суфлёрской будки: взяли (z07_scripts) — исчезла */
-export function PrompterBook() {
-  const x = HALLS.aurora.cx, [gone, setGone] = useState(() => !!flagOn('z07_scripts'));
-  useFrame(() => { const v = !!flagOn('z07_scripts'); if (v !== gone) setGone(v); });
-  return gone ? null : <group position={[x + 0.1, 0.405, -14]} rotation-y={0.2}><mesh raycast={noRay}><boxGeometry args={[0.3, 0.03, 0.22]} /><meshStandardMaterial color={PAL.coral} roughness={0.8} /></mesh><mesh position={[0, 0.02, 0]} raycast={noRay}><boxGeometry args={[0.27, 0.012, 0.2]} /><meshStandardMaterial color={PAL.cream} roughness={0.9} /></mesh></group>;
+/** Книга на столе, которую забирают по заданию: флаг встал — предмета нет */
+function QuestBook({ flag, pos, rot, color }: { flag: string; pos: [number, number, number]; rot: number; color: string }) {
+  const [gone, setGone] = useState(() => !!flagOn(flag));
+  useFrame(() => { const v = !!flagOn(flag); if (v !== gone) setGone(v); });
+  return gone ? null : <group position={pos} rotation-y={rot}><mesh raycast={noRay}><boxGeometry args={[0.3, 0.03, 0.22]} /><meshStandardMaterial color={color} roughness={0.8} /></mesh><mesh position={[0, 0.02, 0]} raycast={noRay}><boxGeometry args={[0.27, 0.012, 0.2]} /><meshStandardMaterial color={PAL.cream} roughness={0.9} /></mesh></group>;
 }
+/** Тетрадь со сценарием труппы на полке суфлёрской будки */
+export const PrompterBook = () => <QuestBook flag="z07_scripts" pos={[HALLS.aurora.cx + 0.1, 0.405, -14]} rot={0.2} color={PAL.coral} />;
+/** Книга заказов на верстаке Ладыги */
+export function OrdersBook() { const f = HALL_FURN.slots.find(q => q.t === 'artbench')!; return <QuestBook flag="z08_book" pos={[f.x, f.h + 0.02, f.z]} rot={Q + 0.15} color={PAL.navy} />; }

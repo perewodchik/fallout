@@ -325,6 +325,12 @@ test('Z11: ключ Ильи только партнёрам Баргузины�
   use(o, 'zq_tank', 6); assert.ok(o.m.flags.z11_loud); assert.equal(o.r.legends.get('cosmos_robbed'), 'loud'); assert.ok(!o.a.inv.ladyga_cutter, 'резак сгорел'); assert.equal(o.a.inv.cosmos_gold_chip, 1);
 });
 
+test('Z11: ключ и Наука без куплета Веты — громко, как обещает журнал', () => {
+  const o = room(); talk(o, 'zh_veta', ['Что в ракете', 'Запомним']); o.m.flags.z11_key = true;
+  o.a.profile = { ...o.a.profile, up: { ...(o.a.profile.up ?? {}), 'Наука': 100 } };
+  use(o, 'zq_tank', 6); assert.ok(o.m.flags.z11_loud && !o.m.flags.z11_clean);
+});
+
 test('Z13: плёнка Лучинского собирается только из найденного в мире, окно Шпиля её не выдаёт', () => {
   const o = room(), z = o.r.legends.zavtra, parts = () => z.view(o.a.id).z13.fragments.length;
   o.m.flags.m11_947 = true; o.m.flags.z02_done = true; o.m.flags.z11_song = true; run(o, 1);

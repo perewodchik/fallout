@@ -21,9 +21,12 @@ const EMPTY = ['таинствен', 'загадочн', 'древн', 'неве
 const FOREIGN = ['fallout', 'vault-tec', 'vault tec', 'pip-boy', 'pipboy', 'nuka', 'нюка', 'пип-бой', 'волт-тек', 'brotherhood of steel', 'братство стали', 'анклав', 'enclave', 'супермутант', 'super mutant', 'когти смерти', 'коготь смерти', 'deathclaw', 'ядер-кол', 'ядер кол'];
 
 const strings = (src) => [...src.matchAll(/(['"`])((?:\\.|(?!\1)[^\\])*?)\1/g)].map(m => [m[2], src.slice(0, m.index).split('\n').length]);
-const found = { hex: [], mat: [], words: [], names: [] };
+const found = { hex: [], mat: [], words: [], names: [], eaten: [] };
+// код, съеденный комментарием: правка потеряла перевод строки, и вызовы после «// пояснение» перестали работать (так пропали дверь лачуги и скамьи «Автоматики»)
+const EATEN = /(?<![:'"`/])\/\/(?!\/)\s*[^\s].*?[а-яё)\]»—].*?\s(?:for \((?:const|let) |(?:[A-Za-z]\w*\.)?[A-Za-z]\w*\((?:'[\w]+', )?[^а-яё()]*(?:\([^()]*\)[^а-яё()]*)*\)[;,]\s*(?:$|[A-Za-z]))/;
 for (const f of SRC) {
   const src = readFileSync(f, 'utf8'), rel = relative(ROOT, f), lines = src.split('\n');
+  lines.forEach((l, i) => { const m = l.match(EATEN); if (m && !/^\s*\/\//.test(l)) found.eaten.push(`${rel}:${i + 1} ${m[0].slice(0, 120)}`); });
   if (CLIENT.includes(f) && !STYLE_LIB.test(f)) {
     lines.forEach((l, i) => {
       if (/^\s*\/\//.test(l)) return;
@@ -40,7 +43,7 @@ for (const f of SRC) {
 }
 const now = Object.fromEntries(Object.entries(found).map(([k, v]) => [k, v.length]));
 const base = existsSync(BASE) ? JSON.parse(readFileSync(BASE, 'utf8')) : now;
-const TITLE = { hex: 'цвета #hex мимо палитры', mat: 'материалы мимо библиотеки', words: 'слова-пустышки в текстах', names: 'чужие имена' };
+const TITLE = { hex: 'цвета #hex мимо палитры', mat: 'материалы мимо библиотеки', words: 'слова-пустышки в текстах', names: 'чужие имена', eaten: 'код внутри комментария' };
 const li = process.argv.indexOf('--list'); if (li > 0) { const k = process.argv[li + 1]; console.log((found[k] ?? []).join('\n')); process.exit(0); }
 let bad = false;
 for (const k of Object.keys(found)) {
