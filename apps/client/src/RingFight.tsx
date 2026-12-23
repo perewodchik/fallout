@@ -8,6 +8,7 @@ import { PLATEAU, PLATEAU_X0, YAMA_MOLOT } from '@db/shared';
 import { flagOn, net } from './net';
 import { Built, type Kit } from './PlateauKit';
 import { sfx } from './sfx';
+import { YamaCrowd } from './MarketFolk';
 
 /** Гусеницы, клёпаный корпус, кувалда на правой руке, клешня на левой. Лицом к +z */
 function makeMolot(k: Kit) {
@@ -62,7 +63,7 @@ export function RingFight() {
     }
     flash.current.visible = j > 0.02; spark.opacity = j * 0.9; flash.current.scale.setScalar(0.3 + (1 - j) * 0.7);
   });
-  return <group name="ring-fight">
+  return <group name="ring-fight"><YamaCrowd />
     <group ref={molot} position={[HOME[0], 0, HOME[1]]} rotation-y={YAMA_MOLOT[2]}><Built make={makeMolot} /><group ref={arm} position={[0.78, 1.35, 0]}><Built make={makeMolotArm} /></group></group>
     <group ref={broom} visible={false}><Built make={makeBroom} /><group ref={hand} position={[0.5, 1.02, 0]}>
       <group ref={saw}><Built make={makeSaw} /></group><group ref={sledge} visible={false}><Built make={makeSledge} /></group></group></group>

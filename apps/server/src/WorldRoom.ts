@@ -17,6 +17,7 @@ import { Routine } from './Routine.ts';
 import { recordTick } from './admin/Metrics.ts';
 import { pushEvent } from './admin/EventTap.ts';
 import { Camp } from './Camp.ts';
+import { safeSpot } from './SafeSpot.ts';
 import { Chairs } from './Chairs.ts';
 import { Legends } from './legends/Legends.ts';
 import { VaultsController } from './vaults/VaultsController.ts';
@@ -1266,7 +1267,14 @@ export class WorldRoom extends Room {
     this.garage.leave(p.id);
     if (p.noRevive) { p.rads = 500; p.noRevive = false; this.syncRadHp(p); }
     const s = spawnState(p.slot), at = { x: p.s.x, z: p.s.z }; p.s = { ...s, yaw: p.s.yaw }; p.state = PS.Ok; p.use = null; this.drop(p);
-    if (this.mission) { const lv = levelAt(at.x), door: [number, number] | null = lv > 4 && p.entry?.lv === lv ? [p.entry.x, p.entry.z] : null, usual = this.legends?.mednogorsk.efir.spawn(p.slot, at) ?? this.mission.towns.m11.spawn(p.slot, at) ?? door ?? this.mission.spawnPoint(p.slot), campAt = levelAt(at.x) === 4 && !this.mission.towns.m11.spawn(p.slot, at) ? this.camp.respawnPoint(p.slot) : null, home = this.base.spawn(p, at.x, at.z, campAt ?? usual); if (home) { [p.s.x, p.s.y, p.s.z] = home; } else if (campAt) { [p.s.x, p.s.z] = campAt; } else { [p.s.x, p.s.z] = usual; if (door) p.s.y = floorAt(...usual); } } p.hp = p.maxHp; this.fixWeapon(p); if (p.weapon) p.ammo = gunOf(p).mag; p.timer = 0; p.ap = p.apMax; p.heals = []; p.radCures = []; p.pulse = null;
+    if (this.mission) {
+      const lv = levelAt(at.x), door: [number, number] | null = lv > 4 && p.entry?.lv === lv ? [p.entry.x, p.entry.z] : null, quest = this.legends?.mednogorsk.efir.spawn(p.slot, at) ?? this.mission.towns.m11.spawn(p.slot, at);
+      const safe = quest || door ? null : safeSpot(this, p, at), usual = quest ?? door ?? (safe ? [safe[0], safe[1]] as [number, number] : this.mission.spawnPoint(p.slot));
+      const far = (q: readonly number[]) => Math.hypot(q[0] - at.x, q[1] - at.z), fire = lv === 4 && !quest ? this.camp.respawnPoint(p.slot) : null, campAt = fire && (!safe || far(fire) <= far(safe)) ? fire : null;   // свой костёр — если он ближе поселения и напарника
+      const home = this.base.spawn(p, at.x, at.z, campAt ?? usual);
+      if (home) [p.s.x, p.s.y, p.s.z] = home; else if (campAt) [p.s.x, p.s.z] = campAt; else { [p.s.x, p.s.z] = usual; if (door) p.s.y = floorAt(...usual); else if (safe) p.s.y = safe[2]; }
+    }
+    p.hp = p.maxHp; this.fixWeapon(p); if (p.weapon) p.ammo = gunOf(p).mag; p.timer = 0; p.ap = p.apMax; p.heals = []; p.radCures = []; p.pulse = null;
     this.fx.push({ k: 'respawn', id: p.id });
   }
 }

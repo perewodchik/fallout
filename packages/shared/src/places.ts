@@ -75,6 +75,14 @@ export const PLACES: WastePlace[] = [
   ...SPOTS.map(({ id, name, sub, x, z, r }) => ({ id, name, sub, x, z, r })),
   { id: 'zavtra', name: 'Врата города «Прогресс»', sub: 'Восточное плато · Выставка-2077', x: 1446, z: 350, r: 22 },
 ];
+/** Где приходит в себя выбывший наверху: ближайшее из безопасных мест, где отряд уже был. Точки — на дороге у входа, а не в центре:
+ *  в центре поселений дома и костры. Холмы открыты всегда: через них проходит сюжет */
+export const SAFE_SPOTS: { id: string; x: number; z: number; town?: Town }[] = [
+  { id: 'hills', x: 490, z: 101 }, { id: 'klyuch', x: 334.5, z: 555, town: 'klyuch' }, { id: 'gora', x: 1286, z: 60, town: 'gora' }, { id: 'hutor', x: 1284.5, z: 606, town: 'hutor' },
+  { id: 'izdelie', x: 752.5, z: 8, town: 'izdelie' }, { id: 'arsenal', x: 548, z: 632, town: 'arsenal' }, { id: 'elevator', x: 736, z: 339, town: 'elevator' },
+];
+/** Флаг «отряд здесь был» */
+export const beenFlag = (id: string) => `been_${id}`;
 export const placeAt = (x: number, z: number) => PLACES.find(p => Math.hypot(x - p.x, z - p.z) < p.r);
 
 /** Столы бара «Шестерёнка» на Горе Мусора */

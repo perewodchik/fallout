@@ -1,6 +1,7 @@
 // Персонаж игры: CC0 тело Quaternius + процедурный комбинезон в шейдере (по позициям вершин в позе привязки),
 // причёски на общем скелете, анимации из Universal Animation Library. Перенесено из макета mockups/js/character.js.
 import { bodyOf } from '../cull';
+import { bodyLods } from './farBody';
 import * as THREE from 'three';
 import { addBlob } from './blob';
 import { CUP, armRig, FOREND } from './arms';
@@ -410,6 +411,7 @@ export async function createCharacter(o: CharOpts) {
   if (!o.fpOnly) addBlob(root, root.getObjectByName('pelvis') ?? undefined);   // мягкое пятно под ногами (char/blob.ts)
   const handR = root.getObjectByName('hand_r');
   if (o.weapon) { const gun = await attachWeapon(root, o.weapon === true ? 'pistol10' : o.weapon); handR?.add(gun); root.userData.gun = gun; }
+  const lod = o.fpOnly ? null : bodyLods(root);   // до силовой брони: у неё свои сетки
   let weaponReq = 0, power: { kind: SuitKind; shell: PowerShell } | null = null;
 
   const mixer = new THREE.AnimationMixer(root);
@@ -618,7 +620,7 @@ export async function createCharacter(o: CharOpts) {
     /** Ноги: идёт ли персонаж и куда относительно взгляда (рад); p — наклон корпуса за прицелом */
     gait(isMoving: boolean, yaw = 0, p = 0) { moving = isMoving; legsWant = yaw; pitchWant = p; },
     update(dt: number) {
-      const b = bodyOf(root); if (!rag && (b.unseen || (b.distant && (odd = !odd)))) { owed = Math.min(0.5, owed + dt); return; } dt += owed; owed = 0;   // не виден или далеко
+      const b = bodyOf(root); if (b.eye !== undefined) lod?.(b.eye); if (!rag && (b.unseen || (b.distant && (odd = !odd)))) { owed = Math.min(0.5, owed + dt); return; } dt += owed; owed = 0;   // не виден или далеко
       face.update(dt); if (rag) { rag.update(dt); return; }   // микшер не трогает кость, если клип замер, — поэтому добавки снимаем до него, иначе они копятся и тело заваливается
       for (const [b, q] of posed) b.quaternion.copy(q); pelvis.position.copy(pelvisPos);
       mixer.update(dt); for (const [b, q] of posed) q.copy(b.quaternion); pelvisPos.copy(pelvis.position);

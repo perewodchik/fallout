@@ -1,6 +1,7 @@
 // Сценарий M01 «Побег из Убежища 67» целиком: серверная (уровень 3) → свои комнаты и медотсек (уровень 2) → путь наверх
 // (лифт, вентиляция с подсадкой или шахта после перегрузки реактора) → код двери → офицер Хват → гермодверь → выход. Чекпоинты, итоги.
 // Данные — packages/shared/src/mission.ts; документ — docs/missions/m01-escape-vault-67.md
+import { noteTowns } from './SafeSpot.ts';
 import { INTERACT, STAGES, S, DIALOGS, HVAT_TALK_RADIUS, DOOR_TIME, DOOR_DECAY, DOOR_WAVES, WAVE_SIZE, MISSION_XP, CHECKPOINT, LOUDSPEAKER, ROOM_LOCKERS, ROOM_PIPS, ROOM_KIT, NPCS,
   ENEMIES, EXIT_Z, SOLO_DOOR_K, HACK_TRIES, HACK_LOCKOUT, makePuzzle, hackDuds, likeness, pickZone, setPrologueDoors, spotOf, RANGE_SPAWN, levelAt, regionAt, PS, ES, STAT_KEYS, skillValue, setDoorOpen,
   hallAt, M11_AT, START_INV, START_BG_ITEM, addItems, TURRETS, VACUUM_LINES, REACTOR_TIME, REACTOR_RETRY, CH1_LAST, DIALOGS2, DLG_STARTS, setGateOpen, fordGateOpen, hasExpoPass, setRustDoors,
@@ -555,12 +556,14 @@ export class Mission {
   }
 
   // ——— каждый тик ———
+  private townsT = 0;
   update() {
     const r = this.room;
     this.t += DT; this.stageT += DT;
     if (this.done) return;
     for (const p of r.players.values()) { this.updateRide(p); this.updateUse(p); }
     this.plateau.update();
+    if ((this.townsT += DT) > 1) { this.townsT = 0; noteTowns(r); }
     if (this.stage > CH1_LAST) { this.ch2.update(); this.eco.update(); this.events.update(); this.salvage.update(); this.folk.update(); this.wild.update(); this.towns.update(); }
     this.lisa?.update(DT);
     // «Пылесос» ездит — точка взаимодействия едет с ним
