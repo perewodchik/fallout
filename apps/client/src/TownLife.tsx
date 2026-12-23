@@ -363,8 +363,8 @@ function crownGeo() {
   }
   return mergeGeometries(out)!;
 }
-/** Листва у самой камеры тает точками: иначе одна ветка закрывает треть кадра. Тень остаётся */
-const NEAR_FADE = 'if (fract(dot(floor(gl_FragCoord.xy), vec2(.7548776662, .56984029))) > smoothstep(.8, 2.2, length(vViewPosition))) discard;';
+/** Листва у самой камеры тает точками (узор — по листу, не по экрану: см. client-тест «шейдеры игры…»): иначе одна ветка закрывает треть кадра. Тень остаётся */
+const NEAR_FADE = 'if (fract(dot(floor(vMapUv * 96.), vec2(.7548776662, .56984029))) > smoothstep(.8, 2.2, length(vViewPosition))) discard;';
 let leafKit: { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial } | null = null;
 function leaves() {
   if (leafKit) return leafKit;
