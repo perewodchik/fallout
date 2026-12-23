@@ -66,6 +66,7 @@ export class Plateau {
   use(p: Player, it: Interactable): boolean {
     if (it.id.startsWith('zh_')) return this.halls.use(p, it);
     if (it.id.startsWith('zo_')) return this.opening.start(p, it);
+    if (it.id.startsWith('zs_')) return this.quests.uprising.use(p, it);
     if (it.id.startsWith('zq_')) return this.quests.use(p, it);
     if (it.id.startsWith('zn_')) return this.entry.use(p, it);
     if (it.to && /^zavtra_p_(casino|spire)/.test(it.id) && this.entry.ticketless(p) && !this.m.towns.m11.on && !this.free()) { this.deny(p, it, 'Швейцар: «Билетик?» Билета нет. Счётчица Эмма Карловна у Арки продаёт задним числом'); return true; }

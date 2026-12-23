@@ -12,6 +12,7 @@
 // Z13 «Голос настоящего Лучинского» — после M11: лестница из машинного зала, квартира 58, диктофон, письма Галине (зацепка к главному сюжету).
 // Люди, разговоры, вещи — packages/shared/src/legends/progress.ts и halls.ts; журнал — packages/shared/src/quests.ts
 import { CHIP_ITEM_ID, HALLS, PLATEAU, skillValue, Z02_STOPS, Z13_RECORDER, TAPE_PARTS, hallAt, pw, type Interactable } from '@db/shared';
+import { Uprising } from './Uprising.ts';
 import type { WorldRoom, Player } from '../WorldRoom.ts';
 import type { Mission } from '../Mission.ts';
 
@@ -23,7 +24,10 @@ export const ringPower = (f: Record<string, unknown>) => 30 + (f.z06_rhammer ? 2
 const GLUHAR = 'Старшина цеха Глухарёв', VERA = 'Вера, по рации', LARISA = 'Экскурсовод Лариса Павловна';
 
 export class ProgressQuests {
-  constructor(private m: Mission, private room: WorldRoom) {}
+  readonly uprising: Uprising;
+  constructor(private m: Mission, private room: WorldRoom) { this.uprising = new Uprising(m, room, (path, sp) => { this.z09(path, sp); }); }
+  /** Враги исчезли не победой (Mission.foesLost) */
+  foesLost() { this.uprising.foesLost(); }
   /** Отложенные реплики: [когда, кто, что, где слышно] */
   private queue: [number, string, string, [number, number, number] | undefined][] = [];
 
@@ -34,6 +38,7 @@ export class ProgressQuests {
 
   update() {
     const t = this.m.t;
+    this.uprising.update();
     if (this.ringEnd && t >= this.ringEnd.at) { const e = this.ringEnd; this.ringEnd = null; e.run(); this.room.saveAll(); }
     if (this.room.legends.get('ring_fight') && t >= this.ringBusy) this.room.legends.set('ring_fight', '');   // бой кончился или мир загружен посреди боя
     if (this.room.legends.get('cosmos_alarm') && t >= this.alarmEnd) this.room.legends.set('cosmos_alarm', '');
@@ -256,17 +261,17 @@ export class ProgressQuests {
   private z09(path: 'fed' | 'leader_gvozd' | 'leader_ada' | 'calmed', sp: Player | undefined) {
     if (this.m.flags.z09_done || !this.room.legends.zavtra.resolveCrowd(path)) return true;
     this.flag('z09_heard'); this.flag('z09_done'); this.flag(`z09_${path}`);
-    const arch: [number, number, number] = [...pw(0, PLATEAU.wall.z1 + 10), 130], ADA = 'Доктор Ада Кесс', STARSHINA = 'Старшина постовых';
+    const arch: [number, number, number] = [...pw(0, PLATEAU.wall.z1 + 10), 130], ADA = 'Доктор Ада Кесс', STARSHINA = 'Старшина Кнутов';
     if (path === 'fed') {
       this.later(3, ADA, 'Мука пришла. С печатью Союза, но мука. Котлован сегодня ест хлеб, а не крапиву.', arch);
       this.later(9, GVOZD, 'Пожрали, и сразу тише. Ладно. Пока.', arch);
       this.room.reward({ caps: 120 }, 'Доктор Ада Кесс');
     } else if (path === 'leader_gvozd') {
-      this.later(2, GVOZD, 'Сто первый, вперёд! Этот свет наш, мы его моем каждое утро!', arch);
-      this.later(7, STARSHINA, 'Стоять! Стоять, я сказал!.. Отходим за турникеты! Всем отходить!', arch);
+      if (this.m.flags.z09_quiet) { this.later(2, GVOZD, 'Просто взяли и открыли? …Сто первый! Идём спокойно. Кто тронет фонтан, того я сам!', arch); this.later(8, 'Старшина Кнутов', 'Семь лет стоял. Пойду домой, жене расскажу.', arch); }
+      else { this.later(1, GVOZD, 'Бегут! Ворота наши! Раненых к Аде, всех, железных тоже волоките!', arch); this.later(7, ADA, 'Девятнадцать человек на одного врача. Поздравляю с победой.', arch); }
       this.later(12, 'Голос из динамика', 'Внимание, товарищи посетители. На Выставке нештатная ситуация. Просим оставаться в павильонах.');
     } else if (path === 'leader_ada') {
-      this.later(2, ADA, 'Товарищ старшина. Устав Выставки, правило шесть: «Выставка открыта для всех граждан». Мы граждане.', arch);
+      this.later(2, ADA, 'Слышали? Днём и без железа. Рая, иди первая, ты этот проспект семь лет моешь.', arch);
       this.later(8, STARSHINA, 'Правило шесть… Есть такое. Служебные ворота открыты с девяти до шести. С оружием не пускаю, по правилу один.', arch);
     } else this.later(4, 'Голос из толпы', 'Гвоздь пошёл к Кварталу! Один, без стволов. Говорит, разговор у него к Баргузиным.', arch);
     this.room.giveXp(path === 'fed' || path === 'leader_ada' ? 300 : 250, 'Сто первый');
@@ -324,6 +329,7 @@ export class ProgressQuests {
 
   /** Исходы разговоров z10_*. true — обработано */
   dialogEnd(end: string, sp: Player | undefined): boolean {
+    if (end.startsWith('z09_') && end !== 'z09_calm') return this.uprising.dialogEnd(end, sp);
     switch (end) {
       case 'z10_job': this.flag('z10_job'); return true;
       case 'z13_dir': if (this.flag('z13_dir')) this.room.giveXp(25, 'Директор узнал почерк'); return true;
@@ -356,10 +362,7 @@ export class ProgressQuests {
       case 'z11_song': case 'z11_key': this.flag(end); return true;
       case 'z11_cutter': if (this.flag('z11_cutter') && sp) this.room.give(sp, { ladyga_cutter: 1 }, 'Мастер Ладыга'); return true;
       // Z09 «Сто первый»
-      case 'z09_fed': return this.z09('fed', sp);
-      case 'z09_storm': return this.z09('leader_gvozd', sp);
       case 'z09_calm': return this.z09('calmed', sp);
-      case 'z09_ada': return this.z09('leader_ada', sp);
       // Z08 «Оружейная палата»
       case 'z08_job': if (this.flag('z08_job') && sp) this.room.give(sp, { arms_crate: 6 }, 'Мастер Ладыга'); return true;
       case 'z08_wheel': case 'z08_union': case 'z08_order': this.deliver(end, sp); return true;

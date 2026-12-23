@@ -289,15 +289,10 @@ test('Z09 «Сто первый»: Ада и Гвоздь рассказываю
   talk(o, 'zf_ada', ['Что случилось с хлебом', 'Понятно']); assert.ok(o.m.flags.z09_heard); assert.equal(quest(o, 'z09')?.step, 'choose'); assert.equal(quest(o, 'z09')?.ways?.length, 4);
   talk(o, 'zf_water', ['ограбил караван']); assert.ok(o.m.flags.z09_clue);
   o.a.profile = { ...o.a.profile, up: { ...(o.a.profile.up ?? {}), 'Красноречие': 100 } };
-  talk(o, 'zf_ilya', ['караванным хлебом', 'Голодный должник']);
-  assert.ok(o.m.flags.z09_done); assert.equal(o.r.legends.get('slum_uprising'), 'fed'); assert.equal(z.crowd.outcome, 'fed'); assert.ok(quest(o, 'z09')?.done);
+  talk(o, 'zf_ilya', ['караванным хлебом', 'Голодный должник']); assert.ok(o.m.flags.z09_flour && !o.m.flags.z09_done, 'муку ещё надо донести'); assert.equal(quest(o, 'z09')?.step, 'sacks');
 });
 
-test('Z09: повести с Гвоздём, Ада и Устав, Книга Баргузиных про мать Гвоздя', () => {
-  const a = room();
-  talk(a, 'zf_gvozd', ['Что творится в Котловане', 'Мы с вами']); assert.ok(a.m.flags.z09_leader_gvozd); assert.equal(a.r.legends.get('slum_uprising'), 'leader_gvozd');
-  const b = room(); talk(b, 'zf_ada', ['Что случилось с хлебом', 'Как остановить', 'Идём к Старшине']); assert.equal(b.r.legends.get('slum_uprising'), 'leader_ada');
-  assert.ok(!DIALOGS.zf_gvozd.start.options!.some(q => optionOpen(q, k => !!b.m.flags[k]) && /на Арку/.test(q.text)), 'после развязки на Арку не зовёт');
+test('Z09: Книга Баргузиных про мать Гвоздя; остальные развязки — uprising.test.ts', () => {
   const c = room(); talk(c, 'zf_gvozd', ['Что творится в Котловане', 'Подумаем']);
   assert.ok(!DIALOGS.zf_gvozd.start.options!.some(q => optionOpen(q, k => !!c.m.flags[k]) && q.text.includes('мать')), 'без Книги про мать не сказать');
   c.m.flags.z03_book = true; talk(c, 'zf_gvozd', ['Твоя мать']); assert.equal(c.r.legends.get('slum_uprising'), 'calmed'); assert.ok(quest(c, 'z09')?.done);

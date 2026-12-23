@@ -11,6 +11,7 @@ import { M11_ITEMS } from './legends/m11.ts';
 import { PLATEAU_ITEMS } from './legends/plateau.ts';
 import { EXPO_ITEMS } from './legends/expo.ts';
 import { PROGRESS_ITEMS } from './legends/progress.ts';
+import { UPRISING_ITEMS } from './legends/uprising.ts';
 import { ENTRY_ITEMS } from './legends/entry.ts';
 import { OPENING_ITEMS } from './legends/opening.ts';
 import { STORY_ITEMS } from './legends/storyMissions.ts';
@@ -120,7 +121,7 @@ export const ITEMS: Record<string, ItemDef> = {
   ...PLATEAU_ITEMS,
   ...EXPO_ITEMS,
   ...PROGRESS_ITEMS,
-  ...OPENING_ITEMS, ...ENTRY_ITEMS,
+  ...OPENING_ITEMS, ...ENTRY_ITEMS, ...UPRISING_ITEMS,
   ...STORY_ITEMS,
   ...VAULT_ITEMS,
 };

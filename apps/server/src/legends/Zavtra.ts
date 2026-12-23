@@ -261,6 +261,7 @@ export class ZavtraController {
     this.room.mission?.say(who, text);
   }
 
+  get anger() { return this.crowd.anger; }
   get visitors() { return this.visitorsCount; }
   /** Миллионный прошёл турникет (Opening.ts): только он переводит табло через последний щелчок */
   million() { this.visitorsCount = ZAVTRA.targetVisitors; this.leg.setMany({ visitors_count: this.visitorsCount, z14_ready: true }); }

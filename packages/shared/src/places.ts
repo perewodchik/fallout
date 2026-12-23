@@ -30,6 +30,7 @@ import { HALL_DIALOGS, HALL_DWELLERS, HALL_INTERACT } from './legends/halls.ts';
 import { EXPO_DIALOGS, EXPO_DWELLERS, EXPO_KPP_BOXES } from './legends/expo.ts';
 import { EXPO_ROAD, EXPO_ENTRY_BOXES, EXPO_ENTRY_INTERACT } from './legends/expoEntry.ts';
 import { PROGRESS_DIALOGS, PROGRESS_DWELLERS, PROGRESS_FOLK } from './legends/progress.ts';
+import { UPRISING_DIALOGS, UPRISING_DWELLERS, UPRISING_EXT, UPRISING_INTERACT } from './legends/uprising.ts';
 import { ENTRY_DIALOGS, ENTRY_DWELLERS, ENTRY_EXT, ENTRY_INTERACT, extendTalks } from './legends/entry.ts';
 import { OPENING_DIALOGS, OPENING_DWELLERS, OPENING_INTERACT, withOpening } from './legends/opening.ts';
 import { SLUM_DIALOGS, SLUM_FOLK } from './legends/slums.ts';
@@ -373,7 +374,7 @@ export const DWELLERS: Dweller[] = [
   // финал линии «Прогресс»: счётный пост у Арки и помост Открытия (legends/opening.ts, Z12 и Z14)
   ...OPENING_DWELLERS,
   // Z01: Старшина Кнутов у турникетов и Пятак у трубы (legends/entry.ts)
-  ...ENTRY_DWELLERS,
+  ...ENTRY_DWELLERS, ...UPRISING_DWELLERS,
   // Сто первый: кассирша Арки и барахольщики у Арки (legends/slums.ts, #121, #126)
   ...SLUM_FOLK,
   // Сюжетные задания M03, M06, M07 (storyMissions.ts)
@@ -425,7 +426,7 @@ export const PLACE_INTERACT: PlaceUse[] = [
   ...VOLNA_INTERACT, ...EFIR_INTERACT, ...TREE_INTERACT,
   ...ZAVTRA_INTERACT,
   ...EXPO_ENTRY_INTERACT,
-  ...PLATEAU_INTERACT, ...PROSPEKT_INTERACT, ...OPENING_INTERACT, ...ENTRY_INTERACT,
+  ...PLATEAU_INTERACT, ...PROSPEKT_INTERACT, ...OPENING_INTERACT, ...ENTRY_INTERACT, ...UPRISING_INTERACT,
   ...HALL_INTERACT,
   ...M11_INTERACT,
   ...VAULT_INTERACT,
@@ -636,7 +637,7 @@ const HMYR_DIALOG: Record<string, DlgNode> = {
   fight: { who: HMYR, text: 'Зайцы, значит! Ребята, к бою!', end: 'hmyr_fight' },
   pass: { who: HMYR, text: 'Проезд для вас открыт. Свои стволы держите в покое — и мы вас не тронем.', end: 'bye' },
 };
-export const PLACE_DIALOGS: Record<string, Record<string, DlgNode>> = extendTalks(withOpening({
+export const PLACE_DIALOGS: Record<string, Record<string, DlgNode>> = extendTalks(extendTalks(withOpening({
   wheel_rzhavy: WHEEL_GATE_DIALOG,
   hmyr_boss: HMYR_DIALOG,
   ...VOLNA_DIALOGS,
@@ -738,7 +739,7 @@ export const PLACE_DIALOGS: Record<string, Record<string, DlgNode>> = extendTalk
   ...M11_DIALOGS,
   ...EXPO_DIALOGS,
   ...PROGRESS_DIALOGS,
-  ...OPENING_DIALOGS, ...ENTRY_DIALOGS,
+  ...OPENING_DIALOGS, ...ENTRY_DIALOGS, ...UPRISING_DIALOGS,
   ...SLUM_DIALOGS,
   ...STORY_DIALOGS,
   v156_vershinin: { ...V156_DIALOGS.v156_vershinin, ...wanted('Смотритель Платон Вершинин', 'Кража в моём убежище? Сто двадцать крышек в фонд порядка. Или Дымов проводит вас к люку.', TOWNS.v156.fine, 55) },
@@ -756,7 +757,7 @@ export const PLACE_DIALOGS: Record<string, Record<string, DlgNode>> = extendTalk
     fight: { who: 'Обозник Савва', text: 'Ах вот вы как. Охрана, к бою!', end: 'convoy_fight' },
     bye: { who: 'Обозник Савва', text: 'И вам не хворать.', end: 'bye' },
   },
-}), ENTRY_EXT, 'Вход');
+}), ENTRY_EXT, 'Вход'), UPRISING_EXT, 'Сто первый');
 /** Что достаётся за ограбленный без боя обоз */
 export const CONVOY_PACK = { caps: 120, stim: 2, ammo556: 30, chem: 3, elec: 2, copper: 4 };
 /** Шанс обчистить карманы: Проворство, присевшему легче */
