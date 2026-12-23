@@ -2,7 +2,7 @@
 // поручения «Дежурного» (профессор Кречет), сбой питания, изолятор и пять концовок. Где что стоит — packages/shared/src/vaults/v163.ts.
 // Инвентарь во сне не подменяется: вещи лежат при вас, но стрелять нельзя. Так их нельзя потерять, если сервер сохранился, пока вы спите.
 import {
-  DREAM, DWELLERS, ENEMIES, ES, GUEST163, KUBIK, PS, V163, V163_INTERACT, V163_LINKS, dreamTime, dwellerPosAt, in163, inDream, pod163, setV163, skillValue,
+  DREAM, DWELLERS, ENEMIES, ES, GUEST163, KUBIK, PS, V163, V163_GUESTS_NEED, V163_INTERACT, V163_LINKS, dreamTime, dwellerPosAt, in163, inDream, pod163, setV163, skillValue,
 } from '@db/shared';
 import type { Player } from '../WorldRoom.ts';
 import type { V163Outcome, Vault163DreamView } from '../../../../packages/shared/src/vaults/framework.ts';
@@ -16,7 +16,7 @@ const FIRE = ['banner', 'bugle', 'wood', 'matches', 'song'] as const;
 const FIRE_RU: Record<string, string> = { banner: 'знамя смены', bugle: 'горн', wood: 'дрова', matches: 'спички', song: 'песня Дудкина' };
 /** Поручение считается сделанным — так или иначе */
 const PASSED = ['done', 'cruel', 'gentle', 'saved', 'forgiven'];
-const BUCKETS = 8, FIRE_SEC = 90, GUESTS_NEED = 8;
+const BUCKETS = 8, FIRE_SEC = 90, GUESTS_NEED = V163_GUESTS_NEED;
 /** Чем помочь отдыхающему: подсказка в «Путёвку» */
 const GUEST_TODO: Record<number, string> = {
   1: 'Лидия: проснуться и осмотреть капсулу №41', 2: 'Мишка: зайти в воду рядом с ним, у пирса', 3: 'Вера и Надя: заколка в гнезде на вышке спасателя', 4: 'Дед Ефрем: проснуться и прочитать табличку капсулы №27',

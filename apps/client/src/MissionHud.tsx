@@ -1,6 +1,6 @@
 // HUD миссии: цель стадии, подсказка взаимодействия (удержание E), субтитры, диалог с выбором реплик, экран итогов.
 import { OwnWords, talkNow } from './Talk';
-import { tracked } from './Toasts';
+import { shownQuest } from './Toasts';
 import { PIECES, optionOpen, type CampFireSnap } from '@db/shared';
 import { useEffect, useRef, useState } from 'react';
 import { VOLNA, inVolnaPen, volnaCrowd, floorAt, chapter2Goal, m00Step, m00Goal, INTERACT, STAGES, DIALOGS, DOOR_WAVES, PS, ES, S, CH1_LAST, EVENTS, JOBS, STAT_KEYS, CONTAINERS, ROOM_LOCKERS, ROOM_PIPS, LOOT_RADIUS, HACK_TRIES, skillValue, hackDump, type Interactable, type StatKey }  from '@db/shared';
@@ -175,7 +175,7 @@ export function MissionHud() {
   const at = net.quest.stage + (net.quest.flags.m00 ? Object.keys(net.quest.flags).filter(k => k.startsWith('m00')).length / 100 : 0);
   const seen = useRef({ key: '', at: 0 }), goalKey = `${at} ${goal2()?.id ?? ''}`; if (seen.current.key !== goalKey) seen.current = { key: goalKey, at: performance.now() };
   const step = net.quest.stage === S.alarm ? m00Step(net.quest.flags) : null;
-  const q = net.quest, st = objectiveNow(), side = tracked(), now = performance.now();
+  const q = net.quest, st = objectiveNow(), side = shownQuest(), now = performance.now();
   const it = nearInteract();
   // диалог: говорящему нужна мышь — отпускаем захват
   const myDialog = (!!net.dlg.node && net.dlg.speaker === net.id) || (net.hack.open && net.hack.hacker === net.id) || (net.pick.open && net.pick.picker === net.id);
@@ -188,7 +188,7 @@ export function MissionHud() {
       {step === 'night' && <div className="m00night"><b>Ночь</b><span>уровень 3 · 02:40</span></div>}
       {!q.done && (
         <div className="objective">
-          {side ? <><b className="new" key={side.id}>{side.title.toUpperCase()}</b><span>{keyText(side.goal)}</span></> : <>
+          {side ? <><b className="new" key={side.id}>{side.title.toUpperCase()}</b><span>{keyText(side.goal)}</span>{side.id.startsWith('here') && side.hint && <em>{keyText(side.hint)}</em>}</> : <>
           <b className="new" key={st.id}>{st.title.toUpperCase()}</b>
           <span>{q.stage === S.door && q.flags.unlocked ? keyText('Держите рычаг у двери (E), остальные — прикрывайте') : keyText(st.goal)}</span>
           {q.stage === S.rooms && roomTasks().map(t => <em key={t.id} className={`task${t.done ? ' ok' : ''}`}>{t.done ? '✓' : '·'} {t.text}</em>)}
