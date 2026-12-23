@@ -128,7 +128,7 @@ const FURN1: Box[] = [
   B(1787, -60.7, 4.7, 2.1, 'bound', 1.0),   // лестничный марш вниз: спуск — точкой [E] у перил
   B(1787, -42.5, 0.9, 0.9, 'pillar'), B(1803, -42.5, 0.9, 0.9, 'pillar'), B(1787, -53.5, 0.9, 0.9, 'pillar'), B(1803, -53.5, 0.9, 0.9, 'pillar'),
   B(1795, -53.6, 1.8, 1.8, 'desk', 0.95), B(1792.6, -57.4, 0.9, 0.7, 'slot', 1.7), B(1794.2, -57.4, 0.9, 0.7, 'slot', 1.7),
-  B(1795, -40.4, 5, 0.9, 'desk', 1.05), B(1785.8, -40.0, 2.6, 0.6, 'bench2', 0.45), B(1804.2, -40.0, 2.6, 0.6, 'bench2', 0.45),
+  B(1795, -40.6, 5, 0.9, 'desk', 1.05), B(1785.8, -40.0, 2.6, 0.6, 'bench2', 0.45), B(1804.2, -40.0, 2.6, 0.6, 'bench2', 0.45),
   B(1801, -57.7, 3.4, 0.3, 'board', 2.4),
   // игорные столы посреди холла; табуреты и карты — furniture в Vault189.tsx
   B(1791, -46.9, 1.4, 2.0, 'desk', 0.8), B(1799, -46.9, 1.4, 2.0, 'desk', 0.8),
@@ -304,7 +304,7 @@ const N = Math.PI, E = Math.PI / 2, W = -Math.PI / 2;   // лицом: на се
 /** Масти: цвет жилета жителя */
 const SUIT = { spades: '#1a1a22', hearts: '#7a1c2a', diamonds: '#a8602a', clubs: '#2a4a2a' } as const;
 export const V189_DWELLERS: Dweller189[] = [
-  { id: 'v189_sema', name: 'Сёма «Чёт» Бубнов', x: 1795, z: -39.3, yaw: N, talk: true, pockets: { v189_chips: 25, caps: 20 },
+  { id: 'v189_sema', name: 'Сёма «Чёт» Бубнов', x: 1795, z: -39.65, yaw: N, talk: true, pockets: { v189_chips: 25, caps: 20 },
     look: L('m', 1, 'Hair_SimpleParted', '#3a2a1a', { suit: SUIT.diamonds, mood: 'smile', build: 0.6 }) },
   { id: 'v189_tuz', name: '«Туз», посланник Синдиката', x: 1818.4, z: -50.6, yaw: 0, talk: true, pockets: { caps: 60 }, gone: 'v189_tuz_gone',
     look: L('m', 2, 'Hair_SimpleParted', '#141414', { suit: '#e8e4da', trim: '#c8a040', mood: 'calm', build: 0.45, height: 1.03 }) },
