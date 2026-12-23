@@ -261,8 +261,8 @@ export class HomesController {
     }
     this.soldDiscoveries.add(d.id);
     this.leg.set(`evsey_${d.id}`, true);
-    const caps = Math.round(d.rewardCaps * this.room.achievements.evseyBonusMul(p));
-    this.room.give(p, { caps }, 'Картограф Евсей');
+    const capsFor = (q: Player) => Math.round(d.rewardCaps * this.room.achievements.evseyBonusMul(q)), caps = capsFor(p);
+    for (const q of this.room.players.values()) this.room.give(q, { caps: capsFor(q) }, 'Картограф Евсей');   // платит каждому, как reward(); надбавка за собранную карту у каждого своя
     this.room.giveXp(d.rewardXp, `Карта Евсея: ${d.title}`);
     this.room.achievements.onEvseyProgress(p);
     this.room.mission?.say('Картограф Евсей', `${d.note} Держи ${caps} крышек!`);

@@ -16,7 +16,7 @@ export class L01Quest {
     leg.onEffect('l01_expire', () => this.onExpire());
     leg.onEffect('l01_sun_pay', (e) => {
       const left = Number(e.payload?.left ?? 0);
-      for (const p of this.room.players.values()) this.room.give(p, { caps: L01.sunCapsChunk }, 'Посёлок «Изделие» (доля «Солнца-2»)');
+      this.room.reward({ caps: L01.sunCapsChunk }, 'Посёлок «Изделие» (доля «Солнца-2»)');
       if (left > 1) {
         this.leg.scheduleIn('l01_sun_pay', L01.sunPayoutDays, 0, {
           kind: 'l01_sun_pay',
@@ -112,14 +112,12 @@ export class L01Quest {
     const r = this.room, leg = r.legends;
     leg.set('izdelie_bomb', 'dead');
     r.giveXp(L01.xp, '«Изделие № 7» обезврежено');
-    for (const p of r.players.values()) {
-      r.give(p, { caps: L01.defuseCaps, steady_hand: 1, ...(!p.inv.reactor_card ? { reactor_card: 1 } : {}) }, 'Шериф Лаптев');
-    }
+    r.reward({ caps: L01.defuseCaps, steady_hand: 1 }, 'Шериф Лаптев');
+    for (const p of r.players.values()) if (!p.inv.reactor_card) r.give(p, { reactor_card: 1 }, 'Шериф Лаптев');
     r.mission?.say('Шериф Лаптев', 'Тишина. Настоящая тишина над Изделием! Вот триста крышек и жетон «Твёрдая рука». В отсеке ещё лежала старая карта «Солнца-2» — берите.');
     r.mission?.say('Брат Фитиль', 'Вы убили бога… Свидетели Воронки этого не забудут.');
     leg.scheduleIn('l01_witness_raid', L01.raidDays, 0, {
-      setFlags: { witnesses_hostile: true },
-      say: { who: 'Пустошь', text: 'Свидетели Воронки объявили отряду войну за убийство «Изделия № 7».' },
+      say: { who: 'Пустошь', text: 'Свидетели Воронки третий день сидят молча и ни с кем не говорят. Говорят, оплакивают «Изделие № 7».' },
     });
   }
 
@@ -185,9 +183,7 @@ export class L01Quest {
     leg.setMany({ izdelie_bomb: 'blown', witnesses_ally: true });
     r.fx.push({ k: 'boom', x: 750, y: 2, z: -18, by: 'l01', hits: 0 });
     r.giveXp(L01.xp, '«Изделие № 7» взорвано');
-    for (const p of r.players.values()) {
-      r.give(p, { caps: L01.blowCaps, light_robe: 1 }, 'Свидетели Воронки');
-    }
+    r.reward({ caps: L01.blowCaps, light_robe: 1 }, 'Свидетели Воронки');
     r.mission?.say('DJ Кривой Лёня', '…[30 секунд тишины в эфире]… Посёлка Изделие больше нет. Ставлю песню про дом.');
   }
 
@@ -215,9 +211,7 @@ export class L01Quest {
     const r = this.room, leg = r.legends;
     leg.setMany({ izdelie_bomb: 'sun', sun2_keycard: true });
     r.giveXp(L01.xp, 'Зажгли «Солнце-2»');
-    for (const p of r.players.values()) {
-      r.give(p, { caps: L01.sunCapsChunk }, 'Посёлок «Изделие»');
-    }
+    r.reward({ caps: L01.sunCapsChunk }, 'Посёлок «Изделие»');
     // Отложенные выплаты от растущего посёлка (по 80 крышек каждые 2 дня)
     leg.scheduleIn('l01_sun_pay', L01.sunPayoutDays, 0, {
       kind: 'l01_sun_pay',

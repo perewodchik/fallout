@@ -2,7 +2,7 @@
 // поручения «Дежурного» (профессор Кречет), сбой питания, изолятор и пять концовок. Где что стоит — packages/shared/src/vaults/v163.ts.
 // Инвентарь во сне не подменяется: вещи лежат при вас, но стрелять нельзя. Так их нельзя потерять, если сервер сохранился, пока вы спите.
 import {
-  DREAM, DWELLERS, ENEMIES, ES, GUEST163, KUBIK, PS, V163, V163_INTERACT, V163_LINKS, dreamTime, dwellerPosAt, in163, inDream, pod163, setV163, skillValue,
+  DREAM, DWELLERS, ENEMIES, ES, GUEST163, KUBIK, PS, V163, V163_GUESTS_NEED, V163_INTERACT, V163_LINKS, dreamTime, dwellerPosAt, in163, inDream, pod163, setV163, skillValue,
 } from '@db/shared';
 import type { Player } from '../WorldRoom.ts';
 import type { V163Outcome, Vault163DreamView } from '../../../../packages/shared/src/vaults/framework.ts';
@@ -16,7 +16,7 @@ const FIRE = ['banner', 'bugle', 'wood', 'matches', 'song'] as const;
 const FIRE_RU: Record<string, string> = { banner: 'знамя смены', bugle: 'горн', wood: 'дрова', matches: 'спички', song: 'песня Дудкина' };
 /** Поручение считается сделанным — так или иначе */
 const PASSED = ['done', 'cruel', 'gentle', 'saved', 'forgiven'];
-const BUCKETS = 8, FIRE_SEC = 90, GUESTS_NEED = 8;
+const BUCKETS = 8, FIRE_SEC = 90, GUESTS_NEED = V163_GUESTS_NEED;
 /** Чем помочь отдыхающему: подсказка в «Путёвку» */
 const GUEST_TODO: Record<number, string> = {
   1: 'Лидия: проснуться и осмотреть капсулу №41', 2: 'Мишка: зайти в воду рядом с ним, у пирса', 3: 'Вера и Надя: заколка в гнезде на вышке спасателя', 4: 'Дед Ефрем: проснуться и прочитать табличку капсулы №27',
@@ -244,7 +244,7 @@ export class Dream163 {
     if (this.glitch && (e === 'freed' || e === 'collapsed')) { this.set('v163_glitch', false); for (const i of [0, 1, 2]) this.set(`v163_node${i}`, false); }
     if (e === 'jailed') { this.set('v163_professor', 'jailed'); this.set('v163_stress', 0); this.v.completeQuest('q163_isolator', 'jailed'); this.v.say('Профессор Кречет', 'Откройте… Откройте! Я не могу перейти! Здесь только один человек! Здесь только я!'); }
     if (e === 'executed') { this.set('v163_professor', 'dead'); this.set('v163_krechet_off', true); this.set('v163_stress', 0); this.room.giveXp(80, 'Капсула Кречета отключена'); this.v.say('Убежище 163', 'Капсула Кречета потухла. На всех мониторах красная повязка упала на траву. Отдыхающие спят спокойно.'); }
-    if (e === 'tortured') { this.set('v163_professor', 'triumphant'); this.v.completeQuest('q163_duty', 'tortured'); for (const o of this.players()) this.v.giveVaultItems(o, { v163_bugle_wakeup: 1 }, 'Профессор Кречет'); this.v.say('Профессор Кречет', 'Чудесно! Вы лучшие отдыхающие за тридцать одну тысячу смен. Горн ваш. А за Клаву не переживайте, её уже никто не помнит.'); }
+    if (e === 'tortured') { this.set('v163_professor', 'triumphant'); this.v.completeQuest('q163_duty', 'tortured'); this.room.reward({ v163_bugle_wakeup: 1 }, 'Профессор Кречет'); this.v.say('Профессор Кречет', 'Чудесно! Вы лучшие отдыхающие за тридцать одну тысячу смен. Горн ваш. А за Клаву не переживайте, её уже никто не помнит.'); }
     if (e === 'freed') {
       this.set('v163_empty', true); this.set('v163_klava_gone', true); this.set('v163_freed', true); this.v.completeQuest('q163_closing', 'freed'); out();
       this.v.say('Ваня Дудкин', 'Последний куплет. Ну, все вместе! Раз, два…'); this.v.say('Убежище 163', 'Костёр догорел. Капсулы открываются одна за другой, люди щурятся на лампы. Сорок человек уходят в Изделие: там есть дома.');

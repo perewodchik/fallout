@@ -13,6 +13,7 @@ function room(names = ['Вася'], start: number = S.light, met = true) {
   r.broadcast = (t: string, m: any) => sent.push([t, structuredClone(m)]); r.setSimulationInterval = () => {}; r.setPatchRate = () => {}; r.onMessage = () => {};
   WorldRoom.noEnemies = true; WorldRoom.arena = false; WorldRoom.startStage = start; r.onCreate();
   for (const n of names) r.onJoin({ sessionId: n, send: () => {} }, { name: n, look: DEFAULT_LOOK, profile: DEFAULT_PROFILE });
+  r.mission.flags.m03_fixed = true;   // первый «Фермер» пожарный, до ремонта не едет
   r.klod = new KlodCrew(r, null); r.klod.mind.check = async () => 'rules'; r.klod.mind.state = 'rules'; if (met) r.mission.flags.klodMet = true;
   return { r, sent, k: r.klod as KlodCrew, p: names.map(n => r.players.get(n)) };
 }

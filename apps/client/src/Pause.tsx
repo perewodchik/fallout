@@ -9,6 +9,7 @@ import { useUI } from './store';
 import { release, relock, markPanel, kb, keyText } from './input';
 import { Invite, PhoneLink } from './Invite';
 import { objectiveNow } from './MissionHud';
+import { hereQuest } from './Toasts';
 import { SettingsPanel, ControlsPanel } from './SettingsPanels';
 
 /** Открыто другое окно (диалог, взлом, торговля, итоги, мини-игры M6.5, убежища) — пауза не нужна */
@@ -70,7 +71,7 @@ function PauseMenu({ first }: { first: boolean }) {
 /** Что сейчас вокруг: враги рядом, цель, отряд — чтобы пауза не прятала опасность */
 function Around() {
   const near = [...net.enemies.values()].filter(e => e.view.state !== ES.Dead && Math.hypot(e.view.x - net.me.x, e.view.z - net.me.z) < 25).length;
-  const st = net.quest.done ? null : objectiveNow();
+  const st = net.quest.done ? null : hereQuest() ?? objectiveNow();
   const squad: { name: string; hp: number; state: number; color: string }[] = [...net.roster.values()].map(p => {
     const self = p.id === net.id, r = net.remotes.get(p.id)?.view;
     return { name: self ? `${p.name} (вы)` : p.name, hp: self ? net.vitals.hp : r?.hp ?? 1, state: self ? net.vitals.state : r?.state ?? PS.Ok, color: p.color };

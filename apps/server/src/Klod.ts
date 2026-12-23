@@ -137,8 +137,8 @@ export class Klod extends Lisa {
   private chauffeur(o: Extract<Order, { k: 'drive' }>, dt: number) {
     const r = this.r, g = r.garage, s = this.s, seat = g.of(this.id), end = (text: string) => { this.order = { k: 'follow', id: o.by }; this.say(text); };
     if (!seat) {
-      const c = g.cars.filter(c => !c.gone && !c.fuse && !c.seats[0] && !garageShut(c.s, s)).sort((a, b) => g.gap(a, s.x, s.z) - g.gap(b, s.x, s.z))[0];
-      if (!c || g.gap(c, s.x, s.z) > 60) { end('Рядом нет свободной машины. Пешком — тоже спорт.'); return; }
+      const free = g.cars.filter(c => !c.gone && !c.fuse && !c.seats[0] && !garageShut(c.s, s)).sort((a, b) => g.gap(a, s.x, s.z) - g.gap(b, s.x, s.z)), c = free.find(c => !g.dead(c));
+      if (!c || g.gap(c, s.x, s.z) > 60) { end(free[0] && g.gap(free[0], s.x, s.z) < 60 ? 'Этот пикап без колеса и аккумулятора. Сначала почините, потом зовите водителя.' : 'Рядом нет свободной машины. Пешком — тоже спорт.'); return; }
       if (g.gap(c, s.x, s.z) > 1.4) { this.moveTo(c.s.x, c.s.z, KLOD.run, dt); if ((this.stuckT += dt) > 25) { this.stuckT = 0; end('К машине не пробраться.'); } return; }
       this.stuckT = 0; c.seats[0] = this.id; r.fx.push({ k: 'car', id: c.id, by: this.id, what: 'in' }); return;
     }

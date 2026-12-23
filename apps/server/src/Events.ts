@@ -91,7 +91,7 @@ export class Events {
     switch (e.kind) {
       case 'caravan':
         this.m.flags.caravan = true;
-        for (const o of r.players.values()) r.give(o, { caps: 40 }, 'караван');
+        r.reward({ caps: 40 }, 'караван');
         r.giveXp(60, 'Спасли караван');
         this.end('Спасибо, синие! В Броде скажу всем — у торговцев вам скидка.', 'Караванщица Дуся'); return;
       case 'doll':
@@ -122,7 +122,7 @@ export class Events {
     const kind = this.ev.kind;   // end() обнуляет событие: дальше смотрим на запомненный вид
     if (kind === 'pack') { this.room.giveXp(40, 'Стая гулей'); this.end('Стая гулей разогнана.'); }
     if (kind === 'dogs') { this.room.giveXp(40, 'Стая псов'); this.end('Псы разбежались. Кого они гнали — уже не узнать.'); }
-    if (kind === 'drones') { for (const p of this.room.players.values()) this.room.give(p, { servo: 1 }, 'патруль'); this.room.giveXp(60, 'Патруль «Купол-Строй»'); this.end('Патруль замолчал. В обломках — целые сервоприводы.'); }
+    if (kind === 'drones') { this.room.reward({ servo: 1 }, 'патруль'); this.room.giveXp(60, 'Патруль «Купол-Строй»'); this.end('Патруль замолчал. В обломках — целые сервоприводы.'); }
     if (kind === 'caravan') this.m.say('Караванщица Дуся', 'Ушли! Подойдите, синие, — с меня причитается.');
   }
 }

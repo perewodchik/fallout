@@ -173,7 +173,7 @@ export class Base {
   private endRaid(won: boolean) {
     const r = this.r, m = r.mission!; r.enemies = r.enemies.filter(e => e.tag !== 'raid' || e.state === ES.Dead); this.raid = null; this.raidRest = RAID_REST; this.sendStock();
     if (!won) { m.say('Радио', 'Колокол замолчал. Гости разошлись по своим делам.'); return; }
-    const caps = 40 + Math.min(80, this.pieces.size); for (const p of r.players.values()) r.give(p, { caps }, 'налёт отбит'); r.giveXp(120, 'Налёт отбит'); addItems(this.stock, { steel: 8, screw: 6, cloth: 3 }); this.sendStock();
+    const caps = 40 + Math.min(80, this.pieces.size); r.reward({ caps }, 'налёт отбит'); r.giveXp(120, 'Налёт отбит'); addItems(this.stock, { steel: 8, screw: 6, cloth: 3 }); this.sendStock();
     if (m.lisa) m.say('Лиза', 'Стоит! Ну… почти вся стоит.'); else m.say('Радио', 'Говорят, у заправки отбились. Крыша на месте, звон тоже.');
     m.towns.story.onBaseRaidWon();
   }

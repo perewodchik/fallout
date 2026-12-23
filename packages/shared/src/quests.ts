@@ -17,7 +17,7 @@ import { VAULT_ENTRANCES } from './vaults/vaultsData.ts';
 
 export interface SideQuest { id: string; title: string; /** шаг: смена шага — всплывашка */ step: string; goal: string; hint: string; at: [number, number][]; done?: boolean;
   /** с чего всё началось; что уже сделано; какие есть пути (подпись, текст) */ story?: string; log?: string[]; ways?: [string, string][] }
-export interface QuestCtx { flags: Record<string, boolean>; /** флаги легенд (встречи, исходы); у Алтына и «Колеса» — ещё их окна */ legends?: Record<string, unknown>; l08?: Pick<MsgMednogorsk['l08'], 'taken' | 'totalFound' | 'slots' | 'locked' | 'quizIdx' | 'quizDone' | 'personaTitle'> | null; l09?: Pick<MsgMednogorsk['l09'], 'hasDisguise' | 'wearingMask' | 'gateOpened' | 'active' | 'blown' | 'stashLooted' | 'prisonersFreed' | 'zhgutEscorted' | 'fuelSabotaged' | 'completed' | 'suspicion'> | null; l05?: Pick<MsgMednogorsk['l05'], 'stage' | 'x' | 'z' | 'cluesFound' | 'proofsShown' | 'outcome'> | null; /** дела Поста № 3 */ union?: UnionView | null; /** чем кончился спор о деньгах */ money?: string; /** состояние убежищ 156/163/174/189 */ vaults?: { flags?: Record<string, unknown>; quests?: Record<string, { vault?: string; status?: string; stage?: number; outcome?: string }> } | null }
+export interface QuestCtx { flags: Record<string, boolean>; /** флаги легенд (встречи, исходы); у Алтына и «Колеса» — ещё их окна */ legends?: Record<string, unknown>; l08?: Pick<MsgMednogorsk['l08'], 'taken' | 'totalFound' | 'slots' | 'locked' | 'quizIdx' | 'quizDone' | 'personaTitle'> | null; l09?: Pick<MsgMednogorsk['l09'], 'tries' | 'force' | 'hasDisguise' | 'wearingMask' | 'gateOpened' | 'active' | 'blown' | 'stashLooted' | 'prisonersFreed' | 'zhgutEscorted' | 'fuelSabotaged' | 'completed' | 'suspicion'> | null; l05?: Pick<MsgMednogorsk['l05'], 'stage' | 'x' | 'z' | 'cluesFound' | 'proofsShown' | 'outcome'> | null; /** дела Поста № 3 */ union?: UnionView | null; /** чем кончился спор о деньгах */ money?: string; /** состояние убежищ 156/163/174/189 */ vaults?: { flags?: Record<string, unknown>; quests?: Record<string, { vault?: string; status?: string; stage?: number; outcome?: string }> } | null }
 type Step = [step: string, goal: string, hint: string, at?: [number, number]];
 const q = (id: string, title: string, s: Step): SideQuest => ({ id, title, step: s[0], goal: s[1], hint: s[2], at: s[3] ? [s[3]] : [], done: s[0] === 'done' });
 
@@ -59,7 +59,7 @@ const unionCase = (tab: UnionTab) => (c: QuestCtx): SideQuest | null => {
   } else if (tab === 'walker') {
     const open = u.r03.visibleClues.filter(x => !x.inspected); s = u.r03.done ? done(u.r03.outcome) : u.r03.highwayReady ? ['yurko', 'Юрко прячется в пещере у реки. Поговорите с ним и решите его судьбу', '', [YURKO_HIDEOUT.x, YURKO_HIDEOUT.z]] : u.r03.active ? [`clue${u.r03.inspectedCount}`, `Осмотрите следы беглеца: ${u.r03.inspectedCount} из 3`, 'Каждый в отряде видит свои следы. Начните с ближнего к воротам'] : go('Полынь стоит у лестницы за архивом и не торопится его искать');
     if (u.r03.active && !u.r03.highwayReady) at = open.slice(0, 4).map(x => [x.x, x.z]); if (u.r03.polynSuspected) log = ['Полынь сама заметает следы Юрко'];
-    if (u.r03.highwayReady && !u.r03.done) ways = [['Отпустить.', 'Полынь уйдёт с вами.'], ['Отвести к Бравиной.', 'Он расскажет, что видел, и гарнизон расколется.'], ['Вернуть капитану.', 'Облигации и пропуск офицера.']];
+    if (u.r03.highwayReady && !u.r03.done) ways = [['Отпустить.', 'Полынь поможет, когда дело дойдёт до плотины.'], ['Отвести к Бравиной.', 'Он расскажет, что видел, и гарнизон расколется.'], ['Вернуть капитану.', 'Облигации и пропуск офицера.']];
   } else if (tab === 'boundary') {
     const n = u.r04.stakesDone.length; s = u.r04.done ? done(u.r04.outcome) : !u.r04.active ? go('Надел № 117 к западу от Поста, рядом с деревней Сухой Ключ') : n < R04_STAKES.length ? [`s${n}`, `Измерьте красные столбы вокруг поля: ${n} из ${R04_STAKES.length}`, 'Рейку можно поставить ровно или незаметно сдвинуть'] : ['sign', 'Все столбы измерены. Подпишите карту у теодолита', '', d.at];
     if (u.r04.active && n < R04_STAKES.length) { at = R04_STAKES.filter(x => !u.r04.stakesDone.includes(x.id)).map(x => [x.x, x.z]); ways = [['Честно.', 'Поле поделят, колодец останется деревне.'], ['В пользу деревни.', 'Семья Гречко уедет.'], ['В пользу Гречко.', 'Деревня останется без колодца.']]; }
@@ -94,15 +94,18 @@ const borrowed = (c: QuestCtx): SideQuest | null => {
   const gate: [number, number] = [WHEEL_RZHAVY[0], WHEEL_RZHAVY[1]], jobs: [boolean, [number, number]][] = [[s.stashLooted, [L09_STASH_POS.x, L09_STASH_POS.z]], [s.prisonersFreed >= 3, [L09_CAGES_POS.x, L09_CAGES_POS.z]], [s.zhgutEscorted, [L09_ZHGUT_POS.x, L09_ZHGUT_POS.z]], [s.fuelSabotaged, [L09_FUEL_POS.x, L09_FUEL_POS.z]]];
   const r = q('borrowed', 'Чужое лицо',
     s.completed ? ['done', 'Вы ушли с «Колеса»', ''] :
+    s.force ? ['force', 'Короля нет. Освободите пленных, заберите Жгута и общак и уходите через ворота', 'Маска больше не нужна', gate] :
+    s.blown && !s.active ? ['wait', s.tries > 1 ? 'Сыча раскрыли второй раз. Уходите от «Колеса» и дайте лагерю остыть до завтра' : 'Вас раскрыли у ворот. Уходите от «Колеса» и вернитесь завтра', 'Рейдеры за оградой стреляют. Холм с биноклем — укрытие', [L09_OVERLOOK_POS.x, L09_OVERLOOK_POS.z]] :
+    s.tries > 1 && !s.gateOpened ? ['king', 'Маска Сыча сгорела. Снимите Короля Покрышек, и клетки некому будет стеречь', 'Сидит на троне из шин посреди «Колеса». Вышки стреляют, вдвоём легче', [311, 0]] :
     s.blown ? ['blown', 'Вас раскрыли. Отбивайтесь и уходите с «Колеса»', 'Ворота на восток, за ними холм с биноклем', gate] :
     s.gateOpened ? ['inside', `Вы внутри под видом Сыча. Сделайте дело и уходите, пока подозрение ниже 70 (сейчас ${s.suspicion})`, s.wearingMask ? 'Противогаз не снимайте. Напарник с холма видит, кто идёт' : 'Наденьте противогаз, без него узнают', gate] :
-    s.hasDisguise ? (s.wearingMask ? ['gate', 'Подойдите к Ржавому у ворот «Колеса» и назовитесь Сычом', 'Он спросит пароль и кличку пса Сыча. Ответы в дневнике, у каждого из вас своя половина', gate] : ['mask', 'Наденьте противогаз Сыча, без него Ржавый не поверит', 'Маска — в окне задания', gate]) :
+    s.hasDisguise ? (s.wearingMask && s.tries ? ['again', 'Уговорите Ржавого у ворот «Колеса» пустить Сыча ещё раз', 'Пароль сменили. Красноречие 45 или 100 крышек. Раскроют снова — маска больше не поможет', gate] : s.wearingMask ? ['gate', 'Подойдите к Ржавому у ворот «Колеса» и назовитесь Сычом', 'Он спросит пароль и кличку пса Сыча. Ответы в дневнике, у каждого из вас своя половина', gate] : ['mask', 'Наденьте противогаз Сыча, без него Ржавый не поверит', 'Маска — в окне задания', gate]) :
     ['sych', 'Найдите курьера Сыча на южной дороге к «Колесу»', 'Ржавый ждёт его третий день', [L09_SYCH_POS.x, L09_SYCH_POS.z]]);
   if (s.gateOpened && !s.blown && !s.completed) r.at = [...jobs.filter(j => !j[0]).map(j => j[1]), gate];
-  if (s.hasDisguise && !s.gateOpened) r.at.push([L09_OVERLOOK_POS.x, L09_OVERLOOK_POS.z]);
+  if (s.hasDisguise && !s.gateOpened && !s.blown && s.tries < 2) r.at.push([L09_OVERLOOK_POS.x, L09_OVERLOOK_POS.z]);
   r.story = 'На «Колесо» пускают только своих и курьера Сыча с Заставы. Сыч не дошёл. Его куртка, противогаз и дневник — способ войти в лагерь под чужим лицом.';
-  r.log = [f.wheel_sych && 'Ржавый рассказал про курьера Сыча', s.hasDisguise && 'Вещи Сыча у вас', s.gateOpened && 'Ржавый пропустил в ворота', s.stashLooted && 'Общак Короля вскрыт', s.prisonersFreed > 0 && `Пленных освобождено: ${s.prisonersFreed}`, s.zhgutEscorted && 'Жгут выведен', s.fuelSabotaged && 'Топливо испорчено'].filter((x): x is string => !!x);
-  if (s.hasDisguise && !s.gateOpened) r.ways = [['Под видом Сыча.', 'Пароль, кличка пса и противогаз. Второй смотрит с холма в бинокль.'], ['Силой.', 'Ржавый окликнет, потом стреляют все вышки.']];
+  r.log = [f.wheel_sych && 'Ржавый рассказал про курьера Сыча', s.hasDisguise && 'Вещи Сыча у вас', s.tries > 0 && (s.tries > 1 ? 'Ржавый раскрыл «Сыча» дважды' : 'Ржавый раскрыл «Сыча» у ворот'), s.gateOpened && 'Ржавый пропустил в ворота', s.stashLooted && 'Общак Короля вскрыт', s.prisonersFreed > 0 && `Пленных освобождено: ${s.prisonersFreed}`, s.zhgutEscorted && 'Жгут выведен', s.fuelSabotaged && 'Топливо испорчено'].filter((x): x is string => !!x);
+  if (s.hasDisguise && !s.gateOpened && s.tries < 2) r.ways = [['Под видом Сыча.', 'Пароль, кличка пса и противогаз. Второй смотрит с холма в бинокль.'], ['Силой.', 'Ржавый окликнет, потом стреляют все вышки.']];
   return r;
 };
 
@@ -289,7 +292,7 @@ const l01 = ({ legends: lg = {} }: QuestCtx): SideQuest | null => {
     b === 'sun' ? ['done', '«Солнце-2» даёт посёлку свет', ''] :
     open ? ['decide', `Решите судьбу «Изделия № 7» в чаше посёлка.${daysNote}`, 'Подойдите к бомбе и нажмите «действие». Решать лучше всем отрядом', BOMB] :
     ['talk', `Узнайте у шерифа Лаптева, что за бомба стоит в чаше посёлка.${daysNote}`, 'Бомбу без допуска шерифа не трогайте: ополчение стреляет. Брат Фитиль в часовне думает иначе', LAPTEV]);
-  r.story = 'Посреди посёлка «Изделие» тридцать лет лежит неразорвавшаяся бомба. Недавно она снова загудела. Шериф хочет её обезвредить, Свидетели Воронки ей молятся.';
+  r.story = 'Посреди посёлка «Изделие» двести лет лежит неразорвавшаяся бомба. Недавно она снова загудела. Шериф хочет её обезвредить, Свидетели Воронки ей молятся.';
   r.log = [daysLeft !== null && !r.done && `До развязки осталось дней: ${daysLeft}`, lg.izdelie_permit && 'Шериф Лаптев дал допуск к бомбе', lg.fitil_offer && 'Брат Фитиль предложил «освободить» бомбу', lg.izdelie_board && 'Мастер Ёлка отдала плату для взрывателя'].filter((x): x is string => !!x);
   if (!r.done) r.ways = [['Обезвредить.', 'Нужна Взрывчатка или Наука. Плата Мастера Ёлки упрощает дело.'], ['Взорвать.', 'Просит Брат Фитиль. Согласиться должен весь отряд.'], ['«Солнце-2».', 'Люк рядом с бомбой открывает пропуск из плёнки Зотова.'], ['Ничего не делать.', daysLeft !== null ? `Осталось дней: ${daysLeft}. Потом всё решится само.` : 'Через десять дней всё решится само.']];
   return r;
@@ -321,7 +324,7 @@ const l04 = ({ legends: lg = {} }: QuestCtx): SideQuest | null => {
   const r = q('l04', 'Почта Пустоши', lg.perk_postman ? ['done', 'Три письма дошли. Нюра считает вас почтальонами', ''] :
     ['bag', 'Разнесите письма из сумки Нюры адресатам', 'Адрес на конверте. Сумку и список писем открывает Нюра у почты Изделия', nyura]);
   r.story = 'Нюра «Марка» держит почту в Изделии. Писем у неё много, почтальонов нет: живые письма жителям долины и двести довоенных, которые так и не дошли.';
-  r.log = [lg.l04_newspaper && 'В довоенном ящике нашли газету 2077 года', lg.mail_van_unlocked && 'Нюра починила почтовый фургон'].filter((x): x is string => !!x);
+  r.log = [lg.l04_newspaper && 'В довоенном ящике нашли газету 2077 года', lg.mail_van_unlocked && 'Пятьдесят довоенных писем дошли, вы записаны в почтовой книге Нюры'].filter((x): x is string => !!x);
   return r;
 };
 const L06_END: Record<string, string> = { keep_alive: 'Ковчег живёт, Бабка Зоя выходит к подсолнухам', sell_syndicate: 'Семена проданы Синдикату', give_order: 'Семена отданы Ордену' };
@@ -347,7 +350,7 @@ const m03 = ({ flags: f }: QuestCtx): SideQuest | null => {
   const r = q('m03', 'Пожарный пикап',
     f.m03_done ? ['done', 'Красный пожарный «Фермер-56» на ходу и доехал до Ржавого Брода', ''] :
     f.m03_fixed ? ['drive', 'Доведите пожарный пикап до моста Ржавого Брода', 'На шоссе к северу могут выскочить рейдеры — держите руль и отстреливайтесь', M03_AT.bridge] :
-    got >= 3 ? ['repair', 'Все три детали собраны. Почините пожарный пикап у заправки', 'Подойдите к красному «Фермеру-56» рядом с Михалычем и нажмите «действие»', M03_AT.pickup] :
+    got >= 3 ? ['repair', 'Все три детали собраны. Почините пожарный пикап у заправки', 'Подойдите к выгоревшему пожарному «Фермеру-56» рядом с Михалычем и нажмите «действие»', M03_AT.pickup] :
     [`parts_${got}`, `Соберите детали для пожарного пикапа: ${got} из 3`, 'Нужны колесо в Солнечных Холмах, аккумулятор в школе № 1 и канистра на стоянке рейдеров']);
   if (!f.m03_fixed && !f.m03_done && got < 3) r.at = parts.filter(p => !p[0]).map(p => p[2]);
   r.story = 'У шоссе рядом с заправкой «Атом-Ойл» стоит старый красный пожарный пикап «Фермер-56». Механик Михалыч готов отдать машину, если собрать три узла и обкатать её до Брода.';

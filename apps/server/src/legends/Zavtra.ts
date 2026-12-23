@@ -188,7 +188,7 @@ export class ZavtraController {
     // Еженедельная прибыль от будки Оси Каплуна (Z05 ally)
     this.leg.onEffect('zavtra_z05_income', () => {
       if (this.leg.get('race_fixed') !== 'ally') return;
-      for (const p of this.room.players.values()) this.room.give(p, { [CHIP_ITEM_ID]: 150 }, 'Будка букмекера (Z05)');
+      this.room.reward({ [CHIP_ITEM_ID]: 150 }, 'Будка букмекера (Z05)');
       this.leg.scheduleIn('zavtra_z05_income', 7, 0, {
         kind: 'zavtra_z05_income',
         say: { who: 'Электроипподром', text: 'С вашей букмекерской будки поступила недельная доля: +150 жетонов.' },
@@ -1067,8 +1067,8 @@ export class ZavtraController {
       this.leg.set('guide7_companion', true);
       this.leg.set('zavtra_orbita_open', true);
       this.room.giveXp(900, 'Экскурсия для бедных (Гид-7 завербован)');
-      for (const pl of this.room.players.values()) this.room.give(pl, { zavtra_guidebook: 1 }, 'Гид-7');
-      this.say('Гид-7', 'Экскурсия окончена! Это было по-настоящему! Принимайте меня в банду — я открою вам любую служебную дверь Выставки!');
+      this.room.reward({ zavtra_guidebook: 1 }, 'Гид-7');
+      this.say('Гид-7', 'Экскурсия окончена! Это было по-настоящему! Путеводитель вам на память, а в «Орбите» скажите, что вы от меня: пропустят.');
     }
   }
 
@@ -1117,7 +1117,7 @@ export class ZavtraController {
       this.leg.setMany({ zavtra_entered: true, zavtra_entry_route: route });
       this.addVisitors(Math.max(1, this.room.players.size), 'Новый посетитель');
       this.room.giveXp(400, 'Входной билет в город «Прогресс»');
-      for (const pl of this.room.players.values()) this.giveChips(pl, 50, 'Приветственный бонус Выставки');
+      this.room.reward({ [CHIP_ITEM_ID]: 50 }, 'Приветственный бонус Выставки');
       this.say('Директор', `Товарищи посетители! Вы — ${this.visitorsCount.toLocaleString('ru-RU')}-й гость Выставки! Добро пожаловать в будущее!`);
     }
   }
@@ -1126,7 +1126,7 @@ export class ZavtraController {
     if (this.leg.get('card_champion')) return;
     this.leg.setMany({ card_champion: path === 'band_win' ? true : 'family', zavtra_orbita_open: true });
     const m = this.room.mission; if (m) { m.flags.z04_done = true; if (path === 'band_win') m.flags.z04_win = true; else m.flags.z04_family = true; m.flags.z04_seat = false; m.sync(); }
-    this.giveChips(p, path === 'band_win' ? 1500 : 800, 'Турнир арендаторов по «Секачу» (Z04)');
+    this.room.reward({ [CHIP_ITEM_ID]: path === 'band_win' ? 1500 : 800 }, 'Турнир арендаторов по «Секачу» (Z04)');
     this.room.giveXp(250, 'Секач по-крупному');
     this.say('Скарлетт «Сияние»', path === 'band_win'
       ? 'Двадцать лет никто не обыгрывал меня за этим столом… Что ж. Место в Совете арендаторов ваше. Выпьем.'
@@ -1248,7 +1248,7 @@ export class ZavtraController {
     if (this.z13.fragments.length >= 4 && !this.z13.tapeRestored) {
       this.z13.tapeRestored = true;
       this.leg.set('luchinsky_tape', true);
-      for (const pl of this.room.players.values()) this.room.give(pl, { luchinsky_tape_item: 1 }, 'Плёнка Лучинского');
+      this.room.reward({ luchinsky_tape_item: 1 }, 'Плёнка Лучинского');
       this.room.giveXp(2200, 'Голос настоящего Лучинского');
       this.say('Аркадий Лучинский (плёнка 23.10.2077)', '«Тот, кто придёт: открой ворота. Без билетов. Без счётчиков. Пусть будет праздник, за который никто не платит. А ленточку разрежьте вдвоём…»');
     }
@@ -1317,9 +1317,7 @@ export class ZavtraController {
     const def = ZAVTRA_ENDINGS[ending];
     this.leg.setMany({ opening_outcome: ending, z14_done: true });
     this.room.giveXp(4000, `Торжественное открытие (${def.title})`);
-    for (const pl of this.room.players.values()) {
-      this.room.give(pl, { opening_scissors: 1 }, 'Шар Шпиля (Z14)');
-    }
+    this.room.reward({ opening_scissors: 1 }, 'Шар Шпиля (Z14)');
 
     this.say('Вета Звонарёва (гимн «Утро»)', '«…Утро настанет над пыльной землёй — и солнце зажжётся для всех!» [Последний куплет звучит над всей долиной!]');
     this.say(`ФИНАЛ «ПРОГРЕССА» · ${def.title}`, def.epilogue);

@@ -8,7 +8,7 @@ type P = [number, number];
 export interface Spot { id: string; name: string; sub: string; x: number; z: number; r: number }
 export const SPOTS: Spot[] = [
   { id: 's_ferma', name: 'Колхоз «Заря»', sub: 'силосные башни и пустой коровник', x: 800, z: 168, r: 30 },
-  { id: 's_kino', name: 'Автокинотеатр «Звёздочка»', sub: 'сеанс идёт сто лет', x: 700, z: 490, r: 28 },
+  { id: 's_kino', name: 'Автокинотеатр «Звёздочка»', sub: 'сеанс идёт двести лет', x: 700, z: 490, r: 28 },
   { id: 's_karier', name: 'Песчаный карьер', sub: 'экскаватор так и не доехал до Выставки', x: 1390, z: 720, r: 32 },
   { id: 's_lager', name: 'Турбаза «Берёзка»', sub: 'путёвки по линии профсоюза', x: 440, z: 920, r: 30 },
   { id: 's_depo', name: 'Автобаза № 5', sub: 'здесь чинили автобусы шоссе № 7', x: 636, z: 906, r: 30 },

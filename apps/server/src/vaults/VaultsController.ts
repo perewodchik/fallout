@@ -546,7 +546,7 @@ export class VaultsController {
 
   private applyQuestOutcomeSideEffects(p: Player, questId: string, outcome: string) {
     if (questId === 'q156_bullies') this.setFlag('v156_bullies', true);
-    if (questId === 'q156_coffee') { this.setFlag('v156_coffee', true); this.giveVaultItems(p, { v156_pie: 2 }, 'Повар Тамара'); }
+    if (questId === 'q156_coffee') { this.setFlag('v156_coffee', true); this.room.reward({ v156_pie: 2 }, 'Повар Тамара'); }
     if (questId === 'q156_soil') this.setFlag('v156_soil', true);
     if (questId === 'q174_hodok') { this.setFlag('v174_hodok', 'escorted'); this.giveVaultItems(p, { v174_filter_heart: 1 }, 'Экспедиция ходока'); }
     if (questId === 'q174_exile') this.setFlag('v174_hodok', (outcome as VaultFlags['v174_hodok']) || 'returned');
@@ -596,9 +596,8 @@ export class VaultsController {
       this.setFlag('v156_gate_open', true);
       this.say('Ксения Вершинина', 'Отец ушёл в отставку. Мы будем открывать дверь постепенно — по дню в неделю.');
     } else {
-      const to = p ?? [...this.room.players.values()][0];
-      if (to) this.giveVaultItems(to, { caps: 300 }, 'Смотритель Вершинин');
-      this.say('Платон Вершинин', 'Тайна сохранена. Отряд становится нашим новым торговым связным у люка в овраге (+300 крышек).');
+      this.room.reward({ caps: 300 }, 'Смотритель Вершинин');
+      this.say('Платон Вершинин', 'Тайна сохранена. Вот триста крышек каждому, и забудьте дорогу к люку в овраге.');
     }
     this.sync();
     this.room.saveAll();
@@ -747,7 +746,7 @@ export class VaultsController {
         if (sp && this.quests.q156_soil?.status !== 'done') {
           if (!take(sp, 'v156_soil_bag')) { this.note(sp, 'Мешка земли у вас нет: живая земля — в овраге у люка.'); break; }
           this.completeQuest('q156_soil', 'bloom'); this.applyQuestOutcomeSideEffects(sp, 'q156_soil', 'bloom');
-          this.say('Садовница Оля', 'Сад зацветёт! Тамара обещала скидку героям.');
+          this.say('Садовница Оля', 'Сад зацветёт! Первый цветок назову в вашу честь, так и запишу на табличке.');
         }
         break;
       case 'v156_bullies':
@@ -896,7 +895,7 @@ export class VaultsController {
       if (this.flags.v174_hodok === 'ford_with_varya') this.say('Злата Арсеньевна', 'Правда о 2117 годе сказана вслух. Рябова сняла значок, Варя ушла. Смотреть за домом буду я. Дети помогут.');
       else this.say('Варя Рябова', 'Правда о 2117 годе сказана вслух. Мать ушла в отставку — я приму Устав по-честному.');
     } else if (outcome === 'blackmail') {
-      this.giveVaultItems(p, { caps: 250, pistol10: 1 }, 'Шантаж Рябовой');
+      this.room.reward({ caps: 250, pistol10: 1 }, 'Шантаж Рябовой');
       this.say('Евдокия Рябова', 'Забирайте крышки и пистолет… и пусть Варя никогда не узнает, кто вы.');
     } else {
       this.say('Убежище 174', 'Тайна яруса «Д» осталась за бетонной стеной.');
@@ -959,7 +958,7 @@ export class VaultsController {
       }
       this.setFlag('v189_syndicate', true);
       this.setFlag('v189_tuz_gone', true);
-      for (const pl of this.room.players.values()) this.giveVaultItems(pl, { caps: 1000 }, 'Посланник «Туз» (Синдикат)');
+      this.room.reward({ caps: 1000 }, 'Посланник «Туз» (Синдикат)');
       this.completeQuest('q189_ace', 'heist'); this.applyQuestOutcomeSideEffects(p, 'q189_ace', 'heist');
     }
     this.setFlag('v189_automat', outcome);
@@ -967,7 +966,7 @@ export class VaultsController {
     const msgs: Record<typeof outcome, string> = {
       fair: 'Подкрутка разоблачена при всех! Вывеска меняется на «СЛУЧАЙ — ЧЕСТНЫЙ», веса мастей 25/25/25/25.',
       fair_quiet: 'Кулачок заменён тихо вдвоём: Автомат стал честным, Ася гордится отрядом!',
-      rigged_band: 'Автомат перенастроен на бланк отряда! Лучшие номера и скидки ваши, но Ася отворачивается.',
+      rigged_band: 'Автомат перенастроен на бланк отряда! Теперь судьба подыгрывает вам, а Ася отворачивается.',
       stolen: 'Автомат Судьбы вывезен в казино «Звёздный Луч»! Отряд получил 1000 крышек от «Туза».',
     };
     this.say('Убежище 189', msgs[outcome]);

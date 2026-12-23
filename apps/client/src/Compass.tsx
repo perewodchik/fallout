@@ -4,7 +4,7 @@ import { INTERACT, ES, S, PLACES, levelAt, vaultGoal } from '@db/shared';
 import { flagOn, net } from './net';
 import { look } from './input';
 import { phosphor } from './settings';
-import { tracked } from './Toasts';
+import { hereQuest, tracked } from './Toasts';
 import { interactHidden, roomTasks, goal2 } from './MissionHud';
 
 const W = 460, H = 46, FOV = Math.PI * 0.95;
@@ -18,7 +18,7 @@ export function goals(lv = levelAt(net.me.x)): { x: number; z: number }[] {
   if (q.stage === S.exit) return lv === 1 ? [{ x: 0, z: -24 }] : [];
   const g2 = goal2();
   if (g2) {   // на поверхности — только выбранное в браслете задание
-    if (lv !== 4) return [];
+    if (lv !== 4) return lv === levelAt(net.me.x) ? (hereQuest()?.at ?? []).map(([x, z]) => ({ x, z })) : [];
     return (tracked()?.at ?? g2.at).map(([x, z]) => ({ x, z }));
   }
   return INTERACT.filter(i => i.stages.includes(q.stage) && levelAt(i.x) === lv && !i.shop && !i.board && !i.bench && (!i.place || i.id === 'order_wreck' && !q.flags.order_core) && i.id !== 'event' && (!i.needs || flagOn(i.needs)) && !interactHidden(i) && vaultGoal(i.id, q.stage, q.flags, lv) !== false);

@@ -1,7 +1,7 @@
 // Серверный контроллер сюжетных заданий M03 «Пожарный пикап», M06 «Своя заправка», M07 «Король Покрышек» и M08 «Кассеты Веры».
 // Общие данные — packages/shared/src/legends/storyMissions.ts; журнал — packages/shared/src/quests.ts.
 import {
-  ENEMIES, ES, M03_AT, M03_CHASE_RAIDERS, M03_FUEL_RAIDERS, M06_AT, M06_RAID_SPAWNS, M06_SQUATTERS,
+  ENEMIES, ES, FIRE_CAR, M03_AT, M03_CHASE_RAIDERS, M03_FUEL_RAIDERS, M06_AT, M06_RAID_SPAWNS, M06_SQUATTERS,
   M07_AT, M07_HEIR_GUARDS, M07_RACE_POINTS, M07_RACE_TIME, PS, S, STATION, VERA_TAPES,
   addItems, levelAt, powerOf, type Interactable,
 } from '@db/shared';
@@ -64,7 +64,7 @@ export class StoryMissions {
 
     // M03: доехать на починенном пикапе до моста Ржавого Брода
     if (f.m03_fixed && !f.m03_done) {
-      const atBridge = ps.some(p => this.r.garage.of(p.id)?.[0].type === 'farmer' && Math.hypot(p.s.x - M03_AT.bridge[0], p.s.z - M03_AT.bridge[1]) < 40);
+      const atBridge = ps.some(p => this.r.garage.of(p.id)?.[0].id === FIRE_CAR && Math.hypot(p.s.x - M03_AT.bridge[0], p.s.z - M03_AT.bridge[1]) < 40);
       if (atBridge) this.completeM03();
     }
 
@@ -111,7 +111,7 @@ export class StoryMissions {
       }
     }
     // Починить и усилить пожарный пикап (PARKING[0])
-    const car = this.r.garage.cars[0];
+    const car = this.r.garage.cars[FIRE_CAR - 1];
     if (car) {
       car.gone = 0; car.fuse = 0; car.hp = car.def.hp;
     }
@@ -131,7 +131,7 @@ export class StoryMissions {
     if (this.f.m03_done) return;
     this.set('m03_done');
     this.r.legends.setMany({ m03_done: true, perk_driving: true });
-    for (const p of this.r.players.values()) this.r.give(p, { caps: 120 }, 'Пожарный пикап');
+    this.r.reward({ caps: 120 }, 'Пожарный пикап');
     this.r.giveXp(400, 'Пожарный пикап «Фермер-56»');
     this.m.say('Механик Михалыч', 'Отличная езда! Красный «Фермер-56» теперь ваш насовсем. Держите перк «Вождение» и сто двадцать крышек на бензин.');
   }
@@ -219,7 +219,7 @@ export class StoryMissions {
     f.m06_raid_active = false;
     this.set('m06_done');
     this.r.legends.setMany({ m06_done: true, base_claimed: true, h1_unlocked: true });
-    for (const p of this.r.players.values()) this.r.give(p, { caps: 200 }, 'Своя заправка');
+    this.r.reward({ caps: 200 }, 'Своя заправка');
     addItems(this.r.base.stock, { steel: 20, wood: 15, concrete: 15, elec: 4, copper: 6 });
     this.r.broadcast('base', this.r.base.full());
     this.r.giveXp(800, 'Своя заправка «Атом-Ойл»');
@@ -288,12 +288,10 @@ export class StoryMissions {
     const outcome: M07Outcome = f.m07_race_won ? 'race' : f.m07_deal_ok ? 'deal' : f.m07_sabotaged ? 'sabotage' : f.m07_heir_ok ? 'heir_trade' : 'storm';
     f.m07_started = true; f.m07_catalyst = true; f.m07_done = true;
     this.r.legends.setMany({ m07_outcome: outcome, m07_catalyst: true });
-    for (const q of this.r.players.values()) {
-      this.r.give(q, { catalyst_zhivitsa: 1, luchinskaya_waybill: 1, caps: 600 }, 'Катализатор ЖИВИЦЫ');
-    }
+    this.r.reward({ catalyst_zhivitsa: 1, luchinskaya_waybill: 1, caps: 600 }, 'Катализатор ЖИВИЦЫ');
     if (outcome === 'storm') {
       this.r.legends.set('m07_buggy_trophy', true);
-      this.r.give(p, { steel: 15, elec: 3 }, 'Трофейный багги Короля');
+      this.r.reward({ steel: 15, elec: 3 }, 'Багги Короля на запчасти');
     }
     this.r.giveXp(1200, 'Король Покрышек');
     this.m.sync();

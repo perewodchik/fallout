@@ -106,7 +106,7 @@ export class Economy {
   finish(id: string) {
     const j = this.jobs.find(x => x.id === id)!, def = JOBS.find(x => x.id === id)!, r = this.room;
     j.state = 'done'; j.t = this.m.t + JOB_COOLDOWN;
-    for (const p of r.players.values()) r.give(p, { caps: def.caps }, 'заказ');
+    r.reward({ caps: def.caps }, 'заказ');
     r.giveXp(def.xp, def.title);
     this.m.say('Доска заказов', `Заказ выполнен: ${def.title} (+${def.caps} крышек каждому)`);
     this.m.sync(); r.saveAll();

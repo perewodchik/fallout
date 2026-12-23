@@ -148,13 +148,13 @@ export class Volna {
     if (end === 'volna_job' && !f.volna_asked) this.set('volna_asked');
     if (end === 'volna_lamp' && !f.volna_lamp) this.set('volna_lamp');
     if (end === 'volna_tape' && !f.volna_tape) {
-      for (const p of all) this.r.give(p, { tape4: 1, vinyl_twist: 1, caps: 250 }, 'студия «Волны»');
+      this.r.reward({ tape4: 1, vinyl_twist: 1, caps: 250 }, 'студия «Волны»');
       this.r.giveXp(600, 'Голос Пустоши'); this.set('volna_tape');
     }
     if (end.startsWith('volna_voice_') && !f[end]) {   // живые голоса для Веры
       this.r.giveXp(60, 'Голос для эфира'); this.set(end); const n = VERA_VOICES.filter(v => f[`volna_voice_${v}`]).length;
       if (n < VERA_VOICES.length) this.m.say('Кривой Лёня', `Записал! Живых голосов: ${n} из ${VERA_VOICES.length}.`);
-      else { for (const p of all) this.r.give(p, { caps: 200, honey: 1, stim: 1 }, 'от всей долины'); this.r.giveXp(300, 'Хор долины'); this.m.say('Кривой Лёня', 'Все четверо! Я послушал подряд и сижу, молчу. А я, между прочим, диджей.'); }
+      else { this.r.reward({ caps: 200, honey: 1, stim: 1 }, 'от всей долины'); this.r.giveXp(300, 'Хор долины'); this.m.say('Кривой Лёня', 'Все четверо! Я послушал подряд и сижу, молчу. А я, между прочим, диджей.'); }
     }
     if (end === 'volna_reply' && !f.volna_reply) { this.r.giveXp(400, 'Вера жива'); this.m.say('Кривой Лёня', 'Слышали? «Долина, я вас слышу». Я это теперь вместо заставки ставить буду.'); this.set('volna_reply'); }
   }

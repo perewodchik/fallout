@@ -52,9 +52,10 @@ test('печать облигаций: три партии в день', () => {
   const { r, p } = room(), u = r.legends.union; p.inv.union_print_plate = 1; const got = [1, 2, 3, 4].map(() => u.r02PrintCounterfeit(p));
   assert.deepEqual(got, [true, true, true, false]); r.worldDay++; assert.equal(u.r02PrintCounterfeit(p), true);
 });
-test('L09: раскрыли у ворот — на другой день можно снова; общак без прикрытия закрыт', () => {
-  const { r, p } = room(), md = r.legends.mednogorsk; md.l09HasDisguise = true; md.l09GateBlown(); assert.ok(md.l09Blown);
-  md.update(0.1); assert.ok(md.l09Blown, 'в тот же день — нет'); r.worldDay++; md.update(0.1); assert.ok(!md.l09Blown); md.l09PassGate(p, 0); assert.ok(md.l09Active);
+test('L09: раскрыли у ворот — на другой день можно снова, но труднее; общак без прикрытия закрыт', () => {
+  const { r, p } = room(), md = r.legends.mednogorsk; (md as any).l09HasDisguise = (md as any).l09WearingMask = true; md.l09GateBlown(); assert.ok(md.l09Blown);
+  md.update(0.1); assert.ok(md.l09Blown, 'в тот же день — нет'); r.worldDay++; md.update(0.1); assert.ok(!md.l09Blown); assert.equal(r.mission.towns.startNode('wheel_rzhavy'), 'again');
+  r.mission.towns.endDialog('wheel_rzhavy', 'l09_gate_again', p); assert.ok(md.l09Active); assert.equal(md.l09Suspicion, 50);
   const b = room(), m2 = b.r.legends.mednogorsk; b.p.inv.king_key = 1; m2.l09LootStash(b.p); assert.ok(!m2.l09StashLooted);
   b.r.mission.flags.kingDead = true; m2.l09LootStash(b.p); assert.ok(m2.l09StashLooted);
 });

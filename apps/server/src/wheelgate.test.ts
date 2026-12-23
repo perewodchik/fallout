@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WorldRoom } from './WorldRoom.ts';
 WorldRoom.saveDir = null;
-import { DEFAULT_LOOK, DEFAULT_PROFILE, SERVER_HZ, ES, S, ENEMIES, PLACE_DIALOGS } from '@db/shared';
+import { DEFAULT_LOOK, DEFAULT_PROFILE, SERVER_HZ, ES, S, ENEMIES, PLACE_DIALOGS, sideQuests } from '@db/shared';
 
 function room() {
   const r = new WorldRoom() as any;
@@ -57,4 +57,22 @@ test('Ржавый: каждая реплика ведёт в существую
   const at = (node: string) => tree[node].options!.findIndex(o => o.ok === 'sych_dog');
   assert.notEqual(at('sych'), at('sych_wrong'), 'верный пароль не на том же месте');
   void ES;
+});
+
+test('L09: второй провал сжигает маску, дальше — силой; дело закрывается без Сыча, вдвоём', () => {
+  const { r, p } = room(), T = r.mission.towns, md = r.legends.mednogorsk;
+  r.onJoin({ sessionId: 'b', send: () => {} }, { name: 'b', look: DEFAULT_LOOK, profile: DEFAULT_PROFILE });
+  const step = () => sideQuests({ flags: r.mission.flags, legends: r.legends.flags, l09: md.view('a').l09 }).find(q => q.id === 'borrowed')!;
+  md.l09LootSych(p); assert.equal(step().step, 'gate');
+  T.endDialog('wheel_rzhavy', 'l09_gate_blown', p); md.update(0.1); assert.equal(step().step, 'wait');
+  md.restore(JSON.parse(JSON.stringify(md.save())));
+  r.worldDay++; md.update(0.1); assert.equal(step().step, 'again'); assert.equal(T.startNode('wheel_rzhavy'), 'again');
+  T.endDialog('wheel_rzhavy', 'l09_gate_blown', p); r.worldDay++; md.update(0.1);
+  assert.equal(step().step, 'king'); assert.equal(T.startNode('wheel_rzhavy'), 'start', 'мирные пути M07 не закрыты');
+  T.endDialog('wheel_rzhavy', 'l09_gate', p); assert.ok(!md.isL09Undercover(), 'третьего раза нет');
+  md.l09FreePrisoner(p); assert.equal(md.l09PrisonersFreed, 0, 'при живом Короле клетки под охраной');
+  r.mission.flags.kingDead = true; md.update(0.1); assert.equal(step().step, 'force');
+  put(p, 312, -8); md.update(0.1); for (let i = 0; i < 3; i++) md.l09FreePrisoner(p); md.l09TalkZhgut(p); assert.equal(md.l09Suspicion, 0);
+  put(p, 380, 0); put(r.players.get('b'), 380, 2); md.update(0.1);
+  assert.equal(step().step, 'done'); assert.equal(r.legends.get('l09_outcome'), 'force');
 });

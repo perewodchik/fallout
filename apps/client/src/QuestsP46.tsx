@@ -905,7 +905,7 @@ function MailHud({ data }: { data: MsgMail }) {
         {tab === 'prewar' && (
           <div>
             <div style={cardStyle}>
-              <div>ВЕХА 50 ПИСЕM: {st.vanUnlocked ? 'ФУРГОН «ПОЧТА» ОТКРЫТ ✓' : `${st.completedPrewar.length}/${PREWAR_VAN_MILESTONE} до фургона «Почта»`}</div>
+              <div>ВЕХА 50 ПИСЕM: {st.vanUnlocked ? 'ПОЛСОТНИ ДОШЛИ ✓' : `${st.completedPrewar.length}/${PREWAR_VAN_MILESTONE} до записи в почтовой книге · 300 опыта`}</div>
               <div className="pwrbar" style={{ marginTop: 4 }}>
                 <b style={{ width: `${Math.min(100, Math.round((st.completedPrewar.length / PREWAR_VAN_MILESTONE) * 100))}%` }} />
               </div>

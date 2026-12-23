@@ -1,7 +1,7 @@
 // Клиентский модуль M6.5 П7–П12 (Медногорская линия: L02, L08, L09, L05, L10).
 // Экспортирует:
 // 1) Mednogorsk3D() — многодетальные процедурные 3D-модели:
-//    — 60-метровая тарелка радиотелескопа «Око» с вращающейся чашей, фермами, бункером и лебёдками (вопрос #5)
+//    — 23-метровая тарелка радиотелескопа «Око» с вращающейся чашей, фермами, бункером и лебёдками (вопрос #5)
 //    — кружащая стая птиц-трещоток с анимированными крыльями (вопрос #6)
 //    — школа и робот-учитель Алтын — School.tsx; силовая броня «Витязь» — та же, что у игрока (char/power.ts)
 //    — радиовышка «Волна» с импульсами финального эфира (L10)
@@ -100,7 +100,7 @@ function makeDishTexture() {
 const OKO_SNAGS: P[] = ([[-14, -12, 1.15], [15, -10, 1.3], [13, 12, 0.95], [-16, 10, 1.2], [6, -15, 1.05], [-7, 15, 1.1]] as const).map(([x, z, s], i) => [OKO_POS.x + x, OKO_POS.z + z, i * 1.7, s]);
 
 // ============================================================================
-// 1. РАДИОТЕЛЕСКОП «ОКО» (L02, 60-метровый класс, вращающаяся чаша + фермы + бункер)
+// 1. РАДИОТЕЛЕСКОП «ОКО» (L02, чаша 23 м, вращающаяся чаша + фермы + бункер)
 // ============================================================================
 
 function OkoTelescope({ l02 }: { l02?: MsgMednogorsk['l02'] }) {
@@ -185,7 +185,7 @@ function OkoTelescope({ l02 }: { l02?: MsgMednogorsk['l02'] }) {
         <mesh position-y={8.4} rotation-z={Math.PI / 2} material={steel} castShadow><cylinderGeometry args={[0.42, 0.42, 8.4, 14]} /></mesh>
         <mesh position={[0, 7.6, -1.4]} rotation-y={Math.PI / 2} material={redSteel}><torusGeometry args={[2.6, 0.22, 8, 20, Math.PI]} /></mesh>
 
-        {/* Поворотная по углу места чаша 60-метрового класса */}
+        {/* Поворотная по углу места чаша, 23 м в поперечнике */}
         <group ref={elRef} position-y={8.4}>
           {/* Тыловая силовая ступица */}
           <mesh position-y={0.5} material={steel} castShadow><cylinderGeometry args={[2.6, 3.2, 1.2, 16]} /></mesh>
@@ -610,10 +610,10 @@ function FinderPanel({ s: { readings, tri }, send }: { s: MsgMednogorsk['l02']; 
 
 /** L09: прикрытие на «Колесе» — что сделать, как успокоить рейдеров, и дневник Сыча на отдельной вкладке */
 function CoverPanel({ s, send }: { s: MsgMednogorsk['l09']; send: Send }) {
-  const [tab, setTab] = useState<'job' | 'diary'>('job'), act = (kind: string) => send({ do: 'l09_camp_action', kind }), hot = s.suspicion >= 70, half = { A: 'верхняя половина', B: 'нижняя половина', both: 'обе половины' }[s.diaryHalf], inside = s.active && !s.blown;
+  const [tab, setTab] = useState<'job' | 'diary'>('job'), act = (kind: string) => send({ do: 'l09_camp_action', kind }), hot = s.suspicion >= 70, half = { A: 'верхняя половина', B: 'нижняя половина', both: 'обе половины' }[s.diaryHalf], inside = s.active && !s.blown && !s.force;
   const diary = s.diaryPages.map(pg => <div key={pg.id} className="diarypage"><b>{pg.title}</b><p>{pg.body}</p></div>);
   return (
-    <Plain title="БАЗА «КОЛЕСО»" sub={s.completed ? 'дело закрыто' : s.blown ? 'вас раскрыли' : s.hasDisguise ? 'вы — курьер Сыч' : 'без маскировки'} foot={s.diaryHalf === 'both' ? 'Ответы на проверки ищите в дневнике' : `У вас ${half} дневника, вторая у напарника. Подсказывайте друг другу`} close={() => send({ do: 'l09_close' })}>
+    <Plain title="БАЗА «КОЛЕСО»" sub={s.completed ? 'дело закрыто' : s.force ? 'Короля больше нет' : s.blown ? 'вас раскрыли' : s.tries > 1 ? 'маска раскрыта' : s.hasDisguise ? 'вы — курьер Сыч' : 'без маскировки'} foot={s.diaryHalf === 'both' ? 'Ответы на проверки ищите в дневнике' : `У вас ${half} дневника, вторая у напарника. Подсказывайте друг другу`} close={() => send({ do: 'l09_close' })}>
       <Meter name="Подозрение" v={s.suspicion} bad={hot} />
       {s.activeCheck ? <>
         <p className="lead"><b>{s.activeCheck.asker}:</b> {s.activeCheck.question}</p>
@@ -623,8 +623,8 @@ function CoverPanel({ s, send }: { s: MsgMednogorsk['l09']; send: Send }) {
       </> : <>
         <div className="plaintabs"><button className={tab === 'job' ? 'on' : ''} onClick={() => setTab('job')}>Что делать</button><button className={tab === 'diary' ? 'on' : ''} onClick={() => setTab('diary')}>Дневник Сыча</button></div>
         {tab === 'diary' ? (diary.length ? diary : <p className="lead">Дневника нет. Он был у курьера Сыча.</p>) : <>
-          <p className="lead">{s.completed ? 'Вы ушли с «Колеса». Возвращаться в маске Сыча больше незачем.' : s.blown ? 'Маска не помогла, лагерь поднял тревогу. Отбивайтесь и уходите.' : !s.hasDisguise ? 'Запись в журнале КПП: «Пропускать только своих и курьера Сыча по паролю». В своей одежде вас не пустят — найдите вещи курьера Сыча на дороге к югу от ворот (куртка, маска и порванный дневник).' : !s.gateOpened ? `У ворот поговорите с привратником Ржавым. Он спросит пароль («${L09_GATE_PASS}») и кличку пса Сыча: она в дневнике.` : 'Вы внутри. Сделайте, что нужно, и уходите, пока подозрение ниже 70%.'}</p>
-          {s.hasDisguise && !s.completed && <LegRow name={s.wearingMask ? 'Маска надета' : 'Маска снята'} note="Без маски вас узнают" label={s.wearingMask ? 'Снять' : 'Надеть'} go={() => send({ do: 'l09_toggle_mask' })} />}
+          <p className="lead">{s.completed ? 'Вы ушли с «Колеса». Возвращаться в маске Сыча больше незачем.' : s.force ? 'Короля нет, и прятаться незачем. Заберите, за чем пришли, и уходите через ворота.' : s.blown ? (s.active ? 'Маска не помогла, лагерь поднял тревогу. Отбивайтесь и уходите.' : 'Вас раскрыли у ворот. До завтра к «Колесу» лучше не подходить.') : s.tries > 1 ? 'Ржавый раскрыл Сыча дважды. Маска больше не поможет: пока жив Король, клетки под охраной.' : s.tries && !s.gateOpened && s.hasDisguise ? 'Пароль на воротах сменили. Уговорите Ржавого (Красноречие 45) или заплатите 100 крышек. Второй провал будет последним.' : !s.hasDisguise ? 'Запись в журнале КПП: «Пропускать только своих и курьера Сыча по паролю». В своей одежде вас не пустят — найдите вещи курьера Сыча на дороге к югу от ворот (куртка, маска и порванный дневник).' : !s.gateOpened ? `У ворот поговорите с привратником Ржавым. Он спросит пароль («${L09_GATE_PASS}») и кличку пса Сыча: она в дневнике.` : 'Вы внутри. Сделайте, что нужно, и уходите, пока подозрение ниже 70%.'}</p>
+          {s.hasDisguise && !s.completed && !s.force && s.tries < 2 && <LegRow name={s.wearingMask ? 'Маска надета' : 'Маска снята'} note="Без маски вас узнают" label={s.wearingMask ? 'Снять' : 'Надеть'} go={() => send({ do: 'l09_toggle_mask' })} />}
           {s.gateOpened && <><h4>Дела на базе</h4>
             {([['Общак Короля', 'Под троном. Нужен Взлом 60 или ключ', s.stashLooted ? 'забрали' : ''], ['Пленные', 'В клетках', `${s.prisonersFreed} из ${L09_PRISONERS_TOTAL}`], ['Поэт Жгут', 'Поговорите с ним и уведите', s.zhgutEscorted ? 'ушёл с вами' : s.zhgutTalked ? 'согласен' : ''], ['Топливо в гараже', 'Песок в цистернах', s.fuelSabotaged ? 'испорчено' : '']] as const).map(([n, t, d]) => <div key={n} className="plainrow"><div><b>{n}</b><small>{t}</small></div><span>{d || 'не сделано'}</span></div>)}</>}
           {inside && <><h4>Успокоить рейдеров</h4>

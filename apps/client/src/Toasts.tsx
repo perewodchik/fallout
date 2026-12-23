@@ -1,7 +1,7 @@
 // Всплывашки: новое задание и его шаги, выполнено, новый уровень — крупно сверху; опыт за врагов и дела — слева, с полосой до уровня.
 import { useEffect, useRef, useState } from 'react';
-import { CH1_LAST, JOBS, jobPlaces, xpTotal, sideQuests, type SideQuest } from '@db/shared';
-import { net } from './net';
+import { CH1_LAST, JOBS, jobPlaces, xpTotal, sideQuests, levelAt, vaultHere, type SideQuest } from '@db/shared';
+import { flagOn, net } from './net';
 import { kb } from './input';
 import { sfx } from './sfx';
 import { modalOpen } from './Pause';
@@ -18,6 +18,14 @@ export const tracked = (): SideQuest | null => {
   if (track.id.startsWith('job:')) { const j = q.jobs?.find(j => `job:${j.id}` === track.id && j.state === 'active'), d = j && JOBS.find(d => d.id === j.id); return d ? { id: track.id, title: d.title, step: 'go', goal: d.text, hint: '', at: jobPlaces([j!]) } : null; }
   return questsNow().find(x => x.id === track.id && !x.done) ?? null;
 };
+
+/** Цель места, пока отряд внутри Убежища 156, 163, 174 или 189; снаружи и когда дела кончились — null */
+export const hereQuest = (): SideQuest | null => {
+  if (net.quest.done || net.quest.stage <= CH1_LAST || levelAt(net.me.x) < 6) return null;
+  const v = net.vaults; return vaultHere(net.me, { flag: k => v?.flags?.[k] ?? (flagOn(k) || undefined), worldTime: net.worldTimeNow(), dream: v?.v163 });
+};
+/** Что показывать справа сверху и на компасе: цель места важнее выбранного в браслете */
+export const shownQuest = () => hereQuest() ?? tracked();
 
 interface Toast { id: number; kind: 'new' | 'step' | 'done' | 'level'; head: string; title: string; text: string }
 interface Xp { id: number; n: number; why: string; at: number }

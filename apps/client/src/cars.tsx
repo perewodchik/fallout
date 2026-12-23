@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { garageShut, CARS, CAR_ENTER, CAR_FIX, PS, RAMPS, carLocal, carSpeed, groundAt, levelAt, roughAt, terrainAt, type CarType } from '@db/shared';
+import { garageShut, fireCarDead, FIRE_CAR, FIRE_CAR_DEAD, CARS, CAR_ENTER, CAR_FIX, PS, RAMPS, carLocal, carSpeed, groundAt, levelAt, roughAt, terrainAt, type CarType } from '@db/shared';
 import { carModel } from './carModels';
 import { look, kb } from './input';
 import { flagOn, net, type CarView } from './net';
@@ -129,15 +129,17 @@ function doorAt(car: number, side: number): number {
 /** Двери: лист на петлях и тёмный проём под ним — видны, только пока открыты. [x борта, от, до (z), низ, верх] */
 const DOORS: Partial<Record<CarType, [number, number, number, number, number]>> = { farmer: [0.905, -0.72, 0.42, 0.48, 1.12], kometa: [0.955, -0.84, 0.2, 0.34, 0.93] };
 
-/** Машина, в которую можно сесть сейчас */
+/** Пожарный пикап до ремонта: рядом виден, но не заводится */
+export const carDead = (id: number) => fireCarDead(id, flagOn);
+/** Ближайшая машина: в неё можно сесть, а если она не на ходу (carDead) — подсказка скажет почему */
 export const nearCar = () => chosen<CarView>('car');
 source('car', () => { const c = levelAt(net.me.x) === 4 ? closestCar() : null; return c ? [{ x: c.view.x, z: c.view.z, d: carGap, v: c }] : []; });
 let carGap = 0;
 function closestCar(): CarView | null {
-  if (net.vitals.state !== PS.Ok || net.vitals.carrying || net.seatOf(net.id)) return null; let best: CarView | null = null, bd = CAR_ENTER;
+  if (net.vitals.state !== PS.Ok || net.vitals.carrying || net.seatOf(net.id)) return null; let best: CarView | null = null, bd = CAR_ENTER, bad = true;
   for (const c of net.cars.values()) {
     if (c.view.fire || !c.view.seats.includes(0) || garageShut(c.view, net.me)) continue; const d = CARS[c.type], [a, b] = carLocal(c.view, net.me.x, net.me.z), g = Math.hypot(Math.max(0, Math.abs(a) - d.hw), Math.max(0, Math.abs(b) - d.hl));
-    if (g < bd) { bd = carGap = g; best = c; }
+    const no = carDead(c.id); if (g < CAR_ENTER && (g < bd ? !no || bad : bad && !no)) { bd = carGap = g; best = c; bad = no; }   // машина на ходу важнее сломанной
   }
   return best;
 }
@@ -210,7 +212,9 @@ function Car({ id, type }: { id: number; type: CarType }) {
       // колесо стоит на земле под собой, а не на плоскости машины; в воздухе провисает
       if (close) { v3.set(w.x, 0, -w.f).applyEuler(root.current.rotation).add(root.current.position); g.position.y = THREE.MathUtils.damp(g.position.y, w.y + (f.ground ? THREE.MathUtils.clamp(groundAt(v3.x, v3.z) - v3.y, -0.14, 0.14) : -0.1), 18, dt); } g.rotation.y = w.steer ? -p.steer * d.turn * 0.95 : 0; g.children[0].rotation.x = p.spin / w.r; });
     [-1, 1].forEach((s, i) => { const g = doors.current[i], h = holes.current[i]; if (!g || !h) return; const v = doorAt(id, s); g.visible = h.visible = v > 0.01; g.rotation.y = s * v * 1.1; });
-    if (type === 'farmer') { const crown = flagOn('car_paint_crown'); if (paint.userData.crown !== crown) { paint.userData.crown = crown; paint.userData.u.uA.value.set(crown ? PAL.navy : PAINT.farmer.a); paint.userData.u.uB.value.set(crown ? PAL.mustard : PAINT.farmer.b); } }   // краска «Корона» за гонку Короля (М07)
+    if (id === FIRE_CAR) {   // пожарный: до ремонта выгоревший и ржавый, после — красный; «Корона» его не перекрашивает
+      const dead = carDead(id); if (paint.userData.dead !== dead) { paint.userData.dead = dead; paint.userData.u.uA.value.set(dead ? PAL.coral : PAL.danger); paint.userData.u.uB.value.set(PAL.cream); paint.userData.u.uRust.value = dead ? 0.95 : 0.3; }
+    } else if (type === 'farmer') { const crown = flagOn('car_paint_crown'); if (paint.userData.crown !== crown) { paint.userData.crown = crown; paint.userData.u.uA.value.set(crown ? PAL.navy : PAINT.farmer.a); paint.userData.u.uB.value.set(crown ? PAL.mustard : PAINT.farmer.b); } }   // краска «Корона» за гонку Короля (М07)
     const on = !!f.seats[0], hurt = 1 - f.hp; paint.userData.u.uHurt.value = f.fire ? 1 : Math.max(0, hurt - 0.15); head.emissiveIntensity = on ? 3 : 0.15; tail.emissiveIntensity = on ? f.brake || f.hand ? 3.5 : 0.9 : 0.2;
     // пыль из-под колёс, выхлоп, дым повреждений, огонь форсажа и пожар
     const v = Math.abs(p.speed), slip = Math.abs(f.vx * Math.cos(p.yaw) - f.vz * Math.sin(p.yaw)), near = Math.hypot(p.x - net.me.x, p.z - net.me.z) < 90, rough = roughAt(p.x, p.z);
@@ -298,7 +302,8 @@ export function Cars() {
     if (f.k !== 'car') return; const c = net.cars.get(f.id); if (!c) return; const { x, z } = c.view, mine = net.seatOf(net.id)?.[0].id === f.id, v = f.v ?? 0, s = (n: Sfx, vol = 1) => mine ? sfx(n, 0, 0, vol) : at(n, x, z, vol);
     if (f.what === 'in') s('doorSlam', 0.6);
     if (f.what === 'out') s('close', 0.9);
-    if (f.what === 'horn') s(`horn_${c.type === 'bus' ? 'farmer' : c.type}`, 0.75);
+    if (f.what === 'horn' && c.id === FIRE_CAR) s('siren', 0.5);   // пожарная сирена
+    else if (f.what === 'horn') s(`horn_${c.type === 'bus' ? 'farmer' : c.type}`, 0.75);
     if (f.what === 'fix') { s('metalHit', 0.8); setTimeout(() => s('clank', 0.5), 250); }
     if (f.what === 'crash') { s('metalHit', Math.min(1.3, 0.4 + v / 14)); s('clank', Math.min(1.2, v / 14)); }
     if (f.what === 'land') s('clank', 0.5);
@@ -314,7 +319,7 @@ export function Cars() {
 let satAt = 0;
 export function CarHud() {
   const seat = net.seatOf(net.id ?? ''); if (net.panel || net.dlg.node || useUI.getState().pip) return null;
-  if (!seat) { const c = levelAt(net.me.x) === 4 ? nearCar() : null; satAt = performance.now(); return c ? <div className="prompt carprompt"><kbd>{kb('KeyE')}</kbd> {c.view.seats[0] ? 'сесть пассажиром' : 'за руль'}: {CARS[c.type].name}</div> : null; }
+  if (!seat) { const c = levelAt(net.me.x) === 4 ? nearCar() : null; satAt = performance.now(); return c ? <div className="prompt carprompt"><kbd>{kb('KeyE')}</kbd> {carDead(c.id) ? FIRE_CAR_DEAD : <>{c.view.seats[0] ? 'сесть пассажиром' : 'за руль'}: {CARS[c.type].name}</>}</div> : null; }
   const [c, i] = seat, d = CARS[c.type], f = c.frames[c.frames.length - 1], v = Math.round(Math.abs(poses.get(c.id)?.speed ?? 0) * 3.6), nitro = net.drive?.s.nitro ?? f.nitro, steel = net.inv.items[CAR_FIX.item] ?? 0;
   const bar = (k: number, n = 14) => <span className="segs">{Array.from({ length: n }, (_, j) => <i key={j} className={j < Math.round(k * n) ? 'on' : ''} />)}</span>;
   return (
@@ -323,7 +328,7 @@ export function CarHud() {
       <label>КОРПУС {bar(f.hp)}</label>{i === 0 && <label>ФОРСАЖ {bar(nitro)}</label>}
       {f.fire && <strong>ГОРИМ! [{kb('KeyE')}] — НАРУЖУ</strong>}</div>
       {!f.fire && performance.now() - satAt < 9000 && <div className="carkeys">{i === 0
-        ? <><kbd>{kb('KeyW')}</kbd><kbd>{kb('KeyS')}</kbd> газ, тормоз <kbd>{kb('Space')}</kbd> ручник <kbd>{kb('ShiftLeft')}</kbd> форсаж <kbd>{kb('KeyH')}</kbd> гудок <kbd>{kb('KeyR')}</kbd> {f.hp < 0.99 ? `ремонт (сталь ${steel}/${CAR_FIX.n}), держать — застряли` : 'держать, если застряли'}</>
+        ? <><kbd>{kb('KeyW')}</kbd><kbd>{kb('KeyS')}</kbd> газ, тормоз <kbd>{kb('Space')}</kbd> ручник <kbd>{kb('ShiftLeft')}</kbd> форсаж <kbd>{kb('KeyH')}</kbd> {c.id === FIRE_CAR ? 'сирена' : 'гудок'} <kbd>{kb('KeyR')}</kbd> {f.hp < 0.99 ? `ремонт (сталь ${steel}/${CAR_FIX.n}), держать — застряли` : 'держать, если застряли'}</>
         : <><kbd>ПКМ</kbd> целиться</>} <kbd>{kb('KeyF')}</kbd> пересесть <kbd>{kb('KeyE')}</kbd> выйти</div>}
     </>
   );

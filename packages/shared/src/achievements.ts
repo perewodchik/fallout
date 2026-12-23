@@ -27,7 +27,6 @@ export const ACH_GROUPS: AchGroupDef[] = [
 
 export interface AchReward {
   title?: string;
-  patch?: string;
   emote?: string;
   trophy?: string;
   xp?: number;
@@ -79,7 +78,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     num: 3, id: 'friend_ladder', name: 'Лестница из друзей',
     desc: 'Подсадить напарника на уступ, где лежит коллекционная находка.',
     group: 'duo', duo: true,
-    reward: { patch: 'Ступенька' },
+    reward: { title: 'Ступенька' },
     line: 'Одна голова хорошо, а две — на полтора метра выше.',
   },
   {
@@ -93,7 +92,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     num: 5, id: 'back_to_back', name: 'Спина к спине',
     desc: 'Выиграть бой, когда у обоих меньше 10% здоровья.',
     group: 'duo', duo: true,
-    reward: { patch: 'Два сердца', xp: 150 },
+    reward: { title: 'Два сердца', xp: 150 },
     line: 'На честном слове и одном перевязочном пакете.',
   },
   {
@@ -121,14 +120,14 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     num: 9, id: 'dangerous_pair', name: 'Опасная пара',
     desc: '10 убийств приёмом «один держит, второй стреляет».',
     group: 'duo', duo: true, goal: 10,
-    reward: { patch: 'Подпорка' },
+    reward: { title: 'Подпорка' },
     line: 'Командная связка отточена до блеска.',
   },
   {
     num: 10, id: 'full_gang', name: 'Вся банда в сборе',
     desc: '4 игрока в одной локации завершают задание.',
     group: 'duo', duo: true,
-    reward: { perk: 'Золотая бахрома на флаге банды', trophy: 'Знамя с золотой бахромой' },
+    reward: { trophy: 'Знамя с золотой бахромой' },
     line: 'Полный состав — и полный порядок.',
   },
 
@@ -195,14 +194,14 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     num: 19, id: 'ravine_voices', name: 'Голоса из оврага',
     desc: 'Найти люк с перископом без подсказки Деда Митрича.',
     group: 'v156',
-    reward: { patch: 'Наушники Атомчика', xp: 100 },
+    reward: { title: 'Наушники Атомчика', xp: 100 },
     line: 'Собственный слух лучше любых сплетен.',
   },
   {
     num: 20, id: 'on_air', name: 'В эфире!',
     desc: 'В «Вечере новостей» подменить бобину, не попавшись Юре.',
     group: 'v156',
-    reward: { patch: 'Микрофон', perk: 'DJ Лёня называет банду по имени в эфире' },
+    reward: { title: 'Голос эфира' },
     line: 'Чистая подмена! Весь купол услышал правду.',
   },
   {
@@ -279,7 +278,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     num: 30, id: 'bring_your_own', name: 'Со своим',
     desc: 'Пронести оружие через рамку досмотра Выставки незамеченным.',
     group: 'progress',
-    reward: { patch: 'Латунный номерок' },
+    reward: { title: 'Латунный номерок' },
     line: 'Рамка промолчала, а у вас всё при себе.',
   },
   {
@@ -300,7 +299,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     num: 33, id: 'pyataki_pupil', name: 'Ученик Пятаков',
     desc: 'Пройти урок в «Школе Пятаков» и обчистить карман постового.',
     group: 'progress',
-    reward: { patch: 'Пятак' },
+    reward: { title: 'Пятак' },
     line: 'Ловкость рук и никакого шума.',
   },
   {
@@ -375,8 +374,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     num: 42, id: 'first_find', name: 'Первая находка',
     desc: 'Найти первый предмет любого коллекционного набора.',
     group: 'collections',
-    reward: { xp: 50, perk: 'Открывает вкладку «НАХОДКИ» в браслете' },
-    line: 'Вкладка «НАХОДКИ» активирована. Поехали собирать!',
+    reward: { xp: 50 },
+    line: 'Первая находка в браслете, вкладка «НАХОДКИ». Поехали собирать!',
   },
   {
     num: 43, id: 'full_set', name: 'Полный набор',
@@ -434,9 +433,6 @@ export interface CollectionSetDef {
   name: string;
   region: string;
   desc: string;
-  bonus: string;
-  halfBonus?: string;
-  halfAt?: number;
   xpEach: number;
   trophy: { id: string; name: string; desc: string };
   completeTitle?: string;
@@ -453,7 +449,6 @@ export const COLLECTION_SETS: CollectionSetDef[] = [
     name: 'Открытки с поверхности',
     region: 'Убежище 156',
     desc: 'Довоенные открытки «Привет из Медной долины», отобранные смотрителем у жителей по доносам.',
-    bonus: 'Открытки вешаются на Доску почёта перед советом — проверка Красноречия легче на 10.',
     xpEach: 25,
     trophy: { id: 'trophy_postcards', name: 'Альбом «Привет из долины»', desc: 'Все 8 довоенных открыток под стеклом.' },
     items: [
@@ -474,9 +469,6 @@ export const COLLECTION_SETS: CollectionSetDef[] = [
     name: 'Значки павильонов Выставки',
     region: 'Город «Прогресс»',
     desc: 'Довоенные эмалевые значки всех главных павильонов и самодельный значок Сто первого.',
-    halfAt: 8,
-    halfBonus: '8 из 15: Гид-7 рассказывает скрытые факты о павильонах.',
-    bonus: '«Ленточка почётного посетителя» — постовые пропускают банду без очереди.',
     xpEach: 25,
     trophy: { id: 'trophy_badges', name: 'Планшет значков Выставки', desc: 'Все 15 эмалевых значков на сукне.' },
     items: [
@@ -504,7 +496,6 @@ export const COLLECTION_SETS: CollectionSetDef[] = [
     name: 'Памятные фишки',
     region: 'Казино «Прогресса» и Брода',
     desc: 'Коллекционные фишки за особые удачи в каждой азартной игре. Не валюта и не меняются.',
-    bonus: 'Трофей «Шкатулка игрока» на базу и одна бесплатная пересдача за вечер в любой игре.',
     xpEach: 35,
     trophy: { id: 'trophy_chips', name: 'Шкатулка игрока', desc: 'Бархатный футляр со всеми 9 памятными фишками.' },
     items: [
@@ -526,7 +517,6 @@ export const COLLECTION_SETS: CollectionSetDef[] = [
     name: 'Перфоленты Распорядителя',
     region: 'Город «Прогресс»',
     desc: 'Личные записи инженера Лучинского 2070-х годов на бумажных перфолентах.',
-    bonus: 'Директор узнаёт банду: один раз отменяет бан или розыск, лишняя реплика в Z14, 300 опыта.',
     xpEach: 25,
     completeXp: 300,
     trophy: { id: 'trophy_tapes_dir', name: 'Катушка Лучинского', desc: 'Все 10 расшифрованных перфолент в футляре.' },
@@ -550,7 +540,6 @@ export const COLLECTION_SETS: CollectionSetDef[] = [
     name: 'Клады Пятаков',
     region: 'Город «Прогресс»',
     desc: 'Тайники детей-карманников, помеченные мелом: круг с точкой. Видны после урока Пятаков или с ВОС 7.',
-    bonus: 'Банда — «почётные пятаки»: карманники не трогают, дети приносят слухи бесплатно.',
     xpEach: 20,
     trophy: { id: 'trophy_pyataki', name: 'Меловая табличка Пятаков', desc: 'Круг с точкой — знак почётного друга двора.' },
     items: [
@@ -575,7 +564,6 @@ export const COLLECTION_SETS: CollectionSetDef[] = [
     name: 'Потерянные пакеты «Ковчега»',
     region: 'Медная долина',
     desc: 'Десять фольгированных пакетов семян агронома Зои, которые разнесло по всей долине.',
-    bonus: '«Сад Ковчега» на базе — свежие культуры и бесплатная еда каждый день.',
     xpEach: 25,
     trophy: { id: 'trophy_ark_seeds', name: 'Ящик семян «Ковчега»', desc: 'Все 10 культур долины с заметками Бабки Зои.' },
     items: [
@@ -598,9 +586,6 @@ export const COLLECTION_SETS: CollectionSetDef[] = [
     name: 'Номерные знаки',
     region: 'Шоссе №7, долина и Сто первый',
     desc: 'Довоенные автомобильные номера из 16 областей Республики — снимаются с остовов машин.',
-    halfAt: 8,
-    halfBonus: '8 из 16: открывается редактор своего номера для машины.',
-    bonus: 'Раскраска «Довоенное такси» для любой машины и титул «Автостопщик».',
     completeTitle: 'Автостопщик',
     xpEach: 20,
     trophy: { id: 'trophy_plates', name: 'Коллекция номеров Республики', desc: 'Все 16 жестяных знаков на стене гаража.' },
@@ -630,7 +615,6 @@ export const COLLECTION_SETS: CollectionSetDef[] = [
     name: 'Колода Великой партии',
     region: 'Убежище 189',
     desc: '12 карт, подписанных игроками Великой партии 2240 года. (Джокер появится вместе с Гранд-Сити.)',
-    bonus: 'Открывает путь к тайнику победителей и разгадку слуха о казино на Неоновой аллее.',
     xpEach: 30,
     trophy: { id: 'trophy_great_deck', name: 'Рамка Великой партии', desc: 'Все 12 подписанных карт 2240 года на зелёном сукне.' },
     items: [
@@ -706,13 +690,15 @@ export function achRewardText(a: AchievementDef, variantId?: string): string {
   const v = variantId && a.variants ? a.variants.find(x => x.id === variantId) : undefined;
   const title = v?.title ?? a.reward.title;
   if (title) parts.push(`титул «${title}»`);
-  if (a.reward.patch) parts.push(`нашивка «${a.reward.patch}»`);
   if (a.reward.emote) parts.push(`эмоция «${a.reward.emote}»`);
   if (a.reward.trophy) parts.push(`трофей «${a.reward.trophy}»`);
   if (a.reward.perk) parts.push(a.reward.perk);
   if (a.reward.xp) parts.push(`+${a.reward.xp} опыта`);
   return parts.join(' · ');
 }
+
+/** Что даёт полный набор: только то, что выдаёт сервер (Achievements.ts). Трофей на стене базы — у всех, о нём пишет своя строка */
+export const setRewardText = (s: CollectionSetDef) => [s.completeTitle && `титул «${s.completeTitle}»`, s.completeXp && `${s.completeXp} опыта каждому`].filter(Boolean).join(' · ');
 
 // ——— Формат сохранений и сети ———
 export interface AchProgressSave {

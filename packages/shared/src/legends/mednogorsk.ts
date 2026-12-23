@@ -348,7 +348,7 @@ export function evaluateAltynPersona(slotIds: string[]): AltynEvaluation {
     return {
       persona: 'teacher',
       title: 'Алтын · Добрый учитель',
-      summary: 'Открывает школу в Изделии. Первая ученица — Ёлка (+2 к её развитию), дети пустоши снова учатся читать.',
+      summary: 'Открывает школу в Изделии. Первая ученица — Ёлка, дети пустоши снова учатся читать.',
       worldEffect: 'В Изделии звучит школьный звонок; банда получает перк «Отличник» (+5% опыта).',
       perk: 'Отличник (+5% опыта банде)',
       speech: '«Доброе утро, класс. Нас сегодня… двое? Хорошо. Двое — это уже класс. Достаём тетради, сегодня — история Медногорска!»',
@@ -387,9 +387,9 @@ export function evaluateAltynPersona(slotIds: string[]): AltynEvaluation {
     return {
       persona: 'philosopher',
       title: 'Алтын · Философ и алхимик',
-      summary: 'Задаёт пустоши неудобные вопросы и варит «весёлую химию» для путников. Открывает передвижную лабораторию.',
-      worldEffect: 'Алтын становится странствующим алхимиком-философом и продаёт редкую химию банде.',
-      perk: 'Рецепт Алтына (+1 стимулятор и химия)',
+      summary: 'Задаёт пустоши неудобные вопросы и варит «весёлую химию» для путников.',
+      worldEffect: 'Алтын остаётся в школе алхимиком-философом.',
+      perk: 'Рецепт Алтына (2 стимулятора и 2 химии)',
       speech: '«Зачем люди строят то, что могут не увидеть достроенным? Ответ прост: чтобы было чем разбавить антисептик! Ха-ха-ха!»',
       quiz: [
         { q: 'Из чего в пустоши варят базовый стимулятор?', options: ['Антисептик и химреактивы', 'Ржавая вода и глина', 'Только изолента'], correct: 0, shockOnFail: strict },
@@ -691,6 +691,7 @@ export interface MsgMednogorsk {
     wearingMask: boolean;
     suspicion: number;
     blown: boolean;
+    /** раскрыли у ворот раз; force — Короля нет, маска не нужна */ tries: number; force: boolean;
     gateOpened: boolean;
     diaryHalf: 'A' | 'B' | 'both';
     diaryPages: DiaryPage[];
@@ -729,7 +730,7 @@ export interface MsgMednogorsk {
 // ============================================================================
 
 export const MEDNOGORSK_PLACES = [
-  { id: 'oko', name: 'Радиотелескоп «Око»', sub: '60-метровая тарелка Зотова · 91,7 МГц', x: OKO_POS.x, z: OKO_POS.z, r: 30 },
+  { id: 'oko', name: 'Радиотелескоп «Око»', sub: 'двадцатиметровая тарелка Зотова · 91,7 МГц', x: OKO_POS.x, z: OKO_POS.z, r: 30 },
   { id: 'school1', name: 'Школа-интернат №1', sub: 'развалины школы и робот-учитель Алтын', x: ALTYN_POS.x, z: ALTYN_POS.z, r: 30 },
   { id: 'volna', name: 'Радиовышка «Волна»', sub: 'передатчик на всю Медную Долину', x: VOLNA_TOWER_POS.x, z: VOLNA_TOWER_POS.z, r: 20 },
 ] as const;
@@ -775,10 +776,10 @@ export const MEDNOGORSK_ITEMS: Record<string, ItemDef> = {
   sych_diary: { id: 'sych_diary', name: 'Половина дневника Сыча', cat: 'key', w: 0, price: 0, desc: 'Порванный блокнот с кличками, долгами и паролем ворот Колеса.' },
   vityaz_armor: { id: 'vityaz_armor', name: 'Силовая броня «Витязь» (сложенная)', cat: 'key', w: 12, price: 2000, desc: 'Довоенная силовая броня караула с голосом помощника «Пост-14». Лучшая в акте 2.' },
   maya_photo: { id: 'maya_photo', name: 'Фото сержанта Майи Остапенко', cat: 'key', w: 0, price: 0, desc: 'На обороте: «Последний приказ: дойди до города. Береги их».' },
-  newspaper_2077: { id: 'newspaper_2077', name: 'Газета «Медногорский вестник» 24.10.2077', cat: 'key', w: 0, price: 0, desc: 'Неотправленный выпуск из почты Нюры. Доказательство окончания войны (proof_war_over).' },
-  ark_calendar: { id: 'ark_calendar', name: 'Табель-календарь Ковчега', cat: 'key', w: 0, price: 0, desc: '220 лет отметок Бабки Зои. Доказательство окончания войны (proof_war_over).' },
-  mirra_testimony: { id: 'mirra_testimony', name: 'Свидетельство Сестры Мирры', cat: 'key', w: 0, price: 0, desc: 'Подтверждение, что мирный город жив и война давно прошла (proof_war_over).' },
-  voice_of_valley: { id: 'voice_of_valley', name: 'Перк «Голос долины»', cat: 'key', w: 0, price: 0, desc: 'Красноречие +15. Торговцы и жители Медной Долины помнят вашу передачу.' },
+  newspaper_2077: { id: 'newspaper_2077', name: 'Газета «Медногорский вестник» 24.10.2077', cat: 'key', w: 0, price: 0, desc: 'Неотправленный выпуск из почты Нюры. Доказательство окончания войны.' },
+  ark_calendar: { id: 'ark_calendar', name: 'Табель-календарь Ковчега', cat: 'key', w: 0, price: 0, desc: '220 лет отметок Бабки Зои. Доказательство окончания войны.' },
+  mirra_testimony: { id: 'mirra_testimony', name: 'Свидетельство Сестры Мирры', cat: 'key', w: 0, price: 0, desc: 'Подтверждение, что мирный город жив и война давно прошла.' },
+  voice_of_valley: { id: 'voice_of_valley', name: 'Плёнка «Голос долины»', cat: 'key', w: 0, price: 0, desc: 'Запись вашей передачи с «Волны». Лёня переписал каждому по копии.' },
 };
 
 export const MEDNOGORSK_REACTIONS: NpcReaction[] = [
