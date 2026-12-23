@@ -41,7 +41,7 @@ export function teleport(r: WorldRoom, p: Player, to: Spot | null, taken: [numbe
   const wasCity = inPlateau(p.s.x);
   if (!to) { m.teleport(p, [old!.x, old!.z]); p.s.y = Math.max(old!.y, floorAt(old!.x, old!.z)); p.s.yaw = old!.yaw; back.delete(p); }
   else if (to.dream) { const no = r.vaults.dream.sleep(p); if (no) return no; }
-  else { const q = freeNear(to.at, taken); taken.push(q); m.teleport(p, q); if (to.look) p.s.yaw = Math.atan2(q[0] - to.look[0], q[1] - to.look[1]); }
+  else { const q = freeNear(to.at, taken, to.y); taken.push(q); m.teleport(p, q); if (to.y !== undefined) p.s.y = to.y; if (to.look) p.s.yaw = Math.atan2(q[0] - to.look[0], q[1] - to.look[1]); }
   if (wasCity && !inPlateau(p.s.x)) m.plateau.giveBack(p);   // сданное на Арке оружие не остаётся в камере хранения
   r.fx.push({ k: 'warp', id: p.id, yaw: p.s.yaw });
   if (withKlod && !inDream(p.s.x)) klod!.behind(p);
