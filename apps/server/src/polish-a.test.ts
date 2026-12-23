@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WorldRoom } from './WorldRoom.ts';
-import { DEFAULT_LOOK, DEFAULT_PROFILE, PS, S, V189, levelAt } from '@db/shared';
+import { DEFAULT_LOOK, DEFAULT_PROFILE, ENEMIES, ES, PLATEAU, PS, S, SAFE_SPOTS, V189, WORLD, levelAt, nearBoxes, pw, wantedFlag } from '@db/shared';
 
 function room(ids = ['A']) {
   WorldRoom.saveDir = null; WorldRoom.noEnemies = true; WorldRoom.arena = false; WorldRoom.startStage = S.hub;
@@ -12,11 +12,32 @@ function room(ids = ['A']) {
 }
 const chips = (p: any) => p.inv.v189_chips ?? 0;
 
-test('погиб в убежище — встал у его входа; погиб наверху — как раньше', () => {
-  const { r, p } = room(); const [hx, hz] = [p.s.x, p.s.z];
+test('погиб в убежище — встал у его входа', () => {
+  const { r, p } = room();
   r.mission.teleport(p, V189.hotelIn); r.update(); r.mission.teleport(p, [V189.hotelIn[0] + 12, V189.hotelIn[1]]); r.update();
   p.state = PS.Dead; r.respawn(p); assert.equal(levelAt(p.s.x), 7); assert.ok(Math.hypot(p.s.x - V189.hotelIn[0], p.s.z - V189.hotelIn[1]) < 1);
-  r.mission.teleport(p, [600, 0]); r.update(); r.respawn(p); assert.ok(Math.hypot(p.s.x - hx, p.s.z - hz) < 6, 'на поверхности — хаб');
+});
+const dist = (p: any, x: number, z: number) => Math.hypot(p.s.x - x, p.s.z - z), spot = (id: string) => SAFE_SPOTS.find(q => q.id === id)!;
+const fall = (r: any, p: any, x: number, z: number) => { r.mission.teleport(p, [x, z]); r.updatePlayers?.(); p.state = PS.Dead; r.respawn(p); };
+test('погиб наверху — встал у ближайшего посёлка, где уже был, а не у моста Брода (механики 1.6)', () => {
+  const { r, p } = room(), gora = spot('gora'), key = spot('klyuch');
+  fall(r, p, 1240, 90); assert.ok(dist(p, gora.x, gora.z) > 300, 'в Горе ещё не были');
+  r.mission.teleport(p, [1330, 60]); for (let i = 0; i < 60; i++) r.update(); assert.equal(r.mission.flags.been_gora, true);
+  fall(r, p, 1240, 90); assert.ok(dist(p, gora.x, gora.z) < 3, `${p.s.x}, ${p.s.z}`);
+  r.mission.flags[wantedFlag('gora')] = true; fall(r, p, 1240, 90); assert.ok(dist(p, gora.x, gora.z) > 300, 'где разыскивают — не вставать'); r.mission.flags[wantedFlag('gora')] = false;
+  fall(r, p, 480, 200); assert.ok(dist(p, spot('hills').x, spot('hills').z) < 3, 'Холмы открыты всегда'); assert.ok(dist(p, key.x, key.z) > 100);
+});
+test('погиб наверху, напарник рядом и не в бою — встал к нему; напарник дерётся — в посёлок', () => {
+  const { r, ps: [a, b] } = room(['A', 'B']); r.mission.teleport(b, [900, 300]); fall(r, a, 930, 320); assert.ok(dist(a, 900, 300) < 3);
+  const e = r.spawnAt(ENEMIES.ghoul, 905, 305); e.state = ES.Chase; fall(r, a, 930, 320); assert.ok(dist(a, 900, 300) > 50);
+});
+test('погиб в «Прогрессе» — встал у Арки со своей стороны стены', () => {
+  const { r, p } = room(), [ax, az] = pw(0, PLATEAU.wall.z1);
+  fall(r, p, ...pw(20, 170)); assert.ok(dist(p, ax, az) < 20 && p.s.z > az, 'трущобы'); fall(r, p, ...pw(20, 20)); assert.ok(dist(p, ax, az) < 20 && p.s.z < az, 'Выставка');
+});
+test('безопасные точки стоят на свободном месте', () => {
+  for (const q of SAFE_SPOTS) for (const dx of [-0.8, 0.8]) for (const dz of [0, 1.4]) { const x = q.x + dx, z = q.z + dz;
+    const hit = nearBoxes(WORLD.boxes, x, z).find(b => !b.slab && !b.y && b.h > 0.35 && Math.abs(b.x - x) < b.w / 2 + 0.3 && Math.abs(b.z - z) < b.d / 2 + 0.3); assert.equal(hit, undefined, `${q.id} ${x}, ${z}: ${JSON.stringify(hit)}`); }
 });
 test('спор Крупье: взятка один раз, итог — по большинству', () => {
   const { r, p } = room(), v = r.vaults; for (let i = 0; i < 5; i++) v.v189ResolveDispute(p, 1, 'bribe');
