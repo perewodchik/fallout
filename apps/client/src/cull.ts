@@ -2,6 +2,7 @@
 // сотня жителей за километр, тени. Здесь сцена делится на куски (до 24 м) и персонажей; перед кадром невидимые куски прячутся, после кадра
 // возвращаются — компоненты о подмене не знают. Картинка не меняется: прячется только скрытое туманом или то, что вне кадра и не даёт тени.
 import * as THREE from 'three';
+import { lookFrom, throughRoom, throughRoomBox } from './rooms';
 
 // 1. Матрицы внутри спрятанных групп не считаем; у самой группы — считаем (по ней видно, где она). Показали — пересчитать всё внутри.
 type Node = THREE.Object3D & { _stale?: boolean; _px?: number; _py?: number; _pz?: number; _moves?: boolean };
@@ -18,7 +19,7 @@ THREE.Object3D.prototype.updateMatrixWorld = function (this: Node, force?: boole
 };
 
 /** Кусок сцены: корень, шар в его осях; far — светится сквозь туман; lamp — внутри лампа: прячем только по расстоянию */
-interface Unit { o: Node; x: number; y: number; z: number; r: number; /** самая крупная деталь куска: мелочь вдали не рисуем */ big: number; far: boolean; lamp: boolean; level: boolean; body: boolean }
+interface Unit { o: Node; x: number; y: number; z: number; r: number; /** самая крупная деталь куска: мелочь вдали не рисуем */ big: number; far: boolean; lamp: boolean; level: boolean; body: boolean; /** сетка крупнее 8 м: коробка в её осях — точнее шара, когда сетка длинная */ box?: THREE.Box3 }
 interface Ball { x: number; y: number; z: number; r: number; big: number; far: boolean; lamp: boolean; any: boolean }
 const MAX_R = 24;
 /** Обход сцены делится по времени, а не по числу узлов: 350 узлов за кадр — это ~270 кадров на мир в 94 тыс. узлов, и пока первый обход
@@ -29,9 +30,17 @@ let until = 0;
 let units: Unit[] = [], always: Node[] = [], next: Unit[] = [], nextAlways: Node[] = [], job: Generator<void, void> | null = null, rest = 0, seen = 0;
 const v = new THREE.Vector3(), m4 = new THREE.Matrix4(), ball = new THREE.Sphere();
 
+/** Коробка одиночной сетки в её осях; в мир переводится живой матрицей каждый кадр: Колесо и карусель крутятся */
+const boxOf = (o: Node) => { const g = (o as unknown as THREE.Mesh).geometry; if (!(o as any).isMesh || (o as any).isSkinnedMesh || o.children.length || o._moves) return undefined; if (!g.boundingBox) g.computeBoundingBox(); return g.boundingBox!; };
+/** Копии предметов: коробка по всем местам. Кто двигается, у того растёт версия матриц — такие не трогаем */
+const instBox = new WeakMap<THREE.InstancedMesh, { v: number; n: number; box: THREE.Box3 | null }>();
+function boxOfCopies(m: THREE.InstancedMesh) {
+  const q = instBox.get(m), v = m.instanceMatrix.version, n = m.count; if (q && q.v === v && q.n === n) return q.box ??= (m.computeBoundingBox(), m.boundingBox!.clone());
+  if (q) { q.v = v; q.n = n; q.box = null; } else instBox.set(m, { v, n, box: null }); return null;
+}
 const emit = (o: Node, b: Ball, level: boolean, body = false) => {
   if (!b.any) return; m4.copy(o.matrixWorld).invert(); v.set(b.x, b.y, b.z).applyMatrix4(m4); const s = o.matrixWorld.getMaxScaleOnAxis() || 1;
-  if (!Number.isFinite(v.x + v.y + v.z + b.r)) return; next.push({ o, x: v.x, y: v.y, z: v.z, r: b.r / s, big: body ? 3 : b.big, far: b.far, lamp: b.lamp, level, body });
+  if (!Number.isFinite(v.x + v.y + v.z + b.r)) return; next.push({ o, x: v.x, y: v.y, z: v.z, r: b.r / s, big: body ? 3 : b.big, far: b.far, lamp: b.lamp, level, body, box: level && !body && b.r > 8 ? boxOf(o) : undefined });
 };
 const join = (a: Ball, b: Ball) => {
   a.far ||= b.far; a.lamp ||= b.lamp; a.big = Math.max(a.big, b.big); if (!b.any) return; if (!a.any) { a.x = b.x; a.y = b.y; a.z = b.z; a.r = b.r; a.any = true; return; }
@@ -81,8 +90,17 @@ export const bodyOf = (root: THREE.Object3D) => (root.parent?.userData ?? {}) as
 /** Попадает ли в кадр тень шара: сам шар, сдвинутый вдоль луча до земли (floor — чуть ниже самой низкой земли рядом) */
 function shadowSeen(x: number, y: number, z: number, r: number, sun: { x: number; y: number; z: number }, floor: number) {
   const len = Math.min(70, Math.max(0, y + r - floor) / Math.max(0.15, sun.y)), step = Math.max(r * 1.2, len / 14); ball.radius = r + step / 2;
-  for (let t = step / 2; t < len + step / 2; t += step) { ball.center.set(x - sun.x * t, y - sun.y * t, z - sun.z * t); if (fr.intersectsSphere(ball)) return true; }
+  for (let t = step / 2; t < len + step / 2; t += step) { ball.center.set(x - sun.x * t, y - sun.y * t, z - sun.z * t); if (inView()) return true; }
   return false;
+}
+/** Шар в кадре и, если камера в комнате, не за её стеной */
+const inView = () => fr.intersectsSphere(ball) && throughRoom(ball);
+const swept = new THREE.Box3();
+/** Коробка (вместе со своей тенью до земли) в кадре и не за стеной комнаты */
+function boxSeen(local: THREE.Box3, m: THREE.Matrix4, casts: boolean, sun: { x: number; y: number; z: number }, floor: number) {
+  swept.copy(local).applyMatrix4(m);
+  if (casts) { const len = Math.min(70, Math.max(0, swept.max.y - floor) / Math.max(0.15, sun.y)), dx = -sun.x * len, dz = -sun.z * len; swept.min.x += Math.min(0, dx); swept.max.x += Math.max(0, dx); swept.min.z += Math.min(0, dz); swept.max.z += Math.max(0, dz); swept.min.y = Math.min(swept.min.y, floor); }
+  return fr.intersectsBox(swept) && throughRoomBox(swept);
 }
 const fr = new THREE.Frustum(), pv = new THREE.Matrix4(), hidden: Node[] = [];
 /** Куски уровня рядом с игроком: по ним камера ищет стены, а не по всему миру */
@@ -96,7 +114,7 @@ export function cullBegin(scene: THREE.Scene, camera: THREE.Camera, px: number, 
   camera.updateWorldMatrix(true, false); fr.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix, pv.copy(camera.matrixWorld).invert()));
   const fog = (scene.fog as THREE.Fog | null)?.far ?? 1e9, all = (camera as THREE.PerspectiveCamera).far ?? 1e9, cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
   const zoom = Math.tan(((camera as THREE.PerspectiveCamera).fov ?? 70) * Math.PI / 360) / 0.7;   // прицел приближает: в нём и далёкий человек крупный
-  hidden.length = 0; nearby.length = 0;
+  hidden.length = 0; nearby.length = 0; lookFrom(camera.position);
   for (const u of units) {
     const o = u.o, e = o.matrixWorld.elements, x = e[0] * u.x + e[4] * u.y + e[8] * u.z + e[12], y = e[1] * u.x + e[5] * u.y + e[9] * u.z + e[13], z = e[2] * u.x + e[6] * u.y + e[10] * u.z + e[14];
     const r = u.r * Math.max(Math.hypot(e[0], e[1], e[2]), Math.hypot(e[4], e[5], e[6]), Math.hypot(e[8], e[9], e[10])), d = Math.hypot(x - cx, y - cy, z - cz) - r, p = Math.hypot(x - px, z - pz) - r;
@@ -108,9 +126,14 @@ export function cullBegin(scene: THREE.Scene, camera: THREE.Camera, px: number, 
     // вне кадра кусок нужен только ради тени: мелочь даёт её рядом, крупное — во весь радиус
     // вне кадра кусок нужен, только если в кадр падает его тень: ведём шар по лучу солнца до земли. Раньше был порог по размеру (мелочь — 14 м,
     // среднее — 30 м): тень столба за спиной пропадала при повороте, а дома, чья тень в кадр не попадает, рисовались зря
-    if (show && !u.lamp) { ball.center.set(x, y, z); ball.radius = r; show = fr.intersectsSphere(ball) || (shadows && p <= (u.big < 0.3 ? 14 : shade) && shadowSeen(x, y, z, r, sun, floor)); }
+    if (show && !u.lamp) { ball.center.set(x, y, z); ball.radius = r; show = inView() || (shadows && p <= (u.big < 0.3 ? 14 : shade) && shadowSeen(x, y, z, r, sun, floor)); }
+    if (show && u.box && !u.lamp && !boxSeen(u.box, o.matrixWorld, o.castShadow, sun, floor)) show = false;
     if (u.body) { o.userData.unseen = !show && p > shade; o.userData.distant = d > 32; o.userData.eye = (d + r) * zoom; }
     if (!show && o.visible) { o.visible = false; hidden.push(o); }
+  }
+  for (const o of always) {
+    const m = o as unknown as THREE.InstancedMesh; if (!m.isInstancedMesh || !o.visible || !o.frustumCulled || o.children.length) continue;
+    const b = boxOfCopies(m); if (b && !b.isEmpty() && !boxSeen(b, m.matrixWorld, m.castShadow, sun, floor)) { o.visible = false; hidden.push(o); }
   }
   if (always.length) nearby.push(...always); cullStats.units = units.length; cullStats.hidden = hidden.length;
 }

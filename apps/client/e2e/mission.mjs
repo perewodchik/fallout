@@ -27,7 +27,9 @@ try {
   await a.evaluate(() => { window.__keys.press('KeyE'); window.__keys.release('KeyE'); });
   await until(a, () => window.__net.hack.open);
   await a.waitForTimeout(600); await shot(a, 'hack'); await shot(b, 'hack-partner');
-  for (let i = 0; i < 6 && !(await a.evaluate(() => window.__net.quest.flags.code)); i++) {
+  for (let i = 0; i < 14 && !(await a.evaluate(() => window.__net.quest.flags.code)); i++) {
+    // четыре промаха (около 4% полей) — терминал закрыт на 15 с: ждём и садимся заново, как игрок
+    if (!(await a.evaluate(() => window.__net.hack.open))) { await a.waitForTimeout(16000); await a.evaluate(() => { window.__keys.press('KeyE'); window.__keys.release('KeyE'); }); await until(a, () => window.__net.hack.open); await a.waitForTimeout(600); }
     const w = await a.evaluate(() => {
       const h = window.__net.hack, like = (x, y) => [...x].filter((c, i) => y[i] === c).length;
       return h.words.find(w => !h.removed.includes(w) && !h.log.some(l => l.w === w) && h.log.every(l => like(w, l.w) === l.like));
