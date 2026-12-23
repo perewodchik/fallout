@@ -62,6 +62,8 @@ let canvas: HTMLElement | null = null;
 const listeners: ((code: string) => void)[] = [];
 export const onKey = (fn: (code: string) => void) => { listeners.push(fn); return () => { listeners.splice(listeners.indexOf(fn), 1); }; };
 
+/** Кто забрал мышь себе (колесо эмоций): взгляд стоит */
+export const steal: { move: ((dx: number, dy: number) => void) | null } = { move: null };
 export const locked = () => !!canvas && document.pointerLockElement === canvas;
 export function bindInput(el: HTMLElement) {
   canvas = el;
@@ -76,7 +78,7 @@ export function bindInput(el: HTMLElement) {
   };
   const up = (e: KeyboardEvent) => keys.delete(remapCode(table, e.code));
   const move = (e: MouseEvent) => {
-    if (!locked()) return;
+    if (!locked()) return; if (steal.move) { steal.move(e.movementX, e.movementY); return; }
     look.yaw -= e.movementX * look.sens;
     look.pitch = Math.max(-1.2, Math.min(0.9, look.pitch - e.movementY * look.sens * (prefs.invertY ? -1 : 1)));
   };
@@ -113,4 +115,4 @@ export function readSample(): Sample {
 let capturing = false;
 export const setCapturing = (on: boolean) => { capturing = on; if (on) keys.clear(); };
 /** Для автотестов: нажать/отпустить клавишу без настоящей клавиатуры */
-(window as any).__keys = { press: (c: string) => { if (c === 'Space') sample.jump = true; keys.add(c); listeners.forEach(f => f(c)); }, release: (c: string) => keys.delete(c), look, mouse };
+(window as any).__keys = { press: (c: string) => { if (c === 'Space') sample.jump = true; keys.add(c); listeners.forEach(f => f(c)); }, release: (c: string) => keys.delete(c), look, mouse, move: (x: number, y: number) => steal.move?.(x, y) };

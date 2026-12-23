@@ -57,6 +57,7 @@ export * from './legends/bottletree.ts';
 export * from './legends/townlife.ts';
 export * from './keymap.ts';
 export * from './marks.ts';
+export * from './emotes.ts';
 export * from './ground.ts';
 export * from './terrain.ts';   // последним: рельеф обходит всё, что построено выше
 export * from './chapter2goal.ts';

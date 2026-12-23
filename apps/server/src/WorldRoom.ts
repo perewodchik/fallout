@@ -20,6 +20,7 @@ import { Camp } from './Camp.ts';
 import { safeSpot } from './SafeSpot.ts';
 import { Chairs } from './Chairs.ts';
 import { Marks } from './Marks.ts';
+import { Emotes } from './Emotes.ts';
 import { Legends } from './legends/Legends.ts';
 import { VaultsController } from './vaults/VaultsController.ts';
 import { Achievements } from './Achievements.ts';
@@ -141,7 +142,7 @@ export class WorldRoom extends Room {
   base = new Base(this);
   routine = new Routine(this);
   camp = new Camp(this); chairs = new Chairs(this);
-  marks = new Marks(this);
+  marks = new Marks(this); emotes = new Emotes(this);
   legends = new Legends(this);
   vaults = new VaultsController(this);
   achievements = new Achievements(this);
@@ -271,7 +272,7 @@ export class WorldRoom extends Room {
     this.onMessage('lootTake', (client: Client, msg: any) => later(() => { const p = this.players.get(client.sessionId); if (p && typeof msg?.id === 'string' && typeof msg?.item === 'string') this.lootWin.take(p, msg.id, msg.item, Number(msg.n) || Infinity); }));
     this.onMessage('lootClose', (client: Client) => this.lootWin.close(client.sessionId));
     this.onMessage('carry', (client: Client) => later(() => this.carry(client.sessionId)));
-    this.onMessage('dance', (client: Client, msg: any) => { const p = this.players.get(client.sessionId); if (p?.state === PS.Ok && this.mission?.flags.volna_twist) this.fx.push({ k: 'dance', id: p.id, on: !!msg?.on }); });
+    this.onMessage('emote', (client: Client, msg: any) => later(() => { const p = this.players.get(client.sessionId); if (p) this.emotes.on(p, msg); }));
     this.onMessage('kick', (client: Client, msg: any) => later(() => this.kick(client.sessionId, Number(msg?.yaw))));
     this.onMessage('melee', (client: Client, msg: any) => later(() => this.melee(client.sessionId, Number(msg?.yaw))));
     this.onMessage('holster', (client: Client) => later(() => this.putAway(this.who(client))));
@@ -320,7 +321,7 @@ export class WorldRoom extends Room {
     client.send('barrels', this.barrels.msg()); client.send('base', this.base.full()); if (this.klod) client.send('klod', this.klod.msg());
     client.send('clock', this.clockMsg());
     this.routine.sendSync((t, d) => client.send(t, d));
-    this.camp.send((t, d) => client.send(t, d)); client.send('sits', this.chairs.msg()); client.send('marks', this.marks.msg());
+    this.camp.send((t, d) => client.send(t, d)); client.send('sits', this.chairs.msg()); client.send('marks', this.marks.msg()); client.send('emotes', this.emotes.msg());
     this.legends.send((t, d) => client.send(t, d), p.id);
     if (!phone) this.vaults.sync(p.id);
     client.send('ach', this.achievements.viewFor(p));
@@ -385,7 +386,7 @@ export class WorldRoom extends Room {
     p.offline = false; p.client = client; p.queue.length = 0; client.send('barrels', this.barrels.msg()); client.send('base', this.base.full()); if (this.klod) client.send('klod', this.klod.msg());
     client.send('clock', this.clockMsg());
     this.routine.sendSync((t, d) => client.send(t, d));
-    this.camp.send((t, d) => client.send(t, d)); client.send('sits', this.chairs.msg());
+    this.camp.send((t, d) => client.send(t, d)); client.send('sits', this.chairs.msg()); client.send('marks', this.marks.msg()); client.send('emotes', this.emotes.msg());
     this.legends.send((t, d) => client.send(t, d), client.sessionId);
     this.vaults.sync(client.sessionId);
     client.send('ach', this.achievements.viewFor(p));
@@ -443,7 +444,7 @@ export class WorldRoom extends Room {
   // ——— стрельба ———
   fire(id: string, msg: any) {
     const p = this.players.get(id); if (!p || p.frozen || p.state !== PS.Ok || this.garage.of(id)?.[1] === 0 || this.vaults.isInDream(id)) return;   // водитель держит руль; во сне 163 без боя
-    this.camp.leave(id); this.chairs.leave(id, true);
+    this.camp.leave(id); this.chairs.leave(id, true); this.emotes.stop(id);
     const t = this.now();
     if (!armed(p) || p.pulse || p.reloadT > 0 || p.ammo <= 0 || t < p.nextShot - Math.max(250, 1000 / gunOf(p).rate + 100)) return;   // в Пульсе стреляет сервер; выстрелы могут прийти пачкой — темп считаем в среднем, с запасом на один выстрел
     if (msg?.w && msg.w !== p.weapon) return;                                                    // выстрел из ствола, который уже убран (смена на лету)
@@ -1161,6 +1162,7 @@ export class WorldRoom extends Room {
           if (raw.mx || raw.mz || raw.jump) this.camp.leave(p.id);
           else { p.s.yaw = raw.yaw; p.ack = raw.seq; continue; }
         }
+        if ((raw.mx || raw.mz || raw.jump) && this.emotes.of(p.id)) this.emotes.stop(p.id);   // шагнул — жест кончился
         if (this.chairs.of(p.id)) { if (raw.mx || raw.mz || raw.jump) this.chairs.leave(p.id); if (this.chairs.of(p.id)) { p.s.yaw = raw.yaw; p.ack = raw.seq; continue; } }   // кабина колеса наверху не отпускает: сидит дальше
         let i = raw;
         if (radEff.sprintCap) {
@@ -1221,7 +1223,7 @@ export class WorldRoom extends Room {
     this.updateNades(); this.barrels.update(DT);
     this.mission?.update();
     this.routine.update();
-    this.camp.update(); this.chairs.update(DT); this.marks.update();
+    this.camp.update(); this.chairs.update(DT); this.marks.update(); this.emotes.update();
     this.legends.step(this.worldDay, this.worldTime, DT);
     this.vaults.step(DT);
     this.achievements.step(DT);

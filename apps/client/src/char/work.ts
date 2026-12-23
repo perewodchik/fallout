@@ -11,7 +11,7 @@ export const WORK_CLIP: Record<Work, [string, number]> = { pour: ['idle', 1], si
 export const jobsNow = new Map<string, { k: number; at: number }>();
 export const jobK = (id: string) => { const j = jobsNow.get(id); return j && performance.now() - j.at < 200 ? j.k : 0; };
 /** Клип под жест Клода */
-export const EMOTE_CLIP: Record<string, [string, number, boolean?]> = { dance: ['dance', 1], squat: ['idle', 1], duck: ['crouch', 1], jump: ['idle', 1], wave: ['idle', 1], sit: ['sit', 1], dead: ['death', 1, true], box: ['guard', 1], spin: ['idle', 1], bow: ['idle', 1], work: ['idle', 1], loot: ['fix', 1.4], give: ['interact', 1.1] };
+export const EMOTE_CLIP: Record<string, [string, number, boolean?]> = { ...Object.fromEntries(['point', 'five', 'clap', 'pat', 'way', 'hush', 'wings', 'curtain', 'doze'].map(n => [n, ['idle', 1] as [string, number]])), dance: ['dance', 1], squat: ['idle', 1], duck: ['crouch', 1], jump: ['idle', 1], wave: ['idle', 1], sit: ['sit', 1], dead: ['death', 1, true], box: ['guard', 1], spin: ['idle', 1], bow: ['idle', 1], work: ['idle', 1], loot: ['fix', 1.4], give: ['interact', 1.1] };
 /** Насколько повёрнут вентиль при доле k: три перехвата. По нему же крутится колесо */
 export const wheelTurn = (k: number) => { const c = k * 3, n = Math.min(2, Math.floor(c)); return (n + THREE.MathUtils.smoothstep(c - n, 0.05, 0.75)) * 1.6; };
 const ease = THREE.MathUtils.smoothstep, V = () => new THREE.Vector3();
@@ -114,17 +114,28 @@ export function makeHands(ch: Ch) {
       else { R.updateMatrixWorld(true); const s = Math.sin(t * (mood === 'cheer' ? 12 : 8)) * 0.13; ch.rig.reach('R', at(pr, -0.34 + s, 1.15 + (mood === 'cheer' ? 0.72 : 0.5) * w, 0.2), dir(dr, s * 1.6, 1, 0), dir(up, 0, 0, -1)); if (mood === 'cheer') ch.rig.reach('L', at(pl, 0.3 - s, 1.15 + 0.7 * w, 0.2), dir(dl, -s * 1.6, 1, 0), dir(up, 0, 0, -1)); }
     },
     /** Жесты Клода; возвращает, на сколько поднять тело над землёй */
-    emote(name: string, t: number, dt: number): number {
+    emote(name: string, t: number, dt: number, since?: number): number {
       if (name !== was) { was = name; w = 0; boxT = 0; hit = 0; } w = Math.min(1, w + dt * 4); for (const o of things) o.visible = false;
-      const fresh = ch.frame !== frame; frame = ch.frame; hit += dt;
+      const fresh = ch.frame !== frame; frame = ch.frame; hit = since ?? hit + dt;
       if (name === 'jump') { const s = (hit % 0.8) / 0.8; if (fresh) { const b = s < 0.25 ? Math.sin(s * 4 * Math.PI) : 0; for (const e of ['l', 'r']) { ch.bend(`thigh_${e}`, -0.7 * b); ch.bend(`calf_${e}`, 1.3 * b); ch.bend(`foot_${e}`, -0.6 * b); } } return s < 0.2 ? -0.12 * Math.sin(s * 5 * Math.PI) : Math.max(0, Math.sin((s - 0.2) / 0.8 * Math.PI)) * 0.55; }
       if (name === 'squat') { const s = (1 - Math.cos(hit / 1.5 * Math.PI * 2)) / 2; if (fresh) { ch.bend('spine_01', 0.35 * s); for (const e of ['l', 'r']) { ch.bend(`thigh_${e}`, -1.5 * s); ch.bend(`calf_${e}`, 2.1 * s); ch.bend(`foot_${e}`, -0.6 * s); } hands([-0.16, 1.3, 0.2 + 0.35 * s], [0.16, 1.3, 0.2 + 0.35 * s], [0, 0, 1]); } return -0.4 * s; }
       if (!fresh) return 0;
-      if (name === 'sit') { for (const e of ['l', 'r']) { ch.bend(`calf_${e}`, -1.15 * w); ch.bend(`foot_${e}`, 0.5 * w); } ch.bend('spine_01', -0.15); return -0.4 * w; }
+      if (name === 'sit') { for (const e of ['l', 'r']) { ch.bend(`calf_${e}`, -1.15 * w); ch.bend(`foot_${e}`, 0.5 * w); } ch.bend('spine_01', -0.15); return (since === undefined ? -0.4 : -0.5) * w; }
       if (name === 'wave') { R.updateMatrixWorld(true); const s = Math.sin(t * 9) * 0.16; ch.rig.reach('R', at(pr, -0.36 + s, 1.82, 0.12), dir(dr, s * 2, 1, 0), dir(up, 0, 0, -1)); }
       if (name === 'bow') { const s = Math.sin(Math.min(1, hit / 2) * Math.PI); ch.bend('spine_01', 0.45 * s); ch.bend('spine_02', 0.4 * s); }
       if (name === 'box') { if ((boxT -= dt) <= 0) { boxT = 0.5; ch.strike(boxN++ % 2 ? 'punch' : 'jab', 0.18); } }
       if (name === 'work') this.work('hands', 0, t);
+      const R1 = (x: number, y: number, z: number, d: [number, number, number], u: [number, number, number] = [0, 1, 0]) => ch.rig.reach('R', at(pr, x, y, z), dir(dr, ...d), dir(up, ...u)), L1 = (x: number, y: number, z: number, d: [number, number, number], u: [number, number, number] = [0, 1, 0]) => ch.rig.reach('L', at(pl, x, y, z), dir(dl, ...d), dir(up, ...u));
+      R.updateMatrixWorld(true);
+      if (name === 'point') { ch.bend('spine_01', 0.06 * w); R1(-0.2 + 0.04 * w, 1.0 + 0.46 * w, 0.2 + 0.4 * w + Math.sin(Math.min(1, hit) * 9) * 0.03, [0.05, 0.02, 1]); point(); }
+      if (name === 'way') { const s = ease(hit, 0.3, 1.1); L1(0.24, 1.0, 0.16, [-0.7, -0.2, 0.3]); R1(-0.1 - 0.42 * s, 1.0 + 0.32 * w, 0.42 - 0.12 * s, [-0.25 - 0.7 * s, 0.12, 1 - 0.7 * s], [0.2, -1, 0.1]); ch.bend('neck_01', 0.05); }
+      if (name === 'hush') { ch.bend('neck_01', 0.14 * w); ch.bend('spine_01', 0.08 * w); R1(-0.05, 1.12 + 0.36 * w, 0.24, [0.12, 1, 0.1], [0, 0.1, 1]); point(); }
+      if (name === 'wings') { const s = Math.sin(t * 1.6) * 0.05; ch.bend('neck_01', -0.18 * w); ch.bend('spine_01', -0.1 * w); R1(-0.3 - 0.42 * w, 1.05 + 0.4 * w + s, 0.04, [-1, 0.1 + s, 0], [0, 1, 0]); L1(0.3 + 0.42 * w, 1.05 + 0.4 * w - s, 0.04, [1, 0.1 - s, 0], [0, 1, 0]); }
+      if (name === 'curtain') { const s = Math.pow(Math.sin(Math.min(1, hit / 4.2) * Math.PI), 0.6), arm = 1 - s; ch.bend('spine_01', 0.5 * s); ch.bend('spine_02', 0.4 * s); ch.bend('neck_01', 0.2 * s); R1(-0.2 + 0.2 * s, 1.06, 0.26 + 0.12 * s, [1, 0, 0.35]); L1(0.35 + 0.3 * s, 1.1 + 0.25 * s - 0.1 * arm, 0.05 + 0.12 * s, [1, 0.35, 0], [0, 0.3, -1]); }
+      if (name === 'doze') { const s = Math.sin(t * 1.1), jerk = Math.pow(Math.max(0, Math.sin(t * 0.7)), 24); ch.bend('neck_01', (0.62 - 0.55 * jerk) * w); ch.bend('spine_01', (0.16 + 0.05 * s - 0.12 * jerk) * w); ch.bend('spine_02', 0.12 * w); }
+      if (name === 'pat') { const s = Math.max(0, Math.sin(hit * 8)); ch.bend('spine_01', 0.08 * w); R1(-0.16, 1.05 + 0.36 * w, 0.3 + 0.18 * w + 0.07 * s, [0.15, 0.25, 1], [0, 1, -0.2]); }
+      if (name === 'five') { const s = Math.sin(t * 3) * 0.02; R1(-0.22, 1.1 + 0.62 * w, 0.26 + 0.05 * w + s, [0, 1, 0.12], [0, 0, -1]); }
+      if (name === 'clap') { const go = ease(hit, 0.08, 0.3) * (1 - ease(hit, 0.42, 0.8)), out = 1 - ease(hit, 0.75, 1.1); ch.bend('spine_01', 0.12 * go); R1(-0.2 + 0.19 * go, 1.2 + 0.48 * out + 0.03 * go, 0.2 + 0.27 * go, [0, 1, 0.05 + 0.15 * go], [0, 0, -1]); }
       return 0;
     },
   };

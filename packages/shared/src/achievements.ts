@@ -272,7 +272,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     num: 29, id: 'intermission', name: 'Антракт',
     desc: 'Один в «Живых картинах» на сцене «Авроры», второй тем временем чистит гримёрки.',
     group: 'progress', duo: true,
-    reward: { emote: 'Поклон' },
+    reward: { emote: 'Поклон со сцены' },
     line: 'Публика аплодирует, реквизит переехал в ваш рюкзак.',
   },
   {

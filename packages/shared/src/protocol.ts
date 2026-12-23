@@ -81,7 +81,6 @@ export interface MsgDlg { npc?: string; node: string | null; speaker: string; /*
 export interface MsgFire { seq: number; o: [number, number, number]; d: [number, number, number]; vt: number; ds?: [number, number, number][]; w?: string; /** в кого попал луч на экране стрелка: номер врага и высота попадания — по каждой пуле (0 — мимо) */ h?: ([number, number] | 0)[] }
 /** Сервер → клиенты: события боя для эффектов и интерфейса */
 export type Fx =
-  | { k: 'dance'; id: string; on: boolean }   // «Гулий твист»: игрок танцует, пока не пошёл
   | { k: 'shot'; by: string; o: [number, number, number]; e: [number, number, number]; hit: 0 | 1 | 2; w?: string; es?: [number, number, number][] }   // 0 — мимо, 1 — стена, 2 — враг; es — концы остальных дробин
   | { k: 'hit'; by: string; eid: number; dmg: number; part: string; crit: boolean; kill: boolean; name: string; w?: string }
   | { k: 'hurt'; id: string; dmg: number; from: number }
