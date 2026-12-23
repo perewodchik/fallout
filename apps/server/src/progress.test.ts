@@ -298,34 +298,7 @@ test('Z09: Книга Баргузиных про мать Гвоздя; ост�
   c.m.flags.z03_book = true; talk(c, 'zf_gvozd', ['Твоя мать']); assert.equal(c.r.legends.get('slum_uprising'), 'calmed'); assert.ok(quest(c, 'z09')?.done);
 });
 
-test('Z11 «Ограбление „Космоса“»: Вета про бак, вход через шахту или ключ Ильи; без входа и без замка люк не открыть; тихо — с куплетом и Наукой', () => {
-  const o = room();
-  talk(o, 'zh_veta', ['Что в ракете', 'А вам-то что', 'последний куплет']); assert.ok(o.m.flags.z11_heard && o.m.flags.z11_song); assert.equal(quest(o, 'z11')?.step, 'in');
-  use(o, 'zq_tank'); assert.ok(!o.m.flags.z11_done, 'без своего входа к люку не подойти');
-  use(o, 'zq_pit', 6); assert.ok(o.m.flags.z11_pit); assert.equal(hallAt(o.a.s.x)?.id, 'cosmos', 'шахта ведёт под ракету'); assert.ok(Math.hypot(o.a.s.x - 3223.1, o.a.s.z - 1) < 0.5); assert.equal(quest(o, 'z11')?.step, 'tank');
-  o.a.profile = { ...o.a.profile, up: { ...(o.a.profile.up ?? {}), 'Наука': 0 } };
-  if (skillValue(o.a.profile, 'Наука') < 80) { use(o, 'zq_tank'); assert.ok(!o.m.flags.z11_done, 'кодовый замок без Науки и резака'); }
-  o.a.profile = { ...o.a.profile, up: { ...(o.a.profile.up ?? {}), 'Наука': 100 } };
-  const chips = o.a.inv.zavtra_chip ?? 0;
-  use(o, 'zq_tank', 6); assert.ok(o.m.flags.z11_done && o.m.flags.z11_clean, 'шахта + куплет + Наука = тихо'); assert.ok(!o.r.legends.get('cosmos_alarm'), 'тихо — без сирены');
-  assert.equal(o.r.legends.get('cosmos_robbed'), 'clean'); assert.equal(o.a.inv.sun1_report, 1); assert.equal(o.a.inv.cosmos_gold_chip, 3); assert.equal(o.a.inv.zavtra_chip, chips + 600); assert.ok(quest(o, 'z11')?.done);
-});
-
-test('Z11: ключ Ильи только партнёрам Баргузиных, резак Ладыги без куплета — громко', () => {
-  const o = room(); talk(o, 'zh_veta', ['Что в ракете', 'Запомним']);
-  assert.ok(!DIALOGS.zf_ilya.start.options!.some(q => optionOpen(q, k => !!o.m.flags[k]) && q.text.includes('боковой двери')), 'чужим ключ не дают');
-  o.m.flags.z04_ilya = true; talk(o, 'zf_ilya', ['боковой двери']); assert.ok(o.m.flags.z11_key);
-  o.a.inv.caps = 300; talk(o, 'zh_ladyga', ['резак', 'Берём']); assert.equal(o.a.inv.ladyga_cutter, 1);
-  o.a.profile = { ...o.a.profile, up: { ...(o.a.profile.up ?? {}), 'Наука': -100 } };
-  use(o, 'zq_tank', 6); assert.ok(o.m.flags.z11_loud); assert.ok(o.r.legends.get('cosmos_alarm'), 'громко — воет сирена'); for (let i = 0; i < 31 * SERVER_HZ; i++) o.m.update(); assert.ok(!o.r.legends.get('cosmos_alarm'), 'через полминуты смолкла'); assert.equal(o.r.legends.get('cosmos_robbed'), 'loud'); assert.ok(!o.a.inv.ladyga_cutter, 'резак сгорел'); assert.equal(o.a.inv.cosmos_gold_chip, 1);
-});
-
-test('Z11: ключ и Наука без куплета Веты — громко, как обещает журнал', () => {
-  const o = room(); talk(o, 'zh_veta', ['Что в ракете', 'Запомним']); o.m.flags.z11_key = true;
-  o.a.profile = { ...o.a.profile, up: { ...(o.a.profile.up ?? {}), 'Наука': 100 } };
-  use(o, 'zq_tank', 6); assert.ok(o.m.flags.z11_loud && !o.m.flags.z11_clean);
-});
-
+// Z11 «Ограбление „Космоса“» — capers.test.ts: обход охраны, люк, уход
 test('Z13: плёнка Лучинского собирается только из найденного в мире, окно Шпиля её не выдаёт', () => {
   const o = room(), z = o.r.legends.zavtra, parts = () => z.view(o.a.id).z13.fragments.length;
   o.m.flags.m11_947 = true; o.m.flags.z02_done = true; o.m.flags.z11_song = true; run(o, 1);

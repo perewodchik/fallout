@@ -275,6 +275,8 @@ export class Towns {
     if (!it.place) return false;
     const r = this.room, f = this.m.flags;
     if (it.id.startsWith('volna_')) { this.volna.complete(p, it.id); return true; }
+    if (it.id === 'zq_tank') { this.m.plateau.quests.tank.complete(p, how); return true; }   // люк бака (Z11)
+    if (it.id.startsWith('zr_')) { this.m.plateau.quests.armory.complete(p, it); return true; }   // двойное дно (Z08)
     if (it.id.startsWith('zs_')) { this.m.plateau.quests.uprising.complete(p, it.id); return true; }   // мешки и щиток пулемёта (Z09)
     if (it.id.startsWith('zn_')) { this.m.plateau.entry.complete(p, it.id); return true; }   // бочка с двойным дном (Z01)
     if (it.id.startsWith('zo_')) { this.m.plateau.opening.complete(p, it.id); return true; }   // счётный пост и помост Открытия

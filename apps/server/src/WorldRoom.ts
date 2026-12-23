@@ -1008,6 +1008,7 @@ export class WorldRoom extends Room {
       this.slide(e);
       if (e.stun > 0) { e.stun -= DT; continue; }      // оглушён пинком/взрывом или вздрогнул от попадания
       if (e.tag.startsWith('efir_') && this.legends?.mednogorsk.efir.step(e, targets)) continue;   // гости передачи у «Волны»
+      if (e.tag === 'z11_guard' && this.mission?.plateau.quests.tank.step(e)) continue;   // обход у ракеты «Космоса» (Z11)
       if (e.leaving) {                                  // сдались — уходят к лифту, вниз, и исчезают
         const [wx, wz] = this.waypoint(e, 0, 17); this.moveEnemy(e, wx, wz, e.def.speed); e.state = ES.Chase; e.yaw = Math.atan2(wx - e.x, wz - e.z);
         if (e.z > 13 && Math.abs(e.x) < 4) { e.state = ES.Dead; e.t = 0; }   // дошёл до лифта — исчез из сцены

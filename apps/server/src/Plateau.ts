@@ -66,6 +66,7 @@ export class Plateau {
   use(p: Player, it: Interactable): boolean {
     if (it.id.startsWith('zh_')) return this.halls.use(p, it);
     if (it.id.startsWith('zo_')) return this.opening.start(p, it);
+    if (it.id.startsWith('zr_')) { if (it.to) { this.m.travel(p, it); return true; } return false; }
     if (it.id.startsWith('zs_')) return this.quests.uprising.use(p, it);
     if (it.id.startsWith('zq_')) return this.quests.use(p, it);
     if (it.id.startsWith('zn_')) return this.entry.use(p, it);
@@ -142,6 +143,7 @@ export class Plateau {
 
   /** Выход: камера хранения отдаёт сданное (номерок забирают) */
   turnOut(p: Player, it: Interactable) {
+    if (!this.free()) this.quests.armory.frame(p);
     this.m.travel(p, it);
     this.giveBack(p);
   }
@@ -156,7 +158,7 @@ export class Plateau {
   /** Сцена перехода дошла до середины: напарник-робот, стоявший рядом, переходит вместе с игроком; при спуске в долину возвращаем оружие */
   arrive(p: Player, it: Interactable) {
     this.entry.arrive(p, it);
-    if (!it.to || !/^(zp|zn|zh_out|zh_up|zavtra_p|expo_rail)_/.test(it.id)) return;
+    if (!it.to || !/^(zp|zn|zr|zh_out|zh_up|zavtra_p|expo_rail)_/.test(it.id)) return;
     if (it.id.startsWith('expo_rail_down')) this.giveBack(p);
     const k = this.room.klod?.body; if (!k || this.room.garage.of(k.id)) return;
     if (Math.hypot(k.s.x - it.x, k.s.z - it.z) < 35) k.behind(p);

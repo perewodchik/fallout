@@ -69,8 +69,8 @@ function HatchAlarm({ x }: { x: number }) {
 }
 /** Z11: люк топливного бака на боку ракеты (к нему ведёт точка zq_tank) и решётка шахты под ним. После ограбления створка распахнута */
 function RocketHatch() {
-  const [open, setOpen] = useState(() => !!flagOn('z11_done')), x = HALLS.cosmos.cx;
-  useFrame(() => { const o = !!flagOn('z11_done'); if (o !== open) setOpen(o); });
+  const [open, setOpen] = useState(() => !!(flagOn('z11_done') || flagOn('z11_loot'))), x = HALLS.cosmos.cx;
+  useFrame(() => { const o = !!(flagOn('z11_done') || flagOn('z11_loot')); if (o !== open) setOpen(o); });
   const make = useMemo(() => (b: Build) => {
     const o = new Local(b, x, 0, 0);
     o.ring('gold', 1.16, 1.75, 0, 0.46, 0.05, [0, Q, 0]).cyl('black', 1.13, 1.75, 0, 0.43, 0.08, [0, 0, Q]);
