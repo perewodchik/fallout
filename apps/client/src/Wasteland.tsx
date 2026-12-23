@@ -191,6 +191,14 @@ float crack(vec2 p){ p += vec2(gn(p * 1.9), gn(p * 1.9 + 31.)) * .55; vec2 i = f
         }
         mapN.xy *= normalScale * 1.38; normal = normalize(tbn * mapN);`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(.95, .8, gRoad); roughnessFactor = mix(roughnessFactor, .72, gCob * .6); roughnessFactor = mix(roughnessFactor, .45, gWet);');
+    // Горы за краем карты: туман заливал их одним цветом, и гряда читалась вырезкой из бумаги. Оставляем часть светотени — чем дальше
+    // гряда, тем меньше, — а сам туман берёт цвет неба на той же высоте взгляда, поэтому верхний край тает. В бурю и сне (близкий туман) не действует
+    sh.uniforms.uZen = { value: SKY.zenith };
+    sh.fragmentShader = 'uniform vec3 uZen;\n' + sh.fragmentShader.replace('#include <fog_fragment>', THREE.ShaderChunk.fog_fragment
+      .replace('vec3 fogTone = fogCol;', `float hill = smoothstep( 9., 24., vW.y ) * smoothstep( 260., 420., fogFar ) * smoothstep( 260., 520., fogLen );
+        fogCol = mix( fogCol, uZen + ( fogCol - uZen ) * exp( - max( fogDir.y, 0. ) * 5.2 ), hill );
+        fogFactor = min( fogFactor, 1. - hill * mix( .3, .1, smoothstep( 420., 1050., fogLen ) ) );
+        vec3 fogTone = fogCol;`));
   };
   mat.customProgramCacheKey = () => 'wasteland-ground';
   return mat;

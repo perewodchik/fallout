@@ -3,10 +3,12 @@
 import { useMemo, useRef, type ReactNode } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { HUTS, DEPO_BUSES, GRAVES, PLANES, ROADSIDE, SPOTS, TRAIN, levelAt, type Spot, SPOT_PROPS } from '@db/shared';
+import { floorAt, HUTS, DEPO_BUSES, GRAVES, PLANES, ROADSIDE, SPOTS, STELA, TRAIN, levelAt, noise2, terrainAt, type Spot, SPOT_PROPS } from '@db/shared';
 import { Build, Static, type Mat } from './Vault';
 import { Inst, Sign } from './Surface';
-import { on } from './Points';
+import { on, type Local } from './Points';
+import { pbr } from './pbr';
+import { PAL } from './style/palette';
 import { hash } from './fortBuild';
 import { spotHouse } from './TownLife';
 
@@ -133,13 +135,60 @@ function kino(b: Build) {
   const o = on(b, 700, 507.4); o.box('wood', 0, 0.5, 0, 1.2, 1, 0.8).box('tech', 0, 1.3, 0, 0.6, 0.6, 1).cyl('steel', 0, 1.3, -0.7, 0.1, 0.4, [H, 0, 0]).cyl('black', 0.45, 1.75, 0.1, 0.34, 0.06, [0, 0, H]).cyl('black', 0.45, 1.75, -0.6, 0.34, 0.06, [0, 0, H]);
   for (let i = 0; i < 12; i++) b.sphere(i % 3 ? 'amber' : 'lamp', x - 8.25 + i * 1.5, 10.2, z + 0.1, 0.12);
 }
+/** Экскаватор: гусеничные тележки, поворотная платформа с моторным отсеком и противовесом, кабина слева, стрела, рукоять и ковш в песке */
+function digger(o: Local) {
+  for (const x of [-1.5, 1.5]) {
+    o.box('dark', x, 0.52, 0, 0.42, 0.5, 4.6);
+    for (const y of [0.09, 0.95]) for (let k = -2.2; k <= 2.21; k += 0.4) o.box('rust', x, y, k, 0.72, 0.09, 0.33);   // траки с просветами
+    for (const e of [-1, 1]) { o.cyl('dark', x, 0.52, e * 2.3, 0.4, 0.5, [0, 0, H]).cyl('steel', x, 0.52, e * 2.3, 0.16, 0.6, [0, 0, H]); for (const a of [-0.9, 0, 0.9]) o.box('rust', x, 0.52 + Math.sin(a) * 0.46, e * (2.3 + Math.cos(a) * 0.46), 0.72, 0.36, 0.09, [-e * a, 0, 0]); }
+    for (let k = -1.5; k <= 1.5; k += 0.75) o.cyl('steel', x, 0.32, k, 0.19, 0.6, [0, 0, H]);
+  }
+  o.box('dark', 0, 0.72, 0, 2.6, 0.3, 1.8).cyl('steel', 0, 1.0, 0, 0.95, 0.26);
+  // платформа и моторный отсек: дверцы, жалюзи, перила, выхлоп
+  o.box('digger', 0, 1.24, -0.4, 3.1, 0.24, 4.4).box('digger', 0.1, 2.0, -1.35, 2.9, 1.3, 2.3).box('dark', 0, 1.72, -2.75, 3.1, 1.2, 0.55).box('digger', 0, 2.36, -2.75, 3.1, 0.08, 0.57);
+  for (const x of [-1.36, 1.56]) { for (const z of [-2.0, -0.9]) o.box('digger', x, 1.95, z, 0.04, 1.02, 0.96); for (let i = 0; i < 6; i++) o.box('dark', x * 1.02, 1.62 + i * 0.12, -2.0, 0.04, 0.04, 0.7); o.box('steel', x * 1.03, 1.95, -0.52, 0.04, 0.16, 0.05); }
+  o.box('dark', 0.1, 2.67, -1.35, 2.7, 0.05, 2.1).cyl('rust', 1.05, 3.1, -1.7, 0.09, 0.9).cyl('dark', 1.05, 3.55, -1.7, 0.11, 0.12, [0.5, 0, 0]);
+  for (const x of [-1.15, 0.6]) for (const z of [-2.2, -0.6]) o.cyl('steel', x, 2.95, z, 0.022, 0.55, undefined, 0.022, 6);
+  for (const x of [-1.15, 0.6]) o.cyl('steel', x, 3.2, -1.4, 0.022, 1.62, [H, 0, 0], 0.022, 6);
+  // кабина: рама, стёкла (переднее выбито), дверь настежь, сиденье и рычаги
+  const cx = -0.95, cz = 0.95;
+  o.box('digger', cx, 1.65, cz, 1.2, 0.6, 1.5).box('digger', cx, 3.12, cz, 1.3, 0.1, 1.66);
+  for (const a of [-0.56, 0.56]) for (const c of [-0.71, 0.71]) o.box('digger', cx + a, 2.5, cz + c, 0.08, 1.2, 0.08);
+  o.box('glass', cx + 0.58, 2.5, cz, 0.02, 1.1, 1.34).box('glass', cx, 2.5, cz - 0.72, 1.04, 1.1, 0.02);
+  o.box('dark', cx, 2.05, cz - 0.25, 0.5, 0.12, 0.5).box('dark', cx, 2.4, cz - 0.48, 0.5, 0.6, 0.1, [-0.12, 0, 0]); for (const x of [-0.2, 0.2]) o.cyl('steel', cx + x, 2.2, cz + 0.4, 0.018, 0.5, [0.2, 0, 0], 0.018, 6);
+  o.box('digger', cx - 0.95, 2.1, cz + 0.62, 0.78, 1.6, 0.05, [0, 0.35, 0]);
+  // стрела из двух щёк, рукоять, гидроцилиндры со штоками, ковш с зубьями
+  for (const x of [0.4, 0.8]) o.box('digger', x, 4.2, 4, 0.1, 0.62, 5.4, [-0.55, 0, 0]).box('digger', x, 3.9, 7.4, 0.08, 0.46, 4.2, [1.05, 0, 0]);
+  o.box('digger', 0.6, 4.48, 3.83, 0.5, 0.06, 5.3, [-0.55, 0, 0]).box('digger', 0.6, 3.92, 4.17, 0.5, 0.06, 5.3, [-0.55, 0, 0]).box('digger', 0.6, 3.9, 7.4, 0.36, 0.34, 4.1, [1.05, 0, 0]);
+  for (const x of [0.28, 0.92]) o.cyl('dark', x, 2.75, 2.35, 0.11, 2.2, [H - 0.75, 0, 0], 0.11, 10).cyl('steel', x, 3.75, 3.45, 0.055, 1.6, [H - 0.75, 0, 0], 0.055, 8);
+  o.cyl('dark', 0.6, 4.73, 3.9, 0.1, 1.9, [H - 0.55, 0, 0], 0.1, 10).cyl('steel', 0.6, 5.55, 5.24, 0.05, 1.5, [H - 0.55, 0, 0], 0.05, 8).box('digger', 0.6, 5.86, 6.02, 0.24, 0.62, 0.36, [-0.55, 0, 0]).box('digger', 0.6, 4.4, 3.05, 0.24, 0.5, 0.3, [-0.55, 0, 0]);
+  for (const [y, z] of [[2.78, 1.7], [5.62, 6.3]]) o.cyl('steel', 0.6, y, z, 0.13, 0.7, [0, 0, H], 0.13, 10);
+  o.box('rust', 0.6, 1.2, 7.85, 1.5, 1.25, 0.09, [0.3, 0, 0]).box('rust', 0.6, 0.68, 8.4, 1.5, 0.09, 1.2, [0.3, 0, 0]); for (const x of [-0.12, 1.32]) o.box('rust', x, 1.12, 8.35, 0.08, 1.1, 1.1, [0.3, 0, 0]);
+  for (let i = 0; i < 5; i++) o.box('steel', 0.02 + i * 0.29, 0.44, 9.05, 0.1, 0.09, 0.34, [0.45, 0, 0]);
+}
 function karier(b: Build) {
-  const o = on(b, 1392, 706, 0.15);   // экскаватор: гусеницы, кабина, стрела и ковш в песке
-  for (const x of [-1.5, 1.5]) { o.box('black', x, 0.5, 0, 0.7, 0.9, 5.4); for (let k = -2.2; k <= 2.2; k += 1.1) o.cyl('rust', x, 0.5, k, 0.42, 0.76, [0, 0, H]); }
-  o.box('yellow', 0, 1.9, -0.6, 3.2, 1.6, 4).box('yellow', -0.9, 2.5, 1.9, 1.3, 1.9, 1.5).box('black', -0.9, 2.8, 2.67, 1, 1, 0.03).box('rust', 0, 2.8, -1.6, 2.8, 0.3, 1.6).cyl('rust', 1, 3.2, -1.4, 0.1, 1);
-  o.box('yellow', 0.6, 4.2, 4, 0.5, 0.6, 5.4, [-0.55, 0, 0]).box('yellow', 0.6, 3.9, 7.4, 0.4, 0.45, 4.2, [1.05, 0, 0]).box('rust', 0.6, 1.2, 8.4, 1.5, 1.2, 1.3, [0.3, 0, 0]);
-  for (const [x, z, r, h] of [[1406, 716, 5.6, 4.6], [1402, 732, 5, 3.6], [1397, 720, 3, 1.4]]) b.cyl('burlap', x, h / 2 - 0.1, z, r, h, undefined, 0.5, 14);   // отвалы
+  digger(on(b, 1392, 706, 0.15));
   const c = on(b, 1401, 725.5, 0.3); c.box('rust', 0, 1.4, 0, 0.8, 0.1, 9, [-0.3, 0, 0]).box('black', 0, 1.47, 0, 0.6, 0.02, 8.8, [-0.3, 0, 0]); for (const z of [-3, 0, 3]) c.box('rust', -0.4, 0.7 + z * 0.14, z, 0.1, 1.5, 0.1).box('rust', 0.4, 0.7 + z * 0.14, z, 0.1, 1.5, 0.1);   // транспортёр
+}
+/** Отвалы карьера: осыпь под углом естественного откоса, с промоинами и языками внизу. [x, z, радиус, высота] — внутри своих коробок (spots.ts) */
+const SPOILS: [number, number, number, number][] = [[1406, 716, 4.9, 4.4], [1402, 732, 4.3, 3.4], [1397, 720, 2.6, 0.45]];
+const SPOIL_STONES: P4[] = [[1401.4, 713, 0.6, 0.5], [1410.2, 719.6, 2.1, 0.6], [1398.2, 730, 1.2, 0.5], [1405.4, 735.6, 3.4, 0.55]];
+function spoilGeo([cx, cz, R, H0]: [number, number, number, number], seed: number) {
+  const NR = 22, NA = 56, pos: number[] = [], idx: number[] = [];
+  for (let j = 0; j <= NR; j++) for (let i = 0; i <= NA; i++) {
+    const a = i / NA * Math.PI * 2, t = j / NR, edge = R * (0.93 + 0.05 * Math.sin(a * 3 + seed) + 0.02 * Math.sin(a * 7 + seed * 2)), r = t * edge, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
+    const rill = (noise2(a * 3.2 + seed * 9, t * 1.6) + noise2(a * 8.5 + seed * 5, t * 2.4 + 4) * 0.6 - 0.8) * 0.16 * Math.sin(t * Math.PI) * Math.min(1, (Math.PI * 2 - a) * 2, a * 2);   // промоины и осыпи; у шва круга сходят на нет
+    const lump = (Math.sin(x * 1.9 + z * 0.7) + Math.sin(z * 2.6 - x)) * 0.035 * (1 - t);
+    const cone = 1 - Math.pow(t, 0.92), y = H0 * Math.min(0.9 + lump, cone * 1.02 + rill + lump);
+    pos.push(x, terrainAt(x, z) - 0.12 + Math.max(0, y), z); if (i < NA && j < NR) { const k = j * (NA + 1) + i; idx.push(k, k + 1, k + NA + 1, k + 1, k + NA + 2, k + NA + 1); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(pos.flatMap((_, i) => i % 3 ? [] : [pos[i] / 3, pos[i + 2] / 3]), 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+/** Песок отвала светлее и желтее земли: набор сам красноватый, тянем его к песку палитры */
+const SPOIL_TINT = PAL.lampSoft;
+function Spoils() {
+  const mat = pbr('gravelly_sand', 2.4, { proj: true, color: SPOIL_TINT, soft: 0.35 }), list = useMemo(() => SPOILS.map((s, i) => spoilGeo(s, i * 2.3 + 1)), []);
+  return <>{list.map((g, i) => <mesh key={i} geometry={g} material={mat} castShadow receiveShadow />)}<Inst name="namaqualand_boulder_02" list={SPOIL_STONES as never} /></>;
 }
 function lager(b: Build) {
   b.box('teal', 440, 0.03, 922.5, 7, 0.04, 5).box('cream', 440, 0.7, 920, 7.2, 0.06, 0.7).box('cream', 440, 0.7, 925, 7.2, 0.06, 0.7).box('cream', 436.4, 0.7, 922.5, 0.7, 0.06, 5.4).box('cream', 443.6, 0.7, 922.5, 0.7, 0.06, 5.4);
@@ -240,6 +289,21 @@ function roadside(b: Build) {
   t.cyl('rust', 0.3, 0.88, 0.3, 0.1, 0.14).box('cream', 0.25, 0.82, 0.9, 0.3, 0.02, 0.4, [0, 0.2, 0]).cyl('green', 0.5, 0.93, 1.1, 0.04, 0.24);
   t.box('steel', -2.1, 0.6, -2.6, 0.2, 1.2, 0.2); for (let i = 0; i < 6; i++) t.cyl(i % 2 ? 'cream' : 'red', -2.1 - i * 0.26, 1.1 + i * 0.62, -2.6, 0.045, 0.68, [0, 0, 0.4]);   // поднятый шлагбаум
 }
+/** Стела у шоссе: два бетонных пилона, щит между ними, полоса эмали и стальная звезда-атом наверху. Лицом на восток — к порогу 67 */
+function stela(b: Build) {
+  const o = on(b, STELA.x, STELA.z);
+  o.box('concrete', 0, 0.15, 0, 1.5, 0.9, 6.2).box('concrete', 0, 0.7, 0, 1.1, 0.25, 5.6);
+  for (const s of [-1, 1]) {
+    const h = s < 0 ? 9.8 : 8.2; o.box('concrete', 0, h / 2, s * 2.35, 0.7, h, 0.75).box('tealOut', 0, h - 1.1, s * 2.35, 0.74, 0.5, 0.79).box('concrete', 0, h + 0.05, s * 2.35, 0.86, 0.14, 0.9);
+    for (const y of [2.4, 4.1, 5.8]) o.cyl('rust', 0, y, s * 1.95, 0.05, 0.3, [H, 0, 0], 0.05, 8);
+  }
+  for (const y of [3.6, 6.9]) o.box('steel', 0, y, 0, 0.14, 0.14, 4);
+  o.box('rust', 0, 5.25, 0, 0.08, 3.1, 3.9).box('tealOut', 0.02, 5.25, 0, 0.12, 2.9, 3.7);
+  // знак наверху: шар на трёх кольцах, одно погнуто
+  o.cyl('steel', 0, 10.3, -2.35, 0.05, 1.1, undefined, 0.05, 8).ball('steel', 0, 11, -2.35, 0.24); for (const [a, c] of [[0, 0], [1.05, 0.2], [-1.05, 0.5]]) o.ring('steel', 0, 11, -2.35, 0.75, 0.035, [a, H + c, 0]);
+  // отколотый угол и обломки у подножия
+  o.box('concrete', 0.95, 0.1, 2.7, 0.5, 0.3, 0.4, [0.3, 0.7, 0.2]).box('concrete', 1.2, 0.08, 1.9, 0.3, 0.2, 0.26, [0, 0.3, 0.5]).cyl('black', -0.95, 0.14, -1.6, 0.34, 0.2, [0.12, 0, 0], 0.34, 18);
+}
 const MAKE: Record<string, (b: Build) => void> = { s_ferma: farm, s_kino: kino, s_karier: karier, s_lager: lager, s_depo: depo, s_meteo: meteo, s_poezd: train, s_pogost: pogost, s_azs: azs, s_aero: aero };
 for (const [id, f] of Object.entries(MAKE)) MAKE[id] = b => { f(b); buildings(b, id); };
 
@@ -257,10 +321,12 @@ function Near({ s, children }: { s: Spot; children: ReactNode }) {
   useFrame(() => { g.current.visible = levelAt(camera.position.x) === 4 && Math.hypot(camera.position.x - s.x, camera.position.z - s.z) < FAR; });
   return <group ref={g}>{children}</group>;
 }
+const STELA_SPOT = { id: 'stela', name: '', sub: '', ...STELA, r: 0 };
 const ROADS = [{ id: 'roadside', name: '', sub: '', x: (ROADSIDE.bus.x + ROADSIDE.toll.x) / 2, z: (ROADSIDE.bus.z + ROADSIDE.toll.z) / 2, r: 0 }];
 export function Spots() {
   const list = useMemo(() => SPOTS, []);
   return <>{list.map(s => <Near key={s.id} s={s}><Static make={MAKE[s.id]} />{PROPS[s.id].map(([n, l]) => l.length ? <Inst key={n} name={n} list={l as never} /> : null)}
-    {(SIGNS[s.id] ?? []).map(([text, at, ry, w, sub], i) => <Sign key={i} text={text} pos={at} rot={ry} w={w} sub={sub} />)}</Near>)}
+    {(SIGNS[s.id] ?? []).map(([text, at, ry, w, sub], i) => <Sign key={i} text={text} pos={at} rot={ry} w={w} sub={sub} />)}{s.id === 's_karier' && <Spoils />}</Near>)}
+    <Near s={STELA_SPOT}><Static make={stela} />{[1, -1].map(k => <Sign key={k} text="ШОССЕ № 7" sub="счастливого пути" pos={[STELA.x + k * 0.1, floorAt(STELA.x, STELA.z) + 5.6, STELA.z]} rot={k * H} w={3.5} color={PAL.cream} bg={PAL.navy} />)}</Near>
     {ROADS.map(s => <Near key={s.id} s={s}><Static make={roadside} /></Near>)}</>;
 }
