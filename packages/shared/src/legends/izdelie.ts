@@ -18,6 +18,8 @@ export const IZDELIE = {
   gate: [734.5, 765.5] as [number, number],
   /** Координаты центра бомбы «Изделие № 7» */
   bomb: [750, -18] as [number, number],
+  /** Глубина воронки под бомбой, м (terrain.ts, CRATERS) */
+  pit: 1.4,
   /** Координаты люка «Солнце-2» у края лужи */
   hatch: [757.5, -18] as [number, number],
   /** Колокол Сторожей Тишины у часовни */
@@ -60,7 +62,7 @@ export const IZDELIE_HUTS: IzHut[] = [
 /** Объекты внутри Изделия (без стен изб и периметра — они добавляются в places.ts) */
 /** Корпус «Изделия № 7»: цилиндр длиной с автобус и носовой обтекатель, ушедший в глину. Поворот — Euler XYZ группы (Izdelie.tsx).
  *  Вид и коробки — отсюда: одна коробка 2,8 × 5,6 вдоль z стояла поперёк корпуса, развёрнутого на 33°, и в хвост входили на метр */
-export const BOMB7 = { y: 1.6, dz: 0.15, rot: [-0.44, 0.58, 0.06] as [number, number, number], len: 5.8, r: 1.12, nose: 1.9, noseR: 1.05 };
+export const BOMB7 = { y: 0.65, dz: 0.15, rot: [-0.44, 0.58, 0.06] as [number, number, number], len: 5.8, r: 1.12, nose: 1.9, noseR: 1.05 };
 /** Ось корпуса: точка на расстоянии t от середины (t < 0 — к носу). [x, y, z] относительно IZDELIE.bomb */
 export const bomb7Axis = (t: number): [number, number, number] => {
   const [ax, ay] = BOMB7.rot, d = [Math.sin(ay), -Math.cos(ay) * Math.sin(ax), Math.cos(ay) * Math.cos(ax)];
@@ -71,10 +73,15 @@ function bomb7Boxes(): Box[] {
   return Array.from({ length: n }, (_, i) => {
     const t = t0 + seg * (i + 0.5), [x, y, z] = bomb7Axis(t), r = t < -BOMB7.len / 2 ? BOMB7.noseR * (t + BOMB7.len / 2 + BOMB7.nose) / BOMB7.nose : BOMB7.r;
     const L = seg * Math.hypot(Math.sin(yaw), Math.cos(yaw) * Math.cos(BOMB7.rot[0])), W = r * 1.8;   // на поясе срез корпуса уже диаметра
-    return B(bx + x, bz + z, L * s + W * c, L * c + W * s, 'bomb', y + r);
+    return { ...B(bx + x, bz + z, L * s + W * c, L * c + W * s, 'bomb', y + r), y: -IZDELIE.pit };
   });
 }
 
+/** Плёночная теплица у школы: центр, длина вдоль x, радиус свода, высота бортов, грядки ±bed по z. Дверь — с востока */
+export const GREENHOUSE = (() => {
+  const g = { x: 760.5, z: -44, len: 6.2, r: 2.1, side: 1.2, bed: 1.3, bedW: 0.95, bedH: 0.38 };
+  return { ...g, boxes: [...[-1, 1].flatMap(s => [B(g.x, g.z + s * g.r, g.len, 0.12, 'prop', 2.1), B(g.x, g.z + s * g.bed, g.len - 0.8, g.bedW, 'prop', g.bedH), B(g.x + g.len / 2, g.z + s * 1.35, 0.12, 1.4, 'prop', 2.4)]), B(g.x - g.len / 2, g.z, 0.12, g.r * 2, 'prop', 2.6)] };
+})();
 export const IZDELIE_PROPS: Box[] = [
   // Ворота-вагоны по бокам от проёма [618, 630]
   ...[-4.8, 4.8].map(dx => B(IZDELIE.arch[0] + dx, IZDELIE.arch[1], 1.15, 1.15, 'prop', 5.8)),   // столбы арки «МЫ СТРОИМ УТРО» (Izdelie.tsx) — сквозь них проходили
@@ -83,6 +90,8 @@ export const IZDELIE_PROPS: Box[] = [
   // «Изделие № 7» в центре чаши: корпус лежит наискось, коробки — цепочкой по его оси (BOMB7)
   ...bomb7Boxes(),
   ...IZDELIE.lamps.map(([x, z]) => B(x, z, 0.2, 0.2, 'pillar', 4.3)), ...[-0.95, 0.95].map(dz => B(IZDELIE.bell[0], IZDELIE.bell[1] + dz, 0.2, 0.2, 'pillar', 3.3)),   // фонари и стойки звонницы
+  // теплица у школы: борта, глухой торец, косяки двери и две грядки (Izdelie.tsx, GREENHOUSE)
+  ...GREENHOUSE.boxes,
   // Внутри построек
   B(725.6, 5.6, 4.4, 0.8, 'desk', 1.1), // стойка бара «Последний звонок»
   B(721.4, 7.6, 1.0, 0.8, 'safe', 1.2),        // сейф Варвары

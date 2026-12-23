@@ -5,10 +5,11 @@
 import { useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { IZDELIE, BOMB7, levelAt, type Box } from '@db/shared';
+import { IZDELIE, BOMB7, GREENHOUSE, levelAt, terrainAt, type Box } from '@db/shared';
 import { net } from './net';
 import { pbr } from './pbr';
 import { Sign } from './Surface';
+import { PAL } from './style/palette';
 
 const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial(o);
 
@@ -83,7 +84,7 @@ function makeCraterPuddleMat() {
         float ripple = 0.5 + 0.5 * sin(r * 16.0 - uTime * 1.4 + w * 3.2);
         vec3 col;
         if (uMode < 0.5) {
-          col = mix(vec3(0.11, 0.24, 0.10), vec3(0.45, 0.82, 0.26), w * 0.65 + ripple * 0.22 * (1.0 - r * 0.5));
+          col = mix(vec3(0.10, 0.09, 0.05), vec3(0.27, 0.30, 0.13), w * 0.65 + ripple * 0.22 * (1.0 - r * 0.5));
         } else if (uMode < 1.5) {
           col = mix(vec3(0.16, 0.18, 0.15), vec3(0.28, 0.34, 0.26), w * 0.6);
         } else if (uMode < 2.5) {
@@ -199,12 +200,9 @@ export function IzdelieBomb() {
   return (
     <group position={[bx, 0, bz]}>
       {/* Чаша воронки, земляной вал и камни по краю */}
-      <mesh position={[0, 0.03, 0]} rotation-x={-Math.PI / 2} material={puddleMat}><planeGeometry args={[12.4, 12.4]} /></mesh>
-      <mesh position={[0, -0.06, 0]} rotation-x={Math.PI / 2} material={std({ color: '#7b6a54', roughness: 0.96 })} receiveShadow>
-        <torusGeometry args={[5.5, 0.42, 8, 32]} />
-      </mesh>
+      <mesh position={[0, -IZDELIE.pit + 0.42, 0]} rotation-x={-Math.PI / 2} material={puddleMat}><planeGeometry args={[9.4, 9.4]} /></mesh>
       {craterRocks.map((rk, i) => (
-        <mesh key={i} position={[rk.x, rk.sy * 0.55, rk.z]} rotation={[rk.rx, rk.ry, rk.rz]} scale={[rk.s * 1.4, rk.sy, rk.s]} material={rock} receiveShadow castShadow>
+        <mesh key={i} position={[rk.x, terrainAt(bx + rk.x, bz + rk.z) + rk.sy * 0.4, rk.z]} rotation={[rk.rx, rk.ry, rk.rz]} scale={[rk.s * 1.4, rk.sy, rk.s]} material={rock} receiveShadow castShadow>
           <dodecahedronGeometry args={[0.85, 0]} />
         </mesh>
       ))}
@@ -247,11 +245,11 @@ export function IzdelieBomb() {
       ) : (
         /* Стеклянная воронка после взрыва */
         <group>
-          <mesh position={[0, 0.18, 0]} material={std({ color: '#1b2824', roughness: 0.18, metalness: 0.6, emissive: '#2e5528', emissiveIntensity: 0.45 })}>
+          <mesh position={[0, -0.75, 0]} material={std({ color: '#1b2824', roughness: 0.18, metalness: 0.6, emissive: '#2e5528', emissiveIntensity: 0.45 })}>
             <torusGeometry args={[4.4, 0.48, 8, 24]} />
           </mesh>
           {[[-2.4, 1.6], [2.6, -1.9], [-1.8, -2.5], [1.7, 2.4]].map(([rx, rz], i) => (
-            <mesh key={i} position={[rx, 0.35, rz]} rotation={[0.4 * i, i, 0.2]} material={darkMetal} castShadow>
+            <mesh key={i} position={[rx, terrainAt(bx + rx, bz + rz) + 0.2, rz]} rotation={[0.4 * i, i, 0.2]} material={darkMetal} castShadow>
               <boxGeometry args={[1.1, 0.3, 0.7]} />
             </mesh>
           ))}
@@ -295,6 +293,33 @@ export function IzdelieBomb() {
       )}
     </group>
   );
+}
+
+/** Плёночная теплица у школы: дуги, плёнка до земли, торцы, дверь с востока, рассада на грядках; при «Солнце-2» растёт гуще. Размеры и коробки — GREENHOUSE */
+function Greenhouse({ sun, glass, rust, planks }: { sun: boolean; glass: THREE.Material; rust: THREE.Material; planks: THREE.Material }) {
+  const G = GREENHOUSE, L = G.len / 2, soil = useMemo(() => std({ color: PAL.woodDark, roughness: 1 }), []), leaf = useMemo(() => std({ color: PAL.lawn, roughness: 0.9, side: THREE.DoubleSide }), []);
+  const plants = useMemo(() => { const g = new THREE.ConeGeometry(0.11, 0.3, 4, 1, true), n = 2 * 3 * 13, m = new THREE.InstancedMesh(g, leaf, n), o = new THREE.Object3D(); let k = 0;
+    for (const s of [-1, 1]) for (let row = 0; row < 3; row++) for (let i = 0; i < 13; i++) { const v = Math.abs(Math.sin(i * 12.9 + row * 78.2 + s * 3.1) * 43.7) % 1, h = (sun ? 1.7 : 0.6) + v * 0.6; o.position.set(-L + 0.62 + i * 0.41, G.bedH + 0.15 * h, s * G.bed + (row - 1) * 0.28); o.rotation.set(Math.PI, v * 6, (v - 0.5) * 0.2); o.scale.set(sun ? 1.5 : 1, h, sun ? 1.5 : 1); o.updateMatrix(); m.setMatrixAt(k++, o.matrix); }
+    m.raycast = () => {}; m.userData.passable = true; m.computeBoundingSphere(); return m; }, [sun, leaf]);
+  return <group position={[G.x, 0, G.z]}>
+    <mesh position-y={G.side} rotation-z={Math.PI / 2} material={glass}><cylinderGeometry args={[G.r, G.r, G.len, 14, 1, true, 0, Math.PI]} /></mesh>
+    {[-1, 1].map(s => <group key={s}>
+      <mesh position={[0, G.side / 2 + 0.12, s * G.r]} material={glass}><boxGeometry args={[G.len, G.side - 0.24, 0.02]} /></mesh>
+      <mesh position={[0, 0.12, s * G.r]} material={planks} castShadow><boxGeometry args={[G.len, 0.24, 0.08]} /></mesh>
+      <mesh position={[0, G.bedH / 2 - 0.02, s * G.bed]} material={planks} receiveShadow castShadow><boxGeometry args={[G.len - 0.8, G.bedH - 0.04, G.bedW]} /></mesh>
+      <mesh position={[0, G.bedH / 2, s * G.bed]} material={soil} receiveShadow><boxGeometry args={[G.len - 0.9, G.bedH, G.bedW - 0.1]} /></mesh>
+      <mesh position={[L, 1.2, s * 0.62]} material={planks} castShadow><boxGeometry args={[0.1, 2.4, 0.1]} /></mesh>
+      <mesh position={[L, 1.2, s * 1.38]} material={glass}><boxGeometry args={[0.02, 2.2, 1.4]} /></mesh>
+    </group>)}
+    <mesh position={[L, 2.42, 0]} material={planks}><boxGeometry args={[0.1, 0.1, 1.36]} /></mesh>
+    <mesh position={[-L, G.side, 0]} rotation-y={-Math.PI / 2} material={glass}><circleGeometry args={[G.r, 20, 0, Math.PI]} /></mesh>
+    <mesh position={[-L, G.side / 2 + 0.01, 0]} material={glass}><boxGeometry args={[0.02, G.side, G.r * 2 - 0.1]} /></mesh>
+    {[-L, -L / 3, L / 3, L].map(x => <group key={x}>
+      <mesh position={[x, G.side, 0]} rotation-y={Math.PI / 2} material={rust} castShadow><torusGeometry args={[G.r + 0.03, 0.04, 6, 16, Math.PI]} /></mesh>
+      {[-1, 1].map(s => <mesh key={s} position={[x, G.side / 2, s * (G.r + 0.05)]} material={rust}><boxGeometry args={[0.08, G.side, 0.08]} /></mesh>)}
+    </group>)}
+    <primitive object={plants} />
+  </group>;
 }
 
 /** Архитектурные приметы Изделия: арка «МЫ СТРОИМ УТРО», купол радиотелескопа над баром, звонница, люк «Солнце-2», теплица и вывески */
@@ -377,23 +402,7 @@ export function IzdelieLandmarks() {
         </mesh>
       </group>
 
-      {/* Теплица рядом со школой (624, -44) */}
-      <group position={[760.5, 0, -44]}>
-        <mesh position-y={1.2} rotation-z={Math.PI / 2} material={glass}>
-          <cylinderGeometry args={[2.1, 2.1, 6.2, 12, 1, true, 0, Math.PI]} />
-        </mesh>
-        {[-2.8, -1.0, 1.0, 2.8].map((x, i) => (
-          <mesh key={i} position={[x, 1.2, 0]} rotation-y={Math.PI / 2} material={rust}>
-            <torusGeometry args={[2.12, 0.05, 6, 16, Math.PI]} />
-          </mesh>
-        ))}
-        {/* Грядки в теплице: оживают при «Солнце-2» */}
-        {[-0.9, 0.9].map((z, i) => (
-          <mesh key={i} position={[0, 0.22, z]} material={std({ color: isSun ? '#3e7a34' : '#574636', roughness: 0.95 })} receiveShadow>
-            <boxGeometry args={[5.4, 0.32, 1.1]} />
-          </mesh>
-        ))}
-      </group>
+      <Greenhouse sun={isSun} glass={glass} rust={rust} planks={planks} />
 
       {/* Вывески основных зданий Изделия */}
       <Sign text="УЧАСТОК ШЕРИФА" sub="шериф Лаптев · закон" pos={[768.7, 2.8, 4]} rot={-Math.PI / 2} w={3.6} color="#e8d8a8" bg="#232c36" />

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { drawFrame } from './postfx';
-import { POST, POST_BEDS, POST_COTS, POST_HUTS, POST_SACKS, POST_STALLS, POST_TENTS, POST_TOWERS, POST_WAGONS, setPost3, type Look } from '@db/shared';
+import { POST, POST_BEDS, POST_COTS, POST_HUTS, POST_SACKS, POST_STALLS, POST_TENTS, POST_TOWERS, POST_WAGONS, setPost3, terrainAt, type Look } from '@db/shared';
 import { net } from './net';
 import { sfx } from './sfx';
 import { Build, Poster, Static, type Mat } from './Vault';
@@ -59,6 +59,19 @@ function makeWall(b: Build) {
   // ворота: два пилона, балка с вывеской, флагштоки
   for (const z of [g0 - 0.6, g1 + 0.6]) { b.box('concrete', x0, 2.6, z, 1.6, 5.2, 1.4).box('slab', x0, 0.5, z, 1.9, 1, 1.7).box('slab', x0, 5.3, z, 1.9, 0.3, 1.7).box('lamp', x0 - 0.86, 4.2, z, 0.1, 0.5, 0.3); b.box('hazard', x0 - 0.82, 1.7, z, 0.04, 1.2, 1.3); }
   b.box('steel', x0, 5.1, gate.z, 0.7, 0.4, gate.w).box('dark', x0, 6, gate.z, 0.3, 1.6, 7.4); for (const z of [-3.4, 0, 3.4]) b.box('steel', x0 + 0.2, 6, gate.z + z, 0.14, 1.9, 0.14);
+}
+
+// ——— ветка за стеной: рельсы выходят из-под щитов, на западе тонут в песке склона, на востоке полотно завалено осыпью ———
+function makeTrack(b: Build) {
+  const z = POST.rail, line = (from: number, to: number) => {
+    const dir = Math.sign(to - from), n = Math.round(Math.abs(to - from) / 0.75), Y = (x: number) => terrainAt(x, z), sunk = (i: number) => 0.24 * Math.max(0, i / n - 0.35);   // чем дальше, тем глубже занесено
+    for (let i = 0; i < n; i++) { const x = from + dir * (i + 0.5) * 0.75, tilt = Math.atan2(Y(x + 0.4) - Y(x - 0.4), 0.8), k = hash(i, from);
+      if (k > 0.12) b.box('wood', x, Y(x) + 0.05 - sunk(i), z + (k - 0.5) * 0.12, 0.26, 0.12, 2.3, [0, (k - 0.5) * 0.1, tilt]);
+      for (const s of [-0.78, 0.78]) if (i < n - (s > 0 ? 1 : 4)) b.box('rust', x, Y(x) + 0.16 - sunk(i), z + s, 0.77 / Math.cos(tilt), 0.14, 0.12, [0, 0, tilt]); }
+  };
+  line(x0 - 0.4, x0 - 21); line(x1 + 0.4, x1 + 7);
+  // тупиковый завал у осыпи: шпалы кучей и загнутый рельс
+  { const x = x1 + 7.4, y = terrainAt(x, z); for (let i = 0; i < 4; i++) b.box('wood', x + (i % 2) * 0.3, y + 0.1 + i * 0.13, z - 0.5 + i * 0.3, 0.26, 0.14, 2.2, [0, 0.5 + i * 0.7, 0]); }
 }
 
 // ——— перед воротами: фотобудка, стол проверки, порядок входа, заслоны ———
@@ -252,7 +265,7 @@ export function Post3() {
   const S3 = (t: string, sub: string, h: typeof T1, y = h.h + 0.5, w = 3.6) => <Sign text={t} sub={sub} pos={[h.x, y, h.z + (h.door === 's' ? 1 : -1) * (h.d / 2 + 0.47)]} rot={h.door === 's' ? 0 : Math.PI} w={w} color={PAPER} bg={INK} />;
   return <group name="post3">
     <group ref={g}>
-      <Static make={makeGround} /><Static make={makeWall} /><Static make={makeOutside} /><Static make={makeTowers} /><Static make={makeHouses} /><Static make={makeYards} /><Gate />
+      <Static make={makeGround} /><Static make={makeWall} /><Static make={makeTrack} /><Static make={makeOutside} /><Static make={makeTowers} /><Static make={makeHouses} /><Static make={makeYards} /><Gate />
       <Sign text="ПОСТ № 3" sub="СОЮЗ ЮЖНЫХ ОБЩИН · ВХОД ПО ПРОПУСКАМ" pos={[x0 - 0.18, 6, gate.z]} rot={-H} w={7} color="#f2cf66" bg="rgba(22,36,48,.96)" />
       <Sign text="КАК ВОЙТИ" sub="1 снимок в будке · 2 сержанту Груше · 3 добро пожаловать" pos={[732, 2, 330.48]} w={3} color={PAPER} bg="rgba(28,42,82,.98)" /><Sign text="ФОТО НА ПРОПУСК" pos={[738.4, 2.5, 332.9]} w={1.8} color={INK} bg={PAPER} />
       {S3('КАЗАРМА', 'капитан Гуменюк', T1)}{S3('КАЗНАЧЕЙСТВО', 'казначей Шпак', T2)}{S3('КОМИССАРИАТ', 'комиссар Бравина · избирком', T3)}{S3('МАСТЕРСКАЯ', 'плакаты · школа', T4)}{S3('ЛАЗАРЕТ', 'фельдшер Ася', T5)}{S3('АРХИВ ХАРТИИ', 'летописец Ефим', T6)}

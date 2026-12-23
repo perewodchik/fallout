@@ -3,6 +3,7 @@
 // Описание — docs/systems/wasteland.md; вид — apps/client/src/Wasteland.tsx
 import { WORLD, addWild, type Box } from './world.ts';
 import { GROUND, terrainAt } from './ground.ts';
+import { IZDELIE } from './legends/izdelie.ts';
 import { SURF, ROAD, SURF_SPAWN, OVERLOOK, RIVER } from './surface.ts';
 import { PATHS, PAVED, PLACES } from './places.ts';
 import { PARKING, RAMPS } from './vehicles.ts';
@@ -63,6 +64,8 @@ export const SCENES: WildScene[] = [   // yaw — только по осям: у
 /** Точка в осях мизансцены (вправо, вперёд) → мир */
 export const scenePoint = (s: WildScene, a: number, b: number): P => { const sn = Math.sin(s.yaw), cs = Math.cos(s.yaw); return [s.x + cs * a + sn * b, s.z - sn * a + cs * b]; };
 
+/** Большие воронки посёлков: [x, z, радиус, глубина]. В «Изделии» бомба лежит на дне чаши */
+export const CRATERS: [number, number, number, number][] = [[...IZDELIE.bomb, 6.4, IZDELIE.pit]];
 /** Ямы в асфальте: x, z, радиус, глубина */
 export const HOLES: [number, number, number, number][] = (() => {
   const r = wildRng(67), out: [number, number, number, number][] = [];
@@ -147,7 +150,7 @@ function height(x: number, z: number, road: number, track: number): number {
   for (const s of SCENES) { if (!s.r) continue; const y = terrainAt(s.x, s.z), R = s.r + 7; for (let x = Math.floor(s.x - R); x <= s.x + R; x++) for (let z = Math.floor(s.z - R); z <= s.z + R; z++) { const i = x - G.x0, j = z - G.z0; if (i < 0 || j < 0 || i >= G.nx || j >= G.nz || contentDist(x, z) < 1) continue; const k = (1 - sst(Math.hypot(x - s.x, z - s.z), s.r, R)) * sst(asphaltDist(x, z), 0, 2); h[j * G.nx + i] += (y - h[j * G.nx + i]) * k; } }
   // круче ~32° не бывает: обрывы осыпаются
   const lim = 0.62, W = G.nx; for (let n = 0; n < 2; n++) { for (let k = W + 1; k < h.length; k++) h[k] = Math.min(h[k], h[k - 1] + lim, h[k - W] + lim); for (let k = h.length - W - 2; k >= 0; k--) h[k] = Math.min(h[k], h[k + 1] + lim, h[k + W] + lim); }
-  for (const [x, z, r, d] of HOLES) for (let a = Math.floor(x - r); a <= x + r + 1; a++) for (let b = Math.floor(z - r); b <= z + r + 1; b++) { const i = a - G.x0, j = b - G.z0; if (i < 0 || j < 0 || i >= G.nx || j >= G.nz) continue; h[j * G.nx + i] -= d * (1 - sst(Math.hypot(a - x, b - z), r * 0.3, r + 0.25)); }
+  for (const [x, z, r, d] of [...HOLES, ...CRATERS]) for (let a = Math.floor(x - r); a <= x + r + 1; a++) for (let b = Math.floor(z - r); b <= z + r + 1; b++) { const i = a - G.x0, j = b - G.z0; if (i < 0 || j < 0 || i >= G.nx || j >= G.nz) continue; h[j * G.nx + i] -= d * (1 - sst(Math.hypot(a - x, b - z), r * 0.3, r + 0.25)); }
   for (let k = 0; k < h.length; k++) { h[k] = Math.round(h[k] * 1000) / 1000; G.max = Math.max(G.max, h[k]); }
 })();
 

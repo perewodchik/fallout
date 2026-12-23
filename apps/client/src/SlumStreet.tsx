@@ -2,6 +2,8 @@
 // голова Серпантина с воротами «ВНИЗ, В ДОЛИНУ» и дорога петлями по скальному отрогу, указатели к ней вдоль улицы,
 // люди у дверей лавок. Раскладка и столкновения — packages/shared/src/legends/plateau.ts (SLUM_FRONT, SLUM_HEAPS, SLUM_WRECKS).
 import { useMemo, useRef } from 'react';
+import { Lods } from './Lods';
+import { clusterSimplify, LodInstances } from './geoDetail';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { PLATEAU, SLUM_FRONT, SLUM_FRONT_Z, SLUM_SHOPS, SLUM_HEAPS, SLUM_WRECKS, slumFrontH, SERP_GATE_Z, inPlateau, randomLook, houseDoorDx, houseRoom, SHOP_FLOOR, shopWalk, type Look } from '@db/shared';
@@ -194,13 +196,14 @@ function Heaps() {
 
 /** Остовы машин во дворах и у Серпантина */
 function Wrecks() {
-  const ims = useMemo(() => (['farmer', 'sand'] as const).map((type, ti) => {
-    const geo = wreckGeo(type); const mine = SLUM_WRECKS.filter((_, i) => i % 2 === ti); if (!geo || !mine.length) return null;
-    const m = new THREE.InstancedMesh(geo, HULK, mine.length), cols = [PAL.rust, PAL.teal, PAL.coral, PAL.sandDark];
-    mine.forEach(([x, z, a], i) => { m.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(W(x), -0.15, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.03, a, -0.05)), new THREE.Vector3(1, 1, 1))); m.setColorAt(i, new THREE.Color(cols[(i + ti) % cols.length])); });
-    m.castShadow = true; m.raycast = noRay; return m;
-  }).filter(Boolean) as THREE.InstancedMesh[], []);
-  return <>{ims.map((m, i) => <primitive key={i} object={m} />)}</>;
+  // вблизи полный кузов, дальше стянутые копии: семь полных остовов — 250 тысяч треугольников, и рисовались они из любой точки города
+  const lods = useMemo(() => (['farmer', 'sand'] as const).flatMap((type, ti) => {
+    const geo = wreckGeo(type), mine = SLUM_WRECKS.filter((_, i) => i % 2 === ti); if (!geo || !mine.length) return [];
+    const cols = [PAL.rust, PAL.teal, PAL.coral, PAL.sandDark];
+    return [new LodInstances([[geo], [clusterSimplify(geo, 0.1, false)], [clusterSimplify(geo, 0.22, false)]], [HULK],
+      mine.map(([x, z, a]) => new THREE.Matrix4().compose(new THREE.Vector3(W(x), -0.15, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.03, a, -0.05)), new THREE.Vector3(1, 1, 1))), [35, 110, 526], mine.map((_, i) => new THREE.Color(cols[(i + ti) % cols.length])))];
+  }), []);
+  return <Lods lods={lods} />;
 }
 
 /** Люди у дверей лавок: стоят, курят, ждут. Видны только вблизи */

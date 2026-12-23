@@ -6,6 +6,8 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { Lods } from './Lods';
+import { clusterSimplify, LodInstances } from './geoDetail';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { PLATEAU, TOPIARY, FERRIS, WHEEL_FENCE, WHEEL_DECK, WHEEL_DECK_Y, WHEEL_STAIRS, WHEEL_KASSA, WHEEL_BROKEN, WHEEL_FARE, CAROUSEL, HORSES, horse, carouselTurn, wheelTurn, cabinPivot,
   PLAYGROUND, swingAt, DIRECTOR_SQ, KOMETA_PATH, KOMETA_POSTS, KOMETA_CAR, KOMETA_BANK, FLOWER_BEDS, ELECTRO, electroCar, electroMoving, DRUZHBA, PROSPECT_FOUNTAIN, JETS, TIR_DAILY_LIMIT, PARK_GAZEBO, PARK_CLOCK, DRINK_FOUNTAINS, PARK_PERGOLAS, treeKind, parkSeat, parkDark, parkClock, canLeave, type Sit, type TreeKind } from '@db/shared';
@@ -754,14 +756,12 @@ function treeGeos(kind: TreeKind): [THREE.BufferGeometry, THREE.BufferGeometry] 
 function Trees() {
   const ms = useMemo(() => {
     const PMs = PMT(), by: Record<TreeKind, [number, number][]> = { linden: [], poplar: [], maple: [] }; for (const [x, z] of TOPIARY) by[treeKind(x, z)].push([x, z]);
-    const r = rnd(11), out: THREE.InstancedMesh[] = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion();
+    const r = rnd(11), out: LodInstances[] = [], q = new THREE.Quaternion();
     for (const kind of Object.keys(by) as TreeKind[]) { const list = by[kind]; if (!list.length) continue; const [tg, cg] = treeGeos(kind);
-      const T = new THREE.InstancedMesh(tg, PMs.bark, list.length), C = new THREE.InstancedMesh(cg, PMs.leaf, list.length);
-      list.forEach(([x, z], i) => { const s = 0.88 + r() * 0.26; q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), r() * TAU); m4.compose(new THREE.Vector3(W(x), 0, z), q, new THREE.Vector3(s, s, s)); T.setMatrixAt(i, m4); C.setMatrixAt(i, m4); });
-      for (const im of [T, C]) { im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); out.push(im); } }
+      const at = list.map(([x, z]) => { const s = 0.88 + r() * 0.26; q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), r() * TAU); return new THREE.Matrix4().compose(new THREE.Vector3(W(x), 0, z), q, new THREE.Vector3(s, s, s)); });
+      out.push(new LodInstances([[tg, cg], [tg, clusterSimplify(cg, 0.3)]], [PMs.bark, PMs.leaf], at, [60, 526])); }   // дальше 60 м крона — стянутая копия
     return out; }, []);
-  useEffect(() => () => ms.forEach(m => { m.geometry.dispose(); m.dispose(); }), [ms]);
-  return <>{ms.map((m, i) => <primitive key={i} object={m} />)}</>;
+  return <Lods lods={ms} />;
 }
 
 // ——— сквер Дирекции ———

@@ -18,12 +18,12 @@ export function adaptSegments(g: THREE.BufferGeometry): THREE.BufferGeometry {
  *  С текстурой (uv) шов развёртки не сшивается: вершины по разные стороны шва остаются разными; keepUv = false — материал без текстуры, швы не нужны. */
 export function clusterSimplify(g: THREE.BufferGeometry, cell: number, keepUv = true): THREE.BufferGeometry {
   const p = g.attributes.position, uv = keepUv ? (g.attributes.uv as THREE.BufferAttribute | undefined) : undefined, idx = g.index, n = idx ? idx.count : p.count, at = (i: number) => (idx ? idx.getX(i) : i);
-  const ids = new Map<string, number>(), sum: number[] = [], suv: number[] = [], cnt: number[] = [], vid = new Int32Array(p.count).fill(-1);
+  const ids = new Map<string, number>(), sum: number[] = [], suv: number[] = [], col = g.attributes.color as THREE.BufferAttribute | undefined, scol: number[] = [], cnt: number[] = [], vid = new Int32Array(p.count).fill(-1);
   for (let v = 0; v < p.count; v++) {
     const x = p.getX(v), y = p.getY(v), z = p.getZ(v), u = uv ? uv.getX(v) : 0, w = uv ? uv.getY(v) : 0;
     const k = `${Math.floor(x / cell)},${Math.floor(y / cell)},${Math.floor(z / cell)}${uv ? `|${Math.floor(u * 8)},${Math.floor(w * 8)}` : ''}`;
-    let id = ids.get(k); if (id === undefined) { id = cnt.length; ids.set(k, id); sum.push(0, 0, 0); suv.push(0, 0); cnt.push(0); }
-    sum[id * 3] += x; sum[id * 3 + 1] += y; sum[id * 3 + 2] += z; suv[id * 2] += u; suv[id * 2 + 1] += w; cnt[id]++; vid[v] = id;
+    let id = ids.get(k); if (id === undefined) { id = cnt.length; ids.set(k, id); sum.push(0, 0, 0); scol.push(0, 0, 0); suv.push(0, 0); cnt.push(0); }
+    sum[id * 3] += x; sum[id * 3 + 1] += y; sum[id * 3 + 2] += z; suv[id * 2] += u; suv[id * 2 + 1] += w; if (col) { scol[id * 3] += col.getX(v); scol[id * 3 + 1] += col.getY(v); scol[id * 3 + 2] += col.getZ(v); } cnt[id]++; vid[v] = id;
   }
   const out: number[] = [], seen = new Set<string>();
   for (let t = 0; t + 2 < n; t += 3) {
@@ -33,6 +33,7 @@ export function clusterSimplify(g: THREE.BufferGeometry, cell: number, keepUv = 
   const pos = new Float32Array(cnt.length * 3), tex = new Float32Array(cnt.length * 2);
   for (let i = 0; i < cnt.length; i++) { for (let j = 0; j < 3; j++) pos[i * 3 + j] = sum[i * 3 + j] / cnt[i]; tex[i * 2] = suv[i * 2] / cnt[i]; tex[i * 2 + 1] = suv[i * 2 + 1] / cnt[i]; }
   const r = new THREE.BufferGeometry(); r.setAttribute('position', new THREE.BufferAttribute(pos, 3)); if (uv) r.setAttribute('uv', new THREE.BufferAttribute(tex, 2));
+  if (col) { const c = new Float32Array(cnt.length * 3); for (let i = 0; i < c.length; i++) c[i] = scol[i] / cnt[Math.floor(i / 3)]; r.setAttribute('color', new THREE.BufferAttribute(c, 3)); }   // цвет по вершинам (кроны) — средний по ячейке
   r.setIndex(out); r.computeVertexNormals(); return r;
 }
 /** Модели в файлах сжаты (KHR_mesh_quantization): позиции — целые 16 бит с масштабом в узле. Перед запеканием матрицы и упрощением — в обычные числа,

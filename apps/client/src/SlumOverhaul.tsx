@@ -4,6 +4,7 @@
 // Раскладка и столкновения — packages/shared/src/legends/slums.ts и slumRooms.ts (одно описание для вида и сервера).
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { bySize, trimFar } from './geoDetail';
 import * as THREE from 'three';
 import { PLATEAU, PLATEAU_X0, ARCH_KASSY, CARAVANS, ALL_SHACKS, SLUM_FENCES, fenceSpans, SLUM_FRONT, SLUM_SHOPS, SLUM_FRONT_Z, LIDA_SHACK, houseDoorDx, houseRoom, shopCounter, shopThings, shopWalk, SHOP_FLOOR, slumFrontH, SLUM_ROAD, ARCH_PLAZA, ROAD_HOLES, SERP_POINTERS, POINTER_Z, RULES_SIGN, BAR, SLUM_BUMPS, ARCH_VENDORS, SLUM_POOR, vendorStall, KASSA, shackCells, shackFurniture, shackCellAt, type ShackCell, SLUM_GUIDES, GUIDE_H, guideY, TURN_ROTORS, TURNSTILES, turnstileX, rideTime, TOP_STATION_PLAT, TOP_STATION_STAIRS, SERP_GATE_Z, SLUM_DEEP_LAMPS, SLUM_DEEP_FIRES, SLUM_DEEP_BENCHES } from '@db/shared';
 import { Kit, MT, W, rnd, noRay, std, type MK } from './PlateauKit';
@@ -54,11 +55,12 @@ const FLAT = new Set<string>(['slab', 'cobble', 'gravel', 'loam', 'patch', 'pain
 function SBuilt({ make }: { make: (k: Kit) => void }) {
   const ms = useMemo(() => {
     const k = new Kit(); make(k); const M = { ...MT(), ...SMT() } as Record<string, THREE.Material>;
-    return [...k.parts].map(([key, gs]) => {
+    return [...k.parts].map(([key, raw]) => {
+      const gs = bySize(raw).map(i => raw[i]);   // крупное первым: вдали рисуем только начало сетки (trimFar), как у Kit и Build
       const pieces = new Float32Array(gs.length * 6), starts = new Int32Array(gs.length); let v = 0;
       gs.forEach((g, i) => { g.computeBoundingBox(); const b = g.boundingBox!; pieces.set([b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z], i * 6); starts[i] = v; v += g.attributes.position.count; });
       const m = new THREE.Mesh(mergeGeometries(gs), M[key as string]); m.castShadow = !FLAT.has(key as string) && !String(key).endsWith('N'); m.receiveShadow = true; m.raycast = noRay;
-      m.userData.pieces = pieces; m.userData.starts = starts; m.userData.boxy = new Uint8Array(gs.length); return m;
+      m.userData.pieces = pieces; m.userData.starts = starts; m.userData.boxy = new Uint8Array(gs.length); trimFar(m, gs); return m;
     });
   }, [make]);
   return <>{ms.map((m, i) => <primitive key={i} object={m} />)}</>;
