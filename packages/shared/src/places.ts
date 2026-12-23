@@ -36,6 +36,8 @@ import { FORT, FORT_HUTS, FORT_PROPS, FORT_DWELLERS, FORT_INTERACT, FORT_CONTAIN
 import { V156_DWELLERS, V156_INTERACT, V156_DIALOGS, V156_MITRICH } from './vaults/v156.ts';
 import { V189_DWELLERS, V189_INTERACT, V189_DIALOGS } from './vaults/v189.ts';
 import { V163_DWELLERS, V163_INTERACT, V163_DIALOGS } from './vaults/v163.ts';
+import { V12_DWELLERS, V12_INTERACT } from './vaults/v12.ts';
+import { M13_DIALOGS } from './legends/m13.ts';
 import { V174_DWELLERS, V174_INTERACT, V174_DIALOGS } from './vaults/v174.ts';
 import { STORY_BOXES, STORY_DWELLERS, STORY_INTERACT, STORY_DIALOGS } from './legends/storyMissions.ts';
 import type { Box, BoxKind } from './world.ts';
@@ -64,6 +66,7 @@ export const PLACES: WastePlace[] = [
   { id: 'klyuch', name: 'Сухой Ключ', sub: 'деревня у пересохшего колодца', x: 330, z: 554, r: 46, town: 'klyuch' },
   { id: 'wheel', name: 'Колесо', sub: 'логово банды Короля Покрышек', x: 330, z: 0, r: 40 },
   { id: 'gora', name: 'Гора Мусора', sub: 'город, который сам себя собрал', x: 1330, z: 60, r: 62, town: 'gora' },
+  { id: 'vault12', name: 'Белый портал', sub: 'дверь в холме, у которой нет ни ржавчины, ни следов', x: 1244, z: -170, r: 20 },
   { id: 'harbor', name: 'Тихая Гавань', sub: 'трейлерный парк. Тихо — потому что гули', x: 1010, z: 250, r: 26 },
   { id: 'zeppelin', name: 'Обломки «Буревестника»', sub: 'дирижабль «Купол-Строй»', x: 1260, z: 304, r: 34 },
   { id: 'hmyr', name: 'Застава Хмыря', sub: 'шлагбаум. Проезд — по договорённости', x: 1060, z: 46, r: 18 },
@@ -104,6 +107,7 @@ export const PATHS: [number, number][][] = [
   [[385, 115], [372, 60], [368, 10], [360, 0]],                                                    // к Колесу
   [[1276, 60], [1382, 60], [1412, 110]],                                                          // улица Горы Мусора; дальше к вратам «Прогресса» — асфальт EXPO_ROAD
   [[740, 826], [734, 808], [716, 795], [698, 787]],                                                // от порога Убежища 67 к указателю у шоссе
+  [[1276, 60], [1268, 0], [1262, -70], [1250, -130], [1244, -166]],                               // от Восточного шоссе к Убежищу 12
   [[1000, 48], [990, 130], [972, 190], [984, 216], [1001, 234]],                                   // к Тихой Гавани
   [[972, 190], [948, 280], [930, 380], [922, 450], [930, 530], [914, 590], [900, 640]],            // от Гавани мимо «Ока» на Южную дорогу
   [[1284, 564], [1288, 586]],                                                                      // к Хутору
@@ -362,6 +366,7 @@ export const DWELLERS: Dweller[] = [
   // люди сна Убежища 163: закона и карманов у них нет
   ...V163_DWELLERS,
   ...V174_DWELLERS,
+  ...V12_DWELLERS,
   // залы города «Прогресс»
   ...HALL_DWELLERS,
   // КПП «Серпантин» внизу и верхний пост на плато (въезд только на машине, по пропуску)
@@ -427,6 +432,7 @@ export const PLACE_INTERACT: PlaceUse[] = [
   ...V189_INTERACT,
   ...V163_INTERACT,
   ...V174_INTERACT,
+  ...V12_INTERACT,
   ...STORY_INTERACT,
 ];
 
@@ -721,6 +727,7 @@ export const PLACE_DIALOGS: Record<string, Record<string, DlgNode>> = {
   ...V189_DIALOGS,
   ...V163_DIALOGS,
   ...V174_DIALOGS,
+  ...M13_DIALOGS,
   ...HALL_DIALOGS,
   ...M11_DIALOGS,
   ...EXPO_DIALOGS,

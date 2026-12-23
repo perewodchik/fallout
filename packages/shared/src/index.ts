@@ -46,6 +46,8 @@ export * from './vaults/v156.ts';
 export * from './vaults/v189.ts';
 export * from './vaults/v163.ts';
 export * from './vaults/v174.ts';
+export * from './vaults/v12.ts';
+export * from './legends/m13.ts';
 export * from './legends/volna.ts';
 export * from './legends/efir.ts';
 export * from './legends/m11.ts';

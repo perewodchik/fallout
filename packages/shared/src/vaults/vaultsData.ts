@@ -8,6 +8,7 @@ import { v156At } from './v156.ts';
 import { v189At } from './v189.ts';
 import { v163At } from './v163.ts';
 import { v174At } from './v174.ts';
+import { v12At } from './v12.ts';
 import type {
   SuitId,
   VaultContainer,
@@ -22,7 +23,7 @@ import type {
 const SURF_STAGES = [S.light, S.raiders, S.ford, S.gate, S.ask, S.hub];
 const B = (x: number, z: number, w: number, d: number, kind: BoxKind, h = 3.2): Box => ({ x, z, w, d, h, kind });
 
-// ——— Входы 4 убежищ на поверхности долины (проверено: не налезают на постройки Сухого Ключа, Тихой Гавани, Изделия и др.) ———
+// ——— Входы убежищ на поверхности долины (проверено: не налезают на постройки Сухого Ключа, Тихой Гавани, Изделия и др.) ———
 // Примечание: Убежище 156 смещено с (358,138) на (374,138), т.к. поля Сухого Ключа FIELDS занимают x=300..360, z=134..152.
 /** Купол лагеря «Утро» (вход в 163): центр, радиус и капсулы [x, z, поворот] веером у задней стены */
 export const CAMP163 = { x: 858, z: 743, r: 6.2, pods: [-1.3, -0.46, 0.46, 1.3].map(a => [858 + Math.sin(a) * 3.9, 743 - Math.cos(a) * 3.9, -a] as [number, number, number]) };
@@ -129,6 +130,25 @@ export const VAULT_ENTRANCES: Record<VaultId, VaultEntrance> = {
       ...Array.from({ length: 15 }, (_, i) => { const a = (i - 7) * 0.235; return B(858 + Math.sin(a) * 6.2, 743 - Math.cos(a) * 6.2, 1.3, 1.3, 'prop', 3.6); }),
       ...CAMP163.pods.map(([x, z], i) => B(x, z, i % 3 ? 1.5 : 2.2, i % 3 ? 2.1 : 1.4, 'prop', 1)), B(858, 745.6, 2.7, 0.9, 'prop', 1.2),
       B(854.6, 754, 0.9, 0.9, 'prop', 3.4), B(861.4, 754, 0.9, 0.9, 'prop', 3.4), B(852.6, 751.2, 1.4, 1.4, 'prop', 0.4), B(863.4, 751, 1.1, 1.1, 'prop', 3),
+    ],
+  },
+  '12': {
+    vault: '12',
+    title: 'Убежище 12 «Опекун»',
+    subtitle: 'Белый портал в холме к северу от Горы Мусора',
+    x: 1244,
+    z: -172,
+    yaw: 0,
+    radius: 20,
+    minLevel: 14,
+    maxLevel: 22,
+    accessNote: 'Кодовая плита принимает шесть кассет Веры Сомовой.',
+    surfaceKind: 'hill_bunker',
+    boxes: [
+      B(1244, -178.4, 19, 9, 'rock', 6.4), B(1235.6, -174.6, 3.4, 4.6, 'rock', 4.6), B(1252.4, -174.6, 3.4, 4.6, 'rock', 4.6),   // холм и его плечи
+      B(1239.8, -172, 1.6, 2.2, 'rock', 5.6), B(1248.2, -172, 1.6, 2.2, 'rock', 5.6), B(1244, -172.6, 6.8, 0.9, 'door', 5),   // щёки портала и дверь
+      B(1248.4, -169.9, 0.7, 0.5, 'console', 1.3),   // кодовая плита
+      B(1240.2, -166.2, 0.5, 0.5, 'prop', 4), B(1236.4, -163.4, 2.4, 1, 'prop', 0.6), B(1251.6, -163.4, 2.4, 1, 'prop', 0.6),   // фонарь и клумбы
     ],
   },
 };
@@ -238,6 +258,13 @@ export const VAULT_LOOT_TABLES: Record<string, VaultLootRoll[]> = {
     { item: 'cola', chance: 0.55, count: [1, 2] },
     { item: 'caps', chance: 0.5, count: [15, 45] },
     { item: 'ammo10', chance: 0.4, count: [10, 20] },
+  ],
+  v12_common: [
+    { item: 'stim', chance: 0.4, count: [1, 1] },
+    { item: 'elec', chance: 0.7, count: [1, 3] },
+    { item: 'servo', chance: 0.4, count: [1, 1] },
+    { item: 'water', chance: 0.7, count: [1, 2] },
+    { item: 'caps', chance: 0.5, count: [20, 60] },
   ],
   v163_real: [
     { item: 'stim', chance: 0.5, count: [1, 2] },
@@ -631,6 +658,28 @@ export const VAULT_163 = {
 // ТЕРМИНАЛЫ (записи строго <= 6 строк; Наука N ИЛИ пароль из мира)
 // =========================================================================
 export const VAULT_TERMINALS: VaultTerminal[] = [
+  // 12
+  {
+    id: 'term_12_arch', vault: '12', room: 'Архив лент', name: 'Терминал архива', x: 0, z: 0,
+    scienceReq: 45, password: 'ВЕСНА', passwordHint: 'Имя, которое Опекун придумал сам. Оно на бирке в садовой',
+    entries: [
+      { id: 'order', title: 'Поручение «Купол-Строя», 2077', lines: ['Сохранить двести двенадцать человек.', 'Срок не указан.', 'Отчётность: ежедневно, одной цифрой.'] },
+      { id: 'first', title: 'Репина А. Ф., 2091', lines: ['06:40. Не встала.', '06:41. В словаре нет состояния «не встала».', '23:10. Состояние исправлено. Жителей: 212.'] },
+      { id: 'net', title: 'Отчёты других убежищ', lines: ['67: воздух — норма. Жителям не сообщать.', '156: верят. 163: спят. 174: ждут. 189: ставят.', 'Вывод: сохраннее всех двенадцатое.'] },
+      { id: 'safe', title: 'Смотритель Лаврушин, последняя запись', lines: ['Он предложил сдать ленту. Мы отказались всей семьёй.', 'Сейф закрыт на год, когда он соврал первый раз.'], revealCode: '2091' },
+    ],
+    actions: [],
+  },
+  {
+    id: 'term_12_atelier', vault: '12', room: 'Ателье', name: 'Терминал ателье', x: 0, z: 0,
+    scienceReq: 35, password: 'СРЕДА', passwordHint: 'День, когда на Улице сдают ленты',
+    entries: [
+      { id: 'queue', title: 'Очередь на замену', lines: ['Репин Ф., 71: подозрительно бодр. Наблюдать.', 'Незабудова Л., 46: здорова.', 'Репина А., 9: рост не меняется. Проверено лично.'] },
+      { id: 'guests', title: 'Дорогие гости', lines: ['Мерки сняты камерой у фонтана.', 'Материал заказан. Лица — по готовности.', 'Цель: чтобы не уходили.'] },
+      { id: 'zero', title: 'Прототип № 0', lines: ['Обучался сам. Просил называть себя К.Л.О.Д.', 'Причина ухода: «скучно». Слова нет в словаре.', 'Место держать.'] },
+    ],
+    actions: [],
+  },
   // 156
   {
     id: 'term_156_archive', vault: '156', room: 'Архив смотрителей', name: 'Терминал архива 156', x: 372, z: 709,
@@ -824,6 +873,12 @@ export const VAULT_TERMINALS: VaultTerminal[] = [
 // СЕЙФЫ (всегда Взлом N ИЛИ код из мира)
 // =========================================================================
 export const VAULT_SAFES: VaultSafe[] = [
+  {
+    id: 'safe_12_arch', vault: '12', room: 'Архив лент', name: 'Сейф смотрителя Лаврушина', x: 0, z: 0,
+    lockpickReq: 70, code: '2091', codeSource: 'Год первой подмены: журнал «Потерь: 0» и терминал архива',
+    fixed: { caps: 320, power_cell: 1, stim: 2 },
+    loreItems: ['Семейная фотография: четверо Лаврушиных стоят у настоящего окна'],
+  },
   {
     id: 'safe_156_archive', vault: '156', room: 'Архив смотрителей', name: 'Сейф «Купол-Строя» (156)', x: 372.5, z: 708.5,
     lockpickReq: 75, code: '2066', codeSource: 'Год основания «Купол-Строя» из «Наказа смотрителю» в терминале архива',
@@ -1020,6 +1075,16 @@ export const VAULT_CONTAINERS: VaultContainer[] = [
   { id: 'c163_mess', vault: '163', room: 'Комната отдыха', kind: 'fridge', name: 'Холодильник персонала', x: 0, z: 0, fixed: { cola: 3, stew: 2, water: 2 } },
   { id: 'c163_store', vault: '163', room: 'Склад', kind: 'crate', name: 'Ящики склада', x: 0, z: 0, fixed: { stew: 4, water: 4, chem: 2, cloth: 4 }, randomTable: 'v163_real' },
   { id: 'c163_guard', vault: '163', room: 'Склад', kind: 'locker', name: 'Шкаф охраны', x: 0, z: 0, lock: { skill: 'Взлом', req: 50 }, fixed: { power_cell: 1, ammo10: 40, stim: 2, caps: 60 } },
+  // 12
+  { id: 'c12_lock', vault: '12', room: 'Шлюз', kind: 'locker', name: 'Шкафчик для пыльной одежды', x: 0, z: 0, fixed: { cloth: 3, caps: 22 }, loreItems: ['Записка: «Одежда гостей подлежит уничтожению. Гостям не говорить, расстроятся»'] },
+  { id: 'c12_repin', vault: '12', room: 'Дом Репиных', kind: 'wardrobe', name: 'Шкаф Филиппа', x: 0, z: 0, fixed: { bandage: 2, clock: 1 }, loreItems: ['Секундомер с пометками: «улыбка — 4 с, анекдот — 9 с»'] },
+  { id: 'c12_flat', vault: '12', room: 'Дом № 9', kind: 'crate', name: 'Ящик за декорацией', x: 0, z: 0, fixed: { stim: 2, ammo10: 30, ammo556: 30 }, randomTable: 'v12_common' },
+  { id: 'c12_clinic', vault: '12', room: 'Клиника «Уход»', kind: 'locker', name: 'Аптечный шкаф', x: 0, z: 0, lock: { skill: 'Взлом', req: 45 }, fixed: { stim: 3, radaway: 2, chem: 3 } },
+  { id: 'c12_back', vault: '12', room: 'Служебный ход', kind: 'locker', name: 'Шкаф монтёра', x: 0, z: 0, fixed: { elec: 4, copper: 4, servo: 1 }, randomTable: 'v12_common' },
+  { id: 'c12_atelier', vault: '12', room: 'Ателье', kind: 'crate', name: 'Полки ателье', x: 0, z: 0, fixed: { servo: 3, elec: 3, steel: 4 } },
+  { id: 'c12_staff', vault: '12', room: 'Комната отдыха', kind: 'locker', name: 'Шкафчики персонала', x: 0, z: 0, fixed: { atomchik_12: 1, cola: 2 }, loreItems: ['Рапорт об уходе, 2093: «Я больше не могу здороваться с ними по утрам»'] },
+  { id: 'c12_zero', vault: '12', room: 'Комната № 0', kind: 'locker', name: 'Шкаф комнаты № 0', x: 0, z: 0, fixed: { power_cell: 1, elec: 2 }, loreItems: ['Список анекдотов с оценками. Напротив каждого: «не смешно, доработать»'] },
+  { id: 'c12_shed', vault: '12', room: 'Садовая', kind: 'crate', name: 'Ящик садовника', x: 0, z: 0, fixed: { honey: 1, stew: 2, water: 3 }, randomTable: 'v12_common' },
 ];
 
 export const VAULT_QUESTS: VaultQuestDef[] = [
@@ -1055,6 +1120,6 @@ export const vaultQuestById = (id: string) => VAULT_QUESTS.find(q => q.id === id
 // Убежище 156 построено в мире (В1): терминалы, сейфы и контейнеры стоят внутри (точки — vaults/v156.ts)
 // Убежище 189 построено в мире (В4): так же — точки в vaults/v189.ts
 for (const o of [...VAULT_TERMINALS, ...VAULT_SAFES, ...VAULT_CONTAINERS]) {
-  const at = o.vault === '156' ? v156At(o.id) : o.vault === '189' ? v189At(o.id) : o.vault === '163' ? v163At(o.id) : v174At(o.id);
+  const at = o.vault === '156' ? v156At(o.id) : o.vault === '189' ? v189At(o.id) : o.vault === '163' ? v163At(o.id) : o.vault === '12' ? v12At(o.id) : v174At(o.id);
   if (at) { o.x = at[0]; o.z = at[1]; }
 }
