@@ -799,7 +799,7 @@ export class MailController {
       const xp = eff.xp ?? 45;
       const caps = eff.caps ?? 12;
       this.room.giveXp(xp, `Доставлено письмо: ${def.to}`);
-      if (caps > 0) this.room.give(p, { caps }, `Почта Пустоши (${def.to})`);
+      if (caps > 0) this.room.reward({ caps }, `Почта Пустоши (${def.to})`);
 
       if (entry.steamBotched) {
         this.room.mission?.say(def.to, 'Погодите… конверт сырой и переклеенный! Вы что, вскрывали мою почту?! Непрофессионально!');
@@ -848,7 +848,7 @@ export class MailController {
         this.room.give(p, { newspaper_2077: 1 }, 'Почтовый ящик 2077');
         this.room.mission?.say(p.name, 'В ящике под письмами лежит газета «Медногорский вестник» за 24 октября 2077-го. Возьму: это последний день старого мира.');
       }
-      this.room.give(p, { caps: 8 }, 'Нюра «Марка»');
+      this.room.reward({ caps: 8 }, 'Нюра «Марка»');
 
       if (pw.hasReply && pw.replyText) {
         this.room.mission?.say('Почтовый ящик 2077', `${pw.replyText}`);
@@ -1148,7 +1148,7 @@ export class ArkController {
         } else if (choice === 'sell_syndicate' && this.state.choice === 'none') {
           this.state.choice = 'sell_syndicate';
           this.leg.setMany({ ark_choice: 'sell_syndicate', ark_alive: false });
-          this.room.give(p, { caps: L06_ARK.sellSyndicateCaps }, 'Синдикат «Сияние» (семена табака и хмеля)');
+          this.room.reward({ caps: L06_ARK.sellSyndicateCaps }, 'Синдикат «Сияние» (семена табака и хмеля)');
           this.room.mission?.say('Бабка Зоя', 'Вы продали семена дельцам… Двести двадцать лет я берегла их не для этого…');
         } else if (choice === 'give_order' && this.state.choice === 'none') {
           this.state.choice = 'give_order';

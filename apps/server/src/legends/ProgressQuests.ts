@@ -102,7 +102,7 @@ export class ProgressQuests {
     this.flag(f); this.flag('z03_done'); this.room.legends.set('z03_outcome', { z03_paid: 'paid', z03_sold: 'sold', z03_law: 'law', z03_burn: 'burned' }[f] ?? f);
     if (f === 'z03_burn') this.room.legends.set('debt_ledger_burned', true);
     if (f !== 'z03_paid') for (const q of this.room.players.values()) if (q.inv.barguzin_ledger) this.room.take(q, 'barguzin_ledger', q.inv.barguzin_ledger);
-    if (sp && chips) this.room.give(sp, { [CHIP_ITEM_ID]: chips }, f === 'z03_law' ? 'Дирекция Выставки' : 'Илья Баргузин');
+    if (chips) this.room.reward({ [CHIP_ITEM_ID]: chips }, f === 'z03_law' ? 'Дирекция Выставки' : 'Илья Баргузин');
     this.room.giveXp(xp, why);
     this.room.saveAll(); return true;
   }
@@ -172,7 +172,7 @@ export class ProgressQuests {
       end(() => {
         this.flag('z06_thrown'); this.flag('z06_done'); this.room.legends.set('ring_robot_built', 'thrown');
         this.room.legends.zavtra.crowdAnger(15);
-        const p = who(); if (p) this.room.give(p, { caps: 150 }, 'Лёха «Гвоздь»');
+        this.room.reward({ caps: 150 }, 'Лёха «Гвоздь»');
         this.room.giveXp(200, 'Железный ринг: ставка Гвоздя');
       });
     } else if (win) {
@@ -181,7 +181,7 @@ export class ProgressQuests {
       if (f.z06_asked && !f.z06_throw) say(23, GVOZD, 'Выиграли. Котлован остался без денег. Запомню.');
       end(() => {
         this.flag('z06_win'); this.flag('z06_done'); this.room.legends.set('ring_robot_built', true);
-        const p = who(); if (p) this.room.give(p, { [CHIP_ITEM_ID]: 900 }, 'Кубок Ладыги');
+        this.room.reward({ [CHIP_ITEM_ID]: 900 }, 'Кубок Ладыги');
         this.room.giveXp(300, 'Железный ринг: Кубок Ладыги');
       });
     } else {
@@ -214,7 +214,7 @@ export class ProgressQuests {
     if (this.m.flags.z07_done) return true;
     this.flag('z07_done'); this.flag(`z07_${kind}`); this.room.legends.set('con_attache', kind);
     const near = this.aurora(), [chips, xp] = ({ done: [750, 200], outplayed: [1000, 300], foiled: [500, 250], reported: [0, 150], blown: [0, 50] } as const)[kind];
-    if (sp && chips) this.room.give(sp, { [CHIP_ITEM_ID]: chips }, kind === 'foiled' ? PRYADKO : ERAST);
+    if (chips) this.room.reward({ [CHIP_ITEM_ID]: chips }, kind === 'foiled' ? PRYADKO : ERAST);
     this.room.giveXp(xp, 'Карнавальная ночь');
     if (kind === 'foiled') for (const q of this.room.players.values()) if (q.inv.troupe_script) this.room.take(q, 'troupe_script', q.inv.troupe_script);
     if (kind === 'reported' || kind === 'blown') this.flag('z07_gone');
@@ -246,7 +246,7 @@ export class ProgressQuests {
     if (!clean) { this.alarmEnd = this.m.t + 30; this.room.legends.set('cosmos_alarm', true); }   // полминуты сирены и красных огней: вид — RocketHatch (ZavtraHalls.tsx)
     if (f.z11_song) this.room.fx.push({ k: 'say', who: 'Вета Звонарёва', text: 'Последний куплет «Утра». Для тех, кто не дождался Открытия.', near: cosmos });
     const chips = (clean ? 600 : 400) + (f.z06_win ? 300 : 0);
-    for (const q of team) this.room.give(q, { [CHIP_ITEM_ID]: chips, sun1_report: 1, cosmos_gold_chip: clean ? 3 : 1 }, 'Топливный бак «Космоса»');
+    this.room.reward({ [CHIP_ITEM_ID]: chips, sun1_report: 1, cosmos_gold_chip: clean ? 3 : 1 }, 'Топливный бак «Космоса»');
     this.later(4, 'Клод', `Внутри стеллажи на кольцевых мостках, золото, жетоны${f.z06_win ? ', и «Метёлка» уносит вдвое больше' : ''}. И папка: отчёт о «Солнце-1», на нём рукой Скарлетт: «Пусть горит».`, cosmos);
     this.room.giveXp(clean ? 400 : 300, 'Ограбление «Космоса»');
     this.room.saveAll();
@@ -260,7 +260,7 @@ export class ProgressQuests {
     if (path === 'fed') {
       this.later(3, ADA, 'Мука пришла. С печатью Союза, но мука. Котлован сегодня ест хлеб, а не крапиву.', arch);
       this.later(9, GVOZD, 'Пожрали, и сразу тише. Ладно. Пока.', arch);
-      if (sp) this.room.give(sp, { caps: 120 }, 'Доктор Ада Кесс');
+      this.room.reward({ caps: 120 }, 'Доктор Ада Кесс');
     } else if (path === 'leader_gvozd') {
       this.later(2, GVOZD, 'Сто первый, вперёд! Этот свет наш, мы его моем каждое утро!', arch);
       this.later(7, STARSHINA, 'Стоять! Стоять, я сказал!.. Отходим за турникеты! Всем отходить!', arch);
@@ -279,7 +279,7 @@ export class ProgressQuests {
     const n = [...this.room.players.values()].reduce((a, q) => a + (q.inv.arms_crate ?? 0), 0);
     if (n < 2) { this.later(1, 'Клод', 'Ящиков с собой нет. Они у Ладыги в накладной, а не у нас в руках.'); return; }
     this.takeAny('arms_crate'); this.takeAny('arms_crate'); this.flag(end);
-    if (sp) this.room.give(sp, { [CHIP_ITEM_ID]: 100 }, 'Покупатель Артели');
+    this.room.reward({ [CHIP_ITEM_ID]: 100 }, 'Покупатель Артели');
     this.room.giveXp(40, 'Ящики Артели доставлены');
     if (this.m.flags.z08_wheel && this.m.flags.z08_union && this.m.flags.z08_order) {
       this.flag('z08_all'); this.later(3, 'Клод', 'Три покупателя, три «только нам». Одни и те же бирки. Мастер торгует со всеми тремя войнами сразу.');
@@ -304,7 +304,7 @@ export class ProgressQuests {
     if (kind === 'closed') this.room.legends.set('armory_closed', true);
     if (kind === 'plow') this.room.legends.set('artel_plow', true);
     const [chips, xp] = ({ raiders: [600, 200], union: [600, 250], order: [600, 250], everyone: [1200, 150], closed: [300, 250], plow: [600, 350] } as const)[kind];
-    if (sp && chips) this.room.give(sp, { [CHIP_ITEM_ID]: chips }, kind === 'closed' ? 'Дирекция Выставки' : 'Оружейная палата');
+    if (chips) this.room.reward({ [CHIP_ITEM_ID]: chips }, kind === 'closed' ? 'Дирекция Выставки' : 'Оружейная палата');
     this.room.giveXp(xp, 'Оружейная палата');
     for (const q of this.room.players.values()) { if (q.inv.arms_crate) this.room.take(q, 'arms_crate', q.inv.arms_crate); if (kind !== 'everyone' && q.inv.ladyga_orders) this.room.take(q, 'ladyga_orders', q.inv.ladyga_orders); }
     if (kind === 'plow') this.later(1.5, LADYGA, 'Вы знаете, как бьют, раз у вас Кубок или кресло. Ладно. С понедельника Артель делает «Пахарей». Ящики обратно на склад, переплавим на лемеха.', this.slots());
@@ -332,7 +332,7 @@ export class ProgressQuests {
       case 'z10_buy': this.flag('z10_buy'); this.flag('z10_home'); this.room.legends.zavtra.resolveShop('deal'); this.room.giveXp(40, 'Костя выкуплен'); return true;
       case 'z10_paid':
         if (!this.flag('z10_paid')) return true;
-        if (sp) this.room.give(sp, { caps: 40, stim: 1 }, 'Лида Воронец');
+        this.room.reward({ caps: 40, stim: 1 }, 'Лида Воронец');
         this.room.giveXp(40, 'Костя дома'); this.room.saveAll(); return true;
       // Z02 «Экскурсия для бедных»: Лариса уходит из будки и ждёт на остановке N
       case 'z02_go': if (!this.m.flags.z02_done) { this.flag('z02_out'); this.tourAt(1); } return true;
@@ -414,7 +414,7 @@ export class ProgressQuests {
   private z05(f: string, val: string, xp: number, why: string, sp: Player | undefined, chips: number) {
     if (this.m.flags.z05_done) return true;
     this.flag(f); this.flag('z05_done'); this.room.legends.set('race_fixed', val);
-    if (sp && chips) this.room.give(sp, { [CHIP_ITEM_ID]: chips }, 'Ирина Баргузина');
+    if (chips) this.room.reward({ [CHIP_ITEM_ID]: chips }, 'Ирина Баргузина');
     this.room.giveXp(xp, why);
     if (val === 'nina') this.later(5, 'Голос из динамика', 'Букмекер Каплун, пройдите к служебному лифту клиники. Букмекер Каплун.');
     this.room.saveAll(); return true;

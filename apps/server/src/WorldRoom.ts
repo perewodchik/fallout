@@ -746,6 +746,13 @@ export class WorldRoom extends Room {
     if (!Object.keys(items).length) return;
     addItems(p.inv, items); this.fx.push({ k: 'got', id: p.id, items, from }); this.sendInv(p);
   }
+  /** Награда за задание — каждому игроку в сети (docs/STYLE.md, раздел 11). `one` — вещь в одном экземпляре (ключ, улика): она у `to`, а если он вышел — у первого в отряде.
+   *  Торговля, добыча, взятки и ставки — личные, для них `give` */
+  reward(items: Inv, from: string, to?: Player, one: Inv = {}) {
+    for (const p of this.players.values()) this.give(p, items, from);
+    const keeper = to && this.players.has(to.id) ? to : [...this.players.values()][0];
+    if (keeper) this.give(keeper, one, from);
+  }
   sendInv(p: Player) { this.fixWeapon(p); const m: MsgInv = { items: p.inv, weight: Math.round(invWeight(p.inv) * 10) / 10, limit: this.power.carry(p), looted: [...p.looted], mods: p.mods, mags: p.mags, prog: progView(p.base, p.prog, p.level) }; p.client?.send('inv', m); for (const f of this.phones.values()) if (f.owner === p.id) f.client.send('inv', m); }
   sendDrops() { this.broadcast('drops', { d: this.drops.map(d => [d.id, r2(d.x), r2(d.z)]) }); }
   /** Использовать предмет: химия, еда (лечение во времени и возможная доза рад), Рад-Щит и Рад-Вон */

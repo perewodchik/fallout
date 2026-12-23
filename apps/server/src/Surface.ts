@@ -43,7 +43,7 @@ export class Chapter2 {
       m.flags.hills = true; m.say('Кузьмич', m.flags.klodMet ? 'Свои! Проходите.' : 'Стой! А, синие… Проходите. Марфа у костра, лавка напротив. В тринадцатый не стучите: там железный мыслитель, заговорит до смерти.'); m.sync();
     }
     if (m.stage === S.raiders && m.stageT > 2 && !r.enemies.some(e => e.tag === 'ambush' && e.state !== ES.Dead)) {
-      for (const p of r.players.values()) r.give(p, { caps: REWARD_M02.caps }, 'рейдеры');
+      r.reward({ caps: REWARD_M02.caps }, 'рейдеры');
       r.giveXp(REWARD_M02.xp, 'Первый свет');
       if (m.lisa) m.say('Лиза', 'Они… стреляли в нас просто так. Пустошь, да?');
       m.setStage(S.ford);
@@ -128,7 +128,7 @@ export class Chapter2 {
     const m = this.m, r = this.room;
     if (m.flags.veraInfo) return;
     m.flags.veraInfo = true;
-    for (const p of r.players.values()) r.give(p, { caps: REWARD_M04.caps }, 'Брод по колено');
+    r.reward({ caps: REWARD_M04.caps }, 'Брод по колено');
     r.giveXp(REWARD_M04.xp, 'Брод по колено');
     m.setStage(S.hub);
   }
@@ -140,19 +140,19 @@ export class Chapter2 {
     // первым рассказал о Вере — это и была плата; сделали дело позже — платит крышками
     const paid = ({ sheriff: 'sheriffPaid', mayor: 'mayorPaid', barman: 'barPaid' } as Record<string, string>)[npc];
     if (node === 'paid' && paid) { m.flags[paid] = true; if (!m.flags.veraInfo) this.veraFound(); else m.sync(); return true; }
-    if (end === 'ford_thanks' && paid) { if (!m.flags[paid]) { m.flags[paid] = true; if (speaker) r.give(speaker, { caps: 60 }, 'Дело для Брода'); m.sync(); } return true; }
+    if (end === 'ford_thanks' && paid) { if (!m.flags[paid]) { m.flags[paid] = true; r.reward({ caps: 60 }, 'Дело для Брода'); m.sync(); } return true; }
     switch (end) {
       case 'gate': m.flags.gate = true; setGateOpen(true); r.giveXp(50, 'Ворота Брода'); m.setStage(S.ask); return true;
       case 'klod_join': m.flags.klodMet = true; m.sync(); r.giveXp(40, 'Клод в отряде'); r.klod?.meet(speaker); return true;
       case 'sheriff_job': m.flags.sheriffJob = true; this.spawnDen(); m.sync(); return true;
       case 'water_job': m.flags.hw_job = true; m.sync(); return true;
-      case 'water_done': if (!m.flags.hw_done) { m.flags.hw_done = true; if (speaker) r.give(speaker, { ded_key: 1, caps: 40 }, 'Дед Архип'); r.giveXp(80, 'Чистая вода'); m.sync(); } return true;
+      case 'water_done': if (!m.flags.hw_done) { m.flags.hw_done = true; r.reward({ caps: 40 }, 'Дед Архип', speaker, { ded_key: 1 }); r.giveXp(80, 'Чистая вода'); m.sync(); } return true;
       case 'mayor_job': m.flags.mayorJob = true; m.sync(); return true;
       case 'm06_start': m.towns.story.startM06(); return true;
       case 'barman_job': m.flags.barJob = true; m.sync(); return true;
       case 'valet_done':
         m.flags.valetDone = true;
-        if (speaker) r.give(speaker, { caps: 30 }, 'Валет');
+        r.reward({ caps: 30 }, 'Валет');
         this.service('Бармен Сёма', m.flags.veraInfo ? 'Валет отдал всем выигрыш?! Ну вы даёте. Подходите к стойке, рассчитаемся.' : 'Валет отдал всем выигрыш?! Ну вы даёте. Подходите к стойке — поговорим о Вере.');
         return true;
     }

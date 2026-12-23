@@ -518,7 +518,7 @@ export class Mission {
     if (DIALOGS2[d.npc]) { this.ch2.endDialog(d.npc, d.node, end, r.players.get(d.speaker)); return; }
     if (end === 'lisa' || end === 'nolisa') {   // доктор: стимуляторы каждому, ключ-карта, выбор про Лизу
       this.flags.keycard = true; if (end === 'lisa') { this.flags.lisa = true; const n = NPCS.find(n => n.id === 'lisa_med')!; this.lisa = new Lisa(r, n.x, n.z); }
-      for (const p of r.players.values()) r.give(p, { stim: 2, card77: 1 }, 'Доктор Мирский');
+      r.reward({ stim: 2, card77: 1 }, 'Доктор Мирский');
       this.setStage(S.path); return;
     }
     if (end === 'surrender') {

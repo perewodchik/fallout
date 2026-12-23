@@ -200,10 +200,6 @@ export class MednogorskController {
     }
   }
 
-  private grantAll(items: Inv, from: string) {
-    for (const p of this.room.players.values()) this.grant(p, items, from);
-  }
-
   private say(who: string, text: string) {
     this.room.mission?.say(who, text);
   }
@@ -530,7 +526,7 @@ export class MednogorskController {
       setFlags: { oko_signal_stage: 2 },
     });
     this.room.giveXp(1200, 'Последний сеанс Зотова завершён');
-    this.grantAll({ oko_antenna: 1, zotov_signal_tape: 1 }, 'Радиотелескоп «Око»');
+    this.room.reward({ oko_antenna: 1, zotov_signal_tape: 1 }, 'Радиотелескоп «Око»');
     const summary = kind === 'zotov_tape' ? 'плёнка Гордея Зотова'
       : kind === 'voices' ? '«Голоса Медногорска»'
       : `сообщение «${this.l02ReplyText}»`;
@@ -694,7 +690,7 @@ export class MednogorskController {
       this.l08QuizDone = true;
       this.l08QuizIdx = -1;
       this.say(ev.title, `Первый урок окончен! Верных ответов: ${this.l08QuizScore}/${ev.quiz.length}. Награда: ${ev.perk}.`);
-      if (ev.persona === 'philosopher') this.grant(p, { stim: 2, chem: 2 }, 'Алтын-философ');
+      if (ev.persona === 'philosopher') this.room.reward({ stim: 2, chem: 2 }, 'Алтын-философ');
     }
     this.sync();
     this.room.saveAll();
@@ -807,7 +803,7 @@ export class MednogorskController {
     }
     this.l09StashLooted = true;
     const caps = 800;
-    this.grantAll({ caps, stim: 2, ammo44: 18 }, 'Общак Короля Покрышек');
+    this.room.reward({ caps, stim: 2, ammo44: 18 }, 'Общак Короля Покрышек');
     this.addSuspicion(SUSPICION_DELTA.nearStash, 'Общак Короля вскрыт (+800 крышек и редкие вещи)!');
     this.sync();
     this.room.saveAll();
@@ -986,16 +982,16 @@ export class MednogorskController {
       this.say('Пост-14 («Витязь»)', clean
         ? '«Приказ выполнен. Смена окончена. Остаюсь охранять город навсегда.» Изделие под защитой!'
         : `«Приказ выполнен… с потерями среди гражданских (${this.l05Innocents}). Остаюсь у воронки искупать вину.»`);
-      this.grantAll({ maya_photo: 1 }, 'Пост-14');
+      this.room.reward({ maya_photo: 1 }, 'Пост-14');
     } else if (outcome === 'join_gang') {
       this.say('Пост-14 («Витязь»)', '«Нет, ещё нет? Тогда иду с вами. Передаю управление силовой бронёй “Витязь”.»');
-      this.grantAll({ vityaz_armor: 1, maya_photo: 1 }, 'Пост-14');
+      this.room.reward({ vityaz_armor: 1, maya_photo: 1 }, 'Пост-14');
     } else if (outcome === 'sold_order') {
       this.say('Пост-14 («Витязь»)', '«Отключение… Отчёт: город на месте. Город на месте…»');
-      this.grantAll({ caps: 2000 }, 'Командор Ворон (Орден)');
+      this.room.reward({ caps: 2000 }, 'Командор Ворон (Орден)');
     } else {
       this.say('Пустошь', 'Силовая броня «Витязь» разрушена в бою. Собраны энергоячейки и сталь.');
-      this.grantAll({ steel: 10, elec: 6 }, 'Обломки «Витязя»');
+      this.room.reward({ steel: 10, elec: 6 }, 'Обломки «Витязя»');
     }
     this.sync();
     this.room.saveAll();
@@ -1024,7 +1020,7 @@ export class MednogorskController {
       ...(ending === 'remembering' ? { oko_signal_stage: 3, izdelie_monument: true, evsey_zotov_map: true } : {}),
     });
     this.room.giveXp(2000, `Финал долины — ${endDef.title}`);
-    this.grantAll({ voice_of_valley: 1 }, 'Радиовышка «Волна»');
+    this.room.reward({ voice_of_valley: 1 }, 'Радиовышка «Волна»');
     this.say('Эфир Медной Долины', `${endDef.title}: ${endDef.epilogue}`);
     this.sync();
     this.room.saveAll();
@@ -1076,7 +1072,7 @@ export class MednogorskController {
         } else if (nextWp >= VITYAZ_ROUTE.length - 1) {
           this.l05Stage = 'izdelie';
           if (![...this.room.players.values()].some(pl => (pl.inv.mirra_testimony ?? 0) > 0)) {
-            this.grantAll({ mirra_testimony: 1 }, 'Сестра Мирра');
+            this.room.reward({ mirra_testimony: 1 }, 'Сестра Мирра');
             this.say('Сестра Мирра', 'Я видела этот город до войны и вижу его сейчас. Скажите броне от меня: войны больше нет, людей здесь никто не держит в осаде.');
           }
           this.say('Пост-14 («Витязь»)', 'Прибыл в Медногорск-7. Встал перед объектом. Требую доклад: «Город на месте?» (Предъявите 3 доказательства окончания войны!)');

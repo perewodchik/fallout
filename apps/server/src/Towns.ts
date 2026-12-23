@@ -506,7 +506,7 @@ export class Towns {
       case 'hutor_send_honey': {
         if (!f.hutor_honey_sent) {
           f.hutor_honey_sent = true;
-          if (sp) r.give(sp, { caps: 50, honey: 2 }, 'Улька');
+          r.reward({ caps: 50, honey: 2 }, 'Улька');
           r.giveXp(50, 'Защита пасеки');
           this.m.sync();
         }
@@ -516,7 +516,7 @@ export class Towns {
         if (!f.hutor_done) {
           f.hutor_done = true;
           if (sp && (sp.inv.honey ?? 0) > 0) r.take(sp, 'honey', 1);
-          if (sp) r.give(sp, { caps: 80, stim: 2 }, 'Староста Агафья');
+          r.reward({ caps: 80, stim: 2 }, 'Староста Агафья');
           r.giveXp(100, 'Мёд доставлен в Сухой Ключ');
           this.m.sync();
         }
@@ -526,11 +526,11 @@ export class Towns {
       case 'order_pass': if (f.order_pass) return; f.order_pass = true; r.giveXp(40, 'Пропуск в форт'); this.m.sync(); return;
       case 'order_fine': this.clearWanted('arsenal'); return;
       case 'order_trial': f.order_trial = true; this.m.sync(); return;
-      case 'order_join': if (f.order_in) return; f.order_in = true; if (sp) r.give(sp, { caps: 80 }, 'Командор Ворон'); r.giveXp(150, 'Послушники Ордена'); this.m.sync(); return;
+      case 'order_join': if (f.order_in) return; f.order_in = true; r.reward({ caps: 80 }, 'Командор Ворон'); r.giveXp(150, 'Послушники Ордена'); this.m.sync(); return;
       case 'senka_job': f.senka_job = true; this.m.sync(); return;
       case 'king_job': f.king_job = true; this.m.sync(); return;
-      case 'senka_reward': if (f.senka_paid) return; f.senka_paid = true; if (sp) r.give(sp, { caps: 120, stim: 1 }, 'Староста Агафья'); r.giveXp(100, 'Сенька дома'); this.m.sync(); return;
-      case 'king_bounty': if (f.king_paid) return; f.king_paid = true; if (sp) r.give(sp, { caps: 200 }, 'Голова Гайка'); r.giveXp(100, 'Награда за Короля'); this.m.sync(); return;
+      case 'senka_reward': if (f.senka_paid) return; f.senka_paid = true; r.reward({ caps: 120, stim: 1 }, 'Староста Агафья'); r.giveXp(100, 'Сенька дома'); this.m.sync(); return;
+      case 'king_bounty': if (f.king_paid) return; f.king_paid = true; r.reward({ caps: 200 }, 'Голова Гайка'); r.giveXp(100, 'Награда за Короля'); this.m.sync(); return;
       case 'convoy_trade': if (sp && this.convoyHere()) { sp.client?.send('panel', { kind: 'shop', id: 'convoy' }); this.m.eco.sendShop(sp, 'convoy'); } return;
       case 'convoy_yield': this.convoyYield(); return;
       case 'convoy_fight': this.convoyFight(); return;
@@ -540,7 +540,7 @@ export class Towns {
       case 'iz_permit': r.legends.set('izdelie_permit', true); r.giveXp(25, 'Допуск к «Изделию № 7»'); return;
       case 'iz_yolka_board': if (sp && !sp.inv.yolka_board) { r.give(sp, { yolka_board: 1 }, 'Мастер Ёлка'); r.legends.set('izdelie_board', true); r.giveXp(25, 'Плата Ёлки'); } return;
       case 'iz_penance': this.clearWanted('izdelie'); r.giveXp(10, 'Покаяние в часовне'); return;
-      case 'pyl_hush': if (!f.pyl_busted) { f.pyl_busted = true; if (sp) r.give(sp, { caps: 20 }, 'Аристарх Пыль'); r.giveXp(20, 'Раскусили подделку Пыля'); this.m.sync(); } return;
+      case 'pyl_hush': if (!f.pyl_busted) { f.pyl_busted = true; r.reward({ caps: 20 }, 'Аристарх Пыль'); r.giveXp(20, 'Раскусили подделку Пыля'); this.m.sync(); } return;
       case 'fitil_talk': r.legends.set('fitil_offer', true); return;
       case 'evsey_open_map': if (sp) r.legends.homes.on(sp, { do: 'homes_open_map' }); return;
       case 'post3_start': f.post3_job = f.post3_talk = true; this.m.sync(); return;

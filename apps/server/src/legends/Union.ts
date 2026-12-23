@@ -212,10 +212,6 @@ export class UnionController {
     }
   }
 
-  private giveParty(items: Inv, from: string) {
-    for (const p of this.room.players.values()) this.giveItems(p, items, from);
-  }
-
   private addRep(delta: number, reason?: string) {
     this.rep = Math.max(-100, Math.min(100, Math.round(this.rep + delta)));
     this.leg.set(UNION_FACTION.repFlag, this.rep);
@@ -487,7 +483,7 @@ export class UnionController {
     this.leg.set('r02_outcome', 'ruin_caps');
     this.recalcRates(false);
     this.scheduleGoraSync();
-    this.giveParty({ union_bond: 1500 }, 'Казначей Эммануил Шпак');
+    this.room.reward({ union_bond: 1500 }, 'Казначей Эммануил Шпак');
     this.room.giveXp(R02_CONFIG.xpReward, 'Облигации победили крышки');
     this.addRep(25, 'Казначей Шпак ликует: крышки подорваны');
     this.say('Казначей Эммануил Шпак', 'Победа бумаги над металлоломом! Вот ваши 1500 облигаций. Скоро вся долина будет считать по Хартии!');
@@ -503,7 +499,7 @@ export class UnionController {
     }
     this.leg.set('r02_outcome', 'bonds_crash');
     this.recalcRates(true);
-    this.giveParty({ caps: 1500 }, 'Голова Гайка (Гора Мусора)');
+    this.room.reward({ caps: 1500 }, 'Голова Гайка (Гора Мусора)');
     this.room.giveXp(R02_CONFIG.xpReward, 'Крах облигаций Союза');
     this.addRep(-30, 'Книга эмиссии оглашена в эфире DJ Лёни');
     this.say('DJ Кривой Лёня', 'Срочный выпуск! Облигаций Союза напечатано втрое больше, чем хлеба в башнях! У казначейства паника — курс рухнул!');
@@ -607,7 +603,7 @@ export class UnionController {
       const loot: Inv = { union_emission_book: 1 };
       if (takeGold) loot.union_gold_bar = 3;
       if (takeBonds) loot.union_bond = 2500;
-      this.giveParty(loot, 'Ограбление Казначейства СЮО');
+      this.room.reward(loot, 'Ограбление Казначейства СЮО');
       this.leg.setMany({ union_bank_robbed: true, r02_outcome: 'heist' });
       this.recalcRates(true);
       this.room.giveXp(R02_CONFIG.xpReward, 'Набег на Казначейство Союза');
@@ -783,7 +779,7 @@ export class UnionController {
     this.r01.winner = winner;
     this.leg.setMany({ r01_winner: winner, perk_orator: true });
     this.room.giveXp(R01_CONFIG.xpReward, `Итоги выборов (${R01_CANDIDATES[winner].name})`);
-    this.giveParty({ union_citizen_card: 1, union_pass_night: 1 }, 'Избирком Союза');
+    this.room.reward({ union_citizen_card: 1, union_pass_night: 1 }, 'Избирком Союза');
     this.addRep(winner === 'gang' ? 30 : 20, `Выборы завершены: победитель — ${R01_CANDIDATES[winner].name}`);
     this.say('Избирком Элеватора', `Фасоль подсчитана! Бравина: ${beans.bravina}, Гуменюк: ${beans.gumenyuk}, Банда: ${beans.gang}. Комендант Поста — ${R01_CANDIDATES[winner].name}!`);
     this.sync();
@@ -855,17 +851,17 @@ export class UnionController {
     this.room.giveXp(R03_HIGHWAY_ENCOUNTER.xpReward, 'Судьба рядового Юрко');
 
     if (choice === 'return') {
-      this.giveParty({ union_pass_officer: 1, union_bond: 200 }, 'Капитан Тарас Гуменюк');
+      this.room.reward({ union_pass_officer: 1, union_bond: 200 }, 'Капитан Тарас Гуменюк');
       this.addRep(15, 'Юрко возвращён в казарму. Полынь больше не разговаривает с отрядом');
     } else if (choice === 'release') {
       const lieOk = skillValue(p.profile, 'Красноречие') >= 40;
       this.addRep(lieOk ? 5 : -10, lieOk ? 'Юрко выведен на юг по шоссе; Гуменюк поверил в ложный рапорт' : 'Юрко ушёл, но Гуменюк подозревает отряд');
       this.say('Полынь', 'Спасибо. Теперь я с вами — пока в этой долине ещё есть люди, а не одни флаги. (Полынь стала спутницей!)');
     } else if (choice === 'bravina') {
-      this.giveParty({ union_pass_night: 1, union_bond: 150 }, 'Комиссар Лидия Бравина');
+      this.room.reward({ union_pass_night: 1, union_bond: 150 }, 'Комиссар Лидия Бравина');
       this.addRep(12, 'Юрко дал показания Бравиной — в гарнизоне раскол против Гуменюка');
     } else if (choice === 'betray_polyn') {
-      this.giveParty({ union_pass_officer: 1, union_bond: 350 }, 'Капитан Тарас Гуменюк');
+      this.room.reward({ union_pass_officer: 1, union_bond: 350 }, 'Капитан Тарас Гуменюк');
       this.addRep(-15, 'Полынь арестована; Степные ходоки покинули Пост «Элеватор»');
     }
     this.sync();
@@ -958,7 +954,7 @@ export class UnionController {
     this.r04.outcome = res.outcome;
     this.leg.set('r04_border', res.outcome);
     this.room.giveXp(R04_CONFIG.xpReward, `Межа (${res.outcome})`);
-    this.giveParty({ theodolite: 1 }, 'Евсей-картограф');
+    this.room.reward({ theodolite: 1 }, 'Евсей-картограф');
 
     if (res.outcome === 'fair') {
       this.addRep(15, 'Честная межа: колодец у Сухого Ключа, поле поделено с семьёй Гречко');
@@ -1027,7 +1023,7 @@ export class UnionController {
     this.r05.outcome = choice;
     this.leg.set('r05_diary', choice);
     this.room.giveXp(R05_CONFIG.xpReward, `Дневник Ани Зотовой (${choice})`);
-    this.giveParty({ anya_diary_copy: 1 }, 'Архивариус Ефим Летописец');
+    this.room.reward({ anya_diary_copy: 1 }, 'Архивариус Ефим Летописец');
 
     if (choice === 'bravina') {
       this.addRep(25, 'Бравина зачитала завещание Ани на площади — штурм Ясного стал невозможен!');
@@ -1038,7 +1034,7 @@ export class UnionController {
     } else if (choice === 'gumenyuk') {
       this.addRep(5, 'Капитан Гуменюк сжёг страницу: «Мёртвые не воюют. А мы — да»');
     } else if (choice === 'syndicate') {
-      this.giveParty({ caps: 800 }, 'Синдикат «Сияние»');
+      this.room.reward({ caps: 800 }, 'Синдикат «Сияние»');
       this.addRep(-25, 'Синдикат подделал текст дневника и разжигает войну за Ясное');
     }
     this.sync();
@@ -1119,7 +1115,7 @@ export class UnionController {
       if (t.isDraftTarget || t.isBreakout) this.r06.escapedRefugees += t.isBreakout ? 20 : 1;
       if (check.shouldApprove || (hasUnseenContraband && this.r06.forgedCurrent)) {
         this.r06.score++;
-        this.giveItems(p, { union_bond: R06_CONFIG.inspectorPayPerCase }, 'Жалованье КПП');
+        this.room.reward({ union_bond: R06_CONFIG.inspectorPayPerCase }, 'Жалованье КПП');
         this.say('КПП «Ворота»', `Пропущен: ${t.name}.`);
         verdict(true, 'Бумаги в порядке, решение верное.', R06_CONFIG.inspectorPayPerCase);
       } else {
@@ -1130,7 +1126,7 @@ export class UnionController {
     } else if (act === 'detain') {
       if (!check.shouldApprove) {
         this.r06.score++;
-        this.giveItems(p, { union_bond: R06_CONFIG.inspectorPayPerCase }, 'Премия КПП');
+        this.room.reward({ union_bond: R06_CONFIG.inspectorPayPerCase }, 'Премия КПП');
         this.say('КПП «Ворота»', `Задержан нарушитель: ${t.name} (${check.violations[0]}).`);
         verdict(true, `Верно, причина: ${check.violations[0].toLowerCase()}.`, R06_CONFIG.inspectorPayPerCase);
       } else {
@@ -1168,7 +1164,7 @@ export class UnionController {
       this.addRep(-10, `Большой прорыв удался: выведено ${this.r06.escapedRefugees} беженцев! Гарнизон ослаблен, Бравина тайно благодарит`);
       this.say('Лагерь беженцев', 'Люди ушли в Сухой Ключ и Ковчег! Вся долина запомнит доброту банды.');
     } else {
-      this.giveParty({ union_bond: 300, union_pass_officer: 1 }, 'Капитан Тарас Гуменюк');
+      this.room.reward({ union_bond: 300, union_pass_officer: 1 }, 'Капитан Тарас Гуменюк');
       this.addRep(18, 'Призыв прошёл по уставу: гарнизон усилен, получены облигации и звание');
     }
   }
