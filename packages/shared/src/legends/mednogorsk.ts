@@ -691,6 +691,7 @@ export interface MsgMednogorsk {
     wearingMask: boolean;
     suspicion: number;
     blown: boolean;
+    /** раскрыли у ворот раз; force — Короля нет, маска не нужна */ tries: number; force: boolean;
     gateOpened: boolean;
     diaryHalf: 'A' | 'B' | 'both';
     diaryPages: DiaryPage[];

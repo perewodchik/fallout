@@ -449,7 +449,7 @@ export class Towns {
     const storyNode = this.story.startNode(npc); if (storyNode) return storyNode;
     const f = this.m.flags, town = (Object.keys(TOWNS) as Town[]).find(t => TOWNS[t].elder === npc);
     if (town && f[wantedFlag(town)] && tree.wanted) return 'wanted';
-    if (npc === 'wheel_rzhavy') { const g = this.room.legends.mednogorsk.l09Gate(); return g.blown ? 'blown' : g.opened && g.mask ? 'inside' : g.disguise ? (g.mask ? 'sych' : 'face') : 'start'; }
+    if (npc === 'wheel_rzhavy') { const g = this.room.legends.mednogorsk.l09Gate(); return g.blown ? 'blown' : g.opened && g.mask ? 'inside' : g.disguise && g.tries < 2 ? (!g.mask ? 'face' : g.tries ? 'again' : 'sych') : 'start'; }
     if (npc === 'hmyr_boss') return f.hmyr_pass ? 'pass' : 'start';
     if (npc === 'rubezh') return f[wantedFlag('arsenal')] ? 'crime' : this.fortPass() ? 'start' : 'stop';
     if (npc === 'u_sergeant') return f.post3_pass ? 'start' : f.post3_photo ? 'photo' : f.post3_talk ? 'again' : 'stop';
@@ -478,6 +478,7 @@ export class Towns {
       case 'fine': { const t = (Object.keys(TOWNS) as Town[]).find(t => TOWNS[t].elder === npc); if (t) this.clearWanted(t); r.giveXp(10, 'Уладили дело со старостой'); return; }
       case 'l09_gate': if (sp) r.legends.mednogorsk.l09PassGate(sp, 0); return;
       case 'l09_gate_doubt': if (sp) r.legends.mednogorsk.l09PassGate(sp, 35); return;
+      case 'l09_gate_again': if (sp) r.legends.mednogorsk.l09PassGate(sp, 50); return;
       case 'l09_gate_blown': r.legends.mednogorsk.l09GateBlown(); return;
       case 'wheel_fight': this.wheelWar(); return;
       case 'wheel_turn': this.wheelHail = 60; return;
