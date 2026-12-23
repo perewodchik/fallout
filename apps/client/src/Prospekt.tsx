@@ -150,6 +150,7 @@ function makeMats() {
     cobble: pbr('cobblestone', 1.4, { color: pale(PAL.concrete, 0.3), rough: 0.85 }),
     herring: pbr('herringbone_brick', 1.2, { color: pale(mix(PAL.coral, PAL.cream, 0.5), 0.45), rough: 0.9 }),
     carpet: pbr('velour_velvet', 0.8, { color: mix(PAL.danger, PAL.rustDark, 0.35), rough: 0.95 }),
+    cafeRose: std({ color: pale(PAL.coral, 0.5), roughness: 0.6 }), cafeMint: std({ color: pale(PAL.teal, 0.45), roughness: 0.6 }),
     tileW: pbr('tile_ceramic', 0.6, { color: pale(PAL.cream, 0.5), rough: 0.35 }),
     parquet: pbr('herringbone_parquet', 1.4, { color: pale(PAL.wood, 0.25), rough: 0.6 }),
     post: pbr('weathered_planks', 1.2, { color: mix(PAL.wood, PAL.woodDark, 0.6) }),
@@ -332,6 +333,8 @@ function makeCafes(k: Kit) {
     k.box(K(luna ? 'parquet' : 'tileW'), W(sh.x), 0.025, (zb + FACADE_Z) / 2, iw, 0.05, S.depth);                       // пол зала
     k.box(K('walnut'), W(sh.x), 2.0, zb + 0.04, iw, 4.0, 0.06);                                                             // задняя стена — шпон
     k.box('cream', W(sh.x), S.h - 0.05, (zb + FACADE_Z) / 2, iw, 0.1, S.depth);                                            // потолок
+    // стены зала изнутри: кафель до пояса, латунный поясок, выше гладкая эмаль цвета кафе; плинтус
+    for (const s of [-1, 1]) { const wx = sh.x + s * (iw / 2 - 0.02), dz = FACADE_Z - 0.2 - zb, mz = (FACADE_Z - 0.2 + zb) / 2; k.box(K('tileW'), W(wx), 0.65, mz, 0.05, 1.2, dz); k.box('gold', W(wx - s * 0.012), 1.28, mz, 0.05, 0.06, dz); k.box(K(luna ? 'cafeRose' : 'cafeMint'), W(wx - s * 0.005), (1.31 + S.h - 0.1) / 2, mz, 0.04, S.h - 0.1 - 1.31, dz); k.box('dark', W(wx - s * 0.02), 0.1, mz, 0.06, 0.1, dz); }
     // витрины по бокам от двери, фрамуга, латунный порог
     const half = (sh.w - S.door) / 2;
     for (const s of [-1, 1]) { const hx = sh.x + s * (S.door / 2 + half / 2); k.box('glass', W(hx), 2.0, FACADE_Z - 0.06, half - 0.2, 3.4, 0.04); k.box('steel', W(sh.x + s * S.door / 2), S.h / 2, FACADE_Z - 0.05, 0.12, S.h, 0.14); k.box('steel', W(hx), 0.15, FACADE_Z - 0.06, half, 0.3, 0.1); }

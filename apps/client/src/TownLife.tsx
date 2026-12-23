@@ -9,6 +9,7 @@ import { Build, MP, Static, type Mat } from './Vault';
 import { on, type Local } from './Points';
 import { house } from './Dream163';
 import { Inst, Sign, type P } from './Surface';
+import { MarketFolk } from './MarketFolk';
 
 const H = Math.PI / 2, FAR = 230;
 const hash = (a: number, b: number) => { const s = Math.sin(a * 91.7 + b * 47.3) * 43758.5; return s - Math.floor(s); };
@@ -200,6 +201,30 @@ const DRAW: Record<string, Draw> = {
     // пульт управления с рычагами
     o.box('tech', 1.22, 0.68, 0.72, 0.36, 1.1, 0.42).box('red', 1.22, 1.28, 0.72, 0.12, 0.08, 0.12).cyl('steel', 1.12, 1.38, 0.72, 0.02, 0.28, [0.25, 0, 0], 0.02, 6);
   },
+  /** Лавка второго ряда рынка Горы: прилавок на ящиках, навес на четырёх жердях, товар по виду (v): скобянка, тряпьё, посуда, овощи */
+  lavka: (o, v, x) => {
+    const cloth: Mat = pick<Mat>(['burlap', 'wine', 'teal', 'green'], v); for (const s of [-1.3, 0, 1.3]) o.box('crateBox', s, 0.43, 0, 0.9, 0.86, 0.8);
+    o.box('wood', 0, 0.92, 0, 3.6, 0.07, 1.15).box(cloth, 0, 0.72, 0.585, 3.5, 0.46, 0.02);
+    for (const s of [-1.72, 1.72]) o.cyl('wood', s, 1.15, 0.72, 0.045, 2.3).cyl('wood', s, 1.3, -1.6, 0.045, 2.6);
+    for (let i = 0; i < 6; i++) o.box(i % 2 ? cloth : 'burlap', -1.55 + i * 0.62, 2.47 - (i % 2) * 0.01, -0.42, 0.63, 0.035, 2.75, [0.13, 0, 0]);
+    for (let i = 0; i < 9; i++) o.box(i % 2 ? 'cream' : (['copper', 'red', 'teal', 'mint'] as Mat[])[v], -1.65 + i * 0.4125, 2.2, 0.955, 0.41, 0.24, 0.025);   // подзор: по цвету лавку узнают издалека
+    const r = (i: number) => hash(i, x);
+    if (v === 0) {   // скобянка: лотки гвоздей, инструмент на верёвке, петли и шестерни
+      for (let i = 0; i < 4; i++) { o.box('crateBox', -1.4 + i * 0.5, 1.02, 0.25, 0.44, 0.13, 0.5); for (let k = 0; k < 7; k++) o.box(k % 3 ? 'steel' : 'rust', -1.4 + i * 0.5 + (r(k + i * 9) - 0.5) * 0.3, 1.1, 0.25 + (r(k + i * 7) - 0.5) * 0.34, 0.12, 0.02, 0.02, [0, r(k) * 6, 0]); }
+      for (let i = 0; i < 4; i++) o.ring(i % 2 ? 'rust' : 'steel', 0.72 + (i % 2) * 0.42, 0.98 + (i > 1 ? 0.05 : 0), 0.1 + (i > 1 ? 0.24 : 0), 0.13, 0.035, [H, 0, 0]);
+      o.box('dark', 0, 2.1, -1.56, 3.4, 0.02, 0.02); for (let i = 0; i < 7; i++) o.box(i % 3 ? 'steel' : 'rust', -1.4 + i * 0.46, 1.88 - (i % 2) * 0.05, -1.56, 0.05, 0.44, 0.03).box('wood', -1.4 + i * 0.46, 1.62, -1.56, 0.06, 0.16, 0.04);
+    } else if (v === 1) {   // тряпьё: стопки на прилавке, пальто на перекладине
+      const C: Mat[] = ['blue', 'burlap', 'wine', 'green', 'cloth']; for (let i = 0; i < 5; i++) for (let k = 0; k < 3 + (i % 2); k++) o.box(C[(i + k) % 5], -1.4 + i * 0.68, 0.99 + k * 0.075, 0.1, 0.5, 0.07, 0.4, [0, (r(i * 5 + k) - 0.5) * 0.2, 0]);
+      o.cyl('wood', 0, 2.05, -1.56, 0.025, 3.4, [0, 0, H]); o.softly(q => { for (let i = 0; i < 5; i++) q.box(C[(i * 2 + 1) % 5], -1.25 + i * 0.62, 1.5, -1.5, 0.44, 0.95, 0.12).box(C[(i * 2 + 1) % 5], -1.25 + i * 0.62, 1.68, -1.5, 0.66, 0.5, 0.1); });
+    } else if (v === 2) {   // посуда: чашки, миски, чайники, бутылки
+      for (let i = 0; i < 9; i++) o.cyl(pick<Mat>(['cream', 'teal', 'mint', 'white'], i), -1.5 + i * 0.37, 1.0, 0.34, 0.045, 0.09, undefined, 0.055, 12); for (let i = 0; i < 4; i++) for (let k = 0; k < 4; k++) o.cyl(k % 2 ? 'cream' : 'teal', -1.35 + i * 0.5, 0.98 + k * 0.035, -0.02, 0.1, 0.03, undefined, 0.17, 18);
+      for (let i = 0; i < 2; i++) o.ball(i ? 'red' : 'steel', 0.85 + i * 0.5, 1.07, -0.02, 0.13).cyl('dark', 0.85 + i * 0.5, 1.21, -0.02, 0.03, 0.04).cyl('steel', 1.02 + i * 0.5, 1.1, -0.02, 0.02, 0.18, [0, 0, -0.9]); for (let i = 0; i < 6; i++) o.cyl(i % 2 ? 'bronze' : 'glass', -1.5 + i * 0.22, 1.09, -0.38, 0.045, 0.26, undefined, 0.025, 10);
+    } else {   // овощи: репа и лук в ящиках, весы, пучки зелени
+      for (let i = 0; i < 4; i++) { o.box('crateBox', -1.35 + i * 0.62, 1.04, 0.15, 0.56, 0.18, 0.62); for (let k = 0; k < 8; k++) o.ball(i % 2 ? 'copper' : k % 3 ? 'cream' : 'wine', -1.52 + i * 0.62 + (k % 4) * 0.115, 1.15 + (k > 3 ? 0.03 : 0), 0.02 + Math.floor(k / 4) * 0.24, 0.075); }
+      o.box('steel', 1.3, 1.0, 0.1, 0.36, 0.1, 0.3).cyl('steel', 1.3, 1.12, 0.1, 0.04, 0.12).cyl('copper', 1.3, 1.19, 0.1, 0.1, 0.03, undefined, 0.2, 18); o.box('dark', 0, 2.1, -1.56, 3.4, 0.02, 0.02); for (let i = 0; i < 6; i++) o.cyl('leaf', -1.4 + i * 0.55, 1.93, -1.56, 0.02, 0.32, undefined, 0.09, 8);
+    }
+    o.cyl('dark', 0, 2.24, 0.1, 0.008, 0.36).ball('lamp', 0, 2.05, 0.1, 0.06);
+  },
   noodle: o => {
     o.box('wood', 0, 0.5, 0.2, 4, 1, 0.7).box('steel', 0, 1.03, 0.2, 4.1, 0.06, 0.8); for (const s of [-1.9, 1.9]) o.box('wood', s, 1.3, -0.8, 0.1, 2.6, 0.1).box('wood', s, 1.3, 0.6, 0.1, 2.6, 0.1);
     for (let i = 0; i < 8; i++) o.box(i % 2 ? 'red' : 'lime', -1.84 + i * 0.525, 2.65, 0.1, 0.52, 0.05, 2.3, [0.16, 0, 0]).cyl(i % 2 ? 'red' : 'lime', -1.84 + i * 0.525, 2.44, 1.22, 0.26, 0.02, [H, 0, 0]);
@@ -378,7 +403,7 @@ function HutorBees() {
 const TOWN_MAKE = Object.keys(THINGS).map(id => ({ id, make: make(id) }));
 export function TownLife() {
   return <group name="townlife">{TOWN_MAKE.map(({ id, make }) => <Near key={id} list={THINGS[id]}><Static make={make} /><AppleLeaves list={THINGS[id]} />
-    {id === 'hutor' && <HutorBees />}
+    {id === 'hutor' && <HutorBees />}{id === 'gora' && <MarketFolk />}
     {PROPS[id].map(([n, l]) => <Inst key={n} name={n} list={l} />)}
     {SIGNS[id].map(([text, at, ry, w, sub, posts], i) => <group key={i}><Sign text={text} pos={at} rot={ry} w={w} sub={sub} />{posts && <SignPosts at={at} ry={ry} w={w} />}</group>)}</Near>)}</group>;
 }

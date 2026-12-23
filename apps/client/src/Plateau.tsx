@@ -611,7 +611,7 @@ function walkerAt(w: Walker, t: number, out: { x: number; z: number; yaw: number
   out.x = a[0] + (b[0] - a[0]) * f - dz * w.lat; out.z = a[1] + (b[1] - a[1]) * f + dx * w.lat; out.yaw = Math.atan2(dx * Math.sign(w.sp), dz * Math.sign(w.sp));
 }
 /** Секунды толпы по часам долины (без перехода через полночь), одни на всех */
-const crowdTime = () => { const c = net.clock; return (c.day * DAY_MINUTES + c.t + (c.at ? (performance.now() - c.at) / 1000 * c.rate : 0)) / clockRateFor(); };
+export const crowdTime = () => { const c = net.clock; return (c.day * DAY_MINUTES + c.t + (c.at ? (performance.now() - c.at) / 1000 * c.rate : 0)) / clockRateFor(); };
 /** Ближние прохожие — настоящие персонажи (SLOTS), силуэты — только дальше SIL м: столбик-человек в пяти шагах был на снимке 19.12 (STYLE §12) */
 const NEAR = 50, SLOTS = 16, SIL = 30;
 const crowd = { x: new Float32Array(WALKERS.length), z: new Float32Array(WALKERS.length), yaw: new Float32Array(WALKERS.length), on: new Uint8Array(WALKERS.length), slot: new Int16Array(SLOTS).fill(-1) };
