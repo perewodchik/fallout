@@ -7,6 +7,7 @@ import { CH1_LAST, levelAt, JOBS, EVENTS, npcReactions } from '@db/shared';
 import { net } from './net';
 import { onKey, kb } from './input';
 import { speak, speaking } from './voice';
+import { END14, type End14 } from '@db/shared';
 
 export type Station = 'dome' | 'wave';
 /** Что играет: общее для клавиши N и вкладки «Радио» браслета */
@@ -47,7 +48,13 @@ function waveLines(): string[] {
     `На доске заказов Брода — работа: ${JOBS.map(j => j.title.split(':').pop()!.trim().toLowerCase()).slice(0, 3).join(', ')}. Крышки сами себя не заработают.`,
     'А сейчас — музыка. Её написал мой сосед. Сосед — это я.',
   ];
-  return [...news.reverse().slice(0, 3), ...chat];
+  const w = net.legends.flags;
+  if (f.m13_door && !f.m13_done) news.push('Белый портал на востоке открылся. Кто-то помыл его даже изнутри. Мне одному от этого не по себе?');
+  if (w.m13_end === 'off') news.push('Из Убежища 12 вышли люди. Стояли под небом и ждали, когда оно кончится. Дайте им шляпы, у них сгорят носы.');
+  if (w.m13_end === 'reform') news.push('На моей частоте теперь каждый вечер кто-то читает имена. Двести двенадцать. Я не глушу. Я выключаю музыку.');
+  if (w.m13_end === 'deal') news.push('Убежище 12 приглашает гостей. Чисто, вежливо, кормят. Я спросил, отпускают ли. Сказали: «Конечно, после ужина».');
+  if (f.m14_done) news.push(END14[w.m14_ending as End14]?.radio.replace('Говорит «Волна». ', '') ?? 'Вода пошла.', 'Говорят, у плотины «Ясное» девушка пьёт чай и пишет в журнал слово «чисто». Каждый день. Вера, привет.');
+  return [...news.reverse().slice(0, 3), ...(f.m14_done ? chat.filter(l => !l.includes('не пейте из реки')) : chat)];
 }
 
 // ——— процедурная музыка ———

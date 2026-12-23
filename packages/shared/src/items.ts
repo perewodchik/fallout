@@ -7,6 +7,7 @@ import { MEDNOGORSK_ITEMS } from './legends/mednogorsk.ts';
 import { HOMES_ITEMS } from './legends/homes.ts';
 import { UNION_ITEMS } from './legends/union.ts';
 import { ZAVTRA_ITEMS } from './legends/zavtra.ts';
+import { M13_ITEMS } from './legends/m13.ts';
 import { M11_ITEMS } from './legends/m11.ts';
 import { PLATEAU_ITEMS } from './legends/plateau.ts';
 import { EXPO_ITEMS } from './legends/expo.ts';
@@ -115,6 +116,7 @@ export const ITEMS: Record<string, ItemDef> = {
   ...UNION_ITEMS,
   ...ZAVTRA_ITEMS,
   ...M11_ITEMS,
+  ...M13_ITEMS,
   ...PLATEAU_ITEMS,
   ...EXPO_ITEMS,
   ...PROGRESS_ITEMS,

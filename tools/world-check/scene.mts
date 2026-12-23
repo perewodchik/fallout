@@ -99,7 +99,7 @@ export async function dumpScene(): Promise<SceneDump> {
     const hangs = (o: any) => { for (let p = o; p; p = p.parent) if (p.userData?.hangs) return true; return false; };
     const hidden = (o: any) => { for (let p = o; p; p = p.parent) if (hiddenByJsx.has(p)) return true; return false; };
     for (const top of roots) top.traverse((o: any) => {
-      if (!o.isMesh || hidden(o) || !o.geometry) return;
+      if (!o.isMesh || o.isSkinnedMesh || hidden(o) || !o.geometry) return;   // скелетная сетка без анимации лежит в своих единицах, мерить её нечем
       const mat = Array.isArray(o.material) ? o.material[0] : o.material;
       if (!mat || mat.visible === false || (mat.transparent && mat.opacity < 0.35) || mat.colorWrite === false) return;
       const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); if (!g.boundingBox || !isFinite(g.boundingBox.min.x)) return;

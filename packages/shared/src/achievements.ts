@@ -391,6 +391,13 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     reward: { title: 'Хранитель', trophy: 'Витрина Головы Гайки' },
     line: 'Голова Гайка прислала стеклянную витрину — вся долина собрана!',
   },
+  {
+    num: 45, id: 'noon', name: 'Полдень',
+    desc: 'Пустить ЖИВИЦУ на плотине «Ясное» и посидеть на гребне.',
+    group: 'wasteland',
+    reward: { title: 'Водяной' },
+    line: 'Часы пошли. Двести лет спустя, но пошли.',
+  },
 ];
 
 export const ACH_BY_ID: Record<string, AchievementDef> = Object.fromEntries(ACHIEVEMENTS.map(a => [a.id, a]));

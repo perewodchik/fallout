@@ -1,7 +1,7 @@
 // Единый серверный контроллер 4 убежищ «Купол-Строя»: 156 «Тихий Эфир», 174 «Долгий Счёт», 189 «Чёт-Нечет» и 163 «Сладкий Сон».
 // Убежище 67 не затрагивается. Обрабатывает команды 'vaults', терминалы с паролями, сейфы «код или Взлом», контейнеры с хозяином и ВОС,
 // задания, парный шлюз 174, Автомат Судьбы и тараканьи бега 189, вход/выход в сон 163, связь слоёв и 5 концовок 163.
-import { ITEMS, ENEMIES, DWELLERS, ES, V156, V156_INTERACT, V156_LINKS, V189, V189_INTERACT, V189_LINKS, dwellerPosAt, in156, isBetween, levelAt, setV156Doors, setV189Doors, skillValue, type FlagValue, type Inv } from '@db/shared';
+import { V12_LINKS, ITEMS, ENEMIES, DWELLERS, ES, V156, V156_INTERACT, V156_LINKS, V189, V189_INTERACT, V189_LINKS, dwellerPosAt, in156, isBetween, levelAt, setV156Doors, setV189Doors, skillValue, type FlagValue, type Inv } from '@db/shared';
 import type { Player, WorldRoom } from '../WorldRoom.ts';
 import { Dream163 } from './Dream163.ts';
 import { Vault174 } from './Vault174.ts';
@@ -173,6 +173,10 @@ export class VaultsController {
   /** Быстрая точка входа из обработчика взаимодействий E для VAULT_INTERACT */
   onInteract(p: Player, interactId: string): boolean {
     if (interactId.startsWith('vault_156_') || interactId === 'v156c_council') return this.v156Interact(p, interactId);
+    if (interactId.startsWith('vault_12_')) {   // Убежище 12: тайники, терминалы, сейф; остальное ведёт legends/M13.ts
+      const l = V12_LINKS[interactId]; if (!l) return false;
+      if (l.container) this.tryLootContainer(p, l.container); else if (l.terminal) this.openPanel(p, 'terminal', '12', l.terminal); else if (l.safe) this.openPanel(p, 'safe', '12', l.safe); return true;
+    }
     if (interactId.startsWith('vault_174_')) return this.count.interact(p, interactId);
     if (interactId.startsWith('vault_189_')) return this.v189Interact(p, interactId);
     if (interactId.startsWith('vault_163_')) return this.dream.interact(p, interactId);

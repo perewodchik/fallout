@@ -3,6 +3,7 @@ import { flagSeen } from './flags.ts';
 import type { FlagValue, WorldFlags } from './flags.ts';
 import { MEDNOGORSK_REACTIONS } from './mednogorsk.ts';
 import { EXTRA_NPC_REACTIONS } from './homes.ts';
+import { M14_REACTIONS } from './m14.ts';
 import { STORY_REACTIONS } from './storyMissions.ts';
 
 export interface NpcReaction {
@@ -99,7 +100,7 @@ export const NPC_REACTIONS: NpcReaction[] = [
   { npc: 'dj', flag: 'izdelie_bomb', value: 'expired', priority: 10,
     line: 'Корпус в Изделии не выдержал… Кто успел уйти к Броду — ищите Бинта на Горе Мусора.' },
   ...MEDNOGORSK_REACTIONS,
-  ...EXTRA_NPC_REACTIONS,
+  ...EXTRA_NPC_REACTIONS, ...M14_REACTIONS,
   ...STORY_REACTIONS,
 ];
 

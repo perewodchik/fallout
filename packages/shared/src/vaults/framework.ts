@@ -5,8 +5,8 @@ import type { Box } from '../world.ts';
 import type { Inv } from '../items.ts';
 import type { FlagValue } from '../legends/flags.ts';
 
-export type VaultId = '156' | '174' | '189' | '163';
-export const VAULT_IDS: readonly VaultId[] = ['156', '174', '189', '163'] as const;
+export type VaultId = '156' | '174' | '189' | '163' | '12';
+export const VAULT_IDS: readonly VaultId[] = ['156', '174', '189', '163', '12'] as const;
 
 // ——— Палитры перекраски кит-набора убежищ и варианты маскота «Атомчик» ———
 export interface VaultTheme {
@@ -128,6 +128,26 @@ export const VAULT_THEMES: Record<VaultId, VaultTheme> = {
       pastelTrim: '#d95b4c',
       cssFilter: 'saturate(1.32) contrast(1.04) sepia(0.14) brightness(1.06)',
       vignette: 'radial-gradient(ellipse at center, rgba(255,244,214,0.03) 52%, rgba(92,58,30,0.34) 100%)',
+    },
+  },
+  '12': {
+    id: '12',
+    code: 'УБЕЖИЩЕ 12',
+    title: 'Опекун',
+    subtitle: 'Улица Счастья · свежая краска и нарисованное небо',
+    primary: '#d9ccae',
+    secondary: '#5e8c86',
+    accent: '#e8b83a',
+    wall: '#d9ccae',
+    floor: '#9c978c',
+    trim: '#b8644e',
+    light: '#ffe9c4',
+    glow: '#e8b83a',
+    crtColor: '#ffe08a',
+    mascot: {
+      outfit: 'кремовый комбинезон без единой складки',
+      prop: 'ключ, который ничего не открывает',
+      slogan: 'Всё уже хорошо!',
     },
   },
 };
@@ -398,6 +418,7 @@ export interface VaultFlags {
 
   // Произвольные дочерние флаги убежищ (v163_imp_1..12, v163_fire_*, открытые двери и т.д.)
   [key: `v156_${string}`]: FlagValue | undefined;
+  [key: `v12_${string}`]: FlagValue | undefined;
   [key: `v174_${string}`]: FlagValue | undefined;
   [key: `v189_${string}`]: FlagValue | undefined;
   [key: `v163_${string}`]: FlagValue | undefined;

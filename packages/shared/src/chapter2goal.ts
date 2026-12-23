@@ -7,6 +7,8 @@ import { VOICE_TAPES } from './legends/tapes.ts';
 import { EFIR_NEED, efirStep, efirVoices, type EfirView } from './legends/efir.ts';
 import { TOWN_FOLK, VERA_VOICES } from './legends/townlife.ts';
 import { m11Goal } from './legends/m11.ts';
+import { TAPS14, m14Goal } from './legends/m14.ts';
+import { m13Goal, tapesLeft } from './legends/m13.ts';
 import { VOLNA, VOLNA_PEN, VOLNA_SPEAKERS, volnaCrowd } from './legends/volna.ts';
 import { WHEEL_RZHAVY } from './places.ts';
 
@@ -62,8 +64,11 @@ export function chapter2Goal(stage: number, c: Goal2Ctx): Goal2 | null {
     }
     if (c.aired && f.volnaSeen && !f.volna_reply) return g('reply', 'Ответ', 'На передачу кто-то ответил. Вернитесь в студию «Волны» и включите приёмник', 'Приёмник стоит рядом с магнитофоном', [TOWER]);
     const zero = m11Goal(f, c.world ?? {}, c.x, c.z); if (zero) return g(zero.id, 'Всё на зеро', zero.goal, zero.hint, zero.at);
+    const keeper = f.m07_done ? m13Goal(f, c.world ?? {}, c.x) : null; if (keeper) return g(keeper.id, 'Опекун', keeper.goal, keeper.hint, keeper.at);
+    const dam = m14Goal(f, c.world ?? {}, c.x); if (dam) return g(dam.id, 'Живая вода', dam.goal, dam.hint, dam.at);
+    if (f.m14_done) return g('after', 'Долина после полудня', 'Вода идёт. Загляните к тем, кому обещали', 'У колонок в Броде и на Горе Мусора теперь чистая вода', TAPS14.map(t => [t.x, t.z] as [number, number]));
     if (f.m11_bye) return f.m07_done
-      ? g('free', 'Две части ЖИВИЦЫ у вас', 'Регулятор потока и Катализатор собраны. Собирайте кассеты Веры и готовьтесь к дороге к Убежищу 12', 'В «Прогрессе» открылись дела города, Гид-7 ждёт у Арки', [])
+      ? g(`tapes${tapesLeft(f).length}`, 'Кассеты Веры', `Регулятор потока и Катализатор у вас. Ядро в Убежище 12, а его код на кассетах Веры. Осталось найти: ${tapesLeft(f).length}`, tapesLeft(f)[0] ? `Ближайшая по порядку: ${tapesLeft(f)[0].place}` : '', tapesLeft(f).map(t => t.at))
       : g('free', 'Король Покрышек', 'Регулятор у вас. Остался Катализатор ЖИВИЦЫ — он на базе «Колесо» у Короля Покрышек', 'Поговорите с Ржавым у ворот «Колеса» или найдите грузовик с «самогонным аппаратом» во дворе', [[WHEEL_RZHAVY[0], WHEEL_RZHAVY[1]]]);
     if (c.aired) return g('free', 'Долина услышала', 'Передача прозвучала. Сейчас вас вызовут по радио', 'Доска заказов в Броде даёт работу и крышки', []);
     if (!f.volnaSeen) return g('tower', 'Вышка «Волна»', 'Вера ушла к радиовышке «Волна». Идите туда', 'Вышка стоит к западу от Солнечных Холмов, к ней ведёт старая тропа. Перед дорогой запаситесь в Броде', [TOWER]);

@@ -517,6 +517,7 @@ export class WorldRoom extends Room {
 
   /** Шум выстрела: враги поблизости (30 м, с глушителем — 6 м) идут на звук и ищут стрелка дальше обычного */
   noise(p: Player) {
+    this.mission?.towns.m13.shot(p); this.mission?.towns.m14.shot(p);   // выстрел на Улице Счастья слышит Опекун
     const r = noiseOf(p.weapon, p.mods); if (r > 10) this.mission?.folk.noise(p);
     for (const e of this.enemies) if (e.state !== ES.Dead && !e.ally && !e.passive && !e.def.robot && levelAt(e.x) === levelAt(p.s.x) && Math.hypot(e.x - p.s.x, e.z - p.s.z) < r) {
       if (e.def.prey) e.fleeT = Math.max(e.fleeT, 5); else if (this.senses.has(e)) { if (this.senses.hear(e, p.s.x, p.s.z, r)) e.alert = 8; } else e.alert = 8;   // лагерные идут проверить, за стеной слышат ближе; олени от выстрела бегут, остальные идут на звук
@@ -1285,7 +1286,7 @@ export class WorldRoom extends Room {
     if (p.noRevive) { p.rads = 500; p.noRevive = false; this.syncRadHp(p); }
     const s = spawnState(p.slot), at = { x: p.s.x, z: p.s.z }; p.s = { ...s, yaw: p.s.yaw }; p.state = PS.Ok; p.use = null; this.drop(p);
     if (this.mission) {
-      const lv = levelAt(at.x), door: [number, number] | null = lv > 4 && p.entry?.lv === lv ? [p.entry.x, p.entry.z] : null, quest = this.legends?.mednogorsk.efir.spawn(p.slot, at) ?? this.mission.towns.m11.spawn(p.slot, at);
+      const lv = levelAt(at.x), door: [number, number] | null = lv > 4 && p.entry?.lv === lv ? [p.entry.x, p.entry.z] : null, quest = this.legends?.mednogorsk.efir.spawn(p.slot, at) ?? this.mission.towns.m11.spawn(p.slot, at) ?? this.mission.towns.m13.spawn(p.slot, at) ?? this.mission.towns.m14.spawn(p.slot, at);
       const safe = quest || door ? null : safeSpot(this, p, at), usual = quest ?? door ?? (safe ? [safe[0], safe[1]] as [number, number] : this.mission.spawnPoint(p.slot));
       const far = (q: readonly number[]) => Math.hypot(q[0] - at.x, q[1] - at.z), fire = lv === 4 && !quest ? this.camp.respawnPoint(p.slot) : null, campAt = fire && (!safe || far(fire) <= far(safe)) ? fire : null;   // свой костёр — если он ближе поселения и напарника
       const home = this.base.spawn(p, at.x, at.z, campAt ?? usual);

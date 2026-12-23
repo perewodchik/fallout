@@ -1,10 +1,10 @@
 // Куда может перенести админка: все места из таблицы docs/progress.md. Ключ — название места в таблице, слово в слово.
 // Проценты, заметки и «проверял владелец» страница берёт из самой таблицы, поэтому здесь только точки.
-import { CAMPS, DREAM, FORT, HALL_LIST, PATHS, PLACES, PLATEAU, POST, ROAD, STATION, V156, V163, V174, V189, VOLNA, WORLD, floorAt, levelAt, pushOut, pw } from '@db/shared';
+import { CAMPS, DAM, DREAM, FORT, HALL13, HALL_LIST, PATHS, PLACES, PLATEAU, POST, ROAD, STATION, V12, V156, V163, V174, V189, VOLNA, WORLD, floorAt, levelAt, pushOut, pw } from '@db/shared';
 
 type P = [number, number];
-/** name — подпись кнопки; look — куда повернуть игрока лицом; dream — лечь в капсулу Убежища 163 */
-export interface Spot { name: string; at: P; look?: P; dream?: boolean }
+/** name — подпись кнопки; look — куда повернуть игрока лицом; dream — лечь в капсулу Убежища 163; y — высота настила, если точка не на земле */
+export interface Spot { name: string; at: P; look?: P; dream?: boolean; y?: number }
 
 /** Ближайшая к месту точка дороги: там свободно и видно место целиком */
 function byRoad(x: number, z: number): P {
@@ -22,6 +22,7 @@ const OWN: Record<string, Spot[]> = {
   volna: [{ name: 'К студии', at: [VOLNA.studio[0], VOLNA.studio[1] + 6.4], look: VOLNA.studio }],
   elevator: [{ name: 'К воротам', at: [POST.gate.x - 7, POST.gate.z], look: [776, 344] }],   // внутрь без пропуска всё равно выставят
   school1: [{ name: 'К месту', at: [586, 238], look: [620, 230] }],
+  vault12: [{ name: 'К порталу', at: [V12.surfaceOut[0], V12.surfaceOut[1]], look: [1244, -172] }],
   zavtra: [{ name: 'К вратам', at: byRoad(1446, 350), look: [1446, 350] }],
 };
 const vault = (inside: P, outside: P): Spot[] => [{ name: 'Внутрь', at: inside }, { name: 'Ко входу', at: outside }];
@@ -38,14 +39,16 @@ export const SPOTS_OF: Record<string, Spot[]> = {
   'Убежище 163': vault(V163.inside, V163.surfaceOut),
   'Сон Убежища 163': [{ name: 'Заснуть в капсуле', at: DREAM.wake[0], dream: true }],
   'Убежище 174': vault(V174.inside, V174.surfaceOut),
+  'Убежище 12': [...vault(V12.inside, V12.surfaceOut), { name: 'Лаборатория', at: V12.lift2 }, { name: 'Третий ярус', at: V12.lift3 }],
+  'Плотина «Ясное»': [{ name: 'Лагерь Веры', at: [DAM.camp[0], DAM.camp[1] - 4] as P, look: DAM.gate as P }, { name: 'Гребень', at: [1460, -276] as P, y: 9 }, { name: 'Машинный зал', at: HALL13.inside as P }],
   'Убежище 189': [{ name: 'Внутрь', at: V189.metroIn }, { name: 'Ко входу', at: V189.surfaceOut }],
 };
 
 const R = 0.35;
-const free = (x: number, z: number) => { const s = { x, z, y: floorAt(x, z) }; pushOut(s, WORLD.boxes, R); return Math.hypot(s.x - x, s.z - z) < 0.02; };
+const free = (x: number, z: number, y = floorAt(x, z)) => { const s = { x, z, y }; pushOut(s, WORLD.boxes, R); return Math.hypot(s.x - x, s.z - z) < 0.02; };
 /** Свободная точка рядом с целью: сначала сама цель, потом кругами до 8 м, не переходя на другой уровень */
-export function freeNear([x, z]: P, taken: P[] = []): P {
-  const ok = (a: number, b: number) => levelAt(a) === levelAt(x) && free(a, b) && !taken.some(t => Math.hypot(t[0] - a, t[1] - b) < 0.9);
+export function freeNear([x, z]: P, taken: P[] = [], y?: number): P {
+  const ok = (a: number, b: number) => levelAt(a) === levelAt(x) && free(a, b, y) && !taken.some(t => Math.hypot(t[0] - a, t[1] - b) < 0.9);
   if (ok(x, z)) return [x, z];
   for (let r = 0.8; r <= 8; r += 0.8) for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, q: P = [x + Math.sin(a) * r, z + Math.cos(a) * r]; if (ok(...q)) return q; }
   return [x, z];

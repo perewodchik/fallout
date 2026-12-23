@@ -6,6 +6,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { DECK, RIVER, SURF, noise2, wildRng } from '@db/shared';
 import { meterBox, pbr } from './pbr';
 import { SKY } from './Sky';
+import { net } from './net';
+import { PAL } from './style/palette';
 
 export const WATER_Y = -0.55;
 /** На сколько метров от берега отступает вода: кромка неровная, с мысами и заводями */
@@ -16,13 +18,14 @@ export const bankY = (x: number, into: number, north: boolean) => {
   return (k < 1 ? WATER_Y * k * k * (1.6 - 0.6 * k) : WATER_Y - (1 - Math.exp(-(into - s) / 5)) * 2.4) + (noise2(x / 1.9, into / 1.9) - 0.5) * 0.14 * Math.min(1, into / 1.5);
 };
 
-export function Water() {
+/** Вода реки; area — другая вода теми же волнами (водохранилище над плотиной): x0, x1, z0, z1, высота */
+export function Water({ area }: { area?: [number, number, number, number, number] }) {
   const mat = useMemo(() => {
-    const m = new THREE.MeshStandardMaterial({ color: '#2f3a2c', roughness: 0.16, metalness: 0, transparent: true, envMapIntensity: 0.9, depthWrite: false }), u = { uT: { value: 0 }, uZ: { value: new THREE.Vector2(RIVER.z0, RIVER.z1) } }; m.userData.u = u;
+    const m = new THREE.MeshStandardMaterial({ color: PAL.leafDark, roughness: 0.16, metalness: 0, transparent: true, envMapIntensity: 0.9, depthWrite: false }), u = { uT: { value: 0 }, uClean: { value: net.quest.flags.m14_done ? 1 : 0 }, uZ: { value: area ? new THREE.Vector2(area[2], area[3]) : new THREE.Vector2(RIVER.z0, RIVER.z1) } }; m.userData.u = u;
     m.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, u);
       sh.vertexShader = 'varying vec3 vW;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix * vec4(position, 1.)).xyz;');
-      sh.fragmentShader = `varying vec3 vW; uniform float uT; uniform vec2 uZ;
+      sh.fragmentShader = `varying vec3 vW; uniform float uT, uClean; uniform vec2 uZ;
 float wh(vec2 p){ p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float wn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(wh(i), wh(i+vec2(1,0)), f.x), mix(wh(i+vec2(0,1)), wh(i+vec2(1,1)), f.x), f.y); }
 mat2 wr(float a){ float c = cos(a), s = sin(a); return mat2(c, -s, s, c); }
@@ -35,15 +38,17 @@ float shoreD(vec2 p){ float d = min(box2(p, vec2(477., -314.), vec2(11., 24.)), 
         .replace('#include <normal_fragment_maps>', `float wd = length(vW - cameraPosition), wk = .34 / (1. + wd * .03); vec2 wp = vW.xz; float w0 = waves(wp);
         vec3 wN = normalize(vec3(-(waves(wp + vec2(.12, 0.)) - w0) * wk / .12, 1., -(waves(wp + vec2(0., .12)) - w0) * wk / .12)); normal = normalize((viewMatrix * vec4(wN, 0.)).xyz);`)
         .replace('#include <map_fragment>', `float rim = min(vW.z - uZ.x, uZ.y - vW.z), deep = smoothstep(2., 15., rim); float silt = wn(vW.xz * vec2(.05, .16) + vec2(uT * .04, 0.));
-        diffuseColor.rgb = mix(vec3(.17, .145, .085), vec3(.045, .066, .05), deep) * (.8 + .45 * silt); diffuseColor.a = mix(.72, .95, deep);
+        diffuseColor.rgb = mix(vec3(.17, .145, .085), vec3(.045, .066, .05), deep) * (.8 + .45 * silt); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.12, .2, .17), vec3(.03, .115, .125), deep) * (.92 + .16 * silt), uClean); diffuseColor.a = mix(.72, .95, deep);
         float gd = shoreD(vW.xz), fo = wn(vW.xz * 2.3 + vec2(uT * .5, uT * .2)) * .6 + wn(vW.xz * 6.1 - vec2(uT * .3, 0.)) * .4;
         diffuseColor.rgb *= mix(.5, 1., smoothstep(0., 2.6, gd)); float foam = smoothstep(.95, .1, gd + fo * .9) * .55;                        // у бортов
         float tr = wn(vW.xz * vec2(.07, .5) + vec2(uT * .22, 0.)); foam += smoothstep(.74, .92, tr) * smoothstep(.45, .7, fo) * .16;             // редкие дорожки пены по течению
-        float oil = smoothstep(.6, .85, wn(vW.xz * vec2(.12, .2) + 40.)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.07, .085, .06), oil * .5);
+        float oil = smoothstep(.6, .85, wn(vW.xz * vec2(.12, .2) + 40.)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.07, .085, .06), oil * .5 * (1. - uClean));
         float edge = smoothstep(3.2, 1.4, rim) * smoothstep(.35, .6, fo); foam += edge * .22; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62, .6, .52), foam);`);
     }; return m;
   }, []);
-  useFrame(({ clock }) => { mat.userData.u.uT.value = clock.elapsedTime; mat.envMapIntensity = 0.35 + 0.5 * Math.min(1, SKY.light.r); });
+  useFrame(({ clock }, dt) => { const c = mat.userData.u.uClean; c.value = Math.max(0, Math.min(1, c.value + (net.quest.flags.m14_water ? dt / 60 : -dt)));   // «Живая вода»: после пуска плотины река светлеет за минуту
+    mat.userData.u.uT.value = clock.elapsedTime; mat.envMapIntensity = 0.35 + 0.5 * Math.min(1, SKY.light.r); });
+  if (area) return <mesh rotation-x={-Math.PI / 2} position={[(area[0] + area[1]) / 2, area[4], (area[2] + area[3]) / 2]} material={mat} raycast={() => null} receiveShadow><planeGeometry args={[area[1] - area[0], area[3] - area[2]]} /></mesh>;
   return <mesh rotation-x={-Math.PI / 2} position={[SURF.cx, WATER_Y, (RIVER.z0 + RIVER.z1) / 2]} material={mat} raycast={() => null} receiveShadow><planeGeometry args={[2600, RIVER.z1 - RIVER.z0 + 4]} /></mesh>;
 }
 

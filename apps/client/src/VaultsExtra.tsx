@@ -264,7 +264,7 @@ const BIN189: InstAt[] = [[1108.4, 879.6, 0.4, 1]], CRATES189: InstAt[] = [[1107
 type InstAt = [number, number, number?, number?, number?];
 /** Земляной вал или скала поверх коробок столкновения: высота в каждой точке — от самих коробок, поэтому вид с ними не расходится.
  *  Откос начинается у самого края коробки и набирает высоту внутри неё; soft — низкий бугор без коробки, через него перешагивают */
-function EarthBank({ boxes, mat, soft = false }: { boxes: { x: number; z: number; w: number; d: number; h: number }[]; mat: THREE.Material; soft?: boolean }) {
+export function EarthBank({ boxes, mat, soft = false }: { boxes: { x: number; z: number; w: number; d: number; h: number }[]; mat: THREE.Material; soft?: boolean }) {
   const geo = useMemo(() => {
     const m = 1.4, x0 = Math.min(...boxes.map(b => b.x - b.w / 2)) - m, x1 = Math.max(...boxes.map(b => b.x + b.w / 2)) + m, z0 = Math.min(...boxes.map(b => b.z - b.d / 2)) - m, z1 = Math.max(...boxes.map(b => b.z + b.d / 2)) + m;
     const nx = Math.ceil((x1 - x0) / 0.3), nz = Math.ceil((z1 - z0) / 0.3), pos: number[] = [], idx: number[] = [], lump = (x: number, z: number) => Math.sin(x * 1.7 + z * 0.6) * 0.5 + Math.sin(z * 2.3 - x * 0.9) * 0.3 + Math.sin(x * 4.1 + z * 3.7) * 0.2;

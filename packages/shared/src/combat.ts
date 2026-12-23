@@ -75,6 +75,13 @@ export interface EnemyDef { /** в силовой броне (вид) */ power?:
   /** Модель машины/зверя (assets/creatures, assets/robots) */
   model?: string }
 export const ENEMIES: Record<string, EnemyDef> = {
+  // Убежище 12: санитары Опекуна — андроиды в белом, с дубинками и извинениями
+  orderly: { id: 'orderly', name: 'Санитар', level: 9, hp: 130, dt: 3, speed: 3.3, reach: 1.4, windup: 0.55, cooldown: 1.4, dmg: 20, xp: 90, aggro: 40, human: true, weapon: 'baton' },
+  // плотина «Ясное» (M14): люди Синдиката — в пиджаках, при автоматах и винтовках
+  synd_smg: { id: 'synd_smg', name: 'Боец Синдиката', level: 9, hp: 115, dt: 2, speed: 3.4, reach: 1.3, windup: 0.4, cooldown: 1.2, dmg: 13, xp: 95, aggro: 40, human: true,
+    gun: { dmg: 8, rate: 0.85, near: 6, far: 17, acc: 0.42, burst: 4 }, weapon: 'smg' },
+  synd_rifle: { id: 'synd_rifle', name: 'Стрелок Синдиката', level: 9, hp: 95, dt: 2, speed: 3, reach: 1.3, windup: 0.5, cooldown: 1.6, dmg: 13, xp: 95, aggro: 45, human: true,
+    gun: { dmg: 27, rate: 0.35, near: 12, far: 32, acc: 0.6, aimT: 1.2 }, weapon: 'hunting' },
   // Убежище 189: громила Синдиката «Сияние» (ночной налёт на Зал Жребия) и светящийся «Техник» бетонного яруса (лечит гулей рядом)
   v189_thug: { id: 'v189_thug', name: 'Громила Синдиката', level: 5, hp: 75, dt: 2, speed: 3.1, reach: 1.3, windup: 0.45, cooldown: 1.2, dmg: 13, xp: 50, aggro: 36, human: true,
     gun: { dmg: 10, rate: 1.2, near: 5, far: 13, acc: 0.5 }, weapon: 'pistol10' },

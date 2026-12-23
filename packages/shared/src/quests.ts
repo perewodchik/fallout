@@ -13,6 +13,7 @@ import { COURT_TRIBUNE_POS } from './legends/case.ts';
 import { L04_NYURA_POINT } from './legends/letters.ts';
 import { ARK_BUNKER } from './legends/growth.ts';
 import { M03_AT, M06_AT, M07_AT, M07_RACE_POINTS, M07_RACE_TIME, VERA_TAPES } from './legends/storyMissions.ts';
+import { TAGS12, V12_INTERACT } from './vaults/v12.ts';
 import { VAULT_ENTRANCES } from './vaults/vaultsData.ts';
 
 export interface SideQuest { id: string; title: string; /** шаг: смена шага — всплывашка */ step: string; goal: string; hint: string; at: [number, number][]; done?: boolean;
@@ -485,7 +486,23 @@ const v163 = (c: QuestCtx): SideQuest | null => {
   return r;
 };
 
+// ——— Убежище 12: побочные дела Улицы Счастья ———
+const at12 = (id: string): [number, number] => { const i = V12_INTERACT.find(q => q.id === id); return i ? [i.x, i.z] : [0, 0]; };
+const tact12 = ({ flags: f }: QuestCtx): SideQuest | null => !f.v12_tact ? null : q('tact12', 'Последний такт',
+  f.v12_tact_done ? ['done', 'Оркестр доиграл вальс до конца', ''] : f.v12_page ? ['back', 'Верните страницу вальса дирижёру Ветошкину', 'Днём он в музыкальном салоне на Улице Счастья, вечером на эстраде', at12('talk_v12_vetoshkin')] :
+  ['page', 'Найдите последнюю страницу вальса в лаборатории Убежища 12', 'Она в архиве лент, в футляре с фамилией дирижёра', at12('v12_page')]);
+const tags12 = ({ flags: f }: QuestCtx): SideQuest | null => {
+  const n = TAGS12.filter((_, i) => f[`v12_tag${i}`]).length; if (!f.v12_tags_ask && !n) return null; const left = TAGS12.find((_, i) => !f[`v12_tag${i}`]);
+  return q('tags12', 'Двенадцать имён', f.v12_tags_done ? ['done', 'Двенадцать имён вернулись на грядки', ''] : !left ? ['back', 'Отнесите бирки садовнику Грядкину', 'Третий ярус Убежища 12, сарай у Сада', at12('talk_v12_gryadkin')] :
+    [`tag${n}`, `Соберите бирки двенадцати первых жителей: ${n} из ${TAGS12.length}`, 'Они остались по всему Убежищу 12: на Улице, в изнанке, в лаборатории и в Саду', [left.x, left.z]]);
+};
+const real12 = ({ flags: f }: QuestCtx): SideQuest | null => {
+  const l = [['philip', 'Филипп Репин'], ['tosya', 'Тося Репина'], ['lidia', 'Лидия']] as const, n = l.filter(([k]) => f[`v12_real_${k}`]).length; if (!n) return null; const left = l.find(([k]) => !f[`v12_real_${k}`]);
+  return q('real12', 'Настоящие', n === l.length ? ['done', 'Все трое живых знают, что они живые', ''] : f.v12_left ? ['done', `Живых на Улице нашли: ${n} из 3`, ''] : [`real${n}`, `Найдите на Улице Счастья живых людей: ${n} из 3`, 'Копии повторяют одно и то же. Живой ошибается, спорит и помнит вчерашнее', at12(`talk_v12_${left![0]}`)]);
+};
+
 const QUESTS: ((c: QuestCtx) => SideQuest | null)[] = [
+  tact12, tags12, real12,
   m03, m06, m07, m08, l01, l02, l03, l04, l06, altyn, borrowed, z02, z03, z04, z05, z06, z07, z08, z09, z10, z11, z13, rfSheriff, rfMayor, rfBar, v156, v174, v189, v163,
   ({ flags: f }) => !(f.order_seen || f.order_pass || f.order_trial || f.order_in) ? null : q('order', 'Стальной Купол',
     f.order_suit ? ['done', 'Вы — послушники Ордена, и «Молот» вам впору', ''] :
