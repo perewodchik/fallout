@@ -4,11 +4,10 @@ import { useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { CRAG, GATE67, GATE_ROCKS, cragGrid, noise2, wildRng } from '@db/shared';
-import { Gate67Props } from './Home67';
+import { Behind67, Gate67Props } from './Home67';
 import { net } from './net';
 import { Static, Stencil, type Build } from './Vault';
 import { makePlug, makePortal } from './VaultDoor';
-import { PAL } from './style/palette';
 import { rockGeo, rockMat } from './Wasteland';
 
 // всё ниже нарисовано в своих осях (штольня на x = 500, порог на z = 161,4), на место ставит общая группа: GATE67 в anchors.ts
@@ -88,7 +87,7 @@ export function VaultGate() {
       <Static make={makeTunnel} top={H + 2.5} />
       {/* та же дверь, что изнутри: снаружи видна её внешняя сторона */}
       <group position={[X, 0, Z1 - 11.95]} scale={[1, 1, 1]}><group position={[0, 0, 23.0]} scale={[1, 1, 1]}><Static make={makePortal} top={7} /></group>
-        {open && <mesh position={[0, 2.75, 11.9]} rotation-y={Math.PI}><circleGeometry args={[3.2, 48]} /><meshBasicMaterial color={PAL.lampSoft} toneMapped /></mesh>}<group ref={plug} position={[0, 2.75, 11.7]}><Static make={makePlug} /><Stencil text="67" pos={[0, 0, -0.62]} rot={[0, Math.PI, 0]} w={1.9} h={1.3} color="#1b1404" /></group></group>
+        {open && <Behind67 />}<group ref={plug} position={[0, 2.75, 11.7]}><Static make={makePlug} /><Stencil text="67" pos={[0, 0, -0.62]} rot={[0, Math.PI, 0]} w={1.9} h={1.3} color="#1b1404" /></group></group>
       <Stencil text="УБЕЖИЩЕ 67" pos={[X, H + 0.98, Z0 - 0.53]} rot={[0, Math.PI, 0]} w={5.6} h={0.86} color="#e0ad2a" />
       <Stencil text={open ? 'ВХОД ОТКРЫТ. ВЫТИРАЙТЕ НОГИ' : 'ВХОД ЗАКРЫТ. НАВСЕГДА'} pos={[X, H + 0.28, Z0 - 0.53]} rot={[0, Math.PI, 0]} w={5.4} h={0.5} color="#f2ead2" />
       {[-1, 1].map(s => <group key={s} position={[X + s * 3.1, H + 0.35, Z0 - 0.62]}><mesh><boxGeometry args={[0.36, 0.36, 0.2]} /><meshStandardMaterial color="#23262a" roughness={0.6} metalness={0.5} /></mesh><mesh position-z={-0.13} material={lamp}><sphereGeometry args={[0.13, 14, 10]} /></mesh></group>)}
