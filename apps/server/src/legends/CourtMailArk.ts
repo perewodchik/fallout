@@ -826,10 +826,10 @@ export class MailController {
         payload: { journalId: jId, letterId: def.id },
       });
 
-      // Перк «Почтальон» (+15% скорость с сумкой) после 3 доставленных писем
+      // Три письма доставлены — задание L04 закрыто (quests.ts)
       if (this.state.completedLiving.length + this.state.completedPrewar.length >= 3 && !this.leg.get('perk_postman')) {
         this.leg.set('perk_postman', true);
-        this.room.mission?.say('Нюра «Марка»', 'Вы настоящие почтальоны! Получаете перк «Почтальон» (+15% к скорости шага с сумкой).');
+        this.room.mission?.say('Нюра «Марка»', 'Три письма, и все на месте. Вы настоящие почтальоны! Сумку оставьте себе: в долине ещё полно тех, кто ждёт вестей.');
       }
     } else {
       const pw = getPrewarLetter(entry.prewarNum ?? 1);
@@ -865,16 +865,17 @@ export class MailController {
         this.room.mission?.say('Почта 2077', `Письмо «${pw.oldAddress}» положено в ящик (${pw.modernPlace}). Доставлено: ${this.state.completedPrewar.length}/${PREWAR_TOTAL}.`);
       }
 
-      // Вехи: 50 → фургон «Почта», 200 → «Почтовая марка Медногорска»
+      // Вехи: 50 → опыт, 200 → «Почтовая марка Медногорска»
       if (this.state.completedPrewar.length >= PREWAR_VAN_MILESTONE && !this.state.vanUnlocked) {
         this.state.vanUnlocked = true;
         this.leg.set('mail_van_unlocked', true);
-        this.room.giveXp(300, '50 довоенных писем: фургон «Почта»');
-        this.room.mission?.say('Нюра «Марка»', 'Пятьдесят писем дошли до адресатов! Я починила старый почтовый фургон «Почта» — быстрый, но берегите кузов!');
+        this.room.giveXp(300, '50 довоенных писем доставлено');
+        this.room.mission?.say('Нюра «Марка»', 'Пятьдесят писем дошли до адресатов! Двести лет лежали, а вы разнесли. Вписала вас в почтовую книгу первой строкой.');
       }
       if (this.state.completedPrewar.length >= PREWAR_TOTAL && !this.state.stampUnlocked) {
         this.state.stampUnlocked = true;
         this.leg.set('mednogorsk_stamp', true);
+        this.room.reward({ mednogorsk_stamp: 1 }, 'Нюра «Марка»');
         this.room.giveXp(1000, 'Все 200 довоенных писем доставлены!');
         this.room.mission?.say('Нюра «Марка»', 'Все двести писем 2077 года наконец дома… Держите «Почтовую марку Медногорска». Почта снова жива!');
       }
@@ -1266,7 +1267,7 @@ export class ArkController {
       // Планируем уведомления по стадиям роста (+2 дня ростки, +5 дней стебли, +10 дней цветение)
       this.leg.scheduleIn('ark_stage_1', 2, 0, {
         kind: 'ark_bloom',
-        say: { who: 'Сухой Ключ', text: 'На грядках «Ковчега» пробились первые зелёные ростки! Цены на еду рядом снизились на 10%.' },
+        say: { who: 'Сухой Ключ', text: 'На грядках «Ковчега» пробились первые зелёные ростки!' },
       });
       this.leg.scheduleIn('ark_stage_2', 5, 0, {
         kind: 'ark_bloom',

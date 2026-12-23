@@ -1127,8 +1127,8 @@ export class ShowController {
 
     if (outcome === 'grand') {
       if (is2077Finale) {
-        giveAll({ meteor77_keys: 1, caps: 250 }, 'Кабриолет «Метеор-77» (ключи 0947-23) + 250 крышек');
-        grandPrizeLabel = 'Кабриолет «Метеор-77» (финал 2077)';
+        giveAll({ meteor77_keys: 1, caps: 250 }, 'Ключи от «Метеора-77» (билет 0947-23) + 250 крышек');
+        grandPrizeLabel = 'Ключи от «Метеора-77» (финал 2077)';
         this.room.giveXp(150, 'Шоу «Счастливый билет»: Финал 2077 года');
       } else {
         const repeat = SHOW_REPEAT_GRAND_PRIZES[this.pastWins % SHOW_REPEAT_GRAND_PRIZES.length];
@@ -1188,7 +1188,7 @@ export class ShowController {
       if (this.hallOfFame.length > 8) this.hallOfFame.length = 8;
       this.room.legends.set('show_fame', true);
       this.room.legends.set('show_shame', false);
-      this.say('Изделие', 'Жители в восторге! Банду узнают по именам, а Пыль даёт −10% к ценам на неделю!');
+      this.say('Изделие', 'Жители в восторге! Банду узнают в лицо, а Пыль неделю продаёт вам билеты на десятую часть дешевле!');
     } else if (shame) {
       this.shamePhoto = {
         names: names.length ? names : ['Участники'],

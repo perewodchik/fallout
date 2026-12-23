@@ -1,7 +1,7 @@
 // Браслет «Пульс-3» (Tab): СТАТ, ИНВЕНТАРЬ и ДАННЫЕ (задания, карта, радио, записи). Экран в корпусе — как в макете (mockups, экран 5).
 // PipScreen — сам экран: он же открывается на телефоне (Phone.tsx), поэтому всё берёт из net и ничего не знает о мыши и 3D.
 import { useEffect, useState } from 'react';
-import { ITEMS, STATS, SKILLS, m00Goal, STAGES, S, CH1_LAST, BACKGROUNDS, PS, GIVE_RADIUS, JOBS, derived, skillValue, xpTotal, PERKS, perkBlock, rankOf, emptyProg, STAT_KEYS, healAmount, canGive, giveCount, weaponOf, WEAPONS, radEffects, radResist, RAD_MAX, clockLabel, clockPhase, LETTERS, VOICE_TAPES, ZOTOV_JOURNALS, COLLECTIBLE_TAPE_IDS, tapeById, journalById, tapeDisplayText, ACHIEVEMENTS, ACH_GROUPS, COLLECTION_SETS, ATOMCHIK_BOOKS, achRewardText, emptyAchProgress, emptyWorldAch, isCollectionSetComplete, unlockedTitlesOf, type AchGroup, type ItemCat, type KlodTease } from '@db/shared';
+import { ITEMS, STATS, SKILLS, m00Goal, STAGES, S, CH1_LAST, BACKGROUNDS, PS, GIVE_RADIUS, JOBS, derived, skillValue, xpTotal, PERKS, perkBlock, rankOf, emptyProg, STAT_KEYS, healAmount, canGive, giveCount, weaponOf, WEAPONS, radEffects, radResist, RAD_MAX, clockLabel, clockPhase, LETTERS, VOICE_TAPES, ZOTOV_JOURNALS, COLLECTIBLE_TAPE_IDS, tapeById, journalById, tapeDisplayText, ACHIEVEMENTS, ACH_GROUPS, COLLECTION_SETS, ATOMCHIK_BOOKS, achRewardText, setRewardText, emptyAchProgress, emptyWorldAch, isCollectionSetComplete, unlockedTitlesOf, type AchGroup, type ItemCat, type KlodTease } from '@db/shared';
 import { net } from './net';
 import { myProfile, sendProg } from './prog';
 import { useHero } from './hero';
@@ -446,8 +446,7 @@ function FindsTab() {
           <>
             <div className="big">{activeSet.name} · {Object.keys(cols[activeSet.id] ?? {}).length}/{activeSet.items.length}</div>
             <p className="dim">{activeSet.region} — {activeSet.desc}</p>
-            {activeSet.halfBonus && <p className="ach-bonus">▸ {activeSet.halfBonus}</p>}
-            <p className="ach-bonus">★ Полный набор: {activeSet.bonus}</p>
+            {setRewardText(activeSet) && <p className="ach-bonus">★ Полный набор: {setRewardText(activeSet)}</p>}
             <p className="dim">Трофей на стену базы: «{activeSet.trophy.name}» {isCollectionSetComplete(activeSet.id, cols) ? '· УСТАНОВЛЕН' : ''}</p>
             <div className="find-grid">
               {activeSet.items.map(it => {

@@ -914,7 +914,7 @@ export function LuckyShowHud() {
                         <span>Ваши крышки: <b>{caps}</b></span>
                         <span>Билеты: <b>{net.inv.items.lucky_ticket ?? 0}</b> наст.{hasFakeTicket ? ` + ${net.inv.items.lucky_ticket_fake} сомнит.` : ''}</span>
                       </div>
-                      {show.fameActive && <div className="lshow-ok">Знаменитость Изделия! Скидка Пыля −{show.pylDiscountPct}%.</div>}
+                      {show.fameActive && <div className="lshow-ok">Знаменитость Изделия! Билеты у Пыля дешевле на {show.pylDiscountPct}%.</div>}
 
                       {show.pylOffer ? (
                         <div className="lshow-offer">

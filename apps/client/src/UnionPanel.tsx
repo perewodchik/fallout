@@ -6,7 +6,7 @@ import { Canvas, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { clockLabel, skillValue, type Look } from '@db/shared';
 import {
-  ELEVATOR, UNION_CASES, UNION_LAWS, YURKO_HIDEOUT, GRECHKO_HOMESTEAD,
+  ELEVATOR, UNION_CASES, UNION_FACTION, UNION_LAWS, YURKO_HIDEOUT, GRECHKO_HOMESTEAD,
   R01_CANDIDATES, R01_CONCERNS, R01_CONFIG, R01_DECREES, R01_GROUPS, R02_CONFIG, R02_HEIST_ROLES, R02_RUMORS,
   R04_STAKES, R05_CONFIG, R06_CONFIG, R06_TRAVELERS, R07_CLAUSES, R07_DELEGATIONS,
   convertBondsToCaps, convertCapsToBonds,
@@ -111,7 +111,7 @@ function Verdict({ v }: { v: UnionView }) {
 function Exchange({ v, cmd }: P) {
   const [buy, setBuy] = useState(true), [n, setN] = useState(50);
   const gora = distTo(ELEVATOR.cx, ELEVATOR.cz) > ELEVATOR.r + 14, rate = gora ? v.goraBondRate : v.bondRate, other = gora ? v.bondRate : v.goraBondRate;
-  const caps = have('caps'), bonds = have('union_bond'), max = buy ? caps : bonds, qty = Math.max(0, Math.min(n, max)), disc = have('union_citizen_card') || v.rep >= 35 ? 0.95 : 1;
+  const caps = have('caps'), bonds = have('union_bond'), max = buy ? caps : bonds, qty = Math.max(0, Math.min(n, max)), disc = have('union_citizen_card') || v.rep >= 35 ? 1 - UNION_FACTION.citizenDiscount : 1;
   const c = buy ? convertCapsToBonds(qty, rate * disc) : null, b = buy ? null : convertBondsToCaps(qty, rate), give = c ? c.spentCaps : b!.spentBonds, get = c ? c.bonds : b!.caps;
   return <>
     <div className="unrate"><b>1 облигация = {rate.toFixed(2)} крышки</b><small>{gora ? 'на Посту № 3' : 'на Горе Мусора'} — {other.toFixed(2)}</small></div>
@@ -223,7 +223,7 @@ function Walker({ v, cmd }: P) {
     <Intro>{r.highwayReady ? 'Юрко прячется в пещере у реки. Поговорите с ним и решите, что дальше.' : 'Идите по следам и осматривайте их на месте. Каждый игрок видит свою часть следов.'}</Intro>
     <Card t="Следы" right={`осмотрено ${r.inspectedCount}`}><ul className="unlist">{r.visibleClues.map(c => <li key={c.id} className={c.inspected ? 'finished' : ''}><b>{c.title}</b> — {c.inspected ? c.trait : <>{way(c.x, c.z)}{c.id === next[0]?.id && ' · ближе всего по времени'}</>}</li>)}</ul>{r.polynSuspected && <p className="bad">Полынь сама заметает следы: она помогает ему бежать.</p>}</Card>
     {r.highwayReady && <Card t="Что делать с Юрко" right={way(YURKO_HIDEOUT.x, YURKO_HIDEOUT.z)}><div className="unacts two">
-      <Act t="Вывести его на юг" sub="Полынь станет вашей спутницей" on={() => cmd({ do: 'r03_resolve', choice: 'release' })} /><Act t="Отвести к Бравиной" sub="Он свидетель: 150 облигаций, ночной пропуск, раскол в гарнизоне" on={() => cmd({ do: 'r03_resolve', choice: 'bravina' })} />
+      <Act t="Вывести его на юг" sub="Полынь поможет, если дойдёт до штурма плотины" on={() => cmd({ do: 'r03_resolve', choice: 'release' })} /><Act t="Отвести к Бравиной" sub="Он свидетель: 150 облигаций, ночной пропуск, раскол в гарнизоне" on={() => cmd({ do: 'r03_resolve', choice: 'bravina' })} />
       <Act t="Вернуть капитану" sub="200 облигаций и пропуск офицера" on={() => cmd({ do: 'r03_resolve', choice: 'return' })} /><Act warn t="Выдать капитану и Полынь" sub="350 облигаций, следопыты уйдут из города" no={!r.polynSuspected && !have('polyn_deserter_list') && 'Нет доказательств против Полыни'} on={() => cmd({ do: 'r03_resolve', choice: 'betray_polyn' })} /></div></Card>}
   </>;
 }
@@ -263,7 +263,7 @@ function Treaty({ v, cmd }: P) {
     {e.modifiers.length > 0 && <Card t="Ваши прошлые решения за этим столом"><ul className="unlist">{e.modifiers.map((m, i) => <li key={i}><b>{m.valueLabel}</b>: <span className={m.tone}>{m.effect}</span></li>)}</ul></Card>}
     <Card t="Подписать"><div className="unacts two"><Act main t="Подписать со всеми" no={!e.canSignFull && (e.selectedCount < e.minClauses ? `Пунктов ${e.selectedCount} из ${e.minClauses}` : 'Не все согласны')} on={() => cmd({ do: 'r07_sign', partial: false })} /><Act t="Подписать с теми, кто согласен" sub="Остальные останутся без воды" no={!e.canSignPartial && 'Согласных пока мало'} on={() => cmd({ do: 'r07_sign', partial: true })} /></div></Card>
     <Card t="Не договором"><div className="unacts two"><Act t="Раскрыть план штурма" sub="Нужны бумаги Гуменюка или Бравиной" no={!have('union_assault_plan') && !have('union_secret_order') && 'Нужен план штурма или секретный приказ Совета'} on={() => cmd({ do: 'r07_expose' })} />
-      <Act t="Остановить штурм изнутри" sub="Солдаты откажутся стрелять" no={!have('union_assault_plan') && !['release', 'bravina'].includes(String(net.legends.flags.r03_outcome)) && 'Нужен план штурма, Полынь в спутницах или показания Юрко'} on={() => cmd({ do: 'r07_assault', choice: 'mutiny' })} /><Act t="Защищать плотину с долиной" on={() => cmd({ do: 'r07_assault', choice: 'defend_dam' })} />
+      <Act t="Остановить штурм изнутри" sub="Солдаты откажутся стрелять" no={!have('union_assault_plan') && !['release', 'bravina'].includes(String(net.legends.flags.r03_outcome)) && 'Нужен план штурма, помощь Полыни или показания Юрко'} on={() => cmd({ do: 'r07_assault', choice: 'mutiny' })} /><Act t="Защищать плотину с долиной" on={() => cmd({ do: 'r07_assault', choice: 'defend_dam' })} />
       <Act warn t="Помочь Союзу взять плотину" on={() => cmd({ do: 'r07_assault', choice: 'aid_union' })} /><Act t="Заставить Союз уйти" sub="Без денег армия не воюет" no={net.legends.flags.r02_outcome !== 'bonds_crash' && 'Сначала обрушьте облигации: дело «Бумага против крышек»'} on={() => cmd({ do: 'r07_assault', choice: 'force_withdraw' })} /></div></Card>
   </>;
 }

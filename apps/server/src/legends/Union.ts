@@ -433,7 +433,7 @@ export class UnionController {
     if (qty <= 0) return false;
     this.recalcRates(false);
     const baseRate = where === 'gora' ? this.goraBondRate : this.bondRate;
-    const disc = this.hasCitizenDiscount(p) ? 0.95 : 1.0;
+    const disc = this.hasCitizenDiscount(p) ? 1 - UNION_FACTION.citizenDiscount : 1;
 
     if (dir === 'caps_to_bonds') {
       if ((p.inv.caps ?? 0) < qty) { this.deny('union', 'Недостаточно крышек для обмена'); return false; }
@@ -777,7 +777,7 @@ export class UnionController {
     this.r01.active = false;
     this.r01.done = true;
     this.r01.winner = winner;
-    this.leg.setMany({ r01_winner: winner, perk_orator: true });
+    this.leg.setMany({ r01_winner: winner });
     this.room.giveXp(R01_CONFIG.xpReward, `Итоги выборов (${R01_CANDIDATES[winner].name})`);
     this.room.reward({ union_citizen_card: 1, union_pass_night: 1 }, 'Избирком Союза');
     this.addRep(winner === 'gang' ? 30 : 20, `Выборы завершены: победитель — ${R01_CANDIDATES[winner].name}`);
@@ -844,8 +844,6 @@ export class UnionController {
     this.leg.setMany({
       r03_outcome: choice,
       r03_yurko_gone: true,
-      perk_tracker: true,
-      ...(choice === 'release' ? { polyn_companion: true } : {}),
       ...(choice === 'bravina' ? { union_garrison_split: true } : {}),
     });
     this.room.giveXp(R03_HIGHWAY_ENCOUNTER.xpReward, 'Судьба рядового Юрко');
@@ -856,7 +854,7 @@ export class UnionController {
     } else if (choice === 'release') {
       const lieOk = skillValue(p.profile, 'Красноречие') >= 40;
       this.addRep(lieOk ? 5 : -10, lieOk ? 'Юрко выведен на юг по шоссе; Гуменюк поверил в ложный рапорт' : 'Юрко ушёл, но Гуменюк подозревает отряд');
-      this.say('Полынь', 'Спасибо. Теперь я с вами — пока в этой долине ещё есть люди, а не одни флаги. (Полынь стала спутницей!)');
+      this.say('Полынь', 'Спасибо. Дойдёт до драки за плотину — зовите, там служат мои земляки. Пока в этой долине ещё есть люди, а не одни флаги.');
     } else if (choice === 'bravina') {
       this.room.reward({ union_pass_night: 1, union_bond: 150 }, 'Комиссар Лидия Бравина');
       this.addRep(12, 'Юрко дал показания Бравиной — в гарнизоне раскол против Гуменюка');
@@ -1265,7 +1263,7 @@ export class UnionController {
     this.room.giveXp(R07_CONFIG.xpReward, 'Водный договор подписан');
     this.addRep(ev.canSignFull ? 35 : 15, ev.canSignFull ? 'Водный договор подписан ВСЕМИ общинами!' : 'Подписан частичный Водный договор');
     this.say('Водный конгресс', ev.canSignFull
-      ? 'Исторический мир! По долине ставят столбы с двумя флагами, вода бесплатна, а «Ясное» под общей охраной!'
+      ? 'Исторический мир! Подписали все до одного. «Ясное» теперь под общей охраной, и стрелять за воду больше не надо!'
       : 'Договор подписан, но ушедшие делегации не простят компромисса.');
     this.sync();
     this.room.saveAll();
@@ -1472,7 +1470,6 @@ export class UnionController {
         inspectedCount: this.r03.inspected.length,
         polynSuspected: this.r03.polynSuspected,
         highwayReady: this.r03.highwayReady,
-        polynCompanion: !!flags.polyn_companion,
       },
       r04: {
         active: this.r04.active,
