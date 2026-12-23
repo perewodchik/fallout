@@ -1057,3 +1057,10 @@ body.modal .marks { opacity: .35; }
 .emotes .on.shut path { fill-opacity: .4; }
 .emotes p { margin: 0; width: 132px; text-align: center; font: 600 14px/1.25 var(--h); color: var(--p); }
 .fivehint { position: absolute; left: 50%; top: 62%; transform: translateX(-50%); white-space: nowrap; font: 600 16px var(--h); color: var(--p); text-shadow: 0 0 4px #000, 0 1px 3px #000; }
+/* возглас врага над головой: янтарный — насторожен или ищет, красный — тревога */
+.shout { white-space: nowrap; font: 700 14px var(--h); color: #ffb000; text-shadow: 0 0 3px #000, 0 1px 4px #000; animation: markin .18s ease-out; }
+.shout.fight { color: #ff5a3c; font-size: 16px; }
+.shout.home { opacity: .7; }
+/* подсказка «впервые» (hints.tsx) */
+.firsthint { position: absolute; left: 50%; top: 24%; transform: translateX(-50%); max-width: 560px; padding: 7px 14px; background: rgba(2, 12, 7, .78); border-left: 3px solid var(--p); font: 600 16px/1.35 var(--h); color: var(--p); animation: hintin .3s ease-out; }
+@keyframes hintin { from { opacity: 0; transform: translate(-50%, -8px); } }

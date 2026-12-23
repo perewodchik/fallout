@@ -9,8 +9,8 @@ export function setTube(t: Tube) { localStorage.setItem('db.tube', t); document.
 setTube(tube());
 
 /** Удобство на этом ПК: инверсия мыши, угол обзора, присед и прицел «нажал — держит», полосы кинескопа, подсказки */
-export interface Prefs { invertY: boolean; fov: number; crouchToggle: boolean; aimToggle: boolean; crt: boolean; /** размер интерфейса, % */ ui: number }
-const PDEF: Prefs = { invertY: false, fov: 70, crouchToggle: false, aimToggle: false, crt: true, ui: 100 };
+export interface Prefs { invertY: boolean; fov: number; crouchToggle: boolean; aimToggle: boolean; crt: boolean; /** камера в разговоре */ talkCam: boolean; /** подсказки «впервые» */ hints: boolean; /** размер интерфейса, % */ ui: number }
+const PDEF: Prefs = { invertY: false, fov: 70, crouchToggle: false, aimToggle: false, crt: true, talkCam: true, hints: true, ui: 100 };
 export const FOV_MIN = 60, FOV_MAX = 95;
 function loadPrefs(): Prefs {
   let raw: Partial<Prefs> = {}; try { raw = JSON.parse(localStorage.getItem('db.prefs') || '{}'); } catch { /* испорчено — по умолчанию */ }

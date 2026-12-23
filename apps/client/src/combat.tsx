@@ -8,7 +8,8 @@ import * as THREE from 'three';
 import { PAL } from './style/palette';
 import { combatSharedMats, makeHoleMat, makeMuzzleMat, makeSmokeTrailMat, makeTracerMat } from './style/materials';
 import { VOLNA_SPEAKERS, volnaCrowd, bodyBase, bodySize, SHEET, floorAt, ES, ENEMIES, WEAPONS, SKIN_TONES, GRENADE, PULSE, type Look, type WeaponClass, faceFor } from '@db/shared';
-import { gunshot } from './sfx';
+import { chime, gunshot, sfx } from './sfx';
+import { speak, speaking } from './voice';
 import { net, lerpAngle } from './net';
 import { useCharacter } from './char/useCharacter';
 import type { Impulse } from './char/ragdoll';
@@ -66,6 +67,7 @@ export function Enemies() {
   return (
     <>
       {ids.map(id => { const d = ENEMIES[net.enemies.get(id)?.type ?? 'ghoul']; return d?.model ? <Creature key={id} id={id} /> : d?.robot ? <Robot key={id} id={id} /> : <Enemy key={id} id={id} />; })}
+      {ids.map(id => <Shout key={id} id={id} />)}
       <group name="enemies">{ids.map(id => <HitBox key={id} id={id} />)}</group>
     </>
   );
@@ -114,6 +116,23 @@ function humanLook(id: number, type: string): Look {
     suit: '#2f3a4a', trim: '#b8322a', num: String(10 + (id % 80)), height: 0.97 + (id % 4) * 0.02, build: 0.4 + (id % 3) * 0.2, dirt: 0.1 };
 }
 
+/** Возглас врага над головой: насторожился, поднял тревогу, ищет; виден и слышен вблизи (Senses.ts на сервере) */
+function Shout({ id }: { id: number }) {
+  const g = useRef<THREE.Group>(null);
+  const [s, set] = useState<{ mood: string; text: string; at: number } | null>(null), type = net.enemies.get(id)?.type ?? '', def = ENEMIES[type];
+  useEffect(() => net.onFx(f => {
+    if (f.k !== 'shout' || f.eid !== id) return; const v = net.enemies.get(id)?.view; if (!v) return; const d = Math.hypot(v.x - net.me.x, v.z - net.me.z); if (d > 42) return;
+    set({ mood: f.mood, text: f.text, at: performance.now() });
+    if (def?.human) { if (d < 30 && !speaking.size && f.text) void speak(def.name, f.text); else if (f.mood === 'fight') sfx('manHit', d, 0, 0.6); }
+    else if (def?.robot) { chime(f.mood === 'fight' ? 760 : 520, d, 0, 0.8); if (f.mood === 'fight') setTimeout(() => chime(980, d, 0, 0.8), 110); }
+    else sfx(def?.model === 'wolf' ? 'bark' : 'growl', d, 0, f.mood === 'fight' ? 1 : 0.6, f.mood === 'fight' ? 1.1 : 0.85);
+  }), [id, def]);
+  useEffect(() => { if (!s) return; const t = setTimeout(() => set(null), 2200); return () => clearTimeout(t); }, [s]);
+  useFrame(() => { const v = net.enemies.get(id)?.view; if (v && g.current) g.current.position.set(v.x, floorAt(v.x, v.z) + bodyBase(def) + bodySize(def)[0] + 0.45, v.z); });
+  if (!s || !def) return null;
+  return <group ref={g}><Html center pointerEvents="none" zIndexRange={[35, 0]}><div className={`shout ${s.mood}`}>{s.text || (s.mood === 'fight' ? '!' : s.mood === 'home' ? '…' : '?')}</div></Html></group>;
+}
+
 function Enemy({ id }: { id: number }) {
   const g = useRef<THREE.Group>(null!);
   const type = net.enemies.get(id)?.type ?? 'ghoul', human = !!ENEMIES[type]?.human;
@@ -160,13 +179,15 @@ function Enemy({ id }: { id: number }) {
       const move = speed.current > 0.4; ch.gait(move); ch.stance(aiming && move ? 'aim' : '');
       const onAir = !!net.mednogorsk?.l10?.live, rest = !!((v.fl ?? 0) & 8) && !move;   // слушатели передачи сидят на земле
       const song = !human && !move && !rest && net.quest.flags.volna_power && (!onAir || volnaCrowd(net.legends.flags).music === 'pen') && VOLNA_SPEAKERS.some(s => (s.id === volnaCrowd(net.legends.flags).music || s.id === 'pen') && Math.hypot(v.x - s.x, v.z - s.z) < 8);   // у играющего динамика гуль танцует
-      const clip = rest ? 'sit' : song ? 'dance' : move ? (human && speed.current < 2 ? 'walk' : 'jog') : human ? (type === 'raiderb' || type === 'guardb' ? 'guard' : aiming ? 'aim' : 'pistolIdle') : 'idle';
+      const clip = rest ? 'sit' : song ? 'dance' : move ? (human && speed.current < 2 ? 'walk' : 'jog') : human ? ((v.fl ?? 0) & 48 ? 'guard' : type === 'raiderb' || type === 'guardb' ? 'guard' : aiming ? 'aim' : 'pistolIdle') : 'idle';
       if (ch.anim !== clip) ch.play(clip, { fade: 0.2 });
       if (song) ch.speed(0.75 + (id % 5) * 0.07);
       if (clip === 'jog') ch.speed(THREE.MathUtils.clamp(speed.current / 3.4, 0.6, 1.3)); if (clip === 'walk') ch.speed(THREE.MathUtils.clamp(speed.current / 1.5, 0.6, 1.4));
     }
     ch.update(bodyDt(id, dt));
     if ((v.fl ?? 0) & 8 && speed.current <= 0.4) { for (const e of ['l', 'r'] as const) { ch.bend(`calf_${e}`, -1.15); ch.bend(`foot_${e}`, 0.5); } ch.bend('spine_01', -0.1); g.current.position.y -= 0.4; if (ch.head) ch.head.rotation.x += Math.sin(performance.now() / 900 + id) * 0.05; }
+    // насторожен — подался вперёд, вслушивается; ищет — озирается
+    if ((v.fl ?? 0) & 48 && ch.head) { const wary = !!((v.fl ?? 0) & 16), s = Math.sin(performance.now() / (wary ? 700 : 420) + id); ch.bend('spine_01', wary ? 0.14 : 0.08); ch.head.rotation.y += s * (wary ? 0.35 : 0.75); }
     if (v.frozen && ch.head) ch.head.rotation.x -= 0.55;   // сирена в полдень: гули замирают и смотрят в небо
     ch.root.rotation.y = lerpAngle(ch.root.rotation.y, v.yaw, 1 - Math.exp(-dt * 10));
     // блик прицела снайпера: мигает, пока он целится — время уйти за укрытие

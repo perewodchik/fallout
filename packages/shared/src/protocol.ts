@@ -104,6 +104,7 @@ export type Fx =
   /** База: поставили, снесли, починили, удар врага, пролом, сложили на склад */ | { k: 'build'; what: 'place' | 'plan' | 'remove' | 'fix' | 'hit' | 'break' | 'stock'; x: number; z: number; lv: number; by: string; t: string }
   /** Машина: сели, вышли, гудок, удар, приземление, наезд, починили, загорелась; v — м/с */ | { k: 'car'; id: number; by: string; what: 'in' | 'out' | 'horn' | 'crash' | 'land' | 'ram' | 'fix' | 'fire'; v?: number }
   /** Житель среагировал: поза на t секунд, x z — на что */ | { k: 'folk'; id: string; mood: FolkMood; t: number; x: number; z: number }
+  | /** враг насторожился, поднял тревогу, ищет, вернулся; text — у людей */ { k: 'shout'; eid: number; mood: 'wary' | 'fight' | 'search' | 'home'; text: string }
   | { k: 'say'; who: string; text: string; /** слышно только рядом: x, z, радиус (репродукторы, роботы) */ near?: [number, number, number] } | { k: 'used'; id: string; by: string; how: string } | { k: 'deny'; id: string; text: string } | /** спокойная строка сверху: счёт заказа, «осталось двое» */ { k: 'tally'; text: string } | /** пианино: кто и какая нота (MIDI) */ { k: 'note'; by: string; n: number }
   /** Заслуга открыта (ретро-плашка и реплика браслета) */ | { k: 'ach'; id: string; achId: string; name: string; desc: string; reward: string; line: string; by: string; duo?: boolean; shame?: boolean }
   /** Коллекционная находка подобрана или выдана */ | { k: 'find'; setId: string; itemId: string; name: string; setName: string; count: number; total: number; by: string; complete?: boolean };
