@@ -2,6 +2,8 @@
 // Сервер держит игрока на месте, пока идёт сцена, и переставляет его в точке «в темноте»; клиент по этим же путям ведёт модель и камеру.
 import { VOLNA_RIDES } from './legends/volna.ts';
 import { PLATEAU_RIDES } from './legends/plateau.ts';
+import { CAPER_RIDES } from './legends/capers.ts';
+import { ENTRY_RIDES } from './legends/entry.ts';
 import { HALL_RIDES } from './legends/halls.ts';
 import { HOME_RIDES } from './hillhomes.ts';
 import { RUST_RIDES } from './rustford.ts';
@@ -30,7 +32,7 @@ export const RIDES: Record<string, Ride> = {
   cargo3: { in: 3.4, out: 1.6, from: [[104, 0, 42.7]], to: [[-13.5, 0, 21.2], [-13.5, 0, 21.15], [-13.5, 0, 17.4]], pose: 'stand', pose2: 'walk', face: Math.PI, label: 'Грузовой подъёмник на уровень 1' },
   cargo1: { in: 3.4, out: 1.6, from: [[-13.5, 0, 21.2]], to: [[104, 0, 42.7], [104, 0, 42.65], [104, 0, 39.2]], pose: 'stand', pose2: 'walk', face: Math.PI, label: 'Грузовой подъёмник к реактору' },
   ...({ ...HOME_RIDES, ...RUST_RIDES } as unknown as Record<string, Ride>),
-  ...PLATEAU_RIDES,
+  ...PLATEAU_RIDES, ...ENTRY_RIDES, ...CAPER_RIDES,
   ...EXPO_RIDES,
   ...HALL_RIDES,
   ...VOLNA_RIDES,

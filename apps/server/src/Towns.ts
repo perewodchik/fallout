@@ -281,6 +281,11 @@ export class Towns {
     if (!it.place) return false;
     const r = this.room, f = this.m.flags;
     if (it.id.startsWith('volna_')) { this.volna.complete(p, it.id); return true; }
+    if (it.id === 'zq_tank') { this.m.plateau.quests.tank.complete(p, how); return true; }   // люк бака (Z11)
+    if (it.id.startsWith('zr_')) { this.m.plateau.quests.armory.complete(p, it); return true; }   // двойное дно (Z08)
+    if (it.id.startsWith('zs_')) { this.m.plateau.quests.uprising.complete(p, it.id); return true; }   // мешки и щиток пулемёта (Z09)
+    if (it.id.startsWith('zn_')) { this.m.plateau.entry.complete(p, it.id); return true; }   // бочка с двойным дном (Z01)
+    if (it.id.startsWith('zo_')) { this.m.plateau.opening.complete(p, it.id); return true; }   // счётный пост и помост Открытия
     if (it.id.startsWith('m11_')) { this.m11.complete(p, it.id); return true; }
     if (it.id.startsWith('m14_')) { this.m14.complete(p, it.id); return true; }
     if (/^(m13|v12)_/.test(it.id)) { this.m13.complete(p, it.id); return true; }
@@ -480,6 +485,8 @@ export class Towns {
     if (/^m0[3678]_/.test(end) && this.story.dialogEnd(end, sp)) return;
     if (end.startsWith('expo_') && this.m.plateau.expo.dialogEnd(end, sp)) return;   // КПП «Серпантин»: пропуска и грузовик
     if (end.startsWith('zcash_') && this.m.plateau.city.dialogEnd(npc, end, sp)) return;   // кассы и меняла «Прогресса»
+    if (end.startsWith('z01_') && this.m.plateau.entry.dialogEnd(end, sp)) return;   // пять входов в город
+    if (/^z1[24]_/.test(end) && this.m.plateau.opening.dialogEnd(end, sp)) return;   // миллионный посетитель и Открытие
     if (/^z(02|03|04|05|06|07|08|09|10|11|13)_/.test(end) && this.m.plateau.quests.dialogEnd(end, sp)) return;   // задания «Прогресса»: экскурсия, Книга, Секач, ипподром, ринг, афера, цех, квартира 58
     if (end.startsWith('efir_')) { r.legends.mednogorsk.efir.dialogEnd(end); return; }
     if (end.startsWith('v156_')) { r.vaults.v156DialogEnd(end, sp); return; }   // Убежище 156: исходы разговоров и совета

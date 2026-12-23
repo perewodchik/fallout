@@ -517,7 +517,7 @@ export const PLATEAU_ITEMS: Record<string, ItemDef> = {
   zavtra_locker_tag: { id: 'zavtra_locker_tag', name: 'Номерок камеры хранения', cat: 'key', w: 0, price: 0, desc: 'Латунный жетончик с номером ячейки у Арки «Прогресс». Отдайте на выходе — вернут сданное оружие.' },
 };
 /** Чем можно пройти турникет: суточный билет (его продаёт и сержант КПП), пропуск представителя конструктора, Почётный, пресса, Генеральный */
-export const TURNSTILE_PASSES = ['zavtra_vip_pass', 'gen_pass_1', 'press_pass', 'zavtra_ticket', 'expo_guest_pass'] as const;
+export const TURNSTILE_PASSES = ['zavtra_vip_pass', 'gen_pass_1', 'press_pass', 'zavtra_ticket', 'expo_guest_pass', 'mission_list'] as const;
 /** Без досмотра оружия: Почётный, Генеральный и пресса */
 export const NO_FRISK_PASSES = ['zavtra_vip_pass', 'gen_pass_1', 'press_pass'] as const;
 /** Выставка закрыта для входа: с 23:00 до 09:00 (Правило 5) */

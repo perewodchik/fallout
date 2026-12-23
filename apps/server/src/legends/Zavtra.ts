@@ -3,7 +3,7 @@
 // — Обмен жетонов (zavtra_chip), 8 Правил посещения, штрафы, выдворение, расписание дня и 9 городских событий
 // — Компаньон Гид-7 (23 точки маршрута, апгрейды у Ладыги), слухи Аркаши, лифт Шпиля
 // — Полная серверная логика всех 14 заданий Z01–Z14, 6 финалов Z14 и таймер аварии «Солнца-1»
-import { INTERACT, hallAt, isBetween, skillValue, tableOf } from '@db/shared';
+import { INTERACT, hallAt, isBetween, skillValue, tableOf, type EntryRoute } from '@db/shared';
 import {
   CASINOS, CASINO_IDS, CHIP_ITEM_ID, CHIP_RATES, RACERS, SEKACH_NPCS, SPORTLOTO_PRICE,
   addCasinoSuspicion, calcRaceOdds, checkCasinoAccess, createBlackjackShoe, createRng, createSekachGame,
@@ -16,7 +16,7 @@ import {
   type SekachState,
 } from '../../../../packages/shared/src/legends/casino.ts';
 import {
-  ARKASHA_RUMORS, COSMOS_HEIST_BOARD, GUIDE7_TOUR_STOPS, GUIDE7_UPGRADES, SPIRE_FLOORS, ZAVTRA,
+  COSMOS_HEIST_BOARD, GUIDE7_TOUR_STOPS, GUIDE7_UPGRADES, SPIRE_FLOORS, ZAVTRA,
   ZAVTRA_ENDINGS, ZAVTRA_EVENTS, ZAVTRA_QUESTS, ZAVTRA_RULES, ZAVTRA_SCHEDULE, directorLineForFlags,
   type HeistStageId, type MsgZavtraView, type TableShow, type SpireFloorId, type ZavtraEndingId, type ZavtraQuestId,
 } from '../../../../packages/shared/src/legends/zavtra.ts';
@@ -261,9 +261,13 @@ export class ZavtraController {
     this.room.mission?.say(who, text);
   }
 
-  private addVisitors(delta: number, reason?: string) {
+  get anger() { return this.crowd.anger; }
+  get visitors() { return this.visitorsCount; }
+  /** Миллионный прошёл турникет (Opening.ts): только он переводит табло через последний щелчок */
+  million() { this.visitorsCount = ZAVTRA.targetVisitors; this.leg.setMany({ visitors_count: this.visitorsCount, z14_ready: true }); }
+  addVisitors(delta: number, reason?: string) {
     const prevThousand = Math.floor(this.visitorsCount / 1000);
-    this.visitorsCount = Math.max(950000, Math.min(1000000, Math.round(this.visitorsCount + delta)));
+    this.visitorsCount = this.leg.get('z14_ready') ? this.visitorsCount : Math.max(950000, Math.min(ZAVTRA.targetVisitors - 1, Math.round(this.visitorsCount + delta)));
     this.leg.set('visitors_count', this.visitorsCount);
     const nextThousand = Math.floor(this.visitorsCount / 1000);
     if (nextThousand > prevThousand && delta > 0) {
@@ -271,12 +275,7 @@ export class ZavtraController {
     }
     if (this.visitorsCount >= 990000 && !this.leg.get('z12_sun1_warned')) {
       this.leg.set('z12_sun1_warned', true);
-      this.say('Беглый техник (подвал Ады)', 'На табло уже 990 000! Вы понимаете, что «Солнце-1» не выдержит Открытия?! Шесть-девять дней — и плато сгорит!');
-    }
-    if (this.visitorsCount >= ZAVTRA.targetVisitors && !this.leg.get('z14_ready')) {
-      this.leg.set('z14_ready', true);
-      this.room.giveXp(1500, 'Миллионный посетитель');
-      this.say('Директор', 'МИЛЛИОН! Миллион посетителей!! Товарищи… я столько лет гладил эту ленточку! Объявляю Торжественное открытие в Шаре Шпиля (60-й этаж)!');
+      this.say('Беглый техник Лёва', 'На табло девятьсот девяносто тысяч! Вы понимаете, что «Солнце-1» не выдержит Открытия? Найдите меня у клиники Ады.');
     }
   }
 
@@ -402,6 +401,7 @@ export class ZavtraController {
     if (!msg || typeof msg !== 'object') return false;
     const act = String(msg.act ?? msg.do ?? '');
     if (!act) return false;
+    if (/^(roulette_play|bj_deal|slots_spin|dice_play|sekach_start|race_bet|sportloto_play)$/.test(act) && this.casinoShut()) { this.deny(p, 'Столы опечатаны Союзом. На сукне табличка: «Игры отменены до особого распоряжения»'); return true; }
 
     let handled = true;
     switch (act) {
@@ -427,27 +427,9 @@ export class ZavtraController {
       case 'race_start': this.cmdRaceStart(p); break;
       case 'sportloto_play': this.cmdSportloto(p, msg); break;
 
-      // Правила посещения, штрафы, слухи, Шпиль
-      case 'rule_violate': this.cmdViolateRule(p, msg); break;
-      case 'fine_pay': this.cmdPayFine(p); break;
-      case 'rumor_buy': this.cmdBuyRumor(p, msg); break;
-      case 'spire_floor': this.cmdSpireFloor(p, msg); break;
-
-      // Гид-7 (Z02)
-      case 'guide_start': this.cmdGuideStart(p); break;
-      case 'guide_next': this.cmdGuideNext(p); break;
-      case 'guide_choice': this.cmdGuideChoice(p, msg); break;
-      case 'guide_question': this.cmdGuideQuestion(p); break;
-      case 'guide_upgrade': this.cmdGuideUpgrade(p, msg); break;
-      case 'guide_distract': this.cmdGuideDistract(p); break;
+      // Правила посещения, штрафы, слухи
 
       // Задания Z01–Z14
-      case 'z01_enter': this.cmdZ01Enter(p, msg); break;
-      case 'z12_boost': this.cmdZ12Boost(p, msg); break;
-      case 'z13_core947': this.cmdZ13Core947(p); break;
-      case 'z14_fix_sun1': this.cmdZ14FixSun1(p); break;
-      case 'z14_council': this.cmdZ14Council(p, msg); break;
-      case 'z14_open': this.cmdZ14Open(p, msg); break;
       case 'sync': this.sendView(p); break;
       default: handled = false;
     }
@@ -458,6 +440,13 @@ export class ZavtraController {
     }
     return handled;
   }
+
+  /** После Открытия под Союзом столы опечатаны; начатые дела (регулятор, турнир, забег Оси) доигрывают */
+  private casinoShut(): boolean {
+    const m = this.room.mission; return this.leg.get('opening_outcome') === 'union' && !m?.towns.m11.on && !m?.flags.z04_seat && !(m?.flags.z05_deal && !m.flags.z05_done);
+  }
+  /** Билет Арки: при Скарлетт вдвое дороже */
+  private ticket(): [caps: number, chips: number] { const k = this.leg.get('opening_outcome') === 'families' ? 2 : 1; return [ZAVTRA.ticketCaps * k, ZAVTRA.ticketChips * k]; }
 
   // ——— ОБМЕН ЖЕТОНОВ ———
 
@@ -985,11 +974,8 @@ export class ZavtraController {
     this.say('Директор', rule.directorQuip);
   }
 
-  private cmdViolateRule(p: Player, msg: any) {
-    this.applyRuleViolation(p, String(msg.ruleId ?? 'litter'));
-  }
-
-  private cmdPayFine(p: Player) {
+  /** Штраф и розыск гасят в окошке Сберкассы (разговор z01_fine) */
+  payFine(p: Player) {
     if (this.finesDue <= 0 && this.wantedLevel === 0) return;
     const pay = Math.max(25, this.finesDue);
     if (!this.takeChipsOrCredit(p, 'cosmos', pay, false)) return;
@@ -999,127 +985,20 @@ export class ZavtraController {
     this.say('Старшина', 'Квитанция погашена. Розыск снят. Приятного отдыха на Выставке «Прогресс-2077»!');
   }
 
-  private cmdBuyRumor(p: Player, msg: any) {
-    const r = ARKASHA_RUMORS.find(x => x.id === msg.id) ?? ARKASHA_RUMORS.find(x => !this.rumors.has(x.id));
-    if (!r) { this.deny(p, 'Аркаша уже рассказал вам все городские слухи.'); return; }
-    if (!this.takeChipsOrCredit(p, 'cosmos', r.price, false)) return;
-    this.rumors.add(r.id);
-    this.leg.addCaseEntry({ id: `rumor_${r.id}`, caseId: r.hintQuest, title: `Слух Аркаши (${r.hintQuest})`, kind: 'note', body: r.text });
-    this.say('Аркаша (чистильщик обуви)', r.text);
-  }
-
-  private cmdSpireFloor(p: Player, msg: any) {
-    const floorId = String(msg.floor) as SpireFloorId;
-    const def = SPIRE_FLOORS.find(f => f.id === floorId);
-    if (!def) return;
-    if (floorId === 'machine_halls' && this.room.mission?.flags.m11_key) { const it = INTERACT.find(i => i.id === 'zh_up_sun')!; if (hallAt(p.s.x)?.id === 'spire') { p.client?.send('panel', { kind: '', id: '' }); this.room.mission.travel(p, it); } }
-    const hasMaster = !!(p.inv.gen_pass_1 || this.leg.get('gen_pass_1'));
-    if (def.needFlag && !hasMaster && !this.leg.get(def.needFlag)) {
-      this.deny(p, `Этаж «${def.name}» закрыт (${def.access}).`);
-      return;
-    }
-    this.spireFloor = floorId;
-    this.say('Лифт Шпиля (Директор)', `Этаж ${def.floors}: ${def.name}. Кстати, знаете анекдот 2075 года про инженера и гвоздику?`);
-  }
-
-  // ——— КОМПАНЬОН ГИД-7 И 23 ТОЧКИ (Z02, МЕХАНИКА 33) ———
-
-  private cmdGuideStart(p: Player) {
-    this.guide7.tourActive = true;
-    if (this.guide7.currentStop === 0) this.guide7.currentStop = 1;
-    this.say('Гид-7', `Ура! Настоящая экскурсионная группа! ${p.name}, посмотрите налево — Арка «Прогресс»! Пожалуйста, задавайте вопросы!`);
-  }
-
-  private cmdGuideNext(p: Player) {
-    if (!this.guide7.tourActive) this.cmdGuideStart(p);
-    const cur = this.guide7.currentStop;
-    if (cur >= 1 && !this.guide7.completedStops.includes(cur)) this.guide7.completedStops.push(cur);
-    if (cur < GUIDE7_TOUR_STOPS.length) {
-      this.guide7.currentStop = cur + 1;
-      const stop = GUIDE7_TOUR_STOPS[this.guide7.currentStop - 1];
-      this.guide7.groupScore = Math.min(100, this.guide7.groupScore + 3);
-      this.say('Гид-7', `Точка ${stop.num}/23 · ${stop.title}: «${stop.quote2077}»`);
-    } else {
-      this.finishGuideTour(p);
-    }
-  }
-
-  private cmdGuideChoice(p: Player, msg: any) {
-    const stopNum = Number(msg.stop ?? this.guide7.currentStop);
-    const stop = GUIDE7_TOUR_STOPS.find(s => s.num === stopNum);
-    const ch = stop?.scene?.choices.find(c => c.id === msg.choiceId);
-    if (!stop || !ch) return;
-    if (ch.id === 'rescue3') {
-      if (this.chipsOf(p) >= 50) this.room.take(p, CHIP_ITEM_ID, 50);
-      this.guide7.guide3Rescued = true;
-    }
-    this.guide7.groupScore = Math.max(0, Math.min(100, this.guide7.groupScore + ch.scoreDelta));
-    if (!this.guide7.completedStops.includes(stop.num)) this.guide7.completedStops.push(stop.num);
-    if (ch.flag) this.leg.set(ch.flag, true);
-    this.say('Гид-7', ch.rewardText);
-    if (stop.num === 23) this.finishGuideTour(p);
-  }
-
-  private finishGuideTour(p: Player) {
-    this.guide7.tourActive = false;
-    if (this.guide7.groupScore >= 60 && !this.guide7.recruited) {
-      this.guide7.recruited = true;
-      this.leg.set('guide7_companion', true);
-      this.leg.set('zavtra_orbita_open', true);
-      this.room.giveXp(900, 'Экскурсия для бедных (Гид-7 завербован)');
-      this.room.reward({ zavtra_guidebook: 1 }, 'Гид-7');
-      this.say('Гид-7', 'Экскурсия окончена! Это было по-настоящему! Путеводитель вам на память, а в «Орбите» скажите, что вы от меня: пропустят.');
-    }
-  }
-
-  private cmdGuideQuestion(_p: Player) {
-    this.guide7.groupScore = Math.min(100, this.guide7.groupScore + 6);
-    this.say('Гид-7', 'ВОПРОС?! Вы задали вопрос! В 2163 году я придумал шутку: почему робот не играет в кости? Потому что он уже знает сид! Ха-ха!');
-  }
-
-  private cmdGuideUpgrade(p: Player, msg: any) {
-    const up = GUIDE7_UPGRADES.find(u => u.id === msg.id);
-    if (!up || this.guide7.upgrades.includes(up.id)) return;
-    if (!this.takeChipsOrCredit(p, 'automatics', up.costChips, false)) return;
-    this.guide7.upgrades.push(up.id);
-    if (up.id === 'memory') {
-      this.addZ13Fragment('guide7');
-    }
-    this.say('Мастер Ладыга', `Готово! Установил Гиду-7 «${up.name}». ${up.desc}`);
-  }
-
-  private cmdGuideDistract(_p: Player) {
-    if (!this.guide7.recruited) return;
-    this.wantedLevel = Math.max(0, this.wantedLevel - 1) as 0 | 1 | 2 | 3;
-    this.say('Гид-7', 'Постовой! Постовой, не мешайте — у меня официальная экскурсия 2077 года! Проходите, товарищи!');
-  }
-
   // ——— ВСЕ 14 ЗАДАНИЙ Z01–Z14 ———
 
-  private cmdZ01Enter(p: Player, msg: any) {
-    const route = String(msg.route ?? 'ticket');
-    if (route === 'ticket') {
-      if ((p.inv.caps ?? 0) >= ZAVTRA.ticketCaps) this.room.take(p, 'caps', ZAVTRA.ticketCaps);
-      else if (this.chipsOf(p) >= ZAVTRA.ticketChips) this.room.take(p, CHIP_ITEM_ID, ZAVTRA.ticketChips);
-      else { this.deny(p, `Билет стоит ${ZAVTRA.ticketCaps} крышек или ${ZAVTRA.ticketChips} жетонов.`); return; }
-      this.room.give(p, { zavtra_ticket: 1 }, 'Касса Арки «Прогресс»');
-    } else if (route === 'invite') {
-      if (!this.room.mission?.towns.m11.on) return;
-      this.room.give(p, { zavtra_ticket: 1 }, 'Директор, по приглашению');
-    } else if (route === 'press') {
-      this.room.give(p, { press_pass: 1 }, 'Киоск «Правда Завтра»');
-    } else if (route === 'wall') {
-      if (this.chipsOf(p) >= 10) this.room.take(p, CHIP_ITEM_ID, 10);
-      this.say('Пятак', 'Тихо, постовой повернулся! Ныряйте в дыру у депо — только билета у вас нет, на глаза Старшине не лезьте!');
-    }
-    this.entryMethod = route;
-    if (!this.leg.get('zavtra_entered')) {
-      this.leg.setMany({ zavtra_entered: true, zavtra_entry_route: route });
-      this.addVisitors(Math.max(1, this.room.players.size), 'Новый посетитель');
-      this.room.giveXp(400, 'Входной билет в город «Прогресс»');
-      this.room.reward({ [CHIP_ITEM_ID]: 50 }, 'Приветственный бонус Выставки');
-      this.say('Директор', `Товарищи посетители! Вы — ${this.visitorsCount.toLocaleString('ru-RU')}-й гость Выставки! Добро пожаловать в будущее!`);
-    }
+  /** Касса Арки: суточный билет за крышки или жетоны */
+  buyTicket(p: Player): string {
+    const [caps, chips] = this.ticket();
+    if ((p.inv.caps ?? 0) >= caps) this.room.take(p, 'caps', caps); else if (this.chipsOf(p) >= chips) this.room.take(p, CHIP_ITEM_ID, chips); else return `Билет стоит ${caps} крышек или ${chips} жетонов`;
+    this.room.give(p, { zavtra_ticket: 1 }, 'Касса Арки «Прогресс»'); return '';
+  }
+  /** Отряд впервые внутри Выставки, каким бы путём ни вошёл (legends/Entry.ts): Директор считает и дарит жетоны */
+  enterCity(route: EntryRoute) {
+    this.entryMethod = route; if (this.leg.get('zavtra_entered')) return;
+    this.leg.set('zavtra_entered', true); this.addVisitors(Math.max(1, this.room.players.size), 'Новый посетитель');
+    this.room.giveXp(400, 'Входной билет в город «Прогресс»'); this.room.reward({ [CHIP_ITEM_ID]: 50 }, 'Приветственный бонус Выставки');
+    this.say('Директор', `Товарищи посетители! Вы — ${this.visitorsCount.toLocaleString('ru-RU')}-й гость Выставки! Добро пожаловать в будущее!`);
   }
 
   private completeZ04(p: Player, path: 'band_win' | 'family_win') {
@@ -1199,7 +1078,7 @@ export class ZavtraController {
     return true;
   }
   /** Z06 в мире: Котлован получил деньги на оружие (ставка Гвоздя) — злость толпы растёт */
-  crowdAnger(n: number) { this.crowd.anger = Math.min(100, this.crowd.anger + n); }
+  crowdAnger(n: number) { this.crowd.anger = Math.max(0, Math.min(100, this.crowd.anger + n)); }
 
   private heistStats() {
     let preparedCount = 0;
@@ -1217,32 +1096,6 @@ export class ZavtraController {
     return { preparedCount, stealthChance: Math.max(10, Math.min(96, stealth)), estimatedLoot: loot };
   }
 
-  private cmdZ12Boost(p: Player, msg: any) {
-    const kind = String(msg.kind ?? 'caravan_union');
-    if (kind === 'caravan_union') {
-      this.addVisitors(4500, 'Караван Союза Южных Общин');
-      this.say('Ростислав Прядко', 'Караван Союза прибыл на станцию «Выставка» — четыре с половиной тысячи новых посетителей!');
-    } else if (kind === 'caravan_gora') {
-      this.addVisitors(3500, 'Караван с Горы Мусора и Гранд-Сити');
-      this.say('Табло Арки', 'Торговцы с Горы Мусора и Гранд-Сити проходят турникеты!');
-    } else if (kind === 'radio') {
-      this.addVisitors(3000, 'Реклама DJ Кривого Лёни на всю долину');
-      this.say('DJ Кривой Лёня', '«Огни на востоке ждут именно вас! Выставка «Прогресс» — крутите колесо, пока крутится!»');
-    } else if (kind === 'open_101') {
-      this.addVisitors(5200, 'Открыты ворота для Сто первого');
-      this.say('Гид-7', 'Жители Сто первого идут по Проспекту! Табло щёлкает без остановки!');
-    } else if (kind === 'turnstile_cheat') {
-      const rep = skillValue(p.profile, 'Ремонт');
-      if (rep < 50) { this.deny(p, `Нужен Ремонт 50 для подкрутки датчика турникета (у вас ${rep}).`); return; }
-      this.turnstileCheats += 1;
-      if (this.turnstileCheats >= 3) {
-        this.say('Директор', 'Так-так! Гид-7 прошёл через третий турникет ПЯТЬДЕСЯТ РАЗ ПОДРЯД! Я обиделся! Прекратите немедленно!');
-        return;
-      }
-      this.addVisitors(4000, 'Подкрутка датчика турникета');
-    }
-  }
-
   private addZ13Fragment(frag: string) {
     if (!this.z13.fragments.includes(frag)) this.z13.fragments.push(frag);
     if (this.z13.fragments.length >= 4 && !this.z13.tapeRestored) {
@@ -1254,83 +1107,37 @@ export class ZavtraController {
     }
   }
 
-  private cmdZ13Core947(p: Player) {
-    if (this.z13.core947Found) return;
+  /** Ядро памяти «9:47» из сейфа машинного зала (точка zo_core) */
+  takeCore(p: Player): boolean {
+    if (this.z13.core947Found) return false;
     this.z13.core947Found = true;
     this.z13.memoryShocked = true;
     this.blackoutLeftSec = Math.max(this.blackoutLeftSec, 25);
     this.leg.setMany({ core_947_found: true, zavtra_tech_access: true });
     this.room.give(p, { core_947: 1 }, 'Сейф машинного зала (41–55 эт.)');
-    this.say('Директор', '[Ядро памяти 9:47 подключено…] Я… слышу его крик… Город замирает… [пауза] …Я — машина. Но ленточку всё равно надо разрезать.');
+    return true;
   }
-
-  private cmdZ14FixSun1(p: Player) {
-    const hasSun2 = this.leg.get('izdelie_bomb') === 'sun' || !!p.inv.reactor_card || skillValue(p.profile, 'Наука') >= 65 || skillValue(p.profile, 'Ремонт') >= 65;
-    if (!hasSun2) {
-      this.deny(p, 'Для стабилизации «Солнца-1» нужны детали «Солнца-2» (L01), пропуск Зотова или Наука/Ремонт ≥ 65.');
-      return;
-    }
+  /** «Солнце-1» починено (два вентиля, Opening.ts): авария после Открытия отменяется */
+  fixSun() {
     this.z14.sun1Fixed = true;
     this.leg.set('sun1_fixed', true);
     this.leg.cancel('zavtra_sun1_meltdown');
     this.z14.sun1MeltdownDay = null;
-    this.say('Пульт «Солнца-1» (45-й этаж)', 'Контуры «Солнца-1» стабилизированы по схеме Гордея Зотова! Реактор выдержит полную мощность Открытия!');
   }
 
-  private cmdZ14Council(_p: Player, msg: any) {
-    const choice = ['director', 'free', 'union', 'families', 'revolution'].includes(msg.choice) ? String(msg.choice) : 'free';
-    this.z14.councilChoice = choice;
-    this.leg.set('z14_council_choice', choice);
-    this.say('Совет арендаторов (2-й этаж Шпиля)', `В проект «Устава после Открытия» внесён решающий голос банды за курс: «${choice}».`);
-  }
-
-  private availableEndings(): MsgZavtraView['z14']['availableEndings'] {
-    const hasTape = this.z13.tapeRestored || !!this.leg.get('luchinsky_tape');
-    const hasCore = this.z13.core947Found || !!this.leg.get('core_947_found');
-    const hasUnion = this.leg.get('con_attache') === 'foiled' || this.z14.councilChoice === 'union';
-    const hasRev = this.leg.get('shop_freed') === true || ['stormed', 'leader_gvozd', 'leader_ada'].includes(String(this.leg.get('slum_uprising')));
-    return [
-      { id: 'director',   unlocked: true,     reason: this.z14.sun1Fixed ? '«Солнце-1» починено — Выставка станет электростанцией долины!' : 'ВНИМАНИЕ: без починки «Солнца-1» через 7 дней случится авария!' },
-      { id: 'free',       unlocked: hasTape,  reason: hasTape ? 'Плёнка настоящего Лучинского готова к трансляции в полдень!' : 'Нужно восстановить плёнку Лучинского в квартире 58 (Z13).' },
-      { id: 'union',      unlocked: hasUnion, reason: hasUnion ? 'Атташе Прядко и Совет готовы подписать Акт Союза.' : 'Поддержите Прядко (Z07-Б) или проголосуйте за Союз в Совете.' },
-      { id: 'families',   unlocked: true,     reason: 'Передать ножницы Скарлетт и Совету семей-арендаторов.' },
-      { id: 'revolution', unlocked: hasRev,   reason: hasRev ? 'Сто первый и рабочие Цеха готовы занять Проспект Республик!' : 'Поддержите Сто первый (Z09) или освободите Подземный цех (Z10).' },
-      { id: 'blackout',   unlocked: hasCore,  reason: hasCore ? 'Ядро «9:47» готово отключить «Распорядителя» за минуту до полудня.' : 'Найдите ядро памяти «9:47» в машинном зале (Z13).' },
-    ];
-  }
-
-  private cmdZ14Open(p: Player, msg: any) {
-    if (this.z14.outcome) { this.deny(p, `Торжественное открытие уже завершилось исходом «${this.z14.outcome}».`); return; }
-    const ending = (['director', 'free', 'union', 'families', 'revolution', 'blackout'].includes(msg.ending) ? msg.ending : 'director') as ZavtraEndingId;
-    const avail = this.availableEndings().find(e => e.id === ending);
-    if (!avail?.unlocked) { this.deny(p, avail?.reason ?? 'Условия этого финала не выполнены.'); return; }
-
-    // Кооперативная фишка: ленточку можно резать вдвоём (первое нажатие регистрирует готовность, повторное или соло режет сразу)
-    if (!this.z14.ribbonReadyBy.includes(p.id)) this.z14.ribbonReadyBy.push(p.id);
-    if (this.room.players.size > 1 && this.z14.ribbonReadyBy.length < 2 && !msg.forceSolo) {
-      this.say('Шар Шпиля (60-й этаж)', `${p.name} взялся за золотые ножницы Открытия («${ZAVTRA_ENDINGS[ending].title}»). Напарник может перерезать ленточку вместе или перехватить исход!`);
-      return;
-    }
-
+  /** Финал Открытия решён поступком на помосте (Opening.ts): награда каждому, последствия, отсчёт аварии */
+  openCity(ending: ZavtraEndingId) {
+    if (this.z14.outcome) return;
     this.z14.outcome = ending;
     this.spireFloor = 'orb_60';
     const def = ZAVTRA_ENDINGS[ending];
     this.leg.setMany({ opening_outcome: ending, z14_done: true });
     this.room.giveXp(4000, `Торжественное открытие (${def.title})`);
-    this.room.reward({ opening_scissors: 1 }, 'Шар Шпиля (Z14)');
-
-    this.say('Вета Звонарёва (гимн «Утро»)', '«…Утро настанет над пыльной землёй — и солнце зажжётся для всех!» [Последний куплет звучит над всей долиной!]');
-    this.say(`ФИНАЛ «ПРОГРЕССА» · ${def.title}`, def.epilogue);
-
-    if (ending === 'blackout') {
-      this.blackoutLeftSec = 999999;
-    } else if (def.triggersSun1MeltdownIfUnfixed && !this.z14.sun1Fixed) {
-      // Авария «Солнца-1» по таймеру через 7 игровых дней!
+    this.room.reward({ opening_scissors: 1 }, 'Помост Открытия (Z14)');
+    if (ending === 'blackout') this.blackoutLeftSec = 999999;
+    else if (def.triggersSun1MeltdownIfUnfixed && !this.z14.sun1Fixed) {
       this.z14.sun1MeltdownDay = this.room.worldDay + ZAVTRA.sun1MeltdownDays;
-      this.leg.scheduleIn('zavtra_sun1_meltdown', ZAVTRA.sun1MeltdownDays, 0, {
-        kind: 'zavtra_sun1_meltdown',
-      });
-      this.say('ПРЕДУПРЕЖДЕНИЕ «СОЛНЦА-1»', `Реактор работает на 100% без ремонта! Перегрев и авария «Чёрная Выставка» наступят на ${this.z14.sun1MeltdownDay}-й день — успейте починить пульт на 45-м этаже!`);
+      this.leg.scheduleIn('zavtra_sun1_meltdown', ZAVTRA.sun1MeltdownDays, 0, { kind: 'zavtra_sun1_meltdown' });
     }
   }
 
@@ -1498,7 +1305,6 @@ export class ZavtraController {
         councilChoice: this.z14.councilChoice,
         ribbonReadyBy: [...this.z14.ribbonReadyBy],
         outcome: this.z14.outcome,
-        availableEndings: this.availableEndings(),
       },
       quests,
       seedLog: this.seedLog.slice(0, 12).map(e => ({

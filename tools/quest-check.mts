@@ -23,7 +23,9 @@ const noReads = all.replace(/(needFlag|hideFlag)\s*:\s*(\[[^\]]*\]|'[^']*'|"[^"]
 // имя, собранное в коде шаблоном: `v163_can_${s}`, `case_${t}`, `duty${n}`
 const templ = (name: string, text: string) => { for (let i = name.length - 1; i > 2; i--) if (/[_\d]/.test(name[i]) && !/\d/.test(name[i - 1] ?? '') && text.includes('`' + name.slice(0, name[i] === '_' ? i + 1 : i) + '${')) return true; return false; };
 const writes = (k: string) => {
-  if (templ(k, noReads)) return true;
+  if (templ(k, noReads) || noReads.includes('`' + k.replace(/_[^_]*$/, '_') + '${')) return true;
+  // конец разговора, который сервер сам записывает флагом: case 'x': … flag(end)
+  if (new RegExp(`case '${k}':[^\\n]*flag\\(end\\)`).test(noReads) || new RegExp(`case '${k}':(?:[^\\n]*\\n){1,2}[^\\n]*flag\\(end\\)`).test(noReads)) return true;
   const e = k.replace(/[$]/g, '\\$');
   return new RegExp(`(mark\\s*:\\s*['"]${e}['"])|(\\b${e}\\s*=[^=])|(\\[['"]${e}['"]\\]\\s*=[^=])|(['"]${e}['"]\\s*[,)}])|(\\b${e}\\s*:\\s*(?!\\{|[A-Za-z_]+\\s*\\(|['"\\[]|\\d))`).test(noReads);
 };
