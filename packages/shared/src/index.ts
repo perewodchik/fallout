@@ -41,6 +41,7 @@ export * from './legends/index.ts';
 export * from './vaults/framework.ts';
 export * from './vaults/vaultsData.ts';
 export * from './legends/spots.ts';
+export * from './legends/spotTales.ts';
 export { RUST_ROOMS, RUST_BEDS, RUST_BOXES, RUST_DOOR, DECKS, DECK_STAIRS, DECK_RAILS, RUST_INTERACT, RUST_CONTAINERS, rustDoorAt, type Deck, type RustRoom } from './rustford.ts';
 export * from './vaults/v156.ts';
 export * from './vaults/v189.ts';

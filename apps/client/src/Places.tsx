@@ -22,6 +22,7 @@ import { HomesInteriors3D } from './HomesInteriors';
 import { Arsenal } from './Arsenal';
 import { UnionElevator3D } from './UnionElevator';
 import { Spots } from './Spots';
+import { SpotTales } from './SpotTales';
 import { GearBar } from './GearBar';
 import { TownLife, builtHut, houseOf } from './TownLife';
 import { UnionYard } from './UnionYard';
@@ -602,7 +603,7 @@ export function Places() {
       <BatchedPlaceBoxes />
       {PLACE_BOXES.map((b, i) => inFort(b) || b.kind === 'prop' || b.kind === 'bound' || GATE_BOXES.has(b) || builtHut(b) ? null : <PBox key={i} b={b} i={i} />)}
       <Arsenal />
-      <Spots />
+      <Spots /><SpotTales />
       <TownLife />
       <Points />
       <Roofs />

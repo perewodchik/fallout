@@ -305,7 +305,7 @@ function Billboard() {
 }
 
 // ——— NPC главы 2 и событие пустоши ———
-export const npcLook = (n: Npc): Look => ({ sex: n.look?.sex ?? 'm', skin: SKIN_TONES[n.look?.skin ?? 1], hair: n.look?.hair ?? '', hairColor: n.look?.hairColor ?? '#2a2a2a', beard: !!n.look?.beard,
+export const npcLook = (n: Npc): Look => ({ ...(n.look?.ghoul ? { ghoul: true } : {}), sex: n.look?.sex ?? 'm', skin: SKIN_TONES[n.look?.skin ?? 1], hair: n.look?.hair ?? '', hairColor: n.look?.hairColor ?? '#2a2a2a', beard: !!n.look?.beard,
   suit: n.look?.suit ?? '#5a4a32', trim: n.look?.trim ?? '#8a6a3a', num: '', height: n.look?.height ?? 1, build: n.look?.build ?? 0.5, dirt: n.look?.dirt ?? 0.4, mood: n.look?.mood, ...faceFor(n.id, n.look?.sex), ...(n.look?.face && { face: n.look.face }), ...(n.look?.mark && { mark: n.look.mark }) });
 /** Жители поверхности. Плато («Прогресс») рисует своих сам (PlateauNpcs внутри Plateau): Surface на плато скрыт целиком (OffPlateau),
  *  и жители города из него не были видны — ни кассиры, ни люди за делом (найдено по кадрам стенда 18.12.2026) */

@@ -62,7 +62,7 @@ function build() {
     const pick = <T,>(a: T[]) => a[Math.floor(r() * a.length)];
     const near = WORLD.boxes.filter(b => b.kind !== 'bound' && b.kind !== 'door' && Math.abs(b.x - place.x) < place.r + 12 && Math.abs(b.z - place.z) < place.r + 12);
     const lowAt = (b: Box) => (b.y ?? 0) <= terrainAt(b.x, b.z) + 0.3;
-    const walls = near.filter(b => WALLISH.has(b.kind) && b.h >= 1.2 && lowAt(b) && Math.hypot(b.x - place.x, b.z - place.z) < place.r);
+    const walls = near.filter(b => WALLISH.has(b.kind) && b.h >= 1.2 && Math.max(b.w, b.d) >= 0.8 /* к столбу и треноге лист не прислонить */ && lowAt(b) && Math.hypot(b.x - place.x, b.z - place.z) < place.r);
     const tall = near.filter(b => b.h >= 2 && lowAt(b) && b.kind !== 'water');
     const inside = (x: number, z: number, m = 0.06) => near.some(b => Math.abs(x - b.x) < b.w / 2 + m && Math.abs(z - b.z) < b.d / 2 + m);
     // внутри постройки: стена в 7 м с каждой из четырёх сторон
