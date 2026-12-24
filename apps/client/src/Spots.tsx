@@ -3,6 +3,7 @@
 import { useMemo, useRef, type ReactNode } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
+import { biplane } from './planeModel';
 import { floorAt, HUTS, DEPO_BUSES, GRAVES, PLANES, ROADSIDE, SPOTS, STELA, TRAIN, levelAt, noise2, terrainAt, type Spot, SPOT_PROPS } from '@db/shared';
 import { Build, Static, type Mat } from './Vault';
 import { Inst, Sign } from './Surface';
@@ -240,11 +241,7 @@ function azs(b: Build) {
   for (const y of [0.5, 1, 1.5]) b.box('steel', 1147, y, 429.9, 2, 0.04, 0.4); for (let i = 0; i < 8; i++) b.cyl((['red', 'orange', 'teal'] as Mat[])[i % 3], 1146.2 + (i % 4) * 0.5, 0.62 + (i > 3 ? 0.5 : 0), 429.9, 0.07, 0.2);
 }
 function aero(b: Build) {
-  for (const p of PLANES) {   // биплан «кукурузник»: носом к югу
-    const o = on(b, p.x, p.z, p.yaw); o.cyl('green', 0, 1.5, 0.2, 0.75, 6.4, [H, 0, 0], 0.75, 18).cyl('green', 0, 1.65, -3.9, 0.35, 2, [H, 0, 0], 0.72, 16).cyl('tech', 0, 1.5, 3.7, 0.82, 0.8, [H, 0, 0], 0.7, 18);
-    for (const y of [1, 2.7]) o.box(y > 2 ? 'orange' : 'green', 0, y, 1.6, 10.5, 0.12, 1.5); for (const x of [-4.2, -2.2, 2.2, 4.2]) o.box('steel', x, 1.85, 1.1, 0.06, 1.7, 0.06).box('steel', x, 1.85, 2.1, 0.06, 1.7, 0.06);
-    o.box('green', 0, 1.9, -4.4, 3.6, 0.08, 0.9).box('orange', 0, 2.6, -4.5, 0.08, 1.5, 1).box('steel', 0, 1.5, 4.16, 2.6, 0.18, 0.05, [0, 0, 0.6]).box('black', 0, 2.2, 1.9, 0.9, 0.5, 0.9); for (const s of [-1, 1]) o.cyl('black', s, 0.4, 2, 0.4, 0.2, [0, 0, H]).box('steel', s * 0.8, 0.8, 2, 0.07, 0.8, 0.07);
-  }
+  b.dusty = true; PLANES.forEach((p, i) => biplane(b, p.x, terrainAt(p.x, p.z), p.z, p.yaw, i)); b.dusty = false;   // носом к югу, один без крыла, другой без обшивки
   b.box('slab', 1222, 0.02, 178, 5, 0.03, 46); for (let z = 158; z < 200; z += 6) b.box('cream', 1222, 0.04, z, 0.3, 0.01, 3);   // полоса
   const o = on(b, 1216, 190); for (const [x, z] of [[-2.3, -2.3], [2.3, -2.3], [-2.3, 2.3], [2.3, 2.3]]) o.box('wood', x, 5.2, z, 0.2, 4.4, 0.2); o.box('wood', 0, 6.4, 0, 5.6, 0.2, 5.6).box('cream', 0, 7, 0, 4.6, 1, 4.6).box('black', 0, 7.9, 0, 4.4, 0.9, 4.4).box('rust', 0, 8.5, 0, 5.4, 0.2, 5.4);   // застеклённая вышка
   b.cyl('steel', 1210, 3, 182, 0.05, 6).cyl('orange', 1210.8, 5.8, 182, 0.28, 1.6, [0, 0, H], 0.14);   // ветроуказатель
