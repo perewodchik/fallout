@@ -48,18 +48,48 @@ export function HelperBot({ look, watch, walk }: { look: HelperLook; watch?: boo
   return <group ref={root}>{r && <primitive object={r.o} />}</group>;
 }
 
-/** Бронзовый человек: тело жителя в костюме, застывшее в позе; правая рука поднимает вещь (hold), левая у груди. Стоит на y = 0, лицом в +z */
-export function BronzeMan({ h = 1.2, hold }: { h?: number; hold: (b: Build) => void }) {
+type Dir = [number, number, number];
+/** Поза статуи: кость, следующая за ней и куда смотрит отрезок между ними (x — влево от фигуры, y — вверх, z — вперёд) */
+export type Aim = [string, string, Dir];
+/** Вещь на статуе: кость, у которой она держится, и сборка (0 — сама кость, метры, оси статуи) */
+export type Hung = [string, (b: Build) => void];
+export interface Statue { sex: 'm' | 'f'; h: number; hair: string; beard?: boolean; pose: Aim[]; hung: Hung[] }
+
+/** Бронзовая фигура: тело жителя, застывшее в позе, с вещами и складками одежды из той же бронзы. Стоит на y = 0, лицом в +z */
+export function BronzeFigure({ of }: { of: Statue }) {
   const [o, set] = useState<THREE.Object3D | null>(null);
-  useEffect(() => { let off = false; void createCharacter({ sex: 'm', skin: '#f3d0b6', hair: 'Hair_SimpleParted', hairColor: PAL.bronze, beard: true, suit: PAL.bronze, trim: PAL.bronze, num: '', height: h, build: 0, dirt: 0, outfit: 'city', bracelet: false }).then(ch => {
+  useEffect(() => { let off = false; void createCharacter({ sex: of.sex, skin: '#f3d0b6', hair: of.hair, hairColor: PAL.bronze, beard: !!of.beard, suit: PAL.bronze, trim: PAL.bronze, num: '', height: of.h, build: 0, dirt: 0, outfit: 'city', bracelet: false }).then(ch => {
     if (off) return; const root = ch.root; ch.update(0.01); root.updateMatrixWorld(true);
-    const bone = (n: string) => root.getObjectByName(n)!, aim = (a: string, b: string, dir: [number, number, number]) => { const A = bone(a), from = bone(b).getWorldPosition(new THREE.Vector3()).sub(A.getWorldPosition(new THREE.Vector3())).normalize();
+    const bone = (n: string) => root.getObjectByName(n)!, aim = (a: string, b: string, dir: Dir) => { const A = bone(a), from = bone(b).getWorldPosition(new THREE.Vector3()).sub(A.getWorldPosition(new THREE.Vector3())).normalize();
       const q = new THREE.Quaternion().setFromUnitVectors(from, new THREE.Vector3(...dir).normalize()), p = A.parent!.getWorldQuaternion(new THREE.Quaternion()); A.quaternion.premultiply(p.clone().invert().multiply(q).multiply(p)); root.updateMatrixWorld(true); };
-    aim('upperarm_r', 'lowerarm_r', [-0.55, 0.75, 0.35]); aim('lowerarm_r', 'hand_r', [-0.1, 1, 0.15]); aim('hand_r', 'middle_01_r', [-0.05, 1, 0.1]);
-    aim('upperarm_l', 'lowerarm_l', [0.35, -0.9, 0.1]); aim('lowerarm_l', 'hand_l', [-0.45, 0.25, 0.85]);
+    for (const [a, b, dir] of of.pose) aim(a, b, dir);
     const flat: THREE.Object3D[] = []; root.traverse(q => { if ((q as THREE.Mesh).geometry?.type === 'PlaneGeometry') flat.push(q); }); flat.forEach(q => q.removeFromParent());   // пятно тени под жителем статуе не нужно
     root.traverse(q => { const e = q as THREE.Mesh; if (!e.isMesh) return; const src = ([] as THREE.Material[]).concat(e.material)[0] as THREE.MeshStandardMaterial;
       e.material = new THREE.MeshStandardMaterial({ color: PAL.bronze, metalness: 0.75, roughness: 0.42, normalMap: src.normalMap ?? null }); e.raycast = noRay; e.castShadow = e.receiveShadow = true; });
-    const hand = bone('hand_r'); pin(root, hand, hold, hand.getWorldPosition(new THREE.Vector3())); set(root); }); return () => { off = true; }; }, [h, hold]);
+    for (const [n, make] of of.hung) { const at = bone(n); pin(root, at, make, at.getWorldPosition(new THREE.Vector3())); } set(root); }); return () => { off = true; }; }, [of]);
   return o ? <primitive object={o} /> : null;
 }
+/** Главный конструктор: в костюме, правая рука поднимает модель (hold), левая у груди */
+export const bronzeMan = (h: number, hold: (b: Build) => void): Statue => ({ sex: 'm', h, hair: 'Hair_SimpleParted', beard: true, hung: [['hand_r', hold]], pose: [
+  ['upperarm_r', 'lowerarm_r', [-0.55, 0.75, 0.35]], ['lowerarm_r', 'hand_r', [-0.1, 1, 0.15]], ['hand_r', 'middle_01_r', [-0.05, 1, 0.1]],
+  ['upperarm_l', 'lowerarm_l', [0.35, -0.9, 0.1]], ['lowerarm_l', 'hand_l', [-0.45, 0.25, 0.85]]] });
+
+/** Поверхность по сечениям: [высота, полуоси x и z, сдвиг вперёд, глубина складок], n складок по кругу */
+function folds(rows: [number, number, number, number, number][], n: number, seg = 72) {
+  const pos: number[] = [], idx: number[] = [];
+  rows.forEach(([y, rx, rz, dz, f]) => { for (let i = 0; i <= seg; i++) { const a = i / seg * Math.PI * 2, w = 1 + f * (Math.sin(a * n) * 0.6 + Math.sin(a * (n * 2 - 3) + 1.3) * 0.25); pos.push(Math.sin(a) * rx * w, y, Math.cos(a) * rz * w + dz); } });
+  for (let r = 0; r < rows.length - 1; r++) for (let i = 0; i < seg; i++) { const a = r * (seg + 1) + i, b = a + seg + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }   // сечения идут сверху вниз
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array(pos.length / 3 * 2).fill(0), 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+/** Точёное тело вокруг оси y (кувшин, кружка), снизу вверх */
+const turned = (pts: [number, number][]) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), 28);
+/** Аня Зотова: шагнула вперёд, левой рукой держит кувшин на плече, правой протягивает кружку. Интернатское платье и косынка на плечах */
+export const ANYA: Statue = { sex: 'f', h: 1.16, hair: 'Hair_Long',
+  pose: [
+    ['thigh_l', 'calf_l', [0.1, -1, 0.3]], ['calf_l', 'foot_l', [0.03, -1, -0.08]], ['thigh_r', 'calf_r', [-0.1, -1, -0.1]], ['calf_r', 'foot_r', [-0.02, -1, -0.22]],
+    ['upperarm_l', 'lowerarm_l', [0.85, 0.35, 0.25]], ['lowerarm_l', 'hand_l', [-0.35, 0.9, -0.12]], ['hand_l', 'middle_01_l', [-0.75, 0.6, -0.1]],
+    ['upperarm_r', 'lowerarm_r', [-0.3, -0.75, 0.55]], ['lowerarm_r', 'hand_r', [0.05, 0.2, 1]], ['hand_r', 'middle_01_r', [0.1, 0.05, 1]]],
+  hung: [
+    ['pelvis', b => { b.add('bronze', folds([[0.2, 0.155, 0.125, 0, 0], [0.12, 0.19, 0.16, 0, 0.02], [0, 0.235, 0.2, 0.01, 0.05], [-0.2, 0.28, 0.27, 0.03, 0.09], [-0.42, 0.33, 0.35, 0.05, 0.12], [-0.6, 0.37, 0.4, 0.06, 0.14], [-0.6, 0.34, 0.37, 0.06, 0.14], [-0.3, 0.26, 0.26, 0.04, 0.08]], 13), [0, 0, 0]); }],
+    ['hand_l', b => { b.add('bronze', turned([[0, 0], [0.1, 0.005], [0.12, 0.03], [0.17, 0.14], [0.185, 0.23], [0.16, 0.32], [0.085, 0.39], [0.07, 0.44], [0.095, 0.49], [0.1, 0.5], [0.085, 0.49], [0.06, 0.44], [0, 0.42]]), [-0.1, -0.14, -0.06], [0.06, 0, 0.12]); b.torus('bronze', 0.08, 0.2, -0.06, 0.085, 0.016, [0, 0, 0.12]); }],
+    ['hand_r', b => { b.add('bronze', turned([[0, 0], [0.05, 0], [0.056, 0.02], [0.058, 0.11], [0.062, 0.12], [0.052, 0.115], [0.05, 0.03], [0, 0.03]]), [0.01, 0.03, 0.12]); b.torus('bronze', -0.075, 0.085, 0.12, 0.032, 0.009); }]] };
