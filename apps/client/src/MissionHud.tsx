@@ -90,7 +90,7 @@ interface LootView { id: string; name: string; own?: boolean; /** чужой ш�
 export const nearLoot = () => chosen<LootView>('loot');
 source('loot', () => {
   const out: Cand[] = [], bd = LOOT_RADIUS; if (net.vitals.state !== PS.Ok) return out;
-  const add = (d: number, v: LootView) => out.push({ x: v.x, z: v.z, d, v });
+  const add = (d: number, v: LootView, pen = 0) => out.push({ x: v.x, z: v.z, d, v, pen });
   // свой шкафчик в комнате жилого уровня (чужие — тоже видно, сервер ответит «не ваша комната»)
   for (const l of ROOM_LOCKERS) { if (net.inv.looted.includes(l.id)) continue; const d = Math.hypot(net.me.x - l.x, net.me.z - l.z); if (d < bd) add(d, { x: l.x, z: l.z, id: l.id, name: l.name + (ROOM_LOCKERS[mySlot()]?.id === l.id ? ' (ваш)' : ''), alien: ROOM_LOCKERS[mySlot()]?.id === l.id ? undefined : ROOM_LOCKERS[mySlot()]?.name.split(' ').pop() }); }
   for (const b of ROOM_PIPS) { const own = mySlot() === b.slot; if (own ? net.hasPip : [...net.roster.values()].find(r => r.slot === b.slot)?.pip) continue; const d = Math.hypot(net.me.x - b.x, net.me.z - b.z); if (d < bd) add(d, { x: b.x, z: b.z, id: b.id, name: own ? 'надеть браслет «Пульс-3»' : 'браслет напарника', own }); }
@@ -101,7 +101,7 @@ source('loot', () => {
     const lock = c.lock && !(c.key && (net.inv.items[c.key] ?? 0) > 0) ? ` (заперто: ${c.lock[0]} ${c.lock[1]}${c.key ? ' или ключ' : ''})` : c.key && (net.inv.items[c.key] ?? 0) > 0 ? ' (есть ключ)' : '';
     add(d, { x: c.x, z: c.z, id: c.id, name: c.name + lock + (c.owner ? ' · чужое' : '') });
   }
-  for (const [id, x, z] of net.drops) { const d = Math.hypot(net.me.x - x, net.me.z - z); if (d < bd) add(d, { x, z, id: `drop:${id}`, name: 'сумка' }); }
+  for (const [id, x, z] of net.drops) { const d = Math.hypot(net.me.x - x, net.me.z - z); if (d < bd) add(d, { x, z, id: `drop:${id}`, name: 'сумка' }, 0.4); }   // после боя сумки лежат и у решётки, и у рычага: дело важнее
   return out;
 });
 /** Костёр, к которому можно подсесть */

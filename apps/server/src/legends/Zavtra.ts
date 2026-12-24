@@ -5,7 +5,7 @@
 // — Полная серверная логика всех 14 заданий Z01–Z14, 6 финалов Z14 и таймер аварии «Солнца-1»
 import { INTERACT, hallAt, isBetween, skillValue, tableOf, type EntryRoute } from '@db/shared';
 import {
-  CASINOS, CASINO_IDS, CHIP_ITEM_ID, CHIP_RATES, RACERS, SEKACH_NPCS, SPORTLOTO_PRICE,
+  CASINOS, CASINO_IDS, CHIP_ITEM_ID, CHIP_RATES, RACERS, SEKACH_FINAL, SEKACH_NPCS, SPORTLOTO_PRICE,
   addCasinoSuspicion, calcRaceOdds, checkCasinoAccess, createBlackjackShoe, createRng, createSekachGame,
   emptyCasinoRecord, makeGameSeed, playDice, playRouletteTable, cleanRouletteBets, ROULETTE_SPIN_SEC, SLOT_SPIN_SEC, DICE_ROLL_SEC, playSlots, playSportloto, recordCasinoResult,
   resetDailyIfNeeded, settleRaceBet, shoeNeedsReshuffle, shoeTrueCount, simulateRace, startBlackjackRound,
@@ -96,6 +96,8 @@ export class ZavtraController {
   private shoes = new Map<CasinoId, BlackjackShoe>();
   private bjRounds = new Map<string, BlackjackRound>();
   private sekachTables = new Map<string, SekachState>();
+  /** Финал Z04: стопки фишек между раздачами. Общие на отряд: за стол может сесть любой */
+  private final: { me: number; her: number; hand: number; stone: boolean } | null = null;
   private seedLog: SeedLogEntry[] = [];
   private lastRoulette = new Map<string, MsgZavtraView['lastRoulette']>();
   /** Колесо ещё крутится: выплата и слова крупье — когда шарик ляжет */
@@ -740,24 +742,28 @@ export class ZavtraController {
     const access = checkCasinoAccess(npc.casino, rec, this.room.worldDay, { disguised: this.isDisguised(p) });
     if (!access.ok) { this.deny(p, access.reason!); return; }
 
-    const ante = Math.max(10, Math.min(250, Math.floor(Number(msg.ante) || 25)));
-    if (!this.takeChipsOrCredit(p, npc.casino, ante, false)) return;
-
-    const marked = !!msg.markedDeck && !!(p.inv.scarlett_deck);
-    const stone = !!msg.stoneFace && !!(p.inv.stone_face_tonic);
-    if (stone) this.room.take(p, 'stone_face_tonic', 1);
-
-    const seed = this.nextSeed(`sekach_${npcId}_${p.id}`);
     // Z04: финал турнира арендаторов — только против Скарлетт и только после записи у неё (z04_seat); Вета подсказала про перстень — +25 к Восприятию
     const f = this.room.mission?.flags ?? {}, tour = npcId === 'scarlett' && !!f.z04_seat && !f.z04_done, tip = npcId === 'scarlett' && !!f.z04_tell;
+    if (tour && [...this.sekachTables.values()].some(t => t.tournament && t.phase !== 'done' && this.room.players.has(t.playerId))) { this.deny(p, 'Раздача финала уже идёт, доиграйте её'); return; }
+    const fin = tour ? this.final ??= { me: SEKACH_FINAL.stack, her: SEKACH_FINAL.stack, hand: 0, stone: false } : null;
+    const ante = fin ? SEKACH_FINAL.antes[Math.min(fin.hand, SEKACH_FINAL.antes.length - 1)] : Math.max(10, Math.min(250, Math.floor(Number(msg.ante) || 25)));
+    if (!fin && !this.takeChipsOrCredit(p, npc.casino, ante, false)) return;   // взнос за финал уже заплачен при записи
+
+    const marked = !!msg.markedDeck && !!(p.inv.scarlett_deck);
+    const drink = !!msg.stoneFace && !!(p.inv.stone_face_tonic) && !fin?.stone, stone = drink || !!fin?.stone;
+    if (drink) this.room.take(p, 'stone_face_tonic', 1);
+    if (fin) { fin.stone = stone; fin.hand++; }
+
+    const seed = this.nextSeed(`sekach_${npcId}_${p.id}`);
     const st = createSekachGame(seed, npc.casino, p.id, npcId, ante, seed, {
       perception: (skillValue(p.profile, 'Восприятие') || p.profile.stats['ВОС'] * 10) + (tip ? 25 : 0),
       markedDeck: marked,
       stoneFace: stone,
       tournament: tour,
+      ...(fin ? { stacks: [fin.me, fin.her] as [number, number] } : {}),
     });
     if (tip) st.log.push('Вета говорила: перестала крутить перстень — значит, у Скарлетт Секач.');
-    if (tour) st.log.push('Финал турнира арендаторов: фишки по две тысячи, до последней.');
+    if (fin?.hand === 1) st.log.push('Финал турнира арендаторов: фишки по две тысячи, до последней.');
     this.sekachTables.set(p.id, st);
   }
 
@@ -770,7 +776,7 @@ export class ZavtraController {
     else if (msg.kind === 'swap') action = { kind: 'swap', cardIndex: typeof msg.cardIndex === 'number' ? msg.cardIndex : null };
     else action = { kind: 'call' };
 
-    if (action.kind === 'raise' && !this.takeChipsOrCredit(p, st.casino, Math.floor(action.amount), false)) return;
+    if (action.kind === 'raise' && !st.tournament && !this.takeChipsOrCredit(p, st.casino, Math.floor(action.amount), false)) return;
 
     const step = stepSekachGame(st, action, { perception: p.profile.stats['ВОС'] * 10 });
     if (step.done) {
@@ -784,6 +790,7 @@ export class ZavtraController {
           st.log.push('Скарлетт узнала свою меченую колоду! Пожизненный запрет в «Космосе»!');
         }
       }
+      if (st.tournament) { this.finalHand(p, st); return; }
       if (st.payout > 0) this.giveChips(p, st.payout, `${def.name} («Секач»)`);
       recordCasinoResult(st.casino, rec, st.payout - st.currentBet, this.room.worldDay);
       this.pushSeedLog({
@@ -797,9 +804,16 @@ export class ZavtraController {
         sekachTellWin: won && (!!st.npcTellHint || !!st.spotterSign),
       });
       if (won && st.npcId === 'scarlett' && !this.leg.get('scarlett_beaten')) this.leg.set('scarlett_beaten', true);
-      if (st.tournament && won) this.completeZ04(p, this.room.mission?.flags.z04_ilya ? 'family_win' : 'band_win');
-      else if (st.tournament) this.loseZ04();
     }
+  }
+  /** Раздача финала сыграна: у кого кончились фишки, тот и проиграл; у обоих есть — следующая раздача со взносом побольше */
+  private finalHand(p: Player, st: SekachState) {
+    const fin = this.final; if (!fin) return;
+    const caught = st.log.at(-1)?.includes('Пожизненный запрет');
+    fin.me = caught ? 0 : st.playerStack; fin.her = st.npcStack;
+    this.room.achievements.onCasinoResult(p, 'sekach', { net: 0, bet: 0, payout: 0, sekachTellWin: (st.winner === 'player' || st.winner === 'fold_npc') && (!!st.npcTellHint || !!st.spotterSign) });
+    if (fin.her <= 0) { this.final = null; this.leg.set('scarlett_beaten', true); this.completeZ04(p, this.room.mission?.flags.z04_ilya ? 'family_win' : 'band_win'); }
+    else if (fin.me <= 0) { this.final = null; this.loseZ04(); }
   }
 
   /** Дуэт в «Секаче»: напарник стоит за спиной NPC и подаёт условный жест */
@@ -1205,6 +1219,7 @@ export class ZavtraController {
         spotterSign: sk.spotterSign ?? null,
         payout: sk.payout,
         winner: sk.winner,
+        stacks: sk.tournament ? [sk.playerStack, sk.npcStack] : null,
         log: sk.log.slice(-6),
       };
     }

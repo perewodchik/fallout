@@ -172,9 +172,11 @@ test('Z03: заплатить Илье за Глашу (без двухсот �
   talk(c, 'zf_ilya', ['Не нужны']); assert.ok(!DIALOGS.zf_ilya.start.options!.some(q => optionOpen(q, k => !!c.m.flags[k]) && q.text.includes('Книга')), 'после развязки про Книгу не спросить');
 });
 
-const sekach = (o: ReturnType<typeof room>, win: boolean) => {
+/** Одна раздача с подложенными картами; финал доигрывается до последней фишки */
+const sekach = (o: ReturnType<typeof room>, win: boolean): any => { let st = deal(o, win); for (let i = 0; i < 12 && st.tournament && st.playerStack > 0 && st.npcStack > 0; i++) st = deal(o, win); return st; };
+const deal = (o: ReturnType<typeof room>, win: boolean, more = {}) => {
   const z = o.r.legends.zavtra as any; o.a.inv.zavtra_chip = (o.a.inv.zavtra_chip ?? 0) + 100;
-  z.on(o.a, { act: 'sekach_start', npcId: 'scarlett', ante: 25 }); const st = z.sekachTables.get(o.a.id); assert.ok(st, 'стол не начался');
+  z.on(o.a, { act: 'sekach_start', npcId: 'scarlett', ante: 25, ...more }); const st = z.sekachTables.get(o.a.id); assert.ok(st, 'стол не начался');
   const hi = ['A', 'A', 'A'].map((rank, i) => ({ rank, suit: st.playerHand[i].suit })), lo = ['6', '7', '9'].map((rank, i) => ({ rank, suit: ['♠', '♥', '♦'][i] }));
   st.playerHand = win ? hi : lo; st.npcHand = win ? lo : hi;
   for (let i = 0; i < 12 && st.phase !== 'done'; i++) z.on(o.a, { act: 'sekach_act', kind: st.phase === 'swap' ? 'swap' : 'call', cardIndex: null });
@@ -189,11 +191,19 @@ test('Z04 «Секач по-крупному»: афиша у Эдуарда, В
   o.a.inv.caps = 150; talk(o, 'zh_ladyga', ['средство от лица', 'Беру']); assert.equal(o.a.inv.stone_face_tonic, 1); assert.ok(!o.a.inv.caps);
   o.a.inv.zavtra_chip = 300; talk(o, 'zh_scarlett', ['пятое кресло', 'пятьсот']); assert.ok(!o.m.flags.z04_seat, 'за триста не записывает'); assert.equal(o.a.inv.zavtra_chip, 300);
   o.a.inv.zavtra_chip = 500; talk(o, 'zh_scarlett', ['пятое кресло', 'пятьсот']); assert.ok(o.m.flags.z04_seat); assert.ok(!o.a.inv.zavtra_chip); assert.equal(quest(o, 'z04')?.step, 'final');
-  const lost = sekach(o, false); assert.ok(lost.tournament); assert.equal(lost.playerStack + lost.currentBet > 1000, true, 'фишки турнирные');
+  const lost = sekach(o, false); assert.ok(lost.tournament); assert.deepEqual([lost.playerStack, lost.npcStack], [0, 4000], 'играют до последней фишки');
   assert.ok(!o.m.flags.z04_seat && !o.m.flags.z04_done, 'проиграли — кресло свободно');
   o.a.inv.zavtra_chip = 500; talk(o, 'zh_scarlett', ['пятое кресло', 'пятьсот']); const st = sekach(o, true); assert.ok(st.tournament);
   assert.ok(o.m.flags.z04_done && o.m.flags.z04_win); assert.equal(o.r.legends.get('card_champion'), true); assert.ok(quest(o, 'z04')?.done);
   assert.ok(!DIALOGS.zh_scarlett.start.options!.some(q => optionOpen(q, k => !!o.m.flags[k]) && q.text.includes('кресло')), 'после финала записи нет');
+});
+
+test('Z04: одна раздача финал не решает, жетоны в финале не тратятся, за стол может сесть напарник, тоник действует весь вечер', () => {
+  const o = room(); talk(o, 'zh_maitre', ['афиша']); o.a.inv.zavtra_chip = 500; talk(o, 'zh_scarlett', ['пятое кресло', 'пятьсот']); o.a.inv.stone_face_tonic = 1;
+  const one = deal(o, true, { stoneFace: true }); assert.deepEqual([one.playerStack, one.npcStack], [2200, 1800]); assert.ok(!o.m.flags.z04_done && o.m.flags.z04_seat); assert.equal(o.a.inv.zavtra_chip, 100, 'ни взноса, ни выплаты: фишки турнирные'); assert.ok(!o.a.inv.stone_face_tonic);
+  const two = deal(o, false); assert.ok(two.stoneFace, 'тоник ещё действует'); assert.deepEqual([two.playerStack, two.npcStack], [1900, 2100]);
+  const z = o.r.legends.zavtra as any; z.on(o.a, { act: 'sekach_start', npcId: 'scarlett' }); const st = z.sekachTables.get(o.a.id); z.on(o.a, { act: 'sekach_act', kind: 'raise', amount: 1e6 });
+  assert.ok(st.playerStack >= 0 && st.npcStack >= 0 && st.pot + (st.phase === 'done' ? 0 : st.playerStack + st.npcStack) <= 4000, 'больше, чем есть на столе, не поставить');
 });
 
 test('Z04: за Баргузиных взнос не берут, кресло уходит семье; после костра Илья не зовёт', () => {

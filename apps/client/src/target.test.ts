@@ -13,6 +13,10 @@ test('взгляд важнее близости; в пустом конусе �
   assert.equal(pick(list, { me, eye: me, yaw: 0 }, open)!.kind, 'loot'); assert.equal(pick(list, { me, eye: me, yaw: -Math.PI / 2 }, open)!.kind, 'point');
   assert.equal(pick(list, { me, eye: me, yaw: Math.PI * 0.75 }, open)!.kind, 'point');
 });
+test('сумка с врага под ногами не прячет дело перед глазами, но сама по себе берётся', () => {
+  const bag = { ...c('loot', 0.1, -0.4), pen: 0.4 }; assert.equal(pick([bag, c('point', 0, -1)], { me, eye: me, yaw: 0 }, open)!.kind, 'point');
+  assert.equal(pick([bag, c('point', 1.6, 0)], { me, eye: me, yaw: 0 }, open)!.kind, 'loot');
+});
 test('костёр и стул не перебивают человека; цель за стеной — последняя', () => {
   assert.equal(pick([c('fire', 0, -2), c('point', 0.2, -2)], { me, eye: me, yaw: 0 }, open)!.kind, 'point');
   assert.equal(pick([c('point', 0, -1), c('loot', 1.5, 0)], { me, eye: me, yaw: 0 }, q => q.kind === 'point')!.kind, 'loot');
