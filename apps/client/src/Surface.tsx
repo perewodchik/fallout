@@ -9,7 +9,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { LodInstances, lodChain, toFloat } from './geoDetail';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
-import { VALLEY_LOGS, VALLEY_TYRES, valleyScatter, inPost, STATION, ROAD_SIGNS, V189, tier12, terrainAt, isWildBox, inZone, RAMPS, PARKING, WORLD, SURF, ROAD, HOUSES, HOUSE_HALF, halfX, halfZ, RIVER, DECK, BARGES, SALOON, NPCS, SKIN_TONES, PATHS, PLACES, CH1_LAST, fordGateOpen, RAD_SPOTS, SIREN_MASTS, MAILBOXES, TRAFFIC_POS, STOPPED_CLOCK_SPOTS, SERVER_HZ, trafficState, levelAt, inPlateau, dwellerPosAt, pathStep, V156, type Box, type Look, type Npc, faceFor, SURFACE_PROPS } from '@db/shared';
+import { VALLEY_LOGS, VALLEY_TYRES, valleyScatter, inPost, STATION, ROAD_SIGNS, V189, tier12, terrainAt, isFixedBox, inZone, RAMPS, PARKING, WORLD, SURF, ROAD, HOUSES, HOUSE_HALF, halfX, halfZ, RIVER, DECK, BARGES, SALOON, NPCS, SKIN_TONES, PATHS, PLACES, CH1_LAST, fordGateOpen, RAD_SPOTS, SIREN_MASTS, MAILBOXES, TRAFFIC_POS, STOPPED_CLOCK_SPOTS, SERVER_HZ, trafficState, levelAt, inPlateau, dwellerPosAt, pathStep, V156, type Box, type Look, type Npc, faceFor, SURFACE_PROPS } from '@db/shared';
 import { net, flagOn } from './net';
 import { meterBox, pbr } from './pbr';
 import { BaseView, Station } from './baseView';
@@ -130,7 +130,7 @@ const signBack = () => (SIGN_BACK ??= M.rust());
 
 /** Стены поверхности: дома пригорода (крашеный бетон), салун (доски); прочее — по виду коробки */
 function SurfaceBoxes() {
-  const boxes = useMemo(() => WORLD.boxes.filter(b => b.x > 250 && b.x < 1900 && levelAt(b.x) !== 6 && levelAt(b.x) !== 7 && !isPlaceBox(b) && !isWildBox(b) && !inPost(b.x, b.z, 2) && b.kind !== 'bound' && b.kind !== 'water' && b.kind !== 'build' && b.kind !== 'pump' && b.kind !== 'prop'), []);
+  const boxes = useMemo(() => WORLD.boxes.filter(b => b.x > 250 && b.x < 1900 && levelAt(b.x) !== 6 && levelAt(b.x) !== 7 && isFixedBox(b) && !isPlaceBox(b) && !inPost(b.x, b.z, 2) && b.kind !== 'bound' && b.kind !== 'water' && b.kind !== 'build' && b.kind !== 'pump' && b.kind !== 'prop'), []);
   return <>{boxes.map((b, i) => <SBox key={i} b={b} />)}</>;
 }
 const inSaloon = (b: Box) => b.x >= SALOON.x0 - 0.5 && b.x <= SALOON.x1 + 0.5 && b.z >= SALOON.z0 - 0.5 && b.z <= SALOON.z1 + 0.5;

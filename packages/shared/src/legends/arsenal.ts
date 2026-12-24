@@ -24,7 +24,12 @@ const { x0, x1, z0, z1, gate, wall: H, walk: T } = FORT, HQ = FORT.hq, hx0 = HQ.
 export const FORT_STANDS: [number, number, number][] = [[456, 685.2, 0], [460.6, 685.2, 0], [465.2, 685.2, 0], [469.8, 685.2, 0]];
 /** Ворота ангара: стоят закрытыми, пока Орден не принял (флаг order_in) */
 export const HANGAR_DOOR = { x: FORT.hangar.x, z: FORT.hangar.z - FORT.hangar.d / 2, w: 7, h: 5.2 };
-export const fortDoorBoxes = (open: boolean): Box[] => open ? [] : [B(HANGAR_DOOR.x, HANGAR_DOOR.z, HANGAR_DOOR.w, 0.4, 'wall', HANGAR_DOOR.h)];
+/** Две створки на рельсе снаружи стены: w — ширина створки, t — толщина, off — на сколько рельс впереди стены (мимо контрфорсов), open — на сколько створка отъезжает.
+ *  Из этих же чисел рисует ворота Fort.tsx (HangarGate): открытые створки стоят у стены по бокам проёма, и сквозь них не пройти */
+export const HANGAR_LEAF = { w: 3.7, h: 5.24, t: 0.2, off: 0.56, open: 3.6 };
+export const fortDoorBoxes = (open: boolean): Box[] => [-1, 1].map(s => B(HANGAR_DOOR.x + s * (HANGAR_LEAF.w / 2 + (open ? HANGAR_LEAF.open : 0)), HANGAR_DOOR.z - HANGAR_LEAF.off, HANGAR_LEAF.w, HANGAR_LEAF.t + 0.1, 'wall', HANGAR_LEAF.h));
+/** Рамы ангара (стойки у длинных стен и ферма над ними), x. Две средние стоят по бокам ворот: при ровном шаге обе стойки торчали прямо в проёме */
+export const HANGAR_FRAMES = [453.8, 458.9, 463.95, 472.05, 477.1, 482.2];
 /** Лестницы: четыре на стены, две на галерею Цитадели */
 export const FORT_STAIRS: Stair[] = [
   { x0: 518, x1: 526, z0: z0 + T / 2, z1: z0 + T / 2 + 1.8, axis: 'x', a: 0, b: H }, { x0: 487, x1: 495, z0: z1 - T / 2 - 1.8, z1: z1 - T / 2, axis: 'x', a: 0, b: H },
@@ -103,7 +108,7 @@ export const FORT_PROPS: Box[] = [
   // парадный портал Цитадели: два пилона на цоколе по сторонам двери (Fort.tsx makeCitadel)
   ...[-1, 1].map(s => B(HQ.x + HQ.w / 2 + 1.2, HQ.z + s * 3.1, 2.7, 1.8, 'pillar', 6.2)),
   // ангар: стальные стойки вдоль длинных стен и стенды брони у южной стены (Fort.tsx makeHangar)
-  ...Array.from({ length: 6 }, (_, i) => FORT.hangar.x - FORT.hangar.w / 2 + 2.8 + i * (FORT.hangar.w - 5.6) / 5).flatMap(x => [-1, 1].map(s => B(x, FORT.hangar.z + s * (FORT.hangar.d / 2 - 0.4), 0.4, 0.45, 'pillar', 7.6))),
+  ...HANGAR_FRAMES.flatMap(x => [-1, 1].map(s => B(x, FORT.hangar.z + s * (FORT.hangar.d / 2 - 0.4), 0.4, 0.45, 'pillar', 7.6))),
   ...FORT_STANDS.map(([x, z]) => B(x, z + 1.4, 2.5, 1.2, 'locker', 3.5)),
   // распахнутые внутрь створки ворот
   ...[-1, 1].map(s => B(GATE_HOUSE.x - 6.2, FORT.gate.z + s * 3.86, 4, 0.3, 'wall', 3.9)),

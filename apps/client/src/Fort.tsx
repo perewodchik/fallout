@@ -3,7 +3,7 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { COURIER, FORT, FORT_HUTS, FORT_STAIRS, FORT_STANDS, GATE_HOUSE, HANGAR_DOOR, HQ_COLUMNS, HQ_RAILS, terrainAt, FORT_PROPS } from '@db/shared';
+import { COURIER, FORT, FORT_HUTS, FORT_STAIRS, FORT_STANDS, GATE_HOUSE, HANGAR_DOOR, HANGAR_FRAMES, HANGAR_LEAF, HQ_COLUMNS, HQ_RAILS, terrainAt, FORT_PROPS } from '@db/shared';
 import { net } from './net';
 import { Build, Poster, Screen, Static, Stencil, type Mat } from './Vault';
 import { Inst, Sign } from './Surface';
@@ -50,7 +50,7 @@ function makeCitadel(b: Build) {
 function makeHangar(b: Build) {
   const h = FORT_HUTS[1], hx0 = h.x - h.w / 2;
   house(b, h, { mat: 'tech', inner: 'slab', floor: 'concrete', win: 6.5, winY: 6.1, dh: HANGAR_DOOR.h });
-  for (let i = 0; i < 6; i++) { const x = hx0 + 2.8 + i * (h.w - 5.6) / 5; for (const s of [-1, 1]) b.box('steel', x, 3.8, h.z + s * (h.d / 2 - 0.4), 0.34, 7.6, 0.4).box('hazard', x, 0.7, h.z + s * (h.d / 2 - 0.4), 0.38, 1.2, 0.44).box('steel', x, 6.6, h.z + s * (h.d / 2 - 1.7), 0.2, 0.2, 3.2, [s * 0.45, 0, 0]); b.box('steel', x, 7.2, h.z, 0.3, 0.5, h.d - 0.6); }
+  for (const x of HANGAR_FRAMES) { for (const s of [-1, 1]) b.box('steel', x, 3.8, h.z + s * (h.d / 2 - 0.4), 0.34, 7.6, 0.4).box('hazard', x, 0.7, h.z + s * (h.d / 2 - 0.4), 0.38, 1.2, 0.44).box('steel', x, 6.6, h.z + s * (h.d / 2 - 1.7), 0.2, 0.2, 3.2, [s * 0.45, 0, 0]); b.box('steel', x, 7.2, h.z, 0.3, 0.5, h.d - 0.6); }
   for (const x of [457, 468, 479]) for (const z of [672, 678, 684]) b.box('dark', x, 7, z, 2.4, 0.16, 0.5).box('lamp', x, 6.9, z, 2.2, 0.05, 0.36);
   // кран-балка с двигателем на крюке
   for (const s of [-1, 1]) b.box('yellow', h.x, 6.3, h.z + s * (h.d / 2 - 1.1), h.w - 1, 0.4, 0.24); b.box('yellow', 459.4, 6.6, h.z, 0.5, 0.5, h.d - 2).box('dark', 459.4, 6.25, 675.8, 1, 0.5, 0.8).cyl('steel', 459.4, 4.6, 675.8, 0.025, 3).torus('steel', 459.4, 3.05, 675.8, 0.14, 0.035); for (const k of [-1, 1]) b.cyl('steel', 459.4 + k * 0.26, 2.6, 675.8, 0.015, 1.05, [0, 0, k * 0.5]);
@@ -136,17 +136,52 @@ function Banner({ pos, rot = 0, h = 3 }: { pos: [number, number, number]; rot?: 
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }, []);
   return <mesh position={pos} rotation-y={rot} castShadow><planeGeometry args={[h / 2, h, 1, 6]} /><meshStandardMaterial map={map} roughness={0.95} side={THREE.DoubleSide} /></mesh>;
 }
-/** Раздвижная дверь: две створки расходятся, когда рядом кто-то есть (ok — когда вообще можно) */
-function Doors({ x, z, w, h, X, ok, mat = 'steel' }: { x: number; z: number; w: number; h: number; X: boolean; ok?: () => boolean; mat?: Mat }) {
+/** Раздвижная дверь: две створки расходятся, когда рядом кто-то есть */
+function Doors({ x, z, w, h, X }: { x: number; z: number; w: number; h: number; X: boolean }) {
   const a = useRef<THREE.Group>(null!), c = useRef<THREE.Group>(null!), k = useRef(0), was = useRef(false);
-  const make = useMemo(() => (b: Build) => { b.box(mat, 0, h / 2, 0, w / 2, h, 0.14); for (const y of [0.15, h * 0.38, h * 0.7, h - 0.15]) b.box('dark', 0, y, 0, w / 2, 0.14, 0.2); for (const s of [-1, 1]) b.box('dark', s * (w / 4 - 0.07), h / 2, 0, 0.14, h, 0.2).box('hazard', 0, 0.9, s * 0.075, w / 2 - 0.3, 0.3, 0.01); b.box('steel', 0, h * 0.54, 0, 0.5, 0.4, 0.24); }, [w, h, mat]);
+  const make = useMemo(() => (b: Build) => { b.box('steel', 0, h / 2, 0, w / 2, h, 0.14); for (const y of [0.15, h * 0.38, h * 0.7, h - 0.15]) b.box('dark', 0, y, 0, w / 2, 0.14, 0.2); for (const s of [-1, 1]) b.box('dark', s * (w / 4 - 0.07), h / 2, 0, 0.14, h, 0.2).box('hazard', 0, 0.9, s * 0.075, w / 2 - 0.3, 0.3, 0.01); b.box('steel', 0, h * 0.54, 0, 0.5, 0.4, 0.24); }, [w, h]);
   useFrame((_, dt) => {
     const d = Math.hypot(net.me.x - x, net.me.z - z), R = w / 2 + 3.2; if (d > 160) return; let near = d < R; if (!near) for (const r of net.remotes.values()) if (Math.hypot(r.view.x - x, r.view.z - z) < R) near = true;
-    const open = near && (!ok || ok()); if (open !== was.current) { was.current = open; if (d < 25) sfx(open ? 'open' : 'close', d, 0, 1, 0.6); }
+    const open = near; if (open !== was.current) { was.current = open; if (d < 25) sfx(open ? 'open' : 'close', d, 0, 1, 0.6); }
     k.current = THREE.MathUtils.damp(k.current, open ? 1 : 0, 4.5, dt); const o = w / 4 + k.current * (w / 2 - 0.08); a.current.position.x = -o; c.current.position.x = o;
   });
-  // створки расходятся, когда подходишь (ворота ангара держит закрытыми fortDoorBoxes) — проверка мира стенкой их не считает
+  // створки расходятся, когда подходишь — проверка мира стенкой их не считает
   return <group position={[x, 0.03, z]} rotation-y={X ? 0 : H} userData={{ passable: true }}><group ref={a}><Static make={make} /></group><group ref={c}><Static make={make} /></group></group>;
+}
+/** Створка ворот ангара: клёпаная рама, листы в три ряда, раскос, смотровое окошко, ролики на рельсе. s — сторона: кромка стыка у x = -s·w/2 */
+function makeLeaf(b: Build, s: number) {
+  const L = HANGAR_LEAF, y0 = 0.05, h = L.h - y0, m = y0 + h / 2, f = 0.2, rows = [y0 + f / 2, 1.75, 3.45, L.h - f / 2];
+  b.box('green', 0, m, 0, L.w - 0.04, h - 0.04, 0.06);
+  for (const k of [-1, 1]) b.box('dark', k * (L.w / 2 - f / 2), m, 0, f, h, 0.16); for (const y of rows) b.box('dark', 0, y, 0, L.w - 2 * f, f, 0.13);
+  for (const k of [-1, 1]) for (const z of [-1, 1]) for (let i = 0; i < 9; i++) b.sphere('steel', k * (L.w / 2 - f / 2), y0 + 0.25 + i * (h - 0.5) / 8, z * 0.08, 0.026);
+  // рёбра жёсткости на листах: средний ряд держит раскос
+  for (let r = 0; r < 3; r++) { const a = rows[r] + f / 2, c = rows[r + 1] - f / 2; if (r !== 1) for (const x of [-0.95, -0.32, 0.32, 0.95]) b.box('green', x, (a + c) / 2, 0, 0.09, c - a, 0.12); }
+  { const w = L.w - 2 * f, c = rows[2] - rows[1] - f, l = Math.hypot(w, c); for (const z of [-0.045, 0.045]) b.box('dark', 0, (rows[1] + rows[2]) / 2, z, l, 0.12, 0.035, [0, 0, s * Math.atan2(c, w)]); }
+  // полосы у стыка, скоба, заплата, окошко с решёткой
+  b.box('hazard', -s * (L.w / 2 - f / 2), 0.95, 0, f + 0.01, 1.5, 0.175); for (const z of [-1, 1]) b.box('steel', -s * (L.w / 2 - 0.42), 1.15, z * 0.12, 0.05, 0.6, 0.04).box('steel', -s * (L.w / 2 - 0.42), 0.88, z * 0.08, 0.05, 0.05, 0.1).box('steel', -s * (L.w / 2 - 0.42), 1.42, z * 0.08, 0.05, 0.05, 0.1);
+  if (s > 0) b.box('rust', 0.5, 0.75, -0.07, 0.75, 0.6, 0.02, [0, 0, 0.05]); else b.box('rust', -0.7, 4.2, -0.07, 0.6, 0.8, 0.02, [0, 0, -0.06]);
+  b.box('dark', 0, 4.35, 0, 0.9, 0.42, 0.15).box('glass', 0, 4.35, 0, 0.74, 0.27, 0.16); for (const x of [-0.19, 0, 0.19]) b.box('dark', x, 4.35, 0, 0.03, 0.3, 0.19);
+  // подвесы и ролики
+  for (const x of [-1.25, 1.25]) { b.box('steel', x, L.h + 0.13, -0.07, 0.16, 0.42, 0.03).cyl('dark', x, L.h + 0.27, -0.03, 0.12, 0.05, [H, 0, 0]).cyl('steel', x, L.h + 0.27, -0.09, 0.035, 0.05, [H, 0, 0]); }
+}
+/** Рельс над проёмом на кронштейнах, нижняя направляющая, упоры — стоят на месте */
+function makeRail(b: Build) {
+  const L = HANGAR_LEAF, D = HANGAR_DOOR, w = 2 * (L.w + L.open) + 0.3, z = D.z - L.off;
+  b.box('steel', D.x, L.h + 0.13, z, w, 0.1, 0.05).box('dark', D.x, L.h + 0.42, z - 0.04, w + 0.1, 0.05, 0.34).box('dark', D.x, 0.075, z, w, 0.03, 0.26);
+  for (let i = 0; i <= 8; i++) { const x = D.x - w / 2 + 0.15 + i * (w - 0.3) / 8; b.box('dark', x, L.h + 0.3, D.z - 0.36, 0.09, 0.32, 0.4); }
+  for (const s of [-1, 1]) b.box('hazard', D.x + s * (w / 2 - 0.03), L.h + 0.2, z, 0.12, 0.3, 0.2).box('dark', D.x + s * (w / 2 - 0.03), 0.17, z, 0.12, 0.3, 0.26);
+}
+const leafL = (b: Build) => makeLeaf(b, -1), leafR = (b: Build) => makeLeaf(b, 1);
+/** Ворота ангара: заперты, пока Орден не принял; потом разъезжаются и стоят открытыми — ровно там, где их коробки (fortDoorBoxes) */
+function HangarGate() {
+  const a = useRef<THREE.Group>(null!), c = useRef<THREE.Group>(null!), k = useRef(-1), was = useRef<boolean | null>(null), L = HANGAR_LEAF, D = HANGAR_DOOR;
+  useFrame((_, dt) => {
+    const d = Math.hypot(net.me.x - D.x, net.me.z - D.z); if (d > 200 && k.current >= 0) return;
+    const open = !!net.quest.flags.order_in; if (k.current < 0) k.current = open ? 1 : 0;
+    if (was.current !== null && was.current !== open && d < 40) sfx(open ? 'open' : 'close', d, 0, 1, 0.9); was.current = open;
+    k.current = THREE.MathUtils.clamp(k.current + (open ? dt : -dt) / 2.6, 0, 1); const o = L.w / 2 + THREE.MathUtils.smootherstep(k.current, 0, 1) * L.open; a.current.position.x = -o; c.current.position.x = o;
+  });
+  return <><Static make={makeRail} /><group position={[D.x, 0, D.z - L.off]}><group ref={a} position-x={-L.w / 2}><Static make={leafL} /></group><group ref={c} position-x={L.w / 2}><Static make={leafR} /></group></group></>;
 }
 const DOORS = FORT_HUTS.filter(h => h.id !== 'f_hangar').map(h => ({ id: h.id, x: h.door === 'e' ? h.x + h.w / 2 : h.x, z: h.door === 'n' ? h.z - h.d / 2 : h.door === 's' ? h.z + h.d / 2 : h.z, X: h.door !== 'e', w: h.dw, h: h.id === 'f_hq' ? 3.4 : 2.6 }));
 const PROPS = FORT_PROPS;
@@ -160,7 +195,7 @@ export function Fort() {
       <Sign text="ЦИТАДЕЛЬ" pos={[HQ.x + HQ.w / 2 + 2.3, 4.6, HQ.z]} rot={H} w={4.4} color={GOLD} bg={INK} /><Sign text="АНГАР БРОНИ" sub="только для послушников" pos={[FORT.hangar.x, 6.7, HANGAR_DOOR.z - 0.6]} rot={Math.PI} w={6} color={GOLD} bg={INK} />
       <Sign text="КАЗАРМА" pos={[bk.x, 3.6, bk.z - bk.d / 2 - 0.6]} rot={Math.PI} w={3} color={GOLD} bg={INK} /><Sign text="СКЛАД" sub="ячейки · патроны" pos={[509, 3.8, 621.1]} w={3} color={GOLD} bg={INK} /><Sign text="СТОЛОВАЯ" pos={[483.6, 3.6, 615.5]} rot={H} w={2.8} color={GOLD} bg={INK} /><Sign text="ЛАЗАРЕТ" pos={[492, 3.6, 621.1]} w={2.6} color={GOLD} bg={INK} />
       {[-8.4, 8.4].map(k => <Banner key={k} pos={[G.x + G.w / 2 + 0.5, 3, gate.z + k]} rot={H} h={3} />)}<Banner pos={[505.8, 10.2, 642]} h={2.6} />{[-9.2, 9.2].map(k => <Banner key={k} pos={[HQ.x + HQ.w / 2 + 0.5, 4.4, HQ.z + k]} rot={H} h={4.4} />)}
-      {DOORS.map(d => <Doors key={d.id} {...d} />)}<Doors x={HANGAR_DOOR.x} z={HANGAR_DOOR.z} w={HANGAR_DOOR.w} h={HANGAR_DOOR.h} X mat="green" ok={() => !!net.quest.flags.order_in} />
+      {DOORS.map(d => <Doors key={d.id} {...d} />)}<HangarGate />
     </group>
     <group ref={inner}>
       {[-5.6, 5.6].map(k => <Banner key={k} pos={[HQ.x - HQ.w / 2 + 0.5, 6.2, HQ.z + k]} rot={H} h={2.6} />)}{[460, 478].flatMap(x => [-1, 1].map(s => <Banner key={`${x}${s}`} pos={[x, 2.6, HQ.z + s * 12.7]} rot={s > 0 ? Math.PI : 0} h={2.2} />))}
