@@ -27,7 +27,7 @@ export class Garage {
   /** E: сесть в ближайшую (первый — за руль), в машине — выйти */
   toggle(p: Player) {
     const mine = this.of(p.id); if (mine) { if (mine[0].held) { this.room.fx.push({ k: 'deny', id: p.id, text: 'На ходу не выйти — машина едет по Серпантину' }); return; } this.leave(p.id); return; }
-    if (p.carrying === HAUL) { this.room.mission?.towns.h1.haul.load(p); return; }   // груз ограбления — в кузов
+    if (p.carrying === HAUL) { this.room.mission?.towns.haulOf(p.id)?.load(p); return; }   // груз ограбления — в кузов
     if (!this.on || p.state !== PS.Ok || p.carrying || p.carriedBy || p.use || p.ride) return;
     const near = this.cars.filter(c => !c.gone && !c.fuse && !c.held && this.gap(c, p.s.x, p.s.z) < CAR_ENTER && c.seats.includes('') && !garageShut(c.s, p.s)).sort((a, b) => +this.dead(a) - +this.dead(b) || this.gap(a, p.s.x, p.s.z) - this.gap(b, p.s.x, p.s.z))[0];
     if (!near) return;

@@ -1,7 +1,7 @@
 // HUD миссии: цель стадии, подсказка взаимодействия (удержание E), субтитры, диалог с выбором реплик, экран итогов.
 import { OwnWords, talkNow } from './Talk';
 import { shownQuest } from './Toasts';
-import { PIECES, optionOpen, type CampFireSnap } from '@db/shared';
+import { HAULS, PIECES, optionOpen, type CampFireSnap } from '@db/shared';
 import { useEffect, useRef, useState } from 'react';
 import { VOLNA, inVolnaPen, volnaCrowd, floorAt, chapter2Goal, m00Step, m00Goal, INTERACT, STAGES, DIALOGS, DOOR_WAVES, PS, ES, S, CH1_LAST, EVENTS, JOBS, STAT_KEYS, CONTAINERS, ROOM_LOCKERS, ROOM_PIPS, LOOT_RADIUS, HACK_TRIES, skillValue, hackDump, type Interactable, type StatKey }  from '@db/shared';
 import { useMemo } from 'react';
@@ -20,6 +20,7 @@ import { sfx } from './sfx';
 import { chosen, source, type Cand } from './target';
 import { HubPanel } from './Hub';
 import { Radio } from './Radio';
+import { haul, haulPose, hauling } from './haulView';
 
 /** Скрыть точку, которая уже не нужна (терминал взломан, лестница ещё закрыта…). «Пылесос» ездит — точку ведём по роботу из снимка */
 const BOTS: Record<string, string> = { bot_postman: 'postman', bot_mower: 'mower', bot_traffic: 'traffic_bot' };
@@ -42,6 +43,8 @@ export function interactHidden(it: Interactable): boolean {
     const ev = net.quest.ev; if (!ev || ev.done || !EVENTS[ev.kind].use) return true;
     it.x = ev.x; it.z = ev.z; it.name = ev.name;
   }
+  // груз ограбления: точка едет за ним; кто уже несёт, тому браться не за что, и двоих ему хватает
+  const load = HAULS.find(q => q.point === it.id); if (load) { const p = haulPose(load.key), h = haul(load.key); if (!p || !h || h.by.length > 1 || hauling()) return true; [it.x, it.z] = p.grip; it.name = `${load.name}: ${h.car ? 'вытащить из машины' : h.by.length ? 'взяться с другой стороны' : 'взяться'}`; }
   const bot = BOTS[it.id]; if (bot) { const e = [...net.enemies.values()].find(e => e.type === bot && e.view.state !== ES.Dead); if (!e) return true; it.x = e.view.x; it.z = e.view.z; }
   // плёнка и тетрадь уже в браслете — подбирать нечего
   if (it.id.startsWith('tape_') && net.legends.tapes.found.includes(it.id.slice(5)) || it.id.startsWith('journal_') && net.legends.tapes.journals.includes(it.id.slice(8))) return true;
@@ -230,7 +233,7 @@ function Prompt({ it }: { it: Interactable }) {
   if (boxOf(it)) return <LootPrompt name={it.name} />;
   const v = net.vitals;
   let check = '', bad = false, label = it.id === 'builder' ? 'склад базы: материалы для стройки' : it.mirror ? 'зеркало: сменить облик' : it.shop ? `торговать: ${it.name}` : it.board ? 'доска заказов' : it.bench ? 'верстак: моды, химия, припасы' : it.id === 'hermit' ? `поговорить: ${it.name}`
-    : it.id === 'event' ? (net.quest.ev?.kind === 'robot' ? `торговать: ${it.name}` : `удерживайте — ${low(it.name)}`) : it.id === 'm11_rack' ? 'осмотреть стойку «Солнца-1»' : it.id === 'm11_dir' ? 'поговорить с Директором' : it.npc ? `поговорить: ${it.name}` : it.id === 'vent' ? (net.quest.flags.ladder ? 'залезть по лестнице в вентиляцию' : net.roster.size > 1 ? 'удерживайте — подсадить напарника · или E, пока подсаживают вас' : 'удерживайте — подставить ящик и залезть') : it.to ? (it.hold ? `удерживайте — ${low(it.name)}` : it.name) : it.pick ? `вскрыть: ${low(it.name)} («Отмычка»)` : it.hack ? `взломать: ${low(it.name)} («Подбор слова»)` : it.lever ? 'удерживайте — открывать дверь' : it.hold ? `удерживайте — ${low(it.name)}` : it.id.startsWith('talk_') ? `поговорить: ${it.name}` : it.name;
+    : it.id === 'event' ? (net.quest.ev?.kind === 'robot' ? `торговать: ${it.name}` : `удерживайте — ${low(it.name)}`) : it.id === 'm11_rack' ? 'осмотреть стойку «Солнца-1»' : it.id === 'm11_dir' ? 'поговорить с Директором' : it.id === 'h1_board' ? 'доска дел: выбрать, как берём караван' : it.npc ? `поговорить: ${it.name}` : it.id === 'vent' ? (net.quest.flags.ladder ? 'залезть по лестнице в вентиляцию' : net.roster.size > 1 ? 'удерживайте — подсадить напарника · или E, пока подсаживают вас' : 'удерживайте — подставить ящик и залезть') : it.to ? (it.hold ? `удерживайте — ${low(it.name)}` : it.name) : it.pick ? `вскрыть: ${low(it.name)} («Отмычка»)` : it.hack ? `взломать: ${low(it.name)} («Подбор слова»)` : it.lever ? 'удерживайте — открывать дверь' : it.hold ? `удерживайте — ${low(it.name)}` : it.id.startsWith('talk_') ? `поговорить: ${it.name}` : it.name;
   if (it.skill) {
     const [sk, req] = it.skill, my = myValue(sk);
     check = `${sk} ${req} · у вас ${my}`;

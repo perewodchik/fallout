@@ -44,7 +44,7 @@ export const H1_BOXES: Box[] = [
   B(...MARTA.table, 0.9, 1.9, 0.78), B(...MARTA.board, 0.3, 2.3, 2.1), B(...bySt(-28, 1.6), 1.1, 1.1, 0.9),
   ...[-1, 1].flatMap(s => [-1, 1].map(t => B(MARTA.at[0] + s * 1.9, MARTA.at[1] + t * 1.9, 0.14, 0.14, 2.5))),
   B(1433, 192.4, 4.4, 0.8, 1), B(1433, 205.2, 4.4, 0.8, 1), B(1435.6, 195.6, 1.6, 0.9, 0.8), B(1437.2, 200.4, 0.8, 1.3, 0.75),
-  B(...H1_AT.wreck, 2.1, 5.1, 1.5),
+  B(...H1_AT.wreck, 2.1, 5.1, 1.5), B(464.4, -249.6, 1.1, 1.1, 0.9),   // пикап-приманка; ящик, на котором ждёт курьер
 ];
 
 const ST = [S.hub], P = (id: string, name: string, [x, z]: P2, r = 1.8, hold = 0, o: Partial<Interactable> = {}): Interactable => ({ id, name, x, z, r, hold, stages: ST, place: true, ...o });
@@ -56,14 +56,14 @@ export const H1_INTERACT: Interactable[] = [
   P('h1_stand', 'Надеть форму и встать на обочине', H1_AT.stand, 2.2, 1.5, { needs: 'h1_plan_quiet', gone: 'h1_go' }),
   P('h1_beacon', 'Зажечь шашку и позвать караван позывным', H1_AT.beacon, 2.2, 2, { needs: 'h1_plan_trick', gone: 'h1_go' }),
   ...PLANS1.map(p => P(`h1_hook_${p}`, 'Прицеп: снять сейф со сцепки', hook1(p).hook, 2.8, 8, { needs: `h1_at_${p}`, gone: 'h1_loose', work: 'hands' })),
-  P('h1_safe', 'Сейф каравана: взяться', [0, 0], 1.7, 0.6, { needs: 'h1_loose', gone: 'h1_home' }),
+  P('h1_safe', 'Сейф каравана: взяться', [0, 0], 2.3, 0.6, { needs: 'h1_loose', gone: 'h1_home' }),
   P('h1_pick', 'Сейф: вскрыть замок отмычкой', [MARTA.drop[0] + 0.9, MARTA.drop[1]], 1.5, 2, { needs: 'h1_home', gone: 'h1_done', pick: true, skill: ['Взлом', 45] }),
   P('h1_boom', 'Сейф: подложить две гранаты', [MARTA.drop[0] - 0.9, MARTA.drop[1]], 1.5, 3, { needs: 'h1_home', gone: 'h1_done', work: 'hands' }),
 ];
 
 const L = (sex: 'm' | 'f', skin: number, hair: string, hairColor: string, suit: string, trim: string, o: Partial<NpcLook> = {}): NpcLook => ({ sex, skin, hair, hairColor, suit, trim, ...o });
 export const H1_DWELLERS = [
-  { id: 'h1_marta', name: 'Марта Копейка', x: MARTA.at[0], z: MARTA.at[1], yaw: Math.PI / 2, talk: true, show: 'h1_unlocked', look: L('f', 2, 'Hair_SimpleParted', '#5a4a40', '#5F5B54', '#C39A3E', { mood: 'stern', height: 0.96, build: 0.5, dirt: 0.3 }) },
+  { id: 'h1_marta', name: 'Марта Копейка', x: MARTA.at[0] + 0.25, z: MARTA.at[1], yaw: Math.PI / 2, talk: true, show: 'h1_unlocked', look: L('f', 2, 'Hair_SimpleParted', '#5a4a40', '#5F5B54', '#C39A3E', { mood: 'stern', height: 0.96, build: 0.5, dirt: 0.3 }) },
   { id: 'h1_courier', name: 'Курьер Жетон', x: H1_AT.courier[0], z: H1_AT.courier[1], yaw: Math.PI / 2, talk: true, show: 'h1_cour_on', look: L('m', 1, 'Hair_Buzzed', '#4E2E1E', '#3E4F66', '#C39A3E', { mood: 'worried', height: 0.97, build: 0.3, dirt: 0.4 }) },
   { id: 'h1_post', name: 'Дозорный Счетовод', x: H1_AT.post[0], z: H1_AT.post[1], yaw: -Math.PI / 2, talk: true, show: 'h1_post_on', look: L('m', 3, 'Hair_SimpleParted', '#4E2E1E', '#3E4F66', '#C39A3E', { mood: 'stern', beard: true, height: 1.04, build: 0.8, dirt: 0.1 }) },
   { id: 'h1_senior', name: 'Старший каравана Рябой', x: H1_AT.senior[0], z: H1_AT.senior[1], yaw: 0, talk: true, show: 'h1_senior_on', look: L('m', 2, 'Hair_Buzzed', '#4A3D30', '#3E4F66', '#C39A3E', { mood: 'stern', beard: true, height: 1.05, build: 0.9, dirt: 0.2 }) },

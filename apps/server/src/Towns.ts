@@ -36,6 +36,8 @@ export class Towns {
   readonly m10: M10Quest;
   readonly m12: M12Quest;
   readonly h1: H1Quest;
+  /** Груз ограбления, который несёт игрок */
+  haulOf(id: string) { return [this.h1.haul].find(h => h.at?.by.includes(id)); }
   readonly m13: M13;
   readonly m14: M14;
   readonly story: StoryMissions;

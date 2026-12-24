@@ -1,20 +1,20 @@
 // Ограбление H1 «Золотой Телец» на сервере: подготовка, караван (тягач, прицеп, багги), три способа, сейф, погоня, вскрытие, злость Синдиката.
 // Данные и тексты — packages/shared/src/legends/h1.ts. Зовёт Towns.ts. Провал (отряд пал, все вышли, перезапуск) откатывает к месту засады; снятый сейф остаётся в мире.
-import { CARS, CHASE_V, CONVOY_V, ENEMIES, ES, H1_AT, HEAT_PRICE, INTERACT, LOOT1, MARTA, NEED1, PLANS1, PS, ROUTE1, RUN1, along, floorAt, hook1, levelAt, pathLen, plan1, ready1, type Interactable, type Plan1 } from '@db/shared';
+import { CARS, CONVOY_V, ENEMIES, ES, H1_AT, HEAT_PRICE, INTERACT, LOOT1, MARTA, NEED1, PLANS1, PS, ROUTE1, RUN1, along, floorAt, hook1, levelAt, pathLen, plan1, ready1, type Interactable, type Plan1 } from '@db/shared';
 import type { Enemy, Player, Target, WorldRoom } from '../WorldRoom.ts';
 import type { Mission } from '../Mission.ts';
-import { carPath } from '../CarPath.ts';
+import { Chase } from './Chase.ts';
 import { Haul } from './Haul.ts';
 
 const DT = 1 / 30, MA = 'Марта Копейка', RYA = 'Старший каравана Рябой', POST = 'Дозорный Счетовод', MEN = 'h1_men', TRUCK = 'h1_truck', BUGGY = 'h1_buggy', CHASE = 'h1_chase', GUARD = 'h1_guard', RUNNER = 'h1_runner';
 const SAFE = INTERACT.find(i => i.id === 'h1_safe')!, COUR_BACK = 60;
 type P2 = [number, number];
 export class H1Quest {
-  readonly haul: Haul;
+  readonly haul: Haul; private road1: Chase;
   private d = 0; private waves = 0; private fightT = 0; private waveT = 0; private awayT = 0; private yieldT = 0; private noticeT = 0; private slow = 0;   // караван
-  private chase = 0; private chaseT = 0; private crumbs: P2[] = []; private leg = new Map<number, number>(); private runLeg = 0; private runBack = 0; private head = 0;
+  private chase = 0; private chaseT = 0; private runLeg = 0; private runBack = 0; private head = 0;
   private hail = 0; private duns = 0; private fuse = 0; private by = ''; private queue: [string, string, number][] = []; private wait = 0;
-  constructor(private m: Mission, private r: WorldRoom) { this.haul = new Haul(r, 'h1_haul', 'Сейф'); if (this.f.h1_go && !this.f.h1_loose) this.back(); delete this.f.h1_run; }
+  constructor(private m: Mission, private r: WorldRoom) { this.haul = new Haul(r, 'h1_haul', 'Сейф'); this.road1 = new Chase(r, CHASE, () => this.haul.pos()); if (this.f.h1_go && !this.f.h1_loose) this.back(); delete this.f.h1_run; }
   private get f() { return this.m.flags as Record<string, boolean>; }
   private get w() { return this.r.legends.flags as Record<string, unknown>; }
   private set(...ks: string[]) { for (const k of ks) this.f[k] = true; this.mirror(); this.m.sync(); this.r.saveAll(); }
@@ -76,7 +76,7 @@ export class H1Quest {
   /** Дело сорвалось: караван ушёл, место засады снова ждёт. Вещи и план остаются */
   private back(why = '') {
     const f = this.f; for (const k of ['h1_go', 'h1_stop', 'h1_hot', 'h1_away', 'h1_sent', 'h1_known', 'h1_yield_on', 'h1_gave', 'h1_loose']) delete f[k];
-    this.d = this.waves = this.fightT = this.waveT = this.awayT = this.yieldT = this.noticeT = this.chase = this.chaseT = 0; this.crumbs = []; this.leg.clear(); this.haul?.clear(); if (this.r.enemies) this.drop(MEN, TRUCK, BUGGY, CHASE);
+    this.d = this.waves = this.fightT = this.waveT = this.awayT = this.yieldT = this.noticeT = this.chase = this.chaseT = 0; this.road1.clear(); this.haul.clear(); if (this.r.enemies) this.drop(MEN, TRUCK, BUGGY, CHASE);
     this.mirror(); if (why) { this.say(MA, why); this.m.sync(); }
   }
   private go() { this.back(); this.set('h1_go'); this.say(MA, { loud: 'Шипы лежат? Тогда за насыпь и ждите. Идут с востока.', quiet: 'Спину ровно, лицо скучное. Синдикат узнаёт своих по скуке.', trick: 'Дымит? Хорошо. Я бы сама остановилась.' }[this.plan!]); }
@@ -121,30 +121,28 @@ export class H1Quest {
   private battle(p: Plan1, end: { x: number; z: number; yaw: number }) {
     this.fightT += DT; const left = this.mine(MEN).length, gap = this.fightT - this.waveT, sizes = p === 'loud' ? [3, 3] : p === 'quiet' ? [2, 2] : [2];
     if (this.waves < sizes.length && (this.waves === 0 ? gap > 0.6 : left <= 1 && gap > 7 || gap > 25)) { this.men(this.n(sizes[this.waves]), false, end.x, end.z, end.yaw); if (this.waves) this.m.say(RYA, 'Вторая смена, из прицепа! Сейф не отдавать!'); this.waves++; this.waveT = this.fightT; }
-    if (this.waves === sizes.length && p !== 'trick' && gap > 22) { this.waves++; const s = along(ROUTE1[p], 0); this.put(CHASE, 'synd_buggy', s.x, s.z).yaw = s.yaw; this.m.say(MA, 'К ним багги с Заставы. Снимайте сейф и уезжайте, всех не перестреляете.'); this.crumbs = [...ROUTE1[p].slice(1), hook1(p).drop]; }
+    if (this.waves === sizes.length && p !== 'trick' && gap > 22) { this.waves++; const s = along(ROUTE1[p], 0); this.put(CHASE, 'synd_buggy', s.x, s.z).yaw = s.yaw; this.m.say(MA, 'К ним багги с Заставы. Снимайте сейф и уезжайте, всех не перестреляете.'); this.road1.crumbs = [...ROUTE1[p].slice(1), hook1(p).drop]; }
   }
   private unhitch() {
     const p = this.plan; if (!p || this.f.h1_loose) return; const h = hook1(p), clean = !this.f.h1_hot;
-    this.w.h1_end = p === 'trick' && this.f.h1_gave ? 'give' : clean ? 'clean' : 'war'; this.m.dropTalk('h1_senior'); this.haul.place(...h.drop); this.chase = 0; this.chaseT = 0; if (this.crumbs.length < 2) this.crumbs = [...ROUTE1[p].slice(1), h.drop];
+    this.w.h1_end = p === 'trick' && this.f.h1_gave ? 'give' : clean ? 'clean' : 'war'; this.m.dropTalk('h1_senior'); this.haul.place(...h.drop); this.chase = 0; this.chaseT = 0; if (this.road1.crumbs.length < 2) this.road1.clear([...ROUTE1[p].slice(1), h.drop]);
     this.r.giveXp(500, 'Сейф снят с прицепа'); this.set('h1_loose'); this.say(MA, clean ? 'Тихо и чисто. Теперь в машину, пока они не пересчитали прицепы.' : 'Есть! Грузите и ко мне, на поддон.'); this.noticeT = clean ? 30 : 0;
   }
 
   // ——— дорога домой ———
   private road() {
     const at = this.haul.pos(), p = this.plan; if (!at || !p) { this.back(); return; } const h = hook1(p), far = Math.hypot(at[0] - h.drop[0], at[1] - h.drop[1]), home = Math.hypot(at[0] - MARTA.drop[0], at[1] - MARTA.drop[1]);
-    if (!this.crumbs.length) this.crumbs = [...ROUTE1[p].slice(1), h.drop, ...(far > 25 ? carPath(...h.drop, at[0], at[1]) ?? [] : [])];   // игру загрузили посреди дороги
-    const last = this.crumbs[this.crumbs.length - 1]; if (Math.hypot(at[0] - last[0], at[1] - last[1]) > 4) { this.crumbs.push([at[0], at[1]]); }
+    this.road1.trail(at, [...ROUTE1[p].slice(1), h.drop]);
     if (!this.f.h1_hot && !this.f.h1_gave && this.noticeT > 0 && (this.noticeT -= DT) <= 0) { this.m.say(RYA, 'Сейф! Где сейф?! Заводи!'); if (this.near([h.end.x, h.end.z], 25).length) { delete this.f.h1_loose; this.alarm('Вот они! Огонь!'); this.f.h1_loose = true; this.w.h1_end = 'war'; this.m.sync(); } }
+    if (far > 130 && this.mine(TRUCK).length) this.drop(TRUCK, BUGGY, MEN);   // караван остался далеко позади
     const waves = this.w.h1_end === 'give' ? 1 : 2, alive = this.mine(CHASE).length; this.chaseT += DT;
     if (this.chase < waves && far > 40 && home > 110 && (this.chase === 0 || !alive && this.chaseT > 9 || this.chaseT > 40)) {
-      this.chase++; this.chaseT = 0; const from = Math.max(0, this.back100()), n = this.n(1 + (this.r.players.size > 1 ? 1 : 0)); this.drop(TRUCK, BUGGY);
-      for (let i = 0; i < n; i++) { const c = this.crumbs[Math.max(0, from - i * 3)], e = this.put(CHASE, 'synd_buggy', c[0], c[1]); this.leg.set(e.id, Math.max(1, from - i * 3 + 1)); }
+      this.chase++; this.chaseT = 0; const n = this.n(this.r.players.size > 1 ? 2 : 1);
+      this.road1.send(n, this.w.h1_end === 'give' ? [] : this.mine(BUGGY).slice(0, n));   // уцелевшие багги каравана срываются с места, остальные подъезжают по следу
       this.say(MA, this.chase === 1 ? 'За вами хвост! Один рулит, второй стреляет. Не останавливайтесь.' : 'Ещё машины! Дотяните до меня, сюда они не сунутся.');
     }
     if (home < 8 && !(this.haul.at!.by.length && home > 3.5)) { const h = this.haul.at!, c = h.car ? this.r.garage.cars.find(c => c.id === h.car) : null; if (!c || Math.hypot(c.s.vx, c.s.vz) < 2) this.arrive(); }
   }
-  /** Точка следа примерно в ста метрах позади груза */
-  private back100() { let d = 0, i = this.crumbs.length - 1; for (; i > 0 && d < 100; i--) d += Math.hypot(this.crumbs[i][0] - this.crumbs[i - 1][0], this.crumbs[i][1] - this.crumbs[i - 1][1]); return i; }
   private arrive() {
     this.haul.clear(); this.drop(CHASE, MEN, BUGGY, TRUCK); this.r.giveXp(700, 'Сейф доставлен'); this.set('h1_home'); this.say(MA, 'Ставьте на поддон. Аккуратно! …Красавец. Дальше решайте, кто открывает.');
   }
@@ -168,17 +166,7 @@ export class H1Quest {
     if (e.tag === TRUCK) { e.state = ES.Idle; return true; }
     if (e.passive) { e.state = ES.Idle; return true; }
     if (e.def.id !== 'synd_buggy') return false;
-    if (e.tag === CHASE) this.follow(e);
-    let t: Target | null = null, d = e.def.gun!.far; for (const q of targets) { const k = Math.hypot(q.s.x - e.x, q.s.z - e.z); if (levelAt(q.s.x) === 4 && k < d) { d = k; t = q; } }
-    e.state = ES.Chase; e.target = t?.id ?? ''; if (t) this.r.gunTick(e, t, d, this.r.los(e.x, e.z, t.s.x, t.s.z)); return true;
-  }
-  /** Едет по следу груза; ближе 15 м держит дистанцию */
-  private follow(e: Enemy) {
-    const at = this.haul.pos() ?? this.crumbs[this.crumbs.length - 1]; if (!at || !this.crumbs.length) return; const gap = Math.hypot(at[0] - e.x, at[1] - e.z); if (gap < 15) return;
-    let i = Math.min(this.leg.get(e.id) ?? 1, this.crumbs.length - 1);
-    if (gap > 170 && !this.near([e.x, e.z], 90).length) { i = Math.max(1, this.back100()); [e.x, e.z] = this.crumbs[i - 1]; }
-    const [x, z] = this.crumbs[i], dx = x - e.x, dz = z - e.z, d = Math.hypot(dx, dz), v = Math.min(CHASE_V, 4 + gap * 0.5) * DT; if (d < Math.max(1.5, v)) { this.leg.set(e.id, i + 1); if (d < 0.01) return; }
-    e.x += dx / d * Math.min(d, v); e.z += dz / d * Math.min(d, v); let a = Math.atan2(dx, dz) - e.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); e.yaw += a * Math.min(1, DT * 4);
+    return this.road1.step(e, targets);
   }
   /** Машины каравана — помеха для машин отряда */
   bodies() { return this.mine(TRUCK, BUGGY, CHASE).map((e, i) => ({ id: -10 - i, x: e.x, y: floorAt(e.x, e.z), z: e.z, yaw: e.yaw + Math.PI, def: e.def.id === 'synd_truck' ? CARS.bus : CARS.sand, v: 0 })); }
@@ -188,7 +176,7 @@ export class H1Quest {
     if (e.tag === TRUCK && this.f.h1_stop) this.alarm('Стреляют! К оружию!');
   }
   onKilled(e: Enemy) {
-    if (e.tag === RUNNER) { this.sched(); return; } this.leg.delete(e.id);
+    if (e.tag === RUNNER) { this.sched(); return; } this.road1.forget(e.id);
     if (e.tag === GUARD && this.f.h1_fight_post && !this.mine(GUARD).length) {
       const dun = !!this.f.h1_dun; delete this.f.h1_fight_post; this.duns = dun ? 900 : 0; if (dun) { this.r.legends.set('synd_heat', this.heat - 1); this.r.giveXp(200, 'Дозор разбит'); this.say(MA, this.heat > 0 ? 'Одну строчку долга вычеркнули. Пришлют других, злость ещё не вся.' : 'Всё, списали: Синдикат дешевле закупит новый сейф, чем новый дозор.'); this.mirror(); this.m.sync(); this.r.saveAll(); } else this.set('h1_form_ok');
     }
@@ -198,7 +186,8 @@ export class H1Quest {
   use(p: Player, it: Interactable): string | null {
     const f = this.f; if (it.id === 'h1_trunk' && !f.h1_form_ok) { this.war(); return 'Сундук чужой, и хозяин рядом'; }
     if (it.id === 'h1_boom' && (p.inv.nade ?? 0) < 2) return 'Нужны две гранаты'; if (/^h1_(boom|pick)$/.test(it.id) && this.fuse > 0) return 'Отойдите! Сейчас рванёт';
-    if (it.id === 'h1_safe' && (this.haul.at?.by.length ?? 0) > 1) return 'Вдвоём уже несут'; return null;
+    if (it.id === 'h1_safe' && (this.haul.at?.by.length ?? 0) > 1) return 'Вдвоём уже несут';
+    if (it.id === 'h1_safe') { const c = this.r.garage.cars.find(c => c.id === this.haul.at?.car); if (c && Math.hypot(c.s.vx, c.s.vz) > 1.5) return 'Сначала пусть машина остановится'; } return null;
   }
   complete(p: Player, id: string) {
     const f = this.f; if (id.startsWith('h1_hook_')) { this.unhitch(); return; }
@@ -230,7 +219,7 @@ export class H1Quest {
     }
   }
   foesLost() {
-    const f = this.f; this.leg.clear(); this.runBack = f.h1_run ? 3 : 0; this.think = 0;
+    const f = this.f;  this.runBack = f.h1_run ? 3 : 0; this.think = 0;
     if (f.h1_go && !f.h1_loose) { this.back(); this.m.sync(); return; }
     if (f.h1_loose && !f.h1_home) { if (this.r.players.size) { this.back('Сейф увезли обратно. Караван пойдёт снова, место вы знаете.'); this.m.sync(); } else { this.chase = 0; this.chaseT = 0; } }
   }

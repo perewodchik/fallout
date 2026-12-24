@@ -29,6 +29,7 @@ import { Dream163 } from './Dream163';
 import { Salvage } from './Salvage';
 import { BottleTree } from './BottleTree';
 import { Volna } from './Volna';
+import { Heists } from './Heists';
 import { VaultWalls } from './VaultWalls';
 import { TagDeclutter } from './TagDeclutter';
 import { Plateau, OffPlateau } from './Plateau';
@@ -107,7 +108,7 @@ export function Level() {
       
       <Marks />
       <Lower />
-      <OnLevel n={4}><OffPlateau><Surface /><Salvage /><Volna /><BottleTree /><Surface174 /><Surface12 /><SurfaceDam /><SurfaceHotel /><SurfaceTower /></OffPlateau><Plateau /><TagDeclutter /></OnLevel>
+      <OnLevel n={4}><OffPlateau><Surface /><Salvage /><Volna /><BottleTree /><Surface174 /><Surface12 /><SurfaceDam /><SurfaceHotel /><SurfaceTower /><Heists /></OffPlateau><Plateau /><TagDeclutter /></OnLevel>
       <RedBarrels />
       <Home67 />
       <OnLevel n={6}><Vault156 /><VaultWalls id="156" /></OnLevel>

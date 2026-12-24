@@ -50,3 +50,6 @@
 
 ## kazuma — https://poly.pizza/u/kazuma
 - `vehicles/strekoza.glb` — Helicopter (CC0 1.0, https://poly.pizza/m/EQJ2MECUbx), перекрашен в игре, винт крутится отдельно
+
+## CreativeTrio — https://poly.pizza/u/CreativeTrio
+- `props/safe.glb` — Safe (CC0 1.0, https://poly.pizza/m/N4egHD2Vms): сейф каравана «Золотой Телец» (Heists.tsx), перекрашен в игре

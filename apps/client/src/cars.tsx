@@ -5,6 +5,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { garageShut, fireCarDead, FIRE_CAR, FIRE_CAR_DEAD, CARS, CAR_ENTER, CAR_FIX, PS, RAMPS, carLocal, carSpeed, groundAt, levelAt, roughAt, terrainAt, type CarType } from '@db/shared';
 import { carModel } from './carModels';
+import { hauling } from './haulView';
 import { look, kb } from './input';
 import { flagOn, net, type CarView } from './net';
 import { useUI } from './store';
@@ -49,7 +50,7 @@ base *= 1. - uHurt * .6 * smoothstep(.35, .75, n3(P * 1.7 + 4.)); diffuseColor.r
   return m;
 }
 const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial(o);
-const MAT = {
+export const MAT = {
   chrome: std({ color: '#d9d6cc', metalness: 1, roughness: 0.17, envMapIntensity: 1.3 }), dark: std({ color: '#1b1a18', roughness: 0.8 }), tyre: std({ color: '#171614', roughness: 0.95 }),
   glass: std({ color: '#9fb3ae', metalness: 0.1, roughness: 0.06, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.6 }),
   head: std({ color: '#fff6dc', emissive: '#ffedb8', emissiveIntensity: 0.5, roughness: 0.2 }), tail: std({ color: '#8e1410', emissive: '#ff2a18', emissiveIntensity: 0.25, roughness: 0.3 }),
@@ -136,9 +137,9 @@ export const nearCar = () => chosen<CarView>('car');
 source('car', () => { const c = levelAt(net.me.x) === 4 ? closestCar() : null; return c ? [{ x: c.view.x, z: c.view.z, d: carGap, v: c }] : []; });
 let carGap = 0;
 function closestCar(): CarView | null {
-  if (net.vitals.state !== PS.Ok || net.vitals.carrying || net.seatOf(net.id)) return null; let best: CarView | null = null, bd = CAR_ENTER, bad = true;
+  if (net.vitals.state !== PS.Ok || net.vitals.carrying && !hauling() || net.seatOf(net.id)) return null; let best: CarView | null = null, bd = CAR_ENTER, bad = true;
   for (const c of net.cars.values()) {
-    if (c.view.fire || !c.view.seats.includes(0) || garageShut(c.view, net.me)) continue; const d = CARS[c.type], [a, b] = carLocal(c.view, net.me.x, net.me.z), g = Math.hypot(Math.max(0, Math.abs(a) - d.hw), Math.max(0, Math.abs(b) - d.hl));
+    if (c.view.fire || !c.view.seats.includes(0) && !hauling() || garageShut(c.view, net.me)) continue; const d = CARS[c.type], [a, b] = carLocal(c.view, net.me.x, net.me.z), g = Math.hypot(Math.max(0, Math.abs(a) - d.hw), Math.max(0, Math.abs(b) - d.hl));
     const no = carDead(c.id); if (g < CAR_ENTER && (g < bd ? !no || bad : bad && !no)) { bd = carGap = g; best = c; bad = no; }   // машина на ходу важнее сломанной
   }
   return best;
@@ -329,7 +330,7 @@ export function Cars() {
 let satAt = 0;
 export function CarHud() {
   const seat = net.seatOf(net.id ?? ''); if (net.panel || net.dlg.node || useUI.getState().pip) return null;
-  if (!seat) { const c = levelAt(net.me.x) === 4 ? nearCar() : null; satAt = performance.now(); return c ? <div className="prompt carprompt"><kbd>{kb('KeyE')}</kbd> {carDead(c.id) ? FIRE_CAR_DEAD : <>{c.view.seats[0] ? 'сесть пассажиром' : 'за руль'}: {CARS[c.type].name}</>}</div> : null; }
+  if (!seat) { const c = levelAt(net.me.x) === 4 ? nearCar() : null; satAt = performance.now(); return c ? <div className="prompt carprompt"><kbd>{kb('KeyE')}</kbd> {carDead(c.id) ? FIRE_CAR_DEAD : hauling() ? <>погрузить {hauling()!.acc}: {CARS[c.type].name}</> : <>{c.view.seats[0] ? 'сесть пассажиром' : 'за руль'}: {CARS[c.type].name}</>}</div> : null; }
   const [c, i] = seat, d = CARS[c.type], f = c.frames[c.frames.length - 1], v = Math.round(Math.abs(poses.get(c.id)?.speed ?? 0) * 3.6), nitro = net.drive?.s.nitro ?? f.nitro, steel = net.inv.items[CAR_FIX.item] ?? 0;
   const bar = (k: number, n = 14) => <span className="segs">{Array.from({ length: n }, (_, j) => <i key={j} className={j < Math.round(k * n) ? 'on' : ''} />)}</span>;
   return (

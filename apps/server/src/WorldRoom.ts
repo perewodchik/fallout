@@ -1166,7 +1166,7 @@ export class WorldRoom extends Room {
     for (const p of this.players.values()) {
       if (p.frozen && p.frozenUntil && nowWall > p.frozenUntil) { p.frozen = false; p.frozenUntil = 0; }
       // перегруз — без бега и прыжков (множитель < 1); то же правило в предсказании клиента
-      const mul = p.frozen || p.carriedBy || p.ride ? 0 : p.state === PS.Ok ? (p.carrying === HAUL ? haulMul(this.mission?.towns.h1.haul.at ?? null) : p.carrying ? CARRY_SPEED : Math.min(this.power.speed(p), invWeight(p.inv) > this.power.carry(p) ? 0.999 : 1)) : p.state === PS.Down ? DOWNED_SPEED : 0;
+      const mul = p.frozen || p.carriedBy || p.ride ? 0 : p.state === PS.Ok ? (p.carrying === HAUL ? haulMul(this.mission?.towns.haulOf(p.id)?.at ?? null) : p.carrying ? CARRY_SPEED : Math.min(this.power.speed(p), invWeight(p.inv) > this.power.carry(p) ? 0.999 : 1)) : p.state === PS.Down ? DOWNED_SPEED : 0;
       const radEff = radEffects(p.rads);
       for (let n = 0; n < MAX_INPUTS_PER_TICK && p.queue.length; n++) {
         const raw = p.queue.shift()!;
