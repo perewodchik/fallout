@@ -6,13 +6,14 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { ES, NPCS, V189, V189_BOXES, V189_PLUG_BOX, ROOMS189_1, ROOMS189_2, HOTEL_CZ, ceil189, levelAt, setV189Doors, type Box, type Room189 } from '@db/shared';
+import { ES, NPCS, V189, V189_BOXES, V189_PLUG_BOX, BANKERS189, ROOMS189_1, ROOMS189_2, HOTEL_CZ, ceil189, levelAt, setV189Doors, type Box, type Room189 } from '@db/shared';
 import { net } from './net';
 import { Build, M, MP, Static, Stencil, Poster, doorway, tube, wall, wallsIn, type Mat, type Style, type V3 } from './Vault';
 import { SNpc } from './Surface';
 import { on } from './Points';
 import { useVaultsState } from './VaultsExtra';
 import { VaultSign } from './VaultSign';
+import { HelperBot, type HelperLook } from './Figures';
 import { PAL } from './style/palette';
 
 const noRay = () => {};
@@ -160,20 +161,16 @@ function furniture(b: Build, f: Box) {
     }
     case 'crate': b.box('crateBox', x, h / 2, z, w, h, d); b.box('wood', x, h - 0.04, z, w + 0.04, 0.08, d + 0.04); b.box('gold', x, h / 2, z, w + 0.02, 0.06, d + 0.02); break;
     case 'frame': {
-      // Банкомёт-охранник рамки досмотра (ар-деко стойка с оптическим сканером, латунной короной и датчиком)
-      const faceZ = z < -48 ? 1 : -1;
-      b.cyl('dark', x, 0.1, z, 0.24, 0.2, undefined, 0.2, 8);
-      b.cyl('emerald', x, 0.9, z, 0.18, 1.4, undefined, 0.16, 8);
-      for (const ry of [0.35, 1.15, 1.62]) b.torus('gold', x, ry, z, 0.18, 0.022, [H, 0, 0]);
-      // грудной щиток банкомёта с щелью приёмника и шкалой
-      b.box('gold', x, 1.25, z + faceZ * 0.17, 0.26, 0.34, 0.06);
-      b.box('black', x, 1.32, z + faceZ * 0.205, 0.18, 0.12, 0.02);
-      b.box('lampG', x, 1.32, z + faceZ * 0.22, 0.12, 0.03, 0.01);
-      // голова-башенка с линзой и маячком
-      b.cyl('steel', x, 1.84, z, 0.15, 0.34, undefined, 0.13, 12);
-      b.sphere('amber', x, 1.86, z + faceZ * 0.13, 0.065);
-      b.cyl('gold', x, 2.18, z, 0.16, 0.34, undefined, 0.1, 10);
-      b.sphere('lampG', x, 2.4, z, 0.075);
+      if (w > 0.5) {   // лоток для оружия: столик под сукном, бортик, сданный револьвер и бирки
+        for (const a of [-1, 1]) for (const c of [-1, 1]) b.cyl('gold', x + a * (w / 2 - 0.05), h / 2, z + c * (d / 2 - 0.05), 0.022, h);
+        b.box('wood', x, h - 0.03, z, w, 0.06, d); b.box('emerald', x, h + 0.006, z, w - 0.08, 0.012, d - 0.08);
+        for (const c of [-1, 1]) { b.box('wood', x, h + 0.04, z + c * (d / 2 - 0.02), w, 0.08, 0.04); b.box('wood', x + c * (w / 2 - 0.02), h + 0.04, z, 0.04, 0.08, d - 0.08); }
+        b.box('steel', x - 0.02, h + 0.03, z - 0.08, 0.05, 0.035, 0.26, [0, 0.5, 0]); b.box('wood', x - 0.12, h + 0.03, z + 0.02, 0.13, 0.03, 0.05, [0, 0.3, 0]); b.box('cream', x + 0.12, h + 0.015, z + 0.1, 0.08, 0.004, 0.05, [0, 0.4, 0]);
+        break;
+      }
+      const faceZ = z < -48 ? 1 : -1;   // стойка рамки: сами банкомёты стоят рядом (Bankers)
+      b.box('dark', x, 0.06, z, 0.35, 0.12, 0.3); b.box('emerald', x, 1.26, z, 0.26, 2.3, 0.14); b.box('gold', x, 1.26, z + faceZ * 0.075, 0.08, 2.2, 0.02);
+      for (const ry of [0.5, 1.1, 1.7]) b.box('lampG', x, ry, z + faceZ * 0.09, 0.03, 0.2, 0.01);
       // перекладина рамки досмотра над проходом (рисуется один раз от северной стойки)
       if (faceZ > 0) {
         b.box('emerald', x, 2.52, -48, 0.28, 0.22, 3.25);
@@ -437,6 +434,11 @@ function Automat() {
 }
 
 /** Робот-банкомёт за стойкой бара «Последняя ставка»: перебирает жетоны и подаёт поднос */
+const BANKER: HelperLook = { h: 1.75, main: PAL.navy, joints: PAL.mustard, eyes: PAL.amber,
+  hat: b => { b.cyl('dark', 0, -0.03, 0, 0.36, 0.03, undefined, 0.36, 28); b.cyl('dark', 0, 0.08, 0, 0.24, 0.2, undefined, 0.26, 28); b.cyl('gold', 0, 0.01, 0, 0.247, 0.045, undefined, 0.247, 28); },
+  chest: b => { b.box('gold', 0, 0, 0.27, 0.2, 0.12, 0.03); b.box('black', 0, 0.01, 0.288, 0.14, 0.025, 0.01); } };
+/** Банкомёты у рамки досмотра: стоят по бокам прохода, провожают игрока головой */
+function Bankers() { return <>{BANKERS189.map(([x, z]) => <group key={z} position={[x, 0, z]} rotation-y={-H}><HelperBot look={BANKER} watch /></group>)}</>; }
 function BankBotBar() {
   const head = useRef<THREE.Group>(null!), tray = useRef<THREE.Group>(null!);
   const makeBase = useMemo(() => (b: Build) => {
@@ -617,7 +619,7 @@ export function Vault189() {
     <Static make={make189} top={4.4} />
     <Colliders189 />
     <group ref={g => { if (g) tier.current[0] = g; }}>
-      <BankBotBar />
+      <BankBotBar /><Bankers />
       <VaultSign text="ЧЁТ-НЕЧЕТ" pos={[1795, 4.2, -38.25]} rot={Math.PI} w={6} h={1.1} bg={PAL.rustDark} neon={PAL.neonRed} />
       <VaultSign text="КАССА · ДОСМОТР" pos={[1776, 3.2, -44.25]} rot={Math.PI} w={3.2} h={0.45} />
       <VaultSign text="БАР «ПОСЛЕДНЯЯ СТАВКА»" pos={[1807.75, 3.1, -48]} rot={-H} w={4.2} h={0.5} />

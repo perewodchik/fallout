@@ -10,6 +10,7 @@
 - `creatures/wolf.glb`, `crab.glb`, `bat.glb`, `stag.glb`, `robots/robot_gunner.glb`, `robot_flyer.glb`, `robot_large.glb` — животные и роботы Quaternius (страницы Poly Pizza; получены из npm-пакета `@netforge/asset-library-files`)
 
 ## Kenney — https://kenney.nl
+- `robots/robot_helper.glb` — RobotExpressive, Tomás Laulhé (Quaternius), выражения лица — Don McCurdy; CC0 1.0 (https://github.com/mrdoob/three.js/tree/dev/examples/models/gltf/RobotExpressive); перекрашен, шапки и детали свои: «Нянька» 163-го, банкомёты 189-го
 - `robots/turret_double.glb` — турель (Poly Pizza; из npm-пакета `@netforge/asset-library-files`)
 
 ## Poly Haven — https://polyhaven.com

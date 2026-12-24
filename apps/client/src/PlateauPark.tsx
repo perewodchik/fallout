@@ -18,6 +18,8 @@ import { net } from './net';
 import { audioGraph } from './sfx';
 import { SKY } from './Sky';
 import { Inst, type P as InstP } from './Surface';
+import type { Build } from './Vault';
+import { BronzeMan } from './Figures';
 
 const P = PLATEAU, Pr = P.prospect, TAU = Math.PI * 2;
 const mix = (a: string, b: string, k: number) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString();
@@ -774,8 +776,10 @@ function Trees() {
 }
 
 // ——— сквер Дирекции ———
-/** Памятник Главному конструктору: гранитный постамент с латунной доской, бронзовая фигура в пальто, правая рука поднимает
- *  модель Шпиля, левая прижимает свиток чертежей; вокруг — клумба, гранитное кольцо и дорожки к проходам в изгороди (чистые высоты без мерцания — #195) */
+/** Памятник Главному конструктору: гранитный постамент с латунной доской, бронзовый человек (BronzeMan) в костюме, правая рука поднимает
+ *  модель Шпиля; вокруг — клумба, гранитное кольцо и дорожки к проходам в изгороди (чистые высоты без мерцания — #195) */
+const SPIRE_TOY = (b: Build) => { b.cyl('gold', 0, 0.14, 0.02, 0.09, 0.05, undefined, 0.1, 16); b.cyl('gold', 0, 0.4, 0.02, 0.02, 0.5, undefined, 0.07, 12); b.sphere('gold', 0, 0.68, 0.02, 0.05); };
+function Director() { return <group position={[W(DIRECTOR_SQ.x), DIRECTOR_SQ.plinthH, DIRECTOR_SQ.z]}><BronzeMan h={1.25} hold={SPIRE_TOY} /></group>; }
 function makeDirector(k: Kit) {
   const D = DIRECTOR_SQ, x = W(D.x), z = D.z, [x0, x1, z0, z1] = [-20, -6, -24, -2];
   // непересекающиеся кольца на y = 0.055 (зазор 2.5 см над газоном 0.03)
@@ -789,14 +793,6 @@ function makeDirector(k: Kit) {
   // постамент
   const p = D.plinth, H = D.plinthH; k.box(K('granite'), x, 0.15, z, p + 0.5, 0.3, p + 0.5); k.box(K('granite'), x, 0.3 + (H - 0.5) / 2, z, p, H - 0.5, p); k.box(K('granite'), x, H - 0.1, z, p + 0.2, 0.2, p + 0.2);
   k.box('gold', x, 1.1, z + p / 2 + 0.01, 0.9, 0.5, 0.02);
-  // фигура (бронза), лицом на юг — к Шпилю и аллее
-  const b = H, bz = (dz: number) => z + dz;
-  for (const s of [-1, 1]) k.cyl(K('bronze'), x + s * 0.13, b + 0.45, bz(0), 0.09, 0.9, 0.11, 10);
-  k.cyl(K('bronze'), x, b + 0.75, bz(0), 0.26, 0.9, 0.38, 14);   // полы пальто
-  k.cyl(K('bronze'), x, b + 1.42, bz(0), 0.24, 0.6, 0.22, 14); k.sphere(K('bronze'), x, b + 1.88, bz(0), 0.15);
-  rod(k, 'bronze', [x + 0.24, b + 1.62, z], [x + 0.36, b + 2.35, z + 0.05], 0.06, 8);   // правая рука вверх
-  k.cyl('gold', x + 0.37, b + 2.62, z + 0.05, 0.02, 0.5, 0.11, 8); k.sphere('gold', x + 0.37, b + 2.9, z + 0.05, 0.07);
-  rod(k, 'bronze', [x - 0.24, b + 1.62, z], [x - 0.3, b + 1.2, z + 0.18], 0.055, 8); k.cyl(K('bronze'), x - 0.28, b + 1.18, z + 0.22, 0.06, 0.55, 0.06, 8, [0, 0, 1.3]);
 }
 
 // ——— стриженые кусты ———
@@ -954,6 +950,6 @@ export function PlateauPark() {
   return <>
     {built.meshes.map((m, i) => <primitive key={i} object={m} />)}
     <primitive object={built.jm} /><primitive object={built.sm} /><primitive object={spray.pts} />
-    <Wheel /><Carousel /><Swings /><Trees /><Ducks /><Electro /><Beds />
+    <Wheel /><Carousel /><Swings /><Trees /><Ducks /><Electro /><Beds /><Director />
   </>;
 }
