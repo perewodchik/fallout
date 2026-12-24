@@ -41,6 +41,7 @@ import { SLUM_BOXES } from './legends/slums.ts';
 import { PROSPEKT_BOXES } from './legends/prospekt.ts';
 import { REGIONS12T, T12_BOXES, KUPOL_BOXES, in15, in16 } from './legends/m12.ts';
 import { HOTEL_BOXES, REGIONS14, ZENIT_BOXES, ceil14, in14 } from './legends/m10.ts';
+import { H1_BOXES } from './legends/h1.ts';
 import { DAM_BOXES, HALL13_BOXES, REGION13, ceil13, in13 } from './legends/m14.ts';
 import { V12_BOXES, V12_REGIONS, GATES12, ceil12, in12 } from './vaults/v12.ts';
 import { V174_BOXES, V174_REGIONS, NZ_DOOR, CRACK174, ceil174, in174 } from './vaults/v174.ts';
@@ -122,7 +123,7 @@ const LEVEL2: Box[] = [
 ];
 
 const STATIC: Box[] = [
-  ...LEVEL3, ...LEVEL2, ...SURFACE_BOXES, ...PLATEAU_BOXES, ...PROSPEKT_BOXES, ...OPENING_BOXES, ...ENTRY_BOXES, ...SLUM_BOXES, ...EXPO_TOP_BOXES, ...V156_BOXES, ...V189_BOXES, ...V163_BOXES, ...HALL_BOXES, ...V174_BOXES, ...V12_BOXES, ...DAM_BOXES, ...HALL13_BOXES, ...ZENIT_BOXES, ...HOTEL_BOXES, ...KUPOL_BOXES, ...T12_BOXES, ...BARREL_BOXES,
+  ...LEVEL3, ...LEVEL2, ...SURFACE_BOXES, ...H1_BOXES, ...PLATEAU_BOXES, ...PROSPEKT_BOXES, ...OPENING_BOXES, ...ENTRY_BOXES, ...SLUM_BOXES, ...EXPO_TOP_BOXES, ...V156_BOXES, ...V189_BOXES, ...V163_BOXES, ...HALL_BOXES, ...V174_BOXES, ...V12_BOXES, ...DAM_BOXES, ...HALL13_BOXES, ...ZENIT_BOXES, ...HOTEL_BOXES, ...KUPOL_BOXES, ...T12_BOXES, ...BARREL_BOXES,
   // атриум 36 × 22: северная стена с проёмом гермодвери (x −3,6…3,6)
   W(-11.05, -11.25, 14.9, 0.5), W(11.05, -11.25, 14.9, 0.5), ...[-1, 1].map(s => W(s * 4.95, -10.6, 0.7, 1.1, 'pillar', 7)),   // пилоны у гермодвери с трубами (Vault.tsx)
   W(-17.75, 5.2, 0.5, 0.6, 'console', 1.1), W(6.1, 18.3, 0.7, 0.7, 'pillar', 1.4),   // щиток у западной стены, глобус смотрителя

@@ -3,7 +3,7 @@
 import {
   ACHIEVEMENTS, ACH_BY_ID, ALL_ACH_TITLES, BASE_SHAME_BOARD, BASE_TROPHY_WALL,
   COLLECTION_BY_ID, COLLECTION_ITEM_BY_ID, COLLECTION_SETS, COLLECTIBLE_TAPE_IDS,
-  DAY_MINUTES, EVSEY_DISCOVERIES, EVSEY_MAP_PINS, PS, RIVER,
+  DAY_MINUTES, EVSEY_DISCOVERIES, EVSEY_MAP_PINS, HAUL, PS, RIVER,
   achRewardText, emptyAchProgress, emptyWorldAch, floorAt, inPlateau,
   isCollectionSetComplete, levelAt, sanitizeAchProgress, sanitizeWorldAch, unlockedTitlesOf,
   type AchProgressSave, type CollectionFindRecord, type CollectionSetId,
@@ -660,7 +660,7 @@ export class Achievements {
 
     for (const p of players) {
       // Перенос на плече 100 м за раз (№1 «Мешок картошки»)
-      if (p.carrying && p.state === PS.Ok) {
+      if (p.carrying && p.carrying !== HAUL && p.state === PS.Ok) {
         const tr = this.carryTrack.get(p.id);
         if (!tr) {
           this.carryTrack.set(p.id, { x: p.s.x, z: p.s.z, dist: 0 });

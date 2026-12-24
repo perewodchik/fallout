@@ -1,6 +1,6 @@
 // Машины на сервере: посадка и места, езда (физика — shared/vehicles.ts), удары, наезды, прочность, пожар и взрыв, ремонт.
 // Водитель предсказывает свою машину сам; остальные видят её по снимкам. См. docs/systems/vehicles.md
-import { skillValue, carNpcs, garageShut, fireCarDead, FIRE_CAR, FIRE_CAR_DEAD, CARS, CAR_BACK, CAR_ENTER, CAR_FIX, CAR_FUSE, CH1_LAST, ES, IDLE_CAR, INPUT_DT, NPCS, PARKING, PS, SERVER_HZ, WORLD, blastDamage, carBlobs, carLocal, carObstacles, carSpeed, carState, carStep, crashDamage,
+import { skillValue, carNpcs, garageShut, fireCarDead, FIRE_CAR, FIRE_CAR_DEAD, HAUL, CARS, CAR_BACK, CAR_ENTER, CAR_FIX, CAR_FUSE, CH1_LAST, ES, IDLE_CAR, INPUT_DT, NPCS, PARKING, PS, SERVER_HZ, WORLD, blastDamage, carBlobs, carLocal, carObstacles, carSpeed, carState, carStep, crashDamage,
   floorAt, levelAt, terrainAt, pushFromCar, pushOut, ramDamage, seatPos, type Blob, type CarDef, type CarInput, type CarState, type CarType, type SnapCar } from '@db/shared';
 import type { Player, WorldRoom } from './WorldRoom.ts';
 
@@ -20,13 +20,14 @@ export class Garage {
   get on() { return (this.room.mission?.stage ?? 0) > CH1_LAST; }
   of(id: string): [Car, number] | null { for (const c of this.cars) { const i = c.seats.indexOf(id); if (i >= 0) return [c, i]; } return null; }
   /** Помехи для машины: остальные машины и жители Пустоши (их не сбить) */
-  blobs(c: Car): Blob[] { return [...this.cars.filter(o => o !== c && !o.gone).flatMap(o => carBlobs(o.s, o.def)), ...(this.jam ? carBlobs(this.jam, this.jam.def) : []), ...this.npcs]; }
-  /** Фургон-глушилка у «Волны» (Efir.ts): в него упираются, как в машину */
-  private get jam() { return this.room.legends?.mednogorsk?.efir.body() ?? null; }
+  blobs(c: Car): Blob[] { return [...this.cars.filter(o => o !== c && !o.gone).flatMap(o => carBlobs(o.s, o.def)), ...this.jam.flatMap(j => carBlobs(j, j.def)), ...this.npcs]; }
+  /** Машины сцен: фургон-глушилка у «Волны» (Efir.ts), караван Синдиката (H1.ts). В них упираются, как в машину */
+  private get jam() { const v = this.room.legends?.mednogorsk?.efir.body(); return [...(v ? [v] : []), ...(this.room.mission?.towns?.h1.bodies() ?? [])]; }
 
   /** E: сесть в ближайшую (первый — за руль), в машине — выйти */
   toggle(p: Player) {
     const mine = this.of(p.id); if (mine) { if (mine[0].held) { this.room.fx.push({ k: 'deny', id: p.id, text: 'На ходу не выйти — машина едет по Серпантину' }); return; } this.leave(p.id); return; }
+    if (p.carrying === HAUL) { this.room.mission?.towns.h1.haul.load(p); return; }   // груз ограбления — в кузов
     if (!this.on || p.state !== PS.Ok || p.carrying || p.carriedBy || p.use || p.ride) return;
     const near = this.cars.filter(c => !c.gone && !c.fuse && !c.held && this.gap(c, p.s.x, p.s.z) < CAR_ENTER && c.seats.includes('') && !garageShut(c.s, p.s)).sort((a, b) => +this.dead(a) - +this.dead(b) || this.gap(a, p.s.x, p.s.z) - this.gap(b, p.s.x, p.s.z))[0];
     if (!near) return;
@@ -132,7 +133,7 @@ export class Garage {
     // сидящие едут вместе с машиной
     for (const c of this.cars) c.seats.forEach((id, i) => { if (!id) return; const p = this.room.players.get(id); if (p) { if (p.state !== PS.Ok) this.leave(id); else this.seat(p, c, i); } else if (this.room.pals.some(l => l.id === id)) { const l = this.room.pals.find(l => l.id === id)!; this.seat(l, c, i); l.s.yaw = c.s.yaw; } else c.seats[i] = ''; });
     carObstacles.length = 0; for (const c of this.cars) if (!c.gone) carObstacles.push({ id: c.id, x: c.s.x, y: c.s.y, z: c.s.z, yaw: c.s.yaw, def: c.def, v: Math.hypot(c.s.vx, c.s.vz) });
-    const jam = this.jam; if (jam) carObstacles.push(jam);
+    carObstacles.push(...this.jam);
   }
   /** Высадить всех и вернуть машины на места (чекпоинт, новая игра) */
   reset() { for (const c of this.cars) this.resetOne(c.id); }

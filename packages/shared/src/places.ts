@@ -44,6 +44,7 @@ import { V163_DWELLERS, V163_INTERACT, V163_DIALOGS } from './vaults/v163.ts';
 import { V12_DWELLERS, V12_INTERACT } from './vaults/v12.ts';
 import { M14_DIALOGS, M14_DWELLERS, M14_INTERACT } from './legends/m14.ts';
 import { M09_DIALOGS, M09_DWELLERS, M09_INTERACT } from './legends/m09.ts';
+import { H1_DIALOGS, H1_DWELLERS, H1_INTERACT } from './legends/h1.ts';
 import { M12_DIALOGS, M12_INTERACT } from './legends/m12.ts';
 import { M10_DIALOGS, M10_DWELLERS, M10_INTERACT } from './legends/m10.ts';
 import { M13_DIALOGS } from './legends/m13.ts';
@@ -379,7 +380,7 @@ export const DWELLERS: Dweller[] = [
   // люди сна Убежища 163: закона и карманов у них нет
   ...V163_DWELLERS,
   ...V174_DWELLERS,
-  ...V12_DWELLERS, ...M14_DWELLERS, ...M09_DWELLERS, ...M10_DWELLERS,
+  ...V12_DWELLERS, ...M14_DWELLERS, ...H1_DWELLERS, ...M09_DWELLERS, ...M10_DWELLERS,
   // залы города «Прогресс»
   ...HALL_DWELLERS,
   // КПП «Серпантин» внизу и верхний пост на плато (въезд только на машине, по пропуску)
@@ -449,7 +450,7 @@ export const PLACE_INTERACT: PlaceUse[] = [
   ...V189_INTERACT,
   ...V163_INTERACT,
   ...V174_INTERACT,
-  ...V12_INTERACT, ...M14_INTERACT, ...M09_INTERACT, ...M10_INTERACT, ...M12_INTERACT,
+  ...V12_INTERACT, ...M14_INTERACT, ...M09_INTERACT, ...M10_INTERACT, ...M12_INTERACT, ...H1_INTERACT,
   ...STORY_INTERACT,
 ];
 
@@ -751,7 +752,7 @@ export const PLACE_DIALOGS: Record<string, Record<string, DlgNode>> = extendTalk
   ...V189_DIALOGS,
   ...V163_DIALOGS,
   ...V174_DIALOGS,
-  ...M13_DIALOGS, ...M14_DIALOGS, ...M09_DIALOGS, ...M10_DIALOGS, ...M12_DIALOGS,
+  ...M13_DIALOGS, ...M14_DIALOGS, ...M09_DIALOGS, ...M10_DIALOGS, ...M12_DIALOGS, ...H1_DIALOGS,
   ...HALL_DIALOGS,
   ...M11_DIALOGS,
   ...EXPO_DIALOGS,

@@ -108,6 +108,11 @@ export const ENEMIES: Record<string, EnemyDef> = {
   postman: { id: 'postman', name: 'Почтарь', level: 1, hp: 95, dt: 4, speed: 2.2, reach: 1.2, windup: 0.5, cooldown: 1.5, dmg: 5, xp: 20, aggro: 0, robot: true, civil: true, h: 1.3, r: 0.45 },
   // Фургон Свидетелей с тарелкой-глушилкой (эфир L10): сам не стреляет, ездит по команде Efir.ts
   jamvan: { id: 'jamvan', name: 'Тарелка-глушилка', level: 6, hp: 190, dt: 1, speed: 0, reach: 0, windup: 0, cooldown: 1, dmg: 0, xp: 60, aggro: 0, robot: true, static: true, h: 3.1, r: 1.25 },
+  // Караван Синдиката (ограбления): тягач и багги водит сервер (legends/H1.ts), багги стреляет на ходу
+  synd_truck: { id: 'synd_truck', name: 'Тягач Синдиката', level: 12, hp: 4000, dt: 14, speed: 0, reach: 0, windup: 0, cooldown: 1, dmg: 0, xp: 0, aggro: 0, robot: true, static: true, h: 2.6, r: 1.5 },
+  synd_buggy: { id: 'synd_buggy', name: 'Багги Синдиката', level: 9, hp: 260, dt: 3, speed: 0, reach: 0, windup: 0, cooldown: 1, dmg: 0, xp: 140, aggro: 60, robot: true, static: true, h: 1.7, r: 1.2,
+    gun: { dmg: 8, rate: 0.55, near: 0, far: 34, acc: 0.38, burst: 4 } },
+  synd_courier: { id: 'synd_courier', name: 'Курьер Жетон', level: 2, hp: 60, dt: 0, speed: 4.7, reach: 1.3, windup: 0.5, cooldown: 1.5, dmg: 1, xp: 5, aggro: 0, human: true },
   mower: { id: 'mower', name: 'Газонокос', level: 1, hp: 90, dt: 4, speed: 2.5, reach: 1.3, windup: 0.2, cooldown: 1.2, dmg: 15, xp: 25, aggro: 0, robot: true, civil: true, h: 0.75, r: 0.5 },
   traffic_bot: { id: 'traffic_bot', name: 'Регулировщик Жезл', level: 1, hp: 115, dt: 5, speed: 4.5, reach: 1.4, windup: 0.4, cooldown: 1.4, dmg: 8, xp: 30, aggro: 0, robot: true, civil: true, h: 1.55, r: 0.45 },
   // Рейдеры пустоши (M02, пригород Солнечные Холмы): самопалы, держат 5–16 м, меткость хуже охраны
