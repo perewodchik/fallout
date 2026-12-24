@@ -101,7 +101,7 @@ source('loot', () => {
     const lock = c.lock && !(c.key && (net.inv.items[c.key] ?? 0) > 0) ? ` (заперто: ${c.lock[0]} ${c.lock[1]}${c.key ? ' или ключ' : ''})` : c.key && (net.inv.items[c.key] ?? 0) > 0 ? ' (есть ключ)' : '';
     add(d, { x: c.x, z: c.z, id: c.id, name: c.name + lock + (c.owner ? ' · чужое' : '') });
   }
-  for (const [id, x, z] of net.drops) { const d = Math.hypot(net.me.x - x, net.me.z - z); if (d < bd) add(d, { x, z, id: `drop:${id}`, name: 'сумка' }, 0.4); }   // после боя сумки лежат и у решётки, и у рычага: дело важнее
+  for (const [id, x, z] of net.drops) { const d = Math.hypot(net.me.x - x, net.me.z - z); if (d < bd) add(d, { x, z, id: `drop:${id}`, name: 'сумка' }, 1.2); }   // после боя сумки лежат и у решётки, и у рычага: дело важнее
   return out;
 });
 /** Костёр, к которому можно подсесть */

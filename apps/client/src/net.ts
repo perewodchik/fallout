@@ -476,5 +476,5 @@ export const net = new Net();
 /** Флаг мира: задания пишут свои флаги в разные места (сюжет — в quest, легенды — в legends), а проверять их надо одинаково */
 export const flagOn = (k: string | undefined): boolean => !!k && (!!net.quest.flags[k] || !!net.legends.flags[k]);
 (window as any).__net = net;   // для автотестов и отладки из консоли
-import('@db/shared').then(m => { (window as any).__nav = m.pathStep; (window as any).__interact = m.INTERACT; });   // навигация через дверные проёмы — для ботов автотестов
+import('@db/shared').then(m => { (window as any).__nav = m.pathStep; (window as any).__interact = m.INTERACT; (window as any).__shared = { INTERACT: m.INTERACT, DIALOGS: m.DIALOGS, WORLD: m.WORLD, PS: m.PS, ES: m.ES, pushOut: m.pushOut, floorAt: m.floorAt, levelAt: m.levelAt, spotOf: m.spotOf, credits14: m.credits14, void12: m.void12, hallAt: m.hallAt }; });   // навигация через дверные проёмы — для ботов автотестов
 onSlots(s => net.room?.send('slots', s));   // назначил слот — браслет на другом экране узнаёт сразу
