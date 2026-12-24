@@ -197,7 +197,7 @@ test('боты 189: двое бродят по случайным точкам, 
     for (let k = 0; k < 60; k++) { px = reg.x0 + 0.8 + rnd() * (reg.x1 - reg.x0 - 1.6); pz = reg.z0 + 0.8 + rnd() * (reg.z1 - reg.z0 - 1.6); if (!WORLD.boxes.some(b => inside(px, pz, b, 0.5))) break; }
     for (const b of [a, c]) {
       b.p.queue.push({ seq: ++b.seq, mx: 0, mz: -1, yaw: rnd() * 6.28, jump: true, sprint: true, crouch: false });
-      if (!go(r, b, px, pz, 0.9, 60)) bad.push(`${b.p.id} → ${reg.id}: ${b.log.at(-1)}`);
+      if (!go(r, b, px, pz, 0.9)) bad.push(`${b.p.id} → ${reg.id}: ${b.log.at(-1)}`);
       const s = b.p.s, wall = WORLD.boxes.find(w => (w.kind === 'wall' || w.kind === 'door') && inside(s.x, s.z, w, -0.05) && s.y < w.h);
       if (wall) bad.push(`${b.p.id} внутри стены (${wall.x}, ${wall.z}) в (${s.x.toFixed(1)}, ${s.z.toFixed(1)})`);
     }
