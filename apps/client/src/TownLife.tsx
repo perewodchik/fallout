@@ -1,5 +1,6 @@
 // Жизнь поселений: дома с окнами и скатными крышами вместо глухих коробок, дворы, рынки, площадки, стоянки.
 // Где что стоит и кто живёт — packages/shared/src/legends/townlife.ts; дом строит house() из Dream163.tsx
+import { Q } from './quality';
 import { useMemo, useRef, type ReactNode } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -373,7 +374,7 @@ const NEAR_FADE = 'if (fract(dot(floor(vMapUv * 96.), vec2(.7548776662, .5698402
 let leafKit: { geo: THREE.BufferGeometry; mat: THREE.MeshStandardMaterial } | null = null;
 function leaves() {
   if (leafKit) return leafKit;
-  const mat = new THREE.MeshStandardMaterial({ map: sprigTex(), vertexColors: true, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.95, envMapIntensity: 0.7 });
+  const mat = new THREE.MeshStandardMaterial({ map: sprigTex(), vertexColors: true, alphaTest: 0.4, alphaToCoverage: Q.shadows, side: THREE.DoubleSide, roughness: 0.95, envMapIntensity: 0.7 });
   mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;').replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\n  ' + NEAR_FADE); };   // изнанка листа освещена так же, как лицо
   mat.customProgramCacheKey = () => 'apple-leaves'; return leafKit = { geo: crownGeo(), mat };
 }

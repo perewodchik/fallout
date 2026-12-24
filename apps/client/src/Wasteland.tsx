@@ -84,9 +84,14 @@ function groundMaterial() {
 #define TG(t, s) textureGrad(t, vW.xz / (s), gDx / (s), gDy / (s))
 uniform vec4 uStreet[${COBBLE.length}]; uniform float uStreetW[${COBBLE.length}]; uniform vec3 uYard[${YARDS.length}];
 uniform sampler2D uNoise; float gn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return texture2D(uNoise, (i + f + .5) / 256.).r; }
-// трещины: границы ячеек — плиты с углами, а не петли; возвращает расстояние до ближайшей трещины
-float crack(vec2 p){ p += vec2(gn(p * 1.9), gn(p * 1.9 + 31.)) * .55; vec2 i = floor(p), f = fract(p); float a = 9., b = 9.;
-  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y), o = textureLod(uNoise, (i + g + .5) / 256., 0.).rg; float d = length(g + o - f); if (d < a) { b = a; a = d; } else b = min(b, d); } return b - a; }
+// трещины: границы ячеек — плиты с углами, а не петли; возвращает расстояние до ближайшей трещины и ширину пикселя поперёк неё.
+// Трещина тоньше пикселя без этой ширины рвалась в пунктир: в один пиксель попадала, в соседний нет, и сглаживание экрана тут не помогает —
+// оно видит только края предметов, а не рисунок внутри шейдера
+vec2 crack(vec2 p, float k){ vec2 px = gDx * k, py = gDy * k, va = vec2(0.), vb = vec2(0.); p += vec2(gn(p * 1.9), gn(p * 1.9 + 31.)) * .55; vec2 i = floor(p), f = fract(p); float a = 9., b = 9.;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y), o = textureLod(uNoise, (i + g + .5) / 256., 0.).rg; vec2 v = g + o - f; float d = length(v); if (d < a) { b = a; vb = va; a = d; va = v; } else if (d < b) { b = d; vb = v; } }
+  vec2 gr = va / max(a, 1e-4) - vb / max(b, 1e-4); return vec2(b - a, (abs(dot(px, gr)) + abs(dot(py, gr))) * 1.3); }
+// линия шириной от hi (начало) до lo (дно), размытая на пиксель px и во столько же раз бледнее
+float seam(float d, float hi, float lo, float px){ return (1. - smoothstep(max(lo - px * .5, 0.), hi + px, d)) * min(1., (hi + lo) / (hi + lo + px)); }
 ` + sh.fragmentShader
       .replace('#include <map_fragment>', `
         vec2 P = vW.xz; gDx = dFdx(P); gDy = dFdy(P); vec3 wDx = dFdx(vW), wDy = dFdy(vW); float n1 = gn(P * .05), n2 = gn(P * .31), n3 = gn(P * 1.7), nf = gn(P * 6.1);
@@ -138,7 +143,7 @@ float crack(vec2 p){ p += vec2(gn(p * 1.9), gn(p * 1.9 + 31.)) * .55; vec2 i = f
         vec2 ruv = (P - uBox.xy) / uBox.zw; vec4 R = (ruv.x > 0. && ruv.y > 0. && ruv.x < 1. && ruv.y < 1.) ? texture2D(uRoad, ruv) : vec4(0.);
         col = mix(col, sandC * vec3(.66, .57, .46) * (.8 + .3 * n3), clamp(R.g * (.8 + .5 * n2), 0., .92));   // накатанная колея
         // асфальт: выгоревший серый, в трещинах и заплатах; по краю — щебень и песок
-        float e = R.r + (n3 - .5) * .36 + (nf - .5) * .34 + (gn(P * 17.) - .5) * .2, as = smoothstep(.47, .53, e);
+        float e = R.r + (n3 - .5) * .36 + (nf - .5) * .34 + (gn(P * 17.) - .5) * .2, ew = min(fwidth(e), .5) * .6, as = smoothstep(.47 - ew, .53 + ew, e);   // кромка не резче пикселя
         if (R.a < .004) col = mix(col, ground * .55 + vec3(.1, .09, .075), smoothstep(.12, .46, e) * .7);
         else {
         float sh = smoothstep(.02, .42, R.a + (n3 - .5) * .22 + (nf - .5) * .16) * (1. - as);
@@ -152,10 +157,10 @@ float crack(vec2 p){ p += vec2(gn(p * 1.9), gn(p * 1.9 + 31.)) * .55; vec2 i = f
         vec3 tar = mix(vec3(lum), tt, .4) * vec3(1.2, 1.14, 1.04) * (.82 + .36 * gn(P * .23)) + .012;
         tar *= mix(1., .62, patchM * .8);
         float crBump = 0.;
-        if (as > .01) { float net = smoothstep(.4, .62, gn(P * .2 + 2.)), big = crack(P * .42), small = crack(P * 1.9 + 3.), wd = .5 + n2;
+        if (as > .01) { float net = smoothstep(.4, .62, gn(P * .2 + 2.)), wd = .5 + n2; vec2 big = crack(P * .42, .42) * wd, small = crack(P * 1.9 + 3., 1.9);
           float bigM = smoothstep(.42, .72, gn(P * .06 + 5.)), brk = smoothstep(.25, .55, gn(P * .8 + 7.));
-          tar *= 1. - .3 * net * gn(P * 2.3); tar = mix(tar, sandC * .62, smoothstep(.07, .02, big * wd) * .45 * bigM);
-          crBump = clamp(smoothstep(.026, .008, big * wd) * bigM * brk + smoothstep(.11, .03, small) * net * .8, 0., 1.);
+          tar *= 1. - .3 * net * gn(P * 2.3); tar = mix(tar, sandC * .62, seam(big.x, .07, .02, big.y) * .45 * bigM);
+          crBump = clamp(seam(big.x, .026, .008, big.y) * bigM * brk + seam(small.x, .11, .03, small.y) * net * .8, 0., 1.);
           tar = mix(tar, vec3(.035, .03, .025), crBump * .85); }
         tar = mix(tar, vec3(.62, .58, .48), smoothstep(.3, .5, R.b) * smoothstep(.42, .62, n3 * .45 + gn(P * .7) * .35 + nf * .25) * .75);
         tar *= mix(.78, 1., smoothstep(.53, .62, e));
@@ -355,7 +360,7 @@ function bladeTex(kind: 'grass' | 'bush') {
 }
 const WIND = { value: 0 };
 function tuftMat(kind: 'grass' | 'bush') {
-  const m = new THREE.MeshStandardMaterial({ map: bladeTex(kind), color: kind === 'grass' ? '#d8c9a6' : '#ffffff', alphaTest: 0.35, side: THREE.DoubleSide, roughness: 1, envMapIntensity: 0.8 });
+  const m = new THREE.MeshStandardMaterial({ map: bladeTex(kind), color: kind === 'grass' ? '#d8c9a6' : '#ffffff', alphaTest: 0.35, alphaToCoverage: !LOW, side: THREE.DoubleSide, roughness: 1, envMapIntensity: 0.8 });   // alphaToCoverage: вырезанный по картинке край сглаживает MSAA, иначе метёлки травы шли лесенкой
   m.onBeforeCompile = sh => { sh.uniforms.uWind = WIND; sh.vertexShader = 'uniform float uWind;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
     #ifdef USE_INSTANCING
       vec3 ip = instanceMatrix[3].xyz; float sw = sin(uWind * 1.7 + ip.x * .22 + ip.z * .17) * .6 + sin(uWind * 4.3 + ip.x * 1.3) * .25 + .35; transformed.x += sw * position.y * position.y * ${kind === 'grass' ? '.2' : '.05'};

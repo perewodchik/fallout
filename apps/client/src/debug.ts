@@ -7,7 +7,8 @@
 // Серверные команды (телепорт, вещи, стадия, враги) работают, только если хост запущен с DEBUG_CMDS=1.
 // Без ?debug=1 модуль ничего не меняет в игре: только ловит ошибки консоли в кольцевой буфер (это дёшево).
 import * as THREE from 'three';
-import { drawFrame, fxSet } from './postfx';
+import { fxSet } from './postfx';
+import { paintFrame } from './lights';
 import { QUALITY } from './quality';
 import { PLACES, NPCS, INTERACT, REGIONS, STAGES, ITEMS, WEAPONS, ENEMIES, ROOM_LOCKERS, placeAt, sanitizeLook, validateProfile } from '@db/shared';
 import { useHero } from './hero';
@@ -117,7 +118,7 @@ export const errorsSince = (seq: number): [string[], number] => [errs.filter(e =
 /** Свой кадр: перерисовать и забрать холст как JPEG (data URL). Для админки и автотестов. */
 export function frame(quality = 0.8): string {
   const gl = w.__gl, sc = w.__scene, cam = w.__cam; if (!gl || !sc || !cam) throw new Error('сцены нет: войдите в игру');
-  drawFrame(gl, sc, cam); return gl.domElement.toDataURL('image/jpeg', quality);
+  paintFrame(gl, sc, cam); return gl.domElement.toDataURL('image/jpeg', quality);
 }
 
 // ---------- ходьба и взгляд (для игрока без мыши) ----------

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import { REGIONS, WORLD, nearBoxes, rayBox } from '@db/shared';
-import { clampCameraSafe, clearCamHeaders, nearHeaders, pointInBox, registerCamHeader, resolveThirdPersonCamera } from './cameraCollide.ts';
+import { clampCameraSafe, clearCamHeaders, keepAboveGround, nearHeaders, pointInBox, registerCamHeader, resolveThirdPersonCamera } from './cameraCollide.ts';
 
 function camBasis(yaw: number, pitch: number) {
   const e = new THREE.Euler(pitch, yaw, 0, 'YXZ');
@@ -70,4 +70,16 @@ describe('Коллизия камеры (#170, #171) и лимит тексту�
     const total = customSamplers.length + 4;
     assert.ok(total <= 16, `слишком много sampler2D в шейдере земли: ${total} (${customSamplers.join(', ')}) > 16 (лимит ANGLE/Metal)!`);
   });
+});
+
+it('камера не уходит под землю, когда смотрят вверх, и не прячется за склон', () => {
+  const flat = () => 0, rayFlat = (o: { y: number }, d: { y: number }) => d.y < 0 ? o.y / -d.y : Infinity;
+  for (const back of [3.1, 6.2, 9]) for (const pitch of [0.2, 0.5, 0.9]) {
+    const pivot = { x: 0, y: 1.95, z: 0 }, pos = { x: 0, y: 1.95 - Math.sin(pitch) * back, z: Math.cos(pitch) * back };
+    keepAboveGround(pos, pivot, flat, rayFlat);
+    assert.ok(pos.y >= 0.29, `камера на ${pos.y.toFixed(2)} м при взгляде вверх ${pitch}`); assert.ok(pos.z > 1.2, 'камера не въехала в машину');
+  }
+  const hill = (_x: number, z: number) => z > 3 ? 5 : 0, pos = { x: 0, y: 2.2, z: 6 };   // склон за спиной
+  keepAboveGround(pos, { x: 0, y: 1.95, z: 0 }, hill, (_o, _d, far) => Math.min(far, 3)); assert.ok(pos.z < 3 && pos.y > 0.29, 'камера осталась внутри склона');
+  const under = { x: 0, y: -2, z: 2 }; keepAboveGround(under, { x: 0, y: -1.4, z: 0 }, flat, rayFlat); assert.equal(under.y, -2, 'в подвале землю не слушаем');
 });

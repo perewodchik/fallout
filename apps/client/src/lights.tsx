@@ -183,10 +183,16 @@ export function Warmup() {
     }
   });
   // рисуем сами (приоритет 1 выключает автоматическую отрисовку): до готовности шейдеров — экран загрузки
-  useFrame((_, dt) => { if (!combatUI.loading || st.current.phase === 2) { const out = outdoors(net.me.x), sh = (tick.current = (tick.current + 1) % Q.shadowEvery) === 0 || combatUI.loading; gl.shadowMap.autoUpdate = false; gl.shadowMap.needsUpdate = sh;   // тени — через кадр (пресет): глаз не замечает, а стоят они трети кадра
-    cullBegin(scene, camera, net.me.x, net.me.z, out ? 62 : 32, sh, out ? SKY.dir : IN_SUN, (out ? net.me.y : 0) - 5); budget(scene, LAMPS, dt); dimLamps(); drawFrame(gl, scene, camera, dt); undimLamps(); cullEnd(); } }, 1);   // с постобработкой — postfx.ts
+  useFrame((_, dt) => { if (!combatUI.loading || st.current.phase === 2) { paintFrame(gl, scene, camera, dt, (tick.current = (tick.current + 1) % Q.shadowEvery) === 0 || combatUI.loading); } }, 1);
   useFrame(() => { if (combatUI.loading && st.current.phase < 2) return; const t = queue.tex.pop(); if (t) try { gl.initTexture(t); } catch { /* текстура ещё не готова — загрузится при показе */ } });
   return null;
+}
+/** Кадр игры целиком: отсечение, отбор ламп, тени, постобработка. Любой снимок (баг-репорт, фото для Клода, пульт) рисует ТОЛЬКО через неё:
+ *  голый drawFrame рисует весь мир без отсечения и с лампами, которые в игре ещё разгораются или уже гаснут, — снимок выходит не таким, как на экране */
+export function paintFrame(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, dt = 0, shadows = true) {
+  const out = outdoors(net.me.x); gl.shadowMap.autoUpdate = false; gl.shadowMap.needsUpdate = shadows;
+  cullBegin(scene, camera, net.me.x, net.me.z, out ? 62 : 32, shadows, out ? SKY.dir : IN_SUN, (out ? net.me.y : 0) - 5); budget(scene, LAMPS, dt); dimLamps();
+  try { drawFrame(gl, scene, camera, dt); } finally { undimLamps(); cullEnd(); }
 }
 /** «Технический» свет убежищ — туда же, куда ставит его SunFollow (Game.tsx) */
 const IN_SUN = new THREE.Vector3(6, 14, 4).normalize();

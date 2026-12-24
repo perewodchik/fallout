@@ -273,3 +273,16 @@ export function clampCameraSafe(pos: Vec3, head: Vec3, boxes: readonly Box[], pa
   }
   return { ...pos };
 }
+
+/**
+ * Камера не уходит под землю. Взгляд вверх опускал её за спиной игрока ниже поверхности: в машине камера дальше (6–9 м) и ниже, чем пешком,
+ * и смотрела на мир снизу. Поднимаем до pad над землёй, а не придвигаем: придвинутая вплотную камера въезжала в кузов.
+ * Если между игроком и камерой встал склон — ставим перед склоном.
+ */
+export function keepAboveGround(pos: Vec3, pivot: Vec3, ground: (x: number, z: number) => number, ray: (o: Vec3, d: Vec3, far: number) => number, pad = 0.3) {
+  if (pivot.y < ground(pivot.x, pivot.z) + pad) return;   // сам игрок ниже земли (подвал, яма под настилом) — там её сетка не указ
+  pos.y = Math.max(pos.y, ground(pos.x, pos.z) + pad);
+  const dx = pos.x - pivot.x, dy = pos.y - pivot.y, dz = pos.z - pivot.z, L = Math.hypot(dx, dy, dz); if (L < 1e-3) return;
+  const hit = ray(pivot, { x: dx / L, y: dy / L, z: dz / L }, L); if (hit >= L) return;
+  const k = Math.max(0.2, hit - pad) / L; pos.x = pivot.x + dx * k; pos.z = pivot.z + dz * k; pos.y = Math.max(pivot.y + dy * k, ground(pos.x, pos.z) + pad);
+}

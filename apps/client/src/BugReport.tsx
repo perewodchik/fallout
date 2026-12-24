@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { domToPng } from 'modern-screenshot';
 import { useUI } from './store';
-import { drawFrame } from './postfx';
+import { paintFrame } from './lights';
 import { net, serverAddress } from './net';
 import { look, markPanel, release, relock } from './input';
 
@@ -23,7 +23,7 @@ function captureWebGL(): { canvas: HTMLCanvasElement; dataUrl: string } | null {
   try {
     const w = window as any;
     if (w.__gl && w.__scene && w.__cam && w.__gl.domElement?.isConnected) {
-      drawFrame(w.__gl, w.__scene, w.__cam);
+      paintFrame(w.__gl, w.__scene, w.__cam);
       const dataUrl = w.__gl.domElement.toDataURL('image/png');
       if (dataUrl && dataUrl !== 'data:,') return { canvas: w.__gl.domElement, dataUrl };
     }
@@ -31,35 +31,49 @@ function captureWebGL(): { canvas: HTMLCanvasElement; dataUrl: string } | null {
   return null;
 }
 
+/** Застывшая копия интерфейса на момент нажатия. Сборка картинки идёт 1–2 секунды, а игра за это время живёт дальше: подсказки, карточки
+ *  заданий и полоски врагов успевали погаснуть, и на снимке их не было. Копия стоит за краем экрана, движение в ней выключено */
+function freezeUI(webgl: { canvas: HTMLCanvasElement; dataUrl: string } | null): HTMLElement {
+  const root = document.getElementById('root') ?? document.body, copy = root.cloneNode(true) as HTMLElement;
+  const from = [root, ...root.querySelectorAll<HTMLElement>('*')], to = [copy, ...copy.querySelectorAll<HTMLElement>('*')];
+  const moving = new Set(document.getAnimations().map(a => (a.effect as KeyframeEffect | null)?.target)), scrolled: [HTMLElement, number, number][] = [];
+  from.forEach((a, i) => {
+    const b = to[i];
+    if (moving.has(a) && b.style) { const s = getComputedStyle(a); b.style.opacity = s.opacity; b.style.transform = s.transform; b.style.filter = s.filter; }
+    if (b.style) { b.style.setProperty('animation', 'none', 'important'); b.style.setProperty('transition', 'none', 'important'); }
+    if (a.scrollTop || a.scrollLeft) scrolled.push([b, a.scrollLeft, a.scrollTop]);
+    if (a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement || a instanceof HTMLSelectElement) (b as HTMLInputElement).value = a.value;
+    if (a instanceof HTMLCanvasElement) {   // копия холста пустая: 3D — уже снятый кадр, карта и рисунки — их содержимое
+      const img = document.createElement('img'), s = getComputedStyle(a); img.className = a.className; img.style.cssText = (a.getAttribute('style') ?? '') + `;display:${s.display};width:${s.width};height:${s.height}`;
+      try { img.src = webgl && a === webgl.canvas ? webgl.dataUrl : a.toDataURL(); } catch { /* чужой холст — останется пустым */ } b.replaceWith(img);
+    }
+  });
+  copy.querySelectorAll('.bugwrap, .bug-toast').forEach(e => e.remove());
+  // transform у обёртки делает её точкой отсчёта для position: fixed внутри — копия целиком уезжает за край
+  copy.style.cssText += `;position:fixed;left:0;top:0;width:${innerWidth}px;height:${innerHeight}px;overflow:hidden;transform:translateX(-300vw);pointer-events:none`;
+  copy.inert = true; document.body.appendChild(copy);
+  for (const [e, x, y] of scrolled) { e.scrollLeft = x; e.scrollTop = y; }
+  return copy;
+}
+
 /** Полный скриншот игровой области: 3D-сцена + весь HTML/CSS интерфейс (HUD, окна, диалоги, браслет), кроме самой модалки багов */
 async function captureFullViewport(webgl?: { canvas: HTMLCanvasElement; dataUrl: string } | null): Promise<string | null> {
   const fresh = webgl === undefined ? captureWebGL() : webgl;
-  const root = document.getElementById('root') ?? document.body;
-  const origToDataURL = fresh ? fresh.canvas.toDataURL : null;
-  if (fresh) {
-    // WebGL без preserveDrawingBuffer может очистить буфер между тиками — подставляем уже снятый кадр для cloneCanvas
-    fresh.canvas.toDataURL = () => fresh.dataUrl;
-  }
+  let still: HTMLElement | null = null;
   try {
-    const png = await domToPng(root, {
+    still = freezeUI(fresh);
+    const png = await domToPng(still, {
+      style: { transform: 'none' },
       width: window.innerWidth,
       height: window.innerHeight,
       scale: Math.min(window.devicePixelRatio || 1, 1.5),
       timeout: 5000,
-      filter: (node) => {
-        if (node instanceof HTMLElement) {
-          if (node.classList.contains('bugwrap') || node.classList.contains('bug-toast')) return false;
-        }
-        return true;
-      },
     });
     if (png && png !== 'data:,') return png;
   } catch {
     /* фоллбэк на чистый WebGL ниже */
   } finally {
-    if (fresh && origToDataURL) {
-      fresh.canvas.toDataURL = origToDataURL;
-    }
+    still?.remove();
   }
   return fresh?.dataUrl ?? null;
 }

@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import type { CharOpts } from './char/character';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { CARS, ENEMIES, REGIONS, SURFACE_REGIONS, HUTS, HOUSES, SALOON, halfX, halfZ, RUST_ROOMS, H17, H17_LIDS, nearBoxes, floorAt, terrainAt, RIDES, cabState, WORLD, PS, WEAPONS, LISA, KLOD, SKIN_TONES, levelAt, ceilAt, weaponOf, WEAPON_IDS, GRENADE, skillValue, spreadNow, nadeLaunch, nadeStep, ITEMS, MELEE, KICK, meleeKind, meleeTarget, radEffects, RAD_GLOW_TIER, type Anim, type Box, type RosterEntry, type Look, INTERACT, rayBox, rayTerrain, workOf, spotOf, type Interactable, type Work } from '@db/shared';
+import { GROUND, CARS, ENEMIES, REGIONS, SURFACE_REGIONS, HUTS, HOUSES, SALOON, halfX, halfZ, RUST_ROOMS, H17, H17_LIDS, nearBoxes, floorAt, terrainAt, RIDES, cabState, WORLD, PS, WEAPONS, LISA, KLOD, SKIN_TONES, levelAt, ceilAt, weaponOf, WEAPON_IDS, GRENADE, skillValue, spreadNow, nadeLaunch, nadeStep, ITEMS, MELEE, KICK, meleeKind, meleeTarget, radEffects, RAD_GLOW_TIER, type Anim, type Box, type RosterEntry, type Look, INTERACT, rayBox, rayTerrain, workOf, spotOf, type Interactable, type Work } from '@db/shared';
 import { build, buildKey, nearPiece, placeNow, topCamera } from './build';
 import { KLOD_LOOK } from './klodLook';
 import { Spark } from './Spark';
@@ -43,7 +43,7 @@ import { pressEmote } from './Emotes';
 import { talkBoxes, talkCamera, talkFace, talkHeld } from './talkCam';
 import { MarkProjector, pressMark } from './Marks';
 import { useUI } from './store';
-import { POSTFX, drawFrame } from './postfx';
+import { POSTFX } from './postfx';
 import { Q, QUALITY } from './quality';
 import { Viewmodel, vm } from './Viewmodel';
 import { getSlots } from './slots';
@@ -51,15 +51,17 @@ import { Soundscape } from './Soundscape';
 import { Cars, boarding, nearCar, riding, updateCarPoses, type Step } from './cars';
 import { mirrorUI, Mirrors } from './Mirror';
 import { nearby } from './cull';
-import { LevelLights, REST, Warmup, useLamps, outdoors } from './lights';
+import { LevelLights, REST, Warmup, useLamps, outdoors, paintFrame } from './lights';
 import { prefs } from './settings';
 import { PAL } from './style/palette';
 import { WEAR_OUT } from './style/wear';
-import { clampCameraSafe, nearHeaders, resolveThirdPersonCamera, sweepBoxes } from './cameraCollide';
+import { clampCameraSafe, keepAboveGround, nearHeaders, resolveThirdPersonCamera, sweepBoxes } from './cameraCollide';
 
 /** Перекрытия тонкие, а луч камеры идёт полого: край кадра пролезал сквозь потолок и показывал соседний этаж.
  *  Камера остаётся на том же этаже, что и голова: не ближе 0,34 м к плите сверху (ниже балок) и снизу */
 const LID = 0.34;
+/** Точка на поверхности (а не в убежище, где земли нет) */
+const onLand = (x: number, z: number) => x > GROUND.x0 && z > GROUND.z0 && x < GROUND.x0 + GROUND.nx - 1 && z < GROUND.z0 + GROUND.nz - 1;
 function underSlab(c: THREE.Vector3, pivot: THREE.Vector3) {
   const head = pivot.y;
   const clampCeil = (low: number, pad = LID) => { if (head < low && c.y > low - pad) c.y = Math.max(head - 0.6, low - pad); };
@@ -305,7 +307,7 @@ function LocalPlayer() {
   const lastKick = useRef(-9999), eyeY = useRef(0), lastMelee = useRef(-9), side = useRef(0);
   // точка под прицелом — для слов Клоду: «иди туда», «что это за вышка»
   useEffect(() => { net.shot = () => { try {   // кадр рисуем заново: браузер не хранит прошлый
-    drawFrame(gl, scene, camera); const c = document.createElement('canvas'), k = gl.domElement.width / gl.domElement.height; c.width = 768; c.height = Math.round(768 / k); const g = c.getContext('2d')!; g.drawImage(gl.domElement, 0, 0, c.width, c.height); const mx = c.width / 2, my = c.height / 2;
+    paintFrame(gl, scene, camera); const c = document.createElement('canvas'), k = gl.domElement.width / gl.domElement.height; c.width = 768; c.height = Math.round(768 / k); const g = c.getContext('2d')!; g.drawImage(gl.domElement, 0, 0, c.width, c.height); const mx = c.width / 2, my = c.height / 2;
     g.strokeStyle = '#ff2a2a'; g.lineWidth = 2; g.beginPath(); g.moveTo(mx - 12, my); g.lineTo(mx - 4, my); g.moveTo(mx + 4, my); g.lineTo(mx + 12, my); g.moveTo(mx, my - 12); g.lineTo(mx, my - 4); g.moveTo(mx, my + 4); g.lineTo(mx, my + 12); g.stroke();
     const p = camera.position, q = camera.quaternion; return { shot: c.toDataURL('image/jpeg', 0.6).split(',')[1], cam: [p.x, p.y, p.z, q.x, q.y, q.z, q.w, (camera as THREE.PerspectiveCamera).fov, k].map(v => Math.round(v * 1e4) / 1e4) }; } catch { return undefined; } }; return () => { net.shot = null; }; }, [camera, scene, gl]);
   useEffect(() => { net.aimPoint = () => { const o = camera.position, d = camera.getWorldDirection(new THREE.Vector3()); let t = levelAt(net.me.x) === 4 ? rayTerrain(o, d, 400) : 400; for (const b of WORLD.boxes) { if (b.kind === 'bound') continue; const k = rayBox(o, d, b); if (k > 1.5 && k < t) t = k; } t = Math.min(400, t); return [Math.round((o.x + d.x * t) * 10) / 10, Math.round((o.z + d.z * t) * 10) / 10]; }; net.seen = () => seenProps(camera as THREE.PerspectiveCamera); return () => { net.aimPoint = null; net.seen = null; }; }, [camera]);
@@ -506,6 +508,8 @@ function LocalPlayer() {
         const k = roomEdge(pivot, camera.position);
         if (k < 1) { camDist.current = Math.max(0.25, camDist.current * k); camera.position.set(res.pivot.x + back.x * camDist.current, res.pivot.y + back.y * camDist.current, res.pivot.z + back.z * camDist.current); }
       }
+      // земля — не коробка и в список мешей рядом с игроком попадает не всегда: держим камеру над ней по той же сетке высот, что у сервера
+      if (onLand(pivot.x, pivot.z)) keepAboveGround(camera.position, pivot, terrainAt, rayTerrain);
       if (!car) {
         underSlab(camera.position, pivot);
         // страховка после underSlab: сдвиг вниз от потолка не может вдавить камеру в дверную перемычку или стену (#170)
