@@ -12,6 +12,7 @@ import { PAL } from './style/palette';
 import { Build, M, MP, Static, Stencil, Poster, doorway, tube, wall, wallsIn, type Mat, type Style } from './Vault';
 import { on } from './Points';
 import { useVaultsState } from './VaultsExtra';
+import { HelperBot, type HelperLook } from './Figures';
 
 const noRay = () => {}, H = Math.PI / 2, FONT = 'Oswald, Bahnschrift, Arial Narrow, sans-serif';
 const hash = (a: number, b: number) => { const s = Math.sin(a * 91.7 + b * 47.3) * 43758.5; return s - Math.floor(s); };
@@ -147,19 +148,19 @@ function Lids() {
   });
   return <><instancedMesh ref={a} args={[geo, mat, lit.length]} raycast={noRay} frustumCulled={false} /><instancedMesh ref={b} args={[geo, dim, dark.length]} raycast={noRay} frustumCulled={false} /></>;
 }
-/** «Нянька»: фартук, чепец, добрая лампа вместо лица. Одна встречает у входа, две ходят между рядами и поправляют подушки */
+/** «Нянька»: робот-помощник в чепце с красным крестом. Одна встречает у входа, две ходят между рядами и поправляют подушки */
+const NANNY: HelperLook = { h: 1.7, main: PAL.cream, joints: PAL.teal, eyes: PAL.lampWarm,
+  hat: b => { b.cyl('white', 0, 0.02, -0.03, 0.21, 0.16, [-0.12, 0, 0], 0.25, 24); b.torus('teal', 0, -0.05, -0.02, 0.215, 0.018, [H - 0.12, 0, 0]); b.box('red', 0, 0.03, 0.2, 0.09, 0.03, 0.02, [-0.3, 0, 0]); b.box('red', 0, 0.03, 0.2, 0.03, 0.09, 0.02, [-0.3, 0, 0]); },
+  chest: b => { b.box('red', 0, 0, 0.27, 0.15, 0.045, 0.03); b.box('red', 0, 0, 0.27, 0.045, 0.15, 0.03); } };
 function Nanny({ path, wait }: { path: [number, number][]; wait: number }) {
-  const g = useRef<THREE.Group>(null!), head = useRef<THREE.Group>(null!), st = useRef({ i: 0, t: wait }), make = useMemo(() => (b: Build) => {
-    b.cyl('rib', 0, 0.12, 0, 0.34, 0.24, undefined, 0.3, 20); b.cyl('white', 0, 0.72, 0, 0.36, 1, undefined, 0.24, 20); b.box('teal', 0, 0.75, 0.26, 0.36, 0.7, 0.1, [-0.1, 0, 0]); b.box('red', 0, 0.98, 0.3, 0.16, 0.05, 0.03); b.box('red', 0, 0.98, 0.3, 0.05, 0.16, 0.03);
-    for (const s of [-1, 1]) { b.cyl('steel', s * 0.32, 0.95, 0.12, 0.035, 0.55, [0.7, 0, s * 0.2]); b.sphere('white', s * 0.36, 0.76, 0.34, 0.07); }
-  }, []), top = useMemo(() => (b: Build) => { b.sphere('white', 0, 0, 0, 0.22); b.cyl('white', 0, 0.16, -0.04, 0.2, 0.12, undefined, 0.24, 20); b.box('red', 0, 0.17, 0.2, 0.08, 0.03, 0.02); b.box('red', 0, 0.17, 0.2, 0.03, 0.08, 0.02); b.cyl('lamp', 0, 0, 0.19, 0.1, 0.06, [H, 0, 0]); }, []);
-  useFrame(({ clock }, dt) => {
-    const s = st.current, o = g.current; head.current.position.y = 1.42 + Math.sin(clock.elapsedTime * 1.7) * 0.015; head.current.rotation.y = Math.sin(clock.elapsedTime * 0.6 + path[0][1]) * 0.4; if (path.length < 2) { o.rotation.y = -H; return; }
+  const g = useRef<THREE.Group>(null!), st = useRef({ i: 0, t: wait }), walk = useRef(false);
+  useFrame((_, dt) => {
+    const s = st.current, o = g.current; walk.current = false; if (path.length < 2) { o.rotation.y = -H; return; }
     if (s.t > 0) { s.t -= dt; return; } const [x, z] = path[(s.i + 1) % path.length], dx = x - o.position.x, dz = z - o.position.z, d = Math.hypot(dx, dz); if (d < 0.1) { s.i = (s.i + 1) % path.length; s.t = 2.5; return; }
-    const k = Math.min(d, dt * 0.7) / d; o.position.x += dx * k; o.position.z += dz * k; let a = Math.atan2(dx, dz) - o.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); o.rotation.y += a * Math.min(1, dt * 4);
+    walk.current = true; const k = Math.min(d, dt * 0.7) / d; o.position.x += dx * k; o.position.z += dz * k; let a = Math.atan2(dx, dz) - o.rotation.y; a = Math.atan2(Math.sin(a), Math.cos(a)); o.rotation.y += a * Math.min(1, dt * 4);
   });
   // ходит, как житель: у жителей коробок нет, проверка мира их не режет
-  return <group ref={g} position={[path[0][0], 0, path[0][1]]} userData={{ passable: true }}><Static make={make} /><group ref={head}><Static make={top} /></group></group>;
+  return <group ref={g} position={[path[0][0], 0, path[0][1]]} userData={{ passable: true }}><HelperBot look={NANNY} walk={walk} watch={path.length < 2} /></group>;
 }
 /** Мониторы пульта: номер смены, дата и сколько спят; «сердце сна»; лампы узлов; решётка Кречета */
 function Monitors() {
