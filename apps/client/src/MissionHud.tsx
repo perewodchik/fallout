@@ -3,7 +3,7 @@ import { OwnWords, talkNow } from './Talk';
 import { shownQuest } from './Toasts';
 import { PIECES, optionOpen, type CampFireSnap } from '@db/shared';
 import { useEffect, useRef, useState } from 'react';
-import { VOLNA, inVolnaPen, volnaCrowd, floorAt, chapter2Goal, m00Step, m00Goal, INTERACT, STAGES, DIALOGS, DOOR_WAVES, PS, ES, S, CH1_LAST, EVENTS, JOBS, STAT_KEYS, CONTAINERS, ROOM_LOCKERS, ROOM_PIPS, LOOT_RADIUS, HACK_TRIES, skillValue, hackDump, type Interactable, type StatKey }  from '@db/shared';
+import { VOLNA, levelAt, inVolnaPen, volnaCrowd, floorAt, chapter2Goal, m00Step, m00Goal, INTERACT, STAGES, DIALOGS, DOOR_WAVES, PS, ES, S, CH1_LAST, EVENTS, JOBS, STAT_KEYS, CONTAINERS, ROOM_LOCKERS, ROOM_PIPS, LOOT_RADIUS, HACK_TRIES, skillValue, hackDump, type Interactable, type StatKey }  from '@db/shared';
 import { useMemo } from 'react';
 import { Lockpick } from './Lockpick';
 import { useUI } from './store';
@@ -131,6 +131,7 @@ const volnaLoose = (): [number, number][] => net.quest.flags.volna_power && !net
 /** Цель второй главы: одно место для экрана, браслета, паузы, компаса и карты */
 export const goal2 = () => chapter2Goal(net.quest.stage, { flags: net.quest.flags, tapes: net.legends.tapes.found, aired: !!net.legends.flags.l10_ending, world: net.legends.flags, crowd: volnaLoose(), efir: net.mednogorsk?.l10, x: net.me.x, z: net.me.z });
 export const objectiveNow = () => (net.quest.stage === S.alarm && m00Goal(net.quest.flags)) || goal2() || STAGES[Math.min(net.quest.stage, STAGES.length - 1)];
+(window as any).__hud = { near: () => nearInteract()?.id ?? '', goal: objectiveNow, options: () => visibleOptions() };   // для ботов автотестов: что под рукой, какая цель, какие ответы видны
 /** Первая буква — строчная, имена внутри не трогаем */
 const low = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
 export function MissionHud() {
@@ -209,7 +210,7 @@ export function MissionHud() {
       {net.pick.open && net.pick.picker === net.id && net.pick.sweet !== undefined && <Lockpick st={net.pick} />}
       {net.pick.open && net.pick.picker !== net.id && <div className="flash">{net.roster.get(net.pick.picker)?.name} вскрывает сейф — прикройте</div>}
       {net.hack.open && (net.hack.hacker === net.id || nearTerminal(net.hack.id)) && <Hack />}
-      {q.ev && !q.done && !net.serp.size && <div className="evlabel">{q.ev.name}<span>{EVENTS[q.ev.kind].hint ?? ''}</span></div>}
+      {q.ev && !q.done && !net.serp.size && !net.dlg.node && levelAt(net.me.x) === 4 && <div className="evlabel">{q.ev.name}<span>{EVENTS[q.ev.kind].hint ?? ''}</span></div>}
       {q.ev?.kind === 'storm' && <div className="storm" />}
       <Radio />
       <HubPanel />

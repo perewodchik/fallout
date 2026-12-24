@@ -1076,3 +1076,5 @@ body.modal .marks { opacity: .35; }
 .cr14keys { position: fixed; bottom: 28px; color: #d9ccae; opacity: .7; font: 500 15px 'Roboto Condensed', sans-serif; }
 @keyframes cr14in { from { opacity: 0; } }
 @keyframes cr14card { 0% { opacity: 0; transform: translateY(18px) rotate(-1.4deg); } 9%, 90% { opacity: 1; transform: rotate(-.5deg); } 100% { opacity: 0; transform: translateY(-12px); } }
+/* разговор закрывает низ экрана: чужие реплики — наверх, иначе просвечивают сквозь окно */
+.hud:has(.dialog) .subs { bottom: auto; top: 96px; }
