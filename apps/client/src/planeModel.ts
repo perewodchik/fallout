@@ -28,7 +28,7 @@ export function biplane(b: Build, x: number, y: number, z: number, yaw: number, 
   const plain = (g: THREE.BufferGeometry) => { const o = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'uv']) o.setAttribute(k, g.attributes[k]); return o; };
   const rod = (m: Mat, a: V3, c: V3, r: number) => { const A = new THREE.Vector3(...a), d = new THREE.Vector3(...c).sub(A), g = new THREE.CylinderGeometry(r, r, d.length(), 8); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize())); const mid = A.addScaledVector(d, 0.5); put(m, g, [mid.x, mid.y, mid.z]); };
   const ring = (m: Mat, [sz, sy, rx, ry]: Sec, t: number) => { const g = new THREE.TorusGeometry(1, t / rx, 6, 24); g.scale(rx, ry, rx); put(m, g, [0, sy, sz]); };
-  const body: Mat = kind ? 'teal' : 'green', trim: Mat = 'orange';
+  const body: Mat = kind ? 'tech' : 'green', trim: Mat = 'red';   // гладкие листы: 'orange' и 'teal' под открытым небом становятся профлистом
   // фюзеляж; у второго хвост ободран до шпангоутов и стрингеров
   if (kind) { put(body, loft(HULL.slice(0, 5))); put(body, loft(HULL.slice(6))); for (const s of HULL.slice(4, 7)) ring('steel', s, 0.025); ring('steel', [-1.7, 1.82, 0.59, 0.73], 0.02); ring('steel', [-2.8, 1.87, 0.435, 0.55], 0.02);
     for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + 0.2, at = (s: Sec): V3 => [Math.cos(a) * s[2] * 0.98, s[1] + Math.sin(a) * s[3] * 0.98, s[0]]; rod('steel', at(HULL[4]), at(HULL[6]), 0.014); } }

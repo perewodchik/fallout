@@ -14,7 +14,7 @@ type Helper = { o: THREE.Object3D; mix: THREE.AnimationMixer; acts: Record<'Idle
 
 /** Навесить сборку на кость так, чтобы в нынешней позе она стояла в точке at мира модели */
 function pin(root: THREE.Object3D, bone: THREE.Object3D, make: (b: Build) => void, at: THREE.Vector3) {
-  const g = new THREE.Group(), b = new Build(); make(b); g.add(...b.meshes()); root.updateMatrixWorld(true);
+  const g = new THREE.Group(), b = new Build(); make(b); g.add(...b.meshes()); g.traverse(q => { q.userData.hangs = true; }); root.updateMatrixWorld(true);   // держится за кость: проверка мира скелета не видит
   new THREE.Matrix4().copy(bone.matrixWorld).invert().multiply(new THREE.Matrix4().makeTranslation(at)).decompose(g.position, g.quaternion, g.scale); bone.add(g);
 }
 async function makeHelper(l: HelperLook): Promise<Helper> {
@@ -57,6 +57,7 @@ export function BronzeMan({ h = 1.2, hold }: { h?: number; hold: (b: Build) => v
       const q = new THREE.Quaternion().setFromUnitVectors(from, new THREE.Vector3(...dir).normalize()), p = A.parent!.getWorldQuaternion(new THREE.Quaternion()); A.quaternion.premultiply(p.clone().invert().multiply(q).multiply(p)); root.updateMatrixWorld(true); };
     aim('upperarm_r', 'lowerarm_r', [-0.55, 0.75, 0.35]); aim('lowerarm_r', 'hand_r', [-0.1, 1, 0.15]); aim('hand_r', 'middle_01_r', [-0.05, 1, 0.1]);
     aim('upperarm_l', 'lowerarm_l', [0.35, -0.9, 0.1]); aim('lowerarm_l', 'hand_l', [-0.45, 0.25, 0.85]);
+    const flat: THREE.Object3D[] = []; root.traverse(q => { if ((q as THREE.Mesh).geometry?.type === 'PlaneGeometry') flat.push(q); }); flat.forEach(q => q.removeFromParent());   // пятно тени под жителем статуе не нужно
     root.traverse(q => { const e = q as THREE.Mesh; if (!e.isMesh) return; const src = ([] as THREE.Material[]).concat(e.material)[0] as THREE.MeshStandardMaterial;
       e.material = new THREE.MeshStandardMaterial({ color: PAL.bronze, metalness: 0.75, roughness: 0.42, normalMap: src.normalMap ?? null }); e.raycast = noRay; e.castShadow = e.receiveShadow = true; });
     const hand = bone('hand_r'); pin(root, hand, hold, hand.getWorldPosition(new THREE.Vector3())); set(root); }); return () => { off = true; }; }, [h, hold]);
