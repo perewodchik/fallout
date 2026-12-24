@@ -1,6 +1,7 @@
 // Лампы уровней. Число точечных источников на сцене постоянное: three собирает шейдеры под количество ламп, и если оно меняется при
 // переходе между уровнями, все материалы пересобираются — игра замирала на несколько секунд. Поэтому лампы одни и те же, а при смене
 // уровня они переезжают и меняют цвет; сверх того считаются только ближайшие (budget). Прогрев (Warmup) собирает шейдеры и загружает текстуры всех уровней заранее.
+import { TexQueue } from './textures';
 import { useEffect, useMemo, useRef } from 'react';
 import { extend, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -165,9 +166,9 @@ export function LevelLights() {
  * раньше, видеокарта собирает их по одному и каждый держит кадр 0,2 с — вход занимал 15 с. Потом — по чуть-чуть текстуры остальных уровней. */
 export function Warmup() {
   const { gl, scene, camera } = useThree();
-  const queue = useMemo(() => ({ tex: [] as THREE.Texture[], seen: new Set<THREE.Texture>() }), []);
+  const queue = useMemo(() => new TexQueue(), []), scanTex = () => queue.scan(gl, scene, net.me.x, net.me.z, outdoors(net.me.x) ? SKY.far : 0);
   const tick = useRef(0), st = useRef({ phase: 0, t: 0, idle: 0, ok: 0 }), run = () => {
-    scene.traverse(o => { const m = (o as THREE.Mesh).material; for (const x of Array.isArray(m) ? m : m ? [m] : []) for (const v of Object.values(x)) if (v instanceof THREE.Texture && v.image && !queue.seen.has(v) && !(v as any).isRenderTargetTexture) { queue.seen.add(v); queue.tex.push(v); } });
+    scanTex();   // текстуры рядом с игроком — в видеокарту (textures.ts)
     // заодно — шейдеры под другое число ламп: иначе выход на поверхность замер бы на их сборке
     // шейдеры собираем под тот же буфер, куда рисует кадр (с постобработкой — не экран): иначе вариант для кадра соберётся при первом показе
     budget(scene, LAMPS); return withPostTarget(gl, scene, camera, () => gl.compileAsync(scene, camera)).catch(() => {});
@@ -184,7 +185,7 @@ export function Warmup() {
   });
   // рисуем сами (приоритет 1 выключает автоматическую отрисовку): до готовности шейдеров — экран загрузки
   useFrame((_, dt) => { if (!combatUI.loading || st.current.phase === 2) { paintFrame(gl, scene, camera, dt, (tick.current = (tick.current + 1) % Q.shadowEvery) === 0 || combatUI.loading); } }, 1);
-  useFrame(() => { if (combatUI.loading && st.current.phase < 2) return; const t = queue.tex.pop(); if (t) try { gl.initTexture(t); } catch { /* текстура ещё не готова — загрузится при показе */ } });
+  useFrame(() => { if (combatUI.loading && st.current.phase < 2) return; if (queue.moved(net.me.x, net.me.z)) scanTex(); queue.next(gl); });
   return null;
 }
 /** Кадр игры целиком: отсечение, отбор ламп, тени, постобработка. Любой снимок (баг-репорт, фото для Клода, пульт) рисует ТОЛЬКО через неё:

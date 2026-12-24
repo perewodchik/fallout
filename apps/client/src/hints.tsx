@@ -22,7 +22,7 @@ const HINTS: Hint[] = [
   { id: 'heal', fight: true, when: () => net.vitals.hp < 0.45 && (net.inv.items.stimpak ?? 0) > 0, done: () => net.vitals.hp > 0.6, text: () => <>Мало здоровья: <kbd>3</kbd> — вколоть стимулятор</> },
   { id: 'reload', fight: true, when: () => net.vitals.armed && !!WEAPONS[net.vitals.weapon] && net.vitals.ammo <= WEAPONS[net.vitals.weapon].mag * 0.25, done: () => net.vitals.reloading, text: () => <>Магазин пустеет: <K c="KeyR" /> — перезарядить</> },
   { id: 'aim', fight: true, when: () => net.vitals.armed && foes(45).length > 0 && !net.aim, done: () => net.aim || mouse.aim, text: () => <><kbd>ПКМ</kbd> — прицелиться: точнее и ближе</> },
-  { id: 'bench', when: () => { const i = nearInteract(); return !!i && /верстак/i.test(i.name); }, done: () => !!net.panel, text: () => <>Верстак: <K c="KeyE" /> — моды для стволов и сборка вещей</> },
+  { id: 'bench', when: () => { const i = nearInteract(); return !!i?.bench; }, done: () => !!net.panel, text: () => <>Верстак: <K c="KeyE" /> — моды для стволов и сборка вещей</> },
   { id: 'car', when: () => !!nearCar() && !seat(), done: () => !!seat(), text: () => <>Машина: <K c="KeyE" /> — сесть. <K c="KeyF" /> уже внутри — сменить место</> },
   { id: 'mark', when: () => [...net.remotes.values()].some(r => Math.hypot(r.view.x - net.me.x, r.view.z - net.me.z) < 60) && levelAt(net.me.x) === 4, done: () => performance.now() - markedAt < 3000, text: () => <><K c="KeyT" /> — показать напарнику, куда смотрите. Дважды — «опасно»</> },
   { id: 'map', when: () => levelAt(net.me.x) === 4 && net.hasPip && !!net.quest, done: () => pressed.has('Tab') || pressed.has('KeyM'), text: () => <><K c="Tab" /> — браслет: карта, задания, вещи</> },
