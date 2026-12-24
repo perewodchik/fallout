@@ -198,17 +198,26 @@ function getCarShadowTex() {
 /** Табличка маршрута над лобовым стеклом автобуса */
 function Route() { const m = useMemo(() => new THREE.MeshBasicMaterial({ map: textTexture(['7  СОЛНЕЧНЫЕ ХОЛМЫ'], 1024, 150, { font: '700 100px Oswald, Bahnschrift, Arial Narrow, sans-serif', color: '#e8d9a8', bg: '#1c1b18' }), color: '#cfc6ae' }), []); return <mesh position={[0, 2.37, -3.675]} rotation-y={Math.PI} material={m}><planeGeometry args={[1.62, 0.24]} /></mesh>; }
 const GEARS: Record<CarType, number> = { farmer: 3, kometa: 4, sand: 4, bus: 4 };
+/** Пожарный пикап до ремонта (М03): вместо этого колеса — тормозной барабан на стопке кирпичей. Только вид, физика прежняя */
+const LAME = 0, BRICK = { w: 0.25, h: 0.065, d: 0.12 };
+function Bricks({ top, inward }: { top: number; inward: number }) {
+  const mat = useMemo(() => pbr('large_red_bricks', 1.8, { proj: true }), []), r = 0.13, rows = Math.max(1, Math.round((top - r + 0.06) / BRICK.h)), y0 = top - r - rows * BRICK.h;
+  return <><mesh material={MAT.dark} position={[inward * 0.06, top, 0]} rotation-z={Math.PI / 2} castShadow><cylinderGeometry args={[r, r, 0.12, 20]} /></mesh>
+    <mesh material={MAT.rim} position={[-inward * 0.03, top, 0]} rotation-z={Math.PI / 2}><cylinderGeometry args={[0.05, 0.06, 0.08, 14]} /></mesh>
+    {Array.from({ length: rows * 2 }, (_, i) => { const row = i >> 1, s = i % 2 ? 1 : -1, turn = row % 2, j = Math.sin(i * 7.3) * 0.06; return <mesh key={i} material={mat} castShadow receiveShadow rotation-y={(turn ? Math.PI / 2 : 0) + j} position={[inward * 0.06 + (turn ? s * 0.066 : 0), y0 + (row + 0.5) * BRICK.h, turn ? 0 : s * 0.066]}><boxGeometry args={[BRICK.w, BRICK.h - 0.004, BRICK.d]} /></mesh>; })}</>;
+}
 function Car({ id, type }: { id: number; type: CarType }) {
   const M = useMemo(() => carModel(type), [type]), paint = useMemo(() => paintMat(type), [type]), head = useMemo(() => MAT.head.clone(), []), tail = useMemo(() => MAT.tail.clone(), []);
   const shadowMat = useMemo(() => new THREE.MeshBasicMaterial({ map: getCarShadowTex(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), []);
-  const root = useRef<THREE.Group>(null!), body = useRef<THREE.Group>(null!), helm = useRef<THREE.Group>(null!), wh = useRef<(THREE.Group | null)[]>([]), doors = useRef<(THREE.Group | null)[]>([]), holes = useRef<(THREE.Mesh | null)[]>([]), acc = useRef(0), rpm = useRef(0), snd = useRef<Record<string, Loop | null>>({});
+  const prop = useRef<THREE.Group>(null), root = useRef<THREE.Group>(null!), body = useRef<THREE.Group>(null!), helm = useRef<THREE.Group>(null!), wh = useRef<(THREE.Group | null)[]>([]), doors = useRef<(THREE.Group | null)[]>([]), holes = useRef<(THREE.Mesh | null)[]>([]), acc = useRef(0), rpm = useRef(0), snd = useRef<Record<string, Loop | null>>({});
   useEffect(() => () => { for (const l of Object.values(snd.current)) l?.stop(); snd.current = {}; shadowMat.dispose(); }, [shadowMat]);
   useFrame((_, dt) => {
     const c = net.cars.get(id), p = poses.get(id); if (!c || !p) return; const f = net.drive?.id === id ? { ...c.frames[c.frames.length - 1], ...net.drive.s } : c.view, d = CARS[type];
     root.current.position.set(p.x, p.y, p.z); root.current.rotation.set(p.pitch, p.yaw, p.roll, 'YXZ'); body.current.position.y = p.by; body.current.rotation.set(p.bp, 0, p.br); helm.current.rotation.z = -p.steer * 2.2;
     shadowMat.opacity = Math.max(0, 1 - Math.max(0, p.y - groundAt(p.x, p.z)) * 0.45);
     const close = Math.hypot(p.x - net.me.x, p.z - net.me.z) < 45;
-    M.wheels.forEach((w, i) => { const g = wh.current[i]; if (!g) return;
+    const lame = id === FIRE_CAR && carDead(id); if (prop.current) prop.current.visible = lame;
+    M.wheels.forEach((w, i) => { const g = wh.current[i]; if (!g) return; g.visible = !(lame && i === LAME);
       // колесо стоит на земле под собой, а не на плоскости машины; в воздухе провисает
       if (close) { v3.set(w.x, 0, -w.f).applyEuler(root.current.rotation).add(root.current.position); g.position.y = THREE.MathUtils.damp(g.position.y, w.y + (f.ground ? THREE.MathUtils.clamp(groundAt(v3.x, v3.z) - v3.y, -0.14, 0.14) : -0.1), 18, dt); } g.rotation.y = w.steer ? -p.steer * d.turn * 0.95 : 0; g.children[0].rotation.x = p.spin / w.r; });
     [-1, 1].forEach((s, i) => { const g = doors.current[i], h = holes.current[i]; if (!g || !h) return; const v = doorAt(id, s); g.visible = h.visible = v > 0.01; g.rotation.y = s * v * 1.1; });
@@ -251,6 +260,7 @@ function Car({ id, type }: { id: number; type: CarType }) {
           <mesh material={MAT.dark} position={[0, 0, -0.16]} rotation-x={Math.PI / 2}><cylinderGeometry args={[0.02, 0.025, 0.32, 10]} /></mesh>
         </group>
       </group>
+      {id === FIRE_CAR && <group ref={prop} position={[M.wheels[LAME].x, 0, -M.wheels[LAME].f]}><Bricks top={M.wheels[LAME].y} inward={-Math.sign(M.wheels[LAME].x)} /></group>}
       {M.wheels.map((w, i) => (
         <group key={i} ref={g => { wh.current[i] = g; }} position={[w.x, w.y, -w.f]}><group>
           <group rotation-y={w.x < 0 ? Math.PI : 0} scale={[w.w / big.w, w.r / big.r, w.r / big.r]}><mesh geometry={M.wheel.tyre} material={MAT.tyre} castShadow /><mesh geometry={M.wheel.metal} material={type === 'sand' ? MAT.red : MAT.rim} /></group>
