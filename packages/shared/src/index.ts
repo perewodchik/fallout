@@ -54,6 +54,7 @@ export * from './legends/m13.ts';
 export * from './legends/m14.ts';
 export * from './legends/haul.ts';
 export * from './legends/h1.ts';
+export * from './legends/h2.ts';
 export * from './legends/volna.ts';
 export * from './legends/efir.ts';
 export * from './legends/m11.ts';

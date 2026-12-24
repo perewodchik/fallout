@@ -126,7 +126,7 @@ export class H1Quest {
   private unhitch() {
     const p = this.plan; if (!p || this.f.h1_loose) return; const h = hook1(p), clean = !this.f.h1_hot;
     this.w.h1_end = p === 'trick' && this.f.h1_gave ? 'give' : clean ? 'clean' : 'war'; this.m.dropTalk('h1_senior'); this.haul.place(...h.drop); this.chase = 0; this.chaseT = 0; if (this.road1.crumbs.length < 2) this.road1.clear([...ROUTE1[p].slice(1), h.drop]);
-    this.r.giveXp(500, 'Сейф снят с прицепа'); this.set('h1_loose'); this.say(MA, clean ? 'Тихо и чисто. Теперь в машину, пока они не пересчитали прицепы.' : 'Есть! Грузите и ко мне, на поддон.'); this.noticeT = clean ? 30 : 0;
+    this.r.giveXp(300, 'Сейф снят с прицепа'); this.set('h1_loose'); this.say(MA, clean ? 'Тихо и чисто. Теперь в машину, пока они не пересчитали прицепы.' : 'Есть! Грузите и ко мне, на поддон.'); this.noticeT = clean ? 30 : 0;
   }
 
   // ——— дорога домой ———
@@ -144,10 +144,10 @@ export class H1Quest {
     if (home < 8 && !(this.haul.at!.by.length && home > 3.5)) { const h = this.haul.at!, c = h.car ? this.r.garage.cars.find(c => c.id === h.car) : null; if (!c || Math.hypot(c.s.vx, c.s.vz) < 2) this.arrive(); }
   }
   private arrive() {
-    this.haul.clear(); this.drop(CHASE, MEN, BUGGY, TRUCK); this.r.giveXp(700, 'Сейф доставлен'); this.set('h1_home'); this.say(MA, 'Ставьте на поддон. Аккуратно! …Красавец. Дальше решайте, кто открывает.');
+    this.haul.clear(); this.drop(CHASE, MEN, BUGGY, TRUCK); this.r.giveXp(300, 'Сейф доставлен'); this.set('h1_home'); this.say(MA, 'Ставьте на поддон. Аккуратно! …Красавец. Дальше решайте, кто открывает.');
   }
   private open(how: 'pick' | 'boom' | 'marta', p?: Player) {
-    if (!this.f.h1_home || this.f.h1_done) return; this.r.reward(LOOT1[how], '«Золотой Телец»', p); this.r.giveXp(1500, '«Золотой Телец»');
+    if (!this.f.h1_home || this.f.h1_done) return; this.r.reward(LOOT1[how], '«Золотой Телец»', p); this.r.giveXp(1200, '«Золотой Телец»');
     // тихо снятый сейф никого не выдал; уговорённые запомнили голос, перестрелянные — всё остальное
     const add = { clean: 0, give: 1 }[String(this.w.h1_end)] ?? 2; this.r.legends.setMany({ h1_how: how, h1_end: String(this.w.h1_end ?? 'war'), synd_heat: this.heat + add }); this.set('h1_done');
     this.say(MA, { pick: 'Как масло. Вы точно раньше этого не делали? Тогда не рассказывайте.', boom: 'Химия испарилась, купюры с дырками. Зато какой звук.', marta: 'Моя пятая, ваши четыре. Впервые за девять лет сошлось с первого раза.' }[how]);
@@ -213,6 +213,7 @@ export class H1Quest {
       case 'h1_think': this.think = 20; return;
       case 'h1_paid': this.r.legends.set('synd_heat', 0); this.r.giveXp(100, 'Дело закрыто'); this.mirror(); this.m.sync(); this.r.saveAll(); return;
       case 'h1_away': if (f.h1_stop && !f.h1_hot) { this.awayT = 30; this.f.h1_sent = true; this.set('h1_away'); } return;
+      case 'h1_enough': return;   // отпустили старшего: перекур продолжается, часы идут
       case 'h1_alarm': if (f.h1_stop) this.alarm('К оружию!'); return;
       case 'h1_give': if (!f.h1_yield_on) return; delete f.h1_yield_on; this.set('h1_gave'); this.r.giveXp(300, 'Рябой сложил оружие'); this.drop(MEN); return;
       case 'h1_marta': this.open('marta', p); return;

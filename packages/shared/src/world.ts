@@ -42,6 +42,7 @@ import { PROSPEKT_BOXES } from './legends/prospekt.ts';
 import { REGIONS12T, T12_BOXES, KUPOL_BOXES, in15, in16 } from './legends/m12.ts';
 import { HOTEL_BOXES, REGIONS14, ZENIT_BOXES, ceil14, in14 } from './legends/m10.ts';
 import { H1_BOXES } from './legends/h1.ts';
+import { H2_BOXES, H2_DOORS, h2Shut } from './legends/h2.ts';
 import { DAM_BOXES, HALL13_BOXES, REGION13, ceil13, in13 } from './legends/m14.ts';
 import { V12_BOXES, V12_REGIONS, GATES12, ceil12, in12 } from './vaults/v12.ts';
 import { V174_BOXES, V174_REGIONS, NZ_DOOR, CRACK174, ceil174, in174 } from './vaults/v174.ts';
@@ -123,7 +124,7 @@ const LEVEL2: Box[] = [
 ];
 
 const STATIC: Box[] = [
-  ...LEVEL3, ...LEVEL2, ...SURFACE_BOXES, ...H1_BOXES, ...PLATEAU_BOXES, ...PROSPEKT_BOXES, ...OPENING_BOXES, ...ENTRY_BOXES, ...SLUM_BOXES, ...EXPO_TOP_BOXES, ...V156_BOXES, ...V189_BOXES, ...V163_BOXES, ...HALL_BOXES, ...V174_BOXES, ...V12_BOXES, ...DAM_BOXES, ...HALL13_BOXES, ...ZENIT_BOXES, ...HOTEL_BOXES, ...KUPOL_BOXES, ...T12_BOXES, ...BARREL_BOXES,
+  ...LEVEL3, ...LEVEL2, ...SURFACE_BOXES, ...H1_BOXES, ...H2_BOXES, ...PLATEAU_BOXES, ...PROSPEKT_BOXES, ...OPENING_BOXES, ...ENTRY_BOXES, ...SLUM_BOXES, ...EXPO_TOP_BOXES, ...V156_BOXES, ...V189_BOXES, ...V163_BOXES, ...HALL_BOXES, ...V174_BOXES, ...V12_BOXES, ...DAM_BOXES, ...HALL13_BOXES, ...ZENIT_BOXES, ...HOTEL_BOXES, ...KUPOL_BOXES, ...T12_BOXES, ...BARREL_BOXES,
   // атриум 36 × 22: северная стена с проёмом гермодвери (x −3,6…3,6)
   W(-11.05, -11.25, 14.9, 0.5), W(11.05, -11.25, 14.9, 0.5), ...[-1, 1].map(s => W(s * 4.95, -10.6, 0.7, 1.1, 'pillar', 7)),   // пилоны у гермодвери с трубами (Vault.tsx)
   W(-17.75, 5.2, 0.5, 0.6, 'console', 1.1), W(6.1, 18.3, 0.7, 0.7, 'pillar', 1.4),   // щиток у западной стены, глобус смотрителя
@@ -174,7 +175,7 @@ export const WORLD = {
   /** Проходы из южных помещений в атриум — путевые точки для ИИ (идти в проход, потом к цели) */
   gaps: [[-10, 10.4], [0, 10.4], [10, 10.4]] as [number, number][],
   /** Текущий набор столкновений (гермодверь убирается, когда открыта — setDoorOpen) */
-  boxes: [...STATIC, ...rustDoorBoxes(''), ...fortDoorBoxes(false), ...postGateBoxes(false), { x: -10, z: 11.25, w: 2, d: 0.3, h: 3.1, kind: 'door' }, DOOR_BOX, GATE_BOX, V156_PORTRAIT_BOX, V156_GATE_BOX, V189_PLUG_BOX, GRATE163, VOLNA_DOOR, VOLNA_SIGN, GARAGE_DOOR] as Box[],
+  boxes: [...STATIC, ...rustDoorBoxes(''), ...fortDoorBoxes(false), ...postGateBoxes(false), { x: -10, z: 11.25, w: 2, d: 0.3, h: 3.1, kind: 'door' }, DOOR_BOX, GATE_BOX, V156_PORTRAIT_BOX, V156_GATE_BOX, V189_PLUG_BOX, GRATE163, VOLNA_DOOR, VOLNA_SIGN, GARAGE_DOOR, ...Object.values(H2_DOORS)] as Box[],
   doorOpen: false,
   gateOpen: false,
   /** Закрытые двери пролога (prologue.ts) */
@@ -191,6 +192,8 @@ export const WORLD = {
   v174: { nz: false, crack: false },
   /** Убежище 12: какие двери уже открыты (GATES12) */
   v12: '',
+  /** «Первый Атомный»: закрытые двери */
+  h2: h2Shut({}),
   /** Радиовышка «Волна»: завал в двери студии разобран */
   volna: false, mast: false, /** ворота танцплощадки закрыты */ pen: false, garage: false,
   /** Форт: ворота ангара открыты */
@@ -203,7 +206,7 @@ const POST_DOOR: Box = { x: -10, z: 11.25, w: 2, d: 0.3, h: 3.1, kind: 'door' };
 let wild: Box[] = [];
 /** Камни и столбы пустоши (terrain.ts): добавляются один раз, когда посчитан рельеф */
 export function addWild(b: Box[]) { wild = b; rebuild(); }
-const rebuild = () => { WORLD.boxes = [...STATIC, ...wild, ...(WORLD.doorOpen ? [] : [DOOR_BOX]), ...(WORLD.gateOpen ? [] : [GATE_BOX]), ...rustDoorBoxes(WORLD.rust), ...fortDoorBoxes(WORLD.fort), ...postGateBoxes(WORLD.post3), ...WORLD.m00.map(d => M00_DOORS[d]), ...(WORLD.post ? [POST_DOOR] : []), ...(WORLD.v156.portrait ? [] : [V156_PORTRAIT_BOX]), ...(WORLD.v156.gate ? [] : [V156_GATE_BOX]), ...(WORLD.v189.plug ? [] : [V189_PLUG_BOX]), ...(WORLD.v163.grate ? [] : [GRATE163]), ...(WORLD.v163.iso ? [ISO_DOOR] : []), ...(WORLD.v174.nz ? [] : [NZ_DOOR]), ...(WORLD.v174.crack ? [] : [CRACK174]), ...GATES12.filter(g => !WORLD.v12.split(",").includes(g.flag)).map(g => g.box), ...(WORLD.volna ? [] : [VOLNA_DOOR]), ...(WORLD.mast ? [] : [VOLNA_SIGN]), ...(WORLD.pen ? [VOLNA_GATE] : []), ...(WORLD.pen ? [VOLNA_GATE] : []), ...(WORLD.garage ? [] : [GARAGE_DOOR]), ...BUILT.boxes]; };
+const rebuild = () => { WORLD.boxes = [...STATIC, ...wild, ...WORLD.h2.map(d => H2_DOORS[d]), ...(WORLD.doorOpen ? [] : [DOOR_BOX]), ...(WORLD.gateOpen ? [] : [GATE_BOX]), ...rustDoorBoxes(WORLD.rust), ...fortDoorBoxes(WORLD.fort), ...postGateBoxes(WORLD.post3), ...WORLD.m00.map(d => M00_DOORS[d]), ...(WORLD.post ? [POST_DOOR] : []), ...(WORLD.v156.portrait ? [] : [V156_PORTRAIT_BOX]), ...(WORLD.v156.gate ? [] : [V156_GATE_BOX]), ...(WORLD.v189.plug ? [] : [V189_PLUG_BOX]), ...(WORLD.v163.grate ? [] : [GRATE163]), ...(WORLD.v163.iso ? [ISO_DOOR] : []), ...(WORLD.v174.nz ? [] : [NZ_DOOR]), ...(WORLD.v174.crack ? [] : [CRACK174]), ...GATES12.filter(g => !WORLD.v12.split(",").includes(g.flag)).map(g => g.box), ...(WORLD.volna ? [] : [VOLNA_DOOR]), ...(WORLD.mast ? [] : [VOLNA_SIGN]), ...(WORLD.pen ? [VOLNA_GATE] : []), ...(WORLD.pen ? [VOLNA_GATE] : []), ...(WORLD.garage ? [] : [GARAGE_DOOR]), ...BUILT.boxes]; };
 /** Постройки базы изменились: столкновения, лестницы, путь врагов */
 export function setBuilt(list: Iterable<Piece>) {
   BUILT.grid = new Grid(list); BUILT.boxes = BUILT.grid.list.flatMap(pieceBoxes); BUILT.stairs = BUILT.grid.list.filter(p => p.t === 'stairs'); BUILT.rev++; rebuild();
@@ -263,6 +266,8 @@ export function setPost3(open: boolean) { if (WORLD.post3 === open) return; WORL
 export function setV12(flags: Record<string, unknown>) {
   const open = GATES12.filter(g => flags[g.flag]).map(g => g.flag).join(); if (WORLD.v12 === open) return; WORLD.v12 = open; rebuild();
 }
+/** «Первый Атомный»: двери банка — по флагам (вызывают и сервер, и клиент) */
+export function setH2(flags: Record<string, unknown>) { const shut = h2Shut(flags); if (shut.join() === WORLD.h2.join()) return; WORLD.h2 = shut; rebuild(); }
 export function setV174(flags: Record<string, unknown>) {
   const nz = !!flags.v174_nz_open, crack = !!flags.v174_crack; if (WORLD.v174.nz === nz && WORLD.v174.crack === crack) return;
   WORLD.v174 = { nz, crack }; rebuild();

@@ -4,7 +4,8 @@
 /** Player.carrying несущего: не напарник на плече, а груз */
 export const HAUL = 'haul';
 /** Все грузы: ключ строки, с какого флага груз в мире, его точка [E], имя для подсказок */
-export const HAULS: { key: string; on: string; point: string; name: string; acc: string }[] = [{ key: 'h1_haul', on: 'h1_loose', point: 'h1_safe', name: 'Сейф', acc: 'сейф' }];
+export const HAULS: { key: string; on: string; point: string; name: string; acc: string }[] = [{ key: 'h1_haul', on: 'h1_loose', point: 'h1_safe', name: 'Сейф', acc: 'сейф' },
+  ...['h2_g1', 'h2_g2', 'h2_g3'].map(k => ({ key: k, on: 'h2_open', point: k, name: 'Ящик золота', acc: 'ящик золота' }))];
 export interface HaulAt { x: number; z: number; by: string[]; car: number }
 export const haulCode = (h: HaulAt) => [Math.round(h.x * 100) / 100, Math.round(h.z * 100) / 100, h.by[0] ?? '', h.by[1] ?? '', h.car || ''].join('|');
 export function haulParse(v: unknown): HaulAt | null { if (typeof v !== 'string' || !v) return null; const [x, z, a, b, c] = v.split('|'); return { x: +x, z: +z, by: [a, b].filter(Boolean), car: +(c || 0) }; }

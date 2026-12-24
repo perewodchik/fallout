@@ -17,6 +17,7 @@ import { Static, type Build } from './Vault';
 import { pic } from './Vault163';
 import { PAL } from './style/palette';
 import { haulPose } from './haulView';
+import { Bank, bankChalk } from './Bank';
 
 const H = Math.PI / 2, noRay = () => {};
 
@@ -37,8 +38,9 @@ const office = (b: Build) => {
   const d = G(DX, DZ); for (const t of [-0.7, 0, 0.7]) b.box('wood', DX, d + 0.06, DZ + t, 1.7, 0.12, 0.12); for (let i = 0; i < 6; i++) b.box('wood', DX - 0.75 + i * 0.3, d + 0.145, DZ, 0.24, 0.05, 1.7);
 };
 /** Мел: маршрут каравана и три способа */
-function Chalk() {
+function Chalk({ bank }: { bank: boolean }) {
   const map = useMemo(() => pic(1024, 600, g => {
+    if (bank) { bankChalk(g); return; }
     g.fillStyle = PAL.chalkboard; g.fillRect(0, 0, 1024, 600); g.strokeStyle = g.fillStyle = PAL.cream; g.lineCap = 'round'; const F = (s: number) => { g.font = `700 ${s}px Oswald, Bahnschrift, sans-serif`; };
     F(58); g.fillText('ЗОЛОТОЙ ТЕЛЕЦ', 40, 78); F(26); g.fillText('касса города, раз в неделю, на запад', 42, 116);
     g.lineWidth = 7; g.beginPath(); g.moveTo(960, 250); g.bezierCurveTo(760, 225, 520, 270, 60, 245); g.stroke(); g.lineWidth = 4; g.beginPath(); g.moveTo(610, 250); g.lineTo(585, 370); g.stroke();
@@ -46,11 +48,11 @@ function Chalk() {
     g.strokeStyle = g.fillStyle = PAL.mustard; for (const [x, y, n] of [[330, 256, '1'], [470, 258, '2'], [592, 335, '3']] as const) { g.lineWidth = 5; g.beginPath(); g.arc(x, y, 22, 0, 7); g.stroke(); F(30); g.fillText(n, x - 7, y + 11); }
     g.fillStyle = PAL.cream; F(32); ['1  Громко: шипы, бой', '2  Тихо: форма, болтать', '3  Хитро: шашка, позывной'].forEach((t, i) => g.fillText(t, 40, 468 + i * 46)); F(28); g.fillText('Поддон там →', 760, 560); g.fillText('Две вещи из трёх!', 700, 470);
     g.fillStyle = 'rgba(217,204,174,.05)'; for (let i = 0; i < 60; i++) g.fillRect(Math.random() * 1000, Math.random() * 580, 60 + Math.random() * 160, 3 + Math.random() * 10);
-  }), []);
+  }), [bank]);
   return <mesh position={[BX + 0.032, G(BX, BZ) + 1.42, BZ]} rotation-y={H}><planeGeometry args={[2.1, 1.22]} /><meshStandardMaterial map={map} roughness={0.95} /></mesh>;
 }
-function Office() {
-  return <group name="h1:office"><Static make={office} /><Chalk />
+function Office({ bank }: { bank: boolean }) {
+  return <group name="h1:office"><Static make={office} /><Chalk bank={bank} />
     <Inst name="metal_office_desk" list={DESK} /><Inst name="metal_stool_01" list={STOOL} /><Inst name="drawer_cabinet" list={CAB} /><Inst name="wooden_military_crate" list={CRATE} /><Inst name="desk_lamp_arm_01" list={LAMP} /><Inst name="hand_truck" list={CART} />
     <Sign text="КОПЕЙКА" sub="счета, расчёты, просчёты" pos={[MX + 2.12, G(MX, MZ) + 2.36, MZ]} rot={H} w={2.4} />
   </group>;
@@ -89,7 +91,7 @@ const safeModel = () => SAFE ??= loadGLTF('props/safe.glb').then(gl => {
   o.traverse(q => { const m = q as THREE.Mesh; if (!m.isMesh) return; m.castShadow = m.receiveShadow = true; m.raycast = noRay; const t = (m.material as THREE.MeshStandardMaterial).clone(); t.color.set(PAL.concrete); t.roughness = 0.6; t.metalness = 0.35; m.material = t; });
   const h = new THREE.Group(); h.add(o); h.scale.setScalar(k); h.position.set(-c.x * k, -bb.min.y * k, -c.z * k); w.add(h); return w;
 });
-function SafeBox({ rot = 0 }: { rot?: number }) {
+export function SafeBox({ rot = 0 }: { rot?: number }) {
   const [o, set] = useState<THREE.Group | null>(null); useEffect(() => { let on = true; void safeModel().then(m => { if (on) set(m.clone(true)); }).catch(() => {}); return () => { on = false; }; }, []);
   return o ? <group rotation-y={rot}><primitive object={o} /></group> : null;
 }
@@ -97,6 +99,7 @@ function SafeBox({ rot = 0 }: { rot?: number }) {
 function Loot() {
   const g = useRef<THREE.Group>(null!), yaw = useRef(0);
   useFrame((_, dt) => {
+    if (flagOn('h1_home') && flagOn('h2_met')) { g.current.visible = false; return; }   // на поддон теперь встанет золото
     if (flagOn('h1_home')) { g.current.visible = true; g.current.position.set(DX, G(DX, DZ) + 0.17, DZ); g.current.rotation.y = 0.15; return; }
     const p = haulPose('h1_haul'); g.current.visible = !!p; if (!p) return; yaw.current = lerpAngle(yaw.current, p.yaw, Math.min(1, dt * 14)); g.current.position.set(p.x, p.y, p.z); g.current.rotation.y = yaw.current;
   });
@@ -168,8 +171,8 @@ export function SyndTruck({ id }: { id: number }) {
 /** Всё, что ограбления ставят на поверхности (Level.tsx) */
 export function Heists() {
   const [k, setK] = useState(''); const next = useRef(0);
-  useFrame(({ clock }) => { if (clock.elapsedTime < next.current) return; next.current = clock.elapsedTime + 0.3; const v = ['h1_unlocked', 'h1_met', 'h1_spikes', 'h1_go', 'h1_loose', 'h1_plan_loud', 'h1_plan_trick'].map(f => +flagOn(f)).join(''); if (v !== k) setK(v); });
+  useFrame(({ clock }) => { if (clock.elapsedTime < next.current) return; next.current = clock.elapsedTime + 0.3; const v = ['h1_unlocked', 'h1_met', 'h1_spikes', 'h1_go', 'h1_loose', 'h1_plan_loud', 'h1_plan_trick', 'h2_met'].map(f => +flagOn(f)).join(''); if (v !== k) setK(v); });
   const loud = flagOn('h1_plan_loud') && flagOn('h1_go');
-  return <><Office /><Post /><Inst name="wooden_military_crate" list={WAIT} /><Inst name="cardboard_box_01" list={BOXES} /><Wreck /><Loot />{!flagOn('h1_spikes') && <Inst name="metal_toolbox" list={SPIKEBOX} />}{loud && <Static make={spikes} />}</>;
+  return <><Office bank={flagOn('h2_met')} /><Bank /><Post /><Inst name="wooden_military_crate" list={WAIT} /><Inst name="cardboard_box_01" list={BOXES} /><Wreck /><Loot />{!flagOn('h1_spikes') && <Inst name="metal_toolbox" list={SPIKEBOX} />}{loud && <Static make={spikes} />}</>;
 }
 

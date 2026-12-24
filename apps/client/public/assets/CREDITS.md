@@ -53,3 +53,6 @@
 
 ## CreativeTrio — https://poly.pizza/u/CreativeTrio
 - `props/safe.glb` — Safe (CC0 1.0, https://poly.pizza/m/N4egHD2Vms): сейф каравана «Золотой Телец» (Heists.tsx), перекрашен в игре
+
+## hat_my_guy — https://poly.pizza/u/hat_my_guy
+- `props/gold.glb` — Gold Bars (CC0 1.0, https://poly.pizza/m/O8IbRMytLf): слитки в ящиках банка «Первый Атомный» (Bank.tsx), цвет ставит игра

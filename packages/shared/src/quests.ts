@@ -19,6 +19,7 @@ import { ARK_BUNKER } from './legends/growth.ts';
 import { M03_AT, M06_AT, M07_AT, M07_RACE_POINTS, M07_RACE_TIME, VERA_TAPES } from './legends/storyMissions.ts';
 import { m12Goal } from './legends/m12.ts';
 import { h1Goal, h1Log } from './legends/h1.ts';
+import { GOLD2, h2Goal, h2Log } from './legends/h2.ts';
 import { haulParse } from './legends/haul.ts';
 import { m10Goal } from './legends/m10.ts';
 import { m09Goal } from './legends/m09.ts';
@@ -602,8 +603,14 @@ const calf = ({ flags: f, legends: w }: QuestCtx): SideQuest | null => {
   return { id: 'calf', title: 'Ограбление: «Золотой Телец»', step: g.id, goal: g.goal, hint: g.hint, at: g.at, done: g.id === 'done', log: h1Log(f, w ?? {}) };
 };
 
+// Ограбление H2 «Первый Атомный» (legends/h2.ts, H2.ts)
+const atom = ({ flags: f, legends: w }: QuestCtx): SideQuest | null => {
+  const all = { ...w, ...f }, gold = GOLD2.map(k => haulParse(w?.[k])).flatMap((h): [number, number][] => h && !h.car ? [[h.x, h.z]] : []), g = h2Goal(all, gold, Number(w?.h2_left ?? 0)); if (!g) return null;
+  return { id: 'atom', title: 'Ограбление: «Первый Атомный»', step: g.id, goal: g.goal, hint: g.hint, at: g.at, done: g.id === 'done', log: h2Log(f, w ?? {}) };
+};
+
 const QUESTS: ((c: QuestCtx) => SideQuest | null)[] = [
-  home67, zenit, dragonfly, calf, tact12, tags12, real12,
+  home67, zenit, dragonfly, calf, atom, tact12, tags12, real12,
   m03, m06, m07, m08, l01, l02, l03, l04, l06, altyn, borrowed, z01, z02, z03, z04, z05, z06, z07, z08, z09, z10, z11, z12, z13, z14, rfSheriff, rfMayor, rfBar, v156, v174, v189, v163,
   ({ flags: f }) => !(f.order_seen || f.order_pass || f.order_trial || f.order_in) ? null : q('order', 'Стальной Купол',
     f.order_suit ? ['done', 'Вы — послушники Ордена, и «Молот» вам впору', ''] :
