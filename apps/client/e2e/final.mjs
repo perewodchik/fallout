@@ -93,8 +93,9 @@ const PARTS = {
 const journalSafe = async () => {};
 /** Леса и стрела крана: идём по серединам балок, услышали «Порыв» — присели и ждём */
 const crane = p => p.evaluate(() => new Promise((done, fail) => {
-  const n = window.__net, k = window.__keys, pts = [[4607, 0], [4621, 0], [4625, 3.2], [4642, 3.2], [4646, -2.6], [4661, -2.6], [4663, 0]], t0 = Date.now(); let i = 0, low = 0, falls = 0; const off = n.onFx(f => { if (f.k === 'deny' && /Порыв/.test(f.text)) low = Date.now() + 5200; if (f.k === 'deny' && /Страховка/.test(f.text)) { falls++; i = Math.max(0, pts.findIndex(q => q[0] > n.me.x)); } });
+  const n = window.__net, k = window.__keys, pts = [[4607, 0], [4621, 0], [4625, 3.2], [4642, 3.2], [4646, -2.6], [4661, -2.6], [4663, 0]], t0 = Date.now(); let i = 0, low = 0, falls = 0, back = 0; const off = n.onFx(f => { if (f.k === 'deny' && /Порыв/.test(f.text)) low = Date.now() + 5200; if (f.k === 'deny' && /Страховка/.test(f.text)) { falls++; back = Date.now() + 700; } });
   const iv = setInterval(() => {
+    if (back) { k.release('KeyW'); if (Date.now() < back) return; back = 0; i = [4607, 4625, 4646].findLastIndex(q => n.me.x > q - 6); i = [0, 2, 4][Math.max(0, i)]; }   // вернули на площадку: снова с её начала балки
     const [x, z] = pts[i], d = Math.hypot(x - n.me.x, z - n.me.z); if (d < 0.35 && ++i >= pts.length) { stop(); done(falls); return; } if (Date.now() - t0 > 120000) { stop(); fail(new Error(`кран не пройден: ${n.me.x.toFixed(1)}, ${n.me.z.toFixed(1)}, сорвался ${falls} раз`)); return; }
     if (Date.now() < low) { k.press('KeyC'); k.release('KeyW'); return; } k.release('KeyC'); const [X, Z] = pts[Math.min(i, pts.length - 1)]; k.look.yaw = Math.atan2(-(X - n.me.x), -(Z - n.me.z)); k.press('KeyW');
   }, 40); const stop = () => { clearInterval(iv); off?.(); k.release('KeyW'); k.release('KeyC'); };

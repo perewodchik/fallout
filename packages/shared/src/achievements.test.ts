@@ -6,7 +6,7 @@ import {
   BASE_TROPHY_WALL, BASE_SHAME_BOARD,
   achRewardText, unlockedTitlesOf, emptyAchProgress, emptyWorldAch,
   sanitizeAchProgress, sanitizeWorldAch, isCollectionSetComplete,
-  WORLD, levelAt, floorAt, inPlateau, in156, in189,
+  WORLD, INTERACT, levelAt, floorAt, inPlateau, in156, in189,
 } from './index.ts';
 
 test('заслуги: ровно 45 заслуги с уникальными номерами 1..45, id и 6 группами', () => {
@@ -84,6 +84,8 @@ test('геометрия мировых находок и стендов баз�
   };
 
   for (const it of WORLD_COLLECTIBLES) {
+    const near = INTERACT.find(i => i.npc && levelAt(i.x) === levelAt(it.at!.x) && Math.hypot(i.x - it.at!.x, i.z - it.at!.z) < 1.8);
+    assert.equal(near?.id, undefined, `${it.id} лежит у ног ${near?.name}: E подбирает вместо разговора`);
     assert.ok(it.at, `нет координат у ${it.id}`);
     const { x, z, yOff } = it.at!;
     assert.ok(Number.isFinite(x) && Number.isFinite(z) && Number.isFinite(yOff), `NaN у ${it.id}`);

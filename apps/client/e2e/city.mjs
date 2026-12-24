@@ -19,7 +19,7 @@ const step = async (ps, id, want) => { for (const p of ps) await until(p, ([id, 
 const PARTS = {
   async z01(a, b) {
     for (const p of [a, b]) await go(p, X0 + 2, 125); await flagIs(a, 'z01_seen'); await step([a, b], 'z01', 'in'); await shot(a, 'z01-1-arch');
-    await say(a, 'zf_junk', ['бланки', 'Беру лист']); await say(a, 'zf_tires', ['печать газеты', 'Режьте']); await say(b, 'zf_queue3', ['Нарисуете нас']); await flagIs(a, 'z01_fake'); await say(a, 'zn_starsh', ['Пресса', 'Директор', 'О людях у ворот'], { shot: 'z01-2-press' }); await flagIs(b, 'z01_press'); await each([a, b], async p => { if (!await inv(p, 'press_pass')) errors.push(`${who(p)}: нет карточки прессы`); });
+    await say(a, 'zf_junk', ['бланки', 'Беру лист']); await say(a, 'zf_tires', ['печать газеты', 'Режьте']); await say(b, 'zf_queue3', ['Нарисуете нас', 'Держим']); await flagIs(a, 'z01_fake'); await say(a, 'zn_starsh', ['Пресса', 'Директор', 'О людях у ворот'], { shot: 'z01-2-press' }); await flagIs(b, 'z01_press'); await each([a, b], async p => { if (!await inv(p, 'press_pass')) errors.push(`${who(p)}: нет карточки прессы`); });
     await paid([a, b], async () => { for (const p of [a, b]) await use(p, 'zp_turn_in'); await until(a, () => window.__net.legends.flags.zavtra_entered, 8000); }); await each([a, b], p => until(p, () => window.__net.me.z < 109, 8000)); if (!await inv(a, 'rifle')) errors.push('Вася: с карточкой прессы винтовку всё-таки отобрали');
   },
   async z02(a, b) {
@@ -71,7 +71,7 @@ const PARTS = {
     await say(b, 'zh_gluhar', ['Нам нужен Костя', 'Правило двенадцать'], { shot: 'z10-2-tseh' }); await flagIs(a, 'z10_home'); await step([a, b], 'z10', 'back'); await paid([a, b], async () => { await say(a, 'zh_lida', ['Костя свободен']); await until(b, () => window.__quests().find(q => q.id === 'z10')?.done, 8000); }); await journal([a, b], 'z10', true);
   },
   async z11(a, b) {
-    await say(b, 'zh_veta', ['Что в ракете', 'А вам-то что', 'последний куплет']); await step([a, b], 'z11', 'in'); for (const p of [a, b]) { await use(p, 'zq_pit'); await until(p, () => window.__net.me.x > 3150, 15000); } await step([a, b], 'z11', 'tank'); await shot(b, 'z11-1-shaft');
+    await say(b, 'zh_veta', ['Что в ракете', 'А вам-то что', 'последний куплет']); await step([a, b], 'z11', 'in'); await purse(a, { caps: 300 }); await say(a, 'zh_ladyga', ['Нужен резак', 'Берём']); if (!await inv(a, 'ladyga_cutter')) errors.push('Z11: резак не выдали'); for (const p of [a, b]) { await use(p, 'zq_pit'); await until(p, () => window.__net.me.x > 3150, 15000); } await step([a, b], 'z11', 'tank'); await shot(b, 'z11-1-shaft');
     await go(b, 3216, 8); for (let i = 0; i < 9 && !await flag(a, 'z11_loot'); i++) { await use(a, 'zq_tank'); if (i === 0) await shot(b, 'z11-2-rocket'); await wait(600); } await flagIs(b, 'z11_loot', 3000); await step([a, b], 'z11', 'out'); log('тревога', await world(a, 'cosmos_alarm'));
     await paid([a, b], async () => { for (const p of [b, a]) { await use(p, 'zr_pit_out'); await until(p, () => window.__net.me.x < 2500, 15000); } await flagIs(b, 'z11_done', 20000); }); log('ограбление', await world(a, 'cosmos_robbed')); await journal([a, b], 'z11', true);
   },
@@ -81,7 +81,7 @@ const PARTS = {
     if (await flag(a, 'z09_done')) { await say(b, 'zo_emma', ['Сто первый']); await use(b, 'zo_gate', 'z12_slum', { ms: 14000 }); } else note('Z12 без Z09: Сто первый к счётчику не приходит'); await flagIs(a, 'z12_last', 8000); await step([a, b], 'z12', 'last'); await paid([a, b], async () => { await say(b, 'zo_nyusya', ['Скажи'], { shot: 'z12-2-nyusya' }); await flagIs(a, 'z12_done'); }); await wait(2000); await shot(a, 'z12-3-million'); await journal([a, b], 'z12', true);
   },
   async z13(a, b) {
-    if (!await flag(a, 'm11_947')) await say(a, 'zh_director', ['всегда 9:47', 'Что случилось в 9:47', 'Спасибо за честность']); await flagIs(b, 'm11_947'); await step([a, b], 'z13', 'stairs'); for (const p of [a, b]) { await use(p, 'zh_up_58'); await until(p, () => window.__net.me.x > 3680, 8000); } await flagIs(a, 'z13_in'); await shot(b, 'z13-1-apt58');
+    if (!await flag(a, 'm11_947')) await say(a, 'zh_director', ['Почему часы', 'Что случилось в 9:47', 'Спасибо за честность']); await flagIs(b, 'm11_947'); await step([a, b], 'z13', 'stairs'); for (const p of [a, b]) { await use(p, 'zh_up_58'); await until(p, () => window.__net.me.x > 3680, 8000); } await flagIs(a, 'z13_in'); await shot(b, 'z13-1-apt58');
     await use(a, 'zq_recorder'); await flagIs(b, 'z13_heard', 40000); await use(b, 'zq_letters'); await say(a, 'zh_erast', ['Ваш прадед']); await use(b, 'zq_punch'); await flagIs(a, 'luchinsky_tape', 12000); if (!(await inv(a, 'luchinsky_tape_item')) && !(await inv(b, 'luchinsky_tape_item'))) errors.push('Z13: плёнки ни у кого нет'); await say(b, 'zh_director', ['письма Галине', 'держите слово'], { shot: 'z13-2-director' }); await flagIs(a, 'z13_dir'); await journal([a, b], 'z13', true);
   },
   async z14(a, b) {
