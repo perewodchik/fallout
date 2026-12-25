@@ -1185,7 +1185,7 @@ export class MednogorskController {
         openPanel: this.l09Open && this.sees('l09', playerId),
         active: this.l09Active,
         hasDisguise: this.l09HasDisguise,
-        wearingMask: this.l09WearingMask,
+        wearingMask: this.l09WearingMask, insider: this.l09InsiderId ?? '',
         suspicion: this.l09Suspicion,
         blown: this.l09Blown,
         tries: this.l09Tries, force: this.l09Force,

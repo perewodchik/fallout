@@ -1077,4 +1077,4 @@ body.modal .marks { opacity: .35; }
 @keyframes cr14in { from { opacity: 0; } }
 @keyframes cr14card { 0% { opacity: 0; transform: translateY(18px) rotate(-1.4deg); } 9%, 90% { opacity: 1; transform: rotate(-.5deg); } 100% { opacity: 0; transform: translateY(-12px); } }
 /* разговор закрывает низ экрана: чужие реплики — наверх, иначе просвечивают сквозь окно */
-.hud:has(.dialog) .subs { bottom: auto; top: 96px; width: min(560px, calc(40vw / var(--ui, 1))); }
+.hud:has(.dialog) .subs { bottom: auto; top: 96px; width: min(560px, calc(28vw / var(--ui, 1))); }

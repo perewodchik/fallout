@@ -689,6 +689,7 @@ export interface MsgMednogorsk {
     active: boolean;
     hasDisguise: boolean;
     wearingMask: boolean;
+    /** на ком куртка и противогаз Сыча: остальные видят его таким */ insider: string;
     suspicion: number;
     blown: boolean;
     /** раскрыли у ворот раз; force — Короля нет, маска не нужна */ tries: number; force: boolean;

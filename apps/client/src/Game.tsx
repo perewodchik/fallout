@@ -208,8 +208,11 @@ export function pickClip(m: Motion): [string, number, boolean?] {
   return [m.armed === false ? 'idle' : m.aim ? 'aim' : 'pistolIdle', 1];
 }
 
+/** В куртке и противогазе Сыча (L09): пока маска надета и дело не кончено */
+const inCover = (id: string) => { const c = net.mednogorsk?.l09; return !!c && c.hasDisguise && c.wearingMask && c.insider === id && !c.force && !c.completed && !net.legends.flags.l09_done; };
 function Avatar({ entry, motion, self, weapon = '', extra = UNARMED }: { extra?: Partial<CharOpts>; entry: RosterEntry; motion: React.MutableRefObject<Motion>; self?: boolean; weapon?: string }) {
-  const ch = useCharacter(entry.look, 'pistolIdle', extra);
+  const [cover, setCover] = useState(false); useFrame(() => { const c = inCover(entry.id); if (c !== cover) setCover(c); });
+  const worn = useMemo<Partial<CharOpts>>(() => cover ? { ...extra, mask: true, outfit: 'work' } : extra, [extra, cover]), ch = useCharacter(entry.look, 'pistolIdle', worn);
   const busy = useMemo(() => ch ? makeHands(ch) : null, [ch]), clock = useRef(0);
   const kicked = useRef(0), shot = useRef(0), acted = useRef(0), struck = useRef(0), landed = useRef(0), flying = useRef(false);
   useEffect(() => { if (ch && self) (window as any).__me = ch; }, [ch, self]);
