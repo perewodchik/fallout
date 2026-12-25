@@ -3,9 +3,10 @@
 import { player, VASYA, MASHA, until, shot, tap, hold, walk, say, finish, errors } from './bots.mjs';
 import { drive } from './drive.mjs';
 const PLAN = process.env.PLAN || 'quiet', TITLE = { loud: 'Громко', quiet: 'Тихо', trick: 'Хитро' }[PLAN];
+const pair = [];
 try {
-  const a = await player(VASYA), b = await player(MASHA); await until(a, () => window.__net.roster.size === 2 && window.__net.cars.size >= 3);
-  const dbg = (m, p = a) => p.evaluate(m => window.__net.room.send('dbg', m), m), wait = ms => a.waitForTimeout(ms), log = (...x) => console.log(...x);
+  const a = await player(VASYA), b = await player(MASHA); pair.push(a, b); await until(a, () => window.__net.roster.size === 2 && window.__net.cars.size >= 3);
+  const dbg = (m, p = a) => p.evaluate(m => window.__net.room.send('dbg', m), m), wait = ms => a.waitForTimeout(ms), T0 = Date.now(), log = (...x) => console.log(`[${Math.round((Date.now() - T0) / 1000)}]`, ...x);
   const face = (p, x, z, pitch = -0.2) => p.evaluate(([x, z, q]) => { const n = window.__net, k = window.__keys; k.look.yaw = Math.atan2(-(x - n.me.x), -(z - n.me.z)); k.look.pitch = q; }, [x, z, pitch]);
   const go = async (p, x, z, lx, lz, q) => { await dbg({ at: [x, z] }, p); await wait(1300); await face(p, lx, lz, q); await wait(500); };
   const flag = (f, ms = 20000) => until(a, f => window.__net.quest.flags[f], ms, f), E = async (p, ms = 0) => { if (ms) { await hold(p, 'KeyE'); await wait(ms); await hold(p, 'KeyE', false); } else await tap(p, 'KeyE'); };
@@ -33,12 +34,11 @@ try {
   }
   // носит Вася, Маша внизу гасит сетки или отвлекает
   for (let i = 0; i < N; i++) {
-    if (PLAN === 'quiet' && i === 1) { await dbg({ at: [4840.6, -5.8] }, b); await wait(900); await face(b, 4840.6, -8); await wait(300); await E(b); await until(b, () => !!window.__net.dlg?.node, 6000); await wait(400); }
+    if (PLAN === 'quiet' && i > 0) { await dbg({ at: [4840.6, -5.8] }, b); await wait(900); await face(b, 4840.6, -8); await wait(300); await E(b); await until(b, () => !!window.__net.dlg?.node, 6000); await wait(400); }
     if (PLAN !== 'quiet') await kill(); const c = (await cases())[i].split('|').map(Number); await dbg({ at: [4861.4, c[1] + (c[1] > 5 ? -0.6 : 0.6)] }); await wait(900); await face(a, c[0], c[1], -0.4); await wait(300); if (!i) await shot(a, '12-case'); await E(a, 1000); await wait(500); if (!(await cases())[i].split('|')[2]) throw new Error(`ящик ${i + 1} не взят`); if (PLAN === 'trick' && !i) { await wait(700); await shot(b, '13-sentry'); await kill(); }
     if (PLAN === 'trick') { await walk(a, [[4855, 0], [4852, 0]], 40000); await wait(1000); await shot(a, '14-hoist'); }
-    else { await walk(a, [[4855, i === 0 ? -6 : c[1] * 0.5], [4841, 0.4]], 40000).catch(e => log(e.message)); await dbg({ flag: ['h3_dark', true] }); if (!i) await shot(a, '14-carry'); await walk(a, [[4836, 0], [4815, 0], [4806, 0]], 60000); }
-    await below(a, false); await wait(600); await shot(a, `15-top${i + 1}`); await walk(a, [[top[0], top[1] - 0.6], [car[0], car[1] + 2.2]], 20000).catch(e => log(e.message)); await face(a, car[0], car[1]); await wait(300); await E(a); await wait(700); const s = (await cases())[i]; if (!s.split('|')[4]) throw new Error(`ящик ${i + 1} не в кузове: ${s}`);
-    if (PLAN === 'quiet' && i === 1) await b.evaluate(() => window.__net.room.send('dlg_leave')).catch(() => {});
+    else { await walk(a, [[4855, i === 0 ? -6 : c[1] * 0.5], [4841, 0.4]], 40000).catch(e => log(e.message)); if (!i) await shot(a, '14-carry'); if (PLAN === 'quiet' && i) await b.keyboard.press('Escape'); await dbg({ at: [4811, -3.4] }, b); await wait(900); await face(b, 4811, -4.6); await wait(300); await E(b, 1700); await flag('h3_dark'); await walk(a, [[4836, 0], [4815, 0], [4806, 0]], 60000); }
+    await below(a, false); await wait(600); await shot(a, `15-top${i + 1}`); await walk(a, [[top[0], top[1] - 0.6], [car[0], car[1] + 2.2]], 20000).catch(e => log(e.message)); await face(a, car[0], car[1]); await wait(300); await E(a); await wait(700); const s = (await cases())[i]; if (!s.split('|')[4]) throw new Error(`ящик ${i + 1} не в кузове: ${s}`); log('ящик', i + 1, 'в кузове, до смены', await a.evaluate(() => window.__net.legends.flags.h3_left));
   }
   await dbg({ at: [car[0] + 4, car[1] - 3] }, b); await wait(900); await face(b, car[0], car[1]); await wait(300); await shot(b, '16-loaded');
   if (PLAN === 'quiet' && await has('h3_hot')) log('тревога поднята');
@@ -48,5 +48,5 @@ try {
   await dbg({ car: [570.5, 486, 1.571] }); await until(a, n => +window.__net.legends.flags.h3_in === n, 15000, N); await wait(500); await E(a); await E(b); await wait(1200); await go(a, 570, 480.4, 566.5, 484); await shot(a, '18-pallet');
   const c = await caps(); await go(a, 563.15, 476.5, 561, 476.5); await E(a); await say(a, N === 3 ? 'Считай' : 'Хватит'); await flag('h3_done'); await wait(1500); const d = await caps(); log('добыча', d[0] - c[0], d[1] - c[1]); if (d[0] - c[0] !== 2000 + 1000 * N || d[1] - c[1] !== d[0] - c[0]) errors.push('добыча не каждому'); await shot(a, '19-done');
   await dbg({ weapon: 'tesla' }); for (let i = 0; i < 9 && await a.evaluate(() => window.__net.vitals.weapon) !== 'tesla'; i++) { await a.mouse.wheel(0, 100); await wait(500); } await shot(a, '20-tesla');
-} catch (e) { errors.push(e.message); }
+} catch (e) { errors.push(e.message); for (const p of pair) { console.log(JSON.stringify(await p.evaluate(() => ({ x: +window.__net.me.x.toFixed(1), z: +window.__net.me.z.toFixed(1), флаги: Object.keys(window.__net.quest.flags).filter(k => k.startsWith('h3_')).join(' '), осталось: window.__net.legends.flags.h3_left, рука: document.querySelector('.use')?.textContent }))).slice(0, 700)); await shot(p, 'sboy-' + pair.indexOf(p)); } }
 await finish('Арсенал-9');
