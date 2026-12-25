@@ -73,7 +73,7 @@ const ST = [S.hub], P = (id: string, name: string, [x, z]: P2, r = 1.8, hold = 0
 export const H3_INTERACT: Interactable[] = [
   P('h3_board', 'Доска дел', [MARTA.board[0] + 0.9, MARTA.board[1]], 1.9, 0, { npc: 'h3_board', needs: 'h3_met', gone: 'h3_done' }),
   P('h3_take_horn', 'Пастуший ревун: снять со столба', H3_AT.horn, 1.8, 3, { needs: 'h3_met', gone: 'h3_horn', work: 'hands' }),
-  P('h3_jack', 'Пульт подъёмника: опустить таль', H3_AT.jack, 1.7, 0, { needs: 'h3_met', gone: 'h3_jacked', hack: true, skill: ['Наука', 45], fallback: { hold: 14, label: 'крутить ворот вручную' } }),
+  P('h3_jack', 'Пульт подъёмника: опустить таль', H3_AT.jack, 1.7, 0, { needs: 'h3_met', gone: 'h3_jacked', hack: true, skill: ['Наука', 45], fallback: { hold: 14, label: 'крутить ворот вручную', alarm: false } }),
   P('h3_take_winch', 'Лебёдка тягача «Вол»: снять с крюка', H3_AT.winch, 1.9, 3, { needs: 'h3_jacked', gone: 'h3_winch', work: 'take' }),
   P('h3_enter', 'Дверь шахты: приложить рыцарский жетон', [H.x, hz0 - 0.8], 1.8, 1.5, { needs: 'h3_plan_quiet', gone: 'h3_go' }),
   P('h3_blow', 'Северная стена: завести ревун', H3_AT.post, 2, 3, { needs: 'h3_plan_loud', gone: 'h3_go', work: 'hands' }),

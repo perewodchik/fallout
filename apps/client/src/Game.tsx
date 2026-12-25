@@ -17,7 +17,7 @@ import { myProfile } from './prog';
 import { net, lerpAngle } from './net';
 import { bindInput, look, readSample, onKey, mouse, held } from './input';
 import { useHero } from './hero';
-import { Enemies, Effects, shotFx, combatUI, pickPulseTarget, bloodFor } from './combat';
+import { Enemies, Effects, shotFx, tracerOf, combatUI, pickPulseTarget, bloodFor } from './combat';
 
 /** Ствол в руках (у пистолета — с модами верстака M5): темп, разброс, магазин, дальность, отдача */
 const gunNow = () => weaponOf(net.vitals.weapon || 'pistol10', net.inv.mods, net.inv.prog?.perks);
@@ -605,7 +605,7 @@ function LocalPlayer() {
           if (hit?.face) { nVec = hitNormal.copy(hit.face.normal).applyMatrix3(nMat3.getNormalMatrix(hit.object.matrixWorld)).normalize().clone(); if (nVec.dot(d) > 0) nVec.negate(); }
           const foe = eid !== undefined ? net.enemies.get(eid) : undefined;
           const isBot = foe ? !!ENEMIES[foe.type]?.robot : false;
-          if (i < 5 || hit) shotFx(muzzle.clone(), end.clone(), !!hit, PAL.tracer, i === 0, eid !== undefined ? 2 : hit ? 1 : 0, eid !== undefined ? bloodFor(foe?.type) : undefined, { cls: w.cls, normal: nVec, robot: isBot, right: camRight.clone(), suppressed });
+          if (i < 5 || hit) shotFx(muzzle.clone(), end.clone(), !!hit, tracerOf(w.id), i === 0, eid !== undefined ? 2 : hit ? 1 : 0, eid !== undefined ? bloodFor(foe?.type) : undefined, { cls: w.cls, normal: nVec, robot: isBot, right: camRight.clone(), suppressed });
         });
         net.fire([r3(p.x), r3(p.y), r3(p.z)], R(dirs[0]), dirs.slice(1).map(R), v.weapon, seen);
         gunshot(w.cls);

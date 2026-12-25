@@ -248,6 +248,9 @@ export function shotFx(from: THREE.Vector3, to: THREE.Vector3, hit: boolean, col
   queue.push({ from, to, hit, color, flash, on, blood, opt });
 }
 
+/** Цвет следа: у разрядника «Гроза» — молния */
+export const tracerOf = (w?: string) => w === 'tesla' ? PAL.neonTeal : PAL.tracer;
+
 /** Профиль трассера и вспышки по классу ствола (STYLE.md §9) */
 const SHOT_PROFILE: Record<WeaponClass, { speed: number; streak: number; width: number; flash: number; light: number; smoke: boolean; shell: 'brass' | 'red' | null }> = {
   pistol:   { speed: 145, streak: 4.4,  width: 0.052, flash: 0.34, light: 9,  smoke: false, shell: 'brass' },
@@ -546,7 +549,7 @@ export function Effects() {
       return;
     }
     if (f.k !== 'shot' || f.by === net.id) return;
-    const o = new THREE.Vector3(...f.o), e0 = new THREE.Vector3(...f.e), col = PAL.tracer;
+    const o = new THREE.Vector3(...f.o), e0 = new THREE.Vector3(...f.e), col = tracerOf(f.w);
     const cls = WEAPONS[f.w ?? 'pistol10']?.cls ?? 'pistol';
     const info = f.hit === 2 ? enemyAt(e0) : undefined;
     shotFx(o, e0, f.hit > 0, col, true, f.hit === 2 ? 2 : f.hit ? 1 : 0, info?.blood, { cls, robot: info?.robot });

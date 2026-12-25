@@ -28,6 +28,7 @@ const RECOIL_SPRING: Record<string, { back: number; pitch: number; roll: number;
 const HOLD: Record<string, { hip: [number, number, number]; ads: [number, number] }> = {
   pistol10: { hip: [0.115, -0.135, -0.42], ads: [-0.092, -0.4] }, revolver44: { hip: [0.12, -0.15, -0.43], ads: [-0.125, -0.42] },
   smg: { hip: [0.13, -0.16, -0.32], ads: [-0.125, -0.32] }, rifle: { hip: [0.12, -0.16, -0.28], ads: [-0.125, -0.3] },
+  tesla: { hip: [0.13, -0.18, -0.32], ads: [-0.14, -0.32] },
   hunting: { hip: [0.12, -0.18, -0.28], ads: [-0.14, -0.3] }, sawnoff: { hip: [0.13, -0.17, -0.37], ads: [-0.14, -0.34] }, shotgun: { hip: [0.12, -0.17, -0.28], ads: [-0.13, -0.3] },
 };
 const damp = THREE.MathUtils.damp, lerp = THREE.MathUtils.lerp, ss = THREE.MathUtils.smoothstep;

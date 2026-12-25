@@ -291,10 +291,20 @@ export async function makeWeapon(id: string) {
     for (const m of [bar, guard]) m.castShadow = true;
     inner.add(bar, guard); return inner;
   }
+  if (id === 'tesla') return makeTesla();
   const g = await loadGLTF(`weapons/${id}.glb`);
   const inner = g.scene.clone(true);
   inner.traverse(m => { const mm = m as THREE.Mesh; if (mm.isMesh) { mm.castShadow = true; mm.material = (mm.material as THREE.Material).clone(); } });
   return inner;
+}
+/** Разрядник «Гроза»: приклад и коробка довоенной винтовки (та же CC0-модель), вместо ствола — катушки, стеклянная ячейка и рога разрядника */
+async function makeTesla(): Promise<THREE.Object3D> {
+  const g = await makeWeapon('rifle'), add = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z = 0, r: [number, number, number] = [0, 0, 0]) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(...r); o.castShadow = true; g.add(o); }, H = Math.PI / 2;
+  const cu = new THREE.MeshStandardMaterial({ color: PAL.rust, metalness: 0.75, roughness: 0.38 }), st = new THREE.MeshStandardMaterial({ color: PAL.steel, metalness: 0.7, roughness: 0.42 }), cell = new THREE.MeshStandardMaterial({ color: PAL.neonTeal, emissive: PAL.neonTeal, emissiveIntensity: 1.6, roughness: 0.3 }), cer = new THREE.MeshStandardMaterial({ color: PAL.cream, roughness: 0.5 });
+  add(new THREE.CylinderGeometry(0.03, 0.03, 0.3, 20), cer, 0.4, 0.065, 0, [0, 0, H]); for (let i = 0; i < 7; i++) add(new THREE.TorusGeometry(0.041, 0.0085, 8, 24), cu, 0.28 + i * 0.04, 0.065, 0, [0, H, 0]);
+  for (const s of [-1, 1]) { add(new THREE.CylinderGeometry(0.006, 0.009, 0.14, 10), st, 0.62, 0.065 + s * 0.03, 0, [0, 0, H + s * 0.16]); add(new THREE.SphereGeometry(0.012, 12, 8), st, 0.69, 0.065 + s * 0.019); } add(new THREE.CylinderGeometry(0.036, 0.036, 0.02, 20), st, 0.56, 0.065, 0, [0, 0, H]);
+  add(new THREE.CylinderGeometry(0.022, 0.022, 0.13, 18), cell, 0.14, 0.125, 0, [0, 0, H]); for (const s of [-1, 1]) add(new THREE.CylinderGeometry(0.027, 0.027, 0.018, 18), st, 0.14 + s * 0.07, 0.125, 0, [0, 0, H]);
+  return g;
 }
 /** Сдвиг модели, чтобы рукоять легла в ладонь */
 const GRIP: Record<string, [number, number, number]> = { pistol10: [-0.01, 0.0, 0], baton: [0, -0.06, 0] };

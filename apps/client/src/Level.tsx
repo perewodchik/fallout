@@ -30,6 +30,7 @@ import { Salvage } from './Salvage';
 import { BottleTree } from './BottleTree';
 import { Volna } from './Volna';
 import { Heists } from './Heists';
+import { Silo17 } from './Silo';
 import { VaultWalls } from './VaultWalls';
 import { TagDeclutter } from './TagDeclutter';
 import { Plateau, OffPlateau } from './Plateau';
@@ -117,6 +118,7 @@ export function Level() {
       <OnLevel n={10}><ZavtraHalls /></OnLevel>
       <OnLevel n={11}><Vault174 /></OnLevel><Flags174 />
       <OnLevel n={15}><Tower15 /></OnLevel><OnLevel n={16}><Tower16 /></OnLevel>
+      <OnLevel n={17}><Silo17 /></OnLevel>
       <OnLevel n={14}><Hotel14 /></OnLevel>
       <OnLevel n={13}><Hall13 /></OnLevel>
       <OnLevel n={12}><Vault12 /></OnLevel><Flags12 />

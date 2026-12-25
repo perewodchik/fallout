@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 
 /** Где под стволом ложится левая рука у длинных (вдоль ствола, вверх — от рукояти) */
-export const FOREND: Record<string, [number, number]> = { smg: [0.2, 0.0], rifle: [0.3, 0.02], hunting: [0.3, 0.03], sawnoff: [0.2, 0.04], shotgun: [0.34, 0.05] };
+export const FOREND: Record<string, [number, number]> = { smg: [0.2, 0.0], rifle: [0.3, 0.02], tesla: [0.3, 0.02], hunting: [0.3, 0.03], sawnoff: [0.2, 0.04], shotgun: [0.34, 0.05] };
 
 export const CUP: [number, number] = [0.045, -0.055];
 
