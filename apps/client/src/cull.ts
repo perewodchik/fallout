@@ -70,10 +70,13 @@ function* walk(o: Node, level: boolean, inBody = false): Generator<void, Ball | 
     const kids: [Node, Ball][] = []; let whole = true, body = false;
     for (const c of [...o.children] as Node[]) {
       if (c.name === 'character') body = true;
-      const q: Ball | null = yield* walk(c, level, inBody); if (!q) { whole = false; continue; }
+      const q: Ball | null = yield* walk(c, level, inBody); if (!q) { if (!inBody) whole = false; continue; }
       if (c._moves && !inBody) { emit(c, q, level); whole = false; continue; }   // ездит сама по себе — отдельный кусок
       kids.push([c, q]); join(b, q);
     }
+    // Персонаж неделим. Обход растянут на кадры: перенесли героя посреди обхода — часть костей ещё на старом месте, шар выходит в сотни метров.
+    // Раньше тело резалось, рука пряталась как далёкая, её матрицы замирали, и она тянулась полосой через весь экран, пока не сменят оружие
+    if (inBody) { if (o.name === 'character' && b.any && b.r > 6) { v.setFromMatrixPosition(o.matrixWorld); b.x = v.x; b.y = v.y + 0.9; b.z = v.z; b.r = 3; } return b; }
     if (body && whole) { emit(o, b, level, true); return null; }   // персонаж: ходит вместе со своей группой
     if (!whole || (b.any && b.r > MAX_R)) {
       if (mesh.geometry || (o as any).isSkinnedMesh) { if (level) nextAlways.push(o); }   // узел с геометрией и большими детьми прятать нельзя — пропали бы дети

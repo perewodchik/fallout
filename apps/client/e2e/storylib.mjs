@@ -96,7 +96,7 @@ export const screen = p => p.evaluate(() => [...document.querySelectorAll('.flas
 export const holster = p => p.evaluate(() => { if (window.__net.vitals.armed) { window.__keys.press('KeyX'); window.__keys.release('KeyX'); return true; } }).then(x => x && wait(700));
 /** Поговорить: подойти, E, реплики цифрами до «До свидания» */
 export async function talk(p, id, picks = [], o = {}) {
-  await near(p, id, o); await holster(p); await tap(p, 'KeyE'); await until(p, () => !!window.__net.dlg.node && window.__net.dlg.speaker === window.__net.id, 6000).catch(async () => { throw new Error(`${who(p)}: ${id} не говорит; экран: ${await screen(p)}`); });
+  if (!o.here) await near(p, id, o); /* here — уже стоит у точки: гребень плотины, куда поиск пути не водит */ await holster(p); await tap(p, 'KeyE'); await until(p, () => !!window.__net.dlg.node && window.__net.dlg.speaker === window.__net.id, 6000).catch(async () => { throw new Error(`${who(p)}: ${id} не говорит; экран: ${await screen(p)}`); });
   if (o.shot) { await wait(1200); await shot(p, o.shot); }
   await answer(p, picks, id); log(who(p), 'разговор', id, picks.join(' → ')); await wait(300);
 }
