@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { CONTAINERS, ENEMIES, ES, INTERACT, MARK, MARK_CONE, NPCS, CARS, WORLD, bodySize, bodyBase, dwellerPosAt, floorAt, ceilAt, levelAt, rayBox, rayTerrain, terrainAt, type TeamMark, type MarkKind } from '@db/shared';
+import { CONTAINERS, ENEMIES, ES, INTERACT, MARK, MARK_CONE, NPCS, CARS, WORLD, bodySize, bodyBase, dwellerFoot, dwellerPosAt, floorAt, ceilAt, levelAt, rayBox, rayTerrain, terrainAt, type TeamMark, type MarkKind } from '@db/shared';
 import { net, flagOn } from './net';
 import { interactHidden } from './MissionHud';
 import { chime, sfx } from './sfx';
@@ -55,7 +55,7 @@ function aimed(cam: THREE.Camera, scene: THREE.Scene): { k: MarkKind; id?: strin
   };
   for (const e of net.enemies.values()) { const v = e.view, def = ENEMIES[e.type]; if (v.state === ES.Dead || !def || def.id === 'target') continue; const [h, r] = bodySize(def); cand('foe', e.id, v.x, floorAt(v.x, v.z) + bodyBase(def) + h / 2, v.z, r, h); }
   for (const c of net.cars.values()) if (c.id !== mine) cand('car', c.id, c.view.x, c.view.y + 0.8, c.view.z, 1.1, 1.4);
-  for (const n of NPCS) { if (Math.abs(n.x - me.x) > 160 || n.stages && !n.stages.includes(net.quest.stage) || n.show && !flagOn(n.show) || n.gone && flagOn(n.gone)) continue; const w = dwellerPosAt(n, net.worldTimeNow()); cand('man', n.id, w.x, floorAt(w.x, w.z) + 1, w.z, 0.35, 1.7); }
+  for (const n of NPCS) { if (Math.abs(n.x - me.x) > 160 || n.stages && !n.stages.includes(net.quest.stage) || n.show && !flagOn(n.show) || n.gone && flagOn(n.gone)) continue; const w = dwellerPosAt(n, net.worldTimeNow()); cand('man', n.id, w.x, dwellerFoot(n, w.x, w.z) + 1, w.z, 0.35, 1.7); }
   for (const [id, x, z] of net.drops) cand('item', `drop:${id}`, x, floorAt(x, z) + 0.15, z, 0.3, 0.3);
   for (const c of CONTAINERS) if (Math.hypot(c.x - me.x, c.z - me.z) < 60 && !(c.needs && !flagOn(c.needs))) cand('item', c.id, c.x, floorAt(c.x, c.z) + (c.y ?? 0) + 0.6, c.z, 0.35, 1);
   for (const i of INTERACT) if (!i.npc && Math.hypot(i.x - me.x, i.z - me.z) < 60 && i.stages.includes(net.quest.stage) && !interactHidden(i)) cand('item', i.id, i.x, floorAt(i.x, i.z) + (i.y ?? 0) + 1, i.z, 0.3, 1.2);

@@ -1,6 +1,6 @@
 // Метки для напарника: где стоит, на кого указывает, когда гаснет. Правила и числа — packages/shared/src/marks.ts.
 // Клиент присылает только «куда смотрю и что там»: имя цели, место и право поставить решает сервер.
-import { CARS, CONTAINERS, ES, INTERACT, MARK, MARK_KLOD, NPCS, PS, dwellerPosAt, floorAt, levelAt, placeAt, type TeamMark, type MarkKind } from '@db/shared';
+import { CARS, CONTAINERS, ES, INTERACT, MARK, MARK_KLOD, NPCS, PS, dwellerFoot, dwellerPosAt, floorAt, levelAt, placeAt, type TeamMark, type MarkKind } from '@db/shared';
 import type { Player, WorldRoom } from './WorldRoom.ts';
 
 interface Live extends TeamMark { /** секунд прожила */ t: number; /** с какого расстояния ставили: рядом с собой — не гаснет сразу */ far: boolean; /** столько секунд не видно */ lost: number; npc?: string }
@@ -39,7 +39,7 @@ export class Marks {
     if (k === 'foe') { const e = this.room.enemies.find(e => e.id === id && e.state !== ES.Dead); return e && near(e.x, e.z) ? { kind: e.ally || e.def.civil ? 'man' : 'foe', name: e.def.name, x: e.x, y: floorAt(e.x, e.z), z: e.z, eid: e.id, seen: true } : null; }
     if (k === 'car') { const c = this.room.garage.cars.find(c => c.id === id && !c.gone); return c && near(c.s.x, c.s.z) ? { kind: 'car', name: CARS[c.type].name, x: c.s.x, y: c.s.y, z: c.s.z, eid: c.id } : null; }
     if (typeof id !== 'string') return null;
-    if (k === 'man') { const n = NPCS.find(n => n.id === id); if (!n) return null; const w = dwellerPosAt(n, this.room.worldTime); return near(w.x, w.z) ? { kind: 'man', name: n.name, x: w.x, y: floorAt(w.x, w.z), z: w.z, npc: id } : null; }
+    if (k === 'man') { const n = NPCS.find(n => n.id === id); if (!n) return null; const w = dwellerPosAt(n, this.room.worldTime); return near(w.x, w.z) ? { kind: 'man', name: n.name, x: w.x, y: dwellerFoot(n, w.x, w.z), z: w.z, npc: id } : null; }
     if (k !== 'item') return null;
     if (id.startsWith('drop:')) { const d = this.room.drops.find(d => d.id === Number(id.slice(5))); return d && near(d.x, d.z) ? { kind: 'item', name: 'Сумка', x: d.x, y: floorAt(d.x, d.z), z: d.z } : null; }
     const c = CONTAINERS.find(c => c.id === id) ?? INTERACT.find(i => i.id === id); return c && near(c.x, c.z) ? { kind: 'item', name: c.name, x: c.x, y: floorAt(c.x, c.z) + (c.y ?? 0), z: c.z } : null;
@@ -68,7 +68,7 @@ export class Marks {
           return true;
         }
         if (m.kind === 'car') { const c = this.room.garage.cars.find(c => c.id === m.eid); if (!c || c.gone) return false; if (Math.hypot(c.s.x - m.x, c.s.z - m.z) > 0.5) this.dirty ||= check; m.x = c.s.x; m.y = c.s.y; m.z = c.s.z; }
-        if (m.npc && check) { const n = NPCS.find(n => n.id === m.npc)!, w = dwellerPosAt(n, this.room.worldTime); if (Math.hypot(w.x - m.x, w.z - m.z) > 0.3) { m.x = w.x; m.z = w.z; m.y = floorAt(w.x, w.z); this.dirty = true; } }
+        if (m.npc && check) { const n = NPCS.find(n => n.id === m.npc)!, w = dwellerPosAt(n, this.room.worldTime); if (Math.hypot(w.x - m.x, w.z - m.z) > 0.3) { m.x = w.x; m.z = w.z; m.y = dwellerFoot(n, w.x, w.z); this.dirty = true; } }
         // дошли: напарник — в любой миг, поставивший — если метка была не у его ног
         const by = m.kind === 'car' ? MARK.reach + 1.6 : MARK.reach;
         if (m.t > 1) for (const p of this.room.players.values()) if ((p.id !== m.by || m.far) && p.state === PS.Ok && Math.hypot(p.s.x - m.x, p.s.z - m.z) < by && Math.abs(p.s.y - m.y) < 3) return false;

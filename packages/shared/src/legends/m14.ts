@@ -72,7 +72,7 @@ export const M14_INTERACT: Interactable[] = [
   ...BURST14.map(([x, z], i) => P(`m14_burst_${i}`, 'Аварийный клапан: закрыть', x, z, 1.6, 0.8, { needs: 'm14_burst', gone: 'm14_ready4', work: 'wheel' })),
   P('m14_vote', 'Пульт: кому отдать воду', H.console[0], H.console[1], 1.8, 0, { npc: 'm14_vote', needs: 'm14_ready4', gone: 'm14_water' }),
   P('m14_clock', 'Часы на пульте: 9:47', H.console[0], H.console[1] - 2, 1.2, 0, { needs: 'm14_hall', gone: 'm14_water' }),
-  P('m14_bench', 'Скамья: сесть рядом с Верой', ...DAM.bench, 2, 0, { npc: 'm14_bench', needs: 'm14_water', gone: 'm14_done' }),
+  P('m14_bench', 'Скамья: сесть рядом с Верой', ...DAM.bench, 2, 0, { y: 9, npc: 'm14_bench', needs: 'm14_water', gone: 'm14_done' }),
   ...TAPS14.map(t => P(t.id, 'Колонка: набрать воды', t.x, t.z, 1.6, 1.2, { needs: 'm14_done' })),
 ];
 

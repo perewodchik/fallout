@@ -172,6 +172,8 @@ export function stairsAt(x: number, z: number, y: number): number {
 /** Уровень фундамента в точке: 0 или SLAB (для врагов, машин и теней) */
 /** На чём стоят в этой точке: плита базы, иначе земля */
 export const floorAt = (x: number, z: number) => inZone(x, z) && BUILT.grid.slab(...cellAt(x, z), 0) ? SLAB : terrainAt(x, z);
+/** Где у жителя ноги: у стоящих на крыше, гребне или мосту высота записана в самом жителе (y), иначе — пол под ним */
+export const dwellerFoot = (d: { y?: number }, x: number, z: number) => d.y ?? floorAt(x, z);
 
 // ——— можно ли поставить ———
 export interface Place { ok: boolean; /** держится на пределе */ weak?: boolean; why: string }

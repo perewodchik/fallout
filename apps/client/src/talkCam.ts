@@ -2,7 +2,7 @@
 // Только у того, кто говорит; напарник свободен. Место ищет сама: два бока, потом из-за плеча; нигде не влезла — вид не меняется.
 // Обычная камера и взгляд (look) живут как жили, поэтому выход возвращает прежний угол. Выключается в настройках.
 import * as THREE from 'three';
-import { WORLD, dwellerPosAt, floorAt, levelAt, terrainAt } from '@db/shared';
+import { WORLD, dwellerFoot, dwellerPosAt, levelAt, terrainAt } from '@db/shared';
 import { net } from './net';
 import { look } from './input';
 import { prefs } from './settings';
@@ -18,7 +18,7 @@ net.onFx(f => { if (f.k === 'hurt' && f.id === net.id) hurtAt = performance.now(
 export function talkFace(x: number, z: number): THREE.Vector3 | null {
   if (!prefs.talkCam || !net.dlg.node || net.dlg.speaker !== net.id || net.panel || performance.now() - hurtAt < 4000) return null;
   const n = talkTo(); if (!n) return null; const w = dwellerPosAt(n, net.worldTimeNow()), far = Math.hypot(w.x - x, w.z - z); if (far > FAR || far < 0.5) return null;
-  return N.set(w.x, floorAt(w.x, w.z) + 1.55, w.z);
+  return N.set(w.x, dwellerFoot(n, w.x, w.z) + 1.55, w.z);
 }
 /** Ещё не вернулась: до этого вид от первого лица не включать */
 export const talkHeld = () => on || k > 0.35;
