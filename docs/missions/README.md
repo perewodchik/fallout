@@ -29,11 +29,11 @@
 | M13 | Опекун (Убежище 12) | 3 | 20–26 | [m13-guardian.md](m13-guardian.md) |
 | M14 | Живая вода (финал) | 3 | 25–30 | [m14-living-water.md](m14-living-water.md) |
 
-## Ограбления (бандовые, повторяемые)
+## Ограбления (бандовые)
 | # | Ограбление | Открытие | Файл |
 |---|---|---|---|
-| H1 | Караван «Золотой Брамин» | после M06 | [h1-golden-brahmin.md](h1-golden-brahmin.md) |
-| H2 | Банк «Первый Атомный» | после M11 | [h2-first-atomic-bank.md](h2-first-atomic-bank.md) |
+| H1 | Караван «Золотой Телец» | после M06 | [h1-golden-calf.md](h1-golden-calf.md) |
+| H2 | Банк «Первый Атомный» | после H1 | [h2-first-atomic-bank.md](h2-first-atomic-bank.md) |
 | H3 | Склад Ордена «Арсенал-9» | после M12 | [h3-arsenal-9.md](h3-arsenal-9.md) |
 | H4 | Хранилище Смотрителей (Убежище 12) | пост-гейм | [h4-vault-12-vault.md](h4-vault-12-vault.md) |
 

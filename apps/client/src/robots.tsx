@@ -7,6 +7,7 @@ import { SHEET, sheetScore } from '@db/shared';
 import * as THREE from 'three';
 import { ES, ENEMIES, floorAt } from '@db/shared';
 import { net, lerpAngle } from './net';
+import { SyndBuggy, SyndTruck } from './Heists';
 import { JamVan } from './Efir';
 import { pbr } from './pbr';
 import { PAL } from './style/palette';
@@ -37,6 +38,8 @@ export function Robot({ id }: { id: number }) {
   if (type === 'postman') return <Postman id={id} />;
   if (type === 'mower') return <Mower id={id} />;
   if (type === 'jamvan') return <JamVan id={id} />;
+  if (type === 'synd_truck') return <SyndTruck id={id} />;
+  if (type === 'synd_buggy') return <SyndBuggy id={id} />;
   if (type === 'traffic_bot') return <TrafficBot id={id} />;
   if (type === 'drone') return <Drone id={id} />;
   return <Vacuum id={id} />;

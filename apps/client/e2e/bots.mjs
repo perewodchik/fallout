@@ -52,7 +52,7 @@ export const fight = (page, stop, ms = 90000) => page.evaluate(([src, ms]) => ne
     if (over()) { end(); done(Math.round((Date.now() - t0) / 1000)); return; }
     if (Date.now() - t0 > ms) { end(); fail(new Error('бой не закончился: живы ' + JSON.stringify([...n.enemies.values()].filter(e => e.view.state !== 3).map(e => [e.type, +e.view.x.toFixed(1), +e.view.z.toFixed(1), e.view.hp]))+` я (${n.me.x.toFixed(1)}, ${n.me.z.toFixed(1)}) патроны ${n.vitals.ammo}`)); return; }
     tick++;
-    const f = [...n.enemies.values()].filter(e => e.view.state !== 3 && !e.view.aim).sort((a, b) => Math.hypot(a.view.x - n.me.x, a.view.z - n.me.z) - Math.hypot(b.view.x - n.me.x, b.view.z - n.me.z))[0];
+    const f = [...n.enemies.values()].filter(e => e.view.state !== 3 && !e.view.aim && e.type !== 'synd_truck').sort((a, b) => Math.hypot(a.view.x - n.me.x, a.view.z - n.me.z) - Math.hypot(b.view.x - n.me.x, b.view.z - n.me.z))[0];
     k.mouse.fire = false; if (!f) { k.release('KeyW'); return; }
     const d = Math.hypot(f.view.x - n.me.x, f.view.z - n.me.z), dry = !n.vitals.armed || n.vitals.ammo <= 0 && !n.vitals.reloading && !Object.keys(n.inv.items).some(i => i.startsWith('ammo') && n.inv.items[i] > 0);
     const [wx, wz] = window.__nav(n.me.x, n.me.z, f.view.x, f.view.z), cam = window.__cam.position, direct = wx === f.view.x && wz === f.view.z;

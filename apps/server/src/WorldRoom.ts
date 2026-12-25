@@ -34,7 +34,7 @@ import { MAX_PLAYERS, SERVER_HZ, SNAP_HZ, MAX_INPUTS_PER_TICK, INPUT_DT, TRIM_CO
   KICK, MELEE, meleeTarget, type MeleeKind, meleeKind, meleeDamage, GRENADE, PULSE, kickDamage, nadeLaunch, nadeStep, blastDamage, pulseChance, type Nade,
   pathStep, floorAt, terrainAt, rayTerrain, levelAt, ceilAt, S, enemyHitChance, weaponOf, noiseOf, reloadTime, falloffMul, WEAPON_IDS, type Mods, type Weapon, INTERACT, setDoorOpen, VACUUM_ROUTE, VACUUM_LINES,
   GIVE_RADIUS, giveCount, canGive, ITEMS, START_INV, START_BG_ITEM, CONTAINERS, LOOT_RADIUS, PICKUP_RADIUS, invWeight, carryLimit, healAmount, addItems, rollLoot, type Inv, type MsgInv,
-  CARRY_SPEED, DOWN_TIME, REVIVE_TIME, REVIVE_HP, REVIVE_DIST, RESPAWN_TIME, DOWNED_SPEED, EYE, PS, ES,
+  HAUL, haulMul, CARRY_SPEED, DOWN_TIME, REVIVE_TIME, REVIVE_HP, REVIVE_DIST, RESPAWN_TIME, DOWNED_SPEED, EYE, PS, ES,
   RAD_MAX, RAD_STEP, RAD_GLOW_TIER, radRate, radEffects, radResist, radCurePrice, sheltered, inHub, placeAt, izdelieBombRad,
   DAY_MINUTES, DEFAULT_DAY_MIN, START_WORLD_TIME, clockRateFor, wrapTime,
   applyProg, emptyProg, sanitizeProg, spendSkill, takePerk, progView, hasPerk, perkById, type Prog,
@@ -564,8 +564,8 @@ export class WorldRoom extends Room {
     if (p.carrying) {
       const d = this.carried(p);
       if (d) { d.carriedBy = ''; d.s = { ...d.s, x: p.s.x - Math.sin(p.s.yaw) * 0.9, z: p.s.z - Math.cos(p.s.yaw) * 0.9, y: p.s.y, vy: 0 }; pushOut(d.s, WORLD.boxes, 0.35); this.fx.push({ k: 'carry', by: p.id, id: d.id, on: false }); }
-      p.carrying = '';
-      this.achievements.onDropCarry(p);
+      const mate = p.carrying !== HAUL; p.carrying = '';
+      if (mate) this.achievements.onDropCarry(p);
     }
     if (p.carriedBy) { const c = this.players.get(p.carriedBy); if (c) c.carrying = ''; p.carriedBy = ''; }
   }
@@ -1034,6 +1034,8 @@ export class WorldRoom extends Room {
       if (e.stun > 0) { e.stun -= DT; continue; }      // оглушён пинком/взрывом или вздрогнул от попадания
       if (e.tag.startsWith('efir_') && this.legends?.mednogorsk.efir.step(e, targets)) continue;   // гости передачи у «Волны»
       if (e.tag === 'z11_guard' && this.mission?.plateau.quests.tank.step(e)) continue;   // обход у ракеты «Космоса» (Z11)
+      if (e.tag.startsWith('h2_') && this.mission?.towns.h2.step(e, targets)) continue;   // банк «Первый Атомный» и погоня
+      if (e.tag.startsWith('h1_') && this.mission?.towns.h1.step(e, targets)) continue;   // караван «Золотой Телец» и погоня
       if (e.leaving) {                                  // сдались — уходят к лифту, вниз, и исчезают
         const [wx, wz] = this.waypoint(e, 0, 17); this.moveEnemy(e, wx, wz, e.def.speed); e.state = ES.Chase; e.yaw = Math.atan2(wx - e.x, wz - e.z);
         if (e.z > 13 && Math.abs(e.x) < 4) { e.state = ES.Dead; e.t = 0; }   // дошёл до лифта — исчез из сцены
@@ -1183,7 +1185,7 @@ export class WorldRoom extends Room {
     for (const p of this.players.values()) {
       if (p.frozen && p.frozenUntil && nowWall > p.frozenUntil) { p.frozen = false; p.frozenUntil = 0; }
       // перегруз — без бега и прыжков (множитель < 1); то же правило в предсказании клиента
-      const mul = p.frozen || p.carriedBy || p.ride ? 0 : p.state === PS.Ok ? (p.carrying ? CARRY_SPEED : Math.min(this.power.speed(p), invWeight(p.inv) > this.power.carry(p) ? 0.999 : 1)) : p.state === PS.Down ? DOWNED_SPEED : 0;
+      const mul = p.frozen || p.carriedBy || p.ride ? 0 : p.state === PS.Ok ? (p.carrying === HAUL ? haulMul(this.mission?.towns.haulOf(p.id)?.at ?? null) : p.carrying ? CARRY_SPEED : Math.min(this.power.speed(p), invWeight(p.inv) > this.power.carry(p) ? 0.999 : 1)) : p.state === PS.Down ? DOWNED_SPEED : 0;
       const radEff = radEffects(p.rads);
       for (let n = 0; n < MAX_INPUTS_PER_TICK && p.queue.length; n++) {
         const raw = p.queue.shift()!;
@@ -1222,7 +1224,7 @@ export class WorldRoom extends Room {
     for (const p of this.players.values()) { const lv = levelAt(p.s.x); if (p.entry?.lv !== lv) p.entry = { lv, x: p.s.x, z: p.s.z }; }
     // раненый лежит на плече у несущего
     for (const p of this.players.values()) {
-      if (!p.carrying) continue;
+      if (!p.carrying || p.carrying === HAUL) continue;   // груз ограбления ведёт Haul.ts
       const d = this.carried(p);
       if (!d || d.state !== PS.Down || p.state !== PS.Ok) { this.drop(p); continue; }
       d.s = { ...d.s, x: p.s.x, y: p.s.y + 1.25, z: p.s.z, vx: 0, vy: 0, vz: 0, yaw: p.s.yaw, ground: true };

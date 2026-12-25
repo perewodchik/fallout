@@ -5,6 +5,7 @@ import { seatPrompt } from './PlateauPark';
 import { useEffect, useState, useRef } from 'react';
 import { useUI } from './store';
 import { net } from './net';
+import { haul, hauling } from './haulView';
 import { look, locked, onKey, kb, release } from './input';
 import { Compass } from './Compass';
 import { MarkLayer } from './Marks';
@@ -211,7 +212,7 @@ export function Overlay() {
           </div>
         </div>
       )}
-      {v.carrying && <div className="prompt">Несёте раненого — медленнее, без бега · <kbd>{kb('KeyE')}</kbd><kbd>{kb('KeyE')}</kbd> положить</div>}
+      {v.carrying && !(hauling() && nearCar()) && <div className="prompt">{!hauling() ? 'Несёте раненого — медленнее, без бега' : (haul(hauling()!.key)?.by.length ?? 0) > 1 ? `Несёте ${hauling()!.acc} вдвоём. Держитесь рядом, грузите в машину` : `Несёте ${hauling()!.acc}. Вдвоём легче, а ещё лучше в машине`} · <kbd>{kb('KeyE')}</kbd><kbd>{kb('KeyE')}</kbd> положить</div>}
       {v.state === PS.Down && (v.noRevive
         ? <div className="downed"><b>ЛУЧЕВАЯ БОЛЕЗНЬ</b><div>Смертельная доза радиации — поднять вас уже нельзя.</div><div className="muted">Возрождение с 500 рад через {v.timer} с</div></div>
         : <div className="downed"><b>ВЫ РАНЕНЫ</b><div>{v.carried ? 'Вас несут в безопасное место' : net.remotes.size ? <>Напарник поднимет вас — пусть подойдёт и удерживает «действие» 4 с</> : net.klod || net.lisa ? `${net.klod ? 'Клод' : 'Лиза'} рядом — держитесь, вас поднимут` : 'Помощи ждать неоткуда — очнётесь у чекпоинта'}</div>

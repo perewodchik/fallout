@@ -3,7 +3,7 @@
 import { Client, type Room } from '@colyseus/sdk';
 import { getSlots, putSlots, onSlots, type Slots } from './slots';
 import { setBarrelsDown, DEAD_SUIT_SPEED, type PowerSuit, PORT, ROOM, WEAPON_IDS, INPUT_DT, INTERP_DELAY_MS, INTERP_MAX_MS, SERVER_HZ, DOWNED_SPEED, CARRY_SPEED, PS, RAD_MAX, START_WORLD_TIME, wrapTime, step, spawnState,
-  ES, floorAt, CARS, carNpcs, carStep, carBlobs, carObstacles, seatPos, levelAt, type CarState, type CarType, type Blob,
+  ES, HAULS, haulMul, haulParse, floorAt, CARS, carNpcs, carStep, carBlobs, carObstacles, seatPos, levelAt, type CarState, type CarType, type Blob,
   type FolkMood, type PState, type Input, type MsgHello, type MsgSnap, type MsgPong, type MsgRoster, type MsgClock, type MsgRoutine, type MsgLetters, type MsgCamp, type CampFireSnap, type MsgLegends, type MsgDefuse, type MsgPower, type MsgBlowVote, EMPTY_TAPES, type MsgFx, type Fx, type RosterEntry, type JoinOptions, type Anim, type MsgAchievements, type TeamMark, type MsgMark, type MsgMarks, type MsgEmotes,
   type PlayerState, type EnemyState, type MsgQuest, type MsgDlg, type MsgTalk, type MsgInv, type MsgHack, type MsgPick, type MsgShop, type MsgPanel, MsgLootBox, type Look, type MsgBase, type MsgKlod, type KlodTease, type Piece, type Inv, setBuilt, rideAt, serpDriveTime, type SerpDir, S, CH1_LAST, setDoorOpen, setGateOpen, fordGateOpen, setRustDoors, setPrologueDoors, type Sit } from '@db/shared';
 
@@ -65,9 +65,9 @@ export class Net {
   mark(m: MsgMark) { this.room.send('mark', m); }
   onMarks(fn: (m: TeamMark[]) => void) { this.markFns.push(fn); return () => { this.markFns = this.markFns.filter(f => f !== fn); }; }
   car(what: 'door' | 'swap' | 'horn' | 'fix' | 'unstick') { this.room.send('car', { do: what }); }
-  /** Фургон-глушилка у «Волны»: в него упираются, как в машину */
-  private jamBody() { for (const e of this.enemies.values()) if (e.type === 'jamvan' && e.view.state !== ES.Dead) return { id: -1, x: e.view.x, y: floorAt(e.view.x, e.view.z), z: e.view.z, yaw: e.view.yaw + Math.PI, def: CARS.farmer, v: 0 }; return null; }
-  private blobs(me: number): Blob[] { const jam = this.jamBody(); return [...(jam ? carBlobs(jam, jam.def) : []), ...[...this.cars.values()].filter(c => c.id !== me).flatMap(c => carBlobs(c.view, CARS[c.type])), ...carNpcs(this.quest.stage)]; }
+  /** Машины сцен (фургон-глушилка у «Волны», караван Синдиката): в них упираются, как в машину */
+  private jamBodies() { const l: { id: number; x: number; y: number; z: number; yaw: number; def: (typeof CARS)[CarType]; v: number }[] = []; for (const e of this.enemies.values()) { const t = SCENE_CARS[e.type]; if (t && e.view.state !== ES.Dead) l.push({ id: -1 - l.length, x: e.view.x, y: floorAt(e.view.x, e.view.z), z: e.view.z, yaw: e.view.yaw + Math.PI, def: CARS[t], v: 0 }); } return l; }
+  private blobs(me: number): Blob[] { return [...this.jamBodies().flatMap(j => carBlobs(j, j.def)), ...[...this.cars.values()].filter(c => c.id !== me).flatMap(c => carBlobs(c.view, CARS[c.type])), ...carNpcs(this.quest.stage)]; }
   nades = new Map<number, { frames: Frame[]; view: Frame }>();
   /** Лиза-компаньон (если идёт с отрядом); rt — секунд до взрыва реактора (перегруз) */
   lisa: { frames: Frame[]; view: Frame } | null = null;
@@ -250,14 +250,16 @@ export class Net {
   leave() { this.leaving = true; clearInterval(this.pingTimer); this.room?.leave(); }
 
   /** Скорость своего движения: лёжа — ползком, «мёртв» (ждёт возрождения) — стоит */
-  private get mul() { const v = this.vitals; return v.carried || this.rides.has(this.id) ? 0 : v.state === PS.Ok ? (v.carrying ? CARRY_SPEED : Math.min((this.suitOf(this.id)?.cell ?? 1) <= 0 ? DEAD_SUIT_SPEED : 1, this.inv.weight > this.inv.limit ? 0.999 : 1)) : v.state === PS.Down ? DOWNED_SPEED : 0; }
+  /** Несу груз ограбления, а не напарника: своя скорость (shared/legends/haul.ts) */
+  private haulMul() { for (const q of HAULS) { const h = haulParse(this.legends.flags[q.key]); if (h?.by.includes(this.id ?? '')) return haulMul(h); } return null; }
+  private get mul() { const v = this.vitals; return v.carried || this.rides.has(this.id) ? 0 : v.state === PS.Ok ? (v.carrying ? this.haulMul() ?? CARRY_SPEED : Math.min((this.suitOf(this.id)?.cell ?? 1) <= 0 ? DEAD_SUIT_SPEED : 1, this.inv.weight > this.inv.limit ? 0.999 : 1)) : v.state === PS.Down ? DOWNED_SPEED : 0; }
 
   /** Вызывается каждый кадр: шаги предсказания с фиксированным dt = 1/60, отправка пачки вводов. Возвращает alpha для рендера. */
   update(dtSec: number, sample: Sample): number {
     if (!this.gotFirst) return 1;
     this.acc += Math.min(dtSec, 0.25); const seat = this.seatOf(this.id), blobs = this.drive ? this.blobs(this.drive.id) : [];
     carObstacles.length = 0; if (!seat) for (const c of this.cars.values()) carObstacles.push({ id: c.id, x: c.view.x, y: c.view.y, z: c.view.z, yaw: c.view.yaw, def: CARS[c.type], v: Math.hypot(c.view.vx, c.view.vz) });
-    const jam = seat ? null : this.jamBody(); if (jam) carObstacles.push(jam);
+    if (!seat) carObstacles.push(...this.jamBodies());
     while (this.acc >= INPUT_DT) {
       this.acc -= INPUT_DT;
       const inp: Input = { seq: ++this.seq, ...sample };
@@ -470,6 +472,8 @@ function interpCar(c: CarView, t: number) {
   c.view = { ...(k < 0.5 ? a : b), x: L(a.x, b.x), y: L(a.y, b.y), z: L(a.z, b.z), yaw: lerpAngle(a.yaw, b.yaw, k), vx: L(a.vx, b.vx), vy: L(a.vy, b.vy), vz: L(a.vz, b.vz), steer: L(a.steer, b.steer) };
 }
 
+/** Враги-машины, которых ведёт сервер, и чей у них кузов */
+const SCENE_CARS: Record<string, CarType> = { jamvan: 'farmer', synd_truck: 'bus', synd_buggy: 'sand' };
 export const lerpAngle = (a: number, b: number, k: number) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * k; };
 export type { EnemyState };
 export const net = new Net();
