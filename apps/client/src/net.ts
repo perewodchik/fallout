@@ -473,7 +473,7 @@ function interpCar(c: CarView, t: number) {
 }
 
 /** Враги-машины, которых ведёт сервер, и чей у них кузов */
-const SCENE_CARS: Record<string, CarType> = { jamvan: 'farmer', synd_truck: 'bus', order_apc: 'bus', synd_buggy: 'sand' };
+const SCENE_CARS: Record<string, CarType> = { jamvan: 'farmer', synd_truck: 'bus', order_apc: 'bus', synd_buggy: 'sand', derby_buggy: 'sand' };
 export const lerpAngle = (a: number, b: number, k: number) => { let d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * k; };
 export type { EnemyState };
 export const net = new Net();

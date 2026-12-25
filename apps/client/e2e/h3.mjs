@@ -17,8 +17,8 @@ try {
   await go(a, 563.15, 476.5, 561, 476.5); await E(a); await say(a, 'Есть ещё'); await shot(a, '01-marta'); await say(a, 'Берёмся'); await flag('h3_met');
   // подготовка порознь
   if (PLAN !== 'loud') { await go(a, 505.2, -336, 505.6, -334.4); await shot(a, '02-knight'); await E(a); await say(a, '200 крышек'); await flag('h3_pass'); }
-  if (PLAN !== 'trick') { await go(b, 802, 190.6, 802, 188.8); await shot(b, '03-horn'); await E(b, 3600); await flag('h3_horn'); }
-  if (PLAN !== 'quiet') { await go(b, 630.4, 904.6, 630.4, 903.2); await shot(b, '03-crane'); await dbg({ flag: ['h3_jacked', true] }); await go(b, 634, 904.6, 634, 902.8, -0.4); await wait(3200); await shot(b, '03-winch'); await E(b, 3600); await flag('h3_winch'); }
+  if (PLAN !== 'trick') { await go(b, 802, 190.6, 802, 188.8); await shot(b, '03-horn'); await E(b, 5500); await flag('h3_horn'); }
+  if (PLAN !== 'quiet') { await go(b, 630.4, 904.6, 630.4, 903.2); await shot(b, '03-crane'); await dbg({ flag: ['h3_jacked', true] }); await go(b, 634, 904.6, 634, 902.8, -0.4); await wait(3200); await shot(b, '03-winch'); await E(b, 5500); await flag('h3_winch'); }
   await go(a, 560.9, 481.3, 558.4, 481.3); await shot(a, '04-board'); await E(a); await say(a, TITLE); await flag('h3_plan_' + PLAN);
   const N = PLAN === 'quiet' ? 3 : PLAN === 'trick' ? 2 : 1, top = PLAN === 'trick' ? [541, 659.6] : [496, 647.8], car = PLAN === 'trick' ? [541, 655.4] : [496, 643.4]; await dbg({ car: [car[0], car[1], 1.571] });
   if (PLAN === 'trick') {

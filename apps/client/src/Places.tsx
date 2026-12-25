@@ -7,6 +7,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { Fire, type Hearth } from './Fire';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { DerbyPit } from './DerbyPit';
 import { VAULT_BOXES, FORT, inPost, PLACE_BOXES, PLACE_PROPS, HUTS, TOWNS, WHEEL, GORA, VOICE_TAPES, ZOTOV_JOURNALS, placeAt, wantedFlag, levelAt, floorAt, type Box, type CarType, type Town } from '@db/shared';
 import { net } from './net';
 import { meterBox, pbr } from './pbr';
@@ -604,7 +605,7 @@ export function Places() {
       {PLACE_BOXES.map((b, i) => inFort(b) || b.kind === 'prop' || b.kind === 'bound' || GATE_BOXES.has(b) || builtHut(b) ? null : <PBox key={i} b={b} i={i} />)}
       <Arsenal />
       <Spots /><SpotTales />
-      <TownLife />
+      <TownLife /><DerbyPit />
       <Points />
       <Roofs />
       <Gates />

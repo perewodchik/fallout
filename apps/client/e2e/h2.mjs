@@ -38,7 +38,7 @@ try {
     const c = (await crates())[i].split('|').map(Number); if (PLAN === 'loud') await dbg({ kill: true }); await dbg({ at: [907.4, 331.8] }); await wait(900); await walk(a, [[c[0] + 1, c[1]]]).catch(() => {}); await face(a, c[0], c[1], -0.5); await wait(300); if (!i) await shot(a, '12-gold'); await E(a, 1000); await wait(500); if (!(await crates())[i].split('|')[2]) throw new Error(`ящик ${i + 1} не взят`);
     if (PLAN === 'quiet' && !i) { await walk(a, [[908, 332.2], [911.4, 332.2]], 40000); await shot(a, '13-carry'); await face(b, 914, 323.7); }
     if (PLAN === 'quiet' && !await has('h2_gate')) await lever(b);
-    await walk(a, [[908, 332.2], [911.5, 332.2], [911.7, 324], [911.7, 319]], 60000); await wait(200); if (!i) await shot(a, '14-gate'); await walk(a, [[car[0], car[1] + 3.3]], 30000).catch(e => log(e.message)); await wait(300); await E(a); await wait(700); const s = (await crates())[i]; if (!s.split('|')[4]) throw new Error(`ящик ${i + 1} не в кузове: ${s}`);
+    await walk(a, [[908, 332.2], [911.5, 332.2], [911.7, 324], [911.7, 319]], 60000, true); await wait(200); if (!i) await shot(a, '14-gate'); await walk(a, [[car[0], car[1] + 3.3]], 30000, true).catch(e => log(e.message)); await wait(300); await E(a); await wait(700); const s = (await crates())[i]; if (!s.split('|')[4]) throw new Error(`ящик ${i + 1} не в кузове: ${s}`);
   }
   await dbg({ at: [car[0] + 4, car[1] + 3] }, b); await wait(900); await face(b, car[0], car[1]); await wait(300); await shot(b, '15-loaded'); if (PLAN === 'loud') await dbg({ kill: true });
   // дорога: выезд к шоссе, потом на запад

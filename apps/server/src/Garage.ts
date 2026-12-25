@@ -22,7 +22,7 @@ export class Garage {
   /** Помехи для машины: остальные машины и жители Пустоши (их не сбить) */
   blobs(c: Car): Blob[] { return [...this.cars.filter(o => o !== c && !o.gone).flatMap(o => carBlobs(o.s, o.def)), ...this.jam.flatMap(j => carBlobs(j, j.def)), ...this.npcs]; }
   /** Машины сцен: фургон-глушилка у «Волны» (Efir.ts), караван Синдиката (H1.ts). В них упираются, как в машину */
-  private get jam() { const v = this.room.legends?.mednogorsk?.efir.body(); return [...(v ? [v] : []), ...(this.room.mission?.towns?.h1.bodies() ?? []), ...(this.room.mission?.towns?.h2.bodies() ?? []), ...(this.room.mission?.towns?.h3?.bodies() ?? [])]; }
+  private get jam() { const v = this.room.legends?.mednogorsk?.efir.body(); return [...(v ? [v] : []), ...(this.room.mission?.towns?.h1.bodies() ?? []), ...(this.room.mission?.towns?.h2.bodies() ?? []), ...(this.room.mission?.towns?.h3?.bodies() ?? []), ...(this.room.mission?.towns?.derby?.bodies() ?? [])]; }
 
   /** E: сесть в ближайшую (первый — за руль), в машине — выйти */
   toggle(p: Player) {
@@ -72,7 +72,9 @@ export class Garage {
       this.room.take(p, CAR_FIX.item, CAR_FIX.n); c.hp = Math.min(c.def.hp, c.hp + c.def.hp * CAR_FIX.hp); c.fuse = 0; this.room.fx.push({ k: 'car', id: c.id, by: p.id, what: 'fix' });
     }
   }
-  hurt(c: Car, dmg: number) { if (c.gone || c.fuse || dmg <= 0) return; c.hp = Math.max(0, c.hp - dmg); if (c.hp <= 0) { c.fuse = CAR_FUSE; this.room.fx.push({ k: 'car', id: c.id, by: '', what: 'fire' }); } }
+  /** Круги кузова: по ним машина стукается о другие */
+  shape(c: { s: CarState; def: CarDef }): Blob[] { return carBlobs(c.s, c.def); }
+  hurt(c: Car, dmg: number) { dmg *= this.room.mission?.towns?.derby?.soft(c) ?? 1; if (c.gone || c.fuse || dmg <= 0) return; c.hp = Math.max(0, c.hp - dmg); if (c.hp <= 0) { c.fuse = CAR_FUSE; this.room.fx.push({ k: 'car', id: c.id, by: '', what: 'fire' }); } }
   boom(c: Car) {
     const { x, z, y } = c.s, ids = c.seats.filter(Boolean), by = c.driver; this.room.fx.push({ k: 'boom', x, y: y + 0.6, z, by, hits: 0 }); this.room.barrels.near(x, z, by);
     for (const id of ids) { this.leave(id, true); const p = this.room.players.get(id); if (p) this.room.hurt(p, 90, -1); }

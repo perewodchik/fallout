@@ -24,8 +24,9 @@ export async function player(h) {
 }
 /** Идти по точкам (W + Shift). Упёрся — обходит боком, как человек; не дошёл за ms — ошибка с местом, где застрял */
 const SLOW = +(process.env.SLOW || 1);   // видеокарта занята — всё идёт медленнее
-export const walk = (page, pts, ms = 90000 * SLOW) => page.evaluate(([pts, ms]) => new Promise((done, fail) => {
-  const n = window.__net, k = window.__keys, nav = window.__nav, t0 = Date.now(); let i = 0, lx = n.me.x, lz = n.me.z, still = 0, side = 1, dodge = 0;
+/** direct — прямо по точкам, без поиска пути: через ворота, которых нет в REGIONS (северные ворота банка) */
+export const walk = (page, pts, ms = 90000 * SLOW, direct = false) => page.evaluate(([pts, ms, direct]) => new Promise((done, fail) => {
+  const n = window.__net, k = window.__keys, nav = direct ? null : window.__nav, t0 = Date.now(); let i = 0, lx = n.me.x, lz = n.me.z, still = 0, side = 1, dodge = 0;
   const stop = () => { clearInterval(iv); for (const c of ['KeyW', 'ShiftLeft', 'KeyA', 'KeyD']) k.release(c); };
   k.press('ShiftLeft');
   const iv = setInterval(() => {
@@ -38,7 +39,7 @@ export const walk = (page, pts, ms = 90000 * SLOW) => page.evaluate(([pts, ms]) 
     k[dodge > 0 && side > 0 ? 'press' : 'release']('KeyD'); k[dodge > 0 && side < 0 ? 'press' : 'release']('KeyA'); if (dodge > 0) dodge--;
     if (Date.now() - t0 > ms) { stop(); fail(new Error(`не дошёл до ${pts[i]}: стоит в (${n.me.x.toFixed(1)}, ${n.me.z.toFixed(1)})`)); }
   }, 40);
-}), [pts, ms]);
+}), [pts, ms, direct]);
 export const until = (page, fn, ms = 60000, arg = null) => page.waitForFunction(fn, arg, { timeout: ms, polling: 200 });
 export const shot = async (page, name) => { if (shots) await page.screenshot({ path: `${shots}/${name}.jpg`, quality: 85 }); };
 export const stage = (page) => page.evaluate(() => window.__net.quest.stage);

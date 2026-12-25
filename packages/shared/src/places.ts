@@ -46,6 +46,7 @@ import { V12_DWELLERS, V12_INTERACT } from './vaults/v12.ts';
 import { M14_DIALOGS, M14_DWELLERS, M14_INTERACT } from './legends/m14.ts';
 import { M09_DIALOGS, M09_DWELLERS, M09_INTERACT } from './legends/m09.ts';
 import { H3_DIALOGS, H3_DWELLERS, H3_INTERACT, H3_MARTA, H3_REGIONS } from './legends/h3.ts';
+import { DERBY_DIALOGS, DERBY_DWELLERS, PIT } from './legends/derby.ts';
 import { H4_DIALOGS, H4_INTERACT, H4_MARTA, H4_REGIONS } from './legends/h4.ts';
 import { H1_DIALOGS, H1_DWELLERS, H1_INTERACT } from './legends/h1.ts';
 import { H2_DIALOGS, H2_DWELLERS, H2_INTERACT, H2_MARTA, H2_REGIONS } from './legends/h2.ts';
@@ -259,6 +260,8 @@ export const PLACE_BOXES: Box[] = [
   // ——— Колесо ———
   ...junkWall(WHEEL.x0, WHEEL.z0, WHEEL.x1, WHEEL.z0), ...junkWall(WHEEL.x0, WHEEL.z1, WHEEL.x1, WHEEL.z1),
   ...junkWall(WHEEL.x0, WHEEL.z0 + 1.1, WHEEL.x0, WHEEL.z1 - 1.1), ...junkWall(WHEEL.x1, WHEEL.z0 + 1.1, WHEEL.x1, WHEEL.z1 - 1.1, [WHEEL.gate]),
+  // ——— Яма: арена дерби к югу от «Колеса» ———
+  ...junkWall(PIT.x0, PIT.z0, PIT.x1, PIT.z0), ...junkWall(PIT.x0, PIT.z1, PIT.x1, PIT.z1), ...junkWall(PIT.x0, PIT.z0 + 1.1, PIT.x0, PIT.z1 - 1.1), ...junkWall(PIT.x1, PIT.z0 + 1.1, PIT.x1, PIT.z1 - 1.1, [PIT.gate]),
   B(L09_POST_POS.x, L09_POST_POS.z, 1.3, 1.95, 'prop', 2.3),                        // будка привратника с журналом — сбоку от ворот
   B(L09_FUEL_POS.x + 0.4, L09_FUEL_POS.z, 1.7, 4.8, 'prop', 1.6),                   // две цистерны с топливом машин (рисует Points.tsx) — раньше сквозь них проходили
   B(308, 0, 2.4, 3.2, 'tyres', 2.6),                                            // трон из покрышек
@@ -381,7 +384,7 @@ export const DWELLERS: Dweller[] = [
   // Убежище 189 «Чёт-Нечет» (В4): жители и гости (town v189; штраф за кражу берёт управляющий Сёма)
   ...V189_DWELLERS.map(d => ({ ...d, town: 'v189' as Town })),
   ...VOLNA_DWELLERS,
-  ...TOWN_FOLK, ...TALE_DWELLERS,
+  ...TOWN_FOLK, ...TALE_DWELLERS, ...DERBY_DWELLERS,
   // люди сна Убежища 163: закона и карманов у них нет
   ...V163_DWELLERS,
   ...V174_DWELLERS,
@@ -664,7 +667,7 @@ export const PLACE_DIALOGS: Record<string, Record<string, DlgNode>> = extendTalk
   hmyr_boss: HMYR_DIALOG,
   ...VOLNA_DIALOGS,
   ...EFIR_DIALOGS,
-  ...TOWN_DIALOGS, ...TALE_DIALOGS,
+  ...TOWN_DIALOGS, ...TALE_DIALOGS, ...DERBY_DIALOGS,
   agafya: {
     start: { who: 'Староста Агафья', text: 'Путники? Да ещё в синем. Воду пейте, кур не трогайте — кур у нас нет, но всё равно не трогайте. Чего надо?', options: [
       { text: 'Что это за место?', ok: 'about', hideFlag: 'kl_water' },

@@ -1034,6 +1034,7 @@ export class WorldRoom extends Room {
       if (e.stun > 0) { e.stun -= DT; continue; }      // оглушён пинком/взрывом или вздрогнул от попадания
       if (e.tag.startsWith('efir_') && this.legends?.mednogorsk.efir.step(e, targets)) continue;   // гости передачи у «Волны»
       if (e.tag === 'z11_guard' && this.mission?.plateau.quests.tank.step(e)) continue;   // обход у ракеты «Космоса» (Z11)
+      if (e.def.id === 'derby_buggy' && this.mission?.towns.derby.step(e)) continue;   // Яма «Колеса»
       if (e.tag.startsWith('h3_') && this.mission?.towns.h3.step(e, targets)) continue;   // шахта «Арсенал-9» и броневик
       if (e.tag.startsWith('h2_') && this.mission?.towns.h2.step(e, targets)) continue;   // банк «Первый Атомный» и погоня
       if (e.tag.startsWith('h1_') && this.mission?.towns.h1.step(e, targets)) continue;   // караван «Золотой Телец» и погоня

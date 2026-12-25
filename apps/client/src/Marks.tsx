@@ -47,8 +47,8 @@ function aimed(cam: THREE.Camera, scene: THREE.Scene): { k: MarkKind; id?: strin
   type Hit = { k: MarkKind; id: string | number; x: number; y: number; z: number }; let best: Hit | null = null, bs = 1, touch: Hit | null = null, ts = 0.95; const hx = s.x + d.x * t, hy = s.y + d.y * t, hz = s.z + d.z * t;
   const cand = (k: Exclude<MarkKind, 'spot'>, id: string | number, x: number, y: number, z: number, r: number, h: number) => {
     if (levelAt(x) !== lv) return;
-    // взгляд упёрся в саму вещь: у широкой тумбы или сундука край дальше от середины, чем пускает конус
-    if (k === 'item' && Math.abs(hy - y) < 1) { const g = Math.hypot(hx - x, hz - z); if (g < ts) { ts = g; touch = { k, id, x, y, z }; } }
+    // взгляд упёрся в саму вещь: у широкой тумбы или сундука край дальше от середины, чем пускает конус; у холодильника и шкафа верх — на уровне глаз
+    if (k === 'item' && hy - y > -1 && hy - y < 1.45) { const g = Math.hypot(hx - x, hz - z); if (g < ts) { ts = g; touch = { k, id, x, y, z }; } }
     q.set(x, y, z).sub(s); const along = q.dot(d); if (along < 0.4 || along > MARK.range || along > t + r + 1.1) return;   // за стеной не цепляем
     const dy = Math.max(0, Math.abs(q.y - d.y * along) - h / 2), side = Math.hypot(q.x - d.x * along, q.z - d.z * along, dy), a = Math.max(0, side - r) / along, w = a / MARK_CONE[k] + along * 0.0006;
     if (w < bs) { bs = w; best = { k, id, x, y, z }; }

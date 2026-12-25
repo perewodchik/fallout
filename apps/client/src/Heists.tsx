@@ -111,7 +111,7 @@ function Loot() {
 const look = (i: number): Look => ({ sex: i % 3 ? 'm' : 'f', skin: SKIN_TONES[(i * 5) % 6], hair: i % 3 ? 'Hair_Buzzed' : 'Hair_BuzzedFemale', hairColor: PAL.scorch, beard: i % 2 === 1, suit: PAL.navy, trim: PAL.mustard, num: '', height: 1, build: 0.6, dirt: 0.3, mood: 'stern' });
 const RIDER = { bracelet: false, weapon: false };
 /** Человек на сиденье машины: таз — туда, где сиденье (как у пассажиров отряда) */
-function Rider({ i, seat, at, face = 0 }: { i: number; seat: [number, number, number]; at: 'drive' | 'sit'; face?: number }) {
+export function Rider({ i, seat, at, face = 0 }: { i: number; seat: [number, number, number]; at: 'drive' | 'sit'; face?: number }) {
   const [l] = useState(() => look(i)), ch = useCharacter(l, at, RIDER), g = useRef<THREE.Group>(null!), v = useMemo(() => new THREE.Vector3(), []);
   useFrame((_, dt) => { if (!ch) return; ch.update(dt); const pv = ch.root.getObjectByName('pelvis'); ch.root.position.set(0, 0, 0); if (pv) { g.current.updateMatrixWorld(true); g.current.worldToLocal(pv.getWorldPosition(v)); ch.root.position.set(-v.x, SIT_UP - v.y, -v.z); } });
   return <group ref={g} position={[seat[0], seat[1] - SIT_UP, seat[2]]} rotation-y={Math.PI + face}>{ch && <primitive object={ch.root} />}</group>;
@@ -142,7 +142,7 @@ export function SyndBuggy({ id }: { id: number }) {
     {!dead && hp < 0.999 && <Html position={[0, 2.5, 0]} center distanceFactor={9} pointerEvents="none" zIndexRange={[40, 0]}><div className="ehp"><b>{ENEMIES.synd_buggy.name}</b><i style={{ width: `${Math.max(0, hp) * 100}%` }} /></div></Html>}
   </group>;
 }
-const BURN: [number, number, number, number, number][] = [[0, 0.7, 0.6, 0.6, 1]];
+export const BURN: [number, number, number, number, number][] = [[0, 0.7, 0.6, 0.6, 1]];
 /** Броня тягача: щиты на окнах, таран, запаска. Оси машины: вперёд — −z */
 const armour = (b: Build) => {
   const d = CARS.bus; for (const s of [-1, 1]) { for (let i = 0; i < 4; i++) b.box('rust', s * (d.hw + 0.035), 1.95, -1.7 + i * 1.35, 0.05, 1.02, 1.24).box('dark', s * (d.hw + 0.07), 2.05, -1.7 + i * 1.35, 0.02, 0.1, 0.7); b.box('hazard', s * (d.hw + 0.03), 0.72, 0.3, 0.03, 0.16, 5.6); }

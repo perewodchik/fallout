@@ -114,6 +114,8 @@ export const ENEMIES: Record<string, EnemyDef> = {
   synd_truck: { id: 'synd_truck', name: 'Тягач Синдиката', level: 12, hp: 4000, dt: 14, speed: 0, reach: 0, windup: 0, cooldown: 1, dmg: 0, xp: 0, aggro: 0, robot: true, static: true, h: 2.6, r: 1.5 },
   synd_buggy: { id: 'synd_buggy', name: 'Багги Синдиката', level: 9, hp: 260, dt: 3, speed: 0, reach: 0, windup: 0, cooldown: 1, dmg: 0, xp: 140, aggro: 60, robot: true, static: true, h: 1.7, r: 1.2,
     gun: { dmg: 8, rate: 0.55, near: 0, far: 34, acc: 0.38, burst: 4 } },
+  // Соперник в Яме «Колеса»: ездит по физике машин, бьёт бортом (legends/Derby.ts)
+  derby_buggy: { id: 'derby_buggy', name: 'Багги «Колеса»', level: 6, hp: 200, dt: 1, speed: 0, reach: 0, windup: 0, cooldown: 1, dmg: 0, xp: 60, aggro: 0, robot: true, static: true, h: 1.7, r: 1.2 },
   order_apc: { id: 'order_apc', name: 'Броневик «Цитадель»', level: 14, hp: 620, dt: 9, speed: 0, reach: 0, windup: 0, cooldown: 1, dmg: 0, xp: 320, aggro: 60, robot: true, static: true, h: 2.6, r: 1.9,
     gun: { dmg: 13, rate: 0.5, near: 0, far: 38, acc: 0.36, burst: 4 } },
   synd_courier: { id: 'synd_courier', name: 'Курьер Жетон', level: 2, hp: 60, dt: 0, speed: 4.7, reach: 1.3, windup: 0.5, cooldown: 1.5, dmg: 1, xp: 5, aggro: 0, human: true },

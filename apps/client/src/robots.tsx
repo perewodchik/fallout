@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { ES, ENEMIES, floorAt } from '@db/shared';
 import { net, lerpAngle } from './net';
 import { SyndBuggy, SyndTruck } from './Heists';
+import { DerbyBuggy } from './DerbyPit';
 import { OrderApc } from './Silo';
 import { JamVan } from './Efir';
 import { pbr } from './pbr';
@@ -41,6 +42,7 @@ export function Robot({ id }: { id: number }) {
   if (type === 'jamvan') return <JamVan id={id} />;
   if (type === 'synd_truck') return <SyndTruck id={id} />;
   if (type === 'order_apc') return <OrderApc id={id} />;
+  if (type === 'derby_buggy') return <DerbyBuggy id={id} />;
   if (type === 'synd_buggy') return <SyndBuggy id={id} />;
   if (type === 'traffic_bot') return <TrafficBot id={id} />;
   if (type === 'drone') return <Drone id={id} />;

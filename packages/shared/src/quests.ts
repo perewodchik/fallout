@@ -22,6 +22,7 @@ import { m12Goal } from './legends/m12.ts';
 import { h1Goal, h1Log } from './legends/h1.ts';
 import { GOLD2, h2Goal, h2Log } from './legends/h2.ts';
 import { CASE3, h3Goal, h3Log } from './legends/h3.ts';
+import { derbyGoal } from './legends/derby.ts';
 import { h4Goal, h4Log } from './legends/h4.ts';
 import { haulParse } from './legends/haul.ts';
 import { m10Goal } from './legends/m10.ts';
@@ -660,6 +661,7 @@ const QUESTS: ((c: QuestCtx) => SideQuest | null)[] = [
       f.harbor_stash_open ? ['stash', 'Откройте сейф смотрителя у водонапорной бочки Тихой Гавани', `Собрано страниц: ${n} из 4. Сейф стоит у восточной бочки`, [1029.0, 256.4]] :
       [`n${n}`, `Соберите страницы дневника смотрителя в Тихой Гавани: ${n} из 4`, 'Страницы лежат на столах, ящике и в тележке среди трейлеров', [1010, 255]]);
   })(),
+  ({ flags, legends }) => { const g = derbyGoal(flags, legends ?? {}); return g ? q('derby', 'Кто едет последним', g) : null; },
   ...TALES.map(t => ({ flags }: QuestCtx) => { const g = taleGoal(t, flags); return g ? q(t.id, t.title, g) : null; }),
   ({ flags: f }) => !f.pl_poezd_done ? null : q('toys', 'Коробка для школы', f.pl_toys_given ? ['done', 'Жестяные космонавты доехали до школы-интерната', ''] : ['bring', 'Отвезите коробку с поезда учительнице Таисии', 'Она в классе школы-интерната № 1', TALES.find(t => t.id === 'pl_school')!.at]),
   post3, ...UNION_CASES.map(c => unionCase(c.tab)),
