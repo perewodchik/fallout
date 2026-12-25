@@ -5,6 +5,8 @@ export const HAIR_COLORS = ['#1c1410', '#3b2416', '#6a3f22', '#a86a34', '#d8b46e
 /** Окантовка комбинезона = цвет игрока (метка на компасе, ник, маркеры). У двух игроков совпадать не может — сервер подберёт свободный. */
 export const TRIM_COLORS = ['#e8b83a', '#58d4ff', '#e8662b', '#7cdb4a', '#e85fc2', '#f2f2f2'];
 export const SUITS: [string, string][] = [['#2d5fb0', 'Классика 67'], ['#33466e', 'Ночная смена'], ['#6d6a3c', 'Техотсек'], ['#7a2e2a', 'Медблок']];
+/** Награда за хранилище Смотрителей: ткань доступна, пока в мире стоит флаг h4_gold (сервер проверяет) */
+export const GOLD_SUIT: [string, string] = ['#a8823a', 'Золотой Купол'];
 export const HAIRSTYLES: Record<Sex, [string, string][]> = {
   m: [['Hair_SimpleParted', 'Пробор'], ['Hair_Buzzed', 'Ёжик'], ['Hair_Long', 'Длинные'], ['', 'Лысый']],
   f: [['Hair_Long', 'Длинные'], ['Hair_BuzzedFemale', 'Короткая'], ['Hair_SimpleParted', 'Пробор'], ['', 'Лысая']],   // «Пучки» выглядят как шлем — не используем
@@ -88,7 +90,7 @@ export function sanitizeLook(raw: any): Look {
   const hairs = HAIRSTYLES[sex].map(h => h[0]);
   return {
     sex, skin: hex(r.skin, SKIN_TONES, d.skin), hair: hairs.includes(r.hair) ? r.hair : hairs[0], hairColor: hex(r.hairColor, HAIR_COLORS, d.hairColor),
-    beard: sex === 'm' && !!r.beard, suit: hex(r.suit, SUITS.map(s => s[0]), d.suit), trim: hex(r.trim, TRIM_COLORS, d.trim),
+    beard: sex === 'm' && !!r.beard, suit: hex(r.suit, [...SUITS, GOLD_SUIT].map(s => s[0]), d.suit), trim: hex(r.trim, TRIM_COLORS, d.trim),
     num: typeof r.num === 'string' ? r.num.replace(/[^0-9A-Za-zА-Яа-яЁё]/g, '').slice(0, 3) : d.num,
     height: num(r.height, 0.92, 1.08, 1), build: num(r.build, 0, 1, 0.5), dirt: num(r.dirt, 0, 1, 0.15),
     face: oneOf(r.face, FACES, 'base'), mark: sex === 'f' && r.mark === 'stubble' ? 'none' : oneOf(r.mark, MARKS, 'none'), mood: oneOf(r.mood, MOODS, 'calm'), gait: oneOf(r.gait, GAITS, 'plain'), voice: oneOf(r.voice, VOICES, 'mid'),

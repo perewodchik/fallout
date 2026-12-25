@@ -39,6 +39,7 @@ import { ENTRY_BOXES } from './legends/entry.ts';
 import { OPENING_BOXES } from './legends/opening.ts';
 import { SLUM_BOXES } from './legends/slums.ts';
 import { PROSPEKT_BOXES } from './legends/prospekt.ts';
+import { H4_BOXES, boxes4, ceil18, in18 } from './legends/h4.ts';
 import { H3_BOXES, H3_DOORS, ceil17, h3Shut, in17 } from './legends/h3.ts';
 import { REGIONS12T, T12_BOXES, KUPOL_BOXES, in15, in16 } from './legends/m12.ts';
 import { HOTEL_BOXES, REGIONS14, ZENIT_BOXES, ceil14, in14 } from './legends/m10.ts';
@@ -125,7 +126,7 @@ const LEVEL2: Box[] = [
 ];
 
 const STATIC: Box[] = [
-  ...LEVEL3, ...LEVEL2, ...SURFACE_BOXES, ...H1_BOXES, ...H2_BOXES, ...H3_BOXES, ...PLATEAU_BOXES, ...PROSPEKT_BOXES, ...OPENING_BOXES, ...ENTRY_BOXES, ...SLUM_BOXES, ...EXPO_TOP_BOXES, ...V156_BOXES, ...V189_BOXES, ...V163_BOXES, ...HALL_BOXES, ...V174_BOXES, ...V12_BOXES, ...DAM_BOXES, ...HALL13_BOXES, ...ZENIT_BOXES, ...HOTEL_BOXES, ...KUPOL_BOXES, ...T12_BOXES, ...BARREL_BOXES,
+  ...LEVEL3, ...LEVEL2, ...SURFACE_BOXES, ...H1_BOXES, ...H2_BOXES, ...H3_BOXES, ...H4_BOXES, ...PLATEAU_BOXES, ...PROSPEKT_BOXES, ...OPENING_BOXES, ...ENTRY_BOXES, ...SLUM_BOXES, ...EXPO_TOP_BOXES, ...V156_BOXES, ...V189_BOXES, ...V163_BOXES, ...HALL_BOXES, ...V174_BOXES, ...V12_BOXES, ...DAM_BOXES, ...HALL13_BOXES, ...ZENIT_BOXES, ...HOTEL_BOXES, ...KUPOL_BOXES, ...T12_BOXES, ...BARREL_BOXES,
   // атриум 36 × 22: северная стена с проёмом гермодвери (x −3,6…3,6)
   W(-11.05, -11.25, 14.9, 0.5), W(11.05, -11.25, 14.9, 0.5), ...[-1, 1].map(s => W(s * 4.95, -10.6, 0.7, 1.1, 'pillar', 7)),   // пилоны у гермодвери с трубами (Vault.tsx)
   W(-17.75, 5.2, 0.5, 0.6, 'console', 1.1), W(6.1, 18.3, 0.7, 0.7, 'pillar', 1.4),   // щиток у западной стены, глобус смотрителя
@@ -197,6 +198,8 @@ export const WORLD = {
   h2: h2Shut({}),
   /** «Арсенал-9»: закрытые двери шахты и снятая крышка люка */
   h3: h3Shut({}),
+  /** хранилище Смотрителей: неделя и двери — ключ, коробки — по нему */
+  h4: '', h4Boxes: boxes4(0, {}),
   /** Радиовышка «Волна»: завал в двери студии разобран */
   volna: false, mast: false, /** ворота танцплощадки закрыты */ pen: false, garage: false,
   /** Форт: ворота ангара открыты */
@@ -213,7 +216,7 @@ export function addWild(b: Box[]) { wild = b; rebuild(); }
  *  при входе и раньше ставил в проём ангара форта вечную бетонную плиту, даже когда ворота открыты */
 let fixed: Set<Box> | null = null;
 export const isFixedBox = (b: Box) => (fixed ??= new Set(STATIC)).has(b);
-const rebuild = () => { WORLD.boxes = [...STATIC, ...wild, ...WORLD.h2.map(d => H2_DOORS[d]), ...WORLD.h3.map(d => H3_DOORS[d]), ...(WORLD.doorOpen ? [] : [DOOR_BOX]), ...(WORLD.gateOpen ? [] : [GATE_BOX]), ...rustDoorBoxes(WORLD.rust), ...fortDoorBoxes(WORLD.fort), ...postGateBoxes(WORLD.post3), ...WORLD.m00.map(d => M00_DOORS[d]), ...(WORLD.post ? [POST_DOOR] : []), ...(WORLD.v156.portrait ? [] : [V156_PORTRAIT_BOX]), ...(WORLD.v156.gate ? [] : [V156_GATE_BOX]), ...(WORLD.v189.plug ? [] : [V189_PLUG_BOX]), ...(WORLD.v163.grate ? [] : [GRATE163]), ...(WORLD.v163.iso ? [ISO_DOOR] : []), ...(WORLD.v174.nz ? [] : [NZ_DOOR]), ...(WORLD.v174.crack ? [] : [CRACK174]), ...GATES12.filter(g => !WORLD.v12.split(",").includes(g.flag)).map(g => g.box), ...(WORLD.volna ? [] : [VOLNA_DOOR]), ...(WORLD.mast ? [] : [VOLNA_SIGN]), ...(WORLD.pen ? [VOLNA_GATE] : []), ...(WORLD.pen ? [VOLNA_GATE] : []), ...(WORLD.garage ? [] : [GARAGE_DOOR]), ...BUILT.boxes]; };
+const rebuild = () => { WORLD.boxes = [...STATIC, ...wild, ...WORLD.h2.map(d => H2_DOORS[d]), ...WORLD.h3.map(d => H3_DOORS[d]), ...WORLD.h4Boxes, ...(WORLD.doorOpen ? [] : [DOOR_BOX]), ...(WORLD.gateOpen ? [] : [GATE_BOX]), ...rustDoorBoxes(WORLD.rust), ...fortDoorBoxes(WORLD.fort), ...postGateBoxes(WORLD.post3), ...WORLD.m00.map(d => M00_DOORS[d]), ...(WORLD.post ? [POST_DOOR] : []), ...(WORLD.v156.portrait ? [] : [V156_PORTRAIT_BOX]), ...(WORLD.v156.gate ? [] : [V156_GATE_BOX]), ...(WORLD.v189.plug ? [] : [V189_PLUG_BOX]), ...(WORLD.v163.grate ? [] : [GRATE163]), ...(WORLD.v163.iso ? [ISO_DOOR] : []), ...(WORLD.v174.nz ? [] : [NZ_DOOR]), ...(WORLD.v174.crack ? [] : [CRACK174]), ...GATES12.filter(g => !WORLD.v12.split(",").includes(g.flag)).map(g => g.box), ...(WORLD.volna ? [] : [VOLNA_DOOR]), ...(WORLD.mast ? [] : [VOLNA_SIGN]), ...(WORLD.pen ? [VOLNA_GATE] : []), ...(WORLD.pen ? [VOLNA_GATE] : []), ...(WORLD.garage ? [] : [GARAGE_DOOR]), ...BUILT.boxes]; };
 /** Постройки базы изменились: столкновения, лестницы, путь врагов */
 export function setBuilt(list: Iterable<Piece>) {
   BUILT.grid = new Grid(list); BUILT.boxes = BUILT.grid.list.flatMap(pieceBoxes); BUILT.stairs = BUILT.grid.list.filter(p => p.t === 'stairs'); BUILT.rev++; rebuild();
@@ -277,15 +280,17 @@ export function setV12(flags: Record<string, unknown>) {
 export function setH2(flags: Record<string, unknown>) { const shut = h2Shut(flags); if (shut.join() === WORLD.h2.join()) return; WORLD.h2 = shut; rebuild(); }
 /** «Арсенал-9»: двери шахты — по флагам (вызывают и сервер, и клиент) */
 export function setH3(flags: Record<string, unknown>) { const shut = h3Shut(flags); if (shut.join() === WORLD.h3.join()) return; WORLD.h3 = shut; rebuild(); }
+/** Хранилище Смотрителей: обстановка недели и закрытые двери (вызывают и сервер, и клиент) */
+export function setH4(week: number, flags: Record<string, unknown>) { const key = `${week}:${[0, 1, 2, 3, 4, 5].map(i => +!!flags[`h4_d${i}`]).join('')}`; if (key === WORLD.h4) return; WORLD.h4 = key; WORLD.h4Boxes = boxes4(week, flags); rebuild(); }
 export function setV174(flags: Record<string, unknown>) {
   const nz = !!flags.v174_nz_open, crack = !!flags.v174_crack; if (WORLD.v174.nz === nz && WORLD.v174.crack === crack) return;
   WORLD.v174 = { nz, crack }; rebuild();
 }
 /** Уровень по координате X: 1 — вход (−20…20), 3 — технический (60…110), 2 — жилой (135…185), 4 — поверхность (400…600), 6 — Убежище 156 (1505…1760), 7 — Убежище 189 (1760…1910), 8 — Убежище 163 (2800…2900), 9 — сон, лагерь «Утро» (3000…3100).
  *  ИИ не видит и не ходит сквозь уровни */
-export const levelAt = (x: number) => x < 40 ? 1 : x < 120 ? 3 : x < 250 ? 2 : x >= 1505 && x < 1760 ? 6 : x >= 1760 && x < 1910 ? 7 : in163(x) ? 8 : inDream(x) ? 9 : inHalls(x) ? 10 : in174(x) ? 11 : in12(x) ? 12 : in13(x) ? 13 : in14(x) ? 14 : in15(x) ? 15 : in16(x) ? 16 : in17(x) ? 17 : 4;
+export const levelAt = (x: number) => x < 40 ? 1 : x < 120 ? 3 : x < 250 ? 2 : x >= 1505 && x < 1760 ? 6 : x >= 1760 && x < 1910 ? 7 : in163(x) ? 8 : inDream(x) ? 9 : inHalls(x) ? 10 : in174(x) ? 11 : in12(x) ? 12 : in13(x) ? 13 : in14(x) ? 14 : in15(x) ? 15 : in16(x) ? 16 : in17(x) ? 17 : in18(x) ? 18 : 4;
 /** Потолок уровня (для лучей и гранат): под открытым небом — нет */
-export const ceilAt = (x: number, z = 0) => { const l = levelAt(x); return l === 6 ? ceil156(x, z) : l === 7 ? ceil189(x, z) : l === 8 ? ceil163(x, z) : l === 9 ? 80 : l === 10 ? ceilHall(x) : l === 17 ? ceil17(x) : l === 16 ? 80 : l === 15 ? 3.6 : l === 14 ? ceil14(x) : l === 13 ? ceil13() : l === 12 ? ceil12(x, z) : l === 11 ? ceil174(x, z) : l === 3 && z > 17.5 ? 8 : [7, 7, 3.6, 4.2, 80][l]; };
+export const ceilAt = (x: number, z = 0) => { const l = levelAt(x); return l === 6 ? ceil156(x, z) : l === 7 ? ceil189(x, z) : l === 8 ? ceil163(x, z) : l === 9 ? 80 : l === 10 ? ceilHall(x) : l === 18 ? ceil18(x) : l === 17 ? ceil17(x) : l === 16 ? 80 : l === 15 ? 3.6 : l === 14 ? ceil14(x) : l === 13 ? ceil13() : l === 12 ? ceil12(x, z) : l === 11 ? ceil174(x, z) : l === 3 && z > 17.5 ? 8 : [7, 7, 3.6, 4.2, 80][l]; };
 
 /** Помещения с дверными проёмами — для путевых точек ИИ: из комнаты — через её проём, в комнату — через проём цели.
  *  hub — общее пространство уровня (атриум, коридор, тоннель); door — точка в проёме, out — шаг наружу (в хаб) */

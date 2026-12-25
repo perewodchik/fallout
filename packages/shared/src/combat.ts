@@ -150,6 +150,10 @@ export const ENEMIES: Record<string, EnemyDef> = {
   // Страж: ходит, бьёт очередями по 3, броня (DT 8)
   sentry: { id: 'sentry', name: 'Страж «Купол-Строй»', level: 7, hp: 200, dt: 8, speed: 2.2, reach: 1.4, windup: 0.6, cooldown: 1.6, dmg: 24, xp: 140, aggro: 34, robot: true,
     gun: { dmg: 8, rate: 0.8, near: 8, far: 22, acc: 0.5, burst: 3 }, h: 1.2, r: 0.7, model: 'robot_gunner' },
+  // Казначей хранилища Смотрителей (H4): тяжёлый счетовод с автоматом; в рукопашную неделю — без ствола
+  keeper: { id: 'keeper', name: 'Казначей', level: 14, hp: 2600, dt: 7, speed: 2.3, reach: 2.2, windup: 0.7, cooldown: 1.7, dmg: 40, xp: 900, aggro: 44, robot: true,
+    gun: { dmg: 11, rate: 0.9, near: 7, far: 26, acc: 0.5, burst: 5 }, h: 2.5, r: 1.1, model: 'robot_large' },
+  keeper_bare: { id: 'keeper_bare', name: 'Казначей', level: 14, hp: 900, dt: 3, speed: 2.6, reach: 2.2, windup: 0.75, cooldown: 1.9, dmg: 34, xp: 900, aggro: 44, robot: true, h: 2.5, r: 1.1, model: 'robot_large' },
   // Дрон-наблюдатель: летает, жалит одиночными, хрупкий
   drone: { id: 'drone', name: 'Дрон-наблюдатель', level: 4, hp: 60, dt: 3, speed: 4.2, reach: 1.2, windup: 0.4, cooldown: 1.2, dmg: 0, xp: 50, aggro: 30, robot: true,
     gun: { dmg: 6, rate: 1.4, near: 6, far: 18, acc: 0.45 }, fly: 2.4, h: 0.8, r: 0.6 },   // своя модель — robots.tsx

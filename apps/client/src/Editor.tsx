@@ -3,12 +3,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { SKIN_TONES, FACES, MARKS, MOODS, GAITS, VOICES, HAIR_COLORS, TRIM_COLORS, SUITS, HAIRSTYLES, STATS, SKILLS, BACKGROUNDS, STAT_MIN, STAT_MAX, TAGS, ROLES, roleOf,
+import { SKIN_TONES, FACES, MARKS, MOODS, GAITS, VOICES, HAIR_COLORS, TRIM_COLORS, SUITS as BASE_SUITS, GOLD_SUIT, HAIRSTYLES, STATS, SKILLS, BACKGROUNDS, STAT_MIN, STAT_MAX, TAGS, ROLES, roleOf,
   freePoints, skillValue, derived, randomLook, GOST, GOST_TEACHER, gostResult, gostVerdict, type Look, type Profile } from '@db/shared';
 import { useHero } from './hero';
 import { useUI } from './store';
 import { useCharacter } from './char/useCharacter';
 import { join } from './join';
+import { flagOn } from './net';
 import { grunt } from './voice';
 import { Poster, Screen, Static, Stencil, type Build } from './Vault';
 import { Inst } from './Surface';
@@ -32,6 +33,7 @@ const SCENES: Record<Part | 'role' | 'stats' | 'gost', [string, string, string]>
 };
 const PROLOGUE_KEY = (id: string) => `db.prologue.${id}`;
 
+const suits = () => flagOn('h4_gold') ? [...BASE_SUITS, GOLD_SUIT] : BASE_SUITS;
 export function Editor() {
   const [step, setStepRaw] = useState<Step>('look'), [part, setPartRaw] = useState<Part>('body'), [mode, setMode] = useState<'roles' | 'own' | 'gost'>('roles');
   const setPart = (t: Part) => { setPartRaw(t); setPose('idle'); edCam.dist = t === 'hair' ? NEAR + 0.1 : FAR; edCam.yaw = t === 'hair' ? 0.15 : 0.35; };
@@ -143,7 +145,7 @@ export function LookFields({ tab, look, setLook, setPose, split }: { tab: string
           </>}
           {tab === 'suit' && <>
             <h3>КОМБИНЕЗОН</h3>
-            <Swatches label="Ткань" value={look.suit} list={SUITS.map(s => s[0])} titles={SUITS.map(s => s[1])} onPick={v => setLook({ suit: v })} />
+            <Swatches label="Ткань" value={look.suit} list={suits().map(s => s[0])} titles={suits().map(s => s[1])} onPick={v => setLook({ suit: v })} />
             <Swatches label="Окантовка — ваш цвет в игре" value={look.trim} list={TRIM_COLORS} onPick={v => setLook({ trim: v })} />
             <div className="field"><label>Номер на спине</label><input className="txt" maxLength={3} value={look.num} onChange={e => setLook({ num: e.target.value.replace(/[^0-9A-Za-zА-Яа-яЁё]/g, '') })} /></div>
             <Slider label="Потёртость" value={look.dirt} min={0} max={1} step={0.01} fmt={v => `${Math.round(v * 100)}%`} onChange={v => setLook({ dirt: v })} />

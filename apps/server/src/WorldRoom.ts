@@ -30,7 +30,7 @@ import { updateBeast } from './Fauna.ts';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
 import { MAX_PLAYERS, SERVER_HZ, SNAP_HZ, MAX_INPUTS_PER_TICK, INPUT_DT, TRIM_COLORS, WORLD, step, spawnState, sanitize, animOf, pushOut, shove,
-  sanitizeLook, validateProfile, randomProfile, derived, skillValue, WEAPONS, ENEMIES, damage, rayBox, rayBody, raySheet, sheetScore, bodySize, bodyPart, levelOf, xpTotal,
+  sanitizeLook, GOLD_SUIT, SUITS, validateProfile, randomProfile, derived, skillValue, WEAPONS, ENEMIES, damage, rayBox, rayBody, raySheet, sheetScore, bodySize, bodyPart, levelOf, xpTotal,
   KICK, MELEE, meleeTarget, type MeleeKind, meleeKind, meleeDamage, GRENADE, PULSE, kickDamage, nadeLaunch, nadeStep, blastDamage, pulseChance, type Nade,
   pathStep, floorAt, terrainAt, rayTerrain, levelAt, ceilAt, S, enemyHitChance, weaponOf, noiseOf, reloadTime, falloffMul, WEAPON_IDS, type Mods, type Weapon, INTERACT, setDoorOpen, VACUUM_ROUTE, VACUUM_LINES,
   GIVE_RADIUS, giveCount, canGive, ITEMS, START_INV, START_BG_ITEM, CONTAINERS, LOOT_RADIUS, PICKUP_RADIUS, invWeight, carryLimit, healAmount, addItems, rollLoot, type Inv, type MsgInv,
@@ -256,7 +256,7 @@ export class WorldRoom extends Room {
     this.onMessage('mirror', (client: Client, msg: any) => later(() => {
       const p = this.players.get(client.sessionId); if (!p || p.state !== PS.Ok || !msg?.look) return;
       if (!INTERACT.some(i => i.mirror && Math.hypot(p.s.x - i.x, p.s.z - i.z) < i.r + 1.5)) return;
-      const look = sanitizeLook(msg?.look); let note = '';
+      const look = sanitizeLook(msg?.look); let note = ''; if (look.suit === GOLD_SUIT[0] && !this.legends.flags.h4_gold) look.suit = p.look.suit;
       if ([...this.players.values()].some(o => o !== p && o.color === look.trim)) { note = `${p.name}: этот цвет окантовки занят напарником — остался прежний`; look.trim = p.color; }
       p.look = look; p.color = look.trim; this.sendRoster(note);
     }));
@@ -340,7 +340,7 @@ export class WorldRoom extends Room {
     const used = new Set([...this.players.values()].map(p => p.slot));
     let slot = 0; while (used.has(slot)) slot++;
     const name = String(options?.name || '').replace(/\s+/g, ' ').trim().slice(0, 20) || `Житель ${slot + 1}`;
-    const look = sanitizeLook(options?.look);
+    const look = sanitizeLook(options?.look); if (look.suit === GOLD_SUIT[0] && !this.legends?.flags.h4_gold) look.suit = SUITS[0][0];
     // окантовка = цвет игрока; если такой уже занят — первый свободный (и сообщаем, чтобы не было путаницы на компасе)
     let note = '';
     const taken = new Set([...this.players.values()].map(p => p.color));
@@ -645,7 +645,7 @@ export class WorldRoom extends Room {
   putAway(id: string) {
     const p = this.players.get(id); if (!p || p.state !== PS.Ok || p.pulse) return;
     if (armed(p)) { this.holster(p); p.prevWeapon = p.weapon; p.weapon = ''; p.ammo = 0; p.holstered = true; return; }
-    if (this.vaults.gunsHeld(p)) return;   // ствол в шкафу у кассы 189
+    if (this.vaults.gunsHeld(p) || this.mission?.towns.h4.gunsHeld(p)) return;   // ствол в шкафу у кассы 189
     p.holstered = false;
     if (p.prevWeapon && p.inv[p.prevWeapon] > 0) this.draw(p, p.prevWeapon); else this.fixWeapon(p);
   }
@@ -733,7 +733,7 @@ export class WorldRoom extends Room {
   /** Сменить ствол (колесо мыши, клавиша 1): магазин убранного запоминается; новый ствол из лута — заряжен */
   switchWeapon(id: string, wid: string) {
     const p = this.players.get(id); if (!p || p.state !== PS.Ok || p.pulse || !WEAPONS[wid] || !(p.inv[wid] > 0) || wid === p.weapon) return;
-    if (this.vaults.gunsHeld(p)) return;
+    if (this.vaults.gunsHeld(p) || this.mission?.towns.h4.gunsHeld(p)) return;
     this.holster(p); p.prevWeapon = p.weapon; this.draw(p, wid);
     p.nextShot = Math.max(p.nextShot, this.now() + 450);   // достать ствол — не мгновенно
   }
