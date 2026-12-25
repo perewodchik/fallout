@@ -44,9 +44,11 @@ function aimed(cam: THREE.Camera, scene: THREE.Scene): { k: MarkKind; id?: strin
   if (lv !== 4) for (let k = 0.2; k < t; k += 0.1) { const x = s.x + d.x * k, y = s.y + d.y * k, z = s.z + d.z * k; if (y <= floorAt(x, z) || y >= ceilAt(x, z)) { t = k; break; } }
   const level = scene.getObjectByName('level');   // видимая сетка точнее коробок: мост, уступ, крыша
   if (level) { ray.set(s, d); ray.near = 0; ray.far = t; ray.camera = cam; const hit = ray.intersectObject(level, true).find(h => h.object.visible && !((h.object as THREE.Mesh).material as THREE.Material)?.transparent); if (hit) t = hit.distance; }
-  let best: { k: MarkKind; id: string | number; x: number; y: number; z: number } | null = null, bs = 1;
+  type Hit = { k: MarkKind; id: string | number; x: number; y: number; z: number }; let best: Hit | null = null, bs = 1, touch: Hit | null = null, ts = 0.95; const hx = s.x + d.x * t, hy = s.y + d.y * t, hz = s.z + d.z * t;
   const cand = (k: Exclude<MarkKind, 'spot'>, id: string | number, x: number, y: number, z: number, r: number, h: number) => {
     if (levelAt(x) !== lv) return;
+    // взгляд упёрся в саму вещь: у широкой тумбы или сундука край дальше от середины, чем пускает конус
+    if (k === 'item' && Math.abs(hy - y) < 1) { const g = Math.hypot(hx - x, hz - z); if (g < ts) { ts = g; touch = { k, id, x, y, z }; } }
     q.set(x, y, z).sub(s); const along = q.dot(d); if (along < 0.4 || along > MARK.range || along > t + r + 1.1) return;   // за стеной не цепляем
     const dy = Math.max(0, Math.abs(q.y - d.y * along) - h / 2), side = Math.hypot(q.x - d.x * along, q.z - d.z * along, dy), a = Math.max(0, side - r) / along, w = a / MARK_CONE[k] + along * 0.0006;
     if (w < bs) { bs = w; best = { k, id, x, y, z }; }
@@ -57,7 +59,7 @@ function aimed(cam: THREE.Camera, scene: THREE.Scene): { k: MarkKind; id?: strin
   for (const [id, x, z] of net.drops) cand('item', `drop:${id}`, x, floorAt(x, z) + 0.15, z, 0.3, 0.3);
   for (const c of CONTAINERS) if (Math.hypot(c.x - me.x, c.z - me.z) < 60 && !(c.needs && !flagOn(c.needs))) cand('item', c.id, c.x, floorAt(c.x, c.z) + (c.y ?? 0) + 0.6, c.z, 0.35, 1);
   for (const i of INTERACT) if (!i.npc && Math.hypot(i.x - me.x, i.z - me.z) < 60 && i.stages.includes(net.quest.stage) && !interactHidden(i)) cand('item', i.id, i.x, floorAt(i.x, i.z) + (i.y ?? 0) + 1, i.z, 0.3, 1.2);
-  if (best) return best;
+  if (best ?? touch) return (best ?? touch)!;
   const p = s.addScaledVector(d, Math.max(0, t - 0.05)); return { k: 'spot', x: p.x, y: Math.max(p.y, lv === 4 ? terrainAt(p.x, p.z) : floorAt(p.x, p.z)), z: p.z };
 }
 let lastPress = -1e9;

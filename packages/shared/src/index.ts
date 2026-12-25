@@ -85,5 +85,6 @@ export * from './quests.ts';
 export * from './vaults/vaultHere.ts';
 export * from './achievements.ts';
 export { acrossCounter } from './reach.ts';
+export { moveWalkers } from './walkers.ts';
 export { PLACE_PROPS, PROP_BOXES, type PropAt } from './placeProps.ts';
 export { RUST_PROPS, HILLS_PROPS, FORT_PROPS, SPOT_PROPS, TOWN_PROPS, SURFACE_PROPS, MODEL_PROP_BOXES } from './modelProps.ts';

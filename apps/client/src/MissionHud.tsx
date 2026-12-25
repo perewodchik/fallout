@@ -3,7 +3,7 @@ import { OwnWords, talkNow } from './Talk';
 import { shownQuest } from './Toasts';
 import { HAULS, PIECES, optionOpen, type CampFireSnap } from '@db/shared';
 import { useEffect, useRef, useState } from 'react';
-import { VOLNA, levelAt, inVolnaPen, volnaCrowd, floorAt, chapter2Goal, m00Step, m00Goal, INTERACT, STAGES, DIALOGS, DOOR_WAVES, PS, ES, S, CH1_LAST, EVENTS, JOBS, STAT_KEYS, CONTAINERS, ROOM_LOCKERS, ROOM_PIPS, LOOT_RADIUS, HACK_TRIES, skillValue, hackDump, type Interactable, type StatKey }  from '@db/shared';
+import { moveWalkers, VOLNA, levelAt, inVolnaPen, volnaCrowd, floorAt, chapter2Goal, m00Step, m00Goal, INTERACT, STAGES, DIALOGS, DOOR_WAVES, PS, ES, S, CH1_LAST, EVENTS, JOBS, STAT_KEYS, CONTAINERS, ROOM_LOCKERS, ROOM_PIPS, LOOT_RADIUS, HACK_TRIES, skillValue, hackDump, type Interactable, type StatKey }  from '@db/shared';
 import { useMemo } from 'react';
 import { Lockpick } from './Lockpick';
 import { useUI } from './store';
@@ -76,7 +76,9 @@ export function interactHidden(it: Interactable): boolean {
 }
 /** Ближайший предмет, с которым можно взаимодействовать сейчас (та же проверка, что на сервере, кроме навыка) */
 export const nearInteract = () => chosen<Interactable>('point');
+let walkAt = 0;
 source('point', () => {
+  if (performance.now() - walkAt > 300) { walkAt = performance.now(); moveWalkers(net.worldTimeNow(), id => !!net.dlg.node && net.dlg.npc === id); }   // люди ходят по распорядку, и их «поговорить» — с ними
   const q = net.quest, out: Cand[] = []; if (net.vitals.state !== PS.Ok || q.done || net.sits[net.id]) return out;   // сидя E — только встать
   for (const it of INTERACT) {
     if (!it.stages.includes(q.stage)) continue;

@@ -31,7 +31,7 @@ const key = () => `db.hints.${useHero.getState().heroId}`;
 let seen: Set<string> | null = null, seenKey = '';
 const load = () => { if (seenKey !== key()) { seenKey = key(); try { seen = new Set(JSON.parse(localStorage.getItem(seenKey) || '[]')); } catch { seen = new Set(); } } return seen!; };
 const forget = (id: string) => { load().add(id); localStorage.setItem(key(), JSON.stringify([...load()])); };
-const SHOW = 9000, GAP = 8000;
+const SHOW = 9000, GAP = 8000, READ = 3500;
 export function Hints() {
   const [cur, setCur] = useState<Hint | null>(null);
   useEffect(() => {
@@ -39,16 +39,16 @@ export function Hints() {
     const t = setInterval(() => {
       const at = performance.now(), s = load();
       if (!prefs.hints || !net.room || combatUI.loading) { if (now) put(null); last = at; return; }
-      if (now && (net.dlg.node || net.panel || useUI.getState().pip && now.id !== 'map')) { put(null); last = at; return; }   // окно открыто — не мешаем
+      if (now && (net.dlg.node || net.panel || useUI.getState().pip && now.id !== 'map')) { if (at - since > READ) forget(now.id); put(null); last = at; return; }   // окно открыто — не мешаем; прочесть не успел — придёт ещё раз
       if (now) {   // сделал — гаснет сразу и больше не придёт; не сделал — уйдёт сама, показана один раз
-        if (now.done()) { forget(now.id); put(null); last = at; } else if (at - since > SHOW) { put(null); last = at; } return;
+        if (now.done()) { forget(now.id); put(null); last = at; } else if (at - since > SHOW) { forget(now.id); put(null); last = at; } return;
       }
       for (const h of HINTS) if (!s.has(h.id) && h.id !== 'aim' && h.id !== 'map' && h.id !== 'reload' && h.when() && h.done()) forget(h.id);
       if (net.aim) forgetOnce(s, 'aim'); if (net.vitals.reloading) forgetOnce(s, 'reload'); if (useUI.getState().pip) forgetOnce(s, 'map');   // умеет и так
       if (net.vitals.state !== PS.Ok || net.panel || net.dlg.node || useUI.getState().pip || net.myFire() || document.pointerLockElement === null && !(window as any).__forceInput || at - last < GAP) return;
       const fight = foes(40).some(e => e.view.state !== ES.Idle); if (!fight) inFight = false; if (fight && inFight && at - fought < 60000) return;
       const h = HINTS.find(h => !s.has(h.id) && (!fight || h.fight) && h.when() && !h.done()); if (!h) return;
-      if (fight) { inFight = true; fought = at; } forget(h.id); put(h);
+      if (fight) { inFight = true; fought = at; } put(h);
     }, 250);
     return () => clearInterval(t);
   }, []);

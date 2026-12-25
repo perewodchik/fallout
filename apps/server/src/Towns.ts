@@ -1,7 +1,7 @@
 // Места пустоши (M6.5): кражи и розыск в поселениях, карманы, замки, клетки на Колесе, колодец желаний, задания старост,
 // торговый обоз на дороге. Данные — packages/shared/src/places.ts; документы — docs/systems/crime.md, docs/locations/*.md
 import { taleStart, SONG, TREE, type Note, FORT, POST, inPost, setFort, setPost3, ENEMIES, ES, PS, DWELLERS, TOWNS, POCKETS, PLACE_DIALOGS, PLACE_WILD, WHEEL_GROUPS, WHEEL, WHEEL_RZHAVY, HMYR_BOSS_POS, HMYR_ZONE, SHOPS, CONVOY_PACK, WITNESS, ITEMS, INTERACT, wantedFlag, pocketChance, dwellerOf, levelAt,
-  dwellerPosAt, IZDELIE_BELL_WINDOW, IZDELIE_SCHEDULES, V156_SCHEDULES, V189_SCHEDULES, V163_DWELLERS, v174Start, V174_SCHEDULES, V12_SCHEDULES, m09Start, m10Start, m12Start, h1Start, h2Start, m13Start, m14Start, isBetween,
+  dwellerPosAt, IZDELIE_BELL_WINDOW, moveWalkers, v174Start, m09Start, m10Start, m12Start, h1Start, h2Start, m13Start, m14Start, isBetween,
   type Town, type Interactable, type Container } from '@db/shared';
 import type { WorldRoom, Player, Enemy } from './WorldRoom.ts';
 import type { Mission } from './Mission.ts';
@@ -24,7 +24,6 @@ const HOME_FAR = 40;     // м — ополчение без нарушител�
 const FLEE_GONE = 40;    // м — сбежавший обоз исчезает, когда от всех игроков дальше этого
 const TOWN_OF_TAG = new Map(PLACE_WILD.filter(g => g.town).map(g => [`wild:${g.id}`, g.town!]));
 
-const V163_IDS = V163_DWELLERS.map(d => d.id);
 export class Towns {
   /** Обоз, который отдал груз и уходит: id врагов */
   fleeing = new Set<number>();
@@ -82,7 +81,7 @@ export class Towns {
         r.take(p, 'zhgut_poems', 1); L.set('zhgut_poems_aired', true); r.giveXp(80, 'Стихи Жгута в эфире');
         this.m.say('Кривой Лёня', 'Тетрадь с шоссе? «Покрышка горит — значит, кто-то жил»… Это же надо читать вслух. Сегодня вечером, сразу после прогноза.');
       }
-      const lap = this.walkers.find(w => w.d.id === 'laptev')?.talk;
+      const lap = INTERACT.find(i => i.id === 'talk_laptev');
       if (p.inv.zhgut_tin_star && !L.get('zhgut_star_back') && lap && Math.hypot(p.s.x - lap.x, p.s.z - lap.z) < 4) {
         r.take(p, 'zhgut_tin_star', 1); L.set('zhgut_star_back', true); r.giveXp(120, 'Звезда вернулась к шерифу');
         this.m.say('Шериф Лаптев', L.get('knows_zhgut_is_laptev_son')
@@ -684,20 +683,13 @@ export class Towns {
     }
   }
 
-  /** Жители с распорядком и их точки: ищем один раз, двигаем три раза в секунду */
   private walkT = 0;
-  private walkers = [...Object.keys(IZDELIE_SCHEDULES), ...Object.keys(V156_SCHEDULES), ...Object.keys(V189_SCHEDULES), ...V163_IDS, ...Object.keys(V174_SCHEDULES), ...Object.keys(V12_SCHEDULES)].flatMap(id => { const d = DWELLERS.find(x => x.id === id); return d ? [{ d, talk: INTERACT.find(i => i.id === `talk_${id}`), pock: INTERACT.find(i => i.id === `pocket_${id}`) }] : []; });
   update() {
     this.tales.update(); this.volna.update(); this.m11.update(); this.m09.update(); this.m10.update(); this.m12.update(); this.h1.update(); this.h2.update(); this.m13.update(); this.m14.update(); this.story.update();
     const r = this.room, ps = [...r.players.values()].filter(p => p.state === PS.Ok && levelAt(p.s.x) === 4); this.fort(ps); this.post(ps); this.wheel(ps); this.hmyr(ps); this.zhgut(ps);
     // Сдвигаем точки взаимодействия жителей с распорядком (Изделие) по часам долины
     if (!this.walkT && this.m.flags.hutor_job && !this.m.flags.hutor_pests_done && ps.some(p => Math.hypot(p.s.x - 1269, p.s.z - 623) < 70)) this.hutorPests();
-    if (--this.walkT < 0) { this.walkT = 9; for (const { d, talk, pock } of this.walkers) {
-      if ([...this.m.talks.values()].some(t => t.npc === d.id)) continue;
-      const pos = dwellerPosAt(d, r.worldTime);
-      if (talk) { talk.x = pos.x; talk.z = pos.z; }
-      if (pock) { pock.x = pos.x - Math.sin(pos.yaw); pock.z = pos.z - Math.cos(pos.yaw); }
-    } }
+    if (--this.walkT < 0) { this.walkT = 9; moveWalkers(r.worldTime, id => [...this.m.talks.values()].some(t => t.npc === id)); }
     const nearest = (x: number, z: number) => Math.min(Infinity, ...ps.map(p => Math.hypot(p.s.x - x, p.s.z - z)));
     // ополчение: никого рядом — назад на пост; розыск снят — снова мирные
     for (const e of r.enemies) {
