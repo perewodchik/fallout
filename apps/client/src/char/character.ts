@@ -3,6 +3,7 @@
 import { bodyOf } from '../cull';
 import { bodyLods } from './farBody';
 import * as THREE from 'three';
+import { rimLight } from '../style/thin';
 import { addBlob } from './blob';
 import { CUP, armRig, FOREND } from './arms';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -235,6 +236,7 @@ function makeBodyMaterial(src: THREE.MeshStandardMaterial, o: CharOpts, face: Fa
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n metalnessFactor = mix(metalnessFactor, 0.92, (1.0 - suit) * (1.0 - glove) * (1.0 - boot) * uAndroid);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n if (uRad > 0.01) { vec3 vDir = normalize(vViewPosition); float rim = pow(1.0 - max(0.0, dot(normalize(normal), vDir)), 2.2); totalEmissiveRadiance += vec3(0.24, 1.0, 0.2) * rim * uRad * 1.5; }')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n normal = normalize(mix(normal, nonPerturbedNormal, max(suit * (1.0 - uGhoul), gRag) * 0.82)); { float near = 1.0 - smoothstep(5.0, 11.0, -vViewPosition.z * -1.0); if (near > 0.0) normal = normalize(mix(normal, clothN(-vViewPosition, normal, clothH(P)), max(suit * (1.0 - uGhoul), gRag) * near)); }');
+    sh.fragmentShader = rimLight(sh.fragmentShader);
   };
   mat.customProgramCacheKey = () => 'vaultsuit';
   return mat;

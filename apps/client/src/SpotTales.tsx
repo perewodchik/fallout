@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { thin } from './style/thin';
 import { BUS_STOPS, DUG_SAFE, GRAVES, HARBOR_LAMPS, LAUNCH, NAMELESS, POOL_POLES, SCOPE, TALES, TRAIN, ZEP_BELL, floorAt } from '@db/shared';
 import { net } from './net';
 import { Build, Static, type Mat } from './Vault';
@@ -201,14 +202,14 @@ const lampsOn = garland(true), lampsOff = garland(false);
 const WALTZ: [number, number][] = [[392, 0], [494, 1], [587, 2], [784, 3], [740, 5], [659, 6], [587, 7], [494, 8], [523, 9], [440, 11], [392, 12], [494, 13], [587, 14], [659, 15], [587, 17], [523, 18], [494, 19], [440, 20], [392, 21]], BASS = [196, 196, 165, 220, 196, 220, 147, 196];
 function Lager() {
   const flag = useRef<THREE.Mesh>(null!), beat = useRef(-1), up = F('pl_lager_flag'), music = F('pl_lager_radio'), lit = F('pl_lager_lamp'), y = floorAt(448, 918), h = useRef(up ? 1 : 0);
-  const m = useMemo(() => stdMat({ color: PAL.teal, roughness: 0.95, side: THREE.DoubleSide }), []), geo = useMemo(() => new THREE.PlaneGeometry(1.5, 0.9, 14, 1).translate(0.8, 0, 0), []);
+  const m = useMemo(() => thin(stdMat({ color: PAL.teal, roughness: 0.95, side: THREE.DoubleSide }), 0.7), []), geo = useMemo(() => new THREE.PlaneGeometry(1.5, 0.9, 14, 1).translate(0.8, 0, 0), []);
   useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime, p = geo.attributes.position; h.current = Math.min(1, h.current + (up ? dt / 4 : 0)); flag.current.position.y = y + 1.4 + 5 * h.current; const k = h.current;
     for (let i = 0; i < p.count; i++) { const x = p.getX(i) - 0.05, top = i < 15 ? 0.45 : -0.45; p.setZ(i, Math.sin(x * 4.2 - t * 5) * 0.12 * x * k + (1 - k) * Math.sin(i % 15) * 0.05); p.setY(i, top - (1 - k) * (i % 15) / 14 * 1.0); } p.needsUpdate = true;
     if (!music) return; const d = Math.hypot(net.me.x - 426.6, net.me.z - 936.7); if (d > 48) return; const n = Math.floor(t / 0.34); if (n === beat.current) return; beat.current = n;
     const q = n % 24, note = WALTZ.find(w => w[1] === q); if (note) chime(note[0], d, 0, 0.5); if (q % 3 === 0) chime(BASS[q / 3], d, 0, 0.45); else chime(BASS[Math.floor(q / 3)] * 1.5, d, 0, 0.16);
   });
-  return <><mesh ref={flag} geometry={geo} material={m} position={[448.05, y + 1.4, 918]} castShadow raycast={noRay} userData={{ hangs: true }} /><Static make={radiola} /><Inst name="vintage_radio_transceiver" list={RADIOLA as never} /><Static key={String(lit)} make={lit ? lampsOn : lampsOff} />{lit && <><Glow at={[438, 2.8, 922]} power={11} far={11} /><Glow at={[442, 2.8, 924]} color={PAL.lampFire} power={9} far={11} /></>}</>;
+  return <><mesh ref={flag} geometry={geo} material={m} position={[448.05, y + 1.4, 918]} castShadow receiveShadow raycast={noRay} userData={{ hangs: true }} /><Static make={radiola} /><Inst name="vintage_radio_transceiver" list={RADIOLA as never} /><Static key={String(lit)} make={lit ? lampsOn : lampsOff} />{lit && <><Glow at={[438, 2.8, 922]} power={11} far={11} /><Glow at={[442, 2.8, 924]} color={PAL.lampFire} power={9} far={11} /></>}</>;
 }
 
 // ——— «Буревестник» ———
@@ -282,7 +283,8 @@ const PLACES: [{ x: number; z: number; live?: number }, () => React.ReactNode][]
 /** Дальше этого предметы дела не ставим вовсе: место собирается, когда к нему подходят */
 const LIVE = 150;
 function Place({ at, C }: { at: { x: number; z: number; live?: number }; C: () => React.ReactNode }) {
-  useTales(); const [on, set] = useState(false);
+  useTales(); const [on, set] = useState(import.meta.env.SSR);   // без браузера (check:world) кадров нет: собираем сразу, иначе анализ мира не видит вещей дел
+ 
   useFrame(() => { const near = Math.hypot(net.me.x - at.x, net.me.z - at.z) < (at.live ?? LIVE) + (on ? 20 : 0); if (near !== on) set(near); });
   return on ? <Near s={at}><C /></Near> : null;
 }

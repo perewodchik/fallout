@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { thin } from './style/thin';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { bankY } from './River';
 import { PLACES, ASPHALT, DECK, GROUND, HOLES, PATHS, PAVED, POLES, RIVER, ROCKS, SCENES, SURF, TREES, asphaltDist, contentDist, levelAt, noise2, rayTerrain, roughAt, scenePoint, indoors, terrainAt, wildRng, type WildScene } from '@db/shared';
@@ -367,7 +368,7 @@ function tuftMat(kind: 'grass' | 'bush') {
     #endif`).replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0., 1., 0.);');
     // обе стороны листа освещены одинаково — как земля под ними: иначе изнанка чёрная
     sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb /= max(diffuseColor.a, .2);').replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;'); };
-  m.customProgramCacheKey = () => `tuft-${kind}`; return m;
+  m.customProgramCacheKey = () => `tuft-${kind}`; return LOW ? m : thin(m, 0.7, true);   // против солнца трава и кусты горят по краям
 }
 const CELL = 14;
 interface Kind { mesh: THREE.InstancedMesh; per: number; seed: number; far: number; put: (x: number, z: number, r: () => number) => THREE.Matrix4 | null }

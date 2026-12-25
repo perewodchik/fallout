@@ -14,6 +14,7 @@ import { Q } from './quality';
 import { SKY } from './Sky';
 import { M } from './Vault';
 import { drawFrame, withPostTarget } from './postfx';
+import { MIRROR, paintMirror } from './style/mirror';
 
 /** x, y, z, сила, дальность, цвет, спад, имя — именованными управляют компоненты (ядро «Опекуна», реактор) */
 type L = [number, number, number, number, number, string, number?, string?];
@@ -135,6 +136,8 @@ function budget(scene: THREE.Scene, max: number, dt = 0) {
 }
 /** На время кадра: яркость ламп × их доля (разгорание и угасание) */
 function dimLamps() { dimmed.length = 0; for (const [l, k] of glow) if (k < 1) { dimmed.push([l, l.intensity]); l.intensity *= k; } }
+/** Лампы, которые светят в этом кадре (для ореола в пыли) */
+export const litLamps = () => glow.keys();
 function undimLamps() { for (const [l, i] of dimmed) l.intensity = i; dimmed.length = 0; }
 const N = Math.max(...Object.values(LEVELS).map(l => l.length));
 const pool = Array.from({ length: N }, () => lamp('#fff', 0, 1, 2));
@@ -192,9 +195,12 @@ export function Warmup() {
 }
 /** Кадр игры целиком: отсечение, отбор ламп, тени, постобработка. Любой снимок (баг-репорт, фото для Клода, пульт) рисует ТОЛЬКО через неё:
  *  голый drawFrame рисует весь мир без отсечения и с лампами, которые в игре ещё разгораются или уже гаснут, — снимок выходит не таким, как на экране */
-export function paintFrame(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, dt = 0, shadows = true) {
+export function paintFrame(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, dt = 1e-6, shadows = true) {
   const out = outdoors(net.me.x); gl.shadowMap.autoUpdate = false; gl.shadowMap.needsUpdate = shadows;
-  cullBegin(scene, camera, net.me.x, net.me.z, out ? 62 : 32, shadows, out ? SKY.dir : IN_SUN, (out ? net.me.y : 0) - 5); budget(scene, LAMPS, dt); dimLamps();
+  budget(scene, LAMPS, dt); dimLamps(); const cull = (c: THREE.Camera, s: boolean) => cullBegin(scene, c, net.me.x, net.me.z, out ? 62 : 32, s, out ? SKY.dir : IN_SUN, (out ? net.me.y : 0) - 5, c === camera ? 1 : 16);
+  // отражение в воде — до кадра; тени для него берутся с прошлого кадра
+  if (MIRROR && out) paintMirror(gl, camera, c => { gl.shadowMap.needsUpdate = false; cull(c, false); try { gl.render(scene, c); } finally { cullEnd(); gl.shadowMap.needsUpdate = shadows; } });
+  cull(camera, shadows);
   try { drawFrame(gl, scene, camera, dt); } finally { undimLamps(); cullEnd(); }
 }
 /** «Технический» свет убежищ — туда же, куда ставит его SunFollow (Game.tsx) */

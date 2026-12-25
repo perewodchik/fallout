@@ -14,7 +14,10 @@ import * as THREE from 'three';
 import { BlendFunction, BloomEffect, EdgeDetectionMode, Effect, EffectComposer, EffectPass, RenderPass, SMAAEffect, SMAAPreset, ToneMappingEffect, ToneMappingMode } from 'postprocessing';
 import { N8AOPostPass } from 'n8ao';
 import { net } from './net';
-import { outdoors } from './lights';
+import { litLamps, outdoors } from './lights';
+import { AirEffect, SUN, airDensity } from './style/air';
+import { FOG_H } from './style/fog';
+import { mirOpts } from './style/mirror';
 import { SKY } from './Sky';
 import { gradeNow } from './style/grade';
 import { Q, QUALITY } from './quality';
@@ -44,7 +47,7 @@ class GradeEffect extends Effect {
 }
 /** Что включено. Пульт отладки (команда fx) меняет это на ходу — так стенд меряет цену каждой части на настоящей видеокарте */
 const LIFT = 1.12;
-export const fxOpts = { on: POSTFX, ao: true, bloom: true, smaa: false, msaa: true, hdr: true, aoq: (QUALITY === 'high' ? 'Medium' : 'Low') as 'Performance' | 'Low' | 'Medium' };   // «Высокая» — для сильной видеокарты: затенение подробнее
+export const fxOpts = { on: POSTFX, ao: true, air: true, bloom: true, smaa: false, msaa: true, hdr: true, aoq: (QUALITY === 'high' ? 'Medium' : 'Low') as 'Performance' | 'Low' | 'Medium' };   // «Высокая» — для сильной видеокарты: затенение подробнее
 interface Fx { composer: EffectComposer; scene: THREE.Scene; camera: THREE.Camera; ao: N8AOPostPass | null; bloom: BloomEffect; grade: GradeEffect; size: THREE.Vector2 }
 let fx: Fx | null = null, failed = !POSTFX;
 const sz = new THREE.Vector2();
@@ -69,6 +72,11 @@ function make(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera)
   const bloom = new BloomEffect({ blendFunction: BlendFunction.ADD, mipmapBlur: true, luminanceThreshold: 2.2, luminanceSmoothing: 0.25, intensity: 0.22, radius: 0.55, levels: 5 });
   const tone = new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC });
   const grade = new GradeEffect();
+  if (fxOpts.air) {   // свет в пыли — до свечения: яркий луч тоже светится. Камеру берём живую: снимки рисуют другой
+    const color = new THREE.Color(), air = new AirEffect(() => (fx?.camera ?? camera), () => {
+      const s = SUN.light, out = outdoors(net.me.x); if (s) color.copy(s.color).multiplyScalar(s.intensity * airDensity(FOG_H.y, !out)); return { sun: out ? s : null, color, lamps: litLamps() }; });
+    composer.addPass(new EffectPass(camera, air));
+  }
   composer.addPass(new EffectPass(camera, ...(fxOpts.bloom ? [bloom] : []), tone, grade));
   // края сглаживает MSAA буфера — он трогает только границы предметов. SMAA искал границы по цвету и заодно мылил узор текстур;
   // зерно убрано: шум, привязанный к экрану, читался рябью при каждом повороте камеры
@@ -114,14 +122,15 @@ export function withPostTarget<T>(gl: THREE.WebGLRenderer, scene: THREE.Scene, c
 /** Команда пульта: fx [on|off|all|bare|-ao|-bloom|-smaa|-hdr|ao=Performance|Low|Medium|+…] — включить, выключить или убрать часть. Композер пересобирается со следующего кадра */
 export function fxSet(args: string[]): string {
   for (const a of args) {
+    if (/^[+-]mir$/.test(a)) mirOpts.on = a[0] === '+';
     if (a === 'on' || a === 'off') fxOpts.on = a === 'on';
-    else if (a === 'all') { fxOpts.on = true; fxOpts.ao = fxOpts.bloom = fxOpts.msaa = fxOpts.hdr = true; fxOpts.smaa = false; fxOpts.aoq = 'Low'; }
-    else if (a === 'reset') { fxOpts.on = POSTFX; fxOpts.ao = fxOpts.bloom = fxOpts.msaa = fxOpts.hdr = true; fxOpts.smaa = false; fxOpts.aoq = 'Low'; }   // как при запуске: с ?fx=off — выключено
-    else if (a === 'bare') { fxOpts.on = true; fxOpts.ao = fxOpts.bloom = fxOpts.smaa = false; }
-    else if (/^[+-](ao|bloom|smaa|msaa|hdr)$/.test(a)) fxOpts[a.slice(1) as 'ao' | 'bloom' | 'smaa' | 'msaa' | 'hdr'] = a[0] === '+';
+    else if (a === 'all') { fxOpts.on = true; fxOpts.air = fxOpts.ao = fxOpts.bloom = fxOpts.msaa = fxOpts.hdr = true; fxOpts.smaa = false; fxOpts.aoq = 'Low'; }
+    else if (a === 'reset') { fxOpts.on = POSTFX; fxOpts.air = fxOpts.ao = fxOpts.bloom = fxOpts.msaa = fxOpts.hdr = true; fxOpts.smaa = false; fxOpts.aoq = 'Low'; }   // как при запуске: с ?fx=off — выключено
+    else if (a === 'bare') { fxOpts.on = true; fxOpts.air = fxOpts.ao = fxOpts.bloom = fxOpts.smaa = false; }
+    else if (/^[+-](ao|air|bloom|smaa|msaa|hdr)$/.test(a)) fxOpts[a.slice(1) as 'ao' | 'air' | 'bloom' | 'smaa' | 'msaa' | 'hdr'] = a[0] === '+';
     else if (/^ao=(Performance|Low|Medium)$/.test(a)) fxOpts.aoq = a.slice(3) as typeof fxOpts.aoq;
   }
   if (args.length) { if (fx) { fx.composer.dispose(); fx = null; } failed = !fxOpts.on; w.__postfx = false; }
   const g = w.__gl as THREE.WebGLRenderer | undefined, b = g ? g.getDrawingBufferSize(new THREE.Vector2()) : null;
-  return `постобработка: ${fxOpts.on ? 'вкл' : 'выкл'}; затенение ${fxOpts.ao ? 'да' : 'нет'}, свечение ${fxOpts.bloom ? 'да' : 'нет'}, MSAA ${fxOpts.msaa ? 'да' : 'нет'}, SMAA ${fxOpts.smaa ? 'да' : 'нет'}, HDR ${fxOpts.hdr ? 'да' : 'нет'}, качество затенения ${fxOpts.aoq}; плотность ${g?.getPixelRatio().toFixed(2)}, буфер ${b?.x}×${b?.y}`;
+  return `постобработка: ${fxOpts.on ? 'вкл' : 'выкл'}; затенение ${fxOpts.ao ? 'да' : 'нет'}, отражения ${mirOpts.on ? 'да' : 'нет'}, лучи ${fxOpts.air ? 'да' : 'нет'}, свечение ${fxOpts.bloom ? 'да' : 'нет'}, MSAA ${fxOpts.msaa ? 'да' : 'нет'}, SMAA ${fxOpts.smaa ? 'да' : 'нет'}, HDR ${fxOpts.hdr ? 'да' : 'нет'}, качество затенения ${fxOpts.aoq}; плотность ${g?.getPixelRatio().toFixed(2)}, буфер ${b?.x}×${b?.y}`;
 }

@@ -164,8 +164,8 @@ export class H2Quest {
       case 'h2_coil': this.r.giveXp(150, 'Разрядник для глушилки'); this.set('h2_jam'); this.say(MA, 'Разрядник? Прекрасно. Прижмёте к щиту банка — турели уснут.'); return;
       case 'h2_crew': this.drop(GANG); this.r.giveXp(100, 'Бригада на обеде'); this.set('h2_crew_off'); this.m.say(CREW, 'ОБЕД. ПРОДОЛЖИТЕЛЬНОСТЬ: ДВЕСТИ ЛЕТ НАКОПЛЕННОГО. ИНСТРУМЕНТ НЕ ОХРАНЯЕТСЯ.'); return;
       case 'h2_torch': this.r.giveXp(150, 'Плазменный резак'); this.set('h2_cutter'); return;
-      case 'h2_shield': case 'h2_enter': if (!f.h2_go) this.go(); return;
-      case 'h2_down': if (!f.h2_go && !f.h2_open) this.go(); this.m.teleport(p, H2_AT.inside); return;
+      case 'h2_shield': case 'h2_enter': if (!f.h2_go && this.plan) this.go(); return;
+      case 'h2_down': if (!f.h2_go && !f.h2_open && this.plan) this.go(); this.m.teleport(p, H2_AT.inside); return;
       case 'h2_up': this.m.teleport(p, [H2_AT.manhole[0], H2_AT.manhole[1] + 0.9]); return;
       case 'h2_staffdoor': this.set('h2_staff'); return;
       case 'h2_lockon': this.lockT = f.h2_card ? LOCK2.card : LOCK2.free; this.set('h2_lock'); this.r.legends.set('h2_left', this.lockT); this.say(MA, f.h2_card ? 'Карта принята. Крутится. Меньше минуты.' : 'Без карты полторы минуты. Маховиком быстрее, если руки свободны.'); return;

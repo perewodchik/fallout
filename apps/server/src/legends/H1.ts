@@ -194,7 +194,7 @@ export class H1Quest {
     switch (id) {
       case 'h1_spikes': this.r.giveXp(150, 'Лента шипов'); this.set('h1_spikes'); return;
       case 'h1_trunk': this.r.giveXp(150, 'Форма охраны'); this.set('h1_uniform'); return;
-      case 'h1_lay': case 'h1_stand': case 'h1_beacon': if (!f.h1_go) this.go(); return;
+      case 'h1_lay': case 'h1_stand': case 'h1_beacon': if (!f.h1_go && this.plan) this.go(); return;
       case 'h1_safe': this.haul.take(p); return;
       case 'h1_pick': this.open('pick', p); return;
       case 'h1_boom': if ((p.inv.nade ?? 0) >= 2) { this.r.take(p, 'nade', 2); this.r.sendInv(p); this.by = p.id; this.fuse = 4; this.m.say(MA, 'Ложись!'); } return;

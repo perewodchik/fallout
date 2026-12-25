@@ -44,6 +44,7 @@ import { talkBoxes, talkCamera, talkFace, talkHeld } from './talkCam';
 import { MarkProjector, pressMark } from './Marks';
 import { useUI } from './store';
 import { POSTFX } from './postfx';
+import { SUN } from './style/air';
 import { Q, QUALITY } from './quality';
 import { Viewmodel, vm } from './Viewmodel';
 import { getSlots } from './slots';
@@ -172,7 +173,7 @@ const SF = new THREE.Vector3(), SR = new THREE.Vector3(), SU = new THREE.Vector3
 function SunFollow() {
   const scene = useThree(s => s.scene), l = useRef<THREE.DirectionalLight>(null!), hemi = useRef<THREE.HemisphereLight>(null!);
   useFrame(() => {
-    const x = net.me.x, z = net.me.z, out = outdoors(x), L = l.current;
+    const x = net.me.x, z = net.me.z, out = outdoors(x), L = l.current; SUN.light = L;
     // на поверхности — солнце или луна по часам долины (Sky.tsx) и тень пошире; в убежище — «технический» верхний свет
     const y = out ? net.me.y : 0; WEAR_OUT.value = out ? 1 : 0; hemi.current.intensity = out ? SKY.hemi : 0.55 * (1 - 0.5 * REST.k); if (out) { hemi.current.color.lerpColors(SKY.zenith, SKY.horizon, 0.65); hemi.current.groundColor.copy(BOUNCE).multiply(SKY.light).lerp(BOUNCE_NIGHT, SKY.night); } else { hemi.current.color.set('#c9d8e6'); hemi.current.groundColor.copy(BOUNCE_IN); } if (out) { L.position.set(x + SKY.dir.x * 70, y + SKY.dir.y * 70, z + SKY.dir.z * 70); L.intensity = SKY.power; L.color.copy(SKY.light); } else { L.position.set(x + 6, 14, z + 4); L.intensity = 1.1 * (1 - 0.65 * REST.k); scene.environmentIntensity = 0.35 * (1 - 0.65 * REST.k); L.color.set('#ffffff'); }
     const sc = L.shadow.camera, half = out ? 46 : 22;

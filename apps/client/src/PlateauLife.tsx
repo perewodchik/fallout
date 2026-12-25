@@ -4,6 +4,7 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { thin } from './style/thin';
 import {
   PLATEAU, SPEAKERS, POSTER_POSTS, RECRUITER, PETRUSHKAS, GARLAND_POLES, SLUM_CLUTTER, LAUNDRY, SLUM_SHACKS, FIRE_BARRELS,
   PROSPECT_LAMPS, ALLEY_LAMPS, SLUM_LAMPS, SLUM_LAMPS_N, SLUM_YARD_LINES, ALLEY_LAMP_X, SLUM_LAMP_Z, FIRE_Z, FOLK_PROPS, KVASS, KVASS_CUP, PLATEAU_BOXES, SLUM_BOXES, PLATEAU_X0, randomLook, type Look,
@@ -120,7 +121,7 @@ function NightGlow() {
 }
 
 // ——— Сто первый: бельё, хлам у стен, дым жаровен ———
-const CLOTHES = ['#c94f3d', '#e8dfc8', '#5d7a48', '#2f5f90', '#d9a62c', '#9a8a6a', '#e08aa4', '#6a4a5a'].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 1, side: THREE.DoubleSide }));
+const CLOTHES = ['#c94f3d', '#e8dfc8', '#5d7a48', '#2f5f90', '#d9a62c', '#9a8a6a', '#e08aa4', '#6a4a5a'].map(c => thin(new THREE.MeshStandardMaterial({ color: c, roughness: 1, side: THREE.DoubleSide }), 0.6));
 const LINES = [...LAUNDRY, ...SLUM_YARD_LINES];
 function Laundry() {
   const lines = useRef<THREE.Group>(null!);

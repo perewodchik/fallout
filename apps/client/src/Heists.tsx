@@ -66,7 +66,7 @@ const post = (b: Build) => {
   b.soft = true; b.box('cloth', 1435.85, g + 2.42, 200.5, 4.5, 0.03, 4.2, [0.05, 0, 0]); b.soft = false;
   b.box('yellow', 1431.2, G(1431.2, 194.4) + 0.95, 194.4, 0.1, 0.12, 3.1).box('dark', 1431.2, G(1431.2, 193.1) + 0.5, 193.1, 0.16, 1, 0.16);
 };
-function Post() { return <group name="h1:post"><Static make={post} /><Inst name="concrete_road_barrier" list={BLOCKS} /><Inst name="old_military_crate" list={PCRATE} /><Inst name="metal_tool_chest" list={TRUNK} /><Inst name="SchoolChair_01" list={PCHAIR} /><Inst name="Barrel_01" list={PBARREL} /><Sign text="ДОЗОР «СИЯНИЕ»" sub="обочина платная" pos={[1433.7, G(1433.7, 198.6) + 2.1, 200.5]} rot={-H} w={2.8} /></group>; }
+function Post() { return <group name="h1:post"><Static make={post} /><Inst name="concrete_road_barrier" list={BLOCKS} /><Inst name="old_military_crate" list={PCRATE} /><Inst name="metal_tool_chest" list={TRUNK} /><Inst name="SchoolChair_01" list={PCHAIR} /><Inst name="barrel_03" list={PBARREL} /><Sign text="ДОЗОР «СИЯНИЕ»" sub="обочина платная" pos={[1433.7, G(1433.7, 198.6) + 2.1, 200.5]} rot={-H} w={2.8} /></group>; }
 
 const WAIT: P[] = [[464.4, -249.6, 0.5, 1.1]], BOXES: P[] = [[463.4, -248.6, 0.2, 1], [463.6, -250.7, 1.1, 0.8]];
 

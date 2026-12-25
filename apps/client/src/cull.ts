@@ -106,8 +106,8 @@ const fr = new THREE.Frustum(), pv = new THREE.Matrix4(), hidden: Node[] = [];
 /** Куски уровня рядом с игроком: по ним камера ищет стены, а не по всему миру */
 export const nearby: Node[] = [];
 export const cullStats = { units: 0, hidden: 0 };
-/** Перед кадром: спрятать невидимое. px, pz — игрок (вокруг него тени) */
-export function cullBegin(scene: THREE.Scene, camera: THREE.Camera, px: number, pz: number, shade: number, shadows: boolean, sun: { x: number; y: number; z: number }, floor: number) {
+/** Перед кадром: спрятать невидимое. coarse > 1 — грубее к мелочи (отражение в воде). px, pz — игрок (вокруг него тени) */
+export function cullBegin(scene: THREE.Scene, camera: THREE.Camera, px: number, pz: number, shade: number, shadows: boolean, sun: { x: number; y: number; z: number }, floor: number, coarse = 1) {
   until = performance.now() + (units.length ? SLICE : SLICE_FIRST);
   if (!job && --rest <= 0) job = scan(scene);
   if (job && job.next().done) { job = null; rest = 60; }
@@ -122,7 +122,8 @@ export function cullBegin(scene: THREE.Scene, camera: THREE.Camera, px: number, 
     let show = d <   // туман — по расстоянию (style/fog.ts), поэтому и прячем по расстоянию: от поворота камеры ничего не появляется и не пропадает
        (u.far || (u.big > 1.5 && y - cy > d * 0.08) ? all : Math.min(fog, all));   // высокое над горизонтом (шпиль «Прогресса») видно силуэтом на небе
     const near = Math.min(d + 8, Math.max(0, p));   // мелочь меряем от игрока: камера за плечом ходит по кругу, и от неё мусор вдали мигал при повороте
-    if (show && !u.far && !u.lamp && u.big < near * (0.006 + 0.014 * Math.min(1, near / fog) ** 2)) show = false;   // меньше пары пикселей; в тумане — ещё строже
+    if (show && coarse > 1 && u.body && d > 22) show = false;   // в отражении далёкий человек — пара пикселей
+    if (show && !u.far && !u.lamp && u.big < coarse * near * (0.006 + 0.014 * Math.min(1, near / fog) ** 2)) show = false;   // меньше пары пикселей; в тумане — ещё строже
     // вне кадра кусок нужен только ради тени: мелочь даёт её рядом, крупное — во весь радиус
     // вне кадра кусок нужен, только если в кадр падает его тень: ведём шар по лучу солнца до земли. Раньше был порог по размеру (мелочь — 14 м,
     // среднее — 30 м): тень столба за спиной пропадала при повороте, а дома, чья тень в кадр не попадает, рисовались зря

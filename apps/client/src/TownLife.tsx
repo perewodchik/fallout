@@ -4,6 +4,7 @@ import { Q } from './quality';
 import { useMemo, useRef, type ReactNode } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
+import { thin } from './style/thin';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { HUTS, ROOMS, THINGS, floorAt, levelAt, terrainAt, type Box, type Hut, type Thing, TOWN_PROPS } from '@db/shared';
 import { Build, MP, Static, type Mat } from './Vault';
@@ -373,7 +374,7 @@ function leaves() {
   if (leafKit) return leafKit;
   const mat = new THREE.MeshStandardMaterial({ map: sprigTex(), vertexColors: true, alphaTest: 0.4, alphaToCoverage: Q.shadows, side: THREE.DoubleSide, roughness: 0.95, envMapIntensity: 0.7 });
   mat.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;').replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\n  ' + NEAR_FADE); };   // изнанка листа освещена так же, как лицо
-  mat.customProgramCacheKey = () => 'apple-leaves'; return leafKit = { geo: crownGeo(), mat };
+  mat.customProgramCacheKey = () => 'apple-leaves'; thin(mat, 0.8, true); return leafKit = { geo: crownGeo(), mat };
 }
 function AppleLeaves({ list }: { list: Thing[] }) {
   const mesh = useMemo(() => {
