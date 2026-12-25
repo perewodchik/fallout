@@ -1,6 +1,7 @@
 // Эмоции игроков: кто что показывает. Гаснут от шага, прыжка, прицела, выстрела, урона, дела. «Пять» — вдвоём.
 import { FIVE, PS, WORLD, emoteById, shove, type MsgEmotes } from '@db/shared';
 import type { Player, WorldRoom } from './WorldRoom.ts';
+import type { Klod } from './Klod.ts';
 
 const DT = 1 / 30;
 interface Live { e: string; t: number; time: number; yaw: number; x: number; z: number; hp: number }
@@ -21,7 +22,7 @@ export class Emotes {
     if (!this.open(p, id)) { this.room.fx.push({ k: 'deny', id: 'emote', to: p.id, text: 'Эта эмоция — за заслугу' }); return; }
     if (this.busy(p) || Math.hypot(p.s.vx, p.s.vz) > 0.8) return;
     this.next.set(p.id, now + 500);
-    if (id === 'five') { const w = this.waiting(p); if (w) { this.clap(w, p); return; } }
+    if (id === 'five') { const w = this.waiting(p); if (w) { this.clap(w, p); return; } const k = this.room.klod?.body; if (k?.pose === 'five' && this.room.los(p.s.x, p.s.z, k.s.x, k.s.z) && Math.hypot(k.s.x - p.s.x, k.s.z - p.s.z) < FIVE.reach) { this.clapKlod(p, k); return; } }
     this.set(p, id, def.time, p.s.yaw); this.room.legends?.show?.recordEmote(p, id);
   }
   /** Кто рядом держит ладонь */
@@ -37,6 +38,12 @@ export class Emotes {
     // yaw игрока: 0 — смотрит в −z
     this.set(a, 'clap', FIVE.clap, Math.atan2(-ux, -uz)); this.set(b, 'clap', FIVE.clap, Math.atan2(ux, uz));
     for (const p of [a, b]) this.room.legends?.show?.recordEmote(p, 'five');
+  }
+  /** Хлопок с Клодом: он не игрок, позу ему ставит его же тело (klod.pose) */
+  clapKlod(p: Player, k: Klod) {
+    const dx = k.s.x - p.s.x, dz = k.s.z - p.s.z, d = Math.hypot(dx, dz) || 1, ux = d > 0.05 ? dx / d : 0, uz = d > 0.05 ? dz / d : 1;
+    const to = { x: k.s.x, z: k.s.z }; shove(to, p.s.x + ux * FIVE.gap - k.s.x, p.s.z + uz * FIVE.gap - k.s.z, WORLD.boxes, 0.35); k.s.x = to.x; k.s.z = to.z;
+    this.set(p, 'clap', FIVE.clap, Math.atan2(-ux, -uz)); k.clap(p); this.room.legends?.show?.recordEmote(p, 'five');
   }
   private set(p: Player, e: string, time: number, yaw: number) { this.live.set(p.id, { e, t: 0, time, yaw, x: p.s.x, z: p.s.z, hp: p.hp }); this.dirty = true; }
   update() {

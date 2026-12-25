@@ -26,6 +26,7 @@ export const hereQuest = (): SideQuest | null => {
 };
 /** Что показывать справа сверху и на компасе: цель места важнее выбранного в браслете */
 export const shownQuest = () => hereQuest() ?? tracked();
+(window as any).__quests = questsNow;   // журнал — для ботов автотестов
 
 interface Toast { id: number; kind: 'new' | 'step' | 'done' | 'level'; head: string; title: string; text: string }
 interface Xp { id: number; n: number; why: string; at: number }
@@ -35,7 +36,10 @@ export function Toasts() {
   const [q, setQ] = useState<Toast[]>([]), [xp, setXp] = useState<Xp[]>([]), [, tick] = useState(0);
   const was = useRef<{ goal: string; title: string; side: Map<string, SideQuest>; jobs: Map<string, string> } | null>(null);
   const klod = useRef<boolean | null>(null);
-  const push = (t: Omit<Toast, 'id'>) => setQ(l => [...l.filter(x => !(x.kind === t.kind && x.title === t.title)), { ...t, id: ++seq }].slice(-5));
+  const push = (t: Omit<Toast, 'id'>) => setQ(l => {   // о деле в очереди только последнее: пока шёл разговор, шаг мог смениться, а то и всё дело кончиться
+    const old = l.find(x => x.title === t.title), first = old?.kind === 'new' && t.kind === 'step' ? { kind: old.kind, head: old.head } : {};
+    return [...l.filter(x => x !== old), { ...t, ...first, id: ++seq }].slice(-5);
+  });
   useEffect(() => {
     const off = net.onFx(f => {
       if (f.k === 'xp') setXp(l => { const n = performance.now(), same = l.find(x => x.why === f.why && n - x.at < 2500); return same ? l.map(x => x === same ? { ...x, n: x.n + f.amount, at: n } : x) : [...l.slice(-3), { id: ++seq, n: f.amount, why: f.why, at: n }]; });

@@ -561,7 +561,7 @@ export const COLLECTION_SETS: CollectionSetDef[] = [
       { id: 'py_09', setId: 'pyataki', name: 'Клад Толкучки', riddle: 'В дальнем углу торговых рядов Толкучки.', note: 'Мешочек с крышками и запиской «Отдал Васька за долг».', place: 'Сто первый · Толкучка', kind: 'world', visual: 'stash', at: pAt(-46, 178), needPer: 7 },
       { id: 'py_10', setId: 'pyataki', name: 'Клад у Котлована', riddle: 'У края трубы возле Котлована Сто первого.', note: 'Связанные шпагатом довоенные часы без стрелок.', place: 'Сто первый · Котлован', kind: 'world', visual: 'stash', at: pAt(54, 175), needPer: 7, needBoost: true },
       { id: 'py_11', setId: 'pyataki', name: 'Клад у часовни', riddle: 'За северной стеной часовни в Сто первом.', note: 'Красная свистящая фишка и письмо без адреса.', place: 'Сто первый · Часовня', kind: 'world', visual: 'stash', at: pAt(-102, 205), needPer: 7 },
-      { id: 'py_12', setId: 'pyataki', name: 'Клад у клиники Ады', riddle: 'За углом клиники в южном переулке Сто первого.', note: 'Кошелёк с адресом хозяйки и двумя запасными шпильками.', place: 'Сто первый · Клиника', kind: 'world', visual: 'stash', at: pAt(-14, 209), needPer: 7, needBoost: true },
+      { id: 'py_12', setId: 'pyataki', name: 'Клад у клиники Ады', riddle: 'За углом клиники в южном переулке Сто первого.', note: 'Кошелёк с адресом хозяйки и двумя запасными шпильками.', place: 'Сто первый · Клиника', kind: 'world', visual: 'stash', at: pAt(-9.6, 221.2), needPer: 7, needBoost: true },
     ],
   },
 

@@ -1107,15 +1107,20 @@ export interface SekachState {
   log: string[];
 }
 
+/** Финал турнира (Z04): по две тысячи фишек, взнос за раздачу растёт, играют до последней */
+export const SEKACH_FINAL = { stack: 2000, antes: [200, 300, 400, 600, 800, 1000, 1500, 2000] };
+
 export function createSekachGame(
   id: number,
   casino: CasinoId,
   playerId: string,
   npcId: string,
-  ante: number,
+  stake: number,
   seed: number,
-  opts: { perception?: number; markedDeck?: boolean; stoneFace?: boolean; tournament?: boolean } = {},
+  /** stacks — сколько фишек осталось у игрока и соперника перед этой раздачей финала */
+  opts: { perception?: number; markedDeck?: boolean; stoneFace?: boolean; tournament?: boolean; stacks?: [number, number] } = {},
 ): SekachState {
+  const [mine, theirs] = opts.stacks ?? [SEKACH_FINAL.stack, SEKACH_FINAL.stack], ante = opts.tournament ? Math.min(stake, mine, theirs) : stake;
   const rng = createRng(seed);
   const full: Card[] = [];
   for (const suit of SUITS) for (const rank of RANKS_36) full.push({ rank, suit });
@@ -1137,15 +1142,15 @@ export function createSekachGame(
     round: 1,
     pot: ante * 2,
     currentBet: ante,
-    playerStack: opts.tournament ? 2000 - ante : ante * 10,
-    npcStack: opts.tournament ? 2000 - ante : ante * 10,
+    playerStack: opts.tournament ? mine - ante : ante * 10,
+    npcStack: opts.tournament ? theirs - ante : ante * 10,
     phase: 'bet',
     npcTellHint: tell,
     markedDeck: !!opts.markedDeck,
     stoneFace: !!opts.stoneFace,
     tournament: !!opts.tournament,
     payout: 0,
-    log: [`Раздача «Секача» против ${npc.name}. Банк: ${ante * 2} жетонов.`],
+    log: [`Раздача «Секача» против ${npc.name}. Банк: ${ante * 2} ${opts.tournament ? 'фишек' : 'жетонов'}.`],
   };
 }
 
@@ -1167,7 +1172,12 @@ export type SekachAction =
   | { kind: 'fold' }
   | { kind: 'swap'; cardIndex: number | null };
 
-export function stepSekachGame(
+export function stepSekachGame(state: SekachState, action: SekachAction, opts: { perception?: number } = {}): { extraCost: number; done: boolean } {
+  const was = state.phase, res = playSekach(state, action, opts);
+  if (state.tournament && was !== 'done' && res.done) { state.playerStack += state.payout; state.npcStack += state.pot - state.payout; }   // финал: банк ложится в чью-то стопку
+  return res;
+}
+function playSekach(
   state: SekachState,
   action: SekachAction,
   opts: { perception?: number } = {},
@@ -1186,8 +1196,10 @@ export function stepSekachGame(
   }
 
   if (state.phase === 'bet') {
-    const raiseAmt = action.kind === 'raise' ? Math.max(5, Math.min(state.currentBet * 3, Math.floor(action.amount))) : 0;
+    const cap = state.tournament ? Math.min(state.playerStack, state.npcStack) : Infinity;   // в финале больше, чем есть у любого из двоих, не поставить
+    const raiseAmt = action.kind === 'raise' ? Math.min(cap, Math.max(5, Math.min(state.currentBet * 3, Math.floor(action.amount)))) : 0;
     if (raiseAmt > 0) {
+      if (state.tournament) state.playerStack -= raiseAmt;
       extraCost = raiseAmt;
       state.pot += raiseAmt;
       state.currentBet = raiseAmt;
@@ -1204,10 +1216,11 @@ export function stepSekachGame(
       state.phase = 'done';
       state.winner = 'fold_npc';
       state.payout = state.pot;
-      state.log.push(`${npc.name} пасует! Вы забираете банк (${state.pot} жетонов).`);
+      state.log.push(`${npc.name} пасует! Вы забираете банк (${state.pot} ${state.tournament ? 'фишек' : 'жетонов'}).`);
       return { extraCost, done: true };
     }
     if (raiseAmt > 0) {
+      if (state.tournament) state.npcStack -= raiseAmt;
       state.pot += raiseAmt;
       state.log.push(`${npc.name} уравнивает ${raiseAmt}.`);
     }
@@ -1241,7 +1254,7 @@ export function stepSekachGame(
       if (pe.score > ne.score) {
         state.winner = 'player';
         state.payout = state.pot;
-        state.log.push(`Вскрытие! У вас ${pe.label}, у ${npc.name} — ${ne.label}. Вы выиграли ${state.pot} жетонов!`);
+        state.log.push(`Вскрытие! У вас ${pe.label}, у ${npc.name} — ${ne.label}. Вы выиграли ${state.pot} ${state.tournament ? 'фишек' : 'жетонов'}!`);
       } else if (pe.score < ne.score) {
         state.winner = 'npc';
         state.payout = 0;

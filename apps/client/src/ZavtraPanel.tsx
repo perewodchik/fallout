@@ -87,7 +87,7 @@ function Games({ v, send, table }: P & { table: { casino: string; game: string }
   </>;
 }
 function GameBody({ g, cid, v, send, bet, bets, setBet }: P & { g: Game; cid: CasinoId; bet: number; bets: number[]; setBet: (n: number) => void }) {
-  const [stake, setStake] = useState<number>(SLOT_STAKES[1]), [dice, setDice] = useState<DiceBetKind>('over7');
+  const [stake, setStake] = useState<number>(SLOT_STAKES[1]), [dice, setDice] = useState<DiceBetKind>('over7'), [stone, setStone] = useState(false), [marked, setMarked] = useState(false);
   const foes = Object.values(SEKACH_NPCS).filter(q => q.casino === cid), [foe, setFoe] = useState<string>(foes[0]?.id ?? 'erast'), [horse, setHorse] = useState(v.race.odds[0]?.id ?? ''), [rk, setRk] = useState<RaceBetKind>('win');
   const Bet = <Pick title="Ставка" of={bets.map(b => [b, `${b}`])} value={bet} set={setBet} />, poor = (q: number) => v.chips < q;
   const main = (label: string, q: number, m: Msg, off = false) => <button className="deal" disabled={off || poor(q)} onClick={() => send(m)}>{poor(q) ? `Нужно ${q} жетонов: купите в кассе` : label}</button>;
@@ -109,12 +109,16 @@ function GameBody({ g, cid, v, send, bet, bets, setBet }: P & { g: Game; cid: Ca
     <Row name="Пнуть автомат" note="Нужна Сила 6" label="Пнуть" go={() => send({ act: 'slots_kick' })} /></>;
   if (g === 'sekach') {
     const s = v.sekach, act = (kind: string, more: Msg = {}) => send({ act: 'sekach_act', kind, ...more });
-    if (!s || s.phase === 'done') return <>{s && <><h4>{s.npcName}</h4>{s.npcHand && <Cards cards={s.npcHand} />}<h4>Вы</h4><Cards cards={s.playerHand} /><p className="zres">{s.log.at(-1)}{s.payout > 0 ? ` Выплата: ${s.payout}.` : ''}</p></>}
-      {foes.length > 1 && <Pick title="Соперник" of={foes.map(q => [q.id as string, q.name])} value={foe} set={setFoe} />}{foes.length === 1 && <p>Соперник: {foes[0].name}</p>}{Bet}{main('Сесть за стол', bet, { act: 'sekach_start', npcId: foe, ante: bet })}</>;
-    return <><p>{s.npcName}. Круг {s.round} из 3, в банке {s.pot}.</p><p className="zres">{s.npcTellHint}</p>{s.spotterSign && <p>{s.spotterSign.from} подаёт знак: рука соперника — {s.spotterSign.revealedStrength}</p>}
+    const final = foe === 'scarlett' && !!net.quest.flags.z04_seat && !net.quest.flags.z04_done, bag = net.inv.items, on = s && s.phase !== 'done';
+    const tricks = <>{(bag.stone_face_tonic ?? 0) > 0 && !on && <Row name="Тоник «Каменное лицо»" note="Соперник не прочтёт вашу руку" label={stone ? 'Выпьете перед раздачей' : 'Выпить'} go={() => setStone(!stone)} />}{(bag.scarlett_deck ?? 0) > 0 && !on && <Row name="Меченая колода" note="Карты соперника видны. Поймают — больше не пустят" label={marked ? 'Подменена' : 'Подменить'} go={() => setMarked(!marked)} />}</>, extra = { ...(stone ? { stoneFace: true } : {}), ...(marked ? { markedDeck: true } : {}) };
+    const purse = s?.stacks && <p>Фишки: у вас {num(s.stacks[0])}, у соперника {num(s.stacks[1])}.</p>;
+    if (!s || s.phase === 'done') return <>{s && <><h4>{s.npcName}</h4>{s.npcHand && <Cards cards={s.npcHand} />}<h4>Вы</h4><Cards cards={s.playerHand} /><p className="zres">{s.log.at(-1)}{s.payout > 0 && !s.stacks ? ` Выплата: ${s.payout}.` : ''}</p>{purse}</>}
+      {foes.length > 1 && <Pick title="Соперник" of={foes.map(q => [q.id as string, q.name])} value={foe} set={setFoe} />}{foes.length === 1 && <p>Соперник: {foes[0].name}</p>}{tricks}{final ? <><p>Финал турнира: фишки у каждого свои, взнос растёт с каждой раздачей. Проиграет тот, у кого они кончатся.</p>{main(s?.stacks && s.stacks[0] > 0 && s.stacks[1] > 0 ? 'Следующая раздача' : 'Сесть за стол', 0, { act: 'sekach_start', npcId: foe, ...extra })}</> : <>{Bet}{main('Сесть за стол', bet, { act: 'sekach_start', npcId: foe, ante: bet, ...extra })}</>}</>;
+    const up = s.stacks ? Math.min(s.pot, ...s.stacks) : bet;
+    return <><p>{s.npcName}. Круг {s.round} из 3, в банке {s.pot}.</p>{purse}<p className="zres">{s.npcTellHint}</p>{s.spotterSign && <p>{s.spotterSign.from} подаёт знак: рука соперника — {s.spotterSign.revealedStrength}</p>}
       <Cards cards={s.playerHand} pick={s.phase === 'swap' ? i => act('swap', { cardIndex: i }) : undefined} />
       {s.phase === 'swap' ? <><p>Нажмите на карту, чтобы сменить её.</p><button className="deal" onClick={() => act('swap', { cardIndex: null })}>Оставить все</button></>
-        : <div className="zacts"><button className="deal" onClick={() => act('call')}>Поддержать</button><button className="deal" onClick={() => act('raise', { amount: bet })}>Повысить на {bet}</button><button onClick={() => act('fold')}>Сбросить карты</button></div>}
+        : <div className="zacts"><button className="deal" onClick={() => act('call')}>Поддержать</button>{up > 0 && <button className="deal" onClick={() => act('raise', { amount: up })}>Повысить на {up}</button>}<button onClick={() => act('fold')}>Сбросить карты</button></div>}
       {net.roster.size > 1 && <button onClick={() => send({ act: 'sekach_spot', gesture: 'почесал нос' })}>Подсказать напарнику руку соперника</button>}</>;
   }
   if (g === 'dice') return <>{Bet}<Pick title="Сумма" value={dice} set={setDice} of={[['under7', 'Меньше 7'], ['over7', 'Больше 7'], ['exact7', 'Ровно 7 · 4 к 1'], ['double', 'Дубль · 5 к 1']]} />

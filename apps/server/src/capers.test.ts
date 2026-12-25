@@ -1,7 +1,7 @@
 // Z08: рамка с двойным дном и засада; Z11: обход, люк в три приёма, куплет, уход — одному и вдвоём, тихо, громко и с провалом
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AMBUSH_AT, ES, HALLS, HEIST, hallAt, pw } from '@db/shared';
+import { AMBUSH_AT, ES, HALLS, HEIST, INTERACT, hallAt, pw } from '@db/shared';
 import { at, go, offers, quest, room, run, said, talk, until, use, type O } from './cityTest.ts';
 
 const skill = (p: any, id: string, n = 100) => { p.profile = { ...p.profile, up: { ...(p.profile.up ?? {}), [id]: n } }; };
@@ -30,6 +30,7 @@ for (const n of [1, 2]) test(`Z08: засада — молчат, счёт вы�
 });
 
 // ——— Z11 ———
+test('Z11: подсказка люка говорит «удерживайте» и полоса идёт', () => { assert.equal(INTERACT.find(i => i.id === 'zq_tank')!.hold, HEIST.sci); });
 const C = HALLS.cosmos.cx;
 const plan = (n = 1, song = true) => { const o = room(n); talk(o, 'zh_veta', song ? ['Что в ракете', 'А вам-то что', 'последний куплет'] : ['Что в ракете', 'Запомним']); assert.ok(o.m.flags.z11_heard); skill(o.a, 'Наука', -100); if (o.b) skill(o.b, 'Наука', -100); return o; };
 const out = (o: O, id = 'zr_pit_out') => { for (const p of [o.a, o.b]) if (p && hallAt(p.s.x)) { go(p, id); o.m.startUse(p, id); } run(o, 5); };

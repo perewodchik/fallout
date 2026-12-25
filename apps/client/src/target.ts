@@ -5,7 +5,7 @@ import { WORLD, rayBox, type Box } from '@db/shared';
 
 export type Kind = 'point' | 'suit' | 'car' | 'fire' | 'piece' | 'loot' | 'col' | 'board' | 'chair';
 /** d — сколько до цели от игрока (у машины — до борта), v — что вернуть */
-export interface Cand { x: number; z: number; d: number; v: unknown }
+export interface Cand { x: number; z: number; d: number; v: unknown; /** добавка к штрафу вида: сумка под ногами уступает делу перед глазами */ pen?: number }
 export interface View { me: { x: number; y: number; z: number }; eye: { x: number; z: number }; yaw: number }
 
 /** Крупное и фоновое уступает мелкому при равном взгляде: стул и костёр не перебивают человека рядом */
@@ -20,7 +20,7 @@ export function pick<T extends Cand & { kind: Kind }>(list: T[], v: View, hidden
   for (const c of list) {
     const dx = c.x - v.eye.x, dz = c.z - v.eye.z, near = Math.hypot(dx, dz) < 0.35;
     let a = near ? 0 : Math.abs(Math.atan2(-dx, -dz) - v.yaw) % (Math.PI * 2); if (a > Math.PI) a = Math.PI * 2 - a;
-    const s = (hidden(c) ? 200 : 0) + (a < CONE ? a * 2.5 : 100) + c.d * 0.5 + PENALTY[c.kind];
+    const s = (hidden(c) ? 200 : 0) + (a < CONE ? a * 2.5 : 100) + c.d * 0.5 + PENALTY[c.kind] + (c.pen ?? 0);
     if (s < bs) { bs = s; best = c; }
   }
   return best;

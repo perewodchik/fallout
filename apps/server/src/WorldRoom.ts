@@ -21,6 +21,7 @@ import { safeSpot } from './SafeSpot.ts';
 import { Chairs } from './Chairs.ts';
 import { Marks } from './Marks.ts';
 import { Emotes } from './Emotes.ts';
+import { walkPath } from './WalkPath.ts';
 import { Senses, type Mind } from './Senses.ts';
 import { Legends } from './legends/Legends.ts';
 import { VaultsController } from './vaults/VaultsController.ts';
@@ -82,7 +83,8 @@ export interface Enemy { id: number; def: EnemyDef; x: number; z: number; yaw: n
   /** Услышал выстрел: столько секунд ищет стрелка дальше обычного (60 м) */
   alert: number; /** чутьё лагерного врага (Senses.ts) */ mind?: Mind
   /** Стрельба очередью: выстрелов осталось; снайпер — сколько ещё целится (сек); зверь — убегает ещё flee с, дом (для стаи и стада) */
-  burst: number; aimT: number; fleeT: number; home: [number, number]; wp?: [number, number] }
+  burst: number; aimT: number; fleeT: number; home: [number, number]; wp?: [number, number]
+  /** обход препятствия (approach): путь и мерка, сколько прошёл за полсекунды */ way?: { path: [number, number][]; i: number; x: number; z: number; bx: number; bz: number; n: number; wait: number } }
 /** Кого могут атаковать враги: игрок или Лиза-компаньон */
 export type Target = Player | Lisa;
 
@@ -968,6 +970,21 @@ export class WorldRoom extends Room {
     for (const b of WORLD.boxes) if (rayBox(o, dir, b) < d - 0.4) return false;
     return true;
   }
+  /** Идти к цели. Полсекунды топчется — строит обход по сетке, как спутники (Lisa.moveTo): по прямой в забор можно упираться вечно, и бой не кончится.
+   *  Обход — не чаще раза в полторы секунды на врага и одного за такт на мир. Возвращает точку, к которой шагнул */
+  approach(e: Enemy, tx: number, tz: number, speed: number): [number, number] {
+    const w = e.way ??= { path: [], i: 0, x: tx, z: tz, bx: e.x, bz: e.z, n: 0, wait: 0 };
+    if (w.path.length && Math.hypot(w.x - tx, w.z - tz) > 4) w.path = [];
+    while (w.i < w.path.length && Math.hypot(w.path[w.i][0] - e.x, w.path[w.i][1] - e.z) < 0.5) w.i++;
+    if (w.i >= w.path.length) { w.path = []; w.i = 0; }
+    const to = w.path[w.i] ?? this.waypoint(e, tx, tz); this.moveEnemy(e, to[0], to[1], speed); w.wait -= DT; w.n += DT;
+    if (w.n >= 0.5) {
+      const slow = Math.hypot(e.x - w.bx, e.z - w.bz) < speed * w.n * 0.35 && Math.hypot(tx - e.x, tz - e.z) > 1; w.bx = e.x; w.bz = e.z; w.n = 0;
+      if (slow && w.wait <= 0 && !this.planned && levelAt(e.x) === 4) { this.planned = true; const r = walkPath(e.x, e.z, tx, tz); w.path = r.path; w.i = 0; w.x = tx; w.z = tz; w.wait = r.near > 1.5 && r.whole ? 5 : 1.5; }
+    }
+    return to;
+  }
+  private planned = false;
   moveEnemy(e: Enemy, tx: number, tz: number, speed: number) {
     const dx = tx - e.x, dz = tz - e.z, d = Math.hypot(dx, dz); if (d < 1e-3) return;
     const sp = Math.min(d, speed * DT), x0 = e.x, z0 = e.z;
@@ -1003,6 +1020,7 @@ export class WorldRoom extends Room {
     if (g.burst && g.burst > 1) { e.burst = g.burst - 1; e.fireT = 0.1; } else e.fireT = pause();
   }
   updateEnemies() {
+    this.planned = false;
     const n = this.players.size; if (!n) { if (this.enemies.length) { this.enemies = []; this.mission?.foesLost(); } return; }
     const [hpK, countK] = this.scale();
     const alive = this.enemies.filter(e => e.state !== ES.Dead).length;
@@ -1082,13 +1100,13 @@ export class WorldRoom extends Room {
           else if (dist < g.near * 0.7) this.moveEnemy(e, e.x - dx, e.z - dz, e.def.speed * 0.6);
           else this.moveEnemy(e, e.x - dz / dist * e.strafe, e.z + dx / dist * e.strafe, e.def.speed * 0.35);
           this.gunTick(e, tgt, dist, true);
-        } else { const way = this.base.walk(e, tgt.s.x, tgt.s.z); if (way?.busy) continue; const [wx, wz] = way?.to ?? this.waypoint(e, tgt.s.x, tgt.s.z); this.moveEnemy(e, wx, wz, e.def.speed); this.gunTick(e, tgt, dist, false); }
+        } else { const way = this.base.walk(e, tgt.s.x, tgt.s.z); if (way?.busy) continue; if (way) this.moveEnemy(e, way.to[0], way.to[1], e.def.speed); else { const [wx, wz] = this.approach(e, tgt.s.x, tgt.s.z, e.def.speed); if (e.way!.path.length) e.yaw = Math.atan2(wx - e.x, wz - e.z); } this.gunTick(e, tgt, dist, false); }
         continue;
       }
       if (tgt.s.y - terrainAt(tgt.s.x, tgt.s.z) > 1.6 && dist < 4 && this.base.undermine(e)) continue;   // цель на крыше — ломает стены под ней
       const way = this.base.walk(e, tgt.s.x, tgt.s.z); if (way?.busy) continue;
-      const [wx, wz] = way?.to ?? this.waypoint(e, tgt.s.x, tgt.s.z);
-      this.moveEnemy(e, wx, wz, e.def.speed); if (way) e.yaw = Math.atan2(wx - e.x, wz - e.z);
+      const [wx, wz] = way?.to ?? this.approach(e, tgt.s.x, tgt.s.z, e.def.speed);
+      if (way) this.moveEnemy(e, wx, wz, e.def.speed); if (way || e.way!.path.length) e.yaw = Math.atan2(wx - e.x, wz - e.z);
     }
     this.enemies = this.enemies.filter(e => e.state !== ES.Dead || e.t > 0);
   }
@@ -1117,7 +1135,7 @@ export class WorldRoom extends Room {
     e.sayT -= DT;
     if (foe) {
       e.yaw = Math.atan2(foe.x - e.x, foe.z - e.z);
-      if (fd > e.def.reach) { const [wx, wz] = this.waypoint(e, foe.x, foe.z); this.moveEnemy(e, wx, wz, e.def.speed * 1.4); e.state = ES.Chase; return; }
+      if (fd > e.def.reach) { this.approach(e, foe.x, foe.z, e.def.speed * 1.4); e.state = ES.Chase; return; }
       e.state = ES.Attack; e.t -= DT;
       if (e.t > 0) return;
       e.t = e.def.cooldown; foe.stun = Math.max(foe.stun, 1.1);
@@ -1130,7 +1148,7 @@ export class WorldRoom extends Room {
     let lead: Player | null = null, ld = Infinity;
     for (const p of this.players.values()) { if (p.state !== PS.Ok || levelAt(p.s.x) !== levelAt(e.x)) continue; const d = Math.hypot(p.s.x - e.x, p.s.z - e.z); if (d < ld) { ld = d; lead = p; } }
     e.state = ES.Idle;
-    if (lead && ld > 2.6) { const [wx, wz] = this.waypoint(e, lead.s.x, lead.s.z); this.moveEnemy(e, wx, wz, e.def.speed); e.yaw = Math.atan2(wx - e.x, wz - e.z); e.state = ES.Chase; }
+    if (lead && ld > 2.6) { const [wx, wz] = this.approach(e, lead.s.x, lead.s.z, e.def.speed); e.yaw = Math.atan2(wx - e.x, wz - e.z); e.state = ES.Chase; }
   }
   /** «Пылесос» на службе Купола: катается по коридору; заметил жителя впереди (не пригнувшегося, 4,5 м) — зовёт охрану. Сам не дерётся */
   updateVacuum(e: Enemy) {

@@ -6,7 +6,7 @@ WorldRoom.saveDir = null;
 import { KlodCrew, side } from './Klod.ts';
 import { PRANKS } from './KlodJokes.ts';
 import { parseReply, rules, cleanEnv, type RuleCtx } from './KlodMind.ts';
-import { setRustDoors, DRIVE_PLACES, PARKING, DIALOGS, HILLS_INTERACT, KLOD_HOME, WORLD, pushOut, DEFAULT_LOOK, DEFAULT_PROFILE, ENEMIES, ES, PS, S, SERVER_HZ } from '@db/shared';
+import { FIVE, setRustDoors, DRIVE_PLACES, PARKING, DIALOGS, HILLS_INTERACT, KLOD_HOME, WORLD, pushOut, DEFAULT_LOOK, DEFAULT_PROFILE, ENEMIES, ES, PS, S, SERVER_HZ } from '@db/shared';
 
 function room(names = ['Вася'], start: number = S.light, met = true) {
   const r = new WorldRoom() as any, sent: any[] = [];
@@ -158,4 +158,13 @@ test('автобус № 7 доезжает от остановки у Убеж�
   const park = PARKING.find(p => p.type === 'bus')!, to = DRIVE_PLACES.find(p => p.id === 'hills')!, { r, sent, k, p: [v] } = room(); run(r, 0.2); const b = k.body!, c = r.garage.cars.find((c: any) => c.type === 'bus');
   put(v, park.x + 3, park.z); b.teleport(park.x + 4, park.z + 1); pushOut(v.s, WORLD.boxes, 0.35); pushOut(b.s, WORLD.boxes, 0.35); k.chat(v, 'Клод, отвези нас: в пригород', true); run(r, 4); assert.equal(c.seats[0], 'klod'); c.seats[1] = v.id;
   let t = 0; while (b.order.k === 'drive' && t < 200) { run(r, 1); t++; } assert.ok(Math.hypot(c.s.x - to.x, c.s.z - to.z) < 18, `стоит ${c.s.x.toFixed()},${c.s.z.toFixed()} через ${t} с: ${said(sent)}`); assert.ok(c.hp > c.def.hp * 0.6, `${c.hp}`);
+});
+
+// «Пять»: Клод не игрок, и ответ на ладонь искали только среди игроков — ладонь игрока висела все 7 секунд
+test('«пять»: Клод подходит и хлопает сам; напарнику рядом уступает; просят «дай пять» — держит ладонь', () => {
+  const run = (r: any, s: number) => { for (let i = 0; i < s * 30; i++) r.update(); }, a = room(), [p] = a.p; run(a.r, 0.2); const b = a.k.body!; Object.assign(p.s, { x: 1015, z: 5, y: 0, vx: 0, vz: 0 }); Object.assign(b.s, { x: 1020, z: 5, y: 0 }); b.order = { k: 'follow', id: p.id }; run(a.r, 0.2);
+  a.r.emotes.on(p, { e: 'five' }); let ok = false; for (let i = 0; i < 7 * 30 && !ok; i++) { a.r.update(); ok = a.r.emotes.of(p.id)?.e === 'clap' && b.pose === 'clap'; } assert.ok(ok, 'Клод не ответил'); assert.ok(Math.abs(Math.hypot(b.s.x - p.s.x, b.s.z - p.s.z) - FIVE.gap) < 0.1); run(a.r, 1.5); assert.equal(b.pose, ''); assert.ok(!a.r.emotes.of(p.id));
+  assert.deepEqual(rules('дай пять', { me: 'p', look: '', foe: '', down: '', plan: false, names: [], stims: 1 }).do, [{ act: 'emote', item: 'five' }]);
+  assert.equal(a.k.act(p, { act: 'emote', item: 'five' }), ''); run(a.r, 0.5); assert.equal(b.pose, 'five'); { const t = a.r.now() + 2000; a.r.now = () => t; } a.r.emotes.on(p, { e: 'five' }); assert.equal(a.r.emotes.of(p.id)?.e, 'clap'); run(a.r, 1.5); assert.equal(b.pose, ''); assert.equal(b.order.k, 'follow');
+  const d = room(['Вася', 'Маша']), [v, m] = d.p; run(d.r, 0.2); const k = d.k.body!; Object.assign(v.s, { x: 1015, z: 5, y: 0 }); Object.assign(m.s, { x: 1016.8, z: 5, y: 0 }); Object.assign(k.s, { x: 1013, z: 5, y: 0 }); d.r.emotes.on(v, { e: 'five' }); run(d.r, 1); assert.equal(d.r.emotes.of(v.id)?.e, 'five', 'ждёт напарницу'); d.r.emotes.on(m, { e: 'five' }); assert.equal(d.r.emotes.of(m.id)?.e, 'clap'); run(d.r, 1); assert.notEqual(k.pose, 'clap');
 });

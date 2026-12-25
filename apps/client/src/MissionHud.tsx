@@ -3,7 +3,7 @@ import { OwnWords, talkNow } from './Talk';
 import { shownQuest } from './Toasts';
 import { PIECES, optionOpen, type CampFireSnap } from '@db/shared';
 import { useEffect, useRef, useState } from 'react';
-import { VOLNA, inVolnaPen, volnaCrowd, floorAt, chapter2Goal, m00Step, m00Goal, INTERACT, STAGES, DIALOGS, DOOR_WAVES, PS, ES, S, CH1_LAST, EVENTS, JOBS, STAT_KEYS, CONTAINERS, ROOM_LOCKERS, ROOM_PIPS, LOOT_RADIUS, HACK_TRIES, skillValue, hackDump, type Interactable, type StatKey }  from '@db/shared';
+import { VOLNA, levelAt, inVolnaPen, volnaCrowd, floorAt, chapter2Goal, m00Step, m00Goal, INTERACT, STAGES, DIALOGS, DOOR_WAVES, PS, ES, S, CH1_LAST, EVENTS, JOBS, STAT_KEYS, CONTAINERS, ROOM_LOCKERS, ROOM_PIPS, LOOT_RADIUS, HACK_TRIES, skillValue, hackDump, type Interactable, type StatKey }  from '@db/shared';
 import { useMemo } from 'react';
 import { Lockpick } from './Lockpick';
 import { useUI } from './store';
@@ -90,7 +90,7 @@ interface LootView { id: string; name: string; own?: boolean; /** чужой ш�
 export const nearLoot = () => chosen<LootView>('loot');
 source('loot', () => {
   const out: Cand[] = [], bd = LOOT_RADIUS; if (net.vitals.state !== PS.Ok) return out;
-  const add = (d: number, v: LootView) => out.push({ x: v.x, z: v.z, d, v });
+  const add = (d: number, v: LootView, pen = 0) => out.push({ x: v.x, z: v.z, d, v, pen });
   // свой шкафчик в комнате жилого уровня (чужие — тоже видно, сервер ответит «не ваша комната»)
   for (const l of ROOM_LOCKERS) { if (net.inv.looted.includes(l.id)) continue; const d = Math.hypot(net.me.x - l.x, net.me.z - l.z); if (d < bd) add(d, { x: l.x, z: l.z, id: l.id, name: l.name + (ROOM_LOCKERS[mySlot()]?.id === l.id ? ' (ваш)' : ''), alien: ROOM_LOCKERS[mySlot()]?.id === l.id ? undefined : ROOM_LOCKERS[mySlot()]?.name.split(' ').pop() }); }
   for (const b of ROOM_PIPS) { const own = mySlot() === b.slot; if (own ? net.hasPip : [...net.roster.values()].find(r => r.slot === b.slot)?.pip) continue; const d = Math.hypot(net.me.x - b.x, net.me.z - b.z); if (d < bd) add(d, { x: b.x, z: b.z, id: b.id, name: own ? 'надеть браслет «Пульс-3»' : 'браслет напарника', own }); }
@@ -101,7 +101,7 @@ source('loot', () => {
     const lock = c.lock && !(c.key && (net.inv.items[c.key] ?? 0) > 0) ? ` (заперто: ${c.lock[0]} ${c.lock[1]}${c.key ? ' или ключ' : ''})` : c.key && (net.inv.items[c.key] ?? 0) > 0 ? ' (есть ключ)' : '';
     add(d, { x: c.x, z: c.z, id: c.id, name: c.name + lock + (c.owner ? ' · чужое' : '') });
   }
-  for (const [id, x, z] of net.drops) { const d = Math.hypot(net.me.x - x, net.me.z - z); if (d < bd) add(d, { x, z, id: `drop:${id}`, name: 'сумка' }); }
+  for (const [id, x, z] of net.drops) { const d = Math.hypot(net.me.x - x, net.me.z - z); if (d < bd) add(d, { x, z, id: `drop:${id}`, name: 'сумка' }, 1.2); }   // после боя сумки лежат и у решётки, и у рычага: дело важнее
   return out;
 });
 /** Костёр, к которому можно подсесть */
@@ -131,6 +131,7 @@ const volnaLoose = (): [number, number][] => net.quest.flags.volna_power && !net
 /** Цель второй главы: одно место для экрана, браслета, паузы, компаса и карты */
 export const goal2 = () => chapter2Goal(net.quest.stage, { flags: net.quest.flags, tapes: net.legends.tapes.found, aired: !!net.legends.flags.l10_ending, world: net.legends.flags, crowd: volnaLoose(), efir: net.mednogorsk?.l10, x: net.me.x, z: net.me.z });
 export const objectiveNow = () => (net.quest.stage === S.alarm && m00Goal(net.quest.flags)) || goal2() || STAGES[Math.min(net.quest.stage, STAGES.length - 1)];
+(window as any).__hud = { near: () => nearInteract()?.id ?? '', goal: objectiveNow, options: () => visibleOptions() };   // для ботов автотестов: что под рукой, какая цель, какие ответы видны
 /** Первая буква — строчная, имена внутри не трогаем */
 const low = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
 export function MissionHud() {
@@ -209,7 +210,7 @@ export function MissionHud() {
       {net.pick.open && net.pick.picker === net.id && net.pick.sweet !== undefined && <Lockpick st={net.pick} />}
       {net.pick.open && net.pick.picker !== net.id && <div className="flash">{net.roster.get(net.pick.picker)?.name} вскрывает сейф — прикройте</div>}
       {net.hack.open && (net.hack.hacker === net.id || nearTerminal(net.hack.id)) && <Hack />}
-      {q.ev && !q.done && !net.serp.size && <div className="evlabel">{q.ev.name}<span>{EVENTS[q.ev.kind].hint ?? ''}</span></div>}
+      {q.ev && !q.done && !net.serp.size && !net.dlg.node && levelAt(net.me.x) === 4 && <div className="evlabel">{q.ev.name}<span>{EVENTS[q.ev.kind].hint ?? ''}</span></div>}
       {q.ev?.kind === 'storm' && <div className="storm" />}
       <Radio />
       <HubPanel />

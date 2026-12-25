@@ -1,6 +1,6 @@
 // Эмоции: удержание H — колесо (мышь выбирает, отпустил — показал), короткое H — ответить на «пять» или повторить прошлую.
 import { useEffect, useState } from 'react';
-import { EMOTES, FIVE, PS, achById } from '@db/shared';
+import { EMOTES, FIVE, KLOD, PS, achById } from '@db/shared';
 import { net } from './net';
 import { held, kb, steal } from './input';
 import { sfx } from './sfx';
@@ -11,6 +11,7 @@ const opened = (ach?: string) => !ach || !!net.achievements?.personal.unlocked[a
 /** Напарник рядом держит ладонь */
 export function fiveNear(): string {
   for (const [id, e] of net.emotes) if (id !== net.id && e.e === 'five') { const r = net.remotes.get(id)?.view; if (r && Math.hypot(r.x - net.me.x, r.z - net.me.z) < FIVE.reach) return id; }
+  const k = net.klod?.view; if (k && net.klodPose === 'five' && Math.hypot(k.x - net.me.x, k.z - net.me.z) < FIVE.reach) return KLOD.id;
   return '';
 }
 const show = (id: string) => { last = id; net.emote(id); };
@@ -37,7 +38,7 @@ export function EmoteWheel() {
     return () => { redraw = null; net.onClap = null; };
   }, []);
   const five = !wheel && net.vitals.state === PS.Ok ? fiveNear() : '';
-  if (five && !net.emotes.has(net.id)) return <div className="fivehint"><kbd>{kb('KeyH')}</kbd> Дать «пять» — {net.roster.get(five)?.name}</div>;
+  if (five && !net.emotes.has(net.id)) return <div className="fivehint"><kbd>{kb('KeyH')}</kbd> Дать «пять» — {five === KLOD.id ? KLOD.name : net.roster.get(five)?.name}</div>;
   if (!wheel) return null;
   const at = pick(), cur = EMOTES[at], ok = cur && opened(cur.ach);
   return <div className="emotes"><svg viewBox="-200 -200 400 400">

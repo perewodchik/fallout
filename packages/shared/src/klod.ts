@@ -4,7 +4,7 @@ import { GATE67, STATION } from './anchors.ts';
 import type { NewPiece } from './building.ts';
 import { PLACES } from './places.ts';
 
-export const KLOD = { id: 'klod', name: 'Клод', hp: 160, walk: 2.4, run: 5.4, keep: 2.6,
+export const KLOD = { id: 'klod', name: 'Клод', hp: 160, walk: 2.4, run: 5.4, keep: 2.6, /** с какого расстояния идёт отвечать на «пять» */ five: 9,
   /** бой: дальность, выстрелов в секунду, урон */ range: 34, rate: 2.2, dmg: 13, weapon: 'pistol10',
   /** сам встаёт после перезагрузки, с */ reboot: 25, healTime: 4,
   /** в отряде из 4 игроков его нет — баланс */ maxPlayers: 3 } as const;
@@ -13,7 +13,7 @@ export const KLOD_ACTS = ['follow', 'stay', 'goto', 'drive', 'attack', 'stance',
 /** Что он умеет показать телом: длительность по умолчанию, с (приседы и прыжки — за один раз) */
 export const KLOD_EMOTES: Record<string, { name: string; time: number; each?: boolean }> = {
   dance: { name: 'танцует', time: 12 }, squat: { name: 'приседает', time: 1.5, each: true }, jump: { name: 'прыгает', time: 0.8, each: true }, wave: { name: 'машет рукой', time: 2.6 }, sit: { name: 'сидит', time: 3600 }, piano: { name: 'играет на пианино', time: 60 },
-  dead: { name: 'притворяется сломанным', time: 6 }, box: { name: 'боксирует с тенью', time: 5 }, spin: { name: 'кружится', time: 3 }, bow: { name: 'кланяется', time: 2 }, duck: { name: 'пригнулся', time: 3600 } };
+  dead: { name: 'притворяется сломанным', time: 6 }, box: { name: 'боксирует с тенью', time: 5 }, spin: { name: 'кружится', time: 3 }, bow: { name: 'кланяется', time: 2 }, five: { name: 'держит ладонь', time: 7 }, duck: { name: 'пригнулся', time: 3600 } };
 export type KlodAct = (typeof KLOD_ACTS)[number];
 /** Приказ телу. target — id из сводки; item — предмет, материал или стойка; text — заметка */
 export interface KlodDo { act: KlodAct; target?: string; item?: string; count?: number; text?: string }

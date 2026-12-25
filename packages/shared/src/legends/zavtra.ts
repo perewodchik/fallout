@@ -990,6 +990,8 @@ export interface MsgZavtraView {
     playerHand: { rank: string; suit: string }[];
     npcHand: { rank: string; suit: string }[] | null;
     npcTellHint: string;
+    /** Финал турнира: сколько фишек у игрока и у соперника */
+    stacks?: [number, number] | null;
     spotterSign: { from: string; gesture: string; revealedStrength: string } | null;
     payout: number;
     winner?: string;

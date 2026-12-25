@@ -274,7 +274,7 @@ export const HALL_INTERACT: Interactable[] = [
   { ...I('zh_director', 'Мозаика: поговорить с Директором', L('spire', 0, -9), 2), npc: 'zh_director' },
   table('aurora', 'sekach', 1, 'Стол «Секач»: сыграть', L('aurora', -13, 15)), table('aurora', 'dice', 1, 'Кости «Зарики»: бросить', L('aurora', 13, 14.8)), table('aurora', 'sportloto', 1, '«Спортлото-2077»: купить билет', L('aurora', 0, 10.9)),
   I('zh_up_sun', 'Лифт: машинный зал, 45-й этаж', cabAt(LC.spireE, CAB_CALL), 1.5, cabAt(LC.sun, CAB_OUT)), I('zh_out_sun', 'Лифт: вниз, в вестибюль', cabAt(LC.sun, CAB_CALL), 1.5, cabAt(LC.spireE, CAB_OUT)),
-  { ...I('zq_tank', 'Люк топливного бака ракеты', L('cosmos', 3.2, 0), 1.3), needs: 'z11_heard', gone: 'z11_done' },
+  { ...I('zq_tank', 'Люк топливного бака ракеты', L('cosmos', 3.2, 0), 1.3), hold: 4, needs: 'z11_heard', gone: 'z11_done' },
   { ...I('zq_orders', 'Верстак Ладыги: взять книгу заказов', L('slots', LADYGA_BENCH[0] + 0.6, LADYGA_BENCH[1]), 1.5), needs: 'z08_heard', gone: 'z08_book' },
   I('zh_drink_aurora', 'Буфет: сироп за 5 жетонов', L('aurora', -17.2, 13), 1.7), { ...I('zq_phone', 'Телефон-автомат: снять трубку', L('aurora', 19.2, 17.4), 1.3), needs: 'z07_s2', gone: 'z07_s3' },
   { ...I('zq_scripts', 'Суфлёрская будка: взять сценарий труппы', L('aurora', 0, -13.1), 1.2), needs: 'z07_heard', gone: 'z07_scripts' }, I('zh_ramp', 'Рампа: выступить перед залом', L('aurora', 4, -12.6), 1.8),

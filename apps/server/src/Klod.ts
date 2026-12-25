@@ -4,7 +4,7 @@
 import { garageShut } from '@db/shared';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BLUEPRINTS, BUILT, CONTAINERS, ES, ITEMS, KLOD, KLOD_HOME, KLOD_PLACES, DRIVE_PLACES, MATS, PS, REVIVE_HP, KLOD_TEASE, S, STAGES, WEAPONS, INTERACT, KLOD_EMOTES, DWELLERS, dwellerPosAt, healAmount, WORLD, addItems, checkPlan, expandPlan, inZone, levelAt, planCost, pushOut, floorAt, usedLoad, BASE,
+import { BLUEPRINTS, BUILT, CONTAINERS, ES, ITEMS, KLOD, KLOD_HOME, KLOD_PLACES, DRIVE_PLACES, MATS, PS, REVIVE_HP, KLOD_TEASE, S, STAGES, WEAPONS, INTERACT, KLOD_EMOTES, DWELLERS, FIVE, dwellerPosAt, healAmount, WORLD, addItems, checkPlan, expandPlan, inZone, levelAt, planCost, pushOut, floorAt, usedLoad, BASE,
   TUNES, spotOf, type Chair, type Interactable, type Inv, type KlodDo, type KlodTease, type Mat, type MsgKlod, type NewPiece, type Stance } from '@db/shared';
 import { carPath, steer } from './CarPath.ts';
 import { Lisa } from './Lisa.ts';
@@ -55,6 +55,16 @@ export class Klod extends Lisa {
   /** Враги, которых он видит: свой уровень, прямая видимость */
   foes(range = 45) { const s = this.s; return this.r.enemies.filter(e => e.state !== ES.Dead && !e.ally && !e.def.civil && !e.leaving && levelAt(e.x) === levelAt(s.x) && dist(e, s) < range && this.r.los(s.x, s.z, e.x, e.z)).sort((a, b) => dist(a, s) - dist(b, s)); }
 
+  private clapT = 0; private clapTo = '';
+  /** Хлопнули ладонями: держит позу, пока хлопок не кончится; просили показать ладонь — просьба выполнена */
+  clap(p: Player) { this.clapT = FIVE.clap; this.clapTo = p.id; this.pose = 'clap'; if (this.order.k === 'emote' && this.order.what === 'five') this.order = this.order.back; }
+  /** Кто-то держит ладонь «пять»: напарнику рядом — первое слово (полторы секунды), иначе подходит и отвечает сам. true — занят этим */
+  private answerFive(here: Player[], dt: number): boolean {
+    const r = this.r, o = this.order; if (o.k !== 'follow' && o.k !== 'stay' && !(o.k === 'emote' && o.what !== 'dead')) return false;
+    const p = here.find(p => { const e = r.emotes.of(p.id); return e?.e === 'five' && dist(p.s, this.s) < KLOD.five && r.los(this.s.x, this.s.z, p.s.x, p.s.z) && e.t > (here.some(q => q !== p && dist(q.s, p.s) < FIVE.reach) ? 1.5 : 0.5); }); if (!p) return false;
+    if (dist(p.s, this.s) > FIVE.gap + 0.5) this.moveTo(p.s.x, p.s.z, dist(p.s, this.s) > 3 ? KLOD.run : KLOD.walk, dt); else r.emotes.clapKlod(p, this);
+    return true;
+  }
   private sitting = false; private restT = 0;
   override update(dt: number) { this.sitting = false; this.act(dt); if (!this.sitting && this.r.chairs.of(this.id)) this.r.chairs.leave(this.id); }
   /** Встать к предмету и взяться: те же места и позы, что у игрока. true — уже на месте */
@@ -88,6 +98,8 @@ export class Klod extends Lisa {
       if (o.k === 'attack' && (d > KLOD.range * 0.8 || !this.sees(foe))) this.moveTo(foe.x, foe.z, KLOD.run, dt);
       else if (d < 5 && o.k !== 'stay') this.moveTo(s.x * 2 - foe.x, s.z * 2 - foe.z, KLOD.walk, dt);   // близко — пятится, не прекращая огня
       this.fight(foe, dt); if (o.k === 'follow' && far > 9) this.moveTo((chief ?? lead).s.x, (chief ?? lead).s.z, KLOD.run, dt); this.bark(foe, lead); return; }
+    if (this.clapT > 0) { this.clapT -= dt; this.pose = 'clap'; const p = r.players.get(this.clapTo); if (p) this.face(p.s.x, p.s.z); return; }
+    if (this.answerFive(here, dt)) return;
     if (o.k === 'attack') { this.finish({ k: 'follow', id: lead.id }); return; }
     if (o.k === 'loot') { this.search(o, dt); return; }
     if (o.k === 'give') { const p = r.players.get(o.id); if (!p) { addItems(this.bag, o.items); this.order = { k: 'follow', id: lead.id }; } else if (dist(p.s, s) > 2) this.moveTo(p.s.x, p.s.z, KLOD.run, dt); else { r.give(p, o.items, KLOD.name); this.finish({ k: 'follow', id: p.id }); } return; }
