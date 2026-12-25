@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { paintFrame } from './lights';
+import { ANYA, BronzeFigure } from './Figures';
 import { POST, POST_BEDS, POST_COTS, POST_HUTS, POST_SACKS, POST_STALLS, POST_TENTS, POST_TOWERS, POST_WAGONS, setPost3, terrainAt, type Look } from '@db/shared';
 import { net } from './net';
 import { sfx } from './sfx';
@@ -208,16 +209,10 @@ function makeYards(b: Build) {
   // проспект Хартии: мачта — UnionElevator; стол переговоров, скамьи, клумбы, фонари, памятник Ане
   for (const [x, z, r] of [[780, 340.1, 0], [780, 345.9, Math.PI], [792, 340.1, 0], [792, 345.9, Math.PI]] as const) { const o = on(b, x, z, r); o.box('wood', 0, 0.46, 0, 1.8, 0.06, 0.42).box('wood', 0, 0.8, -0.2, 1.8, 0.3, 0.05).box('concrete', -0.7, 0.22, 0, 0.14, 0.44, 0.4).box('concrete', 0.7, 0.22, 0, 0.14, 0.44, 0.4); }
   for (const x of [768, 803.4]) for (const z of [340.4, 345.6]) { b.cyl('steel', x, 2, z, 0.06, 4).cyl('dark', x, 4, z, 0.22, 0.16, undefined, 0.06).sphere('lamp', x, 3.84, z, 0.16).cyl('slab', x, 0.15, z, 0.24, 0.3); }
-  // памятник Ане Зотовой: девушка с кувшином на плече протягивает кружку — «вода общая». Раньше была конусная кукла с палочками-руками и мячики на земле (#072)
+  // памятник Ане Зотовой: девушка с кувшином на плече протягивает кружку — «вода общая». Здесь постамент, сама фигура — ANYA (Figures.tsx)
   { const o = on(b, 805, 343, -H); o.box('slab', 0, 0.18, 0, 2.8, 0.36, 2.8).box('slab', 0, 0.68, 0, 2.4, 0.64, 2.4).box('marble', 0, 1.42, 0, 1.5, 0.86, 1.5).box('slab', 0, 1.88, 0, 1.7, 0.08, 1.7).box('gold', 0, 1.4, 0.76, 1, 0.5, 0.02);
-    const y = 1.92; o.box('bronze', -0.11, y + 0.05, 0.1, 0.13, 0.1, 0.26).box('bronze', 0.12, y + 0.05, 0.04, 0.13, 0.1, 0.26, [0, -0.15, 0])
-      .cyl('bronze', 0, y + 0.56, 0, 0.27, 1.02, undefined, 0.38, 18).cyl('bronze', 0, y + 1.32, 0, 0.25, 0.52, undefined, 0.27, 16).box('bronze', 0, y + 1.08, 0.02, 0.56, 0.06, 0.4)
-      .box('bronze', 0, y + 1.56, 0, 0.6, 0.15, 0.3).cyl('bronze', 0, y + 1.68, 0.01, 0.065, 0.14).ball('bronze', 0, y + 1.84, 0.03, 0.125).ball('bronze', 0, y + 1.87, -0.02, 0.135).cyl('bronze', 0, y + 1.77, -0.13, 0.02, 0.12, [0.9, 0, 0], 0.07);
-    // правая рука держит кувшин на плече, левая протягивает кружку
-    o.cyl('bronze', 0.32, y + 1.62, -0.02, 0.055, 0.34, [0, 0, -0.35]).cyl('bronze', 0.3, y + 1.85, 0.02, 0.05, 0.3, [0.4, 0, 0.6]).ball('bronze', 0.33, y + 1.88, -0.06, 0.2).cyl('bronze', 0.25, y + 2.07, -0.1, 0.06, 0.12, [0.5, 0, 0.6], 0.08);
-    o.cyl('bronze', -0.32, y + 1.36, 0.1, 0.055, 0.34, [0.55, 0, 0.25]).cyl('bronze', -0.36, y + 1.22, 0.36, 0.05, 0.32, [H - 0.15, 0, 0]).cyl('bronze', -0.36, y + 1.27, 0.56, 0.07, 0.12, undefined, 0.06).ball('bronze', -0.36, y + 1.2, 0.5, 0.06);
-    // по сторонам — бетонные клумбы с землёй и кустами вместо мячиков на плитке
-    for (const s of [-1, 1]) { o.box('concrete', s * 2.2, 0.3, 0, 0.9, 0.6, 2.2).box('soil', s * 2.2, 0.61, 0, 0.74, 0.04, 2.04); for (let i = 0; i < 4; i++) o.ball(i % 2 ? 'leaf' : 'red', s * 2.2 + (hash(i, s) - 0.5) * 0.3, 0.72, -0.8 + i * 0.52, i % 2 ? 0.2 : 0.13); } }
+    // по сторонам — бетонные клумбы с землёй; кусты и цветы в них — модели, ниже в Post3 (BEDS_ANYA)
+    for (const s of [-1, 1]) { o.box('concrete', s * 2.2, 0.3, 0, 0.9, 0.6, 2.2).box('soil', s * 2.2, 0.61, 0, 0.74, 0.04, 2.04); } }
   // лестница и пост Полыни у шестой башни: бочка, подзорная труба, спальник
   { const o = on(b, 806.8, 354.8); o.cyl('rust', 0, 0.45, 0, 0.32, 0.9).ring('dark', 0, 0.3, 0, 0.325, 0.015, [H, 0, 0]).ring('dark', 0, 0.62, 0, 0.325, 0.015, [H, 0, 0]).cyl('wood', 0.06, 0.92, 0.04, 0.34, 0.04, [0.05, 0, 0.08]); } b.box('burlap', 807.4, 0.08, 350.4, 0.8, 0.12, 1.9).box('teal', 807.4, 0.16, 350.7, 0.78, 0.06, 1.2); for (const k of [0, 2.1, 4.2]) b.cyl('wood', 806.6 + Math.sin(k) * 0.2, 0.6, 348.4 + Math.cos(k) * 0.2, 0.02, 1.25, [-Math.cos(k) * 0.3, 0, Math.sin(k) * 0.3]); b.cyl('copper', 806.6, 1.28, 348.4, 0.05, 0.6, [H, 0.8, 0], 0.07);
   // грузовой двор: навес перрона, вагоны, мешки у лифта, тюки, тележка
@@ -252,6 +247,8 @@ const PEOPLE: [Look, number, number, number, string][] = [
   [L('m', '#d8a988', 'Hair_Buzzed', '#3a2a20', '#596150', '#c9a227', { build: 0.8 }), 785.6, 362.4, -0.6, 'idle'], [L('m', '#c69678', 'Hair_SimpleParted', '#6a4526', '#596150', '#c9a227'), 795.2, 363, 2.6, 'talk'], [L('f', '#e0bf9f', 'Hair_Long', '#a8502a', '#6d7a3a', '#e2b548'), 792, 321.6, 0.2, 'idle'],
   [L('m', '#d8b08c', 'Hair_SimpleParted', '#8b8378', '#4d4a40', '#d8b43c', { beard: true }), 778.6, 342, 2.2, 'talk'], [L('f', '#d8a988', 'Hair_Long', '#5a3a2a', '#7a3320', '#e2b548'), 779, 340.9, -0.3, 'idle'],
 ];
+/** Клумбы у памятника Ане: [x, z, поворот, масштаб, высота земли] */
+const BEDS_ANYA = [340.8, 345.2].flatMap((z, k) => Array.from({ length: 9 }, (_, i): [number, number, number, number, number] => [804.18 + i * 0.205, z + (hash(i, k) - 0.5) * 0.36, i * 1.7 + k, i % 3 === 1 ? 0.42 : 1.3, 0.62]));
 const INK = '#24384a', PAPER = '#f3e3b0';
 export function Post3() {
   const { gl, scene } = useThree();
@@ -271,13 +268,14 @@ export function Post3() {
       {S3('КАЗАРМА', 'капитан Гуменюк', T1)}{S3('КАЗНАЧЕЙСТВО', 'казначей Шпак', T2)}{S3('КОМИССАРИАТ', 'комиссар Бравина · избирком', T3)}{S3('МАСТЕРСКАЯ', 'плакаты · школа', T4)}{S3('ЛАЗАРЕТ', 'фельдшер Ася', T5)}{S3('АРХИВ ХАРТИИ', 'летописец Ефим', T6)}
       {S3('КАРАУЛЬНАЯ', 'дежурный', KPP, KPP.h + 0.42, 3.2)}{S3('ОБМЕННАЯ КАССА', 'крышки · облигации', KASSA, KASSA.h + 0.42, 3.2)}{S3('СТОЛОВАЯ', 'горячее до отбоя', STOL, STOL.h + 0.42, 3.2)}
       <Sign text="ЗЕРНОВОЙ СКЛАД" pos={[ZERNO.x - ZERNO.w / 2 - 0.36, 4, ZERNO.z]} rot={-H} w={3.4} color={PAPER} bg={INK} /><Sign text="ТЕПЛИЦА" pos={[TEPL.x - TEPL.w / 2 - 0.1, 3.3, TEPL.z]} rot={-H} w={2} color={PAPER} bg="#2f5a3a" />
-      <Sign text="РЫНОК «ДВЕ ЦЕНЫ»" pos={[754.6, 3.2, 334.95]} w={4.2} color={PAPER} bg="#7a2a20" /><Sign text="ДОСКА ДЕЛ" pos={[750.5, 2.2, 345.74]} rot={Math.PI} w={1.4} /><Sign text="АНЯ ЗОТОВА" sub="вода — общая, голос — у каждого" pos={[804.22, 1.4, 343]} rot={-H} w={1.1} color={INK} bg="#d9ab3f" />
+      <Sign text="РЫНОК «ДВЕ ЦЕНЫ»" pos={[754.6, 3.2, 334.95]} w={4.2} color={PAPER} bg="#7a2a20" /><Sign text="ДОСКА ДЕЛ" pos={[750.5, 2.2, 345.74]} rot={Math.PI} w={1.4} /><group position={[805, 1.92, 343]} rotation={[0, -H, 0]}><BronzeFigure of={ANYA} /></group><Sign text="АНЯ ЗОТОВА" sub="вода — общая, голос — у каждого" pos={[804.22, 1.4, 343]} rot={-H} w={1.1} color={INK} bg="#d9ab3f" />
       <Sign text="ПЕРРОН" sub="грузы · бронедрезина" pos={[796, 3.1, 366.4]} w={3} color={INK} bg={PAPER} />
     </group>
     <group ref={inner}>
       <Static make={makeMarket} />{DOORS.map((d, i) => <Door key={i} d={d} />)}{PEOPLE.map(([l, x, z, yaw, anim], i) => <Folk key={i} look={l} x={x} z={z} yaw={yaw} anim={anim} />)}
       <mesh ref={fire} position={[752, 0.4, 356.8]}><coneGeometry args={[0.34, 0.8, 9]} /><meshStandardMaterial color="#ff9632" emissive="#ff5e12" emissiveIntensity={2.6} /></mesh><pointLight position={[752, 1.3, 356.8]} color="#ff9238" intensity={4} distance={11} decay={2} />
       <Poster pos={[744.62, 1.9, 333.6]} rot={H} kind={2} /><Poster pos={[779.02, 2, 331]} rot={-H} kind={1} /><Poster pos={[791.02, 2.1, 332]} rot={-H} kind={0} />
+      <Inst name="shrub_02" list={BEDS_ANYA.filter((_, i) => i % 3 === 1)} /><Inst name="flower_gazania" list={BEDS_ANYA.filter((_, i) => i % 3 !== 1)} shadow={false} />
       <Inst name="potted_plant_02" list={[[793.6, 338.6, 0, 1], [802.4, 338.4, 1, 1], [781.4, 338.6, 2, 1], [790.6, 338.4, 0.5, 1]]} /><Inst name="metal_office_desk" list={[[750.7, 333.3, H, 1]]} />
     </group>
   </group>;

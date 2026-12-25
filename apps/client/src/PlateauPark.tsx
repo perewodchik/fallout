@@ -19,7 +19,7 @@ import { audioGraph } from './sfx';
 import { SKY } from './Sky';
 import { Inst, type P as InstP } from './Surface';
 import type { Build } from './Vault';
-import { BronzeMan } from './Figures';
+import { BronzeFigure, bronzeMan } from './Figures';
 
 const P = PLATEAU, Pr = P.prospect, TAU = Math.PI * 2;
 const mix = (a: string, b: string, k: number) => '#' + new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString();
@@ -776,10 +776,11 @@ function Trees() {
 }
 
 // ——— сквер Дирекции ———
-/** Памятник Главному конструктору: гранитный постамент с латунной доской, бронзовый человек (BronzeMan) в костюме, правая рука поднимает
+/** Памятник Главному конструктору: гранитный постамент с латунной доской, бронзовый человек (Figures.tsx) в костюме, правая рука поднимает
  *  модель Шпиля; вокруг — клумба, гранитное кольцо и дорожки к проходам в изгороди (чистые высоты без мерцания — #195) */
 const SPIRE_TOY = (b: Build) => { b.cyl('gold', 0, 0.14, 0.02, 0.09, 0.05, undefined, 0.1, 16); b.cyl('gold', 0, 0.4, 0.02, 0.02, 0.5, undefined, 0.07, 12); b.sphere('gold', 0, 0.68, 0.02, 0.05); };
-function Director() { return <group position={[W(DIRECTOR_SQ.x), DIRECTOR_SQ.plinthH, DIRECTOR_SQ.z]}><BronzeMan h={1.25} hold={SPIRE_TOY} /></group>; }
+const DIRECTOR = bronzeMan(1.25, SPIRE_TOY);
+function Director() { return <group position={[W(DIRECTOR_SQ.x), DIRECTOR_SQ.plinthH, DIRECTOR_SQ.z]}><BronzeFigure of={DIRECTOR} /></group>; }
 function makeDirector(k: Kit) {
   const D = DIRECTOR_SQ, x = W(D.x), z = D.z, [x0, x1, z0, z1] = [-20, -6, -24, -2];
   // непересекающиеся кольца на y = 0.055 (зазор 2.5 см над газоном 0.03)

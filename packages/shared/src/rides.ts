@@ -1,5 +1,6 @@
 // Переходы между уровнями: не мгновенный телепорт, а короткая сцена — герой поднимается по ступеням, едет в кабине, лезет в люк.
 // Сервер держит игрока на месте, пока идёт сцена, и переставляет его в точке «в темноте»; клиент по этим же путям ведёт модель и камеру.
+import { TALE_RIDES } from './legends/spotTales.ts';
 import { VOLNA_RIDES } from './legends/volna.ts';
 import { PLATEAU_RIDES } from './legends/plateau.ts';
 import { CAPER_RIDES } from './legends/capers.ts';
@@ -35,7 +36,7 @@ export const RIDES: Record<string, Ride> = {
   ...PLATEAU_RIDES, ...ENTRY_RIDES, ...CAPER_RIDES,
   ...EXPO_RIDES,
   ...HALL_RIDES,
-  ...VOLNA_RIDES,
+  ...VOLNA_RIDES, ...TALE_RIDES,
   vent: { in: 1.9, out: 0.9, from: [[168.5, 0, -11.25], [168.5, 0.95, -11.4], [168.5, 1, -13]], to: [[13.5, 2.4, 12.5], [13.5, 0, 13.5], [13.5, 0, 13.6]], pose: 'crawl', pose2: 'drop', label: 'Вентиляция в офис смотрителя' },
 };
 export const rideTime = (id: string) => { const r = RIDES[id]; return r ? r.in + r.out : 0; };

@@ -110,7 +110,7 @@ async function step(p, s) {
 let code = 0;
 try {
   for (let i = 0; i < 120; i++) { if (server.exitCode !== null) throw new Error('сервер не поднялся:\n' + srv.slice(-1500)); if (await fetch(`http://localhost:${port}/`).then(r => r.ok, () => false)) break; await sleep(250); }
-  browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
+  browser = await chromium.launch({ channel: 'chrome', headless: true, args: [...(process.platform === 'win32' ? ['--use-angle=d3d11', '--force_high_performance_gpu'] : ['--use-angle=metal']), '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
   const a = await open('Осмотр'), b = arg('two') ? await open('Напарник') : null;
   for (const s of steps) { try { if (s.b) await step(b, s.b); else await step(a, s); } catch (e) { log(`! шаг ${JSON.stringify(s).slice(0, 200)} упал: ${e.message.slice(0, 300)}`); } }
   for (const [n, p] of [['Осмотр', a], ['Напарник', b]]) if (p) { const e = await p.evaluate(() => window.__debug.errors(30)); log(`ошибки консоли (${n}): ${e.length ? '\n' + e.join('\n') : 'нет'}`); log(`видеокарта: ${await p.evaluate(() => window.__debug.fps().gpu)}`); }

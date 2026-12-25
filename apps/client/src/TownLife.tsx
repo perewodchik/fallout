@@ -282,10 +282,7 @@ const DRAW: Record<string, Draw> = {
   tyreRow: (o, _v, x) => { for (let i = 0; i < 5; i++) o.ring('black', -1.9 + i * 0.95, -0.12, 0, 0.32, 0.12, [0, (hash(i, x) - 0.5) * 0.4, 0]); },   // вкопаны наполовину: торчат на 0,3 м, перешагнуть можно
   tyrePile: (o, v, x) => { for (let y = 0; y < 5 - v; y++) o.ring('black', -0.3 + (hash(y, x) - 0.5) * 0.1, 0.14 + y * 0.26, -0.25, 0.34, 0.14, [H, 0, 0]); for (let y = 0; y < 3; y++) o.ring('black', 0.34, 0.14 + y * 0.26, 0.3 + (hash(x, y) - 0.5) * 0.08, 0.32, 0.13, [H, 0, 0]); o.cyl('steel', 0.34, 0.76, 0.3, 0.2, 0.1); },
   bigWheel: o => {   // колесо карьерного самосвала на раме: по нему и зовётся лагерь
-    const Y = 4; o.ring('black', 0, Y, 0, 2.95, 0.5).ring('dark', 0, Y, 0, 2.42, 0.16).ring('rust', 0, Y, 0, 1.1, 0.12); o.cyl('rust', 0, Y, 0, 0.55, 0.8, [H, 0, 0], 0.55, 20).cyl('gold', 0, Y, 0, 0.2, 0.9, [H, 0, 0], 0.2, 14);
-    for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2; o.box('black', Math.cos(a) * 3.42, Y + Math.sin(a) * 3.42, 0, 0.2, 0.42, 0.8, [0, 0, a]); }
-    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; o.box('rust', Math.cos(a) * 1.5, Y + Math.sin(a) * 1.5, 0, 1.9, 0.2, 0.14, [0, 0, a]); }
-    for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; o.ball(i % 2 ? 'lamp' : 'amber', Math.cos(a) * 2.42, Y + Math.sin(a) * 2.42, 0.2, 0.09); }
+    const Y = 4;   // сам обод крутится: SpotTales.tsx, WheelCamp
     for (const s of [-1, 1]) for (const c of [-0.62, 0.62]) o.box('rust', s * 1.25, 2, c, 0.18, 4.7, 0.14, [0, 0, s * 0.55]);
     o.box('concrete', 0, 0.15, 0, 5, 0.5, 1.5); o.box('rust', 0, Y, 0.72, 0.4, 0.4, 0.1).box('rust', 0, Y, -0.72, 0.4, 0.4, 0.1);
   },

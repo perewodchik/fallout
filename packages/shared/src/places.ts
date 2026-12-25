@@ -22,6 +22,7 @@ import { TREE_BOXES, TREE_INTERACT, TREE_MITRICH } from './legends/bottletree.ts
 import { VOLNA_PEN, VOLNA_HUTS, VOLNA_BOXES, VOLNA_INTERACT, VOLNA_CONTAINERS, VOLNA_WILD, VOLNA_DWELLERS, VOLNA_DIALOGS } from './legends/volna.ts';
 import { EFIR_INTERACT, EFIR_DIALOGS } from './legends/efir.ts';
 import { M11_INTERACT, M11_DIALOGS } from './legends/m11.ts';
+import { TALE_BOXES, TALE_CONTAINERS, TALE_DIALOGS, TALE_DWELLERS, TALE_INTERACT } from './legends/spotTales.ts';
 import { TOWN_BOXES, TOWN_FOLK, TOWN_DIALOGS } from './legends/townlife.ts';
 import { ZAVTRA_INTERACT, ZAVTRA_GATE_BOXES } from './legends/zavtra.ts';
 import { PLATEAU_INTERACT } from './legends/plateau.ts';
@@ -301,7 +302,7 @@ export const PLACE_BOXES: Box[] = [
   ...SHOW_PROPS, ...COURT_PROPS,
   ...UNION_PROPS.filter(b => !(b.kind === 'shack' && b.x === 655.5 && b.z === 326.5)),
   ...VAULT_BOXES,
-  ...SPOT_BOXES,
+  ...SPOT_BOXES, ...TALE_BOXES,
   ...VOLNA_BOXES, ...TREE_BOXES, ...PROP_BOXES,
   ...TOWN_BOXES,
   ...ZAVTRA_GATE_BOXES, ...EXPO_KPP_BOXES, ...EXPO_ENTRY_BOXES,
@@ -375,7 +376,7 @@ export const DWELLERS: Dweller[] = [
   // Убежище 189 «Чёт-Нечет» (В4): жители и гости (town v189; штраф за кражу берёт управляющий Сёма)
   ...V189_DWELLERS.map(d => ({ ...d, town: 'v189' as Town })),
   ...VOLNA_DWELLERS,
-  ...TOWN_FOLK,
+  ...TOWN_FOLK, ...TALE_DWELLERS,
   // люди сна Убежища 163: закона и карманов у них нет
   ...V163_DWELLERS,
   ...V174_DWELLERS,
@@ -450,7 +451,7 @@ export const PLACE_INTERACT: PlaceUse[] = [
   ...V163_INTERACT,
   ...V174_INTERACT,
   ...V12_INTERACT, ...M14_INTERACT, ...M09_INTERACT, ...M10_INTERACT, ...M12_INTERACT,
-  ...STORY_INTERACT,
+  ...STORY_INTERACT, ...TALE_INTERACT,
 ];
 
 /** Что лежит в карманах (у каждого игрока — своя попытка) */
@@ -459,7 +460,7 @@ export const dwellerOf = (useId: string) => DWELLERS.find(d => useId === `pocket
 
 // ——— контейнеры: свои у каждого игрока; owner — чужое (кража на глазах — розыск), lock — навык или ключ, needs — флаг ———
 export const PLACE_CONTAINERS: Container[] = [
-  ...SPOT_CONTAINERS,
+  ...SPOT_CONTAINERS, ...TALE_CONTAINERS,
   ...VOLNA_CONTAINERS,
   // Сухой Ключ
   { id: 'k_barn', name: 'Амбарные закрома', x: 284, z: 537.4, items: { stew: 4, water: 4, cloth: 6, wood: 10, caps: 30 }, owner: 'klyuch', lock: ['Взлом', 40], key: 'barn_key' },
@@ -658,7 +659,7 @@ export const PLACE_DIALOGS: Record<string, Record<string, DlgNode>> = extendTalk
   hmyr_boss: HMYR_DIALOG,
   ...VOLNA_DIALOGS,
   ...EFIR_DIALOGS,
-  ...TOWN_DIALOGS,
+  ...TOWN_DIALOGS, ...TALE_DIALOGS,
   agafya: {
     start: { who: 'Староста Агафья', text: 'Путники? Да ещё в синем. Воду пейте, кур не трогайте — кур у нас нет, но всё равно не трогайте. Чего надо?', options: [
       { text: 'Что это за место?', ok: 'about', hideFlag: 'kl_water' },

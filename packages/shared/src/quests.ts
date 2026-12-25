@@ -1,6 +1,7 @@
 // Побочные задания одним списком: название, текущий шаг, подсказка и точка на карте. Считаются по флагам мира, поэтому одинаково
 // видны на экране, в браслете, на компасе и на карте. Новое задание — новая функция в QUESTS.
 import { FORT, PATROL, FORT_STANDS, COURIER, FORT_DWELLERS } from './legends/arsenal.ts';
+import { TALES, taleGoal } from './legends/spotTales.ts';
 import { VITYAZ_PASSWORDS, PUNCHCARDS, ALTYN_POS, OKO_POS, OKO_BUNKER_POS, L09_SYCH_POS, L09_OVERLOOK_POS, L09_STASH_POS, L09_CAGES_POS, L09_ZHGUT_POS, L09_FUEL_POS, type MsgMednogorsk } from './legends/mednogorsk.ts';
 import { UNION_CASES, YURKO_HIDEOUT, R04_STAKES, type UnionTab, type UnionView } from './legends/union.ts';
 import { GORA, WHEEL_RZHAVY } from './places.ts';
@@ -630,6 +631,8 @@ const QUESTS: ((c: QuestCtx) => SideQuest | null)[] = [
       f.harbor_stash_open ? ['stash', 'Откройте сейф смотрителя у водонапорной бочки Тихой Гавани', `Собрано страниц: ${n} из 4. Сейф стоит у восточной бочки`, [1029.0, 256.4]] :
       [`n${n}`, `Соберите страницы дневника смотрителя в Тихой Гавани: ${n} из 4`, 'Страницы лежат на столах, ящике и в тележке среди трейлеров', [1010, 255]]);
   })(),
+  ...TALES.map(t => ({ flags }: QuestCtx) => { const g = taleGoal(t, flags); return g ? q(t.id, t.title, g) : null; }),
+  ({ flags: f }) => !f.pl_poezd_done ? null : q('toys', 'Коробка для школы', f.pl_toys_given ? ['done', 'Жестяные космонавты доехали до школы-интерната', ''] : ['bring', 'Отвезите коробку с поезда учительнице Таисии', 'Она в классе школы-интерната № 1', TALES.find(t => t.id === 'pl_school')!.at]),
   post3, ...UNION_CASES.map(c => unionCase(c.tab)),
 ];
 export const sideQuests = (c: QuestCtx): SideQuest[] => QUESTS.map(f => f(c)).filter((x): x is SideQuest => !!x);

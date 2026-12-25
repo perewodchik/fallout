@@ -202,6 +202,10 @@ const POST_DOOR: Box = { x: -10, z: 11.25, w: 2, d: 0.3, h: 3.1, kind: 'door' };
 let wild: Box[] = [];
 /** Камни и столбы пустоши (terrain.ts): добавляются один раз, когда посчитан рельеф */
 export function addWild(b: Box[]) { wild = b; rebuild(); }
+/** Коробка стоит всегда? Двери, ворота и решётки — нет: их вид рисует само место, а общий рисовальщик (Surface.tsx SurfaceBoxes) собирается один раз
+ *  при входе и раньше ставил в проём ангара форта вечную бетонную плиту, даже когда ворота открыты */
+let fixed: Set<Box> | null = null;
+export const isFixedBox = (b: Box) => (fixed ??= new Set(STATIC)).has(b);
 const rebuild = () => { WORLD.boxes = [...STATIC, ...wild, ...(WORLD.doorOpen ? [] : [DOOR_BOX]), ...(WORLD.gateOpen ? [] : [GATE_BOX]), ...rustDoorBoxes(WORLD.rust), ...fortDoorBoxes(WORLD.fort), ...postGateBoxes(WORLD.post3), ...WORLD.m00.map(d => M00_DOORS[d]), ...(WORLD.post ? [POST_DOOR] : []), ...(WORLD.v156.portrait ? [] : [V156_PORTRAIT_BOX]), ...(WORLD.v156.gate ? [] : [V156_GATE_BOX]), ...(WORLD.v189.plug ? [] : [V189_PLUG_BOX]), ...(WORLD.v163.grate ? [] : [GRATE163]), ...(WORLD.v163.iso ? [ISO_DOOR] : []), ...(WORLD.v174.nz ? [] : [NZ_DOOR]), ...(WORLD.v174.crack ? [] : [CRACK174]), ...GATES12.filter(g => !WORLD.v12.split(",").includes(g.flag)).map(g => g.box), ...(WORLD.volna ? [] : [VOLNA_DOOR]), ...(WORLD.mast ? [] : [VOLNA_SIGN]), ...(WORLD.pen ? [VOLNA_GATE] : []), ...(WORLD.pen ? [VOLNA_GATE] : []), ...(WORLD.garage ? [] : [GARAGE_DOOR]), ...BUILT.boxes]; };
 /** Постройки базы изменились: столкновения, лестницы, путь врагов */
 export function setBuilt(list: Iterable<Piece>) {

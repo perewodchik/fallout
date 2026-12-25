@@ -120,7 +120,7 @@ export const ROOM_PIPS = ROOM_LOCKERS.map(l => ({ id: l.id.replace('room_', 'pip
 /** Что лежит в своей комнате: «одолженный» у охраны пистолет, патроны, стимулятор */
 export const ROOM_KIT = { pistol10: 1, ammo10: 24, stim: 1 };
 /** NPC (не враги): где стоят и при каких условиях видны */
-export interface NpcLook { sex?: 'm' | 'f'; skin?: number; hair?: string; hairColor?: string; beard?: boolean; suit?: string; trim?: string; height?: number; build?: number; dirt?: number; mood?: 'calm' | 'smile' | 'stern' | 'worried'; /** нет — лицо выбирается по id */ face?: FaceShape; mark?: Mark }
+export interface NpcLook { sex?: 'm' | 'f'; skin?: number; hair?: string; hairColor?: string; beard?: boolean; suit?: string; trim?: string; height?: number; build?: number; dirt?: number; /** тело гуля */ ghoul?: boolean; mood?: 'calm' | 'smile' | 'stern' | 'worried'; /** нет — лицо выбирается по id */ face?: FaceShape; mark?: Mark }
 /** NPC (не враги): где стоят; stages — на каких стадиях видны (нет — всегда, по правилам Npcs.tsx); look — внешность на клиенте */
 export interface Npc { id: string; name: string; x: number; z: number; yaw: number; stages?: number[]; look?: NpcLook; idle?: string; /** сидит: высота сиденья, м */ sit?: number
   /** Места пустоши: town — житель поселения; show — виден только с флагом; gone — исчезает с флагом */

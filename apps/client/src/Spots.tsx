@@ -83,6 +83,16 @@ function honorBoard(b: Build, x: number, z: number) {
   o.box('cream', 0, 1.55, 0, 3.2, 1.5, 0.08).box('red', 0, 2.45, 0, 3.3, 0.36, 0.1).box('steel', 0, 2.72, 0.12, 3.5, 0.04, 0.4, [-0.2, 0, 0]);
   for (let i = 0; i < 6; i++) { const px = -1.1 + (i % 3) * 1.1, py = 1.85 - Math.floor(i / 3) * 0.66; o.box('wood', px, py, 0.05, 0.62, 0.54, 0.02); o.box(i === 4 ? 'dark' : 'white', px, py + 0.05, 0.065, 0.44, 0.38, 0.01); o.box('dark', px, py - 0.2, 0.065, 0.42, 0.04, 0.01); }
 }
+/** Выцветшие портреты передовиков на доске почёта: пять уцелевших снимков, шестая рамка пустая */
+function Portraits() {
+  const maps = useMemo(() => [0, 1, 2, 3, 5].map(i => {
+    const c = document.createElement('canvas'); c.width = 132; c.height = 114; const g = c.getContext('2d')!, ink = PAL.sandDark, woman = i % 2 === 1; g.fillStyle = PAL.cream; g.fillRect(0, 0, 132, 114);
+    const v = g.createRadialGradient(66, 50, 20, 66, 57, 80); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(60,40,20,.55)'); g.fillStyle = ink; g.beginPath(); g.ellipse(66, 118, 44, 34, 0, 0, 7); g.fill(); g.fillStyle = PAL.sand; g.fillRect(58, 72, 16, 18); g.beginPath(); g.ellipse(66, 56, 18, 23, 0, 0, 7); g.fill();
+    g.fillStyle = PAL.woodDark; g.beginPath(); if (woman) { g.arc(66, 46, 24, Math.PI, 0); g.lineTo(88, 72); g.lineTo(82, 50); g.lineTo(50, 50); g.lineTo(44, 72); } else if (i === 2) { g.arc(66, 42, 21, Math.PI, 0); g.lineTo(96, 45); g.lineTo(45, 45); } else { g.arc(66, 46, 20, Math.PI, 0); g.lineTo(80, 40); g.lineTo(48, 44); } g.fill();
+    g.fillRect(57, 54, 5, 3); g.fillRect(70, 54, 5, 3); g.fillRect(60, 68, 12, 2); if (i === 0 || i === 2) g.fillRect(58, 64, 16, 3); g.fillStyle = v; g.fillRect(0, 0, 132, 114); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return { i, t };
+  }), []);
+  return <group position={[816.4, floorAt(816.4, 166), 166]} rotation-y={-H}>{maps.map(({ i, t }) => <mesh key={i} position={[-1.1 + (i % 3) * 1.1, 1.9 - Math.floor(i / 3) * 0.66, 0.073]}><planeGeometry args={[0.44, 0.38]} /><meshStandardMaterial map={t} roughness={0.9} /></mesh>)}</group>;
+}
 /** Коровник изнутри: желоб вдоль прохода, лампы на проводах, сено с вилами, бидоны у сепаратора, тачка, кости в дальнем стойле, плакат надоев */
 function barnInside(b: Build) {
   b.box('dark', 800, 0.015, 153.6, 15, 0.02, 0.5).box('concrete', 800, 0.04, 153.2, 15, 0.06, 0.12);   // навозный желоб и бортик
@@ -120,14 +130,21 @@ function farm(b: Build) {
   cart.box('concrete', -0.85, 0.24, 0.3, 0.3, 0.48, 0.4).box('wood', 0.45, 0.4, 2.2, 0.06, 0.06, 1.9, [0.32, 0, 0]).box('wood', -0.45, 0.4, 2.2, 0.06, 0.06, 1.9, [0.32, 0, 0]);
   for (const x of [794.5, 798, 802, 805.5]) { b.box('wood', x, 0.5, 151.4, 0.1, 1, 3); b.box('wood', x + 1.4, 0.35, 150.6, 2, 0.4, 0.6); }   // стойла и кормушки
   barnInside(b);
-  for (let i = 0; i < 7; i++) b.cyl('yellow', 811 + (i % 3) * 1.7, 0.7 + (i > 5 ? 1.3 : 0), 160 + Math.floor((i % 6) / 3) * 1.8, 0.72, 1.4, [H, 0, 0], 0.72, 18);   // рулоны соломы
+  for (let i = 0; i < 7; i++) b.cyl('hay', 811 + (i % 3) * 1.7, 0.7 + (i > 5 ? 1.3 : 0), 160 + Math.floor((i % 6) / 3) * 1.8, 0.72, 1.4, [H, 0, 0], 0.72, 18);   // рулоны соломы
   b.box('wood', 799, 0.4, 184, 3, 0.1, 0.8).box('wood', 799, 0.6, 183.6, 3, 0.4, 0.08).box('wood', 799, 0.6, 184.4, 3, 0.4, 0.08).box('cream', 821.6, 0.35, 178, 2, 0.5, 1).box('wood', 818.2, 0.75, 174, 1.4, 0.07, 0.9).box('wood', 818.2, 0.37, 174, 0.2, 0.72, 0.5);
+}
+const RIPS = [[-5.4, 1.8, 1.25, 1], [4.6, -1.8, 0.95, 0.75]];
+/** Полотно с прорехами: по нему же SpotTales.tsx показывает фильм */
+export function screenShape() {
+  const sh = new THREE.Shape([[-9, -3.7], [9, -3.7], [9, 3.7], [-9, 3.7]].map(([a, c]) => new THREE.Vector2(a, c)));
+  for (const [a, y, w, h] of RIPS) sh.holes.push(new THREE.Path(Array.from({ length: 13 }, (_, i) => { const t = -i / 13 * Math.PI * 2, k = 0.72 + hash(i, a) * 0.5; return new THREE.Vector2(a + Math.cos(t) * w * k, y + Math.sin(t) * h * k); })));
+  return sh;
 }
 function kino(b: Build) {
   const [x, z] = [700, 474];
   // полотно с двумя рваными прорехами: сквозь них видно фермы и небо, с верхнего края свисают лоскуты
-  { const sh = new THREE.Shape([[-9, -3.7], [9, -3.7], [9, 3.7], [-9, 3.7]].map(([a, c]) => new THREE.Vector2(a, c)));
-    for (const [a, y, w, h] of [[-5.4, 1.8, 1.25, 1], [4.6, -1.8, 0.95, 0.75]]) { sh.holes.push(new THREE.Path(Array.from({ length: 13 }, (_, i) => { const t = -i / 13 * Math.PI * 2, k = 0.72 + hash(i, a) * 0.5; return new THREE.Vector2(a + Math.cos(t) * w * k, y + Math.sin(t) * h * k); })));
+  { const sh = screenShape();
+    for (const [a, y, w, h] of RIPS) {
       for (let i = 0; i < 4; i++) b.box('cream', x + a - w * 0.6 + i * w * 0.4, y + 6 + h * (0.72 - (i % 2) * 0.12), z + 0.44 + (i % 2) * 0.03, 0.2 + hash(i, 5) * 0.14, 0.5 + hash(i, 6) * 0.4, 0.015, [-0.24, 0, (hash(i, 7) - 0.5) * 0.5]); }
     b.add('cream', new THREE.ExtrudeGeometry(sh, { depth: 0.14, bevelEnabled: false }), [x, 6, z + 0.23]); }
   b.box('dark', x, 2.2, z, 18.6, 0.3, 0.5).box('dark', x, 9.85, z, 18.6, 0.3, 0.5); for (const k of [-9.2, 9.2]) b.box('dark', x + k, 6, z, 0.3, 8, 0.5);
@@ -194,7 +211,7 @@ function Spoils() {
 function lager(b: Build) {
   b.box('teal', 440, 0.03, 922.5, 7, 0.04, 5).box('cream', 440, 0.7, 920, 7.2, 0.06, 0.7).box('cream', 440, 0.7, 925, 7.2, 0.06, 0.7).box('cream', 436.4, 0.7, 922.5, 0.7, 0.06, 5.4).box('cream', 443.6, 0.7, 922.5, 0.7, 0.06, 5.4);
   for (const [z, d] of [[920, 0.5], [925, 0.5]]) b.box('tile', 440, 0.35, z, 7, 0.7, d); for (const x of [436.4, 443.6]) b.box('tile', x, 0.35, 922.5, 0.5, 0.7, 5);
-  for (const k of [-0.25, 0.25]) b.box('steel', 443.2, 1, 922.5 + k, 0.05, 1.3, 0.05); b.cyl('steel', 448, 3.5, 918, 0.07, 7).sphere('gold', 448, 7.05, 918, 0.13).box('red', 448.6, 6.3, 918, 1.1, 0.7, 0.02);
+  for (const k of [-0.25, 0.25]) b.box('steel', 443.2, 1, 922.5 + k, 0.05, 1.3, 0.05); b.cyl('steel', 448, 3.5, 918, 0.07, 7).sphere('gold', 448, 7.05, 918, 0.13);   // флаг поднимают игроки: SpotTales.tsx
   for (const [x, z] of [[425.2, 909.4], [437.2, 907.4], [449.4, 930.8]]) b.box('wood', x, 0.35, z, 0.95, 0.12, 2).box('burlap', x, 0.47, z, 0.9, 0.14, 1.9).box('cream', x, 0.58, z - 0.75, 0.7, 0.1, 0.4).box('wood', x, 0.5, z - 1.02, 0.95, 0.8, 0.06);
   for (const [x, z] of [[426, 932], [430.5, 934.5]]) b.cyl('wood', x, 0.75, z, 0.7, 0.06).cyl('wood', x, 0.37, z, 0.07, 0.75);
   b.box('wood', 452, 0.3, 916, 0.2, 0.6, 0.2).box('red', 452, 0.62, 916, 0.3, 0.05, 3.4, [0.16, 0, 0]);   // качели
@@ -308,12 +325,12 @@ for (const [id, f] of Object.entries(MAKE)) MAKE[id] = b => { f(b); buildings(b,
 const PROPS = SPOT_PROPS;
 /** Вывески: текст, место, поворот, ширина, подпись */
 const SIGNS: Record<string, [string, [number, number, number], number, number, string?][]> = {
-  s_ferma: [['КОЛХОЗ «ЗАРЯ»', [800, 3.6, 158.76], 0, 4.6], ['ДОСКА ПОЧЁТА', [816.3, 2.45, 166], -H, 2.6]], s_kino: [['АВТОКИНО «ЗВЁЗДОЧКА»', [700, 11.1, 474.2], 0, 8], ['КОНЕЦ ФИЛЬМА', [699, 5.8, 474.42], 0, 7, 'киностудия «Медногорскфильм»']],
+  s_ferma: [['КОЛХОЗ «ЗАРЯ»', [800, 3.6, 158.76], 0, 4.6], ['ДОСКА ПОЧЁТА', [816.3, 2.45, 166], -H, 2.6]], s_kino: [['АВТОКИНО «ЗВЁЗДОЧКА»', [700, 11.1, 474.2], 0, 8], ],
   s_lager: [['КЛУБ', [428, 3.2, 930.24], Math.PI, 2.2, 'турбаза «Берёзка»']], s_depo: [['АВТОБАЗА № 5', [630, 4.6, 897.76], 0, 5]], s_meteo: [['МЕТЕОСТАНЦИЯ', [1370, 2.9, 895.8], 0, 3, '«Ветер»']],
-  s_azs: [['АТОМ-ОЙЛ № 4', [1164, 7, 426.17], 0, 2.8], ['КАССА', [1150, 2.9, 425.22], Math.PI, 2.2]], s_aero: [['ДОСААФ', [1234.72, 5.4, 162], -H, 5]],
+  s_azs: [['АТОМ-ОЙЛ № 4', [1164, 7, 426.17], 0, 2.8], ['АТОМ-ОЙЛ № 4', [1164, 7, 425.83], Math.PI, 2.8], ['КАССА', [1150, 2.9, 425.22], Math.PI, 2.2]], s_aero: [['ДОСААФ', [1234.72, 5.4, 162], -H, 5]],
 };
 const FAR = 190;   // дальше место тонет в дымке — не рисуем
-function Near({ s, children }: { s: Spot; children: ReactNode }) {
+export function Near({ s, children }: { s: { x: number; z: number }; children: ReactNode }) {
   const g = useRef<THREE.Group>(null!), { camera } = useThree();
   useFrame(() => { g.current.visible = levelAt(camera.position.x) === 4 && Math.hypot(camera.position.x - s.x, camera.position.z - s.z) < FAR; });
   return <group ref={g}>{children}</group>;
@@ -323,7 +340,7 @@ const ROADS = [{ id: 'roadside', name: '', sub: '', x: (ROADSIDE.bus.x + ROADSID
 export function Spots() {
   const list = useMemo(() => SPOTS, []);
   return <>{list.map(s => <Near key={s.id} s={s}><Static make={MAKE[s.id]} />{PROPS[s.id].map(([n, l]) => l.length ? <Inst key={n} name={n} list={l as never} /> : null)}
-    {(SIGNS[s.id] ?? []).map(([text, at, ry, w, sub], i) => <Sign key={i} text={text} pos={at} rot={ry} w={w} sub={sub} />)}{s.id === 's_karier' && <Spoils />}</Near>)}
+    {(SIGNS[s.id] ?? []).map(([text, at, ry, w, sub], i) => <Sign key={i} text={text} pos={at} rot={ry} w={w} sub={sub} />)}{s.id === 's_karier' && <Spoils />}{s.id === 's_ferma' && <Portraits />}</Near>)}
     <Near s={STELA_SPOT}><Static make={stela} />{[1, -1].map(k => <Sign key={k} text="ШОССЕ № 7" sub="счастливого пути" pos={[STELA.x + k * 0.1, floorAt(STELA.x, STELA.z) + 5.6, STELA.z]} rot={k * H} w={3.5} color={PAL.cream} bg={PAL.navy} />)}</Near>
     {ROADS.map(s => <Near key={s.id} s={s}><Static make={roadside} /></Near>)}</>;
 }

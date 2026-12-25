@@ -1,6 +1,6 @@
 // Силовая броня: костюм — вещь в мире. Подошёл, E — надел и пошёл в нём; J — вышел, костюм остался стоять там же.
 // Работает от ядерной ячейки (заряд тратится на ходу), пластины изнашиваются от попаданий, чинят её на стенде форта.
-// Правила — apps/server/src/Power.ts, вид — apps/client/src/char/power.ts и PowerArmor.tsx; документ — docs/systems/power-armor.md
+// Правила — apps/server/src/Power.ts, вид — apps/client/src/char/power.ts и PowerArmor.tsx; документ — docs/locations/arsenal-9.md
 export type SuitKind = 'molot' | 'vityaz';
 export interface SuitDef { name: string; short: string; /** порог и доля поглощения урона */ dt: number; dr: number; /** прибавка к ноше, кг */ carry: number; /** сила удара рукой */ melee: number; /** защита от радиации 0–1 */ rad: number
   /** минут хода на одной ячейке */ minutes: number; paint: string; trim: string }

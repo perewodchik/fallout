@@ -34,6 +34,8 @@ export class Events {
     }
     return null;
   }
+  /** Что будет следующим (для прогноза метеостанции) */
+  peek(): EventKind { const k = this.draw(); this.deck.unshift(k); return k; }
   draw(): EventKind {
     if (!this.deck.length) { this.deck = (Object.keys(EVENTS) as EventKind[]).sort(() => Math.random() - 0.5); if (this.deck[0] === this.ev?.kind) this.deck.push(this.deck.shift()!); }
     return this.deck.shift()!;
@@ -63,6 +65,7 @@ export class Events {
     const e = this.ev;
     if (!e) {
       if (this.surfacePlayers().length && !this.room.legends?.mednogorsk.efir.live && (this.next -= DT) <= 0) this.start();
+      else if (this.next <= 40 && this.next + DT > 40 && this.peek() === 'storm') m.towns.tales.forecast();
       return;
     }
     e.t -= DT;

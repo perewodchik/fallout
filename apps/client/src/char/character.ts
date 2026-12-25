@@ -11,6 +11,7 @@ import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { Look, SuitKind } from '@db/shared';
 import { beardMaterial, browMaterial, createFace, eyeMaterial, faceUniforms, faceVertex, MARK, MOUTH, setShape, type FaceUniforms } from './face';
 import { CLOTH_BUMP, CLOTH_VERTEX, shellMaterial, suitShell } from './suit';
+import { PAL } from '../style/palette';
 import { wearPower, type PowerShell } from './power';
 import { createRagdoll, type Impulse, type Ragdoll } from './ragdoll';
 
@@ -620,7 +621,7 @@ export async function createCharacter(o: CharOpts) {
     /** Ноги: идёт ли персонаж и куда относительно взгляда (рад); p — наклон корпуса за прицелом */
     gait(isMoving: boolean, yaw = 0, p = 0) { moving = isMoving; legsWant = yaw; pitchWant = p; },
     update(dt: number) {
-      const b = bodyOf(root); if (b.eye !== undefined) lod?.(b.eye); if (!rag && (b.unseen || (b.distant && (odd = !odd)))) { owed = Math.min(0.5, owed + dt); return; } dt += owed; owed = 0;   // не виден или далеко
+      const b = bodyOf(root); if (b.eye !== undefined) { lod?.(b.eye); power?.shell.lod(b.eye); } if (!rag && (b.unseen || (b.distant && (odd = !odd)))) { owed = Math.min(0.5, owed + dt); return; } dt += owed; owed = 0;   // не виден или далеко
       face.update(dt); if (rag) { rag.update(dt); return; }   // микшер не трогает кость, если клип замер, — поэтому добавки снимаем до него, иначе они копятся и тело заваливается
       for (const [b, q] of posed) b.quaternion.copy(q); pelvis.position.copy(pelvisPos);
       mixer.update(dt); for (const [b, q] of posed) q.copy(b.quaternion); pelvisPos.copy(pelvis.position);
@@ -661,7 +662,8 @@ export async function createCharacter(o: CharOpts) {
     /** Надеть или снять силовую броню без пересборки персонажа: рост чуть больше, волосы — под шлем */
     setPower(kind: SuitKind | '', arms = false) {
       if ((power?.kind ?? '') === kind) return; power?.shell.remove(); power = null;
-      for (const h of hairs) h.visible = !kind; if (!arms) root.scale.setScalar((o.height ?? 1) * (kind ? 1.09 : 1));
+      for (const h of hairs) h.visible = !kind; u.uSuit.value.set(kind ? PAL.navy : o.suit); if (kind) { u.uSuit.value.multiplyScalar(0.25); u.uTrim.value.copy(u.uSuit.value); } else u.uTrim.value.set(o.trim);   // под бронёй — тёмный поддоспешник: яркий комбинезон лез в щели суставов
+      if (!arms) root.scale.setScalar((o.height ?? 1) * (kind ? 1.09 : 1));
       if (kind) { const sk = body.skeleton; power = { kind, shell: wearPower(root, kind, n => { const i = sk.bones.findIndex(b => b.name === n); return i < 0 ? null : sk.boneInverses[i]; }, arms) }; if (fp && !arms) { fp = false; this.firstPerson(true); } }
     },
     powerLight(on: boolean, visor?: string) { power?.shell.light(on, visor); },
@@ -670,8 +672,8 @@ export async function createCharacter(o: CharOpts) {
     setRad(v: number) { u.uRad.value = Math.max(0, Math.min(1, v)); },
     /** Живое изменение без пересборки модели (редактор). Пол, причёска, борода — только через пересоздание. */
     set(p: Partial<Look>) {
-      if (p.suit) u.uSuit.value.set(p.suit);
-      if (p.trim) u.uTrim.value.set(p.trim);
+      if (p.suit && !power) u.uSuit.value.set(p.suit);
+      if (p.trim && !power) u.uTrim.value.set(p.trim);
       if (p.skin) u.uSkin.value.copy(skinTint(p.skin));
       if (p.dirt !== undefined) u.uDirt.value = p.dirt;
       if (p.num !== undefined) { u.uNumTex.value.dispose(); u.uNumTex.value = numberTexture(p.num || ' '); }

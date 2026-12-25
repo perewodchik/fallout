@@ -1,6 +1,6 @@
 // Звери и машины пустоши (M5): поведение зверей и стаи, которые живут в долине сами по себе и возвращаются через несколько минут.
 // Документ — docs/content/bestiary.md
-import { ENEMIES, ES, PS, PLACE_WILD, CAMP_WILD, levelAt, wantedFlag, type Town } from '@db/shared';
+import { ENEMIES, ES, PS, PLACE_WILD, CAMP_WILD, levelAt, wantedFlag, type Town, TALE_CLEARED } from '@db/shared';
 import type { WorldRoom, Enemy, Target } from './WorldRoom.ts';
 
 const DT = 1 / 30;
@@ -86,12 +86,13 @@ export class Wildlife {
     for (const g of WILD) {
       const tag = 'wild:' + g.id;
       if (r.enemies.some(e => e.tag === tag && e.state !== ES.Dead)) continue;
+      if (TALE_CLEARED[g.id] && r.mission?.flags[TALE_CLEARED[g.id]]) continue;   // место обжили (spotTales.ts): банда или стая не возвращается
       const w = this.wait.get(g.id) ?? 0; if (w > 0) { this.wait.set(g.id, w - 1); continue; }
       if (g.id === 'volna' && r.mission?.flags.volna_power) continue;   // дальше толпу у вышки ведёт legends/Volna.ts
       if (g.id === 'wheel_king' && r.mission?.flags.kingDead) continue;   // Король Покрышек — один на всю игру
       if (ps.some(p => g.at.some(([x, z]) => Math.hypot(p.s.x - x, p.s.z - z) < FAR))) continue;
       // ополчение поселения — мирное, пока отряд не в розыске; стоит лицом к улице
-      const calm = !!g.town && !r.mission?.flags[wantedFlag(g.town)];
+      const calm = !!g.town && !r.mission?.flags[wantedFlag(g.town)] || !!r.mission?.towns.tales.calmGroup(g.id);
       for (const [x, z] of g.at) { const e = r.spawnAt(ENEMIES[g.type], x, z, { passive: calm }); e.tag = tag; }
     }
   }
