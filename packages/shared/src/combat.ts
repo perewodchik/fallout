@@ -41,7 +41,7 @@ export const WEAPONS: Record<string, Weapon> = {
     ammo: 'shell12', cls: 'shotgun', hands: 2, pellets: 8, kick: 0.08, sway: 0.025, bloom: 0.5, falloff: 7, zoom: 60, noise: 40, muzzle: [0.59, 0.11, 0] },
   shotgun: { id: 'shotgun', name: 'Помповый дробовик «Фермер»', dmg: 8, rate: 1.1, mag: 6, reload: 0.5, spread: 0.055, range: 35, skill: 'Лёгкое оружие',
     ammo: 'shell12', cls: 'shotgun', hands: 2, pellets: 8, kick: 0.065, sway: 0.02, bloom: 0.5, falloff: 12, zoom: 55, perRound: true, noise: 40, muzzle: [0.76, 0.1, 0] },
-  tesla: { id: 'tesla', name: 'Разрядник «Гроза»', dmg: 62, rate: 1.3, mag: 8, reload: 2.8, spread: 0.012, range: 55, skill: 'Лёгкое оружие',
+  tesla: { id: 'tesla', name: 'Разрядник «Гроза»', dmg: 62, rate: 1.3, mag: 8, reload: 2.8, spread: 0.012, range: 55, skill: 'Энергооружие',
     ammo: 'ammo_arc', cls: 'rifle', hands: 2, kick: 0.03, sway: 0.012, bloom: 0.4, falloff: 30, zoom: 50, noise: 38, muzzle: [0.6, 0.065, 0] },
 };
 /** Порядок в кольце выбора (колесо мыши) и номер в снимке (0 — без оружия) */

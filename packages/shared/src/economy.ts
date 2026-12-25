@@ -27,7 +27,7 @@ export const SHOPS: Record<string, Shop> = {
   tosya: { id: 'tosya', name: 'Лавочница Тося', title: 'СОЛНЕЧНЫЕ ХОЛМЫ · ТОСЯ', caps: 120, stock: { ammo10: 60, bandage: 5, stim: 2, water: 8, stew: 5, cloth: 6 }, buys: ['aid', 'junk', 'ammo'] },
   // ——— места пустоши (places.ts) ———
   luka: { id: 'luka', name: 'Фермер Лука', title: 'СУХОЙ КЛЮЧ · ЛУКА', caps: 200, town: 'klyuch', stock: { venison: 6, water: 10, stew: 6, cloth: 12, wood: 20, camp_kit: 3 }, buys: ['aid', 'junk'], bonus: { aid: 1.2 } },
-  vintik: { id: 'vintik', name: 'Механик Винтик', title: 'ГОРА МУСОРА · ОРУЖИЕ', caps: 600, town: 'gora', stock: { ammo10: 200, ammo556: 120, ammo308: 30, shell12: 48, ammo44: 30, rifle: 1, smg: 1, revolver44: 1, nade: 4 }, buys: ['weapon', 'ammo'] },
+  vintik: { id: 'vintik', name: 'Механик Винтик', title: 'ГОРА МУСОРА · ОРУЖИЕ', caps: 600, town: 'gora', stock: { ammo10: 200, ammo556: 120, ammo308: 30, ammo_arc: 16, shell12: 48, ammo44: 30, rifle: 1, smg: 1, revolver44: 1, nade: 4 }, buys: ['weapon', 'ammo'] },
   klepa: { id: 'klepa', name: 'Старьёвщица Клёпа', title: 'ГОРА МУСОРА · ХЛАМ', caps: 400, town: 'gora', stock: { steel: 30, screw: 20, spring: 12, copper: 10, plastic: 12, elec: 6, glue: 6, tape: 4 }, buys: ['junk', 'part'], bonus: { junk: 1.4 } },
   bint: { id: 'bint', name: 'Фельдшер Бинт', title: 'ГОРА МУСОРА · МЕДПУНКТ', caps: 350, town: 'gora', stock: { stim: 10, bandage: 12, chem: 8, water: 6, radshield: 6, radaway: 5 }, buys: ['aid', 'part'] },
   lyusya: { id: 'lyusya', name: 'Барменша Люся', title: 'БАР «ШЕСТЕРЁНКА»', caps: 300, town: 'gora', stock: { cola: 12, water: 10, stew: 8, honey: 3 }, buys: ['aid', 'junk'] },
@@ -38,7 +38,7 @@ export const SHOPS: Record<string, Shop> = {
   yolka: { id: 'yolka', name: 'Мастер Ёлка', title: 'МАСТЕРСКАЯ ЁЛКИ', caps: 420, town: 'izdelie', stock: { steel: 24, copper: 14, elec: 8, screw: 18, spring: 10, fuse: 4, tape: 4, ammo10: 96, pins: 6 }, buys: ['junk', 'part', 'weapon'], bonus: { part: 1.25 } },
   pyl: { id: 'pyl', name: 'Аристарх Пыль', title: 'ЛАВКА «ПОДЛИННИКИ ПРОШЛОГО»', caps: 480, town: 'izdelie', stock: { fake_shard: 4, tape_spool: 3, clock: 3, tube_radio: 2, phone: 2, radshield: 3, radaway: 2, ammo44: 24 }, buys: ['junk', 'part', 'aid'], bonus: { junk: 1.45 } },
   convoy: { id: 'convoy', name: 'Обозник Савва', title: 'ОБОЗ «МЕДНЫЙ ПУТЬ»', caps: 600, stock: { ammo10: 120, ammo556: 60, ammo44: 24, stim: 6, chem: 6, elec: 4, copper: 10, revolver44: 1, hunting: 1 }, buys: ['weapon', 'ammo', 'aid', 'junk', 'part'] },
-  opis: { id: 'opis', name: 'Сестра Опись', title: 'АРСЕНАЛ-9 · СКЛАД ОРДЕНА', caps: 700, town: 'arsenal', stock: { power_cell: 4, ammo556: 180, ammo308: 30, nade: 6, stim: 6, radaway: 3, servo: 3, elec: 8 }, buys: ['weapon', 'ammo', 'part', 'junk'], bonus: { part: 1.3 } },
+  opis: { id: 'opis', name: 'Сестра Опись', title: 'АРСЕНАЛ-9 · СКЛАД ОРДЕНА', caps: 700, town: 'arsenal', stock: { power_cell: 4, ammo556: 180, ammo_arc: 48, ammo308: 30, nade: 6, stim: 6, radaway: 3, servo: 3, elec: 8 }, buys: ['weapon', 'ammo', 'part', 'junk'], bonus: { part: 1.3 } },
   // Толкучка «Прогресса», Сто первый километр и гастроном «Изобилие» (legends/progress.ts, #094, #129)
   kesha: { id: 'kesha', name: 'Радист Кеша', title: 'ТОЛКУЧКА · РАДИОДЕТАЛИ', caps: 300, stock: { elec: 6, copper: 12, fuse: 4, tape: 3, tube_radio: 1 }, buys: ['part', 'junk'] },
   malanya: { id: 'malanya', name: 'Тётка Маланья', title: 'ТОЛКУЧКА · СОЛЕНЬЯ', caps: 200, stock: { pickles: 10, stew: 4, water: 10 }, buys: ['aid', 'junk'] },

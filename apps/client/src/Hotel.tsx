@@ -72,7 +72,7 @@ function cellar(b: Build) {
 }
 const mkFacade = (b: Build) => { b.dusty = true; facade(b); }, CHAIRS: P[] = TABLES10.slice(0, 3).flatMap(([x, z]): P[] => [[x, z - 1.05, 0], [x, z + 1.05, PI]]), PLANTS: P[] = [[4402, 7.6, 0, 1.3], [4402, -7.4, 1, 1.3], [4418.6, 7.8, 2, 1.2], [4426, 8, 0.4, 1.2]], PHONE: P[] = [[4439, 4.6, -H, 1, 1.12]], SHELF: P[] = [[4472.4, 9.2, PI, 1]], BARREL: P[] = [[4489, 8, 0.2, 1], [4488, 8.8, 1, 1], [4490, -8.4, 0.6, 1]];
 
-function Person({ n }: { n: Npc }) { const look = () => (!n.show || flagOn(n.show)) && (!n.gone || !flagOn(n.gone)), [on, set] = useState(false); useFrame(() => { const v = look(); if (v !== on) set(v); }); return on ? <SNpc n={n} /> : null; }
+export function Person({ n }: { n: Npc }) { const look = () => (!n.show || flagOn(n.show)) && (!n.gone || !flagOn(n.gone)), [on, set] = useState(false); useFrame(() => { const v = look(); if (v !== on) set(v); }); return on ? <SNpc n={n} /> : null; }
 /** Решётки: открыты, пока их не заварят; последнюю закрывает развязка */
 function Grates() {
   const refs = useRef<(THREE.Group | null)[]>([]), m = useMemo(() => ({ bar: stdMat({ color: PAL.steel, metalness: 0.6, roughness: 0.5 }), seam: stdMat({ color: PAL.amber, emissive: PAL.amber, emissiveIntensity: 0.6 }) }), []); useEffect(() => () => Object.values(m).forEach(q => q.dispose()), [m]);

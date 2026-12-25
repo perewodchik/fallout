@@ -4,11 +4,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
-import { CASE3, ENEMIES, ES, GRIDS9, H3_AT, H3_BOXES, HATCH9, HEAD9, MARTA, SILO, SILO_CRATES, SILO_PILLARS, SILO_RACKS, floorAt, gridOn, setH3 } from '@db/shared';
+import { CASE3, ENEMIES, ES, GRIDS9, H3_AT, H3_BOXES, HATCH9, HEAD9, MARTA, NPCS, SILO, SILO_CRATES, SILO_PILLARS, SILO_RACKS, floorAt, gridOn, setH3 } from '@db/shared';
 import { PowerSuits } from './Arsenal';
 import { Fire } from './Fire';
 import { makeApc } from './fortVehicles';
 import { useRoll } from './Heists';
+import { Person } from './Hotel';
 import { haulPose } from './haulView';
 import { flagOn, lerpAngle, net } from './net';
 import { basicMat } from './style/materials';
@@ -22,7 +23,7 @@ const H = Math.PI / 2, noRay = () => {}, K = HEAD9, Q = SILO, SIGN = { bg: PAL.n
 // ——— будка на плацу ———
 const x0 = K.x - K.w / 2, x1 = K.x + K.w / 2, z0 = K.z - K.d / 2, z1 = K.z + K.d / 2;
 const booth = (b: Build) => {
-  b.dusty = true; for (const w of H3_BOXES.slice(0, 5)) b.box('concrete', w.x, K.h / 2, w.z, w.w, K.h, w.d); b.box('concrete', K.x, 3, z0, 2.24, 0.8, 0.4);
+  b.dusty = true; for (const w of H3_BOXES.slice(0, 5)) b.box('slab', w.x, K.h / 2, w.z, w.w, K.h, w.d); b.box('slab', K.x, 3, z0, 2.24, 0.8, 0.4);
   b.box('concrete', K.x, K.h + 0.15, K.z, K.w + 0.9, 0.3, K.d + 0.9).box('roofB', K.x, K.h + 0.325, K.z, K.w + 0.5, 0.05, K.d + 0.5);
   for (const x of [x0 - 0.05, x1 + 0.05]) for (const z of [z0 - 0.05, z1 + 0.05]) b.box('concrete', x, K.h / 2, z, 0.6, K.h, 0.6);
   // рама двери, направляющая, козырёк, лампа над входом
@@ -106,11 +107,11 @@ export function SiloTop() {
 }
 
 // ——— внизу ———
-const wall = (b: Build, w: { x: number; z: number; w: number; d: number }, h: number) => b.box('concrete', w.x, h / 2, w.z, w.w, h, w.d);
+const wall = (b: Build, w: { x: number; z: number; w: number; d: number }, h: number) => b.box('slab', w.x, h / 2, w.z, w.w, h, w.d);
 const B0 = 11, UNDER = H3_BOXES.slice(B0), HALL = UNDER.slice(0, 5), CORR = UNDER.slice(9, 11), STORE = UNDER.slice(11, 16);
 const halls = (b: Build) => {
   for (const w of HALL) wall(b, w, Q.hh); for (const w of CORR) wall(b, w, Q.ch);
-  b.box('floorTech', 4809, -0.05, 0, 10, 0.1, 10).box('concrete', 4809, Q.hh + 0.1, 0, 10.4, 0.2, 10.4).box('concrete', Q.hall, 3.7, 0, 0.5, 1, 3.3); b.box('floorTech', 4826, -0.05, 0, 24, 0.1, 4).box('concrete', 4826, Q.ch + 0.1, 0, 24.4, 0.2, 4.4);
+  b.box('floorTech', 4809, -0.05, 0, 10, 0.1, 10).box('concrete', 4809, Q.hh + 0.1, 0, 10.4, 0.2, 10.4).box('slab', Q.hall, 3.7, 0, 0.5, 1, 3.3); b.box('floorTech', 4826, -0.05, 0, 24, 0.1, 4).box('concrete', 4826, Q.ch + 0.1, 0, 24.4, 0.2, 4.4);
   // холл: панель, полоса, лифтовая клеть, щит, скамья
   for (const s of [-1, 1]) { b.box('navy', 4809, 0.6, s * 4.73, 9.4, 1.2, 0.04).box('yellow', 4809, 1.24, s * 4.725, 9.4, 0.06, 0.05); b.pipe('pipe', 4804.4, s * 4.55, 4813.6, s * 4.55, 3.7, 0.08); }
   for (const s of [-1, 1]) { b.box('steel', 4805.8, 1.4, s * 1.75, 3.2, 2.8, 0.08); for (let i = 0; i < 5; i++) b.box('dark', 4804.5 + i * 0.7, 1.4, s * 1.69, 0.07, 2.8, 0.05); b.box('steel', 4807.3, 1.4, s * 1.75, 0.18, 2.8, 0.18); } b.box('hazard', 4807.35, 2.72, 0, 0.12, 0.22, 3.4).box('steel', 4805.8, 2.82, 0, 3.2, 0.08, 3.5).torus('yellow', Q.cab[0], 0.02, 0, 1.4, 0.035, [H, 0, 0]).box('cold', 4805.8, 2.77, 0, 1.2, 0.04, 0.2);
@@ -123,7 +124,7 @@ const halls = (b: Build) => {
 };
 const panel = (b: Build, x: number, z: number, r: number) => { if (r) b.box('steel', x, 1.35, z, 0.36, 1.3, 1.1).box('dark', x + 0.19, 1.6, z, 0.02, 0.5, 0.8).box('hazard', x + 0.19, 0.95, z, 0.02, 0.1, 1).pipe('pipe', x, z, x, z + 0.01, 2.6, 0.05); else b.box('steel', x, 1.35, z, 1.1, 1.3, 0.3).box('dark', x, 1.6, z + 0.16, 0.8, 0.5, 0.02).box('hazard', x, 0.95, z + 0.16, 1, 0.1, 0.02); };
 const store = (b: Build) => {
-  for (const w of STORE) wall(b, w, Q.sh); b.box('concrete', Q.store, 6.1, 0, 0.5, 5.8, 3.3); b.box('slab', 4852, -0.05, 0, 28, 0.1, 26).box('concrete', 4852, Q.sh + 0.15, 0, 28.4, 0.3, 26.4);
+  for (const w of STORE) wall(b, w, Q.sh); b.box('slab', Q.store, 6.1, 0, 0.5, 5.8, 3.3); b.box('slab', 4852, -0.05, 0, 28, 0.1, 26).box('concrete', 4852, Q.sh + 0.15, 0, 28.4, 0.3, 26.4);
   // шахта в полу и потолке: стальной круг под люком, рельсы таль, красный круг «под трос»
   b.cyl('steelRound', 4852, 0.012, 0, 4.4, 0.03, undefined, 4.4, 56).torus('yellow', 4852, 0.035, 0, 1.42, 0.04, [H, 0, 0]).torus('dark', 4852, 0.03, 0, 4.4, 0.06, [H, 0, 0]); for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; b.box('hazard', 4852 + Math.cos(a) * 4.05, 0.032, Math.sin(a) * 4.05, 0.2, 0.012, 0.7, [0, -a, 0]); }
   b.cyl('dark', 4852, Q.sh - 0.05, 0, 2.5, 0.12, undefined, 2.5, 48).torus('steelRound', 4852, Q.sh - 0.12, 0, 2.5, 0.16, [H, 0, 0]);
@@ -131,7 +132,7 @@ const store = (b: Build) => {
   // стены: панель, полосы, рёбра тюбинга
   for (const s of [-1, 1]) { b.box('navy', 4852, 0.8, s * 12.73, 27.4, 1.6, 0.04).box('yellow', 4852, 1.64, s * 12.725, 27.4, 0.08, 0.05); for (let i = 0; i < 7; i++) b.box('rib', 4840 + i * 4, 4.5, s * 12.68, 0.4, 9, 0.16); b.pipe('pipe', 4838.6, s * 12.45, 4865.4, s * 12.45, 5.4, 0.12); }
   b.box('navy', 4865.73, 0.8, 0, 0.04, 1.6, 25.4).box('yellow', 4865.725, 1.64, 0, 0.05, 0.08, 25.4); for (const s of [-1, 1]) b.box('navy', 4838.27, 0.8, s * 7.3, 0.04, 1.6, 10.9);
-  for (const [x, z] of SILO_PILLARS) { b.box('concrete', x, Q.sh / 2, z, 1, Q.sh, 1).box('hazard', x, 0.45, z, 1.03, 0.5, 1.03).box('steel', x, 0.08, z, 1.3, 0.16, 1.3); }
+  for (const [x, z] of SILO_PILLARS) { b.box('slab', x, Q.sh / 2, z, 1, Q.sh, 1).box('hazard', x, 0.45, z, 1.03, 0.5, 1.03).box('steel', x, 0.08, z, 1.3, 0.16, 1.3); }
   panel(b, 4838.45, 4, 1);
   // прилавок кладовщицы: стальной лист, лампа, папки, весы
   b.box('steel', 4841.9, 0.46, -8, 0.8, 0.92, 2.1).box('wood', 4841.9, 0.93, -8, 0.94, 0.05, 2.24); for (let i = 0; i < 5; i++) b.box(i % 2 ? 'homeLime' : 'cream', 4841.85, 0.975 + i * 0.03, -8.7, 0.24, 0.028, 0.34, [0, i * 0.12, 0]); b.box('steel', 4841.9, 1, -7.4, 0.36, 0.08, 0.36).cyl('steelRound', 4841.9, 1.06, -7.4, 0.17, 0.03, undefined, 0.17, 20);
@@ -160,9 +161,10 @@ function StoreDoor() {
 }
 /** Стены и потолки для камеры и выстрелов: вид собран одной сеткой */
 const cols = () => { const mat = basicMat({ visible: false }); return [...UNDER.map(b => [b.x, b.h / 2, b.z, b.w, b.h, b.d]), [4809, Q.hh + 0.1, 0, 10, 0.2, 10], [4826, Q.ch + 0.1, 0, 24, 0.2, 4], [4852, Q.sh + 0.1, 0, 28, 0.2, 26], [4835, -0.1, 0, 62, 0.2, 26]].map(([x, y, z, w, h, d]) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.updateMatrixWorld(); return m; }); };
+const CLERK = NPCS.find(n => n.id === 'h3_clerk')!;
 export function Silo17() {
   const c = useMemo(cols, []);
-  return <group name="h3:silo"><Static make={halls} top={Q.hh} /><Static make={store} top={Q.sh} />{c.map((m, i) => <primitive key={i} object={m} />)}<StoreDoor />{GRIDS9.map((_, i) => <Grid key={i} i={i} />)}<Cases /><PowerSuits />
+  return <group name="h3:silo"><Static make={halls} top={Q.hh} /><Static make={store} top={Q.sh} />{c.map((m, i) => <primitive key={i} object={m} />)}<StoreDoor />{GRIDS9.map((_, i) => <Grid key={i} i={i} />)}<Cases /><PowerSuits /><Person n={CLERK} />
     <Inst name="wooden_military_crate" list={CRATES} /><Inst name="steel_frame_shelves_03" list={RACKS} />
     <VaultSign text="ШАХТА № 9" pos={[4808.6, 3.3, -4.7]} w={2.6} h={0.5} {...SIGN} /><VaultSign text="СЕТКА ОБЖИГАЕТ. ДАЖЕ РЫЦАРЕЙ" pos={[4813.72, 3.5, 0]} rot={-H} w={3} h={0.36} {...SIGN} /><VaultSign text="СКЛАД. ВЫНОС ТОЛЬКО ПО БУМАГЕ" pos={[4838.28, 3.7, 0]} rot={H} w={4} h={0.45} {...SIGN} /><VaultSign text="ВЫДАЧА" pos={[4838.28, 2.6, -8]} rot={H} w={1.8} h={0.4} {...SIGN} />
     <VaultSign text="НЕ ВКЛЮЧАТЬ" pos={[4865.7, 3.1, 0]} rot={-H} w={3.2} h={0.6} {...SIGN} /></group>;
