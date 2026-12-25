@@ -24,7 +24,10 @@ from pathlib import Path
 import imageio_ffmpeg
 import numpy as np
 import torch
-from num2words import num2words
+try:
+    from num2words import num2words
+except ImportError:
+    from num_ru import num2words
 
 # Лёгкая замена scipy.signal.firwin (нужна внутри v5_ru.pt для PQMF на 24/8 кГц)
 try:
@@ -189,6 +192,23 @@ WHO_PROFILES: dict[str, tuple[str, float, float, str]] = {
     "Фрол Трефилов": ("eugene", -2.0, 1.0, "none"),
     "Гена Трефилов": ("eugene", -2.0, 1.0, "none"),
     "Ася": ("xenia", 2.5, 1.06, "none"),
+    # Ограбления H1–H4 и L09: пол и возраст — по облику жителя
+    "Марта Копейка": ("kseniya", -0.5, 1.03, "none"),
+    "Контролёр Тумба": ("baya", -1.5, 0.97, "none"),
+    "Кассир Римма Аркадьевна": ("kseniya", -1.5, 0.95, "none"),
+    "Сестра Накладная": ("baya", 0.0, 1.0, "none"),
+    "Дозорный Счетовод": ("eugene", -2.0, 0.95, "none"),
+    "Курьер Жетон": ("aidar", 1.0, 1.08, "none"),
+    "Старший каравана Рябой": ("eugene", -1.0, 1.0, "none"),
+    "Рыцарь Заклёпка": ("aidar", 0.5, 1.04, "helmet"),
+    "Управляющий Пломбир": ("eugene", -1.0, 0.97, "ghoul_rasp"),
+    "Ржавый": ("aidar", -1.0, 1.0, "none"),
+    "Рация": ("aidar", 0.0, 1.02, "radio"),
+    "Рация Синдиката": ("eugene", -0.5, 1.02, "radio"),
+    "Сторож хранилища": ("aidar", -1.5, 0.98, "robot_metallic"),
+    "Сторож шахты": ("aidar", -1.5, 0.98, "robot_metallic"),
+    "Картотека": ("aidar", 0.0, 1.0, "robot_metallic"),
+    "Подстанция": ("eugene", -1.0, 1.0, "loudspeaker"),
     "Банкомёт-Бар": ("aidar", 0.5, 1.04, "robot_metallic"),
 }
 
@@ -364,6 +384,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", required=True, help="Путь к v5_ru.pt")
     ap.add_argument("--cache", default="", help="Папка с уже сгенерированными <voiceKey>.ogg")
+    ap.add_argument("--only", default="", help="Файл со списком кодов через пробел или с новой строки: озвучить только их")
     ap.add_argument("--force", action="store_true", help="Перегенерировать уже существующие файлы")
     ap.add_argument("--workers", type=int, default=6)
     args = ap.parse_args()
@@ -377,7 +398,10 @@ def main():
     skipped = 0
     todo: list[tuple[str, dict]] = []
 
+    only = set(Path(args.only).read_text(encoding="utf-8").split()) if args.only else None
     for code, entry in sorted(lines.items()):
+        if only is not None and code not in only:
+            continue
         out_path = VOICE_DIR / f"{code}.ogg"
         if out_path.exists() and out_path.stat().st_size > 500 and not args.force:
             skipped += 1

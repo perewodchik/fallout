@@ -4,7 +4,7 @@
 // После каждой миссии пишется OUT/state-<миссия>.json: флаги, мир и вещи обоих — честное начало для следующей.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { duo, goal, tp, go, near, use, talk, answer, bye, battle, fight, reward, journal, each, flagIs, flag, world, inv, until, shot, tap, hold, wait, dbg, log, note, run, errors, who } from './storylib.mjs';
-import { shots } from './bots.mjs';
+import { walk, shots } from './bots.mjs';
 
 /** Что оставляют прошлые главы: эфир прошёл, Вера ответила, Катализатор взят у Короля Покрышек, три кассеты из шести найдены по дороге */
 const SEED = { flags: ['gate', 'sheriffJob', 'sheriffDone', 'tape2', 'volnaSeen', 'volna_asked', 'volna_can', 'volna_power', 'volna_open', 'volna_lamp', 'volna_air', 'volna_tape', 'volna_answer', 'volna_reply', 'm03_done', 'm06_done', 'm07_started', 'm07_catalyst', 'm07_done'], world: { l10_ending: 'pulse' }, first: { catalyst_zhivitsa: 1, luchinskaya_waybill: 1 } };
@@ -82,7 +82,8 @@ const PARTS = {
     await use(a, 'm14_part1', 'm14_part1'); await goal('m14_quiet'); await flagIs(b, 'm14_ready2', 40000); await use(b, 'm14_part2', 'm14_part2'); await wait(800); setTimeout(() => void shot(b, 'm14-04-wave'), 3000); await battle([a, b], 'm14_ready3', { ms: 120000 }); await use(a, 'm14_part3', 'm14_part3'); await goal('m14_burst');
     for (const id of ['catalyst_zhivitsa', 'flow_regulator', 'core_garden']) for (const p of [a, b]) if (await inv(p, id)) errors.push(`${who(p)}: ${id} остался в рюкзаке после установки`);
     await near(a, 'm14_burst_0'); await near(b, 'm14_burst_1'); await use(a, 'm14_burst_0'); await use(b, 'm14_burst_1', 'm14_ready4'); await goal('m14_vote'); await talk(a, 'm14_vote', ['Никому'], { shot: 'm14-05-vote' }); await talk(b, 'm14_vote', ['Никому']); await flagIs(b, 'm14_water'); await goal('m14_out'); await shot(a, 'm14-06-water');
-    for (const p of [a, b]) { await use(p, 'm14_exit'); await until(p, () => window.__net.me.x < 2000, 12000); } await goal('m14_bench'); await go(b, 1459.6, -279.4).catch(e => note(`до скамьи: ${e.message}`));
+    for (const p of [a, b]) { await use(p, 'm14_exit'); await until(p, () => window.__net.me.x < 2000, 12000); } await goal('m14_bench');
+    /* на гребень — только ногами по лестнице: поиск пути бота плоский и под плотиной лестницу не видит */ await Promise.all([a, b].map(async (p, i) => { await walk(p, [[1444, -246], [1432, -237], [1432, -229.4], [1457, -229.4], [1457, -254.6], [1458.4 + i * 1.4, -262], [1459.4 + i * 0.2, -277.6 - i * 2]], 60000); })); const top = await a.evaluate(() => window.__net.me.y); log('гребень, высота', top.toFixed(1)); if (top < 8.5) errors.push('на гребень не поднялись');
     await reward([a, b], { caps: 1000, water: 5 }, async () => { await talk(a, 'm14_bench', ['Помолчать', 'Что теперь', 'Полдень'], { shot: 'm14-07-bench' }); await flagIs(b, 'm14_done'); });
     // титры — у обоих, открытка за открыткой; Маша листает пробелом, Вася смотрит сам и пропускает
     await each([a, b], p => p.waitForSelector('.cr14card', { timeout: 6000 }).catch(() => { throw new Error(`${who(p)}: титры не пошли`); })); const seen = []; for (let i = 0; i < 40 && await b.$('.cr14card'); i++) { seen.push(await b.evaluate(() => document.querySelector('.cr14card')?.textContent ?? '')); if (i === 0 || i === 2) await shot(b, `m14-08-credits${i}`); await b.keyboard.press('Space'); await wait(250); }
