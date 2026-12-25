@@ -262,7 +262,7 @@ export function serveBugs(app: Express, dir = DEFAULT_BUGS_DIR) {
     if (!/^\d{1,6}$/.test(id) || idx > 10) { res.status(400).end(); return; }
     const img = join(dir, 'reports', screenshotFileName(id, idx));
     if (!existsSync(img)) { res.status(404).end(); return; }
-    res.type('image/png').sendFile(img);
+    res.type('image/png').sendFile(img, { dotfiles: 'allow' });
   });
 
   app.post('/api/bugs', express.json({ type: () => true, limit: '35mb' }), (req, res) => {

@@ -67,5 +67,5 @@ export function serveVoice(app: any) {
     res.set({ 'Content-Type': 'audio/wav', 'Cache-Control': 'public, max-age=3600' });
     res.send(wav);
   });
-  app.get('/voice/:code', (q: any, res: any) => { const f = scanVoice().files.get(String(q.params.code).toLowerCase()); if (!f) { res.status(404).end(); return; } res.sendFile(f.file); });
+  app.get('/voice/:code', (q: any, res: any) => { const f = scanVoice().files.get(String(q.params.code).toLowerCase()); if (!f) { res.status(404).end(); return; } res.sendFile(f.file, { dotfiles: 'allow' }); });
 }

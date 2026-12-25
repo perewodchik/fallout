@@ -851,7 +851,7 @@ body.modal .klodthink { display: none; }
 @media (max-height:800px){.lobby .logo{top:26px;font-size:62px}.lobby .join,.lobby .side{top:136px}}
 /* задание: читается с дивана */
 .objective{width:430px;font-size:19px;line-height:1.35;gap:5px}.objective b{font-size:23px}.objective em{font-size:16px}.objective em.task{font-size:17px}@media (max-width:1100px){.objective{width:330px;font-size:17px}}
-.subs div{font-size:18px}.subs{width:min(980px,calc(82vw / var(--ui, 1)))}
+.subs div{font-size:18px}.subs{width:min(980px,max(480px,calc(100vw / var(--ui, 1) - 740px)))}
 
 /* Разговор своими словами */
 .ownwords { display: flex; gap: 10px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--a22); }
