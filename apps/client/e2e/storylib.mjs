@@ -74,13 +74,14 @@ const pointOf = (p, id) => p.evaluate(id => { const S = window.__shared, it = S.
   let at = s.stand ?? null; if (!at) for (const r of [it.npc ? 1.1 : 0, 0.4, 0.8, 1.1, 1.4, it.r - 0.25]) { if (r >= it.r || at) continue; let b = 1e9; for (let a = 0; a < 16; a++) { const x = it.x + Math.cos(a * 0.393) * r, z = it.z + Math.sin(a * 0.393) * r, d = Math.hypot(x - window.__net.me.x, z - window.__net.me.z); if (ok(x, z) && d < b) { b = d; at = [x, z]; } if (!r) break; } }
   return { id, name: it.name, x: it.x, z: it.z, y: it.y ?? 0, r: it.r, hold: it.hold, npc: it.npc ?? '', to: !!it.to, face: s.face ?? null, at }; }, id);
 /** Подойти к точке задания и увидеть под рукой именно её подсказку */
-export async function near(p, id, o = {}) {
+export async function near(p, id, o = {}, tries = 4) {
   const it = await pointOf(p, id); if (!it) throw new Error(`нет точки ${id}`); if (!it.at) { note(`${id}: рядом с точкой негде встать`); it.at = [it.x, it.z]; }
   if (it.y > 1) await tp(p, it.at[0], it.at[1], it.y); else await go(p, it.at[0], it.at[1], { near: 0.35, name: id, reach: [it.x, it.z, it.r], ...o });
   for (let i = 0; i < 25; i++) {
     const got = await p.evaluate(([x, z]) => { const n = window.__net, l = window.__keys.look; l.yaw = Math.atan2(-(x - n.me.x), -(z - n.me.z)); l.pitch = -0.25; return window.__hud.near(); }, it.face && !it.npc ? it.face : [it.x, it.z]);
     if (got === id && i > 1) return it; await wait(200);
   }
+  const now = await pointOf(p, id); if (tries > 1 && it.npc && now && Math.hypot(now.x - it.x, now.z - it.z) > 0.8) return near(p, id, o, tries - 1);   // житель ушёл по своим делам: догоняем
   if (o.quiet) return null; throw new Error(`${who(p)}: у точки ${id} нет подсказки; под рукой «${await p.evaluate(() => window.__hud.near())}», стоит ${JSON.stringify(await me(p))}, точка ${it.x.toFixed(1)}, ${it.z.toFixed(1)} r ${it.r}`);
 }
 /** Нажать (удержать) E у точки. want — флаг, который должен встать */

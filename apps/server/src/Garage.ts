@@ -22,7 +22,7 @@ export class Garage {
   /** Помехи для машины: остальные машины и жители Пустоши (их не сбить) */
   blobs(c: Car): Blob[] { return [...this.cars.filter(o => o !== c && !o.gone).flatMap(o => carBlobs(o.s, o.def)), ...this.jam.flatMap(j => carBlobs(j, j.def)), ...this.npcs]; }
   /** Машины сцен: фургон-глушилка у «Волны» (Efir.ts), караван Синдиката (H1.ts). В них упираются, как в машину */
-  private get jam() { const v = this.room.legends?.mednogorsk?.efir.body(); return [...(v ? [v] : []), ...(this.room.mission?.towns?.h1.bodies() ?? []), ...(this.room.mission?.towns?.h2.bodies() ?? [])]; }
+  private get jam() { const v = this.room.legends?.mednogorsk?.efir.body(); return [...(v ? [v] : []), ...(this.room.mission?.towns?.h1.bodies() ?? []), ...(this.room.mission?.towns?.h2.bodies() ?? []), ...(this.room.mission?.towns?.h3?.bodies() ?? [])]; }
 
   /** E: сесть в ближайшую (первый — за руль), в машине — выйти */
   toggle(p: Player) {

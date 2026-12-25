@@ -41,9 +41,11 @@ export const WEAPONS: Record<string, Weapon> = {
     ammo: 'shell12', cls: 'shotgun', hands: 2, pellets: 8, kick: 0.08, sway: 0.025, bloom: 0.5, falloff: 7, zoom: 60, noise: 40, muzzle: [0.59, 0.11, 0] },
   shotgun: { id: 'shotgun', name: 'Помповый дробовик «Фермер»', dmg: 8, rate: 1.1, mag: 6, reload: 0.5, spread: 0.055, range: 35, skill: 'Лёгкое оружие',
     ammo: 'shell12', cls: 'shotgun', hands: 2, pellets: 8, kick: 0.065, sway: 0.02, bloom: 0.5, falloff: 12, zoom: 55, perRound: true, noise: 40, muzzle: [0.76, 0.1, 0] },
+  tesla: { id: 'tesla', name: 'Разрядник «Гроза»', dmg: 62, rate: 1.3, mag: 8, reload: 2.8, spread: 0.012, range: 55, skill: 'Лёгкое оружие',
+    ammo: 'ammo_arc', cls: 'rifle', hands: 2, kick: 0.03, sway: 0.012, bloom: 0.4, falloff: 30, zoom: 50, noise: 38, muzzle: [0.6, 0.065, 0] },
 };
 /** Порядок в кольце выбора (колесо мыши) и номер в снимке (0 — без оружия) */
-export const WEAPON_IDS = ['pistol10', 'revolver44', 'smg', 'sawnoff', 'shotgun', 'rifle', 'hunting'];
+export const WEAPON_IDS = ['pistol10', 'revolver44', 'smg', 'sawnoff', 'shotgun', 'rifle', 'hunting', 'tesla'];
 /** Перезарядка: обычная — целиком; по одному патрону — reload × недостающие + 0,3 с на подготовку */
 export const reloadTime = (w: Weapon, missing: number) => w.perRound ? 0.3 + w.reload * Math.max(1, missing) : w.reload;
 /** Множитель урона по дальности: до falloff — 1, к range — 0,5 */
@@ -112,6 +114,8 @@ export const ENEMIES: Record<string, EnemyDef> = {
   synd_truck: { id: 'synd_truck', name: 'Тягач Синдиката', level: 12, hp: 4000, dt: 14, speed: 0, reach: 0, windup: 0, cooldown: 1, dmg: 0, xp: 0, aggro: 0, robot: true, static: true, h: 2.6, r: 1.5 },
   synd_buggy: { id: 'synd_buggy', name: 'Багги Синдиката', level: 9, hp: 260, dt: 3, speed: 0, reach: 0, windup: 0, cooldown: 1, dmg: 0, xp: 140, aggro: 60, robot: true, static: true, h: 1.7, r: 1.2,
     gun: { dmg: 8, rate: 0.55, near: 0, far: 34, acc: 0.38, burst: 4 } },
+  order_apc: { id: 'order_apc', name: 'Броневик «Цитадель»', level: 14, hp: 620, dt: 9, speed: 0, reach: 0, windup: 0, cooldown: 1, dmg: 0, xp: 320, aggro: 60, robot: true, static: true, h: 2.6, r: 1.9,
+    gun: { dmg: 13, rate: 0.5, near: 0, far: 38, acc: 0.36, burst: 4 } },
   synd_courier: { id: 'synd_courier', name: 'Курьер Жетон', level: 2, hp: 60, dt: 0, speed: 4.7, reach: 1.3, windup: 0.5, cooldown: 1.5, dmg: 1, xp: 5, aggro: 0, human: true },
   mower: { id: 'mower', name: 'Газонокос', level: 1, hp: 90, dt: 4, speed: 2.5, reach: 1.3, windup: 0.2, cooldown: 1.2, dmg: 15, xp: 25, aggro: 0, robot: true, civil: true, h: 0.75, r: 0.5 },
   traffic_bot: { id: 'traffic_bot', name: 'Регулировщик Жезл', level: 1, hp: 115, dt: 5, speed: 4.5, reach: 1.4, windup: 0.4, cooldown: 1.4, dmg: 8, xp: 30, aggro: 0, robot: true, civil: true, h: 1.55, r: 0.45 },

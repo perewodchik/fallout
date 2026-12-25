@@ -6,7 +6,7 @@ import { carPath } from '../CarPath.ts';
 type P2 = [number, number];
 export class Chase {
   crumbs: P2[] = []; private leg = new Map<number, number>();
-  constructor(private r: WorldRoom, private tag: string, private at: () => P2 | null) {}
+  constructor(private r: WorldRoom, private tag: string, private at: () => P2 | null, private kind = 'synd_buggy') {}
   clear(crumbs: P2[] = []) { this.crumbs = crumbs; this.leg.clear(); }
   forget(id: number) { this.leg.delete(id); }
   /** Груз сдвинулся. from — откуда он начал путь: след восстанавливается по дорогам, если игру загрузили на полпути */
@@ -19,7 +19,7 @@ export class Chase {
   /** Новые багги позади; own — уже стоящие машины, которые срываются с места */
   send(n: number, own: Enemy[] = []) {
     for (const e of own) { e.tag = this.tag; e.passive = false; e.alert = 90; let k = 1; this.crumbs.forEach((c, i) => { const b = this.crumbs[k] ?? c; if (Math.hypot(c[0] - e.x, c[1] - e.z) < Math.hypot(b[0] - e.x, b[1] - e.z)) k = Math.max(1, i); }); this.leg.set(e.id, k); }
-    const from = this.behind(); for (let i = own.length; i < n; i++) { const k = Math.max(0, from - i * 3), c = this.crumbs[k], e = this.r.spawnAt(ENEMIES.synd_buggy, c[0], c[1]); e.tag = this.tag; e.alert = 90; this.leg.set(e.id, k + 1); }
+    const from = this.behind(); for (let i = own.length; i < n; i++) { const k = Math.max(0, from - i * 3), c = this.crumbs[k], e = this.r.spawnAt(ENEMIES[this.kind], c[0], c[1]); e.tag = this.tag; e.alert = 90; this.leg.set(e.id, k + 1); }
   }
   /** Ближе 15 м держит дистанцию; безнадёжно отстал и никто не видит — догоняет сразу */
   follow(e: Enemy) {

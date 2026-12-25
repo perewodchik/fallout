@@ -81,6 +81,8 @@ const PARTS = {
     if (await flag(a, 'z09_done')) { await say(b, 'zo_emma', ['Сто первый']); await use(b, 'zo_gate', 'z12_slum', { ms: 14000 }); } else note('Z12 без Z09: Сто первый к счётчику не приходит'); await flagIs(a, 'z12_last', 8000); await step([a, b], 'z12', 'last'); await paid([a, b], async () => { await say(b, 'zo_nyusya', ['Скажи'], { shot: 'z12-2-nyusya' }); await flagIs(a, 'z12_done'); }); await wait(2000); await shot(a, 'z12-3-million'); await journal([a, b], 'z12', true);
   },
   async z13(a, b) {
+    // куски плёнки лежат и в чужих делах: экскурсия Z02 и куплет Веты из Z11. Прогон одной части их не проходил — ставим флагом
+    for (const f of ['z02_done', 'z11_song']) if (!await flag(a, f)) await a.evaluate(f => window.__net.room.send('dbg', { flag: [f, true] }), f);
     if (!await flag(a, 'm11_947')) await say(a, 'zh_director', ['Почему часы', 'Что случилось в 9:47', 'Спасибо за честность']); await flagIs(b, 'm11_947'); await step([a, b], 'z13', 'stairs'); for (const p of [a, b]) { await use(p, 'zh_up_58'); await until(p, () => window.__net.me.x > 3680, 8000); } await flagIs(a, 'z13_in'); await shot(b, 'z13-1-apt58');
     await use(a, 'zq_recorder'); await flagIs(b, 'z13_heard', 40000); await use(b, 'zq_letters'); await say(a, 'zh_erast', ['Ваш прадед']); await use(b, 'zq_punch'); await flagIs(a, 'luchinsky_tape', 12000); if (!(await inv(a, 'luchinsky_tape_item')) && !(await inv(b, 'luchinsky_tape_item'))) errors.push('Z13: плёнки ни у кого нет'); await say(b, 'zh_director', ['письма Галине', 'держите слово'], { shot: 'z13-2-director' }); await flagIs(a, 'z13_dir'); await journal([a, b], 'z13', true);
   },

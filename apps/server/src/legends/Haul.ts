@@ -3,7 +3,7 @@ import { CAR_ENTER, HAUL, HAUL_APART, PS, WORLD, haulCode, haulParse, haulRear, 
 import type { Player, WorldRoom } from '../WorldRoom.ts';
 
 export class Haul {
-  constructor(private r: WorldRoom, private key: string, private name: string) {}
+  constructor(private r: WorldRoom, private key: string, private name: string, private ok: (x: number) => boolean = x => levelAt(x) === 4) {}
   get at(): HaulAt | null { return haulParse(this.r.legends.flags[this.key]); }
   private write(h: HaulAt | null) { this.r.legends.set(this.key, h ? haulCode(h) : ''); }
   place(x: number, z: number) { this.write({ x, z, by: [], car: 0 }); }
@@ -31,8 +31,8 @@ export class Haul {
     const h = this.at; if (!h) return;
     if (h.car) { const c = this.r.garage.cars.find(c => c.id === h.car); if (c && !c.gone && !c.fuse) return; this.put(c ? c.s.x : h.x, c ? c.s.z : h.z, 2.6); return; }   // горит или взорвалась: груз рядом
     if (!h.by.length) return;
-    const ps = h.by.map(id => this.r.players.get(id)), lead = ps.find(p => p && p.state === PS.Ok && p.carrying === HAUL && levelAt(p.s.x) === 4);
-    if (!lead) { const p = ps.find(Boolean); this.free(h); this.put(p && levelAt(p.s.x) === 4 ? p.s.x : h.x, p && levelAt(p.s.x) === 4 ? p.s.z : h.z); return; }
+    const ps = h.by.map(id => this.r.players.get(id)), lead = ps.find(p => p && p.state === PS.Ok && p.carrying === HAUL && this.ok(p.s.x));
+    if (!lead) { const p = ps.find(Boolean); this.free(h); this.put(p && this.ok(p.s.x) ? p.s.x : h.x, p && this.ok(p.s.x) ? p.s.z : h.z); return; }
     h.x = lead.s.x; h.z = lead.s.z;
     const keep = ps.filter(p => p && p.state === PS.Ok && p.carrying === HAUL && Math.hypot(p.s.x - lead.s.x, p.s.z - lead.s.z) < HAUL_APART).map(p => p!.id);
     if (keep.length !== h.by.length) { for (const p of ps) if (p && !keep.includes(p.id) && p.carrying === HAUL) p.carrying = ''; this.write({ ...h, by: keep }); return; }

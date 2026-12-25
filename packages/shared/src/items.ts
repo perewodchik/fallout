@@ -34,6 +34,8 @@ export const ITEMS: Record<string, ItemDef> = {
   shotgun: { id: 'shotgun', name: 'Помповый дробовик «Фермер»', cat: 'weapon', w: 6, price: 380, desc: '6 патронов 12к, заряжается по одному. Для ближнего боя и крупных тварей.' },
   ammo44: { id: 'ammo44', name: 'Патроны .44', cat: 'ammo', w: 0, price: 5, desc: 'Для револьвера «Шериф».' },
   ammo556: { id: 'ammo556', name: 'Патроны 5.56', cat: 'ammo', w: 0, price: 3, desc: 'Для винтовки «А-49».' },
+  tesla: { id: 'tesla', name: 'Разрядник «Гроза»', cat: 'weapon', w: 8, price: 1800, desc: 'Довоенная опытная работа из шахты № 9. Бьёт молнией, ест ячейки, радио рядом хрипит.' },
+  ammo_arc: { id: 'ammo_arc', name: 'Ячейка разрядника', cat: 'ammo', w: 0, price: 12, desc: 'Для «Грозы». Тёплая даже зимой.' },
   ammo308: { id: 'ammo308', name: 'Патроны .308', cat: 'ammo', w: 0, price: 7, desc: 'Для «Беркута». Дорогие — не мажьте.' },
   shell12: { id: 'shell12', name: 'Дробь 12к', cat: 'ammo', w: 0, price: 4, desc: 'Для обреза и «Фермера».' },
   nade: { id: 'nade', name: 'Осколочная граната', cat: 'weapon', w: 0.5, price: 40, desc: '70 урона в радиусе 5 м. Своих задевает слабее.' },
@@ -211,6 +213,6 @@ export const LOOT_RADIUS = 1.6, PICKUP_RADIUS = 1.4;
 /** Передать напарнику: рядом (до 5 м); патроны — пачкой, остальное — по одному; ключевое и табельный пистолет не передаются (другие стволы — можно) */
 export const GIVE_RADIUS = 5;
 /** Пачка патронов (передача, торговля) */
-export const AMMO_LOT: Record<string, number> = { ammo10: 12, ammo44: 6, ammo556: 15, ammo308: 5, shell12: 8 };
+export const AMMO_LOT: Record<string, number> = { ammo10: 12, ammo44: 6, ammo556: 15, ammo308: 5, shell12: 8, ammo_arc: 8 };
 export const giveCount = (id: string, have: number) => Math.min(have, AMMO_LOT[id] ?? (id === 'talons' ? 10 : 1));
 export const canGive = (id: string) => !!ITEMS[id] && ITEMS[id].cat !== 'key' && id !== 'pistol10';
